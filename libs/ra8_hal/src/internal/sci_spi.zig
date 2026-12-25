@@ -63,11 +63,11 @@ pub fn mstpId(channel: u8) u16 {
 fn resolveRate(baud_hz: u32, pclk_hz: u32) Rate {
     var cks: u32 = 0;
     while (cks <= cks_max) : (cks += 1) {
-        const divisor = div_base << @intCast(2 * cks);
-        const denom = divisor *% baud_hz;
-        const q = if (denom == 0) 0 else pclk_hz / denom;
+        const divisor: u64 = @as(u64, div_base) << @intCast(2 * cks);
+        const denom: u64 = divisor * @as(u64, baud_hz);
+        const q: u64 = if (denom == 0) 0 else @as(u64, pclk_hz) / denom;
         if (q == 0) return .{ .cks = cks, .brr = 0 };
-        if (q - 1 <= brr_max) return .{ .cks = cks, .brr = q - 1 };
+        if (q - 1 <= brr_max) return .{ .cks = cks, .brr = @intCast(q - 1) };
     }
     return .{ .cks = cks_max, .brr = brr_max };
 }
@@ -120,6 +120,8 @@ test "resolveRate saturates at both ends" {
     try std.testing.expectEqual(spi.Rate{ .cks = 0, .brr = 0 }, spi.resolveRate(100_000_000, 120_000_000));
     try std.testing.expectEqual(spi.Rate{ .cks = 3, .brr = 255 }, spi.resolveRate(1, 120_000_000));
     try std.testing.expectEqual(spi.Rate{ .cks = 0, .brr = 0 }, spi.resolveRate(1_000_000, 0));
+    try std.testing.expectEqual(spi.Rate{ .cks = 0, .brr = 0 }, spi.resolveRate(0x4000_0001, 120_000_000));
+    try std.testing.expectEqual(spi.Rate{ .cks = 0, .brr = 0 }, spi.resolveRate(0xFFFF_FFFF, 120_000_000));
 }
 
 test "ccr2 packs BRR, CKS and the MDDR reset value" {

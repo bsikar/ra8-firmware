@@ -31,7 +31,8 @@ pub extern var g_ra8_eth_gwca_bring_up_step: u32;
 
 const gwca_q_unit = @import("../eth_gwca_queue.zig");
 pub fn priv_ra8_eth_gwca_set_linkfix_entry(entry: ?*volatile anyopaque, chain_head: ?*const anyopaque) callconv(.c) void {
-    gwca_q_unit.priv_ra8_eth_gwca_set_linkfix_entry(@ptrCast(@alignCast(entry.?)), chain_head);
+    const e = entry orelse return;
+    gwca_q_unit.priv_ra8_eth_gwca_set_linkfix_entry(@ptrCast(@alignCast(e)), chain_head);
 }
 pub fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile anyopaque) callconv(.c) ?[*]u8 {
     const d: ?*const volatile Desc = if (desc) |p| @ptrCast(@alignCast(p)) else null;

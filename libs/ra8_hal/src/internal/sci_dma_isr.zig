@@ -77,14 +77,18 @@ fn clearTie(regs: anytype) void {
 /// attached handler for one.
 pub fn dispatchTxi(regs: anytype, st: *State) void {
     if (st.tx_len > 0) {
-        if (st.tx_idx < st.tx_len) {
-            const byte = st.tx_buf.?[st.tx_idx];
-            st.tx_idx += 1;
-            regs.writeTdr(byte);
-            if (st.tx_fn) |cb| {
-                var echo = byte;
-                _ = cb(st.tx_ctx, &echo);
+        if (st.tx_buf) |buf| {
+            if (st.tx_idx < st.tx_len) {
+                const byte = buf[st.tx_idx];
+                st.tx_idx += 1;
+                regs.writeTdr(byte);
+                if (st.tx_fn) |cb| {
+                    var echo = byte;
+                    _ = cb(st.tx_ctx, &echo);
+                }
             }
+        } else {
+            st.tx_idx = st.tx_len;
         }
         if (st.tx_idx >= st.tx_len) {
             clearTie(regs);
@@ -104,9 +108,13 @@ pub fn dispatchTxi(regs: anytype, st: *State) void {
 pub fn dispatchRxi(regs: anytype, st: *State) void {
     const b: u8 = @truncate(regs.readRdr() & rdr_mask_data8);
     if (st.rx_len > 0) {
-        if (st.rx_idx < st.rx_len) {
-            st.rx_buf.?[st.rx_idx] = b;
-            st.rx_idx += 1;
+        if (st.rx_buf) |buf| {
+            if (st.rx_idx < st.rx_len) {
+                buf[st.rx_idx] = b;
+                st.rx_idx += 1;
+            }
+        } else {
+            st.rx_idx = st.rx_len;
         }
         if (st.rx_idx >= st.rx_len) {
             regs.writeCcr0(regs.readCcr0() & ~ccr0_rie);
@@ -244,4 +252,16 @@ test "State and DmaRequest match the C layouts on host" {
     try std.testing.expectEqual(@as(usize, 32), @offsetOf(sd.State, "initialized"));
     try std.testing.expectEqual(@as(usize, 40), @sizeOf(sd.DmaRequest));
     try std.testing.expectEqual(@as(usize, 24), @offsetOf(sd.DmaRequest, "on_complete"));
+}
+
+test "TXI and RXI recover cleanly when buffer pointer is null with non-zero length" {
+    var regs = Regs{ .rdr = 0x5A };
+    var st = sd.State{ .tx_buf = null, .tx_len = 4, .rx_buf = null, .rx_len = 4 };
+    sd.dispatchTxi(&regs, &st);
+    try std.testing.expectEqual(@as(u32, 0), regs.ccr0 & sd.ccr0_tie);
+    try std.testing.expectEqual(@as(u32, 0), st.tx_len);
+    try std.testing.expectEqual(@as(usize, 0), regs.tdr_writes);
+    sd.dispatchRxi(&regs, &st);
+    try std.testing.expectEqual(@as(u32, 0), regs.ccr0 & sd.ccr0_rie);
+    try std.testing.expectEqual(@as(u32, 0), st.rx_len);
 }

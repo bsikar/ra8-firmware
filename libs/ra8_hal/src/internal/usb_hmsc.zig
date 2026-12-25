@@ -245,6 +245,7 @@ pub fn inquiry(ops: anytype, st: *HmscState, target_lun: u8, resp_opt: ?*Inquiry
     var got_len: u16 = inquiry_resp_len;
     const err = runDataIn(ops, st, target_lun, &cdb, cdb6_len, &raw, &got_len);
     if (err != ok) return err;
+    if (got_len < inquiry_resp_len) return err_hw_error;
 
     resp.* = .{
         .peripheral_qualifier = raw[0] >> 5,
@@ -277,6 +278,7 @@ pub fn readCapacity(ops: anytype, st: *HmscState, target_lun: u8, count_opt: ?*u
     var got_len: u16 = read_capacity_resp_len;
     const err = runDataIn(ops, st, target_lun, &cdb, cdb10_len, &raw, &got_len);
     if (err != ok) return err;
+    if (got_len < read_capacity_resp_len) return err_hw_error;
 
     const last_lba = unpackU32Be(raw[0..4]);
     const blk = unpackU32Be(raw[4..8]);
@@ -305,10 +307,11 @@ pub fn read10(ops: anytype, st: *HmscState, target_lun: u8, lba: u32, block_coun
     const ready_err = checkReady(st, target_lun);
     if (ready_err != ok) return ready_err;
 
+    const xfer_len: u32 = @as(u32, block_count) * block_size_default;
+    if (xfer_len > 0xFFFF) return err_invalid_arg;
     var cdb: [cdb_max_len]u8 = @splat(0);
     buildRw10Cdb(0x28, lba, block_count, &cdb);
-    const xfer_len: u32 = @as(u32, block_count) * block_size_default;
-    var got_len: u16 = if (xfer_len > 0xFFFF) 0xFFFF else @intCast(xfer_len);
+    var got_len: u16 = @intCast(xfer_len);
     return runDataIn(ops, st, target_lun, &cdb, cdb10_len, out_buf, &got_len);
 }
 
@@ -321,11 +324,11 @@ pub fn write10(ops: anytype, st: *HmscState, target_lun: u8, lba: u32, block_cou
     const ready_err = checkReady(st, target_lun);
     if (ready_err != ok) return ready_err;
 
+    const xfer_len: u32 = @as(u32, block_count) * block_size_default;
+    if (xfer_len > 0xFFFF) return err_invalid_arg;
     var cdb: [cdb_max_len]u8 = @splat(0);
     buildRw10Cdb(0x2A, lba, block_count, &cdb);
-    const xfer_len: u32 = @as(u32, block_count) * block_size_default;
-    const push_len: u16 = if (xfer_len > 0xFFFF) 0xFFFF else @intCast(xfer_len);
-    return runDataOut(ops, st, target_lun, &cdb, cdb10_len, in_buf, push_len);
+    return runDataOut(ops, st, target_lun, &cdb, cdb10_len, in_buf, @intCast(xfer_len));
 }
 
 const std = @import("std");
@@ -441,4 +444,29 @@ test "BOT inquiry, readCapacity, chunked write10, and short/failed CSW paths" {
     var inq = hmsc.InquiryResponse{};
     try std.testing.expectEqual(hmsc.err_hw_error, hmsc.inquiry(&ops, &st, 0, &inq));
     try std.testing.expectEqual(hmsc.ok, hmsc.close(&ops, &st));
+}
+
+test "short inquiry/capacity and >64KiB rw10 transfers are rejected" {
+    var ops = FakeOps{};
+    var st = hmsc.HmscState{};
+    try std.testing.expectEqual(hmsc.ok, hmsc.init(&ops, &st, 0));
+    st.attached = true;
+
+    ops.in_lens[0] = 4;
+    fillCsw(&ops.in_payloads[1], 1, hmsc.csw_status_passed);
+    ops.in_lens[1] = 13;
+    var blocks: u32 = 0;
+    var blk_sz: u32 = 0;
+    try std.testing.expectEqual(hmsc.err_hw_error, hmsc.readCapacity(&ops, &st, 0, &blocks, &blk_sz));
+
+    ops.in_i = 0;
+    ops.in_lens[0] = 12;
+    fillCsw(&ops.in_payloads[1], 2, hmsc.csw_status_passed);
+    ops.in_lens[1] = 13;
+    var inq = hmsc.InquiryResponse{};
+    try std.testing.expectEqual(hmsc.err_hw_error, hmsc.inquiry(&ops, &st, 0, &inq));
+
+    var buf: [512]u8 = @splat(0);
+    try std.testing.expectEqual(hmsc.err_invalid_arg, hmsc.read10(&ops, &st, 0, 0, 128, &buf));
+    try std.testing.expectEqual(hmsc.err_invalid_arg, hmsc.write10(&ops, &st, 0, 0, 128, &buf));
 }

@@ -180,11 +180,11 @@ fn ctrlDataIn(ops: anytype, reg: anytype, data: [*]u8, want: u16, mxps: u16, out
             return err_hw_timeout;
         }
         const dtln = reg.read16(off_cfifoctr) & fifoctr_dtln;
-        var chunk = dtln;
-        if (rx +% chunk > want) chunk = want -% rx;
+        const room = want - rx;
+        const chunk = @min(dtln, room);
         if (chunk > 0) ops.fifoRead(reg, data + rx, chunk);
         reg.write16(off_cfifoctr, fifoctr_bclr);
-        rx +%= dtln;
+        rx += chunk;
         reg.write16(off_brdysts, ~dcp_pipe0_bit);
         if (dtln < mxps or rx >= want) done = true;
     }
@@ -279,12 +279,14 @@ pub fn dcpOutRead(ops: anytype, speed: u8, buf_opt: ?[*]u8, cap: u16, out_rx_opt
         return err_hw_timeout;
     }
     const dtln = reg.read16(off_cfifoctr) & fifoctr_dtln;
-    if (dtln == 0) {
-        reg.write16(off_cfifoctr, fifoctr_bclr);
-    } else {
-        ops.fifoRead(reg, buf, @min(dtln, cap));
+    const copy = @min(dtln, cap);
+    if (copy > 0) {
+        ops.fifoRead(reg, buf, copy);
     }
-    out_rx.* = dtln;
+    if (dtln == 0 or copy < dtln) {
+        reg.write16(off_cfifoctr, fifoctr_bclr);
+    }
+    out_rx.* = copy;
     ops.dcpPid(reg, pid_nak);
     return ok;
 }
@@ -448,4 +450,30 @@ test "controlXfer covers IN, OUT, and SIGN error" {
     ops.sack = false;
     ops.hs.write16(hc.off_intsts1, hc.int1_sign);
     try std.testing.expectEqual(hc.err_hw_error, hc.controlXfer(&ops, 1, &out_req, &tx, 4, null, &stage));
+}
+
+test "ctrlDataIn and dcpOutRead clamp reported lengths to buffer capacity" {
+    var ops = FakeOps{};
+    var stage: u8 = 0;
+    var small: [8]u8 = @splat(0xEE);
+    var rx: u16 = 0;
+
+    ops.hs.write16(hc.off_dcpmaxp, 64);
+    ops.hs.write16(hc.off_brdysts, hc.dcp_pipe0_bit);
+    ops.hs.write16(hc.off_bempsts, hc.dcp_pipe0_bit);
+    ops.dtln_on_in = 32;
+    ops.auto_sts = true;
+    for (&ops.fifo_rx, 0..) |*b, i| b.* = @intCast(i + 1);
+    const req = hc.SetupPacket{ .bm_request_type = 0x80, .b_request = 0x06, .w_value = 0x0100, .w_index = 0, .w_length = 32 };
+    try std.testing.expectEqual(hc.ok, hc.controlXfer(&ops, 1, &req, &small, small.len, &rx, &stage));
+    try std.testing.expectEqual(@as(u16, 8), rx);
+    try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4, 5, 6, 7, 8 }, &small);
+
+    var out4: [4]u8 = @splat(0);
+    ops.hs.write16(hc.off_brdysts, hc.dcp_pipe0_bit);
+    ops.dtln_on_in = 16;
+    try std.testing.expectEqual(hc.ok, hc.dcpOutRead(&ops, 1, &out4, out4.len, &rx));
+    try std.testing.expectEqual(@as(u16, 4), rx);
+    try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, &out4);
+    try std.testing.expectEqual(hc.fifoctr_bclr, ops.hs.read16(hc.off_cfifoctr));
 }

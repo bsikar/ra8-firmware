@@ -71,6 +71,7 @@ export fn ra8_rsip_protected_aes_init(wrapped_key: ?[*]const u8, key_bits: u16, 
     const n = p.keyBytes(key_bits) orelse return p.err_invalid_arg;
     @memcpy(raw[0..n], wk[p.off_payload..][0..n]);
     var handle: Handle = .{};
+    defer p.scrub(std.mem.asBytes(&handle));
     const irc = aesInstall(&raw, key_bits, &handle);
     p.scrub(raw[0..n]);
     if (irc != ok) return irc;
@@ -132,6 +133,7 @@ export fn ra8_rsip_protected_rsa_decrypt(wrapped_priv: ?[*]const u8, size: u16, 
     const mod_bytes = p.modBytes(size) orelse return p.err_invalid_arg;
     if (plaintext_cap < mod_bytes or ciphertext_len > mod_bytes) return p.err_invalid_arg;
     var handle: Handle = .{};
+    defer p.scrub(std.mem.asBytes(&handle));
     const irc = rsaInstall(wrapped_priv.?, size, mod_bytes, &handle);
     if (irc != ok) return irc;
     return ra8_rsip_rsa_sign(&handle, size, ciphertext.?, ciphertext_len, plaintext_out.?);

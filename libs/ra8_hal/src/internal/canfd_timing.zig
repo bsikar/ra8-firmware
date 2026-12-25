@@ -34,9 +34,9 @@ pub fn solve(clock_hz: u32, bitrate_bps: u32, max_prescaler: u32) ?Timing {
     if (bitrate_bps == 0 or clock_hz == 0) return null;
     var tq: u32 = tq_hi;
     while (tq >= tq_lo) : (tq -= 1) {
-        const denom = bitrate_bps *% tq;
-        if (denom == 0 or clock_hz % denom != 0) continue;
-        const prescaler = clock_hz / denom;
+        const denom: u64 = @as(u64, bitrate_bps) * @as(u64, tq);
+        if (denom > clock_hz or (@as(u64, clock_hz) % denom) != 0) continue;
+        const prescaler: u32 = @intCast(@as(u64, clock_hz) / denom);
         if (prescaler > max_prescaler) continue;
         const tseg1 = ((tq - 1) * 3) / 4;
         const tseg2 = (tq - 1) - tseg1;
@@ -83,6 +83,8 @@ test "solve rejects zero inputs and inexact clocks" {
     try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(0, 500_000, 1024));
     try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(120_000_000, 0, 1024));
     try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(1_000_003, 1_000, 1024));
+    try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(120_000_000, 0x1000_0001, 1024));
+    try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(120_000_000, 0xFFFF_FFFF, 1024));
 }
 
 test "packNcfg places BRP, SJW, TSEG1 and TSEG2" {

@@ -12,7 +12,7 @@ pub const length_max: u32 = 0xFFFF;
 /// Private-transfer descriptor: device index [22:16], RnW, response and
 /// STOP on completion.
 pub fn xferWord(addr: u8, rnw: bool) u32 {
-    return (@as(u32, addr) << 16) | (@as(u32, @intFromBool(rnw)) << 29) | (1 << 30) | (1 << 31);
+    return (@as(u32, addr & ccc.addr_mask) << 16) | (@as(u32, @intFromBool(rnw)) << 29) | (1 << 30) | (1 << 31);
 }
 
 /// Up to four bytes ride in the descriptor; longer writes declare the length
@@ -91,4 +91,8 @@ test "read declares the length and drains the FIFO" {
     xfer.read(&r, 0x0B, &buf);
     try expectLog(&r, &.{ .{ 0x150, 0xE00B_0000 }, .{ 0x150, 6 << 16 } });
     try std.testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 }, &buf);
+}
+
+test "xferWord masks device index to 7 bits" {
+    try std.testing.expectEqual(xfer.xferWord(0x7F, true), xfer.xferWord(0xFF, true));
 }

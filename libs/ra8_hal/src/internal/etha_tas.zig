@@ -84,17 +84,17 @@ pub fn validate(ops: anytype, queues: *const Queues) u16 {
             ops.logError("etha_tas: queue entries null");
             return null_ptr;
         };
+        total += q.count;
+        if (total > entries_max) {
+            ops.logError("etha_tas: total entries exceed TAS RAM capacity");
+            return invalid_arg;
+        }
         for (entries[0..q.count]) |en| {
             if (en.gate_time_ns > mask_gtl) {
                 ops.logError("etha_tas: gate time exceeds TASGTL[27:0]");
                 return invalid_arg;
             }
         }
-        total += q.count;
-    }
-    if (total > entries_max) {
-        ops.logError("etha_tas: total entries exceed TAS RAM capacity");
-        return invalid_arg;
     }
     return ok;
 }
@@ -366,4 +366,13 @@ test "wait honours Regs.eval override in ramReset" {
     var r_fail = Regs{ .ready_reads = 0, .force_eval = false };
     try std.testing.expectEqual(tas.hw_timeout, tas.ramReset(&r_fail, &o));
     try std.testing.expectEqual(tas.spins, r_fail.eval_calls);
+}
+
+test "validate rejects count past TAS RAM capacity before reading entries" {
+    var o = Ops{};
+    var q = queuesOf();
+    const single = [_]tas.Entry{.{ .gate_time_ns = 1, .gate_open = true }};
+    q[0] = .{ .entries = &single, .count = 500 };
+    try std.testing.expectEqual(tas.invalid_arg, tas.validate(&o, &q));
+    try std.testing.expectEqualStrings("etha_tas: total entries exceed TAS RAM capacity", o.err.?);
 }

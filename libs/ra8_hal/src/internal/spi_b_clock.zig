@@ -13,7 +13,7 @@ pub const spsr_errs: u32 = 0x1D00_0000; // OVRF | MODF | PERF | UDRF
 /// inputs give nothing usable (f_RSPCK = PCLKA / (2 * (SPBR + 1)), N = 0).
 pub fn spbr(baud_hz: u32, pclka_hz: u32) u8 {
     if (baud_hz == 0 or pclka_hz == 0) return 0;
-    const n = pclka_hz / (2 *% baud_hz);
+    const n = @as(u64, pclka_hz) / (@as(u64, baud_hz) * 2);
     if (n == 0) return 0;
     return @intCast(@min(n - 1, 0xFF));
 }
@@ -51,6 +51,9 @@ test "SPBR is 0 for unusable inputs and clamps at 0xFF" {
     try std.testing.expectEqual(@as(u8, 0), clock.spbr(0, 125_000_000));
     try std.testing.expectEqual(@as(u8, 0), clock.spbr(1_000_000, 0));
     try std.testing.expectEqual(@as(u8, 0), clock.spbr(200_000_000, 125_000_000));
+    try std.testing.expectEqual(@as(u8, 0), clock.spbr(0x8000_0000, 125_000_000));
+    try std.testing.expectEqual(@as(u8, 0), clock.spbr(0x8000_0001, 125_000_000));
+    try std.testing.expectEqual(@as(u8, 0), clock.spbr(0xFFFF_FFFF, 125_000_000));
     try std.testing.expectEqual(@as(u8, 0xFF), clock.spbr(1_000, 125_000_000));
 }
 

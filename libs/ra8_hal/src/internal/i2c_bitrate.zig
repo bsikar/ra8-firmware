@@ -40,6 +40,9 @@ fn clampHalf(total: u32) u8 {
 /// `internal_i2c_bitrate` after the null and zero-clock checks: each bit
 /// takes (BRH+1)+(BRL+1) IICphi cycles, split evenly.
 pub fn solve(bus_hz: u32, pclkb_hz: u32) Rate {
+    if (bus_hz == 0 or pclkb_hz == 0) {
+        return .{ .cks = 0, .brh = br_reserved_hi, .brl = br_reserved_hi };
+    }
     var total = pclkb_hz / bus_hz;
     const cks = pickCks(&total);
     const field = br_reserved_hi | clampHalf(total);
@@ -49,7 +52,7 @@ pub fn solve(bus_hz: u32, pclkb_hz: u32) Rate {
 /// ICMR1 with CKS[6:4] replaced and the other bits kept.
 pub fn icmr1WithCks(icmr1: u8, cks: u8) u8 {
     const mask: u8 = cks_max << icmr1_cks_pos;
-    return (icmr1 & ~mask) | (cks << icmr1_cks_pos);
+    return (icmr1 & ~mask) | ((cks & cks_max) << icmr1_cks_pos);
 }
 
 const std = @import("std");
@@ -85,4 +88,8 @@ test "clampHalf clamps to the 5-bit field" {
 test "icmr1WithCks replaces only CKS[6:4]" {
     try std.testing.expectEqual(@as(u8, 0x8F | (3 << 4)), br.icmr1WithCks(0xFF, 3));
     try std.testing.expectEqual(@as(u8, 0x70), br.icmr1WithCks(0x00, 7));
+    try std.testing.expectEqual(@as(u8, 0x70), br.icmr1WithCks(0x00, 0xFF));
+    const z = br.solve(0, 100_000_000);
+    try std.testing.expectEqual(@as(u8, 0), z.cks);
+    try std.testing.expectEqual(br.br_reserved_hi, z.brh);
 }

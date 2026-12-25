@@ -48,17 +48,19 @@ pub fn hmac(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, msg_opt: ?
     };
     if (!guarded) return rsip.err_not_supported;
     if (msg_opt == null and msg_len != 0) return rsip.err_null_ptr;
-    const needed: u32 = switch (key.alg) {
-        rsip.oem_cmd_hmac_sha224, rsip.oem_cmd_hmac_sha512_224 => 28,
-        rsip.oem_cmd_hmac_sha256, rsip.oem_cmd_hmac_sha512_256 => 32,
-        rsip.oem_cmd_hmac_sha384 => 48,
-        rsip.oem_cmd_hmac_sha512 => 64,
+    const spec: struct { alg: u32, needed: u32 } = switch (key.alg) {
+        rsip.oem_cmd_hmac_sha224 => .{ .alg = 1, .needed = 28 },
+        rsip.oem_cmd_hmac_sha256 => .{ .alg = 2, .needed = 32 },
+        rsip.oem_cmd_hmac_sha384 => .{ .alg = 3, .needed = 48 },
+        rsip.oem_cmd_hmac_sha512 => .{ .alg = 4, .needed = 64 },
+        rsip.oem_cmd_hmac_sha512_224 => .{ .alg = 5, .needed = 28 },
+        rsip.oem_cmd_hmac_sha512_256 => .{ .alg = 6, .needed = 32 },
         else => return rsip.err_invalid_arg,
     };
-    if (mac_len < needed) return rsip.err_invalid_arg;
+    if (mac_len < spec.needed) return rsip.err_invalid_arg;
     hw.write32(rsip.off_hash_hmac, key.alg);
     rsip.loadHandle(hw, key);
-    return hash(hw, guarded, 2, msg_opt, msg_len, mac, needed);
+    return hash(hw, guarded, spec.alg, msg_opt, msg_len, mac, spec.needed);
 }
 
 pub fn oemBlVerGet(hw: anytype, guarded: bool, out_opt: ?*u32) u16 {
@@ -249,8 +251,14 @@ const MockHw = struct {
     bl_ver: u32 = 1,
     bl_lock: u32 = 0,
     dotf0: u32 = 0,
+    hash_ctrl: u32 = 0,
+    digest_reads: u32 = 0,
 
     pub fn read32(self: *MockHw, off: u16) u32 {
+        if (off == rsip.off_hash_digest) {
+            self.digest_reads += 1;
+            return 0xA1A2_A3A4;
+        }
         return switch (off) {
             rsip.off_oem_bl_ver => self.bl_ver,
             rsip.off_oem_bl_lock => self.bl_lock,
@@ -265,6 +273,7 @@ const MockHw = struct {
         if (off == rsip.off_oem_bl_ver) self.bl_ver = val;
         if (off == rsip.off_oem_bl_lock) self.bl_lock = val;
         if (off == rsip.off_dotf0_ctrl) self.dotf0 = val;
+        if (off == rsip.off_hash_ctrl) self.hash_ctrl = val;
     }
     pub fn pollBit(_: *MockHw, _: u16, _: u32, cond: bool) bool {
         return cond;
@@ -283,4 +292,25 @@ test "asym unguarded fails closed; guarded KV/BL/DOTF/KDF run" {
     try std.testing.expectEqual(rsip.err_not_supported, asym.dotfRoute(&hw, false, 0, 3, true));
     try std.testing.expectEqual(@as(u16, 0), asym.dotfRoute(&hw, true, 0, 3, true));
     try std.testing.expectEqual(@as(u32, (3 << 16) | 1), hw.dotf0);
+}
+
+test "hmac routes each HMAC key algorithm to its matching hash algorithm and length" {
+    const cases = [_]struct { key_alg: u32, hash_alg: u32, bytes: u32 }{
+        .{ .key_alg = rsip.oem_cmd_hmac_sha224, .hash_alg = 1, .bytes = 28 },
+        .{ .key_alg = rsip.oem_cmd_hmac_sha256, .hash_alg = 2, .bytes = 32 },
+        .{ .key_alg = rsip.oem_cmd_hmac_sha384, .hash_alg = 3, .bytes = 48 },
+        .{ .key_alg = rsip.oem_cmd_hmac_sha512, .hash_alg = 4, .bytes = 64 },
+        .{ .key_alg = rsip.oem_cmd_hmac_sha512_224, .hash_alg = 5, .bytes = 28 },
+        .{ .key_alg = rsip.oem_cmd_hmac_sha512_256, .hash_alg = 6, .bytes = 32 },
+    };
+    const msg = "abc";
+    for (cases) |c| {
+        var hw = MockHw{};
+        var key = rsip.Handle{ .alg = c.key_alg, .body_words = 8 };
+        var mac: [64]u8 = @splat(0);
+        try std.testing.expectEqual(rsip.ok, asym.hmac(&hw, true, &key, msg, msg.len, &mac, c.bytes));
+        try std.testing.expectEqual(c.hash_alg, hw.hash_ctrl);
+        try std.testing.expectEqual(c.bytes / 4, hw.digest_reads);
+        try std.testing.expectEqual(@as(u8, 0xA4), mac[c.bytes - 4]);
+    }
 }

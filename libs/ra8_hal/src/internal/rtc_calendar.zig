@@ -80,7 +80,11 @@ fn binToBcd(bin: u8) u8 {
 
 /// Count registers are written only while START = 0, then START is restored.
 pub fn set(hw: anytype, cal: *volatile Cal, rcr2: *volatile u8, dt: *const Datetime) u16 {
-    if (dt.year < year_base) return invalid_arg;
+    if (dt.year < year_base or dt.year > year_base + 99) return invalid_arg;
+    if (dt.month == 0 or dt.month > 12) return invalid_arg;
+    if (dt.day == 0 or dt.day > 31) return invalid_arg;
+    if (dt.weekday > 6) return invalid_arg;
+    if (dt.hour > alarm_max_hour or dt.minute > alarm_max_min or dt.second > alarm_max_sec) return invalid_arg;
     const saved = rcr2.*;
     rcr2.* = saved & ~rcr2_start;
     hw.wait(rcr2, rcr2_start, 0);
@@ -193,4 +197,29 @@ test "setAlarm enables hh:mm:ss, wildcards the date and checks ranges" {
     a.hour = 0;
     a.second = 60;
     try std.testing.expectEqual(test_sut.invalid_arg, test_sut.setAlarm(&cal, &a));
+}
+
+test "set rejects out-of-range year and calendar fields without panicking or writing" {
+    var waits: std.ArrayList(u8) = .empty;
+    defer waits.deinit(std.testing.allocator);
+    var year: u32 = 0;
+    var cal = zeroCal();
+    var rcr2: u8 = 0x41;
+    const hw = Hw{ .waits = &waits, .year = &year };
+    const bad_cases = [_]test_sut.Datetime{
+        .{ .year = 2100, .month = 1, .day = 1, .weekday = 0, .hour = 0, .minute = 0, .second = 0 },
+        .{ .year = 2160, .month = 1, .day = 1, .weekday = 0, .hour = 0, .minute = 0, .second = 0 },
+        .{ .year = 2026, .month = 0, .day = 1, .weekday = 0, .hour = 0, .minute = 0, .second = 0 },
+        .{ .year = 2026, .month = 13, .day = 1, .weekday = 0, .hour = 0, .minute = 0, .second = 0 },
+        .{ .year = 2026, .month = 1, .day = 0, .weekday = 0, .hour = 0, .minute = 0, .second = 0 },
+        .{ .year = 2026, .month = 1, .day = 32, .weekday = 0, .hour = 0, .minute = 0, .second = 0 },
+        .{ .year = 2026, .month = 1, .day = 1, .weekday = 7, .hour = 0, .minute = 0, .second = 0 },
+        .{ .year = 2026, .month = 1, .day = 1, .weekday = 0, .hour = 24, .minute = 0, .second = 0 },
+        .{ .year = 2026, .month = 1, .day = 1, .weekday = 0, .hour = 0, .minute = 60, .second = 0 },
+        .{ .year = 2026, .month = 1, .day = 1, .weekday = 0, .hour = 0, .minute = 0, .second = 200 },
+    };
+    for (bad_cases) |dt| {
+        try std.testing.expectEqual(test_sut.invalid_arg, test_sut.set(hw, &cal, &rcr2, &dt));
+    }
+    try std.testing.expectEqual(@as(usize, 0), waits.items.len);
 }

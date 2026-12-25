@@ -38,7 +38,8 @@ pub fn priv_program_rect_bbox(rect: ?*const anyopaque) callconv(.c) void {
             @as(*volatile u32, @ptrFromInt(drw_mod.drw_base + off)).* = v;
         }
     };
-    drw_mod.programRectBbox(Mmio{}, @ptrCast(@alignCast(rect.?)));
+    const r = rect orelse return;
+    drw_mod.programRectBbox(Mmio{}, @ptrCast(@alignCast(r)));
 }
 pub extern fn priv_ra8_drw_internal_rect_origin(rect: ?*const anyopaque) callconv(.c) u32;
 pub extern fn priv_ra8_drw_internal_texpitch_px() callconv(.c) u32;

@@ -39,7 +39,7 @@ fn bounds(comptime T: type) [2]i32 {
 
 /// Quantize `in` into `out` (same length). `scale` must be > 0.
 pub fn quantize(comptime T: type, in: []const f32, out: []T, scale: f32, zero_point: i32) Error!void {
-    if (scale <= 0.0) return error.ScaleNotPositive;
+    if (!(scale > 0.0) or !std.math.isFinite(scale)) return error.ScaleNotPositive;
     const range = bounds(T);
     for (in, out) |real, *q| {
         q.* = @intCast(roundClamp(real / scale, zero_point, range[0], range[1]));
@@ -95,6 +95,8 @@ test "quantize refuses a scale that is zero or negative and leaves out alone" {
     var out = [_]i8{42};
     try std.testing.expectError(error.ScaleNotPositive, npu_quant.quantize(i8, &in, &out, 0.0, 0));
     try std.testing.expectError(error.ScaleNotPositive, npu_quant.quantize(i8, &in, &out, -1.0, 0));
+    try std.testing.expectError(error.ScaleNotPositive, npu_quant.quantize(i8, &in, &out, std.math.nan(f32), 0));
+    try std.testing.expectError(error.ScaleNotPositive, npu_quant.quantize(i8, &in, &out, std.math.inf(f32), 0));
     try std.testing.expectEqual(@as(i8, 42), out[0]);
 }
 

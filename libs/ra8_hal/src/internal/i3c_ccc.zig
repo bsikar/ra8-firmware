@@ -28,15 +28,15 @@ pub const Target = extern struct { pid: [6]u8, bcr: u8, dcr: u8, dynamic_address
 /// CCC command descriptor (FSP I3C_CMD_DESC_*): CP, opcode [14:7], device
 /// index [22:16], RnW, response and STOP on completion.
 fn cccWord(ccc: u8, addr: u8, rnw: bool) u32 {
-    return (1 << 15) | (@as(u32, ccc) << 7) | (@as(u32, addr) << 16) | (@as(u32, @intFromBool(rnw)) << 29) | roc_toc;
+    return (1 << 15) | (@as(u32, ccc) << 7) | (@as(u32, addr & addr_mask) << 16) | (@as(u32, @intFromBool(rnw)) << 29) | roc_toc;
 }
 
 fn entdaaWord(count: u8) u32 {
-    return attr_addr_assgn | (@as(u32, ccc_entdaa) << 7) | (@as(u32, count) << 26) | roc_toc;
+    return attr_addr_assgn | (@as(u32, ccc_entdaa) << 7) | (@as(u32, count & 0x0F) << 26) | roc_toc;
 }
 
 fn immedWord(cmd: u32, len: usize) u32 {
-    return cmd | attr_immed | (@as(u32, @intCast(len)) << 23);
+    return cmd | attr_immed | ((@as(u32, @intCast(len)) & 0x07) << 23);
 }
 
 /// Bytes packed LSB-first into one word (the immediate payload and the
@@ -192,4 +192,9 @@ test "recv declares the length and reads the FIFO" {
     test_sut.recv(&r, 0x8B, 0x21, &buf);
     try expectLog(&r, &.{ .{ 0x150, test_sut.cccWord(0x8B, 0x21, true) }, .{ 0x150, 5 << 16 } });
     try std.testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33, 0x44, 0x55 }, &buf);
+}
+
+test "cccWord and entdaaWord mask addr and count to their descriptor bitfields" {
+    try std.testing.expectEqual(test_sut.cccWord(0x06, 0x7F, false), test_sut.cccWord(0x06, 0xFF, false));
+    try std.testing.expectEqual(test_sut.entdaaWord(0x0F), test_sut.entdaaWord(0xFF));
 }
