@@ -5,6 +5,7 @@
 //! ra8_flash_config.c (RA8FW-808) and the extra-MRAM write / erase built
 //! on it (RA8FW-810). Words are in internal/flash_cfgset.zig.
 
+const std = @import("std");
 const common = @import("hal_common.zig");
 const rt = @import("flash_rt.zig");
 const cfg = @import("internal/flash_cfgset.zig");
@@ -45,22 +46,31 @@ export fn ra8_flash_set_startup_area(target: u8, temporary: bool) u16 {
 }
 
 export fn ra8_flash_get_startup_area(out_btflg: ?*u8, out_fspr: ?*u8) u16 {
-    if (!rt.present(out_btflg, "out_btflg must not be nullptr")) return common.k_ra8_err_null_ptr;
-    if (!rt.present(out_fspr, "out_fspr must not be nullptr")) return common.k_ra8_err_null_ptr;
+    const btflg = out_btflg orelse {
+        _ = rt.present(out_btflg, "out_btflg must not be nullptr");
+        return common.k_ra8_err_null_ptr;
+    };
+    const fspr = out_fspr orelse {
+        _ = rt.present(out_fspr, "out_fspr must not be nullptr");
+        return common.k_ra8_err_null_ptr;
+    };
     const flags = cfg.startupFlags(read32(cfg.reg(cfg.off_msuasmon)));
-    out_btflg.?.* = flags.btflg;
-    out_fspr.?.* = flags.fspr;
+    btflg.* = flags.btflg;
+    fspr.* = flags.fspr;
     return ok;
 }
 
 export fn ra8_flash_config_set_write(target_addr: u32, words: ?[*]const u16) u16 {
-    if (!rt.present(words, "words must not be nullptr")) return common.k_ra8_err_null_ptr;
+    const word_ptr = words orelse {
+        _ = rt.present(words, "words must not be nullptr");
+        return common.k_ra8_err_null_ptr;
+    };
     const r = cfg.region(target_addr);
     if (r == .none) return common.k_ra8_err_invalid_arg;
     @as(*volatile u32, @ptrFromInt(cfg.reg(cfg.off_msaddr))).* = target_addr;
     priv_ra8_flash_internal_maci_cmd8(cfg.opener(r));
     priv_ra8_flash_internal_maci_cmd8(cfg.cmd_word_count);
-    for (words.?[0..cfg.word_count]) |w| priv_ra8_flash_internal_maci_cmd16(w);
+    for (word_ptr[0..cfg.word_count]) |w| priv_ra8_flash_internal_maci_cmd16(w);
     priv_ra8_flash_internal_maci_cmd8(cfg.cmd_final);
     const err = priv_ra8_flash_internal_wait_mrdy(cfg.maci_spin_limit);
     if (err != ok) return err;
@@ -69,15 +79,22 @@ export fn ra8_flash_config_set_write(target_addr: u32, words: ?[*]const u16) u16
 }
 
 export fn ra8_flash_extra_mram_write(mram_addr: u32, src: ?[*]const u8, len: u32) u16 {
-    if (!rt.present(src, "src must not be nullptr")) return common.k_ra8_err_null_ptr;
+    const src_ptr = src orelse {
+        _ = rt.present(src, "src must not be nullptr");
+        return common.k_ra8_err_null_ptr;
+    };
     if (!cfg.writeOk(mram_addr, len)) return common.k_ra8_err_invalid_arg;
     var err = ra8_flash_enter_pe_mode();
     if (err != ok) return err;
-    const bytes = src.?[0..len];
+    const bytes = src_ptr[0..len];
     var done: u32 = 0;
-    while (done < len) : (done += cfg.set_bytes) {
+    while (len - done >= cfg.set_bytes) : (done += cfg.set_bytes) {
+        const dst_addr = std.math.add(u32, mram_addr, done) catch {
+            err = common.k_ra8_err_invalid_arg;
+            break;
+        };
         const words = cfg.packWords(bytes, done);
-        err = ra8_flash_config_set_write(mram_addr + done, &words);
+        err = ra8_flash_config_set_write(dst_addr, &words);
         if (err != ok) break;
     }
     const exit_err = ra8_flash_exit_pe_mode();

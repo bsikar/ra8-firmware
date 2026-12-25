@@ -4,6 +4,7 @@
 //! HAL exports for ra8_smbus.h (RA8FW-621). The C
 //! ra8_i2c_bus_ops_t function pointers are wrapped as the `Bus` value.
 
+const std = @import("std");
 const common = @import("hal_common.zig");
 const sm = @import("internal/smbus.zig");
 
@@ -18,13 +19,20 @@ const CBus = struct {
     ops: BusOps,
 
     pub fn write(b: CBus, addr: u8, data: []const u8, stop: bool) u16 {
-        return b.ops.write.?(b.ops.ctx, addr, data.ptr, @intCast(data.len), stop);
+        const write_fn = b.ops.write orelse return common.k_ra8_err_null_ptr;
+        const n = std.math.cast(u32, data.len) orelse return common.k_ra8_err_invalid_size;
+        return write_fn(b.ops.ctx, addr, data.ptr, n, stop);
     }
     pub fn read(b: CBus, addr: u8, data: []u8) u16 {
-        return b.ops.read.?(b.ops.ctx, addr, data.ptr, @intCast(data.len));
+        const read_fn = b.ops.read orelse return common.k_ra8_err_null_ptr;
+        const n = std.math.cast(u32, data.len) orelse return common.k_ra8_err_invalid_size;
+        return read_fn(b.ops.ctx, addr, data.ptr, n);
     }
     pub fn transfer(b: CBus, addr: u8, wr: []const u8, rd: []u8) u16 {
-        return b.ops.transfer.?(b.ops.ctx, addr, wr.ptr, @intCast(wr.len), rd.ptr, @intCast(rd.len));
+        const transfer_fn = b.ops.transfer orelse return common.k_ra8_err_null_ptr;
+        const wr_n = std.math.cast(u32, wr.len) orelse return common.k_ra8_err_invalid_size;
+        const rd_n = std.math.cast(u32, rd.len) orelse return common.k_ra8_err_invalid_size;
+        return transfer_fn(b.ops.ctx, addr, wr.ptr, wr_n, rd.ptr, rd_n);
     }
     pub fn logError(_: CBus, msg: [*:0]const u8) void {
         common.ra8_log_emit_error(tag, msg);

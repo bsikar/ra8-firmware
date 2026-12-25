@@ -161,7 +161,8 @@ pub fn init(hw: anytype, s: *State, cfg_opt: ?*const Config) u16 {
         hw.logErr("init: bad cfg", v_err);
         return v_err;
     }
-    const cfg = cfg_opt.?;
+    const cfg = cfg_opt orelse return common.k_ra8_err_null_ptr;
+    const timing_cfg = cfg.p_timing orelse return common.k_ra8_err_null_ptr;
     hw.unstopMstp(cfg.mode);
     hw.write32(off_mdc, if (cfg.mode == mode_dsi_host) mdc_hosten else 0);
     hw.write32(off_refcr, (@as(u32, cfg.pclka_mhz) - refcr_rfreq_bias) & refcr_rfreq_mask);
@@ -185,7 +186,7 @@ pub fn init(hw: anytype, s: *State, cfg_opt: ?*const Config) u16 {
         hw.write32(off_esccr, 0);
         hw.write32(off_plocr, 0);
     }
-    writeTiming(hw, cfg.p_timing.?);
+    writeTiming(hw, timing_cfg);
     hw.write32(off_ocr, ocr_dphyen);
     s.lane_count = cfg.lane_count;
     s.lane_enable_mask = lane_mask_default;
@@ -415,4 +416,22 @@ test "lane count and enable state track constraints" {
     try std.testing.expect(!phy.isLaneEnabled(&s, phy.lane_d1));
     try std.testing.expectEqual(@as(u16, 0x103), phy.setLaneEnable(&s, phy.lane_d1, true));
     try std.testing.expectEqual(@as(u16, 0x107), phy.setLaneEnable(&s, phy.lane_d2, true));
+}
+
+test "init rejects null cfg and null timing pointer cleanly" {
+    var hw = MockHw{};
+    var s = phy.State{};
+    try std.testing.expectEqual(common.k_ra8_err_null_ptr, phy.init(&hw, &s, null));
+    const bad_cfg: phy.Config = .{
+        .mode = phy.mode_dsi_host,
+        .pclka_mhz = 100,
+        .line_rate_mbps = 400,
+        .lane_count = 2,
+        .clk_mode = phy.clk_continuous,
+        .eotp = phy.eotp_enabled,
+        .pll = .{ .idiv = 0, .pmul = 1, .nfmul = 0, .nmul_int = 80 },
+        .escdiv = 5,
+        .p_timing = null,
+    };
+    try std.testing.expectEqual(common.k_ra8_err_null_ptr, phy.init(&hw, &s, &bad_cfg));
 }

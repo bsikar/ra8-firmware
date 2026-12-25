@@ -249,22 +249,27 @@ const Rec = struct {
 };
 
 fn onEvent(ctx: ?*anyopaque, v: u32) callconv(.c) void {
-    const r: *Rec = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const r: *Rec = @ptrCast(@alignCast(raw));
+    if (r.calls >= r.vals.len) return;
     r.vals[r.calls] = v;
     r.calls += 1;
 }
 
 fn onPair(ctx: ?*anyopaque, id: u8, v: u32) callconv(.c) void {
-    const r: *Rec = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const r: *Rec = @ptrCast(@alignCast(raw));
+    if (r.calls >= r.vals.len) return;
     r.ids[r.calls] = id;
     r.vals[r.calls] = v;
     r.calls += 1;
 }
 
 fn onError(ctx: ?*anyopaque, report: *const irq.ErrorReport) callconv(.c) void {
-    const r: *Rec = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const r: *Rec = @ptrCast(@alignCast(raw));
     r.last = report.*;
-    r.reports += 1;
+    r.reports +|= 1;
 }
 
 test "dispatch clears only RXDET and passes the RXST snapshot" {

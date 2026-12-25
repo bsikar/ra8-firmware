@@ -94,6 +94,7 @@ pub const Mux = struct {
     }
 
     pub fn collides(m: *const Mux, cl: *const Class) bool {
+        if (@as(u16, cl.first) + cl.count > max_ifs) return true;
         for (0..cl.count) |i| {
             if (m.owner_plus_one[cl.first + i] != 0) return true;
         }
@@ -153,7 +154,8 @@ fn initOk(_: ?*anyopaque) callconv(.c) u16 {
     return 0;
 }
 fn setupEcho(ctx: ?*anyopaque, s: *const test_sut.Setup) callconv(.c) u16 {
-    const seen: *u8 = @ptrCast(ctx.?);
+    const raw = ctx orelse return test_sut.err_null_ptr;
+    const seen: *u8 = @ptrCast(raw);
     seen.* = s.b_request;
     return 0;
 }
@@ -226,6 +228,12 @@ test "class handle_setup callback receives the setup" {
     var c = class(0, 1);
     c.ctx = &seen;
     const s = test_sut.Setup{ .bm_request_type = 0x21, .b_request = 0x22, .w_value = 0, .w_index = 0, .w_length = 0 };
-    try std.testing.expectEqual(@as(u16, 0), c.handle_setup.?(c.ctx, &s));
+    const handler = c.handle_setup orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u16, 0), handler(c.ctx, &s));
     try std.testing.expectEqual(@as(u8, 0x22), seen);
+}
+
+test "collides treats out-of-range interface spans safely without trapping" {
+    const mux = test_sut.Mux.fresh(0);
+    try std.testing.expect(mux.collides(&class(15, 2)));
 }

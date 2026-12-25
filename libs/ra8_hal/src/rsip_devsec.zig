@@ -36,8 +36,8 @@ fn nullErr(msg: [*:0]const u8) u16 {
 }
 
 export fn ra8_rsip_life_get(out: ?*u32) u16 {
-    if (out == null) return nullErr("life_get: out must not be nullptr");
-    return devsec.lifeGet(Hw{}, guarded, out.?);
+    const dst = out orelse return nullErr("life_get: out must not be nullptr");
+    return devsec.lifeGet(Hw{}, guarded, dst);
 }
 
 export fn ra8_rsip_life_advance(state: u32) u16 {
@@ -45,8 +45,8 @@ export fn ra8_rsip_life_advance(state: u32) u16 {
 }
 
 export fn ra8_rsip_debug_level_get(out: ?*u8) u16 {
-    if (out == null) return nullErr("debug_level_get: out must not be nullptr");
-    return devsec.debugLevelGet(Hw{}, guarded, out.?);
+    const dst = out orelse return nullErr("debug_level_get: out must not be nullptr");
+    return devsec.debugLevelGet(Hw{}, guarded, dst);
 }
 
 export fn ra8_rsip_debug_level_set(level: u8) u16 {
@@ -58,8 +58,8 @@ export fn ra8_rsip_tamper_enable(sources: u32) u16 {
 }
 
 export fn ra8_rsip_tamper_status(out: ?*u32) u16 {
-    if (out == null) return nullErr("tamper_status: out must not be nullptr");
-    return devsec.tamperStatus(Hw{}, guarded, out.?);
+    const dst = out orelse return nullErr("tamper_status: out must not be nullptr");
+    return devsec.tamperStatus(Hw{}, guarded, dst);
 }
 
 export fn ra8_rsip_tamper_ack(mask: u32) u16 {

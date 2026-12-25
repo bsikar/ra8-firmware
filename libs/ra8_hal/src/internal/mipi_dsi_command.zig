@@ -31,13 +31,14 @@ pub fn sendLong(tx: anytype, dt: u8, payload: ?[*]const u8, len: u16) u16 {
 
 /// Short packet (zero padded) up to two bytes, else long packet via LP escape.
 pub fn sendPayload(tx: anytype, dt: u8, payload: ?[*]const u8, len: u16) u16 {
-    if (len > 0 and payload == null) return err_null_ptr;
+    if (len == 0) return tx.short(dt, vc0, 0, 0);
+    const p = payload orelse return err_null_ptr;
     if (len <= short_payload_max) {
-        const p0: u8 = if (len > 0) payload.?[0] else 0;
-        const p1: u8 = if (len > 1) payload.?[1] else 0;
+        const p0: u8 = p[0];
+        const p1: u8 = if (len > 1) p[1] else 0;
         return tx.short(dt, vc0, p0, p1);
     }
-    return tx.long(dt, vc0, payload, len, true);
+    return tx.long(dt, vc0, p, len, true);
 }
 
 const std = @import("std");

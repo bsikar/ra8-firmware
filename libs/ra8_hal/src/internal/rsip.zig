@@ -215,7 +215,7 @@ pub fn complete(hw: anytype, done_mask: u32) u16 {
 
 pub fn pushBytesToPort(hw: anytype, off: u16, in: [*]const u8, len: u32) void {
     var i: u32 = 0;
-    while (i + 4 <= len) : (i += 4) {
+    while (len - i >= 4) : (i += 4) {
         hw.write32(off, packLe(in + i));
     }
     if (i < len) {
@@ -261,7 +261,7 @@ pub fn asymPush(hw: anytype, off: u16, buf: [*]const u8, len: u32) void {
 
 pub fn asymPull(hw: anytype, off: u16, buf: [*]u8, len: u32) void {
     var i: u32 = 0;
-    while (i + 4 <= len) : (i += 4) {
+    while (len - i >= 4) : (i += 4) {
         unpackLe(hw.read32(off), buf + i);
     }
     if (i < len) {
@@ -422,6 +422,7 @@ fn sha256Compress(st: *[8]u32, block: *const [64]u8) void {
     st[5] +%= f;
     st[6] +%= g;
     st[7] +%= h;
+    std.crypto.secureZero(u32, &w);
 }
 
 pub fn sha256Init(hw: anytype, ctx_opt: ?*Sha256Ctx) u16 {
@@ -442,11 +443,11 @@ pub fn sha256Update(hw: anytype, ctx_opt: ?*Sha256Ctx, data_opt: ?[*]const u8, l
         return err_null_ptr;
     };
     if (data_opt == null and len != 0) return err_null_ptr;
-    if (ctx.initialized != 1) return err_invalid_state;
+    if (ctx.initialized != 1 or ctx.used >= 64) return err_invalid_state;
     if (len == 0) return ok;
     const max_bytes: u64 = 0xFFFF_FFFF_FFFF_FFFF / 8;
     if (ctx.total_bytes > max_bytes or @as(u64, len) > (max_bytes - ctx.total_bytes)) return err_invalid_size;
-    const data = data_opt.?;
+    const data = data_opt orelse return err_null_ptr;
     var consumed: u32 = 0;
     while (ctx.used != 0 and consumed < len) {
         ctx.block[ctx.used] = data[consumed];
@@ -479,8 +480,8 @@ pub fn sha256Final(hw: anytype, ctx_opt: ?*Sha256Ctx, out_opt: ?[*]u8) u16 {
         hw.logErr("digest_out must not be nullptr");
         return err_null_ptr;
     };
-    if (ctx.initialized != 1) return err_invalid_state;
-    const bit_len: u64 = ctx.total_bytes * 8;
+    if (ctx.initialized != 1 or ctx.used >= 64) return err_invalid_state;
+    const bit_len: u64 = ctx.total_bytes *% 8;
     ctx.block[ctx.used] = 0x80;
     ctx.used += 1;
     if (ctx.used > 56) {
@@ -501,8 +502,8 @@ pub fn sha256Final(hw: anytype, ctx_opt: ?*Sha256Ctx, out_opt: ?[*]u8) u16 {
         out[b + 2] = @truncate(ctx.state[w] >> 8);
         out[b + 3] = @truncate(ctx.state[w]);
     }
-    ctx.state = @splat(0);
-    ctx.block = @splat(0);
+    std.crypto.secureZero(u32, &ctx.state);
+    std.crypto.secureZero(u8, &ctx.block);
     ctx.total_bytes = 0;
     ctx.used = 0;
     ctx.initialized = 0;
@@ -519,8 +520,14 @@ pub fn sha256OneShot(hw: anytype, msg_opt: ?[*]const u8, msg_len: u32, digest_op
         return err_null_ptr;
     };
     var ctx: Sha256Ctx = undefined;
-    _ = sha256Init(hw, &ctx);
-    _ = sha256Update(hw, &ctx, msg, msg_len);
+    const init_err = sha256Init(hw, &ctx);
+    if (init_err != ok) return init_err;
+    const upd_err = sha256Update(hw, &ctx, msg, msg_len);
+    if (upd_err != ok) {
+        std.crypto.secureZero(u32, &ctx.state);
+        std.crypto.secureZero(u8, &ctx.block);
+        return upd_err;
+    }
     return sha256Final(hw, &ctx, digest);
 }
 
@@ -535,16 +542,18 @@ pub fn hmacSha256Init(hw: anytype, ctx_opt: ?*HmacSha256Ctx, key_opt: ?[*]const 
         const d_err = sha256OneShot(hw, key_opt, key_len, &ctx.key_block);
         if (d_err != ok) return d_err;
     } else if (key_len > 0) {
-        const k = key_opt.?;
+        const k = key_opt orelse return err_null_ptr;
         for (0..key_len) |i| ctx.key_block[i] = k[i];
     }
     const init_err = sha256Init(hw, &ctx.inner);
     if (init_err != ok) return init_err;
     var ipad: [64]u8 = undefined;
+    defer std.crypto.secureZero(u8, &ipad);
     for (0..64) |i| ipad[i] = ctx.key_block[i] ^ 0x36;
     const upd_err = sha256Update(hw, &ctx.inner, &ipad, 64);
     if (upd_err != ok) {
         ctx.inner.initialized = 0;
+        std.crypto.secureZero(u8, &ctx.key_block);
         return upd_err;
     }
     ctx.initialized = 1;
@@ -571,15 +580,17 @@ pub fn hmacSha256Final(hw: anytype, ctx_opt: ?*HmacSha256Ctx, mac_opt: ?[*]u8) u
     };
     if (ctx.initialized != 1) return err_invalid_state;
     var inner_digest: [32]u8 = @splat(0);
+    defer std.crypto.secureZero(u8, &inner_digest);
     var res = sha256Final(hw, &ctx.inner, &inner_digest);
     if (res == ok) {
         var outer: [96]u8 = undefined;
+        defer std.crypto.secureZero(u8, &outer);
         for (0..64) |i| outer[i] = ctx.key_block[i] ^ 0x5C;
         for (0..32) |i| outer[64 + i] = inner_digest[i];
         res = sha256OneShot(hw, &outer, 96, mac);
     }
     ctx.initialized = 0;
-    ctx.key_block = @splat(0);
+    std.crypto.secureZero(u8, &ctx.key_block);
     return res;
 }
 
@@ -647,4 +658,21 @@ test "init/deinit, trngRead fail-closed, SHA-256 and HMAC-SHA-256 KAT" {
     try std.testing.expectEqual(@as(u16, 0), rsip.hmacSha256Final(&hw, &hctx, &mac));
     try std.testing.expectEqual(@as(u8, 0x5B), mac[0]);
     try std.testing.expectEqual(@as(u8, 0x43), mac[31]);
+}
+
+test "sha256 rejects corrupted used count and hmac scrubs key_block on final" {
+    var hw = MockHw{};
+    var ctx: rsip.Sha256Ctx = undefined;
+    try std.testing.expectEqual(@as(u16, 0), rsip.sha256Init(&hw, &ctx));
+    ctx.used = 64;
+    var dig: [32]u8 = @splat(0);
+    try std.testing.expectEqual(rsip.err_invalid_state, rsip.sha256Update(&hw, &ctx, "a", 1));
+    try std.testing.expectEqual(rsip.err_invalid_state, rsip.sha256Final(&hw, &ctx, &dig));
+
+    var hctx: rsip.HmacSha256Ctx = undefined;
+    try std.testing.expectEqual(rsip.err_null_ptr, rsip.hmacSha256Init(&hw, &hctx, null, 4));
+    try std.testing.expectEqual(@as(u16, 0), rsip.hmacSha256Init(&hw, &hctx, "secret", 6));
+    var mac: [32]u8 = @splat(0);
+    try std.testing.expectEqual(@as(u16, 0), rsip.hmacSha256Final(&hw, &hctx, &mac));
+    for (hctx.key_block) |b| try std.testing.expectEqual(@as(u8, 0), b);
 }

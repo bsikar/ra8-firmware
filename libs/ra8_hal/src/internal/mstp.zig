@@ -182,24 +182,24 @@ pub fn disable(hw: anytype, gate: *Gate, id: u16) u16 {
 
 /// `ra8_mstp_get_refcount`.
 pub fn refcount(hw: anytype, gate: *const Gate, id: u16, out_ref: ?*u8) u16 {
-    if (out_ref == null) {
+    const out = out_ref orelse {
         hw.errVal("get_refcount: out_ref", 0);
         return k_ra8_err_null_ptr;
-    }
+    };
     const d = decode(id) orelse return k_ra8_err_invalid_arg;
-    out_ref.?.* = gate.counts[d.reg][d.bit];
+    out.* = gate.counts[d.reg][d.bit];
     return k_ra8_ok;
 }
 
 /// `ra8_mstp_is_stopped`.
 pub fn stopped(hw: anytype, gate: *const Gate, id: u16, out_stopped: ?*bool) u16 {
     _ = gate;
-    if (out_stopped == null) {
+    const out = out_stopped orelse {
         hw.errVal("is_stopped: out_stopped", 0);
         return k_ra8_err_null_ptr;
-    }
+    };
     const d = decode(id) orelse return k_ra8_err_invalid_arg;
-    out_stopped.?.* = ((hw.read(d.reg) >> @as(u5, @intCast(d.bit))) & 1) != 0;
+    out.* = ((hw.read(d.reg) >> @as(u5, @intCast(d.bit))) & 1) != 0;
     return k_ra8_ok;
 }
 
@@ -232,7 +232,9 @@ const Fake = struct {
         pub fn poll(h: Hw, reg: u8, iter: u32, cond: bool) bool {
             _ = iter;
             h.f.polls += 1;
-            if (h.f.stuck_reg != null and h.f.stuck_reg.? == reg) return false;
+            if (h.f.stuck_reg) |sr| {
+                if (sr == reg) return false;
+            }
             return cond;
         }
         pub fn info(_: Hw, _: [*:0]const u8) void {}
