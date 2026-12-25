@@ -183,7 +183,7 @@ pub const VcomCode = struct {
 /// Quantize a positive VCOM magnitude (in mV, representing `-mv`) to the 9-bit DAC.
 pub fn encodeVcom(magnitude_mv: u16) Error!VcomCode {
     if (magnitude_mv > vcom_hw_max_mv) return error.VcomOutOfRange;
-    const rounded_steps: u16 = @min(@as(u16, 511), (magnitude_mv + (vcom_step_mv / 2)) / vcom_step_mv);
+    const rounded_steps: u16 = @intCast(@min(@as(u32, 511), (@as(u32, magnitude_mv) + (vcom_step_mv / 2)) / vcom_step_mv));
     return .{
         .vcom1 = @truncate(rounded_steps & 0xFF),
         .vcom2_bit0 = @truncate((rounded_steps >> 8) & 1),
@@ -757,4 +757,16 @@ test "tps651851 rejects invalid REVID and aborts on VCOM fault" {
     try std.testing.expectEqual(PowerState.faulted, drv.state);
     try std.testing.expect(!h.vcom_ctrl.state);
     try std.testing.expect(!h.pwrup.state);
+}
+
+test "encodeVcom handles boundary and maxInt magnitudes safely" {
+    const zero = try encodeVcom(0);
+    try std.testing.expectEqual(@as(u8, 0), zero.vcom1);
+    try std.testing.expectEqual(@as(u8, 0), zero.vcom2_bit0);
+    try std.testing.expectEqual(@as(u16, 0), zero.quantized_mv);
+    const max_valid = try encodeVcom(vcom_hw_max_mv);
+    try std.testing.expectEqual(@as(u8, 0xFF), max_valid.vcom1);
+    try std.testing.expectEqual(@as(u1, 1), max_valid.vcom2_bit0);
+    try std.testing.expectEqual(@as(u16, 5110), max_valid.quantized_mv);
+    try std.testing.expectError(Error.VcomOutOfRange, encodeVcom(std.math.maxInt(u16)));
 }

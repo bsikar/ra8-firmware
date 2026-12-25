@@ -83,7 +83,7 @@ pub const GlyphMetricsCache = struct {
 
     /// Measure UTF-8 string width in pixels, applying kerning and skipping soft hyphens.
     pub fn measureWidth(self: *GlyphMetricsCache, text: []const u8, size_px: u16) u32 {
-        var total: i32 = 0;
+        var total: i64 = 0;
         var prev: u21 = 0;
         var pos: usize = 0;
         while (pos < text.len) {
@@ -93,10 +93,10 @@ pub const GlyphMetricsCache = struct {
             if (prev != 0) {
                 total += self.kerning(prev, dec.cp, size_px);
             }
-            total += @as(i32, self.metrics(dec.cp, size_px).advance_px);
+            total += @as(i64, self.metrics(dec.cp, size_px).advance_px);
             prev = dec.cp;
         }
-        return if (total > 0) @intCast(total) else 0;
+        return if (total > 0) @intCast(@min(total, std.math.maxInt(u32))) else 0;
     }
 
     fn cacheSlot(cp: u21, size_px: u16) usize {
@@ -108,19 +108,20 @@ pub const GlyphMetricsCache = struct {
 /// Built-in proportional-ish fallback metrics when no external TTF provider is mounted.
 pub fn fallbackGlyphMetrics(cp: u21, size_px: u16) GlyphMetrics {
     const h: u16 = @max(@as(u16, 8), size_px);
+    const h32: u32 = h;
     const adv: u16 = switch (cp) {
         ' ' => @max(@as(u16, 4), h / 3),
-        'i', 'l', 'I', '!', '.', ',', ':', ';', '\'' => @max(@as(u16, 4), (h * 3) / 8),
+        'i', 'l', 'I', '!', '.', ',', ':', ';', '\'' => @max(@as(u16, 4), @as(u16, @intCast((h32 * 3) / 8))),
         'f', 'j', 'r', 't', '-', '(', ')' => @max(@as(u16, 5), h / 2),
-        'm', 'w', 'M', 'W' => @max(@as(u16, 8), (h * 7) / 8),
-        else => if (cp >= 0x3000) h else @max(@as(u16, 6), (h * 5) / 8),
+        'm', 'w', 'M', 'W' => @max(@as(u16, 8), @as(u16, @intCast((h32 * 7) / 8))),
+        else => if (cp >= 0x3000) h else @max(@as(u16, 6), @as(u16, @intCast((h32 * 5) / 8))),
     };
     return .{
         .advance_px = adv,
         .width_px = adv,
         .height_px = h,
         .bearing_x = 0,
-        .bearing_y = @intCast((h * 4) / 5),
+        .bearing_y = @intCast(@min((h32 * 4) / 5, std.math.maxInt(i16))),
     };
 }
 
@@ -296,16 +297,16 @@ pub fn wrapText(
                 out_lines[line_count] = .{
                     .start_byte = line_start,
                     .end_byte = text.len,
-                    .width_px = @intCast(@max(@as(i32, 0), cur_w)),
+                    .width_px = @intCast(std.math.clamp(cur_w, 0, std.math.maxInt(u16))),
                     .emit_hyphen = false,
                     .hard_break = false,
                 };
                 line_count += 1;
                 cursor = text.len;
-            } else {
+            } else if (break_end) |be| {
                 out_lines[line_count] = .{
                     .start_byte = line_start,
-                    .end_byte = break_end.?,
+                    .end_byte = be,
                     .width_px = break_w,
                     .emit_hyphen = break_hyphen,
                     .hard_break = hard_break,
@@ -317,7 +318,7 @@ pub fn wrapText(
             out_lines[line_count] = .{
                 .start_byte = line_start,
                 .end_byte = text.len,
-                .width_px = @intCast(@max(@as(i32, 0), cur_w)),
+                .width_px = @intCast(std.math.clamp(cur_w, 0, std.math.maxInt(u16))),
                 .emit_hyphen = false,
                 .hard_break = false,
             };
@@ -404,22 +405,26 @@ pub fn segmentBidiRuns(text: []const u8, base_dir: TextDir, out_runs: []TextRun)
             .neutral => cur_dir orelse base_dir,
         };
 
-        if (cur_dir == null) {
-            cur_dir = dir;
-            run_start = pos;
-        } else if (cur_dir.? != dir) {
-            if (count >= out_runs.len) break;
-            out_runs[count] = .{ .start_byte = run_start, .end_byte = pos, .dir = cur_dir.? };
-            count += 1;
+        if (cur_dir) |cd| {
+            if (cd != dir) {
+                if (count >= out_runs.len) break;
+                out_runs[count] = .{ .start_byte = run_start, .end_byte = pos, .dir = cd };
+                count += 1;
+                cur_dir = dir;
+                run_start = pos;
+            }
+        } else {
             cur_dir = dir;
             run_start = pos;
         }
         pos += dec.len;
     }
 
-    if (cur_dir != null and run_start < text.len and count < out_runs.len) {
-        out_runs[count] = .{ .start_byte = run_start, .end_byte = text.len, .dir = cur_dir.? };
-        count += 1;
+    if (cur_dir) |cd| {
+        if (run_start < text.len and count < out_runs.len) {
+            out_runs[count] = .{ .start_byte = run_start, .end_byte = text.len, .dir = cd };
+            count += 1;
+        }
     }
     return out_runs[0..count];
 }
@@ -484,4 +489,13 @@ fn decodeUtf8(bytes: []const u8) DecodedUtf8 {
     if (seq_len > bytes.len) return .{ .cp = 0xFFFD, .len = 1 };
     const cp = std.unicode.utf8Decode(bytes[0..seq_len]) catch return .{ .cp = 0xFFFD, .len = 1 };
     return .{ .cp = cp, .len = seq_len };
+}
+
+test "typography fallbackGlyphMetrics and measureWidth handle large size_px without u16 overflow" {
+    const m = fallbackGlyphMetrics('W', 50_000);
+    try std.testing.expect(m.advance_px > 0);
+    try std.testing.expect(m.bearing_y <= std.math.maxInt(i16));
+    var cache = GlyphMetricsCache.init(null);
+    const w = cache.measureWidth("WWWWWWWWWW", 20_000);
+    try std.testing.expect(w > std.math.maxInt(u16));
 }

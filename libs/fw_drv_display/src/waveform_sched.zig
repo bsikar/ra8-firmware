@@ -354,10 +354,11 @@ pub const WaveformScheduler = struct {
     };
 
     fn inspectRectTiles(self: *const WaveformScheduler, rect: ed060khe.Rect) RectTileStats {
-        const tx0: usize = rect.x / tile_size;
-        const tx1: usize = (@as(usize, rect.x) + rect.width - 1) / tile_size;
-        const ty0: usize = rect.y / tile_size;
-        const ty1: usize = (@as(usize, rect.y) + rect.height - 1) / tile_size;
+        if (rect.width == 0 or rect.height == 0) return .{};
+        const tx0: usize = @min(rect.x / tile_size, tile_cols - 1);
+        const tx1: usize = @min((@as(usize, rect.x) + rect.width - 1) / tile_size, tile_cols - 1);
+        const ty0: usize = @min(rect.y / tile_size, tile_rows - 1);
+        const ty1: usize = @min((@as(usize, rect.y) + rect.height - 1) / tile_size, tile_rows - 1);
 
         var st = RectTileStats{};
         var ty = ty0;
@@ -450,8 +451,8 @@ fn rectsNearOrOverlap(a: ed060khe.Rect, b: ed060khe.Rect, gap: u16) bool {
 fn rectUnion(a: ed060khe.Rect, b: ed060khe.Rect) ed060khe.Rect {
     const x0 = @min(a.x, b.x);
     const y0 = @min(a.y, b.y);
-    const x1: u16 = @intCast(@max(@as(u32, a.x) + a.width, @as(u32, b.x) + b.width));
-    const y1: u16 = @intCast(@max(@as(u32, a.y) + a.height, @as(u32, b.y) + b.height));
+    const x1: u16 = @intCast(@min(@max(@as(u32, a.x) + a.width, @as(u32, b.x) + b.width), std.math.maxInt(u16)));
+    const y1: u16 = @intCast(@min(@max(@as(u32, a.y) + a.height, @as(u32, b.y) + b.height), std.math.maxInt(u16)));
     return .{ .x = x0, .y = y0, .width = x1 - x0, .height = y1 - y0 };
 }
 
@@ -582,4 +583,12 @@ test "waveform_sched triggers tile_ghosting_escalation and global_ghosting_escal
     try std.testing.expectEqual(ed060khe.Rect.full(), p3.rect);
     sched.commitRefresh(p3);
     try std.testing.expectEqual(@as(u32, 0), sched.global_ghosting_score);
+}
+
+test "WaveformScheduler guards zero-size rectUnion and inspectRectTiles bounds cleanly" {
+    const sched = WaveformScheduler{};
+    const zero_stats = sched.inspectRectTiles(.{ .x = 0, .y = 0, .width = 0, .height = 0 });
+    try std.testing.expectEqual(@as(u16, 0), zero_stats.dirty_tiles);
+    const u = rectUnion(.{ .x = 65000, .y = 65000, .width = 1000, .height = 1000 }, .{ .x = 0, .y = 0, .width = 8, .height = 8 });
+    try std.testing.expectEqual(@as(u16, std.math.maxInt(u16)), u.width);
 }

@@ -430,26 +430,26 @@ pub fn computeStripRect(vp: ed060khe.Rect, dir: Direction, idx: u8, count: u8) e
 
     const raw: ed060khe.Rect = switch (dir) {
         .left_to_right => blk: {
-            const x0: u16 = @intCast(vp.x + (@as(u32, vp.width) * i) / n);
-            const x1: u16 = @intCast(vp.x + (@as(u32, vp.width) * (i + 1)) / n);
-            break :blk .{ .x = x0, .y = vp.y, .width = @max(@as(u16, 1), x1 - x0), .height = vp.height };
+            const x0: u16 = @intCast(@min(@as(u32, vp.x) + (@as(u32, vp.width) * i) / n, std.math.maxInt(u16)));
+            const x1: u16 = @intCast(@min(@as(u32, vp.x) + (@as(u32, vp.width) * (i + 1)) / n, std.math.maxInt(u16)));
+            break :blk .{ .x = x0, .y = vp.y, .width = @max(@as(u16, 1), x1 -| x0), .height = vp.height };
         },
         .right_to_left => blk: {
             const rev = n - 1 - i;
-            const x0: u16 = @intCast(vp.x + (@as(u32, vp.width) * rev) / n);
-            const x1: u16 = @intCast(vp.x + (@as(u32, vp.width) * (rev + 1)) / n);
-            break :blk .{ .x = x0, .y = vp.y, .width = @max(@as(u16, 1), x1 - x0), .height = vp.height };
+            const x0: u16 = @intCast(@min(@as(u32, vp.x) + (@as(u32, vp.width) * rev) / n, std.math.maxInt(u16)));
+            const x1: u16 = @intCast(@min(@as(u32, vp.x) + (@as(u32, vp.width) * (rev + 1)) / n, std.math.maxInt(u16)));
+            break :blk .{ .x = x0, .y = vp.y, .width = @max(@as(u16, 1), x1 -| x0), .height = vp.height };
         },
         .top_to_bottom => blk: {
-            const y0: u16 = @intCast(vp.y + (@as(u32, vp.height) * i) / n);
-            const y1: u16 = @intCast(vp.y + (@as(u32, vp.height) * (i + 1)) / n);
-            break :blk .{ .x = vp.x, .y = y0, .width = vp.width, .height = @max(@as(u16, 1), y1 - y0) };
+            const y0: u16 = @intCast(@min(@as(u32, vp.y) + (@as(u32, vp.height) * i) / n, std.math.maxInt(u16)));
+            const y1: u16 = @intCast(@min(@as(u32, vp.y) + (@as(u32, vp.height) * (i + 1)) / n, std.math.maxInt(u16)));
+            break :blk .{ .x = vp.x, .y = y0, .width = vp.width, .height = @max(@as(u16, 1), y1 -| y0) };
         },
         .bottom_to_top => blk: {
             const rev = n - 1 - i;
-            const y0: u16 = @intCast(vp.y + (@as(u32, vp.height) * rev) / n);
-            const y1: u16 = @intCast(vp.y + (@as(u32, vp.height) * (rev + 1)) / n);
-            break :blk .{ .x = vp.x, .y = y0, .width = vp.width, .height = @max(@as(u16, 1), y1 - y0) };
+            const y0: u16 = @intCast(@min(@as(u32, vp.y) + (@as(u32, vp.height) * rev) / n, std.math.maxInt(u16)));
+            const y1: u16 = @intCast(@min(@as(u32, vp.y) + (@as(u32, vp.height) * (rev + 1)) / n, std.math.maxInt(u16)));
+            break :blk .{ .x = vp.x, .y = y0, .width = vp.width, .height = @max(@as(u16, 1), y1 -| y0) };
         },
     };
     return raw.alignToSourceBus();
@@ -457,9 +457,9 @@ pub fn computeStripRect(vp: ed060khe.Rect, dir: Direction, idx: u8, count: u8) e
 
 fn unionRemainingStrips(vp: ed060khe.Rect, dir: Direction, start_idx: u8, count: u8) ed060khe.Rect {
     var acc = computeStripRect(vp, dir, start_idx, count);
-    var i: u8 = start_idx + 1;
+    var i: u16 = @as(u16, start_idx) + 1;
     while (i < count) : (i += 1) {
-        const s = computeStripRect(vp, dir, i, count);
+        const s = computeStripRect(vp, dir, @intCast(i), count);
         const x0 = @min(acc.x, s.x);
         const y0 = @min(acc.y, s.y);
         const x1 = @max(@as(u32, acc.x) + acc.width, @as(u32, s.x) + s.width);
@@ -641,4 +641,12 @@ test "transitions validates vertical strips and rejects out-of-range configs" {
     try std.testing.expectError(error.TemperatureOutOfRange, planner.startAntiGhostClear(.{
         .budget = .{ .temp_c = 90 },
     }));
+}
+
+test "computeStripRect and unionRemainingStrips handle count=0 and start_idx=255 without overflow" {
+    const vp = ed060khe.Rect{ .x = 0, .y = 0, .width = 128, .height = 64 };
+    const r0 = computeStripRect(vp, .left_to_right, 0, 0);
+    try std.testing.expect(r0.width >= 1 and r0.height == 64);
+    const u = unionRemainingStrips(vp, .bottom_to_top, 255, 255);
+    try std.testing.expect(u.width >= 1 and u.height >= 1);
 }

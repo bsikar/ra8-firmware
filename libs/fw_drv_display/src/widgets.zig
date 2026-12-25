@@ -354,8 +354,8 @@ pub fn drawListRow(
         _ = bitmap_font.drawTextEllipsis(surface, left_x, ty, text_max_w, row.title, .{ .fg_gray = fg, .scale = 1 });
     }
 
-    if (row.divider and row.bounds.h > 2) {
-        surface.drawHLine(row.bounds.x + 4, @intCast(row.bounds.bottom() - 1), row.bounds.w -| 8, pal.border);
+    if (row.divider and row.bounds.h > 2 and row.bounds.bottom() > 0) {
+        surface.drawHLine(row.bounds.x +| 4, @intCast(@min(row.bounds.bottom() - 1, std.math.maxInt(u16))), row.bounds.w -| 8, pal.border);
     }
 }
 
@@ -376,9 +376,9 @@ pub fn drawTabBar(
     surface.fillRoundedRect(tabs.bounds, 5, pal.card_bg);
 
     for (0..n) |i| {
-        const x0: u16 = @intCast(tabs.bounds.x + (@as(u32, tabs.bounds.w) * i) / n);
-        const x1: u16 = @intCast(tabs.bounds.x + (@as(u32, tabs.bounds.w) * (i + 1)) / n);
-        const seg = blit.Rect{ .x = x0, .y = tabs.bounds.y, .w = x1 - x0, .h = tabs.bounds.h };
+        const x0: u16 = @intCast(@min(@as(u32, tabs.bounds.x) + (@as(u32, tabs.bounds.w) * i) / n, std.math.maxInt(u16)));
+        const x1: u16 = @intCast(@min(@as(u32, tabs.bounds.x) + (@as(u32, tabs.bounds.w) * (i + 1)) / n, std.math.maxInt(u16)));
+        const seg = blit.Rect{ .x = x0, .y = tabs.bounds.y, .w = x1 -| x0, .h = tabs.bounds.h };
         const is_active = (i == tabs.active_index);
 
         if (is_active) {
@@ -549,8 +549,8 @@ pub fn drawTextInput(
                 .scale = 1,
             });
         }
-        if (input.focused and input.bounds.h >= 12) {
-            surface.drawVLine(@intCast(text_x), input.bounds.y + 4, input.bounds.h - 8, pal.focus_ring);
+        if (input.focused and input.bounds.h >= 12 and text_x <= std.math.maxInt(u16)) {
+            surface.drawVLine(@intCast(text_x), input.bounds.y +| 4, input.bounds.h - 8, pal.focus_ring);
         }
     } else {
         const s0 = @min(input.sel_start, input.sel_end);
@@ -583,8 +583,8 @@ pub fn drawTextInput(
         }
         if (caret >= input.text.len) caret_x = @min(cx, max_x - 1);
 
-        if (input.focused and caret_x >= input.bounds.x + 2 and caret_x < max_x and input.bounds.h >= 12) {
-            surface.drawVLine(@intCast(caret_x), input.bounds.y + 4, input.bounds.h - 8, pal.focus_ring);
+        if (input.focused and caret_x >= @as(i32, input.bounds.x) + 2 and caret_x < max_x and caret_x <= std.math.maxInt(u16) and input.bounds.h >= 12) {
+            surface.drawVLine(@intCast(caret_x), input.bounds.y +| 4, input.bounds.h - 8, pal.focus_ring);
         }
     }
 
@@ -745,4 +745,12 @@ test "widgets unified HitMap touch hit-testing covers tabs, toggles, inline slid
         .disabled = true,
     }, Palette.forTheme(.light), &hits);
     try std.testing.expectEqual(@as(?HitResult, null), hits.hitTest(30, 20));
+}
+
+test "widgets sliderHitValue and hitTestTab handle degenerate bounds cleanly" {
+    try std.testing.expectEqual(@as(u16, 0), sliderHitValue(.{ .x = 10, .y = 0, .w = 0, .h = 10 }, 15));
+    try std.testing.expectEqual(@as(u16, 0), sliderHitValue(.{ .x = 10, .y = 0, .w = 1, .h = 10 }, 15));
+    try std.testing.expectEqual(@as(u16, 1000), sliderHitValue(.{ .x = 10, .y = 0, .w = 100, .h = 10 }, 500));
+    try std.testing.expectEqual(@as(?u8, null), hitTestTab(.{ .x = 0, .y = 0, .w = 3, .h = 10 }, 4, 1, 1));
+    try std.testing.expectEqual(@as(?u8, null), hitTestTab(.{ .x = 0, .y = 0, .w = 100, .h = 10 }, 0, 1, 1));
 }

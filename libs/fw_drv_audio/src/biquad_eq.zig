@@ -325,7 +325,7 @@ pub fn designBiquad(sample_rate_hz: u32, spec: BandSpec) Error!BiquadCoeffs {
         scale_div <<= 1;
     }
     const scale_div_i: i64 = @intCast(scale_div);
-    if (@abs(na1) > std.math.maxInt(i32) or @abs(na2) > std.math.maxInt(i32)) {
+    if (max_b / scale_div > @as(u64, std.math.maxInt(i32)) or @abs(na1) > std.math.maxInt(i32) or @abs(na2) > std.math.maxInt(i32)) {
         return error.UnstableFilter;
     }
 
@@ -521,9 +521,10 @@ pub const ReplayGainLimiter = struct {
         var dummy_sat: u32 = 0;
         const out_l = satI32(mulQ30(@intCast(self.envelope_gain_q30), pre_l), &dummy_sat);
         const out_r = satI32(mulQ30(@intCast(self.envelope_gain_q30), pre_r), &dummy_sat);
+        const clamp_c: i32 = @max(self.cfg.ceiling_q31, 1);
         return .{
-            .left = std.math.clamp(out_l, -self.cfg.ceiling_q31, self.cfg.ceiling_q31),
-            .right = std.math.clamp(out_r, -self.cfg.ceiling_q31, self.cfg.ceiling_q31),
+            .left = std.math.clamp(out_l, -clamp_c, clamp_c),
+            .right = std.math.clamp(out_r, -clamp_c, clamp_c),
         };
     }
 
@@ -633,4 +634,13 @@ test "ReplayGainLimiter enforces peak-safe scaling and ceiling without clipping 
     }
     const crc = hashFramesCrc32(&frames);
     try std.testing.expectEqual(@as(u32, 0xCA6E_DDE1), crc);
+}
+
+test "ReplayGainLimiter handles zero or negative ceiling_q31 without clamp panic" {
+    var lim = ReplayGainLimiter.init(.{ .ceiling_q31 = 0 });
+    const out1 = lim.processFrame(.{ .left = 100_000, .right = -100_000 });
+    try std.testing.expect(out1.left >= -1 and out1.left <= 1);
+    var lim2 = ReplayGainLimiter.init(.{ .ceiling_q31 = std.math.minInt(i32) });
+    const out2 = lim2.processFrame(.{ .left = std.math.maxInt(i32), .right = std.math.minInt(i32) });
+    try std.testing.expect(out2.right >= -1 and out2.right <= 1);
 }

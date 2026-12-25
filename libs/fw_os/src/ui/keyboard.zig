@@ -110,12 +110,14 @@ pub const VirtualKeyboard = struct {
     }
 
     pub fn overlayRect(viewport: Rect) Rect {
-        const h: u16 = @min(@as(u16, 420), (viewport.h * 2) / 3);
+        const h: u16 = @intCast(@min(@as(u32, 420), (@as(u32, viewport.h) * 2) / 3));
         return Rect.init(0, viewport.h -| h, viewport.w, h);
     }
 
     pub fn insertChar(self: *VirtualKeyboard, ch: u8) bool {
-        if (self.len >= self.max_len) return false;
+        const limit = @min(self.max_len, MAX_INPUT_LEN);
+        if (self.len >= limit) return false;
+        if (self.cursor > self.len) self.cursor = self.len;
         var i = self.len;
         while (i > self.cursor) : (i -= 1) {
             self.buf[i] = self.buf[i - 1];
@@ -198,7 +200,7 @@ pub const VirtualKeyboard = struct {
         const header_h: u16 = r.h / 5;
         if (touch.y < r.y + header_h) {
             // Header right corner clears text.
-            if (touch.x >= r.x + (r.w * 4) / 5) {
+            if (@as(u32, touch.x) >= @as(u32, r.x) + (@as(u32, r.w) * 4) / 5) {
                 self.clear();
                 return .changed;
             }
@@ -301,13 +303,13 @@ pub const VirtualKeyboard = struct {
         drawKeyBox(canvas, theme, Rect.init(r.x + 2, y2 + 2, cell_w -| 4, row_h -| 4), "SHF", false);
         for (r2, 0..) |ch, i| {
             var ch_arr = [1]u8{ch};
-            const kx = r.x + @as(u16, @intCast(i + 1)) * cell_w;
-            drawKeyBox(canvas, theme, Rect.init(kx + 2, y2 + 2, cell_w -| 4, row_h -| 4), &ch_arr, false);
+            const kx = r.x +| (@as(u16, @intCast(i + 1)) *| cell_w);
+            drawKeyBox(canvas, theme, Rect.init(kx +| 2, y2 +| 2, cell_w -| 4, row_h -| 4), &ch_arr, false);
         }
         drawKeyBox(
             canvas,
             theme,
-            Rect.init(r.x + @as(u16, @intCast(slots - 1)) * cell_w + 2, y2 + 2, cell_w -| 4, row_h -| 4),
+            Rect.init(r.x +| (@as(u16, @intCast(slots - 1)) *| cell_w) +| 2, y2 +| 2, cell_w -| 4, row_h -| 4),
             "DEL",
             false,
         );
@@ -398,8 +400,8 @@ pub const VirtualKeyboard = struct {
         const cw: u16 = @max(@as(u16, 8), w / @as(u16, @intCast(chars.len)));
         for (chars, 0..) |ch, i| {
             var ch_arr = [1]u8{ch};
-            const kx = x0 + @as(u16, @intCast(i)) * cw;
-            drawKeyBox(canvas, theme, Rect.init(kx + 2, y + 2, cw -| 4, h -| 4), &ch_arr, false);
+            const kx = x0 +| (@as(u16, @intCast(i)) *| cw);
+            drawKeyBox(canvas, theme, Rect.init(kx +| 2, y +| 2, cw -| 4, h -| 4), &ch_arr, false);
         }
     }
 };
@@ -421,4 +423,15 @@ fn drawKeyBox(canvas: *Canvas, theme: *const Theme, rect: Rect, label: []const u
         if (accent) theme.highlight_fg else theme.fg,
         14,
     );
+}
+
+test "VirtualKeyboard overlayRect and handleTouch handle huge u16 viewports without overflow" {
+    const vp = Rect.init(0, 0, 50_000, 50_000);
+    const r = VirtualKeyboard.overlayRect(vp);
+    try std.testing.expectEqual(@as(u16, 420), r.h);
+    var kb = VirtualKeyboard{};
+    kb.openFor("Test", "abc", .{ .max_len = 64 });
+    const ev = kb.handleTouch(vp, .{ .action = .tap, .x = 45_000, .y = r.y + 10 });
+    try std.testing.expectEqual(KeyboardEvent.changed, ev);
+    try std.testing.expectEqualStrings("", kb.text());
 }

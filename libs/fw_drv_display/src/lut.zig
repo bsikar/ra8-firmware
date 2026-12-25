@@ -206,7 +206,16 @@ pub const PanelCalibration = struct {
 
     /// Return default linear identity calibration (1:1 mapping across all temperatures).
     pub fn defaultLinear() PanelCalibration {
-        return fromParams(0, .{ .temp_contrast_slope_per_10c = 0 }) catch unreachable;
+        const p: CalibrationParams = .{ .temp_contrast_slope_per_10c = 0 };
+        var cal = PanelCalibration{
+            .panel_id = 0,
+            .params = p,
+            .band_levels = undefined,
+        };
+        for (temp_anchors_c, 0..) |anchor_c, b| {
+            cal.band_levels[b] = synthesizeBandLevels(p, anchor_c);
+        }
+        return cal;
     }
 
     /// Validate parameters and strict monotonicity of every temperature band.
@@ -449,4 +458,19 @@ test "lut rejects invalid calibration parameters" {
     try std.testing.expectError(error.InvalidParams, PanelCalibration.fromParams(1, .{ .gamma_permille = 100 }));
     try std.testing.expectError(error.InvalidParams, PanelCalibration.fromParams(1, .{ .contrast_permille = 3000 }));
     try std.testing.expectError(error.InvalidParams, PanelCalibration.fromParams(1, .{ .black_point = 200, .white_point = 150 }));
+}
+
+test "PanelCalibration defaultLinear and extreme temperature clamps remain monotonic" {
+    const cal = PanelCalibration.defaultLinear();
+    try cal.validate();
+    const cold = cal.resolveAtTemp(-128);
+    const hot = cal.resolveAtTemp(127);
+    try std.testing.expectEqual(@as(u8, 0), cold.curve[0]);
+    try std.testing.expectEqual(@as(u8, 255), cold.curve[255]);
+    try std.testing.expectEqual(@as(u8, 0), hot.curve[0]);
+    try std.testing.expectEqual(@as(u8, 255), hot.curve[255]);
+    for (1..256) |i| {
+        try std.testing.expect(cold.curve[i] >= cold.curve[i - 1]);
+        try std.testing.expect(hot.curve[i] >= hot.curve[i - 1]);
+    }
 }

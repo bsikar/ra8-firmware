@@ -154,7 +154,7 @@ pub const BtAudioController = struct {
     pub fn setCodecMask(self: *BtAudioController, mask: CodecMask) ControllerError!void {
         const byte = mask.toEffectiveByte();
         var cmd_buf: [24]u8 = undefined;
-        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+A2DPCODECMASK={X:0>2}\r\n", .{byte}) catch unreachable;
+        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+A2DPCODECMASK={X:0>2}\r\n", .{byte}) catch return error.LineOverflow;
         try self.bt.sendCommandExpectOk(cmd);
         var effective = mask;
         effective.sbc = true;
@@ -170,7 +170,7 @@ pub const BtAudioController = struct {
 
     pub fn setLdacQuality(self: *BtAudioController, quality: LdacQuality) ControllerError!void {
         var cmd_buf: [20]u8 = undefined;
-        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+LDACQUAL={d}\r\n", .{@backingInt(quality)}) catch unreachable;
+        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+LDACQUAL={d}\r\n", .{@backingInt(quality)}) catch return error.LineOverflow;
         try self.bt.sendCommandExpectOk(cmd);
         self.ldac_quality = quality;
     }
@@ -185,14 +185,14 @@ pub const BtAudioController = struct {
             }
         }
         var cmd_buf: [16 + max_device_name_len]u8 = undefined;
-        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+NAME={s}\r\n", .{name}) catch unreachable;
+        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+NAME={s}\r\n", .{name}) catch return error.InvalidDeviceName;
         try self.bt.sendCommandExpectOk(cmd);
     }
 
     pub fn setAvrcpVolume(self: *BtAudioController, vol_0_127: u8) ControllerError!void {
         if (vol_0_127 > max_avrcp_volume) return error.VolumeOutOfRange;
         var cmd_buf: [20]u8 = undefined;
-        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+SPKVOL={d}\r\n", .{vol_0_127}) catch unreachable;
+        const cmd = std.fmt.bufPrint(&cmd_buf, "AT+SPKVOL={d}\r\n", .{vol_0_127}) catch return error.LineOverflow;
         try self.bt.sendCommandExpectOk(cmd);
         self.avrcp_volume = vol_0_127;
     }
@@ -227,8 +227,8 @@ pub const BtAudioController = struct {
         const shift: u5 = @intCast(@min(self.reconnect_attempts, 10));
         const raw_backoff: u64 = @as(u64, self.reconnect_cfg.initial_backoff_ms) << shift;
         const clamped: u64 = @min(raw_backoff, @as(u64, self.reconnect_cfg.max_backoff_ms));
-        self.reconnect_attempts += 1;
-        self.next_reconnect_ms = now_ms + clamped;
+        self.reconnect_attempts +|= 1;
+        self.next_reconnect_ms = now_ms +| clamped;
         return true;
     }
 
@@ -319,4 +319,16 @@ test "BtAudioController exponential reconnect backoff, exhaustion, and connect r
     try std.testing.expectEqual(@as(u8, 0), snap.reconnect_attempts);
     try std.testing.expectEqual(bt_mod.A2dpState.connected, snap.a2dp);
     try std.testing.expectEqual(bt_mod.AudioCodec.ldac, snap.codec.codec);
+}
+
+test "BtAudioController stepReconnect saturates next_reconnect_ms near maxInt(u64)" {
+    var clk = mock.MockClock{};
+    var uart = mock.MockUartBus{};
+    try std.testing.expect(uart.pushRx("OK\r\nOK\r\nOK\r\n"));
+    var bt = bt_mod.FscBt1058.init(uart.uartBus(), clk.clock(), .{}, .{});
+    try bt.powerOn();
+    var ctrl = BtAudioController.init(&bt, .{ .max_attempts = 2, .initial_backoff_ms = 500, .max_backoff_ms = 5000 });
+    try std.testing.expect(try ctrl.stepReconnect(std.math.maxInt(u64) - 10));
+    try std.testing.expectEqual(std.math.maxInt(u64), ctrl.next_reconnect_ms);
+    try std.testing.expectError(error.InvalidDeviceName, ctrl.setDeviceName("bad=name"));
 }

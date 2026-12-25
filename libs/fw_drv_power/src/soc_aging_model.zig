@@ -270,38 +270,43 @@ pub const SocAgingModel = struct {
 
             if (tel.temp_milli_c >= self.cfg.high_temp_stress_mc) {
                 self.high_temp_ms_acc +|= dt_ms;
-                while (self.high_temp_ms_acc >= 1000) {
-                    self.high_temp_ms_acc -= 1000;
-                    self.high_temp_seconds +|= 1;
-                }
+                const add_secs = self.high_temp_ms_acc / 1000;
+                self.high_temp_ms_acc %= 1000;
+                self.high_temp_seconds +|= @intCast(@min(add_secs, std.math.maxInt(u32)));
             }
         }
 
-        if (self.last_pack_mv != null and self.last_current_ma != null) {
-            const dv: i32 = @as(i32, tel.pack_mv) - @as(i32, self.last_pack_mv.?);
-            const di: i32 = tel.current_ma - self.last_current_ma.?;
-            const abs_di: u32 = @intCast(@abs(di));
-            if (abs_di >= self.cfg.ir_min_delta_ma and ((dv > 0 and di > 0) or (dv < 0 and di < 0))) {
-                const abs_dv: u32 = @intCast(@abs(dv));
-                const sample_mohm: u32 = std.math.clamp((abs_dv * 1000) / abs_di, 20, 2000);
-                self.dc_ir_mohm = @intCast((@as(u32, self.dc_ir_mohm) * 7 + sample_mohm) / 8);
+        if (self.last_pack_mv) |prev_mv| {
+            if (self.last_current_ma) |prev_ma| {
+                const dv: i64 = @as(i64, tel.pack_mv) - @as(i64, prev_mv);
+                const di: i64 = @as(i64, tel.current_ma) - @as(i64, prev_ma);
+                const abs_di: u64 = @abs(di);
+                if (abs_di >= self.cfg.ir_min_delta_ma and abs_di > 0 and ((dv > 0 and di > 0) or (dv < 0 and di < 0))) {
+                    const abs_dv: u64 = @abs(dv);
+                    const sample_mohm: u32 = @intCast(std.math.clamp((abs_dv * 1000) / abs_di, 20, 2000));
+                    self.dc_ir_mohm = @intCast((@as(u32, self.dc_ir_mohm) * 7 + sample_mohm) / 8);
+                }
             }
         }
         self.last_pack_mv = tel.pack_mv;
         self.last_current_ma = tel.current_ma;
 
+        const now_ts = self.last_timestamp_ms orelse timestamp_ms;
         const is_relaxed = @abs(tel.current_ma) <= self.cfg.rest_current_ma and
             tel.temp_milli_c >= 10_000 and tel.temp_milli_c <= 45_000;
         if (is_relaxed) {
-            if (self.rest_start_ms == null) {
-                self.rest_start_ms = self.last_timestamp_ms.?;
+            if (self.rest_start_ms) |rs| {
+                if (!self.rest_anchored and (now_ts -| rs) >= self.cfg.rest_dwell_ms) {
+                    const cells: u16 = @max(@as(u16, self.cfg.cell_count), 1);
+                    const cell_mv: u16 = if (tel.cell_mv > 0) tel.cell_mv else tel.pack_mv / cells;
+                    const ocv_soc = ocvCellMvToSocPermille(cell_mv);
+                    self.last_ocv_soc_permille = ocv_soc;
+                    self.applyBoundedOcvCorrection(ocv_soc, full_mas);
+                    self.rest_anchored = true;
+                }
+            } else {
+                self.rest_start_ms = now_ts;
                 self.rest_anchored = false;
-            } else if (!self.rest_anchored and (self.last_timestamp_ms.? - self.rest_start_ms.?) >= self.cfg.rest_dwell_ms) {
-                const cell_mv: u16 = if (tel.cell_mv > 0) tel.cell_mv else tel.pack_mv / self.cfg.cell_count;
-                const ocv_soc = ocvCellMvToSocPermille(cell_mv);
-                self.last_ocv_soc_permille = ocv_soc;
-                self.applyBoundedOcvCorrection(ocv_soc, full_mas);
-                self.rest_anchored = true;
             }
         } else {
             self.rest_start_ms = null;
@@ -339,13 +344,15 @@ pub const SocAgingModel = struct {
     }
 
     pub fn computeSohPermille(self: SocAgingModel) u16 {
-        const cap_soh: u32 = @min(1000, (@as(u32, self.effective_full_cap_mah) * 1000) / self.cfg.design_cap_mah);
+        const design_cap: u32 = @max(@as(u32, self.cfg.design_cap_mah), 1);
+        const base_ir: u32 = @max(@as(u32, self.cfg.baseline_ir_mohm), 1);
+        const cap_soh: u32 = @min(1000, (@as(u32, self.effective_full_cap_mah) * 1000) / design_cap);
         const efc_centi: u32 = self.equivalentFullCyclesCenti();
         const cycle_loss: u32 = @min(400, (efc_centi * 4) / 1000);
         const temp_loss: u32 = @min(150, self.high_temp_seconds / 86_400);
-        const ir_thresh: u32 = (@as(u32, self.cfg.baseline_ir_mohm) * 3) / 2;
+        const ir_thresh: u32 = (base_ir * 3) / 2;
         const ir_loss: u32 = if (self.dc_ir_mohm > ir_thresh)
-            @min(200, ((@as(u32, self.dc_ir_mohm) - ir_thresh) * 100) / self.cfg.baseline_ir_mohm)
+            @min(200, ((@as(u32, self.dc_ir_mohm) - ir_thresh) * 100) / base_ir)
         else
             0;
 
@@ -460,4 +467,20 @@ test "soc_aging_model: DC-IR load-step estimation, SOH degradation, and CRC-32 s
     var bad_magic = bytes;
     bad_magic[0] = 'X';
     try std.testing.expectError(Error.InvalidMagic, Snapshot.fromBytes(bad_magic));
+}
+
+test "SocAgingModel handles huge high-temp jump in O(1), non-monotonic rest_start_ms, and zero config divisors" {
+    var m = try SocAgingModel.init(.{ .design_cap_mah = 3500, .baseline_ir_mohm = 90 }, 500);
+    m.cfg.design_cap_mah = 0;
+    m.cfg.baseline_ir_mohm = 0;
+    m.cfg.cell_count = 0;
+    var t = baseTelemetry();
+    t.temp_milli_c = 55_000;
+    t.cell_mv = 0;
+    _ = m.update(1_000, t);
+    m.rest_start_ms = 9_999_999;
+    // Huge jump (10^15 ms) must finish in O(1) without hanging or underflowing.
+    const r = m.update(1_000_000_000_001_000, t);
+    try std.testing.expectEqual(std.math.maxInt(u32), r.high_temp_seconds);
+    try std.testing.expect(r.soh_permille <= 1000);
 }

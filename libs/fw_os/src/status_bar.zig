@@ -373,7 +373,7 @@ pub const StatusBarRenderer = struct {
         var clk_buf: [8]u8 = @splat(0);
         const clk_str = model.formatClock(&clk_buf);
         const clk_w = theme.measureText(clk_str, size_px).width;
-        if (left_x + clk_w <= w) {
+        if (@as(u32, left_x) + @as(u32, clk_w) <= w) {
             theme.drawText(canvas, left_x, text_y, clk_str, theme.fg, size_px);
             layout.clock = Rect.init(left_x, 0, clk_w, usable_h);
             left_x = saturatingAddU16(left_x, clk_w + gap_x);
@@ -604,8 +604,8 @@ fn drawPill(
     inverted: bool,
 ) Rect {
     const tw = theme.measureText(text, size_px).width;
-    const pill_w = tw + 8;
-    const pill_h: u16 = @min(text_h + 6, usable_h);
+    const pill_w = tw +| 8;
+    const pill_h: u16 = @min(text_h +| 6, usable_h);
     const pill_y: u16 = (usable_h - pill_h) / 2;
     const rect = Rect.init(x, pill_y, pill_w, pill_h);
 
@@ -634,8 +634,8 @@ fn drawBattery2SIcon(
     canvas.strokeRect(Rect.init(x, y, body_w, h), 1, theme.fg);
 
     // Positive terminal nub on right side.
-    const nub_h: u16 = @max(@as(u16, 4), h / 2);
-    const nub_y: u16 = y + (h - nub_h) / 2;
+    const nub_h: u16 = @min(h, @max(@as(u16, 4), h / 2));
+    const nub_y: u16 = y +| (h -| nub_h) / 2;
     canvas.fillRect(Rect.init(x + body_w, nub_y, nub_w, nub_h), theme.fg);
 
     // Interior proportional charge bar.
@@ -855,4 +855,20 @@ fn eqlAsciiIgnoreCase(a: []const u8, b: []const u8) bool {
         if (la != lb) return false;
     }
     return true;
+}
+
+test "status_bar drawBattery2SIcon handles tiny height < 4 without u16 underflow" {
+    var fb: [64 * 16]u8 = @splat(0xFF);
+    var dirty = canvas_mod.DirtyTracker.init(64, 16, 0);
+    var canvas = Canvas{
+        .pixels = &fb,
+        .fb_width = 64,
+        .fb_height = 16,
+        .format = .gray8,
+        .viewport = Rect.init(0, 0, 64, 16),
+        .dirty = &dirty,
+    };
+    const th = Theme.light();
+    drawBattery2SIcon(&canvas, &th, 2, 2, 16, 3, .{ .pct = 50, .charging = true });
+    try std.testing.expect(dirty.isDirty());
 }
