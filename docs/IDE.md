@@ -7,34 +7,37 @@ no launch-entry edit. See [`DEBUG.md`](DEBUG.md) for J-Link, OpenOCD, and
 
 ## Build Configurations
 
-`build.zig` declares build-type configurations
-(`-Dbuild-type=Debug|RelWithDebInfo|Release`):
+`build.zig` declares firmware build-type configurations
+(`-Dbuild-type=Debug|RelWithDebInfo|Release`) and host test targets:
 
-| Preset | Purpose |
+| Command | Purpose |
 |---|---|
-| `ra8d2-debug` | RA8D2 cross-build with debug information |
-| `ra8d2-release` | RA8D2 cross-build with optimized debug information |
-| `host-debug` | Native host apps and tests with debug information |
-| `host-release` | Optimized native host apps and tests |
+| `zig build arm -Dapp=<name> -Dbuild-type=Debug` | RA8 cross-build with debug information (`zig-out/arm/<name>.elf`) |
+| `zig build arm -Dapp=<name> -Dbuild-type=RelWithDebInfo` | RA8 cross-build with optimized debug information |
+| `zig build arm -Dapp=<name> -Dbuild-type=Release` | Optimized RA8 release cross-build |
+| `zig build test` | Native host build-graph and unit tests |
 
 ## VS Code
 
 Install the recommendations in `.vscode/extensions.json` and choose one of the
-checked-in launch configurations:
+checked-in launch configurations in `.vscode/launch.json`:
 
-- `RA8: local board (OpenOCD)` -- builds the target, runs the pre-flash guard,
-  and launches Cortex-Debug against a locally attached board.
-- `RA8: firmware in emulator (debug emulator host)` -- builds firmware and
-  emulator, then debugs the emulator host process with CodeLLDB (attach
-  `arm-none-eabi-gdb` to `--gdb <port>` to debug guest firmware symbols).
-- `RA8: native host target (LLDB)` -- builds and debugs a native host target.
+- `RA8: local board (OpenOCD)` -- runs `RA8: build firmware app (zig build arm)`
+  and launches Cortex-Debug against `zig-out/arm/<app>.elf` on a locally
+  attached board using `scripts/dev/openocd/ek-ra8d2.cfg`.
+- `RA8: firmware in emulator (debug emulator host)` -- runs
+  `RA8: prepare emulator session` (builds the firmware app and resolves the
+  emulator via `scripts/emu/resolve_emulator.sh`), then debugs the emulator host
+  process with CodeLLDB (attach `arm-none-eabi-gdb` to `--gdb <port>` to debug
+  guest firmware symbols).
 
 ## CLion
 
-CLion consumes the same Just recipes without committing user-local
-`.idea/workspace.xml` or `.run` files. Select `host-debug` for native host
-tests/tools, or `ra8d2-debug` with an Embedded GDB Server entry pointing at
-`scripts/dev/openocd/ek-ra8d2.cfg` and the target ELF for local boards.
+CLion consumes the same Just/Zig recipes without committing user-local
+`.idea/workspace.xml` or `.run` files. Use `zig build test` for native host
+tests/tools, or `zig build arm -Dapp=<name> -Dbuild-type=Debug` with an
+Embedded GDB Server entry pointing at `scripts/dev/openocd/ek-ra8d2.cfg` and
+`zig-out/arm/<name>.elf` for local boards.
 
 Remote HIL bench debugging runs in external lab automation rather than
 checked-in IDE launch configs (`hil::remote_gdb` is retired).
