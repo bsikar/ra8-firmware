@@ -85,13 +85,13 @@ pub fn priv_payload_init(
 ) i32 {
     const required = priv_payload_workspace_required();
     const p_out = payload orelse return 1;
-    if (workspace == null or
-        (@intFromPtr(workspace.?) % @alignOf(internal.cbs_payload_state_t)) != 0 or
+    const ws = workspace orelse return 1;
+    if ((@intFromPtr(ws) % @alignOf(internal.cbs_payload_state_t)) != 0 or
         capacity < required)
     {
         return 1;
     }
-    const checkpoints: [*]internal.cbs_payload_state_t = @ptrCast(@alignCast(workspace.?));
+    const checkpoints: [*]internal.cbs_payload_state_t = @ptrCast(@alignCast(ws));
     var state = std.mem.zeroes(internal.cbs_payload_state_t);
     state.rng = k_cbs_payload_seed;
     state.word_index = k_cbs_no_word;
@@ -121,12 +121,9 @@ pub fn priv_payload_read(
     buffer: [*]u8,
     length: u32,
 ) callconv(.c) err.ra8_err_t {
-    const payload: ?*internal.cbs_payload_t = @ptrCast(@alignCast(ctx));
-    if (payload == null) {
-        return err.k_ra8_err_null_ptr;
-    }
-    const p = payload.?;
-    if ((offset + length) > @as(u64, internal.k_cbs_blob_bytes)) {
+    const p: *internal.cbs_payload_t = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_null_ptr));
+    const blob_len: u64 = @as(u64, internal.k_cbs_blob_bytes);
+    if (offset > blob_len or @as(u64, length) > blob_len - offset) {
         return err.k_ra8_err_out_of_range;
     }
     var state = p.cursor_state;
@@ -135,7 +132,8 @@ pub fn priv_payload_read(
         if (checkpoint >= p.checkpoint_count) {
             return err.k_ra8_err_out_of_range;
         }
-        const checkpoints: [*]const internal.cbs_payload_state_t = @ptrCast(@alignCast(p.checkpoints.?));
+        const cp_ptr = p.checkpoints orelse return err.k_ra8_err_null_ptr;
+        const checkpoints: [*]const internal.cbs_payload_state_t = @ptrCast(@alignCast(cp_ptr));
         state = checkpoints[checkpoint];
         const skip: u32 = @intCast(offset % k_cbs_payload_checkpoint_bytes);
         var i: u32 = 0;

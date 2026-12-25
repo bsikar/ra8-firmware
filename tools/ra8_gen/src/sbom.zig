@@ -297,11 +297,13 @@ pub fn crossCheck(ctx: *Context) !CheckLists {
             continue;
         }
         if (comp.expected_version) |exp| {
-            const probed = try probeVersion(ctx, comp);
-            if (probed == null) {
-                try errors.append(ctx.alloc, try std.fmt.allocPrint(ctx.alloc, "{s}: version probe found no version in '{s}'", .{ comp.key, comp.probe_file.? }));
-            } else if (!std.mem.eql(u8, probed.?, exp)) {
-                try errors.append(ctx.alloc, try std.fmt.allocPrint(ctx.alloc, "{s}: version drift -- source says {s}, registry says {s}", .{ comp.key, probed.?, exp }));
+            if (try probeVersion(ctx, comp)) |probed| {
+                if (!std.mem.eql(u8, probed, exp)) {
+                    try errors.append(ctx.alloc, try std.fmt.allocPrint(ctx.alloc, "{s}: version drift -- source says {s}, registry says {s}", .{ comp.key, probed, exp }));
+                }
+            } else {
+                const probe_name = comp.probe_file orelse "<none>";
+                try errors.append(ctx.alloc, try std.fmt.allocPrint(ctx.alloc, "{s}: version probe found no version in '{s}'", .{ comp.key, probe_name }));
             }
         }
         if (comp.license_file) |lf| {

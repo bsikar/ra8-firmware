@@ -77,9 +77,11 @@ fn internalPread(
     if (offset >= source.source.size or len == 0) return err.k_ra8_ok;
     const remain = source.source.size - offset;
     const target_len: usize = if (@as(u64, len) > remain) @intCast(remain) else len;
-    const dst = bytes.?;
+    const dst = bytes orelse return err.k_ra8_err_null_ptr;
     while (got_ptr.* < target_len) {
-        const off_i64: std.c.off_t = @intCast(offset + got_ptr.*);
+        const pos = std.math.add(u64, offset, @as(u64, got_ptr.*)) catch return err.k_ra8_err_invalid_size;
+        if (pos > @as(u64, std.math.maxInt(std.c.off_t))) return err.k_ra8_err_invalid_size;
+        const off_i64: std.c.off_t = @intCast(pos);
         const rc = std.c.pread(source.fd, @ptrCast(dst + got_ptr.*), target_len - got_ptr.*, off_i64);
         if (rc > 0) {
             got_ptr.* += @intCast(rc);
@@ -98,9 +100,8 @@ fn internalFdWrite(
     len: usize,
 ) callconv(.c) err.ra8_err_t {
     const sink: *internal.fw_fmt_host_fd_sink_t = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_null_ptr));
-    if (bytes == null and len != 0) return err.k_ra8_err_null_ptr;
     if (len == 0) return err.k_ra8_ok;
-    const src = bytes.?;
+    const src = bytes orelse return err.k_ra8_err_null_ptr;
     var done: usize = 0;
     while (done < len) {
         const rc = std.c.write(sink.fd, @ptrCast(src + done), len - done);
@@ -116,7 +117,7 @@ fn internalFdWrite(
 }
 
 fn copyBoundedZ(out: []u8, text: []const u8) err.ra8_err_t {
-    if (text.len + 1 > out.len) return err.k_ra8_err_invalid_size;
+    if (out.len == 0 or text.len >= out.len) return err.k_ra8_err_invalid_size;
     @memcpy(out[0..text.len], text);
     out[text.len] = 0;
     return err.k_ra8_ok;
@@ -183,7 +184,11 @@ fn internalTransactionAppend(
     len: usize,
 ) callconv(.c) err.ra8_err_t {
     const state: *internal.fw_fmt_host_transaction_t = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_invalid_state));
-    if (!state.active or (bytes == null and len != 0)) return err.k_ra8_err_invalid_state;
+    if (!state.active or (bytes == null and len != 0) or
+        @as(u64, len) > (std.math.maxInt(u64) - state.position))
+    {
+        return err.k_ra8_err_invalid_state;
+    }
     var sink: internal.fw_fmt_host_fd_sink_t = .{ .fd = state.stage_fd };
     const rc = internalFdWrite(&sink, bytes, len);
     if (rc == err.k_ra8_ok) state.position += len;

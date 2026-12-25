@@ -32,6 +32,7 @@ pub fn wrapCell(alloc: std.mem.Allocator, value: []const u8, width: usize) ![]co
         one[0] = "-";
         return one;
     }
+    const eff_width = @max(width, 1);
     var pieces: std.ArrayList([]const u8) = .empty;
     var it = std.mem.splitScalar(u8, value, '/');
     while (it.next()) |seg| {
@@ -47,17 +48,17 @@ pub fn wrapCell(alloc: std.mem.Allocator, value: []const u8, width: usize) ![]co
     var line: []const u8 = "";
     for (pieces.items) |raw_piece| {
         var piece = raw_piece;
-        if (line.len > 0 and line.len + piece.len > width) {
+        if (line.len > 0 and line.len + piece.len > eff_width) {
             try out.append(alloc, line);
             line = "";
         }
-        while (piece.len > width) {
+        while (piece.len > eff_width) {
             if (line.len > 0) {
                 try out.append(alloc, line);
                 line = "";
             }
-            try out.append(alloc, piece[0..width]);
-            piece = piece[width..];
+            try out.append(alloc, piece[0..eff_width]);
+            piece = piece[eff_width..];
         }
         line = if (line.len == 0) piece else try std.fmt.allocPrint(alloc, "{s}{s}", .{ line, piece });
     }
@@ -144,7 +145,7 @@ fn renderGrid(alloc: std.mem.Allocator, rows: []const parse.PinRow, variant: mod
         const val = if (port_s.len > 0) port_s else if (pow_s.len > 0) pow_s else "-";
         try placed.put(alloc, ball, val);
         max_val_len = @max(max_val_len, val.len);
-        const sb = model.splitBall(ball).?;
+        const sb = model.splitBall(ball) orelse return error.ParseError;
         try row_set.put(alloc, sb.row, {});
         try num_set.put(alloc, sb.num, {});
     }
@@ -202,7 +203,7 @@ pub fn renderVariant(
     rows: []const parse.PinRow,
     parts: []const model.Part,
 ) ![]u8 {
-    const pkg = model.getPackage(&variant.package).?;
+    const pkg = model.getPackage(&variant.package) orelse return error.ParseError;
     const bidx = colIdxInRows(variant);
     const RowRef = struct { ball: []const u8, row: parse.PinRow };
     var mine: std.ArrayList(RowRef) = .empty;
@@ -418,7 +419,7 @@ pub fn renderIndex(
         \\
     );
     for (variants) |v| {
-        const pkg = model.getPackage(&v.variant.package).?;
+        const pkg = model.getPackage(&v.variant.package) orelse return error.ParseError;
         try w.print("| {s} | LFBGA {d}{s} | {s} | {d} | {d} | [`{s}`]({s}) |\n", .{
             v.group,
             pkg.balls,
@@ -443,7 +444,7 @@ pub fn renderIndex(
     );
     for (parts) |pe| {
         const p = pe.part;
-        const pkg = model.getPackage(&p.package).?;
+        const pkg = model.getPackage(&p.package) orelse return error.ParseError;
         try w.print("| `{s}` | {s} | {s} | {s} | {s} | {s} | {s} | LFBGA {d}{s} | [`{s}`]({s}) |\n", .{
             p.number,
             p.group,

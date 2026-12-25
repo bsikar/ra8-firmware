@@ -3,6 +3,7 @@
 //!
 //! Scan-resistant eviction policies: Segmented-LRU and SRRIP.
 
+const std = @import("std");
 const internal = @import("internal_types.zig");
 
 const k_slru_probation: u8 = 0;
@@ -50,11 +51,13 @@ fn internalSlruPushHead(l: *Slru, f: i32, head: *i32, tail: *i32) void {
 
 fn internalSlruInit(cache: *internal.cb_cache_t) i32 {
     const cap: usize = cache.capacity;
-    const required = @sizeOf(Slru) + (cap * 2 * @sizeOf(i32));
-    if (cache.policy_workspace == null or cache.policy_workspace_bytes < required) {
+    const array_bytes = std.math.mul(usize, cap, 2 * @sizeOf(i32)) catch return 1;
+    const required = std.math.add(usize, @sizeOf(Slru), array_bytes) catch return 1;
+    const ws = cache.policy_workspace orelse return 1;
+    if (cache.policy_workspace_bytes < required) {
         return 1;
     }
-    const base_bytes: [*]u8 = @ptrCast(@alignCast(cache.policy_workspace.?));
+    const base_bytes: [*]u8 = @ptrCast(@alignCast(ws));
     const l: *Slru = @ptrCast(@alignCast(base_bytes));
     const arrays: [*]i32 = @ptrCast(@alignCast(base_bytes + @sizeOf(Slru)));
     l.prev = arrays;
@@ -64,7 +67,7 @@ fn internalSlruInit(cache: *internal.cb_cache_t) i32 {
     l.pt_head = -1;
     l.pt_tail = -1;
     l.pt_count = 0;
-    l.pt_cap = (cache.capacity * k_slru_protected_pct) / k_slru_pct_full_scale;
+    l.pt_cap = @intCast((@as(u64, cache.capacity) * k_slru_protected_pct) / k_slru_pct_full_scale);
     cache.policy_data = l;
     return 0;
 }
@@ -74,43 +77,51 @@ fn internalSlruDeinit(cache: *internal.cb_cache_t) void {
 }
 
 fn internalSlruInsert(cache: *internal.cb_cache_t, frame: u32) void {
-    const l: *Slru = @ptrCast(@alignCast(cache.policy_data.?));
-    cache.frames.?[frame].meta[0] = k_slru_probation;
+    const l: *Slru = @ptrCast(@alignCast(cache.policy_data orelse return));
+    const frames = cache.frames orelse return;
+    if (frame >= cache.capacity) return;
+    frames[frame].meta[0] = k_slru_probation;
     internalSlruPushHead(l, @intCast(frame), &l.pb_head, &l.pb_tail);
 }
 
 fn internalSlruAccess(cache: *internal.cb_cache_t, frame: u32) void {
-    const l: *Slru = @ptrCast(@alignCast(cache.policy_data.?));
+    const l: *Slru = @ptrCast(@alignCast(cache.policy_data orelse return));
+    const frames = cache.frames orelse return;
+    if (frame >= cache.capacity) return;
     const f: i32 = @intCast(frame);
-    if (cache.frames.?[frame].meta[0] == k_slru_protected) {
+    if (frames[frame].meta[0] == k_slru_protected) {
         internalSlruUnlink(l, f, &l.pt_head, &l.pt_tail);
         internalSlruPushHead(l, f, &l.pt_head, &l.pt_tail);
         return;
     }
     internalSlruUnlink(l, f, &l.pb_head, &l.pb_tail);
-    if (l.pt_cap > 0 and l.pt_count == l.pt_cap) {
+    if (l.pt_cap > 0 and l.pt_count == l.pt_cap and l.pt_tail >= 0) {
         const d = l.pt_tail;
         internalSlruUnlink(l, d, &l.pt_head, &l.pt_tail);
-        cache.frames.?[@intCast(d)].meta[0] = k_slru_probation;
+        frames[@intCast(d)].meta[0] = k_slru_probation;
         internalSlruPushHead(l, d, &l.pb_head, &l.pb_tail);
         l.pt_count -= 1;
     }
-    cache.frames.?[frame].meta[0] = k_slru_protected;
+    frames[frame].meta[0] = k_slru_protected;
     internalSlruPushHead(l, f, &l.pt_head, &l.pt_tail);
     l.pt_count += 1;
 }
 
 fn internalSlruVictim(cache: *internal.cb_cache_t, scanned: *u32) u32 {
-    const l: *Slru = @ptrCast(@alignCast(cache.policy_data.?));
+    const l: *Slru = @ptrCast(@alignCast(cache.policy_data orelse {
+        scanned.* = 0;
+        return 0;
+    }));
     scanned.* = 1;
-    if (l.pb_tail != -1) {
+    if (l.pb_tail >= 0) {
         const f = l.pb_tail;
         internalSlruUnlink(l, f, &l.pb_head, &l.pb_tail);
         return @intCast(f);
     }
     const f = l.pt_tail;
+    if (f < 0) return 0;
     internalSlruUnlink(l, f, &l.pt_head, &l.pt_tail);
-    l.pt_count -= 1;
+    if (l.pt_count > 0) l.pt_count -= 1;
     return @intCast(f);
 }
 
@@ -141,26 +152,41 @@ fn internalSrripDeinit(cache: *internal.cb_cache_t) void {
 }
 
 fn internalSrripInsert(cache: *internal.cb_cache_t, frame: u32) void {
-    cache.frames.?[frame].meta[0] = k_rrip_long;
+    const frames = cache.frames orelse return;
+    if (frame >= cache.capacity) return;
+    frames[frame].meta[0] = k_rrip_long;
 }
 
 fn internalSrripAccess(cache: *internal.cb_cache_t, frame: u32) void {
-    cache.frames.?[frame].meta[0] = k_rrip_near;
+    const frames = cache.frames orelse return;
+    if (frame >= cache.capacity) return;
+    frames[frame].meta[0] = k_rrip_near;
 }
 
 fn internalSrripVictim(cache: *internal.cb_cache_t, scanned: *u32) u32 {
-    const hand: *u32 = @ptrCast(@alignCast(cache.policy_data.?));
+    const hand: *u32 = @ptrCast(@alignCast(cache.policy_data orelse {
+        scanned.* = 0;
+        return 0;
+    }));
+    const frames = cache.frames orelse {
+        scanned.* = 0;
+        return 0;
+    };
+    if (cache.capacity == 0) {
+        scanned.* = 0;
+        return 0;
+    }
     var seen: u32 = 0;
     while (true) {
-        const f = hand.*;
-        hand.* = (hand.* + 1) % cache.capacity;
+        const f = hand.* % cache.capacity;
+        hand.* = (f + 1) % cache.capacity;
         seen += 1;
-        if (cache.frames.?[f].meta[0] == k_rrip_max) {
+        if (frames[f].meta[0] == k_rrip_max) {
             scanned.* = seen;
             return f;
         }
-        if (cache.frames.?[f].meta[0] < k_rrip_max) {
-            cache.frames.?[f].meta[0] += 1;
+        if (frames[f].meta[0] < k_rrip_max) {
+            frames[f].meta[0] += 1;
         }
     }
 }

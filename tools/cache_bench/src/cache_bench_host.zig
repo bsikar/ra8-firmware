@@ -35,10 +35,8 @@ fn internalSinkWrite(
     length: usize,
     out_written: *usize,
 ) internal.cb_io_status_t {
-    if (ctx == null) {
-        return internal.k_cb_io_fault;
-    }
-    const fd = @as(*const c_int, @ptrCast(@alignCast(ctx.?))).*;
+    const raw = ctx orelse return internal.k_cb_io_fault;
+    const fd = @as(*const c_int, @ptrCast(@alignCast(raw))).*;
     var attempt: u8 = 0;
     while (attempt < k_cb_host_retry_limit) : (attempt += 1) {
         const result = std.c.write(fd, data, length);
@@ -70,17 +68,17 @@ fn internalSourceRead(
     capacity: usize,
     out_read: *usize,
 ) internal.cb_io_status_t {
-    const source: ?*internal.cb_host_source_t = @ptrCast(@alignCast(ctx));
-    if (source == null or offset > source.?.size) {
+    const source: *internal.cb_host_source_t = @ptrCast(@alignCast(ctx orelse return internal.k_cb_io_fault));
+    if (offset > source.size or offset > @as(u64, std.math.maxInt(std.c.off_t))) {
         return internal.k_cb_io_fault;
     }
-    const info = internalStatFd(source.?.fd) orelse return internal.k_cb_io_fault;
-    if (info.size != source.?.size) {
+    const info = internalStatFd(source.fd) orelse return internal.k_cb_io_fault;
+    if (info.size != source.size) {
         return internal.k_cb_io_mutated;
     }
     var attempt: u8 = 0;
     while (attempt < k_cb_host_retry_limit) : (attempt += 1) {
-        const result = std.c.pread(source.?.fd, dst, capacity, @intCast(offset));
+        const result = std.c.pread(source.fd, dst, capacity, @intCast(offset));
         if (result >= 0) {
             out_read.* = @intCast(result);
             return internal.k_cb_io_ok;
@@ -278,10 +276,13 @@ fn internalScratchTransfer(
     var complete: usize = 0;
     var attempts: u32 = 0;
     while (complete < length) {
+        const pos = std.math.add(u64, offset, @as(u64, complete)) catch return internal.k_cb_io_fault;
+        if (pos > @as(u64, std.math.maxInt(std.c.off_t))) return internal.k_cb_io_fault;
+        const off_c: std.c.off_t = @intCast(pos);
         const result = if (write_mode)
-            std.c.pwrite(fd, bytes + complete, length - complete, @intCast(offset + complete))
+            std.c.pwrite(fd, bytes + complete, length - complete, off_c)
         else
-            std.c.pread(fd, bytes + complete, length - complete, @intCast(offset + complete));
+            std.c.pread(fd, bytes + complete, length - complete, off_c);
         if (result > 0) {
             complete += @intCast(result);
             attempts = 0;
@@ -302,7 +303,7 @@ fn internalScratchRead(
     data: ?*anyopaque,
     length: usize,
 ) internal.cb_io_status_t {
-    const binding: *internal.cb_host_scratch_t = @ptrCast(@alignCast(ctx.?));
+    const binding: *internal.cb_host_scratch_t = @ptrCast(@alignCast(ctx orelse return internal.k_cb_io_fault));
     return internalScratchTransfer(binding.fd, false, offset, data, length);
 }
 
@@ -312,7 +313,7 @@ fn internalScratchWrite(
     data: ?*anyopaque,
     length: usize,
 ) internal.cb_io_status_t {
-    const binding: *internal.cb_host_scratch_t = @ptrCast(@alignCast(ctx.?));
+    const binding: *internal.cb_host_scratch_t = @ptrCast(@alignCast(ctx orelse return internal.k_cb_io_fault));
     return internalScratchTransfer(binding.fd, true, offset, data, length);
 }
 

@@ -26,8 +26,8 @@ pub fn priv_print_row(sink: ?*internal.cb_sink_t, row_opt: ?*const internal.cbs_
             "misses={d} evictions={d} backend_calls={d} backend_bytes={d} " ++
             "src_bytes={d} backing_bytes={d} wall_us={d} mib_s={d:.1} ns_per_read={d:.1}\n",
         .{
-            std.mem.span(r.backend.?),
-            std.mem.span(r.leg.?),
+            if (r.backend) |b| std.mem.span(b) else "",
+            if (r.leg) |l| std.mem.span(l) else "",
             r.block_bytes,
             r.frames,
             r.reads,
@@ -72,8 +72,10 @@ fn internalFindRow(
     var i: u32 = 0;
     while (i < n) : (i += 1) {
         if (rows[i].block_bytes == block) {
-            const row_be = std.mem.span(rows[i].backend.?);
-            const row_leg = std.mem.span(rows[i].leg.?);
+            const rb = rows[i].backend orelse continue;
+            const rl = rows[i].leg orelse continue;
+            const row_be = std.mem.span(rb);
+            const row_leg = std.mem.span(rl);
             if (std.mem.eql(u8, row_be, be_slice) and std.mem.eql(u8, row_leg, leg_slice)) {
                 return &rows[i];
             }

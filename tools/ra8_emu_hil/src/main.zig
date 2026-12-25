@@ -103,14 +103,24 @@ fn cmdHilLanes(
     defer ctx.deinit();
 
     if (std.mem.eql(u8, cmd, "validate")) {
-        const boards = fs_util.jsonObjMap(ctx.root_obj, "boards").?;
+        const boards = fs_util.jsonObjMap(ctx.root_obj, "boards") orelse {
+            try err.writeAll("hil-lanes validate: missing boards object\n");
+            return schema.exit_usage_error;
+        };
         const bnames = try allocator.dupe([]const u8, boards.keys());
         std.mem.sort([]const u8, bnames, {}, fs_util.strLessThan);
         try out.writeAll("hil-lanes valid: {");
         for (bnames, 0..) |b, bi| {
             if (bi > 0) try out.writeAll(", ");
             try out.print("'{s}': [", .{b});
-            const lanes = fs_util.jsonObjMap(fs_util.jsonObjMap(boards, b).?, "lanes").?;
+            const board_obj = fs_util.jsonObjMap(boards, b) orelse {
+                try err.print("hil-lanes validate: missing board \'{s}\' object\n", .{b});
+                return schema.exit_usage_error;
+            };
+            const lanes = fs_util.jsonObjMap(board_obj, "lanes") orelse {
+                try err.print("hil-lanes validate: missing lanes object for board \'{s}\'\n", .{b});
+                return schema.exit_usage_error;
+            };
             const lnames = try allocator.dupe([]const u8, lanes.keys());
             std.mem.sort([]const u8, lnames, {}, fs_util.strLessThan);
             for (lnames, 0..) |l, li| {
