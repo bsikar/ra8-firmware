@@ -642,16 +642,27 @@ fn drawText(x: i32, y: i32, str: [*:0]const u8, color: u32) i32 {
     return x + @as(i32, @intCast(w));
 }
 
+fn clampedScrollU32() u32 {
+    if (s_strip.scroll_y <= 0) return 0;
+    const y: u32 = @intCast(s_strip.scroll_y);
+    if (s_strip.max_scroll > 0) {
+        const max_u: u32 = @intCast(s_strip.max_scroll);
+        if (y > max_u) return max_u;
+    }
+    return y;
+}
+
 fn drawStatus() void {
     const tgt = drw_target.target();
     _ = longstrip_target_fill(tgt, 0, 0, k_ls_view_w, k_ls_status_h, k_ls_col_status_bg);
     const y: i32 = (k_ls_status_h - k_ls_glyph_h) / 2;
+    const scroll_u = clampedScrollU32();
     const band: u32 = if (s_strip.band_h > 0)
-        (@divTrunc(@as(u32, @bitCast(s_strip.scroll_y)), s_strip.band_h) + 1)
+        (@divTrunc(scroll_u, s_strip.band_h) + 1)
     else
         1;
     const pct: u32 = if (s_strip.max_scroll > 0)
-        (@as(u32, @bitCast(s_strip.scroll_y)) * k_ls_pct_full) / @as(u32, @bitCast(s_strip.max_scroll))
+        @intCast((@as(u64, scroll_u) * k_ls_pct_full) / @as(u64, @as(u32, @intCast(s_strip.max_scroll))))
     else
         0;
     var num: [11]u8 = undefined;
@@ -676,7 +687,9 @@ fn drawRail() void {
     const range: i32 = @as(i32, k_ls_view_h) - th;
     var ty: i32 = 0;
     if (s_strip.max_scroll > 0 and range > 0) {
-        ty = @intCast((@as(u32, @bitCast(s_strip.scroll_y)) * @as(u32, @intCast(range))) / @as(u32, @bitCast(s_strip.max_scroll)));
+        const scroll_u = clampedScrollU32();
+        const max_u: u32 = @intCast(s_strip.max_scroll);
+        ty = @intCast((@as(u64, scroll_u) * @as(u64, @as(u32, @intCast(range)))) / @as(u64, max_u));
     }
     _ = longstrip_target_fill(tgt, rx, ty, k_ls_rail_w, @intCast(th), k_ls_col_rail_thumb);
 }

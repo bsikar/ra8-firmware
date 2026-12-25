@@ -11,7 +11,7 @@ pub const k_lx_nor_sector_size: usize = 128;
 pub const k_lx_success: c_uint = 0;
 pub const k_lx_error: c_uint = 1;
 
-// Verified cortex-m85 ABI: sizeof(LX_NOR_FLASH) == 488, align == 4.
+// Verified cortex-m85 ABI: @sizeOf(LX_NOR_FLASH) == 488, @alignOf == 4.
 pub const LxNorFlash = extern struct {
     raw: [488]u8 align(4),
 };

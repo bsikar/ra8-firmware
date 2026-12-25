@@ -12,15 +12,11 @@ pub const k_sh_fmt_cbz: sh_book_fmt_t = 2;
 pub const k_sh_fmt_cbr: sh_book_fmt_t = 3;
 pub const k_sh_fmt_cbt: sh_book_fmt_t = 4;
 
-pub fn sh_fmt_is_comic(fmt: sh_book_fmt_t) bool {
-    return fmt == k_sh_fmt_cbz or fmt == k_sh_fmt_cbr or fmt == k_sh_fmt_cbt;
-}
-
-pub fn sh_ascii_lower(ch: u8) u8 {
+fn sh_ascii_lower(ch: u8) u8 {
     return if (ch >= 'A' and ch <= 'Z') ch + ('a' - 'A') else ch;
 }
 
-pub fn sh_ext_match(name: []const u8, ext: []const u8) bool {
+fn sh_ext_match(name: []const u8, ext: []const u8) bool {
     if (name.len <= ext.len) return false;
     const tail = name[name.len - ext.len ..];
     for (tail, ext) |a, b| {

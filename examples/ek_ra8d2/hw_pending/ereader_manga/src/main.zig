@@ -181,7 +181,7 @@ const MgReaderCfg = extern struct {
     image_id: u32,
 };
 const MgReader = extern struct { raw: [48]u8 align(4) };
-// Verified cortex-m85 ABI: sizeof(mg_translate_ctx_t) == 1928, popup @ 700, popup.open @ 0 of popup.
+// Verified cortex-m85 ABI: @sizeOf(mg_translate_ctx_t) == 1928, popup @ 700, popup.open @ 0 of popup.
 const MgTranslateCtx = extern struct { raw: [1928]u8 align(4) };
 const k_off_trn_popup: usize = 700;
 

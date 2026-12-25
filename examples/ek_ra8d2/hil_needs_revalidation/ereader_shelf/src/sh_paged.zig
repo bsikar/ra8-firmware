@@ -66,7 +66,7 @@ fn bookChunkedRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv
 
 fn shPagedMramRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32 {
     const m: *const ShPagedMram = @ptrCast(@alignCast(ctx orelse return sh.k_ra8_err_null_ptr));
-    if (offset + @as(u64, len) > m.len) {
+    if (offset > m.len or @as(u64, len) > (m.len - offset)) {
         return sh.k_ra8_err_out_of_range;
     }
     sh.cBytesCopy(buf, m.data + @as(usize, @intCast(offset)), @intCast(len));

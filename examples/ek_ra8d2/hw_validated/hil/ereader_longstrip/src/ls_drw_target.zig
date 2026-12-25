@@ -112,6 +112,7 @@ var s_target: LongstripTarget = .{};
 
 fn syncFbRect(x: i32, y: i32, w: u16, h: u16, clean_before: bool) void {
     const fb = s_fb565 orelse return;
+    if (w == 0 or h == 0 or x < 0 or y < 0) return;
     const row_bytes: u32 = @as(u32, w) * @sizeOf(u16);
     if (x == 0 and w == s_pitch_px) {
         const start: usize = @intCast(@as(i64, y) * @as(i64, s_pitch_px));
@@ -146,6 +147,8 @@ fn hwBlitBand(
     view_h: u16,
 ) callconv(.c) u32 {
     _ = ctx;
+    const stage_565 = s_stage_565 orelse return k_ra8_err_invalid_arg;
+    const fb_ptr = s_fb565 orelse return k_ra8_err_invalid_arg;
     const job: DrwMveBandBlit = .{
         .src_pixels = pixels,
         .src_w = src_w,
@@ -155,9 +158,9 @@ fn hwBlitBand(
         .dst_y = dst_y,
         .view_w = view_w,
         .view_h = view_h,
-        .stage_565 = s_stage_565.?,
+        .stage_565 = stage_565,
         .stage_cap_px = s_stage_cap,
-        .fb_ptr = s_fb565.?,
+        .fb_ptr = fb_ptr,
         .fb_pitch_px = s_pitch_px,
         .poll_budget = k_ls_drw_poll_budget,
     };
@@ -173,6 +176,8 @@ fn hwFillRect(
     argb8888: u32,
 ) callconv(.c) u32 {
     _ = ctx;
+    if (w == 0 or h == 0) return k_ra8_ok;
+    if (x < 0 or y < 0 or x > 32767 or y > 32767) return k_ra8_err_invalid_arg;
     const rect: DrwRect = .{
         .x = @intCast(x),
         .y = @intCast(y),

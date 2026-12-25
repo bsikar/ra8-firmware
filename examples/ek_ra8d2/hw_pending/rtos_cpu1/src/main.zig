@@ -4,7 +4,7 @@
 //! rtos_cpu1, M85 half (RA8FW-404). Brings up the clock and the SCI8 VCOM
 //! console, clears the shared block, releases CPU1, then waits for CPU1's
 //! RTOS thread to report `shared.pass_ticks` kernel ticks and prints the
-//! HIL line. The board's C layer is reached through extern; this file is the
+//! HIL line. Board and HAL services are imported from Zig modules; this file is the
 //! whole M85 application.
 
 const std = @import("std");

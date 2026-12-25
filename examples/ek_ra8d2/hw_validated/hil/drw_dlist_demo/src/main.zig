@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `examples/ek_ra8d2/hw_validated/hil/drw_dlist_demo/src/main.c`.
+//! Dave2D (DRW) display-list render demo for EK-RA8D2.
 
 const std = @import("std");
 const core = @import("fw_core");

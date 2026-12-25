@@ -35,7 +35,7 @@ fn focusAxis(tap_rel: i32, box_len: i32, src_len: u32) i32 {
         return @intCast(src_len / abi.k_er_fig_dim_half);
     }
     const scaled: i64 = @divTrunc(@as(i64, tap_rel) * @as(i64, src_len), box_len);
-    const max_c: i32 = @intCast(src_len - 1);
+    const max_c: i32 = if (src_len - 1 > 0x7FFF_FFFF) 0x7FFF_FFFF else @intCast(src_len - 1);
     return if (scaled > max_c) max_c else @intCast(scaled);
 }
 
@@ -52,11 +52,14 @@ pub fn readingFigureTap(x: i32, y: i32) bool {
     if (abi.reflow_hit_test_image(&state.s_reflow_engine, state.s_reading_page, tx, ty, &img_idx) != abi.k_ra8_ok) {
         return false;
     }
+    if (img_idx >= state.s_reflow_engine.image_boxes.len) return false;
     const box = &state.s_reflow_engine.image_boxes[img_idx];
     var bytes: ?[*]const u8 = null;
     var len: usize = 0;
     const href: [*]const u8 = @ptrCast(&state.s_reflow_engine.text_pool[box.src_off]);
     if (screens.imageLoader(null, href, box.src_len, &bytes, &len) != abi.k_ra8_ok) return false;
+    const img_bytes = bytes orelse return false;
+    if (len == 0) return false;
 
     var arena: abi.Ra8ImgArena = .{
         .base = &state.s_img_arena_buf,
@@ -66,7 +69,7 @@ pub fn readingFigureTap(x: i32, y: i32) bool {
     };
     var img_w: u32 = 0;
     var img_h: u32 = 0;
-    if (abi.ra8_img_decode_gray8(&arena, bytes.?, len, &s_fig_gray8, s_fig_gray8.len, &img_w, &img_h) != abi.k_ra8_ok) {
+    if (abi.ra8_img_decode_gray8(&arena, img_bytes, len, &s_fig_gray8, s_fig_gray8.len, &img_w, &img_h) != abi.k_ra8_ok) {
         return false;
     }
     var zs: abi.ZoomSource = .{};

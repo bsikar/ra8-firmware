@@ -20,7 +20,7 @@ const k_est_dec_ten: usize = 10;
 
 const k_ra8_ok: c_int = 0;
 
-// Verified cortex-m85 ABI: sizeof(epub_book_t) == 233424, align == 8, offsetof(cover_path) == 181562.
+// Verified cortex-m85 ABI: @sizeOf(epub_book_t) == 233424, @alignOf == 8, @offsetOf(epub_book_t, "cover_path") == 181562.
 const EpubBook = extern struct {
     raw: [233_424]u8 align(8),
 };

@@ -1,4 +1,4 @@
-//! Embedded RoT-signed copy-to-run image payload (verbatim from signed_payload.h).
+//! Embedded RoT-signed copy-to-run image payload (HIL test fixture).
 
 pub const k_sb_payload_body_len: u32 = 32;
 

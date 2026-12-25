@@ -48,7 +48,7 @@ fn shGray4Image(src: *const sh.BookSrc, img_idx: u32, out_img: *sh.BookImage) bo
     if (book_src_image(src, img_idx, out_img) != sh.k_ra8_ok) return false;
     if (out_img.format != sh.k_book_image_gray4) return false;
     if (out_img.width == 0 or out_img.height == 0) return false;
-    return out_img.width <= k_sh_img_max_w;
+    return out_img.width <= k_sh_img_max_w and out_img.height <= 0x7FFF_FFFF;
 }
 
 fn shClampi(v: i32, lo: i32, hi: i32) i32 {
@@ -119,14 +119,14 @@ pub fn shImageDecodeGray8(
     var last_sy: u32 = 0xFFFFFFFF;
     var dy: i32 = 0;
     while (dy < fh) : (dy += 1) {
-        const sy: u32 = @intCast(@divTrunc(dy * @as(i32, @intCast(img.height)), fh));
+        const sy: u32 = @intCast(@divTrunc(@as(i64, dy) * @as(i64, img.height), fh));
         if (sy != last_sy and !shGray4FetchRow(src, &img, sy)) {
             return sh.k_ra8_err_invalid_arg;
         }
         last_sy = sy;
         var dx: i32 = 0;
         while (dx < fw) : (dx += 1) {
-            const sx: usize = @intCast(@divTrunc(dx * @as(i32, @intCast(img.width)), fw));
+            const sx: usize = @intCast(@divTrunc(@as(i64, dx) * @as(i64, img.width), fw));
             out[@as(usize, @intCast(dy * fw + dx))] = s_sh_gray8_row[sx];
         }
     }
@@ -164,14 +164,14 @@ pub fn shImageBlitCover(
     var last_sy: u32 = 0xFFFFFFFF;
     var dy: i32 = 0;
     while (dy < fh) : (dy += 1) {
-        const sy: u32 = @intCast(@divTrunc(dy * @as(i32, @intCast(img.height)), fh));
+        const sy: u32 = @intCast(@divTrunc(@as(i64, dy) * @as(i64, img.height), fh));
         if (sy != last_sy and !shGray4FetchRow(src, &img, sy)) {
             return sh.k_ra8_err_invalid_arg;
         }
         last_sy = sy;
         var dx: i32 = 0;
         while (dx < rw) : (dx += 1) {
-            const sx: usize = @intCast(@divTrunc(dx * @as(i32, @intCast(img.width)), fw));
+            const sx: usize = @intCast(@divTrunc(@as(i64, dx) * @as(i64, img.width), fw));
             s_sh_cover_row[@intCast(dx)] = s_sh_gray8_row[sx];
         }
         _ = sh.fw_gfx_blit_gray8(&s_sh_cover_row, rw, 1, ox, oy + dy);
@@ -227,7 +227,7 @@ pub fn shImageLoupeMap(
     const oy = box_y + @divTrunc(box_h - fh, @as(i32, @intCast(k_sh_two)));
     const inside = (px >= ox) and (px < (ox + fw)) and (py >= oy) and (py < (oy + fh));
     if (!inside) return false;
-    out_cx.* = @divTrunc((px - ox) * @as(i32, @intCast(img.width)), fw);
-    out_cy.* = @divTrunc((py - oy) * @as(i32, @intCast(img.height)), fh);
+    out_cx.* = @intCast(@divTrunc(@as(i64, px - ox) * @as(i64, img.width), fw));
+    out_cy.* = @intCast(@divTrunc(@as(i64, py - oy) * @as(i64, img.height), fh));
     return true;
 }

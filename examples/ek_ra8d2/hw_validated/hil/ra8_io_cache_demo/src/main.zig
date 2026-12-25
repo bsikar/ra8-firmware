@@ -157,14 +157,14 @@ fn demoMount(out_mnt: *?*anyopaque) u32 {
 
 fn readOnce(expect: [*]const u8) u32 {
     var f: ?*anyopaque = null;
-    var e = checkErr(ra8_io_vfs_open("ram:/HELLO.TXT", k_ra8_fs_mode_read, &f), "open");
+    const e = checkErr(ra8_io_vfs_open("ram:/HELLO.TXT", k_ra8_fs_mode_read, &f), "open");
     if (e != k_ra8_ok) return e;
     var got: [k_demo_payload]u8 = @splat(0);
     var got_len: u32 = 0;
-    e = checkErr(ra8_fs_read(f, &got, k_demo_payload, &got_len), "read");
-    if (e != k_ra8_ok) return e;
-    e = checkErr(ra8_fs_close(f), "close");
-    if (e != k_ra8_ok) return e;
+    const read_err = checkErr(ra8_fs_read(f, &got, k_demo_payload, &got_len), "read");
+    const close_err = checkErr(ra8_fs_close(f), "close");
+    if (read_err != k_ra8_ok) return read_err;
+    if (close_err != k_ra8_ok) return close_err;
     if (got_len != k_demo_payload) return k_ra8_err_invalid_size;
     if (!std.mem.eql(u8, &got, expect[0..k_demo_payload])) return k_ra8_err_checksum_mismatch;
     return k_ra8_ok;

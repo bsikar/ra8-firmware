@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `examples/ek_ra8d2/hw_validated/hil/dtc_transfer_demo/src/main.c`.
+//! DTC memory transfer demo for EK-RA8D2.
 
 const core = @import("fw_core");
 const board = @import("ra8_board");

@@ -189,7 +189,8 @@ extern fn _nxe_tcp_client_socket_connect(sock: *NX_TCP_SOCKET, ip_addr: u32, por
 extern fn _nxe_packet_allocate(pool: *NX_PACKET_POOL, pkt: *?*NX_PACKET, pkt_type: u32, wait_opt: u32) callconv(.c) u32;
 extern fn _nxe_packet_data_append(pkt: *NX_PACKET, data: *const anyopaque, size: u32, pool: *NX_PACKET_POOL, wait_opt: u32) callconv(.c) u32;
 extern fn _nxe_packet_release(pkt: *?*NX_PACKET) callconv(.c) u32;
-extern fn _nxe_packet_data_retrieve(pkt: *NX_PACKET, buf: *anyopaque, copied: *u32) callconv(.c) u32;
+extern fn nx_packet_length_get(pkt: *const NX_PACKET, length: *usize) callconv(.c) u32;
+extern fn nx_packet_data_extract_offset(pkt: *const NX_PACKET, offset: usize, buf: *anyopaque, buf_len: usize, copied: *usize) callconv(.c) u32;
 extern fn _nxe_tcp_socket_send(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
 extern fn _nxe_tcp_socket_receive(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
 
@@ -216,6 +217,8 @@ const k_demo_record = "PING over fw_tls\n";
 var s_packet_pool: NX_PACKET_POOL = .{};
 var s_ip: NX_IP = .{};
 var s_tls_socket: NX_TCP_SOCKET = .{};
+var s_rx_pkt: ?*NX_PACKET = null;
+var s_rx_off: usize = 0;
 var s_pool_memory: [k_demo_pool_bytes]u8 align(4) = @splat(0);
 var s_ip_stack: [k_demo_ip_stack / 4]u32 = @splat(0);
 var s_arp_cache: [k_demo_arp_cache / 4]u32 = @splat(0);
@@ -278,24 +281,33 @@ pub export fn fw_tls_external_get_random(
     return PSA_SUCCESS;
 }
 
+fn tlsTransportReset() void {
+    if (s_rx_pkt != null) {
+        _ = _nxe_packet_release(&s_rx_pkt);
+    }
+    s_rx_off = 0;
+}
+
 fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) callconv(.c) ra8_err_t {
     const out_sent = out_sent_opt orelse return k_ra8_err_invalid_arg;
     out_sent.* = 0;
     const buf = buf_opt orelse return k_ra8_ok;
     if (len == 0) return k_ra8_ok;
+    if (len > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
 
-    var pkt: ?*NX_PACKET = null;
-    var s = _nxe_packet_allocate(&s_packet_pool, &pkt, NX_TCP_PACKET, NX_WAIT_FOREVER);
-    if (s != NX_SUCCESS or pkt == null) return k_ra8_err_comm_error;
+    var pkt_opt: ?*NX_PACKET = null;
+    var s = _nxe_packet_allocate(&s_packet_pool, &pkt_opt, NX_TCP_PACKET, NX_WAIT_FOREVER);
+    if (s != NX_SUCCESS) return k_ra8_err_comm_error;
+    const pkt = pkt_opt orelse return k_ra8_err_comm_error;
 
-    s = _nxe_packet_data_append(pkt.?, buf, @intCast(len), &s_packet_pool, NX_WAIT_FOREVER);
+    s = _nxe_packet_data_append(pkt, buf, @intCast(len), &s_packet_pool, NX_WAIT_FOREVER);
     if (s != NX_SUCCESS) {
-        _ = _nxe_packet_release(&pkt);
+        _ = _nxe_packet_release(&pkt_opt);
         return k_ra8_err_comm_error;
     }
-    s = _nxe_tcp_socket_send(&s_tls_socket, &pkt, k_demo_recv_timeout);
+    s = _nxe_tcp_socket_send(&s_tls_socket, &pkt_opt, k_demo_recv_timeout);
     if (s != NX_SUCCESS) {
-        _ = _nxe_packet_release(&pkt);
+        _ = _nxe_packet_release(&pkt_opt);
         return if (s == NX_NO_PACKET or s == NX_WINDOW_OVERFLOW) k_ra8_err_would_block else k_ra8_err_comm_error;
     }
     out_sent.* = len;
@@ -308,15 +320,29 @@ fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_op
     const buf = buf_opt orelse return k_ra8_ok;
     if (len == 0) return k_ra8_ok;
 
-    var pkt: ?*NX_PACKET = null;
-    const s = _nxe_tcp_socket_receive(&s_tls_socket, &pkt, k_demo_recv_timeout);
-    if (s == NX_NO_PACKET) return k_ra8_err_would_block;
-    if (s != NX_SUCCESS or pkt == null) return k_ra8_err_comm_error;
+    if (s_rx_pkt == null) {
+        const s = _nxe_tcp_socket_receive(&s_tls_socket, &s_rx_pkt, k_demo_recv_timeout);
+        if (s == NX_NO_PACKET) return k_ra8_err_would_block;
+        if (s != NX_SUCCESS or s_rx_pkt == null) return k_ra8_err_comm_error;
+        s_rx_off = 0;
+    }
 
-    var copied: u32 = 0;
-    _ = _nxe_packet_data_retrieve(pkt.?, buf, &copied);
-    _ = _nxe_packet_release(&pkt);
-    if (copied > len) copied = @intCast(len);
+    const pkt = s_rx_pkt orelse return k_ra8_err_comm_error;
+    var pkt_len: usize = 0;
+    if (nx_packet_length_get(pkt, &pkt_len) != NX_SUCCESS) {
+        tlsTransportReset();
+        return k_ra8_err_comm_error;
+    }
+
+    var copied: usize = 0;
+    if (nx_packet_data_extract_offset(pkt, s_rx_off, buf, len, &copied) != NX_SUCCESS) {
+        tlsTransportReset();
+        return k_ra8_err_comm_error;
+    }
+    s_rx_off += copied;
+    if (s_rx_off >= pkt_len) {
+        tlsTransportReset();
+    }
     out_received.* = copied;
     return k_ra8_ok;
 }
@@ -413,6 +439,7 @@ fn demoRunTls() ra8_err_t {
         demoReport(session);
     }
     _ = fw_tls_session_close(session);
+    tlsTransportReset();
     _ = fw_tls_global_deinit();
     return err;
 }

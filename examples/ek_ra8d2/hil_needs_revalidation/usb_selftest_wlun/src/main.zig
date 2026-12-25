@@ -319,7 +319,7 @@ fn wlun_msc_read(
     _ = lun;
     const rc: *volatile u32 = &s_dbg_read_calls;
     rc.* += 1;
-    if ((lba + number_blocks) > k_wlun_sectors) {
+    if (lba > k_wlun_sectors or number_blocks > (k_wlun_sectors - lba)) {
         media_status.* = k_ux_sense_lba_oob;
         return k_ux_error;
     }
@@ -343,7 +343,7 @@ fn wlun_msc_write(
     _ = lun;
     const wc: *volatile u32 = &s_dbg_write_calls;
     wc.* += 1;
-    if ((lba + number_blocks) > k_wlun_sectors) {
+    if (lba > k_wlun_sectors or number_blocks > (k_wlun_sectors - lba)) {
         media_status.* = k_ux_sense_lba_oob;
         return k_ux_error;
     }

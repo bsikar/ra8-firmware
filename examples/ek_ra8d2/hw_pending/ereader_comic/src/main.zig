@@ -372,8 +372,7 @@ fn cmOpenComic() bool {
     if (comic_open(&s_comic, cmRead, &s_src, pages_fixture.bytes.len, &s_pages, k_cm_page_cap, &s_names, s_names.len) != k_ra8_ok) {
         return false;
     }
-    // In C, comic_page_count returns k_comic_page_count (5) parsed by comic_open;
-    // verify the page_count field via reading or reuse k_comic_page_count check via page 0..N.
+    // comic_open parses k_comic_page_count (5) pages from the embedded fixture.
     s_page_count = k_comic_page_count;
     return true;
 }
@@ -420,7 +419,9 @@ fn cmDrawProgressBar() void {
     const tw = @as(i32, k_cm_fb_w) - (2 * k_cm_track_inset);
     const ty = band_y + @divTrunc(k_cm_progress_h - k_cm_track_h, 2);
     _ = fw_gfx_rect(tx, ty, tw, k_cm_track_h, k_cm_col_track, true);
-    const fw: i32 = @intCast(@divTrunc(@as(i64, tw) * @as(i64, s_page + 1), @as(i64, s_page_count)));
+    if (s_page_count == 0) return;
+    const shown: u32 = @min(s_page + 1, s_page_count);
+    const fw: i32 = @intCast(@divTrunc(@as(i64, tw) * @as(i64, shown), @as(i64, s_page_count)));
     _ = fw_gfx_rect(tx, ty, fw, k_cm_track_h, k_cm_col_fill, true);
 }
 

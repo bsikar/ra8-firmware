@@ -104,7 +104,7 @@ const Ra8TileKey = extern struct { raw: [12]u8 align(4) };
 const Ra8TileDims = extern struct { raw: [4]u8 align(2) };
 const Ra8KeycacheCell = extern struct { raw: [16]u8 align(4) };
 
-// Verified cortex-m85 ABI: sizeof(ez_scene_t) == 348, align == 4.
+// Verified cortex-m85 ABI: @sizeOf(ez_scene_t) == 348, @alignOf == 4.
 const EzScene = extern struct { raw: [348]u8 align(4) };
 
 const EzSceneCfg = extern struct {

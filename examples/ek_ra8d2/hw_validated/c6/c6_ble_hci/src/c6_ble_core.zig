@@ -158,8 +158,7 @@ fn awaitCmd(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, opcode: u16, send_err:
     return false;
 }
 
-fn setupLinkAndBle(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, out: *C6BleResult) bool {
-    const link = cfg.link.?;
+fn setupLinkAndBle(cfg: *const C6BleRunCfg, link: *anyopaque, wait: *C6BleEvtWait, out: *C6BleResult) bool {
     const lcfg = Ra8C6linkCfg{
         .transport = cfg.transport,
         .arena = cfg.arena,
@@ -220,7 +219,8 @@ pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResul
     out.hci_status = k_c6_ble_status_not_issued;
 
     const cfg = cfg_opt orelse return false;
-    if (cfg.link == null or cfg.arena == null) return false;
+    const link = cfg.link orelse return false;
+    if (cfg.arena == null) return false;
 
     var wait = C6BleEvtWait{};
     defer {
@@ -231,10 +231,10 @@ pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResul
             _ = ra8_ble_attach_event_handler(null, null);
             _ = ra8_ble_close();
         }
-        if (out.link_opened) _ = fw_c6link_close(cfg.link.?);
+        if (out.link_opened) _ = fw_c6link_close(link);
     }
 
-    if (!setupLinkAndBle(cfg, &wait, out)) return false;
+    if (!setupLinkAndBle(cfg, link, &wait, out)) return false;
 
     const rst_err = ra8_ble_hci_send_command(k_c6_ble_op_reset, null, 0);
     if (!awaitCmd(cfg, &wait, k_c6_ble_op_reset, rst_err, out)) return false;

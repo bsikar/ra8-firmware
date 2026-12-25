@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `examples/ek_ra8d2/hw_validated/hil/dma_memcopy_demo/src/main.c`.
+//! DMAC memory-to-memory transfer demo for EK-RA8D2.
 
 const core = @import("fw_core");
 const board = @import("ra8_board");

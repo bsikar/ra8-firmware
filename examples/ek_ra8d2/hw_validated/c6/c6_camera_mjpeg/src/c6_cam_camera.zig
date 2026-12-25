@@ -256,8 +256,10 @@ fn decodeSccbReg(data: ?[*]const u8, len: u32) u16 {
 }
 
 fn tracedSccbWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
-    const seam: *const Ra8I2cBusOps = @ptrCast(@alignCast(ctx.?));
-    const err = seam.write.?(seam.ctx, addr, data, len, send_stop);
+    const raw_ctx = ctx orelse return k_ra8_err_null_ptr;
+    const seam: *const Ra8I2cBusOps = @ptrCast(@alignCast(raw_ctx));
+    const write_fn = seam.write orelse return k_ra8_err_null_ptr;
+    const err = write_fn(seam.ctx, addr, data, len, send_stop);
     s_last_sccb_op = .write;
     s_last_sccb_reg = decodeSccbReg(data, len);
     s_last_sccb_err = err;
@@ -265,8 +267,10 @@ fn tracedSccbWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, sen
 }
 
 fn tracedSccbTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
-    const seam: *const Ra8I2cBusOps = @ptrCast(@alignCast(ctx.?));
-    const err = seam.transfer.?(seam.ctx, addr, wr, wr_len, rd, rd_len);
+    const raw_ctx = ctx orelse return k_ra8_err_null_ptr;
+    const seam: *const Ra8I2cBusOps = @ptrCast(@alignCast(raw_ctx));
+    const xfer_fn = seam.transfer orelse return k_ra8_err_null_ptr;
+    const err = xfer_fn(seam.ctx, addr, wr, wr_len, rd, rd_len);
     s_last_sccb_op = .read;
     s_last_sccb_reg = decodeSccbReg(wr, wr_len);
     s_last_sccb_err = err;
@@ -417,7 +421,8 @@ pub export fn c6_cam_camera_capture_jpeg(
     s_last_jpeg_status_err = fw_ov5640_jpeg_status_get(&s_sensor, &s_last_jpeg_status);
     if (err != k_ra8_ok) return err;
 
-    const jpeg_bytes = jpegTrimToEoi(frame.data.?, frame.bytes);
+    const frame_data = frame.data orelse return k_ra8_err_null_ptr;
+    const jpeg_bytes = jpegTrimToEoi(frame_data, frame.bytes);
     if (jpeg_bytes == 0) return k_ra8_err_invalid_size;
 
     frame.bytes = jpeg_bytes;
