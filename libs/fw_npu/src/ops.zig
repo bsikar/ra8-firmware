@@ -116,7 +116,18 @@ pub const BinaryParams = struct {
 };
 
 /// Compute top/left padding matching TFLite `ComputePaddingHeightWidth`.
-pub fn computePadding(
+pub fn isValidScale(s: f32) bool {
+    return std.math.isFinite(s) and s > 0.0;
+}
+
+fn validateFilterQuant(fq: QuantParams, channels: usize) Error!void {
+    if (!fq.validForChannels(channels)) return error.InvalidQuantization;
+    for (fq.scales) |s| {
+        if (!isValidScale(s)) return error.InvalidQuantization;
+    }
+}
+
+fn computePadding(
     padding: tflite.Padding,
     in_size: usize,
     out_size: usize,
@@ -124,11 +135,13 @@ pub fn computePadding(
     stride: usize,
     dilation: usize,
 ) usize {
-    if (padding == .valid) return 0;
-    const eff_filter = (filter_size - 1) * dilation + 1;
-    const needed = (out_size - 1) * stride + eff_filter;
-    if (needed <= in_size) return 0;
-    return (needed - in_size) / 2;
+    if (padding == .valid or filter_size == 0 or out_size == 0) return 0;
+    const eff_filter: u64 = (@as(u64, filter_size - 1) *| @as(u64, dilation)) +| 1;
+    const needed: u64 = (@as(u64, out_size - 1) *| @as(u64, stride)) +| eff_filter;
+    const in_u64: u64 = @intCast(in_size);
+    if (needed <= in_u64) return 0;
+    const pad: u64 = (needed - in_u64) / 2;
+    return @intCast(@min(pad, std.math.maxInt(usize)));
 }
 
 fn checkedSize4D(s: [4]usize) Error!usize {
@@ -154,7 +167,7 @@ pub fn conv2d(
     if (p.stride_h == 0 or p.stride_w == 0 or p.dilation_h == 0 or p.dilation_w == 0) {
         return error.InvalidParam;
     }
-    if (p.in_scale <= 0.0 or p.out_scale <= 0.0) return error.InvalidQuantization;
+    if (!isValidScale(p.in_scale) or !isValidScale(p.out_scale)) return error.InvalidQuantization;
     const batches = p.in_shape[0];
     const in_h = p.in_shape[1];
     const in_w = p.in_shape[2];
@@ -168,6 +181,7 @@ pub fn conv2d(
     if (p.filter_shape[3] != in_c or p.out_shape[0] != batches or p.out_shape[3] != out_c) {
         return error.InvalidShape;
     }
+    try validateFilterQuant(p.filter_quant, out_c);
     if (input.len < try checkedSize4D(p.in_shape)) return error.BufferTooSmall;
     if (filter.len < try checkedSize4D(p.filter_shape)) return error.BufferTooSmall;
     if (output.len < try checkedSize4D(p.out_shape)) return error.BufferTooSmall;
@@ -190,22 +204,24 @@ pub fn conv2d(
 
                     var acc: i32 = readBias(bias, oc);
                     for (0..kh) |ky| {
-                        const iy_signed: isize = @as(isize, @intCast(oy * p.stride_h + ky * p.dilation_h)) -
-                            @as(isize, @intCast(pad_h));
-                        if (iy_signed < 0 or iy_signed >= @as(isize, @intCast(in_h))) continue;
+                        const iy_signed: i64 = @as(i64, @intCast(oy)) *| @as(i64, @intCast(p.stride_h)) +|
+                            @as(i64, @intCast(ky)) *| @as(i64, @intCast(p.dilation_h)) -|
+                            @as(i64, @intCast(pad_h));
+                        if (iy_signed < 0 or iy_signed >= @as(i64, @intCast(in_h))) continue;
                         const iy: usize = @intCast(iy_signed);
 
                         for (0..kw) |kx| {
-                            const ix_signed: isize = @as(isize, @intCast(ox * p.stride_w + kx * p.dilation_w)) -
-                                @as(isize, @intCast(pad_w));
-                            if (ix_signed < 0 or ix_signed >= @as(isize, @intCast(in_w))) continue;
+                            const ix_signed: i64 = @as(i64, @intCast(ox)) *| @as(i64, @intCast(p.stride_w)) +|
+                                @as(i64, @intCast(kx)) *| @as(i64, @intCast(p.dilation_w)) -|
+                                @as(i64, @intCast(pad_w));
+                            if (ix_signed < 0 or ix_signed >= @as(i64, @intCast(in_w))) continue;
                             const ix: usize = @intCast(ix_signed);
 
                             const in_base = ((n * in_h + iy) * in_w + ix) * in_c;
                             const f_base = ((oc * kh + ky) * kw + kx) * in_c;
                             for (0..in_c) |ic| {
-                                const in_val: i32 = @as(i32, input[in_base + ic]) - p.in_zp;
-                                const f_val: i32 = @as(i32, filter[f_base + ic]) - f_zp;
+                                const in_val: i32 = @as(i32, input[in_base + ic]) -% p.in_zp;
+                                const f_val: i32 = @as(i32, filter[f_base + ic]) -% f_zp;
                                 acc +%= in_val *% f_val;
                             }
                         }
@@ -233,7 +249,7 @@ pub fn depthwiseConv2d(
     if (p.stride_h == 0 or p.stride_w == 0 or p.dilation_h == 0 or p.dilation_w == 0 or p.depth_multiplier == 0) {
         return error.InvalidParam;
     }
-    if (p.in_scale <= 0.0 or p.out_scale <= 0.0) return error.InvalidQuantization;
+    if (!isValidScale(p.in_scale) or !isValidScale(p.out_scale)) return error.InvalidQuantization;
     const batches = p.in_shape[0];
     const in_h = p.in_shape[1];
     const in_w = p.in_shape[2];
@@ -244,11 +260,13 @@ pub fn depthwiseConv2d(
     const out_h = p.out_shape[1];
     const out_w = p.out_shape[2];
 
-    if (p.filter_shape[0] != 1 or out_c != in_c * p.depth_multiplier or
+    const expected_oc = std.math.mul(usize, in_c, p.depth_multiplier) catch return error.InvalidShape;
+    if (p.filter_shape[0] != 1 or out_c != expected_oc or
         p.out_shape[0] != batches or p.out_shape[3] != out_c)
     {
         return error.InvalidShape;
     }
+    try validateFilterQuant(p.filter_quant, out_c);
     if (input.len < try checkedSize4D(p.in_shape)) return error.BufferTooSmall;
     if (filter.len < try checkedSize4D(p.filter_shape)) return error.BufferTooSmall;
     if (output.len < try checkedSize4D(p.out_shape)) return error.BufferTooSmall;
@@ -273,21 +291,23 @@ pub fn depthwiseConv2d(
 
                         var acc: i32 = readBias(bias, oc);
                         for (0..kh) |ky| {
-                            const iy_signed: isize = @as(isize, @intCast(oy * p.stride_h + ky * p.dilation_h)) -
-                                @as(isize, @intCast(pad_h));
-                            if (iy_signed < 0 or iy_signed >= @as(isize, @intCast(in_h))) continue;
+                            const iy_signed: i64 = @as(i64, @intCast(oy)) *| @as(i64, @intCast(p.stride_h)) +|
+                                @as(i64, @intCast(ky)) *| @as(i64, @intCast(p.dilation_h)) -|
+                                @as(i64, @intCast(pad_h));
+                            if (iy_signed < 0 or iy_signed >= @as(i64, @intCast(in_h))) continue;
                             const iy: usize = @intCast(iy_signed);
 
                             for (0..kw) |kx| {
-                                const ix_signed: isize = @as(isize, @intCast(ox * p.stride_w + kx * p.dilation_w)) -
-                                    @as(isize, @intCast(pad_w));
-                                if (ix_signed < 0 or ix_signed >= @as(isize, @intCast(in_w))) continue;
+                                const ix_signed: i64 = @as(i64, @intCast(ox)) *| @as(i64, @intCast(p.stride_w)) +|
+                                    @as(i64, @intCast(kx)) *| @as(i64, @intCast(p.dilation_w)) -|
+                                    @as(i64, @intCast(pad_w));
+                                if (ix_signed < 0 or ix_signed >= @as(i64, @intCast(in_w))) continue;
                                 const ix: usize = @intCast(ix_signed);
 
                                 const in_idx = ((n * in_h + iy) * in_w + ix) * in_c + ic;
                                 const f_idx = (ky * kw + kx) * out_c + oc;
-                                const in_val: i32 = @as(i32, input[in_idx]) - p.in_zp;
-                                const f_val: i32 = @as(i32, filter[f_idx]) - f_zp;
+                                const in_val: i32 = @as(i32, input[in_idx]) -% p.in_zp;
+                                const f_val: i32 = @as(i32, filter[f_idx]) -% f_zp;
                                 acc +%= in_val *% f_val;
                             }
                         }
@@ -312,7 +332,8 @@ pub fn fullyConnected(
     output: []T,
     p: FullyConnectedParams,
 ) Error!void {
-    if (p.in_scale <= 0.0 or p.out_scale <= 0.0) return error.InvalidQuantization;
+    if (!isValidScale(p.in_scale) or !isValidScale(p.out_scale)) return error.InvalidQuantization;
+    try validateFilterQuant(p.filter_quant, p.out_dim);
     const in_total = std.math.mul(usize, p.batches, p.in_dim) catch return error.InvalidShape;
     const w_total = std.math.mul(usize, p.out_dim, p.in_dim) catch return error.InvalidShape;
     const out_total = std.math.mul(usize, p.batches, p.out_dim) catch return error.InvalidShape;
@@ -336,8 +357,8 @@ pub fn fullyConnected(
             var acc: i32 = readBias(bias, o);
             const w_base = o * p.in_dim;
             for (0..p.in_dim) |i| {
-                const in_val: i32 = @as(i32, input[in_base + i]) - p.in_zp;
-                const w_val: i32 = @as(i32, weights[w_base + i]) - f_zp;
+                const in_val: i32 = @as(i32, input[in_base + i]) -% p.in_zp;
+                const w_val: i32 = @as(i32, weights[w_base + i]) -% f_zp;
                 acc +%= in_val *% w_val;
             }
             const scaled = quant.multiplyByQuantizedMultiplier(acc, qm.multiplier, qm.shift);
@@ -407,7 +428,7 @@ pub fn softmax(
 
 /// Quantized elementwise ADD (`int8`), supporting equal lengths or scalar broadcast.
 pub fn addInt8(a: []const i8, b: []const i8, output: []i8, p: BinaryParams) Error!void {
-    if (p.a_scale <= 0.0 or p.b_scale <= 0.0 or p.out_scale <= 0.0) {
+    if (!isValidScale(p.a_scale) or !isValidScale(p.b_scale) or !isValidScale(p.out_scale)) {
         return error.InvalidQuantization;
     }
     const len = output.len;
@@ -421,8 +442,8 @@ pub fn addInt8(a: []const i8, b: []const i8, output: []i8, p: BinaryParams) Erro
     const act = quant.activationBounds(i8, p.activation, p.out_scale, p.out_zp);
 
     for (0..len) |i| {
-        const av: i32 = (@as(i32, a[if (a.len == 1) 0 else i]) - p.a_zp) *% (1 << 20);
-        const bv: i32 = (@as(i32, b[if (b.len == 1) 0 else i]) - p.b_zp) *% (1 << 20);
+        const av: i32 = (@as(i32, a[if (a.len == 1) 0 else i]) -% p.a_zp) *% (1 << 20);
+        const bv: i32 = (@as(i32, b[if (b.len == 1) 0 else i]) -% p.b_zp) *% (1 << 20);
         const sa = quant.multiplyByQuantizedMultiplier(av, qm_a.multiplier, qm_a.shift);
         const sb = quant.multiplyByQuantizedMultiplier(bv, qm_b.multiplier, qm_b.shift);
         const out_q = quant.multiplyByQuantizedMultiplier(sa +% sb, qm_out.multiplier, qm_out.shift);
@@ -432,7 +453,7 @@ pub fn addInt8(a: []const i8, b: []const i8, output: []i8, p: BinaryParams) Erro
 
 /// Quantized elementwise MUL (`int8`), supporting equal lengths or scalar broadcast.
 pub fn mulInt8(a: []const i8, b: []const i8, output: []i8, p: BinaryParams) Error!void {
-    if (p.a_scale <= 0.0 or p.b_scale <= 0.0 or p.out_scale <= 0.0) {
+    if (!isValidScale(p.a_scale) or !isValidScale(p.b_scale) or !isValidScale(p.out_scale)) {
         return error.InvalidQuantization;
     }
     const len = output.len;
@@ -444,8 +465,8 @@ pub fn mulInt8(a: []const i8, b: []const i8, output: []i8, p: BinaryParams) Erro
     const act = quant.activationBounds(i8, p.activation, p.out_scale, p.out_zp);
 
     for (0..len) |i| {
-        const av: i32 = @as(i32, a[if (a.len == 1) 0 else i]) - p.a_zp;
-        const bv: i32 = @as(i32, b[if (b.len == 1) 0 else i]) - p.b_zp;
+        const av: i32 = @as(i32, a[if (a.len == 1) 0 else i]) -% p.a_zp;
+        const bv: i32 = @as(i32, b[if (b.len == 1) 0 else i]) -% p.b_zp;
         const out_q = quant.multiplyByQuantizedMultiplier(av *% bv, qm.multiplier, qm.shift);
         output[i] = @intCast(std.math.clamp(out_q +| p.out_zp, act[0], act[1]));
     }
@@ -455,6 +476,10 @@ pub fn mulInt8(a: []const i8, b: []const i8, output: []i8, p: BinaryParams) Erro
 pub fn averagePool2dInt8(input: []const i8, output: []i8, p: Pool2DParams) Error!void {
     if (p.stride_h == 0 or p.stride_w == 0 or p.filter_h == 0 or p.filter_w == 0) {
         return error.InvalidParam;
+    }
+    if (!isValidScale(p.out_scale)) return error.InvalidQuantization;
+    if (p.out_shape[0] != p.in_shape[0] or p.out_shape[3] != p.in_shape[3]) {
+        return error.InvalidShape;
     }
     if (input.len < try checkedSize4D(p.in_shape)) return error.BufferTooSmall;
     if (output.len < try checkedSize4D(p.out_shape)) return error.BufferTooSmall;
@@ -472,22 +497,25 @@ pub fn averagePool2dInt8(input: []const i8, output: []i8, p: Pool2DParams) Error
         for (0..out_h) |oy| {
             for (0..out_w) |ox| {
                 for (0..ch) |c| {
-                    var sum: i32 = 0;
-                    var count: i32 = 0;
+                    var sum: i64 = 0;
+                    var count: i64 = 0;
                     for (0..p.filter_h) |ky| {
-                        const iy_s: isize = @as(isize, @intCast(oy * p.stride_h + ky)) - @as(isize, @intCast(pad_h));
-                        if (iy_s < 0 or iy_s >= @as(isize, @intCast(in_h))) continue;
+                        const iy_s: i64 = @as(i64, @intCast(oy)) *| @as(i64, @intCast(p.stride_h)) +|
+                            @as(i64, @intCast(ky)) -| @as(i64, @intCast(pad_h));
+                        if (iy_s < 0 or iy_s >= @as(i64, @intCast(in_h))) continue;
                         for (0..p.filter_w) |kx| {
-                            const ix_s: isize = @as(isize, @intCast(ox * p.stride_w + kx)) - @as(isize, @intCast(pad_w));
-                            if (ix_s < 0 or ix_s >= @as(isize, @intCast(in_w))) continue;
+                            const ix_s: i64 = @as(i64, @intCast(ox)) *| @as(i64, @intCast(p.stride_w)) +|
+                                @as(i64, @intCast(kx)) -| @as(i64, @intCast(pad_w));
+                            if (ix_s < 0 or ix_s >= @as(i64, @intCast(in_w))) continue;
                             const idx = ((n * in_h + @as(usize, @intCast(iy_s))) * in_w + @as(usize, @intCast(ix_s))) * ch + c;
-                            sum += @as(i32, input[idx]);
+                            sum +|= @as(i64, input[idx]);
                             count += 1;
                         }
                     }
                     const avg: i32 = if (count > 0) blk: {
                         const half = @divTrunc(count, 2);
-                        break :blk if (sum >= 0) @divTrunc(sum + half, count) else @divTrunc(sum - half, count);
+                        const rounded = if (sum >= 0) @divTrunc(sum +| half, count) else @divTrunc(sum -| half, count);
+                        break :blk @intCast(std.math.clamp(rounded, std.math.minInt(i8), std.math.maxInt(i8)));
                     } else 0;
                     const out_idx = ((n * out_h + oy) * out_w + ox) * ch + c;
                     output[out_idx] = @intCast(std.math.clamp(avg, act[0], act[1]));
@@ -501,6 +529,10 @@ pub fn averagePool2dInt8(input: []const i8, output: []i8, p: Pool2DParams) Error
 pub fn maxPool2dInt8(input: []const i8, output: []i8, p: Pool2DParams) Error!void {
     if (p.stride_h == 0 or p.stride_w == 0 or p.filter_h == 0 or p.filter_w == 0) {
         return error.InvalidParam;
+    }
+    if (!isValidScale(p.out_scale)) return error.InvalidQuantization;
+    if (p.out_shape[0] != p.in_shape[0] or p.out_shape[3] != p.in_shape[3]) {
+        return error.InvalidShape;
     }
     if (input.len < try checkedSize4D(p.in_shape)) return error.BufferTooSmall;
     if (output.len < try checkedSize4D(p.out_shape)) return error.BufferTooSmall;
@@ -520,11 +552,13 @@ pub fn maxPool2dInt8(input: []const i8, output: []i8, p: Pool2DParams) Error!voi
                 for (0..ch) |c| {
                     var best: i32 = std.math.minInt(i8);
                     for (0..p.filter_h) |ky| {
-                        const iy_s: isize = @as(isize, @intCast(oy * p.stride_h + ky)) - @as(isize, @intCast(pad_h));
-                        if (iy_s < 0 or iy_s >= @as(isize, @intCast(in_h))) continue;
+                        const iy_s: i64 = @as(i64, @intCast(oy)) *| @as(i64, @intCast(p.stride_h)) +|
+                            @as(i64, @intCast(ky)) -| @as(i64, @intCast(pad_h));
+                        if (iy_s < 0 or iy_s >= @as(i64, @intCast(in_h))) continue;
                         for (0..p.filter_w) |kx| {
-                            const ix_s: isize = @as(isize, @intCast(ox * p.stride_w + kx)) - @as(isize, @intCast(pad_w));
-                            if (ix_s < 0 or ix_s >= @as(isize, @intCast(in_w))) continue;
+                            const ix_s: i64 = @as(i64, @intCast(ox)) *| @as(i64, @intCast(p.stride_w)) +|
+                                @as(i64, @intCast(kx)) -| @as(i64, @intCast(pad_w));
+                            if (ix_s < 0 or ix_s >= @as(i64, @intCast(in_w))) continue;
                             const idx = ((n * in_h + @as(usize, @intCast(iy_s))) * in_w + @as(usize, @intCast(ix_s))) * ch + c;
                             const val: i32 = @as(i32, input[idx]);
                             if (val > best) best = val;

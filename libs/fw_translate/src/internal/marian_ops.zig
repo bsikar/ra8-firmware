@@ -65,18 +65,23 @@ pub fn dotI8(a: []const i8, b: []const i8) i32 {
 pub fn quantizeActSym(x: []const f32, out_q: []i8) struct { scale: f32, sum_q: i32 } {
     var max_abs: f32 = 0.0;
     for (x) |v| {
+        if (!std.math.isFinite(v)) continue;
         const av = @abs(v);
         if (av > max_abs) max_abs = av;
     }
-    if (max_abs == 0.0) {
+    const inv_scale: f32 = if (max_abs > 0.0) 127.0 / max_abs else 0.0;
+    if (max_abs == 0.0 or !std.math.isFinite(inv_scale)) {
         @memset(out_q, 0);
         return .{ .scale = 0.0, .sum_q = 0 };
     }
     const scale: f32 = max_abs / 127.0;
-    const inv_scale: f32 = 127.0 / max_abs;
     var sum_q: i32 = 0;
     for (x, 0..) |v, idx| {
-        const s = v * inv_scale;
+        if (!std.math.isFinite(v)) {
+            out_q[idx] = 0;
+            continue;
+        }
+        const s = std.math.clamp(v * inv_scale, -127.0, 127.0);
         const rounded: i32 = if (s >= 0.0)
             @intFromFloat(std.math.clamp(s + 0.5, 0.0, 127.0))
         else
@@ -204,6 +209,7 @@ pub fn layerNorm(
     eps: f32,
     bytes_read: *u64,
 ) void {
+    if (x.len == 0) return;
     const d: f64 = @floatFromInt(x.len);
     var sum: f64 = 0.0;
     for (x) |v| {
@@ -330,6 +336,7 @@ pub fn embedZeroToken(
 
 /// Pure IEEE-754 `sqrt(x)` for `x >= 0.0` avoiding external `libm` calls.
 pub fn sqrtF32(x: f32) f32 {
+    if (!std.math.isFinite(x)) return if (std.math.isNan(x) or x < 0.0) 0.0 else x;
     if (x <= 0.0) return 0.0;
     const bits: u32 = @bitCast(x);
     const guess_bits: u32 = 0x1FBD_1DF5 +% (bits >> 1);
@@ -343,6 +350,7 @@ pub fn sqrtF32(x: f32) f32 {
 
 /// Pure IEEE-754 `exp(d)` for `d <= 0.0` avoiding external `libm` calls.
 pub fn expNegF32(d: f32) f32 {
+    if (std.math.isNan(d)) return 0.0;
     if (d >= 0.0) return 1.0;
     if (d <= -87.3) return 0.0;
     const log2_e: f32 = 1.4426950408889634;
@@ -379,6 +387,7 @@ pub fn cosF32(x_in: f32) f32 {
 
 /// Pure IEEE-754 `ln(x)` for `x > 0.0` avoiding external `libm` calls.
 pub fn lnF32(x: f32) f32 {
+    if (!std.math.isFinite(x)) return if (std.math.isNan(x) or x <= 0.0) -88.0 else 88.0;
     if (x <= 0.0) return -88.0;
     var val: f32 = x;
     var exp: i32 = 0;
@@ -403,10 +412,12 @@ pub fn lnF32(x: f32) f32 {
 }
 
 fn trigReduceAndEval(x_in: f32, is_cos: bool) f32 {
+    if (!std.math.isFinite(x_in)) return if (is_cos) 1.0 else 0.0;
     const pi_over_2: f64 = 1.5707963267948966;
     const inv_pi_over_2: f64 = 0.6366197723675814;
     const xf: f64 = @floatCast(x_in);
     const qf: f64 = xf * inv_pi_over_2;
+    if (@abs(qf) >= 4.5e15) return if (is_cos) 1.0 else 0.0;
     const q: i64 = @intFromFloat(if (qf >= 0.0) qf + 0.5 else qf - 0.5);
     const r: f64 = xf - @as(f64, @floatFromInt(q)) * pi_over_2;
     const r2: f64 = r * r;

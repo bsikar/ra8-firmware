@@ -45,9 +45,12 @@ fn writeF32(buf: []u8, off: usize, v: f32) void {
 
 /// Quantize finite float value to affine `int8_t` centered around zero point.
 pub fn quantizeF32ToI8(val: f32, scale: f32, zp: i8) i8 {
-    const scaled = @round(val / scale) + @as(f32, @floatFromInt(zp));
-    const clamped = std.math.clamp(@as(i32, @intFromFloat(scaled)), -128, 127);
-    return @intCast(clamped);
+    if (!std.math.isFinite(scale) or scale <= 0.0) return zp;
+    if (std.math.isNan(val)) return zp;
+    const raw = val / scale;
+    if (!std.math.isFinite(raw)) return if (raw > 0.0) 127 else -128;
+    const scaled = std.math.clamp(@round(raw) + @as(f32, @floatFromInt(zp)), -128.0, 127.0);
+    return @intFromFloat(scaled);
 }
 
 /// Build float32 and quantized `int8_t` activation maps for a page.
@@ -415,6 +418,8 @@ pub fn buildNmtCase(
     var alt_tok_id: ?u32 = null;
     if (bubble.nmt_alt_token.len > 0) {
         const alt_str = try std.fmt.allocPrint(allocator, "\xe2\x96\x81{s}", .{bubble.nmt_alt_token});
+        var alt_owned = true;
+        errdefer if (alt_owned) allocator.free(alt_str);
         var found: ?u32 = null;
         for (pieces.items, 0..) |existing, pi| {
             if (std.mem.eql(u8, existing.text, alt_str)) {
@@ -424,14 +429,17 @@ pub fn buildNmtCase(
         }
         if (found) |idx| {
             allocator.free(alt_str);
+            alt_owned = false;
             alt_tok_id = idx;
         } else {
             alt_tok_id = @intCast(pieces.items.len);
             try pieces.append(allocator, .{ .text = alt_str, .score = -0.6, .kind = c.tok_piece_normal });
+            alt_owned = false;
         }
     }
 
     try tgt_ids.append(allocator, 2); // EOS.
+    if (tgt_ids.items.len > tmnt_max_seq) return error.SequenceTooLong;
 
     const tvoc_buf = try buildTvocFromPieces(allocator, pieces.items, 1, 2);
     errdefer allocator.free(tvoc_buf);

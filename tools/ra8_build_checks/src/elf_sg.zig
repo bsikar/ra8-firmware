@@ -49,25 +49,29 @@ pub fn readElf32DefinedSymbols(
     const e_shoff = readU32(data, 32);
     const e_shentsize = readU16(data, 46);
     const e_shnum = readU16(data, 48);
-    if (e_shoff == 0 or e_shentsize < 40 or e_shoff + @as(u32, e_shentsize) * e_shnum > data.len) {
+    const sh_table_end: u64 = @as(u64, e_shoff) + @as(u64, e_shentsize) * @as(u64, e_shnum);
+    if (e_shoff == 0 or e_shentsize < 40 or sh_table_end > data.len) {
         return error.InvalidElf32;
     }
     for (0..e_shnum) |i| {
-        const sh_off = e_shoff + @as(usize, e_shentsize) * i;
+        const sh_off: usize = @as(usize, e_shoff) + @as(usize, e_shentsize) * i;
         const sh_type = readU32(data, sh_off + 4);
         if (sh_type != 2) continue;
         const sym_off = readU32(data, sh_off + 16);
         const sym_size = readU32(data, sh_off + 20);
         const str_idx = readU32(data, sh_off + 24);
-        const entsize = @max(readU32(data, sh_off + 36), 16);
+        const entsize: usize = @max(readU32(data, sh_off + 36), 16);
         if (str_idx >= e_shnum) continue;
-        const str_sh = e_shoff + @as(usize, e_shentsize) * str_idx;
+        const str_sh: usize = @as(usize, e_shoff) + @as(usize, e_shentsize) * @as(usize, str_idx);
         const str_off = readU32(data, str_sh + 16);
         const str_size = readU32(data, str_sh + 20);
-        if (sym_off + sym_size > data.len or str_off + str_size > data.len) return error.InvalidElf32;
-        const strtab = data[str_off .. str_off + str_size];
+        const sym_end_u64 = @as(u64, sym_off) + @as(u64, sym_size);
+        const str_end_u64 = @as(u64, str_off) + @as(u64, str_size);
+        if (sym_end_u64 > data.len or str_end_u64 > data.len) return error.InvalidElf32;
+        const sym_end: usize = @intCast(sym_end_u64);
+        const strtab = data[str_off..@intCast(str_end_u64)];
         var pos: usize = sym_off;
-        while (pos + 16 <= sym_off + sym_size) : (pos += entsize) {
+        while (pos <= sym_end and sym_end - pos >= 16) : (pos += entsize) {
             const st_name = readU32(data, pos);
             const st_value = readU32(data, pos + 4);
             const st_info = data[pos + 12];

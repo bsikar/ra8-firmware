@@ -564,3 +564,144 @@ test "C ABI job exports handle unaligned buffer, cancel cleanup, and null guards
     try std.testing.expectEqual(@as(u8, 0), st.has_active);
     try std.testing.expectEqual(@as(u16, 1), st.queued_count);
 }
+
+test "checkpoint restore rejects mid-UTF-8 line break and duplicate reading_order" {
+    const spec = ckpt.ChapterSpec{
+        .sidecar_key = .{
+            .chapter_hash = @splat(0x55),
+            .detector_model_version = 1,
+            .ocr_model_version = 1,
+            .nmt_model_version = 1,
+            .glossary_revision = 1,
+            .source_lang = 1,
+        },
+        .page_count = 1,
+        .lang_hint = 1,
+        .unread = 0,
+        .trigger = 1,
+    };
+    const pages = [_]sidecar.PageEntry{.{
+        .page_index = 0,
+        .bubble_count = 2,
+        .first_bubble = 0,
+        .page_width = 400,
+        .page_height = 600,
+    }};
+    // Bubble 0 has a 3-byte UTF-8 em-dash (bytes 1..4) in "a\xe2\x80\x94b".
+    const eng0 = "a\xe2\x80\x94b";
+    const eng1 = "ok";
+    const pool = "s0" ++ eng0 ++ "s1" ++ eng1;
+    const bubbles = [_]sidecar.BubbleRecord{
+        .{
+            .x = 10,
+            .y = 10,
+            .w = 100,
+            .h = 40,
+            .shape = 0,
+            .text_orientation = 0,
+            .reading_order = 0,
+            .ocr_confidence_bps = 9000,
+            .source_text_off = 0,
+            .source_text_len = 2,
+            .english_text_off = 2,
+            .english_text_len = eng0.len,
+            .font_size_px = 14,
+            .line_count = 2,
+            .first_line_break = 0,
+            .corner_radius = 0,
+            .reserved = .{ 0, 0, 0 },
+        },
+        .{
+            .x = 10,
+            .y = 60,
+            .w = 100,
+            .h = 40,
+            .shape = 0,
+            .text_orientation = 0,
+            .reading_order = 1,
+            .ocr_confidence_bps = 9000,
+            .source_text_off = 2 + eng0.len,
+            .source_text_len = 2,
+            .english_text_off = 4 + eng0.len,
+            .english_text_len = eng1.len,
+            .font_size_px = 14,
+            .line_count = 1,
+            .first_line_break = 2,
+            .corner_radius = 0,
+            .reserved = .{ 0, 0, 0 },
+        },
+    };
+    const breaks = [_]u16{ 1, eng0.len, eng1.len };
+    var tgl_buf: [128]u8 = undefined;
+    const tgl_len = try glossary.initEmptyWire(.korean, 1, &tgl_buf);
+
+    var wire: [2048]u8 = undefined;
+    const wire_len = try ckpt.serializeCheckpoint(.{
+        .chapter = &spec,
+        .stage = .translate_fit,
+        .resolved_lang = .korean,
+        .checkpoint_seq = 1,
+        .pages_ocr_done = 1,
+        .pages_translated_done = 1,
+        .pages = &pages,
+        .bubbles = &bubbles,
+        .line_breaks = &breaks,
+        .text_pool = pool,
+        .tgl1_bytes = tgl_buf[0..tgl_len],
+    }, &wire);
+
+    var out_spec: ckpt.ChapterSpec = undefined;
+    var out_stage: ckpt.Stage = .none;
+    var out_lang: sidecar.Language = .korean;
+    var out_seq: u32 = 0;
+    var out_ocr: u16 = 0;
+    var out_tr: u16 = 0;
+    var out_bc: u16 = 0;
+    var out_lbc: u32 = 0;
+    var out_pb: u32 = 0;
+    var out_tl: u32 = 0;
+    var out_pages: [4]sidecar.PageEntry = undefined;
+    var out_bubbles: [4]sidecar.BubbleRecord = undefined;
+    var out_breaks: [8]u16 = undefined;
+    var out_pool: [64]u8 = undefined;
+    var out_tgl: [128]u8 = undefined;
+    const dst = ckpt.RestoreTarget{
+        .chapter = &out_spec,
+        .stage = &out_stage,
+        .resolved_lang = &out_lang,
+        .checkpoint_seq = &out_seq,
+        .pages_ocr_done = &out_ocr,
+        .pages_translated_done = &out_tr,
+        .bubble_count = &out_bc,
+        .line_break_count = &out_lbc,
+        .text_pool_bytes = &out_pb,
+        .tgl1_len = &out_tl,
+        .pages = &out_pages,
+        .bubbles = &out_bubbles,
+        .line_breaks = &out_breaks,
+        .text_pool = &out_pool,
+        .tgl1_bytes = &out_tgl,
+    };
+
+    // Uncorrupted checkpoint restores cleanly.
+    try ckpt.restoreCheckpoint(wire[0..wire_len], dst);
+
+    const bub_off = ckpt.ckpt_header_bytes + ckpt.chapter_spec_bytes + 8 + sidecar.page_bytes;
+    const breaks_off = bub_off + bubbles.len * sidecar.bubble_bytes;
+
+    // 1. Corrupt first line break to byte 2 (middle of 3-byte UTF-8 sequence) + recompute CRC32.
+    var bad_utf8: [2048]u8 = undefined;
+    @memcpy(bad_utf8[0..wire_len], wire[0..wire_len]);
+    std.mem.writeInt(u16, bad_utf8[breaks_off..][0..2], 2, .little);
+    std.mem.writeInt(u32, bad_utf8[12..16], 0, .little);
+    std.mem.writeInt(u32, bad_utf8[12..16], std.hash.Crc32.hash(bad_utf8[0..wire_len]), .little);
+    try std.testing.expectError(error.ValidationFailed, ckpt.restoreCheckpoint(bad_utf8[0..wire_len], dst));
+
+    // 2. Corrupt bubble 1 reading_order to duplicate 0 + recompute CRC32.
+    var dup_ord: [2048]u8 = undefined;
+    @memcpy(dup_ord[0..wire_len], wire[0..wire_len]);
+    std.mem.writeInt(u16, dup_ord[bub_off + sidecar.bubble_bytes + 12 ..][0..2], 0, .little);
+    std.mem.writeInt(u32, dup_ord[12..16], 0, .little);
+    std.mem.writeInt(u32, dup_ord[12..16], std.hash.Crc32.hash(dup_ord[0..wire_len]), .little);
+    try std.testing.expectError(error.ValidationFailed, ckpt.restoreCheckpoint(dup_ord[0..wire_len], dst));
+}

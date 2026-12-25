@@ -300,6 +300,7 @@ pub fn scoreLmHeadShortlist(
 
     var sl_cursors: [bp.max_batch]usize = @splat(0);
     var best_scores: [bp.max_batch * bp.max_beam]f32 = @splat(-std.math.inf(f32));
+    var has_best: [bp.max_batch * bp.max_beam]bool = @splat(false);
     var slot_cand_idx: [bp.max_batch]usize = @splat(0);
 
     while (true) {
@@ -331,7 +332,8 @@ pub fn scoreLmHeadShortlist(
             const score = b_val + mem.bat_scales[m] * @as(f32, @floatFromInt(dot -% mem.bat_zp_corrs[m]));
             if (plan.beam_k > 1) {
                 mem.beam_logits[m * plan.cand_cap + slot_cand_idx[lr.slot]] = score;
-            } else if (score > best_scores[m]) {
+            } else if (!has_best[m] or score > best_scores[m]) {
+                has_best[m] = true;
                 best_scores[m] = score;
                 best_toks[m] = min_tok;
             }

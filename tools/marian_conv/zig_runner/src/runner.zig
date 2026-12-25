@@ -5,6 +5,7 @@
 
 const std = @import("std");
 pub const c = @import("c_api.zig");
+pub const json_out = @import("json_out.zig");
 
 pub const Candidate = struct {
     id: u32,
@@ -89,7 +90,8 @@ pub fn encodeText(
     const work = try allocator.alloc(u8, @max(work_bytes, 64));
     defer allocator.free(work);
 
-    const id_cap = @max(text.len + 16, 64);
+    const scaled_text = std.math.mul(usize, text.len, 3) catch return error.OutOfMemory;
+    const id_cap = @max(std.math.add(usize, scaled_text, 16) catch return error.OutOfMemory, 64);
     const ids = try allocator.alloc(u32, id_cap);
     errdefer allocator.free(ids);
 
@@ -113,7 +115,8 @@ pub fn encodeText(
 }
 
 pub fn decodeTokens(allocator: std.mem.Allocator, tvoc: []const u8, ids: []const u32) ![]u8 {
-    const out_cap = @max(ids.len * 48 + 64, 128);
+    const scaled_ids = std.math.mul(usize, ids.len, 256) catch return error.OutOfMemory;
+    const out_cap = @max(std.math.add(usize, scaled_ids, 64) catch return error.OutOfMemory, 128);
     const buf = try allocator.alloc(u8, out_cap);
     errdefer allocator.free(buf);
 
@@ -145,22 +148,25 @@ fn sha256LogitsHex(logits: []const f32) [64]u8 {
     return std.fmt.bytesToHex(digest, .lower);
 }
 
-fn topKCandidates(allocator: std.mem.Allocator, logits: []const f32, top_k: usize) ![]Candidate {
+pub fn topKCandidates(allocator: std.mem.Allocator, logits: []const f32, top_k: usize) ![]Candidate {
     const k = @min(top_k, logits.len);
     const out = try allocator.alloc(Candidate, k);
     errdefer allocator.free(out);
-    for (out) |*slot| slot.* = .{ .id = 0, .logit = -std.math.inf(f32) };
+    var filled: usize = 0;
 
     for (logits, 0..) |val, idx| {
         const uid: u32 = @intCast(idx);
-        var pos: usize = k;
+        var pos: usize = filled;
         while (pos > 0 and (val > out[pos - 1].logit or
             (val == out[pos - 1].logit and uid < out[pos - 1].id)))
         {
             if (pos < k) out[pos] = out[pos - 1];
             pos -= 1;
         }
-        if (pos < k) out[pos] = .{ .id = uid, .logit = val };
+        if (pos < k) {
+            out[pos] = .{ .id = uid, .logit = val };
+            if (filled < k) filled += 1;
+        }
     }
     return out;
 }
@@ -367,12 +373,17 @@ fn runBatchPass(
     );
 
     const out_cases = try allocator.alloc(BatchCaseOut, cases.len);
-    errdefer allocator.free(out_cases);
+    var built_cases: usize = 0;
+    errdefer {
+        for (out_cases[0..built_cases]) |bc| allocator.free(bc.greedy_ids);
+        allocator.free(out_cases);
+    }
     for (pool.jobs, 0..) |job, idx| {
         out_cases[idx] = .{
             .greedy_ids = try allocator.dupe(u32, tgt_pool[job.tgt_off .. job.tgt_off + job.out_len]),
             .stopped_on_eos = job.stopped_on_eos != 0,
         };
+        built_cases += 1;
     }
     return .{
         .completed_jobs = b_stats.completed_jobs,

@@ -8,9 +8,25 @@ const runner = @import("runner.zig");
 
 pub fn writeJsonEscapedString(out: *std.Io.Writer, text: []const u8) !void {
     try out.writeByte('"');
-    var view = std.unicode.Utf8View.initUnchecked(text);
-    var it = view.iterator();
-    while (it.nextCodepoint()) |cp| {
+    var i: usize = 0;
+    while (i < text.len) {
+        const cp_len = std.unicode.utf8ByteSequenceLength(text[i]) catch {
+            try out.writeAll("\\ufffd");
+            i += 1;
+            continue;
+        };
+        const cp: u21 = if (i + cp_len <= text.len)
+            std.unicode.utf8Decode(text[i .. i + cp_len]) catch blk: {
+                i += 1;
+                break :blk 0xFFFD;
+            }
+        else blk: {
+            i += 1;
+            break :blk 0xFFFD;
+        };
+        if (cp != 0xFFFD or (i + cp_len <= text.len and std.mem.eql(u8, text[i .. i + cp_len], "\xef\xbf\xbd"))) {
+            i += cp_len;
+        }
         switch (cp) {
             '"' => try out.writeAll("\\\""),
             '\\' => try out.writeAll("\\\\"),

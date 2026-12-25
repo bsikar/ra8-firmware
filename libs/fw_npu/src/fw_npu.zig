@@ -195,6 +195,6 @@ pub fn fw_npu_validate_vela_cop1(
     const ptr = payload_ptr orelse return @backingInt(Status.invalid_arg);
     const cop1 = npu.vela.unwrapCop1(ptr[0..payload_len]) catch |err| return mapError(err);
     const summary = npu.vela.validateCommandStream(cop1.command_stream) catch |err| return mapError(err);
-    if (out_cmd_ops) |p| p.* = @intCast(summary.totalComputeOps());
+    if (out_cmd_ops) |p| p.* = std.math.cast(u32, summary.totalComputeOps()) orelse std.math.maxInt(u32);
     return @backingInt(Status.ok);
 }

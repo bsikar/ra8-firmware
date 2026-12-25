@@ -78,15 +78,15 @@ fn fillEllipse(
     rect: MaskBox,
     color: u32,
 ) void {
-    const w64: u64 = @intCast(rect.w);
-    const h64: u64 = @intCast(rect.h);
-    const w2: u64 = w64 * w64;
-    const h2: u64 = h64 * h64;
-    const limit: u64 = w2 * h2;
+    const w128: u128 = @intCast(rect.w);
+    const h128: u128 = @intCast(rect.h);
+    const w2: u128 = w128 * w128;
+    const h2: u128 = h128 * h128;
+    const limit: u128 = w2 * h2;
     var row: i32 = 0;
     while (row < rect.h) : (row += 1) {
         const y_signed: i64 = @as(i64, row) * 2 + 1 - @as(i64, rect.h);
-        const y2: u64 = @intCast(y_signed * y_signed);
+        const y2: u128 = @intCast(@as(i128, y_signed) * @as(i128, y_signed));
         const term = y2 * w2;
         if (term > limit) continue;
         const max_x_term = (limit - term) / h2;
@@ -116,13 +116,14 @@ fn fillCloud(
 
     const lobe_rx = @max(@divFloor(rect.w, 6), 1);
     const lobe_ry = @max(@divFloor(rect.h, 6), 1);
+    const x3q: i32 = @intCast(@divFloor(w * 3, 4));
     const anchors = [_]struct { x: i32, y: i32 }{
         .{ .x = @divFloor(rect.w, 4), .y = lobe_ry },
-        .{ .x = @divFloor(rect.w * 3, 4), .y = lobe_ry },
+        .{ .x = x3q, .y = lobe_ry },
         .{ .x = lobe_rx, .y = @divFloor(rect.h, 2) },
         .{ .x = rect.w - lobe_rx, .y = @divFloor(rect.h, 2) },
         .{ .x = @divFloor(rect.w, 4), .y = rect.h - lobe_ry },
-        .{ .x = @divFloor(rect.w * 3, 4), .y = rect.h - lobe_ry },
+        .{ .x = x3q, .y = rect.h - lobe_ry },
     };
     for (anchors) |a| {
         const lw = @min(lobe_rx * 2, rect.w);

@@ -488,6 +488,7 @@ pub fn parseNpub(blob: []const u8) Error!NpubView {
     const table_end = npub_header_bytes + @as(usize, region_count) * npub_region_desc_bytes;
     if (table_end > total_bytes) return error.NpubOutOfBounds;
 
+    if ((cmd_len & 3) != 0) return error.UnalignedPayload;
     const cmd_end = std.math.add(usize, cmd_off, cmd_len) catch return error.NpubOutOfBounds;
     if (cmd_off < table_end or cmd_len == 0 or cmd_end > total_bytes) {
         return error.NpubOutOfBounds;
@@ -511,6 +512,9 @@ pub fn parseNpub(blob: []const u8) Error!NpubView {
         const flags = readU32(blob, off + 4);
         const size_bytes = readU32(blob, off + 8);
         const data_off = readU32(blob, off + 12);
+
+        if ((flags & ~(npub_flag_baked | npub_flag_alias)) != 0) return error.InvalidMetadata;
+        if ((flags & npub_flag_baked) != 0 and (flags & npub_flag_alias) != 0) return error.InvalidMetadata;
 
         var baked: ?[]const u8 = null;
         var alias_target: ?u8 = null;

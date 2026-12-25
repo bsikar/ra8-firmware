@@ -293,11 +293,11 @@ pub fn readSignature(bytes: []const u8) (ReadError || SignatureError)!Signature 
         // magic, length, version, flags, hashOffset, identOffset,
         // nSpecialSlots, nCodeSlots, codeLimit, then the four byte-wide
         // fields: hashSize, hashType, platform, pageSize.
-        const directory_fixed = 40;
-        if (slot_offset + directory_fixed > super_length) return error.MalformedSignatureBlob;
+        const directory_fixed: u64 = 40;
+        if (@as(u64, slot_offset) + directory_fixed > super_length) return error.MalformedSignatureBlob;
         if (readU32Big(blob, slot_offset) != cs_magic_code_directory) return error.MalformedSignatureBlob;
         const directory_length = readU32Big(blob, slot_offset + 4);
-        if (directory_length < directory_fixed or slot_offset + directory_length > super_length) {
+        if (directory_length < directory_fixed or @as(u64, slot_offset) + @as(u64, directory_length) > super_length) {
             return error.MalformedSignatureBlob;
         }
 

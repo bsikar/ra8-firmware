@@ -453,3 +453,21 @@ test "contained bubble deduplicates damage and undersized damage array fails wit
     try std.testing.expectEqual(@as(usize, 1), n);
     try std.testing.expectEqual(overlay.Rect{ .x = 20, .y = 20, .w = 140, .h = 120 }, one[0]);
 }
+
+test "fitText clipped >max_lines preserves final break == text.len for renderBubble" {
+    var surf = try gfx.Surface.init(std.testing.allocator, 120, 120, 0xFFFFFF);
+    defer surf.deinit(std.testing.allocator);
+    const paint = panel_paint.table(gfx.Surface, overlay.Paint, &surf, gfx.Capabilities.desktop_argb8888);
+    const style = overlay.Style{};
+    const tiny = overlay.BubbleSpec{ .x = 10, .y = 10, .w = 24, .h = 24, .shape = @backingInt(sidecar.Shape.rect) };
+
+    var long_text: [400]u8 = undefined;
+    for (&long_text, 0..) |*ch, idx| {
+        ch.* = if (idx % 2 == 0) 'A' else ' ';
+    }
+    var breaks: [overlay.max_lines]u16 = undefined;
+    const fit = try overlay.fitText(&paint, tiny, style, &long_text, &breaks);
+    try std.testing.expect((fit.fit_flags & overlay.fit_flag_clipped) != 0);
+    try std.testing.expectEqual(@as(u16, long_text.len), breaks[fit.line_count - 1]);
+    _ = try overlay.renderBubble(&paint, tiny, style, fit.font_size_px, &long_text, breaks[0..fit.line_count]);
+}

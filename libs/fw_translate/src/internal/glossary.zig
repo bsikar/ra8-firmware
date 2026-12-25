@@ -411,7 +411,7 @@ fn restoreUsingView(
             const base = try view.englishAt(item.entry_index);
             const hon = Honorific.fromRaw(item.honorific) orelse return Error.InvalidArg;
             const suffix = honorificToAppend(base, hon);
-            need_len += base.len + suffix.len;
+            need_len = std.math.add(usize, need_len, base.len + suffix.len) catch return Error.InvalidSize;
             cursor += placeholder_len;
             continue;
         }
@@ -490,7 +490,7 @@ pub fn upsertWire(
     while (i < view.entry_count) : (i += 1) {
         if (match_idx != null and i == match_idx.?) continue;
         const rec = try view.entryAt(i);
-        new_pool_len += rec.src_len + rec.eng_len;
+        new_pool_len += @as(usize, rec.src_len) + @as(usize, rec.eng_len);
     }
     if (new_pool_len > max_pool_bytes) return Error.InvalidSize;
 

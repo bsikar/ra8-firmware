@@ -499,3 +499,16 @@ test "a truncated load command is still rejected before any signature reading" {
     builder.command_count += 1;
     try std.testing.expectError(error.MalformedLoadCommand, macho.readSignature(builder.finish()));
 }
+
+test "an overflowing code-directory slot offset is malformed instead of panicking" {
+    var builder: Builder = undefined;
+    const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{});
+    defer builder.deinit();
+
+    const image = try macho.read(bytes);
+    const sig = image.code_signature.?;
+    const mutable = @constCast(bytes);
+    // Super-blob slot[0] offset lives at sig.data_offset + 12 (header) + 4 (slot_type).
+    std.mem.writeInt(u32, mutable[sig.data_offset + 16 ..][0..4], 0xFFFF_FFF0, .big);
+    try std.testing.expectError(error.MalformedSignatureBlob, macho.readSignature(mutable));
+}

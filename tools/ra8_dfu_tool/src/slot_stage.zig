@@ -32,6 +32,8 @@ pub fn stageSlotHex(
     var img_len: usize = 0;
 
     if (!signed) {
+        if (payload.len == 0) return error.EmptyPayload;
+        if (payload.len > hdr_offset) return error.SlotOverflow;
         const padded_len = ((payload.len + page_bytes - 1) / page_bytes) * page_bytes;
         const padded = try allocator.alloc(u8, padded_len);
         defer allocator.free(padded);

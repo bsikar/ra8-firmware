@@ -298,3 +298,7 @@ test "C ABI CTC exports enforce null precedence, validation errors, and no-write
     );
     try std.testing.expectEqualSlices(u8, &[_]u8{ 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A }, &out_buf);
 }
+
+test "ctc_decode expNegF32 returns 0.0 on NaN without trapping" {
+    try std.testing.expectEqual(@as(f32, 0.0), ctc.expNegF32(std.math.nan(f32)));
+}

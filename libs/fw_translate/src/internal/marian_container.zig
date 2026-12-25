@@ -535,31 +535,36 @@ pub fn writeContainerWithShortlistFirstK(
             continue;
         }
 
-        cursor = alignUp4(cursor);
-        const start_off = cursor;
+        const aligned_cursor = std.math.add(usize, cursor, 3) catch return Error.InvalidSize;
+        cursor = aligned_cursor & ~@as(usize, 3);
+        if (cursor > out.len) return Error.InvalidSize;
+        const start_off_u32 = std.math.cast(u32, cursor) orelse return Error.InvalidSize;
         if (inp.dtype == .i8) {
-            lens[idx] = std.math.cast(u32, inp.i8_data.len) orelse return Error.InvalidSize;
+            const len_u32 = std.math.cast(u32, inp.i8_data.len) orelse return Error.InvalidSize;
+            lens[idx] = len_u32;
             if (inp.i8_data.len > out.len - cursor) return Error.InvalidSize;
             for (inp.i8_data, 0..) |v, k| {
                 out[cursor + k] = @bitCast(v);
             }
             cursor += inp.i8_data.len;
-            offs[idx] = @intCast(start_off);
-            writeDesc(out, slot_off, @intCast(start_off), @intCast(inp.i8_data.len), inp.rows, inp.cols, inp.scale, 1, inp.zero_point);
+            offs[idx] = start_off_u32;
+            writeDesc(out, slot_off, start_off_u32, len_u32, inp.rows, inp.cols, inp.scale, 1, inp.zero_point);
         } else {
             const byte_len = std.math.mul(usize, inp.f32_data.len, 4) catch return Error.InvalidSize;
-            lens[idx] = std.math.cast(u32, byte_len) orelse return Error.InvalidSize;
+            const len_u32 = std.math.cast(u32, byte_len) orelse return Error.InvalidSize;
+            lens[idx] = len_u32;
             if (byte_len > out.len - cursor) return Error.InvalidSize;
             for (inp.f32_data, 0..) |v, k| {
                 writeF32(out, cursor + k * 4, v);
             }
             cursor += byte_len;
-            offs[idx] = @intCast(start_off);
-            writeDesc(out, slot_off, @intCast(start_off), @intCast(byte_len), inp.rows, inp.cols, inp.scale, 2, 0);
+            offs[idx] = start_off_u32;
+            writeDesc(out, slot_off, start_off_u32, len_u32, inp.rows, inp.cols, inp.scale, 2, 0);
         }
     }
 
-    const weights_end = alignUp4(cursor);
+    const aligned_end = std.math.add(usize, cursor, 3) catch return Error.InvalidSize;
+    const weights_end = aligned_end & ~@as(usize, 3);
     if (out.len < weights_end) return Error.InvalidSize;
     @memset(out[cursor..weights_end], 0);
     const weights_bytes = weights_end - weights_off;
@@ -574,19 +579,24 @@ pub fn writeContainerWithShortlistFirstK(
     if (shortlist_rows) |rows| {
         if (rows.len != opts.vocab_size) return Error.InvalidArg;
         var entry_total: usize = 0;
-        for (rows) |r| entry_total += r.len;
-        const sl_sz = shortlist_header_bytes + (rows.len + 1 + entry_total) * 4;
-        if (out.len < weights_end + sl_sz) return Error.InvalidSize;
-        sl_off = @intCast(weights_end);
-        sl_bytes = @intCast(sl_sz);
-        total_bytes = weights_end + sl_sz;
+        for (rows) |r| {
+            entry_total = std.math.add(usize, entry_total, r.len) catch return Error.InvalidSize;
+        }
+        const entry_total_u32 = std.math.cast(u32, entry_total) orelse return Error.InvalidSize;
+        const sl_words = std.math.add(usize, rows.len + 1, entry_total) catch return Error.InvalidSize;
+        const sl_body = std.math.mul(usize, sl_words, 4) catch return Error.InvalidSize;
+        const sl_sz = std.math.add(usize, shortlist_header_bytes, sl_body) catch return Error.InvalidSize;
+        total_bytes = std.math.add(usize, weights_end, sl_sz) catch return Error.InvalidSize;
+        if (out.len < total_bytes) return Error.InvalidSize;
+        sl_off = std.math.cast(u32, weights_end) orelse return Error.InvalidSize;
+        sl_bytes = std.math.cast(u32, sl_sz) orelse return Error.InvalidSize;
 
         if (first_k > opts.vocab_size) return Error.InvalidArg;
         writeU32(out, weights_end + 0, shortlist_magic);
         writeU16(out, weights_end + 4, shortlist_version);
         writeU16(out, weights_end + 6, first_k);
         writeU32(out, weights_end + 8, opts.vocab_size);
-        writeU32(out, weights_end + 12, @intCast(entry_total));
+        writeU32(out, weights_end + 12, entry_total_u32);
 
         var running: u32 = 0;
         var ent_cursor: usize = weights_end + shortlist_header_bytes + (rows.len + 1) * 4;
@@ -602,11 +612,12 @@ pub fn writeContainerWithShortlistFirstK(
         writeU32(out, weights_end + shortlist_header_bytes + rows.len * 4, running);
     }
 
+    const total_bytes_u32 = std.math.cast(u32, total_bytes) orelse return Error.InvalidSize;
     @memset(out[0..header_bytes], 0);
     writeU32(out, 0, magic);
     writeU16(out, 4, version);
     writeU16(out, 6, opts.model_flags);
-    writeU32(out, 8, @intCast(total_bytes));
+    writeU32(out, 8, total_bytes_u32);
     out[20] = opts.nmt_model;
     out[21] = opts.num_heads;
     out[22] = opts.num_enc_layers;

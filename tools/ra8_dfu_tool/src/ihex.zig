@@ -23,6 +23,10 @@ pub fn appendRecord(allocator: std.mem.Allocator, out: *std.ArrayList(u8), rec: 
 pub fn appendDataBlock(allocator: std.mem.Allocator, out: *std.ArrayList(u8), data: []const u8, base_addr: u32) !void {
     var cur_upper: ?u16 = null;
     var i: usize = 0;
+    if (data.len > 0) {
+        const end_off = std.math.cast(u32, data.len - 1) orelse return error.AddressOverflow;
+        _ = std.math.add(u32, base_addr, end_off) catch return error.AddressOverflow;
+    }
     while (i < data.len) {
         const addr = base_addr + @as(u32, @intCast(i));
         const hi: u16 = @intCast((addr >> 16) & 0xFFFF);

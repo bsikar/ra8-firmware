@@ -74,7 +74,7 @@ pub fn markFuriganaBoxes(
                 const max_gap = (m_minor * max_gap_pct + 99) / 100;
                 const x_gap = axisGap(cand.x, cand.w, main.x, main.w);
                 const y_ov = axisOverlap(cand.y, cand.h, main.y, main.h);
-                if (x_gap <= max_gap and y_ov * 100 >= @as(u32, cand.h) * 30 and cand.h <= main.h + main.w) {
+                if (x_gap <= max_gap and y_ov * 100 >= @as(u32, cand.h) * 30 and @as(u32, cand.h) <= @as(u32, main.h) + @as(u32, main.w)) {
                     suppress = true;
                     break;
                 }
@@ -82,7 +82,7 @@ pub fn markFuriganaBoxes(
                 const max_gap = (m_minor * max_gap_pct + 99) / 100;
                 const y_gap = axisGap(cand.y, cand.h, main.y, main.h);
                 const x_ov = axisOverlap(cand.x, cand.w, main.x, main.w);
-                if (y_gap <= max_gap and x_ov * 100 >= @as(u32, cand.w) * 30 and cand.w <= main.w + main.h) {
+                if (y_gap <= max_gap and x_ov * 100 >= @as(u32, cand.w) * 30 and @as(u32, cand.w) <= @as(u32, main.w) + @as(u32, main.h)) {
                     suppress = true;
                     break;
                 }
@@ -273,7 +273,7 @@ pub fn sortAndMaterialize(
                 if (lctx.orient == 1) {
                     const x_ov = axisOverlap(a.x, a.w, b.x, b.w);
                     const min_w = @min(@as(u32, a.w), b.w);
-                    if (x_ov * 3 < min_w) return (a.x + a.w) > (b.x + b.w);
+                    if (x_ov * 3 < min_w) return (@as(u32, a.x) + @as(u32, a.w)) > (@as(u32, b.x) + @as(u32, b.w));
                     return a.y < b.y;
                 }
                 const y_ov = axisOverlap(a.y, a.h, b.y, b.h);

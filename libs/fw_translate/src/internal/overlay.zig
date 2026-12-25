@@ -651,6 +651,11 @@ pub fn fitText(
         const smallest = rungs[rung_count - 1];
         tryWrapRung(paint, smallest, style, english_utf8, @max(safe_w, 1), @max(safe_h, 1), &best_trial);
         if (best_trial.line_count == 0) return Error.InvalidSize;
+        // Keep the TRN1 break invariant (final break == english_utf8.len) even when
+        // wrapping hit max_lines on very long text.
+        if (best_trial.breaks[best_trial.line_count - 1] < english_utf8.len) {
+            best_trial.breaks[best_trial.line_count - 1] = @intCast(english_utf8.len);
+        }
         best_rung = smallest;
         flags |= fit_flag_clipped;
     }
@@ -801,7 +806,7 @@ fn drawFittedLines(
         const end: usize = @intCast(end_u16);
         const trimmed = trimLineWhitespace(english_utf8[line_start..end]);
         if (trimmed.len > 0) {
-            const lw: i32 = @intCast(measureSpan(paint, rung, style.face, style.weight, trimmed).w);
+            const lw: i32 = std.math.cast(i32, measureSpan(paint, rung, style.face, style.weight, trimmed).w) orelse std.math.maxInt(i32);
             const x = switch (alignment) {
                 .left => safe.x,
                 .center => safe.x + @divFloor(safe.w - lw, 2),
@@ -890,6 +895,7 @@ pub fn renderPage(
         const b = try view.bubbleAt(@intCast(page.first_bubble + @as(u32, @intCast(check_i))));
         const spec = specFromRecord(b);
         try validateBubble(spec);
+        if (b.line_count > max_lines) return Error.InvalidSize;
         if (b.english_text_len > 0) {
             if (b.font_size_px == 0) return Error.InvalidArg;
             has_any_text = true;

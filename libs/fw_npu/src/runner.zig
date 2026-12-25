@@ -28,6 +28,7 @@ pub const Error = tflite.Error || vela.Error || mmio.Error || ops.Error || error
     InvalidTensorBinding,
     ConstantBufferTooSmall,
     PatchBufferRequired,
+    TooManyRegions,
 };
 
 pub const OpMask = packed struct(u16) {
@@ -159,7 +160,8 @@ pub const Interpreter = struct {
         const offline_alloc: ?vela.OfflineAlloc = blk: {
             const meta = (try model.findMetadataBuffer(vela.offline_alloc_metadata_name)) orelse
                 break :blk null;
-            break :blk try vela.OfflineAlloc.parse(meta);
+            const parsed = try vela.OfflineAlloc.parse(meta);
+            break :blk if (parsed.subgraph_index == 0) parsed else null;
         };
 
         // 3. Plan static arena placements for all runtime tensors.
@@ -345,15 +347,17 @@ pub const Interpreter = struct {
             .cmd_stream_bytes = std.math.cast(u32, stream.len) orelse return error.ArithmeticOverflow,
             .region_count = 0,
         };
+        const total_regions = std.math.add(usize, ins.len() - 1, outs.len()) catch return error.TooManyRegions;
+        if (total_regions > mmio.max_regions) return error.TooManyRegions;
         var i: usize = 1;
-        while (i < ins.len() and job.region_count < mmio.max_regions) : (i += 1) {
+        while (i < ins.len()) : (i += 1) {
             const tid = try ins.get(i);
             const slice = try self.tensorConstBytes(tid);
             job.region_base[job.region_count] = @intFromPtr(slice.ptr);
             job.region_count += 1;
         }
         var o: usize = 0;
-        while (o < outs.len() and job.region_count < mmio.max_regions) : (o += 1) {
+        while (o < outs.len()) : (o += 1) {
             const tid = try outs.get(o);
             const slice = try self.tensorMutBytes(tid);
             job.region_base[job.region_count] = @intFromPtr(slice.ptr);
@@ -413,6 +417,8 @@ pub const Interpreter = struct {
     fn loadBias(self: *const Interpreter, tid: i32, out_c: usize, buf: *[max_channels]i32) Error!?[]const i32 {
         if (tid < 0) return null;
         if (out_c > max_channels) return error.TooManyChannels;
+        const b_t = try self.tensorAt(tid);
+        if ((try b_t.tensorType()) != .int32) return error.UnsupportedType;
         const raw = try self.tensorConstBytes(tid);
         if (raw.len < out_c * 4) return error.BufferTooSmall;
         for (0..out_c) |i| {
@@ -474,10 +480,14 @@ pub const Interpreter = struct {
             .out_zp = out_q.zp,
         };
 
+        const in_type = try in_t.tensorType();
+        if ((try f_t.tensorType()) != in_type or (try out_t.tensorType()) != in_type) {
+            return error.UnsupportedType;
+        }
         const in_raw = try self.tensorConstBytes(in_id);
         const f_raw = try self.tensorConstBytes(f_id);
         const out_raw = try self.tensorMutBytes(out_id);
-        switch (try in_t.tensorType()) {
+        switch (in_type) {
             .int8 => try ops.conv2d(i8, @ptrCast(in_raw), @ptrCast(f_raw), bias, @ptrCast(out_raw), params),
             .uint8 => try ops.conv2d(u8, in_raw, f_raw, bias, out_raw, params),
             else => return error.UnsupportedType,
@@ -530,10 +540,14 @@ pub const Interpreter = struct {
             .out_zp = out_q.zp,
         };
 
+        const in_type = try in_t.tensorType();
+        if ((try f_t.tensorType()) != in_type or (try out_t.tensorType()) != in_type) {
+            return error.UnsupportedType;
+        }
         const in_raw = try self.tensorConstBytes(in_id);
         const f_raw = try self.tensorConstBytes(f_id);
         const out_raw = try self.tensorMutBytes(out_id);
-        switch (try in_t.tensorType()) {
+        switch (in_type) {
             .int8 => try ops.depthwiseConv2d(i8, @ptrCast(in_raw), @ptrCast(f_raw), bias, @ptrCast(out_raw), params),
             .uint8 => try ops.depthwiseConv2d(u8, in_raw, f_raw, bias, out_raw, params),
             else => return error.UnsupportedType,
@@ -587,10 +601,16 @@ pub const Interpreter = struct {
             .out_zp = out_q.zp,
         };
 
+        const in_type = try in_t.tensorType();
+        if ((try w_t.tensorType()) != in_type or (try out_t.tensorType()) != in_type) {
+            return error.UnsupportedType;
+        }
+        const expected_out = std.math.mul(usize, batches, out_dim) catch return error.ArithmeticOverflow;
+        if ((try out_t.elementCount()) != expected_out) return error.InvalidShape;
         const in_raw = try self.tensorConstBytes(in_id);
         const w_raw = try self.tensorConstBytes(w_id);
         const out_raw = try self.tensorMutBytes(out_id);
-        switch (try in_t.tensorType()) {
+        switch (in_type) {
             .int8 => try ops.fullyConnected(i8, @ptrCast(in_raw), @ptrCast(w_raw), bias, @ptrCast(out_raw), params),
             .uint8 => try ops.fullyConnected(u8, in_raw, w_raw, bias, out_raw, params),
             else => return error.UnsupportedType,
@@ -627,9 +647,12 @@ pub const Interpreter = struct {
         const total = try in_t.elementCount();
         const outer = total / depth;
 
+        const in_type = try in_t.tensorType();
+        if ((try out_t.tensorType()) != in_type) return error.UnsupportedType;
+        if ((try out_t.elementCount()) != total) return error.InvalidShape;
         const in_raw = try self.tensorConstBytes(in_id);
         const out_raw = try self.tensorMutBytes(out_id);
-        switch (try in_t.tensorType()) {
+        switch (in_type) {
             .int8 => try ops.softmax(i8, @ptrCast(in_raw), @ptrCast(out_raw), outer, depth, in_q.scale, out_q.scale, out_q.zp, opt.beta),
             .uint8 => try ops.softmax(u8, in_raw, out_raw, outer, depth, in_q.scale, out_q.scale, out_q.zp, opt.beta),
             else => return error.UnsupportedType,
@@ -647,7 +670,7 @@ pub const Interpreter = struct {
         const a_t = try self.tensorAt(a_id);
         const b_t = try self.tensorAt(b_id);
         const out_t = try self.tensorAt(out_id);
-        if ((try a_t.tensorType()) != .int8) return error.UnsupportedType;
+        if ((try a_t.tensorType()) != .int8 or (try b_t.tensorType()) != .int8 or (try out_t.tensorType()) != .int8) return error.UnsupportedType;
 
         const a_q = try scalarQuant(a_t);
         const b_q = try scalarQuant(b_t);
@@ -682,7 +705,7 @@ pub const Interpreter = struct {
         const out_id = try outs.get(0);
         const in_t = try self.tensorAt(in_id);
         const out_t = try self.tensorAt(out_id);
-        if ((try in_t.tensorType()) != .int8) return error.UnsupportedType;
+        if ((try in_t.tensorType()) != .int8 or (try out_t.tensorType()) != .int8) return error.UnsupportedType;
 
         const opt = try op.pool2dOptions();
         if (opt.filter_h <= 0 or opt.filter_w <= 0 or opt.stride_h <= 0 or opt.stride_w <= 0) {

@@ -212,3 +212,90 @@ test "add, mul, averagePool2d, and maxPool2d int8" {
     try std.testing.expectEqual(@as(i8, 5), avg_out[0]);
     try std.testing.expectEqual(@as(i8, 8), max_out[0]);
 }
+
+test "pool2d rejects mismatched batch/channel output shape and non-finite scale" {
+    const grid = [_]i8{ 1, 2, 3, 4 };
+    var out: [4]i8 = @splat(0);
+    try std.testing.expectError(error.InvalidShape, ops.averagePool2dInt8(&grid, &out, .{
+        .in_shape = .{ 1, 2, 2, 1 },
+        .out_shape = .{ 1, 1, 1, 2 },
+        .filter_h = 2,
+        .filter_w = 2,
+        .stride_h = 1,
+        .stride_w = 1,
+    }));
+    try std.testing.expectError(error.InvalidShape, ops.maxPool2dInt8(&grid, &out, .{
+        .in_shape = .{ 2, 1, 2, 1 },
+        .out_shape = .{ 1, 1, 1, 1 },
+        .filter_h = 1,
+        .filter_w = 2,
+        .stride_h = 1,
+        .stride_w = 1,
+    }));
+    try std.testing.expectError(error.InvalidQuantization, ops.maxPool2dInt8(&grid, &out, .{
+        .in_shape = .{ 1, 2, 2, 1 },
+        .out_shape = .{ 1, 1, 1, 1 },
+        .filter_h = 2,
+        .filter_w = 2,
+        .stride_h = 2,
+        .stride_w = 2,
+        .out_scale = std.math.nan(f32),
+    }));
+}
+
+test "conv2d, depthwise, fc, binary, and quant reject NaN/Inf scales and bad filter_quant" {
+    const in = [_]i8{ 1, 2, 3, 4 };
+    const f = [_]i8{ 1, 1, 1, 1 };
+    var out: [4]i8 = @splat(0);
+
+    const floats = [_]f32{ 0.5, 1.0 };
+    var qout: [2]i8 = undefined;
+    try std.testing.expectError(error.ScaleNotPositive, quant.quantizeSlice(i8, &floats, &qout, std.math.nan(f32), 0));
+    try std.testing.expectError(error.ScaleNotPositive, quant.quantizeSlice(i8, &floats, &qout, std.math.inf(f32), 0));
+
+    try std.testing.expectError(error.InvalidQuantization, ops.conv2d(i8, &in, &f, null, &out, .{
+        .in_shape = .{ 1, 2, 2, 1 },
+        .filter_shape = .{ 1, 2, 2, 1 },
+        .out_shape = .{ 1, 1, 1, 1 },
+        .in_scale = std.math.nan(f32),
+        .in_zp = 0,
+        .filter_quant = .{ .scales = &.{0.5}, .zero_points = &.{0} },
+        .out_scale = 0.25,
+        .out_zp = 0,
+    }));
+    try std.testing.expectError(error.InvalidQuantization, ops.conv2d(i8, &in, &f, null, &out, .{
+        .in_shape = .{ 1, 2, 2, 1 },
+        .filter_shape = .{ 1, 2, 2, 1 },
+        .out_shape = .{ 1, 1, 1, 1 },
+        .in_scale = 0.5,
+        .in_zp = 0,
+        .filter_quant = .{ .scales = &.{std.math.inf(f32)}, .zero_points = &.{0} },
+        .out_scale = 0.25,
+        .out_zp = 0,
+    }));
+    try std.testing.expectError(error.InvalidQuantization, ops.addInt8(&in, &f, &out, .{
+        .a_scale = std.math.nan(f32),
+        .a_zp = 0,
+        .b_scale = 0.5,
+        .b_zp = 0,
+        .out_scale = 0.5,
+        .out_zp = 0,
+    }));
+    try std.testing.expectError(error.InvalidQuantization, ops.mulInt8(&in, &f, &out, .{
+        .a_scale = 0.5,
+        .a_zp = 0,
+        .b_scale = std.math.inf(f32),
+        .b_zp = 0,
+        .out_scale = 0.5,
+        .out_zp = 0,
+    }));
+    // Extreme zero-point minInt(i32) must not panic on subtraction.
+    try ops.addInt8(&in, &f, &out, .{
+        .a_scale = 0.25,
+        .a_zp = std.math.minInt(i32),
+        .b_scale = 0.25,
+        .b_zp = 0,
+        .out_scale = 0.25,
+        .out_zp = 0,
+    });
+}

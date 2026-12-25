@@ -80,3 +80,14 @@ test "elf_sg validates SG veneer stride, collisions, and pinned tz_nsc_cgc_usb l
     var ew = std.Io.Writer.fixed(&err_buf);
     try std.testing.expectEqual(@as(u8, 1), try c.elf_sg.checkSymbols(std.testing.allocator, &syms, &ew));
 }
+
+test "readElf32DefinedSymbols rejects overflowing u32 e_shoff without panicking" {
+    var bad: [64]u8 = @splat(0);
+    @memcpy(bad[0..4], "\x7fELF");
+    bad[4] = 1; // ELFCLASS32
+    bad[5] = 1; // ELFDATA2LSB
+    std.mem.writeInt(u32, bad[32..36], 0xFFFF_FFF0, .little); // e_shoff
+    std.mem.writeInt(u16, bad[46..48], 40, .little); // e_shentsize
+    std.mem.writeInt(u16, bad[48..50], 1, .little); // e_shnum
+    try std.testing.expectError(error.InvalidElf32, c.elf_sg.readElf32DefinedSymbols(std.testing.allocator, &bad));
+}

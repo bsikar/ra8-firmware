@@ -20,6 +20,13 @@ fn hasFlag(argv: []const []const u8, name: []const u8) bool {
     return false;
 }
 
+fn requireFlag(argv: []const []const u8, name: []const u8, err_w: *std.Io.Writer) !?[]const u8 {
+    if (findFlag(argv, name)) |val| return val;
+    try err_w.print("missing required flag: {s}\n", .{name});
+    try err_w.flush();
+    return null;
+}
+
 pub fn main(init: std.process.Init) !u8 {
     const io = init.io;
     const alloc = init.arena.allocator();
@@ -38,9 +45,9 @@ pub fn main(init: std.process.Init) !u8 {
 
     const cmd = argv[1];
     if (std.mem.eql(u8, cmd, "rot-sign")) {
-        const key_path = findFlag(argv, "--key") orelse return 2;
-        const img_path = findFlag(argv, "--image") orelse return 2;
-        const out_path = findFlag(argv, "--out") orelse return 2;
+        const key_path = (try requireFlag(argv, "--key", &err.interface)) orelse return 2;
+        const img_path = (try requireFlag(argv, "--image", &err.interface)) orelse return 2;
+        const out_path = (try requireFlag(argv, "--out", &err.interface)) orelse return 2;
         const img_ver = if (findFlag(argv, "--img-version")) |s| try std.fmt.parseInt(u32, s, 0) else 1;
         const key_raw = try readArgFile(io, cwd, alloc, key_path);
         const scalar = try dfu.pem.decodePrivScalar32(alloc, key_raw);
@@ -49,12 +56,20 @@ pub fn main(init: std.process.Init) !u8 {
         try cwd.writeFile(io, .{ .sub_path = out_path, .data = signed });
         try out.interface.print("rot-sign: wrote {d} bytes -> {s}\n", .{ signed.len, out_path });
     } else if (std.mem.eql(u8, cmd, "stage-slot")) {
-        const pay_path = findFlag(argv, "--payload") orelse return 2;
+        const pay_path = (try requireFlag(argv, "--payload", &err.interface)) orelse return 2;
         const slot_str = findFlag(argv, "--slot") orelse "a";
-        const out_path = findFlag(argv, "--out") orelse return 2;
+        const out_path = (try requireFlag(argv, "--out", &err.interface)) orelse return 2;
         const seq = if (findFlag(argv, "--seq")) |s| try std.fmt.parseInt(u32, s, 0) else 1;
         const signed = hasFlag(argv, "--signed");
-        const slot: dfu.slot_stage.Slot = if (std.mem.eql(u8, slot_str, "b")) .b else .a;
+        const slot: dfu.slot_stage.Slot = if (std.mem.eql(u8, slot_str, "a"))
+            .a
+        else if (std.mem.eql(u8, slot_str, "b"))
+            .b
+        else {
+            try err.interface.print("invalid --slot '{s}' (expected 'a' or 'b')\n", .{slot_str});
+            try err.interface.flush();
+            return 2;
+        };
         const payload = try readArgFile(io, cwd, alloc, pay_path);
         const pub_opt: ?[65]u8 = if (findFlag(argv, "--encrypt-pubkey")) |pkp| blk: {
             const raw = try readArgFile(io, cwd, alloc, pkp);
@@ -62,6 +77,11 @@ pub fn main(init: std.process.Init) !u8 {
         } else null;
         const seed_opt: ?[]u8 = if (findFlag(argv, "--enc-seed")) |sh| blk: {
             const clean = std.mem.trim(u8, sh, " \r\n");
+            if (clean.len % 2 != 0) {
+                try err.interface.print("invalid --enc-seed: odd hex length\n", .{});
+                try err.interface.flush();
+                return 2;
+            }
             const b = try alloc.alloc(u8, clean.len / 2);
             _ = try std.fmt.hexToBytes(b, clean);
             break :blk b;
@@ -70,10 +90,10 @@ pub fn main(init: std.process.Init) !u8 {
         try cwd.writeFile(io, .{ .sub_path = out_path, .data = hex });
         try out.interface.print("stage-slot: slot {s} seq={d} -> {s}\n", .{ slot_str, seq, out_path });
     } else if (std.mem.eql(u8, cmd, "sign-and-merge")) {
-        const sec_hex_p = findFlag(argv, "--secure-hex") orelse return 2;
-        const ns_bin_p = findFlag(argv, "--ns-bin") orelse return 2;
-        const out_gen_p = findFlag(argv, "--out-genuine") orelse return 2;
-        const out_tmp_p = findFlag(argv, "--out-tampered") orelse return 2;
+        const sec_hex_p = (try requireFlag(argv, "--secure-hex", &err.interface)) orelse return 2;
+        const ns_bin_p = (try requireFlag(argv, "--ns-bin", &err.interface)) orelse return 2;
+        const out_gen_p = (try requireFlag(argv, "--out-genuine", &err.interface)) orelse return 2;
+        const out_tmp_p = (try requireFlag(argv, "--out-tampered", &err.interface)) orelse return 2;
         const ns_load = if (findFlag(argv, "--ns-load-addr")) |s| try std.fmt.parseInt(u32, s, 0) else 0x02080000;
         const img_ver = if (findFlag(argv, "--img-version")) |s| try std.fmt.parseInt(u32, s, 0) else 1;
         const key_path = findFlag(argv, "--key") orelse {

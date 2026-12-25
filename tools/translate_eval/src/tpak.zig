@@ -121,8 +121,8 @@ pub fn buildTpak(allocator: std.mem.Allocator, eval_corpus: corpus.Corpus) ![]u8
 
     writeU32(out, 0, magic);
     writeU32(out, 4, version);
-    writeU32(out, 8, @intCast(eval_corpus.pages.len));
-    writeU32(out, 12, @intCast(out.len));
+    writeU32(out, 8, std.math.cast(u32, eval_corpus.pages.len) orelse return error.Overflow);
+    writeU32(out, 12, std.math.cast(u32, out.len) orelse return error.Overflow);
 
     var cursor = align4(bubbles_off + total_bubbles * bubble_entry_bytes);
     var bubble_idx: usize = 0;
@@ -134,6 +134,7 @@ pub fn buildTpak(allocator: std.mem.Allocator, eval_corpus: corpus.Corpus) ![]u8
         @memcpy(out[det_off..][0..det_src.len], det_src);
         cursor = align4(cursor + det_src.len);
 
+        if (page.page_id.len > 32) return error.PageIdTooLong;
         writeU32(out, poff + 0, @intCast(page.page_id.len));
         @memcpy(out[poff + 4 ..][0..page.page_id.len], page.page_id);
         writeU16(out, poff + 36, page.page_width);
@@ -146,10 +147,10 @@ pub fn buildTpak(allocator: std.mem.Allocator, eval_corpus: corpus.Corpus) ![]u8
         else
             c.det_order_webtoon_ttb;
         out[poff + 46] = @bitCast(p.det.text_zp);
-        writeU16(out, poff + 48, @intCast(page.bubbles.len));
-        writeU32(out, poff + 52, @intCast(det_off));
+        writeU16(out, poff + 48, std.math.cast(u16, page.bubbles.len) orelse return error.TooManyBubbles);
+        writeU32(out, poff + 52, std.math.cast(u32, det_off) orelse return error.Overflow);
         writeU32(out, poff + 56, @bitCast(p.det.text_scale));
-        writeU32(out, poff + 60, @intCast(bubble_idx));
+        writeU32(out, poff + 60, std.math.cast(u32, bubble_idx) orelse return error.Overflow);
 
         for (p.ocr, p.nmt) |ocr, nmt| {
             const boff = bubbles_off + bubble_idx * bubble_entry_bytes;

@@ -194,3 +194,23 @@ test "OfflineAlloc parses valid offsets and rejects truncated metadata" {
     try std.testing.expectError(error.InvalidMetadata, oa.offsetOf(3));
     try std.testing.expectError(error.InvalidMetadata, vela.OfflineAlloc.parse(meta[0..16]));
 }
+
+test "parseNpub rejects mutually exclusive/unknown region flags and unaligned cmd_len" {
+    var bad_flags = conv_model.bytes;
+    // Region 0 descriptor starts at byte 32; flags word is at offset 36.
+    std.mem.writeInt(u32, bad_flags[36..40], vela.npub_flag_baked | vela.npub_flag_alias, .little);
+    const total = std.mem.readInt(u32, bad_flags[8..12], .little);
+    std.mem.writeInt(u32, bad_flags[28..32], vela.fnv1a32(bad_flags[32..total]), .little);
+    try std.testing.expectError(error.InvalidMetadata, vela.parseNpub(&bad_flags));
+
+    var unk_flags = conv_model.bytes;
+    std.mem.writeInt(u32, unk_flags[36..40], 0x80, .little);
+    std.mem.writeInt(u32, unk_flags[28..32], vela.fnv1a32(unk_flags[32..total]), .little);
+    try std.testing.expectError(error.InvalidMetadata, vela.parseNpub(&unk_flags));
+
+    var unaligned_cmd = conv_model.bytes;
+    const orig_cmd_len = std.mem.readInt(u32, unaligned_cmd[20..24], .little);
+    std.mem.writeInt(u32, unaligned_cmd[20..24], orig_cmd_len - 1, .little);
+    std.mem.writeInt(u32, unaligned_cmd[28..32], vela.fnv1a32(unaligned_cmd[32..total]), .little);
+    try std.testing.expectError(error.UnalignedPayload, vela.parseNpub(&unaligned_cmd));
+}

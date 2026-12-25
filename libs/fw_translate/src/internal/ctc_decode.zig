@@ -552,6 +552,7 @@ fn parseScriptOcrModel(raw: u8) ?OcrModel {
 
 /// Pure IEEE-754 `exp(d)` for `d <= 0.0` avoiding external `libm` calls on bare-metal targets.
 pub fn expNegF32(d: f32) f32 {
+    if (std.math.isNan(d)) return 0.0;
     if (d >= 0.0) return 1.0;
     if (d <= -87.3) return 0.0;
     const log2_e: f32 = 1.4426950408889634;

@@ -127,7 +127,7 @@ pub fn quantizeSlice(
     zero_point: i32,
 ) QuantError!void {
     if (in.len != out.len) return error.LengthMismatch;
-    if (scale <= 0.0) return error.ScaleNotPositive;
+    if (!std.math.isFinite(scale) or scale <= 0.0) return error.ScaleNotPositive;
     const qmin: i32 = std.math.minInt(T);
     const qmax: i32 = std.math.maxInt(T);
     for (in, out) |real, *dst| {

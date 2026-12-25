@@ -89,8 +89,10 @@ pub fn encryptBody(
     const Hmac = std.crypto.auth.hmac.sha2.HmacSha256;
 
     var k_img: [16]u8 = undefined;
+    defer std.crypto.secureZero(u8, &k_img);
     var nonce12: [12]u8 = undefined;
     var ephem_scalar: [32]u8 = undefined;
+    defer std.crypto.secureZero(u8, &ephem_scalar);
     if (enc_seed) |seed| {
         if (seed.len < 16) return error.ShortSeed;
         if (override.k_img) |v| k_img = v else {
@@ -119,10 +121,13 @@ pub fn encryptBody(
     const ephem_pt = try std.crypto.ecc.P256.basePoint.mul(ephem_scalar, .big);
     const ephem_pub65 = ephem_pt.toUncompressedSec1();
     const shared_pt = try dev_pt.mul(ephem_scalar, .big);
-    const shared_z = shared_pt.affineCoordinates().x.toBytes(.big);
+    var shared_z = shared_pt.affineCoordinates().x.toBytes(.big);
+    defer std.crypto.secureZero(u8, &shared_z);
 
-    const okm = hkdfSha256Derive(shared_z);
+    var okm = hkdfSha256Derive(shared_z);
+    defer std.crypto.secureZero(u8, &okm);
     var k_enc: [16]u8 = undefined;
+    defer std.crypto.secureZero(u8, &k_enc);
     @memcpy(&k_enc, okm[0..16]);
     const k_mac = okm[16..48];
 
@@ -158,15 +163,19 @@ pub fn decryptBody(
 ) ![]u8 {
     if (std.mem.readInt(u32, env[0..4], .little) != envelope_magic) return error.BadEnvelopeMagic;
     if (std.mem.readInt(u32, env[4..8], .little) != envelope_version) return error.BadEnvelopeVersion;
+    if (std.mem.readInt(u32, env[8..12], .little) != flag_ecies_aes128_ctr) return error.UnsupportedFlags;
     const body_len = std.mem.readInt(u32, env[12..16], .little);
     if (ciphertext.len != body_len) return error.BodyLenMismatch;
     var q_e: [65]u8 = undefined;
     @memcpy(&q_e, env[16..81]);
     const pt_e = try std.crypto.ecc.P256.fromSec1(&q_e);
-    const shared_z = (try pt_e.mul(device_priv32, .big)).affineCoordinates().x.toBytes(.big);
+    var shared_z = (try pt_e.mul(device_priv32, .big)).affineCoordinates().x.toBytes(.big);
+    defer std.crypto.secureZero(u8, &shared_z);
 
-    const okm = hkdfSha256Derive(shared_z);
+    var okm = hkdfSha256Derive(shared_z);
+    defer std.crypto.secureZero(u8, &okm);
     var k_enc: [16]u8 = undefined;
+    defer std.crypto.secureZero(u8, &k_enc);
     @memcpy(&k_enc, okm[0..16]);
     const k_mac = okm[16..48];
 

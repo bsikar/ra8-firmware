@@ -258,3 +258,17 @@ test "runner CLI binary responds cleanly to --help" {
     try std.testing.expectEqual(@as(u8, 0), run.term.exited);
     try std.testing.expect(std.mem.indexOf(u8, run.stdout, "usage: marian_zig_runner") != null);
 }
+
+test "json_out escapes invalid UTF-8 safely without panicking and topKCandidates handles all -inf" {
+    var buf: [128]u8 = undefined;
+    var w = std.Io.Writer.fixed(&buf);
+    try runner.json_out.writeJsonEscapedString(&w, "a\xff\xc3b");
+    try std.testing.expectEqualStrings("\"a\\ufffd\\ufffdb\"", w.buffered());
+
+    const neg_inf = [_]f32{ -std.math.inf(f32), -std.math.inf(f32), -std.math.inf(f32) };
+    const top = try runner.topKCandidates(std.testing.allocator, &neg_inf, 3);
+    defer std.testing.allocator.free(top);
+    try std.testing.expectEqual(@as(u32, 0), top[0].id);
+    try std.testing.expectEqual(@as(u32, 1), top[1].id);
+    try std.testing.expectEqual(@as(u32, 2), top[2].id);
+}

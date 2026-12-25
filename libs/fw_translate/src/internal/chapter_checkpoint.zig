@@ -428,6 +428,7 @@ fn validateWireTables(
         if (page_end > bubble_count) return Error.ValidationFailed;
 
         const is_translated = pi < pages_tr_done;
+        var seen_orders: u64 = 0;
         var k: u16 = 0;
         while (k < p.bubble_count) : (k += 1) {
             const bi: usize = @intCast(p.first_bubble + k);
@@ -436,6 +437,10 @@ fn validateWireTables(
             if (@as(u32, b.x) + b.w > p.page_width or @as(u32, b.y) + b.h > p.page_height) return Error.ValidationFailed;
             if (sidecar.Shape.fromRaw(b.shape) == null) return Error.ValidationFailed;
             if (sidecar.TextOrientation.fromRaw(b.text_orientation) == null) return Error.ValidationFailed;
+            if (b.reading_order >= p.bubble_count) return Error.ValidationFailed;
+            const order_bit: u64 = @as(u64, 1) << @intCast(b.reading_order);
+            if ((seen_orders & order_bit) != 0) return Error.ValidationFailed;
+            seen_orders |= order_bit;
             if (b.ocr_confidence_bps > sidecar.max_confidence_bps) return Error.ValidationFailed;
             if (!allZero(&b.reserved)) return Error.ValidationFailed;
             try validatePoolUtf8(pool, b.source_text_off, b.source_text_len);
@@ -446,7 +451,8 @@ fn validateWireTables(
                 try validatePoolUtf8(pool, b.english_text_off, b.english_text_len);
                 if (b.english_text_len > 0) {
                     if (b.font_size_px == 0 or b.line_count == 0) return Error.ValidationFailed;
-                    try validateBreakSlice(breaks_wire, b.first_line_break, b.line_count, b.english_text_len);
+                    const eng = pool[@intCast(b.english_text_off)..][0..@intCast(b.english_text_len)];
+                    try validateBreakSlice(breaks_wire, b.first_line_break, b.line_count, eng);
                 } else if (b.line_count != 0) {
                     return Error.ValidationFailed;
                 }
@@ -460,16 +466,17 @@ fn validateWireTables(
     if (expected_first != bubble_count or expected_lb != break_count) return Error.ValidationFailed;
 }
 
-fn validateBreakSlice(breaks_wire: []const u8, first: u32, count: u16, eng_len: u32) Error!void {
+fn validateBreakSlice(breaks_wire: []const u8, first: u32, count: u16, eng: []const u8) Error!void {
     var prev: u16 = 0;
     var i: u16 = 0;
     while (i < count) : (i += 1) {
         const off = (@as(usize, first) + i) * 2;
         const brk = readU16Le(breaks_wire[off..][0..2]);
-        if (brk <= prev or brk > eng_len) return Error.ValidationFailed;
+        if (brk <= prev or brk > eng.len) return Error.ValidationFailed;
+        if (brk < eng.len and (eng[brk] & 0xC0) == 0x80) return Error.ValidationFailed;
         prev = brk;
     }
-    if (prev != eng_len) return Error.ValidationFailed;
+    if (prev != eng.len) return Error.ValidationFailed;
 }
 
 fn validatePoolUtf8(pool: []const u8, off: u32, len: u32) Error!void {

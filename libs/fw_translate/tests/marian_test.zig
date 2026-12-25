@@ -763,3 +763,65 @@ test "fail-closed error guards keep outputs untouched" {
     try expectEqual(marian.Error.InvalidSize, marian.evalStepLogits(view, &.{1}, &.{1}, work[0 .. wbytes_small - 1], &logits));
     for (logits) |lv| try expectEqual(@as(f32, -99.0), lv);
 }
+
+test "marian_ops math helpers handle NaN, Inf, huge angles, subnormals, and empty layerNorm safely" {
+    try expectEqual(@as(f32, 0.0), ops.expNegF32(std.math.nan(f32)));
+    try expectEqual(@as(f32, 0.0), ops.expNegF32(-std.math.inf(f32)));
+    try expectEqual(@as(f32, 1.0), ops.expNegF32(std.math.inf(f32)));
+    try expectEqual(@as(f32, 0.0), ops.sqrtF32(std.math.nan(f32)));
+    try expectEqual(@as(f32, -88.0), ops.lnF32(std.math.nan(f32)));
+    try expectEqual(@as(f32, 88.0), ops.lnF32(std.math.inf(f32)));
+    try expectEqual(@as(f32, 0.0), ops.sinF32(std.math.nan(f32)));
+    try expectEqual(@as(f32, 1.0), ops.cosF32(std.math.inf(f32)));
+    try expectEqual(@as(f32, 0.0), ops.sinF32(1.0e30));
+
+    const bad_act = [_]f32{ std.math.nan(f32), std.math.inf(f32), -std.math.inf(f32), 2.0 };
+    var q_out: [4]i8 = undefined;
+    const qr = ops.quantizeActSym(&bad_act, &q_out);
+    try expect(std.math.isFinite(qr.scale));
+    try expectEqual(@as(i8, 0), q_out[0]);
+    try expectEqual(@as(i8, 0), q_out[1]);
+    try expectEqual(@as(i8, 0), q_out[2]);
+    try expectEqual(@as(i8, 127), q_out[3]);
+
+    const subnormal = [_]f32{ 1.0e-42, -1.0e-42 };
+    var q_sub: [2]i8 = undefined;
+    const qsub = ops.quantizeActSym(&subnormal, &q_sub);
+    try expectEqual(@as(f32, 0.0), qsub.scale);
+    try std.testing.expectEqualSlices(i8, &.{ 0, 0 }, &q_sub);
+
+    var empty_x: [0]f32 = .{};
+    var bytes_read: u64 = 0;
+    ops.layerNorm(&empty_x, &.{}, &.{}, 1e-5, &bytes_read);
+    try expectEqual(@as(u64, 0), bytes_read);
+}
+
+test "writeContainer returns InvalidSize instead of underflow when alignUp4 exceeds out.len" {
+    const opts = cont.WriteOpts{
+        .nmt_model = 1,
+        .num_heads = 1,
+        .num_enc_layers = 1,
+        .num_dec_layers = 1,
+        .d_model = 2,
+        .d_ff = 2,
+        .vocab_size = 4,
+        .max_seq_len = 4,
+    };
+    const n_slots = comptime cont.expectedTensorCount(1, 1);
+    var inputs: [n_slots]cont.TensorInput = undefined;
+    for (0..n_slots) |i| {
+        inputs[i] = .{ .dtype = .none, .rows = 0, .cols = 0 };
+    }
+    const one_byte = [_]i8{7};
+    inputs[0] = .{ .dtype = .i8, .rows = 1, .cols = 1, .scale = 1.0, .i8_data = &one_byte };
+    inputs[1] = .{ .dtype = .i8, .rows = 1, .cols = 1, .scale = 1.0, .i8_data = &one_byte };
+
+    const dir_bytes = n_slots * cont.tensor_desc_bytes;
+    const weights_off = (cont.header_bytes + dir_bytes + 3) & ~@as(usize, 3);
+    // Enough for header + dir + 1 byte of tensor 0, so alignUp4(weights_off + 1) > out.len.
+    var tight_buf: [2048]u8 = undefined;
+    try std.testing.expectError(
+        error.InvalidSize,
+        cont.writeContainer(opts, &inputs, tight_buf[0 .. weights_off + 1]),
+    );
+}

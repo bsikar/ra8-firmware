@@ -79,3 +79,34 @@ test "ROT1 sign -> encrypt -> decrypt -> verify round-trip and PEM codec" {
     try std.testing.expect(std.mem.indexOf(u8, hex, ":020000040202F6") != null);
     try std.testing.expect(std.mem.indexOf(u8, hex, ":00000001FF") != null);
 }
+
+test "decryptBody rejects unsupported flags, ihex rejects address overflow, and stageSlotHex rejects empty payload" {
+    const d_dev = try dfu.dfu_encrypt.parseHex(32, "3b1142557a8901ce44229910abcdef01123456789abcdef0fedcba9876543210");
+    const pub_dev = try dfu.dfu_encrypt.parseHex(
+        65,
+        "04b7296ad526c6b562b52d18430f3933bc7670958e34746decfcb223593f60aa" ++
+            "136210bfbe6acf2de95fccb212a6c7b21c4a907214b8bae640ada13c57eda7108c",
+    );
+    const pt = "0123456789abcdef";
+    const enc = try dfu.dfu_encrypt.encryptBody(std.testing.allocator, pt, pub_dev, null, .{}, std.testing.io);
+    defer std.testing.allocator.free(enc.ciphertext);
+
+    var bad_env = enc.envelope;
+    std.mem.writeInt(u32, bad_env[8..12], 0x99, .little);
+    try std.testing.expectError(
+        error.UnsupportedFlags,
+        dfu.dfu_encrypt.decryptBody(std.testing.allocator, enc.ciphertext, &bad_env, d_dev),
+    );
+
+    var hex_out: std.ArrayList(u8) = .empty;
+    defer hex_out.deinit(std.testing.allocator);
+    try std.testing.expectError(
+        error.AddressOverflow,
+        dfu.ihex.appendDataBlock(std.testing.allocator, &hex_out, "abcd", 0xFFFF_FFFE),
+    );
+
+    try std.testing.expectError(
+        error.EmptyPayload,
+        dfu.slot_stage.stageSlotHex(std.testing.allocator, "", .a, 1, false, null, null, std.testing.io),
+    );
+}

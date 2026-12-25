@@ -69,4 +69,16 @@ pub fn build(b: *std.Build) void {
     const run_eval_tests = b.addRunArtifact(eval_tests);
     ra8_build.configureHostTestRun(b, test_step, eval_tests, run_eval_tests);
     test_step.dependOn(&run_eval_tests.step);
+
+    const bounds_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/fixtures_bounds_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    bounds_test_mod.addImport("eval", eval_mod);
+    bounds_test_mod.linkLibrary(translate_lib);
+    const bounds_tests = b.addTest(.{ .root_module = bounds_test_mod });
+    const run_bounds_tests = b.addRunArtifact(bounds_tests);
+    ra8_build.configureHostTestRun(b, test_step, bounds_tests, run_bounds_tests);
+    test_step.dependOn(&run_bounds_tests.step);
 }

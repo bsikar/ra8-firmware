@@ -1,6 +1,7 @@
 {
   "test_roots": [
-    "tests/eval_test.zig"
+    "tests/eval_test.zig",
+    "tests/fixtures_bounds_test.zig"
   ],
   "covered_sources": [
     "src/cli.zig",
@@ -10,7 +11,8 @@
     "src/metrics.zig",
     "src/pipeline.zig",
     "src/ra8_translate_c.zig",
-    "tests/eval_test.zig"
+    "tests/eval_test.zig",
+    "tests/fixtures_bounds_test.zig"
   ],
   "standalone_source_args": {
     "src/cli.zig": [
