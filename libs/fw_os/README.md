@@ -73,6 +73,10 @@ const CounterApp = struct {
   `SyncService`, `OtaService`, and CRC32-verified `SettingsStore`.
 - **`os.Os`:** Single entry point (`Os.init` -> `registerApp` -> `launchApp` ->
   `pushTouch`/`pushButton` -> `runTick`).
+- **`os.ui`:** Zero-heap E-Ink UI primitives (`Theme` light/dark tokens +
+  pluggable `FontRenderer`, `ModalDialog`/`ToastQueue`/`NotificationTray`,
+  `VirtualKeyboard` with layers & validation, `QuickShade` pull-down toggles,
+  and page-turn `ListView`/`GridView` layouts with hit-testing & scrollbars).
 
 ## Building & Testing
 

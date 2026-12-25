@@ -15,6 +15,7 @@ pub const app_mod = @import("app.zig");
 pub const app_manager_mod = @import("app_manager.zig");
 pub const compositor_mod = @import("compositor.zig");
 pub const os_mod = @import("os.zig");
+pub const ui = @import("ui/ui.zig");
 
 // Core display / color / capacity constants
 pub const DISPLAY_WIDTH = types.DISPLAY_WIDTH;

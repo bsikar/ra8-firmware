@@ -35,6 +35,8 @@ pub fn build(b: *std.Build) void {
         "tests/service_bus_test.zig",
         "tests/settings_test.zig",
         "tests/os_integration_test.zig",
+        "tests/ui_primitives_test.zig",
+        "tests/ui_layout_test.zig",
     };
     for (roots) |root| {
         const test_module = b.createModule(.{

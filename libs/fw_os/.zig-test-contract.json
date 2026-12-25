@@ -5,7 +5,9 @@
     "tests/compositor_test.zig",
     "tests/service_bus_test.zig",
     "tests/settings_test.zig",
-    "tests/os_integration_test.zig"
+    "tests/os_integration_test.zig",
+    "tests/ui_primitives_test.zig",
+    "tests/ui_layout_test.zig"
   ],
   "covered_sources": [
     "src/app.zig",
@@ -18,11 +20,20 @@
     "src/services.zig",
     "src/settings.zig",
     "src/types.zig",
+    "src/ui/grid.zig",
+    "src/ui/keyboard.zig",
+    "src/ui/list.zig",
+    "src/ui/modal.zig",
+    "src/ui/shade.zig",
+    "src/ui/theme.zig",
+    "src/ui/ui.zig",
     "tests/app_lifecycle_test.zig",
     "tests/compositor_test.zig",
     "tests/os_integration_test.zig",
     "tests/service_bus_test.zig",
-    "tests/settings_test.zig"
+    "tests/settings_test.zig",
+    "tests/ui_layout_test.zig",
+    "tests/ui_primitives_test.zig"
   ],
-  "minimum_tests": 22
+  "minimum_tests": 30
 }
