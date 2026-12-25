@@ -26,7 +26,8 @@ test "firmware_report cli valid path borrows pointer and invalid args keep senti
         cli.k_firmware_report_cli_usage,
         cli.priv_firmware_report_parse_args(1, &missing, &path),
     );
-    try std.testing.expectEqual(@as(u8, 's'), path.?[0]);
+    const kept1 = path orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 's'), kept1[0]);
     try std.testing.expectEqual(
         cli.k_firmware_report_cli_usage,
         cli.priv_firmware_report_parse_args(2, &blank, &path),
@@ -43,5 +44,6 @@ test "firmware_report cli valid path borrows pointer and invalid args keep senti
         cli.k_firmware_report_cli_usage,
         cli.priv_firmware_report_parse_args(2, &valid, null),
     );
-    try std.testing.expectEqual(@as(u8, 's'), path.?[0]);
+    const kept2 = path orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 's'), kept2[0]);
 }

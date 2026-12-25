@@ -6,6 +6,8 @@
 const std = @import("std");
 const lib = @import("firmware_fingerprint");
 
+const max_input_bytes: usize = 64 * 1024 * 1024;
+
 const HostFileReader = struct {
     allocator: std.mem.Allocator,
     io: std.Io,
@@ -15,10 +17,16 @@ const HostFileReader = struct {
         defer file.close(self.io);
         var buf: [4096]u8 = undefined;
         var reader = file.reader(self.io, &buf);
-        return reader.interface.allocRemaining(self.allocator, .unlimited) catch |err| switch (err) {
-            error.ReadFailed => reader.err orelse error.ReadFailed,
-            else => |other| other,
+        const bytes = reader.interface.allocRemaining(self.allocator, .limited(max_input_bytes + 1)) catch |err| switch (err) {
+            error.StreamTooLong => return error.FileTooBig,
+            error.ReadFailed => return reader.err orelse error.ReadFailed,
+            else => |other| return other,
         };
+        if (bytes.len > max_input_bytes) {
+            self.allocator.free(bytes);
+            return error.FileTooBig;
+        }
+        return bytes;
     }
 };
 
@@ -46,6 +54,7 @@ pub fn main(init: std.process.Init) u8 {
         &stdout.interface,
         &stderr.interface,
     );
+    stdout.interface.flush() catch {};
     stderr.interface.flush() catch {};
     return status;
 }

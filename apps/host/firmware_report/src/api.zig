@@ -61,7 +61,7 @@ pub export fn firmware_report_create(
     const next_gen, const overflow = @addWithOverflow(registry.generation, 1);
     if (overflow != 0) return .internal;
 
-    const image: []const u8 = if (size == 0) &.{} else data.?[0..size];
+    const image: []const u8 = if (size == 0) &.{} else (data orelse return .invalid_argument)[0..size];
     registry.generation = next_gen;
     registry.live = provider.summarize(image);
     slot.* = @ptrFromInt(next_gen);

@@ -130,7 +130,8 @@ fn pcCrc32(data: []const u8) u32 {
 }
 
 fn pcSpiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) ra8_err_t {
-    const p: *const u32 = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return k_ra8_err_invalid_state;
+    const p: *const u32 = @ptrCast(@alignCast(raw));
     return hal.abi.ra8_sci_spi_set_clock(k_pc_spi_chan, hz, p.*);
 }
 
@@ -187,7 +188,7 @@ fn pcMountOrHalt() *ra8_fs_mount_t {
             pcFail(k_pc_err_mount);
         }
     }
-    return mount.?;
+    return mount orelse pcFail(k_pc_err_mount);
 }
 
 fn pcFontOrHalt(mount: *ra8_fs_mount_t, out_len: *u32) void {
@@ -200,21 +201,23 @@ fn pcFontOrHalt(mount: *ra8_fs_mount_t, out_len: *u32) void {
             pcFail(k_pc_err_font);
         }
     }
+    const fh = file orelse pcFail(k_pc_err_font);
     var got: u32 = 0;
-    if (fs.abi.ra8_fs_read(file.?, &s_font_buf, k_pc_font_cap, &got) != k_ra8_ok or got == 0) {
-        _ = fs.close(file.?);
+    if (fs.abi.ra8_fs_read(fh, &s_font_buf, k_pc_font_cap, &got) != k_ra8_ok or got == 0) {
+        _ = fs.close(fh);
         pcFail(k_pc_err_font);
     }
-    _ = fs.close(file.?);
+    _ = fs.close(fh);
     out_len.* = got;
 }
 
 fn pcReadCache(mount: *ra8_fs_mount_t, buf: []u8) u32 {
     var file: ?*ra8_fs_file_t = null;
     if (fs.open(mount, s_pc_cache_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) return 0;
+    const fh = file orelse return 0;
     var got: u32 = 0;
-    if (fs.abi.ra8_fs_read(file.?, buf.ptr, @intCast(buf.len), &got) != k_ra8_ok) got = 0;
-    _ = fs.close(file.?);
+    if (fs.abi.ra8_fs_read(fh, buf.ptr, @intCast(buf.len), &got) != k_ra8_ok) got = 0;
+    _ = fs.close(fh);
     return got;
 }
 

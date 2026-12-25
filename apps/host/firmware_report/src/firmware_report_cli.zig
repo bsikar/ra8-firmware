@@ -11,9 +11,11 @@ pub fn priv_firmware_report_parse_args(
     argv: ?[*]?[*:0]u8,
     out_path: ?*?[*:0]const u8,
 ) i32 {
-    if (argc != 2 or argv == null or out_path == null) return k_firmware_report_cli_usage;
-    const arg1 = argv.?[1] orelse return k_firmware_report_cli_usage;
+    if (argc != 2) return k_firmware_report_cli_usage;
+    const args = argv orelse return k_firmware_report_cli_usage;
+    const dst = out_path orelse return k_firmware_report_cli_usage;
+    const arg1 = args[1] orelse return k_firmware_report_cli_usage;
     if (arg1[0] == 0) return k_firmware_report_cli_usage;
-    out_path.?.* = arg1;
+    dst.* = arg1;
     return k_firmware_report_cli_ok;
 }

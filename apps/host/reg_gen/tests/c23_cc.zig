@@ -164,14 +164,19 @@ pub fn compiles(allocator: std.mem.Allocator, io: std.Io, argv_prefix: []const [
         .stderr = .inherit,
     }) catch return false;
 
-    child.stdin.?.writeStreamingAll(io, stdin_bytes) catch {
-        child.stdin.?.close(io);
+    if (child.stdin) |*stdin_pipe| {
+        stdin_pipe.writeStreamingAll(io, stdin_bytes) catch {
+            stdin_pipe.close(io);
+            child.stdin = null;
+            _ = child.wait(io) catch {};
+            return false;
+        };
+        stdin_pipe.close(io);
         child.stdin = null;
+    } else {
         _ = child.wait(io) catch {};
         return false;
-    };
-    child.stdin.?.close(io);
-    child.stdin = null;
+    }
 
     // On Linux the spawn is deferred, so a candidate that does not exist on
     // this host reports FileNotFound out of wait() rather than out of spawn().

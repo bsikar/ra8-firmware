@@ -62,7 +62,7 @@ fn runChecks(out_idcode: ?*u32) u32 {
     var id: u32 = 0;
     var st: hal.bscan.Status = .{ .initialized = false, .last_instruction = 0, .expected_idcode = 0 };
 
-    require(out_idcode != null);
+    const dst = out_idcode orelse panicHalt(s_msg_fail);
     require(hal.bscan.ra8_bscan_init() == core.err.ok);
     require(hal.bscan.ra8_bscan_get_idcode(null) == core.err.null_ptr);
     require(hal.bscan.ra8_bscan_get_idcode(&id) == core.err.ok);
@@ -80,7 +80,7 @@ fn runChecks(out_idcode: ?*u32) u32 {
     require(hal.bscan.ra8_bscan_get_status(&st) == core.err.ok);
     require(st.last_instruction == hal.bscan.instr_bypass);
 
-    out_idcode.?.* = id;
+    dst.* = id;
     return k_bs_checks_total;
 }
 

@@ -34,8 +34,10 @@ test "parseCliArgs handles valid arguments and options" {
     const args2 = [_][]const u8{ "reg_gen", "-o", "out.h", "regs.json" };
     const opts2 = try parseCliArgs(&args2, &err_buf.writer);
     try std.testing.expect(!opts2.show_help);
-    try std.testing.expectEqualStrings("out.h", opts2.output_path.?);
-    try std.testing.expectEqualStrings("regs.json", opts2.input_path.?);
+    const out_path = opts2.output_path orelse return error.TestUnexpectedResult;
+    const in_path = opts2.input_path orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("out.h", out_path);
+    try std.testing.expectEqualStrings("regs.json", in_path);
 }
 
 test "parseCliArgs error conditions" {

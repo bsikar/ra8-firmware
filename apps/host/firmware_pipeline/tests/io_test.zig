@@ -12,6 +12,7 @@ const FailureStage = enum {
     seek_end,
     tell,
     oversize,
+    max_i64_tell,
     seek_start,
     allocate,
     read,
@@ -36,13 +37,13 @@ const FakeIo = struct {
 };
 
 fn fakeOpen(context: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) ?*anyopaque {
-    const fake: *FakeIo = @ptrCast(@alignCast(context.?));
+    const fake: *FakeIo = @ptrCast(@alignCast(context orelse return null));
     fake.open_count += 1;
     return if (fake.stage == .open or path == null) null else fake;
 }
 
 fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: i64, origin: i32) callconv(.c) i32 {
-    const fake: *FakeIo = @ptrCast(@alignCast(context.?));
+    const fake: *FakeIo = @ptrCast(@alignCast(context orelse return -1));
     fake.seek_count += 1;
     if ((fake.stage == .seek_end and origin == 2) or
         (fake.stage == .seek_start and origin == 0))
@@ -53,35 +54,36 @@ fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: i64, origin: i32) callconv(
 }
 
 fn fakeTell(context: ?*anyopaque, _: ?*anyopaque) callconv(.c) i64 {
-    const fake: *FakeIo = @ptrCast(@alignCast(context.?));
+    const fake: *FakeIo = @ptrCast(@alignCast(context orelse return -1));
     if (fake.stage == .tell) return -1;
+    if (fake.stage == .max_i64_tell) return std.math.maxInt(i64);
     if (fake.stage == .empty_success or fake.stage == .empty_close_failure) return 0;
     return if (fake.stage == .oversize) fake_oversize else fake_image_size;
 }
 
 fn fakeAllocate(context: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
-    const fake: *FakeIo = @ptrCast(@alignCast(context.?));
+    const fake: *FakeIo = @ptrCast(@alignCast(context orelse return null));
     fake.allocate_count += 1;
     std.debug.assert(size == fake.storage.len);
     return if (fake.stage == .allocate) null else &fake.storage;
 }
 
 fn fakeRead(context: ?*anyopaque, bytes: ?*anyopaque, size: usize, _: ?*anyopaque) callconv(.c) usize {
-    const fake: *FakeIo = @ptrCast(@alignCast(context.?));
+    const fake: *FakeIo = @ptrCast(@alignCast(context orelse return 0));
     fake.read_count += 1;
-    const dst: [*]u8 = @ptrCast(bytes.?);
+    const dst: [*]u8 = @ptrCast(bytes orelse return 0);
     @memset(dst[0..size], fake_fill);
     return if (fake.stage == .read) size - 1 else size;
 }
 
 fn fakeClose(context: ?*anyopaque, _: ?*anyopaque) callconv(.c) i32 {
-    const fake: *FakeIo = @ptrCast(@alignCast(context.?));
+    const fake: *FakeIo = @ptrCast(@alignCast(context orelse return -1));
     fake.close_count += 1;
     return if (fake.stage == .close or fake.stage == .empty_close_failure) -1 else 0;
 }
 
 fn fakeRelease(context: ?*anyopaque, bytes: ?*anyopaque) callconv(.c) void {
-    const fake: *FakeIo = @ptrCast(@alignCast(context.?));
+    const fake: *FakeIo = @ptrCast(@alignCast(context orelse return));
     std.debug.assert(bytes == @as(?*anyopaque, &fake.storage));
     fake.release_count += 1;
 }
@@ -202,4 +204,18 @@ test "all acquisition failures and full success lifecycle release exact resource
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image.bytes));
     try std.testing.expectEqual(@as(usize, 0), image.size);
     try std.testing.expectEqual(@as(u32, 1), fake.release_count);
+}
+
+test "host_io rejects null handles and maxInt(i64) tell cleanly" {
+    try runFailure(.max_i64_tell, 1, 0);
+    const host = io.priv_firmware_pipeline_host_io();
+    const seek_fn = host.seek orelse return error.TestUnexpectedResult;
+    const tell_fn = host.tell orelse return error.TestUnexpectedResult;
+    const read_fn = host.read orelse return error.TestUnexpectedResult;
+    const close_fn = host.close orelse return error.TestUnexpectedResult;
+    var buf: [4]u8 = @splat(0);
+    try std.testing.expectEqual(@as(i32, -1), seek_fn(host.context, null, 0, 0));
+    try std.testing.expectEqual(@as(i64, -1), tell_fn(host.context, null));
+    try std.testing.expectEqual(@as(usize, 0), read_fn(host.context, &buf, buf.len, null));
+    try std.testing.expectEqual(@as(i32, -1), close_fn(host.context, null));
 }

@@ -85,17 +85,18 @@ fn setupOrHalt() void {
     if (board.console.init(k_npu_vela_baud) != k_ra8_ok) panicHalt();
 }
 
-fn readCmdWord(job: *const Ra8NpuJob, widx: usize) u32 {
-    const bytes: [*]const u8 = @ptrCast(job.cmd_stream.?);
+fn readCmdWord(stream: *const anyopaque, widx: usize) u32 {
+    const bytes: [*]const u8 = @ptrCast(stream);
     const off = widx * k_npu_vela_word_bytes;
     return std.mem.readInt(u32, bytes[off..][0..4], .little);
 }
 
 fn verify(job: *const Ra8NpuJob, out_check: *u32) bool {
+    const stream = job.cmd_stream orelse return false;
     const input: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[k_ra8_npu_region_1])));
     const output: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[k_ra8_npu_region_2])));
-    const konst = readCmdWord(job, k_ra8_npu_fake_word_const);
-    const count = readCmdWord(job, k_ra8_npu_fake_word_count);
+    const konst = readCmdWord(stream, k_ra8_npu_fake_word_const);
+    const count = readCmdWord(stream, k_ra8_npu_fake_word_count);
     var check = k_npu_vela_fnv_offset;
     var ok = true;
     for (0..count) |i| {

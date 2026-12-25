@@ -152,9 +152,9 @@ fn glcdcProgrammed() bool {
     };
     var d: ?*DisplayHandle = null;
     if (display_pal.abi.display_init(&cfg, &d) != k_ra8_ok) return false;
-    if (d == null) return false;
+    const disp = d orelse return false;
     var fb = DisplayFb{};
-    if (display_pal.abi.display_get_framebuffer(d.?, &fb) != k_ra8_ok) return false;
+    if (display_pal.abi.display_get_framebuffer(disp, &fb) != k_ra8_ok) return false;
     if (fb.pixels != @as(?*anyopaque, @ptrCast(&s_framebuffer))) return false;
     var status_mask: u32 = 0;
     if (ra8_glcdc_get_status(&status_mask) != k_ra8_ok) return false;

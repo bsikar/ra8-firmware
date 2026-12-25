@@ -61,7 +61,7 @@ fn setupOrHalt() void {
 fn onEvent(ctx: ?*anyopaque, event_opt: ?*const c.fw_c6link_event_t) callconv(.c) void {
     _ = ctx;
     const event = event_opt orelse return;
-    @atomicStore(u32, &s_events, @atomicLoad(u32, &s_events, .monotonic) + 1, .monotonic);
+    _ = @atomicRmw(u32, &s_events, .Add, 1, .monotonic);
     if (event.kind == c.k_ra8_c6link_event_sta_connected) {
         @atomicStore(u8, &s_connected, 1, .monotonic);
     } else if (event.kind == c.k_ra8_c6link_event_sta_disconnected) {

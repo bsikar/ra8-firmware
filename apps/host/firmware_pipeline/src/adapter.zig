@@ -22,15 +22,15 @@ pub export fn firmware_pipeline_analyze(
     size: usize,
     out_result: ?*c.firmware_pipeline_result_t,
 ) callconv(.c) c.firmware_pipeline_status_t {
-    if (config == null or data == null or out_result == null) {
-        return c.k_firmware_pipeline_invalid_argument;
-    }
-    if (config.?.abi_version != c.k_firmware_pipeline_abi_version or config.?.reserved0 != 0) {
+    const cfg = config orelse return c.k_firmware_pipeline_invalid_argument;
+    const raw = data orelse return c.k_firmware_pipeline_invalid_argument;
+    const dst = out_result orelse return c.k_firmware_pipeline_invalid_argument;
+    if (cfg.abi_version != c.k_firmware_pipeline_abi_version or cfg.reserved0 != 0) {
         return c.k_firmware_pipeline_invalid_argument;
     }
     if (size > max_image_size) return c.k_firmware_pipeline_invalid_size;
 
-    const image = data.?[0..size];
+    const image = raw[0..size];
     const summary = provider.analyze(image) orelse return c.k_firmware_pipeline_empty_image;
 
     var combined = std.mem.zeroes(c.firmware_pipeline_result_t);
@@ -40,6 +40,6 @@ pub export fn firmware_pipeline_analyze(
     combined.fnv1a64 = summary.fnv1a64;
     combined.zig_xor8 = xor8(image);
     combined.zig_stage_marker = zig_stage_marker;
-    out_result.?.* = combined;
+    dst.* = combined;
     return c.k_firmware_pipeline_ok;
 }

@@ -122,11 +122,13 @@ const MockUart = struct {
         if (read_rc != ok) return read_rc;
         const avail = input_len - input_pos;
         const take = @min(@min(avail, cap), chunk_bytes);
+        const out = out_len orelse return null_ptr;
         if (take > 0) {
-            @memcpy(data.?[0..take], input[input_pos .. input_pos + take]);
+            const dst = data orelse return null_ptr;
+            @memcpy(dst[0..take], input[input_pos .. input_pos + take]);
             input_pos += take;
         }
-        out_len.?.* = take + report_extra;
+        out.* = take + report_extra;
         return ok;
     }
 
@@ -162,4 +164,13 @@ test "receive prompts without echo, times out quietly, and guards dependencies" 
     try std.testing.expectEqual(null_ptr, np.ra8_net_provision_receive(null, 1, &creds));
     try std.testing.expectEqual(invalid_arg, np.ra8_net_provision_receive(&MockUart.vtable, 0, &creds));
     try std.testing.expectEqual(invalid_arg, np.ra8_net_provision_receive(&MockUart.vtable, np.timeout_ms_max + 1, &creds));
+
+    // Oversized UART read report (> cap) must fail closed and zero credentials.
+    MockUart.reset();
+    const pkt2 = try makePacket("bench", "password", "", &MockUart.input);
+    MockUart.input_len = pkt2.len;
+    MockUart.report_extra = 128;
+    @memset(std.mem.asBytes(&creds), 0xA5);
+    try std.testing.expectEqual(protocol_error, np.ra8_net_provision_receive(&MockUart.vtable, 10, &creds));
+    for (std.mem.asBytes(&creds)) |b| try std.testing.expectEqual(@as(u8, 0), b);
 }

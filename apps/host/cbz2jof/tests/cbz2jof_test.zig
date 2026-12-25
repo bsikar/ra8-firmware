@@ -135,7 +135,7 @@ const FakeWorker = struct {
         output: []const u8,
         err_detail: *std.ArrayList(u8),
     ) anyerror!void {
-        const self: *FakeWorker = @ptrCast(@alignCast(ctx.?));
+        const self: *FakeWorker = @ptrCast(@alignCast(ctx orelse return error.TestUnexpectedResult));
         try self.calls.append(self.alloc, .{
             .worker = try self.alloc.dupe(u8, worker),
             .input = try self.alloc.dupe(u8, input),
@@ -507,7 +507,7 @@ test "page naming beyond 9999" {
     defer alloc.free(body_buf);
 
     for (0..total) |i| {
-        const name = std.fmt.bufPrint(&names_buf[i], "img-{d:0>5}.png", .{i}) catch unreachable;
+        const name = try std.fmt.bufPrint(&names_buf[i], "img-{d:0>5}.png", .{i});
         body_buf[i] = .{ @truncate(i), @truncate(i >> 8) };
         entries[i] = .{ .name = name, .body = &body_buf[i] };
     }

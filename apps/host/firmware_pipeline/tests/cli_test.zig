@@ -42,5 +42,6 @@ test "firmware_pipeline cli argument policy borrows valid path and rejects inval
         cli.k_firmware_pipeline_cli_usage,
         cli.priv_firmware_pipeline_parse_args(2, &valid, null),
     );
-    try std.testing.expectEqual(@as(u8, 's'), path.?[0]);
+    const preserved = path orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 's'), preserved[0]);
 }

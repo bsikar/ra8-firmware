@@ -59,7 +59,8 @@ fn bringupPanel() void {
         .panel_timing = &s_panel_timing,
     };
     if (abi.display_init(&k_er_display_cfg, &state.s_display) != abi.k_ra8_ok) panicHalt();
-    if (abi.display_get_framebuffer(state.s_display.?, &state.s_fb) != abi.k_ra8_ok) panicHalt();
+    const disp = state.s_display orelse panicHalt();
+    if (abi.display_get_framebuffer(disp, &state.s_fb) != abi.k_ra8_ok) panicHalt();
 }
 
 fn bringupGfx() void {

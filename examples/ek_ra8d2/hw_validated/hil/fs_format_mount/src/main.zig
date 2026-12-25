@@ -114,7 +114,8 @@ fn printLine(fs_type: u8, suffix: []const u8) void {
 }
 
 fn spiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
-    const pclka_ptr: *const u32 = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return k_ra8_err_invalid_state;
+    const pclka_ptr: *const u32 = @ptrCast(@alignCast(raw));
     return hal.abi.ra8_sci_spi_set_clock(k_fs_fmt_spi_channel, hz, pclka_ptr.*);
 }
 
@@ -187,11 +188,12 @@ fn createAndVerify(mount: *FsMount, path: [*:0]const u8) u16 {
     var f: ?*FsFile = null;
     err = fs.abi.ra8_fs_open(mount, path, k_ra8_fs_mode_read, &f);
     if (err != k_ra8_ok) return err;
+    const fh = f orelse return k_ra8_err_invalid_state;
 
     @memset(&s_readback, 0);
     var got: u32 = 0;
-    err = fs.abi.ra8_fs_read(f.?, &s_readback, k_fs_fmt_payload_bytes, &got);
-    _ = fs.abi.ra8_fs_close(f.?);
+    err = fs.abi.ra8_fs_read(fh, &s_readback, k_fs_fmt_payload_bytes, &got);
+    _ = fs.abi.ra8_fs_close(fh);
     if (err != k_ra8_ok) return err;
     if (got != k_fs_fmt_payload_bytes) return k_ra8_err_validation_failed;
     if (!payloadsMatch()) return k_ra8_err_validation_failed;
@@ -204,18 +206,19 @@ fn renameAndVerify(mount: *FsMount, from: [*:0]const u8, to: [*:0]const u8) u16 
 
     var gone: ?*FsFile = null;
     if (fs.abi.ra8_fs_open(mount, from, k_ra8_fs_mode_read, &gone) == k_ra8_ok) {
-        _ = fs.abi.ra8_fs_close(gone.?);
+        if (gone) |gh| _ = fs.abi.ra8_fs_close(gh);
         return k_ra8_err_invalid_state;
     }
 
     var f: ?*FsFile = null;
     err = fs.abi.ra8_fs_open(mount, to, k_ra8_fs_mode_read, &f);
     if (err != k_ra8_ok) return err;
+    const fh = f orelse return k_ra8_err_invalid_state;
 
     @memset(&s_readback, 0);
     var got: u32 = 0;
-    err = fs.abi.ra8_fs_read(f.?, &s_readback, k_fs_fmt_payload_bytes, &got);
-    _ = fs.abi.ra8_fs_close(f.?);
+    err = fs.abi.ra8_fs_read(fh, &s_readback, k_fs_fmt_payload_bytes, &got);
+    _ = fs.abi.ra8_fs_close(fh);
     if (err != k_ra8_ok) return err;
     if (got != k_fs_fmt_payload_bytes or !payloadsMatch()) return k_ra8_err_validation_failed;
     return k_ra8_ok;
@@ -262,7 +265,10 @@ fn runOneType(fs_type: u8) u16 {
         printLine(fs_type, msg_fail_mount);
         return err;
     }
-    const m = mount.?;
+    const m = mount orelse {
+        printLine(fs_type, msg_fail_mount);
+        return k_ra8_err_invalid_state;
+    };
     if (m.fs_type != fs_type) {
         printLine(fs_type, msg_fail_type);
         _ = fs.abi.ra8_fs_unmount(m);
@@ -315,7 +321,10 @@ fn runExfat() u16 {
         printLine(k_ra8_fs_type_exfat, msg_fail_mount);
         return err;
     }
-    const m = mount.?;
+    const m = mount orelse {
+        printLine(k_ra8_fs_type_exfat, msg_fail_mount);
+        return k_ra8_err_invalid_state;
+    };
     if (m.fs_type != k_ra8_fs_type_exfat) {
         printLine(k_ra8_fs_type_exfat, msg_fail_type);
         _ = fs.abi.ra8_fs_unmount(m);

@@ -121,7 +121,10 @@ fn runLadder(speed: u8) u16 {
         return err;
     }
 
-    const mounted = mount.?;
+    const mounted = mount orelse {
+        _ = ra8_usb_hmsc_close();
+        return core.err.invalid_state;
+    };
     err = steps.suiteCreate(mounted);
     if (err == k_ra8_ok) {
         err = steps.suiteMutate(mounted);

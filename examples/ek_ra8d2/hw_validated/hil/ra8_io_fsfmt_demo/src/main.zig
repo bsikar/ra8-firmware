@@ -226,7 +226,8 @@ fn stubRead(file_ctx: ?*anyopaque, buf_opt: ?[*]u8, bytes: u32, out_read: *u32) 
     const size: u32 = s_demo_stub_payload.len;
     const count: u32 = @min(bytes, size - s_demo_stub_file.offset);
     if (count > 0) {
-        @memcpy(buf_opt.?[0..count], s_demo_stub_payload[s_demo_stub_file.offset..][0..count]);
+        const dst = buf_opt orelse return @intCast(k_ra8_err_null_ptr);
+        @memcpy(dst[0..count], s_demo_stub_payload[s_demo_stub_file.offset..][0..count]);
     }
     s_demo_stub_file.offset += count;
     out_read.* = count;
@@ -343,7 +344,7 @@ fn probeFat(out_fmt: *?*const Ra8IoFsfmt) u32 {
     if (e != k_ra8_ok) return e;
     e = checkErr(ra8_io_fsfmt_probe(&s_be, out_fmt), "probe fat");
     if (e != k_ra8_ok) return e;
-    const fmt = out_fmt.*.?;
+    const fmt = out_fmt.* orelse return k_ra8_err_not_found;
     if (!std.mem.eql(u8, std.mem.span(fmt.name), "fat")) return k_ra8_err_not_found;
     if (fmt.caps.read_only or !fmt.caps.supports_streaming_write) return k_ra8_err_not_supported;
     if (fmt.caps.max_name_len != k_ra8_io_fsfmt_fat_max_name_utf8) return k_ra8_err_invalid_size;
@@ -367,7 +368,7 @@ fn probeForeign() u32 {
     var fmt_opt: ?*const Ra8IoFsfmt = null;
     e = checkErr(ra8_io_fsfmt_probe(&be, &fmt_opt), "probe stub");
     if (e != k_ra8_ok) return e;
-    const fmt = fmt_opt.?;
+    const fmt = fmt_opt orelse return k_ra8_err_not_found;
     if (!std.mem.eql(u8, std.mem.span(fmt.name), "stub")) return k_ra8_err_not_found;
     if (!fmt.caps.read_only or !fmt.caps.case_sensitive) return k_ra8_err_not_supported;
     return k_ra8_ok;
@@ -381,8 +382,12 @@ pub fn main() void {
     demoPrint("ra8_io_fsfmt_demo: boot\r\n");
 
     var fat_opt: ?*const Ra8IoFsfmt = null;
-    if (probeFat(&fat_opt) == k_ra8_ok and probeForeign() == k_ra8_ok) {
-        const fat = fat_opt.?;
+    if (probeFat(&fat_opt) == k_ra8_ok and probeForeign() == k_ra8_ok and fat_opt != null) {
+        const fat = fat_opt orelse {
+            demoPrint("ra8_io_fsfmt_demo: FAIL\r\n");
+            _ = ra8_sci_flush(k_demo_uart_chan);
+            while (true) {}
+        };
         demoPrint("ra8_io_fsfmt_demo: probed ");
         demoPrint(fat.name);
         demoPrint(" maxname=");

@@ -220,7 +220,8 @@ pub fn c6_fwver_link_pump(
         }
         timeouts = 0;
         if (tx_pending) {
-            txFrame(if_type, if_num, payload_opt.?, payload_len);
+            const payload = payload_opt orelse return k_ra8_err_null_ptr;
+            txFrame(if_type, if_num, payload, payload_len);
             tx_pending = false;
         } else {
             txFiller();
