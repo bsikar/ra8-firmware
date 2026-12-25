@@ -383,7 +383,7 @@ pub const DhcpClient = struct {
                 if (msg_type == .ack and !msg.yiaddr.isUnspecified()) {
                     const lease_s = msg.lease_time_s orelse default_lease_s;
                     const t1_s = msg.t1_s orelse (lease_s / 2);
-                    const t2_s = msg.t2_s orelse ((lease_s * 7) / 8);
+                    const t2_s: u32 = msg.t2_s orelse @intCast((@as(u64, lease_s) * 7) / 8);
                     const sid = msg.server_id orelse self.offered_server;
                     self.lease = .{
                         .ip = msg.yiaddr,

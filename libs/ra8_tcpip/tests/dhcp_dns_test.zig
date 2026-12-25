@@ -251,3 +251,70 @@ test "DNS parses CNAME followed by A record and reports NXDOMAIN as NoAnswer" {
     }
     try resolver.releaseQuery(qh);
 }
+
+test "adversarial DHCP infinite lease T2 calculation does not overflow u32" {
+    const mac = net.types.MacAddr.init(.{ 0x02, 0x00, 0x5e, 0x10, 0x00, 0x01 });
+    const server_ip = net.types.Ipv4Addr.init(192, 0, 2, 1);
+    const offered_ip = net.types.Ipv4Addr.init(192, 0, 2, 50);
+    const mask = net.types.Ipv4Addr.init(255, 255, 255, 0);
+    const dns_ip = net.types.Ipv4Addr.init(198, 51, 100, 53);
+
+    var client = net.dhcp.DhcpClient.init(mac, 0x5566_7788);
+    client.start(0);
+    var pkt: [512]u8 = undefined;
+    const disc = (try client.poll(&pkt, 0)).?;
+    const xid = (try net.dhcp.parseMessage(pkt[0..disc.len])).xid;
+
+    const offer_len = try net.dhcp.encodeServerMessage(&pkt, .offer, xid, mac, offered_ip, server_ip, mask, server_ip, dns_ip, 0xFFFF_FFFF);
+    try client.handleMessage(pkt[0..offer_len], 100);
+    _ = try client.poll(&pkt, 100);
+
+    const ack_len = try net.dhcp.encodeServerMessage(&pkt, .ack, xid, mac, offered_ip, server_ip, mask, server_ip, dns_ip, 0xFFFF_FFFF);
+    try client.handleMessage(pkt[0..ack_len], 200);
+    try testing.expectEqual(net.dhcp.State.bound, client.state);
+    try testing.expectEqual(@as(u32, 0xFFFF_FFFF), client.lease.?.lease_time_s);
+    try testing.expectEqual(@as(u32, @intCast((@as(u64, 0xFFFF_FFFF) * 7) / 8)), client.lease.?.t2_s);
+}
+
+test "adversarial DNS and mDNS reject RDATA name over-read and oversized qdcount" {
+    // DNS response with CNAME whose rdlength=1 is shorter than the encoded name (3 bytes) -> MalformedPacket.
+    const bad_cname = [_]u8{
+        0x12, 0x34, 0x81, 0x80, // id, flags=response
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, // ancount=1
+        0x01, 'a', 0x00, // name "a"
+        0x00, 0x05, // type CNAME
+        0x00, 0x01, // class IN
+        0x00, 0x00, 0x00, 0x3c, // ttl=60
+        0x00, 0x01, // rdlength=1 (truncated!)
+        0x01, 'b', 0x00, // actual name extends past rdlength!
+    };
+    var addrs4: [2]net.types.Ipv4Addr = undefined;
+    try testing.expectError(error.MalformedPacket, net.dns.parseResponse(&bad_cname, 0x1234, &addrs4));
+    var addrs6: [2]net.ipv6.Ipv6Addr = undefined;
+    try testing.expectError(error.MalformedPacket, net.dns.parseResponseV6(&bad_cname, 0x1234, &addrs6));
+
+    // mDNS response with qdcount=17 (> 16) -> MalformedPacket (no parser desync).
+    var browser = net.mdns_dnssd.MdnsBrowser{};
+    const bad_qd = [_]u8{
+        0x00, 0x00, 0x84, 0x00,
+        0x00, 0x11, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+    };
+    try testing.expectError(error.MalformedPacket, browser.ingestResponse(&bad_qd, 100));
+
+    // mDNS PTR with rdlen=1 while name takes 3 bytes -> MalformedPacket.
+    const bad_ptr = [_]u8{
+        0x00, 0x00, 0x84, 0x00,
+        0x00, 0x00, 0x00, 0x01,
+        0x00, 0x00, 0x00, 0x00,
+        0x01, 's', 0x00, // name
+        0x00, 0x0c, // PTR
+        0x00, 0x01, // IN
+        0x00, 0x00,
+        0x00, 0x3c,
+        0x00, 0x01, // rdlen=1 (truncated!)
+        0x01, 't',
+        0x00,
+    };
+    try testing.expectError(error.MalformedPacket, browser.ingestResponse(&bad_ptr, 100));
+}

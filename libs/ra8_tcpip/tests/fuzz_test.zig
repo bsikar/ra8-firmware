@@ -196,3 +196,106 @@ test "fuzz: arbitrary frames and payloads preserve parser and stack invariants" 
     const seeds = comptime fuzz_corpus.all(&frame_seeds);
     try testing.fuzz({}, one, .{ .corpus = &seeds });
 }
+
+test "adversarial HTTP/1.1, WebSocket, SNTP, and ICMPv6 NDP hardening" {
+    // 1. HTTP/1.1 chunked trailer state machine consumes full trailers and rejects bare LF.
+    var dec = net.http1.ChunkedDecoder{};
+    const wire_trailers = "5\r\nhello\r\n0\r\nX-One: 1\r\nX-Two: 2\r\n\r\n";
+    var out_body: [32]u8 = undefined;
+    const step = try dec.decode(wire_trailers, &out_body);
+    try testing.expect(step.done);
+    try testing.expectEqual(wire_trailers.len, step.consumed);
+    try testing.expectEqualSlices(u8, "hello", out_body[0..step.written]);
+
+    var dec_bad = net.http1.ChunkedDecoder{};
+    try testing.expectError(error.MalformedPacket, dec_bad.decode("0\r\nX-Bad: 1\n\r\n", &out_body));
+
+    // 2. HTTP/1.1 URL / formatRequest CRLF & whitespace injection blocked.
+    try testing.expectError(error.InvalidAddress, net.http1.parseUrl("http://example.test/a\r\nX-Evil: 1"));
+    try testing.expectError(error.InvalidAddress, net.http1.parseUrl("http://example.test/bad path"));
+    var req_buf: [256]u8 = undefined;
+    try testing.expectError(error.MalformedPacket, net.http1.formatRequest(&req_buf, .{
+        .scheme = .http,
+        .host = "example.test\r\nX-Evil: 1",
+        .port = 80,
+        .path = "/",
+    }, .{ .url = "http://example.test/" }));
+
+    // 3. HTTP/1.1 Connection: close takes precedence & TE+CL disables keep-alive.
+    const hdr_close = "HTTP/1.1 200 OK\r\nConnection: close, keep-alive\r\nContent-Length: 0\r\n\r\n";
+    const parsed_close = (try net.http1.parseResponseHead(hdr_close)).?;
+    try testing.expect(!parsed_close.keep_alive);
+    const hdr_smuggle = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n";
+    const parsed_smuggle = (try net.http1.parseResponseHead(hdr_smuggle)).?;
+    try testing.expect(parsed_smuggle.chunked);
+    try testing.expect(parsed_smuggle.content_length == null);
+    try testing.expect(!parsed_smuggle.keep_alive);
+
+    // 4. WebSocket non-minimal lengths, strict status/version, and CRLF rejection.
+    var ws_out: [64]u8 = undefined;
+    const nonmin_126 = [_]u8{ 0x82, 126, 0x00, 0x10 }; // 16 encoded in 16-bit extended length
+    try testing.expectError(error.MalformedPacket, net.websocket.decodeFrame(&nonmin_126, false, &ws_out));
+    const nonmin_127 = [_]u8{ 0x82, 127, 0, 0, 0, 0, 0, 0, 0x01, 0x00 }; // 256 encoded in 64-bit length
+    try testing.expectError(error.MalformedPacket, net.websocket.decodeFrame(&nonmin_127, false, &ws_out));
+    const bad_1010 = "HTTP/1.1 1010 Bogus\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
+    try testing.expectError(error.InvalidState, net.websocket.validateServerHandshake(bad_1010, "dGhlIHNhbXBsZSBub25jZQ=="));
+    var hs_buf: [256]u8 = undefined;
+    try testing.expectError(error.MalformedPacket, net.websocket.buildClientHandshake(&hs_buf, "example.test", "/ws\r\nX-Inject: 1", "dGhlIHNhbXBsZSBub25jZQ==", null));
+    try testing.expectError(error.MalformedPacket, net.websocket.buildServerHandshake(&hs_buf, "dGhlIHNhbXBsZSBub25jZQ==", "chat\r\nX-Inject: 1"));
+
+    // 5. SNTP extreme timestamp clamping + broadcast mode ignores stale pending_t1_ms.
+    const clamped = net.sntp.computeOffsetAndDelay(std.math.minInt(i64), std.math.maxInt(i64), std.math.maxInt(i64), std.math.minInt(i64));
+    try testing.expectEqual(std.math.maxInt(i64), clamped.offset_ms);
+    var sntp_cli = net.sntp.SntpClient{};
+    var bcast_buf: [48]u8 = undefined;
+    const srv_unix_ms: i64 = 1_780_000_005_000;
+    const bcast_pkt = net.sntp.Packet{
+        .leap = 0,
+        .version = 4,
+        .mode = net.sntp.mode_broadcast,
+        .stratum = 2,
+        .tx_ts = net.sntp.NtpTimestamp.fromUnixMs(srv_unix_ms),
+    };
+    _ = try bcast_pkt.encode(&bcast_buf);
+    const sample = try sntp_cli.handleResponse(&bcast_buf, srv_unix_ms - 5_000);
+    try testing.expectEqual(@as(i64, 0), sample.delay_ms);
+    try testing.expect(@abs(sample.offset_ms - 5_000) <= 2);
+
+    // 6. ICMPv6 NDP rejects multicast MAC poisoning, link-local/invalid SLAAC prefixes, and zero-lifetime RDNSS.
+    var ncache = net.icmpv6_ndp.NeighborCache{};
+    const peer6 = try net.ipv6.Ipv6Addr.parse("2001:db8::1");
+    ncache.insertOrUpdate(peer6, net.types.MacAddr.init(.{ 0x01, 0x00, 0x5e, 0x00, 0x00, 0x01 }), false, std.math.maxInt(u64) - 5);
+    try testing.expect(ncache.lookup(peer6, std.math.maxInt(u64) - 5) == null);
+    ncache.insertOrUpdate(peer6, net.types.MacAddr.init(.{ 0x02, 0x00, 0x5e, 0x00, 0x00, 0x02 }), false, std.math.maxInt(u64) - 5);
+    try testing.expect(ncache.lookup(peer6, std.math.maxInt(u64) - 5) != null);
+
+    var slaac = net.icmpv6_ndp.SlaacState.init(net.types.MacAddr.init(.{ 0x02, 0x00, 0x5e, 0x00, 0x00, 0x10 }));
+    var reply_buf: [128]u8 = undefined;
+    const router_ll = try net.ipv6.Ipv6Addr.parse("fe80::1");
+    const dst_all = net.ipv6.Ipv6Addr.all_nodes_link_local;
+    // Build Router Advertisement with link-local fe80::/64 prefix option (32B) + zero-lifetime RDNSS option (24B).
+    var ra_pkt: [16 + 32 + 24]u8 = @splat(0);
+    ra_pkt[0] = net.icmpv6_ndp.type_router_advertisement;
+    ra_pkt[4] = 64; // cur hop limit
+    std.mem.writeInt(u16, ra_pkt[6..8], 600, .big); // router lifetime
+    // Prefix Info option (type=3, len=4*8=32) with fe80::/64
+    ra_pkt[16] = 3;
+    ra_pkt[17] = 4;
+    ra_pkt[18] = 64;
+    ra_pkt[19] = 0xc0; // on-link + autonomous
+    std.mem.writeInt(u32, ra_pkt[20..24], 3600, .big);
+    std.mem.writeInt(u32, ra_pkt[24..28], 1800, .big);
+    ra_pkt[32] = 0xfe;
+    ra_pkt[33] = 0x80;
+    // RDNSS option (type=25, len=3*8=24) with lifetime=0
+    ra_pkt[48] = 25;
+    ra_pkt[49] = 3;
+    std.mem.writeInt(u32, ra_pkt[52..56], 0, .big); // lifetime == 0 -> must be ignored
+    const dns6 = try net.ipv6.Ipv6Addr.parse("2001:db8::53");
+    @memcpy(ra_pkt[56..72], &dns6.bytes);
+    const csum = net.checksum.pseudoHeaderChecksumV6(router_ll.bytes, dst_all.bytes, net.ipv6.next_icmpv6, &ra_pkt);
+    std.mem.writeInt(u16, ra_pkt[2..4], csum, .big);
+    _ = try slaac.handleIcmpv6(router_ll, dst_all, &ra_pkt, &reply_buf, 100);
+    try testing.expect(slaac.global_addr == null);
+    try testing.expect(slaac.rdnss_server == null);
+}

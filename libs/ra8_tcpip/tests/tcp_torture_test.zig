@@ -245,3 +245,93 @@ test "IPv6 NDP + ICMPv6 Echo + Dual-stack UDPv6 end-to-end over VirtualSwitch" {
     try testing.expect(dgram.src.ip.isV6());
     try testing.expectEqualStrings("dual-stack-v6-ok", rx[0..dgram.len]);
 }
+
+test "adversarial TCP: out-of-window PAWS ts_recent poisoning blocked and duplicate FIN does not double-advance rcv_nxt" {
+    const local_ip = net.types.Ipv4Addr.init(192, 0, 2, 10);
+    const peer_ip = net.types.Ipv4Addr.init(192, 0, 2, 20);
+    var mgr = net.tcp.TcpManager.init(0x2000_0001);
+    const h = try mgr.connect(.{ .ip = peer_ip, .port = 8080 }, 0);
+    var seg_buf: [128]u8 = undefined;
+    const syn_tx = (try mgr.pollTx(local_ip, &seg_buf, 0)).?;
+    const syn_seg = try net.tcp_wire.parse(local_ip, peer_ip, seg_buf[0..syn_tx.len]);
+    const local_port = syn_seg.header.src_port;
+
+    // Complete handshake with RFC 7323 Timestamps enabled (ts_val=1000).
+    mgr.handleSegment(peer_ip, .{
+        .header = .{
+            .src_port = 8080,
+            .dst_port = local_port,
+            .seq_num = 5000,
+            .ack_num = syn_seg.header.seq_num +% 1,
+            .flags = net.tcp_wire.flag_syn | net.tcp_wire.flag_ack,
+            .window = 4096,
+            .mss = 1460,
+            .timestamp = .{ .ts_val = 1000, .ts_ecr = syn_seg.header.timestamp.?.ts_val },
+        },
+        .payload = &.{},
+    }, 10);
+    _ = try mgr.pollTx(local_ip, &seg_buf, 10);
+
+    // Inject out-of-window segment (seq < rcv_nxt) carrying huge ts_val=0x7000_0000.
+    mgr.handleSegment(peer_ip, .{
+        .header = .{
+            .src_port = 8080,
+            .dst_port = local_port,
+            .seq_num = 4000,
+            .ack_num = syn_seg.header.seq_num +% 1,
+            .flags = net.tcp_wire.flag_ack,
+            .window = 4096,
+            .timestamp = .{ .ts_val = 0x7000_0000, .ts_ecr = 0 },
+        },
+        .payload = &.{},
+    }, 20);
+
+    // Legitimate in-window data segment with ts_val=1010 MUST NOT be dropped by PAWS!
+    mgr.handleSegment(peer_ip, .{
+        .header = .{
+            .src_port = 8080,
+            .dst_port = local_port,
+            .seq_num = 5001,
+            .ack_num = syn_seg.header.seq_num +% 1,
+            .flags = net.tcp_wire.flag_ack | net.tcp_wire.flag_psh,
+            .window = 4096,
+            .timestamp = .{ .ts_val = 1010, .ts_ecr = 0 },
+        },
+        .payload = "ok!",
+    }, 30);
+    try testing.expectEqual(@as(u32, 0), mgr.paws_drops);
+    var rx: [8]u8 = undefined;
+    const n = try mgr.recv(h, &rx);
+    try testing.expectEqualSlices(u8, "ok!", rx[0..n]);
+
+    // Stash an out-of-order FIN at seq=5008, then deliver in-order data+FIN at seq=5004..5008.
+    mgr.handleSegment(peer_ip, .{
+        .header = .{
+            .src_port = 8080,
+            .dst_port = local_port,
+            .seq_num = 5008,
+            .ack_num = syn_seg.header.seq_num +% 1,
+            .flags = net.tcp_wire.flag_ack | net.tcp_wire.flag_fin,
+            .window = 4096,
+            .timestamp = .{ .ts_val = 1020, .ts_ecr = 0 },
+        },
+        .payload = &.{},
+    }, 40);
+
+    mgr.handleSegment(peer_ip, .{
+        .header = .{
+            .src_port = 8080,
+            .dst_port = local_port,
+            .seq_num = 5004,
+            .ack_num = syn_seg.header.seq_num +% 1,
+            .flags = net.tcp_wire.flag_ack | net.tcp_wire.flag_fin,
+            .window = 4096,
+            .timestamp = .{ .ts_val = 1025, .ts_ecr = 0 },
+        },
+        .payload = "1234",
+    }, 50);
+
+    // rcv_nxt must be 5004 + 4 + 1 = 5009 (NOT 5010 from double-applied FIN).
+    try testing.expectEqual(@as(u32, 5009), mgr.tcbs[h.index].rcv_nxt);
+    try testing.expectEqual(net.tcp_tcb.State.close_wait, mgr.tcbs[h.index].state);
+}

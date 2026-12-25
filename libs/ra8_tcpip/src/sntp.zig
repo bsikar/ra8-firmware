@@ -123,11 +123,17 @@ pub const SyncSample = struct {
 
 /// Compute RFC 4330 Section 5 clock offset `theta = ((T2 - T1) + (T3 - T4)) / 2`
 /// and round-trip delay `delta = (T4 - T1) - (T3 - T2)` in signed milliseconds.
+fn clampI64(v: i128) i64 {
+    const lo: i128 = std.math.minInt(i64);
+    const hi: i128 = std.math.maxInt(i64);
+    return @intCast(std.math.clamp(v, lo, hi));
+}
+
 pub fn computeOffsetAndDelay(t1_ms: i64, t2_ms: i64, t3_ms: i64, t4_ms: i64) struct { offset_ms: i64, delay_ms: i64 } {
     const d1: i128 = @as(i128, t2_ms) - @as(i128, t1_ms);
     const d2: i128 = @as(i128, t3_ms) - @as(i128, t4_ms);
-    const offset: i64 = @intCast(@divTrunc(d1 + d2, 2));
-    const delay: i64 = @intCast((@as(i128, t4_ms) - @as(i128, t1_ms)) - (@as(i128, t3_ms) - @as(i128, t2_ms)));
+    const offset: i64 = clampI64(@divTrunc(d1 + d2, 2));
+    const delay: i64 = clampI64((@as(i128, t4_ms) - @as(i128, t1_ms)) - (@as(i128, t3_ms) - @as(i128, t2_ms)));
     return .{ .offset_ms = offset, .delay_ms = delay };
 }
 
@@ -176,15 +182,24 @@ pub const SntpClient = struct {
 
         const t2_ms = pkt.rx_ts.toUnixMs();
         const t3_ms = pkt.tx_ts.toUnixMs();
-        const math = computeOffsetAndDelay(self.pending_t1_ms, t2_ms, t3_ms, rx_local_unix_ms);
+        var offset_ms: i64 = 0;
+        var delay_ms: i64 = 0;
+        if (pkt.mode == mode_broadcast) {
+            offset_ms = clampI64(@as(i128, t3_ms) - @as(i128, rx_local_unix_ms));
+            delay_ms = 0;
+        } else {
+            const math = computeOffsetAndDelay(self.pending_t1_ms, t2_ms, t3_ms, rx_local_unix_ms);
+            offset_ms = math.offset_ms;
+            delay_ms = math.delay_ms;
+        }
 
         self.synced = true;
-        self.clock_offset_ms = math.offset_ms;
-        self.last_delay_ms = math.delay_ms;
+        self.clock_offset_ms = offset_ms;
+        self.last_delay_ms = delay_ms;
         self.last_stratum = pkt.stratum;
         return .{
-            .offset_ms = math.offset_ms,
-            .delay_ms = math.delay_ms,
+            .offset_ms = offset_ms,
+            .delay_ms = delay_ms,
             .stratum = pkt.stratum,
             .server_unix_ms = t3_ms,
         };
@@ -192,7 +207,7 @@ pub const SntpClient = struct {
 
     /// Return wall-clock Unix milliseconds corrected by the latest SNTP offset.
     pub fn correctedUnixMs(self: *const SntpClient, local_unix_ms: i64) i64 {
-        return local_unix_ms + self.clock_offset_ms;
+        return local_unix_ms +| self.clock_offset_ms;
     }
 };
 

@@ -385,3 +385,59 @@ test "Chapter 9 suspend, host resume, and remote wakeup state-machine gating" {
     try node.resumeOnBus();
     try std.testing.expectEqual(ch9.DeviceState.default, dstack.state);
 }
+
+test "adversarial Ch9: SET_CONFIGURATION/SET_INTERFACE reject high-byte truncation and wrong direction" {
+    var bus = wire.WireBus.init();
+    const node = bus.rootNode();
+    var cdc_dev = cdc.CdcAcmDevice.init(.{});
+    var cfg_buf: [128]u8 = undefined;
+    var w = desc.DescWriter.init(&cfg_buf);
+    try w.beginConfig(.{ .num_interfaces = 2, .configuration_value = 1 });
+    try cdc_dev.writeDescriptors(&w);
+    _ = try w.endConfig();
+
+    var dstack = dev_stack.DeviceStack.init(node.dcd(), .{
+        .device_desc = .{ .vendor_id = 0x1209, .product_id = 0x4551 },
+        .config_desc = w.written(),
+    });
+    node.bindStack(&dstack);
+    try dstack.registerClass(cdc_dev.classDriver());
+    try dstack.start();
+
+    var hstack = host_stack.HostStack.init(bus.hcd());
+    try hstack.start();
+    const enum_dev = try hstack.enumerateRoot();
+
+    // SET_CONFIGURATION with w_value=0x0101 (> 0xFF) must STALL instead of truncating to 1.
+    try std.testing.expectError(error.Stalled, hstack.hcd.controlOut(enum_dev.address, 64, .{
+        .bm_request_type = ch9.makeRequestType(.out, .standard, .device),
+        .b_request = @backingInt(ch9.StandardRequest.set_configuration),
+        .w_value = 0x0101,
+        .w_index = 0,
+        .w_length = 0,
+    }, &.{}));
+
+    // SET_INTERFACE with w_index=0x0100 or w_value=0x0100 or IN direction must STALL.
+    try std.testing.expectError(error.Stalled, hstack.hcd.controlOut(enum_dev.address, 64, .{
+        .bm_request_type = ch9.makeRequestType(.out, .standard, .interface),
+        .b_request = @backingInt(ch9.StandardRequest.set_interface),
+        .w_value = 0,
+        .w_index = 0x0100,
+        .w_length = 0,
+    }, &.{}));
+    try std.testing.expectError(error.Stalled, hstack.hcd.controlOut(enum_dev.address, 64, .{
+        .bm_request_type = ch9.makeRequestType(.out, .standard, .interface),
+        .b_request = @backingInt(ch9.StandardRequest.set_interface),
+        .w_value = 0x0100,
+        .w_index = 0,
+        .w_length = 0,
+    }, &.{}));
+    var tmp: [4]u8 = undefined;
+    try std.testing.expectError(error.Stalled, hstack.hcd.controlIn(enum_dev.address, 64, .{
+        .bm_request_type = ch9.makeRequestType(.in, .standard, .interface),
+        .b_request = @backingInt(ch9.StandardRequest.set_interface),
+        .w_value = 0,
+        .w_index = 0,
+        .w_length = 0,
+    }, &tmp));
+}

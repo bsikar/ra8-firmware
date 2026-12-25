@@ -421,6 +421,8 @@ pub fn parseDer(der: []const u8) ParseError!Certificate {
     };
 
     // Skip optional issuerUniqueID [1] (0x81) and subjectUniqueID [2] (0x82), parse extensions [3] (0xA3).
+    var seen_issuer_uid = false;
+    var seen_subject_uid = false;
     while (!tbs.isEmpty()) {
         const opt = try tbs.next();
         if (opt.tag == asn1.Tag.ctx_constructed_3) {
@@ -428,8 +430,14 @@ pub fn parseDer(der: []const u8) ParseError!Certificate {
             try parseExtensions(&cert, opt.value);
             try tbs.expectEnd();
             break;
-        } else if (opt.tag == 0x81 or opt.tag == 0x82) {
+        } else if (opt.tag == 0x81) {
             if (version < 1) return ParseError.UnsupportedVersion;
+            if (seen_issuer_uid or seen_subject_uid) return ParseError.UnexpectedTag;
+            seen_issuer_uid = true;
+        } else if (opt.tag == 0x82) {
+            if (version < 1) return ParseError.UnsupportedVersion;
+            if (seen_subject_uid) return ParseError.UnexpectedTag;
+            seen_subject_uid = true;
         } else {
             return ParseError.UnexpectedTag;
         }
@@ -452,8 +460,10 @@ pub fn decodePemCert(pem: []const u8, out_der: []u8) ParseError![]u8 {
     var out_pos: usize = 0;
     var quad: [4]u8 = undefined;
     var qlen: usize = 0;
+    var saw_pad = false;
     for (body) |ch| {
         if (ch == ' ' or ch == '\t' or ch == '\r' or ch == '\n') continue;
+        if (saw_pad) return ParseError.InvalidPem;
         quad[qlen] = ch;
         qlen += 1;
         if (qlen == 4) {
@@ -463,6 +473,7 @@ pub fn decodePemCert(pem: []const u8, out_der: []u8) ParseError![]u8 {
                 return ParseError.InvalidPem;
             out_pos += decoded_len;
             qlen = 0;
+            if (decoded_len < 3) saw_pad = true;
         }
     }
     if (qlen != 0 or out_pos == 0) return ParseError.InvalidPem;

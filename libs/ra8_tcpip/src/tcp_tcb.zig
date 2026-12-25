@@ -212,7 +212,7 @@ pub const Tcb = struct {
 
     pub fn armRto(self: *Tcb, now_ms: u64) void {
         self.rto_active = true;
-        self.rto_deadline_ms = now_ms + self.rto_ms;
+        self.rto_deadline_ms = now_ms +| self.rto_ms;
     }
 
     pub fn updateRtt(self: *Tcb, measured_ms: u64) void {

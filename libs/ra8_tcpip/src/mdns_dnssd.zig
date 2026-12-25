@@ -315,8 +315,9 @@ pub const MdnsBrowser = struct {
             64,
         );
 
+        if (qdcount > 16) return error.MalformedPacket;
         var pos: usize = dns.header_len;
-        for (0..@min(qdcount, 16)) |_| {
+        for (0..qdcount) |_| {
             const dec = try dns.decodeName(pkt, pos, null);
             pos = dec.next_offset;
             if (pos + 4 > pkt.len) return error.MalformedPacket;
@@ -343,6 +344,7 @@ pub const MdnsBrowser = struct {
             switch (rtype) {
                 .ptr => {
                     const ptr_dec = try dns.decodeName(pkt, pos, &target_buf);
+                    if (ptr_dec.next_offset != pos + rdlen) return error.MalformedPacket;
                     const inst = target_buf[0..ptr_dec.name_len];
                     if (ttl == 0) {
                         self.removeInstance(inst);
@@ -355,6 +357,7 @@ pub const MdnsBrowser = struct {
                     if (rdlen >= 7) {
                         const port = std.mem.readInt(u16, rdata[4..6], .big);
                         const tgt = try dns.decodeName(pkt, pos + 6, &target_buf);
+                        if (tgt.next_offset != pos + rdlen) return error.MalformedPacket;
                         if (ttl == 0) {
                             self.removeInstance(rr_name);
                         } else if (self.findOrAlloc(rr_name, now_ms)) |slot| {

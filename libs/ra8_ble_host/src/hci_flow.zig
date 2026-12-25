@@ -75,7 +75,10 @@ pub const AclReassembler = struct {
 
         const is_first = (hdr.pb == .first_auto_flush or hdr.pb == .first_non_flush);
         if (is_first) {
-            if (acl.payload.len < 4) return error.Truncated;
+            if (acl.payload.len < 4) {
+                self.clearConnection(hdr.handle);
+                return error.Truncated;
+            }
             const l2cap_len = types.readU16Le(acl.payload[0..2]);
             const total: usize = 4 + @as(usize, l2cap_len);
             if (total > max_l2cap_frame) {

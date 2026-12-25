@@ -352,6 +352,7 @@ pub const L2cap = struct {
     }
 
     pub fn hasPsm(self: *const L2cap, psm: u16) bool {
+        if (psm == 0) return false;
         for (self.registered_psms) |p| {
             if (p == psm) return true;
         }
@@ -524,16 +525,17 @@ pub const L2cap = struct {
                 if (self.findByLocalCid(conn_handle, req.dcid)) |ch| {
                     if (ch.remote_cid == req.scid) {
                         ch.* = .{};
+                        const s = try encodeSignal(&tmp, .{
+                            .identifier = sig.identifier,
+                            .body = .{ .disconnection_rsp = .{
+                                .dcid = req.dcid,
+                                .scid = req.scid,
+                            } },
+                        });
+                        return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
                     }
-                    const s = try encodeSignal(&tmp, .{
-                        .identifier = sig.identifier,
-                        .body = .{ .disconnection_rsp = .{
-                            .dcid = req.dcid,
-                            .scid = req.scid,
-                        } },
-                    });
-                    return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
-                } else {
+                }
+                {
                     var data: [4]u8 = undefined;
                     types.writeU16Le(data[0..2], req.dcid);
                     types.writeU16Le(data[2..4], req.scid);

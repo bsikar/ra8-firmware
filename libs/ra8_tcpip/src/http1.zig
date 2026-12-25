@@ -69,6 +69,9 @@ pub fn parseUrl(url: []const u8) types.Error!ParsedUrl {
         return error.InvalidAddress;
     }
     if (rest.len == 0) return error.InvalidAddress;
+    for (rest) |ch| {
+        if (ch <= 0x20 or ch >= 0x7f) return error.InvalidAddress;
+    }
 
     const path_idx = std.mem.indexOfAny(u8, rest, "/?#") orelse rest.len;
     const authority = rest[0..path_idx];
@@ -116,6 +119,13 @@ pub const RequestOptions = struct {
 
 /// Format a complete RFC 9112 HTTP/1.1 request into `out`.
 pub fn formatRequest(out: []u8, url: ParsedUrl, opts: RequestOptions) types.Error!usize {
+    if (url.path.len == 0 or url.host.len == 0) return error.MalformedPacket;
+    for (url.path) |ch| {
+        if (ch <= 0x20 or ch >= 0x7f) return error.MalformedPacket;
+    }
+    for (url.host) |ch| {
+        if (ch <= 0x20 or ch >= 0x7f) return error.MalformedPacket;
+    }
     var pos: usize = 0;
     try appendSlice(out, &pos, opts.method.asBytes());
     try appendSlice(out, &pos, " ");
@@ -220,8 +230,10 @@ pub fn parseResponseHead(buf: []const u8) types.Error!?ResponseHead {
         } else if (eqlIgnoreCase(name, "transfer-encoding")) {
             if (containsIgnoreCase(value, "chunked")) res.chunked = true;
         } else if (eqlIgnoreCase(name, "connection")) {
+            if (containsIgnoreCase(value, "keep-alive")) {
+                if (!containsIgnoreCase(value, "close")) res.keep_alive = true;
+            }
             if (containsIgnoreCase(value, "close")) res.keep_alive = false;
-            if (containsIgnoreCase(value, "keep-alive")) res.keep_alive = true;
         } else if (eqlIgnoreCase(name, "location")) {
             res.location = value;
         } else if (eqlIgnoreCase(name, "etag")) {
@@ -231,8 +243,11 @@ pub fn parseResponseHead(buf: []const u8) types.Error!?ResponseHead {
         }
     }
 
-    // RFC 9112 §6.3: Transfer-Encoding overrides Content-Length.
-    if (res.chunked) res.content_length = null;
+    // RFC 9112 §6.3: Transfer-Encoding overrides Content-Length; disallow reuse if both appeared.
+    if (res.chunked) {
+        if (res.content_length != null) res.keep_alive = false;
+        res.content_length = null;
+    }
     return res;
 }
 
@@ -264,7 +279,8 @@ pub const ChunkedDecoder = struct {
         data_lf,
         trailer_start,
         trailer_line,
-        trailer_lf,
+        trailer_line_lf,
+        trailer_end_lf,
         done,
     };
 
@@ -338,20 +354,29 @@ pub const ChunkedDecoder = struct {
                 .trailer_start => {
                     in_pos += 1;
                     if (b == '\r') {
-                        self.state = .trailer_lf;
+                        self.state = .trailer_end_lf;
+                    } else if (b == '\n') {
+                        return error.MalformedPacket;
                     } else {
                         self.state = .trailer_line;
                     }
                 },
                 .trailer_line => {
                     in_pos += 1;
-                    if (b == '\r') self.state = .trailer_lf;
+                    if (b == '\r') {
+                        self.state = .trailer_line_lf;
+                    } else if (b == '\n') {
+                        return error.MalformedPacket;
+                    }
                 },
-                .trailer_lf => {
+                .trailer_line_lf => {
                     if (b != '\n') return error.MalformedPacket;
                     in_pos += 1;
-                    // Check if previous line was empty (terminator) vs trailer header line.
-                    // In trailer_start -> '\r' -> trailer_lf we are done; from trailer_line we loop.
+                    self.state = .trailer_start;
+                },
+                .trailer_end_lf => {
+                    if (b != '\n') return error.MalformedPacket;
+                    in_pos += 1;
                     self.state = .done;
                 },
                 .done => break,
@@ -567,7 +592,7 @@ pub const Client = struct {
             }
         }
 
-        const head = parsed_head.?;
+        var head = parsed_head.?;
         if (method == .HEAD or head.status_code == 204 or head.status_code == 304) {
             return .{ .head = head, .body_len = 0 };
         }
@@ -600,7 +625,8 @@ pub const Client = struct {
             return .{ .head = head, .body_len = body_pos };
         }
 
-        // Read until EOF.
+        // Read until EOF; close-delimited responses cannot be reused.
+        head.keep_alive = false;
         while (body_pos < body_out.len) {
             const n = conn.read(body_out[body_pos..]) catch |err| {
                 if (err == error.NotConnected) break;

@@ -312,6 +312,19 @@ pub const MscBotDevice = struct {
         self.sendCsw(dcd);
     }
 
+    fn phaseError(self: *MscBotDevice, dcd: Dcd, cbw: Cbw) void {
+        self.cur_status = .phase_error;
+        self.cur_residue = cbw.data_transfer_length;
+        if (cbw.data_transfer_length > 0) {
+            if (cbw.isIn()) {
+                dcd.stallEndpoint(self.cfg.ep_in) catch {};
+            } else {
+                dcd.stallEndpoint(self.cfg.ep_out) catch {};
+            }
+        }
+        self.sendCsw(dcd);
+    }
+
     fn startBufIn(self: *MscBotDevice, dcd: Dcd, cbw: Cbw, len: usize) void {
         const send_len = @min(len, cbw.data_transfer_length);
         self.buf_offset = 0;
@@ -357,6 +370,26 @@ pub const MscBotDevice = struct {
         }
 
         const op = cbw.cb[0];
+        const min_cb_len: u8 = switch (op) {
+            ScsiOp.test_unit_ready,
+            ScsiOp.inquiry,
+            ScsiOp.request_sense,
+            ScsiOp.mode_sense_6,
+            ScsiOp.start_stop_unit,
+            ScsiOp.prevent_allow_removal,
+            => 6,
+            ScsiOp.read_capacity_10,
+            ScsiOp.read_format_capacities,
+            ScsiOp.verify_10,
+            ScsiOp.read_10,
+            ScsiOp.write_10,
+            => 10,
+            else => 1,
+        };
+        if (cbw.cb_len < min_cb_len) {
+            self.failCommand(dcd, 0x05, 0x24, 0x00, cbw);
+            return;
+        }
         // USB MSC BOT §6.7 direction & transfer length checks for key commands.
         const need_data_in = (op == ScsiOp.inquiry or op == ScsiOp.request_sense or op == ScsiOp.read_capacity_10 or op == ScsiOp.read_format_capacities or op == ScsiOp.mode_sense_6 or op == ScsiOp.read_10);
         const need_data_out = (op == ScsiOp.write_10);
@@ -440,8 +473,12 @@ pub const MscBotDevice = struct {
                 const lba = std.mem.readInt(u32, cbw.cb[2..6], .big);
                 const count = std.mem.readInt(u16, cbw.cb[7..9], .big);
                 if (count == 0) {
-                    self.setSense(0, 0, 0);
-                    self.sendCsw(dcd);
+                    if (cbw.data_transfer_length != 0) {
+                        self.phaseError(dcd, cbw);
+                    } else {
+                        self.setSense(0, 0, 0);
+                        self.sendCsw(dcd);
+                    }
                     return;
                 }
                 const bs_r: usize = self.disk.blockSize();
@@ -473,8 +510,12 @@ pub const MscBotDevice = struct {
                 const lba = std.mem.readInt(u32, cbw.cb[2..6], .big);
                 const count = std.mem.readInt(u16, cbw.cb[7..9], .big);
                 if (count == 0) {
-                    self.setSense(0, 0, 0);
-                    self.sendCsw(dcd);
+                    if (cbw.data_transfer_length != 0) {
+                        self.phaseError(dcd, cbw);
+                    } else {
+                        self.setSense(0, 0, 0);
+                        self.sendCsw(dcd);
+                    }
                     return;
                 }
                 if (self.disk.isWriteProtected()) {
@@ -605,7 +646,7 @@ pub const MscBotDevice = struct {
 
         switch (setup.b_request) {
             MscRequest.get_max_lun => {
-                if (setup.direction() != .in or setup.w_value != 0 or setup.w_length < 1) return .stall;
+                if (setup.direction() != .in or setup.w_value != 0 or setup.w_length < 1 or resp_buf.len < 1) return .stall;
                 resp_buf[0] = 0; // Single LUN (0)
                 return .{ .send_in = resp_buf[0..1] };
             },

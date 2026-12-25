@@ -299,15 +299,19 @@ pub const DfuDevice = struct {
                     self.enterError(.err_address);
                     return .stall;
                 };
-                const read_n = self.flash.readBlock(setup.w_value, block_off, resp_buf[0..req_len]);
-                if (block_off + read_n > self.bytes_uploaded) {
-                    self.bytes_uploaded = block_off + read_n;
+                const read_n = @min(self.flash.readBlock(setup.w_value, block_off, resp_buf[0..req_len]), req_len);
+                const end_off = std.math.add(usize, block_off, read_n) catch {
+                    self.enterError(.err_address);
+                    return .stall;
+                };
+                if (end_off > self.bytes_uploaded) {
+                    self.bytes_uploaded = end_off;
                 }
                 self.state = if (read_n < req_len) .dfu_idle else .dfu_upload_idle;
                 return .{ .send_in = resp_buf[0..read_n] };
             },
             DfuRequest.getstatus => {
-                if (setup.direction() != .in or setup.w_length < 6) return .stall;
+                if (setup.direction() != .in or setup.w_length < 6 or resp_buf.len < 6) return .stall;
                 // Advance synchronous transitions upon DFU_GETSTATUS per DFU 1.1 Figure A.1.
                 switch (self.state) {
                     .dfu_dnload_sync => self.state = .dfu_dnload_idle,
@@ -337,7 +341,7 @@ pub const DfuDevice = struct {
                 return .ack;
             },
             DfuRequest.getstate => {
-                if (setup.direction() != .in or setup.w_length < 1) return .stall;
+                if (setup.direction() != .in or setup.w_length < 1 or resp_buf.len < 1) return .stall;
                 resp_buf[0] = @backingInt(self.state);
                 return .{ .send_in = resp_buf[0..1] };
             },

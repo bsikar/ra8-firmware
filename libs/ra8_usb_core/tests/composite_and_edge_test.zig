@@ -172,3 +172,64 @@ test "HostStack.detachDevice recursively removes downstream Hub children" {
     hstack.detachDevice(hub_enum.address);
     try std.testing.expectEqual(@as(usize, 0), hstack.activeDeviceCount());
 }
+
+test "adversarial HostHid report descriptor overflow and USB/IP CmdSubmit bounds" {
+    // 1. HID report_size * report_count u32 overflow returns InvalidDescriptor cleanly (no panic).
+    const overflow_mul = [_]u8{
+        0x77, 0x00, 0x00, 0x01, 0x00, // REPORT_SIZE = 0x00010000
+        0x97, 0x00, 0x00, 0x01, 0x00, // REPORT_COUNT = 0x00010000
+        0x81, 0x02, // INPUT (Main)
+    };
+    try std.testing.expectError(error.InvalidDescriptor, host_hid.parseReportDescriptor(&overflow_mul));
+
+    // Cumulative input_bits u32 overflow returns InvalidDescriptor cleanly.
+    const overflow_add = [_]u8{
+        0x77, 0x00, 0x00, 0x00, 0x80, // REPORT_SIZE = 0x80000000
+        0x95, 0x01, // REPORT_COUNT = 1
+        0x81, 0x02, // INPUT #1
+        0x81, 0x02, // INPUT #2 -> overflows u32
+    };
+    try std.testing.expectError(error.InvalidDescriptor, host_hid.parseReportDescriptor(&overflow_add));
+
+    // 2. USB/IP VirtualUsbipServer rejects invalid ep/direction, huge IN length, and truncated OUT payload.
+    var bus = wire.WireBus.init();
+    const node = bus.rootNode();
+    var cdc_dev = cdc.CdcAcmDevice.init(.{});
+    var cfg_buf: [128]u8 = undefined;
+    var w = desc.DescWriter.init(&cfg_buf);
+    try w.beginConfig(.{ .num_interfaces = 2, .configuration_value = 1 });
+    try cdc_dev.writeDescriptors(&w);
+    _ = try w.endConfig();
+
+    var dstack = dev_stack.DeviceStack.init(node.dcd(), .{
+        .device_desc = .{ .vendor_id = 0x1209, .product_id = 0x4553 },
+        .config_desc = w.written(),
+    });
+    node.bindStack(&dstack);
+    try dstack.registerClass(cdc_dev.classDriver());
+    try dstack.start();
+
+    var hstack = host_stack.HostStack.init(bus.hcd());
+    try hstack.start();
+    const enum_dev = try hstack.enumerateRoot();
+    var srv = usb.sim.usbip.VirtualUsbipServer.init(&hstack, enum_dev.address, "1-1");
+    srv.imported = true;
+
+    var cmd_raw: [48]u8 = @splat(0);
+    var out_buf: [64]u8 = undefined;
+
+    // Invalid ep=16 -> ProtocolError.
+    const bad_ep = usb.sim.usbip.CmdSubmit{ .seqnum = 1, .direction = 1, .ep = 16, .transfer_buffer_length = 4 };
+    _ = try bad_ep.encode(&cmd_raw);
+    try std.testing.expectError(error.ProtocolError, srv.handleCmdSubmit(&cmd_raw, .bulk, &out_buf));
+
+    // Huge IN transfer_buffer_length=0xFFFF_FFFF -> BufferTooSmall (no usize overflow).
+    const huge_in = usb.sim.usbip.CmdSubmit{ .seqnum = 2, .direction = 1, .ep = 0, .transfer_buffer_length = 0xFFFF_FFFF };
+    _ = try huge_in.encode(&cmd_raw);
+    try std.testing.expectError(error.BufferTooSmall, srv.handleCmdSubmit(&cmd_raw, .control, &out_buf));
+
+    // Truncated OUT payload (claims 16 bytes, packet has 0 payload bytes) -> ProtocolError.
+    const trunc_out = usb.sim.usbip.CmdSubmit{ .seqnum = 3, .direction = 0, .ep = 0, .transfer_buffer_length = 16 };
+    _ = try trunc_out.encode(&cmd_raw);
+    try std.testing.expectError(error.ProtocolError, srv.handleCmdSubmit(&cmd_raw, .control, &out_buf));
+}

@@ -177,8 +177,10 @@ pub export fn priv_ra8_esp_hosted_rtos_block_size(
         abi.ra8_log_emit_error(mem_tag, "out_size is NULL");
         return abi.k_ra8_err_null_ptr;
     };
+    const addr = @intFromPtr(ptr);
+    if (addr < hdr_bytes) return abi.k_ra8_err_invalid_arg;
     var hdr: AllocHdr = undefined;
-    const src: [*]const u8 = @ptrFromInt(@intFromPtr(ptr) - hdr_bytes);
+    const src: [*]const u8 = @ptrFromInt(addr - hdr_bytes);
     @memcpy(std.mem.asBytes(&hdr), src[0..@sizeOf(AllocHdr)]);
     if (hdr.magic != hdr_magic) return abi.k_ra8_err_invalid_arg;
     out_size.* = hdr.size;
@@ -186,9 +188,8 @@ pub export fn priv_ra8_esp_hosted_rtos_block_size(
 }
 
 pub export fn priv_ra8_esp_hosted_rtos_queue_words(item_bytes: u32) callconv(.c) u32 {
-    const words = (item_bytes + (queue_word_bytes - 1)) / queue_word_bytes;
-    if (item_bytes == 0 or words > queue_words_max) return 0;
-    return words;
+    if (item_bytes == 0 or item_bytes > queue_words_max * queue_word_bytes) return 0;
+    return (item_bytes + (queue_word_bytes - 1)) / queue_word_bytes;
 }
 
 fn hMemcpy(dest_opt: ?*anyopaque, src_opt: ?*const anyopaque, size: u32) callconv(.c) ?*anyopaque {
@@ -351,4 +352,30 @@ pub export fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) 
     out._h_reset_queue = hResetQueue;
     out._h_destroy_queue = hDestroyQueue;
     return abi.k_ra8_ok;
+}
+
+const test_stubs = if (@import("builtin").is_test) struct {
+    pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+    pub export fn priv_ra8_esp_hosted_rtos_ms_to_ticks(ms: i32) callconv(.c) u32 {
+        return if (ms <= 0) 0 else @intCast(ms);
+    }
+} else struct {};
+comptime {
+    _ = test_stubs;
+}
+
+test "adversarial rtos_pool: queue_words resists u32 overflow and block_size rejects sub-header pointers" {
+    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(0));
+    try std.testing.expectEqual(@as(u32, 1), priv_ra8_esp_hosted_rtos_queue_words(1));
+    try std.testing.expectEqual(@as(u32, 16), priv_ra8_esp_hosted_rtos_queue_words(64));
+    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(65));
+    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(0xFFFF_FFFD));
+    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(0xFFFF_FFFF));
+
+    var sz: usize = 999;
+    try std.testing.expectEqual(
+        abi.k_ra8_err_invalid_arg,
+        priv_ra8_esp_hosted_rtos_block_size(@ptrFromInt(4), &sz),
+    );
+    try std.testing.expectEqual(@as(usize, 999), sz);
 }

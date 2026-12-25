@@ -76,6 +76,20 @@ pub fn encodeClientKey(nonce16: [16]u8, out_b64: *[24]u8) void {
 }
 
 /// Format an RFC 6455 client HTTP Upgrade request.
+fn hasCtlOrWs(s: []const u8) bool {
+    for (s) |ch| {
+        if (ch <= 0x20 or ch >= 0x7f) return true;
+    }
+    return false;
+}
+
+fn hasCrLf(s: []const u8) bool {
+    for (s) |ch| {
+        if (ch == '\r' or ch == '\n') return true;
+    }
+    return false;
+}
+
 pub fn buildClientHandshake(
     out: []u8,
     host: []const u8,
@@ -83,6 +97,11 @@ pub fn buildClientHandshake(
     client_key_b64: []const u8,
     subprotocol: ?[]const u8,
 ) types.Error!usize {
+    if (host.len == 0 or path.len == 0 or client_key_b64.len == 0) return error.MalformedPacket;
+    if (hasCtlOrWs(host) or hasCtlOrWs(path) or hasCtlOrWs(client_key_b64)) return error.MalformedPacket;
+    if (subprotocol) |sp| {
+        if (hasCrLf(sp)) return error.MalformedPacket;
+    }
     var pos: usize = 0;
     try append(out, &pos, "GET ");
     try append(out, &pos, path);
@@ -107,7 +126,7 @@ pub fn validateServerHandshake(resp: []const u8, client_key_b64: []const u8) typ
     const head = resp[0..end_idx];
     const first_crlf = std.mem.indexOf(u8, head, "\r\n") orelse return error.MalformedPacket;
     const status = head[0..first_crlf];
-    if (!std.mem.startsWith(u8, status, "HTTP/1.1 101")) return error.InvalidState;
+    if (!std.mem.eql(u8, status, "HTTP/1.1 101") and !std.mem.startsWith(u8, status, "HTTP/1.1 101 ")) return error.InvalidState;
 
     var expected_accept: [28]u8 = undefined;
     computeAcceptKey(client_key_b64, &expected_accept);
@@ -148,6 +167,7 @@ pub fn parseClientHandshake(req: []const u8) types.Error!?ClientHandshake {
     if (!std.mem.startsWith(u8, req_line, "GET ")) return error.MalformedPacket;
     const sp2 = std.mem.indexOfScalarPos(u8, req_line, 4, ' ') orelse return error.MalformedPacket;
     const path = req_line[4..sp2];
+    if (path.len == 0 or !std.mem.eql(u8, req_line[sp2 + 1 ..], "HTTP/1.1")) return error.MalformedPacket;
 
     var saw_upgrade = false;
     var saw_conn = false;
@@ -187,6 +207,9 @@ pub fn buildServerHandshake(
     client_key_b64: []const u8,
     subprotocol: ?[]const u8,
 ) types.Error!usize {
+    if (subprotocol) |sp| {
+        if (hasCrLf(sp)) return error.MalformedPacket;
+    }
     var accept: [28]u8 = undefined;
     computeAcceptKey(client_key_b64, &accept);
 
@@ -282,11 +305,12 @@ pub fn decodeFrame(buf: []const u8, expect_masked: bool, payload_out: []u8) type
     if (len7 == 126) {
         if (buf.len < 4) return null;
         payload_len64 = std.mem.readInt(u16, buf[2..4], .big);
+        if (payload_len64 < 126) return error.MalformedPacket;
         pos = 4;
     } else if (len7 == 127) {
         if (buf.len < 10) return null;
         payload_len64 = std.mem.readInt(u64, buf[2..10], .big);
-        if ((payload_len64 & (@as(u64, 1) << 63)) != 0) return error.MalformedPacket;
+        if ((payload_len64 & (@as(u64, 1) << 63)) != 0 or payload_len64 < 65536) return error.MalformedPacket;
         pos = 10;
     }
 
@@ -299,7 +323,7 @@ pub fn decodeFrame(buf: []const u8, expect_masked: bool, payload_out: []u8) type
 
     if (payload_len64 > payload_out.len) return error.MessageTooLarge;
     const plen: usize = @intCast(payload_len64);
-    if (buf.len < pos + plen) return null;
+    if (buf.len - pos < plen) return null;
 
     if (masked) {
         for (0..plen) |i| {

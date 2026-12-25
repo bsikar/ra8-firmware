@@ -133,7 +133,7 @@ pub fn buildClientHelloWithBinder(
     try w.putSlice(params.legacy_session_id);
 
     // cipher_suites
-    if (params.cipher_suites.len == 0) return HandshakeError.IllegalParameter;
+    if (params.cipher_suites.len == 0 or params.cipher_suites.len > 0x7FFF) return HandshakeError.IllegalParameter;
     try w.putU16(@intCast(params.cipher_suites.len * 2));
     for (params.cipher_suites) |cs| try w.putU16(@backingInt(cs));
 
@@ -304,9 +304,13 @@ pub fn parseClientHello(body: []const u8) HandshakeError!ParsedClientHello {
     const ext_base_in_body = body.len - ext_bytes.len;
     var er = Reader.init(ext_bytes);
     var saw_psk = false;
+    var seen_exts: [32]u16 = undefined;
+    var seen_ext_count: usize = 0;
     while (er.remaining() > 0) {
         if (saw_psk) return HandshakeError.IllegalParameter; // RFC 8446 §4.2.11: PSK must be last
-        const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
+        const ext_raw = try er.readU16();
+        try recordUniqueExt(&seen_exts, &seen_ext_count, ext_raw);
+        const ext_type: ExtensionType = @fromBackingInt(ext_raw);
         const ext_val = try er.readVec16();
         const ext_val_body_off = ext_base_in_body + (er.pos - ext_val.len);
         switch (ext_type) {
@@ -314,11 +318,18 @@ pub fn parseClientHello(body: []const u8) HandshakeError!ParsedClientHello {
                 var sr = Reader.init(ext_val);
                 const list = try sr.readVec16();
                 try sr.expectEnd();
+                if (list.len == 0) return HandshakeError.DecodeError;
                 var lr = Reader.init(list);
+                var saw_host_name = false;
                 while (lr.remaining() > 0) {
                     const name_type = try lr.readU8();
                     const host = try lr.readVec16();
-                    if (name_type == 0) ch.server_name = host;
+                    if (name_type == 0) {
+                        if (host.len == 0) return HandshakeError.DecodeError;
+                        if (saw_host_name) return HandshakeError.IllegalParameter;
+                        saw_host_name = true;
+                        ch.server_name = host;
+                    }
                 }
             },
             .supported_versions => {
@@ -350,8 +361,18 @@ pub fn parseClientHello(body: []const u8) HandshakeError!ParsedClientHello {
                 const list = try kr.readVec16();
                 try kr.expectEnd();
                 var lr = Reader.init(list);
+                var seen_groups: [16]u16 = undefined;
+                var seen_group_count: usize = 0;
                 while (lr.remaining() > 0) {
-                    const group: NamedGroup = @fromBackingInt(@intCast(try lr.readU16()));
+                    const group_raw = try lr.readU16();
+                    for (seen_groups[0..seen_group_count]) |prev| {
+                        if (prev == group_raw) return HandshakeError.IllegalParameter;
+                    }
+                    if (seen_group_count < seen_groups.len) {
+                        seen_groups[seen_group_count] = group_raw;
+                        seen_group_count += 1;
+                    }
+                    const group: NamedGroup = @fromBackingInt(group_raw);
                     const kex = try lr.readVec16();
                     if (group.keyShareLen()) |expected_len| {
                         if (kex.len != expected_len) return HandshakeError.IllegalParameter;
@@ -450,6 +471,8 @@ pub fn buildServerHello(params: ServerHelloParams, out: []u8) HandshakeError![]u
     try w.putU8(@backingInt(HandshakeType.server_hello));
     const msg_off = try w.beginLen24();
 
+    if (params.legacy_session_id_echo.len > 32) return HandshakeError.IllegalParameter;
+    if (params.key_share.key_exchange.len > 0xFFFF) return HandshakeError.IllegalParameter;
     try w.putU16(tls_version_12);
     try w.putSlice(&params.random);
     try w.putU8(@intCast(params.legacy_session_id_echo.len));
@@ -504,6 +527,7 @@ pub fn buildHelloRetryRequest(
     try w.putU8(@backingInt(HandshakeType.server_hello));
     const msg_off = try w.beginLen24();
 
+    if (legacy_session_id_echo.len > 32) return HandshakeError.IllegalParameter;
     try w.putU16(tls_version_12);
     try w.putSlice(&hello_retry_request_random);
     try w.putU8(@intCast(legacy_session_id_echo.len));
@@ -566,8 +590,12 @@ pub fn parseServerHelloOrHrr(body: []const u8) HandshakeError!ParsedServerHello 
     var hrr_cookie: ?[]const u8 = null;
     var selected_psk: ?u16 = null;
     var er = Reader.init(ext_bytes);
+    var seen_exts: [32]u16 = undefined;
+    var seen_ext_count: usize = 0;
     while (er.remaining() > 0) {
-        const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
+        const ext_raw = try er.readU16();
+        try recordUniqueExt(&seen_exts, &seen_ext_count, ext_raw);
+        const ext_type: ExtensionType = @fromBackingInt(ext_raw);
         const ext_val = try er.readVec16();
         switch (ext_type) {
             .supported_versions => {
@@ -668,8 +696,12 @@ pub fn parseEncryptedExtensionsInfo(body: []const u8) HandshakeError!ParsedEncry
     try r.expectEnd();
     var info: ParsedEncryptedExtensions = .{};
     var er = Reader.init(ext_bytes);
+    var seen_exts: [32]u16 = undefined;
+    var seen_ext_count: usize = 0;
     while (er.remaining() > 0) {
-        const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
+        const ext_raw = try er.readU16();
+        try recordUniqueExt(&seen_exts, &seen_ext_count, ext_raw);
+        const ext_type: ExtensionType = @fromBackingInt(ext_raw);
         const ext_val = try er.readVec16();
         switch (ext_type) {
             .alpn => {
@@ -711,7 +743,7 @@ pub fn buildCertificateRequest(
     sig_algs: []const SignatureScheme,
     out: []u8,
 ) HandshakeError![]u8 {
-    if (context.len > 255 or sig_algs.len == 0) return HandshakeError.IllegalParameter;
+    if (context.len > 255 or sig_algs.len == 0 or sig_algs.len > 0x7FFF) return HandshakeError.IllegalParameter;
     var w = Writer.init(out);
     try w.putU8(@backingInt(HandshakeType.certificate_request));
     const msg_off = try w.beginLen24();
@@ -740,8 +772,12 @@ pub fn parseCertificateRequest(body: []const u8) HandshakeError!ParsedCertificat
     var cr = ParsedCertificateRequest{ .context = ctx };
     var has_sig_algs = false;
     var er = Reader.init(ext_bytes);
+    var seen_exts: [32]u16 = undefined;
+    var seen_ext_count: usize = 0;
     while (er.remaining() > 0) {
-        const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
+        const ext_raw = try er.readU16();
+        try recordUniqueExt(&seen_exts, &seen_ext_count, ext_raw);
+        const ext_type: ExtensionType = @fromBackingInt(ext_raw);
         const ext_val = try er.readVec16();
         switch (ext_type) {
             .signature_algorithms => {
@@ -837,7 +873,17 @@ pub fn buildCertVerifyInput(is_server: bool, transcript_hash: []const u8, out: *
     return out[0 .. off + transcript_hash.len];
 }
 
+fn recordUniqueExt(seen: *[32]u16, count: *usize, ext_raw: u16) HandshakeError!void {
+    for (seen[0..count.*]) |prev| {
+        if (prev == ext_raw) return HandshakeError.IllegalParameter;
+    }
+    if (count.* >= seen.len) return HandshakeError.IllegalParameter;
+    seen[count.*] = ext_raw;
+    count.* += 1;
+}
+
 pub fn buildCertificateVerify(scheme: SignatureScheme, signature: []const u8, out: []u8) HandshakeError![]u8 {
+    if (signature.len > 0xFFFF) return HandshakeError.IllegalParameter;
     var w = Writer.init(out);
     try w.putU8(@backingInt(HandshakeType.certificate_verify));
     const msg_off = try w.beginLen24();
@@ -863,6 +909,7 @@ pub fn parseCertificateVerify(body: []const u8) HandshakeError!ParsedCertificate
 }
 
 pub fn buildFinished(verify_data: []const u8, out: []u8) HandshakeError![]u8 {
+    if (verify_data.len > 0xFFFFFF) return HandshakeError.IllegalParameter;
     var w = Writer.init(out);
     try w.putU8(@backingInt(HandshakeType.finished));
     try w.putU24(@intCast(verify_data.len));

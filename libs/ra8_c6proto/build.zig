@@ -168,6 +168,12 @@ fn registerTests(
         }
     }
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = esph_test_mod })).step);
+    for (units) |spec| {
+        if (std.mem.eql(u8, spec.name, "rtos_pool")) {
+            const pool_mod = addUnitModule(b, spec, target, optimize, null, host_mods);
+            test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pool_mod })).step);
+        }
+    }
 }
 
 fn installStaticLib(

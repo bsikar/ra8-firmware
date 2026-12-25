@@ -367,3 +367,149 @@ test "RA8FW-1722: ALPN mismatch enforcement and unsolicited ALPN rejection" {
     try w.finishLen16(ext_off);
     try std.testing.expectError(hs.HandshakeError.IllegalParameter, hs.parseClientHello(w.written()));
 }
+
+test "adversarial resumption: zero-lifetime session ticket rejected by SessionCache.lookup" {
+    var rng = crypto.DeterministicRng.init(@splat(0x73));
+    var prov = crypto.SoftwareProvider.init(&rng);
+    var cache = res.SessionCache{};
+    const rms = ks.Secret{ .bytes = @splat(0x77), .len = 32 };
+    var nst_buf: [256]u8 = undefined;
+    const nst = try cache.issue(&prov, .tls_aes_128_gcm_sha256, &rms, 1_780_000_000, 0, null, &nst_buf);
+    const parsed = try res.parseNewSessionTicket(nst[4..]);
+    try std.testing.expectEqual(@as(u32, 0), parsed.ticket_lifetime);
+    try std.testing.expect(cache.lookup(parsed.ticket, 0) == null);
+    try std.testing.expect(cache.lookup(parsed.ticket, 1_780_000_000) == null);
+}
+
+test "adversarial handshake: duplicate extensions, duplicate key_share group, invalid SNI, and invalid record inner type rejected" {
+    var rng = crypto.DeterministicRng.init(@splat(0x71));
+    var prov = crypto.SoftwareProvider.init(&rng);
+
+    var ch_buf: [1024]u8 = undefined;
+    const x25519_pub: [32]u8 = @splat(0x42);
+    const ch = try hs.buildClientHello(.{
+        .random = @splat(0x11),
+        .legacy_session_id = &.{},
+        .cipher_suites = &.{.tls_aes_128_gcm_sha256},
+        .server_name = "example.test",
+        .key_shares = &.{.{ .group = .x25519, .key_exchange = &x25519_pub }},
+    }, &ch_buf);
+    _ = try hs.parseClientHello(ch[4..]);
+
+    // 1a. Duplicate supported_versions extension in ClientHello -> IllegalParameter.
+    var dup_ext: [1024]u8 = undefined;
+    const body = ch[4..];
+    @memcpy(dup_ext[0..body.len], body);
+    const extra_sv = [_]u8{ 0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04 };
+    const ext_len_off = 2 + 32 + 1 + 2 + 2 + 2;
+    const old_ext_len = std.mem.readInt(u16, dup_ext[ext_len_off .. ext_len_off + 2], .big);
+    std.mem.writeInt(u16, dup_ext[ext_len_off .. ext_len_off + 2], old_ext_len + @as(u16, @intCast(extra_sv.len)), .big);
+    @memcpy(dup_ext[body.len .. body.len + extra_sv.len], &extra_sv);
+    try std.testing.expectError(hs.HandshakeError.IllegalParameter, hs.parseClientHello(dup_ext[0 .. body.len + extra_sv.len]));
+
+    // 1b. Duplicate key_share group in ClientHello -> IllegalParameter.
+    var dup_ks_buf: [1024]u8 = undefined;
+    const dup_ks = try hs.buildClientHello(.{
+        .random = @splat(0x22),
+        .legacy_session_id = &.{},
+        .server_name = null,
+        .cipher_suites = &.{.tls_aes_128_gcm_sha256},
+        .key_shares = &.{
+            .{ .group = .x25519, .key_exchange = &x25519_pub },
+            .{ .group = .x25519, .key_exchange = &x25519_pub },
+        },
+    }, &dup_ks_buf);
+    try std.testing.expectError(hs.HandshakeError.IllegalParameter, hs.parseClientHello(dup_ks[4..]));
+
+    // 1c. Duplicate extension in EncryptedExtensions -> IllegalParameter.
+    const dup_ee = [_]u8{
+        0x00, 0x10,
+        0x00, 0x10,
+        0x00, 0x04,
+        0x00, 0x02,
+        0x01, 'a',
+        0x00, 0x10,
+        0x00, 0x04,
+        0x00, 0x02,
+        0x01, 'b',
+    };
+    try std.testing.expectError(hs.HandshakeError.IllegalParameter, hs.parseEncryptedExtensionsInfo(&dup_ee));
+
+    // 1d. Duplicate extension in CertificateRequest -> IllegalParameter.
+    const dup_cr = [_]u8{
+        0x00,
+        0x00,
+        0x10,
+        0x00,
+        0x0d,
+        0x00,
+        0x04,
+        0x00,
+        0x02,
+        0x08,
+        0x07,
+        0x00,
+        0x0d,
+        0x00,
+        0x04,
+        0x00,
+        0x02,
+        0x04,
+        0x03,
+    };
+    try std.testing.expectError(hs.HandshakeError.IllegalParameter, hs.parseCertificateRequest(&dup_cr));
+
+    // 1e. Oversized legacy_session_id_echo in ServerHello / HRR builders -> IllegalParameter.
+    const long_sid: [33]u8 = @splat(0xAA);
+    var sh_buf: [256]u8 = undefined;
+    try std.testing.expectError(hs.HandshakeError.IllegalParameter, hs.buildServerHello(.{
+        .random = @splat(0x33),
+        .legacy_session_id_echo = &long_sid,
+        .cipher_suite = .tls_aes_128_gcm_sha256,
+        .key_share = .{ .group = .x25519, .key_exchange = &x25519_pub },
+    }, &sh_buf));
+    try std.testing.expectError(hs.HandshakeError.IllegalParameter, hs.buildHelloRetryRequest(
+        &long_sid,
+        .tls_aes_128_gcm_sha256,
+        .x25519,
+        null,
+        &sh_buf,
+    ));
+
+    // 1f. Empty SNI list in ClientHello -> DecodeError.
+    var empty_sni: [49]u8 = @splat(0);
+    empty_sni[0] = 0x03;
+    empty_sni[1] = 0x03;
+    @memset(empty_sni[2..34], 0x44);
+    empty_sni[34] = 0; // sid_len=0
+    empty_sni[35] = 0;
+    empty_sni[36] = 2; // cs_len=2
+    empty_sni[37] = 0x13;
+    empty_sni[38] = 0x01;
+    empty_sni[39] = 1; // comp_len=1
+    empty_sni[40] = 0;
+    empty_sni[41] = 0;
+    empty_sni[42] = 6; // ext_len=6
+    // ext server_name (0x0000), ext_val len=2, list_len=0
+    empty_sni[43] = 0x00;
+    empty_sni[44] = 0x00;
+    empty_sni[45] = 0x00;
+    empty_sni[46] = 0x02;
+    empty_sni[47] = 0x00;
+    empty_sni[48] = 0x00;
+    try std.testing.expectError(hs.HandshakeError.DecodeError, hs.parseClientHello(&empty_sni));
+
+    // 1g. sealRecord rejects ContentType.invalid (0x00).
+    var rec_cipher = tls.record.RecordCipher{};
+    rec_cipher.setKeys(.{
+        .aead = .aes_128_gcm,
+        .key = @splat(0x55),
+        .key_len = 16,
+        .iv = @splat(0x66),
+    });
+    var sealed_buf: [128]u8 = undefined;
+    try std.testing.expectError(
+        tls.record.RecordError.MalformedRecord,
+        tls.record.sealRecord(&prov, &rec_cipher, .invalid, "hello", &sealed_buf),
+    );
+}

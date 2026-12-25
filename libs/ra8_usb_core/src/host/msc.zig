@@ -151,7 +151,9 @@ pub const HostMsc = struct {
         @memcpy(cb[0..cdb.len], cdb);
 
         const is_in = data_in.len > 0;
-        const xfer_len: u32 = if (is_in) @intCast(data_in.len) else @intCast(data_out.len);
+        const raw_len = if (is_in) data_in.len else data_out.len;
+        if (raw_len > std.math.maxInt(u32)) return error.InvalidArg;
+        const xfer_len: u32 = @intCast(raw_len);
 
         const cbw = dev_msc.Cbw{
             .tag = tag,
@@ -259,6 +261,7 @@ pub const HostMsc = struct {
         if (csw.status != .passed) return error.DeviceError;
         const last_lba = std.mem.readInt(u32, buf[0..4], .big);
         const blk_size = std.mem.readInt(u32, buf[4..8], .big);
+        if (last_lba == std.math.maxInt(u32) or blk_size == 0) return error.ProtocolError;
         return .{
             .block_count = last_lba + 1,
             .block_size = blk_size,

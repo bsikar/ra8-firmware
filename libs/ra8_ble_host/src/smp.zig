@@ -604,6 +604,11 @@ pub const Session = struct {
         switch (pdu) {
             .pairing_req => |req| {
                 if (role != .peripheral) return self.fail(.command_not_supported);
+                if (self.isActive()) return self.fail(.repeated_attempts);
+                if (req.oob_flag != 0) {
+                    self.conn_handle = conn_handle;
+                    return self.fail(.oob_not_available);
+                }
                 if ((req.auth_req & AuthReq.sc) == 0) {
                     self.conn_handle = conn_handle;
                     return self.fail(.authentication_requirements);
@@ -628,6 +633,7 @@ pub const Session = struct {
 
             .pairing_rsp => |rsp| {
                 if (self.state != .init_wait_pairing_rsp) return self.fail(.unspecified);
+                if (rsp.oob_flag != 0) return self.fail(.oob_not_available);
                 if ((rsp.auth_req & AuthReq.sc) == 0) return self.fail(.authentication_requirements);
                 self.resp_features = rsp;
                 self.method = selectLescMethod(self.init_features, self.resp_features);
@@ -647,6 +653,9 @@ pub const Session = struct {
                 if (self.state == .resp_wait_pub_key) {
                     self.local_kp = try sc.KeyPair.generate(rng);
                     self.has_local_kp = true;
+                    if (std.mem.eql(u8, &peer_pk.x, &self.local_kp.public.x)) {
+                        return self.fail(.invalid_parameters);
+                    }
                     self.peer_pk = peer_pk;
                     self.dhkey = self.local_kp.computeDhKey(peer_pk) catch {
                         return self.fail(.invalid_parameters);
@@ -665,6 +674,9 @@ pub const Session = struct {
                     }
                     return out;
                 } else if (self.state == .init_wait_pub_key) {
+                    if (std.mem.eql(u8, &peer_pk.x, &self.local_kp.public.x)) {
+                        return self.fail(.invalid_parameters);
+                    }
                     self.peer_pk = peer_pk;
                     self.dhkey = self.local_kp.computeDhKey(peer_pk) catch {
                         return self.fail(.invalid_parameters);

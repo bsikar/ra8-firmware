@@ -169,3 +169,31 @@ test "DFU 1.1: DETACH -> reset -> multi-block DNLOAD -> manifest -> UPLOAD -> er
     }, &.{});
     try std.testing.expectEqual(dfu.DfuState.dfu_idle, dfu_dev.state);
 }
+
+test "adversarial DFU: undersized resp_buf on GETSTATUS/GETSTATE stalls cleanly without OOB" {
+    var bus = wire.WireBus.init();
+    const node = bus.rootNode();
+    var flash = dfu.MemoryFlash(256){};
+    var dfu_dev = dfu.DfuDevice.init(.{}, flash.backend());
+    const drv = dfu_dev.classDriver();
+
+    var tiny_status: [5]u8 = undefined;
+    const act1 = drv.vtable.onControlSetup(drv.ptr, node.dcd(), .{
+        .bm_request_type = ch9.makeRequestType(.in, .class, .interface),
+        .b_request = dfu.DfuRequest.getstatus,
+        .w_value = 0,
+        .w_index = 0,
+        .w_length = 6,
+    }, &tiny_status);
+    try std.testing.expect(act1 == .stall);
+
+    var empty_state: [0]u8 = .{};
+    const act2 = drv.vtable.onControlSetup(drv.ptr, node.dcd(), .{
+        .bm_request_type = ch9.makeRequestType(.in, .class, .interface),
+        .b_request = dfu.DfuRequest.getstate,
+        .w_value = 0,
+        .w_index = 0,
+        .w_length = 1,
+    }, &empty_state);
+    try std.testing.expect(act2 == .stall);
+}

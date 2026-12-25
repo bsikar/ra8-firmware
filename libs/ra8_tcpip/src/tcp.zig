@@ -603,9 +603,6 @@ pub const TcpManager = struct {
                     tcb.ack_pending = true;
                     return;
                 }
-                if (wire.seqLe(hdr.seq_num, tcb.rcv_nxt)) {
-                    tcb.ts_recent = ts.ts_val;
-                }
             }
         }
 
@@ -632,6 +629,14 @@ pub const TcpManager = struct {
                 tcb.ack_pending = true;
             }
             return;
+        }
+
+        if (tcb.ts_enabled and !hdr.hasFlag(wire.flag_rst)) {
+            if (hdr.timestamp) |ts| {
+                if (wire.seqLe(hdr.seq_num, tcb.rcv_nxt)) {
+                    tcb.ts_recent = ts.ts_val;
+                }
+            }
         }
 
         // RST handling.
@@ -664,7 +669,7 @@ pub const TcpManager = struct {
 
         // ACK processing.
         if (tcb.state == .syn_received) {
-            if (wire.seqGe(hdr.ack_num, tcb.snd_una) and wire.seqLe(hdr.ack_num, tcb.snd_nxt)) {
+            if (wire.seqGt(hdr.ack_num, tcb.snd_una) and wire.seqLe(hdr.ack_num, tcb.snd_nxt)) {
                 if (hdr.ack_num == tcb.snd_nxt) {
                     tcb.snd_una = hdr.ack_num;
                     tcb.snd_wnd = @as(u32, hdr.window) << tcb.snd_wscale;
@@ -688,7 +693,7 @@ pub const TcpManager = struct {
         } else if (tcb.state == .time_wait and hdr.hasFlag(wire.flag_fin)) {
             // Re-ACK retransmitted FIN and refresh 2*MSL timer.
             tcb.ack_pending = true;
-            tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+            tcb.time_wait_deadline_ms = now_ms +| time_wait_ms;
         }
     }
 
@@ -754,7 +759,7 @@ pub const TcpManager = struct {
                     .fin_wait_1 => tcb.state = .fin_wait_2,
                     .closing => {
                         tcb.state = .time_wait;
-                        tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+                        tcb.time_wait_deadline_ms = now_ms +| time_wait_ms;
                         tcb.rto_active = false;
                     },
                     .last_ack => {
@@ -793,8 +798,11 @@ pub const TcpManager = struct {
                     tcb.rcv_nxt = tcb.rcv_nxt +% @as(u32, @intCast(written));
                     tcb.ack_pending = true;
 
-                    // Drain buffered out-of-order segment if now contiguous.
-                    if (tcb.ooo_valid and wire.seqLe(tcb.ooo_seq, tcb.rcv_nxt)) {
+                    // Apply FIN if all payload bytes preceding FIN were consumed; discard any post-FIN OOO.
+                    if (has_fin and written == fresh.len) {
+                        tcb.ooo_valid = false;
+                        applyFin(tcb, now_ms);
+                    } else if (tcb.ooo_valid and wire.seqLe(tcb.ooo_seq, tcb.rcv_nxt)) {
                         const ooo_overlap: usize = @intCast(tcb.rcv_nxt -% tcb.ooo_seq);
                         if (ooo_overlap <= tcb.ooo_len) {
                             const ooo_fresh = tcb.ooo_data[ooo_overlap..tcb.ooo_len];
@@ -810,11 +818,6 @@ pub const TcpManager = struct {
                         } else {
                             tcb.ooo_valid = false;
                         }
-                    }
-
-                    // Apply FIN only if all payload bytes preceding FIN were consumed.
-                    if (has_fin and written == fresh.len) {
-                        applyFin(tcb, now_ms);
                     }
                 } else {
                     // Pure duplicate segment: re-ACK.
@@ -835,22 +838,26 @@ pub const TcpManager = struct {
     }
 
     fn applyFin(tcb: *Tcb, now_ms: u64) void {
-        tcb.rcv_nxt = tcb.rcv_nxt +% 1;
         tcb.ack_pending = true;
         switch (tcb.state) {
-            .established => tcb.state = .close_wait,
+            .established => {
+                tcb.rcv_nxt = tcb.rcv_nxt +% 1;
+                tcb.state = .close_wait;
+            },
             .fin_wait_1 => {
+                tcb.rcv_nxt = tcb.rcv_nxt +% 1;
                 if (tcb.fin_acked) {
                     tcb.state = .time_wait;
-                    tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+                    tcb.time_wait_deadline_ms = now_ms +| time_wait_ms;
                     tcb.rto_active = false;
                 } else {
                     tcb.state = .closing;
                 }
             },
             .fin_wait_2 => {
+                tcb.rcv_nxt = tcb.rcv_nxt +% 1;
                 tcb.state = .time_wait;
-                tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+                tcb.time_wait_deadline_ms = now_ms +| time_wait_ms;
                 tcb.rto_active = false;
             },
             else => {},

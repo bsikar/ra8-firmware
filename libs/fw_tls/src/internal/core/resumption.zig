@@ -193,6 +193,7 @@ pub const SessionCache = struct {
         for (&self.entries) |*e| {
             if (!e.in_use) continue;
             if (!c.constantTimeEql(&e.ticket, identity)) continue;
+            if (e.ticket_lifetime == 0) return null;
             if (now_unix > 0 and e.issued_unix > 0) {
                 if (now_unix < e.issued_unix) return null;
                 const elapsed: u64 = @intCast(now_unix - e.issued_unix);

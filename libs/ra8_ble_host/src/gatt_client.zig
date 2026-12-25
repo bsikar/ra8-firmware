@@ -284,6 +284,10 @@ pub const DiscoveryClient = struct {
                     const n = try Client.parsePrimaryServices(r.entry_len, r.data, &tmp);
                     var last_end: u16 = 0;
                     for (tmp[0..n]) |s| {
+                        if (s.start_handle == 0 or s.end_handle < s.start_handle or s.start_handle < self.next_start_handle or (last_end != 0 and s.start_handle <= last_end)) {
+                            self.phase = .failed;
+                            return null;
+                        }
                         if (self.service_count < max_discovered_services) {
                             self.services[self.service_count] = s;
                             self.service_count += 1;
@@ -313,6 +317,13 @@ pub const DiscoveryClient = struct {
                     const svc = self.services[self.cur_svc_idx];
                     var last_h: u16 = 0;
                     for (tmp[0..n]) |ch| {
+                        if (ch.decl_handle == 0 or ch.decl_handle < self.next_start_handle or ch.decl_handle > svc.end_handle or
+                            ch.value_handle <= ch.decl_handle or ch.value_handle > svc.end_handle or
+                            (last_h != 0 and ch.decl_handle <= last_h))
+                        {
+                            self.phase = .failed;
+                            return null;
+                        }
                         if (self.char_count < max_discovered_chars) {
                             self.chars[self.char_count] = .{
                                 .service_idx = @intCast(self.cur_svc_idx),
@@ -353,6 +364,10 @@ pub const DiscoveryClient = struct {
                     const ch = &self.chars[self.cur_char_idx];
                     var last_h: u16 = 0;
                     for (tmp[0..n]) |d| {
+                        if (d.handle == 0 or d.handle < self.next_start_handle or d.handle > ch.end_handle or (last_h != 0 and d.handle <= last_h)) {
+                            self.phase = .failed;
+                            return null;
+                        }
                         if (d.uuid.eql(Uuid.from16(gatt.Uuid16.cccd))) {
                             ch.cccd_handle = d.handle;
                         }

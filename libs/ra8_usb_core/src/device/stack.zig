@@ -505,7 +505,8 @@ pub const DeviceStack = struct {
 
     fn handleSetConfiguration(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
         if (setup.direction() != .out or setup.recipient() != .device or
-            setup.w_index != 0 or setup.w_length != 0 or self.state == .default)
+            setup.w_index != 0 or setup.w_length != 0 or setup.w_value > 0xFF or
+            (self.state != .address and self.state != .configured))
         {
             try self.dcd.ep0Stall();
             return;
@@ -596,7 +597,10 @@ pub const DeviceStack = struct {
     }
 
     fn handleSetInterface(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
-        if (setup.recipient() != .interface or setup.w_length != 0 or self.state != .configured) {
+        if (setup.direction() != .out or setup.recipient() != .interface or
+            setup.w_length != 0 or setup.w_index > 0xFF or setup.w_value > 0xFF or
+            self.state != .configured)
+        {
             try self.dcd.ep0Stall();
             return;
         }

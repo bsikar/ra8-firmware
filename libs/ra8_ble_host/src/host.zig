@@ -157,6 +157,7 @@ pub const Host = struct {
                 self.reassembler.clearConnection(dc.conn_handle);
                 self.l2cap_sm.clearConnection(dc.conn_handle);
                 self.db.clearConnectionCccds(dc.conn_handle);
+                self.db.prepare_queue.clearConnection(dc.conn_handle);
                 self.att_pipe.clearConnection(dc.conn_handle);
                 if (self.smp_session.conn_handle == dc.conn_handle) {
                     self.smp_session.reset();
@@ -259,7 +260,8 @@ pub const Host = struct {
 
         switch (frame.cid) {
             l2cap.Cid.le_signaling => {
-                const local_role = if (self.gap_sm.findConnConst(conn_handle)) |c| c.role else types.Role.central;
+                const conn = self.gap_sm.findConnConst(conn_handle) orelse return error.NotConnected;
+                const local_role = conn.role;
                 var rsp_buf: [64]u8 = undefined;
                 if (self.l2cap_sm.handleSignalingWithRole(conn_handle, local_role, frame.payload, &rsp_buf) catch null) |out| {
                     if (out.response) |rsp| {

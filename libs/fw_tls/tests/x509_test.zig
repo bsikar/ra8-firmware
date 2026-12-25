@@ -771,3 +771,83 @@ test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate exten
     }, &zero_ku_buf);
     try std.testing.expectError(x509.ParseError.InvalidExtension, x509.parseDer(zero_ku_der));
 }
+
+test "adversarial x509: wildcard NameConstraints bypass blocked and mid-stream PEM padding rejected" {
+    try std.testing.expect(verify.matchDnsConstraint(".example.com", "*.example.com"));
+    try std.testing.expect(verify.matchDnsConstraint(".example.com", "*.sub.example.com"));
+    try std.testing.expect(!verify.matchDnsConstraint(".example.com", "example.com"));
+
+    const bad_pem =
+        "-----BEGIN CERTIFICATE-----\n" ++
+        "AA==AAAA\n" ++
+        "-----END CERTIFICATE-----\n";
+    var der_out: [64]u8 = undefined;
+    try std.testing.expectError(x509.ParseError.InvalidPem, x509.decodePemCert(bad_pem, &der_out));
+
+    var rng = crypto.DeterministicRng.init(@splat(0x91));
+    var prov = crypto.SoftwareProvider.init(&rng);
+    const now: i64 = try asn1.civilToUnix(2026, 6, 15, 0, 0, 0);
+
+    var ca_sk: [32]u8 = undefined;
+    var ca_pk: [32]u8 = undefined;
+    var leaf_sk: [32]u8 = undefined;
+    var leaf_pk: [32]u8 = undefined;
+    try prov.ed25519Keypair(&ca_sk, &ca_pk);
+    try prov.ed25519Keypair(&leaf_sk, &leaf_pk);
+
+    // CA excluding "sub.example.com" MUST reject wildcard SAN "*.example.com".
+    var ca_buf: [1536]u8 = undefined;
+    const ca_der = try buildCertDer(&prov, .{
+        .serial = 301,
+        .subject_cn = "NC Exclude Root",
+        .issuer_cn = "NC Exclude Root",
+        .subject_key = .{ .ed25519 = ca_pk },
+        .issuer_signer = .{ .ed25519 = ca_sk },
+        .is_ca = true,
+        .nc_excluded_dns = &.{"sub.example.com"},
+    }, &ca_buf);
+
+    var leaf_buf: [1536]u8 = undefined;
+    const leaf_der = try buildCertDer(&prov, .{
+        .serial = 302,
+        .subject_cn = "*.example.com",
+        .issuer_cn = "NC Exclude Root",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = ca_sk },
+        .san_dns = &.{"*.example.com"},
+    }, &leaf_buf);
+
+    var store1: verify.TrustStore = .{};
+    try store1.addDer(ca_der);
+    try std.testing.expectError(
+        verify.VerifyError.NameConstraintViolation,
+        verify.verifyChain(&prov, &.{leaf_der}, &store1, "app.example.com", now),
+    );
+
+    // CA excluding ".example.com" MUST also reject wildcard SAN "*.example.com".
+    var ca2_buf: [1536]u8 = undefined;
+    const ca2_der = try buildCertDer(&prov, .{
+        .serial = 303,
+        .subject_cn = "NC Dot Exclude Root",
+        .issuer_cn = "NC Dot Exclude Root",
+        .subject_key = .{ .ed25519 = ca_pk },
+        .issuer_signer = .{ .ed25519 = ca_sk },
+        .is_ca = true,
+        .nc_excluded_dns = &.{".example.com"},
+    }, &ca2_buf);
+    var leaf2_buf: [1536]u8 = undefined;
+    const leaf2_der = try buildCertDer(&prov, .{
+        .serial = 304,
+        .subject_cn = "*.example.com",
+        .issuer_cn = "NC Dot Exclude Root",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = ca_sk },
+        .san_dns = &.{"*.example.com"},
+    }, &leaf2_buf);
+    var store2: verify.TrustStore = .{};
+    try store2.addDer(ca2_der);
+    try std.testing.expectError(
+        verify.VerifyError.NameConstraintViolation,
+        verify.verifyChain(&prov, &.{leaf2_der}, &store2, "app.example.com", now),
+    );
+}

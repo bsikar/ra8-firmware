@@ -148,6 +148,7 @@ pub fn sealRecord(
     out_buf: []u8,
 ) RecordError![]u8 {
     if (!cipher.active) return RecordError.UnexpectedMessage;
+    if (inner_type == .invalid) return RecordError.MalformedRecord;
     if (plaintext.len > max_plaintext_len) return RecordError.RecordOverflow;
     if (cipher.seq == std.math.maxInt(u64)) return RecordError.SequenceOverflow;
 

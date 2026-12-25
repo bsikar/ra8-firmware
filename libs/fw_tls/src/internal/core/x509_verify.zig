@@ -240,12 +240,14 @@ pub fn matchCertificateHost(cert: *const x509.Certificate, hostname: []const u8)
 pub fn matchDnsConstraint(constraint: []const u8, dns_name: []const u8) bool {
     if (constraint.len == 0) return true;
     var name = dns_name;
-    if (name.len >= 2 and name[0] == '*' and name[1] == '.') {
+    const is_wildcard = name.len >= 2 and name[0] == '*' and name[1] == '.';
+    if (is_wildcard) {
         name = name[2..];
     }
     if (name.len == 0) return false;
 
     if (constraint[0] == '.') {
+        if (is_wildcard and eqlIgnoreCase(name, constraint[1..])) return true;
         if (name.len <= constraint.len) return false;
         return eqlIgnoreCase(name[name.len - constraint.len ..], constraint);
     }
@@ -254,6 +256,13 @@ pub fn matchDnsConstraint(constraint: []const u8, dns_name: []const u8) bool {
         return eqlIgnoreCase(name[name.len - constraint.len ..], constraint);
     }
     return false;
+}
+
+fn wildcardIntersectsExcluded(dns_name: []const u8, excluded: []const u8) bool {
+    if (dns_name.len < 3 or dns_name[0] != '*' or dns_name[1] != '.') return false;
+    if (excluded.len == 0) return true;
+    if (excluded[0] == '.') return false;
+    return matchDnsName(dns_name, excluded);
 }
 
 /// RFC 5280 §4.2.1.10 IP NameConstraint matching (addr || mask, 8 bytes IPv4 or 32 bytes IPv6).
@@ -287,7 +296,7 @@ fn checkNameConstraints(ca: *const x509.Certificate, leaf: *const x509.Certifica
                 if (!ok) return VerifyError.NameConstraintViolation;
             }
             for (excl_dns) |e| {
-                if (matchDnsConstraint(e, dns)) return VerifyError.NameConstraintViolation;
+                if (matchDnsConstraint(e, dns) or wildcardIntersectsExcluded(dns, e)) return VerifyError.NameConstraintViolation;
             }
         }
     } else if (leaf.subject_cn) |cn| {
@@ -303,7 +312,7 @@ fn checkNameConstraints(ca: *const x509.Certificate, leaf: *const x509.Certifica
                 if (!ok) return VerifyError.NameConstraintViolation;
             }
             for (excl_dns) |e| {
-                if (matchDnsConstraint(e, cn)) return VerifyError.NameConstraintViolation;
+                if (matchDnsConstraint(e, cn) or wildcardIntersectsExcluded(cn, e)) return VerifyError.NameConstraintViolation;
             }
         }
     }

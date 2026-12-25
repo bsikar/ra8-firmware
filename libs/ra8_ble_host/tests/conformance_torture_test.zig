@@ -678,3 +678,128 @@ test "RA8FW-1748: Packet-drop, malformed-H4, and 50-cycle mid-operation disconne
     try testing.expectEqual(@as(u32, 50), ct.disconnect_count);
     try testing.expectEqual(@as(u32, 50), pt.disconnect_count);
 }
+
+test "adversarial BLE: L2CAP PSM=0 & bad SCID, SMP pubkey reflection & OOB, ACL truncated first-frag, Host disconnect prepare_queue cleanup" {
+    // 1. L2CAP rejects PSM=0 and mismatched SCID on disconnection_req.
+    var l2 = ble.l2cap.L2cap{};
+    try testing.expect(!l2.hasPsm(0));
+    try l2.registerPsm(0x0080);
+    var sig_buf: [64]u8 = undefined;
+    var rsp_buf: [64]u8 = undefined;
+    const bad_psm_sig = try ble.l2cap.encodeSignal(&sig_buf, .{
+        .identifier = 1,
+        .body = .{ .le_credit_conn_req = .{
+            .le_psm = 0,
+            .scid = 0x0040,
+            .mtu = 64,
+            .mps = 64,
+            .initial_credits = 4,
+        } },
+    });
+    const psm0_out = (try l2.handleSignaling(1, bad_psm_sig, &rsp_buf)).?;
+    const psm0_frame = try ble.l2cap.decodeFrame(psm0_out);
+    const psm0_rsp = (try ble.l2cap.decodeSignal(psm0_frame.payload)).body.le_credit_conn_rsp;
+    try testing.expectEqual(@backingInt(ble.l2cap.LeCreditResult.psm_not_supported), psm0_rsp.result);
+
+    // Open a legitimate CoC channel on PSM 0x0080, then send disconnection_req with wrong SCID.
+    const ok_sig = try ble.l2cap.encodeSignal(&sig_buf, .{
+        .identifier = 2,
+        .body = .{ .le_credit_conn_req = .{
+            .le_psm = 0x0080,
+            .scid = 0x0041,
+            .mtu = 64,
+            .mps = 64,
+            .initial_credits = 4,
+        } },
+    });
+    const ok_frame = try ble.l2cap.decodeFrame((try l2.handleSignaling(1, ok_sig, &rsp_buf)).?);
+    const ok_rsp = (try ble.l2cap.decodeSignal(ok_frame.payload)).body.le_credit_conn_rsp;
+    try testing.expectEqual(@backingInt(ble.l2cap.LeCreditResult.success), ok_rsp.result);
+
+    const bad_disc = try ble.l2cap.encodeSignal(&sig_buf, .{
+        .identifier = 3,
+        .body = .{ .disconnection_req = .{ .dcid = ok_rsp.dcid, .scid = 0x9999 } },
+    });
+    const disc_frame = try ble.l2cap.decodeFrame((try l2.handleSignaling(1, bad_disc, &rsp_buf)).?);
+    const disc_sig = try ble.l2cap.decodeSignal(disc_frame.payload);
+    try testing.expect(disc_sig.body == .command_reject);
+    try testing.expect(l2.findByLocalCid(1, ok_rsp.dcid) != null);
+
+    // 2. SMP rejects LESC public-key reflection (CVE-2020-26558) and unsupported OOB flag.
+    var rng_src = sim.DeterministicRng.init(0x1337);
+    const rng = rng_src.rng();
+    var bonds = bond_store.BondStore{};
+    var init_smp = smp.Session{};
+    const addr_a = types.BdAddr{ .bytes = .{ 1, 2, 3, 4, 5, 6 } };
+    const addr_b = types.BdAddr{ .bytes = .{ 6, 5, 4, 3, 2, 1 } };
+    _ = try init_smp.startInitiator(1, .public, addr_a, .public, addr_b);
+    var pdu_buf: [80]u8 = undefined;
+    const oob_rsp = try smp.encode(&pdu_buf, .{ .pairing_rsp = .{
+        .io_cap = .no_input_no_output,
+        .oob_flag = 1,
+        .auth_req = smp.AuthReq.sc,
+        .max_enc_key_size = 16,
+        .init_key_dist = 0,
+        .resp_key_dist = 0,
+    } });
+    const oob_out = try init_smp.handlePdu(1, .central, .public, addr_a, .public, addr_b, oob_rsp, rng, &bonds);
+    try testing.expectEqual(smp.Reason.oob_not_available, oob_out.event.pairing_failed.reason);
+
+    init_smp.reset();
+    _ = try init_smp.startInitiator(1, .public, addr_a, .public, addr_b);
+    const good_rsp = try smp.encode(&pdu_buf, .{ .pairing_rsp = .{
+        .io_cap = .no_input_no_output,
+        .oob_flag = 0,
+        .auth_req = smp.AuthReq.sc,
+        .max_enc_key_size = 16,
+        .init_key_dist = 0,
+        .resp_key_dist = 0,
+    } });
+    const pk_out = try init_smp.handlePdu(1, .central, .public, addr_a, .public, addr_b, good_rsp, rng, &bonds);
+    const reflected = try init_smp.handlePdu(1, .central, .public, addr_a, .public, addr_b, pk_out.pdu1.slice(), rng, &bonds);
+    try testing.expectEqual(smp.Reason.invalid_parameters, reflected.event.pairing_failed.reason);
+
+    // 3. Host clears stale ACL reassembly buffer on truncated first-fragment (< 4 bytes),
+    // clears prepare_queue on disconnect, and rejects L2CAP signaling on unknown conn_handle.
+    var vbus = sim.Loopback.init(addr_a, addr_b);
+    var h = ble.host.Host.init(vbus.transportFor(.central), rng);
+    var out_frame: [types.max_att_mtu + 4]u8 = undefined;
+    const partial_first = [_]u8{ 0x06, 0x00, 0x04, 0x00, 0xAA, 0xBB };
+    try testing.expect((try h.reassembler.push(.{
+        .header = .{ .handle = 1, .pb = .first_non_flush, .bc = .point_to_point, .data_len = partial_first.len },
+        .payload = &partial_first,
+    }, &out_frame)) == null);
+    const trunc_first = [_]u8{ 0x01, 0x02 };
+    try testing.expectError(error.Truncated, h.reassembler.push(.{
+        .header = .{ .handle = 1, .pb = .first_non_flush, .bc = .point_to_point, .data_len = trunc_first.len },
+        .payload = &trunc_first,
+    }, &out_frame));
+    const cont = [_]u8{ 0xCC, 0xDD, 0xEE, 0xFF };
+    try testing.expectError(error.InvalidState, h.reassembler.push(.{
+        .header = .{ .handle = 1, .pb = .continuing, .bc = .point_to_point, .data_len = cont.len },
+        .payload = &cont,
+    }, &out_frame));
+
+    try h.db.prepare_queue.enqueue(7, 0x0002, 0, "abc");
+    try testing.expectEqual(@as(usize, 1), h.db.prepare_queue.countForConnection(7));
+    var evt_buf: [16]u8 = undefined;
+    evt_buf[0] = @backingInt(hci.PacketType.event);
+    evt_buf[1] = hci.EventCode.disconnection_complete;
+    evt_buf[2] = 4;
+    evt_buf[3] = hci.Status.success;
+    types.writeU16Le(evt_buf[4..6], 7);
+    evt_buf[6] = 0x13;
+    try h.onH4Rx(evt_buf[0..7]);
+    try testing.expectEqual(@as(usize, 0), h.db.prepare_queue.countForConnection(7));
+
+    var acl_h4: [32]u8 = undefined;
+    var l2_frame_buf: [24]u8 = undefined;
+    const l2_f = try ble.l2cap.encodeFrame(&l2_frame_buf, ble.l2cap.Cid.le_signaling, bad_psm_sig);
+    const acl_pkt = try hci.encodeAclH4(&acl_h4, .{
+        .handle = 99,
+        .pb = .first_non_flush,
+        .bc = .point_to_point,
+        .data_len = @intCast(l2_f.len),
+    }, l2_f);
+    try testing.expectError(error.NotConnected, h.onH4Rx(acl_pkt));
+}

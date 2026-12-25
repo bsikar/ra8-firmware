@@ -613,6 +613,8 @@ pub const Server = struct {
                 for (self.db.slice()) |attr| {
                     if (attr.handle < req.start_handle or attr.handle > req.end_handle) continue;
                     if (!attr.uuid.eql(target_uuid)) continue;
+                    if (!attr.perms.read) continue;
+                    if (checkSecurity(attr.perms.read_sec, sec_level) != null) continue;
                     if (!std.mem.eql(u8, attr.value.slice(), req.attr_value)) continue;
                     if (pos + 4 > max_data or pos + 4 > data_buf.len) break;
                     types.writeU16Le(data_buf[pos .. pos + 2], attr.handle);
@@ -784,6 +786,9 @@ pub const Server = struct {
                 }
                 if (checkSecurity(attr.perms.write_sec, sec_level)) |sec_err| {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.prepare_write_req, w.handle, sec_err) };
+                }
+                if (5 + w.part_value.len > mtu) {
+                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.prepare_write_req, w.handle, .invalid_attr_value_len) };
                 }
                 self.db.prepare_queue.enqueue(conn_handle, w.handle, w.offset, w.part_value) catch |err| {
                     const code: att.ErrorCode = if (err == error.QueueFull) .prepare_queue_full else .invalid_attr_value_len;

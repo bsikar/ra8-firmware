@@ -260,7 +260,10 @@ pub fn parseRouterAdvertisement(hdr: Icmpv6Header) types.Error!RouterAdvertiseme
             },
             opt_rdnss => {
                 if (opt_len >= 24) {
-                    ra.rdnss = ipv6.Ipv6Addr.fromBytes(hdr.body[pos + 8 ..][0..16].*);
+                    const lifetime = std.mem.readInt(u32, hdr.body[pos + 4 ..][0..4], .big);
+                    if (lifetime > 0) {
+                        ra.rdnss = ipv6.Ipv6Addr.fromBytes(hdr.body[pos + 8 ..][0..16].*);
+                    }
                 }
             },
             else => {},
@@ -364,14 +367,14 @@ pub const NeighborCache = struct {
         is_router: bool,
         now_ms: u64,
     ) void {
-        if (ip.isUnspecified() or ip.isMulticast() or mac.isZero()) return;
+        if (ip.isUnspecified() or ip.isMulticast() or mac.isZero() or (mac.bytes[0] & 1) != 0) return;
         for (&self.entries) |*e| {
             if (e.state != .empty and e.ip.eql(ip)) {
                 e.mac = mac;
                 e.state = .reachable;
                 e.is_router = is_router or e.is_router;
                 e.updated_ms = now_ms;
-                e.expires_ms = now_ms + self.reachable_ms;
+                e.expires_ms = now_ms +| self.reachable_ms;
                 return;
             }
         }
@@ -393,7 +396,7 @@ pub const NeighborCache = struct {
             .mac = mac,
             .is_router = is_router,
             .updated_ms = now_ms,
-            .expires_ms = now_ms + self.reachable_ms,
+            .expires_ms = now_ms +| self.reachable_ms,
         };
     }
 
@@ -481,7 +484,7 @@ pub const SlaacState = struct {
                     );
                     return .{ .src_ip = ipv6.Ipv6Addr.unspecified, .dst_ip = dst, .len = len };
                 }
-                if (now_ms >= self.phase_start_ms + dad_wait_ms) {
+                if (now_ms >= self.phase_start_ms +| dad_wait_ms) {
                     self.phase = .router_solicit;
                     self.rs_sent = 0;
                     self.last_rs_ms = 0;
@@ -490,7 +493,7 @@ pub const SlaacState = struct {
             },
             .router_solicit => {
                 if (self.rs_sent >= max_rs_attempts) return null;
-                if (self.rs_sent == 0 or now_ms >= self.last_rs_ms + rs_interval_ms) {
+                if (self.rs_sent == 0 or now_ms >= self.last_rs_ms +| rs_interval_ms) {
                     self.rs_sent += 1;
                     self.last_rs_ms = now_ms;
                     const len = try encodeRouterSolicitation(out_icmp, self.link_local, self.mac);
@@ -552,7 +555,10 @@ pub const SlaacState = struct {
                     self.rdnss_server = dns6;
                 }
                 if (ra.prefix) |pfx| {
-                    if (pfx.autonomous and pfx.prefix_len == 64 and pfx.valid_lifetime_s > 0) {
+                    if (pfx.autonomous and pfx.prefix_len == 64 and pfx.valid_lifetime_s > 0 and
+                        pfx.preferred_lifetime_s <= pfx.valid_lifetime_s and
+                        !pfx.prefix.isLinkLocal() and !pfx.prefix.isMulticast() and !pfx.prefix.isUnspecified())
+                    {
                         self.global_addr = ipv6.Ipv6Addr.fromEui64(pfx.prefix.bytes[0..8].*, self.mac);
                         self.global_prefix_len = 64;
                         self.phase = .configured;

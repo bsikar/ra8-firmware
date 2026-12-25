@@ -324,6 +324,7 @@ pub const VirtualUsbipServer = struct {
         if (out.len < RetSubmit.wire_len) return error.BufferTooSmall;
         self.submitted_urbs += 1;
 
+        if (cmd.direction > 1 or cmd.ep > 15) return error.ProtocolError;
         var ret = RetSubmit{ .seqnum = cmd.seqnum };
         const is_in = cmd.direction != 0;
         const req_len: usize = cmd.transfer_buffer_length;
@@ -331,7 +332,7 @@ pub const VirtualUsbipServer = struct {
         if (cmd.ep == 0) {
             const setup = ch9.SetupPacket.decode(&cmd.setup);
             if (is_in) {
-                if (RetSubmit.wire_len + req_len > out.len) return error.BufferTooSmall;
+                if (req_len > out.len - RetSubmit.wire_len) return error.BufferTooSmall;
                 if (self.host.hcd.controlIn(dev.address, dev.ep0MaxPacket(), setup, out[RetSubmit.wire_len .. RetSubmit.wire_len + req_len])) |got| {
                     ret.actual_length = @intCast(got.len);
                     _ = try ret.encode(out[0..RetSubmit.wire_len]);
@@ -342,7 +343,8 @@ pub const VirtualUsbipServer = struct {
                     return RetSubmit.wire_len;
                 }
             } else {
-                const payload = req[CmdSubmit.wire_len..@min(req.len, CmdSubmit.wire_len + req_len)];
+                if (req_len > req.len - CmdSubmit.wire_len) return error.ProtocolError;
+                const payload = req[CmdSubmit.wire_len .. CmdSubmit.wire_len + req_len];
                 if (self.host.hcd.controlOut(dev.address, dev.ep0MaxPacket(), setup, payload)) {
                     ret.actual_length = @intCast(payload.len);
                 } else |err| {
@@ -363,7 +365,7 @@ pub const VirtualUsbipServer = struct {
         defer self.host.hcd.closePipe(pipe);
 
         if (is_in) {
-            if (RetSubmit.wire_len + req_len > out.len) return error.BufferTooSmall;
+            if (req_len > out.len - RetSubmit.wire_len) return error.BufferTooSmall;
             const dst = out[RetSubmit.wire_len .. RetSubmit.wire_len + req_len];
             const res = switch (xfer_type) {
                 .bulk => self.host.hcd.bulkIn(pipe, dst),
@@ -381,7 +383,8 @@ pub const VirtualUsbipServer = struct {
                 return RetSubmit.wire_len;
             }
         } else {
-            const payload = req[CmdSubmit.wire_len..@min(req.len, CmdSubmit.wire_len + req_len)];
+            if (req_len > req.len - CmdSubmit.wire_len) return error.ProtocolError;
+            const payload = req[CmdSubmit.wire_len .. CmdSubmit.wire_len + req_len];
             const res = switch (xfer_type) {
                 .bulk => self.host.hcd.bulkOut(pipe, payload),
                 .interrupt => self.host.hcd.interruptOut(pipe, payload),

@@ -287,7 +287,8 @@ pub fn parseResponse(
             }
             if (ttl < min_ttl) min_ttl = ttl;
         } else if (rtype == .cname and rclass == class_in) {
-            _ = try decodeName(packet, pos, null);
+            const cname_dec = try decodeName(packet, pos, null);
+            if (cname_dec.next_offset != pos + rdlength) return error.MalformedPacket;
         }
         pos += rdlength;
     }
@@ -351,7 +352,8 @@ pub fn parseResponseV6(
             }
             if (ttl < min_ttl) min_ttl = ttl;
         } else if (rtype == .cname and rclass == class_in) {
-            _ = try decodeName(packet, pos, null);
+            const cname_dec = try decodeName(packet, pos, null);
+            if (cname_dec.next_offset != pos + rdlength) return error.MalformedPacket;
         }
         pos += rdlength;
     }

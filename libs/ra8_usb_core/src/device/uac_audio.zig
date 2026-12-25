@@ -324,19 +324,20 @@ pub const UacAudioDevice = struct {
             const ctrl_sel: u8 = @truncate(setup.w_value >> 8);
             switch (ctrl_sel) {
                 FeatureControl.mute => {
-                    if (setup.b_request == UacRequest.set_cur and setup.w_length == 1) {
+                    if (setup.b_request == UacRequest.set_cur and setup.direction() == .out and setup.w_length == 1) {
                         return .{ .recv_out = 1 };
                     }
-                    if (setup.b_request == UacRequest.get_cur and setup.w_length >= 1) {
+                    if (setup.b_request == UacRequest.get_cur and setup.direction() == .in and setup.w_length >= 1 and resp_buf.len >= 1) {
                         resp_buf[0] = if (self.muted) 1 else 0;
                         return .{ .send_in = resp_buf[0..1] };
                     }
                     return .stall;
                 },
                 FeatureControl.volume => {
-                    if (setup.b_request == UacRequest.set_cur and setup.w_length == 2) {
+                    if (setup.b_request == UacRequest.set_cur and setup.direction() == .out and setup.w_length == 2) {
                         return .{ .recv_out = 2 };
                     }
+                    if (setup.direction() != .in or setup.w_length < 2 or resp_buf.len < 2) return .stall;
                     const val: i16 = switch (setup.b_request) {
                         UacRequest.get_cur => self.volume_db256,
                         UacRequest.get_min => self.cfg.volume_min_db256,
@@ -357,10 +358,10 @@ pub const UacAudioDevice = struct {
             if (ep_raw != self.cfg.ep_iso_in.raw and ep_raw != self.cfg.ep_iso_out.raw) return .unhandled;
             const ctrl_sel: u8 = @truncate(setup.w_value >> 8);
             if (ctrl_sel != EpControl.sampling_freq) return .stall;
-            if (setup.b_request == UacRequest.set_cur and setup.w_length == 3) {
+            if (setup.b_request == UacRequest.set_cur and setup.direction() == .out and setup.w_length == 3) {
                 return .{ .recv_out = 3 };
             }
-            if (setup.b_request == UacRequest.get_cur and setup.w_length >= 3) {
+            if (setup.b_request == UacRequest.get_cur and setup.direction() == .in and setup.w_length >= 3 and resp_buf.len >= 3) {
                 resp_buf[0] = @truncate(self.sample_rate_hz);
                 resp_buf[1] = @truncate(self.sample_rate_hz >> 8);
                 resp_buf[2] = @truncate(self.sample_rate_hz >> 16);

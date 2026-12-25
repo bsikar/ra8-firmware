@@ -122,11 +122,19 @@ pub fn parseReportDescriptor(raw: []const u8) UsbError!ReportDescSummary {
 
         switch (item_type) {
             0 => { // Main items
-                const total_bits = report_size * report_count;
                 switch (tag) {
-                    0x8 => summary.input_bits += total_bits, // Input
-                    0x9 => summary.output_bits += total_bits, // Output
-                    0xB => summary.feature_bits += total_bits, // Feature
+                    0x8 => {
+                        const total_bits = std.math.mul(u32, report_size, report_count) catch return error.InvalidDescriptor;
+                        summary.input_bits = std.math.add(u32, summary.input_bits, total_bits) catch return error.InvalidDescriptor;
+                    },
+                    0x9 => {
+                        const total_bits = std.math.mul(u32, report_size, report_count) catch return error.InvalidDescriptor;
+                        summary.output_bits = std.math.add(u32, summary.output_bits, total_bits) catch return error.InvalidDescriptor;
+                    },
+                    0xB => {
+                        const total_bits = std.math.mul(u32, report_size, report_count) catch return error.InvalidDescriptor;
+                        summary.feature_bits = std.math.add(u32, summary.feature_bits, total_bits) catch return error.InvalidDescriptor;
+                    },
                     else => {},
                 }
             },
@@ -298,6 +306,7 @@ pub const HostHid = struct {
     }
 
     pub fn setReport(self: *const HostHid, host: *HostStack, report_type: u8, report_id: u8, data: []const u8) UsbError!void {
+        if (data.len > std.math.maxInt(u16)) return error.InvalidArg;
         const setup = ch9.SetupPacket{
             .bm_request_type = ch9.makeRequestType(.out, .class, .interface),
             .b_request = dev_hid.HidRequest.set_report,
@@ -309,6 +318,7 @@ pub const HostHid = struct {
     }
 
     pub fn getReport(self: *const HostHid, host: *HostStack, report_type: u8, report_id: u8, out: []u8) UsbError!usize {
+        if (out.len > std.math.maxInt(u16)) return error.InvalidArg;
         const setup = ch9.SetupPacket{
             .bm_request_type = ch9.makeRequestType(.in, .class, .interface),
             .b_request = dev_hid.HidRequest.get_report,

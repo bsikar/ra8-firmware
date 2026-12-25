@@ -120,3 +120,73 @@ test "Static GATT DB discovery, read/blob/write, CCCD notify/indicate, and secur
     try testing.expectEqual(att.Pdu.write_rsp, try att.decode(ok_wr.response.?));
     try testing.expectEqualSlices(u8, "secret!", try db.getValue(sec_char.value_handle));
 }
+
+test "adversarial GATT: find_by_type_value enforces read/security, prepare_write rejects MTU overflow, DiscoveryClient rejects regressing handles" {
+    var db = gatt.Database{};
+    const svc_uuid = types.Uuid.from16(0xFFE0);
+    const secret_uuid = types.Uuid.from16(0xFFE1);
+    const write_uuid = types.Uuid.from16(0xFFE2);
+    _ = try db.addPrimaryService(svc_uuid);
+    const sec_ch = try db.addCharacteristic(secret_uuid, gatt.CharProp.read, .{
+        .read = true,
+        .read_sec = .lesc_authenticated,
+    }, "SECRET");
+    const wr_only = try db.addCharacteristic(write_uuid, gatt.CharProp.write, .{
+        .read = false,
+        .write = true,
+    }, "HIDDEN");
+
+    var srv = gatt.Server{ .db = &db };
+    var req_buf: [64]u8 = undefined;
+    var rsp_buf: [64]u8 = undefined;
+    var mtu: u16 = 23;
+
+    // Unauthenticated find_by_type_value must NOT reveal secret value.
+    const probe1 = try att.encode(&req_buf, .{ .find_by_type_value_req = .{
+        .start_handle = 0x0001,
+        .end_handle = 0xFFFF,
+        .attr_type = 0xFFE1,
+        .attr_value = "SECRET",
+    } }, mtu);
+    const rsp1 = (try att.decode((try srv.handlePdu(1, &mtu, .none, probe1, &rsp_buf)).response.?)).error_rsp;
+    try testing.expectEqual(att.ErrorCode.attribute_not_found, rsp1.err_code);
+
+    // Authenticated find_by_type_value succeeds on readable secret attribute.
+    const rsp1_ok = (try att.decode((try srv.handlePdu(1, &mtu, .lesc_authenticated, probe1, &rsp_buf)).response.?)).find_by_type_value_rsp;
+    try testing.expectEqual(@as(usize, 4), rsp1_ok.handles_info.len);
+    try testing.expectEqual(sec_ch.value_handle, types.readU16Le(rsp1_ok.handles_info[0..2]));
+
+    // Unreadable attribute (read=false) must NEVER match find_by_type_value even at LESC level.
+    const probe2 = try att.encode(&req_buf, .{ .find_by_type_value_req = .{
+        .start_handle = 0x0001,
+        .end_handle = 0xFFFF,
+        .attr_type = 0xFFE2,
+        .attr_value = "HIDDEN",
+    } }, mtu);
+    const rsp2 = (try att.decode((try srv.handlePdu(1, &mtu, .lesc_authenticated, probe2, &rsp_buf)).response.?)).error_rsp;
+    try testing.expectEqual(att.ErrorCode.attribute_not_found, rsp2.err_code);
+
+    // prepare_write_req exceeding MTU (5 + part_value.len > 23) must fail WITHOUT enqueuing.
+    const big_part: [20]u8 = @splat(0xAA);
+    const prep_req = try att.encode(&req_buf, .{ .prepare_write_req = .{
+        .handle = wr_only.value_handle,
+        .offset = 0,
+        .part_value = &big_part,
+    } }, 64);
+    const prep_rsp = (try att.decode((try srv.handlePdu(1, &mtu, .none, prep_req, &rsp_buf)).response.?)).error_rsp;
+    try testing.expectEqual(att.ErrorCode.invalid_attr_value_len, prep_rsp.err_code);
+    try testing.expectEqual(@as(usize, 0), db.prepare_queue.countForConnection(1));
+
+    // DiscoveryClient must fail instead of looping forever when server returns regressing/invalid service handles.
+    var disc = ble.gatt_client.DiscoveryClient{};
+    var out_pdu: [64]u8 = undefined;
+    _ = try disc.start(1, 23, &out_pdu);
+    // Valid first page: 0x0001..0x0005
+    const page1 = [_]u8{ 0x01, 0x00, 0x05, 0x00, 0x00, 0x18 };
+    const next_req = try disc.onAttPdu(.{ .read_by_group_type_rsp = .{ .entry_len = 6, .data = &page1 } }, 23, &out_pdu);
+    try testing.expect(next_req != null);
+    // Malicious second page regresses back to 0x0001..0x0005 -> must fail!
+    const bad_next = try disc.onAttPdu(.{ .read_by_group_type_rsp = .{ .entry_len = 6, .data = &page1 } }, 23, &out_pdu);
+    try testing.expect(bad_next == null);
+    try testing.expectEqual(ble.gatt_client.DiscoveryPhase.failed, disc.phase);
+}

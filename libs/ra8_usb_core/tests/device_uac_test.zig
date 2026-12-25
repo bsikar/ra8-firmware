@@ -142,3 +142,45 @@ test "UAC 1.0 Audio: Feature Unit Mute/Volume, Sample Rate, Alt-Setting, and Iso
     try hstack.setInterface(enum_dev.address, audio_dev.cfg.as_out_iface, 0);
     try std.testing.expect(!audio_dev.speaker_active);
 }
+
+test "adversarial UAC 1.0: wrong direction and undersized w_length/resp_buf stall cleanly" {
+    var bus = wire.WireBus.init();
+    const node = bus.rootNode();
+    var audio_dev = uac.UacAudioDevice.init(.{});
+    var cfg_buf: [256]u8 = undefined;
+    var w = desc.DescWriter.init(&cfg_buf);
+    try w.beginConfig(.{ .num_interfaces = 3, .configuration_value = 1 });
+    try audio_dev.writeDescriptors(&w);
+    _ = try w.endConfig();
+
+    var dstack = dev_stack.DeviceStack.init(node.dcd(), .{
+        .device_desc = .{ .vendor_id = 0x1209, .product_id = 0x4552 },
+        .config_desc = w.written(),
+    });
+    node.bindStack(&dstack);
+    try dstack.registerClass(audio_dev.classDriver());
+    try dstack.start();
+
+    var hstack = host_stack.HostStack.init(bus.hcd());
+    try hstack.start();
+    const enum_dev = try hstack.enumerateRoot();
+
+    // Volume GET_CUR with undersized w_length=1 must STALL.
+    var small: [1]u8 = undefined;
+    try std.testing.expectError(error.Stalled, hstack.hcd.controlIn(enum_dev.address, 64, .{
+        .bm_request_type = ch9.makeRequestType(.in, .class, .interface),
+        .b_request = uac.UacRequest.get_cur,
+        .w_value = (@as(u16, uac.FeatureControl.volume) << 8),
+        .w_index = (@as(u16, audio_dev.cfg.feature_unit_id) << 8) | audio_dev.cfg.ac_iface,
+        .w_length = 1,
+    }, &small));
+
+    // Mute GET_CUR sent as OUT must STALL.
+    try std.testing.expectError(error.Stalled, hstack.hcd.controlOut(enum_dev.address, 64, .{
+        .bm_request_type = ch9.makeRequestType(.out, .class, .interface),
+        .b_request = uac.UacRequest.get_cur,
+        .w_value = (@as(u16, uac.FeatureControl.mute) << 8),
+        .w_index = (@as(u16, audio_dev.cfg.feature_unit_id) << 8) | audio_dev.cfg.ac_iface,
+        .w_length = 1,
+    }, &[_]u8{1}));
+}
