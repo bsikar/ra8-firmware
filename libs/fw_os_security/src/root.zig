@@ -16,6 +16,8 @@ pub const encrypted_store = @import("encrypted_store.zig");
 pub const audit_log = @import("audit_log.zig");
 pub const device_identity = @import("device_identity.zig");
 pub const tls_pinning = @import("tls_pinning.zig");
+pub const ota_verify = @import("ota_verify.zig");
+pub const sealed_backup = @import("sealed_backup.zig");
 
 // Top-level ergonomic re-exports.
 pub const KeyStoreError = keystore.KeyStoreError;
@@ -77,6 +79,20 @@ pub const PinValidationResult = tls_pinning.PinValidationResult;
 pub const PinEntry = tls_pinning.PinEntry;
 pub const TlsPinTable = tls_pinning.TlsPinTable;
 
+pub const OtaVerifyError = ota_verify.OtaVerifyError;
+pub const OtaImageTarget = ota_verify.OtaImageTarget;
+pub const OtaDevicePolicy = ota_verify.OtaDevicePolicy;
+pub const OtaFirmwareManifest = ota_verify.OtaFirmwareManifest;
+pub const OtaReceipt = ota_verify.OtaReceipt;
+pub const OtaStreamVerifier = ota_verify.OtaStreamVerifier;
+
+pub const EnvelopeFlags = sealed_backup.EnvelopeFlags;
+pub const SealedBackupError = sealed_backup.SealedBackupError;
+pub const BackupEnvelopeHeader = sealed_backup.BackupEnvelopeHeader;
+pub const SealOptions = sealed_backup.SealOptions;
+pub const UnsealPolicy = sealed_backup.UnsealPolicy;
+pub const UnsealResult = sealed_backup.UnsealResult;
+
 test "fw_os_security umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(keystore);
@@ -86,4 +102,6 @@ test "fw_os_security umbrella references all declarations" {
     std.testing.refAllDecls(audit_log);
     std.testing.refAllDecls(device_identity);
     std.testing.refAllDecls(tls_pinning);
+    std.testing.refAllDecls(ota_verify);
+    std.testing.refAllDecls(sealed_backup);
 }

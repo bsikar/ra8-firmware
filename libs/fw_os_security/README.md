@@ -36,6 +36,14 @@ CRC-32 + Ed25519 signed boot manifest store.
   (`TlsPinTable`) with primary + backup zero-downtime pin rotation, Unix-epoch
   expiry enforcement, and mandatory fail-closed policy for `OPDS`, `KOSync`,
   and `OTA`.
+- `src/ota_verify.zig`: Zero-heap Ed25519-signed OTA firmware manifest verifier
+  (`OtaFirmwareManifest`, `OtaStreamVerifier`) with monotonic anti-rollback
+  epoch checks, fail-closed board-ID / hardware-rev / SemVer downgrade guards,
+  and incremental SHA-256 streaming image verification.
+- `src/sealed_backup.zig`: Zero-heap authenticated XChaCha20-Poly1305 AEAD
+  envelope framing (`'RA8B'`) for encrypted user backups with full 60-byte
+  header + context-label AAD binding, device-ID & epoch policies, and
+  `std.crypto.secureZero` failure scrubbing.
 
 ## Verification
 
