@@ -38,3 +38,7 @@ zig build --build-file libs/fw_drv_display/build.zig test --summary all
 zig build --build-file libs/fw_drv_display/build.zig check-freestanding
 python3 scripts/checks/check_file_size.py libs/fw_drv_display/src/*.zig libs/fw_drv_display/build.zig
 ```
+
+### Phase 5: Typography, UI Icon Pack & Transition Planner
+- `src/bitmap_font.zig`: Zero-heap 4-bpp anti-aliased font metrics/renderer (proportional & monospace, word-wrap, ellipsis) and built-in 24-icon 16x16 4-bpp AA UI icon pack (`play`..`warning`) blitting directly onto `blit.Surface`.
+- `src/transitions.zig`: Zero-heap bounded E-Ink transition planner (`page_turn_du_strip`, `gc16_anti_ghost_clear`, `dim_to_screensaver`, `wake_reveal`) coordinated with `WaveformScheduler`.

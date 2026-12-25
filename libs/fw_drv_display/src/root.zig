@@ -24,6 +24,8 @@ pub const blit = @import("blit.zig");
 pub const pipeline = @import("pipeline.zig");
 pub const diff_engine = @import("diff_engine.zig");
 pub const diagnostics = @import("diagnostics.zig");
+pub const bitmap_font = @import("bitmap_font.zig");
+pub const transitions = @import("transitions.zig");
 
 test {
     std.testing.refAllDecls(@This());

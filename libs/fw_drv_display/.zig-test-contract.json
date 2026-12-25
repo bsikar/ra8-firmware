@@ -17,7 +17,9 @@
     "src/blit.zig",
     "src/pipeline.zig",
     "src/diff_engine.zig",
-    "src/diagnostics.zig"
+    "src/diagnostics.zig",
+    "src/bitmap_font.zig",
+    "src/transitions.zig"
   ],
-  "minimum_tests": 40
+  "minimum_tests": 47
 }
