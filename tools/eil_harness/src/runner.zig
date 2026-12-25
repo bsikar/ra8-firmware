@@ -72,6 +72,26 @@ fn readSymbolU32(sess: *ra8.session.api.Session, addr: u32) !u32 {
     return std.mem.readInt(u32, &b, .little);
 }
 
+fn attachCpu1IfConfigured(
+    alloc: std.mem.Allocator,
+    io: std.Io,
+    harness: *ra8.session.harness.Harness,
+    case: manifest_loader.CaseSpec,
+) !?*ra8.session.cpu1.bringup.Cpu1 {
+    const cpu1_path = case.cpu1_elf_path orelse return null;
+    if (cpu1_path.len == 0) return null;
+    const cpu1_bytes = try std.Io.Dir.cwd().readFileAlloc(io, cpu1_path, alloc, .limited(64 * 1024 * 1024));
+    defer alloc.free(cpu1_bytes);
+    const box = try alloc.create(ra8.session.cpu1.bringup.Cpu1);
+    box.* = .{};
+    errdefer {
+        box.close(alloc);
+        alloc.destroy(box);
+    }
+    try box.openBytes(alloc, harness, cpu1_bytes);
+    return box;
+}
+
 fn configureFixtures(
     alloc: std.mem.Allocator,
     io: std.Io,
@@ -90,13 +110,6 @@ fn configureFixtures(
             const ns_img = try ra8.board.image.elf.Image.init(ns_bytes);
             const loaded = try ra8.board.image.load.readFor(ns_img, harness.guest().store.map_desc);
             _ = try ra8.chip.core.cpu.memory.load.image(harness.guest(), loaded.image());
-        }
-    }
-    if (case.cpu1_elf_path) |cpu1_path| {
-        if (cpu1_path.len > 0) {
-            const cpu1_bytes = try std.Io.Dir.cwd().readFileAlloc(io, cpu1_path, alloc, .limited(64 * 1024 * 1024));
-            defer alloc.free(cpu1_bytes);
-            try sess.load(.cpu1, cpu1_bytes);
         }
     }
 
@@ -204,6 +217,12 @@ fn runSinglePass(
     harness.state.bus_miss = 0;
     harness.state.bus_tally = .{};
     if (!is_pass2) harness.session().history = null;
+
+    const cpu1_box = try attachCpu1IfConfigured(case_alloc, io, &harness, case);
+    defer if (cpu1_box) |c1| {
+        c1.close(case_alloc);
+        case_alloc.destroy(c1);
+    };
 
     try configureFixtures(case_alloc, io, &harness, case, cfg.sd_fixture_dir);
 
@@ -482,6 +501,11 @@ fn runFaultFanOut(
     harness.state.bus_miss = 0;
     harness.state.bus_tally = .{};
     harness.session().history = null;
+    const cpu1_box = try attachCpu1IfConfigured(case_alloc, io, &harness, case);
+    defer if (cpu1_box) |c1| {
+        c1.close(case_alloc);
+        case_alloc.destroy(c1);
+    };
     try configureFixtures(case_alloc, io, &harness, case, sd_fixture_dir);
 
     var snap = ra8.session.fuzz.snapshot.GuestSnapshot.init(case_alloc, &harness, null, true);

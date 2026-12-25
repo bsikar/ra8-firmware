@@ -15,5 +15,5 @@
     "src/main.zig",
     "tests/eil_harness_test.zig"
   ],
-  "minimum_tests": 12
+  "minimum_tests": 14
 }

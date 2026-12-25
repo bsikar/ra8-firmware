@@ -10,6 +10,7 @@ fn printUsage(w: *std.Io.Writer) !void {
     try w.writeAll(
         \\usage:
         \\  ra8_eil run [options]        Run EIL suite via OS-isolated persistent worker pool
+        \\  ra8_eil bench [options]      Measure MIPS, CoW restore latency, and worker RSS
         \\  ra8_eil --worker [options]   Internal worker mode (framed fw_rpc pipe IPC on stdin/stdout)
         \\
         \\options (run):
@@ -59,6 +60,62 @@ pub fn main(init: std.process.Init) !u8 {
             }
         }
         return eh.supervisor.runWorkerLoop(gpa, io, mem_bytes);
+    }
+
+    if (std.mem.eql(u8, argv[1], "bench")) {
+        var b_elf: ?[]const u8 = null;
+        var b_dev: []const u8 = "ek-ra8d2";
+        var b_insns: u64 = 200_000;
+        var b_cow: u32 = 50;
+        var b_workers: usize = 2;
+        var b_json: ?[]const u8 = null;
+        var bi: usize = 2;
+        while (bi < argv.len) : (bi += 1) {
+            if (std.mem.eql(u8, argv[bi], "--elf") and bi + 1 < argv.len) {
+                bi += 1;
+                b_elf = argv[bi];
+            } else if (std.mem.eql(u8, argv[bi], "--device") and bi + 1 < argv.len) {
+                bi += 1;
+                b_dev = argv[bi];
+            } else if (std.mem.eql(u8, argv[bi], "--instructions") and bi + 1 < argv.len) {
+                bi += 1;
+                b_insns = try std.fmt.parseInt(u64, argv[bi], 10);
+            } else if (std.mem.eql(u8, argv[bi], "--cow-iters") and bi + 1 < argv.len) {
+                bi += 1;
+                b_cow = try std.fmt.parseInt(u32, argv[bi], 10);
+            } else if ((std.mem.eql(u8, argv[bi], "--workers") or std.mem.eql(u8, argv[bi], "-j")) and bi + 1 < argv.len) {
+                bi += 1;
+                b_workers = try std.fmt.parseInt(usize, argv[bi], 10);
+            } else if (std.mem.eql(u8, argv[bi], "--json") and bi + 1 < argv.len) {
+                bi += 1;
+                b_json = argv[bi];
+            } else {
+                try stderr.interface.print("ra8_eil bench: unknown argument '{s}'\n", .{argv[bi]});
+                try stderr.interface.flush();
+                return 2;
+            }
+        }
+        const ep = b_elf orelse {
+            try stderr.interface.writeAll("ra8_eil bench: --elf <path> is required\n");
+            try stderr.interface.flush();
+            return 2;
+        };
+        const res = try eh.bench.run(gpa, arena, io, .{
+            .elf_path = ep,
+            .device = b_dev,
+            .instructions = b_insns,
+            .cow_iters = b_cow,
+            .workers = b_workers,
+            .worker_exe = argv[0],
+        });
+        const tbl = try eh.bench.formatBenchTable(arena, res);
+        try stdout.interface.writeAll(tbl);
+        try stdout.interface.flush();
+        if (b_json) |jp| {
+            const jdata = try eh.bench.formatBenchJson(arena, res);
+            try eh.reports.writeFileCreatingParents(io, jp, jdata);
+        }
+        return 0;
     }
 
     var arg_start: usize = 1;

@@ -501,3 +501,120 @@ test "reports formatFlakeSummaryJson and Markdown highlight unstable quarantine 
     try std.testing.expect(std.mem.indexOf(u8, md, "### Flakes & Instability Summary") != null);
     try std.testing.expect(std.mem.indexOf(u8, md, "flake_case") != null);
 }
+
+test "bench measures execution MIPS, CoW restore latency, and N-worker pool RSS" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+    const elf_bytes = try buildMinimalCortexMElf(arena, &.{ 0xBF00, 0xE7FE });
+    const elf_path = try std.fs.path.join(arena, &.{ base, "bench.elf" });
+    try eh.reports.writeFileCreatingParents(io, elf_path, elf_bytes);
+
+    const res = try eh.bench.run(alloc, arena, io, .{
+        .elf_path = elf_path,
+        .device = "ek-ra8d2",
+        .instructions = 2000,
+        .cow_iters = 5,
+        .workers = 2,
+        .worker_exe = build_paths.ra8_eil_bin,
+    });
+    try std.testing.expect(res.retired_instructions >= 2000);
+    try std.testing.expect(res.mips > 0.0);
+    try std.testing.expectEqual(@as(u32, 5), res.cow_iters);
+    try std.testing.expect(res.cow_max_us >= res.cow_min_us);
+    try std.testing.expectEqual(@as(usize, 2), res.pool_cases);
+    try std.testing.expect(res.pool_retired >= 4000);
+
+    const jtxt = try eh.bench.formatBenchJson(arena, res);
+    var parsed = try std.json.parseFromSlice(std.json.Value, alloc, jtxt, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(i64, 1), parsed.value.object.get("schema_version").?.integer);
+    try std.testing.expect(parsed.value.object.get("cow_restore").?.object.get("p95_us") != null);
+}
+
+fn buildMinimalCortexMElfAt(
+    alloc: std.mem.Allocator,
+    base_addr: u32,
+    sp_addr: u32,
+    code: []const u16,
+) ![]u8 {
+    const ehdr_size: usize = 52;
+    const phdr_size: usize = 32;
+    const seg_off: usize = 0x100;
+    const code_off: usize = 0x20;
+    const seg_len: usize = code_off + code.len * 2;
+    const total_len: usize = seg_off + seg_len;
+    const buf = try alloc.alloc(u8, total_len);
+    @memset(buf, 0);
+
+    @memcpy(buf[0..4], "\x7fELF");
+    buf[4] = 1;
+    buf[5] = 1;
+    buf[6] = 1;
+    std.mem.writeInt(u16, buf[16..18], 2, .little);
+    std.mem.writeInt(u16, buf[18..20], 40, .little);
+    std.mem.writeInt(u32, buf[20..24], 1, .little);
+    std.mem.writeInt(u32, buf[24..28], base_addr + @as(u32, code_off) + 1, .little);
+    std.mem.writeInt(u32, buf[28..32], ehdr_size, .little);
+    std.mem.writeInt(u16, buf[40..42], ehdr_size, .little);
+    std.mem.writeInt(u16, buf[42..44], phdr_size, .little);
+    std.mem.writeInt(u16, buf[44..46], 1, .little);
+
+    const p = buf[ehdr_size .. ehdr_size + phdr_size];
+    std.mem.writeInt(u32, p[0..4], 1, .little);
+    std.mem.writeInt(u32, p[4..8], seg_off, .little);
+    std.mem.writeInt(u32, p[8..12], base_addr, .little);
+    std.mem.writeInt(u32, p[12..16], base_addr, .little);
+    std.mem.writeInt(u32, p[16..20], @intCast(seg_len), .little);
+    std.mem.writeInt(u32, p[20..24], @intCast(seg_len), .little);
+    std.mem.writeInt(u32, p[24..28], 5, .little);
+    std.mem.writeInt(u32, p[28..32], 4, .little);
+
+    const seg = buf[seg_off..];
+    std.mem.writeInt(u32, seg[0..4], sp_addr, .little);
+    std.mem.writeInt(u32, seg[4..8], base_addr + @as(u32, code_off) + 1, .little);
+    for (code, 0..) |insn, i| {
+        std.mem.writeInt(u16, seg[code_off + i * 2 ..][0..2], insn, .little);
+    }
+    return buf;
+}
+
+test "in-process runner attaches and executes dual-core ra8p1 CPU0 + CPU1 ELFs cleanly" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+
+    const cpu0_elf = try buildMinimalCortexMElfAt(arena, 0x0200_0000, 0x2201_0000, &.{ 0xBF00, 0xE7FE });
+    const cpu1_elf = try buildMinimalCortexMElfAt(arena, 0x020C_0000, 0x2219_FC00, &.{ 0xBF00, 0xE7FE });
+    const cpu0_path = try std.fs.path.join(arena, &.{ base, "cpu0.elf" });
+    const cpu1_path = try std.fs.path.join(arena, &.{ base, "cpu1.elf" });
+    try eh.reports.writeFileCreatingParents(io, cpu0_path, cpu0_elf);
+    try eh.reports.writeFileCreatingParents(io, cpu1_path, cpu1_elf);
+
+    var bundles_written: u32 = 0;
+    const resp = try eh.runner.executeCase(arena, io, .{
+        .id = "ra8p1/dualcore_smoke",
+        .app = "dualcore_smoke",
+        .board = "ra8p1",
+        .device = "ra8p1",
+        .elf_path = cpu0_path,
+        .cpu1_elf_path = cpu1_path,
+        .mode = "alive",
+        .budgets = .{ .max_virtual_ms = 5, .max_instructions = 500 },
+    }, 0, .{ .bundles_written = &bundles_written });
+
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, resp.verdict);
+    try std.testing.expect(resp.retired_instructions >= 500);
+}
