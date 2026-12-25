@@ -115,6 +115,7 @@ extern var s_iic_b_state: [p.channel_count]State;
 
 /// `ra8_err_t ra8_i3c_i2c_abort(uint8_t)`.
 export fn ra8_i3c_i2c_abort(channel: u8) u16 {
+    if (channel >= p.channel_count) return common.k_ra8_err_invalid_arg;
     const block = p.regsFor(channel) orelse return common.k_ra8_err_invalid_arg;
     const bus = CBus{ .reg = @ptrFromInt(block.base) };
     abort.run(bus, block.reg(abort.off_bie), block.reg(abort.off_ntie), &s_iic_b_state[channel].bus_held);
@@ -123,6 +124,7 @@ export fn ra8_i3c_i2c_abort(channel: u8) u16 {
 
 /// `ra8_err_t ra8_i3c_i2c_attach_handler(uint8_t, ra8_i3c_i2c_complete_fn_t, void*)`.
 export fn ra8_i3c_i2c_attach_handler(channel: u8, cb: ?CompleteFn, ctx: ?*anyopaque) u16 {
+    if (channel >= p.channel_count) return common.k_ra8_err_invalid_arg;
     const block = p.regsFor(channel) orelse return common.k_ra8_err_invalid_arg;
     s_iic_b_state[channel].cb = cb;
     s_iic_b_state[channel].ctx = ctx;
@@ -137,6 +139,7 @@ export fn ra8_i3c_i2c_dispatch_eri(channel: u8) void {
     _ = ra8_i3c_i2c_get_errors(channel, &mask);
     _ = ra8_i3c_i2c_clear_errors(channel);
     const state = &s_iic_b_state[channel];
-    if (!irq.shouldDispatch(mask, state.cb != null)) return;
-    state.cb.?(state.ctx, mask);
+    const cb = state.cb orelse return;
+    if (!irq.shouldDispatch(mask, true)) return;
+    cb(state.ctx, mask);
 }

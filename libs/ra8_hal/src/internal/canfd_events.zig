@@ -46,7 +46,8 @@ const ev = @This();
 const Seen = struct { channel: u8 = 0xFF, mask: u32 = 0, calls: u32 = 0 };
 
 fn record(ctx: ?*anyopaque, channel: u8, mask: u32) callconv(.c) void {
-    const seen: *Seen = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const seen: *Seen = @ptrCast(@alignCast(raw));
     seen.* = .{ .channel = channel, .mask = mask, .calls = seen.calls + 1 };
 }
 
@@ -65,8 +66,11 @@ test "dispatch acks ERFL and passes the snapshot to the handler" {
     try std.testing.expectEqual(Seen{ .channel = 1, .mask = 0x80, .calls = 1 }, seen);
 }
 
-test "dispatch without a handler still acks" {
+test "dispatch without a handler or with null ctx still acks" {
     var c = ev.Chan{ .erfl = 0x3 };
     ev.dispatch(&c, 0, .{});
+    try std.testing.expectEqual(@as(u32, 0), c.erfl);
+    c.erfl = 0x5;
+    ev.dispatch(&c, 0, .{ .func = record, .ctx = null });
     try std.testing.expectEqual(@as(u32, 0), c.erfl);
 }

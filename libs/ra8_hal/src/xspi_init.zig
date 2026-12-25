@@ -37,6 +37,7 @@ const Regs = struct {
     base: usize,
 
     pub fn write(self: Regs, off: usize, v: u32) void {
+        if (self.base == 0) return;
         @as(*volatile u32, @ptrFromInt(self.base + off)).* = v;
     }
     pub fn spin(_: Regs) void {
@@ -68,7 +69,7 @@ const Hw = struct {
         return ra8_mstp_enable(id);
     }
     pub fn regs(_: Hw, instance: u8) Regs {
-        return .{ .base = ev.instanceBase(instance).? };
+        return .{ .base = ev.instanceBase(instance) orelse 0 };
     }
     pub fn info(_: Hw, msg: [*:0]const u8) void {
         common.ra8_log_emit_info(tag, msg);

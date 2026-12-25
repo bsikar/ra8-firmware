@@ -21,7 +21,8 @@ const test_sut = @This();
 const Seen = struct { calls: u32 = 0, channel: u8 = 0xFF };
 
 fn record(ctx: ?*anyopaque, channel: u8) callconv(.c) void {
-    const s: *Seen = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const s: *Seen = @ptrCast(@alignCast(raw));
     s.calls += 1;
     s.channel = channel;
 }
@@ -39,6 +40,7 @@ test "dispatch ignores an out-of-range channel" {
     try std.testing.expectEqual(@as(u32, 0), s.calls);
 }
 
-test "dispatch with no handler does nothing" {
+test "dispatch with no handler or null ctx does not trap" {
     test_sut.dispatch(null, null, 0);
+    test_sut.dispatch(record, null, 0);
 }

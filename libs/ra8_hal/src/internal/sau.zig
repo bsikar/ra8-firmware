@@ -122,8 +122,11 @@ pub const Block = struct {
     pub fn install(b: Block, cfg: *const Cfg) void {
         const implemented = b.sregionCount();
         b.regs().ctrl = 0;
+        const count = @min(cfg.region_count, implemented);
         var i: u8 = 0;
-        while (i < cfg.region_count) : (i += 1) b.writeRegion(i, &cfg.regions.?[i]);
+        if (cfg.regions) |regions| {
+            while (i < count) : (i += 1) b.writeRegion(i, &regions[i]);
+        }
         while (i < implemented) : (i += 1) b.clearRegion(i);
         const ctrl = if (cfg.all_ns) ctrl_enable | ctrl_allns else ctrl_enable;
         dsb();
@@ -239,4 +242,24 @@ test "enable and disable touch only CTRL.ENABLE; the boot map is the documented 
     try std.testing.expectEqual(@as(usize, 0x10000000), sau.boot_regions[3].base);
     try std.testing.expectEqual(sau.attr_nsc, sau.boot_regions[3].attr);
     try std.testing.expectEqual(@as(u32, 0x00080000), sau.boot_regions[0].size);
+}
+
+test "install handles null regions and clamps region_count to implemented count" {
+    var f = Fake{};
+    f.regs.type = 2;
+    const null_cfg = sau.Cfg{ .regions = null, .region_count = 2, .all_ns = false };
+    f.block().install(&null_cfg);
+    try std.testing.expectEqual(@as(u32, 1), f.regs.rnr);
+    try std.testing.expectEqual(@as(u32, 0), f.regs.rlar);
+    try std.testing.expectEqual(sau.ctrl_enable, f.regs.ctrl);
+
+    const many = [_]sau.Region{
+        region(0x22100000, 0x10000, sau.attr_ns),
+        region(0x22110000, 0x10000, sau.attr_ns),
+        region(0x22120000, 0x10000, sau.attr_ns),
+    };
+    const over_cfg = sau.Cfg{ .regions = &many, .region_count = 3, .all_ns = false };
+    f.block().install(&over_cfg);
+    try std.testing.expectEqual(@as(u32, 1), f.regs.rnr);
+    try std.testing.expectEqual(@as(u32, 0x22110000), f.regs.rbar);
 }

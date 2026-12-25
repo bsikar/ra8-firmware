@@ -107,9 +107,10 @@ pub const State = struct {
 
     pub fn send(s: *const State, ops: anytype, data: ?[*]const u8, len: u16) u16 {
         if (!s.initialized) return err.invalid_state;
-        if (data == null and len != 0) return err.null_ptr;
-        if (len == 0 or len > s.bulk_max_packet) return err.invalid_arg;
-        return ops.queueIn(s.speed, pipe_bulk_in, data.?, len);
+        if (len == 0) return err.invalid_arg;
+        const ptr = data orelse return err.null_ptr;
+        if (len > s.bulk_max_packet) return err.invalid_arg;
+        return ops.queueIn(s.speed, pipe_bulk_in, ptr, len);
     }
 
     pub fn recv(s: *const State, ops: anytype, buf: ?[*]u8, max_len: u16, got: ?*u16) u16 {
@@ -272,7 +273,9 @@ test "send bounds the length by the bulk packet size" {
     const s = ready(&fake, pvnd.speed_fs);
     const data: [65]u8 = @splat(0);
     try std.testing.expectEqual(codes.null_ptr, s.send(&fake, null, 1));
+    try std.testing.expectEqual(codes.null_ptr, s.send(&fake, null, 65));
     try std.testing.expectEqual(codes.invalid_arg, s.send(&fake, null, 0));
+    try std.testing.expectEqual(codes.invalid_arg, s.send(&fake, &data, 0));
     try std.testing.expectEqual(codes.invalid_arg, s.send(&fake, &data, 65));
     try std.testing.expectEqual(codes.ok, s.send(&fake, &data, 64));
     try std.testing.expectEqual(pvnd.pipe_bulk_in, fake.last_pipe);
@@ -298,7 +301,8 @@ test "recv checks pointers before state and reports the length" {
 }
 
 fn okHandler(ctx: ?*anyopaque, _: *const pvnd.Setup) callconv(.c) u16 {
-    const n: *u32 = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return codes.null_ptr;
+    const n: *u32 = @ptrCast(@alignCast(raw));
     n.* += 1;
     return 0;
 }
@@ -318,14 +322,15 @@ test "handle_setup filters the envelope and acks or stalls" {
     try std.testing.expectEqual(codes.not_supported, s.handleSetup(&fake, &setup));
     setup.bm_request_type = 0xC1;
     try std.testing.expectEqual(codes.ok, s.handleSetup(&fake, &setup));
-    try std.testing.expectEqual(false, fake.accept.?);
+    try std.testing.expectEqual(@as(?bool, false), fake.accept);
     var hits: u32 = 0;
     try std.testing.expectEqual(codes.ok, s.attachSetupHandler(okHandler, &hits));
     try std.testing.expectEqual(codes.ok, s.handleSetup(&fake, &setup));
-    try std.testing.expect(fake.accept.? and hits == 1);
+    try std.testing.expectEqual(@as(?bool, true), fake.accept);
+    try std.testing.expectEqual(@as(u32, 1), hits);
     try std.testing.expectEqual(codes.ok, s.attachSetupHandler(failHandler, null));
     _ = s.handleSetup(&fake, &setup);
-    try std.testing.expectEqual(false, fake.accept.?);
+    try std.testing.expectEqual(@as(?bool, false), fake.accept);
 }
 
 test "the vendor envelope set and the setup layout match the header" {

@@ -171,11 +171,13 @@ const Dev = struct {
     blocks: u32 = 64,
     reads: u32 = 0,
 
-    fn of(ctx: ?*anyopaque) *Dev {
-        return @ptrCast(@alignCast(ctx.?));
+    fn of(ctx: ?*anyopaque) ?*Dev {
+        const c = ctx orelse return null;
+        return @ptrCast(@alignCast(c));
     }
     fn read(ctx: ?*anyopaque, _: u32, n: u32, buf: [*]u8) callconv(.c) u16 {
-        of(ctx).reads += n;
+        const d = of(ctx) orelse return pmsc.err_invalid_arg;
+        d.reads += n;
         @memset(buf[0 .. n * 512], 0xA5);
         return 0;
     }
@@ -183,7 +185,8 @@ const Dev = struct {
         return 0;
     }
     fn capacity(ctx: ?*anyopaque, n: *u32, size: *u32) callconv(.c) u16 {
-        n.* = of(ctx).blocks;
+        const d = of(ctx) orelse return pmsc.err_invalid_arg;
+        n.* = d.blocks;
         size.* = 512;
         return 0;
     }

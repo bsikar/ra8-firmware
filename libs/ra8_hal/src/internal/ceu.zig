@@ -114,8 +114,8 @@ pub fn validateBuffers(b: *const Buffers) u16 {
     return ok;
 }
 
-fn ptrToU32(p: ?[*]u8) u32 {
-    return @truncate(@intFromPtr(p.?));
+fn ptrToU32(p: [*]u8) u32 {
+    return @truncate(@intFromPtr(p));
 }
 
 fn programAddresses(hw: anytype, b: *const Buffers, plane: usize) void {
@@ -130,7 +130,7 @@ fn programAddresses(hw: anytype, b: *const Buffers, plane: usize) void {
         .{ .ptr = b.c_bottom_2, .off = off_cdbcr2 },
     };
     for (pairs) |entry| {
-        if (entry.ptr != null) hw.write32(plane + entry.off, ptrToU32(entry.ptr));
+        if (entry.ptr) |ptr| hw.write32(plane + entry.off, ptrToU32(ptr));
     }
     if (b.bundle_size_bytes != 0) {
         hw.write32(plane + off_cbdsr, b.bundle_size_bytes & ~@as(u32, align_mask));
@@ -255,9 +255,11 @@ fn armCapture(hw: anytype, st: *const State, bufs: *const Buffers) u16 {
     if ((hw.read32(off_cstsr) & cstsr_cpton) != 0) return busy;
     if ((hw.read32(off_capsr) & capsr_cpkil) != 0) return busy;
     if (st.capture_format == ceu_regs.fmt_data_enable) {
-        if (st.image_area != 0 and bufs.y_top != null) {
-            const upper = ptrToU32(bufs.y_top) +% st.image_area -% 1;
-            hw.write32(off_cfwcr, cfwcr_fwe | (upper & cfwcr_fwv_mask));
+        if (st.image_area != 0) {
+            if (bufs.y_top) |y_top| {
+                const upper = ptrToU32(y_top) +% st.image_area -% 1;
+                hw.write32(off_cfwcr, cfwcr_fwe | (upper & cfwcr_fwv_mask));
+            }
         }
     } else {
         hw.write32(off_cfwcr, 0);
@@ -339,11 +341,12 @@ pub fn dmaPump(hw: anytype, channel: u8, src_opt: ?[*]const u8, dst_opt: ?[*]u8,
         hw.err("dst must not be nullptr");
         return null_ptr;
     };
-    if (bytes == 0 or (bytes & 3) != 0) return invalid_arg;
+    const words = bytes >> 2;
+    if (bytes == 0 or (bytes & 3) != 0 or words > 0xFFFF) return invalid_arg;
     const cfg = dma.Config{
         .src = @truncate(@intFromPtr(src)),
         .dst = @truncate(@intFromPtr(dst)),
-        .count = @truncate(bytes >> 2),
+        .count = @intCast(words),
         .width = dma.width_word,
         .src_inc = true,
         .dst_inc = true,
@@ -439,4 +442,20 @@ test "ceu init, status snapshot, capture arm, plane b mirror, dma buffer" {
     try std.testing.expectEqual(ceu.ok, ceu.planeBProgram(&hw, null));
     try std.testing.expectEqual(@as(u32, 0x1234_5678), hw.read32(ceu.plane_b_off + ceu.off_camor));
     try std.testing.expectEqual(ceu.ok, ceu.deinit(&hw, &st));
+}
+
+test "ceu dmaPump rejects count overflow above u16 words and data-enable arms firewall" {
+    var hw = FakeHw{};
+    var st = ceu.State{ .capture_format = ceu_regs.fmt_data_enable, .image_area = 256 };
+    var src_buf: [16]u8 align(16) = @splat(0);
+    var dst_buf: [16]u8 align(16) = @splat(0);
+
+    try std.testing.expectEqual(ceu.invalid_arg, ceu.dmaPump(&hw, 0, &src_buf, &dst_buf, 0));
+    try std.testing.expectEqual(ceu.invalid_arg, ceu.dmaPump(&hw, 0, &src_buf, &dst_buf, 6));
+    try std.testing.expectEqual(ceu.invalid_arg, ceu.dmaPump(&hw, 0, &src_buf, &dst_buf, 65536 * 4));
+    try std.testing.expectEqual(ceu.ok, ceu.dmaPump(&hw, 0, &src_buf, &dst_buf, 65535 * 4));
+
+    const bufs = ceu.Buffers{ .y_top = &dst_buf };
+    try std.testing.expectEqual(ceu.ok, ceu.captureStartEx(&hw, &st, &bufs));
+    try std.testing.expect((hw.read32(ceu.off_cfwcr) & ceu.cfwcr_fwe) != 0);
 }
