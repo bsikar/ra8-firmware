@@ -234,6 +234,7 @@ test "CLI --json emits valid structured report matching all languages" {
             det_f1: f64,
             ocr_cer: f64,
             nmt_chrf: f64,
+            nmt_bleu4: f64,
             furigana_dropped: u32,
             weight_bytes: u64,
         },
@@ -407,4 +408,53 @@ test "BLEU-4 scores exact match 100 and drops on mismatch" {
     const partial = try eval.metrics.computeBleu4(std.testing.allocator, "This is a demo.", "This is a test.");
     try expect(partial > 0.0 and partial < exact);
     try expectEqual(@as(f64, 0.0), try eval.metrics.computeBleu4(std.testing.allocator, "", "hello world"));
+}
+
+test "parseArgs validates --emu-part and --manifests" {
+    const act = eval.parseArgs(&.{
+        "--emu-bin",   "ra8_emulator",
+        "--emu-elf",   "app.elf",
+        "--emu-part",  "ra8p1",
+        "--manifests", "model_manifests.json",
+    });
+    switch (act) {
+        .run => |o| {
+            try expect(std.mem.eql(u8, o.emu_part.?, "ra8p1"));
+            try expect(std.mem.eql(u8, o.manifests_path.?, "model_manifests.json"));
+        },
+        else => return error.UnexpectedParseResult,
+    }
+    switch (eval.parseArgs(&.{ "--emu-part", "ra8p1" })) {
+        .usage_error => {},
+        else => return error.ExpectedUsageError,
+    }
+}
+
+test "bench parsers extract EMU_BENCH, ra8-report/1, and Vela manifests" {
+    const sample_log =
+        "console> EMU_BENCH_BEGIN\n" ++
+        "console> {\"schema\":1,\"cpuclk0_hz\":1000000000,\"chapter_cycles\":120000,\"tpak_load_cycles\":50000,\"tpak_exec_cycles\":1000000,\"arena_bytes\":890000,\"tpak_buf_bytes\":2097152,\"tpak_bytes\":190000,\"pages\":12,\"bubbles\":24,\"weight_bytes\":493948}\n" ++
+        "console> EMU_BENCH_END\n" ++
+        "{\"schema\":\"ra8-report/1\",\"run\":{\"part\":\"RA8P1\",\"elapsed_instructions\":134529675,\"elapsed_cycles\":378470178,\"bus_faults\":{\"raised\":0}},\"part\":{\"name\":\"RA8P1\",\"mram_bytes\":1048576,\"sram_bytes\":1703936},\"memory\":{\"external_regions\":[{\"name\":\"sdram\",\"read_high_water_bytes\":2994376,\"write_high_water_bytes\":2994376,\"bytes_read\":3942330,\"bytes_written\":5533241,\"stall_cycles\":{\"cpu\":234020178,\"ethos_u55\":0}}]},\"compute\":{\"vela\":{\"jobs\":1}}}\n";
+
+    const tt = (try eval.bench.extractBenchFromLog(std.testing.allocator, sample_log)).?;
+    try expectEqual(@as(u64, 1_000_000_000), tt.cpuclk0_hz);
+    try expectEqual(@as(u64, 1_000_000), tt.tpak_exec_cycles);
+    try expectEqual(@as(u32, 12), tt.pages);
+
+    const rr = (try eval.bench.parseRa8ReportFromLog(std.testing.allocator, sample_log)).?;
+    try std.testing.expectEqualStrings("RA8P1", rr.partName());
+    try expectEqual(@as(u64, 378_470_178), rr.elapsed_cycles);
+    try expectEqual(@as(u64, 1_703_936), rr.sram_bytes);
+    try expectEqual(@as(u64, 234_020_178), rr.sdram_cpu_stall_cycles);
+    try expectEqual(@as(u64, 1), rr.npu_vela_jobs);
+
+    const sample_manifest =
+        \\{"sram_budget_kib":1664.0,"models":{"det":{"npub_bytes":650352,"vela":{"total_sram_kib":1218.83,"cpu_operators":0}},"ja":{"npub_bytes":2140812,"vela":{"total_sram_kib":445.48,"cpu_operators":0}}}}
+    ;
+    const vm = try eval.bench.parseModelManifests(std.testing.allocator, sample_manifest);
+    try expectEqual(@as(u32, 2), vm.model_count);
+    try expectEqual(@as(u64, 2_791_164), vm.total_npub_ospi_bytes);
+    try expectApproxEqAbs(1218.83, vm.peak_sram_kib, 1e-3);
+    try expect(vm.all_npu_offload);
 }
