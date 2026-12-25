@@ -1,0 +1,14 @@
+.{
+    .name = .ra8_verify,
+    .version = "0.1.0",
+    .fingerprint = 0xc97cf242a3eb814e,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "src",
+        "tests",
+    },
+}
