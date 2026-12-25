@@ -1,0 +1,409 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit, CoW fan-out, forensic `.ra8bundle`, and OS-isolated supervisor tests
+//! for `tools/eil_harness` (`ra8_eil`, RFC 0002 Rev 2 §3 & §4).
+
+const std = @import("std");
+const eh = @import("eil_harness");
+const ra8 = @import("ra8");
+const fw_rpc = @import("fw_rpc");
+const ra8_target_model = @import("ra8_target_model");
+const build_paths = @import("build_paths");
+
+/// Build a tiny valid 32-bit ARM little-endian ELF32 image loaded at `0x0200_0000`
+/// (MRAM base) containing a Cortex-M vector table (SP = `0x2200_8000`, Reset = `0x0200_0021`)
+/// and the supplied Thumb-16 instruction sequence.
+fn buildMinimalCortexMElf(alloc: std.mem.Allocator, thumb_insns: []const u16) ![]u8 {
+    const ehdr_size: usize = 52;
+    const phdr_size: usize = 32;
+    const payload_off: usize = 0x100;
+    const load_addr: u32 = 0x0200_0000;
+    const code_off: usize = 0x20;
+    const payload_len: usize = code_off + thumb_insns.len * 2;
+    const total_len: usize = payload_off + payload_len;
+
+    const buf = try alloc.alloc(u8, total_len);
+    @memset(buf, 0);
+
+    // ELF32 header
+    @memcpy(buf[0..4], "\x7fELF");
+    buf[4] = 1; // ELFCLASS32
+    buf[5] = 1; // ELFDATA2LSB
+    buf[6] = 1; // EV_CURRENT
+    std.mem.writeInt(u16, buf[16..18], 2, .little); // ET_EXEC
+    std.mem.writeInt(u16, buf[18..20], 40, .little); // EM_ARM
+    std.mem.writeInt(u32, buf[20..24], 1, .little); // EV_CURRENT
+    std.mem.writeInt(u32, buf[24..28], load_addr + @as(u32, code_off) + 1, .little); // e_entry (Thumb)
+    std.mem.writeInt(u32, buf[28..32], ehdr_size, .little); // e_phoff
+    std.mem.writeInt(u32, buf[36..40], 0x0500_0000, .little); // EABI5
+    std.mem.writeInt(u16, buf[40..42], ehdr_size, .little); // e_ehsize
+    std.mem.writeInt(u16, buf[42..44], phdr_size, .little); // e_phentsize
+    std.mem.writeInt(u16, buf[44..46], 1, .little); // e_phnum
+
+    // Single PT_LOAD segment at 0x0200_0000
+    const p = buf[ehdr_size .. ehdr_size + phdr_size];
+    std.mem.writeInt(u32, p[0..4], 1, .little); // PT_LOAD
+    std.mem.writeInt(u32, p[4..8], payload_off, .little); // p_offset
+    std.mem.writeInt(u32, p[8..12], load_addr, .little); // p_vaddr
+    std.mem.writeInt(u32, p[12..16], load_addr, .little); // p_paddr
+    std.mem.writeInt(u32, p[16..20], @intCast(payload_len), .little); // p_filesz
+    std.mem.writeInt(u32, p[20..24], @intCast(payload_len), .little); // p_memsz
+    std.mem.writeInt(u32, p[24..28], 5, .little); // PF_R | PF_X
+    std.mem.writeInt(u32, p[28..32], 4, .little); // p_align
+
+    // Cortex-M vector table at load_addr
+    const vec = buf[payload_off .. payload_off + code_off];
+    std.mem.writeInt(u32, vec[0..4], 0x2200_8000, .little); // initial MSP
+    std.mem.writeInt(u32, vec[4..8], load_addr + @as(u32, code_off) + 1, .little); // Reset_Handler
+
+    for (thumb_insns, 0..) |ins, i| {
+        const at = payload_off + code_off + i * 2;
+        std.mem.writeInt(u16, buf[at..][0..2], ins, .little);
+    }
+    return buf;
+}
+
+test "comptime diamond pointer identity matches across leaves and ra8" {
+    comptime {
+        if (ra8_target_model != ra8.session.target_model.raw) @compileError("ra8_target_model skew");
+        if (fw_rpc != ra8.rpc.wire) @compileError("fw_rpc skew");
+    }
+    try std.testing.expectEqual(ra8_target_model.device.mem.mram_base, ra8.session.target_model.device.mem.mram_base);
+}
+
+test "fw_rpc framed IPC round-trip and oversize rejection" {
+    const alloc = std.testing.allocator;
+    var aw: std.Io.Writer.Allocating = .init(alloc);
+    defer aw.deinit();
+
+    try eh.ipc.writeFrameStruct(eh.ipc.ProgressMsg, &aw.writer, .progress, .{
+        .case_index = 7,
+        .retired_instructions = 123_456,
+        .virtual_ns = 9_876_543,
+    });
+    const resp_json = try eh.ipc.encodeResponseJson(alloc, .{
+        .case_index = 7,
+        .verdict = .pass,
+        .detail = "uart ok",
+        .duration_ms = 42,
+    });
+    defer alloc.free(resp_json);
+    try eh.ipc.writeFrameRaw(&aw.writer, .case_result, resp_json);
+    try eh.ipc.writeFrameRaw(&aw.writer, .shutdown, &.{});
+
+    var reader = std.Io.Reader.fixed(aw.written());
+
+    const f1 = (try eh.ipc.readFrame(alloc, &reader)).?;
+    defer f1.deinit(alloc);
+    try std.testing.expectEqual(eh.ipc.MsgKind.progress, f1.kind);
+    const prog = try eh.ipc.decodeProgress(f1.payload);
+    try std.testing.expectEqual(@as(u32, 7), prog.case_index);
+    try std.testing.expectEqual(@as(u64, 123_456), prog.retired_instructions);
+
+    const f2 = (try eh.ipc.readFrame(alloc, &reader)).?;
+    defer f2.deinit(alloc);
+    try std.testing.expectEqual(eh.ipc.MsgKind.case_result, f2.kind);
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const decoded = try eh.ipc.decodeResponseJson(arena_state.allocator(), f2.payload);
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, decoded.verdict);
+    try std.testing.expectEqualStrings("uart ok", decoded.detail);
+
+    const f3 = (try eh.ipc.readFrame(alloc, &reader)).?;
+    defer f3.deinit(alloc);
+    try std.testing.expectEqual(eh.ipc.MsgKind.shutdown, f3.kind);
+
+    try std.testing.expect((try eh.ipc.readFrame(alloc, &reader)) == null);
+
+    // Oversize header must be rejected before allocating body.
+    var bad_hdr: [fw_rpc.frame.Header.bytes]u8 = undefined;
+    (fw_rpc.frame.Header{ .length = @intCast(eh.ipc.max_frame_payload + 1), .kind = 1 }).write(&bad_hdr);
+    var bad_reader = std.Io.Reader.fixed(&bad_hdr);
+    try std.testing.expectError(error.Oversize, eh.ipc.readFrame(alloc, &bad_reader));
+}
+
+test "StderrRing retains trailing bytes across wraparound" {
+    const alloc = std.testing.allocator;
+    var ring: eh.os_limits.StderrRing = .{};
+    const chunk = "0123456789ABCDEF";
+    for (0..2048) |_| ring.append(chunk);
+    ring.append("PANIC_TAIL");
+    const out = try ring.sliceCopy(alloc);
+    defer alloc.free(out);
+    try std.testing.expectEqual(ring.buf.len, out.len);
+    try std.testing.expect(std.mem.endsWith(u8, out, "PANIC_TAIL"));
+}
+
+test "manifest_loader parses manifest.json and applies LPT ordering" {
+    const alloc = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const mjson =
+        \\{
+        \\  "schema_version": 1,
+        \\  "cases": [
+        \\    {
+        \\      "id": "examples/ek_ra8d2/hw_validated/hil/fast_app",
+        \\      "app": "fast_app",
+        \\      "board": "ek-ra8d2",
+        \\      "elf_rel": "zig-out/arm/fast_app.elf",
+        \\      "shared": { "lanes": ["ek-ra8d2"], "mode": "uart_scrape", "expect": "fast: PASS", "expect_negative": ["FAIL"], "hil_timeout_s": 30, "fixtures": { "usb_loop": true } },
+        \\      "eil": { "device": "ek-ra8d2", "budgets": { "max_virtual_ms": 2000, "max_instructions": 1000000 } }
+        \\    },
+        \\    {
+        \\      "id": "examples/ek_ra8d2/hw_validated/hil/heavy_app",
+        \\      "app": "heavy_app",
+        \\      "board": "ek-ra8d2",
+        \\      "elf_rel": "zig-out/arm/heavy_app.elf",
+        \\      "shared": { "lanes": ["ek-ra8d2"], "mode": "uart_scrape", "expect": "heavy: PASS", "expect_negative": [], "hil_timeout_s": 60, "fixtures": { "click_board": true } },
+        \\      "eil": { "device": "ek-ra8d2", "budgets": { "max_virtual_ms": 2000, "max_instructions": 5000000 } }
+        \\    }
+        \\  ]
+        \\}
+    ;
+
+    const cases = try eh.manifest_loader.parseManifestJson(arena, mjson, "/repo", null, null);
+    try std.testing.expectEqual(@as(usize, 2), cases.len);
+    eh.manifest_loader.applyLptOrder(arena, cases, "{\"fast_app\": 150, \"heavy_app\": 4200}");
+    // Heaviest app must be scheduled first (LPT).
+    try std.testing.expectEqualStrings("heavy_app", cases[0].app);
+    try std.testing.expectEqualStrings("fast_app", cases[1].app);
+}
+
+test "hardware_truth CountRule and evaluateRules catch faults and budget overruns" {
+    const alloc = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    try std.testing.expect((eh.manifest_loader.CountRule{ .op = "exact", .value = 0 }).matches(0));
+    try std.testing.expect(!(eh.manifest_loader.CountRule{ .op = "exact", .value = 0 }).matches(1));
+    try std.testing.expect((eh.manifest_loader.CountRule{ .op = "max", .value = 2 }).matches(2));
+    try std.testing.expect((eh.manifest_loader.CountRule{ .op = "min", .value = 1 }).matches(3));
+    try std.testing.expect((eh.manifest_loader.CountRule{ .op = "range", .min = 1, .max = 3 }).matches(2));
+
+    var snap: eh.hardware_truth.HardwareTruthSnapshot = .{};
+    try std.testing.expect((try eh.hardware_truth.evaluateRules(arena, .{}, .{}, snap)) == null);
+
+    snap.counters.mpu_violations = 1;
+    try std.testing.expect((try eh.hardware_truth.evaluateRules(arena, .{}, .{}, snap)) != null);
+
+    snap.counters.mpu_violations = 0;
+    snap.counters.bkpt_hits = 1;
+    try std.testing.expect((try eh.hardware_truth.evaluateRules(arena, .{}, .{}, snap)) != null);
+    try std.testing.expect((try eh.hardware_truth.evaluateRules(arena, .{ .allow_bkpt = true }, .{}, snap)) == null);
+
+    snap.counters.bkpt_hits = 0;
+    snap.metrics.msp_used_bytes = 2048;
+    try std.testing.expect((try eh.hardware_truth.evaluateRules(arena, .{}, .{ .max_msp_used_bytes = 1024 }, snap)) != null);
+}
+
+test "reports format valid eil-report.json, eil-junit.xml, timings, and markdown" {
+    const alloc = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const summary: eh.reports.SuiteSummary = .{
+        .total = 2,
+        .passed = 1,
+        .failed = 1,
+        .wall_ms = 250,
+        .worker_respawns = 1,
+        .cases = &.{
+            .{ .id = "a", .app = "blink", .board = "ek-ra8d2", .verdict = .pass, .duration_ms = 50, .retired_instructions = 1000 },
+            .{ .id = "b", .app = "bad_app", .board = "ra8p1", .verdict = .fail, .failure_class = "cpu_fault", .detail = "BKPT halt", .duration_ms = 120 },
+        },
+    };
+
+    const rjson = try eh.reports.formatReportJson(arena, summary);
+    const parsed = try std.json.parseFromSlice(std.json.Value, arena, rjson, .{});
+    try std.testing.expect(!parsed.value.object.get("ok").?.bool);
+    try std.testing.expectEqual(@as(i64, 2), parsed.value.object.get("counts").?.object.get("total").?.integer);
+
+    const junit = try eh.reports.formatJunitXml(arena, summary);
+    try std.testing.expect(std.mem.indexOf(u8, junit, "<testsuite name=\"ra8_eil\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, junit, "<failure type=\"FAIL\"") != null);
+
+    const md = try eh.reports.formatMarkdownSummary(arena, summary);
+    try std.testing.expect(std.mem.indexOf(u8, md, "| `blink` |") != null);
+
+    const tjson = try eh.reports.formatTimingsJson(arena, summary);
+    const tparsed = try std.json.parseFromSlice(std.json.Value, arena, tjson, .{});
+    try std.testing.expectEqual(@as(i64, 50), tparsed.value.object.get("blink").?.integer);
+}
+
+test "forensics PNG encoder generates valid display_final and display_diff PNGs" {
+    const alloc = std.testing.allocator;
+    const actual = [_]u32{ 0xFF10_2030, 0xFF40_5060, 0xFF70_8090, 0xFFA0_B0C0 };
+    const golden = [_]u32{ 0xFF10_2030, 0xFF40_5060, 0xFF00_0000, 0xFFA0_B0C0 };
+
+    const png = try eh.forensics.encodeFramePng(alloc, 2, 2, &actual);
+    defer alloc.free(png);
+    try std.testing.expect(std.mem.startsWith(u8, png, &ra8.render.png.signature));
+
+    const diff = try eh.forensics.encodeDiffPng(alloc, 2, 2, &actual, &golden);
+    defer alloc.free(diff);
+    try std.testing.expect(std.mem.startsWith(u8, diff, &ra8.render.png.signature));
+}
+
+test "in-process runner executes clean ELF and captures readable <=10MiB forensic .ra8bundle on intentional failure" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+
+    // 1. Clean Thumb-16 tight loop: `b .` (0xE7FE)
+    const clean_elf = try buildMinimalCortexMElf(arena, &.{ 0xBF00, 0xE7FE });
+    const clean_path = try std.fs.path.join(arena, &.{ base, "clean.elf" });
+    try eh.reports.writeFileCreatingParents(io, clean_path, clean_elf);
+
+    var bundles_written: u32 = 0;
+    const clean_resp = try eh.runner.executeCase(arena, io, .{
+        .id = "selftest/clean",
+        .app = "clean",
+        .board = "ek-ra8d2",
+        .device = "ek-ra8d2",
+        .elf_path = clean_path,
+        .mode = "alive",
+        .budgets = .{ .max_virtual_ms = 50, .max_instructions = 2000 },
+    }, 0, .{ .artifacts_dir = base, .bundles_written = &bundles_written });
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, clean_resp.verdict);
+    try std.testing.expect(clean_resp.retired_instructions >= 1000);
+    try std.testing.expectEqual(@as(u32, 0), bundles_written);
+
+    // 2. Intentional failing ELF: `nop; bkpt #0` (0xBF00, 0xBE00) -> triggers Pass 2 capsule!
+    const fail_elf = try buildMinimalCortexMElf(arena, &.{ 0xBF00, 0xBE00 });
+    const fail_path = try std.fs.path.join(arena, &.{ base, "bkpt_fail.elf" });
+    try eh.reports.writeFileCreatingParents(io, fail_path, fail_elf);
+
+    const fail_resp = try eh.runner.executeCase(arena, io, .{
+        .id = "selftest/bkpt_fail",
+        .app = "bkpt_fail",
+        .board = "ek-ra8d2",
+        .device = "ek-ra8d2",
+        .elf_path = fail_path,
+        .mode = "alive",
+        .budgets = .{ .max_virtual_ms = 50, .max_instructions = 2000 },
+    }, 1, .{ .artifacts_dir = base, .bundles_written = &bundles_written });
+    try std.testing.expectEqual(eh.ipc.Verdict.fail, fail_resp.verdict);
+    try std.testing.expectEqual(@as(u32, 1), bundles_written);
+    try std.testing.expect(fail_resp.bundle_path.len > 0);
+
+    // Verify exported `.ra8bundle` is <= 10 MiB and opens cleanly with `ra8.snapshot.bundle.reader`!
+    const bundle_bytes = try std.Io.Dir.cwd().readFileAlloc(io, fail_resp.bundle_path, arena, .limited(eh.forensics.max_bundle_bytes));
+    try std.testing.expect(bundle_bytes.len > 0 and bundle_bytes.len <= eh.forensics.max_bundle_bytes);
+    var br = std.Io.Reader.fixed(bundle_bytes);
+    var parsed_bundle = try ra8.snapshot.bundle.reader.Reader.init(arena, &br, .{});
+    defer parsed_bundle.deinit();
+    try std.testing.expectEqualStrings("ek-ra8d2", parsed_bundle.metadata.value.board);
+    try std.testing.expectEqualStrings("bkpt_fail.elf", parsed_bundle.metadata.value.elf0.name);
+
+    // Verify sibling `verdict.json` and `hardware_truth.json` exist and are valid JSON.
+    const fail_dir = std.fs.path.dirname(fail_resp.bundle_path).?;
+    const ht_bytes = try std.Io.Dir.cwd().readFileAlloc(io, try std.fs.path.join(arena, &.{ fail_dir, "hardware_truth.json" }), arena, .limited(1024 * 1024));
+    const ht_parsed = try std.json.parseFromSlice(std.json.Value, arena, ht_bytes, .{});
+    const stop_r = ht_parsed.value.object.get("crash").?.object.get("stop_reason").?.string;
+    try std.testing.expect(!std.mem.eql(u8, stop_r, "clean"));
+}
+
+test "GuestSnapshot CoW fault fan-out captures once and runs multiple scenarios cleanly" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+
+    const loop_elf = try buildMinimalCortexMElf(arena, &.{ 0xBF00, 0xE7FE });
+    const elf_path = try std.fs.path.join(arena, &.{ base, "cow_loop.elf" });
+    try eh.reports.writeFileCreatingParents(io, elf_path, loop_elf);
+
+    var bundles_written: u32 = 0;
+    const resp = try eh.runner.executeCase(arena, io, .{
+        .id = "selftest/cow_fanout",
+        .app = "cow_loop",
+        .board = "ek-ra8d2",
+        .device = "ek-ra8d2",
+        .elf_path = elf_path,
+        .mode = "alive",
+        .budgets = .{ .max_virtual_ms = 5, .max_instructions = 500 },
+        .fault_scenarios = &.{
+            .{
+                .name = "sd_power_cut_1",
+                .checkpoint = .{ .kind = "at_virtual_ms", .value_ms = 1 },
+                .actions = &.{.{ .at_offset_ms = 0, .op = "power_cut_sd", .bus = 0 }},
+                .expect = .{ .no_crash = true, .max_virtual_ms = 2 },
+            },
+            .{
+                .name = "sd_unplug_2",
+                .checkpoint = .{ .kind = "at_virtual_ms", .value_ms = 1 },
+                .actions = &.{.{ .at_offset_ms = 0, .op = "unplug", .target = "sd@spi:0" }},
+                .expect = .{ .no_crash = true, .max_virtual_ms = 2 },
+            },
+        },
+    }, 0, .{ .bundles_written = &bundles_written });
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, resp.verdict);
+    try std.testing.expectEqual(@as(u32, 2), resp.fault_scenarios_run);
+    try std.testing.expectEqual(@as(u32, 2), resp.fault_scenarios_passed);
+}
+
+test "supervisor isolates worker panic, SIGSEGV, OOM, and hang while sibling cases PASS and workers respawn" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const worker_path = build_paths.ra8_eil_bin;
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+
+    const clean_elf = try buildMinimalCortexMElf(arena, &.{ 0xBF00, 0xE7FE });
+    const clean_path = try std.fs.path.join(arena, &.{ base, "clean_pool.elf" });
+    try eh.reports.writeFileCreatingParents(io, clean_path, clean_elf);
+
+    const cases = [_]eh.manifest_loader.CaseSpec{
+        .{ .id = "iso/panic", .app = "panic_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "panic" },
+        .{ .id = "iso/pass1", .app = "pass_1", .elf_path = clean_path, .mode = "alive", .budgets = .{ .max_virtual_ms = 5, .max_instructions = 500 } },
+        .{ .id = "iso/segv", .app = "segv_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "segv" },
+        .{ .id = "iso/oom", .app = "oom_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "oom" },
+        .{ .id = "iso/hang", .app = "hang_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "hang" },
+        .{ .id = "iso/pass2", .app = "pass_2", .elf_path = clean_path, .mode = "alive", .budgets = .{ .max_virtual_ms = 5, .max_instructions = 500 } },
+    };
+
+    const summary = try eh.supervisor.runPool(alloc, arena, io, &cases, .{
+        .worker_exe = worker_path,
+        .workers = 2,
+        .mem_limit_bytes = 1024 * 1024 * 1024, // 1 GiB per-worker RLIMIT_AS
+        .case_timeout_ms = 2500,
+        .heartbeat_timeout_ms = 2500,
+    });
+
+    try std.testing.expectEqual(@as(usize, 6), summary.total);
+    try std.testing.expectEqual(@as(usize, 2), summary.passed);
+    try std.testing.expectEqual(@as(usize, 3), summary.crashes);
+    try std.testing.expectEqual(@as(usize, 1), summary.timeouts);
+    try std.testing.expect(summary.worker_respawns >= 4);
+
+    try std.testing.expectEqual(eh.ipc.Verdict.crash, summary.cases[0].verdict); // panic
+    try std.testing.expect(std.mem.indexOf(u8, summary.cases[0].detail, "panic") != null);
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, summary.cases[1].verdict); // pass_1
+    try std.testing.expectEqual(eh.ipc.Verdict.crash, summary.cases[2].verdict); // segv
+    try std.testing.expectEqual(eh.ipc.Verdict.crash, summary.cases[3].verdict); // oom
+    try std.testing.expectEqual(eh.ipc.Verdict.timeout, summary.cases[4].verdict); // hang
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, summary.cases[5].verdict); // pass_2
+}

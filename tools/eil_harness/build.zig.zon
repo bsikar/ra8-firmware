@@ -1,0 +1,27 @@
+.{
+    .name = .eil_harness,
+    .version = "0.1.0",
+    .fingerprint = 0xf1bfd96c2a2ffd30,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_rpc = .{
+            .url = "https://github.com/bsikar/fw-rpc/archive/refs/tags/v0.1.0.tar.gz",
+            .hash = "fw_rpc-0.1.0-FrPYnWJGAwCxcIV_jWIIMR6riwqD4pinU8uxdxjekNox",
+        },
+        .ra8_target_model = .{
+            .url = "https://github.com/bsikar/ra8-target-model/archive/refs/tags/v0.1.0.tar.gz",
+            .hash = "ra8_target_model-0.1.0-Pd-ljctFAABgjgygeIw518k8iNelW8WZ0wZASc28LElN",
+        },
+        .ra8_emulator = .{
+            .url = "https://github.com/bsikar/ra8-emulator/archive/97debaaa2c870d5b2f9353bd8829c0e2357fdc22.tar.gz",
+            .hash = "ra8_emulator-0.0.0-6kUoU4KsZQGpZz22dg1Tg3rXsrP5CnbUUcHZumfHI2nT",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "src",
+        "tests",
+    },
+}
