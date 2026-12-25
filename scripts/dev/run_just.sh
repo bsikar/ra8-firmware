@@ -71,10 +71,14 @@ if [[ "$-" == *p* ]]; then
 
   resolve_override() {
     local requested="$1" candidate
+    if [[ "$requested" == -* || "$requested" == *$'\n'* || "$requested" == *$'\r'* ]]; then
+      die "RA8_JUST contains an invalid executable specifier"
+      return
+    fi
     if [[ "$requested" == */* ]]; then
       candidate="$requested"
     else
-      candidate="$(command -v "$requested" 2>/dev/null || true)"
+      candidate="$(command -v -- "$requested" 2>/dev/null || true)"
     fi
     if [[ -z "$candidate" || ! -x "$candidate" ]]; then
       die "RA8_JUST does not name an executable: $requested"
@@ -231,7 +235,7 @@ FAKE_NPROC
 
   cmd_selftest() {
     local scratch override path_bin fallback selected capture real_just
-    scratch="$(mktemp -d "${TMPDIR:-/tmp}/ra8-run-just.XXXXXXXX")"
+    scratch="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/ra8-run-just.XXXXXXXX")"
     trap 'rm -rf "$scratch"' RETURN
     real_just="$(resolve_just)"
     mkdir -p "$scratch/path" "$scratch/home/.local/bin" "$scratch/empty"
@@ -251,6 +255,9 @@ FAKE_NPROC
 
     if (RA8_JUST="$scratch/missing" PATH="$scratch/empty" HOME='' resolve_just) >/dev/null 2>&1; then
       die "selftest: an invalid explicit override did not fail closed"
+    fi
+    if (RA8_JUST="-v" PATH="$scratch/empty" HOME='' resolve_just) >/dev/null 2>&1; then
+      die "selftest: a dash-prefixed RA8_JUST override did not fail closed"
     fi
     if (RA8_JUST='' PATH="$scratch/empty" HOME='' resolve_just) >/dev/null 2>&1; then
       die "selftest: a missing Just executable did not fail closed"

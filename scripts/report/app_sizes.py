@@ -30,6 +30,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -136,16 +137,17 @@ def run_selftest() -> int:
     """Prove discovery, CRLF sysv parsing, symlink containment, and prerequisites."""
     failures: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp).chmod(0o700)
         root = Path(tmp) / "examples" / "ek_ra8d2"
         expected = (
-            root / "hw_pending" / "alpha" / "build" / "alpha.elf",
-            root / "hw_validated" / "hil" / "beta" / "build" / "beta.elf",
+            root / "alpha" / "build" / "alpha.elf",
+            root / "beta" / "build" / "beta.elf",
         )
         for elf in expected:
             elf.parent.mkdir(parents=True, exist_ok=True)
             elf.touch()
 
-        unrelated = root / "hw_validated" / "hil" / "beta" / "build" / "helper.elf"
+        unrelated = root / "beta" / "build" / "helper.elf"
         unrelated.touch()
         shallow = root / "build" / "ek_ra8d2.elf"
         shallow.parent.mkdir(parents=True, exist_ok=True)
@@ -168,7 +170,7 @@ def run_selftest() -> int:
         # Symlinked ELF pointing outside apps_dir must be excluded.
         outside_elf = Path(tmp) / "outside.elf"
         outside_elf.touch()
-        sym_build = root / "hw_pending" / "escaped" / "build"
+        sym_build = root / "escaped" / "build"
         sym_build.mkdir(parents=True, exist_ok=True)
         (sym_build / "escaped.elf").symlink_to(outside_elf)
         if collect_elfs(root) != want:
@@ -188,6 +190,19 @@ def run_selftest() -> int:
         if (parsed.text, parsed.data, parsed.bss, parsed.total) != (1000, 64, 256, 1320):
             failures.append(f"CRLF sysv parse mismatch: {parsed}")
 
+        # Atomic report writer must refuse a symlink destination.
+        sym_out = Path(tmp) / "report_link.md"
+        sym_out.symlink_to(Path(tmp) / "outside_target.md")
+        try:
+            write_report(sym_out, "# test\n")
+            failures.append("write_report accepted a symlink destination")
+        except OSError:
+            pass
+        reg_out = Path(tmp) / "reports" / "APP_SIZES.md"
+        write_report(reg_out, "# ok\n")
+        if reg_out.read_text(encoding="ascii") != "# ok\n":
+            failures.append("write_report content mismatch")
+
     if failures:
         print("app_sizes.py --selftest: FAILED", file=sys.stderr)
         for msg in failures:
@@ -199,6 +214,25 @@ def run_selftest() -> int:
 
 _MIN_SYSV_PARTS = 2  # arm-none-eabi-size sysv output has at least "name size" columns
 _BYTES_PER_KIB = 1024  # binary kilobyte
+_SIZE_TIMEOUT_S = 30
+
+
+def write_report(dest: Path, content: str) -> None:
+    """Atomically write ``content`` to ``dest``, refusing symlink destinations."""
+    if dest.is_symlink():
+        msg = f"refusing to write through symlink: {dest}"
+        raise OSError(msg)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".app_sizes.", dir=dest.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        tmp_path.chmod(0o600)
+        with os.fdopen(fd, "w", encoding="ascii", newline="\n") as fh:
+            fh.write(content)
+        tmp_path.replace(dest)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def run_size(size_tool: str, elf: Path) -> AppSizes:
@@ -209,10 +243,11 @@ def run_size(size_tool: str, elf: Path) -> AppSizes:
     what allows the buckets to be assigned by name rather than by position.
     """
     result = subprocess.run(  # noqa: S603  # trusted: size_tool comes from shutil.which
-        [size_tool, "--format=sysv", str(elf)],
+        [size_tool, "--format=sysv", "--", str(elf)],
         check=True,
         capture_output=True,
         text=True,
+        timeout=_SIZE_TIMEOUT_S,
     )
     return parse_sysv_sizes(elf, result.stdout)
 
@@ -358,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
     for elf in elfs:
         try:
             rows.append(run_size(size_tool, elf))
-        except subprocess.CalledProcessError as exc:
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
             print(f"ERROR: {SIZE_TOOL} failed for {elf}: {exc}", file=sys.stderr)
             return 1
 
@@ -366,8 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     print(rendered)
 
     if args.write:
-        DEFAULT_OUT.parent.mkdir(parents=True, exist_ok=True)
-        DEFAULT_OUT.write_text(rendered, encoding="ascii")
+        write_report(DEFAULT_OUT, rendered)
         print(f"wrote {DEFAULT_OUT.relative_to(REPO_ROOT)}", file=sys.stderr)
     return 0
 

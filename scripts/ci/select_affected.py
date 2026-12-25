@@ -334,26 +334,74 @@ def plan_affected(graph: RepoGraph, changed_files: list[str]) -> dict[str, objec
     }
 
 
+_GIT_TIMEOUT_S = 30
+_GIT_REF_RE = re.compile(r"^[A-Za-z0-9._/^~@{}]+$")
+
+
+def _validate_git_ref(ref: str, label: str) -> str:
+    """Reject empty, dash-prefixed, or metacharacter git refs to prevent option injection."""
+    if not ref or ref.startswith("-") or not _GIT_REF_RE.fullmatch(ref):
+        msg = f"invalid git {label} ref: {ref!r}"
+        raise ValueError(msg)
+    return ref
+
+
 def _git_changed_files(repo_root: Path, base: str, head: str) -> list[str]:
     """Return changed repo-relative paths between ``base`` and ``head``."""
+    base_ref = _validate_git_ref(base, "base")
+    head_ref = _validate_git_ref(head, "head")
     git_bin = shutil.which("git")
     if git_bin is None:
         msg = "git executable not found on PATH"
         raise RuntimeError(msg)
     mb = subprocess.run(  # noqa: S603
-        [git_bin, "-C", str(repo_root), "merge-base", base, head],
+        [git_bin, "-C", str(repo_root), "merge-base", "--", base_ref, head_ref],
         capture_output=True,
         text=True,
         check=False,
+        timeout=_GIT_TIMEOUT_S,
     )
-    diff_base = mb.stdout.strip() if mb.returncode == 0 and mb.stdout.strip() else base
+    diff_base = mb.stdout.strip() if mb.returncode == 0 and mb.stdout.strip() else base_ref
     diff = subprocess.run(  # noqa: S603
-        [git_bin, "-C", str(repo_root), "diff", "--name-only", diff_base, head],
+        [git_bin, "-C", str(repo_root), "diff", "--name-only", diff_base, head_ref, "--"],
         capture_output=True,
         text=True,
         check=True,
+        timeout=_GIT_TIMEOUT_S,
     )
     return [line.strip() for line in diff.stdout.splitlines() if line.strip()]
+
+
+def _run_selftest() -> int:
+    """Verify ref-injection guards and skip/full plan invariants offline."""
+    for bad in ("", "-x", "--upload-pack=sh", "main;id", "main\nHEAD"):
+        try:
+            _validate_git_ref(bad, "base")
+        except ValueError:
+            continue
+        print(f"select_affected.py --selftest: accepted bad ref {bad!r}", file=sys.stderr)
+        return 1
+    _validate_git_ref("origin/dev", "base")
+    _validate_git_ref("HEAD~1", "head")
+    empty_graph = RepoGraph(
+        repo_root=Path(),
+        modules={},
+        module_rdeps={},
+        examples_by_dir={},
+        examples_by_name={},
+        smoke_apps={},
+        test_targets={},
+        source_to_tests={},
+        module_to_tests={},
+    )
+    if plan_affected(empty_graph, ["docs/README.md"])["mode"] != "skip":
+        print("select_affected.py --selftest: docs-only did not skip", file=sys.stderr)
+        return 1
+    if plan_affected(empty_graph, ["build.zig"])["mode"] != "full":
+        print("select_affected.py --selftest: build.zig did not trigger full", file=sys.stderr)
+        return 1
+    print("select_affected.py --selftest: PASS (ref-injection guard, skip/full invariants)")
+    return 0
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -375,12 +423,19 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Override repository root directory.",
     )
+    parser.add_argument(
+        "--selftest",
+        action="store_true",
+        help="Verify ref-injection guards and planner invariants offline.",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run affected-target selection and print JSON to stdout."""
     args = _parse_args(argv)
+    if args.selftest:
+        return _run_selftest()
     repo_root = (
         args.repo_root.resolve()
         if args.repo_root is not None

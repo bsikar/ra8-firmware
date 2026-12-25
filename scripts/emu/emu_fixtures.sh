@@ -31,22 +31,23 @@
 # shellcheck disable=SC2154 # ROOT is owned by each sourcing entry point.
 emu_build_import_reader_card() { # <output.img> -> 0 on success
   local output="${1:?output image path required}"
-  local fixture="$ROOT/examples/ek_ra8d2/hw_validated/hil/import_reader/fixtures/book_src"
+  local fixture="$ROOT/examples/ek_ra8d2/import_reader/fixtures/book_src"
   local mk="$ROOT/tools/mkfontimg"
   local epub
 
+  if [[ "$output" == -* || "$output" == *$'\n'* || "$output" == *$'\r'* ]]; then
+    return 2
+  fi
   [ -d "$fixture" ] || return 1
   (cd "$mk" && zig build --prefix build) >/dev/null 2>&1 || return 1
-  epub="$(mktemp -t ra8_emulator_book.XXXXXX.epub)"
+  epub="$(umask 077 && mktemp -t ra8_emulator_book.XXXXXX.epub)"
+  trap 'rm -f -- "$epub"' RETURN
   if ! "${ROOT}/scripts/emu/ra8_emu_hil.sh" epub-pack --input-dir "$fixture" --output "$epub" >/dev/null 2>&1; then
-    rm -f "$epub"
     return 1
   fi
   if ! "$mk/build/bin/mkfontimg" "$epub" "$output" BOOK.EPB >/dev/null 2>&1; then
-    rm -f "$epub"
     return 1
   fi
-  rm -f "$epub"
 }
 
 # Extra ra8_emulator arguments for one app.

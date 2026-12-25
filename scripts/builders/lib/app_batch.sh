@@ -49,11 +49,11 @@ fw_app_batch_resolve() {
   local helper="$1" selector canonical previous=""
   local -a resolved=() sorted=()
   for selector in "${RA8_APP_BATCH_ITEMS[@]}"; do
-    [[ -n "$selector" ]] || {
-      echo "app-batch: empty app selector" >&2
+    [[ -n "$selector" && "$selector" != -* ]] || {
+      echo "app-batch: invalid app selector '$selector'" >&2
       return 2
     }
-    canonical="$(python3 "$helper" id "$selector")" || return 2
+    canonical="$(python3 -B -E -s "$helper" id "$selector")" || return 2
     resolved+=("$canonical")
   done
   if ((${#resolved[@]} == 0)); then
@@ -167,7 +167,8 @@ _ra8_app_batch_selftest_dispatch() {
   # deadlocks/fails if the pool becomes serial and deliberately fires when the
   # same fixture is widened to three, proving both sides of the bound.
   if fw_app_batch_parallel_available; then
-    probe_dir="$(mktemp -d)"
+    probe_dir="$(umask 077 && mktemp -d)"
+    trap 'rm -rf -- "$probe_dir"' RETURN
     # shellcheck disable=SC2016  # this program is interpreted by the worker shell
     worker='item="$2"; dir="$1"; if [[ "$item" == gamma ]]; then
       [[ -e "$dir/done.alpha" || -e "$dir/done.beta" ]]
@@ -190,7 +191,8 @@ _ra8_app_batch_selftest_dispatch() {
       echo "app-batch selftest: widened-pool must-fire fixture did not fire" >&2
       failed=1
     fi
-    rm -rf "$probe_dir"
+    rm -rf -- "$probe_dir"
+    trap - RETURN
   fi
 
   return "$failed"

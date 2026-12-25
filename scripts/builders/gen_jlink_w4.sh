@@ -28,10 +28,34 @@ ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 TOOL_DIR="${ROOT}/tools/gen_jlink_w4"
 BINARY="${TOOL_DIR}/build/bin/gen_jlink_w4"
 
+if [ "${1:-}" = "--selftest" ] && [ $# -eq 1 ]; then
+  tmp_bin="$(umask 077 && mktemp -d)"
+  trap 'rm -rf -- "$tmp_bin"' EXIT INT TERM
+  if PATH="$tmp_bin" HOME="$tmp_bin" ZIG="" RA8_GEN_JLINK_FORCE_BUILD=1 /bin/bash "$0" >/dev/null 2>&1; then
+    echo "gen_jlink_w4.sh --selftest: missing zig did not fail closed" >&2
+    exit 1
+  else
+    rc=$?
+    if [ "$rc" -ne 2 ]; then
+      echo "gen_jlink_w4.sh --selftest: missing zig exited $rc, want 2" >&2
+      exit 1
+    fi
+  fi
+  if ZIG="$tmp_bin/nonexistent-zig" RA8_GEN_JLINK_FORCE_BUILD=1 /bin/bash "$0" >/dev/null 2>&1; then
+    echo "gen_jlink_w4.sh --selftest: non-executable ZIG override was accepted" >&2
+    exit 1
+  fi
+  echo "gen_jlink_w4.sh --selftest: PASS (missing zig exit 2, non-executable ZIG refusal)"
+  exit 0
+fi
+
 # A missing zig is FATAL rather than a silent fallback: a generator that cannot
 # run must never look like one that emitted an empty script, which J-Link would
 # accept as a no-op flash.
 needs_build=0
+if [ "${RA8_GEN_JLINK_FORCE_BUILD:-0}" = "1" ]; then
+  needs_build=1
+fi
 if [ ! -x "${BINARY}" ]; then
   needs_build=1
 elif [ -n "$(find "${TOOL_DIR}/src" "${TOOL_DIR}/build.zig" -newer "${BINARY}" -print -quit 2>/dev/null)" ]; then
@@ -47,8 +71,8 @@ if [ "${needs_build}" -eq 1 ]; then
       ZIG="${HOME}/.local/zig/zig"
     fi
   fi
-  if [ -z "${ZIG}" ]; then
-    echo "gen_jlink_w4.sh: FATAL -- zig not found. Set ZIG, or put zig on PATH." >&2
+  if [ -z "${ZIG}" ] || [ ! -x "${ZIG}" ]; then
+    echo "gen_jlink_w4.sh: FATAL -- zig not found or not executable (${ZIG:-unset}). Set ZIG, or put zig on PATH." >&2
     exit 2
   fi
   "${ZIG}" build \

@@ -58,13 +58,48 @@ SHELF_BOOKS=(
   "Journey to the Center of the Earth - Jules Verne|Journey to the Center of the Earth|Jules Verne"
 )
 
+validate_max_edge() {
+  case "${1:-}" in
+    '' | *[!0-9]* | 0*)
+      echo "build_books: RA8_BOOK_MAX_EDGE must be a positive integer (got '${1:-}')" >&2
+      return 2
+      ;;
+  esac
+}
+
+run_selftest() {
+  local tmp_src tmp_out
+  if validate_max_edge "0" 2>/dev/null || validate_max_edge "-10" 2>/dev/null || validate_max_edge "abc" 2>/dev/null; then
+    echo "build_books selftest: invalid MAX_EDGE was accepted" >&2
+    return 1
+  fi
+  validate_max_edge "1024" || return 1
+  tmp_src="$(umask 077 && mktemp -d)"
+  tmp_out="$(umask 077 && mktemp -d)"
+  trap 'rm -rf -- "$tmp_src" "$tmp_out"' RETURN
+  if RA8_EPUB_SRC_DIR="$tmp_src" RA8_BOOK_OUT_DIR="$tmp_out" bash "$0" --unknown-flag >/dev/null 2>&1; then
+    echo "build_books selftest: unknown argument was accepted" >&2
+    return 1
+  fi
+  if RA8_EPUB_SRC_DIR="$tmp_src" RA8_BOOK_OUT_DIR="$tmp_out" bash "$0" --shelf-only >/dev/null 2>&1; then
+    echo "build_books selftest: missing epub source was accepted" >&2
+    return 1
+  fi
+  echo "books.sh --selftest: PASS (MAX_EDGE, unknown arg, missing source)"
+}
+
 SHELF_ONLY=0
-if [ "${1:-}" = "--shelf-only" ]; then
+if [ "${1:-}" = "--selftest" ] && [ $# -eq 1 ]; then
+  run_selftest
+  exit 0
+elif [ "${1:-}" = "--shelf-only" ] && [ $# -eq 1 ]; then
   SHELF_ONLY=1
 elif [ $# -gt 0 ]; then
-  echo "build_books: unknown argument '$1' (only --shelf-only is accepted)" >&2
+  echo "build_books: unknown argument '$1' (only --shelf-only or --selftest is accepted)" >&2
   exit 2
 fi
+
+validate_max_edge "$MAX_EDGE"
 
 # Compile one book's epub to its .rabook (basename shared between the two).
 compile_book() {
@@ -74,7 +109,7 @@ compile_book() {
     echo "             (run 'git lfs pull' to fetch the epub sources)" >&2
     exit 1
   fi
-  python3 "$COMPILER" "$SRC_DIR/$base.epub" "$OUT_DIR/$base.rabook" --max-edge "$MAX_EDGE"
+  python3 -B -E -s "$COMPILER" "$SRC_DIR/$base.epub" "$OUT_DIR/$base.rabook" --max-edge "$MAX_EDGE"
 }
 
 mkdir -p "$OUT_DIR"
@@ -95,7 +130,7 @@ else
   fi
   for epub in "$SRC_DIR"/*.epub; do
     base="$(basename "$epub" .epub)"
-    python3 "$COMPILER" "$epub" "$OUT_DIR/$base.rabook" --max-edge "$MAX_EDGE"
+    python3 -B -E -s "$COMPILER" "$epub" "$OUT_DIR/$base.rabook" --max-edge "$MAX_EDGE"
     count=$((count + 1))
   done
 fi
@@ -110,7 +145,7 @@ for spec in "${SHELF_BOOKS[@]}"; do
   meta="${spec#*|}"
   shelf_args+=("$OUT_DIR/$base.rabook|$meta")
 done
-python3 "$ROOT/tools/epub_compile/src/bake_library.py" "$SHELF_ZIG" "${shelf_args[@]}"
+python3 -B -E -s "$ROOT/tools/epub_compile/src/bake_library.py" "$SHELF_ZIG" "${shelf_args[@]}"
 if command -v zig >/dev/null 2>&1; then
   zig fmt "$SHELF_ZIG"
 fi

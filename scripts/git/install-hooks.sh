@@ -241,6 +241,32 @@ if [[ "$-" == *p* ]]; then
     exit "$status"
   }
 
+  if [[ "$#" -eq 1 && "$1" == "--selftest" ]]; then
+    self_script="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
+    tmp_repo="$(umask 077 && mktemp -d)"
+    trap 'rm -rf -- "$tmp_repo"' EXIT INT TERM
+    "$TRUSTED_GIT" init -q "$tmp_repo"
+    "$TRUSTED_GIT" -C "$tmp_repo" config user.email "selftest@example.invalid"
+    "$TRUSTED_GIT" -C "$tmp_repo" config user.name "Selftest"
+    mkdir -p "$tmp_repo/scripts/git"
+    printf '#!/bin/bash -p\n# %s\nexit 0\n' "$MARKER" >"$tmp_repo/scripts/git/hook-launcher"
+    chmod 755 "$tmp_repo/scripts/git/hook-launcher"
+    "$TRUSTED_GIT" -C "$tmp_repo" add scripts/git/hook-launcher
+    "$TRUSTED_GIT" -C "$tmp_repo" commit -q -m "seed launcher"
+    (cd "$tmp_repo" && /bin/bash -p "$self_script") >/dev/null
+    installed_path="$("$TRUSTED_GIT" -C "$tmp_repo" config --local --get core.hooksPath)"
+    [[ -d "$installed_path" && -f "$installed_path/commit-msg" ]] || die "selftest: hooks not installed"
+    "$TRUSTED_GIT" -C "$tmp_repo" config --local core.hooksPath "/tmp/unmanaged-hooks"
+    if (cd "$tmp_repo" && /bin/bash -p "$self_script") >/dev/null 2>&1; then
+      die "selftest: unmanaged core.hooksPath was overwritten"
+    fi
+    if (cd "$tmp_repo" && /bin/bash -p "$self_script" --unexpected) >/dev/null 2>&1; then
+      die "selftest: unexpected argument was accepted"
+    fi
+    echo "install-hooks.sh --selftest: PASS (install, unmanaged hooksPath refusal, arg guard)"
+    exit 0
+  fi
+
   # Release tarballs and vendored copies have no Git metadata.
   [[ "$#" -eq 0 ]] || die "this installer accepts no arguments"
   root="$("$TRUSTED_GIT" rev-parse --show-toplevel 2>/dev/null)" || exit 0
@@ -283,7 +309,7 @@ if [[ "$-" == *p* ]]; then
     done
     original_managed=1
     backup="$common/ra8-hooks.backup.$$.$RANDOM"
-    [[ ! -e "$backup" ]] || die "backup collision: $backup"
+    [[ ! -e "$backup" && ! -L "$backup" ]] || die "backup collision: $backup"
   fi
 
   head="$("$TRUSTED_GIT" -C "$root" rev-parse --verify HEAD)" || die "repository has no committed HEAD"
@@ -291,13 +317,13 @@ if [[ "$-" == *p* ]]; then
   IFS=$' \t' read -r mode type blob _path <<<"$entry"
   [[ "$mode" == "100755" && "$type" == "blob" && -n "$blob" ]] ||
     die "HEAD does not own an executable scripts/git/hook-launcher"
-  scratch="$(mktemp "$common/ra8-hook-launcher.XXXXXXXX")"
+  scratch="$(umask 077 && mktemp "$common/ra8-hook-launcher.XXXXXXXX")"
   "$TRUSTED_GIT" -C "$root" cat-file blob "$blob" >"$scratch"
   actual="$("$TRUSTED_GIT" -C "$root" hash-object --no-filters "$scratch")"
   [[ "$actual" == "$blob" ]] || die "materialized launcher differs from its HEAD blob"
   grep -q "^# $MARKER$" "$scratch" || die "committed launcher lacks its ownership marker"
   chmod 500 "$scratch"
-  staging="$(mktemp -d "$common/ra8-hooks.stage.XXXXXXXX")"
+  staging="$(umask 077 && mktemp -d "$common/ra8-hooks.stage.XXXXXXXX")"
   chmod 700 "$staging"
   for name in $HOOK_NAMES; do
     cp "$scratch" "$staging/$name"

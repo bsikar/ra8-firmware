@@ -63,7 +63,37 @@ if [[ "$-" == *p* ]]; then
   set -euo pipefail
 
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+  validate_baud() {
+    local rate="$1"
+    if [[ ! "$rate" =~ ^[1-9][0-9]*$ ]]; then
+      echo "monitor.sh: invalid baud rate '$rate' (expected positive integer)" >&2
+      return 2
+    fi
+  }
+
+  if [[ "${1:-}" == "--selftest" ]]; then
+    if [[ $# -ne 1 ]]; then
+      echo "monitor.sh: --selftest takes no extra arguments" >&2
+      exit 2
+    fi
+    validate_baud "115200"
+    for bad in "" "0" "-b" "abc" "115200;id" "115200 9600"; do
+      if validate_baud "$bad" 2>/dev/null; then
+        echo "monitor.sh --selftest: accepted invalid baud '$bad'" >&2
+        exit 1
+      fi
+    done
+    echo "monitor.sh --selftest: PASS (baud validation)"
+    exit 0
+  fi
+
+  if [[ $# -gt 1 ]]; then
+    echo "monitor.sh: usage: monitor.sh [BAUD|--selftest]" >&2
+    exit 2
+  fi
   BAUD="${1:-115200}"
+  validate_baud "$BAUD" || exit $?
 
   GREEN='\033[0;32m'
   CYAN='\033[0;36m'
@@ -87,13 +117,13 @@ if [[ "$-" == *p* ]]; then
   elif command -v minicom &>/dev/null; then
     echo -e "${CYAN}Disconnect shortcut: Ctrl+A followed by x${NC}\n"
     exec minicom -D "$TTY_DEV" -b "$BAUD"
-  elif python3 -c "import serial.tools.miniterm" &>/dev/null; then
+  elif python3 -B -E -s -c "import serial.tools.miniterm" &>/dev/null; then
     echo -e "${CYAN}Disconnect shortcut: Ctrl+]${NC}\n"
-    exec python3 -m serial.tools.miniterm "$TTY_DEV" "$BAUD"
+    exec python3 -B -E -s -m serial.tools.miniterm -- "$TTY_DEV" "$BAUD"
   else
     echo -e "${CYAN}Disconnect shortcut: Ctrl+C${NC}\n"
     stty -F "$TTY_DEV" "$BAUD" raw -echo
-    exec cat "$TTY_DEV"
+    exec cat -- "$TTY_DEV"
   fi
 else
   [[ "$-" == *p* ]]

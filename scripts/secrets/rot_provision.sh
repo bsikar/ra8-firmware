@@ -110,6 +110,10 @@ if [[ "$-" == *p* ]]; then
         BACKEND="$2"
         shift 2
         ;;
+      --selftest)
+        SELFTEST=1
+        shift
+        ;;
       *)
         echo "unknown argument: $1" >&2
         exit 2
@@ -117,9 +121,45 @@ if [[ "$-" == *p* ]]; then
     esac
   done
 
+  validate_inputs() {
+    case "$BACKEND" in
+      auto | openbao | local) ;;
+      *)
+        echo "rot_provision.sh: invalid --backend '$BACKEND' (expected auto|openbao|local)" >&2
+        return 2
+        ;;
+    esac
+    if [[ -z "$KEY_FILE" || "$KEY_FILE" == -* || "$KEY_FILE" == *$'\n'* || "$KEY_FILE" == *$'\r'* ]]; then
+      echo "rot_provision.sh: invalid --key path" >&2
+      return 2
+    fi
+  }
+
+  if [[ "${SELFTEST:-0}" -eq 1 ]]; then
+    tmp_dir="$(umask 077 && mktemp -d)"
+    trap 'rm -rf -- "$tmp_dir"' EXIT INT TERM
+    if /bin/bash -p "$0" --backend bogus --key "$tmp_dir/k.pem" >/dev/null 2>&1; then
+      echo "rot_provision.sh --selftest: invalid backend was accepted" >&2
+      exit 1
+    fi
+    if /bin/bash -p "$0" --key "-evil.pem" >/dev/null 2>&1; then
+      echo "rot_provision.sh --selftest: dash-prefixed --key was accepted" >&2
+      exit 1
+    fi
+    ln -s "$tmp_dir/nonexistent-target" "$tmp_dir/dangling.pem"
+    if /bin/bash -p "$0" --key "$tmp_dir/dangling.pem" >/dev/null 2>&1; then
+      echo "rot_provision.sh --selftest: dangling symlink --key was accepted" >&2
+      exit 1
+    fi
+    echo "rot_provision.sh --selftest: PASS (backend allowlist, key-path guard, dangling symlink refusal)"
+    exit 0
+  fi
+
+  validate_inputs || exit $?
+
   ROT_C="${REPO_ROOT}/libs/security/ra8_rot/src/rot.zig"
-  HEADER_TMP="$(mktemp)"
-  trap 'rm -f "${HEADER_TMP}"' EXIT
+  HEADER_TMP="$(umask 077 && mktemp)"
+  trap 'rm -f -- "${HEADER_TMP}"' EXIT INT TERM
 
   if [[ -e "${KEY_FILE}" || -L "${KEY_FILE}" ]]; then
     echo "refusing to overwrite existing key or symlink: ${KEY_FILE}" >&2
@@ -130,7 +170,7 @@ if [[ "$-" == *p* ]]; then
   # 1. Generate the keypair under umask 077 so the private key is never world-readable.
   (
     umask 077
-    python3 "${REPO_ROOT}/scripts/secrets/rot_sign.py" keygen --key "${KEY_FILE}" --pubkey-zig "${HEADER_TMP}"
+    python3 -B -E -s "${REPO_ROOT}/scripts/secrets/rot_sign.py" keygen --key "${KEY_FILE}" --pubkey-zig "${HEADER_TMP}"
   )
   chmod 600 "${KEY_FILE}"
 
