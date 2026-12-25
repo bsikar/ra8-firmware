@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "package": "fw_drv_rtc",
+  "test_entry": "src/root.zig",
+  "required_tests": [
+    "MmioRegBus reads and writes backed stack memory cleanly",
+    "MockSyscRegs enforces PRCR write protection and W0C status clears",
+    "calendar UTC <-> Unix epoch covers 1970..2099 leap years and Y2K38",
+    "calendar DST rules handle US Eastern, EU Central, and Southern Hemisphere transitions",
+    "calendar status bar and EXIF formatters round-trip cleanly",
+    "Ra8Rtc cold start enforces SOMCR.SODRV=0b10 and detects oscillator fault",
+    "Ra8Rtc warm start preserves time via VBTBKR CRC-32 and detects POR or corruption",
+    "Ra8Rtc decodes VBATT supply source, POR, and tamper flags with W0C clear",
+    "Ra8Rtc PowerPolicy deep-sleep wakeup scheduling and rollover tearing retry",
+    "Ra8Rtc RADJ drift-trim math selects 60s fine and 10s coarse periods accurately",
+    "fw_drv_rtc end-to-end UTC RTC -> local DST status bar, EXIF, and deep-sleep wakeup"
+  ]
+}

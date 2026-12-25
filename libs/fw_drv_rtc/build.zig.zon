@@ -1,0 +1,13 @@
+.{
+    .name = .fw_drv_rtc,
+    .version = "0.1.0",
+    .fingerprint = 0x33c5adbeb5f42ae2,
+    .minimum_zig_version = "0.15.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "README.md",
+    },
+}
