@@ -3,8 +3,9 @@
 //!
 //! Public umbrella for `fw_os_audio`: always-running Cortex-M33 (`cpu1`)
 //! audiophile Audio Daemon, versioned zero-allocation `fw_rpc` protocol,
-//! real `fw_audio` DSP pipeline backend, hardware-sink adapter, lock-free
-//! mini-player snapshot channel, and `fw_os` `AudioClient`.
+//! real `fw_audio` DSP pipeline backend, WAV/DSD/DoP streaming decoders,
+//! ID3v2/FLAC/CUE metadata parsers, TLV320ADC5120 WAV recorder, hardware-sink
+//! adapter, lock-free mini-player snapshot channel, and `fw_os` `AudioClient`.
 
 const std = @import("std");
 
@@ -16,6 +17,9 @@ pub const daemon = @import("daemon.zig");
 pub const client = @import("client.zig");
 pub const dsp_pipeline = @import("dsp_pipeline.zig");
 pub const hw_adapter = @import("hw_adapter.zig");
+pub const decoder = @import("decoder.zig");
+pub const metadata = @import("metadata.zig");
+pub const recorder = @import("recorder.zig");
 
 // Top-level ergonomic re-exports.
 pub const protocol_version = protocol.protocol_version;
@@ -67,6 +71,29 @@ pub const DacControl = hw_adapter.DacControl;
 pub const RelayControl = hw_adapter.RelayControl;
 pub const HardwareSinkAdapter = hw_adapter.HardwareSinkAdapter;
 
+pub const ByteReader = decoder.ByteReader;
+pub const SliceByteReader = decoder.SliceByteReader;
+pub const StreamInfo = decoder.StreamInfo;
+pub const AudioDecoder = decoder.AudioDecoder;
+pub const DecoderPcmSource = decoder.DecoderPcmSource;
+pub const WavDecoder = decoder.WavDecoder;
+pub const DsdDecoder = decoder.DsdDecoder;
+pub const DsdRate = decoder.DsdRate;
+pub const CompressedDecoderHook = decoder.CompressedDecoderHook;
+
+pub const FixedUtf8 = metadata.FixedUtf8;
+pub const CoverArtLocation = metadata.CoverArtLocation;
+pub const TrackMetadata = metadata.TrackMetadata;
+pub const CueEntry = metadata.CueEntry;
+pub const CueSheet = metadata.CueSheet;
+
+pub const ByteWriter = recorder.ByteWriter;
+pub const SliceByteWriter = recorder.SliceByteWriter;
+pub const RecordConfig = recorder.RecordConfig;
+pub const CaptureRing = recorder.CaptureRing;
+pub const MeterSnapshot = recorder.MeterSnapshot;
+pub const AudioRecorder = recorder.AudioRecorder;
+
 test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(protocol);
@@ -77,4 +104,7 @@ test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(client);
     std.testing.refAllDecls(dsp_pipeline);
     std.testing.refAllDecls(hw_adapter);
+    std.testing.refAllDecls(decoder);
+    std.testing.refAllDecls(metadata);
+    std.testing.refAllDecls(recorder);
 }

@@ -5,23 +5,28 @@
     "tests/queue_test.zig",
     "tests/routing_test.zig",
     "tests/daemon_client_test.zig",
-    "tests/dsp_pipeline_test.zig"
+    "tests/dsp_pipeline_test.zig",
+    "tests/media_recorder_test.zig"
   ],
   "covered_sources": [
     "src/client.zig",
     "src/daemon.zig",
+    "src/decoder.zig",
     "src/dsp_pipeline.zig",
     "src/hw_adapter.zig",
+    "src/metadata.zig",
     "src/protocol.zig",
     "src/queue.zig",
+    "src/recorder.zig",
     "src/root.zig",
     "src/routing.zig",
     "src/snapshot.zig",
     "tests/daemon_client_test.zig",
     "tests/dsp_pipeline_test.zig",
+    "tests/media_recorder_test.zig",
     "tests/protocol_test.zig",
     "tests/queue_test.zig",
     "tests/routing_test.zig"
   ],
-  "minimum_tests": 31
+  "minimum_tests": 38
 }

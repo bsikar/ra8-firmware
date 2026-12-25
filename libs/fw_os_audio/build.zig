@@ -3,8 +3,9 @@
 //!
 //! Build graph for `fw_os_audio`: pure-Zig Cortex-M33 (`cpu1`) always-running
 //! audiophile Audio Daemon, typed `fw_rpc` wire protocol, real `fw_audio` DSP
-//! pipeline backend, hardware-sink adapter, lock-free mini-player snapshot
-//! channel, and `fw_os` `AudioClient` wrapper.
+//! pipeline backend, WAV/DSD/DoP decoders, ID3v2/FLAC/CUE metadata parsers,
+//! TLV320ADC5120 WAV recorder, hardware-sink adapter, lock-free mini-player
+//! snapshot channel, and `fw_os` `AudioClient` wrapper.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -52,6 +53,7 @@ pub fn build(b: *std.Build) void {
         "tests/routing_test.zig",
         "tests/daemon_client_test.zig",
         "tests/dsp_pipeline_test.zig",
+        "tests/media_recorder_test.zig",
     };
     for (test_roots) |root| {
         const test_module = b.createModule(.{
@@ -69,7 +71,7 @@ pub fn build(b: *std.Build) void {
     }
 
     // Freestanding Cortex-M33 (`cpu1`) compile check to guarantee zero host/OS
-    // dependencies and zero dynamic allocation in the daemon, DSP chain, and client.
+    // dependencies and zero dynamic allocation across all modules.
     const m33_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .os_tag = .freestanding,
