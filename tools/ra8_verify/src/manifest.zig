@@ -104,6 +104,18 @@ fn collectVerifyDirs(
     var rel_dirs: std.ArrayList([]const u8) = .empty;
 
     var files: std.ArrayList([]const u8) = .empty;
+    const root_vzon = try fs_util.joinRel(arena, repo_root, "verify.zon");
+    if (fs_util.fileExists(io, root_vzon)) {
+        const gop = try seen.getOrPut(".");
+        if (!gop.found_existing) try rel_dirs.append(arena, ".");
+    }
+    if (verify_overlay) |ov| {
+        const ov_vzon = try fs_util.joinRel(arena, ov, "verify.zon");
+        if (fs_util.fileExists(io, ov_vzon)) {
+            const gop = try seen.getOrPut(".");
+            if (!gop.found_existing) try rel_dirs.append(arena, ".");
+        }
+    }
     for ([_][]const u8{ "examples", "apps/board" }) |sub| {
         try fs_util.collectFilesRecursive(arena, io, try fs_util.joinRel(arena, repo_root, sub), &.{ "build", "zig-out", ".zig-cache" }, &files);
         if (verify_overlay) |ov| {
@@ -126,6 +138,18 @@ fn collectVerifyDirs(
     return rel_dirs.toOwnedSlice(arena);
 }
 
+fn readRootPackageName(arena: std.mem.Allocator, io: std.Io, repo_root: []const u8) ?[]const u8 {
+    const zpath = fs_util.joinRel(arena, repo_root, "build.zig.zon") catch return null;
+    const text = std.Io.Dir.cwd().readFileAlloc(io, zpath, arena, .limited(256 * 1024)) catch return null;
+    const needle = ".name = .";
+    const pos = std.mem.indexOf(u8, text, needle) orelse return null;
+    const rest = text[pos + needle.len ..];
+    var end: usize = 0;
+    while (end < rest.len and (std.ascii.isAlphanumeric(rest[end]) or rest[end] == '_' or rest[end] == '-')) : (end += 1) {}
+    if (end == 0) return null;
+    return rest[0..end];
+}
+
 pub fn loadResolvedCases(
     gpa: std.mem.Allocator,
     arena: std.mem.Allocator,
@@ -143,18 +167,28 @@ pub fn loadResolvedCases(
         var vdiag: std.zon.parse.Diagnostics = undefined;
         const manifest = try schema.parseVerifyZon(gpa, arena, zsrc, &vdiag);
 
-        const dir_abs = try fs_util.joinRel(arena, repo_root, rel_dir);
-        const dir_base = std.fs.path.basename(rel_dir);
+        const is_root = std.mem.eql(u8, rel_dir, ".");
+        const dir_abs = if (is_root) repo_root else try fs_util.joinRel(arena, repo_root, rel_dir);
+        const dir_base = if (is_root)
+            (readRootPackageName(arena, io, repo_root) orelse blk: {
+                const bn = std.fs.path.basename(repo_root);
+                break :blk if (bn.len > 0 and !std.mem.eql(u8, bn, ".")) bn else "app";
+            })
+        else
+            std.fs.path.basename(rel_dir);
         var app_diag: std.zon.parse.Diagnostics = undefined;
         const app_meta = try app_zon.loadAppMeta(gpa, arena, io, dir_abs, dir_base, &app_diag);
 
-        var board: []const u8 = app_zon.inferBoardFromRelDir(rel_dir);
+        var board: []const u8 = if (manifest.eil.device_override) |dev|
+            dev.toBoardName()
+        else
+            app_zon.inferBoardFromRelDir(rel_dir);
         if (manifest.shared.lanes.len > 0) {
             const first = manifest.shared.lanes[0];
             if (lanes_cfg.findLaneByCanonical(first)) |l| {
                 board = l.board;
-            } else if (std.mem.eql(u8, first, "ra8p1")) {
-                board = "ra8p1";
+            } else if (schema.DeviceOverride.fromBoardOrPart(first)) |dev| {
+                board = dev.toBoardName();
             }
         } else if (app_meta.board) |b| {
             board = app_zon.normalizeBoardName(b);
@@ -168,14 +202,14 @@ pub fn loadResolvedCases(
         }
 
         const device = if (manifest.eil.device_override) |dev| dev.toBoardName() else board;
-        const elf_rel = try std.fmt.allocPrint(arena, "zig-out/arm/{s}.elf", .{app_meta.name});
+        const elf_rel = manifest.shared.elf_rel orelse try std.fmt.allocPrint(arena, "zig-out/arm/{s}.elf", .{app_meta.name});
         const ns_elf_rel = if (app_meta.has_ns) try std.fmt.allocPrint(arena, "zig-out/arm/{s}_ns.elf", .{app_meta.name}) else null;
-        const cpu1_elf_rel = if (app_meta.has_cpu1) try std.fmt.allocPrint(arena, "zig-out/arm/{s}_cpu1.elf", .{app_meta.name}) else null;
+        const cpu1_elf_rel = manifest.shared.cpu1_elf_rel orelse (if (app_meta.has_cpu1) try std.fmt.allocPrint(arena, "zig-out/arm/{s}_cpu1.elf", .{app_meta.name}) else null);
         const eff_msp: ?u64 = manifest.eil.budgets.max_msp_used_bytes orelse
             if (app_meta.stack_bytes) |sb| (sb * 90) / 100 else null;
 
         try cases.append(arena, .{
-            .id = rel_dir,
+            .id = if (is_root) app_meta.name else rel_dir,
             .app = app_meta.name,
             .board = board,
             .device = device,
@@ -199,7 +233,10 @@ pub fn exportManifestJson(
     opts: ExportOptions,
     writer: *std.Io.Writer,
 ) !usize {
-    const lanes_cfg = try hil_lanes.loadHilLanes(arena, io, repo_root);
+    const lanes_cfg = hil_lanes.loadHilLanes(arena, io, repo_root) catch hil_lanes.HilLanesConfig{
+        .schema_version = 1,
+        .boards = &.{},
+    };
     const cases = try loadResolvedCases(gpa, arena, io, repo_root, &lanes_cfg, opts);
 
     try writer.writeAll("{\n  \"schema_version\": 1,\n  \"generator\": \"ra8_verify\",\n  \"boards\": {");

@@ -117,6 +117,8 @@ pub const SharedContract = struct {
     rtt: ?RttSpec = null,
     eth_tcp: ?EthTcpSpec = null,
     camera_livestream: ?CameraLivestreamSpec = null,
+    elf_rel: ?[]const u8 = null,
+    cpu1_elf_rel: ?[]const u8 = null,
     fixtures: FixturesSpec = .{},
 };
 

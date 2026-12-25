@@ -837,3 +837,45 @@ test "affected matches AppNode.extra_sources for both repo-relative and app-rela
     try std.testing.expect(aff_app.ek_ra8d2.run);
     try std.testing.expectEqualStrings("extra_demo", aff_app.ek_ra8d2.apps[0]);
 }
+
+test "standalone external repo root verify.zon exports manifest.json without ci/hil-lanes.json" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const repo = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path, "ra8-ereader" });
+    try std.Io.Dir.cwd().createDirPath(io, repo);
+
+    const vzon =
+        \\.{
+        \\    .schema_version = 1,
+        \\    .shared = .{
+        \\        .lanes = .{"ra8p1"},
+        \\        .mode = .alive,
+        \\        .elf_rel = "zig-out/bin/ra8_ereader_cpu0_m85.elf",
+        \\        .cpu1_elf_rel = "zig-out/bin/ra8_ereader_cpu1_m33.elf",
+        \\    },
+        \\    .eil = .{
+        \\        .device_override = .ra8p1,
+        \\        .budgets = .{ .max_virtual_ms = 3000, .max_instructions = 2_000_000 },
+        \\    },
+        \\}
+    ;
+    try std.Io.Dir.cwd().writeFile(io, .{
+        .sub_path = try std.fs.path.join(arena, &.{ repo, "verify.zon" }),
+        .data = vzon,
+    });
+
+    var aw: std.Io.Writer.Allocating = .init(alloc);
+    defer aw.deinit();
+    const n = try rv.manifest.exportManifestJson(alloc, arena, io, repo, .{}, &aw.writer);
+    try std.testing.expectEqual(@as(usize, 1), n);
+    const json_bytes = aw.written();
+    try std.testing.expect(std.mem.indexOf(u8, json_bytes, "zig-out/bin/ra8_ereader_cpu0_m85.elf") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json_bytes, "zig-out/bin/ra8_ereader_cpu1_m33.elf") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json_bytes, "\"board\": \"ra8p1\"") != null);
+}
