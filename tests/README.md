@@ -44,5 +44,5 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `support/` | Shared Zig test utilities and contract helpers under `zig/`. These are imported explicitly where needed and are not discovered as standalone tests. |
 | `usb/` | USB controller and class tests: USBFS/USBHS controllers, device mode, host stack, CDC-ACM, MSC, and HID classes. |
 | `wireless/` | Wireless and coprocessor interface tests: ESP32-C6 link protocol, Wi-Fi command framing, and BLE transport. |
-| `zig_build_graph/` | Zig tests for the root build graph itself, imported from `build.zig`: the analysis compile commands, the ABI contract, the compile database, app-local modules, the CPU1 image and the app-shape ledger. |
+| `zig_build_graph/` | Unit tests for the root build graph (`build.zig` + `zig_build/`): app manifests, app shapes, build types, command surface, CPU1 images, cross-build rules, ELF tool, middleware parity, and linker scripts. |
 | `zig_host/` | Modular Zig build-graph helpers imported by `tests/build.zig` to wire `ra8_hal`, portable `fw_*` packages, and consolidated or standalone host unit-test suites natively in Zig. |

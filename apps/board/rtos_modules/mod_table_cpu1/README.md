@@ -19,8 +19,9 @@ four results.
 The table is the point. A module is loaded wherever the manager finds room,
 and a naive loader that only rebases the GOT and copies data byte for byte
 would leave the table's two words holding link-time addresses. The Zig build
-graph emits a rebase table for the module, and its start-up rebases every
-data word that table names. A call through an address that was
+graph (`zig_build/rtos_module_object.zig`) emits a rebase table for the module,
+and its start-up rebases every data word that table names. A call through an
+address that was
 not rebased would not come back with these values.
 
 - `src/main.zig`: the M85 application.
@@ -35,7 +36,7 @@ not rebased would not come back with these values.
 - `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
   packed module sits.
 
-The module is `tests/zig_build_graph/rtos_module_probes/table.zig`, built as
+The module is `zig_build/rtos_module_probes/table.zig`, built as
 `mod_table_m33` and packed into `.txm_module` by the build graph. It is the
 same source `zig build rtos-module-check` holds to the relocation check.
 

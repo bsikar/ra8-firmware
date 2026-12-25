@@ -80,7 +80,7 @@ report PASS only when all vectors match expected return codes and outputs.
 ### Root Zig Build Graph
 
 Firmware images built through the root `build.zig` graph are declared as
-`CrossApp` entries in `tests/zig_build_graph/app_table_tail.zig`:
+`CrossApp` entries in `zig_build/app_table_tail.zig`:
 
 - `.name`: matches the directory basename (`<pair>_c` or `<pair>_rust`).
 - `.dir`: repository-relative path to the client directory.
@@ -94,7 +94,7 @@ Useful root Zig build commands (`just/zig.just`):
 
 - `just zig::arm` -- cross-build every registered ARM image (ELF, HEX, BIN in
   `zig-out/arm/`).
-- `just zig::shapes` -- verify `tests/zig_build_graph/app_shape_ledger.tsv`
+- `just zig::shapes` -- verify `zig_build/app_shape_ledger.tsv`
   matches all `app.zon` declarations in the tree (`zig build shapes`).
 - `just zig::test` -- run host build-graph and Zig unit suites.
 

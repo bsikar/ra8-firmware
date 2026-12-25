@@ -80,7 +80,7 @@ pub fn mramBudgetChecker(b: *std.Build) *std.Build.Step.Compile {
     return b.addExecutable(.{
         .name = "mram_budget_check",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/zig_build_graph/mram_budget_check.zig"),
+            .root_source_file = b.path("zig_build/mram_budget_check.zig"),
             .target = b.graph.host,
             .optimize = build_type.release_tool_optimize,
         }),

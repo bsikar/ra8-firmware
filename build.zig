@@ -13,7 +13,7 @@
 //!   test-zig              Run the Zig-native suites of the migrated libraries
 //!   test-codecs           Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
 //!   tcpip-host            Run the ra8_ipif host harness over posix_runtime and ra8_tcpip
-//!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
+//!   arm                   Cross-build every app in zig_build/app_table.zig
 //!   mod-hello-m33         Build the hello-world RMOD module for CPU1 as arm/mod_hello_m33.elf
 //!   mod-tour-m33          Build the syscall-tour module for CPU1 as arm/mod_tour_m33.elf
 //!   mod-translate-m33     Build the translation module shell for CPU1 as arm/mod_translate_m33.elf
@@ -22,40 +22,40 @@
 //!   shapes                Hold the committed app-shape ledger to ra8_add_app() declarations
 //!   parity                Print the slice manifest the CMake parity check reads
 //!
-//! The `arm` step cross-builds every app in tests/zig_build_graph/app_table.zig
+//! The `arm` step cross-builds every app in zig_build/app_table.zig
 //! (plus app_table_tail.zig and app_table_m85_mod.zig): RA8D2 and RA8P1
 //! Cortex-M85 images, dual-core CPU1 Cortex-M33 images, TrustZone Secure and
 //! Non-Secure image pairs, and vendored middleware stacks.
 
 const std = @import("std");
-pub const app_local = @import("tests/zig_build_graph/app_local.zig");
-pub const cpu1_image = @import("tests/zig_build_graph/cpu1_image.zig");
-pub const cpu1_mod_hello = @import("tests/zig_build_graph/cpu1_mod_hello.zig");
-pub const rtos_module_object = @import("tests/zig_build_graph/rtos_module_object.zig");
-pub const rtos_module_target = @import("tests/zig_build_graph/rtos_module_target.zig");
-pub const rtos_module_check = @import("tests/zig_build_graph/rtos_module_check.zig");
-pub const cross_sources = @import("tests/zig_build_graph/cross_sources.zig");
-pub const middleware = @import("tests/zig_build_graph/middleware.zig");
-pub const pkg_path = @import("tests/zig_build_graph/pkg_path.zig");
-pub const ns_image = @import("tests/zig_build_graph/ns_image.zig");
-const ns_linker_script = @import("tests/zig_build_graph/ns_linker_script.zig");
-pub const command_surface = @import("tests/zig_build_graph/command_surface.zig");
-pub const app_manifest = @import("tests/zig_build_graph/app_manifest.zig");
-pub const app_shapes = @import("tests/zig_build_graph/app_shapes.zig");
-pub const arm_extra = @import("tests/zig_build_graph/arm_extra.zig");
-pub const codec_suites = @import("tests/zig_build_graph/codec_suites.zig");
-pub const tcpip_host = @import("tests/zig_build_graph/tcpip_host.zig");
-pub const zig_lib_tests = @import("tests/zig_build_graph/zig_lib_tests.zig");
-const workspace = @import("tests/zig_build_graph/workspace/all.zig");
-pub const gen_tools = @import("tests/zig_build_graph/gen_tools.zig");
-pub const dev_tools = @import("tests/zig_build_graph/dev_tools.zig");
-pub const ci_tools = @import("tests/zig_build_graph/ci_tools.zig");
-pub const emu_hil_tools = @import("tests/zig_build_graph/emu_hil_tools.zig");
-pub const host_tools = @import("tests/zig_build_graph/host_tools.zig");
-pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
-pub const build_checks = @import("tests/zig_build_graph/build_checks.zig");
-pub const size_gates = @import("tests/zig_build_graph/size_gates.zig");
-pub const dfu_tool = @import("tests/zig_build_graph/dfu_tool.zig");
+pub const app_local = @import("zig_build/app_local.zig");
+pub const cpu1_image = @import("zig_build/cpu1_image.zig");
+pub const cpu1_mod_hello = @import("zig_build/cpu1_mod_hello.zig");
+pub const rtos_module_object = @import("zig_build/rtos_module_object.zig");
+pub const rtos_module_target = @import("zig_build/rtos_module_target.zig");
+pub const rtos_module_check = @import("zig_build/rtos_module_check.zig");
+pub const cross_sources = @import("zig_build/cross_sources.zig");
+pub const middleware = @import("zig_build/middleware.zig");
+pub const pkg_path = @import("zig_build/pkg_path.zig");
+pub const ns_image = @import("zig_build/ns_image.zig");
+const ns_linker_script = @import("zig_build/ns_linker_script.zig");
+pub const command_surface = @import("zig_build/command_surface.zig");
+pub const app_manifest = @import("zig_build/app_manifest.zig");
+pub const app_shapes = @import("zig_build/app_shapes.zig");
+pub const arm_extra = @import("zig_build/arm_extra.zig");
+pub const codec_suites = @import("zig_build/codec_suites.zig");
+pub const tcpip_host = @import("zig_build/tcpip_host.zig");
+pub const zig_lib_tests = @import("zig_build/zig_lib_tests.zig");
+const workspace = @import("zig_build/workspace/all.zig");
+pub const gen_tools = @import("zig_build/gen_tools.zig");
+pub const dev_tools = @import("zig_build/dev_tools.zig");
+pub const ci_tools = @import("zig_build/ci_tools.zig");
+pub const emu_hil_tools = @import("zig_build/emu_hil_tools.zig");
+pub const host_tools = @import("zig_build/host_tools.zig");
+pub const host_tests = @import("zig_build/host_tests.zig");
+pub const build_checks = @import("zig_build/build_checks.zig");
+pub const size_gates = @import("zig_build/size_gates.zig");
+pub const dfu_tool = @import("zig_build/dfu_tool.zig");
 
 /// The root graph's own Zig test root, declared in .zig-test-contract.json
 /// so `check_zig.py --test` (bsikar/ra8-ci) covers this build root too.
@@ -343,12 +343,13 @@ pub const cross_apps = cross_sources.cross_apps;
 /// the TrustZone build: build.zig is at the file-size ceiling and these are measurements,
 /// not wiring. Aliased here under their old names so every call site below
 /// still reads as the flag set it is.
-pub const arm_flags = @import("tests/zig_build_graph/arm_flags.zig");
-pub const build_type = @import("tests/zig_build_graph/build_type.zig");
-pub const cross_build = @import("tests/zig_build_graph/cross_build.zig");
-pub const cross_image = @import("tests/zig_build_graph/cross_image.zig");
-pub const device = @import("tests/zig_build_graph/device.zig");
-pub const off_target = @import("tests/zig_build_graph/off_target.zig");
+pub const arm_flags = @import("zig_build/arm_flags.zig");
+pub const build_type = @import("zig_build/build_type.zig");
+pub const cross_build = @import("zig_build/cross_build.zig");
+pub const cross_image = @import("zig_build/cross_image.zig");
+pub const device = @import("zig_build/device.zig");
+pub const off_target = @import("zig_build/off_target.zig");
+pub const elf_tool = @import("zig_build/elf_tool.zig");
 pub const armWarningFlags = arm_flags.warningFlags;
 
 /// The global flag sets at the configuration THIS invocation selected, and the

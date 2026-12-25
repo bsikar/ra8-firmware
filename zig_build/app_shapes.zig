@@ -32,7 +32,7 @@ const src_tree = @import("src_tree.zig");
 
 /// The committed ledger, repo-relative. `zig build shapes` diffs the tree
 /// against this file.
-pub const ledger_path = "tests/zig_build_graph/app_shape_ledger.tsv";
+pub const ledger_path = "zig_build/app_shape_ledger.tsv";
 
 pub const roots = [_][]const u8{ "examples", "apps" };
 

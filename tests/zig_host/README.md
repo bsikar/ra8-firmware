@@ -2,9 +2,9 @@
 
 Zig 0.17.0 build-graph implementation for the host unit, fuzz, and benchmark
 suites. `graph.zig` is wired into the **root** build
-(`tests/zig_build_graph/host_tests.zig` -> `zig build host-tests`), so every
+(`zig_build/host_tests.zig` -> `zig build host-tests`), so every
 in-tree package comes from the root `Workspace` registry
-(`tests/zig_build_graph/workspace`): there is no nested package, no
+(`zig_build/workspace`): there is no nested package, no
 `tests/build.zig.zon` path dependency, and no second `zig build` process.
 
 ## Usage

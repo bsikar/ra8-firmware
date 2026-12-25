@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../zig_build_graph/workspace/all.zig");
+const workspace = @import("../../zig_build/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 pub const ra8p1_wrap_symbols = [_][]const u8{

@@ -17,7 +17,7 @@ capability the host withholds is refused, never silently downgraded).
   beside the ELF.
 - **Walkthrough & build-graph check:** `fwapp_setup_hello/setup_example.zig`
   shows the full pack/sign/verify/gate path in one file; the build graph's
-  `tests/zig_build_graph/fwapp_pack.zig` (`add`, `addCheck`) admits
+  `zig_build/fwapp_pack.zig` (`add`, `addCheck`) admits
   `arm/mod_hello_m33.fwapp` and rejects tampered or truncated copies.
 
 ## Apps
@@ -27,7 +27,7 @@ capability the host withholds is refused, never silently downgraded).
 | `fwapp_setup_hello/` | Setup | End-to-end pack, sign, verify, and gate walkthrough in one file |
 | `mod_hello_m33/` | Module (CPU1) | Minimal hello-world module for CPU1 Module Managers |
 | `mod_fault_m33/` | Module (CPU1) | Negative fault test: stores outside its MPU regions |
-| `mod_table_m33/` | Module (CPU1) | Function-pointer table in data (source in `tests/zig_build_graph/rtos_module_probes/`) |
+| `mod_table_m33/` | Module (CPU1) | Function-pointer table in data (source in `zig_build/rtos_module_probes/`) |
 | `mod_rpc_m33/` | Module (CPU1) | Calls a resident-image service over `fw_rpc` (entry in `mod_rpc_cpu1/src/module_start.zig`) |
 | `mod_tour_m33/` | Module (CPU1) | Syscall-tour module |
 | `mod_helium_m85/` | Module (M85) | MVE module checking `Q0-Q7` and `VPR` across preemption |

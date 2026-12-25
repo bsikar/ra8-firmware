@@ -56,9 +56,9 @@ the default.
 
 ### The build
 
-The root Zig build graph (`build.zig` + `tests/zig_build_graph/`) discovers every app
+The root Zig build graph (`build.zig` + `zig_build/`) discovers every app
 through its `app.zon` manifest (and `scripts/dev/ra8_apps.py`). All cross-build
-wiring lives in `tests/zig_build_graph/`, so the per-app manifest only declares metadata and dependencies:
+wiring lives in `zig_build/`, so the per-app manifest only declares metadata and dependencies:
 
 ```zon
 .{

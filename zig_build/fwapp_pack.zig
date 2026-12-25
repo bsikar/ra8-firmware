@@ -10,7 +10,7 @@
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const build_type = @import("build_type.zig");
-const test_key = @import("../../libs/fw_app/tools/test_key.zig");
+const test_key = @import("../libs/fw_app/tools/test_key.zig");
 /// One module's manifest identity: what `fwapp_pack` writes into the
 /// `.fwapp`.
 pub const Identity = struct {

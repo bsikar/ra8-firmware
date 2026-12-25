@@ -29,7 +29,7 @@ is wiring up the report and the gate.
 
 ## How the build emits the data
 
-`tests/zig_build_graph/arm_flags.zig`
+`zig_build/arm_flags.zig`
 attaches two flags to every project-owned C target:
 
 ```
@@ -38,7 +38,7 @@ attaches two flags to every project-owned C target:
 ```
 
 `N` defaults to **2048 bytes** (or the app's `.stack_bytes` / `-Wstack-usage=`
-override in `app.zon` and `tests/zig_build_graph/`).
+override in `app.zon` and `zig_build/`).
 
 ## How to read a `.su` file
 

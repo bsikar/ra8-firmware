@@ -71,7 +71,7 @@ test_zig: _zig
 test_codecs: _zig
     "${RA8_ZIG}" build test-codecs
 
-# Cross-build every example application in tests/zig_build_graph/app_table.zig
+# Cross-build every example application in zig_build/app_table.zig
 arm: _zig
     "${RA8_ZIG}" build arm
 

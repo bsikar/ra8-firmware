@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const elf = std.elf;
-const elf_tool = @import("elf_tool.zig");
+const elf_tool = @import("build_graph").elf_tool;
 
 test "globMatch matches wildcards and exact section names" {
     try std.testing.expect(elf_tool.globMatch(".option_setting*", ".option_setting_ofs0"));

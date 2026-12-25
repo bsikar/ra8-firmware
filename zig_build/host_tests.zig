@@ -6,9 +6,9 @@
 //! optional `-Dshard=<k>/<n>` and `-Dchanged=<paths>` selection (RA8FW-1487).
 
 const std = @import("std");
-const graph = @import("../zig_host/graph.zig");
-pub const shard = @import("../zig_host/shard.zig");
-pub const affected = @import("../zig_host/affected.zig");
+const graph = @import("../tests/zig_host/graph.zig");
+pub const shard = @import("../tests/zig_host/shard.zig");
+pub const affected = @import("../tests/zig_host/affected.zig");
 
 pub const step_description = graph.step_description;
 

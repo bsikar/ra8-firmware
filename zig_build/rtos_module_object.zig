@@ -12,7 +12,7 @@ const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 const runtime = @import("rtos_module_rt.zig");
 const target = @import("rtos_module_target.zig");
-const table = @import("../../tools/check_rtos_module_relocs/src/table.zig");
+const table = @import("../tools/check_rtos_module_relocs/src/table.zig");
 
 const tool_dir = "tools/check_rtos_module_relocs/src/";
 
@@ -90,7 +90,7 @@ pub fn rootModule(b: *std.Build, core: Core, source: []const u8) *std.Build.Modu
 }
 
 fn memoryRoutines(b: *std.Build, ctx: Context) std.Build.LazyPath {
-    const root = cModule(b, ctx.core, "tests/zig_build_graph/rtos_module_rt.zig");
+    const root = cModule(b, ctx.core, "zig_build/rtos_module_rt.zig");
     return compile(b, ctx, "rtos_module_rt", root, &runtime.gcc_flags);
 }
 

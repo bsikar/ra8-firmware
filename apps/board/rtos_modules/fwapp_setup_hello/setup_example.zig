@@ -19,7 +19,7 @@
 //!    the signed span and applies the host's grant: a capability the app
 //!    declared but the host withheld is a refusal, never a silent downgrade.
 //!
-//! The build graph's version of these steps is tests/zig_build_graph/
+//! The build graph's version of these steps is zig_build/
 //! fwapp_pack.zig (add, addCheck) and its verify test is fwapp_check.zig,
 //! which runs against the real arm/mod_hello_m33.fwapp the build installs.
 //! Unit tests verifying this walkthrough live in tests/zig_build_graph/fwapp_setup_test.zig.

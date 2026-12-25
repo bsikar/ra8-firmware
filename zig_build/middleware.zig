@@ -493,7 +493,7 @@ pub fn patchedHeaderDirs(b: *std.Build, mw: Middleware) []const std.Build.LazyPa
     const tool = b.addExecutable(.{
         .name = "line_patch",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/zig_build_graph/line_patch.zig"),
+            .root_source_file = b.path("zig_build/line_patch.zig"),
             .target = b.graph.host,
         }),
     });
