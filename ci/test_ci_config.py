@@ -464,5 +464,93 @@ class ExtendedHilModeConfigTests(unittest.TestCase):
         )
 
 
+
+class TestEilSinglePinAndEngine(unittest.TestCase):
+    """Verify RFC 0002 single-source emulator pin and eil_engine toggle rules."""
+
+    def setUp(self) -> None:
+        """Create temp repo tree for single-pin and eil_engine tests."""
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        _write_app(
+            self.root,
+            "examples/a/blink",
+            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
+        )
+        _write_app(
+            self.root,
+            "examples/fpb_ra8e1/blink",
+            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
+        )
+        _write_app(
+            self.root,
+            "examples/fpb_ra4t1/blink",
+            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
+        )
+
+    def tearDown(self) -> None:
+        """Remove temp repo tree."""
+        self._tmp.cleanup()
+
+    def _write_cfg(self, cfg: dict[str, object]) -> Path:
+        path = self.root / "ci-config.json"
+        path.write_text(json.dumps(cfg), encoding="utf-8")
+        return path
+
+    def _write_harness_zon(self, sha: str) -> None:
+        zon = self.root / "tools" / "eil_harness" / "build.zig.zon"
+        zon.parent.mkdir(parents=True, exist_ok=True)
+        zon.write_text(
+            f'''.{{
+    .name = .eil_harness,
+    .dependencies = .{{
+        .ra8_emulator = .{{
+            .url = "https://github.com/bsikar/ra8-emulator/archive/{sha}.tar.gz",
+            .hash = "ra8_emulator-0.0.0-test",
+        }},
+    }},
+}}
+''',
+            encoding="utf-8",
+        )
+
+    def test_eil_harness_zon_is_sole_pin_when_present(self) -> None:
+        """tools/eil_harness/build.zig.zon is sole pin when present."""
+        sha = "97debaaa2c870d5b2f9353bd8829c0e2357fdc22"
+        self._write_harness_zon(sha)
+        cfg = _base_config()
+        cfg["emulator"]["commit"] = None  # type: ignore[index]
+        cfg["emulator"]["eil_engine"] = "shadow"  # type: ignore[index]
+        res = vcc.resolve_emulator_config(self._write_cfg(cfg), self.root)
+        _expect_eq(res["commit"], sha)
+        _expect_eq(res["pin_source"], "eil_harness_zon")
+        _expect_eq(res["eil_engine"], "shadow")
+
+    def test_rejects_diverging_ci_config_commit_when_harness_zon_exists(self) -> None:
+        """Diverging ci-config.json commit fails with dual-pin drift."""
+        self._write_harness_zon("97debaaa2c870d5b2f9353bd8829c0e2357fdc22")
+        cfg = _base_config()
+        cfg["emulator"]["commit"] = "a" * 40  # type: ignore[index]
+        _expect_config_error(
+            "dual-pin drift",
+            lambda: vcc.validate_ci_config(self._write_cfg(cfg), self.root),
+        )
+
+    def test_eil_engine_validation_and_rollback_override(self) -> None:
+        """Validate eil_engine values and CLI rollback override."""
+        cfg = _base_config()
+        cfg["emulator"]["eil_engine"] = "lib"  # type: ignore[index]
+        res = vcc.resolve_emulator_config(
+            self._write_cfg(cfg), self.root, eil_engine_override="legacy"
+        )
+        _expect_eq(res["eil_engine"], "legacy")
+
+        bad = _base_config()
+        bad["emulator"]["eil_engine"] = "bogus"  # type: ignore[index]
+        _expect_config_error(
+            "emulator.eil_engine",
+            lambda: vcc.validate_ci_config(self._write_cfg(bad), self.root),
+        )
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,9 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import eil_pin
+
 SUPPORTED_BOARDS = ("ek-ra8d2", "fpb-ra8e1", "fpb-ra4t1")
 SUPPORTED_HIL_MODES = (
     "jlink_memprobe",
@@ -163,23 +166,43 @@ def _validate_cache_url(raw_url: object, *, field: str) -> str:
     return candidate
 
 
-def _validate_emulator_section(emu: object) -> dict[str, object]:
+def _validate_emulator_section(
+    emu: object, *, harness_commit: str | None = None
+) -> dict[str, object]:
     if not isinstance(emu, dict):
         _fail("'emulator' must be an object")
     commit = emu.get("commit")
-    if not isinstance(commit, str) or not COMMIT_SHA_RE.match(commit):
-        _fail(f"emulator.commit must be a 40-hex SHA, got {commit!r}")
-    commit = commit.lower()
+    if commit is None:
+        if harness_commit is None:
+            _fail(
+                "emulator.commit must be a 40-hex SHA unless "
+                "tools/eil_harness/build.zig.zon is present"
+            )
+        resolved_commit: str | None = harness_commit
+    else:
+        if not isinstance(commit, str) or not COMMIT_SHA_RE.match(commit):
+            _fail(f"emulator.commit must be a 40-hex SHA, got {commit!r}")
+        resolved_commit = commit.lower()
+        try:
+            eil_pin.validate_pin_coherence(resolved_commit, harness_commit)
+        except ValueError as exc:
+            _fail(str(exc))
     force_recompile = emu.get("force_recompile", False)
     if not isinstance(force_recompile, bool):
         _fail("emulator.force_recompile must be a boolean")
     cache_url = _validate_cache_url(emu.get("cache_url", "auto"), field="emulator.cache_url")
+    try:
+        eil_engine = eil_pin.validate_eil_engine(emu.get("eil_engine", "legacy"))
+    except ValueError as exc:
+        _fail(str(exc))
     return {
-        "commit": commit,
+        "commit": resolved_commit,
+        "pin_source": "eil_harness_zon" if harness_commit is not None else "ci_config",
+        "eil_harness_commit": harness_commit,
+        "eil_engine": eil_engine,
         "force_recompile": force_recompile,
         "cache_url": cache_url,
     }
-
 
 def _discover_hil_dirs(root_dir: Path) -> list[Path]:
     found: list[Path] = []
@@ -762,7 +785,13 @@ def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
     if raw_data.get("schema_version") != 1:
         _fail(f"unsupported schema_version: {raw_data.get('schema_version')!r}")
 
-    emu_cfg = _validate_emulator_section(raw_data.get("emulator"))
+    try:
+        harness_commit = eil_pin.read_eil_harness_commit(repo_root)
+    except ValueError as exc:
+        _fail(str(exc))
+    emu_cfg = _validate_emulator_section(
+        raw_data.get("emulator"), harness_commit=harness_commit
+    )
 
     hil_section = raw_data.get("hil")
     if not isinstance(hil_section, dict):
@@ -800,13 +829,14 @@ def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
     }
 
 
-def resolve_emulator_config(
+def resolve_emulator_config(  # noqa: PLR0913
     config_path: Path,
     repo_root: Path,
     *,
     commit_override: str | None = None,
     force_recompile_override: str | bool | None = None,
     cache_url_override: str | None = None,
+    eil_engine_override: str | None = None,
 ) -> dict[str, object]:
     """Resolve effective emulator settings after applying overrides."""
     validated = validate_ci_config(config_path, repo_root)
@@ -815,6 +845,7 @@ def resolve_emulator_config(
         _fail("invalid emulator config")
     emu = dict(raw_emu)
     pinned_commit = str(emu["commit"])
+    pin_source = str(emu.get("pin_source", "ci_config"))
 
     if commit_override is not None and commit_override != "":
         if commit_override.strip().lower() == "submodule":
@@ -823,6 +854,7 @@ def resolve_emulator_config(
             _fail(f"invalid emulator commit override: {commit_override!r}")
         else:
             emu["commit"] = commit_override.strip().lower()
+            pin_source = "override"
 
     if force_recompile_override is not None and force_recompile_override != "":
         emu["force_recompile"] = _parse_bool(force_recompile_override, field="force_recompile")
@@ -830,11 +862,22 @@ def resolve_emulator_config(
     if cache_url_override is not None and cache_url_override != "":
         emu["cache_url"] = _validate_cache_url(cache_url_override, field="cache_url override")
 
+    if eil_engine_override is not None and eil_engine_override != "":
+        try:
+            emu["eil_engine"] = eil_pin.validate_eil_engine(
+                eil_engine_override.strip(), field="eil_engine override"
+            )
+        except ValueError as exc:
+            _fail(str(exc))
+
     target_commit = str(emu["commit"])
     return {
         "commit": target_commit,
         "custom_commit": target_commit != pinned_commit,
         "pinned_commit": pinned_commit,
+        "pin_source": pin_source,
+        "eil_harness_commit": emu.get("eil_harness_commit"),
+        "eil_engine": str(emu.get("eil_engine", "legacy")),
         "force_recompile": bool(emu["force_recompile"]),
         "cache_url": str(emu["cache_url"]),
     }
@@ -856,6 +899,7 @@ def main(argv: list[str] | None = None) -> int:
     emu_p.add_argument("--commit", default=None)
     emu_p.add_argument("--force-recompile", default=None)
     emu_p.add_argument("--cache-url", default=None)
+    emu_p.add_argument("--eil-engine", default=None)
 
     hil_p = sub.add_parser("resolve-hil", help="Resolve HIL manifest JSON for a board")
     hil_p.add_argument("--board", required=True, choices=SUPPORTED_BOARDS)
@@ -870,6 +914,7 @@ def main(argv: list[str] | None = None) -> int:
                 commit_override=args.commit,
                 force_recompile_override=args.force_recompile,
                 cache_url_override=args.cache_url,
+                eil_engine_override=args.eil_engine,
             )
             print(json.dumps(res, indent=2))
             return 0
