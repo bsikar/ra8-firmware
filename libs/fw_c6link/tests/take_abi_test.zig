@@ -76,3 +76,13 @@ test "priv_c6link_resp result is passed through" {
     seen = .{ .reply = 0x406 };
     try std.testing.expectEqual(@as(u16, 0x406), take_abi.priv_c6link_take_resp(&take, &msg));
 }
+
+test "priv_c6link_take_resp rejects null ctx or null msg without trapping" {
+    var link = std.mem.zeroes(c.fw_c6link_t);
+    const msg = schema.RpcMessage.initResp(1, .{ .wifi_stop = .{ .resp = 0 } });
+    var take = c.fw_c6link_take_ctx_t{ .link = &link, .out = null, .rpc_id = 1 };
+    seen = .{};
+    try std.testing.expectEqual(@as(u16, 0x504), take_abi.priv_c6link_take_resp(null, &msg));
+    try std.testing.expectEqual(@as(u16, 0x504), take_abi.priv_c6link_take_resp(&take, null));
+    try std.testing.expectEqual(@as(usize, 0), seen.calls);
+}

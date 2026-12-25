@@ -19,9 +19,9 @@ pub const Id = struct {
 };
 
 fn takeFw(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx.?));
-    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
-    const out: *c.fw_c6link_fw_version_t = @ptrCast(@alignCast(take.out.?));
+    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
+    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return Err.null_ptr));
+    const out: *c.fw_c6link_fw_version_t = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
 
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {

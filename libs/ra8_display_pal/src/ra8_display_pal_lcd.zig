@@ -123,6 +123,8 @@ fn cleanDCache(addr: ?*const anyopaque, bytes: u32) u16 {
 /// first failure. A non-ok return means the panel may be in any state and the
 /// caller must not call deinit.
 fn bringupPanel(cfg: *const pal.Config, timing: *const GlcdcTiming) u16 {
+    const fb_addr = std.math.cast(u32, @intFromPtr(cfg.framebuffer)) orelse return core.err_invalid_arg;
+
     var err = ra8_board_lcd_panel_power_on();
     if (err != core.err_ok) return err;
 
@@ -132,7 +134,7 @@ fn bringupPanel(cfg: *const pal.Config, timing: *const GlcdcTiming) u16 {
     ra8_delay_ms(impl.lcd.settle_ms);
 
     const glcdc_cfg: GlcdcConfig = .{
-        .framebuffer_addr = @truncate(@intFromPtr(cfg.framebuffer)),
+        .framebuffer_addr = fb_addr,
         .width_px = cfg.width_px,
         .height_px = cfg.height_px,
         .format = glcdc_fmt_rgb565,
@@ -147,7 +149,6 @@ fn bringupPanel(cfg: *const pal.Config, timing: *const GlcdcTiming) u16 {
     err = ra8_glcdc_start(true);
     if (err != core.err_ok) return err;
 
-    const fb_addr = std.math.cast(u32, @intFromPtr(cfg.framebuffer)) orelse return core.err_invalid_arg;
     return ra8_glcdc_layer1_show(fb_addr);
 }
 
@@ -173,7 +174,7 @@ fn lcdInit(cfg: ?*const pal.Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 {
         return core.err_busy;
     }
 
-    const timing: *const GlcdcTiming = @ptrCast(@alignCast(config.panel_timing.?));
+    const timing: *const GlcdcTiming = @ptrCast(@alignCast(config.panel_timing orelse return nullPtr("cfg->panel_timing")));
     const err = bringupPanel(config, timing);
     if (err != core.err_ok) return err;
 

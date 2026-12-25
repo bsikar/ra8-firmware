@@ -87,13 +87,10 @@ comptime {
     std.debug.assert(@offsetOf(Device, "initialized") == word * 4 + 1);
 }
 
-/// Reject a `nullptr` argument with the same tag and message the C emitted.
-fn rejectNull(pointer: ?*const anyopaque, message: [*:0]const u8) u8 {
-    if (pointer == null) {
-        ra8_log_emit_error(tag, message);
-        return 1;
-    }
-    return 0;
+/// Log a rejected `nullptr` argument with the same tag and message the C emitted.
+fn logNull(message: [*:0]const u8) u16 {
+    ra8_log_emit_error(tag, message);
+    return @backingInt(Ov5640Error.null_ptr);
 }
 
 /// Read one register through the bound transport, with the seam guards the
@@ -244,13 +241,11 @@ fn readJpegStatus(device: *Device, raw: *core.JpegStatusRaw) u16 {
 
 /// `fw_ov5640_init`: bind a transport without touching the sensor.
 pub fn fw_ov5640_init(dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
-    if (rejectNull(dev, "init") != 0) return @backingInt(Ov5640Error.null_ptr);
-    if (rejectNull(bus, "init") != 0) return @backingInt(Ov5640Error.null_ptr);
-    const device = dev.?;
-    const source = bus.?;
-    if (rejectNull(@ptrCast(source.read_reg), "init") != 0) return @backingInt(Ov5640Error.null_ptr);
-    if (rejectNull(@ptrCast(source.write_reg), "init") != 0) return @backingInt(Ov5640Error.null_ptr);
-    if (rejectNull(@ptrCast(source.delay_ms), "init") != 0) return @backingInt(Ov5640Error.null_ptr);
+    const device = dev orelse return logNull("init");
+    const source = bus orelse return logNull("init");
+    if (source.read_reg == null) return logNull("init");
+    if (source.write_reg == null) return logNull("init");
+    if (source.delay_ms == null) return logNull("init");
     device.* = .{
         .bus = source.*,
         .address = core.addresses[0],
@@ -261,19 +256,17 @@ pub fn fw_ov5640_init(dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
 
 /// `fw_ov5640_read_reg`: one SCCB read at the selected address.
 pub export fn fw_ov5640_read_reg(dev: ?*Device, reg: u16, out_value: ?*u8) callconv(.c) u16 {
-    if (rejectNull(dev, "read") != 0) return @backingInt(Ov5640Error.null_ptr);
-    if (rejectNull(out_value, "read") != 0) return @backingInt(Ov5640Error.null_ptr);
-    const device = dev.?;
+    const device = dev orelse return logNull("read");
+    const out = out_value orelse return logNull("read");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);
     }
-    return readRegister(device, reg, out_value.?);
+    return readRegister(device, reg, out);
 }
 
 /// `fw_ov5640_write_reg`: one SCCB write at the selected address.
 pub export fn fw_ov5640_write_reg(dev: ?*Device, reg: u16, value: u8) callconv(.c) u16 {
-    if (rejectNull(dev, "write") != 0) return @backingInt(Ov5640Error.null_ptr);
-    const device = dev.?;
+    const device = dev orelse return logNull("write");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);
     }
@@ -282,13 +275,11 @@ pub export fn fw_ov5640_write_reg(dev: ?*Device, reg: u16, value: u8) callconv(.
 
 /// `fw_ov5640_probe`: try both legal addresses and verify the chip ID.
 pub export fn fw_ov5640_probe(dev: ?*Device, out_id: ?*u16) callconv(.c) u16 {
-    if (rejectNull(dev, "probe") != 0) return @backingInt(Ov5640Error.null_ptr);
-    if (rejectNull(out_id, "probe") != 0) return @backingInt(Ov5640Error.null_ptr);
-    const device = dev.?;
+    const device = dev orelse return logNull("probe");
+    const reported = out_id orelse return logNull("probe");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);
     }
-    const reported = out_id.?;
     reported.* = 0;
     for (core.addresses) |address| {
         device.address = address;
@@ -305,8 +296,7 @@ pub export fn fw_ov5640_probe(dev: ?*Device, out_id: ?*u16) callconv(.c) u16 {
 
 /// `fw_ov5640_configure`: reset, program one validated mode, verify it.
 pub export fn fw_ov5640_configure(dev: ?*Device, mode: u8) callconv(.c) u16 {
-    if (rejectNull(dev, "configure") != 0) return @backingInt(Ov5640Error.null_ptr);
-    const device = dev.?;
+    const device = dev orelse return logNull("configure");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);
     }
@@ -339,8 +329,7 @@ pub export fn fw_ov5640_configure(dev: ?*Device, mode: u8) callconv(.c) u16 {
 
 /// `fw_ov5640_set_jpeg_quantization_scale`: program CTRL07 bits [5:0].
 pub fn fw_ov5640_set_jpeg_quantization_scale(dev: ?*Device, quant_scale: u8) callconv(.c) u16 {
-    if (rejectNull(dev, "jpeg_quality") != 0) return @backingInt(Ov5640Error.null_ptr);
-    const device = dev.?;
+    const device = dev orelse return logNull("jpeg_quality");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);
     }
@@ -352,10 +341,8 @@ pub fn fw_ov5640_set_jpeg_quantization_scale(dev: ?*Device, quant_scale: u8) cal
 
 /// `fw_ov5640_jpeg_status_get`: snapshot the JPEG pipeline registers.
 pub export fn fw_ov5640_jpeg_status_get(dev: ?*Device, out_status: ?*JpegStatus) callconv(.c) u16 {
-    if (rejectNull(dev, "jpeg_status") != 0) return @backingInt(Ov5640Error.null_ptr);
-    if (rejectNull(out_status, "jpeg_status") != 0) return @backingInt(Ov5640Error.null_ptr);
-    const device = dev.?;
-    const destination = out_status.?;
+    const device = dev orelse return logNull("jpeg_status");
+    const destination = out_status orelse return logNull("jpeg_status");
     // The C zeroes the snapshot before the state guard runs.
     destination.* = .{};
     if (!device.initialized) {

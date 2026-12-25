@@ -212,3 +212,20 @@ test "the binding state is the house seam, copied by value" {
     try testing.expectEqual(@sizeOf(binder.BusOps), @sizeOf(binder.I2cCtx));
     try testing.expectEqual(@as(usize, 0), @offsetOf(binder.I2cCtx, "bus"));
 }
+
+test "bound trampolines reject null ctx, null out_value, and zeroed I2cCtx cleanly" {
+    FakeBus.reset();
+    var device: driver.Device = .{};
+    var context: binder.I2cCtx = .{};
+    const ops = FakeBus.ops();
+    try testing.expectEqual(@as(u16, 0), binder.fw_ov5640_bind_i2c(&device, &context, &ops, fakeDelay));
+
+    var val: u8 = 0;
+    try testing.expectEqual(@as(u16, 0x504), device.bus.read_reg.?(null, 0x3C, 0x300A, &val));
+    try testing.expectEqual(@as(u16, 0x504), device.bus.read_reg.?(device.bus.ctx, 0x3C, 0x300A, null));
+    try testing.expectEqual(@as(u16, 0x504), device.bus.write_reg.?(null, 0x3C, 0x300A, 0x01));
+
+    var zero_ctx: binder.I2cCtx = .{};
+    try testing.expectEqual(@as(u16, 0x504), device.bus.read_reg.?(&zero_ctx, 0x3C, 0x300A, &val));
+    try testing.expectEqual(@as(u16, 0x504), device.bus.write_reg.?(&zero_ctx, 0x3C, 0x300A, 0x01));
+}

@@ -134,6 +134,15 @@ pub export fn fw_touch_cal_run(cfg: ?*const RunConfig, out_matrix: ?*Matrix) cal
     return fw_touch_cal_compute(&samples, &targets, implementation.n_targets, out);
 }
 
+fn matrixIsFinite(m: Matrix) bool {
+    return std.math.isFinite(m.a) and
+        std.math.isFinite(m.b) and
+        std.math.isFinite(m.c) and
+        std.math.isFinite(m.d) and
+        std.math.isFinite(m.e) and
+        std.math.isFinite(m.f);
+}
+
 /// `fw_touch_cal_apply`: map one raw sample onto the panel.
 pub export fn fw_touch_cal_apply(
     raw: Point,
@@ -145,6 +154,7 @@ pub export fn fw_touch_cal_apply(
     const transform = matrix orelse return err(.null_ptr);
     const out = out_screen orelse return err(.null_ptr);
     if (screen_width == 0 or screen_height == 0) return err(.invalid_arg);
+    if (!matrixIsFinite(transform.*)) return err(.invalid_arg);
 
     out.* = implementation.applyMatrix(raw, transform.*, screen_width, screen_height);
     return err(.ok);
@@ -161,6 +171,7 @@ pub export fn fw_touch_cal_save(
 ) callconv(.c) RawErr {
     const transform = matrix orelse return err(.null_ptr);
     const destination = dst orelse return err(.null_ptr);
+    if (!matrixIsFinite(transform.*)) return err(.invalid_arg);
 
     implementation.serialize(transform.*, destination[0..dst_size]) catch |encode_err| switch (encode_err) {
         error.ShortBuffer => return err(.invalid_size),
@@ -185,6 +196,7 @@ pub export fn fw_touch_cal_load(
         error.BadHeader => return err(.invalid_arg),
         error.CrcMismatch => return err(.crc_mismatch),
     };
+    if (!matrixIsFinite(decoded)) return err(.invalid_arg);
 
     out.* = decoded;
     return err(.ok);
@@ -206,7 +218,7 @@ const Stub = struct {
     forced_err: u16 = 0,
 
     fn draw(ctx: ?*anyopaque, target: Point) callconv(.c) u16 {
-        const self: *Stub = @ptrCast(@alignCast(ctx.?));
+        const self: *Stub = @ptrCast(@alignCast(ctx orelse return err(.null_ptr)));
         if (self.forced_err != 0) return self.forced_err;
         if (self.n_draws < implementation.n_targets) {
             self.draws[self.n_draws] = target;
@@ -216,7 +228,7 @@ const Stub = struct {
     }
 
     fn read(ctx: ?*anyopaque, out_raw: *Point) callconv(.c) u16 {
-        const self: *Stub = @ptrCast(@alignCast(ctx.?));
+        const self: *Stub = @ptrCast(@alignCast(ctx orelse return err(.null_ptr)));
         if (self.reads_idx >= self.reads.len) return err(.hw_error);
         out_raw.* = self.reads[self.reads_idx];
         self.reads_idx += 1;
@@ -468,4 +480,23 @@ test "save accepts a destination larger than the blob and writes only the blob" 
     var big: [implementation.blob_size * 2]u8 = @splat(0xAA);
     try std.testing.expectEqual(err(.ok), fw_touch_cal_save(&identity, &big, big.len));
     for (big[implementation.blob_size..]) |byte| try std.testing.expectEqual(@as(u8, 0xAA), byte);
+}
+
+test "apply, save, and load reject non-finite NaN and Inf calibration matrices" {
+    const bad_nan: Matrix = .{ .a = std.math.nan(f32), .e = 1 };
+    const bad_inf: Matrix = .{ .a = 1, .e = std.math.inf(f32) };
+    var out: Point = .{ .x = 77, .y = 88 };
+    try std.testing.expectEqual(err(.invalid_arg), fw_touch_cal_apply(.{ .x = 10, .y = 10 }, &bad_nan, 800, 480, &out));
+    try std.testing.expectEqual(err(.invalid_arg), fw_touch_cal_apply(.{ .x = 10, .y = 10 }, &bad_inf, 800, 480, &out));
+    try std.testing.expectEqual(@as(i32, 77), out.x);
+
+    var blob: [implementation.blob_size]u8 = @splat(0);
+    try std.testing.expectEqual(err(.invalid_arg), fw_touch_cal_save(&bad_nan, &blob, blob.len));
+    try std.testing.expectEqual(err(.invalid_arg), fw_touch_cal_save(&bad_inf, &blob, blob.len));
+
+    // Craft a valid-CRC blob containing a NaN coefficient via internal serializer.
+    try implementation.serialize(bad_nan, &blob);
+    var loaded: Matrix = identity;
+    try std.testing.expectEqual(err(.invalid_arg), fw_touch_cal_load(&blob, blob.len, &loaded));
+    try std.testing.expectEqual(identity, loaded);
 }

@@ -123,3 +123,19 @@ test "bind refuses null pointers, a missing row and a missing sink" {
     rows.delay_ms = null;
     try std.testing.expectEqual(@as(c.ra8_err_t, 0x103), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
 }
+
+test "capture transport wrappers handle null ctx safely without trapping" {
+    var inner: Inner = .{};
+    var text: Text = .{};
+    var cap: capture.fw_c6link_capture_t = undefined;
+    var bound: c.fw_c6link_transport_t = undefined;
+    const rows = innerRows(&inner);
+    try std.testing.expectEqual(@as(c.ra8_err_t, 0), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
+
+    var tx: [4]u8 = @splat(0);
+    var rx: [4]u8 = @splat(0);
+    try std.testing.expectEqual(@as(c.ra8_err_t, 0x504), bound.transfer.?(null, &tx, &rx, 4));
+    try std.testing.expect(!bound.handshake_active.?(null));
+    bound.delay_ms.?(null, 10);
+    try std.testing.expectEqual(@as(usize, 0), text.pieces);
+}

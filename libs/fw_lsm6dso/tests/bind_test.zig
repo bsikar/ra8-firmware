@@ -208,3 +208,20 @@ test "the binding state is the house seam plus the target address" {
     try testing.expectEqual(@as(usize, 0), @offsetOf(binder.I2cCtx, "bus"));
     try testing.expect(@offsetOf(binder.I2cCtx, "target_7b") >= @sizeOf(binder.BusOps));
 }
+
+test "read and write trampolines reject null buf, null ctx, and zeroed I2cCtx" {
+    FakeBus.reset();
+    var device: driver.Device = .{};
+    var context: binder.I2cCtx = .{};
+    try testing.expectEqual(@as(u16, 0), bind(&device, &context));
+
+    var byte: [1]u8 = .{0};
+    try testing.expectEqual(@as(u16, 0x504), device.bus.read_regs.?(null, 0x0F, &byte, 1));
+    try testing.expectEqual(@as(u16, 0x504), device.bus.read_regs.?(device.bus.ctx, 0x0F, null, 1));
+    try testing.expectEqual(@as(u16, 0x504), device.bus.write_regs.?(null, 0x10, &byte, 1));
+    try testing.expectEqual(@as(u16, 0x504), device.bus.write_regs.?(device.bus.ctx, 0x10, null, 1));
+
+    var zero_ctx: binder.I2cCtx = .{};
+    try testing.expectEqual(@as(u16, 0x504), device.bus.read_regs.?(&zero_ctx, 0x0F, &byte, 1));
+    try testing.expectEqual(@as(u16, 0x504), device.bus.write_regs.?(&zero_ctx, 0x10, &byte, 1));
+}

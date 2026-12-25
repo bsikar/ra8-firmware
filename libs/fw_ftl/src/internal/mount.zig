@@ -80,6 +80,9 @@ fn tailBytes(blocks: u32, logical_block_bytes: u16) u64 {
 /// `internal_split`: the tail sits at the top of the medium, so the FTL span is
 /// everything below it and the first reserved block index equals that span.
 pub fn splitFor(caps: core.Caps, cfg: CfgView) core.Outcome(Split) {
+    if (caps.logical_block_bytes == 0) {
+        return .{ .fault = core.err_invalid_arg };
+    }
     if (caps.block_count <= cfg.reserved_tail_blocks) {
         return .{ .fault = core.err_invalid_arg };
     }
@@ -117,6 +120,9 @@ pub fn mountedShape(handle: HandleView) core.Err {
 /// The half of `internal_mounted` that needs the device: the recorded tail must
 /// still lie inside it, and the staging buffer must still cover a whole tail.
 pub fn mountedAgainstDevice(handle: HandleView, caps: core.Caps) core.Outcome(u32) {
+    if (caps.logical_block_bytes == 0) {
+        return .{ .fault = core.err_invalid_arg };
+    }
     if (@as(u64, handle.reserved_lba) + @as(u64, handle.reserved_blocks) > caps.block_count) {
         return .{ .fault = core.err_invalid_state };
     }
@@ -328,4 +334,15 @@ test "the mount states keep the C's numbering" {
     try std.testing.expectEqual(@as(mount.State, 0), mount.state_cold);
     try std.testing.expectEqual(@as(mount.State, 1), mount.state_resumed);
     try std.testing.expectEqual(@as(u32, 1), mount.reserved_tail_min);
+}
+
+test "zero logical block size is rejected before tail geometry arithmetic" {
+    switch (splitFor(makeCaps(16, 0), goodCfg())) {
+        .fault => |f| try std.testing.expectEqual(core.err_invalid_arg, f),
+        .value => return error.TestUnexpectedResult,
+    }
+    switch (mountedAgainstDevice(mountedHandle(), makeCaps(16, 0))) {
+        .fault => |f| try std.testing.expectEqual(core.err_invalid_arg, f),
+        .value => return error.TestUnexpectedResult,
+    }
 }

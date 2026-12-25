@@ -71,6 +71,7 @@ fn onEvent(ctx: ?*anyopaque, ev: ?*const implementation.Event) callconv(.c) void
 fn opOpen(ctx: ?*anyopaque) callconv(.c) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
+    if (self.arena == null) return nullPtr("ctx.arena");
 
     const cfg: implementation.LinkCfg = .{
         .transport = self.transport,
@@ -112,6 +113,7 @@ fn opRadioDown(ctx: ?*anyopaque) callconv(.c) u16 {
 
 fn opJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
+    if (self.link == null) return nullPtr("ctx.link");
     const name = ssid orelse return nullPtr("ssid");
 
     implementation.armJoin(self);
@@ -135,6 +137,7 @@ fn opLeave(ctx: ?*anyopaque) callconv(.c) u16 {
 
 fn opService(ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
+    if (self.link == null) return nullPtr("ctx.link");
     const sink = out_link orelse return nullPtr("out_link");
 
     var stats: implementation.Stats = .{};
@@ -147,6 +150,7 @@ fn opService(ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 {
 
 fn opGetMac(ctx: ?*anyopaque, out: ?*core.Mac) callconv(.c) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
+    if (self.link == null) return nullPtr("ctx.link");
     const sink = out orelse return nullPtr("out");
 
     var mac: implementation.Mac = .{};
@@ -159,6 +163,7 @@ fn opGetMac(ctx: ?*anyopaque, out: ?*core.Mac) callconv(.c) u16 {
 
 fn opGetAp(ctx: ?*anyopaque, out: ?*core.Ap) callconv(.c) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
+    if (self.link == null) return nullPtr("ctx.link");
     const sink = out orelse return nullPtr("out");
 
     var ap: implementation.ApInfo = .{};
@@ -225,6 +230,7 @@ pub export fn fw_wifi_c6link_setup(
     const source = cfg orelse return nullPtr("cfg");
     const sink = out_wcfg orelse return nullPtr("out_wcfg");
     if (source.link == null) return nullPtr("cfg.link");
+    if (source.arena == null) return nullPtr("cfg.arena");
     if (implementation.arenaTooSmall(source.arena_bytes)) return err_invalid_size;
 
     implementation.applyCfg(handle, source);
