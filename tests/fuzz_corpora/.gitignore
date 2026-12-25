@@ -1,0 +1,2 @@
+# Allow binary seed fixtures (*.bin, *.img) inside fuzz_corpora despite root ignore rules.
+!*

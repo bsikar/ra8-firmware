@@ -1,0 +1,17 @@
+{
+  "test_roots": [
+    "eil_kit.zig",
+    "test_eil_rtos.zig",
+    "test_eil_security.zig",
+    "test_eil_faults.zig",
+    "test_fuzz_regress.zig"
+  ],
+  "covered_sources": [
+    "eil_kit.zig",
+    "test_eil_rtos.zig",
+    "test_eil_security.zig",
+    "test_eil_faults.zig",
+    "test_fuzz_regress.zig"
+  ],
+  "minimum_tests": 12
+}

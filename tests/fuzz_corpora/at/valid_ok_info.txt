@@ -1,0 +1,4 @@
+AT+CGMI
+RA8MODEM
+
+OK
