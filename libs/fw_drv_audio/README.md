@@ -49,6 +49,14 @@ Cortex-M85 / Cortex-M33 firmware and deterministic mock-bus host testing.
   profiles, and a 24-byte `'ACAL'` IEEE CRC-32 NVM codec.
 - **`telemetry.zig`** — Unified live `AudioTelemetry` snapshot capture and
   zero-heap single-line summary and JSON formatters.
+- **`usb_uac2.zig`** — XMOS XU316 UAC2 asynchronous 16.16 feedback bridge with
+  anti-windup PI DMA drift control, host rate (`44.1..768 kHz` / DoP /
+  DSD64..DSD512) and 0.5 dB volume/mute sync to `ES9039Q2M`, and exclusive
+  USB-DAC ownership lock.
+- **`self_test.zig`** — Zero-heap audio subsystem POST probing `ES9039Q2M`
+  (`0x48`), `TLV320ADC5120` (`0x4E`), HV-off dry relay continuity, wet-jack ADC
+  sanity, `FSC-BT1058` UART AT echo, and `XU316` heartbeat into a compact
+  `PostReport` bitmask and summary string.
 
 ## Build & Verification
 

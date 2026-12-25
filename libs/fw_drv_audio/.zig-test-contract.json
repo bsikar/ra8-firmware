@@ -16,7 +16,9 @@
     "src/amp_relays.zig",
     "src/amp_protection.zig",
     "src/calibration.zig",
-    "src/telemetry.zig"
+    "src/telemetry.zig",
+    "src/usb_uac2.zig",
+    "src/self_test.zig"
   ],
-  "minimum_tests": 50
+  "minimum_tests": 55
 }

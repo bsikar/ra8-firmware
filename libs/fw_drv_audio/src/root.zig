@@ -20,6 +20,8 @@ pub const amp_relays = @import("amp_relays.zig");
 pub const amp_protection = @import("amp_protection.zig");
 pub const calibration = @import("calibration.zig");
 pub const telemetry = @import("telemetry.zig");
+pub const usb_uac2 = @import("usb_uac2.zig");
+pub const self_test = @import("self_test.zig");
 
 pub const I2cBus = bus.I2cBus;
 pub const I2cError = bus.I2cError;
@@ -41,6 +43,9 @@ pub const AmpRelays = amp_relays.AmpRelays;
 pub const AmpProtectionFsm = amp_protection.AmpProtectionFsm;
 pub const UnitCalibration = calibration.UnitCalibration;
 pub const AudioTelemetry = telemetry.AudioTelemetry;
+pub const Uac2BridgeController = usb_uac2.Uac2BridgeController;
+pub const FeedbackLoop = usb_uac2.FeedbackLoop;
+pub const PostReport = self_test.PostReport;
 
 test {
     _ = bus;
@@ -56,6 +61,8 @@ test {
     _ = amp_protection;
     _ = calibration;
     _ = telemetry;
+    _ = usb_uac2;
+    _ = self_test;
 }
 
 test "end-to-end audio pipeline coordinates XU316 USB-DAC, ES9039Q2M, and AmpRelays soft-mute" {
@@ -269,4 +276,101 @@ test "Phase 3 cross-module integration: ACAL impedance profile, protection FSM, 
     const line = try snap.formatSummary(&buf);
     try std.testing.expect(std.mem.indexOf(u8, line, "z=300ohm") != null);
     try std.testing.expect(std.mem.indexOf(u8, line, "prot=normal") != null);
+}
+
+test "Phase 4 cross-module integration: audio POST gates exclusive UAC2 streaming and telemetry" {
+    var clk = mock.MockClock{};
+    var i2c = mock.MockI2cBus{};
+
+    const dac_dev = i2c.addDevice(es9039q2m.default_i2c_addr).?;
+    dac_dev.regs[es9039q2m.reg.chip_id_read] = es9039q2m.expected_chip_id;
+    dac_dev.on_write = struct {
+        fn cb(d: *mock.MockI2cBus.Device, r: u8, val: u8) void {
+            if (r == es9039q2m.reg.system_config and (val & es9039q2m.reg.sys_soft_reset_bit) != 0) {
+                d.regs[r] = val & ~es9039q2m.reg.sys_soft_reset_bit;
+            } else if (r == es9039q2m.reg.data_path_config) {
+                d.regs[es9039q2m.reg.status_read] = es9039q2m.reg.status_locked_bit | es9039q2m.reg.status_dsd_bit;
+            }
+        }
+    }.cb;
+
+    _ = i2c.addDevice(tlv320adc5120.default_i2c_addr).?;
+
+    const xu_dev = i2c.addDevice(xu316_usb.default_i2c_addr).?;
+    xu_dev.regs[xu316_usb.reg.magic] = xu316_usb.expected_magic;
+    xu_dev.regs[xu316_usb.reg.protocol_ver] = xu316_usb.expected_protocol_ver;
+    xu_dev.regs[xu316_usb.reg.status] = xu316_usb.reg.status_ready_bit;
+    xu_dev.on_write = struct {
+        fn cb(d: *mock.MockI2cBus.Device, r: u8, val: u8) void {
+            if (r == xu316_usb.reg.command and val == xu316_usb.reg.cmd_apply_clock) {
+                d.regs[xu316_usb.reg.status] |= xu316_usb.reg.status_clock_locked_bit;
+            }
+        }
+    }.cb;
+
+    var bt_uart = mock.MockUartBus{};
+    try std.testing.expect(bt_uart.pushRx("OK\r\n"));
+
+    var mute_n = mock.MockGpioPin{};
+    var out_sel = mock.MockGpioPin{};
+    var aux_en = mock.MockGpioPin{};
+    var aux_pg = mock.MockGpioPin{ .level = true };
+    var desk_en = mock.MockGpioPin{};
+    var rail_sel = mock.MockGpioPin{};
+    var gain_sel = mock.MockGpioPin{};
+    var det35_n = mock.MockGpioPin{ .level = true };
+    var det44_n = mock.MockGpioPin{ .level = false };
+    var fault_n = mock.MockGpioPin{ .level = true };
+    var therm_n = mock.MockGpioPin{ .level = true };
+
+    const post = self_test.runPost(.{
+        .i2c = i2c.i2cBus(),
+        .relay_pins = .{
+            .mute_relay_n = mute_n.pin(),
+            .out_sel = out_sel.pin(),
+            .aux_en = aux_en.pin(),
+            .aux_pg = aux_pg.pin(),
+            .desk_en = desk_en.pin(),
+            .hp_rail_sel = rail_sel.pin(),
+            .gain_sel = gain_sel.pin(),
+            .jack_det_35_n = det35_n.pin(),
+            .jack_det_44_n = det44_n.pin(),
+            .fault_n = fault_n.pin(),
+            .therm_alert_n = therm_n.pin(),
+        },
+        .wet_adc = .{ .jack35_mv = 3_290, .jack44_mv = 30 },
+        .bt_uart = bt_uart.uartBus(),
+        .clock = clk.clock(),
+    });
+    try std.testing.expect(post.allPassed());
+    try std.testing.expect(post.hv_remained_off);
+
+    // After POST passes, acquire exclusive UAC2 USB-DAC mode and stream DSD512.
+    var dac = try Es9039q2m.init(i2c.i2cBus(), clk.clock(), .{});
+    var xu_core = mock.MockGpioPin{};
+    var xu_rst = mock.MockGpioPin{};
+    var xu_clk = mock.MockGpioPin{};
+    var hub_rst = mock.MockGpioPin{};
+    var xu = try Xu316Usb.init(
+        i2c.i2cBus(),
+        clk.clock(),
+        .{ .core_en = xu_core.pin(), .reset_n = xu_rst.pin(), .clk_sel = xu_clk.pin(), .hub_reset_n = hub_rst.pin() },
+        .{},
+    );
+    var uac2 = Uac2BridgeController.init(&xu, .{});
+    try uac2.acquireExclusiveMode(42);
+    xu_dev.regs[xu316_usb.reg.audio_format] = @backingInt(xu316_usb.Uac2Format.dsd_native);
+    xu_dev.regs[xu316_usb.reg.sample_rate] = @backingInt(xu316_usb.Uac2Rate.dsd512);
+    xu_dev.regs[xu316_usb.reg.host_vol_atten] = 20;
+
+    const step = try uac2.pollAndSync(42, &dac, 480, 1_024, null, .bal_4_4mm, .{});
+    try std.testing.expect(step.format_changed);
+    try std.testing.expect(step.feedback_q16_16 > usb_uac2.nominalFeedbackQ16_16(705_600));
+
+    const snap = AudioTelemetry.capture(.{ .dac = &dac, .usb = &xu });
+    var buf: [256]u8 = undefined;
+    const line = try snap.formatSummary(&buf);
+    try std.testing.expect(std.mem.indexOf(u8, line, "dac=22579200Hz/") != null);
+    try std.testing.expect(std.mem.indexOf(u8, line, "usb=usb_dac") != null);
+    try uac2.releaseExclusiveMode(42);
 }
