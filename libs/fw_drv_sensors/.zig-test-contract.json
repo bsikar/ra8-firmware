@@ -1,0 +1,15 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/mock.zig",
+    "src/tt21100.zig",
+    "src/hall_cover.zig",
+    "src/als.zig",
+    "src/accel.zig"
+  ],
+  "minimum_tests": 12
+}
