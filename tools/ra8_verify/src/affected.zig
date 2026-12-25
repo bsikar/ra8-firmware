@@ -7,7 +7,9 @@
 //!
 //! Key cache-orthogonality guarantee: editing `<app>/verify.zon` (or display
 //! golden files) selects ONLY that app's EIL/HIL run with `arm_build_dirty=false`,
-//! never invalidating ARM ELF build caches.
+//! never invalidating ARM ELF build caches. Editing `tools/eil_harness/**` keeps
+//! `arm_build_dirty=false` while enabling full EIL across all 4 target classes
+//! and Tier-2 suites. Unrecognized non-skip paths fail closed to full mode.
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
@@ -17,19 +19,28 @@ const hil_lanes = @import("hil_lanes.zig");
 const parity = @import("parity.zig");
 
 const full_exact_paths = [_][]const u8{
+    ".zig-host-target.json",
+    ".zig-test-contract.json",
+    "VERSION",
     "build.zig",
     "build.zig.zon",
     "ci/ci-config.json",
     "ci/hil-lanes.json",
     "ci/toolchain.json",
-    "VERSION",
+    "justfile",
+    "pyproject.toml",
+    "uv.lock",
 };
 
 const full_prefixes = [_][]const u8{
     ".github/workflows/",
+    "config/",
+    "just/",
     "libs/fw_arch_armv8m/",
     "libs/ra8_posix/",
-    "config/",
+    "scripts/builders/",
+    "scripts/ci/",
+    "scripts/emu/",
     "tools/zig_build/",
 };
 
@@ -44,6 +55,13 @@ const universal_app_modules = [_][]const u8{
     "libs/ra8_hal",
     "libs/ra8_regs",
     "libs/fw_arch_armv8m",
+};
+
+const all_tier2_suites = [_][]const u8{
+    "test-eil-faults",
+    "test-eil-rtos",
+    "test-eil-security",
+    "test-fuzz-regress",
 };
 
 pub const BoardPlan = struct {
@@ -213,6 +231,25 @@ fn makeBoardPlan(apps: []const []const u8) BoardPlan {
     return .{ .run = true, .mode = "scoped", .apps = apps };
 }
 
+fn fullBoardPlan() BoardPlan {
+    return .{ .run = true, .mode = "full", .apps = &.{} };
+}
+
+fn skipReport() AffectedReport {
+    return .{
+        .mode = "skip",
+        .arm_build_dirty = false,
+        .eil_harness_dirty = false,
+        .ra8_verify_dirty = false,
+        .affected_modules = &.{},
+        .ek_ra8d2 = .{ .run = false, .mode = "skip", .apps = &.{} },
+        .fpb_ra8e1 = .{ .run = false, .mode = "skip", .apps = &.{} },
+        .fpb_ra4t1 = .{ .run = false, .mode = "skip", .apps = &.{} },
+        .ra8p1 = .{ .run = false, .mode = "skip", .apps = &.{} },
+        .tier2_suites = &.{},
+    };
+}
+
 pub fn computeAffected(
     gpa: std.mem.Allocator,
     arena: std.mem.Allocator,
@@ -228,20 +265,7 @@ pub fn computeAffected(
         if (clean.len > 0) try changed.append(arena, clean);
     }
 
-    if (changed.items.len == 0) {
-        return .{
-            .mode = "skip",
-            .arm_build_dirty = false,
-            .eil_harness_dirty = false,
-            .ra8_verify_dirty = false,
-            .affected_modules = &.{},
-            .ek_ra8d2 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .fpb_ra8e1 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .fpb_ra4t1 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .ra8p1 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .tier2_suites = &.{},
-        };
-    }
+    if (changed.items.len == 0) return skipReport();
 
     var modules = std.StringHashMap(void).init(arena);
     for ([_][]const u8{ "libs", "apps/shared_libs" }) |root_sub| {
@@ -351,6 +375,7 @@ pub fn computeAffected(
     var arm_dirty = false;
     var harness_dirty = false;
     var verify_dirty = false;
+    var eil_all_boards = false;
 
     var seed_mods = std.StringHashMap(void).init(arena);
     var direct_apps = std.StringHashMap(void).init(arena);
@@ -367,23 +392,29 @@ pub fn computeAffected(
             continue;
         }
         if (std.mem.startsWith(u8, p, "tools/eil_harness/")) {
+            // RFC 0002 §1.2 & §5.1: 0% ARM cache invalidation, full EIL across all boards & Tier-2.
             harness_dirty = true;
+            eil_all_boards = true;
+            for (all_tier2_suites) |s| try tier2.put(s, {});
             continue;
         }
         if (std.mem.startsWith(u8, p, "tools/ra8_verify/")) {
             verify_dirty = true;
             continue;
         }
-        if (std.mem.startsWith(u8, p, "tests/eil/rtos")) {
-            try tier2.put("test-eil-rtos", {});
-            continue;
-        }
-        if (std.mem.startsWith(u8, p, "tests/eil/security")) {
-            try tier2.put("test-eil-security", {});
-            continue;
-        }
-        if (std.mem.startsWith(u8, p, "tests/eil/faults")) {
-            try tier2.put("test-eil-faults", {});
+        if (std.mem.startsWith(u8, p, "tests/eil/")) {
+            if (std.mem.startsWith(u8, p, "tests/eil/rtos")) {
+                try tier2.put("test-eil-rtos", {});
+            } else if (std.mem.startsWith(u8, p, "tests/eil/security")) {
+                try tier2.put("test-eil-security", {});
+            } else if (std.mem.startsWith(u8, p, "tests/eil/faults")) {
+                try tier2.put("test-eil-faults", {});
+            } else {
+                // Shared tests/eil/ support (e.g. eil_kit.zig) affects all Tier-2 EIL suites.
+                try tier2.put("test-eil-rtos", {});
+                try tier2.put("test-eil-security", {});
+                try tier2.put("test-eil-faults", {});
+            }
             continue;
         }
         if (std.mem.startsWith(u8, p, "tests/fuzz_corpora/")) {
@@ -397,6 +428,7 @@ pub fn computeAffected(
             continue;
         }
 
+        var matched = false;
         for (app_nodes.items) |node| {
             const pfx = try std.fmt.allocPrint(arena, "{s}/", .{node.rel_dir});
             if (std.mem.startsWith(u8, p, pfx)) {
@@ -405,49 +437,49 @@ pub fn computeAffected(
                 if (!std.mem.eql(u8, rel_inside, "verify.zon") and !std.mem.startsWith(u8, rel_inside, "fixtures/")) {
                     arm_dirty = true;
                 }
+                matched = true;
                 break;
+            }
+            for (node.extra_sources) |extra_raw| {
+                const extra_norm = try fs_util.normalizeSlashes(arena, extra_raw);
+                const extra_clean = std.mem.trimStart(u8, extra_norm, "./");
+                if (extra_clean.len == 0) continue;
+                const app_rel_extra = try std.fmt.allocPrint(arena, "{s}/{s}", .{ node.rel_dir, extra_clean });
+                if (std.mem.eql(u8, p, extra_clean) or std.mem.eql(u8, p, app_rel_extra)) {
+                    try direct_apps.put(node.rel_dir, {});
+                    arm_dirty = true;
+                    matched = true;
+                }
             }
             if (node.golden_file) |gf| {
                 if (std.mem.eql(u8, p, gf) or std.mem.startsWith(u8, p, try std.fmt.allocPrint(arena, "{s}/", .{gf}))) {
                     try direct_apps.put(node.rel_dir, {});
+                    matched = true;
                 }
             }
         }
+        if (!matched) {
+            // Fail closed on unrecognized non-skip paths so CI never silently skips.
+            is_full = true;
+            arm_dirty = true;
+            harness_dirty = true;
+        }
     }
 
-    if (!any_non_skip) {
-        return .{
-            .mode = "skip",
-            .arm_build_dirty = false,
-            .eil_harness_dirty = false,
-            .ra8_verify_dirty = false,
-            .affected_modules = &.{},
-            .ek_ra8d2 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .fpb_ra8e1 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .fpb_ra4t1 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .ra8p1 = .{ .run = false, .mode = "skip", .apps = &.{} },
-            .tier2_suites = &.{},
-        };
-    }
+    if (!any_non_skip) return skipReport();
 
     if (is_full) {
-        const all_tier2 = try arena.dupe([]const u8, &.{
-            "test-eil-faults",
-            "test-eil-rtos",
-            "test-eil-security",
-            "test-fuzz-regress",
-        });
         return .{
             .mode = "full",
             .arm_build_dirty = true,
             .eil_harness_dirty = true,
             .ra8_verify_dirty = verify_dirty,
             .affected_modules = &.{},
-            .ek_ra8d2 = .{ .run = true, .mode = "full", .apps = &.{} },
-            .fpb_ra8e1 = .{ .run = true, .mode = "full", .apps = &.{} },
-            .fpb_ra4t1 = .{ .run = true, .mode = "full", .apps = &.{} },
-            .ra8p1 = .{ .run = true, .mode = "full", .apps = &.{} },
-            .tier2_suites = all_tier2,
+            .ek_ra8d2 = fullBoardPlan(),
+            .fpb_ra8e1 = fullBoardPlan(),
+            .fpb_ra4t1 = fullBoardPlan(),
+            .ra8p1 = fullBoardPlan(),
+            .tier2_suites = try arena.dupe([]const u8, &all_tier2_suites),
         };
     }
 
@@ -509,10 +541,10 @@ pub fn computeAffected(
         .eil_harness_dirty = harness_dirty,
         .ra8_verify_dirty = verify_dirty,
         .affected_modules = try sortedKeys(arena, &closure_mods),
-        .ek_ra8d2 = makeBoardPlan(try sortedKeys(arena, &ek_apps)),
-        .fpb_ra8e1 = makeBoardPlan(try sortedKeys(arena, &ra8e1_apps)),
-        .fpb_ra4t1 = makeBoardPlan(try sortedKeys(arena, &ra4t1_apps)),
-        .ra8p1 = makeBoardPlan(try sortedKeys(arena, &ra8p1_apps)),
+        .ek_ra8d2 = if (eil_all_boards) fullBoardPlan() else makeBoardPlan(try sortedKeys(arena, &ek_apps)),
+        .fpb_ra8e1 = if (eil_all_boards) fullBoardPlan() else makeBoardPlan(try sortedKeys(arena, &ra8e1_apps)),
+        .fpb_ra4t1 = if (eil_all_boards) fullBoardPlan() else makeBoardPlan(try sortedKeys(arena, &ra4t1_apps)),
+        .ra8p1 = if (eil_all_boards) fullBoardPlan() else makeBoardPlan(try sortedKeys(arena, &ra8p1_apps)),
         .tier2_suites = try sortedKeys(arena, &tier2),
     };
 }
