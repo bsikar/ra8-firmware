@@ -5,7 +5,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).
-        .ra8_zig_build = .{ .path = "../zig_build" },
+        .ra8_zig_build = .{ .path = "../host_ar" },
     },
     .paths = .{
         "build.zig",

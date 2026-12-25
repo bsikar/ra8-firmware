@@ -1,17 +1,15 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Combined workspace registry uniting all in-tree packages previously
-//! declared as `.path` dependencies in the root `build.zig.zon`.
+//! Unified workspace registry combining the declarative simple-package table,
+//! custom multi-module/option packages, codec packages, and `ra8_*` packages.
 
 const std = @import("std");
 const ws = @import("workspace.zig");
-const core_pkgs = @import("core_pkgs.zig");
-const fw_pkgs = @import("fw_pkgs.zig");
-const media_pkgs = @import("media_pkgs.zig");
+const simple_pkgs = @import("simple_pkgs.zig");
+const custom_pkgs = @import("custom_pkgs.zig");
+const codec_pkgs = @import("codec_pkgs.zig");
 const ra8_pkgs = @import("ra8_pkgs.zig");
-const book_pkgs = @import("book_pkgs.zig");
-const host_pkgs = @import("host_pkgs.zig");
 
 pub const Workspace = ws.Workspace;
 pub const Package = ws.Package;
@@ -26,12 +24,10 @@ pub fn forBuild(b: *std.Build) *ws.Workspace {
     }
     const created = b.allocator.create(ws.Workspace) catch @panic("OOM");
     created.* = ws.Workspace.init(b, &.{
-        core_pkgs.specs,
-        fw_pkgs.specs,
-        media_pkgs.specs,
+        simple_pkgs.specs,
+        custom_pkgs.specs,
+        codec_pkgs.specs,
         ra8_pkgs.specs,
-        book_pkgs.specs,
-        host_pkgs.specs,
     });
     cached_build = b;
     cached_ws = created;

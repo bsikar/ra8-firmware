@@ -4,7 +4,7 @@
     .fingerprint = 0xa43e306a90dd0b1b,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        .ra8_zig_build = .{ .path = "../zig_build" },
+        .ra8_zig_build = .{ .path = "../host_ar" },
     },
     .paths = .{
         "build.zig",

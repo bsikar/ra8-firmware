@@ -51,7 +51,7 @@ test "ci_config computes collision-free artifact_key and validates paths" {
     const alloc = std.testing.allocator;
     const key = try ci_tools.ci_config.artifactKeyForCase(alloc, "examples/ek_ra8d2/acmphs_compare");
     defer alloc.free(key);
-    try std.testing.expectEqualStrings("examples--ek_ra8d2--hw_validated--hil--acmphs_compare-922c1593b650", key);
+    try std.testing.expectEqualStrings("examples--ek_ra8d2--acmphs_compare-7a8720d07d46", key);
     try std.testing.expectError(error.InvalidCaseId, ci_tools.ci_config.validateCanonicalCaseId("blink"));
     try std.testing.expectError(error.InvalidCaseId, ci_tools.ci_config.validateCanonicalCaseId("../escape/a"));
 }

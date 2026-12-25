@@ -7,7 +7,6 @@
 //! semantics without spawning nested `build.zig` configurators.
 
 const std = @import("std");
-const builtin = @import("builtin");
 
 pub const Options = struct {
     target: ?std.Build.ResolvedTarget = null,
@@ -46,6 +45,15 @@ pub const Spec = struct {
     name: []const u8,
     root: []const u8,
     build_fn: BuildFn,
+};
+
+pub const LibOpts = struct {
+    sections: bool = false,
+    pic: bool = true,
+    /// `host_only` bundles compiler_rt on hosted targets so host binaries do
+    /// not miss Zig runtime helpers while avoiding soft-float libm shadowing
+    /// newlib on Cortex-M (RA8FW-943).
+    bundle_rt: enum { host_only, never, always } = .host_only,
 };
 
 pub const Entry = struct {
@@ -116,8 +124,34 @@ pub const PkgBuilder = struct {
         return self.b.path(self.join(rel));
     }
 
+    pub fn isFreestanding(self: *const PkgBuilder) bool {
+        return self.target.result.os.tag == .freestanding;
+    }
+
     pub fn dependency(self: *PkgBuilder, name: []const u8, opts: Options) Package {
         return self.ws.dependency(name, opts);
+    }
+
+    pub fn depMod(self: *PkgBuilder, dep_name: []const u8, mod_name: []const u8) *std.Build.Module {
+        return self.dependency(dep_name, .{
+            .target = self.target,
+            .optimize = self.optimize,
+        }).module(mod_name);
+    }
+
+    pub fn mod(
+        self: *PkgBuilder,
+        src: []const u8,
+        imports: []const std.Build.Module.Import,
+        pic: ?bool,
+    ) *std.Build.Module {
+        return self.b.createModule(.{
+            .root_source_file = self.path(src),
+            .target = self.target,
+            .optimize = self.optimize,
+            .imports = imports,
+            .pic = pic,
+        });
     }
 
     pub fn addModule(
@@ -125,13 +159,13 @@ pub const PkgBuilder = struct {
         name: []const u8,
         mod_opts: std.Build.Module.CreateOptions,
     ) *std.Build.Module {
-        const mod = self.b.createModule(mod_opts);
-        self.exportModule(name, mod);
-        return mod;
+        const created = self.b.createModule(mod_opts);
+        self.exportModule(name, created);
+        return created;
     }
 
-    pub fn exportModule(self: *PkgBuilder, name: []const u8, mod: *std.Build.Module) void {
-        self.entry.modules.put(name, mod) catch @panic("OOM");
+    pub fn exportModule(self: *PkgBuilder, name: []const u8, m: *std.Build.Module) void {
+        self.entry.modules.put(name, m) catch @panic("OOM");
     }
 
     pub fn addLibrary(
@@ -143,19 +177,35 @@ pub const PkgBuilder = struct {
         return lib;
     }
 
-    pub fn exportArtifact(
+    pub fn staticLib(
         self: *PkgBuilder,
         name: []const u8,
-        art: *std.Build.Step.Compile,
-    ) void {
+        root_mod: *std.Build.Module,
+        opts: LibOpts,
+    ) *std.Build.Step.Compile {
+        const lib = self.addLibrary(.{
+            .name = name,
+            .linkage = .static,
+            .root_module = root_mod,
+        });
+        lib.bundle_compiler_rt = switch (opts.bundle_rt) {
+            .host_only => !self.isFreestanding(),
+            .never => false,
+            .always => true,
+        };
+        if (opts.pic) lib.root_module.pic = true;
+        if (opts.sections) {
+            lib.link_function_sections = true;
+            lib.link_data_sections = true;
+        }
+        return lib;
+    }
+
+    pub fn exportArtifact(self: *PkgBuilder, name: []const u8, art: *std.Build.Step.Compile) void {
         self.entry.artifacts.put(name, art) catch @panic("OOM");
     }
 
-    pub fn addStep(
-        self: *PkgBuilder,
-        name: []const u8,
-        description: []const u8,
-    ) *std.Build.Step {
+    pub fn addStep(self: *PkgBuilder, name: []const u8, description: []const u8) *std.Build.Step {
         const step_info = self.b.graph.arena.create(std.Build.Step.TopLevel) catch @panic("OOM");
         const step_name = std.fmt.allocPrint(
             self.b.graph.arena,
@@ -174,23 +224,24 @@ pub const PkgBuilder = struct {
         return &step_info.step;
     }
 
-    pub fn exportStep(self: *PkgBuilder, name: []const u8, s: *std.Build.Step) void {
-        self.entry.steps.put(name, s) catch @panic("OOM");
+    /// Delegates a package step (such as `"test"` or `"freestanding-check"`)
+    /// to the package's own standalone `build.zig`, keeping each package's
+    /// `build.zig` as the single source of truth for its test suite.
+    pub fn addPkgCmdStep(self: *PkgBuilder, name: []const u8, subcmd: []const u8) void {
+        const cmd = self.b.addSystemCommand(&.{ self.b.graph.zig_exe, "build", subcmd });
+        if (self.optimize != .debug) {
+            cmd.addArg(self.b.fmt("-Doptimize={s}", .{@tagName(self.optimize)}));
+        }
+        if (self.opts.production_build) |v| {
+            cmd.addArg(self.b.fmt("-Dproduction_build={}", .{v}));
+        }
+        cmd.setName(self.b.fmt("{s} {s}", .{ self.name, subcmd }));
+        cmd.setCwd(self.path("."));
+        self.exportStep(name, &cmd.step);
     }
 
-    /// Mirrors `ra8_zig_build.configureHostTestRun` without crossing package
-    /// boundaries: skips execution on foreign hosts while still compiling.
-    pub fn configureHostTestRun(
-        self: *PkgBuilder,
-        test_step: *std.Build.Step,
-        tests: *std.Build.Step.Compile,
-        run: *std.Build.Step.Run,
-    ) void {
-        _ = self;
-        const resolved = tests.rootModuleTarget();
-        run.skip_foreign_checks = resolved.cpu.arch != builtin.cpu.arch or
-            resolved.os.tag != builtin.os.tag;
-        test_step.dependOn(&tests.step);
+    pub fn exportStep(self: *PkgBuilder, name: []const u8, s: *std.Build.Step) void {
+        self.entry.steps.put(name, s) catch @panic("OOM");
     }
 };
 
@@ -249,6 +300,9 @@ pub const Workspace = struct {
             .entry = entry,
         };
         spec.build_fn(&pb);
+        if (spec.root.len > 0 and !entry.steps.contains("test")) {
+            pb.addPkgCmdStep("test", "test");
+        }
 
         return .{ .ws = self, .name = spec.name, .root = spec.root, .entry = entry };
     }
