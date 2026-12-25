@@ -11,7 +11,9 @@
     "src/tps25751s.zig",
     "src/tmp1075.zig",
     "src/ltc2954.zig",
-    "src/power_tree.zig"
+    "src/power_tree.zig",
+    "src/power_budget.zig",
+    "src/diagnostics.zig"
   ],
-  "minimum_tests": 35
+  "minimum_tests": 40
 }

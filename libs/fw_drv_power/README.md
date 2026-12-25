@@ -1,9 +1,9 @@
 # `fw_drv_power`
 
-Standalone pure-Zig power, thermal, USB-C PD IC driver, and 25-rail power-tree
-sequencer library for 2S LiPo handheld systems. Designed with zero external
-runtime dependencies, zero dynamic allocation, mock-bus host testability, and
-Cortex-M85 freestanding compatibility.
+Standalone pure-Zig power, thermal, USB-C PD IC driver, 25-rail power-tree
+sequencer, real-time power budget, and diagnostics library for 2S LiPo handheld
+systems. Designed with zero external runtime dependencies, zero dynamic
+allocation, mock-bus host testability, and Cortex-M85 freestanding compatibility.
 
 ## Included Modules
 
@@ -15,6 +15,8 @@ Cortex-M85 freestanding compatibility.
 - `tmp1075.zig` -- TI TMP1075 temperature sensor driver (`0x49`): exact signed 12-bit Celsius decode, programmable alert/hysteresis thresholds, and tiered thermal policy (`.normal`, `.warm_throttle`, `.hot_disable_desktop_amp`, `.critical_shutdown`).
 - `ltc2954.zig` -- Analog Devices LTC2954 pushbutton power controller interface: power-key debounce, `INT#`/`KILL#` hold latch, soft-shutdown handshake with timeout fallback, and irreversible critical shutdown latch.
 - `power_tree.zig` -- Rev 1.1 full 25-rail power-tree sequencer: boot sequence, parent/child rail guards, camera sub-rail + `IIC1_CAM` isolation, portable (`+/-8.5 V`) vs desktop (`+/-12.0 V`) amp rail ramp with capacitor discharge, and emergency `LTC2954` `KILL#` latch.
+- `power_budget.zig` -- Real-time Rev 1.1 subsystem mW estimator, remaining E-Ink reading and audio playback runtime calculator from `MAX17261`, and `3.0 A` `J201` continuous battery discharge cap guard.
+- `diagnostics.zig` -- Zero-heap charge curve telemetry recorder (`ChargeCurveRecorder`) and monotonic, storm-safe fault history ring (`FaultHistoryRing`).
 
 ## Quick Verification
 

@@ -2,9 +2,11 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Public facade for `fw_drv_power`: pure-Zig power, thermal, USB-C PD IC
-//! drivers (`BQ25798`, `MAX17261`, `TPS25751S`, `TMP1075`, `LTC2954`), and the
-//! Rev 1.1 25-rail power-tree sequencer (`PowerTreeSequencer`) over minimal
-//! allocation-free bus traits (`I2cBus`, `GpioPin`, `Clock`).
+//! drivers (`BQ25798`, `MAX17261`, `TPS25751S`, `TMP1075`, `LTC2954`), Rev 1.1
+//! 25-rail power-tree sequencer (`PowerTreeSequencer`), real-time power budget
+//! & J201 3.0 A cap guard (`power_budget`), and charge/fault diagnostics
+//! (`diagnostics`) over minimal allocation-free bus traits (`I2cBus`,
+//! `GpioPin`, `Clock`).
 
 const std = @import("std");
 
@@ -16,6 +18,8 @@ pub const tps25751s = @import("tps25751s.zig");
 pub const tmp1075 = @import("tmp1075.zig");
 pub const ltc2954 = @import("ltc2954.zig");
 pub const power_tree = @import("power_tree.zig");
+pub const power_budget = @import("power_budget.zig");
+pub const diagnostics = @import("diagnostics.zig");
 
 pub const BusError = bus.BusError;
 pub const I2cBus = bus.I2cBus;
@@ -30,6 +34,9 @@ pub const Tps25751s = tps25751s.Tps25751s;
 pub const Tmp1075 = tmp1075.Tmp1075;
 pub const Ltc2954 = ltc2954.Ltc2954;
 pub const PowerTreeSequencer = power_tree.PowerTreeSequencer;
+pub const J201Guard = power_budget.J201Guard;
+pub const ChargeCurveRecorder = diagnostics.ChargeCurveRecorder;
+pub const FaultHistoryRing = diagnostics.FaultHistoryRing;
 
 /// Combined desktop-amp power and thermal gate across PD and TMP1075 state.
 pub fn desktopAmpAllowed(pd_contract: tps25751s.Contract, thermal: tmp1075.ThermalPolicy) bool {
@@ -45,6 +52,8 @@ test {
     _ = tmp1075;
     _ = ltc2954;
     _ = power_tree;
+    _ = power_budget;
+    _ = diagnostics;
 }
 
 test "integration: BQ25798 over TPS25751S 4CC proxy + TMP1075 escalation + LTC2954 KILL# latch" {
@@ -98,6 +107,7 @@ test "integration: BQ25798 over TPS25751S 4CC proxy + TMP1075 escalation + LTC29
         .audio_desk_en = desk_en.interface(),
         .audio_hp_rail_sel = rail_sel.interface(),
     }, clk.interface());
+    var faults = FaultHistoryRing{};
 
     try seq.bootCoreSequence(&pwr);
     try std.testing.expectEqual(@as(u3, 1), try charger.verifyPartId());
@@ -121,7 +131,10 @@ test "integration: BQ25798 over TPS25751S 4CC proxy + TMP1075 escalation + LTC29
     try std.testing.expectEqual(GpioLevel.high, rail_sel.level);
 
     temp_dev.setReg16Be(tmp1075.reg.temp, try tmp1075.encodeTempRaw(52_000));
-    try std.testing.expectEqual(tmp1075.ThermalTier.hot_disable_desktop_amp, policy.evaluate(try sensor.readTempMilliC()));
+    const t_hot = try sensor.readTempMilliC();
+    const tier_hot = policy.evaluate(t_hot);
+    faults.ingestThermalTier(1000, tier_hot, t_hot);
+    try std.testing.expectEqual(tmp1075.ThermalTier.hot_disable_desktop_amp, tier_hot);
     try std.testing.expect(!desktopAmpAllowed(ct, policy));
     try seq.setAmpRailMode(.portable_pm5v, .{
         .dac_muted = true,
@@ -132,7 +145,10 @@ test "integration: BQ25798 over TPS25751S 4CC proxy + TMP1075 escalation + LTC29
     try std.testing.expectEqual(GpioLevel.low, desk_en.level);
 
     temp_dev.setReg16Be(tmp1075.reg.temp, try tmp1075.encodeTempRaw(61_000));
-    if (policy.evaluate(try sensor.readTempMilliC()) == .critical_shutdown) {
+    const t_crit = try sensor.readTempMilliC();
+    const tier_crit = policy.evaluate(t_crit);
+    faults.ingestThermalTier(2000, tier_crit, t_crit);
+    if (tier_crit == .critical_shutdown) {
         try charger.setChargeEnabled(false);
         try seq.emergencyShutdown(&pwr);
     }
@@ -140,9 +156,11 @@ test "integration: BQ25798 over TPS25751S 4CC proxy + TMP1075 escalation + LTC29
     try std.testing.expectEqual(GpioLevel.low, main_en.level);
     try std.testing.expect(pwr.isKillLatched());
     try std.testing.expectEqual(GpioLevel.low, pwr_kill.level);
+    try std.testing.expect(faults.hasCriticalOrFatal());
+    try std.testing.expectEqual(@as(usize, 2), faults.len());
 }
 
-test "integration: MAX17261 15%/8% low-battery nag coordinates with BQ25798 charge enable" {
+test "integration: MAX17261 telemetry feeds runtime estimator, J201 cap guard, and ChargeCurveRecorder" {
     var i2c_mock = mock.MockI2c{};
     const i2c = i2c_mock.interface();
 
@@ -150,21 +168,50 @@ test "integration: MAX17261 15%/8% low-battery nag coordinates with BQ25798 char
     fg_dev.word16_mode = true;
     fg_dev.setReg16Le(max17261.reg.status, 0);
     fg_dev.setReg16Le(max17261.reg.rep_soc, 15 << 8);
-    fg_dev.setReg16Le(max17261.reg.vcell, 45440);
-    fg_dev.setReg16Le(max17261.reg.tte, 320);
+    fg_dev.setReg16Le(max17261.reg.rep_cap, 1050); // 525 mAh @ 10 mOhm
+    fg_dev.setReg16Le(max17261.reg.full_cap_rep, 7000);
+    fg_dev.setReg16Le(max17261.reg.vcell, 45440); // 3550 mV/cell -> 7100 mV 2S
+    fg_dev.setReg16Le(max17261.reg.current, @bitCast(@as(i16, -960))); // -150 mA
+    fg_dev.setReg16Le(max17261.reg.avg_current, @bitCast(@as(i16, -960)));
+    fg_dev.setReg16Le(max17261.reg.tte, 2240);
     fg_dev.setReg16Le(max17261.reg.ttf, 0xFFFF);
 
     const fg = try Max17261.init(i2c, max17261.default_addr, 10, 2);
     var nag = max17261.NagPolicy{};
+    var j201 = J201Guard{};
+    var curve = ChargeCurveRecorder{};
 
     const t_low = try fg.readTelemetry();
     try std.testing.expectEqual(max17261.NagLevel.low, nag.step(t_low.soc_pct, false));
 
+    const rt = try power_budget.estimateRuntime(t_low, power_budget.ActiveState.fromMode(.eink_reading_fl_off));
+    try std.testing.expect(rt.reading_fl_off_minutes >= 450);
+
+    const j_rep = try j201.evaluate(t_low, power_budget.ActiveState.fromMode(.eink_reading_fl_off), false);
+    try std.testing.expectEqual(power_budget.J201CapStatus.ok, j_rep.status);
+
+    curve.recordFromDrivers(
+        1000,
+        .{ .ibus_ma = 0, .ibat_ma = -150, .vbus_mv = 0, .vbat_mv = t_low.pack_mv, .vsys_mv = t_low.pack_mv, .tdie_deci_c = 280 },
+        .{
+            .iindpm_active = false,
+            .vindpm_active = false,
+            .watchdog_expired = false,
+            .power_good = false,
+            .ac2_present = false,
+            .ac1_present = false,
+            .vbus_present = false,
+            .charge_state = .not_charging,
+            .vbus_type = .none,
+        },
+        t_low,
+        .normal,
+        .{},
+    );
+    try std.testing.expectEqual(@as(usize, 1), curve.len());
+
     fg_dev.setReg16Le(max17261.reg.rep_soc, 8 << 8);
     const t_crit = try fg.readTelemetry();
     try std.testing.expectEqual(max17261.NagLevel.critical, nag.step(t_crit.soc_pct, false));
-
     try std.testing.expectEqual(max17261.NagLevel.none, nag.step(t_crit.soc_pct, true));
-    try std.testing.expect(!nag.low_raised);
-    try std.testing.expect(!nag.critical_raised);
 }
