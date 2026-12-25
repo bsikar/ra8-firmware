@@ -346,7 +346,7 @@ pub const Tokenizer = struct {
         const target = if (raw_tag == .style) "</style" else "</script";
         var i = self.pos;
         while (i < self.input.len) : (i += 1) {
-            if (self.input[i] == '<' and i + target.len <= self.input.len) {
+            if (self.input[i] == '<' and target.len <= self.input.len - i) {
                 if (xhtmlEqlCI(self.input[i .. i + target.len], target)) {
                     const after = i + target.len;
                     if (after == self.input.len or self.input[after] == '>' or std.ascii.isWhitespace(self.input[after])) {
@@ -488,7 +488,7 @@ pub fn decodeEntities(arena: *FixedArena, raw: []const u8) arena_mod.Error![]con
                     if (decodeEntityCodepoint(ent)) |cp| {
                         var utf8_buf: [4]u8 = undefined;
                         if (std.unicode.utf8Encode(cp, &utf8_buf)) |n| {
-                            if (out_len + n <= out.len) {
+                            if (n <= out.len - out_len) {
                                 @memcpy(out[out_len .. out_len + n], utf8_buf[0..n]);
                                 out_len += n;
                                 i = semi + 1;
@@ -499,8 +499,10 @@ pub fn decodeEntities(arena: *FixedArena, raw: []const u8) arena_mod.Error![]con
                 }
             }
         }
-        out[out_len] = raw[i];
-        out_len += 1;
+        if (out_len < out.len) {
+            out[out_len] = raw[i];
+            out_len += 1;
+        }
         i += 1;
     }
     return out[0..out_len];
@@ -619,7 +621,8 @@ pub fn parse(arena: *FixedArena, input: []const u8) arena_mod.Error!Document {
                 implicitClose(&nodes, &stack, &depth, token.tag);
 
                 const parent_idx = stack[depth - 1];
-                const new_idx: NodeIndex = @intCast(nodes.items.len);
+                const new_idx: NodeIndex = std.math.cast(NodeIndex, nodes.items.len) orelse return error.OutOfMemory;
+                if (new_idx == none) return error.OutOfMemory;
                 try nodes.append(arena, .{
                     .kind = .element,
                     .tag = token.tag,
@@ -675,7 +678,8 @@ pub fn parse(arena: *FixedArena, input: []const u8) arena_mod.Error!Document {
                 }
                 if (parent.tag == .script) continue;
 
-                const new_idx: NodeIndex = @intCast(nodes.items.len);
+                const new_idx: NodeIndex = std.math.cast(NodeIndex, nodes.items.len) orelse return error.OutOfMemory;
+                if (new_idx == none) return error.OutOfMemory;
                 try nodes.append(arena, .{
                     .kind = .text,
                     .text = token.text,
@@ -761,7 +765,8 @@ test "parse XHTML with entities, style, link, and implicit close" {
         if (n.kind == .element and n.tag == .p) {
             p_count += 1;
             if (p_count == 1) {
-                try std.testing.expectEqualStrings("p1", n.id().?);
+                const node_id = n.id() orelse return error.TestUnexpectedResult;
+                try std.testing.expectEqualStrings("p1", node_id);
                 try std.testing.expect(n.hasClass("lead"));
                 try std.testing.expect(n.hasClass("intro"));
                 const txt = doc.node(n.first_child).text;

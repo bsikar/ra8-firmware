@@ -632,7 +632,8 @@ const WriterBuf = struct {
     fn append(self: *WriterBuf, data: []const u8) bool {
         if (data.len == 0) return true;
         if (!self.ensure(data.len)) return false;
-        @memcpy(self.ptr.?[self.len .. self.len + data.len], data);
+        const ptr = self.ptr orelse return false;
+        @memcpy(ptr[self.len .. self.len + data.len], data);
         self.len += data.len;
         return true;
     }
@@ -843,7 +844,8 @@ pub export fn fw_zip_writer_finalize_heap_archive(
     const cd_offset: u32 = std.math.cast(u32, st.data.len) orelse return MZ_FALSE;
     const cd_size: u32 = std.math.cast(u32, st.cd.len) orelse return MZ_FALSE;
     if (cd_size > 0) {
-        if (!st.data.append(st.cd.ptr.?[0..st.cd.len])) return MZ_FALSE;
+        const cd_ptr = st.cd.ptr orelse return MZ_FALSE;
+        if (!st.data.append(cd_ptr[0..st.cd.len])) return MZ_FALSE;
     }
 
     var eocd: [zf.eocd_min_size]u8 = undefined;

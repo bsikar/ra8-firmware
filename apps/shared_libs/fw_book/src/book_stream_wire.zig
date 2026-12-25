@@ -163,7 +163,7 @@ fn layoutSegment(off: u32, count: u32, elem: u32, cursor: *u64) ra8_err_t {
     if (@as(u64, off) != cursor.*) {
         return k_ra8_err_invalid_size;
     }
-    const end = cursor.* + (@as(u64, count) * @as(u64, elem));
+    const end = std.math.add(u64, cursor.*, @as(u64, count) * @as(u64, elem)) catch return k_ra8_err_invalid_size;
     if (end > 0xFFFFFFFF) {
         return k_ra8_err_invalid_size;
     }
@@ -337,10 +337,11 @@ var backing: []const u8 = &.{};
 
 fn testRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16 {
     _ = ctx;
-    if (offset + len > backing.len) {
+    if (offset > backing.len or @as(u64, len) > (backing.len - offset)) {
         return k_ra8_err_invalid_size;
     }
-    @memcpy(buf[0..len], backing[offset..][0..len]);
+    const off: usize = @intCast(offset);
+    @memcpy(buf[0..len], backing[off..][0..len]);
     return k_ra8_ok;
 }
 
@@ -516,4 +517,10 @@ test "string envelope requires both sentinels and a non-empty pool" {
         k_ra8_err_invalid_size,
         test_sut.priv_book_stream_validate_string_envelope(&v),
     );
+}
+
+test "testRead rejects u64 offset+len wraparound without trapping" {
+    backing = &blob;
+    var out: [4]u8 = @splat(0);
+    try std.testing.expectEqual(k_ra8_err_invalid_size, testRead(null, std.math.maxInt(u64), &out, 4));
 }

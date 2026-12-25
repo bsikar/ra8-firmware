@@ -59,7 +59,7 @@ pub const Length = struct {
     unit: Unit = .none,
 
     pub fn px(v: i32) Length {
-        return .{ .val_100 = v * 100, .unit = .px };
+        return .{ .val_100 = v *| 100, .unit = .px };
     }
 
     pub fn em100(v_100: i32) Length {
@@ -67,7 +67,7 @@ pub const Length = struct {
     }
 
     pub fn pct(v: i32) Length {
-        return .{ .val_100 = v * 100, .unit = .pct };
+        return .{ .val_100 = v *| 100, .unit = .pct };
     }
 
     pub const auto_val: Length = .{ .val_100 = 0, .unit = .auto };
@@ -413,7 +413,7 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
             while (pos.* < raw.len and isIdentChar(raw[pos.*])) : (pos.* += 1) {}
             if (pos.* == start) return null;
             comp.id = raw[start..pos.*];
-            spec.ids += 1;
+            spec.ids +|= 1;
             consumed_any = true;
         } else if (ch == '.') {
             pos.* += 1;
@@ -421,7 +421,7 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
             while (pos.* < raw.len and isIdentChar(raw[pos.*])) : (pos.* += 1) {}
             if (pos.* == start) return null;
             try classes.append(arena, raw[start..pos.*]);
-            spec.classes += 1;
+            spec.classes +|= 1;
             consumed_any = true;
         } else if (ch == '[') {
             pos.* += 1;
@@ -447,11 +447,11 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
             } else {
                 comp.attr = .{ .name = inside, .op = .exists };
             }
-            spec.classes += 1;
+            spec.classes +|= 1;
             consumed_any = true;
         } else if (ch == ':') {
             // Skip unsupported pseudo-elements (`::before` etc.) by failing selector
-            if (pos.* + 1 < raw.len and raw[pos.* + 1] == ':') return null;
+            if (raw.len - pos.* > 1 and raw[pos.* + 1] == ':') return null;
             pos.* += 1;
             const start = pos.*;
             while (pos.* < raw.len and isIdentChar(raw[pos.*])) : (pos.* += 1) {}
@@ -471,7 +471,7 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
                 }
             }
             comp.pseudo = matched_p orelse return null;
-            spec.classes += 1;
+            spec.classes +|= 1;
             consumed_any = true;
         } else if (isIdentStart(ch)) {
             const start = pos.*;
@@ -479,7 +479,7 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
             const tag = xhtml.Tag.fromName(raw[start..pos.*]);
             if (tag == .unknown) return null;
             comp.tag = tag;
-            spec.types += 1;
+            spec.types +|= 1;
             consumed_any = true;
         } else {
             return null;
@@ -500,7 +500,7 @@ pub fn parseDeclarationBlock(arena: *FixedArena, raw: []const u8) arena_mod.Erro
         while (pos < raw.len) {
             if (std.ascii.isWhitespace(raw[pos]) or raw[pos] == ';') {
                 pos += 1;
-            } else if (raw[pos] == '/' and pos + 1 < raw.len and raw[pos + 1] == '*') {
+            } else if (raw[pos] == '/' and raw.len - pos > 1 and raw[pos + 1] == '*') {
                 pos += 2;
                 if (std.mem.indexOfPos(u8, raw, pos, "*/")) |end| {
                     pos = end + 2;
@@ -783,7 +783,7 @@ pub fn indexOfIgnoreCase(haystack: []const u8, needle: []const u8) ?usize {
     if (needle.len == 0) return 0;
     if (needle.len > haystack.len) return null;
     var i: usize = 0;
-    while (i + needle.len <= haystack.len) : (i += 1) {
+    while (i <= haystack.len - needle.len) : (i += 1) {
         if (eqlCI(haystack[i .. i + needle.len], needle)) return i;
     }
     return null;
@@ -868,5 +868,13 @@ test "CSS parser handles selectors, specificity, important, colors, lengths, at-
     try std.testing.expectEqual(@as(u16, 3), r0.selectors[0].specificity.classes);
     try std.testing.expectEqual(@as(u16, 2), r0.selectors[0].specificity.types);
     try std.testing.expect(r0.declarations[0].important);
-    try std.testing.expectEqual(Color.fromRgb24(0x123456), parseColor(r0.declarations[0].value).?);
+    const parsed_color = parseColor(r0.declarations[0].value) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(Color.fromRgb24(0x123456), parsed_color);
+}
+
+test "Length.px and Length.pct saturate extreme values without signed overflow" {
+    const big_px = Length.px(std.math.maxInt(i32));
+    try std.testing.expectEqual(std.math.maxInt(i32), big_px.val_100);
+    const big_pct = Length.pct(std.math.minInt(i32));
+    try std.testing.expectEqual(std.math.minInt(i32), big_pct.val_100);
 }

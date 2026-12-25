@@ -99,7 +99,7 @@ pub fn classifyFinal(line: [*]const u8, is_error: *u8) u8 {
 /// `internal_append_ch`: append one byte when the NUL still fits. The C's
 /// `(*used + 1U) < out_len` leaves the last byte for the terminator.
 fn appendCh(out: [*]u8, out_len: usize, used: *usize, ch: u8) void {
-    if ((used.* + 1) < out_len) {
+    if (out_len > 1 and used.* < out_len - 1) {
         out[used.*] = ch;
         used.* += 1;
         out[used.*] = 0;
@@ -164,16 +164,17 @@ pub const Accumulator = struct {
     pub fn reset(self: *Accumulator) void {
         self.len = 0;
         if (resetLineShouldClear(self.buf, self.cap) != 0) {
-            self.buf.?[0] = 0;
+            if (self.buf) |buf| buf[0] = 0;
         }
     }
 
     /// Feed one received byte. Returns the completed NUL-terminated line when
-    /// this byte closed one, else null. A missing buffer holds nothing: the C
-    /// would have dereferenced NULL here, but init rejects a NULL buffer so
-    /// this path is unreachable through the public API.
+    /// this byte closed one, else null. A missing or zero-capacity buffer holds
+    /// nothing and returns null cleanly.
     pub fn push(self: *Accumulator, byte: u8) ?[*]const u8 {
         const buf = self.buf orelse return null;
+        if (self.cap == 0) return null;
+        if (self.len >= self.cap) self.len = self.cap - 1;
         if (byte == '\r' or byte == '\n') {
             if (self.len == 0) return null;
             buf[self.len] = 0;
@@ -232,6 +233,7 @@ pub fn UrcTable(comptime Handler: type) type {
         /// `internal_urc_insert`: take the first free slot, registration order
         /// preserved.
         pub fn insert(self: *Self, prefix: [*]const u8, plen: u16, handler: Handler, ctx: ?*anyopaque) u8 {
+            if (plen >= max_prefix_len) return 0;
             for (&self.slots) |*slot| {
                 if (slot.used != 0) continue;
                 var k: u16 = 0;
@@ -531,5 +533,16 @@ const unit_tests = struct {
         _ = table.insert(z("+CREG:"), 6, handlerB, null);
         const slot = table.match(z("+CREG: 1")) orelse return error.NoMatch;
         try std.testing.expectEqual(@as(?TestFn, handlerA), slot.handler);
+    }
+
+    test "accumulator cap=0 and oversized URC prefix fail safely" {
+        var buf = [_]u8{0x5A};
+        var acc = core.Accumulator{ .buf = &buf, .cap = 0 };
+        try std.testing.expect(acc.push('A') == null);
+        try std.testing.expectEqual(@as(u8, 0x5A), buf[0]);
+
+        var table = TestTable{};
+        try std.testing.expectEqual(@as(u8, 0), table.insert(z("0123456789ABCDEF"), core.max_prefix_len, handlerA, null));
+        try std.testing.expectEqual(@as(u8, 0), table.used());
     }
 };

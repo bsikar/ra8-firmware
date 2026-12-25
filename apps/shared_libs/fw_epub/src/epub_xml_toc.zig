@@ -146,7 +146,7 @@ fn internal_ancestor_depth(source: [*]const u8, source_len: usize, reader: *cons
     var i: u16 = 0;
     while (i < depth) : (i += 1) {
         if (xml_span_local_equal(source, source_len, priv_epub_xml_frame_name(reader, i), local)) {
-            count += 1;
+            count +|= 1;
         }
     }
     return count;
@@ -161,14 +161,15 @@ fn internal_toc_reserve(source: [*]const u8, source_len: usize, event: *const xm
         book.toc[slot].depth = internal_ancestor_depth(source, source_len, reader, event.depth, local);
         marker = slot + 1;
     }
-    if (event.self_closing == 0) {
+    if (event.self_closing == 0 and @intFromPtr(reader.workspace) != 0 and event.depth < reader.workspace[0].frames.len) {
         reader.workspace[0].frames[event.depth].consumer = marker;
     }
     return marker;
 }
 
 fn internal_toc_marker(reader: *const xml_reader_t, depth: u16) u16 {
-    var level = depth;
+    if (@intFromPtr(reader.workspace) == 0) return 0;
+    var level: u16 = @min(depth, @as(u16, @intCast(reader.workspace[0].frames.len)));
     while (level > 0) {
         level -= 1;
         const marker = reader.workspace[0].frames[level].consumer;
@@ -230,7 +231,7 @@ fn internal_ncx_event(ctx: *priv_ncx_ctx_t, event: *const xml_event_t) void {
     {
         const marker = internal_toc_marker(ctx.reader, event.depth);
         const src = priv_epub_xml_attr(ctx.source, ctx.source_len, event, "src");
-        if ((marker != 0) and src.present) {
+        if ((marker != 0) and (marker <= k_epub_max_toc) and src.present) {
             priv_epub_xml_copy(ctx.source, ctx.source_len, src.span, &ctx.book.toc[marker - 1].href, k_epub_max_path_len);
         }
     } else if ((event.kind == k_xml_event_text) and (event.depth >= 3) and
@@ -240,7 +241,7 @@ fn internal_ncx_event(ctx: *priv_ncx_ctx_t, event: *const xml_event_t) void {
         var nav_label: u16 = 0;
         const found = priv_epub_xml_ancestor_frame(event.depth, 2, &nav_label);
         const marker = if (found) internal_toc_marker(ctx.reader, nav_label) else 0;
-        if ((marker != 0) and (ctx.book.toc[marker - 1].title[0] == 0)) {
+        if ((marker != 0) and (marker <= k_epub_max_toc) and (ctx.book.toc[marker - 1].title[0] == 0)) {
             priv_epub_xml_copy(ctx.source, ctx.source_len, event.markup, &ctx.book.toc[marker - 1].title, k_epub_meta_len);
         }
     } else if ((event.kind == k_xml_event_end) and ctx.active and
@@ -251,14 +252,11 @@ fn internal_ncx_event(ctx: *priv_ncx_ctx_t, event: *const xml_event_t) void {
 }
 
 pub export fn priv_epub_xml_parse_ncx(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*epub_book_t) callconv(.c) ra8_err_t {
-    if ((xml_bytes == null) or (book == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const source = xml_bytes orelse return k_ra8_err_null_ptr;
+    const target = book orelse return k_ra8_err_null_ptr;
     if (xml_len == 0) {
         return k_ra8_err_invalid_size;
     }
-    const source = xml_bytes.?;
-    const target = book.?;
     var err: ra8_err_t = xml_validate(source, xml_len, &target.xml_workspace.reader);
     var selected: xml_event_t = std.mem.zeroes(xml_event_t);
     if (err == k_ra8_ok) {
@@ -366,10 +364,12 @@ fn internal_nav_event_start(ctx: *priv_nav_ctx_t, event: *const xml_event_t) voi
         return;
     }
     const marker = internal_toc_marker(ctx.reader, event.depth);
-    if ((marker == 0) or (event.self_closing != 0)) {
+    if ((marker == 0) or (marker > k_epub_max_toc) or (event.self_closing != 0)) {
         return;
     }
-    ctx.reader.workspace[0].frames[event.depth].consumer = marker;
+    if (@intFromPtr(ctx.reader.workspace) != 0 and event.depth < ctx.reader.workspace[0].frames.len) {
+        ctx.reader.workspace[0].frames[event.depth].consumer = marker;
+    }
     if (!xml_span_local_equal(ctx.source, ctx.source_len, event.name, "a")) {
         return;
     }
@@ -397,7 +397,7 @@ fn internal_nav_event(ctx: *priv_nav_ctx_t, event: *const xml_event_t) void {
         const marker = priv_epub_xml_ancestor_marker(ctx.reader, event.depth, 1);
         if ((xml_span_local_equal(ctx.source, ctx.source_len, parent, "a") or
             xml_span_local_equal(ctx.source, ctx.source_len, parent, "span")) and
-            (marker != 0) and (ctx.book.toc[marker - 1].title[0] == 0))
+            (marker != 0) and (marker <= k_epub_max_toc) and (ctx.book.toc[marker - 1].title[0] == 0))
         {
             priv_epub_xml_copy(ctx.source, ctx.source_len, event.markup, &ctx.book.toc[marker - 1].title, k_epub_meta_len);
         }
@@ -407,14 +407,11 @@ fn internal_nav_event(ctx: *priv_nav_ctx_t, event: *const xml_event_t) void {
 }
 
 pub export fn priv_epub_xml_parse_nav(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*epub_book_t) callconv(.c) ra8_err_t {
-    if ((xml_bytes == null) or (book == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const source = xml_bytes orelse return k_ra8_err_null_ptr;
+    const target = book orelse return k_ra8_err_null_ptr;
     if (xml_len == 0) {
         return k_ra8_err_invalid_size;
     }
-    const source = xml_bytes.?;
-    const target = book.?;
     var err: ra8_err_t = xml_validate(source, xml_len, &target.xml_workspace.reader);
     var selected: xml_event_t = std.mem.zeroes(xml_event_t);
     if (err == k_ra8_ok) {
@@ -550,5 +547,15 @@ test "parse_nav refuses a nav without a direct ordered list" {
 test "parse_nav guards its inputs" {
     var book: epub_book_t = std.mem.zeroes(epub_book_t);
     try testing.expectEqual(k_ra8_err_null_ptr, priv_epub_xml_parse_nav(null, 4, &book));
+    try testing.expectEqual(k_ra8_err_null_ptr, priv_epub_xml_parse_nav("<a/>", 4, null));
     try testing.expectEqual(k_ra8_err_invalid_size, priv_epub_xml_parse_nav("<?xml?>", 0, &book));
+}
+
+test "internal_toc_marker clamps out-of-range depths safely" {
+    var ws: epub_xml_workspace_t = std.mem.zeroes(epub_xml_workspace_t);
+    var reader: xml_reader_t = std.mem.zeroes(xml_reader_t);
+    try testing.expectEqual(@as(u16, 0), internal_toc_marker(&reader, 100));
+    try testing.expectEqual(k_ra8_ok, priv_epub_xml_reader(&reader, "<a/>", 4, &ws));
+    ws.reader.frames[0].consumer = 3;
+    try testing.expectEqual(@as(u16, 3), internal_toc_marker(&reader, 0xFFFF));
 }
