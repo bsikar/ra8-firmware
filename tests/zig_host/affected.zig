@@ -58,7 +58,7 @@ const full_prefixes = [_][]const u8{
     "tests/zig_build_graph/",
     "tests/zig_host/",
     "tools/host_ar/",
-    "zig_build/",
+    "build/",
     "libs/core/fw_core/",
     "libs/hal/ra8_hal/",
     "libs/core/if/",

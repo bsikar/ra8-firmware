@@ -132,7 +132,9 @@ def is_build_output(rel: str) -> bool:
     for index, part in enumerate(parts[:-1]):
         if part in TOOL_OUTPUT_DIR_NAMES:
             return True
-        if is_build_dir_name(part) and (index == 0 or parts[0] in BUILD_TREE_ROOTS):
+        if index == 0 and part.startswith(("build-", "build_", "cmake-build-")):
+            return True
+        if index > 0 and is_build_dir_name(part) and parts[0] in BUILD_TREE_ROOTS:
             return True
     return False
 

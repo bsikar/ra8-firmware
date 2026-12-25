@@ -3,7 +3,7 @@
 //!
 //! Host unit test, fuzz, and benchmark graph, wired into the root build
 //! (`zig build host-tests`). Every in-tree package comes from the root
-//! `Workspace` registry (`zig_build/workspace`), so no nested package, no
+//! `Workspace` registry (`build/workspace`), so no nested package, no
 //! `build.zig.zon` path dependency, and no second `zig build` invocation sits
 //! between the root graph and the suites.
 //!
@@ -23,7 +23,7 @@
 
 const std = @import("std");
 const ra8_build = @import("../../tools/host_ar/build.zig");
-const workspace = @import("../../zig_build/workspace/all.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const affected = @import("affected.zig");
 const core_hal = @import("core_hal.zig");
 const core_if_host_tests = @import("core_if_host_tests.zig");

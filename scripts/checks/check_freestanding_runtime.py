@@ -761,11 +761,11 @@ def _check_ra8_freestanding_build_files(repo_root: pathlib.Path) -> list[str]:
     # Build-system declarations always exist, so this half of the check can
     # never pass vacuously: the toolchain must discriminate target builds
     # with RA8_FREESTANDING even when no compile database was generated.
-    arm_flags = repo_root / "zig_build" / "arm_flags.zig"
+    arm_flags = repo_root / "build" / "arm_flags.zig"
     if not arm_flags.is_file():
-        failures.append("zig_build/arm_flags.zig not found")
+        failures.append("build/arm_flags.zig not found")
     elif "RA8_FREESTANDING" not in arm_flags.read_text(encoding="utf-8"):
-        failures.append("zig_build/arm_flags.zig does not define RA8_FREESTANDING")
+        failures.append("build/arm_flags.zig does not define RA8_FREESTANDING")
     return failures
 
 

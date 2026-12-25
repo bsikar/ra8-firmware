@@ -33,6 +33,6 @@ The four steps:
    is a changed byte or a missing tail.
 
 The build graph's wiring for real modules lives in
-`zig_build/fwapp_pack.zig` (`add`, `addCheck`) and its verify
+`build/fwapp_pack.zig` (`add`, `addCheck`) and its verify
 test, `fwapp_check.zig`, runs against the `arm/mod_hello_m33.fwapp`
 the build installs.

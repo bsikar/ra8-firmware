@@ -32,7 +32,7 @@ pub const fault = Module{
 
 pub const table = Module{
     .name = "mod_table_m33",
-    .entry_source = "zig_build/rtos_module_probes/table.zig",
+    .entry_source = "build/rtos_module_probes/table.zig",
 };
 
 pub const rpc = Module{

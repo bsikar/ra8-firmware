@@ -9,7 +9,7 @@
 //! `tests/cmake/zig_link_order.cmake`.
 
 const std = @import("std");
-const workspace = @import("../../zig_build/workspace/all.zig");
+const workspace = @import("../../build/workspace/all.zig");
 
 const ArchiveSpec = struct {
     dep: []const u8,

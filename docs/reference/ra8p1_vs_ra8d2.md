@@ -28,7 +28,7 @@ The build selects exactly one device through the retired C-era `ra8_device.h` (d
 | Define | Set by | Meaning |
 |--------|--------|---------|
 | `RA8_DEVICE_RA8D2` | Default when no device flag is supplied | RA8D2 and the current default build. |
-| `RA8_DEVICE_RA8P1` | `zig_build/device.zig` (`libs/boards/ra8_board_ra8p1`) | RA8P1, including the NPU. Same `-mfpu` as the RA8D2 (FPU correction below). |
+| `RA8_DEVICE_RA8P1` | `build/device.zig` (`libs/boards/ra8_board_ra8p1`) | RA8P1, including the NPU. Same `-mfpu` as the RA8D2 (FPU correction below). |
 
 Feature code uses the derived `RA8_HAS_NPU` and `RA8_HAS_NPUCLK` capability
 macros instead of testing the device name directly. `ra8_emulator` mirrors the
@@ -107,7 +107,7 @@ the secondary M33 as "single-precision" only, so the per-core wording is
 deliberate, it just does not differ between the two parts.
 
 **What changed in the tree.** The RA8P1 now uses the same single-precision FPU
-profile (`zig_build/device.zig` / `arm_flags.zig`) like everything else, which is the correctness-safe
+profile (`build/device.zig` / `arm_flags.zig`) like everything else, which is the correctness-safe
 option on a part whose vendor header declares no DP FPU: `.f64` opcodes are
 UNDEFINED on a single-precision FPU, i.e. a HardFault on first silicon. The DP
 build survives as an explicit evaluation switch,

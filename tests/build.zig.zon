@@ -7,7 +7,7 @@
     .minimum_zig_version = "0.17.0",
     // No dependencies: the host test graph is wired into the root build, which
     // resolves every in-tree package through its Workspace registry
-    // (zig_build/workspace). This package only forwards to it.
+    // (build/workspace). This package only forwards to it.
     .dependencies = .{},
     .paths = .{
         "README.md",

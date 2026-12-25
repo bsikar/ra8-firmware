@@ -93,7 +93,7 @@ build app="" build_type="RelWithDebInfo":
             if m and m.group(1) == short:
                 print(f"{m.group(1)}\t{manifest.parent.as_posix()}")
                 raise SystemExit(0)
-    root = pathlib.Path("zig_build")
+    root = pathlib.Path("build")
     pat = re.compile(r'^\s*\.name\s*=\s*"([^"]+)",\s*\n\s*\.dir\s*=\s*"([^"]+)",', re.M)
     for fname in ("app_table.zig", "app_table_m85_mod.zig", "app_table_tail.zig"):
         tbl = root / fname

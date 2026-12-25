@@ -51,7 +51,10 @@ pub fn isBuildOutput(rel: []const u8) bool {
         for (tool_output_dir_names) |td| {
             if (std.mem.eql(u8, part, td)) return true;
         }
-        if (isBuildDirName(part) and (idx == 0 or top_is_root)) return true;
+        if (idx == 0 and (std.mem.startsWith(u8, part, "build-") or
+            std.mem.startsWith(u8, part, "build_") or
+            std.mem.startsWith(u8, part, "cmake-build-"))) return true;
+        if (idx > 0 and isBuildDirName(part) and top_is_root) return true;
     }
     return false;
 }

@@ -16,7 +16,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../../zig_build/workspace/all.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const special_tests = @import("special_tests.zig");
 
 const FuzzKind = enum {

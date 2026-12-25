@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host apps (`apps/host/*`) and developer tools (`tools/*`) with standalone
+//! Developer tools (`tools/*`) with standalone
 //! `build.zig` graphs, aggregated under root `zig build tools` (RA8FW-1489).
 
 const std = @import("std");
@@ -30,7 +30,7 @@ pub const targets = [_]ToolTarget{
     .{ .name = "mkfontimg", .dir = "tools/mkfontimg" },
     .{ .name = "translate_eval", .dir = "tools/translate_eval" },
     .{ .name = "translate_models", .dir = "tools/translate_models" },
-    .{ .name = "zig_build", .dir = "tools/host_ar" },
+    .{ .name = "host_ar", .dir = "tools/host_ar" },
 };
 
 pub fn add(

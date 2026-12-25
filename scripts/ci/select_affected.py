@@ -54,7 +54,7 @@ FULL_PREFIXES: tuple[str, ...] = (
     "scripts/ci/",
     "scripts/emu/",
     "tools/host_ar/",
-    "zig_build/",
+    "build/",
 )
 SHARED_TEST_HARNESS_PREFIXES: tuple[str, ...] = (
     "tests/build.zig",

@@ -90,7 +90,7 @@ pub fn rootModule(b: *std.Build, core: Core, source: []const u8) *std.Build.Modu
 }
 
 fn memoryRoutines(b: *std.Build, ctx: Context) std.Build.LazyPath {
-    const root = cModule(b, ctx.core, "zig_build/rtos_module_rt.zig");
+    const root = cModule(b, ctx.core, "build/rtos_module_rt.zig");
     return compile(b, ctx, "rtos_module_rt", root, &runtime.gcc_flags);
 }
 

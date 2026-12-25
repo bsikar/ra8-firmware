@@ -117,7 +117,7 @@ pub fn init(b: *std.Build, gcc_path: ?[]const u8, opt_override: OptOverride) Con
     const elf_tool = b.addExecutable(.{
         .name = "elf_tool",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("zig_build/elf_tool.zig"),
+            .root_source_file = b.path("build/elf_tool.zig"),
             .target = b.graph.host,
             .optimize = .ReleaseSafe,
         }),

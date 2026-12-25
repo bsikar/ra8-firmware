@@ -21,7 +21,7 @@
 # again. CMakeFiles/ stays unanchored deliberately: CMake reserves the name and
 # nobody can author a source directory called that (the checker's
 # RESERVED_DIR_NAMES records that judgement).
-/build/
+# Top-level /build/ is tracked first-party Zig build-graph source (build/*.zig).
 # The macos-host-build gate's transcript (RA8FW-330). That gate runs on the one
 # machine in this suite nobody here can log into, so it tees its output to a
 # file the workflow can upload and a human can attach to a bug report. The

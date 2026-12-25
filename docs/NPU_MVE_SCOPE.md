@@ -15,8 +15,8 @@ Ethos-U55-256 (see the Responsibility Matrix below).
 Separation is enforced at compile time and in emulation:
 - `libs/ra8_target_model/` and build options gate all NPU code behind
   `RA8_HAS_NPU` and `RA8_HAS_NPUCLK`, enabled only under `-DRA8_DEVICE_RA8P1`
-  (`zig_build/device.zig` or an `ra8p1` entry in
-  `zig_build/app_table.zig`).
+  (`build/device.zig` or an `ra8p1` entry in
+  `build/app_table.zig`).
 - `ra8-emulator` leaves `0x40140000` unmapped on the default RA8D2 profile and
   exposes the Ethos-U55 APB registers and executor only under `--part ra8p1`
   (alias `--device ra8p1`).

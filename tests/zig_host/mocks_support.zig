@@ -9,7 +9,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../../zig_build/workspace/all.zig");
+const workspace = @import("../../build/workspace/all.zig");
 pub fn createHalMocksApiModuleWithFwCore(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
