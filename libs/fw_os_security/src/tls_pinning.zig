@@ -379,7 +379,8 @@ pub const TlsPinTable = struct {
                 else => return error.CorruptData,
             };
             const host_len = data[pos + 2];
-            const has_backup = data[pos + 3] != 0;
+            if (data[pos + 3] > 1) return error.CorruptData;
+            const has_backup = data[pos + 3] == 1;
             const pin_epoch = std.mem.readInt(u32, data[pos + 4 ..][0..4], .little);
             const not_before = std.mem.readInt(u64, data[pos + 8 ..][0..8], .little);
             const expires_at = std.mem.readInt(u64, data[pos + 16 ..][0..8], .little);
@@ -392,6 +393,9 @@ pub const TlsPinTable = struct {
             @memcpy(&backup_val, data[p + max_host_len + 32 ..][0..32]);
             const backup: ?[32]u8 = if (has_backup) backup_val else null;
 
+            var norm_buf: [max_host_len]u8 = @splat(0);
+            const norm_host = normalizeHost(host, &norm_buf) catch return error.CorruptData;
+            if (table.findIndex(service, norm_host) != null) return error.CorruptData;
             table.upsert(service, host, primary, backup, not_before, expires_at, pin_epoch, policy) catch {
                 return error.CorruptData;
             };
@@ -430,6 +434,10 @@ fn normalizeHost(host: []const u8, out: *[max_host_len]u8) PinError![]const u8 {
     if (out[0] == '.' or out[0] == '-' or out[host.len - 1] == '.' or out[host.len - 1] == '-') {
         return error.InvalidHost;
     }
+    for (out[0..host.len], 0..) |c, i| {
+        if (i > 0 and c == '.' and (out[i - 1] == '.' or out[i - 1] == '-')) return error.InvalidHost;
+        if (i > 0 and c == '-' and out[i - 1] == '.') return error.InvalidHost;
+    }
     return out[0..host.len];
 }
 
@@ -437,4 +445,28 @@ fn isAllZero(bytes: []const u8) bool {
     var acc: u8 = 0;
     for (bytes) |b| acc |= b;
     return acc == 0;
+}
+
+test "TlsPinTable rejects malformed DNS labels and duplicate or invalid-flag serialized pin entries" {
+    var t = TlsPinTable.init();
+    const p1: [32]u8 = @splat(0x11);
+    const p2: [32]u8 = @splat(0x22);
+    try std.testing.expectError(error.InvalidHost, t.upsert(.ota, "a..b.example.com", p1, null, 1, 100, 1, .fail_closed));
+    try std.testing.expectError(error.InvalidHost, t.upsert(.ota, "a.-b.example.com", p1, null, 1, 100, 1, .fail_closed));
+    try t.upsert(.ota, "ota.example.com", p1, null, 1, 100, 1, .fail_closed);
+    try t.upsert(.ota, "cdn.example.com", p2, null, 1, 100, 1, .fail_closed);
+    var wire: [TlsPinTable.max_serialized_bytes]u8 = undefined;
+    const raw = try t.serialize(&wire);
+    const end = raw.len - 4;
+    var dup: [TlsPinTable.max_serialized_bytes]u8 = undefined;
+    @memcpy(dup[0..raw.len], raw);
+    const e1 = 8 + TlsPinTable.entry_wire_bytes;
+    @memcpy(dup[e1 + 24 ..][0..15], "ota.example.com");
+    std.mem.writeInt(u32, dup[end..][0..4], std.hash.Crc32.hash(dup[0..end]), .little);
+    try std.testing.expectError(error.CorruptData, TlsPinTable.deserialize(dup[0..raw.len]));
+    var bad_flag: [TlsPinTable.max_serialized_bytes]u8 = undefined;
+    @memcpy(bad_flag[0..raw.len], raw);
+    bad_flag[8 + 3] = 2;
+    std.mem.writeInt(u32, bad_flag[end..][0..4], std.hash.Crc32.hash(bad_flag[0..end]), .little);
+    try std.testing.expectError(error.CorruptData, TlsPinTable.deserialize(bad_flag[0..raw.len]));
 }

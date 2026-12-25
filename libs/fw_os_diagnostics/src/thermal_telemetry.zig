@@ -77,8 +77,11 @@ pub fn ZoneTrendRing(comptime depth: usize) type {
             if (self.count < 2) return 0;
             const n: i128 = @intCast(self.count);
             const first = self.getChronological(0).?;
-            const t0: i128 = @intCast(first.timestamp_ms);
             const y0: i128 = @intCast(first.temp_mc);
+            const last = self.getChronological(self.count - 1).?;
+            const span_ms = last.timestamp_ms - first.timestamp_ms;
+            const shift: u6 = if (span_ms > (1 << 50)) 20 else 0;
+            const time_mul: i128 = @as(i128, 60_000) >> shift;
 
             var sum_x: i128 = 0;
             var sum_y: i128 = 0;
@@ -88,7 +91,7 @@ pub fn ZoneTrendRing(comptime depth: usize) type {
             var i: usize = 0;
             while (i < self.count) : (i += 1) {
                 const s = self.getChronological(i).?;
-                const x: i128 = @as(i128, @intCast(s.timestamp_ms)) - t0;
+                const x: i128 = @intCast((s.timestamp_ms - first.timestamp_ms) >> shift);
                 const y: i128 = @as(i128, @intCast(s.temp_mc)) - y0;
                 sum_x += x;
                 sum_y += y;
@@ -96,9 +99,12 @@ pub fn ZoneTrendRing(comptime depth: usize) type {
                 sum_xy += x * y;
             }
 
-            const denom = n * sum_xx - sum_x * sum_x;
+            const denom = std.math.sub(i128, std.math.mul(i128, n, sum_xx) catch return 0, std.math.mul(i128, sum_x, sum_x) catch return 0) catch return 0;
             if (denom <= 0) return 0;
-            const num = (n * sum_xy - sum_x * sum_y) * 60_000;
+            const cov = std.math.sub(i128, std.math.mul(i128, n, sum_xy) catch return 0, std.math.mul(i128, sum_x, sum_y) catch return 0) catch return 0;
+            const num = std.math.mul(i128, cov, @max(time_mul, 1)) catch {
+                return if (cov > 0) std.math.maxInt(i32) else std.math.minInt(i32);
+            };
             const slope = @divTrunc(num, denom);
             return @intCast(std.math.clamp(slope, std.math.minInt(i32), std.math.maxInt(i32)));
         }
@@ -171,24 +177,28 @@ pub const SkinThrottleTracker = struct {
         if (self.has_sample and timestamp_ms <= self.last_timestamp_ms) {
             return error.NonMonotonicTimestamp;
         }
+        const max_budget: i64 = @max(self.cfg.max_budget_mcs, 0);
         if (self.has_sample) {
             const dt_ms = timestamp_ms - self.last_timestamp_ms;
-            const excess_mc: i64 = @as(i64, skin_mc) - @as(i64, self.cfg.comfort_mc);
-            // Integrate milli-Celsius * seconds cleanly via integer division by 1000.
-            const delta_mcs: i64 = @divTrunc(excess_mc * @as(i64, @intCast(dt_ms)), 1_000);
-            self.budget_spent_mcs = std.math.clamp(
-                self.budget_spent_mcs + delta_mcs,
+            const excess_mc: i128 = @as(i128, skin_mc) - @as(i128, self.cfg.comfort_mc);
+            const delta_mcs: i128 = @divTrunc(excess_mc * @as(i128, dt_ms), 1_000);
+            const next_spent = std.math.clamp(
+                @as(i128, self.budget_spent_mcs) + delta_mcs,
                 0,
-                self.cfg.max_budget_mcs,
+                @as(i128, max_budget),
             );
+            self.budget_spent_mcs = @intCast(next_spent);
         }
         self.last_timestamp_ms = timestamp_ms;
         self.has_sample = true;
 
-        const rem_pct: u8 = if (self.cfg.max_budget_mcs <= 0)
+        const rem_pct: u8 = if (max_budget <= 0)
             0
-        else
-            @intCast(@divTrunc((self.cfg.max_budget_mcs - self.budget_spent_mcs) * 100, self.cfg.max_budget_mcs));
+        else blk: {
+            const rem: i128 = @as(i128, max_budget) - @as(i128, self.budget_spent_mcs);
+            const pct = @divTrunc(rem * 100, @as(i128, max_budget));
+            break :blk @intCast(std.math.clamp(pct, 0, 100));
+        };
 
         const next_level = self.evaluateLevel(skin_mc, rem_pct);
         if (next_level != self.current_level) {
@@ -206,12 +216,12 @@ pub const SkinThrottleTracker = struct {
 
     fn evaluateLevel(self: *const SkinThrottleTracker, skin_mc: i32, rem_pct: u8) ThrottleLevel {
         if (skin_mc >= self.cfg.critical_mc) return .critical_shutdown;
-        if (skin_mc >= self.cfg.hot_mc + 2_000 or rem_pct == 0) return .charge_suspend;
+        if (skin_mc >= self.cfg.hot_mc +| 2_000 or rem_pct == 0) return .charge_suspend;
         if (skin_mc >= self.cfg.hot_mc or rem_pct <= 25) return .disable_desktop_amp;
         if (skin_mc >= self.cfg.warm_mc or rem_pct <= 60) return .mild_cpu_cap;
 
         // Apply downward hysteresis before dropping back to `.none`.
-        if (self.current_level != .none and skin_mc > self.cfg.warm_mc - self.cfg.hysteresis_mc) {
+        if (self.current_level != .none and skin_mc > self.cfg.warm_mc -| self.cfg.hysteresis_mc) {
             return .mild_cpu_cap;
         }
         return .none;
@@ -377,4 +387,21 @@ test "RailDroopHistogram classifies droop severities and counts brownout events"
     try std.testing.expectEqual(@as(u32, 1), hist.totalBrownouts());
     try std.testing.expectEqual(@as(u16, 600), hist.rails[@backingInt(RailId.vsys_2s)].worst_droop_mv);
     try std.testing.expectEqual(@as(u16, 6_800), hist.rails[@backingInt(RailId.vsys_2s)].min_measured_mv);
+}
+
+test "thermal_telemetry handles huge u64 timestamp jumps and negative max_budget_mcs without overflow" {
+    var ring = ZoneTrendRing(4){};
+    try ring.push(1, 30_000);
+    try ring.push(std.math.maxInt(u64) - 10, 40_000);
+    _ = ring.slopeMcPerMinute();
+    _ = ring.predictTempMc(60);
+    var tracker = SkinThrottleTracker.init(.{ .max_budget_mcs = -100 });
+    const s1 = try tracker.update(1, 41_000);
+    try std.testing.expectEqual(@as(u8, 0), s1.budget_remaining_pct);
+    const s2 = try tracker.update(std.math.maxInt(u64), 45_000);
+    try std.testing.expectEqual(ThrottleLevel.charge_suspend, s2.level);
+    var tracker2 = SkinThrottleTracker.init(.{ .max_budget_mcs = std.math.maxInt(i64) });
+    _ = try tracker2.update(1, 40_000);
+    const s3 = try tracker2.update(std.math.maxInt(u64) - 1, 44_000);
+    try std.testing.expect(s3.budget_remaining_pct <= 100);
 }

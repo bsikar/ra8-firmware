@@ -134,8 +134,9 @@ pub const SharedSnapshot = struct {
         self.seq.store(start +% 1, .release);
         self.status = status;
         self.telemetry = telemetry;
-        // Even sequence publishes the complete snapshot.
-        self.seq.store(start +% 2, .release);
+        // Even non-zero sequence publishes the complete snapshot (skip 0 on u32 wrap).
+        const next_even = if (start +% 2 == 0) @as(u32, 2) else start +% 2;
+        self.seq.store(next_even, .release);
     }
 
     /// Reads a tear-free snapshot without blocking `cpu1`.
@@ -169,3 +170,16 @@ pub const SharedSnapshot = struct {
         return self.seq.load(.acquire) >> 1;
     }
 };
+
+test "SharedSnapshot publish stays readable across u32 sequence wraparound" {
+    var snap = SharedSnapshot{};
+    snap.seq.store(std.math.maxInt(u32) - 1, .monotonic); // 0xFFFF_FFFE
+    var st = AudioStatus{ .state = .playing, .volume_half_db = -12 };
+    st.setTitle("WrapTest");
+    snap.publish(st, .{ .frames_rendered = 777 });
+    var out_st: AudioStatus = .{};
+    var out_tel: TelemetrySnapshot = .{};
+    try std.testing.expect(snap.read(&out_st, &out_tel));
+    try std.testing.expectEqualStrings("WrapTest", out_st.title());
+    try std.testing.expectEqual(@as(u64, 777), out_tel.frames_rendered);
+}

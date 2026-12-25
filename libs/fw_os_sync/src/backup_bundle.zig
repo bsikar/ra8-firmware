@@ -170,8 +170,11 @@ pub const BundleWriter = struct {
         try validateNoSecrets(key, payload);
         if (self.section_count >= max_sections) return error.TooManySections;
 
-        const needed = section_header_size + key.len + payload.len;
-        if (self.pos + needed + crc_size > self.buf.len) return error.BufferTooSmall;
+        if (payload.len > std.math.maxInt(u32)) return error.BufferTooSmall;
+        const avail = self.buf.len -| self.pos;
+        if (avail < section_header_size + crc_size) return error.BufferTooSmall;
+        const rem_for_body = avail - section_header_size - crc_size;
+        if (key.len > rem_for_body or payload.len > rem_for_body - key.len) return error.BufferTooSmall;
 
         var hdr = self.buf[self.pos .. self.pos + section_header_size];
         hdr[0] = @backingInt(kind);
@@ -254,20 +257,20 @@ pub const BundleReader = struct {
             if (self.pos != self.payload_end) return error.Truncated;
             return null;
         }
-        if (self.pos + section_header_size > self.payload_end) return error.Truncated;
+        if (self.payload_end - self.pos < section_header_size) return error.Truncated;
 
         const kind = SectionKind.fromByte(self.data[self.pos]) orelse return error.UnknownSectionKind;
         const key_len: usize = std.mem.readInt(u16, self.data[self.pos + 2 ..][0..2], .little);
         const payload_len: usize = std.mem.readInt(u32, self.data[self.pos + 4 ..][0..4], .little);
-        self.pos += section_header_size;
-
-        if (self.pos + key_len + payload_len > self.payload_end) return error.Truncated;
-        const key = self.data[self.pos .. self.pos + key_len];
-        self.pos += key_len;
-        const payload = self.data[self.pos .. self.pos + payload_len];
-        self.pos += payload_len;
+        const body_start = self.pos + section_header_size;
+        const rem = self.payload_end - body_start;
+        if (key_len > rem or payload_len > rem - key_len) return error.Truncated;
+        const key = self.data[body_start .. body_start + key_len];
+        const payload_start = body_start + key_len;
+        const payload = self.data[payload_start .. payload_start + payload_len];
 
         try validateNoSecrets(key, payload);
+        self.pos = payload_start + payload_len;
         self.remaining_sections -= 1;
 
         return .{
@@ -352,4 +355,36 @@ test "backup_bundle adversarial secret exclusion blocks PSKs, tokens, PINs, and 
 
     var r = try BundleReader.open(forged[0 .. pos + crc_size]);
     try std.testing.expectError(error.SecretDataForbidden, r.nextSection());
+}
+
+test "backup_bundle rejects crafted max-u32 payload_len without overflow and preserves reader pos on secret error" {
+    var raw: [header_size + section_header_size + 4 + crc_size]u8 = @splat(0);
+    std.mem.writeInt(u32, raw[0..4], bundle_magic, .little);
+    std.mem.writeInt(u16, raw[4..6], bundle_version, .little);
+    std.mem.writeInt(u16, raw[8..10], 1, .little);
+    raw[header_size] = @backingInt(SectionKind.bookmarks);
+    std.mem.writeInt(u16, raw[header_size + 2 ..][0..2], 4, .little);
+    std.mem.writeInt(u32, raw[header_size + 4 ..][0..4], 0xFFFF_FFF8, .little);
+    @memcpy(raw[header_size + section_header_size ..][0..4], "book");
+    const crc_off = raw.len - crc_size;
+    std.mem.writeInt(u32, raw[crc_off..][0..4], std.hash.Crc32.hash(raw[0..crc_off]), .little);
+    var r = try BundleReader.open(&raw);
+    try std.testing.expectError(error.Truncated, r.nextSection());
+
+    var sec_raw: [header_size + section_header_size + 8 + 4 + crc_size]u8 = @splat(0);
+    std.mem.writeInt(u32, sec_raw[0..4], bundle_magic, .little);
+    std.mem.writeInt(u16, sec_raw[4..6], bundle_version, .little);
+    std.mem.writeInt(u16, sec_raw[8..10], 1, .little);
+    sec_raw[header_size] = @backingInt(SectionKind.power_prefs);
+    std.mem.writeInt(u16, sec_raw[header_size + 2 ..][0..2], 8, .little);
+    std.mem.writeInt(u32, sec_raw[header_size + 4 ..][0..4], 4, .little);
+    @memcpy(sec_raw[header_size + section_header_size ..][0..8], "wifi_psk");
+    @memcpy(sec_raw[header_size + section_header_size + 8 ..][0..4], "1234");
+    const scrc = sec_raw.len - crc_size;
+    std.mem.writeInt(u32, sec_raw[scrc..][0..4], std.hash.Crc32.hash(sec_raw[0..scrc]), .little);
+    var r2 = try BundleReader.open(&sec_raw);
+    const pos_before = r2.pos;
+    try std.testing.expectError(error.SecretDataForbidden, r2.nextSection());
+    try std.testing.expectEqual(pos_before, r2.pos);
+    try std.testing.expectEqual(@as(u16, 1), r2.remaining_sections);
 }

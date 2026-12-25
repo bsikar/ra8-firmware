@@ -208,10 +208,23 @@ fn decodeXmlEntities(src: []const u8, dst: []u8) u8 {
 }
 
 fn extractTagText(xml: []const u8, open_tag: []const u8, close_tag: []const u8) ?[]const u8 {
-    const start = std.mem.indexOf(u8, xml, open_tag) orelse return null;
-    const after_open = std.mem.indexOfScalarPos(u8, xml, start, '>') orelse return null;
-    const end = std.mem.indexOfPos(u8, xml, after_open + 1, close_tag) orelse return null;
-    return std.mem.trim(u8, xml[after_open + 1 .. end], " \t\r\n");
+    var search_pos: usize = 0;
+    while (std.mem.indexOfPos(u8, xml, search_pos, open_tag)) |start| {
+        const after_name = start + open_tag.len;
+        if (after_name < xml.len) {
+            const delim = xml[after_name];
+            const is_boundary = delim == '>' or delim == ' ' or delim == '\t' or delim == '\r' or delim == '\n' or delim == '/';
+            if (!is_boundary) {
+                search_pos = after_name;
+                continue;
+            }
+        }
+        const after_open = std.mem.indexOfScalarPos(u8, xml, after_name, '>') orelse return null;
+        if (after_open > start and xml[after_open - 1] == '/') return "";
+        const end = std.mem.indexOfPos(u8, xml, after_open + 1, close_tag) orelse return null;
+        return std.mem.trim(u8, xml[after_open + 1 .. end], " \t\r\n");
+    }
+    return null;
 }
 
 fn extractAttr(tag: []const u8, attr_name: []const u8) ?[]const u8 {
@@ -219,7 +232,7 @@ fn extractAttr(tag: []const u8, attr_name: []const u8) ?[]const u8 {
     while (pos < tag.len) {
         const idx = std.mem.indexOfPos(u8, tag, pos, attr_name) orelse return null;
         const after_name = idx + attr_name.len;
-        const prev_ok = (idx == 0) or (tag[idx - 1] == ' ' or tag[idx - 1] == '\t' or tag[idx - 1] == '\n');
+        const prev_ok = (idx == 0) or (tag[idx - 1] == ' ' or tag[idx - 1] == '\t' or tag[idx - 1] == '\n' or tag[idx - 1] == '\r');
         if (prev_ok and after_name + 2 <= tag.len and tag[after_name] == '=') {
             const quote = tag[after_name + 1];
             if (quote == '"' or quote == '\'') {
@@ -353,6 +366,9 @@ pub const CatalogBrowser = struct {
 
     pub fn navigate(self: *CatalogBrowser, url: []const u8) Error!void {
         if (url.len == 0 or url.len > max_href_len) return error.UrlTooLong;
+        for (url) |c| {
+            if (c < 0x20 or c == 0x7F) return error.UnsafeQuery;
+        }
         if (self.depth >= max_history_depth) return error.HistoryFull;
         @memcpy(self.history[self.depth][0..url.len], url);
         self.history_lens[self.depth] = @intCast(url.len);
@@ -432,8 +448,8 @@ pub fn buildSearchUrl(template: []const u8, raw_query: []const u8, out: []u8) Er
     if (std.mem.indexOf(u8, template, token)) |idx| {
         const prefix = template[0..idx];
         const suffix = template[idx + token.len ..];
+        if (prefix.len > out.len or encoded.len > out.len - prefix.len or suffix.len > out.len - prefix.len - encoded.len) return error.BufferTooSmall;
         const total = prefix.len + encoded.len + suffix.len;
-        if (total > out.len) return error.BufferTooSmall;
         @memcpy(out[0..prefix.len], prefix);
         @memcpy(out[prefix.len .. prefix.len + encoded.len], encoded);
         @memcpy(out[prefix.len + encoded.len .. total], suffix);
@@ -441,8 +457,8 @@ pub fn buildSearchUrl(template: []const u8, raw_query: []const u8, out: []u8) Er
     }
 
     const sep: []const u8 = if (std.mem.indexOfScalar(u8, template, '?') != null) "&q=" else "?q=";
+    if (template.len > out.len or sep.len > out.len - template.len or encoded.len > out.len - template.len - sep.len) return error.BufferTooSmall;
     const total = template.len + sep.len + encoded.len;
-    if (total > out.len) return error.BufferTooSmall;
     @memcpy(out[0..template.len], template);
     @memcpy(out[template.len .. template.len + sep.len], sep);
     @memcpy(out[template.len + sep.len .. total], encoded);
@@ -536,7 +552,7 @@ pub fn DownloadQueue(comptime capacity: usize) type {
             for (&self.jobs) |*j| {
                 if (!j.active) {
                     const id = self.next_id;
-                    self.next_id += 1;
+                    self.next_id +|= 1;
                     j.* = .{
                         .active = true,
                         .id = id,
@@ -713,4 +729,17 @@ test "opds_catalog DownloadQueue enforces SD free-space guard, dedup, and retry 
     const id2 = try dq.enqueue(&e2, sd);
     try std.testing.expect(dq.markComplete(id2));
     try std.testing.expectEqual(@as(u64, 0), dq.reservedBytes());
+}
+
+test "opds_catalog handles self-closing tags, tag prefixes, CRLF attributes, and unsafe navigate URLs" {
+    const feed =
+        "<feed><titleExtra>wrong</titleExtra><title/>" ++ "<link rel=\"next\"\r\nhref=\"/opds?page=2\"/>" ++ "<entry><id>e1</id><title>Real Book</title><author><name/></author>" ++ "<link rel=\"http://opds-spec.org/acquisition\" type=\"application/epub+zip\" href=\"/b1.epub\" length=\"1024\"/></entry></feed>";
+    const page = try parseOpdsFeed(feed, FormatMask.all);
+    try std.testing.expectEqualStrings("", page.titleSlice());
+    try std.testing.expectEqualStrings("/opds?page=2", page.nextHref().?);
+    try std.testing.expectEqual(@as(usize, 1), page.entry_count);
+    try std.testing.expectEqualStrings("Real Book", page.entries[0].titleSlice());
+    try std.testing.expectEqualStrings("", page.entries[0].authorSlice());
+    var browser = CatalogBrowser{};
+    try std.testing.expectError(error.UnsafeQuery, browser.navigate("/opds\r\nX-Injected: 1"));
 }

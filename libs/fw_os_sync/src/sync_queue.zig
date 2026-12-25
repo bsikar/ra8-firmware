@@ -223,7 +223,7 @@ pub fn SyncQueue(comptime capacity: usize) type {
                     e.attempts = 0;
                     e.next_retry_ms = 0;
                     e.last_error_code = 0;
-                    self.coalesced_count += 1;
+                    self.coalesced_count +|= 1;
                     return .{
                         .seq = e.seq,
                         .coalesced = true,
@@ -236,7 +236,7 @@ pub fn SyncQueue(comptime capacity: usize) type {
             for (&self.entries) |*e| {
                 if (!e.active) {
                     const seq = self.next_seq;
-                    self.next_seq += 1;
+                    self.next_seq +|= 1;
                     e.* = .{
                         .active = true,
                         .seq = seq,
@@ -272,8 +272,8 @@ pub fn SyncQueue(comptime capacity: usize) type {
             const idx = victim_idx orelse return error.ProtectedQueueFull;
             const evicted_seq = self.entries[idx].seq;
             const seq = self.next_seq;
-            self.next_seq += 1;
-            self.evicted_count += 1;
+            self.next_seq +|= 1;
+            self.evicted_count +|= 1;
             self.entries[idx] = .{
                 .active = true,
                 .seq = seq,
@@ -345,7 +345,7 @@ pub fn SyncQueue(comptime capacity: usize) type {
             for (&self.entries) |*e| {
                 if (e.active and e.seq == seq) {
                     e.* = .{};
-                    self.synced_count += 1;
+                    self.synced_count +|= 1;
                     return true;
                 }
             }
@@ -463,9 +463,14 @@ pub fn SyncQueue(comptime capacity: usize) type {
                 if (dk_len == 0 or dk_len > max_doc_key_len or pl_len > max_payload_len) {
                     return error.InvalidEntry;
                 }
+                const entry_seq = std.mem.readInt(u64, rec[0..8], .little);
+                if (entry_seq == 0) return error.InvalidEntry;
+                for (q.entries[0..i]) |prev| {
+                    if (prev.seq == entry_seq) return error.InvalidEntry;
+                }
                 var entry = QueueEntry{
                     .active = true,
-                    .seq = std.mem.readInt(u64, rec[0..8], .little),
+                    .seq = entry_seq,
                     .attempts = rec[39],
                     .next_retry_ms = std.mem.readInt(u64, rec[24..32], .little),
                     .last_error_code = std.mem.readInt(u16, rec[36..38], .little),
@@ -481,6 +486,7 @@ pub fn SyncQueue(comptime capacity: usize) type {
                 @memcpy(&entry.mutation.doc_key, rec[48 .. 48 + max_doc_key_len]);
                 @memcpy(&entry.mutation.payload, rec[80 .. 80 + max_payload_len]);
                 q.entries[i] = entry;
+                if (q.next_seq <= entry_seq) q.next_seq = entry_seq +| 1;
                 pos += entry_wire_size;
             }
             return q;
@@ -595,4 +601,26 @@ test "SyncQueue exponential retry backoff and CRC-32 persistence round-trip" {
     @memcpy(corrupted[0..framed.len], framed);
     corrupted[header_wire_size + 50] ^= 0x04;
     try std.testing.expectError(error.CrcMismatch, SyncQueue(4).deserialize(corrupted[0..framed.len], q.backoff));
+}
+
+test "SyncQueue deserialize rejects zero or duplicate seq and repairs stale next_seq" {
+    const Q = SyncQueue(4);
+    var q = Q.init(.{});
+    _ = try q.enqueue(try Mutation.init(.bookmark, "doc1", 1, 1, 10, "b1"));
+    _ = try q.enqueue(try Mutation.init(.highlight, "doc2", 2, 2, 20, "h2"));
+    var buf: [Q.max_serialized_bytes]u8 = undefined;
+    const raw = try q.serialize(&buf);
+    const end = raw.len - crc_wire_size;
+    var stale: [Q.max_serialized_bytes]u8 = undefined;
+    @memcpy(stale[0..raw.len], raw);
+    std.mem.writeInt(u64, stale[8..16], 1, .little);
+    std.mem.writeInt(u32, stale[end..][0..4], std.hash.Crc32.hash(stale[0..end]), .little);
+    var restored = try Q.deserialize(stale[0..raw.len], .{});
+    const out = try restored.enqueue(try Mutation.init(.user_note, "doc3", 3, 3, 30, "n3"));
+    try std.testing.expectEqual(@as(u64, 3), out.seq);
+    var dup: [Q.max_serialized_bytes]u8 = undefined;
+    @memcpy(dup[0..raw.len], raw);
+    std.mem.writeInt(u64, dup[header_wire_size + entry_wire_size ..][0..8], 1, .little);
+    std.mem.writeInt(u32, dup[end..][0..4], std.hash.Crc32.hash(dup[0..end]), .little);
+    try std.testing.expectError(error.InvalidEntry, Q.deserialize(dup[0..raw.len], .{}));
 }

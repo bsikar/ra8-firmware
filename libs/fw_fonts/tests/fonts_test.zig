@@ -57,3 +57,17 @@ test "isSfntHeader recognizes TrueType/OTF magic bytes and rejects short or inva
     try std.testing.expect(!fonts.isSfntHeader("OT"));
     try std.testing.expect(!fonts.isSfntHeader("NOTF\x00"));
 }
+
+test "findByPath enforces exact case/separator boundaries and isSfntHeader handles empty/short slices" {
+    try std.testing.expect(fonts.findByPath("") == null);
+    try std.testing.expect(fonts.findByPath("LITERATA_LATIN1.TTF") == null);
+    try std.testing.expect(fonts.findByPath("./literata_latin1.ttf") == null);
+    try std.testing.expect(fonts.findByPath("RA8UISans\\RA8UISans-Bold.ttf") == null);
+    try std.testing.expect(!fonts.isSfntHeader(""));
+    try std.testing.expect(!fonts.isSfntHeader("\x00\x01\x00"));
+    try std.testing.expect(fonts.isSfntHeader(&.{ 0x00, 0x01, 0x00, 0x00 }));
+    try std.testing.expect(fonts.isSfntHeader("OTTO"));
+    try std.testing.expect(fonts.isSfntHeader("true"));
+    try std.testing.expect(!fonts.isSfntHeader("otto"));
+    try std.testing.expect(!fonts.isSfntHeader("ttcf"));
+}

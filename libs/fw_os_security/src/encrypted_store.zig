@@ -119,8 +119,9 @@ pub const EncryptedSecretStore = struct {
 
         const dst_idx = self.findOrAllocateSlot(name) orelse return error.StoreFull;
 
-        // Advance monotonic nonce counter and mix 16 bytes of CSPRNG salt.
-        self.nonce_counter += 1;
+        // Advance monotonic nonce counter fail-closed (never wrap or panic).
+        const next_nonce = std.math.add(u64, self.nonce_counter, 1) catch return error.EntropyFailed;
+        self.nonce_counter = next_nonce;
         var nonce: [XChaCha20Poly1305.nonce_length]u8 = undefined;
         std.mem.writeInt(u64, nonce[0..8], self.nonce_counter, .little);
         if (!entropy.fill(entropy.ptr, nonce[8..24])) {
@@ -311,6 +312,13 @@ pub const EncryptedSecretStore = struct {
             @memcpy(&e.tag, data[p..][0..XChaCha20Poly1305.tag_length]);
             p += XChaCha20Poly1305.tag_length;
             @memcpy(&e.ciphertext, data[p..][0..max_secret_len]);
+            const entry_ctr = std.mem.readInt(u64, e.nonce[0..8], .little);
+            if (entry_ctr > stored_nonce) return error.CorruptData;
+            for (next_store.entries, 0..) |other, other_idx| {
+                if (other_idx != slot_idx and other.occupied and std.mem.eql(u8, other.nameSlice(), e.nameSlice())) {
+                    return error.CorruptData;
+                }
+            }
             pos += entry_wire_bytes;
         }
 
@@ -356,4 +364,50 @@ fn buildAad(
     buf[15] = 0;
     @memcpy(buf[16..][0..name.len], name);
     return buf[0 .. 16 + name.len];
+}
+
+test "EncryptedSecretStore rejects exhausted nonce_counter, duplicate names, and future entry nonces" {
+    var ks = keystore.KeyStore.init();
+    const key: [32]u8 = @splat(0x42);
+    const kh = try ks.importKey(.secure, .nsc_callable, keystore.KeyPurpose.aead, false, &key);
+    var seed: u8 = 1;
+    const ent = EntropySource{
+        .ptr = &seed,
+        .fill = struct {
+            fn f(ctx: *anyopaque, dst: []u8) bool {
+                const s: *u8 = @ptrCast(@alignCast(ctx));
+                @memset(dst, s.*);
+                s.* +%= 1;
+                return true;
+            }
+        }.f,
+    };
+    var st = EncryptedSecretStore.init();
+    st.nonce_counter = std.math.maxInt(u64);
+    try std.testing.expectError(error.EntropyFailed, st.put(&ks, .non_secure, kh, 1, ent, "psk", "val"));
+
+    var st2 = EncryptedSecretStore.init();
+    try st2.put(&ks, .non_secure, kh, 1, ent, "wifi_psk", "secret1");
+    try st2.put(&ks, .non_secure, kh, 1, ent, "opds_tok", "secret2");
+    var wire: [EncryptedSecretStore.max_serialized_bytes]u8 = undefined;
+    const raw = try st2.serialize(&wire);
+    const payload_end = raw.len - 4;
+
+    // 1. Forge entry 0 nonce counter > header stored_nonce -> CorruptData.
+    var bad_ctr: [EncryptedSecretStore.max_serialized_bytes]u8 = undefined;
+    @memcpy(bad_ctr[0..raw.len], raw);
+    std.mem.writeInt(u64, bad_ctr[16 + 12 + max_name_len ..][0..8], 999, .little);
+    std.mem.writeInt(u32, bad_ctr[payload_end..][0..4], std.hash.Crc32.hash(bad_ctr[0..payload_end]), .little);
+    var dst1 = EncryptedSecretStore.init();
+    try std.testing.expectError(error.CorruptData, dst1.deserializeMonotonic(bad_ctr[0..raw.len]));
+
+    // 2. Forge duplicate entry name across slot 0 and slot 1 -> CorruptData.
+    var dup: [EncryptedSecretStore.max_serialized_bytes]u8 = undefined;
+    @memcpy(dup[0..raw.len], raw);
+    const e1_off = 16 + EncryptedSecretStore.entry_wire_bytes;
+    dup[e1_off + 1] = 8;
+    @memcpy(dup[e1_off + 12 ..][0..8], "wifi_psk");
+    std.mem.writeInt(u32, dup[payload_end..][0..4], std.hash.Crc32.hash(dup[0..payload_end]), .little);
+    var dst2 = EncryptedSecretStore.init();
+    try std.testing.expectError(error.CorruptData, dst2.deserializeMonotonic(dup[0..raw.len]));
 }

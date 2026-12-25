@@ -85,7 +85,7 @@ pub const BurnInReport = struct {
     pub fn toCertSummary(self: *const BurnInReport) telemetry_export.BurninCertSummary {
         return .{
             .cycles_completed = self.cycles_completed,
-            .fault_count = self.transient_faults + self.stress_failures,
+            .fault_count = self.transient_faults +| self.stress_failures,
             .peak_temp_mc = if (self.peak_temp_mc == std.math.minInt(i32)) 25_000 else self.peak_temp_mc,
             .min_batt_mv = if (self.min_batt_mv == std.math.maxInt(u16)) 0 else self.min_batt_mv,
             .passed = self.passed(),
@@ -206,7 +206,7 @@ pub const BurnInRunner = struct {
                 const bit: u16 = @as(u16, 1) << @as(u4, @intCast(i));
                 if ((srep.failed_mask & bit) != 0) {
                     self.report.stage_fail_counts[i] +|= 1;
-                    self.report.transient_faults += 1;
+                    self.report.transient_faults +|= 1;
                 }
             }
             if (self.report.transient_faults > self.cfg.max_allowed_transient_faults) {
@@ -223,7 +223,7 @@ pub const BurnInRunner = struct {
             for (hook_list) |hook_opt| {
                 if (hook_opt) |hook_fn| {
                     if (!hook_fn(h.ctx, cycle_idx)) {
-                        self.report.stress_failures += 1;
+                        self.report.stress_failures +|= 1;
                         self.report.cycles_completed += 1;
                         self.report.stop_reason = .aborted_stress_failure;
                         self.updateDuration(clk);
@@ -411,4 +411,16 @@ test "BurnInRunner tracks per-stage failures and enforces transient fault budget
     try std.testing.expectEqual(StopReason.aborted_fault_limit, rep.stop_reason);
     try std.testing.expectEqual(@as(u32, 2), rep.transient_faults);
     try std.testing.expectEqual(@as(u16, 2), rep.stage_fail_counts[suite.StageId.comms.index()]);
+}
+
+test "BurnInReport toCertSummary saturates fault_count without u32 overflow" {
+    const rep = BurnInReport{
+        .stop_reason = .aborted_fault_limit,
+        .cycles_completed = 2,
+        .transient_faults = std.math.maxInt(u32),
+        .stress_failures = 5,
+    };
+    const cert = rep.toCertSummary();
+    try std.testing.expectEqual(std.math.maxInt(u32), cert.fault_count);
+    try std.testing.expect(!cert.passed);
 }

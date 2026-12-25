@@ -104,8 +104,9 @@ pub const LoudnessScanner = struct {
             const res = dec.readFrames(dec.ptr, buf[0..want]);
             if (res.codec_error) break;
             if (res.frames_read > 0) {
-                self.pushFrames(buf[0..res.frames_read]);
-                remaining -= res.frames_read;
+                const n = @min(res.frames_read, want);
+                self.pushFrames(buf[0..n]);
+                remaining -|= n;
             }
             if (res.end_of_track or res.frames_read == 0) break;
         }
@@ -119,12 +120,13 @@ pub const LoudnessScanner = struct {
         const raw_gain = s.replayGainDb(ref);
         const tp_dbtp = self.analyzer.true_peak.truePeakDbtp();
 
-        const safe_gain = if (s.true_peak > 1e-12) blk: {
+        const finite_gain = if (std.math.isFinite(raw_gain)) raw_gain else 0.0;
+        const safe_gain = if (s.true_peak > 1e-12 and std.math.isFinite(tp_dbtp)) blk: {
             const max_no_clip = default_true_peak_ceiling_dbtp - tp_dbtp;
-            break :blk @min(raw_gain, max_no_clip);
-        } else raw_gain;
+            break :blk @min(finite_gain, max_no_clip);
+        } else finite_gain;
 
-        const clamped_tenths = std.math.clamp(raw_gain * 10.0, -240.0, 240.0);
+        const clamped_tenths = std.math.clamp(finite_gain * 10.0, -240.0, 240.0);
         return .{
             .sample_rate_hz = self.analyzer.sample_rate_hz,
             .frames_scanned = self.frames_scanned,
@@ -135,7 +137,7 @@ pub const LoudnessScanner = struct {
             .sample_peak_linear = s.sample_peak,
             .true_peak_linear = s.true_peak,
             .true_peak_dbtp = tp_dbtp,
-            .replaygain_db = raw_gain,
+            .replaygain_db = finite_gain,
             .replaygain_tenth_db = @intFromFloat(@round(clamped_tenths)),
             .peak_safe_gain_db = safe_gain,
         };
@@ -175,3 +177,37 @@ pub const AlbumScanner = struct {
         return self.aggregator.track_count;
     }
 };
+
+test "LoudnessScanner clamps oversized decoder frames_read and handles silent/empty report cleanly" {
+    const dsp_pipeline = @import("dsp_pipeline.zig");
+    var scanner = try LoudnessScanner.init(48_000, .replaygain2_minus18);
+    const empty = scanner.report();
+    try std.testing.expectEqual(@as(u64, 0), empty.frames_scanned);
+    try std.testing.expect(std.math.isFinite(empty.replaygain_db));
+
+    var dummy: u8 = 0;
+    const bad_dec = decoder_mod.AudioDecoder{
+        .ptr = &dummy,
+        .info = struct {
+            fn cb(_: *const anyopaque) decoder_mod.StreamInfo {
+                return .{ .sample_rate_hz = 48_000 };
+            }
+        }.cb,
+        .reset = struct {
+            fn cb(_: *anyopaque) void {}
+        }.cb,
+        .seekFrame = struct {
+            fn cb(_: *anyopaque, _: u64) bool {
+                return false;
+            }
+        }.cb,
+        .readFrames = struct {
+            fn cb(_: *anyopaque, out: [][2]f64) dsp_pipeline.SourceRead {
+                for (out) |*f| f.* = .{ 0.0, 0.0 };
+                return .{ .frames_read = out.len + 50, .end_of_track = true };
+            }
+        }.cb,
+    };
+    const rep = scanner.scanDecoder(bad_dec, 16);
+    try std.testing.expectEqual(@as(u64, 16), rep.frames_scanned);
+}

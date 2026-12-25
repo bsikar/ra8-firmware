@@ -77,7 +77,7 @@ pub const StreamInfo = struct {
 
     pub fn durationMs(self: StreamInfo) u32 {
         if (self.sample_rate_hz == 0) return 0;
-        const ms = (self.total_frames * 1000) / self.sample_rate_hz;
+        const ms = (@as(u128, self.total_frames) * 1000) / @as(u128, self.sample_rate_hz);
         return @intCast(@min(ms, std.math.maxInt(u32)));
     }
 };
@@ -771,3 +771,10 @@ pub const CompressedDecoderHook = struct {
         self.resetFn(self.ptr);
     }
 };
+
+test "StreamInfo durationMs saturates cleanly on extreme total_frames without u64 overflow" {
+    const info = StreamInfo{ .sample_rate_hz = 48_000, .total_frames = std.math.maxInt(u64) };
+    try std.testing.expectEqual(std.math.maxInt(u32), info.durationMs());
+    const zero_sr = StreamInfo{ .sample_rate_hz = 0, .total_frames = 1000 };
+    try std.testing.expectEqual(@as(u32, 0), zero_sr.durationMs());
+}

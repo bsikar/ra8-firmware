@@ -124,9 +124,9 @@ pub fn sealWithKeyStore(
     out: []u8,
 ) SealedBackupError![]const u8 {
     if (opts.context_label.len > max_context_label_len) return error.InvalidContext;
+    if (plaintext.len > std.math.maxInt(u32) - overhead_bytes) return error.BufferTooSmall;
     const total = sealedSize(plaintext.len);
     if (out.len < total) return error.BufferTooSmall;
-    if (plaintext.len > std.math.maxInt(u32)) return error.BufferTooSmall;
 
     const nonce = try makeNonce(opts.backup_epoch, opts.created_unix_s, entropy);
     const hdr: BackupEnvelopeHeader = .{
@@ -226,9 +226,9 @@ pub fn sealWithRawKey(
     out: []u8,
 ) SealedBackupError![]const u8 {
     if (opts.context_label.len > max_context_label_len) return error.InvalidContext;
+    if (plaintext.len > std.math.maxInt(u32) - overhead_bytes) return error.BufferTooSmall;
     const total = sealedSize(plaintext.len);
     if (out.len < total) return error.BufferTooSmall;
-    if (plaintext.len > std.math.maxInt(u32)) return error.BufferTooSmall;
 
     const nonce = try makeNonce(opts.backup_epoch, opts.created_unix_s, entropy);
     const hdr: BackupEnvelopeHeader = .{
@@ -347,4 +347,27 @@ fn buildAad(
     buf[header_bytes] = @intCast(context_label.len);
     @memcpy(buf[header_bytes + 1 ..][0..context_label.len], context_label);
     return buf[0 .. header_bytes + 1 + context_label.len];
+}
+
+test "sealed_backup rejects corrupt payload_len mismatch and oversized context_label" {
+    var bad_env: [overhead_bytes]u8 = @splat(0);
+    @memcpy(bad_env[0..4], &envelope_magic);
+    std.mem.writeInt(u16, bad_env[4..6], envelope_version, .little);
+    std.mem.writeInt(u32, bad_env[32..36], 0xFFFF_FFFF, .little);
+    try std.testing.expectError(error.CorruptEnvelope, inspectHeader(&bad_env));
+
+    var seed: u8 = 1;
+    const ent = encrypted_store.EntropySource{
+        .ptr = &seed,
+        .fill = struct {
+            fn f(_: *anyopaque, dst: []u8) bool {
+                @memset(dst, 0xAB);
+                return true;
+            }
+        }.f,
+    };
+    const key: [32]u8 = @splat(0x33);
+    var out: [128]u8 = undefined;
+    const long_ctx: [max_context_label_len + 1]u8 = @splat('A');
+    try std.testing.expectError(error.InvalidContext, sealWithRawKey(key, ent, .{ .context_label = &long_ctx }, "hi", &out));
 }

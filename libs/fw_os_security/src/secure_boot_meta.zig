@@ -282,8 +282,8 @@ pub const DualBootMetaStore = struct {
         key_id: u32,
         kp: Ed25519.KeyPair,
     ) BootMetaError!BootCopy {
-        self.last_sequence +|= 1;
-        manifest.sequence = self.last_sequence;
+        const next_seq = std.math.add(u32, self.last_sequence, 1) catch return error.InvalidManifest;
+        manifest.sequence = next_seq;
         try manifest.sealAndSign(key_id, kp);
 
         const target = self.last_written_copy.other();
@@ -291,6 +291,7 @@ pub const DualBootMetaStore = struct {
             .copy_a => manifest.encode(&self.copy_a),
             .copy_b => manifest.encode(&self.copy_b),
         }
+        self.last_sequence = next_seq;
         self.last_written_copy = target;
         return target;
     }
@@ -413,4 +414,14 @@ pub fn confirmActiveSlot(manifest: *SignedBootManifest) void {
     }
     manifest.ota.updates_confirmed +|= 1;
     manifest.ota.seal();
+}
+
+test "DualBootMetaStore commitSigned fails closed when last_sequence is exhausted at maxInt(u32)" {
+    const seed: [32]u8 = @splat(0x77);
+    const kp = try Ed25519.KeyPair.generateDeterministic(seed);
+    var store = DualBootMetaStore.init();
+    store.last_sequence = std.math.maxInt(u32);
+    var m = SignedBootManifest{};
+    try std.testing.expectError(error.InvalidManifest, store.commitSigned(&m, 1, kp));
+    try std.testing.expectEqual(std.math.maxInt(u32), store.last_sequence);
 }

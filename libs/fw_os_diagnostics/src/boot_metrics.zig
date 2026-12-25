@@ -277,7 +277,9 @@ pub const WatchdogMarginScorer = struct {
         };
 
         if (margin_permille < self.min_margin_permille) self.min_margin_permille = margin_permille;
-        self.sum_margin_permille +|= margin_permille;
+        if (self.total_feeds < std.math.maxInt(u32)) {
+            self.sum_margin_permille +|= margin_permille;
+        }
         return margin_permille;
     }
 
@@ -294,7 +296,7 @@ pub const WatchdogMarginScorer = struct {
             };
         }
 
-        const avg: u16 = @intCast(self.sum_margin_permille / @as(u64, self.total_feeds));
+        const avg: u16 = @intCast(@min(self.sum_margin_permille / @as(u64, self.total_feeds), 1000));
         // Weighted integer score: 80% average margin + 20% worst-case min margin,
         // minus penalties for late feeds (-5 each, max -30) and missed deadlines (-40 each).
         const base: i32 = @intCast((@as(u32, avg) * 80 + @as(u32, self.min_margin_permille) * 20) / 1000);
@@ -396,4 +398,14 @@ test "WatchdogMarginScorer grades healthy, degraded, and critical feed headroom"
     const h3 = wdt.health();
     try std.testing.expectEqual(HealthGrade.critical, h3.grade);
     try std.testing.expectEqual(@as(u32, 1), h3.missed_deadlines);
+}
+
+test "WatchdogMarginScorer remains bounded when total_feeds saturates at maxInt(u32)" {
+    var scorer = try WatchdogMarginScorer.init(4_000);
+    scorer.total_feeds = std.math.maxInt(u32);
+    scorer.sum_margin_permille = @as(u64, std.math.maxInt(u32)) * 1000;
+    _ = scorer.recordFeed(500);
+    const h = scorer.health();
+    try std.testing.expect(h.avg_margin_permille <= 1000);
+    try std.testing.expect(h.score_0_100 <= 100);
 }

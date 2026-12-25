@@ -227,6 +227,7 @@ pub const OtaStreamVerifier = struct {
         if ((key_entry.allowed_domains & domain.bit()) == 0) return error.DomainNotAllowed;
         if (manifest.security_epoch < key_entry.min_epoch) return error.EpochRollback;
 
+        if (isAllZero(&manifest.signature)) return error.SignatureInvalid;
         var msg_buf: [signing_msg_max_len]u8 = undefined;
         const msg = encodeSigningMessage(&msg_buf, &manifest);
         const pk = Ed25519.PublicKey.fromBytes(key_entry.public_key) catch return error.SignatureInvalid;
@@ -290,10 +291,10 @@ pub const OtaStreamVerifier = struct {
     ) OtaVerifyError!OtaReceipt {
         const receipt = try self.finish();
         const slot = receipt.target.epochSlot();
-        const cur = epochs.get(slot) catch return error.InvalidManifest;
-        if (receipt.security_epoch > cur) {
-            epochs.advance(slot, receipt.security_epoch) catch return error.EpochRollback;
-        }
+        epochs.advance(slot, receipt.security_epoch) catch |err| switch (err) {
+            error.RollbackAttempt => return error.EpochRollback,
+            else => return error.InvalidManifest,
+        };
         return receipt;
     }
 };
@@ -355,4 +356,34 @@ fn isAllZero(bytes: []const u8) bool {
     var acc: u8 = 0;
     for (bytes) |b| acc |= b;
     return acc == 0;
+}
+
+test "OtaStreamVerifier finishAndAdvanceEpoch rejects concurrent epoch floor advance (TOCTOU)" {
+    const seed: [32]u8 = @splat(0x5A);
+    const kp = try Ed25519.KeyPair.generateDeterministic(seed);
+    var kr = fwapp_verify.KeyRing.init();
+    try kr.addKey(1, kp.public_key.toBytes(), fwapp_verify.DomainMask.all_ota, 1);
+    const rev = fwapp_verify.RevocationList.init();
+    var epochs = keystore.EpochStore{};
+    try epochs.advance(keystore.EpochSlot.ota_cpu0_floor, 5);
+    const img = "firmware-image-v2";
+    var manifest = OtaFirmwareManifest{
+        .target = .cpu0_m85,
+        .board_id = 0x1234_5678,
+        .version = .{ .major = 2, .minor = 0, .patch = 0 },
+        .security_epoch = 6,
+        .image_size = img.len,
+        .image_sha256 = fwapp_verify.sha256Bytes(img),
+    };
+    try manifest.sign(seed, 1);
+    const policy = OtaDevicePolicy{
+        .expected_board_id = 0x1234_5678,
+        .hardware_rev = 1,
+        .current_version = .{ .major = 1, .minor = 0, .patch = 0 },
+    };
+    var stream = try OtaStreamVerifier.begin(manifest, policy, &kr, &rev, &epochs);
+    try stream.update(img);
+    // Simulate concurrent epoch advance to 7 before finishAndAdvanceEpoch.
+    try epochs.advance(keystore.EpochSlot.ota_cpu0_floor, 7);
+    try std.testing.expectError(error.EpochRollback, stream.finishAndAdvanceEpoch(&epochs));
 }

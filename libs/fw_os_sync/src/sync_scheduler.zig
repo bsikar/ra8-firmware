@@ -117,7 +117,7 @@ pub const SyncScheduler = struct {
     pub fn recordFlush(self: *SyncScheduler, now_ms: u64, was_batched: bool) void {
         self.last_flush_ms = now_ms;
         self.has_flushed = true;
-        if (was_batched) self.batched_flushes += 1;
+        if (was_batched) self.batched_flushes +|= 1;
     }
 
     /// Evaluates whether `job` should run immediately, run as a Wi-Fi wake batch,
@@ -162,7 +162,7 @@ pub const SyncScheduler = struct {
         if (job.isSmallDelta()) {
             const batch_n: u8 = @intCast(@min(
                 @max(st.pending_kosync_deltas, 1),
-                @as(u16, self.cfg.max_batch_items),
+                @as(u16, @max(self.cfg.max_batch_items, 1)),
             ));
 
             if (st.wifi_just_woke) {
@@ -217,7 +217,7 @@ pub const SyncScheduler = struct {
     }
 
     fn deferWith(self: *SyncScheduler, reason: GateReason, retry_after_ms: u64) GateDecision {
-        self.deferred_count += 1;
+        self.deferred_count +|= 1;
         return .{
             .action = .defer_job,
             .reason = reason,
@@ -323,4 +323,18 @@ test "SyncScheduler skips background bursts during DSD512 playback and batches o
         .now_ms = 45_000,
     });
     try std.testing.expectEqual(GateAction.run_batched, d_due.action);
+}
+
+test "SyncScheduler clamps zero max_batch_items to 1 and saturates flush counters" {
+    var sched = SyncScheduler.init(.{ .max_batch_items = 0 });
+    sched.deferred_count = std.math.maxInt(u32);
+    sched.batched_flushes = std.math.maxInt(u32);
+    const d_off = sched.evaluate(.kosync_delta, .{ .wifi_connected = false });
+    try std.testing.expectEqual(GateAction.defer_job, d_off.action);
+    try std.testing.expectEqual(std.math.maxInt(u32), sched.deferred_count);
+    const d_wake = sched.evaluate(.kosync_delta, .{ .wifi_connected = true, .wifi_just_woke = true, .pending_kosync_deltas = 5 });
+    try std.testing.expectEqual(GateAction.run_batched, d_wake.action);
+    try std.testing.expectEqual(@as(u8, 1), d_wake.recommended_batch_limit);
+    sched.recordFlush(1000, true);
+    try std.testing.expectEqual(std.math.maxInt(u32), sched.batched_flushes);
 }
