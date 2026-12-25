@@ -23,7 +23,8 @@ var s_panel: epaper.Panel = .{};
 
 const Hw = struct {
     pub fn xfer8(_: Hw, bus: geom.BusOps, tx: u8, rx: ?*u8) u16 {
-        return bus.xfer8.?(bus.ctx, tx, rx);
+        const xfer = bus.xfer8 orelse return common.k_ra8_err_null_ptr;
+        return xfer(bus.ctx, tx, rx);
     }
     pub fn gpioWrite(_: Hw, pin: u16, level: u8) void {
         _ = ra8_gpio_write(pin, level);

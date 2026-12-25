@@ -70,7 +70,8 @@ const Bridge = struct {
     ctx: ?*anyopaque,
 
     fn call(opaque_self: ?*anyopaque, dst: []u8, offset: u64) usize {
-        const self: *const Bridge = @ptrCast(@alignCast(opaque_self.?));
+        const raw = opaque_self orelse return 0;
+        const self: *const Bridge = @ptrCast(@alignCast(raw));
         return self.read(self.ctx, offset, dst.ptr, dst.len);
     }
 };

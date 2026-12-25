@@ -242,7 +242,8 @@ pub fn stageBegin(session: *Session, total_bytes: u32) u16 {
     session.last_err = Err.ok.raw();
     @memset(&session.staged_digest, 0);
 
-    const prep_err = session.cfg.storage.prepare.?(session.cfg.storage.ctx, total_bytes);
+    const prep_fn = session.cfg.storage.prepare orelse return transitionRollback(session, Err.null_ptr.raw());
+    const prep_err = prep_fn(session.cfg.storage.ctx, total_bytes);
     if (prep_err != Err.ok.raw()) {
         return transitionRollback(session, prep_err);
     }
@@ -262,7 +263,8 @@ pub fn stageWrite(session: *Session, offset: u32, data: [*]const u8, len: u32) u
     );
     if (span_err != Err.ok.raw()) return span_err;
 
-    const wr_err = session.cfg.storage.write.?(session.cfg.storage.ctx, offset, data, len);
+    const write_fn = session.cfg.storage.write orelse return transitionRollback(session, Err.null_ptr.raw());
+    const wr_err = write_fn(session.cfg.storage.ctx, offset, data, len);
     if (wr_err != Err.ok.raw()) {
         return transitionRollback(session, wr_err);
     }
@@ -310,7 +312,8 @@ pub fn verify(session: *Session, req: *const VerifyReq, scratch: []u8) u16 {
 
     if (session.cfg.decl.enforce_rollback) {
         var floor: u32 = 0;
-        const read_err = session.cfg.rollback.read_floor.?(session.cfg.rollback.ctx, &floor);
+        const read_floor_fn = session.cfg.rollback.read_floor orelse return transitionRollback(session, Err.null_ptr.raw());
+        const read_err = read_floor_fn(session.cfg.rollback.ctx, &floor);
         if (read_err != Err.ok.raw()) {
             return transitionRollback(session, read_err);
         }
@@ -333,7 +336,8 @@ pub fn commit(session: *Session, seq_or_bank: u32) u16 {
 
     session.stage = @backingInt(pl.Stage.committing);
     const is_trial = session.cfg.decl.trial_budget > 0;
-    const commit_err = session.cfg.commit.commit.?(
+    const commit_fn = session.cfg.commit.commit orelse return transitionRollback(session, Err.null_ptr.raw());
+    const commit_err = commit_fn(
         session.cfg.commit.ctx,
         session.expected_bytes,
         seq_or_bank,
@@ -345,7 +349,8 @@ pub fn commit(session: *Session, seq_or_bank: u32) u16 {
     }
 
     if (pl.shouldCommitFloorAtCommit(&session.cfg.decl)) {
-        const floor_err = session.cfg.rollback.commit_floor.?(
+        const commit_floor_fn = session.cfg.rollback.commit_floor orelse return transitionRollback(session, Err.null_ptr.raw());
+        const floor_err = commit_floor_fn(
             session.cfg.rollback.ctx,
             session.verified_version,
         );
@@ -373,7 +378,8 @@ pub fn confirm(session: *Session) u16 {
         }
     }
     if (session.cfg.decl.enforce_rollback) {
-        const floor_err = session.cfg.rollback.commit_floor.?(
+        const commit_floor_fn = session.cfg.rollback.commit_floor orelse return transitionRollback(session, Err.null_ptr.raw());
+        const floor_err = commit_floor_fn(
             session.cfg.rollback.ctx,
             session.verified_version,
         );

@@ -340,10 +340,11 @@ pub fn sharedArenaBytes(ops: anytype, table_opt: ?*const NpuModelTable, out_opt:
         ops.err("out_bytes must not be nullptr");
         return null_ptr;
     };
-    const models = table_opt.?.models.?;
+    const table = table_opt orelse return null_ptr;
+    const models = table.models orelse return null_ptr;
     var max_bytes: u32 = 0;
     var i: u32 = 0;
-    while (i < table_opt.?.count) : (i += 1) {
+    while (i < table.count) : (i += 1) {
         const blob = models[i].blob orelse {
             ops.err("table model blob must not be nullptr");
             return null_ptr;
@@ -368,7 +369,7 @@ pub fn tableLoad(ops: anytype, table_opt: ?*const NpuModelTable, model_index: u3
         ops.err("out_job must not be nullptr");
         return null_ptr;
     };
-    const table = table_opt.?;
+    const table = table_opt orelse return null_ptr;
     if (model_index >= table.count) {
         ops.err("table_load: model index out of range");
         return out_of_range;

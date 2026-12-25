@@ -318,7 +318,11 @@ pub fn jofConvertStream(
         source_io.abortTransaction(tx);
         return rc;
     }
-    rc = ops.commit.?(tx.ctx);
+    const commit_fn = ops.commit orelse {
+        source_io.abortTransaction(tx);
+        return c_abi.k_ra8_err_null_ptr;
+    };
+    rc = commit_fn(tx.ctx);
     if (rc != c_abi.k_ra8_ok) {
         source_io.abortTransaction(tx);
         return rc;

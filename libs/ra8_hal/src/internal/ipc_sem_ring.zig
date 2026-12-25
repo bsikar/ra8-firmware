@@ -166,16 +166,20 @@ fn nullErr(hw: anytype, msg: [*:0]const u8) u16 {
 /// notify event on the peer channel.
 pub fn ringProduce(hw: anytype, ring_opt: ?*Ring, payload: u32) u16 {
     const ring = ring_opt orelse return nullErr(hw, "ring must not be nullptr");
+    const head_ptr = ring.head orelse return nullErr(hw, "ring.head must not be nullptr");
+    const tail_ptr = ring.tail orelse return nullErr(hw, "ring.tail must not be nullptr");
+    const ring_slots = ring.slots orelse return nullErr(hw, "ring.slots must not be nullptr");
+    if (ring.capacity == 0 or (ring.capacity & (ring.capacity - 1)) != 0) return invalid_arg;
     const take = semTryTake(hw, ring.sem_id);
     if (take != ok) return take;
-    const head = ring.head.?.*;
-    const tail = ring.tail.?.*;
+    const head = head_ptr.*;
+    const tail = tail_ptr.*;
     if (head -% tail >= ring.capacity) {
         _ = semRelease(hw, ring.sem_id);
         return busy;
     }
-    ring.slots.?[head & (ring.capacity -% 1)] = payload;
-    ring.head.?.* = head +% 1;
+    ring_slots[head & (ring.capacity -% 1)] = payload;
+    head_ptr.* = head +% 1;
     const rel = semRelease(hw, ring.sem_id);
     if (rel != ok) return rel;
     return hw.sendEvent(ring.channel, ring.notify_id);
@@ -185,16 +189,20 @@ pub fn ringProduce(hw: anytype, ring_opt: ?*Ring, payload: u32) u16 {
 pub fn ringConsume(hw: anytype, ring_opt: ?*Ring, out_opt: ?*u32) u16 {
     const ring = ring_opt orelse return nullErr(hw, "ring must not be nullptr");
     const out = out_opt orelse return nullErr(hw, "out_payload must not be nullptr");
+    const head_ptr = ring.head orelse return nullErr(hw, "ring.head must not be nullptr");
+    const tail_ptr = ring.tail orelse return nullErr(hw, "ring.tail must not be nullptr");
+    const ring_slots = ring.slots orelse return nullErr(hw, "ring.slots must not be nullptr");
+    if (ring.capacity == 0 or (ring.capacity & (ring.capacity - 1)) != 0) return invalid_arg;
     const take = semTryTake(hw, ring.sem_id);
     if (take != ok) return take;
-    const head = ring.head.?.*;
-    const tail = ring.tail.?.*;
+    const head = head_ptr.*;
+    const tail = tail_ptr.*;
     if (head == tail) {
         _ = semRelease(hw, ring.sem_id);
         return no_data;
     }
-    out.* = ring.slots.?[tail & (ring.capacity -% 1)];
-    ring.tail.?.* = tail +% 1;
+    out.* = ring_slots[tail & (ring.capacity -% 1)];
+    tail_ptr.* = tail +% 1;
     return semRelease(hw, ring.sem_id);
 }
 
@@ -202,7 +210,9 @@ pub fn ringConsume(hw: anytype, ring_opt: ?*Ring, out_opt: ?*u32) u16 {
 pub fn ringIsEmpty(hw: anytype, ring_opt: ?*const Ring, out_opt: ?*bool) u16 {
     const ring = ring_opt orelse return nullErr(hw, "ring must not be nullptr");
     const out = out_opt orelse return nullErr(hw, "out_empty must not be nullptr");
-    out.* = ring.head.?.* == ring.tail.?.*;
+    const head_ptr = ring.head orelse return nullErr(hw, "ring.head must not be nullptr");
+    const tail_ptr = ring.tail orelse return nullErr(hw, "ring.tail must not be nullptr");
+    out.* = head_ptr.* == tail_ptr.*;
     return ok;
 }
 
@@ -210,7 +220,9 @@ pub fn ringIsEmpty(hw: anytype, ring_opt: ?*const Ring, out_opt: ?*bool) u16 {
 pub fn ringIsFull(hw: anytype, ring_opt: ?*const Ring, out_opt: ?*bool) u16 {
     const ring = ring_opt orelse return nullErr(hw, "ring must not be nullptr");
     const out = out_opt orelse return nullErr(hw, "out_full must not be nullptr");
-    out.* = ring.head.?.* -% ring.tail.?.* >= ring.capacity;
+    const head_ptr = ring.head orelse return nullErr(hw, "ring.head must not be nullptr");
+    const tail_ptr = ring.tail orelse return nullErr(hw, "ring.tail must not be nullptr");
+    out.* = head_ptr.* -% tail_ptr.* >= ring.capacity;
     return ok;
 }
 
@@ -428,4 +440,17 @@ test "ring ops report busy when the semaphore is held and reject nulls" {
     try std.testing.expectEqual(ipc.null_ptr, ipc.ringIsEmpty(&f, null, &b));
     try std.testing.expectEqual(ipc.null_ptr, ipc.ringIsFull(&f, &r, null));
     try std.testing.expectEqual(@as(usize, 4), f.errs);
+}
+
+test "ringProduce and ringConsume reject uninitialized ring without leaking semaphore" {
+    var f = Fake{};
+    var uninit: ipc.Ring = .{ .sem_id = 3, .capacity = 4 };
+    var out: u32 = 0;
+    try std.testing.expectEqual(ipc.null_ptr, ipc.ringProduce(&f, &uninit, 0x1234));
+    try std.testing.expectEqual(@as(u32, 0), f.sem[3]);
+    try std.testing.expectEqual(ipc.null_ptr, ipc.ringConsume(&f, &uninit, &out));
+    try std.testing.expectEqual(@as(u32, 0), f.sem[3]);
+    var flag: bool = false;
+    try std.testing.expectEqual(ipc.null_ptr, ipc.ringIsEmpty(&f, &uninit, &flag));
+    try std.testing.expectEqual(ipc.null_ptr, ipc.ringIsFull(&f, &uninit, &flag));
 }

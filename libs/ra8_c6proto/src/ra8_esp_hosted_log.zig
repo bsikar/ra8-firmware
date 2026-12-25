@@ -85,7 +85,7 @@ pub export fn ra8_esp_hosted_log_hexdump(
     var line: [line_max]u8 = @splat(0);
     var pos: usize = 0;
     for (0..shown) |i| {
-        if (pos + dump_cost >= line.len) break;
+        if (dump_cost >= line.len - pos) break;
         var nibbles: [digits_max + 2]u8 = @splat(0);
         const digits = abi.priv_ra8_esp_hosted_fmt_utoa(
             &nibbles,

@@ -202,7 +202,7 @@ pub const TvocView = struct {
 
             while (scan_end < seg.len and lo < hi) {
                 const cp_len = std.unicode.utf8ByteSequenceLength(seg[scan_end]) catch return error.InvalidArg;
-                if (depth + cp_len > vocab.max_piece_bytes) break;
+                if (cp_len > vocab.max_piece_bytes - depth) break;
 
                 var b: usize = 0;
                 while (b < cp_len and lo < hi) : (b += 1) {
@@ -499,7 +499,7 @@ fn runNormalizer(text: []const u8, flags: u8, out_opt: ?[]u8) Error!usize {
 
     while (pos < text.len) {
         const cp_len = std.unicode.utf8ByteSequenceLength(text[pos]) catch return error.InvalidArg;
-        if (pos + cp_len > text.len) return error.InvalidArg;
+        if (cp_len > text.len - pos) return error.InvalidArg;
         const cp = std.unicode.utf8Decode(text[pos .. pos + cp_len]) catch return error.InvalidArg;
         const mapped = mapCodepoint(cp, norm_fw);
 

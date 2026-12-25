@@ -98,8 +98,8 @@ pub const SfntMetrics = struct {
     pub fn advanceWidth1000(self: *const SfntMetrics, glyph_id: u16) u16 {
         if (self.hmtx_off == 0 or self.num_hmetrics == 0) return 500;
         const idx: usize = if (glyph_id < self.num_hmetrics) glyph_id else self.num_hmetrics - 1;
-        const off = @as(usize, self.hmtx_off) + idx * 4;
-        if (off + 2 > self.data.len) return 500;
+        const off = std.math.add(usize, @as(usize, self.hmtx_off), idx * 4) catch return 500;
+        if (off > self.data.len or self.data.len - off < 2) return 500;
         const raw = std.mem.readInt(u16, self.data[off..][0..2], .big);
         const scaled = (@as(u32, raw) * 1000) / @max(@as(u32, 1), self.units_per_em);
         return @intCast(@min(scaled, std.math.maxInt(u16)));
@@ -109,8 +109,9 @@ pub const SfntMetrics = struct {
     pub fn glyphForCodepoint(self: *const SfntMetrics, cp: u21) u16 {
         if (self.cmap_off == 0 or self.cmap_len < 4) return 0;
         const base: usize = self.cmap_off;
+        if (base > self.data.len or self.data.len - base < 4) return 0;
         const num_sub = std.mem.readInt(u16, self.data[base + 2 ..][0..2], .big);
-        if (base + 4 + @as(usize, num_sub) * 8 > self.data.len) return 0;
+        if (@as(usize, num_sub) * 8 > self.data.len - (base + 4)) return 0;
 
         var fmt4_off: ?usize = null;
         var fmt12_off: ?usize = null;
@@ -137,14 +138,16 @@ pub const SfntMetrics = struct {
 };
 
 fn lookupCmap4(data: []const u8, sub: usize, cp: u16) u16 {
-    if (sub + 14 > data.len) return 0;
+    if (sub > data.len or data.len - sub < 14) return 0;
     const seg_count_x2 = std.mem.readInt(u16, data[sub + 6 ..][0..2], .big);
     const seg_count: usize = seg_count_x2 / 2;
+    const seg_bytes = seg_count * 2;
     const end_off = sub + 14;
-    const start_off = end_off + seg_count * 2 + 2;
-    const delta_off = start_off + seg_count * 2;
-    const range_off = delta_off + seg_count * 2;
-    if (range_off + seg_count * 2 > data.len) return 0;
+    const tail_need = seg_bytes * 4 + 2;
+    if (tail_need > data.len - end_off) return 0;
+    const start_off = end_off + seg_bytes + 2;
+    const delta_off = start_off + seg_bytes;
+    const range_off = delta_off + seg_bytes;
 
     for (0..seg_count) |i| {
         const end_c = std.mem.readInt(u16, data[end_off + i * 2 ..][0..2], .big);
@@ -157,8 +160,9 @@ fn lookupCmap4(data: []const u8, sub: usize, cp: u16) u16 {
         if (roff == 0) {
             return @bitCast(@as(i16, @bitCast(cp)) +% delta);
         }
-        const gid_pos = roff_pos + roff + @as(usize, cp - start_c) * 2;
-        if (gid_pos + 2 > data.len) return 0;
+        const gid_off = @as(usize, roff) + @as(usize, cp - start_c) * 2;
+        const gid_pos = std.math.add(usize, roff_pos, gid_off) catch return 0;
+        if (gid_pos > data.len or data.len - gid_pos < 2) return 0;
         const gid = std.mem.readInt(u16, data[gid_pos..][0..2], .big);
         if (gid == 0) return 0;
         return @bitCast(@as(i16, @bitCast(gid)) +% delta);
@@ -167,7 +171,7 @@ fn lookupCmap4(data: []const u8, sub: usize, cp: u16) u16 {
 }
 
 fn lookupCmap12(data: []const u8, sub: usize, cp: u21) ?u16 {
-    if (sub + 16 > data.len) return null;
+    if (sub > data.len or data.len - sub < 16) return null;
     const num_groups = std.mem.readInt(u32, data[sub + 12 ..][0..4], .big);
     const groups_off = sub + 16;
     if (num_groups > (data.len - groups_off) / 12) return null;
@@ -509,7 +513,7 @@ pub const PdfFont = struct {
             if (cp == 0) continue;
             var enc: [4]u8 = undefined;
             const n = std.unicode.utf8Encode(cp, &enc) catch continue;
-            if (w + n > out_utf8.len) break;
+            if (n > out_utf8.len - w) break;
             @memcpy(out_utf8[w .. w + n], enc[0..n]);
             w += n;
         }

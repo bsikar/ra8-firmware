@@ -264,8 +264,10 @@ pub fn DsdDecimator(comptime max_channels_cfg: usize) type {
                 var emitted = false;
                 for (0..nch) |c| {
                     if (self.channels[c].processByte(planar_dsd[c][bi], self.bit_order, stages, self.kernel_mode)) |pcm| {
-                        if (frames * nch + c >= out_interleaved.len) return error.BufferTooSmall;
-                        out_interleaved[frames * nch + c] = pcm;
+                        const base = std.math.mul(usize, frames, nch) catch return error.BufferTooSmall;
+                        const out_idx = std.math.add(usize, base, c) catch return error.BufferTooSmall;
+                        if (out_idx >= out_interleaved.len) return error.BufferTooSmall;
+                        out_interleaved[out_idx] = pcm;
                         emitted = true;
                     }
                 }

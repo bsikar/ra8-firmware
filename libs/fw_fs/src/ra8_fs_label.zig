@@ -67,6 +67,7 @@ fn bootLabelOff(m: *const Mount) u32 {
 /// sentinel as the empty string. The result is NUL-terminated and truncated to
 /// `out_len` bytes.
 fn labelFromRaw(raw11: *const [label_len]u8, out: [*]u8, out_len: usize) void {
+    if (out_len == 0) return;
     if (std.mem.eql(u8, raw11, no_name)) {
         out[0] = 0;
         return;
@@ -75,7 +76,7 @@ fn labelFromRaw(raw11: *const [label_len]u8, out: [*]u8, out_len: usize) void {
     while (n > 0 and raw11[n - 1] == ' ') n -= 1;
     var w: usize = 0;
     for (raw11[0..n]) |ch| {
-        if (w + 1 >= out_len) break;
+        if (w >= out_len - 1) break;
         out[w] = ch;
         w += 1;
     }

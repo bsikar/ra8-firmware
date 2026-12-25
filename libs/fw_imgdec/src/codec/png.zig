@@ -162,7 +162,7 @@ fn scanChunks(data: []const u8, hdr: PngHeader, opts: DecodeOptions) DecodeError
     var seen_iend = false;
 
     while (pos < data.len) {
-        if (pos + 12 > data.len) return error.TruncatedData;
+        if (data.len - pos < 12) return error.TruncatedData;
         const len = readU32BE(data, pos);
         if (len > 0x7FFF_FFFF) return error.CorruptData;
         const payload_start = pos + 8;

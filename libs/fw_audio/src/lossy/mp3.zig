@@ -215,7 +215,8 @@ pub const Mp3Decoder = struct {
 
         var pos: usize = 4;
         if (hdr.has_crc) {
-            if (pos + 2 > hdr.frame_bytes) return error.EndOfStream;
+            if (hdr.frame_bytes - pos < 2) return error.EndOfStream;
+            if (hdr.side_info_bytes > hdr.frame_bytes - (pos + 2)) return error.EndOfStream;
             const expected_crc = bs.readU16Be(frame_data, pos) catch return error.EndOfStream;
             var calc_crc: u16 = 0xFFFF;
             calc_crc = bs.crc16MpegUpdateBytes(calc_crc, frame_data[2..4]);
@@ -224,6 +225,7 @@ pub const Mp3Decoder = struct {
             pos += 2;
         }
 
+        if (hdr.side_info_bytes > hdr.frame_bytes - pos) return error.EndOfStream;
         const side_slice = frame_data[pos .. pos + hdr.side_info_bytes];
         const side = try parseSideInfo(hdr, side_slice);
         pos += hdr.side_info_bytes;

@@ -245,7 +245,7 @@ pub export fn priv_exfat_next_entry(m: *const Mount, cur: *c.exfat_cursor_t, out
 pub export fn priv_exfat_name_chunk_eq(entry: [*]const u8, name: [*]const u16, pos: u32, nlen: u32) callconv(.c) u8 {
     var i: u32 = 0;
     while (i < name_per_entry) : (i += 1) {
-        if (pos + i >= nlen) {
+        if (pos >= nlen or i >= nlen - pos) {
             return 1;
         }
         const off = @as(usize, @intCast(c.k_exfat_name_off)) + @as(usize, i) * 2;

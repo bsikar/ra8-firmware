@@ -66,9 +66,10 @@ pub fn decode(vcell: u16, soc: u16, crate: u16) State {
 
 /// One big-endian 16-bit register read through `transfer`.
 fn readReg16(bus: *const BusOps, addr: u8, reg: u8, out: *u16) Status {
+    const xfer = bus.transfer orelse return .invalid_arg;
     var ptr = [1]u8{reg};
     var raw = [2]u8{ 0, 0 };
-    const code: Status = @fromBackingInt(@intCast(bus.transfer.?(bus.ctx, addr, &ptr, 1, &raw, 2)));
+    const code: Status = @fromBackingInt(@intCast(xfer(bus.ctx, addr, &ptr, 1, &raw, 2)));
     if (code != .ok) return code;
     out.* = (@as(u16, raw[0]) << 8) | raw[1];
     return .ok;

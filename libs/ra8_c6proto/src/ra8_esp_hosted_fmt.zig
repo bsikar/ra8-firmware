@@ -18,7 +18,7 @@ const Cursor = struct {
     len: u32 = 0,
 
     fn put(self: *Cursor, ch: u8) void {
-        if (self.len + 1 >= self.cap) return;
+        if (self.cap == 0 or self.len >= self.cap - 1) return;
         self.out[self.len] = ch;
         self.len += 1;
     }

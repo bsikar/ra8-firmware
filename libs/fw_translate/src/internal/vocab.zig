@@ -308,7 +308,7 @@ pub const VocabContainer = struct {
         while (scan_end < slice.len and lo < hi) {
             const cp_len = std.unicode.utf8ByteSequenceLength(slice[scan_end]) catch return null;
             if (cp_len > slice.len - scan_end) break;
-            if (depth + cp_len > max_piece_bytes) break;
+            if (cp_len > max_piece_bytes - depth) break;
 
             var b: usize = 0;
             while (b < cp_len and lo < hi) : (b += 1) {

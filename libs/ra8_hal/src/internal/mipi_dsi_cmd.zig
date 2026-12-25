@@ -120,7 +120,9 @@ fn bufferAddr(cmd: *const Command) u32 {
 /// LP goes out on sequence channel 0, HS on channel 1.
 fn stageAndPulse(dsi: anytype, cmd: *const Command) void {
     const channel: u8 = if (cmd.low_power) 0 else 1;
-    if (isLong(cmd.cmd_id) and cmd.tx_len > 0) stagePayload(dsi, cmd.p_tx_buffer.?, cmd.tx_len);
+    if (isLong(cmd.cmd_id) and cmd.tx_len > 0) {
+        if (cmd.p_tx_buffer) |tx_buf| stagePayload(dsi, tx_buf, cmd.tx_len);
+    }
     const dsc = if (channel == 0) off_sqch0dsc else off_sqch1dsc;
     dsi.write32(dsc, makeDscA(cmd));
     dsi.write32(dsc + 4, dsc_b_dtsel_seqrm);

@@ -15,6 +15,7 @@ pub const Code = struct {
     pub const exists: u16 = 0x10C;
     pub const not_initialized: u16 = 0x10F;
     pub const hw_timeout: u16 = 0x203;
+    pub const null_ptr: u16 = 0x504;
 };
 
 pub const reg_control: u8 = 0;
@@ -97,11 +98,13 @@ pub const State = struct {
     last_bmsr: u16 = 0,
 
     fn read(s: *State, reg: u8, out: *u16) u16 {
-        return s.io.read.?(s.io.ctx, s.phy_address, reg, out);
+        const read_fn = s.io.read orelse return Code.null_ptr;
+        return read_fn(s.io.ctx, s.phy_address, reg, out);
     }
 
     fn write(s: *State, reg: u8, data: u16) u16 {
-        return s.io.write.?(s.io.ctx, s.phy_address, reg, data);
+        const write_fn = s.io.write orelse return Code.null_ptr;
+        return write_fn(s.io.ctx, s.phy_address, reg, data);
     }
 
     fn resetAndWait(s: *State) u16 {
@@ -270,4 +273,15 @@ test "speedFromPartner picks the highest advertised mode" {
     try std.testing.expectEqual(phy.Speed.s10f, phy.speedFromPartner(0x0060));
     try std.testing.expectEqual(phy.Speed.s10h, phy.speedFromPartner(0x0020));
     try std.testing.expectEqual(phy.Speed.no_link, phy.speedFromPartner(0));
+}
+
+test "open rejects null MDIO callbacks without trapping" {
+    var s = phy.State{};
+    try std.testing.expectEqual(Code.null_ptr, s.open(.{
+        .phy_address = 0,
+        .mii_type = 0,
+        .reset_wait_us = 0,
+        .io = .{ .ctx = null, .read = null, .write = null },
+    }));
+    try std.testing.expect(!s.opened);
 }

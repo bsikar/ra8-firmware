@@ -450,7 +450,7 @@ pub fn decodePdfTextString(raw: []const u8, out: []u8) PdfError![]u8 {
             }
             var enc: [4]u8 = undefined;
             const n = std.unicode.utf8Encode(cp, &enc) catch continue;
-            if (w + n > out.len) break;
+            if (n > out.len - w) break;
             @memcpy(out[w .. w + n], enc[0..n]);
             w += n;
         }
@@ -461,7 +461,7 @@ pub fn decodePdfTextString(raw: []const u8, out: []u8) PdfError![]u8 {
         const cp = pdfDocToUnicode(b);
         var enc: [4]u8 = undefined;
         const n = std.unicode.utf8Encode(cp, &enc) catch continue;
-        if (w + n > out.len) break;
+        if (n > out.len - w) break;
         @memcpy(out[w .. w + n], enc[0..n]);
         w += n;
     }

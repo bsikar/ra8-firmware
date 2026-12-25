@@ -151,9 +151,9 @@ pub fn probe(src: []const u8) PdfError!ImageInfo {
         pos += 1;
         if (marker == 0xD9 or marker == 0xDA) break;
         if (marker == 0x01 or (marker >= 0xD0 and marker <= 0xD7)) continue;
-        if (pos + 2 > src.len) return PdfError.InvalidImage;
+        if (src.len - pos < 2) return PdfError.InvalidImage;
         const seg_len = std.mem.readInt(u16, src[pos..][0..2], .big);
-        if (seg_len < 2 or pos + seg_len > src.len) return PdfError.InvalidImage;
+        if (seg_len < 2 or seg_len > src.len - pos) return PdfError.InvalidImage;
         if (marker == 0xC0) {
             if (seg_len < 8) return PdfError.InvalidImage;
             const h = std.mem.readInt(u16, src[pos + 3 ..][0..2], .big);
@@ -181,9 +181,9 @@ pub fn decodeBaseline(src: []const u8, out: []u8) PdfError!struct { info: ImageI
         pos += 1;
         if (marker == 0xD9) break;
         if (marker == 0x01 or (marker >= 0xD0 and marker <= 0xD7)) continue;
-        if (pos + 2 > src.len) return PdfError.InvalidImage;
+        if (src.len - pos < 2) return PdfError.InvalidImage;
         const seg_len = std.mem.readInt(u16, src[pos..][0..2], .big);
-        if (seg_len < 2 or pos + seg_len > src.len) return PdfError.InvalidImage;
+        if (seg_len < 2 or seg_len > src.len - pos) return PdfError.InvalidImage;
         const seg = src[pos + 2 .. pos + seg_len];
         pos += seg_len;
 

@@ -110,10 +110,10 @@ pub const DjVuDocument = struct {
 };
 
 pub fn readChunk(buf: []const u8, off: usize) PdfError!Chunk {
-    if (off + 8 > buf.len) return PdfError.InvalidDjVu;
+    if (off > buf.len or buf.len - off < 8) return PdfError.InvalidDjVu;
     const id = buf[off..][0..4].*;
     const len = std.mem.readInt(u32, buf[off + 4 ..][0..4], .big);
-    if (off + 8 + @as(u64, len) > buf.len) return PdfError.InvalidDjVu;
+    if (@as(u64, len) > buf.len - (off + 8)) return PdfError.InvalidDjVu;
     const data = buf[off + 8 .. off + 8 + len];
     var next = off + 8 + len;
     if ((len & 1) != 0 and next < buf.len) next += 1;
@@ -585,7 +585,7 @@ pub fn decodeIw44ToBand(bg_data: []const u8, canvas: *BandCanvas, scratch: []u8)
 }
 
 fn appendChunk(buf: []u8, pos: *usize, id: *const [4]u8, payload: []const u8) !void {
-    if (pos.* + 8 + payload.len + 1 > buf.len) return error.BufferTooSmall;
+    if (pos.* > buf.len or buf.len - pos.* < 9 or payload.len > buf.len - pos.* - 9) return error.BufferTooSmall;
     @memcpy(buf[pos.* .. pos.* + 4], id);
     std.mem.writeInt(u32, buf[pos.* + 4 ..][0..4], @intCast(payload.len), .big);
     @memcpy(buf[pos.* + 8 .. pos.* + 8 + payload.len], payload);

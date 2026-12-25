@@ -54,13 +54,13 @@ fn activeFramework(slave: *t.UxSystemSlave) ?[]const u8 {
 fn findDescriptor(fw: []const u8, desc_type: u8, want_index: u8) ?[]const u8 {
     var pos: usize = 0;
     var seen: u8 = 0;
-    while (pos + 2 <= fw.len) {
+    while (fw.len - pos >= 2) {
         const len = fw[pos];
-        if (len < 2 or pos + len > fw.len) break;
+        if (len < 2 or len > fw.len - pos) break;
         const kind = fw[pos + 1];
         if (kind == desc_type) {
             if (desc_type == k_desc_config or desc_type == k_desc_other_speed) {
-                if (pos + 4 > fw.len) break;
+                if (fw.len - pos < 4) break;
                 const total = @as(usize, le16(fw[pos + 2 ..].ptr));
                 if (total < 4) break;
                 const span = @min(total, fw.len - pos);
@@ -79,9 +79,9 @@ fn findDescriptor(fw: []const u8, desc_type: u8, want_index: u8) ?[]const u8 {
 
 fn findConfigByValue(fw: []const u8, cfg_val: u8) ?[]const u8 {
     var pos: usize = 0;
-    while (pos + 2 <= fw.len) {
+    while (fw.len - pos >= 2) {
         const len = fw[pos];
-        if (len < 2 or pos + len > fw.len) break;
+        if (len < 2 or len > fw.len - pos) break;
         if (fw[pos + 1] == k_desc_config and pos + 6 <= fw.len) {
             const raw_total = @as(usize, le16(fw[pos + 2 ..].ptr));
             if (raw_total < 4) break;
@@ -108,10 +108,10 @@ fn buildStringDescriptor(slave: *t.UxSystemSlave, str_index: u8, out: []u8) ?usi
     const fw_ptr = slave.ux_system_slave_string_framework orelse return null;
     const fw = fw_ptr[0..slave.ux_system_slave_string_framework_length];
     var pos: usize = 0;
-    while (pos + 4 <= fw.len) {
+    while (fw.len - pos >= 4) {
         const idx = fw[pos + 2];
         const text_len: usize = fw[pos + 3];
-        if (pos + 4 + text_len > fw.len) break;
+        if (text_len > fw.len - (pos + 4)) break;
         if (idx == str_index) {
             const desc_len: usize = @min(2 + text_len * 2, @min(out.len, 254) & ~@as(usize, 1));
             if (desc_len < 2) return null;
@@ -190,9 +190,9 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
     var prev_ep: ?*t.UxSlaveEndpoint = null;
     var pos: usize = 0;
 
-    while (pos + 2 <= cfg_slice.len) {
+    while (cfg_slice.len - pos >= 2) {
         const len = cfg_slice[pos];
-        if (len < 2 or pos + len > cfg_slice.len) break;
+        if (len < 2 or len > cfg_slice.len - pos) break;
         const kind = cfg_slice[pos + 1];
         if (kind == k_desc_interface and len >= 9 and cfg_slice[pos + 3] == 0 and iface_idx < sys.k_max_ifaces) {
             const iface = &sys.s_ifaces[iface_idx];
