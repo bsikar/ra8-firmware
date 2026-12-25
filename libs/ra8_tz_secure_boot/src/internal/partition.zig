@@ -68,6 +68,7 @@ pub fn validateRegion(region: SauRegion) regs.ErrCode {
     if (region.base % Limits.sau_granule != 0) return regs.Err.invalid_arg;
     if (region.size == 0 or region.size % Limits.sau_granule != 0) return regs.Err.invalid_arg;
     if (@backingInt(region.attr) > @backingInt(SauAttr.nsc)) return regs.Err.invalid_arg;
+    if (region.base >= Limits.address_ceiling) return regs.Err.invalid_arg;
     const top: u64 = @as(u64, region.base) + @as(u64, region.size);
     if (top > Limits.address_ceiling) return regs.Err.invalid_arg;
     return regs.Err.ok;

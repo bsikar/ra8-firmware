@@ -228,3 +228,52 @@ test "RsipHybridProvider hardware dispatch, audit counters, strict mode, and Key
     try std.testing.expectEqualSlices(u8, &k1, &k2);
     try std.testing.expectEqualSlices(u8, &m1, &m2);
 }
+
+test "RsipHybridProvider scrubs plaintext buffer on hardware AEAD authentication failure" {
+    const FaultyHw = struct {
+        fn getBackend(_: u8) callconv(.c) u8 {
+            return @backingInt(crypto.BackendKind.hardware);
+        }
+        fn installOk(_: ?[*]const u8, _: ?*rsip.RsipHandle) callconv(.c) u16 {
+            return rsip.RsipErr.ok;
+        }
+        fn aeadFailAfterWrite(
+            _: ?*const rsip.RsipHandle,
+            _: u8,
+            _: ?[*]const u8,
+            _: ?[*]const u8,
+            _: u32,
+            _: ?[*]const u8,
+            out: ?[*]u8,
+            len: u32,
+            _: ?[*]u8,
+        ) callconv(.c) u16 {
+            // Simulate hardware DMA writing unauthenticated plaintext bytes before tag mismatch.
+            if (out) |p| @memset(p[0..len], 0xEE);
+            return rsip.RsipErr.crc_mismatch;
+        }
+    };
+
+    var prov = rsip.RsipHybridProvider.init(.{
+        .get_backend = &FaultyHw.getBackend,
+        .aes128_install_plain = &FaultyHw.installOk,
+        .aes_gcm = &FaultyHw.aeadFailAfterWrite,
+        .chacha20_install_plain = &FaultyHw.installOk,
+        .chacha20_poly1305 = &FaultyHw.aeadFailAfterWrite,
+    }, null, .{ .allow_software_fallback = false });
+
+    const ct = "0123456789abcdef";
+    var pt_gcm: [ct.len]u8 = @splat(0xCC);
+    try std.testing.expectError(
+        crypto.CryptoError.AuthenticationFailed,
+        prov.aes128GcmDecrypt(@splat(1), @splat(2), "aad", ct, @splat(0), &pt_gcm),
+    );
+    for (pt_gcm) |b| try std.testing.expectEqual(@as(u8, 0), b);
+
+    var pt_chacha: [ct.len]u8 = @splat(0xCC);
+    try std.testing.expectError(
+        crypto.CryptoError.AuthenticationFailed,
+        prov.chacha20Poly1305Decrypt(@splat(1), @splat(2), "aad", ct, @splat(0), &pt_chacha),
+    );
+    for (pt_chacha) |b| try std.testing.expectEqual(@as(u8, 0), b);
+}

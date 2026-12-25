@@ -127,6 +127,7 @@ pub const DeterministicRng = struct {
 
     pub fn reseed(self: *DeterministicRng, entropy: []const u8) void {
         var h = crypto.hash.sha2.Sha256.init(.{});
+        defer secureZero(std.mem.asBytes(&h));
         h.update(&self.key);
         h.update(entropy);
         h.final(&self.key);
@@ -341,7 +342,8 @@ pub const SoftwareProvider = struct {
         out: []u8,
     ) CryptoError!void {
         if (out.len < input.len) return CryptoError.OutputTooSmall;
-        const ctx = crypto.core.aes.Aes128.initEnc(key);
+        var ctx = crypto.core.aes.Aes128.initEnc(key);
+        defer secureZero(std.mem.asBytes(&ctx));
         crypto.core.modes.ctr(@TypeOf(ctx), ctx, out[0..input.len], input, iv, .big);
     }
 
@@ -349,7 +351,8 @@ pub const SoftwareProvider = struct {
         var seed: [32]u8 = undefined;
         defer secureZero(&seed);
         try self.fillRandom(&seed);
-        const kp = crypto.dh.X25519.KeyPair.generateDeterministic(seed);
+        var kp = crypto.dh.X25519.KeyPair.generateDeterministic(seed);
+        defer secureZero(std.mem.asBytes(&kp));
         out_sk.* = kp.secret_key;
         out_pk.* = kp.public_key;
     }
@@ -362,8 +365,9 @@ pub const SoftwareProvider = struct {
         var seed: [32]u8 = undefined;
         defer secureZero(&seed);
         try self.fillRandom(&seed);
-        const kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(seed) catch
+        var kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(seed) catch
             return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&kp));
         out_sk.* = kp.secret_key.toBytes();
         out_pk_sec1.* = kp.public_key.toUncompressedSec1();
     }
@@ -371,20 +375,27 @@ pub const SoftwareProvider = struct {
     pub fn p256Ecdh(_: *SoftwareProvider, sk: [32]u8, peer_pk_sec1: []const u8, out_x: *[32]u8) CryptoError!void {
         const peer = crypto.ecc.P256.fromSec1(peer_pk_sec1) catch return CryptoError.InvalidPoint;
         peer.rejectIdentity() catch return CryptoError.IdentityElement;
-        const shared = peer.mul(sk, .big) catch return CryptoError.IdentityElement;
-        out_x.* = shared.affineCoordinates().x.toBytes(.big);
+        var shared = peer.mul(sk, .big) catch return CryptoError.IdentityElement;
+        defer secureZero(std.mem.asBytes(&shared));
+        var affine = shared.affineCoordinates();
+        defer secureZero(std.mem.asBytes(&affine));
+        out_x.* = affine.x.toBytes(.big);
     }
 
     pub fn ecdsaP256Sign(_: *SoftwareProvider, sk: [32]u8, msg: []const u8, out_raw_sig: *[64]u8) CryptoError!void {
-        const secret = crypto.sign.ecdsa.EcdsaP256Sha256.SecretKey.fromBytes(sk) catch return CryptoError.InvalidKey;
-        const kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.fromSecretKey(secret) catch return CryptoError.InvalidKey;
+        var secret = crypto.sign.ecdsa.EcdsaP256Sha256.SecretKey.fromBytes(sk) catch return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&secret));
+        var kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.fromSecretKey(secret) catch return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&kp));
         const sig = kp.sign(msg, null) catch return CryptoError.InvalidSignature;
         out_raw_sig.* = sig.toBytes();
     }
 
     pub fn ecdsaP256SignPrehashed(_: *SoftwareProvider, sk: [32]u8, digest: [32]u8, out_raw_sig: *[64]u8) CryptoError!void {
-        const secret = crypto.sign.ecdsa.EcdsaP256Sha256.SecretKey.fromBytes(sk) catch return CryptoError.InvalidKey;
-        const kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.fromSecretKey(secret) catch return CryptoError.InvalidKey;
+        var secret = crypto.sign.ecdsa.EcdsaP256Sha256.SecretKey.fromBytes(sk) catch return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&secret));
+        var kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.fromSecretKey(secret) catch return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&kp));
         const sig = kp.signPrehashed(digest, null) catch return CryptoError.InvalidSignature;
         out_raw_sig.* = sig.toBytes();
     }
@@ -395,8 +406,10 @@ pub const SoftwareProvider = struct {
         msg: []const u8,
         out_buf: *[72]u8,
     ) CryptoError![]u8 {
-        const secret = crypto.sign.ecdsa.EcdsaP256Sha256.SecretKey.fromBytes(sk) catch return CryptoError.InvalidKey;
-        const kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.fromSecretKey(secret) catch return CryptoError.InvalidKey;
+        var secret = crypto.sign.ecdsa.EcdsaP256Sha256.SecretKey.fromBytes(sk) catch return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&secret));
+        var kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.fromSecretKey(secret) catch return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&kp));
         const sig = kp.sign(msg, null) catch return CryptoError.InvalidSignature;
         return sig.toDer(out_buf);
     }
@@ -436,13 +449,15 @@ pub const SoftwareProvider = struct {
 
     pub fn ed25519Keypair(self: *SoftwareProvider, out_seed: *[32]u8, out_pk: *[32]u8) CryptoError!void {
         try self.fillRandom(out_seed);
-        const kp = crypto.sign.Ed25519.KeyPair.generateDeterministic(out_seed.*) catch
+        var kp = crypto.sign.Ed25519.KeyPair.generateDeterministic(out_seed.*) catch
             return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&kp));
         out_pk.* = kp.public_key.toBytes();
     }
 
     pub fn ed25519Sign(_: *SoftwareProvider, seed: [32]u8, msg: []const u8, out_sig: *[64]u8) CryptoError!void {
-        const kp = crypto.sign.Ed25519.KeyPair.generateDeterministic(seed) catch return CryptoError.InvalidKey;
+        var kp = crypto.sign.Ed25519.KeyPair.generateDeterministic(seed) catch return CryptoError.InvalidKey;
+        defer secureZero(std.mem.asBytes(&kp));
         const sig = kp.sign(msg, null) catch return CryptoError.InvalidSignature;
         out_sig.* = sig.toBytes();
     }

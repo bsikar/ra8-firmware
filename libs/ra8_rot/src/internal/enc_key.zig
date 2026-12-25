@@ -127,6 +127,7 @@ pub const RecordVerdict = enum {
 pub fn allEqualByte(bytes: []const u8, value: u8) bool {
     var diff: u8 = 0;
     for (bytes) |b| diff |= b ^ value;
+    std.mem.doNotOptimizeAway(&diff);
     return diff == 0;
 }
 
@@ -148,6 +149,7 @@ pub fn isValidP256Scalar(scalar: *const [Size.privkey_bytes]u8) bool {
         less |= take & is_lt;
         decided |= is_ne;
     }
+    std.mem.doNotOptimizeAway(&less);
     return less == 1;
 }
 

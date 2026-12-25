@@ -346,3 +346,14 @@ test "sau: the NS peripheral window covers IPC's NS alias, not its secure base" 
     try std.testing.expect(in_window);
     try std.testing.expect(!secure_base_in_window);
 }
+
+test "partition: validateRegion rejects 64-bit base near maxInt(usize) without overflowing" {
+    if (@sizeOf(usize) == 8) {
+        const huge: partition.SauRegion = .{
+            .base = std.math.maxInt(usize) & ~@as(usize, partition.Limits.sau_granule - 1),
+            .size = partition.Limits.sau_granule,
+            .attr = .ns,
+        };
+        try std.testing.expectEqual(regs.Err.invalid_arg, partition.validateRegion(huge));
+    }
+}

@@ -286,7 +286,7 @@ export fn fw_tls_aead_encrypt(
     const nonce = nonce_opt orelse return k_psa_error_invalid_argument;
     const ct = ct_opt orelse return k_psa_error_invalid_argument;
     const ct_len = ct_len_opt orelse return k_psa_error_invalid_argument;
-    if (nonce_len != 12 or ct_size < pt_len + 16) return k_psa_error_invalid_argument;
+    if (nonce_len != 12 or ct_size < 16 or pt_len > ct_size - 16) return k_psa_error_invalid_argument;
     const aad: []const u8 = if (ad_len == 0) &.{} else (ad_opt orelse return k_psa_error_invalid_argument)[0..ad_len];
     const pt: []const u8 = if (pt_len == 0) &.{} else (pt_opt orelse return k_psa_error_invalid_argument)[0..pt_len];
 
@@ -368,6 +368,7 @@ export fn fw_tls_aes_setkey_enc(ctx_opt: ?*MbedtlsAesContext, key_opt: ?[*]const
     const key = key_opt orelse return -1;
     if (keybits != 128 and keybits != 192 and keybits != 256) return -1;
     const kbytes: usize = @intCast(keybits / 8);
+    zcrypto.secureZero(&ctx.key);
     @memcpy(ctx.key[0..kbytes], key[0..kbytes]);
     ctx.bits = keybits;
     return 0;
@@ -391,7 +392,7 @@ export fn fw_tls_aes_crypt_ctr(
     const nc_off = nc_off_opt orelse return -1;
     const nonce_counter = nonce_counter_opt orelse return -1;
     const stream_block = stream_block_opt orelse return -1;
-    if (ctx.bits != 128 and ctx.bits != 256) return -1;
+    if (ctx.bits != 128 and ctx.bits != 192 and ctx.bits != 256) return -1;
     if (length == 0) return 0;
     const input = input_opt orelse return -1;
     const output = output_opt orelse return -1;

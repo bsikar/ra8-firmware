@@ -391,11 +391,15 @@ pub fn ecdhShared(priv32: [32]u8, pub64: *const [64]u8, out32: *[32]u8) enum { o
     defer std.crypto.secureZero(u8, std.mem.asBytes(&d));
     if (isZeroLimbs(d) or cmpLimbs(d, k_n) != .lt) return .invalid_priv;
     const q = parseUncompressedPoint(pub64) orelse return .invalid_pub;
-    const p_res = scalarMul(d, q);
+    var p_res = scalarMul(d, q);
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&p_res));
     if (p_res.isInf()) return .invalid_pub;
-    const z_inv = Fp.inv(p_res.z, k_p_minus_2);
-    const z_inv2 = Fp.sq(z_inv);
-    const x_aff = Fp.fromMont(Fp.mul(p_res.x, z_inv2));
+    var z_inv = Fp.inv(p_res.z, k_p_minus_2);
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&z_inv));
+    var z_inv2 = Fp.sq(z_inv);
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&z_inv2));
+    var x_aff = Fp.fromMont(Fp.mul(p_res.x, z_inv2));
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&x_aff));
     limbsToBe(x_aff, out32);
     return .ok;
 }

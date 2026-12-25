@@ -165,6 +165,7 @@ pub const RsipHybridProvider = struct {
         if (out.len == 0) return;
         if (self.wantHardware(.trng)) {
             if (self.hooks.trng_read) |trng| {
+                if (out.len > std.math.maxInt(u32)) return CryptoError.OutputTooSmall;
                 const rc = trng(out.ptr, @intCast(out.len));
                 if (rc == RsipErr.ok) {
                     self.stats.hw_trng_calls += 1;
@@ -181,6 +182,7 @@ pub const RsipHybridProvider = struct {
     pub fn sha256(self: *RsipHybridProvider, data: []const u8, out: *[32]u8) CryptoError!void {
         if (self.wantHardware(.sha256)) {
             if (self.hooks.sha256) |hw_sha| {
+                if (data.len > std.math.maxInt(u32)) return CryptoError.OutputTooSmall;
                 const empty_sentinel: [1]u8 = .{0};
                 const ptr: [*]const u8 = if (data.len == 0) &empty_sentinel else data.ptr;
                 const rc = hw_sha(ptr, @intCast(data.len), out);
@@ -250,6 +252,9 @@ pub const RsipHybridProvider = struct {
         if (rc_inst == RsipErr.not_supported) return false;
         if (rc_inst != RsipErr.ok) return CryptoError.HardwareError;
 
+        if (aad.len > std.math.maxInt(u32) or in.len > std.math.maxInt(u32)) {
+            return CryptoError.OutputTooSmall;
+        }
         const aad_ptr: ?[*]const u8 = if (aad.len == 0) null else aad.ptr;
         const in_ptr: ?[*]const u8 = if (in.len == 0) null else in.ptr;
         const out_ptr: ?[*]u8 = if (in.len == 0) null else out.ptr;
@@ -258,6 +263,7 @@ pub const RsipHybridProvider = struct {
             self.stats.hw_aes_gcm_calls += 1;
             return true;
         }
+        if (dir == RsipDir.decrypt and in.len > 0) c.secureZero(out[0..in.len]);
         if (rc == RsipErr.not_supported) return false;
         if (rc == RsipErr.crc_mismatch) return CryptoError.AuthenticationFailed;
         return CryptoError.HardwareError;
@@ -349,6 +355,9 @@ pub const RsipHybridProvider = struct {
         if (rc_inst == RsipErr.not_supported) return false;
         if (rc_inst != RsipErr.ok) return CryptoError.HardwareError;
 
+        if (aad.len > std.math.maxInt(u32) or in.len > std.math.maxInt(u32)) {
+            return CryptoError.OutputTooSmall;
+        }
         const aad_ptr: ?[*]const u8 = if (aad.len == 0) null else aad.ptr;
         const in_ptr: ?[*]const u8 = if (in.len == 0) null else in.ptr;
         const out_ptr: ?[*]u8 = if (in.len == 0) null else out.ptr;
@@ -357,6 +366,7 @@ pub const RsipHybridProvider = struct {
             self.stats.hw_chacha_calls += 1;
             return true;
         }
+        if (dir == RsipDir.decrypt and in.len > 0) c.secureZero(out[0..in.len]);
         if (rc == RsipErr.not_supported) return false;
         if (rc == RsipErr.crc_mismatch) return CryptoError.AuthenticationFailed;
         return CryptoError.HardwareError;
@@ -409,7 +419,8 @@ pub const RsipHybridProvider = struct {
         var seed: [32]u8 = undefined;
         defer c.secureZero(&seed);
         try self.fillRandom(&seed);
-        const kp = std.crypto.dh.X25519.KeyPair.generateDeterministic(seed);
+        var kp = std.crypto.dh.X25519.KeyPair.generateDeterministic(seed);
+        defer c.secureZero(std.mem.asBytes(&kp));
         out_sk.* = kp.secret_key;
         out_pk.* = kp.public_key;
     }
@@ -422,8 +433,9 @@ pub const RsipHybridProvider = struct {
         var seed: [32]u8 = undefined;
         defer c.secureZero(&seed);
         try self.fillRandom(&seed);
-        const kp = std.crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(seed) catch
+        var kp = std.crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(seed) catch
             return CryptoError.InvalidKey;
+        defer c.secureZero(std.mem.asBytes(&kp));
         out_sk.* = kp.secret_key.toBytes();
         out_pk_sec1.* = kp.public_key.toUncompressedSec1();
     }
@@ -448,6 +460,7 @@ pub const RsipHybridProvider = struct {
     ) CryptoError!void {
         if (self.wantHardware(.ecdsa)) {
             if (self.hooks.ecdsa_verify_raw) |hw_v| {
+                if (pk_sec1.len > std.math.maxInt(u32)) return CryptoError.InvalidKey;
                 const rc = hw_v(pk_sec1.ptr, @intCast(pk_sec1.len), &digest, 32, &raw_sig);
                 if (rc == RsipErr.ok) {
                     self.stats.hw_ecdsa_calls += 1;
@@ -485,8 +498,9 @@ pub const RsipHybridProvider = struct {
 
     pub fn ed25519Keypair(self: *RsipHybridProvider, out_seed: *[32]u8, out_pk: *[32]u8) CryptoError!void {
         try self.fillRandom(out_seed);
-        const kp = std.crypto.sign.Ed25519.KeyPair.generateDeterministic(out_seed.*) catch
+        var kp = std.crypto.sign.Ed25519.KeyPair.generateDeterministic(out_seed.*) catch
             return CryptoError.InvalidKey;
+        defer c.secureZero(std.mem.asBytes(&kp));
         out_pk.* = kp.public_key.toBytes();
     }
 
@@ -497,6 +511,7 @@ pub const RsipHybridProvider = struct {
     pub fn ed25519Verify(self: *RsipHybridProvider, pk_bytes: [32]u8, msg: []const u8, sig_bytes: [64]u8) CryptoError!void {
         if (self.wantHardware(.ed25519)) {
             if (self.hooks.ed25519_verify_raw) |hw_v| {
+                if (msg.len > std.math.maxInt(u32)) return CryptoError.OutputTooSmall;
                 const empty_sentinel: [1]u8 = .{0};
                 const ptr: [*]const u8 = if (msg.len == 0) &empty_sentinel else msg.ptr;
                 const rc = hw_v(&pk_bytes, ptr, @intCast(msg.len), &sig_bytes);

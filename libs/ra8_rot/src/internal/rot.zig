@@ -94,8 +94,16 @@ pub fn trailerOffset(body_len: u32) ?u32 {
 /// match.
 pub fn equalConstantTime(a: []const u8, b: []const u8) bool {
     if (a.len == 0 or a.len != b.len) return false;
+    switch (a.len) {
+        16 => return std.crypto.timing_safe.eql([16]u8, a[0..16].*, b[0..16].*),
+        32 => return std.crypto.timing_safe.eql([32]u8, a[0..32].*, b[0..32].*),
+        48 => return std.crypto.timing_safe.eql([48]u8, a[0..48].*, b[0..48].*),
+        64 => return std.crypto.timing_safe.eql([64]u8, a[0..64].*, b[0..64].*),
+        else => {},
+    }
     var diff: u8 = 0;
     for (a, b) |lhs, rhs| diff |= lhs ^ rhs;
+    std.mem.doNotOptimizeAway(&diff);
     return diff == 0;
 }
 
