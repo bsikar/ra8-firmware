@@ -330,19 +330,13 @@ pub const Canvas = struct {
         if (rect.w == 0 or rect.h == 0 or thickness == 0) return;
         const t = @min(thickness, @min(rect.w, rect.h));
         self.fillRect(.{ .x = rect.x, .y = rect.y, .w = rect.w, .h = t }, color);
-        self.fillRect(.{
-            .x = rect.x,
-            .y = @intCast(rect.bottom() - @as(i32, t)),
-            .w = rect.w,
-            .h = t,
-        }, color);
+        if (std.math.cast(i16, rect.bottom() - @as(i32, t))) |bot_y| {
+            self.fillRect(.{ .x = rect.x, .y = bot_y, .w = rect.w, .h = t }, color);
+        }
         self.fillRect(.{ .x = rect.x, .y = rect.y, .w = t, .h = rect.h }, color);
-        self.fillRect(.{
-            .x = @intCast(rect.right() - @as(i32, t)),
-            .y = rect.y,
-            .w = t,
-            .h = rect.h,
-        }, color);
+        if (std.math.cast(i16, rect.right() - @as(i32, t))) |right_x| {
+            self.fillRect(.{ .x = right_x, .y = rect.y, .w = t, .h = rect.h }, color);
+        }
     }
 
     pub fn drawHLine(self: *Canvas, x: i16, y: i16, len: u16, color: Color) void {

@@ -338,13 +338,15 @@ pub fn deriveObjectKey(file_key: []const u8, obj_num: u32, gen: u16, is_aes: boo
 
 /// PDF 2.0 Algorithm 2.B iterative hash for Standard Security Handler R=6.
 pub fn hashR6(password: []const u8, salt: *const [8]u8, user_key: []const u8) [32]u8 {
+    const pw = password[0..@min(password.len, 127)];
+    const uk = user_key[0..@min(user_key.len, 48)];
     var k: [64]u8 = @splat(0);
     var k_len: usize = 32;
     {
         var h = Sha256.init(.{});
-        h.update(password);
+        h.update(pw);
         h.update(salt);
-        h.update(user_key);
+        h.update(uk);
         h.final(k[0..32]);
     }
 
@@ -354,16 +356,16 @@ pub fn hashR6(password: []const u8, salt: *const [8]u8, user_key: []const u8) [3
 
     var round: u32 = 0;
     while (round < 256) : (round += 1) {
-        const unit_len = password.len + k_len + user_key.len;
+        const unit_len = pw.len + k_len + uk.len;
         const total_len = unit_len * 64;
         var off: usize = 0;
         for (0..64) |_| {
-            @memcpy(k1_buf[off .. off + password.len], password);
-            off += password.len;
+            @memcpy(k1_buf[off .. off + pw.len], pw);
+            off += pw.len;
             @memcpy(k1_buf[off .. off + k_len], k[0..k_len]);
             off += k_len;
-            @memcpy(k1_buf[off .. off + user_key.len], user_key);
-            off += user_key.len;
+            @memcpy(k1_buf[off .. off + uk.len], uk);
+            off += uk.len;
         }
 
         // AES-128-CBC encrypt K1 with key K[0..16], IV K[16..32]

@@ -594,3 +594,82 @@ test "E2E LAN Web-UI handles single-packet >1024B leftover upload, extra form fi
     const r413 = try fw_sync.lan_server.handleConnection(conn_413.asConnection(), store.asStore(), cfg, &io_buf);
     try std.testing.expectEqual(@as(u16, 413), r413.status_code);
 }
+
+test "Content-Range rejects end >= total and maxInt(u64) end without overflow" {
+    try std.testing.expectEqual(@as(?fw_sync.http.ContentRange, null), fw_sync.http.parseContentRange("bytes 0-500/500"));
+    try std.testing.expectEqual(@as(?fw_sync.http.ContentRange, null), fw_sync.http.parseContentRange("bytes 10-5/100"));
+    try std.testing.expectEqual(@as(?fw_sync.http.ContentRange, null), fw_sync.http.parseContentRange("bytes 0-10/0"));
+    const ok = fw_sync.http.parseContentRange("bytes 0-499/500").?;
+    try std.testing.expectEqual(@as(u64, 499), ok.end);
+
+    const BadRangeServer = struct {
+        const Self = @This();
+        const Conn = struct {
+            resp: []const u8,
+            pos: usize = 0,
+            fn read(ctx: *anyopaque, out: []u8) fw_sync.traits.TransportError!usize {
+                const c: *@This() = @ptrCast(@alignCast(ctx));
+                if (c.pos >= c.resp.len) return 0;
+                const n = @min(out.len, c.resp.len - c.pos);
+                @memcpy(out[0..n], c.resp[c.pos .. c.pos + n]);
+                c.pos += n;
+                return n;
+            }
+            fn write(_: *anyopaque, data: []const u8) fw_sync.traits.TransportError!usize {
+                return data.len;
+            }
+            fn close(_: *anyopaque) void {}
+        };
+        conn: Conn = .{
+            .resp = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-18446744073709551615/*\r\nContent-Length: 4\r\n\r\nDATA",
+        },
+        fn connect(ctx: *anyopaque, _: fw_sync.traits.Endpoint) fw_sync.traits.TransportError!fw_sync.traits.Connection {
+            const s: *Self = @ptrCast(@alignCast(ctx));
+            s.conn.pos = 0;
+            return .{
+                .ctx = &s.conn,
+                .vtable = &.{ .read = Conn.read, .write = Conn.write, .close = Conn.close },
+            };
+        }
+    };
+    var srv = BadRangeServer{};
+    const transport: fw_sync.traits.Transport = .{
+        .ctx = &srv,
+        .vtable = &.{ .open = BadRangeServer.connect },
+    };
+    var sink_store: mocks.MemoryLibraryStore = .{};
+    const sink = try sink_store.asStore().beginUpload("bad.epub", "application/epub+zip", null);
+    var io_buf: [512]u8 = undefined;
+    try std.testing.expectError(
+        error.MalformedHeader,
+        fw_sync.downloader.downloadToSink(transport, "https://catalog.lan/book.epub", sink, .{
+            .require_tls = true,
+            .max_retries = 0,
+        }, &io_buf),
+    );
+}
+
+test "LAN server handles maxInt(u64) max_upload_bytes and strips traversal filenames" {
+    var safe_buf: [64]u8 = undefined;
+    try std.testing.expectEqualStrings("book.epub", try fw_sync.lan_server.sanitizeFilename("../../etc/..book.epub", &safe_buf));
+    try std.testing.expectError(error.InvalidName, fw_sync.lan_server.sanitizeFilename(".../../.", &safe_buf));
+    try std.testing.expect(!fw_sync.lan_server.isAllowedBookExtension("payload.sh"));
+    try std.testing.expect(fw_sync.lan_server.isAllowedBookExtension("novel.EPUB"));
+
+    var store: mocks.MemoryLibraryStore = .{};
+    var io_buf: [1024]u8 = undefined;
+    const cfg: fw_sync.lan_server.ServerConfig = .{
+        .max_upload_bytes = std.math.maxInt(u64),
+        .require_allowed_extension = true,
+    };
+    const body = "--B1\r\nContent-Disposition: form-data; name=\"file\"; filename=\"ok.txt\"\r\n\r\nhi\r\n--B1--\r\n";
+    var req_buf: [512]u8 = undefined;
+    const full = try std.fmt.bufPrint(
+        &req_buf,
+        "POST /api/upload HTTP/1.1\r\nHost: lan\r\nContent-Type: multipart/form-data; boundary=B1\r\nContent-Length: {d}\r\n\r\n{s}",
+        .{ body.len, body },
+    );
+    var conn: mocks.LoopbackServerConn = .{ .req_data = full };
+    const r = try fw_sync.lan_server.handleConnection(conn.asConnection(), store.asStore(), cfg, &io_buf);
+    try std.testing.expectEqual(@as(u16, 201), r.status_code);
+}

@@ -71,8 +71,9 @@ pub fn rasterizeGray8(
     const back_mark = scratch.saveBack();
     defer scratch.restoreBack(back_mark);
 
+    const w_plus_1 = std.math.add(usize, w, 1) catch return error.InvalidBitmap;
     const scanline = try scratch.allocBack(f32, w);
-    const scanline_fill = try scratch.allocBack(f32, w + 1);
+    const scanline_fill = try scratch.allocBack(f32, w_plus_1);
     const active = try scratch.allocBack(ActiveEdge, edges.len);
 
     var active_len: usize = 0;
@@ -97,14 +98,18 @@ pub fn rasterizeGray8(
         // 2. Admit newly starting edges with `y0 < y_bot`.
         while (next_edge < edges.len and edges[next_edge].y0 < y_bot) : (next_edge += 1) {
             const e = edges[next_edge];
+            if (!std.math.isFinite(e.x0) or !std.math.isFinite(e.y0) or
+                !std.math.isFinite(e.x1) or !std.math.isFinite(e.y1)) continue;
             if (e.y1 <= y_top) continue;
             const dy = e.y1 - e.y0;
             if (dy <= 0.0) continue;
+            const dx_dy = (e.x1 - e.x0) / dy;
+            if (!std.math.isFinite(dx_dy)) continue;
             active[active_len] = .{
                 .x0 = e.x0,
                 .y0 = e.y0,
                 .y1 = e.y1,
-                .dx_dy = (e.x1 - e.x0) / dy,
+                .dx_dy = dx_dy,
                 .dir = @floatFromInt(e.dir),
             };
             active_len += 1;
@@ -130,7 +135,12 @@ pub fn rasterizeGray8(
         var sum: f32 = 0.0;
         for (0..w) |x| {
             sum += scanline_fill[x];
-            const cov = @abs(sum + scanline[x]);
+            const raw = sum + scanline[x];
+            if (!std.math.isFinite(raw)) {
+                row_out[x] = 0;
+                continue;
+            }
+            const cov = @abs(raw);
             const clamped = @min(cov, 1.0);
             const q: i32 = @intFromFloat(clamped * 255.0 + 0.5);
             row_out[x] = @intCast(std.math.clamp(q, 0, 255));
@@ -148,6 +158,7 @@ fn accumulateEdgeCoverage(
     dy_seg: f32,
     dir: f32,
 ) void {
+    if (!std.math.isFinite(sx0) or !std.math.isFinite(sx1) or !std.math.isFinite(dy_seg)) return;
     const x_left = @min(sx0, sx1);
     const x_right = @max(sx0, sx1);
 
@@ -220,7 +231,7 @@ pub fn rasterizeMono1(
     const w: usize = width;
     const h: usize = height;
     if (w == 0 or h == 0) return;
-    const row_bytes = (w + 7) >> 3;
+    const row_bytes = ((w - 1) >> 3) + 1;
     if (stride_bytes < row_bytes) return error.InvalidBitmap;
     const needed = std.math.add(usize, std.math.mul(usize, h - 1, stride_bytes) catch return error.InvalidBitmap, row_bytes) catch return error.InvalidBitmap;
     if (out.len < needed) return error.InvalidBitmap;
@@ -257,14 +268,18 @@ pub fn rasterizeMono1(
 
         while (next_edge < edges.len and edges[next_edge].y0 <= y_sample) : (next_edge += 1) {
             const e = edges[next_edge];
+            if (!std.math.isFinite(e.x0) or !std.math.isFinite(e.y0) or
+                !std.math.isFinite(e.x1) or !std.math.isFinite(e.y1)) continue;
             if (e.y1 <= y_sample) continue;
             const dy = e.y1 - e.y0;
             if (dy <= 0.0) continue;
+            const dx_dy = (e.x1 - e.x0) / dy;
+            if (!std.math.isFinite(dx_dy)) continue;
             active[active_len] = .{
                 .x0 = e.x0,
                 .y0 = e.y0,
                 .y1 = e.y1,
-                .dx_dy = (e.x1 - e.x0) / dy,
+                .dx_dy = dx_dy,
                 .dir = @floatFromInt(e.dir),
             };
             active_len += 1;
@@ -277,6 +292,7 @@ pub fn rasterizeMono1(
             // Half-open [y0, y1) avoids double-counting shared vertices.
             if (ae.y0 <= y_sample and ae.y1 > y_sample) {
                 const x_hit = ae.x0 + (y_sample - ae.y0) * ae.dx_dy;
+                if (!std.math.isFinite(x_hit)) continue;
                 crossings[c_len] = .{
                     .x = x_hit,
                     .dir = if (ae.dir > 0.0) 1 else -1,

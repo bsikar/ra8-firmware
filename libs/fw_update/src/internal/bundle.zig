@@ -175,6 +175,7 @@ pub fn parseAndValidateDescs(
     raw_descs: []const u8,
     out_descs: []ImageDesc,
 ) error{ InvalidArg, InvalidSize }!void {
+    if (hdr.image_count == 0 or hdr.image_count > max_images) return error.InvalidArg;
     const count: usize = @intCast(hdr.image_count);
     const need_bytes = count * desc_bytes;
     if (raw_descs.len < need_bytes or out_descs.len < count) return error.InvalidSize;
@@ -233,6 +234,8 @@ pub fn verifyBundleSignature(
     hdr_and_descs: []const u8,
     sig: []const u8,
 ) u16 {
+    if (hdr_and_descs.len == 0 or hdr_and_descs.len > std.math.maxInt(u32)) return Err.invalid_size.raw();
+    if (sig.len == 0 or sig.len > pl.sig_max_bytes) return Err.invalid_size.raw();
     const init_fn = crypto.sha256_init orelse return Err.null_ptr.raw();
     const upd_fn = crypto.sha256_update orelse return Err.null_ptr.raw();
     const fin_fn = crypto.sha256_final orelse return Err.null_ptr.raw();
@@ -292,6 +295,9 @@ pub fn verifyBundleSession(
         @intCast(meta_span),
     );
     if (rd_meta != Err.ok.raw()) return sess.transitionRollback(session, rd_meta);
+    if (!pl.equalConstantTime(meta_buf[0..header_bytes], &hdr_buf)) {
+        return sess.transitionRollback(session, Err.validation_failed.raw());
+    }
 
     var local_descs: [max_images]ImageDesc = undefined;
     const sig_off: usize = @intCast(sigOffset(&hdr));
@@ -500,4 +506,31 @@ test "duplicate targets and unknown formats are refused" {
 test "empty and short raw headers fail safely" {
     var short_buf: [16]u8 = @splat(0);
     try std.testing.expectError(error.InvalidSize, b.parseHeader(&short_buf, 512));
+}
+
+test "parseAndValidateDescs rejects zero or oversized image_count directly" {
+    var hdr = std.mem.zeroes(b.Header);
+    hdr.image_count = 0;
+    var raw: [64]u8 = @splat(0);
+    var descs: [b.max_images]b.ImageDesc = undefined;
+    try std.testing.expectError(error.InvalidArg, b.parseAndValidateDescs(&hdr, &raw, &descs));
+
+    hdr.image_count = b.max_images + 1;
+    try std.testing.expectError(error.InvalidArg, b.parseAndValidateDescs(&hdr, &raw, &descs));
+}
+
+test "verifyBundleSignature rejects empty payload or oversized signature" {
+    const dummy_crypto: sess.CryptoIface = .{
+        .sha256_init = null,
+        .sha256_update = null,
+        .sha256_final = null,
+        .ecdsa_verify = null,
+        .ctx = null,
+    };
+    const sig: [64]u8 = @splat(0xAA);
+    const hdr_bytes: [32]u8 = @splat(0xBB);
+    try std.testing.expectEqual(Err.invalid_size.raw(), b.verifyBundleSignature(&dummy_crypto, 1, &.{}, &sig));
+    try std.testing.expectEqual(Err.invalid_size.raw(), b.verifyBundleSignature(&dummy_crypto, 1, &hdr_bytes, &.{}));
+    const huge_sig: [pl.sig_max_bytes + 1]u8 = @splat(0xCC);
+    try std.testing.expectEqual(Err.invalid_size.raw(), b.verifyBundleSignature(&dummy_crypto, 1, &hdr_bytes, &huge_sig));
 }

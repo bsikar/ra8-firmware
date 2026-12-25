@@ -90,13 +90,13 @@ pub const Router = struct {
             }
             self.stack[max_depth - 1] = screen;
         }
-        self.transitions += 1;
+        self.transitions +%= 1;
     }
 
     pub fn pop(self: *Router) bool {
         if (self.locked or self.depth <= 1) return false;
         self.depth -= 1;
-        self.transitions += 1;
+        self.transitions +%= 1;
         return true;
     }
 
@@ -106,26 +106,26 @@ pub const Router = struct {
             return;
         }
         self.stack[self.depth - 1] = screen;
-        self.transitions += 1;
+        self.transitions +%= 1;
     }
 
     pub fn resetHome(self: *Router) void {
         self.stack[0] = .home;
         self.depth = 1;
-        self.transitions += 1;
+        self.transitions +%= 1;
     }
 
     pub fn lock(self: *Router) void {
         if (!self.locked) {
             self.locked = true;
-            self.transitions += 1;
+            self.transitions +%= 1;
         }
     }
 
     pub fn unlock(self: *Router) void {
         if (self.locked) {
             self.locked = false;
-            self.transitions += 1;
+            self.transitions +%= 1;
         }
     }
 };

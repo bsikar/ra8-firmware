@@ -40,7 +40,10 @@ const HuffTable = struct {
             code = (code << 1) | @as(i32, try br.readBit());
             const cnt: i32 = self.counts[bits];
             if (code - cnt < first) {
-                return self.values[idx + @as(usize, @intCast(code - first))];
+                if (code < first) return PdfError.CorruptStream;
+                const pos = idx + @as(usize, @intCast(code - first));
+                if (pos >= self.values.len) return PdfError.CorruptStream;
+                return self.values[pos];
             }
             idx += @intCast(cnt);
             first = (first + cnt) << 1;
@@ -248,9 +251,13 @@ fn parseDht(dec: *Decoder, seg: []const u8) PdfError!void {
         var tbl = if (tc == 0) &dec.dc_tables[th] else &dec.ac_tables[th];
         tbl.* = .{ .valid = true };
         var sum: usize = 0;
+        var left: i32 = 1;
         for (1..17) |b| {
             tbl.counts[b] = seg[i + b - 1];
             sum += tbl.counts[b];
+            left <<= 1;
+            left -= tbl.counts[b];
+            if (left < 0) return PdfError.CorruptStream;
         }
         i += 16;
         if (sum > 256 or i + sum > seg.len) return PdfError.InvalidImage;

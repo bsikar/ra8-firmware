@@ -285,10 +285,10 @@ pub const Dictionary = struct {
         out_matches: []PrefixMatch,
         count: *usize,
     ) void {
-        const Frame = struct { node_idx: u32, path_len: usize };
+        const Frame = struct { node_idx: u32, parent_len: usize, apply_label: bool };
         var stack: [64]Frame = undefined;
         var sp: usize = 0;
-        stack[sp] = .{ .node_idx = root_idx, .path_len = root_path_len };
+        stack[sp] = .{ .node_idx = root_idx, .parent_len = root_path_len, .apply_label = false };
         sp += 1;
         var visits: usize = 0;
         while (sp > 0 and count.* < out_matches.len and visits < 4096) {
@@ -296,7 +296,13 @@ pub const Dictionary = struct {
             sp -= 1;
             const frame = stack[sp];
             const node = self.readNode(frame.node_idx);
-            const plen = frame.path_len;
+            var plen = frame.parent_len;
+            if (frame.apply_label) {
+                const label = self.edgeLabel(node);
+                if (label.len > path_buf.len - plen) continue;
+                @memcpy(path_buf[plen .. plen + label.len], label);
+                plen += label.len;
+            }
             if (node.def_off != k_no_def) {
                 var def: Definition = .{};
                 if (self.decodeDef(node.def_off, plen, &def)) {
@@ -313,17 +319,14 @@ pub const Dictionary = struct {
                 const child_idx = std.math.add(u32, node.first_child, c) catch continue;
                 if (child_idx >= self.header.node_count) continue;
                 if (sp >= stack.len) break;
-                const child = self.readNode(child_idx);
-                const label = self.edgeLabel(child);
-                if (label.len > path_buf.len - plen) continue;
-                @memcpy(path_buf[plen .. plen + label.len], label);
-                stack[sp] = .{ .node_idx = child_idx, .path_len = plen + label.len };
+                stack[sp] = .{ .node_idx = child_idx, .parent_len = plen, .apply_label = true };
                 sp += 1;
             }
         }
     }
 
     fn lookupEnglishStem(self: Dictionary, word: []const u8, out: *Definition) bool {
+        if (word.len == 0 or word.len > 96) return false;
         var stem_buf: [96]u8 = undefined;
         const norm = self.normalizeKey(word, &stem_buf);
 
@@ -400,11 +403,12 @@ pub const Dictionary = struct {
     }
 
     fn normalizeKey(self: Dictionary, word: []const u8, buf: *[96]u8) []const u8 {
-        if (!self.header.case_fold_ascii) return word;
-        for (word, 0..) |b, i| {
+        const capped = word[0..@min(word.len, buf.len)];
+        if (!self.header.case_fold_ascii) return capped;
+        for (capped, 0..) |b, i| {
             buf[i] = fmt.asciiLower(b);
         }
-        return buf[0..word.len];
+        return buf[0..capped.len];
     }
 
     fn readNode(self: Dictionary, idx: u32) DiskNode {

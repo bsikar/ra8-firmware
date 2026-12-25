@@ -131,3 +131,48 @@ test "runtime setRamCeiling shrinks cache and respects pinned tiles" {
     try std.testing.expectEqual(@as(usize, 1), cache.invalidatePage(3, 0));
     try std.testing.expect(!cache.contains(pinned_key));
 }
+
+test "PrefetchPlanner handles maxInt(u32) and out-of-range current_page without overflow" {
+    const planner: pq.PrefetchPlanner = .{ .lookahead_next = 3, .lookahead_prev = 1 };
+    const tmpl: facade.TileRequest = .{ .page_index = 0, .tile_x = 0, .tile_y = 0, .tile_w = 8, .tile_h = 8 };
+    var plan: [8]pq.PlannedPrefetch = undefined;
+
+    try std.testing.expectEqual(@as(usize, 0), planner.planNeighbors(std.math.maxInt(u32), 10, tmpl, &plan));
+    try std.testing.expectEqual(@as(usize, 0), planner.planNeighbors(10, 10, tmpl, &plan));
+
+    const max_total = std.math.maxInt(u32);
+    const n = planner.planNeighbors(max_total - 1, max_total, tmpl, &plan);
+    try std.testing.expectEqual(@as(usize, 1), n);
+    try std.testing.expectEqual(max_total - 2, plan[0].request.page_index);
+    try std.testing.expectEqual(pq.PrerenderPriority.prev_page_1, plan[0].priority);
+}
+
+test "CacheStats.hitRateBps handles u64 hits+misses overflow and TileCache handles high tombstone churn" {
+    const big: tc.CacheStats = .{ .hits = std.math.maxInt(u64), .misses = std.math.maxInt(u64) };
+    try std.testing.expectEqual(@as(u16, 5000), big.hitRateBps());
+
+    const SmallCache = tc.TileCache(4, 32);
+    var cache = SmallCache.init();
+    var buf: [32]u8 = @splat(0x5A);
+    for (0..128) |i| {
+        const k: tc.TileKey = .{ .doc_id = 1, .page_index = @intCast(i), .tile_x = 0, .tile_y = 0, .tile_w = 8, .tile_h = 4 };
+        buf[0] = @truncate(i);
+        try cache.put(k, &buf, @intCast(i), false);
+        try std.testing.expectEqual(@as(u8, @truncate(i)), cache.get(k).?[0]);
+    }
+    try std.testing.expectEqual(@as(usize, 4), cache.stats.active_slots);
+    try std.testing.expectEqual(@as(u64, 124), cache.stats.evictions);
+}
+
+test "SpscRing survives u32 head/tail index wraparound across 0xFFFFFFFF" {
+    var ring: pq.SpscRing(u32, 4) = .{
+        .head = std.math.maxInt(u32) - 1,
+        .tail = std.math.maxInt(u32) - 1,
+    };
+    try std.testing.expect(ring.isEmpty());
+    for (0..4) |i| try std.testing.expect(ring.push(@intCast(100 + i)));
+    try std.testing.expect(ring.isFull());
+    try std.testing.expect(!ring.push(999));
+    for (0..4) |i| try std.testing.expectEqual(@as(?u32, @intCast(100 + i)), ring.pop());
+    try std.testing.expect(ring.isEmpty());
+}

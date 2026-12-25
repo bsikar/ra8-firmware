@@ -154,12 +154,13 @@ pub fn rehashSpan(
     out_digest: *[pl.sha256_bytes]u8,
 ) u16 {
     if (scratch.len == 0 or scratch.len > std.math.maxInt(u32)) return Err.invalid_size.raw();
+    _ = std.math.add(u32, start_offset, span_bytes) catch return Err.invalid_size.raw();
     var code = session.cfg.crypto.sha256_init.?(session.cfg.crypto.ctx);
     if (code != Err.ok.raw()) return code;
 
-    const max_chunks: u32 = (span_bytes / @as(u32, @intCast(scratch.len))) + 2;
+    const max_chunks: u64 = (@as(u64, span_bytes) / @as(u64, @intCast(scratch.len))) + 2;
     var done: u32 = 0;
-    var iter: u32 = 0;
+    var iter: u64 = 0;
     while (iter < max_chunks and done < span_bytes) : (iter += 1) {
         const want: u32 = @min(span_bytes - done, @as(u32, @intCast(scratch.len)));
         code = session.cfg.storage.readback.?(

@@ -166,7 +166,7 @@ pub fn handleConnection(
     }
 
     if (http.asciiEqlIgnoreCase(m, "POST") and (std.mem.eql(u8, p, "/upload") or std.mem.eql(u8, p, "/api/upload"))) {
-        if (req.has_content_length and req.content_length > cfg.max_upload_bytes + 4096) {
+        if (req.has_content_length and req.content_length > cfg.max_upload_bytes +| 4096) {
             try sendSimpleResponse(conn, 413, "Payload Too Large", "text/plain", "Upload exceeds maximum size\n");
             outcome.status_code = 413;
             return outcome;

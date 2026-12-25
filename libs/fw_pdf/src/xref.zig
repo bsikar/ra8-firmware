@@ -404,8 +404,9 @@ pub const Document = struct {
             else
                 false;
             if (!is_xref) {
-                if (work.len < stm.raw_data.len + 64) return PdfError.BufferTooSmall;
-                const dec_cap = @min(work.len / 2, stm.raw_data.len + 32);
+                const min_work = std.math.add(usize, stm.raw_data.len, 64) catch return PdfError.BufferTooSmall;
+                if (work.len < min_work) return PdfError.BufferTooSmall;
+                const dec_cap = @min(work.len - 64, stm.raw_data.len + 32);
                 input = try handler.decryptStream(obj_num, gen, stm.raw_data, work[0..dec_cap]);
                 work = work[dec_cap..];
             }

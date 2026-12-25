@@ -208,7 +208,10 @@ pub fn downloadToSink(
                 }
                 total_bytes = tot;
             }
-            chunk_expected_end = cr.end + 1;
+            if (cr.total) |tot| {
+                if (cr.end >= tot) return error.MalformedHeader;
+            }
+            chunk_expected_end = std.math.add(u64, cr.end, 1) catch return error.MalformedHeader;
         } else {
             // Server returned 200 OK instead of 206 Partial Content.
             if (offset > 0) {

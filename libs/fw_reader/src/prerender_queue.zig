@@ -379,9 +379,10 @@ pub const PrefetchPlanner = struct {
         out_plan: []PlannedPrefetch,
     ) usize {
         var n: usize = 0;
-        if (total_pages == 0 or out_plan.len == 0) return 0;
+        if (total_pages == 0 or current_page >= total_pages or out_plan.len == 0) return 0;
+        const pages_after = total_pages - 1 - current_page;
 
-        if (self.lookahead_next >= 1 and current_page + 1 < total_pages and n < out_plan.len) {
+        if (self.lookahead_next >= 1 and pages_after >= 1 and n < out_plan.len) {
             var r = template;
             r.page_index = current_page + 1;
             out_plan[n] = .{ .request = r, .priority = .next_page_1 };
@@ -395,7 +396,7 @@ pub const PrefetchPlanner = struct {
         }
         var step: u32 = 2;
         while (step <= self.lookahead_next and n < out_plan.len) : (step += 1) {
-            if (current_page + step < total_pages) {
+            if (step <= pages_after) {
                 var r = template;
                 r.page_index = current_page + step;
                 out_plan[n] = .{

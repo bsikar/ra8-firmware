@@ -51,7 +51,7 @@ pub const Profiler = struct {
     pub fn markEnter(self: *Profiler, region: u8, now_us: u64) void {
         std.debug.assert(inRange(region));
         const slot = &self.stats.regions[region];
-        slot.entries += 1;
+        slot.entries +|= 1;
         slot.last_enter_us = now_us;
         slot.is_open = true;
     }
@@ -64,10 +64,10 @@ pub const Profiler = struct {
     pub fn markExit(self: *Profiler, region: u8, now_us: u64) ExitOutcome {
         std.debug.assert(inRange(region));
         const slot = &self.stats.regions[region];
-        slot.exits += 1;
+        slot.exits +|= 1;
         if (!slot.is_open) return .unmatched;
         if (now_us >= slot.last_enter_us) {
-            slot.total_time_us += now_us - slot.last_enter_us;
+            slot.total_time_us +|= now_us - slot.last_enter_us;
         }
         slot.is_open = false;
         return .closed;
@@ -179,5 +179,50 @@ const unit_tests = struct {
         try std.testing.expect(implementation.Profiler.inRange(implementation.max_regions - 1));
         try std.testing.expect(!implementation.Profiler.inRange(implementation.max_regions));
         try std.testing.expect(!implementation.Profiler.inRange(255));
+    }
+
+    test "total_time_us saturates instead of overflowing u64" {
+        var profiler: implementation.Profiler = .{};
+        const near_max = std.math.maxInt(u64) - 10;
+        profiler.markEnter(1, 0);
+        try std.testing.expectEqual(ExitOutcome.closed, profiler.markExit(1, near_max));
+        try std.testing.expectEqual(near_max, profiler.stats.regions[1].total_time_us);
+
+        profiler.markEnter(1, 100);
+        try std.testing.expectEqual(ExitOutcome.closed, profiler.markExit(1, 200));
+        try std.testing.expectEqual(std.math.maxInt(u64), profiler.stats.regions[1].total_time_us);
+    }
+
+    test "entry and exit counters saturate at max u64 without wrapping" {
+        var profiler: implementation.Profiler = .{};
+        profiler.stats.regions[3].entries = std.math.maxInt(u64);
+        profiler.stats.regions[3].exits = std.math.maxInt(u64);
+        profiler.markEnter(3, 10);
+        try std.testing.expectEqual(std.math.maxInt(u64), profiler.stats.regions[3].entries);
+        try std.testing.expectEqual(ExitOutcome.closed, profiler.markExit(3, 10));
+        try std.testing.expectEqual(std.math.maxInt(u64), profiler.stats.regions[3].exits);
+        try std.testing.expectEqual(@as(u64, 0), profiler.stats.regions[3].total_time_us);
+    }
+
+    test "non-monotonic exit closes region without accumulating negative span" {
+        var profiler: implementation.Profiler = .{};
+        profiler.markEnter(15, 5_000);
+        try std.testing.expectEqual(ExitOutcome.closed, profiler.markExit(15, 4_999));
+        try std.testing.expectEqual(@as(u64, 0), profiler.stats.regions[15].total_time_us);
+        try std.testing.expect(!profiler.stats.regions[15].is_open);
+    }
+
+    test "all 16 regions accumulate independently up to upper boundary" {
+        var profiler: implementation.Profiler = .{};
+        for (0..implementation.max_regions) |i| {
+            const id: u8 = @intCast(i);
+            profiler.markEnter(id, 100 * i);
+            try std.testing.expectEqual(ExitOutcome.closed, profiler.markExit(id, 100 * i + i + 1));
+        }
+        for (0..implementation.max_regions) |i| {
+            try std.testing.expectEqual(@as(u64, i + 1), profiler.stats.regions[i].total_time_us);
+            try std.testing.expectEqual(@as(u64, 1), profiler.stats.regions[i].entries);
+            try std.testing.expectEqual(@as(u64, 1), profiler.stats.regions[i].exits);
+        }
     }
 };

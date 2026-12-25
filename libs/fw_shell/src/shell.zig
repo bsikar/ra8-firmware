@@ -181,7 +181,7 @@ pub const AppShell = struct {
             .ota => self.ota.render(canvas, theme, &self.services, &self.dispatcher),
             .passcode_lock => self.passcode_lock.render(canvas, theme, &self.dispatcher),
         }
-        self.frame_count += 1;
+        self.frame_count +%= 1;
     }
 };
 

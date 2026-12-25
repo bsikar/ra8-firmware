@@ -588,3 +588,133 @@ test "reconcile desired state convergence and safe-halt retry budget" {
     try std.testing.expectEqual(@as(u32, 1), ctx.safe_calls);
     try std.testing.expectEqual(@as(u32, 3), ctx.c6_applies);
 }
+
+test "rehashSpan rejects start_offset + span_bytes u32 overflow without panicking" {
+    envReset(0);
+    var sess_obj = std.mem.zeroes(sess_mod.Session);
+    const cfg = try makeCfg(@backingInt(pl.Transport.ota));
+    try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_init(&sess_obj, &cfg));
+
+    var scratch: [16]u8 = @splat(0);
+    var digest: [pl.sha256_bytes]u8 = @splat(0);
+    try std.testing.expectEqual(
+        err_mod.Err.invalid_size.raw(),
+        sess_mod.rehashSpan(&sess_obj, std.math.maxInt(u32) - 8, 16, &scratch, &digest),
+    );
+    try std.testing.expectEqual(
+        err_mod.Err.invalid_size.raw(),
+        sess_mod.rehashSpan(&sess_obj, 0, 16, scratch[0..0], &digest),
+    );
+}
+
+test "verifyBundleSession detects TOCTOU header mutation between header and metadata reads" {
+    const ToctouCtx = struct {
+        buf: [512]u8 = @splat(0),
+        read_calls: u32 = 0,
+        hash_acc: [pl.sha256_bytes]u8 = @splat(0),
+        hash_pos: u32 = 0,
+        rollback_calls: u32 = 0,
+
+        fn prep(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+            return err_mod.Err.ok.raw();
+        }
+        fn wr(ctx: ?*anyopaque, off: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            @memcpy(self.buf[off .. off + len], data[0..len]);
+            return err_mod.Err.ok.raw();
+        }
+        fn rb(ctx: ?*anyopaque, off: u32, out: [*]u8, len: u32) callconv(.c) u16 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            self.read_calls += 1;
+            @memcpy(out[0..len], self.buf[off .. off + len]);
+            if (self.read_calls == 2 and off == 0 and len >= 12) {
+                out[8] ^= 0x01;
+            }
+            return err_mod.Err.ok.raw();
+        }
+        fn hInit(ctx: ?*anyopaque) callconv(.c) u16 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            @memset(&self.hash_acc, 0);
+            self.hash_pos = 0;
+            return err_mod.Err.ok.raw();
+        }
+        fn hUpd(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            for (0..len) |i| {
+                self.hash_acc[self.hash_pos % pl.sha256_bytes] ^= data[i];
+                self.hash_pos += 1;
+            }
+            return err_mod.Err.ok.raw();
+        }
+        fn hFin(ctx: ?*anyopaque, out: [*]u8) callconv(.c) u16 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            @memcpy(out[0..pl.sha256_bytes], &self.hash_acc);
+            return err_mod.Err.ok.raw();
+        }
+        fn ecdsa(_: ?*anyopaque, _: u32, _: [*]const u8, _: [*]const u8, _: u32) callconv(.c) u16 {
+            return err_mod.Err.ok.raw();
+        }
+        fn rFloor(_: ?*anyopaque, out: *u32) callconv(.c) u16 {
+            out.* = 0;
+            return err_mod.Err.ok.raw();
+        }
+        fn cFloor(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+            return err_mod.Err.ok.raw();
+        }
+        fn cmt(_: ?*anyopaque, _: u32, _: u32, _: bool, _: u8) callconv(.c) u16 {
+            return err_mod.Err.ok.raw();
+        }
+        fn rbCb(ctx: ?*anyopaque, _: u16) callconv(.c) u16 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            self.rollback_calls += 1;
+            return err_mod.Err.ok.raw();
+        }
+    };
+
+    var tctx = ToctouCtx{};
+    const pay_off = bundle_mod.expectedPayloadsOffset(1);
+    const total = pay_off + 64;
+    var raw: [512]u8 = @splat(0);
+    std.mem.writeInt(u32, raw[0..4], bundle_mod.magic, .little);
+    std.mem.writeInt(u16, raw[4..6], bundle_mod.format_version, .little);
+    std.mem.writeInt(u16, raw[6..8], bundle_mod.header_bytes, .little);
+    std.mem.writeInt(u32, raw[8..12], 50, .little);
+    std.mem.writeInt(u16, raw[12..14], 1, .little);
+    std.mem.writeInt(u32, raw[16..20], total, .little);
+    std.mem.writeInt(u32, raw[20..24], pay_off, .little);
+    std.mem.writeInt(u32, raw[24..28], bundle_mod.sig_slot_bytes, .little);
+
+    const cfg: sess_mod.Cfg = .{
+        .decl = pl.canonicalDecl(.ota),
+        .pubkey_handle = test_pubkey,
+        .align_bytes = 32,
+        .max_bytes = 512,
+        .reserved0 = 0,
+        .storage = .{ .prepare = ToctouCtx.prep, .write = ToctouCtx.wr, .readback = ToctouCtx.rb, .ctx = &tctx },
+        .crypto = .{
+            .sha256_init = ToctouCtx.hInit,
+            .sha256_update = ToctouCtx.hUpd,
+            .sha256_final = ToctouCtx.hFin,
+            .ecdsa_verify = ToctouCtx.ecdsa,
+            .ctx = &tctx,
+        },
+        .rollback = .{ .read_floor = ToctouCtx.rFloor, .commit_floor = ToctouCtx.cFloor, .ctx = &tctx },
+        .commit = .{ .commit = ToctouCtx.cmt, .confirm = null, .rollback = ToctouCtx.rbCb, .ctx = &tctx },
+    };
+
+    var sess_obj = std.mem.zeroes(sess_mod.Session);
+    try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_init(&sess_obj, &cfg));
+    try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_begin(&sess_obj, total));
+    try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_write(&sess_obj, 0, &raw, total));
+    try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_finish(&sess_obj));
+
+    var scratch: [64]u8 = @splat(0);
+    var out_hdr = std.mem.zeroes(bundle_mod.Header);
+    var out_descs: [bundle_mod.max_images]bundle_mod.ImageDesc = undefined;
+    try std.testing.expectEqual(
+        err_mod.Err.validation_failed.raw(),
+        bundle_mod.verifyBundleSession(&sess_obj, 0, &scratch, &out_hdr, &out_descs),
+    );
+    try std.testing.expectEqual(@as(u32, 1), tctx.rollback_calls);
+    try std.testing.expectEqual(@backingInt(pl.Stage.rolled_back), sess_obj.stage);
+}

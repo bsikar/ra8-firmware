@@ -253,7 +253,7 @@ pub const BandCanvas = struct {
         if (x < 0 or y < 0) return false;
         const ux: u32 = @intCast(x);
         const uy: u32 = @intCast(y);
-        return ux < self.width and uy >= self.band_y and uy < self.band_y + self.band_height and uy < self.page_height;
+        return ux < self.width and uy >= self.band_y and uy < self.band_y +| self.band_height and uy < self.page_height;
     }
 
     pub fn setPixel(self: *BandCanvas, x: i32, y: i32, gray: u8) void {
@@ -289,14 +289,17 @@ pub const BandCanvas = struct {
     pub fn drawHLine(self: *BandCanvas, x0: i32, x1: i32, y: i32, gray: u8, alpha: u8) void {
         if (alpha == 0 or y < 0) return;
         const uy: u32 = @intCast(y);
-        if (uy < self.band_y or uy >= self.band_y + self.band_height or uy >= self.page_height) return;
+        if (uy < self.band_y or uy >= self.band_y +| self.band_height or uy >= self.page_height) return;
+        const max_x: i32 = @intCast(@min(self.width, @as(u32, std.math.maxInt(i32))) - 1);
         const lo = @max(x0, 0);
-        const hi = @min(x1, @as(i32, @intCast(self.width)) - 1);
+        const hi = @min(x1, max_x);
         if (lo > hi) return;
         if (alpha == 255) {
             const ly: usize = @intCast(uy - self.band_y);
             const row = self.pixels[ly * self.width .. (ly + 1) * self.width];
-            @memset(row[@intCast(lo)..@intCast(hi + 1)], gray);
+            const lo_u: usize = @intCast(lo);
+            const hi_excl: usize = @as(usize, @intCast(hi)) + 1;
+            @memset(row[lo_u..hi_excl], gray);
             return;
         }
         var x = lo;
@@ -307,9 +310,22 @@ pub const BandCanvas = struct {
 
     pub fn fillRect(self: *BandCanvas, x: i32, y: i32, w: i32, h: i32, gray: u8) void {
         if (w <= 0 or h <= 0) return;
-        var row = y;
-        while (row < y + h) : (row += 1) {
-            self.drawHLine(x, x + w - 1, row, gray, 255);
+        const band_top: i64 = self.band_y;
+        const band_bot: i64 = @min(self.page_height, self.band_y +| self.band_height);
+        const y0: i64 = @max(@as(i64, y), band_top);
+        const y1: i64 = @min(@as(i64, y) + @as(i64, h), band_bot);
+        if (y0 >= y1) return;
+
+        const max_x: i64 = @as(i64, self.width) - 1;
+        const x0_64: i64 = @max(@as(i64, x), 0);
+        const x1_64: i64 = @min(@as(i64, x) + @as(i64, w) - 1, max_x);
+        if (x0_64 > x1_64) return;
+        const x0: i32 = @intCast(@min(x0_64, std.math.maxInt(i32)));
+        const x1: i32 = @intCast(@min(x1_64, std.math.maxInt(i32)));
+
+        var row: i64 = y0;
+        while (row < y1) : (row += 1) {
+            self.drawHLine(x0, x1, @intCast(row), gray, 255);
         }
     }
 };
