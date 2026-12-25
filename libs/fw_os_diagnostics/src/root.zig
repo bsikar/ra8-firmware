@@ -2,8 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `fw_os_diagnostics`: standalone, zero-dependency, freestanding-compatible
-//! pure-Zig hardware bringup, manufacturing POST, burn-in soak runner, and
-//! CRC-32 `'MFG1'` manufacturing certificate library for Cortex-M85 / M33.
+//! pure-Zig hardware bringup, manufacturing POST, burn-in soak runner,
+//! CRC-32 `'MFG1'` certificate, black-box flight recorder, thermal/rail
+//! telemetry, and boot-metrics library for Cortex-M85 / M33.
 
 const std = @import("std");
 
@@ -12,6 +13,8 @@ pub const telemetry_export = @import("telemetry_export.zig");
 pub const burnin = @import("burnin.zig");
 pub const flight_recorder = @import("flight_recorder.zig");
 pub const support_bundle = @import("support_bundle.zig");
+pub const thermal_telemetry = @import("thermal_telemetry.zig");
+pub const boot_metrics = @import("boot_metrics.zig");
 
 pub const StageId = suite.StageId;
 pub const StageOutcome = suite.StageOutcome;
@@ -44,12 +47,35 @@ pub const CrashSummary = support_bundle.CrashSummary;
 pub const SupportBundleInput = support_bundle.SupportBundleInput;
 pub const BundleExportStats = support_bundle.BundleExportStats;
 
+pub const ThermalZone = thermal_telemetry.ThermalZone;
+pub const ThermalSample = thermal_telemetry.ThermalSample;
+pub const ZoneTrendRing = thermal_telemetry.ZoneTrendRing;
+pub const ThrottleLevel = thermal_telemetry.ThrottleLevel;
+pub const SkinBudgetConfig = thermal_telemetry.SkinBudgetConfig;
+pub const SkinStatus = thermal_telemetry.SkinStatus;
+pub const SkinThrottleTracker = thermal_telemetry.SkinThrottleTracker;
+pub const RailId = thermal_telemetry.RailId;
+pub const DroopBucket = thermal_telemetry.DroopBucket;
+pub const RailDroopHistogram = thermal_telemetry.RailDroopHistogram;
+pub const ThermalTelemetry = thermal_telemetry.ThermalTelemetry;
+
+pub const BootStage = boot_metrics.BootStage;
+pub const StageTiming = boot_metrics.StageTiming;
+pub const BootTimingLedger = boot_metrics.BootTimingLedger;
+pub const ResetReason = boot_metrics.ResetReason;
+pub const ResetReasonCounters = boot_metrics.ResetReasonCounters;
+pub const HealthGrade = boot_metrics.HealthGrade;
+pub const WatchdogHealth = boot_metrics.WatchdogHealth;
+pub const WatchdogMarginScorer = boot_metrics.WatchdogMarginScorer;
+
 test {
     _ = suite;
     _ = telemetry_export;
     _ = burnin;
     _ = flight_recorder;
     _ = support_bundle;
+    _ = thermal_telemetry;
+    _ = boot_metrics;
 }
 
 test "end-to-end manufacturing bringup, burn-in soak, MFG1 seal, JSON and E-Ink export" {
@@ -178,4 +204,25 @@ test "end-to-end manufacturing bringup, burn-in soak, MFG1 seal, JSON and E-Ink 
     try std.testing.expect(bstats.redactions_applied >= 2);
     try std.testing.expect(std.mem.indexOf(u8, bstats.json, "PrivateLab") == null);
     try std.testing.expect(std.mem.indexOf(u8, bstats.json, "ops@example.org") == null);
+
+    // Phase 3 integration: thermal trend/droop telemetry + monotonic boot metrics + WDT health.
+    var therm = ThermalTelemetry.init(.{});
+    try therm.recordZone(.board_skin, 1_000, 39_000);
+    try therm.recordZone(.board_skin, 31_000, 41_000);
+    try std.testing.expectEqual(ThermalZone.board_skin, therm.hottestZone().zone);
+    try std.testing.expectEqual(DroopBucket.ok_nominal, therm.recordRail(.vcc_3v3, 3_300, 3_290));
+
+    var ledger = BootTimingLedger{};
+    try ledger.beginStage(.clocks_and_sdram, 1_000);
+    _ = try ledger.endStage(.clocks_and_sdram, 45_000);
+    var resets = ResetReasonCounters{};
+    resets.recordBoot(.power_on, @intCast(ledger.totalBootTimeUs()));
+    var reset_nvm: [boot_metrics.reset_nvm_bytes]u8 = undefined;
+    resets.encode(&reset_nvm);
+    const decoded_resets = try ResetReasonCounters.decode(&reset_nvm);
+    try std.testing.expectEqual(@as(u32, 1), decoded_resets.total_boots);
+
+    var wdt = try WatchdogMarginScorer.init(4_000);
+    _ = wdt.recordFeed(900);
+    try std.testing.expectEqual(HealthGrade.healthy, wdt.health().grade);
 }

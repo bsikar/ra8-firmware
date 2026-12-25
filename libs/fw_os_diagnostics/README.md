@@ -1,7 +1,8 @@
 # fw_os_diagnostics
 
 Zero-dependency, freestanding-compatible pure-Zig hardware bringup,
-manufacturing test suite, burn-in soak runner, and `'MFG1'` certificate library
+manufacturing test suite, burn-in soak runner, `'MFG1'` certificate,
+black-box flight recorder, thermal/rail telemetry, and boot-metrics library
 for Cortex-M85 / Cortex-M33 RA8 firmware and deterministic host testing.
 
 ## Modules
@@ -29,6 +30,15 @@ for Cortex-M85 / Cortex-M33 RA8 firmware and deterministic host testing.
   combining `'MFG1'` cert, crash summary, POST summary, and flight-recorder tail
   with strict single-pass PII/secret scrubbing (tokens, PSKs, SSIDs, emails,
   IPv4, MACs, and home-directory usernames).
+- **`thermal_telemetry.zig`** -- Zero-heap multi-zone thermal trend ring
+  (`ZoneTrendRing`), pure-integer OLS slope predictor (`slopeMcPerMinute`,
+  `predictTempMc`, `secondsUntilLimit`), fanless skin-temp throttle budget
+  tracker (`SkinThrottleTracker`), and multi-rail droop/brownout histogram
+  (`RailDroopHistogram`).
+- **`boot_metrics.zig`** -- Monotonic boot-stage timing ledger
+  (`BootTimingLedger`), 56-byte IEEE CRC-32 `'BMR1'` reset-reason NVM counters
+  with Safe Mode streak detection (`ResetReasonCounters`), and watchdog-margin
+  health scorer (`WatchdogMarginScorer`).
 
 ## Build & Verification
 
