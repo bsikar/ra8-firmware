@@ -24,4 +24,5 @@ pub const hardware_truth = @import("hardware_truth.zig");
 pub const forensics = @import("forensics.zig");
 pub const runner = @import("runner.zig");
 pub const supervisor = @import("supervisor.zig");
+pub const bench = @import("bench.zig");
 pub const reports = @import("reports.zig");
