@@ -304,3 +304,32 @@ test "HttpClient strict RFC 9112 chunked hardening rejects underscore/plus sizes
     try testing.expectError(comms.HttpError.MalformedChunk, c3.readBody(&out));
     try testing.expect(!c3.canReuseConnection());
 }
+
+test "HttpClient rejects non-digit status codes and parses query-only redirect authority safely" {
+    try testing.expectError(comms.HttpError.MalformedStatusLine, comms.http_client.parseResponseHead("HTTP/1.1 +20 OK"));
+    try testing.expectError(comms.HttpError.MalformedStatusLine, comms.http_client.parseResponseHead("HTTP/1.1 2_0 OK"));
+    try testing.expectError(comms.HttpError.MalformedStatusLine, comms.http_client.parseResponseHead("HTTP/1.1 200Extra"));
+
+    var tr = MockHttpTransport{};
+    tr.pushRx("HTTP/1.1 302 Found\r\nLocation: http://cdn.example.org?page=2#sec\r\nContent-Length: 0\r\n\r\n");
+    tr.pushRx("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK");
+    var client = comms.HttpClient.init(tr.transport());
+    const head = try client.sendFollowingRedirects(.{
+        .host = "opds.example.org",
+        .path = "/feed",
+        .authorization = "Bearer topsecret",
+    }, 2);
+    try testing.expectEqual(@as(u16, 200), head.status_code);
+    try testing.expect(std.mem.indexOf(u8, tr.txSlice(), "GET /?page=2 HTTP/1.1\r\nHost: cdn.example.org\r\n") != null);
+    try testing.expect(std.mem.indexOf(u8, tr.txSlice(), "topsecret") == null or
+        std.mem.lastIndexOf(u8, tr.txSlice(), "topsecret").? < std.mem.indexOf(u8, tr.txSlice(), "cdn.example.org").?);
+
+    // Reject userinfo '@' authority in redirect target.
+    var tr2 = MockHttpTransport{};
+    tr2.pushRx("HTTP/1.1 302 Found\r\nLocation: https://user@evil.example/x\r\nContent-Length: 0\r\n\r\n");
+    var c2 = comms.HttpClient.init(tr2.transport());
+    try testing.expectError(comms.HttpError.MalformedHeader, c2.sendFollowingRedirects(.{
+        .host = "opds.example.org",
+        .path = "/feed",
+    }, 2));
+}

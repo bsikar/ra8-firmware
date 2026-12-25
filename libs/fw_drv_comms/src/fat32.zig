@@ -55,9 +55,10 @@ pub const Fat32Bpb = struct {
     total_clusters: u32 = 0,
 
     pub fn clusterToLba(self: Fat32Bpb, cluster: u32) Fat32Error!u32 {
-        if (cluster < 2 or cluster >= self.total_clusters + 2) return Fat32Error.BadCluster;
-        const offset = (cluster - 2) * @as(u32, self.sectors_per_cluster);
-        return self.data_start_lba + offset;
+        if (cluster < 2 or cluster - 2 >= self.total_clusters) return Fat32Error.BadCluster;
+        const offset = std.math.mul(u32, cluster - 2, @as(u32, self.sectors_per_cluster)) catch
+            return Fat32Error.BadCluster;
+        return std.math.add(u32, self.data_start_lba, offset) catch Fat32Error.BadCluster;
     }
 
     pub fn clusterSizeBytes(self: Fat32Bpb) u32 {
@@ -99,19 +100,21 @@ pub const Fat32Volume = struct {
 
     /// Look up the next cluster in the FAT32 table (`null` on end-of-chain).
     pub fn nextCluster(self: *Fat32Volume, cluster: u32) Fat32Error!?u32 {
-        if (cluster < 2 or cluster >= self.bpb.total_clusters + 2) return Fat32Error.BadCluster;
+        if (cluster < 2 or cluster - 2 >= self.bpb.total_clusters) return Fat32Error.BadCluster;
         const fat_byte_off: u64 = @as(u64, cluster) * 4;
         const fat_sector_off: u32 = @intCast(fat_byte_off / SECTOR_SIZE);
         const entry_off: usize = @intCast(fat_byte_off % SECTOR_SIZE);
         if (fat_sector_off >= self.bpb.fat_size_sectors) return Fat32Error.BadCluster;
+        const fat_lba = std.math.add(u32, self.bpb.fat_start_lba, fat_sector_off) catch
+            return Fat32Error.BadCluster;
 
-        self.io.readSector(self.io.ptr, self.bpb.fat_start_lba + fat_sector_off, &self.sector_buf) catch
+        self.io.readSector(self.io.ptr, fat_lba, &self.sector_buf) catch
             return Fat32Error.IoFailed;
         const raw = std.mem.readInt(u32, self.sector_buf[entry_off..][0..4], .little) & 0x0FFF_FFFF;
 
         if (raw >= 0x0FFF_FFF8) return null; // End of cluster chain
         if (raw == 0 or raw == 1 or raw == 0x0FFF_FFF7) return Fat32Error.BadCluster;
-        if (raw >= self.bpb.total_clusters + 2) return Fat32Error.BadCluster;
+        if (raw - 2 >= self.bpb.total_clusters) return Fat32Error.BadCluster;
         return raw;
     }
 

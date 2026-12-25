@@ -387,9 +387,9 @@ pub fn cleanupOrphanTemps(vol: *Fat32Volume, dir_path: []const u8) AtomicError!u
 /// Count free clusters currently available in FAT copy 0 (for tests & capacity checks).
 pub fn countFreeClusters(vol: *Fat32Volume) Fat32Error!u32 {
     var free_count: u32 = 0;
-    var clus: u32 = 2;
-    const limit = vol.bpb.total_clusters + 2;
-    while (clus < limit) : (clus += 1) {
+    var idx: u32 = 0;
+    while (idx < vol.bpb.total_clusters) : (idx += 1) {
+        const clus = std.math.add(u32, idx, 2) catch return Fat32Error.BadCluster;
         if (try readFatRaw(vol, clus) == 0) free_count += 1;
     }
     return free_count;
@@ -415,8 +415,10 @@ fn readFatRaw(vol: *Fat32Volume, cluster: u32) Fat32Error!u32 {
     const fat_sector_off: u32 = @intCast(fat_byte_off / SECTOR_SIZE);
     const entry_off: usize = @intCast(fat_byte_off % SECTOR_SIZE);
     if (fat_sector_off >= vol.bpb.fat_size_sectors) return Fat32Error.BadCluster;
+    const fat_lba = std.math.add(u32, vol.bpb.fat_start_lba, fat_sector_off) catch
+        return Fat32Error.BadCluster;
 
-    vol.io.readSector(vol.io.ptr, vol.bpb.fat_start_lba + fat_sector_off, &vol.sector_buf) catch
+    vol.io.readSector(vol.io.ptr, fat_lba, &vol.sector_buf) catch
         return Fat32Error.IoFailed;
     return std.mem.readInt(u32, vol.sector_buf[entry_off..][0..4], .little) & 0x0FFF_FFFF;
 }
@@ -429,7 +431,12 @@ fn writeFatEntryAll(vol: *Fat32Volume, cluster: u32, value_28: u32) AtomicError!
 
     var fat_idx: u32 = 0;
     while (fat_idx < vol.bpb.num_fats) : (fat_idx += 1) {
-        const lba = vol.bpb.fat_start_lba + fat_idx * vol.bpb.fat_size_sectors + fat_sector_off;
+        const fat_span = std.math.mul(u32, fat_idx, vol.bpb.fat_size_sectors) catch
+            return AtomicError.BadCluster;
+        const fat_base = std.math.add(u32, vol.bpb.fat_start_lba, fat_span) catch
+            return AtomicError.BadCluster;
+        const lba = std.math.add(u32, fat_base, fat_sector_off) catch
+            return AtomicError.BadCluster;
         vol.io.readSector(vol.io.ptr, lba, &vol.sector_buf) catch return AtomicError.IoFailed;
         const old = std.mem.readInt(u32, vol.sector_buf[entry_off..][0..4], .little);
         const updated = (old & 0xF000_0000) | (value_28 & 0x0FFF_FFFF);
@@ -439,9 +446,9 @@ fn writeFatEntryAll(vol: *Fat32Volume, cluster: u32, value_28: u32) AtomicError!
 }
 
 fn allocCluster(vol: *Fat32Volume) AtomicError!u32 {
-    const limit = vol.bpb.total_clusters + 2;
-    var clus: u32 = 2;
-    while (clus < limit) : (clus += 1) {
+    var idx: u32 = 0;
+    while (idx < vol.bpb.total_clusters) : (idx += 1) {
+        const clus = std.math.add(u32, idx, 2) catch return AtomicError.BadCluster;
         if (clus == vol.bpb.root_cluster) continue;
         if ((try readFatRaw(vol, clus)) == 0) {
             try writeFatEntryAll(vol, clus, 0x0FFF_FFFF);
@@ -449,7 +456,8 @@ fn allocCluster(vol: *Fat32Volume) AtomicError!u32 {
             const zero_sec: [SECTOR_SIZE]u8 = @splat(0);
             var s: u32 = 0;
             while (s < vol.bpb.sectors_per_cluster) : (s += 1) {
-                vol.io.writeSector(vol.io.ptr, base_lba + s, &zero_sec) catch return AtomicError.IoFailed;
+                const sec_lba = std.math.add(u32, base_lba, s) catch return AtomicError.BadCluster;
+                vol.io.writeSector(vol.io.ptr, sec_lba, &zero_sec) catch return AtomicError.IoFailed;
             }
             return clus;
         }

@@ -242,7 +242,7 @@ pub fn encodeDriftTrim(ppm_tenths: i32) Error!DriftTrimEncoding {
     }
 
     const positive = ppm_tenths > 0;
-    const abs_tenths: u64 = if (positive) @intCast(ppm_tenths) else @intCast(-ppm_tenths);
+    const abs_tenths: u64 = @abs(ppm_tenths);
     const pmadj: u8 = if (positive) regs.radj_pmadj_add else regs.radj_pmadj_sub;
 
     const use_10s = abs_tenths > @as(u64, @intCast(max_fine_ppm_tenths));
@@ -892,4 +892,9 @@ test "Ra8Rtc RADJ drift-trim math selects 60s fine and 10s coarse periods accura
     // Out-of-range trim (> +/-192.3 ppm) rejected.
     try std.testing.expectError(error.OutOfRange, drv.setDriftTrimPpmTenths(2000));
     try std.testing.expectError(error.OutOfRange, drv.setDriftTrimPpmTenths(-2000));
+}
+
+test "encodeDriftTrim rejects minInt(i32) and maxInt(i32) without signed negation overflow" {
+    try std.testing.expectError(error.OutOfRange, encodeDriftTrim(std.math.minInt(i32)));
+    try std.testing.expectError(error.OutOfRange, encodeDriftTrim(std.math.maxInt(i32)));
 }

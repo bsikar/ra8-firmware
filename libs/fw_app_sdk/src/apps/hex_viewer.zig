@@ -78,13 +78,13 @@ pub const HexViewer = struct {
         const total = self.totalRows();
         const max_top = total -| self.visible_rows;
         if (delta_rows < 0) {
-            const sub: usize = @intCast(-delta_rows);
+            const sub: usize = @intCast(@abs(delta_rows));
             self.top_row = self.top_row -| sub;
         } else {
             const add: usize = @intCast(delta_rows);
             self.top_row = @min(self.top_row +| add, max_top);
         }
-        const min_cursor = self.top_row * bytes_per_row;
+        const min_cursor = self.top_row *| bytes_per_row;
         if (self.cursor < min_cursor and self.len > 0) {
             self.cursor = @min(min_cursor, self.len - 1);
         }
@@ -94,17 +94,18 @@ pub const HexViewer = struct {
     pub fn moveCursor(self: *HexViewer, delta: i32) void {
         if (self.len == 0) return;
         if (delta < 0) {
-            const sub: usize = @intCast(-delta);
+            const sub: usize = @intCast(@abs(delta));
             self.cursor = self.cursor -| sub;
         } else {
             const add: usize = @intCast(delta);
             self.cursor = @min(self.cursor +| add, self.len - 1);
         }
         const cur_row = self.cursor / bytes_per_row;
+        const vis = @max(self.visible_rows, 1);
         if (cur_row < self.top_row) {
             self.top_row = cur_row;
-        } else if (cur_row >= self.top_row + self.visible_rows) {
-            self.top_row = cur_row + 1 - self.visible_rows;
+        } else if (cur_row >= self.top_row +| vis) {
+            self.top_row = cur_row + 1 -| vis;
         }
         self.dirty = true;
     }
@@ -130,7 +131,7 @@ pub const HexViewer = struct {
 
     /// Format one 8-byte hex+ASCII row into `out`.
     pub fn formatRow(self: *const HexViewer, row: usize, out: *[48]u8) []const u8 {
-        const start = row * bytes_per_row;
+        const start = std.math.mul(usize, row, bytes_per_row) catch return "";
         if (start >= self.len) return "";
         var pos: usize = 0;
         const prefix = std.fmt.bufPrint(out[pos..], "{X:0>4}:", .{start}) catch return "";

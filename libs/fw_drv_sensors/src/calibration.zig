@@ -48,8 +48,10 @@ pub const TouchCalibration = struct {
         if (self.invert_x) x = max_x - x;
         if (self.invert_y) y = max_y - y;
 
-        x = @divTrunc(x * @as(i32, self.scale_x_permille), 1000) + self.offset_x;
-        y = @divTrunc(y * @as(i32, self.scale_y_permille), 1000) + self.offset_y;
+        const sx: i64 = @divTrunc(@as(i64, x) * self.scale_x_permille, 1000) + self.offset_x;
+        const sy: i64 = @divTrunc(@as(i64, y) * self.scale_y_permille, 1000) + self.offset_y;
+        x = @intCast(std.math.clamp(sx, 0, @as(i64, max_x)));
+        y = @intCast(std.math.clamp(sy, 0, @as(i64, max_y)));
 
         return .{
             .x = @intCast(std.math.clamp(x, 0, max_x)),
@@ -97,11 +99,11 @@ pub const AxisSource = enum(u8) {
     pub fn extract(self: AxisSource, s: accel.SampleMg) i32 {
         return switch (self) {
             .pos_x => s.x_mg,
-            .neg_x => -s.x_mg,
+            .neg_x => 0 -| s.x_mg,
             .pos_y => s.y_mg,
-            .neg_y => -s.y_mg,
+            .neg_y => 0 -| s.y_mg,
             .pos_z => s.z_mg,
-            .neg_z => -s.z_mg,
+            .neg_z => 0 -| s.z_mg,
         };
     }
 
@@ -337,4 +339,30 @@ test "calibration transforms touch bezel, ALS glass scalar, and accel mount rema
     try std.testing.expectEqual(@as(i16, 14), bias.bx);
     try std.testing.expectEqual(@as(i16, -18), bias.by);
     try std.testing.expectEqual(@as(i16, 22), bias.bz);
+}
+
+test "TouchCalibration, AxisSource, and AlsCalibration handle extreme boundary values safely" {
+    const max_u16 = std.math.maxInt(u16);
+    const tcal = TouchCalibration{
+        .scale_x_permille = max_u16,
+        .scale_y_permille = max_u16,
+        .offset_x = 200,
+        .offset_y = -200,
+    };
+    const pt = tcal.apply(max_u16, max_u16, 1024, 768);
+    try std.testing.expectEqual(@as(u16, 1023), pt.x);
+    try std.testing.expectEqual(@as(u16, 767), pt.y);
+    const zero_panel = tcal.apply(10, 10, 0, 0);
+    try std.testing.expectEqual(@as(u16, 0), zero_panel.x);
+    try std.testing.expectEqual(@as(u16, 0), zero_panel.y);
+
+    const min_i32 = std.math.minInt(i32);
+    const s = accel.SampleMg{ .x_mg = min_i32, .y_mg = min_i32, .z_mg = min_i32 };
+    try std.testing.expectEqual(std.math.maxInt(i32), AxisSource.neg_x.extract(s));
+    try std.testing.expectEqual(std.math.maxInt(i32), AxisSource.neg_y.extract(s));
+    try std.testing.expectEqual(std.math.maxInt(i32), AxisSource.neg_z.extract(s));
+    try std.testing.expectError(Error.InvalidAxisMatrix, AxisSource.fromByte(99));
+
+    const acal = AlsCalibration{ .lux_scalar_permille = 5000, .dark_offset_milli_lux = 50_000 };
+    try std.testing.expectEqual(std.math.maxInt(u32), acal.apply(std.math.maxInt(u32)));
 }

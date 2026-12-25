@@ -95,9 +95,11 @@ pub const LanDropServer = struct {
                 self.rejected_requests += 1;
                 return LanServerError.MalformedRequest;
             }
+            const avail = self.rx_buf.len - rx_len;
             const n = transport.readSome(transport.ptr, self.rx_buf[rx_len..]) catch
                 return LanServerError.TransportFailed;
             if (n == 0) return LanServerError.MalformedRequest;
+            if (n > avail) return LanServerError.TransportFailed;
             rx_len += n;
             hdr_end = std.mem.indexOf(u8, self.rx_buf[0..rx_len], "\r\n\r\n");
         }
@@ -111,9 +113,11 @@ pub const LanDropServer = struct {
         const method_str = parts.next() orelse return LanServerError.MalformedRequest;
         const target = parts.next() orelse return LanServerError.MalformedRequest;
         const version = parts.next() orelse return LanServerError.MalformedRequest;
-        if (!std.mem.eql(u8, version, "HTTP/1.1") and !std.mem.eql(u8, version, "HTTP/1.0")) {
+        if (parts.next() != null or
+            (!std.mem.eql(u8, version, "HTTP/1.1") and !std.mem.eql(u8, version, "HTTP/1.0")))
+        {
             try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"bad_http_version\"}");
-            self.rejected_requests += 1;
+            self.rejected_requests +|= 1;
             return LanServerError.MalformedRequest;
         }
 
@@ -133,9 +137,9 @@ pub const LanDropServer = struct {
             const name = line[0..colon];
             const val = std.mem.trim(u8, line[colon + 1 ..], " \t");
             if (std.ascii.eqlIgnoreCase(name, "Content-Length")) {
-                const cl = std.fmt.parseInt(u64, val, 10) catch {
+                const cl = parseStrictDecU64(val) orelse {
                     try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"bad_content_length\"}");
-                    self.rejected_requests += 1;
+                    self.rejected_requests +|= 1;
                     return LanServerError.MalformedRequest;
                 };
                 if (content_length != null and content_length.? != cl) {
@@ -257,6 +261,10 @@ pub const LanDropServer = struct {
                 try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"truncated_upload\"}");
                 return LanServerError.TruncatedUpload;
             }
+            if (n > want) {
+                sink.abort(sink.ptr);
+                return LanServerError.TransportFailed;
+            }
             sink.writeChunk(sink.ptr, chunk_buf[0..n]) catch {
                 sink.abort(sink.ptr);
                 return LanServerError.SinkFailed;
@@ -272,7 +280,7 @@ pub const LanDropServer = struct {
             return LanServerError.SinkFailed;
         };
 
-        self.accepted_uploads += 1;
+        self.accepted_uploads +|= 1;
         var hex_sha: [64]u8 = undefined;
         formatHexLower(&digest, &hex_sha);
         var resp_body: [256]u8 = undefined;
@@ -357,6 +365,17 @@ fn writeSimpleResponse(transport: Transport, status: u16, reason: []const u8, bo
     if (body.len > 0) {
         transport.writeAll(transport.ptr, body) catch return LanServerError.TransportFailed;
     }
+}
+
+fn parseStrictDecU64(dec: []const u8) ?u64 {
+    if (dec.len == 0 or dec.len > 20) return null;
+    var val: u64 = 0;
+    for (dec) |ch| {
+        if (ch < '0' or ch > '9') return null;
+        val = std.math.mul(u64, val, 10) catch return null;
+        val = std.math.add(u64, val, ch - '0') catch return null;
+    }
+    return val;
 }
 
 fn formatHexLower(bytes: []const u8, out: []u8) void {

@@ -185,3 +185,12 @@ test "CaptivePortalFsm detects 302 login wall, 511, HTML splash, authenticates o
     try testing.expectEqual(comms.PortalState.portal_detected, fsm.runProbe(&http, 60_000));
     try testing.expectEqualStrings("http://auth.cafe.example/", fsm.portalUrl());
 }
+
+test "ReconnectBackoff saturates timestamps and counters at integer maximums" {
+    var bo = comms.ReconnectBackoff.init(.{ .base_ms = 1_000, .max_ms = 60_000, .jitter_pct = 0 });
+    bo.total_failures = std.math.maxInt(u32);
+    const delay = bo.recordFailure(std.math.maxInt(u64) - 10);
+    try testing.expectEqual(@as(u32, 1_000), delay);
+    try testing.expectEqual(std.math.maxInt(u64), bo.next_retry_at_ms);
+    try testing.expectEqual(std.math.maxInt(u32), bo.total_failures);
+}

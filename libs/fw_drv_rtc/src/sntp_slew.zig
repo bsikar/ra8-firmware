@@ -146,13 +146,13 @@ pub const MonotonicSntpGuard = struct {
         wall_utc: i64,
         delta_sec: i64,
     ) SntpDecision {
-        self.rejected_samples += 1;
+        self.rejected_samples +|= 1;
         return .{
             .action = action,
             .delta_sec = delta_sec,
             .wall_before_utc = wall_utc,
             .wall_after_utc = wall_utc,
-            .applied_trim_ppm_tenths = self.policy.base_trim_ppm_tenths + self.active_slew_ppm_tenths,
+            .applied_trim_ppm_tenths = self.policy.base_trim_ppm_tenths +| self.active_slew_ppm_tenths,
             .remaining_slew_ms = self.remaining_slew_ms,
             .streak_epoch_before = self.streak_epoch_sec,
             .streak_epoch_after = self.streak_epoch_sec,
@@ -176,18 +176,19 @@ pub const MonotonicSntpGuard = struct {
         const streak_before = self.streak_epoch_sec;
         const day_before = self.streak_day_index;
 
+        const raw_delta: i64 = sample.server_epoch_utc -| wall_before;
         if (sample.stratum == 0 or sample.stratum > self.policy.max_stratum) {
-            return self.rejectDecision(.rejected_stratum, wall_before, sample.server_epoch_utc - wall_before);
+            return self.rejectDecision(.rejected_stratum, wall_before, raw_delta);
         }
         if (sample.root_dispersion_ms > self.policy.max_root_dispersion_ms or
             sample.round_trip_ms > self.policy.max_round_trip_ms)
         {
-            return self.rejectDecision(.rejected_dispersion, wall_before, sample.server_epoch_utc - wall_before);
+            return self.rejectDecision(.rejected_dispersion, wall_before, raw_delta);
         }
         if (sample.server_epoch_utc < self.policy.min_valid_epoch_utc or
             sample.server_epoch_utc > self.policy.max_valid_epoch_utc)
         {
-            return self.rejectDecision(.rejected_implausible, wall_before, sample.server_epoch_utc - wall_before);
+            return self.rejectDecision(.rejected_implausible, wall_before, raw_delta);
         }
 
         if (!self.has_valid_time) {
@@ -196,11 +197,11 @@ pub const MonotonicSntpGuard = struct {
             self.has_valid_time = true;
             self.remaining_slew_ms = 0;
             self.active_slew_ppm_tenths = 0;
-            self.accepted_samples += 1;
+            self.accepted_samples +|= 1;
             try self.advanceStreakMonotonic(sample.server_epoch_utc, zone);
             return .{
                 .action = .initial_step,
-                .delta_sec = sample.server_epoch_utc - wall_before,
+                .delta_sec = raw_delta,
                 .wall_before_utc = wall_before,
                 .wall_after_utc = sample.server_epoch_utc,
                 .applied_trim_ppm_tenths = enc.realized_ppm_tenths,
@@ -214,14 +215,14 @@ pub const MonotonicSntpGuard = struct {
 
         try self.advanceStreakMonotonic(wall_before, zone);
 
-        const delta_sec = sample.server_epoch_utc - wall_before;
+        const delta_sec = raw_delta;
         const abs_delta: u64 = @abs(delta_sec);
 
         if (abs_delta <= self.policy.deadband_sec) {
             const enc = try rtc_drv.setDriftTrimPpmTenths(self.clampTotalTrim(0));
             self.remaining_slew_ms = 0;
             self.active_slew_ppm_tenths = 0;
-            self.accepted_samples += 1;
+            self.accepted_samples +|= 1;
             return .{
                 .action = .in_sync,
                 .delta_sec = delta_sec,
@@ -240,12 +241,12 @@ pub const MonotonicSntpGuard = struct {
             if (abs_delta > self.policy.max_backward_slew_sec) {
                 return self.rejectDecision(.rejected_implausible, wall_before, delta_sec);
             }
-            const total_trim = self.clampTotalTrim(-self.policy.max_slew_ppm_tenths);
+            const total_trim = self.clampTotalTrim(0 -| self.policy.max_slew_ppm_tenths);
             const enc = try rtc_drv.setDriftTrimPpmTenths(total_trim);
-            self.active_slew_ppm_tenths = total_trim - self.policy.base_trim_ppm_tenths;
-            self.remaining_slew_ms = delta_sec * 1_000;
-            self.accepted_samples += 1;
-            self.backward_slew_events += 1;
+            self.active_slew_ppm_tenths = total_trim -| self.policy.base_trim_ppm_tenths;
+            self.remaining_slew_ms = delta_sec *| 1_000;
+            self.accepted_samples +|= 1;
+            self.backward_slew_events +|= 1;
             return .{
                 .action = .slew_backward,
                 .delta_sec = delta_sec,
@@ -263,9 +264,9 @@ pub const MonotonicSntpGuard = struct {
         if (abs_delta <= self.policy.max_forward_slew_sec) {
             const total_trim = self.clampTotalTrim(self.policy.max_slew_ppm_tenths);
             const enc = try rtc_drv.setDriftTrimPpmTenths(total_trim);
-            self.active_slew_ppm_tenths = total_trim - self.policy.base_trim_ppm_tenths;
-            self.remaining_slew_ms = delta_sec * 1_000;
-            self.accepted_samples += 1;
+            self.active_slew_ppm_tenths = total_trim -| self.policy.base_trim_ppm_tenths;
+            self.remaining_slew_ms = delta_sec *| 1_000;
+            self.accepted_samples +|= 1;
             return .{
                 .action = .slew_forward,
                 .delta_sec = delta_sec,
@@ -288,7 +289,7 @@ pub const MonotonicSntpGuard = struct {
         const enc = try rtc_drv.setDriftTrimPpmTenths(self.clampTotalTrim(0));
         self.remaining_slew_ms = 0;
         self.active_slew_ppm_tenths = 0;
-        self.accepted_samples += 1;
+        self.accepted_samples +|= 1;
         try self.advanceStreakMonotonic(sample.server_epoch_utc, zone);
         return .{
             .action = .forward_step,
@@ -308,14 +309,15 @@ pub const MonotonicSntpGuard = struct {
     /// crystal trim automatically once slew converges to zero.
     pub fn advanceSlewTick(self: *MonotonicSntpGuard, rtc_drv: *rtc.Ra8Rtc, elapsed_sec: u32) Error!bool {
         if (self.remaining_slew_ms == 0 or self.active_slew_ppm_tenths == 0) return false;
-        const rate_abs: i64 = @abs(self.active_slew_ppm_tenths);
-        const corrected_ms: i64 = @divTrunc(@as(i64, elapsed_sec) * rate_abs, 10_000);
+        const rate_abs: i128 = @abs(self.active_slew_ppm_tenths);
+        const raw_ms: i128 = @divTrunc(@as(i128, elapsed_sec) * rate_abs, 10_000);
+        const corrected_ms: i64 = @intCast(@min(raw_ms, @as(i128, std.math.maxInt(i64))));
         if (corrected_ms == 0) return false;
 
         if (self.remaining_slew_ms > 0) {
-            self.remaining_slew_ms = @max(@as(i64, 0), self.remaining_slew_ms - corrected_ms);
+            self.remaining_slew_ms = @max(@as(i64, 0), self.remaining_slew_ms -| corrected_ms);
         } else {
-            self.remaining_slew_ms = @min(@as(i64, 0), self.remaining_slew_ms + corrected_ms);
+            self.remaining_slew_ms = @min(@as(i64, 0), self.remaining_slew_ms +| corrected_ms);
         }
 
         if (self.remaining_slew_ms == 0) {
@@ -379,4 +381,26 @@ test "MonotonicSntpGuard slews backward skew without stepping RTC or reading str
     try std.testing.expectEqual(SntpAction.forward_step, d_fwd.action);
     try std.testing.expectEqual(t0 + 172_800, try drv.getUnixSeconds());
     try std.testing.expectEqual(day_t0 + 2, d_fwd.streak_day_after);
+}
+
+test "MonotonicSntpGuard rejects minInt/maxInt epochs and handles maxInt(u32) slew ticks cleanly" {
+    var rtc_hw = mock.MockRtcRegs{};
+    var sysc_hw = mock.MockSyscRegs{};
+    var clk = mock.MockClock{};
+
+    var drv = rtc.Ra8Rtc.initHandle(rtc_hw.busView(), sysc_hw.busView(), clk.clock(), .{});
+    _ = try drv.init();
+
+    var guard = MonotonicSntpGuard.init(.{});
+    const t0: i64 = 1_780_000_000;
+    _ = try guard.applySntpSample(&drv, .{ .server_epoch_utc = t0 }, dst_engine.DstZone.utc);
+
+    const r_min = try guard.applySntpSample(&drv, .{ .server_epoch_utc = std.math.minInt(i64) }, dst_engine.DstZone.utc);
+    try std.testing.expectEqual(SntpAction.rejected_implausible, r_min.action);
+    const r_max = try guard.applySntpSample(&drv, .{ .server_epoch_utc = std.math.maxInt(i64), .stratum = 0 }, dst_engine.DstZone.utc);
+    try std.testing.expectEqual(SntpAction.rejected_stratum, r_max.action);
+
+    _ = try guard.applySntpSample(&drv, .{ .server_epoch_utc = t0 + 30 }, dst_engine.DstZone.utc);
+    try std.testing.expect(try guard.advanceSlewTick(&drv, std.math.maxInt(u32)));
+    try std.testing.expectEqual(@as(i64, 0), guard.remaining_slew_ms);
 }

@@ -220,3 +220,16 @@ test "AtomicFileWriter refuses write-protected disk, invalid 8.3 names, and recl
     try testing.expectEqual(@as(u32, 1), cleaned);
     try testing.expectEqual(free_before, try comms.fat32_atomic.countFreeClusters(&vol));
 }
+
+test "fat32_atomic guards against u32 total_clusters and fat_start_lba overflow without panicking" {
+    var disk = WritableFat32Disk.initFormatted();
+    var vol = try comms.Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false });
+    vol.bpb.fat_start_lba = std.math.maxInt(u32);
+    vol.bpb.fat_size_sectors = 16;
+    vol.bpb.total_clusters = std.math.maxInt(u32);
+    // Cluster 128 has fat_sector_off = 1 -> fat_start_lba + 1 overflows u32 -> BadCluster.
+    try testing.expectError(comms.Fat32Error.BadCluster, vol.nextCluster(128));
+    // total_clusters = maxInt(u32) with fat_size_sectors = 0 must not overflow total_clusters + 2.
+    vol.bpb.fat_size_sectors = 0;
+    try testing.expectError(comms.Fat32Error.BadCluster, comms.fat32_atomic.countFreeClusters(&vol));
+}

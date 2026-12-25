@@ -252,13 +252,13 @@ pub fn parseApp1Segment(app1: []const u8) Error!ExifMetadata {
     if (std.mem.readInt(u16, tiff[2..4], .big) != 0x002A) return error.InvalidTiffHeader;
 
     const ifd0_off: usize = std.mem.readInt(u32, tiff[4..8], .big);
-    if (ifd0_off + 2 > tiff.len) return error.MalformedIfd;
+    if (ifd0_off > tiff.len or tiff.len - ifd0_off < 2) return error.MalformedIfd;
 
     var meta = ExifMetadata{};
     var exif_ifd_off: ?usize = null;
 
     const ifd0_count: usize = std.mem.readInt(u16, tiff[ifd0_off..][0..2], .big);
-    if (ifd0_off + 2 + ifd0_count * 12 > tiff.len) return error.MalformedIfd;
+    if (ifd0_count * 12 > tiff.len - ifd0_off - 2) return error.MalformedIfd;
 
     for (0..ifd0_count) |i| {
         const entry = tiff[ifd0_off + 2 + i * 12 ..][0..12];
@@ -292,9 +292,9 @@ pub fn parseApp1Segment(app1: []const u8) Error!ExifMetadata {
     }
 
     if (exif_ifd_off) |eoff| {
-        if (eoff + 2 > tiff.len) return error.MalformedIfd;
+        if (eoff > tiff.len or tiff.len - eoff < 2) return error.MalformedIfd;
         const ecount: usize = std.mem.readInt(u16, tiff[eoff..][0..2], .big);
-        if (eoff + 2 + ecount * 12 > tiff.len) return error.MalformedIfd;
+        if (ecount * 12 > tiff.len - eoff - 2) return error.MalformedIfd;
 
         for (0..ecount) |i| {
             const entry = tiff[eoff + 2 + i * 12 ..][0..12];
@@ -305,11 +305,12 @@ pub fn parseApp1Segment(app1: []const u8) Error!ExifMetadata {
                 tag_exposure_time => {
                     if (ftype == type_rational and count == 1) {
                         const off: usize = std.mem.readInt(u32, entry[8..12], .big);
-                        if (off + 8 > tiff.len) return error.MalformedIfd;
+                        if (off > tiff.len or tiff.len - off < 8) return error.MalformedIfd;
                         const num = std.mem.readInt(u32, tiff[off..][0..4], .big);
                         const den = std.mem.readInt(u32, tiff[off + 4 ..][0..4], .big);
                         if (den > 0) {
-                            meta.exposure_us = @intCast((@as(u64, num) * 1_000_000) / den);
+                            const us = (@as(u64, num) * 1_000_000) / den;
+                            meta.exposure_us = @intCast(@min(us, std.math.maxInt(u32)));
                         }
                     }
                 },
@@ -332,7 +333,7 @@ pub fn parseApp1Segment(app1: []const u8) Error!ExifMetadata {
                 tag_makernote => {
                     if (ftype == type_undefined and count >= makernote_len) {
                         const off: usize = std.mem.readInt(u32, entry[8..12], .big);
-                        if (off + makernote_len > tiff.len) return error.MalformedIfd;
+                        if (off > tiff.len or tiff.len - off < makernote_len) return error.MalformedIfd;
                         if (std.mem.eql(u8, tiff[off..][0..4], &makernote_magic)) {
                             meta.af_vcm_code = std.mem.readInt(u16, tiff[off + 4 ..][0..2], .big);
                             meta.flash_ma = std.mem.readInt(u16, tiff[off + 6 ..][0..2], .big);
@@ -440,7 +441,7 @@ fn readAsciiField(tiff: []const u8, entry: []const u8, ftype: u16, count: u32) ?
         entry[8..][0..count]
     else blk: {
         const off: usize = std.mem.readInt(u32, entry[8..12], .big);
-        if (off + count > tiff.len) return null;
+        if (off > tiff.len or count > tiff.len - off) return null;
         break :blk tiff[off..][0..count];
     };
     // Trim trailing NUL terminator(s).
@@ -512,4 +513,36 @@ test "exif handles inline <=3 char ASCII tags and all orientation variants" {
     try std.testing.expectEqualStrings("M85", parsed.modelSlice());
     try std.testing.expect(!parsed.flash_fired);
     try std.testing.expectEqual(@as(i8, -5), parsed.temp_c);
+}
+
+test "exif parser rejects extreme TIFF offsets and clamps huge exposure rationals safely" {
+    var meta = ExifMetadata{};
+    var app1: [512]u8 = undefined;
+    const len = try writeApp1Segment(&meta, &app1);
+
+    // 1. Overflowing IFD0 offset (0xFFFF_FFFF) returns MalformedIfd cleanly.
+    var bad_ifd0: [512]u8 = undefined;
+    @memcpy(bad_ifd0[0..len], app1[0..len]);
+    std.mem.writeInt(u32, bad_ifd0[14..18], std.math.maxInt(u32), .big);
+    try std.testing.expectError(error.MalformedIfd, parseApp1Segment(bad_ifd0[0..len]));
+
+    // 2. Huge exposure rational (10_000 / 1 s > maxInt(u32) us) saturates without @intCast panic.
+    var huge_exp: [512]u8 = undefined;
+    @memcpy(huge_exp[0..len], app1[0..len]);
+    const tiff = huge_exp[10..len];
+    const ifd0_off: usize = std.mem.readInt(u32, tiff[4..8], .big);
+    const ifd0_count: usize = std.mem.readInt(u16, tiff[ifd0_off..][0..2], .big);
+    var exif_off: usize = 0;
+    for (0..ifd0_count) |i| {
+        const e = tiff[ifd0_off + 2 + i * 12 ..][0..12];
+        if (std.mem.readInt(u16, e[0..2], .big) == tag_exif_ifd) {
+            exif_off = std.mem.readInt(u32, e[8..12], .big);
+        }
+    }
+    const exp_entry = tiff[exif_off + 2 ..][0..12];
+    const exp_off: usize = std.mem.readInt(u32, exp_entry[8..12], .big);
+    std.mem.writeInt(u32, tiff[exp_off..][0..4], 10_000, .big);
+    std.mem.writeInt(u32, tiff[exp_off + 4 ..][0..4], 1, .big);
+    const parsed = try parseApp1Segment(huge_exp[0..len]);
+    try std.testing.expectEqual(std.math.maxInt(u32), parsed.exposure_us);
 }

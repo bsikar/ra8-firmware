@@ -63,7 +63,7 @@ pub const DstZone = struct {
 
     pub fn dstOffsetMin(self: DstZone) i16 {
         if (self.profile == .none) return self.std_offset_min;
-        return self.std_offset_min + self.dst_delta_min;
+        return self.std_offset_min +| self.dst_delta_min;
     }
 };
 
@@ -499,4 +499,15 @@ test "leap-year, Y2038 signed-32 rollover, and Y2100 non-leap century boundaries
     try std.testing.expectEqual(@as(u8, 1), mar01_2100.day);
     try std.testing.expectEqual(@as(u8, 1), mar01_2100.weekday);
     try std.testing.expectError(error.InvalidArg, toUnixSecondsExtended(.{ .year = 2100, .month = 2, .day = 29 }));
+}
+
+test "DstZone validation, dstOffsetMin saturation, and extended epoch range guards" {
+    const bad_std = DstZone{ .std_offset_min = 900, .profile = .none };
+    try std.testing.expectError(error.InvalidArg, bad_std.validate());
+    const bad_delta = DstZone{ .std_offset_min = 0, .profile = .us, .dst_delta_min = 0 };
+    try std.testing.expectError(error.InvalidArg, bad_delta.validate());
+    const sat = DstZone{ .std_offset_min = std.math.maxInt(i16), .profile = .us, .dst_delta_min = 60 };
+    try std.testing.expectEqual(std.math.maxInt(i16), sat.dstOffsetMin());
+    try std.testing.expectError(error.OutOfRange, fromUnixSecondsExtended(-1));
+    try std.testing.expectError(error.OutOfRange, fromUnixSecondsExtended(ext_max_epoch + 1));
 }

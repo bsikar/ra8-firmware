@@ -97,9 +97,9 @@ pub const ReconnectBackoff = struct {
 
         const delay: u32 = @intCast(delay_u64);
         self.last_delay_ms = delay;
-        self.next_retry_at_ms = now_ms + delay;
+        self.next_retry_at_ms = now_ms +| delay;
         self.attempt = @min(self.attempt +| 1, 255);
-        self.total_failures += 1;
+        self.total_failures +|= 1;
         return delay;
     }
 
@@ -114,7 +114,7 @@ pub const ReconnectBackoff = struct {
         if (now_ms >= since and (now_ms - since) >= self.cfg.stable_reset_ms and self.attempt > 0) {
             self.attempt = 0;
             self.last_delay_ms = 0;
-            self.total_resets += 1;
+            self.total_resets +|= 1;
             return true;
         }
         return false;
