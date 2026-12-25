@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
     });
     bridge_module.addImport("fw_if", fw_if_mod);
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });

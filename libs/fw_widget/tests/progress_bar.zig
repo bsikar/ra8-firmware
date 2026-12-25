@@ -4,7 +4,7 @@
 //! Tests for the progress-bar membrane: the descriptor layout, the bind
 //! guards, and the two-fill paint for the degenerate, partial and full cases.
 //! The fill-fraction maths itself is the shared helper's and is covered in
-//! `internal_test.zig`; what is asserted here is which fills the bar issues
+//! `internal.zig`; what is asserted here is which fills the bar issues
 //! and with what geometry.
 
 const std = @import("std");

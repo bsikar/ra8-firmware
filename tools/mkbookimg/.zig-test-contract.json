@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "tests/mkbookimg_test.zig",
+    "tests/mkbookimg.zig",
     "src/mkbookimg.zig"
   ],
   "covered_sources": [
-    "tests/mkbookimg_test.zig",
+    "tests/mkbookimg.zig",
     "src/mkbookimg.zig"
   ],
   "minimum_tests": 6

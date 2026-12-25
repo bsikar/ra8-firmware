@@ -68,12 +68,12 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 - **Paths:** `libs/ra8_usb_core/`, `libs/ra8_usb_pal/`
 - **Standards:** USB 2.0 Specification (Chapter 9), USB CDC-ACM 1.2, USB MSC BOT/SCSI, USB DFU 1.1, USB HID 1.11, USB Audio Class 2.0 (Audio20), USB/IP v1.1.1.
 - **Hardening deliverables:**
-  - USB-IF Chapter 9 state-machine conformance: `DeviceQualifierDesc`, alt-setting endpoint reconfiguration, EP0/endpoint HALT STALL recovery, suspend/remote-wakeup signaling (`libs/ra8_usb_core/tests/ch9_conformance_test.zig`, `RA8FW-1737`).
-  - Composite device descriptor builder & collision validator with CDC-ACM + MSC-BOT + DFU 1.1 concurrent routing (`src/device/composite.zig`, `libs/ra8_usb_core/tests/composite_cdc_msc_dfu_test.zig`, `RA8FW-1738`).
-  - UAC 2.0 isochronous audio streaming with `ClockSourceDesc`, Feature Unit controls, and FS 10.14 / HS 16.16 async feedback (`src/device/uac2_audio.zig`, `libs/ra8_usb_core/tests/device_uac2_test.zig`, `RA8FW-1739`).
-  - HID device & host support for Keyboard, Media/Consumer-Control (`0x0C`), and Vendor HID (`0xFF00`) (`libs/ra8_usb_core/tests/hid_classes_test.zig`, `RA8FW-1740`).
-  - 2-tier cascaded Host Hub driver with suspend/resume, over-current fault recovery, and 200-cycle hot-plug/unplug stress covering >127 address wraparound (`libs/ra8_usb_core/tests/host_hub_stress_test.zig`, `RA8FW-1741`).
-  - Virtual-bus bulk/isoc throughput & USB/IP v1.1.1 EIL suite (`src/sim/usbip.zig`, `libs/ra8_usb_core/tests/eil_throughput_test.zig`, `RA8FW-1742`; live external `vhci_hcd` TCP attach depends on external emulator/host kernel).
+  - USB-IF Chapter 9 state-machine conformance: `DeviceQualifierDesc`, alt-setting endpoint reconfiguration, EP0/endpoint HALT STALL recovery, suspend/remote-wakeup signaling (`libs/ra8_usb_core/tests/ch9_conformance.zig`, `RA8FW-1737`).
+  - Composite device descriptor builder & collision validator with CDC-ACM + MSC-BOT + DFU 1.1 concurrent routing (`src/device/composite.zig`, `libs/ra8_usb_core/tests/composite_cdc_msc_dfu.zig`, `RA8FW-1738`).
+  - UAC 2.0 isochronous audio streaming with `ClockSourceDesc`, Feature Unit controls, and FS 10.14 / HS 16.16 async feedback (`src/device/uac2_audio.zig`, `libs/ra8_usb_core/tests/device_uac2.zig`, `RA8FW-1739`).
+  - HID device & host support for Keyboard, Media/Consumer-Control (`0x0C`), and Vendor HID (`0xFF00`) (`libs/ra8_usb_core/tests/hid_classes.zig`, `RA8FW-1740`).
+  - 2-tier cascaded Host Hub driver with suspend/resume, over-current fault recovery, and 200-cycle hot-plug/unplug stress covering >127 address wraparound (`libs/ra8_usb_core/tests/host_hub_stress.zig`, `RA8FW-1741`).
+  - Virtual-bus bulk/isoc throughput & USB/IP v1.1.1 EIL suite (`src/sim/usbip.zig`, `libs/ra8_usb_core/tests/eil_throughput.zig`, `RA8FW-1742`; live external `vhci_hcd` TCP attach depends on external emulator/host kernel).
 
 ### 2.5 BLE Host Stack (`RA8FW-1743..1749`)
 
@@ -93,13 +93,13 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 - **Hardening deliverables:**
   - **Priority Inheritance & Deadlock/Starvation (`RA8FW-1751`):**
     - Fixed transitive PI unwind across `blocked_on_mutex` chains on waiter timeout, thread termination, and dynamic `setPriority`, and added N-thread mutex wait-graph cycle detection (`wouldDeadlockMutex`) in `libs/fw_rtos/src/scheduler.zig`.
-    - Verified in `libs/fw_rtos/tests/pi_deadlock_stress_test.zig`: 6-level transitive PI chain boost & timeout unwind, waiter-termination unwind, 2-node AB-BA & 3-node deadlock cycle rejection, recursive mutex PI, equal-priority round-robin starvation freedom across 2,000 ticks, and a 10,000-op deterministic PRNG soak asserting global PI and acyclic-wait-graph invariants.
+    - Verified in `libs/fw_rtos/tests/pi_deadlock_stress.zig`: 6-level transitive PI chain boost & timeout unwind, waiter-termination unwind, 2-node AB-BA & 3-node deadlock cycle rejection, recursive mutex PI, equal-priority round-robin starvation freedom across 2,000 ticks, and a 10,000-op deterministic PRNG soak asserting global PI and acyclic-wait-graph invariants.
   - **MPU User-Module Fault Containment (`RA8FW-1752`):**
     - Added freestanding PMSAv8 `RBAR`/`RLAR` access evaluator, `PSPLIM` stack-overflow checker, and module quarantine controller in `libs/fw_rtos/src/fault_contain.zig`.
-    - Verified in `libs/fw_rtos/tests/mpu_fault_torture_test.zig`: stack overflow/underflow quarantine with sibling & kernel survival, illegal SCB/MPU/Secure/shared-SRAM/ungranted-MMIO/peer-module/W^X/XN trapping, deadlock-free mutex auto-release on module crash, and a 10,000-iteration deterministic SVC syscall fuzzer.
+    - Verified in `libs/fw_rtos/tests/mpu_fault_torture.zig`: stack overflow/underflow quarantine with sibling & kernel survival, illegal SCB/MPU/Secure/shared-SRAM/ungranted-MMIO/peer-module/W^X/XN trapping, deadlock-free mutex auto-release on module crash, and a 10,000-iteration deterministic SVC syscall fuzzer.
   - **Dual-Core CPU0 (M85) <-> CPU1 (M33) Lock-Free IPC (`RA8FW-1753`):**
     - Added cache-line-aligned (`align(32)`), freestanding, acquire/release + `dmb ish` `SpscRing`, `IpcFrame` (CRC-32), and bidirectional `DualCoreChannel` with coalesced doorbells in `libs/fw_rtos/src/ipc_ring.zig`.
-    - Verified in `libs/fw_rtos/tests/ipc_ring_soak_test.zig`: 32-bit index wraparound (`0xFFFF_FFFF -> 0`), multi-threaded 100,000-frame full-duplex CPU0<->CPU1 linearizability stress, and a 20,000-step interrupt-storm soak with nested ISRs, spurious doorbells, ring saturation backpressure, and `fw_rtos` scheduler wakeups.
+    - Verified in `libs/fw_rtos/tests/ipc_ring_soak.zig`: 32-bit index wraparound (`0xFFFF_FFFF -> 0`), multi-threaded 100,000-frame full-duplex CPU0<->CPU1 linearizability stress, and a 20,000-step interrupt-storm soak with nested ISRs, spurious doorbells, ring saturation backpressure, and `fw_rtos` scheduler wakeups.
   - **IRQ Latency & Context-Switch Characterization (`RA8FW-1756`):**
     - Added freestanding DWT `CYCCNT` (`0xE000_1004`) + host-clock characterization harness in `libs/fw_rtos/src/perf_harness.zig`.
     - Characterizes 7 paths (context switch, PMSAv8 MPU table compile, uncontended mutex, PI boost+unwind, ISR semaphore wakeup, SysTick O(1) wheel, SPSC IPC round-trip) with min/p50/p95/p99/max/mean + 8-bucket power-of-2 histograms matching `ra8-emulator` NVIC buckets.
@@ -111,23 +111,23 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 - **Paths:** `libs/ra8_wear_level/`
 - **Hardening deliverables:**
   - **10,000+ Deterministic Power-Cut Fault Injector (`RA8FW-1754`):**
-    - `libs/ra8_wear_level/tests/power_cut_10k_test.zig` sweeps **10,900+ distinct flash write/erase cut points** (6,200+ NOR + 4,200+ NAND + 500+ crash-consistent superblock/COW FS transactions over `BlockBackend`) across `.cut_before`, `.torn_prefix` (varying byte fractions), and `.torn_erase` modes, verifying atomic pre/post state, zero sector resurrection, zero NAND out-of-order writes, zero factory-bad erases, and forward writability after cold remount.
+    - `libs/ra8_wear_level/tests/power_cut_10k.zig` sweeps **10,900+ distinct flash write/erase cut points** (6,200+ NOR + 4,200+ NAND + 500+ crash-consistent superblock/COW FS transactions over `BlockBackend`) across `.cut_before`, `.torn_prefix` (varying byte fractions), and `.torn_erase` modes, verifying atomic pre/post state, zero sector resurrection, zero NAND out-of-order writes, zero factory-bad erases, and forward writability after cold remount.
   - **Wear-Leveling Uniformity, BBT Retirement & ENOSPC Recovery (`RA8FW-1755`):**
-    - `libs/ra8_wear_level/tests/wear_bbt_enospc_test.zig` verifies hot/cold asymmetric wear balancing (`CV < 0.15` NOR across 1,500 hot overwrites; `CV < 0.20` NAND across 600 rewrites), progressive factory + runtime bad-block retirement with persistent BBT across cold reboots, and 100%-full `Error.NoFreeSpace` / `Error.OutOfRange` handling with full capacity recovery after sector release + remount.
+    - `libs/ra8_wear_level/tests/wear_bbt_enospc.zig` verifies hot/cold asymmetric wear balancing (`CV < 0.15` NOR across 1,500 hot overwrites; `CV < 0.20` NAND across 600 rewrites), progressive factory + runtime bad-block retirement with persistent BBT across cold reboots, and 100%-full `Error.NoFreeSpace` / `Error.OutOfRange` handling with full capacity recovery after sector release + remount.
 
 ### 2.8 Adversarial Media & Book Resilience (`RA8FW-1757`)
 
 - **Paths:** `libs/fw_imgdec/`, `apps/shared_libs/fw_webp/`, `apps/shared_libs/fw_reflow/`
 - **Hardening deliverables:**
-  - **`fw_imgdec` (`libs/fw_imgdec/tests/codec/adversarial_oom_test.zig`):**
+  - **`fw_imgdec` (`libs/fw_imgdec/tests/codec/adversarial_oom.zig`):**
     - Spec-valid RFC 1950/1951 DEFLATE zip bomb (>150x expansion from <1 KiB input) tested directly and embedded in PNG `IDAT`, verifying bounded memory and `DestinationTooSmall` rejection.
     - Huge-header dimension bombs across PNG (`0x7FFF_FFFF^2`), JPEG (`65535^2`), BMP (`0x7FFF_0000 x -0x7FFF_0000` + offset overflow), and GIF (`65535^2` + bad LZW code size).
     - Exhaustive tight-scratch OOM sweep (`0..32 KiB`) over PNG & Baseline/Progressive JPEG verifying `error.OutOfScratch`, strict `scratch.offset == 0` rewind, and clean subsequent full decode.
-  - **`fw_webp` (`apps/shared_libs/fw_webp/tests/adversarial_oom_test.zig`):**
+  - **`fw_webp` (`apps/shared_libs/fw_webp/tests/adversarial_oom.zig`):**
     - Huge `VP8X` (`16,777,216^2`), `VP8L` (`16,384^2`), `VP8` (`16,383^2`), and `RIFF` `0xFFFF_FFFF` length-overflow bombs.
     - VP8L recursive transform flood & corrupt lossless `ALPH` payload rejection.
     - Tight-scratch OOM sweep (`0..8 KiB`) across all golden fixtures verifying zero scratch leaks and clean subsequent decode.
-  - **`fw_reflow` (`apps/shared_libs/fw_reflow/tests/reflow_adversarial_oom_test.zig`):**
+  - **`fw_reflow` (`apps/shared_libs/fw_reflow/tests/reflow_adversarial_oom.zig`):**
     - Deeply nested XHTML (500 and 2,000 nested `<div>` levels) with zero stack overflow and clean reset recovery.
     - XML Billion-Laughs `<!ENTITY>` expansion & malformed numeric entity floods (`&#x10FFFF;`, `&#999999999999999999;`, 64 KiB entity stream).
     - Static pool saturation (256 KiB unbroken text payload, 10,000 `<a>` link flood) with exact bounds preservation and clean recovery.

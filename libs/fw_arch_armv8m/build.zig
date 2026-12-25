@@ -107,7 +107,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_scb })).step);
 
     const fault_tests = b.createModule(.{
-        .root_source_file = b.path("tests/fault_test.zig"),
+        .root_source_file = b.path("tests/fault.zig"),
         .target = target,
         .optimize = optimize,
     });

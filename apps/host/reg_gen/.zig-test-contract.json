@@ -6,9 +6,8 @@
     "src/generator.zig",
     "src/main.zig",
     "tests/c23_cc.zig",
-    "tests/c23_cc_test.zig",
-    "tests/generator_test.zig",
-    "tests/main_test.zig",
+    "tests/generator.zig",
+    "tests/main.zig",
     "tests/root.zig"
   ],
   "minimum_tests": 32

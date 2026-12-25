@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Coverage supplement for ra8_i3c -- drives branches not yet exercised by
-//! ra8_i3c_test.zig.
+//! ra8_i3c.zig.
 
 const std = @import("std");
 const c = @import("hal_part1_api");

@@ -80,13 +80,13 @@ fn addUnitTests(
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
 
     const roots = [_][]const u8{
-        "tests/checksum_arp_ip_test.zig",
-        "tests/icmp_udp_test.zig",
-        "tests/dhcp_dns_test.zig",
-        "tests/virtual_net_test.zig",
-        "tests/tcp_torture_test.zig",
-        "tests/resilience_stress_test.zig",
-        "tests/fuzz_test.zig",
+        "tests/checksum_arp_ip.zig",
+        "tests/icmp_udp.zig",
+        "tests/dhcp_dns.zig",
+        "tests/virtual_net.zig",
+        "tests/tcp_torture.zig",
+        "tests/resilience_stress.zig",
+        "tests/fuzz.zig",
     };
     for (roots) |root| {
         const test_module = b.createModule(.{
@@ -115,7 +115,7 @@ fn addUnitTests(
     net_rt_mod.addImport("net_types", nt_mod);
 
     const net_sock_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/host/net_sock_test.zig"),
+        .root_source_file = b.path("tests/host/net_sock.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -147,7 +147,7 @@ fn addNetifHostTest(
     glue_np_mod.addImport("ra8_net_pal", deps.ra8_net_pal);
     glue_np_mod.addImport("net_types", deps.nt);
 
-    const test_mod = b.createModule(.{ .root_source_file = b.path("tests/host/nx_ether_driver_netif_test.zig"), .target = target, .optimize = optimize });
+    const test_mod = b.createModule(.{ .root_source_file = b.path("tests/host/nx_ether_driver_netif.zig"), .target = target, .optimize = optimize });
     test_mod.addImport("fw_core", deps.fw_core);
     test_mod.addImport("ra8_io", deps.ra8_io);
     test_mod.addImport("ra8_net_pal", deps.ra8_net_pal);
@@ -236,7 +236,7 @@ pub fn build(b: *std.Build) void {
         const ip_mod = b.createModule(.{ .root_source_file = b.path("src/net_ip.zig"), .target = target, .optimize = optimize });
         ip_mod.addImport("ra8_tcpip", module);
         ip_mod.addImport("net_types", host_deps.nt);
-        const drv_test_mod = b.createModule(.{ .root_source_file = b.path("tests/host/ra8_eth_driver_test.zig"), .target = target, .optimize = optimize });
+        const drv_test_mod = b.createModule(.{ .root_source_file = b.path("tests/host/ra8_eth_driver.zig"), .target = target, .optimize = optimize });
         drv_test_mod.addImport("fw_core", host_deps.fw_core);
         drv_test_mod.addImport("ra8_hal", host_deps.ra8_hal);
         drv_test_mod.addImport("net_types", host_deps.nt);

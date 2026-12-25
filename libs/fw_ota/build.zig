@@ -91,7 +91,7 @@ pub fn build(b: *std.Build) void {
     orchestration_module.addImport("bundle", update_bundle);
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
+        .root_source_file = b.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -99,7 +99,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -107,7 +107,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const orchestration_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/orchestration_test.zig"),
+        .root_source_file = b.path("tests/orchestration.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -128,7 +128,7 @@ pub fn build(b: *std.Build) void {
 
     if (target.result.os.tag != .freestanding) {
         const ota_abi_mod = b.createModule(.{
-            .root_source_file = b.path("tests/ota_bundle_abi_test.zig"),
+            .root_source_file = b.path("tests/ota_bundle_abi.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,

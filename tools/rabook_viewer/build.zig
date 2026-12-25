@@ -146,11 +146,11 @@ fn addViewerTests(
 ) [5]*std.Build.Step.Compile {
     const Unit = struct { name: []const u8, root_source_file: []const u8, sanitize_c: bool = true, is_exe: bool = false, with_posix: bool = false, with_host_fd: bool = false };
     const units = [_]Unit{
-        .{ .name = "test_viewer_workspace", .root_source_file = "tests/viewer_workspace_test.zig", .is_exe = true, .with_host_fd = true },
-        .{ .name = "test_viewer_comic_workspace", .root_source_file = "tests/viewer_comic_workspace_test.zig", .is_exe = true, .with_host_fd = true },
-        .{ .name = "test_viewer_output", .root_source_file = "tests/viewer_output_test.zig", .with_posix = true },
-        .{ .name = "test_viewer_reflow_workspace", .root_source_file = "tests/viewer_reflow_workspace_test.zig", .sanitize_c = false, .with_host_fd = true },
-        .{ .name = "test_viewer_portable_arena", .root_source_file = "tests/viewer_portable_arena_test.zig", .sanitize_c = false },
+        .{ .name = "test_viewer_workspace", .root_source_file = "tests/viewer_workspace.zig", .is_exe = true, .with_host_fd = true },
+        .{ .name = "test_viewer_comic_workspace", .root_source_file = "tests/viewer_comic_workspace.zig", .is_exe = true, .with_host_fd = true },
+        .{ .name = "test_viewer_output", .root_source_file = "tests/viewer_output.zig", .with_posix = true },
+        .{ .name = "test_viewer_reflow_workspace", .root_source_file = "tests/viewer_reflow_workspace.zig", .sanitize_c = false, .with_host_fd = true },
+        .{ .name = "test_viewer_portable_arena", .root_source_file = "tests/viewer_portable_arena.zig", .sanitize_c = false },
     };
 
     const test_step = b.step("test", "Build and run rabook_viewer unit tests");
@@ -171,7 +171,7 @@ fn addViewerTests(
     const test_options = b.addOptions();
     test_options.addOptionPath("tool_exe", exe.getEmittedBin());
     test_options.addOptionPath("sample_cbz", b.path("fixtures/sample.cbz"));
-    const ztest_mod = b.createModule(.{ .root_source_file = b.path("tests/rabook_viewer_test.zig"), .target = target, .optimize = optimize });
+    const ztest_mod = b.createModule(.{ .root_source_file = b.path("tests/rabook_viewer.zig"), .target = target, .optimize = optimize });
     ztest_mod.addOptions("tool_options", test_options);
     const ztest = b.addTest(.{ .root_module = ztest_mod });
     const run_ztest = b.addRunArtifact(ztest);

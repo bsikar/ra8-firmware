@@ -1,13 +1,13 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "src/fw_power_profile.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/fw_power_profile.zig",
-    "tests/abi_test.zig"
+    "tests/abi.zig"
   ],
   "minimum_tests": 10
 }

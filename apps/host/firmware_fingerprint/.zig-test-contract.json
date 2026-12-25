@@ -1,12 +1,12 @@
 {
   "test_roots": [
-    "tests/fingerprint_test.zig",
+    "tests/fingerprint.zig",
     "src/lib.zig"
   ],
   "covered_sources": [
     "src/lib.zig",
     "src/main.zig",
-    "tests/fingerprint_test.zig"
+    "tests/fingerprint.zig"
   ],
   "standalone_source_args": {
     "src/main.zig": [
@@ -16,10 +16,10 @@
       "-Mroot=src/main.zig",
       "-Mfirmware_fingerprint=src/lib.zig"
     ],
-    "tests/fingerprint_test.zig": [
+    "tests/fingerprint.zig": [
       "--dep",
       "firmware_fingerprint",
-      "-Mroot=tests/fingerprint_test.zig",
+      "-Mroot=tests/fingerprint.zig",
       "-Mfirmware_fingerprint=src/lib.zig"
     ]
   },

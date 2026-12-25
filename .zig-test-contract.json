@@ -1,13 +1,13 @@
 {
   "test_roots": [
-    "tests/zig_build_graph/build_graph_test.zig",
-    "tests/zig_build_graph/fwapp_setup_test.zig",
-    "tests/zig_build_graph/target_model_parity_test.zig"
+    "tests/zig_build_graph/build_graph.zig",
+    "tests/zig_build_graph/fwapp_setup.zig",
+    "tests/zig_build_graph/target_model_parity.zig"
   ],
   "covered_sources": [
-    "tests/zig_build_graph/build_graph_test.zig",
-    "tests/zig_build_graph/fwapp_setup_test.zig",
-    "tests/zig_build_graph/target_model_parity_test.zig"
+    "tests/zig_build_graph/build_graph.zig",
+    "tests/zig_build_graph/fwapp_setup.zig",
+    "tests/zig_build_graph/target_model_parity.zig"
   ],
   "minimum_tests": 15
 }

@@ -19,7 +19,7 @@ fit-page an edge tap is a no-op until a centre tap returns to 1:1.
 
 The render is software gfx plus integer tile decode, so it is deterministic: the
 boot banner is identical on the host twin
-(`tests/host/tests/app_ereader_manga_test.zig`), in
+(`tests/host/tests/app_ereader_manga.zig`), in
 the emulator and on silicon, and the headless gate asserts a fixed render.
 
 ## Fixture provenance

@@ -52,7 +52,7 @@ pub fn add(
     }
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tools/ra8_gen/tests/core_gen_test.zig"),
+        .root_source_file = b.path("tools/ra8_gen/tests/core_gen.zig"),
         .target = target,
         .optimize = optimize,
     });

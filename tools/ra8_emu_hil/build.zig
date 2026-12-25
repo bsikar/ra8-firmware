@@ -39,7 +39,7 @@ pub fn build(b: *std.Build) void {
     test_options.addOptionPath("tool_exe", exe.getEmittedBin());
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/emu_hil_test.zig"),
+        .root_source_file = b.path("tests/emu_hil.zig"),
         .target = target,
         .optimize = optimize,
     });

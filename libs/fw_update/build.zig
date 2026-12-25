@@ -90,7 +90,7 @@ pub fn build(b: *std.Build) void {
     root_mod.addImport("reconcile_api", reconcile_abi_mod);
 
     const pipeline_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/pipeline_test.zig"),
+        .root_source_file = b.path("tests/pipeline.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -101,7 +101,7 @@ pub fn build(b: *std.Build) void {
     const bundle_tests = b.addTest(.{ .root_module = bundle_mod });
 
     const reconcile_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/reconcile_test.zig"),
+        .root_source_file = b.path("tests/reconcile.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -120,7 +120,7 @@ pub fn build(b: *std.Build) void {
 
     if (target.result.os.tag != .freestanding) {
         const upd_abi_mod = b.createModule(.{
-            .root_source_file = b.path("tests/update_abi_test.zig"),
+            .root_source_file = b.path("tests/update_abi.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,

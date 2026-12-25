@@ -96,15 +96,15 @@ pub fn build(b: *std.Build) void {
     }
 
     const pure_book_tests = [_]struct { root: []const u8, needs_mem: bool, needs_deflate: bool, needs_core_lib: bool }{
-        .{ .root = "tests/book_c_test.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
-        .{ .root = "tests/book_cov_test.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
-        .{ .root = "tests/book_xhtml_c_test.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
-        .{ .root = "tests/book_stream_mcdc_test.zig", .needs_mem = false, .needs_deflate = true, .needs_core_lib = false },
-        .{ .root = "tests/book_stream_c_test.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
-        .{ .root = "tests/book_chunked_c_test.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
-        .{ .root = "tests/book_paged_c_test.zig", .needs_mem = true, .needs_deflate = false, .needs_core_lib = false },
-        .{ .root = "tests/book_image_rect_test.zig", .needs_mem = true, .needs_deflate = false, .needs_core_lib = false },
-        .{ .root = "tests/book_paged_edge_test.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
+        .{ .root = "tests/book_c.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_cov.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_xhtml_c.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_stream_mcdc.zig", .needs_mem = false, .needs_deflate = true, .needs_core_lib = false },
+        .{ .root = "tests/book_stream_c.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
+        .{ .root = "tests/book_chunked_c.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
+        .{ .root = "tests/book_paged_c.zig", .needs_mem = true, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_image_rect.zig", .needs_mem = true, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_paged_edge.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
     };
     const core_lib = if (target.result.os.tag != .freestanding) core_dep.artifact("fw_core_zig") else null;
     for (pure_book_tests) |pt| {

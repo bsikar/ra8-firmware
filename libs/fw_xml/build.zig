@@ -73,7 +73,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(xml_inline_tests).step);
 
     const xml_compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/xml_c_test.zig"),
+        .root_source_file = b.path("tests/xml_c.zig"),
         .target = target,
         .optimize = optimize,
     });

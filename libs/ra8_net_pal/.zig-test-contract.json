@@ -1,14 +1,14 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "src/ra8_net_pal.zig",
     "src/net_pal.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/net_pal.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "tests/abi_fixture.zig",
     "src/ra8_net_pal.zig"
   ],

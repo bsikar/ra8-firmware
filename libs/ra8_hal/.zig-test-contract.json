@@ -220,10 +220,10 @@
     "src/internal/usb_irq.zig",
     "src/internal/usb_phy.zig",
     "src/internal/usb_xfer.zig",
-    "tests/audio_source_pdm_test.zig",
+    "tests/audio_source_pdm.zig",
     "src/internal/audio_source_pdm.zig",
-    "tests/camera_source_ceu_test.zig",
-    "tests/camera_ov5640_open_test.zig"
+    "tests/camera_source_ceu.zig",
+    "tests/camera_ov5640_open.zig"
   ],
   "covered_sources": [
     "src/hal_common.zig",
@@ -608,9 +608,9 @@
     "src/internal/camera_source_ceu.zig",
     "src/camera_source_ceu.zig",
     "src/camera_ov5640_open.zig",
-    "tests/audio_source_pdm_test.zig",
-    "tests/camera_source_ceu_test.zig",
-    "tests/camera_ov5640_open_test.zig"
+    "tests/audio_source_pdm.zig",
+    "tests/camera_source_ceu.zig",
+    "tests/camera_ov5640_open.zig"
   ],
   "standalone_source_args": {
     "src/mstp.zig": [

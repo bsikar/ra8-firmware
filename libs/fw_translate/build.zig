@@ -287,7 +287,7 @@ pub fn build(b: *std.Build) void {
 
     // Keep the cross-target pure-Zig ABI layout smoke compile on default_step.
     const smoke_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_translate_smoke_test.zig"),
+        .root_source_file = b.path("tests/fw_translate_smoke.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -301,7 +301,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_translate unit and ABI tests");
     if (target.result.os.tag != .freestanding) {
         const smoke_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/fw_translate_smoke_test.zig"),
+            .root_source_file = b.path("tests/fw_translate_smoke.zig"),
             .target = target,
             .optimize = optimize,
         });
@@ -324,7 +324,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_sidecar.step);
 
     const abi_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -337,7 +337,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_abi.step);
 
     const lang_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/lang_test.zig"),
+        .root_source_file = b.path("tests/lang.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -367,7 +367,7 @@ pub fn build(b: *std.Build) void {
     const panel_paint_mod = widget_dep.module("panel_paint");
     const widget_paint_mod = widget_dep.module("widget_paint_abi");
     const overlay_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/overlay_test.zig"),
+        .root_source_file = b.path("tests/overlay.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -382,7 +382,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_overlay.step);
 
     const ctc_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/ctc_decode_test.zig"),
+        .root_source_file = b.path("tests/ctc_decode.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -395,7 +395,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_ctc.step);
 
     const det_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/detector_post_test.zig"),
+        .root_source_file = b.path("tests/detector_post.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -408,7 +408,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_det.step);
 
     const job_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/chapter_job_test.zig"),
+        .root_source_file = b.path("tests/chapter_job.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -427,7 +427,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_job.step);
 
     const marian_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/marian_test.zig"),
+        .root_source_file = b.path("tests/marian.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -441,7 +441,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_marian.step);
 
     const marian_batch_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/marian_batch_test.zig"),
+        .root_source_file = b.path("tests/marian_batch.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -454,7 +454,7 @@ pub fn build(b: *std.Build) void {
     ra8_build.configureHostTestRun(b, test_step, marian_batch_tests, run_marian_batch);
     test_step.dependOn(&run_marian_batch.step);
     const marian_abi_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/marian_abi_test.zig"),
+        .root_source_file = b.path("tests/marian_abi.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -5,7 +5,7 @@
 //! half is built on: the reflected CRC-32, the sector read / write / release
 //! helpers over the fake fake.medium, the in-memory index, the superblock record
 //! and the directory checkpoint. The mount and recovery path itself is in
-//! `mount_test.zig`; both drive the fake fake.medium in `cache_fake.zig`.
+//! `mount.zig`; both drive the fake fake.medium in `cache_fake.zig`.
 
 const std = @import("std");
 const mount = @import("mount");

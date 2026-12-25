@@ -1,9 +1,9 @@
 {
   "test_roots": [
     "src/root.zig",
-    "tests/fw_xz_test.zig",
-    "tests/fw_xz_edge_test.zig",
-    "tests/fw_xz_fuzz_test.zig"
+    "tests/fw_xz.zig",
+    "tests/fw_xz_edge.zig",
+    "tests/fw_xz_fuzz.zig"
   ],
   "covered_sources": [
     "src/bcj.zig",
@@ -14,9 +14,9 @@
     "src/root.zig",
     "src/stream.zig",
     "src/vli.zig",
-    "tests/fw_xz_test.zig",
-    "tests/fw_xz_edge_test.zig",
-    "tests/fw_xz_fuzz_test.zig"
+    "tests/fw_xz.zig",
+    "tests/fw_xz_edge.zig",
+    "tests/fw_xz_fuzz.zig"
   ],
   "minimum_tests": 39
 }

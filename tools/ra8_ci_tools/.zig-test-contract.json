@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/ci_tools_test.zig"
+    "tests/ci_tools.zig"
   ],
   "covered_sources": [
     "src/fs_util.zig",
@@ -13,7 +13,7 @@
     "src/affected.zig",
     "src/root.zig",
     "src/main.zig",
-    "tests/ci_tools_test.zig"
+    "tests/ci_tools.zig"
   ],
   "minimum_tests": 5
 }

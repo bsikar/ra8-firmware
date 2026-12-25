@@ -134,14 +134,14 @@ pub fn build(b: *std.Build) void {
     const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
     freestanding_step.dependOn(&arm_lib.step);
     const codec_test_roots = [_][]const u8{
-        "tests/codec/inflate_test.zig",
-        "tests/codec/bmp_test.zig",
-        "tests/codec/png_test.zig",
-        "tests/codec/jpeg_test.zig",
-        "tests/codec/fuzz_test.zig",
-        "tests/codec/abi_test.zig",
-        "tests/codec/gif_test.zig",
-        "tests/codec/adversarial_oom_test.zig",
+        "tests/codec/inflate.zig",
+        "tests/codec/bmp.zig",
+        "tests/codec/png.zig",
+        "tests/codec/jpeg.zig",
+        "tests/codec/fuzz.zig",
+        "tests/codec/abi.zig",
+        "tests/codec/gif.zig",
+        "tests/codec/adversarial_oom.zig",
     };
     const scratch_tests = b.addTest(.{
         .root_module = b.createModule(.{

@@ -13,127 +13,127 @@ const SuiteSpec = hal_tests.SuiteSpec;
 const specs = [_]SuiteSpec{
     .{
         .name = "test_ra8_reset",
-        .root_source = "hal/tests/ra8_reset_test.zig",
+        .root_source = "hal/tests/ra8_reset.zig",
     },
     .{
         .name = "test_ra8_rtc",
-        .root_source = "hal/tests/ra8_rtc_test.zig",
+        .root_source = "hal/tests/ra8_rtc.zig",
     },
     .{
         .name = "test_ra8_sau",
-        .root_source = "hal/tests/ra8_sau_test.zig",
+        .root_source = "hal/tests/ra8_sau.zig",
     },
     .{
         .name = "test_ra8_sbrk_trap_cov",
-        .root_source = "hal/tests/ra8_sbrk_trap_cov_test.zig",
+        .root_source = "hal/tests/ra8_sbrk_trap_cov.zig",
     },
     .{
         .name = "test_ra8_scb",
-        .root_source = "hal/tests/ra8_scb_test.zig",
+        .root_source = "hal/tests/ra8_scb.zig",
     },
     .{
         .name = "test_ra8_sci",
-        .root_source = "hal/tests/ra8_sci_test.zig",
+        .root_source = "hal/tests/ra8_sci.zig",
     },
     .{
         .name = "test_ra8_sci_dma_async",
-        .root_source = "hal/tests/ra8_sci_dma_async_test.zig",
+        .root_source = "hal/tests/ra8_sci_dma_async.zig",
     },
     .{
         .name = "test_ra8_sci_lin",
-        .root_source = "hal/tests/ra8_sci_lin_test.zig",
+        .root_source = "hal/tests/ra8_sci_lin.zig",
     },
     .{
         .name = "test_ra8_sci_race",
-        .root_source = "hal/tests/ra8_sci_race_test.zig",
+        .root_source = "hal/tests/ra8_sci_race.zig",
     },
     .{
         .name = "test_ra8_sci_spi",
-        .root_source = "hal/tests/ra8_sci_spi_test.zig",
+        .root_source = "hal/tests/ra8_sci_spi.zig",
     },
     .{
         .name = "test_ra8_sdhi",
-        .root_source = "hal/tests/ra8_sdhi_test.zig",
+        .root_source = "hal/tests/ra8_sdhi.zig",
     },
     .{
         .name = "test_ra8_sdhi_width",
-        .root_source = "hal/tests/ra8_sdhi_width_test.zig",
+        .root_source = "hal/tests/ra8_sdhi_width.zig",
     },
     .{
         .name = "test_ra8_spi",
-        .root_source = "hal/tests/ra8_spi_test.zig",
+        .root_source = "hal/tests/ra8_spi.zig",
     },
     .{
         .name = "test_ra8_spi_b",
-        .root_source = "hal/tests/ra8_spi_b_test.zig",
+        .root_source = "hal/tests/ra8_spi_b.zig",
     },
     .{
         .name = "test_ra8_spi_b_target",
-        .root_source = "hal/tests/ra8_spi_b_target_test.zig",
+        .root_source = "hal/tests/ra8_spi_b_target.zig",
     },
     .{
         .name = "test_ra8_spi_b_target_cov",
-        .root_source = "hal/tests/ra8_spi_b_target_cov_test.zig",
+        .root_source = "hal/tests/ra8_spi_b_target_cov.zig",
     },
     .{
         .name = "test_ra8_systick",
-        .root_source = "hal/tests/ra8_systick_test.zig",
+        .root_source = "hal/tests/ra8_systick.zig",
     },
     .{
         .name = "test_ra8_time",
-        .root_source = "hal/tests/ra8_time_test.zig",
+        .root_source = "hal/tests/ra8_time.zig",
     },
     .{
         .name = "test_ra8_timer",
-        .root_source = "hal/tests/ra8_timer_test.zig",
+        .root_source = "hal/tests/ra8_timer.zig",
     },
     .{
         .name = "test_ra8_tz_partition",
-        .root_source = "hal/tests/ra8_tz_partition_test.zig",
+        .root_source = "hal/tests/ra8_tz_partition.zig",
     },
     .{
         .name = "test_ra8_tz_psar",
-        .root_source = "hal/tests/ra8_tz_psar_test.zig",
+        .root_source = "hal/tests/ra8_tz_psar.zig",
     },
     .{
         .name = "test_ra8_usb_hcdc",
-        .root_source = "hal/tests/ra8_usb_hcdc_test.zig",
+        .root_source = "hal/tests/ra8_usb_hcdc.zig",
     },
     .{
         .name = "test_ra8_usb_hcdc_ecm",
-        .root_source = "hal/tests/ra8_usb_hcdc_ecm_test.zig",
+        .root_source = "hal/tests/ra8_usb_hcdc_ecm.zig",
     },
     .{
         .name = "test_ra8_wdt",
-        .root_source = "hal/tests/ra8_wdt_test.zig",
+        .root_source = "hal/tests/ra8_wdt.zig",
     },
     .{
         .name = "test_ra8_wdt_extended",
-        .root_source = "hal/tests/ra8_wdt_extended_test.zig",
+        .root_source = "hal/tests/ra8_wdt_extended.zig",
     },
     .{
         .name = "test_ra8_wdt_ofs",
-        .root_source = "hal/tests/ra8_wdt_ofs_test.zig",
+        .root_source = "hal/tests/ra8_wdt_ofs.zig",
     },
     .{
         .name = "test_ra8_wdt_regs_cov",
-        .root_source = "hal/tests/ra8_wdt_regs_cov_test.zig",
+        .root_source = "hal/tests/ra8_wdt_regs_cov.zig",
     },
     .{
         .name = "test_ra8_xspi",
-        .root_source = "hal/tests/ra8_xspi_test.zig",
+        .root_source = "hal/tests/ra8_xspi.zig",
     },
     .{
         .name = "test_ra8_xspi_cov",
-        .root_source = "hal/tests/ra8_xspi_cov_test.zig",
+        .root_source = "hal/tests/ra8_xspi_cov.zig",
     },
     .{
         .name = "test_ra8_xspi_ctrl",
-        .root_source = "hal/tests/ra8_xspi_ctrl_test.zig",
+        .root_source = "hal/tests/ra8_xspi_ctrl.zig",
     },
     .{
         .name = "test_ra8_xspi_program",
-        .root_source = "hal/tests/ra8_xspi_program_test.zig",
+        .root_source = "hal/tests/ra8_xspi_program.zig",
     },
 };
 
@@ -170,21 +170,21 @@ pub fn wireHalSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    count += wireStandaloneHalTest(b, ctx, "test_ra8_fpu_probe", "hal/tests/ra8_fpu_probe_test.zig", "ra8_fpu_probe", fpu_probe_mod);
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_fpu_probe", "hal/tests/ra8_fpu_probe.zig", "ra8_fpu_probe", fpu_probe_mod);
 
     const ethosu_mod = b.createModule(.{
         .root_source_file = repo.path(b, "../libs/ra8_hal/src/ethosu.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    count += wireStandaloneHalTest(b, ctx, "test_ra8_ethosu", "hal/tests/ra8_ethosu_test.zig", "ra8_ethosu", ethosu_mod);
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_ethosu", "hal/tests/ra8_ethosu.zig", "ra8_ethosu", ethosu_mod);
 
     const vt_mod = b.createModule(.{
         .root_source_file = repo.path(b, "../libs/ra8_hal/src/boot/vector_table.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    count += wireStandaloneHalTest(b, ctx, "test_ra8_vector_table", "hal/tests/ra8_vector_table_test.zig", "ra8_vector_table", vt_mod);
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_vector_table", "hal/tests/ra8_vector_table.zig", "ra8_vector_table", vt_mod);
 
     const cam_abi_mod = b.createModule(.{
         .root_source_file = repo.path(b, "../libs/fw_camera/src/abi_types.zig"),
@@ -197,7 +197,7 @@ pub fn wireHalSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         .optimize = ctx.c_optimize,
     });
     ov5640_open_mod.addImport("camera_abi_types", cam_abi_mod);
-    count += wireStandaloneHalTest(b, ctx, "test_ra8_camera_ov5640_open", "hal/tests/ra8_camera_ov5640_open_test.zig", "ra8_camera_ov5640_open", ov5640_open_mod);
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_camera_ov5640_open", "hal/tests/ra8_camera_ov5640_open.zig", "ra8_camera_ov5640_open", ov5640_open_mod);
 
     return count;
 }

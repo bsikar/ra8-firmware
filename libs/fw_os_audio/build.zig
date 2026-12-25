@@ -59,14 +59,14 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
 
     const test_roots = [_][]const u8{
-        "tests/protocol_test.zig",
-        "tests/queue_test.zig",
-        "tests/routing_test.zig",
-        "tests/daemon_client_test.zig",
-        "tests/dsp_pipeline_test.zig",
-        "tests/media_recorder_test.zig",
-        "tests/phase4_test.zig",
-        "tests/phase5_test.zig",
+        "tests/protocol.zig",
+        "tests/queue.zig",
+        "tests/routing.zig",
+        "tests/daemon_client.zig",
+        "tests/dsp_pipeline.zig",
+        "tests/media_recorder.zig",
+        "tests/phase4.zig",
+        "tests/phase5.zig",
     };
     for (test_roots) |root| {
         const test_module = b.createModule(.{

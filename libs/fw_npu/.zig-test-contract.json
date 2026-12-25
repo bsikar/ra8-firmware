@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "tests/flatbuffer_test.zig",
-    "tests/vela_test.zig",
+    "tests/flatbuffer.zig",
+    "tests/vela.zig",
     "src/mmio.zig",
-    "tests/ops_test.zig",
-    "tests/parity_test.zig"
+    "tests/ops.zig",
+    "tests/parity.zig"
   ],
   "covered_sources": [
     "src/fw_npu.zig",
@@ -17,10 +17,10 @@
     "src/tflite.zig",
     "src/vela.zig",
     "tests/fb_builder.zig",
-    "tests/flatbuffer_test.zig",
-    "tests/ops_test.zig",
-    "tests/parity_test.zig",
-    "tests/vela_test.zig"
+    "tests/flatbuffer.zig",
+    "tests/ops.zig",
+    "tests/parity.zig",
+    "tests/vela.zig"
   ],
   "minimum_tests": 20
 }

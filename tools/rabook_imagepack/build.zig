@@ -150,7 +150,7 @@ fn addImagepackTests(
 ) ?*std.Build.Step.Compile {
     const test_step = b.step("test", "Run the rabook_imagepack unit tests");
     {
-        const zig_test_mod = b.createModule(.{ .root_source_file = b.path("tests/rabook_imagepack_test.zig"), .target = target, .optimize = optimize });
+        const zig_test_mod = b.createModule(.{ .root_source_file = b.path("tests/rabook_imagepack.zig"), .target = target, .optimize = optimize });
         const zig_tests = b.addTest(.{ .root_module = zig_test_mod });
         const run_zig_tests = b.addRunArtifact(zig_tests);
         run_zig_tests.setCwd(b.path("."));
@@ -170,11 +170,11 @@ fn addImagepackTests(
 
     const ZigUnit = struct { name: []const u8, root_source_file: []const u8, with_host_fd: bool = false, webp: bool, rabook: bool = false, is_exe: bool = false };
     const zig_units = [_]ZigUnit{
-        .{ .name = "test_ra8_fmt_stream_inspect", .root_source_file = "tests/ra8_fmt_stream_inspect_test.zig", .webp = true },
-        .{ .name = "test_ra8_fmt_host_fd", .root_source_file = "tests/ra8_fmt_host_fd_test.zig", .with_host_fd = true, .webp = false },
-        .{ .name = "test_ra8_fmt_stream_convert", .root_source_file = "tests/ra8_fmt_stream_convert_test.zig", .with_host_fd = true, .webp = true },
-        .{ .name = "test_ra8_fmt_stream_verify", .root_source_file = "tests/ra8_fmt_stream_verify_test.zig", .webp = true },
-        .{ .name = "test_ra8_fmt_stream_rabook", .root_source_file = "tests/ra8_fmt_stream_rabook_test.zig", .webp = true, .rabook = true, .is_exe = true },
+        .{ .name = "test_ra8_fmt_stream_inspect", .root_source_file = "tests/ra8_fmt_stream_inspect.zig", .webp = true },
+        .{ .name = "test_ra8_fmt_host_fd", .root_source_file = "tests/ra8_fmt_host_fd.zig", .with_host_fd = true, .webp = false },
+        .{ .name = "test_ra8_fmt_stream_convert", .root_source_file = "tests/ra8_fmt_stream_convert.zig", .with_host_fd = true, .webp = true },
+        .{ .name = "test_ra8_fmt_stream_verify", .root_source_file = "tests/ra8_fmt_stream_verify.zig", .webp = true },
+        .{ .name = "test_ra8_fmt_stream_rabook", .root_source_file = "tests/ra8_fmt_stream_rabook.zig", .webp = true, .rabook = true, .is_exe = true },
     };
 
     var rabook_fixture_exe: ?*std.Build.Step.Compile = null;

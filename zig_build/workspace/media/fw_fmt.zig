@@ -119,7 +119,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
 
     // Keep the cross-target pure-Zig contract smoke check on default_step.
     const smoke_module = b.createModule(.{
-        .root_source_file = pb.path("tests/fw_fmt_smoke_test.zig"),
+        .root_source_file = pb.path("tests/fw_fmt_smoke.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -138,12 +138,12 @@ pub fn build(pb: *ws.PkgBuilder) void {
     mocks_mod.addImport("c_abi", c_abi_mod);
 
     const units = [_]struct { root: []const u8, mod_name: ?[]const u8, mod: ?*std.Build.Module }{
-        .{ .root = "tests/inspect_test.zig", .mod_name = "inspect", .mod = inspect_mod },
-        .{ .root = "tests/rabook_test.zig", .mod_name = "rabook", .mod = rabook_mod },
-        .{ .root = "tests/convert_test.zig", .mod_name = "convert", .mod = convert_mod },
-        .{ .root = "tests/verify_plan_test.zig", .mod_name = "verify_plan", .mod = verify_plan_mod },
-        .{ .root = "tests/verify_test.zig", .mod_name = "verify", .mod = verify_mod },
-        .{ .root = "tests/abi_test.zig", .mod_name = "fw_fmt_abi", .mod = library_module },
+        .{ .root = "tests/inspect.zig", .mod_name = "inspect", .mod = inspect_mod },
+        .{ .root = "tests/rabook.zig", .mod_name = "rabook", .mod = rabook_mod },
+        .{ .root = "tests/convert.zig", .mod_name = "convert", .mod = convert_mod },
+        .{ .root = "tests/verify_plan.zig", .mod_name = "verify_plan", .mod = verify_plan_mod },
+        .{ .root = "tests/verify.zig", .mod_name = "verify", .mod = verify_mod },
+        .{ .root = "tests/abi.zig", .mod_name = "fw_fmt_abi", .mod = library_module },
     };
 
     const test_step = pb.addStep("test", "Run Zig fw_fmt unit and ABI tests");
@@ -155,7 +155,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     }
     if (target.result.os.tag != .freestanding) {
         const smoke_test_mod = b.createModule(.{
-            .root_source_file = pb.path("tests/fw_fmt_smoke_test.zig"),
+            .root_source_file = pb.path("tests/fw_fmt_smoke.zig"),
             .target = target,
             .optimize = optimize,
         });
@@ -175,7 +175,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         if (unit.mod_name) |mname| {
             tmod.addImport(mname, unit.mod.?);
         }
-        if (!std.mem.eql(u8, unit.root, "tests/abi_test.zig")) {
+        if (!std.mem.eql(u8, unit.root, "tests/abi.zig")) {
             tmod.addImport("mocks", mocks_mod);
         }
         const tests = b.addTest(.{ .root_module = tmod });

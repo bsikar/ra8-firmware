@@ -59,7 +59,7 @@ pub const dfu_tool = @import("zig_build/dfu_tool.zig");
 
 /// The root graph's own Zig test root, declared in .zig-test-contract.json
 /// so `check_zig.py --test` (bsikar/ra8-ci) covers this build root too.
-const build_graph_test_source = "tests/zig_build_graph/build_graph_test.zig";
+const build_graph_test_source = "tests/zig_build_graph/build_graph.zig";
 
 pub fn build(b: *std.Build) void {
     // The modules this package exports (fw_rpc here, the widget and fw_gfx
@@ -139,11 +139,11 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }));
-    // This file and just/zig.just, so command_surface_test.zig can hold the
+    // This file and just/zig.just, so command_surface.zig can hold the
     // steps declared here to the recipes that expose them.
     command_surface.addSources(b, graph_test_module);
     // The committed app-shape ledger and the listfile that declares
-    // ra8_add_app()'s keywords, so app_shapes_test.zig holds the cross-built
+    // ra8_add_app()'s keywords, so app_shapes.zig holds the cross-built
     // table to every kind of app the tree actually has.
     graph_test_module.addAnonymousImport("app_shape_ledger_source", .{
         .root_source_file = b.path(app_shapes.ledger_path),
@@ -172,7 +172,7 @@ pub fn build(b: *std.Build) void {
     setup_example_module.addImport("test_key", app_dep.module("test_key"));
 
     const fwapp_setup_module = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/fwapp_setup_test.zig"),
+        .root_source_file = b.path("tests/zig_build_graph/fwapp_setup.zig"),
         .target = b.graph.host,
     });
     fwapp_setup_module.addImport("module_pack", app_dep.module("module_pack"));
@@ -184,7 +184,7 @@ pub fn build(b: *std.Build) void {
     zig_test_step.dependOn(ra8_hal_dep.step("freestanding-check"));
     zig_test_step.dependOn(target_model_dep.step("test"));
     const tm_parity_module = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/target_model_parity_test.zig"),
+        .root_source_file = b.path("tests/zig_build_graph/target_model_parity.zig"),
         .target = b.graph.host,
     });
     tm_parity_module.addImport("ra8_target_model", target_model_dep.module("ra8_target_model"));

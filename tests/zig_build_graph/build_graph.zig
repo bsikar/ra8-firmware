@@ -691,25 +691,25 @@ test "the app that excludes the NSC set names nothing else that could explain it
 // to, and the CPU1 tests are the coherent piece to lift out. Same module, so
 // they still reach the graph through the `build_graph` import.
 test {
-    _ = @import("cpu1_image_test.zig");
-    _ = @import("boot_profile_test.zig");
-    _ = @import("build_type_test.zig");
-    _ = @import("command_surface_test.zig");
-    _ = @import("app_shapes_test.zig");
-    _ = @import("cpu1_mod_hello_test.zig");
-    _ = @import("tcpip_host_test.zig");
-    _ = @import("line_patch_test.zig");
-    _ = @import("middleware_zig_test.zig");
-    _ = @import("ra8p1_cpu1_ld_test.zig");
-    _ = @import("host_tools_test.zig");
+    _ = @import("cpu1_image.zig");
+    _ = @import("boot_profile.zig");
+    _ = @import("build_type.zig");
+    _ = @import("command_surface.zig");
+    _ = @import("app_shapes.zig");
+    _ = @import("cpu1_mod_hello.zig");
+    _ = @import("tcpip_host.zig");
+    _ = @import("line_patch.zig");
+    _ = @import("middleware_zig.zig");
+    _ = @import("ra8p1_cpu1_ld.zig");
+    _ = @import("host_tools.zig");
     _ = graph.host_tests.shard;
     _ = graph.host_tests.affected;
-    _ = @import("zig_main_test.zig");
-    _ = @import("cross_build_test.zig");
+    _ = @import("zig_main.zig");
+    _ = @import("cross_build.zig");
     _ = graph.cross_image.lld_toolchain;
-    _ = @import("app_local_test.zig");
-    _ = @import("parity_dispatch_test.zig");
-    _ = @import("elf_tool_test.zig");
+    _ = @import("app_local.zig");
+    _ = @import("parity_dispatch.zig");
+    _ = @import("elf_tool.zig");
 }
 
 test "a Zig boot unit learns TrustZone and the cache/MPU gates from its app" {

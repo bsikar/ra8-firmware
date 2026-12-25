@@ -1,16 +1,16 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
-    "tests/driver_test.zig",
+    "tests/internal.zig",
+    "tests/abi.zig",
+    "tests/driver.zig",
     "src/sdmmc_spi.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/sdmmc_spi.zig",
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
-    "tests/driver_test.zig",
+    "tests/internal.zig",
+    "tests/abi.zig",
+    "tests/driver.zig",
     "tests/sd_fake.zig"
   ],
   "minimum_tests": 10

@@ -90,17 +90,17 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = internal_mod })).step);
 
     const core_test_suites = [_][]const u8{
-        "tests/crypto_test.zig",
-        "tests/x509_test.zig",
-        "tests/tls_vectors_test.zig",
-        "tests/handshake_test.zig",
-        "tests/constant_time_test.zig",
-        "tests/wycheproof_test.zig",
-        "tests/mtls_test.zig",
-        "tests/resumption_alpn_test.zig",
-        "tests/hrr_frag_test.zig",
-        "tests/endurance_test.zig",
-        "tests/interop_test.zig",
+        "tests/crypto.zig",
+        "tests/x509.zig",
+        "tests/tls_vectors.zig",
+        "tests/handshake.zig",
+        "tests/constant_time.zig",
+        "tests/wycheproof.zig",
+        "tests/mtls.zig",
+        "tests/resumption_alpn.zig",
+        "tests/hrr_frag.zig",
+        "tests/endurance.zig",
+        "tests/interop.zig",
     };
     for (core_test_suites) |suite_path| {
         const mod = b.createModule(.{
@@ -115,7 +115,7 @@ pub fn build(b: *std.Build) void {
 
     // Freestanding Cortex-M85 compile gate (forces full codegen with zero heap/OS).
     const api_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/crypto_client_api_test.zig"),
+        .root_source_file = b.path("tests/crypto_client_api.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -1,11 +1,11 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
+    "tests/internal.zig",
     "src/internal/tone.zig",
     "src/internal/dither.zig",
     "src/internal/bind.zig",
     "src/gfx_font.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "src/internal/text.zig",
     "src/internal/surface.zig",
     "src/internal/eink_surface.zig",
@@ -28,8 +28,8 @@
     "src/fw_gfx.zig",
     "src/gfx.zig",
     "src/gfx_font.zig",
-    "tests/internal_test.zig",
-    "tests/abi_test.zig"
+    "tests/internal.zig",
+    "tests/abi.zig"
   ],
   "minimum_tests": 217
 }

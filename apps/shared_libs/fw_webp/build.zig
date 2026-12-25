@@ -88,10 +88,10 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(webp_test).step);
 
     const core_test_roots = [_][]const u8{
-        "tests/unit_test.zig",
-        "tests/golden_test.zig",
-        "tests/fuzz_test.zig",
-        "tests/adversarial_oom_test.zig",
+        "tests/unit.zig",
+        "tests/golden.zig",
+        "tests/fuzz.zig",
+        "tests/adversarial_oom.zig",
     };
     for (core_test_roots) |root_path| {
         const test_mod = b.createModule(.{

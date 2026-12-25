@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/longstrip_abi_test.zig"
+    "tests/longstrip_abi.zig"
   ],
   "covered_sources": [
     "src/compositor.zig",
@@ -8,7 +8,7 @@
     "src/longstrip_exports.zig",
     "src/longstrip_types.zig",
     "tests/abi_stubs.zig",
-    "tests/longstrip_abi_test.zig"
+    "tests/longstrip_abi.zig"
   ],
   "minimum_tests": 12
 }

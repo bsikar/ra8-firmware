@@ -1,9 +1,9 @@
 {
   "test_roots": [
-    "tests/pins_test.zig",
-    "tests/identity_test.zig",
-    "tests/console_test.zig",
-    "tests/memmap_test.zig",
+    "tests/pins.zig",
+    "tests/identity.zig",
+    "tests/console.zig",
+    "tests/memmap.zig",
     "src/internal/vocab.zig",
     "src/internal/identity.zig",
     "src/internal/pins.zig",
@@ -18,10 +18,10 @@
     "src/ra8_board_ra8p1.zig",
     "src/root.zig",
     "src/standalone_build_config.zig",
-    "tests/console_test.zig",
-    "tests/identity_test.zig",
-    "tests/memmap_test.zig",
-    "tests/pins_test.zig",
+    "tests/console.zig",
+    "tests/identity.zig",
+    "tests/memmap.zig",
+    "tests/pins.zig",
     "tests/sci_fake.zig",
     "src/internal/workloads.zig"
   ],
@@ -38,8 +38,8 @@
       "-Mroot=src/root.zig",
       "-Mbuild_config=src/standalone_build_config.zig"
     ],
-    "tests/memmap_test.zig": [
-      "-Mroot=tests/memmap_test.zig"
+    "tests/memmap.zig": [
+      "-Mroot=tests/memmap.zig"
     ]
   },
   "minimum_tests": 27

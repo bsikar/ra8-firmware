@@ -185,7 +185,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const zig_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/rabook_compile_zig_test.zig"),
+        .root_source_file = b.path("tests/rabook_compile_zig.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -261,12 +261,12 @@ pub fn build(b: *std.Build) void {
         });
 
         for ([_][]const u8{
-            "tests/rabook_gray4_test.zig",
-            "tests/fw_rabook_downscale_parity_test.zig",
-            "tests/fw_rabook_color_parity_test.zig",
-            "tests/rabook_compile_cov_test.zig",
-            "tests/rabook_compile_stream_test.zig",
-            "tests/rabook_compile_test.zig",
+            "tests/rabook_gray4.zig",
+            "tests/fw_rabook_downscale_parity.zig",
+            "tests/fw_rabook_color_parity.zig",
+            "tests/rabook_compile_cov.zig",
+            "tests/rabook_compile_stream.zig",
+            "tests/rabook_compile.zig",
         }) |suite_path| {
             const smod = b.createModule(.{
                 .root_source_file = b.path(suite_path),

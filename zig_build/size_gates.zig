@@ -39,7 +39,7 @@ pub fn add(
     sizes_step.dependOn(&run_sz.step);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tools/ra8_size_gates/tests/size_gates_test.zig"),
+        .root_source_file = b.path("tools/ra8_size_gates/tests/size_gates.zig"),
         .target = target,
         .optimize = optimize,
     });

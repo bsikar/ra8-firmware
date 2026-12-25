@@ -93,7 +93,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     }
 
     const freestanding_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/freestanding_test.zig"),
+        .root_source_file = pb.path("tests/freestanding.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -454,7 +454,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pin_validator_registry })).step);
 
     const time_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/time_test.zig"),
+        .root_source_file = pb.path("tests/time.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -464,7 +464,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = time_tests })).step);
 
     const log_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/log_test.zig"),
+        .root_source_file = pb.path("tests/log.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -474,7 +474,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = log_tests })).step);
 
     const decomp_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/decomp_test.zig"),
+        .root_source_file = pb.path("tests/decomp.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -484,7 +484,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = decomp_tests })).step);
 
     const fault_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/fault_test.zig"),
+        .root_source_file = pb.path("tests/fault.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -494,7 +494,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_tests })).step);
 
     const error_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/error_test.zig"),
+        .root_source_file = pb.path("tests/error.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -510,7 +510,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = boot_region })).step);
 
     const secure_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/secure_test.zig"),
+        .root_source_file = pb.path("tests/secure.zig"),
         .target = target,
         .optimize = optimize,
     });

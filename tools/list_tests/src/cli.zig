@@ -6,7 +6,7 @@
 //!
 //! `just/tests.just` runs this once per category through
 //! `scripts/builders/list_tests.sh` and shows whatever it prints, so the
-//! exit-status contract pinned by `tests/cli_test.zig` is:
+//! exit-status contract pinned by `tests/cli.zig` is:
 //!
 //!   0  the listing was printed
 //!   1  no category was given (usage line), or the category resolved to no

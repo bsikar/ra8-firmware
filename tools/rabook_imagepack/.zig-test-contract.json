@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "tests/rabook_imagepack_test.zig",
+    "tests/rabook_imagepack.zig",
     "src/ra8_fmt_portable_report.zig"
   ],
   "covered_sources": [
-    "tests/rabook_imagepack_test.zig",
+    "tests/rabook_imagepack.zig",
     "src/ra8_fmt_portable_report.zig"
   ],
   "minimum_tests": 6

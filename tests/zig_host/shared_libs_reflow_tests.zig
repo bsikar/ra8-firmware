@@ -18,161 +18,161 @@ const SuiteSpec = struct {
 const common_suites = [_]SuiteSpec{
     .{
         .name = "fuzz_reflow_xml",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/fuzz_reflow_xml_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/fuzz_reflow_xml.zig",
         .is_fuzz = true,
     },
     .{
         .name = "test_css",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_c.zig",
     },
     .{
         .name = "test_mcdc_reflow",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/mcdc_reflow_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/mcdc_reflow.zig",
     },
     .{
         .name = "test_mcdc_reflow_svg",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/mcdc_reflow_svg_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/mcdc_reflow_svg.zig",
     },
     .{
         .name = "test_ra8_fs_font_reflow",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/ra8_fs_font_reflow_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/ra8_fs_font_reflow.zig",
     },
     .{
         .name = "test_ra8_sdmmc_card_reflow",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/ra8_sdmmc_card_reflow_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/ra8_sdmmc_card_reflow.zig",
     },
     .{
         .name = "test_ra8_widget_reflow_view",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/fw_widget_reflow_view_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/fw_widget_reflow_view.zig",
     },
     .{
         .name = "test_reflow",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_c.zig",
     },
     .{
         .name = "test_reflow_align",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_align_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_align.zig",
     },
     .{
         .name = "test_reflow_api_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_api_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_api_mcdc.zig",
     },
     .{
         .name = "test_reflow_cache",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_cache_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_cache_c.zig",
     },
     .{
         .name = "test_reflow_corpus",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_corpus_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_corpus.zig",
     },
     .{
         .name = "test_reflow_css_parse_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_parse_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_parse_mcdc.zig",
     },
     .{
         .name = "test_reflow_css_select_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_select_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_select_mcdc.zig",
     },
     .{
         .name = "test_reflow_entities",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_entities_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_entities.zig",
     },
     .{
         .name = "test_reflow_face_fallback",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_face_fallback_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_face_fallback.zig",
     },
     .{
         .name = "test_reflow_image",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_image_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_image_c.zig",
     },
     .{
         .name = "test_reflow_layout",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout.zig",
     },
     .{
         .name = "test_reflow_layout_content_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_content_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_content_mcdc.zig",
     },
     .{
         .name = "test_reflow_layout_cov",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_cov_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_cov.zig",
     },
     .{
         .name = "test_reflow_layout_flow_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_flow_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_flow_mcdc.zig",
     },
     .{
         .name = "test_reflow_link",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_link_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_link.zig",
     },
     .{
         .name = "test_reflow_numeric_sanitize",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_numeric_sanitize_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_numeric_sanitize.zig",
     },
     .{
         .name = "test_reflow_parse",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_parse_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_parse_c.zig",
     },
     .{
         .name = "test_reflow_render",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_render_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_render_c.zig",
     },
     .{
         .name = "test_reflow_render_cov",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_render_cov_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_render_cov.zig",
     },
     .{
         .name = "test_reflow_shaping",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_shaping_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_shaping_c.zig",
     },
     .{
         .name = "test_reflow_svg_paint_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_paint_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_paint_mcdc.zig",
     },
     .{
         .name = "test_reflow_svg_scan_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_scan_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_scan_mcdc.zig",
     },
     .{
         .name = "test_reflow_svg_shape_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_shape_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_shape_mcdc.zig",
     },
     .{
         .name = "test_reflow_table",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_table_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_table.zig",
     },
     .{
         .name = "test_reflow_tofu",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tofu_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tofu.zig",
     },
     .{
         .name = "test_reflow_tokenize",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize.zig",
     },
     .{
         .name = "test_reflow_tokenize_link_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_link_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_link_mcdc.zig",
     },
     .{
         .name = "test_reflow_tokenize_scan_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_scan_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_scan_mcdc.zig",
     },
     .{
         .name = "test_reflow_tokenize_tag_mcdc",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_tag_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_tag_mcdc.zig",
     },
     .{
         .name = "test_reflow_utf8_layout",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_utf8_layout_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_utf8_layout.zig",
     },
     .{
         .name = "test_reflow_v2",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_v2_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_v2.zig",
         .is_v2 = true,
     },
     .{
         .name = "test_svg",
-        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_c.zig",
     },
 };
 

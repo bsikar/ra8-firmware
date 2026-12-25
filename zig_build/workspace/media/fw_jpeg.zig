@@ -102,7 +102,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(imgdec_tests).step);
 
     const encoder_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/encode_test.zig"),
+        .root_source_file = pb.path("tests/encode.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -113,7 +113,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(encoder_tests).step);
 
     const decoder_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/decode_test.zig"),
+        .root_source_file = pb.path("tests/decode.zig"),
         .target = target,
         .optimize = optimize,
     });

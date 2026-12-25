@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "tests/dfu_host_test.zig",
-    "tests/boot_test.zig",
-    "tests/launch_test.zig",
-    "tests/program_test.zig",
-    "tests/boot_state_test.zig"
+    "tests/dfu_host.zig",
+    "tests/boot.zig",
+    "tests/launch.zig",
+    "tests/program.zig",
+    "tests/boot_state.zig"
   ],
   "covered_sources": [
     "src/boot_root.zig",
@@ -32,11 +32,11 @@
     "src/mram_port.zig",
     "src/program.zig",
     "src/root.zig",
-    "tests/boot_state_test.zig",
-    "tests/boot_test.zig",
-    "tests/dfu_host_test.zig",
-    "tests/launch_test.zig",
-    "tests/program_test.zig"
+    "tests/boot_state.zig",
+    "tests/boot.zig",
+    "tests/dfu_host.zig",
+    "tests/launch.zig",
+    "tests/program.zig"
   ],
   "standalone_source_args": {
     "src/internal/boot_state.zig": [

@@ -48,7 +48,7 @@ pub fn build(b: *std.Build) void {
     runner_mod.linkLibrary(translate_lib);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/runner_test.zig"),
+        .root_source_file = b.path("tests/runner.zig"),
         .target = target,
         .optimize = optimize,
     });

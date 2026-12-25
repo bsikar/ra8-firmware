@@ -1,7 +1,7 @@
 {
   "test_roots": [
     "src/jof_root.zig",
-    "tests/jof_abi_test.zig"
+    "tests/jof_abi.zig"
   ],
   "covered_sources": [
     "src/jof_root.zig",
@@ -11,7 +11,7 @@
     "src/jof_produce.zig",
     "src/jof_types.zig",
     "tests/abi_stubs.zig",
-    "tests/jof_abi_test.zig"
+    "tests/jof_abi.zig"
   ],
   "minimum_tests": 35
 }

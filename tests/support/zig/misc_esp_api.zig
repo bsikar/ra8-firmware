@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host-test compatibility surface for `tests/misc/tests/ra8_esp_hosted_*_test.zig`,
+//! Pure-Zig host-test compatibility surface for `tests/misc/tests/ra8_esp_hosted_*.zig`,
 //! replacing C header imports (`translate_c`) with `host_common_api` and exact C-ABI
 //! declarations verified against `libs/ra8_c6proto`, `libs/fw_c6link`, `libs/fw_core`,
 //! `libs/ra8_hal`, `libs/ra8_io`, and `libs/ra8_board_ek_ra8d2`.

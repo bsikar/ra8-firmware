@@ -33,9 +33,9 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `fuzz/` | Fuzz harnesses under `src/` (`fuzz_*.zig`) and seed corpora under `corpus/`; `scripts/checks/run_fuzz.sh` drives local runs. |
 | `golden/` | Pinned reference renders. Currently gzipped PPM framebuffers of the `ereader_ui` example, produced deterministically by `ra8_emulator` and compared by `scripts/gen/ereader_golden.py` (invoked via `scripts/emu/smoke.sh ereader_ui`). |
 | `graphics/` | Graphics subsystem and display pipeline unit tests: GLCDC display controller, DRW2D vector accelerator, E-Ink refresh, and pixel format transforms. |
-| `if/` | Host vectors for the `libs/if` intent ports (clock, PWM, timer): each port is tested through a fake binding and against its RA8 adapter (`*_ra8_test.zig`). |
+| `if/` | Host vectors for the `libs/if` intent ports (clock, PWM, timer): each port is tested through a fake binding and against its RA8 adapter (`*_ra8.zig`). |
 | `hal/` | Hardware Abstraction Layer peripheral tests: GPIO, Timer, RTC, WDT, SPI, I2C, SCI, DMAC, DTC, CAC, and POEG. |
-| `host/` | Portable host tests linking a narrow source subset -- `host/tests/exfat_fs_test.zig` exercises `fw_fs` across macOS and Linux. Registered in `tests/zig_host/storage_tests.zig`. |
+| `host/` | Portable host tests linking a narrow source subset -- `host/tests/exfat_fs.zig` exercises `fw_fs` across macOS and Linux. Registered in `tests/zig_host/storage_tests.zig`. |
 | `misc/` | Miscellaneous subsystem and helper unit tests. |
 | `mocks/` | Pure-Zig hardware fakes linked in place of real peripherals for host tests: a programmable MMIO fault seam, fake mmap'd register RAM, and fake DMA, IRQ, time, world, XSPI flash, and NOR wear-level backends. |
 | `net/` | Network stack and protocol tests: Ethernet MAC, `ra8_tcpip` / `ra8_net_pal` integrations, socket layers, and transport protocols. |

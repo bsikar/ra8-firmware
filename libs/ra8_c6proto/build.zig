@@ -138,7 +138,7 @@ fn registerTests(
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
 
     const fuzz_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fuzz_test.zig"),
+        .root_source_file = b.path("tests/fuzz.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -146,7 +146,7 @@ fn registerTests(
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fuzz_test_mod })).step);
 
     const rpc_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/rpc_codec_test.zig"),
+        .root_source_file = b.path("tests/rpc_codec.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -154,7 +154,7 @@ fn registerTests(
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = rpc_test_mod })).step);
 
     const esph_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/esp_hosted_unit_test.zig"),
+        .root_source_file = b.path("tests/esp_hosted_unit.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

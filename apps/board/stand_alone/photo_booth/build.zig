@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/photo_booth_test.zig"),
+        .root_source_file = b.path("tests/photo_booth.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{.{ .name = "booth_state", .module = booth_state_mod }},

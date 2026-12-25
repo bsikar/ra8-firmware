@@ -59,7 +59,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/abi_test.zig"),
+        .root_source_file = pb.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -74,7 +74,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     });
     bind_module.addImport("fw_if", fw_if_mod);
     const bind_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/bind_test.zig"),
+        .root_source_file = pb.path("tests/bind.zig"),
         .target = target,
         .optimize = optimize,
     });

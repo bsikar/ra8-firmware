@@ -49,7 +49,7 @@ pub fn build(b: *std.Build) void {
     const test_options = b.addOptions();
     test_options.addOptionPath("tool_exe", exe.getEmittedBin());
     const ztest_mod = b.createModule(.{
-        .root_source_file = b.path("tests/glyph_bench_test.zig"),
+        .root_source_file = b.path("tests/glyph_bench.zig"),
         .target = target,
         .optimize = optimize,
     });

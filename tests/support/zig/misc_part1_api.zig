@@ -3,7 +3,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig host-test compatibility surface for `tests/zig_host/misc_part1_a_tests.zig`
-//! and `tests/zig_host/misc_part1_b_tests.zig` (except `ra8_board_ra8p1_cov_test.zig`,
+//! and `tests/zig_host/misc_part1_b_tests.zig` (except `ra8_board_ra8p1_cov.zig`,
 //! which uses `misc_ra8p1_api.zig`).
 //!
 //! Every `extern struct` layout, enum width, constant value, and `extern fn`

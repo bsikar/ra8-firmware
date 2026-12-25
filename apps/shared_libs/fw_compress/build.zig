@@ -48,7 +48,7 @@ fn addPackageTests(
         .optimize = optimize,
     });
     const zig_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_compress_test.zig"),
+        .root_source_file = b.path("tests/fw_compress.zig"),
         .target = target,
         .optimize = optimize,
     });

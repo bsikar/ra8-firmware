@@ -72,7 +72,7 @@ pub fn build(b: *std.Build) void {
     wireJofImports(sut_module, imps);
 
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/jof_abi_test.zig"),
+        .root_source_file = b.path("tests/jof_abi.zig"),
         .target = target,
         .optimize = optimize,
     });

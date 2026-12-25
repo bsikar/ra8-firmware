@@ -8,7 +8,7 @@
 const std = @import("std");
 
 comptime {
-    _ = @import("library_test.zig");
+    _ = @import("library.zig");
 }
 
 test "library test suite wired" {

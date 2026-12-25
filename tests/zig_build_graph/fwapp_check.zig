@@ -5,7 +5,7 @@
 //! (RA8FW-479): the file the build signed is admitted with the module's own
 //! entry and stack, and a copy with one changed byte or a missing tail is
 //! refused. fwapp_pack.zig compiles this only when an ARM toolchain built the
-//! module, so it is its own test root rather than part of build_graph_test.zig.
+//! module, so it is its own test root rather than part of build_graph.zig.
 
 const std = @import("std");
 const built = @import("built");

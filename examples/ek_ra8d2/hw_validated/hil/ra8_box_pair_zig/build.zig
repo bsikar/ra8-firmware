@@ -59,7 +59,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/vectors_test.zig"),
+        .root_source_file = b.path("tests/vectors.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

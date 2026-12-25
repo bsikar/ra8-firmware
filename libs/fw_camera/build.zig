@@ -102,7 +102,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -110,7 +110,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const backends_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/backends_test.zig"),
+        .root_source_file = b.path("tests/backends.zig"),
         .target = target,
         .optimize = optimize,
     });

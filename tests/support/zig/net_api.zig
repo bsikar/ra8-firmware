@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host-test compatibility surface for `tests/net/tests/*_test.zig`,
+//! Pure-Zig host-test compatibility surface for `tests/net/tests/*.zig`,
 //! replacing C header imports (`translate_c`) with canonical `fw_core` /
 //! `ra8_regs` / `host_common_api` bindings and exact C-ABI declarations.
 

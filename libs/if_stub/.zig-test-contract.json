@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "tests/clock_stub_test.zig",
-    "tests/rng_stub_test.zig",
-    "tests/gpio_stub_test.zig",
-    "tests/uart_stub_test.zig",
-    "tests/seams_stub_test.zig",
+    "tests/clock_stub.zig",
+    "tests/rng_stub.zig",
+    "tests/gpio_stub.zig",
+    "tests/uart_stub.zig",
+    "tests/seams_stub.zig",
     "src/internal/clock_stub.zig",
     "src/internal/rng_stub.zig",
     "src/internal/gpio_stub.zig",
@@ -22,15 +22,15 @@
     "src/uart_stub.zig",
     "src/proof_image.zig",
     "src/root.zig",
-    "tests/clock_stub_test.zig",
-    "tests/rng_stub_test.zig",
-    "tests/gpio_stub_test.zig",
-    "tests/uart_stub_test.zig",
+    "tests/clock_stub.zig",
+    "tests/rng_stub.zig",
+    "tests/gpio_stub.zig",
+    "tests/uart_stub.zig",
     "src/i2c_bus_ops_stub.zig",
     "src/spi_bus_ops_stub.zig",
     "src/blockdev_stub.zig",
     "src/stream_stub.zig",
-    "tests/seams_stub_test.zig"
+    "tests/seams_stub.zig"
   ],
   "standalone_source_args": {
     "src/clock_stub.zig": [

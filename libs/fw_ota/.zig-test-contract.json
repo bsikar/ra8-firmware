@@ -1,8 +1,8 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
-    "tests/orchestration_test.zig",
+    "tests/internal.zig",
+    "tests/abi.zig",
+    "tests/orchestration.zig",
     "src/ota_parse.zig"
   ],
   "covered_sources": [
@@ -11,10 +11,10 @@
     "src/ota_parse.zig",
     "src/ota.zig",
     "src/reset_hook.zig",
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
+    "tests/internal.zig",
+    "tests/abi.zig",
     "tests/abi_log_stub.zig",
-    "tests/orchestration_test.zig"
+    "tests/orchestration.zig"
   ],
   "minimum_tests": 10
 }

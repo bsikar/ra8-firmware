@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) void {
     b.step("run", "Run the ra8_dev CLI").dependOn(&run_cmd.step);
 
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/dev_tools_test.zig"),
+        .root_source_file = b.path("tests/dev_tools.zig"),
         .target = target,
         .optimize = optimize,
     });

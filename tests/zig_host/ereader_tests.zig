@@ -23,47 +23,47 @@ const SuiteSpec = struct {
 const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ereader_pageturn",
-        .root_source_file = "host/tests/ereader_pageturn_test.zig",
+        .root_source_file = "host/tests/ereader_pageturn.zig",
         .zig_imports = &.{
             .{ .name = "er_pageturn", .path = "../examples/ek_ra8d2/hw_validated/hil/ereader_ui/src/er_pageturn.zig" },
         },
     },
     .{
         .name = "test_ereader_shelf_geometry",
-        .root_source_file = "host/tests/ereader_shelf_geometry_test.zig",
+        .root_source_file = "host/tests/ereader_shelf_geometry.zig",
     },
     .{
         .name = "test_ra8_shelf_classify",
-        .root_source_file = "host/tests/ra8_shelf_classify_test.zig",
+        .root_source_file = "host/tests/ra8_shelf_classify.zig",
         .zig_imports = &.{
             .{ .name = "sh_classify", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_classify.zig" },
         },
     },
     .{
         .name = "test_app_ereader_shelf_comic",
-        .root_source_file = "host/tests/app_ereader_shelf_comic_test.zig",
+        .root_source_file = "host/tests/app_ereader_shelf_comic.zig",
         .zig_imports = &.{
             .{ .name = "sh_comic_fixture", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_comic_fixture.zig" },
         },
     },
     .{
         .name = "test_app_ereader_zoom",
-        .root_source_file = "host/tests/app_ereader_zoom_test.zig",
+        .root_source_file = "host/tests/app_ereader_zoom.zig",
         .zig_imports = &.{
             .{ .name = "ez_scene", .path = "../examples/ek_ra8d2/hw_validated/hil/ereader_zoom/src/ez_scene.zig" },
         },
     },
     .{
         .name = "test_ra8_manga_stream",
-        .root_source_file = "host/tests/ra8_manga_stream_test.zig",
+        .root_source_file = "host/tests/ra8_manga_stream.zig",
     },
     .{
         .name = "test_ra8_manga_stream_policy",
-        .root_source_file = "host/tests/ra8_manga_stream_policy_test.zig",
+        .root_source_file = "host/tests/ra8_manga_stream_policy.zig",
     },
     .{
         .name = "test_app_ereader_manga",
-        .root_source_file = "host/tests/app_ereader_manga_test.zig",
+        .root_source_file = "host/tests/app_ereader_manga.zig",
         .zig_imports = &.{
             .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
         },
@@ -73,7 +73,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_app_ereader_manga_translate",
-        .root_source_file = "host/tests/app_ereader_manga_translate_test.zig",
+        .root_source_file = "host/tests/app_ereader_manga_translate.zig",
         .zig_imports = &.{
             .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
             .{ .name = "mg_translate", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig" },

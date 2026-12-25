@@ -112,7 +112,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
+        .root_source_file = b.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -120,7 +120,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -145,7 +145,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const backlight_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/backlight_abi_test.zig"),
+        .root_source_file = b.path("tests/backlight_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -163,7 +163,7 @@ pub fn build(b: *std.Build) void {
     });
     lcd_abi_module.addOptions("build_config", lcd_abi_options);
     const lcd_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/lcd_abi_test.zig"),
+        .root_source_file = b.path("tests/lcd_abi.zig"),
         .target = target,
         .optimize = optimize,
     });

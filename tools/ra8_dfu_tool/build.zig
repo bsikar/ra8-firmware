@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     b.step("run", "Run ra8_dfu_tool").dependOn(&run_tool.step);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/dfu_tool_test.zig"),
+        .root_source_file = b.path("tests/dfu_tool.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -102,7 +102,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_reload })).step);
 
     const fault_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/fault_test.zig"),
+        .root_source_file = pb.path("tests/fault.zig"),
         .target = target,
         .optimize = optimize,
     });

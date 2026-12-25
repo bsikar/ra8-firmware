@@ -10,24 +10,24 @@ comptime {
     _ = &@import("ra8_stbtt_guard").ra8_stbtt_sfnt_dir_in_bounds;
     _ = @import("reflow_image_test_seam.zig");
     _ = @import("reflow_render_test_seam.zig");
-    _ = @import("ra8_img_imgdec_test.zig");
+    _ = @import("ra8_img_imgdec.zig");
     _ = @import("fw_reflow").cache;
     _ = @import("fw_reflow").css;
-    _ = @import("reflow_css_cascade_test.zig");
+    _ = @import("reflow_css_cascade.zig");
     _ = @import("fw_reflow").css_rules;
     _ = @import("fw_reflow").image;
     _ = @import("fw_reflow").render_face;
     _ = @import("fw_reflow").render;
-    _ = @import("reflow_svg_test.zig");
-    _ = @import("reflow_svg_doc_test.zig");
-    _ = @import("reflow_svg_path_test.zig");
-    _ = @import("reflow_svg_shape_test.zig");
+    _ = @import("reflow_svg.zig");
+    _ = @import("reflow_svg_doc.zig");
+    _ = @import("reflow_svg_path.zig");
+    _ = @import("reflow_svg_shape.zig");
     _ = @import("fw_reflow").svg_xform;
-    _ = @import("reflow_bidi_test.zig");
-    _ = @import("reflow_shaping_test.zig");
-    _ = @import("reflow_adversarial_oom_test.zig");
-    _ = @import("reflow_typography_unit_test.zig");
-    _ = @import("reflow_typography_golden_test.zig");
+    _ = @import("reflow_bidi.zig");
+    _ = @import("reflow_shaping.zig");
+    _ = @import("reflow_adversarial_oom.zig");
+    _ = @import("reflow_typography_unit.zig");
+    _ = @import("reflow_typography_golden.zig");
 }
 
 const ReflowEngine = abi.ReflowEngine;

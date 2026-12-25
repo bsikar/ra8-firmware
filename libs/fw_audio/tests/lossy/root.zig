@@ -5,6 +5,6 @@
 //! verification + RA8FW-1685 native Zig `std.testing.fuzz` targets).
 
 comptime {
-    _ = @import("conformance_snr_test.zig");
-    _ = @import("fuzz_test.zig");
+    _ = @import("conformance_snr.zig");
+    _ = @import("fuzz.zig");
 }

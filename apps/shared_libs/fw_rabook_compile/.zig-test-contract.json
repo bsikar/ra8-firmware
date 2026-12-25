@@ -4,7 +4,7 @@
     "src/fw_rabook_gray4.zig",
     "src/rabook_compile.zig",
     "src/fw_rabook_finalize.zig",
-    "tests/rabook_compile_zig_test.zig"
+    "tests/rabook_compile_zig.zig"
   ],
   "covered_sources": [
     "src/fw_rabook_comic.zig",
@@ -17,7 +17,7 @@
     "src/fw_rabook_xml.zig",
     "src/rabook_compile.zig",
     "src/rabook_types.zig",
-    "tests/rabook_compile_zig_test.zig"
+    "tests/rabook_compile_zig.zig"
   ],
   "minimum_tests": 13
 }

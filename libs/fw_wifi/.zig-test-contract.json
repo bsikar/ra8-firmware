@@ -1,7 +1,7 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "src/fw_wifi_types.zig",
     "src/fw_wifi.zig",
     "src/wifi.zig"
@@ -12,7 +12,7 @@
     "src/wifi.zig",
     "src/wifi_c6link.zig",
     "src/fw_wifi_types.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "tests/log_fixture.zig",
     "src/fw_wifi.zig"
   ],

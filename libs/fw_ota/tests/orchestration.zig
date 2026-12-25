@@ -18,7 +18,7 @@ const impl = abi.internal;
 
 const ok = impl.err.ok;
 
-// Log sink (shared with abi_test.zig)
+// Log sink (shared with abi.zig)
 
 const log_stub = @import("abi_log_stub.zig");
 

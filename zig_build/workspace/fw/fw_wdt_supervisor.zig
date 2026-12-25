@@ -58,7 +58,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     abi_module.addOptions("build_config", build_options);
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/abi_test.zig"),
+        .root_source_file = pb.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });

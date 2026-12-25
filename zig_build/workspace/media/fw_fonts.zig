@@ -61,7 +61,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/fonts_test.zig"),
+        .root_source_file = pb.path("tests/fonts.zig"),
         .target = target,
         .optimize = optimize,
     });

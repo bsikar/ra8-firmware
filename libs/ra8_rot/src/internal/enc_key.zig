@@ -5,7 +5,7 @@
 //! NIST P-256 private scalar bounds, 64-byte sealed Extra-MRAM / OTP record
 //! encoding, IEEE-802.3 CRC32 verification, and volatile memory zeroization.
 //!
-//! No MMIO, no flash writes, and no global state live here, so `enc_key_test.zig`
+//! No MMIO, no flash writes, and no global state live here, so `enc_key.zig`
 //! can drive every validation, boundary, and fail-closed rule directly.
 
 const std = @import("std");

@@ -1,17 +1,17 @@
 {
   "test_roots": [
-    "tests/report_test.zig",
-    "tests/cli_test.zig",
-    "tests/abi_test.zig"
+    "tests/report.zig",
+    "tests/cli.zig",
+    "tests/abi.zig"
   ],
   "covered_sources": [
     "src/api.zig",
     "src/firmware_report_cli.zig",
     "src/main.zig",
     "src/provider.zig",
-    "tests/abi_test.zig",
-    "tests/cli_test.zig",
-    "tests/report_test.zig"
+    "tests/abi.zig",
+    "tests/cli.zig",
+    "tests/report.zig"
   ],
   "standalone_source_args": {
     "src/main.zig": [
@@ -21,10 +21,10 @@
       "-Mroot=src/main.zig",
       "-Mapi=src/api.zig"
     ],
-    "tests/report_test.zig": [
+    "tests/report.zig": [
       "--dep",
       "api",
-      "-Mroot=tests/report_test.zig",
+      "-Mroot=tests/report.zig",
       "-Mapi=src/api.zig"
     ]
   },

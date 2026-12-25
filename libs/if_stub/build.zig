@@ -196,7 +196,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = uart_unit })).step);
 
     const ops_test = b.createModule(.{
-        .root_source_file = b.path("tests/clock_stub_test.zig"),
+        .root_source_file = b.path("tests/clock_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -206,7 +206,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = ops_test })).step);
 
     const rng_test = b.createModule(.{
-        .root_source_file = b.path("tests/rng_stub_test.zig"),
+        .root_source_file = b.path("tests/rng_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -215,7 +215,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = rng_test })).step);
 
     const gpio_test = b.createModule(.{
-        .root_source_file = b.path("tests/gpio_stub_test.zig"),
+        .root_source_file = b.path("tests/gpio_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -224,7 +224,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = gpio_test })).step);
 
     const uart_test = b.createModule(.{
-        .root_source_file = b.path("tests/uart_stub_test.zig"),
+        .root_source_file = b.path("tests/uart_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -233,7 +233,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = uart_test })).step);
 
     const seams_stub_test = b.createModule(.{
-        .root_source_file = b.path("tests/seams_stub_test.zig"),
+        .root_source_file = b.path("tests/seams_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -244,7 +244,7 @@ pub fn build(b: *std.Build) void {
     seams_stub_test.addImport("stream_stub", stream_stub);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = seams_stub_test })).step);
     const smoke_obj_mod = b.createModule(.{
-        .root_source_file = b.path("tests/smoke_test.zig"),
+        .root_source_file = b.path("tests/smoke.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -257,7 +257,7 @@ pub fn build(b: *std.Build) void {
     b.default_step.dependOn(&smoke_obj.step);
     if (target.result.os.tag != .freestanding) {
         const smoke_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/smoke_test.zig"),
+            .root_source_file = b.path("tests/smoke.zig"),
             .target = target,
             .optimize = optimize,
         });

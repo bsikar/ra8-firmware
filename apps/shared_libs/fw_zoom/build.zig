@@ -93,35 +93,35 @@ pub fn build(b: *std.Build) void {
     });
 
     const abi_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/zoom_abi_test.zig"),
+        .root_source_file = b.path("tests/zoom_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
     abi_test_mod.addImport("abi", abi_core_mod);
 
     const book_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/zoom_book_test.zig"),
+        .root_source_file = b.path("tests/zoom_book.zig"),
         .target = target,
         .optimize = optimize,
     });
     book_test_mod.addImport("fw_book", book_src_mod);
 
     const render_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/zoom_render_test.zig"),
+        .root_source_file = b.path("tests/zoom_render.zig"),
         .target = target,
         .optimize = optimize,
     });
     render_test_mod.addImport("render", render_mod);
 
     const tiles_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/zoom_tiles_test.zig"),
+        .root_source_file = b.path("tests/zoom_tiles.zig"),
         .target = target,
         .optimize = optimize,
     });
     tiles_test_mod.addImport("tiles", tiles_mod);
 
     const popup_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/zoom_popup_test.zig"),
+        .root_source_file = b.path("tests/zoom_popup.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -152,7 +152,7 @@ pub fn build(b: *std.Build) void {
         const book_dep = b.dependency("fw_book", .{ .target = target, .optimize = optimize });
 
         const zoom_compat_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/zoom_c_test.zig"),
+            .root_source_file = b.path("tests/zoom_c.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
@@ -165,7 +165,7 @@ pub fn build(b: *std.Build) void {
         zoom_compat_test_mod.linkLibrary(core_dep.artifact("fw_core_zig"));
 
         const zoom_sources_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/zoom_sources_c_test.zig"),
+            .root_source_file = b.path("tests/zoom_sources_c.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{

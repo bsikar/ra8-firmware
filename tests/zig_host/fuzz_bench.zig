@@ -63,7 +63,7 @@ pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
     if (special.matchesAnySuite(ctx, "test_ra8_bench_output", &.{"bench"})) {
         const compat_mod = createFuzzBenchCompatModule(b, ctx);
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "bench/tests/ra8_bench_output_test.zig"),
+            .root_source_file = repo.path(b, "bench/tests/ra8_bench_output.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,

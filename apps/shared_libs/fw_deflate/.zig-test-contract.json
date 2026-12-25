@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "tests/checksum_test.zig",
-    "tests/huffman_test.zig",
-    "tests/inflate_deflate_test.zig",
-    "tests/zip_test.zig",
-    "tests/fuzz_malformed_test.zig"
+    "tests/checksum.zig",
+    "tests/huffman.zig",
+    "tests/inflate_deflate.zig",
+    "tests/zip.zig",
+    "tests/fuzz_malformed.zig"
   ],
   "covered_sources": [
     "src/root.zig",
@@ -19,11 +19,11 @@
     "src/zip_reader.zig",
     "src/zip_writer.zig",
     "src/freestanding_verify.zig",
-    "tests/checksum_test.zig",
-    "tests/huffman_test.zig",
-    "tests/inflate_deflate_test.zig",
-    "tests/zip_test.zig",
-    "tests/fuzz_malformed_test.zig"
+    "tests/checksum.zig",
+    "tests/huffman.zig",
+    "tests/inflate_deflate.zig",
+    "tests/zip.zig",
+    "tests/fuzz_malformed.zig"
   ],
   "minimum_tests": 19
 }

@@ -175,15 +175,22 @@ fn extractBrief(alloc: std.mem.Allocator, io: std.Io, path: []const u8) []const 
     return "";
 }
 
-fn isTestFileName(base: []const u8) ?[]const u8 {
-    const suffixes = [_][]const u8{ ".c", ".cpp", ".rs", ".zig" };
-    for (suffixes) |sfx| {
-        if (std.mem.endsWith(u8, base, sfx)) {
-            const stem = base[0 .. base.len - sfx.len];
-            if (std.mem.startsWith(u8, stem, "test_") or std.mem.endsWith(u8, stem, "_test")) {
-                return stem;
-            }
-        }
+fn isTestFileName(rel_or_full: []const u8, base: []const u8) ?[]const u8 {
+    if (!std.mem.endsWith(u8, base, ".zig")) return null;
+    const stem = base[0 .. base.len - 4];
+    if (std.mem.eql(u8, stem, "build") or std.mem.eql(u8, stem, "root") or
+        std.mem.eql(u8, stem, "mocks") or std.mem.eql(u8, stem, "helpers") or
+        std.mem.endsWith(u8, stem, "_helper") or std.mem.endsWith(u8, stem, "_harness") or
+        std.mem.endsWith(u8, stem, "_api") or std.mem.endsWith(u8, stem, "_types") or
+        std.mem.endsWith(u8, stem, "_fake"))
+    {
+        return null;
+    }
+    if (std.mem.startsWith(u8, stem, "test_") or
+        std.mem.startsWith(u8, stem, "fuzz_") or
+        std.mem.indexOf(u8, rel_or_full, "/tests/") != null)
+    {
+        return stem;
     }
     return null;
 }
@@ -197,7 +204,7 @@ fn getTests(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]Test
         try fs_util.collectFilesRecursive(alloc, io, base, &.{ "build", ".zig-cache", "zig-out" }, &files);
         for (files.items) |full_path| {
             const base_name = std.fs.path.basename(full_path);
-            const stem = isTestFileName(base_name) orelse continue;
+            const stem = isTestFileName(full_path, base_name) orelse continue;
             const rel = if (std.mem.startsWith(u8, full_path, repo_root))
                 std.mem.trimStart(u8, full_path[repo_root.len..], "/")
             else

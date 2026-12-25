@@ -186,7 +186,7 @@ fuzz_verdict_explain() {
 }
 
 # Parse fuzz_specs in tests/zig_host/fuzz_tests.zig and cross-check BOTH directions:
-#   1. Every tests/fuzz/tests/fuzz_*_test.zig file must be registered in fuzz_specs.
+#   1. Every tests/fuzz/tests/fuzz_*.zig file must be registered in fuzz_specs.
 #   2. Every fuzz_specs entry must point to an existing source file.
 #   3. Every file under tests/fuzz/corpus/<target>/ must be embedded in corpus_seeds.zig
 #      or fuzz_tests.zig so no orphaned seed silently escapes CI replay.
@@ -225,7 +225,7 @@ for name, rel_src in entries:
         continue
     reg_sources.add(resolved_src)
 
-on_disk = {p.resolve() for p in tests_dir.glob("fuzz_*_test.zig")}
+on_disk = {p.resolve() for p in tests_dir.glob("fuzz_*.zig")}
 for missing in sorted(on_disk - reg_sources):
     errors.append(f"unregistered fuzz source on disk: {missing.name}")
 

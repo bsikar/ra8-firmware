@@ -2,17 +2,17 @@
   "test_roots": [
     "src/internal/crc32.zig",
     "src/internal/sidecar.zig",
-    "tests/lang_test.zig",
+    "tests/lang.zig",
     "src/internal/glossary.zig",
     "src/internal/ocr_preprocess.zig",
     "src/internal/tokenizer.zig",
-    "tests/overlay_test.zig",
-    "tests/ctc_decode_test.zig",
-    "tests/detector_post_test.zig",
-    "tests/chapter_job_test.zig",
-    "tests/marian_test.zig",
-    "tests/marian_batch_test.zig",
-    "tests/abi_test.zig"
+    "tests/overlay.zig",
+    "tests/ctc_decode.zig",
+    "tests/detector_post.zig",
+    "tests/chapter_job.zig",
+    "tests/marian.zig",
+    "tests/marian_batch.zig",
+    "tests/abi.zig"
   ],
   "covered_sources": [
     "src/internal/chapter_checkpoint.zig",
@@ -42,14 +42,14 @@
     "src/marian.zig",
     "src/translate.zig",
     "src/root.zig",
-    "tests/abi_test.zig",
-    "tests/chapter_job_test.zig",
-    "tests/ctc_decode_test.zig",
-    "tests/detector_post_test.zig",
-    "tests/lang_test.zig",
-    "tests/marian_batch_test.zig",
-    "tests/marian_test.zig",
-    "tests/overlay_test.zig"
+    "tests/abi.zig",
+    "tests/chapter_job.zig",
+    "tests/ctc_decode.zig",
+    "tests/detector_post.zig",
+    "tests/lang.zig",
+    "tests/marian_batch.zig",
+    "tests/marian.zig",
+    "tests/overlay.zig"
   ],
   "standalone_source_args": {
     "src/internal/sidecar.zig": [
@@ -370,12 +370,12 @@
       "sidecar",
       "-Moverlay_mask=src/internal/overlay_mask.zig"
     ],
-    "tests/lang_test.zig": [
+    "tests/lang.zig": [
       "--dep",
       "lang",
       "--dep",
       "sidecar",
-      "-Mroot=tests/lang_test.zig",
+      "-Mroot=tests/lang.zig",
       "--dep",
       "err",
       "--dep",
@@ -761,7 +761,7 @@
       "err",
       "-Mmarian_container=src/internal/marian_container.zig"
     ],
-    "tests/marian_batch_test.zig": [
+    "tests/marian_batch.zig": [
       "--dep",
       "marian_ops",
       "--dep",
@@ -770,7 +770,7 @@
       "marian",
       "--dep",
       "marian_batch",
-      "-Mroot=tests/marian_batch_test.zig",
+      "-Mroot=tests/marian_batch.zig",
       "-Mmarian_ops=src/internal/marian_ops.zig",
       "--dep",
       "crc32",
@@ -806,7 +806,7 @@
       "-Mcrc32=src/internal/crc32.zig",
       "-Merr=src/internal/err.zig"
     ],
-    "tests/marian_test.zig": [
+    "tests/marian.zig": [
       "--dep",
       "marian_ops",
       "--dep",
@@ -815,7 +815,7 @@
       "marian",
       "--dep",
       "err",
-      "-Mroot=tests/marian_test.zig",
+      "-Mroot=tests/marian.zig",
       "-Mmarian_ops=src/internal/marian_ops.zig",
       "--dep",
       "crc32",
@@ -832,14 +832,14 @@
       "-Mcrc32=src/internal/crc32.zig",
       "-Merr=src/internal/err.zig"
     ],
-    "tests/detector_post_test.zig": [
+    "tests/detector_post.zig": [
       "--dep",
       "detector_post_abi",
       "--dep",
       "detector_post",
       "--dep",
       "err",
-      "-Mroot=tests/detector_post_test.zig",
+      "-Mroot=tests/detector_post.zig",
       "--dep",
       "detector_post",
       "--dep",
@@ -853,7 +853,7 @@
       "-Mdetector_group=src/internal/detector_group.zig",
       "-Merr=src/internal/err.zig"
     ],
-    "tests/overlay_test.zig": [
+    "tests/overlay.zig": [
       "--dep",
       "overlay",
       "--dep",
@@ -864,7 +864,7 @@
       "panel_paint",
       "--dep",
       "widget_paint_abi",
-      "-Mroot=tests/overlay_test.zig",
+      "-Mroot=tests/overlay.zig",
       "--dep",
       "err",
       "--dep",
@@ -888,14 +888,14 @@
       "-Mpanel_paint=../fw_widget/src/panel_paint.zig",
       "-Mwidget_paint_abi=../fw_widget/src/widget_paint.zig"
     ],
-    "tests/ctc_decode_test.zig": [
+    "tests/ctc_decode.zig": [
       "--dep",
       "ctc_decode_abi",
       "--dep",
       "ctc_decode",
       "--dep",
       "err",
-      "-Mroot=tests/ctc_decode_test.zig",
+      "-Mroot=tests/ctc_decode.zig",
       "--dep",
       "ctc_decode",
       "--dep",
@@ -921,7 +921,7 @@
       "err",
       "-Msidecar=src/internal/sidecar.zig"
     ],
-    "tests/chapter_job_test.zig": [
+    "tests/chapter_job.zig": [
       "--dep",
       "err",
       "--dep",
@@ -940,7 +940,7 @@
       "fw_gfx",
       "--dep",
       "panel_paint",
-      "-Mroot=tests/chapter_job_test.zig",
+      "-Mroot=tests/chapter_job.zig",
       "-Merr=src/internal/err.zig",
       "--dep",
       "crc32",
@@ -1008,14 +1008,14 @@
       "fw_gfx",
       "-Mpanel_paint=../fw_widget/src/panel_paint.zig"
     ],
-    "tests/abi_test.zig": [
+    "tests/abi.zig": [
       "--dep",
       "err",
       "--dep",
       "fw_translate_abi",
       "--dep",
       "tokenizer",
-      "-Mroot=tests/abi_test.zig",
+      "-Mroot=tests/abi.zig",
       "-Merr=src/internal/err.zig",
       "--dep",
       "err",
@@ -1076,12 +1076,12 @@
       "sidecar",
       "-Moverlay_mask=src/internal/overlay_mask.zig"
     ],
-    "tests/marian_abi_test.zig": [
+    "tests/marian_abi.zig": [
       "--dep",
       "err",
       "--dep",
       "marian_abi",
-      "-Mroot=tests/marian_abi_test.zig",
+      "-Mroot=tests/marian_abi.zig",
       "-Merr=src/internal/err.zig",
       "--dep",
       "marian",

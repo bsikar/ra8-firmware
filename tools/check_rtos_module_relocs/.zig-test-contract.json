@@ -1,12 +1,12 @@
 {
   "test_roots": [
-    "tests/elf32_test.zig",
-    "tests/check_test.zig",
-    "tests/report_test.zig",
-    "tests/layout_test.zig",
-    "tests/records_test.zig",
-    "tests/table_test.zig",
-    "tests/coverage_test.zig",
+    "tests/elf32.zig",
+    "tests/check.zig",
+    "tests/report.zig",
+    "tests/layout.zig",
+    "tests/records.zig",
+    "tests/table.zig",
+    "tests/coverage.zig",
     "src/arm.zig",
     "src/check.zig",
     "src/layout.zig",
@@ -24,14 +24,14 @@
     "src/report.zig",
     "src/root.zig",
     "src/table.zig",
-    "tests/check_test.zig",
-    "tests/coverage_test.zig",
-    "tests/elf32_test.zig",
+    "tests/check.zig",
+    "tests/coverage.zig",
+    "tests/elf32.zig",
     "tests/elf_fixture.zig",
-    "tests/layout_test.zig",
-    "tests/records_test.zig",
-    "tests/report_test.zig",
-    "tests/table_test.zig"
+    "tests/layout.zig",
+    "tests/records.zig",
+    "tests/report.zig",
+    "tests/table.zig"
   ],
   "minimum_tests": 54
 }

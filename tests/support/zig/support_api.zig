@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig host-test compatibility surface for `tests/support/zig/*`
-//! (`ra8_c6link_model_test.zig`, `fw_os_host_test.zig`, `fw_if_fs_contract_test.zig`,
-//! `fw_if_fs_cursor_test.zig`).
+//! (`ra8_c6link_model.zig`, `fw_os_host.zig`, `fw_if_fs_contract.zig`,
+//! `fw_if_fs_cursor.zig`).
 
 const common = @import("host_common_api");
 

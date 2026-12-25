@@ -5,7 +5,7 @@
 //! it compiles, the flag order that decides which core it is built for, and
 //! the include path it is allowed to reach.
 //!
-//! Split out of build_graph_test.zig, which reached the 1000-line ceiling
+//! Split out of build_graph.zig, which reached the 1000-line ceiling
 //! scripts/checks/check_file_size.py holds every Zig source to. Same module,
 //! reached from that file's `_ = @import(...)`, so these run under
 //! `zig build test-zig` exactly as they did inline.

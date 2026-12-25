@@ -17,7 +17,7 @@ pub fn addTests(
         .optimize = optimize,
     });
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tools/ra8_ci_tools/tests/ci_tools_test.zig"),
+        .root_source_file = b.path("tools/ra8_ci_tools/tests/ci_tools.zig"),
         .target = host_target,
         .optimize = optimize,
     });

@@ -1,13 +1,13 @@
 {
   "test_roots": [
-    "tests/vectors_test.zig"
+    "tests/vectors.zig"
   ],
   "covered_sources": [
     "src/ffi.zig",
     "src/firmware.zig",
     "src/lib.zig",
     "src/vectors.zig",
-    "tests/vectors_test.zig"
+    "tests/vectors.zig"
   ],
   "minimum_tests": 5
 }

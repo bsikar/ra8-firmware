@@ -109,7 +109,7 @@ pub fn build(b: *std.Build) void {
 
     if (!is_freestanding) {
         const zig_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/rabook_import_zig_test.zig"),
+            .root_source_file = b.path("tests/rabook_import_zig.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
@@ -154,10 +154,10 @@ pub fn build(b: *std.Build) void {
             needs_miniz: bool,
         };
         const cases = [_]TestCase{
-            .{ .name = "test_rabook_import_crc", .src = "tests/rabook_import_crc_test.zig", .needs_compiler_stack = false, .needs_miniz = false },
-            .{ .name = "test_rabook_import", .src = "tests/rabook_import_test.zig", .needs_compiler_stack = false, .needs_miniz = true },
-            .{ .name = "test_rabook_import_streamed", .src = "tests/rabook_import_streamed_test.zig", .needs_compiler_stack = true, .needs_miniz = true },
-            .{ .name = "test_rabook_import_m33", .src = "tests/rabook_import_m33_test.zig", .needs_compiler_stack = true, .needs_miniz = true },
+            .{ .name = "test_rabook_import_crc", .src = "tests/rabook_import_crc.zig", .needs_compiler_stack = false, .needs_miniz = false },
+            .{ .name = "test_rabook_import", .src = "tests/rabook_import.zig", .needs_compiler_stack = false, .needs_miniz = true },
+            .{ .name = "test_rabook_import_streamed", .src = "tests/rabook_import_streamed.zig", .needs_compiler_stack = true, .needs_miniz = true },
+            .{ .name = "test_rabook_import_m33", .src = "tests/rabook_import_m33.zig", .needs_compiler_stack = true, .needs_miniz = true },
         };
 
         for (cases) |tc| {

@@ -1,8 +1,8 @@
 {
   "test_roots": [
-    "tests/pipeline_test.zig",
+    "tests/pipeline.zig",
     "src/internal/bundle.zig",
-    "tests/reconcile_test.zig",
+    "tests/reconcile.zig",
     "src/internal/err.zig",
     "src/update.zig",
     "src/bundle.zig",
@@ -18,8 +18,8 @@
     "src/reconcile.zig",
     "src/root.zig",
     "src/update.zig",
-    "tests/pipeline_test.zig",
-    "tests/reconcile_test.zig"
+    "tests/pipeline.zig",
+    "tests/reconcile.zig"
   ],
   "standalone_source_args": {
     "src/bundle.zig": [
@@ -201,14 +201,14 @@
       "-Mpipeline=src/internal/pipeline.zig",
       "-Merr=src/internal/err.zig"
     ],
-    "tests/reconcile_test.zig": [
+    "tests/reconcile.zig": [
       "--dep",
       "err",
       "--dep",
       "bundle",
       "--dep",
       "reconcile",
-      "-Mroot=tests/reconcile_test.zig",
+      "-Mroot=tests/reconcile.zig",
       "--dep",
       "err",
       "--dep",

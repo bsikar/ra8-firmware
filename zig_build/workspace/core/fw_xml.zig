@@ -53,7 +53,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(reader_tests).step);
 
     const xml_compat_test_mod = b.createModule(.{
-        .root_source_file = pb.path("tests/xml_c_test.zig"),
+        .root_source_file = pb.path("tests/xml_c.zig"),
         .target = target,
         .optimize = optimize,
     });

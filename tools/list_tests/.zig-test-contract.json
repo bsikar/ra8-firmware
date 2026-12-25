@@ -1,15 +1,15 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
-    "tests/cli_test.zig",
+    "tests/internal.zig",
+    "tests/cli.zig",
     "src/internal/root.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/cli.zig",
     "src/main.zig",
-    "tests/internal_test.zig",
-    "tests/cli_test.zig"
+    "tests/internal.zig",
+    "tests/cli.zig"
   ],
   "minimum_tests": 36
 }

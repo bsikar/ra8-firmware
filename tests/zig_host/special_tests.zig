@@ -107,7 +107,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
                 break :blk m;
             };
             const mod = b.createModule(.{
-                .root_source_file = repo.path(b, "misc/tests/psa_real_kat_test.zig"),
+                .root_source_file = repo.path(b, "misc/tests/psa_real_kat.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
@@ -146,7 +146,7 @@ fn wireNpuSuites(
             break :blk m;
         };
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "misc/tests/ra8_npu_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/ra8_npu.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -168,7 +168,7 @@ fn wireNpuSuites(
             break :blk m;
         };
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "misc/tests/ra8_npu_loader_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/ra8_npu_loader.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -208,7 +208,7 @@ fn wireStorageSpecialSuites(
 
     if (want_vfs) {
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "misc/tests/vfs_port_demo_consumer_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/vfs_port_demo_consumer.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -231,7 +231,7 @@ fn wireStorageSpecialSuites(
 
     if (want_cs) {
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "misc/tests/ra8_cache_store_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/ra8_cache_store.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -252,7 +252,7 @@ fn wireStorageSpecialSuites(
 
     if (want_lx) {
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "misc/tests/lx_fs_backend_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/lx_fs_backend.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -272,7 +272,7 @@ fn wireStorageSpecialSuites(
 
     if (want_e2e) {
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "misc/tests/lx_fs_vfs_e2e_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/lx_fs_vfs_e2e.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -293,7 +293,7 @@ fn wireStorageSpecialSuites(
     if (want_demo) {
         const demo_dir = "../examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo";
         const mod = b.createModule(.{
-            .root_source_file = repo.path(b, "misc/tests/cache_store_demo_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/cache_store_demo.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,

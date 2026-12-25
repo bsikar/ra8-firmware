@@ -33,7 +33,7 @@ test "the off-target define is scoped strictly to declared library sources" {
     try std.testing.expectEqualStrings("-DRA8_OFF_TARGET", off_target_define);
     const declared: []const []const u8 = &.{"fw_crypto"};
     try std.testing.expect(isOffTargetSource(declared, "libs/fw_crypto/src/fw_crypto.zig"));
-    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_crypto/tests/fw_crypto_test.zig"));
+    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_crypto/tests/fw_crypto.zig"));
     try std.testing.expect(!isOffTargetSource(declared, "libs/fw_core/src/ra8_scb.zig"));
     try std.testing.expect(!isOffTargetSource(&.{}, "libs/fw_crypto/src/fw_crypto.zig"));
 }

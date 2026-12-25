@@ -1,13 +1,13 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig"
+    "tests/abi.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
     "src/wdt_supervisor.zig",
-    "tests/abi_test.zig"
+    "tests/abi.zig"
   ],
   "standalone_source_args": {
     "src/wdt_supervisor.zig": [

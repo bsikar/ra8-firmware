@@ -7,7 +7,7 @@
  *
  * Everything from SECTIONS down is byte-identical to the EK-RA8D2 fragment,
  * which explains why .cpu1_image carries an explicit address and why the two
- * symbols live in a tracked file. tests/zig_build_graph/ra8p1_cpu1_ld_test.zig
+ * symbols live in a tracked file. tests/zig_build_graph/ra8p1_cpu1_ld.zig
  * holds the two copies together.
  */
 

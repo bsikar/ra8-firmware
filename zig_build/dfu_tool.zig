@@ -32,7 +32,7 @@ pub fn add(
     dfu_step.dependOn(&run.step);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tools/ra8_dfu_tool/tests/dfu_tool_test.zig"),
+        .root_source_file = b.path("tools/ra8_dfu_tool/tests/dfu_tool.zig"),
         .target = target,
         .optimize = optimize,
     });

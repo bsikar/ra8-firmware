@@ -126,10 +126,10 @@ pub fn build(b: *std.Build) void {
         needs_fonts: bool,
     };
     const test_suites = [_]Suite{
-        .{ .root = "tests/unit_test.zig", .needs_fonts = false },
-        .{ .root = "tests/opentype_test.zig", .needs_fonts = false },
-        .{ .root = "tests/golden_test.zig", .needs_fonts = true },
-        .{ .root = "tests/fuzz_test.zig", .needs_fonts = true },
+        .{ .root = "tests/unit.zig", .needs_fonts = false },
+        .{ .root = "tests/opentype.zig", .needs_fonts = false },
+        .{ .root = "tests/golden.zig", .needs_fonts = true },
+        .{ .root = "tests/fuzz.zig", .needs_fonts = true },
     };
 
     for (test_suites) |suite| {

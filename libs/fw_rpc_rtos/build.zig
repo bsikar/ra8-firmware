@@ -27,10 +27,10 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_rpc_rtos tests");
 
     const roots = [_][]const u8{
-        "tests/queue_test.zig",
-        "tests/session_test.zig",
-        "tests/module_test.zig",
-        "tests/module_session_test.zig",
+        "tests/queue.zig",
+        "tests/session.zig",
+        "tests/module.zig",
+        "tests/module_session.zig",
     };
     for (roots) |root| {
         const test_module = b.createModule(.{

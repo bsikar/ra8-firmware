@@ -66,7 +66,7 @@ fn addPosixTestStep(
     core_lib: *std.Build.Step.Compile,
 ) void {
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/posix_test.zig"),
+        .root_source_file = b.path("tests/posix.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

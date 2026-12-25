@@ -4,8 +4,8 @@
 //! Integration test root for `libs/fw_reader`.
 
 test {
-    _ = @import("facade_test.zig");
-    _ = @import("cache_prerender_test.zig");
-    _ = @import("dict_test.zig");
-    _ = @import("bench_test.zig");
+    _ = @import("facade.zig");
+    _ = @import("cache_prerender.zig");
+    _ = @import("dict.zig");
+    _ = @import("bench.zig");
 }

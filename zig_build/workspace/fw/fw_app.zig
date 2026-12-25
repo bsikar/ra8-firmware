@@ -56,7 +56,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/internal_test.zig"),
+        .root_source_file = pb.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -64,7 +64,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/abi_test.zig"),
+        .root_source_file = pb.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -83,7 +83,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     });
 
     const appimg_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/appimg_test.zig"),
+        .root_source_file = pb.path("tests/appimg.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -91,7 +91,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const appimg_tests = b.addTest(.{ .root_module = appimg_test_module });
 
     const appimg_verify_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/appimg_verify_test.zig"),
+        .root_source_file = pb.path("tests/appimg_verify.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -104,7 +104,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const appimg_pack_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/appimg_pack_test.zig"),
+        .root_source_file = pb.path("tests/appimg_pack.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -134,7 +134,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     pb.exportArtifact("fwapp_pack", pack_tool);
 
     var module_pack_tests: [2]*std.Build.Step.Compile = undefined;
-    inline for (.{ "tests/txm_preamble_test.zig", "tests/module_pack_test.zig" }, 0..) |path, index| {
+    inline for (.{ "tests/txm_preamble.zig", "tests/module_pack.zig" }, 0..) |path, index| {
         const test_module = b.createModule(.{
             .root_source_file = pb.path(path),
             .target = target,
@@ -152,7 +152,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     var app_api_tests: [2]*std.Build.Step.Compile = undefined;
-    inline for (.{ "tests/app_api_test.zig", "tests/app_api_refusal_test.zig" }, 0..) |path, index| {
+    inline for (.{ "tests/app_api.zig", "tests/app_api_refusal.zig" }, 0..) |path, index| {
         const test_module = b.createModule(.{
             .root_source_file = pb.path(path),
             .target = target,
@@ -165,7 +165,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     // The production Ed25519 verify backend (RA8FW-291), tested through the
     // packer: signed in, admitted; tampered, unsigned and wrong-key refused.
     const ed25519_backend_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/ed25519_backend_test.zig"),
+        .root_source_file = pb.path("tests/ed25519_backend.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -214,8 +214,8 @@ pub fn build(pb: *ws.PkgBuilder) void {
         test_step.dependOn(&b.addRunArtifact(unit).step);
     }
     inline for (.{
-        "tests/abi_version_skew_test.zig",
-        "tests/app_lifecycle_integration_test.zig",
+        "tests/abi_version_skew.zig",
+        "tests/app_lifecycle_integration.zig",
     }) |test_path| {
         const tm = b.createModule(.{
             .root_source_file = pb.path(test_path),

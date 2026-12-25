@@ -65,13 +65,13 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&b.addRunArtifact(perf_harness_tests).step);
 
     const test_files = [_][]const u8{
-        "tests/scheduler_test.zig",
-        "tests/sync_test.zig",
-        "tests/isolation_test.zig",
-        "tests/module_fw_os_test.zig",
-        "tests/pi_deadlock_stress_test.zig",
-        "tests/mpu_fault_torture_test.zig",
-        "tests/ipc_ring_soak_test.zig",
+        "tests/scheduler.zig",
+        "tests/sync.zig",
+        "tests/isolation.zig",
+        "tests/module_fw_os.zig",
+        "tests/pi_deadlock_stress.zig",
+        "tests/mpu_fault_torture.zig",
+        "tests/ipc_ring_soak.zig",
     };
 
     for (test_files) |path| {

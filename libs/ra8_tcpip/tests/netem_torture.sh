@@ -4,7 +4,7 @@
 #
 # RA8FW-1729: Optional Linux network-namespace + `tc netem` impaired-link
 # helper script for kernel-level validation alongside the pure-Zig virtual
-# link torture suite (`tests/tcp_torture_test.zig`).
+# link torture suite (`tests/tcp_torture.zig`).
 #
 # Usage (requires CAP_NET_ADMIN / root on Linux):
 #   sudo ./libs/ra8_tcpip/tests/netem_torture.sh [loss|reorder|dup|mtu-blackhole|combined]

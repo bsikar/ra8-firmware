@@ -1,7 +1,7 @@
 {
   "test_roots": [
-    "tests/sdk_test.zig",
-    "tests/samples_test.zig",
+    "tests/sdk.zig",
+    "tests/samples.zig",
     "src/root.zig"
   ],
   "covered_sources": [
@@ -16,8 +16,8 @@
     "src/apps/game_2048.zig",
     "src/apps/pomodoro.zig",
     "src/apps/hex_viewer.zig",
-    "tests/sdk_test.zig",
-    "tests/samples_test.zig"
+    "tests/sdk.zig",
+    "tests/samples.zig"
   ],
   "minimum_tests": 6
 }

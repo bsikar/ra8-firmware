@@ -80,21 +80,21 @@ fn addTests(
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = usb_mod })).step);
 
     const test_files = [_][]const u8{
-        "tests/ch9_desc_test.zig",
-        "tests/ch9_conformance_test.zig",
-        "tests/device_cdc_test.zig",
-        "tests/device_msc_test.zig",
-        "tests/device_hid_test.zig",
-        "tests/hid_classes_test.zig",
-        "tests/device_dfu_test.zig",
-        "tests/device_uac_test.zig",
-        "tests/device_uac2_test.zig",
-        "tests/host_hub_test.zig",
-        "tests/host_hub_stress_test.zig",
-        "tests/host_cdc_ecm_test.zig",
-        "tests/composite_and_edge_test.zig",
-        "tests/composite_cdc_msc_dfu_test.zig",
-        "tests/eil_throughput_test.zig",
+        "tests/ch9_desc.zig",
+        "tests/ch9_conformance.zig",
+        "tests/device_cdc.zig",
+        "tests/device_msc.zig",
+        "tests/device_hid.zig",
+        "tests/hid_classes.zig",
+        "tests/device_dfu.zig",
+        "tests/device_uac.zig",
+        "tests/device_uac2.zig",
+        "tests/host_hub.zig",
+        "tests/host_hub_stress.zig",
+        "tests/host_cdc_ecm.zig",
+        "tests/composite_and_edge.zig",
+        "tests/composite_cdc_msc_dfu.zig",
+        "tests/eil_throughput.zig",
     };
     for (test_files) |tf| {
         const mod = b.createModule(.{
@@ -107,7 +107,7 @@ fn addTests(
     }
 
     const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/usb_runtime_test.zig"),
+        .root_source_file = b.path("tests/usb_runtime.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -135,7 +135,7 @@ fn addTests(
         inq_mod.addImport("usb_types", usb_types_mod);
 
         const port_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/usbx_port_test.zig"),
+            .root_source_file = b.path("tests/usbx_port.zig"),
             .target = target,
             .optimize = optimize,
         });

@@ -94,7 +94,7 @@ pub fn build(b: *std.Build) void {
     });
     configureWorkerDeps(jw_mod, fw_core_mod, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
     const worker_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/worker_test.zig"),
+        .root_source_file = b.path("tests/worker.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -120,7 +120,7 @@ pub fn build(b: *std.Build) void {
     test_options.addOptionPath("worker_exe", worker.getEmittedBin());
 
     const cbz2jof_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/cbz2jof_test.zig"),
+        .root_source_file = b.path("tests/cbz2jof.zig"),
         .target = target,
         .optimize = optimize,
     });

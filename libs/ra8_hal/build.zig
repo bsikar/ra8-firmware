@@ -350,10 +350,10 @@ pub fn build(b: *std.Build) void {
         .{ .name = "rsip_ecc", .source = "src/internal/rsip_ecc.zig", .root = null },
         .{ .name = "rsip_rsa", .source = "src/internal/rsip_rsa.zig", .root = null },
         .{ .name = "rsip_key_injection", .source = "src/internal/rsip_key_injection.zig", .root = null },
-        .{ .name = "audio_source_pdm", .source = "src/audio_source_pdm.zig", .root = "tests/audio_source_pdm_test.zig" },
+        .{ .name = "audio_source_pdm", .source = "src/audio_source_pdm.zig", .root = "tests/audio_source_pdm.zig" },
         .{ .name = "audio_source_pdm_policy", .source = "src/internal/audio_source_pdm.zig", .root = null },
-        .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu.zig", .root = "tests/camera_source_ceu_test.zig" },
-        .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open.zig", .root = "tests/camera_ov5640_open_test.zig" },
+        .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu.zig", .root = "tests/camera_source_ceu.zig" },
+        .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open.zig", .root = "tests/camera_ov5640_open.zig" },
     };
     for (units) |unit| {
         const unit_module = b.createModule(.{
@@ -388,7 +388,7 @@ pub fn build(b: *std.Build) void {
 
     // Pure-Zig register package unit and ABI/layout contract tests.
     const regs_unit_mod = b.createModule(.{
-        .root_source_file = b.path("tests/regs_test.zig"),
+        .root_source_file = b.path("tests/regs.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -397,7 +397,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(regs_unit_tests).step);
 
     const regs_parity_mod = b.createModule(.{
-        .root_source_file = b.path("tests/regs_parity_test.zig"),
+        .root_source_file = b.path("tests/regs_parity.zig"),
         .target = target,
         .optimize = optimize,
     });

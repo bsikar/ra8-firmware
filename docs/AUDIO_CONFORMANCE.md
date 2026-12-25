@@ -203,12 +203,12 @@ mathematical real-time cycle ceiling per 1024-sample stereo frame is:
 
 ### 7.1 Deterministic Harness Test Coverage (`libs/fw_audio/tests/harness/`)
 
-- **`sink_test.zig`:** C-ABI struct layouts, null/uninitialized guards, bounded
+- **`sink.zig`:** C-ABI struct layouts, null/uninitialized guards, bounded
   `writeAllFrames` stall timeout (`err.hw_timeout`), `PcmCaptureSink` rate-switch/
   pause/underrun/overrun tracking, `WavSink` canonical 44-byte RIFF/WAVE header
   for PCM & IEEE float32 + mid-stream rate-switch rejection, `EmulatorTapSink`
   SSIE0 32-bit word packing + tap callback CRC-32 verification.
-- **`gapless_test.zig`:** End-to-end **FLAC -> Opus -> MP3 -> AAC** gapless
+- **`gapless.zig`:** End-to-end **FLAC -> Opus -> MP3 -> AAC** gapless
   transition sequence under active `BiquadEqGainHook` (`gain = 0.85`, shelf
   `alpha = 0.30`), asserting:
   - Exact trimming of Opus (`312`), MP3 (`1105`), and AAC (`1024`) leading delays
@@ -219,7 +219,7 @@ mathematical real-time cycle ceiling per 1024-sample stereo frame is:
   - Deterministic streaming through `EmulatorTapSink` with zero overruns.
   - Negative fault-injection tests confirming dropped frames and phase jumps fail
     `ContinuityReport.passed()`.
-- **`profiler_test.zig`:** EK-RA8D2 DTCM/SRAM budget enforcement, exact 48/96/192 kHz
+- **`profiler.zig`:** EK-RA8D2 DTCM/SRAM budget enforcement, exact 48/96/192 kHz
   frame deadline formulas, bit-exact parity for multiple-of-4 and odd tail lengths
   across all three DSP kernels, real host monotonic clock stats, and mandatory
   `.ek_ra8d2_silicon_hil_pending` provenance verification.

@@ -101,7 +101,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/internal_test.zig"),
+        .root_source_file = pb.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -109,7 +109,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/abi_test.zig"),
+        .root_source_file = pb.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -125,7 +125,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     label_module.addImport("fw_box_core", box_core_mod);
     label_module.addImport("fw_ui_core", ui_core_mod);
     const label_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/label_test.zig"),
+        .root_source_file = pb.path("tests/label.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -141,7 +141,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     button_module.addImport("fw_box_core", box_core_mod);
     button_module.addImport("fw_ui_core", ui_core_mod);
     const button_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/button_test.zig"),
+        .root_source_file = pb.path("tests/button.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -154,7 +154,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const host_render_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/host_render_test.zig"),
+        .root_source_file = pb.path("tests/host_render.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -173,7 +173,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     host_render_test_module.addImport("debug", debug_module);
     const host_render_tests = b.addTest(.{ .root_module = host_render_test_module });
     const icon_render_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/icon_render_test.zig"),
+        .root_source_file = pb.path("tests/icon_render.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -182,7 +182,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     icon_render_test_module.addImport("debug", debug_module);
     const icon_render_tests = b.addTest(.{ .root_module = icon_render_test_module });
     const label_ui_size_render_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/label_ui_size_render_test.zig"),
+        .root_source_file = pb.path("tests/label_ui_size_render.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -190,7 +190,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     label_ui_size_render_test_module.addImport("abi", host_render_abi_module);
     const label_ui_size_render_tests = b.addTest(.{ .root_module = label_ui_size_render_test_module });
     const text_field_render_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/text_field_render_test.zig"),
+        .root_source_file = pb.path("tests/text_field_render.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -218,7 +218,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     eink_paint_module.addImport("fw_gfx", gfx_module);
     eink_paint_module.addImport("panel_paint", panel_paint_module);
     const surface_render_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/surface_render_test.zig"),
+        .root_source_file = pb.path("tests/surface_render.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -227,7 +227,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     surface_render_test_module.addImport("abi", host_render_abi_module);
     const surface_render_tests = b.addTest(.{ .root_module = surface_render_test_module });
     const eink_render_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/eink_render_test.zig"),
+        .root_source_file = pb.path("tests/eink_render.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -248,14 +248,14 @@ pub fn build(pb: *ws.PkgBuilder) void {
     host_pkg_module.addImport("ui", ui_module);
     host_pkg_module.addImport("fw_widget", host_render_abi_module);
     const host_pkg_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/host_package_test.zig"),
+        .root_source_file = pb.path("tests/host_package.zig"),
         .target = target,
         .optimize = optimize,
     });
     host_pkg_test_module.addImport("host_pkg", host_pkg_module);
     const host_pkg_tests = b.addTest(.{ .root_module = host_pkg_test_module });
     const gfx_module_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/gfx_module_test.zig"),
+        .root_source_file = pb.path("tests/gfx_module.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -270,7 +270,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     toggle_module.addImport("fw_box_core", box_core_mod);
     toggle_module.addImport("fw_ui_core", ui_core_mod);
     const toggle_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/toggle_test.zig"),
+        .root_source_file = pb.path("tests/toggle.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -286,7 +286,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     segmented_module.addImport("fw_box_core", box_core_mod);
     segmented_module.addImport("fw_ui_core", ui_core_mod);
     const segmented_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/segmented_test.zig"),
+        .root_source_file = pb.path("tests/segmented.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -302,7 +302,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     progress_bar_module.addImport("fw_box_core", box_core_mod);
     progress_bar_module.addImport("fw_ui_core", ui_core_mod);
     const progress_bar_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/progress_bar_test.zig"),
+        .root_source_file = pb.path("tests/progress_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -318,7 +318,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     level_bar_module.addImport("fw_box_core", box_core_mod);
     level_bar_module.addImport("fw_ui_core", ui_core_mod);
     const level_bar_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/level_bar_test.zig"),
+        .root_source_file = pb.path("tests/level_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -334,7 +334,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     status_bar_module.addImport("fw_box_core", box_core_mod);
     status_bar_module.addImport("fw_ui_core", ui_core_mod);
     const status_bar_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/status_bar_test.zig"),
+        .root_source_file = pb.path("tests/status_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -350,7 +350,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     toolbar_module.addImport("fw_box_core", box_core_mod);
     toolbar_module.addImport("fw_ui_core", ui_core_mod);
     const toolbar_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/toolbar_test.zig"),
+        .root_source_file = pb.path("tests/toolbar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -366,7 +366,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     keyboard_module.addImport("fw_box_core", box_core_mod);
     keyboard_module.addImport("fw_ui_core", ui_core_mod);
     const keyboard_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/keyboard_test.zig"),
+        .root_source_file = pb.path("tests/keyboard.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -382,7 +382,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     nav_bar_module.addImport("fw_box_core", box_core_mod);
     nav_bar_module.addImport("fw_ui_core", ui_core_mod);
     const nav_bar_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/nav_bar_test.zig"),
+        .root_source_file = pb.path("tests/nav_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -399,7 +399,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     panel_module.addImport("fw_ui_core", ui_core_mod);
     if (optimize == .debug) panel_module.addImport("debug", debug_module);
     const panel_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/panel_test.zig"),
+        .root_source_file = pb.path("tests/panel.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -416,7 +416,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     reflow_view_module.addImport("fw_box_core", box_core_mod);
     reflow_view_module.addImport("fw_ui_core", ui_core_mod);
     const reflow_view_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/reflow_view_test.zig"),
+        .root_source_file = pb.path("tests/reflow_view.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -432,7 +432,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     pager_module.addImport("fw_box_core", box_core_mod);
     pager_module.addImport("fw_ui_core", ui_core_mod);
     const pager_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/pager_test.zig"),
+        .root_source_file = pb.path("tests/pager.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -448,7 +448,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     core_module.addImport("fw_box_core", box_core_mod);
     core_module.addImport("fw_ui_core", ui_core_mod);
     const core_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/core_test.zig"),
+        .root_source_file = pb.path("tests/core.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -465,14 +465,14 @@ pub fn build(pb: *ws.PkgBuilder) void {
     image_module.addImport("fw_box_core", box_core_mod);
     image_module.addImport("fw_ui_core", ui_core_mod);
     const image_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/image_test.zig"),
+        .root_source_file = pb.path("tests/image.zig"),
         .target = target,
         .optimize = optimize,
     });
     image_test_module.addImport("image", image_module);
     const image_tests = b.addTest(.{ .root_module = image_test_module });
     const paint_ops_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/paint_ops_test.zig"),
+        .root_source_file = pb.path("tests/paint_ops.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -492,7 +492,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     image_widget_module.addImport("fw_box_core", box_core_mod);
     image_widget_module.addImport("fw_ui_core", ui_core_mod);
     const image_widget_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/image_widget_test.zig"),
+        .root_source_file = pb.path("tests/image_widget.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -508,7 +508,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     book_module.addImport("fw_box_core", box_core_mod);
     book_module.addImport("fw_ui_core", ui_core_mod);
     const book_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/book_test.zig"),
+        .root_source_file = pb.path("tests/book.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -526,7 +526,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
             .{ .name = "fw_ui_core", .module = ui_core_mod },
         },
     });
-    const list_test_module = b.createModule(.{ .root_source_file = pb.path("tests/list_test.zig"), .target = target, .optimize = optimize });
+    const list_test_module = b.createModule(.{ .root_source_file = pb.path("tests/list.zig"), .target = target, .optimize = optimize });
     list_test_module.addImport("abi", list_module);
     const list_tests = b.addTest(.{ .root_module = list_test_module });
 

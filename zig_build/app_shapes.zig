@@ -673,7 +673,7 @@ pub fn rowsWithShape(entries: []const Entry, shape: Shape) usize {
 
 /// One kind of app the cross-build table has never built, with the app that
 /// would be the cheapest one to add and what adding it would cost. Held in
-/// BOTH directions by app_shapes_test.zig: a shape in the ledger that is
+/// BOTH directions by app_shapes.zig: a shape in the ledger that is
 /// neither cross-built nor listed here fails, and an entry here that no longer
 /// matches any declaration fails too, so this table cannot rot into a list of
 /// shapes the tree stopped having.

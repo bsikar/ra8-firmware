@@ -33,7 +33,7 @@ pub fn add(
     checks_step.dependOn(&run.step);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tools/ra8_build_checks/tests/checks_test.zig"),
+        .root_source_file = b.path("tools/ra8_build_checks/tests/checks.zig"),
         .target = target,
         .optimize = optimize,
     });

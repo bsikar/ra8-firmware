@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const core_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_xz_test.zig"),
+        .root_source_file = b.path("tests/fw_xz.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -41,7 +41,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
 
     const edge_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_xz_edge_test.zig"),
+        .root_source_file = b.path("tests/fw_xz_edge.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -51,7 +51,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(edge_tests).step);
 
     const fuzz_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_xz_fuzz_test.zig"),
+        .root_source_file = b.path("tests/fw_xz_fuzz.zig"),
         .target = target,
         .optimize = optimize,
     });

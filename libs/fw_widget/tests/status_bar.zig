@@ -4,7 +4,7 @@
 //! Tests for the status-bar membrane: the descriptor layout, the bind guards,
 //! the paint order across the band fill, the two aligned labels and the bottom
 //! hairline, and every early-out on the way. Text placement itself belongs to
-//! the shared helper and is covered in `internal_test.zig`.
+//! the shared helper and is covered in `internal.zig`.
 
 const std = @import("std");
 const abi = @import("abi");

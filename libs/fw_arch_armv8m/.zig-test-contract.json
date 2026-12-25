@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/fault_test.zig",
+    "tests/fault.zig",
     "src/internal/systick/reload.zig",
     "src/internal/fault/decode.zig",
     "src/internal/fault/record.zig",
@@ -17,7 +17,7 @@
     "src/root.zig",
     "src/scb.zig",
     "src/systick.zig",
-    "tests/fault_test.zig"
+    "tests/fault.zig"
   ],
   "standalone_source_args": {
     "src/exception.zig": [

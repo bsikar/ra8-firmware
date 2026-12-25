@@ -56,7 +56,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig longstrip tests");
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/longstrip_abi_test.zig"),
+        .root_source_file = b.path("tests/longstrip_abi.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{

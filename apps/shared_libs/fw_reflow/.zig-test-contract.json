@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/reflow_parse_test.zig"
+    "tests/reflow_parse.zig"
   ],
   "covered_sources": [
     "src/ra8_img_imgdec.zig",
@@ -32,27 +32,27 @@
     "src/reflow_tokenize_lex.zig",
     "src/reflow_unicode.zig",
     "src/standalone_build_options.zig",
-    "tests/ra8_img_imgdec_test.zig",
-    "tests/reflow_bidi_test.zig",
-    "tests/reflow_css_cascade_test.zig",
+    "tests/ra8_img_imgdec.zig",
+    "tests/reflow_bidi.zig",
+    "tests/reflow_css_cascade.zig",
     "tests/reflow_image_test_seam.zig",
-    "tests/reflow_parse_test.zig",
+    "tests/reflow_parse.zig",
     "tests/reflow_render_test_seam.zig",
-    "tests/reflow_shaping_test.zig",
+    "tests/reflow_shaping.zig",
     "tests/reflow_shaping_test_font.zig",
-    "tests/reflow_svg_doc_test.zig",
-    "tests/reflow_svg_path_test.zig",
-    "tests/reflow_svg_shape_test.zig",
-    "tests/reflow_svg_test.zig",
-    "tests/reflow_adversarial_oom_test.zig",
+    "tests/reflow_svg_doc.zig",
+    "tests/reflow_svg_path.zig",
+    "tests/reflow_svg_shape.zig",
+    "tests/reflow_svg.zig",
+    "tests/reflow_adversarial_oom.zig",
     "src/reflow_hyphen.zig",
     "src/reflow_knuth_plass.zig",
     "src/reflow_vertical.zig",
     "src/reflow_ruby.zig",
     "src/reflow_table_blocks.zig",
     "src/reflow_footnote.zig",
-    "tests/reflow_typography_unit_test.zig",
-    "tests/reflow_typography_golden_test.zig"
+    "tests/reflow_typography_unit.zig",
+    "tests/reflow_typography_golden.zig"
   ],
   "standalone_source_args": {
     "src/reflow_cache.zig": [

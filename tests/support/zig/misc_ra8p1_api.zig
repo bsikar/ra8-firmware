@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host-test compatibility surface for `tests/misc/tests/ra8_board_ra8p1_cov_test.zig`.
+//! Pure-Zig host-test compatibility surface for `tests/misc/tests/ra8_board_ra8p1_cov.zig`.
 //! Kept separate from EK-RA8D2 board constants so RA8P1 board definitions and
 //! `ra8p1_test_board_*` prefixed symbols stay cleanly isolated.
 

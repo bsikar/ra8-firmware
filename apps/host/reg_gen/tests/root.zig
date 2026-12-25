@@ -4,7 +4,6 @@
 
 comptime {
     _ = @import("c23_cc.zig");
-    _ = @import("c23_cc_test.zig");
-    _ = @import("generator_test.zig");
-    _ = @import("main_test.zig");
+    _ = @import("generator.zig");
+    _ = @import("main.zig");
 }

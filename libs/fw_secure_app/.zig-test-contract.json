@@ -1,7 +1,7 @@
 {
   "test_roots": [
     "src/secure_app.zig",
-    "tests/abi_test.zig"
+    "tests/abi.zig"
   ],
   "covered_sources": [
     "src/internal/aes.zig",
@@ -14,7 +14,7 @@
     "src/internal/vault.zig",
     "src/internal/vocab.zig",
     "src/secure_app.zig",
-    "tests/abi_test.zig"
+    "tests/abi.zig"
   ],
   "standalone_source_args": {
     "src/internal/key_import.zig": [

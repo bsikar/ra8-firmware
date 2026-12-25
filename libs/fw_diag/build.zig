@@ -51,7 +51,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_unit.step);
 
     const integ_mod = b.createModule(.{
-        .root_source_file = b.path("tests/shell_integration_test.zig"),
+        .root_source_file = b.path("tests/shell_integration.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{

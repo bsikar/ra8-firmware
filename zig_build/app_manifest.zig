@@ -311,7 +311,7 @@ pub fn addTests(
 ) void {
     addIndexModule(b, graph_test_mod);
     const mod = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/app_manifest_test.zig"),
+        .root_source_file = b.path("tests/zig_build_graph/app_manifest.zig"),
         .target = b.graph.host,
     });
     mod.addImport("build_graph", graph_test_mod.import_table.get("build_graph").?);

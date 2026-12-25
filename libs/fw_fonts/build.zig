@@ -63,7 +63,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/fonts_test.zig"),
+        .root_source_file = b.path("tests/fonts.zig"),
         .target = target,
         .optimize = optimize,
     });

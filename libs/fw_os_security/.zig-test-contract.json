@@ -1,12 +1,12 @@
 {
   "test_roots": [
     "src/root.zig",
-    "tests/keystore_test.zig",
-    "tests/fwapp_verify_test.zig",
-    "tests/secure_boot_meta_test.zig",
-    "tests/phase2_security_test.zig",
-    "tests/phase3_security_test.zig",
-    "tests/phase4_security_test.zig"
+    "tests/keystore.zig",
+    "tests/fwapp_verify.zig",
+    "tests/secure_boot_meta.zig",
+    "tests/phase2_security.zig",
+    "tests/phase3_security.zig",
+    "tests/phase4_security.zig"
   ],
   "covered_sources": [
     "src/audit_log.zig",
@@ -19,12 +19,12 @@
     "src/sealed_backup.zig",
     "src/secure_boot_meta.zig",
     "src/tls_pinning.zig",
-    "tests/fwapp_verify_test.zig",
-    "tests/keystore_test.zig",
-    "tests/phase2_security_test.zig",
-    "tests/phase3_security_test.zig",
-    "tests/phase4_security_test.zig",
-    "tests/secure_boot_meta_test.zig"
+    "tests/fwapp_verify.zig",
+    "tests/keystore.zig",
+    "tests/phase2_security.zig",
+    "tests/phase3_security.zig",
+    "tests/phase4_security.zig",
+    "tests/secure_boot_meta.zig"
   ],
   "minimum_tests": 34
 }

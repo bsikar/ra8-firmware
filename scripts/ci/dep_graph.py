@@ -364,10 +364,30 @@ def _collect_test_targets(repo_root: Path, modules: set[str]) -> _TestRegistry:
             ):
                 continue
             name = zfile.stem
-            if not (name.endswith("_test") or name.startswith(("test_", "fuzz_"))):
-                continue
             rel_z = zfile.relative_to(repo_root).as_posix()
             if auto_root.name != "tests" and "/tests/" not in rel_z:
+                continue
+            if rel_z.startswith(
+                (
+                    "tests/mocks/",
+                    "tests/support/",
+                    "tests/fixtures/",
+                    "tests/zig_host/",
+                    "tests/bench/",
+                    "tests/golden/",
+                )
+            ):
+                continue
+            if name in {"build", "root", "mocks", "helpers"} or name.endswith(
+                ("_helper", "_harness", "_api", "_types", "_fake", "_stub")
+            ):
+                continue
+            is_test_dir = (
+                "/tests/" in rel_z
+                or rel_z.startswith("tests/zig_build_graph/")
+                or (auto_root.name == "tests" and "/" not in rel_z[len("tests/") :])
+            )
+            if not (is_test_dir or name.startswith(("test_", "fuzz_"))):
                 continue
             reg.ensure_test(name, name)
             reg.register_zig_source(name, rel_z)

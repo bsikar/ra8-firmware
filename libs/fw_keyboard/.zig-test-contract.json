@@ -1,14 +1,14 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
+    "tests/internal.zig",
+    "tests/abi.zig",
     "src/internal/root.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/fw_keyboard.zig",
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
+    "tests/internal.zig",
+    "tests/abi.zig",
     "tests/abi_fixture.zig"
   ],
   "minimum_tests": 85

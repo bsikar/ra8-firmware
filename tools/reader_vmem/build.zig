@@ -40,7 +40,7 @@ pub fn build(b: *std.Build) void {
     });
     ws_mod.addImport("fw_mem", mem_dep.module("fw_mem"));
     const ws_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/workspace_test.zig"),
+        .root_source_file = b.path("tests/workspace.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -57,7 +57,7 @@ pub fn build(b: *std.Build) void {
     const test_options = b.addOptions();
     test_options.addOptionPath("tool_exe", exe.getEmittedBin());
     const ztest_mod = b.createModule(.{
-        .root_source_file = b.path("tests/reader_vmem_test.zig"),
+        .root_source_file = b.path("tests/reader_vmem.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -26,7 +26,7 @@ pub fn addTests(b: *std.Build, zig_test_step: *std.Build.Step, optimize: std.bui
     opts.addOptionPath("tool_exe", exe.getEmittedBin());
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tools/ra8_emu_hil/tests/emu_hil_test.zig"),
+        .root_source_file = b.path("tools/ra8_emu_hil/tests/emu_hil.zig"),
         .target = b.graph.host,
         .optimize = optimize,
     });

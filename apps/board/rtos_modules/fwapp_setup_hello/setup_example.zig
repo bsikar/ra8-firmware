@@ -22,7 +22,7 @@
 //! The build graph's version of these steps is zig_build/
 //! fwapp_pack.zig (add, addCheck) and its verify test is fwapp_check.zig,
 //! which runs against the real arm/mod_hello_m33.fwapp the build installs.
-//! Unit tests verifying this walkthrough live in tests/zig_build_graph/fwapp_setup_test.zig.
+//! Unit tests verifying this walkthrough live in tests/zig_build_graph/fwapp_setup.zig.
 
 const std = @import("std");
 const module_pack = @import("module_pack");
@@ -36,7 +36,7 @@ const Ed25519 = std.crypto.sign.Ed25519;
 
 /// The example module image: filler code over the 16-word preamble. The
 /// shell entry sits 0x228 bytes in and the start stack is 0x400, the same
-/// shape module_pack_test.zig signs with.
+/// shape module_pack.zig signs with.
 pub const image_len: usize = 0x2D4;
 
 /// The example identity: display and storage, no network, the grant an

@@ -8,7 +8,7 @@
 //!
 //! The mount and recovery half lives in `mount.zig`, so the seven
 //! `priv_cache_store_*` helpers it defines are declared here as externs. That
-//! link-time seam is what lets `tests/abi_test.zig` substitute a RAM medium,
+//! link-time seam is what lets `tests/abi.zig` substitute a RAM medium,
 //! and it is the whole seam: nothing in this file speaks to
 //! LevelX except `lx_nor_flash_close` on the close path, which is what keeps
 //! the runtime path testable over a RAM medium.

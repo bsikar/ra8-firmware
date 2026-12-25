@@ -58,7 +58,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/internal_test.zig"),
+        .root_source_file = pb.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -66,7 +66,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/abi_test.zig"),
+        .root_source_file = pb.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -74,7 +74,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const abi_txn_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/abi_txn_test.zig"),
+        .root_source_file = pb.path("tests/abi_txn.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -82,7 +82,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const abi_txn_tests = b.addTest(.{ .root_module = abi_txn_test_module });
 
     const path_abi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/path_api_test.zig"),
+        .root_source_file = pb.path("tests/path_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -95,7 +95,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const path_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/path_test.zig"),
+        .root_source_file = pb.path("tests/path.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -109,7 +109,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const clock_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/clock_test.zig"),
+        .root_source_file = pb.path("tests/clock.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -123,7 +123,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const timer_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/timer_test.zig"),
+        .root_source_file = pb.path("tests/timer.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -137,7 +137,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const rng_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/rng_test.zig"),
+        .root_source_file = pb.path("tests/rng.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -151,7 +151,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const gpio_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/gpio_test.zig"),
+        .root_source_file = pb.path("tests/gpio.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -165,7 +165,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const uart_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/uart_test.zig"),
+        .root_source_file = pb.path("tests/uart.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -179,7 +179,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const spi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/spi_test.zig"),
+        .root_source_file = pb.path("tests/spi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -193,7 +193,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const i2c_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/i2c_test.zig"),
+        .root_source_file = pb.path("tests/i2c.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -207,7 +207,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const dma_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/dma_test.zig"),
+        .root_source_file = pb.path("tests/dma.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -221,7 +221,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const pwm_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/pwm_test.zig"),
+        .root_source_file = pb.path("tests/pwm.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -234,7 +234,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const os_contract_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/os_contract_test.zig"),
+        .root_source_file = pb.path("tests/os_contract.zig"),
         .target = target,
         .optimize = optimize,
     });

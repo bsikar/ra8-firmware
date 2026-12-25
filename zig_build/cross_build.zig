@@ -336,7 +336,7 @@ pub fn addMiddlewareParityTests(
     build_graph_mod: *std.Build.Module,
 ) void {
     const mw_parity_module = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/middleware_parity_test.zig"),
+        .root_source_file = b.path("tests/zig_build_graph/middleware_parity.zig"),
         .target = b.graph.host,
     });
     mw_parity_module.addImport("build_graph", build_graph_mod);

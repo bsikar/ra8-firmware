@@ -60,7 +60,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -73,7 +73,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const desc_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/desc_abi_test.zig"),
+        .root_source_file = b.path("tests/desc_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -86,7 +86,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const compose_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/compose_abi_test.zig"),
+        .root_source_file = b.path("tests/compose_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -99,7 +99,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const device_open_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/device_open_abi_test.zig"),
+        .root_source_file = b.path("tests/device_open_abi.zig"),
         .target = target,
         .optimize = optimize,
     });

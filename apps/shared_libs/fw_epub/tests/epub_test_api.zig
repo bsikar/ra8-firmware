@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig C-ABI compatibility surface for `fw_epub/tests/*_c_test.zig`,
+//! Pure-Zig C-ABI compatibility surface for `fw_epub/tests/*_c.zig`,
 //! replacing C header imports without altering test behavior.
 
 const build_options = @import("build_options");

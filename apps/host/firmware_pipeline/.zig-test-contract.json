@@ -1,9 +1,9 @@
 {
   "test_roots": [
     "tests/native.zig",
-    "tests/cli_test.zig",
-    "tests/io_test.zig",
-    "tests/abi_test.zig"
+    "tests/cli.zig",
+    "tests/io.zig",
+    "tests/abi.zig"
   ],
   "covered_sources": [
     "src/abi_types.zig",
@@ -14,9 +14,9 @@
     "src/io_types.zig",
     "src/main.zig",
     "src/provider.zig",
-    "tests/abi_test.zig",
-    "tests/cli_test.zig",
-    "tests/io_test.zig",
+    "tests/abi.zig",
+    "tests/cli.zig",
+    "tests/io.zig",
     "tests/native.zig"
   ],
   "standalone_source_args": {

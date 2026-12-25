@@ -30,7 +30,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "app_runtime", .module = app_runtime_mod }},
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = sdk_inline_mod })).step);
-    inline for (.{ "tests/sdk_test.zig", "tests/samples_test.zig" }) |path| {
+    inline for (.{ "tests/sdk.zig", "tests/samples.zig" }) |path| {
         const tm = b.createModule(.{
             .root_source_file = b.path(path),
             .target = target,

@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     b.step("run", "Run native build checks").dependOn(&run_tool.step);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/checks_test.zig"),
+        .root_source_file = b.path("tests/checks.zig"),
         .target = target,
         .optimize = optimize,
     });

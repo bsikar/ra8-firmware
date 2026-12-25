@@ -88,49 +88,49 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "usb_port",
             .source = "src/internal/usb_port.zig",
-            .root = "tests/usb_port_test.zig",
+            .root = "tests/usb_port.zig",
             .needs_config = false,
         },
         .{
             .name = "bringup",
             .source = "src/internal/bringup.zig",
-            .root = "tests/bringup_test.zig",
+            .root = "tests/bringup.zig",
             .needs_config = false,
         },
         .{
             .name = "clock_profile",
             .source = "src/internal/clock_profile.zig",
-            .root = "tests/clock_profile_test.zig",
+            .root = "tests/clock_profile.zig",
             .needs_config = false,
         },
         .{
             .name = "clocks",
             .source = "src/internal/clocks.zig",
-            .root = "tests/clocks_test.zig",
+            .root = "tests/clocks.zig",
             .needs_config = false,
         },
         .{
             .name = "uart_console",
             .source = "src/internal/uart_console.zig",
-            .root = "tests/uart_console_test.zig",
+            .root = "tests/uart_console.zig",
             .needs_config = false,
         },
         .{
             .name = "camera",
             .source = "src/internal/camera.zig",
-            .root = "tests/camera_test.zig",
+            .root = "tests/camera.zig",
             .needs_config = false,
         },
         .{
             .name = "camera_xclk",
             .source = "src/internal/camera_xclk.zig",
-            .root = "tests/camera_xclk_test.zig",
+            .root = "tests/camera_xclk.zig",
             .needs_config = false,
         },
         .{
             .name = "audio",
             .source = "src/internal/audio.zig",
-            .root = "tests/audio_test.zig",
+            .root = "tests/audio.zig",
             .needs_config = false,
         },
         .{
@@ -142,19 +142,19 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "io_expander",
             .source = "src/internal/io_expander.zig",
-            .root = "tests/io_expander_test.zig",
+            .root = "tests/io_expander.zig",
             .needs_config = false,
         },
         .{
             .name = "io_exp_bus",
             .source = "src/internal/io_exp_bus.zig",
-            .root = "tests/io_exp_bus_test.zig",
+            .root = "tests/io_exp_bus.zig",
             .needs_config = false,
         },
         .{
             .name = "usbhs",
             .source = "src/internal/usbhs.zig",
-            .root = "tests/usbhs_test.zig",
+            .root = "tests/usbhs.zig",
             .needs_config = false,
         },
         .{
@@ -166,13 +166,13 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "pdm_pins",
             .source = "src/internal/pdm_pins.zig",
-            .root = "tests/pdm_pins_test.zig",
+            .root = "tests/pdm_pins.zig",
             .needs_config = false,
         },
         .{
             .name = "touch",
             .source = "src/internal/touch.zig",
-            .root = "tests/touch_test.zig",
+            .root = "tests/touch.zig",
             .needs_config = false,
         },
         .{
@@ -184,25 +184,25 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "eth_phy",
             .source = "src/internal/eth_phy.zig",
-            .root = "tests/eth_phy_test.zig",
+            .root = "tests/eth_phy.zig",
             .needs_config = false,
         },
         .{
             .name = "ethernet",
             .source = "src/internal/ethernet.zig",
-            .root = "tests/ethernet_test.zig",
+            .root = "tests/ethernet.zig",
             .needs_config = false,
         },
         .{
             .name = "leds",
             .source = "src/internal/leds.zig",
-            .root = "tests/leds_test.zig",
+            .root = "tests/leds.zig",
             .needs_config = false,
         },
         .{
             .name = "switches",
             .source = "src/internal/switches.zig",
-            .root = "tests/switches_test.zig",
+            .root = "tests/switches.zig",
             .needs_config = false,
         },
         .{
@@ -214,37 +214,37 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "backdrop",
             .source = "src/internal/backdrop.zig",
-            .root = "tests/backdrop_test.zig",
+            .root = "tests/backdrop.zig",
             .needs_config = false,
         },
         .{
             .name = "panel",
             .source = "src/internal/panel.zig",
-            .root = "tests/panel_test.zig",
+            .root = "tests/panel.zig",
             .needs_config = false,
         },
         .{
             .name = "mipi_panel",
             .source = "src/internal/mipi_panel.zig",
-            .root = "tests/mipi_panel_test.zig",
+            .root = "tests/mipi_panel.zig",
             .needs_config = false,
         },
         .{
             .name = "xspi_pins",
             .source = "src/internal/xspi_pins.zig",
-            .root = "tests/xspi_pins_test.zig",
+            .root = "tests/xspi_pins.zig",
             .needs_config = false,
         },
         .{
             .name = "sdhi_pins",
             .source = "src/internal/sdhi_pins.zig",
-            .root = "tests/sdhi_pins_test.zig",
+            .root = "tests/sdhi_pins.zig",
             .needs_config = false,
         },
         .{
             .name = "arduino",
             .source = "src/internal/arduino.zig",
-            .root = "tests/arduino_test.zig",
+            .root = "tests/arduino.zig",
             .needs_config = false,
         },
         .{
@@ -256,13 +256,13 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "gpt_profile",
             .source = "src/internal/gpt_profile.zig",
-            .root = "tests/gpt_profile_test.zig",
+            .root = "tests/gpt_profile.zig",
             .needs_config = false,
         },
         .{
             .name = "console_stream",
             .source = "src/internal/console_stream.zig",
-            .root = "tests/console_stream_test.zig",
+            .root = "tests/console_stream.zig",
             .needs_config = false,
         },
     };

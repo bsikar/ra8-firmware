@@ -1,8 +1,8 @@
 //! ABI-membrane tests for the namespace and stream facades: the exported
 //! fw_fs_* symbols of those two families driven over the shared fake backend,
 //! so guard order, handle mutation and backend-answer scrubbing stay pinned
-//! host-side. Transactions live in abi_txn_test.zig, and the ra8_path_* exports
-//! this archive also publishes live in path_abi_test.zig.
+//! host-side. Transactions live in abi_txn.zig, and the ra8_path_* exports
+//! this archive also publishes live in path_abi.zig.
 
 const std = @import("std");
 const abi = @import("abi");

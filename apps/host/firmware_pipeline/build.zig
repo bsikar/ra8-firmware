@@ -129,7 +129,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         const cli_mod = b.createModule(.{
-            .root_source_file = b.path("tests/cli_test.zig"),
+            .root_source_file = b.path("tests/cli.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
@@ -152,7 +152,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         const io_mod = b.createModule(.{
-            .root_source_file = b.path("tests/io_test.zig"),
+            .root_source_file = b.path("tests/io.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
@@ -169,7 +169,7 @@ pub fn build(b: *std.Build) void {
 
     {
         const abi_mod = b.createModule(.{
-            .root_source_file = b.path("tests/abi_test.zig"),
+            .root_source_file = b.path("tests/abi.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,

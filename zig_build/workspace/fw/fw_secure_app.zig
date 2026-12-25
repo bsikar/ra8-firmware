@@ -102,7 +102,7 @@ fn addAbiTests(
         });
         vault_module.addOptions("build_config", abi_options);
         const test_module = b.createModule(.{
-            .root_source_file = pb.path("tests/abi_test.zig"),
+            .root_source_file = pb.path("tests/abi.zig"),
             .target = target,
             .optimize = optimize,
         });

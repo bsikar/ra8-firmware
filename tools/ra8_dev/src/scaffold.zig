@@ -175,14 +175,14 @@ pub fn scaffoldProject(
         const desc = try std.fmt.allocPrint(alloc, "Library: {s}", .{name});
         try createFile(io, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatSharedBuildZig(alloc, name), stdout);
         try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
-        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}_test.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
         try stdout.print("\nLibrary {s} scaffolded! You can now depend on it via .libs in an app's app.zon.\n", .{name});
     } else if (std.mem.eql(u8, project_type, "shared_lib")) {
         const dir = try std.fs.path.join(alloc, &.{ target_root, "apps/shared_libs", name });
         const desc = try std.fmt.allocPrint(alloc, "Shared Library: {s}", .{name});
         try createFile(io, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatSharedBuildZig(alloc, name), stdout);
         try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
-        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}_test.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
         try stdout.print("\nProject {s} scaffolded at {s}!\n", .{ name, dir });
     } else if (std.mem.eql(u8, project_type, "host")) {
         const dir = try std.fs.path.join(alloc, &.{ target_root, "apps/host", name });
@@ -190,7 +190,7 @@ pub fn scaffoldProject(
         try createFile(io, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatHostBuildZig(alloc, name), stdout);
         try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src/main.zig" }), try formatHostMain(alloc, name, desc), stdout);
         try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
-        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}_test.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
         try stdout.print("\nProject {s} scaffolded at {s}!\n", .{ name, dir });
     } else {
         const is_ex = std.mem.eql(u8, project_type, "example");

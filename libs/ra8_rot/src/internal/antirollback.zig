@@ -8,7 +8,7 @@
 //! Counter (`ARC_SEC` at `0x02F2_7E00`, 64-bit, values `0..64`, HUM Ch 7.2.22
 //! p 296 and Ch 59.7.4). By keeping both the version comparison and the
 //! step-by-step increment sequencing parameterized over an injected ARC
-//! backend, `tests/antirollback_test.zig` can drive every happy, boundary, and
+//! backend, `tests/antirollback.zig` can drive every happy, boundary, and
 //! fault path deterministically on the host.
 
 /// `ra8_err_t` codes from `fw_core`.

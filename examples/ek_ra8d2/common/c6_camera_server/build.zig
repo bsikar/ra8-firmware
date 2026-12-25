@@ -79,7 +79,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/camera_server_test.zig"),
+        .root_source_file = b.path("tests/camera_server.zig"),
         .target = target,
         .optimize = optimize,
     });

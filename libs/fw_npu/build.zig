@@ -89,10 +89,10 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(mmio_tests).step);
     const test_suites = [_]struct { root: []const u8, needs_vela: bool, needs_abi: bool }{
-        .{ .root = "tests/flatbuffer_test.zig", .needs_vela = false, .needs_abi = false },
-        .{ .root = "tests/vela_test.zig", .needs_vela = true, .needs_abi = false },
-        .{ .root = "tests/ops_test.zig", .needs_vela = false, .needs_abi = false },
-        .{ .root = "tests/parity_test.zig", .needs_vela = true, .needs_abi = true },
+        .{ .root = "tests/flatbuffer.zig", .needs_vela = false, .needs_abi = false },
+        .{ .root = "tests/vela.zig", .needs_vela = true, .needs_abi = false },
+        .{ .root = "tests/ops.zig", .needs_vela = false, .needs_abi = false },
+        .{ .root = "tests/parity.zig", .needs_vela = true, .needs_abi = true },
     };
     for (test_suites) |suite| {
         const mod = b.createModule(.{

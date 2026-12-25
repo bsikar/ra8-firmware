@@ -237,7 +237,7 @@ pub fn buildSupportC6linkModelLib(
 ) *std.Build.Step.Compile {
     _ = c6proto;
     const mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/ra8_c6link_model_test.zig"),
+        .root_source_file = repo.path(b, "support/zig/ra8_c6link_model.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -264,7 +264,7 @@ pub fn buildSupportFwOsLib(
 ) *std.Build.Step.Compile {
     _ = c6proto;
     const mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/fw_os_host_test.zig"),
+        .root_source_file = repo.path(b, "support/zig/fw_os_host.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

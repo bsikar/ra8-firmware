@@ -324,7 +324,7 @@ exceeds capacity, so the distinction cannot quietly erode.
   L1 I/D caches behind `RA8_BOOT_ENABLE_CACHE_MPU`, while explicitly recording
   that M33 C-Cache / S-Cache are external bus caches disabled by default (not a
   cacheless core).
-- `libs/ra8_board_ra8p1/tests/memmap_test.zig` and
+- `libs/ra8_board_ra8p1/tests/memmap.zig` and
   the retired C-era board coverage tests cross-pin the board headers,
   linker scripts, and `ra8_device.h` capacities; final on-silicon verification
   waits on RA8P1 hardware.

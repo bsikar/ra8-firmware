@@ -36,7 +36,7 @@ pub fn build(b: *std.Build) void {
     b.step("run", "Run the ra8_verify CLI").dependOn(&run_cmd.step);
 
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/verify_test.zig"),
+        .root_source_file = b.path("tests/verify.zig"),
         .target = target,
         .optimize = optimize,
     });

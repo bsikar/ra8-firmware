@@ -1,9 +1,9 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
-    "tests/mount_test.zig",
-    "tests/primitives_test.zig",
+    "tests/internal.zig",
+    "tests/abi.zig",
+    "tests/mount.zig",
+    "tests/primitives.zig",
     "src/internal/root.zig"
   ],
   "covered_sources": [
@@ -11,11 +11,11 @@
     "src/mount.zig",
     "src/fw_cache_store.zig",
     "src/root.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "tests/cache_fake.zig",
-    "tests/internal_test.zig",
-    "tests/mount_test.zig",
-    "tests/primitives_test.zig"
+    "tests/internal.zig",
+    "tests/mount.zig",
+    "tests/primitives.zig"
   ],
   "minimum_tests": 131
 }

@@ -1,9 +1,9 @@
 {
   "test_roots": [
-    "tests/unit_test.zig",
-    "tests/golden_test.zig",
-    "tests/fuzz_test.zig",
-    "tests/opentype_test.zig",
+    "tests/unit.zig",
+    "tests/golden.zig",
+    "tests/fuzz.zig",
+    "tests/opentype.zig",
     "src/root.zig"
   ],
   "covered_sources": [
@@ -18,10 +18,10 @@
     "src/raster.zig",
     "src/root.zig",
     "src/font_api.zig",
-    "tests/unit_test.zig",
-    "tests/golden_test.zig",
-    "tests/fuzz_test.zig",
-    "tests/opentype_test.zig"
+    "tests/unit.zig",
+    "tests/golden.zig",
+    "tests/fuzz.zig",
+    "tests/opentype.zig"
   ],
   "minimum_tests": 17
 }

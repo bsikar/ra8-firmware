@@ -1,8 +1,8 @@
 {
   "test_roots": [
-    "tests/unit_test.zig",
+    "tests/unit.zig",
     "src/internal/root.zig",
-    "tests/abi_test.zig"
+    "tests/abi.zig"
   ],
   "covered_sources": [
     "ns/ra8_ns_rot_header.zig",
@@ -18,8 +18,8 @@
     "src/internal/sau.zig",
     "src/internal/standalone_build_options.zig",
     "src/tz_secure_boot.zig",
-    "tests/abi_test.zig",
-    "tests/unit_test.zig"
+    "tests/abi.zig",
+    "tests/unit.zig"
   ],
   "standalone_source_args": {
     "ns/ra8_ns_rot_header.zig": [

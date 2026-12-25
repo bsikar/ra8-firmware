@@ -14,7 +14,7 @@
 //!
 //! Everything here is a pure function over source TEXT, so the rules are unit
 //! tested on fixtures in this file and then applied to the REAL two files in
-//! command_surface_test.zig, which embeds them. Nothing reads the filesystem
+//! command_surface.zig, which embeds them. Nothing reads the filesystem
 //! or assumes a working directory.
 
 const std = @import("std");

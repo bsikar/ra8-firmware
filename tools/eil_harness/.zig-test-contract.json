@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/eil_harness_test.zig"
+    "tests/eil_harness.zig"
   ],
   "covered_sources": [
     "src/ipc.zig",
@@ -13,7 +13,7 @@
     "src/reports.zig",
     "src/root.zig",
     "src/main.zig",
-    "tests/eil_harness_test.zig"
+    "tests/eil_harness.zig"
   ],
   "minimum_tests": 14
 }

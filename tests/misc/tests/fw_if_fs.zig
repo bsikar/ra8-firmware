@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const posix_cases = @import("fw_if_fs_posix_cases_test.zig");
+const posix_cases = @import("fw_if_fs_posix_cases.zig");
 
 const k_test_disk_blocks: u32 = 1024;
 const k_test_file_work: u32 = 64;

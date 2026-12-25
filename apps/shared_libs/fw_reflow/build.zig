@@ -150,7 +150,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig reflow parse and fw_layout tests");
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/reflow_parse_test.zig"),
+        .root_source_file = b.path("tests/reflow_parse.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

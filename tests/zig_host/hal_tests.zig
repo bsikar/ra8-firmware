@@ -18,123 +18,123 @@ pub const SuiteSpec = struct {
 const specs = [_]SuiteSpec{
     .{
         .name = "test_ra8_adc",
-        .root_source = "hal/tests/ra8_adc_test.zig",
+        .root_source = "hal/tests/ra8_adc.zig",
     },
     .{
         .name = "test_ra8_adc_scan",
-        .root_source = "hal/tests/ra8_adc_scan_test.zig",
+        .root_source = "hal/tests/ra8_adc_scan.zig",
     },
     .{
         .name = "test_ra8_adc_selfdiag",
-        .root_source = "hal/tests/ra8_adc_selfdiag_test.zig",
+        .root_source = "hal/tests/ra8_adc_selfdiag.zig",
     },
     .{
         .name = "test_ra8_canfd",
-        .root_source = "hal/tests/ra8_canfd_test.zig",
+        .root_source = "hal/tests/ra8_canfd.zig",
     },
     .{
         .name = "test_ra8_canfd_afl",
-        .root_source = "hal/tests/ra8_canfd_afl_test.zig",
+        .root_source = "hal/tests/ra8_canfd_afl.zig",
     },
     .{
         .name = "test_ra8_canfd_ctrl",
-        .root_source = "hal/tests/ra8_canfd_ctrl_test.zig",
+        .root_source = "hal/tests/ra8_canfd_ctrl.zig",
     },
     .{
         .name = "test_ra8_canfd_frame_cov",
-        .root_source = "hal/tests/ra8_canfd_frame_cov_test.zig",
+        .root_source = "hal/tests/ra8_canfd_frame_cov.zig",
     },
     .{
         .name = "test_ra8_canfd_tdc",
-        .root_source = "hal/tests/ra8_canfd_tdc_test.zig",
+        .root_source = "hal/tests/ra8_canfd_tdc.zig",
     },
     .{
         .name = "test_ra8_cgc",
-        .root_source = "hal/tests/ra8_cgc_test.zig",
+        .root_source = "hal/tests/ra8_cgc.zig",
     },
     .{
         .name = "test_ra8_cgc_eswclk_cov",
-        .root_source = "hal/tests/ra8_cgc_eswclk_cov_test.zig",
+        .root_source = "hal/tests/ra8_cgc_eswclk_cov.zig",
     },
     .{
         .name = "test_ra8_cgc_extended",
-        .root_source = "hal/tests/ra8_cgc_extended_test.zig",
+        .root_source = "hal/tests/ra8_cgc_extended.zig",
     },
     .{
         .name = "test_ra8_dac_b",
-        .root_source = "hal/tests/ra8_dac_b_test.zig",
+        .root_source = "hal/tests/ra8_dac_b.zig",
     },
     .{
         .name = "test_ra8_dma",
-        .root_source = "hal/tests/ra8_dma_test.zig",
+        .root_source = "hal/tests/ra8_dma.zig",
     },
     .{
         .name = "test_ra8_dma_cov",
-        .root_source = "hal/tests/ra8_dma_cov_test.zig",
+        .root_source = "hal/tests/ra8_dma_cov.zig",
     },
     .{
         .name = "test_ra8_dmac",
-        .root_source = "hal/tests/ra8_dmac_test.zig",
+        .root_source = "hal/tests/ra8_dmac.zig",
     },
     .{
         .name = "test_ra8_ether_phy",
-        .root_source = "hal/tests/ra8_ether_phy_test.zig",
+        .root_source = "hal/tests/ra8_ether_phy.zig",
     },
     .{
         .name = "test_ra8_ether_phy_cov",
-        .root_source = "hal/tests/ra8_ether_phy_cov_test.zig",
+        .root_source = "hal/tests/ra8_ether_phy_cov.zig",
     },
     .{
         .name = "test_ra8_fuelgauge",
-        .root_source = "hal/tests/ra8_fuelgauge_test.zig",
+        .root_source = "hal/tests/ra8_fuelgauge.zig",
     },
     .{
         .name = "test_ra8_glcdc",
-        .root_source = "hal/tests/ra8_glcdc_test.zig",
+        .root_source = "hal/tests/ra8_glcdc.zig",
     },
     .{
         .name = "test_ra8_glcdc_gamma",
-        .root_source = "hal/tests/ra8_glcdc_gamma_test.zig",
+        .root_source = "hal/tests/ra8_glcdc_gamma.zig",
     },
     .{
         .name = "test_ra8_gpio",
-        .root_source = "hal/tests/ra8_gpio_test.zig",
+        .root_source = "hal/tests/ra8_gpio.zig",
     },
     .{
         .name = "test_ra8_gpt",
-        .root_source = "hal/tests/ra8_gpt_test.zig",
+        .root_source = "hal/tests/ra8_gpt.zig",
     },
     .{
         .name = "test_ra8_gpt_capture",
-        .root_source = "hal/tests/ra8_gpt_capture_test.zig",
+        .root_source = "hal/tests/ra8_gpt_capture.zig",
     },
     .{
         .name = "test_ra8_gpt_pwm_dma",
-        .root_source = "hal/tests/ra8_gpt_pwm_dma_test.zig",
+        .root_source = "hal/tests/ra8_gpt_pwm_dma.zig",
     },
     .{
         .name = "test_ra8_hw_err",
-        .root_source = "hal/tests/ra8_hw_err_test.zig",
+        .root_source = "hal/tests/ra8_hw_err.zig",
     },
     .{
         .name = "test_ra8_hw_err_cov",
-        .root_source = "hal/tests/ra8_hw_err_cov_test.zig",
+        .root_source = "hal/tests/ra8_hw_err_cov.zig",
     },
     .{
         .name = "test_ra8_i2c",
-        .root_source = "hal/tests/ra8_i2c_test.zig",
+        .root_source = "hal/tests/ra8_i2c.zig",
     },
     .{
         .name = "test_ra8_i3c",
-        .root_source = "hal/tests/ra8_i3c_test.zig",
+        .root_source = "hal/tests/ra8_i3c.zig",
     },
     .{
         .name = "test_ra8_i3c_cov",
-        .root_source = "hal/tests/ra8_i3c_cov_test.zig",
+        .root_source = "hal/tests/ra8_i3c_cov.zig",
     },
     .{
         .name = "test_ra8_i3c_i2c",
-        .root_source = "hal/tests/ra8_i3c_i2c_test.zig",
+        .root_source = "hal/tests/ra8_i3c_i2c.zig",
     },
 };
 

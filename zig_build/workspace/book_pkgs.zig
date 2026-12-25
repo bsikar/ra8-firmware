@@ -102,10 +102,10 @@ fn buildFwNpu(pb: *ws.PkgBuilder) void {
     const test_step = pb.addStep("test", "Run Zig fw_npu unit, bounds, and parity tests");
     runModTest(pb, test_step, addMod(pb, "src/mmio.zig", &.{}, null));
     const suites = [_]struct { root: []const u8, vela: bool, abi: bool }{
-        .{ .root = "tests/flatbuffer_test.zig", .vela = false, .abi = false },
-        .{ .root = "tests/vela_test.zig", .vela = true, .abi = false },
-        .{ .root = "tests/ops_test.zig", .vela = false, .abi = false },
-        .{ .root = "tests/parity_test.zig", .vela = true, .abi = true },
+        .{ .root = "tests/flatbuffer.zig", .vela = false, .abi = false },
+        .{ .root = "tests/vela.zig", .vela = true, .abi = false },
+        .{ .root = "tests/ops.zig", .vela = false, .abi = false },
+        .{ .root = "tests/parity.zig", .vela = true, .abi = true },
     };
     for (suites) |s| {
         const m = addMod(pb, s.root, &.{.{ .name = "fw_npu", .module = pkg_mod }}, null);
@@ -396,7 +396,7 @@ fn buildFwCompress(pb: *ws.PkgBuilder) void {
     _ = addLib(pb, "fw_compress", addMod(pb, "src/fw_compress.zig", &.{}, true), false, !free);
     const test_step = pb.addStep("test", "Run fw_compress package tests");
     const abi_test = addMod(pb, "src/fw_compress.zig", &.{}, null);
-    const zig_test = addMod(pb, "tests/fw_compress_test.zig", &.{
+    const zig_test = addMod(pb, "tests/fw_compress.zig", &.{
         .{ .name = "fw_compress", .module = addMod(pb, "src/compress.zig", &.{}, null) },
         .{ .name = "fw_deflate", .module = def_mod },
     }, null);
@@ -571,7 +571,7 @@ fn buildFwReflow(pb: *ws.PkgBuilder) void {
     _ = addLib(pb, "fw_reflow_parse", lib_mod, true, !free);
     const v2_lib = addLib(pb, "fw_reflow_v2", v2_mod, true, !free);
     const test_step = pb.addStep("test", "Run Zig reflow parse and fw_layout tests");
-    const tmod = addMod(pb, "tests/reflow_parse_test.zig", &.{
+    const tmod = addMod(pb, "tests/reflow_parse.zig", &.{
         .{ .name = "fw_reflow", .module = pure_mod },
         .{ .name = "fw_ttf", .module = ttf_dep.module("fw_ttf") },
         .{ .name = "ra8_stbtt_guard", .module = imgdec_dep.module("stbtt_guard") },
@@ -621,10 +621,10 @@ fn buildFwWebp(pb: *ws.PkgBuilder) void {
     sut_mod.linkLibrary(pb.dependency("fw_mem", dep_opts).artifact("fw_mem"));
     runModTest(pb, test_step, sut_mod);
     for ([_][]const u8{
-        "tests/unit_test.zig",
-        "tests/golden_test.zig",
-        "tests/fuzz_test.zig",
-        "tests/adversarial_oom_test.zig",
+        "tests/unit.zig",
+        "tests/golden.zig",
+        "tests/fuzz.zig",
+        "tests/adversarial_oom.zig",
     }) |tf| {
         addImportTest(pb, test_step, tf, "fw_webp", webp_core);
     }
@@ -637,6 +637,6 @@ fn buildFontToC(pb: *ws.PkgBuilder) void {
     });
     pb.exportArtifact("font_to_c", exe);
     const test_step = pb.addStep("test", "Run font_to_c tests");
-    addImportTest(pb, test_step, "tests/internal_test.zig", "implementation", addMod(pb, "src/internal/root.zig", &.{}, null));
-    addImportTest(pb, test_step, "tests/cli_test.zig", "cli", addMod(pb, "src/cli.zig", &.{}, null));
+    addImportTest(pb, test_step, "tests/internal.zig", "implementation", addMod(pb, "src/internal/root.zig", &.{}, null));
+    addImportTest(pb, test_step, "tests/cli.zig", "cli", addMod(pb, "src/cli.zig", &.{}, null));
 }

@@ -6,7 +6,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("misc_part1_api");
-const root_tests = @import("fw_if_fs_posix_root_test.zig");
+const root_tests = @import("fw_if_fs_posix_root.zig");
 
 const k_posix_test_work_bytes: usize = 8192;
 const k_posix_test_path_bytes: usize = 256;

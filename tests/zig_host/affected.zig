@@ -192,9 +192,33 @@ fn findModuleByName(name: []const u8, modules: []const []const u8) ?[]const u8 {
     return null;
 }
 
-fn isZigTestFileName(base: []const u8) bool {
+fn isZigTestFilePath(rel: []const u8) bool {
+    const base = std.fs.path.basename(rel);
     if (!std.mem.endsWith(u8, base, ".zig")) return false;
-    return std.mem.endsWith(u8, base, "_test.zig") or
+    if (std.mem.eql(u8, base, "build.zig") or std.mem.eql(u8, base, "root.zig")) return false;
+    if (std.mem.startsWith(u8, rel, "tests/mocks/") or
+        std.mem.startsWith(u8, rel, "tests/support/") or
+        std.mem.startsWith(u8, rel, "tests/fixtures/") or
+        std.mem.startsWith(u8, rel, "tests/zig_host/") or
+        std.mem.startsWith(u8, rel, "tests/bench/") or
+        std.mem.startsWith(u8, rel, "tests/golden/"))
+    {
+        return false;
+    }
+    const stem = base[0 .. base.len - 4];
+    if (std.mem.endsWith(u8, stem, "_helper") or
+        std.mem.endsWith(u8, stem, "_harness") or
+        std.mem.endsWith(u8, stem, "_api") or
+        std.mem.endsWith(u8, stem, "_types") or
+        std.mem.endsWith(u8, stem, "_fake") or
+        std.mem.endsWith(u8, stem, "_stub") or
+        std.mem.eql(u8, stem, "mocks") or
+        std.mem.eql(u8, stem, "helpers"))
+    {
+        return false;
+    }
+    return std.mem.indexOf(u8, rel, "/tests/") != null or
+        std.mem.startsWith(u8, rel, "tests/zig_build_graph/") or
         std.mem.startsWith(u8, base, "test_") or
         std.mem.startsWith(u8, base, "fuzz_");
 }
@@ -358,7 +382,7 @@ pub fn buildRepoGraph(
     try collectFilesWithExt(arena, repo_root, io, "tests", &.{".zig"}, false, &zig_tests);
     for (zig_tests.items) |trel| {
         const base = std.fs.path.basename(trel);
-        if (!isZigTestFileName(base)) continue;
+        if (!isZigTestFilePath(trel)) continue;
         const stem = std.fs.path.stem(base);
         try addMapListItem(arena, &source_to_tests, trel, stem);
         const bytes = repo_root.readFileAlloc(io, trel, arena, .limited(512 * 1024)) catch continue;
@@ -374,7 +398,7 @@ pub fn buildRepoGraph(
         try collectFilesWithExt(arena, repo_root, io, mod_tests_rel, &.{".zig"}, false, &mod_zig_tests);
         for (mod_zig_tests.items) |trel| {
             const base = std.fs.path.basename(trel);
-            if (!isZigTestFileName(base)) continue;
+            if (!isZigTestFilePath(trel)) continue;
             const stem = std.fs.path.stem(base);
             try addMapListItem(arena, &source_to_tests, trel, stem);
             try addMapListItem(arena, &module_to_tests, mod, stem);
@@ -659,7 +683,7 @@ test "scoped plan tracks pure-Zig modules, @import edges, and fails open when un
     try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zleaf/src/leaf.zig", .data = "pub const x = 1;\n" });
     try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zmid/build.zig", .data = "// zig\n" });
     try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zmid/src/mid.zig", .data = "const z = @import(\"zleaf\");\n" });
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zmid/tests/mid_test.zig", .data = "const std = @import(\"std\");\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zmid/tests/mid.zig", .data = "const std = @import(\"std\");\n" });
     try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zbaren/src/b.zig", .data = "pub const y = 2;\n" });
 
     const graph = try buildRepoGraph(a, tmp.dir, std.testing.io);

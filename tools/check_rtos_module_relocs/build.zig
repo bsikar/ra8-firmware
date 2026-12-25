@@ -49,13 +49,13 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig check_rtos_module_relocs tests");
     const roots = [_][]const u8{
-        "tests/elf32_test.zig",
-        "tests/check_test.zig",
-        "tests/report_test.zig",
-        "tests/layout_test.zig",
-        "tests/records_test.zig",
-        "tests/table_test.zig",
-        "tests/coverage_test.zig",
+        "tests/elf32.zig",
+        "tests/check.zig",
+        "tests/report.zig",
+        "tests/layout.zig",
+        "tests/records.zig",
+        "tests/table.zig",
+        "tests/coverage.zig",
     };
     for ([_][]const u8{ "src/arm.zig", "src/check.zig", "src/layout.zig", "src/records.zig" }) |src_root| {
         const inline_mod = b.createModule(.{

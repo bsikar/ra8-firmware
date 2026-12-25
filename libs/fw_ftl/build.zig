@@ -60,7 +60,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
+        .root_source_file = b.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -68,7 +68,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -69,9 +69,9 @@ pub fn build(b: *std.Build) void {
         source: []const u8,
         root: []const u8,
     }{
-        .{ .name = "pins", .source = "src/internal/pins.zig", .root = "tests/pins_test.zig" },
-        .{ .name = "identity", .source = "src/internal/identity.zig", .root = "tests/identity_test.zig" },
-        .{ .name = "console", .source = "src/internal/console.zig", .root = "tests/console_test.zig" },
+        .{ .name = "pins", .source = "src/internal/pins.zig", .root = "tests/pins.zig" },
+        .{ .name = "identity", .source = "src/internal/identity.zig", .root = "tests/identity.zig" },
+        .{ .name = "console", .source = "src/internal/console.zig", .root = "tests/console.zig" },
     };
     for (suites) |suite| {
         const under_test = b.createModule(.{
@@ -104,7 +104,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const memmap_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/memmap_test.zig"),
+        .root_source_file = b.path("tests/memmap.zig"),
         .target = target,
         .optimize = optimize,
     });

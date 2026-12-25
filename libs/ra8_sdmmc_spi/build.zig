@@ -48,7 +48,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -56,7 +56,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const driver_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/driver_test.zig"),
+        .root_source_file = b.path("tests/driver.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -64,7 +64,7 @@ pub fn build(b: *std.Build) void {
     const driver_tests = b.addTest(.{ .root_module = driver_test_module });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
+        .root_source_file = b.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });

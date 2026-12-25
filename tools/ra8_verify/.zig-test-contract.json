@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/verify_test.zig"
+    "tests/verify.zig"
   ],
   "covered_sources": [
     "src/fs_util.zig",
@@ -14,7 +14,7 @@
     "src/diff_legacy.zig",
     "src/root.zig",
     "src/main.zig",
-    "tests/verify_test.zig"
+    "tests/verify.zig"
   ],
   "minimum_tests": 12
 }

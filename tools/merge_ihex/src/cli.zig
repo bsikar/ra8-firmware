@@ -5,7 +5,7 @@
 //! implementation this change deletes.
 //!
 //! The exit-status contract is the part callers depend on and is pinned by
-//! `tests/cli_test.zig`:
+//! `tests/cli.zig`:
 //!
 //!   0  the merged image was written
 //!   1  an input could not be read, or the output could not be written

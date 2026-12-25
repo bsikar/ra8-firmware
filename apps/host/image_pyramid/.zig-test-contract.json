@@ -6,8 +6,8 @@
     "src/codec.zig",
     "src/degrade.zig",
     "src/main.zig",
-    "tests/codec_test.zig",
-    "tests/degrade_test.zig",
+    "tests/codec.zig",
+    "tests/degrade.zig",
     "tests/integration.zig",
     "tests/root.zig"
   ],

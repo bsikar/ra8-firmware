@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(unit_tests).step);
 
     const golden_mod = b.createModule(.{
-        .root_source_file = b.path("tests/golden_render_test.zig"),
+        .root_source_file = b.path("tests/golden_render.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{.{ .name = "fw_shell", .module = shell_module }},
@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(golden_tests).step);
 
     const flow_mod = b.createModule(.{
-        .root_source_file = b.path("tests/navigation_flow_test.zig"),
+        .root_source_file = b.path("tests/navigation_flow.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{.{ .name = "fw_shell", .module = shell_module }},

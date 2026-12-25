@@ -103,11 +103,11 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run all fw_deflate unit, roundtrip, ZIP, and fuzz tests");
 
     const test_suites = [_][]const u8{
-        "tests/checksum_test.zig",
-        "tests/huffman_test.zig",
-        "tests/inflate_deflate_test.zig",
-        "tests/zip_test.zig",
-        "tests/fuzz_malformed_test.zig",
+        "tests/checksum.zig",
+        "tests/huffman.zig",
+        "tests/inflate_deflate.zig",
+        "tests/zip.zig",
+        "tests/fuzz_malformed.zig",
     };
 
     for (test_suites) |suite_path| {
@@ -135,7 +135,7 @@ pub fn build(b: *std.Build) void {
         .root_module = compat_mod,
     });
     const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/archive_api_test.zig"),
+        .root_source_file = b.path("tests/archive_api.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

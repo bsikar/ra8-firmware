@@ -1,16 +1,16 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig",
-    "tests/store_test.zig"
+    "tests/abi.zig",
+    "tests/store.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
     "src/devcfg.zig",
     "src/store_extra_mram.zig",
-    "tests/abi_test.zig",
-    "tests/store_test.zig"
+    "tests/abi.zig",
+    "tests/store.zig"
   ],
   "standalone_source_args": {
     "src/devcfg.zig": [

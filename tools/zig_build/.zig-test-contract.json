@@ -8,9 +8,9 @@
     "macos_host.zig",
     "macho.zig",
     "ar.zig",
-    "tests/macos_host_test.zig",
-    "tests/macho_test.zig",
-    "tests/ar_test.zig",
+    "tests/macos_host.zig",
+    "tests/macho.zig",
+    "tests/ar.zig",
     "tests/root.zig"
   ],
   "standalone_source_args": {

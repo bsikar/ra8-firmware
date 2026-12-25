@@ -83,7 +83,7 @@ pub fn build(b: *std.Build) void {
     b.step("run", "Run the ra8_eil supervisor/worker CLI").dependOn(&run_cmd.step);
 
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/eil_harness_test.zig"),
+        .root_source_file = b.path("tests/eil_harness.zig"),
         .target = target,
         .optimize = harness_optimize,
         .link_libc = true,

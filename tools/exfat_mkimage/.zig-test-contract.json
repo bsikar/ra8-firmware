@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "tests/exfat_mkimage_test.zig",
+    "tests/exfat_mkimage.zig",
     "src/exfat_mkimage.zig"
   ],
   "covered_sources": [
-    "tests/exfat_mkimage_test.zig",
+    "tests/exfat_mkimage.zig",
     "src/exfat_mkimage.zig"
   ],
   "minimum_tests": 6

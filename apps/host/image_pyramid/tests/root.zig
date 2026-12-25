@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 
 test {
-    _ = @import("codec_test.zig");
-    _ = @import("degrade_test.zig");
+    _ = @import("codec.zig");
+    _ = @import("degrade.zig");
     _ = @import("integration.zig");
 }

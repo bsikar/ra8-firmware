@@ -1,7 +1,7 @@
 //! The programmable fake backend behind the fw_fs_* ABI tests: one Fake state
 //! struct, the three vtables that read it, a full capability set, and the Rig
 //! helper that hands out ports over it. Shared by the namespace and stream
-//! tests in abi_test.zig and the transaction tests in abi_txn_test.zig; holds
+//! tests in abi.zig and the transaction tests in abi_txn.zig; holds
 //! no test blocks of its own.
 
 const std = @import("std");

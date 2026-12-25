@@ -1,7 +1,7 @@
 {
   "test_roots": [
     "src/root.zig",
-    "tests/integration_test.zig"
+    "tests/integration.zig"
   ],
   "covered_sources": [
     "src/downloader.zig",

@@ -56,7 +56,7 @@ pub fn build(b: *std.Build) void {
     eval_mod.linkLibrary(translate_lib);
 
     const eval_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/eval_test.zig"),
+        .root_source_file = b.path("tests/eval.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -71,7 +71,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_eval_tests.step);
 
     const bounds_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fixtures_bounds_test.zig"),
+        .root_source_file = b.path("tests/fixtures_bounds.zig"),
         .target = target,
         .optimize = optimize,
     });

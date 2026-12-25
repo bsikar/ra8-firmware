@@ -33,7 +33,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/net_provision_test.zig"),
+        .root_source_file = b.path("tests/net_provision.zig"),
         .target = target,
         .optimize = optimize,
     });

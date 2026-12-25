@@ -32,7 +32,7 @@ is generated, not stored.
 ## What the banner proves
 
 The boot banner is not a printout, it is the golden -- `hil.conf` pins it and
-`tests/host/tests/app_ereader_zoom_test.zig` derives the identical numbers
+`tests/host/tests/app_ereader_zoom.zig` derives the identical numbers
 from the identical
 `ez_scene_selftest()` on the host. It carries a framebuffer hash for each of four
 scripted viewport states, plus the tile-cache counters, and each is an assertion:

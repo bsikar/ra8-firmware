@@ -77,10 +77,10 @@ fn registerTests(
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "unit", .root_module = ble_module })).step);
 
     const suites = [_]struct { name: []const u8, root: []const u8 }{
-        .{ .name = "att_gatt", .root = "tests/att_gatt_test.zig" },
-        .{ .name = "loopback", .root = "tests/loopback_test.zig" },
-        .{ .name = "conformance_torture", .root = "tests/conformance_torture_test.zig" },
-        .{ .name = "fuzz", .root = "tests/fuzz_test.zig" },
+        .{ .name = "att_gatt", .root = "tests/att_gatt.zig" },
+        .{ .name = "loopback", .root = "tests/loopback.zig" },
+        .{ .name = "conformance_torture", .root = "tests/conformance_torture.zig" },
+        .{ .name = "fuzz", .root = "tests/fuzz.zig" },
     };
     for (suites) |suite| {
         const test_mod = b.createModule(.{
@@ -94,7 +94,7 @@ fn registerTests(
 
     if (b.lazyDependency("ra8_c6proto", .{ .target = target, .optimize = optimize })) |c6_dep| {
         const c6_bridge_mod = b.createModule(.{
-            .root_source_file = b.path("tests/c6proto_bridge_test.zig"),
+            .root_source_file = b.path("tests/c6proto_bridge.zig"),
             .target = target,
             .optimize = optimize,
         });
@@ -109,7 +109,7 @@ fn registerTests(
         .optimize = optimize,
     });
     const port_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/nimble_port_test.zig"),
+        .root_source_file = b.path("tests/nimble_port.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -124,7 +124,7 @@ fn registerTests(
     });
     compat_raw_mod.addImport("ra8_ble_host", ble_module);
     const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/runtime_test.zig"),
+        .root_source_file = b.path("tests/runtime.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -137,7 +137,7 @@ fn registerTests(
         .optimize = optimize,
     });
     const hci_ra8_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/ble_hci_ra8_ble_test.zig"),
+        .root_source_file = b.path("tests/ble_hci_ra8_ble.zig"),
         .target = target,
         .optimize = optimize,
     });

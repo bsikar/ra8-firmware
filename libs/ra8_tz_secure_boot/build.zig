@@ -98,7 +98,7 @@ pub fn build(b: *std.Build) void {
     abi_module.addOptions("build_options", test_options);
 
     const unit_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unit_test.zig"),
+        .root_source_file = b.path("tests/unit.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -107,7 +107,7 @@ pub fn build(b: *std.Build) void {
     const run_unit_tests = b.addRunArtifact(unit_tests);
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -1,8 +1,8 @@
 {
   "test_roots": [
     "src/root.zig",
-    "tests/golden_render_test.zig",
-    "tests/navigation_flow_test.zig"
+    "tests/golden_render.zig",
+    "tests/navigation_flow.zig"
   ],
   "covered_sources": [
     "src/canvas.zig",
@@ -18,8 +18,8 @@
     "src/services.zig",
     "src/shell.zig",
     "src/status_bar.zig",
-    "tests/golden_render_test.zig",
-    "tests/navigation_flow_test.zig"
+    "tests/golden_render.zig",
+    "tests/navigation_flow.zig"
   ],
   "minimum_tests": 28
 }

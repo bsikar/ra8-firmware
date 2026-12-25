@@ -27,12 +27,12 @@ fn addTests(
     test_step.dependOn(&xspi_drv_obj.step);
 
     const test_files = [_][]const u8{
-        "tests/nor_test.zig",
-        "tests/nand_test.zig",
-        "tests/fault_test.zig",
-        "tests/c_abi_test.zig",
-        "tests/power_cut_10k_test.zig",
-        "tests/wear_bbt_enospc_test.zig",
+        "tests/nor.zig",
+        "tests/nand.zig",
+        "tests/fault.zig",
+        "tests/c_abi.zig",
+        "tests/power_cut_10k.zig",
+        "tests/wear_bbt_enospc.zig",
     };
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core_mod })).step);
@@ -65,7 +65,7 @@ fn addTests(
     pt_be.addImport("fw_core", fw_core_mod);
     pt_be.addImport("fw_fs", fw_fs_mod);
     const pt_mod = b.createModule(.{
-        .root_source_file = b.path("tests/levelx_port_test.zig"),
+        .root_source_file = b.path("tests/levelx_port.zig"),
         .target = target,
         .optimize = optimize,
     });

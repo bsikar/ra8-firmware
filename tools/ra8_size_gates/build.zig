@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     b.step("run", "Run stack-usage or app-sizes gate").dependOn(&run_tool.step);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/size_gates_test.zig"),
+        .root_source_file = b.path("tests/size_gates.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -236,4 +236,4 @@ zig test libs/fw_rtos/src/cap_sandbox.zig
 zig fmt --check libs/fw_app libs/fw_app_sdk libs/fw_rtos/src/cap_sandbox.zig
 ```
 
-> **Note on EIL (`ra8-emulator`):** The in-repo suites in `libs/fw_app/tests/app_lifecycle_integration_test.zig` and `libs/fw_app_sdk/tests/samples_test.zig` validate full hot-load, crash isolation, permission denial, and sample-app execution deterministically on the host, while `zig build arm-check` verifies freestanding Cortex-M85 codegen. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.
+> **Note on EIL (`ra8-emulator`):** The in-repo suites in `libs/fw_app/tests/app_lifecycle_integration.zig` and `libs/fw_app_sdk/tests/samples.zig` validate full hot-load, crash isolation, permission denial, and sample-app execution deterministically on the host, while `zig build arm-check` verifies freestanding Cortex-M85 codegen. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.

@@ -25,27 +25,27 @@ pub const MockTestSpec = struct {
 const specs_part1 = [_]MockTestSpec{
     .{
         .name = "test_app_acmphs_compare",
-        .root_source = "mocks/tests/app_acmphs_compare_test.zig",
+        .root_source = "mocks/tests/app_acmphs_compare.zig",
     },
     .{
         .name = "test_app_adc_b_demo",
-        .root_source = "mocks/tests/app_adc_b_demo_test.zig",
+        .root_source = "mocks/tests/app_adc_b_demo.zig",
     },
     .{
         .name = "test_app_agt_periodic",
-        .root_source = "mocks/tests/app_agt_periodic_test.zig",
+        .root_source = "mocks/tests/app_agt_periodic.zig",
     },
     .{
         .name = "test_app_bkup_survival_demo",
-        .root_source = "mocks/tests/app_bkup_survival_demo_test.zig",
+        .root_source = "mocks/tests/app_bkup_survival_demo.zig",
     },
     .{
         .name = "test_app_blink_hal",
-        .root_source = "mocks/tests/app_blink_hal_test.zig",
+        .root_source = "mocks/tests/app_blink_hal.zig",
     },
     .{
         .name = "test_app_blink_m33_hal",
-        .root_source = "mocks/tests/app_blink_m33_hal_test.zig",
+        .root_source = "mocks/tests/app_blink_m33_hal.zig",
         .zig_imports = &.{.{
             .name = "blink_m33_hal",
             .root_source = "../examples/ek_ra8d2/hw_pending/blink_m33_hal/src/blink_m33_hal_step.zig",
@@ -53,171 +53,171 @@ const specs_part1 = [_]MockTestSpec{
     },
     .{
         .name = "test_app_cac_accuracy_demo",
-        .root_source = "mocks/tests/app_cac_accuracy_demo_test.zig",
+        .root_source = "mocks/tests/app_cac_accuracy_demo.zig",
     },
     .{
         .name = "test_app_cache_hal_enable_demo",
-        .root_source = "mocks/tests/app_cache_hal_enable_demo_test.zig",
+        .root_source = "mocks/tests/app_cache_hal_enable_demo.zig",
     },
     .{
         .name = "test_app_can_classic_loopback",
-        .root_source = "mocks/tests/app_can_classic_loopback_test.zig",
+        .root_source = "mocks/tests/app_can_classic_loopback.zig",
     },
     .{
         .name = "test_app_canfd_filter_demo",
-        .root_source = "mocks/tests/app_canfd_filter_demo_test.zig",
+        .root_source = "mocks/tests/app_canfd_filter_demo.zig",
     },
     .{
         .name = "test_app_canfd_loopback",
-        .root_source = "mocks/tests/app_canfd_loopback_test.zig",
+        .root_source = "mocks/tests/app_canfd_loopback.zig",
     },
     .{
         .name = "test_app_clock_check",
-        .root_source = "mocks/tests/app_clock_check_test.zig",
+        .root_source = "mocks/tests/app_clock_check.zig",
     },
     .{
         .name = "test_app_cpu1_pingpong",
-        .root_source = "mocks/tests/app_cpu1_pingpong_test.zig",
+        .root_source = "mocks/tests/app_cpu1_pingpong.zig",
     },
     .{
         .name = "test_app_crc_demo",
-        .root_source = "mocks/tests/app_crc_demo_test.zig",
+        .root_source = "mocks/tests/app_crc_demo.zig",
     },
     .{
         .name = "test_app_crypto_aes_demo",
-        .root_source = "mocks/tests/app_crypto_aes_demo_test.zig",
+        .root_source = "mocks/tests/app_crypto_aes_demo.zig",
     },
     .{
         .name = "test_app_dac_b_demo",
-        .root_source = "mocks/tests/app_dac_b_demo_test.zig",
+        .root_source = "mocks/tests/app_dac_b_demo.zig",
     },
     .{
         .name = "test_app_dac_waveform",
-        .root_source = "mocks/tests/app_dac_waveform_test.zig",
+        .root_source = "mocks/tests/app_dac_waveform.zig",
     },
     .{
         .name = "test_app_display_pal_animation",
-        .root_source = "mocks/tests/app_display_pal_animation_test.zig",
+        .root_source = "mocks/tests/app_display_pal_animation.zig",
     },
     .{
         .name = "test_app_dma_memcopy_demo",
-        .root_source = "mocks/tests/app_dma_memcopy_demo_test.zig",
+        .root_source = "mocks/tests/app_dma_memcopy_demo.zig",
     },
     .{
         .name = "test_app_dma_memcopy_hal",
-        .root_source = "mocks/tests/app_dma_memcopy_hal_test.zig",
+        .root_source = "mocks/tests/app_dma_memcopy_hal.zig",
     },
     .{
         .name = "test_app_doc_demo",
-        .root_source = "mocks/tests/app_doc_demo_test.zig",
+        .root_source = "mocks/tests/app_doc_demo.zig",
     },
     .{
         .name = "test_app_dotf_selftest_demo",
-        .root_source = "mocks/tests/app_dotf_selftest_demo_test.zig",
+        .root_source = "mocks/tests/app_dotf_selftest_demo.zig",
     },
     .{
         .name = "test_app_drw_fill_demo",
-        .root_source = "mocks/tests/app_drw_fill_demo_test.zig",
+        .root_source = "mocks/tests/app_drw_fill_demo.zig",
     },
     .{
         .name = "test_app_dtc_isr_arm_demo",
-        .root_source = "mocks/tests/app_dtc_isr_arm_demo_test.zig",
+        .root_source = "mocks/tests/app_dtc_isr_arm_demo.zig",
     },
     .{
         .name = "test_app_dtc_transfer_demo",
-        .root_source = "mocks/tests/app_dtc_transfer_demo_test.zig",
+        .root_source = "mocks/tests/app_dtc_transfer_demo.zig",
     },
     .{
         .name = "test_app_ecc_monitor_demo",
-        .root_source = "mocks/tests/app_ecc_monitor_demo_test.zig",
+        .root_source = "mocks/tests/app_ecc_monitor_demo.zig",
     },
     .{
         .name = "test_app_elc_event_demo",
-        .root_source = "mocks/tests/app_elc_event_demo_test.zig",
+        .root_source = "mocks/tests/app_elc_event_demo.zig",
     },
     .{
         .name = "test_app_epaper_refresh",
-        .root_source = "mocks/tests/app_epaper_refresh_test.zig",
+        .root_source = "mocks/tests/app_epaper_refresh.zig",
     },
     .{
         .name = "test_app_eth_hal_bringup",
-        .root_source = "mocks/tests/app_eth_hal_bringup_test.zig",
+        .root_source = "mocks/tests/app_eth_hal_bringup.zig",
     },
     .{
         .name = "test_app_eth_loopback",
-        .root_source = "mocks/tests/app_eth_loopback_test.zig",
+        .root_source = "mocks/tests/app_eth_loopback.zig",
     },
     .{
         .name = "test_app_flash_journal",
-        .root_source = "mocks/tests/app_flash_journal_test.zig",
+        .root_source = "mocks/tests/app_flash_journal.zig",
     },
     .{
         .name = "test_app_gpio_input_demo",
-        .root_source = "mocks/tests/app_gpio_input_demo_test.zig",
+        .root_source = "mocks/tests/app_gpio_input_demo.zig",
     },
     .{
         .name = "test_app_gpt_capture_input",
-        .root_source = "mocks/tests/app_gpt_capture_input_test.zig",
+        .root_source = "mocks/tests/app_gpt_capture_input.zig",
     },
     .{
         .name = "test_app_gpt_edge_capture_count",
-        .root_source = "mocks/tests/app_gpt_edge_capture_count_test.zig",
+        .root_source = "mocks/tests/app_gpt_edge_capture_count.zig",
     },
     .{
         .name = "test_app_gpt_pwm_demo",
-        .root_source = "mocks/tests/app_gpt_pwm_demo_test.zig",
+        .root_source = "mocks/tests/app_gpt_pwm_demo.zig",
     },
     .{
         .name = "test_app_hal_timebase_demo",
-        .root_source = "mocks/tests/app_hal_timebase_demo_test.zig",
+        .root_source = "mocks/tests/app_hal_timebase_demo.zig",
     },
     .{
         .name = "test_app_i2c_i3c_combined",
-        .root_source = "mocks/tests/app_i2c_i3c_combined_test.zig",
+        .root_source = "mocks/tests/app_i2c_i3c_combined.zig",
     },
     .{
         .name = "test_app_i2c_loopback",
-        .root_source = "mocks/tests/app_i2c_loopback_test.zig",
+        .root_source = "mocks/tests/app_i2c_loopback.zig",
     },
     .{
         .name = "test_app_i3c_i2c_peripheral_demo",
-        .root_source = "mocks/tests/app_i3c_i2c_peripheral_demo_test.zig",
+        .root_source = "mocks/tests/app_i3c_i2c_peripheral_demo.zig",
     },
     .{
         .name = "test_app_i3c_loopback",
-        .root_source = "mocks/tests/app_i3c_loopback_test.zig",
+        .root_source = "mocks/tests/app_i3c_loopback.zig",
     },
     .{
         .name = "test_app_icu_extint_demo",
-        .root_source = "mocks/tests/app_icu_extint_demo_test.zig",
+        .root_source = "mocks/tests/app_icu_extint_demo.zig",
     },
     .{
         .name = "test_app_iic_b_facade_demo",
-        .root_source = "mocks/tests/app_iic_b_facade_demo_test.zig",
+        .root_source = "mocks/tests/app_iic_b_facade_demo.zig",
     },
     .{
         .name = "test_app_iwdt_demo",
-        .root_source = "mocks/tests/app_iwdt_demo_test.zig",
+        .root_source = "mocks/tests/app_iwdt_demo.zig",
     },
     .{
         .name = "test_app_kint_demo",
-        .root_source = "mocks/tests/app_kint_demo_test.zig",
+        .root_source = "mocks/tests/app_kint_demo.zig",
     },
     .{
         .name = "test_app_lcd_demo",
-        .root_source = "mocks/tests/app_lcd_demo_test.zig",
+        .root_source = "mocks/tests/app_lcd_demo.zig",
     },
     .{
         .name = "test_app_lpm_deep_sleep_demo",
-        .root_source = "mocks/tests/app_lpm_deep_sleep_demo_test.zig",
+        .root_source = "mocks/tests/app_lpm_deep_sleep_demo.zig",
     },
     .{
         .name = "test_app_lpm_deep_standby_1_demo",
-        .root_source = "mocks/tests/app_lpm_deep_standby_1_demo_test.zig",
+        .root_source = "mocks/tests/app_lpm_deep_standby_1_demo.zig",
     },
     .{
         .name = "test_app_lpm_deep_standby_2_demo",
-        .root_source = "mocks/tests/app_lpm_deep_standby_2_demo_test.zig",
+        .root_source = "mocks/tests/app_lpm_deep_standby_2_demo.zig",
     },
 };
 

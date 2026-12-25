@@ -1,12 +1,12 @@
 {
   "test_roots": [
-    "tests/rabook_viewer_test.zig",
+    "tests/rabook_viewer.zig",
     "src/ra8_viewer_ppm.zig",
     "src/ra8_viewer_jof.zig",
     "src/ra8_viewer_comic.zig"
   ],
   "covered_sources": [
-    "tests/rabook_viewer_test.zig",
+    "tests/rabook_viewer.zig",
     "src/ra8_viewer_ppm.zig",
     "src/ra8_viewer_jof.zig",
     "src/ra8_viewer_comic.zig"

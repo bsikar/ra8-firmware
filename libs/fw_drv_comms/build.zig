@@ -29,14 +29,14 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_mod })).step);
 
     const roots = [_][]const u8{
-        "tests/esp32_c6_test.zig",
-        "tests/http_client_test.zig",
-        "tests/tls_pin_test.zig",
-        "tests/wifi_policy_test.zig",
-        "tests/sdhi_test.zig",
-        "tests/lan_server_test.zig",
-        "tests/fat32_test.zig",
-        "tests/fat32_atomic_test.zig",
+        "tests/esp32_c6.zig",
+        "tests/http_client.zig",
+        "tests/tls_pin.zig",
+        "tests/wifi_policy.zig",
+        "tests/sdhi.zig",
+        "tests/lan_server.zig",
+        "tests/fat32.zig",
+        "tests/fat32_atomic.zig",
     };
     for (roots) |root| {
         const test_mod = b.createModule(.{

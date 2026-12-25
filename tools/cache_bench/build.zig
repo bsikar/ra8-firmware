@@ -38,7 +38,7 @@ fn addTests(
     exe: *std.Build.Step.Compile,
 ) void {
     const tmod = b.createModule(.{
-        .root_source_file = b.path("tests/cache_bench_contract_test.zig"),
+        .root_source_file = b.path("tests/cache_bench_contract.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -52,7 +52,7 @@ fn addTests(
     const test_options = b.addOptions();
     test_options.addOptionPath("tool_exe", exe.getEmittedBin());
     const ztest_mod = b.createModule(.{
-        .root_source_file = b.path("tests/cache_bench_test.zig"),
+        .root_source_file = b.path("tests/cache_bench.zig"),
         .target = target,
         .optimize = optimize,
     });

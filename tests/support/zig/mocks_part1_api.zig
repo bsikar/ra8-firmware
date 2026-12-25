@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig host-test compatibility surface for the first 43
-//! `tests/mocks/tests/app_*_test.zig` integration test files (`RA8FW-1851`).
+//! `tests/mocks/tests/app_*.zig` integration test files (`RA8FW-1851`).
 //!
 //! Re-exports common error codes and host fake seams from
 //! `hal_mocks_api`, peripheral register types/constants/accessors

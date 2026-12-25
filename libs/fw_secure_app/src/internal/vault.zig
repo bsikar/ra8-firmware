@@ -18,7 +18,7 @@
 //!
 //! The C hand-rolled a single-block SHA-256 here. This port calls
 //! `std.crypto.hash.sha2.Sha256` instead: the two agree byte-for-byte (the
-//! known-answer vectors in `tests/vault_test.zig` were taken from the C and
+//! known-answer vectors in `tests/vault.zig` were taken from the C and
 //! independently confirmed), and dropping ~200 lines of open-coded schedule and
 //! compression removes a hand-rolled crypto primitive from the tree.
 

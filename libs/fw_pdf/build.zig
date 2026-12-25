@@ -74,9 +74,9 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_inline_tests.step);
 
     const test_roots = [_][]const u8{
-        "tests/core_test.zig",
-        "tests/render_test.zig",
-        "tests/fuzz_test.zig",
+        "tests/core.zig",
+        "tests/render.zig",
+        "tests/fuzz.zig",
     };
 
     for (test_roots) |root_path| {

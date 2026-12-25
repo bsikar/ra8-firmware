@@ -162,7 +162,7 @@ def scaffold_lib(repo_root: Path, name: str) -> None:
     create_file(lib_dir / "build.zig", _SHARED_BUILD_ZIG_TMPL.format(name=name, desc=desc))
     create_file(lib_dir / "src" / f"{name}.zig", _LIB_SRC_TMPL.format(name=name, desc=desc))
     test_src = _HOST_TEST_TMPL.format(name=name, desc=desc)
-    create_file(lib_dir / "tests" / f"{name}_test.zig", test_src)
+    create_file(lib_dir / "tests" / f"{name}.zig", test_src)
     print(
         f"\nLibrary {name} scaffolded! You can now depend on it using "
         f'.libs = .{{ "{name}" }} in an app\'s app.zon.'
@@ -176,7 +176,7 @@ def scaffold_shared_lib(repo_root: Path, name: str) -> None:
     create_file(app_dir / "build.zig", _SHARED_BUILD_ZIG_TMPL.format(name=name, desc=desc))
     create_file(app_dir / "src" / f"{name}.zig", _LIB_SRC_TMPL.format(name=name, desc=desc))
     test_src = _HOST_TEST_TMPL.format(name=name, desc=desc)
-    create_file(app_dir / "tests" / f"{name}_test.zig", test_src)
+    create_file(app_dir / "tests" / f"{name}.zig", test_src)
     print(f"\nProject {name} scaffolded at {app_dir}!")
 
 
@@ -188,7 +188,7 @@ def scaffold_host_app(repo_root: Path, name: str) -> None:
     create_file(app_dir / "src" / "main.zig", _HOST_MAIN_TMPL.format(name=name, desc=desc))
     create_file(app_dir / "src" / f"{name}.zig", _LIB_SRC_TMPL.format(name=name, desc=desc))
     test_src = _HOST_TEST_TMPL.format(name=name, desc=desc)
-    create_file(app_dir / "tests" / f"{name}_test.zig", test_src)
+    create_file(app_dir / "tests" / f"{name}.zig", test_src)
     print(f"\nProject {name} scaffolded at {app_dir}!")
 
 

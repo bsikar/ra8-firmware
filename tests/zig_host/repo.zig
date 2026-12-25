@@ -5,7 +5,7 @@
 //!
 //! The graph is wired into the root build (`zig build host-tests`), so the build
 //! root is the repository root. Suite tables keep naming sources relative to
-//! `tests/` (`hal/tests/x_test.zig`), with a leading `../` for files elsewhere in
+//! `tests/` (`hal/tests/x.zig`), with a leading `../` for files elsewhere in
 //! the repository (`../libs/fw_box/src/x.zig`); these helpers translate that
 //! convention into build-root paths.
 

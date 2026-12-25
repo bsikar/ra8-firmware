@@ -1,14 +1,14 @@
 {
   "test_roots": [
     "src/root.zig",
-    "tests/integration_test.zig"
+    "tests/integration.zig"
   ],
   "covered_sources": [
     "src/crashdump.zig",
     "src/power.zig",
     "src/ring_log.zig",
     "src/root.zig",
-    "tests/integration_test.zig"
+    "tests/integration.zig"
   ],
   "minimum_tests": 14
 }

@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host-test compatibility surface for `tests/host/tests/exfat_fs_test.zig`
+//! Pure-Zig host-test compatibility surface for `tests/host/tests/exfat_fs.zig`
 //! and the 8 special `tests/misc/tests/*` suites wired by `tests/zig_host/special_tests.zig`:
-//! - `psa_real_kat_test.zig`
-//! - `ra8_npu_test.zig`, `ra8_npu_loader_test.zig`
-//! - `vfs_port_demo_consumer_test.zig`
-//! - `ra8_cache_store_test.zig`, `cache_store_demo_test.zig`
-//! - `lx_fs_backend_test.zig`, `lx_fs_vfs_e2e_test.zig`
+//! - `psa_real_kat.zig`
+//! - `ra8_npu.zig`, `ra8_npu_loader.zig`
+//! - `vfs_port_demo_consumer.zig`
+//! - `ra8_cache_store.zig`, `cache_store_demo.zig`
+//! - `lx_fs_backend.zig`, `lx_fs_vfs_e2e.zig`
 
 const std = @import("std");
 const common = @import("host_common_api");

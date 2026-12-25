@@ -211,7 +211,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(boot_library);
 
     const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/dfu_host_test.zig"),
+        .root_source_file = b.path("tests/dfu_host.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -220,7 +220,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const boot_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/boot_test.zig"),
+        .root_source_file = b.path("tests/boot.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -229,7 +229,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const launch_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/launch_test.zig"),
+        .root_source_file = b.path("tests/launch.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -238,7 +238,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const program_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/program_test.zig"),
+        .root_source_file = b.path("tests/program.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -252,7 +252,7 @@ pub fn build(b: *std.Build) void {
     program_test_module.addImport("bundle", upd_bundle);
 
     const boot_state_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/boot_state_test.zig"),
+        .root_source_file = b.path("tests/boot_state.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -275,7 +275,7 @@ pub fn build(b: *std.Build) void {
     // Host C ABI acceptance suite for ra8_dfu_host_run / ra8_dfu_host_program.
     if (target.result.os.tag != .freestanding) {
         const host_abi_mod = b.createModule(.{
-            .root_source_file = b.path("tests/dfu_host_abi_test.zig"),
+            .root_source_file = b.path("tests/dfu_host_abi.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,

@@ -14,7 +14,7 @@ pub const Slice = struct {
 
 pub const slice = Slice{
     .name = "xz_embedded",
-    .zig_suite_path = "apps/shared_libs/fw_unarch/tests/unarch_xz_test.zig",
+    .zig_suite_path = "apps/shared_libs/fw_unarch/tests/unarch_xz.zig",
 };
 
 pub const miniz_common_defines = [_][]const u8{
@@ -98,7 +98,7 @@ pub fn addParityTests(
     build_graph_mod: *std.Build.Module,
 ) void {
     const mod = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/codec_suites_test.zig"),
+        .root_source_file = b.path("tests/zig_build_graph/codec_suites.zig"),
         .target = b.graph.host,
     });
     mod.addImport("build_graph", build_graph_mod);

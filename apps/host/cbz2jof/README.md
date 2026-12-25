@@ -52,7 +52,7 @@ CBZ2JOF_WORKER=/abs/path/jof-worker cbz2jof book.cbz out-dir
   translates exit status (`0` ok, `1` conversion failure, `2` usage error).
 - `src/jof_worker.zig`, `src/main.zig` -- the `jof-worker` executable; reads one
   JPEG/PNG/WebP file and writes one JOF atlas using `jof_produce()`.
-- `tests/cbz2jof_test.zig`, `tests/worker_test.zig` -- unit and real-worker
+- `tests/cbz2jof.zig`, `tests/worker.zig` -- unit and real-worker
   integration suites.
 
 ## Behavior

@@ -42,7 +42,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(unit_tests).step);
 
     const suite_mod = b.createModule(.{
-        .root_source_file = b.path("tests/layout_test.zig"),
+        .root_source_file = b.path("tests/layout.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Fixed JPEG marker fragments for `ra8_jpeg_sw_decode_cov_test.zig`.
+//! Fixed JPEG marker fragments for `ra8_jpeg_sw_decode_cov.zig`.
 
 pub const k_jpeg_buf_large: usize = 128;
 pub const k_jpeg_buf_small: usize = 64;

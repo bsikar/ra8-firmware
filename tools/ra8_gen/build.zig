@@ -33,7 +33,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/core_gen_test.zig"),
+        .root_source_file = b.path("tests/core_gen.zig"),
         .target = target,
         .optimize = optimize,
     });

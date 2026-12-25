@@ -1,14 +1,14 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig",
+    "tests/abi.zig",
     "src/mpu.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
     "src/mpu.zig",
-    "tests/abi_test.zig"
+    "tests/abi.zig"
   ],
   "standalone_source_args": {
     "src/mpu.zig": [

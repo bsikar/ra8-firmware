@@ -60,7 +60,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
+        .root_source_file = b.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -68,7 +68,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
+        .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -76,7 +76,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const abi_txn_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_txn_test.zig"),
+        .root_source_file = b.path("tests/abi_txn.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -84,7 +84,7 @@ pub fn build(b: *std.Build) void {
     const abi_txn_tests = b.addTest(.{ .root_module = abi_txn_test_module });
 
     const path_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/path_api_test.zig"),
+        .root_source_file = b.path("tests/path_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -97,7 +97,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const path_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/path_test.zig"),
+        .root_source_file = b.path("tests/path.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -111,7 +111,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const clock_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/clock_test.zig"),
+        .root_source_file = b.path("tests/clock.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -125,7 +125,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const timer_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/timer_test.zig"),
+        .root_source_file = b.path("tests/timer.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -139,7 +139,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const rng_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/rng_test.zig"),
+        .root_source_file = b.path("tests/rng.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -153,7 +153,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const gpio_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/gpio_test.zig"),
+        .root_source_file = b.path("tests/gpio.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -167,7 +167,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const uart_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/uart_test.zig"),
+        .root_source_file = b.path("tests/uart.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -181,7 +181,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const spi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/spi_test.zig"),
+        .root_source_file = b.path("tests/spi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -195,7 +195,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const i2c_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/i2c_test.zig"),
+        .root_source_file = b.path("tests/i2c.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -209,7 +209,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const dma_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/dma_test.zig"),
+        .root_source_file = b.path("tests/dma.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -223,7 +223,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const pwm_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/pwm_test.zig"),
+        .root_source_file = b.path("tests/pwm.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -236,7 +236,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const os_contract_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/os_contract_test.zig"),
+        .root_source_file = b.path("tests/os_contract.zig"),
         .target = target,
         .optimize = optimize,
     });

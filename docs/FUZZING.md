@@ -15,8 +15,8 @@ live under `tests/fuzz/corpus/<target>/` and are embedded at comptime through
 - **Registry:** `tests/zig_host/fuzz_tests.zig` (`fuzz_specs`) is the single
   source of truth for all 29 registered fuzz targets under `tests/fuzz/tests/`.
 - **Drift checks:** `scripts/checks/run_fuzz.sh --list` cross-checks:
-  1. Every `fuzz_specs` entry points to an existing `tests/fuzz/tests/fuzz_*_test.zig` file.
-  2. Every `tests/fuzz/tests/fuzz_*_test.zig` file on disk is registered in `fuzz_specs`.
+  1. Every `fuzz_specs` entry points to an existing `tests/fuzz/tests/fuzz_*.zig` file.
+  2. Every `tests/fuzz/tests/fuzz_*.zig` file on disk is registered in `fuzz_specs`.
   3. Every seed file under `tests/fuzz/corpus/` is referenced by `tests/fuzz/corpus_seeds.zig`
      or `tests/zig_host/fuzz_tests.zig` so no regression input silently escapes CI replay.
 - **Dual execution mode:** Every harness exposes both:
@@ -118,7 +118,7 @@ Curated, minimized seeds for each native target live under
 
 ### Adding a New Harness
 
-1. Add `tests/fuzz/tests/fuzz_<name>_test.zig` using `fuzz_common.nextInput`
+1. Add `tests/fuzz/tests/fuzz_<name>.zig` using `fuzz_common.nextInput`
    and `fuzz_common.frameAll` with column-0 `test` blocks at the bottom of the file.
 2. Add minimized seed files under `tests/fuzz/corpus/fuzz_<name>/` and export
    them from `tests/fuzz/corpus_seeds.zig`.

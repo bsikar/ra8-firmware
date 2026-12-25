@@ -5,6 +5,6 @@
 //! frequency-response, and microbenchmark suites (RA8FW-1686..1694).
 
 test {
-    _ = @import("dsp_conformance_test.zig");
-    _ = @import("dsp_bench_thdn_test.zig");
+    _ = @import("dsp_conformance.zig");
+    _ = @import("dsp_bench_thdn.zig");
 }

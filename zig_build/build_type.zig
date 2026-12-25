@@ -20,7 +20,7 @@
 //! configurations and nothing about the toolchain file, so the sets that do
 //! NOT vary by configuration are handed in by the caller as a `Base`. That is
 //! also what lets the whole thing be a pure function with fixture tests, and
-//! what lets build_type_test.zig hold these three records against the real
+//! what lets build_type.zig hold these three records against the real
 //! root CMakeLists.txt rather than against a copy of it.
 
 const std = @import("std");
@@ -48,7 +48,7 @@ pub const Configuration = struct {
     zig_optimize: std.lang.OptimizeMode,
 };
 
-/// Measured from the root CMakeLists, and held to it by build_type_test.zig.
+/// Measured from the root CMakeLists, and held to it by build_type.zig.
 pub const configurations = [_]Configuration{
     .{
         .build_type = .debug,

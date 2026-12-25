@@ -92,12 +92,12 @@ class DepGraphAdversarialTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (root / "tests").mkdir(parents=True)
-            (root / "tests" / "escape_test.zig").symlink_to(outside_zig)
+            (root / "tests" / "escape.zig").symlink_to(outside_zig)
             (root / "libs" / "escaped_lib").symlink_to(outside_pkg)
 
             graph = dep_graph.build_repo_graph(root)
             _expect("libs/escaped_lib" not in graph.modules, "escaped_lib symlink was included")
-            _expect("escape_test" not in graph.test_targets, "escape_test symlink was included")
+            _expect("escape" not in graph.test_targets, "escape symlink was included")
             _expect(
                 "libs/fw_demo" not in graph.module_rdeps.get("libs/fw_core", set()),
                 "external path aliased in-repo fw_core",
@@ -109,19 +109,19 @@ class DepGraphAdversarialTests(unittest.TestCase):
             root = Path(tmp)
             (root / "libs" / "fw_core").mkdir(parents=True)
             (root / "tests").mkdir(parents=True)
-            (root / "tests" / "a_test.zig").write_text(
+            (root / "tests" / "a.zig").write_text(
                 'const b = @import("b_helper.zig");\nconst c = @import("fw_core");\n',
                 encoding="utf-8",
             )
             (root / "tests" / "b_helper.zig").write_text(
-                'const a = @import("a_test.zig");\n',
+                'const a = @import("a.zig");\n',
                 encoding="utf-8",
             )
             graph = dep_graph.build_repo_graph(root)
-            _expect("a_test" in graph.test_targets, "a_test missing")
+            _expect("a" in graph.test_targets, "a missing")
             _expect(
-                "libs/fw_core" in graph.test_targets["a_test"].modules,
-                "a_test -> fw_core dep missing",
+                "libs/fw_core" in graph.test_targets["a"].modules,
+                "a -> fw_core dep missing",
             )
 
     def test_live_repo_graph_non_empty(self) -> None:

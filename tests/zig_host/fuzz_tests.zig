@@ -46,36 +46,36 @@ const FuzzTestSpec = struct {
 
 pub const fuzz_specs = [_]FuzzTestSpec{
     // Legacy HAL / peripheral / C-ABI facade suites (all pure-Zig harnesses)
-    .{ .name = "fuzz_ra8_jpeg_sw", .root_source = "fuzz/tests/fuzz_ra8_jpeg_sw_test.zig" },
-    .{ .name = "fuzz_ra8_jpeg_sw_block", .root_source = "fuzz/tests/fuzz_ra8_jpeg_sw_block_test.zig" },
-    .{ .name = "fuzz_ra8_modem_at", .root_source = "fuzz/tests/fuzz_ra8_modem_at_test.zig" },
-    .{ .name = "fuzz_ra8_usb_pal", .root_source = "fuzz/tests/fuzz_ra8_usb_pal_test.zig" },
-    .{ .name = "fuzz_ra8_tls", .root_source = "fuzz/tests/fuzz_ra8_tls_test.zig" },
-    .{ .name = "fuzz_ra8_canfd", .root_source = "fuzz/tests/fuzz_ra8_canfd_test.zig" },
-    .{ .name = "fuzz_ra8_etha", .root_source = "fuzz/tests/fuzz_ra8_etha_test.zig" },
-    .{ .name = "fuzz_ra8_fs_fat", .root_source = "fuzz/tests/fuzz_ra8_fs_fat_test.zig" },
-    .{ .name = "fuzz_ra8_stb_image", .root_source = "fuzz/tests/fuzz_ra8_stb_image_test.zig", .kind = .fw_imgdec_codec_native },
-    .{ .name = "fuzz_ra8_stbtt", .root_source = "fuzz/tests/fuzz_ra8_stbtt_test.zig" },
-    .{ .name = "fuzz_ra8_rar", .root_source = "fuzz/tests/fuzz_ra8_rar_test.zig" },
-    .{ .name = "fuzz_ra8_webp", .root_source = "fuzz/tests/fuzz_ra8_webp_test.zig" },
-    .{ .name = "fuzz_ra8_decomp_limits", .root_source = "fuzz/tests/fuzz_ra8_decomp_limits_test.zig" },
-    .{ .name = "fuzz_ra8_c6link_rpc", .root_source = "fuzz/tests/fuzz_ra8_c6link_rpc_test.zig" },
+    .{ .name = "fuzz_ra8_jpeg_sw", .root_source = "fuzz/tests/fuzz_ra8_jpeg_sw.zig" },
+    .{ .name = "fuzz_ra8_jpeg_sw_block", .root_source = "fuzz/tests/fuzz_ra8_jpeg_sw_block.zig" },
+    .{ .name = "fuzz_ra8_modem_at", .root_source = "fuzz/tests/fuzz_ra8_modem_at.zig" },
+    .{ .name = "fuzz_ra8_usb_pal", .root_source = "fuzz/tests/fuzz_ra8_usb_pal.zig" },
+    .{ .name = "fuzz_ra8_tls", .root_source = "fuzz/tests/fuzz_ra8_tls.zig" },
+    .{ .name = "fuzz_ra8_canfd", .root_source = "fuzz/tests/fuzz_ra8_canfd.zig" },
+    .{ .name = "fuzz_ra8_etha", .root_source = "fuzz/tests/fuzz_ra8_etha.zig" },
+    .{ .name = "fuzz_ra8_fs_fat", .root_source = "fuzz/tests/fuzz_ra8_fs_fat.zig" },
+    .{ .name = "fuzz_ra8_stb_image", .root_source = "fuzz/tests/fuzz_ra8_stb_image.zig", .kind = .fw_imgdec_codec_native },
+    .{ .name = "fuzz_ra8_stbtt", .root_source = "fuzz/tests/fuzz_ra8_stbtt.zig" },
+    .{ .name = "fuzz_ra8_rar", .root_source = "fuzz/tests/fuzz_ra8_rar.zig" },
+    .{ .name = "fuzz_ra8_webp", .root_source = "fuzz/tests/fuzz_ra8_webp.zig" },
+    .{ .name = "fuzz_ra8_decomp_limits", .root_source = "fuzz/tests/fuzz_ra8_decomp_limits.zig" },
+    .{ .name = "fuzz_ra8_c6link_rpc", .root_source = "fuzz/tests/fuzz_ra8_c6link_rpc.zig" },
     // Native pure-Zig library parser suites (RA8FW-1711..1716)
-    .{ .name = "fuzz_fw_tls", .root_source = "fuzz/tests/fuzz_fw_tls_test.zig", .kind = .fw_tls_native },
-    .{ .name = "fuzz_ra8_tcpip", .root_source = "fuzz/tests/fuzz_ra8_tcpip_test.zig", .kind = .ra8_tcpip_native },
-    .{ .name = "fuzz_ra8_usb_core", .root_source = "fuzz/tests/fuzz_ra8_usb_core_test.zig", .kind = .ra8_usb_core_native },
-    .{ .name = "fuzz_ra8_ble_host", .root_source = "fuzz/tests/fuzz_ra8_ble_host_test.zig", .kind = .ra8_ble_host_native },
-    .{ .name = "fuzz_fw_deflate", .root_source = "fuzz/tests/fuzz_fw_deflate_test.zig", .kind = .fw_deflate_native },
-    .{ .name = "fuzz_fw_xz", .root_source = "fuzz/tests/fuzz_fw_xz_test.zig", .kind = .fw_xz_native },
-    .{ .name = "fuzz_fw_webp_core", .root_source = "fuzz/tests/fuzz_fw_webp_core_test.zig", .kind = .fw_webp_core_native },
-    .{ .name = "fuzz_fw_imgdec_codec", .root_source = "fuzz/tests/fuzz_fw_imgdec_codec_test.zig", .kind = .fw_imgdec_codec_native },
-    .{ .name = "fuzz_fw_ttf", .root_source = "fuzz/tests/fuzz_fw_ttf_test.zig", .kind = .fw_ttf_native },
-    .{ .name = "fuzz_fw_reflow", .root_source = "fuzz/tests/fuzz_fw_reflow_test.zig", .kind = .fw_reflow_native },
-    .{ .name = "fuzz_fw_epub", .root_source = "fuzz/tests/fuzz_fw_epub_test.zig", .kind = .fw_epub_native },
-    .{ .name = "fuzz_ra8_wear_level", .root_source = "fuzz/tests/fuzz_ra8_wear_level_test.zig", .kind = .ra8_wear_level_native },
-    .{ .name = "fuzz_fw_fs", .root_source = "fuzz/tests/fuzz_fw_fs_test.zig", .kind = .fw_fs_native },
-    .{ .name = "fuzz_ra8_c6proto", .root_source = "fuzz/tests/fuzz_ra8_c6proto_test.zig", .kind = .ra8_c6proto_native },
-    .{ .name = "fuzz_fw_npu", .root_source = "fuzz/tests/fuzz_fw_npu_test.zig", .kind = .fw_npu_native },
+    .{ .name = "fuzz_fw_tls", .root_source = "fuzz/tests/fuzz_fw_tls.zig", .kind = .fw_tls_native },
+    .{ .name = "fuzz_ra8_tcpip", .root_source = "fuzz/tests/fuzz_ra8_tcpip.zig", .kind = .ra8_tcpip_native },
+    .{ .name = "fuzz_ra8_usb_core", .root_source = "fuzz/tests/fuzz_ra8_usb_core.zig", .kind = .ra8_usb_core_native },
+    .{ .name = "fuzz_ra8_ble_host", .root_source = "fuzz/tests/fuzz_ra8_ble_host.zig", .kind = .ra8_ble_host_native },
+    .{ .name = "fuzz_fw_deflate", .root_source = "fuzz/tests/fuzz_fw_deflate.zig", .kind = .fw_deflate_native },
+    .{ .name = "fuzz_fw_xz", .root_source = "fuzz/tests/fuzz_fw_xz.zig", .kind = .fw_xz_native },
+    .{ .name = "fuzz_fw_webp_core", .root_source = "fuzz/tests/fuzz_fw_webp_core.zig", .kind = .fw_webp_core_native },
+    .{ .name = "fuzz_fw_imgdec_codec", .root_source = "fuzz/tests/fuzz_fw_imgdec_codec.zig", .kind = .fw_imgdec_codec_native },
+    .{ .name = "fuzz_fw_ttf", .root_source = "fuzz/tests/fuzz_fw_ttf.zig", .kind = .fw_ttf_native },
+    .{ .name = "fuzz_fw_reflow", .root_source = "fuzz/tests/fuzz_fw_reflow.zig", .kind = .fw_reflow_native },
+    .{ .name = "fuzz_fw_epub", .root_source = "fuzz/tests/fuzz_fw_epub.zig", .kind = .fw_epub_native },
+    .{ .name = "fuzz_ra8_wear_level", .root_source = "fuzz/tests/fuzz_ra8_wear_level.zig", .kind = .ra8_wear_level_native },
+    .{ .name = "fuzz_fw_fs", .root_source = "fuzz/tests/fuzz_fw_fs.zig", .kind = .fw_fs_native },
+    .{ .name = "fuzz_ra8_c6proto", .root_source = "fuzz/tests/fuzz_ra8_c6proto.zig", .kind = .ra8_c6proto_native },
+    .{ .name = "fuzz_fw_npu", .root_source = "fuzz/tests/fuzz_fw_npu.zig", .kind = .fw_npu_native },
 };
 
 const SharedMods = struct {
@@ -308,7 +308,7 @@ test "fuzz_specs names are unique and point to tests/fuzz/tests" {
     for (fuzz_specs, 0..) |spec, i| {
         try std.testing.expect(std.mem.startsWith(u8, spec.name, "fuzz_"));
         try std.testing.expect(std.mem.startsWith(u8, spec.root_source, "fuzz/tests/"));
-        try std.testing.expect(std.mem.endsWith(u8, spec.root_source, "_test.zig"));
+        try std.testing.expect(std.mem.endsWith(u8, spec.root_source, ".zig") and !std.mem.endsWith(u8, spec.root_source, "_test.zig"));
         for (fuzz_specs[i + 1 ..]) |other| {
             try std.testing.expect(!std.mem.eql(u8, spec.name, other.name));
         }

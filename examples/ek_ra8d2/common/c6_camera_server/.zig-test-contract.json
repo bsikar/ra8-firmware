@@ -3,13 +3,13 @@
     "src/console.zig",
     "src/wav.zig",
     "src/http.zig",
-    "tests/camera_server_test.zig"
+    "tests/camera_server.zig"
   ],
   "covered_sources": [
     "src/console.zig",
     "src/wav.zig",
     "src/http.zig",
-    "tests/camera_server_test.zig"
+    "tests/camera_server.zig"
   ],
   "minimum_tests": 6
 }

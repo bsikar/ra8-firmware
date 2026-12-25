@@ -22,7 +22,7 @@
  * out of reset here).
  *
  * Everything from ENTRY down is byte-identical to the EK-RA8D2 CPU1 script;
- * tests/zig_build_graph/ra8p1_cpu1_ld_test.zig holds it that way.
+ * tests/zig_build_graph/ra8p1_cpu1_ld.zig holds it that way.
  *
  * Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT

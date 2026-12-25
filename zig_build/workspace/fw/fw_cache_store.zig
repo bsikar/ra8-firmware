@@ -9,7 +9,7 @@
 //! The archive root is `src/root.zig` because the library is two files that
 //! meet at the `priv_cache_store_*` symbols, and both have to be part of the
 //! compilation for their exports to land. The tests deliberately do not share
-//! that root: `tests/abi_test.zig` substitutes its own helpers over a RAM
+//! that root: `tests/abi.zig` substitutes its own helpers over a RAM
 //! medium, which only works while `mount.zig` is out of that binary. The
 //! mount and primitive roots share the fake medium in `tests/cache_fake.zig`.
 //!
@@ -64,7 +64,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     });
 
     const internal_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/internal_test.zig"),
+        .root_source_file = pb.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -72,7 +72,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/abi_test.zig"),
+        .root_source_file = pb.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -80,7 +80,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const mount_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/mount_test.zig"),
+        .root_source_file = pb.path("tests/mount.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -88,7 +88,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const mount_tests = b.addTest(.{ .root_module = mount_test_module });
 
     const primitives_test_module = b.createModule(.{
-        .root_source_file = pb.path("tests/primitives_test.zig"),
+        .root_source_file = pb.path("tests/primitives.zig"),
         .target = target,
         .optimize = optimize,
     });

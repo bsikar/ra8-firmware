@@ -427,7 +427,7 @@ pub fn book_open(
     );
 }
 
-// ---- Test hooks (book_test.zig drives the internal geometry directly) ------
+// ---- Test hooks (book.zig drives the internal geometry directly) ------
 
 pub const BookImageForTest = BookImage;
 pub const TestView = ContainerView;

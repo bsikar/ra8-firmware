@@ -105,7 +105,7 @@ pub fn build(b: *std.Build) void {
 
     if (compress_dep) |cdep| {
         const test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/comic_zig_test.zig"),
+            .root_source_file = b.path("tests/comic_zig.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
@@ -153,12 +153,12 @@ pub fn build(b: *std.Build) void {
         });
 
         for ([_][]const u8{
-            "tests/rar5_test.zig",
-            "tests/rar5_mcdc_test.zig",
-            "tests/rar5_archive_test.zig",
-            "tests/rar_test.zig",
-            "tests/comic_test.zig",
-            "tests/comic_cbt_test.zig",
+            "tests/rar5.zig",
+            "tests/rar5_mcdc.zig",
+            "tests/rar5_archive.zig",
+            "tests/rar.zig",
+            "tests/comic.zig",
+            "tests/comic_cbt.zig",
         }) |suite_path| {
             const smod = b.createModule(.{
                 .root_source_file = b.path(suite_path),

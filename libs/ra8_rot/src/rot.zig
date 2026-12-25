@@ -6,7 +6,7 @@
 //! place in this port that speaks to a crypto engine.
 //!
 //! The decision table is in `internal/rot.zig` and is driven by
-//! `tests/rot_test.zig` with no engine at all. What is left here is the
+//! `tests/rot.zig` with no engine at all. What is left here is the
 //! sequencing the gate owes its callers: screen the trailer, re-compute the
 //! body digest, compare it, bind the anti-rollback version in, and verify the
 //! signature over THAT material. The signature is the authority; the

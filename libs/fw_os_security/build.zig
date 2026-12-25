@@ -27,12 +27,12 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
 
     const test_roots = [_][]const u8{
-        "tests/keystore_test.zig",
-        "tests/fwapp_verify_test.zig",
-        "tests/secure_boot_meta_test.zig",
-        "tests/phase2_security_test.zig",
-        "tests/phase3_security_test.zig",
-        "tests/phase4_security_test.zig",
+        "tests/keystore.zig",
+        "tests/fwapp_verify.zig",
+        "tests/secure_boot_meta.zig",
+        "tests/phase2_security.zig",
+        "tests/phase3_security.zig",
+        "tests/phase4_security.zig",
     };
     for (test_roots) |root| {
         const test_module = b.createModule(.{

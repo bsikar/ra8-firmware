@@ -4,7 +4,7 @@
 //! Zig-native tests for `fw_cache_store_init`: config validation, the derived
 //! geometry, format and clean-mount bring-up, checkpoint recovery and
 //! append-log replay. The primitives those paths are built on are tested in
-//! `primitives_test.zig`; both drive the fake fake.medium in `cache_fake.zig`.
+//! `primitives.zig`; both drive the fake fake.medium in `cache_fake.zig`.
 
 const std = @import("std");
 const mount = @import("mount");

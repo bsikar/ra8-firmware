@@ -50,7 +50,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const integ_mod = b.createModule(.{
-        .root_source_file = b.path("tests/integration_test.zig"),
+        .root_source_file = b.path("tests/integration.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -12,131 +12,131 @@ const SuiteSpec = hal_tests.SuiteSpec;
 const specs = [_]SuiteSpec{
     .{
         .name = "test_ra8_i3c_i2c_edge_cases",
-        .root_source = "hal/tests/ra8_i3c_i2c_edge_cases_test.zig",
+        .root_source = "hal/tests/ra8_i3c_i2c_edge_cases.zig",
     },
     .{
         .name = "test_ra8_i3c_i2c_events",
-        .root_source = "hal/tests/ra8_i3c_i2c_events_test.zig",
+        .root_source = "hal/tests/ra8_i3c_i2c_events.zig",
     },
     .{
         .name = "test_ra8_i3c_i2c_peripheral",
-        .root_source = "hal/tests/ra8_i3c_i2c_peripheral_test.zig",
+        .root_source = "hal/tests/ra8_i3c_i2c_peripheral.zig",
     },
     .{
         .name = "test_ra8_i3c_i2c_peripheral_cov",
-        .root_source = "hal/tests/ra8_i3c_i2c_peripheral_cov_test.zig",
+        .root_source = "hal/tests/ra8_i3c_i2c_peripheral_cov.zig",
     },
     .{
         .name = "test_ra8_icu",
-        .root_source = "hal/tests/ra8_icu_test.zig",
+        .root_source = "hal/tests/ra8_icu.zig",
     },
     .{
         .name = "test_ra8_ipc",
-        .root_source = "hal/tests/ra8_ipc_test.zig",
+        .root_source = "hal/tests/ra8_ipc.zig",
     },
     .{
         .name = "test_ra8_ipc_irq",
-        .root_source = "hal/tests/ra8_ipc_irq_test.zig",
+        .root_source = "hal/tests/ra8_ipc_irq.zig",
     },
     .{
         .name = "test_ra8_ipc_ring",
-        .root_source = "hal/tests/ra8_ipc_ring_test.zig",
+        .root_source = "hal/tests/ra8_ipc_ring.zig",
     },
     .{
         .name = "test_ra8_ipc_sem",
-        .root_source = "hal/tests/ra8_ipc_sem_test.zig",
+        .root_source = "hal/tests/ra8_ipc_sem.zig",
     },
     .{
         .name = "test_ra8_isr",
-        .root_source = "hal/tests/ra8_isr_test.zig",
+        .root_source = "hal/tests/ra8_isr.zig",
     },
     .{
         .name = "test_ra8_iwdt",
-        .root_source = "hal/tests/ra8_iwdt_test.zig",
+        .root_source = "hal/tests/ra8_iwdt.zig",
     },
     .{
         .name = "test_ra8_lpm",
-        .root_source = "hal/tests/ra8_lpm_test.zig",
+        .root_source = "hal/tests/ra8_lpm.zig",
     },
     .{
         .name = "test_ra8_mipi_csi_events",
-        .root_source = "hal/tests/ra8_mipi_csi_events_test.zig",
+        .root_source = "hal/tests/ra8_mipi_csi_events.zig",
     },
     .{
         .name = "test_ra8_mipi_csi_init",
-        .root_source = "hal/tests/ra8_mipi_csi_init_test.zig",
+        .root_source = "hal/tests/ra8_mipi_csi_init.zig",
     },
     .{
         .name = "test_ra8_mipi_dsi_cmd",
-        .root_source = "hal/tests/ra8_mipi_dsi_cmd_test.zig",
+        .root_source = "hal/tests/ra8_mipi_dsi_cmd.zig",
     },
     .{
         .name = "test_ra8_mipi_dsi_dispatch_cov",
-        .root_source = "hal/tests/ra8_mipi_dsi_dispatch_cov_test.zig",
+        .root_source = "hal/tests/ra8_mipi_dsi_dispatch_cov.zig",
     },
     .{
         .name = "test_ra8_mipi_dsi_mcdc",
-        .root_source = "hal/tests/ra8_mipi_dsi_mcdc_test.zig",
+        .root_source = "hal/tests/ra8_mipi_dsi_mcdc.zig",
     },
     .{
         .name = "test_ra8_mipi_dsi_video",
-        .root_source = "hal/tests/ra8_mipi_dsi_video_test.zig",
+        .root_source = "hal/tests/ra8_mipi_dsi_video.zig",
     },
     .{
         .name = "test_ra8_mipi_phy_init",
-        .root_source = "hal/tests/ra8_mipi_phy_init_test.zig",
+        .root_source = "hal/tests/ra8_mipi_phy_init.zig",
     },
     .{
         .name = "test_ra8_mipi_phy_lanes",
-        .root_source = "hal/tests/ra8_mipi_phy_lanes_test.zig",
+        .root_source = "hal/tests/ra8_mipi_phy_lanes.zig",
     },
     .{
         .name = "test_ra8_mipi_phy_ops",
-        .root_source = "hal/tests/ra8_mipi_phy_ops_test.zig",
+        .root_source = "hal/tests/ra8_mipi_phy_ops.zig",
     },
     .{
         .name = "test_ra8_mstp",
-        .root_source = "hal/tests/ra8_mstp_test.zig",
+        .root_source = "hal/tests/ra8_mstp.zig",
     },
     .{
         .name = "test_ra8_pcntr",
-        .root_source = "hal/tests/ra8_pcntr_test.zig",
+        .root_source = "hal/tests/ra8_pcntr.zig",
     },
     .{
         .name = "test_ra8_pdg",
-        .root_source = "hal/tests/ra8_pdg_test.zig",
+        .root_source = "hal/tests/ra8_pdg.zig",
     },
     .{
         .name = "test_ra8_pdg_ctrl",
-        .root_source = "hal/tests/ra8_pdg_ctrl_test.zig",
+        .root_source = "hal/tests/ra8_pdg_ctrl.zig",
     },
     .{
         .name = "test_ra8_pdm",
-        .root_source = "hal/tests/ra8_pdm_test.zig",
+        .root_source = "hal/tests/ra8_pdm.zig",
     },
     .{
         .name = "test_ra8_poeg",
-        .root_source = "hal/tests/ra8_poeg_test.zig",
+        .root_source = "hal/tests/ra8_poeg.zig",
     },
     .{
         .name = "test_ra8_pwr",
-        .root_source = "hal/tests/ra8_pwr_test.zig",
+        .root_source = "hal/tests/ra8_pwr.zig",
     },
     .{
         .name = "test_ra8_register_guard",
-        .root_source = "hal/tests/ra8_register_guard_test.zig",
+        .root_source = "hal/tests/ra8_register_guard.zig",
     },
     .{
         .name = "test_ra8_register_protection",
-        .root_source = "hal/tests/ra8_register_protection_test.zig",
+        .root_source = "hal/tests/ra8_register_protection.zig",
     },
     .{
         .name = "test_ra8_regs_guards_cov",
-        .root_source = "hal/tests/ra8_regs_guards_cov_test.zig",
+        .root_source = "hal/tests/ra8_regs_guards_cov.zig",
     },
     .{
         .name = "test_ra8_regs_umbrella",
-        .root_source = "hal/tests/ra8_regs_umbrella_test.zig",
+        .root_source = "hal/tests/ra8_regs_umbrella.zig",
     },
 };
 
