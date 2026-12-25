@@ -3,15 +3,19 @@
 //!
 //! Zero-heap HTTP/1.1 + RFC 9112 chunked streaming client over a clean
 //! `Transport` vtable. Supports OPDS 1.2 Atom feeds, KOSync JSON PUT/GET,
-//! and resumable OTA `Range` downloads with strict smuggling & header-injection
-//! refusals and bounded redirect caps.
+//! conditional `If-None-Match` / `304 Not Modified` ETag caching, keep-alive
+//! connection reuse tracking, OPDS TLS-pinning verification hooks, resumable
+//! OTA `Range` downloads, strict smuggling & header-injection refusals, and
+//! bounded redirect caps.
 
 const std = @import("std");
+const tls_pin = @import("tls_pin.zig");
 
 pub const MAX_REQ_HEADERS: usize = 8;
 pub const MAX_LOCATION_LEN: usize = 160;
 pub const MAX_CONTENT_TYPE_LEN: usize = 64;
 pub const MAX_ETAG_LEN: usize = 48;
+pub const MAX_CHUNK_TRAILERS: usize = 16;
 
 pub const HttpError = error{
     TransportFailed,
@@ -25,6 +29,9 @@ pub const HttpError = error{
     MalformedChunk,
     UnexpectedEof,
     TooManyRedirects,
+    ConnectionClosed,
+    UnreadBody,
+    TlsPinRejected,
 };
 
 pub const Transport = struct {
@@ -69,11 +76,15 @@ pub const Request = struct {
     range: ?ByteRange = null,
     authorization: ?[]const u8 = null,
     content_type: ?[]const u8 = null,
+    if_none_match: ?[]const u8 = null,
+    close_connection: bool = false,
     body: []const u8 = "",
 };
 
 pub const ResponseHead = struct {
     status_code: u16 = 0,
+    http_minor: u8 = 1,
+    keep_alive: bool = true,
     content_length: ?u64 = null,
     chunked: bool = false,
     location_buf: [MAX_LOCATION_LEN]u8 = @splat(0),
@@ -99,6 +110,20 @@ pub const ResponseHead = struct {
         return self.status_code == 301 or self.status_code == 302 or
             self.status_code == 303 or self.status_code == 307 or self.status_code == 308;
     }
+
+    pub fn isNotModified(self: *const ResponseHead) bool {
+        return self.status_code == 304;
+    }
+};
+
+pub const ConditionalStatus = enum(u8) {
+    not_modified = 0,
+    updated = 1,
+};
+
+pub const ConditionalResult = struct {
+    status: ConditionalStatus,
+    head: ResponseHead,
 };
 
 const ChunkState = enum(u8) {
@@ -116,15 +141,61 @@ pub const HttpClient = struct {
     rx_pos: usize = 0,
     rx_len: usize = 0,
 
-    // Active body streaming state
+    // Active body streaming and keep-alive state
     head: ResponseHead = .{},
     body_bytes_read: u64 = 0,
     body_done: bool = true,
     chunk_state: ChunkState = .done,
     chunk_remaining: u64 = 0,
+    chunk_trailers_seen: usize = 0,
+    connection_reusable: bool = true,
+    protocol_faulted: bool = false,
+    requests_on_conn: u32 = 0,
+    pin_verifier: ?tls_pin.TlsPinVerifier = null,
 
     pub fn init(transport: Transport) HttpClient {
         return .{ .transport = transport };
+    }
+
+    /// Attach an optional OPDS TLS-pinning verifier hook.
+    pub fn setPinVerifier(self: *HttpClient, verifier: ?tls_pin.TlsPinVerifier) void {
+        self.pin_verifier = verifier;
+    }
+
+    /// Verify peer TLS certificate/SPKI SHA-256 digest against the attached pin hook.
+    pub fn verifyPeerPin(
+        self: *HttpClient,
+        host: []const u8,
+        port: u16,
+        kind: tls_pin.PinKind,
+        presented_sha256: *const [tls_pin.SHA256_LEN]u8,
+    ) HttpError!void {
+        const v = self.pin_verifier orelse return;
+        v.verify(host, port, kind, presented_sha256) catch {
+            self.protocol_faulted = true;
+            self.connection_reusable = false;
+            return HttpError.TlsPinRejected;
+        };
+    }
+
+    /// True when the current HTTP/1.1 connection is clean, drained, and eligible for keep-alive reuse.
+    pub fn canReuseConnection(self: *const HttpClient) bool {
+        return self.body_done and self.connection_reusable and !self.protocol_faulted;
+    }
+
+    /// Reset framing and keep-alive state after establishing a fresh underlying `Transport`.
+    pub fn resetConnection(self: *HttpClient) void {
+        self.rx_pos = 0;
+        self.rx_len = 0;
+        self.head = .{};
+        self.body_bytes_read = 0;
+        self.body_done = true;
+        self.chunk_state = .done;
+        self.chunk_remaining = 0;
+        self.chunk_trailers_seen = 0;
+        self.connection_reusable = true;
+        self.protocol_faulted = false;
+        self.requests_on_conn = 0;
     }
 
     /// Format and validate an HTTP/1.1 request into `out` (zero heap, blocks header injection).
@@ -137,16 +208,24 @@ pub const HttpClient = struct {
         }
         if (req.headers.len > MAX_REQ_HEADERS) return HttpError.InvalidRequest;
 
+        const conn_hdr = if (req.close_connection) "close" else "keep-alive";
         var pos: usize = 0;
-        pos += try appendFmt(out[pos..], "{s} {s} HTTP/1.1\r\nHost: {s}\r\nConnection: keep-alive\r\n", .{
+        pos += try appendFmt(out[pos..], "{s} {s} HTTP/1.1\r\nHost: {s}\r\nConnection: {s}\r\n", .{
             req.method.wireName(),
             req.path,
             req.host,
+            conn_hdr,
         });
 
         if (req.range) |r| {
             if (r.end_inclusive < r.start) return HttpError.InvalidRequest;
             pos += try appendFmt(out[pos..], "Range: bytes={d}-{d}\r\n", .{ r.start, r.end_inclusive });
+        }
+        if (req.if_none_match) |inm| {
+            if (inm.len > 0) {
+                if (!isCleanHeaderValue(inm)) return HttpError.HeaderInjection;
+                pos += try appendFmt(out[pos..], "If-None-Match: {s}\r\n", .{inm});
+            }
         }
         if (req.authorization) |auth| {
             if (!isCleanHeaderValue(auth)) return HttpError.HeaderInjection;
@@ -171,35 +250,78 @@ pub const HttpClient = struct {
 
     /// Send request and parse response headers (body can then be streamed via `readBody`).
     pub fn send(self: *HttpClient, req: Request) HttpError!ResponseHead {
+        if (self.protocol_faulted or !self.connection_reusable) return HttpError.ConnectionClosed;
+        if (!self.body_done) return HttpError.UnreadBody;
+
         var req_buf: [1024]u8 = undefined;
         const wire_hdr = try formatRequest(req, &req_buf);
-        try self.transport.writeAll(self.transport.ptr, wire_hdr);
+        self.transport.writeAll(self.transport.ptr, wire_hdr) catch |err| {
+            self.connection_reusable = false;
+            return err;
+        };
         if (req.body.len > 0) {
-            try self.transport.writeAll(self.transport.ptr, req.body);
+            self.transport.writeAll(self.transport.ptr, req.body) catch |err| {
+                self.connection_reusable = false;
+                return err;
+            };
         }
 
         // Read until `\r\n\r\n` header terminator.
-        const hdr_end = try self.readHeadersEnd();
-        const parsed = try parseResponseHead(self.rx_buf[self.rx_pos..hdr_end]);
+        const hdr_end = self.readHeadersEnd() catch |err| {
+            self.protocol_faulted = true;
+            self.connection_reusable = false;
+            return err;
+        };
+        const parsed = parseResponseHead(self.rx_buf[self.rx_pos..hdr_end]) catch |err| {
+            self.protocol_faulted = true;
+            self.connection_reusable = false;
+            return err;
+        };
         self.rx_pos = hdr_end + 4;
         self.head = parsed;
         self.body_bytes_read = 0;
+        self.chunk_trailers_seen = 0;
+        self.requests_on_conn += 1;
 
-        if (req.method == .head or parsed.status_code == 204 or parsed.status_code == 304) {
+        const has_no_body = (req.method == .head or parsed.status_code == 204 or parsed.status_code == 304);
+        if (has_no_body) {
             self.body_done = true;
             self.chunk_state = .done;
+            self.connection_reusable = parsed.keep_alive and !req.close_connection;
         } else if (parsed.chunked) {
             self.body_done = false;
             self.chunk_state = .read_size_line;
             self.chunk_remaining = 0;
+            self.connection_reusable = parsed.keep_alive and !req.close_connection;
         } else if (parsed.content_length) |cl| {
             self.body_done = (cl == 0);
             self.chunk_state = .done;
+            self.connection_reusable = parsed.keep_alive and !req.close_connection;
         } else {
+            // Close-delimited body (no Content-Length or Transfer-Encoding): cannot reuse socket.
             self.body_done = false;
             self.chunk_state = .done;
+            self.connection_reusable = false;
         }
         return parsed;
+    }
+
+    /// Issue a conditional GET/HEAD using `cached_etag` via `If-None-Match` and
+    /// return `.not_modified` on HTTP `304` (keeping the keep-alive stream clean).
+    pub fn sendConditional(
+        self: *HttpClient,
+        initial_req: Request,
+        cached_etag: ?[]const u8,
+    ) HttpError!ConditionalResult {
+        var req = initial_req;
+        if (cached_etag) |et| {
+            if (et.len > 0) req.if_none_match = et;
+        }
+        const head = try self.send(req);
+        if (head.isNotModified()) {
+            return .{ .status = .not_modified, .head = head };
+        }
+        return .{ .status = .updated, .head = head };
     }
 
     /// Follow HTTP 3xx redirects up to `max_redirects`, stripping `Authorization`
@@ -261,7 +383,11 @@ pub const HttpClient = struct {
         if (self.body_done or out.len == 0) return 0;
 
         if (self.head.chunked) {
-            return self.readChunkedBody(out);
+            return self.readChunkedBody(out) catch |err| {
+                self.protocol_faulted = true;
+                self.connection_reusable = false;
+                return err;
+            };
         }
 
         if (self.head.content_length) |cl| {
@@ -270,17 +396,29 @@ pub const HttpClient = struct {
                 return 0;
             }
             const rem: usize = @intCast(@min(cl - self.body_bytes_read, out.len));
-            const n = try self.pullBytes(out[0..rem]);
-            if (n == 0) return HttpError.UnexpectedEof;
+            const n = self.pullBytes(out[0..rem]) catch |err| {
+                self.protocol_faulted = true;
+                self.connection_reusable = false;
+                return err;
+            };
+            if (n == 0) {
+                self.protocol_faulted = true;
+                self.connection_reusable = false;
+                return HttpError.UnexpectedEof;
+            }
             self.body_bytes_read += n;
             if (self.body_bytes_read >= cl) self.body_done = true;
             return n;
         }
 
-        // Read until transport EOF.
-        const n = try self.pullBytes(out);
+        // Read until transport EOF (close-delimited).
+        const n = self.pullBytes(out) catch |err| {
+            self.connection_reusable = false;
+            return err;
+        };
         if (n == 0) {
             self.body_done = true;
+            self.connection_reusable = false;
             return 0;
         }
         self.body_bytes_read += n;
@@ -297,13 +435,16 @@ pub const HttpClient = struct {
                 .read_size_line => {
                     var line_buf: [64]u8 = undefined;
                     const line = try self.readLineCrlf(&line_buf);
-                    // Ignore optional chunk extension (`;ext=val`).
                     const semi = std.mem.indexOfScalar(u8, line, ';') orelse line.len;
-                    const hex = std.mem.trim(u8, line[0..semi], " \t");
-                    if (hex.len == 0 or hex.len > 12) return HttpError.MalformedChunk;
-                    const sz = std.fmt.parseInt(u64, hex, 16) catch return HttpError.MalformedChunk;
+                    if (semi < line.len and !isCleanHeaderValue(line[semi + 1 ..])) {
+                        return HttpError.MalformedChunk;
+                    }
+                    // RFC 9112 section 7.1: chunk-size is 1*HEXDIG (reject `_`, `+`, `-`, interior spaces).
+                    const hex = std.mem.trimEnd(u8, line[0..semi], " \t");
+                    const sz = try parseStrictHexU64(hex);
                     if (sz == 0) {
                         self.chunk_state = .read_trailers;
+                        self.chunk_trailers_seen = 0;
                     } else {
                         self.chunk_remaining = sz;
                         self.chunk_state = .read_data;
@@ -314,7 +455,8 @@ pub const HttpClient = struct {
                     const n = try self.pullBytes(out[0..want]);
                     if (n == 0) return HttpError.UnexpectedEof;
                     self.chunk_remaining -= n;
-                    self.body_bytes_read += n;
+                    self.body_bytes_read = std.math.add(u64, self.body_bytes_read, n) catch
+                        return HttpError.MalformedChunk;
                     if (self.chunk_remaining == 0) {
                         self.chunk_state = .read_data_crlf;
                     }
@@ -334,6 +476,16 @@ pub const HttpClient = struct {
                         self.body_done = true;
                         return 0;
                     }
+                    if (self.chunk_trailers_seen >= MAX_CHUNK_TRAILERS) {
+                        return HttpError.MalformedChunk;
+                    }
+                    const colon = std.mem.indexOfScalar(u8, line, ':') orelse return HttpError.MalformedChunk;
+                    const tname = line[0..colon];
+                    const tval = std.mem.trim(u8, line[colon + 1 ..], " \t");
+                    if (tname.len == 0 or !isCleanHeaderName(tname) or !isCleanHeaderValue(tval)) {
+                        return HttpError.MalformedChunk;
+                    }
+                    self.chunk_trailers_seen += 1;
                 },
             }
         }
@@ -401,16 +553,38 @@ pub const HttpClient = struct {
     }
 };
 
+/// RFC 9110 section 8.8.3.2 strong ETag comparison (both must be non-weak quoted tags and byte-equal).
+pub fn etagStrongMatches(a: []const u8, b: []const u8) bool {
+    if (a.len < 2 or b.len < 2) return false;
+    if (std.mem.startsWith(u8, a, "W/") or std.mem.startsWith(u8, b, "W/")) return false;
+    if (a[0] != '"' or a[a.len - 1] != '"' or b[0] != '"' or b[b.len - 1] != '"') return false;
+    return std.mem.eql(u8, a, b);
+}
+
+/// RFC 9110 section 8.8.3.2 weak ETag comparison (ignores optional `W/` prefix on either tag).
+pub fn etagWeakMatches(a: []const u8, b: []const u8) bool {
+    const oa = stripWeakPrefix(a);
+    const ob = stripWeakPrefix(b);
+    if (oa.len < 2 or ob.len < 2) return false;
+    if (oa[0] != '"' or oa[oa.len - 1] != '"' or ob[0] != '"' or ob[ob.len - 1] != '"') return false;
+    return std.mem.eql(u8, oa, ob);
+}
+
 /// Strict HTTP/1.1 response header parser enforcing RFC 9112 smuggling rules
-/// (rejects combined `Transfer-Encoding` + `Content-Length` or conflicting CLs).
+/// (rejects combined `Transfer-Encoding` + `Content-Length`, duplicate/conflicting
+/// `Transfer-Encoding`, or conflicting `Content-Length` headers) and tracking keep-alive.
 pub fn parseResponseHead(raw: []const u8) HttpError!ResponseHead {
     var head = ResponseHead{};
     var lines = std.mem.splitSequence(u8, raw, "\r\n");
     const status_line = lines.next() orelse return HttpError.MalformedStatusLine;
 
-    if (!std.mem.startsWith(u8, status_line, "HTTP/1.1 ") and
-        !std.mem.startsWith(u8, status_line, "HTTP/1.0 "))
-    {
+    if (std.mem.startsWith(u8, status_line, "HTTP/1.1 ")) {
+        head.http_minor = 1;
+        head.keep_alive = true;
+    } else if (std.mem.startsWith(u8, status_line, "HTTP/1.0 ")) {
+        head.http_minor = 0;
+        head.keep_alive = false;
+    } else {
         return HttpError.MalformedStatusLine;
     }
     if (status_line.len < 12) return HttpError.MalformedStatusLine;
@@ -419,27 +593,41 @@ pub fn parseResponseHead(raw: []const u8) HttpError!ResponseHead {
 
     var saw_cl = false;
     var saw_te = false;
+    var saw_conn_close = false;
+    var saw_conn_keep_alive = false;
 
     while (lines.next()) |line| {
         if (line.len == 0) continue;
         const colon = std.mem.indexOfScalar(u8, line, ':') orelse return HttpError.MalformedHeader;
         const name = line[0..colon];
         const value = std.mem.trim(u8, line[colon + 1 ..], " \t");
-        if (name.len == 0 or !isCleanHeaderName(name)) return HttpError.MalformedHeader;
+        if (name.len == 0 or !isCleanHeaderName(name) or !isCleanHeaderValue(value)) {
+            return HttpError.MalformedHeader;
+        }
 
         if (std.ascii.eqlIgnoreCase(name, "Content-Length")) {
-            const parsed_cl = std.fmt.parseInt(u64, value, 10) catch return HttpError.MalformedHeader;
+            const parsed_cl = parseStrictDecU64(value) catch return HttpError.MalformedHeader;
             if (saw_cl and head.content_length.? != parsed_cl) {
                 return HttpError.SmugglingDetected;
             }
             head.content_length = parsed_cl;
             saw_cl = true;
         } else if (std.ascii.eqlIgnoreCase(name, "Transfer-Encoding")) {
+            if (saw_te) return HttpError.SmugglingDetected;
             saw_te = true;
-            if (containsAsciiIgnoreCase(value, "chunked")) {
-                head.chunked = true;
-            } else {
-                return HttpError.MalformedHeader;
+            if (!isValidChunkedTransferEncoding(value)) {
+                return HttpError.SmugglingDetected;
+            }
+            head.chunked = true;
+        } else if (std.ascii.eqlIgnoreCase(name, "Connection")) {
+            var tok_it = std.mem.splitScalar(u8, value, ',');
+            while (tok_it.next()) |raw_tok| {
+                const tok = std.mem.trim(u8, raw_tok, " \t");
+                if (std.ascii.eqlIgnoreCase(tok, "close")) {
+                    saw_conn_close = true;
+                } else if (std.ascii.eqlIgnoreCase(tok, "keep-alive")) {
+                    saw_conn_keep_alive = true;
+                }
             }
         } else if (std.ascii.eqlIgnoreCase(name, "Location")) {
             const n = @min(value.len, head.location_buf.len);
@@ -458,7 +646,60 @@ pub fn parseResponseHead(raw: []const u8) HttpError!ResponseHead {
 
     // RFC 9112 section 6.3: reject messages containing BOTH Transfer-Encoding and Content-Length.
     if (saw_te and saw_cl) return HttpError.SmugglingDetected;
+
+    if (saw_conn_close) {
+        head.keep_alive = false;
+    } else if (saw_conn_keep_alive) {
+        head.keep_alive = true;
+    }
     return head;
+}
+
+fn stripWeakPrefix(tag: []const u8) []const u8 {
+    return if (std.mem.startsWith(u8, tag, "W/")) tag[2..] else tag;
+}
+
+fn parseStrictHexU64(hex: []const u8) HttpError!u64 {
+    if (hex.len == 0 or hex.len > 12) return HttpError.MalformedChunk;
+    var val: u64 = 0;
+    for (hex) |ch| {
+        const digit: u64 = switch (ch) {
+            '0'...'9' => ch - '0',
+            'a'...'f' => ch - 'a' + 10,
+            'A'...'F' => ch - 'A' + 10,
+            else => return HttpError.MalformedChunk,
+        };
+        val = (val << 4) | digit;
+    }
+    return val;
+}
+
+fn parseStrictDecU64(dec: []const u8) HttpError!u64 {
+    if (dec.len == 0 or dec.len > 20) return HttpError.MalformedHeader;
+    var val: u64 = 0;
+    for (dec) |ch| {
+        if (ch < '0' or ch > '9') return HttpError.MalformedHeader;
+        val = std.math.mul(u64, val, 10) catch return HttpError.MalformedHeader;
+        val = std.math.add(u64, val, ch - '0') catch return HttpError.MalformedHeader;
+    }
+    return val;
+}
+
+fn isValidChunkedTransferEncoding(value: []const u8) bool {
+    var chunked_count: usize = 0;
+    var last_was_chunked = false;
+    var tok_it = std.mem.splitScalar(u8, value, ',');
+    while (tok_it.next()) |raw_tok| {
+        const tok = std.mem.trim(u8, raw_tok, " \t");
+        if (tok.len == 0) return false;
+        if (std.ascii.eqlIgnoreCase(tok, "chunked")) {
+            chunked_count += 1;
+            last_was_chunked = true;
+        } else {
+            last_was_chunked = false;
+        }
+    }
+    return chunked_count == 1 and last_was_chunked;
 }
 
 fn isCleanHeaderName(s: []const u8) bool {
@@ -480,15 +721,6 @@ fn isCleanRequestTarget(s: []const u8) bool {
         if (ch <= 0x20 or ch >= 0x7F) return false;
     }
     return true;
-}
-
-fn containsAsciiIgnoreCase(haystack: []const u8, needle: []const u8) bool {
-    if (needle.len == 0 or needle.len > haystack.len) return false;
-    var i: usize = 0;
-    while (i + needle.len <= haystack.len) : (i += 1) {
-        if (std.ascii.eqlIgnoreCase(haystack[i .. i + needle.len], needle)) return true;
-    }
-    return false;
 }
 
 fn appendBytes(dst: []u8, src: []const u8) HttpError!usize {

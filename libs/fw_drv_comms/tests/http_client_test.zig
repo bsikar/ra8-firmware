@@ -190,3 +190,117 @@ test "HttpClient redirect follower caps hops and strips Authorization on cross-h
         .path = "/start",
     }, 1));
 }
+
+test "HttpClient enforces keep-alive lifecycle, Connection: close, HTTP/1.0 default close, and unread body guard" {
+    var tr = MockHttpTransport{};
+    tr.pushRx(
+        "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nPART" ++
+            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nOK",
+    );
+
+    var client = comms.HttpClient.init(tr.transport());
+    _ = try client.send(.{ .host = "opds.example.org", .path = "/1" });
+
+    // Refuses next send while previous response body is still unread!
+    try testing.expect(!client.canReuseConnection());
+    try testing.expectError(comms.HttpError.UnreadBody, client.send(.{ .host = "opds.example.org", .path = "/2" }));
+
+    var buf: [8]u8 = undefined;
+    const n1 = try client.readBody(&buf);
+    try testing.expectEqualStrings("PART", buf[0..n1]);
+    try testing.expect(client.canReuseConnection());
+
+    // Second request receives `Connection: close` -> body readable, but further reuse blocked until resetConnection!
+    const h2 = try client.send(.{ .host = "opds.example.org", .path = "/2" });
+    try testing.expect(!h2.keep_alive);
+    const n2 = try client.readBody(&buf);
+    try testing.expectEqualStrings("OK", buf[0..n2]);
+    try testing.expect(!client.canReuseConnection());
+    try testing.expectError(comms.HttpError.ConnectionClosed, client.send(.{ .host = "opds.example.org", .path = "/3" }));
+
+    // HTTP/1.0 defaults to non-keep-alive unless Connection: keep-alive is explicit.
+    const h10 = try comms.http_client.parseResponseHead("HTTP/1.0 200 OK\r\nContent-Length: 0\r\n");
+    try testing.expectEqual(@as(u8, 0), h10.http_minor);
+    try testing.expect(!h10.keep_alive);
+
+    // After reconnecting transport, resetConnection restores reuse cleanly.
+    client.resetConnection();
+    tr.rx_pos = 0;
+    tr.rx_len = 0;
+    tr.pushRx("HTTP/1.1 204 No Content\r\n\r\n");
+    const h3 = try client.send(.{ .host = "opds.example.org", .path = "/ping" });
+    try testing.expectEqual(@as(u16, 204), h3.status_code);
+    try testing.expect(client.canReuseConnection());
+}
+
+test "HttpClient conditional If-None-Match 304 Not Modified preserves keep-alive and compares weak/strong ETags" {
+    var tr = MockHttpTransport{};
+    tr.pushRx(
+        "HTTP/1.1 304 Not Modified\r\n" ++
+            "ETag: W/\"feed-42\"\r\n" ++
+            "\r\n" ++
+            "HTTP/1.1 200 OK\r\n" ++
+            "ETag: \"feed-43\"\r\n" ++
+            "Content-Length: 6\r\n" ++
+            "\r\n" ++
+            "<feed>",
+    );
+
+    var client = comms.HttpClient.init(tr.transport());
+    const r1 = try client.sendConditional(.{ .host = "opds.example.org", .path = "/catalog.atom" }, "W/\"feed-42\"");
+    try testing.expectEqual(comms.ConditionalStatus.not_modified, r1.status);
+    try testing.expect(r1.head.isNotModified());
+    try testing.expect(client.body_done);
+    try testing.expect(client.canReuseConnection());
+    try testing.expect(std.mem.indexOf(u8, tr.txSlice(), "If-None-Match: W/\"feed-42\"\r\n") != null);
+
+    // Strong vs weak ETag comparison per RFC 9110 section 8.8.3.2.
+    try testing.expect(comms.http_client.etagWeakMatches("W/\"feed-42\"", "\"feed-42\""));
+    try testing.expect(!comms.http_client.etagStrongMatches("W/\"feed-42\"", "\"feed-42\""));
+    try testing.expect(comms.http_client.etagStrongMatches("\"feed-43\"", "\"feed-43\""));
+
+    // Next request on the SAME keep-alive connection cleanly parses the pipelined 200 response!
+    const r2 = try client.sendConditional(.{ .host = "opds.example.org", .path = "/catalog.atom" }, "W/\"feed-42\"");
+    try testing.expectEqual(comms.ConditionalStatus.updated, r2.status);
+    try testing.expectEqualStrings("\"feed-43\"", r2.head.etag());
+    var body: [16]u8 = undefined;
+    const n = try client.readBody(&body);
+    try testing.expectEqualStrings("<feed>", body[0..n]);
+}
+
+test "HttpClient strict RFC 9112 chunked hardening rejects underscore/plus sizes, bad trailers, and duplicate TE" {
+    // 1. Duplicate Transfer-Encoding or double chunked smuggling rejected.
+    try testing.expectError(
+        comms.HttpError.SmugglingDetected,
+        comms.http_client.parseResponseHead("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n"),
+    );
+    try testing.expectError(
+        comms.HttpError.SmugglingDetected,
+        comms.http_client.parseResponseHead("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, gzip\r\n"),
+    );
+
+    // 2. Zig parseInt accepts `1_0` and `+4`, so strict hex parser MUST reject both!
+    var tr1 = MockHttpTransport{};
+    tr1.pushRx("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1_0\r\nabcdefghijklmnop\r\n0\r\n\r\n");
+    var c1 = comms.HttpClient.init(tr1.transport());
+    _ = try c1.send(.{ .host = "opds.example.org", .path = "/bad1" });
+    var out: [32]u8 = undefined;
+    try testing.expectError(comms.HttpError.MalformedChunk, c1.readBody(&out));
+    try testing.expect(!c1.canReuseConnection());
+
+    var tr2 = MockHttpTransport{};
+    tr2.pushRx("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n+4\r\nabcd\r\n0\r\n\r\n");
+    var c2 = comms.HttpClient.init(tr2.transport());
+    _ = try c2.send(.{ .host = "opds.example.org", .path = "/bad2" });
+    try testing.expectError(comms.HttpError.MalformedChunk, c2.readBody(&out));
+
+    // 3. Malformed trailer without colon rejected and latches protocol fault.
+    var tr3 = MockHttpTransport{};
+    tr3.pushRx("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nhi\r\n0\r\nGarbageTrailerLine\r\n\r\n");
+    var c3 = comms.HttpClient.init(tr3.transport());
+    _ = try c3.send(.{ .host = "opds.example.org", .path = "/bad3" });
+    const got = try c3.readBody(&out);
+    try testing.expectEqualStrings("hi", out[0..got]);
+    try testing.expectError(comms.HttpError.MalformedChunk, c3.readBody(&out));
+    try testing.expect(!c3.canReuseConnection());
+}

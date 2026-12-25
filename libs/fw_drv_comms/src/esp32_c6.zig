@@ -12,6 +12,8 @@
 const std = @import("std");
 const bus_mod = @import("bus.zig");
 const http_mod = @import("http_client.zig");
+const tls_pin = @import("tls_pin.zig");
+const wifi_policy = @import("wifi_policy.zig");
 
 const BusError = bus_mod.BusError;
 const LinkTransport = bus_mod.LinkTransport;
@@ -35,6 +37,9 @@ pub const WifiError = error{
     SocketBusy,
     BufferTooSmall,
     NotConnected,
+    TlsPinMismatch,
+    BackoffActive,
+    BackoffExhausted,
 };
 
 pub const SecurityMode = enum(u8) {
@@ -99,6 +104,7 @@ pub const Esp32C6 = struct {
     ipv4: [4]u8 = .{ 0, 0, 0, 0 },
     reset_recoveries: u32 = 0,
     timeout_count: u32 = 0,
+    tls_pin_verifier: ?tls_pin.TlsPinVerifier = null,
 
     pub fn init(cfg: Esp32C6Config) Esp32C6 {
         return .{ .cfg = cfg };
@@ -106,6 +112,11 @@ pub const Esp32C6 = struct {
 
     pub fn connectedSsid(self: *const Esp32C6) []const u8 {
         return self.connected_ssid[0..self.connected_ssid_len];
+    }
+
+    /// Attach an optional OPDS TLS-pinning verifier checked by `openPinnedTlsSocket`.
+    pub fn setTlsPinVerifier(self: *Esp32C6, verifier: ?tls_pin.TlsPinVerifier) void {
+        self.tls_pin_verifier = verifier;
     }
 
     /// Power up ESP32-C6 rail, pulse `RADIO_RESET_REQ_N`, wait settle, and verify `AT` OK.
@@ -200,6 +211,25 @@ pub const Esp32C6 = struct {
         self.rssi_dbm = -55;
     }
 
+    /// Attempt Wi-Fi reconnect governed by exponential backoff + jitter state.
+    pub fn reconnectWithBackoff(
+        self: *Esp32C6,
+        ssid: []const u8,
+        passphrase: []const u8,
+        security: SecurityMode,
+        backoff: *wifi_policy.ReconnectBackoff,
+    ) WifiError!void {
+        const now_ms = self.cfg.clock.nowMs(self.cfg.clock.ptr);
+        if (backoff.isExhausted()) return WifiError.BackoffExhausted;
+        if (!backoff.canAttempt(now_ms)) return WifiError.BackoffActive;
+
+        self.connect(ssid, passphrase, security) catch |err| {
+            _ = backoff.recordFailure(now_ms);
+            return err;
+        };
+        backoff.recordConnected(now_ms);
+    }
+
     pub fn disconnect(self: *Esp32C6) WifiError!void {
         if (self.state == .off) return WifiError.NotPowered;
         if (self.socket_state != .closed) {
@@ -272,6 +302,26 @@ pub const Esp32C6 = struct {
             return err;
         };
         self.socket_state = .tls_open;
+    }
+
+    /// Open a TLS socket and enforce the attached OPDS TLS pin before allowing traffic.
+    /// Immediately closes and faults the socket on any pin mismatch or unpinned strict host.
+    pub fn openPinnedTlsSocket(
+        self: *Esp32C6,
+        host: []const u8,
+        port: u16,
+        verify_ca: bool,
+        kind: tls_pin.PinKind,
+        presented_sha256: *const [tls_pin.SHA256_LEN]u8,
+    ) WifiError!void {
+        try self.openTlsSocket(host, port, verify_ca);
+        if (self.tls_pin_verifier) |v| {
+            v.verify(host, port, kind, presented_sha256) catch {
+                self.closeTlsSocket() catch {};
+                self.socket_state = .faulted;
+                return WifiError.TlsPinMismatch;
+            };
+        }
     }
 
     pub fn sendSocket(self: *Esp32C6, payload: []const u8) WifiError!void {

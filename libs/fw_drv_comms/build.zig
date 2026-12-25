@@ -2,9 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_drv_comms`: standalone zero-dep pure-Zig library for
-//! ESP32-C6 Wi-Fi bridge, HTTP/1.1 chunked streaming client, and SDHI block
-//! device driver. Target-agnostic module export with consumer guard so external
-//! repos (e.g. `bsikar/ra8-ereader`) import it cleanly via `build.zig.zon`.
+//! ESP32-C6 Wi-Fi bridge, reconnect/captive-portal policy, HTTP/1.1 chunked
+//! keep-alive streaming client, OPDS TLS pinning, SDHI block device, LAN drop
+//! server, and FAT32 reader + atomic temp-file writer. Target-agnostic module
+//! export with consumer guard so external repos import it cleanly via ZON.
 
 const std = @import("std");
 
@@ -30,9 +31,12 @@ pub fn build(b: *std.Build) void {
     const roots = [_][]const u8{
         "tests/esp32_c6_test.zig",
         "tests/http_client_test.zig",
+        "tests/tls_pin_test.zig",
+        "tests/wifi_policy_test.zig",
         "tests/sdhi_test.zig",
         "tests/lan_server_test.zig",
         "tests/fat32_test.zig",
+        "tests/fat32_atomic_test.zig",
     };
     for (roots) |root| {
         const test_mod = b.createModule(.{
