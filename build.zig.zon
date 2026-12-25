@@ -5,7 +5,16 @@
     .version = "0.1.0",
     .fingerprint = 0x44ffd43a8d30a81d,
     .minimum_zig_version = "0.17.0",
-    .dependencies = .{},
+    .dependencies = .{
+        .fw_rpc = .{
+            .url = "https://github.com/bsikar/fw-rpc/archive/refs/tags/v0.1.0.tar.gz",
+            .hash = "fw_rpc-0.1.0-FrPYnWJGAwCxcIV_jWIIMR6riwqD4pinU8uxdxjekNox",
+        },
+        .ra8_target_model = .{
+            .url = "https://github.com/bsikar/ra8-target-model/archive/refs/tags/v0.1.0.tar.gz",
+            .hash = "ra8_target_model-0.1.0-Pd-ljctFAABgjgygeIw518k8iNelW8WZ0wZASc28LElN",
+        },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",
