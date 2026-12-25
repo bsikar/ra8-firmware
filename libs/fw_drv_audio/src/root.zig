@@ -17,6 +17,9 @@ pub const fsc_bt1058 = @import("fsc_bt1058.zig");
 pub const bt_controller = @import("bt_controller.zig");
 pub const xu316_usb = @import("xu316_usb.zig");
 pub const amp_relays = @import("amp_relays.zig");
+pub const amp_protection = @import("amp_protection.zig");
+pub const calibration = @import("calibration.zig");
+pub const telemetry = @import("telemetry.zig");
 
 pub const I2cBus = bus.I2cBus;
 pub const I2cError = bus.I2cError;
@@ -35,6 +38,9 @@ pub const FscBt1058 = fsc_bt1058.FscBt1058;
 pub const BtAudioController = bt_controller.BtAudioController;
 pub const Xu316Usb = xu316_usb.Xu316Usb;
 pub const AmpRelays = amp_relays.AmpRelays;
+pub const AmpProtectionFsm = amp_protection.AmpProtectionFsm;
+pub const UnitCalibration = calibration.UnitCalibration;
+pub const AudioTelemetry = telemetry.AudioTelemetry;
 
 test {
     _ = bus;
@@ -47,6 +53,9 @@ test {
     _ = bt_controller;
     _ = xu316_usb;
     _ = amp_relays;
+    _ = amp_protection;
+    _ = calibration;
+    _ = telemetry;
 }
 
 test "end-to-end audio pipeline coordinates XU316 USB-DAC, ES9039Q2M, and AmpRelays soft-mute" {
@@ -226,4 +235,38 @@ test "Phase 2 cross-driver integration: CTIA button drives ES9039Q2M volume and 
     const wet_p = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 1_500, 800, 450);
     try std.testing.expect(wet_p.wet_locked_out);
     try std.testing.expectEqual(tlv320adc5120.MicBiasLevel.off, adc.mic_bias);
+}
+
+test "Phase 3 cross-module integration: ACAL impedance profile, protection FSM, and AudioTelemetry" {
+    var clk = mock.MockClock{};
+    var i2c = mock.MockI2cBus{};
+    const dac_dev = i2c.addDevice(es9039q2m.default_i2c_addr).?;
+    dac_dev.regs[es9039q2m.reg.chip_id_read] = es9039q2m.expected_chip_id;
+    dac_dev.on_write = struct {
+        fn cb(d: *mock.MockI2cBus.Device, r: u8, val: u8) void {
+            if (r == es9039q2m.reg.system_config and (val & es9039q2m.reg.sys_soft_reset_bit) != 0) {
+                d.regs[r] = val & ~es9039q2m.reg.sys_soft_reset_bit;
+            }
+        }
+    }.cb;
+
+    var dac = try Es9039q2m.init(i2c.i2cBus(), clk.clock(), .{});
+    const cal = UnitCalibration{ .balance_half_db = 2, .impedance_ohm = 300, .unit_serial_hash = 0x1234_5678 };
+    var blob: [calibration.record_bytes]u8 = undefined;
+    try cal.encode(&blob);
+    const loaded = try UnitCalibration.decode(&blob);
+
+    const prof = try calibration.profileForImpedance(loaded.impedance_ohm, .bal_4_4mm, true);
+    try std.testing.expectEqual(amp_relays.AmpMode.desktop_12v0, prof.recommended_mode);
+    _ = try loaded.applyVolumeToDac(&dac, prof.safe_start_atten_half_db, .bal_4_4mm);
+    try dac.unmute();
+
+    var prot = try AmpProtectionFsm.init(.{});
+    _ = prot.step(.{ .now_ms = 500, .board_temp_mc = 38_000, .mode = prof.recommended_mode });
+
+    const snap = AudioTelemetry.capture(.{ .dac = &dac, .protection = &prot, .cal = &loaded });
+    var buf: [256]u8 = undefined;
+    const line = try snap.formatSummary(&buf);
+    try std.testing.expect(std.mem.indexOf(u8, line, "z=300ohm") != null);
+    try std.testing.expect(std.mem.indexOf(u8, line, "prot=normal") != null);
 }

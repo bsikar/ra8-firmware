@@ -41,6 +41,14 @@ Cortex-M85 / Cortex-M33 firmware and deterministic mock-bus host testing.
   HV capacitor discharge delays, high-voltage rail lockout on SE earbuds,
   USB-PD / moisture / jack-detect interlocks, thermal foldback, and latched
   safe-off on hardware DC/OCP or thermal faults.
+- **`amp_protection.zig`** — Analog-stage thermal, over-current, short-circuit,
+  and DC-offset protection FSM for Portable and Desktop stages with hysteresis
+  foldback, cooldown auto-recovery, and a 3-trip lockout latch.
+- **`calibration.zig`** — Per-unit L/R channel balance trim, microvolt DC-offset
+  trim, SE IEM attenuation safety floor, `16..600 Ohm` headphone impedance-gain
+  profiles, and a 24-byte `'ACAL'` IEEE CRC-32 NVM codec.
+- **`telemetry.zig`** — Unified live `AudioTelemetry` snapshot capture and
+  zero-heap single-line summary and JSON formatters.
 
 ## Build & Verification
 

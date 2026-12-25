@@ -13,7 +13,10 @@
     "src/fsc_bt1058.zig",
     "src/bt_controller.zig",
     "src/xu316_usb.zig",
-    "src/amp_relays.zig"
+    "src/amp_relays.zig",
+    "src/amp_protection.zig",
+    "src/calibration.zig",
+    "src/telemetry.zig"
   ],
-  "minimum_tests": 42
+  "minimum_tests": 50
 }
