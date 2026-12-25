@@ -1,0 +1,33 @@
+# `fw_drv_display`
+
+Standalone, zero-dependency, pure-Zig hardware IC driver library for the RA8P1
+e-reader display, capacitive touch, dual-channel frontlight, and camera flash
+subsystems.
+
+All drivers target both **mock-bus host unit testing** and **freestanding
+Cortex-M85 (`thumb-freestanding-eabihf`)** with zero heap allocation, zero
+libc/newlib calls, and zero runtime floating-point (`libm`) dependencies.
+
+## Hardware Mapping (`bsikar/ra8-hardware`)
+
+| Module | IC / Panel | Interface & Address | Key Safety / Hardware Invariants |
+|---|---|---|---|
+| `src/tps651851.zig` | TI `TPS651851RSLR` | `I2C_PWR` (`0x68`, alt `0x48`) + `WAKEUP`, `PWRUP`, `VCOM_CTRL`, `PWRGOOD`, `INT_N` | Strict `V3P3 -> VNEG -> VEE -> VPOS -> VDDH -> VCOM` power-up and strict reverse power-down; 9-bit `VCOM` (`0..-5.11 V`) barcode calibration window clamp; die temp read; PG/UV/TSD fault abort |
+| `src/ed060khe.zig` | E Ink Carta 1300 `ED060KHE` | 8-bit parallel (`1072×1448`, 16-gray, `PanelTransport` hook) | `INIT`/`GC16`/`GLR16`/`DU`/`A2` refresh modes; 4-pixel source-bus partial region alignment; weighted ghosting counter + auto-`GC16`; temperature-indexed LUT hook; guaranteed HV power-down on idle or mid-refresh error |
+| `src/tt21100.zig` | Parade `TT21100-56LQI44` | `I2C_SENS` (`0x24`, 1.8V via `PCA9306DCUR`) + `TP_PWR_EN`, `TP_XRES_N`, `TP_INT_N` (`SN74AXC1T45DBVR` `I_off`) | Strict `XRES_N LOW -> TP_PWR_EN HIGH -> settle -> XRES_N HIGH -> POST` sequencing; blocks I2C while rail disabled; 10-contact multi-touch decode; palm rejection; panel-bounds validation; bounded IRQ drain |
+| `src/tps61165.zig` | `2×` TI `TPS61165DBVR` | `FL_COOL_PWM` (7 LEDs) + `FL_WARM_PWM` (6 LEDs) | Comptime gamma-2.2 LUT (zero `libm`); brightness + color-temperature mixer with combined power cap; zero-flicker PWM frequency (`5..100 kHz`) and active duty floor; non-blocking soft ramp |
+| `src/tps61052.zig` | TI `TPS61052DRCT` | `I2C_PWR` (`0x33`) + `FLASH_STROBE` (`FLASH_SYNC`) | `100 mA` torch / `500 mA` `200 ms` flash budget clamps; hardware `STIM` + software timeout auto-shutoff; mandatory cooldown; thermal lockout with hysteresis |
+
+## Bus Traits & Mock Infrastructure
+
+- `src/bus.zig`: Type-erased pure-Zig `I2cBus`, `GpioPin`, `PwmOut`, and `Clock` traits.
+- `src/mock_bus.zig`: Deterministic zero-allocation mocks (`MockI2c`, `MockGpio`, `MockPwm`, `MockClock`) with a shared chronological `EventLog` and `PCA9306` power-gate emulation.
+
+## Verification
+
+```sh
+zig fmt --check libs/fw_drv_display
+zig build --build-file libs/fw_drv_display/build.zig test --summary all
+zig build --build-file libs/fw_drv_display/build.zig check-freestanding
+python3 scripts/checks/check_file_size.py libs/fw_drv_display/src/*.zig libs/fw_drv_display/build.zig
+```

@@ -1,0 +1,23 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! `fw_drv_display`: standalone pure-Zig display, touch, frontlight, and
+//! camera flash IC driver library for the RA8P1 e-reader hardware.
+//!
+//! Zero heap allocation, zero libc/OS dependencies, freestanding Cortex-M85
+//! (`thumb-freestanding-eabihf`) compatible, and 100% host-testable via
+//! deterministic mock buses.
+
+const std = @import("std");
+
+pub const bus = @import("bus.zig");
+pub const mock_bus = @import("mock_bus.zig");
+pub const tps651851 = @import("tps651851.zig");
+pub const ed060khe = @import("ed060khe.zig");
+pub const tt21100 = @import("tt21100.zig");
+pub const tps61165 = @import("tps61165.zig");
+pub const tps61052 = @import("tps61052.zig");
+
+test {
+    std.testing.refAllDecls(@This());
+}
