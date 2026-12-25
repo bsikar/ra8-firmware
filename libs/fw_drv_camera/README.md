@@ -36,6 +36,10 @@ dedicated `IIC1_CAM`).
 - `src/burst_pipeline.zig`: Unified `CameraCapturePipeline` composing `Imx708`,
   `Dw9807`, `FlashDriver` (`TPS61052`), `AfController`, `AeController`, `isp`,
   `jpeg_encoder`, and `exif` with guaranteed reverse-order rail shutdown on error.
+- `src/burst_timelapse.zig`: Zero-heap burst & timelapse capture FSM (EV quarter-stop bracketing, AE/AF lock, drift-free fixed-cadence timelapse with rail sleep/pre-wake, overrun interval-drop accounting, pause/resume, and fault latch).
+- `src/ae_awb_guard.zig`: Closed-loop Gray-World Bayer AWB controller, dynamic 50/60 Hz mains flicker detector + exposure promotion guard, and lockstep AE+AWB convergence coordinator.
+- `src/jpeg_budget.zig`: Bounded binary-search adaptive JPEG size-budget loop (grayscale & YCbCr 4:2:0, EXIF headroom reservation, stateful burst `RateController`).
+- `src/fault_recovery.zig`: Stuck-sensor & bus-fault detector (timeouts, FNV-1a frozen-frame streak, all-`0x00`/`0xFF` dead-bus frames, I2C/chip-ID faults) with tiered soft-bounce -> reconfigure -> hard power-cycle -> safe-shutdown quarantine.
 
 ## Build & Verify
 

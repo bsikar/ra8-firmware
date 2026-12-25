@@ -16,12 +16,20 @@ pub const exposure = @import("exposure.zig");
 pub const jpeg_encoder = @import("jpeg_encoder.zig");
 pub const exif = @import("exif.zig");
 pub const burst_pipeline = @import("burst_pipeline.zig");
+pub const burst_timelapse = @import("burst_timelapse.zig");
+pub const ae_awb_guard = @import("ae_awb_guard.zig");
+pub const jpeg_budget = @import("jpeg_budget.zig");
+pub const fault_recovery = @import("fault_recovery.zig");
 
 pub const Imx708 = imx708.Imx708;
 pub const Dw9807 = dw9807.Dw9807;
 pub const AfController = af_controller.AfController;
 pub const AeController = exposure.AeController;
 pub const CameraCapturePipeline = burst_pipeline.CameraCapturePipeline;
+pub const CaptureSessionFsm = burst_timelapse.CaptureSessionFsm;
+pub const AeAwbCoordinator = ae_awb_guard.AeAwbCoordinator;
+pub const JpegRateController = jpeg_budget.RateController;
+pub const SensorHealthMonitor = fault_recovery.SensorHealthMonitor;
 
 test "fw_drv_camera end-to-end camera bringup + AF lock on shared IIC1_CAM mock bus" {
     const std = @import("std");
@@ -64,4 +72,58 @@ test "fw_drv_camera end-to-end camera bringup + AF lock on shared IIC1_CAM mock 
 
     try vcm.powerDown();
     try sensor.powerOff();
+}
+
+test "fw_drv_camera Phase 4 burst session + AE/AWB convergence + JPEG budget + recovery" {
+    const std = @import("std");
+    var session = try CaptureSessionFsm.init(.{
+        .mode = .burst,
+        .target_frames = 2,
+        .min_inter_frame_ms = 100,
+        .max_warmup_frames = 4,
+    });
+    var coord = try AeAwbCoordinator.init(.{
+        .required_stable_frames = 2,
+        .flicker = .{ .mode = .force_60hz },
+    });
+    var mon = try SensorHealthMonitor.init(.{ .max_frozen_frames = 4, .hash_sample_step = 4 });
+    var rc = try JpegRateController.init(.{
+        .target_max_bytes = 2048,
+        .min_quality = 25,
+        .max_quality = 90,
+        .initial_quality = 85,
+    });
+
+    try session.start(0, true);
+    const geom = imx708.Mode.binned_1536x864.geometry();
+
+    // Warm up AE/AWB to convergence.
+    var t_ms: u32 = 0;
+    while (session.state == .warming_up) : (t_ms += 33) {
+        try std.testing.expectEqual(burst_timelapse.Action.settle_preview, session.poll(t_ms));
+        const res = coord.step(
+            .{ .mean_luma = 120, .weighted_luma = 120 },
+            .{ .mean_r = 120, .mean_g = 120, .mean_b = 120, .valid_quads = 32, .rejected_quads = 0 },
+            0,
+            .off,
+            geom,
+        );
+        try session.reportWarmupFrame(res.joint_converged);
+    }
+
+    // Capture 2 frames within JPEG size budget while monitoring frame health.
+    var rgb: [16 * 16 * 3]u8 = undefined;
+    var jpeg_out: [2048]u8 = undefined;
+    for (0..2) |idx| {
+        const act = session.poll(t_ms);
+        try std.testing.expectEqual(@as(u32, @intCast(idx)), act.capture.frame_index);
+        for (0..rgb.len) |i| rgb[i] = @truncate((i * 17 + idx * 53) & 0xFF);
+        try std.testing.expectEqual(fault_recovery.FaultKind.none, mon.observeFrame(&rgb).fault);
+        const enc = try rc.encodeRgb(&rgb, 16, 16, 16 * 3, &jpeg_out);
+        try std.testing.expect(enc.encoded_bytes <= 2048);
+        try session.reportCaptureSuccess(t_ms);
+        t_ms += 100;
+    }
+    try std.testing.expectEqual(burst_timelapse.Action.completed, session.poll(t_ms));
+    try std.testing.expectEqual(@as(u32, 2), rc.frames_encoded);
 }

@@ -28,6 +28,10 @@ pub fn build(b: *std.Build) void {
         "src/jpeg_encoder.zig",
         "src/exif.zig",
         "src/burst_pipeline.zig",
+        "src/burst_timelapse.zig",
+        "src/ae_awb_guard.zig",
+        "src/jpeg_budget.zig",
+        "src/fault_recovery.zig",
     };
     for (roots) |root| {
         const mod = b.createModule(.{
