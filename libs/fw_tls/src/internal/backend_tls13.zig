@@ -204,14 +204,6 @@ fn loadCaTrustStore(state: *SlotState, session: *const cfg.Session) void {
 }
 
 pub fn sessionSetup(state: *SlotState, session: *const cfg.Session) u16 {
-    state.provider = .{};
-    state.verify_mode = mapVerifyMode(session.verify_mode);
-    loadCaTrustStore(state, session);
-    state.c_transport = .{
-        .send = session.transport.send,
-        .recv = session.transport.recv,
-        .ctx = session.transport.ctx,
-    };
     state.server_name_len = 0;
     const sname: ?[]const u8 = if (session.server_name) |sn| blk: {
         const span = std.mem.span(sn);
@@ -220,6 +212,14 @@ pub fn sessionSetup(state: *SlotState, session: *const cfg.Session) u16 {
         state.server_name_len = span.len;
         break :blk state.server_name_buf[0..span.len];
     } else null;
+    state.provider = .{};
+    state.verify_mode = mapVerifyMode(session.verify_mode);
+    loadCaTrustStore(state, session);
+    state.c_transport = .{
+        .send = session.transport.send,
+        .recv = session.transport.recv,
+        .ctx = session.transport.ctx,
+    };
     const effective_now = if (state.now_unix > 0) state.now_unix else currentNowUnix();
     state.now_unix = effective_now;
     state.client = TlsClient.init(&state.provider, .{
@@ -238,6 +238,9 @@ pub fn sessionFree(state: *SlotState) void {
         state.active = false;
     }
     zcrypto.secureZero(&state.ca_der_buf);
+    zcrypto.secureZero(&state.server_name_buf);
+    state.server_name_len = 0;
+    state.now_unix = 0;
     state.has_trust_store = false;
     state.trust_store = .{};
 }
@@ -274,6 +277,7 @@ pub fn handshake(state: *SlotState, session: *const cfg.Session) u16 {
 }
 
 pub fn send(state: *SlotState, session: *const cfg.Session, buf: []const u8, out_sent: *usize) u16 {
+    out_sent.* = 0;
     if (!state.active) return Err.invalid_arg;
     const tr = bindSessionPointers(state, session);
     const n = state.client.send(tr, buf) catch |err| switch (err) {
@@ -285,6 +289,7 @@ pub fn send(state: *SlotState, session: *const cfg.Session, buf: []const u8, out
 }
 
 pub fn recv(state: *SlotState, session: *const cfg.Session, buf: []u8, out_received: *usize) u16 {
+    out_received.* = 0;
     if (!state.active) return Err.invalid_arg;
     const tr = bindSessionPointers(state, session);
     const n = state.client.recv(tr, buf) catch |err| switch (err) {
@@ -533,4 +538,19 @@ test "sessionSetup accepts verify_mode .none and reports verified flags as 0" {
     try std.testing.expectEqual(Err.ok, sessionSetup(&slot, &sess));
     defer sessionFree(&slot);
     try std.testing.expectEqual(@as(u32, 0), verifyResult(&slot));
+}
+
+test "TlsServer rejects out-of-order finishHandshake and initiateKeyUpdate without panicking" {
+    const srv = @import("core/server.zig");
+    var rng = zcrypto.DeterministicRng.init(@splat(0x33));
+    var prov = zcrypto.SoftwareProvider.init(&rng);
+    var pipe = srv.LoopbackPipe(512){};
+    var server = srv.TlsServer(zcrypto.SoftwareProvider, .{ .record_buf_size = 512, .hs_buf_size = 512 }).init(&prov, .{
+        .cert_chain_ders = &.{},
+        .signer = .{ .ed25519 = @splat(1) },
+    });
+    defer server.deinit();
+    server.suite = .tls_aes_128_gcm_sha256;
+    try std.testing.expectError(error.InvalidState, server.finishHandshake(pipe.serverTransport()));
+    try std.testing.expectError(error.InvalidState, server.initiateKeyUpdate(pipe.serverTransport(), false));
 }

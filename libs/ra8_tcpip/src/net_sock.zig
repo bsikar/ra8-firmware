@@ -96,7 +96,8 @@ pub export fn _nxe_udp_socket_create(
 }
 
 pub export fn nx_udp_socket_delete(sock_opt: ?*nt.NxUdpSocket) callconv(.c) u32 {
-    const ui = findUdpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
+    const sock = sock_opt orelse return nt.NX_PTR_ERROR;
+    const ui = findUdpSlot(sock) orelse return nt.NX_PTR_ERROR;
     const us = &s_udp_slots[ui];
     var status: u32 = nt.NX_SUCCESS;
     if (us.handle) |h| {
@@ -108,8 +109,8 @@ pub export fn nx_udp_socket_delete(sock_opt: ?*nt.NxUdpSocket) callconv(.c) u32 
         slot.unlock();
         us.handle = null;
     }
-    us.in_use = false;
-    sock_opt.?.nx_udp_socket_id = 0;
+    us.* = .{};
+    sock.nx_udp_socket_id = 0;
     return status;
 }
 
@@ -154,7 +155,8 @@ pub export fn _nxe_tcp_socket_create(
 }
 
 pub fn nx_tcp_socket_delete(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
-    const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
+    const sock = sock_opt orelse return nt.NX_PTR_ERROR;
+    const ti = findTcpSlot(sock) orelse return nt.NX_PTR_ERROR;
     const ts = &s_tcp_slots[ti];
     const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
     var status: u32 = nt.NX_SUCCESS;
@@ -172,8 +174,8 @@ pub fn nx_tcp_socket_delete(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
         ts.listen_handle = null;
     }
     slot.unlock();
-    ts.in_use = false;
-    sock_opt.?.nx_tcp_socket_id = 0;
+    ts.* = .{};
+    sock.nx_tcp_socket_id = 0;
     return status;
 }
 
@@ -337,7 +339,7 @@ pub fn nx_tcp_socket_send(sock_opt: ?*nt.NxTcpSocket, pkt_opt: ?*nt.NxPacket, wa
         };
         slot.unlock();
         if (chunk > 0) {
-            sent += chunk;
+            sent += @min(chunk, total_len - sent);
             ip_compat.flushTx(slot);
         } else {
             if (wait_opt == nt.NX_NO_WAIT) return nt.NX_WINDOW_OVERFLOW;

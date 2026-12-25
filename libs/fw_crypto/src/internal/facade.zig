@@ -59,7 +59,10 @@ pub fn keyImport(attr: *const vocab.KeyAttr, data: []const u8, out: **Slot) u16 
 
     const slot = state.alloc() orelse return Err.no_mem;
     const imported = backend.importKey(slot, attr, data);
-    if (imported != Err.ok) return imported;
+    if (imported != Err.ok) {
+        slot.clear();
+        return imported;
+    }
 
     slot.in_use = true;
     slot.attr = attr.*;
@@ -73,8 +76,8 @@ pub fn keyImport(attr: *const vocab.KeyAttr, data: []const u8, out: **Slot) u16 
 
 pub fn keyDestroy(handle: ?*Slot) u16 {
     if (!state.initialized) return Err.not_initialized;
-    if (!state.owns(handle)) return Err.invalid_arg;
-    const slot = handle.?;
+    const slot = handle orelse return Err.invalid_arg;
+    if (!state.owns(slot)) return Err.invalid_arg;
     backend.destroyKey(slot);
     slot.clear();
     return Err.ok;
@@ -99,7 +102,8 @@ pub fn signHash(
     const check = guard.hashOperation(state.initialized, view(handle), alg, digest.len, vocab.Usage.sign);
     if (check != Err.ok) return check;
     if (signature.len < Limits.sha256_len) return Err.invalid_size;
-    return backend.signHash(handle.?, digest, signature, out_len);
+    const slot = handle orelse return Err.invalid_arg;
+    return backend.signHash(slot, digest, signature, out_len);
 }
 
 pub fn verifyHash(
@@ -110,7 +114,8 @@ pub fn verifyHash(
 ) u16 {
     const check = guard.hashOperation(state.initialized, view(handle), alg, digest.len, vocab.Usage.verify);
     if (check != Err.ok) return check;
-    return backend.verifyHash(handle.?, digest, signature);
+    const slot = handle orelse return Err.invalid_arg;
+    return backend.verifyHash(slot, digest, signature);
 }
 
 pub fn aeadEncrypt(
@@ -136,7 +141,8 @@ pub fn aeadEncrypt(
         out.len,
     );
     if (check != Err.ok) return check;
-    return backend.aeadEncrypt(handle.?, nonce, aad, plain, out, out_len);
+    const slot = handle orelse return Err.invalid_arg;
+    return backend.aeadEncrypt(slot, nonce, aad, plain, out, out_len);
 }
 
 pub fn aeadDecrypt(
@@ -165,7 +171,8 @@ pub fn aeadDecrypt(
         .reject => |status| return status,
         .accept => |len| len,
     };
-    return backend.aeadDecrypt(handle.?, nonce, aad, cipher, out, plain_len, out_len);
+    const slot = handle orelse return Err.invalid_arg;
+    return backend.aeadDecrypt(slot, nonce, aad, cipher, out, plain_len, out_len);
 }
 
 pub fn random(out: []u8) u16 {

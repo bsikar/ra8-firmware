@@ -31,12 +31,12 @@ pub fn keyImport(
     data_len: usize,
     data_present: bool,
 ) u16 {
-    if (attr == null) return Err.invalid_arg;
+    const key_attr = attr orelse return Err.invalid_arg;
     if (!data_present) return Err.invalid_arg;
     if (data_len == 0) return Err.invalid_arg;
     if (!initialized) return Err.not_initialized;
     if (data_len > Limits.max_key_bytes) return Err.invalid_size;
-    if (attr.?.usage == vocab.Usage.none) return Err.invalid_arg;
+    if (key_attr.usage == vocab.Usage.none) return Err.invalid_arg;
     return Err.ok;
 }
 
@@ -66,9 +66,9 @@ pub fn hashOperation(
     usage_bit: u32,
 ) u16 {
     if (!initialized) return Err.not_initialized;
-    if (slot == null) return Err.invalid_arg;
+    const live = slot orelse return Err.invalid_arg;
     if (alg != .ecdsa_sha_256) return Err.not_supported;
-    if (!vocab.Usage.has(slot.?.usage, usage_bit)) return Err.invalid_arg;
+    if (!vocab.Usage.has(live.usage, usage_bit)) return Err.invalid_arg;
     if (hash_len != Limits.sha256_len) return Err.invalid_size;
     return Err.ok;
 }
@@ -88,9 +88,9 @@ pub fn aeadEncrypt(
     if (!plain_present and plain_len != 0) return Err.invalid_arg;
     if (!aad_present and aad_len != 0) return Err.invalid_arg;
     if (!initialized) return Err.not_initialized;
-    if (slot == null) return Err.invalid_arg;
+    const live = slot orelse return Err.invalid_arg;
     if (alg != .aes_gcm) return Err.invalid_arg;
-    if (!vocab.Usage.has(slot.?.usage, vocab.Usage.encrypt)) return Err.invalid_arg;
+    if (!vocab.Usage.has(live.usage, vocab.Usage.encrypt)) return Err.invalid_arg;
     if (nonce_len != Limits.gcm_nonce_len) return Err.invalid_size;
     if (out_cap < Limits.gcm_tag_len or plain_len > out_cap - Limits.gcm_tag_len) return Err.invalid_size;
     return Err.ok;
@@ -117,9 +117,9 @@ pub fn aeadDecrypt(
 ) DecryptPlan {
     if (!aad_present and aad_len != 0) return .{ .reject = Err.invalid_arg };
     if (!initialized) return .{ .reject = Err.not_initialized };
-    if (slot == null) return .{ .reject = Err.invalid_arg };
+    const live = slot orelse return .{ .reject = Err.invalid_arg };
     if (alg != .aes_gcm) return .{ .reject = Err.invalid_arg };
-    if (!vocab.Usage.has(slot.?.usage, vocab.Usage.decrypt)) return .{ .reject = Err.invalid_arg };
+    if (!vocab.Usage.has(live.usage, vocab.Usage.decrypt)) return .{ .reject = Err.invalid_arg };
     if (nonce_len != Limits.gcm_nonce_len) return .{ .reject = Err.invalid_size };
     if (cipher_len < Limits.gcm_tag_len) return .{ .reject = Err.invalid_size };
 

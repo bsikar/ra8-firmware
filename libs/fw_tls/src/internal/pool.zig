@@ -13,6 +13,10 @@ fn blankSlot(comptime Slot: type) Slot {
 }
 
 pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
+    comptime {
+        if (@sizeOf(Slot) == 0) @compileError("Pool Slot must have non-zero size");
+        if (capacity == 0) @compileError("Pool capacity must be > 0");
+    }
     return struct {
         const Self = @This();
 
@@ -54,6 +58,7 @@ pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
         /// Release one live slot and wipe it. No-op for a pointer we do not own.
         pub fn release(self: *Self, slot: ?*Slot) void {
             const index = self.indexOf(slot) orelse return;
+            if (!self.used[index]) return;
             self.used[index] = false;
             self.slots[index] = blankSlot(Slot);
         }

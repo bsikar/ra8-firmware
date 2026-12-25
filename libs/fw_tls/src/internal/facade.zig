@@ -69,6 +69,7 @@ pub fn globalDeinit() u16 {
 }
 
 pub fn sessionOpen(config: ?*const cfg.Session, out: *?*Slot) u16 {
+    out.* = null;
     if (!initialized) return Err.not_initialized;
     const want = config orelse return Err.invalid_arg;
     if (want.transport.send == null or want.transport.recv == null) return Err.invalid_arg;
@@ -101,6 +102,7 @@ pub fn handshake(handle: ?*Slot) u16 {
 /// `buf` is null when the caller passed a null pointer with a non-zero
 /// length, which is the one shape the C rejects outright.
 pub fn send(handle: ?*Slot, buf: ?[]const u8, out_sent: *usize) u16 {
+    out_sent.* = 0;
     if (!initialized) return Err.not_initialized;
     const slot = live(handle) orelse return Err.invalid_arg;
     const bytes = buf orelse return Err.invalid_arg;
@@ -109,6 +111,7 @@ pub fn send(handle: ?*Slot, buf: ?[]const u8, out_sent: *usize) u16 {
 }
 
 pub fn recv(handle: ?*Slot, buf: ?[]u8, out_received: *usize) u16 {
+    out_received.* = 0;
     if (!initialized) return Err.not_initialized;
     const slot = live(handle) orelse return Err.invalid_arg;
     const bytes = buf orelse return Err.invalid_arg;
@@ -262,14 +265,20 @@ test "a null buffer with a length is rejected, and a zero length is a no-op" {
     _ = globalInit();
     const want = testConfig();
     const slot = opened(&want);
-    var moved: usize = 0;
+    var moved: usize = 77;
 
     try std.testing.expectEqual(Status.invalid_arg, send(slot, null, &moved));
+    try std.testing.expectEqual(@as(usize, 0), moved);
+    moved = 88;
     try std.testing.expectEqual(Status.invalid_arg, recv(slot, null, &moved));
+    try std.testing.expectEqual(@as(usize, 0), moved);
 
     const empty_in: []const u8 = &.{};
     var empty_out: [0]u8 = undefined;
+    moved = 99;
     try std.testing.expectEqual(Status.ok, send(slot, empty_in, &moved));
+    try std.testing.expectEqual(@as(usize, 0), moved);
+    moved = 99;
     try std.testing.expectEqual(Status.ok, recv(slot, &empty_out, &moved));
     try std.testing.expectEqual(@as(usize, 0), moved);
 }

@@ -142,6 +142,7 @@ pub const SackScoreboard = struct {
 pub const CongestionControl = struct {
     pub const default_initial_cwnd_segs: u32 = 4; // RFC 6928 / conservative embedded IW
     pub const max_cwnd_bytes: u32 = 1 << 20; // 1 MiB ceiling for embedded RAM safety
+    pub const max_mss_bytes: u32 = 65535;
     /// RFC 8312 constants in 10-bit fixed point (scale = 1024):
     /// beta = 0.7 -> 717 / 1024; C = 0.4 -> 410 / 1024.
     const cubic_scale: u64 = 1024;
@@ -166,20 +167,24 @@ pub const CongestionControl = struct {
     origin_point_segs: u32 = 0,
     w_tcp_bytes: u32 = 0,
 
+    fn safeMss(self: *const CongestionControl) u32 {
+        return std.math.clamp(self.mss, 256, max_mss_bytes);
+    }
+
     pub fn init(algo: Algorithm, mss: u32) CongestionControl {
-        const eff_mss = @max(mss, 256);
+        const eff_mss = std.math.clamp(mss, 256, max_mss_bytes);
         return .{
             .algo = algo,
             .mss = eff_mss,
-            .cwnd = eff_mss * default_initial_cwnd_segs,
+            .cwnd = @min(eff_mss *| default_initial_cwnd_segs, max_cwnd_bytes),
             .ssthresh = 65535,
         };
     }
 
     pub fn setMss(self: *CongestionControl, mss: u32) void {
-        const eff_mss = @max(mss, 256);
+        const eff_mss = std.math.clamp(mss, 256, max_mss_bytes);
         self.mss = eff_mss;
-        if (self.cwnd < eff_mss) self.cwnd = eff_mss * default_initial_cwnd_segs;
+        if (self.cwnd < eff_mss) self.cwnd = @min(eff_mss *| default_initial_cwnd_segs, max_cwnd_bytes);
     }
 
     /// Effective send window in bytes given peer advertised window and current `cwnd`.
@@ -197,13 +202,14 @@ pub const CongestionControl = struct {
         srtt_ms: u64,
         now_ms: u64,
     ) RecoveryAction {
+        const mss = self.safeMss();
         self.dup_ack_count = 0;
 
         if (self.in_recovery) {
             if (seqGe(ack_num, self.recover_seq)) {
                 // Full ACK exits Fast Recovery: deflate cwnd to ssthresh.
                 self.in_recovery = false;
-                self.cwnd = @max(self.ssthresh, self.mss);
+                self.cwnd = @max(self.ssthresh, mss);
                 self.bytes_acked_accum = 0;
                 return .none;
             }
@@ -212,18 +218,18 @@ pub const CongestionControl = struct {
             if (self.cwnd > acked_bytes) {
                 self.cwnd -= acked_bytes;
             } else {
-                self.cwnd = self.mss;
+                self.cwnd = mss;
             }
-            if (acked_bytes >= self.mss) {
-                self.cwnd = @min(self.cwnd + self.mss, max_cwnd_bytes);
+            if (acked_bytes >= mss) {
+                self.cwnd = @min(self.cwnd +| mss, max_cwnd_bytes);
             }
             return .partial_ack_retransmit;
         }
 
         if (self.cwnd < self.ssthresh) {
             // Slow Start (RFC 5681 Section 3.1): grow by min(acked_bytes, 2*MSS).
-            const inc = @min(acked_bytes, self.mss * 2);
-            self.cwnd = @min(self.cwnd + inc, max_cwnd_bytes);
+            const inc = @min(acked_bytes, mss *| 2);
+            self.cwnd = @min(self.cwnd +| inc, max_cwnd_bytes);
             return .none;
         }
 
@@ -252,34 +258,36 @@ pub const CongestionControl = struct {
             return .none;
         }
         // RFC 5681: inflate cwnd by 1 MSS for each additional dup ACK in recovery.
-        self.cwnd = @min(self.cwnd + self.mss, max_cwnd_bytes);
+        self.cwnd = @min(self.cwnd +| self.safeMss(), max_cwnd_bytes);
         return .none;
     }
 
     /// Process an RTO timeout: multiplicative decrease of `ssthresh` and collapse
     /// `cwnd` to 1 MSS (RFC 5681 Section 3.1).
     pub fn onRtoTimeout(self: *CongestionControl, in_flight: u32) void {
+        const mss = self.safeMss();
         self.in_recovery = false;
         self.dup_ack_count = 0;
         self.epoch_start_ms = 0;
         self.bytes_acked_accum = 0;
         const flight = @max(in_flight, self.cwnd);
-        self.ssthresh = @max(flight / 2, self.mss * 2);
-        self.w_max_segs = @max(self.cwnd / self.mss, 2);
-        self.cwnd = self.mss;
+        self.ssthresh = @max(flight / 2, mss *| 2);
+        self.w_max_segs = @max(self.cwnd / mss, 2);
+        self.cwnd = mss;
     }
 
     fn enterLossRecovery(self: *CongestionControl, snd_nxt: u32, in_flight: u32, now_ms: u64) void {
+        const mss = self.safeMss();
         self.in_recovery = true;
         self.recover_seq = snd_nxt;
         self.bytes_acked_accum = 0;
 
-        const cwnd_segs = @max(self.cwnd / self.mss, 2);
+        const cwnd_segs = @max(self.cwnd / mss, 2);
         switch (self.algo) {
             .new_reno => {
                 const flight = @max(in_flight, self.cwnd);
-                self.ssthresh = @max(flight / 2, self.mss * 2);
-                self.cwnd = @min(self.ssthresh + 3 * self.mss, max_cwnd_bytes);
+                self.ssthresh = @max(flight / 2, mss *| 2);
+                self.cwnd = @min(self.ssthresh +| (3 *| mss), max_cwnd_bytes);
             },
             .cubic => {
                 // RFC 8312 fast convergence: if W_max dropped below previous W_max,
@@ -290,8 +298,8 @@ pub const CongestionControl = struct {
                     self.w_max_segs = cwnd_segs;
                 }
                 const target_segs: u32 = @intCast(@max((@as(u64, cwnd_segs) * cubic_beta_fp) / cubic_scale, 2));
-                self.ssthresh = target_segs * self.mss;
-                self.cwnd = @min(self.ssthresh + 3 * self.mss, max_cwnd_bytes);
+                self.ssthresh = @min(target_segs *| mss, max_cwnd_bytes);
+                self.cwnd = @min(self.ssthresh +| (3 *| mss), max_cwnd_bytes);
                 self.epoch_start_ms = 0;
                 self.origin_point_segs = self.w_max_segs;
                 self.w_tcp_bytes = self.ssthresh;
@@ -301,16 +309,18 @@ pub const CongestionControl = struct {
     }
 
     fn newRenoCongAvoid(self: *CongestionControl, acked_bytes: u32) void {
+        const mss = self.safeMss();
         self.bytes_acked_accum +|= acked_bytes;
         if (self.bytes_acked_accum >= self.cwnd) {
             self.bytes_acked_accum -= self.cwnd;
-            self.cwnd = @min(self.cwnd + self.mss, max_cwnd_bytes);
+            self.cwnd = @min(self.cwnd +| mss, max_cwnd_bytes);
         }
     }
 
     fn cubicCongAvoid(self: *CongestionControl, acked_bytes: u32, srtt_ms: u64, now_ms: u64) void {
+        const mss = self.safeMss();
         const rtt = @max(srtt_ms, 10);
-        const cwnd_segs: u32 = @max(self.cwnd / self.mss, 1);
+        const cwnd_segs: u32 = @max(self.cwnd / mss, 1);
 
         if (self.epoch_start_ms == 0) {
             self.epoch_start_ms = now_ms;
@@ -319,7 +329,7 @@ pub const CongestionControl = struct {
                 // K = cbrt((W_max - cwnd) / C) in seconds -> ms:
                 // K_ms = cbrt(((W_max - cwnd) * 1024 / 410) * 1_000_000_000)
                 const diff_segs: u64 = self.w_max_segs - cwnd_segs;
-                const scaled: u64 = (diff_segs * cubic_scale * 1_000_000_000) / cubic_c_fp;
+                const scaled: u64 = (diff_segs *| (cubic_scale * 1_000_000_000)) / cubic_c_fp;
                 self.cubic_k_ms = icbrt(scaled);
             } else {
                 self.origin_point_segs = cwnd_segs;
@@ -330,7 +340,7 @@ pub const CongestionControl = struct {
 
         // Elapsed time t = (now_ms - epoch_start_ms) + rtt.
         const elapsed_ms: u64 = if (now_ms >= self.epoch_start_ms) now_ms - self.epoch_start_ms else 0;
-        const t_ms: u64 = elapsed_ms + rtt;
+        const t_ms: u64 = elapsed_ms +| rtt;
 
         // Compute delta_segs = C * (t - K)^3 where t, K are in ms.
         const dt_ms: u64 = if (t_ms >= self.cubic_k_ms) t_ms - self.cubic_k_ms else self.cubic_k_ms - t_ms;
@@ -341,7 +351,7 @@ pub const CongestionControl = struct {
         const delta_segs: u64 = (cubic_c_fp * dt_cubed_div) / cubic_scale;
 
         const w_cubic_segs: u64 = if (t_ms >= self.cubic_k_ms)
-            @as(u64, self.origin_point_segs) + delta_segs
+            @as(u64, self.origin_point_segs) +| delta_segs
         else if (self.origin_point_segs > delta_segs)
             @as(u64, self.origin_point_segs) - delta_segs
         else
@@ -352,15 +362,15 @@ pub const CongestionControl = struct {
         self.bytes_acked_accum +|= acked_bytes;
         if (self.bytes_acked_accum >= self.cwnd) {
             self.bytes_acked_accum -= self.cwnd;
-            self.w_tcp_bytes = @min(self.w_tcp_bytes + self.mss, max_cwnd_bytes);
+            self.w_tcp_bytes = @min(self.w_tcp_bytes +| mss, max_cwnd_bytes);
         }
 
-        const w_cubic_bytes: u32 = @intCast(@min(w_cubic_segs * self.mss, max_cwnd_bytes));
+        const w_cubic_bytes: u32 = @intCast(@min(w_cubic_segs *| @as(u64, mss), max_cwnd_bytes));
         const target_bytes: u32 = @max(w_cubic_bytes, self.w_tcp_bytes);
         if (target_bytes > self.cwnd) {
             // Smoothly step toward target_bytes bounded by 1 MSS per ACK.
-            const step = @min(target_bytes - self.cwnd, self.mss);
-            self.cwnd = @min(self.cwnd + step, max_cwnd_bytes);
+            const step = @min(target_bytes - self.cwnd, mss);
+            self.cwnd = @min(self.cwnd +| step, max_cwnd_bytes);
         }
     }
 };
@@ -499,4 +509,15 @@ test "SackScoreboard merges ranges, detects holes, and prunes on cumulative ACK"
     try testing.expectEqual(@as(u8, 1), sb.count);
     try testing.expectEqual(@as(u32, 4500), sb.blocks[0].left_edge);
     try testing.expectEqual(@as(u32, 6000), sb.blocks[0].right_edge);
+}
+
+test "CongestionControl guards extreme MSS, zero MSS, and CUBIC time/diff overflow" {
+    const huge = CongestionControl.init(.cubic, std.math.maxInt(u32));
+    try testing.expectEqual(CongestionControl.max_mss_bytes, huge.mss);
+    try testing.expect(huge.cwnd <= CongestionControl.max_cwnd_bytes);
+
+    var zero = CongestionControl{ .algo = .cubic, .mss = 0, .cwnd = 1024, .ssthresh = 512, .w_max_segs = std.math.maxInt(u32) };
+    _ = zero.onNewAck(4096, 512, std.math.maxInt(u64), std.math.maxInt(u64));
+    zero.onRtoTimeout(std.math.maxInt(u32));
+    try testing.expect(zero.cwnd >= 256 and zero.cwnd <= CongestionControl.max_cwnd_bytes);
 }

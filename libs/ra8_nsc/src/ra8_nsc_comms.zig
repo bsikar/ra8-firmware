@@ -8,6 +8,11 @@ const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCCOM";
+
+inline fn nullErr(msg: [*:0]const u8) abi.Err {
+    abi.ra8_log_emit_error(s_tag, msg);
+    return abi.k_ra8_err_null_ptr;
+}
 const k_ra8_i3c_mode_i2c: u8 = 1;
 const k_ra8_spi_width_8: u8 = 7;
 const k_ra8_spi_width_16: u8 = 15;
@@ -39,9 +44,9 @@ const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
 const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
 fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(cfg, s_tag, "sci_init: cfg")) |err| return err;
-    if (!cmse.nsRangeR(cfg, @sizeOf(abi.SciCfg))) return abi.k_ra8_err_invalid_arg;
-    const local_cfg = cfg.?.*;
+    const cfg_ptr = cfg orelse return nullErr("sci_init: cfg");
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.SciCfg))) return abi.k_ra8_err_invalid_arg;
+    const local_cfg = cfg_ptr.*;
     return ra8_sci_init(channel, &local_cfg);
 }
 
@@ -50,43 +55,52 @@ fn sciPutc(channel: u8, byte: u8) callconv(.c) abi.Err {
 }
 
 fn sciGetc(channel: u8, out_byte: ?*u8) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(out_byte, s_tag, "sci_getc: out_byte")) |err| return err;
-    if (!cmse.nsRangeRW(out_byte, @sizeOf(u8))) return abi.k_ra8_err_invalid_arg;
-    return ra8_sci_getc_polling(channel, out_byte.?);
+    const out_ptr = out_byte orelse return nullErr("sci_getc: out_byte");
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.k_ra8_err_invalid_arg;
+    var local_byte: u8 = 0;
+    const err = ra8_sci_getc_polling(channel, &local_byte);
+    if (err != abi.k_ra8_ok) return err;
+    out_ptr.* = local_byte;
+    return abi.k_ra8_ok;
 }
 
 fn iicInit(channel: u8, cfg: ?*const abi.I3cCfg) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(cfg, s_tag, "iic_init: cfg")) |err| return err;
-    if (!cmse.nsRangeR(cfg, @sizeOf(abi.I3cCfg))) return abi.k_ra8_err_invalid_arg;
-    var local = cfg.?.*;
+    const cfg_ptr = cfg orelse return nullErr("iic_init: cfg");
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.I3cCfg))) return abi.k_ra8_err_invalid_arg;
+    var local = cfg_ptr.*;
     local.mode = k_ra8_i3c_mode_i2c;
     return ra8_i3c_init(channel, &local);
 }
 
 fn iicWrite(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(data, s_tag, "iic_write: data")) |err| return err;
-    if (!cmse.nsRangeR(data, len)) return abi.k_ra8_err_invalid_arg;
-    return ra8_i3c_write(channel, target_7b, data.?, len, false);
+    const data_ptr = data orelse return nullErr("iic_write: data");
+    if (!cmse.nsRangeR(data_ptr, len)) return abi.k_ra8_err_invalid_arg;
+    return ra8_i3c_write(channel, target_7b, data_ptr, len, false);
 }
 
 fn iicRead(channel: u8, target_7b: u8, out_buf: ?[*]u8, len: u32) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(out_buf, s_tag, "iic_read: out_buf")) |err| return err;
-    if (!cmse.nsRangeRW(out_buf, len)) return abi.k_ra8_err_invalid_arg;
-    return ra8_i3c_read(channel, target_7b, out_buf.?, len, false);
+    const buf_ptr = out_buf orelse return nullErr("iic_read: out_buf");
+    if (!cmse.nsRangeRW(buf_ptr, len)) return abi.k_ra8_err_invalid_arg;
+    return ra8_i3c_read(channel, target_7b, buf_ptr, len, false);
 }
 
 fn spiInit(channel: u8, cfg: ?*const abi.SpiCfg) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(cfg, s_tag, "spi_init: cfg")) |err| return err;
-    if (!cmse.nsRangeR(cfg, @sizeOf(abi.SpiCfg))) return abi.k_ra8_err_invalid_arg;
-    const local_cfg = cfg.?.*;
+    const cfg_ptr = cfg orelse return nullErr("spi_init: cfg");
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.SpiCfg))) return abi.k_ra8_err_invalid_arg;
+    const local_cfg = cfg_ptr.*;
     return ra8_spi_init(channel, &local_cfg);
 }
 
 fn spiXfer8(channel: u8, tx: u8, rx: ?*u8) callconv(.c) abi.Err {
-    if (rx != null) {
-        if (!cmse.nsRangeRW(rx, @sizeOf(u8))) return abi.k_ra8_err_invalid_arg;
+    if (rx) |rx_ptr| {
+        if (!cmse.nsRangeRW(rx_ptr, @sizeOf(u8))) return abi.k_ra8_err_invalid_arg;
+        var local_rx: u8 = 0;
+        const err = ra8_spi_xfer8(channel, tx, &local_rx);
+        if (err != abi.k_ra8_ok) return err;
+        rx_ptr.* = local_rx;
+        return abi.k_ra8_ok;
     }
-    return ra8_spi_xfer8(channel, tx, rx);
+    return ra8_spi_xfer8(channel, tx, null);
 }
 
 fn spiUnitBytes(bit_width: u8) u8 {

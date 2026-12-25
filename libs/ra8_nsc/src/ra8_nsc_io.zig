@@ -35,6 +35,11 @@ fn glcdcFbSpanBytes(w: u16, h: u16, bpp: u8) ?u32 {
 
 const s_tag: [*:0]const u8 = "NSCIO";
 
+inline fn nullErr(msg: [*:0]const u8) abi.Err {
+    abi.ra8_log_emit_error(s_tag, msg);
+    return abi.k_ra8_err_null_ptr;
+}
+
 const hal_abi = @import("ra8_hal").abi;
 fn ra8_gpt_init(channel: u8, cfg: *const abi.GptCfg) abi.Err {
     return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg));
@@ -63,16 +68,20 @@ const ra8_pdm_init = hal_abi.ra8_pdm_init;
 const ra8_eth_init = hal_abi.ra8_eth_init;
 
 fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(cfg, s_tag, "gpt_init: cfg")) |err| return err;
-    if (!cmse.nsRangeR(cfg, @sizeOf(abi.GptCfg))) return abi.k_ra8_err_invalid_arg;
-    const local_cfg = cfg.?.*;
+    const cfg_ptr = cfg orelse return nullErr("gpt_init: cfg");
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GptCfg))) return abi.k_ra8_err_invalid_arg;
+    const local_cfg = cfg_ptr.*;
     return ra8_gpt_init(channel, &local_cfg);
 }
 
 fn gptRead(channel: u8, out: ?*u32) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(out, s_tag, "gpt_read: out")) |err| return err;
-    if (!cmse.nsRangeRW(out, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
-    return ra8_gpt_read(channel, out.?);
+    const out_ptr = out orelse return nullErr("gpt_read: out");
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    var local_val: u32 = 0;
+    const err = ra8_gpt_read(channel, &local_val);
+    if (err != abi.k_ra8_ok) return err;
+    out_ptr.* = local_val;
+    return abi.k_ra8_ok;
 }
 
 fn adcInit() callconv(.c) abi.Err {
@@ -80,9 +89,13 @@ fn adcInit() callconv(.c) abi.Err {
 }
 
 fn adcReadChannel(channel: u8, out_raw: ?*u16) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(out_raw, s_tag, "adc_read: out_raw")) |err| return err;
-    if (!cmse.nsRangeRW(out_raw, @sizeOf(u16))) return abi.k_ra8_err_invalid_arg;
-    return ra8_adc_read_channel(channel, out_raw.?);
+    const out_ptr = out_raw orelse return nullErr("adc_read: out_raw");
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u16))) return abi.k_ra8_err_invalid_arg;
+    var local_raw: u16 = 0;
+    const err = ra8_adc_read_channel(channel, &local_raw);
+    if (err != abi.k_ra8_ok) return err;
+    out_ptr.* = local_raw;
+    return abi.k_ra8_ok;
 }
 
 fn dacBInit() callconv(.c) abi.Err {
@@ -98,9 +111,13 @@ fn acmphsInit() callconv(.c) abi.Err {
 }
 
 fn acmphsReadOutput(channel: u8, out: ?*u8) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(out, s_tag, "acmphs_read: out")) |err| return err;
-    if (!cmse.nsRangeRW(out, @sizeOf(u8))) return abi.k_ra8_err_invalid_arg;
-    return ra8_acmphs_read_output(channel, out.?);
+    const out_ptr = out orelse return nullErr("acmphs_read: out");
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.k_ra8_err_invalid_arg;
+    var local_val: u8 = 0;
+    const err = ra8_acmphs_read_output(channel, &local_val);
+    if (err != abi.k_ra8_ok) return err;
+    out_ptr.* = local_val;
+    return abi.k_ra8_ok;
 }
 
 fn crcInit(poly: u8) callconv(.c) abi.Err {
@@ -108,18 +125,22 @@ fn crcInit(poly: u8) callconv(.c) abi.Err {
 }
 
 fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(data, s_tag, "crc_compute: data")) |err| return err;
-    if (abi.checkNullPtr(out_crc, s_tag, "crc_compute: out_crc")) |err| return err;
-    if (!cmse.nsRangeR(data, len)) return abi.k_ra8_err_invalid_arg;
-    if (!cmse.nsRangeRW(out_crc, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
-    return ra8_crc_compute(data.?, len, out_crc.?);
+    const data_ptr = data orelse return nullErr("crc_compute: data");
+    const out_ptr = out_crc orelse return nullErr("crc_compute: out_crc");
+    if (!cmse.nsRangeR(data_ptr, len)) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    var local_crc: u32 = 0;
+    const err = ra8_crc_compute(data_ptr, len, &local_crc);
+    if (err != abi.k_ra8_ok) return err;
+    out_ptr.* = local_crc;
+    return abi.k_ra8_ok;
 }
 
 fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(cfg, s_tag, "glcdc_init: cfg")) |err| return err;
-    if (!cmse.nsRangeR(cfg, @sizeOf(abi.GlcdcConfig))) return abi.k_ra8_err_invalid_arg;
+    const cfg_ptr = cfg orelse return nullErr("glcdc_init: cfg");
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GlcdcConfig))) return abi.k_ra8_err_invalid_arg;
     // Copy onto Secure stack before validating/forwarding (eliminates NS TOCTOU).
-    const local_cfg = cfg.?.*;
+    const local_cfg = cfg_ptr.*;
     const bpp = glcdcFormatBpp(local_cfg.format);
     if (bpp == 0) return abi.k_ra8_err_invalid_arg;
     if (local_cfg.framebuffer_addr != 0 and local_cfg.width_px > 0 and local_cfg.height_px > 0) {
@@ -172,10 +193,10 @@ fn sdramcInit() callconv(.c) abi.Err {
 }
 
 fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(addr, s_tag, "dcache_clean: addr")) |err| return err;
+    const addr_ptr = addr orelse return nullErr("dcache_clean: addr");
     if (size == 0) return abi.k_ra8_ok;
-    if (!cmse.nsRangeR(addr, size)) return abi.k_ra8_err_invalid_arg;
-    return ra8_cache_dcache_clean_by_addr(addr, size);
+    if (!cmse.nsRangeR(addr_ptr, size)) return abi.k_ra8_err_invalid_arg;
+    return ra8_cache_dcache_clean_by_addr(addr_ptr, size);
 }
 
 fn pdmInit() callconv(.c) abi.Err {
