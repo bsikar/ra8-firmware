@@ -88,9 +88,9 @@ pub const HyphenDict = struct {
         var char_count: usize = 0;
         while (src < word.len) {
             const cp_len = utf8SeqLen(word[src]);
-            if (src + cp_len > word.len) return 0;
+            if (cp_len > word.len - src) return 0;
             const folded = foldUtf8Char(word[src .. src + cp_len]);
-            if (dst + folded.len + 1 > lower_buf.len) return 0;
+            if (folded.len + 1 > lower_buf.len - dst) return 0;
             for (0..folded.len) |k| {
                 lower_buf[dst + k] = folded.bytes[k];
                 orig_map[dst + k] = @intCast(src);
@@ -142,6 +142,7 @@ pub const HyphenDict = struct {
         var byte_pos: usize = 1;
         while (byte_pos < dst) {
             const c_len = utf8SeqLen(padded[byte_pos]);
+            if (c_len > dst - byte_pos) break;
             if (cp_idx >= self.left_hyphen_min and cp_idx + self.right_hyphen_min <= char_count) {
                 if ((levels[byte_pos] & 1) == 1) {
                     const orig_off = orig_map[byte_pos];
@@ -165,7 +166,7 @@ pub const HyphenDict = struct {
         const child_count: u32 = self.nodes[p_off + 2];
         if (child_count == 0) return null;
         const first_child: u32 = readU16Le(self.nodes[p_off + 4 .. p_off + 6]);
-        if (first_child + child_count > self.node_count) return null;
+        if (first_child > self.node_count or child_count > self.node_count - first_child) return null;
 
         var lo: u32 = 0;
         var hi: u32 = child_count;
@@ -185,11 +186,12 @@ pub const HyphenDict = struct {
     }
 
     fn applyNodeValues(self: HyphenDict, node_idx: u32, start: usize, levels: *[max_word_bytes + 3]u8) void {
+        if (node_idx >= self.node_count) return;
         const off = @as(usize, node_idx) * node_size;
         const val_len: usize = self.nodes[off + 1];
         if (val_len == 0) return;
         const val_off: usize = readU16Le(self.nodes[off + 6 .. off + 8]);
-        if (val_off + val_len > self.values.len) return;
+        if (val_off > self.values.len or val_len > self.values.len - val_off) return;
         const slice = self.values[val_off .. val_off + val_len];
         for (slice) |packed_val| {
             const rel_pos: usize = packed_val >> 4;
@@ -317,7 +319,7 @@ pub fn compilePatterns(
         // Pattern terminating exactly at this node?
         if (p_idx < item.hi and parsed[p_idx].key_len == item.depth) {
             const vl = parsed[p_idx].val_len;
-            if (val_used + vl > val_pool.len) return error.BufferTooSmall;
+            if (vl > val_pool.len - val_used) return error.BufferTooSmall;
             nodes[item.node_idx].val_off = @intCast(val_used);
             nodes[item.node_idx].val_len = vl;
             @memcpy(val_pool[val_used .. val_used + vl], parsed[p_idx].vals[0..vl]);
@@ -329,6 +331,7 @@ pub fn compilePatterns(
         const first_child = node_count;
         var child_cnt: usize = 0;
         while (p_idx < item.hi) {
+            if (item.depth >= max_pattern_bytes) return error.InvalidPattern;
             const b = parsed[p_idx].key[item.depth];
             var group_end = p_idx + 1;
             while (group_end < item.hi and parsed[group_end].key[item.depth] == b) : (group_end += 1) {}
@@ -390,7 +393,8 @@ fn buildComptimeBlob(
     comptime {
         @setEvalBranchQuota(2_000_000);
         var tmp: [32768]u8 = undefined;
-        const len = compilePatterns(lang, left_min, right_min, patterns, &tmp) catch unreachable;
+        const len = compilePatterns(lang, left_min, right_min, patterns, &tmp) catch |err|
+            @compileError("builtin hyphenation table failed: " ++ @errorName(err));
         const final = tmp[0..len].*;
         return &final;
     }
@@ -684,4 +688,25 @@ inline fn writeU32Le(b: []u8, v: u32) void {
     b[1] = @intCast((v >> 8) & 0xFF);
     b[2] = @intCast((v >> 16) & 0xFF);
     b[3] = @intCast((v >> 24) & 0xFF);
+}
+
+test "reflow_hyphen guards truncated utf8 and corrupted trie node bounds" {
+    const testing = std.testing;
+    const dict = builtinDict("en-US") orelse return error.TestUnexpectedResult;
+    var breaks: [16]u16 = undefined;
+    // Truncated multi-byte UTF-8 sequence must safely return 0 breaks.
+    const trunc_utf8 = [_]u8{ 'h', 'y', 'p', 'h', 0xE2, 0x80 };
+    try testing.expectEqual(@as(usize, 0), dict.hyphenate(&trunc_utf8, &breaks));
+
+    // Corrupted HYP1 node with out-of-range first_child and val_off must not panic.
+    var corrupt = [_]u8{
+        'H',  'Y',  'P',  '1',  1,    2,    2, 0,
+        'e',  'n',  'U',  'S',  1,    0,    0, 0,
+        2,    0,    0,    0,
+        // Single root node: byte='.', val_len=4, child_count=5, pad=0, first_child=0xFFFF, val_off=0xFFFF
+           '.',  4,    5, 0,
+        0xFF, 0xFF, 0xFF, 0xFF, 0x11, 0x22,
+    };
+    const parsed = try HyphenDict.parse(&corrupt);
+    try testing.expectEqual(@as(usize, 0), parsed.hyphenate("hyphenation", &breaks));
 }

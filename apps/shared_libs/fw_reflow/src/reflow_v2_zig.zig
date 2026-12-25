@@ -78,7 +78,7 @@ fn stateHeaderMut(engine: *ReflowEngine) ?struct { hdr: *V2StateHeader, arena: [
     const base_addr = @intFromPtr(raw.ptr);
     const aligned_addr = std.mem.alignForward(usize, base_addr, @alignOf(V2StateHeader));
     const offset = aligned_addr - base_addr;
-    if (offset + @sizeOf(V2StateHeader) >= raw.len) return null;
+    if (raw.len <= @sizeOf(V2StateHeader) or offset >= raw.len - @sizeOf(V2StateHeader)) return null;
     const hdr: *V2StateHeader = @ptrFromInt(aligned_addr);
     const arena_addr = std.mem.alignForward(usize, aligned_addr + @sizeOf(V2StateHeader), 16);
     const arena_off = arena_addr - base_addr;
@@ -91,7 +91,8 @@ fn stateHeaderConst(engine: *const ReflowEngine) ?*const V2StateHeader {
     const base_addr = @intFromPtr(raw);
     const aligned_addr = std.mem.alignForward(usize, base_addr, @alignOf(V2StateHeader));
     const offset = aligned_addr - base_addr;
-    if (offset + @sizeOf(V2StateHeader) >= @sizeOf(@TypeOf(engine.glyphs))) return null;
+    const total_len = @sizeOf(@TypeOf(engine.glyphs));
+    if (total_len <= @sizeOf(V2StateHeader) or offset >= total_len - @sizeOf(V2StateHeader)) return null;
     const hdr: *const V2StateHeader = @ptrFromInt(aligned_addr);
     if (hdr.magic != k_v2_magic) return null;
     return hdr;
@@ -111,16 +112,25 @@ fn initV2Font(engine: *const ReflowEngine, out_font: *FontInfo) bool {
     const off = fw_ttf_get_font_offset(data, 0);
     if (off < 0) return false;
     if (!ra8_stbtt_sfnt_dir_in_bounds(data, engine.font_len, @intCast(off))) return false;
+    const font_len_i32 = std.math.cast(i32, engine.font_len) orelse return false;
     const info: *StbttFontinfo = @ptrCast(out_font);
-    if (fw_ttf_init_font(info, data, @intCast(engine.font_len), off) == 0) return false;
+    if (fw_ttf_init_font(info, data, font_len_i32, off) == 0) return false;
     return true;
+}
+
+fn clampAdvancePx(adv: i32, scale: f32) i32 {
+    if (!std.math.isFinite(scale) or scale <= 0.0 or adv <= 0) return 1;
+    const scaled = @round(@as(f32, @floatFromInt(adv)) * scale);
+    if (!std.math.isFinite(scaled) or scaled <= 1.0) return 1;
+    if (scaled >= 1_000_000.0) return 1_000_000;
+    return @intFromFloat(scaled);
 }
 
 fn measureGlyphAdv(info: *const StbttFontinfo, scale: f32, cp: i32) i32 {
     var adv: i32 = 0;
     var lsb: i32 = 0;
     fw_ttf_get_codepoint_hmetrics(info, cp, &adv, &lsb);
-    return @max(1, @as(i32, @intFromFloat(@round(@as(f32, @floatFromInt(adv)) * scale))));
+    return clampAdvancePx(adv, scale);
 }
 
 const FontMeasureCtx = struct {
@@ -336,11 +346,13 @@ fn renderTextOp(font: *const FontInfo, op: zl.display_list.PaintOp, ox: i32, oy:
         var ix1: i32 = 0;
         var iy1: i32 = 0;
         fw_ttf_get_codepoint_bitmap_box(info, @intCast(d.cp), scale, scale, &ix0, &iy0, &ix1, &iy1);
-        const bw = ix1 - ix0;
-        const bh = iy1 - iy0;
-        if (bw > 0 and bh > 0 and @as(usize, @intCast(bw)) <= k_v2_glyph_dim_max and @as(usize, @intCast(bh)) <= k_v2_glyph_dim_max) {
-            const wu: usize = @intCast(bw);
-            const hu: usize = @intCast(bh);
+        const bw64 = @as(i64, ix1) - @as(i64, ix0);
+        const bh64 = @as(i64, iy1) - @as(i64, iy0);
+        if (bw64 > 0 and bh64 > 0 and bw64 <= k_v2_glyph_dim_max and bh64 <= k_v2_glyph_dim_max) {
+            const bw: i32 = @intCast(bw64);
+            const bh: i32 = @intCast(bh64);
+            const wu: usize = @intCast(bw64);
+            const hu: usize = @intCast(bh64);
             fw_ttf_make_codepoint_bitmap(info, &s_v2_glyph_mask, bw, bh, bw, scale, scale, @intCast(d.cp));
             var r: usize = 0;
             while (r < hu) : (r += 1) {
@@ -359,7 +371,7 @@ fn renderTextOp(font: *const FontInfo, op: zl.display_list.PaintOp, ox: i32, oy:
                 _ = fw_gfx_pixel(pen_x + ux, uy, col);
             }
         }
-        pen_x += adv_px;
+        pen_x +|= adv_px;
     }
 }
 
@@ -426,8 +438,8 @@ pub fn reflow_init(
     link_color: u32,
     out_engine: ?*ReflowEngine,
 ) callconv(.c) i32 {
-    if ((font_data == null) or (out_engine == null)) return k_ra8_err_null_ptr;
-    const eng = out_engine.?;
+    const fdata = font_data orelse return k_ra8_err_null_ptr;
+    const eng = out_engine orelse return k_ra8_err_null_ptr;
     @memset(@as([*]u8, @ptrCast(eng))[0..@sizeOf(ReflowEngine)], 0);
     if ((viewport_w == 0) or (viewport_h == 0) or
         (font_px < k_reflow_min_font_px) or (font_px > k_reflow_max_font_px))
@@ -442,7 +454,7 @@ pub fn reflow_init(
     eng.font_px = font_px;
     eng.body_color = body_color;
     eng.link_color = link_color;
-    eng.font_data = font_data;
+    eng.font_data = fdata;
     eng.font_len = font_len;
     eng.in_use = 1;
     return k_ra8_ok;
@@ -476,14 +488,15 @@ pub fn reflow_layout_chapter(
 ) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     if (eng.in_use == 0) return k_ra8_err_not_initialized;
-    if ((xhtml_buf == null) or (out_total_pages == null)) return k_ra8_err_null_ptr;
+    const xbuf = xhtml_buf orelse return k_ra8_err_null_ptr;
+    const out_pages = out_total_pages orelse return k_ra8_err_null_ptr;
     if (xhtml_len == 0) return k_ra8_err_invalid_size;
-    out_total_pages.?.* = 0;
-    eng.xhtml_buf = xhtml_buf;
+    out_pages.* = 0;
+    eng.xhtml_buf = xbuf;
     eng.xhtml_len = xhtml_len;
     const err = runV2Layout(eng);
     if (err != k_ra8_ok) return err;
-    out_total_pages.?.* = eng.page_count;
+    out_pages.* = eng.page_count;
     return k_ra8_ok;
 }
 
@@ -553,4 +566,15 @@ comptime {
         @export(&reflow_render_page_at, .{ .name = "reflow_render_page_at" });
         @export(&reflow_v2_digest64, .{ .name = "reflow_v2_digest64" });
     }
+}
+
+test "reflow_v2_zig clampAdvancePx guards NaN, Inf, negative and overflow" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(i32, 1), clampAdvancePx(500, std.math.nan(f32)));
+    try testing.expectEqual(@as(i32, 1), clampAdvancePx(500, std.math.inf(f32)));
+    try testing.expectEqual(@as(i32, 1), clampAdvancePx(500, -std.math.inf(f32)));
+    try testing.expectEqual(@as(i32, 1), clampAdvancePx(-50, 1.0));
+    try testing.expectEqual(@as(i32, 1), clampAdvancePx(500, -1.0));
+    try testing.expectEqual(@as(i32, 1_000_000), clampAdvancePx(std.math.maxInt(i32), 100.0));
+    try testing.expectEqual(@as(i32, 12), clampAdvancePx(24, 0.5));
 }

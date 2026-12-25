@@ -19,6 +19,7 @@
 //! link against them exactly as before.
 //!
 
+const std = @import("std");
 const abi = @import("reflow_parse.zig");
 
 const ReflowEngine = abi.ReflowEngine;
@@ -40,7 +41,12 @@ pub const k_reflow_href_external: u8 = 4;
 /// Point-in-rect test, half-open on the right/bottom edges so abutting
 /// figures never both claim a tap.
 fn internal_point_in_rect(x: i32, y: i32, left: i32, top: i32, w: i32, h: i32) bool {
-    return (x >= left) and (x < (left + w)) and (y >= top) and (y < (top + h));
+    if (w <= 0 or h <= 0) return false;
+    const x64: i64 = x;
+    const y64: i64 = y;
+    const right64: i64 = @as(i64, left) + @as(i64, w);
+    const bottom64: i64 = @as(i64, top) + @as(i64, h);
+    return (x64 >= left) and (x64 < right64) and (y64 >= top) and (y64 < bottom64);
 }
 
 /// True iff `href` has a URI scheme (a ':' before any '/' in `[0,end)`).
@@ -117,26 +123,24 @@ pub fn reflow_hit_test_link(
     out_href_off: ?*u32,
     out_href_len: ?*u32,
 ) callconv(.c) c_int {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_href_off == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_href_len == null) {
-        return k_ra8_err_null_ptr;
-    }
-    const e = engine.?;
-    var i: u32 = 0;
-    while (i < e.link_rect_count) : (i += 1) {
+    const e = engine orelse return k_ra8_err_null_ptr;
+    const out_off = out_href_off orelse return k_ra8_err_null_ptr;
+    const out_len = out_href_len orelse return k_ra8_err_null_ptr;
+    const rect_limit: usize = @min(@as(usize, e.link_rect_count), e.link_rects.len);
+    const target_limit: usize = @min(@as(usize, e.link_target_count), e.link_targets.len);
+    var i: usize = 0;
+    while (i < rect_limit) : (i += 1) {
         const rect = &e.link_rects[i];
         if (rect.page_index != page_idx) {
             continue;
         }
         if (internal_point_in_rect(x, y, rect.x, rect.y, rect.w, rect.h)) {
+            if (rect.target >= target_limit) {
+                continue;
+            }
             const target = &e.link_targets[rect.target];
-            out_href_off.?.* = target.href_off;
-            out_href_len.?.* = target.href_len;
+            out_off.* = target.href_off;
+            out_len.* = target.href_len;
             return k_ra8_ok;
         }
     }
@@ -153,21 +157,17 @@ pub fn reflow_hit_test_image(
     y: i32,
     out_index: ?*u32,
 ) callconv(.c) c_int {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_index == null) {
-        return k_ra8_err_null_ptr;
-    }
-    const e = engine.?;
-    var i: u32 = 0;
-    while (i < e.image_box_count) : (i += 1) {
+    const e = engine orelse return k_ra8_err_null_ptr;
+    const out_idx = out_index orelse return k_ra8_err_null_ptr;
+    const box_limit: usize = @min(@as(usize, e.image_box_count), e.image_boxes.len);
+    var i: usize = 0;
+    while (i < box_limit) : (i += 1) {
         const box = &e.image_boxes[i];
         if (box.page_index != page_idx) {
             continue;
         }
         if (internal_point_in_rect(x, y, box.x, box.y, box.w, box.h)) {
-            out_index.?.* = i;
+            out_idx.* = @intCast(i);
             return k_ra8_ok;
         }
     }
@@ -183,31 +183,22 @@ pub fn reflow_find_anchor(
     id_len: u32,
     out_page: ?*u32,
 ) callconv(.c) c_int {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (id == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_page == null) {
-        return k_ra8_err_null_ptr;
-    }
+    const e = engine orelse return k_ra8_err_null_ptr;
+    const id_ptr = id orelse return k_ra8_err_null_ptr;
+    const out_pg = out_page orelse return k_ra8_err_null_ptr;
     if (id_len == 0) {
         return k_ra8_err_invalid_arg;
     }
-    const e = engine.?;
-    var i: u32 = 0;
-    while (i < e.anchor_count) : (i += 1) {
+    const anchor_limit: usize = @min(@as(usize, e.anchor_count), e.anchors.len);
+    var i: usize = 0;
+    while (i < anchor_limit) : (i += 1) {
         const anchor = &e.anchors[i];
-        var equal = (anchor.id_len == id_len);
-        var j: u32 = 0;
-        while (equal and (j < id_len)) : (j += 1) {
-            if (e.text_pool[anchor.id_off + j] != id.?[j]) {
-                equal = false;
-            }
-        }
-        if (equal) {
-            out_page.?.* = anchor.page_index;
+        if (anchor.id_len != id_len) continue;
+        const off: usize = anchor.id_off;
+        const alen: usize = anchor.id_len;
+        if (off > e.text_pool.len or alen > e.text_pool.len - off) continue;
+        if (std.mem.eql(u8, e.text_pool[off .. off + alen], id_ptr[0..alen])) {
+            out_pg.* = anchor.page_index;
             return k_ra8_ok;
         }
     }
@@ -224,29 +215,44 @@ pub fn reflow_href_split(
     out_frag_off: ?*u32,
     out_frag_len: ?*u32,
 ) callconv(.c) c_int {
-    if (href == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_kind == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_path_len == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_frag_off == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (out_frag_len == null) {
-        return k_ra8_err_null_ptr;
-    }
+    const href_ptr = href orelse return k_ra8_err_null_ptr;
+    const kind_ptr = out_kind orelse return k_ra8_err_null_ptr;
+    const path_len_ptr = out_path_len orelse return k_ra8_err_null_ptr;
+    const frag_off_ptr = out_frag_off orelse return k_ra8_err_null_ptr;
+    const frag_len_ptr = out_frag_len orelse return k_ra8_err_null_ptr;
 
-    out_path_len.?.* = 0;
-    out_frag_off.?.* = 0;
-    out_frag_len.?.* = 0;
+    path_len_ptr.* = 0;
+    frag_off_ptr.* = 0;
+    frag_len_ptr.* = 0;
     if (len == 0) {
-        out_kind.?.* = k_reflow_href_empty;
+        kind_ptr.* = k_reflow_href_empty;
         return k_ra8_ok;
     }
-    internal_href_classify(href.?, len, out_kind.?, out_path_len.?, out_frag_off.?, out_frag_len.?);
+    internal_href_classify(href_ptr, len, kind_ptr, path_len_ptr, frag_off_ptr, frag_len_ptr);
     return k_ra8_ok;
+}
+
+test "reflow_link guards extreme rects, out-of-bounds targets and anchor offsets" {
+    const testing = std.testing;
+    const eng = try testing.allocator.create(ReflowEngine);
+    defer testing.allocator.destroy(eng);
+    eng.* = std.mem.zeroes(ReflowEngine);
+
+    // Extreme coordinate must not overflow i32 in internal_point_in_rect.
+    try testing.expect(internal_point_in_rect(std.math.maxInt(i32), 5, std.math.maxInt(i32) - 2, 0, 10, 10));
+    try testing.expect(!internal_point_in_rect(0, 0, 0, 0, 0, 10));
+
+    // OOB target index is skipped instead of panicking.
+    eng.link_rect_count = 1;
+    eng.link_target_count = 0;
+    eng.link_rects[0] = .{ .x = 0, .y = 0, .w = 20, .h = 20, .target = 999, .page_index = 0 };
+    var off: u32 = 0;
+    var len: u32 = 0;
+    try testing.expectEqual(k_ra8_err_not_found, reflow_hit_test_link(eng, 0, 5, 5, &off, &len));
+
+    // OOB anchor text_pool offset is skipped cleanly.
+    eng.anchor_count = 1;
+    eng.anchors[0] = .{ .id_off = @intCast(eng.text_pool.len), .id_len = 4, .page_index = 1, .y = 0 };
+    var page: u32 = 0;
+    try testing.expectEqual(k_ra8_err_not_found, reflow_find_anchor(eng, "chap", 4, &page));
 }

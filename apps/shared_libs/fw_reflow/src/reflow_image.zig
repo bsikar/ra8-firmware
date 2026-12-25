@@ -172,6 +172,11 @@ fn classifyDecodeErr(err: c_int) c_int {
 /// clamped to at least k_ra8_img_min_edge (1 pixel) so downstream callers
 /// never receive a zero-size rectangle.
 pub fn fitBox(src_w: i32, src_h: i32, box_w: i32, box_h: i32, fit_w: *i32, fit_h: *i32) void {
+    if (src_w <= 0 or src_h <= 0 or box_w <= 0 or box_h <= 0) {
+        fit_w.* = k_ra8_img_min_edge;
+        fit_h.* = k_ra8_img_min_edge;
+        return;
+    }
     var sw: i64 = 0;
     var sh: i64 = 0;
     if (@as(i64, box_w) * @as(i64, src_h) <= @as(i64, box_h) * @as(i64, src_w)) {
@@ -183,8 +188,9 @@ pub fn fitBox(src_w: i32, src_h: i32, box_w: i32, box_h: i32, fit_w: *i32, fit_h
         sh = @as(i64, box_h);
         sw = @divTrunc(@as(i64, src_w) * @as(i64, box_h), @as(i64, src_h));
     }
-    fit_w.* = @intCast(@max(sw, @as(i64, k_ra8_img_min_edge)));
-    fit_h.* = @intCast(@max(sh, @as(i64, k_ra8_img_min_edge)));
+    const max_i32: i64 = std.math.maxInt(i32);
+    fit_w.* = @intCast(@min(@max(sw, @as(i64, k_ra8_img_min_edge)), max_i32));
+    fit_h.* = @intCast(@min(@max(sh, @as(i64, k_ra8_img_min_edge)), max_i32));
 }
 
 /// One destination pixel write. The public path forwards to fw_gfx_pixel
@@ -207,6 +213,9 @@ fn gfxEmit(x: i32, y: i32, color: u32) void {
 /// green and blue bytes sit at the same offsets in the RGB and RGBA
 /// packings, so only the stride differs) and emitted via `emit`.
 pub fn blitScaled(pixels: [*]const u8, src_w: i32, src_h: i32, src_bpp: i32, fit_w: i32, fit_h: i32, dst_x: i32, dst_y: i32, emit: PixelEmitter) void {
+    if (src_w <= 0 or src_h <= 0 or src_bpp < k_ra8_img_req_rgb or fit_w <= 0 or fit_h <= 0) {
+        return;
+    }
     var dy: i32 = 0;
     while (dy < fit_h) : (dy += 1) {
         const map_y: usize = @intCast(@divTrunc(@as(i64, dy) * @as(i64, src_h), @as(i64, fit_h)));
@@ -262,6 +271,10 @@ fn tailScratchView(arena: *const Ra8ImgArena, used: usize, out_tail_off: *usize)
         out_tail_off.* = arena.cap;
         return .{ .base = null, .cap = 0, .offset = 0, .live = 0, .high_water = 0 };
     };
+    if (used >= arena.cap) {
+        out_tail_off.* = arena.cap;
+        return .{ .base = null, .cap = 0, .offset = 0, .live = 0, .high_water = 0 };
+    }
     const rem = arena.cap - used;
     const cur_addr = @intFromPtr(base_ptr) +% used;
     const pad: usize = (16 -% (cur_addr & 15)) & 15;
@@ -372,22 +385,21 @@ fn decodeToArenaPrefix(
 /// raster: its intrinsic size comes from the document. Raster headers
 /// route through `fw_imgdec_mux_probe`.
 pub fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
-    if (bytes == null) {
+    const b = bytes orelse {
         logErr("probe: null bytes");
         return k_ra8_err_null_ptr;
-    }
-    if (out_w == null) {
+    };
+    const ow = out_w orelse {
         logErr("probe: null out_w");
         return k_ra8_err_null_ptr;
-    }
-    if (out_h == null) {
+    };
+    const oh = out_h orelse {
         logErr("probe: null out_h");
         return k_ra8_err_null_ptr;
-    }
-    const b = bytes.?;
+    };
 
     if (ra8_svg_is_svg(b, len)) {
-        return ra8_svg_size(b, len, out_w.?, out_h.?);
+        return ra8_svg_size(b, len, ow, oh);
     }
 
     const probe_layouts = [_]u32{ imgdec.k_ra8_imgdec_pixel_rgb888, imgdec.k_ra8_imgdec_pixel_rgba8888 };
@@ -398,8 +410,10 @@ pub fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: 
         logErr("probe: unsupported or invalid image");
         return err;
     }
-    out_w.?.* = @intCast(geom.width_px);
-    out_h.?.* = @intCast(geom.height_px);
+    const w_i32 = std.math.cast(i32, geom.width_px) orelse return k_ra8_err_invalid_size;
+    const h_i32 = std.math.cast(i32, geom.height_px) orelse return k_ra8_err_invalid_size;
+    ow.* = w_i32;
+    oh.* = h_i32;
     return k_ra8_ok;
 }
 
@@ -411,20 +425,18 @@ pub fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: 
 /// nearest-neighbour blits the scaled image via fw_gfx. `arena` is reset
 /// on every return path after argument validation.
 pub fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
-    if (arena == null) {
+    const a = arena orelse {
         logErr("blit: null arena");
         return k_ra8_err_null_ptr;
-    }
-    if (bytes == null) {
+    };
+    const b = bytes orelse {
         logErr("blit: null bytes");
         return k_ra8_err_null_ptr;
-    }
+    };
     if ((len == 0) or (box_w < k_ra8_img_min_edge) or (box_h < k_ra8_img_min_edge)) {
         logErr("blit: empty input or box");
         return k_ra8_err_invalid_arg;
     }
-    const a = arena.?;
-    const b = bytes.?;
 
     const blit_layouts = [_]u32{ imgdec.k_ra8_imgdec_pixel_rgb888, imgdec.k_ra8_imgdec_pixel_rgba8888 };
     var geom: Ra8ImgdecGeom = undefined;
@@ -445,7 +457,10 @@ pub fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len: usize
         return k_ra8_err_no_mem;
     };
 
-    if (len > std.math.maxInt(u32) or geom.width_px > std.math.maxInt(i32) or geom.height_px > std.math.maxInt(i32)) {
+    if (len > std.math.maxInt(u32) or geom.width_px == 0 or geom.height_px == 0 or
+        geom.width_px > std.math.maxInt(i32) or geom.height_px > std.math.maxInt(i32) or
+        bpp < @as(u32, @intCast(k_ra8_img_req_rgb)))
+    {
         arenaRelease(a);
         return k_ra8_err_invalid_arg;
     }
@@ -494,13 +509,15 @@ pub fn ra8_img_decode_gray8(
         logErr("gray8: null argument");
         return k_ra8_err_null_ptr;
     }
+    const a = arena orelse return k_ra8_err_null_ptr;
+    const b = bytes orelse return k_ra8_err_null_ptr;
+    const d = dst orelse return k_ra8_err_null_ptr;
+    const ow = out_w orelse return k_ra8_err_null_ptr;
+    const oh = out_h orelse return k_ra8_err_null_ptr;
     if (len == 0 or dst_cap == 0 or len > @as(usize, std.math.maxInt(c_int))) {
         logErr("gray8: empty or oversized input");
         return k_ra8_err_invalid_arg;
     }
-    const a = arena.?;
-    const b = bytes.?;
-    const d = dst.?;
     if (ra8_svg_is_svg(b, len)) {
         logErr("gray8: svg is not raster");
         return k_ra8_err_not_supported;
@@ -523,7 +540,7 @@ pub fn ra8_img_decode_gray8(
         arenaRelease(a);
         return k_ra8_err_no_mem;
     };
-    if (dst_cap < px_count) {
+    if (dst_cap < px_count or px_count > std.math.maxInt(u32)) {
         arenaRelease(a);
         logErr("gray8: dst buffer too small");
         return k_ra8_err_no_mem;
@@ -556,12 +573,16 @@ pub fn ra8_img_decode_gray8(
             logErr("gray8: mux decode failed");
             return classifyDecodeErr(@intCast(dec_err));
         }
-        out_w.?.* = img.width_px;
-        out_h.?.* = img.height_px;
+        ow.* = img.width_px;
+        oh.* = img.height_px;
         return k_ra8_ok;
     }
 
     const bpp = fw_imgdec_pixel_bytes(want);
+    if (bpp < @as(u32, @intCast(k_ra8_img_req_rgb))) {
+        arenaRelease(a);
+        return k_ra8_err_not_supported;
+    }
     const canvas_bytes = std.math.mul(usize, px_count, bpp) catch {
         arenaRelease(a);
         return k_ra8_err_no_mem;
@@ -573,8 +594,8 @@ pub fn ra8_img_decode_gray8(
     }
     packedToGray8(pixels, px_count, @intCast(bpp), d);
     arenaRelease(a);
-    out_w.?.* = geom.width_px;
-    out_h.?.* = geom.height_px;
+    ow.* = geom.width_px;
+    oh.* = geom.height_px;
     return k_ra8_ok;
 }
 
@@ -786,4 +807,30 @@ test "decode gray8 drains the arena on the decode-failure path" {
     try testing.expectEqual(@as(usize, 0), scratch.offset);
     try testing.expectEqual(@as(usize, 0), scratch.live);
     try testing.expectEqual(@as(usize, 16), scratch.high_water);
+}
+
+test "fitBox and blitScaled guard non-positive dimensions safely" {
+    var fw: i32 = 0;
+    var fh: i32 = 0;
+    image.fitBox(0, 10, 40, 40, &fw, &fh);
+    try testing.expectEqual(@as(i32, 1), fw);
+    try testing.expectEqual(@as(i32, 1), fh);
+    image.fitBox(10, -5, 40, 40, &fw, &fh);
+    try testing.expectEqual(@as(i32, 1), fw);
+    try testing.expectEqual(@as(i32, 1), fh);
+
+    const px = [_]u8{ 1, 2, 3 };
+    tReset();
+    image.blitScaled(&px, 0, 1, 3, 1, 1, 0, 0, tEmit);
+    image.blitScaled(&px, 1, 1, 2, 1, 1, 0, 0, tEmit);
+    image.blitScaled(&px, 1, 1, 3, 0, 1, 0, 0, tEmit);
+    try testing.expectEqual(@as(usize, 0), t_count);
+
+    var backing: [16]u8 = undefined;
+    const arena = Ra8ImgArena{ .base = &backing, .cap = backing.len, .offset = 0, .live = 0, .high_water = 0 };
+    var tail_off: usize = 0;
+    const tail = tailScratchView(&arena, backing.len + 4, &tail_off);
+    try testing.expect(tail.base == null);
+    try testing.expectEqual(@as(usize, 0), tail.cap);
+    try testing.expectEqual(backing.len, tail_off);
 }

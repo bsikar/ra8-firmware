@@ -224,21 +224,20 @@ const walk = @import("reflow_tokenize.zig");
 /// pools (glyphs/pages/images/link-rects/anchors) are cleared separately
 /// by reflow_run_layout().
 pub fn reflow_parse_xhtml(engine: ?*ReflowEngine, xhtml_buf: ?[*]const u8, xhtml_len: usize) callconv(.c) c_int {
-    if (engine == null or xhtml_buf == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const xbuf = xhtml_buf orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
     if (xhtml_len == 0) {
         return k_ra8_err_invalid_size;
     }
 
-    engine.?.token_count = 0;
-    engine.?.text_pool_used = 0;
-    engine.?.link_target_count = 0;
+    eng.token_count = 0;
+    eng.text_pool_used = 0;
+    eng.link_target_count = 0;
 
-    return walk.priv_reflow_xml_walk(engine.?, xhtml_buf.?, xhtml_len);
+    return walk.priv_reflow_xml_walk(eng, xbuf, xhtml_len);
 }
 
 pub const imgdec = @import("ra8_img_imgdec.zig");

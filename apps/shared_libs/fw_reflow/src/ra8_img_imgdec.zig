@@ -162,15 +162,18 @@ fn logErr(message: [*:0]const u8) void {
 /// complaint, so pre-flighting through it would refuse a whole
 /// advertised format.
 fn internalProbe(req: *const Ra8ImgdecReq, out_w: *u32, out_h: *u32) c_int {
+    const req_bytes = req.bytes orelse return k_ra8_err_null_ptr;
     var geom: Ra8ImgdecGeom = std.mem.zeroes(Ra8ImgdecGeom);
-    const err = fw_imgdec_dims(req.bytes.?, req.byte_count, &geom);
+    const err = fw_imgdec_dims(req_bytes, req.byte_count, &geom);
     if (err != k_ra8_ok) {
         return err;
     }
     if (geom.format != req.format) {
         return k_ra8_err_not_supported;
     }
-    if ((geom.width_px > k_stbdec_dim_max) or (geom.height_px > k_stbdec_dim_max)) {
+    if ((geom.width_px == 0) or (geom.height_px == 0) or
+        (geom.width_px > k_stbdec_dim_max) or (geom.height_px > k_stbdec_dim_max))
+    {
         return k_ra8_err_invalid_size;
     }
     out_w.* = geom.width_px;
@@ -187,6 +190,9 @@ fn internalProbe(req: *const Ra8ImgdecReq, out_w: *u32, out_h: *u32) c_int {
 /// sized exactly to the image must not be refused over padding it never
 /// uses.
 pub fn internalDstOk(req: *const Ra8ImgdecReq, rows: u32, packed_row: u32, out_need: *u32) c_int {
+    if (rows == 0 or packed_row == 0) {
+        return k_ra8_err_invalid_size;
+    }
     const stride: u32 = if (req.dst_stride != 0) req.dst_stride else packed_row;
     if (stride < packed_row) {
         return k_ra8_err_invalid_size;
@@ -216,10 +222,11 @@ const RowCopyCtx = struct {
 };
 
 fn copyDecodedRow(raw_ctx: ?*anyopaque, row_y: u32, row: []const u8) codec.DecodeError!void {
-    const ctx: *RowCopyCtx = @ptrCast(@alignCast(raw_ctx.?));
+    const raw = raw_ctx orelse return error.CorruptData;
+    const ctx: *RowCopyCtx = @ptrCast(@alignCast(raw));
     if (row_y >= ctx.height) return error.CorruptData;
-    const off = @as(usize, row_y) * ctx.stride;
-    if (row.len != ctx.packed_row or off + ctx.packed_row > ctx.cap) return error.DestinationTooSmall;
+    const off = std.math.mul(usize, @as(usize, row_y), ctx.stride) catch return error.DestinationTooSmall;
+    if (row.len != ctx.packed_row or off > ctx.cap or ctx.packed_row > ctx.cap - off) return error.DestinationTooSmall;
     @memcpy(ctx.dst[off .. off + ctx.packed_row], row);
 }
 
@@ -304,8 +311,10 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Ra8ImgdecReq, out: *Ra8ImgdecIma
         return geom;
     }
 
+    const req_bytes = req.bytes orelse return k_ra8_err_null_ptr;
+    const req_dst = req.dst orelse return k_ra8_err_null_ptr;
     const bpp = fw_imgdec_pixel_bytes(req.want);
-    const packed_row = src_w * bpp;
+    const packed_row = std.math.mul(u32, src_w, bpp) catch return k_ra8_err_invalid_size;
     var need: u32 = 0;
     const fits = internalDstOk(req, src_h, packed_row, &need);
     if (fits != k_ra8_ok) {
@@ -315,6 +324,10 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Ra8ImgdecReq, out: *Ra8ImgdecIma
 
     var carved = internalCarveTail(arena) orelse {
         logErr("decode: no arena tail room for stb scratch");
+        return k_ra8_err_no_mem;
+    };
+    const tail_base = carved.tail.base orelse {
+        internalReleaseTail(arena, carved.tail_off, &carved.tail);
         return k_ra8_err_no_mem;
     };
 
@@ -328,16 +341,16 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Ra8ImgdecReq, out: *Ra8ImgdecIma
         },
     };
     const stride: u32 = if (req.dst_stride != 0) req.dst_stride else packed_row;
-    var scratch = codec.ScratchArena.init(carved.tail.base.?[0..carved.tail.cap]);
+    var scratch = codec.ScratchArena.init(tail_base[0..carved.tail.cap]);
     var row_ctx = RowCopyCtx{
-        .dst = req.dst.?,
+        .dst = req_dst,
         .stride = stride,
         .height = src_h,
         .packed_row = packed_row,
         .cap = req.dst_bytes,
     };
     const info = codec.decodeRowsSelected(
-        req.bytes.?[0..req.byte_count],
+        req_bytes[0..req.byte_count],
         &scratch,
         .{ .pixel_format = px_fmt },
         .{ .ctx = &row_ctx, .on_row = copyDecodedRow },
@@ -376,15 +389,37 @@ const s_iface: Ra8ImgdecIface = .{ .get_caps = internalCaps, .decode = internalD
 /// out with this module's vtable and record scratch as the arena every
 /// decode through out will bump.
 pub fn ra8_img_imgdec_bind(out: ?*Ra8Imgdec, scratch: ?*Ra8ImgArena) callconv(.c) c_int {
-    if (out == null) {
+    const handle = out orelse {
         logErr("bind: null handle");
         return k_ra8_err_null_ptr;
-    }
-    if (scratch == null) {
+    };
+    const scr = scratch orelse {
         logErr("bind: null scratch");
         return k_ra8_err_null_ptr;
-    }
-    out.?.iface = &s_iface;
-    out.?.ctx = scratch;
+    };
+    handle.iface = &s_iface;
+    handle.ctx = scr;
     return k_ra8_ok;
+}
+
+test "ra8_img_imgdec guards zero rows/row-width and null row-copy context" {
+    const testing = std.testing;
+    const req = Ra8ImgdecReq{
+        .bytes = null,
+        .byte_count = 0,
+        .arena = null,
+        .dst = null,
+        .dst_bytes = 64,
+        .dst_stride = 0,
+        .format = k_ra8_imgdec_format_png,
+        .want = k_ra8_imgdec_pixel_rgb888,
+    };
+    var need: u32 = 99;
+    try testing.expectEqual(k_ra8_err_invalid_size, internalDstOk(&req, 0, 12, &need));
+    try testing.expectEqual(k_ra8_err_invalid_size, internalDstOk(&req, 4, 0, &need));
+    try testing.expectError(error.CorruptData, copyDecodedRow(null, 0, &.{}));
+
+    var dst: [8]u8 = @splat(0);
+    var ctx = RowCopyCtx{ .dst = &dst, .stride = 4, .height = 2, .packed_row = 4, .cap = 6 };
+    try testing.expectError(error.DestinationTooSmall, copyDecodedRow(&ctx, 1, &.{ 1, 2, 3, 4 }));
 }
