@@ -409,11 +409,16 @@ test "end-to-end convert, check-parity, diff-legacy, manifest export-json, and a
     try std.testing.expectEqualStrings("import_reader", aff_lib.ek_ra8d2.apps[0]);
     try std.testing.expect(!aff_lib.fpb_ra8e1.run);
 
-    // affected: tools/eil_harness edit -> eil_harness_dirty == true, arm_build_dirty == false
+    // affected: tools/eil_harness edit -> arm_build_dirty == false, eil_harness_dirty == true, all 4 boards full + all Tier-2
     const aff_harness = try rv.affected.computeAffected(gpa, arena, io, root, overlay, &.{"tools/eil_harness/src/main.zig"});
     try std.testing.expectEqualStrings("scoped", aff_harness.mode);
     try std.testing.expect(aff_harness.eil_harness_dirty);
     try std.testing.expect(!aff_harness.arm_build_dirty);
+    try std.testing.expect(aff_harness.ek_ra8d2.run and std.mem.eql(u8, aff_harness.ek_ra8d2.mode, "full"));
+    try std.testing.expect(aff_harness.fpb_ra8e1.run and std.mem.eql(u8, aff_harness.fpb_ra8e1.mode, "full"));
+    try std.testing.expect(aff_harness.fpb_ra4t1.run and std.mem.eql(u8, aff_harness.fpb_ra4t1.mode, "full"));
+    try std.testing.expect(aff_harness.ra8p1.run and std.mem.eql(u8, aff_harness.ra8p1.mode, "full"));
+    try std.testing.expectEqual(@as(usize, 4), aff_harness.tier2_suites.len);
 
     // affected: docs-only -> skip
     const aff_docs = try rv.affected.computeAffected(gpa, arena, io, root, overlay, &.{"docs/README.md"});
@@ -728,4 +733,107 @@ test "star-hil JSON contract includes all required modes and runner fields" {
     try std.testing.expectEqualStrings("rtt_scrape", rtt_shared.get("mode").?.string);
     try std.testing.expectEqualStrings("s_rtt_up_buf", rtt_shared.get("rtt").?.object.get("buf_symbol").?.string);
     try std.testing.expectEqual(@as(i64, 256), rtt_shared.get("rtt").?.object.get("buf_bytes").?.integer);
+}
+
+test "affected tools/eil_harness/build.zig.zon keeps arm_build_dirty=false while enabling all 4 boards and Tier-2" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+    try rv.fs_util.writeFile(io, try rv.fs_util.joinRel(arena, root, "ci/hil-lanes.json"), sample_hil_lanes_json);
+
+    const aff = try rv.affected.computeAffected(gpa, arena, io, root, null, &.{"tools/eil_harness/build.zig.zon"});
+    try std.testing.expectEqualStrings("scoped", aff.mode);
+    try std.testing.expect(!aff.arm_build_dirty);
+    try std.testing.expect(aff.eil_harness_dirty);
+    try std.testing.expect(aff.ek_ra8d2.run and std.mem.eql(u8, aff.ek_ra8d2.mode, "full"));
+    try std.testing.expect(aff.fpb_ra8e1.run and std.mem.eql(u8, aff.fpb_ra8e1.mode, "full"));
+    try std.testing.expect(aff.fpb_ra4t1.run and std.mem.eql(u8, aff.fpb_ra4t1.mode, "full"));
+    try std.testing.expect(aff.ra8p1.run and std.mem.eql(u8, aff.ra8p1.mode, "full"));
+    try std.testing.expectEqual(@as(usize, 4), aff.tier2_suites.len);
+    try std.testing.expect(rv.fs_util.sliceContainsStr(aff.tier2_suites, "test-eil-rtos"));
+    try std.testing.expect(rv.fs_util.sliceContainsStr(aff.tier2_suites, "test-eil-security"));
+    try std.testing.expect(rv.fs_util.sliceContainsStr(aff.tier2_suites, "test-eil-faults"));
+    try std.testing.expect(rv.fs_util.sliceContainsStr(aff.tier2_suites, "test-fuzz-regress"));
+}
+
+test "affected handles shared tests/eil/ files and fails closed on unrecognized non-skip paths" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+    try rv.fs_util.writeFile(io, try rv.fs_util.joinRel(arena, root, "ci/hil-lanes.json"), sample_hil_lanes_json);
+
+    // Shared tests/eil/eil_kit.zig enables all 3 EIL Tier-2 suites without dirtying ARM builds.
+    const aff_kit = try rv.affected.computeAffected(gpa, arena, io, root, null, &.{"tests/eil/eil_kit.zig"});
+    try std.testing.expectEqualStrings("scoped", aff_kit.mode);
+    try std.testing.expect(!aff_kit.arm_build_dirty);
+    try std.testing.expectEqual(@as(usize, 3), aff_kit.tier2_suites.len);
+    try std.testing.expect(rv.fs_util.sliceContainsStr(aff_kit.tier2_suites, "test-eil-rtos"));
+    try std.testing.expect(rv.fs_util.sliceContainsStr(aff_kit.tier2_suites, "test-eil-security"));
+    try std.testing.expect(rv.fs_util.sliceContainsStr(aff_kit.tier2_suites, "test-eil-faults"));
+
+    // Known full-prefix paths (just/, scripts/emu/, scripts/ci/) trigger full mode.
+    const aff_just = try rv.affected.computeAffected(gpa, arena, io, root, null, &.{"just/eil.just"});
+    try std.testing.expectEqualStrings("full", aff_just.mode);
+    try std.testing.expect(aff_just.arm_build_dirty);
+    try std.testing.expect(aff_just.ek_ra8d2.run and std.mem.eql(u8, aff_just.ek_ra8d2.mode, "full"));
+
+    // Unrecognized non-skip path fails closed to full mode.
+    const aff_unknown = try rv.affected.computeAffected(gpa, arena, io, root, null, &.{"misc/untracked_helper.py"});
+    try std.testing.expectEqualStrings("full", aff_unknown.mode);
+    try std.testing.expect(aff_unknown.arm_build_dirty);
+    try std.testing.expect(aff_unknown.eil_harness_dirty);
+    try std.testing.expect(aff_unknown.ek_ra8d2.run and std.mem.eql(u8, aff_unknown.ek_ra8d2.mode, "full"));
+    try std.testing.expect(aff_unknown.ra8p1.run and std.mem.eql(u8, aff_unknown.ra8p1.mode, "full"));
+    try std.testing.expectEqual(@as(usize, 4), aff_unknown.tier2_suites.len);
+}
+
+test "affected matches AppNode.extra_sources for both repo-relative and app-relative paths" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+    try rv.fs_util.writeFile(io, try rv.fs_util.joinRel(arena, root, "ci/hil-lanes.json"), sample_hil_lanes_json);
+
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/extra_demo/app.zon"),
+        ".{ .name = \"extra_demo\", .extra_sources = .{ \"shared/common_glue.c\" }, .aux_srcs = .{ \"aux/sub_helper.zig\" } }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/extra_demo/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .uart_scrape, .expect = \"extra_demo: PASS\", .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // Repo-relative extra_source match
+    const aff_repo = try rv.affected.computeAffected(gpa, arena, io, root, null, &.{"shared/common_glue.c"});
+    try std.testing.expectEqualStrings("scoped", aff_repo.mode);
+    try std.testing.expect(aff_repo.arm_build_dirty);
+    try std.testing.expect(aff_repo.ek_ra8d2.run);
+    try std.testing.expectEqual(@as(usize, 1), aff_repo.ek_ra8d2.apps.len);
+    try std.testing.expectEqualStrings("extra_demo", aff_repo.ek_ra8d2.apps[0]);
+
+    // App-relative aux_srcs match
+    const aff_app = try rv.affected.computeAffected(gpa, arena, io, root, null, &.{"examples/ek_ra8d2/hw_validated/hil/extra_demo/aux/sub_helper.zig"});
+    try std.testing.expectEqualStrings("scoped", aff_app.mode);
+    try std.testing.expect(aff_app.arm_build_dirty);
+    try std.testing.expect(aff_app.ek_ra8d2.run);
+    try std.testing.expectEqualStrings("extra_demo", aff_app.ek_ra8d2.apps[0]);
 }
