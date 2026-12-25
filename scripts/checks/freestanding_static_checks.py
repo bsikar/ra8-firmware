@@ -111,9 +111,10 @@ def check_all_source_asserts(repo_root: pathlib.Path) -> list[str]:
 
     return violations
 
+
 _ZIG_ADD_LIBRARY_RE = re.compile(
-    r'addLibrary\(\.\{[^}]*?\.name\s*=\s*([^\n,}]+)',
-    re.S,
+    r"addLibrary\(\.\{[^}]*?\.name\s*=\s*([^\n,}]+)",
+    re.DOTALL,
 )
 _ZIG_SPEC_NAME_RE = re.compile(r'\.\{\s*\.name\s*=\s*"([a-z0-9_]+)"')
 _ZIG_HELPER_ARG_RE = re.compile(r'\(\s*b,\s*"([a-z0-9_]+)"')

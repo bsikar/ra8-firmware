@@ -102,7 +102,7 @@ NM_FIELD_COUNT = 3
 # ELF, an nm that printed a format this parser does not recognise) and every
 # later lookup would miss -- which reads as "no SG veneers present" and exits 0
 # having verified nothing. Measured 2026-07-28: 187 defined symbols in
-# tz_nsc_cgc_usb.elf. Same trip-wire as check_ruff.py.
+# tz_nsc_cgc_usb.elf. Same empty-scan trip-wire used across policy checkers.
 SYMBOL_FLOOR = 140
 
 # nm type letters of a symbol the image defines. Weak definitions (W for code,

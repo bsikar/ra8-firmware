@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Brighton Sikarskie
+#
+# Unit tests for scripts/hil/lib/jlink_common.sh.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/hil/lib/jlink_common.sh
+. "${SCRIPT_DIR}/lib/jlink_common.sh"
+
+TMP_DIR="$(mktemp -d)"
+cleanup() {
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+pass=0
+assert_eq() {
+  local got="$1" want="$2" label="$3"
+  if [ "$got" != "$want" ]; then
+    echo "FAIL (${label}): got '${got}', want '${want}'" >&2
+    exit 1
+  fi
+  pass=$((pass + 1))
+}
+
+assert_rc() {
+  local want="$1" label="$2"
+  shift 2
+  local rc=0
+  "$@" >/dev/null 2>&1 || rc=$?
+  if [ "$rc" -ne "$want" ]; then
+    echo "FAIL (${label}): got rc=${rc}, want rc=${want}" >&2
+    exit 1
+  fi
+  pass=$((pass + 1))
+}
+
+# 1. Board resolution
+assert_eq "$(ra8_hil_resolve_board "custom" "ignored")" "custom" "explicit board"
+assert_eq "$(ra8_hil_resolve_board "" "examples/fpb_ra8e1/blink")" "fpb-ra8e1" "infer fpb-ra8e1"
+assert_eq "$(ra8_hil_resolve_board "" "examples/fpb-ra4t1/blink")" "fpb-ra4t1" "infer fpb-ra4t1"
+assert_eq "$(ra8_hil_resolve_board "" "examples/ek_ra8d2/blink")" "ek-ra8d2" "default ek-ra8d2"
+
+# 2. Serial lookup
+assert_eq "$(ra8_hil_default_serial "ek-ra8d2" "999999")" "999999" "explicit serial"
+assert_eq "$(ra8_hil_default_serial "ek-ra8d2")" "001086567198" "default ek-ra8d2 serial"
+assert_eq "$(ra8_hil_default_serial "fpb-ra8e1")" "001083322193" "default fpb-ra8e1 serial"
+assert_eq "$(ra8_hil_default_serial "fpb-ra4t1")" "001088957027" "default fpb-ra4t1 serial"
+assert_rc 2 "unknown board serial" ra8_hil_default_serial "bad-board"
+
+# 3. J-Link device lookup
+assert_eq "$(ra8_hil_jlink_device "ek-ra8d2")" "R7KA8D2KF_CPU0" "ek-ra8d2 device"
+assert_eq "$(ra8_hil_jlink_device "fpb-ra8e1")" "R7FA8E1AF" "fpb-ra8e1 device"
+assert_eq "$(ra8_hil_jlink_device "fpb-ra4t1")" "R7FA4T1BB" "fpb-ra4t1 device"
+assert_rc 2 "unsupported board device" ra8_hil_jlink_device "bad-board"
+
+# 4. GNU tool override & strip_elf_to_hex
+cat <<'EOF' >"${TMP_DIR}/fake_objcopy"
+#!/usr/bin/env bash
+printf 'STRIPPED:%s\n' "$*" >"${@: -1}"
+EOF
+chmod +x "${TMP_DIR}/fake_objcopy"
+assert_eq "$(ra8_hil_find_gnu_tool "arm-none-eabi-objcopy" "${TMP_DIR}/fake_objcopy")" "${TMP_DIR}/fake_objcopy" "override objcopy"
+
+touch "${TMP_DIR}/app.elf"
+RA8_OBJCOPY="${TMP_DIR}/fake_objcopy" ra8_hil_strip_elf_to_hex "${TMP_DIR}/app.elf" "${TMP_DIR}/app.out.hex"
+grep -qF -- "--remove-section=.option_setting* -O ihex ${TMP_DIR}/app.elf ${TMP_DIR}/app.out.hex" "${TMP_DIR}/app.out.hex" || {
+  echo "FAIL: strip_elf_to_hex did not pass expected objcopy args" >&2
+  exit 1
+}
+pass=$((pass + 1))
+assert_rc 2 "missing ELF strip" ra8_hil_strip_elf_to_hex "${TMP_DIR}/nope.elf" "${TMP_DIR}/nope.hex"
+
+# 5. ra8_hil_run_jlink with stub JLinkExe
+cat <<'EOF' >"${TMP_DIR}/fake_jlink"
+#!/usr/bin/env bash
+echo "JLINK_ARGS:$*"
+echo "Programming flash ... Done."
+EOF
+chmod +x "${TMP_DIR}/fake_jlink"
+touch "${TMP_DIR}/cmds.jlink"
+RA8_JLINK_EXE="${TMP_DIR}/fake_jlink" ra8_hil_run_jlink "001086567198" "${TMP_DIR}/cmds.jlink" "${TMP_DIR}/flash.log" 5
+grep -qF -- "-SelectEmuBySN 001086567198 -commanderscript ${TMP_DIR}/cmds.jlink" "${TMP_DIR}/flash.log" || {
+  echo "FAIL: ra8_hil_run_jlink args mismatch" >&2
+  exit 1
+}
+pass=$((pass + 1))
+
+# 6. ra8_hil_check_flash_log (pass and fail cases)
+assert_rc 0 "flash log pass" ra8_hil_check_flash_log "${TMP_DIR}/flash.log" "test"
+
+printf 'Skipped. Contents already match\n' >"${TMP_DIR}/skip.log"
+assert_rc 0 "flash log skipped-match pass" ra8_hil_check_flash_log "${TMP_DIR}/skip.log" "test"
+
+printf '****** Error: Cannot connect to target\nProgramming flash ... Done.\n' >"${TMP_DIR}/err.log"
+assert_rc 1 "flash log error fail" ra8_hil_check_flash_log "${TMP_DIR}/err.log" "test"
+
+printf 'Connecting to J-Link...\n' >"${TMP_DIR}/incomplete.log"
+assert_rc 1 "flash log missing marker fail" ra8_hil_check_flash_log "${TMP_DIR}/incomplete.log" "test"
+
+echo "test_jlink_common.sh: PASS (${pass} assertions)"

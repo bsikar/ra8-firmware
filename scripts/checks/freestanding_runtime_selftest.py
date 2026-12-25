@@ -247,9 +247,7 @@ def _selftest_migrated_zig_archive_provenance() -> list[str]:
         )
         archive.parent.mkdir(parents=True)
         archive.write_bytes(b"archive")
-        member = (
-            "zig/fw_power_profile/cortex_m85/lib/libfw_power_profile.a(fw_power_profile.a.o)"
-        )
+        member = "zig/fw_power_profile/cortex_m85/lib/libfw_power_profile.a(fw_power_profile.a.o)"
         map_content = f"Memory Map\n .text.zig 0x02000000 0x10 {member}\n"
         expected = {"libfw_power_profile.a"}
         parsed = core.parse_map_file(map_content, map_dir=build, repo_root=root)
@@ -303,57 +301,12 @@ def _selftest_migrated_zig_archive_provenance() -> list[str]:
     return failures
 
 
-def _selftest_shared_libs_zig_archive_provenance(
+def _selftest_multi_archive_zig_provenance(
     build: pathlib.Path,
     root: pathlib.Path,
 ) -> list[str]:
-    """Verify apps/shared_libs Zig archives require a first-party build.zig recipe."""
+    """Verify multi-archive and table-driven Zig packages fail closed on forged names."""
     failures: list[str] = []
-    shared_lib = root / "apps" / "shared_libs" / "longstrip"
-    shared_lib.mkdir(parents=True)
-    shared_recipe = shared_lib / "build.zig"
-    shared_recipe.write_text('const lib = b.addLibrary(.{\n    .name = "fw_longstrip",\n});\n', encoding="ascii")
-    shared_arch = build / "zig" / "longstrip" / "cortex_m85+fp_armv8d16sp" / "lib"
-    shared_arch.mkdir(parents=True)
-    (shared_arch / "libfw_longstrip.a").write_bytes(b"archive")
-    shared_member = "zig/longstrip/cortex_m85+fp_armv8d16sp/lib/libfw_longstrip.a(longstrip_zcu.o)"
-    shared_map = f"Memory Map\n .text.zig 0x02000000 0x10 {shared_member}\n"
-    parsed = core.parse_map_file(shared_map, map_dir=build, repo_root=root)
-    if parsed["project_zig_archives"] != {"libfw_longstrip.a"}:
-        failures.append("apps/shared_libs Zig archive provenance not recognized")
-    shared_recipe.unlink()
-    if core.parse_map_file(shared_map, map_dir=build, repo_root=root)["project_zig_archives"]:
-        failures.append("apps/shared_libs Zig archive without recipe gained approval")
-    # First-party packages in arch/ or multi-archive build.zig recipes (where
-    # `.name = "<archive>"` differs from the package directory) must be admitted
-    # while undeclared sibling names under zig/ continue to fail closed.
-    arch_dir = root / "arch" / "armv8m"
-    arch_dir.mkdir(parents=True)
-    arch_recipe = arch_dir / "build.zig"
-    arch_recipe.write_text(
-        'const lib = b.addLibrary(.{\n    .name = "fw_arch_armv8m",\n});\n',
-        encoding="ascii",
-    )
-    arch_lib = build / "zig" / "fw_arch_armv8m" / "cortex_m85+fp_armv8d16sp" / "lib"
-    arch_lib.mkdir(parents=True)
-    (arch_lib / "libfw_arch_armv8m.a").write_bytes(b"archive")
-    arch_member = "zig/fw_arch_armv8m/cortex_m85+fp_armv8d16sp/lib/libfw_arch_armv8m.a(fw_arch_armv8m_zcu.o)"
-    arch_map = f"Memory Map\n .text.zig 0x02000000 0x10 {arch_member}\n"
-    if core.parse_map_file(arch_map, map_dir=build, repo_root=root)["project_zig_archives"] != {
-        "libfw_arch_armv8m.a"
-    }:
-        failures.append("arch/ multi-archive Zig package provenance not recognized")
-
-    bogus_lib = build / "zig" / "unlisted_pkg" / "cortex_m85+fp_armv8d16sp" / "lib"
-    bogus_lib.mkdir(parents=True)
-    (bogus_lib / "libunlisted_pkg.a").write_bytes(b"archive")
-    bogus_member = (
-        "zig/unlisted_pkg/cortex_m85+fp_armv8d16sp/lib/libunlisted_pkg.a(unlisted_zcu.o)"
-    )
-    bogus_map = f"Memory Map\n .text.zig 0x02000000 0x10 {bogus_member}\n"
-    if core.parse_map_file(bogus_map, map_dir=build, repo_root=root)["project_zig_archives"]:
-        failures.append("undeclared archive name under zig/ gained project approval")
-
     # Multi-archive packages whose Zig output prefix holds sibling library names
     # (e.g. zig/fw_epub/<cpu>/lib/libfw_epub_open.a) must pass when the recipe
     # declares both archives, while undeclared archive names under the same
@@ -381,7 +334,9 @@ def _selftest_shared_libs_zig_archive_provenance(
     deflate_dir.mkdir(parents=True)
     (deflate_dir / "build.zig").write_text(
         'const specs = [_]struct{ name: []const u8 }{ .{ .name = "fw_deflate_archive_api" } };\n'
-        'for (specs) |spec| { _ = b.addLibrary(.{ .name = spec.name, .linkage = .static, .root_module = m }); }\n',
+        "for (specs) |spec| {\n"
+        "    _ = b.addLibrary(.{ .name = spec.name, .linkage = .static, .root_module = m });\n"
+        "}\n",
         encoding="ascii",
     )
     (epub_out / "libfw_deflate_archive_api.a").write_bytes(b"archive")
@@ -399,6 +354,65 @@ def _selftest_shared_libs_zig_archive_provenance(
         repo_root=root,
     )["project_zig_archives"]:
         failures.append("undeclared archive under valid zig/<pkg>/ prefix gained approval")
+
+    return failures
+
+
+def _selftest_shared_libs_zig_archive_provenance(
+    build: pathlib.Path,
+    root: pathlib.Path,
+) -> list[str]:
+    """Verify apps/shared_libs Zig archives require a first-party build.zig recipe."""
+    failures: list[str] = []
+    shared_lib = root / "apps" / "shared_libs" / "longstrip"
+    shared_lib.mkdir(parents=True)
+    shared_recipe = shared_lib / "build.zig"
+    shared_recipe.write_text(
+        'const lib = b.addLibrary(.{\n    .name = "fw_longstrip",\n});\n',
+        encoding="ascii",
+    )
+    shared_arch = build / "zig" / "longstrip" / "cortex_m85+fp_armv8d16sp" / "lib"
+    shared_arch.mkdir(parents=True)
+    (shared_arch / "libfw_longstrip.a").write_bytes(b"archive")
+    shared_member = "zig/longstrip/cortex_m85+fp_armv8d16sp/lib/libfw_longstrip.a(longstrip_zcu.o)"
+    shared_map = f"Memory Map\n .text.zig 0x02000000 0x10 {shared_member}\n"
+    parsed = core.parse_map_file(shared_map, map_dir=build, repo_root=root)
+    if parsed["project_zig_archives"] != {"libfw_longstrip.a"}:
+        failures.append("apps/shared_libs Zig archive provenance not recognized")
+    shared_recipe.unlink()
+    if core.parse_map_file(shared_map, map_dir=build, repo_root=root)["project_zig_archives"]:
+        failures.append("apps/shared_libs Zig archive without recipe gained approval")
+    # First-party packages in arch/ or multi-archive build.zig recipes (where
+    # `.name = "<archive>"` differs from the package directory) must be admitted
+    # while undeclared sibling names under zig/ continue to fail closed.
+    arch_dir = root / "arch" / "armv8m"
+    arch_dir.mkdir(parents=True)
+    arch_recipe = arch_dir / "build.zig"
+    arch_recipe.write_text(
+        'const lib = b.addLibrary(.{\n    .name = "fw_arch_armv8m",\n});\n',
+        encoding="ascii",
+    )
+    arch_lib = build / "zig" / "fw_arch_armv8m" / "cortex_m85+fp_armv8d16sp" / "lib"
+    arch_lib.mkdir(parents=True)
+    (arch_lib / "libfw_arch_armv8m.a").write_bytes(b"archive")
+    arch_member = (
+        "zig/fw_arch_armv8m/cortex_m85+fp_armv8d16sp/lib/libfw_arch_armv8m.a(fw_arch_armv8m_zcu.o)"
+    )
+    arch_map = f"Memory Map\n .text.zig 0x02000000 0x10 {arch_member}\n"
+    if core.parse_map_file(arch_map, map_dir=build, repo_root=root)["project_zig_archives"] != {
+        "libfw_arch_armv8m.a"
+    }:
+        failures.append("arch/ multi-archive Zig package provenance not recognized")
+
+    bogus_lib = build / "zig" / "unlisted_pkg" / "cortex_m85+fp_armv8d16sp" / "lib"
+    bogus_lib.mkdir(parents=True)
+    (bogus_lib / "libunlisted_pkg.a").write_bytes(b"archive")
+    bogus_member = "zig/unlisted_pkg/cortex_m85+fp_armv8d16sp/lib/libunlisted_pkg.a(unlisted_zcu.o)"
+    bogus_map = f"Memory Map\n .text.zig 0x02000000 0x10 {bogus_member}\n"
+    if core.parse_map_file(bogus_map, map_dir=build, repo_root=root)["project_zig_archives"]:
+        failures.append("undeclared archive name under zig/ gained project approval")
+
+    failures.extend(_selftest_multi_archive_zig_provenance(build, root))
 
     arch_recipe.unlink()
     if core.parse_map_file(arch_map, map_dir=build, repo_root=root)["project_zig_archives"]:

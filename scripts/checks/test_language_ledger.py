@@ -94,7 +94,9 @@ class LanguageLedgerTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory(prefix="lang-ledger-test-")
         self.root = Path(self._tmp.name)
         self.base_sha = _init_fixture_repo(self.root)
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         _git(self.root, "add", TEST_ALLOWLIST_REL)
         _git(self.root, "commit", "-m", "seed allowlist")
@@ -106,25 +108,54 @@ class LanguageLedgerTests(unittest.TestCase):
 
     def test_clean_allowlist_passes(self) -> None:
         """Clean working tree matching base allowlist passes."""
-        rc, out, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+        rc, out, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.seeded_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("2 allowlisted non-Zig files", out)
         _expect_in("+0 added, -0 removed", out)
 
     def test_initial_seed_when_base_predates_allowlist(self) -> None:
         """Base commit without the allowlist file is treated as initial seed."""
-        rc, out, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.base_sha])
+        rc, out, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.base_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("initial seed", out)
 
     def test_shrinking_allowlist_passes(self) -> None:
         """Removing a first-party C file and shrinking the allowlist passes."""
         (self.root / "libs/fw_core/src/core.c").unlink()
-        rc, out, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, out, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("1 entries; +0, -1", out)
 
-        rc, out, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+        rc, out, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.seeded_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("+0 added, -1 removed", out)
 
@@ -134,7 +165,16 @@ class LanguageLedgerTests(unittest.TestCase):
             with self.subTest(ext=ext):
                 candidate = self.root / f"libs/ra8_new/src/new_file{ext}"
                 _write(candidate)
-                rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+                rc, _, err = _run_cli(
+                    [
+                        "--repo-root",
+                        str(self.root),
+                        "--allowlist",
+                        TEST_ALLOWLIST_REL,
+                        "--base",
+                        self.seeded_sha,
+                    ]
+                )
                 _expect_eq(rc, _EXIT_FAIL)
                 _expect_in("un-allowlisted", err)
                 _expect_in(f"libs/ra8_new/src/new_file{ext}", err)
@@ -144,17 +184,37 @@ class LanguageLedgerTests(unittest.TestCase):
         """Adding and committing a C file without allowlisting fails."""
         _write(self.root / "tools/new_tool/main.c", "int main(void) { return 0; }\n")
         _git(self.root, "add", "tools/new_tool/main.c")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+        rc, _, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.seeded_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("tools/new_tool/main.c", err)
 
     def test_adding_allowlist_entry_fails_shrinks_only(self) -> None:
         """Adding a new C file and updating the allowlist fails shrinks-only vs base."""
         _write(self.root / "libs/fw_core/src/extra.c", "void extra(void) {}\n")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
 
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+        rc, _, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.seeded_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("shrinks-only rule violated", err)
         _expect_in("libs/fw_core/src/extra.c", err)
@@ -162,7 +222,16 @@ class LanguageLedgerTests(unittest.TestCase):
     def test_stale_allowlist_entry_fails(self) -> None:
         """Deleting a C file while leaving it in the allowlist fails cleanly."""
         (self.root / "libs/fw_core/src/core.c").unlink()
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+        rc, _, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.seeded_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("stale entry/entries", err)
         _expect_in("libs/fw_core/src/core.c", err)
@@ -180,13 +249,31 @@ class LanguageLedgerTests(unittest.TestCase):
         _write(self.root / "apps/host/t/.zig-cache/tmp.c", "int z(void) { return 0; }\n")
         _write(self.root / "zig-out/out.c", "int o(void) { return 0; }\n")
 
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+        rc, _, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.seeded_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_OK, err)
 
     def test_vendor_substring_in_first_party_name_not_excluded(self) -> None:
         """A first-party directory like usb_printer_vendor is NOT excluded."""
         _write(self.root / "examples/ek_ra8d2/usb_printer_vendor/src/main.c", "void m(void) {}\n")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", self.seeded_sha])
+        rc, _, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                self.seeded_sha,
+            ]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("examples/ek_ra8d2/usb_printer_vendor/src/main.c", err)
 
@@ -197,7 +284,9 @@ class LanguageLedgerTests(unittest.TestCase):
             "libs/fw_core/src/core.c\nlibs/fw_core/inc/core.h\n",
             encoding="utf-8",
         )
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"]
+        )
         _expect_eq(rc, _EXIT_FATAL)
         _expect_in("not sorted", err)
 
@@ -205,13 +294,26 @@ class LanguageLedgerTests(unittest.TestCase):
             "libs/fw_core/inc/core.h\nlibs/fw_core/inc/core.h\n",
             encoding="utf-8",
         )
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"]
+        )
         _expect_eq(rc, _EXIT_FATAL)
         _expect_in("duplicate", err)
 
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", "nonexistent-ref-xyz"])
+        rc, _, err = _run_cli(
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--base",
+                "nonexistent-ref-xyz",
+            ]
+        )
         _expect_eq(rc, _EXIT_FATAL)
         _expect_in("does not resolve", err)
 
@@ -219,7 +321,10 @@ class LanguageLedgerTests(unittest.TestCase):
         """A 1-to-1 same-suffix git rename (even with edits) passes --base."""
         _write(
             self.root / "libs/fw_core/inc/core.h",
-            "#pragma once\nvoid fw_core_init(void);\nvoid fw_core_deinit(void);\nint fw_core_ping(int x);\n",
+            "#pragma once\n"
+            "void fw_core_init(void);\n"
+            "void fw_core_deinit(void);\n"
+            "int fw_core_ping(int x);\n",
         )
         _git(self.root, "add", "libs/fw_core/inc/core.h")
         _git(self.root, "commit", "-m", "expand core.h before rename")
@@ -230,13 +335,20 @@ class LanguageLedgerTests(unittest.TestCase):
         # Modify one line (>50% similarity) as in RA8FW-301 symbol renames.
         _write(
             self.root / "libs/fw_core/inc/fw_core.h",
-            "#pragma once\nvoid fw_core_init(void);\nvoid fw_core_deinit(void);\nint fw_core_ping(int x);\n",
+            "#pragma once\n"
+            "void fw_core_init(void);\n"
+            "void fw_core_deinit(void);\n"
+            "int fw_core_ping(int x);\n",
         )
         _git(self.root, "add", "libs/fw_core/inc/fw_core.h")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
 
-        rc, out, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before])
+        rc, out, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("1 renamed", out)
 
@@ -258,9 +370,13 @@ class LanguageLedgerTests(unittest.TestCase):
             "#pragma once\nvoid a(void);\nvoid b(void);\nvoid c(void);\n",
         )
         _git(self.root, "add", "libs/fw_core/inc/fw_core_copy.h")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("shrinks-only rule violated", err)
 
@@ -268,9 +384,13 @@ class LanguageLedgerTests(unittest.TestCase):
         _git(self.root, "reset", "--hard", sha_before)
         _git(self.root, "clean", "-fd")
         _git(self.root, "mv", "libs/fw_core/inc/core.h", "libs/fw_core/inc/core.c")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("libs/fw_core/inc/core.c", err)
 
@@ -279,28 +399,48 @@ class LanguageLedgerTests(unittest.TestCase):
         _git(self.root, "clean", "-fd")
         _write(self.root / "libs/fw_core/inc/brand_new.h", "#pragma once\n")
         _git(self.root, "add", "libs/fw_core/inc/brand_new.h")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_before]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("libs/fw_core/inc/brand_new.h", err)
-
-
 
     def test_zero_cap_locks_pure_zig_cutoff(self) -> None:
         """With --max-entries 0, any allowlisted non-Zig file fails and 0 passes."""
         rc, _, err = _run_cli(
-            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base", "--max-entries", "0"]
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--no-base",
+                "--max-entries",
+                "0",
+            ]
         )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("pure-Zig cutoff cap exceeded", err)
 
         (self.root / "libs/fw_core/src/core.c").unlink()
         (self.root / "libs/fw_core/inc/core.h").unlink()
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         rc, out, err = _run_cli(
-            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base", "--max-entries", "0"]
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--no-base",
+                "--max-entries",
+                "0",
+            ]
         )
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("0 allowlisted non-Zig files", out)
@@ -311,20 +451,34 @@ class LanguageLedgerTests(unittest.TestCase):
         _write(self.root / "libs/fw_core/src/legacy.c.in", "void f(void) {}\n")
         _git(self.root, "add", "libs/fw_core/inc/legacy.h.in", "libs/fw_core/src/legacy.c.in")
 
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("libs/fw_core/inc/legacy.h.in", err)
         _expect_in("libs/fw_core/src/legacy.c.in", err)
 
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
-        rc, out, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"])
+        rc, out, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in(".h.in:1", out)
         _expect_in(".c.in:1", out)
 
         rc, _, err = _run_cli(
-            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--no-base", "--max-entries", "0"]
+            [
+                "--repo-root",
+                str(self.root),
+                "--allowlist",
+                TEST_ALLOWLIST_REL,
+                "--no-base",
+                "--max-entries",
+                "0",
+            ]
         )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("pure-Zig cutoff cap exceeded", err)
@@ -334,12 +488,15 @@ class LanguageLedgerTests(unittest.TestCase):
         _git(self.root, "commit", "-m", "seed templates")
         sha_tpl = _git(self.root, "rev-parse", "HEAD")
         _git(self.root, "mv", "libs/fw_core/inc/legacy.h.in", "libs/fw_core/inc/legacy.c.in")
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
+        )
         _expect_eq(rc, _EXIT_OK, err)
-        rc, _, err = _run_cli(["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_tpl])
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--base", sha_tpl]
+        )
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("libs/fw_core/inc/legacy.c.in", err)
-
 
     def test_missing_default_allowlist_enforces_zero(self) -> None:
         """Without --allowlist, no file is required and any non-Zig file fails."""

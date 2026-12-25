@@ -35,13 +35,42 @@ declare -a GEN_NAMES=(
   rabook_parity
   display_atlases
 )
+run_selftest() {
+  local self="${BASH_SOURCE[0]}" name py_rel
+  if bash "$self" --only >/dev/null 2>&1; then
+    die "selftest: --only with no names should fail"
+  fi
+  if bash "$self" --unknown-flag >/dev/null 2>&1; then
+    die "selftest: unknown flag should fail"
+  fi
+  local listed
+  listed="$(bash "$self" --list)"
+  for name in "${GEN_NAMES[@]}"; do
+    grep -qxF "$name" <<<"$listed" || die "selftest: --list missing $name"
+    grep -qE "^[[:space:]]+${name}\)" "$self" || die "selftest: gen_cmd missing arm for $name"
+  done
+  for py_rel in scripts/gen/widget_icons.py scripts/gen/literata_atlas.py scripts/gen/display_atlases.py scripts/gen/build_chapter_map.sh; do
+    [ -f "$ROOT/$py_rel" ] || die "selftest: referenced generator missing: $py_rel"
+  done
+  echo "check_regen_drift.sh --selftest: PASS (${#GEN_NAMES[@]} generators verified)"
+  exit 0
+}
+
 case "${1:-}" in
+  --list)
+    printf '%s\n' "${GEN_NAMES[@]}"
+    exit 0
+    ;;
+  --selftest)
+    run_selftest
+    ;;
   --only)
     shift
+    [ "$#" -gt 0 ] || die "--only requires at least one generator name"
     GEN_NAMES=("$@")
     ;;
   "" | --) ;;
-  *) die "usage: check_regen_drift.sh [--only NAME ...]" ;;
+  *) die "usage: check_regen_drift.sh [--only NAME ...|--list|--selftest]" ;;
 esac
 
 needs_locked_python=0

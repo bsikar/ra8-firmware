@@ -45,7 +45,17 @@ DEFAULT_ALLOWLIST_REL: str | None = None
 # at zero first-party non-Zig files. Synthetic fixture repos under --repo-root
 # keep max_entries=None unless explicitly overridden via --max-entries.
 MAX_ALLOWLIST_ENTRIES = 0
-NON_ZIG_SUFFIXES: tuple[str, ...] = (".c", ".h", ".cc", ".cpp", ".m", ".rs", ".go", ".h.in", ".c.in")
+NON_ZIG_SUFFIXES: tuple[str, ...] = (
+    ".c",
+    ".h",
+    ".cc",
+    ".cpp",
+    ".m",
+    ".rs",
+    ".go",
+    ".h.in",
+    ".c.in",
+)
 EXCLUDED_PREFIXES: tuple[str, ...] = (
     "libs/third_party/",
     "apps/shared_libs/third_party/",
@@ -433,7 +443,10 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--allowlist",
         default=DEFAULT_ALLOWLIST_REL,
-        help="Optional repo-relative allowlist path (defaults to empty allowlist enforcing 0 non-Zig files).",
+        help=(
+            "Optional repo-relative allowlist path "
+            "(defaults to empty allowlist enforcing 0 non-Zig files)."
+        ),
     )
     parser.add_argument(
         "--base",
@@ -518,7 +531,8 @@ def main(argv: list[str] | None = None) -> int:
                 f", {len(result.renamed_vs_base)} renamed" if result.renamed_vs_base else ""
             )
             base_note = (
-                f"; vs {result.base_ref_checked}: +0 added, -{len(result.removed_vs_base)} removed{rename_note}"
+                f"; vs {result.base_ref_checked}: +0 added, "
+                f"-{len(result.removed_vs_base)} removed{rename_note}"
             )
     print(
         f"check_language_ledger: OK ({len(result.allowlist)} allowlisted non-Zig files: "

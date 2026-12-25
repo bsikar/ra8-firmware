@@ -92,7 +92,7 @@ LANGUAGE_EXCLUDED_PREFIXES: dict[str, tuple[str, ...]] = {}
 BUILD_TREE_ROOTS = frozenset(
     {
         "docs",  # docs/build/ -- generated Doxygen HTML
-        "examples",  # examples/**/<app>/build/ -- per-app CMake output
+        "examples",  # examples/**/<app>/build/ -- per-app firmware build output
         "local-poc",  # local-poc/**/build/ -- git-excluded PoC tree
         "tests",  # tests/build/, tests/build-cov/, tests/build-fuzz/
         "tools",  # tools/<tool>/build/ -- host tool output
@@ -391,7 +391,7 @@ def files_for(languages: tuple[str, ...] = LANGUAGES) -> dict[str, list[str]]:
 # A tree this size cannot legitimately collapse to a handful of files. A checker
 # that enumerates almost nothing reports a clean tree because it looked at
 # almost nothing -- the exact failure this module exists to prevent. Same
-# trip-wire as check_ruff.py and check_lint_coverage.py.
+# empty-scan trip-wire used across the repository policy checkers.
 TRACKED_FLOOR = 1000
 
 
