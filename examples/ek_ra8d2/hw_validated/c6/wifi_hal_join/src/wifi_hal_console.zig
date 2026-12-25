@@ -62,7 +62,7 @@ pub fn wifi_hal_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
     _ = board.console.write(out[0..capped]);
 }
 
-pub fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
+fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
     if (digits == 0 or digits > k_wifi_hal_hex_digits) return;
     var out: [k_wifi_hal_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {

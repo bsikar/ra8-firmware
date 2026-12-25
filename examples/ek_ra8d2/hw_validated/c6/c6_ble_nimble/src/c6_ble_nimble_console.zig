@@ -81,7 +81,7 @@ pub fn c6_ble_nimble_put_i32(value: i32) callconv(.c) void {
     c6_ble_nimble_put_u32(@intCast(value));
 }
 
-pub fn c6_ble_nimble_put_hex(value: u32, digits: u8) callconv(.c) void {
+fn c6_ble_nimble_put_hex(value: u32, digits: u8) callconv(.c) void {
     if (digits == 0 or digits > k_c6_ble_nimble_hex_digits) return;
     var out: [k_c6_ble_nimble_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {

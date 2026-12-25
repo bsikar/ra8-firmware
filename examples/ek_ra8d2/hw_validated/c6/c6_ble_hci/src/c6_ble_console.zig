@@ -50,18 +50,6 @@ pub fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub fn c6_ble_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
-    const t = text orelse return;
-    if (len == 0) return;
-    var out: [k_c6_ble_text_max]u8 = @splat(0);
-    const capped = @min(len, k_c6_ble_text_max);
-    for (0..capped) |i| {
-        const ch = t[i];
-        out[i] = if (ch >= 0x20 and ch <= 0x7E) ch else '.';
-    }
-    _ = board.console.write(out[0..capped]);
-}
-
 pub fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
     const addr = bd_addr orelse return;
     for (0..k_ra8_ble_addr_bytes) |i| {

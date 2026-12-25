@@ -44,3 +44,14 @@ pub fn formatIp(ip: u32, out: *[16]u8) []const u8 {
     }
     return out[0..pos];
 }
+
+test "c6_camera_server console formats decimal bounds and RFC5737 IPv4" {
+    const testing = @import("std").testing;
+    var dec: [decimal_digits_max]u8 = undefined;
+    try testing.expectEqualStrings("0", formatU32(0, &dec));
+    try testing.expectEqualStrings("12345", formatU32(12345, &dec));
+    var ip_buf: [16]u8 = undefined;
+    // 198.51.100.42 (RFC 5737 TEST-NET-2)
+    try testing.expectEqualStrings("198.51.100.42", formatIp(0xC633642A, &ip_buf));
+    try testing.expectEqual(@as(usize, 3), boundedLen("abc"));
+}

@@ -37,7 +37,7 @@ pub const stream_header =
     "Cache-Control: no-store, no-cache\r\n" ++
     "Connection: close\r\n\r\n";
 
-pub fn appendText(out: []u8, at_in: usize, text: []const u8) usize {
+fn appendText(out: []u8, at_in: usize, text: []const u8) usize {
     var at = at_in;
     for (text) |ch| {
         if (at >= out.len) break;
@@ -47,7 +47,7 @@ pub fn appendText(out: []u8, at_in: usize, text: []const u8) usize {
     return at;
 }
 
-pub fn appendU32(out: []u8, at: usize, value: u32) usize {
+fn appendU32(out: []u8, at: usize, value: u32) usize {
     var dec: [console.decimal_digits_max]u8 = undefined;
     return appendText(out, at, console.formatU32(value, &dec));
 }
@@ -92,4 +92,16 @@ pub fn requestIs(request: []const u8, path: []const u8) bool {
     if (!std.mem.eql(u8, rest[0..path.len], path)) return false;
     const next = rest[path.len];
     return next == ' ' or next == '?';
+}
+
+test "c6_camera_server http formats part headers and bounds request matching" {
+    const testing = std.testing;
+    try testing.expect(requestIs("GET / HTTP/1.1\r\n", "/"));
+    try testing.expect(!requestIs("GET ", "/"));
+    try testing.expect(!requestIs("HEAD / HTTP/1.1\r\n", "/"));
+    var part: [128]u8 = @splat(0);
+    const n = formatStreamPartHeader(&part, 4096);
+    try testing.expectEqualStrings("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 4096\r\n\r\n", part[0..n]);
+    var tiny: [4]u8 = @splat(0);
+    try testing.expectEqual(@as(usize, 4), appendText(&tiny, 0, "overflow"));
 }

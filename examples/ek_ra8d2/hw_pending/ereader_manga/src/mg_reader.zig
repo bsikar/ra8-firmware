@@ -431,7 +431,7 @@ pub export fn mg_zone_hit(r_opt: ?*const MgReader, x: i32, y: i32) callconv(.c) 
     return k_mg_zone_zoom;
 }
 
-pub fn mg_reader_toggle_zoom(r_opt: ?*MgReader) callconv(.c) bool {
+fn mg_reader_toggle_zoom(r_opt: ?*MgReader) callconv(.c) bool {
     const r = r_opt orelse return false;
     r.zoom = if (r.zoom == k_mg_zoom_full) k_mg_zoom_fit else k_mg_zoom_full;
     mgClamp(r);

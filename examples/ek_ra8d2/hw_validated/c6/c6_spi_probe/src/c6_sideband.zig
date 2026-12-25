@@ -172,7 +172,7 @@ pub fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) callconv(.c) u16 {
     return k_ra8_ok;
 }
 
-pub fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) callconv(.c) u8 {
+fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) callconv(.c) u8 {
     const st = st_opt orelse return @intCast(k_c6_sb_count);
     if (st.pull_samples == 0) return @intCast(k_c6_sb_count);
     var found: u8 = @intCast(k_c6_sb_count);
@@ -215,7 +215,7 @@ fn internalKickNet(pins: *const Ra8PinInterface, pin: u16, level: u8, out_level:
     return pins.release(pins.ctx, pin);
 }
 
-pub fn c6_probe_wire_kind(after_high: u8, after_low: u8) callconv(.c) u8 {
+fn c6_probe_wire_kind(after_high: u8, after_low: u8) callconv(.c) u8 {
     if (after_high != 0 and after_low == 0) return k_c6_wire_floating;
     if (after_high == 0 and after_low == 0) return k_c6_wire_low_side;
     if (after_high != 0 and after_low != 0) return k_c6_wire_high_side;

@@ -77,6 +77,8 @@ const CompressCtx = struct {
 };
 
 fn internal_compress_put(buf: ?*const anyopaque, len: c_int, user: ?*anyopaque) callconv(.c) c_int {
+    if (len < 0) return 0;
+    if (len == 0) return 1;
     const c: *CompressCtx = @ptrCast(@alignCast(user.?));
     const n: u32 = @intCast(len);
     if (n > c.cap - c.len) {
@@ -178,7 +180,7 @@ pub fn ra8_decompress(
     if (out == null) return k_ra8_err_null_ptr;
     if (out_len == null) return k_ra8_err_null_ptr;
     const n = fw_inflate_mem(@ptrCast(out.?), out_cap, @ptrCast(src.?), src_len, 0);
-    if (n == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED) {
+    if (n == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED or n > out_cap) {
         return k_ra8_err_no_mem;
     }
     out_len.?.* = @intCast(n);
@@ -189,3 +191,51 @@ pub const abi = struct {
     pub extern fn fw_compress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) callconv(.c) u16;
     pub extern fn ra8_decompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, out_len: ?*u32) callconv(.c) u16;
 };
+
+test "fw_compress validates nulls and scratch size floor" {
+    const testing = std.testing;
+    try testing.expectEqual(k_ra8_compress_scratch_bytes, fw_compress_scratch_size());
+    var buf = [_]u8{ 1, 2, 3, 4 };
+    var out: [16]u8 = @splat(0);
+    var out_len: u32 = 0;
+    try testing.expectEqual(k_ra8_err_null_ptr, fw_compress(null, 4, &out, out.len, &out, k_ra8_compress_scratch_bytes, &out_len));
+    try testing.expectEqual(k_ra8_err_invalid_size, fw_compress(&buf, 4, &out, out.len, &out, 64, &out_len));
+    try testing.expectEqual(k_ra8_err_null_ptr, ra8_decompress(null, 4, &out, out.len, &out_len));
+}
+
+test "fw_compress internal_compress_put guards negative, zero, and overflow writes" {
+    const testing = std.testing;
+    var out: [4]u8 = @splat(0);
+    var ctx: CompressCtx = .{ .out = &out, .cap = out.len, .len = 0, .overflow = 0 };
+    try testing.expectEqual(@as(c_int, 0), internal_compress_put(null, -1, &ctx));
+    try testing.expectEqual(@as(c_int, 1), internal_compress_put(null, 0, &ctx));
+    const chunk = [_]u8{ 'A', 'B', 'C' };
+    try testing.expectEqual(@as(c_int, 1), internal_compress_put(&chunk, 3, &ctx));
+    try testing.expectEqual(@as(u32, 3), ctx.len);
+    try testing.expectEqual(@as(c_int, 0), internal_compress_put(&chunk, 2, &ctx));
+    try testing.expectEqual(@as(u8, 1), ctx.overflow);
+}
+
+test "fw_compress and ra8_decompress roundtrip payload and report output overflow" {
+    const testing = std.testing;
+    const scratch = try testing.allocator.create(TdeflCompressor);
+    defer testing.allocator.destroy(scratch);
+    const payload = "RA8 fw_compress inline roundtrip verification payload 0123456789";
+    var compressed: [256]u8 = @splat(0);
+    var comp_len: u32 = 0;
+    try testing.expectEqual(
+        k_ra8_ok,
+        fw_compress(payload.ptr, payload.len, &compressed, compressed.len, scratch, @sizeOf(TdeflCompressor), &comp_len),
+    );
+    try testing.expect(comp_len > 0);
+    var tiny: [2]u8 = @splat(0);
+    var tiny_len: u32 = 0;
+    try testing.expectEqual(
+        k_ra8_err_no_mem,
+        fw_compress(payload.ptr, payload.len, &tiny, tiny.len, scratch, @sizeOf(TdeflCompressor), &tiny_len),
+    );
+    var restored: [128]u8 = @splat(0);
+    var rest_len: u32 = 0;
+    try testing.expectEqual(k_ra8_ok, ra8_decompress(&compressed, comp_len, &restored, restored.len, &rest_len));
+    try testing.expectEqualStrings(payload, restored[0..rest_len]);
+}

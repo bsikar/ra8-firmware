@@ -27,7 +27,7 @@ pub const AudioBank = struct {
     oldest_timestamp_ms: u32 = 0,
 };
 
-pub fn putU16(out: []u8, value: u16) void {
+fn putU16(out: []u8, value: u16) void {
     out[0] = @intCast(value & 0xFF);
     out[1] = @intCast(value >> 8);
 }
@@ -47,7 +47,7 @@ pub fn pcmS16(sample: i32) i16 {
     return @intCast(scaled);
 }
 
-pub fn writeHeader(wav: []u8, samples: u32) void {
+fn writeHeader(wav: []u8, samples: u32) void {
     const data_bytes: u32 = samples * @as(u32, sample_bytes);
     @memcpy(wav[0..4], "RIFF");
     putU32(wav[4..8], riff_overhead + data_bytes);
@@ -92,7 +92,7 @@ pub fn encodeSnapshot(ring: []const i32, samples: u32, write_index: u32, wav: []
     const max_ring: usize = @min(ring.len, ring_samples);
     const count_usize: usize = @min(@as(usize, samples), @min(max_from_wav, max_ring));
     const count: u32 = @intCast(count_usize);
-    const oldest: u32 = if (count == ring_samples and max_ring > 0) write_index % @as(u32, @intCast(max_ring)) else 0;
+    const oldest: u32 = if (count == max_ring and max_ring > 0) write_index % @as(u32, @intCast(max_ring)) else 0;
     writeHeader(wav, count);
     for (0..count_usize) |i| {
         var ring_index = oldest + @as(u32, @intCast(i));
@@ -104,4 +104,26 @@ pub fn encodeSnapshot(ring: []const i32, samples: u32, write_index: u32, wav: []
         putU16(wav[off .. off + 2], pcm);
     }
     return @as(u32, header_bytes) + (count * @as(u32, sample_bytes));
+}
+
+test "c6_camera_server wav snapshot wraps oldest index on sub-capacity rings and guards short output" {
+    const testing = std.testing;
+    var tiny_wav: [16]u8 = @splat(0);
+    const empty_ring = [_]i32{ 1, 2, 3, 4 };
+    try testing.expectEqual(@as(u32, 0), encodeSnapshot(&empty_ring, 4, 0, &tiny_wav));
+
+    var ring: [4]i32 = @splat(0);
+    var meta: AudioBank = .{};
+    const f1 = [_]i32{ 10, 20, 30, 40 };
+    const f2 = [_]i32{ 50, 60 };
+    appendFrame(&ring, &meta, &f1, 0);
+    appendFrame(&ring, &meta, &f2, 10);
+    // Ring holds [50, 60, 30, 40] with write_index=2 -> chronological order must be [30, 40, 50, 60]
+    var out_wav: [header_bytes + 8]u8 = @splat(0);
+    const total = encodeSnapshot(&ring, meta.sample_count, meta.write_index, &out_wav);
+    try testing.expectEqual(@as(u32, header_bytes + 8), total);
+    try testing.expectEqual(@as(u16, 30), std.mem.readInt(u16, out_wav[header_bytes..][0..2], .little));
+    try testing.expectEqual(@as(u16, 40), std.mem.readInt(u16, out_wav[header_bytes + 2 ..][0..2], .little));
+    try testing.expectEqual(@as(u16, 50), std.mem.readInt(u16, out_wav[header_bytes + 4 ..][0..2], .little));
+    try testing.expectEqual(@as(u16, 60), std.mem.readInt(u16, out_wav[header_bytes + 6 ..][0..2], .little));
 }

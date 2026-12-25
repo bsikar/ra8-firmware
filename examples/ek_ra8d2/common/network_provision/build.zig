@@ -42,4 +42,6 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig network_provision tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    const inline_tests = b.addTest(.{ .root_module = module });
+    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
 }

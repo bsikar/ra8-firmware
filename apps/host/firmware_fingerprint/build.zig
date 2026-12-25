@@ -54,6 +54,10 @@ pub fn build(b: *std.Build) void {
     const run_unit_tests = b.addRunArtifact(unit_tests);
     ra8_build.configureHostTestRun(b, test_step, unit_tests, run_unit_tests);
     test_step.dependOn(&run_unit_tests.step);
+    const lib_inline_tests = b.addTest(.{ .root_module = lib_mod });
+    const run_lib_inline = b.addRunArtifact(lib_inline_tests);
+    ra8_build.configureHostTestRun(b, test_step, lib_inline_tests, run_lib_inline);
+    test_step.dependOn(&run_lib_inline.step);
 
     const fixture = b.addWriteFiles().add("fixture.bin", "hello");
     const cli_smoke = b.addRunArtifact(exe);

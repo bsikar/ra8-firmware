@@ -85,7 +85,7 @@ pub fn print(text: [*:0]const u8) u16 {
     return board.console.write(text[0..strLen(text)]);
 }
 
-pub fn printDec(value: u64) u16 {
+fn printDec(value: u64) u16 {
     var scratch: [k_fileops_dec_chars_u64]u8 = @splat(0);
     var out: [k_fileops_dec_chars_u64]u8 = @splat(0);
     if (value == 0) {

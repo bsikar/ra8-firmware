@@ -55,15 +55,19 @@ fn addPackageTests(
     zig_test_mod.addImport("fw_compress", sut_zig);
     zig_test_mod.addImport("fw_deflate", fw_deflate_mod);
     const zig_test = b.addTest(.{ .root_module = zig_test_mod });
+    const compress_inline_test = b.addTest(.{ .root_module = sut_zig });
 
     if (target.result.os.tag != .freestanding) {
         abi_test.root_module.linkLibrary(miniz_lib);
         abi_test.root_module.link_libc = true;
         zig_test.root_module.linkLibrary(miniz_lib);
         zig_test.root_module.link_libc = true;
+        compress_inline_test.root_module.linkLibrary(miniz_lib);
+        compress_inline_test.root_module.link_libc = true;
     }
     test_step.dependOn(&b.addRunArtifact(abi_test).step);
     test_step.dependOn(&b.addRunArtifact(zig_test).step);
+    test_step.dependOn(&b.addRunArtifact(compress_inline_test).step);
     return test_step;
 }
 

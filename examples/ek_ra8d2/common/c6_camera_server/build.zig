@@ -90,4 +90,10 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig c6_camera_server tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    const console_inline_tests = b.addTest(.{ .root_module = console_mod });
+    const wav_inline_tests = b.addTest(.{ .root_module = wav_mod });
+    const http_inline_tests = b.addTest(.{ .root_module = http_mod });
+    test_step.dependOn(&b.addRunArtifact(console_inline_tests).step);
+    test_step.dependOn(&b.addRunArtifact(wav_inline_tests).step);
+    test_step.dependOn(&b.addRunArtifact(http_inline_tests).step);
 }

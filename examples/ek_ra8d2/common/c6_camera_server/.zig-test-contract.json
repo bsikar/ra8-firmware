@@ -1,0 +1,15 @@
+{
+  "test_roots": [
+    "src/console.zig",
+    "src/wav.zig",
+    "src/http.zig",
+    "tests/camera_server_test.zig"
+  ],
+  "covered_sources": [
+    "src/console.zig",
+    "src/wav.zig",
+    "src/http.zig",
+    "tests/camera_server_test.zig"
+  ],
+  "minimum_tests": 6
+}

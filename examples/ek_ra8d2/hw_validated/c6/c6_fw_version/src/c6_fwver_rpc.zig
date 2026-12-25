@@ -110,7 +110,7 @@ fn takeMsg(msg: *const schema.RpcMessage) bool {
     return true;
 }
 
-pub fn c6_fwver_rpc_consume(if_type: u8, if_num: u8, payload_opt: ?[*]const u8, len: u16) callconv(.c) bool {
+fn c6_fwver_rpc_consume(if_type: u8, if_num: u8, payload_opt: ?[*]const u8, len: u16) callconv(.c) bool {
     _ = if_num;
     const payload = payload_opt orelse return false;
     if (if_type != ESP_SERIAL_IF or s_c6_fwver_rsp.seen) return false;

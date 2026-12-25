@@ -85,7 +85,7 @@ pub export const k_ra8_net_provision_ready_prompt: [ready_prompt_bytes.len + 1]u
     (ready_prompt_bytes ++ "\x00").*;
 
 /// Erase `bytes` using volatile writes so the compiler cannot elide dead stores.
-pub fn secureZeroBytes(bytes: []u8) void {
+fn secureZeroBytes(bytes: []u8) void {
     const volatile_bytes: []volatile u8 = @as([*]volatile u8, @ptrCast(bytes.ptr))[0..bytes.len];
     for (volatile_bytes) |*b| {
         b.* = 0;
@@ -296,4 +296,49 @@ pub export fn ra8_net_provision_receive(
 ) callconv(.c) u16 {
     const dst = out orelse return @backingInt(Err.null_ptr);
     return receive(uart, timeout_ms, dst);
+}
+
+test "network_provision parse accepts valid record and scrubs secrets on clear" {
+    const testing = std.testing;
+    // SSID="LabNet" (4c61624e6574), PSK="passphrase" (70617373706872617365), URL="https://example.test" (68747470733a2f2f6578616d706c652e74657374)
+    const line = "RA8NET1:4c61624e6574:70617373706872617365:68747470733a2f2f6578616d706c652e74657374\n";
+    var creds: Credentials = .{};
+    try testing.expectEqual(@backingInt(Err.ok), parse(line, &creds));
+    try testing.expectEqualStrings("LabNet", creds.ssidSlice());
+    try testing.expectEqualStrings("passphrase", creds.pskSlice());
+    try testing.expectEqualStrings("https://example.test", creds.urlSlice());
+    creds.clear();
+    try testing.expectEqual(@as(u8, 0), creds.ssid_len);
+    try testing.expectEqual(@as(u8, 0), creds.psk_len);
+    try testing.expectEqual(@as(u8, 0), creds.psk[0]);
+}
+
+test "network_provision parse rejects bad prefix, odd hex, control bytes, and short PSK" {
+    const testing = std.testing;
+    var creds: Credentials = .{};
+    try testing.expectEqual(@backingInt(Err.protocol_error), parse("BADPREF1:41:3132333435363738:\n", &creds));
+    try testing.expectEqual(@backingInt(Err.protocol_error), parse("RA8NET1:41:3132333435363738:", &creds));
+    try testing.expectEqual(@backingInt(Err.invalid_size), parse("RA8NET1:4:3132333435363738:\n", &creds));
+    try testing.expectEqual(@backingInt(Err.invalid_size), parse("RA8NET1:41:31323334353637:\n", &creds));
+    try testing.expectEqual(@backingInt(Err.protocol_error), parse("RA8NET1:01:3132333435363738:\n", &creds));
+}
+
+test "network_provision receive enforces null uart, invalid timeout, and timeout expiry" {
+    const testing = std.testing;
+    var creds: Credentials = .{};
+    try testing.expectEqual(@backingInt(Err.null_ptr), receive(null, 10, &creds));
+    const Stub = struct {
+        fn w(_: ?[*]const u8, _: usize) callconv(.c) u16 {
+            return @backingInt(Err.ok);
+        }
+        fn r(_: ?[*]u8, _: usize, got: ?*usize) callconv(.c) u16 {
+            if (got) |g| g.* = 0;
+            return @backingInt(Err.ok);
+        }
+        fn wait(_: u32) callconv(.c) void {}
+    };
+    const uart: Uart = .{ .write = Stub.w, .read = Stub.r, .wait_ms = Stub.wait };
+    try testing.expectEqual(@backingInt(Err.invalid_arg), receive(&uart, 0, &creds));
+    try testing.expectEqual(@backingInt(Err.invalid_arg), receive(&uart, timeout_ms_max + 1, &creds));
+    try testing.expectEqual(@backingInt(Err.timeout), receive(&uart, 2, &creds));
 }

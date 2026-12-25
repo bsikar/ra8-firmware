@@ -78,3 +78,42 @@ fn writeOutput(stdout: *std.Io.Writer, result: Fingerprint) std.Io.Writer.Error!
     try stdout.print("bytes={d}\nfnv1a64={x:0>16}\n", .{ result.bytes, result.fnv1a64 });
     try stdout.flush();
 }
+
+test "fingerprint computes FNV-1a 64-bit vectors and maps error descriptions" {
+    const testing = std.testing;
+    const empty = fingerprint("");
+    try testing.expectEqual(@as(usize, 0), empty.bytes);
+    try testing.expectEqual(fnv_offset_basis, empty.fnv1a64);
+    const hello = fingerprint("hello");
+    try testing.expectEqual(@as(usize, 5), hello.bytes);
+    try testing.expectEqual(@as(u64, 0xa430_d846_80aa_bd0b), hello.fnv1a64);
+    try testing.expectEqualStrings("No such file or directory", errorDescription(error.FileNotFound));
+    try testing.expectEqualStrings("Is a directory", errorDescription(error.IsDir));
+    try testing.expectEqualStrings("out of memory", errorDescription(error.OutOfMemory));
+}
+
+test "firmware_fingerprint run handles usage error, read failure, and valid image" {
+    const testing = std.testing;
+    const FakeReader = struct {
+        payload: ?[]const u8 = null,
+        pub fn readFile(self: @This(), _: []const u8) anyerror![]const u8 {
+            return self.payload orelse error.FileNotFound;
+        }
+    };
+    var out_buf: [128]u8 = undefined;
+    var err_buf: [128]u8 = undefined;
+    var out_w = std.Io.Writer.fixed(&out_buf);
+    var err_w = std.Io.Writer.fixed(&err_buf);
+    try testing.expectEqual(@as(u8, 2), run(&.{}, FakeReader{}, &out_w, &err_w));
+    try testing.expect(std.mem.indexOf(u8, err_w.buffered(), "usage:") != null);
+
+    out_w = std.Io.Writer.fixed(&out_buf);
+    err_w = std.Io.Writer.fixed(&err_buf);
+    try testing.expectEqual(@as(u8, 2), run(&.{"missing.bin"}, FakeReader{}, &out_w, &err_w));
+    try testing.expect(std.mem.indexOf(u8, err_w.buffered(), "No such file or directory") != null);
+
+    out_w = std.Io.Writer.fixed(&out_buf);
+    err_w = std.Io.Writer.fixed(&err_buf);
+    try testing.expectEqual(@as(u8, 0), run(&.{"ok.bin"}, FakeReader{ .payload = "hello" }, &out_w, &err_w));
+    try testing.expectEqualStrings("bytes=5\nfnv1a64=a430d84680aabd0b\n", out_w.buffered());
+}

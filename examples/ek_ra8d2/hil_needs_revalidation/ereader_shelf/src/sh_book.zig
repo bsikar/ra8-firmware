@@ -254,7 +254,7 @@ fn shEpubThumb(idx: u16) bool {
     return err == sh.k_ra8_ok;
 }
 
-pub fn shBookDecodeThumb(idx: u16) bool {
+fn shBookDecodeThumb(idx: u16) bool {
     sh.g_sh.thumb_w[idx] = 0;
     sh.g_sh.thumb_h[idx] = 0;
     if (sh.g_sh.open_fmt == .epub) return shEpubThumb(idx);

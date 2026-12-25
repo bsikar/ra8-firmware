@@ -24,14 +24,14 @@ pub fn wlun_pattern_fill(lun: u32, lba: u32, out: [*]u8) callconv(.c) void {
     }
 }
 
-pub fn wlun_nibble_to_hex(nibble: u32) callconv(.c) u8 {
+fn wlun_nibble_to_hex(nibble: u32) callconv(.c) u8 {
     if (nibble < k_wlun_hex_digit_split) {
         return @intCast('0' + nibble);
     }
     return @intCast('A' + nibble - k_wlun_hex_digit_split);
 }
 
-pub fn wlun_str_len(text: [*:0]const u8) callconv(.c) u32 {
+fn wlun_str_len(text: [*:0]const u8) callconv(.c) u32 {
     var len: u32 = 0;
     while (len < k_wlun_print_cap) : (len += 1) {
         if (text[len] == 0) {
@@ -41,7 +41,7 @@ pub fn wlun_str_len(text: [*:0]const u8) callconv(.c) u32 {
     return len;
 }
 
-pub fn wlun_sci_write(data: [*]const u8, len: u32) callconv(.c) u16 {
+fn wlun_sci_write(data: [*]const u8, len: u32) callconv(.c) u16 {
     return board.console.write(data[0..len]);
 }
 

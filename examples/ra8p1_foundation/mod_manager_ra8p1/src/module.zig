@@ -38,7 +38,7 @@ pub fn init() Fail!void {
     backend.setOsOps(&rtosSleep, &rtosTicks);
 }
 
-pub fn poolFree() Fail!u32 {
+fn poolFree() Fail!u32 {
     var used: u32 = 0;
     for (mgr.modules) |m| {
         if (m.active) used += m.data_size + m.stack_size;

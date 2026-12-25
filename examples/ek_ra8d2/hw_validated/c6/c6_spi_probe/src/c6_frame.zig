@@ -36,7 +36,7 @@ fn internalLe16(buf: [*]const u8, off_lo: usize) u16 {
     return @as(u16, buf[off_lo]) | (@as(u16, buf[off_lo + 1]) << 8);
 }
 
-pub fn c6_probe_checksum(buf_opt: ?[*]const u8, count: u16) callconv(.c) u16 {
+fn c6_probe_checksum(buf_opt: ?[*]const u8, count: u16) callconv(.c) u16 {
     const buf = buf_opt orelse return 0;
     const capped = @min(count, k_c6_proto_buf_size);
     var sum: u16 = 0;

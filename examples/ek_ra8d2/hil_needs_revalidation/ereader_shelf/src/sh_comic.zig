@@ -230,7 +230,7 @@ pub fn shComicRender() void {
     }
 }
 
-pub fn shComicEdgeDir(x: i32) i32 {
+fn shComicEdgeDir(x: i32) i32 {
     const third: i32 = @divTrunc(@as(i32, @intCast(sh.k_sh_fb_w)), k_shc_thirds);
     var base: i32 = 0;
     if (x < third) {
@@ -268,7 +268,7 @@ pub fn shComicTap(x: i32, header: bool) bool {
     return d != 0 and shComicTurn(d);
 }
 
-pub fn shComicToggleRtl() void {
+fn shComicToggleRtl() void {
     sh.g_sh.comic_rtl = !sh.g_sh.comic_rtl;
 }
 

@@ -63,7 +63,7 @@ pub fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
     return sciWrite(&out, count);
 }
 
-pub fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
+fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
     var out: [k_sdmsc_hex_chars_u32]u8 = @splat(0);
     const width: u8 = @min(digits, k_sdmsc_hex_chars_u32);
     for (0..width) |i| {

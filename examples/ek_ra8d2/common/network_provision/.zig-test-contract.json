@@ -1,0 +1,11 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/net_provision_test.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "tests/net_provision_test.zig"
+  ],
+  "minimum_tests": 6
+}

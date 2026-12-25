@@ -51,7 +51,7 @@ pub fn textLeft(x: i32, y: i32, str: [*:0]const u8, color: u32) void {
     _ = abi.fw_gfx_text_out(x, y, str, &abi.fw_gfx_font_8x16, color, abi.k_er_paper);
 }
 
-pub fn textRight(right: i32, y: i32, str: [*:0]const u8, color: u32) void {
+fn textRight(right: i32, y: i32, str: [*:0]const u8, color: u32) void {
     var w: u32 = 0;
     var h: u32 = 0;
     if (abi.fw_gfx_text_size(str, &abi.fw_gfx_font_8x16, &w, &h) != abi.k_ra8_ok) return;
@@ -406,7 +406,7 @@ pub fn renderReading() void {
     _ = abi.fw_widget_render_dirty(&bands, 3);
 }
 
-pub fn pushLoc() void {
+fn pushLoc() void {
     if (state.s_loc_back_count < abi.k_er_page_back_cap) {
         state.s_loc_back[state.s_loc_back_count] = .{
             .chapter = state.s_chapter_idx,
@@ -416,7 +416,7 @@ pub fn pushLoc() void {
     }
 }
 
-pub fn spineCount() u32 {
+fn spineCount() u32 {
     return @intCast(state.k_er_spine.len);
 }
 
