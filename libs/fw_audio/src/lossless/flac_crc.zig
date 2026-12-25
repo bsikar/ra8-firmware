@@ -85,7 +85,7 @@ pub const StreamingMd5 = struct {
         for (0..sample_count) |s| {
             for (channels) |ch| {
                 const v: u32 = @bitCast(ch[s]);
-                if (pos + bytes_per_sample > scratch.len) {
+                if (bytes_per_sample > scratch.len - pos) {
                     self.hasher.update(scratch[0..pos]);
                     pos = 0;
                 }

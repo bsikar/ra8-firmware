@@ -375,18 +375,18 @@ pub const Inflater = struct {
             } else if (sym == 16) {
                 if (idx == 0) return error.CorruptData;
                 const repeat: usize = (try self.readBits(2)) + 3;
-                if (idx + repeat > total) return error.CorruptData;
+                if (repeat > total - idx) return error.CorruptData;
                 const prev = lens[idx - 1];
                 @memset(lens[idx .. idx + repeat], prev);
                 idx += repeat;
             } else if (sym == 17) {
                 const repeat: usize = (try self.readBits(3)) + 3;
-                if (idx + repeat > total) return error.CorruptData;
+                if (repeat > total - idx) return error.CorruptData;
                 @memset(lens[idx .. idx + repeat], 0);
                 idx += repeat;
             } else if (sym == 18) {
                 const repeat: usize = (try self.readBits(7)) + 11;
-                if (idx + repeat > total) return error.CorruptData;
+                if (repeat > total - idx) return error.CorruptData;
                 @memset(lens[idx .. idx + repeat], 0);
                 idx += repeat;
             } else {

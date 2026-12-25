@@ -100,10 +100,11 @@ const BufferSinkCtx = struct {
 };
 
 fn bufferSinkOnRow(ctx_raw: ?*anyopaque, y: u32, row_bytes: []const u8) DecodeError!void {
-    const ctx: *BufferSinkCtx = @ptrCast(@alignCast(ctx_raw.?));
+    const raw = ctx_raw orelse return error.CorruptData;
+    const ctx: *BufferSinkCtx = @ptrCast(@alignCast(raw));
     if (y >= ctx.height or row_bytes.len != ctx.row_bytes) return error.CorruptData;
-    const start = @as(usize, y) * ctx.stride;
-    if (start + row_bytes.len > ctx.dst.len) return error.DestinationTooSmall;
+    const start = std.math.mul(usize, @as(usize, y), ctx.stride) catch return error.DestinationTooSmall;
+    if (start > ctx.dst.len or row_bytes.len > ctx.dst.len - start) return error.DestinationTooSmall;
     @memcpy(ctx.dst[start .. start + row_bytes.len], row_bytes);
 }
 

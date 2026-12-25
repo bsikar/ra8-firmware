@@ -92,19 +92,23 @@ pub fn Atlas(comptime KC: type) type {
             cell_bytes: u32,
             user: ?*anyopaque,
         ) callconv(.c) u16 {
-            const self: *const Self = @ptrCast(@alignCast(ctx.?));
+            const raw_ctx = ctx orelse return Err.null_ptr.code();
+            const raw_key = key orelse return Err.null_ptr.code();
+            const raw_user = user orelse return Err.null_ptr.code();
+            const self: *const Self = @ptrCast(@alignCast(raw_ctx));
+            const render_fn = self.render orelse return Err.null_ptr.code();
             var w: u16 = 0;
             var h: u16 = 0;
-            const code = self.render.?(
+            const code = render_fn(
                 self.render_ctx,
-                @ptrCast(@alignCast(key.?)),
+                @ptrCast(@alignCast(raw_key)),
                 cell,
                 cell_bytes,
                 &w,
                 &h,
             );
             if (code != Err.ok.code()) return code;
-            const dims: *Dims = @ptrCast(@alignCast(user.?));
+            const dims: *Dims = @ptrCast(@alignCast(raw_user));
             dims.* = .{ .w = w, .h = h };
             return Err.ok.code();
         }

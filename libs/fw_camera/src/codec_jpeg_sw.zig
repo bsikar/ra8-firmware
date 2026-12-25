@@ -69,9 +69,10 @@ fn encode(
         }
     }
     const state: *const State = @ptrCast(@alignCast(raw));
-    const workspace = state.cfg.rgb_workspace.?;
+    const workspace = state.cfg.rgb_workspace orelse return err.null_ptr;
+    const src_data = source_frame.data orelse return err.null_ptr;
     core.prepareRgb(
-        source_frame.data.?,
+        src_data,
         source_frame.format,
         source_frame.stride_bytes,
         source_frame.width,

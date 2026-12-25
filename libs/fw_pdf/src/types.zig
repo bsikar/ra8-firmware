@@ -356,7 +356,7 @@ pub fn FixedBuf(comptime capacity: usize) type {
         }
 
         pub fn appendSlice(self: *Self, bytes: []const u8) PdfError!void {
-            if (self.len + bytes.len > capacity) return PdfError.BufferTooSmall;
+            if (bytes.len > capacity - self.len) return PdfError.BufferTooSmall;
             @memcpy(self.data[self.len .. self.len + bytes.len], bytes);
             self.len += bytes.len;
         }

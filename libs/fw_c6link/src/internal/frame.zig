@@ -187,7 +187,7 @@ pub fn isPrivInitPayload(payload: []const u8) bool {
 
     var at: usize = PrivInit.hdr;
     while (at < end) {
-        if (at + PrivInit.tlv_hdr > end) return false;
+        if (end - at < PrivInit.tlv_hdr) return false;
         const tlv_len: usize = payload[at + 1];
         if (at + PrivInit.tlv_hdr + tlv_len > end) return false;
         at += PrivInit.tlv_hdr + tlv_len;

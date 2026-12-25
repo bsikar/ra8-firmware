@@ -330,16 +330,17 @@ pub export fn fw_app_nav_go(nav: ?*Nav, id: u16) callconv(.c) u16 {
 
     const current = activeSlot(registry);
     const plan = implementation.pushPlan(if (current) |app| app.id else null, id);
+    var push_stack: ?[*]u16 = null;
     if (plan.push) {
-        if (navigation.stack == null) return rejectNull("nav->stack must not be nullptr");
+        push_stack = navigation.stack orelse return rejectNull("nav->stack must not be nullptr");
         if (implementation.stackFull(navigation.depth, navigation.cap)) return code(.no_mem);
     }
 
     const launch_err = fw_app_launch(registry, id);
     if (launch_err != code(.ok)) return launch_err;
 
-    if (plan.push) {
-        navigation.stack.?[navigation.depth] = plan.prev_id;
+    if (push_stack) |stack_ptr| {
+        stack_ptr[navigation.depth] = plan.prev_id;
         navigation.depth +%= 1;
     }
     return code(.ok);
@@ -659,7 +660,8 @@ const CBackend = struct {
         signature: *const [appimg.Width.signature]u8,
         public_key: *const [appimg_verify.pubkey_bytes]u8,
     ) appimg_verify.Verdict {
-        const self: *const CBackend = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return .malformed;
+        const self: *const CBackend = @ptrCast(@alignCast(raw));
         const wire = AppImgMsg{
             .head = msg.head.ptr,
             .tail = msg.tail.ptr,

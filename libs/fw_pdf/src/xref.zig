@@ -260,7 +260,7 @@ pub const Document = struct {
             const count = pair[1];
             var i: u32 = 0;
             while (i < count) : (i += 1) {
-                if (pos + row_size > decoded.len) return PdfError.InvalidXref;
+                if (row_size > decoded.len - pos) return PdfError.InvalidXref;
                 const f1: u64 = if (w[0] == 0) 1 else readBeUint(decoded[pos .. pos + w[0]]);
                 const f2: u64 = if (w[1] == 0) 0 else readBeUint(decoded[pos + w[0] .. pos + w[0] + w[1]]);
                 const f3: u64 = if (w[2] == 0) 0 else readBeUint(decoded[pos + w[0] + w[1] .. pos + row_size]);

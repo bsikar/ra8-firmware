@@ -447,7 +447,7 @@ pub const CompletedPacketsIter = struct {
     offset: usize = 0,
 
     pub fn next(self: *CompletedPacketsIter) ?CompletedPacketsEntry {
-        if (self.remaining == 0 or self.offset + 4 > self.raw.len) return null;
+        if (self.remaining == 0 or self.raw.len - self.offset < 4) return null;
         const h = types.readU16Le(self.raw[self.offset .. self.offset + 2]);
         const c = types.readU16Le(self.raw[self.offset + 2 .. self.offset + 4]);
         self.offset += 4;
@@ -472,15 +472,15 @@ pub const AdvReportIter = struct {
 
     pub fn next(self: *AdvReportIter) BleError!?AdvReport {
         if (self.remaining == 0) return null;
-        if (self.offset + 9 > self.raw.len) return error.Truncated;
+        if (self.raw.len - self.offset < 9) return error.Truncated;
         const evt_type = self.raw[self.offset];
         const addr_type = try AddrType.fromByte(self.raw[self.offset + 1]);
         var addr = BdAddr{};
         @memcpy(&addr.bytes, self.raw[self.offset + 2 .. self.offset + 8]);
         const data_len: usize = self.raw[self.offset + 8];
         if (data_len > types.max_adv_data) return error.InvalidLength;
+        if (data_len + 1 > self.raw.len - (self.offset + 9)) return error.Truncated;
         const rssi_idx = self.offset + 9 + data_len;
-        if (rssi_idx >= self.raw.len) return error.Truncated;
         const data = self.raw[self.offset + 9 .. rssi_idx];
         const rssi: i8 = @bitCast(self.raw[rssi_idx]);
         self.offset = rssi_idx + 1;

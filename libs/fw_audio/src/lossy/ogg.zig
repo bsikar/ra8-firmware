@@ -229,8 +229,8 @@ pub const OggDemuxer = struct {
             while (self.seg_idx < page.segment_table.len) {
                 const seg_len: usize = page.segment_table[self.seg_idx];
                 self.seg_idx += 1;
-                if (self.payload_pos + seg_len > page.payload.len) return error.EndOfStream;
-                if (out_len + seg_len > out_buf.len) return error.PacketTooLarge;
+                if (seg_len > page.payload.len - self.payload_pos) return error.EndOfStream;
+                if (seg_len > out_buf.len - out_len) return error.PacketTooLarge;
                 @memcpy(out_buf[out_len .. out_len + seg_len], page.payload[self.payload_pos .. self.payload_pos + seg_len]);
                 out_len += seg_len;
                 self.payload_pos += seg_len;

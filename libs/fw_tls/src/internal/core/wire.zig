@@ -23,19 +23,19 @@ pub const Writer = struct {
     }
 
     pub fn putU8(self: *Writer, v: u8) WireError!void {
-        if (self.pos + 1 > self.buf.len) return WireError.BufferTooSmall;
+        if (self.buf.len - self.pos < 1) return WireError.BufferTooSmall;
         self.buf[self.pos] = v;
         self.pos += 1;
     }
 
     pub fn putU16(self: *Writer, v: u16) WireError!void {
-        if (self.pos + 2 > self.buf.len) return WireError.BufferTooSmall;
+        if (self.buf.len - self.pos < 2) return WireError.BufferTooSmall;
         std.mem.writeInt(u16, self.buf[self.pos..][0..2], v, .big);
         self.pos += 2;
     }
 
     pub fn putU24(self: *Writer, v: u24) WireError!void {
-        if (self.pos + 3 > self.buf.len) return WireError.BufferTooSmall;
+        if (self.buf.len - self.pos < 3) return WireError.BufferTooSmall;
         self.buf[self.pos] = @intCast((v >> 16) & 0xFF);
         self.buf[self.pos + 1] = @intCast((v >> 8) & 0xFF);
         self.buf[self.pos + 2] = @intCast(v & 0xFF);

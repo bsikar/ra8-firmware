@@ -286,10 +286,10 @@ pub fn parse(buf: []const u8) types.Error!Packet {
     while (proto == next_hop_by_hop or proto == next_routing or proto == next_dest_opts or proto == next_fragment) {
         if (proto == next_fragment) return error.FragmentedPacket;
         ext_hops += 1;
-        if (ext_hops > 8 or pos + 2 > end) return error.MalformedPacket;
+        if (ext_hops > 8 or end - pos < 2) return error.MalformedPacket;
         const next_hdr = buf[pos];
         const ext_len: usize = (@as(usize, buf[pos + 1]) + 1) * 8;
-        if (pos + ext_len > end) return error.MalformedPacket;
+        if (ext_len > end - pos) return error.MalformedPacket;
         pos += ext_len;
         proto = next_hdr;
     }
@@ -303,8 +303,8 @@ pub fn parse(buf: []const u8) types.Error!Packet {
 
 /// Encode an RFC 8200 40-byte IPv6 header and payload into `out`.
 pub fn encode(out: []u8, hdr: Header, payload: []const u8) types.Error!usize {
+    if (payload.len > 65535 or payload.len > types.ethernet_mtu - header_len) return error.MessageTooLarge;
     const total = header_len + payload.len;
-    if (total > types.ethernet_mtu or payload.len > 65535) return error.MessageTooLarge;
     if (out.len < total) return error.BufferTooSmall;
 
     out[0] = (6 << 4) | (hdr.traffic_class >> 4);

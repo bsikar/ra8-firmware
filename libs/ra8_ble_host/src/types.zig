@@ -329,7 +329,7 @@ pub fn StaticBuf(comptime capacity: usize) type {
         }
 
         pub fn append(self: *Self, src: []const u8) BleError!void {
-            if (self.len + src.len > capacity) return error.BufferTooSmall;
+            if (src.len > capacity - self.len) return error.BufferTooSmall;
             @memcpy(self.data[self.len .. self.len + src.len], src);
             self.len += src.len;
         }

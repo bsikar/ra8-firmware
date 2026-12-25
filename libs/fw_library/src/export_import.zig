@@ -48,7 +48,7 @@ const FixedWriter = struct {
     }
 
     fn writeAll(self: *FixedWriter, s: []const u8) ExportImportError!void {
-        if (self.pos + s.len > self.buf.len) return error.BufferTooSmall;
+        if (s.len > self.buf.len - self.pos) return error.BufferTooSmall;
         @memcpy(self.buf[self.pos .. self.pos + s.len], s);
         self.pos += s.len;
     }

@@ -104,9 +104,9 @@ pub fn parse(opt_buf: []const u8) types.Error!Options {
             pos += 1;
             continue;
         }
-        if (pos + 1 >= opt_buf.len) return error.MalformedPacket;
+        if (opt_buf.len - pos < 2) return error.MalformedPacket;
         const opt_len: usize = opt_buf[pos + 1];
-        if (opt_len < 2 or pos + opt_len > opt_buf.len) return error.MalformedPacket;
+        if (opt_len < 2 or opt_len > opt_buf.len - pos) return error.MalformedPacket;
 
         switch (kind) {
             opt_mss => {

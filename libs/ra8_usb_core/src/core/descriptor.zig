@@ -366,7 +366,7 @@ pub const DescWriter = struct {
     }
 
     fn allocBytes(self: *DescWriter, n: usize) UsbError![]u8 {
-        if (self.pos + n > self.buf.len) return error.BufferTooSmall;
+        if (n > self.buf.len - self.pos) return error.BufferTooSmall;
         const slice = self.buf[self.pos .. self.pos + n];
         self.pos += n;
         return slice;
@@ -595,7 +595,7 @@ pub const DescIter = struct {
         if (self.offset >= self.data.len) return null;
         if (self.data.len - self.offset < 2) return error.InvalidDescriptor;
         const len = self.data[self.offset];
-        if (len < 2 or self.offset + len > self.data.len) return error.InvalidDescriptor;
+        if (len < 2 or len > self.data.len - self.offset) return error.InvalidDescriptor;
         const slice = self.data[self.offset .. self.offset + len];
         self.offset += len;
         return .{

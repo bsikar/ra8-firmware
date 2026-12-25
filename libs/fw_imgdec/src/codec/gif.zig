@@ -75,7 +75,7 @@ fn skipSubBlocks(data: []const u8, start: usize) DecodeError!usize {
         const sz = data[pos];
         pos += 1;
         if (sz == 0) return pos;
-        if (pos + sz > data.len) return error.TruncatedData;
+        if (sz > data.len - pos) return error.TruncatedData;
         pos += sz;
     }
 }
@@ -111,7 +111,7 @@ fn parseFirstFrame(data: []const u8) DecodeError!FrameProbe {
             }
             pos = try skipSubBlocks(data, pos);
         } else if (intro == 0x2C) {
-            if (pos + 9 > data.len) return error.TruncatedData;
+            if (data.len - pos < 9) return error.TruncatedData;
             const left = try readU16Le(data, pos);
             const top = try readU16Le(data, pos + 2);
             const iw = try readU16Le(data, pos + 4);
@@ -126,7 +126,7 @@ fn parseFirstFrame(data: []const u8) DecodeError!FrameProbe {
             const interlaced = (p & 0x40) != 0;
             const lct_count: usize = if (has_lct) (@as(usize, 1) << @intCast((p & 7) + 1)) else 0;
             const lct_bytes = lct_count * 3;
-            if (pos + lct_bytes >= data.len) return error.TruncatedData;
+            if (lct_bytes >= data.len - pos) return error.TruncatedData;
             const ct_off = if (has_lct) pos else hdr.gct_off;
             const ct_count = if (has_lct) lct_count else hdr.gct_count;
             if (ct_count == 0) return error.CorruptData;

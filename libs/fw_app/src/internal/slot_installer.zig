@@ -519,7 +519,7 @@ pub fn HttpUploadSession(comptime max_image_bytes: usize) type {
                         const target = self.content_length orelse return InstallError.FramingError;
                         const need = target - self.body_len;
                         const take = @min(need, data.len - pos);
-                        if (self.body_len + take > max_image_bytes) return InstallError.PayloadTooLarge;
+                        if (take > max_image_bytes - self.body_len) return InstallError.PayloadTooLarge;
                         @memcpy(self.body_buf[self.body_len..][0..take], data[pos..][0..take]);
                         self.body_len += take;
                         pos += take;

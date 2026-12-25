@@ -114,7 +114,7 @@ pub const DerReader = struct {
         } else {
             const num_bytes: usize = first_len & 0x7F;
             if (num_bytes == 0 or num_bytes > 4) return DerError.InvalidLength;
-            if (self.pos + num_bytes > self.data.len) return DerError.UnexpectedEof;
+            if (num_bytes > self.data.len - self.pos) return DerError.UnexpectedEof;
             // Canonical DER: no leading zero byte in multi-byte length.
             if (self.data[self.pos] == 0) return DerError.NonCanonicalDer;
             for (0..num_bytes) |_| {

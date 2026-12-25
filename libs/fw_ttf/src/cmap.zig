@@ -167,7 +167,7 @@ fn lookupFormat4(sub: []const u8, codepoint: u21) u16 {
     const start_code_off: usize = end_code_off + seg_count_x2 + 2;
     const id_delta_off: usize = start_code_off + seg_count_x2;
     const id_range_off: usize = id_delta_off + seg_count_x2;
-    if (id_range_off + seg_count_x2 > sub.len) return 0;
+    if (id_range_off > sub.len or seg_count_x2 > sub.len - id_range_off) return 0;
 
     var lo: usize = 0;
     var hi: usize = seg_count;

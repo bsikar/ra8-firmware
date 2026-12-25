@@ -361,7 +361,7 @@ pub const PrivInit = struct {
 
         var at: usize = hdr_bytes;
         while (at < end) {
-            if (at + tlv_hdr_bytes > end) return false;
+            if (end - at < tlv_hdr_bytes) return false;
             const tlv_len: usize = payload[at + 1];
             if (at + tlv_hdr_bytes + tlv_len > end) return false;
             at += tlv_hdr_bytes + tlv_len;
@@ -485,7 +485,7 @@ pub const Reassembler = struct {
             }
         }
 
-        if (self.len + chunk.len > self.buf.len) {
+        if (chunk.len > self.buf.len - self.len) {
             self.reset();
             return .overflow_or_mismatch;
         }

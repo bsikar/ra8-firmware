@@ -105,15 +105,15 @@ pub fn decodeRunLength(src: []const u8, out: []u8) PdfError![]u8 {
         if (len == 128) break;
         if (len < 128) {
             const count: usize = @as(usize, len) + 1;
-            if (i + count > src.len) return PdfError.CorruptStream;
-            if (w + count > out.len) return PdfError.BufferTooSmall;
+            if (count > src.len - i) return PdfError.CorruptStream;
+            if (count > out.len - w) return PdfError.BufferTooSmall;
             @memcpy(out[w .. w + count], src[i .. i + count]);
             i += count;
             w += count;
         } else {
             const count: usize = 257 - @as(usize, len);
             if (i >= src.len) return PdfError.CorruptStream;
-            if (w + count > out.len) return PdfError.BufferTooSmall;
+            if (count > out.len - w) return PdfError.BufferTooSmall;
             @memset(out[w .. w + count], src[i]);
             i += 1;
             w += count;

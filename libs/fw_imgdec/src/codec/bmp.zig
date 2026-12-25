@@ -487,12 +487,12 @@ fn decodeRleRows(
                 },
                 2 => {
                     // Delta move: dx right, dy up
-                    if (pos + 2 > data.len) return error.TruncatedData;
+                    if (data.len - pos < 2) return error.TruncatedData;
                     const dx: u32 = data[pos];
                     const dy: u32 = data[pos + 1];
                     pos += 2;
-                    if (file_y + dy >= hdr.height) return error.CorruptData;
-                    if (x + dx > hdr.width) return error.CorruptData;
+                    if (file_y >= hdr.height or dy >= hdr.height - file_y) return error.CorruptData;
+                    if (x > hdr.width or dx > hdr.width - x) return error.CorruptData;
                     var step: u32 = 0;
                     while (step < dy) : (step += 1) {
                         try emitPaletteRow(idx_row, palette, opts.pixel_format, row_out, hdr.height - 1 - file_y, sink);
@@ -508,7 +508,7 @@ fn decodeRleRows(
                     if (is_rle4) {
                         const byte_len = (lit_count + 1) / 2;
                         const padded = (byte_len + 1) & ~@as(usize, 1);
-                        if (pos + padded > data.len) return error.TruncatedData;
+                        if (padded > data.len - pos) return error.TruncatedData;
                         var i: usize = 0;
                         while (i < lit_count) : (i += 1) {
                             if (x >= hdr.width) return error.CorruptData;
@@ -519,8 +519,8 @@ fn decodeRleRows(
                         pos += padded;
                     } else {
                         const padded = (lit_count + 1) & ~@as(usize, 1);
-                        if (pos + padded > data.len) return error.TruncatedData;
-                        if (x + lit_count > hdr.width) return error.CorruptData;
+                        if (padded > data.len - pos) return error.TruncatedData;
+                        if (x > hdr.width or lit_count > hdr.width - x) return error.CorruptData;
                         @memcpy(idx_row[x .. x + lit_count], data[pos .. pos + lit_count]);
                         x += @intCast(lit_count);
                         pos += padded;

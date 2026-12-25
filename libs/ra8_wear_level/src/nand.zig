@@ -15,6 +15,7 @@
 //! (cold-block relocation when erase spread exceeds threshold)
 //! - Zero dynamic heap allocation (bounded caller-supplied slices)
 
+const std = @import("std");
 const types = @import("types.zig");
 const bbt_mod = @import("bbt.zig");
 const wear = @import("wear.zig");
@@ -139,7 +140,7 @@ pub const NandStore = struct {
         if (cfg.spare_size < oob_min_bytes) return Error.InvalidGeometry;
         if (cfg.bbt_blocks == 0 or cfg.bbt_blocks > 2) return Error.InvalidConfig;
         if (cfg.spare_blocks == 0) return Error.InvalidConfig;
-        if (cfg.bbt_blocks + cfg.spare_blocks >= cfg.total_blocks) return Error.InvalidConfig;
+        if (cfg.bbt_blocks >= cfg.total_blocks or cfg.spare_blocks >= cfg.total_blocks - cfg.bbt_blocks) return Error.InvalidConfig;
 
         const oob_hdr: usize = if (cfg.spare_size >= oob_ext_bytes) oob_ext_bytes else oob_min_bytes;
         if (cfg.ecc) |ecc| {
@@ -460,8 +461,8 @@ pub const NandStore = struct {
     /// atomic physical block COW commit (eliminating per-page write amplification).
     pub fn writeSectors(self: *NandStore, start_lba: u64, count: u32, src: []const u8) Error!void {
         if (!self.open_flag) return Error.NotOpen;
-        if (start_lba + count > self.usable_sectors) return Error.OutOfRange;
-        const total_bytes: usize = @as(usize, count) * @as(usize, self.cfg.page_size);
+        if (start_lba > self.usable_sectors or count > self.usable_sectors - start_lba) return Error.OutOfRange;
+        const total_bytes = std.math.mul(usize, @as(usize, count), @as(usize, self.cfg.page_size)) catch return Error.BufferTooSmall;
         if (src.len < total_bytes) return Error.BufferTooSmall;
 
         var done: u32 = 0;

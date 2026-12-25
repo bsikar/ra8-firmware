@@ -53,8 +53,9 @@ pub const AdBuilder = struct {
     }
 
     pub fn addField(self: *AdBuilder, ad_type: u8, data: []const u8) BleError!void {
+        if (data.len > types.max_adv_data - 2) return error.BufferTooSmall;
         const needed = 2 + data.len;
-        if (self.len + needed > types.max_adv_data) return error.BufferTooSmall;
+        if (needed > types.max_adv_data - self.len) return error.BufferTooSmall;
         self.buf[self.len] = @intCast(1 + data.len);
         self.buf[self.len + 1] = ad_type;
         if (data.len > 0) @memcpy(self.buf[self.len + 2 .. self.len + needed], data);
@@ -109,7 +110,7 @@ pub const AdIter = struct {
             self.offset = self.raw.len;
             return null;
         }
-        if (self.offset + 1 + field_len > self.raw.len) return error.Truncated;
+        if (field_len > self.raw.len - self.offset - 1) return error.Truncated;
         const ad_type = self.raw[self.offset + 1];
         const data = self.raw[self.offset + 2 .. self.offset + 1 + field_len];
         self.offset += 1 + field_len;

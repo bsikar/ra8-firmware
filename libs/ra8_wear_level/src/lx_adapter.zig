@@ -8,6 +8,7 @@
 //! - Unmapped sectors (`Error.SectorNotFound`) read back as erased `0xFF`
 //! - Coalesced multi-sector writes on `NandStore` via `writeSectors`
 
+const std = @import("std");
 const types = @import("types.zig");
 const nor = @import("nor.zig");
 const nand = @import("nand.zig");
@@ -74,9 +75,10 @@ pub const BlockBackend = struct {
 fn norReadBlocks(ctx: *anyopaque, lba: u64, count: u32, dst: []u8) Error!void {
     const store: *NorStore = @ptrCast(@alignCast(ctx));
     if (!store.open_flag) return Error.NotOpen;
-    if (lba + count > store.usable_sectors) return Error.OutOfRange;
+    if (lba > store.usable_sectors or count > store.usable_sectors - lba) return Error.OutOfRange;
     const sec_sz: usize = store.cfg.sector_size;
-    if (dst.len < @as(usize, count) * sec_sz) return Error.BufferTooSmall;
+    const total_bytes = std.math.mul(usize, @as(usize, count), sec_sz) catch return Error.BufferTooSmall;
+    if (dst.len < total_bytes) return Error.BufferTooSmall;
 
     var i: u32 = 0;
     while (i < count) : (i += 1) {
@@ -95,9 +97,10 @@ fn norReadBlocks(ctx: *anyopaque, lba: u64, count: u32, dst: []u8) Error!void {
 fn norWriteBlocks(ctx: *anyopaque, lba: u64, count: u32, src: []const u8) Error!void {
     const store: *NorStore = @ptrCast(@alignCast(ctx));
     if (!store.open_flag) return Error.NotOpen;
-    if (lba + count > store.usable_sectors) return Error.OutOfRange;
+    if (lba > store.usable_sectors or count > store.usable_sectors - lba) return Error.OutOfRange;
     const sec_sz: usize = store.cfg.sector_size;
-    if (src.len < @as(usize, count) * sec_sz) return Error.BufferTooSmall;
+    const total_bytes = std.math.mul(usize, @as(usize, count), sec_sz) catch return Error.BufferTooSmall;
+    if (src.len < total_bytes) return Error.BufferTooSmall;
 
     var i: u32 = 0;
     while (i < count) : (i += 1) {
@@ -109,7 +112,7 @@ fn norWriteBlocks(ctx: *anyopaque, lba: u64, count: u32, src: []const u8) Error!
 fn norReleaseBlocks(ctx: *anyopaque, lba: u64, count: u32) Error!void {
     const store: *NorStore = @ptrCast(@alignCast(ctx));
     if (!store.open_flag) return Error.NotOpen;
-    if (lba + count > store.usable_sectors) return Error.OutOfRange;
+    if (lba > store.usable_sectors or count > store.usable_sectors - lba) return Error.OutOfRange;
 
     var i: u32 = 0;
     while (i < count) : (i += 1) {
@@ -129,9 +132,10 @@ fn norGetCapacity(ctx: *anyopaque) Error!Capacity {
 fn nandReadBlocks(ctx: *anyopaque, lba: u64, count: u32, dst: []u8) Error!void {
     const store: *NandStore = @ptrCast(@alignCast(ctx));
     if (!store.open_flag) return Error.NotOpen;
-    if (lba + count > store.usable_sectors) return Error.OutOfRange;
+    if (lba > store.usable_sectors or count > store.usable_sectors - lba) return Error.OutOfRange;
     const sec_sz: usize = store.cfg.page_size;
-    if (dst.len < @as(usize, count) * sec_sz) return Error.BufferTooSmall;
+    const total_bytes = std.math.mul(usize, @as(usize, count), sec_sz) catch return Error.BufferTooSmall;
+    if (dst.len < total_bytes) return Error.BufferTooSmall;
 
     var i: u32 = 0;
     while (i < count) : (i += 1) {
@@ -155,7 +159,7 @@ fn nandWriteBlocks(ctx: *anyopaque, lba: u64, count: u32, src: []const u8) Error
 fn nandReleaseBlocks(ctx: *anyopaque, lba: u64, count: u32) Error!void {
     const store: *NandStore = @ptrCast(@alignCast(ctx));
     if (!store.open_flag) return Error.NotOpen;
-    if (lba + count > store.usable_sectors) return Error.OutOfRange;
+    if (lba > store.usable_sectors or count > store.usable_sectors - lba) return Error.OutOfRange;
 
     var i: u32 = 0;
     while (i < count) : (i += 1) {

@@ -613,7 +613,7 @@ const JsonWriter = struct {
     pos: usize = 0,
 
     fn raw(self: *JsonWriter, s: []const u8) KosyncError!void {
-        if (self.pos + s.len > self.buf.len) return error.BufferTooSmall;
+        if (s.len > self.buf.len - self.pos) return error.BufferTooSmall;
         @memcpy(self.buf[self.pos .. self.pos + s.len], s);
         self.pos += s.len;
     }

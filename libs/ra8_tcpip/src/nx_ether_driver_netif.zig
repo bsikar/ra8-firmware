@@ -144,21 +144,24 @@ fn handleUninit(req: *nt.NxIpDriver) void {
 }
 
 fn handleSend(req: *nt.NxIpDriver) void {
-    const pkt = req.nx_ip_driver_packet;
-    if (pkt == null or s_open == 0 or s_link_up == 0) {
-        if (pkt) |p| common.packetTransmitRelease(p);
+    const pkt = req.nx_ip_driver_packet orelse {
+        req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
+        return;
+    };
+    if (s_open == 0 or s_link_up == 0) {
+        common.packetTransmitRelease(pkt);
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
     common.writeEthHeader(&s_tx_staging, req, &s_local_mac);
-    const body_len = common.packetToBuffer(pkt.?, s_tx_staging[common.hdr_bytes..]) orelse {
-        common.packetTransmitRelease(pkt.?);
+    const body_len = common.packetToBuffer(pkt, s_tx_staging[common.hdr_bytes..]) orelse {
+        common.packetTransmitRelease(pkt);
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
     const len = common.padRunt(&s_tx_staging, body_len + common.hdr_bytes);
     const err = ra8_io.abi.ra8_io_netif_send(s_netif, &s_tx_staging, @truncate(len));
-    common.packetTransmitRelease(pkt.?);
+    common.packetTransmitRelease(pkt);
     req.nx_ip_driver_status = if (err == fw_core.err.k_ra8_ok) nt.NX_SUCCESS else nt.NX_NOT_SUCCESSFUL;
 }
 
@@ -182,8 +185,12 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_SUCCESS;
         return;
     }
-    if (s_ops.?.link_up) |link_up_fn| {
-        ret.* = if (link_up_fn()) nt.NX_TRUE else nt.NX_FALSE;
+    if (s_ops) |ops| {
+        if (ops.link_up) |link_up_fn| {
+            ret.* = if (link_up_fn()) nt.NX_TRUE else nt.NX_FALSE;
+        } else {
+            ret.* = if (s_link_up != 0) nt.NX_TRUE else nt.NX_FALSE;
+        }
     } else {
         ret.* = if (s_link_up != 0) nt.NX_TRUE else nt.NX_FALSE;
     }

@@ -547,14 +547,15 @@ fn clampI32(v: f32) i32 {
 fn sampleImageGray(pixels: []const u8, row_bytes: usize, x: u32, y: u32, bpc: u32, comps: u8) u8 {
     const row_off = std.math.mul(usize, @as(usize, y), row_bytes) catch return 255;
     if (bpc == 1 and comps == 1) {
-        const byte_idx = row_off + (x >> 3);
+        const byte_idx = std.math.add(usize, row_off, @as(usize, x >> 3)) catch return 255;
         if (byte_idx >= pixels.len) return 255;
         const bit = (pixels[byte_idx] >> @intCast(7 - (x & 7))) & 1;
         return if (bit != 0) 255 else 0;
     }
     if (bpc == 8) {
-        const base = row_off + @as(usize, x) * comps;
-        if (base + comps > pixels.len) return 255;
+        const x_off = std.math.mul(usize, @as(usize, x), comps) catch return 255;
+        const base = std.math.add(usize, row_off, x_off) catch return 255;
+        if (base > pixels.len or comps > pixels.len - base) return 255;
         if (comps == 1) return pixels[base];
         if (comps == 3) {
             return (types.Color{ .r = pixels[base], .g = pixels[base + 1], .b = pixels[base + 2] }).toGray();

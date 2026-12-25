@@ -57,7 +57,8 @@ pub fn FixedBufferOutput(comptime capacity: usize) type {
         truncated: bool = false,
 
         pub fn writeFn(ctx: ?*anyopaque, data: []const u8) usize {
-            const self: *Self = @ptrCast(@alignCast(ctx.?));
+            const raw = ctx orelse return 0;
+            const self: *Self = @ptrCast(@alignCast(raw));
             const avail = capacity - self.len;
             const n: usize = @min(avail, data.len);
             if (n > 0) {
@@ -277,10 +278,13 @@ pub fn ringLogDmesgCallback(comptime RingLogType: type) *const fn (?*anyopaque, 
             const total = logger.stats().count;
             if (offset >= total) return 0;
             const n: usize = @min(total - offset, out.len);
+            var written: usize = 0;
             for (0..n) |i| {
-                out[i] = DmesgEntry.fromRingEntry(logger.getChronological(offset + i).?);
+                const entry = logger.getChronological(offset + i) orelse break;
+                out[written] = DmesgEntry.fromRingEntry(entry);
+                written += 1;
             }
-            return n;
+            return written;
         }
     }.call;
 }
@@ -291,6 +295,7 @@ test "FixedBufferOutput captures formatted output without heap" {
     out.print("hello {s} {d}", .{ "ra8", 42 });
     try std.testing.expectEqualStrings("hello ra8 42", cap.slice());
     try std.testing.expect(!cap.truncated);
+    try std.testing.expectEqual(@as(usize, 0), FixedBufferOutput(64).writeFn(null, "ignored"));
 }
 
 test "ringLogDmesgCallback adapts fw_log RingLog entries" {

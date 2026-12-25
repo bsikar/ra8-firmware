@@ -82,7 +82,7 @@ fn utf8Next(in: [*:0]const u8, pos: *u32) ?u32 {
 /// Appends `cp` as one unit or a surrogate pair.
 fn utf16Put(cp: u32, out: [*]u16, cap: u32, n: *u32) u16 {
     const need: u32 = if (cp >= plane1) 2 else 1;
-    if (n.* + need > cap) return err_no_mem;
+    if (n.* > cap or need > cap - n.*) return err_no_mem;
     if (need == 1) {
         out[n.*] = @intCast(cp);
     } else {
@@ -139,7 +139,7 @@ fn utf8Len(cp: u32) u32 {
 /// Appends `cp` in UTF-8, keeping room for the terminating NUL.
 fn utf8Put(cp: u32, out: [*]u8, cap: u32, n: *u32) u16 {
     const len = utf8Len(cp);
-    if (n.* + len + 1 > cap) return err_no_mem;
+    if (n.* >= cap or len > (cap - 1) - n.*) return err_no_mem;
     const tags = [_]u32{ 0, 0, 0xC0, 0xE0, 0xF0 };
     var rest = cp;
     var k: u32 = len - 1;

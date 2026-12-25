@@ -126,7 +126,7 @@ fn parseDqt(state: *JpegState, seg: []const u8) DecodeError!void {
         const tq = hdr & 0x0F;
         if (tq >= 4 or pq > 1) return error.CorruptData;
         const need: usize = if (pq == 0) 64 else 128;
-        if (i + need > seg.len) return error.CorruptData;
+        if (need > seg.len - i) return error.CorruptData;
         for (0..64) |k| {
             const val: u16 = if (pq == 0) seg[i + k] else readU16BE(seg, i + k * 2);
             if (val == 0) return error.CorruptData;

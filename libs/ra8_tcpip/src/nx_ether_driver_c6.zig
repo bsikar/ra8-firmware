@@ -72,7 +72,14 @@ pub export fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u1
         s_nx_c6_diag.rx_drop += 1;
         return;
     }
-    const ip = s_rx_ip.?;
+    const ip = s_rx_ip orelse {
+        s_nx_c6_diag.rx_drop += 1;
+        return;
+    };
+    const frame_ptr = frame orelse {
+        s_nx_c6_diag.rx_drop += 1;
+        return;
+    };
     const pool = ip.nx_ip_default_packet_pool orelse {
         s_nx_c6_diag.rx_drop += 1;
         return;
@@ -100,7 +107,7 @@ pub export fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u1
     }
     pkt.nx_packet_prepend_ptr = p + common.rx_align;
     pkt.nx_packet_append_ptr = pkt.nx_packet_prepend_ptr;
-    if (nt.nx_packet_data_append(pkt, @constCast(frame.?), len, pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+    if (nt.nx_packet_data_append(pkt, @constCast(frame_ptr), len, pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
         common.packetRelease(pkt);
         _ = @atomicRmw(@TypeOf(s_nx_c6_diag.rx_drop), &s_nx_c6_diag.rx_drop, .Add, 1, .monotonic);
         return;
@@ -181,18 +188,23 @@ fn sendBlocked(pkt: ?*nt.NxPacket) bool {
 }
 
 fn handleSend(req: *nt.NxIpDriver) void {
-    const pkt = req.nx_ip_driver_packet;
-    if (sendBlocked(pkt)) {
-        if (pkt) |p| common.packetTransmitRelease(p);
+    const pkt_opt = req.nx_ip_driver_packet;
+    if (sendBlocked(pkt_opt)) {
+        if (pkt_opt) |p| common.packetTransmitRelease(p);
         s_nx_c6_diag.tx_err += 1;
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
+    const pkt = pkt_opt orelse {
+        s_nx_c6_diag.tx_err += 1;
+        req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
+        return;
+    };
     _ = nt._tx_mutex_get(&s_c6_mtx, nt.TX_WAIT_FOREVER);
     common.writeEthHeader(&s_tx_staging, req, &s_local_mac);
-    const body_len = common.packetToBuffer(pkt.?, s_tx_staging[common.hdr_bytes..]) orelse {
+    const body_len = common.packetToBuffer(pkt, s_tx_staging[common.hdr_bytes..]) orelse {
         _ = nt._tx_mutex_put(&s_c6_mtx);
-        common.packetTransmitRelease(pkt.?);
+        common.packetTransmitRelease(pkt);
         _ = @atomicRmw(@TypeOf(s_nx_c6_diag.tx_err), &s_nx_c6_diag.tx_err, .Add, 1, .monotonic);
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
@@ -200,7 +212,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
     const len = common.padRunt(&s_tx_staging, body_len + common.hdr_bytes);
     const err = fw_c6link.abi.fw_c6link_eth_send(s_c6_link, &s_tx_staging, @truncate(len));
     _ = nt._tx_mutex_put(&s_c6_mtx);
-    common.packetTransmitRelease(pkt.?);
+    common.packetTransmitRelease(pkt);
     if (err == fw_core.err.k_ra8_ok) {
         _ = @atomicRmw(@TypeOf(s_nx_c6_diag.tx_total), &s_nx_c6_diag.tx_total, .Add, 1, .monotonic);
         req.nx_ip_driver_status = nt.NX_SUCCESS;
