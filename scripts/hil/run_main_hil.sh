@@ -267,6 +267,24 @@ if [ -n "$manifest" ] || { [ -n "$lane" ] && [ -z "$elf" ]; }; then
   [ -n "$manifest" ] && echo "==> Manifest: $manifest"
   [ -n "$lane" ] && echo "==> Lane: $lane"
   if [ -n "$manifest" ]; then
+    if python3 "${script_dir}/verify_manifest_adapter.py" --manifest "$manifest" --board "$board" --detect-only; then
+      adapted_manifest="$(mktemp "${TMPDIR:-/tmp}/ra8_verify_hil_manifest.XXXXXX.json")"
+      trap 'rm -f "$adapted_manifest"' EXIT
+      adapt_args=(
+        --manifest "$manifest"
+        --board "$board"
+        --out "$adapted_manifest"
+      )
+      [ -n "$lane" ] && adapt_args+=(--lane "$lane")
+      if [ -n "$ci_config" ] && [ -f "$ci_config" ]; then
+        adapt_args+=(--ci-config "$ci_config")
+      elif [ -f "${repo_root}/ci/ci-config.json" ]; then
+        adapt_args+=(--ci-config "${repo_root}/ci/ci-config.json")
+      fi
+      python3 "${script_dir}/verify_manifest_adapter.py" "${adapt_args[@]}"
+      manifest="$adapted_manifest"
+      echo "==> Adapted verify.zon manifest -> $manifest"
+    fi
     "$emu_hil_tool" manifest-hashes --manifest "$manifest"
   fi
   suite_args=(

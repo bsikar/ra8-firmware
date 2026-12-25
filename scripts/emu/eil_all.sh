@@ -488,6 +488,7 @@ if [[ "$-" == *p* ]]; then
   MODE_FILTER=""
   LIST_ONLY=0
   JOBS=""
+  JSON_OUT=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --only)
@@ -513,6 +514,10 @@ if [[ "$-" == *p* ]]; then
       --list)
         LIST_ONLY=1
         shift
+        ;;
+      --json-out)
+        JSON_OUT="${2:?--json-out needs a path}"
+        shift 2
         ;;
       -h | --help)
         sed -n '5,60p' "$0"
@@ -673,6 +678,63 @@ if [[ "$-" == *p* ]]; then
     echo
     echo -e "  ${YELLOW}SKIPPED (hardware-only modes ra8_emulator cannot check):${NC}"
     for a in "${skipped[@]}"; do echo "    - $a"; done
+  fi
+
+  if [ -n "$JSON_OUT" ]; then
+    mkdir -p "$(dirname -- "$JSON_OUT")"
+    python3 - "$JSON_OUT" "$ELAPSED" "$REPO_ROOT" "$EIL_RUN_DIR" "${SEL[@]}" <<'EILJSONPY'
+import hashlib, json, sys
+from pathlib import Path
+
+out_path = Path(sys.argv[1])
+elapsed_s = int(sys.argv[2])
+repo_root = Path(sys.argv[3])
+run_dir = Path(sys.argv[4])
+apps = sys.argv[5:]
+
+cases = []
+counts = {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "timeouts": 0, "crashes": 0, "flakes": 0}
+for app in sorted(apps):
+    rf = run_dir / f"{app}.result"
+    if rf.is_file():
+        parts = rf.read_text(encoding="utf-8", errors="replace").strip().split("|", 3)
+        status = parts[0] if len(parts) > 0 else "FAIL"
+        mode = parts[2] if len(parts) > 2 else "unknown"
+        detail = parts[3] if len(parts) > 3 else ""
+    else:
+        status, mode, detail = "FAIL", "unknown", "worker produced no result"
+    counts["total"] += 1
+    if status == "PASS":
+        counts["passed"] += 1
+    elif status == "SKIP":
+        counts["skipped"] += 1
+    else:
+        counts["failed"] += 1
+    elf_sha = ""
+    elf_cand = repo_root / "zig-out" / "arm" / f"{app}.elf"
+    if elf_cand.is_file():
+        elf_sha = hashlib.sha256(elf_cand.read_bytes()).hexdigest()
+    cases.append(
+        {
+            "app": app,
+            "mode": mode,
+            "verdict": status,
+            "detail": detail,
+            "elf_sha256": elf_sha,
+        }
+    )
+
+doc = {
+    "schema_version": 1,
+    "engine": "eil_all",
+    "ok": counts["failed"] == 0,
+    "wall_ms": elapsed_s * 1000,
+    "counts": counts,
+    "cases": cases,
+}
+out_path.write_text(json.dumps(doc, indent=2) + "
+", encoding="utf-8")
+EILJSONPY
   fi
 
   [ "$fail" -eq 0 ]
