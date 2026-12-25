@@ -208,6 +208,216 @@ pub fn formatMarkdownSummary(alloc: std.mem.Allocator, summary: SuiteSummary) ![
             c.detail,
         });
     }
+    const unstable = summary.flakes + summary.crashes + summary.timeouts;
+    if (unstable > 0) {
+        try w.writeAll("\n### Flakes & Instability Summary\n\n");
+        try w.print(
+            "- **Unstable cases:** {d} ({d} FLAKE, {d} CRASH, {d} TIMEOUT)\n\n",
+            .{ unstable, summary.flakes, summary.crashes, summary.timeouts },
+        );
+        try w.writeAll("| App | Board | Verdict | Failure Class | Detail |\n| --- | --- | --- | --- | --- |\n");
+        for (summary.cases) |c| {
+            switch (c.verdict) {
+                .flake, .crash, .timeout => {
+                    try w.print("| `{s}` | `{s}` | **{s}** | `{s}` | {s} |\n", .{
+                        c.app,
+                        c.board,
+                        c.verdict.name(),
+                        c.failure_class,
+                        c.detail,
+                    });
+                },
+                else => {},
+            }
+        }
+    }
+    return aw.toOwnedSlice();
+}
+
+const SarifRule = struct {
+    id: []const u8,
+    name: []const u8,
+    short_desc: []const u8,
+    level: []const u8,
+};
+
+fn sarifRuleForCase(c: SuiteCaseResult) SarifRule {
+    if (c.verdict == .flake) {
+        return .{
+            .id = "EIL005",
+            .name = "FlakeDetected",
+            .short_desc = "Case failed Pass 1 but passed deterministic Pass 2 replay",
+            .level = "warning",
+        };
+    }
+    if (c.verdict == .timeout) {
+        return .{
+            .id = "EIL004",
+            .name = "WorkerTimeout",
+            .short_desc = "Worker process exceeded wall-clock or heartbeat watchdog timeout",
+            .level = "error",
+        };
+    }
+    if (c.verdict == .crash) {
+        return .{
+            .id = "EIL003",
+            .name = "WorkerCrash",
+            .short_desc = "Worker process terminated via panic, signal, or OS memory cap",
+            .level = "error",
+        };
+    }
+    if (std.mem.eql(u8, c.failure_class, "cpu_fault")) {
+        return .{
+            .id = "EIL001",
+            .name = "CpuArchitecturalFault",
+            .short_desc = "Firmware triggered an unexpected Cortex-M architectural fault",
+            .level = "error",
+        };
+    }
+    if (std.mem.eql(u8, c.failure_class, "hardware_truth")) {
+        return .{
+            .id = "EIL002",
+            .name = "HardwareTruthViolation",
+            .short_desc = "Hardware truth counter or budget exceeded declared verify.zon limits",
+            .level = "error",
+        };
+    }
+    return .{
+        .id = "EIL006",
+        .name = "VerificationAssertionFailed",
+        .short_desc = "Firmware verification assertion or display/fault expectation failed",
+        .level = "error",
+    };
+}
+
+/// Emit GitHub Code Scanning compatible SARIF 2.1.0 JSON for all failing,
+/// crashing, timing-out, or flaky cases.
+pub fn formatSarifJson(alloc: std.mem.Allocator, summary: SuiteSummary) ![]u8 {
+    var aw: std.Io.Writer.Allocating = .init(alloc);
+    errdefer aw.deinit();
+    const w = &aw.writer;
+
+    try w.writeAll(
+        \\{
+        \\  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        \\  "version": "2.1.0",
+        \\  "runs": [
+        \\    {
+        \\      "tool": {
+        \\        "driver": {
+        \\          "name": "ra8_eil",
+        \\          "version": "0.1.0",
+        \\          "informationUri": "https://github.com/bsikar/ra8-firmware",
+        \\          "rules": [
+        \\            {"id":"EIL001","name":"CpuArchitecturalFault","shortDescription":{"text":"Firmware triggered an unexpected Cortex-M architectural fault"}},
+        \\            {"id":"EIL002","name":"HardwareTruthViolation","shortDescription":{"text":"Hardware truth counter or budget exceeded declared verify.zon limits"}},
+        \\            {"id":"EIL003","name":"WorkerCrash","shortDescription":{"text":"Worker process terminated via panic, signal, or OS memory cap"}},
+        \\            {"id":"EIL004","name":"WorkerTimeout","shortDescription":{"text":"Worker process exceeded wall-clock or heartbeat watchdog timeout"}},
+        \\            {"id":"EIL005","name":"FlakeDetected","shortDescription":{"text":"Case failed Pass 1 but passed deterministic Pass 2 replay"}},
+        \\            {"id":"EIL006","name":"VerificationAssertionFailed","shortDescription":{"text":"Firmware verification assertion or expectation failed"}}
+        \\          ]
+        \\        }
+        \\      },
+        \\      "results": [
+    );
+
+    var emitted: usize = 0;
+    for (summary.cases) |c| {
+        if (c.verdict == .pass or c.verdict == .skip) continue;
+        if (emitted > 0) try w.writeByte(',');
+        emitted += 1;
+        const rule = sarifRuleForCase(c);
+        const uri = if (std.mem.endsWith(u8, c.id, ".zon") or std.mem.endsWith(u8, c.id, ".elf"))
+            c.id
+        else if (std.mem.indexOfScalar(u8, c.id, '/') == null)
+            "verify.zon"
+        else
+            try std.fmt.allocPrint(alloc, "{s}/verify.zon", .{c.id});
+        defer if (uri.ptr != c.id.ptr) alloc.free(uri);
+
+        try w.writeAll("\n        {\"ruleId\":\"");
+        try w.writeAll(rule.id);
+        try w.writeAll("\",\"level\":\"");
+        try w.writeAll(rule.level);
+        try w.writeAll("\",\"message\":{\"text\":");
+        const msg = try std.fmt.allocPrint(
+            alloc,
+            "[{s}] {s} ({s}): {s}",
+            .{ c.verdict.name(), c.app, c.board, c.detail },
+        );
+        defer alloc.free(msg);
+        try writeJsonString(w, msg);
+        try w.writeAll("},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":");
+        try writeJsonString(w, uri);
+        try w.writeAll("}}}],\"properties\":{\"case_id\":");
+        try writeJsonString(w, c.id);
+        try w.writeAll(",\"app\":");
+        try writeJsonString(w, c.app);
+        try w.writeAll(",\"board\":");
+        try writeJsonString(w, c.board);
+        try w.print(",\"verdict\":\"{s}\",\"failure_class\":", .{c.verdict.name()});
+        try writeJsonString(w, c.failure_class);
+        try w.print(",\"duration_ms\":{d},\"retired_instructions\":{d},\"virtual_ns\":{d},\"bundle_path\":", .{
+            c.duration_ms,
+            c.retired_instructions,
+            c.virtual_ns,
+        });
+        try writeJsonString(w, c.bundle_path);
+        try w.writeAll("}}");
+    }
+
+    try w.writeAll("\n      ]\n    }\n  ]\n}\n");
+    return aw.toOwnedSlice();
+}
+
+/// Emit a machine-readable flake & instability summary (`eil-flakes.json`)
+/// identifying quarantine candidates (`FLAKE`, `CRASH`, `TIMEOUT`).
+pub fn formatFlakeSummaryJson(alloc: std.mem.Allocator, summary: SuiteSummary) ![]u8 {
+    var aw: std.Io.Writer.Allocating = .init(alloc);
+    errdefer aw.deinit();
+    const w = &aw.writer;
+
+    const unstable = summary.flakes + summary.crashes + summary.timeouts;
+    const flake_rate_pct: f64 = if (summary.total > 0)
+        (@as(f64, @floatFromInt(summary.flakes)) * 100.0) / @as(f64, @floatFromInt(summary.total))
+    else
+        0.0;
+
+    try w.print(
+        "{{\n  \"schema_version\": 1,\n  \"engine\": \"ra8_eil\",\n  \"total_cases\": {d},\n  \"flake_count\": {d},\n  \"crash_count\": {d},\n  \"timeout_count\": {d},\n  \"unstable_count\": {d},\n  \"flake_rate_pct\": {d:.2},\n  \"quarantine_candidates\": [",
+        .{
+            summary.total,
+            summary.flakes,
+            summary.crashes,
+            summary.timeouts,
+            unstable,
+            flake_rate_pct,
+        },
+    );
+
+    var emitted: usize = 0;
+    for (summary.cases) |c| {
+        switch (c.verdict) {
+            .flake, .crash, .timeout => {},
+            else => continue,
+        }
+        if (emitted > 0) try w.writeByte(',');
+        emitted += 1;
+        try w.writeAll("\n    {\"id\":");
+        try writeJsonString(w, c.id);
+        try w.writeAll(",\"app\":");
+        try writeJsonString(w, c.app);
+        try w.writeAll(",\"board\":");
+        try writeJsonString(w, c.board);
+        try w.print(",\"verdict\":\"{s}\",\"failure_class\":", .{c.verdict.name()});
+        try writeJsonString(w, c.failure_class);
+        try w.writeAll(",\"detail\":");
+        try writeJsonString(w, c.detail);
+        try w.print(",\"duration_ms\":{d},\"bundle_path\":", .{c.duration_ms});
+        try writeJsonString(w, c.bundle_path);
+        try w.writeByte('}');
+    }
+    try w.writeAll("\n  ]\n}\n");
     return aw.toOwnedSlice();
 }
 

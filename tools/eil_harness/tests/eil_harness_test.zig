@@ -427,3 +427,77 @@ test "supervisor isolates worker panic, SIGSEGV, OOM, and hang while sibling cas
     try std.testing.expectEqual(eh.ipc.Verdict.timeout, hang_summary.cases[0].verdict); // hang
     try std.testing.expectEqual(eh.ipc.Verdict.pass, hang_summary.cases[1].verdict); // pass_2
 }
+
+test "reports formatSarifJson emits valid SARIF 2.1.0 for non-pass cases only" {
+    const alloc = std.testing.allocator;
+    const cases = [_]eh.reports.SuiteCaseResult{
+        .{ .id = "examples/ek_ra8d2/blink", .app = "blink", .board = "ek-ra8d2", .verdict = .pass, .duration_ms = 12 },
+        .{ .id = "examples/ek_ra8d2/fault_app", .app = "fault_app", .board = "ek-ra8d2", .verdict = .fail, .failure_class = "cpu_fault", .detail = "BusFault at 0x02000100", .duration_ms = 40 },
+        .{ .id = "examples/ra8p1/flaky_app", .app = "flaky_app", .board = "ra8p1", .verdict = .flake, .failure_class = "flake", .detail = "Pass 2 passed", .duration_ms = 55 },
+        .{ .id = "examples/ek_ra8d2/skip_app", .app = "skip_app", .board = "ek-ra8d2", .verdict = .skip, .detail = "excluded", .duration_ms = 0 },
+    };
+    const summary = eh.reports.SuiteSummary{
+        .total = 4,
+        .passed = 1,
+        .failed = 1,
+        .skipped = 1,
+        .flakes = 1,
+        .wall_ms = 107,
+        .worker_respawns = 1,
+        .cases = &cases,
+    };
+
+    const sarif = try eh.reports.formatSarifJson(alloc, summary);
+    defer alloc.free(sarif);
+
+    var parsed = try std.json.parseFromSlice(std.json.Value, alloc, sarif, .{});
+    defer parsed.deinit();
+    const root = parsed.value.object;
+    try std.testing.expectEqualStrings("2.1.0", root.get("version").?.string);
+    const runs = root.get("runs").?.array.items;
+    try std.testing.expectEqual(@as(usize, 1), runs.len);
+    const results = runs[0].object.get("results").?.array.items;
+    // Only FAIL and FLAKE appear in SARIF results (PASS and SKIP omitted).
+    try std.testing.expectEqual(@as(usize, 2), results.len);
+    try std.testing.expectEqualStrings("EIL001", results[0].object.get("ruleId").?.string);
+    try std.testing.expectEqualStrings("error", results[0].object.get("level").?.string);
+    try std.testing.expectEqualStrings("EIL005", results[1].object.get("ruleId").?.string);
+    try std.testing.expectEqualStrings("warning", results[1].object.get("level").?.string);
+}
+
+test "reports formatFlakeSummaryJson and Markdown highlight unstable quarantine candidates" {
+    const alloc = std.testing.allocator;
+    const cases = [_]eh.reports.SuiteCaseResult{
+        .{ .id = "a/pass_case", .app = "pass_case", .board = "ek-ra8d2", .verdict = .pass, .duration_ms = 10 },
+        .{ .id = "a/flake_case", .app = "flake_case", .board = "ra8p1", .verdict = .flake, .failure_class = "flake", .detail = "pass2 ok", .duration_ms = 25 },
+        .{ .id = "a/crash_case", .app = "crash_case", .board = "ek-ra8d2", .verdict = .crash, .failure_class = "worker_crash", .detail = "SIGSEGV", .duration_ms = 30 },
+        .{ .id = "a/timeout_case", .app = "timeout_case", .board = "fpb-ra8e1", .verdict = .timeout, .failure_class = "worker_timeout", .detail = "hang", .duration_ms = 1500 },
+    };
+    const summary = eh.reports.SuiteSummary{
+        .total = 4,
+        .passed = 1,
+        .flakes = 1,
+        .crashes = 1,
+        .timeouts = 1,
+        .wall_ms = 1565,
+        .worker_respawns = 2,
+        .cases = &cases,
+    };
+
+    const fjson = try eh.reports.formatFlakeSummaryJson(alloc, summary);
+    defer alloc.free(fjson);
+    var parsed = try std.json.parseFromSlice(std.json.Value, alloc, fjson, .{});
+    defer parsed.deinit();
+    const root = parsed.value.object;
+    try std.testing.expectEqual(@as(i64, 4), root.get("total_cases").?.integer);
+    try std.testing.expectEqual(@as(i64, 1), root.get("flake_count").?.integer);
+    try std.testing.expectEqual(@as(i64, 1), root.get("crash_count").?.integer);
+    try std.testing.expectEqual(@as(i64, 1), root.get("timeout_count").?.integer);
+    try std.testing.expectEqual(@as(i64, 3), root.get("unstable_count").?.integer);
+    try std.testing.expectEqual(@as(usize, 3), root.get("quarantine_candidates").?.array.items.len);
+
+    const md = try eh.reports.formatMarkdownSummary(alloc, summary);
+    defer alloc.free(md);
+    try std.testing.expect(std.mem.indexOf(u8, md, "### Flakes & Instability Summary") != null);
+    try std.testing.expect(std.mem.indexOf(u8, md, "flake_case") != null);
+}
