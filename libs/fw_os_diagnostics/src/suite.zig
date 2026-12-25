@@ -270,8 +270,7 @@ pub const SuiteRunner = struct {
                 continue;
             }
 
-            const probe_opt = probes.probes[i];
-            if (probe_opt == null) {
+            const probe_fn = probes.probes[i] orelse {
                 if (self.cfg.fail_on_missing_probe) {
                     report.attempted_mask |= bit;
                     res.outcome = .fail;
@@ -284,12 +283,12 @@ pub const SuiteRunner = struct {
                     report.skipped_mask |= bit;
                 }
                 continue;
-            }
+            };
 
             report.attempted_mask |= bit;
             const st_start: u64 = if (clk) |c| c.nowMs() else 0;
             var detail = StageDetail{};
-            var outcome = probe_opt.?(probes.ctx, &detail);
+            var outcome = probe_fn(probes.ctx, &detail);
 
             // Enforce non-destructive HV-off safety invariant on every stage.
             if (!detail.hv_remained_off) {
@@ -644,4 +643,17 @@ test "SuiteRunner aborts downstream on thermal alert and validators reject OOR V
         .audio_aux_pg = true,
         .hv_desk_off = true,
     }, &d));
+}
+
+test "SuiteRunner marks missing probes as skipped or failed per fail_on_missing_probe" {
+    var dummy: u8 = 0;
+    const empty_probes = ProbeTable{ .ctx = &dummy };
+    const s_skip = SuiteRunner{ .cfg = .{ .fail_on_missing_probe = false } };
+    const rep_skip = s_skip.run(empty_probes, null);
+    try std.testing.expectEqual(@as(u8, stage_count), rep_skip.skipCount());
+    try std.testing.expectEqual(@as(u8, 0), rep_skip.failCount());
+
+    const s_fail = SuiteRunner{ .cfg = .{ .fail_on_missing_probe = true } };
+    const rep_fail = s_fail.run(empty_probes, null);
+    try std.testing.expectEqual(@as(u8, stage_count), rep_fail.failCount());
 }

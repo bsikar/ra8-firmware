@@ -43,7 +43,7 @@ const Writer = struct {
     }
 
     fn writeAll(self: *Writer, bytes: []const u8) ExportError!void {
-        if (self.pos + bytes.len > self.buf.len) return error.BufferTooSmall;
+        if (bytes.len > self.buf.len - self.pos) return error.BufferTooSmall;
         @memcpy(self.buf[self.pos .. self.pos + bytes.len], bytes);
         self.pos += bytes.len;
     }
@@ -173,7 +173,7 @@ pub fn formatEinkReport(
     }.emit;
 
     const verdict: []const u8 = if (report.allPassed()) "PASS" else "FAIL";
-    const hdr = std.fmt.bufPrint(&line_buf, "RA8 BRINGUP DIAGNOSTICS [{s}]", .{verdict}) catch unreachable;
+    const hdr = std.fmt.bufPrint(&line_buf, "RA8 BRINGUP DIAGNOSTICS [{s}]", .{verdict}) catch return error.BufferTooSmall;
     try appendLine(&w, hdr, cols, &lines_emitted, layout.max_lines);
 
     const meta = std.fmt.bufPrint(
@@ -184,7 +184,7 @@ pub fn formatEinkReport(
             @as(u32, @truncate(report.serial_hash)),
             if (report.safety_invariant_ok) "OK" else "TRIP",
         },
-    ) catch unreachable;
+    ) catch return error.BufferTooSmall;
     try appendLine(&w, meta, cols, &lines_emitted, layout.max_lines);
 
     const sep_len = @min(cols, 44);
@@ -196,7 +196,7 @@ pub fn formatEinkReport(
             &line_buf,
             "[{s}] {s:<12} val={d} f=0x{X:0>4}",
             .{ st.outcome.tag(), st.id.displayLabel(), st.detail.measured_i32, st.detail.fault_code },
-        ) catch unreachable;
+        ) catch return error.BufferTooSmall;
         try appendLine(&w, row, cols, &lines_emitted, layout.max_lines);
     }
 
@@ -213,7 +213,7 @@ pub fn formatEinkReport(
             report.skipCount(),
             report.total_duration_ms,
         },
-    ) catch unreachable;
+    ) catch return error.BufferTooSmall;
     try appendLine(&w, ftr, cols, &lines_emitted, layout.max_lines);
 
     return w.slice();
@@ -497,4 +497,19 @@ test "MFG1 certificate encodes 64-byte CRC-32 NVM blob and rejects bit-flips or 
     const unsealed = MfgCertificate.fromSuiteAndBurnin(&bad_r, suite.all_stages_mask, 1_766_600_000, "FAB-01", null);
     try std.testing.expect(!unsealed.isFactoryPass());
     try std.testing.expectEqual(@as(u16, 0), unsealed.flags & flag_sealed);
+}
+
+test "formatEinkReport handles tiny buffer and extreme numeric report fields cleanly" {
+    var rep = suite.SuiteReport{
+        .board_rev = 0xFFFF,
+        .serial_hash = std.math.maxInt(u64),
+        .total_duration_ms = std.math.maxInt(u32),
+    };
+    rep.stages[0].detail.measured_i32 = std.math.minInt(i32);
+    rep.stages[0].detail.fault_code = 0xFFFF;
+    var tiny: [4]u8 = undefined;
+    try std.testing.expectError(ExportError.BufferTooSmall, formatEinkReport(&rep, .{}, &tiny));
+    var big: [2048]u8 = undefined;
+    const text = try formatEinkReport(&rep, .{}, &big);
+    try std.testing.expect(text.len > 0);
 }

@@ -99,8 +99,16 @@ pub fn diffSurfaces(
     if (prev.width != next.width or prev.height != next.height) return error.DimensionMismatch;
     if (prev.width > ed060khe.width_px or prev.height > ed060khe.height_px) return error.SurfaceTooLarge;
 
-    var acc = DiffAccumulator.init(prev.width, prev.height, cfg);
     const row_bytes = blit.packedStride(prev.width);
+    const prev_need = @as(usize, prev.height) * prev.stride;
+    const next_need = @as(usize, next.height) * next.stride;
+    if (prev.stride < row_bytes or next.stride < row_bytes or
+        prev.pixels.len < prev_need or next.pixels.len < next_need)
+    {
+        return error.DimensionMismatch;
+    }
+
+    var acc = DiffAccumulator.init(prev.width, prev.height, cfg);
 
     var y: u16 = 0;
     while (y < prev.height) : (y += 1) {
@@ -225,7 +233,7 @@ const DiffAccumulator = struct {
     }
 
     fn scanRow(self: *DiffAccumulator, y: u16, prev_row: []const u8, next_row: []const u8) void {
-        const byte_len = prev_row.len;
+        const byte_len = @min(prev_row.len, next_row.len);
         var bi: usize = 0;
         const ty: usize = y / waveform_sched.tile_size;
 
@@ -285,7 +293,9 @@ const DiffAccumulator = struct {
         }
         if (prev_g <= self.cfg.dark_threshold and next_g >= self.cfg.light_threshold) {
             self.dtl_pixels += 1;
-            self.tile_dtl_counts[tidx] +|= 1;
+            if (tidx < waveform_sched.total_tiles) {
+                self.tile_dtl_counts[tidx] +|= 1;
+            }
         } else if (prev_g >= self.cfg.light_threshold and next_g <= self.cfg.dark_threshold) {
             self.ltd_pixels += 1;
         }
@@ -423,4 +433,13 @@ test "diff_engine diffPanelSources streams full 1072x1448 frames with zero heap"
     try std.testing.expectEqual(@as(u16, waveform_sched.total_tiles), inverted.tiles_changed);
     try std.testing.expectEqual(@as(u32, @as(u32, ed060khe.width_px) * ed060khe.height_px), inverted.dark_to_light_pixels);
     try std.testing.expectEqual(ed060khe.RefreshMode.gc16, inverted.recommended_mode);
+}
+
+test "diff_engine scanRow handles mismatched row lengths and out-of-range tiles cleanly" {
+    var acc = DiffAccumulator.init(16, 16, .{});
+    const prev = [_]u8{ 0x00, 0x00, 0x00, 0x00 };
+    const next = [_]u8{ 0xFF, 0xFF };
+    acc.scanRow(0, &prev, &next);
+    const res = acc.finish();
+    try std.testing.expectEqual(@as(u32, 4), res.pixels_changed);
 }

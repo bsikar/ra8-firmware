@@ -140,25 +140,29 @@ pub fn cardLayout(cfg: GridConfig, index: u16) ?CardLayout {
 
     const cell_w: u16 = @intCast((cfg.bounds.w - total_gap_x) / cols);
     const cell_h: u16 = @intCast((cfg.bounds.h - total_gap_y) / rows);
-    if (cell_w <= cfg.pad * 2 or cell_h <= cfg.pad * 2 + cfg.caption_height) return null;
+    const pad2: u32 = @as(u32, cfg.pad) * 2;
+    if (cell_w <= pad2 or cell_h <= pad2 + cfg.caption_height) return null;
 
     const col: u32 = index % cols;
     const row: u32 = index / cols;
-    const cx: u16 = @intCast(cfg.bounds.x + col * (@as(u32, cell_w) + cfg.gap_x));
-    const cy: u16 = @intCast(cfg.bounds.y + row * (@as(u32, cell_h) + cfg.gap_y));
+    const cx_u32: u32 = @as(u32, cfg.bounds.x) + col * (@as(u32, cell_w) + cfg.gap_x);
+    const cy_u32: u32 = @as(u32, cfg.bounds.y) + row * (@as(u32, cell_h) + cfg.gap_y);
+    if (cx_u32 > std.math.maxInt(u16) or cy_u32 > std.math.maxInt(u16)) return null;
+    const cx: u16 = @intCast(cx_u32);
+    const cy: u16 = @intCast(cy_u32);
     const card_rect = blit.Rect{ .x = cx, .y = cy, .w = cell_w, .h = cell_h };
 
-    const inner_w: u16 = cell_w - cfg.pad * 2;
-    const thumb_h: u16 = cell_h - cfg.pad * 2 - cfg.caption_height;
+    const inner_w: u16 = @intCast(@as(u32, cell_w) - pad2);
+    const thumb_h: u16 = @intCast(@as(u32, cell_h) - pad2 - cfg.caption_height);
     const thumb_rect = blit.Rect{
-        .x = cx + cfg.pad,
-        .y = cy + cfg.pad,
+        .x = cx +| cfg.pad,
+        .y = cy +| cfg.pad,
         .w = inner_w,
         .h = thumb_h,
     };
     const caption_rect = blit.Rect{
-        .x = cx + cfg.pad,
-        .y = cy + cfg.pad + thumb_h + 2,
+        .x = cx +| cfg.pad,
+        .y = cy +| cfg.pad +| thumb_h +| 2,
         .w = inner_w,
         .h = if (cfg.caption_height >= 2) cfg.caption_height - 2 else cfg.caption_height,
     };
@@ -291,10 +295,10 @@ pub fn drawCardGrid(
 fn sampleAreaBox(src: *const blit.Surface, rx: u32, ry: u32, dw: u32, dh: u32) u4 {
     const sw: u32 = src.width;
     const sh: u32 = src.height;
-    const x0: u32 = (rx * sw) / dw;
-    const x1: u32 = @max(x0 + 1, ((rx + 1) * sw + dw - 1) / dw);
-    const y0: u32 = (ry * sh) / dh;
-    const y1: u32 = @max(y0 + 1, ((ry + 1) * sh + dh - 1) / dh);
+    const x0: u32 = @intCast((@as(u64, rx) * sw) / dw);
+    const x1: u32 = @max(x0 + 1, @as(u32, @intCast(((@as(u64, rx) + 1) * sw + dw - 1) / dw)));
+    const y0: u32 = @intCast((@as(u64, ry) * sh) / dh);
+    const y1: u32 = @max(y0 + 1, @as(u32, @intCast(((@as(u64, ry) + 1) * sh + dh - 1) / dh)));
 
     const cx1 = @min(sw, x1);
     const cy1 = @min(sh, y1);
@@ -317,8 +321,8 @@ fn sampleBilinear(src: *const blit.Surface, rx: u32, ry: u32, dw: u32, dh: u32) 
     const sh: u32 = src.height;
     if (sw == 1 and sh == 1) return src.getPixel(0, 0);
 
-    const ux_q8: u32 = if (dw > 1 and sw > 1) (rx * (sw - 1) * 256) / (dw - 1) else 0;
-    const uy_q8: u32 = if (dh > 1 and sh > 1) (ry * (sh - 1) * 256) / (dh - 1) else 0;
+    const ux_q8: u32 = if (dw > 1 and sw > 1) @intCast((@as(u64, rx) * (sw - 1) * 256) / (dw - 1)) else 0;
+    const uy_q8: u32 = if (dh > 1 and sh > 1) @intCast((@as(u64, ry) * (sh - 1) * 256) / (dh - 1)) else 0;
 
     const x0: u16 = @intCast(@min(sw - 1, ux_q8 >> 8));
     const y0: u16 = @intCast(@min(sh - 1, uy_q8 >> 8));
@@ -425,4 +429,17 @@ test "thumb_grid 2x2 library & gallery card grid layout, hit-testing, and golden
     // Pinned golden CRC-32 pixel anchor for the 2x2 library & gallery card grid.
     const golden_grid_crc32: u32 = 0xF6A72E04;
     try std.testing.expectEqual(golden_grid_crc32, surf.checksumCrc32());
+}
+
+test "thumb_grid cardLayout rejects overflowing pad/caption_height and huge offsets cleanly" {
+    try std.testing.expectEqual(@as(?CardLayout, null), cardLayout(.{
+        .bounds = .{ .x = 0, .y = 0, .w = 400, .h = 400 },
+        .pad = 40_000,
+        .caption_height = 40_000,
+    }, 0));
+    try std.testing.expectEqual(@as(?CardLayout, null), cardLayout(.{
+        .bounds = .{ .x = 65_500, .y = 65_500, .w = 200, .h = 200 },
+        .columns = 2,
+        .rows = 2,
+    }, 3));
 }

@@ -479,7 +479,10 @@ pub const AmpRelays = struct {
 
         // 5. Make Desktop HV rails ONLY after K404/K405 settled on 4.4 mm BAL.
         if (req.mode.isDesktopHv()) {
-            std.debug.assert(req.jack == .bal_4_4mm);
+            if (req.jack != .bal_4_4mm) {
+                self.emergencySafeOff(.none);
+                return error.HighVoltageLockoutOnSe;
+            }
             if (try self.isHardwareFaultActive()) {
                 self.emergencySafeOff(.dc_ocp_hardware);
                 return error.FaultLatched;
