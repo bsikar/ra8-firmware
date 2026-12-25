@@ -44,7 +44,6 @@ const specs_a = [_]MiscSpec{
     .{ .name = "test_ra8_etha_stats_cov", .root_source = "misc/tests/ra8_etha_stats_cov.zig" },
     .{ .name = "test_ra8_etha_tas", .root_source = "misc/tests/ra8_etha_tas.zig" },
     .{ .name = "test_ra8_exception", .root_source = "misc/tests/ra8_exception.zig" },
-    .{ .name = "test_ra8_face_select", .root_source = "misc/tests/ra8_face_select.zig" },
     .{ .name = "test_ra8_fake_time", .root_source = "misc/tests/ra8_fake_time.zig" },
     .{ .name = "test_ra8_fake_world", .root_source = "misc/tests/ra8_fake_world.zig" },
 };

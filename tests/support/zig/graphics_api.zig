@@ -1098,10 +1098,6 @@ pub extern fn ra8_img_arena_unbind() callconv(.c) void;
 pub extern fn ra8_img_arena_malloc(n: usize) callconv(.c) ?*anyopaque;
 pub extern fn ra8_img_arena_free(p: ?*anyopaque) callconv(.c) void;
 pub extern fn ra8_img_arena_realloc_sized(p: ?*anyopaque, oldsz: usize, newsz: usize) callconv(.c) ?*anyopaque;
-pub inline fn ra8_img_imgdec_bind(out: [*c]fw_imgdec_t, scratch: [*c]ra8_img_arena_t) ra8_err_t {
-    const f = @extern(*const fn (out: [*c]fw_imgdec_t, scratch: [*c]ra8_img_arena_t) callconv(.c) c_int, .{ .name = "ra8_img_imgdec_bind" });
-    return @intCast(f(out, scratch));
-}
 
 // ---- stbtt guard, fw_epub, fw_reflow, and Ahem fixture ---------------------
 pub extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*c]const u8, len: usize, fontstart: u32) callconv(.c) bool;

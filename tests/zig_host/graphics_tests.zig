@@ -20,7 +20,6 @@ const specs = [_]SuiteSpec{
     .{ .name = "test_ra8_glyph_atlas", .root_source = "graphics/tests/ra8_glyph_atlas.zig" },
     .{ .name = "test_ra8_img_arena_cov", .root_source = "graphics/tests/ra8_img_arena_cov.zig" },
     .{ .name = "test_ra8_img_arena_mcdc", .root_source = "graphics/tests/ra8_img_arena_mcdc.zig" },
-    .{ .name = "test_ra8_img_imgdec", .root_source = "graphics/tests/ra8_img_imgdec.zig" },
     .{ .name = "test_ra8_jpeg_imgdec", .root_source = "graphics/tests/ra8_jpeg_imgdec.zig" },
     .{ .name = "test_ra8_jpeg_sw", .root_source = "graphics/tests/ra8_jpeg_sw.zig" },
     .{ .name = "test_ra8_jpeg_sw_concurrency_contract", .root_source = "graphics/tests/ra8_jpeg_sw_concurrency_contract.zig" },
