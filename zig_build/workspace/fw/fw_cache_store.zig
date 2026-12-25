@@ -100,6 +100,8 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const run_mount_tests = b.addRunArtifact(mount_tests);
     const run_primitives_tests = b.addRunArtifact(primitives_tests);
     const test_step = pb.addStep("test", "Run Zig fw_cache_store tests");
+    const core_inline_tests = b.addTest(.{ .root_module = implementation_module });
+    test_step.dependOn(&b.addRunArtifact(core_inline_tests).step);
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_mount_tests.step);

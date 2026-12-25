@@ -30,6 +30,8 @@ pub fn build(pb: *ws.PkgBuilder) void {
     library.bundle_compiler_rt = false;
 
     const test_step = pb.addStep("test", "Run Zig fw_fs tests");
+    const inline_tests = b.addTest(.{ .root_module = root });
+    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
     const roots = [_][]const u8{
         "tests/lock_test.zig",
         "tests/exfat_label_test.zig",

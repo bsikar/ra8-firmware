@@ -79,6 +79,8 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
     const test_step = pb.addStep("test", "Run Zig fw_keyboard tests");
+    const core_inline_tests = b.addTest(.{ .root_module = implementation_module });
+    test_step.dependOn(&b.addRunArtifact(core_inline_tests).step);
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
 }

@@ -135,6 +135,8 @@ pub fn build(pb: *ws.PkgBuilder) void {
     test_step.dependOn(&run_bind_tests.step);
     test_step.dependOn(&run_text_tests.step);
     test_step.dependOn(&run_font_tests.step);
+    const gfx_inline_tests = b.addTest(.{ .root_module = abi_module });
+    test_step.dependOn(&b.addRunArtifact(gfx_inline_tests).step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&b.addRunArtifact(surface_tests).step);
     test_step.dependOn(&b.addRunArtifact(eink_surface_tests).step);

@@ -18,7 +18,6 @@ pub const targets = [_]ToolTarget{
     .{ .name = "cbz2jof", .dir = "apps/host/cbz2jof" },
     .{ .name = "firmware_fingerprint", .dir = "apps/host/firmware_fingerprint" },
     .{ .name = "firmware_pipeline", .dir = "apps/host/firmware_pipeline" },
-    .{ .name = "firmware_pipeline_zig", .dir = "apps/host/firmware_pipeline/zig" },
     .{ .name = "firmware_report", .dir = "apps/host/firmware_report" },
     .{ .name = "image_pyramid", .dir = "apps/host/image_pyramid" },
     .{ .name = "reg_gen", .dir = "apps/host/reg_gen" },
@@ -47,7 +46,6 @@ pub fn add(
     tool_filter: ?[]const u8,
 ) void {
     var matched: usize = 0;
-    var firmware_pipeline_step: ?*std.Build.Step = null;
 
     for (targets) |entry| {
         if (tool_filter) |wanted| {
@@ -60,11 +58,6 @@ pub fn add(
         const cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "build", "install", "test" });
         cmd.setName(b.fmt("tools {s}", .{entry.dir}));
         cmd.setCwd(b.path(entry.dir));
-        if (std.mem.eql(u8, entry.name, "firmware_pipeline")) {
-            firmware_pipeline_step = &cmd.step;
-        } else if (std.mem.eql(u8, entry.name, "firmware_pipeline_zig")) {
-            if (firmware_pipeline_step) |dep_step| cmd.step.dependOn(dep_step);
-        }
         tools_step.dependOn(&cmd.step);
     }
 

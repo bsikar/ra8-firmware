@@ -555,6 +555,29 @@ fn buildRa8UsbPal(pb: *ws.PkgBuilder) void {
     _ = addLib(pb, "ra8_usb_pal", addMod(pb, "src/usb_pal.zig", imps, true, null), false, !isFree(pb));
     const test_step = pb.addStep("test", "Run Zig ra8_usb_pal tests");
     runModTest(pb, test_step, addMod(pb, "src/internal/root.zig", &.{}, null, null));
+    {
+        const wf = pb.b.addWriteFiles();
+        const stub_src = wf.add("usb_pal_inline_stubs.zig",
+            \\pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+            \\pub export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
+            \\pub export fn ra8_log_emit_info(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+            \\pub export fn ra8_usb_device_init(_: u8) callconv(.c) u16 { return 0; }
+            \\pub export fn ra8_usb_device_deinit(_: u8) callconv(.c) u16 { return 0; }
+            \\pub export fn ra8_usb_device_attach(_: u8, _: bool) callconv(.c) u16 { return 0; }
+            \\pub export fn ra8_usb_attach_handler(_: u8, _: ?*const anyopaque, _: ?*anyopaque) callconv(.c) u16 { return 0; }
+            \\
+        );
+        const inline_tests = pb.b.addTest(.{ .root_module = addMod(pb, "src/usb_pal.zig", imps, null, null) });
+        inline_tests.root_module.addObject(pb.b.addObject(.{
+            .name = "usb_pal_inline_stubs",
+            .root_module = pb.b.createModule(.{
+                .root_source_file = stub_src,
+                .target = pb.target,
+                .optimize = pb.optimize,
+            }),
+        }));
+        test_step.dependOn(&pb.b.addRunArtifact(inline_tests).step);
+    }
     addImportTest(pb, test_step, "tests/abi_test.zig", "abi", addMod(pb, "src/usb_pal.zig", imps, null, null));
     addImportTest(pb, test_step, "tests/desc_abi_test.zig", "desc_abi", addMod(pb, "src/usb_desc.zig", &.{}, null, null));
     addImportTest(pb, test_step, "tests/compose_abi_test.zig", "compose_abi", addMod(pb, "src/usb_compose.zig", &.{}, null, null));
@@ -658,6 +681,29 @@ fn buildRa8SdmmcSpi(pb: *ws.PkgBuilder) void {
     });
     _ = addLib(pb, "ra8_sdmmc_spi", addMod(pb, "src/sdmmc_spi.zig", imps, true, null), false, !isFree(pb));
     const test_step = pb.addStep("test", "Run Zig ra8_sdmmc_spi tests");
+    {
+        const wf = pb.b.addWriteFiles();
+        const stub_src = wf.add("sdmmc_inline_stubs.zig",
+            \\pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+            \\pub export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
+            \\pub export fn ra8_pfs_route_peripheral() callconv(.c) u16 { return 0; }
+            \\pub export fn ra8_sci_spi_set_clock() callconv(.c) u16 { return 0; }
+            \\pub export fn ra8_sci_spi_xfer() callconv(.c) u16 { return 0; }
+            \\pub export fn ra8_pin_interface_default() callconv(.c) ?*const anyopaque { return null; }
+            \\pub export fn ra8_sci_spi_init() callconv(.c) u16 { return 0; }
+            \\
+        );
+        const inline_tests = pb.b.addTest(.{ .root_module = addMod(pb, "src/sdmmc_spi.zig", imps, null, null) });
+        inline_tests.root_module.addObject(pb.b.addObject(.{
+            .name = "sdmmc_inline_stubs",
+            .root_module = pb.b.createModule(.{
+                .root_source_file = stub_src,
+                .target = pb.target,
+                .optimize = pb.optimize,
+            }),
+        }));
+        test_step.dependOn(&pb.b.addRunArtifact(inline_tests).step);
+    }
     const abi = addMod(pb, "src/sdmmc_spi.zig", imps, null, null);
     for ([_][]const u8{ "tests/internal_test.zig", "tests/abi_test.zig", "tests/driver_test.zig" }) |tf| {
         addImportTest(pb, test_step, tf, "abi", abi);

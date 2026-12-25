@@ -71,6 +71,13 @@ pub fn build(pb: *ws.PkgBuilder) void {
     const run_abi_tests = b.addRunArtifact(abi_tests);
     const run_stream_tests = b.addRunArtifact(stream_tests);
     const test_step = pb.addStep("test", "Run Zig if_ra8_vfs tests");
+    const core_inline_module = b.createModule(.{
+        .root_source_file = pb.path("src/internal/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const core_inline_tests = b.addTest(.{ .root_module = core_inline_module });
+    test_step.dependOn(&b.addRunArtifact(core_inline_tests).step);
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_stream_tests.step);
