@@ -137,7 +137,8 @@ pub fn now_or_epoch(out: *c.ra8_fs_datetime_t) bool {
 /// odd second contributes a whole 100 and the hundredths contribute the rest.
 pub fn tenths_of(t: *const c.ra8_fs_datetime_t) u8 {
     const odd: u32 = @as(u32, t.second) % second_div;
-    return @intCast((odd * centi_per_second) + @as(u32, t.centisecond));
+    const centi: u32 = clamp_u32(@as(u32, t.centisecond), 0, centi_max);
+    return @intCast((odd * centi_per_second) + centi);
 }
 
 /// Encode a UTC offset in minutes as an exFAT `UtcOffset` byte: bit 7 is
@@ -166,13 +167,15 @@ pub fn utc_byte(minutes: i16) u8 {
 /// rather than reading the clock, so the clock-driven stamps and the
 /// caller-chosen `utime` timestamps share one packing.
 pub fn fat_pack(t: *const c.ra8_fs_datetime_t, out: *FatStamp) void {
-    const years: u32 = @as(u32, t.year) - epoch_year;
+    var clamped = t.*;
+    clamp_datetime(&clamped);
+    const years: u32 = @as(u32, clamped.year) - epoch_year;
     out.date = @intCast((years << date_shift_year) |
-        (@as(u32, t.month) << date_shift_month) | @as(u32, t.day));
-    out.time = @intCast((@as(u32, t.hour) << time_shift_hour) |
-        (@as(u32, t.minute) << time_shift_minute) |
-        (@as(u32, t.second) / second_div));
-    out.tenth = tenths_of(t);
+        (@as(u32, clamped.month) << date_shift_month) | @as(u32, clamped.day));
+    out.time = @intCast((@as(u32, clamped.hour) << time_shift_hour) |
+        (@as(u32, clamped.minute) << time_shift_minute) |
+        (@as(u32, clamped.second) / second_div));
+    out.tenth = tenths_of(&clamped);
 }
 
 /// Pack the installed clock's reading into FAT's two words plus tenths. FAT
@@ -191,15 +194,17 @@ pub fn fat_stamp_now(out: *FatStamp) void {
 /// as unknown: the epoch placeholder is not a real instant, so saying "this
 /// is UTC" about it would be a fabrication.
 pub fn exfat_pack(t: *const c.ra8_fs_datetime_t, real: bool, out: *ExfatStamp) void {
-    const years: u32 = @as(u32, t.year) - epoch_year;
+    var clamped = t.*;
+    clamp_datetime(&clamped);
+    const years: u32 = @as(u32, clamped.year) - epoch_year;
     const date: u32 = (years << xf_shift_year) |
-        (@as(u32, t.month) << xf_shift_month) | @as(u32, t.day);
-    const time: u32 = (@as(u32, t.hour) << time_shift_hour) |
-        (@as(u32, t.minute) << time_shift_minute) |
-        (@as(u32, t.second) / second_div);
+        (@as(u32, clamped.month) << xf_shift_month) | @as(u32, clamped.day);
+    const time: u32 = (@as(u32, clamped.hour) << time_shift_hour) |
+        (@as(u32, clamped.minute) << time_shift_minute) |
+        (@as(u32, clamped.second) / second_div);
     out.stamp = @intCast((date << xf_shift_date) | time);
-    out.inc10 = tenths_of(t);
-    out.utc = if (real) utc_byte(t.utc_offset_min) else utc_unknown;
+    out.inc10 = tenths_of(&clamped);
+    out.utc = if (real) utc_byte(clamped.utc_offset_min) else utc_unknown;
 }
 
 /// Pack the installed clock's reading into exFAT's stamp plus side fields,
@@ -347,15 +352,15 @@ pub fn priv_exfat_file_set_times(
 /// is copied; a null pointer goes back to the epoch default, and a non-null
 /// binding whose `now` is null is rejected without touching the installed one.
 pub export fn ra8_fs_set_clock(clock: ?*const c.ra8_fs_clock_t) callconv(.c) u16 {
-    if (clock == null) {
+    const clk = clock orelse {
         s_clock_bound = false;
         s_clock = std.mem.zeroes(c.ra8_fs_clock_t);
         return ok;
-    }
-    if (clock.?.now == null) {
+    };
+    if (clk.now == null) {
         return err_invalid;
     }
-    s_clock = clock.?.*;
+    s_clock = clk.*;
     s_clock_bound = true;
     return ok;
 }

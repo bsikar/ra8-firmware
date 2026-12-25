@@ -106,18 +106,18 @@ fn readTail(ctx: *Ctx, cur: *Cursor) u16 {
 }
 
 pub export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
-    if (ctx == null) return nullPtr("ctx must not be nullptr");
-    if (bd == null) return nullPtr("bd must not be nullptr");
-    ctx.?.bd = bd;
-    @memset(&ctx.?.scratch, 0);
+    const c = ctx orelse return nullPtr("ctx must not be nullptr");
+    const dev = bd orelse return nullPtr("bd must not be nullptr");
+    c.bd = dev;
+    @memset(&c.scratch, 0);
     return ok;
 }
 
 pub export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
-    if (ctx_v == null) return nullPtr("ctx must not be nullptr");
+    const raw = ctx_v orelse return nullPtr("ctx must not be nullptr");
     if (len == 0) return ok;
     const dst = buf orelse return nullPtr("buf must not be nullptr");
-    const ctx: *Ctx = @ptrCast(@alignCast(ctx_v.?));
+    const ctx: *Ctx = @ptrCast(@alignCast(raw));
     if (offset > std.math.maxInt(u64) - @as(u64, len)) return err_out_of_range;
     const last_lba = (offset + @as(u64, len) - 1) / block_bytes;
     if (last_lba > std.math.maxInt(u32)) return err_out_of_range;

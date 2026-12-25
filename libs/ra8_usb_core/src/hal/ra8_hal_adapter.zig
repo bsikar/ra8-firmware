@@ -159,7 +159,7 @@ pub const Ra8DcdAdapter = struct {
         return true;
     }
 
-    fn allocPipe(self: *Ra8DcdAdapter, cfg: ch9.EndpointConfig) UsbError!u8 {
+    fn selectPipe(self: *const Ra8DcdAdapter, cfg: ch9.EndpointConfig) UsbError!u8 {
         const range: struct { lo: u8, hi: u8 } = switch (cfg.xfer_type) {
             .isochronous => .{ .lo = 1, .hi = 2 },
             .bulk => .{ .lo = 1, .hi = 5 },
@@ -175,13 +175,6 @@ pub const Ra8DcdAdapter = struct {
         p = range.lo;
         while (p <= range.hi) : (p += 1) {
             if (!self.pipes[p].in_use) {
-                self.pipes[p] = .{
-                    .in_use = true,
-                    .ep_addr = cfg.addr,
-                    .xfer_type = cfg.xfer_type,
-                    .stalled = false,
-                    .mps = cfg.max_packet_size,
-                };
                 return p;
             }
         }
@@ -254,7 +247,7 @@ pub const Ra8DcdAdapter = struct {
 
     fn vtConfigureEndpoint(ctx: *anyopaque, cfg: ch9.EndpointConfig) UsbError!void {
         const self = fromCtx(ctx);
-        const pipe = try self.allocPipe(cfg);
+        const pipe = try self.selectPipe(cfg);
         const dir: Ra8EpDir = if (cfg.addr.isIn()) .in else .out;
         const ep_type = try mapEpType(cfg.xfer_type);
         try mapErr(self.ops.configure_endpoint(
@@ -265,6 +258,13 @@ pub const Ra8DcdAdapter = struct {
             ep_type,
             cfg.max_packet_size,
         ));
+        self.pipes[pipe] = .{
+            .in_use = true,
+            .ep_addr = cfg.addr,
+            .xfer_type = cfg.xfer_type,
+            .stalled = false,
+            .mps = cfg.max_packet_size,
+        };
     }
 
     fn vtUnconfigureEndpoint(ctx: *anyopaque, addr: ch9.EndpointAddr) UsbError!void {
@@ -283,7 +283,6 @@ pub const Ra8DcdAdapter = struct {
     fn vtClearStall(ctx: *anyopaque, addr: ch9.EndpointAddr) UsbError!void {
         const self = fromCtx(ctx);
         const pipe = self.findPipe(addr) orelse return error.NotFound;
-        self.pipes[pipe].stalled = false;
         const dir: Ra8EpDir = if (addr.isIn()) .in else .out;
         const ep_type = try mapEpType(self.pipes[pipe].xfer_type);
         try mapErr(self.ops.configure_endpoint(
@@ -294,6 +293,7 @@ pub const Ra8DcdAdapter = struct {
             ep_type,
             self.pipes[pipe].mps,
         ));
+        self.pipes[pipe].stalled = false;
     }
 
     fn vtIsStalled(ctx: *anyopaque, addr: ch9.EndpointAddr) bool {
@@ -320,6 +320,7 @@ pub const Ra8DcdAdapter = struct {
         if (buf.len > std.math.maxInt(u16)) return error.InvalidArg;
         var rx: u16 = 0;
         try mapErr(self.ops.queue_out(self.speed, pipe, buf.ptr, @intCast(buf.len), &rx));
+        if (rx > buf.len) return error.IoError;
         _ = self.pushEvent(.{ .xfer_complete = .{
             .ep_addr = addr,
             .status = .ok,
@@ -339,6 +340,7 @@ pub const Ra8DcdAdapter = struct {
         try mapErr(self.ops.dcp_out_arm(self.speed));
         var rx: u16 = 0;
         try mapErr(self.ops.dcp_out_read(self.speed, buf.ptr, @intCast(buf.len), &rx));
+        if (rx > buf.len) return error.IoError;
         _ = self.pushEvent(.{ .xfer_complete = .{
             .ep_addr = ch9.EndpointAddr.init(0, .out),
             .status = .ok,
@@ -452,12 +454,20 @@ pub const Ra8HcdAdapter = struct {
         self.enabled = active;
     }
 
+    fn validatePipe(self: *const Ra8HcdAdapter, id: u8) UsbError!void {
+        if (id == 0 or id >= self.pipes.len or !self.pipes[id]) return error.InvalidArg;
+    }
+
     fn vtOpenPipe(ctx: *anyopaque, cfg: hcd_mod.PipeConfig) UsbError!hcd_mod.PipeHandle {
         const self = fromCtx(ctx);
-        const lo: u8 = if (cfg.xfer_type == .interrupt) 6 else 1;
-        const hi: u8 = if (cfg.xfer_type == .interrupt) 9 else 5;
-        var p: u8 = lo;
-        while (p <= hi) : (p += 1) {
+        const range: struct { lo: u8, hi: u8 } = switch (cfg.xfer_type) {
+            .isochronous => .{ .lo = 1, .hi = 2 },
+            .bulk => .{ .lo = 1, .hi = 5 },
+            .interrupt => .{ .lo = 6, .hi = 9 },
+            .control => return error.InvalidArg,
+        };
+        var p: u8 = range.lo;
+        while (p <= range.hi) : (p += 1) {
             if (!self.pipes[p]) {
                 try mapErr(self.ops.host_set_target(self.speed, cfg.dev_addr));
                 const dir: Ra8EpDir = if (cfg.ep_addr.isIn()) .in else .out;
@@ -496,9 +506,11 @@ pub const Ra8HcdAdapter = struct {
         if (setup.direction() == .in and setup.w_length > 0) {
             const cap: u16 = @intCast(@min(data_in.len, setup.w_length));
             try mapErr(self.ops.host_control_xfer(self.speed, &raw_setup, data_in.ptr, cap, &actual));
+            if (actual > cap) return error.IoError;
             return actual;
         }
         if (data_out.len > 0) {
+            if (data_out.len > std.math.maxInt(u16)) return error.InvalidArg;
             // Host HAL takes mutable buffer pointer for both directions.
             try mapErr(self.ops.host_control_xfer(
                 self.speed,
@@ -507,6 +519,7 @@ pub const Ra8HcdAdapter = struct {
                 @intCast(data_out.len),
                 &actual,
             ));
+            if (actual > data_out.len) return error.IoError;
             return actual;
         }
         try mapErr(self.ops.host_control_xfer(self.speed, &raw_setup, null, 0, &actual));
@@ -515,6 +528,7 @@ pub const Ra8HcdAdapter = struct {
 
     fn vtBulkOut(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, data: []const u8) UsbError!usize {
         const self = fromCtx(ctx);
+        try self.validatePipe(pipe.id);
         if (data.len > std.math.maxInt(u16)) return error.InvalidArg;
         try mapErr(self.ops.host_set_target(self.speed, pipe.dev_addr));
         try mapErr(self.ops.host_bulk_out(self.speed, pipe.id, data.ptr, @intCast(data.len)));
@@ -523,15 +537,18 @@ pub const Ra8HcdAdapter = struct {
 
     fn vtBulkIn(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, buf: []u8) UsbError!usize {
         const self = fromCtx(ctx);
+        try self.validatePipe(pipe.id);
         if (buf.len > std.math.maxInt(u16)) return error.InvalidArg;
         try mapErr(self.ops.host_set_target(self.speed, pipe.dev_addr));
         var rx: u16 = 0;
         try mapErr(self.ops.host_bulk_in(self.speed, pipe.id, buf.ptr, @intCast(buf.len), &rx));
+        if (rx > buf.len) return error.IoError;
         return rx;
     }
 
     fn vtClearPipeHalt(ctx: *anyopaque, pipe: hcd_mod.PipeHandle) UsbError!void {
         const self = fromCtx(ctx);
+        try self.validatePipe(pipe.id);
         try mapErr(self.ops.host_set_target(self.speed, pipe.dev_addr));
         const dir: Ra8EpDir = if (pipe.ep_addr.isIn()) .in else .out;
         try mapErr(self.ops.host_pipe_setup(
@@ -765,4 +782,59 @@ test "Ra8HcdAdapter manages host reset, speed detection, pipes, and transfers" {
     h.closePipe(p_bulk);
     h.deinit();
     try std.testing.expect(!g_mock.host_inited);
+}
+
+test "Ra8DcdAdapter rolls back failed endpoint configure and preserves stall on failed clear" {
+    g_mock = .{};
+    var adapter = Ra8DcdAdapter.init(.hs, &mock_ops);
+    const d = adapter.dcd();
+    const ep1 = ch9.EndpointAddr.init(1, .in);
+
+    // Failed configure must not leak a hardware pipe slot.
+    g_mock.fail_next = true;
+    try std.testing.expectError(error.IoError, d.configureEndpoint(.{ .addr = ep1, .xfer_type = .bulk, .max_packet_size = 512 }));
+    try std.testing.expectError(error.NotFound, d.stallEndpoint(ep1));
+
+    // Subsequent configure succeeds and claims PIPE1.
+    try d.configureEndpoint(.{ .addr = ep1, .xfer_type = .bulk, .max_packet_size = 512 });
+    try std.testing.expectEqual(@as(u8, 1), g_mock.last_pipe);
+
+    // Failed clearStall must leave endpoint stalled.
+    try d.stallEndpoint(ep1);
+    try std.testing.expect(d.isStalled(ep1));
+    g_mock.fail_next = true;
+    try std.testing.expectError(error.IoError, d.clearStall(ep1));
+    try std.testing.expect(d.isStalled(ep1));
+}
+
+test "Ra8HcdAdapter rejects invalid pipe configs, closed pipes, and oversized control data" {
+    g_mock = .{};
+    var adapter = Ra8HcdAdapter.init(.fs, &mock_ops);
+    const h = adapter.hcd();
+
+    try std.testing.expectError(error.InvalidArg, h.openPipe(.{
+        .dev_addr = 1,
+        .ep_addr = ch9.EndpointAddr.init(0, .out),
+        .xfer_type = .control,
+        .max_packet_size = 64,
+    }));
+
+    // Isochronous pipes are restricted to PIPE1..PIPE2 on RA8D2.
+    const iso1 = try h.openPipe(.{ .dev_addr = 1, .ep_addr = ch9.EndpointAddr.init(1, .in), .xfer_type = .isochronous, .max_packet_size = 64 });
+    const iso2 = try h.openPipe(.{ .dev_addr = 1, .ep_addr = ch9.EndpointAddr.init(2, .in), .xfer_type = .isochronous, .max_packet_size = 64 });
+    try std.testing.expectEqual(@as(u8, 1), iso1.id);
+    try std.testing.expectEqual(@as(u8, 2), iso2.id);
+    try std.testing.expectError(error.NoResources, h.openPipe(.{ .dev_addr = 1, .ep_addr = ch9.EndpointAddr.init(3, .in), .xfer_type = .isochronous, .max_packet_size = 64 }));
+
+    // Closed pipe must reject transfers and halt clear.
+    h.closePipe(iso1);
+    var rx: [8]u8 = @splat(0);
+    try std.testing.expectError(error.InvalidArg, h.bulkIn(iso1, &rx));
+    try std.testing.expectError(error.InvalidArg, h.bulkOut(iso1, "hi"));
+    try std.testing.expectError(error.InvalidArg, h.clearPipeHalt(iso1));
+
+    // Control OUT transfer larger than u16 max must return InvalidArg instead of trapping.
+    var big_out: [65536]u8 = @splat(0);
+    const setup = ch9.SetupPacket{ .bm_request_type = 0x00, .b_request = 0x00, .w_value = 0, .w_index = 0, .w_length = 0 };
+    try std.testing.expectError(error.InvalidArg, h.controlTransfer(1, 64, setup, &big_out, &rx));
 }

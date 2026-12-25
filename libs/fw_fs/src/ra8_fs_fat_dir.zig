@@ -94,6 +94,7 @@ fn state_of(directory: *align(1) c.ra8_fs_dir_t) ?*DirPrivate {
 /// the caller one callback per visible entry. Returns 1 when the
 /// end-of-directory marker was hit so the caller can stop.
 fn visit_sector(m: *const Mount, buf: [*]u8, lfn: *c.lfn_state_t, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) u8 {
+    const callback = cb orelse return 1;
     const eps = fs_prim.priv_dir_eps(m);
     var e: u32 = 0;
     while (e < eps) : (e += 1) {
@@ -136,7 +137,7 @@ fn visit_sector(m: *const Mount, buf: [*]u8, lfn: *c.lfn_state_t, cb: c.ra8_fs_l
         const size: u64 = fs_prim.priv_rd32(ent + off_file_size);
         const long_ptr: [*:0]const u8 = @ptrCast(&lname);
         const short_ptr: [*:0]const u8 = @ptrCast(&short_name);
-        cb.?(if (have_long) long_ptr else short_ptr, ent[off_attr], size, ctx);
+        callback(if (have_long) long_ptr else short_ptr, ent[off_attr], size, ctx);
         fs_lfn.priv_lfn_reset(lfn);
     }
     return 0;
@@ -196,9 +197,9 @@ fn internal_listdir_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8, 
 /// delegates the format-specific sector walk and records clean end in the
 /// stable cursor before returning the walk result. An error is returned
 /// unchanged even when the walker also reports end.
-fn internal_fat_dir_advance_sector(state: *DirPrivate) u16 {
+fn internal_fat_dir_advance_sector(state: *DirPrivate, m: *const Mount) u16 {
     var end: u8 = 0;
-    const step = fs_dir_walk.priv_dir_walk_next_sector(state.mount.?, &state.fat_walk, &end);
+    const step = fs_dir_walk.priv_dir_walk_next_sector(m, &state.fat_walk, &end);
     if (end != 0) {
         state.finished = true;
     }
@@ -210,9 +211,9 @@ fn internal_fat_dir_advance_sector(state: *DirPrivate) u16 {
 /// valid LFN fragments, until a visible entry is copied, the directory's end
 /// marker is found, or the sector is exhausted. `state.fat_walk.entry_idx`
 /// is a byte offset and ends past every entry inspected.
-fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: *c.ra8_fs_dirent_t, out_entry: *bool) void {
-    const bps = fs_prim.priv_bps(state.mount.?);
-    while (state.fat_walk.entry_idx < bps) {
+fn internal_fat_dir_scan_sector(state: *DirPrivate, m: *const Mount, sector: [*]const u8, out: *c.ra8_fs_dirent_t, out_entry: *bool) void {
+    const bps = fs_prim.priv_bps(m);
+    while (bps >= entry_bytes and state.fat_walk.entry_idx <= bps - entry_bytes) {
         const entry: [*]const u8 = sector + @as(usize, state.fat_walk.entry_idx);
         state.fat_walk.entry_idx += entry_bytes;
         if (entry[off_name] == marker_free_perm) {
@@ -245,8 +246,9 @@ fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: *c
             }
         }
         var n: usize = 0;
-        while (name[n] != 0) : (n += 1) {}
-        @memcpy(out.*.name[0 .. n + 1], name[0 .. n + 1]);
+        while (n + 1 < out.*.name.len and name[n] != 0) : (n += 1) {}
+        @memcpy(out.*.name[0..n], name[0..n]);
+        out.*.name[n] = 0;
         out.*.attr = entry[off_attr];
         out.*.size_bytes = fs_prim.priv_rd32(entry + off_file_size);
         fs_lfn.priv_lfn_reset(&state.fat_lfn);
@@ -260,12 +262,12 @@ fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: *c
 /// name/attribute/size value per successful step. The cursor advances
 /// monotonically and `out` never borrows sector scratch; a sector is
 /// re-read on a later call, so total work stays linear in entries.
-fn internal_fat_dir_next(state: *DirPrivate, out: *c.ra8_fs_dirent_t, out_entry: *bool) u16 {
+fn internal_fat_dir_next(state: *DirPrivate, m: *const Mount, out: *c.ra8_fs_dirent_t, out_entry: *bool) u16 {
     out_entry.* = false;
-    const bps = fs_prim.priv_bps(state.mount.?);
+    const bps = fs_prim.priv_bps(m);
     while (!state.finished) {
-        if (state.fat_walk.entry_idx >= bps) {
-            const step = internal_fat_dir_advance_sector(state);
+        if (bps < entry_bytes or state.fat_walk.entry_idx > bps - entry_bytes) {
+            const step = internal_fat_dir_advance_sector(state, m);
             if (step != ok) {
                 return step;
             }
@@ -274,11 +276,11 @@ fn internal_fat_dir_next(state: *DirPrivate, out: *c.ra8_fs_dirent_t, out_entry:
             }
         }
         const sector: [*]u8 = fs_fat_bytes.priv_sec_walk();
-        const err = fs_prim.priv_read_sector(state.mount.?, state.fat_walk.cur_lba, sector);
+        const err = fs_prim.priv_read_sector(m, state.fat_walk.cur_lba, sector);
         if (err != ok) {
             return err;
         }
-        internal_fat_dir_scan_sector(state, sector, out, out_entry);
+        internal_fat_dir_scan_sector(state, m, sector, out, out_entry);
         if (out_entry.* or state.finished) {
             return ok;
         }
@@ -521,13 +523,17 @@ pub export fn ra8_fs_dir_next(directory_opt: ?*align(1) c.ra8_fs_dir_t, out_opt:
     out.* = std.mem.zeroes(c.ra8_fs_dirent_t);
     out_entry.* = false;
     fs_lock.priv_lock_acquire();
-    const mounted = state.mount != null and state.mount.?.in_use != 0;
-    var err: u16 = if (mounted) ok else err_invalid_state;
-    if (err == ok and !state.finished) {
-        if (state.mount.?.type == fs_type_exfat) {
-            err = fs_exfat_mutate.priv_exfat_dir_next(state.mount.?, &state.exfat_cursor, out, out_entry);
-        } else {
-            err = internal_fat_dir_next(state, out, out_entry);
+    var err: u16 = err_invalid_state;
+    if (state.mount) |m| {
+        if (m.in_use != 0) {
+            err = ok;
+            if (!state.finished) {
+                if (m.type == fs_type_exfat) {
+                    err = fs_exfat_mutate.priv_exfat_dir_next(m, &state.exfat_cursor, out, out_entry);
+                } else {
+                    err = internal_fat_dir_next(state, m, out, out_entry);
+                }
+            }
         }
     }
     if (err == ok and !out_entry.*) {

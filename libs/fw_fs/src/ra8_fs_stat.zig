@@ -231,6 +231,7 @@ fn stat_exfat(m: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
     var leaf: ?[*:0]const u8 = null;
     const pe = fs_exfat_dir.priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (pe != ok) return pe;
+    const leaf_ptr = leaf orelse return err_not_found;
     var pos: [set_max]c.exfat_setpos_t = @splat(std.mem.zeroes(c.exfat_setpos_t));
     var count: u32 = 0;
     var file_e: [entry_len]u8 = @splat(0);
@@ -238,7 +239,7 @@ fn stat_exfat(m: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
     const err = fs_exfat_mutate.priv_exfat_find_set(
         m,
         &parent,
-        leaf.?,
+        leaf_ptr,
         &pos,
         @intCast(set_max),
         &count,
@@ -293,19 +294,19 @@ fn stat_fat(handle: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
 /// consumed and a directory never has to be mistaken for a zero-byte file to
 /// be reported at all.
 fn stat_locked(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
-    if (handle == null) return err_null_ptr;
-    if (path == null) return err_null_ptr;
-    if (out == null) return err_null_ptr;
-    if (handle.?.in_use == 0) return err_invalid_state;
-    out.?.* = std.mem.zeroes(Stat);
-    if (path_is_root(path.?)) {
-        stat_root(handle.?, out.?);
+    const m = handle orelse return err_null_ptr;
+    const p = path orelse return err_null_ptr;
+    const dst = out orelse return err_null_ptr;
+    if (m.in_use == 0) return err_invalid_state;
+    dst.* = std.mem.zeroes(Stat);
+    if (path_is_root(p)) {
+        stat_root(m, dst);
         return ok;
     }
-    if (handle.?.type == c.k_ra8_fs_type_exfat) {
-        return stat_exfat(handle.?, path.?, out.?);
+    if (m.type == c.k_ra8_fs_type_exfat) {
+        return stat_exfat(m, p, dst);
     }
-    return stat_fat(handle.?, path.?, out.?);
+    return stat_fat(m, p, dst);
 }
 
 pub export fn ra8_fs_stat(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) callconv(.c) u16 {

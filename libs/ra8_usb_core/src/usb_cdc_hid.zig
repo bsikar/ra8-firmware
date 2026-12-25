@@ -45,7 +45,10 @@ fn findEndpoints(
     ep_in.* = null;
     ep_out.* = null;
     var cur = iface.ux_slave_interface_first_endpoint;
+    var ep_steps: usize = 0;
     while (cur) |ep| {
+        if (ep_steps >= 32) break;
+        ep_steps += 1;
         const attr = ep.ux_slave_endpoint_descriptor.bmAttributes & 0x03;
         const addr = ep.ux_slave_endpoint_descriptor.bEndpointAddress;
         if (attr == want_attr) {
@@ -142,7 +145,9 @@ pub export fn _ux_device_class_cdc_acm_read(
     requested_length: usize,
     actual_length: ?*usize,
 ) callconv(.c) u32 {
+    if (actual_length) |out| out.* = 0;
     const inst = cdc_acm orelse return t.UX_ERROR;
+    if (requested_length > 0 and buffer == null) return t.UX_ERROR;
     const ep = inst.ep_out orelse return t.UX_ERROR;
     const tr = &ep.ux_slave_endpoint_transfer_request;
     tr.ux_slave_transfer_request_data_pointer = buffer;
@@ -159,7 +164,9 @@ pub export fn _ux_device_class_cdc_acm_write(
     requested_length: usize,
     actual_length: ?*usize,
 ) callconv(.c) u32 {
+    if (actual_length) |out| out.* = 0;
     const inst = cdc_acm orelse return t.UX_ERROR;
+    if (requested_length > 0 and buffer == null) return t.UX_ERROR;
     const ep = inst.ep_in orelse return t.UX_ERROR;
     const tr = &ep.ux_slave_endpoint_transfer_request;
     tr.ux_slave_transfer_request_data_pointer = buffer;
@@ -232,11 +239,12 @@ pub export fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callc
                         var ev: t.UxSlaveClassHidEvent = .{
                             .ux_device_class_hid_event_report_id = @truncate(w_val),
                             .ux_device_class_hid_event_report_type = w_val >> 8,
-                            .ux_device_class_hid_event_length = tr.ux_slave_transfer_request_actual_length,
+                            .ux_device_class_hid_event_length = 0,
                         };
                         if (tr.ux_slave_transfer_request_data_pointer) |dp| {
-                            const n = @min(@as(usize, ev.ux_device_class_hid_event_length), ev.ux_device_class_hid_event_buffer.len);
+                            const n = @min(@as(usize, tr.ux_slave_transfer_request_actual_length), ev.ux_device_class_hid_event_buffer.len);
                             @memcpy(ev.ux_device_class_hid_event_buffer[0..n], dp[0..n]);
+                            ev.ux_device_class_hid_event_length = @intCast(n);
                         }
                         return cb(&s_hid, &ev);
                     }

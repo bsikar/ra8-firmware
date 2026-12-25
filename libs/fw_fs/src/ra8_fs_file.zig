@@ -149,7 +149,9 @@ fn open_existing(handle: *Mount, entry: [*]const u8, lba: u64, off: u32, mode: M
     if (mode == mode_write) {
         const err = truncate_existing(handle, f, lba, off);
         if (err != ok) {
+            f.dirty = 0;
             f.in_use = 0;
+            f.mount = null;
             return err;
         }
     } else if (mode == mode_append) {
@@ -216,19 +218,18 @@ fn create_new(handle: *const Mount, parent: *const DirLoc, leaf: [*:0]const u8, 
 /// one, otherwise resolve the parent and either open the existing entry or
 /// create a new file (write/append modes only).
 pub fn priv_open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) callconv(.c) u16 {
-    if (handle == null or path == null or out_file == null) {
-        return err_null_ptr;
-    }
-    const m = handle.?;
+    const m = handle orelse return err_null_ptr;
+    const p = path orelse return err_null_ptr;
+    const out = out_file orelse return err_null_ptr;
     if (m.in_use == 0) {
         return err_invalid_state;
     }
     if (m.type == c.k_ra8_fs_type_exfat) {
-        return fs_exfat_read.priv_exfat_open(m, path.?, mode, out_file.?);
+        return fs_exfat_read.priv_exfat_open(m, p, mode, out);
     }
     var parent = std.mem.zeroes(DirLoc);
     var leaf: [*:0]const u8 = undefined;
-    const rerr = fs_resolve.priv_resolve_parent(m, path.?, &parent, &leaf);
+    const rerr = fs_resolve.priv_resolve_parent(m, p, &parent, &leaf);
     if (rerr != ok) {
         return rerr;
     }
@@ -237,7 +238,7 @@ pub fn priv_open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_f
     var entry: [entry_bytes]u8 = @splat(0);
     const err = fs_lfn_find.priv_dir_lookup_any(m, &parent, leaf, &lba, &off, &entry);
     if (err == ok) {
-        return open_existing(m, &entry, lba, off, mode, out_file.?);
+        return open_existing(m, &entry, lba, off, mode, out);
     }
     if (err != err_not_found) {
         return err;
@@ -247,7 +248,7 @@ pub fn priv_open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_f
     }
     // Creation no longer needs an 8.3-representable name: `priv_dir_reserve()`
     // generates the alias and reserves the chain's slots.
-    return create_new(m, &parent, leaf, mode, out_file.?);
+    return create_new(m, &parent, leaf, mode, out);
 }
 
 /// Stamp the final modification time of a file that was written. `ra8_fs_write`
@@ -258,7 +259,7 @@ pub fn priv_open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_f
 /// a file that has just stopped growing is exactly when the count is worth
 /// committing.
 fn close_stamp(file: *File) u16 {
-    const m: *const Mount = file.mount.?;
+    const m: *const Mount = file.mount orelse return err_invalid_state;
     // exFAT keeps its metadata in a checksummed entry set, not one 32-byte
     // directory entry, so the close flush is the same commit every write
     // already performs -- stamp, patch, checksum, write.
@@ -283,13 +284,14 @@ fn close_stamp(file: *File) u16 {
 /// already closed or whose mount has gone: the dir-entry LBA would be read
 /// against a mount slot that now describes some other card.
 pub fn priv_close_locked(file: ?*File) callconv(.c) u16 {
-    if (file == null) {
-        return err_null_ptr;
-    }
-    const f = file.?;
+    const f = file orelse return err_null_ptr;
     var err = ok;
-    if (f.dirty != 0 and f.in_use != 0 and f.mount != null and f.mount.?.in_use != 0) {
-        err = close_stamp(f);
+    if (f.dirty != 0 and f.in_use != 0) {
+        if (f.mount) |m| {
+            if (m.in_use != 0) {
+                err = close_stamp(f);
+            }
+        }
     }
     f.dirty = 0;
     f.in_use = 0;

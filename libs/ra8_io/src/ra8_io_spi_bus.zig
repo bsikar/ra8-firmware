@@ -23,10 +23,10 @@ pub const Ops = @import("fw_if").spi_bus_ops.BusOps;
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
 /// The bound vtable, or the error the C front end returned for this bus.
-fn vtable(bus: ?*const Bus) union(enum) { iface: *const Iface, err: u16 } {
+fn vtable(bus: ?*const Bus) union(enum) { bound: struct { bus: *const Bus, iface: *const Iface }, err: u16 } {
     const b = bus orelse return .{ .err = err_null_ptr };
     const i = b.iface orelse return .{ .err = err_not_initialized };
-    return .{ .iface = i };
+    return .{ .bound = .{ .bus = b, .iface = i } };
 }
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
@@ -36,30 +36,30 @@ fn missing(message: [*:0]const u8) u16 {
 }
 
 pub export fn ra8_io_spi_bus_xfer8(bus: ?*const Bus, tx: u8, rx: ?*u8) u16 {
-    const i = switch (vtable(bus)) {
-        .iface => |i| i,
+    const b = switch (vtable(bus)) {
+        .bound => |b| b,
         .err => |e| return e,
     };
-    const op = i.xfer8 orelse return missing("backend xfer8 op missing");
-    return op(bus.?.ctx, tx, rx);
+    const op = b.iface.xfer8 orelse return missing("backend xfer8 op missing");
+    return op(b.bus.ctx, tx, rx);
 }
 
 pub export fn ra8_io_spi_bus_write_read(bus: ?*const Bus, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
-    const i = switch (vtable(bus)) {
-        .iface => |i| i,
+    const b = switch (vtable(bus)) {
+        .bound => |b| b,
         .err => |e| return e,
     };
-    const op = i.write_read orelse return missing("backend write_read op missing");
-    return op(bus.?.ctx, tx, rx, len, width);
+    const op = b.iface.write_read orelse return missing("backend write_read op missing");
+    return op(b.bus.ctx, tx, rx, len, width);
 }
 
 pub export fn ra8_io_spi_bus_set_clock(bus: ?*const Bus, baud_hz: u32, pclk_hz: u32) u16 {
-    const i = switch (vtable(bus)) {
-        .iface => |i| i,
+    const b = switch (vtable(bus)) {
+        .bound => |b| b,
         .err => |e| return e,
     };
-    const op = i.set_clock orelse return missing("backend set_clock op missing");
-    return op(bus.?.ctx, baud_hz, pclk_hz);
+    const op = b.iface.set_clock orelse return missing("backend set_clock op missing");
+    return op(b.bus.ctx, baud_hz, pclk_hz);
 }
 
 /// The trampoline as_ops installs: ctx is the bound bus itself.
@@ -69,12 +69,12 @@ fn opsXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
 }
 
 pub export fn ra8_io_spi_bus_as_ops(bus: ?*const Bus, out: ?*Ops) u16 {
-    switch (vtable(bus)) {
-        .iface => {},
+    const b = switch (vtable(bus)) {
+        .bound => |b| b,
         .err => |e| return e,
-    }
+    };
     const o = out orelse return missing("out must not be nullptr");
     o.xfer8 = &opsXfer8;
-    o.ctx = @ptrCast(@constCast(bus.?));
+    o.ctx = @ptrCast(@constCast(b.bus));
     return ok;
 }

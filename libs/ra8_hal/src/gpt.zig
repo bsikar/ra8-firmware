@@ -290,10 +290,11 @@ export fn ra8_gpt_three_phase_open(cfg: ?*const gpt.ThreePhaseCfg) u16 {
     const c = cfg orelse return nullFail("three_phase cfg must not be nullptr");
     if (phase.open) return invalid_state;
     for (c.channels) |ch| if (ch >= gpt.channel_count) return invalid_arg;
+    const r0 = reg(c.channels[0]) orelse return invalid_arg;
     const rc = openPhases(c);
     if (rc != ok) return rc;
     // One GTSTR write on the U channel starts all three on the same edge.
-    gpt.guarded(hw, gpt.regs(c.channels[0]).?, gpt.off.gtstr, phase.mask);
+    gpt.guarded(hw, r0, gpt.off.gtstr, phase.mask);
     phase.open = true;
     common.ra8_log_emit_info_val(tag, "three_phase open mask", phase.mask);
     return ok;
@@ -301,16 +302,22 @@ export fn ra8_gpt_three_phase_open(cfg: ?*const gpt.ThreePhaseCfg) u16 {
 
 export fn ra8_gpt_three_phase_set_duty(u_duty: u32, v_duty: u32, w_duty: u32) u16 {
     if (!phase.open) return invalid_state;
+    const r0 = reg(phase.channels[0]) orelse return invalid_state;
     const duties = [_]u32{ u_duty, v_duty, w_duty };
-    const period = hw.read32(gpt.regs(phase.channels[0]).? + gpt.off.gtpr);
+    const period = hw.read32(r0 + gpt.off.gtpr);
     for (duties) |d| if (d > period) return invalid_arg;
-    for (phase.channels, duties) |ch, d| gpt.phaseDuty(hw, gpt.regs(ch).?, d);
+    for (phase.channels, duties) |ch, d| {
+        const rc = reg(ch) orelse return invalid_state;
+        gpt.phaseDuty(hw, rc, d);
+    }
     return ok;
 }
 
 export fn ra8_gpt_three_phase_close() u16 {
     if (!phase.open) return invalid_state;
-    gpt.guarded(hw, gpt.regs(phase.channels[0]).?, gpt.off.gtstp, phase.mask);
+    if (reg(phase.channels[0])) |r0| {
+        gpt.guarded(hw, r0, gpt.off.gtstp, phase.mask);
+    }
     for (phase.channels) |ch| _ = ra8_gpt_deinit(ch);
     phase.mask = 0;
     phase.open = false;

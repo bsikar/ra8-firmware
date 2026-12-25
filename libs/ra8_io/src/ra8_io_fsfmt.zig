@@ -7,6 +7,7 @@
 //! ra8_io_fsfmt.c, which is deleted. fw_fs is reached as externs with
 //! opaque handles, so ra8_io still does not import it.
 
+const std = @import("std");
 const ns = @import("ra8_io_vfs_namespace.zig");
 
 const tag = "ra8_io_fsfmt";
@@ -150,16 +151,20 @@ fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) ca
 
 fn nativeDirOpen(mount: H, path: Path, state: *anyopaque, state_bytes: u32) callconv(.c) u16 {
     if (state_bytes < @sizeOf(FsDir)) return err_no_mem;
+    if (!std.mem.isAligned(@intFromPtr(state), @alignOf(FsDir))) return err_invalid_arg;
     const dir: *FsDir = @ptrCast(@alignCast(state));
     dir.* = .{};
     return ra8_fs_dir_open(mount, path, dir);
 }
 fn nativeDirNext(state: H, out: *anyopaque, out_entry: *bool) callconv(.c) u16 {
     const s = state orelse return err_null_ptr;
+    if (!std.mem.isAligned(@intFromPtr(s), @alignOf(FsDir))) return err_invalid_arg;
+    if (!std.mem.isAligned(@intFromPtr(out), @alignOf(FsDirent))) return err_invalid_arg;
     return ra8_fs_dir_next(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(out)), out_entry);
 }
 fn nativeDirClose(state: H) callconv(.c) u16 {
     const s = state orelse return err_null_ptr;
+    if (!std.mem.isAligned(@intFromPtr(s), @alignOf(FsDir))) return err_invalid_arg;
     return ra8_fs_dir_close(@ptrCast(@alignCast(s)));
 }
 fn nativeUnlink(mount: H, path: Path) callconv(.c) u16 {
@@ -328,6 +333,7 @@ pub export fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 
         o.* = &fmt_fat;
         return ok;
     }
+    o.* = null;
     return err_invalid_arg;
 }
 
@@ -336,8 +342,10 @@ const ProbeFn = *align(1) const fn (*const anyopaque) callconv(.c) bool;
 pub export fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16 {
     const b = backend orelse return nullPtr("backend must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
+    o.* = null;
     for (reg[0..count]) |f| {
-        const probe: ProbeFn = @ptrCast(f.ops.probe.?);
+        const probe_raw = f.ops.probe orelse continue;
+        const probe: ProbeFn = @ptrCast(probe_raw);
         if (probe(b)) {
             o.* = f;
             return ok;
