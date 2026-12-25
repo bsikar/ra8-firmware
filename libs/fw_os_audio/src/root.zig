@@ -3,7 +3,8 @@
 //!
 //! Public umbrella for `fw_os_audio`: always-running Cortex-M33 (`cpu1`)
 //! audiophile Audio Daemon, versioned zero-allocation `fw_rpc` protocol,
-//! lock-free mini-player snapshot channel, and `fw_os` `AudioClient`.
+//! real `fw_audio` DSP pipeline backend, hardware-sink adapter, lock-free
+//! mini-player snapshot channel, and `fw_os` `AudioClient`.
 
 const std = @import("std");
 
@@ -13,6 +14,8 @@ pub const routing = @import("routing.zig");
 pub const snapshot = @import("snapshot.zig");
 pub const daemon = @import("daemon.zig");
 pub const client = @import("client.zig");
+pub const dsp_pipeline = @import("dsp_pipeline.zig");
+pub const hw_adapter = @import("hw_adapter.zig");
 
 // Top-level ergonomic re-exports.
 pub const protocol_version = protocol.protocol_version;
@@ -53,6 +56,17 @@ pub const AudioDaemon = daemon.AudioDaemon;
 pub const AudioBackend = client.AudioBackend;
 pub const AudioClient = client.AudioClient;
 
+pub const PcmSource = dsp_pipeline.PcmSource;
+pub const PcmSink = dsp_pipeline.PcmSink;
+pub const SourceRead = dsp_pipeline.SourceRead;
+pub const SoftMuteRamp = dsp_pipeline.SoftMuteRamp;
+pub const DspMetrics = dsp_pipeline.DspMetrics;
+pub const DspAudioPipeline = dsp_pipeline.DspAudioPipeline;
+
+pub const DacControl = hw_adapter.DacControl;
+pub const RelayControl = hw_adapter.RelayControl;
+pub const HardwareSinkAdapter = hw_adapter.HardwareSinkAdapter;
+
 test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(protocol);
@@ -61,4 +75,6 @@ test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(snapshot);
     std.testing.refAllDecls(daemon);
     std.testing.refAllDecls(client);
+    std.testing.refAllDecls(dsp_pipeline);
+    std.testing.refAllDecls(hw_adapter);
 }

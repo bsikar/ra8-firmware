@@ -215,9 +215,7 @@ pub const AudioDaemon = struct {
             }
         }
 
-        if (self.state == .playing and !self.routing.isTransitioning() and
-            !self.routing.hasCriticalFault() and render_budget_frames > 0)
-        {
+        if (self.state == .playing and !self.routing.hasCriticalFault() and render_budget_frames > 0) {
             self.renderStep(render_budget_frames);
         }
 
