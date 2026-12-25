@@ -75,7 +75,8 @@ pub fn priv_read_sector(m: *const Mount, lba: u64, buf: [*]u8) u16 {
     // error, not a crash; callers get not_supported and can report it.
     if (m.backend.read_block == null) return c.k_ra8_err_not_supported;
     const abs = std.math.add(u64, lba, m.partition_base_lba) catch return c.k_ra8_err_out_of_range;
-    return m.backend.read_block.?(m.backend.ctx, abs, 1, buf);
+    const read_fn = m.backend.read_block orelse return c.k_ra8_err_null_ptr;
+    return read_fn(m.backend.ctx, abs, 1, buf);
 }
 
 /// Write one sector through the mount's block backend, adding the partition
@@ -83,7 +84,8 @@ pub fn priv_read_sector(m: *const Mount, lba: u64, buf: [*]u8) u16 {
 pub fn priv_write_sector(m: *const Mount, lba: u64, buf: [*]const u8) callconv(.c) u16 {
     if (m.backend.write_block == null) return c.k_ra8_err_not_supported;
     const abs = std.math.add(u64, lba, m.partition_base_lba) catch return c.k_ra8_err_out_of_range;
-    return m.backend.write_block.?(m.backend.ctx, abs, 1, buf);
+    const write_fn = m.backend.write_block orelse return c.k_ra8_err_null_ptr;
+    return write_fn(m.backend.ctx, abs, 1, buf);
 }
 
 /// Whether `value` reads as an end-of-chain marker on this FAT type. The

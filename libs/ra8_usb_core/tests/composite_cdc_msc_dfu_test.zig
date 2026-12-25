@@ -215,3 +215,25 @@ test "Composite CDC-ACM + MSC-BOT + DFU 1.1 concurrent multi-interface routing o
     const rn2 = cdc_dev.read(node.dcd(), &cdc_rx);
     try std.testing.expectEqualStrings("still-works", cdc_rx[0..rn2]);
 }
+
+test "CompositeBuilder rolls back interface and endpoint state on allocation failure" {
+    var b = composite.CompositeBuilder.init(.{ .vendor_id = 0x045B, .product_id = 0x2199 });
+    // Exhaust all IN endpoints 1..15 so addCdcAcm fails mid-allocation after claiming interfaces.
+    var ep: u4 = 1;
+    while (true) : (ep += 1) {
+        try b.reserveEndpoint(ch9.EndpointAddr.init(ep, .in));
+        if (ep == 15) break;
+    }
+    const before_iface = b.next_iface;
+    const before_in = b.used_ep_in;
+    const before_out = b.used_ep_out;
+    const before_slots = b.slot_count;
+    const before_iad = b.uses_iad;
+
+    try std.testing.expectError(error.NoResources, b.addCdcAcm(.{}));
+    try std.testing.expectEqual(before_iface, b.next_iface);
+    try std.testing.expectEqual(before_in, b.used_ep_in);
+    try std.testing.expectEqual(before_out, b.used_ep_out);
+    try std.testing.expectEqual(before_slots, b.slot_count);
+    try std.testing.expectEqual(before_iad, b.uses_iad);
+}

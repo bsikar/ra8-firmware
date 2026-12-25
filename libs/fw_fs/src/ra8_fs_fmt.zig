@@ -323,7 +323,8 @@ fn zeroRun(backend: *const Backend, lba: u64, count: u64, bps: u32) u16 {
         if (chunk > count - done) {
             chunk = @intCast(count - done);
         }
-        const err = backend.write_block.?(backend.ctx, lba + done, chunk, &zero_chunk);
+        const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+        const err = write_fn(backend.ctx, lba + done, chunk, &zero_chunk);
         if (err != ok) {
             return err;
         }
@@ -366,7 +367,8 @@ fn seedFats(backend: *const Backend, g: *const Geom) u16 {
     var f: u32 = 0;
     while (f < num_fats) : (f += 1) {
         const fat_lba: u64 = @as(u64, g.reserved_sectors) + @as(u64, f) * g.fat_size_sectors;
-        const err = backend.write_block.?(backend.ctx, fat_lba, 1, scratch);
+        const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+        const err = write_fn(backend.ctx, fat_lba, 1, scratch);
         if (err != ok) {
             return err;
         }
@@ -389,11 +391,12 @@ fn writeFsinfo(backend: *const Backend, g: *const Geom, boot: [*]const u8) u16 {
     fs_fat_core.priv_wr32(scratch + fsi_free_off, free_count);
     fs_fat_core.priv_wr32(scratch + fsi_nxt_off, f32_nxt_free);
     fs_fat_core.priv_wr32(scratch + fsi_trail_off, fsi_trail_sig);
-    const err = backend.write_block.?(backend.ctx, fsinfo_lba, 1, scratch);
+    const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+    const err = write_fn(backend.ctx, fsinfo_lba, 1, scratch);
     if (err != ok) {
         return err;
     }
-    return backend.write_block.?(backend.ctx, bkboot_lba, 1, boot);
+    return write_fn(backend.ctx, bkboot_lba, 1, boot);
 }
 
 /// A sectors-per-cluster hint is valid when 0 (auto), or a power of two in
@@ -428,7 +431,8 @@ pub fn priv_fmt_emit_volume(backend: *const Backend, g: *const Geom, label: ?[*:
     if (err != ok) {
         return err;
     }
-    err = backend.write_block.?(backend.ctx, 0, 1, boot);
+    const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+    err = write_fn(backend.ctx, 0, 1, boot);
     if (err != ok) {
         return err;
     }

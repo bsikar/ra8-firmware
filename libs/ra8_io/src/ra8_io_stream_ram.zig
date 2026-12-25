@@ -47,7 +47,10 @@ fn ramWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) c
     const room = st.cap - st.len;
     const fits = len <= room;
     const accepted = if (fits) len else room;
-    if (accepted != 0) @memcpy(st.buf.?[st.len..][0..accepted], src[0..accepted]);
+    if (accepted != 0) {
+        const dst = st.buf orelse return nullPtr("state.buf must not be nullptr");
+        @memcpy(dst[st.len..][0..accepted], src[0..accepted]);
+    }
     st.len += accepted;
     if (out_written) |out| out.* = accepted;
     return if (fits) ok else err_no_mem;

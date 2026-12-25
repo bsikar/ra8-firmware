@@ -142,37 +142,40 @@ pub export fn display_get_caps(d: ?*const Handle, out: ?*Caps) callconv(.c) u16 
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
     const destination = out orelse return nullPtr(tag, "out must not be nullptr");
-    const iface = s_handle.iface.?;
-    return iface.get_caps.?(s_handle.ctx, destination);
+    const iface = s_handle.iface orelse return implementation.err_null_ptr;
+    const fn_ptr = iface.get_caps orelse return implementation.err_null_ptr;
+    return fn_ptr(s_handle.ctx, destination);
 }
 
 pub export fn display_get_framebuffer(d: ?*const Handle, out: ?*Fb) callconv(.c) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
     const destination = out orelse return nullPtr(tag, "out must not be nullptr");
-    const iface = s_handle.iface.?;
-    return iface.get_framebuffer.?(s_handle.ctx, destination);
+    const iface = s_handle.iface orelse return implementation.err_null_ptr;
+    const fn_ptr = iface.get_framebuffer orelse return implementation.err_null_ptr;
+    return fn_ptr(s_handle.ctx, destination);
 }
 
 pub export fn display_flush(d: ?*const Handle, rect: Rect, hint: u8) callconv(.c) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
-    const iface = s_handle.iface.?;
-    return iface.flush.?(s_handle.ctx, rect, hint);
+    const iface = s_handle.iface orelse return implementation.err_null_ptr;
+    const fn_ptr = iface.flush orelse return implementation.err_null_ptr;
+    return fn_ptr(s_handle.ctx, rect, hint);
 }
 
 pub export fn display_clear(d: ?*const Handle, color: u32) callconv(.c) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
-    const iface = s_handle.iface.?;
-    return iface.clear.?(s_handle.ctx, color);
+    const iface = s_handle.iface orelse return implementation.err_null_ptr;
+    const fn_ptr = iface.clear orelse return implementation.err_null_ptr;
+    return fn_ptr(s_handle.ctx, color);
 }
 
 pub export fn display_deinit(d: ?*const Handle) callconv(.c) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
-    const iface = s_handle.iface.?;
-    const err = iface.deinit.?(s_handle.ctx);
+    const err = if (s_handle.iface) |iface| if (iface.deinit) |fn_ptr| fn_ptr(s_handle.ctx) else implementation.err_null_ptr else implementation.err_null_ptr;
     // Always drop the handle on deinit so a follow-up init can run, even if
     // the backend reported a tear-down error. The deinit error is still
     // returned to the caller.
@@ -185,8 +188,9 @@ pub export fn display_deinit(d: ?*const Handle) callconv(.c) u16 {
 pub export fn display_full_rect(d: ?*const Handle) callconv(.c) Rect {
     if (validateHandle(d) != implementation.err_ok) return Rect.empty;
     var caps: Caps = .{};
-    const iface = s_handle.iface.?;
-    if (iface.get_caps.?(s_handle.ctx, &caps) != implementation.err_ok) return Rect.empty;
+    const iface = s_handle.iface orelse return Rect.empty;
+    const fn_ptr = iface.get_caps orelse return Rect.empty;
+    if (fn_ptr(s_handle.ctx, &caps) != implementation.err_ok) return Rect.empty;
     return implementation.rectFromCaps(caps);
 }
 

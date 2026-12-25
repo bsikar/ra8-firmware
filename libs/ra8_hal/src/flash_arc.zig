@@ -81,7 +81,7 @@ export fn ra8_flash_arc_increment(counter: u8) u16 {
     err = readLocked(counter, &cur);
     if (err == ok) {
         const max = arc.maxCount(counter, hw.read16(arc.arccs_addr));
-        err = if (cur + 1 > max) common.k_ra8_err_out_of_range else counterCmd(arc.mcntselr(counter), arc.cmd_increment);
+        err = if (cur >= max) common.k_ra8_err_out_of_range else counterCmd(arc.mcntselr(counter), arc.cmd_increment);
     }
     const exit_err = ra8_flash_exit_pe_mode();
     return if (err == ok) exit_err else err;

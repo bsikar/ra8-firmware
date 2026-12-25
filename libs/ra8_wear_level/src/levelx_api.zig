@@ -153,43 +153,56 @@ comptime {
 }
 
 fn norTrampolineRead(ctx: ?*anyopaque, off: u64, dst: []u8) Error!void {
-    const drv: *const CNorDriver = @ptrCast(@alignCast(ctx.?));
-    const rc = drv.read_fn.?(drv.ctx, off, dst.ptr, @intCast(dst.len));
+    const raw = ctx orelse return Error.InvalidConfig;
+    const drv: *const CNorDriver = @ptrCast(@alignCast(raw));
+    const read_fn = drv.read_fn orelse return Error.InvalidConfig;
+    const rc = read_fn(drv.ctx, off, dst.ptr, @intCast(dst.len));
     try unmapDriverStatus(rc);
 }
 
 fn norTrampolineProgram(ctx: ?*anyopaque, off: u64, src: []const u8) Error!void {
-    const drv: *const CNorDriver = @ptrCast(@alignCast(ctx.?));
-    const rc = drv.program_fn.?(drv.ctx, off, src.ptr, @intCast(src.len));
+    const raw = ctx orelse return Error.InvalidConfig;
+    const drv: *const CNorDriver = @ptrCast(@alignCast(raw));
+    const program_fn = drv.program_fn orelse return Error.InvalidConfig;
+    const rc = program_fn(drv.ctx, off, src.ptr, @intCast(src.len));
     try unmapDriverStatus(rc);
 }
 
 fn norTrampolineErase(ctx: ?*anyopaque, block: u32) Error!void {
-    const drv: *const CNorDriver = @ptrCast(@alignCast(ctx.?));
-    const rc = drv.erase_block_fn.?(drv.ctx, block);
+    const raw = ctx orelse return Error.InvalidConfig;
+    const drv: *const CNorDriver = @ptrCast(@alignCast(raw));
+    const erase_fn = drv.erase_block_fn orelse return Error.InvalidConfig;
+    const rc = erase_fn(drv.ctx, block);
     try unmapDriverStatus(rc);
 }
 
 fn nandTrampolineRead(ctx: ?*anyopaque, blk: u32, page: u32, dst: []u8, spare: []u8) Error!void {
-    const drv: *const CNandDriver = @ptrCast(@alignCast(ctx.?));
-    const rc = drv.read_page_fn.?(drv.ctx, blk, page, dst.ptr, @intCast(dst.len), spare.ptr, @intCast(spare.len));
+    const raw = ctx orelse return Error.InvalidConfig;
+    const drv: *const CNandDriver = @ptrCast(@alignCast(raw));
+    const read_fn = drv.read_page_fn orelse return Error.InvalidConfig;
+    const rc = read_fn(drv.ctx, blk, page, dst.ptr, @intCast(dst.len), spare.ptr, @intCast(spare.len));
     try unmapDriverStatus(rc);
 }
 
 fn nandTrampolineProgram(ctx: ?*anyopaque, blk: u32, page: u32, src: []const u8, spare: []const u8) Error!void {
-    const drv: *const CNandDriver = @ptrCast(@alignCast(ctx.?));
-    const rc = drv.program_page_fn.?(drv.ctx, blk, page, src.ptr, @intCast(src.len), spare.ptr, @intCast(spare.len));
+    const raw = ctx orelse return Error.InvalidConfig;
+    const drv: *const CNandDriver = @ptrCast(@alignCast(raw));
+    const program_fn = drv.program_page_fn orelse return Error.InvalidConfig;
+    const rc = program_fn(drv.ctx, blk, page, src.ptr, @intCast(src.len), spare.ptr, @intCast(spare.len));
     try unmapDriverStatus(rc);
 }
 
 fn nandTrampolineErase(ctx: ?*anyopaque, blk: u32) Error!void {
-    const drv: *const CNandDriver = @ptrCast(@alignCast(ctx.?));
-    const rc = drv.erase_block_fn.?(drv.ctx, blk);
+    const raw = ctx orelse return Error.InvalidConfig;
+    const drv: *const CNandDriver = @ptrCast(@alignCast(raw));
+    const erase_fn = drv.erase_block_fn orelse return Error.InvalidConfig;
+    const rc = erase_fn(drv.ctx, blk);
     try unmapDriverStatus(rc);
 }
 
 fn nandTrampolineMarkBad(ctx: ?*anyopaque, blk: u32) Error!void {
-    const drv: *const CNandDriver = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return Error.InvalidConfig;
+    const drv: *const CNandDriver = @ptrCast(@alignCast(raw));
     if (drv.mark_bad_block_fn) |mfn| {
         try unmapDriverStatus(mfn(drv.ctx, blk));
     }

@@ -221,9 +221,11 @@ pub const CompositeBuilder = struct {
     }
 
     pub fn addCdcAcm(self: *CompositeBuilder, opts: CdcAcmOpts) UsbError!cdc_acm.CdcAcmConfig {
-        if (self.slot_count >= max_functions or self.next_iface + 2 > max_interfaces) {
+        if (self.slot_count >= max_functions or max_interfaces - self.next_iface < 2) {
             return error.NoResources;
         }
+        const saved = self.*;
+        errdefer self.* = saved;
         const comm_if = try self.allocInterface();
         const data_if = try self.allocInterface();
         const ep_notif = try self.allocInEp();
@@ -248,9 +250,11 @@ pub const CompositeBuilder = struct {
     }
 
     pub fn addMsc(self: *CompositeBuilder, opts: MscOpts) UsbError!msc_bot.MscConfig {
-        if (self.slot_count >= max_functions or self.next_iface + 1 > max_interfaces) {
+        if (self.slot_count >= max_functions or max_interfaces - self.next_iface < 1) {
             return error.NoResources;
         }
+        const saved = self.*;
+        errdefer self.* = saved;
         const iface = try self.allocInterface();
         const pair = try self.allocEndpointPair();
         try self.recordSlot(.{
@@ -272,9 +276,11 @@ pub const CompositeBuilder = struct {
     }
 
     pub fn addDfu(self: *CompositeBuilder, opts: DfuOpts) UsbError!dfu.DfuConfig {
-        if (self.slot_count >= max_functions or self.next_iface + 1 > max_interfaces) {
+        if (self.slot_count >= max_functions or max_interfaces - self.next_iface < 1) {
             return error.NoResources;
         }
+        const saved = self.*;
+        errdefer self.* = saved;
         const iface = try self.allocInterface();
         try self.recordSlot(.{
             .kind = .dfu,
@@ -294,9 +300,11 @@ pub const CompositeBuilder = struct {
     }
 
     pub fn addHid(self: *CompositeBuilder, opts: HidOpts) UsbError!hid.HidConfig {
-        if (self.slot_count >= max_functions or self.next_iface + 1 > max_interfaces) {
+        if (self.slot_count >= max_functions or max_interfaces - self.next_iface < 1) {
             return error.NoResources;
         }
+        const saved = self.*;
+        errdefer self.* = saved;
         const iface = try self.allocInterface();
         const ep_in = try self.allocInEp();
         const ep_out: ?ch9.EndpointAddr = if (opts.with_out_ep) try self.allocOutEp() else null;
@@ -322,9 +330,11 @@ pub const CompositeBuilder = struct {
     pub fn addUac2(self: *CompositeBuilder, opts: Uac2Opts) UsbError!uac2_audio.Uac2Config {
         const needed_ifaces: u8 = 1 + @as(u8, @intFromBool(opts.enable_speaker)) +
             @as(u8, @intFromBool(opts.enable_mic));
-        if (self.slot_count >= max_functions or self.next_iface + needed_ifaces > max_interfaces) {
+        if (self.slot_count >= max_functions or max_interfaces - self.next_iface < needed_ifaces) {
             return error.NoResources;
         }
+        const saved = self.*;
+        errdefer self.* = saved;
         const ac_if = try self.allocInterface();
         const spk_if = if (opts.enable_speaker) try self.allocInterface() else 0;
         const mic_if = if (opts.enable_mic) try self.allocInterface() else 0;

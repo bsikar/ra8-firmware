@@ -181,3 +181,13 @@ test "legacy format v1 packaging can be requested explicitly" {
     try std.testing.expectEqual(@as(u32, 1), head.format_version);
     try std.testing.expectEqual(@as(usize, 160 + code.len + data.len), bytes.len);
 }
+
+test "header rejects code_len + data_len u32 overflow when icon is present" {
+    var icon: [appimg.Format.icon_bytes]u8 = @splat(0x5A);
+    var bad = manifest;
+    bad.icon = &icon;
+    try std.testing.expectError(
+        appimg.Error.OutOfRange,
+        pack.header(bad, 0x8000_0001, 0x8000_0001),
+    );
+}

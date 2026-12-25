@@ -267,8 +267,9 @@ pub fn verifyBundleSession(
     if (session.stage != @backingInt(pl.Stage.staged)) return Err.invalid_state.raw();
 
     session.stage = @backingInt(pl.Stage.verifying);
+    const readback_fn = session.cfg.storage.readback orelse return sess.transitionRollback(session, Err.null_ptr.raw());
     var hdr_buf: [header_bytes]u8 = undefined;
-    const rd_hdr = session.cfg.storage.readback.?(
+    const rd_hdr = readback_fn(
         session.cfg.storage.ctx,
         0,
         &hdr_buf,
@@ -288,7 +289,7 @@ pub fn verifyBundleSession(
 
     const meta_span: usize = @intCast(expectedPayloadsOffset(hdr.image_count));
     var meta_buf: [header_bytes + max_images * desc_bytes + sig_slot_bytes]u8 = undefined;
-    const rd_meta = session.cfg.storage.readback.?(
+    const rd_meta = readback_fn(
         session.cfg.storage.ctx,
         0,
         &meta_buf,
@@ -316,8 +317,9 @@ pub fn verifyBundleSession(
     }
 
     if (session.cfg.decl.enforce_rollback) {
+        const read_floor_fn = session.cfg.rollback.read_floor orelse return sess.transitionRollback(session, Err.null_ptr.raw());
         var floor: u32 = 0;
-        const read_err = session.cfg.rollback.read_floor.?(session.cfg.rollback.ctx, &floor);
+        const read_err = read_floor_fn(session.cfg.rollback.ctx, &floor);
         if (read_err != Err.ok.raw()) return sess.transitionRollback(session, read_err);
         if (hdr.bundle_version < floor) {
             return sess.transitionRollback(session, Err.validation_failed.raw());

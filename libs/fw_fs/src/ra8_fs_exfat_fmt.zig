@@ -171,11 +171,12 @@ pub fn internal_exfat_build_vbr(sec: [*]u8, g: *const Geom) callconv(.c) void {
 /// `k_exfat_fmt_backup_lba` sectors later; the first failure aborts so the
 /// backup write is skipped rather than half-applied.
 pub fn internal_exfat_wr_dual(b: *const c.ra8_fs_backend_t, part_lba: u64, lba: u32, buf: [*]const u8) callconv(.c) u16 {
-    const err = b.write_block.?(b.ctx, part_lba +% lba, 1, buf);
+    const write_fn = b.write_block orelse return c.k_ra8_err_null_ptr;
+    const err = write_fn(b.ctx, part_lba +% lba, 1, buf);
     if (err != ok) {
         return err;
     }
-    return b.write_block.?(b.ctx, part_lba +% lba +% fmt_backup_lba, 1, buf);
+    return write_fn(b.ctx, part_lba +% lba +% fmt_backup_lba, 1, buf);
 }
 
 /// Store a 32-bit little-endian word at 32-bit-word slot `idx` of a sector.
@@ -307,7 +308,8 @@ pub fn internal_exfat_write_fat(backend: *const c.ra8_fs_backend_t, g: *const Ge
         internal_exfat_put32(&fs_fat_state.g_fs_scratch, clus, if (clus < upc_last) clus + 1 else fmt_fat_eoc);
     }
     internal_exfat_put32(&fs_fat_state.g_fs_scratch, g.root_cluster, fmt_fat_eoc);
-    return backend.write_block.?(backend.ctx, g.part_lba +% g.fat_offset, 1, &fs_fat_state.g_fs_scratch);
+    const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+    return write_fn(backend.ctx, g.part_lba +% g.fat_offset, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// Zero the allocation-bitmap region, then mark the pre-allocated clusters
@@ -332,7 +334,8 @@ pub fn internal_exfat_write_bitmap(backend: *const c.ra8_fs_backend_t, g: *const
     if (rem != 0 and full < g.bps) {
         fs_fat_state.g_fs_scratch[full] = @intCast((@as(u32, 1) << @intCast(rem)) - 1);
     }
-    return backend.write_block.?(backend.ctx, bmp_lba, 1, &fs_fat_state.g_fs_scratch);
+    const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+    return write_fn(backend.ctx, bmp_lba, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// Pack an ASCII volume label into UTF-16LE for the Volume Label entry:
@@ -370,7 +373,8 @@ pub fn internal_exfat_write_root(backend: *const c.ra8_fs_backend_t, g: *const G
     fs_fat_state.g_fs_scratch[de_third] = entry_label;
     const n = internal_exfat_label_utf16(fs_fat_state.g_fs_scratch[de_third + de_lbl_name ..].ptr, label);
     fs_fat_state.g_fs_scratch[de_third + de_lbl_cnt] = @intCast(n);
-    return backend.write_block.?(backend.ctx, g.part_lba +% lba, 1, &fs_fat_state.g_fs_scratch);
+    const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+    return write_fn(backend.ctx, g.part_lba +% lba, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// Encode an LBA as the three-byte CHS field an MBR partition entry carries,
@@ -403,7 +407,8 @@ pub fn internal_exfat_write_mbr(backend: *const c.ra8_fs_backend_t, bps: u32, pa
     fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_lba ..].ptr, part_lba);
     fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_nsect ..].ptr, part_sectors);
     fs_prim.priv_wr16(fs_fat_state.g_fs_scratch[boot_sig_off..].ptr, @intCast(c.k_exfat_fmt_boot_sig));
-    return backend.write_block.?(backend.ctx, 0, 1, &fs_fat_state.g_fs_scratch);
+    const write_fn = backend.write_block orelse return c.k_ra8_err_null_ptr;
+    return write_fn(backend.ctx, 0, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// What the placement step resolves for a device: log2 of the sector size,

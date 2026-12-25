@@ -187,7 +187,8 @@ pub fn internal_read_boot_sector(m: *c.ra8_fs_mount_t, index: u8) callconv(.c) c
 pub fn internal_mount_probe_bps(backend: *const c.ra8_fs_backend_t, m: *c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
     var dev_blocks: u64 = 0;
     var dev_bps: u32 = 0;
-    const cerr = backend.*.get_capacity.?(backend.*.ctx, &dev_blocks, &dev_bps);
+    const cap_fn = backend.*.get_capacity orelse return c.k_ra8_err_null_ptr;
+    const cerr = cap_fn(backend.*.ctx, &dev_blocks, &dev_bps);
     if (cerr != c.k_ra8_ok) {
         return cerr;
     }
@@ -386,7 +387,8 @@ pub fn internal_format_locked(backend_opt: ?*const c.ra8_fs_backend_t, opts_opt:
     }
     var block_count: u64 = 0;
     var block_size: u32 = 0;
-    var err = backend.*.get_capacity.?(backend.*.ctx, &block_count, &block_size);
+    const cap_fn = backend.*.get_capacity orelse return c.k_ra8_err_null_ptr;
+    var err = cap_fn(backend.*.ctx, &block_count, &block_size);
     if (err != c.k_ra8_ok) {
         return err;
     }

@@ -438,3 +438,12 @@ test "RA8FW-1763: AES-256 R=5 PDF 1.7 Extension 3 authentication and decryption"
     const pt = try sec5.decryptString(1, 0, ct, &pt_buf);
     try testing.expectEqualStrings("AES-256 R=5 OK", pt);
 }
+
+test "hashR6 clamps passwords over 127 bytes without overflowing k1_buf" {
+    const long_pw: [200]u8 = @splat('A');
+    const salt = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
+    const ukey: [64]u8 = @splat(0x42);
+    const h_long = pdf.security.hashR6(&long_pw, &salt, &ukey);
+    const h_clamped = pdf.security.hashR6(long_pw[0..127], &salt, ukey[0..48]);
+    try testing.expectEqualSlices(u8, &h_clamped, &h_long);
+}

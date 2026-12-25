@@ -52,12 +52,14 @@ pub fn handshake(state: *SlotState, session: *const cfg.Session) u16 {
 
     var out_byte: u8 = content_handshake;
     var sent: usize = 0;
-    const send_rc = transport.send.?(transport.ctx, @ptrCast(&out_byte), 1, &sent);
+    const send_fn = transport.send orelse return Err.comm_error;
+    const send_rc = send_fn(transport.ctx, @ptrCast(&out_byte), 1, &sent);
     if (send_rc != Err.ok) return transportFault(send_rc);
 
+    const recv_fn = transport.recv orelse return Err.comm_error;
     var in_byte: u8 = 0;
     var received: usize = 0;
-    const recv_rc = transport.recv.?(transport.ctx, @ptrCast(&in_byte), 1, &received);
+    const recv_rc = recv_fn(transport.ctx, @ptrCast(&in_byte), 1, &received);
     if (recv_rc != Err.ok) return transportFault(recv_rc);
 
     state.handshake_done = true;
@@ -67,13 +69,15 @@ pub fn handshake(state: *SlotState, session: *const cfg.Session) u16 {
 pub fn send(state: *SlotState, session: *const cfg.Session, buf: []const u8, out_sent: *usize) u16 {
     _ = state;
     const transport = session.transport;
-    return transport.send.?(transport.ctx, buf.ptr, buf.len, out_sent);
+    const send_fn = transport.send orelse return Err.invalid_arg;
+    return send_fn(transport.ctx, buf.ptr, buf.len, out_sent);
 }
 
 pub fn recv(state: *SlotState, session: *const cfg.Session, buf: []u8, out_received: *usize) u16 {
     _ = state;
     const transport = session.transport;
-    return transport.recv.?(transport.ctx, buf.ptr, buf.len, out_received);
+    const recv_fn = transport.recv orelse return Err.invalid_arg;
+    return recv_fn(transport.ctx, buf.ptr, buf.len, out_received);
 }
 
 /// The fake has no negotiated suite, so the id stays zero and only the

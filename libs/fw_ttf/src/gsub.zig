@@ -68,7 +68,7 @@ pub const Gsub = struct {
         const minor = rd.u16At(2) catch return false;
         if (major != 1 or minor > 1) return false;
         const feat_list_off: usize = rd.u16At(6) catch return false;
-        if (feat_list_off + 2 > gsub.len) return false;
+        if (feat_list_off > gsub.len or gsub.len - feat_list_off < 2) return false;
         const feat_count = rd.u16At(feat_list_off) catch return false;
         var i: usize = 0;
         while (i < feat_count) : (i += 1) {
@@ -156,7 +156,7 @@ pub const Gsub = struct {
 
         const feat_list_off: usize = rd.u16At(6) catch return;
         const lookup_list_off: usize = rd.u16At(8) catch return;
-        if (feat_list_off + 2 > gsub.len or lookup_list_off + 2 > gsub.len) return;
+        if (feat_list_off > gsub.len or gsub.len - feat_list_off < 2 or lookup_list_off > gsub.len or gsub.len - lookup_list_off < 2) return;
         self.lookup_list_off = lookup_list_off;
 
         const feat_count = rd.u16At(feat_list_off) catch return;
@@ -233,7 +233,7 @@ fn collectFeatureLookups(
     if (major != 1 or minor > 1) return null;
     const feat_list_off: usize = rd.u16At(6) catch return null;
     const lookup_list_off: usize = rd.u16At(8) catch return null;
-    if (feat_list_off + 2 > gsub.len or lookup_list_off + 2 > gsub.len) return null;
+    if (feat_list_off > gsub.len or gsub.len - feat_list_off < 2 or lookup_list_off > gsub.len or gsub.len - lookup_list_off < 2) return null;
 
     const feat_count = rd.u16At(feat_list_off) catch return null;
     const lookup_total = rd.u16At(lookup_list_off) catch return null;

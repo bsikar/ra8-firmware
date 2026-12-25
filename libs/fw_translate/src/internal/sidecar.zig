@@ -499,7 +499,7 @@ fn validateInputPageAndBubbleOrder(pages: []const PageEntry, bubbles: []const Bu
     for (pages, 0..) |page, pi| {
         try validatePageHeader(page, pi);
         if (@as(u64, page.first_bubble) != expected_bubble) return Error.InvalidArg;
-        if (expected_bubble + page.bubble_count > bubbles.len) return Error.InvalidArg;
+        if (expected_bubble > bubbles.len or page.bubble_count > bubbles.len - expected_bubble) return Error.InvalidArg;
 
         var seen: [16]u64 = @splat(0);
         var local: usize = 0;
@@ -541,14 +541,14 @@ fn validateFlatTables(
     for (pages, 0..) |page, pi| {
         try validatePageHeader(page, pi);
         if (@as(u64, page.first_bubble) != expected_bubble) return Error.InvalidArg;
-        if (expected_bubble + page.bubble_count > bubbles.len) return Error.InvalidArg;
+        if (expected_bubble > bubbles.len or page.bubble_count > bubbles.len - expected_bubble) return Error.InvalidArg;
 
         var seen: [16]u64 = @splat(0);
         var local: usize = 0;
         while (local < page.bubble_count) : (local += 1) {
             const b = bubbles[@as(usize, page.first_bubble) + local];
             if (@as(u64, b.first_line_break) != expected_lb) return Error.InvalidArg;
-            if (expected_lb + b.line_count > line_breaks.len) return Error.InvalidArg;
+            if (expected_lb > line_breaks.len or b.line_count > line_breaks.len - expected_lb) return Error.InvalidArg;
             try validateOneFlatBubble(page, b, line_breaks[@intCast(expected_lb)..][0..b.line_count], text_pool);
             try markReadingOrder(&seen, page.bubble_count, b.reading_order);
             expected_lb += b.line_count;
@@ -573,14 +573,14 @@ fn validateWireTables(
         const page = readPageEntry(bytes, sections.page_table_off, pi);
         try validatePageHeader(page, pi);
         if (@as(u64, page.first_bubble) != expected_bubble) return Error.InvalidArg;
-        if (expected_bubble + page.bubble_count > bubble_count) return Error.InvalidArg;
+        if (expected_bubble > bubble_count or page.bubble_count > bubble_count - expected_bubble) return Error.InvalidArg;
 
         var seen: [16]u64 = @splat(0);
         var local: u16 = 0;
         while (local < page.bubble_count) : (local += 1) {
             const b = readBubbleRecord(bytes, sections.bubble_table_off, page.first_bubble + local);
             if (@as(u64, b.first_line_break) != expected_lb) return Error.InvalidArg;
-            if (expected_lb + b.line_count > line_break_count) return Error.InvalidArg;
+            if (expected_lb > line_break_count or b.line_count > line_break_count - expected_lb) return Error.InvalidArg;
 
             try validateBoxAndFlags(
                 b.x,

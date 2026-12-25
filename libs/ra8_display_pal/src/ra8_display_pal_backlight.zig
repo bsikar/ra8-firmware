@@ -181,13 +181,15 @@ pub export fn display_backlight_init(dev: ?*BacklightDev, cfg: ?*const Backlight
         return impl.err_invalid_arg;
     }
 
-    const open_err = pwm.iface.?.open.?(pwm.ctx, c.pwm_ch, c.pwm_period_ticks, c.pwm_polarity);
+    const pwm_iface = pwm.iface orelse return impl.err_invalid_state;
+    const open_fn = pwm_iface.open orelse return impl.err_invalid_state;
+    const open_err = open_fn(pwm.ctx, c.pwm_ch, c.pwm_period_ticks, c.pwm_polarity);
     if (open_err != impl.err_ok) return open_err;
 
     if (c.set_enable) |gate_fn| {
         const gate_err = gate_fn(c.ctx, 0);
         if (gate_err != impl.err_ok) {
-            _ = pwm.iface.?.close.?(pwm.ctx, c.pwm_ch);
+            if (pwm_iface.close) |close_fn| _ = close_fn(pwm.ctx, c.pwm_ch);
             return gate_err;
         }
     }

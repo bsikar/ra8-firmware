@@ -233,7 +233,7 @@ pub fn main(init: std.process.Init) u8 {
                 return 1;
             }
             const site_vma = readU32(rec, @offsetOf(elf.Elf32_Rel, "r_offset"));
-            if (site_vma < ram_start or site_vma + 4 > data_end or (site_vma % 4) != 0) return 1;
+            if (site_vma < ram_start or site_vma > data_end or data_end - site_vma < 4 or (site_vma % 4) != 0) return 1;
             sites.append(alloc, site_vma - ram_start) catch return 2;
         }
     }

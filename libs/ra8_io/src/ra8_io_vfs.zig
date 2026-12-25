@@ -217,7 +217,17 @@ fn liveFile(file: *const File) bool {
 /// Unmount an owned slot, then zero it; returns the unmount status.
 fn initSlot(slot: *Slot) u16 {
     var e: u16 = ok;
-    if (slot.in_use and slot.owned) e = op(UnmountFn, slot.format.?.ops.unmount).?(slot.mount_ctx);
+    if (slot.in_use and slot.owned) {
+        if (slot.format) |fmt| {
+            if (op(UnmountFn, fmt.ops.unmount)) |unmount_fn| {
+                e = unmount_fn(slot.mount_ctx);
+            } else {
+                e = err_null_ptr;
+            }
+        } else {
+            e = err_null_ptr;
+        }
+    }
     slot.* = zeroSlot();
     return e;
 }

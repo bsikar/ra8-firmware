@@ -66,7 +66,9 @@ pub fn header(manifest: Manifest, code_len: usize, data_len: usize) Error!Header
         if (icon_data.len != appimg.Format.icon_bytes) return appimg.Error.OutOfRange;
         if (version == appimg.Format.version_v1) return appimg.Error.Validation;
         version = appimg.Format.version_v2;
-        icon_offset = @intCast(code_len + data_len);
+        const payload_sum = std.math.add(usize, code_len, data_len) catch return appimg.Error.OutOfRange;
+        if (payload_sum > limit) return appimg.Error.OutOfRange;
+        icon_offset = @intCast(payload_sum);
         icon_length = @intCast(icon_data.len);
     }
 

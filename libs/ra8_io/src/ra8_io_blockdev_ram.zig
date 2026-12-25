@@ -47,8 +47,12 @@ fn nullPtr(message: [*:0]const u8) u16 {
 }
 
 fn bounds(st: *const State, lba: u32, count: u32) u16 {
+    if (st.storage == null) return nullPtr("storage must not be nullptr");
     if (count > st.block_count) return err_out_of_range;
     if (lba > st.block_count - count) return err_out_of_range;
+    const off = std.math.mul(usize, lba, block_bytes) catch return err_out_of_range;
+    const n = std.math.mul(usize, count, block_bytes) catch return err_out_of_range;
+    _ = std.math.add(usize, off, n) catch return err_out_of_range;
     return ok;
 }
 
