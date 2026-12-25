@@ -18,7 +18,9 @@
     "tests/fs_service_test.zig",
     "tests/scheduler_test.zig",
     "tests/input_buttons_test.zig",
-    "tests/status_bar_test.zig"
+    "tests/status_bar_test.zig",
+    "tests/overlay_ctrl_test.zig",
+    "tests/locale_test.zig"
   ],
   "covered_sources": [
     "src/app.zig",
@@ -31,8 +33,10 @@
     "src/fwapp.zig",
     "src/input_buttons.zig",
     "src/ipc_transport.zig",
+    "src/locale.zig",
     "src/os.zig",
     "src/ota_manager.zig",
+    "src/overlay_ctrl.zig",
     "src/power_policy.zig",
     "src/scheduler.zig",
     "src/service_bus.zig",
@@ -56,8 +60,10 @@
     "tests/fwapp_test.zig",
     "tests/input_buttons_test.zig",
     "tests/ipc_transport_test.zig",
+    "tests/locale_test.zig",
     "tests/os_integration_test.zig",
     "tests/ota_manager_test.zig",
+    "tests/overlay_ctrl_test.zig",
     "tests/power_policy_test.zig",
     "tests/scheduler_test.zig",
     "tests/service_bus_test.zig",
@@ -68,5 +74,5 @@
     "tests/ui_layout_test.zig",
     "tests/ui_primitives_test.zig"
   ],
-  "minimum_tests": 70
+  "minimum_tests": 78
 }

@@ -96,6 +96,11 @@ const CounterApp = struct {
   long-power shutdown, 10s force-reset); plus unified top status-bar model
   & Light/Dark E-Ink `Canvas` renderer (`HH:MM`, 2S battery/charging/PD,
   Wi-Fi RSSI, BT codec, audio route/mute, frontlight %, sync/thermal).
+- **`os.overlay_ctrl` & `os.locale`:** Zero-heap Quick Shade / Modal /
+  Toast Banner queue controller with focus trapping, timeout expiry,
+  priority preemption, and `toCompositorLayers()` z-order export; plus
+  locale/unit/number/duration formatting, RTL direction metadata, and
+  high-contrast/font-scale preference invariants.
 
 ## Building & Testing
 

@@ -48,6 +48,8 @@ pub fn build(b: *std.Build) void {
         "tests/scheduler_test.zig",
         "tests/input_buttons_test.zig",
         "tests/status_bar_test.zig",
+        "tests/overlay_ctrl_test.zig",
+        "tests/locale_test.zig",
     };
     for (roots) |root| {
         const test_module = b.createModule(.{

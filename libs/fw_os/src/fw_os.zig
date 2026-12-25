@@ -26,6 +26,8 @@ pub const fs_service_mod = @import("fs_service.zig");
 pub const scheduler_mod = @import("scheduler.zig");
 pub const input_buttons_mod = @import("input_buttons.zig");
 pub const status_bar_mod = @import("status_bar.zig");
+pub const overlay_ctrl_mod = @import("overlay_ctrl.zig");
+pub const locale_mod = @import("locale.zig");
 pub const ui = @import("ui/ui.zig");
 
 // Core display / color / capacity constants
@@ -253,6 +255,30 @@ pub const StatusBarOptions = status_bar_mod.StatusBarOptions;
 pub const StatusBarRenderer = status_bar_mod.StatusBarRenderer;
 pub const StatusBarController = status_bar_mod.StatusBarController;
 pub const status_bar = status_bar_mod;
+
+// Unified Quick Shade / Modal / Toast overlay controller & compositor layer export
+pub const OverlayPriority = overlay_ctrl_mod.OverlayPriority;
+pub const OverlayKind = overlay_ctrl_mod.OverlayKind;
+pub const FocusTarget = overlay_ctrl_mod.FocusTarget;
+pub const ToastBanner = overlay_ctrl_mod.ToastBanner;
+pub const ModalEntry = overlay_ctrl_mod.ModalEntry;
+pub const ModalOptions = overlay_ctrl_mod.ModalOptions;
+pub const ToastOptions = overlay_ctrl_mod.ToastOptions;
+pub const CompositorLayer = overlay_ctrl_mod.CompositorLayer;
+pub const CompositorLayerSnapshot = overlay_ctrl_mod.CompositorLayerSnapshot;
+pub const OverlayAction = overlay_ctrl_mod.OverlayAction;
+pub const OverlayTickResult = overlay_ctrl_mod.OverlayTickResult;
+pub const OverlayConfig = overlay_ctrl_mod.OverlayConfig;
+pub const OverlayController = overlay_ctrl_mod.OverlayController;
+pub const overlay_ctrl = overlay_ctrl_mod;
+
+// Locale formatting, RTL metadata & high-contrast/font-scale preference invariants
+pub const UnitSystem = locale_mod.UnitSystem;
+pub const DurationStyle = locale_mod.DurationStyle;
+pub const LocaleId = locale_mod.LocaleId;
+pub const LocaleInfo = locale_mod.LocaleInfo;
+pub const DisplayPrefs = locale_mod.DisplayPrefs;
+pub const locale = locale_mod;
 
 test {
     std.testing.refAllDecls(@This());
