@@ -1,0 +1,20 @@
+{
+  "test_roots": [
+    "tests/verify_test.zig"
+  ],
+  "covered_sources": [
+    "src/fs_util.zig",
+    "src/schema.zig",
+    "src/app_zon.zig",
+    "src/hil_lanes.zig",
+    "src/hil_conf.zig",
+    "src/parity.zig",
+    "src/manifest.zig",
+    "src/affected.zig",
+    "src/diff_legacy.zig",
+    "src/root.zig",
+    "src/main.zig",
+    "tests/verify_test.zig"
+  ],
+  "minimum_tests": 12
+}
