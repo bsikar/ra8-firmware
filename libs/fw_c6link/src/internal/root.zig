@@ -43,10 +43,12 @@ const Tag = vocab.Tag;
 const Envelope = vocab.Envelope;
 
 /// Build a well-formed envelope around `payload_bytes` body octets.
-fn sealed(buf: []u8, body_len: u16, fill: u8) []const u8 {
-    const at = tlv.open(buf, body_len).?;
-    @memset(buf[at..][0..body_len], fill);
-    return buf[0 .. at + body_len];
+fn sealed(buf: []u8, body_len: u16, fill: u8) ![]const u8 {
+    const at = tlv.open(buf, body_len) orelse return error.TestUnexpectedResult;
+    const total = @as(usize, at) + @as(usize, body_len);
+    if (total > buf.len) return error.TestUnexpectedResult;
+    @memset(buf[at..total], fill);
+    return buf[0..total];
 }
 
 test "the envelope costs twelve bytes" {
@@ -57,7 +59,7 @@ test "the envelope costs twelve bytes" {
 
 test "open writes both tag headers and the endpoint name" {
     var buf: [300]u8 = undefined;
-    const at = tlv.open(&buf, 0x0102).?;
+    const at = tlv.open(&buf, 0x0102) orelse return error.TestUnexpectedResult;
 
     try std.testing.expectEqual(Envelope.overhead, at);
     try std.testing.expectEqual(Tag.epname, buf[0]);
@@ -82,9 +84,9 @@ test "open refuses a body that would overflow a 16-bit span" {
 
 test "body round-trips what open laid down" {
     var buf: [64]u8 = undefined;
-    const pkt = sealed(&buf, 5, 0xAB);
+    const pkt = try sealed(&buf, 5, 0xAB);
 
-    const found = tlv.body(pkt).?;
+    const found = tlv.body(pkt) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(usize, 5), found.len);
     try std.testing.expectEqualSlices(u8, &.{ 0xAB, 0xAB, 0xAB, 0xAB, 0xAB }, found);
     try std.testing.expectEqual(&pkt[Envelope.overhead], &found[0]);
@@ -92,22 +94,22 @@ test "body round-trips what open laid down" {
 
 test "body accepts an event envelope as well as a response" {
     var buf: [64]u8 = undefined;
-    _ = sealed(&buf, 2, 0x11);
+    _ = try sealed(&buf, 2, 0x11);
     @memcpy(buf[Tag.value..][0..Ep.len], Ep.evt);
 
-    const found = tlv.body(buf[0 .. Envelope.overhead + 2]).?;
+    const found = tlv.body(buf[0 .. Envelope.overhead + 2]) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(usize, 2), found.len);
 }
 
 test "body rejects a payload shorter than the envelope" {
     var buf: [64]u8 = undefined;
-    _ = sealed(&buf, 4, 0x22);
+    _ = try sealed(&buf, 4, 0x22);
     try std.testing.expectEqual(@as(?[]const u8, null), tlv.body(buf[0 .. Envelope.overhead - 1]));
 }
 
 test "body rejects a wrong tag type on either tag" {
     var buf: [64]u8 = undefined;
-    const len = sealed(&buf, 4, 0x22).len;
+    const len = (try sealed(&buf, 4, 0x22)).len;
 
     buf[Tag.type_at] = Tag.data;
     try std.testing.expectEqual(@as(?[]const u8, null), tlv.body(buf[0..len]));
@@ -119,48 +121,48 @@ test "body rejects a wrong tag type on either tag" {
 
 test "body rejects an endpoint-name length that is not six" {
     var buf: [64]u8 = undefined;
-    const len = sealed(&buf, 4, 0x22).len;
+    const len = (try sealed(&buf, 4, 0x22)).len;
     buf[Tag.len_lo] = 5;
     try std.testing.expectEqual(@as(?[]const u8, null), tlv.body(buf[0..len]));
 }
 
 test "body rejects an unknown endpoint name, one octet is enough" {
     var buf: [64]u8 = undefined;
-    const len = sealed(&buf, 4, 0x22).len;
+    const len = (try sealed(&buf, 4, 0x22)).len;
     buf[Tag.value + 3] = 'X';
     try std.testing.expectEqual(@as(?[]const u8, null), tlv.body(buf[0..len]));
 }
 
 test "a name mixed from both endpoints is accepted, one octet at a time" {
     var buf: [64]u8 = undefined;
-    const len = sealed(&buf, 4, 0x22).len;
+    const len = (try sealed(&buf, 4, 0x22)).len;
     buf[Tag.value + 3] = Ep.evt[3];
     try std.testing.expect(tlv.body(buf[0..len]) != null);
 }
 
 test "body rejects an empty body" {
     var buf: [64]u8 = undefined;
-    _ = tlv.open(&buf, 0).?;
+    _ = tlv.open(&buf, 0) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(?[]const u8, null), tlv.body(buf[0..Envelope.overhead]));
 }
 
 test "body rejects a declared body longer than the payload" {
     var buf: [64]u8 = undefined;
-    const len = sealed(&buf, 4, 0x22).len;
+    const len = (try sealed(&buf, 4, 0x22)).len;
     buf[Envelope.data_tag + Tag.len_lo] = 5;
     try std.testing.expectEqual(@as(?[]const u8, null), tlv.body(buf[0..len]));
 }
 
 test "body reads the declared length little-endian" {
     var buf: [600]u8 = undefined;
-    const pkt = sealed(&buf, 0x0101, 0x33);
-    const found = tlv.body(pkt).?;
+    const pkt = try sealed(&buf, 0x0101, 0x33);
+    const found = tlv.body(pkt) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(usize, 0x0101), found.len);
 }
 
 test "body ignores octets past the declared body" {
     var buf: [64]u8 = undefined;
-    _ = sealed(&buf, 3, 0x44);
-    const found = tlv.body(buf[0 .. Envelope.overhead + 8]).?;
+    _ = try sealed(&buf, 3, 0x44);
+    const found = tlv.body(buf[0 .. Envelope.overhead + 8]) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(usize, 3), found.len);
 }

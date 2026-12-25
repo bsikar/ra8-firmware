@@ -32,11 +32,16 @@ comptime {
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
-/// The bound vtable, or the error the C front end returned for this handle.
-fn vtable(netif: ?*const Bus) union(enum) { iface: *const Iface, err: u16 } {
+const Bound = struct {
+    iface: *const Iface,
+    ctx: ?*anyopaque,
+};
+
+/// The bound vtable and context, or the error the C front end returned for this handle.
+fn vtable(netif: ?*const Bus) union(enum) { bound: Bound, err: u16 } {
     const n = netif orelse return .{ .err = err_null_ptr };
     const i = n.iface orelse return .{ .err = err_not_initialized };
-    return .{ .iface = i };
+    return .{ .bound = .{ .iface = i, .ctx = n.ctx } };
 }
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
@@ -47,20 +52,20 @@ fn missing(message: [*:0]const u8) u16 {
 
 /// `ra8_io_netif_send`: hand one frame to the bound transport.
 pub export fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u16) u16 {
-    const i = switch (vtable(netif)) {
-        .iface => |i| i,
+    const b = switch (vtable(netif)) {
+        .bound => |b| b,
         .err => |e| return e,
     };
-    const op = i.send orelse return missing("backend send op missing");
-    return op(netif.?.ctx, frame, len);
+    const op = b.iface.send orelse return missing("backend send op missing");
+    return op(b.ctx, frame, len);
 }
 
 /// `ra8_io_netif_poll`: pump the transport and drain at most one frame.
 pub export fn ra8_io_netif_poll(netif: ?*const Bus, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
-    const i = switch (vtable(netif)) {
-        .iface => |i| i,
+    const b = switch (vtable(netif)) {
+        .bound => |b| b,
         .err => |e| return e,
     };
-    const op = i.poll orelse return missing("backend poll op missing");
-    return op(netif.?.ctx, out_buf, inout_len);
+    const op = b.iface.poll orelse return missing("backend poll op missing");
+    return op(b.ctx, out_buf, inout_len);
 }

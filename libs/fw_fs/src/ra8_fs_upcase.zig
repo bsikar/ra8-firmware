@@ -420,8 +420,8 @@ pub export fn priv_exfat_upcase_unit(unit: u16) callconv(.c) u16 {
         if (w >= words) break; // a trailing run tag with no count
         const run: u32 = word(w);
         w += 1;
-        if (unit < idx + run) return unit; // inside an identity run
-        idx += run;
+        if (unit < idx +| run) return unit; // inside an identity run
+        idx +|= run;
     }
     return unit;
 }
@@ -434,17 +434,20 @@ pub export fn priv_exfat_upcase_checksum() callconv(.c) u32 {
 /// Writes the table to `abs_lba..`, zero-padding the last sector, and returns
 /// its checksum in `out_csum`. Stops at the first failed sector write.
 pub fn priv_exfat_write_upcase(backend: *const c.ra8_fs_backend_t, abs_lba: u64, bps: u32, out_csum: *u32) callconv(.c) u16 {
+    const write_block = backend.write_block orelse return c.k_ra8_err_null_ptr;
+    if (bps == 0 or bps > fs_fat_state.g_fs_scratch.len) return c.k_ra8_err_invalid_arg;
     const scratch: [*]u8 = &fs_fat_state.g_fs_scratch;
-    const secs = (table_bytes + bps - 1) / bps;
+    const secs = (table_bytes - 1) / bps + 1;
     var cs: u32 = 0;
     var off: u32 = 0;
     var s: u32 = 0;
     while (s < secs) : (s += 1) {
+        const lba = std.math.add(u64, abs_lba, s) catch return c.k_ra8_err_invalid_arg;
         @memset(scratch[0..bps], 0);
         const n = @min(table_bytes - off, bps);
         @memcpy(scratch[0..n], table[off..][0..n]);
         cs = fs_exfat_fmt.priv_exfat_csum32(cs, scratch, n);
-        const err = backend.write_block.?(backend.ctx, abs_lba + s, 1, scratch);
+        const err = write_block(backend.ctx, lba, 1, scratch);
         if (err != ok) return err;
         off += n;
     }

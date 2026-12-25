@@ -50,14 +50,18 @@ pub const SearchHit = struct {
     snippet_len: u16 = 0,
     snippet_match_start: u16 = 0,
     snippet_match_len: u16 = 0,
-    snippet: [MAX_SNIPPET_BYTES]u8 = undefined,
+    snippet: [MAX_SNIPPET_BYTES]u8 = @splat(0),
 
     pub fn snippetSlice(self: *const SearchHit) []const u8 {
-        return self.snippet[0..self.snippet_len];
+        const len = @min(@as(usize, self.snippet_len), self.snippet.len);
+        return self.snippet[0..len];
     }
 
     pub fn matchedSlice(self: *const SearchHit) []const u8 {
-        return self.snippet[self.snippet_match_start .. self.snippet_match_start + self.snippet_match_len];
+        const len = @min(@as(usize, self.snippet_len), self.snippet.len);
+        const start = @min(@as(usize, self.snippet_match_start), len);
+        const end = @min(start +| @as(usize, self.snippet_match_len), len);
+        return self.snippet[start..end];
     }
 };
 
@@ -176,7 +180,8 @@ fn scanSegment(
 ) IndexError!void {
     var i: u32 = 0;
     while (i < hdr.doc_count and summary.hits_found < out_hits.len) : (i += 1) {
-        const meta = try index.readDocMeta(seg, hdr, hdr.base_doc_id + i);
+        const doc_id = std.math.add(u32, hdr.base_doc_id, i) catch break;
+        const meta = try index.readDocMeta(seg, hdr, doc_id);
         if (!docPassesFilters(index, meta, options)) continue;
         summary.candidates_verified += 1;
         try verifyDoc(meta, text_source, query, options, scratch, out_hits, summary);
@@ -267,14 +272,16 @@ fn matchAllTerms(page_text: []const u8, query: []const u8) ?AllTermsResult {
         if (term.len == 0) continue;
 
         const span = tok_mod.findNormalizedMatch(page_text, term, false, 0) orelse return null;
-        if (first_span == null or span.byte_offset < first_span.?.byte_offset) {
+        if (first_span) |prev| {
+            if (span.byte_offset < prev.byte_offset) first_span = span;
+        } else {
             first_span = span;
         }
-        term_count += 1;
+        term_count +|= 1;
     }
 
     if (first_span) |fs| {
-        return .{ .first_span = fs, .score = term_count * 50 };
+        return .{ .first_span = fs, .score = term_count *| 50 };
     }
     return null;
 }
@@ -293,7 +300,7 @@ fn recordHit(
         .chapter_idx = meta.chapter_idx,
         .page_idx = meta.page_idx,
         .page_offset = span.byte_offset,
-        .chapter_offset = meta.chapter_offset + span.byte_offset,
+        .chapter_offset = meta.chapter_offset +| span.byte_offset,
         .match_len = @intCast(@min(span.byte_len, std.math.maxInt(u16))),
         .score = score,
     };
@@ -353,9 +360,9 @@ fn intersectPostingList(
     var out_count: usize = 0;
     var cur = try pr.next();
 
-    while (ei < existing.len and cur != null) {
+    while (ei < existing.len) {
+        const b = cur orelse break;
         const a = existing[ei];
-        const b = cur.?;
         if (a == b) {
             if (out_count < out.len) {
                 out[out_count] = a;
@@ -383,8 +390,8 @@ test "phrase, prefix, and all-terms search return exact chapter, page offset, an
     var idx = try SearchIndex.format(store.storage());
     var ws = idx_mod.CompactWorkspace{};
 
-    const p0_end = std.mem.indexOfScalar(u8, corpus, '\n').? + 1;
-    const p1_end = std.mem.indexOfScalarPos(u8, corpus, p0_end, '\n').? + 1;
+    const p0_end = (std.mem.indexOfScalar(u8, corpus, '\n') orelse return error.TestUnexpectedResult) + 1;
+    const p1_end = (std.mem.indexOfScalarPos(u8, corpus, p0_end, '\n') orelse return error.TestUnexpectedResult) + 1;
 
     _ = try idx.addPage(&ws, 10, 1, 0, 0, 0, corpus[0..p0_end]);
     _ = try idx.addPage(&ws, 10, 2, 0, 0, @intCast(p0_end), corpus[p0_end..p1_end]);
@@ -420,4 +427,19 @@ test "phrase, prefix, and all-terms search return exact chapter, page offset, an
     const r4 = try search(&idx, src.textSource(), "optics thermodynamics", .{ .mode = .all_terms }, &scratch, &hits);
     try std.testing.expectEqual(@as(usize, 1), r4.hits_found);
     try std.testing.expectEqual(@as(u16, 2), hits[0].chapter_idx);
+}
+
+test "SearchHit slices clamp corrupted lengths and offsets without trapping" {
+    var hit = SearchHit{
+        .snippet_len = std.math.maxInt(u16),
+        .snippet_match_start = std.math.maxInt(u16),
+        .snippet_match_len = std.math.maxInt(u16),
+    };
+    try std.testing.expectEqual(@as(usize, MAX_SNIPPET_BYTES), hit.snippetSlice().len);
+    try std.testing.expectEqual(@as(usize, 0), hit.matchedSlice().len);
+
+    hit.snippet_len = 10;
+    hit.snippet_match_start = 6;
+    hit.snippet_match_len = 50;
+    try std.testing.expectEqual(@as(usize, 4), hit.matchedSlice().len);
 }
