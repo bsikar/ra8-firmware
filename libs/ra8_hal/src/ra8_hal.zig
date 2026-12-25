@@ -227,7 +227,7 @@ pub const abi = struct {
     // RSIP / Flash / SAU / SRAM
     pub extern fn ra8_rsip_get_backend(op: u8) callconv(.c) u8;
     pub extern fn ra8_rsip_trng_read(buf: ?[*]u8, len: u32) callconv(.c) Err;
-    pub extern fn ra8_rsip_sha256(msg: [*]const u8, msg_len: u32, digest: [*]u8) callconv(.c) Err;
+    pub extern fn ra8_rsip_sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) callconv(.c) Err;
     pub extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32) callconv(.c) Err;
     pub extern fn ra8_flash_arc_read(counter: u8, out_count: ?*u32) callconv(.c) Err;
     pub extern fn ra8_flash_arc_increment(counter: u8) callconv(.c) Err;

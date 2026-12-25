@@ -118,7 +118,7 @@ run_curl_with_auth() {
   local cacert="" cert="" key="" token_file="" token=""
   local -a tls_args=()
 
-  cacert="${RA8_CI_HIL_ARTIFACTS_CACERT:-${RA8_CI_SERVER_CA:-}}"
+  cacert="${RA8_CI_HIL_ARTIFACTS_CACERT:-${RA8_CI_HIL_ARTIFACTS_CA_FILE:-${RA8_CI_SERVER_CA:-}}}"
   cert="${RA8_CI_HIL_ARTIFACTS_CERT:-${RA8_CI_CLIENT_CERT:-}}"
   key="${RA8_CI_HIL_ARTIFACTS_KEY:-${RA8_CI_CLIENT_KEY:-}}"
   token_file="${RA8_CI_HIL_ARTIFACTS_TOKEN_FILE:-}"
