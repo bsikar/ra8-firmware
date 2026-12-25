@@ -2,14 +2,17 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Public umbrella for `fw_os_security`: zero-dependency pure-Zig TrustZone
-//! key-slot policy manager, Ed25519 + SHA-256 `.fwapp` and OTA verifier, and
-//! dual-copy CRC-32 + Ed25519-signed boot manifest library.
+//! key-slot policy manager, Ed25519 + SHA-256 `.fwapp` and OTA verifier,
+//! dual-copy CRC-32 + Ed25519-signed boot manifest store, XChaCha20-Poly1305
+//! encrypted credential store, and SHA-256 hash-chained security audit log.
 
 const std = @import("std");
 
 pub const keystore = @import("keystore.zig");
 pub const fwapp_verify = @import("fwapp_verify.zig");
 pub const secure_boot_meta = @import("secure_boot_meta.zig");
+pub const encrypted_store = @import("encrypted_store.zig");
+pub const audit_log = @import("audit_log.zig");
 
 // Top-level ergonomic re-exports.
 pub const KeyStoreError = keystore.KeyStoreError;
@@ -44,9 +47,23 @@ pub const LoadResult = secure_boot_meta.LoadResult;
 pub const TrialAuditResult = secure_boot_meta.TrialAuditResult;
 pub const DualBootMetaStore = secure_boot_meta.DualBootMetaStore;
 
+pub const SecretStoreError = encrypted_store.SecretStoreError;
+pub const EntropySource = encrypted_store.EntropySource;
+pub const EncryptedEntry = encrypted_store.EncryptedEntry;
+pub const EncryptedSecretStore = encrypted_store.EncryptedSecretStore;
+
+pub const AuditEventKind = audit_log.AuditEventKind;
+pub const AuditSeverity = audit_log.AuditSeverity;
+pub const AuditEntry = audit_log.AuditEntry;
+pub const ChainVerification = audit_log.ChainVerification;
+pub const AuditLog = audit_log.AuditLog;
+pub const SecurityAuditLog = audit_log.SecurityAuditLog;
+
 test "fw_os_security umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(keystore);
     std.testing.refAllDecls(fwapp_verify);
     std.testing.refAllDecls(secure_boot_meta);
+    std.testing.refAllDecls(encrypted_store);
+    std.testing.refAllDecls(audit_log);
 }

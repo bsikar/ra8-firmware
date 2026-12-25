@@ -30,6 +30,7 @@ pub fn build(b: *std.Build) void {
         "tests/keystore_test.zig",
         "tests/fwapp_verify_test.zig",
         "tests/secure_boot_meta_test.zig",
+        "tests/phase2_security_test.zig",
     };
     for (test_roots) |root| {
         const test_module = b.createModule(.{

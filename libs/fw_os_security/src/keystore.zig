@@ -16,6 +16,7 @@
 
 const std = @import("std");
 const Ed25519 = std.crypto.sign.Ed25519;
+const XChaCha20Poly1305 = std.crypto.aead.chacha_poly.XChaCha20Poly1305;
 
 /// Maximum key slots managed simultaneously in `KeyStore`.
 pub const max_key_slots: usize = 16;
@@ -276,6 +277,63 @@ pub const KeyStore = struct {
             self.denied_ops +|= 1;
             return error.PurposeNotAllowed;
         }
+    }
+
+    /// Encrypts `plaintext` using a 32-byte `KeyPurpose.aead` slot via
+    /// XChaCha20-Poly1305 without ever exporting raw key bytes.
+    pub fn aeadEncryptXChaCha20(
+        self: *KeyStore,
+        caller: CallerContext,
+        handle: KeyHandle,
+        nonce: [XChaCha20Poly1305.nonce_length]u8,
+        aad: []const u8,
+        plaintext: []const u8,
+        ciphertext_out: []u8,
+        tag_out: *[XChaCha20Poly1305.tag_length]u8,
+    ) KeyStoreError!void {
+        if (ciphertext_out.len < plaintext.len) return error.BufferTooSmall;
+        const slot = try self.resolveSlotMut(caller, handle, false);
+        if ((slot.purposes & KeyPurpose.aead) == 0) {
+            self.denied_ops +|= 1;
+            return error.PurposeNotAllowed;
+        }
+        if (slot.key_len != XChaCha20Poly1305.key_length) return error.InvalidKeyLength;
+
+        var key: [XChaCha20Poly1305.key_length]u8 = undefined;
+        defer std.crypto.secureZero(u8, &key);
+        @memcpy(&key, slot.material[0..XChaCha20Poly1305.key_length]);
+
+        XChaCha20Poly1305.encrypt(ciphertext_out[0..plaintext.len], tag_out, plaintext, aad, nonce, key);
+    }
+
+    /// Authenticates and decrypts `ciphertext` using a 32-byte `KeyPurpose.aead`
+    /// slot via XChaCha20-Poly1305. Scrubs `plaintext_out` on authentication failure.
+    pub fn aeadDecryptXChaCha20(
+        self: *KeyStore,
+        caller: CallerContext,
+        handle: KeyHandle,
+        nonce: [XChaCha20Poly1305.nonce_length]u8,
+        aad: []const u8,
+        ciphertext: []const u8,
+        tag: [XChaCha20Poly1305.tag_length]u8,
+        plaintext_out: []u8,
+    ) KeyStoreError!void {
+        if (plaintext_out.len < ciphertext.len) return error.BufferTooSmall;
+        const slot = try self.resolveSlotMut(caller, handle, false);
+        if ((slot.purposes & KeyPurpose.aead) == 0) {
+            self.denied_ops +|= 1;
+            return error.PurposeNotAllowed;
+        }
+        if (slot.key_len != XChaCha20Poly1305.key_length) return error.InvalidKeyLength;
+
+        var key: [XChaCha20Poly1305.key_length]u8 = undefined;
+        defer std.crypto.secureZero(u8, &key);
+        @memcpy(&key, slot.material[0..XChaCha20Poly1305.key_length]);
+
+        XChaCha20Poly1305.decrypt(plaintext_out[0..ciphertext.len], ciphertext, tag, aad, nonce, key) catch {
+            std.crypto.secureZero(u8, plaintext_out[0..ciphertext.len]);
+            return error.CryptoFailed;
+        };
     }
 
     /// Revokes `handle`, scrubs its key material with `std.crypto.secureZero`,

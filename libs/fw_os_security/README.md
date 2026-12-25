@@ -19,6 +19,14 @@ CRC-32 + Ed25519 signed boot manifest store.
   and `SignedBootManifest` (CRC-32 + Ed25519 signed over `boot_manifest`
   domain, layout-compatible with `fw_os.OtaBootMeta` and `fw_os.CrashRecovery`
   trial-boot rollback).
+- `src/encrypted_store.zig`: Zero-heap XChaCha20-Poly1305 AEAD encrypted
+  credential store (`EncryptedSecretStore`) with monotonic nonce + CSPRNG salt,
+  AAD binding `(slot, key_handle, epoch, name)`, CRC-32 monotonic persistence,
+  and `std.crypto.secureZero` scrubbing for Wi-Fi PSKs and KOSync/OPDS tokens.
+- `src/audit_log.zig`: Zero-heap SHA-256 hash-chained security event ring
+  (`AuditLog`, `SecurityAuditLog`) recording boot, `.fwapp`, anti-rollback,
+  OTA, key, tamper, and factory-reset events with wraparound chain continuity
+  and full `verifyChain()` tamper detection.
 
 ## Verification
 
