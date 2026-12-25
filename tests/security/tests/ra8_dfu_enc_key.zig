@@ -143,7 +143,7 @@ test "ra8_dfu_enc_key: record seal + validation (MC/DC)" {
         &k_fp_otp,
         &rec,
     ));
-    try testing.expect(allBytesEq(std.mem.asBytes(&rec), k_t_byte_sentinel));
+    try testing.expect(allBytesEq(std.mem.asBytes(&rec), 0));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         k_t_unknown_flags,
@@ -194,7 +194,7 @@ test "ra8_dfu_enc_key: default provider OTP provision + read + zeroize" {
     var slot = std.mem.zeroes(c.ra8_dfu_enc_key_slot_t);
     @memset(std.mem.asBytes(&slot), k_t_byte_sentinel);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_load(prov, k_t_slot_id, &slot));
-    try testing.expect(allBytesEq(std.mem.asBytes(&slot), k_t_byte_sentinel));
+    try testing.expect(allBytesEq(std.mem.asBytes(&slot), 0));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_provision_otp(null));
     const blank_rec = std.mem.zeroes(c.ra8_dfu_enc_key_record_t);

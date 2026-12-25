@@ -1106,14 +1106,6 @@ pub inline fn ra8_img_imgdec_bind(out: [*c]fw_imgdec_t, scratch: [*c]ra8_img_are
 // ---- stbtt guard, fw_epub, fw_reflow, and Ahem fixture ---------------------
 pub extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*c]const u8, len: usize, fontstart: u32) callconv(.c) bool;
 
-pub extern fn reflow_bind_font(engine: [*c]reflow_t, font_data: [*c]const u8, font_len: usize) callconv(.c) ra8_err_t;
-pub extern fn reflow_register_face(
-    engine: [*c]reflow_t,
-    css_face_idx: u8,
-    blob: [*c]const u8,
-    len: usize,
-) callconv(.c) ra8_err_t;
-
 const FixtureAhemSym = struct {
     extern const k_fixture_ahem: [1]u8;
 };

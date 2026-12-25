@@ -88,7 +88,7 @@ export fn ra8_flash_extra_mram_write(mram_addr: u32, src: ?[*]const u8, len: u32
     if (err != ok) return err;
     const bytes = src_ptr[0..len];
     var done: u32 = 0;
-    while (len - done >= cfg.set_bytes) : (done += cfg.set_bytes) {
+    while (done < len) : (done = @min(len, done +| cfg.set_bytes)) {
         const dst_addr = std.math.add(u32, mram_addr, done) catch {
             err = common.k_ra8_err_invalid_arg;
             break;

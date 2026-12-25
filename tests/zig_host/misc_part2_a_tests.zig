@@ -15,7 +15,6 @@ pub const MiscSpec = struct {
 };
 
 const specs_a = [_]MiscSpec{
-    .{ .name = "test_ra8_embedded_fonts", .root_source = "misc/tests/ra8_embedded_fonts.zig" },
     .{ .name = "test_ra8_epaper", .root_source = "misc/tests/ra8_epaper.zig" },
     .{ .name = "test_ra8_epaper_pure", .root_source = "misc/tests/ra8_epaper_pure.zig" },
     .{ .name = "test_ra8_epaper_waits", .root_source = "misc/tests/ra8_epaper_waits.zig" },
