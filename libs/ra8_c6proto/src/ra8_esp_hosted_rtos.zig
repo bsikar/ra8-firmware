@@ -96,10 +96,13 @@ pub export fn priv_ra8_esp_hosted_rtos_slot_index(
     const handle = handle_opt orelse return count;
     const base = base_opt orelse return count;
     const used = used_opt orelse return count;
+    if (stride == 0) return count;
     const target_addr = @intFromPtr(handle);
     const base_addr = @intFromPtr(base);
     for (0..count) |i| {
-        if (base_addr + i * stride == target_addr and used[i]) return @intCast(i);
+        const byte_off = std.math.mul(usize, i, stride) catch return count;
+        const slot_addr = std.math.add(usize, base_addr, byte_off) catch return count;
+        if (slot_addr == target_addr and used[i]) return @intCast(i);
     }
     return count;
 }
@@ -114,16 +117,16 @@ fn copyName(dst: *[name_max - 1:0]tx.CHAR, src_opt: ?[*:0]const u8) void {
 }
 
 fn threadEntry(index: tx.ULONG) callconv(.c) void {
-    const idx: u32 = @intCast(index);
-    if (idx >= @as(u32, @intCast(max_threads))) return;
+    if (index >= max_threads) return;
+    const idx: usize = @intCast(index);
     if (rtos_state.thread_used[idx]) {
         if (rtos_state.threads[idx].entry) |cb| cb(rtos_state.threads[idx].arg);
     }
 }
 
 fn timerExpiry(index: tx.ULONG) callconv(.c) void {
-    const idx: u32 = @intCast(index);
-    if (idx >= @as(u32, @intCast(max_timers))) return;
+    if (index >= max_timers) return;
+    const idx: usize = @intCast(index);
     if (rtos_state.timer_used[idx]) {
         if (rtos_state.timers[idx].cb_fn) |cb| cb(rtos_state.timers[idx].arg);
     }
@@ -146,10 +149,10 @@ pub export fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c)
 
 pub export fn priv_ra8_esp_hosted_rtos_us_spin_iters(cpu_hz: u32, usec: u32) callconv(.c) u32 {
     if (cpu_hz == 0 or usec == 0) return 0;
-    const cycles_per_us = cpu_hz / hz_per_mhz;
-    const iters = (cycles_per_us * usec) / spin_cycles_per_iter;
+    const cycles_per_us: u64 = cpu_hz / hz_per_mhz;
+    const iters: u64 = (cycles_per_us * @as(u64, usec)) / spin_cycles_per_iter;
     if (iters == 0) return 1;
-    return @min(iters, spin_iters_max);
+    return @intCast(@min(iters, @as(u64, spin_iters_max)));
 }
 
 fn hThreadCreate(
@@ -184,7 +187,11 @@ fn hThreadCreate(
         tx.TX_NO_TIME_SLICE,
         tx.TX_AUTO_START,
     ) != tx.TX_SUCCESS) {
+        const saved = irqSave();
+        slot.entry = null;
+        slot.arg = null;
         rtos_state.thread_used[idx] = false;
+        irqRestore(saved);
         return null;
     }
     return slot;
@@ -202,8 +209,11 @@ fn hThreadCancel(thread_handle: ?*anyopaque) callconv(.c) i32 {
     var rc: i32 = abi.RET_OK;
     if (tx.threadTerminate(&rtos_state.threads[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     if (tx.threadDelete(&rtos_state.threads[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
+    const saved = irqSave();
     rtos_state.threads[idx].entry = null;
+    rtos_state.threads[idx].arg = null;
     rtos_state.thread_used[idx] = false;
+    irqRestore(saved);
     return rc;
 }
 
@@ -213,13 +223,13 @@ fn hThreadYield() callconv(.c) void {
 
 fn hMsleep(mseconds: u32) callconv(.c) u32 {
     if (rtos_state.ready) {
-        _ = tx.threadSleep(@as(tx.ULONG, @intCast(mseconds)) * @as(tx.ULONG, ms_per_tick));
+        _ = tx.threadSleep(@as(tx.ULONG, @intCast(mseconds)) *| @as(tx.ULONG, ms_per_tick));
     }
     return mseconds;
 }
 
 fn hSleep(seconds: u32) callconv(.c) u32 {
-    _ = hMsleep(seconds * @as(u32, ms_per_sec));
+    _ = hMsleep(seconds *| @as(u32, ms_per_sec));
     return seconds;
 }
 
@@ -274,7 +284,11 @@ fn hTimerStart(
         repeat,
         tx.TX_AUTO_ACTIVATE,
     ) != tx.TX_SUCCESS) {
+        const saved = irqSave();
+        slot.cb_fn = null;
+        slot.arg = null;
         rtos_state.timer_used[idx] = false;
+        irqRestore(saved);
         return null;
     }
     return slot;
@@ -292,8 +306,11 @@ fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) i32 {
     var rc: i32 = abi.RET_OK;
     if (tx.timerDeactivate(&rtos_state.timers[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     if (tx.timerDelete(&rtos_state.timers[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
+    const saved = irqSave();
     rtos_state.timers[idx].cb_fn = null;
+    rtos_state.timers[idx].arg = null;
     rtos_state.timer_used[idx] = false;
+    irqRestore(saved);
     return rc;
 }
 
@@ -301,12 +318,12 @@ fn hGetTimeMs() callconv(.c) u64 {
     const saved = irqSave();
     defer irqRestore(saved);
     if (!rtos_state.ready) return 0;
-    const now: u32 = @intCast(tx.timeGet());
+    const now: u32 = @truncate(tx.timeGet());
     if (now < rtos_state.last_ticks) {
-        rtos_state.tick_epoch += @as(u64, std.math.maxInt(u32)) + 1;
+        rtos_state.tick_epoch +%= @as(u64, std.math.maxInt(u32)) + 1;
     }
     rtos_state.last_ticks = now;
-    return (rtos_state.tick_epoch + @as(u64, now)) * @as(u64, ms_per_tick);
+    return (rtos_state.tick_epoch +% @as(u64, now)) *% @as(u64, ms_per_tick);
 }
 
 pub export fn priv_ra8_esp_hosted_rtos_is_ready() callconv(.c) bool {
@@ -336,7 +353,7 @@ pub export fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.ra8_err_t {
         abi.ra8_log_emit_warn(rtos_tag, "core rate query failed; usleep uses the fallback rate");
     }
     rtos_state.cpu_hz = cpu_hz;
-    rtos_state.last_ticks = @intCast(tx.timeGet());
+    rtos_state.last_ticks = @truncate(tx.timeGet());
     rtos_state.ready = true;
     return abi.k_ra8_ok;
 }

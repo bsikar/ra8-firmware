@@ -3,15 +3,17 @@
 //!
 //! NetX Duo over ESP32-C6 provider for `fw_wifi`'s IP hook.
 
+const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
 const nt = @import("net_types");
 
 fn checkCtx(ctx: *const nt.Ra8IpifWifi) u16 {
-    if (ctx.ipif == null or ctx.cfg == null or ctx.link == null) {
+    const cfg = ctx.cfg orelse return fw_core.err.k_ra8_err_null_ptr;
+    if (ctx.ipif == null or ctx.link == null) {
         return fw_core.err.k_ra8_err_null_ptr;
     }
-    if (ctx.cfg.?.driver) |drv| {
+    if (cfg.driver) |drv| {
         if (drv != &nt.nx_ether_driver_c6) {
             return fw_core.err.k_ra8_err_invalid_arg;
         }
@@ -29,11 +31,15 @@ pub export fn ra8_ipif_wifi_bind(
     const out = out_opt orelse return fw_core.err.k_ra8_err_null_ptr;
     out.* = .{};
 
+    if (!std.mem.isAligned(@intFromPtr(raw_ctx), @alignOf(nt.Ra8IpifWifi))) {
+        return fw_core.err.k_ra8_err_invalid_arg;
+    }
     const ctx: *const nt.Ra8IpifWifi = @ptrCast(@alignCast(raw_ctx));
     const checked = checkCtx(ctx);
     if (checked != fw_core.err.k_ra8_ok) return checked;
 
-    var cfg = ctx.cfg.?.*;
+    const cfg_ptr = ctx.cfg orelse return fw_core.err.k_ra8_err_null_ptr;
+    var cfg = cfg_ptr.*;
     cfg.driver = &nt.nx_ether_driver_c6;
 
     nt.nx_ether_driver_c6_bind(ctx.link);

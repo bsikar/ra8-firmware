@@ -55,6 +55,7 @@ pub fn run(
     mode: Mode,
     report: *Report,
 ) Err {
+    report.* = .{};
     const configured = reachConfigured(H, speed, report);
     if (!configured.isOk()) return configured;
 

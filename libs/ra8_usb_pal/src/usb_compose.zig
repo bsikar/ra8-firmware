@@ -121,9 +121,9 @@ fn buffers(fw: *const CFrameworks) compose.Error!compose.Buffers {
 
 /// Publish whatever the core wrote, truncating to the C's `uint32_t` fields.
 fn publish(len: compose.Lengths, fw: *CFrameworks) void {
-    fw.device_len = @truncate(len.device);
-    fw.strings_len = @truncate(len.strings);
-    fw.langid_len = @truncate(len.langid);
+    fw.device_len = @intCast(@min(len.device, std.math.maxInt(u32)));
+    fw.strings_len = @intCast(@min(len.strings, std.math.maxInt(u32)));
+    fw.langid_len = @intCast(@min(len.langid, std.math.maxInt(u32)));
 }
 
 fn run(cfg: *const CConfig, fw: *CFrameworks, len: *compose.Lengths) compose.Error!void {

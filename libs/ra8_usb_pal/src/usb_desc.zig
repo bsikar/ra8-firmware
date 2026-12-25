@@ -191,7 +191,7 @@ pub fn outSlice(out: [*]u8, cap: u32) []u8 {
 
 /// Publish a successful encode: length out, `k_ra8_ok`.
 fn wrote(len: usize, out_len: *u32) u16 {
-    out_len.* = @truncate(len);
+    out_len.* = std.math.cast(u32, len) orelse return err_range_check_failed;
     return err_ok;
 }
 

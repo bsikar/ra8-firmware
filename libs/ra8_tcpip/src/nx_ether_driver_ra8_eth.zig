@@ -15,6 +15,7 @@ const k_worker_stack_bytes: usize = 4096;
 const k_worker_priority: nt.UINT = 4;
 const k_worker_period_ticks: nt.ULONG = 1;
 const k_link_poll_period_ticks: u32 = 25;
+const k_max_rx_drain_burst: usize = 64;
 
 pub const nx_ether_diag_t = extern struct {
     dispatch_total: u32,
@@ -89,7 +90,7 @@ fn popRxPacket(pool: *nt.NxPacketPool, align_prepend: bool) PopRxResult {
     defer _ = nt._tx_mutex_put(&s_rx_mtx);
     if (@atomicLoad(u8, &s_ra8_eth_open, .acquire) == 0) return .empty;
     var got: u32 = 0;
-    if (ra8_hal.abi.ra8_eth_read(&s_rx_staging, s_rx_staging.len, &got) != fw_core.err.k_ra8_ok or got == 0) {
+    if (ra8_hal.abi.ra8_eth_read(&s_rx_staging, s_rx_staging.len, &got) != fw_core.err.k_ra8_ok or got == 0 or got > s_rx_staging.len) {
         return .empty;
     }
     var pkt_opt: ?*nt.NxPacket = null;
@@ -114,7 +115,8 @@ fn popRxPacket(pool: *nt.NxPacketPool, align_prepend: bool) PopRxResult {
 
 fn drainRxRing(ip: *nt.NxIp, iface: ?*nt.NxInterface, align_prepend: bool, count_rx: bool) void {
     const pool = ip.nx_ip_default_packet_pool orelse return;
-    while (true) {
+    var budget: usize = k_max_rx_drain_burst;
+    while (budget > 0) : (budget -= 1) {
         const pkt = switch (popRxPacket(pool, align_prepend)) {
             .empty => break,
             .drop => continue,
@@ -133,7 +135,7 @@ fn pollLinkSync() void {
             s_rx_link_synced = 1;
         }
     }
-    s_rx_link_poll_cnt += 1;
+    s_rx_link_poll_cnt +%= 1;
 }
 
 fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
@@ -173,7 +175,7 @@ fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
 
 fn handleInit(req: *nt.NxIpDriver) void {
     const iface = req.nx_ip_driver_interface orelse {
-        g_nx_ether_diag.init_iface_null_hits += 1;
+        g_nx_ether_diag.init_iface_null_hits +|= 1;
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
@@ -224,16 +226,18 @@ fn handleUninit(req: *nt.NxIpDriver) void {
 }
 
 fn handleSend(req: *nt.NxIpDriver) void {
-    const pkt_opt = req.nx_ip_driver_packet;
+    const pkt = req.nx_ip_driver_packet orelse {
+        req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
+        return;
+    };
     const is_open = @atomicLoad(u8, &s_ra8_eth_open, .acquire) != 0;
     const link_up = @atomicLoad(u8, &s_link_up, .acquire) != 0;
     const mtx_made = @atomicLoad(u8, &s_tx_mtx_made, .acquire) != 0;
-    if (sendGuardBlocked(pkt_opt != null, is_open, link_up, mtx_made)) {
-        if (pkt_opt) |p| common.packetTransmitRelease(p);
+    if (sendGuardBlocked(true, is_open, link_up, mtx_made)) {
+        common.packetTransmitRelease(pkt);
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
-    const pkt = pkt_opt.?;
     var err: u16 = fw_core.err.k_ra8_err_invalid_arg;
     var ok = false;
     {
@@ -255,7 +259,7 @@ fn handleDeferredRx(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
-    if (s_ra8_eth_open == 0 or ip.nx_ip_default_packet_pool == null) {
+    if (@atomicLoad(u8, &s_ra8_eth_open, .acquire) == 0 or ip.nx_ip_default_packet_pool == null) {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
@@ -268,7 +272,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
-    if (s_ra8_eth_open == 0) {
+    if (@atomicLoad(u8, &s_ra8_eth_open, .acquire) == 0) {
         ret.* = nt.NX_FALSE;
         req.nx_ip_driver_status = nt.NX_SUCCESS;
         return;
@@ -290,12 +294,12 @@ pub export fn nx_ether_driver_ra8_eth(driver_req: ?*nt.NxIpDriver) callconv(.c) 
 
     switch (req.nx_ip_driver_command) {
         nt.NX_LINK_INITIALIZE => {
-            g_nx_ether_diag.init_total += 1;
+            g_nx_ether_diag.init_total +|= 1;
             handleInit(req);
             g_nx_ether_diag.init_last_status = @intCast(req.nx_ip_driver_status);
         },
         nt.NX_LINK_ENABLE => {
-            g_nx_ether_diag.enable_total += 1;
+            g_nx_ether_diag.enable_total +|= 1;
             g_nx_ether_diag.enable_last_link_up = 1;
             req.nx_ip_driver_status = nt.NX_SUCCESS;
             if (req.nx_ip_driver_interface) |iface| iface.nx_interface_link_up = nt.NX_TRUE;
@@ -321,7 +325,7 @@ pub export fn nx_ether_driver_ra8_eth(driver_req: ?*nt.NxIpDriver) callconv(.c) 
             handleDeferredRx(req);
         },
         nt.NX_LINK_GET_STATUS => {
-            g_nx_ether_diag.status_total += 1;
+            g_nx_ether_diag.status_total +|= 1;
             handleGetStatus(req);
         },
         nt.NX_LINK_UNINITIALIZE => handleUninit(req),

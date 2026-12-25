@@ -163,7 +163,7 @@ pub fn validateNv(state: *const NvState) u16 {
         const tgt = bundle.Target.fromRaw(t.target) orelse return Err.validation_failed.raw();
         if (tgt == .fw_app) return Err.validation_failed.raw();
         if (TargetStatus.fromRaw(t.status) == null) return Err.validation_failed.raw();
-        if (t.reserved0 != 0) return Err.validation_failed.raw();
+        if (t.reserved0 != 0 or t.target >= 32) return Err.validation_failed.raw();
         const bit = @as(u32, 1) << @as(u5, @intCast(t.target));
         if ((seen & bit) != 0) return Err.validation_failed.raw();
         seen |= bit;
@@ -193,6 +193,7 @@ fn collectCompanions(
         if (bundle.PayloadFmt.fromRaw(d.format) == null) return error.InvalidArg;
         if (d.reserved0 != 0 or d.reserved1 != 0) return error.InvalidArg;
         if (d.size == 0) return error.InvalidSize;
+        if (d.target >= 32) return error.InvalidArg;
 
         const bit = @as(u32, 1) << @as(u5, @intCast(d.target));
         if ((seen_targets & bit) != 0) return error.InvalidArg;
@@ -314,9 +315,10 @@ fn finalizeStateSummary(nv: *NvState) void {
 }
 
 fn persistState(ops: *const Ops, nv: *NvState) u16 {
+    const save_fn = ops.nv_save orelse return Err.null_ptr.raw();
     nv.seq +%= 1;
     stampCrc(nv);
-    return ops.nv_save.?(ops.ctx, nv);
+    return save_fn(ops.ctx, nv);
 }
 
 fn enterSafeState(
@@ -344,10 +346,9 @@ pub fn boot(
     out_report: *Report,
 ) u16 {
     const nv_load = ops.nv_load orelse return Err.null_ptr.raw();
-    const nv_save = ops.nv_save orelse return Err.null_ptr.raw();
+    if (ops.nv_save == null) return Err.null_ptr.raw();
     const query_fn = ops.query_companion orelse return Err.null_ptr.raw();
     const apply_fn = ops.apply_companion orelse return Err.null_ptr.raw();
-    _ = nv_save;
 
     validateBundleHeader(bundle_hdr) catch |e| return bundle.mapParseErr(e);
     _ = computeBackoffMs(policy, 0) catch return Err.invalid_arg.raw();
@@ -417,7 +418,7 @@ pub fn boot(
             return Err.ok.raw();
         }
 
-        const delay_ms = computeBackoffMs(policy, nv.targets[i].retries_used) catch unreachable;
+        const delay_ms = computeBackoffMs(policy, nv.targets[i].retries_used) catch return Err.invalid_arg.raw();
         last_backoff_ms = delay_ms;
         if (delay_ms > 0) {
             if (ops.backoff_delay) |delay_fn| {

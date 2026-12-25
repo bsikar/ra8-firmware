@@ -7,6 +7,7 @@
 //! comparison; `manifest` sends the zero-length end-of-download that makes
 //! the device commit the slot, which is what a real flash does.
 
+const std = @import("std");
 const Err = @import("err").Err;
 const hal = @import("hal");
 const proto = @import("proto");
@@ -24,6 +25,7 @@ pub const Ending = enum {
 
 /// One DFU_DNLOAD block, then wait for the device to accept it.
 fn sendBlock(comptime H: type, speed: hal.Speed, block: u16, data: []u8) Err {
+    if (data.len > block_bytes) return .invalid_size;
     const setup = hal.Setup{
         .bm_request_type = proto.Bm.class_if_out,
         .b_request = proto.Request.dfu_dnload,
@@ -38,7 +40,7 @@ fn sendBlock(comptime H: type, speed: hal.Speed, block: u16, data: []u8) Err {
 
 /// How many whole blocks an image of `len` bytes is.
 pub fn blockCount(len: u32) u16 {
-    return @intCast(len / block_bytes);
+    return @intCast(@min(len / block_bytes, @as(u32, std.math.maxInt(u16))));
 }
 
 /// Send every block of `image`, then close the download the way `ending` says.
@@ -47,7 +49,10 @@ pub fn blockCount(len: u32) u16 {
 /// membrane rejects anything else, so no partial trailing block exists to
 /// pad here.
 pub fn run(comptime H: type, speed: hal.Speed, image: []const u8, ending: Ending) Err {
-    const blocks = blockCount(@intCast(image.len));
+    if ((image.len % block_bytes) != 0) return .invalid_size;
+    const blocks_usize = image.len / block_bytes;
+    if (blocks_usize > std.math.maxInt(u16)) return .invalid_size;
+    const blocks: u16 = @intCast(blocks_usize);
     var block: u16 = 0;
     while (block < blocks) : (block += 1) {
         var buffer: [block_bytes]u8 = @splat(0);
