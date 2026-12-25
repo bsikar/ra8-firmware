@@ -61,7 +61,29 @@ pub fn build(b: *std.Build) void {
 
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
+    const inline_stubs_wf = b.addWriteFiles();
+    const inline_stubs_src = inline_stubs_wf.add("power_profile_inline_stubs.zig",
+        \\pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+        \\
+    );
+    const abi_inline_mod = b.createModule(.{
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .root_source_file = b.path("src/fw_power_profile.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const abi_inline_tests = b.addTest(.{ .root_module = abi_inline_mod });
+    abi_inline_tests.root_module.addObject(b.addObject(.{
+        .name = "power_profile_inline_stubs",
+        .root_module = b.createModule(.{
+            .root_source_file = inline_stubs_src,
+            .target = target,
+            .optimize = optimize,
+        }),
+    }));
+
     const test_step = b.step("test", "Run Zig fw_power_profile tests");
     test_step.dependOn(&run_internal_tests.step);
+    test_step.dependOn(&b.addRunArtifact(abi_inline_tests).step);
     test_step.dependOn(&run_abi_tests.step);
 }

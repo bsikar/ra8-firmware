@@ -7,6 +7,7 @@
 //! `s_initialized`, the hook dispatch, the `ra8_err_t` mapping, and the
 //! diagnostic log lines `RA8_CHECK_NULL_PTR` and `RA8_VALIDATE_INIT` emitted.
 
+const builtin = @import("builtin");
 const std = @import("std");
 const implementation = @import("internal/root.zig");
 
@@ -172,7 +173,70 @@ pub export fn fw_power_profile_reset_stats() callconv(.c) u16 {
 /// Test-only reset of the module-static state, so a Zig test can observe the
 /// uninitialised branches the C tests reach by linking a fresh binary.
 pub fn testOnlyTeardown() void {
+    if (!builtin.is_test) @compileError("testOnlyTeardown is test-only");
     state.reset();
     config = .{};
     initialized = false;
+}
+
+test "fw_power_profile rejects calls before init and null cfg" {
+    testOnlyTeardown();
+    try std.testing.expectEqual(@backingInt(ProfileError.not_initialized), fw_power_profile_mark_enter(0));
+    try std.testing.expectEqual(@backingInt(ProfileError.not_initialized), fw_power_profile_mark_exit(0));
+    try std.testing.expectEqual(@backingInt(ProfileError.not_initialized), fw_power_profile_reset_stats());
+    var stats: Stats = undefined;
+    try std.testing.expectEqual(@backingInt(ProfileError.not_initialized), fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(@backingInt(ProfileError.null_ptr), fw_power_profile_init(null));
+}
+
+test "fw_power_profile enter and exit accumulate duration and fire pulses" {
+    const Hooks = struct {
+        var now: u64 = 0;
+        var pulse_count: usize = 0;
+        var last_region: u8 = 0xFF;
+        var last_entering: bool = false;
+
+        fn clock(_: ?*anyopaque) callconv(.c) u64 {
+            return now;
+        }
+        fn pulse(_: ?*anyopaque, region_id: u8, entering: bool) callconv(.c) void {
+            pulse_count += 1;
+            last_region = region_id;
+            last_entering = entering;
+        }
+    };
+    testOnlyTeardown();
+    defer testOnlyTeardown();
+    Hooks.now = 1_000;
+    Hooks.pulse_count = 0;
+    const cfg: Config = .{ .pulse = Hooks.pulse, .now_us = Hooks.clock };
+    try std.testing.expectEqual(@backingInt(ProfileError.ok), fw_power_profile_init(&cfg));
+    try std.testing.expectEqual(@backingInt(ProfileError.ok), fw_power_profile_mark_enter(3));
+    try std.testing.expectEqual(@as(usize, 1), Hooks.pulse_count);
+    try std.testing.expectEqual(@as(u8, 3), Hooks.last_region);
+    try std.testing.expect(Hooks.last_entering);
+
+    Hooks.now = 1_750;
+    try std.testing.expectEqual(@backingInt(ProfileError.ok), fw_power_profile_mark_exit(3));
+    try std.testing.expectEqual(@as(usize, 2), Hooks.pulse_count);
+    try std.testing.expect(!Hooks.last_entering);
+
+    var stats: Stats = undefined;
+    try std.testing.expectEqual(@backingInt(ProfileError.ok), fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(@as(u64, 1), stats.regions[3].entries);
+    try std.testing.expectEqual(@as(u64, 1), stats.regions[3].exits);
+    try std.testing.expectEqual(@as(u64, 750), stats.regions[3].total_time_us);
+    try std.testing.expect(!stats.regions[3].is_open);
+}
+
+test "fw_power_profile rejects out-of-range region, unmatched exit, and null stats" {
+    testOnlyTeardown();
+    defer testOnlyTeardown();
+    const cfg: Config = .{};
+    try std.testing.expectEqual(@backingInt(ProfileError.ok), fw_power_profile_init(&cfg));
+    try std.testing.expectEqual(@backingInt(ProfileError.range_check_failed), fw_power_profile_mark_enter(max_regions));
+    try std.testing.expectEqual(@backingInt(ProfileError.range_check_failed), fw_power_profile_mark_exit(max_regions));
+    try std.testing.expectEqual(@backingInt(ProfileError.invalid_state), fw_power_profile_mark_exit(2));
+    try std.testing.expectEqual(@backingInt(ProfileError.null_ptr), fw_power_profile_get_stats(null));
+    try std.testing.expectEqual(@backingInt(ProfileError.ok), fw_power_profile_reset_stats());
 }

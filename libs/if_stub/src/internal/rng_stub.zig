@@ -27,3 +27,23 @@ pub fn fills() usize {
 pub fn reset() void {
     fill_count = 0;
 }
+
+test "rng_stub produces deterministic sequence and ignores empty fills" {
+    const std = @import("std");
+    reset();
+    defer reset();
+    try std.testing.expect(ready());
+    try std.testing.expectEqual(@as(usize, 0), fills());
+
+    var empty: [0]u8 = .{};
+    fill(&empty);
+    try std.testing.expectEqual(@as(usize, 0), fills());
+
+    var buf1: [4]u8 = undefined;
+    var buf2: [4]u8 = undefined;
+    fill(&buf1);
+    fill(&buf2);
+    try std.testing.expectEqual(@as(usize, 2), fills());
+    try std.testing.expectEqualSlices(u8, &.{ 0, 1, 2, 3 }, &buf1);
+    try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, &buf2);
+}

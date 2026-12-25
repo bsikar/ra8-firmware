@@ -23,6 +23,13 @@ pub fn build(b: *std.Build) void {
 
     // Host unit & sample-app end-to-end tests (`zig build test`).
     const test_step = b.step("test", "Run freestanding fw_app_sdk and sample app tests");
+    const sdk_inline_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "app_runtime", .module = app_runtime_mod }},
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = sdk_inline_mod })).step);
     inline for (.{ "tests/sdk_test.zig", "tests/samples_test.zig" }) |path| {
         const tm = b.createModule(.{
             .root_source_file = b.path(path),

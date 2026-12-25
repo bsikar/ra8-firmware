@@ -10,3 +10,11 @@ pub const Board = struct {
     pub const doc_rev = "R01UH1064EJ (chip HUM)";
     pub const mcu = "R7KA8P1KFLCAC";
 };
+
+test "Board identity constants are populated for RA8P1 silicon" {
+    const std = @import("std");
+    try std.testing.expect(Board.name.len > 0);
+    try std.testing.expect(std.mem.indexOf(u8, Board.name, "RA8P1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, Board.doc_rev, "R01UH1064EJ") != null);
+    try std.testing.expect(std.mem.startsWith(u8, Board.mcu, "R7KA8P1"));
+}

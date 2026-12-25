@@ -188,6 +188,13 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = gpio_unit })).step);
 
+    const uart_unit = b.createModule(.{
+        .root_source_file = b.path("src/internal/uart_stub.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = uart_unit })).step);
+
     const ops_test = b.createModule(.{
         .root_source_file = b.path("tests/clock_stub_test.zig"),
         .target = target,

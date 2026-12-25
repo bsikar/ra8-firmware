@@ -1,6 +1,7 @@
 {
   "test_roots": [
-    "src/internal/clock_map.zig"
+    "src/internal/clock_map.zig",
+    "src/clock_map.zig"
   ],
   "covered_sources": [
     "src/internal/clock_map.zig",

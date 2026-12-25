@@ -54,6 +54,24 @@ pub fn build(b: *std.Build) void {
     const reader_tests = b.addTest(.{ .root_module = reader_test_mod });
     test_step.dependOn(&b.addRunArtifact(reader_tests).step);
 
+    const decode_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/xml_decode.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    decode_test_mod.addImport("fw_core", core_mod);
+    const decode_tests = b.addTest(.{ .root_module = decode_test_mod });
+    test_step.dependOn(&b.addRunArtifact(decode_tests).step);
+
+    const xml_inline_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/xml.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    xml_inline_test_mod.addImport("fw_core", core_mod);
+    const xml_inline_tests = b.addTest(.{ .root_module = xml_inline_test_mod });
+    test_step.dependOn(&b.addRunArtifact(xml_inline_tests).step);
+
     const xml_compat_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/xml_c_test.zig"),
         .target = target,

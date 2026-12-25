@@ -1,7 +1,8 @@
 {
   "test_roots": [
     "tests/sdk_test.zig",
-    "tests/samples_test.zig"
+    "tests/samples_test.zig",
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/root.zig",

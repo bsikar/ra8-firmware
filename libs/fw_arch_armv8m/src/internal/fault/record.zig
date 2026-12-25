@@ -86,3 +86,27 @@ pub fn diagnosticsFrom(
         .sfar = sfar,
     };
 }
+
+test "diagnosticsFrom maps SCB mmfar/bfar order onto crash-record bfar/mmfar layout" {
+    const std = @import("std");
+    const d = diagnosticsFrom(1, 2, 3, 0xAAAA_0001, 0xBBBB_0002, 6, 7, 8);
+    try std.testing.expectEqual(@as(u32, 1), d.cfsr);
+    try std.testing.expectEqual(@as(u32, 2), d.hfsr);
+    try std.testing.expectEqual(@as(u32, 3), d.dfsr);
+    try std.testing.expectEqual(@as(u32, 0xBBBB_0002), d.bfar);
+    try std.testing.expectEqual(@as(u32, 0xAAAA_0001), d.mmfar);
+    try std.testing.expectEqual(@as(u32, 6), d.afsr);
+    try std.testing.expectEqual(@as(u32, 7), d.sfsr);
+    try std.testing.expectEqual(@as(u32, 8), d.sfar);
+}
+
+test "fault record wire constants and extern struct layouts stay pinned" {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(u32, 0xFA17_DEAD), magic.valid);
+    try std.testing.expectEqual(@as(u32, 2), exc.nmi);
+    try std.testing.expectEqual(@as(usize, 32), @sizeOf(Frame));
+    try std.testing.expectEqual(@as(usize, 32), @sizeOf(Diagnostics));
+    try std.testing.expectEqual(@as(usize, 0), @offsetOf(Last, "magic"));
+    try std.testing.expectEqual(@as(usize, 4), @offsetOf(Last, "exc_number"));
+    try std.testing.expectEqual(@as(usize, 8), @offsetOf(Last, "frame"));
+}

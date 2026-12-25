@@ -456,17 +456,6 @@ test "doctype lexer vectors" {
     try reject("<!DOCTYPE a SYSTEM 'x'y>");
 }
 
-test "doctype direct seam" {
-    const truncated = "<!DOC";
-    const mistyped = "<!DOCTYPX a>";
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var reader = std.mem.zeroes(xml.xml_reader_t);
-    try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_init(&reader, truncated.ptr, truncated.len, &workspace));
-    try std.testing.expectEqual(xml.k_ra8_err_validation_failed, xml.priv_xml_doctype(&reader));
-    try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_init(&reader, mistyped.ptr, mistyped.len, &workspace));
-    try std.testing.expectEqual(xml.k_ra8_err_validation_failed, xml.priv_xml_doctype(&reader));
-}
-
 test "xml lexer vectors" {
     var workspace = std.mem.zeroes(xml.xml_workspace_t);
     const hex_letter = "<a>&#xab;</a>";

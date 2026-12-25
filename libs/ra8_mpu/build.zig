@@ -76,7 +76,32 @@ pub fn build(b: *std.Build) void {
 
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
+    const inline_stubs_wf = b.addWriteFiles();
+    const inline_stubs_src = inline_stubs_wf.add("mpu_inline_stubs.zig",
+        \\pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+        \\pub export fn ra8_hw_dsb() callconv(.c) void {}
+        \\pub export fn ra8_hw_isb() callconv(.c) void {}
+        \\
+    );
+    const mpu_inline_mod = b.createModule(.{
+        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .root_source_file = b.path("src/mpu.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    mpu_inline_mod.addOptions("build_config", build_options);
+    const mpu_inline_tests = b.addTest(.{ .root_module = mpu_inline_mod });
+    mpu_inline_tests.root_module.addObject(b.addObject(.{
+        .name = "mpu_inline_stubs",
+        .root_module = b.createModule(.{
+            .root_source_file = inline_stubs_src,
+            .target = target,
+            .optimize = optimize,
+        }),
+    }));
+
     const test_step = b.step("test", "Run Zig ra8_mpu tests");
     test_step.dependOn(&run_internal_tests.step);
+    test_step.dependOn(&b.addRunArtifact(mpu_inline_tests).step);
     test_step.dependOn(&run_abi_tests.step);
 }

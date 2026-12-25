@@ -351,14 +351,17 @@ pub export fn fw_modem_at_poll() callconv(.c) u16 {
 // same names so the untouched C MC/DC suites link against this archive.
 
 pub fn priv_modem_str_len(s: [*:0]const u8) callconv(.c) u16 {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     return core.strLen(s);
 }
 
 pub fn priv_modem_starts_with(hay: [*:0]const u8, needle: [*:0]const u8) callconv(.c) u8 {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     return core.startsWith(hay, needle);
 }
 
 pub fn priv_modem_str_eq(a: [*:0]const u8, b: [*:0]const u8) callconv(.c) u8 {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     return core.strEq(a, b);
 }
 
@@ -367,6 +370,7 @@ pub fn priv_modem_classify(
     cmd_echo: ?[*:0]const u8,
     expected_response: ?[*:0]const u8,
 ) callconv(.c) u8 {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     return @backingInt(classify(line, cmd_echo, expected_response));
 }
 
@@ -376,6 +380,7 @@ pub fn priv_modem_capture_line(
     capture_len: usize,
     used: ?*usize,
 ) callconv(.c) void {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     core.captureLine(line, capture, capture_len, used);
 }
 
@@ -383,6 +388,7 @@ pub fn priv_modem_reset_line_should_clear(
     line_buf: ?*const anyopaque,
     line_buf_len: u16,
 ) callconv(.c) u8 {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     return core.resetLineShouldClear(line_buf, line_buf_len);
 }
 
@@ -390,6 +396,7 @@ pub fn priv_modem_payload_prefix_matches(
     line: [*:0]const u8,
     expected_response: ?[*:0]const u8,
 ) callconv(.c) u8 {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     return core.payloadPrefixMatches(line, expected_response);
 }
 
@@ -397,6 +404,7 @@ pub fn priv_modem_capture_should_clear(
     capture: ?*const anyopaque,
     capture_len: usize,
 ) callconv(.c) u8 {
+    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
     return core.captureShouldClear(capture, capture_len);
 }
 
@@ -424,4 +432,107 @@ pub fn testState() *Module {
 pub fn testResetModule() void {
     if (!builtin.is_test) @compileError("test-only accessor");
     s_mod = .{};
+}
+
+test "fw_modem_at_init validates config pointers and line buffer bounds" {
+    testResetModule();
+    defer testResetModule();
+    try std.testing.expectEqual(Err.null_ptr, fw_modem_at_init(null));
+
+    const Stub = struct {
+        fn tx(_: ?*anyopaque, _: u8) callconv(.c) u16 {
+            return Err.ok;
+        }
+        fn rx(_: ?*anyopaque, _: *u8) callconv(.c) u16 {
+            return Err.hw_timeout;
+        }
+        fn now(_: ?*anyopaque) callconv(.c) u32 {
+            return 0;
+        }
+    };
+    var line_buf: [32]u8 = @splat(0);
+    var cfg: Cfg = .{
+        .io = .{ .tx_byte = Stub.tx, .rx_byte = Stub.rx, .now_ms = Stub.now, .ctx = null },
+        .line_buf = &line_buf,
+        .line_buf_len = 1,
+        .default_timeout_ms = 100,
+    };
+    try std.testing.expectEqual(Err.invalid_size, fw_modem_at_init(&cfg));
+    cfg.line_buf_len = line_buf.len;
+    try std.testing.expectEqual(Err.ok, fw_modem_at_init(&cfg));
+    try std.testing.expectEqual(@as(u8, 1), s_mod.initialized);
+}
+
+test "fw_modem_at URC registration replaces matching prefix and enforces capacity" {
+    const H = struct {
+        fn onUrc(_: [*:0]const u8, _: ?*anyopaque) callconv(.c) void {}
+    };
+    const Stub = struct {
+        fn tx(_: ?*anyopaque, _: u8) callconv(.c) u16 {
+            return Err.ok;
+        }
+        fn rx(_: ?*anyopaque, _: *u8) callconv(.c) u16 {
+            return Err.hw_timeout;
+        }
+        fn now(_: ?*anyopaque) callconv(.c) u32 {
+            return 0;
+        }
+    };
+    testResetModule();
+    defer testResetModule();
+    try std.testing.expectEqual(Err.not_initialized, fw_modem_at_register_unsolicited_handler("+CSQ:", H.onUrc, null));
+
+    var line_buf: [32]u8 = @splat(0);
+    const cfg: Cfg = .{
+        .io = .{ .tx_byte = Stub.tx, .rx_byte = Stub.rx, .now_ms = Stub.now, .ctx = null },
+        .line_buf = &line_buf,
+        .line_buf_len = line_buf.len,
+        .default_timeout_ms = 100,
+    };
+    try std.testing.expectEqual(Err.ok, fw_modem_at_init(&cfg));
+    try std.testing.expectEqual(Err.invalid_size, fw_modem_at_register_unsolicited_handler("", H.onUrc, null));
+    try std.testing.expectEqual(Err.ok, fw_modem_at_register_unsolicited_handler("+CMTI:", H.onUrc, null));
+    try std.testing.expectEqual(@as(u8, 1), s_mod.urcs.used());
+    try std.testing.expectEqual(Err.ok, fw_modem_at_register_unsolicited_handler("+CMTI:", H.onUrc, null));
+    try std.testing.expectEqual(@as(u8, 1), s_mod.urcs.used());
+}
+
+test "fw_modem_at_poll drains rx bytes and dispatches matching URC" {
+    const Rx = struct {
+        data: []const u8,
+        pos: usize = 0,
+        hits: usize = 0,
+
+        fn tx(_: ?*anyopaque, _: u8) callconv(.c) u16 {
+            return Err.ok;
+        }
+        fn rx(ctx: ?*anyopaque, out: *u8) callconv(.c) u16 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            if (self.pos >= self.data.len) return Err.hw_timeout;
+            out.* = self.data[self.pos];
+            self.pos += 1;
+            return Err.ok;
+        }
+        fn now(_: ?*anyopaque) callconv(.c) u32 {
+            return 0;
+        }
+        fn onUrc(_: [*:0]const u8, ctx: ?*anyopaque) callconv(.c) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            self.hits += 1;
+        }
+    };
+    testResetModule();
+    defer testResetModule();
+    var rx_state = Rx{ .data = "+CREG: 1\r\n" };
+    var line_buf: [32]u8 = @splat(0);
+    const cfg: Cfg = .{
+        .io = .{ .tx_byte = Rx.tx, .rx_byte = Rx.rx, .now_ms = Rx.now, .ctx = &rx_state },
+        .line_buf = &line_buf,
+        .line_buf_len = line_buf.len,
+        .default_timeout_ms = 100,
+    };
+    try std.testing.expectEqual(Err.ok, fw_modem_at_init(&cfg));
+    try std.testing.expectEqual(Err.ok, fw_modem_at_register_unsolicited_handler("+CREG:", Rx.onUrc, &rx_state));
+    try std.testing.expectEqual(Err.ok, fw_modem_at_poll());
+    try std.testing.expectEqual(@as(usize, 1), rx_state.hits);
 }

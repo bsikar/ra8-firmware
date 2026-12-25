@@ -95,3 +95,24 @@ fn slot_of(pin: u16) ?usize {
 pub fn reset() void {
     pins = [_]Pin{ .{}, .{}, .{}, .{} };
 }
+
+test "gpio_stub enforces pin bounds, direction rules, and output-only writes" {
+    const std = @import("std");
+    reset();
+    defer reset();
+    try std.testing.expect(carries(0));
+    try std.testing.expect(!carries(pin_count));
+    try std.testing.expectError(error.NotFound, configure(pin_count, .{ .direction = direction_output, .pull = pull_none }));
+    try std.testing.expectError(error.InvalidArg, configure(0, .{ .direction = direction_none, .pull = pull_none }));
+    try std.testing.expectError(error.InvalidArg, configure(0, .{ .direction = direction_input, .pull = pull_down + 1 }));
+
+    try configure(1, .{ .direction = direction_input, .pull = pull_up });
+    try std.testing.expectError(error.InvalidState, write(1, true));
+    try std.testing.expectEqual(false, try read(1));
+
+    try configure(2, .{ .direction = direction_output, .pull = pull_none });
+    try write(2, true);
+    try std.testing.expectEqual(true, try read(2));
+    try write(2, false);
+    try std.testing.expectEqual(false, try read(2));
+}

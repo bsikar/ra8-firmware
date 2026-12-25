@@ -227,3 +227,28 @@ pub const Pomodoro = struct {
         if (self.dirty) try self.render(Host);
     }
 };
+
+test "Pomodoro tracks countdown, pause, and work-to-long-break cycle transitions" {
+    var p = Pomodoro.init(.{
+        .work_ms = 1_000,
+        .short_break_ms = 500,
+        .long_break_ms = 2_000,
+        .cycles_before_long = 2,
+    });
+    try std.testing.expectEqual(Phase.work, p.phase);
+    try std.testing.expect(!p.updateTime(500));
+
+    p.toggleStartPause(0);
+    try std.testing.expect(!p.updateTime(400));
+    try std.testing.expectEqual(@as(u32, 600), p.remaining_ms);
+    try std.testing.expect(p.updateTime(1_000));
+    try std.testing.expectEqual(Phase.short_break, p.phase);
+    try std.testing.expectEqual(@as(u32, 1), p.completed_work_cycles);
+
+    try std.testing.expect(!p.updateTime(1_500));
+    try std.testing.expectEqual(Phase.work, p.phase);
+    try std.testing.expect(p.updateTime(2_500));
+    try std.testing.expectEqual(Phase.long_break, p.phase);
+    try std.testing.expectEqual(@as(u32, 2), p.completed_work_cycles);
+    try std.testing.expectEqual(@as(u32, 2_000), p.remaining_ms);
+}

@@ -79,8 +79,23 @@ fn addPosixTestStep(
     test_mod.linkLibrary(mem_lib);
     test_mod.linkLibrary(core_lib);
 
+    const common_inline_mod = b.createModule(.{
+        .root_source_file = b.path("src/fs_posix_common.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    common_inline_mod.addImport("fw_if_api", posix_api_mod.import_table.get("fw_if_api").?);
+    common_inline_mod.addImport("ra8_io", posix_api_mod.import_table.get("ra8_io").?);
+    common_inline_mod.addImport("fw_mem", posix_api_mod.import_table.get("fw_mem").?);
+    common_inline_mod.addImport("fw_core", posix_api_mod.import_table.get("fw_core").?);
+    common_inline_mod.addImport("build_options", options_mod);
+    const common_inline_tests = b.addTest(.{ .root_module = common_inline_mod });
+
     const run_tests = b.addRunArtifact(posix_tests);
-    b.step("test", "Run Zig libs/ra8_posix tests").dependOn(&run_tests.step);
+    const test_step = b.step("test", "Run Zig libs/ra8_posix tests");
+    test_step.dependOn(&b.addRunArtifact(common_inline_tests).step);
+    test_step.dependOn(&run_tests.step);
 }
 
 pub fn build(b: *std.Build) void {

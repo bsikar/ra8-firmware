@@ -58,3 +58,30 @@ pub fn mmFaultAddress(cfsr: u32, mmfar: u32) ?u32 {
 pub fn busFaultAddress(cfsr: u32, bfar: u32) ?u32 {
     return if (cfsr & valid.bfar != 0) bfar else null;
 }
+
+test "CFSR cause table entries are strictly ordered, non-overlapping, and exclude validity bits" {
+    const std = @import("std");
+    var seen: u32 = 0;
+    var prev_mask: u32 = 0;
+    for (causes) |c| {
+        try std.testing.expect(@popCount(c.mask) == 1);
+        try std.testing.expect(c.mask > prev_mask);
+        try std.testing.expectEqual(@as(u32, 0), seen & c.mask);
+        try std.testing.expectEqual(@as(u32, 0), c.mask & (valid.mmfar | valid.bfar));
+        try std.testing.expect(c.asserted(c.mask));
+        try std.testing.expect(!c.asserted(0));
+        seen |= c.mask;
+        prev_mask = c.mask;
+    }
+}
+
+test "mmFaultAddress and busFaultAddress gate addresses on MMARVALID and BFARVALID" {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(?u32, null), mmFaultAddress(0, 0x2000_0100));
+    try std.testing.expectEqual(@as(?u32, 0x2000_0100), mmFaultAddress(valid.mmfar, 0x2000_0100));
+    try std.testing.expectEqual(@as(?u32, null), mmFaultAddress(valid.bfar, 0x2000_0100));
+
+    try std.testing.expectEqual(@as(?u32, null), busFaultAddress(0, 0x4000_0200));
+    try std.testing.expectEqual(@as(?u32, 0x4000_0200), busFaultAddress(valid.bfar, 0x4000_0200));
+    try std.testing.expectEqual(@as(?u32, null), busFaultAddress(valid.mmfar, 0x4000_0200));
+}

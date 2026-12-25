@@ -102,6 +102,9 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_arch_armv8m tests");
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_reload })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_decode })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_record })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_scb })).step);
 
     const fault_tests = b.createModule(.{
         .root_source_file = b.path("tests/fault_test.zig"),

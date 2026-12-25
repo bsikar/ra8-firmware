@@ -104,3 +104,15 @@ pub fn traceEnabled() bool {
 pub fn traceEnable() void {
     write(addr.demcr, read(addr.demcr) | bits.demcr_trcena);
 }
+
+test "SCB PPB register addresses, DEMCR.TRCENA, and FaultStatus layout match Armv8-M" {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(usize, 0xE000_ED08), addr.vtor);
+    try std.testing.expectEqual(@as(usize, 0xE000_ED28), addr.cfsr);
+    try std.testing.expectEqual(@as(usize, 0xE000_ED34), addr.mmfar);
+    try std.testing.expectEqual(@as(usize, 0xE000_ED38), addr.bfar);
+    try std.testing.expectEqual(@as(usize, 0xE000_EDFC), addr.demcr);
+    try std.testing.expectEqual(@as(u32, 1 << 24), bits.demcr_trcena);
+    try std.testing.expectEqual(@as(usize, 32), @sizeOf(FaultStatus));
+    try std.testing.expect(@offsetOf(FaultStatus, "mmfar") < @offsetOf(FaultStatus, "bfar"));
+}

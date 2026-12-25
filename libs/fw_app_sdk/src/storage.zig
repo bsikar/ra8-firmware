@@ -74,3 +74,40 @@ pub fn Store(comptime Host: type) type {
         }
     };
 }
+
+test "Store saveRecord and loadRecord verify magic and reject CRC corruption" {
+    const MemHost = struct {
+        var buf: [128]u8 = @splat(0);
+        var len: usize = 0;
+
+        pub fn fileOpen(_: []const u8, flags: u32) sys.Error!u32 {
+            if ((flags & sys.OpenFlag.write) != 0) len = 0;
+            return 1;
+        }
+        pub fn fileWrite(_: u32, data: []const u8) sys.Error!usize {
+            if (len + data.len > buf.len) return sys.Error.IoError;
+            @memcpy(buf[len .. len + data.len], data);
+            len += data.len;
+            return data.len;
+        }
+        pub fn fileRead(_: u32, out: []u8) sys.Error!usize {
+            const take = @min(out.len, len);
+            @memcpy(out[0..take], buf[0..take]);
+            return take;
+        }
+        pub fn fileClose(_: u32) sys.Error!void {}
+    };
+    const Rec = extern struct { score: u32, level: u32 };
+    const S = Store(MemHost);
+    try S.saveRecord(Rec, "/rec.bin", 0x5241_3831, .{ .score = 420, .level = 7 });
+    const loaded = S.loadRecord(Rec, "/rec.bin", 0x5241_3831) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 420), loaded.score);
+    try std.testing.expectEqual(@as(u32, 7), loaded.level);
+
+    // Wrong magic fails closed.
+    try std.testing.expectEqual(@as(?Rec, null), S.loadRecord(Rec, "/rec.bin", 0xDEAD_BEEF));
+
+    // Bit flip in payload invalidates CRC32C.
+    MemHost.buf[10] ^= 0x01;
+    try std.testing.expectEqual(@as(?Rec, null), S.loadRecord(Rec, "/rec.bin", 0x5241_3831));
+}

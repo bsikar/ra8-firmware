@@ -46,3 +46,17 @@ pub const Pin = struct {
         return @truncate(packed_pin);
     }
 };
+
+test "Pin.pack, port, and index round-trip corner coordinates" {
+    const std = @import("std");
+    const p600 = Pin.pack(6, 0);
+    try std.testing.expectEqual(@as(u8, 6), Pin.port(p600));
+    try std.testing.expectEqual(@as(u8, 0), Pin.index(p600));
+
+    const pa07 = Pin.pack(10, 7);
+    try std.testing.expectEqual(@as(u8, 10), Pin.port(pa07));
+    try std.testing.expectEqual(@as(u8, 7), Pin.index(pa07));
+
+    try std.testing.expectEqual(@as(u16, 0xFFFF), Pin.pack(0xFF, 0xFF));
+    try std.testing.expectEqual(Pin.none, Pin.pack(0xFF, 0xFF));
+}

@@ -115,13 +115,13 @@ inline fn shcsr() *volatile u32 {
 
 /// Test-only view of the register block the exported symbols drive.
 pub fn testRegs() *volatile Regs {
-    comptime std.debug.assert(builtin.is_test);
+    if (!builtin.is_test) @compileError("test-only accessor");
     return regs();
 }
 
 /// Test-only view of the SHCSR word the exported symbols drive.
 pub fn testShcsr() *volatile u32 {
-    comptime std.debug.assert(builtin.is_test);
+    if (!builtin.is_test) @compileError("test-only accessor");
     return shcsr();
 }
 
@@ -298,4 +298,60 @@ pub export fn ra8_mpu_apply_boot_map() callconv(.c) u16 {
 /// Report whether MPU_CTRL.ENABLE is set.
 pub export fn ra8_mpu_is_enabled() callconv(.c) u8 {
     return if ((regs().CTRL & implementation.ctrl_enable) != 0) 1 else 0;
+}
+
+test "ra8_mpu_boot_map handles null out_count and returns canonical region table" {
+    try std.testing.expectEqual(@as(?[*]const Region, null), ra8_mpu_boot_map(null));
+    var count: u8 = 0;
+    const ptr = ra8_mpu_boot_map(&count) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(implementation.boot_region_count, count);
+    try std.testing.expectEqual(implementation.boot_regions[0].base, ptr[0].base);
+}
+
+test "ra8_mpu_apply_boot_map enforces dregion capacity and programs boot map" {
+    const mpu = testRegs();
+    mpu.* = std.mem.zeroes(Regs);
+    testShcsr().* = 0;
+
+    mpu.TYPE = @as(u32, implementation.boot_region_count - 1) << 8;
+    try std.testing.expectEqual(@backingInt(MpuError.invalid_arg), ra8_mpu_apply_boot_map());
+    try std.testing.expectEqual(@as(u8, 0), ra8_mpu_is_enabled());
+
+    mpu.TYPE = @as(u32, 8) << 8;
+    try std.testing.expectEqual(@backingInt(MpuError.ok), ra8_mpu_apply_boot_map());
+    try std.testing.expectEqual(@as(u8, 1), ra8_mpu_is_enabled());
+    try std.testing.expectEqual(implementation.boot_mair0, mpu.MAIR0);
+    try std.testing.expectEqual(implementation.boot_mair1, mpu.MAIR1);
+    try std.testing.expectEqual(shcsr_memfaultena, testShcsr().* & shcsr_memfaultena);
+}
+
+test "ra8_mpu_set_region, enable, disable, and configure enforce guard order" {
+    const mpu = testRegs();
+    mpu.* = std.mem.zeroes(Regs);
+    mpu.TYPE = @as(u32, 8) << 8;
+    testShcsr().* = 0;
+
+    try std.testing.expectEqual(@backingInt(MpuError.null_ptr), ra8_mpu_set_region(99, null));
+    const valid = implementation.boot_regions[0];
+    try std.testing.expectEqual(@backingInt(MpuError.invalid_arg), ra8_mpu_set_region(8, &valid));
+    try std.testing.expectEqual(@backingInt(MpuError.ok), ra8_mpu_set_region(0, &valid));
+    try std.testing.expectEqual(implementation.buildRbar(&valid), mpu.RBAR);
+    try std.testing.expectEqual(implementation.buildRlar(&valid), mpu.RLAR);
+
+    try std.testing.expectEqual(@backingInt(MpuError.ok), ra8_mpu_enable());
+    try std.testing.expectEqual(@as(u8, 1), ra8_mpu_is_enabled());
+    try std.testing.expectEqual(@backingInt(MpuError.ok), ra8_mpu_disable());
+    try std.testing.expectEqual(@as(u8, 0), ra8_mpu_is_enabled());
+
+    const overlap = [_]Region{ valid, valid };
+    const bad_cfg: Config = .{
+        .regions = &overlap,
+        .region_count = 2,
+        .mair0 = implementation.boot_mair0,
+        .mair1 = implementation.boot_mair1,
+        .privdefena = true,
+        .hfnmiena = false,
+    };
+    try std.testing.expectEqual(@backingInt(MpuError.invalid_arg), ra8_mpu_configure(&bad_cfg));
+    try std.testing.expectEqual(@backingInt(MpuError.null_ptr), ra8_mpu_configure(null));
 }

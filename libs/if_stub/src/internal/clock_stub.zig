@@ -29,3 +29,13 @@ pub fn resolve(kind: u8, index: u8) ?u32 {
 
     return null;
 }
+
+test "clock_stub resolves core, uart, and spi rates and rejects unknown queries" {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(?u32, 48_000_000), resolve(core_kind, 0));
+    try std.testing.expectEqual(@as(?u32, 24_000_000), resolve(uart_kind, 0));
+    try std.testing.expectEqual(@as(?u32, 48_000_000), resolve(spi_kind, 0));
+    try std.testing.expectEqual(@as(?u32, null), resolve(core_kind, 1));
+    try std.testing.expectEqual(@as(?u32, null), resolve(0, 0));
+    try std.testing.expectEqual(@as(?u32, null), resolve(99, 0));
+}

@@ -82,3 +82,40 @@ pub const GestureDetector = struct {
         };
     }
 };
+
+test "hitTest enforces inclusive origin and exclusive outer edges" {
+    const std = @import("std");
+    const r: sys.Rect = .{ .x = 10, .y = 20, .w = 30, .h = 40 };
+    try std.testing.expect(hitTest(r, 10, 20));
+    try std.testing.expect(hitTest(r, 39, 59));
+    try std.testing.expect(!hitTest(r, 9, 20));
+    try std.testing.expect(!hitTest(r, 10, 19));
+    try std.testing.expect(!hitTest(r, 40, 20));
+    try std.testing.expect(!hitTest(r, 10, 60));
+}
+
+test "GestureDetector classifies taps, four-way swipes, and hardware buttons" {
+    const std = @import("std");
+    var gd: GestureDetector = .{ .swipe_threshold_px = 20 };
+    // Release without press yields null.
+    try std.testing.expectEqual(@as(?Gesture, null), gd.feed(.{ .kind = .release, .x = 10, .y = 10 }));
+
+    // Tap inside threshold.
+    try std.testing.expectEqual(@as(?Gesture, null), gd.feed(.{ .kind = .press, .x = 50, .y = 50 }));
+    try std.testing.expectEqual(@as(?Gesture, null), gd.feed(.{ .kind = .move, .x = 55, .y = 52 }));
+    const tap = gd.feed(.{ .kind = .release, .x = 56, .y = 54 }) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(Gesture{ .tap = .{ .x = 56, .y = 54 } }, tap);
+
+    // Horizontal and vertical swipes.
+    _ = gd.feed(.{ .kind = .press, .x = 100, .y = 100 });
+    try std.testing.expectEqual(Gesture{ .swipe = .right }, gd.feed(.{ .kind = .release, .x = 130, .y = 105 }).?);
+    _ = gd.feed(.{ .kind = .press, .x = 100, .y = 100 });
+    try std.testing.expectEqual(Gesture{ .swipe = .left }, gd.feed(.{ .kind = .release, .x = 70, .y = 102 }).?);
+    _ = gd.feed(.{ .kind = .press, .x = 100, .y = 100 });
+    try std.testing.expectEqual(Gesture{ .swipe = .down }, gd.feed(.{ .kind = .release, .x = 104, .y = 140 }).?);
+    _ = gd.feed(.{ .kind = .press, .x = 100, .y = 100 });
+    try std.testing.expectEqual(Gesture{ .swipe = .up }, gd.feed(.{ .kind = .release, .x = 102, .y = 60 }).?);
+
+    try std.testing.expectEqual(Gesture{ .button_down = 2 }, gd.feed(.{ .kind = .button_down, .button = 2 }).?);
+    try std.testing.expectEqual(Gesture{ .button_up = 2 }, gd.feed(.{ .kind = .button_up, .button = 2 }).?);
+}

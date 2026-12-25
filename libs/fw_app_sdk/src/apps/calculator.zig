@@ -258,3 +258,27 @@ pub const Calculator = struct {
         if (self.dirty) try self.render(Host);
     }
 };
+
+test "Calculator evaluates arithmetic, negation, backspace, and divide-by-zero" {
+    var calc: Calculator = .{};
+    calc.pressKey(.d1);
+    calc.pressKey(.d2);
+    calc.pressKey(.add);
+    calc.pressKey(.d3);
+    calc.pressKey(.d4);
+    calc.pressKey(.bs);
+    calc.pressKey(.eq);
+    try std.testing.expectEqual(@as(i64, 15), calc.displayValue());
+
+    calc.pressKey(.neg);
+    try std.testing.expectEqual(@as(i64, -15), calc.displayValue());
+
+    calc.pressKey(.div);
+    calc.pressKey(.d0);
+    calc.pressKey(.eq);
+    try std.testing.expect(calc.err_flag);
+
+    calc.pressKey(.c);
+    try std.testing.expect(!calc.err_flag);
+    try std.testing.expectEqual(@as(i64, 0), calc.displayValue());
+}

@@ -86,3 +86,40 @@ comptime {
     std.debug.assert(@sizeOf(Nag) == 1);
     std.debug.assert(@sizeOf(Monitor) == 2);
 }
+
+test "fw_batt_monitor_init and fw_batt_update reject null pointers" {
+    try std.testing.expectEqual(@backingInt(BattError.null_ptr), fw_batt_monitor_init(null));
+    var mon: Monitor = .{ .low_raised = false, .critical_raised = false };
+    var nag: Nag = .none;
+    try std.testing.expectEqual(@backingInt(BattError.null_ptr), fw_batt_update(null, 10, false, &nag));
+    try std.testing.expectEqual(@backingInt(BattError.null_ptr), fw_batt_update(&mon, 10, false, null));
+}
+
+test "fw_batt_update enforces low/critical hysteresis and rearms when charging" {
+    var mon: Monitor = .{ .low_raised = false, .critical_raised = false };
+    try std.testing.expectEqual(@backingInt(BattError.ok), fw_batt_monitor_init(&mon));
+
+    var nag: Nag = .none;
+    try std.testing.expectEqual(@backingInt(BattError.ok), fw_batt_update(&mon, 50, false, &nag));
+    try std.testing.expectEqual(Nag.none, nag);
+
+    try std.testing.expectEqual(@backingInt(BattError.ok), fw_batt_update(&mon, 15, false, &nag));
+    try std.testing.expectEqual(Nag.low, nag);
+    try std.testing.expectEqual(@backingInt(BattError.ok), fw_batt_update(&mon, 15, false, &nag));
+    try std.testing.expectEqual(Nag.none, nag);
+
+    try std.testing.expectEqual(@backingInt(BattError.ok), fw_batt_update(&mon, 5, false, &nag));
+    try std.testing.expectEqual(Nag.critical, nag);
+
+    try std.testing.expectEqual(@backingInt(BattError.ok), fw_batt_update(&mon, 5, true, &nag));
+    try std.testing.expectEqual(Nag.none, nag);
+    try std.testing.expect(!mon.low_raised);
+    try std.testing.expect(!mon.critical_raised);
+}
+
+test "fw_batt_nag_str returns stable labels for valid and out-of-range values" {
+    try std.testing.expectEqualStrings("OK", std.mem.span(fw_batt_nag_str(@backingInt(Nag.none))));
+    try std.testing.expectEqualStrings("LOW", std.mem.span(fw_batt_nag_str(@backingInt(Nag.low))));
+    try std.testing.expectEqualStrings("CRITICAL", std.mem.span(fw_batt_nag_str(@backingInt(Nag.critical))));
+    try std.testing.expectEqualStrings("?", std.mem.span(fw_batt_nag_str(99)));
+}

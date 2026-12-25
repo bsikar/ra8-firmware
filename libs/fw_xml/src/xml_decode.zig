@@ -565,3 +565,39 @@ pub fn priv_xml_raw(source_opt: ?[*]const u8, start: usize, end: usize) callconv
     }
     return k_ra8_ok;
 }
+
+test "priv_xml_span_valid accepts in-bounds spans and rejects overflow" {
+    const src = "svg:rect";
+    try std.testing.expect(priv_xml_span_valid(src.len, .{ .offset = 0, .length = src.len }));
+    try std.testing.expect(priv_xml_span_valid(src.len, .{ .offset = src.len, .length = 0 }));
+    try std.testing.expect(!priv_xml_span_valid(src.len, .{ .offset = 9, .length = 0 }));
+    try std.testing.expect(!priv_xml_span_valid(src.len, .{ .offset = 0, .length = src.len + 1 }));
+    try std.testing.expect(!priv_xml_span_valid(src.len, .{ .offset = std.math.maxInt(u32), .length = 2 }));
+}
+
+test "priv_xml_raw validates UTF-8 scalars across full subranges" {
+    const ok_src = "a\t\n\r" ++ "\xC3\xA9" ++ "\xE2\x82\xAC" ++ "\xF0\x9F\x92\xA9";
+    try std.testing.expectEqual(k_ra8_ok, priv_xml_raw(ok_src.ptr, 0, ok_src.len));
+    const overlong = "\xC0\x80";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(overlong.ptr, 0, overlong.len));
+    const bare_continuation = "\x80";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(bare_continuation.ptr, 0, 1));
+    const surrogate = "\xED\xA0\x80";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(surrogate.ptr, 0, 3));
+    const beyond_max = "\xF4\x90\x80\x80";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(beyond_max.ptr, 0, 4));
+    const nul = "\x00";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(nul.ptr, 0, 1));
+    const truncated = "\xC3";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(truncated.ptr, 0, 1));
+    const trailing_bad = "ok\xFF";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(trailing_bad.ptr, 0, trailing_bad.len));
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(trailing_bad.ptr, 2, 3));
+}
+
+test "priv_xml_bytes_equal matches exact byte slices and rejects mismatches" {
+    const src = "<!DOCTYPE html>";
+    try std.testing.expect(priv_xml_bytes_equal(src.ptr, 0, "<!DOCTYPE".ptr, 9));
+    try std.testing.expect(!priv_xml_bytes_equal(src.ptr, 0, "<!DOCTYPX".ptr, 9));
+    try std.testing.expect(priv_xml_bytes_equal(src.ptr, 10, "html".ptr, 4));
+}

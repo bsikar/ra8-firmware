@@ -149,6 +149,7 @@ pub fn setTestDirectoryReader(
     reader: t.fw_fs_posix_test_dir_read_fn_t,
     ctx: ?*anyopaque,
 ) t.ra8_err_t {
+    if (!build_options.posix_test and !builtin.is_test) @compileError("setTestDirectoryReader is test-only");
     if (!build_options.posix_test) unreachable;
     if (reader == null or ctx == null) return t.k_ra8_err_null_ptr;
     TestReaderState.reader = reader;
@@ -344,4 +345,74 @@ pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) t.ra8_err_t {
     out[cursor + 3] = 'P';
     out[cursor + 4] = 0;
     return t.k_ra8_ok;
+}
+
+test "mapErrno maps common POSIX errors and zero cleanly" {
+    const E = std.c.E;
+    try std.testing.expectEqual(t.k_ra8_ok, mapErrno(0));
+    try std.testing.expectEqual(t.k_ra8_err_not_found, mapErrno(@backingInt(E.NOENT)));
+    try std.testing.expectEqual(t.k_ra8_err_exists, mapErrno(@backingInt(E.EXIST)));
+    try std.testing.expectEqual(t.k_ra8_err_no_mem, mapErrno(@backingInt(E.NOSPC)));
+    try std.testing.expectEqual(t.k_ra8_err_not_empty, mapErrno(@backingInt(E.NOTEMPTY)));
+    try std.testing.expectEqual(t.k_ra8_err_access_denied, mapErrno(@backingInt(E.ACCES)));
+    try std.testing.expectEqual(t.k_ra8_err_invalid_arg, mapErrno(@backingInt(E.INVAL)));
+    try std.testing.expectEqual(t.k_ra8_err_invalid_state, mapErrno(@backingInt(E.BADF)));
+    try std.testing.expectEqual(t.k_ra8_err_busy, mapErrno(@backingInt(E.BUSY)));
+}
+
+test "rootAliasClassify accepts only exact private/tmp and private/var targets" {
+    var alias: t.posix_root_alias_t = t.k_posix_root_alias_none;
+    const tmp_t = "private/tmp";
+    try std.testing.expectEqual(t.k_ra8_ok, rootAliasClassify("tmp", tmp_t.ptr, tmp_t.len, &alias));
+    try std.testing.expectEqual(t.k_posix_root_alias_tmp, alias);
+
+    const var_t = "private/var";
+    try std.testing.expectEqual(t.k_ra8_ok, rootAliasClassify("var", var_t.ptr, var_t.len, &alias));
+    try std.testing.expectEqual(t.k_posix_root_alias_var, alias);
+
+    const bad_t = "private/etc";
+    try std.testing.expectEqual(t.k_ra8_err_access_denied, rootAliasClassify("tmp", bad_t.ptr, bad_t.len, &alias));
+    try std.testing.expectEqual(t.k_posix_root_alias_none, alias);
+}
+
+test "copyPath, stagePath, and timestamp handle boundaries and UTC conversion" {
+    var dst: [t.k_fw_fs_path_cap]u8 = @splat(0);
+    try std.testing.expectEqual(t.k_ra8_ok, copyPath(&dst, "/dir/file.bin"));
+    try std.testing.expectEqualStrings("/dir/file.bin", std.mem.sliceTo(&dst, 0));
+
+    var staged: [t.k_fw_fs_path_cap]u8 = @splat(0);
+    try std.testing.expectEqual(t.k_ra8_ok, stagePath("/dir/file.bin", 0x12AB34, &staged));
+    try std.testing.expectEqualStrings("/dir/TX12ab34.TMP", std.mem.sliceTo(&staged, 0));
+
+    const bad_ts = timestamp(0, -1);
+    try std.testing.expect(!bad_ts.valid);
+    const epoch = timestamp(0, 123_456);
+    try std.testing.expect(epoch.valid);
+    try std.testing.expectEqual(@as(u16, 1970), epoch.value.year);
+    try std.testing.expectEqual(@as(u8, 1), epoch.value.month);
+    try std.testing.expectEqual(@as(u8, 1), epoch.value.day);
+    try std.testing.expectEqual(@as(u32, 123_456), epoch.value.nanosecond);
+}
+
+test "directoryDecode parses valid linux getdents64 records and rejects malformed frames" {
+    if (comptime builtin.os.tag != .linux) return;
+    var buf: [32]u8 = @splat(0);
+    var rec: t.posix_directory_record_t = undefined;
+
+    // Too small available buffer.
+    try std.testing.expectEqual(t.k_ra8_err_invalid_state, directoryDecode(&buf, t.k_posix_linux_name_offset, &rec));
+
+    // Unaligned record length.
+    std.mem.writeInt(u16, buf[t.k_posix_linux_reclen_offset..][0..2], 25, .little);
+    buf[t.k_posix_linux_name_offset] = 'a';
+    try std.testing.expectEqual(t.k_ra8_err_invalid_state, directoryDecode(&buf, buf.len, &rec));
+
+    // Valid aligned 32-byte record with NUL-terminated name "note".
+    @memset(&buf, 0);
+    std.mem.writeInt(u16, buf[t.k_posix_linux_reclen_offset..][0..2], 32, .little);
+    @memcpy(buf[t.k_posix_linux_name_offset .. t.k_posix_linux_name_offset + 4], "note");
+    try std.testing.expectEqual(t.k_ra8_ok, directoryDecode(&buf, buf.len, &rec));
+    try std.testing.expectEqual(@as(u16, 4), rec.name_bytes);
+    try std.testing.expectEqual(@as(u32, 32), rec.record_bytes);
+    try std.testing.expectEqualStrings("note", rec.name.?[0..rec.name_bytes]);
 }

@@ -1,7 +1,10 @@
 {
   "test_roots": [
     "tests/fault_test.zig",
-    "src/internal/systick/reload.zig"
+    "src/internal/systick/reload.zig",
+    "src/internal/fault/decode.zig",
+    "src/internal/fault/record.zig",
+    "src/internal/scb.zig"
   ],
   "covered_sources": [
     "src/exception.zig",

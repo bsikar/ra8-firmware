@@ -191,3 +191,12 @@ pub fn Canvas(comptime Host: type) type {
         }
     };
 }
+
+test "glyph3x5 folds ASCII case and returns zero for unmapped characters" {
+    try std.testing.expectEqual(glyph3x5('A'), glyph3x5('a'));
+    try std.testing.expectEqual(glyph3x5('Z'), glyph3x5('z'));
+    try std.testing.expect(glyph3x5('0') != 0);
+    try std.testing.expect(glyph3x5('+') != 0);
+    try std.testing.expectEqual(@as(u16, 0), glyph3x5(' '));
+    try std.testing.expectEqual(@as(u16, 0), glyph3x5(0x7F));
+}

@@ -84,3 +84,26 @@ pub fn swEvent(sw: u8) ?u16 {
 pub fn pressed(level: u8) bool {
     return level == vocab.Level.low;
 }
+
+test "ledPin, swPin, swIrqNum, swEvent, and pressed validate RA8P1 board mapping" {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(?u16, Pin.pack(6, 0)), ledPin(Led.led1));
+    try std.testing.expectEqual(@as(?u16, Pin.pack(3, 3)), ledPin(Led.led2));
+    try std.testing.expectEqual(@as(?u16, Pin.pack(10, 7)), ledPin(Led.led3));
+    try std.testing.expectEqual(@as(?u16, null), ledPin(Led.count));
+
+    try std.testing.expectEqual(@as(?u16, Pin.pack(0, 9)), swPin(Sw.sw1));
+    try std.testing.expectEqual(@as(?u16, Pin.pack(0, 8)), swPin(Sw.sw2));
+    try std.testing.expectEqual(@as(?u16, null), swPin(Sw.count));
+
+    try std.testing.expectEqual(@as(?u8, SwIrq.sw1), swIrqNum(Sw.sw1));
+    try std.testing.expectEqual(@as(?u8, SwIrq.sw2), swIrqNum(Sw.sw2));
+    try std.testing.expectEqual(@as(?u8, null), swIrqNum(Sw.count));
+
+    try std.testing.expectEqual(@as(?u16, SwEvent.irq13), swEvent(Sw.sw1));
+    try std.testing.expectEqual(@as(?u16, SwEvent.irq12), swEvent(Sw.sw2));
+    try std.testing.expectEqual(@as(?u16, null), swEvent(Sw.count));
+
+    try std.testing.expect(pressed(vocab.Level.low));
+    try std.testing.expect(!pressed(vocab.Level.high));
+}

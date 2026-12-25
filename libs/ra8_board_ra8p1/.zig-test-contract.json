@@ -3,7 +3,11 @@
     "tests/pins_test.zig",
     "tests/identity_test.zig",
     "tests/console_test.zig",
-    "tests/memmap_test.zig"
+    "tests/memmap_test.zig",
+    "src/internal/vocab.zig",
+    "src/internal/identity.zig",
+    "src/internal/pins.zig",
+    "src/internal/workloads.zig"
   ],
   "covered_sources": [
     "src/internal/console.zig",
@@ -18,7 +22,8 @@
     "tests/identity_test.zig",
     "tests/memmap_test.zig",
     "tests/pins_test.zig",
-    "tests/sci_fake.zig"
+    "tests/sci_fake.zig",
+    "src/internal/workloads.zig"
   ],
   "standalone_source_args": {
     "src/ra8_board_ra8p1.zig": [

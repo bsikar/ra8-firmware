@@ -6,22 +6,17 @@
 const xml = @import("xml.zig");
 
 comptime {
-    @export(&xml.priv_xml_span_valid, .{ .name = "priv_xml_span_valid" });
     @export(&xml.xml_decode, .{ .name = "xml_decode" });
     @export(&xml.xml_decode_prefix, .{ .name = "xml_decode_prefix" });
     @export(&xml.xml_decoded_size, .{ .name = "xml_decoded_size" });
     @export(&xml.xml_span_equal, .{ .name = "xml_span_equal" });
     @export(&xml.xml_span_local_equal, .{ .name = "xml_span_local_equal" });
     @export(&xml.xml_decoded_equal, .{ .name = "xml_decoded_equal" });
-    @export(&xml.priv_xml_raw, .{ .name = "priv_xml_raw" });
-    @export(&xml.priv_xml_qname, .{ .name = "priv_xml_qname" });
     @export(&xml.xml_attr_begin, .{ .name = "xml_attr_begin" });
     @export(&xml.xml_attr_next, .{ .name = "xml_attr_next" });
     @export(&xml.xml_reader_init, .{ .name = "xml_reader_init" });
     @export(&xml.xml_reader_next, .{ .name = "xml_reader_next" });
     @export(&xml.xml_validate, .{ .name = "xml_validate" });
-    @export(&xml.priv_xml_bytes_equal, .{ .name = "priv_xml_bytes_equal" });
-    @export(&xml.priv_xml_doctype, .{ .name = "priv_xml_doctype" });
 }
 
 const std = @import("std");
@@ -36,9 +31,6 @@ const k_xml_event_end = xml.k_xml_event_end;
 const k_xml_event_none = xml.k_xml_event_none;
 const k_xml_event_start = xml.k_xml_event_start;
 const k_xml_event_text = xml.k_xml_event_text;
-const priv_xml_qname = xml.priv_xml_qname;
-const priv_xml_raw = xml.priv_xml_raw;
-const priv_xml_span_valid = xml.priv_xml_span_valid;
 const xml_attr_begin = xml.xml_attr_begin;
 const xml_attr_cursor_t = xml.xml_attr_cursor_t;
 const xml_attr_next = xml.xml_attr_next;
@@ -58,23 +50,6 @@ const xml_validate = xml.xml_validate;
 const xml_workspace_t = xml.xml_workspace_t;
 
 // Zig-side unit tests. The library is pure, so these run with no seams.
-
-test "utf8 scalar validation accepts canonical runs and rejects the rest" {
-    const ok_src = "a\t\n\r" ++ "\xC3\xA9" ++ "\xE2\x82\xAC" ++ "\xF0\x9F\x92\xA9";
-    try testing.expectEqual(k_ra8_ok, priv_xml_raw(ok_src.ptr, 0, ok_src.len));
-    const overlong = "\xC0\x80";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(overlong.ptr, 0, overlong.len));
-    const bare_continuation = "\x80";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(bare_continuation.ptr, 0, 1));
-    const surrogate = "\xED\xA0\x80";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(surrogate.ptr, 0, 3));
-    const beyond_max = "\xF4\x90\x80\x80";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(beyond_max.ptr, 0, 4));
-    const nul = "\x00";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(nul.ptr, 0, 1));
-    const truncated = "\xC3";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(truncated.ptr, 0, 1));
-}
 
 test "predefined entities decode" {
     const src = "&amp;&lt;&gt;&quot;&apos;";
@@ -140,11 +115,8 @@ test "decode rejects an undersized destination; prefix clips at entity boundarie
     try testing.expectEqualStrings("a&b", pfx[0..plen]);
 }
 
-test "span validity and literal comparisons" {
+test "span literal comparisons" {
     const src = "svg:rect";
-    try testing.expect(priv_xml_span_valid(src.len, .{ .offset = 0, .length = src.len }));
-    try testing.expect(!priv_xml_span_valid(src.len, .{ .offset = 9, .length = 0 }));
-    try testing.expect(!priv_xml_span_valid(src.len, .{ .offset = 0, .length = src.len + 1 }));
     try testing.expect(xml_span_equal(src.ptr, src.len, .{ .offset = 4, .length = 4 }, "rect"));
     try testing.expect(!xml_span_equal(src.ptr, src.len, .{ .offset = 4, .length = 4 }, "rectx"));
     try testing.expect(xml_span_local_equal(src.ptr, src.len, .{ .offset = 0, .length = 8 }, "rect"));
@@ -164,13 +136,6 @@ test "null pointers take the null_ptr tail" {
     try testing.expectEqual(k_ra8_err_null_ptr, xml_decode(null, 1, .{ .offset = 0, .length = 1 }, null, 1, &len));
     try testing.expectEqual(k_ra8_err_null_ptr, xml_decode(src.ptr, 1, .{ .offset = 0, .length = 1 }, null, 1, &len));
     try testing.expectEqual(k_ra8_err_null_ptr, xml_decoded_size(src.ptr, 1, .{ .offset = 0, .length = 1 }, null));
-}
-
-test "raw validation walks the whole range, not a prefix" {
-    const src = "ok\xFF";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(src.ptr, 0, src.len));
-    // start inside the range still validates to the end
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_raw(src.ptr, 2, 3));
 }
 
 test "reader walks a full document and emits the expected events" {
@@ -229,18 +194,6 @@ test "attribute iteration walks a start event in source order" {
     try testing.expectEqual(@as(u32, 5), attribute.value.length);
     try testing.expectEqual(k_ra8_ok, xml_attr_next(doc.ptr, doc.len, &event, &cursor, &attribute, &has_value));
     try testing.expect(!has_value);
-}
-
-test "qname subset accepts one colon and rejects the rest" {
-    var out: usize = 0;
-    const simple = "svg:rect";
-    try testing.expectEqual(k_ra8_ok, priv_xml_qname(simple.ptr, simple.len, 0, &out));
-    try testing.expectEqual(@as(usize, 8), out);
-    const two_colons = "a:b:c";
-    try testing.expectEqual(k_ra8_ok, priv_xml_qname(two_colons.ptr, two_colons.len, 0, &out));
-    try testing.expectEqual(@as(usize, 3), out);
-    const digit_start = "1abc";
-    try testing.expectEqual(k_ra8_err_validation_failed, priv_xml_qname(digit_start.ptr, digit_start.len, 0, &out));
 }
 
 test "duplicate attributes and a literal less-than in a value fail closed" {

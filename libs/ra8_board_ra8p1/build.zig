@@ -89,6 +89,20 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
 
+    inline for (.{
+        "src/internal/vocab.zig",
+        "src/internal/identity.zig",
+        "src/internal/pins.zig",
+        "src/internal/workloads.zig",
+    }) |src_path| {
+        const inline_mod = b.createModule(.{
+            .root_source_file = b.path(src_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = inline_mod })).step);
+    }
+
     const memmap_tmod = b.createModule(.{
         .root_source_file = b.path("tests/memmap_test.zig"),
         .target = target,

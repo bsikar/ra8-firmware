@@ -23,9 +23,9 @@ const k_priv_utf8_bom_first = decode.k_priv_utf8_bom_first;
 const k_priv_utf8_bom_second = decode.k_priv_utf8_bom_second;
 const k_priv_utf8_bom_third = decode.k_priv_utf8_bom_third;
 
-pub const priv_xml_span_valid = decode.priv_xml_span_valid;
-pub const priv_xml_bytes_equal = decode.priv_xml_bytes_equal;
-pub const priv_xml_raw = decode.priv_xml_raw;
+const priv_xml_span_valid = decode.priv_xml_span_valid;
+const priv_xml_bytes_equal = decode.priv_xml_bytes_equal;
+const priv_xml_raw = decode.priv_xml_raw;
 pub const xml_decode = decode.xml_decode;
 pub const xml_decode_prefix = decode.xml_decode_prefix;
 pub const xml_decoded_size = decode.xml_decoded_size;
@@ -158,7 +158,7 @@ fn internal_external_id(source: [*]const u8, end: usize, position: *usize) ra8_e
 /// Bounded external-only DOCTYPE validator: the markup scanner reaches it at
 /// the same seam the C-era TU used, and the export keeps the symbol stable
 /// for the ABI callers that link the reader archive.
-pub fn priv_xml_doctype(reader_opt: ?*xml_reader_t) callconv(.c) ra8_err_t {
+fn priv_xml_doctype(reader_opt: ?*xml_reader_t) callconv(.c) ra8_err_t {
     const reader = reader_opt orelse return k_ra8_err_null_ptr;
     const src = reader.source orelse return k_ra8_err_null_ptr;
     const end = reader.source_len;
@@ -246,7 +246,7 @@ fn internal_matches(source: [*]const u8, offset: usize, literal: []const u8) boo
 
 /// Scan the supported QName subset over a bounded byte range: one or two
 /// ASCII NCName components separated by at most one interior colon.
-pub fn priv_xml_qname(source_opt: ?[*]const u8, end: usize, start: usize, out_end_opt: ?*usize) callconv(.c) ra8_err_t {
+fn priv_xml_qname(source_opt: ?[*]const u8, end: usize, start: usize, out_end_opt: ?*usize) callconv(.c) ra8_err_t {
     const source = source_opt orelse return k_ra8_err_null_ptr;
     const out_end = out_end_opt orelse return k_ra8_err_null_ptr;
     if ((start >= end) or !internal_name_start(source[start])) {
@@ -877,7 +877,6 @@ pub fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*xml_wo
 /// C-ABI link-time extern declarations for consumers linked against `xml_reader`
 /// (`libfw_xml.a`) so separate static archives share one compiled XML parser.
 pub const abi = struct {
-    pub extern fn priv_xml_span_valid(source_len: usize, span: xml_span_t) callconv(.c) bool;
     pub extern fn xml_decode(
         source: ?[*]const u8,
         source_len: usize,
@@ -898,8 +897,6 @@ pub const abi = struct {
     pub extern fn xml_span_equal(source: ?[*]const u8, source_len: usize, span: xml_span_t, literal: ?[*]const u8) callconv(.c) bool;
     pub extern fn xml_span_local_equal(source: ?[*]const u8, source_len: usize, span: xml_span_t, literal: ?[*]const u8) callconv(.c) bool;
     pub extern fn xml_decoded_equal(source: ?[*]const u8, source_len: usize, left: xml_span_t, right: xml_span_t) callconv(.c) bool;
-    pub extern fn priv_xml_raw(source: ?[*]const u8, start: usize, end: usize) callconv(.c) ra8_err_t;
-    pub extern fn priv_xml_qname(source: ?[*]const u8, end: usize, start: usize, out_end: ?*usize) callconv(.c) ra8_err_t;
     pub extern fn xml_attr_begin(event: ?*const xml_event_t, cursor: ?*xml_attr_cursor_t) callconv(.c) void;
     pub extern fn xml_attr_next(
         source: ?[*]const u8,
@@ -917,6 +914,37 @@ pub const abi = struct {
     ) callconv(.c) ra8_err_t;
     pub extern fn xml_reader_next(reader: ?*xml_reader_t, out_event: ?*xml_event_t) callconv(.c) ra8_err_t;
     pub extern fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*xml_workspace_t) callconv(.c) ra8_err_t;
-    pub extern fn priv_xml_bytes_equal(source: ?[*]const u8, offset: usize, literal: ?[*]const u8, length: usize) callconv(.c) bool;
-    pub extern fn priv_xml_doctype(reader: ?*xml_reader_t) callconv(.c) ra8_err_t;
 };
+
+test "priv_xml_doctype rejects truncated and mistyped DOCTYPE headers" {
+    const truncated = "<!DOC";
+    const mistyped = "<!DOCTYPX a>";
+    var workspace = std.mem.zeroes(xml_workspace_t);
+    var reader = std.mem.zeroes(xml_reader_t);
+    try std.testing.expectEqual(k_ra8_ok, xml_reader_init(&reader, truncated.ptr, truncated.len, &workspace));
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_doctype(&reader));
+    try std.testing.expectEqual(k_ra8_ok, xml_reader_init(&reader, mistyped.ptr, mistyped.len, &workspace));
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_doctype(&reader));
+}
+
+test "priv_xml_qname accepts qualified names and rejects invalid starts" {
+    var out: usize = 0;
+    const simple = "svg:rect";
+    try std.testing.expectEqual(k_ra8_ok, priv_xml_qname(simple.ptr, simple.len, 0, &out));
+    try std.testing.expectEqual(@as(usize, 8), out);
+    const two_colons = "a:b:c";
+    try std.testing.expectEqual(k_ra8_ok, priv_xml_qname(two_colons.ptr, two_colons.len, 0, &out));
+    try std.testing.expectEqual(@as(usize, 3), out);
+    const digit_start = "1abc";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_qname(digit_start.ptr, digit_start.len, 0, &out));
+}
+
+test "xml_reader_init and xml_validate reject null pointers and malformed comments" {
+    var workspace = std.mem.zeroes(xml_workspace_t);
+    var reader = std.mem.zeroes(xml_reader_t);
+    const doc = "<root/>";
+    try std.testing.expectEqual(k_ra8_err_null_ptr, xml_reader_init(null, doc.ptr, doc.len, &workspace));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, xml_reader_init(&reader, doc.ptr, doc.len, null));
+    const bad_comment = "<!-- a -- b --><root/>";
+    try std.testing.expectEqual(k_ra8_err_validation_failed, xml_validate(bad_comment.ptr, bad_comment.len, &workspace));
+}

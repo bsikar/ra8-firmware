@@ -1,6 +1,8 @@
 {
   "test_roots": [
-    "src/xml_reader.zig"
+    "src/xml_reader.zig",
+    "src/xml_decode.zig",
+    "src/xml.zig"
   ],
   "covered_sources": [
     "src/xml_decode.zig",

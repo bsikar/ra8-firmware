@@ -211,3 +211,26 @@ pub const HexViewer = struct {
         if (self.dirty) try self.render(Host);
     }
 };
+
+test "HexViewer clamps cursor, formats rows, and decodes little-endian values" {
+    var hv: HexViewer = .{};
+    try std.testing.expectEqual(@as(usize, 0), hv.totalRows());
+    try std.testing.expectEqual(@as(?CursorValues, null), hv.inspectCursor());
+
+    hv.loadSlice(&.{ 0x78, 0x56, 0x34, 0x12, 'A', 'B', 0x00, 0xFF, 0xAA });
+    try std.testing.expectEqual(@as(usize, 2), hv.totalRows());
+    const v0 = hv.inspectCursor() orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 0x78), v0.u8_val);
+    try std.testing.expectEqual(@as(?u16, 0x5678), v0.u16_le);
+    try std.testing.expectEqual(@as(?u32, 0x1234_5678), v0.u32_le);
+
+    hv.moveCursor(100);
+    try std.testing.expectEqual(@as(usize, 8), hv.cursor);
+    const tail = hv.inspectCursor() orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(?u16, null), tail.u16_le);
+    try std.testing.expectEqual(@as(?u32, null), tail.u32_le);
+
+    var row_buf: [48]u8 = undefined;
+    const line = hv.formatRow(0, &row_buf);
+    try std.testing.expect(std.mem.startsWith(u8, line, "0000:"));
+}

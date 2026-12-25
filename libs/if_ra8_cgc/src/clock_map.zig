@@ -79,3 +79,31 @@ pub fn fill(module: Module, out_row: ?*Row) ErrCode {
 pub export fn fw_clock_ra8_resolve(module: Module, out_row: ?*Row) callconv(.c) ErrCode {
     return fill(module, out_row);
 }
+
+test "fw_clock_ra8_resolve rejects null out_row and resets row on unknown kind or index" {
+    try std.testing.expectEqual(Err.invalid_arg, fw_clock_ra8_resolve(.{ .kind = 1, .index = 0 }, null));
+
+    var row: Row = .{ .domain = 99, .gate = 0x1234, .has_domain = true, .has_gate = true };
+    try std.testing.expectEqual(Err.invalid_arg, fw_clock_ra8_resolve(.{ .kind = 255, .index = 0 }, &row));
+    try std.testing.expect(!row.has_domain);
+    try std.testing.expect(!row.has_gate);
+    try std.testing.expectEqual(no_domain, row.domain);
+    try std.testing.expectEqual(no_gate, row.gate);
+
+    try std.testing.expectEqual(Err.not_found, fw_clock_ra8_resolve(.{ .kind = 1, .index = 99 }, &row));
+    try std.testing.expect(!row.has_domain);
+    try std.testing.expect(!row.has_gate);
+}
+
+test "fw_clock_ra8_resolve fills domain-only and gated rows from table" {
+    var core_row: Row = undefined;
+    try std.testing.expectEqual(Err.ok, fw_clock_ra8_resolve(.{ .kind = 1, .index = 0 }, &core_row));
+    try std.testing.expect(core_row.has_domain);
+    try std.testing.expect(!core_row.has_gate);
+    try std.testing.expectEqual(@backingInt(map.Domain.cpuclk0), core_row.domain);
+
+    var uart_row: Row = undefined;
+    try std.testing.expectEqual(Err.ok, fw_clock_ra8_resolve(.{ .kind = 2, .index = 0 }, &uart_row));
+    try std.testing.expect(uart_row.has_domain);
+    try std.testing.expect(uart_row.has_gate);
+}

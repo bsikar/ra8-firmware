@@ -16,3 +16,14 @@ pub const apps = struct {
     pub const pomodoro = @import("apps/pomodoro.zig");
     pub const hex_viewer = @import("apps/hex_viewer.zig");
 };
+
+test {
+    _ = manifest;
+    _ = gfx;
+    _ = input;
+    _ = storage;
+    _ = apps.calculator;
+    _ = apps.game_2048;
+    _ = apps.pomodoro;
+    _ = apps.hex_viewer;
+}

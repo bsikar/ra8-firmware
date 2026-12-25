@@ -76,3 +76,27 @@ pub const AppManifest = struct {
         };
     }
 };
+
+test "AppManifest validate and toPackSpec preserve metadata and resource caps" {
+    const m: AppManifest = .{
+        .app_id = "org.ra8.inline_demo",
+        .display_name = "Inline Demo",
+        .version_major = 2,
+        .version_minor = 3,
+        .version_patch = 4,
+        .stack_size = 4096,
+        .ram_cap_bytes = 32 * 1024,
+        .flash_cap_bytes = 64 * 1024,
+        .capabilities = Cap.display | Cap.storage,
+    };
+    comptime m.validateComptime();
+    const spec = m.toPackSpec(0x100, 0x200);
+    try std.testing.expectEqual(@as(u32, 0x100), spec.entry_offset);
+    try std.testing.expectEqual(@as(u32, 0x200), spec.bss_size);
+    try std.testing.expectEqual(@as(u32, 4096), spec.stack_size);
+    try std.testing.expectEqual(@as(u16, 2), spec.app_version_major);
+    try std.testing.expectEqual(@as(u16, 3), spec.app_version_minor);
+    try std.testing.expectEqual(@as(u16, 4), spec.app_version_patch);
+    try std.testing.expectEqual(Cap.display | Cap.storage, spec.capability_mask);
+    try std.testing.expectEqualStrings("org.ra8.inline_demo", spec.app_id);
+}

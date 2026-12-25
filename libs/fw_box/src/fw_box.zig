@@ -113,3 +113,57 @@ pub export fn fw_box_layout(
     if (!implementation.layout(target, root, outer.*)) return .invalid_arg;
     return .ok;
 }
+
+test "fw_box C ABI guards reject null pointers and zero capacity" {
+    var nodes: [4]Node = undefined;
+    var tree: Tree = undefined;
+    const frame: Rect = .{ .x = 0, .y = 0, .w = 100, .h = 50 };
+
+    try std.testing.expectEqual(BoxError.null_ptr, fw_box_tree_init(null, &nodes, 4));
+    try std.testing.expectEqual(BoxError.null_ptr, fw_box_tree_init(&tree, null, 4));
+    try std.testing.expectEqual(BoxError.invalid_arg, fw_box_tree_init(&tree, &nodes, 0));
+    try std.testing.expectEqual(@as(i16, @intCast(none)), fw_box_add(null, -1, null));
+    try std.testing.expectEqual(BoxError.null_ptr, fw_box_layout(null, 0, &frame));
+    try std.testing.expectEqual(BoxError.null_ptr, fw_box_layout(&tree, 0, null));
+}
+
+test "fw_box C ABI lays out padded horizontal flex children inside frame" {
+    var nodes: [4]Node = undefined;
+    var tree: Tree = undefined;
+    try std.testing.expectEqual(BoxError.ok, fw_box_tree_init(&tree, &nodes, nodes.len));
+
+    const row_tpl: Node = .{
+        .kind = 1,
+        .grid_cols = 1,
+        .fixed = 0,
+        .flex = 1,
+        .pad = 10,
+        .gap = 10,
+        .fill = 0,
+        .border = 0,
+        .border_w = 0,
+        .tag = -1,
+        .first_child = none,
+        .next = none,
+        .rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
+    };
+    const root_id = fw_box_add(&tree, -1, &row_tpl);
+    try std.testing.expectEqual(@as(i16, 0), root_id);
+
+    var leaf_tpl = row_tpl;
+    leaf_tpl.kind = 3;
+    leaf_tpl.pad = 0;
+    leaf_tpl.gap = 0;
+    const c0 = fw_box_add(&tree, root_id, &leaf_tpl);
+    const c1 = fw_box_add(&tree, root_id, &leaf_tpl);
+    try std.testing.expectEqual(@as(i16, 1), c0);
+    try std.testing.expectEqual(@as(i16, 2), c1);
+
+    const frame: Rect = .{ .x = 0, .y = 0, .w = 110, .h = 40 };
+    try std.testing.expectEqual(BoxError.ok, fw_box_layout(&tree, root_id, &frame));
+    try std.testing.expectEqual(@as(i32, 10), nodes[1].rect.x);
+    try std.testing.expectEqual(@as(i32, 40), nodes[1].rect.w);
+    try std.testing.expectEqual(@as(i32, 60), nodes[2].rect.x);
+    try std.testing.expectEqual(@as(i32, 40), nodes[2].rect.w);
+    try std.testing.expectEqual(@as(i32, 20), nodes[1].rect.h);
+}

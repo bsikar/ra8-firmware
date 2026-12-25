@@ -155,3 +155,45 @@ fn slot_of(uart: u8) ?usize {
 pub fn reset() void {
     lines = [_]Line{ .{}, .{} };
 }
+
+test "uart_stub validates line params, records tx bytes, and drains primed rx queue" {
+    const std = @import("std");
+    reset();
+    defer reset();
+    try std.testing.expect(carries(0));
+    try std.testing.expect(!carries(uart_count));
+    try std.testing.expectError(error.InvalidArg, configure(0, .{
+        .baud = 0,
+        .data_bits = data_bits_8,
+        .parity = parity_none,
+        .stop_bits = stop_bits_one,
+    }));
+    try std.testing.expectError(error.NotFound, configure(uart_count, .{
+        .baud = 115200,
+        .data_bits = data_bits_8,
+        .parity = parity_none,
+        .stop_bits = stop_bits_one,
+    }));
+
+    try configure(1, .{
+        .baud = 9600,
+        .data_bits = data_bits_7,
+        .parity = parity_even,
+        .stop_bits = stop_bits_two,
+    });
+    const cur = line(1) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 9600), cur.baud);
+    try std.testing.expectEqual(data_bits_7, cur.data_bits);
+
+    try write(1, "");
+    try std.testing.expectEqual(@as(?usize, 0), transmitted(1));
+    try write(1, "AT\r\n");
+    try std.testing.expectEqual(@as(?usize, 4), transmitted(1));
+
+    try feed(1, "OK");
+    var rx_buf: [8]u8 = undefined;
+    const n = try read(1, &rx_buf);
+    try std.testing.expectEqual(@as(usize, 2), n);
+    try std.testing.expectEqualStrings("OK", rx_buf[0..n]);
+    try std.testing.expectEqual(@as(usize, 0), try read(1, &rx_buf));
+}

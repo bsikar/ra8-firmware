@@ -261,3 +261,26 @@ pub const Game2048 = struct {
         if (self.dirty) try self.render(Host);
     }
 };
+
+test "Game2048 merges adjacent equal tiles once per move and detects stalemate" {
+    var g = Game2048.initWithSeed(1);
+    g.grid = .{
+        .{ 2, 2, 2, 2 },
+        .{ 0, 0, 0, 0 },
+        .{ 0, 0, 0, 0 },
+        .{ 0, 0, 0, 0 },
+    };
+    g.score = 0;
+    try std.testing.expect(g.move(.left));
+    try std.testing.expectEqual(@as(u16, 4), g.grid[0][0]);
+    try std.testing.expectEqual(@as(u16, 4), g.grid[0][1]);
+    try std.testing.expectEqual(@as(u32, 8), g.score);
+
+    g.grid = .{
+        .{ 2, 4, 8, 16 },
+        .{ 32, 64, 128, 256 },
+        .{ 2, 4, 8, 16 },
+        .{ 32, 64, 128, 256 },
+    };
+    try std.testing.expect(!g.hasMoves());
+}
