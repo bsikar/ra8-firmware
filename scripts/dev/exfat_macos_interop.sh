@@ -84,13 +84,13 @@ trap cleanup EXIT INT TERM
 # for a Cortex-M85 compiles and runs on this laptop.
 # --------------------------------------------------------------------------
 TOOL_DIR="${REPO_ROOT}/tools/exfat_mkimage"
-BUILD_DIR="${IMAGE_DIR}/build"
+ZIG_BIN="${RA8_ZIG:-zig}"
 mkdir -p "$IMAGE_DIR"
 
 echo "== building exfat_mkimage from ${TOOL_DIR} through the Zig graph =="
-if ! (cd "$TOOL_DIR" && zig build --prefix build) >/dev/null 2>&1; then
+if ! (cd "$TOOL_DIR" && "$ZIG_BIN" build --prefix build) >/dev/null 2>&1; then
   echo "FATAL: could not build exfat_mkimage -- rerun by hand:" >&2
-  echo "  (cd ${TOOL_DIR} && zig build --prefix build)" >&2
+  echo "  (cd ${TOOL_DIR} && ${ZIG_BIN} build --prefix build)" >&2
   exit 1
 fi
 
@@ -192,7 +192,6 @@ done
 
 if [ "$KEEP" -eq 0 ] && [ -f "$GENERATED" ]; then
   rm -f "$GENERATED"
-  rm -rf "${BUILD_DIR:?}"
 fi
 
 echo

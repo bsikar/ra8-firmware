@@ -53,9 +53,9 @@ clean app="all":
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "{{ app }}" = "all" ]; then
-        rm -rf apps/host/*/build
+        rm -rf apps/host/*/build apps/host/*/zig-out apps/host/*/.zig-cache
     else
-        rm -rf "apps/host/{{ app }}/build"
+        rm -rf "apps/host/{{ app }}/build" "apps/host/{{ app }}/zig-out" "apps/host/{{ app }}/.zig-cache"
     fi
 
 # Run tests for a host application (or 'all')

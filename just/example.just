@@ -32,6 +32,7 @@ list:
 # Search examples by keyword
 search keyword="":
     #!/usr/bin/env bash
+    set -euo pipefail
     if [ -z "{{ keyword }}" ]; then
         echo "Error: Please specify a keyword to search."
         echo "Usage: just apps::example::search <keyword>"

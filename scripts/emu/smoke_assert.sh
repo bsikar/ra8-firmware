@@ -49,9 +49,10 @@ pc_in_halt_loop() { # elf pcval -> 0 (true) if PC is inside a halt/fault symbol
 }
 
 # Count distinct RGB pixels in a P6 PPM. A blank / failed render collapses to a
-# handful of colors; a real UI frame has dozens+. Python 3 only, so the check
-# runs identically on macOS and the Linux runner.
+# handful of colors; a real UI frame has dozens+. Delegates to the native Zig
+# tools/ra8_emu_hil helper so the check runs identically on macOS and Linux.
 count_ppm_colors() { # ppm-path -> distinct color count on stdout (0 on error)
+  # shellcheck disable=SC2154  # ROOT is set by scripts/emu/smoke.sh before sourcing
   local tool="${ROOT}/scripts/emu/ra8_emu_hil.sh"
   "$tool" ppm-colors --ppm "$1" 2>/dev/null || echo 0
 }

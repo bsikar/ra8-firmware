@@ -32,12 +32,12 @@ def _parse_bytes(text: str, field: str, expected_len: int) -> list[str]:
     return vals
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """Parse optional dev key C header and emit dfu_dev_key_opt.zig."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--header", default="")
     ap.add_argument("--out", required=True)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,12 +57,15 @@ def main() -> int:
     ]
 
     if not args.header:
-        lines.extend([
-            "export fn blc_opt_in_dev_key_get(_: *ra8_dfu_enc_key_record_t) callconv(.c) bool {",
-            "    return false;",
-            "}",
-            "",
-        ])
+        stub_sig = "export fn blc_opt_in_dev_key_get(_: *ra8_dfu_enc_key_record_t)"
+        lines.extend(
+            [
+                f"{stub_sig} callconv(.c) bool {{",
+                "    return false;",
+                "}",
+                "",
+            ]
+        )
     else:
         hdr_text = Path(args.header).read_text(encoding="utf-8")
         magic = _parse_u32(hdr_text, "magic")
@@ -73,23 +76,25 @@ def main() -> int:
         priv = ", ".join(_parse_bytes(hdr_text, "priv_scalar", 32))
         fp = ", ".join(_parse_bytes(hdr_text, "pub_fingerprint", 12))
         sig = "export fn blc_opt_in_dev_key_get(out_record: *ra8_dfu_enc_key_record_t)"
-        lines.extend([
-            "const k_dev_key = ra8_dfu_enc_key_record_t{",
-            f"    .magic = {magic},",
-            f"    .version = {version},",
-            f"    .flags = {flags},",
-            f"    .key_id = {key_id},",
-            f"    .priv_scalar = .{{ {priv} }},",
-            f"    .pub_fingerprint = .{{ {fp} }},",
-            f"    .crc32 = {crc32},",
-            "};",
-            "",
-            f"{sig} callconv(.c) bool {{",
-            "    out_record.* = k_dev_key;",
-            "    return true;",
-            "}",
-            "",
-        ])
+        lines.extend(
+            [
+                "const k_dev_key = ra8_dfu_enc_key_record_t{",
+                f"    .magic = {magic},",
+                f"    .version = {version},",
+                f"    .flags = {flags},",
+                f"    .key_id = {key_id},",
+                f"    .priv_scalar = .{{ {priv} }},",
+                f"    .pub_fingerprint = .{{ {fp} }},",
+                f"    .crc32 = {crc32},",
+                "};",
+                "",
+                f"{sig} callconv(.c) bool {{",
+                "    out_record.* = k_dev_key;",
+                "    return true;",
+                "}",
+                "",
+            ]
+        )
 
     out_path.write_text("\n".join(lines), encoding="utf-8")
     return 0

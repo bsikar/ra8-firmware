@@ -33,9 +33,9 @@ flash app ocd="0":
     #!/bin/bash -p
     # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
     set -euo pipefail
-    "{{ just_executable() }}" apps::build {{ app }}
-    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir {{ app }})"
-    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name {{ app }})"
+    "{{ just_executable() }}" apps::build "{{ app }}"
+    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir "{{ app }}")"
+    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name "{{ app }}")"
     hex="$app_dir/build/$app_name.hex"
     if [ "{{ ocd }}" = "1" ]; then
         /bin/bash -p scripts/dev/openocd_flash.sh "$hex"
@@ -48,9 +48,9 @@ debug app ocd="0":
     #!/bin/bash -p
     # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
     set -euo pipefail
-    "{{ just_executable() }}" apps::build {{ app }}
-    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir {{ app }})"
-    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name {{ app }})"
+    "{{ just_executable() }}" apps::build "{{ app }}"
+    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir "{{ app }}")"
+    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name "{{ app }}")"
     elf="$app_dir/build/$app_name.elf"
     if [ "{{ ocd }}" = "1" ]; then
         /bin/bash -p scripts/dev/openocd_debug.sh "$elf"
@@ -63,9 +63,9 @@ ozone app:
     #!/bin/bash -p
     # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
     set -euo pipefail
-    "{{ just_executable() }}" apps::build {{ app }}
-    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir {{ app }})"
-    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name {{ app }})"
+    "{{ just_executable() }}" apps::build "{{ app }}"
+    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir "{{ app }}")"
+    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name "{{ app }}")"
     elf="$app_dir/build/$app_name.elf"
     /bin/bash -p scripts/dev/ozone.sh "$elf"
 
@@ -75,6 +75,6 @@ monitor app="":
     # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
     set -euo pipefail
     if [ -n "{{ app }}" ]; then
-        "{{ just_executable() }}" apps::hardware::flash {{ app }}
+        "{{ just_executable() }}" apps::hardware::flash "{{ app }}"
     fi
     /bin/bash -p scripts/dev/monitor.sh

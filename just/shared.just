@@ -25,9 +25,9 @@ clean lib="all":
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "{{ lib }}" = "all" ]; then
-        rm -rf apps/shared_libs/*/build
+        rm -rf apps/shared_libs/*/build apps/shared_libs/*/zig-out apps/shared_libs/*/.zig-cache
     else
-        rm -rf "apps/shared_libs/{{ lib }}/build"
+        rm -rf "apps/shared_libs/{{ lib }}/build" "apps/shared_libs/{{ lib }}/zig-out" "apps/shared_libs/{{ lib }}/.zig-cache"
     fi
 
 # Scaffold a new shared library
@@ -64,6 +64,7 @@ test lib="all":
 # List available shared libraries
 list:
     #!/usr/bin/env bash
+    set -euo pipefail
     echo "AVAILABLE SHARED LIBRARIES:"
     for dir in apps/shared_libs/*; do
         if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
