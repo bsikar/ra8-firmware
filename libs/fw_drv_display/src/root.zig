@@ -17,6 +17,9 @@ pub const ed060khe = @import("ed060khe.zig");
 pub const tt21100 = @import("tt21100.zig");
 pub const tps61165 = @import("tps61165.zig");
 pub const tps61052 = @import("tps61052.zig");
+pub const lut = @import("lut.zig");
+pub const dither = @import("dither.zig");
+pub const waveform_sched = @import("waveform_sched.zig");
 
 test {
     std.testing.refAllDecls(@This());

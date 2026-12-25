@@ -17,6 +17,9 @@ libc/newlib calls, and zero runtime floating-point (`libm`) dependencies.
 | `src/tt21100.zig` | Parade `TT21100-56LQI44` | `I2C_SENS` (`0x24`, 1.8V via `PCA9306DCUR`) + `TP_PWR_EN`, `TP_XRES_N`, `TP_INT_N` (`SN74AXC1T45DBVR` `I_off`) | Strict `XRES_N LOW -> TP_PWR_EN HIGH -> settle -> XRES_N HIGH -> POST` sequencing; blocks I2C while rail disabled; 10-contact multi-touch decode; palm rejection; panel-bounds validation; bounded IRQ drain |
 | `src/tps61165.zig` | `2×` TI `TPS61165DBVR` | `FL_COOL_PWM` (7 LEDs) + `FL_WARM_PWM` (6 LEDs) | Comptime gamma-2.2 LUT (zero `libm`); brightness + color-temperature mixer with combined power cap; zero-flicker PWM frequency (`5..100 kHz`) and active duty floor; non-blocking soft ramp |
 | `src/tps61052.zig` | TI `TPS61052DRCT` | `I2C_PWR` (`0x33`) + `FLASH_STROBE` (`FLASH_SYNC`) | `100 mA` torch / `500 mA` `200 ms` flash budget clamps; hardware `STIM` + software timeout auto-shutoff; mandatory cooldown; thermal lockout with hysteresis |
+| `src/lut.zig` | E-Ink Panel Calibration | Pure Zig (zero `libm`) | Per-panel 16-gray gamma/contrast/black-point/white-point LUT across 6 temperature bands (`-10..+50 °C`) + 128-byte CRC-32 binary persistence |
+| `src/dither.zig` | E-Ink Dithering Engine | Pure Zig (zero heap) | 16-gray & 1-bit (`A2`/`DU`) dithering routed through `lut.zig`: Floyd-Steinberg (serpentine/raster), Atkinson, 8×8 Bayer, and 8×8 Blue-Noise |
+| `src/waveform_sched.zig` | Anti-Ghosting Scheduler | Pure Zig (`17×23` tiles) | Partial-update coalescing, per-tile ghosting & dark-to-light `GC16` escalation, post-panning settle pass, and temperature-scaled refresh timing hints |
 
 ## Bus Traits & Mock Infrastructure
 
