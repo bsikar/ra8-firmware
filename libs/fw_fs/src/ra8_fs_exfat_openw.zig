@@ -28,6 +28,7 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 pub const File = c.ra8_fs_file_t;
 const Mount = c.ra8_fs_mount_t;
 pub const ok: u16 = c.k_ra8_ok;
+const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_access_denied: u16 = c.k_ra8_err_access_denied;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
@@ -78,7 +79,7 @@ fn release(f: *File) void {
 
 /// Counts the clusters a file owns and finds its tail, so appends extend it.
 pub fn surveyAlloc(f: *File) u16 {
-    const m: *const Mount = f.mount.?;
+    const m: *const Mount = f.mount orelse return err_invalid_state;
     const cbytes = fs_prim.priv_cluster_bytes(m);
     if (f.first_cluster < first_data or f.size_bytes == 0) {
         f.first_cluster = 0;
@@ -93,8 +94,9 @@ pub fn surveyAlloc(f: *File) u16 {
         const alloc64: u64 = (f.size_bytes / cb64) + @intFromBool(f.size_bytes % cb64 != 0);
         const avail: u64 = m.count_of_clusters - (f.first_cluster - first_data);
         if (alloc64 == 0 or alloc64 > avail) return err_protocol;
+        if (@as(u64, f.first_cluster) + (alloc64 - 1) > std.math.maxInt(u32)) return err_protocol;
         f.alloc_clusters = @intCast(alloc64);
-        f.tail_cluster = f.first_cluster + f.alloc_clusters - 1;
+        f.tail_cluster = f.first_cluster + (f.alloc_clusters - 1);
         return ok;
     }
     var clus = f.first_cluster;
@@ -117,7 +119,8 @@ pub fn surveyAlloc(f: *File) u16 {
 }
 
 fn truncate(f: *File, strm: [*]const u8) u16 {
-    const e = fs_exfat_mutate.priv_exfat_free_clusters(f.mount.?, strm);
+    const m = f.mount orelse return err_invalid_state;
+    const e = fs_exfat_mutate.priv_exfat_free_clusters(m, strm);
     if (e != ok) return e;
     f.first_cluster = 0;
     f.cur_cluster = 0;
@@ -187,9 +190,10 @@ pub fn priv_exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.ra8_fs_mode
     var leaf: ?[*:0]const u8 = null;
     var e = fs_exfat_dir.priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) return e;
+    const leaf_ptr = leaf orelse return err_invalid_arg;
     var name: [name_cap]u16 = @splat(0);
     var nlen: u32 = 0;
-    e = fs_exfat_read.priv_exfat_name_to_units(m, leaf.?, &name, &nlen);
+    e = fs_exfat_read.priv_exfat_name_to_units(m, leaf_ptr, &name, &nlen);
     if (e == err_no_mem) return err_invalid_arg; // a name too long to store
     if (e != ok) return e;
     if (nlen == 0) return err_invalid_arg;
@@ -197,7 +201,7 @@ pub fn priv_exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.ra8_fs_mode
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
     var strm: [entry_bytes]u8 = @splat(0);
-    e = fs_exfat_mutate.priv_exfat_find_set(m, &parent, leaf.?, &pos, set_max, &count, &file_e, &strm);
+    e = fs_exfat_mutate.priv_exfat_find_set(m, &parent, leaf_ptr, &pos, set_max, &count, &file_e, &strm);
     if (e == ok) return openFound(m, mode, &pos[0], count, &file_e, &strm, out);
     if (e != err_not_found) return e;
     return openCreated(m, &parent, &name, nlen, mode, out);

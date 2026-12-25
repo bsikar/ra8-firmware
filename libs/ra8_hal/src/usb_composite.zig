@@ -24,10 +24,14 @@ fn needInit() ?u16 {
 }
 
 /// RA8_CHECK_NULL_PTR: log the message and return null_ptr.
-fn nullCheck(p: anytype, message: [*:0]const u8) ?u16 {
-    if (p != null) return null;
+fn nullErr(message: [*:0]const u8) u16 {
     common.ra8_log_emit_error(tag, message);
     return m.err_null_ptr;
+}
+
+fn nullCheck(p: anytype, message: [*:0]const u8) ?u16 {
+    if (p != null) return null;
+    return nullErr(message);
 }
 
 export fn ra8_usb_composite_init(speed: u8) u16 {
@@ -64,7 +68,8 @@ export fn ra8_usb_composite_register_class(class_layer: ?*const m.Class) u16 {
     if (mux.admit(cl)) |e| return e;
     const slot = mux.claim(cl);
     // Init runs last; a failure leaves the class registered, as in C.
-    const init_err = cl.init.?(cl.ctx);
+    const init_fn = cl.init orelse return m.err_null_ptr;
+    const init_err = init_fn(cl.ctx);
     if (init_err != ok) {
         common.ra8_log_emit_error_val(tag, "class init failed", init_err);
         return init_err;
@@ -97,10 +102,8 @@ fn standard(setup: *const m.Setup) u16 {
 
 export fn ra8_usb_composite_dispatch_setup(setup: ?*const m.Setup, out_handler_class: ?*u8) u16 {
     if (needInit()) |e| return e;
-    if (nullCheck(setup, "dispatch_setup: setup")) |e| return e;
-    if (nullCheck(out_handler_class, "dispatch_setup: out_handler")) |e| return e;
-    const s = setup.?;
-    const out = out_handler_class.?;
+    const s = setup orelse return nullErr("dispatch_setup: setup");
+    const out = out_handler_class orelse return nullErr("dispatch_setup: out_handler");
     if (m.isStandard(s)) {
         mux.last_handler = m.handler_self;
         out.* = m.handler_self;
@@ -108,7 +111,8 @@ export fn ra8_usb_composite_dispatch_setup(setup: ?*const m.Setup, out_handler_c
     }
     const idx = mux.owner(m.interfaceOf(s)) orelse return m.err_not_found;
     const cl = &mux.classes[idx];
-    const route_err = cl.handle_setup.?(cl.ctx, s);
+    const handle = cl.handle_setup orelse return m.err_null_ptr;
+    const route_err = handle(cl.ctx, s);
     mux.last_handler = idx;
     out.* = idx;
     return route_err;
@@ -116,21 +120,21 @@ export fn ra8_usb_composite_dispatch_setup(setup: ?*const m.Setup, out_handler_c
 
 export fn ra8_usb_composite_get_class_count(out_count: ?*u8) u16 {
     if (needInit()) |e| return e;
-    if (nullCheck(out_count, "get_class_count: out")) |e| return e;
-    out_count.?.* = mux.class_count;
+    const out = out_count orelse return nullErr("get_class_count: out");
+    out.* = mux.class_count;
     return ok;
 }
 
 export fn ra8_usb_composite_get_device_descriptor(out_desc: ?*?[*]const u8) u16 {
     if (needInit()) |e| return e;
-    if (nullCheck(out_desc, "get_device_descriptor: out")) |e| return e;
-    out_desc.?.* = mux.device_desc;
+    const out = out_desc orelse return nullErr("get_device_descriptor: out");
+    out.* = mux.device_desc;
     return ok;
 }
 
 export fn ra8_usb_composite_get_config_descriptor(out_desc: ?*?[*]const u8) u16 {
     if (needInit()) |e| return e;
-    if (nullCheck(out_desc, "get_config_descriptor: out")) |e| return e;
-    out_desc.?.* = mux.config_desc;
+    const out = out_desc orelse return nullErr("get_config_descriptor: out");
+    out.* = mux.config_desc;
     return ok;
 }

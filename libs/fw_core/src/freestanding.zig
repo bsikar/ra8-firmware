@@ -35,8 +35,8 @@ fn memset(dst: ?*anyopaque, value: c_int, n: usize) callconv(.c) ?*anyopaque {
 
 fn memcpy(noalias dst: ?*anyopaque, noalias src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque {
     if (n != 0) {
-        const out: [*]u8 = @ptrCast(dst.?);
-        const in: [*]const u8 = @ptrCast(src.?);
+        const out: [*]u8 = @ptrCast(dst orelse return dst);
+        const in: [*]const u8 = @ptrCast(src orelse return dst);
         mem.copy(out[0..n], in[0..n]);
     }
     return dst;
@@ -44,8 +44,8 @@ fn memcpy(noalias dst: ?*anyopaque, noalias src: ?*const anyopaque, n: usize) ca
 
 fn memmove(dst: ?*anyopaque, src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque {
     if (n != 0) {
-        const out: [*]u8 = @ptrCast(dst.?);
-        const in: [*]const u8 = @ptrCast(src.?);
+        const out: [*]u8 = @ptrCast(dst orelse return dst);
+        const in: [*]const u8 = @ptrCast(src orelse return dst);
         mem.move(out[0..n], in[0..n]);
     }
     return dst;
@@ -53,8 +53,8 @@ fn memmove(dst: ?*anyopaque, src: ?*const anyopaque, n: usize) callconv(.c) ?*an
 
 fn memcmp(a: ?*const anyopaque, b: ?*const anyopaque, n: usize) callconv(.c) c_int {
     if (n == 0) return 0;
-    const left: [*]const u8 = @ptrCast(a.?);
-    const right: [*]const u8 = @ptrCast(b.?);
+    const left: [*]const u8 = @ptrCast(a orelse return if (b == null) 0 else -1);
+    const right: [*]const u8 = @ptrCast(b orelse return 1);
     return mem.compare(left[0..n], right[0..n]);
 }
 

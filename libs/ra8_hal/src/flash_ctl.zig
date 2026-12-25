@@ -64,14 +64,26 @@ export fn ra8_flash_set_ecc_decoder_enable(enable: bool) u16 {
 }
 
 export fn ra8_flash_get_ecc_error_addr(code_ted: ?*u32, code_dec: ?*u32, extra_ted: ?*u32, extra_dec: ?*u32) u16 {
-    if (!rt.present(code_ted, "out_code_ted null")) return null_ptr;
-    if (!rt.present(code_dec, "out_code_dec null")) return null_ptr;
-    if (!rt.present(extra_ted, "out_extra_ted null")) return null_ptr;
-    if (!rt.present(extra_dec, "out_extra_dec null")) return null_ptr;
-    code_ted.?.* = hw.read32(ctl.reg(ctl.off_mrcrtea));
-    code_dec.?.* = hw.read32(ctl.reg(ctl.off_mrcrdea));
-    extra_ted.?.* = hw.read32(ctl.reg(ctl.off_mrertea));
-    extra_dec.?.* = hw.read32(ctl.reg(ctl.off_mrerdea));
+    const ct = code_ted orelse {
+        _ = rt.present(null, "out_code_ted null");
+        return null_ptr;
+    };
+    const cd = code_dec orelse {
+        _ = rt.present(null, "out_code_dec null");
+        return null_ptr;
+    };
+    const et = extra_ted orelse {
+        _ = rt.present(null, "out_extra_ted null");
+        return null_ptr;
+    };
+    const ed = extra_dec orelse {
+        _ = rt.present(null, "out_extra_dec null");
+        return null_ptr;
+    };
+    ct.* = hw.read32(ctl.reg(ctl.off_mrcrtea));
+    cd.* = hw.read32(ctl.reg(ctl.off_mrcrdea));
+    et.* = hw.read32(ctl.reg(ctl.off_mrertea));
+    ed.* = hw.read32(ctl.reg(ctl.off_mrerdea));
     return ok;
 }
 
@@ -92,13 +104,22 @@ export fn ra8_flash_set_update_transfer(list_select: u8) u16 {
 }
 
 export fn ra8_flash_get_update_status(busy: ?*u8, done: ?*u8, err: ?*u8) u16 {
-    if (!rt.present(busy, "out_busy null")) return null_ptr;
-    if (!rt.present(done, "out_done null")) return null_ptr;
-    if (!rt.present(err, "out_err null")) return null_ptr;
+    const b = busy orelse {
+        _ = rt.present(null, "out_busy null");
+        return null_ptr;
+    };
+    const d = done orelse {
+        _ = rt.present(null, "out_done null");
+        return null_ptr;
+    };
+    const e = err orelse {
+        _ = rt.present(null, "out_err null");
+        return null_ptr;
+    };
     const s = ctl.status(hw.read16(ctl.reg(ctl.off_mctrstatr)));
-    busy.?.* = s.busy;
-    done.?.* = s.done;
-    err.?.* = s.err;
+    b.* = s.busy;
+    d.* = s.done;
+    e.* = s.err;
     return ok;
 }
 

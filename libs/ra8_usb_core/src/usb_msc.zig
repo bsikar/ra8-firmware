@@ -89,16 +89,19 @@ fn sendCsw(ep_in: *t.UxSlaveEndpoint) void {
 
 fn handleReadWrite10(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, lun_idx: usize, cbw: []u8, is_write: bool) void {
     const lun = &s_storage.ux_slave_class_storage_lun[lun_idx];
-    const blk_len: u32 = if (lun.ux_slave_class_storage_media_block_length != 0) @truncate(lun.ux_slave_class_storage_media_block_length) else 512;
-    var lba: u32 = be32(cbw[17..].ptr);
-    var blocks: u32 = be16(cbw[22..].ptr);
-    if (blk_len == 0 or blk_len > k_data_buf_bytes) {
+    const raw_blk_len = lun.ux_slave_class_storage_media_block_length;
+    if (raw_blk_len > k_data_buf_bytes) {
         s_storage.ux_slave_class_storage_csw_status = k_csw_failed;
         return;
     }
+    const blk_len: u32 = if (raw_blk_len != 0) @intCast(raw_blk_len) else 512;
+    var lba: u32 = be32(cbw[17..].ptr);
+    var blocks: u32 = be16(cbw[22..].ptr);
     const last_lba: u64 = lun.ux_slave_class_storage_media_last_lba;
-    if (last_lba > 0) {
-        if (@as(u64, lba) > last_lba or @as(u64, blocks) > (last_lba - @as(u64, lba)) + 1) {
+    if (blocks > 0) {
+        if (@as(u64, lba) + @as(u64, blocks - 1) > std.math.maxInt(u32) or
+            (last_lba > 0 and (@as(u64, lba) > last_lba or @as(u64, blocks - 1) > last_lba - @as(u64, lba))))
+        {
             lun.ux_slave_class_storage_request_sense_status = 0x00052100; // ILLEGAL REQUEST / LBA out of range
             s_storage.ux_slave_class_storage_csw_status = k_csw_failed;
             return;
@@ -278,7 +281,7 @@ pub export fn _ux_device_class_storage_entry(command: ?*t.UxSlaveClassCommand) c
                 const param: *const t.UxSlaveClassStorageParameter = @ptrCast(@alignCast(p));
                 s_storage.ux_slave_class_storage_instance_activate = param.ux_slave_class_storage_instance_activate;
                 s_storage.ux_slave_class_storage_instance_deactivate = param.ux_slave_class_storage_instance_deactivate;
-                s_storage.ux_slave_class_storage_number_lun = param.ux_slave_class_storage_parameter_number_lun;
+                s_storage.ux_slave_class_storage_number_lun = @min(param.ux_slave_class_storage_parameter_number_lun, t.UX_MAX_SLAVE_LUN);
                 s_storage.ux_slave_class_storage_lun = param.ux_slave_class_storage_parameter_lun;
                 s_storage.ux_slave_class_storage_vendor_id = param.ux_slave_class_storage_parameter_vendor_id;
                 s_storage.ux_slave_class_storage_product_id = param.ux_slave_class_storage_parameter_product_id;
@@ -307,7 +310,10 @@ pub export fn _ux_device_class_storage_entry(command: ?*t.UxSlaveClassCommand) c
                 s_storage.ux_slave_class_storage_interface = iface;
                 iface.ux_slave_interface_class_instance = &s_storage;
                 var cur = iface.ux_slave_interface_first_endpoint;
+                var ep_steps: usize = 0;
                 while (cur) |ep| {
+                    if (ep_steps >= 32) break;
+                    ep_steps += 1;
                     if ((ep.ux_slave_endpoint_descriptor.bEndpointAddress & 0x80) != 0) {
                         s_storage.ux_device_class_storage_ep_in = ep;
                     } else {
