@@ -149,7 +149,7 @@ pub const Scheduler = struct {
 
             const cb = slot.callback;
             const ctx = slot.ctx;
-            slot.fire_count +%= 1;
+            slot.fire_count +|= 1;
 
             if (slot.kind == .one_shot) {
                 slot.active = false;
@@ -168,10 +168,10 @@ pub const Scheduler = struct {
 
             cb(ctx, now_ms);
             stats.fired_count += 1;
-            self.total_fired += 1;
+            self.total_fired +|= 1;
             if (coalesced_due) {
                 stats.coalesced_count += 1;
-                self.total_coalesced += 1;
+                self.total_coalesced +|= 1;
             }
         }
 
@@ -185,7 +185,9 @@ pub const Scheduler = struct {
         for (self.tasks) |slot| {
             if (!slot.active or slot.paused) continue;
             const rem = remainingMs(now_ms, slot.deadline_ms);
-            if (best == null or rem < best.?) {
+            if (best) |b| {
+                if (rem < b) best = rem;
+            } else {
                 best = rem;
             }
         }
@@ -201,16 +203,12 @@ pub const Scheduler = struct {
         min_deep_sleep_ms: u32,
         deep_sleep_allowed: bool,
     ) SleepPlan {
-        const wake = self.nextWakeMs(now_ms);
         const count_u8: u8 = @intCast(@min(self.active_count, 255));
-        if (wake == null) {
-            return .{
-                .kind = if (deep_sleep_allowed) .deep_sleep else .light_sleep,
-                .wake_after_ms = null,
-                .active_task_count = count_u8,
-            };
-        }
-        const w = wake.?;
+        const w = self.nextWakeMs(now_ms) orelse return .{
+            .kind = if (deep_sleep_allowed) .deep_sleep else .light_sleep,
+            .wake_after_ms = null,
+            .active_task_count = count_u8,
+        };
         if (w == 0 or w < min_light_sleep_ms) {
             return .{
                 .kind = .stay_awake,
@@ -278,4 +276,18 @@ pub fn isDue(now_ms: u64, deadline_ms: u64) bool {
 pub fn remainingMs(now_ms: u64, deadline_ms: u64) u64 {
     if (isDue(now_ms, deadline_ms)) return 0;
     return deadline_ms -% now_ms;
+}
+
+test "Scheduler planSleep and nextWakeMs handle empty queue and far deadlines safely" {
+    var sched = Scheduler{};
+    const empty_plan = sched.planSleep(1_000, 10, 500, true);
+    try std.testing.expectEqual(SleepKind.deep_sleep, empty_plan.kind);
+    try std.testing.expectEqual(@as(?u32, null), empty_plan.wake_after_ms);
+    var dummy: u8 = 0;
+    const cb = struct {
+        fn f(_: *anyopaque, _: u64) void {}
+    }.f;
+    _ = try sched.scheduleOnce(1_000, 50, &dummy, cb);
+    _ = try sched.scheduleOnce(1_000, 20, &dummy, cb);
+    try std.testing.expectEqual(@as(?u32, 20), sched.nextWakeMs(1_000));
 }

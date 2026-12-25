@@ -332,7 +332,7 @@ pub fn formatBytes(locale: LocaleId, bytes: u64, buf: []u8) []const u8 {
     const whole = bytes / divisor;
     const rem = bytes % divisor;
     const tenths: u64 = (rem * 10 + divisor / 2) / divisor;
-    const scaled: i64 = @intCast(@min(whole * 10 + tenths, @as(u64, std.math.maxInt(i64))));
+    const scaled: i64 = @intCast(@min((whole *| 10) +| tenths, @as(u64, std.math.maxInt(i64))));
 
     var tmp: [32]u8 = @splat(0);
     const num = formatFixed(locale, scaled, 1, &tmp);
@@ -551,9 +551,10 @@ fn fontScaleStep(pct: u16) u8 {
 }
 
 fn pow10(exp: u8) u64 {
+    const clamped = @min(exp, 19);
     var acc: u64 = 1;
     var i: u8 = 0;
-    while (i < exp) : (i += 1) acc *= 10;
+    while (i < clamped) : (i += 1) acc *= 10;
     return acc;
 }
 
@@ -635,4 +636,15 @@ fn hasLangPrefix(tag: []const u8, lang: []const u8) bool {
     }
     if (tag.len == lang.len) return true;
     return tag[lang.len] == '-' or tag[lang.len] == '_';
+}
+
+test "locale pow10, formatInt, formatFixed, and formatBytes handle extreme inputs safely" {
+    try std.testing.expectEqual(@as(u64, 10_000_000_000_000_000_000), pow10(255));
+    var buf: [48]u8 = undefined;
+    const min_s = formatInt(.en_US, std.math.minInt(i64), &buf);
+    try std.testing.expect(min_s.len > 0 and min_s[0] == '-');
+    const max_b = formatBytes(.en_US, std.math.maxInt(u64), &buf);
+    try std.testing.expect(std.mem.endsWith(u8, max_b, " GB"));
+    const fx = formatFixed(.en_US, 1234567, 255, &buf);
+    try std.testing.expectEqualStrings("1.234567", fx);
 }

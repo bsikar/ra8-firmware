@@ -148,9 +148,29 @@ pub const DspAudioPipeline = struct {
         var self: DspAudioPipeline = .{
             .source = source,
             .sink = sink,
-            .eq = dsp.ParametricEq10F64.init(rate) catch unreachable,
-            .crossfeed = dsp.CrossfeedF64.initPreset(rate, .bypass) catch unreachable,
-            .preamp = dsp.ReplayGainPreamp.init(rate, .{}) catch unreachable,
+            .eq = dsp.ParametricEq10F64.init(rate) catch .{
+                .sample_rate_hz = rate,
+                .specs = @splat(.{
+                    .kind = .peaking_eq,
+                    .freq_hz = 1000.0,
+                    .q = 1.4142135623730951,
+                    .gain_db = 0.0,
+                    .enabled = false,
+                }),
+                .bands = @splat(dsp.biquad.StereoBiquadF64.init(dsp.biquad.CoeffsF64.bypass())),
+            },
+            .crossfeed = dsp.CrossfeedF64.initPreset(rate, .bypass) catch .{
+                .sample_rate_hz = rate,
+                .cfg = .{ .enabled = false },
+                .alpha = 0.0,
+                .g_cross = 0.0,
+            },
+            .preamp = dsp.ReplayGainPreamp.init(rate, .{}) catch .{
+                .sample_rate_hz = rate,
+                .effective_gain = 1.0,
+                .ceiling = 1.0,
+                .release_coeff = 0.0,
+            },
             .dither = dsp.StereoDither.init(dither_mode, 0x5241_3841_0000_0001),
             .ramp = .{ .ramp_frames = @max(ramp_frames, 1) },
         };
@@ -160,7 +180,8 @@ pub const DspAudioPipeline = struct {
 
     /// Sets per-track ReplayGain / EBU R128 loudness delta in dB (e.g. from track tags).
     pub fn setTrackLoudnessGainDb(self: *DspAudioPipeline, gain_db: f64) void {
-        self.track_loudness_gain_db = std.math.clamp(gain_db, -24.0, 24.0);
+        const clean_db = if (std.math.isFinite(gain_db)) gain_db else 0.0;
+        self.track_loudness_gain_db = std.math.clamp(clean_db, -24.0, 24.0);
         self.reconfigureLoudness();
     }
 
@@ -270,8 +291,9 @@ pub const DspAudioPipeline = struct {
                     return .{ .underrun = true };
                 }
 
-                if (src_res.frames_read > 0) {
-                    _ = self.gapless.pushDecodedFrames(raw_buf[0..src_res.frames_read]) catch {
+                const n_read = @min(src_res.frames_read, need);
+                if (n_read > 0) {
+                    _ = self.gapless.pushDecodedFrames(raw_buf[0..n_read]) catch {
                         return .{ .frames_produced = total_produced, .codec_error = true };
                     };
                 }
@@ -325,14 +347,15 @@ pub const DspAudioPipeline = struct {
             self.quantizeFrames(frames, out_buf[0..n]);
 
             // 6. Push quantized PCM frames to the output sink
-            const written = self.sink.writeFrames(
+            const raw_written = self.sink.writeFrames(
                 self.sink.ptr,
                 out_buf[0..n],
                 self.sample_rate_hz,
                 self.bit_depth,
             );
-            total_produced += @intCast(written);
-            self.frames_output += written;
+            const written = @min(raw_written, n);
+            total_produced +|= @intCast(written);
+            self.frames_output +|= written;
             remaining -= n;
 
             if (written < n) {
@@ -496,4 +519,52 @@ fn makeTrimSpec(track: *const queue_mod.QueueTrack) dsp.TrackTrimSpec {
         .padding_frames = @min(@as(u32, track.encoder_padding_samples), 512),
         .total_content_frames = null,
     };
+}
+
+test "DspAudioPipeline guards NaN loudness gain and clamps buggy source/sink frame counts" {
+    var dummy: u8 = 0;
+    const bad_src = PcmSource{
+        .ptr = &dummy,
+        .openTrack = struct {
+            fn f(_: *anyopaque, _: *const queue_mod.QueueTrack, _: u32) bool {
+                return true;
+            }
+        }.f,
+        .prepareNext = struct {
+            fn f(_: *anyopaque, _: *const queue_mod.QueueTrack) bool {
+                return true;
+            }
+        }.f,
+        .commitNext = struct {
+            fn f(_: *anyopaque, _: *const queue_mod.QueueTrack) bool {
+                return true;
+            }
+        }.f,
+        .seekMs = struct {
+            fn f(_: *anyopaque, _: u32) bool {
+                return true;
+            }
+        }.f,
+        .readFrames = struct {
+            fn f(_: *anyopaque, buf: [][2]f64) SourceRead {
+                @memset(buf, .{ 0.0, 0.0 });
+                return .{ .frames_read = buf.len + 999, .end_of_track = true };
+            }
+        }.f,
+    };
+    const bad_sink = PcmSink{
+        .ptr = &dummy,
+        .writeFrames = struct {
+            fn f(_: *anyopaque, buf: []const [2]i32, _: u32, _: u8) usize {
+                return buf.len + 500;
+            }
+        }.f,
+    };
+    var pipe = DspAudioPipeline.init(bad_src, bad_sink, .none, 0);
+    pipe.setTrackLoudnessGainDb(std.math.nan(f64));
+    try std.testing.expectEqual(@as(f64, 0.0), pipe.track_loudness_gain_db);
+    var tr = queue_mod.QueueTrack{ .track_id = 1, .sample_rate_hz = 48_000, .bit_depth = 24, .codec = .pcm };
+    try std.testing.expect(pipe.openTrack(&tr, 0));
+    const out = pipe.renderFrames(16);
+    try std.testing.expectEqual(@as(u32, 16), out.frames_produced);
 }

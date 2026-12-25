@@ -219,12 +219,13 @@ pub fn parseId3v2(reader: decoder_mod.ByteReader, out: *TrackMetadata) MetadataE
             decodeSynchsafe32(&ext_b)
         else
             4 + @as(u64, std.mem.readInt(u32, &ext_b, .big));
+        if (ext_size > tag_end - pos) return tag_end;
         pos += ext_size;
     }
 
     var text_buf: [192]u8 = undefined;
 
-    while (pos + 10 <= tag_end) {
+    while (tag_end - pos >= 10) {
         var fhdr: [10]u8 = undefined;
         reader.readExact(pos, &fhdr) catch return error.TruncatedStream;
         if (fhdr[0] == 0) break; // Zero padding at end of tag.
@@ -235,7 +236,7 @@ pub fn parseId3v2(reader: decoder_mod.ByteReader, out: *TrackMetadata) MetadataE
         else
             std.mem.readInt(u32, fhdr[4..8], .big);
         const fpay_off = pos + 10;
-        if (fsize == 0 or fpay_off + fsize > tag_end) break;
+        if (fsize == 0 or fsize > tag_end - fpay_off) break;
 
         if (std.mem.eql(u8, fid, "APIC")) {
             // Locate cover-art payload offset without reading image bytes!
@@ -379,15 +380,17 @@ fn parseVorbisComment(
     len: u64,
     out: *TrackMetadata,
 ) MetadataError!void {
-    const end = start + len;
+    const end = start +| len;
     var pos = start;
-    if (pos + 4 > end) return;
+    if (end - pos < 4) return;
 
     var u32_b: [4]u8 = undefined;
     reader.readExact(pos, &u32_b) catch return error.TruncatedStream;
-    const vendor_len = std.mem.readInt(u32, &u32_b, .little);
-    pos += 4 + vendor_len;
-    if (pos + 4 > end) return;
+    const vendor_len: u64 = std.mem.readInt(u32, &u32_b, .little);
+    const skip_vendor: u64 = 4 + vendor_len;
+    if (skip_vendor > end - pos) return;
+    pos += skip_vendor;
+    if (end - pos < 4) return;
 
     reader.readExact(pos, &u32_b) catch return error.TruncatedStream;
     const comment_count = std.mem.readInt(u32, &u32_b, .little);
@@ -395,11 +398,11 @@ fn parseVorbisComment(
 
     var entry_buf: [192]u8 = undefined;
     var i: u32 = 0;
-    while (i < comment_count and pos + 4 <= end) : (i += 1) {
+    while (i < comment_count and end - pos >= 4) : (i += 1) {
         reader.readExact(pos, &u32_b) catch return error.TruncatedStream;
         const clen: u64 = std.mem.readInt(u32, &u32_b, .little);
         pos += 4;
-        if (pos + clen > end) break;
+        if (clen > end - pos) break;
 
         const rlen: usize = @intCast(@min(clen, entry_buf.len));
         reader.readExact(pos, entry_buf[0..rlen]) catch return error.TruncatedStream;
@@ -435,16 +438,16 @@ fn parseFlacPictureOffset(
     len: u64,
     out: *CoverArtLocation,
 ) MetadataError!void {
-    const end = start + len;
+    const end = start +| len;
     var pos = start;
-    if (pos + 8 > end) return;
+    if (end - pos < 8) return;
 
     // Picture type (4B BE) + MIME length (4B BE)
     var hdr: [8]u8 = undefined;
     reader.readExact(pos, &hdr) catch return error.TruncatedStream;
-    const mime_len = std.mem.readInt(u32, hdr[4..8], .big);
+    const mime_len: u64 = std.mem.readInt(u32, hdr[4..8], .big);
     pos += 8;
-    if (pos + mime_len + 4 > end) return;
+    if (mime_len + 4 > end - pos) return;
 
     var mime_buf: [24]u8 = undefined;
     const mread: usize = @intCast(@min(mime_len, mime_buf.len));
@@ -454,18 +457,20 @@ fn parseFlacPictureOffset(
     // Description length (4B BE) -> skip description -> skip 16B width/height/depth/colors -> read data_len (4B BE)
     var u32_b: [4]u8 = undefined;
     reader.readExact(pos, &u32_b) catch return error.TruncatedStream;
-    const desc_len = std.mem.readInt(u32, &u32_b, .big);
-    pos += 4 + desc_len + 16;
-    if (pos + 4 > end) return;
+    const desc_len: u64 = std.mem.readInt(u32, &u32_b, .big);
+    const skip_desc: u64 = 4 + desc_len + 16;
+    if (skip_desc > end - pos) return;
+    pos += skip_desc;
+    if (end - pos < 4) return;
 
     reader.readExact(pos, &u32_b) catch return error.TruncatedStream;
-    const data_len = std.mem.readInt(u32, &u32_b, .big);
+    const data_len: u64 = std.mem.readInt(u32, &u32_b, .big);
     pos += 4;
-    if (pos + data_len > end) return;
+    if (data_len > end - pos) return;
 
     out.present = true;
     out.offset = pos;
-    out.length = data_len;
+    out.length = @intCast(data_len);
     out.mime.setUtf8(mime_buf[0..mread]);
 }
 
@@ -600,4 +605,23 @@ fn extractQuotedOrRest(s: []const u8) []const u8 {
         }
     }
     return trimmed;
+}
+
+test "metadata parsers handle max u32 vendor_len and desc_len without u32 overflow" {
+    // Vorbis comment with vendor_len = 0xFFFF_FFFE
+    var vorbis_raw = [_]u8{ 0xFE, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0 };
+    var vr = decoder_mod.SliceByteReader.init(&vorbis_raw);
+    var meta = TrackMetadata{};
+    try parseVorbisComment(vr.reader(), 0, vorbis_raw.len, &meta);
+
+    // FLAC PICTURE with mime_len = 0 and desc_len = 0xFFFF_FFF0
+    var pic_raw = [_]u8{
+        0, 0, 0, 3, // picture type
+        0, 0, 0, 0, // mime_len = 0
+        0xFF, 0xFF, 0xFF, 0xF0, // desc_len near maxInt(u32)
+    };
+    var pr = decoder_mod.SliceByteReader.init(&pic_raw);
+    var cover = CoverArtLocation{};
+    try parseFlacPictureOffset(pr.reader(), 0, pic_raw.len, &cover);
+    try std.testing.expect(!cover.present);
 }

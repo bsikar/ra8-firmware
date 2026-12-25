@@ -197,7 +197,7 @@ pub const SettingsStore = struct {
                 .bool_val => 1,
                 .str_val => 1 + @as(usize, entry.str_len),
             };
-            if (pos + 2 + payload_len + 4 > out.len) return Error.BufferTooSmall;
+            if (2 + payload_len + 4 > out.len - pos) return Error.BufferTooSmall;
             out[pos] = @intCast(idx);
             out[pos + 1] = @backingInt(entry.kind);
             pos += 2;
@@ -247,7 +247,7 @@ pub const SettingsStore = struct {
         var pos: usize = 8;
         var seen: usize = 0;
         while (seen < count) : (seen += 1) {
-            if (pos + 2 > payload_end) return Error.CorruptData;
+            if (payload_end - pos < 2) return Error.CorruptData;
             const key_raw = data[pos];
             const kind_raw = data[pos + 1];
             pos += 2;
@@ -261,29 +261,29 @@ pub const SettingsStore = struct {
 
             const val: SettingValue = switch (kind) {
                 .u32_val => blk: {
-                    if (pos + 4 > payload_end) return Error.CorruptData;
+                    if (payload_end - pos < 4) return Error.CorruptData;
                     const v = std.mem.readInt(u32, data[pos..][0..4], .little);
                     pos += 4;
                     break :blk SettingValue.fromU32(v);
                 },
                 .i32_val => blk: {
-                    if (pos + 4 > payload_end) return Error.CorruptData;
+                    if (payload_end - pos < 4) return Error.CorruptData;
                     const v = std.mem.readInt(i32, data[pos..][0..4], .little);
                     pos += 4;
                     break :blk SettingValue.fromI32(v);
                 },
                 .bool_val => blk: {
-                    if (pos + 1 > payload_end) return Error.CorruptData;
+                    if (payload_end - pos < 1) return Error.CorruptData;
                     const b = data[pos];
                     if (b > 1) return Error.CorruptData;
                     pos += 1;
                     break :blk SettingValue.fromBool(b == 1);
                 },
                 .str_val => blk: {
-                    if (pos + 1 > payload_end) return Error.CorruptData;
+                    if (payload_end - pos < 1) return Error.CorruptData;
                     const slen = data[pos];
                     pos += 1;
-                    if (slen > MAX_STRING_LEN or pos + slen > payload_end) return Error.CorruptData;
+                    if (slen > MAX_STRING_LEN or payload_end - pos < slen) return Error.CorruptData;
                     const v = SettingValue.fromString(data[pos..][0..slen]);
                     pos += slen;
                     break :blk v;
@@ -306,6 +306,7 @@ pub const SettingsStore = struct {
         var buf: [MAX_ENCODED_BYTES]u8 = undefined;
         const n = try load_fn(be.ptr, &buf);
         if (n == 0) return false;
+        if (n > buf.len) return Error.CorruptData;
         try self.deserialize(buf[0..n]);
         return true;
     }
@@ -346,3 +347,17 @@ pub const SettingsStore = struct {
         return e;
     }
 };
+
+test "SettingsStore loadFromBackend rejects oversized return length without slice panic" {
+    var dummy: u8 = 0;
+    var store = SettingsStore.init(.{
+        .ptr = &dummy,
+        .load = struct {
+            fn f(_: *anyopaque, _: []u8) Error!usize {
+                return SettingsStore.MAX_ENCODED_BYTES + 64;
+            }
+        }.f,
+        .save = null,
+    });
+    try std.testing.expectError(Error.CorruptData, store.loadFromBackend());
+}

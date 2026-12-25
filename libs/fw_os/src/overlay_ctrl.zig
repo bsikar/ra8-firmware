@@ -474,8 +474,9 @@ pub const OverlayController = struct {
         if (self.toast_count > 0 and self.toasts[0].dismissible) {
             const tr = toastRect(viewport);
             if (tr.contains(touch.x, touch.y) and (touch.action == .tap or touch.action == .up)) {
-                const dismissed_id = self.dismissActiveToast().?;
-                return .{ .toast_dismissed = dismissed_id };
+                if (self.dismissActiveToast()) |dismissed_id| {
+                    return .{ .toast_dismissed = dismissed_id };
+                }
             }
         }
 
@@ -680,9 +681,19 @@ fn renderToastBanner(toast: *const ToastBanner, canvas: *Canvas, theme: *const T
     canvas.strokeRect(rect, 2, theme.border);
     const size_px: u16 = 16;
     const m = theme.measureText(toast.message(), size_px);
-    const tx: u16 = rect.x + 12;
-    const ty: u16 = rect.y + (rect.h -| m.height) / 2;
+    const tx: u16 = rect.x +| 12;
+    const ty: u16 = rect.y +| (rect.h -| m.height) / 2;
     theme.drawText(canvas, tx, ty, toast.message(), fg, size_px);
     canvas.requestRefresh(rect, .du);
     return .du;
+}
+
+test "OverlayController toastRect tiny viewport and toast tap dismissal" {
+    try std.testing.expect(OverlayController.toastRect(Rect.init(0, 0, 32, 32)).isEmpty());
+    var ctrl = OverlayController.init(.{});
+    const vp = Rect.init(0, 0, 800, 600);
+    const id = ctrl.pushToast("Saved", .{ .dismissible = true }) orelse return error.TestUnexpectedResult;
+    const tr = OverlayController.toastRect(vp);
+    const act = ctrl.handleTouch(vp, .{ .action = .tap, .x = tr.x + 4, .y = tr.y + 4 }, .{});
+    try std.testing.expectEqual(OverlayAction{ .toast_dismissed = id }, act);
 }

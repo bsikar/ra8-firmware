@@ -211,7 +211,7 @@ pub const Compositor = struct {
     /// Compose all visible, unoccluded layers into `front` over the active damage region.
     pub fn compose(self: *Compositor, front: *blit.Surface) ComposeResult {
         const surface_rect = front.bounds();
-        const theme_switched = (self.rendered_theme != null and self.rendered_theme.? != self.theme);
+        const theme_switched = if (self.rendered_theme) |rt| rt != self.theme else false;
         if (theme_switched or self.rendered_theme == null) {
             self.full_damage = true;
         }
@@ -343,7 +343,7 @@ pub const Compositor = struct {
         temp_c: i8,
         now_ms: u64,
     ) Error!ComposeResult {
-        const theme_switched = (self.rendered_theme != null and self.rendered_theme.? != self.theme);
+        const theme_switched = if (self.rendered_theme) |rt| rt != self.theme else false;
         var res = self.compose(front);
         if (res.damage_rect == null) {
             return res;

@@ -310,9 +310,9 @@ pub const AudioRecorder = struct {
     }
 
     fn updateMeters(self: *AudioRecorder, l: i32, r: i32) void {
-        const al = if (l < 0) -l else l;
-        const ar = if (r < 0) -r else r;
-        if (al >= clip_threshold_24 or (self.cfg.channels == 2 and ar >= clip_threshold_24)) {
+        const al: u32 = @abs(l);
+        const ar: u32 = @abs(r);
+        if (al >= @as(u32, clip_threshold_24) or (self.cfg.channels == 2 and ar >= @as(u32, clip_threshold_24))) {
             self.clip_count +|= 1;
             self.clipped_latched = true;
         }
@@ -328,7 +328,7 @@ pub const AudioRecorder = struct {
 
 fn encodeWavHeader(out: *[AudioRecorder.wav_header_bytes]u8, cfg: RecordConfig, data_bytes: u32) void {
     const block_align = cfg.blockAlign();
-    const byte_rate = cfg.sample_rate_hz * block_align;
+    const byte_rate = cfg.sample_rate_hz *| @as(u32, block_align);
     @memcpy(out[0..4], "RIFF");
     std.mem.writeInt(u32, out[4..8], 36 +| data_bytes, .little);
     @memcpy(out[8..12], "WAVE");
@@ -352,8 +352,19 @@ fn packS24Le(sample_s24: i32, dst: *[3]u8) void {
 }
 
 fn linearToDbfsX10(lin: f64) i16 {
-    if (lin <= 0.0000158) return -960;
+    if (!std.math.isFinite(lin) or lin <= 0.0000158) return -960;
     const db = 20.0 * std.math.log10(lin);
+    if (!std.math.isFinite(db)) return -960;
     const x10 = std.math.clamp(db * 10.0, -960.0, 0.0);
     return @intFromFloat(x10);
+}
+
+test "recorder linearToDbfsX10 guards non-finite floats and updateMeters handles minInt(i32)" {
+    try std.testing.expectEqual(@as(i16, -960), linearToDbfsX10(std.math.nan(f64)));
+    try std.testing.expectEqual(@as(i16, -960), linearToDbfsX10(std.math.inf(f64)));
+    try std.testing.expectEqual(@as(i16, -960), linearToDbfsX10(-std.math.inf(f64)));
+    try std.testing.expectEqual(@as(i16, 0), linearToDbfsX10(1.0));
+    var rec = AudioRecorder{};
+    rec.updateMeters(std.math.minInt(i32), std.math.minInt(i32));
+    try std.testing.expect(rec.clipped_latched);
 }

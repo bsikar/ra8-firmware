@@ -259,7 +259,7 @@ pub fn normalizeAbsolutePath(raw: []const u8, out: []u8) FsError![]const u8 {
         // Reject percent-encoded traversal tricks like `%2e%2e` too.
         if (containsEncodedDot(seg)) return FsError.PathTraversal;
 
-        if (dst + 1 + seg.len > out.len) return FsError.PathTooLong;
+        if (out.len - dst < 1 or seg.len > out.len - dst - 1) return FsError.PathTooLong;
         out[dst] = '/';
         dst += 1;
         @memcpy(out[dst .. dst + seg.len], seg);
@@ -307,4 +307,14 @@ fn containsEncodedDot(seg: []const u8) bool {
         }
     }
     return false;
+}
+
+test "normalizeAbsolutePath enforces exact buffer boundary without overflow" {
+    var exact: [6]u8 = undefined;
+    const ok = try normalizeAbsolutePath("//a/bc", &exact);
+    try std.testing.expectEqualStrings("/a/bc", ok);
+    var short: [4]u8 = undefined;
+    try std.testing.expectError(FsError.PathTooLong, normalizeAbsolutePath("/a/bc", &short));
+    var zero: [0]u8 = undefined;
+    try std.testing.expectError(FsError.PathTooLong, normalizeAbsolutePath("/", &zero));
 }

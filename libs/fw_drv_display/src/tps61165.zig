@@ -126,16 +126,16 @@ pub fn mixChannels(brightness_permille: u16, warmth_permille: u16, cfg: Config) 
         if (w > 0 and warm < cfg.min_active_duty_bps) warm = cfg.min_active_duty_bps;
         if (cool + warm > cfg.max_combined_duty_bps) {
             if (cool >= warm and cool > cfg.min_active_duty_bps) {
-                cool = cfg.max_combined_duty_bps - warm;
+                cool = cfg.max_combined_duty_bps -| warm;
             } else if (warm > cfg.min_active_duty_bps) {
-                warm = cfg.max_combined_duty_bps - cool;
+                warm = cfg.max_combined_duty_bps -| cool;
             }
         }
     }
 
     return .{
-        .cool_bps = @intCast(cool),
-        .warm_bps = @intCast(warm),
+        .cool_bps = @intCast(@min(cool, max_duty_bps)),
+        .warm_bps = @intCast(@min(warm, max_duty_bps)),
     };
 }
 
@@ -258,7 +258,7 @@ pub const Driver = struct {
 };
 
 fn lerpU16(start: u16, end: u16, elapsed: u64, duration: u32) u16 {
-    if (start == end) return end;
+    if (start == end or duration == 0 or elapsed >= duration) return end;
     if (end > start) {
         const delta: u64 = end - start;
         return @intCast(start + ((delta * elapsed) / duration));
@@ -378,4 +378,16 @@ test "tps61165 enforces combined power cap, LED weight balance, and ramp cancell
     try std.testing.expect(!drv.ramping);
     try std.testing.expectEqual(@as(u16, 0), cool.duty_bps);
     try std.testing.expectEqual(@as(u16, 0), warm.duty_bps);
+}
+
+test "tps61165 mixChannels and lerpU16 handle degenerate caps and zero/overrun durations safely" {
+    const d = mixChannels(1000, 500, .{
+        .min_active_duty_bps = 600,
+        .max_channel_duty_bps = 10_000,
+        .max_combined_duty_bps = 500,
+    });
+    try std.testing.expect(d.cool_bps <= max_duty_bps and d.warm_bps <= max_duty_bps);
+    try std.testing.expectEqual(@as(u16, 200), lerpU16(800, 200, 10, 0));
+    try std.testing.expectEqual(@as(u16, 200), lerpU16(800, 200, 500, 100));
+    try std.testing.expectEqual(@as(u16, 800), lerpU16(200, 800, 500, 100));
 }
