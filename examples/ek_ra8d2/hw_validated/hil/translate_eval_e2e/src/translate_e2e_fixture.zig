@@ -70,7 +70,10 @@ fn fixWriteF32(dst: [*]u8, off: usize, val: f32) void {
 }
 
 fn fixQuantizeI8(val: f32, scale: f32, zp: i8) i8 {
-    const ratio: f32 = val / scale;
+    if (scale == 0.0 or !std.math.isFinite(val) or !std.math.isFinite(scale)) return zp;
+    const ratio_raw: f32 = val / scale;
+    if (!std.math.isFinite(ratio_raw)) return if (ratio_raw > 0.0) 127 else -128;
+    const ratio: f32 = std.math.clamp(ratio_raw, -256.0, 256.0);
     const rnd: i32 = if (ratio >= 0.0) @intFromFloat(ratio + 0.5) else @intFromFloat(ratio - 0.5);
     const clamped: i32 = std.math.clamp(rnd + @as(i32, zp), -128, 127);
     return @intCast(clamped);
@@ -134,9 +137,11 @@ fn fixWriteTchrHeader(
     pool_bytes: usize,
     out_tchr_len: *usize,
 ) t.ra8_err_t {
-    const offsets_bytes = (@as(usize, class_count) + 1) * 4;
-    const pool_off = t.k_ra8_translate_ctc_header_bytes + offsets_bytes;
-    const total = pool_off + pool_bytes;
+    if (class_count > k_fix_max_glyphs) return t.k_ra8_err_invalid_size;
+    const slots = std.math.add(usize, @as(usize, class_count), 1) catch return t.k_ra8_err_invalid_size;
+    const offsets_bytes = std.math.mul(usize, slots, 4) catch return t.k_ra8_err_invalid_size;
+    const pool_off = std.math.add(usize, t.k_ra8_translate_ctc_header_bytes, offsets_bytes) catch return t.k_ra8_err_invalid_size;
+    const total = std.math.add(usize, pool_off, pool_bytes) catch return t.k_ra8_err_invalid_size;
     if (total > t.k_te2e_tchr_cap) return t.k_ra8_err_invalid_size;
 
     @memset(tchr_buf[0..total], 0);
@@ -261,12 +266,17 @@ fn fixSerializeTvoc(
     out: *[t.k_te2e_tvoc_cap]u8,
     out_len: *usize,
 ) t.ra8_err_t {
+    if (count > k_fix_max_vocab_pieces) return t.k_ra8_err_invalid_size;
     const table_off = k_fix_tvoc_header;
-    const sorted_off = table_off + (@as(usize, count) * k_fix_tvoc_rec_bytes);
-    const pool_off = sorted_off + (@as(usize, count) * 4);
+    const table_bytes = std.math.mul(usize, @as(usize, count), k_fix_tvoc_rec_bytes) catch return t.k_ra8_err_invalid_size;
+    const sorted_off = std.math.add(usize, table_off, table_bytes) catch return t.k_ra8_err_invalid_size;
+    const sorted_bytes = std.math.mul(usize, @as(usize, count), 4) catch return t.k_ra8_err_invalid_size;
+    const pool_off = std.math.add(usize, sorted_off, sorted_bytes) catch return t.k_ra8_err_invalid_size;
     var pool_len: usize = 0;
-    for (0..count) |i| pool_len += pieces[i].len;
-    const total = pool_off + pool_len;
+    for (0..count) |i| {
+        pool_len = std.math.add(usize, pool_len, pieces[i].len) catch return t.k_ra8_err_invalid_size;
+    }
+    const total = std.math.add(usize, pool_off, pool_len) catch return t.k_ra8_err_invalid_size;
     if (total > t.k_te2e_tvoc_cap) return t.k_ra8_err_invalid_size;
 
     @memset(out[0..total], 0);
@@ -371,11 +381,13 @@ fn fixSerializeTmnt(
     var total = weights_at;
     for (specs) |sp| {
         if (sp.dtype == t.k_ra8_translate_marian_dtype_none) continue;
-        total = (total + 3) & ~@as(usize, 3);
+        total = (std.math.add(usize, total, 3) catch return t.k_ra8_err_invalid_size) & ~@as(usize, 3);
         const eb: usize = if (sp.dtype == t.k_ra8_translate_marian_dtype_i8) 1 else 4;
-        total += @as(usize, sp.rows) * @as(usize, sp.cols) * eb;
+        const elems = std.math.mul(usize, @as(usize, sp.rows), @as(usize, sp.cols)) catch return t.k_ra8_err_invalid_size;
+        const nbytes = std.math.mul(usize, elems, eb) catch return t.k_ra8_err_invalid_size;
+        total = std.math.add(usize, total, nbytes) catch return t.k_ra8_err_invalid_size;
     }
-    total = (total + 3) & ~@as(usize, 3);
+    total = (std.math.add(usize, total, 3) catch return t.k_ra8_err_invalid_size) & ~@as(usize, 3);
     if (total > t.k_te2e_tmnt_cap) return t.k_ra8_err_invalid_size;
 
     @memset(out[0..total], 0);
@@ -390,11 +402,12 @@ fn fixSerializeTmnt(
         const elems = @as(usize, sp.rows) * @as(usize, sp.cols);
         const eb: usize = if (sp.dtype == t.k_ra8_translate_marian_dtype_i8) 1 else 4;
         const nbytes = elems * eb;
+        if (cursor > total or nbytes > total - cursor) return t.k_ra8_err_invalid_size;
         if (sp.dtype == t.k_ra8_translate_marian_dtype_i8) {
-            const vals = sp.i8_vals.?;
+            const vals = sp.i8_vals orelse return t.k_ra8_err_null_ptr;
             for (0..elems) |k| out[cursor + k] = @bitCast(vals[k]);
         } else {
-            const vals = sp.f32_vals.?;
+            const vals = sp.f32_vals orelse return t.k_ra8_err_null_ptr;
             for (0..elems) |k| fixWriteF32(out, cursor + (k * 4), vals[k]);
         }
         fixWriteU32(out, doff + 0, @intCast(cursor));

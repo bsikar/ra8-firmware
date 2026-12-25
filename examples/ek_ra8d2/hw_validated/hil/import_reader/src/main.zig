@@ -511,10 +511,12 @@ fn impProvisionOrHalt(mount: *FsMount) void {
     _ = fs.abi.ra8_fs_unlink(mount, "BOOK.rabook.mrk");
     var file: ?*FsFile = null;
     if (fs.abi.ra8_fs_open(mount, k_imp_epub_path, k_ra8_fs_mode_read, &file) == k_ra8_ok) {
-        var sz: u64 = 0;
-        const ok = (file != null and fs.abi.ra8_fs_size(file.?, &sz) == k_ra8_ok and sz > 0);
-        if (file) |f| _ = fs.abi.ra8_fs_close(f);
-        if (ok) return;
+        if (file) |f| {
+            var sz: u64 = 0;
+            const ok = (fs.abi.ra8_fs_size(f, &sz) == k_ra8_ok and sz > 0);
+            _ = fs.abi.ra8_fs_close(f);
+            if (ok) return;
+        }
     }
     if (fs.abi.ra8_fs_write_file(mount, k_imp_epub_path, &fixture.k_epub_fixture, fixture.k_epub_fixture.len) != k_ra8_ok) {
         impPanic("provision");

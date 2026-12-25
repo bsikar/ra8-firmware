@@ -332,10 +332,14 @@ fn coreHookOcrPage(
     }
     var cursor: usize = 0;
     for (0..det_sum.bubble_count) |bi| {
+        if (pg.first_bubble > arena.bubbles.len or bi >= arena.bubbles.len - pg.first_bubble) {
+            return t.k_ra8_err_invalid_size;
+        }
         const bp = &arena.bubbles[pg.first_bubble + bi];
         var ctc_res = t.fw_translate_ctc_result_t{};
         err = coreRunOcrI8(&bp.tchr_buf, bp.tchr_len, &bp.logits_i8, bp.logits_len, bp.time_steps, bp.ocr_scale, bp.ocr_zp, t.k_ra8_translate_ocr_japanese, out_text_buf + cursor, text_cap - cursor, &ctc_res);
         if (err != t.k_ra8_ok) return err;
+        if (ctc_res.text_bytes > text_cap - cursor) return t.k_ra8_err_invalid_size;
         out_bubbles[bi] = .{
             .x = det_b[bi].x,
             .y = det_b[bi].y,
@@ -417,6 +421,7 @@ fn coreHookTranslateBatch(
         var eng_len: usize = 0;
         const err = coreRunBubbleNmt(&m.tvoc_buf, m.tvoc_len, &m.tmnt_buf, m.tmnt_len, src_buf + off, len, &arena.model_work, arena.model_work.len, out_eng_buf + cursor, out_eng_cap - cursor, &eng_len, &arena.weight_bytes_read);
         if (err != t.k_ra8_ok) return err;
+        if (eng_len > out_eng_cap - cursor) return t.k_ra8_err_invalid_size;
         out_eng_spans[i] = .{ .off = @intCast(cursor), .len = @intCast(eng_len) };
         cursor += eng_len;
     }
@@ -690,7 +695,8 @@ fn coreValidateTpak(tpak_buf: [*]const u8, tpak_len: usize, out_pages: *u32) t.r
     const pages_off = t.k_te2e_tpak_header_bytes;
     if (@as(u64, pcount) * @as(u64, t.k_te2e_tpak_page_bytes) > (tpak_len - pages_off)) return t.k_ra8_err_invalid_size;
     const bubbles_off = pages_off + (@as(usize, pcount) * t.k_te2e_tpak_page_bytes);
-    var total_bubbles: usize = 0;
+    const max_bubbles: u64 = (tpak_len - bubbles_off) / t.k_te2e_tpak_bubble_bytes;
+    var total_bubbles: u64 = 0;
 
     for (0..pcount) |pi| {
         const pe = tpak_buf + pages_off + (pi * t.k_te2e_tpak_page_bytes);
@@ -706,16 +712,15 @@ fn coreValidateTpak(tpak_buf: [*]const u8, tpak_len: usize, out_pages: *u32) t.r
         if (id_len == 0 or id_len >= t.k_te2e_tpak_page_id_cap or pw == 0 or ph == 0 or mw == 0 or mh == 0 or
             !std.math.isFinite(det_sc) or det_sc <= 0.0 or
             !coreSpanOk(det_off, @as(usize, mw) * @as(usize, mh), tpak_len) or
-            first_b != total_bubbles)
+            @as(u64, first_b) != total_bubbles)
         {
             return t.k_ra8_err_invalid_arg;
         }
         total_bubbles += bcnt;
+        if (total_bubbles > max_bubbles) return t.k_ra8_err_invalid_size;
     }
-    if (@as(u64, total_bubbles) * @as(u64, t.k_te2e_tpak_bubble_bytes) > (tpak_len - bubbles_off)) {
-        return t.k_ra8_err_invalid_size;
-    }
-    for (0..total_bubbles) |bi| {
+    const bubble_count: usize = @intCast(total_bubbles);
+    for (0..bubble_count) |bi| {
         const be = tpak_buf + bubbles_off + (bi * t.k_te2e_tpak_bubble_bytes);
         const ocr_sc = coreReadF32(be, 20);
         if (!std.math.isFinite(ocr_sc) or ocr_sc <= 0.0 or coreReadU32(be, 16) == 0 or
@@ -760,6 +765,7 @@ fn coreEmitTpakPage(
     const det_ptr: [*]const i8 = @ptrCast(tpak_buf + det_off);
     var err = coreRunDetI8(det_ptr, mw, mh, pw, ph, det_sc, det_zp, order, work, work_cap, &det_b, &det_sum);
     if (err != t.k_ra8_ok) return err;
+    if (det_sum.bubble_count > det_b.len) return t.k_ra8_err_invalid_size;
 
     coreEmitStr(emit_fn, emit_ctx, if (pi > 0) ",{\"page_id\":" else "{\"page_id\":");
     coreEmitJsonStr(emit_fn, emit_ctx, pe[4..][0..id_len]);
@@ -785,10 +791,12 @@ fn coreEmitTpakPage(
         const log_ptr: [*]const i8 = @ptrCast(tpak_buf + coreReadU32(be, 8));
         err = coreRunOcrI8(tpak_buf + coreReadU32(be, 0), coreReadU32(be, 4), log_ptr, coreReadU32(be, 12), coreReadU32(be, 16), coreReadF32(be, 20), @bitCast(be[40]), be[41], &ocr_txt, ocr_txt.len, &ctc_res);
         if (err != t.k_ra8_ok) return err;
+        if (ctc_res.text_bytes > ocr_txt.len) return t.k_ra8_err_invalid_size;
 
         var eng_len: usize = 0;
         err = coreRunBubbleNmt(tpak_buf + coreReadU32(be, 24), coreReadU32(be, 28), tpak_buf + coreReadU32(be, 32), coreReadU32(be, 36), &ocr_txt, ctc_res.text_bytes, work, work_cap, &eng_txt, eng_txt.len, &eng_len, &page_weights);
         if (err != t.k_ra8_ok) return err;
+        if (eng_len > eng_txt.len) return t.k_ra8_err_invalid_size;
 
         coreEmitStr(emit_fn, emit_ctx, if (j > 0) "\r\n,{\"source_text\":" else "{\"source_text\":");
         coreEmitJsonStr(emit_fn, emit_ctx, ocr_txt[0..ctc_res.text_bytes]);

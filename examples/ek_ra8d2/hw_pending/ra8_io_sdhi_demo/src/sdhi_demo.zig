@@ -148,7 +148,8 @@ fn listdirEntryCb(
     const prefix = "ra8_io_sdhi_demo: entry ";
     const suffix = " bytes\r\n";
     var line_buf: [800]u8 = undefined;
-    if (prefix.len + name_slice.len + 1 + size_slice.len + suffix.len > line_buf.len) {
+    const fixed_len = prefix.len + 1 + size_slice.len + suffix.len;
+    if (fixed_len > line_buf.len or name_slice.len > line_buf.len - fixed_len) {
         writeConsole(prefix);
         writeConsole(name_slice);
         writeConsole(" ");

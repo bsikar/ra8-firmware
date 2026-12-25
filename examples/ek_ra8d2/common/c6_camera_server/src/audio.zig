@@ -26,9 +26,11 @@ fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.fw_audio_frame_t) callcon
     if (frame.format != c.k_ra8_audio_format_pcm_s32le) return;
 
     const bank: usize = @atomicLoad(u8, &s_audio_active_bank, .monotonic);
+    if (bank >= wav.bank_count) return;
     const meta = &s_audio_banks[bank];
     const samples: [*]const i32 = @ptrCast(@alignCast(data_ptr));
-    wav.appendFrame(&s_audio_ring[bank], meta, samples[0..frame.sample_count], frame.timestamp_ms);
+    const n: usize = @min(@as(usize, frame.sample_count), wav.frame_samples);
+    wav.appendFrame(&s_audio_ring[bank], meta, samples[0..n], frame.timestamp_ms);
 }
 
 pub export fn c6_cam_audio_start() callconv(.c) c.ra8_err_t {

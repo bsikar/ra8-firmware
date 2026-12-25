@@ -87,7 +87,7 @@ fn oneWake() ra8_err_t {
     if (sleep_err != k_ra8_ok) return k_ra8_err_hw_error;
 
     core.time.delayMs(k_lpm_demo_period_ms);
-    s_wake_count += 1;
+    s_wake_count +%= 1;
 
     var hex: [k_lpm_demo_hex_per_word]u8 = @splat(0);
     wordToHex(s_wake_count, &hex);

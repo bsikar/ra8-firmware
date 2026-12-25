@@ -107,8 +107,9 @@ fn demoPrint(s: []const u8) void {
     _ = ra8_board_uart_console_write(s.ptr, s.len);
 }
 
-fn appendByte(buf: [*]u8, pos_in: usize, value_in: u8) usize {
+fn appendByte(buf: []u8, pos_in: usize, value_in: u8) usize {
     var pos = pos_in;
+    if (pos >= buf.len) return pos;
     if (value_in == 0) {
         buf[pos] = '0';
         return pos + 1;
@@ -121,9 +122,25 @@ fn appendByte(buf: [*]u8, pos_in: usize, value_in: u8) usize {
         v /= 10;
         i += 1;
     }
-    while (i > 0) {
+    while (i > 0 and pos < buf.len) {
         i -= 1;
         buf[pos] = tmp[i];
+        pos += 1;
+    }
+    return pos;
+}
+
+fn appendChar(buf: []u8, pos: usize, ch: u8) usize {
+    if (pos >= buf.len) return pos;
+    buf[pos] = ch;
+    return pos + 1;
+}
+
+fn appendSlice(buf: []u8, pos_in: usize, s: []const u8) usize {
+    var pos = pos_in;
+    for (s) |ch| {
+        if (pos >= buf.len) break;
+        buf[pos] = ch;
         pos += 1;
     }
     return pos;
@@ -136,16 +153,11 @@ fn packIp(octets: [4]u8) u32 {
 fn logEcho(n: u32, peer_ip: u32) void {
     var buf: [k_demo_log_buf_bytes]u8 = undefined;
     var pos: usize = 0;
-    const prefix = "[netx] echoed ";
-    for (prefix) |ch| {
-        buf[pos] = ch;
-        pos += 1;
-    }
+    pos = appendSlice(&buf, pos, "[netx] echoed ");
     if (n == 0) {
-        buf[pos] = '0';
-        pos += 1;
+        pos = appendChar(&buf, pos, '0');
     } else {
-        var dig: [6]u8 = undefined;
+        var dig: [10]u8 = undefined;
         var di: usize = 0;
         var v = n;
         while (v > 0 and di < dig.len) {
@@ -155,29 +167,18 @@ fn logEcho(n: u32, peer_ip: u32) void {
         }
         while (di > 0) {
             di -= 1;
-            buf[pos] = dig[di];
-            pos += 1;
+            pos = appendChar(&buf, pos, dig[di]);
         }
     }
-    const mid = " bytes from ";
-    for (mid) |ch| {
-        buf[pos] = ch;
-        pos += 1;
-    }
+    pos = appendSlice(&buf, pos, " bytes from ");
     pos = appendByte(&buf, pos, @as(u8, @intCast((peer_ip >> 24) & 0xFF)));
-    buf[pos] = '.';
-    pos += 1;
+    pos = appendChar(&buf, pos, '.');
     pos = appendByte(&buf, pos, @as(u8, @intCast((peer_ip >> 16) & 0xFF)));
-    buf[pos] = '.';
-    pos += 1;
+    pos = appendChar(&buf, pos, '.');
     pos = appendByte(&buf, pos, @as(u8, @intCast((peer_ip >> 8) & 0xFF)));
-    buf[pos] = '.';
-    pos += 1;
+    pos = appendChar(&buf, pos, '.');
     pos = appendByte(&buf, pos, @as(u8, @intCast(peer_ip & 0xFF)));
-    buf[pos] = '\r';
-    pos += 1;
-    buf[pos] = '\n';
-    pos += 1;
+    pos = appendSlice(&buf, pos, "\r\n");
     demoPrint(buf[0..pos]);
 }
 
@@ -221,11 +222,12 @@ fn echoLoop() noreturn {
         while (true) {
             var rx_pkt: ?*NxPacket = null;
             s = _nxe_tcp_socket_receive(&s_echo_socket, &rx_pkt, NX_WAIT_FOREVER);
-            if (s != NX_SUCCESS or rx_pkt == null) break;
+            if (s != NX_SUCCESS) break;
+            const pkt = rx_pkt orelse break;
             var peer_ip: u32 = 0;
             var peer_port: u32 = 0;
             _ = _nxe_tcp_socket_peer_info_get(&s_echo_socket, &peer_ip, &peer_port);
-            const length = rx_pkt.?.nx_packet_length;
+            const length = pkt.nx_packet_length;
             if (_nxe_tcp_socket_send(&s_echo_socket, &rx_pkt, NX_WAIT_FOREVER) != NX_SUCCESS) {
                 _ = _nxe_packet_release(&rx_pkt);
             }

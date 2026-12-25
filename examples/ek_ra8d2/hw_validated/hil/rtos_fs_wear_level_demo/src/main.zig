@@ -101,12 +101,14 @@ fn demoPrint(s: []const u8) void {
 }
 
 fn fsLockAcquire(ctx: ?*anyopaque) callconv(.c) void {
-    const m: *TxMutex = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = _txe_mutex_get(m, TX_WAIT_FOREVER);
 }
 
 fn fsLockRelease(ctx: ?*anyopaque) callconv(.c) void {
-    const m: *TxMutex = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = _txe_mutex_put(m);
 }
 
@@ -159,7 +161,8 @@ fn readTestFile() void {
         var got: u32 = 0;
         if (ra8_fs_read(file, &buf, k_demo_file_chunk, &got) != k_ra8_ok) break;
         if (got == 0) break;
-        _ = ra8_board_uart_console_write(&buf, got);
+        const n: usize = @min(@as(usize, got), buf.len);
+        _ = ra8_board_uart_console_write(&buf, n);
     }
     demoPrint("\r\n");
     _ = ra8_fs_close(file);

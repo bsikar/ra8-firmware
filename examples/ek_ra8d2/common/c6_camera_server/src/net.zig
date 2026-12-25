@@ -113,7 +113,7 @@ fn httpResponse(
     timestamp_ms: u32,
 ) c.UINT {
     var header: [320]u8 = @splat(0);
-    const len = http.formatResponseHeader(&header, content_type, @intCast(body.len), timing, timestamp_ms);
+    const len = @min(http.formatResponseHeader(&header, content_type, @intCast(body.len), timing, timestamp_ms), header.len);
     var status = httpSend(header[0..len]);
     if (status == c.NX_SUCCESS) {
         status = httpSend(body);
@@ -146,7 +146,7 @@ fn httpStream() c.UINT {
             return c.NX_NOT_SUCCESSFUL;
         }
         var part_header: [128]u8 = @splat(0);
-        const len = http.formatStreamPartHeader(&part_header, jpeg_bytes);
+        const len = @min(http.formatStreamPartHeader(&part_header, jpeg_bytes), part_header.len);
         status = httpSend(part_header[0..len]);
         if (status == c.NX_SUCCESS) {
             const jpeg_slice = if (jpeg_ptr) |p| p[0..jpeg_bytes] else &[_]u8{};
@@ -219,17 +219,22 @@ fn httpDispatch(request: []const u8) void {
 
 fn httpHandle() void {
     var packet: ?*c.NX_PACKET = null;
-    if (c.nx_tcp_socket_receive(&s_http_socket, &packet, c.NX_WAIT_FOREVER) != c.NX_SUCCESS) {
+    if (c.nx_tcp_socket_receive(&s_http_socket, &packet, c.NX_WAIT_FOREVER) != c.NX_SUCCESS or packet == null) {
         return;
     }
     var packet_bytes: c.ULONG = 0;
-    _ = c.nx_packet_length_get(packet, &packet_bytes);
-    const req_len: c.ULONG = @min(packet_bytes, @as(c.ULONG, c.k_c6_cam_request_max));
+    const len_status = c.nx_packet_length_get(packet, &packet_bytes);
+    const req_len: c.ULONG = if (len_status == c.NX_SUCCESS)
+        @min(packet_bytes, @as(c.ULONG, c.k_c6_cam_request_max))
+    else
+        0;
     var request: [c.k_c6_cam_request_max]u8 = @splat(0);
     var copied: c.ULONG = 0;
-    _ = c.nx_packet_data_extract_offset(packet, 0, &request, req_len, &copied);
+    const extract_ok = (req_len > 0 and
+        c.nx_packet_data_extract_offset(packet, 0, &request, req_len, &copied) == c.NX_SUCCESS);
     _ = c._nxe_packet_release(&packet);
-    httpDispatch(request[0..copied]);
+    const req_copied: usize = if (extract_ok) @min(@as(usize, copied), request.len) else 0;
+    httpDispatch(request[0..req_copied]);
 }
 
 pub export fn c6_cam_http_serve() callconv(.c) noreturn {

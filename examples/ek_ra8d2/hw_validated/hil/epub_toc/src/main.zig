@@ -154,7 +154,8 @@ fn etocTitleCrc(title: []const u8) u32 {
 }
 
 fn etocSpiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) ra8_err_t {
-    const pclka_ptr: *const u32 = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return core.err.null_ptr;
+    const pclka_ptr: *const u32 = @ptrCast(@alignCast(raw));
     return hal.abi.ra8_sci_spi_set_clock(k_etoc_spi_chan, hz, pclka_ptr.*);
 }
 
@@ -223,7 +224,7 @@ fn etocMountOrHalt() *ra8_fs_mount_t {
             etocFail(k_etoc_err_mount, k_msg_fmount);
         }
     }
-    return mount.?;
+    return mount orelse etocFail(k_etoc_err_mount, k_msg_fmount);
 }
 
 fn etocWriteIfAbsent(mount: *ra8_fs_mount_t, path: [*:0]const u8, data: []const u8) void {
@@ -337,6 +338,6 @@ pub fn main() void {
 
     while (true) {
         core.time.delayMs(k_etoc_frame_ms);
-        writeVol(&g_etoc_heartbeat, readVol(&g_etoc_heartbeat) + 1);
+        writeVol(&g_etoc_heartbeat, readVol(&g_etoc_heartbeat) +% 1);
     }
 }

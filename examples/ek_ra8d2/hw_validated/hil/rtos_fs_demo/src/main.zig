@@ -107,12 +107,14 @@ fn demoPrint(s: []const u8) void {
 }
 
 fn fsLockAcquire(ctx: ?*anyopaque) callconv(.c) void {
-    const m: *TxMutex = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = _txe_mutex_get(m, TX_WAIT_FOREVER);
 }
 
 fn fsLockRelease(ctx: ?*anyopaque) callconv(.c) void {
-    const m: *TxMutex = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = _txe_mutex_put(m);
 }
 
@@ -161,8 +163,13 @@ fn readVerify(mount: ?*anyopaque, path: [*:0]const u8, expected: []const u8) boo
             break;
         }
         if (got == 0) break;
-        if (!std.mem.eql(u8, buf[0..got], expected[off .. off + got])) ok = false;
-        off += got;
+        const got_len: usize = @intCast(got);
+        if (got_len > buf.len or got_len > expected.len - off) {
+            ok = false;
+            break;
+        }
+        if (!std.mem.eql(u8, buf[0..got_len], expected[off .. off + got_len])) ok = false;
+        off += got_len;
     }
     _ = ra8_fs_close(file);
     return ok and off == expected.len;

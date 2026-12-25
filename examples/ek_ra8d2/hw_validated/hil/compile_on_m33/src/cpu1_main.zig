@@ -196,15 +196,18 @@ fn compileFixture(mb: *const volatile Com33Mailbox, out_blob: *?*const anyopaque
 }
 
 fn publishResult(mb: *volatile Com33Mailbox, blob: ?*const anyopaque, len: u32, ok: bool) void {
-    if (ok and len > 0 and blob != null) {
-        const ptr = blob.?;
-        const hdr: *const BookHeader = @ptrCast(@alignCast(ptr));
-        mb.blob_base = @intFromPtr(ptr);
-        mb.blob_len = len;
-        mb.blob_crc = hdr.crc32_val;
-        mb.chapter_count = hdr.chapter_count;
-        asm volatile ("dsb" ::: .{ .memory = true });
-        mb.status = k_com33_status_ok;
+    if (ok and len >= @sizeOf(BookHeader)) {
+        if (blob) |ptr| {
+            const hdr: *const BookHeader = @ptrCast(@alignCast(ptr));
+            mb.blob_base = @intFromPtr(ptr);
+            mb.blob_len = len;
+            mb.blob_crc = hdr.crc32_val;
+            mb.chapter_count = hdr.chapter_count;
+            asm volatile ("dsb" ::: .{ .memory = true });
+            mb.status = k_com33_status_ok;
+        } else {
+            mb.status = k_com33_status_build_fail;
+        }
     } else {
         mb.status = k_com33_status_build_fail;
     }

@@ -24,8 +24,8 @@ const k_pp_demo_period_ms: u32 = 1000;
 const k_pp_demo_standby_ms: u32 = 50;
 const k_pp_demo_busy_iters: u32 = 100000;
 const k_pp_demo_us_per_ms: u64 = 1000;
-const k_pp_demo_uint_dec_max: usize = 10;
-const k_pp_demo_print_buf: usize = 96;
+const k_pp_demo_uint_dec_max: usize = 20;
+const k_pp_demo_print_buf: usize = 128;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 
@@ -131,12 +131,13 @@ fn cycleModes() bool {
     return true;
 }
 
-fn uintToDec(buf: [*]u8, v_in: u64) usize {
+fn uintToDec(dst: []u8, v_in: u64) usize {
+    if (dst.len == 0) return 0;
     var tmp: [k_pp_demo_uint_dec_max]u8 = undefined;
     var n: usize = 0;
     var r = v_in;
     if (r == 0) {
-        buf[0] = '0';
+        dst[0] = '0';
         return 1;
     }
     while (r > 0 and n < k_pp_demo_uint_dec_max) {
@@ -144,18 +145,22 @@ fn uintToDec(buf: [*]u8, v_in: u64) usize {
         r /= 10;
         n += 1;
     }
+    const out_n = @min(n, dst.len);
     var i: usize = 0;
-    while (i < n) : (i += 1) {
-        buf[i] = tmp[n - 1 - i];
+    while (i < out_n) : (i += 1) {
+        dst[i] = tmp[n - 1 - i];
     }
-    return n;
+    return out_n;
 }
 
 fn appendField(buf: *[k_pp_demo_print_buf]u8, off_in: usize, tag: []const u8, val: u64) usize {
-    var off = off_in;
-    @memcpy(buf[off..][0..tag.len], tag);
-    off += tag.len;
-    off += uintToDec(@ptrCast(&buf[off]), val);
+    var off: usize = @min(off_in, buf.len);
+    const tag_n = @min(tag.len, buf.len - off);
+    if (tag_n > 0) {
+        @memcpy(buf[off..][0..tag_n], tag[0..tag_n]);
+        off += tag_n;
+    }
+    off += uintToDec(buf[off..], val);
     return off;
 }
 
@@ -166,8 +171,11 @@ fn formatLine(out: *[k_pp_demo_print_buf]u8, stats: *const Ra8PowerProfileStats)
     off = appendField(out, off, " d=", stats.regions[k_region_deep_standby].total_time_us);
     off = appendField(out, off, " st=", stats.regions[k_region_software_standby].total_time_us);
     const suffix = " us\r\n";
-    @memcpy(out[off..][0..suffix.len], suffix);
-    off += suffix.len;
+    const suf_n = @min(suffix.len, out.len - off);
+    if (suf_n > 0) {
+        @memcpy(out[off..][0..suf_n], suffix[0..suf_n]);
+        off += suf_n;
+    }
     return off;
 }
 

@@ -142,8 +142,11 @@ fn vcomEmit(msg: []const u8) void {
 var s_m33_woke: bool = false;
 
 fn bannerAppend(dst: []u8, off: *usize, src: []const u8) void {
+    if (dst.len == 0) return;
+    const limit = dst.len - 1;
+    if (off.* > limit) off.* = limit;
     for (src) |c| {
-        if (off.* >= dst.len - 1) break;
+        if (off.* >= limit) break;
         dst[off.*] = c;
         off.* += 1;
     }
@@ -151,9 +154,12 @@ fn bannerAppend(dst: []u8, off: *usize, src: []const u8) void {
 }
 
 fn bannerAppendHex(dst: []u8, off: *usize, value: u32) void {
+    if (dst.len == 0) return;
+    const limit = dst.len - 1;
+    if (off.* > limit) off.* = limit;
     const digits = "0123456789ABCDEF";
     for (0..8) |i| {
-        if (off.* >= dst.len - 1) break;
+        if (off.* >= limit) break;
         const shift: u5 = @intCast((7 - i) * 4);
         dst[off.*] = digits[(value >> shift) & 0xF];
         off.* += 1;
@@ -162,6 +168,9 @@ fn bannerAppendHex(dst: []u8, off: *usize, value: u32) void {
 }
 
 fn bannerAppendU32(dst: []u8, off: *usize, value_in: u32) void {
+    if (dst.len == 0) return;
+    const limit = dst.len - 1;
+    if (off.* > limit) off.* = limit;
     var tmp: [10]u8 = undefined;
     var count: usize = 0;
     var v = value_in;
@@ -172,7 +181,7 @@ fn bannerAppendU32(dst: []u8, off: *usize, value_in: u32) void {
         if (v == 0) break;
     }
     for (0..count) |i| {
-        if (off.* >= dst.len - 1) break;
+        if (off.* >= limit) break;
         dst[off.*] = tmp[count - 1 - i];
         off.* += 1;
     }

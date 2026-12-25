@@ -94,13 +94,14 @@ fn demoMount(bd: *io.Blockdev, be: *fs.Backend, name: [*:0]const u8) ra8_err_t {
     var mnt: ?*fs.Mount = null;
     err = fs.mount(be, &mnt);
     if (err != k_ra8_ok) return err;
-    return io.vfs.mount(name, mnt.?);
+    const mount = mnt orelse return core.err.null_ptr;
+    return io.vfs.mount(name, mount);
 }
 
 fn demoRoundtrip(prefix: []const u8, out_blob_len: *u32) ra8_err_t {
     var path: [32]u8 = @splat(0);
     const suffix = "STORY.RBK";
-    if (prefix.len + suffix.len + 1 > path.len) return k_ra8_err_invalid_size;
+    if (prefix.len >= path.len or suffix.len >= path.len - prefix.len) return k_ra8_err_invalid_size;
     @memcpy(path[0..prefix.len], prefix);
     @memcpy(path[prefix.len..][0..suffix.len], suffix);
     path[prefix.len + suffix.len] = 0;
