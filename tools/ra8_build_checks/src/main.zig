@@ -23,12 +23,15 @@ pub fn main(init: std.process.Init) !u8 {
         rc = @max(rc, try checks.file_size.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface));
         rc = @max(rc, try checks.freestanding.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface));
         rc = @max(rc, try checks.tool_versions.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface));
+        rc = @max(rc, try checks.test_suffix.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface));
     } else if (std.mem.eql(u8, cmd, "file-size")) {
         rc = try checks.file_size.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, cmd, "freestanding")) {
         rc = try checks.freestanding.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, cmd, "tool-versions")) {
         rc = try checks.tool_versions.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface);
+    } else if (std.mem.eql(u8, cmd, "test-suffix")) {
+        rc = try checks.test_suffix.runRepo(alloc, io, cwd, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, cmd, "sg-offsets")) {
         if (argv.len < 3) {
             try stderr.interface.print("usage: ra8_build_checks sg-offsets <elf>\n", .{});

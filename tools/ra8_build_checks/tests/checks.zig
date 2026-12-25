@@ -91,3 +91,9 @@ test "readElf32DefinedSymbols rejects overflowing u32 e_shoff without panicking"
     std.mem.writeInt(u16, bad[48..50], 1, .little); // e_shnum
     try std.testing.expectError(error.InvalidElf32, c.elf_sg.readElf32DefinedSymbols(std.testing.allocator, &bad));
 }
+
+test "test_suffix forbids *_test.zig outside allowlisted self_test.zig" {
+    try std.testing.expect(c.test_suffix.isForbiddenPath("tests/core/tests/foo_test.zig"));
+    try std.testing.expect(!c.test_suffix.isForbiddenPath("tests/core/tests/foo.zig"));
+    try std.testing.expect(!c.test_suffix.isForbiddenPath("libs/fw_drv_audio/src/self_test.zig"));
+}
