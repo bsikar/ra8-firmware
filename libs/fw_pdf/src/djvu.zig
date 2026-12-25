@@ -571,7 +571,7 @@ pub fn decodeIw44ToBand(bg_data: []const u8, canvas: *BandCanvas, scratch: []u8)
 
     // Scale decoded grayscale wavelet plane onto BandCanvas.
     const band_top = canvas.band_y;
-    const band_bot = @min(canvas.page_height, canvas.band_y + canvas.band_height);
+    const band_bot = @min(canvas.page_height, canvas.band_y +| canvas.band_height);
     var py: u32 = band_top;
     while (py < band_bot) : (py += 1) {
         const sy = (@as(usize, py) * gh) / @max(1, canvas.page_height);

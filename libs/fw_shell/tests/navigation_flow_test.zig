@@ -276,3 +276,37 @@ test "flow 8: Partial/null ServiceBundle degrades gracefully across all screens"
     _ = shell.handleEvent(keyEv(.home));
     try std.testing.expectEqual(ScreenId.home, shell.currentScreen());
 }
+
+test "Canvas.strokeRect handles rects whose right/bottom exceed maxInt(i16) without panicking" {
+    var fb: fw_shell.canvas.StaticFramebuffer(64, 64) = .{};
+    var c = fb.canvas();
+    c.clear(.paper_bg);
+
+    // bottom = 30000 + 10000 = 40000 > maxInt(i16); must not panic on i16 cast.
+    c.strokeRect(.{ .x = 30000, .y = 30000, .w = 10000, .h = 10000 }, 2, .pure_black);
+    c.strokeRect(.{ .x = 10, .y = 10, .w = 40000, .h = 40000 }, 2, .pure_black);
+    try std.testing.expectEqual(fw_shell.canvas.Color.pure_black, c.getPixel(10, 10));
+    try std.testing.expectEqual(fw_shell.canvas.Color.pure_black, c.getPixel(63, 10));
+    try std.testing.expectEqual(fw_shell.canvas.Color.pure_black, c.getPixel(10, 63));
+    try std.testing.expectEqual(fw_shell.canvas.Color.paper_bg, c.getPixel(20, 20));
+}
+
+test "Router stack overflow preserves root home and wraps u32 transitions safely" {
+    var r = fw_shell.router.Router.init(.home);
+    r.transitions = std.math.maxInt(u32);
+    const screens = [_]fw_shell.router.ScreenId{
+        .library, .reader, .audio, .settings, .sync, .ota, .file_browser,
+    };
+    for (0..32) |i| {
+        r.push(screens[i % screens.len]);
+    }
+    try std.testing.expectEqual(fw_shell.router.Router.max_depth, r.depth);
+    try std.testing.expectEqual(fw_shell.router.ScreenId.home, r.stack[0]);
+    try std.testing.expectEqual(@as(u32, 31), r.transitions);
+
+    // Popping all the way down must stop at root .home and return false thereafter.
+    while (r.pop()) {}
+    try std.testing.expectEqual(@as(usize, 1), r.depth);
+    try std.testing.expectEqual(fw_shell.router.ScreenId.home, r.active());
+    try std.testing.expect(!r.pop());
+}

@@ -221,7 +221,7 @@ fn decodeSimpleGlyph(
     var c: usize = 0;
     while (c < num_contours) : (c += 1) {
         const ep = try rd.u16At(10 + c * 2);
-        if (c > 0 and ep < prev_end) return error.InvalidOutline;
+        if (c > 0 and ep <= prev_end) return error.InvalidOutline;
         prev_end = ep;
     }
     const total_points: usize = @as(usize, prev_end) + 1;

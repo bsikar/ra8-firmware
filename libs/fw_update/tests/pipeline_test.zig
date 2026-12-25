@@ -78,3 +78,23 @@ test "constant-time compare and terminal stage classification" {
     try std.testing.expect(pl.stageIsTerminal(.rolled_back));
     try std.testing.expect(pl.stageIsTerminal(.failed));
 }
+
+test "stageWriteValid rejects zero-length, overflow, and final-chunk unaligned edge cases" {
+    try std.testing.expectEqual(Err.invalid_size.raw(), pl.stageWriteValid(0, 0, 0, 128, 32));
+    try std.testing.expectEqual(
+        Err.invalid_size.raw(),
+        pl.stageWriteValid(std.math.maxInt(u32) - 4, 16, std.math.maxInt(u32) - 4, std.math.maxInt(u32), 1),
+    );
+    try std.testing.expectEqual(Err.ok.raw(), pl.stageWriteValid(32, 13, 32, 45, 32));
+    try std.testing.expectEqual(Err.invalid_size.raw(), pl.stageWriteValid(32, 12, 32, 45, 32));
+    try std.testing.expectEqual(Err.invalid_arg.raw(), pl.stageWriteValid(16, 16, 16, 64, 32));
+}
+
+test "fromRaw enum helpers reject every out-of-range discriminant" {
+    try std.testing.expectEqual(@as(?pl.Transport, null), pl.Transport.fromRaw(3));
+    try std.testing.expectEqual(@as(?pl.Transport, null), pl.Transport.fromRaw(255));
+    try std.testing.expectEqual(@as(?pl.PayloadKind, null), pl.PayloadKind.fromRaw(3));
+    try std.testing.expectEqual(@as(?pl.ApplyMode, null), pl.ApplyMode.fromRaw(3));
+    try std.testing.expectEqual(@as(?pl.Stage, null), pl.Stage.fromRaw(11));
+    try std.testing.expectEqual(@as(?pl.Stage, null), pl.Stage.fromRaw(255));
+}

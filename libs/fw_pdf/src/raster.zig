@@ -280,12 +280,14 @@ pub fn renderPageBand(
         .x0 = 0,
         .y0 = @floatFromInt(canvas.band_y),
         .x1 = @floatFromInt(canvas.width),
-        .y1 = @floatFromInt(@min(canvas.page_height, canvas.band_y + canvas.band_height)),
+        .y1 = @floatFromInt(@min(canvas.page_height, canvas.band_y +| canvas.band_height)),
     };
     try interp.execute(stream_bytes, ctx.sink());
 }
 
 fn appendEdge(edges: *[max_edges]Edge, len: *usize, a: Point, b: Point) void {
+    if (!std.math.isFinite(a.x) or !std.math.isFinite(a.y) or
+        !std.math.isFinite(b.x) or !std.math.isFinite(b.y)) return;
     if (len.* >= max_edges or @abs(a.y - b.y) < 1e-4) return;
     if (a.y < b.y) {
         edges[len.*] = .{ .x0 = a.x, .y0 = a.y, .x1 = b.x, .y1 = b.y, .dir = 1 };
@@ -309,6 +311,7 @@ fn flattenCubic(
     const dx = p3.x - p0.x;
     const dy = p3.y - p0.y;
     const d2 = dx * dx + dy * dy;
+    if (!std.math.isFinite(flat1) or !std.math.isFinite(flat2) or !std.math.isFinite(d2)) return;
     if (depth >= 5 or (flat1 + flat2) * (flat1 + flat2) <= 0.25 * d2 + 0.01) {
         appendEdge(edges, len, p0, p3);
         return;
@@ -423,7 +426,8 @@ pub fn strokePath(
 ) void {
     var cur = Point{};
     var start = Point{};
-    const rad: i32 = @max(0, clampI32(@floor(width * 0.5)));
+    const max_rad: i32 = @intCast(@min(@max(canvas.width, canvas.band_height), 4096));
+    const rad: i32 = @min(@max(0, clampI32(@floor(width * 0.5))), max_rad);
     for (path.ops[0..path.len]) |op| {
         switch (op.kind) {
             .move_to => {
@@ -478,7 +482,8 @@ fn drawThickSegment(canvas: *BandCanvas, a: Point, b: Point, rad: i32, clip: Rec
         if (rad == 0) {
             canvas.setPixel(ix, iy, gray);
         } else {
-            canvas.fillRect(ix - rad, iy - rad, rad * 2 + 1, rad * 2 + 1, gray);
+            const span = rad *| 2 +| 1;
+            canvas.fillRect(ix -| rad, iy -| rad, span, span, gray);
         }
     }
 }

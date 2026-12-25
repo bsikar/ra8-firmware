@@ -78,3 +78,43 @@ test "RAD1 JA longest-prefix and polite/past/adjective stemming" {
     try std.testing.expect(ja_dict.lookupTap("速かった", &def));
     try std.testing.expectEqualStrings("はやい", def.reading);
 }
+
+test "prefixSearch preserves distinct headwords across multi-branch sibling subtrees" {
+    const entries = [_]fw_reader.dict_trie.DictEntry{
+        .{ .headword = "apple", .gloss = "fruit" },
+        .{ .headword = "apricot", .gloss = "stone fruit" },
+        .{ .headword = "banana", .gloss = "yellow fruit" },
+        .{ .headword = "band", .gloss = "group" },
+        .{ .headword = "cherry", .gloss = "red fruit" },
+    };
+    var builder: fw_reader.dict_trie.TrieBuilder(128, 2048) = .{};
+    var blob: [4096]u8 = @splat(0);
+    const len = try builder.build(.en, true, &entries, &blob);
+    const dict = try fw_reader.dict_trie.Dictionary.open(blob[0..len]);
+
+    var matches: [8]fw_reader.dict_trie.PrefixMatch = undefined;
+    const count = dict.prefixSearch("", &matches);
+    try std.testing.expectEqual(@as(usize, 5), count);
+    try std.testing.expectEqualStrings("apple", matches[0].headword());
+    try std.testing.expectEqualStrings("apricot", matches[1].headword());
+    try std.testing.expectEqualStrings("banana", matches[2].headword());
+    try std.testing.expectEqualStrings("band", matches[3].headword());
+    try std.testing.expectEqualStrings("cherry", matches[4].headword());
+}
+
+test "lookupTap safely rejects >96-byte English tokens without stack buffer overflow" {
+    const entries = [_]fw_reader.dict_trie.DictEntry{
+        .{ .headword = "read", .gloss = "look at text" },
+    };
+    var builder: fw_reader.dict_trie.TrieBuilder(32, 512) = .{};
+    var blob: [1024]u8 = @splat(0);
+    const len = try builder.build(.en, true, &entries, &blob);
+    const dict = try fw_reader.dict_trie.Dictionary.open(blob[0..len]);
+
+    const huge_word: [140]u8 = @splat('A');
+    const stem_prefix: [100]u8 = @splat('A');
+    const huge_ies = stem_prefix ++ "ies".*;
+    var def: fw_reader.dict_trie.Definition = .{};
+    try std.testing.expect(!dict.lookupTap(&huge_word, &def));
+    try std.testing.expect(!dict.lookupTap(&huge_ies, &def));
+}

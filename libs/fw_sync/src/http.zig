@@ -389,6 +389,9 @@ pub fn parseContentRange(raw: []const u8) ?ContentRange {
     const start = std.fmt.parseInt(u64, trimHttpWs(range_part[0..dash]), 10) catch return null;
     const end = std.fmt.parseInt(u64, trimHttpWs(range_part[dash + 1 ..]), 10) catch return null;
     if (end < start) return null;
+    if (total) |t| {
+        if (end >= t) return null;
+    }
     return .{ .start = start, .end = end, .total = total, .unsatisfied = false };
 }
 

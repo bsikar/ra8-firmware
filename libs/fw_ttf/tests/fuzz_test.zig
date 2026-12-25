@@ -168,3 +168,142 @@ test "adversarial crafted inputs: hostile cmap numTables, invalid scales, tiny s
         font.makeCodepointBitmap('A', scale, scale, big_out[0..len], box.width(), box.height(), 1, &ok_s),
     );
 }
+
+test "rasterizers reject or skip NaN, Inf, and subnormal-dy edges without panicking" {
+    var scratch_backing: [8192]u8 align(16) = undefined;
+    var s = ttf.Scratch.init(&scratch_backing);
+
+    var bad_edges = [_]ttf.Edge{
+        .{ .x0 = 0.0, .y0 = 0.5, .x1 = 1.0e20, .y1 = 0.5 + 1.0e-38, .dir = 1 },
+        .{ .x0 = std.math.nan(f32), .y0 = 0.0, .x1 = 4.0, .y1 = 4.0, .dir = 1 },
+        .{ .x0 = 1.0, .y0 = 0.0, .x1 = std.math.inf(f32), .y1 = 4.0, .dir = -1 },
+        .{ .x0 = 2.0, .y0 = 1.0, .x1 = 2.0, .y1 = 5.0, .dir = 1 },
+        .{ .x0 = 6.0, .y0 = 1.0, .x1 = 6.0, .y1 = 5.0, .dir = -1 },
+    };
+    var gray_out: [8 * 8]u8 = @splat(0xAA);
+    try ttf.raster.rasterizeGray8(&bad_edges, &gray_out, 8, 8, 8, &s);
+    try std.testing.expectEqual(@as(u8, 255), gray_out[2 * 8 + 3]);
+
+    var mono_edges = [_]ttf.Edge{
+        .{ .x0 = 0.0, .y0 = 0.5, .x1 = 1.0e20, .y1 = 0.5 + 1.0e-38, .dir = 1 },
+        .{ .x0 = 2.0, .y0 = 1.0, .x1 = 2.0, .y1 = 5.0, .dir = 1 },
+        .{ .x0 = 6.0, .y0 = 1.0, .x1 = 6.0, .y1 = 5.0, .dir = -1 },
+    };
+    var mono_out: [8]u8 = @splat(0xFF);
+    try ttf.raster.rasterizeMono1(&mono_edges, &mono_out, 8, 8, 1, .msb_first, &s);
+    try std.testing.expectEqual(@as(u8, 0b0011_1100), mono_out[2]);
+}
+
+test "rasterizeMono1 rejects maxInt(u32) width without usize overflow" {
+    var scratch_backing: [512]u8 align(16) = undefined;
+    var s = ttf.Scratch.init(&scratch_backing);
+    var out: [8]u8 = @splat(0);
+    try std.testing.expectError(
+        error.InvalidBitmap,
+        ttf.raster.rasterizeMono1(&.{}, &out, std.math.maxInt(u32), 1, 1, .msb_first, &s),
+    );
+}
+
+test "flattenVertices skips non-finite vertices cleanly" {
+    var scratch_backing: [4096]u8 align(16) = undefined;
+    var s = ttf.Scratch.init(&scratch_backing);
+    const verts = [_]ttf.Vertex{
+        .{ .kind = .move_to, .x = 0.0, .y = 0.0 },
+        .{ .kind = .line_to, .x = std.math.nan(f32), .y = 10.0 },
+        .{ .kind = .quad_to, .x = 10.0, .y = 10.0, .cx = std.math.inf(f32), .cy = 5.0 },
+        .{ .kind = .line_to, .x = 10.0, .y = 0.0 },
+    };
+    const edges = try ttf.flatten.flattenVertices(&verts, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.2, &s);
+    for (edges) |e| {
+        try std.testing.expect(std.math.isFinite(e.x0));
+        try std.testing.expect(std.math.isFinite(e.y0));
+        try std.testing.expect(std.math.isFinite(e.x1));
+        try std.testing.expect(std.math.isFinite(e.y1));
+    }
+}
+
+test "glyf rejects duplicate endPtsOfContours before emitting any vertices" {
+    const glyf_bytes = [_]u8{
+        0x00, 0x02,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x0A,
+        0x00, 0x0A,
+        0x00, 0x01,
+        0x00, 0x01,
+        0x00, 0x00,
+        0x31, 0x31,
+    };
+    const loca_bytes = [_]u8{
+        0x00, 0x00,
+        0x00, @intCast(glyf_bytes.len / 2),
+    };
+    var scratch_backing: [4096]u8 align(16) = undefined;
+    var s = ttf.Scratch.init(&scratch_backing);
+    try std.testing.expectError(
+        error.InvalidOutline,
+        ttf.glyf.decodeOutline(&glyf_bytes, &loca_bytes, 0, 1, 0, &s),
+    );
+}
+
+test "compound glyph self-cycle triggers CompoundDepthExceeded" {
+    const glyf_bytes = [_]u8{
+        0xFF, 0xFF,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x10,
+        0x00, 0x10,
+        0x00, 0x02,
+        0x00, 0x00,
+        0x00, 0x00,
+    };
+    const loca_bytes = [_]u8{
+        0x00, 0x00,
+        0x00, @intCast(glyf_bytes.len / 2),
+    };
+    var scratch_backing: [8192]u8 align(16) = undefined;
+    var s = ttf.Scratch.init(&scratch_backing);
+    try std.testing.expectError(
+        error.CompoundDepthExceeded,
+        ttf.glyf.decodeOutline(&glyf_bytes, &loca_bytes, 0, 1, 0, &s),
+    );
+}
+
+test "GPOS PairPos rejects reserved upper valueFormat bits in full pair query" {
+    var gpos: [80]u8 = @splat(0);
+    std.mem.writeInt(u16, gpos[0..2], 1, .big);
+    std.mem.writeInt(u16, gpos[2..4], 0, .big);
+    std.mem.writeInt(u16, gpos[4..6], 10, .big);
+    std.mem.writeInt(u16, gpos[6..8], 12, .big);
+    std.mem.writeInt(u16, gpos[8..10], 30, .big);
+    std.mem.writeInt(u16, gpos[12..14], 1, .big);
+    @memcpy(gpos[14..18], "kern");
+    std.mem.writeInt(u16, gpos[18..20], 8, .big);
+    std.mem.writeInt(u16, gpos[22..24], 1, .big);
+    std.mem.writeInt(u16, gpos[24..26], 0, .big);
+    std.mem.writeInt(u16, gpos[30..32], 1, .big);
+    std.mem.writeInt(u16, gpos[32..34], 4, .big);
+    std.mem.writeInt(u16, gpos[34..36], 2, .big);
+    std.mem.writeInt(u16, gpos[38..40], 1, .big);
+    std.mem.writeInt(u16, gpos[40..42], 8, .big);
+    std.mem.writeInt(u16, gpos[42..44], 1, .big);
+    std.mem.writeInt(u16, gpos[44..46], 12, .big);
+    std.mem.writeInt(u16, gpos[46..48], 0x0104, .big);
+    std.mem.writeInt(u16, gpos[48..50], 0, .big);
+    std.mem.writeInt(u16, gpos[50..52], 1, .big);
+    std.mem.writeInt(u16, gpos[52..54], 18, .big);
+    std.mem.writeInt(u16, gpos[54..56], 1, .big);
+    std.mem.writeInt(u16, gpos[56..58], 1, .big);
+    std.mem.writeInt(u16, gpos[58..60], 5, .big);
+    std.mem.writeInt(u16, gpos[60..62], 1, .big);
+    std.mem.writeInt(u16, gpos[62..64], 6, .big);
+    std.mem.writeInt(i16, gpos[64..66], -50, .big);
+
+    const kerner = ttf.kern_mod.Kerner.init(null, &gpos);
+    try std.testing.expectEqual(@as(i16, 0), kerner.glyphKernAdvance(5, 6));
+    try std.testing.expect(kerner.glyphPairPos(5, 6).isZero());
+
+    std.mem.writeInt(u16, gpos[46..48], 0x0004, .big);
+    try std.testing.expectEqual(@as(i16, -50), kerner.glyphKernAdvance(5, 6));
+    try std.testing.expectEqual(@as(i16, -50), kerner.glyphPairPos(5, 6).x_advance1);
+}

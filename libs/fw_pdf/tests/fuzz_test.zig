@@ -195,3 +195,67 @@ test "RA8FW-1769: std.testing.fuzz native Zig fuzz target" {
     };
     try testing.fuzz({}, one, .{ .corpus = &corpus });
 }
+
+test "BandCanvas fillRect handles extreme i32 coordinates without overflow or DoS" {
+    var pixels: [64 * 16]u8 = @splat(255);
+    var canvas = try pdf.BandCanvas.init(&pixels, 64, 0, 16, 64);
+
+    // Extreme positive/negative spans must clamp to band in O(band_height) without i32 overflow.
+    canvas.fillRect(std.math.maxInt(i32) - 5, std.math.maxInt(i32) - 5, 100, 100, 0);
+    canvas.fillRect(-100_000_000, -100_000_000, 200_000_000, 200_000_000, 42);
+    try std.testing.expectEqual(@as(u8, 42), canvas.getPixel(0, 0));
+    try std.testing.expectEqual(@as(u8, 42), canvas.getPixel(63, 15));
+
+    // Saturating band_y + band_height does not overflow u32.
+    var high_canvas = try pdf.BandCanvas.init(&pixels, 64, std.math.maxInt(u32) - 4, 16, std.math.maxInt(u32));
+    try std.testing.expect(!high_canvas.inBand(0, std.math.maxInt(i32)));
+    try std.testing.expect(!high_canvas.inBand(0, 0));
+    high_canvas.fillRect(0, std.math.maxInt(i32), 64, 16, 12);
+}
+
+test "strokePath and fillPath survive NaN transforms and huge line widths" {
+    var pixels: [32 * 32]u8 = @splat(255);
+    var canvas = try pdf.BandCanvas.init(&pixels, 32, 0, 32, 32);
+    var path = pdf.content.Path{};
+    path.moveTo(0, 0);
+    path.lineTo(10, 10);
+    path.curveTo(1, 2, 3, 4, 5, 6);
+    path.closePath();
+
+    const clip = pdf.Rect{ .x0 = 0, .y0 = 0, .x1 = 32, .y1 = 32 };
+    // Huge stroke width previously overflowed rad * 2 + 1 in i32.
+    pdf.raster.strokePath(&canvas, &path, pdf.Matrix.identity, clip, 0, 1.0e12);
+    try std.testing.expectEqual(@as(u8, 0), canvas.getPixel(5, 5));
+
+    // Non-finite CTM must not panic or recurse into NaN edges.
+    const nan_ctm = pdf.Matrix{ .a = std.math.nan(f32), .d = std.math.inf(f32) };
+    pdf.raster.fillPath(&canvas, &path, nan_ctm, clip, 0, false);
+    pdf.raster.strokePath(&canvas, &path, nan_ctm, clip, 0, 2.0);
+}
+
+test "DCT decoder rejects oversubscribed Huffman table without negative intCast panic" {
+    // SOI + DQT (1 table) + SOF0 (8x8 gray) + DHT with oversubscribed counts[1]=10 + SOS + entropy bytes.
+    const q_bytes: [64]u8 = @splat(16);
+    const jpg = [_]u8{
+        0xFF, 0xD8, // SOI
+        0xFF, 0xDB, 0x00, 0x43, 0x00, // DQT len=67, id=0
+    } ++ q_bytes ++ [_]u8{
+        0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x08, 0x00, 0x08, 0x01, 0x01, 0x11, 0x00, // SOF0 8x8 1 comp
+        0xFF, 0xC4, 0x00, 0x1D, 0x00, // DHT len=29 (2+1+16+10), DC table 0
+        10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // counts[1]=10 > 2^1 -> oversubscribed!
+        0,  1, 2, 3, 4, 5, 6, 7, 8, 9,
+        0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, // SOS
+        0x00, 0x00, 0xFF, 0xD9,
+    };
+    var out: [128]u8 = undefined;
+    try std.testing.expectError(pdf.PdfError.CorruptStream, pdf.dct.decodeBaseline(&jpg, &out));
+}
+
+test "security.hashR6 safely clamps >127B password and >48B user_key" {
+    const long_pw: [200]u8 = @splat('A');
+    const long_uk: [64]u8 = @splat('B');
+    const salt = [8]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
+    const h_clamped = pdf.security.hashR6(&long_pw, &salt, &long_uk);
+    const h_exact = pdf.security.hashR6(long_pw[0..127], &salt, long_uk[0..48]);
+    try std.testing.expectEqualSlices(u8, &h_exact, &h_clamped);
+}

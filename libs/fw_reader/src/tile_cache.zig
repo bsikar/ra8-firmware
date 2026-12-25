@@ -99,9 +99,9 @@ pub const CacheStats = struct {
 
     /// Cache hit rate in basis points (`0..10000`, where `9500 == 95.00%`).
     pub fn hitRateBps(self: CacheStats) u16 {
-        const total = self.hits + self.misses;
+        const total: u128 = @as(u128, self.hits) + @as(u128, self.misses);
         if (total == 0) return 0;
-        const scaled: u128 = (@as(u128, self.hits) * 10_000) / @as(u128, total);
+        const scaled: u128 = (@as(u128, self.hits) * 10_000) / total;
         return @intCast(scaled);
     }
 };

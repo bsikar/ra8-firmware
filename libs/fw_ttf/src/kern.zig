@@ -381,7 +381,8 @@ fn evalPairPos(sub: []const u8, g1: u16, g2: u16) ?i16 {
         const cell_index = std.math.mul(usize, c1, c2_count) catch return null;
         const flat_index = std.math.add(usize, cell_index, c2) catch return null;
         const cell_off = std.math.add(usize, 16, std.math.mul(usize, flat_index, cell_size) catch return null) catch return null;
-        if (cell_off + cell_size > sub.len) return null;
+        const cell_end = std.math.add(usize, cell_off, cell_size) catch return null;
+        if (cell_end > sub.len) return null;
 
         return readXAdvance(rd, cell_off, vf1);
     }
@@ -558,6 +559,7 @@ fn evalPairPosFull(sub: []const u8, g1: u16, g2: u16) ?PairPosition {
     const cov_off: usize = rd.u16At(2) catch return null;
     const vf1 = rd.u16At(4) catch return null;
     const vf2 = rd.u16At(6) catch return null;
+    if (((vf1 | vf2) & 0xFF00) != 0) return null;
     if (cov_off >= sub.len) return null;
 
     const cov_idx = lookupCoverage(sub[cov_off..], g1) orelse return null;
@@ -619,7 +621,8 @@ fn evalPairPosFull(sub: []const u8, g1: u16, g2: u16) ?PairPosition {
         const cell_index = std.math.mul(usize, c1, c2_count) catch return null;
         const flat_index = std.math.add(usize, cell_index, c2) catch return null;
         const cell_off = std.math.add(usize, 16, std.math.mul(usize, flat_index, cell_size) catch return null) catch return null;
-        if (cell_off + cell_size > sub.len) return null;
+        const cell_end = std.math.add(usize, cell_off, cell_size) catch return null;
+        if (cell_end > sub.len) return null;
 
         const v1 = readValueRecord(rd, cell_off, vf1);
         const v2 = readValueRecord(rd, cell_off + v1_size, vf2);
