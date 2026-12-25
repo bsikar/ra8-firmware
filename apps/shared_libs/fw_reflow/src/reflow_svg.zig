@@ -152,12 +152,12 @@ pub fn priv_ra8_svgp_starts_ci(s: [*]const u8, len: usize, at: usize, lit: [*]co
 /// An empty literal is a defined sentinel: `len`.
 pub fn priv_ra8_svgp_find_ci(s: [*]const u8, len: usize, from: usize, lit: [*]const u8) callconv(.c) usize {
     const n = internal_lit_len(lit);
-    if (n == 0) {
+    if (n == 0 or n > len or from > len - n) {
         return len;
     }
     var i: usize = from;
     // Bounded: i advances by 1 each step, capped by len - n + 1.
-    while ((i + n) <= len) : (i += 1) {
+    while (i <= len - n) : (i += 1) {
         if (priv_ra8_svgp_starts_ci(s, len, i, lit)) {
             return i;
         }
@@ -235,6 +235,9 @@ pub fn priv_ra8_svgp_attr(s: [*]const u8, len: usize, name: [*]const u8, voff: *
         var j: usize = i + internal_lit_len(name);
         while ((j < len) and (s[j] != '=')) {
             j += 1;
+        }
+        if (j >= len) {
+            return false;
         }
         j += 1; // past '='
         while ((j < len) and priv_ra8_svgp_ws(s[j])) {
@@ -364,7 +367,8 @@ pub fn priv_ra8_svgp_attr_paint(s: [*]const u8, len: usize, name: [*]const u8, d
 /// document gradient set. The `url(#` prefix matches case-insensitively;
 /// the id comparison itself is case-sensitive byte equality, as in C.
 pub fn priv_match_grad(grads: ?*const SvgGrads, val: [*]const u8, vlen: usize) callconv(.c) i32 {
-    if ((grads == null) or !priv_ra8_svgp_starts_ci(val, vlen, 0, "url(#")) {
+    const gset = grads orelse return -1;
+    if (!priv_ra8_svgp_starts_ci(val, vlen, 0, "url(#")) {
         return -1;
     }
     const idoff: usize = 5; // strlen("url(#")
@@ -373,16 +377,12 @@ pub fn priv_match_grad(grads: ?*const SvgGrads, val: [*]const u8, vlen: usize) c
         idend += 1;
     }
     const idlen = idend - idoff;
-    // Bounded: <= grads.n (<= k_svg_grad_max) gradients.
+    const limit: i32 = @min(gset.n, @as(i32, @intCast(gset.g.len)));
     var i: i32 = 0;
-    while (i < grads.?.n) : (i += 1) {
-        const gid: [*:0]const u8 = @ptrCast(&grads.?.g[@intCast(i)].id);
-        var equal = internal_lit_len(gid) == idlen;
-        var k: usize = 0;
-        while ((k < idlen) and equal) : (k += 1) {
-            equal = gid[k] == val[idoff + k];
-        }
-        if (equal) {
+    while (i < limit) : (i += 1) {
+        const id_arr = &gset.g[@intCast(i)].id;
+        const gid_len = std.mem.indexOfScalar(u8, id_arr, 0) orelse id_arr.len;
+        if (gid_len == idlen and std.mem.eql(u8, id_arr[0..gid_len], val[idoff .. idoff + idlen])) {
             return i;
         }
     }
@@ -406,4 +406,14 @@ pub fn priv_ra8_svgp_resolve_fill(s: [*]const u8, len: usize, t: ?*const SvgXfor
         return k_svg_no_paint;
     }
     return priv_ra8_svgp_paint(s + off, vl);
+}
+
+test "reflow_svg guards out-of-range grad count, non-NUL grad ids and find_ci bounds" {
+    const testing = std.testing;
+    var gset = std.mem.zeroes(SvgGrads);
+    gset.n = 99;
+    @memset(&gset.g[0].id, 'a');
+    try testing.expectEqual(@as(i32, -1), priv_match_grad(&gset, "url(#nope)", 10));
+    try testing.expectEqual(@as(i32, -1), priv_match_grad(null, "url(#g0)", 8));
+    try testing.expectEqual(@as(usize, 4), priv_ra8_svgp_find_ci("abcd", 4, 10, "ab"));
 }

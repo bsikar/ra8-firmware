@@ -159,7 +159,7 @@ pub fn extractPreviewCard(
         .target_id = target_id,
         .note_kind = elem.kind,
         .text = text,
-        .line_count = @intCast(lines),
+        .line_count = @intCast(@min(lines, std.math.maxInt(u16))),
         .truncated = cleaned.truncated,
     };
 }
@@ -177,8 +177,9 @@ pub fn computePopupRect(
     cfg: PreviewConfig,
 ) PopupRect {
     const max_w = @min(cfg.max_width_px, @max(viewport_w - cfg.viewport_margin_px * 2, cfg.min_width_px));
-    const est_text_w: i32 = @as(i32, @intCast(countCodepoints(preview.text))) * cfg.char_width_px + cfg.pad_x * 2;
-    const card_w = std.math.clamp(est_text_w, @min(cfg.min_width_px, max_w), max_w);
+    const est64: i64 = @as(i64, @intCast(countCodepoints(preview.text))) * @as(i64, @max(cfg.char_width_px, 1)) + @as(i64, cfg.pad_x) * 2;
+    const min_w: i64 = @min(cfg.min_width_px, max_w);
+    const card_w: i32 = @intCast(std.math.clamp(est64, min_w, @as(i64, max_w)));
     const inner_w = @max(card_w - cfg.pad_x * 2, cfg.char_width_px);
     const lines: i32 = @intCast(countPreviewLines(preview.text, inner_w, cfg.char_width_px));
     const card_h = lines * cfg.line_height_px + cfg.pad_y * 2;
@@ -313,7 +314,7 @@ fn cleanHtmlIntoBuffer(inner: []const u8, max_chars: usize, out_buf: []u8) struc
             i = ent.next;
         } else {
             const seq = std.unicode.utf8ByteSequenceLength(inner[i]) catch 1;
-            if (i + seq <= inner.len) {
+            if (seq <= inner.len - i) {
                 cp = std.unicode.utf8Decode(inner[i .. i + seq]) catch inner[i];
                 i += seq;
             } else {
@@ -341,7 +342,7 @@ fn cleanHtmlIntoBuffer(inner: []const u8, max_chars: usize, out_buf: []u8) struc
 
         var enc: [4]u8 = undefined;
         const enc_len = std.unicode.utf8Encode(cp, &enc) catch continue;
-        if (chars_written >= max_chars or dst + enc_len > out_buf.len) {
+        if (chars_written >= max_chars or enc_len > out_buf.len - dst) {
             truncated = true;
             break;
         }
@@ -354,7 +355,7 @@ fn cleanHtmlIntoBuffer(inner: []const u8, max_chars: usize, out_buf: []u8) struc
     // Trim trailing space.
     while (dst > 0 and out_buf[dst - 1] == ' ') : (dst -= 1) {}
 
-    // If truncated, backtrack to a clean word boundary and append UTF-8 ellipsis `"…"`.
+    // If truncated, backtrack to a clean word boundary and append UTF-8 ellipsis.
     if (truncated) {
         const ellipsis = "\xE2\x80\xA6"; // U+2026
         var cut = dst;
@@ -364,11 +365,11 @@ fn cleanHtmlIntoBuffer(inner: []const u8, max_chars: usize, out_buf: []u8) struc
             dst = cut;
         }
         // Make room for 3-byte ellipsis if buffer is full.
-        while (dst + ellipsis.len > out_buf.len and dst > 0) {
+        while (ellipsis.len > out_buf.len - dst and dst > 0) {
             dst -= 1;
             while (dst > 0 and (out_buf[dst] & 0xC0) == 0x80) : (dst -= 1) {}
         }
-        if (dst + ellipsis.len <= out_buf.len) {
+        if (ellipsis.len <= out_buf.len - dst) {
             @memcpy(out_buf[dst .. dst + ellipsis.len], ellipsis);
             dst += ellipsis.len;
         }
@@ -488,9 +489,9 @@ fn isTagNamed(body: []const u8, name: []const u8) bool {
 }
 
 fn findAttrValue(tag: []const u8, attr_name: []const u8) ?[]const u8 {
-    if (tag.len < attr_name.len + 2) return null;
+    if (attr_name.len > std.math.maxInt(usize) - 2 or tag.len < attr_name.len + 2) return null;
     var i: usize = 0;
-    while (i + attr_name.len < tag.len) : (i += 1) {
+    while (i < tag.len - attr_name.len) : (i += 1) {
         var matched = true;
         for (0..attr_name.len) |k| {
             if (toLower(tag[i + k]) != attr_name[k]) {
@@ -575,8 +576,22 @@ fn containsIgnoreCase(haystack: []const u8, needle: []const u8) bool {
     if (needle.len == 0) return true;
     if (haystack.len < needle.len) return false;
     var i: usize = 0;
-    while (i + needle.len <= haystack.len) : (i += 1) {
+    while (i <= haystack.len - needle.len) : (i += 1) {
         if (eqlIgnoreCase(haystack[i .. i + needle.len], needle)) return true;
     }
     return false;
+}
+
+test "reflow_footnote guards tiny output buffer, truncated utf8 and popup width overflow" {
+    const testing = std.testing;
+    const xhtml = "<aside id=\"fn1\" epub:type=\"footnote\">hello world\xE2\x80</aside>";
+    var tiny: [2]u8 = undefined;
+    // Truncated output in a 2-byte buffer cannot fit 3-byte ellipsis -> returns null cleanly.
+    try testing.expect(extractPreviewCard(xhtml, "fn1", .{ .max_chars = 10 }, &tiny) == null);
+
+    var buf: [64]u8 = undefined;
+    const card = extractPreviewCard(xhtml, "fn1", .{}, &buf) orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(NoteKind.footnote, card.note_kind);
+    const rect = computePopupRect(card, 10, 10, 20, 20, 480, 640, .{ .char_width_px = 100_000_000 });
+    try testing.expect(rect.w <= 340);
 }

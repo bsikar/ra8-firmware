@@ -59,7 +59,7 @@ fn isNameChar(c: u8) bool {
 fn internName(sheet: *CssSheet, name: []const u8) ?u16 {
     if (name.len == 0 or name.len > k_ra8_css_name_max) return null;
     const used: usize = sheet.names_used;
-    if (used + name.len > sheet.names.len) return null;
+    if (used > sheet.names.len or name.len > sheet.names.len - used) return null;
     @memcpy(sheet.names[used..][0..name.len], name);
     sheet.names_used = @intCast(used + name.len);
     return @intCast(used);
@@ -202,7 +202,7 @@ fn pushRule(sheet: *CssSheet, rule: *const CssRule) void {
     sheet.rules[sheet.rule_count] = rule.*;
     sheet.rules[sheet.rule_count].order = sheet.next_order;
     sheet.rule_count += 1;
-    sheet.next_order += 1;
+    sheet.next_order +|= 1;
 }
 
 /// Parse a comma-grouped selector list sharing one declaration. Selectors
@@ -219,7 +219,7 @@ fn parseSelectorList(sheet: *CssSheet, sel: []const u8, decl: CssStyle) void {
         if (parseComplexSelector(sheet, one[0..one_len], &rule)) {
             pushRule(sheet, &rule);
         }
-        i = comma + 1;
+        i = if (comma < sel.len) comma + 1 else sel.len;
     }
 }
 
@@ -237,8 +237,9 @@ fn stripQuotes(s: []const u8) []const u8 {
 /// between the parentheses, trimmed and de-quoted. Null when no `url(` is
 /// present or the extracted path is empty after trimming.
 fn extractUrl(val: []const u8) ?[]const u8 {
+    if (val.len < k_priv_url_len) return null;
     var i: usize = 0;
-    while (i + k_priv_url_len <= val.len) : (i += 1) {
+    while (i <= val.len - k_priv_url_len) : (i += 1) {
         if (!css.priv_reflow_css_ci_eq(val.ptr + i, k_priv_url_len, "url(")) {
             continue;
         }
@@ -316,7 +317,7 @@ fn forEachDecl(ctx: anytype, comptime cb: anytype, s: []const u8) void {
                 cb(ctx, prop[0..plen], val[0..vlen]);
             }
         }
-        i = semi + 1;
+        i = if (semi < s.len) semi + 1 else s.len;
     }
 }
 
@@ -511,4 +512,13 @@ test "non-font-face at-rules are skipped" {
     rules.priv_reflow_css_parse_one_block(&sheet, "@media screen", 13, "color: red;", 11);
     try testing.expectEqual(@as(u16, 0), sheet.rule_count);
     try testing.expectEqual(@as(u16, 0), sheet.face_count);
+}
+
+test "reflow_css_rules guards short url values and out-of-range names_used" {
+    try testing.expect(extractUrl("") == null);
+    try testing.expect(extractUrl("url") == null);
+    try testing.expect(extractUrl("url()") == null);
+    var sheet = freshSheet();
+    sheet.names_used = @intCast(sheet.names.len + 1);
+    try testing.expect(internName(&sheet, "a") == null);
 }

@@ -85,16 +85,14 @@ pub fn parseRubyHtml(html: []const u8, out_runs: []RubyRun) usize {
     var i: usize = 0;
 
     while (i < html.len and count < out_runs.len) {
-        const open_ruby = findTagOpen(html, i, "ruby");
-        if (open_ruby == null) {
+        const r_tag = findTagOpen(html, i, "ruby") orelse {
             const tail = stripOuterTags(html[i..]);
             if (tail.len > 0) {
                 out_runs[count] = .{ .base = tail, .rt = &.{}, .is_ruby = false };
                 count += 1;
             }
             break;
-        }
-        const r_tag = open_ruby.?;
+        };
         if (r_tag.start > i) {
             const pre = stripOuterTags(html[i..r_tag.start]);
             if (pre.len > 0 and count < out_runs.len) {
@@ -229,6 +227,7 @@ pub fn layoutRubyVertical(
 
     const rt_px = cfg.rtFontPx();
     const col_adv = cfg.verticalColumnAdvance();
+    if (col_adv <= 0) return res;
     const col_top = cfg.margin_top;
     const col_bottom = cfg.page_h - cfg.margin_bottom;
     const avail_w = cfg.page_w - cfg.margin_left - cfg.margin_right;
@@ -360,7 +359,7 @@ fn advanceRubyCol(cols_per_page: usize, page_idx: *u16, col_idx: *usize, y: *i32
     col_idx.* += 1;
     if (col_idx.* >= cols_per_page) {
         col_idx.* = 0;
-        page_idx.* += 1;
+        page_idx.* +|= 1;
     }
     y.* = col_top;
 }
@@ -655,8 +654,9 @@ fn trimWs(s: []const u8) []const u8 {
 }
 
 fn decodeUtf8At(s: []const u8, pos: usize) struct { cp: u21, len: usize } {
+    if (pos >= s.len) return .{ .cp = 0, .len = 0 };
     const seq = std.unicode.utf8ByteSequenceLength(s[pos]) catch return .{ .cp = s[pos], .len = 1 };
-    if (pos + seq > s.len) return .{ .cp = s[pos], .len = 1 };
+    if (seq > s.len - pos) return .{ .cp = s[pos], .len = 1 };
     const cp = std.unicode.utf8Decode(s[pos .. pos + seq]) catch return .{ .cp = s[pos], .len = 1 };
     return .{ .cp = cp, .len = seq };
 }
@@ -709,4 +709,28 @@ fn lastCodepoint(s: []const u8) u21 {
         last = d.cp;
     }
     return last;
+}
+
+test "reflow_ruby guards truncated utf8, unclosed tags and non-positive column advance" {
+    const testing = std.testing;
+    const trunc = [_]u8{ 0xE6, 0x97 };
+    const d = decodeUtf8At(&trunc, 0);
+    try testing.expectEqual(@as(usize, 1), d.len);
+    try testing.expectEqual(@as(u21, 0xE6), d.cp);
+
+    var runs: [8]RubyRun = undefined;
+    const n = parseRubyHtml("plain<ruby>unclosed", &runs);
+    try testing.expectEqual(@as(usize, 2), n);
+    try testing.expectEqualStrings("plain", runs[0].base);
+    try testing.expectEqualStrings("unclosed", runs[1].base);
+    try testing.expect(!runs[1].is_ruby);
+
+    var glyphs: [16]RubyGlyph = undefined;
+    const res = layoutRubyVertical(runs[0..n], .{
+        .writing_mode = .vertical_rl,
+        .base_font_px = 12,
+        .ruby_gap_px = -10,
+        .line_gap_px = -10,
+    }, &glyphs);
+    try testing.expectEqual(@as(usize, 0), res.glyph_count);
 }
