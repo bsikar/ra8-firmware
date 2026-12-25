@@ -78,12 +78,16 @@ fn decodeScan(d: *Ctx, out: []u8) Error!void {
 
     // SOF0 acceptance guarantees both are at least 1, so the MCU geometry
     // below cannot divide by zero.
+    if (d.width == 0 or d.height == 0) return Error.Protocol;
     if (d.hmax == 0 or d.vmax == 0) return Error.Protocol;
+    if (d.cursor > d.src.len) return Error.Protocol;
+    const src_len_u32 = std.math.cast(u32, d.src.len) orelse return Error.InvalidSize;
+    const cursor_u32 = std.math.cast(u32, d.cursor) orelse return Error.InvalidSize;
 
     var br = bitreader.BitReader{
         .buf = d.src.ptr,
-        .len = @intCast(d.src.len),
-        .pos = @intCast(d.cursor),
+        .len = src_len_u32,
+        .pos = cursor_u32,
         .acc = 0,
         .nbits = 0,
         .had_eoi = 0,
@@ -115,17 +119,21 @@ fn run(d: *Ctx, out: []u8) Error!Dimensions {
     var got_sof = false;
 
     while (d.cursor < d.src.len) {
+        const prev_cursor = d.cursor;
         var action = dispatch.Action.cont;
         try dispatch.step(d, &got_sof, &action);
 
         switch (action) {
             .scan => {
+                if (!got_sof) return Error.Protocol;
                 const found = Dimensions{ .width = d.width, .height = d.height };
                 try decodeScan(d, out);
                 return found;
             },
             .eoi => break,
-            .cont => {},
+            .cont => {
+                if (d.cursor <= prev_cursor) return Error.Protocol;
+            },
         }
     }
     return Error.Protocol;

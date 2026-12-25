@@ -148,7 +148,7 @@ pub fn parseFrameHeader(data: []const u8, stream_info: ?flac_meta.StreamInfo) Lo
             break :blk v;
         },
         8...15 => @as(u32, 256) << @as(u5, @intCast(bs_code - 8)),
-        else => unreachable,
+        0 => return error.InvalidBlockSize,
     };
 
     const sample_rate: u32 = switch (sr_code) {
@@ -180,7 +180,7 @@ pub fn parseFrameHeader(data: []const u8, stream_info: ?flac_meta.StreamInfo) Lo
             pos += 2;
             break :blk v;
         },
-        else => unreachable,
+        15 => return error.InvalidSampleRate,
     };
     if (sample_rate == 0) return error.InvalidSampleRate;
 
@@ -192,7 +192,7 @@ pub fn parseFrameHeader(data: []const u8, stream_info: ?flac_meta.StreamInfo) Lo
         5 => 20,
         6 => 24,
         7 => 32,
-        else => unreachable,
+        3 => return error.InvalidBitDepth,
     };
 
     if (pos >= data.len) return error.UnexpectedEof;
@@ -329,8 +329,8 @@ pub fn FlacDecoder(comptime max_channels_cfg: usize, comptime max_block_size_cfg
             }
             self.md5.updatePlanar(chan_ptrs[0..hdr.channels], block_size, hdr.bits_per_sample);
 
-            self.frames_decoded += 1;
-            self.samples_decoded += block_size;
+            self.frames_decoded +|= 1;
+            self.samples_decoded +|= block_size;
 
             return .{
                 .header = hdr,
@@ -374,7 +374,11 @@ pub fn FlacDecoder(comptime max_channels_cfg: usize, comptime max_block_size_cfg
             var total_per_ch: usize = 0;
             while (pos < stream.len) {
                 const frame = try self.decodeFrameInterleaved(stream[pos..], out_pcm[out_pos..]);
+                if (frame.bytes_consumed == 0 or frame.bytes_consumed > stream.len - pos) {
+                    return error.InvalidHeader;
+                }
                 const written = @as(usize, frame.header.block_size) * @as(usize, frame.header.channels);
+                if (written > out_pcm.len - out_pos) return error.BufferTooSmall;
                 out_pos += written;
                 total_per_ch += frame.header.block_size;
                 pos += frame.bytes_consumed;
@@ -454,7 +458,7 @@ pub fn FlacDecoder(comptime max_channels_cfg: usize, comptime max_block_size_cfg
             if (wasted_bits > 0) {
                 const sh: u5 = @intCast(@min(wasted_bits, 31));
                 for (out) |*s| {
-                    s.* = s.* << sh;
+                    s.* = @bitCast(@as(u32, @bitCast(s.*)) << sh);
                 }
             }
         }
@@ -462,6 +466,7 @@ pub fn FlacDecoder(comptime max_channels_cfg: usize, comptime max_block_size_cfg
 }
 
 fn decodeResidual(br: *BitReader, out: []i32, predictor_order: usize) LosslessError!void {
+    if (out.len == 0) return error.InvalidResidual;
     const coding_method = try br.readBits(2);
     if (coding_method > 1) return error.InvalidResidual;
     const param_bits: u6 = if (coding_method == 0) 4 else 5;
@@ -524,7 +529,7 @@ fn restoreFixed(samples: []i32, order: usize) void {
             const pred: i64 = 4 * @as(i64, samples[i - 1]) - 6 * @as(i64, samples[i - 2]) + 4 * @as(i64, samples[i - 3]) - @as(i64, samples[i - 4]);
             samples[i] = samples[i] +% @as(i32, @truncate(pred));
         },
-        else => unreachable,
+        else => return,
     }
 }
 
@@ -574,4 +579,14 @@ test "FlacDecoder decodes minimal valid CONSTANT mono 16-bit frame with CRC-8/16
     var bad = frame;
     bad[10] ^= 0x01;
     try testing.expectError(error.CrcMismatch, dec.decodeFrame(bad[0..11]));
+}
+
+test "parseFrameHeader rejects reserved block size, sample rate, and bit depth codes" {
+    var hdr: [6]u8 = .{ 0xFF, 0xF8, 0x09, 0x08, 0x00, 0x00 };
+    try testing.expectError(error.InvalidBlockSize, parseFrameHeader(&hdr, null));
+    hdr[2] = 0x1F;
+    try testing.expectError(error.InvalidSampleRate, parseFrameHeader(&hdr, null));
+    hdr[2] = 0x19;
+    hdr[3] = 0x06; // bps_code = 3 (reserved)
+    try testing.expectError(error.InvalidBitDepth, parseFrameHeader(&hdr, null));
 }

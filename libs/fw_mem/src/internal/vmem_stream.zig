@@ -102,7 +102,8 @@ pub fn readChecked(comptime Cache: type, stream: *const Stream, offset: u64, buf
     if (buf.len == 0) return .{ .err = .invalid_size };
     if (offset >= stream.size) return .{}; // Clean end of file.
 
-    const want = wanted(stream, offset, @intCast(buf.len));
+    const req_len: u32 = @intCast(@min(buf.len, @as(usize, std.math.maxInt(u32))));
+    const want = wanted(stream, offset, req_len);
     var done: u32 = 0;
     var cur = offset;
 
@@ -114,6 +115,10 @@ pub fn readChecked(comptime Cache: type, stream: *const Stream, offset: u64, buf
             .failed => |err| return .{ .copied = done, .err = err },
             .page => |page| page,
         };
+        if (at.in_frame > frame.len or at.chunk > frame.len - at.in_frame) {
+            _ = Cache.put(stream.vm, frame);
+            return .{ .copied = done, .err = .invalid_size };
+        }
         @memcpy(buf[done..][0..at.chunk], frame[at.in_frame..][0..at.chunk]);
 
         const released = Cache.put(stream.vm, frame);
@@ -219,7 +224,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(u32, frame_bytes), stream.frame_bytes);
         try std.testing.expectEqual(object_bytes, stream.size);
         try std.testing.expectEqual(object_id, stream.object_id);
-        try std.testing.expectEqual(&vm, stream.vm.?);
+        try std.testing.expectEqual(@as(?*Vmem, &vm), stream.vm);
     }
 
     test "init rejects a zero size and a zero frame" {
@@ -413,5 +418,26 @@ const unit_tests = struct {
         try std.testing.expectEqual(Err.ok, got.err);
         try std.testing.expectEqual(@as(u32, 20), got.copied);
         try std.testing.expectEqualSlices(u8, backing[0..20], buf[0..20]);
+    }
+
+    test "a short frame returned by the cache is rejected and still released" {
+        const ShortCache = struct {
+            var releases: u32 = 0;
+            var short_page: [4]u8 = .{ 1, 2, 3, 4 };
+            pub fn get(_: ?*Vmem, _: u32, _: u64, _: u32) vmem_stream.Frame {
+                return .{ .page = &short_page };
+            }
+            pub fn put(_: ?*Vmem, _: []const u8) Err {
+                releases += 1;
+                return .ok;
+            }
+        };
+        ShortCache.releases = 0;
+        const stream = bound();
+        var buf: [16]u8 = undefined;
+        const got = vmem_stream.readChecked(ShortCache, &stream, 0, &buf);
+        try std.testing.expectEqual(Err.invalid_size, got.err);
+        try std.testing.expectEqual(@as(u32, 0), got.copied);
+        try std.testing.expectEqual(@as(u32, 1), ShortCache.releases);
     }
 };

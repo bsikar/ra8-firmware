@@ -38,8 +38,9 @@ pub fn pullCallback(
     const req_len: usize = if (@as(u64, cap) > remain) @intCast(remain) else cap;
     var rc = read_fn(pull.source.ctx, pull.offset, bytes, req_len, got_ptr);
     if (rc == c_abi.k_ra8_ok and got_ptr.* <= req_len) {
-        pull.offset += got_ptr.*;
+        pull.offset = std.math.add(u64, pull.offset, @as(u64, got_ptr.*)) catch return c_abi.k_ra8_err_protocol_error;
     } else if (rc == c_abi.k_ra8_ok) {
+        got_ptr.* = 0;
         rc = c_abi.k_ra8_err_protocol_error;
     }
     return rc;
@@ -73,7 +74,8 @@ pub fn readExactLoop(
     while (done < out.len) {
         var got: usize = 0;
         const ask = out.len - done;
-        const rc = read_fn(source.ctx, offset + done, out[done..].ptr, ask, &got);
+        const pos = std.math.add(u64, offset, @as(u64, done)) catch return short_or_range_err;
+        const rc = read_fn(source.ctx, pos, out[done..].ptr, ask, &got);
         if (rc != c_abi.k_ra8_ok) return rc;
         if (got == 0 or got > ask) return short_or_range_err;
         done += got;

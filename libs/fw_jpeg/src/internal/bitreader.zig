@@ -36,6 +36,10 @@ pub const BitReader = extern struct {
     /// the cursor is rewound onto the `0xFF` and the stream is flagged ended,
     /// leaving the marker for the parser to read.
     pub fn fill(self: *BitReader) void {
+        if (self.nbits > 32) {
+            self.had_eoi = 1;
+            return;
+        }
         while (self.nbits <= reservoir_low and self.had_eoi == 0) {
             if (self.pos >= self.len) {
                 self.had_eoi = 1;
@@ -67,11 +71,11 @@ pub const BitReader = extern struct {
     /// stream cannot supply them; the C signature reports that as -1.
     pub fn getBits(self: *BitReader, n: u8) ?u32 {
         if (n == 0) return 0;
-        if (n > 31) return null;
+        if (n > 31 or self.nbits > 32) return null;
 
         if (self.nbits < n) {
             self.fill();
-            if (self.nbits < n) return null;
+            if (self.nbits < n or self.nbits > 32) return null;
         }
 
         const shift: u5 = @intCast(self.nbits - n);
@@ -82,7 +86,7 @@ pub const BitReader = extern struct {
         self.acc &= if (self.nbits == 0)
             0
         else
-            (@as(u32, 1) << @intCast(self.nbits)) - 1;
+            (@as(u32, 1) << @as(u5, @intCast(self.nbits))) - 1;
 
         return value;
     }

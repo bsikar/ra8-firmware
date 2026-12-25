@@ -3,6 +3,7 @@
 //!
 //! Callback-driven JOF atlas structural inspection and bounded reporting.
 
+const std = @import("std");
 const c_abi = @import("c_abi");
 const fmt_report = @import("fmt_report");
 const source_io = @import("source_io");
@@ -70,9 +71,10 @@ fn emitHexDump(
     while (done < len and rc == c_abi.k_ra8_ok) {
         const remain = len - done;
         const count: usize = if (remain > hex_row_bytes) hex_row_bytes else remain;
-        rc = source_io.readExactSingle(source, offset + done, row[0..count]);
+        const pos = std.math.add(u64, offset, @as(u64, done)) catch return c_abi.k_ra8_err_invalid_size;
+        rc = source_io.readExactSingle(source, pos, row[0..count]);
         if (rc == c_abi.k_ra8_ok) {
-            rc = emitHexDumpRow(report, offset + done, row[0..count]);
+            rc = emitHexDumpRow(report, pos, row[0..count]);
         }
         done += count;
     }
@@ -149,10 +151,12 @@ fn emitTable(
     var rc = fmt_report.put(report, "  tile      offset    length   payload   tw    th   hash\n");
     const cap: u32 = @min(max_rows, record_cap);
     const shown: u32 = @min(count, cap);
-    if (shown > 0 and records_ptr == null) return c_abi.k_ra8_err_null_ptr;
-    var i: u32 = 0;
-    while (i < shown and rc == c_abi.k_ra8_ok) : (i += 1) {
-        rc = emitTableRow(report, i, &records_ptr.?[i]);
+    if (shown > 0) {
+        const records = records_ptr orelse return c_abi.k_ra8_err_null_ptr;
+        var i: u32 = 0;
+        while (i < shown and rc == c_abi.k_ra8_ok) : (i += 1) {
+            rc = emitTableRow(report, i, &records[i]);
+        }
     }
     if (shown < count and rc == c_abi.k_ra8_ok) rc = fmt_report.put(report, "  ... ");
     if (shown < count and rc == c_abi.k_ra8_ok) rc = fmt_report.putU64Padded(report, count - shown, 0);
