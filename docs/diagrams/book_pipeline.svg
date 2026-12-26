@@ -24,7 +24,7 @@
 
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
     <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Book pipeline -- EPUB and comics into a paged container</text>
-    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means A declares B in build.zig.zon; the number is how many .zig files in A @import B (apps/shared_libs/ + libs/)</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means A declares B in build.zig.zon; numbers show .zig @imports (libs/codecs/ + sibling ra8-ereader/packages/)</text>
     <rect x="20" y="70" width="1000" height="432" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
     <line x1="160" y1="136" x2="160" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
     <text x="148" y="167" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
@@ -139,6 +139,6 @@
     <text x="34" y="590" fill="#57606a" font-size="9">in:   ra8_io -&gt; fw_compress (2), fw_reflow -&gt; fw_imgdec (2), fw_jpeg -&gt; fw_imgdec (1), fw_fmt -&gt; fw_book/fw_jof/fw_webp/fw_imgdec (1)</text>
     <text x="24" y="628" fill="#57606a" font-size="9">All 15 packages are first-party pure Zig: legacy C codecs (miniz, xz, WebP wrappers) are retired into fw_deflate, fw_xz, and fw_webp.</text>
     <text x="24" y="644" fill="#57606a" font-size="9">fw_imgdec (21 inbound @imports across 6 callers) and fw_book / fw_jof form the convergence waist; top readers stay decoupled from raw codecs.</text>
-    <text x="24" y="660" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across apps/shared_libs/ and libs/ (build.zig workspace graph).</text>
+    <text x="24" y="660" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/codecs/ and sibling ra8-ereader/packages/.</text>
   </g>
 </svg>

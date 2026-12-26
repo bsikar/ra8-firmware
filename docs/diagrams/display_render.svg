@@ -91,6 +91,6 @@
     <text x="34" y="462" fill="#57606a" font-size="9">in:   fw_zoom -&gt; fw_gfx (4), fw_translate -&gt; fw_gfx (2); fw_rabook_import -&gt; fw_reflow (zon), fw_translate -&gt; fw_widget (zon)</text>
     <text x="24" y="500" fill="#57606a" font-size="9">The honest finding holds in pure Zig: zero @import edges cross between the DISPLAY half (grey) and the RENDER half.</text>
     <text x="24" y="516" fill="#57606a" font-size="9">ra8_display_pal reaches ra8_hal, ra8_board_ek_ra8d2, and fw_core only; fw_fonts is pure generated data with zero deps.</text>
-    <text x="24" y="532" fill="#57606a" font-size="9">Both halves meet only in an application (e.g. examples/ek_ra8d2/hw_validated/hil/ereader_ui) owning the framebuffer. 6 direct edges across 12 packages.</text>
+    <text x="24" y="532" fill="#57606a" font-size="9">Both halves meet only in an application (e.g. examples/ek_ra8d2/photo_booth or sibling ra8-ereader) owning the framebuffer. 6 direct edges across 12 packages.</text>
   </g>
 </svg>

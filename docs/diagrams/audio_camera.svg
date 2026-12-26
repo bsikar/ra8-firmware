@@ -55,6 +55,6 @@
     <text x="34" y="492" fill="#57606a" font-size="9">in:   fw_rabook_compile -&gt; fw_jpeg (2), fw_jof -&gt; fw_jpeg (2); ra8_hal declares fw_camera + fw_audio in build.zig.zon</text>
     <text x="24" y="530" fill="#57606a" font-size="9">Two direct @import edges across five pure-Zig packages, and that is dependency inversion working rather than a gap.</text>
     <text x="24" y="546" fill="#57606a" font-size="9">fw_ov5640 never imports fw_camera and fw_audio imports nothing here: bus/stream transports arrive via libs/if vtables.</text>
-    <text x="24" y="562" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/ and apps/shared_libs/ (no C or vendor wrappers).</text>
+    <text x="24" y="562" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/ (8 domains; no C or vendor wrappers).</text>
   </g>
 </svg>

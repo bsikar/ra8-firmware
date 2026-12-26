@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 886" width="1060" role="img" aria-label="RA8 system map. The RA8D2 package holds a Cortex-M85 split into a Secure world (fw_secure_app, ra8_rot, fw_crypto, secure boot, MRAM programming) and a Non-Secure world containing loadable rtos_modules (.fwapp) above a pure-Zig fw_rtos resident base image that owns the media service, fw_tls, and ra8_hal, plus a Cortex-M33 with its own fw_rtos resident image and modules. fw_rtos SVC and IPC queues cross module boundaries, ra8_nsc veneers cross the world boundary, a lock-free ipc_ring mailbox in shared SRAM crosses the core boundary, and one SPI fw_c6link RPC reaches the ESP32-C6 coprocessor, which reaches the internet over HTTPS. Below, the apps source tier is shown in three categories: apps/shared_libs pure-Zig product cores consumed by apps/host and apps/board.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 886" width="1060" role="img" aria-label="RA8 system map. The RA8D2 package holds a Cortex-M85 split into a Secure world (fw_secure_app, ra8_rot, fw_crypto, secure boot, MRAM programming) and a Non-Secure world containing loadable rtos_modules (.fwapp) above a pure-Zig fw_rtos resident base image that owns the media service, fw_tls, and ra8_hal, plus a Cortex-M33 with its own fw_rtos resident image and modules. fw_rtos SVC and IPC queues cross module boundaries, ra8_nsc veneers cross the world boundary, a lock-free ipc_ring mailbox in shared SRAM crosses the core boundary, and one SPI fw_c6link RPC reaches the ESP32-C6 coprocessor, which reaches the internet over HTTPS. Below, the workspace layout is shown in three source tiers: libs/ (94 pure-Zig packages across 8 domains) consumed by tools/ (25) and examples/ (251).">
   <defs>
     <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
@@ -73,7 +73,7 @@
     <text x="423" y="294" text-anchor="middle" fill="#1a7f37" font-size="11" font-weight="bold">resident base image</text>
     <text x="423" y="312" text-anchor="middle" fill="#57606a" font-size="9">fw_rtos kernel + .fwapp loader + fw_tls / fw_crypto</text>
     <text x="423" y="328" text-anchor="middle" fill="#57606a" font-size="9">sole owner of fw_c6link, ra8_hal, VFS, display</text>
-    <text x="423" y="344" text-anchor="middle" fill="#57606a" font-size="9">(apps/board/stand_alone form)</text>
+    <text x="423" y="344" text-anchor="middle" fill="#57606a" font-size="9">(examples/ek_ra8d2/ standalone)</text>
 
     <!-- NS -> Secure veneer -->
     <line x1="230" y1="302" x2="204" y2="302" stroke="#8250df" stroke-width="1.2" marker-end="url(#aVnr)"/>
@@ -92,7 +92,7 @@
     <rect x="230" y="552" width="386" height="72" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.2"/>
     <text x="423" y="576" text-anchor="middle" fill="#1b1f24" font-size="11" font-weight="bold">M33 resident image</text>
     <text x="423" y="594" text-anchor="middle" fill="#57606a" font-size="9">own fw_rtos loader + ra8_hal; no radio, no c6link</text>
-    <text x="423" y="610" text-anchor="middle" fill="#57606a" font-size="9">(apps/board/stand_alone form, M33 build)</text>
+    <text x="423" y="610" text-anchor="middle" fill="#57606a" font-size="9">(examples/ek_ra8d2/ M33 build)</text>
 
     <!-- mailbox across the core boundary -->
     <line x1="423" y1="550" x2="423" y2="384" stroke="#0969da" stroke-width="1.4" marker-end="url(#aAcc)"/>
@@ -136,24 +136,24 @@
     <text x="684" y="588" fill="#57606a" font-size="9">3 into media service + fw_tls, 4 SPI fw_c6link,</text>
     <text x="684" y="604" fill="#57606a" font-size="9">5 HTTPS. Same service, same wire, every time.</text>
 
-    <!-- ================= apps/ source tier ================= -->
+    <!-- ================= workspace source tiers ================= -->
     <rect x="20" y="690" width="1020" height="140" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
-    <text x="34" y="714" fill="#1b1f24" font-size="12" font-weight="bold">apps/ -- three categories (source tiers, not runtime boxes)</text>
+    <text x="34" y="714" fill="#1b1f24" font-size="12" font-weight="bold">Workspace layout -- three source tiers (build layout, not runtime boxes)</text>
 
     <rect x="40" y="730" width="290" height="76" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="185" y="752" text-anchor="middle" fill="#1b1f24" font-size="11" font-weight="bold">apps/host/</text>
-    <text x="185" y="770" text-anchor="middle" fill="#57606a" font-size="9">host CLI tools -- cbz2jof, reg_gen,</text>
-    <text x="185" y="786" text-anchor="middle" fill="#57606a" font-size="9">image_pyramid, firmware_pipeline</text>
+    <text x="185" y="752" text-anchor="middle" fill="#1b1f24" font-size="11" font-weight="bold">tools/ (25)</text>
+    <text x="185" y="770" text-anchor="middle" fill="#57606a" font-size="9">host &amp; EIL tools -- eil_harness,</text>
+    <text x="185" y="786" text-anchor="middle" fill="#57606a" font-size="9">ra8_verify, reg_gen, firmware_pipeline</text>
 
     <rect x="385" y="730" width="290" height="76" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="530" y="752" text-anchor="middle" fill="#1a7f37" font-size="11" font-weight="bold">apps/shared_libs/</text>
-    <text x="530" y="770" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig product cores -- fw_book,</text>
-    <text x="530" y="786" text-anchor="middle" fill="#57606a" font-size="9">fw_epub, fw_jof, fw_comic, fw_reflow</text>
+    <text x="530" y="752" text-anchor="middle" fill="#1a7f37" font-size="11" font-weight="bold">libs/ (94, 8 domains)</text>
+    <text x="530" y="770" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig core, codecs, os, net,</text>
+    <text x="530" y="786" text-anchor="middle" fill="#57606a" font-size="9">drivers, hal, security, boards</text>
 
     <rect x="730" y="730" width="290" height="76" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="875" y="752" text-anchor="middle" fill="#1b1f24" font-size="11" font-weight="bold">apps/board/</text>
-    <text x="875" y="770" text-anchor="middle" fill="#57606a" font-size="9">stand_alone (photo_booth)</text>
-    <text x="875" y="786" text-anchor="middle" fill="#57606a" font-size="9">+ rtos_modules (.fwapp, W^X MPU)</text>
+    <text x="875" y="752" text-anchor="middle" fill="#1b1f24" font-size="11" font-weight="bold">examples/ (251)</text>
+    <text x="875" y="770" text-anchor="middle" fill="#57606a" font-size="9">ek_ra8d2, fpb_ra8e1, fpb_ra4t1,</text>
+    <text x="875" y="786" text-anchor="middle" fill="#57606a" font-size="9">ra8p1_foundation + rtos_modules</text>
 
     <line x1="383" y1="768" x2="332" y2="768" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
     <line x1="677" y1="768" x2="728" y2="768" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>

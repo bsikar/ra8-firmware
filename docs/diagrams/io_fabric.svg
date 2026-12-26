@@ -74,6 +74,6 @@
     <text x="34" y="472" fill="#57606a" font-size="9">in:   fw_rabook_import -&gt; fw_fs (4), fw_rabook_compile -&gt; fw_fs (3), ra8_tcpip -&gt; ra8_io (2), ra8_sdfont/fw_epub -&gt; fw_fs (2)</text>
     <text x="24" y="510" fill="#57606a" font-size="9">Pure-Zig refactoring removed the old upward layer leak: ra8_sdmmc_spi no longer touches fw_fs and reaches only ra8_hal + fw_core.</text>
     <text x="24" y="526" fill="#57606a" font-size="9">fw_ftl is now chip-agnostic (libs/if + fw_core only), while ra8_io and fw_fs form the two-node waist for VFS, POSIX, and wear-leveling.</text>
-    <text x="24" y="542" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/ and apps/shared_libs/.</text>
+    <text x="24" y="542" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/ (8 domains; sibling ra8-ereader imports fw_fs).</text>
   </g>
 </svg>
