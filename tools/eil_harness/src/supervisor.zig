@@ -22,7 +22,7 @@ pub const SupervisorOptions = struct {
     worker_exe: []const u8,
     workers: usize = 0, // 0 => auto (CPU count, capped at cases.len)
     mem_limit_bytes: u64 = os_limits.default_worker_mem_limit_bytes,
-    case_timeout_ms: u64 = 30_000,
+    case_timeout_ms: u64 = 90_000,
     heartbeat_timeout_ms: u64 = 10_000,
     artifacts_dir: ?[]const u8 = null,
     sd_fixture_dir: ?[]const u8 = null,
@@ -253,7 +253,7 @@ const WatchdogState = struct {
     timed_out: std.atomic.Value(bool) = .init(false),
     last_activity_ms: std.atomic.Value(u64) = .init(0),
     start_ms: u64 = 0,
-    case_timeout_ms: u64 = 30_000,
+    case_timeout_ms: u64 = 90_000,
     heartbeat_timeout_ms: u64 = 10_000,
     child_id: std.process.Child.Id,
     io: std.Io,

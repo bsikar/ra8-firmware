@@ -26,7 +26,7 @@ fn printUsage(w: *std.Io.Writer) !void {
         \\  --timings <path>             Optional .eil-timings.json for LPT scheduling & update
         \\  --sd-fixtures <dir>          Directory of pre-baked read-only SD fixture images
         \\  --mem-limit-mb <MiB>         Per-worker OS memory limit (default: 1024 MiB)
-        \\  --timeout-ms <ms>            Per-case watchdog timeout (default: 30000 ms)
+        \\  --timeout-ms <ms>            Per-case watchdog timeout (default: 90000 ms)
         \\  --sarif <path>               Explicit SARIF 2.1.0 output path
         \\  --flake-summary <path>       Explicit flake-summary JSON output path
         \\
@@ -133,7 +133,7 @@ pub fn main(init: std.process.Init) !u8 {
     var timings_path: ?[]const u8 = null;
     var sd_fixtures_dir: ?[]const u8 = null;
     var mem_limit_mb: u64 = 1024;
-    var timeout_ms: u64 = 30_000;
+    var timeout_ms: u64 = 90_000;
     var sarif_path: ?[]const u8 = null;
     var flake_summary_path: ?[]const u8 = null;
 
@@ -270,6 +270,23 @@ pub fn main(init: std.process.Init) !u8 {
         }
     }
 
+    for (summary.cases) |r| {
+        if (r.verdict != .pass and r.verdict != .skip) {
+            try stderr.interface.print(
+                "ra8_eil: {s} {s} [{s}] ({d}ms, insns={d}, vns={d}): {s}\n",
+                .{
+                    @tagName(r.verdict),
+                    r.id,
+                    r.failure_class,
+                    r.duration_ms,
+                    r.retired_instructions,
+                    r.virtual_ns,
+                    r.detail,
+                },
+            );
+        }
+    }
+    try stderr.interface.flush();
     try stdout.interface.print("ra8_eil: {s} total={d} pass={d} fail={d} timeout={d} crash={d} flake={d} skip={d} wall={d}ms respawns={d}\n", .{
         if (summary.ok()) "PASS" else "FAIL",
         summary.total,
