@@ -205,7 +205,7 @@ test "RA8FW-1721: mTLS with software Ed25519, KeyVault P-256, and PSA/RSIP key-b
     var sca_der_b: [1536]u8 = undefined;
     var srv_der_b: [1536]u8 = undefined;
     const sca_der = try makeCert(&s_prov, 1, "Server Root CA", "Server Root CA", true, .none, false, &sca_pk, sca_sk, &sca_der_b);
-    const srv_der = try makeCert(&s_prov, 2, "mtls.locked.cv", "Server Root CA", false, .server_auth, false, &srv_pk, sca_sk, &srv_der_b);
+    const srv_der = try makeCert(&s_prov, 2, "mtls.example.com", "Server Root CA", false, .server_auth, false, &srv_pk, sca_sk, &srv_der_b);
 
     // Client CA + P-256 client leaf + Ed25519 client leaf
     var cca_sk: [32]u8 = undefined;
@@ -217,7 +217,7 @@ test "RA8FW-1721: mTLS with software Ed25519, KeyVault P-256, and PSA/RSIP key-b
     var cca_der_b: [1536]u8 = undefined;
     var cli_p256_der_b: [1536]u8 = undefined;
     const cca_der = try makeCert(&c_prov, 10, "Client Root CA", "Client Root CA", true, .none, true, &cca_pk, cca_sk, &cca_der_b);
-    const cli_p256_der = try makeCert(&c_prov, 11, "ra8d2-unit-01.locked.cv", "Client Root CA", false, .client_auth, true, &cli_p256_pk, cca_sk, &cli_p256_der_b);
+    const cli_p256_der = try makeCert(&c_prov, 11, "ra8d2-unit-01.example.com", "Client Root CA", false, .client_auth, true, &cli_p256_pk, cca_sk, &cli_p256_der_b);
 
     var c_trust: verify.TrustStore = .{};
     try c_trust.addDer(sca_der);
@@ -234,7 +234,7 @@ test "RA8FW-1721: mTLS with software Ed25519, KeyVault P-256, and PSA/RSIP key-b
         const cli_chain = [_][]const u8{cli_p256_der};
         const srv_chain = [_][]const u8{srv_der};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "mtls.locked.cv",
+            .server_name = "mtls.example.com",
             .verify_mode = .required,
             .trust_store = &c_trust,
             .now_unix = now,
@@ -254,7 +254,7 @@ test "RA8FW-1721: mTLS with software Ed25519, KeyVault P-256, and PSA/RSIP key-b
             .signer = .{ .ed25519 = srv_sk },
             .client_auth_trust_store = &s_trust,
             .require_client_cert = true,
-            .client_auth_hostname = "ra8d2-unit-01.locked.cv",
+            .client_auth_hostname = "ra8d2-unit-01.example.com",
             .now_unix = now,
             .cert_request_context = "ra8-mtls-ctx-v1",
         });
@@ -310,7 +310,7 @@ test "RA8FW-1721: mTLS with software Ed25519, KeyVault P-256, and PSA/RSIP key-b
         const cli_chain = [_][]const u8{cli_p256_der};
         const srv_chain = [_][]const u8{srv_der};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "mtls.locked.cv",
+            .server_name = "mtls.example.com",
             .verify_mode = .required,
             .trust_store = &c_trust,
             .now_unix = now,
@@ -348,7 +348,7 @@ test "RA8FW-1721: mTLS with software Ed25519, KeyVault P-256, and PSA/RSIP key-b
         psa_ctx.corrupt = true;
         var bad_pipe: srv.LoopbackPipe(16384) = .{};
         var bad_client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "mtls.locked.cv",
+            .server_name = "mtls.example.com",
             .verify_mode = .required,
             .trust_store = &c_trust,
             .now_unix = now,
@@ -400,9 +400,9 @@ test "RA8FW-1721: mTLS rejects missing required cert, wrong EKU, and allows opti
     var srv_b: [1536]u8 = undefined;
     var wrong_eku_b: [1536]u8 = undefined;
     const ca_der = try makeCert(&s_prov, 1, "Unified Root CA", "Unified Root CA", true, .none, false, &ca_pk, ca_sk, &ca_b);
-    const srv_der = try makeCert(&s_prov, 2, "mtls.locked.cv", "Unified Root CA", false, .server_auth, false, &srv_pk, ca_sk, &srv_b);
+    const srv_der = try makeCert(&s_prov, 2, "mtls.example.com", "Unified Root CA", false, .server_auth, false, &srv_pk, ca_sk, &srv_b);
     // Client cert erroneously marked serverAuth only
-    const wrong_eku_der = try makeCert(&c_prov, 3, "bad-client.locked.cv", "Unified Root CA", false, .server_auth, false, &cli_pk, ca_sk, &wrong_eku_b);
+    const wrong_eku_der = try makeCert(&c_prov, 3, "bad-client.example.com", "Unified Root CA", false, .server_auth, false, &cli_pk, ca_sk, &wrong_eku_b);
 
     var store: verify.TrustStore = .{};
     try store.addDer(ca_der);
@@ -412,7 +412,7 @@ test "RA8FW-1721: mTLS rejects missing required cert, wrong EKU, and allows opti
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "mtls.locked.cv",
+            .server_name = "mtls.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,
@@ -437,7 +437,7 @@ test "RA8FW-1721: mTLS rejects missing required cert, wrong EKU, and allows opti
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "mtls.locked.cv",
+            .server_name = "mtls.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,
@@ -465,7 +465,7 @@ test "RA8FW-1721: mTLS rejects missing required cert, wrong EKU, and allows opti
         var pipe: srv.LoopbackPipe(16384) = .{};
         const bad_cli_chain = [_][]const u8{wrong_eku_der};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "mtls.locked.cv",
+            .server_name = "mtls.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,

@@ -199,8 +199,8 @@ test "RA8FW-1726: 1,000-session SW-emulated TLS 1.3 endurance (suites, mTLS, res
     var srv_b: [1280]u8 = undefined;
     var cli_b: [1280]u8 = undefined;
     const ca_der = try makeEdCert(&s_prov, 1, "Endurance Root CA", "Endurance Root CA", true, false, ca_pk, ca_sk, &ca_b);
-    const srv_der = try makeEdCert(&s_prov, 2, "endurance.locked.cv", "Endurance Root CA", false, false, srv_pk, ca_sk, &srv_b);
-    const cli_der = try makeEdCert(&s_prov, 3, "ra8d2-endurance.locked.cv", "Endurance Root CA", false, true, cli_pk, ca_sk, &cli_b);
+    const srv_der = try makeEdCert(&s_prov, 2, "endurance.example.com", "Endurance Root CA", false, false, srv_pk, ca_sk, &srv_b);
+    const cli_der = try makeEdCert(&s_prov, 3, "ra8d2-endurance.example.com", "Endurance Root CA", false, true, cli_pk, ca_sk, &cli_b);
 
     var store: verify.TrustStore = .{};
     try store.addDer(ca_der);
@@ -242,7 +242,7 @@ test "RA8FW-1726: 1,000-session SW-emulated TLS 1.3 endurance (suites, mTLS, res
         const try_resume = (!do_mtls and !do_hrr and cached_tickets[suite_idx] != null and (i % 4) == 0);
 
         var client = cli.TlsClient(rsip.RsipHybridProvider, EnduranceBufCfg).init(&c_prov, .{
-            .server_name = "endurance.locked.cv",
+            .server_name = "endurance.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now + @as(i64, @intCast(i)),

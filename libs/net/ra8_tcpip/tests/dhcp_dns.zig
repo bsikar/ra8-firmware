@@ -133,13 +133,13 @@ test "DHCP client completes DORA, renews at T1, rebinds at T2, handles NAK and R
 
 test "DNS encodeName, decodeName compression pointer and loop defense" {
     var wire: [256]u8 = undefined;
-    const n = try net.dns.encodeName(&wire, "api.ra8.locked.cv");
+    const n = try net.dns.encodeName(&wire, "api.ra8.example.com");
     try testing.expectEqual(@as(u8, 3), wire[0]);
     try testing.expectEqual(@as(u8, 0), wire[n - 1]);
 
     var decoded: [256]u8 = undefined;
     const dec = try net.dns.decodeName(wire[0..n], 0, &decoded);
-    try testing.expectEqualStrings("api.ra8.locked.cv", decoded[0..dec.name_len]);
+    try testing.expectEqualStrings("api.ra8.example.com", decoded[0..dec.name_len]);
     try testing.expectEqual(n, dec.next_offset);
 
     // Malformed empty label rejected.

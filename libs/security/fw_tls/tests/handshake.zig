@@ -212,14 +212,14 @@ fn runFullHandshake(
     var s_prov = crypto.SoftwareProvider.init(&s_rng);
 
     const now: i64 = try asn1.civilToUnix(2026, 6, 15, 12, 0, 0);
-    const bundle = try generateBundle(&s_prov, use_ecdsa, "ota.locked.cv", "271231235959Z");
+    const bundle = try generateBundle(&s_prov, use_ecdsa, "ota.example.com", "271231235959Z");
 
     var store: verify.TrustStore = .{};
     try store.addDer(bundle.rootDer());
 
     var pipe: srv.LoopbackPipe(16384) = .{};
     var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-        .server_name = "ota.locked.cv",
+        .server_name = "ota.example.com",
         .verify_mode = .required,
         .trust_store = &store,
         .now_unix = now,
@@ -244,10 +244,10 @@ fn runFullHandshake(
 
     try std.testing.expect(client.isConnected());
     try std.testing.expectEqual(suite, client.cipherSuite().?);
-    try std.testing.expectEqualStrings("ota.locked.cv", server.sni().?);
+    try std.testing.expectEqualStrings("ota.example.com", server.sni().?);
 
     // Bidirectional HTTP-style application data exchange
-    const req = "GET /fw/v2.bin HTTP/1.1\r\nHost: ota.locked.cv\r\n\r\n";
+    const req = "GET /fw/v2.bin HTTP/1.1\r\nHost: ota.example.com\r\n\r\n";
     _ = try client.send(pipe.clientTransport(), req);
     var srv_rx: [128]u8 = undefined;
     const n1 = try server.recv(pipe.serverTransport(), &srv_rx);
@@ -322,13 +322,13 @@ test "TLS 1.3 handshake with RsipHybridProvider hardware hooks" {
     var s_prov = crypto.SoftwareProvider.init(&s_rng);
 
     const now: i64 = try asn1.civilToUnix(2026, 6, 15, 12, 0, 0);
-    const bundle = try generateBundle(&s_prov, false, "vault.locked.cv", "271231235959Z");
+    const bundle = try generateBundle(&s_prov, false, "vault.example.com", "271231235959Z");
     var store: verify.TrustStore = .{};
     try store.addDer(bundle.rootDer());
 
     var pipe: srv.LoopbackPipe(16384) = .{};
     var client = cli.TlsClient(rsip.RsipHybridProvider, TestBufCfg).init(&c_prov, .{
-        .server_name = "vault.locked.cv",
+        .server_name = "vault.example.com",
         .verify_mode = .required,
         .trust_store = &store,
         .now_unix = now,
@@ -376,13 +376,13 @@ test "TLS 1.3 security fault-injection failure tests (Finished, CertVerify, MAC,
     var s_prov = crypto.SoftwareProvider.init(&s_rng);
     const now: i64 = try asn1.civilToUnix(2026, 6, 15, 12, 0, 0);
 
-    const bad_host_bundle = try generateBundle(&s_prov, false, "other.locked.cv", "271231235959Z");
+    const bad_host_bundle = try generateBundle(&s_prov, false, "other.example.com", "271231235959Z");
     var store: verify.TrustStore = .{};
     try store.addDer(bad_host_bundle.rootDer());
 
     var pipe1: srv.LoopbackPipe(16384) = .{};
     var client1 = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-        .server_name = "expected.locked.cv",
+        .server_name = "expected.example.com",
         .verify_mode = .required,
         .trust_store = &store,
         .now_unix = now,
@@ -401,12 +401,12 @@ test "TLS 1.3 security fault-injection failure tests (Finished, CertVerify, MAC,
     try std.testing.expectEqual(cli.State.failed, client1.state);
 
     // Expired cert rejected during handshake.
-    const exp_bundle = try generateBundle(&s_prov, false, "ota.locked.cv", "260201000000Z");
+    const exp_bundle = try generateBundle(&s_prov, false, "ota.example.com", "260201000000Z");
     var store2: verify.TrustStore = .{};
     try store2.addDer(exp_bundle.rootDer());
     var pipe2: srv.LoopbackPipe(16384) = .{};
     var client2 = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-        .server_name = "ota.locked.cv",
+        .server_name = "ota.example.com",
         .verify_mode = .required,
         .trust_store = &store2,
         .now_unix = now,
@@ -448,7 +448,7 @@ test "TLS 1.3 via Ra8TlsCTransport C-ABI callbacks + multi-record fragmented pay
     var s_prov = crypto.SoftwareProvider.init(&s_rng);
 
     const now: i64 = try asn1.civilToUnix(2026, 6, 15, 12, 0, 0);
-    const bundle = try generateBundle(&s_prov, true, "stream.locked.cv", "271231235959Z");
+    const bundle = try generateBundle(&s_prov, true, "stream.example.com", "271231235959Z");
     var store: verify.TrustStore = .{};
     try store.addDer(bundle.rootDer());
 
@@ -462,7 +462,7 @@ test "TLS 1.3 via Ra8TlsCTransport C-ABI callbacks + multi-record fragmented pay
     // Compact 1 KiB record buffer forces multi-record fragmentation on a 6 KiB payload.
     const SmallCfg: cli.BufferConfig = .{ .record_buf_size = 1088, .hs_buf_size = 3072 };
     var client = cli.TlsClient(crypto.SoftwareProvider, SmallCfg).init(&c_prov, .{
-        .server_name = "stream.locked.cv",
+        .server_name = "stream.example.com",
         .verify_mode = .required,
         .trust_store = &store,
         .now_unix = now,
@@ -514,14 +514,14 @@ test "TLS 1.3 client.close and server.close propagate transport write errors and
     var s_prov = crypto.SoftwareProvider.init(&s_rng);
 
     const now: i64 = try asn1.civilToUnix(2026, 6, 15, 12, 0, 0);
-    const bundle = try generateBundle(&s_prov, false, "close-err.locked.cv", "271231235959Z");
+    const bundle = try generateBundle(&s_prov, false, "close-err.example.com", "271231235959Z");
     var store: verify.TrustStore = .{};
     try store.addDer(bundle.rootDer());
 
     const Pipe = srv.LoopbackPipe(24576);
     var pipe: Pipe = .{};
     var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-        .server_name = "close-err.locked.cv",
+        .server_name = "close-err.example.com",
         .verify_mode = .required,
         .trust_store = &store,
         .now_unix = now,

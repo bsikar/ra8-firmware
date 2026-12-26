@@ -148,7 +148,7 @@ fn runResumptionCycle(suite: ks.CipherSuite) !void {
     var ca_b: [1280]u8 = undefined;
     var srv_b: [1280]u8 = undefined;
     const ca_der = try makeEdCert(&s_prov, 1, "Res Root CA", "Res Root CA", true, ca_pk, ca_sk, &ca_b);
-    const srv_der = try makeEdCert(&s_prov, 2, "res.locked.cv", "Res Root CA", false, srv_pk, ca_sk, &srv_b);
+    const srv_der = try makeEdCert(&s_prov, 2, "res.example.com", "Res Root CA", false, srv_pk, ca_sk, &srv_b);
 
     var store: verify.TrustStore = .{};
     try store.addDer(ca_der);
@@ -161,7 +161,7 @@ fn runResumptionCycle(suite: ks.CipherSuite) !void {
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "res.locked.cv",
+            .server_name = "res.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,
@@ -208,7 +208,7 @@ fn runResumptionCycle(suite: ks.CipherSuite) !void {
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "res.locked.cv",
+            .server_name = "res.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now + 120,
@@ -254,7 +254,7 @@ fn runResumptionCycle(suite: ks.CipherSuite) !void {
 
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "res.locked.cv",
+            .server_name = "res.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now + 130,
@@ -307,7 +307,7 @@ test "RA8FW-1722: ALPN mismatch enforcement and unsolicited ALPN rejection" {
     var ca_b: [1280]u8 = undefined;
     var srv_b: [1280]u8 = undefined;
     const ca_der = try makeEdCert(&s_prov, 1, "ALPN CA", "ALPN CA", true, ca_pk, ca_sk, &ca_b);
-    const srv_der = try makeEdCert(&s_prov, 2, "alpn.locked.cv", "ALPN CA", false, srv_pk, ca_sk, &srv_b);
+    const srv_der = try makeEdCert(&s_prov, 2, "alpn.example.com", "ALPN CA", false, srv_pk, ca_sk, &srv_b);
     var store: verify.TrustStore = .{};
     try store.addDer(ca_der);
     const srv_chain = [_][]const u8{srv_der};
@@ -316,7 +316,7 @@ test "RA8FW-1722: ALPN mismatch enforcement and unsolicited ALPN rejection" {
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "alpn.locked.cv",
+            .server_name = "alpn.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,

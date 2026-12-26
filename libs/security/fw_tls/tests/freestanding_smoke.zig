@@ -26,7 +26,7 @@ export fn fw_tls_freestanding_probe(
     vault.aeadEncrypt(&prov, kh, @splat(0), "", "ra8!", &ct, &tag) catch return -2;
 
     var client = tls.client.TlsClient(tls.rsip_backend.RsipHybridProvider, .{}).init(&prov, .{
-        .server_name = "ota.locked.cv",
+        .server_name = "ota.example.com",
         .verify_mode = .required,
         .trust_store = store,
         .now_unix = now_unix,

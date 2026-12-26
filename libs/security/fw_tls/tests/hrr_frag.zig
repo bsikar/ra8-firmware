@@ -172,7 +172,7 @@ test "RA8FW-1723: HelloRetryRequest with group switch (X25519 -> P-256), cookie,
     var ca_b: [1280]u8 = undefined;
     var srv_b: [1280]u8 = undefined;
     const ca_der = try makeEdCert(&s_prov, 1, "HRR Root CA", "HRR Root CA", true, ca_pk, ca_sk, &ca_b);
-    const srv_der = try makeEdCert(&s_prov, 2, "hrr.locked.cv", "HRR Root CA", false, srv_pk, ca_sk, &srv_b);
+    const srv_der = try makeEdCert(&s_prov, 2, "hrr.example.com", "HRR Root CA", false, srv_pk, ca_sk, &srv_b);
     var store: verify.TrustStore = .{};
     try store.addDer(ca_der);
     var cache: res.SessionCache = .{};
@@ -184,7 +184,7 @@ test "RA8FW-1723: HelloRetryRequest with group switch (X25519 -> P-256), cookie,
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "hrr.locked.cv",
+            .server_name = "hrr.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,
@@ -223,7 +223,7 @@ test "RA8FW-1723: HelloRetryRequest with group switch (X25519 -> P-256), cookie,
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "hrr.locked.cv",
+            .server_name = "hrr.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now + 10,
@@ -257,7 +257,7 @@ test "RA8FW-1723: HelloRetryRequest with group switch (X25519 -> P-256), cookie,
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "hrr.locked.cv",
+            .server_name = "hrr.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,
@@ -278,7 +278,7 @@ test "RA8FW-1723: HelloRetryRequest with group switch (X25519 -> P-256), cookie,
     {
         var pipe: srv.LoopbackPipe(16384) = .{};
         var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-            .server_name = "hrr.locked.cv",
+            .server_name = "hrr.example.com",
             .verify_mode = .required,
             .trust_store = &store,
             .now_unix = now,
@@ -316,7 +316,7 @@ test "RA8FW-1723: multi-round KeyUpdate, 1-byte drip transport, and fragmented K
     var ca_b: [1280]u8 = undefined;
     var srv_b: [1280]u8 = undefined;
     const ca_der = try makeEdCert(&s_prov, 1, "Frag CA", "Frag CA", true, ca_pk, ca_sk, &ca_b);
-    const srv_der = try makeEdCert(&s_prov, 2, "frag.locked.cv", "Frag CA", false, srv_pk, ca_sk, &srv_b);
+    const srv_der = try makeEdCert(&s_prov, 2, "frag.example.com", "Frag CA", false, srv_pk, ca_sk, &srv_b);
     var store: verify.TrustStore = .{};
     try store.addDer(ca_der);
     const srv_chain = [_][]const u8{srv_der};
@@ -327,7 +327,7 @@ test "RA8FW-1723: multi-round KeyUpdate, 1-byte drip transport, and fragmented K
     var s_drip = DripTransport{ .inner = pipe.serverTransport(), .max_chunk = 1 };
 
     var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
-        .server_name = "frag.locked.cv",
+        .server_name = "frag.example.com",
         .verify_mode = .required,
         .trust_store = &store,
         .now_unix = now,

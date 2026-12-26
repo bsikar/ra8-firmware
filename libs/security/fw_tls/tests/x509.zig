@@ -300,13 +300,13 @@ fn buildCertDer(prov: *crypto.SoftwareProvider, spec: CertSpec, out: []u8) ![]u8
 }
 
 test "Hostname & IPv4 SAN matching rules (RFC 6125/9525)" {
-    try std.testing.expect(verify.matchDnsName("api.locked.cv", "API.LOCKED.CV"));
-    try std.testing.expect(verify.matchDnsName("*.locked.cv", "ota.locked.cv"));
-    try std.testing.expect(!verify.matchDnsName("*.locked.cv", "locked.cv"));
-    try std.testing.expect(!verify.matchDnsName("*.locked.cv", "a.b.locked.cv"));
-    try std.testing.expect(!verify.matchDnsName("*.cv", "locked.cv"));
-    try std.testing.expect(!verify.matchDnsName("a*.locked.cv", "ab.locked.cv"));
-    try std.testing.expect(!verify.matchDnsName("", "locked.cv"));
+    try std.testing.expect(verify.matchDnsName("api.example.com", "API.EXAMPLE.COM"));
+    try std.testing.expect(verify.matchDnsName("*.example.com", "ota.example.com"));
+    try std.testing.expect(!verify.matchDnsName("*.example.com", "example.com"));
+    try std.testing.expect(!verify.matchDnsName("*.example.com", "a.b.example.com"));
+    try std.testing.expect(!verify.matchDnsName("*.cv", "example.com"));
+    try std.testing.expect(!verify.matchDnsName("a*.example.com", "ab.example.com"));
+    try std.testing.expect(!verify.matchDnsName("", "example.com"));
 
     const ip = verify.parseIpv4("192.168.10.42").?;
     try std.testing.expectEqualSlices(u8, &.{ 192, 168, 10, 42 }, &ip);
@@ -358,14 +358,14 @@ test "X.509 valid chains (Ed25519 + ECDSA-P256 + intermediate + wildcard + IPv4 
     var leaf_buf: [2048]u8 = undefined;
     const leaf_der = try buildCertDer(&prov, .{
         .serial = 3,
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "RA8 Intermediate CA",
         .subject_key = .{ .p256 = leaf_pk },
         .issuer_signer = .{ .p256 = inter_sk },
         .is_ca = false,
         .key_usage_byte = 0x80,
         .eku_server_auth = true,
-        .san_dns = &.{ "*.locked.cv", "ota.ra8.local" },
+        .san_dns = &.{ "*.example.com", "ota.ra8.local" },
         .san_ipv4 = .{ 10, 42, 0, 1 },
     }, &leaf_buf);
 
@@ -373,7 +373,7 @@ test "X.509 valid chains (Ed25519 + ECDSA-P256 + intermediate + wildcard + IPv4 
     try store.addDer(root_der);
 
     const chain = [_][]const u8{ leaf_der, inter_der };
-    const verified = try verify.verifyChain(&prov, &chain, &store, "firmware.locked.cv", now);
+    const verified = try verify.verifyChain(&prov, &chain, &store, "firmware.example.com", now);
     try std.testing.expectEqual(@as(u8, 2), verified.version);
     _ = try verify.verifyChain(&prov, &chain, &store, "10.42.0.1", now);
 
@@ -422,47 +422,47 @@ test "X.509 certificate chain failure modes (expired, mismatch, tampered, non-CA
     // 1. Expired leaf
     var exp_buf: [2048]u8 = undefined;
     const exp_der = try buildCertDer(&prov, .{
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "RA8 Root CA",
         .not_before_utc = "240101000000Z",
         .not_after_utc = "250101000000Z",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_seed },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
     }, &exp_buf);
-    try std.testing.expectError(verify.VerifyError.Expired, verify.verifyChain(&prov, &.{exp_der}, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.Expired, verify.verifyChain(&prov, &.{exp_der}, &store, "ota.example.com", now));
 
     // 2. Not yet valid leaf
     const before_time: i64 = try asn1.civilToUnix(2023, 1, 1, 0, 0, 0);
-    try std.testing.expectError(verify.VerifyError.NotYetValid, verify.verifyChain(&prov, &.{exp_der}, &store, "ota.locked.cv", before_time));
+    try std.testing.expectError(verify.VerifyError.NotYetValid, verify.verifyChain(&prov, &.{exp_der}, &store, "ota.example.com", before_time));
 
     // 3. Valid cert checked against wrong hostname
     var ok_buf: [2048]u8 = undefined;
     const ok_der = try buildCertDer(&prov, .{
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "RA8 Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_seed },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
     }, &ok_buf);
-    try std.testing.expectError(verify.VerifyError.HostnameMismatch, verify.verifyChain(&prov, &.{ok_der}, &store, "evil.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.HostnameMismatch, verify.verifyChain(&prov, &.{ok_der}, &store, "evil.example.com", now));
 
     // 4. Tampered signature -> BadSignature
     var bad_sig_buf: [2048]u8 = undefined;
     @memcpy(bad_sig_buf[0..ok_der.len], ok_der);
     bad_sig_buf[ok_der.len - 1] ^= 0xFF;
-    try std.testing.expectError(verify.VerifyError.BadSignature, verify.verifyChain(&prov, &.{bad_sig_buf[0..ok_der.len]}, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.BadSignature, verify.verifyChain(&prov, &.{bad_sig_buf[0..ok_der.len]}, &store, "ota.example.com", now));
 
     // 5. Untrusted issuer -> UntrustedRoot
     var untrusted_buf: [2048]u8 = undefined;
     const untrusted_der = try buildCertDer(&prov, .{
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "Rogue CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = rogue_seed },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
     }, &untrusted_buf);
-    try std.testing.expectError(verify.VerifyError.UntrustedRoot, verify.verifyChain(&prov, &.{untrusted_der}, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.UntrustedRoot, verify.verifyChain(&prov, &.{untrusted_der}, &store, "ota.example.com", now));
 
     // 6. Non-CA intermediate -> NotACa
     var non_ca_buf: [2048]u8 = undefined;
@@ -475,13 +475,13 @@ test "X.509 certificate chain failure modes (expired, mismatch, tampered, non-CA
     }, &non_ca_buf);
     var forged_leaf_buf: [2048]u8 = undefined;
     const forged_leaf_der = try buildCertDer(&prov, .{
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "Sneaky Leaf",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = rogue_seed },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
     }, &forged_leaf_buf);
-    try std.testing.expectError(verify.VerifyError.NotACa, verify.verifyChain(&prov, &.{ forged_leaf_der, non_ca_der }, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.NotACa, verify.verifyChain(&prov, &.{ forged_leaf_der, non_ca_der }, &store, "ota.example.com", now));
 
     // 7. PathLenExceeded (root has path_len=0, intermediate inserted below it)
     var inter_buf: [2048]u8 = undefined;
@@ -495,37 +495,37 @@ test "X.509 certificate chain failure modes (expired, mismatch, tampered, non-CA
     }, &inter_buf);
     var under_mid_buf: [2048]u8 = undefined;
     const under_mid_der = try buildCertDer(&prov, .{
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "Mid CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = rogue_seed },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
     }, &under_mid_buf);
-    try std.testing.expectError(verify.VerifyError.PathLenExceeded, verify.verifyChain(&prov, &.{ under_mid_der, inter_der }, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.PathLenExceeded, verify.verifyChain(&prov, &.{ under_mid_der, inter_der }, &store, "ota.example.com", now));
 
     // 8. Missing serverAuth EKU -> MissingServerAuth
     var client_eku_buf: [2048]u8 = undefined;
     const client_eku_der = try buildCertDer(&prov, .{
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "RA8 Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_seed },
         .eku_server_auth = false,
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
     }, &client_eku_buf);
-    try std.testing.expectError(verify.VerifyError.MissingServerAuth, verify.verifyChain(&prov, &.{client_eku_der}, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.MissingServerAuth, verify.verifyChain(&prov, &.{client_eku_der}, &store, "ota.example.com", now));
 
     // 9. Unknown critical extension -> MalformedCertificate
     var crit_buf: [2048]u8 = undefined;
     const crit_der = try buildCertDer(&prov, .{
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "RA8 Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_seed },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
         .unknown_critical_ext = true,
     }, &crit_buf);
-    try std.testing.expectError(verify.VerifyError.MalformedCertificate, verify.verifyChain(&prov, &.{crit_der}, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.MalformedCertificate, verify.verifyChain(&prov, &.{crit_der}, &store, "ota.example.com", now));
 
     // 10. Non-canonical DER length (0x81 0x05) rejected
     var noncanon = asn1.DerReader.init(&.{ 0x30, 0x81, 0x05, 0, 0, 0, 0, 0 });
@@ -544,7 +544,7 @@ test "RA8FW-1720: X.509v3 NameConstraints (permitted/excluded DNS & IPv4 CIDR)" 
     try prov.ed25519Keypair(&root_sk, &root_pk);
     try prov.ed25519Keypair(&leaf_sk, &leaf_pk);
 
-    // Root CA constrains permitted DNS to `.locked.cv`, excludes `blocked.locked.cv`,
+    // Root CA constrains permitted DNS to `.example.com`, excludes `blocked.example.com`,
     // permits IPv4 10.0.0.0/8, and excludes 10.255.0.0/16.
     const nc_perm_ip = [_][8]u8{.{ 10, 0, 0, 0, 255, 0, 0, 0 }};
     const nc_excl_ip = [_][8]u8{.{ 10, 255, 0, 0, 255, 255, 0, 0 }};
@@ -557,8 +557,8 @@ test "RA8FW-1720: X.509v3 NameConstraints (permitted/excluded DNS & IPv4 CIDR)" 
         .issuer_signer = .{ .ed25519 = root_sk },
         .is_ca = true,
         .key_usage_byte = 0x04,
-        .nc_permitted_dns = &.{".locked.cv"},
-        .nc_excluded_dns = &.{"blocked.locked.cv"},
+        .nc_permitted_dns = &.{".example.com"},
+        .nc_excluded_dns = &.{"blocked.example.com"},
         .nc_permitted_ipv4 = &nc_perm_ip,
         .nc_excluded_ipv4 = &nc_excl_ip,
     }, &root_buf);
@@ -570,66 +570,66 @@ test "RA8FW-1720: X.509v3 NameConstraints (permitted/excluded DNS & IPv4 CIDR)" 
     var ok_buf: [1536]u8 = undefined;
     const ok_der = try buildCertDer(&prov, .{
         .serial = 101,
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "NC Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
         .key_usage_byte = 0x80,
         .eku_server_auth = true,
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
         .san_ipv4 = .{ 10, 1, 2, 3 },
     }, &ok_buf);
-    _ = try verify.verifyChain(&prov, &.{ok_der}, &store, "ota.locked.cv", now);
+    _ = try verify.verifyChain(&prov, &.{ok_der}, &store, "ota.example.com", now);
     _ = try verify.verifyChain(&prov, &.{ok_der}, &store, "10.1.2.3", now);
 
-    // 2. Bare `locked.cv` fails `.locked.cv` leading-dot constraint.
+    // 2. Bare `example.com` fails `.example.com` leading-dot constraint.
     var bare_buf: [1536]u8 = undefined;
     const bare_der = try buildCertDer(&prov, .{
         .serial = 102,
-        .subject_cn = "locked.cv",
+        .subject_cn = "example.com",
         .issuer_cn = "NC Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
-        .san_dns = &.{"locked.cv"},
+        .san_dns = &.{"example.com"},
     }, &bare_buf);
-    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{bare_der}, &store, "locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{bare_der}, &store, "example.com", now));
 
     // 3. Excluded DNS subtree rejected.
     var excl_buf: [1536]u8 = undefined;
     const excl_der = try buildCertDer(&prov, .{
         .serial = 103,
-        .subject_cn = "sub.blocked.locked.cv",
+        .subject_cn = "sub.blocked.example.com",
         .issuer_cn = "NC Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
-        .san_dns = &.{"sub.blocked.locked.cv"},
+        .san_dns = &.{"sub.blocked.example.com"},
     }, &excl_buf);
-    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{excl_der}, &store, "sub.blocked.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{excl_der}, &store, "sub.blocked.example.com", now));
 
     // 4. Out-of-range IPv4 and excluded IPv4 both rejected.
     var bad_ip_buf: [1536]u8 = undefined;
     const bad_ip_der = try buildCertDer(&prov, .{
         .serial = 104,
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "NC Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
         .san_ipv4 = .{ 192, 168, 1, 1 },
     }, &bad_ip_buf);
-    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{bad_ip_der}, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{bad_ip_der}, &store, "ota.example.com", now));
 
     var excl_ip_buf: [1536]u8 = undefined;
     const excl_ip_der = try buildCertDer(&prov, .{
         .serial = 105,
-        .subject_cn = "ota.locked.cv",
+        .subject_cn = "ota.example.com",
         .issuer_cn = "NC Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
-        .san_dns = &.{"ota.locked.cv"},
+        .san_dns = &.{"ota.example.com"},
         .san_ipv4 = .{ 10, 255, 42, 1 },
     }, &excl_ip_buf);
-    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{excl_ip_der}, &store, "ota.locked.cv", now));
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{excl_ip_der}, &store, "ota.example.com", now));
 }
 
 test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate extension, and invalid BasicConstraints" {
@@ -684,7 +684,7 @@ test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate exten
     var client_leaf_buf: [1536]u8 = undefined;
     const client_leaf_der = try buildCertDer(&prov, .{
         .serial = 202,
-        .subject_cn = "device-01.locked.cv",
+        .subject_cn = "device-01.example.com",
         .issuer_cn = "EKU Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
@@ -707,7 +707,7 @@ test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate exten
     var bad_chain_leaf_buf: [1536]u8 = undefined;
     const bad_chain_leaf = try buildCertDer(&prov, .{
         .serial = 203,
-        .subject_cn = "device-02.locked.cv",
+        .subject_cn = "device-02.example.com",
         .issuer_cn = "Server-Only Inter CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = int_sk },
@@ -723,22 +723,22 @@ test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate exten
     var any_eku_buf: [1536]u8 = undefined;
     const any_eku_der = try buildCertDer(&prov, .{
         .serial = 204,
-        .subject_cn = "dual.locked.cv",
+        .subject_cn = "dual.example.com",
         .issuer_cn = "EKU Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
         .key_usage_byte = 0x80,
         .eku_any = true,
-        .san_dns = &.{"dual.locked.cv"},
+        .san_dns = &.{"dual.example.com"},
     }, &any_eku_buf);
-    _ = try verify.verifyChainWithPurpose(&prov, &.{any_eku_der}, &store, "dual.locked.cv", now, .server_auth);
-    _ = try verify.verifyChainWithPurpose(&prov, &.{any_eku_der}, &store, "dual.locked.cv", now, .client_auth);
+    _ = try verify.verifyChainWithPurpose(&prov, &.{any_eku_der}, &store, "dual.example.com", now, .server_auth);
+    _ = try verify.verifyChainWithPurpose(&prov, &.{any_eku_der}, &store, "dual.example.com", now, .client_auth);
 
     // Invalid BasicConstraints: pathLenConstraint set when cA=false rejected.
     var bad_bc_buf: [1536]u8 = undefined;
     const bad_bc_der = try buildCertDer(&prov, .{
         .serial = 205,
-        .subject_cn = "badbc.locked.cv",
+        .subject_cn = "badbc.example.com",
         .issuer_cn = "EKU Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
@@ -751,7 +751,7 @@ test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate exten
     var dup_ext_buf: [1536]u8 = undefined;
     const dup_ext_der = try buildCertDer(&prov, .{
         .serial = 206,
-        .subject_cn = "dup.locked.cv",
+        .subject_cn = "dup.example.com",
         .issuer_cn = "EKU Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
@@ -763,7 +763,7 @@ test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate exten
     var zero_ku_buf: [1536]u8 = undefined;
     const zero_ku_der = try buildCertDer(&prov, .{
         .serial = 207,
-        .subject_cn = "zeroku.locked.cv",
+        .subject_cn = "zeroku.example.com",
         .issuer_cn = "EKU Root CA",
         .subject_key = .{ .ed25519 = leaf_pk },
         .issuer_signer = .{ .ed25519 = root_sk },
