@@ -25,15 +25,17 @@ const AudioStatus = services_mod.AudioStatus;
 const OutputRoute = services_mod.OutputRoute;
 
 pub const StatusBarState = struct {
-    battery_pct: u8 = 100,
+    battery_pct: u8 = 0,
+    battery_known: bool = true,
     charging: bool = false,
     pd_desktop_mode: bool = false,
     wifi_connected: bool = false,
     wifi_rssi_bars: u8 = 0,
     bt_connected: bool = false,
     bt_audio_active: bool = false,
-    hour: u8 = 12,
+    hour: u8 = 0,
     minute: u8 = 0,
+    clock_known: bool = true,
     thermal_state: ThermalState = .nominal,
     active_app_title_buf: [24]u8 = @splat(0),
     active_app_title_len: u8 = 0,
@@ -102,7 +104,10 @@ pub const Compositor = struct {
     pixel_format: PixelFormat = .gray4_packed,
     dirty: DirtyTracker = DirtyTracker.init(types.DISPLAY_WIDTH, types.DISPLAY_HEIGHT, 16),
 
-    status_bar: StatusBarState = .{},
+    status_bar: StatusBarState = .{
+        .battery_known = false,
+        .clock_known = false,
+    },
     status_bar_dirty: bool = true,
     dark_mode: bool = false,
 
@@ -129,7 +134,11 @@ pub const Compositor = struct {
             .pixel_format = cfg.pixel_format,
             .dirty = DirtyTracker.init(cfg.width, cfg.height, cfg.coalesce_margin),
             .gc16_cadence = cfg.gc16_cadence,
-            .status_bar = .{ .dark_mode = cfg.dark_mode },
+            .status_bar = .{
+                .battery_known = false,
+                .clock_known = false,
+                .dark_mode = cfg.dark_mode,
+            },
             .dark_mode = cfg.dark_mode,
             .display_sink = cfg.display_sink,
             .frontlight_sink = cfg.frontlight_sink,
@@ -418,13 +427,24 @@ pub const Compositor = struct {
         if (self.status_bar.wifi_connected) pos += copySlice(right_buf[pos..], "WF ");
         if (self.status_bar.bt_connected) pos += copySlice(right_buf[pos..], "BT ");
 
-        const batt_str = std.fmt.bufPrint(right_buf[pos..], "{d}%{s} {d:0>2}:{d:0>2}", .{
-            @min(self.status_bar.battery_pct, 100),
-            if (self.status_bar.charging) "+" else "",
-            self.status_bar.hour % 24,
-            self.status_bar.minute % 60,
-        }) catch "";
-        pos += batt_str.len;
+        if (self.status_bar.battery_known) {
+            const batt_str = std.fmt.bufPrint(right_buf[pos..], "{d}%{s} ", .{
+                @min(self.status_bar.battery_pct, 100),
+                if (self.status_bar.charging) "+" else "",
+            }) catch "";
+            pos += batt_str.len;
+        } else {
+            pos += copySlice(right_buf[pos..], if (self.status_bar.charging) "--%+ " else "--% ");
+        }
+        if (self.status_bar.clock_known) {
+            const clk_str = std.fmt.bufPrint(right_buf[pos..], "{d:0>2}:{d:0>2}", .{
+                self.status_bar.hour % 24,
+                self.status_bar.minute % 60,
+            }) catch "";
+            pos += clk_str.len;
+        } else {
+            pos += copySlice(right_buf[pos..], "--:--");
+        }
 
         const char_w: u16 = 6 * @as(u16, scale);
         const text_w: u16 = @intCast(@min(@as(u64, pos) * char_w, rect.w));

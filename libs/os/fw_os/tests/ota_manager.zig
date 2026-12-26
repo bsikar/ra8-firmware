@@ -44,7 +44,11 @@ test "OtaManager full A/B signed update, SHA-256 verify, trial boot, and confirm
     for (&img, 0..) |*b, i| b.* = @truncate(i *% 13 +% 7);
     const hdr = makeHeader(&img, .{ .major = 1, .minor = 2, .patch = 0 }, 2);
 
-    // Battery < 20% discharging rejected; charging or >= 20% allowed.
+    // Unmeasured default PowerStatus{} (0%, not charging) fails closed; < 20% discharging rejected.
+    try testing.expectError(
+        os.OtaManagerError.LowBattery,
+        mgr.beginUpdate(hdr, .{}),
+    );
     try testing.expectError(
         os.OtaManagerError.LowBattery,
         mgr.beginUpdate(hdr, .{ .battery_pct = 19, .charging = false }),

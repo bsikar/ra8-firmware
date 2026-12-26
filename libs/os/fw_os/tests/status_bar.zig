@@ -131,8 +131,8 @@ test "fromServices populates battery, audio route, BT codec, frontlight, sync, a
     const fl = os.FrontlightState{ .warm = 128, .cool = 64, .enabled = true, .preset = .warm_read };
     const m = StatusBarModel.fromServices(&svc, fl, 22, 45);
 
-    try std.testing.expectEqual(@as(u8, 22), m.hour);
-    try std.testing.expectEqual(@as(u8, 45), m.minute);
+    try std.testing.expectEqual(@as(?u8, 22), m.hour);
+    try std.testing.expectEqual(@as(?u8, 45), m.minute);
     try std.testing.expect(m.battery.lowBattery());
     try std.testing.expectEqual(os.ThermalState.hot, m.thermal_state);
     try std.testing.expectEqual(os.SyncState.failed, m.sync_state);
@@ -280,4 +280,141 @@ test "StatusBarModel dark_mode forwards to CompositorState and renders dark chro
     try expectNoOverlaps(&lay);
     try std.testing.expectEqual(os.BLACK, canvas.getPixel(1, 1));
     try std.testing.expectEqual(os.DARK_GRAY, canvas.getPixel(1, h - 1));
+    // App title uses dark theme's LIGHT_GRAY accent (never DARK_GRAY on BLACK).
+    try std.testing.expect(!lay.title.isEmpty());
+    var saw_light_accent = false;
+    var y: u16 = 0;
+    while (y < lay.title.h) : (y += 1) {
+        var x: u16 = lay.title.x;
+        while (x < lay.title.x + lay.title.w) : (x += 1) {
+            if (canvas.getPixel(x, y) == os.LIGHT_GRAY) {
+                saw_light_accent = true;
+                break;
+            }
+        }
+        if (saw_light_accent) break;
+    }
+    try std.testing.expect(saw_light_accent);
+}
+
+test "default StatusBarModel is honest: unmeasured battery/clock/radios/audio never fabricate values" {
+    const m = StatusBarModel{};
+
+    try std.testing.expect(!m.hasClock());
+    try std.testing.expectEqual(@as(?u8, null), m.hour);
+    try std.testing.expectEqual(@as(?u8, null), m.minute);
+    var clk: [8]u8 = @splat(0);
+    try std.testing.expectEqualStrings("--:--", m.formatClock(&clk));
+
+    try std.testing.expect(!m.battery.isMeasured());
+    try std.testing.expectEqual(@as(?u8, null), m.battery.knownPct());
+    try std.testing.expectEqual(@as(u8, 0), m.battery.clampedPct());
+    try std.testing.expectEqual(@as(u16, 0), m.battery.pack_mv);
+    try std.testing.expect(!m.battery.lowBattery());
+    try std.testing.expect(!m.battery.criticalBattery());
+
+    try std.testing.expectEqual(os.WifiState.off, m.wifi_state);
+    try std.testing.expectEqual(@as(?i8, null), m.wifi_rssi_dbm);
+    try std.testing.expectEqual(@as(?u8, null), m.wifi_snr_db);
+    try std.testing.expectEqual(@as(?u8, null), m.wifiBarsMeasured());
+    try std.testing.expectEqual(@as(u8, 0), m.wifiBars());
+
+    try std.testing.expectEqual(@as(?i8, null), m.bt_rssi_dbm);
+    try std.testing.expectEqual(@as(?u8, null), m.bt_snr_db);
+    try std.testing.expectEqual(@as(?u8, null), m.bt_link_quality_pct);
+    try std.testing.expectEqual(@as(?u8, null), m.btBarsMeasured());
+    try std.testing.expectEqual(@as(u8, 0), m.btBars());
+
+    try std.testing.expectEqual(@as(?os.OutputRoute, null), m.audio_route);
+
+    var sum_buf: [128]u8 = @splat(0);
+    try std.testing.expectEqualStrings("--:-- BAT:--%", m.formatSummary(&sum_buf));
+
+    const cs = m.toCompositorState();
+    try std.testing.expect(!cs.battery_known);
+    try std.testing.expect(!cs.clock_known);
+    try std.testing.expectEqual(@as(u8, 0), cs.battery_pct);
+
+    // Rendering default model omits unwired wifi/bt/audio and keeps battery bar empty.
+    const w: u16 = 640;
+    const h: u16 = 40;
+    var fb: [w * h]u8 = @splat(0);
+    var dirty = os.DirtyTracker.init(w, h, 8);
+    var canvas = makeCanvas(&fb, w, h, &dirty);
+    const light = Theme.light();
+    const lay = StatusBarRenderer.render(&m, &light, &canvas, .{});
+    try expectNoOverlaps(&lay);
+    try std.testing.expect(!lay.clock.isEmpty());
+    try std.testing.expect(!lay.battery.isEmpty());
+    try std.testing.expect(lay.wifi.isEmpty());
+    try std.testing.expect(lay.bluetooth.isEmpty());
+    try std.testing.expect(lay.audio.isEmpty());
+
+    // Battery interior left column must stay background WHITE (not a full 100% BLACK fill).
+    const icon_x = lay.battery.x;
+    const icon_y: u16 = (39 - 14) / 2;
+    try std.testing.expectEqual(os.WHITE, canvas.getPixel(icon_x + 3, icon_y + 3));
+
+    // Unpolled Services produces honest unmeasured StatusBarModel.
+    const svc = os.Services.init(.{});
+    const from_svc = StatusBarModel.fromServices(&svc, .{}, null, null);
+    try std.testing.expect(!from_svc.hasClock());
+    try std.testing.expect(!from_svc.battery.isMeasured());
+    try std.testing.expectEqual(@as(?os.OutputRoute, null), from_svc.audio_route);
+}
+
+test "optional Wi-Fi and BLE signal indicators render honestly without overlaps" {
+    const w: u16 = 640;
+    const h: u16 = 40;
+    var fb: [w * h]u8 = @splat(0);
+    var dirty = os.DirtyTracker.init(w, h, 8);
+    var canvas = makeCanvas(&fb, w, h, &dirty);
+    const light = Theme.light();
+
+    // Connected Wi-Fi + BT with unmeasured RSSI/LQ -> 0 bars, null measured.
+    var m = StatusBarModel{
+        .wifi_state = .connected,
+        .bt_enabled = true,
+        .bt_connected = true,
+        .bt_codec = .ldac,
+    };
+    try std.testing.expectEqual(@as(?u8, null), m.wifiBarsMeasured());
+    try std.testing.expectEqual(@as(u8, 0), m.wifiBars());
+    try std.testing.expectEqual(@as(?u8, null), m.btBarsMeasured());
+    try std.testing.expectEqual(@as(u8, 0), m.btBars());
+
+    var sum_buf: [128]u8 = @splat(0);
+    const sum_unmeasured = m.formatSummary(&sum_buf);
+    try std.testing.expect(std.mem.indexOf(u8, sum_unmeasured, "WIFI:--") != null);
+    try std.testing.expect(std.mem.indexOf(u8, sum_unmeasured, "BT:LDAC") != null);
+
+    const lay_unmeasured = StatusBarRenderer.render(&m, &light, &canvas, .{});
+    try expectNoOverlaps(&lay_unmeasured);
+    const bt_w_without_bars = lay_unmeasured.bluetooth.w;
+
+    // Supply live RSSI/SNR/LQ telemetry -> bars activate and widen BT segment cleanly.
+    m.wifi_rssi_dbm = -58;
+    m.wifi_snr_db = 36;
+    m.bt_rssi_dbm = -62;
+    m.bt_snr_db = 28;
+    m.bt_link_quality_pct = 94;
+    try std.testing.expectEqual(@as(?u8, 3), m.wifiBarsMeasured());
+    try std.testing.expectEqual(@as(?u8, 3), m.btBarsMeasured());
+    try std.testing.expectEqual(@as(u8, 3), m.btBars());
+
+    const sum_live = m.formatSummary(&sum_buf);
+    try std.testing.expect(std.mem.indexOf(u8, sum_live, "WIFI:3") != null);
+    try std.testing.expect(std.mem.indexOf(u8, sum_live, "BT:LDAC/3") != null);
+
+    const lay_live = StatusBarRenderer.render(&m, &light, &canvas, .{});
+    try expectNoOverlaps(&lay_live);
+    try std.testing.expect(lay_live.bluetooth.w > bt_w_without_bars);
+
+    // Fallback to bt_link_quality_pct when bt_rssi_dbm is null.
+    m.bt_rssi_dbm = null;
+    m.bt_link_quality_pct = 60;
+    try std.testing.expectEqual(@as(?u8, 3), m.btBarsMeasured());
+    m.bt_connected = false;
+    try std.testing.expectEqual(@as(?u8, null), m.btBarsMeasured());
+    try std.testing.expectEqual(@as(u8, 0), m.btBars());
 }

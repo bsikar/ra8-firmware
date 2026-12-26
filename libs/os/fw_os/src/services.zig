@@ -22,16 +22,16 @@ pub const SettingKey = settings_mod.SettingKey;
 // ---------------------------------------------------------------------------
 
 pub const PowerStatus = struct {
-    battery_pct: u8 = 100,
-    voltage_mv: u16 = 8200,
+    battery_pct: u8 = 0,
+    voltage_mv: u16 = 0,
     current_ma: i16 = 0,
     charging: bool = false,
     usb_connected: bool = false,
     pd_negotiated_mv: u16 = 0,
     pd_negotiated_ma: u16 = 0,
     pd_desktop_ready: bool = false,
-    cell1_mv: u16 = 4100,
-    cell2_mv: u16 = 4100,
+    cell1_mv: u16 = 0,
+    cell2_mv: u16 = 0,
 
     pub fn eql(self: PowerStatus, other: PowerStatus) bool {
         return std.meta.eql(self, other);
@@ -47,6 +47,7 @@ pub const PowerBackend = struct {
 
 pub const PowerService = struct {
     current: PowerStatus = .{},
+    has_sample: bool = false,
     charge_limit_pct: u8 = 100,
     sleep_requested: bool = false,
     backend: ?PowerBackend = null,
@@ -55,12 +56,23 @@ pub const PowerService = struct {
         return .{ .backend = backend };
     }
 
+    pub fn isMeasured(self: *const PowerService) bool {
+        return self.has_sample;
+    }
+
+    pub fn batteryPct(self: *const PowerService) ?u8 {
+        if (!self.has_sample) return null;
+        return @min(self.current.battery_pct, 100);
+    }
+
     pub fn status(self: *const PowerService) PowerStatus {
         return self.current;
     }
 
     pub fn updateStatus(self: *PowerService, next: PowerStatus) bool {
-        if (self.current.eql(next)) return false;
+        const first = !self.has_sample;
+        self.has_sample = true;
+        if (!first and self.current.eql(next)) return false;
         self.current = next;
         return true;
     }
@@ -102,9 +114,9 @@ pub const ThermalState = enum(u8) {
 
 pub const ThermalStatus = struct {
     state: ThermalState = .nominal,
-    soc_temp_c_x10: i16 = 300,
-    battery_temp_c_x10: i16 = 280,
-    amp_temp_c_x10: i16 = 300,
+    soc_temp_c_x10: i16 = 0,
+    battery_temp_c_x10: i16 = 0,
+    amp_temp_c_x10: i16 = 0,
     desktop_amp_locked_out: bool = false,
 
     pub fn eql(self: ThermalStatus, other: ThermalStatus) bool {
@@ -138,10 +150,15 @@ pub const ThermalBackend = struct {
 
 pub const ThermalService = struct {
     current: ThermalStatus = .{},
+    has_sample: bool = false,
     backend: ?ThermalBackend = null,
 
     pub fn init(backend: ?ThermalBackend) ThermalService {
         return .{ .backend = backend };
+    }
+
+    pub fn isMeasured(self: *const ThermalService) bool {
+        return self.has_sample;
     }
 
     pub fn status(self: *const ThermalService) ThermalStatus {
@@ -155,7 +172,9 @@ pub const ThermalService = struct {
     }
 
     pub fn updateStatus(self: *ThermalService, next: ThermalStatus) bool {
-        if (self.current.eql(next)) return false;
+        const first = !self.has_sample;
+        self.has_sample = true;
+        if (!first and self.current.eql(next)) return false;
         self.current = next;
         return true;
     }
@@ -177,8 +196,8 @@ pub const StorageStatus = struct {
     sd_mounted: bool = false,
     sd_total_mb: u32 = 0,
     sd_free_mb: u32 = 0,
-    nor_total_kb: u32 = 16384,
-    nor_free_kb: u32 = 12288,
+    nor_total_kb: u32 = 0,
+    nor_free_kb: u32 = 0,
     usb_msc_active: bool = false,
 
     pub fn eql(self: StorageStatus, other: StorageStatus) bool {
@@ -195,10 +214,15 @@ pub const StorageBackend = struct {
 
 pub const StorageService = struct {
     current: StorageStatus = .{},
+    has_sample: bool = false,
     backend: ?StorageBackend = null,
 
     pub fn init(backend: ?StorageBackend) StorageService {
         return .{ .backend = backend };
+    }
+
+    pub fn isMeasured(self: *const StorageService) bool {
+        return self.has_sample;
     }
 
     pub fn status(self: *const StorageService) StorageStatus {
@@ -206,7 +230,9 @@ pub const StorageService = struct {
     }
 
     pub fn updateStatus(self: *StorageService, next: StorageStatus) bool {
-        if (self.current.eql(next)) return false;
+        const first = !self.has_sample;
+        self.has_sample = true;
+        if (!first and self.current.eql(next)) return false;
         self.current = next;
         return true;
     }
@@ -297,8 +323,8 @@ pub const AudioStatus = struct {
     repeat: RepeatMode = .off,
     position_ms: u32 = 0,
     duration_ms: u32 = 0,
-    sample_rate_hz: u32 = 44100,
-    bit_depth: u8 = 16,
+    sample_rate_hz: u32 = 0,
+    bit_depth: u8 = 0,
     codec_buf: [16]u8 = @splat(0),
     codec_len: u8 = 0,
     title_buf: [64]u8 = @splat(0),
@@ -369,11 +395,16 @@ pub const AudioService = struct {
     pub const MAX_VOLUME_HALF_DB: i16 = 0; // 0.0 dB
 
     current: AudioStatus = .{},
+    has_sample: bool = false,
     backend: ?AudioBackend = null,
     dirty_event: bool = false,
 
     pub fn init(backend: ?AudioBackend) AudioService {
         return .{ .backend = backend };
+    }
+
+    pub fn isMeasured(self: *const AudioService) bool {
+        return self.has_sample;
     }
 
     pub fn status(self: *const AudioService) AudioStatus {
@@ -402,6 +433,7 @@ pub const AudioService = struct {
         self.current.sample_rate_hz = sample_rate_hz;
         self.current.bit_depth = bit_depth;
         self.current.duration_ms = duration_ms;
+        self.has_sample = true;
         self.dirty_event = true;
     }
 
@@ -410,6 +442,7 @@ pub const AudioService = struct {
             if (be.play) |f| try f(be.ptr);
         }
         self.current.state = .playing;
+        self.has_sample = true;
         self.dirty_event = true;
     }
 
@@ -419,6 +452,7 @@ pub const AudioService = struct {
         }
         if (self.current.state == .playing or self.current.state == .buffering) {
             self.current.state = .paused;
+            self.has_sample = true;
             self.dirty_event = true;
         }
     }
@@ -497,6 +531,7 @@ pub const AudioService = struct {
             if (be.setMuted) |f| try f(be.ptr, muted);
         }
         self.current.muted = muted;
+        self.has_sample = true;
         self.dirty_event = true;
     }
 
@@ -513,6 +548,7 @@ pub const AudioService = struct {
             if (be.setOutputRoute) |f| try f(be.ptr, route);
         }
         self.current.route = route;
+        self.has_sample = true;
         self.dirty_event = true;
     }
 
@@ -637,9 +673,13 @@ pub const AudioService = struct {
         if (self.backend) |be| {
             if (be.pollStatus) |poll_fn| {
                 var next_st = self.current;
-                if (poll_fn(be.ptr, &next_st) and !self.current.eql(&next_st)) {
-                    self.current = next_st;
-                    changed = true;
+                if (poll_fn(be.ptr, &next_st)) {
+                    const first = !self.has_sample;
+                    self.has_sample = true;
+                    if (first or !self.current.eql(&next_st)) {
+                        self.current = next_st;
+                        changed = true;
+                    }
                 }
             }
         }

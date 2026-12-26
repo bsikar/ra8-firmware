@@ -216,8 +216,17 @@ test "Os status bar quick-shade, clock/connectivity sync, and power sleep button
     }));
     _ = runtime.runTick(16);
 
+    // Fresh runtime starts with unmeasured battery and unsynced clock (no fake 100% / 12:00).
+    try testing.expect(!runtime.compositor.status_bar.battery_known);
+    try testing.expect(!runtime.compositor.status_bar.clock_known);
+
     runtime.setClock(23, 59);
+    _ = runtime.services.power.updateStatus(.{ .battery_pct = 64, .voltage_mv = 7700 });
+    _ = runtime.runTick(16);
     runtime.setConnectivityStatus(true, 3, true, true);
+    try testing.expect(runtime.compositor.status_bar.battery_known);
+    try testing.expect(runtime.compositor.status_bar.clock_known);
+    try testing.expectEqual(@as(u8, 64), runtime.compositor.status_bar.battery_pct);
     try testing.expectEqual(@as(u8, 23), runtime.compositor.status_bar.hour);
     try testing.expectEqual(@as(u8, 59), runtime.compositor.status_bar.minute);
     try testing.expect(runtime.compositor.status_bar.wifi_connected);

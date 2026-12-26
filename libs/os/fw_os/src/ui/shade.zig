@@ -136,7 +136,7 @@ pub const QuickShade = struct {
             .toggle_wifi => {
                 const next = !os_inst.services.settings.getBool(.wifi_enabled);
                 _ = os_inst.services.settings.setBool(.wifi_enabled, next);
-                os_inst.setConnectivityStatus(next, if (next) 3 else 0, os_inst.bt_connected, os_inst.bt_audio_active);
+                os_inst.setConnectivityStatus(next, 0, os_inst.bt_connected, os_inst.bt_audio_active);
             },
             .toggle_bt => {
                 const next = !os_inst.services.settings.getBool(.bt_enabled);

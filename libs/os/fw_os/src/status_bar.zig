@@ -68,24 +68,36 @@ pub const WifiState = enum(u8) {
 };
 
 /// 2S Li-Ion battery pack snapshot displayed in the top status bar.
+/// Defaults to unmeasured (`pct == null`, zero voltages) so the bar never
+/// fabricates a full battery before live fuel-gauge telemetry arrives.
 pub const Battery2S = struct {
-    pct: u8 = 100,
-    pack_mv: u16 = 8200,
-    cell1_mv: u16 = 4100,
-    cell2_mv: u16 = 4100,
+    pct: ?u8 = null,
+    pack_mv: u16 = 0,
+    cell1_mv: u16 = 0,
+    cell2_mv: u16 = 0,
     charging: bool = false,
     pd_desktop: bool = false,
 
+    pub fn knownPct(self: Battery2S) ?u8 {
+        return if (self.pct) |p| @min(p, 100) else null;
+    }
+
+    pub fn isMeasured(self: Battery2S) bool {
+        return self.pct != null;
+    }
+
     pub fn clampedPct(self: Battery2S) u8 {
-        return @min(self.pct, 100);
+        return self.knownPct() orelse 0;
     }
 
     pub fn lowBattery(self: Battery2S) bool {
-        return !self.charging and self.clampedPct() <= 15;
+        const p = self.knownPct() orelse return false;
+        return !self.charging and p <= 15;
     }
 
     pub fn criticalBattery(self: Battery2S) bool {
-        return !self.charging and self.clampedPct() <= 5;
+        const p = self.knownPct() orelse return false;
+        return !self.charging and p <= 5;
     }
 
     pub fn imbalanceMv(self: Battery2S) u16 {
@@ -112,9 +124,11 @@ pub const Battery2S = struct {
 };
 
 /// Unified zero-heap status bar state model.
+/// Telemetry fields default to `null` / off so unpolled hardware renders
+/// honestly (`--:--`, `--%`, 0 signal bars, omitted unwired audio route).
 pub const StatusBarModel = struct {
-    hour: u8 = 12,
-    minute: u8 = 0,
+    hour: ?u8 = null,
+    minute: ?u8 = null,
     clock_24h: bool = true,
 
     title_buf: [24]u8 = @splat(0),
@@ -123,14 +137,19 @@ pub const StatusBarModel = struct {
     battery: Battery2S = .{},
 
     wifi_state: WifiState = .off,
-    wifi_rssi_dbm: i8 = -100,
+    wifi_rssi_dbm: ?i8 = null,
+    wifi_snr_db: ?u8 = null,
     wifi_bars_override: ?u8 = null,
 
     bt_enabled: bool = false,
     bt_connected: bool = false,
     bt_codec: BtCodec = .none,
+    bt_rssi_dbm: ?i8 = null,
+    bt_snr_db: ?u8 = null,
+    bt_link_quality_pct: ?u8 = null,
+    bt_bars_override: ?u8 = null,
 
-    audio_route: OutputRoute = .se_3_5mm,
+    audio_route: ?OutputRoute = null,
     audio_playing: bool = false,
     audio_muted: bool = false,
     audio_amp_desktop: bool = false,
@@ -143,6 +162,10 @@ pub const StatusBarModel = struct {
     thermal_state: ThermalState = .nominal,
     dark_mode: bool = false,
 
+    pub fn hasClock(self: *const StatusBarModel) bool {
+        return self.hour != null and self.minute != null;
+    }
+
     pub fn title(self: *const StatusBarModel) []const u8 {
         return self.title_buf[0..self.title_len];
     }
@@ -153,15 +176,49 @@ pub const StatusBarModel = struct {
         self.title_len = @intCast(n);
     }
 
-    /// Map RSSI (dBm) into 0..4 signal bars (honoring `wifi_bars_override`).
-    pub fn wifiBars(self: *const StatusBarModel) u8 {
-        if (self.wifi_state != .connected) return 0;
+    /// Map measured Wi-Fi RSSI (dBm) into `0..4` bars (`null` when disconnected
+    /// or unmeasured with no override).
+    pub fn wifiBarsMeasured(self: *const StatusBarModel) ?u8 {
+        if (self.wifi_state != .connected) return null;
         if (self.wifi_bars_override) |ov| return @min(ov, 4);
-        if (self.wifi_rssi_dbm >= -55) return 4;
-        if (self.wifi_rssi_dbm >= -67) return 3;
-        if (self.wifi_rssi_dbm >= -75) return 2;
-        if (self.wifi_rssi_dbm >= -85) return 1;
+        const rssi = self.wifi_rssi_dbm orelse return null;
+        if (rssi >= -55) return 4;
+        if (rssi >= -67) return 3;
+        if (rssi >= -75) return 2;
+        if (rssi >= -85) return 1;
         return 0;
+    }
+
+    /// Map RSSI (dBm) into 0..4 signal bars (honoring `wifi_bars_override`; `0` when unmeasured).
+    pub fn wifiBars(self: *const StatusBarModel) u8 {
+        return self.wifiBarsMeasured() orelse 0;
+    }
+
+    /// Map measured Bluetooth/BLE RSSI (dBm) or link quality (%) into `0..4`
+    /// signal bars (`null` when disconnected or unmeasured).
+    pub fn btBarsMeasured(self: *const StatusBarModel) ?u8 {
+        if (!self.bt_connected) return null;
+        if (self.bt_bars_override) |ov| return @min(ov, 4);
+        if (self.bt_rssi_dbm) |rssi| {
+            if (rssi >= -60) return 4;
+            if (rssi >= -70) return 3;
+            if (rssi >= -80) return 2;
+            if (rssi >= -90) return 1;
+            return 0;
+        }
+        if (self.bt_link_quality_pct) |lq| {
+            if (lq >= 75) return 4;
+            if (lq >= 50) return 3;
+            if (lq >= 25) return 2;
+            if (lq > 0) return 1;
+            return 0;
+        }
+        return null;
+    }
+
+    /// Map Bluetooth/BLE signal telemetry into 0..4 bars (`0` when disconnected or unmeasured).
+    pub fn btBars(self: *const StatusBarModel) u8 {
+        return self.btBarsMeasured() orelse 0;
     }
 
     /// Compute normalized frontlight percentage (`0..100`) from `FrontlightState`.
@@ -179,26 +236,35 @@ pub const StatusBarModel = struct {
     pub fn fromServices(
         svc: *const Services,
         fl: FrontlightState,
-        hour: u8,
-        minute: u8,
+        hour: ?u8,
+        minute: ?u8,
     ) StatusBarModel {
         var m = StatusBarModel{
-            .hour = hour % 24,
-            .minute = minute % 60,
-            .battery = Battery2S.fromPowerStatus(svc.power.status()),
+            .hour = if (hour) |h| h % 24 else null,
+            .minute = if (minute) |min| min % 60 else null,
+            .battery = if (svc.power.isMeasured())
+                Battery2S.fromPowerStatus(svc.power.status())
+            else
+                .{},
             .thermal_state = svc.thermal.status().state,
             .sync_state = svc.sync.status().state,
             .sync_progress_pct = @min(svc.sync.status().progress_pct, 100),
         };
         const audio = svc.audio.status();
-        m.audio_route = audio.route;
-        m.audio_playing = (audio.state == .playing);
-        m.audio_muted = audio.muted;
-        m.audio_amp_desktop = (audio.amp_mode == .desktop);
-        if (audio.route == .bluetooth) {
-            m.bt_enabled = true;
-            m.bt_connected = true;
-            m.bt_codec = BtCodec.parseCodecName(audio.codec());
+        const audio_active = svc.audio.isMeasured() or
+            audio.state != .stopped or
+            audio.muted or
+            audio.route != .se_3_5mm;
+        if (audio_active) {
+            m.audio_route = audio.route;
+            m.audio_playing = (audio.state == .playing);
+            m.audio_muted = audio.muted;
+            m.audio_amp_desktop = (audio.amp_mode == .desktop);
+            if (audio.route == .bluetooth) {
+                m.bt_enabled = true;
+                m.bt_connected = true;
+                m.bt_codec = BtCodec.parseCodecName(audio.codec());
+            }
         }
         m.setFrontlight(fl);
         return m;
@@ -208,14 +274,16 @@ pub const StatusBarModel = struct {
     pub fn toCompositorState(self: *const StatusBarModel) compositor_mod.StatusBarState {
         var out = compositor_mod.StatusBarState{
             .battery_pct = self.battery.clampedPct(),
+            .battery_known = self.battery.isMeasured(),
             .charging = self.battery.charging,
             .pd_desktop_mode = self.battery.pd_desktop,
             .wifi_connected = (self.wifi_state == .connected),
             .wifi_rssi_bars = self.wifiBars(),
             .bt_connected = self.bt_connected,
             .bt_audio_active = (self.bt_connected and (self.bt_codec != .none or self.audio_route == .bluetooth)),
-            .hour = self.hour % 24,
-            .minute = self.minute % 60,
+            .hour = if (self.hour) |h| h % 24 else 0,
+            .minute = if (self.minute) |min| min % 60 else 0,
+            .clock_known = self.hasClock(),
             .thermal_state = self.thermal_state,
             .dark_mode = self.dark_mode,
         };
@@ -223,10 +291,19 @@ pub const StatusBarModel = struct {
         return out;
     }
 
-    /// Format clock into `buf` (`"HH:MM"` in 24h mode, `"HH:MM A"`/`"HH:MM P"` in 12h mode).
+    /// Format clock into `buf` (`"HH:MM"` in 24h mode, `"HH:MM A"`/`"HH:MM P"` in 12h mode,
+    /// or `"--:--"` when clock telemetry is unavailable).
     pub fn formatClock(self: *const StatusBarModel, buf: *[8]u8) []const u8 {
-        const h24 = self.hour % 24;
-        const min = self.minute % 60;
+        const raw_h = self.hour orelse {
+            @memcpy(buf[0..5], "--:--");
+            return buf[0..5];
+        };
+        const raw_m = self.minute orelse {
+            @memcpy(buf[0..5], "--:--");
+            return buf[0..5];
+        };
+        const h24 = raw_h % 24;
+        const min = raw_m % 60;
         if (self.clock_24h) {
             writeTwoDigit(buf[0..2], h24);
             buf[2] = ':';
@@ -250,13 +327,21 @@ pub const StatusBarModel = struct {
         var clk_buf: [8]u8 = @splat(0);
         appendStr(buf, &pos, self.formatClock(&clk_buf));
         appendStr(buf, &pos, " BAT:");
-        appendUint(buf, &pos, self.battery.clampedPct());
-        appendStr(buf, &pos, "%");
+        if (self.battery.knownPct()) |pct| {
+            appendUint(buf, &pos, pct);
+            appendStr(buf, &pos, "%");
+        } else {
+            appendStr(buf, &pos, "--%");
+        }
         if (self.battery.charging) appendStr(buf, &pos, "+");
         if (self.battery.pd_desktop) appendStr(buf, &pos, " PD");
         if (self.wifi_state == .connected) {
             appendStr(buf, &pos, " WIFI:");
-            appendUint(buf, &pos, self.wifiBars());
+            if (self.wifiBarsMeasured()) |bars| {
+                appendUint(buf, &pos, bars);
+            } else {
+                appendStr(buf, &pos, "--");
+            }
         }
         if (self.bt_connected) {
             appendStr(buf, &pos, " BT");
@@ -265,10 +350,20 @@ pub const StatusBarModel = struct {
                 appendStr(buf, &pos, ":");
                 appendStr(buf, &pos, cl);
             }
+            if (self.btBarsMeasured()) |bars| {
+                appendStr(buf, &pos, "/");
+                appendUint(buf, &pos, bars);
+            }
         }
-        appendStr(buf, &pos, " AUD:");
-        appendStr(buf, &pos, routeLabel(self.audio_route, self.audio_amp_desktop));
-        if (self.audio_muted) appendStr(buf, &pos, "(MUTE)");
+        if (self.audio_route) |route| {
+            appendStr(buf, &pos, " AUD:");
+            appendStr(buf, &pos, routeLabel(route, self.audio_amp_desktop));
+            if (self.audio_muted) appendStr(buf, &pos, "(MUTE)");
+        } else if (self.audio_muted) {
+            appendStr(buf, &pos, " AUD:MUTE");
+        } else if (self.audio_playing) {
+            appendStr(buf, &pos, " AUD:PLAY");
+        }
         if (self.frontlight_enabled) {
             appendStr(buf, &pos, " FL:");
             appendUint(buf, &pos, @min(self.frontlight_pct, 100));
@@ -389,7 +484,7 @@ pub const StatusBarRenderer = struct {
 
         if (model.thermal_state != .nominal) {
             const lbl = thermalLabel(model.thermal_state);
-            const pill_w = measurePillWidth(theme, lbl, size_px);
+            const pill_w = measurePillWidth(eff_theme, lbl, size_px);
             if (left_x + pill_w + pad_x <= w) {
                 layout.thermal = drawPill(canvas, eff_theme, left_x, usable_h, text_y, text_h, lbl, size_px, true);
                 left_x = saturatingAddU16(left_x, layout.thermal.w + gap_x);
@@ -400,14 +495,14 @@ pub const StatusBarRenderer = struct {
         if (formatSyncBadge(model, opts.show_sync_complete, &sync_buf)) |sync_str| {
             const is_alert = (model.sync_state == .failed);
             const seg_w = if (is_alert)
-                measurePillWidth(theme, sync_str, size_px)
+                measurePillWidth(eff_theme, sync_str, size_px)
             else
                 eff_theme.measureText(sync_str, size_px).width;
             if (left_x + seg_w + pad_x <= w) {
                 if (is_alert) {
                     layout.sync = drawPill(canvas, eff_theme, left_x, usable_h, text_y, text_h, sync_str, size_px, true);
                 } else {
-                    eff_theme.drawText(canvas, left_x, text_y, sync_str, theme.accent, size_px);
+                    eff_theme.drawText(canvas, left_x, text_y, sync_str, eff_theme.accent, size_px);
                     layout.sync = Rect.init(left_x, 0, seg_w, usable_h);
                 }
                 left_x = saturatingAddU16(left_x, layout.sync.w + gap_x);
@@ -423,7 +518,7 @@ pub const StatusBarRenderer = struct {
             const bat_str = formatBatteryText(model.battery, &bat_buf);
             const is_low = model.battery.lowBattery();
             const txt_w = if (is_low)
-                measurePillWidth(theme, bat_str, size_px)
+                measurePillWidth(eff_theme, bat_str, size_px)
             else
                 eff_theme.measureText(bat_str, size_px).width;
 
@@ -432,7 +527,7 @@ pub const StatusBarRenderer = struct {
             const icon_gap: u16 = 6;
 
             const pd_w: u16 = if (model.battery.pd_desktop)
-                measurePillWidth(theme, "PD", size_px) + 6
+                measurePillWidth(eff_theme, "PD", size_px) + 6
             else
                 0;
 
@@ -479,13 +574,13 @@ pub const StatusBarRenderer = struct {
             }
         }
 
-        // 3. Audio route / mute badge.
-        if (model.audio_muted or model.audio_playing or opts.always_show_audio_route) {
+        // 3. Audio route / mute badge (omitted when route is unattached and idle).
+        if (model.audio_muted or model.audio_playing or (opts.always_show_audio_route and model.audio_route != null)) {
             var aud_buf: [12]u8 = @splat(0);
             const aud_str = formatAudioText(model, &aud_buf);
             const is_muted = model.audio_muted;
             const seg_w = if (is_muted)
-                measurePillWidth(theme, aud_str, size_px)
+                measurePillWidth(eff_theme, aud_str, size_px)
             else
                 eff_theme.measureText(aud_str, size_px).width;
             if (right_x >= left_x + seg_w) {
@@ -493,7 +588,7 @@ pub const StatusBarRenderer = struct {
                 if (is_muted) {
                     layout.audio = drawPill(canvas, eff_theme, start_x, usable_h, text_y, text_h, aud_str, size_px, true);
                 } else {
-                    const col = if (model.audio_playing) eff_theme.fg else theme.accent;
+                    const col = if (model.audio_playing) eff_theme.fg else eff_theme.accent;
                     eff_theme.drawText(canvas, start_x, text_y, aud_str, col, size_px);
                     layout.audio = Rect.init(start_x, 0, seg_w, usable_h);
                 }
@@ -501,15 +596,24 @@ pub const StatusBarRenderer = struct {
             }
         }
 
-        // 4. Bluetooth + codec badge.
+        // 4. Bluetooth + codec + optional live BLE/BT signal bars.
         if (model.bt_enabled or model.bt_connected or model.bt_codec != .none) {
             var bt_buf: [12]u8 = @splat(0);
             const bt_str = formatBtText(model, &bt_buf);
-            const seg_w = eff_theme.measureText(bt_str, size_px).width;
+            const txt_w = eff_theme.measureText(bt_str, size_px).width;
+            const bt_bars_opt = model.btBarsMeasured();
+            const bars_w: u16 = if (bt_bars_opt != null) 14 else 0;
+            const bars_gap: u16 = if (bt_bars_opt != null) 4 else 0;
+            const seg_w = txt_w + bars_gap + bars_w;
             if (right_x >= left_x + seg_w) {
                 const start_x = right_x - seg_w;
                 const col = if (model.bt_connected or model.bt_codec != .none) eff_theme.fg else eff_theme.muted;
                 eff_theme.drawText(canvas, start_x, text_y, bt_str, col, size_px);
+                if (bt_bars_opt) |bars| {
+                    const bars_h: u16 = if (usable_h >= 30) 12 else 8;
+                    const bars_y: u16 = (usable_h - bars_h) / 2;
+                    drawSignalBars(canvas, eff_theme, start_x + txt_w + bars_gap, bars_y, bars_w, bars_h, signalMask(bars), 2, 2);
+                }
                 layout.bluetooth = Rect.init(start_x, 0, seg_w, usable_h);
                 right_x = if (start_x > gap_x) start_x - gap_x else 0;
             }
@@ -539,7 +643,7 @@ pub const StatusBarRenderer = struct {
             if (fit_len > 0) {
                 const drawn = title_str[0..fit_len];
                 const drawn_w = eff_theme.measureText(drawn, size_px).width;
-                eff_theme.drawText(canvas, left_x, text_y, drawn, theme.accent, size_px);
+                eff_theme.drawText(canvas, left_x, text_y, drawn, eff_theme.accent, size_px);
                 layout.title = Rect.init(left_x, 0, drawn_w, usable_h);
             }
         }
@@ -646,83 +750,81 @@ fn drawBattery2SIcon(
     const nub_y: u16 = y +| (h -| nub_h) / 2;
     canvas.fillRect(Rect.init(x + body_w, nub_y, nub_w, nub_h), theme.fg);
 
-    // Interior proportional charge bar.
+    // Interior proportional charge bar (left empty when unmeasured).
     if (body_w > 4 and h > 4) {
         const inner_w = body_w - 4;
         const inner_h = h - 4;
-        const pct: u32 = bat.clampedPct();
-        const fill_w: u16 = @intCast((@as(u32, inner_w) * pct + 50) / 100);
-        if (fill_w > 0) {
-            const fill_color: Gray = if (bat.criticalBattery()) theme.fg else theme.fg;
-            canvas.fillRect(Rect.init(x + 2, y + 2, fill_w, inner_h), fill_color);
-        }
-        // Subtle 2S cell midpoint notch on top/bottom border to denote 2-series pack.
-        const mid_x = x + body_w / 2;
-        canvas.setPixel(mid_x, y + 1, if (fill_w >= inner_w / 2) theme.bg else theme.muted);
-        canvas.setPixel(mid_x, y + h - 2, if (fill_w >= inner_w / 2) theme.bg else theme.muted);
+        if (bat.knownPct()) |pct_u8| {
+            const pct: u32 = pct_u8;
+            const fill_w: u16 = @intCast((@as(u32, inner_w) * pct + 50) / 100);
+            if (fill_w > 0) {
+                canvas.fillRect(Rect.init(x + 2, y + 2, fill_w, inner_h), theme.fg);
+            }
+            // Subtle 2S cell midpoint notch on top/bottom border to denote 2-series pack.
+            const mid_x = x + body_w / 2;
+            canvas.setPixel(mid_x, y + 1, if (fill_w >= inner_w / 2) theme.bg else theme.muted);
+            canvas.setPixel(mid_x, y + h - 2, if (fill_w >= inner_w / 2) theme.bg else theme.muted);
 
-        // Charging indicator stripe centered inside battery body.
-        if (bat.charging) {
+            // Charging indicator stripe centered inside battery body.
+            if (bat.charging) {
+                const cy = y + h / 2;
+                const bolt_col: Gray = if (fill_w >= inner_w / 2) theme.bg else theme.fg;
+                canvas.drawHLine(x + body_w / 2 - 2, cy, 5, bolt_col);
+                canvas.drawVLine(x + body_w / 2, cy - 2, 5, bolt_col);
+            }
+        } else {
             const cy = y + h / 2;
-            const bolt_col: Gray = if (fill_w >= inner_w / 2) theme.bg else theme.fg;
-            canvas.drawHLine(x + body_w / 2 - 2, cy, 5, bolt_col);
-            canvas.drawVLine(x + body_w / 2, cy - 2, 5, bolt_col);
+            if (bat.charging) {
+                canvas.drawHLine(x + body_w / 2 - 2, cy, 5, theme.fg);
+                canvas.drawVLine(x + body_w / 2, cy - 2, 5, theme.fg);
+            } else if (body_w > 8) {
+                canvas.drawHLine(x + body_w / 2 - 1, cy, 3, theme.muted);
+            }
         }
     }
 }
 
-fn drawWifiBars(
-    canvas: *Canvas,
-    theme: *const Theme,
-    x: u16,
-    y: u16,
-    w: u16,
-    h: u16,
-    state: WifiState,
-    bars: u8,
-) void {
-    const bar_w: u16 = 3;
-    const gap: u16 = 2;
+fn drawSignalBars(canvas: *Canvas, theme: *const Theme, x: u16, y: u16, w: u16, h: u16, lit_mask: u4, bar_w: u16, gap: u16) void {
     var i: u16 = 0;
     while (i < 4) : (i += 1) {
         const bx = x + i * (bar_w + gap);
         if (bx + bar_w > x + w) break;
         const bh: u16 = @max(@as(u16, 3), @as(u16, @intCast((@as(u32, h) * (i + 1)) / 4)));
-        const by = y + (h - bh);
-        const lit: bool = switch (state) {
-            .connected => i < bars,
-            .connecting => (i % 2 == 0),
-            .disconnected, .off => false,
-        };
-        const col: Gray = if (lit) theme.fg else theme.muted;
-        canvas.fillRect(Rect.init(bx, by, bar_w, bh), col);
-    }
-
-    // Draw diagonal slash across muted bars when radio is on but disconnected.
-    if (state == .disconnected) {
-        var step: u16 = 0;
-        const span = @min(w, h);
-        while (step < span) : (step += 1) {
-            canvas.setPixel(x + step, y + step, theme.fg);
-        }
+        const col: Gray = if (((lit_mask >> @intCast(i)) & 1) != 0) theme.fg else theme.muted;
+        canvas.fillRect(Rect.init(bx, y + (h - bh), bar_w, bh), col);
     }
 }
 
-fn drawFrontlightIcon(
-    canvas: *Canvas,
-    theme: *const Theme,
-    x: u16,
-    y: u16,
-    size: u16,
-    enabled: bool,
-) void {
+fn signalMask(bars: u8) u4 {
+    return switch (@min(bars, 4)) {
+        0 => 0b0000,
+        1 => 0b0001,
+        2 => 0b0011,
+        3 => 0b0111,
+        else => 0b1111,
+    };
+}
+
+fn drawWifiBars(canvas: *Canvas, theme: *const Theme, x: u16, y: u16, w: u16, h: u16, state: WifiState, bars: u8) void {
+    const mask: u4 = switch (state) {
+        .connected => signalMask(bars),
+        .connecting => 0b0101,
+        .disconnected, .off => 0,
+    };
+    drawSignalBars(canvas, theme, x, y, w, h, mask, 3, 2);
+    if (state == .disconnected) {
+        var step: u16 = 0;
+        const span = @min(w, h);
+        while (step < span) : (step += 1) canvas.setPixel(x + step, y + step, theme.fg);
+    }
+}
+
+fn drawFrontlightIcon(canvas: *Canvas, theme: *const Theme, x: u16, y: u16, size: u16, enabled: bool) void {
     const col: Gray = if (enabled) theme.fg else theme.muted;
     const cx = x + size / 2;
     const cy = y + size / 2;
-    // Center bulb/sun core.
     canvas.fillRect(Rect.init(cx - 1, cy - 1, 3, 3), col);
     if (enabled and size >= 9) {
-        // Cardinal rays.
         canvas.drawVLine(cx, y, 2, col);
         canvas.drawVLine(cx, y + size - 2, 2, col);
         canvas.drawHLine(x, cy, 2, col);
@@ -732,12 +834,17 @@ fn drawFrontlightIcon(
 
 fn formatBatteryText(bat: Battery2S, buf: *[8]u8) []const u8 {
     var pos: usize = 0;
-    appendUint(buf, &pos, bat.clampedPct());
-    appendStr(buf, &pos, "%");
-    if (bat.charging) {
-        appendStr(buf, &pos, "+");
-    } else if (bat.criticalBattery()) {
-        appendStr(buf, &pos, "!");
+    if (bat.knownPct()) |pct| {
+        appendUint(buf, &pos, pct);
+        appendStr(buf, &pos, "%");
+        if (bat.charging) {
+            appendStr(buf, &pos, "+");
+        } else if (bat.criticalBattery()) {
+            appendStr(buf, &pos, "!");
+        }
+    } else {
+        appendStr(buf, &pos, "--%");
+        if (bat.charging) appendStr(buf, &pos, "+");
     }
     return buf[0..pos];
 }
@@ -761,7 +868,11 @@ fn formatAudioText(model: *const StatusBarModel, buf: *[12]u8) []const u8 {
         return buf[0..pos];
     }
     if (model.audio_playing) appendStr(buf, &pos, ">");
-    appendStr(buf, &pos, routeLabel(model.audio_route, model.audio_amp_desktop));
+    if (model.audio_route) |route| {
+        appendStr(buf, &pos, routeLabel(route, model.audio_amp_desktop));
+    } else {
+        appendStr(buf, &pos, "AUD");
+    }
     return buf[0..pos];
 }
 

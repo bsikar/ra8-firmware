@@ -76,8 +76,9 @@ pub const Os = struct {
     wifi_rssi_bars: u8 = 0,
     bt_connected: bool = false,
     bt_audio_active: bool = false,
-    clock_hour: u8 = 12,
+    clock_hour: u8 = 0,
     clock_minute: u8 = 0,
+    clock_known: bool = false,
     dark_mode: bool = false,
 
     pub fn init(config: OsConfig) Os {
@@ -149,6 +150,12 @@ pub const Os = struct {
     pub fn setClock(self: *Os, hour: u8, minute: u8) void {
         self.clock_hour = hour % 24;
         self.clock_minute = minute % 60;
+        self.clock_known = true;
+        self.syncStatusBar();
+    }
+
+    pub fn clearClock(self: *Os) void {
+        self.clock_known = false;
         self.syncStatusBar();
     }
 
@@ -386,6 +393,7 @@ pub const Os = struct {
         const thm = self.services.thermal.status();
         var sb = comp_mod.StatusBarState{
             .battery_pct = pwr.battery_pct,
+            .battery_known = self.services.power.isMeasured(),
             .charging = pwr.charging,
             .pd_desktop_mode = pwr.pd_desktop_ready,
             .wifi_connected = self.wifi_connected,
@@ -394,6 +402,7 @@ pub const Os = struct {
             .bt_audio_active = self.bt_audio_active,
             .hour = self.clock_hour,
             .minute = self.clock_minute,
+            .clock_known = self.clock_known,
             .thermal_state = thm.state,
             .dark_mode = self.dark_mode or self.compositor.dark_mode,
         };

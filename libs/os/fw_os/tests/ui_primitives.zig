@@ -239,6 +239,7 @@ test "ui.QuickShade sliders, toggles, dismissal, and applyToOs wiring" {
     const a_wifi = shade.handleTouch(vp, .{ .action = .tap, .x = row.x + tile_w + tile_w / 2, .y = ty }, snap);
     os.ui.QuickShade.applyToOs(&runtime, &mode, a_wifi);
     try testing.expect(runtime.wifi_connected);
+    try testing.expectEqual(@as(u8, 0), runtime.wifi_rssi_bars);
 
     const a_bt = shade.handleTouch(vp, .{ .action = .tap, .x = row.x + tile_w * 2 + tile_w / 2, .y = ty }, snap);
     os.ui.QuickShade.applyToOs(&runtime, &mode, a_bt);
