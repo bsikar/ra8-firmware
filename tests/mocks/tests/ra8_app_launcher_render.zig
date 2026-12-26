@@ -9,9 +9,9 @@ const fw_app = struct {
     pub const appimg = struct {
         pub const Format = struct {
             pub const magic: u32 = 0x46574150;
-            pub const version_v1: u32 = 0x00000001;
-            pub const version_v2: u32 = 0x00000002;
-            pub const api_version_current: u32 = 0x00000002;
+            pub const version: u32 = 0x00000003;
+            pub const api_version_current: u16 = 2;
+            pub const api_minor_current: u16 = 0;
             pub const icon_width: u32 = 16;
             pub const icon_height: u32 = 16;
             pub const icon_bytes: u32 = 64;
@@ -24,16 +24,25 @@ const fw_app = struct {
     pub const AppImgHeader = extern struct {
         magic: u32,
         format_version: u32,
+        abi_major: u16,
+        abi_minor: u16,
+        app_version_major: u16,
+        app_version_minor: u16,
+        app_version_patch: u16,
+        flags: u16,
         entry_offset: u32,
         code_size: u32,
         data_size: u32,
+        bss_size: u32,
         stack_size: u32,
-        min_api_version: u32,
-        capabilities: u32,
+        ram_cap_bytes: u32,
+        flash_cap_bytes: u32,
+        capabilities: u64,
         app_id: [32]u8,
         display_name: [32]u8,
         icon_offset: u32,
         icon_length: u32,
+        payload_sha256: [32]u8,
         signature: [64]u8,
     };
 
@@ -264,7 +273,7 @@ test "fw_app: widget launcher CRC golden + uninstall reflow" {
     try std.testing.expect(crc_a != crc_b);
 }
 
-test "fw_app: launcher reads and renders .fwapp v2 icon" {
+test "fw_app: launcher reads and renders .fwapp v3 icon" {
     var a_lib = lrMakeApp(k_lr_id_library, "library", false);
     var slots = [1]?*c.fw_app_t{null};
     var reg: c.fw_app_registry_t = .{};
@@ -277,24 +286,25 @@ test "fw_app: launcher reads and renders .fwapp v2 icon" {
     const code_len: u32 = 64;
     const data_len: u32 = 32;
     const icon_len: u32 = fw_app.appimg.Format.icon_bytes;
-    const v2_size: usize = @sizeOf(fw_app.AppImgHeader) + code_len + data_len + icon_len;
-    var v2_file: [@sizeOf(fw_app.AppImgHeader) + 64 + 32 + 64]u8 align(@alignOf(fw_app.AppImgHeader)) = @splat(0);
+    const v3_size: usize = @sizeOf(fw_app.AppImgHeader) + code_len + data_len + icon_len;
+    var v3_file: [@sizeOf(fw_app.AppImgHeader) + 64 + 32 + 64]u8 align(@alignOf(fw_app.AppImgHeader)) = @splat(0);
 
-    const hdr: *fw_app.AppImgHeader = @ptrCast(&v2_file[0]);
+    const hdr: *fw_app.AppImgHeader = @ptrCast(&v3_file[0]);
     hdr.magic = fw_app.appimg.Format.magic;
-    hdr.format_version = fw_app.appimg.Format.version_v2;
+    hdr.format_version = fw_app.appimg.Format.version;
+    hdr.abi_major = fw_app.appimg.Format.api_version_current;
+    hdr.abi_minor = fw_app.appimg.Format.api_minor_current;
     hdr.entry_offset = 0;
     hdr.code_size = code_len;
     hdr.data_size = data_len;
     hdr.stack_size = 2048;
-    hdr.min_api_version = fw_app.appimg.Format.api_version_current;
     hdr.capabilities = fw_app.appimg.Capability.display;
     hdr.icon_offset = code_len + data_len;
     hdr.icon_length = icon_len;
     @memcpy(hdr.app_id[0.."com.ra8.reader".len], "com.ra8.reader");
     @memcpy(hdr.display_name[0.."Reader".len], "Reader");
 
-    const icon_data = v2_file[@sizeOf(fw_app.AppImgHeader) + hdr.icon_offset ..];
+    const icon_data = v3_file[@sizeOf(fw_app.AppImgHeader) + hdr.icon_offset ..];
     var y: u32 = 0;
     while (y < 16) : (y += 1) {
         var x: u32 = 0;
@@ -311,23 +321,29 @@ test "fw_app: launcher reads and renders .fwapp v2 icon" {
         }
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, lrRenderAppimgIcon(&v2_file, v2_size, 108, 24));
+    try std.testing.expectEqual(c.k_ra8_ok, lrRenderAppimgIcon(&v3_file, v3_size, 108, 24));
     const crc_with_icon = lrCrc32(std.mem.sliceAsBytes(&s_lr_fb));
     try std.testing.expect(crc_with_icon != crc_base);
     try std.testing.expectEqual(k_lr_golden_icon, crc_with_icon);
 
-    var v1_file: [160 + 64]u8 align(@alignOf(u32)) = @splat(0);
-    const v1_words: [*]u32 = @ptrCast(&v1_file[0]);
-    v1_words[0] = fw_app.appimg.Format.magic;
-    v1_words[1] = fw_app.appimg.Format.version_v1;
-    v1_words[3] = 64;
-    v1_words[5] = 2048;
-    v1_words[6] = fw_app.appimg.Format.api_version_current;
-    @memcpy(v1_file[32 .. 32 + "com.ra8.v1app".len], "com.ra8.v1app");
-    @memcpy(v1_file[64 .. 64 + "V1App".len], "V1App");
-    @memset(v1_file[96 .. 96 + 64], 0x55);
+    // A v3 container with no icon returns k_ra8_err_not_found.
+    var no_icon: [@sizeOf(fw_app.AppImgHeader) + 64]u8 align(@alignOf(fw_app.AppImgHeader)) = @splat(0);
+    const no_icon_hdr: *fw_app.AppImgHeader = @ptrCast(&no_icon[0]);
+    no_icon_hdr.magic = fw_app.appimg.Format.magic;
+    no_icon_hdr.format_version = fw_app.appimg.Format.version;
+    no_icon_hdr.abi_major = fw_app.appimg.Format.api_version_current;
+    no_icon_hdr.code_size = 64;
+    no_icon_hdr.stack_size = 2048;
+    @memcpy(no_icon_hdr.app_id[0.."com.ra8.noicon".len], "com.ra8.noicon");
+    @memcpy(no_icon_hdr.display_name[0.."NoIcon".len], "NoIcon");
+    try std.testing.expectEqual(c.k_ra8_err_not_found, lrRenderAppimgIcon(&no_icon, no_icon.len, 108, 24));
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, lrRenderAppimgIcon(&v1_file, v1_file.len, 108, 24));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, lrRenderAppimgIcon(null, v2_size, 108, 24));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, lrRenderAppimgIcon(&v2_file, 32, 108, 24));
+    // Legacy v1 container is refused as validation_failed.
+    var v1_file: [160 + 64]u8 align(@alignOf(u32)) = @splat(0);
+    std.mem.writeInt(u32, v1_file[0..4], fw_app.appimg.Format.magic, .little);
+    std.mem.writeInt(u32, v1_file[4..8], 1, .little);
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, lrRenderAppimgIcon(&v1_file, v1_file.len, 108, 24));
+
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, lrRenderAppimgIcon(null, v3_size, 108, 24));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, lrRenderAppimgIcon(&v3_file, 32, 108, 24));
 }

@@ -1,9 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Admission tests for the `.fwapp` gate: the refusal order, the unsigned
-//! rule, and what the gate does with each backend verdict. The backend here
-//! is a spy, so every test can say whether the signature was spent at all.
+//! Admission tests for the `.fwapp` v3 gate: the refusal order, SHA-256 payload
+//! digest check, unsigned rule, legacy v1/v2 refusal, and backend verdicts.
 
 const std = @import("std");
 const gate = @import("appimg_verify");
@@ -15,6 +14,7 @@ comptime {
 
 const header_bytes = @sizeOf(appimg.Header);
 const key: [gate.pubkey_bytes]u8 = @splat(0x11);
+const Sha256 = std.crypto.hash.sha2.Sha256;
 
 /// Backend stand-in: records whether it was called, answers as told.
 const Spy = struct {
@@ -52,10 +52,11 @@ fn goodHeader() appimg.Header {
     var h = std.mem.zeroes(appimg.Header);
     h.magic = appimg.Format.magic;
     h.format_version = appimg.Format.version;
+    h.abi_major = appimg.Format.api_version_current;
+    h.abi_minor = appimg.Format.api_minor_current;
     h.code_size = 256;
     h.data_size = 64;
     h.stack_size = appimg.Format.stack_min;
-    h.min_api_version = appimg.Format.api_version_current;
     h.capabilities = appimg.Capability.display;
     @memcpy(h.app_id[0..11], "com.ex.rdr\x00");
     @memset(&h.signature, 0xAB);
@@ -63,41 +64,50 @@ fn goodHeader() appimg.Header {
 }
 
 fn imageOf(allocator: std.mem.Allocator, h: appimg.Header) ![]u8 {
-    const hdr_size = h.headerSize();
-    const buf = try allocator.alloc(u8, hdr_size + h.payloadLen());
+    var copy = h;
+    const hdr_size = copy.headerSize();
+    const buf = try allocator.alloc(u8, hdr_size + copy.payloadLen());
     @memset(buf, 0);
-    if (h.format_version == appimg.Format.version_v1) {
-        @memcpy(buf[0..appimg.Header.signature_offset_v1], std.mem.asBytes(&h)[0..appimg.Header.signature_offset_v1]);
-        @memcpy(buf[appimg.Header.signature_offset_v1..hdr_size], &h.signature);
-    } else {
-        @memcpy(buf[0..hdr_size], std.mem.asBytes(&h));
-    }
+    Sha256.hash(buf[hdr_size..], &copy.payload_sha256, .{});
+    @memcpy(buf[0..hdr_size], std.mem.asBytes(&copy));
     return buf;
 }
 
-test "the signed message is the header prefix and then the payload" {
+test "the signed message is the v3 header prefix (160B) and then the payload" {
     const h = goodHeader();
     const image = try imageOf(std.testing.allocator, h);
     defer std.testing.allocator.free(image);
 
     const msg = try gate.signedMessage(h, image);
-    try std.testing.expectEqual(@as(usize, 104), msg.head.len);
+    try std.testing.expectEqual(@as(usize, 160), msg.head.len);
     try std.testing.expectEqual(h.payloadLen(), msg.tail.len);
     try std.testing.expectEqual(image.ptr, msg.head.ptr);
     try std.testing.expectEqual(@intFromPtr(image.ptr) + header_bytes, @intFromPtr(msg.tail.ptr));
 }
 
-test "format v1 signed message uses 96-byte header prefix and 160-byte payload offset" {
-    var h = goodHeader();
-    h.format_version = appimg.Format.version_v1;
+test "legacy format v1 and v2 images are refused before the backend is reached" {
+    var spy = Spy{ .answer = .good };
+    var v1: [160 + 64]u8 = @splat(0);
+    std.mem.writeInt(u32, v1[0..4], appimg.Format.magic, .little);
+    std.mem.writeInt(u32, v1[4..8], 1, .little);
+    try std.testing.expectError(appimg.Error.Validation, gate.verify(spy.backend(appimg.Capability.known), &v1));
+
+    var v2: [168 + 64]u8 = @splat(0);
+    std.mem.writeInt(u32, v2[0..4], appimg.Format.magic, .little);
+    std.mem.writeInt(u32, v2[4..8], 2, .little);
+    try std.testing.expectError(appimg.Error.Validation, gate.verify(spy.backend(appimg.Capability.known), &v2));
+    try std.testing.expectEqual(@as(u32, 0), spy.calls);
+}
+
+test "a payload SHA-256 mismatch is refused before the backend is reached" {
+    var spy = Spy{ .answer = .good };
+    const h = goodHeader();
     const image = try imageOf(std.testing.allocator, h);
     defer std.testing.allocator.free(image);
 
-    const msg = try gate.signedMessage(h, image);
-    try std.testing.expectEqual(@as(usize, 96), msg.head.len);
-    try std.testing.expectEqual(h.payloadLen(), msg.tail.len);
-    try std.testing.expectEqual(image.ptr, msg.head.ptr);
-    try std.testing.expectEqual(@intFromPtr(image.ptr) + 160, @intFromPtr(msg.tail.ptr));
+    image[header_bytes] ^= 0x01;
+    try std.testing.expectError(gate.Error.BadSignature, gate.verify(spy.backend(appimg.Capability.display), image));
+    try std.testing.expectEqual(@as(u32, 0), spy.calls);
 }
 
 test "the signed message refuses an image too short for its payload" {
@@ -128,7 +138,7 @@ test "the backend sees both signed runs, at their real lengths" {
     defer std.testing.allocator.free(image);
 
     _ = try gate.verify(spy.backend(appimg.Capability.display), image);
-    try std.testing.expectEqual(@as(u32, 104), spy.saw_head_len);
+    try std.testing.expectEqual(@as(u32, 160), spy.saw_head_len);
     try std.testing.expectEqual(@as(u32, 320), spy.saw_tail_len);
 }
 
@@ -168,7 +178,7 @@ test "a grant carrying an undefined bit refuses as malformed, not access-denied"
 
     try std.testing.expectError(
         appimg.Error.Validation,
-        gate.verify(spy.backend(appimg.Capability.known | 0x40), image),
+        gate.verify(spy.backend(appimg.Capability.known | 0x10000), image),
     );
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
 }

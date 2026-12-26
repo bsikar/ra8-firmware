@@ -57,7 +57,8 @@ fn goodHeader() fw_app.AppImgHeader {
     hdr.code_size = k_verify_test_code;
     hdr.data_size = k_verify_test_data;
     hdr.stack_size = k_verify_test_stack;
-    hdr.min_api_version = fw_app.appimg.Format.api_version_current;
+    hdr.abi_major = fw_app.appimg.Format.api_version_current;
+    hdr.abi_minor = fw_app.appimg.Format.api_minor_current;
     hdr.capabilities = fw_app.appimg.Capability.display;
     copyBytes(&hdr.app_id, "com.ra8.reader");
     copyBytes(&hdr.display_name, "Reader");
@@ -68,10 +69,12 @@ fn goodHeader() fw_app.AppImgHeader {
 }
 
 fn buildImage(hdr: *const fw_app.AppImgHeader, image: []u8) void {
-    @memcpy(image[0..@sizeOf(fw_app.AppImgHeader)], std.mem.asBytes(hdr));
     for (@sizeOf(fw_app.AppImgHeader)..k_verify_test_file) |i| {
         image[i] = @as(u8, @truncate(i & 0xFF));
     }
+    var copy = hdr.*;
+    std.crypto.hash.sha2.Sha256.hash(image[@sizeOf(fw_app.AppImgHeader)..k_verify_test_file], &copy.payload_sha256, .{});
+    @memcpy(image[0..@sizeOf(fw_app.AppImgHeader)], std.mem.asBytes(&copy));
 }
 
 test "valid image admitted" {
@@ -151,7 +154,6 @@ test "tampered image refused" {
     var image: [k_verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
-    image[@sizeOf(fw_app.AppImgHeader) + 4] ^= 0xFF;
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x33;
@@ -163,7 +165,17 @@ test "tampered image refused" {
         .granted = fw_app.appimg.Capability.display,
     };
 
+    // Backend signature rejection reaches the spy and reports crc_mismatch.
     var out = std.mem.zeroes(fw_app.AppImgHeader);
+    try std.testing.expectEqual(
+        c.k_ra8_err_crc_mismatch,
+        fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
+    );
+    try std.testing.expectEqual(@as(u32, 1), spy.calls);
+    try std.testing.expectEqual(@as(u32, 0), out.magic);
+
+    // Payload tamper fails SHA-256 integrity before consulting the backend.
+    image[@sizeOf(fw_app.AppImgHeader) + 4] ^= 0xFF;
     try std.testing.expectEqual(
         c.k_ra8_err_crc_mismatch,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
@@ -303,31 +315,28 @@ test "signed message truncated" {
     try std.testing.expect(msg.tail != null);
 }
 
-const k_prod_test_pubkey = [fw_app.appimg_verify.pubkey_bytes]u8{
-    0x58, 0x93, 0x66, 0x04, 0xAB, 0xDA, 0x11, 0x2B, 0xC9, 0x49, 0x33,
-    0x56, 0x9C, 0x82, 0xF8, 0xD0, 0xCC, 0x0D, 0xDF, 0x92, 0xA3, 0xF8,
-    0x32, 0x9F, 0x2F, 0x44, 0x8F, 0x7F, 0x48, 0x4A, 0x59, 0x4C,
-};
-
-const k_prod_valid_sig = [fw_app.appimg.Width.signature]u8{
-    0x4F, 0xA9, 0x10, 0x8F, 0x95, 0x12, 0xA1, 0x52, 0x42, 0xF7, 0x29, 0x34,
-    0x83, 0xD6, 0xC0, 0xD2, 0x11, 0x1A, 0x5D, 0x33, 0x91, 0x13, 0xD2, 0x7F,
-    0xB5, 0x1E, 0x96, 0xED, 0x74, 0x6D, 0x0F, 0x62, 0x07, 0x39, 0xC7, 0x48,
-    0x9F, 0x17, 0x8D, 0xC9, 0x10, 0x10, 0x6C, 0x5E, 0x82, 0xFD, 0x77, 0x2A,
-    0xDD, 0xE6, 0xC1, 0x2F, 0xCE, 0x7B, 0xC8, 0xFC, 0x9B, 0xD6, 0x63, 0x66,
-    0x69, 0x44, 0x1C, 0x06,
-};
-
 test "production Ed25519 backend admits valid and refuses tampered/unsigned/wrong key" {
+    const Ed25519 = std.crypto.sign.Ed25519;
+    const seed: [Ed25519.KeyPair.seed_length]u8 = @splat(0x24);
+    const kp = try Ed25519.KeyPair.generateDeterministic(seed);
+    const pubkey = kp.public_key.toBytes();
+
     var image: [k_verify_test_file]u8 = @splat(0);
-    var hdr = goodHeader();
-    @memcpy(&hdr.signature, &k_prod_valid_sig);
+    const hdr = goodHeader();
     buildImage(&hdr, &image);
+
+    const sig_off = @offsetOf(fw_app.AppImgHeader, "signature");
+    const hdr_size = @sizeOf(fw_app.AppImgHeader);
+    var signed_buf: [sig_off + k_verify_test_code + k_verify_test_data]u8 = undefined;
+    @memcpy(signed_buf[0..sig_off], image[0..sig_off]);
+    @memcpy(signed_buf[sig_off..], image[hdr_size..k_verify_test_file]);
+    const sig = (try kp.sign(&signed_buf, null)).toBytes();
+    @memcpy(image[sig_off..][0..fw_app.appimg.Width.signature], &sig);
 
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&ra8_appimg_ed25519_verify),
         .verify_ctx = null,
-        .public_key = &k_prod_test_pubkey,
+        .public_key = &pubkey,
         .granted = fw_app.appimg.Capability.display,
     };
     var out = std.mem.zeroes(fw_app.AppImgHeader);
@@ -342,7 +351,7 @@ test "production Ed25519 backend admits valid and refuses tampered/unsigned/wron
     try std.testing.expectEqual(@as(u32, 0), out.magic);
     image[image.len - 1] ^= 0x01;
 
-    var wrong_key = k_prod_test_pubkey;
+    var wrong_key = pubkey;
     wrong_key[0] ^= 0x01;
     const wrong_gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&ra8_appimg_ed25519_verify),
@@ -355,7 +364,6 @@ test "production Ed25519 backend admits valid and refuses tampered/unsigned/wron
         fw_app.ra8_appimg_verify(&wrong_gate, &image, image.len, &out),
     );
 
-    const sig_off = @offsetOf(fw_app.AppImgHeader, "signature");
     @memset(image[sig_off..][0..fw_app.appimg.Width.signature], 0);
     try std.testing.expectEqual(
         c.k_ra8_err_validation_failed,

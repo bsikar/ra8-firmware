@@ -6,7 +6,7 @@ Legible touch-to-LED `fw_rtos` Module demo.
 
 1. `mod_touch_led_m33/module_start.zig` compiles into a Cortex-M33 `fw_rtos` module
    binary and packs into `zig-out/arm/mod_touch_led_m33.fwapp` with capabilities
-   `display | led` (`0x1 | 0x8 = 0x9`, `min_api_version = 2`).
+   `display | led` (`0x1 | 0x8 = 0x9`, `abi_major = 2`).
 2. `mod_touch_led_m85` embeds that signed `.fwapp` in `.txm_module` MRAM and on
    boot brings up EK-RA8D2 clocks, MSTP, timebase, UART console, LED1 (P600),
    and GT911 touch (`ra8_board_touch_open`).

@@ -1,6 +1,6 @@
 # RA8 `.fwapp` SDK, Sandbox & Runtime Specification
 
-This document specifies the signed `.fwapp` package format (v1/v2/v3), the capability sandbox (`libs/os/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/os/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/os/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/os/fw_app/src/internal/syscall_abi.zig`), and the freestanding Zig App SDK (`libs/os/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
+This document specifies the signed `.fwapp` v3 package format, the capability sandbox (`libs/os/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/os/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/os/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/os/fw_app/src/internal/syscall_abi.zig`), and the freestanding Zig App SDK (`libs/os/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
 
 ---
 
@@ -25,7 +25,7 @@ All runtime components are pure freestanding Zig with zero heap allocation, zero
 
 ## 2. `.fwapp` Binary Package Format
 
-Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp icon) remain supported by `libs/os/fw_app/src/internal/appimg.zig` and are automatically normalized by `package_v3.parseWithLimits` / `package_v3.verify`.
+Format revision 3 (224-byte header) is the sole supported `.fwapp` container format across `appimg.zig`, `package_v3.zig`, `fwapp_pack`, and all RTOS module loaders. Retired `v1` and `v2` headers are explicitly rejected.
 
 ### Format Revision 3 Header (`HeaderV3`, 224 bytes, little-endian, zero padding)
 
@@ -61,7 +61,7 @@ Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp 
 3. **Unsigned rejection**: an all-zero 64-byte signature field fails with `Error.UnsignedImage` before consulting the crypto verifier.
 4. **Ed25519 verification**: verifies `signature` over the two non-contiguous runs `header[0..signature_offset]` and `payload` under the pinned 32-byte Ed25519 public key.
 
-Zero-heap deterministic signing is provided by `package_v3.packInto(...)`, which derives a message-bound SHA-256 nonce for `Ed25519.KeyPair.signerWithBaseNonce` and requires no allocator or host RNG. Legacy v1/v2 RTOS module images can still be packed from the CLI using `fwapp_pack` (`libs/os/fw_app/tools/fwapp_pack.zig`).
+Zero-heap deterministic signing is provided by `package_v3.packInto(...)`, which derives a message-bound SHA-256 nonce for `Ed25519.KeyPair.signerWithBaseNonce` and requires no allocator or host RNG. RTOS module images are packed into canonical v3 containers from the CLI using `fwapp_pack` (`libs/os/fw_app/tools/fwapp_pack.zig`).
 
 ---
 
@@ -226,7 +226,7 @@ Run the in-repo host unit, conformance, integration, and freestanding Cortex-M85
 # Capability sandbox standalone tests
 zig test libs/os/fw_rtos/src/cap_sandbox.zig
 
-# fw_app: v1/v2/v3 package, ABI version-skew, dual-slot installer, watchdog, lifecycle integration
+# fw_app: v3 package, ABI version-skew, dual-slot installer, watchdog, lifecycle integration
 (cd libs/os/fw_app && zig build test -j1)
 
 # fw_app_sdk: SDK tests, 4 sample app end-to-end tests, and Cortex-M85 freestanding build

@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Versioned `.fwapp` binary package format v3 (`RA8FW-1803`) with full
-//! backward-compatible parsing of legacy v1 (160B) and v2 (168B) containers.
+//! Versioned `.fwapp` binary package format v3 (`RA8FW-1803`), the sole
+//! supported `.fwapp` container format (224-byte header; legacy v1/v2 rejected).
 //!
 //! Format v3 extends `.fwapp` to a 224-byte naturally aligned `extern struct`
 //! header carrying:
@@ -60,8 +60,6 @@ pub const Flags = struct {
 /// Format constants for `.fwapp` v3.
 pub const Format = struct {
     pub const magic: u32 = appimg.Format.magic;
-    pub const version_v1: u32 = appimg.Format.version_v1;
-    pub const version_v2: u32 = appimg.Format.version_v2;
     pub const version_v3: u32 = 0x0000_0003;
     pub const header_bytes_v3: usize = 224;
     pub const signature_offset_v3: usize = 160;
@@ -135,6 +133,8 @@ pub const HeaderV3 = extern struct {
 
 comptime {
     std.debug.assert(@sizeOf(HeaderV3) == Format.header_bytes_v3);
+    std.debug.assert(@sizeOf(HeaderV3) == @sizeOf(appimg.Header));
+    std.debug.assert(@offsetOf(HeaderV3, "signature") == appimg.Header.signature_offset);
     std.debug.assert(@offsetOf(HeaderV3, "capability_mask") == 48);
     std.debug.assert(@offsetOf(HeaderV3, "app_id") == 56);
     std.debug.assert(@offsetOf(HeaderV3, "display_name") == 88);
@@ -162,7 +162,7 @@ pub const Error = error{
     SigningFailed,
 };
 
-/// Normalized in-memory manifest produced from v1, v2, or v3 containers.
+/// Normalized in-memory manifest produced from a v3 `.fwapp` container.
 pub const NormalizedManifest = struct {
     format_version: u32,
     abi_major: u16,
@@ -364,7 +364,8 @@ pub fn packInto(
     return out_buf[0..need];
 }
 
-/// Parse any `.fwapp` container (v1, v2, or v3) without verifying the Ed25519 signature.
+/// Parse a v3 `.fwapp` container without verifying the Ed25519 signature.
+/// Rejects legacy v1/v2 or unknown format revisions with `Error.UnsupportedFormat`.
 pub fn parseWithLimits(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
     if (bytes.len < 8) return Error.ShortImage;
     const magic = std.mem.readInt(u32, bytes[0..4], .little);
@@ -372,7 +373,6 @@ pub fn parseWithLimits(bytes: []const u8, limits: PlatformLimits) Error!Normaliz
 
     const version = std.mem.readInt(u32, bytes[4..8], .little);
     return switch (version) {
-        Format.version_v1, Format.version_v2 => parseLegacy(bytes, limits),
         Format.version_v3 => parseV3(bytes, limits),
         else => Error.UnsupportedFormat,
     };
@@ -395,58 +395,6 @@ pub fn verify(policy: AdmissionPolicy, bytes: []const u8) Error!NormalizedManife
         return Error.BadSignature;
     }
     return manifest;
-}
-
-fn parseLegacy(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
-    const hdr = appimg.parse(bytes) catch |err| return switch (err) {
-        appimg.Error.ShortImage => Error.ShortImage,
-        appimg.Error.Unsupported => Error.UnsupportedAbi,
-        appimg.Error.OutOfRange => Error.OutOfRange,
-        appimg.Error.Validation => Error.InvalidIdentity,
-    };
-
-    const abi_major: u16 = std.math.cast(u16, hdr.min_api_version) orelse return Error.UnsupportedAbi;
-    if (abi_major > limits.host_abi_major) return Error.UnsupportedAbi;
-
-    const ram_needed = std.math.add(u32, hdr.data_size, hdr.stack_size) catch return Error.BudgetExceeded;
-    const flash_needed = std.math.add(u32, hdr.code_size, hdr.data_size) catch return Error.BudgetExceeded;
-    if (ram_needed > limits.max_ram_bytes or hdr.stack_size > limits.max_stack_bytes or flash_needed > limits.max_flash_bytes) {
-        return Error.BudgetExceeded;
-    }
-
-    const payload_off = hdr.headerSize();
-    const payload_len = hdr.payloadLen();
-    if (payload_off > bytes.len or payload_len > bytes.len - payload_off) return Error.ShortImage;
-    var digest: [Format.sha256_bytes]u8 = @splat(0);
-    Sha256.hash(bytes[payload_off..][0..payload_len], &digest, .{});
-
-    return .{
-        .format_version = hdr.format_version,
-        .abi_major = abi_major,
-        .abi_minor = 0,
-        .app_version_major = 0,
-        .app_version_minor = 0,
-        .app_version_patch = 0,
-        .flags = Flags.none,
-        .entry_offset = hdr.entry_offset,
-        .code_size = hdr.code_size,
-        .data_size = hdr.data_size,
-        .bss_size = 0,
-        .stack_size = hdr.stack_size,
-        .ram_cap_bytes = ram_needed,
-        .flash_cap_bytes = flash_needed,
-        .capability_mask = @as(u64, hdr.capabilities),
-        .app_id = hdr.app_id,
-        .display_name = hdr.display_name,
-        .header_size = hdr.headerSize(),
-        .signature_offset = hdr.signatureOffset(),
-        .payload_offset = payload_off,
-        .payload_len = payload_len,
-        .icon_offset = hdr.icon_offset,
-        .icon_length = hdr.icon_length,
-        .payload_sha256 = digest,
-        .signature = hdr.signature,
-    };
 }
 
 fn parseV3(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {

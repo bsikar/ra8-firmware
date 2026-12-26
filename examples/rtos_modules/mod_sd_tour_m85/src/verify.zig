@@ -19,16 +19,11 @@ pub const public_key = pinned_pubkey.pinned();
 /// Capability bits this host grants: display and storage, the ones the tour
 /// module's manifest asks for (appimg.zig: display 0x1, storage 0x2).
 pub const granted: u32 = 0x1 | 0x2;
-/// sizeof(appimg.Header): the module payload starts here.
-pub const header_bytes = 168;
+/// sizeof(appimg.Header): canonical format v3 header (224 bytes).
+pub const header_bytes = appimg_verify.image.Format.header_bytes;
 
-/// Dynamic header size based on format version: 160 for v1, 168 for v2.
-pub fn headerBytes(bytes: []const u8) usize {
-    if (bytes.len >= 8) {
-        const version = std.mem.readInt(u32, bytes[4..8], .little);
-        if (version == 1) return 160;
-        if (version == 2) return 168;
-    }
+/// Canonical format v3 header size (224 bytes).
+pub fn headerBytes(_: []const u8) usize {
     return header_bytes;
 }
 
@@ -81,15 +76,13 @@ pub const Manifest = struct {
     capabilities: u32,
 };
 
-/// Reads the manifest out of the admitted image's fixed-width header
-/// (appimg.Header: eight u32 words, then app_id 32, display_name 32,
-/// signature 64).
+/// Reads the manifest out of the admitted image's canonical v3 header.
 pub fn manifest(bytes: []const u8) ?Manifest {
-    const hdr_len = headerBytes(bytes);
-    if (bytes.len < hdr_len) return null;
-    const capabilities = std.mem.readInt(u32, bytes[7 * @sizeOf(u32) ..][0..4], .little);
-    const field = bytes[8 * @sizeOf(u32) ..][0..32];
+    const header = appimg_verify.image.parse(bytes) catch return null;
+    const app_id_off = @offsetOf(appimg_verify.image.Header, "app_id");
+    const field = bytes[app_id_off..][0..appimg_verify.image.Width.app_id];
     const end = std.mem.indexOfScalar(u8, field, 0) orelse field.len;
     if (end == 0) return null;
+    const capabilities = std.math.cast(u32, header.capabilities) orelse return null;
     return .{ .app_id = field[0..end], .capabilities = capabilities };
 }

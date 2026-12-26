@@ -466,13 +466,14 @@ pub const AppImgVerifier = extern struct {
 comptime {
     const word = @sizeOf(usize);
 
-    std.debug.assert(@sizeOf(AppImgHeader) == 168);
-    std.debug.assert(@offsetOf(AppImgHeader, "capabilities") == 28);
-    std.debug.assert(@offsetOf(AppImgHeader, "app_id") == 32);
-    std.debug.assert(@offsetOf(AppImgHeader, "display_name") == 64);
-    std.debug.assert(@offsetOf(AppImgHeader, "icon_offset") == 96);
-    std.debug.assert(@offsetOf(AppImgHeader, "icon_length") == 100);
-    std.debug.assert(@offsetOf(AppImgHeader, "signature") == 104);
+    std.debug.assert(@sizeOf(AppImgHeader) == 224);
+    std.debug.assert(@offsetOf(AppImgHeader, "capabilities") == 48);
+    std.debug.assert(@offsetOf(AppImgHeader, "app_id") == 56);
+    std.debug.assert(@offsetOf(AppImgHeader, "display_name") == 88);
+    std.debug.assert(@offsetOf(AppImgHeader, "icon_offset") == 120);
+    std.debug.assert(@offsetOf(AppImgHeader, "icon_length") == 124);
+    std.debug.assert(@offsetOf(AppImgHeader, "payload_sha256") == 128);
+    std.debug.assert(@offsetOf(AppImgHeader, "signature") == 160);
 
     std.debug.assert(@sizeOf(AppImgSpan) == 8);
     std.debug.assert(@offsetOf(AppImgSpan, "length") == 4);

@@ -7,7 +7,7 @@
 //!
 //! SEED_FILE holds the raw 32-byte Ed25519 seed. CAPABILITIES is a number in
 //! any base Zig parses (`0x1` for display). Optional --icon specifies a 64-byte
-//! 2-bit grayscale packed 16x16 icon to include in format v2 metadata.
+//! 2-bit grayscale packed 16x16 icon to include in format v3 metadata.
 
 const std = @import("std");
 const module_pack = @import("module_pack");

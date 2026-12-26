@@ -15,7 +15,7 @@
 //!
 //! Requests are append-only. A number is never reused or renumbered, and a
 //! call whose meaning changes gets a new number. `version` counts the
-//! generations; a `.fwapp` whose `min_api_version` is above it is refused at
+//! generations; a `.fwapp` whose `abi_major` is above it is refused at
 //! load (`appimg.parse`), so a module never calls a number this firmware does
 //! not serve.
 

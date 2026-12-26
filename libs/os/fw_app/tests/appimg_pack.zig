@@ -3,7 +3,7 @@
 //!
 //! Round-trip tests for the `.fwapp` packer: what it signs, the gate admits
 //! under the matching key, and any change to the signed bytes, the key or the
-//! signature itself is refused. Format v2 with and without icon metadata.
+//! signature itself is refused. Canonical format v3 with and without icon metadata.
 
 const std = @import("std");
 const pack = @import("appimg_pack");
@@ -48,7 +48,7 @@ test "a packed image is admitted under its own key with the manifest intact" {
 
     const head = try admit(bytes, key_pair);
     try std.testing.expectEqual(@as(usize, header_bytes + code.len + data.len), bytes.len);
-    try std.testing.expectEqual(@as(u32, 2), head.format_version);
+    try std.testing.expectEqual(@as(u32, 3), head.format_version);
     try std.testing.expectEqual(@as(u32, 4), head.entry_offset);
     try std.testing.expectEqual(@as(u32, code.len), head.code_size);
     try std.testing.expectEqual(@as(u32, data.len), head.data_size);
@@ -70,7 +70,7 @@ test "a packed image with icon is admitted and icon matches" {
     defer std.testing.allocator.free(bytes);
 
     const head = try admit(bytes, key_pair);
-    try std.testing.expectEqual(@as(u32, 2), head.format_version);
+    try std.testing.expectEqual(@as(u32, 3), head.format_version);
     try std.testing.expectEqual(@as(u32, code.len + data.len), head.icon_offset);
     try std.testing.expectEqual(@as(u32, 64), head.icon_length);
     try std.testing.expectEqual(@as(usize, header_bytes + code.len + data.len + 64), bytes.len);
@@ -169,17 +169,21 @@ test "a manifest the parser would refuse is never assembled" {
     );
 }
 
-test "legacy format v1 packaging can be requested explicitly" {
-    var v1_manifest = manifest;
-    v1_manifest.format_version = appimg.Format.version_v1;
-
+test "packed v3 image carries valid payload_sha256 and 224-byte header" {
     const key_pair = try keyPair(0x42);
-    const bytes = try pack.pack(std.testing.allocator, v1_manifest, &code, &data, key_pair);
+    const bytes = try signedImage(key_pair);
     defer std.testing.allocator.free(bytes);
 
     const head = try admit(bytes, key_pair);
-    try std.testing.expectEqual(@as(u32, 1), head.format_version);
-    try std.testing.expectEqual(@as(usize, 160 + code.len + data.len), bytes.len);
+    try std.testing.expectEqual(@as(u32, 3), head.format_version);
+    try std.testing.expectEqual(@as(usize, 224 + code.len + data.len), bytes.len);
+
+    var expected_sha: [32]u8 = undefined;
+    var hasher = std.crypto.hash.sha2.Sha256.init(.{});
+    hasher.update(&code);
+    hasher.update(&data);
+    hasher.final(&expected_sha);
+    try std.testing.expectEqualSlices(u8, &expected_sha, &head.payload_sha256);
 }
 
 test "header rejects code_len + data_len u32 overflow when icon is present" {

@@ -114,6 +114,13 @@ pub fn verify(backend: Backend, bytes: []const u8) Error!appimg.Header {
     if (signatureAbsent(&header.signature)) return appimg.Error.Validation;
 
     const msg = try signedMessage(header, bytes);
+
+    var digest: [appimg.Width.sha256]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(msg.tail, &digest, .{});
+    if (!std.crypto.timing_safe.eql([appimg.Width.sha256]u8, digest, header.payload_sha256)) {
+        return Error.BadSignature;
+    }
+
     return switch (backend.verify(backend.ctx, msg, &header.signature, backend.public_key)) {
         .good => header,
         .unsupported => appimg.Error.Unsupported,

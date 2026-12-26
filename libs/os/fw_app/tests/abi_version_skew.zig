@@ -258,35 +258,23 @@ test "request numbers, status words, and capability bits remain strictly append-
     try std.testing.expectEqual(@as(u64, api.abi.Capability.led), pkg.CapMask.led);
 }
 
-test "legacy v1 and v2 signed .fwapp containers admit cleanly on a v3 host" {
+test "v3 containers packed by appimg_pack admit on v3 host while legacy v1/v2 are rejected" {
     const seed: [32]u8 = @splat(0x19);
     const kp = try Ed25519.KeyPair.generateDeterministic(seed);
     const pubkey = kp.public_key.toBytes();
     const code: [64]u8 = @splat(0x47);
-
-    const v1_img = try appimg_pack.pack(std.testing.allocator, .{
-        .entry_offset = 0,
-        .stack_size = 2048,
-        .app_id = "com.ra8.legacy_v1",
-        .display_name = "Legacy V1",
-        .min_api_version = 1,
-        .capabilities = api.abi.Capability.display,
-        .format_version = 1,
-    }, &code, &.{}, kp);
-    defer std.testing.allocator.free(v1_img);
-
     const icon: [64]u8 = @splat(0x55);
-    const v2_img = try appimg_pack.pack(std.testing.allocator, .{
+
+    const v3_img = try appimg_pack.pack(std.testing.allocator, .{
         .entry_offset = 0,
         .stack_size = 2048,
-        .app_id = "com.ra8.legacy_v2",
-        .display_name = "Legacy V2",
-        .min_api_version = 2,
+        .app_id = "com.ra8.v3_app",
+        .display_name = "V3 App",
+        .abi_major = 2,
         .capabilities = api.abi.Capability.display | api.abi.Capability.led,
         .icon = &icon,
-        .format_version = 2,
     }, &code, &.{}, kp);
-    defer std.testing.allocator.free(v2_img);
+    defer std.testing.allocator.free(v3_img);
 
     const policy: pkg.AdmissionPolicy = .{
         .public_key = &pubkey,
@@ -294,16 +282,21 @@ test "legacy v1 and v2 signed .fwapp containers admit cleanly on a v3 host" {
         .limits = .{ .host_abi_major = 3, .host_abi_minor = 0 },
     };
 
-    const m1 = try pkg.verify(policy, v1_img);
-    try std.testing.expectEqual(@as(u32, 1), m1.format_version);
-    try std.testing.expectEqual(@as(u16, 1), m1.abi_major);
-    try std.testing.expectEqual(pkg.CapMask.display, m1.capability_mask);
+    const m3 = try pkg.verify(policy, v3_img);
+    try std.testing.expectEqual(@as(u32, 3), m3.format_version);
+    try std.testing.expectEqual(@as(u16, 2), m3.abi_major);
+    try std.testing.expectEqual(pkg.CapMask.display | pkg.CapMask.led, m3.capability_mask);
+    try std.testing.expectEqual(@as(usize, 64), m3.iconSlice(v3_img).?.len);
 
-    const m2 = try pkg.verify(policy, v2_img);
-    try std.testing.expectEqual(@as(u32, 2), m2.format_version);
-    try std.testing.expectEqual(@as(u16, 2), m2.abi_major);
-    try std.testing.expectEqual(pkg.CapMask.display | pkg.CapMask.led, m2.capability_mask);
-    try std.testing.expectEqual(@as(usize, 64), m2.iconSlice(v2_img).?.len);
+    var legacy_v1: [160 + 64]u8 = @splat(0);
+    std.mem.writeInt(u32, legacy_v1[0..4], pkg.Format.magic, .little);
+    std.mem.writeInt(u32, legacy_v1[4..8], 1, .little);
+    try std.testing.expectError(pkg.Error.UnsupportedFormat, pkg.verify(policy, &legacy_v1));
+
+    var legacy_v2: [168 + 64]u8 = @splat(0);
+    std.mem.writeInt(u32, legacy_v2[0..4], pkg.Format.magic, .little);
+    std.mem.writeInt(u32, legacy_v2[4..8], 2, .little);
+    try std.testing.expectError(pkg.Error.UnsupportedFormat, pkg.verify(policy, &legacy_v2));
 }
 
 test "version-skew host gating: v1/v2 host rejects newer requests without touching backend" {

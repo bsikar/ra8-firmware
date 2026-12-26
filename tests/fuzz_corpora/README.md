@@ -18,6 +18,6 @@ only), and zero copyrighted assets.
 | `webp_jpeg_png_ttf/` | `fw_webp`, `fw_jpeg`, `fw_imgdec`, `fw_ttf` | `zig build test-codecs` + `test-fuzz-regress` | 10 | Valid 2x2 RGB/gray PNG, 1x1 VP8L WebP, 1x1 baseline JPEG, minimal sfnt TTF + overflow/truncated/zero-upem edges |
 | `at/` | `fw_modem_at` | `zig build test` (`fw_modem_at`) + `test-fuzz-regress` | 6 | Valid AT/URC/`+IPD` framing + `+CME ERROR`, >1 KiB no-CRLF line, embedded NUL / bare LF |
 | `tcpip_tls_ble/` | `ra8_tcpip`, `fw_tls`, `ra8_ble_host` | `zig build test` (`ra8_tcpip`, `fw_tls`, `ra8_ble_host`) + `test-fuzz-regress` | 12 | ARP, DNS + compression loop, HTTP chunked + TE/CL smuggling, WS masked + non-minimal len, TLS 1.3 ClientHello + dup SNI, BLE HCI/ATT/L2CAP PSM=0/SMP |
-| `rmod/` | `fw_rtos` (`module_loader`), `fw_app` (`txm_preamble`, `appimg`, `package_v3`) | `zig build test` (`fw_rtos`, `fw_app`) + `test-fuzz-regress` | 8 | Valid 48-byte `RMOD` + `.fwapp` v2 + bad magic, OOB entry, future `min_api_version`, truncated images |
+| `rmod/` | `fw_rtos` (`module_loader`), `fw_app` (`txm_preamble`, `appimg`, `package_v3`) | `zig build test` (`fw_rtos`, `fw_app`) + `test-fuzz-regress` | 8 | Valid 48-byte `RMOD` + `.fwapp` v3 + legacy v2 refusal, bad magic, OOB entry, future `abi_major`, truncated images |
 
 Total corpus size is kept well below the `512 KiB` repository budget.

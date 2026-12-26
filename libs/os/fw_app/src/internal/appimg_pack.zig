@@ -1,51 +1,45 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `.fwapp` packer: lay out the header and the module payload, then sign
-//! `head || tail` with Ed25519, the exact message `appimg_verify.signedMessage`
-//! names. Host side only: it allocates the file image, and the signing key
-//! never reaches the target.
-//!
-//! Every image is proven by `appimg.parse` before it is signed, so the packer
-//! cannot emit a container the in-tree parser would refuse.
+//! Host-side `.fwapp` v3 packer and Ed25519 signer (RA8FW-474). Always emits
+//! canonical 224-byte format v3 containers (`format_version = 3`) with a
+//! SHA-256 payload digest and RFC 8032 deterministic Ed25519 signature over
+//! `header[0..160] || payload`.
 
 const std = @import("std");
-const appimg = @import("appimg.zig");
-
-/// The admission gate the packed image must pass. Re-exported so a host tool
-/// reaches the verifier through the packer it already imports.
 pub const gate = @import("appimg_verify.zig");
 
+const appimg = gate.image;
 const Ed25519 = std.crypto.sign.Ed25519;
-const Header = appimg.Header;
+const Sha256 = std.crypto.hash.sha2.Sha256;
 
-/// What a module declares about itself, in host types.
-pub const Manifest = struct {
-    /// Entry point, as a byte offset into the code segment.
-    entry_offset: u32,
-    /// Stack the loader must give the module, bytes.
-    stack_size: u32,
-    min_api_version: u32 = appimg.Format.api_version_current,
-    capabilities: u32 = appimg.Capability.none,
-    /// Stable identifier, shorter than `appimg.Width.app_id`.
-    app_id: []const u8,
-    /// Name a launcher shows, shorter than `appimg.Width.display_name`.
-    display_name: []const u8,
-    /// Optional 64-byte 2-bit grayscale packed icon (16x16 pixels).
-    icon: ?[]const u8 = null,
-    /// Optional format version override (1 or 2). Defaults to 2 (Format.version).
-    format_version: ?u32 = null,
-};
+pub const Header = appimg.Header;
 
-/// Why the packer refused to build or sign an image.
 pub const Error = appimg.Error || std.mem.Allocator.Error || error{
-    /// A text field does not fit its fixed width with its NUL.
+    /// `app_id` or `display_name` does not leave room for a NUL terminator.
     NameTooLong,
-    /// The key pair cannot produce a signature.
+    /// The Ed25519 key pair was rejected by the signer.
     KeyRejected,
 };
 
-/// Copy `text` into a NUL-padded fixed-width field.
+/// Everything the header records that cannot be read off the raw segment lengths.
+pub const Manifest = struct {
+    entry_offset: u32 = 0,
+    stack_size: u32 = appimg.Format.stack_min,
+    bss_size: u32 = 0,
+    abi_major: u16 = appimg.Format.api_version_current,
+    abi_minor: u16 = appimg.Format.api_minor_current,
+    app_version_major: u16 = 1,
+    app_version_minor: u16 = 0,
+    app_version_patch: u16 = 0,
+    flags: u16 = appimg.Flags.pic_code,
+    capabilities: u32 = appimg.Capability.none,
+    app_id: []const u8,
+    display_name: []const u8,
+    /// Optional 64-byte 2-bit grayscale 16x16 icon payload.
+    icon: ?[]const u8 = null,
+};
+
 fn field(comptime width: usize, text: []const u8) Error![width]u8 {
     if (text.len >= width) return Error.NameTooLong;
     var out: [width]u8 = @splat(0);
@@ -53,78 +47,82 @@ fn field(comptime width: usize, text: []const u8) Error![width]u8 {
     return out;
 }
 
-/// The unsigned header for a payload of `code_len` + `data_len` bytes.
+/// The unsigned v3 header for a payload of `code_len` + `data_len` bytes.
+/// `payload_sha256` is zeroed here and populated by `assemble` once payload bytes are laid out.
 pub fn header(manifest: Manifest, code_len: usize, data_len: usize) Error!Header {
     const limit = std.math.maxInt(u32);
     if (code_len > limit or data_len > limit) return appimg.Error.OutOfRange;
 
-    var version = manifest.format_version orelse appimg.Format.version;
     var icon_offset: u32 = 0;
     var icon_length: u32 = 0;
 
     if (manifest.icon) |icon_data| {
         if (icon_data.len != appimg.Format.icon_bytes) return appimg.Error.OutOfRange;
-        if (version == appimg.Format.version_v1) return appimg.Error.Validation;
-        version = appimg.Format.version_v2;
         const payload_sum = std.math.add(usize, code_len, data_len) catch return appimg.Error.OutOfRange;
         if (payload_sum > limit) return appimg.Error.OutOfRange;
         icon_offset = @intCast(payload_sum);
         icon_length = @intCast(icon_data.len);
     }
 
+    const code_u32: u32 = @intCast(code_len);
+    const data_u32: u32 = @intCast(data_len);
+    const ram_cap = std.math.add(u32, std.math.add(u32, data_u32, manifest.bss_size) catch return appimg.Error.OutOfRange, manifest.stack_size) catch return appimg.Error.OutOfRange;
+    const code_data_cap = std.math.add(u32, code_u32, data_u32) catch return appimg.Error.OutOfRange;
+    const flash_cap = std.math.add(u32, code_data_cap, icon_length) catch return appimg.Error.OutOfRange;
+
     return .{
         .magic = appimg.Format.magic,
-        .format_version = version,
+        .format_version = appimg.Format.version,
+        .abi_major = manifest.abi_major,
+        .abi_minor = manifest.abi_minor,
+        .app_version_major = manifest.app_version_major,
+        .app_version_minor = manifest.app_version_minor,
+        .app_version_patch = manifest.app_version_patch,
+        .flags = manifest.flags,
         .entry_offset = manifest.entry_offset,
-        .code_size = @intCast(code_len),
-        .data_size = @intCast(data_len),
+        .code_size = code_u32,
+        .data_size = data_u32,
+        .bss_size = manifest.bss_size,
         .stack_size = manifest.stack_size,
-        .min_api_version = manifest.min_api_version,
-        .capabilities = manifest.capabilities,
+        .ram_cap_bytes = ram_cap,
+        .flash_cap_bytes = flash_cap,
+        .capabilities = @as(u64, manifest.capabilities),
         .app_id = try field(appimg.Width.app_id, manifest.app_id),
         .display_name = try field(appimg.Width.display_name, manifest.display_name),
         .icon_offset = icon_offset,
         .icon_length = icon_length,
+        .payload_sha256 = @splat(0),
         .signature = @splat(0),
     };
 }
 
-/// Lay out `header || code || data [|| icon]` with an all-zero (unsigned) signature.
-/// The caller owns the returned bytes.
+/// Lay out `header_v3 || code || data [|| icon]` with computed SHA-256 digest
+/// and an all-zero (unsigned) signature. The caller owns the returned bytes.
 pub fn assemble(
     allocator: std.mem.Allocator,
     manifest: Manifest,
     code: []const u8,
     data: []const u8,
 ) Error![]u8 {
-    const head = try header(manifest, code.len, data.len);
+    var head = try header(manifest, code.len, data.len);
     const bytes = try allocator.alloc(u8, head.imageLen());
     errdefer allocator.free(bytes);
 
-    const hdr_size = head.headerSize();
-    if (head.format_version == appimg.Format.version_v1) {
-        @memcpy(bytes[0..appimg.Header.signature_offset_v1], std.mem.asBytes(&head)[0..appimg.Header.signature_offset_v1]);
-        @memset(bytes[appimg.Header.signature_offset_v1..hdr_size], 0);
-    } else {
-        @memcpy(bytes[0..hdr_size], std.mem.asBytes(&head));
-    }
-
-    const payload_base = hdr_size;
+    const payload_base = head.headerSize();
     @memcpy(bytes[payload_base..][0..code.len], code);
     @memcpy(bytes[payload_base + code.len ..][0..data.len], data);
     if (manifest.icon) |icon_data| {
         @memcpy(bytes[payload_base + head.icon_offset ..][0..icon_data.len], icon_data);
     }
 
+    Sha256.hash(bytes[payload_base..], &head.payload_sha256, .{});
+    @memcpy(bytes[0..payload_base], std.mem.asBytes(&head));
+
     _ = try appimg.parse(bytes);
     return bytes;
 }
 
-/// Sign an assembled image in place over the runs the verifier reads.
-///
-/// RFC 8032 deterministic Ed25519: one input and one key give one file, so a
-/// rebuilt `.fwapp` is byte-identical. The incremental signer is hedged with
-/// fresh randomness, so the two runs are joined into one scratch message.
+/// Sign an assembled v3 image in place over `header[0..160] || payload`.
 pub fn sign(allocator: std.mem.Allocator, bytes: []u8, key_pair: Ed25519.KeyPair) Error!void {
     const head = try appimg.parse(bytes);
     const msg = try gate.signedMessage(head, bytes);
@@ -149,8 +147,7 @@ pub fn pack(
     return bytes;
 }
 
-/// The host's Ed25519 verify, in the gate's backend shape. Anything other
-/// than a signature that verifies under `public_key` is `.bad`.
+/// The host's Ed25519 verify, in the gate's backend shape.
 pub fn verifyStd(
     ctx: ?*anyopaque,
     msg: gate.Message,

@@ -13,23 +13,21 @@ pub const hello_name = "mod_hello_m33.fwapp";
 pub const fault_name = "mod_fault_m33.fwapp";
 /// Largest image read into RAM.
 pub const file_max = 64 * 1024;
-/// sizeof(appimg.Header): format v1 is 160 bytes, format v2 is 168 bytes
+/// sizeof(appimg.Header): canonical format v3 is 224 bytes
 /// (libs/os/fw_app/src/internal/appimg.zig).
-pub const header_bytes = 168;
+pub const header_bytes = 224;
 
-/// Dynamic header size based on format version: 160 for v1, 168 for v2.
-pub fn headerBytes(bytes: []const u8) usize {
-    if (bytes.len >= 8) {
-        const version = std.mem.readInt(u32, bytes[4..8], .little);
-        if (version == 1) return 160;
-        if (version == 2) return 168;
-    }
+/// Canonical format v3 header size (224 bytes).
+pub fn headerBytes(_: []const u8) usize {
     return header_bytes;
 }
 /// appimg.Header.magic, "FWAP" (0x4657_4150).
 pub const appimg_magic: u32 = 0x4657_4150;
-const code_size_offset = 12;
-const data_size_offset = 16;
+const format_version_v3: u32 = 3;
+const code_size_offset = 24;
+const data_size_offset = 28;
+const icon_offset_pos = 120;
+const icon_length_pos = 124;
 
 const sdhi_instance: u8 = 1;
 const bus_width_4bit: u8 = 4;
@@ -93,23 +91,18 @@ const backend = FsBackend{ .read_block = &readBlocks, .write_block = &writeBlock
 /// True when `bytes` opens with an .fwapp header whose declared code and
 /// data sizes account for exactly the rest of the file.
 pub fn headerOk(bytes: []const u8) bool {
-    if (bytes.len < 8) return false;
+    if (bytes.len < header_bytes) return false;
     if (std.mem.readInt(u32, bytes[0..4], .little) != appimg_magic) return false;
-    const version = std.mem.readInt(u32, bytes[4..8], .little);
-    const hdr_len: u64 = if (version == 1) 160 else if (version == 2) 168 else return false;
-    if (bytes.len < hdr_len) return false;
+    if (std.mem.readInt(u32, bytes[4..8], .little) != format_version_v3) return false;
     const code = std.mem.readInt(u32, bytes[code_size_offset..][0..4], .little);
     const data = std.mem.readInt(u32, bytes[data_size_offset..][0..4], .little);
-    if (version == 1) {
-        return hdr_len + code + data == bytes.len;
-    }
-    const icon_offset = std.mem.readInt(u32, bytes[96..100], .little);
-    const icon_length = std.mem.readInt(u32, bytes[100..104], .little);
+    const icon_offset = std.mem.readInt(u32, bytes[icon_offset_pos..][0..4], .little);
+    const icon_length = std.mem.readInt(u32, bytes[icon_length_pos..][0..4], .little);
     const payload = if (icon_length > 0)
         @max(@as(u64, code) + data, @as(u64, icon_offset) + icon_length)
     else
         @as(u64, code) + data;
-    return hdr_len + payload == bytes.len;
+    return @as(u64, header_bytes) + payload == bytes.len;
 }
 
 var mounted: ?*anyopaque = null;
@@ -130,19 +123,15 @@ extern const g_ra8_ls_txm_module_start: u8;
 extern const g_ra8_ls_txm_module_end: u8;
 
 fn embeddedAppLen(slice: []const u8) ?usize {
-    if (slice.len < 8) return null;
-    const version = std.mem.readInt(u32, slice[4..8], .little);
-    const hdr_len: u64 = if (version == 1) 160 else if (version == 2) 168 else return null;
-    if (slice.len < hdr_len) return null;
+    if (slice.len < header_bytes) return null;
+    if (std.mem.readInt(u32, slice[4..8], .little) != format_version_v3) return null;
     const code: u64 = std.mem.readInt(u32, slice[code_size_offset..][0..4], .little);
     const data: u64 = std.mem.readInt(u32, slice[data_size_offset..][0..4], .little);
     const code_data = code + data;
-    const payload: u64 = if (version == 2) blk: {
-        const icon_off: u64 = std.mem.readInt(u32, slice[96..100], .little);
-        const icon_len: u64 = std.mem.readInt(u32, slice[100..104], .little);
-        break :blk if (icon_len > 0) @max(code_data, icon_off + icon_len) else code_data;
-    } else code_data;
-    return std.math.cast(usize, hdr_len + payload);
+    const icon_off: u64 = std.mem.readInt(u32, slice[icon_offset_pos..][0..4], .little);
+    const icon_len: u64 = std.mem.readInt(u32, slice[icon_length_pos..][0..4], .little);
+    const payload: u64 = if (icon_len > 0) @max(code_data, icon_off + icon_len) else code_data;
+    return std.math.cast(usize, @as(u64, header_bytes) + payload);
 }
 
 fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {

@@ -19,15 +19,10 @@ pub const cap_display: u32 = 0x1;
 pub const cap_led: u32 = 0x8;
 /// Host grant for this demo: display + LED access only (no storage/network).
 pub const granted: u32 = cap_display | cap_led;
-pub const header_bytes: usize = 168;
+pub const header_bytes: usize = appimg_verify.image.Format.header_bytes;
 
-/// Dynamic header size based on format version: 160 for v1, 168 for v2.
-pub fn headerBytes(bytes: []const u8) usize {
-    if (bytes.len >= 8) {
-        const version = std.mem.readInt(u32, bytes[4..8], .little);
-        if (version == 1) return 160;
-        if (version == 2) return 168;
-    }
+/// Canonical format v3 header size (224 bytes).
+pub fn headerBytes(_: []const u8) usize {
     return header_bytes;
 }
 
@@ -95,11 +90,11 @@ pub const Manifest = struct {
 };
 
 pub fn manifest(bytes: []const u8) ?Manifest {
-    const hdr_len = headerBytes(bytes);
-    if (bytes.len < hdr_len) return null;
-    const capabilities = std.mem.readInt(u32, bytes[7 * @sizeOf(u32) ..][0..4], .little);
-    const field = bytes[8 * @sizeOf(u32) ..][0..32];
+    const header = appimg_verify.image.parse(bytes) catch return null;
+    const app_id_off = @offsetOf(appimg_verify.image.Header, "app_id");
+    const field = bytes[app_id_off..][0..appimg_verify.image.Width.app_id];
     const end = std.mem.indexOfScalar(u8, field, 0) orelse field.len;
     if (end == 0) return null;
+    const capabilities = std.math.cast(u32, header.capabilities) orelse return null;
     return .{ .app_id = field[0..end], .capabilities = capabilities };
 }
