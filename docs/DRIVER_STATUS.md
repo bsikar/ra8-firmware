@@ -106,9 +106,9 @@ Where each column comes from:
 | `ra8_rtc` | 9 | 22 | 3 | 6 |
 | `ra8_sau` | 3 | 8 | 5 | 1 |
 | `ra8_sci` | 13 | 60 | 19 | 24 |
-| `ra8_sdcard` | 2 | 8 | 8 | 4 |
+| `ra8_sdcard` | 2 | 8 | 8 | 3 |
 | `ra8_sdhi` | 3 | 16 | 7 | 1 |
-| `ra8_sdramc` | 3 | 19 | 5 | 8 |
+| `ra8_sdramc` | 3 | 19 | 5 | 7 |
 | `ra8_secure_exception` | 1 | 0 | 0 | 0 |
 | `ra8_smbus` | 2 | 15 | 3 | 1 |
 | `ra8_spi` | 13 | 32 | 15 | 2 |

@@ -26,7 +26,7 @@ Separation is enforced at compile time and in emulation:
 | Platform | Compute Engine | Approved Responsibilities | Out of Scope |
 | --- | --- | --- | --- |
 | **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/hal/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, `fw_rtos` MVE `Q0-Q7` / `VPR` context preservation (`examples/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
-| **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/core/fw_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
+| **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate)), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`libs/hal/ra8_hal/src/internal/npu_loader.zig`, `internal/npu.zig`, and `libs/core/fw_npu/`) | Dynamic graph compilation on target, unquantized FP32 inference |
 
 ## 3. Existing In-Tree Components
@@ -42,7 +42,7 @@ Separation is enforced at compile time and in emulation:
   Proves that preemptive `fw_rtos` module switches on Cortex-M85 preserve both
   kernel and module `Q0-Q7` (`S0-S31`) vector lanes and `VPR.P0` predication
   state across exception return.
-- **Translation preprocessing and int8 vector ops (`libs/core/fw_translate`):**
+- **Translation preprocessing and int8 vector ops ([`bsikar/fw-translate`](https://github.com/bsikar/fw-translate)):**
   Freestanding Zig OCR preprocessing (`ocr_preprocess.zig`) and quantized int8
   dot-product / linear projection kernels (`marian_ops.zig`) targeting M85 MVE
   with bit-exact scalar parity on host.

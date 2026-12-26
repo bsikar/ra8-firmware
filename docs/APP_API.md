@@ -29,8 +29,7 @@ image against the calling module so a module never executes kernel code under
 its own MPU view.
 
 - **Module side (`libs/os/fw_app/src/internal/api/module.zig`):** `Api(entry)`
-  provides typed wrappers (also exposed via `libs/os/fw_app_sdk/src/syscall.zig`)
-  returning `module.Error` on non-`ok` status words.
+  provides typed wrappers returning `module.Error` on non-`ok` status words.
 - **Resident side (`libs/os/fw_app/src/internal/api/kernel.zig`):**
   `kernel.dispatch(backend, caller, request, p1, p2, p3)` builds `Caller` from
   the module's admitted data/shared regions and manifest capability mask, runs

@@ -139,14 +139,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .root_source = "mocks/tests/app_touch_cal.zig",
     },
     .{
-        .name = "test_app_translate_eval_e2e",
-        .root_source = "mocks/tests/app_translate_eval_e2e.zig",
-        .zig_imports = &.{.{
-            .name = "translate_e2e",
-            .root_source = "../examples/ek_ra8d2/translate_eval_e2e/src/translate_e2e_api.zig",
-        }},
-    },
-    .{
         .name = "test_app_tz_nsc_cgc_usb",
         .root_source = "mocks/tests/app_tz_nsc_cgc_usb.zig",
     },

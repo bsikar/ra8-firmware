@@ -55,7 +55,6 @@ pub fn wire(
         .{ .dep = "fw_box", .artifact = "fw_box" },
         .{ .dep = "fw_power_profile", .artifact = "fw_power_profile" },
         .{ .dep = "fw_epd_cal", .artifact = "fw_epd_cal", .has_production_build = true },
-        .{ .dep = "fw_translate", .artifact = "fw_translate" },
     };
 
     for (slice_zig_only) |entry| {

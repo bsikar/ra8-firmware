@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI migration shim for `fw_npu` (RA8FW-1616). Exposes zero-alloc,
-//! caller-owned static handles so `npu_infer` and `translate_eval*` targets
+//! caller-owned static handles so `npu_infer` targets
 //! can cut over from TFLite-Micro / FlatBuffers / gemmlowp / ruy /
 //! `ra8_ethosu_kernel` without C++ runtime dependencies.
 

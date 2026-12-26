@@ -12,7 +12,7 @@
 //!      (both direct and with BASEP region remapping + address patching).
 //!   4. Mixed Ethos-U NPU + CPU Softmax fallback graph execution.
 //!   5. C ABI (`fw_npu.zig`) migration smoke test matching `npu_infer` &
-//!      `translate_eval*` workflows.
+//!      `npu_infer` workflows.
 
 const std = @import("std");
 const npu = @import("fw_npu");

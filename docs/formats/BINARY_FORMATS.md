@@ -41,11 +41,9 @@ artifact, and only earns an entry here).
 | `ROT1` | Root-of-trust signed-image trailer | `libs/security/ra8_dfu` | `scripts/secrets/rot_sign.py` | [`ROT1.md`](ROT1.md) |
 | `NSR1` | Non-Secure image RoT header | `libs/security/ra8_tz_secure_boot` | `examples/ek_ra8d2/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/boards/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | [`NSR1.md`](NSR1.md) |
 | `FWAP` | `.fwapp` signed RTOS module container | `libs/os/fw_app` | `libs/os/fw_app/tools/fwapp_pack.zig` | [`FWAP.md`](FWAP.md) |
-| `TRN1` | Per-chapter translation sidecar | `libs/core/fw_translate` | `libs/core/fw_translate` | [`TRN1.md`](TRN1.md) |
-| `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/core/fw_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
 | `RAD1` | Offline compressed prefix-trie dictionary (EN/JA) | `libs/fw_reader` | `libs/fw_reader/src/dict_builder.zig` | [`READER_FORMATS.md`](../READER_FORMATS.md) |
 
-Suggested dependency reading order: `JOF` (shared vocabulary: index, seek, working set, edge clamp) -> `RBKC` (flat-blob chunking) -> `ROT1` (authenticated images) -> `NSR1` (TrustZone boundary) -> `NPU1` -> `TMNT` (host-compiled ML payloads).
+Suggested dependency reading order: `JOF` (shared vocabulary: index, seek, working set, edge clamp) -> `RBKC` (flat-blob chunking) -> `ROT1` (authenticated images) -> `NSR1` (TrustZone boundary) -> `NPU1`. Translation container specs (`TRN1`, `TMNT`/`TVOC`/`TSLT`) moved to [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
 
 ### Internal markers -- no separate specification
 

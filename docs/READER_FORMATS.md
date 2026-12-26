@@ -37,7 +37,7 @@ dynamic allocation.
 +-------+------------+------------+-------------+-------------+---------------+
         |            |            |             |             |
    [EpubAdapter] [PdfAdapter] [DjvuAdapter] [ComicAdapter] [RabookAdapter]
-   (fw_epub +     (libs/codecs/fw_pdf) (libs/codecs/fw_pdf (fw_comic +    (fw_book /
+   (fw_epub +     (bsikar/fw-pdf)      (bsikar/fw-pdf      (fw_comic +    (fw_book /
     fw_reflow +                  DjVu mod)    fw_unarch +    RBKC chunks)
     fw_layout)                                fw_jof/webp)
         \            |            |             |            /
@@ -58,7 +58,7 @@ dynamic allocation.
              v                                               v
 +-------------------------------+             +-------------------------------+
 | Offline Tap-to-Define (`RAD1`) |             | Search / Sync Subsystems      |
-| EN StarDict + JA JMdict Trie  |             | libs/fw_library + libs/fw_sync|
+| EN StarDict + JA JMdict Trie  |             | libs/fw_library               |
 +-------------------------------+             +-------------------------------+
 ```
 
@@ -115,7 +115,7 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
   skipped/rejected deterministically; DRM (`META-INF/encryption.xml`) is rejected with a clear
   user-facing error; unknown wrapper tags (`<div>`, `<span>`, `<section>`) flow through cleanly.
 
-### 2.2 PDF 1.7 / 2.0 (`libs/codecs/fw_pdf`, `RA8FW-1760..1769`)
+### 2.2 PDF 1.7 / 2.0 ([`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf), `RA8FW-1760..1769`)
 
 - **Parser & Object Model:** Pure-Zig zero-heap PDF lexer, indirect object table, classic
   `xref` tables, PDF 1.5 compressed cross-reference streams and `ObjStm` object streams, and
@@ -133,7 +133,7 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
   2-column article zoom, and text-extraction reflow mode.
 - **Adapter:** `fw_reader.adapters.PdfAdapter`.
 
-### 2.3 DjVu (`libs/codecs/fw_pdf` DjVu module, `RA8FW-1770`)
+### 2.3 DjVu ([`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf) DjVu module, `RA8FW-1770`)
 
 - **Container:** Pure-Zig `AT&TFORM` IFF85 chunk parser supporting single-page `DJVU`,
   bundled multi-page `DJVM` (`DIRM` directory), and shared-dictionary `DJVI` forms.
@@ -197,18 +197,6 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
   chapter/book, and daily reading logs; pure in-memory Markdown and JSON highlight
   export/import.
 
-### 4.2 OPDS 1.2, Calibre, LAN Book-Drop & KOSync (`libs/net/fw_sync`, `RA8FW-1787..1793`)
-
-- **OPDS 1.2 Parser:** Zero-heap Atom/OPDS 1.2 XML parser covering navigation feeds,
-  acquisition feeds, pagination links (`next`/`previous`), OpenSearch templates, and cover
-  art thumbnails.
-- **Content Server Client & Resumable Downloads:** Pluggable HTTP/HTTPS + storage sink client
-  compatible with Calibre Content Server, Kavita, and Komga, supporting HTTP `Range` chunked
-  resume with SHA-256 verification and automatic drop recovery.
-- **LAN Web-UI Book-Drop:** Minimal embedded HTTP server handler accepting multipart book
-  uploads directly into on-device storage over Wi-Fi.
-- **KOSync Client:** Bi-directional reading-progress and bookmark synchronization using
-  KOSync-compatible JSON over the pluggable HTTPS transport trait.
 
 ---
 

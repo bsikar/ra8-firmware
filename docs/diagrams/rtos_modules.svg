@@ -92,7 +92,7 @@
     <!-- Left: Unprivileged module -->
     <rect x="38" y="356" width="310" height="202" rx="6" fill="#fdfdfb" stroke="#bc4c00" stroke-width="1.3"/>
     <text x="193" y="378" text-anchor="middle" fill="#bc4c00" font-size="11" font-weight="bold">Loadable .fwapp (nPRIV=1, PSP)</text>
-    <text x="193" y="394" text-anchor="middle" fill="#57606a" font-size="9">built with fw_app_sdk (no main(), zero heap)</text>
+    <text x="193" y="394" text-anchor="middle" fill="#57606a" font-size="9">built with fw_app_api (no main(), zero heap)</text>
 
     <rect x="54" y="410" width="134" height="74" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.2"/>
     <text x="121" y="432" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">Code / Rodata</text>

@@ -345,14 +345,12 @@ class RealRepoGraphTests(unittest.TestCase):
         targets = set(raw_targets)
         for expected in (
             "fw_widget_zig_library",
-            "fw_translate_zig_library",
         ):
             _expect(expected in targets, f"missing expected target {expected}")
         regex = str(plan["test_regex"])
         re.compile(regex)
         for test_name in (
             "fw_widget_zig_tests",
-            "fw_translate_zig_tests",
         ):
             _expect(re.search(regex, test_name) is not None, f"missing {test_name}")
         _expect_eq(

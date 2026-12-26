@@ -82,11 +82,12 @@ discovery (`libs/boards/ra8_board_ek_ra8d2/src/root.zig`).
   wear-leveling store (`libs/core/fw_ftl/`, `libs/drivers/ra8_wear_level/`).
 
 ### Reader, Graphics, and System Utilities
-- `fw_reader`, `fw_pdf`, `fw_ttf`, `fw_gfx`, `fw_widget`, `fw_touch_cal`:
-  Unified zero-heap document reader, PDF/DjVu engine, TrueType rasterizer, 2D
-  graphics, widgets, and touch calibration (see
-  [`READER_FORMATS.md`](READER_FORMATS.md) and
-  [`EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md)).
+- `fw_reader`, `fw_ttf`, `fw_gfx`, `fw_widget`, `fw_touch_cal`:
+  Unified zero-heap document reader, TrueType rasterizer, 2D graphics,
+  widgets, and touch calibration (see [`READER_FORMATS.md`](READER_FORMATS.md)
+  and [`EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md)). Standalone PDF/DjVu and
+  offline translation packages live in [`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf)
+  and [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
 - `apps/shared_libs/fw_epub`, `fw_reflow`, `fw_layout`, `fw_book`, `fw_comic`,
   `fw_jof`: App-shared portable content pipeline packages.
 - `fw_power_profile` & `fw_wdt_supervisor`: Power-rail region markers and
