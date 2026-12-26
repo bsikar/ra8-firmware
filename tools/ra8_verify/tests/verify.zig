@@ -847,7 +847,7 @@ test "standalone external repo root verify.zon exports manifest.json without ci/
 
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    const repo = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path, "ra8-ereader" });
+    const repo = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path, "ra8-dap-ereader" });
     try std.Io.Dir.cwd().createDirPath(io, repo);
 
     const vzon =
@@ -856,8 +856,8 @@ test "standalone external repo root verify.zon exports manifest.json without ci/
         \\    .shared = .{
         \\        .lanes = .{"ra8p1"},
         \\        .mode = .alive,
-        \\        .elf_rel = "zig-out/bin/ra8_ereader_cpu0_m85.elf",
-        \\        .cpu1_elf_rel = "zig-out/bin/ra8_ereader_cpu1_m33.elf",
+        \\        .elf_rel = "zig-out/bin/ra8_dap_ereader_cpu0_m85.elf",
+        \\        .cpu1_elf_rel = "zig-out/bin/ra8_dap_ereader_cpu1_m33.elf",
         \\    },
         \\    .eil = .{
         \\        .device_override = .ra8p1,
@@ -875,8 +875,8 @@ test "standalone external repo root verify.zon exports manifest.json without ci/
     const n = try rv.manifest.exportManifestJson(alloc, arena, io, repo, .{}, &aw.writer);
     try std.testing.expectEqual(@as(usize, 1), n);
     const json_bytes = aw.written();
-    try std.testing.expect(std.mem.indexOf(u8, json_bytes, "zig-out/bin/ra8_ereader_cpu0_m85.elf") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json_bytes, "zig-out/bin/ra8_ereader_cpu1_m33.elf") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json_bytes, "zig-out/bin/ra8_dap_ereader_cpu0_m85.elf") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json_bytes, "zig-out/bin/ra8_dap_ereader_cpu1_m33.elf") != null);
     try std.testing.expect(std.mem.indexOf(u8, json_bytes, "\"board\": \"ra8p1\"") != null);
 }
 

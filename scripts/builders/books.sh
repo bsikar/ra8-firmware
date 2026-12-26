@@ -40,8 +40,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SRC_DIR="${RA8_EPUB_SRC_DIR:-$ROOT/../ra8-ereader/content/library}"
-OUT_DIR="${RA8_BOOK_OUT_DIR:-$ROOT/../ra8-ereader/content/compiled}"
+SRC_DIR="${RA8_EPUB_SRC_DIR:-$ROOT/../ra8-dap-ereader/content/library}"
+OUT_DIR="${RA8_BOOK_OUT_DIR:-$ROOT/../ra8-dap-ereader/content/compiled}"
 COMPILER="$ROOT/tools/epub_compile/src/epub_compile.py"
 SHELF_ZIG="$ROOT/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/fixtures/library_data.zig"
 MAX_EDGE="${RA8_BOOK_MAX_EDGE:-1024}"

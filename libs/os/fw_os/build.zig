@@ -4,7 +4,7 @@
 //! Build graph for `fw_os`: standalone pure-Zig OS library (App interface,
 //! AppManager, E-Ink Compositor, ServiceBus, System Services, and Os runtime).
 //! Zero external dependencies; target-agnostic module export with consumer
-//! guard so external repositories (e.g. `bsikar/ra8-ereader`) can import
+//! guard so external repositories (e.g. `bsikar/ra8-dap-ereader`) can import
 //! `fw_os` cleanly via `build.zig.zon`.
 
 const std = @import("std");

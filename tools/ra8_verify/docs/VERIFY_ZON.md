@@ -41,7 +41,7 @@ assertion.
 }
 ```
 
-## Standalone External Repositories (e.g. `bsikar/ra8-ereader`)
+## Standalone External Repositories (e.g. `bsikar/ra8-dap-ereader`)
 
 External repositories without `examples/`, `apps/board/`, or `ci/hil-lanes.json`
 can place a single `verify.zon` at the repository root and declare explicit

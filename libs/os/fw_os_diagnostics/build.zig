@@ -5,7 +5,7 @@
 //! for ordered non-destructive hardware bringup/manufacturing diagnostics,
 //! JSON + E-Ink report formatters, soak/burn-in runner, and CRC-32 `'MFG1'`
 //! manufacturing certificates. Target-agnostic module export with consumer guard
-//! so external repos (e.g. `bsikar/ra8-ereader`) import it cleanly via ZON.
+//! so external repos (e.g. `bsikar/ra8-dap-ereader`) import it cleanly via ZON.
 
 const std = @import("std");
 

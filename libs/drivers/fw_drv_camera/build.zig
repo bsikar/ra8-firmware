@@ -3,7 +3,7 @@
 //!
 //! Standalone build graph for `fw_drv_camera`. Exports a pure target-agnostic
 //! Zig module with zero dependencies and an early `b.dep_prefix.len != 0`
-//! consumer guard so `bsikar/ra8-ereader` imports it cleanly via ZON.
+//! consumer guard so `bsikar/ra8-dap-ereader` imports it cleanly via ZON.
 
 const std = @import("std");
 

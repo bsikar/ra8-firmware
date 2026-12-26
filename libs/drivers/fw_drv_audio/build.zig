@@ -9,7 +9,7 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
-    // Export target-agnostic module so external consumers (e.g. bsikar/ra8-ereader)
+    // Export target-agnostic module so external consumers (e.g. bsikar/ra8-dap-ereader)
     // can import `fw_drv_audio` cleanly via build.zig.zon for host, M85, or M33.
     _ = b.addModule("fw_drv_audio", .{
         .root_source_file = b.path("src/root.zig"),

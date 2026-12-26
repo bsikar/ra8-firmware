@@ -13,7 +13,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
     });
 
-    // When imported as a ZON dependency by another package (e.g. ra8-ereader),
+    // When imported as a ZON dependency by another package (e.g. ra8-dap-ereader),
     // expose only the target-agnostic module without installing artifacts or
     // declaring host-only build options.
     if (b.dep_prefix.len != 0) return;

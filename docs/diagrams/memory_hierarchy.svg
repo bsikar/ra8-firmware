@@ -56,6 +56,6 @@
     <text x="34" y="498" fill="#57606a" font-size="9">      ra8_io -&gt; fw_fs/fw_compress (2), fw_cache_store -&gt; fw_core (2)</text>
     <text x="24" y="536" fill="#57606a" font-size="9">Only one direct internal edge (fw_book -&gt; fw_mem), and that is the point: fw_mem is a zero-dependency leaf reached by 9+ packages.</text>
     <text x="24" y="552" fill="#57606a" font-size="9">ra8_io and fw_cache_store are grey because neither imports fw_mem -- ra8_io uses caller-owned buffers via libs/if, and fw_cache_store</text>
-    <text x="24" y="568" fill="#57606a" font-size="9">reaches fw_core only. Derivation: build.zig.zon path dependencies across libs/ (fw_book / fw_jof live in sibling ra8-ereader/packages/).</text>
+    <text x="24" y="568" fill="#57606a" font-size="9">reaches fw_core only. Derivation: build.zig.zon path dependencies across libs/ (fw_book / fw_jof live in sibling ra8-dap-ereader/packages/).</text>
   </g>
 </svg>

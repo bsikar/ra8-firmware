@@ -3,7 +3,7 @@
 //!
 //! Parade TT21100 (`0x24`) 10-contact capacitive multi-touch I2C driver
 //! matching Rev 1.1 hardware (`TP_PWR_EN`, `TP_XRES_N`, `TP_INT_N`,
-//! `1072x1448` Carta 1300) and `bsikar/ra8-ereader/emu/ics/tt21100.zig` wire
+//! `1072x1448` Carta 1300) and `bsikar/ra8-dap-ereader/emu/ics/tt21100.zig` wire
 //! format. Includes bounded HID packet decoding, contact ID lifecycle tracking,
 //! palm rejection, and gesture recognition (tap, double-tap, long-press,
 //! pinch-zoom, and edge-swipes for QuickShade/back/page-turn).
@@ -116,7 +116,7 @@ pub const GestureConfig = struct {
     palm: PalmConfig = .{},
 };
 
-/// Serialize a TT21100 HID touch packet matching `bsikar/ra8-ereader/emu/ics/tt21100.zig`.
+/// Serialize a TT21100 HID touch packet matching `bsikar/ra8-dap-ereader/emu/ics/tt21100.zig`.
 pub fn encodeReport(contacts: []const Contact, timestamp: u16, out: []u8) Error!usize {
     if (out.len < header_bytes) return Error.MalformedReport;
     const count: usize = @min(contacts.len, max_contacts);

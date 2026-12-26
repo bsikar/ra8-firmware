@@ -16,7 +16,7 @@ Pure-Zig bare-metal firmware for Renesas RA microcontrollers: a register-level H
 
 <img src="docs/diagrams/system_map.svg" alt="RA8 system map: the RA8D2 package with its Cortex-M85 split into Secure and Non-Secure worlds, loadable fw_rtos .fwapp modules above a resident base image, a Cortex-M33 with its own image, a mailbox between the cores, one SPI protobuf RPC to the ESP32-C6, and the domain-grouped libs/, flattened examples/, and tools/ source layout" width="100%">
 
-The pure-Zig repository is organized around domain-grouped reusable libraries under [`libs/`](libs/README.md) (`core/`, `os/`, `drivers/`, `boards/`, `hal/`, `codecs/`, `net/`, `security/`), flattened board applications and RTOS modules under [`examples/`](examples/README.md) (`ek_ra8d2/`, `fpb_ra8e1/`, `fpb_ra4t1/`, `ra8p1_foundation/`, `rtos_modules/`), host utilities under [`tools/`](tools/README.md), `tests/` (host unit and fuzz suites, never cross-compiled), `build/`, `scripts/`, `coprocessor/` (ESP32-C6 companion firmware), and [`docs/`](docs/README.md). E-reader/book/EPUB packages live in [`bsikar/ra8-ereader`](https://github.com/bsikar/ra8-ereader).
+The pure-Zig repository is organized around domain-grouped reusable libraries under [`libs/`](libs/README.md) (`core/`, `os/`, `drivers/`, `boards/`, `hal/`, `codecs/`, `net/`, `security/`), flattened board applications and RTOS modules under [`examples/`](examples/README.md) (`ek_ra8d2/`, `fpb_ra8e1/`, `fpb_ra4t1/`, `ra8p1_foundation/`, `rtos_modules/`), host utilities under [`tools/`](tools/README.md), `tests/` (host unit and fuzz suites, never cross-compiled), `build/`, `scripts/`, `coprocessor/` (ESP32-C6 companion firmware), and [`docs/`](docs/README.md). E-reader/book/EPUB packages live in [`bsikar/ra8-dap-ereader`](https://github.com/bsikar/ra8-dap-ereader).
 
 ## Running it
 
@@ -41,7 +41,7 @@ Board profiles for the four targets live under `libs/boards/ra8_board_*` (detail
 | [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) | Cortex-M85/M55/M33 emulator & time-travel debugger in Zig (Ethos-U55 NPU, GDB/DAP, WebSocket RPC) |
 | [`bsikar/ra8-ci`](https://github.com/bsikar/ra8-ci) | Self-hosted multi-tier GitHub Actions scale-set plane (Azure, GCP Spot, Proxmox, Hyper-V), shared Zig cache, telemetry dashboard & leased HIL bench |
 | [`bsikar/ra8-hardware`](https://github.com/bsikar/ra8-hardware) | Rev 1 RA8P1 e-reader & portable/desktop audiophile DAP hardware design (KiCad schematics, PCB, math checks & `ngspice` sims) |
-| [`bsikar/ra8-ereader`](https://github.com/bsikar/ra8-ereader) | Dual-core RA8D2/RA8P1 e-reader firmware consuming reusable `fw_*` & `ra8_*` libraries |
+| [`bsikar/ra8-dap-ereader`](https://github.com/bsikar/ra8-dap-ereader) | Dual-core RA8D2/RA8P1 e-reader firmware consuming reusable `fw_*` & `ra8_*` libraries |
 | [`bsikar/fw-rpc`](https://github.com/bsikar/fw-rpc) | Zero-dependency framed binary RPC library for freestanding Zig and host tools |
 | [`bsikar/ra8-target-model`](https://github.com/bsikar/ra8-target-model) | Zero-dependency Renesas RA8/RA4 MCU memory maps, bus specs, and target descriptors |
 | [`bsikar/zig-mcp`](https://github.com/bsikar/zig-mcp) | Zero-dependency Model Context Protocol (MCP) server library in pure Zig |
