@@ -43,7 +43,6 @@ pub const uart_banner_apps = [_][]const u8{
     "ereader_zoom",
     "epub_parse",
     "epub_stress",
-    "translate_eval_e2e",
     "widget_app",
     "widget_app_demo",
     "glcdc_render",

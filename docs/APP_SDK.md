@@ -1,6 +1,6 @@
 # RA8 `.fwapp` SDK, Sandbox & Runtime Specification
 
-This document specifies the signed `.fwapp` v3 package format, the capability sandbox (`libs/os/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/os/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/os/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/os/fw_app/src/internal/syscall_abi.zig`), and the freestanding Zig App SDK (`libs/os/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
+This document specifies the signed `.fwapp` v3 package format, the capability sandbox (`libs/os/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/os/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/os/fw_app/src/internal/watchdog_supervisor.zig`), and versioned syscall ABI (`libs/os/fw_app/src/internal/syscall_abi.zig`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
 
 ---
 
@@ -9,7 +9,7 @@ This document specifies the signed `.fwapp` v3 package format, the capability sa
 <img src="diagrams/rtos_modules.svg" alt="Loadable RTOS module lifecycle: .fwapp Ed25519 verification, capability grant, W^X MPU arena, SVC syscall gate, and IPC queue/mailbox" width="100%">
 
 ```
-Zig App (libs/os/fw_app_sdk)
+Zig App (fw_app_api / examples/rtos_modules/)
   -> Compile freestanding thumb-freestanding-eabihf (Cortex-M85, zero heap)
   -> Pack & Ed25519-sign into .fwapp v3 (package_v3.packInto / fwapp_pack)
   -> Upload via USB MSC 512B sectors OR Wi-Fi HTTP POST /api/v1/apps/install
@@ -174,47 +174,11 @@ Defined in `libs/os/fw_app/src/internal/syscall_abi.zig` and `libs/os/fw_app/src
 
 ---
 
-## 7. Building Apps with `libs/os/fw_app_sdk`
+## 7. Building Apps with `fw_app_api`
 
-`libs/os/fw_app_sdk/` provides a zero-heap freestanding Zig SDK:
-
-- `manifest.zig` -- `AppManifest` with compile-time validation (`validateComptime`) and `toPackSpec`.
-- `syscall.zig` -- `Client(entry)` typed syscall wrappers plus ARMv8-M `targetTrap` (`svc #0`).
-- `gfx.zig` -- `Canvas(Host)` immediate-mode rectangles, borders, buttons, progress bars, and built-in 3x5 bitmap font.
-- `input.zig` -- `hitTest` and `GestureDetector` (tap + 4-way swipe recognition).
-- `storage.zig` -- `Store(Host)` sandboxed `readAll`/`writeAll` and CRC32C-framed `saveRecord`/`loadRecord`.
-
-### Minimal App Skeleton
-
-```zig
-const sdk = @import("fw_app_sdk");
-
-pub const manifest: sdk.manifest.AppManifest = .{
-    .app_id = "com.example.hello",
-    .display_name = "Hello",
-    .capabilities = sdk.manifest.Cap.display,
-    .stack_size = 4096,
-    .ram_cap_bytes = 16 * 1024,
-    .flash_cap_bytes = 32 * 1024,
-};
-comptime { manifest.validateComptime(); }
-
-pub fn step(comptime Host: type) sdk.syscall.Error!void {
-    const canvas = try sdk.gfx.Canvas(Host).query();
-    try canvas.clear(sdk.gfx.Color.bg_dark);
-    try canvas.drawText(12, 12, "HELLO RA8", 2, sdk.gfx.Color.white);
-    try Host.watchdogCheckin(1);
-}
-```
-
-### Bundled Sample Apps (`libs/os/fw_app_sdk/src/apps/`)
-
-| Sample | App ID | Capabilities | Highlights |
-|--------|--------|--------------|------------|
-| **Calculator** (`calculator.zig`) | `com.ra8.sdk.calculator` | `display` | 4-function i64 arithmetic, negation, backspace, clear, overflow & div-by-zero protection, 4x5 touch keypad |
-| **2048** (`game_2048.zig`) | `com.ra8.sdk.game2048` | `display \| fs` | 4x4 slide/merge rules, touch swipe control, deterministic xorshift32 spawner, CRC32C high-score persistence |
-| **Pomodoro** (`pomodoro.zig`) | `com.ra8.sdk.pomodoro` | `display \| led \| fs` | Work / short-break / long-break state machine, wrap-safe `ticks()` timer, progress bar, board LED alert, session persistence |
-| **Hex Viewer** (`hex_viewer.zig`) | `com.ra8.sdk.hexviewer` | `display \| fs` | 8-byte hex + ASCII file view over bounded 1 KiB static buffer, swipe/button scroll, byte/u16/u32 LE cursor inspector |
+Loadable RTOS module apps import `fw_app_api` (`libs/os/fw_app/src/internal/api/module.zig`)
+and pack their `.fwapp` v3 manifest with `fwapp_pack`. See `examples/rtos_modules/` for
+complete freestanding module examples.
 
 ---
 
@@ -229,11 +193,8 @@ zig test libs/os/fw_rtos/src/cap_sandbox.zig
 # fw_app: v3 package, ABI version-skew, dual-slot installer, watchdog, lifecycle integration
 (cd libs/os/fw_app && zig build test -j1)
 
-# fw_app_sdk: SDK tests, 4 sample app end-to-end tests, and Cortex-M85 freestanding build
-(cd libs/os/fw_app_sdk && zig build test -j1 && zig build arm-check -j1)
-
 # Format check
-zig fmt --check libs/os/fw_app libs/os/fw_app_sdk libs/os/fw_rtos/src/cap_sandbox.zig
+zig fmt --check libs/os/fw_app libs/os/fw_rtos/src/cap_sandbox.zig
 ```
 
-> **Note on EIL (`ra8-emulator`):** The in-repo suites in `libs/os/fw_app/tests/app_lifecycle_integration.zig` and `libs/os/fw_app_sdk/tests/samples.zig` validate full hot-load, crash isolation, permission denial, and sample-app execution deterministically on the host, while `zig build arm-check` verifies freestanding Cortex-M85 codegen. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.
+> **Note on EIL (`ra8-emulator`):** The in-repo suite in `libs/os/fw_app/tests/app_lifecycle_integration.zig` validates full hot-load, crash isolation, and permission denial deterministically on the host. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.

@@ -2,7 +2,7 @@
 
 A **port** in this tree is a hardware-neutral seam under `libs/core/if/` that
 portable `libs/fw_*` libraries depend on, backed by one or more chip-specific
-or host adapters (`libs/if_ra8_*`, `libs/boards/fw_board_rp2350/`, `libs/boards/fw_board_rv32_virt/`,
+or host adapters (`libs/if_ra8_*`, `libs/boards/fw_board_rp2350/`,
 `libs/core/ra8_io/`, `libs/core/ra8_posix/`).
 
 <img src="diagrams/io_fabric.svg" alt="I/O fabric coupling map: ra8_io, libs/core/if seams, fw_fs, and storage/bus adapters" width="100%">
@@ -65,7 +65,7 @@ All neutral interfaces and chip/host adapters are implemented in pure Zig (0
 | RNG | `internal/rng.zig`, `fw_if_rng.zig` | _none (unwired adapter retired)_ |
 | SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi.zig` | `libs/core/ra8_io/`, `libs/boards/fw_board_rp2350/src/if_spi.zig` |
 | Timer | `internal/timer.zig`, `fw_if_timer.zig` | `libs/hal/if_ra8_gpt/` |
-| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/core/ra8_io/`, `libs/core/ra8_posix/`, `libs/boards/fw_board_rp2350/src/if_uart.zig`, `libs/boards/fw_board_rv32_virt/src/uart16550.zig` |
+| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/core/ra8_io/`, `libs/core/ra8_posix/`, `libs/boards/fw_board_rp2350/src/if_uart.zig` |
 | Blockdev / Flash | `blockdev.zig` | `libs/core/ra8_io/`, `libs/drivers/ra8_sdmmc_spi/`, `libs/drivers/ra8_wear_level/`, `libs/boards/fw_board_rp2350/src/if_flash.zig` |
 | Display / framebuffer | `libs/drivers/ra8_display_pal/` | GLCDC parallel RGB, e-paper, MIPI DSI backends |
 | Networking / USB / BLE | `libs/net/ra8_net_pal/`, `libs/drivers/ra8_usb_pal/`, `libs/net/ra8_ble_host/` | `libs/net/ra8_tcpip/`, `libs/drivers/ra8_usb_core/`, `libs/net/fw_c6link/` |
@@ -73,14 +73,13 @@ All neutral interfaces and chip/host adapters are implemented in pure Zig (0
 
 ## Non-Renesas multi-arch reference board packages
 
-To prove hardware neutrality beyond Renesas RA8, two freestanding reference
-board packages live under `libs/board_*` with zero `ra8_*` dependencies and
+To prove hardware neutrality beyond Renesas RA8, a freestanding reference
+board package lives under `libs/boards/` with zero `ra8_*` dependencies and
 zero C sources:
 
 | Board package | Target triple / CPU | Startup & scheduling | Neutral `libs/core/if` adapters | Demo ELF |
 | --- | --- | --- | --- | --- |
 | `libs/boards/fw_board_rp2350/` | `thumb-freestanding-eabihf` (`-mcpu=cortex_m33`, Armv8-M) | Vector table + Picobin `IMAGE_DEF`, SysTick + `PendSV`/`SVC` context switch (`PSPLIM`), PMSAv8 8-region MPU, `ld/rp2350.ld` | `if_gpio` (SIO/IO_BANK0/PADS_BANK0), `if_uart` (PL011 + stream), `if_spi` (PL022 + `BusOps`), `if_i2c` (DW_apb_i2c + `BusOps`), `if_flash` (QMI XIP `blockdev`) | `zig-out/bin/rp2350_demo.elf` |
-| `libs/boards/fw_board_rv32_virt/` | `riscv32-freestanding-none` (`generic_rv32+m+c`, RV32IMC) | `.text.init` `_start` at `0x80000000`, M-mode `mtvec` direct trap handler saving 31 GP regs + CSRs, CLINT 64-bit split-word timer, preemptive + `ecall` context switcher, `ld/virt_rv32.ld` | `uart16550` (NS16550A + `fw_if_api.uart` + `fw_if.stream`) | `zig-out/bin/rv32_virt_demo.elf` |
 
 ## Portability audit & multi-arch smoke gates
 
@@ -103,8 +102,7 @@ Two scripts enforce portability across the repository:
 2. **`scripts/checks/check_multiarch_ports.sh`** (RA8FW-1832):
    - Runs `check_portability_gate.py`, `zig fmt --check`, `check_file_size.py`,
      host `zig build test -j1`, freestanding cross-compilation (`zig build demo -j1`)
-     for both `fw_board_rp2350` and `fw_board_rv32_virt`, ELF32 header verification,
-     and a `qemu-system-riscv32` boot smoke test (pass `--require-qemu` to fail when QEMU is absent; runnable via `just checks::multiarch-ports`).
+     for `fw_board_rp2350`, and ELF32 header/Picobin verification (runnable via `just checks::multiarch-ports`).
    - Note: wiring `check_multiarch_ports.sh` into `.github/workflows/*` requires
      a workflow-scoped GitHub token and is tracked separately.
 
@@ -124,7 +122,7 @@ A port is complete when:
 
 ## Step-by-step guide: bringing up a new MCU family
 
-Use `libs/boards/fw_board_rp2350/` (Armv8-M) or `libs/boards/fw_board_rv32_virt/` (RISC-V RV32IMC)
+Use `libs/boards/fw_board_rp2350/` (Armv8-M)
 as a template when porting this firmware stack to a new microcontroller family.
 
 ### Step 1: Verify architecture & neutral interface prerequisites

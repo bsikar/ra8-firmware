@@ -26,7 +26,6 @@ pub const specs: []const ws.Spec = &.{
     .{ .name = "fw_epd_cal", .root = "libs/drivers/fw_epd_cal", .build_fn = buildFwEpdCal },
     .{ .name = "fw_jpeg", .root = "libs/codecs/fw_jpeg", .build_fn = buildFwJpeg },
     .{ .name = "fw_keyboard", .root = "libs/os/fw_keyboard", .build_fn = buildFwKeyboard },
-    .{ .name = "fw_translate", .root = "libs/core/fw_translate", .build_fn = buildFwTranslate },
     .{ .name = "fw_widget", .root = "libs/os/fw_widget", .build_fn = buildFwWidget },
     .{ .name = "fw_wifi", .root = "libs/net/fw_wifi", .build_fn = buildFwWifi },
     .{ .name = "ra8_posix", .root = "libs/core/ra8_posix", .build_fn = buildRa8Posix },
@@ -588,58 +587,6 @@ fn buildFwKeyboard(pb: *ws.PkgBuilder) void {
         .imports = &imps,
     });
     _ = pb.staticLib("fw_keyboard", pb.mod("src/fw_keyboard.zig", &.{.{ .name = "core", .module = core_kbd }}, true), .{});
-}
-
-const translate_dag = [_]DagEntry{
-    .{ .name = "err", .src = "src/internal/err.zig" },
-    .{ .name = "crc32", .src = "src/internal/crc32.zig" },
-    .{ .name = "sidecar", .src = "src/internal/sidecar.zig", .deps = &.{ "crc32", "err" } },
-    .{ .name = "lang", .src = "src/internal/lang.zig", .deps = &.{ "err", "sidecar" } },
-    .{ .name = "glossary", .src = "src/internal/glossary.zig", .deps = &.{ "crc32", "err", "sidecar", "lang" } },
-    .{ .name = "ocr", .src = "src/internal/ocr_preprocess.zig", .deps = &.{"err"} },
-    .{ .name = "vocab", .src = "src/internal/vocab.zig", .deps = &.{ "crc32", "err" } },
-    .{ .name = "tokenizer", .src = "src/internal/tokenizer.zig", .deps = &.{ "vocab", "err" } },
-    .{ .name = "overlay_mask", .src = "src/internal/overlay_mask.zig", .deps = &.{"sidecar"} },
-    .{ .name = "overlay", .src = "src/internal/overlay.zig", .deps = &.{ "err", "sidecar", "overlay_mask" } },
-    .{ .name = "ctc_decode", .src = "src/internal/ctc_decode.zig", .deps = &.{ "crc32", "err", "lang" } },
-    .{ .name = "detector_group", .src = "src/internal/detector_group.zig" },
-    .{ .name = "detector_post", .src = "src/internal/detector_post.zig", .deps = &.{ "detector_group", "err" } },
-    .{ .name = "chapter_checkpoint", .src = "src/internal/chapter_checkpoint.zig", .deps = &.{ "crc32", "err", "glossary", "sidecar" } },
-    .{ .name = "chapter_job", .src = "src/internal/chapter_job.zig", .deps = &.{ "chapter_checkpoint", "err", "glossary", "lang", "overlay", "sidecar" } },
-    .{ .name = "marian_ops", .src = "src/internal/marian_ops.zig" },
-    .{ .name = "marian_container", .src = "src/internal/marian_container.zig", .deps = &.{ "crc32", "err" } },
-    .{ .name = "marian", .src = "src/internal/marian.zig", .deps = &.{ "marian_ops", "marian_container", "err" } },
-    .{ .name = "marian_batch_plan", .src = "src/internal/marian_batch_plan.zig", .deps = &.{ "marian_container", "err" } },
-    .{ .name = "marian_batch_step", .src = "src/internal/marian_batch_step.zig", .deps = &.{ "marian_ops", "marian_container", "marian_batch_plan" } },
-    .{ .name = "marian_batch", .src = "src/internal/marian_batch.zig", .deps = &.{ "marian_ops", "marian_batch_plan", "marian_batch_step" } },
-    .{ .name = "fw_translate_abi", .src = "src/translate.zig", .deps = &.{ "err", "sidecar", "lang", "glossary", "ocr", "vocab", "tokenizer", "overlay" }, .pic = true },
-    .{ .name = "ctc_decode_abi", .src = "src/ctc_decode.zig", .deps = &.{ "ctc_decode", "err" }, .pic = true },
-    .{ .name = "detector_post_abi", .src = "src/detector_post.zig", .deps = &.{ "detector_post", "err" }, .pic = true },
-    .{ .name = "chapter_job_abi", .src = "src/chapter_job.zig", .deps = &.{ "err", "chapter_job", "sidecar", "overlay" }, .pic = true },
-    .{ .name = "marian_abi", .src = "src/marian.zig", .deps = &.{ "marian", "marian_batch", "err" }, .pic = true },
-};
-
-fn buildFwTranslate(pb: *ws.PkgBuilder) void {
-    const built = buildInternalDag(pb, &translate_dag);
-    const fw_mod = pb.addModule("fw_translate", .{
-        .root_source_file = pb.path("src/fw_translate.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    for ([_][]const u8{
-        "sidecar",     "vocab",            "overlay",
-        "ctc_decode",  "detector_post",    "chapter_checkpoint",
-        "chapter_job", "marian_container", "marian_batch_plan",
-    }) |n| fw_mod.addImport(n, built.get(n).?);
-
-    const root_mod = pb.mod("src/root.zig", &.{
-        .{ .name = "fw_translate_abi", .module = built.get("fw_translate_abi").? },
-        .{ .name = "ctc_decode_abi", .module = built.get("ctc_decode_abi").? },
-        .{ .name = "detector_post_abi", .module = built.get("detector_post_abi").? },
-        .{ .name = "chapter_job_abi", .module = built.get("chapter_job_abi").? },
-        .{ .name = "marian_abi", .module = built.get("marian_abi").? },
-    }, true);
-    _ = pb.staticLib("fw_translate", root_mod, .{ .sections = true, .bundle_rt = .never });
 }
 
 fn buildFwWidget(pb: *ws.PkgBuilder) void {

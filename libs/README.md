@@ -29,10 +29,12 @@ world rules live in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
 - **Memory:** Zero-heap arenas, slabs, and software caches (`fw_mem`,
   `fw_cache_store`).
 - **Content pipeline:** Document/image decoding, reflow, pagination, compiled
-  containers, and PDF/comic/EPUB readers (`fw_reader`, `fw_pdf`, `fw_ttf`,
-  `apps/shared_libs/fw_*`).
+  containers, and comic/EPUB readers (`fw_reader`, `fw_ttf`,
+  `apps/shared_libs/fw_*`). Standalone PDF/DjVu and offline Marian NMT
+  translation stacks live in [`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf)
+  and [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
 - **UI:** Interaction core, widget tree, box layout, and loadable app runtime
-  (`fw_ui`, `fw_box`, `fw_widget`, `fw_app`, `fw_app_sdk`).
+  (`fw_ui`, `fw_box`, `fw_widget`, `fw_app`).
 - **Capture and sensors:** Audio, camera, and IMU facades behind injected
   seams (`fw_audio`, `fw_camera`, `fw_lsm6dso`, `fw_ov5640`).
 - **System services and connectivity:** RTOS, TLS 1.3, PSA crypto, TCP/IP,
@@ -97,7 +99,6 @@ portable libraries for `riscv32-freestanding-none` and
 | `fw_secure_app` | portable | fw_core only |
 | `fw_tls` | portable | no library imports; pure-Zig TLS 1.3 core + `ra8_tls_*` C ABI |
 | `fw_touch_cal` | portable | fw_core only |
-| `fw_translate` | portable | fw_core, fw_widget, fw_gfx |
 | `fw_ui` | portable | fw_core only |
 | `fw_update` | portable | fw_core only |
 | `fw_wdt_supervisor` | portable | OS-agnostic `fw_os` supervisor policy; WDT kick arrives via `Cfg.refresh` / `set_refresh_hook` |
@@ -136,17 +137,12 @@ portable libraries for `riscv32-freestanding-none` and
 | `ra8_tcpip` | RA8-only | pure-Zig TCP/IP stack over ra8_io / ra8_hal Ethernet |
 | `fw_ttf` | portable | pure-Zig TrueType font parser & rasterizer |
 | `ra8_usb_core` | RA8-only | pure-Zig USB DCD/HCD and class stack over ra8_hal USB driver |
-| `fw_app_sdk` | portable | fw_app only; app manifest and syscall SDK |
 | `fw_arch_armv8m` | portable | no library imports; shared Armv8-M PPB/SCS/NVIC/SysTick primitives |
 | `fw_board_rp2350` | portable | `if` only; RP2350 implementation of portable `fw_if` seams |
-| `fw_board_rv32_virt` | portable | `if` only; RV32-virt implementation of portable `fw_if` seams |
 | `fw_diag` | portable | fw_log only; chip-agnostic diagnostics helpers |
 | `fw_library` | portable | no library imports; pure-Zig library catalog |
 | `fw_log` | portable | no library imports; pure-Zig logging facade |
-| `fw_pdf` | portable | no library imports; pure-Zig PDF parser and renderer |
 | `fw_reader` | portable | no library imports; pure-Zig reader engine and bench harness |
-| `fw_shell` | portable | no library imports; pure-Zig command shell |
-| `fw_sync` | portable | no library imports; pure-Zig synchronization primitives |
 | `ra8_posix` | RA8-only | imports ra8_io alongside if, fw_mem, fw_core |
 | `apps/shared_libs/fw_book` | portable | fw_core, fw_mem only |
 | `apps/shared_libs/fw_comic` | portable | fw_core, fw_mem, fw_imgdec, unarch, jof |

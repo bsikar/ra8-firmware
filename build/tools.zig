@@ -38,11 +38,8 @@ pub const host_tools = struct {
         .{ .name = "gen_jlink_w4", .dir = "tools/gen_jlink_w4" },
         .{ .name = "glyph_bench", .dir = "tools/glyph_bench" },
         .{ .name = "list_tests", .dir = "tools/list_tests" },
-        .{ .name = "marian_zig_runner", .dir = "tools/marian_conv/zig_runner" },
         .{ .name = "merge_ihex", .dir = "tools/merge_ihex" },
         .{ .name = "mkfontimg", .dir = "tools/mkfontimg" },
-        .{ .name = "translate_eval", .dir = "tools/translate_eval" },
-        .{ .name = "translate_models", .dir = "tools/translate_models" },
         .{ .name = "host_ar", .dir = "tools/host_ar" },
     };
 

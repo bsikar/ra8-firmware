@@ -244,7 +244,7 @@ class LanguageLedgerTests(unittest.TestCase):
         _write(self.root / "apps/shared_libs/third_party/bar/bar.cpp", "int b() { return 0; }\n")
         _write(self.root / "tools/some_tool/vendor/v.c", "int v(void) { return 0; }\n")
         _write(self.root / "libs/external/ext.h", "#pragma once\n")
-        _write(self.root / "build/generated.c", "int g(void) { return 0; }\n")
+        _write(self.root / "build-host/generated.c", "int g(void) { return 0; }\n")
         _write(self.root / "examples/ek_ra8d2/demo/build/gen.c", "int g2(void) { return 0; }\n")
         _write(self.root / "apps/host/t/.zig-cache/tmp.c", "int z(void) { return 0; }\n")
         _write(self.root / "zig-out/out.c", "int o(void) { return 0; }\n")
@@ -281,7 +281,7 @@ class LanguageLedgerTests(unittest.TestCase):
         """Duplicate, unsorted, or invalid allowlist entries and bad base refs fail fatal (2)."""
         allow_path = self.root / TEST_ALLOWLIST_REL
         allow_path.write_text(
-            "libs/core/fw_core/src/core.c\nlibs/fw_core/inc/core.h\n",
+            "libs/core/fw_core/src/core.c\nlibs/core/fw_core/inc/core.h\n",
             encoding="utf-8",
         )
         rc, _, err = _run_cli(
@@ -291,7 +291,7 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_in("not sorted", err)
 
         allow_path.write_text(
-            "libs/core/fw_core/inc/core.h\nlibs/fw_core/inc/core.h\n",
+            "libs/core/fw_core/inc/core.h\nlibs/core/fw_core/inc/core.h\n",
             encoding="utf-8",
         )
         rc, _, err = _run_cli(

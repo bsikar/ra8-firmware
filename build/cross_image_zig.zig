@@ -53,20 +53,19 @@ pub const universal_firmware_modules = [_]ModuleBinding{
 };
 
 pub const declared_workspace_modules = [_][]const u8{
-    "fw_app",             "fw_audio",       "fw_batt",
-    "fw_c6link",          "fw_cache_store", "fw_camera",
-    "fw_camera_io",       "fw_compress",    "fw_deflate",
-    "fw_epd_cal",         "fw_fonts",       "fw_ftl",
-    "fw_imgdec",          "fw_jpeg",        "fw_keyboard",
-    "fw_layout",          "fw_lsm6dso",     "fw_mem",
-    "fw_npu",             "fw_ota",         "fw_ov5640",
-    "fw_power_profile",   "fw_rpc",         "fw_rpc_rtos",
-    "fw_touch_cal",       "fw_translate",   "fw_ttf",
-    "fw_unarch",          "fw_update",      "fw_wdt_supervisor",
-    "fw_webp",            "fw_wifi",        "fw_xml",
-    "ra8_ble_host",       "ra8_dfu",        "ra8_dfu_device",
-    "ra8_rot_launch",     "ra8_sdfont",     "ra8_sdmmc_spi",
-    "ra8_tz_secure_boot",
+    "fw_app",           "fw_audio",          "fw_batt",
+    "fw_c6link",        "fw_cache_store",    "fw_camera",
+    "fw_camera_io",     "fw_compress",       "fw_deflate",
+    "fw_epd_cal",       "fw_fonts",          "fw_ftl",
+    "fw_imgdec",        "fw_jpeg",           "fw_keyboard",
+    "fw_layout",        "fw_lsm6dso",        "fw_mem",
+    "fw_npu",           "fw_ota",            "fw_ov5640",
+    "fw_power_profile", "fw_rpc",            "fw_rpc_rtos",
+    "fw_touch_cal",     "fw_ttf",            "fw_unarch",
+    "fw_update",        "fw_wdt_supervisor", "fw_webp",
+    "fw_wifi",          "fw_xml",            "ra8_ble_host",
+    "ra8_dfu",          "ra8_dfu_device",    "ra8_rot_launch",
+    "ra8_sdfont",       "ra8_sdmmc_spi",     "ra8_tz_secure_boot",
 };
 
 fn addImportIfMissing(module: *std.Build.Module, name: []const u8, dep_mod: *std.Build.Module) void {

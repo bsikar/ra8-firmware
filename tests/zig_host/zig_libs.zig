@@ -25,7 +25,6 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "fw_touch_cal", .artifact = "fw_touch_cal" },
     .{ .dep = "ra8_devcfg", .artifact = "ra8_devcfg" },
     .{ .dep = "fw_batt", .artifact = "fw_batt" },
-    .{ .dep = "fw_translate", .artifact = "fw_translate" },
     .{ .dep = "fw_ui", .artifact = "fw_ui" },
     .{ .dep = "fw_app", .artifact = "fw_app" },
     .{ .dep = "fw_wdt_supervisor", .artifact = "fw_wdt_supervisor" },
@@ -135,7 +134,6 @@ pub const ZigArchives = struct {
     fw_xml_mod: *std.Build.Module,
     ra8_io_mod: *std.Build.Module,
     ra8_usb_pal_mod: *std.Build.Module,
-    fw_translate_mod: *std.Build.Module,
 
     /// Build the full set of migrated Zig archives and the `fw_c6link` protobuf soup.
     pub fn init(
@@ -243,7 +241,6 @@ pub const ZigArchives = struct {
             .fw_xml_mod = deps.get("fw_xml").?.module("fw_xml"),
             .ra8_io_mod = deps.get("ra8_io").?.module("ra8_io"),
             .ra8_usb_pal_mod = deps.get("ra8_usb_pal").?.module("ra8_usb_pal"),
-            .fw_translate_mod = deps.get("fw_translate").?.module("fw_translate"),
         };
     }
 
@@ -259,7 +256,6 @@ pub const ZigArchives = struct {
         mod.addImport("fw_gfx", self.fw_gfx_mod);
         mod.addImport("fw_mem", self.fw_mem_mod);
         mod.addImport("fw_fs", self.fw_fs_mod);
-        mod.addImport("fw_translate", self.fw_translate_mod);
     }
 
     /// Link all standard host Zig archives (plus c6link protobuf soup) into `mod`.

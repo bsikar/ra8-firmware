@@ -18,8 +18,9 @@ discovers every `tools/*/build.zig` (driving `just tools::list` and
 `just tools::clean` too), installing binaries under `<tool>/build/bin/`; a
 missing toolchain dependency fails loudly rather than silently skipping.
 
-Multi-module Python tools (`epub_compile`, `marian_conv`, `mcp`,
-`translate_models`, `vela`) keep entry modules in `src/` and tests in `tests/`.
+Multi-module Python tools (`epub_compile`, `mcp`, `vela`) keep entry modules
+in `src/` and tests in `tests/`. Offline translation model/eval tools now live
+in [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
 Single-file scripts (`check_portability.py`) and data/fixture directories stay
 flat. Dependency ownership follows the product domain -- see
 [`apps/shared_libs/README.md`](../apps/shared_libs/README.md) for the rule

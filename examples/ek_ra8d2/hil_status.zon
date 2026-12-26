@@ -191,7 +191,6 @@
     .touch_cal = .hil_needs_revalidation,
     .touch_cal_matrix_demo = .hw_validated_hil,
     .touch_demo = .hil_needs_revalidation,
-    .translate_eval_e2e = .hw_validated_hil,
     .tz_nsc_cgc_usb = .hil_needs_revalidation,
     .tz_rtos_demo = .hw_pending,
     .tz_secure_only_sd = .hw_validated_hil,
