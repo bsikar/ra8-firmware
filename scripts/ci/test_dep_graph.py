@@ -28,7 +28,7 @@ class DepGraphAdversarialTests(unittest.TestCase):
     """Verify CRLF parsing, symlink containment, cycle safety, and ZON non-aliasing."""
 
     def test_crlf_manifests_and_smoke_parse_cleanly(self) -> None:
-        """Windows CRLF line endings in app.zon, build.zig.zon, and smoke.sh parse cleanly."""
+        """Windows CRLF line endings in app.zon, build.zig.zon, and verify.zon parse cleanly."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "libs" / "core" / "fw_core" / "src").mkdir(parents=True)
@@ -48,9 +48,14 @@ class DepGraphAdversarialTests(unittest.TestCase):
                 '.{\r\n  .name = "demo",\r\n  .libs = .{ "fw_gfx" },\r\n}\r\n',
                 encoding="utf-8",
             )
-            (root / "scripts" / "emu").mkdir(parents=True)
-            (root / "scripts" / "emu" / "smoke.sh").write_text(
-                'if [ "${#apps[@]}" -eq 0 ]; then\r\n  apps=(demo blink)\r\nfi\r\n',
+            (ex_dir / "verify.zon").write_text(
+                '.{\r\n  .schema_version = 1,\r\n  .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .alive },\r\n  .eil = .{ .enabled = true },\r\n}\r\n',
+                encoding="utf-8",
+            )
+            blink_dir = root / "examples" / "ek_ra8d2" / "blink"
+            blink_dir.mkdir(parents=True)
+            (blink_dir / "verify.zon").write_text(
+                '.{\r\n  .schema_version = 1,\r\n  .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .alive },\r\n  .eil = .{ .enabled = true },\r\n}\r\n',
                 encoding="utf-8",
             )
 
@@ -67,7 +72,7 @@ class DepGraphAdversarialTests(unittest.TestCase):
                 "demo -> fw_gfx dep missing",
             )
             _expect(
-                graph.smoke_apps["ek-ra8d2"] == ["demo", "blink"],
+                graph.smoke_apps["ek-ra8d2"] == ["blink", "demo"],
                 f"unexpected CRLF smoke apps: {graph.smoke_apps['ek-ra8d2']}",
             )
 

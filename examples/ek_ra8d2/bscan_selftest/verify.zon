@@ -1,0 +1,12 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "bscan: idcode=085DA447 checks=17 PASS",
+    .expect_negative = .{
+        "FAIL",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

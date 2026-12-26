@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ra8p1"},
+        .mode = .uart_scrape,
+        .expect = "verdict=PASS",
+        .expect_negative = .{
+            "verdict=FAIL",
+            "tflm=FAIL",
+            "irq=FAIL",
+            "id=0xFFFFFFFF",
+            "HardFault",
+        },
+    },
+    .eil = .{ .device_override = .ra8p1 },
+}

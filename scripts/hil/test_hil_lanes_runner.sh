@@ -114,7 +114,6 @@ printf 'RA8_SW4_1=OFF\nRA8_SW4_2=OFF\nRA8_SW4_3=ON\nRA8_SW4_4=OFF\n' \
 cat >"${synth}/ci/ci-config.json" <<'JSON'
 {
   "schema_version": 1,
-  "emulator": { "commit": null, "force_recompile": false, "cache_url": "auto" },
   "hil": {
     "ek-ra8d2": {
       "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
@@ -145,18 +144,18 @@ cat >"${synth}/ci/ci-config.json" <<'JSON'
 }
 JSON
 
-printf 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n' \
-  >"${synth}/examples/ek_ra8d2/hw_validated/hil/blink/hil.conf"
-printf 'HIL_MODE=uart_scrape\nHIL_EXPECT="c6_probe: PASS esp-hosted link up"\nHIL_EXPECT_NEGATIVE="c6_probe: FAIL|HardFault"\nHIL_TIMEOUT_S=15\n' \
-  >"${synth}/examples/ek_ra8d2/hw_validated/c6/c6_spi_probe/hil.conf"
-printf 'HIL_MODE=uart_scrape\nHIL_EXPECT="c6_dynamic_radio: PASS ready"\nHIL_TIMEOUT_S=15\n' \
-  >"${synth}/examples/ek_ra8d2/hw_validated/c6/c6_dynamic_radio/hil.conf"
-printf 'HIL_MODE=c6_camera_livestream\nHIL_SELF_BUILD=1\nHIL_FRAME_WIDTH=320\nHIL_FRAME_HEIGHT=240\n' \
-  >"${synth}/examples/ek_ra8d2/hw_validated/c6/c6_dynamic_cam/hil.conf"
-printf 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n' \
-  >"${synth}/examples/fpb_ra8e1/blink/hil.conf"
-printf 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n' \
-  >"${synth}/examples/fpb_ra4t1/blink/hil.conf"
+printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .jlink_memprobe, .memprobe = .{ .symbol = "g_blink_tick" } } }\n' \
+  >"${synth}/examples/ek_ra8d2/hw_validated/hil/blink/verify.zon"
+printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"ek-ra8d2:c6"}, .mode = .uart_scrape, .expect = "c6_probe: PASS esp-hosted link up", .expect_negative = .{ "c6_probe: FAIL", "HardFault" }, .hil_timeout_s = 15 } }\n' \
+  >"${synth}/examples/ek_ra8d2/hw_validated/c6/c6_spi_probe/verify.zon"
+printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"ek-ra8d2:c6"}, .mode = .uart_scrape, .expect = "c6_dynamic_radio: PASS ready", .hil_timeout_s = 15 } }\n' \
+  >"${synth}/examples/ek_ra8d2/hw_validated/c6/c6_dynamic_radio/verify.zon"
+printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"ek-ra8d2:c6"}, .mode = .c6_camera_livestream, .self_build = true, .camera_livestream = .{ .frame_width = 320, .frame_height = 240 } } }\n' \
+  >"${synth}/examples/ek_ra8d2/hw_validated/c6/c6_dynamic_cam/verify.zon"
+printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"fpb-ra8e1"}, .mode = .jlink_memprobe, .memprobe = .{ .symbol = "g_blink_tick" } } }\n' \
+  >"${synth}/examples/fpb_ra8e1/blink/verify.zon"
+printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"fpb-ra4t1"}, .mode = .jlink_memprobe, .memprobe = .{ .symbol = "g_blink_tick" } } }\n' \
+  >"${synth}/examples/fpb_ra4t1/blink/verify.zon"
 
 printf 'ELF-BLINK\n' >"${synth}/examples/ek_ra8d2/hw_validated/hil/blink/build/blink.elf"
 printf 'ELF-PROBE\n' >"${synth}/examples/ek_ra8d2/hw_validated/c6/c6_spi_probe/build/c6_spi_probe.elf"

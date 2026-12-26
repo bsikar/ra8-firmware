@@ -1,0 +1,11 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .c6_camera_livestream,
+        .self_build = true,
+        .camera_livestream = .{ .frame_width = 640, .frame_height = 480 },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only: requires physical C6+camera" },
+}

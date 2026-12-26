@@ -1,0 +1,12 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "ui-hil: taps=7 hits=5 nav_ok=1 PASS",
+    .expect_negative = .{
+        "FAIL",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 20,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

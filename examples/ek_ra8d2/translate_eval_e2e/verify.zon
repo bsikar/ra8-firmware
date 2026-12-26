@@ -1,0 +1,15 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "translate_eval_e2e: PASS",
+        .expect_negative = .{
+            "translate_eval_e2e: FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

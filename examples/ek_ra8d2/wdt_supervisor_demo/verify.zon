@@ -1,0 +1,18 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .jlink_memprobe,
+        .memprobe = .{
+            .symbol = "g_wdt_supervisor_demo_tick",
+            .min_advance = 10,
+            .probe_seconds = 4,
+        },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "HIL-only (not in EIL gate)",
+        .budgets = .{ .max_virtual_ms = 8000 },
+    },
+}

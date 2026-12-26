@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "smbus: whoami=6C sendrecv=6C PASS",
+    .expect_negative = .{
+        "FAIL",
+        "NAK",
+        "mismatch",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .click_board = true, .sw4_profile = "default" },
+} }

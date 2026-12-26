@@ -1,0 +1,10 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .jlink_memprobe,
+        .memprobe = .{ .symbol = "g_blink_tick", .min_advance = 5 },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },
+}

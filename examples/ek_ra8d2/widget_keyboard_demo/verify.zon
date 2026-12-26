@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "widget_keyboard_demo: PASS",
+        .expect_negative = .{
+            "widget_keyboard_demo:.*FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 20,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

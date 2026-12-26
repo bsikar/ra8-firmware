@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "dtc-arm: armed+disarmed OK",
+        .expect_negative = .{
+            "dtc-arm: FAILED",
+            "hw_init_failed",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 10,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

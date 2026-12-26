@@ -532,7 +532,7 @@ fn walkHilConfDirs(
     var subdirs: std.ArrayList([]const u8) = .empty;
     var it = dir.iterate();
     while (try it.next(io)) |entry| {
-        if (entry.kind == .file and std.mem.eql(u8, entry.name, "hil.conf")) {
+        if (entry.kind == .file and std.mem.eql(u8, entry.name, "verify.zon")) {
             has_hil_conf = true;
         } else if (entry.kind == .directory) {
             if (std.mem.eql(u8, entry.name, "build") or entry.name[0] == '.') continue;

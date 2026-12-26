@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .alive,
+        .fixtures = .{
+            .sw4_profile = "default",
+        },
+    },
+    .eil = .{
+        .enabled = true,
+        .budgets = .{
+            .max_virtual_ms = 5000,
+            .max_instructions = 4_000_000,
+        },
+    },
+}

@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "drw: blit+blend crc=F0AE5DC5 PASS",
+    .expect_negative = .{
+        "blit\\+blend FAIL",
+        "hw_init_failed",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 12,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

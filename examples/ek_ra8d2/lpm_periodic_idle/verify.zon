@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "lpm_periodic_idle PASS",
+    .expect_negative = .{
+        "hw_init_failed",
+        "cgc_init failed",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 20,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

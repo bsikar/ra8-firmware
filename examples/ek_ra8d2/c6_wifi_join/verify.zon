@@ -1,0 +1,18 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "c6_join: PASS fw_c6link joined the bench Wi-Fi and DHCP leased an address",
+        .expect_negative = .{
+            "c6_join: FAIL",
+            "no Wi-Fi credentials",
+            "port init failed",
+            "HardFault",
+        },
+        .hil_timeout_s = 75,
+        .provision_wifi = true,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only: requires physical C6 Wi-Fi bench AP" },
+}

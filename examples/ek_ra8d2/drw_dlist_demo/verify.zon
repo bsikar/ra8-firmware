@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "drw: dlist crc=E6B215C5 PASS",
+        .expect_negative = .{
+            "dlist crc=[0-9A-F]+ FAIL",
+            "hw_init_failed",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 12,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

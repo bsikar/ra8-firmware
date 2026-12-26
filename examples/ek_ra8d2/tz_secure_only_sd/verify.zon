@@ -1,0 +1,12 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "sd: roundtrip ok",
+        .expect_negative = .{ "sd: FAIL", "HardFault" },
+        .hil_timeout_s = 20,
+        .fixtures = .{ .sd_card = .{ .blank = .{ .fs = .fat16 } }, .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

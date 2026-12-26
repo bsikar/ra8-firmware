@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ra8p1"},
+        .mode = .uart_scrape,
+        .expect = "cpu1_pingpong_ra8p1: 10 rounds PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 15,
+        .cpu1_elf_rel = "zig-out/arm/cpu1_pingpong_ra8p1_cpu1.elf",
+    },
+    .eil = .{ .device_override = .ra8p1 },
+}

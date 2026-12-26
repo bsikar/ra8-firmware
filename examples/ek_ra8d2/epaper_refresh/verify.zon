@@ -1,0 +1,11 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "epaper: PASS",
+    .expect_negative = .{
+        "FAIL",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .fixtures = .{ .sw4_profile = "default" },
+} }

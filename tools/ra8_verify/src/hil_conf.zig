@@ -217,6 +217,88 @@ const click_board_apps = [_][]const u8{
     "smbus_demo",
 };
 
+const eil_gate_apps = [_][]const u8{
+    // Curated ek-ra8d2 EIL gate (full superset of former smoke.sh + TrustZone/IPC apps)
+    "blink",
+    "lcd_color_cycle",
+    "display_pal_animation",
+    "ereader_chrome",
+    "ereader_input",
+    "bscan_selftest",
+    "keyboard",
+    "touch_demo",
+    "uart_hello",
+    "gpt_irq_demo",
+    "ssie_audio_loop",
+    "crc_demo",
+    "doc_demo",
+    "canfd_loopback",
+    "imu_lsm6dso_demo",
+    "smbus_demo",
+    "battery_monitor_demo",
+    "gpio_input_demo",
+    "adc_b_demo",
+    "agt_periodic",
+    "dma_memcopy_demo",
+    "rtc_alarm",
+    "elc_event_demo",
+    "timer_capture_demo",
+    "drw_fill_demo",
+    "drw_blend_demo",
+    "dtc_transfer_demo",
+    "cac_accuracy_demo",
+    "lvd_monitor_demo",
+    "pdg_delay_demo",
+    "dotf_selftest_demo",
+    "ecc_monitor_demo",
+    "mem_ecc_fault_demo",
+    "bkup_survival_demo",
+    "reset_cause_demo",
+    "wdt_reset_recovery_demo",
+    "lpm_idle_demo",
+    "lpm_deep_sleep_demo",
+    "lpm_periodic_idle",
+    "widget_app",
+    "widget_app_demo",
+    "glcdc_render",
+    "acmphs_compare",
+    "can_classic_loopback",
+    "canfd_filter_demo",
+    "dac_b_demo",
+    "dac_waveform",
+    "gpt_capture_input",
+    "gpt_dma_demo",
+    "gpt_one_shot_demo",
+    "gpt_pwm_demo",
+    "gpt_three_phase_demo",
+    "i2c_loopback",
+    "flash_journal",
+    "eth_loopback",
+    "eth_gptp_timestamp_demo",
+    "clock_check",
+    "crypto_aes_demo",
+    "dualcore_background_m33",
+    "dualcore_mailbox",
+    "i3c_i2c_peripheral_demo",
+    "epaper_refresh",
+    "modem_at_demo",
+    "compress_demo",
+    "cpu1_pingpong_ipc",
+    "secure_boot_ns_hil",
+    "tz_rtos_demo",
+    // FPB single-board EIL targets
+    "blink_fpb_ra8e1",
+    "blink_fpb_ra4t1",
+    // RA8P1 foundation EIL targets
+    "blink_ra8p1",
+    "cpu1_pingpong_ra8p1",
+    "npu_smoke",
+    "npu_vela",
+    "npu_infer",
+    "npu_vela_conv",
+    "npu_mve_e2e",
+};
+
 pub fn applyLegacyFixtures(app_name: []const u8, fixtures: *schema.FixturesSpec, eil: *schema.EilExtensions) void {
     if (fs_util.sliceContainsStr(&blank_fat16_sd_apps, app_name)) {
         fixtures.sd_card = .{ .blank = .{ .size_mib = 64, .fs = .fat16 } };
@@ -257,6 +339,19 @@ pub fn applyLegacyFixtures(app_name: []const u8, fixtures: *schema.FixturesSpec,
         eil.budgets.max_instructions = 100_000_000;
     } else if (std.mem.eql(u8, app_name, "wdt_reset_recovery_demo")) {
         eil.budgets.max_virtual_ms = 35_000;
+        eil.hardware_truth.wdt_underflows = .{ .min = 1 };
+    } else if (std.mem.eql(u8, app_name, "tz_nsc_cgc_usb")) {
+        eil.budgets.max_virtual_ms = 12_000;
+        eil.budgets.max_instructions = 2_000_000_000;
+    }
+
+    if (!fs_util.sliceContainsStr(&eil_gate_apps, app_name)) {
+        eil.enabled = false;
+        if (std.mem.eql(u8, app_name, "tz_nsc_cgc_usb")) {
+            eil.skip_reason = "HIL-only: NS busy-loop USBHS-USBFS wait (>1.2B insns)";
+        } else {
+            eil.skip_reason = "HIL-only (not in EIL gate)";
+        }
     }
 }
 
@@ -364,11 +459,25 @@ pub fn convertLegacyToManifest(
         };
     }
 
+    if (legacy.provision_wifi) {
+        eil.enabled = false;
+        eil.skip_reason = "HIL-only: requires physical C6 Wi-Fi bench AP";
+    } else if (mode == .c6_camera_livestream) {
+        eil.enabled = false;
+        eil.skip_reason = "HIL-only: requires physical C6+camera";
+    }
+
+    const cpu1_elf_rel: ?[]const u8 = if (std.mem.eql(u8, app_name, "cpu1_pingpong_ra8p1"))
+        "zig-out/arm/cpu1_pingpong_ra8p1_cpu1.elf"
+    else
+        null;
+
     const neg_list = try splitNegativePatterns(alloc, legacy.expect_negative);
 
     return .{
         .schema_version = schema.schema_version_current,
         .shared = .{
+            .cpu1_elf_rel = cpu1_elf_rel,
             .lanes = lanes_slice,
             .mode = mode,
             .expect = legacy.expect,

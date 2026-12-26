@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Port of ci/validate_ci_config.py: validate `ci/ci-config.json` &
-//! `ci/hil-lanes.json`, parse `hil.conf`, compute collision-free artifact
-//! keys, and emit resolved emulator & per-board HIL manifests as JSON.
+//! `ci/hil-lanes.json`, parse `verify.zon`, compute collision-free artifact
+//! keys, and emit resolved per-board HIL manifests as JSON.
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
@@ -20,14 +20,6 @@ pub const supported_modes = [_][]const u8{
 const max_key_slug_len: usize = 160;
 const min_baud: i64 = 1200;
 const max_baud: i64 = 4_000_000;
-
-pub const EmulatorResolved = struct {
-    commit: []const u8,
-    custom_commit: bool,
-    pinned_commit: []const u8,
-    force_recompile: bool,
-    cache_url: []const u8,
-};
 
 pub const HilCaseSummary = struct {
     id: []const u8,
@@ -46,14 +38,6 @@ pub const BoardManifestSummary = struct {
     cases: []HilCaseSummary,
     raw_cases_json: []const u8,
 };
-
-fn isHexStr(s: []const u8, len_exact: usize) bool {
-    if (s.len != len_exact) return false;
-    for (s) |c| {
-        if (!std.ascii.isHex(c)) return false;
-    }
-    return true;
-}
 
 pub fn validateCanonicalCaseId(case_id: []const u8) !void {
     if (case_id.len == 0) return error.InvalidCaseId;
@@ -100,29 +84,161 @@ pub fn artifactKeyForCase(alloc: std.mem.Allocator, case_id: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc, "{s}-{s}", .{ slug, short_hex });
 }
 
-fn unquoteConf(raw: []const u8) []const u8 {
-    const t = std.mem.trim(u8, raw, " \t\r\n");
-    if (t.len >= 2 and ((t[0] == '"' and t[t.len - 1] == '"') or (t[0] == '\'' and t[t.len - 1] == '\''))) {
-        return t[1 .. t.len - 1];
+fn extractZonBlock(text: []const u8, key: []const u8) ?[]const u8 {
+    var needle_buf: [128]u8 = undefined;
+    const needle = std.fmt.bufPrint(&needle_buf, ".{s}", .{key}) catch return null;
+    var pos: usize = 0;
+    while (std.mem.indexOfPos(u8, text, pos, needle)) |idx| {
+        var i = idx + needle.len;
+        while (i < text.len and (text[i] == ' ' or text[i] == '\t')) i += 1;
+        if (i >= text.len or text[i] != '=') {
+            pos = idx + 1;
+            continue;
+        }
+        i += 1;
+        while (i < text.len and (text[i] == ' ' or text[i] == '\t')) i += 1;
+        if (i + 1 >= text.len or text[i] != '.' or text[i + 1] != '{') {
+            pos = idx + 1;
+            continue;
+        }
+        const start = i + 2;
+        var depth: usize = 1;
+        var in_str = false;
+        var esc = false;
+        var j = start;
+        while (j < text.len and depth > 0) : (j += 1) {
+            const c = text[j];
+            if (in_str) {
+                if (esc) {
+                    esc = false;
+                } else if (c == '\\') {
+                    esc = true;
+                } else if (c == '"') {
+                    in_str = false;
+                }
+            } else {
+                if (c == '"') {
+                    in_str = true;
+                } else if (c == '{') {
+                    depth += 1;
+                } else if (c == '}') {
+                    depth -= 1;
+                }
+            }
+        }
+        if (depth == 0) return text[start .. j - 1];
+        return null;
     }
-    return t;
+    return null;
 }
 
-pub fn parseHilConf(alloc: std.mem.Allocator, io: std.Io, conf_path: []const u8) !std.StringHashMap([]const u8) {
-    const text = try fs_util.readFileAlloc(alloc, io, conf_path, 256 * 1024);
-    var map = std.StringHashMap([]const u8).init(alloc);
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |raw| {
-        const stripped = std.mem.trim(u8, raw, " \t\r");
-        if (stripped.len == 0 or stripped[0] == '#') continue;
-        const eq = std.mem.indexOfScalar(u8, stripped, '=') orelse return error.InvalidHilConfLine;
-        const k = std.mem.trim(u8, stripped[0..eq], " \t");
-        if (k.len == 0) return error.InvalidHilConfKey;
-        for (k) |c| {
-            if (!((c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_')) return error.InvalidHilConfKey;
+fn findZonField(body: []const u8, key: []const u8) ?[]const u8 {
+    var needle_buf: [128]u8 = undefined;
+    const needle = std.fmt.bufPrint(&needle_buf, ".{s}", .{key}) catch return null;
+    var pos: usize = 0;
+    while (std.mem.indexOfPos(u8, body, pos, needle)) |idx| {
+        var i = idx + needle.len;
+        while (i < body.len and (body[i] == ' ' or body[i] == '\t')) i += 1;
+        if (i >= body.len or body[i] != '=') {
+            pos = idx + 1;
+            continue;
         }
-        const v = unquoteConf(stripped[eq + 1 ..]);
-        try map.put(try alloc.dupe(u8, k), try alloc.dupe(u8, v));
+        i += 1;
+        while (i < body.len and (body[i] == ' ' or body[i] == '\t')) i += 1;
+        return body[i..];
+    }
+    return null;
+}
+
+fn zonStr(alloc: std.mem.Allocator, body: []const u8, key: []const u8) !?[]const u8 {
+    const rest = findZonField(body, key) orelse return null;
+    if (rest.len == 0 or rest[0] != '"') return null;
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 1;
+    while (i < rest.len) : (i += 1) {
+        const c = rest[i];
+        if (c == '"') return try out.toOwnedSlice(alloc);
+        if (c == '\\' and i + 1 < rest.len) {
+            i += 1;
+            const n = rest[i];
+            try out.append(alloc, switch (n) {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                else => n,
+            });
+        } else {
+            try out.append(alloc, c);
+        }
+    }
+    return null;
+}
+
+fn zonToken(alloc: std.mem.Allocator, body: []const u8, key: []const u8) !?[]const u8 {
+    const rest = findZonField(body, key) orelse return null;
+    var start: usize = 0;
+    if (rest.len > 0 and rest[0] == '.') start = 1;
+    var end = start;
+    while (end < rest.len) : (end += 1) {
+        const c = rest[end];
+        if (!(std.ascii.isAlphanumeric(c) or c == '_')) break;
+    }
+    if (end == start) return null;
+    var out: std.ArrayList(u8) = .empty;
+    for (rest[start..end]) |c| {
+        if (c != '_' or !std.ascii.isDigit(rest[start])) try out.append(alloc, c);
+    }
+    return try out.toOwnedSlice(alloc);
+}
+
+pub fn isVerifyZonExcluded(alloc: std.mem.Allocator, io: std.Io, verify_path: []const u8) bool {
+    const text = fs_util.readFileAlloc(alloc, io, verify_path, 256 * 1024) catch return false;
+    return extractZonBlock(text, "exclude") != null;
+}
+
+pub fn parseVerifyZon(alloc: std.mem.Allocator, io: std.Io, verify_path: []const u8) !std.StringHashMap([]const u8) {
+    const text = try fs_util.readFileAlloc(alloc, io, verify_path, 256 * 1024);
+    const shared = extractZonBlock(text, "shared") orelse return error.InvalidVerifyZon;
+    var map = std.StringHashMap([]const u8).init(alloc);
+
+    if (try zonToken(alloc, shared, "mode")) |mode_raw| {
+        const mode = if (std.mem.eql(u8, mode_raw, "eth_tcp")) "hil_eth_tcp" else mode_raw;
+        try map.put("HIL_MODE", mode);
+    }
+    if (try zonStr(alloc, shared, "expect")) |v| try map.put("HIL_EXPECT", v);
+    if (try zonToken(alloc, shared, "hil_timeout_s")) |v| try map.put("HIL_TIMEOUT_S", v);
+    if (try zonToken(alloc, shared, "post_power_cycle_halt")) |v| {
+        try map.put("HIL_POST_POWER_CYCLE_HALT", if (std.mem.eql(u8, v, "true")) "1" else "0");
+    }
+    if (try zonToken(alloc, shared, "provision_wifi")) |v| {
+        try map.put("HIL_PROVISION_WIFI", if (std.mem.eql(u8, v, "true")) "1" else "0");
+    }
+    if (try zonToken(alloc, shared, "self_build")) |v| {
+        try map.put("HIL_SELF_BUILD", if (std.mem.eql(u8, v, "true")) "1" else "0");
+    }
+    if (extractZonBlock(shared, "memprobe")) |mp| {
+        if (try zonStr(alloc, mp, "symbol")) |v| try map.put("HIL_PROBE_SYMBOL", v);
+        if (try zonToken(alloc, mp, "min_advance")) |v| try map.put("HIL_PROBE_MIN_ADVANCE", v);
+        if (try zonToken(alloc, mp, "probe_seconds")) |v| try map.put("HIL_PROBE_SECONDS", v);
+        if (try zonToken(alloc, mp, "boot_s")) |v| try map.put("HIL_PROBE_BOOT_S", v);
+        if (try zonStr(alloc, mp, "failure_symbol")) |v| try map.put("HIL_PROBE_FAILURE_SYMBOL", v);
+        if (try zonToken(alloc, mp, "max_failure")) |v| try map.put("HIL_PROBE_MAX_FAILURE", v);
+    }
+    if (extractZonBlock(shared, "rtt")) |rtt| {
+        if (try zonStr(alloc, rtt, "buf_symbol")) |v| try map.put("HIL_RTT_BUF_SYMBOL", v);
+        if (try zonToken(alloc, rtt, "buf_bytes")) |v| try map.put("HIL_RTT_BUF_BYTES", v);
+    }
+    if (extractZonBlock(shared, "eth_tcp")) |eth| {
+        if (try zonStr(alloc, eth, "board_ip")) |v| try map.put("HIL_BOARD_IP", v);
+        if (try zonToken(alloc, eth, "port")) |v| try map.put("HIL_PORT", v);
+        if (try zonToken(alloc, eth, "proto")) |v| try map.put("HIL_PROTO", v);
+        if (try zonToken(alloc, eth, "payload_bytes")) |v| try map.put("HIL_PAYLOAD_BYTES", v);
+        if (try zonToken(alloc, eth, "boot_timeout_s")) |v| try map.put("HIL_BOOT_TIMEOUT_S", v);
+        if (try zonToken(alloc, eth, "probe_timeout_s")) |v| try map.put("HIL_PROBE_TIMEOUT_S", v);
+    }
+    if (extractZonBlock(shared, "camera_livestream")) |cam| {
+        if (try zonToken(alloc, cam, "frame_width")) |v| try map.put("HIL_FRAME_WIDTH", v);
+        if (try zonToken(alloc, cam, "frame_height")) |v| try map.put("HIL_FRAME_HEIGHT", v);
     }
     return map;
 }
@@ -162,9 +278,9 @@ fn buildCaseJson(
     try validateCanonicalCaseId(case_id);
     const app_dir = try std.fs.path.join(alloc, &.{ repo_root, case_id });
     if (!fs_util.dirExists(io, app_dir)) return error.MissingHilAppDir;
-    const conf_path = try std.fs.path.join(alloc, &.{ app_dir, "hil.conf" });
-    if (!fs_util.fileExists(io, conf_path)) return error.MissingHilConf;
-    var conf = try parseHilConf(alloc, io, conf_path);
+    const conf_path = try std.fs.path.join(alloc, &.{ app_dir, "verify.zon" });
+    if (!fs_util.fileExists(io, conf_path)) return error.MissingVerifyZon;
+    var conf = try parseVerifyZon(alloc, io, conf_path);
 
     const mode: []const u8 = if (ovr_obj) |o| blk: {
         if (o.get("mode")) |mv| {
@@ -303,6 +419,7 @@ pub fn resolveBoardHil(
     // Determine roots from selectors or hil-lanes lane definition
     var roots: std.ArrayList([]const u8) = .empty;
     var exclude_map = std.StringHashMap(void).init(alloc);
+    var allowed_modes = std.StringHashMap(void).init(alloc);
     var ovr_map = std.StringHashMap(std.json.ObjectMap).init(alloc);
 
     if (bobj.get("cases")) |cases_val| {
@@ -344,6 +461,13 @@ pub fn resolveBoardHil(
                     }
                 }
             }
+            if (sel.object.get("modes")) |mv| {
+                if (mv == .array) {
+                    for (mv.array.items) |m| {
+                        if (m == .string) try allowed_modes.put(m.string, {});
+                    }
+                }
+            }
             if (sel.object.get("exclude")) |exv| {
                 if (exv == .object) {
                     var ex_it = exv.object.iterator();
@@ -359,11 +483,17 @@ pub fn resolveBoardHil(
         var files: std.ArrayList([]const u8) = .empty;
         try fs_util.collectFilesRecursive(alloc, io, abs_root, &.{"build"}, &files);
         for (files.items) |f| {
-            if (!std.mem.eql(u8, std.fs.path.basename(f), "hil.conf")) continue;
+            if (!std.mem.eql(u8, std.fs.path.basename(f), "verify.zon")) continue;
+            if (isVerifyZonExcluded(alloc, io, f)) continue;
             const dir_p = std.fs.path.dirname(f) orelse continue;
             if (!std.mem.startsWith(u8, dir_p, repo_root)) continue;
             const rel_case = std.mem.trimStart(u8, dir_p[repo_root.len..], "/");
             if (exclude_map.contains(rel_case)) continue;
+            if (allowed_modes.count() > 0) {
+                var parsed_z = parseVerifyZon(alloc, io, f) catch continue;
+                const m = parsed_z.get("HIL_MODE") orelse continue;
+                if (!allowed_modes.contains(m)) continue;
+            }
             try case_ids.append(alloc, try alloc.dupe(u8, rel_case));
         }
     }
@@ -390,65 +520,10 @@ pub fn resolveBoardHil(
     };
 }
 
-fn dupeLower(alloc: std.mem.Allocator, s: []const u8) ![]u8 {
-    const out = try alloc.dupe(u8, s);
-    for (out) |*c| c.* = std.ascii.toLower(c.*);
-    return out;
-}
-
 fn ovrInt(ovr_obj: ?std.json.ObjectMap, key: []const u8) ?i64 {
     const ovr = ovr_obj orelse return null;
     const val = ovr.get(key) orelse return null;
     return if (val == .integer) val.integer else null;
-}
-
-pub fn resolveEmulator(
-    alloc: std.mem.Allocator,
-    io: std.Io,
-    config_path: []const u8,
-    repo_root: []const u8,
-    commit_ovr: ?[]const u8,
-    force_ovr: ?[]const u8,
-    cache_ovr: ?[]const u8,
-) !EmulatorResolved {
-    _ = repo_root;
-    const cfg_text = try fs_util.readFileAlloc(alloc, io, config_path, 1024 * 1024);
-    const parsed = try std.json.parseFromSlice(std.json.Value, alloc, cfg_text, .{});
-    if (parsed.value != .object) return error.InvalidCiConfigRoot;
-    const emu_val = parsed.value.object.get("emulator") orelse return error.MissingEmulatorConfig;
-    if (emu_val != .object) return error.InvalidEmulatorConfig;
-    const emu = emu_val.object;
-    const commit_val = emu.get("commit") orelse return error.InvalidEmulatorCommit;
-    if (commit_val != .string or !isHexStr(commit_val.string, 40)) return error.InvalidEmulatorCommit;
-    const pinned_commit = try dupeLower(alloc, commit_val.string);
-
-    var target_commit: []const u8 = pinned_commit;
-    if (commit_ovr) |co| {
-        const trimmed = std.mem.trim(u8, co, " \t\r\n");
-        if (trimmed.len > 0) {
-            if (std.ascii.eqlIgnoreCase(trimmed, "submodule")) {
-                target_commit = pinned_commit;
-            } else {
-                if (!isHexStr(trimmed, 40)) return error.InvalidCommitOverride;
-                target_commit = try dupeLower(alloc, trimmed);
-            }
-        }
-    }
-    var force_recomp = jsonBool(emu.get("force_recompile"), false);
-    if (force_ovr) |fo| {
-        if (fo.len > 0) force_recomp = std.ascii.eqlIgnoreCase(fo, "true") or std.mem.eql(u8, fo, "1");
-    }
-    var cache_url: []const u8 = if (emu.get("cache_url")) |uv| (if (uv == .string) uv.string else "auto") else "auto";
-    if (cache_ovr) |cu| {
-        if (cu.len > 0) cache_url = cu;
-    }
-    return .{
-        .commit = target_commit,
-        .custom_commit = !std.mem.eql(u8, target_commit, pinned_commit),
-        .pinned_commit = pinned_commit,
-        .force_recompile = force_recomp,
-        .cache_url = cache_url,
-    };
 }
 
 pub fn run(
@@ -462,9 +537,6 @@ pub fn run(
     var config_path: []const u8 = try std.fs.path.join(alloc, &.{ default_root, "ci/ci-config.json" });
     var repo_root = default_root;
     var sub: []const u8 = "validate";
-    var commit_ovr: ?[]const u8 = null;
-    var force_ovr: ?[]const u8 = null;
-    var cache_ovr: ?[]const u8 = null;
     var board_arg: ?[]const u8 = null;
     var lane_arg: ?[]const u8 = null;
 
@@ -480,15 +552,6 @@ pub fn run(
             repo_root = args[i];
         } else if (std.mem.eql(u8, a, "--lanes-config") and i + 1 < args.len) {
             i += 1;
-        } else if (std.mem.eql(u8, a, "--commit") and i + 1 < args.len) {
-            i += 1;
-            commit_ovr = args[i];
-        } else if (std.mem.eql(u8, a, "--force-recompile") and i + 1 < args.len) {
-            i += 1;
-            force_ovr = args[i];
-        } else if (std.mem.eql(u8, a, "--cache-url") and i + 1 < args.len) {
-            i += 1;
-            cache_ovr = args[i];
         } else if (std.mem.eql(u8, a, "--board") and i + 1 < args.len) {
             i += 1;
             board_arg = args[i];
@@ -498,23 +561,6 @@ pub fn run(
         } else if (!std.mem.startsWith(u8, a, "-")) {
             sub = a;
         }
-    }
-
-    if (std.mem.eql(u8, sub, "resolve-emulator")) {
-        const res = resolveEmulator(alloc, io, config_path, repo_root, commit_ovr, force_ovr, cache_ovr) catch |e| {
-            try stderr.print("ci-config error: {s}\n", .{@errorName(e)});
-            try stderr.flush();
-            return 1;
-        };
-        try stdout.writeAll("{\n  \"commit\": ");
-        try fs_util.writeJsonString(stdout, res.commit);
-        try stdout.print(",\n  \"custom_commit\": {s},\n  \"pinned_commit\": ", .{if (res.custom_commit) "true" else "false"});
-        try fs_util.writeJsonString(stdout, res.pinned_commit);
-        try stdout.print(",\n  \"force_recompile\": {s},\n  \"cache_url\": ", .{if (res.force_recompile) "true" else "false"});
-        try fs_util.writeJsonString(stdout, res.cache_url);
-        try stdout.writeAll("\n}\n");
-        try stdout.flush();
-        return 0;
     }
 
     if (std.mem.eql(u8, sub, "resolve-hil")) {

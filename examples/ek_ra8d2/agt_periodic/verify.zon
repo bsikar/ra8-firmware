@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "agt: tick OK",
+    .expect_negative = .{
+        "hw_init_failed",
+        "agt.*failed",
+        "cgc_init failed",
+        "HardFault",
+    },
+    .hil_timeout_s = 10,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

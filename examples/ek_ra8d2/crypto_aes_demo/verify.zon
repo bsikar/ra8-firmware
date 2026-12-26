@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "aes: round-trip OK",
+    .expect_negative = .{
+        "aes: round-trip FAIL",
+        "hw_init_failed",
+        "psa.*fail",
+        "HardFault",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

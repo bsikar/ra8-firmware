@@ -113,7 +113,7 @@ class VerifyManifestAdapterTests(unittest.TestCase):
         _expect_eq(out["cases"][1]["mode"], "hil_eth_tcp")
         _expect_eq(out["cases"][1]["port"], _EXPECTED_ETH_PORT)
         _expect(
-            str(out["recovery_elf"]).startswith("examples_ek_ra8d2_hw_validated_hil_blink__"),
+            str(out["recovery_elf"]).startswith("examples_ek_ra8d2_blink__"),
             "unexpected recovery_elf",
         )
 

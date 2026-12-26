@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "rpc_ring_dualcore: bidirectional M85<->M33 RPC and reset PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "MemManage",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 15,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

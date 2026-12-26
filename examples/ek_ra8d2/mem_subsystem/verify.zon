@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "mem: slab_free=8 arena_free=4096 tile_evict=5 vmem_crc=D1E67963 PASS",
+        .expect_negative = .{
+            "mem: FAIL",
+            "HardFault",
+            "hw_init_failed",
+            "cgc_init",
+        },
+        .hil_timeout_s = 15,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

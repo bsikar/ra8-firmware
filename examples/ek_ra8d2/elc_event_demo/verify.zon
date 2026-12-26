@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "elc: en=1 trig=",
+    .expect_negative = .{
+        "elc: en=0 ",
+        "hw_init_failed",
+        "elc.*failed",
+        "HardFault",
+        "elc: FAIL",
+    },
+    .hil_timeout_s = 10,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

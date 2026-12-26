@@ -108,7 +108,8 @@ fi
 
 if [ "$board_mode" = "scoped" ] && [ "${#apps[@]}" -gt 0 ]; then
   echo "affected-ci: running scoped EIL ($board_target): ${apps[*]}"
-  /bin/bash -p scripts/emu/smoke.sh --target "$board_target" "${apps[@]}"
+  only_csv="$(IFS=,; printf '%s' "${apps[*]}")"
+  zig build eil -Dboard="$board_target" -Donly="$only_csv"
   exit 0
 fi
 

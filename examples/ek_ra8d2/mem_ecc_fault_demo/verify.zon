@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "ecc: sram2 1bit-inj=caught 2bit-inj=caught ok=Y",
+    .expect_negative = .{
+        "fault-inject ok=N",
+        "ok=N",
+        "hw_init_failed",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 12,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

@@ -1,0 +1,21 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .rtt_scrape,
+        .expect = "rtt_log_demo: 3",
+        .expect_negative = .{
+            "HardFault",
+            "panic",
+            "FAIL",
+        },
+        .hil_timeout_s = 8,
+        .rtt = .{ .buf_symbol = "s_rtt_up_buf" },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "HIL-only (not in EIL gate)",
+        .budgets = .{ .max_virtual_ms = 3500 },
+    },
+}

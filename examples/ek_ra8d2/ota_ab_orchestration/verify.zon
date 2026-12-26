@@ -1,0 +1,20 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "ota_ab: stage=ok commit=Y rollback=Y ok=Y",
+        .expect_negative = .{
+            "ok=N",
+            "commit=N",
+            "rollback=N",
+            "stage=fail",
+            "HardFault",
+            "hw_init_failed",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 15,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

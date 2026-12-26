@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "lvd: pvd1 thr=2.80V mon=above det=0 ok=Y",
+    .expect_negative = .{
+        "mon=below ok=N",
+        "hw_init_failed",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 10,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

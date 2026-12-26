@@ -1,97 +1,37 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# The emulator is bsikar/ra8-emulator, pinned by commit SHA in ci/ci-config.json
-# and resolved/cached via scripts/emu/resolve_emulator.sh (set RA8_EMULATOR to a
-# prebuilt binary or RA8_EMULATOR_DIR to a local checkout for co-development).
+# Emulator-in-the-Loop (EIL) recipes backed by pure-Zig `zig build eil` and
+# `tools/eil_harness` (pinned to bsikar/ra8-emulator in tools/eil_harness/build.zig.zon).
 
 set working-directory := ".."
 
-# Show emulator help menu
+export RA8_ZIG := env('RA8_ZIG', 'zig')
+
+# Show the emulator help menu
 default:
-    @echo "EMULATOR - ra8-emulator (bsikar/ra8-emulator, pinned in ci/ci-config.json)"
+    @echo ""
+    @echo "EMU - Pure-Zig EIL Verification (ra8_eil)"
     @echo ""
     @echo "COMMANDS:"
-    @echo "  just apps::emulator::build_emu         Resolve/build ra8_emulator at the pinned commit"
-    @echo "  just apps::emulator::run <app>         Build an app and run it on the emulator (headless)"
-    @echo "  just apps::emulator::smoke_ra8p1       Build and run RA8P1 NPU + MVE smoke suite (--part ra8p1)"
-    @echo "  just apps::emulator::serve [app]       Start ra8_emulator serve for the Angular workbench"
-    @echo "  just apps::emulator::profile <app>     Profile an app and write folded stacks"
-    @echo "  just apps::emulator::list              List all apps capable of being emulated"
-    @echo "  just apps::emulator::search <keyword>  Search emulatable apps by keyword"
-    @echo ""
-    @echo "Every other ra8_emulator flag (SD cards, frame dumps, tracing, consoles,"
-    @echo "instruction budgets) is available directly:"
-    @echo "  \$(/bin/bash -p scripts/emu/resolve_emulator.sh) --help"
+    @echo "  just emu::eil [BOARD]     Run full EIL gate (default: ek-ra8d2)"
+    @echo "  just emu::only APP        Run a single ek-ra8d2 app in ra8_eil"
+    @echo "  just emu::ra8p1           Run RA8P1 foundation EIL gate"
+    @echo "  just emu::cli-canary      Build standalone ra8_emulator CLI canary"
     @echo ""
 
-# Resolve or build the ra8_emulator binary
-build_emu:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [ -n "${RA8_EMULATOR_DIR:-}" ] && [ -f "${RA8_EMULATOR_DIR}/build.zig" ]; then
-        (cd "${RA8_EMULATOR_DIR}" && zig build -Doptimize=ReleaseFast)
-    else
-        /bin/bash -p scripts/emu/resolve_emulator.sh
-    fi
+# Run full EIL gate for a board (ek-ra8d2, fpb-ra8e1, fpb-ra4t1, ra8p1)
+eil BOARD="ek-ra8d2":
+    "${RA8_ZIG}" build eil -Dboard={{ BOARD }}
 
-# List all emulatable apps
-list:
-    "{{ just_executable() }}" apps::example::list
+# Build and run a single ek-ra8d2 app in ra8_eil
+only APP:
+    "${RA8_ZIG}" build eil -Dboard=ek-ra8d2 -Donly={{ APP }}
 
-# Search emulatable apps
-search keyword="":
-    "{{ just_executable() }}" apps::example::search "{{ keyword }}"
+# Run RA8P1 foundation EIL gate
+ra8p1:
+    "${RA8_ZIG}" build eil -Dboard=ra8p1
 
-# Build an app and run it on the emulator (headless; workbench server is apps::emulator::serve)
-run app="ereader_ui" build_type="RelWithDebInfo":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    emu="${RA8_EMULATOR:-$(/bin/bash -p scripts/emu/resolve_emulator.sh)}"
-    app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
-
-    if [ "$app_name" = "dualcore_mailbox" ]; then
-        dir="$(python3 scripts/dev/ra8_apps.py dir dualcore_mailbox)"
-        "{{ just_executable() }}" apps::build dualcore_mailbox Debug
-        "$emu" "$dir/build/dualcore_mailbox.elf"
-    elif [ "$app_name" = "tz_rtos_demo" ]; then
-        dir="$(python3 scripts/dev/ra8_apps.py dir tz_rtos_demo)"
-        "{{ just_executable() }}" apps::build tz_rtos_demo Debug
-        "$emu" "$dir/build/tz_rtos_demo.elf" --ns "$dir/build/tz_rtos_demo_ns.elf"
-    else
-        dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
-        "{{ just_executable() }}" apps::build "{{ app }}" "{{ build_type }}"
-        "$emu" "$dir/build/$app_name.elf"
-    fi
-
-# Start ra8_emulator serve for the Angular workbench (bsikar/ra8-emulator src/interfaces/gui/)
-serve app="" listen="tcp:127.0.0.1:4567":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    emu="${RA8_EMULATOR:-$(/bin/bash -p scripts/emu/resolve_emulator.sh)}"
-    extra=()
-    if [ -n "{{ app }}" ]; then
-        app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
-        app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
-        "{{ just_executable() }}" apps::build "{{ app }}"
-        extra=("$app_dir/build/$app_name.elf")
-    fi
-    echo "Angular workbench: in your bsikar/ra8-emulator checkout run (cd src/interfaces/gui && npm ci && npm start)"
-    echo "Connect to:        {{ listen }}"
-    "$emu" serve --listen "{{ listen }}" ${extra[@]+"${extra[@]}"}
-
-# Profile an app and write folded stacks (pipe build/<app>.folded into flamegraph.pl)
-profile app="ereader_ui":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    emu="${RA8_EMULATOR:-$(/bin/bash -p scripts/emu/resolve_emulator.sh)}"
-    "{{ just_executable() }}" apps::build "{{ app }}"
-    app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
-    app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
-    mkdir -p build
-    "$emu" "$app_dir/build/$app_name.elf" --profile --profile-folded "build/$app_name.folded"
-    echo "folded profile: build/$app_name.folded"
-
-# Build and run the RA8P1 Ethos-U55 + Helium/MVE smoke suite under --part ra8p1
-smoke_ra8p1:
-    /bin/bash -p scripts/emu/smoke.sh --target ra8p1
+# Build standalone ra8_emulator CLI canary from tools/eil_harness
+cli-canary:
+    "${RA8_ZIG}" build --build-file tools/eil_harness/build.zig emu-cli-canary -Dbuild-cli=true

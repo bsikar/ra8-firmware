@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "rsip sha256: backend=software KAT OK",
+        .expect_negative = .{
+            "rsip sha256: backend=software KAT FAIL",
+            "rsip sha256: backend=hardware",
+            "HardFault",
+            "hw_init_failed",
+        },
+        .hil_timeout_s = 15,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

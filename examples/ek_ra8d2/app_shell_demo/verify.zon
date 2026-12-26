@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "app_shell_demo: demo PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 10,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

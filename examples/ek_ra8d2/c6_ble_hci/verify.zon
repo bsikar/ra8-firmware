@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "c6_ble: PASS ble_hci_c6link",
+        .expect_negative = .{
+            "c6_ble: FAIL",
+            "port init failed",
+            "HardFault",
+        },
+        .hil_timeout_s = 45,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

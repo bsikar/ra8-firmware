@@ -246,6 +246,8 @@ pub const FaultScenario = struct {
 
 /// 2. EIL-ONLY EXTENSIONS (Strictly Additive — NEVER overrides `.shared`).
 pub const EilExtensions = struct {
+    enabled: bool = true,
+    skip_reason: ?[]const u8 = null,
     device_override: ?DeviceOverride = null,
     bus_errors: bool = true,
     idle_skip: bool = true,

@@ -1,0 +1,9 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ra8p1"},
+        .mode = .jlink_memprobe,
+        .memprobe = .{ .symbol = "g_blink_ra8p1_tick", .min_advance = 5 },
+    },
+    .eil = .{ .device_override = .ra8p1, .budgets = .{ .max_virtual_ms = 8000 } },
+}

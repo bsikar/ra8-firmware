@@ -35,6 +35,7 @@ pub const rtos_module_object = @import("build/rtos_module_object.zig");
 pub const rtos_module_target = @import("build/rtos_module_target.zig");
 pub const rtos_module_check = @import("build/rtos_module_check.zig");
 pub const cross_sources = @import("build/cross_sources.zig");
+const eil = @import("build/eil.zig");
 pub const middleware = @import("build/middleware.zig");
 pub const ns_image = @import("build/ns_image.zig");
 const ns_linker_script = @import("build/ns_linker_script.zig");
@@ -76,11 +77,12 @@ pub fn build(b: *std.Build) void {
     // Build configuration name (Debug, Release, RelWithDebInfo). Debug by
     // default; an unrecognised name is refused rather than silently built as
     // Debug.
-    const build_type_name = b.option(
+    const explicit_build_type = b.option(
         []const u8,
         "build-type",
         b.fmt("Build configuration: {s} (default Debug)", .{build_type.names(b.allocator)}),
-    ) orelse "Debug";
+    );
+    const build_type_name = explicit_build_type orelse "Debug";
     const selected = build_type.parse(build_type_name) orelse std.debug.panic(
         "ra8: -Dbuild-type={s} is not a configuration this graph declares; it knows {s}",
         .{ build_type_name, build_type.names(b.allocator) },
@@ -216,6 +218,30 @@ pub fn build(b: *std.Build) void {
     const all_apps = cross_sources.allCrossApps(b);
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{all_apps.len}));
     cross_image.addCrossBuild(b, arm_step, arm, app_filter, toolchain, zigcc_opt);
+
+    const eil_board = b.option([]const u8, "board", "Target board for zig build eil (ek-ra8d2, fpb-ra8e1, fpb-ra4t1, ra8p1)") orelse "ek-ra8d2";
+    const eil_only = b.option([]const u8, "only", "Optional comma-separated app filter for zig build eil");
+    const eil_skip_build = b.option(bool, "skip-build", "Reuse prebuilt zig-out/arm/*.elf in zig build eil") orelse false;
+    const eil_bin = b.option([]const u8, "ra8-eil", "Optional path to prebuilt ra8_eil binary");
+    const eil_manifest = b.option([]const u8, "manifest", "Optional pre-exported verify manifest.json for zig build eil");
+    const eil_artifacts = b.option([]const u8, "artifacts", "Artifacts output directory for zig build eil");
+    const eil_jobs = b.option([]const u8, "eil-jobs", "Optional worker count (-j) passed to ra8_eil");
+    const eil_emu_opt = b.option([]const u8, "emu-optimize", "Emulator optimize mode when building ra8_eil on demand") orelse "ReleaseFast";
+    const eil_step = b.step("eil", eil.step_description);
+    const eil_arm = if (explicit_build_type != null)
+        arm
+    else
+        build_type.globalsWithProduction(b.allocator, .relwithdebinfo, cross_image.base(), production_build);
+    eil.add(b, eil_step, eil_arm, toolchain, zigcc_opt, .{
+        .board = eil_board,
+        .only = eil_only,
+        .skip_build = eil_skip_build,
+        .ra8_eil_bin = eil_bin,
+        .manifest_path = eil_manifest,
+        .artifacts_dir = eil_artifacts,
+        .eil_jobs = eil_jobs,
+        .emu_optimize = eil_emu_opt,
+    });
 
     const host_tests_step = b.step("host-tests", host_tests.step_description);
     host_tests.add(b, host_tests_step, shard_filter, changed_filter);

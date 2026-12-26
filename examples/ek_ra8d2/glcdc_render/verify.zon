@@ -1,0 +1,11 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "glcdc-hil: layer1=ok dim=512x512 crc=B21B8D3D PASS",
+    .expect_negative = .{
+        "FAIL",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .fixtures = .{ .sw4_profile = "default" },
+} }

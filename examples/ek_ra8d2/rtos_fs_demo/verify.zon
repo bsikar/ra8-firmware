@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "ospi FAT roundtrip ok",
+        .expect_negative = .{
+            "failed",
+            "mismatch",
+            "HardFault",
+            "did not remove",
+        },
+        .hil_timeout_s = 20,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

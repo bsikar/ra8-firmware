@@ -714,3 +714,78 @@ test "in-process runner wires TrustZone security and separate NS ELF cleanly" {
     try std.testing.expectEqual(eh.ipc.Verdict.pass, resp.verdict);
     try std.testing.expect(resp.retired_instructions >= 500);
 }
+
+test "parseManifestJson filters eil.enabled=false in board runs but allows explicit --only" {
+    const alloc = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const json =
+        \\{
+        \\  "schema_version": 1,
+        \\  "cases": [
+        \\    {
+        \\      "id": "examples/ek_ra8d2/blink",
+        \\      "app": "blink",
+        \\      "board": "ek-ra8d2",
+        \\      "elf_rel": "zig-out/arm/blink.elf",
+        \\      "excluded": null,
+        \\      "shared": { "lanes": ["ek-ra8d2"], "mode": "alive" },
+        \\      "eil": { "enabled": true, "device": "ek-ra8d2", "budgets": { "max_virtual_ms": 5000, "max_instructions": 1000 } }
+        \\    },
+        \\    {
+        \\      "id": "examples/ek_ra8d2/c6_wifi_join",
+        \\      "app": "c6_wifi_join",
+        \\      "board": "ek-ra8d2",
+        \\      "elf_rel": "zig-out/arm/c6_wifi_join.elf",
+        \\      "excluded": null,
+        \\      "shared": { "lanes": ["ek-ra8d2"], "mode": "uart_scrape", "expect": "PASS" },
+        \\      "eil": { "enabled": false, "skip_reason": "HIL-only", "device": "ek-ra8d2", "budgets": { "max_virtual_ms": 5000, "max_instructions": 1000 } }
+        \\    }
+        \\  ]
+        \\}
+    ;
+
+    const board_cases = try eh.manifest_loader.parseManifestJson(arena, json, "/repo", "ek-ra8d2", null);
+    try std.testing.expectEqual(@as(usize, 1), board_cases.len);
+    try std.testing.expectEqualStrings("blink", board_cases[0].app);
+
+    const only_cases = try eh.manifest_loader.parseManifestJson(arena, json, "/repo", "ek-ra8d2", "c6_wifi_join");
+    try std.testing.expectEqual(@as(usize, 1), only_cases.len);
+    try std.testing.expectEqualStrings("c6_wifi_join", only_cases[0].app);
+    try std.testing.expect(!only_cases[0].eil_enabled);
+
+    const csv_cases = try eh.manifest_loader.parseManifestJson(arena, json, "/repo", "ek-ra8d2", "blink,c6_wifi_join");
+    try std.testing.expectEqual(@as(usize, 2), csv_cases.len);
+}
+
+test "in-process runner wires Click I2C slaves and supports virtual-time-only budget (max_instructions=0)" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+    const elf = try buildMinimalCortexMElfAt(arena, 0x0200_0000, 0x2201_0000, &.{ 0xBF00, 0xE7FE });
+    const elf_path = try std.fs.path.join(arena, &.{ base, "click_smoke.elf" });
+    try eh.reports.writeFileCreatingParents(io, elf_path, elf);
+
+    var bundles_written: u32 = 0;
+    const resp = try eh.runner.executeCase(arena, io, .{
+        .id = "ek-ra8d2/click_smoke",
+        .app = "click_smoke",
+        .board = "ek-ra8d2",
+        .device = "ek-ra8d2",
+        .elf_path = elf_path,
+        .mode = "alive",
+        .fixtures = .{ .click_board = true },
+        .budgets = .{ .max_virtual_ms = 1, .max_instructions = 0 },
+    }, 0, .{ .bundles_written = &bundles_written });
+
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, resp.verdict);
+    try std.testing.expect(resp.virtual_ns >= 1_000_000);
+}

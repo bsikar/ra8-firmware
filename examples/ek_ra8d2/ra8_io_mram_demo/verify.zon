@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "ra8_io_mram_demo: 512-byte block erase/program/read on Code MRAM PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 15,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

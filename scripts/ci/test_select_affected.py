@@ -42,13 +42,18 @@ def _write_text(path: Path, content: str) -> None:
 
 def _make_synthetic_repo(root: Path) -> None:
     """Populate a minimal pure-Zig synthetic repository tree for graph tests."""
+    for app_name in ("blink", "widget_demo", "other_demo", "import_demo"):
+        _write_text(
+            root / f"examples/ek_ra8d2/{app_name}/verify.zon",
+            '.{ .schema_version = 1, .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .alive }, .eil = .{ .enabled = true } }\n',
+        )
     _write_text(
-        root / "scripts/emu/smoke.sh",
-        'if [ "${#apps[@]}" -eq 0 ]; then\n'
-        "  apps=(blink widget_demo other_demo import_demo)\n"
-        "fi\n"
-        'smoke_run_single_target "fpb-ra8e1" "fpb_ra8e1::blink_fpb_ra8e1"\n'
-        'smoke_run_single_target "fpb-ra4t1" "fpb_ra4t1::blink_fpb_ra4t1"\n',
+        root / "examples/fpb_ra8e1/blink_fpb_ra8e1/verify.zon",
+        '.{ .schema_version = 1, .shared = .{ .lanes = .{"fpb-ra8e1"}, .mode = .alive }, .eil = .{ .enabled = true } }\n',
+    )
+    _write_text(
+        root / "examples/fpb_ra4t1/blink_fpb_ra4t1/verify.zon",
+        '.{ .schema_version = 1, .shared = .{ .lanes = .{"fpb-ra4t1"}, .mode = .alive }, .eil = .{ .enabled = true } }\n',
     )
     _write_text(root / "libs/leaf_a/src/leaf_a.zig", "pub fn value() u32 { return 1; }\n")
     _write_text(root / "libs/leaf_a/build.zig.zon", ".{ .name = .leaf_a, .dependencies = .{} }\n")

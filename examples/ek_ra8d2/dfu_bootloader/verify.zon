@@ -1,0 +1,18 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .jlink_memprobe,
+        .memprobe = .{
+            .symbol = "g_blc_dfu_tick",
+            .min_advance = 4,
+            .probe_seconds = 4,
+        },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "HIL-only (not in EIL gate)",
+        .budgets = .{ .max_virtual_ms = 8000 },
+    },
+}

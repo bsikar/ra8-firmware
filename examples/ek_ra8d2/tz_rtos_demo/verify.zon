@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "Worker Loop: Reading battery & sensor state via NSC veneers",
+    .expect_negative = .{
+        "FAIL",
+        "HardFault",
+        "SecureFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

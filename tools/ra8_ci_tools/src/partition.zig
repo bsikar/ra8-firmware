@@ -90,39 +90,33 @@ fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include
 
 pub fn parseSmokeApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) !std.StringHashMap([][]const u8) {
     var map = std.StringHashMap([][]const u8).init(alloc);
-    try map.put("ek-ra8d2", try alloc.dupe([]const u8, &.{"blink"}));
-    try map.put("fpb-ra8e1", try alloc.dupe([]const u8, &.{"blink_fpb_ra8e1"}));
-    try map.put("fpb-ra4t1", try alloc.dupe([]const u8, &.{"blink_fpb_ra4t1"}));
+    var ek_list: std.ArrayList([]const u8) = .empty;
+    var fpb8_list: std.ArrayList([]const u8) = .empty;
+    var fpb4_list: std.ArrayList([]const u8) = .empty;
 
-    const smoke_path = try std.fs.path.join(alloc, &.{ repo_root, "scripts/emu/smoke.sh" });
-    const text = fs_util.readFileAlloc(alloc, io, smoke_path, 512 * 1024) catch return map;
-    if (std.mem.indexOf(u8, text, "if [ \"${#apps[@]}\" -eq 0 ]; then")) |idx| {
-        if (std.mem.indexOfPos(u8, text, idx, "apps=(")) |open_p| {
-            if (std.mem.indexOfScalarPos(u8, text, open_p + 6, ')')) |close_p| {
-                var list: std.ArrayList([]const u8) = .empty;
-                var tok_it = std.mem.tokenizeAny(u8, text[open_p + 6 .. close_p], " \t\r\n");
-                while (tok_it.next()) |t| try list.append(alloc, try alloc.dupe(u8, t));
-                if (list.items.len > 0) try map.put("ek-ra8d2", list.items);
-            }
+    const ex_root = try std.fs.path.join(alloc, &.{ repo_root, "examples" });
+    var files: std.ArrayList([]const u8) = .empty;
+    if (fs_util.dirExists(io, ex_root)) {
+        try fs_util.collectFilesRecursive(alloc, io, ex_root, &.{ "build", "zig-out", ".zig-cache" }, &files);
+    }
+    for (files.items) |fp| {
+        if (!std.mem.eql(u8, std.fs.path.basename(fp), "verify.zon")) continue;
+        const text = fs_util.readFileAlloc(alloc, io, fp, 256 * 1024) catch continue;
+        if (std.mem.indexOf(u8, text, ".exclude =") != null) continue;
+        if (std.mem.indexOf(u8, text, ".enabled = false") != null) continue;
+        const app_dir = std.fs.path.dirname(fp) orelse continue;
+        const app_name = try alloc.dupe(u8, std.fs.path.basename(app_dir));
+        if (std.mem.indexOf(u8, text, "\"ek-ra8d2\"") != null) {
+            try ek_list.append(alloc, app_name);
+        } else if (std.mem.indexOf(u8, text, "\"fpb-ra8e1\"") != null) {
+            try fpb8_list.append(alloc, app_name);
+        } else if (std.mem.indexOf(u8, text, "\"fpb-ra4t1\"") != null) {
+            try fpb4_list.append(alloc, app_name);
         }
     }
-    for (fpb_boards) |target| {
-        const needle = try std.fmt.allocPrint(alloc, "smoke_run_single_target \"{s}\"", .{target});
-        if (std.mem.indexOf(u8, text, needle)) |idx| {
-            const line_end = std.mem.indexOfScalarPos(u8, text, idx, '\n') orelse text.len;
-            const line = text[idx..line_end];
-            if (std.mem.lastIndexOf(u8, line, "::")) |colons| {
-                const rest = line[colons + 2 ..];
-                const end_q = std.mem.indexOfScalar(u8, rest, '"') orelse rest.len;
-                const app = rest[0..end_q];
-                if (app.len > 0) {
-                    const arr = try alloc.alloc([]const u8, 1);
-                    arr[0] = try alloc.dupe(u8, app);
-                    try map.put(target, arr);
-                }
-            }
-        }
-    }
+    try map.put("ek-ra8d2", if (ek_list.items.len > 0) ek_list.items else try alloc.dupe([]const u8, &.{"blink"}));
+    try map.put("fpb-ra8e1", if (fpb8_list.items.len > 0) fpb8_list.items else try alloc.dupe([]const u8, &.{"blink_fpb_ra8e1"}));
+    try map.put("fpb-ra4t1", if (fpb4_list.items.len > 0) fpb4_list.items else try alloc.dupe([]const u8, &.{"blink_fpb_ra4t1"}));
     return map;
 }
 

@@ -1,11 +1,5 @@
 {
   "schema_version": 1,
-  "emulator": {
-    "commit": "a53bee1334bfb390b71d82e749693ee69f734f74",
-    "force_recompile": false,
-    "cache_url": "auto",
-    "eil_engine": "legacy"
-  },
   "hil": {
     "ek-ra8d2": {
       "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",

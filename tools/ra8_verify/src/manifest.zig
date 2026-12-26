@@ -390,7 +390,9 @@ fn writeSharedJson(arena: std.mem.Allocator, writer: *std.Io.Writer, sh: schema.
 }
 
 fn writeEilJson(writer: *std.Io.Writer, device: []const u8, eff_msp: ?u64, eil: schema.EilExtensions) !void {
-    try writer.writeAll(",\n      \"eil\": {\n        \"device\": ");
+    try writer.print(",\n      \"eil\": {{\n        \"enabled\": {},\n        \"skip_reason\": ", .{eil.enabled});
+    try fs_util.writeJsonOptString(writer, eil.skip_reason);
+    try writer.writeAll(",\n        \"device\": ");
     try fs_util.writeJsonString(writer, device);
     try writer.writeAll(",\n        \"device_override\": ");
     try fs_util.writeJsonOptString(writer, if (eil.device_override) |d| d.toBoardName() else null);

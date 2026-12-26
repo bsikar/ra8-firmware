@@ -1,0 +1,18 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "dma_coherency_hil: dma coherent PASS",
+        .expect_negative = .{
+            "dma_coherency_hil: dma coherent FAIL",
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+            "panic",
+        },
+        .hil_timeout_s = 15,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

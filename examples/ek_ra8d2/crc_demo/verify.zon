@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "crc: selftest PASS",
+    .expect_negative = .{
+        " match=N",
+        "hw_init_failed",
+        "crc.*failed",
+        "HardFault",
+    },
+    .hil_timeout_s = 10,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

@@ -1,0 +1,20 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "ra8_io_swap_demo: two-backend swap (ram + xs) PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 40,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "HIL-only (not in EIL gate)",
+        .budgets = .{ .max_instructions = 48000000 },
+    },
+}

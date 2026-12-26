@@ -1,0 +1,7 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "lsm6dso: who_am_i=0x6c",
+    .hil_timeout_s = 10,
+    .fixtures = .{ .click_board = true, .sw4_profile = "default" },
+} }

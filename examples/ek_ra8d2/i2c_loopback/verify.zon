@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "i2c: scan 0x43 ack=1",
+    .expect_negative = .{
+        "i2c: scan 0x43 ack=0",
+        "i2c: scan ERROR",
+        "hw_init_failed",
+        "i2c.*failed",
+        "HardFault",
+    },
+    .hil_timeout_s = 10,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

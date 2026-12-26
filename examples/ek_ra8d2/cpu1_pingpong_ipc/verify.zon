@@ -1,0 +1,15 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .jlink_memprobe,
+        .memprobe = .{
+            .symbol = "g_ns_pingpong_match",
+            .min_advance = 500,
+            .probe_seconds = 5,
+            .failure_symbol = "g_ns_pingpong_mismatch",
+        },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },
+}

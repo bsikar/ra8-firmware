@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "pdm: verdict=PASS active=Y",
+        .expect_negative = .{
+            "pdm: verdict=FAIL",
+            "no data",
+            "init FAIL",
+            "HardFault",
+        },
+        .hil_timeout_s = 12,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

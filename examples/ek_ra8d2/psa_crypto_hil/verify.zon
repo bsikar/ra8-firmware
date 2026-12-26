@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "psa crypto: KAT OK",
+        .expect_negative = .{ "psa crypto: KAT FAIL", "HardFault" },
+        .hil_timeout_s = 20,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "HIL-only (not in EIL gate)",
+        .budgets = .{ .max_instructions = 80000000 },
+    },
+}

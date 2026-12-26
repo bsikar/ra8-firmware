@@ -219,9 +219,9 @@ fn writeSyntheticLanesRepo(tmp: *std.testing.TmpDir, io: std.Io) !void {
         .sub_path = "coprocessor/esp32c6/pins.env",
         .data = "RA8_SW4_1=OFF\nRA8_SW4_2=OFF\nRA8_SW4_3=ON\nRA8_SW4_4=OFF\n",
     });
-    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/blink/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
-    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/build/ignored/hil.conf", .data = "HIL_EXPECT=\"no\"\n" });
-    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/c6_spi_probe/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/blink/verify.zon", .data = "HIL_EXPECT=\"ok\"\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/build/ignored/verify.zon", .data = "HIL_EXPECT=\"no\"\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/c6_spi_probe/verify.zon", .data = "HIL_EXPECT=\"ok\"\n" });
     try tmp.dir.writeFile(io, .{
         .sub_path = "ci/hil-lanes.json",
         .data =

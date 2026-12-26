@@ -1,0 +1,12 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "sbns: verify+enter NS",
+    .expect_negative = .{
+        "REJECTED",
+        "panic",
+        "FAIL",
+        "HardFault",
+    },
+    .fixtures = .{ .sw4_profile = "default" },
+} }

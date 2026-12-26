@@ -1,0 +1,12 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "widget-app-hil: apps=2 lib=D3FB85C5 rdr=E9E475C5 flush=160x16 hint=fast PASS",
+    .expect_negative = .{
+        "FAIL",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 20,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

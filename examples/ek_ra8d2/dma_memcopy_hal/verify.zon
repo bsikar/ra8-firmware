@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "dmahal: copied 1024B match=Y",
+        .expect_negative = .{
+            "dmahal: copied 1024B match=N",
+            "hw_init_failed",
+            "dmac.*failed",
+            "HardFault",
+        },
+        .hil_timeout_s = 10,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

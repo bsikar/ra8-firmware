@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "dtc: copied 1024B match=Y",
+    .expect_negative = .{
+        "dtc: copied 1024B match=N",
+        "hw_init_failed",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 10,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

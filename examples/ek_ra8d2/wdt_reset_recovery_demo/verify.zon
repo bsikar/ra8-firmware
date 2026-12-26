@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "wdt: reset_by=watchdog",
+        .expect_negative = .{
+            "HardFault",
+            "hw_init_failed",
+            "wdt_rr:.*failed",
+            "cgc_init failed",
+        },
+        .hil_timeout_s = 60,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .budgets = .{ .max_virtual_ms = 35000 }, .hardware_truth = .{ .wdt_underflows = .{ .min = 1 } } },
+}

@@ -1,0 +1,18 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "kat: secure_app PASS",
+        .expect_negative = .{
+            "kat: secure_app FAIL",
+            "PASS=0",
+            "hw_init_failed",
+            "cgc_init failed",
+            "HardFault",
+        },
+        .hil_timeout_s = 10,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

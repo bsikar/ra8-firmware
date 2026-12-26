@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "[csp] cache_store paged demo PASS bytes=1661 recovered=3 guards=19",
+        .expect_negative = .{
+            "\\[csp\\] cache_store paged demo FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 20,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

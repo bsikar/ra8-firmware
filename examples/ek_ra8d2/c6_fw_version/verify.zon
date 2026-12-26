@@ -1,0 +1,15 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "c6_fwver: PASS esp-hosted RPC round-trip",
+        .expect_negative = .{
+            "c6_fwver: FAIL",
+            "port init failed",
+            "HardFault",
+        },
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

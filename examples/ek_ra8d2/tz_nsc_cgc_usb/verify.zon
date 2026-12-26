@@ -1,0 +1,19 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .jlink_memprobe,
+        .memprobe = .{
+            .symbol = "g_tz_usb_host_rounds_ok",
+            .min_advance = 50,
+            .boot_s = 6,
+            .failure_symbol = "g_tz_nsc_cgc_usb_mismatch",
+        },
+        .fixtures = .{ .usb_loop = true, .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "HIL-only: NS busy-loop USBHS-USBFS wait (>1.2B insns)",
+        .budgets = .{ .max_virtual_ms = 12000, .max_instructions = 2_000_000_000 },
+    },
+}

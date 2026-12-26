@@ -1,0 +1,22 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "USB SELFTEST MICROSD PASS",
+        .expect_negative = .{
+            "HardFault",
+            "hw_init_failed",
+            "no card",
+            "mismatch at",
+            "FAILED",
+        },
+        .hil_timeout_s = 90,
+        .fixtures = .{
+            .sd_card = .{ .blank = .{} },
+            .usb_loop = true,
+            .sw4_profile = "default",
+        },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

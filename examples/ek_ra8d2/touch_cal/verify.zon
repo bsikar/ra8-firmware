@@ -1,0 +1,22 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "touchcal: ready dim=512x512",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+            "hw_init",
+        },
+        .fixtures = .{ .touch_script = .{ .sequence = .{
+            .{ .x = 420, .y = 520 },
+            .{ .x = 3868, .y = 520 },
+            .{ .x = 3868, .y = 3968 },
+            .{ .x = 420, .y = 3968 },
+            .{ .x = 2148, .y = 2248 },
+        } }, .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

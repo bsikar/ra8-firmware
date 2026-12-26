@@ -23,6 +23,7 @@ default:
     @echo "  just zig::test_zig          Run the Zig-native suites only"
     @echo "  just zig::test_codecs       Run the pure-Zig codec suites"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
+    @echo "  just zig::eil               Build ARM ELFs and run pure-Zig ra8_eil verification"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
     @echo "  just zig::gen-check         Run native Zig generator checks"
@@ -134,6 +135,10 @@ app-sizes: _zig
 # Verify native Zig DFU tool (RA8FW-1492).
 dfu-tool: _zig
     "${RA8_ZIG}" build dfu-tool
+
+# Build ARM ELFs and run pure-Zig in-process EIL verification (RA8FW-2047).
+eil: _zig
+    "${RA8_ZIG}" build eil
 
 # Remove this graph's own build outputs
 clean:

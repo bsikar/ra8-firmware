@@ -1,0 +1,18 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "pp: profile OK",
+        .expect_negative = .{
+            "hw_init_failed",
+            "lpm_enter_sleep: bad mode",
+            "cgc_init failed",
+            "HardFault",
+            "pp: FAIL",
+        },
+        .hil_timeout_s = 15,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

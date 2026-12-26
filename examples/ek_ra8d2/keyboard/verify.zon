@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "kbd: q=Hi 9 commit=1 taps=7 PASS",
+    .expect_negative = .{
+        "FAIL",
+        "mismatch",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

@@ -83,16 +83,27 @@ pub fn addCrossBuild(
     toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
 ) void {
-    const tools = cross_build.findToolsWithOptionsAndToolchain(b, toolchain, opt_override) orelse {
-        arm_step.dependOn(&b.addFail("arm-none-eabi-gcc not found on PATH; pass -Dtoolchain=zigcc or install Arm GNU Toolchain").step);
-        return;
-    };
     const all_apps = cross_sources.allCrossApps(b);
     const selected = selectCrossAppsFrom(b.allocator, all_apps, app_filter);
     if (selected.len == 0) {
         arm_step.dependOn(&b.addFail(b.fmt("ra8: -Dapp={s} is not in cross_apps", .{app_filter.?})).step);
         return;
     }
+    addCrossBuildSelected(b, arm_step, globals, selected, toolchain, opt_override);
+}
+
+pub fn addCrossBuildSelected(
+    b: *std.Build,
+    arm_step: *std.Build.Step,
+    globals: build_type.Globals,
+    selected: []const CrossApp,
+    toolchain: lld_toolchain.Toolchain,
+    opt_override: lld_toolchain.OptOverride,
+) void {
+    const tools = cross_build.findToolsWithOptionsAndToolchain(b, toolchain, opt_override) orelse {
+        arm_step.dependOn(&b.addFail("arm-none-eabi-gcc not found on PATH; pass -Dtoolchain=zigcc or install Arm GNU Toolchain").step);
+        return;
+    };
     const budget_checker = mramBudgetChecker(b);
     for (selected) |app| {
         addCrossAppWithExtra(b, arm_step, tools, budget_checker, app, globals, null);

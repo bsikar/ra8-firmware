@@ -50,10 +50,83 @@ def _expect_schema_error(pattern: str, fn: Callable[[], object]) -> None:
     raise AssertionError(msg)
 
 
+def _hil_spec_to_verify_zon(spec: str) -> str:
+    """Build a canonical verify.zon string from a compact KEY=VALUE test fixture."""
+    vals: dict[str, str] = {}
+    for raw in spec.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        k, v = s.split("=", 1)
+        vals[k.strip()] = v.strip().strip('"').strip("'")
+    mode = vals.get("HIL_MODE", "uart_scrape")
+    if mode == "hil_eth_tcp":
+        mode = "eth_tcp"
+    parts = [f'.lanes = .{{"ek-ra8d2"}}', f".mode = .{mode}"]
+    if "HIL_EXPECT" in vals:
+        parts.append(f'.expect = "{vals["HIL_EXPECT"]}"')
+    if "HIL_EXPECT_NEGATIVE" in vals:
+        negs = ", ".join(f'"{x}"' for x in vals["HIL_EXPECT_NEGATIVE"].split("|") if x)
+        parts.append(f".expect_negative = .{{ {negs} }}")
+    if "HIL_TIMEOUT_S" in vals:
+        parts.append(f'.hil_timeout_s = {vals["HIL_TIMEOUT_S"]}')
+    if vals.get("HIL_POST_POWER_CYCLE_HALT") in ("1", "true"):
+        parts.append(".post_power_cycle_halt = true")
+    if vals.get("HIL_PROVISION_WIFI") in ("1", "true"):
+        parts.append(".provision_wifi = true")
+    if vals.get("HIL_SELF_BUILD") in ("1", "true"):
+        parts.append(".self_build = true")
+    if mode == "jlink_memprobe":
+        mp = []
+        if "HIL_PROBE_SYMBOL" in vals:
+            mp.append(f'.symbol = "{vals["HIL_PROBE_SYMBOL"]}"')
+        if "HIL_PROBE_MIN_ADVANCE" in vals:
+            mp.append(f'.min_advance = {vals["HIL_PROBE_MIN_ADVANCE"]}')
+        if "HIL_PROBE_SECONDS" in vals:
+            mp.append(f'.probe_seconds = {vals["HIL_PROBE_SECONDS"]}')
+        if "HIL_PROBE_BOOT_S" in vals:
+            mp.append(f'.boot_s = {vals["HIL_PROBE_BOOT_S"]}')
+        if "HIL_PROBE_FAILURE_SYMBOL" in vals:
+            mp.append(f'.failure_symbol = "{vals["HIL_PROBE_FAILURE_SYMBOL"]}"')
+        if "HIL_PROBE_MAX_FAILURE" in vals:
+            mp.append(f'.max_failure = {vals["HIL_PROBE_MAX_FAILURE"]}')
+        parts.append(".memprobe = .{ " + ", ".join(mp) + " }")
+    elif mode == "rtt_scrape":
+        rtt = []
+        if "HIL_RTT_BUF_SYMBOL" in vals:
+            rtt.append(f'.buf_symbol = "{vals["HIL_RTT_BUF_SYMBOL"]}"')
+        if "HIL_RTT_BUF_BYTES" in vals:
+            rtt.append(f'.buf_bytes = {vals["HIL_RTT_BUF_BYTES"]}')
+        parts.append(".rtt = .{ " + ", ".join(rtt) + " }")
+    elif mode == "eth_tcp":
+        eth = []
+        if "HIL_BOARD_IP" in vals:
+            eth.append(f'.board_ip = "{vals["HIL_BOARD_IP"]}"')
+        if "HIL_PORT" in vals:
+            eth.append(f'.port = {vals["HIL_PORT"]}')
+        if "HIL_PROTO" in vals:
+            eth.append(f'.proto = .{vals["HIL_PROTO"]}')
+        if "HIL_PAYLOAD_BYTES" in vals:
+            eth.append(f'.payload_bytes = {vals["HIL_PAYLOAD_BYTES"]}')
+        if "HIL_BOOT_TIMEOUT_S" in vals:
+            eth.append(f'.boot_timeout_s = {vals["HIL_BOOT_TIMEOUT_S"]}')
+        if "HIL_PROBE_TIMEOUT_S" in vals:
+            eth.append(f'.probe_timeout_s = {vals["HIL_PROBE_TIMEOUT_S"]}')
+        parts.append(".eth_tcp = .{ " + ", ".join(eth) + " }")
+    elif mode == "c6_camera_livestream":
+        cam = []
+        if "HIL_FRAME_WIDTH" in vals:
+            cam.append(f'.frame_width = {vals["HIL_FRAME_WIDTH"]}')
+        if "HIL_FRAME_HEIGHT" in vals:
+            cam.append(f'.frame_height = {vals["HIL_FRAME_HEIGHT"]}')
+        parts.append(".camera_livestream = .{ " + ", ".join(cam) + " }")
+    return ".{ .schema_version = 1, .shared = .{ " + ", ".join(parts) + " } }\n"
+
+
 def _write_app(root: Path, rel: str, hil_conf: str) -> None:
     app_dir = root / rel
     app_dir.mkdir(parents=True, exist_ok=True)
-    (app_dir / "hil.conf").write_text(hil_conf, encoding="utf-8")
+    (app_dir / "verify.zon").write_text(_hil_spec_to_verify_zon(hil_conf), encoding="utf-8")
 
 
 def _write_exec(path: Path, body: str) -> Path:
@@ -94,7 +167,7 @@ class RealLaneDeclarationTests(unittest.TestCase):
         discovered = hlg.discover_lane_apps(cfg, "ek-ra8d2", "c6", REPO_ROOT)
         c6_root = REPO_ROOT / "examples/ek_ra8d2/hw_validated/c6"
         expected_live = sorted(
-            p.parent.relative_to(REPO_ROOT).as_posix() for p in c6_root.glob("*/hil.conf")
+            p.parent.relative_to(REPO_ROOT).as_posix() for p in c6_root.glob("*/verify.zon")
         )
         _expect(len(discovered) >= 1, "expected at least one C6 app")
         _expect_eq(discovered, expected_live)
@@ -347,7 +420,7 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
         _expect("examples/ek_ra8d2/hw_validated/c6/c6_third_app" in second, "missing third app")
 
         # Removing an app drops it immediately.
-        (self.root / "examples/ek_ra8d2/hw_validated/c6/c6_brand_new_radio/hil.conf").unlink()
+        (self.root / "examples/ek_ra8d2/hw_validated/c6/c6_brand_new_radio/verify.zon").unlink()
         third = hlg.discover_lane_apps(cfg, "ek-ra8d2", "c6", self.root)
         _expect_eq(
             third,

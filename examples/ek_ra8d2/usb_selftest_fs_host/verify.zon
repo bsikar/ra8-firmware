@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "USB SELFTEST CONFIG B PASS",
+        .expect_negative = .{
+            "HardFault",
+            "CONFIG B FAIL",
+            "hw_init_failed",
+            "mismatch at",
+        },
+        .hil_timeout_s = 75,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

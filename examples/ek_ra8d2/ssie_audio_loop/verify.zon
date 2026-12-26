@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "ssie: loop ok",
+    .expect_negative = .{
+        "HardFault",
+        "hw_init_failed",
+        "ssie.*failed",
+        "panic",
+        "FAIL",
+    },
+    .hil_timeout_s = 10,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

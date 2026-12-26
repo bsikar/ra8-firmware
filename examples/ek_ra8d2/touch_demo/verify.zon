@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "touch: open=OK",
+    .expect_negative = .{
+        "FAIL",
+        "HardFault",
+        "TIMEOUT",
+        "hw_init",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .touch_script = .{ .tap = .{ .x = 250, .y = 250 } }, .sw4_profile = "default" },
+} }

@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "lpm_deep: boot",
+    .expect_negative = .{
+        "HardFault",
+        "hw_init_failed",
+        "lpm.*failed",
+        "cgc_init failed",
+    },
+    .hil_timeout_s = 10,
+    .post_power_cycle_halt = true,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

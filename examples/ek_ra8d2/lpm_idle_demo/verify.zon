@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "lpm: wake_count=",
+    .expect_negative = .{
+        "HardFault",
+        "hw_init_failed",
+        "lpm.*failed",
+        "cgc_init failed",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

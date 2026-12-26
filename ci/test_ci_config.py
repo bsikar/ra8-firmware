@@ -44,20 +44,88 @@ def _expect_config_error(pattern: str, fn: Callable[[], object]) -> None:
     raise AssertionError(msg)
 
 
+def _hil_spec_to_verify_zon(spec: str) -> str:
+    """Build a canonical verify.zon string from a compact KEY=VALUE test fixture."""
+    vals: dict[str, str] = {}
+    for raw in spec.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        k, v = s.split("=", 1)
+        vals[k.strip()] = v.strip().strip('"').strip("'")
+    mode = vals.get("HIL_MODE", "uart_scrape")
+    if mode == "hil_eth_tcp":
+        mode = "eth_tcp"
+    parts = [f'.lanes = .{{"ek-ra8d2"}}', f".mode = .{mode}"]
+    if "HIL_EXPECT" in vals:
+        parts.append(f'.expect = "{vals["HIL_EXPECT"]}"')
+    if "HIL_EXPECT_NEGATIVE" in vals:
+        negs = ", ".join(f'"{x}"' for x in vals["HIL_EXPECT_NEGATIVE"].split("|") if x)
+        parts.append(f".expect_negative = .{{ {negs} }}")
+    if "HIL_TIMEOUT_S" in vals:
+        parts.append(f'.hil_timeout_s = {vals["HIL_TIMEOUT_S"]}')
+    if vals.get("HIL_POST_POWER_CYCLE_HALT") in ("1", "true"):
+        parts.append(".post_power_cycle_halt = true")
+    if vals.get("HIL_PROVISION_WIFI") in ("1", "true"):
+        parts.append(".provision_wifi = true")
+    if vals.get("HIL_SELF_BUILD") in ("1", "true"):
+        parts.append(".self_build = true")
+    if mode == "jlink_memprobe":
+        mp = []
+        if "HIL_PROBE_SYMBOL" in vals:
+            mp.append(f'.symbol = "{vals["HIL_PROBE_SYMBOL"]}"')
+        if "HIL_PROBE_MIN_ADVANCE" in vals:
+            mp.append(f'.min_advance = {vals["HIL_PROBE_MIN_ADVANCE"]}')
+        if "HIL_PROBE_SECONDS" in vals:
+            mp.append(f'.probe_seconds = {vals["HIL_PROBE_SECONDS"]}')
+        if "HIL_PROBE_BOOT_S" in vals:
+            mp.append(f'.boot_s = {vals["HIL_PROBE_BOOT_S"]}')
+        if "HIL_PROBE_FAILURE_SYMBOL" in vals:
+            mp.append(f'.failure_symbol = "{vals["HIL_PROBE_FAILURE_SYMBOL"]}"')
+        if "HIL_PROBE_MAX_FAILURE" in vals:
+            mp.append(f'.max_failure = {vals["HIL_PROBE_MAX_FAILURE"]}')
+        parts.append(".memprobe = .{ " + ", ".join(mp) + " }")
+    elif mode == "rtt_scrape":
+        rtt = []
+        if "HIL_RTT_BUF_SYMBOL" in vals:
+            rtt.append(f'.buf_symbol = "{vals["HIL_RTT_BUF_SYMBOL"]}"')
+        if "HIL_RTT_BUF_BYTES" in vals:
+            rtt.append(f'.buf_bytes = {vals["HIL_RTT_BUF_BYTES"]}')
+        parts.append(".rtt = .{ " + ", ".join(rtt) + " }")
+    elif mode == "eth_tcp":
+        eth = []
+        if "HIL_BOARD_IP" in vals:
+            eth.append(f'.board_ip = "{vals["HIL_BOARD_IP"]}"')
+        if "HIL_PORT" in vals:
+            eth.append(f'.port = {vals["HIL_PORT"]}')
+        if "HIL_PROTO" in vals:
+            eth.append(f'.proto = .{vals["HIL_PROTO"]}')
+        if "HIL_PAYLOAD_BYTES" in vals:
+            eth.append(f'.payload_bytes = {vals["HIL_PAYLOAD_BYTES"]}')
+        if "HIL_BOOT_TIMEOUT_S" in vals:
+            eth.append(f'.boot_timeout_s = {vals["HIL_BOOT_TIMEOUT_S"]}')
+        if "HIL_PROBE_TIMEOUT_S" in vals:
+            eth.append(f'.probe_timeout_s = {vals["HIL_PROBE_TIMEOUT_S"]}')
+        parts.append(".eth_tcp = .{ " + ", ".join(eth) + " }")
+    elif mode == "c6_camera_livestream":
+        cam = []
+        if "HIL_FRAME_WIDTH" in vals:
+            cam.append(f'.frame_width = {vals["HIL_FRAME_WIDTH"]}')
+        if "HIL_FRAME_HEIGHT" in vals:
+            cam.append(f'.frame_height = {vals["HIL_FRAME_HEIGHT"]}')
+        parts.append(".camera_livestream = .{ " + ", ".join(cam) + " }")
+    return ".{ .schema_version = 1, .shared = .{ " + ", ".join(parts) + " } }\n"
+
+
 def _write_app(root: Path, rel: str, hil_conf: str) -> None:
     app_dir = root / rel
     app_dir.mkdir(parents=True, exist_ok=True)
-    (app_dir / "hil.conf").write_text(hil_conf, encoding="utf-8")
+    (app_dir / "verify.zon").write_text(_hil_spec_to_verify_zon(hil_conf), encoding="utf-8")
 
 
 def _base_config() -> dict[str, object]:
     return {
         "schema_version": 1,
-        "emulator": {
-            "commit": "f59a637305a8662405a6b1e29fd74c1d04e3690b",
-            "force_recompile": False,
-            "cache_url": "auto",
-        },
         "hil": {
             "ek-ra8d2": {
                 "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
@@ -103,14 +171,10 @@ class RealRepoConfigTests(unittest.TestCase):
         """All three boards resolve cleanly with silicon-verified ek-ra8d2 cases."""
         resolved = vcc.validate_ci_config(CONFIG_PATH, REPO_ROOT)
         _expect_eq(resolved["schema_version"], 1)
-        emu = resolved["emulator"]
-        _expect(isinstance(emu, dict), "emulator must be dict")
         _expect(
-            bool(re.match(r"^[0-9a-f]{40}$", str(emu["commit"]))),
-            "default commit must be a 40-hex SHA",
+            bool(re.match(r"^[0-9a-f]{40}$", str(resolved["eil_harness_commit"]))),
+            "tools/eil_harness/build.zig.zon must pin a 40-hex SHA",
         )
-        _expect(emu["force_recompile"] is False, "default force_recompile must be False")
-        _expect_eq(emu["cache_url"], "auto")
 
         hil = resolved["hil"]
         _expect(isinstance(hil, dict), "hil must be dict")
@@ -128,8 +192,6 @@ class RealRepoConfigTests(unittest.TestCase):
             "blink",
             "uart_hello",
             "camera_capture",
-            "ereader_rabook",
-            "sd_font_render",
             "eth_open_probe",
             "usb_selftest_cdc",
             "ulpt_demo",
@@ -137,7 +199,6 @@ class RealRepoConfigTests(unittest.TestCase):
             "ra8_box_pair_zig",
             "rtt_log_demo",
             "rtos_tcpip_tcp_echo",
-            "epub_parse",
             "mem_subsystem",
             "pdg_delay_demo",
             "psa_crypto_hil",
@@ -159,18 +220,13 @@ class RealRepoConfigTests(unittest.TestCase):
             "secure_app_vault_kat",
         ):
             _expect(
-                f"examples/ek_ra8d2/hw_validated/hil/{included_name}" in ek_ids,
+                f"examples/ek_ra8d2/{included_name}" in ek_ids,
                 f"missing expected silicon-verified app {included_name}",
             )
-        _expect(
-            "examples/ek_ra8d2/hw_validated/hil/ereader_rabook" in ek_ids,
-            "ereader_rabook should be enabled in EK-RA8D2 HIL config",
-        )
-        _expect_eq(len(ek_cases), 186)
+        _expect_eq(len(ek_cases), 163)
 
-        ereader_ui = next(c for c in ek_cases if c["id"].endswith("/ereader_ui"))
-        _expect_eq(ereader_ui["seconds"], 4)
-        _expect_eq(ereader_ui["min_advance"], 5)
+        blink = next(c for c in ek_cases if c["id"].endswith("/blink"))
+        _expect_eq(blink["mode"], "jlink_memprobe")
         _expect_eq(
             [c["id"] for c in hil["fpb-ra8e1"]["cases"]],
             ["examples/fpb_ra8e1/blink_fpb_ra8e1"],
@@ -179,36 +235,6 @@ class RealRepoConfigTests(unittest.TestCase):
             [c["id"] for c in hil["fpb-ra4t1"]["cases"]],
             ["examples/fpb_ra4t1/blink_fpb_ra4t1"],
         )
-
-    def test_real_pinned_commit_resolution_and_overrides(self) -> None:
-        """Default emulator commit resolves to pinned SHA and honors overrides."""
-        res = vcc.resolve_emulator_config(CONFIG_PATH, REPO_ROOT)
-        _expect(bool(re.match(r"^[0-9a-f]{40}$", str(res["commit"]))), "invalid pinned sha")
-        _expect_eq(res["commit"], res["pinned_commit"])
-        _expect(res["custom_commit"] is False, "expected custom_commit=False")
-        _expect(res["force_recompile"] is False, "expected force_recompile=False")
-
-        res_legacy = vcc.resolve_emulator_config(
-            CONFIG_PATH,
-            REPO_ROOT,
-            commit_override="submodule",
-        )
-        _expect_eq(res_legacy["commit"], res["pinned_commit"])
-        _expect(res_legacy["custom_commit"] is False, "expected custom_commit=False")
-
-        custom_sha = "a" * 40
-        res2 = vcc.resolve_emulator_config(
-            CONFIG_PATH,
-            REPO_ROOT,
-            commit_override=custom_sha,
-            force_recompile_override="true",
-            cache_url_override="http://127.0.0.1:18080",
-        )
-        _expect_eq(res2["commit"], custom_sha)
-        _expect(res2["custom_commit"] is True, "expected custom_commit=True")
-        _expect(res2["force_recompile"] is True, "expected force_recompile=True")
-        _expect_eq(res2["cache_url"], "http://127.0.0.1:18080")
-
 
 class SyntheticValidationTests(unittest.TestCase):
     """Test name-clobbering protection and fail-closed config validation."""
@@ -339,7 +365,7 @@ class SyntheticValidationTests(unittest.TestCase):
         cfg["hil"]["ek-ra8d2"]["cases"] = [{"id": "examples/a/no_conf"}]  # type: ignore[index]
         cfg_path2 = self._write_cfg(cfg)
         _expect_config_error(
-            "missing hil.conf", lambda: vcc.validate_ci_config(cfg_path2, self.root)
+            "missing verify.zon", lambda: vcc.validate_ci_config(cfg_path2, self.root)
         )
 
     def test_rejects_empty_exclude_reason(self) -> None:
@@ -352,19 +378,6 @@ class SyntheticValidationTests(unittest.TestCase):
             "reason must be non-empty",
             lambda: vcc.validate_ci_config(cfg_path, self.root),
         )
-
-    def test_rejects_invalid_emulator_commit(self) -> None:
-        """Invalid or null emulator commit values fail validation."""
-        cfg = _base_config()
-        cfg["emulator"]["commit"] = "not-a-sha"  # type: ignore[index]
-        cfg_path = self._write_cfg(cfg)
-        _expect_config_error("40-hex SHA", lambda: vcc.validate_ci_config(cfg_path, self.root))
-
-        cfg["emulator"]["commit"] = None  # type: ignore[index]
-        cfg_path2 = self._write_cfg(cfg)
-        _expect_config_error("40-hex SHA", lambda: vcc.validate_ci_config(cfg_path2, self.root))
-
-
 
 
 class ExtendedHilModeConfigTests(unittest.TestCase):
@@ -435,7 +448,7 @@ class ExtendedHilModeConfigTests(unittest.TestCase):
         cfg = _base_config()
         ek = cfg["hil"]["ek-ra8d2"]  # type: ignore[index]
         ek["selectors"] = {
-            "roots": ["examples/ek_ra8d2/hw_validated/hil"],
+            "roots": ["examples/ek_ra8d2"],
             "modes": ["jlink_memprobe", "uart_scrape", "rtt_scrape", "hil_eth_tcp"],
             "exclude": {},
         }
@@ -454,7 +467,7 @@ class ExtendedHilModeConfigTests(unittest.TestCase):
         cfg = _base_config()
         ek = cfg["hil"]["ek-ra8d2"]  # type: ignore[index]
         ek["selectors"] = {
-            "roots": ["examples/ek_ra8d2/hw_validated/hil"],
+            "roots": ["examples/ek_ra8d2"],
             "modes": ["uart_scrape"],
             "exclude": {},
         }
@@ -465,37 +478,23 @@ class ExtendedHilModeConfigTests(unittest.TestCase):
 
 
 
-class TestEilSinglePinAndEngine(unittest.TestCase):
-    """Verify RFC 0002 single-source emulator pin and eil_engine toggle rules."""
+class SinglePinConfigTests(unittest.TestCase):
+    """Verify tools/eil_harness/build.zig.zon is sole emulator pin and legacy emulator block is rejected."""
 
     def setUp(self) -> None:
-        """Create temp repo tree for single-pin and eil_engine tests."""
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        _write_app(
-            self.root,
-            "examples/a/blink",
-            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
-        )
-        _write_app(
-            self.root,
-            "examples/fpb_ra8e1/blink",
-            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
-        )
-        _write_app(
-            self.root,
-            "examples/fpb_ra4t1/blink",
-            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
-        )
+        _write_app(self.root, "examples/a/blink", 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL="g_a"\n')
+        _write_app(self.root, "examples/fpb_ra8e1/blink_fpb_ra8e1", 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL="g_8e1"\n')
+        _write_app(self.root, "examples/fpb_ra4t1/blink_fpb_ra4t1", 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL="g_4t1"\n')
 
     def tearDown(self) -> None:
-        """Remove temp repo tree."""
         self._tmp.cleanup()
 
     def _write_cfg(self, cfg: dict[str, object]) -> Path:
-        path = self.root / "ci-config.json"
-        path.write_text(json.dumps(cfg), encoding="utf-8")
-        return path
+        p = self.root / "ci-config.json"
+        p.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        return p
 
     def _write_harness_zon(self, sha: str) -> None:
         zon = self.root / "tools" / "eil_harness" / "build.zig.zon"
@@ -506,7 +505,7 @@ class TestEilSinglePinAndEngine(unittest.TestCase):
     .dependencies = .{{
         .ra8_emulator = .{{
             .url = "https://github.com/bsikar/ra8-emulator/archive/{sha}.tar.gz",
-            .hash = "ra8_emulator-0.0.0-test",
+            .hash = "ra8_emulator-0.1.0-test",
         }},
     }},
 }}
@@ -514,43 +513,22 @@ class TestEilSinglePinAndEngine(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def test_eil_harness_zon_is_sole_pin_when_present(self) -> None:
-        """tools/eil_harness/build.zig.zon is sole pin when present."""
-        sha = "97debaaa2c870d5b2f9353bd8829c0e2357fdc22"
+    def test_reads_sole_pin_from_eil_harness_zon(self) -> None:
+        """tools/eil_harness/build.zig.zon is validated as the sole emulator pin."""
+        sha = "a53bee1334bfb390b71d82e749693ee69f734f74"
         self._write_harness_zon(sha)
-        cfg = _base_config()
-        cfg["emulator"]["commit"] = None  # type: ignore[index]
-        cfg["emulator"]["eil_engine"] = "shadow"  # type: ignore[index]
-        res = vcc.resolve_emulator_config(self._write_cfg(cfg), self.root)
-        _expect_eq(res["commit"], sha)
-        _expect_eq(res["pin_source"], "eil_harness_zon")
-        _expect_eq(res["eil_engine"], "shadow")
+        res = vcc.validate_ci_config(self._write_cfg(_base_config()), self.root)
+        _expect_eq(res["eil_harness_commit"], sha)
 
-    def test_rejects_diverging_ci_config_commit_when_harness_zon_exists(self) -> None:
-        """Diverging ci-config.json commit fails with dual-pin drift."""
-        self._write_harness_zon("97debaaa2c870d5b2f9353bd8829c0e2357fdc22")
+    def test_rejects_legacy_emulator_section_in_ci_config(self) -> None:
+        """A legacy top-level emulator block in ci-config.json fails closed."""
         cfg = _base_config()
-        cfg["emulator"]["commit"] = "a" * 40  # type: ignore[index]
+        cfg["emulator"] = {"commit": "a" * 40, "eil_engine": "legacy"}
         _expect_config_error(
-            "dual-pin drift",
+            "legacy 'emulator' section",
             lambda: vcc.validate_ci_config(self._write_cfg(cfg), self.root),
         )
 
-    def test_eil_engine_validation_and_rollback_override(self) -> None:
-        """Validate eil_engine values and CLI rollback override."""
-        cfg = _base_config()
-        cfg["emulator"]["eil_engine"] = "lib"  # type: ignore[index]
-        res = vcc.resolve_emulator_config(
-            self._write_cfg(cfg), self.root, eil_engine_override="legacy"
-        )
-        _expect_eq(res["eil_engine"], "legacy")
-
-        bad = _base_config()
-        bad["emulator"]["eil_engine"] = "bogus"  # type: ignore[index]
-        _expect_config_error(
-            "emulator.eil_engine",
-            lambda: vcc.validate_ci_config(self._write_cfg(bad), self.root),
-        )
 
 if __name__ == "__main__":
     unittest.main()

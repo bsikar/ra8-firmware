@@ -1,0 +1,12 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "c6_probe: PASS esp-hosted link up",
+        .expect_negative = .{ "c6_probe: FAIL", "HardFault" },
+        .hil_timeout_s = 45,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

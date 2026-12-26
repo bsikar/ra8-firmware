@@ -1,0 +1,11 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ra8p1"},
+        .mode = .uart_scrape,
+        .expect = "npu_vela_conv: PASS",
+        .expect_negative = .{ "npu_vela_conv: FAIL", "HardFault" },
+        .hil_timeout_s = 20,
+    },
+    .eil = .{ .device_override = .ra8p1 },
+}

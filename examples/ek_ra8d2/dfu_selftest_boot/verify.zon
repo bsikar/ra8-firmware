@@ -1,0 +1,19 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "USB SELFTEST DFU-BOOT COMMIT PASS",
+        .expect_negative = .{
+            "HardFault",
+            "hw_init_failed",
+            "FAIL ",
+            "commit timeout",
+            "not bootable",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 60,
+        .fixtures = .{ .usb_loop = true, .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

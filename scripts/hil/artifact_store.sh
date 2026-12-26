@@ -442,14 +442,14 @@ run_selftest() {
   printf 'test-upload-token-123\n' >"$token_file"
   chmod 0600 "$token_file"
 
-  printf 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL="g_blink_a"\nHIL_PROBE_MIN_ADVANCE=5\nHIL_PROBE_SECONDS=3\n' \
-    >"${repo}/examples/a/blink/hil.conf"
-  printf 'HIL_MODE=uart_scrape\nHIL_EXPECT="hello from b"\nHIL_TIMEOUT_S=10\n' \
-    >"${repo}/examples/b/blink/hil.conf"
-  printf 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL="g_blink_fpb_ra8e1_tick"\nHIL_PROBE_MIN_ADVANCE=5\nHIL_PROBE_SECONDS=3\n' \
-    >"${repo}/examples/fpb_ra8e1/blink_fpb_ra8e1/hil.conf"
-  printf 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL="g_blink_fpb_ra4t1_tick"\nHIL_PROBE_MIN_ADVANCE=5\nHIL_PROBE_SECONDS=3\n' \
-    >"${repo}/examples/fpb_ra4t1/blink_fpb_ra4t1/hil.conf"
+  printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .jlink_memprobe, .memprobe = .{ .symbol = "g_blink_a", .min_advance = 5, .probe_seconds = 3 } } }\n' \
+    >"${repo}/examples/a/blink/verify.zon"
+  printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .uart_scrape, .expect = "hello from b", .hil_timeout_s = 10 } }\n' \
+    >"${repo}/examples/b/blink/verify.zon"
+  printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"fpb-ra8e1"}, .mode = .jlink_memprobe, .memprobe = .{ .symbol = "g_blink_fpb_ra8e1_tick", .min_advance = 5, .probe_seconds = 3 } } }\n' \
+    >"${repo}/examples/fpb_ra8e1/blink_fpb_ra8e1/verify.zon"
+  printf '.{ .schema_version = 1, .shared = .{ .lanes = .{"fpb-ra4t1"}, .mode = .jlink_memprobe, .memprobe = .{ .symbol = "g_blink_fpb_ra4t1_tick", .min_advance = 5, .probe_seconds = 3 } } }\n' \
+    >"${repo}/examples/fpb_ra4t1/blink_fpb_ra4t1/verify.zon"
 
   printf 'ELF-PAYLOAD-A-UNIQUE\n' >"${repo}/examples/a/blink/build/blink.elf"
   printf 'ELF-PAYLOAD-B-UNIQUE\n' >"${repo}/examples/b/blink/build/blink.elf"
@@ -460,11 +460,6 @@ run_selftest() {
   cat >"$cfg" <<'JSON'
 {
   "schema_version": 1,
-  "emulator": {
-    "commit": null,
-    "force_recompile": false,
-    "cache_url": "auto"
-  },
   "hil": {
     "ek-ra8d2": {
       "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",

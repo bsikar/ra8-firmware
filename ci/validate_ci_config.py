@@ -11,7 +11,6 @@ import ipaddress
 import json
 import os
 import re
-import shlex
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -44,7 +43,7 @@ MAX_KEY_SLUG_LEN = 160
 
 
 class ConfigError(ValueError):
-    """Raised when ci/ci-config.json or any referenced hil.conf is invalid."""
+    """Raised when ci/ci-config.json or any referenced verify.zon is invalid."""
 
 
 def _fail(message: str) -> NoReturn:
@@ -101,31 +100,147 @@ def artifact_key_for_case(case_id: str) -> str:
     return key
 
 
-def parse_hil_conf(conf_path: Path) -> dict[str, str]:
-    """Parse shell-style KEY=VALUE pairs from a hil.conf file without executing shell."""
-    if not conf_path.is_file():
-        _fail(f"missing hil.conf: {conf_path}")
+def _extract_zon_block(text: str, key: str) -> str | None:
+    """Extract the brace-balanced body of `.key = .{ ... }` from a ZON document."""
+    m = re.search(rf"\.{re.escape(key)}\s*=\s*\.\{{", text)
+    if m is None:
+        return None
+    start = m.end()
+    depth = 1
+    in_str = False
+    esc = False
+    i = start
+    while i < len(text) and depth > 0:
+        ch = text[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        else:
+            if ch == '"':
+                in_str = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+        i += 1
+    return text[start : i - 1] if depth == 0 else None
+
+
+def _zon_str(body: str, key: str) -> str | None:
+    m = re.search(rf'\.{re.escape(key)}\s*=\s*"((?:[^"\\]|\\.)*)"', body)
+    if m is None:
+        return None
+    return bytes(m.group(1), "utf-8").decode("unicode_escape")
+
+
+def _zon_int(body: str, key: str) -> str | None:
+    m = re.search(rf"\.{re.escape(key)}\s*=\s*([0-9_]+)", body)
+    return m.group(1).replace("_", "") if m else None
+
+
+def _zon_bool(body: str, key: str) -> str | None:
+    m = re.search(rf"\.{re.escape(key)}\s*=\s*(true|false)", body)
+    if m is None:
+        return None
+    return "1" if m.group(1) == "true" else "0"
+
+
+def _zon_enum(body: str, key: str) -> str | None:
+    m = re.search(rf"\.{re.escape(key)}\s*=\s*\.([A-Za-z0-9_]+)", body)
+    return m.group(1) if m else None
+
+
+def _zon_str_list(body: str, key: str) -> list[str]:
+    sub = _extract_zon_block(body, key)
+    if sub is None:
+        return []
+    return [
+        bytes(m.group(1), "utf-8").decode("unicode_escape")
+        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', sub)
+    ]
+
+
+def is_verify_zon_excluded(verify_path: Path) -> bool:
+    """Return True if verify.zon declares a top-level `.exclude = .{ ... }` block."""
+    if not verify_path.is_file():
+        return False
+    text = verify_path.read_text(encoding="utf-8", errors="replace")
+    return _extract_zon_block(text, "exclude") is not None
+
+
+def parse_verify_zon(verify_path: Path) -> dict[str, str]:
+    """Parse canonical `<app>/verify.zon` `.shared` fields into HIL metadata."""
+    if not verify_path.is_file():
+        _fail(f"missing verify.zon: {verify_path}")
+    text = verify_path.read_text(encoding="utf-8", errors="replace")
+    shared = _extract_zon_block(text, "shared")
+    if shared is None:
+        _fail(f"{verify_path}: missing .shared block")
+
     values: dict[str, str] = {}
-    lines = conf_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    for lineno, raw in enumerate(lines, 1):
-        stripped = raw.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        if "=" not in stripped:
-            _fail(f"{conf_path}:{lineno}: expected KEY=VALUE line")
-        key, raw_val = stripped.split("=", 1)
-        key = key.strip()
-        if not re.match(r"^[A-Z0-9_]+$", key):
-            _fail(f"{conf_path}:{lineno}: invalid variable name '{key}'")
-        raw_val = raw_val.strip()
-        if not raw_val:
-            values[key] = ""
-            continue
-        try:
-            tokens = shlex.split(raw_val, comments=True, posix=True)
-        except ValueError as exc:
-            _fail(f"{conf_path}:{lineno}: parse error: {exc}")
-        values[key] = " ".join(tokens) if len(tokens) > 1 else (tokens[0] if tokens else "")
+    mode = _zon_enum(shared, "mode")
+    if mode == "eth_tcp":
+        mode = "hil_eth_tcp"
+    if mode:
+        values["HIL_MODE"] = mode
+    if (v := _zon_str(shared, "expect")) is not None:
+        values["HIL_EXPECT"] = v
+    neg = _zon_str_list(shared, "expect_negative")
+    if neg:
+        values["HIL_EXPECT_NEGATIVE"] = "|".join(neg)
+    if (v := _zon_int(shared, "hil_timeout_s")) is not None:
+        values["HIL_TIMEOUT_S"] = v
+    if (v := _zon_bool(shared, "post_power_cycle_halt")) is not None:
+        values["HIL_POST_POWER_CYCLE_HALT"] = v
+    if (v := _zon_bool(shared, "provision_wifi")) is not None:
+        values["HIL_PROVISION_WIFI"] = v
+    if (v := _zon_bool(shared, "self_build")) is not None:
+        values["HIL_SELF_BUILD"] = v
+
+    if (mp := _extract_zon_block(shared, "memprobe")) is not None:
+        if (v := _zon_str(mp, "symbol")) is not None:
+            values["HIL_PROBE_SYMBOL"] = v
+        if (v := _zon_int(mp, "min_advance")) is not None:
+            values["HIL_PROBE_MIN_ADVANCE"] = v
+        if (v := _zon_int(mp, "probe_seconds")) is not None:
+            values["HIL_PROBE_SECONDS"] = v
+        if (v := _zon_int(mp, "boot_s")) is not None:
+            values["HIL_PROBE_BOOT_S"] = v
+        if (v := _zon_str(mp, "failure_symbol")) is not None:
+            values["HIL_PROBE_FAILURE_SYMBOL"] = v
+        if (v := _zon_int(mp, "max_failure")) is not None:
+            values["HIL_PROBE_MAX_FAILURE"] = v
+
+    if (rtt := _extract_zon_block(shared, "rtt")) is not None:
+        if (v := _zon_str(rtt, "buf_symbol")) is not None:
+            values["HIL_RTT_BUF_SYMBOL"] = v
+        if (v := _zon_int(rtt, "buf_bytes")) is not None:
+            values["HIL_RTT_BUF_BYTES"] = v
+
+    if (eth := _extract_zon_block(shared, "eth_tcp")) is not None:
+        if (v := _zon_str(eth, "board_ip")) is not None:
+            values["HIL_BOARD_IP"] = v
+        if (v := _zon_int(eth, "port")) is not None:
+            values["HIL_PORT"] = v
+        if (v := _zon_enum(eth, "proto")) is not None:
+            values["HIL_PROTO"] = v
+        if (v := _zon_int(eth, "payload_bytes")) is not None:
+            values["HIL_PAYLOAD_BYTES"] = v
+        if (v := _zon_int(eth, "boot_timeout_s")) is not None:
+            values["HIL_BOOT_TIMEOUT_S"] = v
+        if (v := _zon_int(eth, "probe_timeout_s")) is not None:
+            values["HIL_PROBE_TIMEOUT_S"] = v
+
+    if (cam := _extract_zon_block(shared, "camera_livestream")) is not None:
+        if (v := _zon_int(cam, "frame_width")) is not None:
+            values["HIL_FRAME_WIDTH"] = v
+        if (v := _zon_int(cam, "frame_height")) is not None:
+            values["HIL_FRAME_HEIGHT"] = v
+
     return values
 
 
@@ -155,60 +270,11 @@ def _parse_bool(value: object, *, field: str) -> bool:
     _fail(f"{field}: expected boolean, got {value!r}")
 
 
-def _validate_cache_url(raw_url: object, *, field: str) -> str:
-    if not isinstance(raw_url, str):
-        _fail(f"{field} must be a string")
-    candidate = raw_url.strip()
-    if candidate not in ("auto", "off", "") and not candidate.startswith(("http://", "https://")):
-        _fail(f"{field} must be 'auto', 'off', '', or http(s) URL, got {candidate!r}")
-    if any(ch.isspace() for ch in candidate):
-        _fail(f"{field} contains whitespace: {candidate!r}")
-    return candidate
-
-
-def _validate_emulator_section(
-    emu: object, *, harness_commit: str | None = None
-) -> dict[str, object]:
-    if not isinstance(emu, dict):
-        _fail("'emulator' must be an object")
-    commit = emu.get("commit")
-    if commit is None:
-        if harness_commit is None:
-            _fail(
-                "emulator.commit must be a 40-hex SHA unless "
-                "tools/eil_harness/build.zig.zon is present"
-            )
-        resolved_commit: str | None = harness_commit
-    else:
-        if not isinstance(commit, str) or not COMMIT_SHA_RE.match(commit):
-            _fail(f"emulator.commit must be a 40-hex SHA, got {commit!r}")
-        resolved_commit = commit.lower()
-        try:
-            eil_pin.validate_pin_coherence(resolved_commit, harness_commit)
-        except ValueError as exc:
-            _fail(str(exc))
-    force_recompile = emu.get("force_recompile", False)
-    if not isinstance(force_recompile, bool):
-        _fail("emulator.force_recompile must be a boolean")
-    cache_url = _validate_cache_url(emu.get("cache_url", "auto"), field="emulator.cache_url")
-    try:
-        eil_engine = eil_pin.validate_eil_engine(emu.get("eil_engine", "legacy"))
-    except ValueError as exc:
-        _fail(str(exc))
-    return {
-        "commit": resolved_commit,
-        "pin_source": "eil_harness_zon" if harness_commit is not None else "ci_config",
-        "eil_harness_commit": harness_commit,
-        "eil_engine": eil_engine,
-        "force_recompile": force_recompile,
-        "cache_url": cache_url,
-    }
-
 def _discover_hil_dirs(root_dir: Path) -> list[Path]:
     found: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root_dir):
         dirnames[:] = sorted(d for d in dirnames if d != "build" and not d.startswith("."))
-        if "hil.conf" in filenames:
+        if "verify.zon" in filenames and not is_verify_zon_excluded(Path(dirpath) / "verify.zon"):
             found.append(Path(dirpath))
     return sorted(found)
 
@@ -420,10 +486,10 @@ def _build_case_record(
     app_dir = repo_root / case_id
     if not app_dir.is_dir():
         _fail(f"case '{case_id}': app directory does not exist")
-    conf_path = app_dir / "hil.conf"
+    conf_path = app_dir / "verify.zon"
     if not conf_path.is_file():
-        _fail(f"case '{case_id}': missing hil.conf")
-    conf = parse_hil_conf(conf_path)
+        _fail(f"case '{case_id}': missing verify.zon")
+    conf = parse_verify_zon(conf_path)
 
     ovr = override or {}
     mode = ovr.get("mode", conf.get("HIL_MODE", ""))
@@ -470,8 +536,8 @@ def _normalize_excludes(board: str, exclude: object, repo_root: Path) -> dict[st
         if not isinstance(reason, str) or not reason.strip():
             _fail(f"hil.{board}.selectors.exclude['{canon}']: reason must be non-empty")
         app_dir = repo_root / canon
-        if not app_dir.is_dir() or not (app_dir / "hil.conf").is_file():
-            _fail(f"hil.{board}.selectors.exclude['{canon}']: missing app directory or hil.conf")
+        if not app_dir.is_dir() or not (app_dir / "verify.zon").is_file():
+            _fail(f"hil.{board}.selectors.exclude['{canon}']: missing app directory or verify.zon")
         normalized[canon] = reason.strip()
     return normalized
 
@@ -510,7 +576,7 @@ def _select_board_cases(
                 _fail(f"hil.{board}: duplicate canonical case id '{case_id}' from selectors")
             if case_id in normalized_excludes:
                 continue
-            conf = parse_hil_conf(app_dir / "hil.conf")
+            conf = parse_verify_zon(app_dir / "verify.zon")
             if conf.get("HIL_MODE", "") not in modes:
                 continue
             selected_map[case_id] = _build_case_record(case_id, repo_root, board_cfg)
@@ -554,8 +620,8 @@ def _apply_explicit_cases(
             if not isinstance(reason, str) or not reason.strip():
                 _fail(f"hil.{board}.cases[{idx}] ('{case_id}'): disabled case requires reason")
             app_dir = repo_root / case_id
-            if not app_dir.is_dir() or not (app_dir / "hil.conf").is_file():
-                _fail(f"case '{case_id}': missing app directory or hil.conf")
+            if not app_dir.is_dir() or not (app_dir / "verify.zon").is_file():
+                _fail(f"case '{case_id}': missing app directory or verify.zon")
             selected_map.pop(case_id, None)
             continue
         selected_map[case_id] = _build_case_record(case_id, repo_root, board_cfg, override=entry)
@@ -566,7 +632,7 @@ def _resolve_recovery_elf(board: str, resolved_cases: list[dict[str, object]]) -
     if not any(bool(rec.get("post_power_cycle_halt")) for rec in resolved_cases):
         return None
     board_under = board.replace("-", "_")
-    preferred_id = f"examples/{board_under}/hw_validated/hil/blink"
+    preferred_id = f"examples/{board_under}/blink"
     recovery_case = next((rec for rec in resolved_cases if rec["id"] == preferred_id), None)
     if recovery_case is None:
         blink_candidates = [rec for rec in resolved_cases if rec["app_name"] == "blink"]
@@ -785,13 +851,15 @@ def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
     if raw_data.get("schema_version") != 1:
         _fail(f"unsupported schema_version: {raw_data.get('schema_version')!r}")
 
+    if "emulator" in raw_data:
+        _fail(
+            "legacy 'emulator' section is no longer allowed in ci/ci-config.json; "
+            "pin ra8-emulator solely in tools/eil_harness/build.zig.zon"
+        )
     try:
         harness_commit = eil_pin.read_eil_harness_commit(repo_root)
     except ValueError as exc:
         _fail(str(exc))
-    emu_cfg = _validate_emulator_section(
-        raw_data.get("emulator"), harness_commit=harness_commit
-    )
 
     hil_section = raw_data.get("hil")
     if not isinstance(hil_section, dict):
@@ -824,62 +892,8 @@ def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
 
     return {
         "schema_version": 1,
-        "emulator": emu_cfg,
+        "eil_harness_commit": harness_commit,
         "hil": boards,
-    }
-
-
-def resolve_emulator_config(  # noqa: PLR0913
-    config_path: Path,
-    repo_root: Path,
-    *,
-    commit_override: str | None = None,
-    force_recompile_override: str | bool | None = None,
-    cache_url_override: str | None = None,
-    eil_engine_override: str | None = None,
-) -> dict[str, object]:
-    """Resolve effective emulator settings after applying overrides."""
-    validated = validate_ci_config(config_path, repo_root)
-    raw_emu = validated["emulator"]
-    if not isinstance(raw_emu, dict):
-        _fail("invalid emulator config")
-    emu = dict(raw_emu)
-    pinned_commit = str(emu["commit"])
-    pin_source = str(emu.get("pin_source", "ci_config"))
-
-    if commit_override is not None and commit_override != "":
-        if commit_override.strip().lower() == "submodule":
-            emu["commit"] = pinned_commit
-        elif not COMMIT_SHA_RE.match(commit_override.strip()):
-            _fail(f"invalid emulator commit override: {commit_override!r}")
-        else:
-            emu["commit"] = commit_override.strip().lower()
-            pin_source = "override"
-
-    if force_recompile_override is not None and force_recompile_override != "":
-        emu["force_recompile"] = _parse_bool(force_recompile_override, field="force_recompile")
-
-    if cache_url_override is not None and cache_url_override != "":
-        emu["cache_url"] = _validate_cache_url(cache_url_override, field="cache_url override")
-
-    if eil_engine_override is not None and eil_engine_override != "":
-        try:
-            emu["eil_engine"] = eil_pin.validate_eil_engine(
-                eil_engine_override.strip(), field="eil_engine override"
-            )
-        except ValueError as exc:
-            _fail(str(exc))
-
-    target_commit = str(emu["commit"])
-    return {
-        "commit": target_commit,
-        "custom_commit": target_commit != pinned_commit,
-        "pinned_commit": pinned_commit,
-        "pin_source": pin_source,
-        "eil_harness_commit": emu.get("eil_harness_commit"),
-        "eil_engine": str(emu.get("eil_engine", "legacy")),
-        "force_recompile": bool(emu["force_recompile"]),
-        "cache_url": str(emu["cache_url"]),
     }
 
 
@@ -895,11 +909,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("validate", help="Validate ci-config.json (default)")
 
-    emu_p = sub.add_parser("resolve-emulator", help="Resolve effective emulator settings")
-    emu_p.add_argument("--commit", default=None)
-    emu_p.add_argument("--force-recompile", default=None)
-    emu_p.add_argument("--cache-url", default=None)
-    emu_p.add_argument("--eil-engine", default=None)
+
 
     hil_p = sub.add_parser("resolve-hil", help="Resolve HIL manifest JSON for a board")
     hil_p.add_argument("--board", required=True, choices=SUPPORTED_BOARDS)
@@ -907,17 +917,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     try:
-        if args.command == "resolve-emulator":
-            res = resolve_emulator_config(
-                args.config,
-                args.repo_root,
-                commit_override=args.commit,
-                force_recompile_override=args.force_recompile,
-                cache_url_override=args.cache_url,
-                eil_engine_override=args.eil_engine,
-            )
-            print(json.dumps(res, indent=2))
-            return 0
+
         if args.command == "resolve-hil":
             raw_cfg = json.loads(args.config.read_text(encoding="utf-8"))
             if not isinstance(raw_cfg, dict):

@@ -217,24 +217,30 @@ class _TestRegistry:
 
 
 def _parse_smoke_apps(repo_root: Path) -> dict[str, list[str]]:
-    """Extract default EIL smoke app lists from ``scripts/emu/smoke.sh``."""
+    """Discover EIL-enabled app lists per board from canonical ``verify.zon`` files."""
     smoke_map: dict[str, list[str]] = {
-        "ek-ra8d2": ["blink"],
-        "fpb-ra8e1": ["blink_fpb_ra8e1"],
-        "fpb-ra4t1": ["blink_fpb_ra4t1"],
+        "ek-ra8d2": [],
+        "fpb-ra8e1": [],
+        "fpb-ra4t1": [],
     }
-    smoke_path = repo_root / "scripts/emu/smoke.sh"
-    if not smoke_path.is_file():
-        return smoke_map
-    text = smoke_path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
-    ek_m = re.search(r'if \[ "\$\{#apps\[@\]\}" -eq 0 \]; then\s+apps=\(([^)]+)\)', text)
-    if ek_m:
-        smoke_map["ek-ra8d2"] = [tok.strip() for tok in ek_m.group(1).split() if tok.strip()]
-    for board_flag in ("fpb-ra8e1", "fpb-ra4t1"):
-        pat = rf'smoke_run_single_target\s+"{re.escape(board_flag)}"\s+"[^"]*::([^"]+)"'
-        m = re.search(pat, text)
-        if m:
-            smoke_map[board_flag] = [m.group(1)]
+    ex_root = repo_root / "examples"
+    if ex_root.is_dir():
+        for vz in sorted(ex_root.rglob("verify.zon")):
+            if _SKIP_DIR_PARTS.intersection(vz.parts):
+                continue
+            text = vz.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+            if ".exclude =" in text or ".enabled = false" in text:
+                continue
+            app_name = vz.parent.name
+            for board in ("ek-ra8d2", "fpb-ra8e1", "fpb-ra4t1"):
+                if f'"{board}"' in text and app_name not in smoke_map[board]:
+                    smoke_map[board].append(app_name)
+    if not smoke_map["ek-ra8d2"]:
+        smoke_map["ek-ra8d2"] = ["blink"]
+    if not smoke_map["fpb-ra8e1"]:
+        smoke_map["fpb-ra8e1"] = ["blink_fpb_ra8e1"]
+    if not smoke_map["fpb-ra4t1"]:
+        smoke_map["fpb-ra4t1"] = ["blink_fpb_ra4t1"]
     return smoke_map
 
 

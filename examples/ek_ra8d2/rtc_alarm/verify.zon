@@ -1,0 +1,12 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "rtc: alarm fired",
+    .expect_negative = .{
+        "hw_init_failed",
+        "rtc.*failed",
+        "cgc_init failed",
+        "HardFault",
+    },
+    .fixtures = .{ .sw4_profile = "default" },
+} }

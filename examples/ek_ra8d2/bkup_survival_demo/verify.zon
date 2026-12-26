@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "bkup: rw=ok survived=Y boot=2",
+    .expect_negative = .{
+        "rw=BAD",
+        "survived=N boot=2",
+        "hw_init_failed",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

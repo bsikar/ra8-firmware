@@ -1,0 +1,13 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "battery: soc=72% chg=N PASS",
+    .expect_negative = .{
+        "FAIL",
+        "NAK",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 15,
+    .fixtures = .{ .click_board = true, .sw4_profile = "default" },
+} }

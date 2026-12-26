@@ -115,7 +115,12 @@ fn configureFixtures(
         }
     }
 
-    if (fx.click_board) board.wire.click = true;
+    if (fx.click_board) {
+        board.wire.click = true;
+        try board.wire.gauge.setBattery(.{});
+        try board.wire.touchline.attachDevice(board.wire.imu.device());
+        try board.wire.touchline.attachDevice(board.wire.gauge.device());
+    }
     if (fx.usb_loop) board.usb.loopBack();
 
     if (fx.sd_card) |sd| {
@@ -308,13 +313,13 @@ fn runSinglePass(
         }
         const cur_insns = harness.state.cpu.retired;
         const cur_ns = sess.now() catch 0;
-        if (cur_insns >= max_insns or (max_ns > 0 and cur_ns >= max_ns)) {
+        if ((max_insns > 0 and cur_insns >= max_insns) or (max_ns > 0 and cur_ns >= max_ns)) {
             stop_reason = "budget";
             break;
         }
         if (cfg.progress_fn) |pfn| pfn(cfg.progress_ctx, cur_insns, cur_ns);
 
-        const step_budget = @min(chunk_instructions, max_insns - cur_insns);
+        const step_budget = if (max_insns > 0) @min(chunk_instructions, max_insns - cur_insns) else chunk_instructions;
         try sess.setRunBudget(.cpu0, step_budget);
         const ended = try sess.run(.cpu0, .cont);
         switch (ended) {
@@ -571,7 +576,7 @@ fn runFaultFanOut(
 
     const sess = harness.session();
     const target_ns: u64 = if (std.mem.eql(u8, first_cp.kind, "at_virtual_ms")) first_cp.value_ms *| 1_000_000 else 500_000_000;
-    while ((sess.now() catch 0) < target_ns and harness.state.cpu.retired < case.budgets.max_instructions) {
+    while ((sess.now() catch 0) < target_ns and (case.budgets.max_instructions == 0 or harness.state.cpu.retired < case.budgets.max_instructions)) {
         try sess.setRunBudget(.cpu0, chunk_instructions);
         const ended = try sess.run(.cpu0, .cont);
         if (cp_uart.matched_needle) break;
@@ -600,7 +605,7 @@ fn runFaultFanOut(
 
         const sc_max_ns: u64 = (sess.now() catch 0) +| (sc.expect.max_virtual_ms *| 1_000_000);
         var crashed = false;
-        while ((sess.now() catch 0) < sc_max_ns and harness.state.cpu.retired < case.budgets.max_instructions) {
+        while ((sess.now() catch 0) < sc_max_ns and (case.budgets.max_instructions == 0 or harness.state.cpu.retired < case.budgets.max_instructions)) {
             try sess.setRunBudget(.cpu0, chunk_instructions);
             const ended = try sess.run(.cpu0, .cont);
             if (sc_uart.matched_needle) break;

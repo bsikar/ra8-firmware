@@ -370,7 +370,7 @@ def discover_lane_apps(
     lane_name: str,
     repo_root: Path,
 ) -> list[str]:
-    """Dynamically discover all hil.conf app IDs under the lane's declared app_roots."""
+    """Dynamically discover all non-excluded verify.zon app IDs under the lane's declared app_roots."""
     resolved = resolve_lane(lanes_cfg, board, lane_name=lane_name)
     found: set[str] = set()
     root_resolved = repo_root.resolve()
@@ -386,13 +386,15 @@ def discover_lane_apps(
             fail_schema(f"lane app_root does not exist: {root_dir}")
         for dirpath, dirnames, filenames in os.walk(root_dir):
             dirnames[:] = sorted(d for d in dirnames if d != "build" and not d.startswith("."))
-            if "hil.conf" in filenames:
-                conf_path = Path(dirpath) / "hil.conf"
+            if "verify.zon" in filenames:
+                conf_path = Path(dirpath) / "verify.zon"
                 try:
                     conf_resolved = conf_path.resolve(strict=True)
                     conf_resolved.relative_to(root_resolved)
                 except (OSError, ValueError):
-                    fail_schema(f"hil.conf symlink escapes repo root: {conf_path}")
+                    fail_schema(f"verify.zon symlink escapes repo root: {conf_path}")
+                if ".exclude =" in conf_resolved.read_text(encoding="utf-8", errors="replace"):
+                    continue
                 case_id = Path(dirpath).resolve().relative_to(root_resolved).as_posix()
                 found.add(case_id)
     return sorted(found)

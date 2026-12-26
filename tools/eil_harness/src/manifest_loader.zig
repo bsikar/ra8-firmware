@@ -141,6 +141,8 @@ pub const CaseSpec = struct {
     cpu1_elf_path: ?[]const u8 = null,
     excluded: bool = false,
     exclude_reason: ?[]const u8 = null,
+    eil_enabled: bool = true,
+    eil_skip_reason: ?[]const u8 = null,
     mode: []const u8 = "uart_scrape",
     expect: ?[]const u8 = null,
     expect_negative: []const []const u8 = &.{},
@@ -251,7 +253,17 @@ pub fn parseManifestJson(
             if (!std.mem.eql(u8, board, bf)) continue;
         }
         if (only_filter) |of| {
-            if (!std.mem.eql(u8, app, of) and !std.mem.eql(u8, id, of)) continue;
+            var matched = false;
+            var it = std.mem.splitScalar(u8, of, ',');
+            while (it.next()) |tok_raw| {
+                const tok = std.mem.trim(u8, tok_raw, " \t");
+                if (tok.len == 0) continue;
+                if (std.mem.eql(u8, app, tok) or std.mem.eql(u8, id, tok)) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) continue;
         }
 
         const elf_rel = jStr(obj, "elf_rel") orelse try std.fmt.allocPrint(arena, "zig-out/arm/{s}.elf", .{app});
@@ -333,11 +345,15 @@ pub fn parseManifestJson(
         var cov: ?CoverageSpec = null;
         var faults: std.ArrayList(FaultScenarioSpec) = .empty;
         var device: []const u8 = board;
+        var eil_enabled = true;
+        var eil_skip_reason: ?[]const u8 = null;
         var bus_errors = true;
         var idle_skip = true;
 
         if (eil) |eo| {
             device = jStr(eo, "device") orelse board;
+            eil_enabled = jBool(eo, "enabled", true);
+            eil_skip_reason = jStr(eo, "skip_reason");
             bus_errors = jBool(eo, "bus_errors", true);
             idle_skip = jBool(eo, "idle_skip", true);
             if (jObj(eo, "budgets")) |bo| {
@@ -427,6 +443,8 @@ pub fn parseManifestJson(
             }
         }
 
+        if (only_filter == null and (excluded or !eil_enabled)) continue;
+
         try cases.append(arena, .{
             .id = id,
             .app = app,
@@ -437,6 +455,8 @@ pub fn parseManifestJson(
             .cpu1_elf_path = cpu1_path,
             .excluded = excluded,
             .exclude_reason = exclude_reason,
+            .eil_enabled = eil_enabled,
+            .eil_skip_reason = eil_skip_reason,
             .mode = jStr(sh, "mode") orelse "uart_scrape",
             .expect = jStr(sh, "expect"),
             .expect_negative = try parseStrSlice(arena, jArr(sh, "expect_negative")),

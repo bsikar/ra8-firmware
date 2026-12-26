@@ -1,0 +1,21 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "FS FORMAT+MOUNT ALL PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+            "mismatch",
+        },
+        .hil_timeout_s = 240,
+        .fixtures = .{ .sd_card = .{ .blank = .{} }, .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "HIL-only (not in EIL gate)",
+        .budgets = .{ .max_instructions = 100000000 },
+    },
+}

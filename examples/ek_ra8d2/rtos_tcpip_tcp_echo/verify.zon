@@ -1,0 +1,11 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .eth_tcp,
+        .expect = "[netx] echoed 23 bytes from 192.168.1.1",
+        .eth_tcp = .{ .board_ip = "192.168.1.42", .port = 7 },
+        .fixtures = .{ .ethernet = true, .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

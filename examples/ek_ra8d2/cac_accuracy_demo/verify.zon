@@ -1,0 +1,14 @@
+.{ .schema_version = 1, .shared = .{
+    .lanes = .{"ek-ra8d2"},
+    .mode = .uart_scrape,
+    .expect = "cac: meas=ok ferr=0 ovf=0 ok=Y",
+    .expect_negative = .{
+        "meas=TIMEOUT-or-err",
+        "ok=N",
+        "hw_init_failed",
+        "HardFault",
+        "TIMEOUT",
+    },
+    .hil_timeout_s = 12,
+    .fixtures = .{ .sw4_profile = "default" },
+} }

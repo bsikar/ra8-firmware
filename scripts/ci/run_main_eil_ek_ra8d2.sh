@@ -4,8 +4,8 @@
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
 # scripts/ci/run_main_eil_ek_ra8d2.sh -- build the ek-ra8d2 EIL+HIL union in
-# parallel, run smoke.sh reusing those ELFs, restore RelWithDebInfo on any
-# dualcore ITM Debug rebuilds, and publish the ek-ra8d2 HIL ELF artifact set.
+# parallel, run pure-Zig `zig build eil` reusing those ELFs, and publish the
+# ek-ra8d2 HIL ELF artifact set.
 
 set -euo pipefail
 
@@ -23,20 +23,7 @@ while IFS= read -r -d '' extra_app; do
   /bin/bash -p scripts/dev/run_just.sh apps::build "$extra_app"
 done < <(python3 scripts/ci/main_build_partition.py --set ek-ra8d2-extra --nul)
 
-/bin/bash -p scripts/emu/smoke.sh --skip-build
-
-# smoke.sh rebuilds dualcore_itm_apps in Debug for ITM assertions; restore their
-# canonical RelWithDebInfo ELFs before publishing to the HIL artifact store.
-dualcore_apps_raw="$(
-  /bin/bash -p -c 'set -e; ROOT="$1"; . "$ROOT/scripts/emu/smoke_apps.sh"; printf "%s\n" "${dualcore_itm_apps:-}"' \
-    _ "$REPO_ROOT"
-)"
-for dc_app in $dualcore_apps_raw; do
-  dc_id="$(python3 scripts/dev/ra8_apps.py id "$dc_app")"
-  dc_dir="$(python3 scripts/dev/ra8_apps.py dir "$dc_id")"
-  rm -rf "$dc_dir/build"
-  /bin/bash -p scripts/dev/run_just.sh apps::build "$dc_id" RelWithDebInfo
-done
+zig build eil -Dboard=ek-ra8d2 -Dskip-build=true
 
 if [ "${RA8_SKIP_PUBLISH:-0}" != "1" ]; then
   run_id="${GITHUB_RUN_ID:?GITHUB_RUN_ID must be set when publishing HIL artifacts}"

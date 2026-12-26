@@ -1,0 +1,19 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "rng: PRNG stub OK",
+        .expect_negative = .{
+            "hw_init_failed",
+            "psa.*fail",
+            "rng.*fail",
+            "cgc_init failed",
+            "HardFault",
+            "rng_demo: FAIL",
+        },
+        .hil_timeout_s = 10,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

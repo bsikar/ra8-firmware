@@ -1,0 +1,17 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "poeg: pwm=run shutoff=highZ reenable=on ok=Y",
+        .expect_negative = .{
+            "ok=N",
+            "hw_init_failed",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 12,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}
