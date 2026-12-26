@@ -285,6 +285,7 @@ for case in resolved["cases"]:
         sys.exit(1)
     digest = hashlib.sha256(elf_path.read_bytes()).hexdigest()
     artifact_file = f"{case['artifact_key']}.elf"
+    rec["elf"] = elf_path.relative_to(repo_root).as_posix()
     rec["artifact_file"] = artifact_file
     rec["elf_sha256"] = digest
     enriched_cases.append(rec)
@@ -453,7 +454,8 @@ run_selftest() {
 
   printf 'ELF-PAYLOAD-A-UNIQUE\n' >"${repo}/examples/a/blink/build/blink.elf"
   printf 'ELF-PAYLOAD-B-UNIQUE\n' >"${repo}/examples/b/blink/build/blink.elf"
-  printf 'ELF-8E1\n' >"${repo}/examples/fpb_ra8e1/blink_fpb_ra8e1/build/blink_fpb_ra8e1.elf"
+  mkdir -p "${repo}/zig-out/arm"
+  printf 'ELF-8E1\n' >"${repo}/zig-out/arm/blink_fpb_ra8e1.elf"
   printf 'ELF-4T1\n' >"${repo}/examples/fpb_ra4t1/blink_fpb_ra4t1/build/blink_fpb_ra4t1.elf"
 
   local cfg="${tmp_dir}/ci-config.json"
@@ -572,7 +574,12 @@ PY
   url="http://127.0.0.1:${port}"
   local run_id="12345" sha="0123456789abcdef" repo_slug="bsikar/ra8-firmware"
 
-  # 1. Publish two colliding-basename ELFs with token file auth.
+  # 1a. Publish a zig-out/arm-only ELF (fpb-ra8e1) with token file auth.
+  RA8_CI_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
+    --board fpb-ra8e1 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
+    --config "$cfg" --repo-root "$repo" --url "$url"
+
+  # 1b. Publish two colliding-basename ELFs with token file auth.
   RA8_CI_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
     --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --config "$cfg" --repo-root "$repo" --url "$url"
