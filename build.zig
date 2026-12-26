@@ -67,6 +67,9 @@ pub fn build(b: *std.Build) void {
     exportModule(b, "ra8_regs", ra8_hal_dep.module("ra8_regs"));
     const target_model_dep = workspace.dependency(b, "ra8_target_model", .{});
     exportModule(b, "ra8_target_model", target_model_dep.module("ra8_target_model"));
+    _ = b.addModule("fw_deflate", .{
+        .root_source_file = b.path("libs/codecs/fw_deflate/src/root.zig"),
+    });
     addWidgetModules(b);
     // As a dependency, those modules are all this package offers: stop before any lazy dependency.
     if (b.pkg_hash.len != 0) return;
