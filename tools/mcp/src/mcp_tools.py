@@ -54,7 +54,7 @@ def tool_list_apps(args: dict[str, Any]) -> str:
     return (
         f"{header}\n"
         "  build: just apps::build <app> | flash: just apps::hardware::flash <app> | "
-        "emulate: just apps::emulator::run <app>\n\n"
+        "emulate: just apps::emulator::only <app>\n\n"
         f"{'  TIER/GROUP':<30} {'APP IDENTIFIER':<60} DESCRIPTION\n{body}\n"
     )
 
@@ -67,6 +67,13 @@ def tool_app_info(args: dict[str, Any]) -> str:
     boot_files = [
         f
         for f in (
+            "src/main.zig",
+            "src/cpu1_main.zig",
+            "src/ns_main.zig",
+            "src/vector_table.zig",
+            "src/system_init.zig",
+            "src/secure_exception.zig",
+            "src/trustzone_init.zig",
             "src/main.c",
             "src/cpu1_main.c",
             "src/ns_main.c",
@@ -79,6 +86,7 @@ def tool_app_info(args: dict[str, Any]) -> str:
             "linker_script_cpu1.ld",
             "payload.ld",
             "app.zon",
+            "verify.zon",
             "README.md",
         )
         if (app_dir / f).is_file()
@@ -92,7 +100,9 @@ def tool_app_info(args: dict[str, Any]) -> str:
         "",
         "build:    just apps::build " + app["id"],
         "flash:    just apps::hardware::flash " + app["id"] + "   (local J-Link)",
-        "run on the emulator: just apps::emulator::run " + app["id"] + "     (bsikar/ra8-emulator)",
+        "emulate:  just apps::emulator::only "
+        + app["name"]
+        + "     (bsikar/ra8-emulator)",
     ]
     readme = app_dir / "README.md"
     if readme.is_file():
@@ -108,6 +118,11 @@ def tool_search_code(args: dict[str, Any]) -> str:
         raise ValueError(msg)
     glob = str(args.get("glob", "")).strip()
     max_results = int(args.get("max_results", 80))
+    roots = [
+        d
+        for d in ("libs", "examples", "tests", "coprocessor", "just", "scripts", "tools", "docs")
+        if (REPO_ROOT / d).is_dir()
+    ]
     if which("rg"):
         argv = [
             "rg",
@@ -122,18 +137,7 @@ def tool_search_code(args: dict[str, Any]) -> str:
         ]
         if glob:
             argv += ["-g", glob]
-        argv += [
-            "--",
-            pattern,
-            "apps",
-            "libs",
-            "examples",
-            "tests",
-            "port",
-            "scripts",
-            "tools",
-            "docs",
-        ]
+        argv += ["--", pattern, *roots]
     else:
         argv = [
             "grep",
@@ -141,14 +145,7 @@ def tool_search_code(args: dict[str, Any]) -> str:
             "--exclude-dir=third_party",
             "--exclude-dir=build",
             pattern,
-            "apps",
-            "libs",
-            "examples",
-            "tests",
-            "port",
-            "scripts",
-            "tools",
-            "docs",
+            *roots,
         ]
     result = run_command(argv, timeout=30)
     lines = result.splitlines()
@@ -165,12 +162,12 @@ def tool_repo_overview(_args: dict[str, Any]) -> str:
         "arm-none-eabi-gcc).\n\n"
         "TARGET: Renesas R7KA8D2KFLCAC -- Cortex-M85 @ 1 GHz (+ Helium) primary, "
         "Cortex-M33 @ 250 MHz secondary; 1 MB MRAM, 2 MB SRAM (ECC); EK-RA8D2 board.\n\n"
-        f"APPS: {len(apps)} firmware apps under examples/ and apps/board/. "
+        f"APPS: {len(apps)} firmware apps under examples/. "
         "Use list_apps / app_info.\n\n"
         "COMMON WORKFLOWS (also exposed as tools):\n"
         "  just apps::build <app>              cross-compile one app\n"
         "  just apps::hardware::flash <app>    build + flash via local J-Link\n"
-        "  just apps::emulator::run <app>      run the real .elf on ra8_emulator\n"
+        "  just apps::emulator::only <app>     run the real .elf on ra8_emulator\n"
         "AUTHORITATIVE DOCS are exposed as MCP resources (CLAUDE.md, STYLE_GUIDE, "
         "RING_AND_WORLD, CONTRIBUTING, the HUM chapter map, the app catalogue)."
     )
@@ -233,17 +230,26 @@ def tool_quality_gate(args: dict[str, Any]) -> str:
     raise ValueError(msg)
 
 
+_EIL_BOARD_BY_GROUP: dict[str, str] = {
+    "ek_ra8d2": "ek-ra8d2",
+    "fpb_ra8e1": "fpb-ra8e1",
+    "fpb_ra4t1": "fpb-ra4t1",
+    "ra8p1_foundation": "ra8p1",
+}
+
+
 def tool_emu_app(args: dict[str, Any]) -> str:
     """Boot one app's real ``.elf`` on ``ra8_emulator`` -- no hardware.
 
-    Runs ``scripts/emu/smoke.sh <app>`` headlessly: it builds the app + the
-    Zig-built emulator, runs the firmware, and asserts it reaches its run budget
-    without faulting -- plus its real peripheral UART banner where known. Returns
-    the per-app verdict + log tail. The single way to exercise an app without a
-    board.
+    Dispatches ``just apps::emulator::only <app> [board]``, which builds the
+    app and runs pure-Zig ``ra8_eil`` verification headlessly against the
+    pinned ``bsikar/ra8-emulator`` library.
     """
     app = require_app(str(args.get("app", "")).strip())
-    return run_command(["bash", "scripts/emu/smoke.sh", app["id"]], timeout=900)
+    board = _EIL_BOARD_BY_GROUP.get(app["group"], "ek-ra8d2")
+    if board == "ek-ra8d2":
+        return run_command(_just_argv("apps::emulator::only", app["name"]), timeout=900)
+    return run_command(_just_argv("apps::emulator::only", app["name"], board), timeout=900)
 
 
 def _capture(argv: list[str], timeout: int = 20) -> str:
@@ -367,8 +373,8 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "search_code",
-        "description": "Search first-party source (apps, libs, examples, tests, "
-        "port, scripts, tools, docs) for a regex pattern. Skips third_party and build.",
+        "description": "Search first-party source (libs, examples, tests, coprocessor, "
+        "just, scripts, tools, docs) for a regex pattern. Skips third_party and build.",
         "inputSchema": _schema(
             {
                 "pattern": {"type": "string", "description": "regex to search for"},

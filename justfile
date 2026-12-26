@@ -58,14 +58,10 @@ hooks:
     @/bin/bash -p scripts/git/install-hooks.sh
     @echo "git hooks active: core.hooksPath = $(/usr/bin/git config core.hooksPath)"
 
-# Build everything in the entire repository: firmware, host apps, board apps, and tests
+# Build everything in the repository: firmware examples and host tests
 build_all:
-    @echo "==> Building all ARM firmware apps and examples..."
+    @echo "==> Building all ARM firmware examples..."
     "{{ just_executable() }}" apps::example::build all
-    @echo "==> Building all standalone macOS/Linux host apps..."
-    "{{ just_executable() }}" apps::host::build all
-    @echo "==> Building all standalone ARM board apps..."
-    "{{ just_executable() }}" apps::board::build all
     @echo "==> Building all host unit and integration tests..."
     "{{ just_executable() }}" tests::build
 

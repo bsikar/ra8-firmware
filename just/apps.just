@@ -4,10 +4,6 @@
 
 set working-directory := ".."
 
-mod shared 'shared.just'
-mod host 'host.just'
-mod board 'board.just'
-mod test 'app_test.just'
 mod emulator 'emu.just'
 mod hardware 'hw.just'
 mod filter 'filter.just'
@@ -18,10 +14,6 @@ default:
     @echo "APP - Firmware Applications and Examples"
     @echo ""
     @echo "SUBMODULES:"
-    @echo "  just apps::shared            App-level shared libraries (portable)"
-    @echo "  just apps::host              Standalone desktop applications"
-    @echo "  just apps::board             On-target standalone board applications"
-    @echo "  just apps::test              Host application unit & integration tests"
     @echo "  just apps::emulator          run apps on the ra8-emulator"
     @echo "  just apps::hardware          Local bench hardware flash and debug"
     @echo "  just apps::filter            Pre-configured firmware application queues"
@@ -85,7 +77,7 @@ build app="" build_type="RelWithDebInfo":
     wanted = sys.argv[1].strip().partition("@")[0]
     short = wanted.replace("/", "::").split("::")[-1]
     name_pat = re.compile(r'^\s*\.name\s*=\s*"([^"]+)"', re.M)
-    for base in (pathlib.Path("apps"), pathlib.Path("examples")):
+    for base in (pathlib.Path("examples"),):
         if not base.is_dir():
             continue
         for manifest in sorted(base.rglob("app.zon")):
@@ -135,7 +127,7 @@ clean:
     #!/usr/bin/env python3
     import os, shutil, glob
     print("Cleaning all build directories...")
-    for p in glob.glob("apps/**/build", recursive=True) + glob.glob("apps/**/build-*", recursive=True) + glob.glob("examples/**/build", recursive=True) + glob.glob("examples/**/build-*", recursive=True):
+    for p in glob.glob("examples/**/build", recursive=True) + glob.glob("examples/**/build-*", recursive=True):
         if os.path.isdir(p) and not p.startswith(".git/"):
             print(f"  rm -rf {p}")
             shutil.rmtree(p, ignore_errors=True)

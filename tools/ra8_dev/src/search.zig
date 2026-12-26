@@ -407,7 +407,7 @@ pub fn run(
             if (std.mem.eql(u8, a.group, "host")) {
                 try stdout.print("    just apps::host::build {s}\n    just apps::host::run {s}\n", .{ a.name, a.name });
             } else {
-                try stdout.print("    just apps::build {s}\n    just apps::hardware::flash {s}\n    just apps::emulator::run {s}\n", .{ a.name, a.name, a.name });
+                try stdout.print("    just apps::build {s}\n    just apps::hardware::flash {s}\n    just apps::emulator::only {s}\n", .{ a.name, a.name, a.name });
             }
         }
         try stdout.writeByte('\n');
@@ -415,7 +415,7 @@ pub fn run(
     if (res.examples.len > 0) {
         try stdout.print("EXAMPLES ({d}):\n", .{res.examples.len});
         for (res.examples) |a| {
-            try stdout.print("  {s} ({s})\n    just apps::build {s}\n    just apps::hardware::flash {s}\n    just apps::emulator::run {s}\n", .{ a.desc, a.full_id, a.name, a.name, a.name });
+            try stdout.print("  {s} ({s})\n    just apps::build {s}\n    just apps::hardware::flash {s}\n    just apps::emulator::only {s}\n", .{ a.desc, a.full_id, a.name, a.name, a.name });
         }
         try stdout.writeByte('\n');
     }

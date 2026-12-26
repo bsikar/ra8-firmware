@@ -96,7 +96,7 @@ _CASES: tuple[tuple[str, dict[str, Any], Callable[[dict[str, Any]], bool]], ...]
         _call("flash_app", app="blink"),
         lambda r: (
             "[dry run]" in _text(r)
-            and "just apps::hardware::flash ek_ra8d2::hw_validated::hil::blink" in _text(r)
+            and "just apps::hardware::flash ek_ra8d2::blink" in _text(r)
         ),
     ),
     (
@@ -147,8 +147,8 @@ def _catalogue_matches_authority() -> list[tuple[str, bool]]:
     authoritative_ids = [authoritative_app_id(app) for app in authoritative]
     exposed = discover_apps()
     exposed_ids = [app["id"] for app in exposed]
-    blink_id = "ek_ra8d2::hw_validated::hil::blink"
-    board_id = "board::stand_alone::photo_booth"
+    blink_id = "ek_ra8d2::blink"
+    ra8p1_id = "ra8p1_foundation::blink_ra8p1"
     return [
         (
             "MCP catalogue count matches scripts/dev/ra8_apps.py",
@@ -164,9 +164,9 @@ def _catalogue_matches_authority() -> list[tuple[str, bool]]:
             and require_app(blink_id.replace("::", "/"))["id"] == blink_id,
         ),
         (
-            "stand-alone board selectors resolve to the authoritative board identifier",
-            require_app("photo_booth")["id"] == board_id
-            and require_app(board_id)["id"] == board_id,
+            "target-board selectors resolve to the authoritative identifier",
+            require_app("blink_ra8p1")["id"] == ra8p1_id
+            and require_app(ra8p1_id)["id"] == ra8p1_id,
         ),
     ]
 
@@ -224,9 +224,9 @@ def _app_info_uses_canonical_layout() -> list[tuple[str, bool]]:
     text = TOOL_INDEX["app_info"]["handler"]({"app": "secure_boot_ns_hil"})
     files_line = next((line for line in text.splitlines() if line.startswith("files:")), "")
     required = (
-        "src/main.c",
-        "src/ns_main.c",
-        "src/trustzone_init.c",
+        "src/main.zig",
+        "src/ns_main.zig",
+        "src/trustzone_init.zig",
     )
     stale = (
         "main.c",
@@ -239,6 +239,36 @@ def _app_info_uses_canonical_layout() -> list[tuple[str, bool]]:
     listed = {item.strip() for item in files_line.partition(":")[2].split(",")}
     passed = all(path in listed for path in required) and not any(path in listed for path in stale)
     return [("app_info reports canonical src/inc boot paths", passed)]
+
+
+
+def _emu_app_uses_pure_zig_eil() -> list[tuple[str, bool]]:
+    """emu_app must dispatch to pure-Zig ra8_eil via run_just.sh (never smoke.sh)."""
+    with patch("mcp_tools.run_command", return_value="ok") as run:
+        TOOL_INDEX["emu_app"]["handler"]({"app": "blink"})
+        TOOL_INDEX["emu_app"]["handler"]({"app": "blink_ra8p1"})
+
+    launcher = ["/bin/bash", "-p", "scripts/dev/run_just.sh"]
+    expected = [
+        call([*launcher, "apps::emulator::only", "blink"], timeout=900),
+        call([*launcher, "apps::emulator::only", "blink_ra8p1", "ra8p1"], timeout=900),
+    ]
+    return [
+        ("emu_app dispatches to pure-Zig ra8_eil via run_just.sh", run.call_args_list == expected)
+    ]
+
+
+def _resources_resolve_to_live_files() -> list[tuple[str, bool]]:
+    """Every advertised resource URI must resolve to an existing repo document."""
+    missing = [
+        uri
+        for uri, res in RESOURCE_INDEX.items()
+        if "not found in this tree." in res["reader"]()
+    ]
+    label = "all MCP resources resolve to live repo files"
+    if missing:
+        label = f"{label} (missing: {', '.join(missing)})"
+    return [(label, not missing)]
 
 
 def selftest() -> int:
@@ -257,6 +287,8 @@ def selftest() -> int:
     checks.extend(_just_launcher_honors_override_without_path())
     checks.extend(_search_scope_exists_and_returns_results())
     checks.extend(_app_info_uses_canonical_layout())
+    checks.extend(_emu_app_uses_pure_zig_eil())
+    checks.extend(_resources_resolve_to_live_files())
 
     ok = True
     for label, passed in checks:

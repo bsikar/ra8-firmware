@@ -35,16 +35,6 @@ run name="":
         exit $?
     fi
 
-    if [ "${SELECTOR}" = "shared" ]; then
-        echo "==> Delegating to apps::shared::test all"
-        "{{ just_executable() }}" apps::shared::test all
-        exit $?
-    elif [ "${SELECTOR}" = "host" ]; then
-        echo "==> Delegating to apps::test::run all"
-        "{{ just_executable() }}" apps::test::run all
-        exit $?
-    fi
-
     if [ "${SELECTOR}" = "all" ] || [ "{{ name }}" = "all" ]; then
         "${RA8_ZIG:-zig}" build host-tests
         exit $?

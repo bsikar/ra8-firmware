@@ -128,11 +128,7 @@ def _get_example_apps() -> list[AppRecord]:
         seen_dirs.add(app_dir)
         if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
-        group = _relative_group(app_dir, examples_dir)
-        if (app_dir / "app.zon").is_file():
-            toolchain = "zig-arm"
-        else:
-            toolchain = "zig-arm"
+        toolchain = "zig-arm"
         record = _build_example_record(app_dir, examples_dir, toolchain)
         if record is not None:
             apps.append(record)
@@ -189,14 +185,14 @@ def _get_board_apps() -> list[AppRecord]:
 
 
 def get_apps() -> list[AppRecord]:
-    """Discover all ``app.zon`` firmware applications in examples/ and apps/board/."""
+    """Discover all ``app.zon`` firmware applications in examples/."""
     apps = _get_example_apps() + _get_board_apps()
     apps.sort(key=lambda app: (app["group"], app["name"]))
     return apps
 
 
 def _get_all_apps() -> list[AppRecord]:
-    """Discover Zig firmware applications in examples/ and apps/board/."""
+    """Discover Zig firmware applications in examples/."""
     apps = get_apps() + _get_zig_standalone_example_apps()
     apps.sort(key=lambda app: (app["group"], app["name"]))
     return apps
@@ -329,46 +325,13 @@ def _print_category_summary(apps: list[AppRecord]) -> None:
     print(f"  just apps::example::list             List all {len(apps)} firmware apps\n")
     print("CATEGORY FILTERS:")
     categories = (
-        ("just apps::filter::hil", "Automated HIL hardware tests", "ek_ra8d2/hw_validated/hil"),
-        (
-            "just apps::filter::manual",
-            "Interactive board demos & LCD screens",
-            "ek_ra8d2/hw_validated/manual",
-        ),
-        (
-            "just apps::filter::c6",
-            "ESP32-C6 wireless co-processor demos",
-            "ek_ra8d2/hw_validated/c6",
-        ),
-        (
-            "just apps::filter::stand_alone",
-            "Standalone E-Reader product firmware",
-            "board/stand_alone",
-        ),
+        ("just apps::filter::ek_ra8d2", "EK-RA8D2 Cortex-M85 + M33 examples", "ek_ra8d2"),
+        ("just apps::filter::fpb_ra8e1", "FPB-RA8E1 Cortex-M85 examples", "fpb_ra8e1"),
+        ("just apps::filter::fpb_ra4t1", "FPB-RA4T1 Cortex-M33 examples", "fpb_ra4t1"),
         (
             "just apps::filter::ra8p1",
             "RA8P1 Cortex-M85 + NPU foundation apps",
             "ra8p1_foundation",
-        ),
-        (
-            "just apps::filter::pending",
-            "Hardware validation pending queue",
-            "ek_ra8d2/hw_pending",
-        ),
-        (
-            "just apps::filter::pending_c6",
-            "ESP32-C6 bring-up pending queue",
-            "ek_ra8d2/hw_pending/c6",
-        ),
-        (
-            "just apps::filter::pending_manual",
-            "Manual validation pending queue",
-            "ek_ra8d2/hw_pending/manual",
-        ),
-        (
-            "just apps::filter::revalidation",
-            "HIL revalidation queue",
-            "ek_ra8d2/hil_needs_revalidation",
         ),
     )
     for command, description, group in categories:
@@ -391,7 +354,7 @@ def cmd_list(args: argparse.Namespace) -> int:
     lines = [
         f"== FIRMWARE APPS ({len(apps)}) -- build: just apps::build <app> | "
         "flash: just apps::hardware::flash <app> | "
-        "run: just apps::emulator::run <app>\n"
+        "emulate: just apps::emulator::only <app>\n"
     ]
     formatted = [(app_id(app), app["desc"]) for app in apps]
     max_len = max((len(identifier) for identifier, _ in formatted), default=0)

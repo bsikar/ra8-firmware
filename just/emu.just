@@ -14,19 +14,19 @@ default:
     @echo "EMU - Pure-Zig EIL Verification (ra8_eil)"
     @echo ""
     @echo "COMMANDS:"
-    @echo "  just emu::eil [BOARD]     Run full EIL gate (default: ek-ra8d2)"
-    @echo "  just emu::only APP        Run a single ek-ra8d2 app in ra8_eil"
-    @echo "  just emu::ra8p1           Run RA8P1 foundation EIL gate"
-    @echo "  just emu::cli-canary      Build standalone ra8_emulator CLI canary"
+    @echo "  just apps::emulator::eil [BOARD]           Run full EIL gate (default: ek-ra8d2)"
+    @echo "  just apps::emulator::only APP [BOARD]      Run a single app in ra8_eil"
+    @echo "  just apps::emulator::ra8p1                 Run RA8P1 foundation EIL gate"
+    @echo "  just apps::emulator::cli-canary            Build standalone ra8_emulator CLI canary"
     @echo ""
 
 # Run full EIL gate for a board (ek-ra8d2, fpb-ra8e1, fpb-ra4t1, ra8p1)
 eil BOARD="ek-ra8d2":
     "${RA8_ZIG}" build eil -Dboard={{ BOARD }}
 
-# Build and run a single ek-ra8d2 app in ra8_eil
-only APP:
-    "${RA8_ZIG}" build eil -Dboard=ek-ra8d2 -Donly={{ APP }}
+# Build and run a single app in ra8_eil (default board: ek-ra8d2)
+only APP BOARD="ek-ra8d2":
+    "${RA8_ZIG}" build eil -Dboard={{ BOARD }} -Donly={{ APP }}
 
 # Run RA8P1 foundation EIL gate
 ra8p1:

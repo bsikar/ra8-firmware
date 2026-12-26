@@ -72,10 +72,10 @@ RESOURCES: list[dict[str, Any]] = [
     },
     {
         "uri": "ra8d2://doc/hil",
-        "name": "docs/HIL_SUITE.md",
-        "description": "Hardware-in-the-loop suite + how each app is verified in CI.",
+        "name": "docs/PAIRED_HIL_EXAMPLES.md",
+        "description": "Paired HIL/EIL example layout, build wiring, and verification conventions.",
         "mimeType": "text/markdown",
-        "reader": _resource_doc("docs/HIL_SUITE.md"),
+        "reader": _resource_doc("docs/PAIRED_HIL_EXAMPLES.md"),
     },
     {
         "uri": "ra8d2://doc/ai-attribution",

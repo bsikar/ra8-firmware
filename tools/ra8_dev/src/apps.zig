@@ -474,7 +474,7 @@ pub fn run(
             return 0;
         }
         try stdout.print(
-            "== FIRMWARE APPS ({d}) -- build: just apps::build <app> | flash: just apps::hardware::flash <app> | run: just apps::emulator::run <app>\n\n",
+            "== FIRMWARE APPS ({d}) -- build: just apps::build <app> | flash: just apps::hardware::flash <app> | emulate: just apps::emulator::only <app>\n\n",
             .{matched.len},
         );
         var max_len: usize = 0;
