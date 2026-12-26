@@ -157,7 +157,6 @@ fn checkIdentity(header: Header) Error!void {
     if (!terminated(&header.display_name)) return Error.Validation;
     if (header.app_id[0] == 0) return Error.Validation;
     if (header.abi_major == 0) return Error.Validation;
-    if (header.abi_major == 0) return Error.Validation;
     if (header.abi_major > Format.api_version_current) return Error.Unsupported;
     if (header.abi_major == Format.api_version_current and header.abi_minor > Format.api_minor_current) {
         return Error.Unsupported;

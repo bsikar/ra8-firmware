@@ -102,7 +102,7 @@ Where each column comes from:
 | `ra8_pwr` | 2 | 9 | 2 | 1 |
 | `ra8_reset` | 3 | 15 | 6 | 4 |
 | `ra8_rmac` | 9 | 41 | 11 | 1 |
-| `ra8_rsip` | 20 | 99 | 15 | 5 |
+| `ra8_rsip` | 20 | 99 | 16 | 5 |
 | `ra8_rtc` | 9 | 22 | 3 | 6 |
 | `ra8_sau` | 3 | 8 | 5 | 1 |
 | `ra8_sci` | 13 | 60 | 19 | 24 |
