@@ -37,6 +37,7 @@ pub const StatusBarState = struct {
     thermal_state: ThermalState = .nominal,
     active_app_title_buf: [24]u8 = @splat(0),
     active_app_title_len: u8 = 0,
+    dark_mode: bool = false,
 
     pub fn activeAppTitle(self: *const StatusBarState) []const u8 {
         return self.active_app_title_buf[0..self.active_app_title_len];
@@ -79,6 +80,7 @@ pub const CompositorConfig = struct {
     coalesce_margin: u16 = 16,
     display_sink: ?DisplaySink = null,
     frontlight_sink: ?FrontlightSink = null,
+    dark_mode: bool = false,
 };
 
 /// Result of routing a touch event through system chrome vs. app viewport.
@@ -102,6 +104,7 @@ pub const Compositor = struct {
 
     status_bar: StatusBarState = .{},
     status_bar_dirty: bool = true,
+    dark_mode: bool = false,
 
     mini_player_visible: bool = false,
     mini_player_suppressed: bool = false,
@@ -126,6 +129,8 @@ pub const Compositor = struct {
             .pixel_format = cfg.pixel_format,
             .dirty = DirtyTracker.init(cfg.width, cfg.height, cfg.coalesce_margin),
             .gc16_cadence = cfg.gc16_cadence,
+            .status_bar = .{ .dark_mode = cfg.dark_mode },
+            .dark_mode = cfg.dark_mode,
             .display_sink = cfg.display_sink,
             .frontlight_sink = cfg.frontlight_sink,
         };
@@ -195,8 +200,26 @@ pub const Compositor = struct {
 
     pub fn setStatusBar(self: *Compositor, next: StatusBarState) void {
         if (self.status_bar.eql(&next)) return;
+        if (next.dark_mode != self.status_bar.dark_mode) {
+            self.dark_mode = next.dark_mode;
+            self.mini_player_dirty = true;
+        }
         self.status_bar = next;
         self.status_bar_dirty = true;
+    }
+
+    pub fn setDarkMode(self: *Compositor, enabled: bool) void {
+        if (self.dark_mode == enabled and self.status_bar.dark_mode == enabled) return;
+        self.dark_mode = enabled;
+        self.status_bar.dark_mode = enabled;
+        self.status_bar_dirty = true;
+        self.mini_player_dirty = true;
+        const sb = self.statusBarRect();
+        if (!sb.isEmpty()) self.dirty.mark(sb, .gc16);
+        if (self.mini_player_visible) {
+            const mp = self.miniPlayerRect();
+            if (!mp.isEmpty()) self.dirty.mark(mp, .gc16);
+        }
     }
 
     pub fn setGc16Cadence(self: *Compositor, cadence: u16) void {
@@ -363,8 +386,13 @@ pub const Compositor = struct {
             .viewport = rect,
             .dirty = &self.dirty,
         };
-        c.clear(types.WHITE);
-        c.drawHLine(0, rect.h - 1, rect.w, types.BLACK);
+        const is_dark = self.dark_mode or self.status_bar.dark_mode;
+        const bg = if (is_dark) types.BLACK else types.WHITE;
+        const fg = if (is_dark) types.WHITE else types.BLACK;
+        const divider = if (is_dark) types.DARK_GRAY else types.BLACK;
+
+        c.clear(bg);
+        c.drawHLine(0, rect.h - 1, rect.w, divider);
 
         const scale: u8 = if (rect.h >= 32) 2 else 1;
         const text_h: u16 = 7 * @as(u16, scale);
@@ -373,7 +401,7 @@ pub const Compositor = struct {
         // Left: active app title.
         const title = self.status_bar.activeAppTitle();
         if (title.len > 0) {
-            c.drawText(8, text_y, title, types.BLACK, scale);
+            c.drawText(8, text_y, title, fg, scale);
         }
 
         // Right: compact telemetry string (thermal, PD, BT, Wi-Fi, battery %, clock).
@@ -401,7 +429,7 @@ pub const Compositor = struct {
         const char_w: u16 = 6 * @as(u16, scale);
         const text_w: u16 = @intCast(@min(@as(u64, pos) * char_w, rect.w));
         const right_x: u16 = if (rect.w > @as(u32, text_w) + 8) rect.w - text_w - 8 else 0;
-        c.drawText(right_x, text_y, right_buf[0..pos], types.BLACK, scale);
+        c.drawText(right_x, text_y, right_buf[0..pos], fg, scale);
     }
 
     fn renderMiniPlayer(self: *Compositor) void {
@@ -415,12 +443,18 @@ pub const Compositor = struct {
             .viewport = rect,
             .dirty = &self.dirty,
         };
-        c.clear(types.LIGHT_GRAY);
-        c.drawHLine(0, 0, rect.w, types.BLACK);
+        const is_dark = self.dark_mode or self.status_bar.dark_mode;
+        const bg = if (is_dark) types.BLACK else types.LIGHT_GRAY;
+        const fg = if (is_dark) types.WHITE else types.BLACK;
+        const sub_fg = if (is_dark) types.LIGHT_GRAY else types.DARK_GRAY;
+        const divider = if (is_dark) types.DARK_GRAY else types.BLACK;
+
+        c.clear(bg);
+        c.drawHLine(0, 0, rect.w, divider);
 
         const scale: u8 = if (rect.h >= 48) 2 else 1;
         const track = if (self.last_audio.title().len > 0) self.last_audio.title() else "AUDIO";
-        c.drawText(12, 8, track, types.BLACK, scale);
+        c.drawText(12, 8, track, fg, scale);
 
         const route_tag: []const u8 = switch (self.last_audio.route) {
             .se_3_5mm => "SE",
@@ -434,23 +468,23 @@ pub const Compositor = struct {
         const btn_h: u16 = 7 * @as(u16, scale);
         const btn_y: u16 = if (rect.h > btn_h) (rect.h - btn_h) / 2 else 2;
 
-        c.drawText(controls_x +| 4, btn_y, "<", types.BLACK, scale);
+        c.drawText(controls_x +| 4, btn_y, "<", fg, scale);
         c.drawText(
             controls_x +| third +| 4,
             btn_y,
             if (self.last_audio.state == .playing) "||" else ">",
-            types.BLACK,
+            fg,
             scale,
         );
-        c.drawText(controls_x +| (third *| 2) +| 4, btn_y, ">", types.BLACK, scale);
+        c.drawText(controls_x +| (third *| 2) +| 4, btn_y, ">", fg, scale);
 
         if (rect.h >= 24) {
-            c.drawText(12, rect.h - 14, route_tag, types.DARK_GRAY, 1);
+            c.drawText(12, rect.h - 14, route_tag, sub_fg, 1);
             // Thin progress bar along bottom edge.
             if (self.last_audio.duration_ms > 0) {
                 const pct = @min(self.last_audio.position_ms, self.last_audio.duration_ms);
                 const fill_w: u16 = @intCast((@as(u64, rect.w) * pct) / self.last_audio.duration_ms);
-                c.fillRect(Rect.init(0, rect.h - 4, fill_w, 4), types.BLACK);
+                c.fillRect(Rect.init(0, rect.h - 4, fill_w, 4), fg);
             }
         }
     }

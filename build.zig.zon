@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 .{
     .name = .ra8_firmware,
-    .version = "0.1.0",
+    .version = "0.1.1",
     .fingerprint = 0x44ffd43a8d30a81d,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{

@@ -141,6 +141,7 @@ pub const StatusBarModel = struct {
     sync_state: SyncState = .idle,
     sync_progress_pct: u8 = 0,
     thermal_state: ThermalState = .nominal,
+    dark_mode: bool = false,
 
     pub fn title(self: *const StatusBarModel) []const u8 {
         return self.title_buf[0..self.title_len];
@@ -216,6 +217,7 @@ pub const StatusBarModel = struct {
             .hour = self.hour % 24,
             .minute = self.minute % 60,
             .thermal_state = self.thermal_state,
+            .dark_mode = self.dark_mode,
         };
         out.setActiveAppTitle(self.title());
         return out;
@@ -337,6 +339,7 @@ pub const StatusBarOptions = struct {
     show_frontlight_when_off: bool = false,
     show_sync_complete: bool = false,
     draw_bottom_border: bool = true,
+    dark_mode: bool = false,
 };
 
 /// Stateless zero-heap E-Ink top status-bar renderer supporting Light & Dark themes.
@@ -354,14 +357,19 @@ pub const StatusBarRenderer = struct {
         };
         if (w < 32 or h < 12) return layout;
 
-        canvas.clear(theme.bg);
+        const force_dark = (opts.dark_mode or model.dark_mode) and theme.mode == .light;
+        var dark_theme = Theme.dark().withFont(theme.font).withScale(theme.font_scale);
+        const eff_theme: *const Theme = if (force_dark) &dark_theme else theme;
+
+        canvas.clear(eff_theme.bg);
         if (opts.draw_bottom_border) {
-            canvas.drawHLine(0, h - 1, w, theme.border);
+            const border_col = if (force_dark) types.DARK_GRAY else eff_theme.border;
+            canvas.drawHLine(0, h - 1, w, border_col);
         }
 
         const usable_h: u16 = if (opts.draw_bottom_border) h - 1 else h;
         const size_px: u16 = if (usable_h >= 34) 16 else 8;
-        const sample_m = theme.measureText("0", size_px);
+        const sample_m = eff_theme.measureText("0", size_px);
         const text_h: u16 = @min(sample_m.height, usable_h);
         const text_y: u16 = (usable_h - text_h) / 2;
         const pad_x: u16 = @min(opts.pad_x, w / 8);
@@ -372,9 +380,9 @@ pub const StatusBarRenderer = struct {
 
         var clk_buf: [8]u8 = @splat(0);
         const clk_str = model.formatClock(&clk_buf);
-        const clk_w = theme.measureText(clk_str, size_px).width;
+        const clk_w = eff_theme.measureText(clk_str, size_px).width;
         if (@as(u32, left_x) + @as(u32, clk_w) <= w) {
-            theme.drawText(canvas, left_x, text_y, clk_str, theme.fg, size_px);
+            eff_theme.drawText(canvas, left_x, text_y, clk_str, eff_theme.fg, size_px);
             layout.clock = Rect.init(left_x, 0, clk_w, usable_h);
             left_x = saturatingAddU16(left_x, clk_w + gap_x);
         }
@@ -383,7 +391,7 @@ pub const StatusBarRenderer = struct {
             const lbl = thermalLabel(model.thermal_state);
             const pill_w = measurePillWidth(theme, lbl, size_px);
             if (left_x + pill_w + pad_x <= w) {
-                layout.thermal = drawPill(canvas, theme, left_x, usable_h, text_y, text_h, lbl, size_px, true);
+                layout.thermal = drawPill(canvas, eff_theme, left_x, usable_h, text_y, text_h, lbl, size_px, true);
                 left_x = saturatingAddU16(left_x, layout.thermal.w + gap_x);
             }
         }
@@ -394,12 +402,12 @@ pub const StatusBarRenderer = struct {
             const seg_w = if (is_alert)
                 measurePillWidth(theme, sync_str, size_px)
             else
-                theme.measureText(sync_str, size_px).width;
+                eff_theme.measureText(sync_str, size_px).width;
             if (left_x + seg_w + pad_x <= w) {
                 if (is_alert) {
-                    layout.sync = drawPill(canvas, theme, left_x, usable_h, text_y, text_h, sync_str, size_px, true);
+                    layout.sync = drawPill(canvas, eff_theme, left_x, usable_h, text_y, text_h, sync_str, size_px, true);
                 } else {
-                    theme.drawText(canvas, left_x, text_y, sync_str, theme.accent, size_px);
+                    eff_theme.drawText(canvas, left_x, text_y, sync_str, theme.accent, size_px);
                     layout.sync = Rect.init(left_x, 0, seg_w, usable_h);
                 }
                 left_x = saturatingAddU16(left_x, layout.sync.w + gap_x);
@@ -417,7 +425,7 @@ pub const StatusBarRenderer = struct {
             const txt_w = if (is_low)
                 measurePillWidth(theme, bat_str, size_px)
             else
-                theme.measureText(bat_str, size_px).width;
+                eff_theme.measureText(bat_str, size_px).width;
 
             const icon_w: u16 = if (usable_h >= 30) 28 else 20;
             const icon_h: u16 = if (usable_h >= 30) 14 else 10;
@@ -434,18 +442,18 @@ pub const StatusBarRenderer = struct {
                 var cur_x = start_x;
 
                 if (model.battery.pd_desktop) {
-                    const pd_rect = drawPill(canvas, theme, cur_x, usable_h, text_y, text_h, "PD", size_px, false);
+                    const pd_rect = drawPill(canvas, eff_theme, cur_x, usable_h, text_y, text_h, "PD", size_px, false);
                     cur_x = saturatingAddU16(cur_x, pd_rect.w + 6);
                 }
 
                 const icon_y: u16 = (usable_h - icon_h) / 2;
-                drawBattery2SIcon(canvas, theme, cur_x, icon_y, icon_w, icon_h, model.battery);
+                drawBattery2SIcon(canvas, eff_theme, cur_x, icon_y, icon_w, icon_h, model.battery);
                 cur_x = saturatingAddU16(cur_x, icon_w + icon_gap);
 
                 if (is_low) {
-                    _ = drawPill(canvas, theme, cur_x, usable_h, text_y, text_h, bat_str, size_px, true);
+                    _ = drawPill(canvas, eff_theme, cur_x, usable_h, text_y, text_h, bat_str, size_px, true);
                 } else {
-                    theme.drawText(canvas, cur_x, text_y, bat_str, theme.fg, size_px);
+                    eff_theme.drawText(canvas, cur_x, text_y, bat_str, eff_theme.fg, size_px);
                 }
 
                 layout.battery = Rect.init(start_x, 0, total_bat_w, usable_h);
@@ -458,14 +466,14 @@ pub const StatusBarRenderer = struct {
             var fl_buf: [10]u8 = @splat(0);
             const fl_str = formatFrontlightText(model.frontlight_enabled, model.frontlight_pct, &fl_buf);
             const sun_w: u16 = if (usable_h >= 30) 11 else 9;
-            const txt_w = theme.measureText(fl_str, size_px).width;
+            const txt_w = eff_theme.measureText(fl_str, size_px).width;
             const total_w = sun_w + 4 + txt_w;
             if (right_x >= left_x + total_w) {
                 const start_x = right_x - total_w;
                 const sun_y: u16 = (usable_h - sun_w) / 2;
-                drawFrontlightIcon(canvas, theme, start_x, sun_y, sun_w, model.frontlight_enabled);
-                const col = if (model.frontlight_enabled) theme.fg else theme.muted;
-                theme.drawText(canvas, start_x + sun_w + 4, text_y, fl_str, col, size_px);
+                drawFrontlightIcon(canvas, eff_theme, start_x, sun_y, sun_w, model.frontlight_enabled);
+                const col = if (model.frontlight_enabled) eff_theme.fg else eff_theme.muted;
+                eff_theme.drawText(canvas, start_x + sun_w + 4, text_y, fl_str, col, size_px);
                 layout.frontlight = Rect.init(start_x, 0, total_w, usable_h);
                 right_x = if (start_x > gap_x) start_x - gap_x else 0;
             }
@@ -479,14 +487,14 @@ pub const StatusBarRenderer = struct {
             const seg_w = if (is_muted)
                 measurePillWidth(theme, aud_str, size_px)
             else
-                theme.measureText(aud_str, size_px).width;
+                eff_theme.measureText(aud_str, size_px).width;
             if (right_x >= left_x + seg_w) {
                 const start_x = right_x - seg_w;
                 if (is_muted) {
-                    layout.audio = drawPill(canvas, theme, start_x, usable_h, text_y, text_h, aud_str, size_px, true);
+                    layout.audio = drawPill(canvas, eff_theme, start_x, usable_h, text_y, text_h, aud_str, size_px, true);
                 } else {
-                    const col = if (model.audio_playing) theme.fg else theme.accent;
-                    theme.drawText(canvas, start_x, text_y, aud_str, col, size_px);
+                    const col = if (model.audio_playing) eff_theme.fg else theme.accent;
+                    eff_theme.drawText(canvas, start_x, text_y, aud_str, col, size_px);
                     layout.audio = Rect.init(start_x, 0, seg_w, usable_h);
                 }
                 right_x = if (start_x > gap_x) start_x - gap_x else 0;
@@ -497,11 +505,11 @@ pub const StatusBarRenderer = struct {
         if (model.bt_enabled or model.bt_connected or model.bt_codec != .none) {
             var bt_buf: [12]u8 = @splat(0);
             const bt_str = formatBtText(model, &bt_buf);
-            const seg_w = theme.measureText(bt_str, size_px).width;
+            const seg_w = eff_theme.measureText(bt_str, size_px).width;
             if (right_x >= left_x + seg_w) {
                 const start_x = right_x - seg_w;
-                const col = if (model.bt_connected or model.bt_codec != .none) theme.fg else theme.muted;
-                theme.drawText(canvas, start_x, text_y, bt_str, col, size_px);
+                const col = if (model.bt_connected or model.bt_codec != .none) eff_theme.fg else eff_theme.muted;
+                eff_theme.drawText(canvas, start_x, text_y, bt_str, col, size_px);
                 layout.bluetooth = Rect.init(start_x, 0, seg_w, usable_h);
                 right_x = if (start_x > gap_x) start_x - gap_x else 0;
             }
@@ -514,7 +522,7 @@ pub const StatusBarRenderer = struct {
             if (right_x >= left_x + wifi_w) {
                 const start_x = right_x - wifi_w;
                 const wifi_y: u16 = (usable_h - wifi_h) / 2;
-                drawWifiBars(canvas, theme, start_x, wifi_y, wifi_w, wifi_h, model.wifi_state, model.wifiBars());
+                drawWifiBars(canvas, eff_theme, start_x, wifi_y, wifi_w, wifi_h, model.wifi_state, model.wifiBars());
                 layout.wifi = Rect.init(start_x, 0, wifi_w, usable_h);
                 right_x = if (start_x > gap_x) start_x - gap_x else 0;
             }
@@ -525,13 +533,13 @@ pub const StatusBarRenderer = struct {
         if (title_str.len > 0 and right_x > left_x + 24) {
             const avail_w = right_x - left_x;
             var fit_len = title_str.len;
-            while (fit_len > 0 and theme.measureText(title_str[0..fit_len], size_px).width > avail_w) {
+            while (fit_len > 0 and eff_theme.measureText(title_str[0..fit_len], size_px).width > avail_w) {
                 fit_len -= 1;
             }
             if (fit_len > 0) {
                 const drawn = title_str[0..fit_len];
-                const drawn_w = theme.measureText(drawn, size_px).width;
-                theme.drawText(canvas, left_x, text_y, drawn, theme.accent, size_px);
+                const drawn_w = eff_theme.measureText(drawn, size_px).width;
+                eff_theme.drawText(canvas, left_x, text_y, drawn, theme.accent, size_px);
                 layout.title = Rect.init(left_x, 0, drawn_w, usable_h);
             }
         }

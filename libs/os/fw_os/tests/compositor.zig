@@ -253,3 +253,55 @@ test "Compositor frontlight warm/cool control, presets, and sink callback" {
     try testing.expect(comp.setFrontlightPreset(.off));
     try testing.expect(!comp.frontlight.enabled);
 }
+
+test "Compositor dark_mode renders black status bar, white text, and dark divider" {
+    const W: u16 = 160;
+    const H: u16 = 160;
+    var fb: [W * H]u8 = @splat(0xFF);
+
+    var comp = os.Compositor.init(.{
+        .width = W,
+        .height = H,
+        .framebuffer = &fb,
+        .pixel_format = .gray8,
+        .dark_mode = true,
+    });
+    var sb = os.StatusBarState{
+        .battery_pct = 88,
+        .hour = 14,
+        .minute = 5,
+        .dark_mode = true,
+    };
+    sb.setActiveAppTitle("Reader");
+    comp.setStatusBar(sb);
+
+    const flush = comp.commitFrame(.du);
+    try testing.expectEqual(os.RefreshMode.gc16, flush.mode);
+
+    const sb_h = comp.statusBarHeight();
+    // Background pixel (0, 0) is BLACK (0x00 in gray8).
+    try testing.expectEqual(@as(u8, 0x00), fb[0]);
+    // Bottom divider row (y = sb_h - 1) is DARK_GRAY (0x44 in gray8).
+    try testing.expectEqual(@as(u8, @as(u8, os.DARK_GRAY) * 17), fb[@as(usize, sb_h - 1) * W]);
+
+    // At least one status-bar text pixel is WHITE (0xFF).
+    var saw_white = false;
+    var y: usize = 1;
+    while (y + 1 < sb_h) : (y += 1) {
+        var x: usize = 0;
+        while (x < W) : (x += 1) {
+            if (fb[y * W + x] == 0xFF) {
+                saw_white = true;
+                break;
+            }
+        }
+        if (saw_white) break;
+    }
+    try testing.expect(saw_white);
+
+    // Toggling back to light mode restores WHITE background and BLACK divider.
+    comp.setDarkMode(false);
+    _ = comp.commitFrame(.du);
+    try testing.expectEqual(@as(u8, 0xFF), fb[0]);
+    try testing.expectEqual(@as(u8, 0x00), fb[@as(usize, sb_h - 1) * W]);
+}

@@ -261,3 +261,23 @@ test "narrow viewport elides gracefully with zero overlap and controller skips u
     try std.testing.expect(ctrl.renderIfChanged(&m, &dark, &canvas));
     try std.testing.expectEqual(@as(u32, 3), ctrl.render_count);
 }
+
+test "StatusBarModel dark_mode forwards to CompositorState and renders dark chrome" {
+    const w: u16 = 320;
+    const h: u16 = 40;
+    var fb: [w * h]u8 = @splat(0xFF);
+    var dirty = os.DirtyTracker.init(w, h, 8);
+    var canvas = makeCanvas(&fb, w, h, &dirty);
+
+    var m = StatusBarModel{ .hour = 21, .minute = 15, .dark_mode = true };
+    m.setTitle("Settings");
+
+    const cs = m.toCompositorState();
+    try std.testing.expect(cs.dark_mode);
+
+    const light = Theme.light();
+    const lay = StatusBarRenderer.render(&m, &light, &canvas, .{});
+    try expectNoOverlaps(&lay);
+    try std.testing.expectEqual(os.BLACK, canvas.getPixel(1, 1));
+    try std.testing.expectEqual(os.DARK_GRAY, canvas.getPixel(1, h - 1));
+}

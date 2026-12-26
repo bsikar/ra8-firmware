@@ -52,6 +52,7 @@ pub const OsConfig = struct {
     sync_backend: ?services_mod.SyncBackend = null,
     ota_backend: ?services_mod.OtaBackend = null,
     settings_backend: ?services_mod.SettingsBackend = null,
+    dark_mode: bool = false,
 };
 
 pub const TickResult = struct {
@@ -77,6 +78,7 @@ pub const Os = struct {
     bt_audio_active: bool = false,
     clock_hour: u8 = 12,
     clock_minute: u8 = 0,
+    dark_mode: bool = false,
 
     pub fn init(config: OsConfig) Os {
         return .{
@@ -93,6 +95,7 @@ pub const Os = struct {
                 .coalesce_margin = config.coalesce_margin,
                 .display_sink = config.display_sink,
                 .frontlight_sink = config.frontlight_sink,
+                .dark_mode = config.dark_mode,
             }),
             .services = Services.init(.{
                 .power_backend = config.power_backend,
@@ -104,6 +107,7 @@ pub const Os = struct {
                 .settings_backend = config.settings_backend,
             }),
             .bus = ServiceBus.init(),
+            .dark_mode = config.dark_mode,
         };
     }
 
@@ -356,6 +360,11 @@ pub const Os = struct {
         };
     }
 
+    pub fn setDarkMode(self: *Os, enabled: bool) void {
+        self.dark_mode = enabled;
+        self.compositor.setDarkMode(enabled);
+    }
+
     pub fn deinit(self: *Os) void {
         var ctx = self.makeContext();
         self.apps.deinitAll(&ctx);
@@ -386,6 +395,7 @@ pub const Os = struct {
             .hour = self.clock_hour,
             .minute = self.clock_minute,
             .thermal_state = thm.state,
+            .dark_mode = self.dark_mode or self.compositor.dark_mode,
         };
         if (self.apps.activeApp()) |active| {
             sb.setActiveAppTitle(active.title);
