@@ -7,12 +7,12 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .fw_rpc = .{
-            .url = "https://github.com/bsikar/fw-rpc/archive/refs/tags/v0.1.1.tar.gz",
-            .hash = "fw_rpc-0.1.1-FrPYnQHOAwDyvDyQLxeru8JaArmWVj7fZ4jUsfML8DmT",
+            .url = "https://github.com/bsikar/fw-rpc/archive/refs/tags/v0.1.2.tar.gz",
+            .hash = "fw_rpc-0.1.2-FrPYnVULBADSBU22X472oJ4_6SvRLjqh3_Z3jyfXURVp",
         },
         .ra8_target_model = .{
-            .url = "https://github.com/bsikar/ra8-target-model/archive/refs/tags/v0.1.1.tar.gz",
-            .hash = "ra8_target_model-0.1.1-Pd-ljWMkAQB3WgHm2xANpaF7g1Sav7v14LuJUKaCknQD",
+            .url = "https://github.com/bsikar/ra8-target-model/archive/refs/tags/v0.1.2.tar.gz",
+            .hash = "ra8_target_model-0.1.2-Pd-ljRL1AACRmxA0EvJb71EYvluB1UkP8BJ9BNocSdtb",
         },
     },
     .paths = .{
