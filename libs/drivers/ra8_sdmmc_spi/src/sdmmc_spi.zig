@@ -33,17 +33,17 @@ comptime {
 
 const log = @import("fw_core").log;
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    log.emitError(t, m);
+fn ra8_log_emit_error(t: [:0]const u8, m: [:0]const u8) void {
+    log.emitError(t.ptr, m.ptr);
 }
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
-    log.emitErrorVal(t, m, v);
+fn ra8_log_emit_error_val(t: [:0]const u8, m: [:0]const u8, v: u32) void {
+    log.emitErrorVal(t.ptr, m.ptr, v);
 }
 
-const tag: [*:0]const u8 = "SDSPI";
+const tag = "SDSPI";
 
 /// `RA8_RETURN_ON_ERROR`: the message line then the numeric line.
-fn logError(message: [*:0]const u8, code: u16) void {
+fn logError(message: [:0]const u8, code: u16) void {
     ra8_log_emit_error(tag, message);
     ra8_log_emit_error_val(tag, "Error", @as(u32, code));
 }

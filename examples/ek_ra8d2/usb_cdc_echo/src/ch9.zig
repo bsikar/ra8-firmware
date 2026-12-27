@@ -60,17 +60,17 @@ pub const k_cdc_ch9_idx_char_format: usize = 4;
 pub const k_cdc_ch9_idx_parity_type: usize = 5;
 pub const k_cdc_ch9_idx_data_bits: usize = 6;
 
-pub const cdc_ch9_action_t = u8;
-pub const k_cdc_ch9_action_stall: cdc_ch9_action_t = 0;
-pub const k_cdc_ch9_action_get_device_desc: cdc_ch9_action_t = 1;
-pub const k_cdc_ch9_action_get_config_desc: cdc_ch9_action_t = 2;
-pub const k_cdc_ch9_action_get_string_langid: cdc_ch9_action_t = 3;
-pub const k_cdc_ch9_action_get_string_mfg: cdc_ch9_action_t = 4;
-pub const k_cdc_ch9_action_get_string_prod: cdc_ch9_action_t = 5;
-pub const k_cdc_ch9_action_get_string_serial: cdc_ch9_action_t = 6;
-pub const k_cdc_ch9_action_set_address: cdc_ch9_action_t = 7;
-pub const k_cdc_ch9_action_set_configuration: cdc_ch9_action_t = 8;
-pub const k_cdc_ch9_action_cdc_class: cdc_ch9_action_t = 9;
+pub const CdcCh9Action = u8;
+pub const k_cdc_ch9_action_stall: CdcCh9Action = 0;
+pub const k_cdc_ch9_action_get_device_desc: CdcCh9Action = 1;
+pub const k_cdc_ch9_action_get_config_desc: CdcCh9Action = 2;
+pub const k_cdc_ch9_action_get_string_langid: CdcCh9Action = 3;
+pub const k_cdc_ch9_action_get_string_mfg: CdcCh9Action = 4;
+pub const k_cdc_ch9_action_get_string_prod: CdcCh9Action = 5;
+pub const k_cdc_ch9_action_get_string_serial: CdcCh9Action = 6;
+pub const k_cdc_ch9_action_set_address: CdcCh9Action = 7;
+pub const k_cdc_ch9_action_set_configuration: CdcCh9Action = 8;
+pub const k_cdc_ch9_action_cdc_class: CdcCh9Action = 9;
 
 pub const g_cdc_ch9_device_desc = [_]u8{
     0x12, 0x01, 0x00, 0x02, 0xEF, 0x02, 0x01, 0x40,
@@ -106,7 +106,7 @@ pub const g_cdc_ch9_string3_desc = [_]u8{
     '0',  0x00, '0', 0x00, '0', 0x00, '1', 0x00,
 };
 
-fn routeString(desc_idx: u8) cdc_ch9_action_t {
+fn routeString(desc_idx: u8) CdcCh9Action {
     return switch (desc_idx) {
         k_cdc_ch9_str_langid => k_cdc_ch9_action_get_string_langid,
         k_cdc_ch9_str_manufacturer => k_cdc_ch9_action_get_string_mfg,
@@ -116,7 +116,7 @@ fn routeString(desc_idx: u8) cdc_ch9_action_t {
     };
 }
 
-fn routeGetDescriptor(setup: *const UsbSetup) cdc_ch9_action_t {
+fn routeGetDescriptor(setup: *const UsbSetup) CdcCh9Action {
     const desc_type: u8 = @truncate(setup.w_value >> k_cdc_ch9_desc_type_shift);
     const desc_idx: u8 = @truncate(setup.w_value & k_cdc_ch9_desc_idx_mask);
     return switch (desc_type) {
@@ -127,7 +127,7 @@ fn routeGetDescriptor(setup: *const UsbSetup) cdc_ch9_action_t {
     };
 }
 
-fn routeStandard(setup: *const UsbSetup) cdc_ch9_action_t {
+fn routeStandard(setup: *const UsbSetup) CdcCh9Action {
     return switch (setup.b_request) {
         k_cdc_ch9_std_get_descriptor => routeGetDescriptor(setup),
         k_cdc_ch9_std_set_address => k_cdc_ch9_action_set_address,
@@ -136,7 +136,7 @@ fn routeStandard(setup: *const UsbSetup) cdc_ch9_action_t {
     };
 }
 
-pub fn cdc_ch9_route_setup(setup_opt: anytype) cdc_ch9_action_t {
+pub fn cdc_ch9_route_setup(setup_opt: anytype) CdcCh9Action {
     const setup = asPtr(UsbSetup, setup_opt) orelse return k_cdc_ch9_action_stall;
     return switch (setup.bm_request_type & k_cdc_ch9_bm_type_mask) {
         k_cdc_ch9_bm_type_standard => routeStandard(setup),
@@ -145,7 +145,7 @@ pub fn cdc_ch9_route_setup(setup_opt: anytype) cdc_ch9_action_t {
     };
 }
 
-pub fn cdc_ch9_descriptor(action: cdc_ch9_action_t, out_desc_opt: ?*?[*]const u8, out_len_opt: ?*u16) bool {
+pub fn cdc_ch9_descriptor(action: CdcCh9Action, out_desc_opt: ?*?[*]const u8, out_len_opt: ?*u16) bool {
     const out_desc = out_desc_opt orelse return false;
     const out_len = out_len_opt orelse return false;
     switch (action) {

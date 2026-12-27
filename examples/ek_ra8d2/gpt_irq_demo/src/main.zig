@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_gpt_irq_demo_period: u32 = 0x0000FFFF;
 const k_gpt_irq_demo_loop_ms: u32 = 100;
@@ -16,7 +16,7 @@ const k_gpt_irq_demo_priority: u8 = 3;
 const k_gpt_irq_demo_channel: u8 = 0;
 const k_gpt_irq_demo_ovf_event: u16 = 0x0C1;
 
-extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) ra8_err_t;
+extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) Ra8Err;
 
 pub export var g_gpt_irq_count: u32 = 0;
 
@@ -38,7 +38,7 @@ fn setupOrHalt() void {
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
-fn arm() ra8_err_t {
+fn arm() Ra8Err {
     var err = hal.isr.init();
     if (err != k_ra8_ok) return err;
     err = hal.isr.register(k_gpt_irq_demo_ovf_event, &gptIrqIsr, null, k_gpt_irq_demo_priority, null);

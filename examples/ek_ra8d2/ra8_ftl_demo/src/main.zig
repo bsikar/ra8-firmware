@@ -189,8 +189,8 @@ inline fn ra8_io_stream_uart_init(s: *IoStream, state: *IoStreamUartState, chann
 inline fn ra8_io_log_attach(s: *IoStream) u16 {
     return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
-inline fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) u16 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str);
+inline fn ra8_io_stream_puts(s: *IoStream, str: [:0]const u8) u16 {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str.ptr);
 }
 inline fn ra8_io_stream_put_u32(s: *IoStream, value: u32) u16 {
     return io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(s)), value);
@@ -218,7 +218,7 @@ const k_demo_ftl_cfg = FtlCfg{
     .reserved_tail_blocks = @intCast(k_demo_tail_blocks),
 };
 
-fn demoPrint(msg: [*:0]const u8) void {
+fn demoPrint(msg: [:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, msg);
 }
 

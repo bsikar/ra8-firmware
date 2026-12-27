@@ -2,8 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_ra8_drw_writefmt_argb8888: u8 = 2;
 
@@ -33,7 +33,7 @@ const k_drw_blend_fg_xy: i16 = 4;
 const k_drw_blend_fg_wh: u16 = 16;
 const k_drw_blend_full_org: i16 = 0;
 
-const ra8_drw_config_t = extern struct {
+const Ra8DrwConfig = extern struct {
     framebuffer_addr: usize,
     pitch_px: u16,
     format: u8,
@@ -41,7 +41,7 @@ const ra8_drw_config_t = extern struct {
     enable_buffered_writes: bool,
 };
 
-const ra8_drw_rect_t = extern struct {
+const Ra8DrwRect = extern struct {
     x: i16,
     y: i16,
     width_px: u16,
@@ -49,12 +49,12 @@ const ra8_drw_rect_t = extern struct {
     color_argb8888: u32,
 };
 
-const ra8_drw_gradient_t = extern struct {
+const Ra8DrwGradient = extern struct {
     color1_argb8888: u32,
     color2_argb8888: u32,
 };
 
-const ra8_drw_blend_t = extern struct {
+const Ra8DrwBlend = extern struct {
     use_alpha_channel: bool,
     src_factor: bool,
     dst_factor: bool,
@@ -68,8 +68,8 @@ const ra8_drw_blend_t = extern struct {
     global_alpha: u8,
 };
 
-extern fn ra8_drw_set_gradient(grad: *const ra8_drw_gradient_t) callconv(.c) ra8_err_t;
-extern fn ra8_drw_set_blend(blend: *const ra8_drw_blend_t) callconv(.c) ra8_err_t;
+extern fn ra8_drw_set_gradient(grad: *const Ra8DrwGradient) callconv(.c) Ra8Err;
+extern fn ra8_drw_set_blend(blend: *const Ra8DrwBlend) callconv(.c) Ra8Err;
 
 const k_drw_blend_pass_pfx = "drw: blit+blend crc=";
 const k_drw_blend_pass_sfx = " PASS\r\n";
@@ -97,8 +97,8 @@ fn drw_blend_setup_or_halt() void {
     }
 }
 
-fn drw_blend_configure() ra8_err_t {
-    const cfg = ra8_drw_config_t{
+fn drw_blend_configure() Ra8Err {
+    const cfg = Ra8DrwConfig{
         .framebuffer_addr = @intFromPtr(&g_drw_blend_fb[0]),
         .pitch_px = k_drw_blend_fb_dim,
         .format = k_ra8_drw_writefmt_argb8888,
@@ -108,8 +108,8 @@ fn drw_blend_configure() ra8_err_t {
     return hal.abi.ra8_drw_init(&cfg);
 }
 
-fn drw_blend_fill(x: i16, y: i16, w: u16, h: u16, argb: u32) ra8_err_t {
-    const rect = ra8_drw_rect_t{
+fn drw_blend_fill(x: i16, y: i16, w: u16, h: u16, argb: u32) Ra8Err {
+    const rect = Ra8DrwRect{
         .x = x,
         .y = y,
         .width_px = w,
@@ -123,8 +123,8 @@ fn drw_blend_fill(x: i16, y: i16, w: u16, h: u16, argb: u32) ra8_err_t {
     return hal.abi.ra8_drw_wait_idle(k_drw_blend_idle_budget);
 }
 
-fn drw_blend_arm() ra8_err_t {
-    const grad = ra8_drw_gradient_t{
+fn drw_blend_arm() Ra8Err {
+    const grad = Ra8DrwGradient{
         .color1_argb8888 = k_drw_blend_fg_argb,
         .color2_argb8888 = k_drw_blend_bg_argb,
     };
@@ -132,7 +132,7 @@ fn drw_blend_arm() ra8_err_t {
     if (gerr != k_ra8_ok) {
         return gerr;
     }
-    const blend = ra8_drw_blend_t{
+    const blend = Ra8DrwBlend{
         .use_alpha_channel = true,
         .src_factor = true,
         .dst_factor = true,
@@ -163,7 +163,7 @@ fn drw_blend_framebuffer_hash() u32 {
     return hsh;
 }
 
-fn drw_blend_render(out_crc: *u32) ra8_err_t {
+fn drw_blend_render(out_crc: *u32) Ra8Err {
     const bg = drw_blend_fill(
         k_drw_blend_full_org,
         k_drw_blend_full_org,

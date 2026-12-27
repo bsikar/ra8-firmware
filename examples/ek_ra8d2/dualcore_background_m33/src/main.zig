@@ -2,8 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_dualcore_bg_hil_baud: u32 = 115200;
 const k_bg_sram_base: usize = 0x22100000;
@@ -12,7 +12,7 @@ const k_bg_target_count: u32 = 1000;
 const k_m85_sig_poll_budget: u32 = 10000000;
 const k_m85_done_poll_budget: u32 = 50000000;
 
-const dualcore_bg_t = extern struct {
+const DualcoreBg = extern struct {
     counter: u32,
     done: u32,
     m33_sig: u32,
@@ -23,7 +23,7 @@ extern var g_ra8_ls_cpu1_stack_top: u32;
 
 const k_dualcore_bg_pass_banner = "dualcore_background_m33: count PASS\r\n";
 
-fn dualcore_bg() *volatile dualcore_bg_t {
+fn dualcore_bg() *volatile DualcoreBg {
     return @ptrFromInt(k_bg_sram_base);
 }
 
@@ -38,14 +38,14 @@ fn dualcore_bg_hil_emit_pass() void {
     _ = board.console.flush();
 }
 
-fn zero_bg(bg: *volatile dualcore_bg_t) void {
+fn zero_bg(bg: *volatile DualcoreBg) void {
     bg.counter = 0;
     bg.done = 0;
     bg.m33_sig = 0;
     asm volatile ("dsb" ::: .{ .memory = true });
 }
 
-fn wait_for_m33_sig(bg: *const volatile dualcore_bg_t) bool {
+fn wait_for_m33_sig(bg: *const volatile DualcoreBg) bool {
     var i: u32 = 0;
     while (i < k_m85_sig_poll_budget) : (i += 1) {
         if (bg.m33_sig == k_bg_m33_signature) return true;
@@ -53,7 +53,7 @@ fn wait_for_m33_sig(bg: *const volatile dualcore_bg_t) bool {
     return false;
 }
 
-fn wait_for_done(bg: *const volatile dualcore_bg_t) bool {
+fn wait_for_done(bg: *const volatile DualcoreBg) bool {
     var i: u32 = 0;
     while (i < k_m85_done_poll_budget) : (i += 1) {
         if (bg.done == 1) return true;

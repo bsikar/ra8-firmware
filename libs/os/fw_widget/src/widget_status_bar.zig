@@ -34,7 +34,7 @@ pub const geometry = struct {
 };
 
 /// The C names this literal `s_tag`.
-const tag: [*:0]const u8 = "fw_widget_status_bar";
+const tag = "fw_widget_status_bar";
 
 /// Status-bar descriptor of the published ABI (`fw_widget_status_bar_t`).
 /// Caller-owned plain data: a null `paint` draws nothing, either label may be

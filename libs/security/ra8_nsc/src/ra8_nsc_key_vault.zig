@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "NSCKV";
+const s_tag = "NSCKV";
 const k_ra8_key_vault_chal_bytes: u32 = 32;
 const k_ra8_key_vault_digest_bytes: u32 = 32;
 

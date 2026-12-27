@@ -7,9 +7,9 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
-const k_ra8_err_hw_error: ra8_err_t = 0x204;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
+const k_ra8_err_hw_error: Ra8Err = 0x204;
 const k_ra8_board_bringup_led1: u32 = 0x1;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
@@ -23,9 +23,9 @@ const k_lpm_demo_nibble_shift: u5 = 4;
 const k_lpm_demo_alpha_thresh: u8 = 10;
 const k_lpm_demo_hex_per_word: usize = 8;
 
-const ra8_board_bringup_cfg_t = board.bringup.Cfg;
-const ra8_board_bringup_out_t = board.bringup.Rates;
-const ra8_lpm_config_t = extern struct {
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
+const Ra8LpmConfig = extern struct {
     io_port_keep: bool,
     opa_bus_keep: bool,
     sscr_fast_return: bool,
@@ -60,14 +60,14 @@ fn wordToHex(v: u32, dst: *[k_lpm_demo_hex_per_word]u8) void {
 }
 
 fn setupOrHalt() void {
-    const cfg: ra8_board_bringup_cfg_t = .{
+    const cfg: Ra8BoardBringupCfg = .{
         .console_baud = k_lpm_demo_baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
-    var out: ra8_board_bringup_out_t = .{};
+    var out: Ra8BoardBringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 
-    const lpm_cfg: ra8_lpm_config_t = .{
+    const lpm_cfg: Ra8LpmConfig = .{
         .io_port_keep = false,
         .opa_bus_keep = true,
         .sscr_fast_return = false,
@@ -80,7 +80,7 @@ fn setupOrHalt() void {
     if (lpm_err != k_ra8_ok) panicHalt();
 }
 
-fn oneWake() ra8_err_t {
+fn oneWake() Ra8Err {
     if (hal.abi.ra8_lpm_prcr_unlock() != k_ra8_ok) return k_ra8_err_hw_error;
     const sleep_err = hal.abi.ra8_lpm_enter_sleep(k_ra8_sleep_mode_sleep);
     if (hal.abi.ra8_lpm_prcr_relock() != k_ra8_ok) return k_ra8_err_hw_error;

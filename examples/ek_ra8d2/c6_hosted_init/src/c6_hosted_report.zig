@@ -37,7 +37,7 @@ extern fn ra8_esp_hosted_pin_irq_num(pin: u16) callconv(.c) u8;
 var s_c6_hosted_events: u32 = 0;
 
 fn readGpioVtable(port: ?*anyopaque, pin: u32) i32 {
-    const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) c_int;
+    const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) i32;
     const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&g_h.funcs[144]))).*;
     return @intCast(f(port, pin));
 }

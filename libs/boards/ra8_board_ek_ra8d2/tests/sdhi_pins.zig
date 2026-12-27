@@ -8,7 +8,7 @@ const sdhi_pins = @import("sdhi_pins");
 
 var routed: [16]u16 = undefined;
 var routed_psel: [16]u32 = undefined;
-var routed_owner: [*:0]const u8 = "";
+var routed_owner: []const u8 = "";
 var routed_count: usize = 0;
 var fail_at: usize = 0xFF;
 
@@ -17,7 +17,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
         routed[routed_count] = pin;
         routed_psel[routed_count] = psel;
     }
-    routed_owner = owner;
+    routed_owner = std.mem.span(owner);
     routed_count += 1;
     return if (routed_count - 1 == fail_at) 0x307 else 0;
 }
@@ -47,7 +47,7 @@ test "init routes all six to the SDHI function" {
 test "the route is claimed under the board's own owner tag" {
     reset();
     _ = sdhi_pins.init();
-    try std.testing.expectEqualStrings("ra8_board.sdhi", std.mem.span(routed_owner));
+    try std.testing.expectEqualStrings("ra8_board.sdhi", routed_owner);
 }
 
 test "a routing failure stops at the failing pin" {

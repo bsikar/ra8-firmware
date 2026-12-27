@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_dtc_demo_baud: u32 = 115200;
 const k_dtc_demo_period_ms: u32 = 1000;
@@ -74,7 +74,7 @@ fn dtc_demo_fill_buffers() void {
     }
 }
 
-fn dtc_demo_bind_transfer() ra8_err_t {
+fn dtc_demo_bind_transfer() Ra8Err {
     const xfer = hal.dtc.Cfg{
         .src = &s_src,
         .dst = &s_dst,
@@ -106,7 +106,7 @@ fn dtc_demo_verify() u8 {
     return 1;
 }
 
-fn dtc_demo_run_once(out_ok: *u8) ra8_err_t {
+fn dtc_demo_run_once(out_ok: *u8) Ra8Err {
     const arm = dtc_demo_bind_transfer();
     if (arm != k_ra8_ok) return arm;
     const trig = hal.sys.elc.ra8_elc_software_trigger(k_dtc_demo_swevt_index);

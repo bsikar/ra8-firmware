@@ -6,8 +6,8 @@
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_isr_prio_default: u8 = 8;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
@@ -17,9 +17,9 @@ const k_lpi_baud: u32 = 115200;
 const k_lpi_period_ticks: u32 = 0x4000;
 const k_lpi_period_count: u32 = 8;
 
-const ra8_board_bringup_cfg_t = board.bringup.Cfg;
-const ra8_board_bringup_out_t = board.bringup.Rates;
-const ra8_lpm_config_t = extern struct {
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
+const Ra8LpmConfig = extern struct {
     io_port_keep: bool,
     opa_bus_keep: bool,
     sscr_fast_return: bool,
@@ -46,11 +46,11 @@ fn ulptIsr(_: ?*anyopaque) callconv(.c) void {
 }
 
 fn setupOrHalt() void {
-    const cfg: ra8_board_bringup_cfg_t = .{ .console_baud = k_lpi_baud };
-    var out: ra8_board_bringup_out_t = .{};
+    const cfg: Ra8BoardBringupCfg = .{ .console_baud = k_lpi_baud };
+    var out: Ra8BoardBringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 
-    const lpm_cfg: ra8_lpm_config_t = .{
+    const lpm_cfg: Ra8LpmConfig = .{
         .io_port_keep = false,
         .opa_bus_keep = true,
         .sscr_fast_return = false,
@@ -63,13 +63,13 @@ fn setupOrHalt() void {
     if (lpm_err != k_ra8_ok) panicHalt();
 }
 
-fn armWake() ra8_err_t {
+fn armWake() Ra8Err {
     const err = hal.isr.init();
     if (err != k_ra8_ok) return err;
     return hal.abi.ra8_lpm_ulpt_wake_prepare(ulptIsr, null, k_ra8_isr_prio_default);
 }
 
-fn doWork() ra8_err_t {
+fn doWork() Ra8Err {
     var err = board.leds.toggle(k_ra8_board_led1);
     if (err != k_ra8_ok) return err;
     err = board.console.write(k_lpi_work_msg);

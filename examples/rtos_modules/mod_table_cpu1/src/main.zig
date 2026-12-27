@@ -24,7 +24,7 @@ pub const pass_line = std.fmt.comptimePrint(
 );
 pub const fail_line = "mod_table_cpu1: FAIL\r\n";
 
-const ok: c_int = 0;
+const ok: i32 = 0;
 extern fn ra8_cgc_init() u16;
 extern fn ra8_board_uart_console_init(baud: u32) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;

@@ -72,14 +72,10 @@ fn isOverdue(now: u32, last_checkin: u32, deadline: u32) bool {
 
 /// Copy at most `name_max - 1` bytes of a NUL-terminated name, zero-filling the
 /// rest so the stored name is always terminated.
-pub fn copyName(dst: *[name_max]u8, name: [*:0]const u8) void {
+pub fn copyName(dst: *[name_max]u8, name: []const u8) void {
     @memset(dst, 0);
-    var k: usize = 0;
-    while (k < name_max - 1) : (k += 1) {
-        const ch = name[k];
-        if (ch == 0) break;
-        dst[k] = ch;
-    }
+    const len = @min(name.len, name_max - 1);
+    @memcpy(dst[0..len], name[0..len]);
 }
 
 /// What one supervisor tick concluded about the registry.
@@ -115,7 +111,7 @@ pub const Registry = extern struct {
 
     /// Populate a free slot, priming the check-in stamp to `now` so the first
     /// tick cannot call a freshly registered thread overdue.
-    pub fn fill(self: *Registry, idx: u8, name: [*:0]const u8, deadline_ms: u32, now: u32) void {
+    pub fn fill(self: *Registry, idx: u8, name: []const u8, deadline_ms: u32, now: u32) void {
         const slot = &self.slots[idx];
         slot.state = slot_used;
         slot.deadline_ms = deadline_ms;

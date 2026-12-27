@@ -79,8 +79,8 @@ const ra8_board_uart_console_flush = board.console.flush;
 inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
     return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg);
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [:0]const u8) u32 {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg.ptr);
 }
 inline fn ra8_io_stream_put_u32(s: *Ra8IoStream, v: u32) u32 {
     return io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(s)), v);
@@ -111,7 +111,7 @@ inline fn ra8_fs_close(f: ?*anyopaque) u32 {
     return fs.abi.ra8_fs_close(if (f) |p| @ptrCast(@alignCast(p)) else null);
 }
 
-const s_tag: [*:0]const u8 = "ra8_io_cache_demo";
+const s_tag = "ra8_io_cache_demo";
 
 var s_disk: [k_demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
 var s_under = Ra8IoBlockdev{};
@@ -123,12 +123,12 @@ var s_cache_slots: [k_demo_cache_slots]Ra8IoBlockdevCacheSlot = @splat(Ra8IoBloc
 var s_be = Ra8FsBackend{};
 var s_uart = Ra8IoStream{};
 
-fn checkErr(e: u32, msg: [*:0]const u8) u32 {
-    if (e != k_ra8_ok) ra8_log_emit_error_val(s_tag, msg, e);
+fn checkErr(e: u32, msg: [:0]const u8) u32 {
+    if (e != k_ra8_ok) ra8_log_emit_error_val(s_tag, msg.ptr, e);
     return e;
 }
 
-fn demoPrint(msg: [*:0]const u8) void {
+fn demoPrint(msg: [:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, msg);
 }
 

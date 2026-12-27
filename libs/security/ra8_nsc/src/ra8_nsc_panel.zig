@@ -7,10 +7,10 @@ const nsc_options = @import("nsc_options");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "nsc.panel";
+const s_tag = "nsc.panel";
 
-inline fn nullErr(msg: [*:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg);
+inline fn nullErr(msg: [:0]const u8) abi.Err {
+    abi.ra8_log_emit_error(s_tag, msg.ptr);
     return abi.k_ra8_err_null_ptr;
 }
 const k_ra8_board_sw_count: u8 = 2;

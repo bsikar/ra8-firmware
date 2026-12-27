@@ -47,7 +47,7 @@ pub const geometry = struct {
     pub const no_fill_width: i32 = 0;
 };
 
-const tag: [*:0]const u8 = "fw_widget_book_grid";
+const tag = "fw_widget_book_grid";
 
 /// `fw_ui_rect_contains` from `libs/os/fw_ui`: the hit test the C grid used,
 /// kept so a card's tap target stays bit-identical to the C's.

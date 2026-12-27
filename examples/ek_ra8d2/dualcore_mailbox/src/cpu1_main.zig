@@ -3,7 +3,7 @@ const k_dualcore_m33_signature: u32 = 33;
 const k_dualcore_m33_mul: u32 = 3;
 const k_dualcore_m33_add: u32 = 1;
 
-const dualcore_mailbox_t = extern struct {
+const DualcoreMailbox = extern struct {
     request_seq: u32,
     reply_seq: u32,
     request: u32,
@@ -19,7 +19,7 @@ extern var g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
-fn dualcore_mailbox() *volatile dualcore_mailbox_t {
+fn dualcore_mailbox() *volatile DualcoreMailbox {
     return @ptrFromInt(k_dualcore_mailbox_addr);
 }
 

@@ -34,7 +34,7 @@ pub const geometry = struct {
     pub const no_inset: i16 = 0;
 };
 
-const tag: [*:0]const u8 = "fw_widget_pager";
+const tag = "fw_widget_pager";
 const previous_label: [*:0]const u8 = "Previous";
 const next_label: [*:0]const u8 = "Next";
 

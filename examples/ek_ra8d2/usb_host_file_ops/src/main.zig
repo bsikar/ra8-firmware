@@ -68,7 +68,7 @@ fn setupOrHalt() void {
     routeUsbOrHalt();
 }
 
-fn portName(speed: u8) [*:0]const u8 {
+fn portName(speed: u8) []const u8 {
     return if (speed == k_ra8_usb_speed_hs) "USB-HS" else "USB-FS";
 }
 

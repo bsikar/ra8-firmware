@@ -76,9 +76,9 @@ fn freshInit() !void {
     try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_set_now_hook(fakeNow));
 }
 
-fn registerOne(name: [*:0]const u8, deadline_ms: u32) !u8 {
+fn registerOne(name: [:0]const u8, deadline_ms: u32) !u8 {
     var handle: u8 = handle_invalid;
-    try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_register_thread(name, deadline_ms, &handle));
+    try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_register_thread(name.ptr, deadline_ms, &handle));
     return handle;
 }
 
@@ -451,6 +451,6 @@ test "a disarmed seam leaves every RTOS path succeeding" {
 }
 
 test "mutexWaitOptionForThread uses NO_WAIT pre-scheduler and WAIT_FOREVER inside a thread" {
-    try std.testing.expectEqual(@as(c_ulong, 0), abi.mutexWaitOptionForThread(false));
-    try std.testing.expectEqual(@as(c_ulong, 0xFFFFFFFF), abi.mutexWaitOptionForThread(true));
+    try std.testing.expectEqual(@as(u32, 0), abi.mutexWaitOptionForThread(false));
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), abi.mutexWaitOptionForThread(true));
 }

@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
 const k_ra8_board_bringup_led1: u32 = 0x1;
 const k_ra8_board_bringup_led2: u32 = 0x2;
 const k_ra8_board_led1: u8 = 0;
@@ -31,9 +31,9 @@ const k_lvd_demo_baud: u32 = 115200;
 const k_lvd_demo_period_ms: u32 = 1000;
 const k_lvd_demo_stab_ms: u32 = 1;
 
-const ra8_board_bringup_cfg_t = board.bringup.Cfg;
-const ra8_board_bringup_out_t = board.bringup.Rates;
-const ra8_lvd_cfg_t = extern struct {
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
+const Ra8LvdCfg = extern struct {
     threshold: u8,
     edge: u8,
     irq_type: u8,
@@ -45,19 +45,19 @@ const ra8_lvd_cfg_t = extern struct {
     irq_enable: bool,
     clear_status: bool,
 };
-const ra8_lvd_status_t = extern struct {
+const Ra8LvdStatus = extern struct {
     crossed: bool = false,
     above: bool = false,
 };
 
 comptime {
-    if (@sizeOf(ra8_lvd_cfg_t) != 10) @compileError("ra8_lvd_cfg_t");
-    if (@sizeOf(ra8_lvd_status_t) != 2) @compileError("ra8_lvd_status_t");
+    if (@sizeOf(Ra8LvdCfg) != 10) @compileError("ra8_lvd_cfg_t");
+    if (@sizeOf(Ra8LvdStatus) != 2) @compileError("ra8_lvd_status_t");
 }
 
-extern fn ra8_lvd_channel_init(channel: u8, cfg: *const ra8_lvd_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_lvd_get_status(channel: u8, out_status: *ra8_lvd_status_t) callconv(.c) ra8_err_t;
-extern fn ra8_lvd_clear_status(channel: u8) callconv(.c) ra8_err_t;
+extern fn ra8_lvd_channel_init(channel: u8, cfg: *const Ra8LvdCfg) callconv(.c) Ra8Err;
+extern fn ra8_lvd_get_status(channel: u8, out_status: *Ra8LvdStatus) callconv(.c) Ra8Err;
+extern fn ra8_lvd_clear_status(channel: u8) callconv(.c) Ra8Err;
 
 pub export var g_lvd_ok: u32 = 0;
 pub export var g_lvd_mon_above: u32 = 0;
@@ -83,16 +83,16 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg: ra8_board_bringup_cfg_t = .{
+    const cfg: Ra8BoardBringupCfg = .{
         .console_baud = k_lvd_demo_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
-    var out: ra8_board_bringup_out_t = .{};
+    var out: Ra8BoardBringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
-fn configure() ra8_err_t {
-    const cfg: ra8_lvd_cfg_t = .{
+fn configure() Ra8Err {
+    const cfg: Ra8LvdCfg = .{
         .threshold = k_ra8_lvd_pvdlvl_2_80v,
         .edge = k_ra8_lvd_edge_both,
         .irq_type = k_ra8_lvd_irq_maskable,
@@ -112,7 +112,7 @@ fn configure() ra8_err_t {
     return err;
 }
 
-fn clearStartupDet() ra8_err_t {
+fn clearStartupDet() Ra8Err {
     const prcr: *volatile u16 = @ptrFromInt(k_ra8_prcr_addr);
     prcr.* = k_ra8_prcr_unlock_pvd;
     const err = ra8_lvd_clear_status(k_ra8_lvd_ch1);
@@ -121,8 +121,8 @@ fn clearStartupDet() ra8_err_t {
     return err;
 }
 
-fn sample(out_ok: *u8) ra8_err_t {
-    var st: ra8_lvd_status_t = .{};
+fn sample(out_ok: *u8) Ra8Err {
+    var st: Ra8LvdStatus = .{};
     const err = ra8_lvd_get_status(k_ra8_lvd_ch1, &st);
     if (err != k_ra8_ok) return err;
     writeVol(&g_lvd_mon_above, if (st.above) 1 else 0);

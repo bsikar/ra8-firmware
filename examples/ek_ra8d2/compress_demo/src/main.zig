@@ -11,10 +11,10 @@ const io = @import("ra8_io");
 const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_invalid_size: ra8_err_t = core.err.invalid_size;
-const k_ra8_err_checksum_mismatch: ra8_err_t = 0x502;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_invalid_size: Ra8Err = core.err.invalid_size;
+const k_ra8_err_checksum_mismatch: Ra8Err = 0x502;
 const k_ra8_fs_type_fat12: u8 = fs.fs_type_fat12;
 const k_ra8_io_block_size_bytes: usize = io.block_bytes;
 const k_ra8_compress_scratch_bytes: u32 = 319296;
@@ -85,7 +85,7 @@ fn setupOrHalt() void {
     }
 }
 
-fn demoMount(bd: *io.Blockdev, be: *fs.Backend, name: [*:0]const u8) ra8_err_t {
+fn demoMount(bd: *io.Blockdev, be: *fs.Backend, name: [:0]const u8) Ra8Err {
     var err = io.blockdev.asFsBackend(bd, be);
     if (err != k_ra8_ok) return err;
     const opts: fs.FormatOpts = .{ .type = k_ra8_fs_type_fat12, .label = "RAIO" };
@@ -98,7 +98,7 @@ fn demoMount(bd: *io.Blockdev, be: *fs.Backend, name: [*:0]const u8) ra8_err_t {
     return io.vfs.mount(name, mount);
 }
 
-fn demoRoundtrip(prefix: []const u8, out_blob_len: *u32) ra8_err_t {
+fn demoRoundtrip(prefix: []const u8, out_blob_len: *u32) Ra8Err {
     var path: [32]u8 = @splat(0);
     const suffix = "STORY.RBK";
     if (prefix.len >= path.len or suffix.len >= path.len - prefix.len) return k_ra8_err_invalid_size;
@@ -119,7 +119,7 @@ fn demoRoundtrip(prefix: []const u8, out_blob_len: *u32) ra8_err_t {
     return k_ra8_ok;
 }
 
-fn demoRun(out_blob_len: *u32) ra8_err_t {
+fn demoRun(out_blob_len: *u32) Ra8Err {
     var i: u32 = 0;
     while (i < k_demo_payload) : (i += 1) {
         s_payload[i] = @intCast((i * k_demo_seed_mul) % k_demo_pattern_mod);

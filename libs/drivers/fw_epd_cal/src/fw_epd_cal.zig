@@ -91,7 +91,7 @@ pub const Result = extern struct {
 };
 
 /// Logging tag used by every error path in this library.
-const tag: [*:0]const u8 = "EPD_CAL";
+const tag = "EPD_CAL";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 const ra8_log_emit_warn = @import("fw_core").log.emitWarn;

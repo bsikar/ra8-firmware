@@ -3,7 +3,6 @@ const board = @import("ra8_board");
 
 const k_ra8_ok: u16 = core.err.ok;
 
-const k_wlun_print_cap: u32 = 160;
 const k_wlun_block_size: u32 = 512;
 const k_wlun_pat_lun_mul: u32 = 97;
 const k_wlun_pat_lba_mul: u32 = 7;
@@ -31,22 +30,12 @@ fn wlun_nibble_to_hex(nibble: u32) callconv(.c) u8 {
     return @intCast('A' + nibble - k_wlun_hex_digit_split);
 }
 
-fn wlun_str_len(text: [*:0]const u8) callconv(.c) u32 {
-    var len: u32 = 0;
-    while (len < k_wlun_print_cap) : (len += 1) {
-        if (text[len] == 0) {
-            break;
-        }
-    }
-    return len;
+fn wlun_sci_write(data: []const u8) u16 {
+    return board.console.write(data);
 }
 
-fn wlun_sci_write(data: [*]const u8, len: u32) callconv(.c) u16 {
-    return board.console.write(data[0..len]);
-}
-
-pub fn wlun_print(text: [*:0]const u8) callconv(.c) u16 {
-    return wlun_sci_write(@ptrCast(text), wlun_str_len(text));
+pub fn wlun_print(text: []const u8) u16 {
+    return wlun_sci_write(text);
 }
 
 pub fn wlun_print_dec(value: u32) callconv(.c) u16 {
@@ -56,7 +45,7 @@ pub fn wlun_print_dec(value: u32) callconv(.c) u16 {
     var v: u32 = value;
     if (v == 0) {
         out[0] = '0';
-        return wlun_sci_write(&out, 1);
+        return wlun_sci_write(out[0..1]);
     }
     while (v != 0) {
         if (count >= k_wlun_dec_chars_u32) {
@@ -70,7 +59,7 @@ pub fn wlun_print_dec(value: u32) callconv(.c) u16 {
     while (i < count) : (i += 1) {
         out[i] = scratch[count - 1 - i];
     }
-    return wlun_sci_write(&out, count);
+    return wlun_sci_write(out[0..count]);
 }
 
 pub fn wlun_print_hex(value: u32, digits: u8) callconv(.c) u16 {
@@ -81,10 +70,10 @@ pub fn wlun_print_hex(value: u32, digits: u8) callconv(.c) u16 {
         const shift: u5 = @intCast((width - 1 - i) * k_wlun_nibble_bits);
         out[i] = wlun_nibble_to_hex((value >> shift) & k_wlun_nibble_mask);
     }
-    return wlun_sci_write(&out, width);
+    return wlun_sci_write(out[0..width]);
 }
 
-pub fn wlun_print_fail(what: [*:0]const u8, err: u16) callconv(.c) u16 {
+pub fn wlun_print_fail(what: []const u8, err: u16) u16 {
     var e = wlun_print("ra8d2 wlun: FAIL ");
     if (e != k_ra8_ok) return e;
     e = wlun_print(what);

@@ -8,8 +8,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
 const k_ra8_board_bringup_led1: u32 = 0x1;
 const k_ra8_board_bringup_led2: u32 = 0x2;
 const k_ra8_board_led1: u8 = 0;
@@ -25,27 +25,27 @@ const k_mecc_period_ms: u32 = 1000;
 const k_mecc_bank: u8 = 2;
 const k_mecc_probe_offset: u32 = 0;
 
-const ra8_board_bringup_cfg_t = board.bringup.Cfg;
-const ra8_board_bringup_out_t = board.bringup.Rates;
-const ra8_sram_bank_cfg_t = extern struct {
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
+const Ra8SramBankCfg = extern struct {
     ecc_mode: u8 = 0,
     on_error: u8 = 0,
     enable_1bit_latch: bool = false,
     eccrgn: u8 = 0,
     zero_init: bool = false,
 };
-const ra8_sram_security_cfg_t = extern struct {
+const Ra8SramSecurityCfg = extern struct {
     bank_ns: [k_ra8_sram_bank_count]bool = @splat(false),
     wtsc_ns: bool = false,
     ecc_region_ns: bool = false,
     boundary_offset: [k_ra8_sram_bank_count]u32 = @splat(0),
 };
-const ra8_sram_config_t = extern struct {
-    banks: [k_ra8_sram_bank_count]ra8_sram_bank_cfg_t = @splat(.{}),
-    security: ra8_sram_security_cfg_t = .{},
+const Ra8SramConfig = extern struct {
+    banks: [k_ra8_sram_bank_count]Ra8SramBankCfg = @splat(.{}),
+    security: Ra8SramSecurityCfg = .{},
     apply_security: bool = false,
 };
-const ra8_sram_status_t = extern struct {
+const Ra8SramStatus = extern struct {
     raw_esr: u16 = 0,
     one_bit_mask: u8 = 0,
     two_bit_mask: u8 = 0,
@@ -54,14 +54,14 @@ const ra8_sram_status_t = extern struct {
 };
 
 comptime {
-    if (@sizeOf(ra8_sram_config_t) != 48) @compileError("ra8_sram_config_t");
-    if (@sizeOf(ra8_sram_status_t) != 36) @compileError("ra8_sram_status_t");
+    if (@sizeOf(Ra8SramConfig) != 48) @compileError("ra8_sram_config_t");
+    if (@sizeOf(Ra8SramStatus) != 36) @compileError("ra8_sram_status_t");
 }
 
-extern fn ra8_sram_init(cfg: *const ra8_sram_config_t) callconv(.c) ra8_err_t;
-extern fn ra8_sram_self_test(bank: u8, offset: u32, two_bit: bool, out_caught: *bool) callconv(.c) ra8_err_t;
-extern fn ra8_sram_get_status(out_st: *ra8_sram_status_t) callconv(.c) ra8_err_t;
-extern fn ra8_sram_clear_status(esr_mask: u16) callconv(.c) ra8_err_t;
+extern fn ra8_sram_init(cfg: *const Ra8SramConfig) callconv(.c) Ra8Err;
+extern fn ra8_sram_self_test(bank: u8, offset: u32, two_bit: bool, out_caught: *bool) callconv(.c) Ra8Err;
+extern fn ra8_sram_get_status(out_st: *Ra8SramStatus) callconv(.c) Ra8Err;
+extern fn ra8_sram_clear_status(esr_mask: u16) callconv(.c) Ra8Err;
 
 pub export var g_mecc_1bit_caught: u32 = 0;
 pub export var g_mecc_2bit_caught: u32 = 0;
@@ -88,16 +88,16 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg: ra8_board_bringup_cfg_t = .{
+    const cfg: Ra8BoardBringupCfg = .{
         .console_baud = k_mecc_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
-    var out: ra8_board_bringup_out_t = .{};
+    var out: Ra8BoardBringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
-fn configure() ra8_err_t {
-    var cfg: ra8_sram_config_t = .{};
+fn configure() Ra8Err {
+    var cfg: Ra8SramConfig = .{};
     cfg.banks[k_mecc_bank] = .{
         .ecc_mode = k_ra8_sram_ecc_with_chk,
         .on_error = k_ra8_sram_on_error_interrupt,
@@ -108,12 +108,12 @@ fn configure() ra8_err_t {
     return ra8_sram_init(&cfg);
 }
 
-fn inject(two_bit: bool, out_caught: *u8) ra8_err_t {
+fn inject(two_bit: bool, out_caught: *u8) Ra8Err {
     var caught: bool = false;
     const serr = ra8_sram_self_test(k_mecc_bank, k_mecc_probe_offset, two_bit, &caught);
     if (serr != k_ra8_ok) return serr;
 
-    var st: ra8_sram_status_t = .{};
+    var st: Ra8SramStatus = .{};
     const gerr = ra8_sram_get_status(&st);
     if (gerr != k_ra8_ok) return gerr;
 

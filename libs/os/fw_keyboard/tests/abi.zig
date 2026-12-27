@@ -37,7 +37,7 @@ fn laidOut() abi_core.Layout {
 }
 
 fn expectMessage(expected: []const u8) !void {
-    try std.testing.expectEqualStrings(expected, std.mem.span(fixture.last_message));
+    try std.testing.expectEqualStrings(expected, fixture.last_message);
 }
 
 fn indexOfChar(kb: *const abi_core.Layout, ch: u8) u8 {

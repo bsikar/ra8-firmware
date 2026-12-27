@@ -34,7 +34,7 @@ const k_ra8_ipc_irq_event_0: u8 = 0;
 const k_ra8_ipc_elc_event_irq0: u16 = 91;
 const k_ra8_isr_prio_default: u8 = 8;
 const k_ra8_lpm_clock_hoco: u8 = 1;
-const k_ra8_ok: c_int = 0;
+const k_ra8_ok: i32 = 0;
 
 const Erm33Mailbox = extern struct {
     magic: u32,
@@ -80,38 +80,38 @@ inline fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void {
 inline fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
     core.log.emitInfoVal(tag, message, value);
 }
-inline fn ra8_sdramc_init() c_int {
+inline fn ra8_sdramc_init() i32 {
     return @intCast(hal.abi.ra8_sdramc_init());
 }
-inline fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) c_int {
+inline fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) i32 {
     return @intCast(hal.abi.ra8_cpu1_release(@constCast(entry), @constCast(sp)));
 }
-inline fn ra8_isr_init() c_int {
+inline fn ra8_isr_init() i32 {
     return @intCast(hal.isr.init());
 }
-inline fn ra8_ipc_init(cfg: *const Ra8IpcConfig) c_int {
+inline fn ra8_ipc_init(cfg: *const Ra8IpcConfig) i32 {
     return @intCast(hal.abi.ra8_ipc_init(cfg));
 }
-inline fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) callconv(.c) void, ctx: ?*anyopaque) c_int {
+inline fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) callconv(.c) void, ctx: ?*anyopaque) i32 {
     return @intCast(hal.abi.ra8_ipc_attach_event_handler(channel, event_id, cb, ctx));
 }
-inline fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) c_int {
+inline fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) i32 {
     return @intCast(hal.isr.register(event, handler, ctx, prio, out_slot));
 }
 inline fn ra8_isr_globals_enable() void {
     hal.isr.enableGlobals();
 }
 extern fn ra8_ipc_dispatch(channel: u8) void;
-inline fn ra8_lpm_prcr_unlock() c_int {
+inline fn ra8_lpm_prcr_unlock() i32 {
     return @intCast(hal.abi.ra8_lpm_prcr_unlock());
 }
-inline fn ra8_lpm_init(cfg: *const Ra8LpmConfig) c_int {
+inline fn ra8_lpm_init(cfg: *const Ra8LpmConfig) i32 {
     return @intCast(hal.abi.ra8_lpm_init(cfg));
 }
-inline fn ra8_lpm_prcr_relock() c_int {
+inline fn ra8_lpm_prcr_relock() i32 {
     return @intCast(hal.abi.ra8_lpm_prcr_relock());
 }
-inline fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) c_int {
+inline fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) i32 {
     return @intCast(hal.abi.ra8_lpm_set_clock_stop(clock, stop));
 }
 const Ra8BoardBringupCfg = board.bringup.Cfg;

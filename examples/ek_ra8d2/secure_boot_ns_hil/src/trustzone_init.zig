@@ -21,22 +21,22 @@ const k_tz_sramsabar1_val: u32 = 0x00100000;
 const k_tz_sramsabar2_val: u32 = 0x00100000;
 const k_tz_sramsabar3_val: u32 = 0x001A0000;
 
-const ra8_sau_region_t = extern struct {
+const Ra8SauRegion = extern struct {
     base: usize = 0,
     size: u32 = 0,
     attr: u8 = 0,
 };
 
-const ra8_tz_partition_t = extern struct {
-    sau_regions: [*]const ra8_sau_region_t,
+const Ra8TzPartition = extern struct {
+    sau_regions: [*]const Ra8SauRegion,
     sram_boundary: *const [4]u32,
     sau_region_count: u8,
     sau_all_ns: bool,
 };
 
-extern fn ra8_tz_partition_apply(partition: *const ra8_tz_partition_t) callconv(.c) u16;
+extern fn ra8_tz_partition_apply(partition: *const Ra8TzPartition) callconv(.c) u16;
 
-const k_regions = [3]ra8_sau_region_t{
+const k_regions = [3]Ra8SauRegion{
     .{ .base = k_tz_ns_code_base, .size = k_tz_ns_code_size, .attr = k_ra8_sau_attr_ns },
     .{ .base = k_tz_ns_sram_base, .size = k_tz_ns_sram_size, .attr = k_ra8_sau_attr_ns },
     .{ .base = k_tz_ns_per_base, .size = k_tz_ns_per_size, .attr = k_ra8_sau_attr_ns },
@@ -50,7 +50,7 @@ const k_sram_boundary = [4]u32{
 };
 
 fn tzPartitionApply() u16 {
-    const partition = ra8_tz_partition_t{
+    const partition = Ra8TzPartition{
         .sau_regions = &k_regions,
         .sram_boundary = &k_sram_boundary,
         .sau_region_count = k_regions.len,

@@ -9,8 +9,8 @@
 //! status numbers match the `_tx_queue_*` ABI values.
 
 /// `_tx_*` `UINT` and `ULONG`, as the C ABI of the target spells them.
-pub const Uint = c_uint;
-pub const Ulong = c_ulong;
+pub const Uint = u32;
+pub const Ulong = usize;
 
 /// An opaque `TX_QUEUE *` handle; control-block layout belongs to `fw_rtos`.
 pub const Handle = *anyopaque;

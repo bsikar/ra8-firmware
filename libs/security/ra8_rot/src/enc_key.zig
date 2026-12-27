@@ -22,7 +22,7 @@ const enc = @import("enc_key");
 /// and program via `ra8_flash_extra_mram_write`.
 const off_target = builtin.target.os.tag != .freestanding;
 
-const tag: [*:0]const u8 = "DFU_KEY";
+const tag = "DFU_KEY";
 
 /// `ra8_err_t` codes (``ra8_rot``).
 const Err = struct {

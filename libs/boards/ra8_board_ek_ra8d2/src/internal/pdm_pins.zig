@@ -13,7 +13,7 @@ const Pin = vocab.Pin;
 /// double-claim names the board function rather than a bare pin number.
 pub const Route = struct {
     pin: u16,
-    owner: [*:0]const u8,
+    owner: [:0]const u8,
 };
 
 pub const clk: u16 = Pin.pack(8, 12);

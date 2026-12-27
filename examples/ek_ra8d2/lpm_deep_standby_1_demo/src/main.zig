@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
 const k_ra8_lpm_dpsier_idx_2: u8 = 2;
@@ -26,7 +26,7 @@ const k_secs_per_min: u16 = 60;
 const k_mins_per_hour: u16 = 60;
 const k_hours_per_day: u16 = 24;
 
-const ra8_rtc_datetime_t = extern struct {
+const Ra8RtcDatetime = extern struct {
     year: u16 = 0,
     month: u8 = 0,
     day: u8 = 0,
@@ -49,7 +49,7 @@ fn setupOrHalt() void {
     var bout: board.bringup.Rates = .{};
     if (board.bringup.run(&bcfg, &bout) != k_ra8_ok) panicHalt();
     if (hal.abi.ra8_rtc_init() != k_ra8_ok) panicHalt();
-    const seed: ra8_rtc_datetime_t = .{
+    const seed: Ra8RtcDatetime = .{
         .year = k_seed_year,
         .month = k_seed_month,
         .day = k_seed_day,
@@ -68,7 +68,7 @@ fn setupOrHalt() void {
     if (lpm_err != k_ra8_ok) panicHalt();
 }
 
-fn addOffset(now: *const ra8_rtc_datetime_t) ra8_rtc_datetime_t {
+fn addOffset(now: *const Ra8RtcDatetime) Ra8RtcDatetime {
     var out = now.*;
     const s: u16 = @as(u16, now.second) + k_alarm_offset_s;
     out.second = @intCast(s % k_secs_per_min);
@@ -81,7 +81,7 @@ fn addOffset(now: *const ra8_rtc_datetime_t) ra8_rtc_datetime_t {
     return out;
 }
 
-fn armWake(now: *const ra8_rtc_datetime_t) ra8_err_t {
+fn armWake(now: *const Ra8RtcDatetime) Ra8Err {
     const a = addOffset(now);
     var err = hal.abi.ra8_rtc_set_alarm(&a);
     if (err != k_ra8_ok) return err;
@@ -98,7 +98,7 @@ pub fn main() void {
     _ = board.console.write(s_boot_msg);
 
     while (true) {
-        var now: ra8_rtc_datetime_t = .{};
+        var now: Ra8RtcDatetime = .{};
         if (hal.abi.ra8_rtc_get(&now) != k_ra8_ok) break;
         if (armWake(&now) != k_ra8_ok) break;
         if (hal.lpm.prcrUnlock() != k_ra8_ok) break;

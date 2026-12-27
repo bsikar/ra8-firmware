@@ -7,7 +7,7 @@ const nsc_options = @import("nsc_options");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "NSCPRH";
+const s_tag = "NSCPRH";
 const k_ra8_clock_id_cpuclk0: u8 = 0;
 const k_ra8_nsc_uart_log_baud: u32 = 115200;
 

@@ -27,7 +27,7 @@ const ok: u16 = @backingInt(BindError.ok);
 const null_ptr: u16 = @backingInt(BindError.null_ptr);
 
 /// Component tag on this file's log lines, matching the C's call sites.
-const tag: [*:0]const u8 = "ov5640_bind";
+const tag = "ov5640_bind";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
@@ -57,8 +57,8 @@ comptime {
 }
 
 /// Log a rejected `nullptr` argument with the tag and message the C emitted.
-fn logNull(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn logNull(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return null_ptr;
 }
 

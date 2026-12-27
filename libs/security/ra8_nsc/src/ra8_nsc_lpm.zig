@@ -7,7 +7,7 @@ const nsc_options = @import("nsc_options");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "NSCLPM";
+const s_tag = "NSCLPM";
 
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;

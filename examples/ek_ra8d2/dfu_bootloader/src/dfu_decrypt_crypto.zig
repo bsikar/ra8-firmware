@@ -2,11 +2,11 @@ const core = @import("fw_core");
 const hal = @import("ra8_hal");
 const rot = @import("ra8_rot");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_hw_error: ra8_err_t = 0x0204;
-const k_ra8_err_null_ptr: ra8_err_t = core.err.null_ptr;
-const k_ra8_err_validation_failed: ra8_err_t = 0x0501;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_hw_error: Ra8Err = 0x0204;
+const k_ra8_err_null_ptr: Ra8Err = core.err.null_ptr;
+const k_ra8_err_validation_failed: Ra8Err = 0x0501;
 
 const P256_SUCCESS: i32 = 0;
 const P256_INVALID_PUBKEY: i32 = -2;
@@ -18,7 +18,7 @@ const k_blc_sec1_xy_offset: usize = 1;
 const k_blc_sec1_uncompressed_tag: u8 = 0x04;
 const k_ra8_dfu_enc_nonce_iv_bytes: usize = 16;
 
-pub const ra8_dfu_enc_key_record_t = extern struct {
+pub const Ra8DfuEncKeyRecord = extern struct {
     magic: u32 = 0,
     version: u32 = 0,
     flags: u32 = 0,
@@ -28,7 +28,7 @@ pub const ra8_dfu_enc_key_record_t = extern struct {
     crc32: u32 = 0,
 };
 
-pub const ra8_dfu_enc_key_slot_t = extern struct {
+pub const Ra8DfuEncKeySlot = extern struct {
     backend: u8 = 0,
     reserved0: u8 = 0,
     reserved1: u8 = 0,
@@ -39,28 +39,28 @@ pub const ra8_dfu_enc_key_slot_t = extern struct {
     pub_fingerprint: [12]u8 = @splat(0),
 };
 
-const ra8_dfu_enc_key_read_rsip_fn_t = *const fn (u32, *ra8_dfu_enc_key_slot_t) callconv(.c) ra8_err_t;
-const ra8_dfu_enc_key_read_otp_fn_t = *const fn (*ra8_dfu_enc_key_record_t) callconv(.c) ra8_err_t;
-const ra8_dfu_enc_key_read_dev_fn_t = *const fn (*ra8_dfu_enc_key_record_t) callconv(.c) ra8_err_t;
+const Ra8DfuEncKeyReadRsipFn = *const fn (u32, *Ra8DfuEncKeySlot) callconv(.c) Ra8Err;
+const Ra8DfuEncKeyReadOtpFn = *const fn (*Ra8DfuEncKeyRecord) callconv(.c) Ra8Err;
+const Ra8DfuEncKeyReadDevFn = *const fn (*Ra8DfuEncKeyRecord) callconv(.c) Ra8Err;
 
-pub const ra8_dfu_enc_key_provider_t = extern struct {
-    read_rsip: ?ra8_dfu_enc_key_read_rsip_fn_t = null,
-    read_otp: ?ra8_dfu_enc_key_read_otp_fn_t = null,
-    read_dev: ?ra8_dfu_enc_key_read_dev_fn_t = null,
+pub const Ra8DfuEncKeyProvider = extern struct {
+    read_rsip: ?Ra8DfuEncKeyReadRsipFn = null,
+    read_otp: ?Ra8DfuEncKeyReadOtpFn = null,
+    read_dev: ?Ra8DfuEncKeyReadDevFn = null,
     allow_dev: u8 = 0,
     reserved0: u8 = 0,
     reserved1: u8 = 0,
     reserved2: u8 = 0,
 };
 
-const ra8_dfu_decrypt_ecdh_fn_t = *const fn (?[*]const u8, ?[*]const u8, ?[*]u8) callconv(.c) ra8_err_t;
-const ra8_dfu_decrypt_aes_ctr_fn_t = *const fn (?[*]const u8, ?[*]const u8, ?[*]const u8, ?[*]u8, u32) callconv(.c) ra8_err_t;
-const ra8_dfu_decrypt_sha256_fn_t = *const fn (?[*]const u8, u32, ?[*]u8) callconv(.c) ra8_err_t;
+const Ra8DfuDecryptEcdhFn = *const fn (?[*]const u8, ?[*]const u8, ?[*]u8) callconv(.c) Ra8Err;
+const Ra8DfuDecryptAesCtrFn = *const fn (?[*]const u8, ?[*]const u8, ?[*]const u8, ?[*]u8, u32) callconv(.c) Ra8Err;
+const Ra8DfuDecryptSha256Fn = *const fn (?[*]const u8, u32, ?[*]u8) callconv(.c) Ra8Err;
 
-const ra8_dfu_decrypt_crypto_t = extern struct {
-    ecdh_p256: ra8_dfu_decrypt_ecdh_fn_t,
-    aes128_ctr: ra8_dfu_decrypt_aes_ctr_fn_t,
-    sha256: ra8_dfu_decrypt_sha256_fn_t,
+const Ra8DfuDecryptCrypto = extern struct {
+    ecdh_p256: Ra8DfuDecryptEcdhFn,
+    aes128_ctr: Ra8DfuDecryptAesCtrFn,
+    sha256: Ra8DfuDecryptSha256Fn,
 };
 
 const mbedtls_aes_context = extern struct {
@@ -81,11 +81,11 @@ extern fn fw_tls_aes_crypt_ctr(
     output: [*]u8,
 ) callconv(.c) i32;
 extern fn fw_tls_zeroize(buf: *anyopaque, len: usize) callconv(.c) void;
-extern fn ra8_dfu_decrypt_set_crypto(crypto: *const ra8_dfu_decrypt_crypto_t) callconv(.c) ra8_err_t;
-extern fn ra8_dfu_decrypt_set_key_provider(provider: *const ra8_dfu_enc_key_provider_t) callconv(.c) ra8_err_t;
-const OptInDevKeyFn = *const fn (*ra8_dfu_enc_key_record_t) callconv(.c) bool;
+extern fn ra8_dfu_decrypt_set_crypto(crypto: *const Ra8DfuDecryptCrypto) callconv(.c) Ra8Err;
+extern fn ra8_dfu_decrypt_set_key_provider(provider: *const Ra8DfuEncKeyProvider) callconv(.c) Ra8Err;
+const OptInDevKeyFn = *const fn (*Ra8DfuEncKeyRecord) callconv(.c) bool;
 
-fn blc_opt_in_dev_key_get(out_record: *ra8_dfu_enc_key_record_t) bool {
+fn blc_opt_in_dev_key_get(out_record: *Ra8DfuEncKeyRecord) bool {
     const getter = @extern(?OptInDevKeyFn, .{
         .name = "blc_opt_in_dev_key_get",
         .linkage = .weak,
@@ -97,7 +97,7 @@ fn blc_p256m_ecdh(
     priv_scalar32: ?[*]const u8,
     peer_pubkey65: ?[*]const u8,
     out_shared32: ?[*]u8,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const priv = priv_scalar32 orelse return k_ra8_err_null_ptr;
     const peer = peer_pubkey65 orelse return k_ra8_err_null_ptr;
     const out = out_shared32 orelse return k_ra8_err_null_ptr;
@@ -116,7 +116,7 @@ fn blc_tfpsa_aes128_ctr(
     in: ?[*]const u8,
     out: ?[*]u8,
     len: u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const k = key16 orelse return k_ra8_err_null_ptr;
     const iv = iv16 orelse return k_ra8_err_null_ptr;
     const src = in orelse return k_ra8_err_null_ptr;
@@ -143,29 +143,29 @@ fn blc_tfpsa_aes128_ctr(
     return if (rc == 0) k_ra8_ok else k_ra8_err_hw_error;
 }
 
-fn blc_rsip_sha256_oneshot(data: ?[*]const u8, len: u32, out32: ?[*]u8) callconv(.c) ra8_err_t {
+fn blc_rsip_sha256_oneshot(data: ?[*]const u8, len: u32, out32: ?[*]u8) callconv(.c) Ra8Err {
     const out = out32 orelse return k_ra8_err_null_ptr;
     const s_empty_byte = [1]u8{0};
     return hal.abi.ra8_rsip_sha256(data orelse &s_empty_byte, len, out);
 }
 
-fn blc_read_dev_enc_key(out_record: *ra8_dfu_enc_key_record_t) callconv(.c) ra8_err_t {
+fn blc_read_dev_enc_key(out_record: *Ra8DfuEncKeyRecord) callconv(.c) Ra8Err {
     if (!blc_opt_in_dev_key_get(out_record)) {
         return k_ra8_err_null_ptr;
     }
     return k_ra8_ok;
 }
 
-var s_blc_dev_provider: ra8_dfu_enc_key_provider_t = .{};
+var s_blc_dev_provider: Ra8DfuEncKeyProvider = .{};
 
-fn defaultKeyProvider() *const ra8_dfu_enc_key_provider_t {
+fn defaultKeyProvider() *const Ra8DfuEncKeyProvider {
     return @ptrCast(@alignCast(rot.abi.ra8_dfu_enc_key_default_provider()));
 }
 
-pub fn blc_decrypt_key_provider() callconv(.c) *const ra8_dfu_enc_key_provider_t {
-    var probe = ra8_dfu_enc_key_record_t{};
+pub fn blc_decrypt_key_provider() callconv(.c) *const Ra8DfuEncKeyProvider {
+    var probe = Ra8DfuEncKeyRecord{};
     if (blc_opt_in_dev_key_get(&probe)) {
-        fw_tls_zeroize(&probe, @sizeOf(ra8_dfu_enc_key_record_t));
+        fw_tls_zeroize(&probe, @sizeOf(Ra8DfuEncKeyRecord));
         if (s_blc_dev_provider.read_dev == null) {
             s_blc_dev_provider = defaultKeyProvider().*;
             s_blc_dev_provider.read_otp = null;
@@ -177,18 +177,18 @@ pub fn blc_decrypt_key_provider() callconv(.c) *const ra8_dfu_enc_key_provider_t
     return defaultKeyProvider();
 }
 
-const k_blc_decrypt_crypto = ra8_dfu_decrypt_crypto_t{
+const k_blc_decrypt_crypto = Ra8DfuDecryptCrypto{
     .ecdh_p256 = &blc_p256m_ecdh,
     .aes128_ctr = &blc_tfpsa_aes128_ctr,
     .sha256 = &blc_rsip_sha256_oneshot,
 };
 
-pub fn blc_decrypt_crypto_attach() callconv(.c) ra8_err_t {
+pub fn blc_decrypt_crypto_attach() callconv(.c) Ra8Err {
     const crypto_err = ra8_dfu_decrypt_set_crypto(&k_blc_decrypt_crypto);
     if (crypto_err != k_ra8_ok) return crypto_err;
-    var probe = ra8_dfu_enc_key_record_t{};
+    var probe = Ra8DfuEncKeyRecord{};
     if (blc_opt_in_dev_key_get(&probe)) {
-        fw_tls_zeroize(&probe, @sizeOf(ra8_dfu_enc_key_record_t));
+        fw_tls_zeroize(&probe, @sizeOf(Ra8DfuEncKeyRecord));
         return ra8_dfu_decrypt_set_key_provider(blc_decrypt_key_provider());
     }
     return k_ra8_ok;

@@ -47,7 +47,7 @@ pub fn poolFree() Fail!u32 {
     return @as(u32, module_ram_bytes) - used;
 }
 
-pub fn runTouchLed(_: [*:0]const u8, payload: []const u8) Fail!u32 {
+pub fn runTouchLed(_: []const u8, payload: []const u8) Fail!u32 {
     const before = try poolFree();
     const mid = mgr.loadModuleInPlace(
         payload,

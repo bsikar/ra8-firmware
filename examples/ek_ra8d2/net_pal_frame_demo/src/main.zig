@@ -55,8 +55,8 @@ var s_event_mask: u32 = 0;
 var s_event_count: u32 = 0;
 var s_event_ctx: ?*anyopaque = null;
 
-fn internalPrint(text: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
+fn internalPrint(text: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text.ptr);
 }
 
 fn internalPattern(dst: [*]u8, len: u16, seed: u8) void {
@@ -254,7 +254,7 @@ fn internalCheckUnwind() u16 {
     return if (net_pal.abi.ra8_net_pal_deinit() == k_ra8_err_invalid_state) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-fn internalVerdict(label: [*:0]const u8, err: u16, pass: *bool) void {
+fn internalVerdict(label: [:0]const u8, err: u16, pass: *bool) void {
     internalPrint("net_pal_frame_demo: ");
     internalPrint(label);
     if (err == k_ra8_ok) {

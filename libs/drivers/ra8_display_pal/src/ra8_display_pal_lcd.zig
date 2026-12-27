@@ -23,7 +23,7 @@ const core = impl.core;
 pub const pal = @import("ra8_display_pal.zig");
 
 /// Log tag on this backend's lines, matching the C's `s_tag`.
-const tag: [*:0]const u8 = "ra8_display_pal_lcd";
+const tag = "ra8_display_pal_lcd";
 
 const fw_core = @import("fw_core");
 const hal_abi = @import("ra8_hal").abi;
@@ -93,8 +93,8 @@ var s_lcd_ctx: impl.Ctx = .{};
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
 /// `k_ra8_err_null_ptr`.
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn nullPtr(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return core.err_null_ptr;
 }
 

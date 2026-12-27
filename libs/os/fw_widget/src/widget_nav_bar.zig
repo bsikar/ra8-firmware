@@ -44,7 +44,7 @@ pub const geometry = struct {
     pub const degenerate_width: i32 = 0;
 };
 
-const tag: [*:0]const u8 = "fw_widget_nav_bar";
+const tag = "fw_widget_nav_bar";
 
 /// Caller-owned navigation-strip descriptor (`fw_widget_nav_bar_t`).
 ///

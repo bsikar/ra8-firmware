@@ -31,10 +31,10 @@ pub const Policy = implementation.Policy;
 pub const Decision = implementation.Decision;
 
 /// Log tag on the dispatcher's lines, matching the C's `s_tag`.
-const tag: [*:0]const u8 = "ra8_display_pal";
+const tag = "ra8_display_pal";
 /// Log tag on the policy's lines. It is deliberately a DIFFERENT tag from the
 /// dispatcher's, exactly as the two C translation units had.
-const tag_policy: [*:0]const u8 = "disp_policy";
+const tag_policy = "disp_policy";
 
 const log = @import("fw_core").log;
 const ra8_log_emit_error = log.emitError;
@@ -42,8 +42,8 @@ const ra8_log_emit_info = log.emitInfo;
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
 /// `k_ra8_err_null_ptr`.
-fn nullPtr(which_tag: [*:0]const u8, message: [*:0]const u8) u16 {
-    ra8_log_emit_error(which_tag, message);
+fn nullPtr(which_tag: [:0]const u8, message: [:0]const u8) u16 {
+    ra8_log_emit_error(which_tag.ptr, message.ptr);
     return implementation.err_null_ptr;
 }
 

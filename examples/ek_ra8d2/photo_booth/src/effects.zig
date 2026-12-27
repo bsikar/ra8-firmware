@@ -28,7 +28,7 @@ pub const Effect = enum(u8) {
         return @fromBackingInt(@intCast((raw + 1) % count));
     }
 
-    pub fn label(self: Effect) [*:0]const u8 {
+    pub fn label(self: Effect) [:0]const u8 {
         return switch (self) {
             .normal => "NORMAL",
             .grayscale => "GRAYSCALE",

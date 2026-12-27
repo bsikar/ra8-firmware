@@ -35,7 +35,7 @@ var s_c6_hosted_tx: [k_c6_hosted_frame_bytes]u8 align(k_c6_hosted_dma_align) = @
 var s_c6_hosted_rx: [k_c6_hosted_frame_bytes]u8 align(k_c6_hosted_dma_align) = @splat(0);
 
 fn doBusTransferVtable(ctx: *HostedTransportCtx) i32 {
-    const TransferFn = *const fn (*HostedTransportCtx) callconv(.c) c_int;
+    const TransferFn = *const fn (*HostedTransportCtx) callconv(.c) i32;
     const f: TransferFn = @as(*const TransferFn, @ptrCast(@alignCast(&g_h.funcs[172]))).*;
     return @intCast(f(ctx));
 }

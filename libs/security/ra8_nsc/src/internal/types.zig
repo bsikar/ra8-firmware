@@ -21,9 +21,9 @@ pub const ra8_log_emit_info = core_log.emitInfo;
 pub const ra8_log_emit_error = core_log.emitError;
 pub const ra8_log_emit_error_val = core_log.emitErrorVal;
 
-pub inline fn checkNullPtr(ptr: anytype, tag: [*:0]const u8, msg: [*:0]const u8) ?Err {
+pub inline fn checkNullPtr(ptr: anytype, tag: [:0]const u8, msg: [:0]const u8) ?Err {
     if (ptr == null) {
-        ra8_log_emit_error(tag, msg);
+        ra8_log_emit_error(tag.ptr, msg.ptr);
         return k_ra8_err_null_ptr;
     }
     return null;

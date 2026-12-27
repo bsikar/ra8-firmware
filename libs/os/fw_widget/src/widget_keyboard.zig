@@ -49,7 +49,7 @@ pub const geometry = struct {
     pub const no_pad: i16 = 0;
 };
 
-const tag: [*:0]const u8 = "fw_widget_keyboard";
+const tag = "fw_widget_keyboard";
 
 /// One key's drawable geometry plus glyph, filled by the seam
 /// (`fw_widget_key_info_t`). `glyph` is mirrored as a byte rather than

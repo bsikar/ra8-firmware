@@ -18,7 +18,7 @@ comptime {
     _ = @import("usb_device_open.zig");
 }
 
-const tag: [*:0]const u8 = "USBPAL";
+const tag = "USBPAL";
 
 // ra8_err_t values used on this surface
 
@@ -80,9 +80,9 @@ fn irqRestore(primask: u32) void {
     }
 }
 
-fn rejectNull(ptr: ?*const anyopaque, message: [*:0]const u8) bool {
+fn rejectNull(ptr: ?*const anyopaque, message: [:0]const u8) bool {
     if (ptr == null) {
-        ra8_log_emit_error(tag, message);
+        ra8_log_emit_error(tag, message.ptr);
         return true;
     }
     return false;
@@ -293,18 +293,16 @@ pub fn testUsbEventHandler() UsbEventFn {
 }
 
 test "priv_usb_pal_should_dispatch_event covers all three MC/DC vectors" {
-    const std_t = @import("std");
     var sink: u8 = 0;
-    try std_t.testing.expect(priv_usb_pal_should_dispatch_event(null, 0x0001, 0x0000) == 0);
-    try std_t.testing.expect(priv_usb_pal_should_dispatch_event(&sink, 0x0001, 0x0000) != 0);
-    try std_t.testing.expect(priv_usb_pal_should_dispatch_event(&sink, 0x0000, 0x0000) == 0);
+    try std.testing.expect(priv_usb_pal_should_dispatch_event(null, 0x0001, 0x0000) == 0);
+    try std.testing.expect(priv_usb_pal_should_dispatch_event(&sink, 0x0001, 0x0000) != 0);
+    try std.testing.expect(priv_usb_pal_should_dispatch_event(&sink, 0x0000, 0x0000) == 0);
 }
 
 test "priv_usb_pal_ep_out_of_range and priv_usb_pal_translate_event match core" {
-    const std_t = @import("std");
-    try std_t.testing.expect(priv_usb_pal_ep_out_of_range(1, 10) == 0);
-    try std_t.testing.expect(priv_usb_pal_ep_out_of_range(0, 10) != 0);
-    try std_t.testing.expect(priv_usb_pal_ep_out_of_range(11, 10) != 0);
-    try std_t.testing.expectEqual(core.translateEvent(0), priv_usb_pal_translate_event(0));
-    try std_t.testing.expectEqual(core.translateEvent(0xFFFF), priv_usb_pal_translate_event(0xFFFF));
+    try std.testing.expect(priv_usb_pal_ep_out_of_range(1, 10) == 0);
+    try std.testing.expect(priv_usb_pal_ep_out_of_range(0, 10) != 0);
+    try std.testing.expect(priv_usb_pal_ep_out_of_range(11, 10) != 0);
+    try std.testing.expectEqual(core.translateEvent(0), priv_usb_pal_translate_event(0));
+    try std.testing.expectEqual(core.translateEvent(0xFFFF), priv_usb_pal_translate_event(0xFFFF));
 }

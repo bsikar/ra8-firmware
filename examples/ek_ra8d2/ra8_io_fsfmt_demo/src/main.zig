@@ -129,8 +129,8 @@ inline fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, ch
 inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
     return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg);
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [:0]const u8) u32 {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg.ptr);
 }
 inline fn ra8_io_stream_put_u32(s: *Ra8IoStream, v: u32) u32 {
     return io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(s)), v);
@@ -153,7 +153,7 @@ inline fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: *?*const Ra8IoFsfm
     return io.abi.ra8_io_fsfmt_probe(backend, @ptrCast(out));
 }
 
-const s_tag: [*:0]const u8 = "ra8_io_fsfmt_demo";
+const s_tag = "ra8_io_fsfmt_demo";
 const s_demo_stub_payload = "registered-format-data";
 
 const DemoStubMount = struct { mounted: bool = false };
@@ -169,12 +169,12 @@ var s_ust = Ra8IoStreamUartState{};
 var s_demo_stub_mount = DemoStubMount{};
 var s_demo_stub_file = DemoStubFile{};
 
-fn checkErr(e: u32, msg: [*:0]const u8) u32 {
-    if (e != k_ra8_ok) ra8_log_emit_error_val(s_tag, msg, e);
+fn checkErr(e: u32, msg: [:0]const u8) u32 {
+    if (e != k_ra8_ok) ra8_log_emit_error_val(s_tag, msg.ptr, e);
     return e;
 }
 
-fn demoPrint(msg: [*:0]const u8) void {
+fn demoPrint(msg: [:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, msg);
 }
 
@@ -389,7 +389,7 @@ pub fn main() void {
             while (true) {}
         };
         demoPrint("ra8_io_fsfmt_demo: probed ");
-        demoPrint(fat.name);
+        demoPrint(std.mem.span(fat.name));
         demoPrint(" maxname=");
         _ = ra8_io_stream_put_u32(&s_uart, fat.caps.max_name_len);
         demoPrint(" + foreign stub seam PASS\r\n");

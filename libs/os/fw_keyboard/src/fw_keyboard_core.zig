@@ -50,11 +50,11 @@ pub const KeyboardError = enum(u16) {
 };
 
 /// Component tag on the library's log lines, matching the C's `s_tag`.
-const tag: [*:0]const u8 = "KBD";
+const tag = "KBD";
 
 pub const RealSeams = struct {
-    pub fn emitError(tag_text: [*:0]const u8, message: [*:0]const u8) void {
-        fw_core.log.emitError(tag_text, message);
+    pub fn emitError(tag_text: [:0]const u8, message: [:0]const u8) void {
+        fw_core.log.emitError(tag_text.ptr, message.ptr);
     }
     pub fn rectContains(r: ?*const Rect, px: i32, py: i32) bool {
         const rect = r orelse return false;
@@ -68,7 +68,7 @@ pub fn For(comptime Seams: type) type {
             return Seams.rectContains(r, px, py);
         }
 
-        fn rejectNull(message: [*:0]const u8) u16 {
+        fn rejectNull(message: [:0]const u8) u16 {
             Seams.emitError(tag, message);
             return @backingInt(KeyboardError.null_ptr);
         }

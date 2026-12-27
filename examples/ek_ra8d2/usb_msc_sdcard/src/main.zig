@@ -22,7 +22,7 @@ const k_sdmsc_blocks_per_mib: u32 = 2048;
 
 const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_board_bringup_led2: u32 = 2;
-const k_ra8_board_clock_uart_pmod2: c_int = 0;
+const k_ra8_board_clock_uart_pmod2: i32 = 0;
 const k_fw_clock_module_uart: u8 = 2;
 const k_ra8_board_usb_port_fs: u8 = 0;
 const k_ra8_board_usb_role_device: u8 = 0;

@@ -16,7 +16,7 @@ const enc_key = @import("enc_key");
 
 const off_target = builtin.target.os.tag != .freestanding;
 
-const tag: [*:0]const u8 = "DFU_DEC";
+const tag = "DFU_DEC";
 
 /// `ra8_err_t` codes from `fw_core`.
 const Err = struct {

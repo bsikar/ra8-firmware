@@ -27,7 +27,7 @@ pub const Lsm6dsoError = enum(u16) {
 };
 
 /// Component tag on this library log lines, matching the C `s_lsm6dso_tag`.
-const tag: [*:0]const u8 = "lsm6dso";
+const tag = "lsm6dso";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
@@ -76,14 +76,14 @@ comptime {
 const ok = @backingInt(Lsm6dsoError.ok);
 
 /// Reject a NULL argument with the C log line and `ra8_err_t` code.
-fn rejectNull(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn rejectNull(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return @backingInt(Lsm6dsoError.null_ptr);
 }
 
 /// Reject a call made before `fw_lsm6dso_init`.
-fn rejectUninitialized(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn rejectUninitialized(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return @backingInt(Lsm6dsoError.not_initialized);
 }
 

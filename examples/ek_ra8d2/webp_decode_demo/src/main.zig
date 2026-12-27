@@ -12,18 +12,18 @@ const k_probe_r: u8 = 32;
 const k_probe_a: u8 = 255;
 const k_ra8_ok: u16 = 0;
 
-const ra8_err_t = u16;
-const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const ra8_webp_arena_t = extern struct { base: [*]u8, cap: usize, offset: usize = 0, live: usize = 0, high_water: usize = 0 };
+const Ra8Err = u16;
+const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
+const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const Ra8WebpArena = extern struct { base: [*]u8, cap: usize, offset: usize = 0, live: usize = 0, high_water: usize = 0 };
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-extern fn fw_webp_decode_rgba(data: [*]const u8, size: usize, arena: *ra8_webp_arena_t, out_rgba: [*]u8, out_stride: usize, out_capacity: usize, out_w: *u32, out_h: *u32) callconv(.c) ra8_err_t;
+extern fn fw_webp_decode_rgba(data: [*]const u8, size: usize, arena: *Ra8WebpArena, out_rgba: [*]u8, out_stride: usize, out_capacity: usize, out_w: *u32, out_h: *u32) callconv(.c) Ra8Err;
 
 const k_webp_lossless = [_]u8{
     0x52, 0x49, 0x46, 0x46, 0x2C, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56,
@@ -40,7 +40,7 @@ fn panicHalt() noreturn {
 }
 
 fn decodeOk() bool {
-    var arena = ra8_webp_arena_t{ .base = &s_scratch, .cap = s_scratch.len };
+    var arena = Ra8WebpArena{ .base = &s_scratch, .cap = s_scratch.len };
     var w: u32 = 0;
     var h: u32 = 0;
     const e = fw_webp_decode_rgba(&k_webp_lossless, k_webp_lossless.len, &arena, &s_fb, k_stride, s_fb.len, &w, &h);
@@ -50,8 +50,8 @@ fn decodeOk() bool {
 }
 
 pub fn main() void {
-    const cfg = ra8_board_bringup_cfg_t{ .console_baud = k_baud };
-    var out = ra8_board_bringup_out_t{};
+    const cfg = Ra8BoardBringupCfg{ .console_baud = k_baud };
+    var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     const banner = if (decodeOk()) "webp: PASS 8x8\r\n" else "webp: FAIL\r\n";
     _ = ra8_board_uart_console_write(banner.ptr, banner.len);

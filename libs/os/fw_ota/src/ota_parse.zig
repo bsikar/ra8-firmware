@@ -19,17 +19,17 @@ pub const internal = impl;
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 /// The C duplicates this immutable literal in every fw_ota TU.
-const tag: [*:0]const u8 = "fw_ota";
+const tag = "fw_ota";
 
 /// `RA8_CHECK_NULL_PTR(ptr, s_tag, message)`: log then answer null_ptr.
-fn refuseNull(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn refuseNull(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return impl.err.null_ptr;
 }
 
 // The two promoted MC/DC predicates
 
-fn priv_ota_char_in_range(c: c_char, lo: c_char, hi: c_char) callconv(.c) u8 {
+fn priv_ota_char_in_range(c: u8, lo: u8, hi: u8) callconv(.c) u8 {
     return @intFromBool(impl.charInRange(c, lo, hi));
 }
 

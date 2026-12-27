@@ -23,7 +23,7 @@ pub const geometry = struct {
     pub const max_value: i8 = 6;
 };
 
-const tag: [*:0]const u8 = "fw_widget_level_bar";
+const tag = "fw_widget_level_bar";
 
 /// Caller-owned level bar. `damage` is the bounding rect of cells whose fill
 /// state changed during the last consumed touch.

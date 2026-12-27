@@ -29,10 +29,10 @@ const k_ra8_ota_bank_a: u8 = 0;
 const k_ra8_ota_bank_b: u8 = 1;
 const k_ra8_ota_bank_config_allowed: u32 = 3;
 
-const ra8_err_t = u16;
-const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const ra8_io_stream_t = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const Ra8Err = u16;
+const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
+const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const Ra8IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
@@ -41,31 +41,31 @@ const io = @import("ra8_io");
 const sec_app = @import("fw_secure_app");
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
+inline fn ra8_board_console_stream(out: *Ra8IoStream) Ra8Err {
     return board.console_stream.open(@ptrCast(out));
 }
-inline fn ra8_io_log_attach(s: *ra8_io_stream_t) ra8_err_t {
+inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
     return io.abi.ra8_io_log_attach(@ptrCast(s));
 }
-inline fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) ra8_err_t {
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [*:0]const u8) Ra8Err {
     return io.abi.ra8_io_stream_puts(@ptrCast(s), str);
 }
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
-extern fn fw_key_vault_init() callconv(.c) ra8_err_t;
-extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) ra8_err_t;
+extern fn fw_key_vault_init() callconv(.c) Ra8Err;
+extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) Ra8Err;
 const fw_key_vault_sha256_xor_challenge = sec_app.abi.fw_key_vault_sha256_xor_challenge;
-extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) ra8_err_t;
-extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) ra8_err_t;
-extern fn fw_ota_commit_reset() callconv(.c) ra8_err_t;
+extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) Ra8Err;
+extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) Ra8Err;
+extern fn fw_ota_commit_reset() callconv(.c) Ra8Err;
 const fw_ota_commit_swap_bank = sec_app.abi.fw_ota_commit_swap_bank;
-extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) ra8_err_t;
+extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) Ra8Err;
 const fw_ota_commit_set_bank_config = sec_app.abi.fw_ota_commit_set_bank_config;
-extern fn fw_ota_commit_get_bank_config(out_value: *u32) callconv(.c) ra8_err_t;
+extern fn fw_ota_commit_get_bank_config(out_value: *u32) callconv(.c) Ra8Err;
 
-var s_uart: ra8_io_stream_t = .{};
+var s_uart: Ra8IoStream = .{};
 
 fn printStr(text: [*:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, text);
@@ -81,7 +81,7 @@ fn vaultEnabled() bool {
     return fw_key_vault_init() != k_ra8_err_not_supported;
 }
 
-fn checkVault() ra8_err_t {
+fn checkVault() Ra8Err {
     const key_a: [k_key_bytes]u8 = @splat(k_fill_a);
     const key_b: [k_key_bytes]u8 = @splat(k_fill_b);
     const challenge: [k_chal_bytes]u8 = @splat(k_fill_chal);
@@ -108,7 +108,7 @@ fn checkVault() ra8_err_t {
     return if (bytesEqual(&first, &repeat) and !bytesEqual(&first, &other)) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-fn checkGuards() ra8_err_t {
+fn checkGuards() Ra8Err {
     const key: [k_key_bytes]u8 = @splat(k_fill_a);
     const challenge: [k_chal_bytes]u8 = @splat(k_fill_chal);
     var digest: [k_digest_bytes]u8 = @splat(0);
@@ -122,7 +122,7 @@ fn checkGuards() ra8_err_t {
     return if (refused) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-fn checkKak() ra8_err_t {
+fn checkKak() Ra8Err {
     const kak_short: [k_mac_key_bytes]u8 = @splat(k_fill_kak);
     const kak_long: [k_mac_key_bytes]u8 = @splat(k_fill_kak2);
     var out: [k_mac_key_bytes]u8 = @splat(0);
@@ -154,7 +154,7 @@ fn checkKak() ra8_err_t {
     return if (refused) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-fn checkOta() ra8_err_t {
+fn checkOta() Ra8Err {
     var err = fw_ota_commit_reset();
     if (err != k_ra8_ok) return err;
     var target: u8 = k_ra8_ota_bank_a;
@@ -178,7 +178,7 @@ fn checkOta() ra8_err_t {
     return if (fw_ota_commit_pending(&target) == k_ra8_err_no_data) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-fn reportVerdict(label: [*:0]const u8, err: ra8_err_t, pass: *bool) void {
+fn reportVerdict(label: [*:0]const u8, err: Ra8Err, pass: *bool) void {
     printStr("secure_app_vault_demo: ");
     printStr(label);
     if (err == k_ra8_ok) {
@@ -191,8 +191,8 @@ fn reportVerdict(label: [*:0]const u8, err: ra8_err_t, pass: *bool) void {
 
 pub fn main() void {
     ra8_log_init();
-    const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_console_baud };
-    var bout = ra8_board_bringup_out_t{};
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_console_baud };
+    var bout = Ra8BoardBringupOut{};
     const bringup_err = ra8_board_bringup(&bcfg, &bout);
     _ = ra8_board_console_stream(&s_uart);
     _ = ra8_io_log_attach(&s_uart);

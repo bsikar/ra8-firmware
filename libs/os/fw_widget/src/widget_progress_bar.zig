@@ -31,7 +31,7 @@ pub const geometry = struct {
 };
 
 /// The C names this literal `s_tag`.
-const tag: [*:0]const u8 = "fw_widget_progress_bar";
+const tag = "fw_widget_progress_bar";
 
 /// Progress-bar descriptor of the published ABI (`fw_widget_progress_bar_t`).
 /// Caller-owned plain data: a null `paint` draws nothing, a `total` of 0 is an

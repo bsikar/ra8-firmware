@@ -203,11 +203,11 @@ fn c6JoinOnEvent(ctx: ?*anyopaque, ev_opt: ?*const Ra8C6linkEvent) callconv(.c) 
     }
 }
 
-fn c6JoinReportFault(what: [*:0]const u8, err: u16) void {
+fn c6JoinReportFault(what: [:0]const u8, err: u16) void {
     var fault = Ra8C6linkFault{};
     _ = fw_c6link_last_fault(&s_link, &fault);
     con.c6_join_puts("c6_join: FAIL ");
-    con.c6_join_puts(what);
+    con.c6_join_puts(what.ptr);
     con.c6_join_puts(" err=");
     con.c6_join_puts(core.errToStr(err));
     con.c6_join_puts("\r\n");

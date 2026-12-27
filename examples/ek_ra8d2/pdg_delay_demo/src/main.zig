@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
 const k_ra8_board_bringup_led1: u32 = 0x1;
 const k_ra8_board_bringup_led2: u32 = 0x2;
 const k_ra8_board_led1: u8 = 0;
@@ -24,15 +24,15 @@ const k_pdg_demo_channel: u8 = 0;
 const k_pdg_demo_chan_mask: u8 = 0x01;
 const k_pdg_demo_delay_code: u8 = 0x40;
 
-const ra8_board_bringup_cfg_t = board.bringup.Cfg;
-const ra8_board_bringup_out_t = board.bringup.Rates;
-const ra8_pdg_config_t = extern struct {
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
+const Ra8PdgConfig = extern struct {
     frange: u8,
     channel_mask: u8,
     auto_tune: u8,
     gptclk_hz: u32,
 };
-const ra8_pdg_status_full_t = extern struct {
+const Ra8PdgStatusFull = extern struct {
     dll_enabled: u8 = 0,
     in_reset: u8 = 0,
     frange: u8 = 0,
@@ -42,10 +42,10 @@ const ra8_pdg_status_full_t = extern struct {
     raw_gtdlycr2: u16 = 0,
 };
 
-extern fn ra8_pdg_init(cfg: *const ra8_pdg_config_t) callconv(.c) ra8_err_t;
-extern fn ra8_pdg_set_delay(channel: u8, pin: u8, edge: u8, code: u8) callconv(.c) ra8_err_t;
-extern fn ra8_pdg_get_delay(channel: u8, pin: u8, edge: u8, out_code: *u8) callconv(.c) ra8_err_t;
-extern fn ra8_pdg_get_status_full(out_status: *ra8_pdg_status_full_t) callconv(.c) ra8_err_t;
+extern fn ra8_pdg_init(cfg: *const Ra8PdgConfig) callconv(.c) Ra8Err;
+extern fn ra8_pdg_set_delay(channel: u8, pin: u8, edge: u8, code: u8) callconv(.c) Ra8Err;
+extern fn ra8_pdg_get_delay(channel: u8, pin: u8, edge: u8, out_code: *u8) callconv(.c) Ra8Err;
+extern fn ra8_pdg_get_status_full(out_status: *Ra8PdgStatusFull) callconv(.c) Ra8Err;
 
 pub export var g_pdg_cfg_ok: u32 = 0;
 pub export var g_pdg_delay_readback: u32 = 0;
@@ -70,16 +70,16 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg: ra8_board_bringup_cfg_t = .{
+    const cfg: Ra8BoardBringupCfg = .{
         .console_baud = k_pdg_demo_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
-    var out: ra8_board_bringup_out_t = .{};
+    var out: Ra8BoardBringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
-fn configure() ra8_err_t {
-    const cfg: ra8_pdg_config_t = .{
+fn configure() Ra8Err {
+    const cfg: Ra8PdgConfig = .{
         .frange = k_ra8_pdg_frange_80_160_mhz,
         .channel_mask = k_pdg_demo_chan_mask,
         .auto_tune = 0,
@@ -90,12 +90,12 @@ fn configure() ra8_err_t {
     return ra8_pdg_set_delay(k_pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, k_pdg_demo_delay_code);
 }
 
-fn sample(out_ok: *u8) ra8_err_t {
+fn sample(out_ok: *u8) Ra8Err {
     var code: u8 = 0;
     const derr = ra8_pdg_get_delay(k_pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, &code);
     if (derr != k_ra8_ok) return derr;
 
-    var st: ra8_pdg_status_full_t = .{};
+    var st: Ra8PdgStatusFull = .{};
     const err = ra8_pdg_get_status_full(&st);
     if (err != k_ra8_ok) return err;
 

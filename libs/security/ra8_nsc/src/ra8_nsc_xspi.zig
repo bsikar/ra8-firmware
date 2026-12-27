@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "NSCXSPI";
+const s_tag = "NSCXSPI";
 const k_ra8_nsc_xspi_instance: u8 = 0;
 const k_ra8_nsc_xspi_max_read: u32 = 4096;
 

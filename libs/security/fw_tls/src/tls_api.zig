@@ -22,7 +22,7 @@ const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_warn = log.emitWarn;
 const ra8_log_emit_info = log.emitInfo;
 
-const tag: [*:0]const u8 = "fw_tls";
+const tag = "fw_tls";
 
 /// Build the slice the facade wants from a caller's pointer and length.
 /// Null with a non-zero length is the one shape that must be rejected, and

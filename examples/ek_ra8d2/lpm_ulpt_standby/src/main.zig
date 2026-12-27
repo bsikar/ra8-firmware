@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_isr_prio_default: u8 = 8;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
@@ -50,7 +50,7 @@ fn setupOrHalt() void {
     if (lpm_err != k_ra8_ok) panicHalt();
 }
 
-fn armWake() ra8_err_t {
+fn armWake() Ra8Err {
     const err = hal.isr.init();
     if (err != k_ra8_ok) return err;
     return hal.abi.ra8_lpm_ulpt_wake_prepare(&ulptIsr, null, k_ra8_isr_prio_default);

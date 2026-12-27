@@ -162,7 +162,7 @@ comptime {
 // The two promoted MC/DC predicates
 
 /// `(c >= lo) && (c <= hi)`, judged with the platform's own `char` signedness.
-pub fn charInRange(c: c_char, lo: c_char, hi: c_char) bool {
+pub fn charInRange(c: u8, lo: u8, hi: u8) bool {
     return (c >= lo) and (c <= hi);
 }
 
@@ -251,7 +251,7 @@ pub fn jsonU32(json: [*:0]const u8, key: [*:0]const u8, out_v: *u32) u16 {
 }
 
 /// `internal_hex_nibble`: 0..15, or `hex_invalid_nibble` for a non-hex char.
-pub fn hexNibble(c: c_char) u8 {
+pub fn hexNibble(c: u8) u8 {
     if ((c >= '0') and (c <= '9')) return @intCast(c - '0');
     if ((c >= 'a') and (c <= 'f')) return hex_alpha_offset + @as(u8, @intCast(c - 'a'));
     if (charInRange(c, 'A', 'F')) return hex_alpha_offset + @as(u8, @intCast(c - 'A'));
