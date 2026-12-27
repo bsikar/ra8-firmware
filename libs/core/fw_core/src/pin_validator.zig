@@ -12,11 +12,11 @@ const registry = @import("pin_validator_registry");
 
 /// `ra8_err_t` values this module returns.
 const err = struct {
-    pub const ok: c_int = 0;
-    pub const gpio_conflict: c_int = 0x205;
-    pub const gpio_invalid_port: c_int = 0x206;
-    pub const gpio_invalid_pin: c_int = 0x207;
-    pub const null_ptr: c_int = 0x504;
+    pub const ok: u16 = 0;
+    pub const gpio_conflict: u16 = 0x205;
+    pub const gpio_invalid_port: u16 = 0x206;
+    pub const gpio_invalid_pin: u16 = 0x207;
+    pub const null_ptr: u16 = 0x504;
 };
 
 const tag: [*:0]const u8 = "PINVAL";

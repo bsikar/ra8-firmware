@@ -13,7 +13,7 @@ fn c6linkTransfer(
     tx_opt: ?[*]const u8,
     rx_opt: ?[*]u8,
     len: u16,
-) callconv(.c) abi.ra8_err_t {
+) callconv(.c) abi.Ra8Err {
     _ = ctx;
     if (!abi.ra8_esp_hosted_port_is_ready()) return abi.k_ra8_err_not_initialized;
     if (len > @as(u16, @intCast(abi.k_ra8_c6link_frame_bytes))) return abi.k_ra8_err_invalid_size;
@@ -53,7 +53,7 @@ fn c6linkDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     _ = msleep(ms);
 }
 
-pub export fn ra8_esp_hosted_c6link_bind(out_opt: ?*abi.FwC6linkTransport) callconv(.c) abi.ra8_err_t {
+pub export fn ra8_esp_hosted_c6link_bind(out_opt: ?*abi.FwC6linkTransport) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse return abi.k_ra8_err_null_ptr;
     out.* = .{};
     if (!abi.ra8_esp_hosted_port_is_ready()) return abi.k_ra8_err_not_initialized;

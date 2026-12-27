@@ -4,7 +4,7 @@
 //! Wire-layer helpers and exported framing entry points for `fw_c6link`.
 //!
 //! The wire layers inside work in slices; this file is the only place raw
-//! pointers, declared lengths, out-parameters and `ra8_err_t` codes are
+//! pointers, declared lengths, out-parameters and `Ra8Err` codes are
 //! handled, for `fw_c6link` and the `tests/wireless` suites.
 
 const std = @import("std");

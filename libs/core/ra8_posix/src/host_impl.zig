@@ -9,24 +9,20 @@ const t = @import("posix_types.zig");
 const fs_bind = @import("fs_posix_bind.zig");
 const stream_impl = @import("io_stream_posix_impl.zig");
 
-fn ignoreSigpipe() t.ra8_err_t {
-    var empty_mask: std.c.sigset_t = undefined;
-    _ = std.c.sigemptyset(&empty_mask);
-    var action: std.c.Sigaction = .{
-        .handler = .{ .handler = std.c.SIG.IGN },
-        .mask = empty_mask,
+fn ignoreSigpipe() t.Ra8Err {
+    const action: std.posix.Sigaction = .{
+        .handler = .{ .handler = std.posix.SIG.IGN },
+        .mask = std.posix.sigemptyset(),
         .flags = 0,
     };
-    if (std.c.sigaction(std.c.SIG.PIPE, &action, null) != 0) {
-        return t.k_ra8_err_comm_error;
-    }
+    std.posix.sigaction(std.posix.SIG.PIPE, &action, null);
     return t.k_ra8_ok;
 }
 
-fn bindFs(host: *t.ra8_host_t, cfg: *const t.ra8_host_cfg_t) t.ra8_err_t {
+fn bindFs(host: *t.Host, cfg: *const t.HostCfg) t.Ra8Err {
     if (!cfg.bind_filesystem) return t.k_ra8_ok;
     const root_path = cfg.root_path orelse return t.k_ra8_err_invalid_arg;
-    const fs_cfg: t.fw_fs_posix_cfg_t = .{
+    const fs_cfg: t.FsPosixCfg = .{
         .root_path = root_path,
         .removable_media = cfg.removable_media,
     };
@@ -38,25 +34,25 @@ fn bindFs(host: *t.ra8_host_t, cfg: *const t.ra8_host_cfg_t) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-fn bindStreams(host: *t.ra8_host_t, cfg: *const t.ra8_host_cfg_t) t.ra8_err_t {
+fn bindStreams(host: *t.Host, cfg: *const t.HostCfg) t.Ra8Err {
     if (!cfg.bind_streams) return t.k_ra8_ok;
-    var err = stream_impl.init(&host.out_storage, &host.out_state, std.c.STDOUT_FILENO);
+    var err = stream_impl.init(&host.out_storage, &host.out_state, std.posix.STDOUT_FILENO);
     if (err != t.k_ra8_ok) return err;
-    err = stream_impl.init(&host.err_storage, &host.err_state, std.c.STDERR_FILENO);
+    err = stream_impl.init(&host.err_storage, &host.err_state, std.posix.STDERR_FILENO);
     if (err != t.k_ra8_ok) return err;
     host.output = &host.out_storage;
     host.diagnostic = &host.err_storage;
     return t.k_ra8_ok;
 }
 
-fn bindArena(host: *t.ra8_host_t, cfg: *const t.ra8_host_cfg_t) t.ra8_err_t {
+fn bindArena(host: *t.Host, cfg: *const t.HostCfg) t.Ra8Err {
     if (cfg.arena_bytes == 0) return t.k_ra8_ok;
     const base = cfg.arena_base orelse return t.k_ra8_err_invalid_arg;
     return t.fw_arena_init(&host.arena, base, cfg.arena_bytes);
 }
 
-fn release(host: *t.ra8_host_t) t.ra8_err_t {
-    var err: t.ra8_err_t = t.k_ra8_ok;
+fn release(host: *t.Host) t.Ra8Err {
+    var err: t.Ra8Err = t.k_ra8_ok;
     if (host.fs_bound) {
         err = fs_bind.deinit(&host.fs_state);
     }
@@ -70,9 +66,9 @@ fn release(host: *t.ra8_host_t) t.ra8_err_t {
 }
 
 pub fn open(
-    host_opt: ?*t.ra8_host_t,
-    cfg_opt: ?*const t.ra8_host_cfg_t,
-) t.ra8_err_t {
+    host_opt: ?*t.Host,
+    cfg_opt: ?*const t.HostCfg,
+) t.Ra8Err {
     const host = host_opt orelse return t.k_ra8_err_null_ptr;
     const cfg = cfg_opt orelse return t.k_ra8_err_null_ptr;
     if (host.opened) return t.k_ra8_err_exists;
@@ -89,7 +85,7 @@ pub fn open(
     return t.k_ra8_ok;
 }
 
-pub fn close(host_opt: ?*t.ra8_host_t) t.ra8_err_t {
+pub fn close(host_opt: ?*t.Host) t.Ra8Err {
     const host = host_opt orelse return t.k_ra8_err_null_ptr;
     if (!host.opened) return t.k_ra8_ok;
     return release(host);

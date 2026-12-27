@@ -65,15 +65,15 @@ pub const Mount = extern struct {
     exfat_upcase_ok: u8 = 0,
 };
 
-pub const DateTime = types.ra8_fs_datetime_t;
-pub const Timestamp = types.ra8_fs_timestamp_t;
-pub const Stat = types.ra8_fs_stat_t;
-pub const Space = types.ra8_fs_space_t;
+pub const DateTime = types.FsDateTime;
+pub const Timestamp = types.FsTimestamp;
+pub const Stat = types.FsStat;
+pub const Space = types.FsSpace;
 
 comptime {
-    std.debug.assert(@sizeOf(Timestamp) == @sizeOf(types.ra8_fs_timestamp_t));
-    std.debug.assert(@sizeOf(Stat) == @sizeOf(types.ra8_fs_stat_t));
-    std.debug.assert(@sizeOf(Space) == @sizeOf(types.ra8_fs_space_t));
+    std.debug.assert(@sizeOf(Timestamp) == @sizeOf(types.FsTimestamp));
+    std.debug.assert(@sizeOf(Stat) == @sizeOf(types.FsStat));
+    std.debug.assert(@sizeOf(Space) == @sizeOf(types.FsSpace));
 }
 
 pub const abi = struct {

@@ -12,13 +12,13 @@ comptime {
 
 var fail_first_init: bool = false;
 
-fn replyBt(_: *c.fw_c6link_t, req: *const schema.RpcMessage, idx: usize) ?schema.RpcMessage {
+fn replyBt(_: *c.Link, req: *const schema.RpcMessage, idx: usize) ?schema.RpcMessage {
     const resp_code: i32 = if (fail_first_init and idx == 0) 0x104 else 0;
     return schema.RpcMessage.initResp(req.uid, .{ .feature_control = .{ .resp = resp_code } });
 }
 
-export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx.?));
+export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx.?));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
     const r = msg.payload.resp.feature_control.resp;
     if (r == 0x104) return 0x104;
@@ -51,6 +51,6 @@ test "bt_stop sends disable then deinit and guards closed/null" {
     try std.testing.expectEqual(schema.RpcFeatureCommand.bt_disable, stub.state.reqs[0].payload.cmd.feature_control.command);
     try std.testing.expectEqual(schema.RpcFeatureCommand.bt_deinit, stub.state.reqs[1].payload.cmd.feature_control.command);
     try std.testing.expectEqual(@as(u16, 0x504), bt.fw_c6link_bt_start(null));
-    var closed = std.mem.zeroes(c.fw_c6link_t);
+    var closed = std.mem.zeroes(c.Link);
     try std.testing.expectEqual(@as(u16, 0x10F), bt.fw_c6link_bt_stop(&closed));
 }

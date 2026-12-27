@@ -49,8 +49,8 @@ fn writeBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv
     return up.ok;
 }
 
-fn backendFor(d: *Disk) c.ra8_fs_backend_t {
-    var b = std.mem.zeroes(c.ra8_fs_backend_t);
+fn backendFor(d: *Disk) c.FsBackend {
+    var b = std.mem.zeroes(c.FsBackend);
     b.ctx = d;
     b.write_block = writeBlock;
     return b;

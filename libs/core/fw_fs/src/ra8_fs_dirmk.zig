@@ -33,7 +33,7 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_resolve = @import("ra8_fs_resolve.zig");
 const fs_time = @import("ra8_fs_time.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 
 const entry_bytes: usize = @intCast(c.k_ra8_fs_dir_entry_bytes);
@@ -102,7 +102,7 @@ fn dir_cluster_init(m: *const Mount, new_cluster: u32, parent_cluster: u32) u16 
 /// reserve a slot, allocate and initialise the directory cluster, then write
 /// the parent's entry. Any post-allocation failure frees the new cluster.
 fn fat_mkdir(m: *const Mount, path: [*:0]const u8) u16 {
-    var parent: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var parent: c.DirLoc = std.mem.zeroes(c.DirLoc);
     var leaf: [*:0]const u8 = undefined;
     const rerr: u16 = fs_resolve.priv_resolve_parent(m, path, &parent, &leaf);
     if (rerr != ok) {
@@ -117,7 +117,7 @@ fn fat_mkdir(m: *const Mount, path: [*:0]const u8) u16 {
     if (fs_lfn_find.priv_dir_lookup_any(m, &parent, leaf, &lba, &off, &entry) == ok) {
         return c.k_ra8_err_exists;
     }
-    var plan: c.dir_insert_t = std.mem.zeroes(c.dir_insert_t);
+    var plan: c.DirInsert = std.mem.zeroes(c.DirInsert);
     var err: u16 = fs_dir_write.priv_dir_reserve(m, &parent, leaf, &plan);
     if (err != ok) {
         return err;
@@ -189,12 +189,12 @@ fn rmdir_scan_sector(m: *const Mount, buf: [*]const u8) u8 {
 }
 
 /// Decide whether a subdirectory holds any entry other than "." / "..".
-/// Walks the cluster chain with the shared `dir_walk_t` iterator; the walk
+/// Walks the cluster chain with the shared `DirWalk` iterator; the walk
 /// itself fails a chain that revisits a cluster, so the loop cannot run away
 /// on a corrupt FAT.
 fn dir_is_empty(m: *const Mount, cluster: u32, out_empty: *u8) u16 {
-    const loc: c.dir_loc_t = .{ .is_root = 0, .cluster = cluster };
-    var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
+    const loc: c.DirLoc = .{ .is_root = 0, .cluster = cluster };
+    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
     fs_dir_walk.priv_dir_walk_init_loc(m, &loc, &w);
     var eod: u8 = 0;
     const buf: [*]u8 = fs_fat_bytes.priv_sec_walk();
@@ -223,7 +223,7 @@ fn dir_is_empty(m: *const Mount, cluster: u32, out_empty: *u8) u16 {
 
 /// Resolve a path to a removable subdirectory's entry and first cluster:
 /// refuse the volume root, require ATTR_DIRECTORY and a real first cluster.
-fn rmdir_locate(m: *const Mount, path: [*:0]const u8, out: *c.dir_target_t, out_cluster: *u32) u16 {
+fn rmdir_locate(m: *const Mount, path: [*:0]const u8, out: *c.DirTarget, out_cluster: *u32) u16 {
     var leaf: [*:0]const u8 = undefined;
     const rerr: u16 = fs_resolve.priv_resolve_parent(m, path, &out.parent, &leaf);
     if (rerr != ok) {
@@ -251,7 +251,7 @@ fn rmdir_locate(m: *const Mount, path: [*:0]const u8, out: *c.dir_target_t, out_
 /// in the parent. The emptiness proof runs before anything is freed, so a
 /// refused removal changes nothing on disk.
 fn fat_rmdir(m: *const Mount, path: [*:0]const u8) u16 {
-    var t: c.dir_target_t = std.mem.zeroes(c.dir_target_t);
+    var t: c.DirTarget = std.mem.zeroes(c.DirTarget);
     var cluster: u32 = 0;
     var err: u16 = rmdir_locate(m, path, &t, &cluster);
     if (err != ok) {

@@ -14,11 +14,11 @@ const c = header.c;
 const schema = c6proto.schema;
 const codec_rpc = c6proto.codec_rpc;
 
-fn countUndecodable(link: *c.fw_c6link_t) void {
+fn countUndecodable(link: *c.Link) void {
     if (link.stats) |stats| stats.*.undecodable +%= 1;
 }
 
-fn answer(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) bool {
+fn answer(link: *c.Link, msg: *const schema.RpcMessage) bool {
     const wait = &link.wait;
     if (!c.priv_c6link_rpc_answers(wait.armed, wait.uid, wait.resp_id, msg.uid, @backingInt(msg.msg_id))) {
         return false;
@@ -29,7 +29,7 @@ fn answer(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) bool {
     return true;
 }
 
-fn route(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) bool {
+fn route(link: *c.Link, msg: *const schema.RpcMessage) bool {
     switch (msg.msg_type) {
         .event => event.dispatch(link, msg),
         .resp => return answer(link, msg),
@@ -40,7 +40,7 @@ fn route(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) bool {
 
 /// `priv_c6link_rpc_consume`: decode one payload and act on it; true when the
 /// outstanding wait was satisfied and the pump should stop.
-pub export fn priv_c6link_rpc_consume(link: ?*c.fw_c6link_t, payload: ?[*]const u8, len: u16) callconv(.c) bool {
+pub export fn priv_c6link_rpc_consume(link: ?*c.Link, payload: ?[*]const u8, len: u16) callconv(.c) bool {
     const handle = link orelse return false;
     const bytes = payload orelse return false;
 

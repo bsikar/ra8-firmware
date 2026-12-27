@@ -19,8 +19,8 @@ const upcase = @import("ra8_fs_upcase.zig");
 const utf = @import("ra8_fs_utf.zig");
 const openw = @import("ra8_fs_exfat_openw.zig");
 
-pub const File = c.ra8_fs_file_t;
-const Mount = c.ra8_fs_mount_t;
+pub const File = c.FsFile;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
@@ -112,7 +112,7 @@ fn internalParse(m: *Mount, buf: [*]const u8) u16 {
 /// when its checksum is the one this build embeds.
 pub fn priv_exfat_upcase_verify(m: *Mount) callconv(.c) void {
     m.exfat_upcase_ok = 0;
-    var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
+    var cur: c.ExfatCursor = std.mem.zeroes(c.ExfatCursor);
     cur.cluster = m.root_cluster;
     while (cur.scanned < scan_limit) {
         var e: [entry_bytes]u8 = @splat(0);
@@ -146,7 +146,7 @@ pub fn priv_parse_volume(m: *Mount) callconv(.c) u16 {
 }
 
 /// Seed a directory cursor at the exFAT root.
-pub fn priv_exfat_dir_root(m: *const Mount, out: *c.exfat_dir_t) callconv(.c) void {
+pub fn priv_exfat_dir_root(m: *const Mount, out: *c.ExfatDir) callconv(.c) void {
     out.cluster = m.root_cluster;
     // The root is always FAT-chained; the format has no other shape.
     out.contig_end = 0;
@@ -158,7 +158,7 @@ pub fn priv_exfat_dir_root(m: *const Mount, out: *c.exfat_dir_t) callconv(.c) vo
 }
 
 /// Seed a directory cursor from a subdirectory's Stream-extension entry.
-pub fn priv_exfat_dir_from_set(m: *const Mount, strm: [*]const u8, out: *c.exfat_dir_t) callconv(.c) void {
+pub fn priv_exfat_dir_from_set(m: *const Mount, strm: [*]const u8, out: *c.ExfatDir) callconv(.c) void {
     out.cluster = fs_prim.priv_rd32(strm + @as(usize, @intCast(c.k_exfat_strm_off_clus)));
     out.contig_end = 0;
     if ((strm[@as(usize, @intCast(c.k_exfat_strm_off_flags))] & c.k_exfat_secflag_no_fat) == 0) {
@@ -181,7 +181,7 @@ pub fn priv_exfat_dir_from_set(m: *const Mount, strm: [*]const u8, out: *c.exfat
 }
 
 /// Start a cursor at a directory's first cluster.
-pub fn priv_exfat_cursor_init(dir: *const c.exfat_dir_t, out: *c.exfat_cursor_t) callconv(.c) void {
+pub fn priv_exfat_cursor_init(dir: *const c.ExfatDir, out: *c.ExfatCursor) callconv(.c) void {
     out.cluster = dir.cluster;
     out.entry_in_cluster = 0;
     out.scanned = 0;
@@ -215,7 +215,7 @@ pub fn priv_exfat_step_cluster(m: *const Mount, cluster: u32, contig_end: u32, o
 }
 
 /// Read the 32-byte directory entry under a cursor and advance it.
-pub export fn priv_exfat_next_entry(m: *const Mount, cur: *c.exfat_cursor_t, out: [*]u8) callconv(.c) u16 {
+pub export fn priv_exfat_next_entry(m: *const Mount, cur: *c.ExfatCursor, out: [*]u8) callconv(.c) u16 {
     const per_cluster = fs_prim.priv_cluster_bytes(m) / entry_bytes;
     if (cur.entry_in_cluster >= per_cluster) {
         var next: u32 = 0;
@@ -295,7 +295,7 @@ pub fn priv_exfat_needle_units(m: *const Mount, name: [*:0]const u8, out: [*]u16
 /// ValidDataLength and the flags -- and a copy of 32 bytes they already had
 /// in hand costs less than another out-parameter each time one is needed.
 /// Leftover name entries self-heal in priv_exfat_find.
-fn matchSet(m: *const Mount, cur: *c.exfat_cursor_t, name: [*]const u16, nlen: u32, out_strm: [*]u8) u16 {
+fn matchSet(m: *const Mount, cur: *c.ExfatCursor, name: [*]const u16, nlen: u32, out_strm: [*]u8) u16 {
     var strm: [entry_bytes]u8 = @splat(0);
     var e = priv_exfat_next_entry(m, cur, &strm);
     if (e != ok) {
@@ -326,7 +326,7 @@ fn matchSet(m: *const Mount, cur: *c.exfat_cursor_t, name: [*]const u16, nlen: u
 }
 
 /// Scan a directory for a File entry whose set names `path`.
-pub fn priv_exfat_find(m: *const Mount, dir: *const c.exfat_dir_t, path_in: [*:0]const u8, out_strm: [*]u8, out_attr: *u8) callconv(.c) u16 {
+pub fn priv_exfat_find(m: *const Mount, dir: *const c.ExfatDir, path_in: [*:0]const u8, out_strm: [*]u8, out_attr: *u8) callconv(.c) u16 {
     // Leading slashes are not part of the name; match FAT's priv_path_to_83
     // behavior so ra8_fs_open("/name") resolves on exFAT too.
     var path = path_in;
@@ -344,7 +344,7 @@ pub fn priv_exfat_find(m: *const Mount, dir: *const c.exfat_dir_t, path_in: [*:0
     if (ne != ok) {
         return ne;
     }
-    var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
+    var cur: c.ExfatCursor = std.mem.zeroes(c.ExfatCursor);
     priv_exfat_cursor_init(dir, &cur);
     while (cur.scanned < scan_limit) {
         var entry: [entry_bytes]u8 = @splat(0);
@@ -403,7 +403,7 @@ fn seedRead(file: *File, handle: *Mount, strm: [*]const u8) void {
 }
 
 /// Open a file for reading; writing modes route to the openw unit.
-pub fn priv_exfat_open(handle: *Mount, path: [*:0]const u8, mode: c.ra8_fs_mode_t, out_file: *?*File) callconv(.c) u16 {
+pub fn priv_exfat_open(handle: *Mount, path: [*:0]const u8, mode: c.FsMode, out_file: *?*File) callconv(.c) u16 {
     // Writing modes need the file's entry-set coordinates, its allocation and
     // its ValidDataLength -- none of which a read open has any use for -- so
     // they get their own path rather than a second half bolted onto this one.

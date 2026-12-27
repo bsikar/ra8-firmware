@@ -30,14 +30,14 @@ const bad_dir_entry: u8 = @intCast(c.k_ra8_fs_check_fault_bad_dir_entry);
 pub const check_max_dirs: u16 = 128;
 
 pub const FatDirStack = extern struct {
-    items: [check_max_dirs]c.dir_loc_t,
+    items: [check_max_dirs]c.DirLoc,
     top: u32,
     truncated: u8,
 };
 
 pub const CheckCtx = extern struct {
-    m: ?*c.ra8_fs_mount_t,
-    rep: ?*c.ra8_fs_check_report_t,
+    m: ?*c.FsMount,
+    rep: ?*c.FsCheckReport,
     bitmap: ?[*]u8,
     bitmap_bits: u32,
 };
@@ -117,7 +117,7 @@ const bad_fat32: u32 = 0x0FFF_FFF7;
 const cluster_free: u32 = @intCast(c.k_cluster_free);
 
 /// The defective-cluster marker for the mounted FAT variant.
-pub fn internal_fat_bad_marker(m: *const c.ra8_fs_mount_t) callconv(.c) u32 {
+pub fn internal_fat_bad_marker(m: *const c.FsMount) callconv(.c) u32 {
     if (m.type == c.k_ra8_fs_type_fat12) return bad_fat12;
     if (m.type == c.k_ra8_fs_type_fat16) return bad_fat16;
     return bad_fat32;
@@ -473,7 +473,7 @@ pub fn internal_exchk_mark_fatchain(ctx: *CheckCtx, first: u32) callconv(.c) u16
 /// counts its trailing allocated clusters as referenced. A successor
 /// remaining after the last permitted hop is validated as a cross-link or
 /// bad entry.
-pub fn internal_exchk_mark_dir_alloc(ctx: *CheckCtx, dir: *const c.exfat_dir_t) callconv(.c) u16 {
+pub fn internal_exchk_mark_dir_alloc(ctx: *CheckCtx, dir: *const c.ExfatDir) callconv(.c) u16 {
     var clus = dir.cluster;
     var hop: u32 = 0;
     while (hop < ctx.rep.?.clusters_total) : (hop += 1) {
@@ -565,7 +565,7 @@ const max_dirs: u32 = @intCast(check_max_dirs);
 /// Queue an exFAT subdirectory onto the walk worklist, capping the depth:
 /// one push past the ceiling records a single scan-truncation fault and the
 /// entry is dropped.
-pub fn internal_exchk_push(ctx: *CheckCtx, stack: *c.exfat_dir_stack_t, dir: *const c.exfat_dir_t) callconv(.c) void {
+pub fn internal_exchk_push(ctx: *CheckCtx, stack: *c.ExfatDirStack, dir: *const c.ExfatDir) callconv(.c) void {
     if (stack.top >= max_dirs) {
         if (stack.truncated == 0) {
             stack.truncated = 1;
@@ -580,7 +580,7 @@ pub fn internal_exchk_push(ctx: *CheckCtx, stack: *c.exfat_dir_stack_t, dir: *co
 /// The cluster half of the entry-set walk: read the Stream entry, validate the
 /// first cluster, then count an empty file, fault an out-of-range entry, queue
 /// a subdirectory, or mark a file's run (contiguous or FAT-chained).
-pub fn internal_exchk_set_clusters(ctx: *CheckCtx, set: [*]const u8, file: [*]const u8, stack: *c.exfat_dir_stack_t, lba: u64, off: u32) callconv(.c) u16 {
+pub fn internal_exchk_set_clusters(ctx: *CheckCtx, set: [*]const u8, file: [*]const u8, stack: *c.ExfatDirStack, lba: u64, off: u32) callconv(.c) u16 {
     const strm: [*]const u8 = set + @as(usize, entry_bytes);
     const first: u32 = fs_prim.priv_rd32(strm + strm_off_clus);
     const dlen: u64 = fs_prim.priv_rd64(strm + strm_off_dlen);
@@ -597,7 +597,7 @@ pub fn internal_exchk_set_clusters(ctx: *CheckCtx, set: [*]const u8, file: [*]co
         return @intCast(c.k_ra8_ok);
     }
     if (is_dir != 0) {
-        var sub: c.exfat_dir_t = undefined;
+        var sub: c.ExfatDir = undefined;
         fs_exfat_read.priv_exfat_dir_from_set(ctx.m.?, strm, &sub);
         internal_exchk_push(ctx, stack, &sub);
         return @intCast(c.k_ra8_ok);
@@ -616,7 +616,7 @@ pub fn internal_exchk_set_clusters(ctx: *CheckCtx, set: [*]const u8, file: [*]co
 /// verify it, then mark or queue it. A SecondaryCount outside the writable
 /// range is a malformed set: faulted and skipped, and the leftover secondary
 /// entries the outer walk then sees are ignored as non-File types.
-pub fn internal_exchk_set(ctx: *CheckCtx, cur: *c.exfat_cursor_t, file: [*]const u8, stack: *c.exfat_dir_stack_t) callconv(.c) u16 {
+pub fn internal_exchk_set(ctx: *CheckCtx, cur: *c.ExfatCursor, file: [*]const u8, stack: *c.ExfatDirStack) callconv(.c) u16 {
     const count: u32 = 1 + @as(u32, file[off_file_secnt]);
     const bic: u32 = (cur.entry_in_cluster - 1) * entry_bytes;
     const lba: u64 = @as(u64, @intCast(fs_fat_entry.priv_cluster_to_lba(ctx.m.?, cur.cluster))) + @as(u64, bic / @as(u32, @intCast(fs_prim.priv_bps(ctx.m.?))));
@@ -648,7 +648,7 @@ pub fn internal_exchk_set(ctx: *CheckCtx, cur: *c.exfat_cursor_t, file: [*]const
 /// the scan ceiling is a walk truncation, reported and stopped here rather
 /// than inside set assembly. `out_stop` carries whether the caller's scan
 /// loop must return immediately with the returned status.
-pub fn internal_exchk_scan_dir_file_entry(ctx: *CheckCtx, cur: *c.exfat_cursor_t, e: [*]const u8, stack: *c.exfat_dir_stack_t, dir_cluster: u32, out_stop: *u8) callconv(.c) u16 {
+pub fn internal_exchk_scan_dir_file_entry(ctx: *CheckCtx, cur: *c.ExfatCursor, e: [*]const u8, stack: *c.ExfatDirStack, dir_cluster: u32, out_stop: *u8) callconv(.c) u16 {
     const count: u32 = 1 + @as(u32, e[off_file_secnt]);
     const remaining: u32 = scan_limit - cur.scanned;
     if (count <= set_max_entries) {
@@ -669,7 +669,7 @@ pub fn internal_exchk_scan_dir_file_entry(ctx: *CheckCtx, cur: *c.exfat_cursor_t
 /// exhausted allocation or an immediate end-of-directory marker proves the
 /// directory ended exactly on the scan bound; any other live or deleted entry
 /// proves the walk was truncated.
-pub fn internal_exchk_scan_dir_terminal(ctx: *CheckCtx, cur: *c.exfat_cursor_t, dir: *const c.exfat_dir_t) callconv(.c) u16 {
+pub fn internal_exchk_scan_dir_terminal(ctx: *CheckCtx, cur: *c.ExfatCursor, dir: *const c.ExfatDir) callconv(.c) u16 {
     var terminal: [entry_bytes]u8 = @splat(0);
     const probe: u16 = @intCast(fs_exfat_read.priv_exfat_next_entry(ctx.m.?, cur, &terminal));
     if (probe == @as(u16, @intCast(c.k_ra8_err_not_found))) {
@@ -688,8 +688,8 @@ pub fn internal_exchk_scan_dir_terminal(ctx: *CheckCtx, cur: *c.exfat_cursor_t, 
 /// Walk one exFAT directory, verifying and marking every live entry: system,
 /// file and directory sets dispatch; at the entry ceiling one terminal probe
 /// separates an exact-bound directory from a truncated walk.
-pub fn internal_exchk_scan_dir(ctx: *CheckCtx, dir: *const c.exfat_dir_t, stack: *c.exfat_dir_stack_t) u16 {
-    var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
+pub fn internal_exchk_scan_dir(ctx: *CheckCtx, dir: *const c.ExfatDir, stack: *c.ExfatDirStack) u16 {
+    var cur: c.ExfatCursor = std.mem.zeroes(c.ExfatCursor);
     fs_exfat_read.priv_exfat_cursor_init(dir, &cur);
     while (cur.scanned < scan_limit) {
         var e: [entry_bytes]u8 = @splat(0);
@@ -724,12 +724,12 @@ pub fn internal_exchk_scan_dir(ctx: *CheckCtx, dir: *const c.exfat_dir_t, stack:
 /// The explicit DFS array (~2 KiB) stays in module-static storage so the
 /// frame stays within budget; the walk is iterative and single-threaded
 /// under the fs lock.
-var s_exchk_work_items: [max_dirs]c.exfat_dir_t = undefined;
+var s_exchk_work_items: [max_dirs]c.ExfatDir = undefined;
 
 /// Walk the whole exFAT directory tree from the root with a worklist: pop
 /// directories, mark each one's own run, then scan its entries.
 pub fn internal_exchk_tree(ctx: *CheckCtx) callconv(.c) u16 {
-    var worklist: c.exfat_dir_stack_t = undefined;
+    var worklist: c.ExfatDirStack = undefined;
     worklist.items = &s_exchk_work_items;
     worklist.top = 0;
     worklist.truncated = 0;
@@ -737,7 +737,7 @@ pub fn internal_exchk_tree(ctx: *CheckCtx) callconv(.c) u16 {
     worklist.top = 1;
     while (worklist.top > 0) {
         worklist.top -= 1;
-        const dir: c.exfat_dir_t = worklist.items.?[worklist.top];
+        const dir: c.ExfatDir = worklist.items.?[worklist.top];
         ctx.rep.?.dirs_visited += 1;
         var err: u16 = internal_exchk_mark_dir_alloc(ctx, &dir);
         if (err != @as(u16, @intCast(c.k_ra8_ok))) {
@@ -860,9 +860,9 @@ pub fn ra8_fs_check_test_fat_push_overflow(ctx: *CheckCtx, cluster: u32, already
 /// truncated when asked) and attempts one push of a directory rooted at
 /// `cluster`.
 pub fn ra8_fs_check_test_exfat_push_overflow(ctx: *CheckCtx, cluster: u32, already_truncated: bool) void {
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = cluster;
-    var stack = c.exfat_dir_stack_t{
+    var stack = c.ExfatDirStack{
         .items = &s_exchk_work_items,
         .top = @intCast(check_max_dirs),
         .truncated = @intFromBool(already_truncated),
@@ -886,7 +886,7 @@ pub fn ra8_fs_check_test_exfat_mark_fatchain(ctx: *CheckCtx, first: u32) u16 {
 /// at `first` (contig_end 0) and mark its allocation without scanning
 /// directory entries.
 pub fn ra8_fs_check_test_exfat_mark_dir_alloc(ctx: *CheckCtx, first: u32) u16 {
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = first;
     dir.contig_end = 0;
     return internal_exchk_mark_dir_alloc(ctx, &dir);
@@ -913,11 +913,11 @@ pub fn internal_check_bitmap_ok(total: u32, bitmap: ?[*]const u8, bitmap_bytes: 
 /// and dispatches on the volume type into a local candidate report. The
 /// candidate is published only after the entire scan succeeds, so backend
 /// failures cannot expose a plausible-looking partial result.
-pub fn internal_check_locked(handle_opt: ?*c.ra8_fs_mount_t, bitmap: ?[*]u8, bitmap_bytes: u32, report_opt: ?*c.ra8_fs_check_report_t) u16 {
+pub fn internal_check_locked(handle_opt: ?*c.FsMount, bitmap: ?[*]u8, bitmap_bytes: u32, report_opt: ?*c.FsCheckReport) u16 {
     const handle = handle_opt orelse return @intCast(c.k_ra8_err_null_ptr);
     const report = report_opt orelse return @intCast(c.k_ra8_err_null_ptr);
     if (handle.in_use == 0) return @intCast(c.k_ra8_err_invalid_state);
-    var candidate = std.mem.zeroes(c.ra8_fs_check_report_t);
+    var candidate = std.mem.zeroes(c.FsCheckReport);
     candidate.type = handle.type;
     candidate.clusters_total = handle.count_of_clusters;
     const have_bitmap = internal_check_bitmap_ok(handle.count_of_clusters, bitmap, bitmap_bytes);
@@ -935,7 +935,7 @@ pub fn internal_check_locked(handle_opt: ?*c.ra8_fs_mount_t, bitmap: ?[*]u8, bit
 }
 
 /// Public entry point: the consistency check with the library-lock brackets.
-pub export fn ra8_fs_check(handle: ?*c.ra8_fs_mount_t, bitmap: ?[*]u8, bitmap_bytes: u32, report: ?*c.ra8_fs_check_report_t) callconv(.c) u16 {
+pub export fn ra8_fs_check(handle: ?*c.FsMount, bitmap: ?[*]u8, bitmap_bytes: u32, report: ?*c.FsCheckReport) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();
     const err = internal_check_locked(handle, bitmap, bitmap_bytes, report);
     fs_lock.priv_lock_release();
@@ -943,13 +943,13 @@ pub export fn ra8_fs_check(handle: ?*c.ra8_fs_mount_t, bitmap: ?[*]u8, bitmap_by
 }
 
 const TestCheckCtx = struct {
-    rep: c.ra8_fs_check_report_t,
+    rep: c.FsCheckReport,
     bmp: [16]u8,
     ctx: CheckCtx,
 };
 
 fn initTestCheckCtx(t: *TestCheckCtx, total: u32, bitmap_bits: u32) void {
-    t.rep = std.mem.zeroes(c.ra8_fs_check_report_t);
+    t.rep = std.mem.zeroes(c.FsCheckReport);
     t.bmp = @splat(0);
     t.ctx = std.mem.zeroes(CheckCtx);
     t.ctx.rep = &t.rep;

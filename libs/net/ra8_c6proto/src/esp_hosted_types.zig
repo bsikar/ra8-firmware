@@ -8,7 +8,7 @@ const err_mod = @import("err");
 const ra8_regs = @import("ra8_regs");
 pub const va = @import("esp_hosted_valist.zig");
 
-pub const ra8_err_t = err_mod.ra8_err_t;
+pub const Ra8Err = err_mod.Err;
 pub const k_ra8_ok = err_mod.k_ra8_ok;
 pub const k_ra8_err_no_mem = err_mod.k_ra8_err_no_mem;
 pub const k_ra8_err_invalid_arg = err_mod.k_ra8_err_invalid_arg;
@@ -28,25 +28,25 @@ pub const k_ra8_icu_irqmd_both = ra8_regs.icu.k_ra8_icu_irqmd_both;
 pub const k_ra8_icu_irqmd_low = ra8_regs.icu.k_ra8_icu_irqmd_low;
 pub const k_ra8_icu_fclksel_pclkb = ra8_regs.icu.k_ra8_icu_fclksel_pclkb;
 
-pub const ra8_port_pin_t = u16;
-pub const ra8_level_t = u8;
-pub const ra8_pin_pull_t = u8;
-pub const ra8_reset_cause_t = u8;
-pub const esp_event_base_t = ?[*:0]const u8;
+pub const PortPin = u16;
+pub const Level = u8;
+pub const PinPull = u8;
+pub const ResetCause = u8;
+pub const EspEventBase = ?[*:0]const u8;
 
 pub const k_ra8_port_max: u16 = 14;
 pub const k_ra8_pin_max: u16 = 15;
 pub const k_ra8_pin_none: u16 = 0xFFFF;
-pub const k_ra8_level_low: ra8_level_t = 0;
-pub const k_ra8_level_high: ra8_level_t = 1;
-pub const k_ra8_pull_none: ra8_pin_pull_t = 0;
-pub const k_ra8_pull_up: ra8_pin_pull_t = 1;
+pub const k_ra8_level_low: Level = 0;
+pub const k_ra8_level_high: Level = 1;
+pub const k_ra8_pull_none: PinPull = 0;
+pub const k_ra8_pull_up: PinPull = 1;
 pub const k_ra8_psel_sci_async: u8 = 0x04;
 pub const k_ra8_spi_mode_3: u8 = 3;
 pub const k_ra8_spi_width_8: u8 = 7;
 
-pub const k_ra8_reset_cause_unknown: ra8_reset_cause_t = 0;
-pub const k_ra8_reset_cause_deep_sw_standby: ra8_reset_cause_t = 7;
+pub const k_ra8_reset_cause_unknown: ResetCause = 0;
+pub const k_ra8_reset_cause_deep_sw_standby: ResetCause = 7;
 
 pub const k_ra8_board_pmod1_spi_cs: u16 = 0x0804;
 pub const k_ra8_board_pmod1_spi_copi: u16 = 0x0801;
@@ -127,7 +127,7 @@ pub const H_HS_VAL_ACTIVE: i32 = 1;
 pub const H_HS_INTR_EDGE: u8 = 1;
 pub const H_DR_VAL_ACTIVE: i32 = 1;
 pub const H_DR_INTR_EDGE: u8 = 1;
-pub const H_RESET_VAL_INACTIVE: ra8_level_t = 1;
+pub const H_RESET_VAL_INACTIVE: Level = 1;
 pub const H_TIMER_TYPE_ONESHOT: i32 = 1;
 pub const H_TIMER_TYPE_PERIODIC: i32 = 2;
 pub const H_TRANSPORT_QUEUE_SIZE: u16 = 20;
@@ -155,17 +155,17 @@ pub const k_ra8_esp_hosted_pool_bytes: usize = 65536;
 pub const k_ra8_esp_hosted_spi_mode: u8 = 3;
 
 pub const Ra8PinInterface = extern struct {
-    output_init: ?*const fn (?*anyopaque, ra8_port_pin_t, ra8_level_t) callconv(.c) ra8_err_t = null,
-    input_init: ?*const fn (?*anyopaque, ra8_port_pin_t, ra8_pin_pull_t) callconv(.c) ra8_err_t = null,
-    write: ?*const fn (?*anyopaque, ra8_port_pin_t, ra8_level_t) callconv(.c) ra8_err_t = null,
-    read: ?*const fn (?*anyopaque, ra8_port_pin_t, ?*ra8_level_t) callconv(.c) ra8_err_t = null,
-    toggle: ?*const fn (?*anyopaque, ra8_port_pin_t) callconv(.c) ra8_err_t = null,
-    release: ?*const fn (?*anyopaque, ra8_port_pin_t) callconv(.c) ra8_err_t = null,
+    output_init: ?*const fn (?*anyopaque, PortPin, Level) callconv(.c) Ra8Err = null,
+    input_init: ?*const fn (?*anyopaque, PortPin, PinPull) callconv(.c) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, PortPin, Level) callconv(.c) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, PortPin, ?*Level) callconv(.c) Ra8Err = null,
+    toggle: ?*const fn (?*anyopaque, PortPin) callconv(.c) Ra8Err = null,
+    release: ?*const fn (?*anyopaque, PortPin) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
 pub const Ra8GpioIrqCfg = extern struct {
-    pull: ra8_pin_pull_t,
+    pull: PinPull,
     sense: u8,
     filter_div: u8,
     filter_en: bool,
@@ -191,7 +191,7 @@ pub const HostedTransportContext = extern struct {
 };
 
 pub const FwC6linkTransport = extern struct {
-    transfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) ra8_err_t = null,
+    transfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) Ra8Err = null,
     handshake_active: ?*const fn (?*anyopaque) callconv(.c) bool = null,
     delay_ms: ?*const fn (?*anyopaque, u16) callconv(.c) void = null,
     ctx: ?*anyopaque = null,
@@ -292,7 +292,7 @@ pub const HostedOsiFuncs = extern struct {
     _h_restart_host: ?*const fn () callconv(.c) i32 = null,
     _h_config_host_power_save_hal_impl: ?*const fn (u32, ?*anyopaque, u32, i32) callconv(.c) i32 = null,
     _h_start_host_power_save_hal_impl: ?*const fn (u32) callconv(.c) i32 = null,
-    _h_event_post: ?*const fn (esp_event_base_t, i32, ?*anyopaque, usize, u32) callconv(.c) i32 = null,
+    _h_event_post: ?*const fn (EspEventBase, i32, ?*anyopaque, usize, u32) callconv(.c) i32 = null,
 };
 
 pub const HostedConfig = extern struct {
@@ -311,31 +311,31 @@ pub extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8,
 pub extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
 
 pub extern fn ra8_gpio_attach_irq(
-    pin: ra8_port_pin_t,
+    pin: PortPin,
     irq_num: u8,
     cfg: *const Ra8GpioIrqCfg,
     handler: *const fn (?*anyopaque) callconv(.c) void,
     ctx: ?*anyopaque,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_detach_irq(pin: ra8_port_pin_t, irq_num: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_release(pin: ra8_port_pin_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_pfs_route_peripheral(pin: ra8_port_pin_t, psel: u8, owner: [*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_sci_spi_init(channel: u8, cfg: *const Ra8SciSpiCfg) callconv(.c) ra8_err_t;
-pub extern fn ra8_sci_spi_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_spi_bus_bind_sci_spi(bus: *Ra8IoSpiBus, channel: u8) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_detach_irq(pin: PortPin, irq_num: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_release(pin: PortPin) callconv(.c) Ra8Err;
+pub extern fn ra8_pfs_route_peripheral(pin: PortPin, psel: u8, owner: [*:0]const u8) callconv(.c) Ra8Err;
+pub extern fn ra8_sci_spi_init(channel: u8, cfg: *const Ra8SciSpiCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_sci_spi_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_io_spi_bus_bind_sci_spi(bus: *Ra8IoSpiBus, channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_io_spi_bus_write_read(
     bus: *const Ra8IoSpiBus,
     tx: ?*const anyopaque,
     rx: ?*anyopaque,
     len: u32,
     width: u8,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_reset_get_cause(out_cause: *ra8_reset_cause_t) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_reset_get_cause(out_cause: *ResetCause) callconv(.c) Ra8Err;
 pub extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-pub extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) ra8_err_t;
+pub extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) Ra8Err;
 
 pub extern fn ra8_esp_hosted_port_is_ready() callconv(.c) bool;
-pub extern fn ra8_esp_hosted_pin_irq_num(pin: ra8_port_pin_t) callconv(.c) u8;
+pub extern fn ra8_esp_hosted_pin_irq_num(pin: PortPin) callconv(.c) u8;
 pub extern fn ra8_esp_hosted_log_write(level: i32, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void;
 pub extern fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void;
 
@@ -343,29 +343,29 @@ pub extern fn priv_ra8_esp_hosted_log_vwrite(level: i32, tag: ?[*:0]const u8, fm
 pub extern fn priv_ra8_esp_hosted_fmt_utoa(buf: ?[*]u8, value: u64, base: u8, upper: bool) callconv(.c) u8;
 pub extern fn priv_ra8_esp_hosted_gpio_pin_interface() callconv(.c) *const Ra8PinInterface;
 pub extern fn priv_ra8_esp_hosted_gpio_edge_register(
-    pin: ra8_port_pin_t,
+    pin: PortPin,
     sense: u8,
     handler: ?*const fn (?*anyopaque) callconv(.c) void,
     arg: ?*anyopaque,
-) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_unregister(pin: ra8_port_pin_t) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_gpio_bind(out: ?*HostedOsiFuncs) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_spi_open(sci_channel: u8, pclk_hz: u32, sck_hz: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_spi_close() callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_spi_bind(out: ?*HostedOsiFuncs) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_osi_bind_all(out: ?*HostedOsiFuncs) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_gpio_edge_unregister(pin: PortPin) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_gpio_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_spi_open(sci_channel: u8, pclk_hz: u32, sck_hz: u32) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_spi_close() callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_spi_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_osi_bind_all(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
 pub extern fn priv_ra8_esp_hosted_osi_bind_absent(out: ?*HostedOsiFuncs) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_rtos_init() callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_rtos_bind(out: ?*HostedOsiFuncs) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_rtos_bind_pool(out: ?*HostedOsiFuncs) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_rtos_bind_sync(out: ?*HostedOsiFuncs) callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) ra8_err_t;
+pub extern fn priv_ra8_esp_hosted_rtos_init() callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_rtos_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_rtos_bind_pool(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_rtos_bind_sync(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) Ra8Err;
 pub extern fn priv_ra8_esp_hosted_rtos_pool_stats(out_available: ?*u32, out_fragments: ?*u32) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) ra8_err_t;
-pub extern fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) ra8_err_t;
+pub extern fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) Ra8Err;
+pub extern fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) Ra8Err;
 pub extern fn priv_ra8_esp_hosted_rtos_slot_take(used: ?[*]bool, count: u32) callconv(.c) u32;
 pub extern fn priv_ra8_esp_hosted_rtos_slot_index(
     handle: ?*const anyopaque,

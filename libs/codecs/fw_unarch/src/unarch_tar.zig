@@ -38,8 +38,8 @@ pub const Budget = fw_core.decomp.Budget;
 /// unarch_read_fn: the positioned byte reader the archive backs onto.
 pub const unarch_read_fn = *const fn (ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
 
-/// unarch_tar_t: one open archive plus the walk's running budget.
-pub const unarch_tar_t = extern struct {
+/// UnarchTar: one open archive plus the walk's running budget.
+pub const UnarchTar = extern struct {
     read: ?unarch_read_fn = null,
     ctx: ?*anyopaque = null,
     size: u64 = 0,
@@ -47,8 +47,8 @@ pub const unarch_tar_t = extern struct {
     live: bool = false,
 };
 
-/// unarch_tar_entry_t: one decoded member descriptor.
-pub const unarch_tar_entry_t = extern struct {
+/// UnarchTarEntry: one decoded member descriptor.
+pub const UnarchTarEntry = extern struct {
     data_off: u64 = 0,
     size: u64 = 0,
     next_off: u64 = 0,
@@ -75,7 +75,7 @@ var s_tar_meta_scratch: [k_unarch_tar_pax_max]u8 = undefined;
 
 /// Read one full header block at `off`, bounds-checked: a block that would
 /// overrun the archive or a short read from the backing rejects the member.
-fn internal_read_block(t: *unarch_tar_t, off: u64, block: *[k_unarch_tar_block]u8) u16 {
+fn internal_read_block(t: *UnarchTar, off: u64, block: *[k_unarch_tar_block]u8) u16 {
     if (t.size < k_unarch_tar_block or off > t.size - k_unarch_tar_block) {
         return k_ra8_err_validation_failed; // partial trailing block
     }
@@ -110,7 +110,7 @@ fn internal_next_off(off: u64, dsize: u64, next: *u64) u16 {
 /// k_unarch_tar_pax_max, reads it whole, and applies it. A pax header
 /// contributes path / size overrides; a longname contributes the
 /// NUL-stripped name. Skipped meta kinds ('g', 'K') never arrive here.
-fn internal_meta_consume(t: *unarch_tar_t, type_tag: u8, doff: u64, dsize: u64, meta: *Meta) u16 {
+fn internal_meta_consume(t: *UnarchTar, type_tag: u8, doff: u64, dsize: u64, meta: *Meta) u16 {
     if (dsize > k_unarch_tar_pax_max) {
         return k_ra8_err_validation_failed; // meta flood: reject the member
     }
@@ -213,13 +213,13 @@ fn internal_decode_header(
 /// fields), bounds the data area against the archive and the policy's
 /// output cap, and charges the entry budget.
 fn internal_finish_member(
-    t: *unarch_tar_t,
+    t: *UnarchTar,
     block: *[k_unarch_tar_block]u8,
     off: u64,
     type_tag: u8,
     dsize: u64,
     meta: *Meta,
-    out: *unarch_tar_entry_t,
+    out: *UnarchTarEntry,
 ) u16 {
     var msize = dsize;
     if (meta.have_size) {
@@ -274,7 +274,7 @@ pub export fn unarch_tar_probe(block: ?[*]const u8, len: usize) callconv(.c) boo
 /// The policy is validated and the walk's budget initialised here; the
 /// budget then accumulates across every unarch_tar_next call.
 pub export fn unarch_tar_open(
-    t: ?*unarch_tar_t,
+    t: ?*UnarchTar,
     read: ?unarch_read_fn,
     ctx: ?*anyopaque,
     size: u64,
@@ -316,11 +316,11 @@ pub export fn unarch_tar_open(
 /// All offset arithmetic is overflow-checked: a hostile size field cannot
 /// wrap the walk backwards.
 pub export fn unarch_tar_next(
-    t: ?*unarch_tar_t,
+    t: ?*UnarchTar,
     off: u64,
     name_buf: ?[*]u8,
     name_cap: u16,
-    out: ?*unarch_tar_entry_t,
+    out: ?*UnarchTarEntry,
 ) callconv(.c) u16 {
     if (t == null or out == null) {
         return k_ra8_err_null_ptr;
@@ -390,8 +390,8 @@ pub export fn unarch_tar_next(
 /// backing is rejected fail-closed; an empty member reads as ok with zero
 /// bytes.
 pub export fn unarch_tar_read(
-    t: ?*const unarch_tar_t,
-    ent: ?*const unarch_tar_entry_t,
+    t: ?*const UnarchTar,
+    ent: ?*const UnarchTarEntry,
     buf: ?*anyopaque,
     cap: usize,
     got: ?*usize,

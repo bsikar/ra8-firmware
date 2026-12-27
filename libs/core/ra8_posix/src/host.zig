@@ -7,12 +7,12 @@ const impl = @import("host_impl.zig");
 const t = @import("posix_types.zig");
 
 pub export fn ra8_host_open(
-    host_opt: ?*t.ra8_host_t,
-    cfg_opt: ?*const t.ra8_host_cfg_t,
-) callconv(.c) t.ra8_err_t {
+    host_opt: ?*t.Host,
+    cfg_opt: ?*const t.HostCfg,
+) callconv(.c) t.Ra8Err {
     return impl.open(host_opt, cfg_opt);
 }
 
-pub export fn ra8_host_close(host_opt: ?*t.ra8_host_t) callconv(.c) t.ra8_err_t {
+pub export fn ra8_host_close(host_opt: ?*t.Host) callconv(.c) t.Ra8Err {
     return impl.close(host_opt);
 }

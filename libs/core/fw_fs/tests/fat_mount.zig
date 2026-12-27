@@ -21,7 +21,7 @@ test "internal_bps_valid accepts powers of two inside the range" {
 }
 
 test "internal_compute_geometry derives regions and the FAT type" {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+    var m = std.mem.zeroes(c.FsMount);
     m.bytes_per_sector = 512;
     m.reserved_sectors = 32;
     m.num_fats = 2;
@@ -38,7 +38,7 @@ test "internal_compute_geometry derives regions and the FAT type" {
 }
 
 test "internal_compute_geometry refuses a medium that ends too early" {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+    var m = std.mem.zeroes(c.FsMount);
     m.bytes_per_sector = 512;
     m.reserved_sectors = 32;
     m.num_fats = 2;
@@ -67,7 +67,7 @@ test "internal_mbr_select_entry reads primary entries" {
 }
 
 test "internal_locate_indexed dispatches on sector 0" {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+    var m = std.mem.zeroes(c.FsMount);
     const scratch = &fs.fat_state.g_fs_scratch;
     @memset(scratch, 0);
     var base: u64 = 0;

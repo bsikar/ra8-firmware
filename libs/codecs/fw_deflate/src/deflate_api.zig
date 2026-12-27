@@ -51,30 +51,52 @@ pub const TDEFL_FULL_FLUSH: i32 = 3;
 pub const TDEFL_FINISH: i32 = 4;
 
 const is_arm_short_enums = builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding;
-pub const tdefl_status_t = if (is_arm_short_enums) i8 else i32;
-pub const tdefl_flush_t = if (is_arm_short_enums) u8 else i32;
+pub const TdeflStatus = if (is_arm_short_enums) i8 else i32;
+pub const TdeflFlush = if (is_arm_short_enums) u8 else i32;
 pub const TdeflPutBufFn = *const fn (?*const anyopaque, i32, ?*anyopaque) callconv(.c) i32;
 
-// ---- Host libc heap helpers (disabled on freestanding firmware) ------------
+// ---- Host heap helpers (disabled on freestanding firmware) -----------------
+
+const HostAllocHeader = extern struct {
+    len: usize,
+    _pad: usize = 0,
+};
 
 pub fn hostMalloc(size: usize) ?*anyopaque {
-    if (builtin.os.tag == .freestanding) return null;
+    if (comptime builtin.os.tag == .freestanding) return null;
     if (size == 0) return null;
-    return std.c.malloc(size);
+    const total = std.math.add(usize, @sizeOf(HostAllocHeader), size) catch return null;
+    const raw = std.heap.c_allocator.alignedAlloc(u8, .@"16", total) catch return null;
+    const hdr: *HostAllocHeader = @ptrCast(raw.ptr);
+    hdr.* = .{ .len = size };
+    return @ptrCast(raw.ptr + @sizeOf(HostAllocHeader));
 }
 
 pub fn hostFree(ptr: ?*anyopaque) void {
-    if (builtin.os.tag == .freestanding) return;
-    if (ptr) |p| std.c.free(p);
+    if (comptime builtin.os.tag == .freestanding) return;
+    const p = ptr orelse return;
+    const data_ptr: [*]u8 = @ptrCast(p);
+    const base: [*]align(16) u8 = @alignCast(data_ptr - @sizeOf(HostAllocHeader));
+    const hdr: *const HostAllocHeader = @ptrCast(base);
+    std.heap.c_allocator.free(base[0 .. @sizeOf(HostAllocHeader) + hdr.len]);
 }
 
 pub fn hostRealloc(ptr: ?*anyopaque, size: usize) ?*anyopaque {
-    if (builtin.os.tag == .freestanding) return null;
+    if (comptime builtin.os.tag == .freestanding) return null;
     if (size == 0) {
         hostFree(ptr);
         return null;
     }
-    return std.c.realloc(ptr, size);
+    const old_ptr = ptr orelse return hostMalloc(size);
+    const old_data: [*]const u8 = @ptrCast(old_ptr);
+    const old_base: [*]align(16) const u8 = @alignCast(old_data - @sizeOf(HostAllocHeader));
+    const old_hdr: *const HostAllocHeader = @ptrCast(old_base);
+    const new_ptr = hostMalloc(size) orelse return null;
+    const new_data: [*]u8 = @ptrCast(new_ptr);
+    const copy_len = @min(old_hdr.len, size);
+    @memcpy(new_data[0..copy_len], old_data[0..copy_len]);
+    hostFree(old_ptr);
+    return new_ptr;
 }
 
 pub export fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void {
@@ -385,7 +407,7 @@ pub export fn fw_deflate_init(
     put_buf_func: ?TdeflPutBufFn,
     put_buf_user: ?*anyopaque,
     flags: i32,
-) callconv(.c) tdefl_status_t {
+) callconv(.c) TdeflStatus {
     const c = alignedMut(CompatDeflater, d) orelse return TDEFL_STATUS_BAD_PARAM;
     c.put_buf_func = put_buf_func;
     c.put_buf_user = put_buf_user;
@@ -404,8 +426,8 @@ pub export fn fw_deflate_buffer(
     d: ?*anyopaque,
     in_buf: ?*const anyopaque,
     in_buf_size: usize,
-    flush: tdefl_flush_t,
-) callconv(.c) tdefl_status_t {
+    flush: TdeflFlush,
+) callconv(.c) TdeflStatus {
     const c = alignedMut(CompatDeflater, d) orelse return TDEFL_STATUS_BAD_PARAM;
     if (c.finished) return TDEFL_STATUS_BAD_PARAM;
 
@@ -471,8 +493,8 @@ pub export fn fw_deflate_step(
     in_buf_size: ?*usize,
     out_buf: ?*anyopaque,
     out_buf_size: ?*usize,
-    flush: tdefl_flush_t,
-) callconv(.c) tdefl_status_t {
+    flush: TdeflFlush,
+) callconv(.c) TdeflStatus {
     const raw = d orelse return TDEFL_STATUS_BAD_PARAM;
     const c = alignedMut(CompatDeflater, raw) orelse return TDEFL_STATUS_BAD_PARAM;
     const in_sz_ptr = in_buf_size orelse return TDEFL_STATUS_BAD_PARAM;

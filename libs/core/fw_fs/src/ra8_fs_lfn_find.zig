@@ -36,7 +36,7 @@ pub const LfnState = lf.LfnState;
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_not_found: u16 = c.k_ra8_err_not_found;
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 const dirent_len: usize = @intCast(c.k_ra8_fs_dir_entry_bytes);
 const name_off: usize = @intCast(c.k_dir_off_name);
 const attr_off: usize = @intCast(c.k_dir_off_attr);
@@ -111,7 +111,7 @@ pub fn scanSector(
 /// never matches. Not thread-safe; the caller serialises directory access.
 pub export fn priv_dir_find_long(
     m: *const Mount,
-    loc: *const c.dir_loc_t,
+    loc: *const c.DirLoc,
     want: ?[*:0]const u8,
     out_lba: *u64,
     out_entry_off: *u32,
@@ -129,7 +129,7 @@ pub export fn priv_dir_find_long(
     if (nerr != ok) {
         return nerr;
     }
-    var w = std.mem.zeroes(c.dir_walk_t);
+    var w = std.mem.zeroes(c.DirWalk);
     fs_dir_walk.priv_dir_walk_init_loc(m, loc, &w);
     var s: LfnState = std.mem.zeroes(LfnState);
     lf.priv_lfn_reset(&s);
@@ -165,7 +165,7 @@ pub export fn priv_dir_find_long(
 /// Not thread-safe; the caller serialises directory access.
 pub fn priv_dir_lookup_any(
     m: *const Mount,
-    loc: *const c.dir_loc_t,
+    loc: *const c.DirLoc,
     leaf: [*:0]const u8,
     out_lba: *u64,
     out_entry_off: *u32,
@@ -195,8 +195,8 @@ const name_len: u32 = @intCast(c.k_dir_name_field_len);
 /// its sector, byte offset and full 32-byte image. Deleted (0xE5) and LFN
 /// (attr 0x0F) slots are skipped, the end-of-directory marker (0x00) stops
 /// the scan early, and the walk running off the directory answers not_found.
-pub fn priv_dir_find(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, name83: [*]const u8, out_lba: *u64, out_entry_off: *u32, out_entry: [*]u8) u16 {
-    var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
+pub fn priv_dir_find(m: *const c.FsMount, loc: *const c.DirLoc, name83: [*]const u8, out_lba: *u64, out_entry_off: *u32, out_entry: [*]u8) u16 {
+    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
     fs_dir_walk.priv_dir_walk_init_loc(m, loc, &w);
     var eod: u8 = 0;
     const buf = fs_fat_bytes.priv_sec_walk();

@@ -22,7 +22,7 @@ pub fn checkDeclared(limits: Limits, comp_size: u64, out_size: u64) Breach!void 
     return budget.checkDeclared(limits, comp_size, out_size);
 }
 
-pub fn breachToCode(breach: Breach) err.ra8_err_t {
+pub fn breachToCode(breach: Breach) err.Err {
     return switch (breach) {
         error.OutputCap => err.k_ra8_err_decomp_output_cap,
         error.Ratio => err.k_ra8_err_decomp_ratio,
@@ -32,7 +32,7 @@ pub fn breachToCode(breach: Breach) err.ra8_err_t {
     };
 }
 
-pub fn budgetInit(tracker: *Budget, limits: ?*const Limits) err.ra8_err_t {
+pub fn budgetInit(tracker: *Budget, limits: ?*const Limits) err.Err {
     tracker.* = .{};
     const bound = limits orelse {
         tracker.limits = policy.default();
@@ -43,22 +43,22 @@ pub fn budgetInit(tracker: *Budget, limits: ?*const Limits) err.ra8_err_t {
     return err.k_ra8_ok;
 }
 
-pub fn budgetChargeOutput(tracker: *Budget, in_total: u64, out_delta: u64) err.ra8_err_t {
+pub fn budgetChargeOutput(tracker: *Budget, in_total: u64, out_delta: u64) err.Err {
     tracker.chargeOutput(in_total, out_delta) catch |breach| return breachToCode(breach);
     return err.k_ra8_ok;
 }
 
-pub fn budgetChargeEntry(tracker: *Budget) err.ra8_err_t {
+pub fn budgetChargeEntry(tracker: *Budget) err.Err {
     tracker.chargeEntry() catch |breach| return breachToCode(breach);
     return err.k_ra8_ok;
 }
 
-pub fn budgetChargeIter(tracker: *Budget) err.ra8_err_t {
+pub fn budgetChargeIter(tracker: *Budget) err.Err {
     tracker.chargeIter() catch |breach| return breachToCode(breach);
     return err.k_ra8_ok;
 }
 
-pub fn checkDeclaredCode(limits: *const Limits, comp_size: u64, out_size: u64) err.ra8_err_t {
+pub fn checkDeclaredCode(limits: *const Limits, comp_size: u64, out_size: u64) err.Err {
     budget.checkDeclared(limits.*, comp_size, out_size) catch |breach| return breachToCode(breach);
     return err.k_ra8_ok;
 }
@@ -76,7 +76,7 @@ const Bridge = struct {
     }
 };
 
-pub fn zipEntryPreflight(read: ?ReadFn, ctx: ?*anyopaque, archive_size: u64) err.ra8_err_t {
+pub fn zipEntryPreflight(read: ?ReadFn, ctx: ?*anyopaque, archive_size: u64) err.Err {
     const callback = read orelse return err.k_ra8_err_null_ptr;
     var bridge = Bridge{ .read = callback, .ctx = ctx };
     var scratch: [zip_eocd.scratch_bytes]u8 = undefined;

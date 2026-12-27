@@ -19,7 +19,7 @@ pub const k_ra8_err_out_of_range = types.k_ra8_err_out_of_range;
 pub const k_ra8_err_protocol_error = types.k_ra8_err_protocol_error;
 pub const k_ra8_err_validation_failed = types.k_ra8_err_validation_failed;
 pub const k_ra8_err_null_ptr = types.k_ra8_err_null_ptr;
-pub const ra8_err_t = types.ra8_err_t;
+pub const Ra8Err = types.Ra8Err;
 pub const k_ra8_fs_max_files = types.k_ra8_fs_max_files;
 pub const k_ra8_fs_max_mounts = types.k_ra8_fs_max_mounts;
 pub const k_ra8_fs_short_name_len = types.k_ra8_fs_short_name_len;
@@ -31,7 +31,7 @@ pub const k_ra8_fs_fat_max_file_bytes = types.k_ra8_fs_fat_max_file_bytes;
 pub const k_ra8_fs_mode_read = types.k_ra8_fs_mode_read;
 pub const k_ra8_fs_mode_write = types.k_ra8_fs_mode_write;
 pub const k_ra8_fs_mode_append = types.k_ra8_fs_mode_append;
-pub const ra8_fs_mode_t = types.ra8_fs_mode_t;
+pub const FsMode = types.FsMode;
 pub const k_ra8_fs_attr_read_only = types.k_ra8_fs_attr_read_only;
 pub const k_ra8_fs_attr_volume_id = types.k_ra8_fs_attr_volume_id;
 pub const k_ra8_fs_attr_directory = types.k_ra8_fs_attr_directory;
@@ -42,13 +42,13 @@ pub const k_ra8_fs_type_fat12 = types.k_ra8_fs_type_fat12;
 pub const k_ra8_fs_type_fat16 = types.k_ra8_fs_type_fat16;
 pub const k_ra8_fs_type_fat32 = types.k_ra8_fs_type_fat32;
 pub const k_ra8_fs_type_exfat = types.k_ra8_fs_type_exfat;
-pub const ra8_fs_type_t = types.ra8_fs_type_t;
-pub const ra8_fs_format_opts_t = types.ra8_fs_format_opts_t;
-pub const ra8_fs_dirent_t = types.ra8_fs_dirent_t;
-pub const ra8_fs_datetime_t = types.ra8_fs_datetime_t;
-pub const ra8_fs_timestamp_t = types.ra8_fs_timestamp_t;
-pub const ra8_fs_stat_t = types.ra8_fs_stat_t;
-pub const ra8_fs_listdir_cb_t = types.ra8_fs_listdir_cb_t;
+pub const FsType = types.FsType;
+pub const FsFormatOpts = types.FsFormatOpts;
+pub const FsDirent = types.FsDirent;
+pub const FsDateTime = types.FsDateTime;
+pub const FsTimestamp = types.FsTimestamp;
+pub const FsStat = types.FsStat;
+pub const FsListDirCb = types.FsListDirCb;
 pub const k_ra8_fs_partition_auto = types.k_ra8_fs_partition_auto;
 pub const k_fs_free_unknown = types.k_fs_free_unknown;
 pub const k_fs_alloc_slots = types.k_fs_alloc_slots;
@@ -298,8 +298,8 @@ pub const k_word_mask = types.k_word_mask;
 pub const k_max_8_3_name = types.k_max_8_3_name;
 pub const k_filename_base_len = types.k_filename_base_len;
 pub const k_filename_ext_len = types.k_filename_ext_len;
-pub const dir_walk_t = types.dir_walk_t;
-pub const dir_loc_t = types.dir_loc_t;
+pub const DirWalk = types.DirWalk;
+pub const DirLoc = types.DirLoc;
 pub const k_lfn_off_seq = types.k_lfn_off_seq;
 pub const k_lfn_off_checksum = types.k_lfn_off_checksum;
 pub const k_lfn_seq_order_mask = types.k_lfn_seq_order_mask;
@@ -314,16 +314,16 @@ pub const k_lfn_alias_tail_max = types.k_lfn_alias_tail_max;
 pub const k_name_kind_invalid = types.k_name_kind_invalid;
 pub const k_name_kind_short = types.k_name_kind_short;
 pub const k_name_kind_long = types.k_name_kind_long;
-pub const ra8_fs_name_kind_t = types.ra8_fs_name_kind_t;
-pub const dir_pos_t = types.dir_pos_t;
-pub const dir_slot_t = types.dir_slot_t;
-pub const dir_target_t = types.dir_target_t;
-pub const dir_insert_t = types.dir_insert_t;
-pub const exfat_cursor_t = types.exfat_cursor_t;
+pub const FsNameKind = types.FsNameKind;
+pub const DirPos = types.DirPos;
+pub const DirSlot = types.DirSlot;
+pub const DirTarget = types.DirTarget;
+pub const DirInsert = types.DirInsert;
+pub const ExfatCursor = types.ExfatCursor;
 pub const k_exfat_set_max_entries = types.k_exfat_set_max_entries;
 pub const k_exfat_set_writable = types.k_exfat_set_writable;
 pub const k_exfat_set_min_entries = types.k_exfat_set_min_entries;
-pub const exfat_setpos_t = types.exfat_setpos_t;
+pub const ExfatSetPos = types.ExfatSetPos;
 pub const k_dir_off_crt_time_tenth = types.k_dir_off_crt_time_tenth;
 pub const k_dir_off_crt_time = types.k_dir_off_crt_time;
 pub const k_dir_off_crt_date = types.k_dir_off_crt_date;
@@ -365,7 +365,7 @@ pub const k_fs_utc_span_min = types.k_fs_utc_span_min;
 pub const k_fs_utc_span_max = types.k_fs_utc_span_max;
 pub const k_utf_byte_mask = types.k_utf_byte_mask;
 pub const k_utf_byte_shift = types.k_utf_byte_shift;
-pub const ra8_fs_space_t = types.ra8_fs_space_t;
+pub const FsSpace = types.FsSpace;
 pub const k_ra8_fs_attr_settable = types.k_ra8_fs_attr_settable;
 pub const k_ra8_fs_check_unknown = types.k_ra8_fs_check_unknown;
 pub const k_ra8_fs_check_fault_bad_fat_value = types.k_ra8_fs_check_fault_bad_fat_value;
@@ -378,20 +378,20 @@ pub const k_ra8_fs_check_fault_bad_name_hash = types.k_ra8_fs_check_fault_bad_na
 pub const k_ra8_fs_check_fault_bitmap_ref_unset = types.k_ra8_fs_check_fault_bitmap_ref_unset;
 pub const k_ra8_fs_check_fault_free_count_bad = types.k_ra8_fs_check_fault_free_count_bad;
 pub const k_ra8_fs_check_fault_scan_truncated = types.k_ra8_fs_check_fault_scan_truncated;
-pub const ra8_fs_check_fault_kind_t = types.ra8_fs_check_fault_kind_t;
-pub const ra8_fs_check_report_t = types.ra8_fs_check_report_t;
+pub const FsCheckFaultKind = types.FsCheckFaultKind;
+pub const FsCheckReport = types.FsCheckReport;
 pub const k_ra8_fs_check_max_dirs = types.k_ra8_fs_check_max_dirs;
-pub const fat_dir_stack_t = types.fat_dir_stack_t;
-pub const ra8_fs_backend_t = extern struct {
-    read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) ra8_err_t,
-    write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) ra8_err_t,
-    get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) ra8_err_t,
-    erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) ra8_err_t,
+pub const FatDirStack = types.FatDirStack;
+pub const FsBackend = extern struct {
+    read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) Ra8Err,
+    write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) Ra8Err,
+    get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) Ra8Err,
+    erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) Ra8Err,
     ctx: ?*anyopaque,
 };
-pub const ra8_fs_mount_t = extern struct {
-    backend: ra8_fs_backend_t,
-    type: ra8_fs_type_t,
+pub const FsMount = extern struct {
+    backend: FsBackend,
+    type: FsType,
     bytes_per_sector: u32,
     sectors_per_cluster: u32,
     reserved_sectors: u32,
@@ -408,12 +408,12 @@ pub const ra8_fs_mount_t = extern struct {
     in_use: u8,
     exfat_upcase_ok: u8,
 };
-pub const ra8_fs_dir_t = extern struct {
+pub const FsDir = extern struct {
     state: [640]u8 align(8),
     is_open: bool,
 };
-pub const ra8_fs_file_t = extern struct {
-    mount: ?*ra8_fs_mount_t,
+pub const FsFile = extern struct {
+    mount: ?*FsMount,
     first_cluster: u32,
     cur_cluster: u32,
     walk_cache_idx: u32,
@@ -428,33 +428,33 @@ pub const ra8_fs_file_t = extern struct {
     entry_set_count: u32,
     alloc_clusters: u32,
     tail_cluster: u32,
-    mode: ra8_fs_mode_t,
+    mode: FsMode,
     in_use: u8,
     no_fat_chain: u8,
     dirty: u8,
 };
-pub const ra8_fs_clock_t = extern struct {
-    now: ?*const fn (ctx: ?*anyopaque, out: *ra8_fs_datetime_t) callconv(.c) ra8_err_t,
+pub const FsClock = extern struct {
+    now: ?*const fn (ctx: ?*anyopaque, out: *FsDateTime) callconv(.c) Ra8Err,
     ctx: ?*anyopaque,
 };
-pub const lfn_state_t = extern struct {
+pub const LfnState = extern struct {
     units: [247]u16,
     checksum: u8,
     have: u8,
 };
-pub const exfat_dir_t = extern struct {
+pub const ExfatDir = extern struct {
     cluster: u32,
     contig_end: u32,
     self_cluster: u32,
     self_index: u32,
 };
-pub const exfat_dir_stack_t = extern struct {
-    items: ?[*]exfat_dir_t,
+pub const ExfatDirStack = extern struct {
+    items: ?[*]ExfatDir,
     top: u32,
     truncated: u8,
 };
-pub const ra8_fs_fmt_geom_t = extern struct {
-    type: ra8_fs_type_t,
+pub const FsFmtGeom = extern struct {
+    type: FsType,
     total_sectors: u64,
     bytes_per_sector: u32,
     sectors_per_cluster: u32,
@@ -464,9 +464,9 @@ pub const ra8_fs_fmt_geom_t = extern struct {
     root_sectors: u32,
     count_of_clusters: u32,
 };
-pub const ra8_fs_check_ctx_t = extern struct {
-    m: ?*ra8_fs_mount_t,
-    rep: ?*ra8_fs_check_report_t,
+pub const FsCheckCtx = extern struct {
+    m: ?*FsMount,
+    rep: ?*FsCheckReport,
     bitmap: ?[*]u8,
     bitmap_bits: u32,
 };

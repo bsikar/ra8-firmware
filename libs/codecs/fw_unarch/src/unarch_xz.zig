@@ -38,7 +38,7 @@ extern fn unarch_xz_pool_alloc(size: u32) callconv(.c) ?*anyopaque;
 
 pub const unarch_read_fn = *const fn (ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
 
-pub const unarch_xz_stream_t = extern struct {
+pub const UnarchXzStream = extern struct {
     dec: ?*anyopaque = null,
     live: bool = false,
 };
@@ -61,7 +61,7 @@ pub export fn unarch_xz_magic(sig: ?[*]const u8, sig_len: usize) callconv(.c) bo
     return fw_xz.magic(sig.?[0..sig_len]);
 }
 
-pub export fn unarch_xz_stream_begin(xs: ?*unarch_xz_stream_t, scratch: ?*anyopaque, scratch_len: u32) callconv(.c) u16 {
+pub export fn unarch_xz_stream_begin(xs: ?*UnarchXzStream, scratch: ?*anyopaque, scratch_len: u32) callconv(.c) u16 {
     if (xs == null) return k_ra8_err_null_ptr;
     xs.?.* = .{};
     if (scratch == null) return k_ra8_err_null_ptr;
@@ -104,7 +104,7 @@ pub export fn unarch_xz_stream_begin(xs: ?*unarch_xz_stream_t, scratch: ?*anyopa
 }
 
 pub export fn unarch_xz_stream_run(
-    xs: ?*unarch_xz_stream_t,
+    xs: ?*UnarchXzStream,
     in: ?[*]const u8,
     in_len: usize,
     in_used: ?*usize,
@@ -135,7 +135,7 @@ pub export fn unarch_xz_stream_run(
     return k_ra8_ok;
 }
 
-pub export fn unarch_xz_stream_end(xs: ?*unarch_xz_stream_t) callconv(.c) void {
+pub export fn unarch_xz_stream_end(xs: ?*UnarchXzStream) callconv(.c) void {
     if (xs == null) return;
     if (!xs.?.live) return;
     unarch_xz_pool_reset();
@@ -151,7 +151,7 @@ const UnwrapState = struct {
     out_cap: usize,
     in_off: u64 = 0,
     total_out: usize = 0,
-    xs: unarch_xz_stream_t = .{},
+    xs: UnarchXzStream = .{},
     budget: Budget = .{},
     chunk: [k_xz_chunk]u8 = undefined,
 };
@@ -378,7 +378,7 @@ test "undersized arena is no_mem" {
 }
 
 test "session begin/run/end happy path and guards" {
-    var xs: unarch_xz_stream_t = .{};
+    var xs: UnarchXzStream = .{};
     var out: [8192]u8 align(8) = undefined;
     // Nulls and size guards.
     try std.testing.expectEqual(@as(u16, k_ra8_err_null_ptr), unarch_xz_stream_begin(null, &s_scratch, s_scratch.len));
@@ -408,9 +408,9 @@ test "session begin/run/end happy path and guards" {
     unarch_xz_stream_end(&xs);
     try std.testing.expectEqual(@as(u16, k_ra8_ok), unarch_xz_stream_begin(&xs, &s_scratch, s_scratch.len));
     // Run on a dead session is invalid_state; a second live begin is busy.
-    var dead: unarch_xz_stream_t = .{};
+    var dead: UnarchXzStream = .{};
     try std.testing.expectEqual(@as(u16, k_ra8_err_invalid_state), unarch_xz_stream_run(&dead, data.ptr, data.len, &used, &out, out.len, &produced, &end));
-    var second: unarch_xz_stream_t = .{};
+    var second: UnarchXzStream = .{};
     try std.testing.expectEqual(@as(u16, k_ra8_err_busy), unarch_xz_stream_begin(&second, &s_scratch, s_scratch.len));
     unarch_xz_stream_end(&xs);
     // End is safe on null and on a never-begun session.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the C membrane: the null guards, the `ra8_err_t` codes, and the
+//! Tests for the C membrane: the null guards, the `Ra8Err` codes, and the
 //! out-parameters the C callers read back.
 
 const std = @import("std");

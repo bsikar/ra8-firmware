@@ -17,34 +17,34 @@ pub const Id = struct {
     pub const resp: u32 = @backingInt(schema.RpcId.resp_feature_control);
 };
 
-fn opened(link: ?*c.fw_c6link_t) error{ Null, Closed }!*c.fw_c6link_t {
+fn opened(link: ?*c.Link) error{ Null, Closed }!*c.Link {
     const handle = link orelse return error.Null;
     if (!handle.open) return error.Closed;
     return handle;
 }
 
-fn guardCode(err: error{ Null, Closed }) c.ra8_err_t {
+fn guardCode(err: error{ Null, Closed }) c.Ra8Err {
     return switch (err) {
         error.Null => Err.null_ptr,
         error.Closed => Err.not_initialized,
     };
 }
 
-fn isTransportFault(err: c.ra8_err_t) bool {
+fn isTransportFault(err: c.Ra8Err) bool {
     return err == Err.hw_timeout or err == Err.spi_error or err == Err.timeout or err == Err.busy;
 }
 
-fn featureControl(handle: *c.fw_c6link_t, command: schema.RpcFeatureCommand) c.ra8_err_t {
+fn featureControl(handle: *c.Link, command: schema.RpcFeatureCommand) c.Ra8Err {
     var req = schema.RpcMessage.initCmd(0, .{ .feature_control = .{
         .feature = .bluetooth,
         .command = command,
         .option = .none,
     } });
-    var take = c.fw_c6link_take_ctx_t{ .link = handle, .out = null, .rpc_id = Id.req };
+    var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = Id.req };
     return rpc_call.call(handle, &req, .resp_feature_control, c.priv_c6link_take_resp, &take);
 }
 
-fn resetStaleController(handle: *c.fw_c6link_t) c.ra8_err_t {
+fn resetStaleController(handle: *c.Link) c.Ra8Err {
     const disabled = featureControl(handle, .bt_disable);
     if (isTransportFault(disabled)) return disabled;
     return featureControl(handle, .bt_deinit);
@@ -52,7 +52,7 @@ fn resetStaleController(handle: *c.fw_c6link_t) c.ra8_err_t {
 
 /// `fw_c6link_bt_stop`: disable and deinitialise the co-processor's Bluetooth
 /// controller. Deinit still runs when disable fails; disable's error wins.
-pub export fn fw_c6link_bt_stop(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_bt_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     const disabled = featureControl(handle, .bt_disable);
     const deinited = featureControl(handle, .bt_deinit);
@@ -61,7 +61,7 @@ pub export fn fw_c6link_bt_stop(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t 
 
 /// `fw_c6link_bt_start`: initialise and enable the co-processor's Bluetooth
 /// controller. Retries once after reset if the co-processor reports stale state.
-pub export fn fw_c6link_bt_start(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_bt_start(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     var inited = featureControl(handle, .bt_init);
     if (inited == Err.invalid_state) {

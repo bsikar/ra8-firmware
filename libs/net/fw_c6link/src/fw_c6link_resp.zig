@@ -30,7 +30,7 @@ const EspErr = struct {
 /// failures keep their meaning; `invalid_response`, component-specific codes
 /// and anything unknown become `protocol_error` (the raw value stays in the
 /// fault slot for anyone who needs it).
-fn remoteError(response: i32) c.ra8_err_t {
+fn remoteError(response: i32) c.Ra8Err {
     return switch (response) {
         EspErr.no_mem => Err.no_mem,
         EspErr.invalid_arg => Err.invalid_arg,
@@ -48,7 +48,7 @@ fn remoteError(response: i32) c.ra8_err_t {
 /// `priv_c6link_resp`: a null link is `null_ptr`. A nonzero `resp` names
 /// `rpc_id` and `resp` in the fault slot and returns the mapped error; zero
 /// clears the slot and returns `ok`.
-pub export fn priv_c6link_resp(link: ?*c.fw_c6link_t, rpc_id: u32, resp: i32) callconv(.c) c.ra8_err_t {
+pub export fn priv_c6link_resp(link: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     if (resp != 0) {
         handle.fault.rpc_id = rpc_id;

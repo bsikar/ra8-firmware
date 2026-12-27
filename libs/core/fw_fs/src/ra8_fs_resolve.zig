@@ -15,8 +15,8 @@ const c = @import("fs_api.zig");
 const fs_file = @import("ra8_fs_file.zig");
 const fs_lfn_find = @import("ra8_fs_lfn_find.zig");
 
-const Mount = c.ra8_fs_mount_t;
-const DirLoc = c.dir_loc_t;
+const Mount = c.FsMount;
+const DirLoc = c.DirLoc;
 const ok: u16 = c.k_ra8_ok;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_protocol_error: u16 = c.k_ra8_err_protocol_error;

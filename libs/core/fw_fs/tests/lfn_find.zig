@@ -31,7 +31,7 @@ fn scan(buf: []const u8, cur_lba: u64, s: *find.LfnState, want: []const u16, nne
 test "find_long matches a one-entry chain and reports the 8.3 entry" {
     fake.reset(fat16);
     fake.layLongName("long name.txt", sfn, 0);
-    var loc = std.mem.zeroes(c.dir_loc_t);
+    var loc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     var lba: u64 = 0;
     var off: u32 = 0;
@@ -47,7 +47,7 @@ test "find_long matches a one-entry chain and reports the 8.3 entry" {
 test "a leading slash is ignored" {
     fake.reset(fat16);
     fake.layLongName("long name.txt", sfn, 0);
-    var loc = std.mem.zeroes(c.dir_loc_t);
+    var loc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     var lba: u64 = 0;
     var off: u32 = 0;
@@ -59,7 +59,7 @@ test "a leading slash is ignored" {
 
 test "an empty directory reports not found" {
     fake.reset(fat16);
-    var loc = std.mem.zeroes(c.dir_loc_t);
+    var loc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     var lba: u64 = 0;
     var off: u32 = 0;
@@ -71,7 +71,7 @@ test "an empty directory reports not found" {
 test "a read error propagates" {
     fake.reset(fat16);
     fake.sector_read_err = 0x202;
-    var loc = std.mem.zeroes(c.dir_loc_t);
+    var loc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     var lba: u64 = 0;
     var off: u32 = 0;
@@ -85,7 +85,7 @@ test "a name past the LFN cap never matches" {
     fake.layLongName("long name.txt", sfn, 0);
     var long: [249:0]u8 = @splat('a');
     long[248] = 0; // 248 chars, one past the 247-unit cap
-    var loc = std.mem.zeroes(c.dir_loc_t);
+    var loc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     var lba: u64 = 0;
     var off: u32 = 0;

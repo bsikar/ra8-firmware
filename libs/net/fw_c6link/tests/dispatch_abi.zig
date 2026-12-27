@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_dispatch` on a real `fw_c6link_t`: the RPC, Ethernet and
+//! `priv_c6link_dispatch` on a real `Link`: the RPC, Ethernet and
 //! counted routes, a view that runs off the buffer, and null arguments. The C
 //! RPC decoder is stood in for by an export below.
 
@@ -28,14 +28,14 @@ const Seen = struct {
 
 var seen: Seen = .{};
 
-export fn priv_c6link_rpc_consume(link: *c.fw_c6link_t, payload: [*]const u8, len: u16) callconv(.c) bool {
+export fn priv_c6link_rpc_consume(link: *c.Link, payload: [*]const u8, len: u16) callconv(.c) bool {
     _ = link;
     seen.rpc_len = len;
     seen.rpc_first = payload[0];
     return true;
 }
 
-export fn priv_c6link_emit(link: *c.fw_c6link_t, ev: *const c.fw_c6link_event_t) callconv(.c) void {
+export fn priv_c6link_emit(link: *c.Link, ev: *const c.Event) callconv(.c) void {
     _ = link;
     seen.emitted_count += 1;
     seen.emitted_kind = ev.kind;
@@ -53,8 +53,8 @@ fn receiveHci(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) callconv(.c) vo
     seen.hci_first = payload.?[0];
 }
 
-fn newLink() c.fw_c6link_t {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+fn newLink() c.Link {
+    var link = std.mem.zeroes(c.Link);
     link.rx[12] = 0x7E;
     return link;
 }
@@ -71,7 +71,7 @@ test "a serial frame goes to the RPC decoder and its verdict comes back" {
 test "a station frame reaches the receive callback and counts eth_in" {
     seen = .{};
     var link = newLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     var marker: u8 = 0;
     link.rx_cb = receive;
     link.cb_ctx = &marker;
@@ -93,7 +93,7 @@ test "an Ethernet frame with no callback or counters is dropped quietly" {
 test "an HCI frame reaches the HCI callback with its H4 type intact" {
     seen = .{};
     var link = newLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     var marker: u8 = 0;
     link.rx[12] = 0x04;
     link.hci_rx_cb = receiveHci;
@@ -111,7 +111,7 @@ test "an HCI frame reaches the HCI callback with its H4 type intact" {
 test "an HCI frame with no HCI callback is dropped without counting unrouted" {
     seen = .{};
     var link = newLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     link.rx_cb = receive;
     link.stats = &stats;
     const view: RxView = .{ .offset = 12, .len = 6, .if_type = 4, .if_num = 0 };
@@ -123,7 +123,7 @@ test "an HCI frame with no HCI callback is dropped without counting unrouted" {
 test "an unrouted interface counts unrouted and reaches nobody" {
     seen = .{};
     var link = newLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     link.rx_cb = receive;
     link.hci_rx_cb = receiveHci;
     link.stats = &stats;
@@ -148,7 +148,7 @@ test "a view past the end of the buffer, or a null argument, routes nothing" {
 test "a valid ESP_PRIV_EVENT_INIT frame emits a boot event" {
     seen = .{};
     var link = newLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     link.stats = &stats;
     const init_payload = [_]u8{ 0x22, 3, 0x12, 1, 0x0D };
     @memcpy(link.rx[12..][0..init_payload.len], &init_payload);
@@ -162,7 +162,7 @@ test "a valid ESP_PRIV_EVENT_INIT frame emits a boot event" {
 test "a non-INIT privileged frame is counted as unrouted and emits nothing" {
     seen = .{};
     var link = newLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     link.stats = &stats;
     link.rx[12] = 0x23;
     link.rx[13] = 0x00;

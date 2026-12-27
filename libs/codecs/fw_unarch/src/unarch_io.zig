@@ -4,7 +4,7 @@
 //! Flat-memory backing for the shared unarchiver read seam (`unarch_io`).
 //!
 //! One trivial ::unarch_read_fn implementation everybody shares: a
-//! bounds-clamped copy out of an unarch_mem_t view. Reads never touch a byte
+//! bounds-clamped copy out of an UnarchMem view. Reads never touch a byte
 //! outside [base, base + len) regardless of the (untrusted) offset and
 //! length arguments, so the wrapped-open paths can point it at a decompressed
 //! arena without further guarding. Pure read of an immutable view, no
@@ -13,7 +13,7 @@
 const std = @import("std");
 
 /// Flat-memory view descriptor (`extern` for stable C-ABI layout).
-pub const unarch_mem_t = extern struct {
+pub const UnarchMem = extern struct {
     base: ?[*]const u8,
     len: usize,
 };
@@ -28,10 +28,10 @@ pub export fn unarch_mem_read(
     len: usize,
 ) callconv(.c) usize {
     const raw_ctx = ctx orelse return 0;
-    if (@intFromPtr(raw_ctx) % @alignOf(unarch_mem_t) != 0) {
+    if (@intFromPtr(raw_ctx) % @alignOf(UnarchMem) != 0) {
         return 0;
     }
-    const m: *const unarch_mem_t = @ptrCast(@alignCast(raw_ctx));
+    const m: *const UnarchMem = @ptrCast(@alignCast(raw_ctx));
     const base = m.base orelse return 0;
     if (buf == null) {
         return 0;
@@ -52,8 +52,8 @@ pub export fn unarch_mem_read(
 
 const testing = std.testing;
 
-const null_mem = unarch_mem_t{ .base = null, .len = 4 };
-var live_mem = unarch_mem_t{ .base = null, .len = 0 };
+const null_mem = UnarchMem{ .base = null, .len = 4 };
+var live_mem = UnarchMem{ .base = null, .len = 0 };
 
 fn stub_view(base: [*]const u8, len: usize) *const anyopaque {
     live_mem = .{ .base = base, .len = len };

@@ -15,7 +15,7 @@
 const std = @import("std");
 const c = @import("fs_api.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 /// Read a little-endian 16-bit field.
 pub export fn priv_rd16(p: [*]const u8) callconv(.c) u16 {
     return @as(u16, p[0]) | (@as(u16, p[1]) << 8);

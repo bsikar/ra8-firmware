@@ -19,7 +19,7 @@ const err_no_mem: u16 = c.k_ra8_err_no_mem;
 const err_protocol: u16 = c.k_ra8_err_protocol_error;
 const entry_bytes: u32 = c.k_ra8_fs_dir_entry_bytes;
 
-fn setup() *const c.ra8_fs_mount_t {
+fn setup() *const c.FsMount {
     fake.reset(c.k_ra8_fs_type_fat16);
     fake.dir_lba = fake.walk_lba;
     fake.walk_fixed = 2;
@@ -28,7 +28,7 @@ fn setup() *const c.ra8_fs_mount_t {
 
 test "alias probing stops at the first basis with no entry" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     var out11: [entry_bytes]u8 = @splat(0);
     // the alias probe runs the real find over the served sector, which
@@ -39,7 +39,7 @@ test "alias probing stops at the first basis with no entry" {
 
 test "alias probing propagates a backend error" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     var out11: [entry_bytes]u8 = @splat(0);
     fake.sector_read_err = err_protocol; // the alias probe's read fails
@@ -49,7 +49,7 @@ test "alias probing propagates a backend error" {
 
 test "the slot cursor advances inside the sector without touching the disk" {
     const m = setup();
-    var cur: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var cur: c.DirSlot = std.mem.zeroes(c.DirSlot);
     var buf: [512]u8 = @splat(0);
     var lba: u64 = fake.dir_lba;
     fake.sector_written = null;
@@ -61,7 +61,7 @@ test "the slot cursor advances inside the sector without touching the disk" {
 
 test "the slot cursor rolls over with one write, one walk step, one read" {
     const m = setup();
-    var cur: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var cur: c.DirSlot = std.mem.zeroes(c.DirSlot);
     var buf: [512]u8 = @splat(0);
     var lba: u64 = fake.dir_lba;
     fake.sector_written = null;
@@ -77,7 +77,7 @@ test "the slot cursor rolls over with one write, one walk step, one read" {
 
 test "a rollover off the directory's end answers no_mem" {
     const m = setup();
-    var cur: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var cur: c.DirSlot = std.mem.zeroes(c.DirSlot);
     var buf: [512]u8 = @splat(0);
     var lba: u64 = fake.dir_lba;
     cur.ent = 15;
@@ -89,14 +89,14 @@ test "a rollover off the directory's end answers no_mem" {
 
 test "a FAT12/16 fixed root refuses to grow" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
     try std.testing.expectEqual(err_no_mem, write.internal_dir_grow(m, &loc));
 }
 
 test "grow appends one zeroed cluster at the chain's end" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.cluster = 11; // first_data_lba 1: cluster 11 -> lba 10 = walk_lba
     fake.fat[11] = 0xFFFF_FFF8; // the subdir chain (cluster 11) ends here (the fake FAT indexes by cluster)
     // Bind the mount so the next-free hint is the mount's own first data
@@ -114,7 +114,7 @@ test "grow appends one zeroed cluster at the chain's end" {
 
 test "a failed FAT link leaves the returned error intact" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.cluster = 11;
     fake.fat[11] = 0xFFFF_FFF8; // the subdir chain (cluster 11) ends here (the fake FAT indexes by cluster)
     fake.fat_set_err = err_no_mem;

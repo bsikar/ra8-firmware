@@ -12,7 +12,7 @@ const schema = c6proto.schema;
 
 const Seen = struct {
     calls: usize = 0,
-    link: ?*c.fw_c6link_t = null,
+    link: ?*c.Link = null,
     rpc_id: u32 = 0,
     resp: i32 = 0,
     reply: u16 = 0,
@@ -20,7 +20,7 @@ const Seen = struct {
 
 var seen: Seen = .{};
 
-export fn priv_c6link_resp(link: ?*c.fw_c6link_t, rpc_id: u32, resp: i32) callconv(.c) c.ra8_err_t {
+export fn priv_c6link_resp(link: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
     seen.calls += 1;
     seen.link = link;
     seen.rpc_id = rpc_id;
@@ -29,14 +29,14 @@ export fn priv_c6link_resp(link: ?*c.fw_c6link_t, rpc_id: u32, resp: i32) callco
 }
 
 fn expectReported(resp: schema.CtrlResp) !void {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     const msg = schema.RpcMessage.initResp(1, resp);
-    var take = c.fw_c6link_take_ctx_t{ .link = &link, .out = null, .rpc_id = 4242 };
+    var take = c.TakeCtx{ .link = &link, .out = null, .rpc_id = 4242 };
 
     seen = .{};
     try std.testing.expectEqual(@as(u16, 0), take_abi.priv_c6link_take_resp(&take, &msg));
     try std.testing.expectEqual(@as(usize, 1), seen.calls);
-    try std.testing.expectEqual(@as(?*c.fw_c6link_t, &link), seen.link);
+    try std.testing.expectEqual(@as(?*c.Link, &link), seen.link);
     try std.testing.expectEqual(@as(u32, 4242), seen.rpc_id);
     try std.testing.expectEqual(@as(i32, 0x3009), seen.resp);
 }
@@ -54,8 +54,8 @@ test "each Wi-Fi answer reports its own verdict" {
 }
 
 test "an answer without a Wi-Fi response payload reports -1" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var take = c.fw_c6link_take_ctx_t{ .link = &link, .out = null, .rpc_id = 7 };
+    var link = std.mem.zeroes(c.Link);
+    var take = c.TakeCtx{ .link = &link, .out = null, .rpc_id = 7 };
 
     const mac_msg = schema.RpcMessage.initResp(1, .{ .get_mac_address = .{ .resp = 0 } });
     seen = .{};
@@ -70,17 +70,17 @@ test "an answer without a Wi-Fi response payload reports -1" {
 }
 
 test "priv_c6link_resp result is passed through" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     const msg = schema.RpcMessage.initResp(1, .{ .wifi_stop = .{ .resp = 0 } });
-    var take = c.fw_c6link_take_ctx_t{ .link = &link, .out = null, .rpc_id = 1 };
+    var take = c.TakeCtx{ .link = &link, .out = null, .rpc_id = 1 };
     seen = .{ .reply = 0x406 };
     try std.testing.expectEqual(@as(u16, 0x406), take_abi.priv_c6link_take_resp(&take, &msg));
 }
 
 test "priv_c6link_take_resp rejects null ctx or null msg without trapping" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     const msg = schema.RpcMessage.initResp(1, .{ .wifi_stop = .{ .resp = 0 } });
-    var take = c.fw_c6link_take_ctx_t{ .link = &link, .out = null, .rpc_id = 1 };
+    var take = c.TakeCtx{ .link = &link, .out = null, .rpc_id = 1 };
     seen = .{};
     try std.testing.expectEqual(@as(u16, 0x504), take_abi.priv_c6link_take_resp(null, &msg));
     try std.testing.expectEqual(@as(u16, 0x504), take_abi.priv_c6link_take_resp(&take, null));

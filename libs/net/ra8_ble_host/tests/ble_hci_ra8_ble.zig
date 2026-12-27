@@ -5,9 +5,9 @@ const std = @import("std");
 const hci_ra8 = @import("ble_hci_ra8_ble");
 const abi = hci_ra8.abi;
 
-var mock_evt_cb: ?*const fn (?*anyopaque, u8, [*c]const u8, u8) callconv(.c) void = null;
+var mock_evt_cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void = null;
 var mock_evt_ctx: ?*anyopaque = null;
-var mock_acl_cb: ?*const fn (?*anyopaque, u16, [*c]const u8, u16) callconv(.c) void = null;
+var mock_acl_cb: ?*const fn (?*anyopaque, u16, ?[*]const u8, u16) callconv(.c) void = null;
 var mock_acl_ctx: ?*anyopaque = null;
 var mock_sent_opcode: u16 = 0;
 var mock_sent_cmd_len: u8 = 0;
@@ -89,7 +89,7 @@ export fn os_mbuf_free_chain(_: ?*abi.OsMbuf) callconv(.c) i32 {
 }
 
 export fn ra8_ble_attach_event_handler(
-    fn_ptr: ?*const fn (?*anyopaque, u8, [*c]const u8, u8) callconv(.c) void,
+    fn_ptr: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void,
     ctx: ?*anyopaque,
 ) callconv(.c) u16 {
     mock_evt_cb = fn_ptr;
@@ -98,7 +98,7 @@ export fn ra8_ble_attach_event_handler(
 }
 
 export fn ra8_ble_attach_acl_handler(
-    fn_ptr: ?*const fn (?*anyopaque, u16, [*c]const u8, u16) callconv(.c) void,
+    fn_ptr: ?*const fn (?*anyopaque, u16, ?[*]const u8, u16) callconv(.c) void,
     ctx: ?*anyopaque,
 ) callconv(.c) u16 {
     mock_acl_cb = fn_ptr;
@@ -111,13 +111,13 @@ export fn ra8_ble_dispatch() callconv(.c) u16 {
     return abi.k_ra8_ok;
 }
 
-export fn ra8_ble_hci_send_command(opcode: u16, _: [*c]const u8, params_len: u8) callconv(.c) u16 {
+export fn ra8_ble_hci_send_command(opcode: u16, _: ?[*]const u8, params_len: u8) callconv(.c) u16 {
     mock_sent_opcode = opcode;
     mock_sent_cmd_len = params_len;
     return abi.k_ra8_ok;
 }
 
-export fn ra8_ble_hci_send_acl_data(handle: u16, _: [*c]const u8, len: u16) callconv(.c) u16 {
+export fn ra8_ble_hci_send_acl_data(handle: u16, _: ?[*]const u8, len: u16) callconv(.c) u16 {
     mock_sent_acl_handle = handle;
     mock_sent_acl_len = len;
     return abi.k_ra8_ok;

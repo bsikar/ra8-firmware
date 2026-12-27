@@ -25,7 +25,7 @@ comptime {
 pub export fn ra8_esp_hosted_port_set_event_cb(
     cb: abi.Ra8EspHostedEventCb,
     ctx: ?*anyopaque,
-) callconv(.c) abi.ra8_err_t {
+) callconv(.c) abi.Ra8Err {
     if (cb == null and ctx != null) return abi.k_ra8_err_invalid_arg;
     event_cb = cb;
     event_ctx = ctx;
@@ -45,7 +45,7 @@ pub export fn priv_ra8_esp_hosted_osi_dispatch_event(
 }
 
 fn eventPost(
-    event_base: abi.esp_event_base_t,
+    event_base: abi.EspEventBase,
     event_id: i32,
     event_data: ?*anyopaque,
     event_data_size: usize,
@@ -128,7 +128,7 @@ pub export fn priv_ra8_esp_hosted_osi_is_complete(table_opt: ?*const abi.HostedO
     return true;
 }
 
-pub export fn priv_ra8_esp_hosted_osi_bind_all(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_osi_bind_all(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(osi_tag, "vtable");
         return abi.k_ra8_err_null_ptr;

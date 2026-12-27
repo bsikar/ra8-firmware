@@ -31,7 +31,7 @@ const Script = struct {
 
 var script: Script = .{};
 
-export fn priv_c6link_pump(link: ?*c.fw_c6link_t, max_transactions: u16, stats: ?*c.fw_c6link_stats_t) callconv(.c) u16 {
+export fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) u16 {
     const handle = link.?;
     script.staged_len = handle.tx_len;
     script.staged_if = handle.tx_if;
@@ -42,18 +42,18 @@ export fn priv_c6link_pump(link: ?*c.fw_c6link_t, max_transactions: u16, stats: 
     return verdict;
 }
 
-export fn fw_c6link_fw_version(_: ?*c.fw_c6link_t, out: ?*c.fw_c6link_fw_version_t) callconv(.c) c.ra8_err_t {
+export fn fw_c6link_fw_version(_: ?*c.Link, out: ?*c.FwVersion) callconv(.c) c.Ra8Err {
     script.fw_calls += 1;
-    out.?.* = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    out.?.* = std.mem.zeroes(c.FwVersion);
     return @intCast(script.fw_verdict);
 }
 
-fn code(err: c.ra8_err_t) u16 {
+fn code(err: c.Ra8Err) u16 {
     return @intCast(err);
 }
 
-fn openLink() c.fw_c6link_t {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+fn openLink() c.Link {
+    var link = std.mem.zeroes(c.Link);
     link.open = true;
     return link;
 }
@@ -61,7 +61,7 @@ fn openLink() c.fw_c6link_t {
 test "poll pumps with local counters and copies them out" {
     script = .{};
     var link = openLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     try std.testing.expectEqual(Code.ok, code(ready.fw_c6link_poll(&link, 7, &stats)));
     try std.testing.expectEqual(@as(u16, 7), script.budget);
     try std.testing.expectEqual(@as(u16, 3), stats.transfers);
@@ -83,7 +83,7 @@ test "poll refuses a null or closed handle and a zero budget" {
 test "await_ready announces on the privileged interface, then asks for the version" {
     script = .{};
     var link = openLink();
-    var version: c.fw_c6link_fw_version_t = undefined;
+    var version: c.FwVersion = undefined;
     try std.testing.expectEqual(Code.ok, code(ready.fw_c6link_await_ready(&link, 5, &version)));
     try std.testing.expectEqual(@as(usize, 1), script.pumps);
     try std.testing.expectEqual(@as(u16, 17), script.staged_len);
@@ -95,7 +95,7 @@ test "await_ready announces on the privileged interface, then asks for the versi
 test "await_ready retries a quiet co-processor and gives up after the attempts" {
     script = .{ .verdicts = .{ Code.hw_timeout, Code.ok, Code.ok, Code.ok } };
     var link = openLink();
-    var version: c.fw_c6link_fw_version_t = undefined;
+    var version: c.FwVersion = undefined;
     try std.testing.expectEqual(Code.ok, code(ready.fw_c6link_await_ready(&link, 5, &version)));
     try std.testing.expectEqual(@as(usize, 2), script.pumps);
 
@@ -109,7 +109,7 @@ test "await_ready retries a quiet co-processor and gives up after the attempts" 
 test "await_ready returns another fault at once and passes on the version verdict" {
     script = .{ .verdicts = .{ Code.spi_error, Code.ok, Code.ok, Code.ok } };
     var link = openLink();
-    var version: c.fw_c6link_fw_version_t = undefined;
+    var version: c.FwVersion = undefined;
     try std.testing.expectEqual(Code.spi_error, code(ready.fw_c6link_await_ready(&link, 5, &version)));
     try std.testing.expectEqual(@as(usize, 1), script.pumps);
     try std.testing.expectEqual(@as(usize, 0), script.fw_calls);
@@ -122,7 +122,7 @@ test "await_ready returns another fault at once and passes on the version verdic
 test "await_ready refuses nulls, a closed handle, a zero budget and a staged payload" {
     script = .{};
     var link = openLink();
-    var version: c.fw_c6link_fw_version_t = undefined;
+    var version: c.FwVersion = undefined;
     try std.testing.expectEqual(Code.null_ptr, code(ready.fw_c6link_await_ready(null, 1, &version)));
     try std.testing.expectEqual(Code.null_ptr, code(ready.fw_c6link_await_ready(&link, 1, null)));
     try std.testing.expectEqual(Code.invalid_arg, code(ready.fw_c6link_await_ready(&link, 0, &version)));

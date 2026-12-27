@@ -23,7 +23,7 @@ const off_csum: usize = @intCast(c.k_lfn_off_checksum);
 const attr_lfn: u8 = @intCast(c.k_ra8_fs_attr_lfn);
 const chain_csum: u8 = 0x5A;
 
-fn setup() *const c.ra8_fs_mount_t {
+fn setup() *const c.FsMount {
     fake.reset(c.k_ra8_fs_type_fat16);
     fake.dir_lba = fake.walk_lba;
     fake.walk_fixed = 1;
@@ -43,9 +43,9 @@ fn targetOff(i: usize) u32 {
 
 test "collect keeps the checksum-matching chain ahead of the target" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
-    var run: [cap + 1]c.dir_pos_t = undefined;
+    var run: [cap + 1]c.DirPos = undefined;
     var len: u32 = 0;
     setLfn(2, chain_csum);
     try std.testing.expectEqual(ok, erase.internal_dir_collect_chain(m, &loc, fake.dir_lba, targetOff(3), chain_csum, &run, &len));
@@ -56,9 +56,9 @@ test "collect keeps the checksum-matching chain ahead of the target" {
 
 test "a stale chain with a different checksum resets the run" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
-    var run: [cap + 1]c.dir_pos_t = undefined;
+    var run: [cap + 1]c.DirPos = undefined;
     var len: u32 = 0;
     setLfn(1, chain_csum +% 1);
     setLfn(2, chain_csum);
@@ -69,9 +69,9 @@ test "a stale chain with a different checksum resets the run" {
 
 test "a live entry between slots resets the run" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
-    var run: [cap + 1]c.dir_pos_t = undefined;
+    var run: [cap + 1]c.DirPos = undefined;
     var len: u32 = 0;
     setLfn(2, chain_csum);
     fake.dir[3][0] = 'A';
@@ -82,7 +82,7 @@ test "a live entry between slots resets the run" {
 }
 
 test "run_push shifts the oldest position out when full" {
-    var run: [cap + 1]c.dir_pos_t = undefined;
+    var run: [cap + 1]c.DirPos = undefined;
     var len: u32 = 0;
     var i: u32 = 0;
     while (i < cap + 3) : (i += 1) {
@@ -95,7 +95,7 @@ test "run_push shifts the oldest position out when full" {
 
 test "erase_positions marks the run and writes back once" {
     const m = setup();
-    var run: [2]c.dir_pos_t = undefined;
+    var run: [2]c.DirPos = undefined;
     run[0] = .{ .lba = fake.dir_lba, .off = targetOff(2) };
     run[1] = .{ .lba = fake.dir_lba, .off = targetOff(3) };
     fake.sector_written = null;
@@ -105,9 +105,9 @@ test "erase_positions marks the run and writes back once" {
 
 test "a walk past the directory answers not_found" {
     const m = setup();
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
-    var run: [cap + 1]c.dir_pos_t = undefined;
+    var run: [cap + 1]c.DirPos = undefined;
     var len: u32 = 0;
     setLfn(2, chain_csum);
     try std.testing.expectEqual(err_not_found, erase.internal_dir_collect_chain(m, &loc, fake.dir_lba + 2, 0, chain_csum, &run, &len));

@@ -28,7 +28,7 @@ const first_data: u32 = @intCast(c.k_cluster_first_data);
 
 /// Take `prefer` when it names a free data cluster; scan from the hint when
 /// it is taken or lies outside the data region.
-pub fn internal_exfat_pick_cluster(m: *const c.ra8_fs_mount_t, bmp_lba: u64, prefer: u32, out: *u32) callconv(.c) u16 {
+pub fn internal_exfat_pick_cluster(m: *const c.FsMount, bmp_lba: u64, prefer: u32, out: *u32) callconv(.c) u16 {
     const past_end: u64 = @as(u64, first_data) + @as(u64, m.count_of_clusters);
     if ((prefer >= first_data) and (@as(u64, prefer) < past_end)) {
         var is_free: u8 = 0;
@@ -48,7 +48,7 @@ pub fn internal_exfat_pick_cluster(m: *const c.ra8_fs_mount_t, bmp_lba: u64, pre
 /// already-allocated cluster points at its successor (the next integer on a
 /// contiguous run) and the tail points at `next`. The caller writes `next`'s
 /// end-of-chain marker.
-pub fn internal_exfat_materialize_run(m: *const c.ra8_fs_mount_t, first: u32, alloc: u32, tail: u32, next: u32) callconv(.c) u16 {
+pub fn internal_exfat_materialize_run(m: *const c.FsMount, first: u32, alloc: u32, tail: u32, next: u32) callconv(.c) u16 {
     if (alloc == 0) return c.k_ra8_err_invalid_state;
     var i: u32 = 0;
     while (i + 1 < alloc) : (i += 1) {
@@ -66,7 +66,7 @@ pub fn internal_exfat_materialize_run(m: *const c.ra8_fs_mount_t, first: u32, al
 /// link while the file owns no clusters or the new cluster continues a
 /// NoFatChain run; a broken run is converted to a real chain first, and a
 /// chained allocation just links tail to `next`.
-pub fn internal_exfat_link_cluster(file: *c.ra8_fs_file_t, next: u32) callconv(.c) u16 {
+pub fn internal_exfat_link_cluster(file: *c.FsFile, next: u32) callconv(.c) u16 {
     if (file.alloc_clusters == 0) {
         return ok;
     }
@@ -98,7 +98,7 @@ pub fn internal_exfat_link_cluster(file: *c.ra8_fs_file_t, next: u32) callconv(.
 /// Add one cluster to a file's allocation: mark it in the bitmap FIRST and
 /// only then link it, so a mid-grow failure leaks a cluster (a later fsck
 /// reclaims it) instead of leaving the file pointing at a "free" cluster.
-pub fn internal_exfat_grow_one(file: *c.ra8_fs_file_t) callconv(.c) u16 {
+pub fn internal_exfat_grow_one(file: *c.FsFile) callconv(.c) u16 {
     const m = file.mount orelse return c.k_ra8_err_invalid_state;
     var bmp_lba: u64 = 0;
     var e = fs_alloc.priv_exfat_bitmap_lba(m, &bmp_lba);
@@ -132,7 +132,7 @@ pub fn internal_exfat_grow_one(file: *c.ra8_fs_file_t) callconv(.c) u16 {
 }
 
 /// Grow the file until it owns `need` clusters.
-pub fn priv_exfat_ensure_clusters(file: *c.ra8_fs_file_t, need: u32) callconv(.c) u16 {
+pub fn priv_exfat_ensure_clusters(file: *c.FsFile, need: u32) callconv(.c) u16 {
     while (file.alloc_clusters < need) {
         const e = internal_exfat_grow_one(file);
         if (e != ok) {
@@ -162,7 +162,7 @@ const secflag_poss: u8 = @intCast(c.k_exfat_secflag_poss);
 /// Survey a directory's allocation into run coordinates: a contiguous run is
 /// pure arithmetic, a FAT-chained one is walked to its tail. A directory
 /// always owns at least one cluster, so there is no owns-nothing case.
-pub fn internal_exfat_dir_survey(m: ?*const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t, out_alloc: *u32, out_tail: *u32, out_nofat: *u8) callconv(.c) u16 {
+pub fn internal_exfat_dir_survey(m: ?*const c.FsMount, dir: *const c.ExfatDir, out_alloc: *u32, out_tail: *u32, out_nofat: *u8) callconv(.c) u16 {
     if (dir.contig_end != 0) {
         if (dir.contig_end <= dir.cluster) return c.k_ra8_err_protocol_error;
         out_nofat.* = 1;
@@ -195,7 +195,7 @@ pub fn internal_exfat_dir_survey(m: ?*const c.ra8_fs_mount_t, dir: *const c.exfa
 /// a broken run is converted to a real FAT chain first; a chained run just
 /// links its tail. `next` is capped with an end-of-chain marker once it is
 /// reachable.
-pub fn internal_exfat_dir_link(m: ?*const c.ra8_fs_mount_t, first: u32, alloc: u32, tail: u32, nofat: *u8, next: u32) callconv(.c) u16 {
+pub fn internal_exfat_dir_link(m: ?*const c.FsMount, first: u32, alloc: u32, tail: u32, nofat: *u8, next: u32) callconv(.c) u16 {
     if ((nofat.* != 0) and (@as(u64, next) == @as(u64, tail) + 1)) {
         return ok;
     }
@@ -220,9 +220,9 @@ pub fn internal_exfat_dir_link(m: ?*const c.ra8_fs_mount_t, first: u32, alloc: u
 /// ValidDataLength and DataLength (a directory's valid length equals its
 /// data length, and both equal the ALLOCATION), recompute the set checksum
 /// and write the set back.
-pub fn internal_exfat_dir_relen(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t, new_bytes: u64, nofat: u8) callconv(.c) u16 {
+pub fn internal_exfat_dir_relen(m: *const c.FsMount, dir: *const c.ExfatDir, new_bytes: u64, nofat: u8) callconv(.c) u16 {
     var set: [max_set_bytes]u8 = @splat(0);
-    var cur = std.mem.zeroes(c.exfat_cursor_t);
+    var cur = std.mem.zeroes(c.ExfatCursor);
     cur.cluster = dir.self_cluster;
     cur.entry_in_cluster = dir.self_index;
     var e = fs_exfat_read.priv_exfat_next_entry(m, &cur, &set);
@@ -252,7 +252,7 @@ pub fn internal_exfat_dir_relen(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_
 /// mark it used, link it (converting the run to a FAT chain if contiguity
 /// broke), and retire the old tail cluster's trailing end-of-directory
 /// markers so the walk crosses into the fresh cluster.
-pub fn internal_exfat_dir_append(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t, alloc: u32, tail: u32, nofat: *u8) callconv(.c) u16 {
+pub fn internal_exfat_dir_append(m: *const c.FsMount, dir: *const c.ExfatDir, alloc: u32, tail: u32, nofat: *u8) callconv(.c) u16 {
     var bmp_lba: u64 = 0;
     var e = fs_alloc.priv_exfat_bitmap_lba(m, &bmp_lba);
     if (e != ok) {
@@ -284,7 +284,7 @@ pub fn internal_exfat_dir_append(m: *const c.ra8_fs_mount_t, dir: *const c.exfat
 /// entry set to patch (its extent is the boot-sector FAT chain the link just
 /// extended), a subdirectory must update it or the next mount reads the old
 /// length and cannot see the cluster this call added.
-pub fn priv_exfat_grow_dir(m: *const c.ra8_fs_mount_t, dir: *c.exfat_dir_t) callconv(.c) u16 {
+pub fn priv_exfat_grow_dir(m: *const c.FsMount, dir: *c.ExfatDir) callconv(.c) u16 {
     var alloc: u32 = 0;
     var tail: u32 = 0;
     var nofat: u8 = 0;
@@ -318,7 +318,7 @@ const attr_archive: u8 = @intCast(c.k_exfat_attr_archive);
 /// contiguous file is arithmetic; a chained one walks the FAT from the
 /// forward waypoint the read path maintains, so a sequential write costs one
 /// FAT lookup per cluster rather than one per cluster from the head.
-pub fn internal_exfat_cluster_at(file: *c.ra8_fs_file_t, idx: u32, out: *u32) callconv(.c) u16 {
+pub fn internal_exfat_cluster_at(file: *c.FsFile, idx: u32, out: *u32) callconv(.c) u16 {
     if (file.no_fat_chain != 0) {
         out.* = std.math.add(u32, file.first_cluster, idx) catch return c.k_ra8_err_protocol_error;
         return ok;
@@ -358,7 +358,7 @@ pub fn internal_exfat_cluster_at(file: *c.ra8_fs_file_t, idx: u32, out: *u32) ca
 /// Locate byte position `pos` on the volume, allocating to reach it: the one
 /// place both the data loop and the gap-filling loop turn a file offset into
 /// a sector plus an offset inside it.
-pub fn internal_exfat_slice_at(file: *c.ra8_fs_file_t, pos: u64, out_lba: *u64, out_off: *u32, out_room: *u32) callconv(.c) u16 {
+pub fn internal_exfat_slice_at(file: *c.FsFile, pos: u64, out_lba: *u64, out_off: *u32, out_room: *u32) callconv(.c) u16 {
     const m = file.mount orelse return c.k_ra8_err_invalid_state;
     const cbytes = fs_prim.priv_cluster_bytes(m);
     const sector = fs_prim.priv_bps(m);
@@ -388,7 +388,7 @@ pub fn internal_exfat_slice_at(file: *c.ra8_fs_file_t, pos: u64, out_lba: *u64, 
 /// unwritten -- the only honest answer is to write the zeros a reader is
 /// entitled to see. Each iteration advances `valid_bytes` by at least one
 /// byte, so the loop is bounded by the gap it was given.
-pub fn internal_exfat_close_gap(file: *c.ra8_fs_file_t) callconv(.c) u16 {
+pub fn internal_exfat_close_gap(file: *c.FsFile) callconv(.c) u16 {
     const m = file.mount orelse return c.k_ra8_err_invalid_state;
     while (file.valid_bytes < file.offset) {
         var lba: u64 = 0;
@@ -415,7 +415,7 @@ pub fn internal_exfat_close_gap(file: *c.ra8_fs_file_t) callconv(.c) u16 {
 /// Write `len` bytes at the handle's offset: fill the unwritten prefix first,
 /// then stream the payload sector by sector, extending the allocation and
 /// both lengths as it goes.
-pub fn priv_exfat_write_stream(file: *c.ra8_fs_file_t, buf: [*]const u8, len: u32) callconv(.c) u16 {
+pub fn priv_exfat_write_stream(file: *c.FsFile, buf: [*]const u8, len: u32) callconv(.c) u16 {
     const m = file.mount orelse return c.k_ra8_err_invalid_state;
     if (file.offset > std.math.maxInt(u64) - @as(u64, len)) return c.k_ra8_err_invalid_size;
     var e = internal_exfat_close_gap(file);
@@ -455,7 +455,7 @@ pub fn priv_exfat_write_stream(file: *c.ra8_fs_file_t, buf: [*]const u8, len: u3
 /// the four fields a stream changes, as the full 64-bit lengths the format
 /// defines. NoFatChain is asserted only for a file that actually owns
 /// clusters; a contiguous run of nothing is a claim fsck checks.
-pub fn internal_exfat_patch_stream(file: *const c.ra8_fs_file_t, strm: [*]u8) callconv(.c) void {
+pub fn internal_exfat_patch_stream(file: *const c.FsFile, strm: [*]u8) callconv(.c) void {
     var flags: u8 = secflag_poss;
     var first: u32 = 0;
     if (file.alloc_clusters > 0) {
@@ -474,15 +474,15 @@ pub fn internal_exfat_patch_stream(file: *const c.ra8_fs_file_t, strm: [*]u8) ca
 /// ordinary directory cursor gathers it, so a set that straddles a cluster
 /// boundary is read correctly rather than by flat arithmetic that would run
 /// off the end of the first cluster.
-pub fn internal_exfat_gather_set(file: *const c.ra8_fs_file_t, set: [*]u8, at_file: *c.exfat_setpos_t, at_stream: *c.exfat_setpos_t) callconv(.c) u16 {
+pub fn internal_exfat_gather_set(file: *const c.FsFile, set: [*]u8, at_file: *c.ExfatSetPos, at_stream: *c.ExfatSetPos) callconv(.c) u16 {
     const m = file.mount orelse return c.k_ra8_err_invalid_state;
     if (file.entry_set_count < 2 or @as(u64, file.entry_set_count) * entry_bytes > max_set_bytes) {
         return c.k_ra8_err_protocol_error;
     }
-    var cur = c.exfat_cursor_t{ .cluster = file.entry_set_cluster, .entry_in_cluster = file.entry_set_index, .scanned = 0, .contig_end = 0 };
+    var cur = c.ExfatCursor{ .cluster = file.entry_set_cluster, .entry_in_cluster = file.entry_set_index, .scanned = 0, .contig_end = 0 };
     var k: u32 = 0;
     while (k < file.entry_set_count) : (k += 1) {
-        const here = c.exfat_setpos_t{ .cluster = cur.cluster, .index = cur.entry_in_cluster };
+        const here = c.ExfatSetPos{ .cluster = cur.cluster, .index = cur.entry_in_cluster };
         const e = fs_exfat_read.priv_exfat_next_entry(m, &cur, set + (k * entry_bytes));
         if (e != ok) {
             return e;
@@ -502,14 +502,14 @@ pub fn internal_exfat_gather_set(file: *const c.ra8_fs_file_t, set: [*]u8, at_fi
 /// coordinates the gather recorded. Stamp and patch happen BEFORE the
 /// checksum: it covers every byte both touch, so the other order writes a
 /// set a host fsck rejects.
-pub fn priv_exfat_flush_set(file: *c.ra8_fs_file_t) callconv(.c) u16 {
+pub fn priv_exfat_flush_set(file: *c.FsFile) callconv(.c) u16 {
     const m = file.mount orelse return c.k_ra8_err_invalid_state;
     if (file.entry_set_count < 2 or @as(u64, file.entry_set_count) * entry_bytes > max_set_bytes) {
         return c.k_ra8_err_protocol_error;
     }
     var set: [max_set_bytes]u8 = @splat(0);
-    var at_file = c.exfat_setpos_t{ .cluster = 0, .index = 0 };
-    var at_stream = c.exfat_setpos_t{ .cluster = 0, .index = 0 };
+    var at_file = c.ExfatSetPos{ .cluster = 0, .index = 0 };
+    var at_stream = c.ExfatSetPos{ .cluster = 0, .index = 0 };
     var e = internal_exfat_gather_set(file, &set, &at_file, &at_stream);
     if (e != ok) {
         return e;

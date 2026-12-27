@@ -4,13 +4,13 @@
 //! C ABI for the decode arena: the four `priv_c6link_arena_*` symbols that
 //! `src/fw_c6link_internal.h` declares and the Zig RPC layer calls.
 //!
-//! Only the arena's four fields of `fw_c6link_t` are touched. They sit after
+//! Only the arena's four fields of `Link` are touched. They sit after
 //! seven pointer-sized fields (the four-pointer transport, the event and rx
 //! callbacks and their context), which the comptime check below pins.
 
 const arena = @import("internal/arena.zig");
 
-/// The leading part of `fw_c6link_t`, up to and including the arena fields.
+/// The leading part of `Link`, up to and including the arena fields.
 const LinkHead = extern struct {
     head: [7]?*anyopaque,
     arena: arena.Arena,
@@ -18,7 +18,7 @@ const LinkHead = extern struct {
 
 comptime {
     const ptr = @sizeOf(usize);
-    if (@offsetOf(LinkHead, "arena") != 7 * ptr) @compileError("fw_c6link_t arena offset drifted");
+    if (@offsetOf(LinkHead, "arena") != 7 * ptr) @compileError("Link arena offset drifted");
     if (@offsetOf(arena.Arena, "bytes") != ptr) @compileError("arena_bytes offset drifted");
     if (@offsetOf(arena.Arena, "last") != ptr + 8) @compileError("arena_last offset drifted");
 }

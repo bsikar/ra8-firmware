@@ -27,7 +27,7 @@ test "file allocator hands out distinct slots, then exhausts" {
     while (taken < c.k_ra8_fs_max_files) : (taken += 1) {
         const f = st.priv_alloc_file_slot();
         try std.testing.expect(f != null);
-        const idx = (@intFromPtr(f.?) - @intFromPtr(&st.s_files)) / @sizeOf(c.ra8_fs_file_t);
+        const idx = (@intFromPtr(f.?) - @intFromPtr(&st.s_files)) / @sizeOf(c.FsFile);
         if (taken == 0) first = idx;
         try std.testing.expectEqual(first + taken, idx);
         f.?.in_use = 1;

@@ -32,10 +32,10 @@ const c = @import("fs_api.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
 const fs_exfat_write = @import("ra8_fs_exfat_write.zig");
 
-const Dir = c.exfat_dir_t;
-const Cursor = c.exfat_cursor_t;
-const SetPos = c.exfat_setpos_t;
-const Mount = c.ra8_fs_mount_t;
+const Dir = c.ExfatDir;
+const Cursor = c.ExfatCursor;
+const SetPos = c.ExfatSetPos;
+const Mount = c.FsMount;
 const Located = struct {
     pos: SetPos = .{ .cluster = 0, .index = 0 },
     entry: [entry_bytes]u8 = @splat(0),

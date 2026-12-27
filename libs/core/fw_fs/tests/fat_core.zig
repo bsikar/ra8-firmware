@@ -15,7 +15,7 @@ const ok: u16 = 0;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
 const first_data: u32 = 2;
 
-fn mount4() *c.ra8_fs_mount_t {
+fn mount4() *c.FsMount {
     fake.reset(c.k_ra8_fs_type_fat16);
     const m = @constCast(fake.mount());
     fs.alloc.priv_alloc_state_bind(m);

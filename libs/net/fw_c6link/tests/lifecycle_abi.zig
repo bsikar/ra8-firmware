@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `fw_c6link_open`, `fw_c6link_close`, `fw_c6link_is_open` and
-//! `fw_c6link_last_fault` on a real `fw_c6link_t`.
+//! `fw_c6link_last_fault` on a real `Link`.
 
 const std = @import("std");
 const lifecycle = @import("lifecycle_abi");
@@ -20,7 +20,7 @@ const Code = struct {
 var arena: [c.k_ra8_c6link_arena_min]u8 = undefined;
 var marker: u8 = 0;
 
-fn transfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u16) callconv(.c) c.ra8_err_t {
+fn transfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u16) callconv(.c) c.Ra8Err {
     return Code.ok;
 }
 
@@ -30,10 +30,10 @@ fn handshakeActive(_: ?*anyopaque) callconv(.c) bool {
 
 fn delayMs(_: ?*anyopaque, _: u16) callconv(.c) void {}
 
-fn onEvent(_: ?*anyopaque, _: ?*const c.fw_c6link_event_t) callconv(.c) void {}
+fn onEvent(_: ?*anyopaque, _: ?*const c.Event) callconv(.c) void {}
 
-fn goodCfg() c.fw_c6link_cfg_t {
-    var cfg = std.mem.zeroes(c.fw_c6link_cfg_t);
+fn goodCfg() c.Cfg {
+    var cfg = std.mem.zeroes(c.Cfg);
     cfg.transport.transfer = transfer;
     cfg.transport.handshake_active = handshakeActive;
     cfg.transport.delay_ms = delayMs;
@@ -44,13 +44,13 @@ fn goodCfg() c.fw_c6link_cfg_t {
     return cfg;
 }
 
-fn code(err: c.ra8_err_t) u16 {
+fn code(err: c.Ra8Err) u16 {
     return @intCast(err);
 }
 
 test "open binds the configuration and starts a clean session" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var link = std.mem.zeroes(c.Link);
+    var stats = std.mem.zeroes(c.Stats);
     link.arena_used = 7;
     link.arena_last = 3;
     link.next_uid = 9;
@@ -78,7 +78,7 @@ test "open binds the configuration and starts a clean session" {
 }
 
 test "open refuses null arguments and an already-open handle" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     const cfg = goodCfg();
     try std.testing.expectEqual(Code.null_ptr, code(lifecycle.fw_c6link_open(null, &cfg)));
     try std.testing.expectEqual(Code.null_ptr, code(lifecycle.fw_c6link_open(&link, null)));
@@ -87,7 +87,7 @@ test "open refuses null arguments and an already-open handle" {
 }
 
 test "open refuses each missing transport row, a missing arena and a small arena" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     var cfg = goodCfg();
     cfg.transport.transfer = null;
     try std.testing.expectEqual(Code.null_ptr, code(lifecycle.fw_c6link_open(&link, &cfg)));
@@ -107,8 +107,8 @@ test "open refuses each missing transport row, a missing arena and a small arena
 }
 
 test "close forgets the session but keeps the fault, and the handle reopens" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var link = std.mem.zeroes(c.Link);
+    var stats = std.mem.zeroes(c.Stats);
     const cfg = goodCfg();
     try std.testing.expectEqual(Code.ok, code(lifecycle.fw_c6link_open(&link, &cfg)));
     link.stats = &stats;
@@ -134,10 +134,10 @@ test "close and is_open on a null handle" {
 }
 
 test "last_fault copies the recorded fault and refuses nulls" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     link.fault.rpc_id = 0x101;
     link.fault.resp = -3;
-    var out = std.mem.zeroes(c.fw_c6link_fault_t);
+    var out = std.mem.zeroes(c.Fault);
     try std.testing.expectEqual(Code.ok, code(lifecycle.fw_c6link_last_fault(&link, &out)));
     try std.testing.expectEqual(@as(u32, 0x101), out.rpc_id);
     try std.testing.expectEqual(@as(i32, -3), out.resp);

@@ -95,8 +95,8 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callco
 
 // helpers
 
-fn mount() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mount() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.type = c.k_ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
@@ -259,7 +259,7 @@ test "the up-case walk ends at end-of-directory without a table" {
 test "dir_root seeds the root cursor at the root cluster" {
     reset();
     var m = mount();
-    var out: c.exfat_dir_t = undefined;
+    var out: c.ExfatDir = undefined;
     ex.priv_exfat_dir_root(&m, &out);
     try std.testing.expectEqual(@as(u32, 2), out.cluster);
     try std.testing.expectEqual(@as(u32, 0), out.contig_end);
@@ -270,7 +270,7 @@ test "dir_root seeds the root cursor at the root cluster" {
 test "dir_from_set reads a no-fat-chain run from the stream entry" {
     reset();
     var m = mount();
-    var out: c.exfat_dir_t = undefined;
+    var out: c.ExfatDir = undefined;
     var strm: [32]u8 = @splat(0);
     strm[1] = 0x02; // NoFatChain
     wr32(&strm, 0x14, 7);
@@ -310,7 +310,7 @@ test "next_entry walks entries and crosses a cluster boundary" {
     for (0..per_cluster) |i| disk[0][i * 32] = @intCast(i);
     disk[1][0] = 0xAA; // first entry of cluster 3
 
-    var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
+    var cur: c.ExfatCursor = std.mem.zeroes(c.ExfatCursor);
     cur.cluster = 2;
     var e: [32]u8 = undefined;
     for (0..per_cluster) |i| {
@@ -340,7 +340,7 @@ test "name matching folds the needle and the on-disk name the same way" {
     nameEntry(&disk[0], 2, "NOTES.TXT");
     disk[0][3 * 32] = 0; // end-of-directory
 
-    const dir: c.exfat_dir_t = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
+    const dir: c.ExfatDir = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
     var strm: [32]u8 = @splat(0);
     var attr: u8 = 0;
     try std.testing.expectEqual(ok, ex.priv_exfat_find(&m, &dir, "/notes.txt", &strm, &attr));
@@ -362,7 +362,7 @@ test "a set naming another entry is skipped and the scan continues" {
     nameEntry(&disk[0], 5, "NOTES.TXT");
     disk[0][6 * 32] = 0;
 
-    const dir: c.exfat_dir_t = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
+    const dir: c.ExfatDir = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
     var strm: [32]u8 = @splat(0);
     var attr: u8 = 0;
     try std.testing.expectEqual(ok, ex.priv_exfat_find(&m, &dir, "notes.txt", &strm, &attr));
@@ -373,7 +373,7 @@ test "find reports not_found at end-of-directory and on backend errors" {
     reset();
     var m = mount();
     disk[0][0] = 0;
-    const dir: c.exfat_dir_t = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
+    const dir: c.ExfatDir = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
     var strm: [32]u8 = @splat(0);
     var attr: u8 = 0;
     try std.testing.expectEqual(err_not_found, ex.priv_exfat_find(&m, &dir, "x", &strm, &attr));
@@ -387,7 +387,7 @@ test "find reports not_found at end-of-directory and on backend errors" {
 test "a needle past the name cap reads as absent" {
     reset();
     var m = mount();
-    const dir: c.exfat_dir_t = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
+    const dir: c.ExfatDir = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
     var strm: [32]u8 = @splat(0);
     var attr: u8 = 0;
     var long_buf: [66]u8 = @splat('a');
@@ -512,7 +512,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
 // the open/create path is not exercised here, so they only satisfy the linker
 var resolve_err: u16 = 0;
 
-fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [*:0]const u8, plan: *c.dir_insert_t) callconv(.c) u16 {
+fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) callconv(.c) u16 {
     _ = m;
     _ = loc;
     _ = leaf;
@@ -520,7 +520,7 @@ fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [
     return 0;
 }
 
-fn priv_dir_commit(m: *const c.ra8_fs_mount_t, plan: *const c.dir_insert_t, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
+fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
     _ = m;
     _ = plan;
     _ = tmpl;

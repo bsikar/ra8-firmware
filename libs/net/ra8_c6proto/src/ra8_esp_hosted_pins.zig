@@ -21,7 +21,7 @@ const irq_map = [_]RouteRow{
     .{ .pin = abi.k_ra8_board_pmod1_gpio_b, .irq = abi.k_ra8_esp_hosted_irq_none },
 };
 
-pub export fn ra8_esp_hosted_pin_irq_num(pin: abi.ra8_port_pin_t) callconv(.c) u8 {
+pub export fn ra8_esp_hosted_pin_irq_num(pin: abi.PortPin) callconv(.c) u8 {
     for (irq_map) |row| {
         if (row.pin == pin) return row.irq;
     }

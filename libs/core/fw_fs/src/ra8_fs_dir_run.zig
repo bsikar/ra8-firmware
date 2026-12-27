@@ -33,10 +33,10 @@ pub fn internal_slot_is_free(ent: [*]const u8) callconv(.c) u8 {
 /// directory `loc` names, writing its start (sector cursor plus entry index)
 /// to `out`. Walks sector by sector; answers no_mem when the directory holds
 /// no such run.
-pub export fn priv_dir_find_free_run(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, need: u32, out: *c.dir_slot_t) callconv(.c) u16 {
-    var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
+pub export fn priv_dir_find_free_run(m: *const c.FsMount, loc: *const c.DirLoc, need: u32, out: *c.DirSlot) callconv(.c) u16 {
+    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
     fs_dir_walk.priv_dir_walk_init_loc(m, loc, &w);
-    var start: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var start: c.DirSlot = std.mem.zeroes(c.DirSlot);
     var run: u32 = 0;
     var eod: u8 = 0;
     const buf = fs_fat_bytes.priv_sec_walk();

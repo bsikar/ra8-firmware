@@ -24,7 +24,7 @@ comptime {
     if (alignment & mask != 0) @compileError("arena alignment must be a power of two");
 }
 
-/// The four `fw_c6link_t` fields the arena owns, in their C order.
+/// The four `Link` fields the arena owns, in their C order.
 ///
 /// `last` is one past the offset of the newest block, or zero when no block can
 /// be rolled back. `used` never exceeds `bytes`.

@@ -13,7 +13,7 @@ const header = @import("c6link_c.zig");
 /// The public `fw_c6link.h` view of the handle.
 const c = header.c;
 
-extern fn priv_c6link_pump(link: ?*c.fw_c6link_t, max_transactions: u16, stats: ?*c.fw_c6link_stats_t) callconv(.c) u16;
+extern fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) u16;
 
 comptime {
     if (tx_admit.HciBound.max != c.k_ra8_c6link_hci_max_packet) {
@@ -25,7 +25,7 @@ comptime {
 const send_if: u8 = rx_route.If.hci;
 
 /// Admission check guarding the H4 indicator read until bounds pass.
-fn admitted(handle: *const c.fw_c6link_t, bytes: [*]const u8, len: u16) u16 {
+fn admitted(handle: *const c.Link, bytes: [*]const u8, len: u16) u16 {
     if (!handle.open) return Err.not_initialized;
     if (len < tx_admit.HciBound.min or len > tx_admit.HciBound.max) return Err.invalid_size;
     tx_admit.admitHci(handle.open, len, bytes[0], handle.tx_len) catch |refusal| return switch (refusal) {
@@ -39,10 +39,10 @@ fn admitted(handle: *const c.fw_c6link_t, bytes: [*]const u8, len: u16) u16 {
 
 /// `fw_c6link_set_hci_rx`: attach or detach the inbound H4 HCI callback.
 pub export fn fw_c6link_set_hci_rx(
-    link: ?*c.fw_c6link_t,
-    cb: c.fw_c6link_rx_cb_t,
+    link: ?*c.Link,
+    cb: c.RxCb,
     ctx: ?*anyopaque,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
     handle.hci_rx_cb = cb;
@@ -56,10 +56,10 @@ pub export fn fw_c6link_set_hci_rx(
 /// (octet 11) and `h4_pkt[1..len]` is copied to payload offset 12, matching
 /// esp-hosted's `slave_bt.c` TX/RX expectations.
 pub export fn fw_c6link_hci_send(
-    link: ?*c.fw_c6link_t,
+    link: ?*c.Link,
     h4_pkt: ?[*]const u8,
     len: u16,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bytes = h4_pkt orelse return Err.null_ptr;
     const verdict = admitted(handle, bytes, len);
@@ -72,7 +72,7 @@ pub export fn fw_c6link_hci_send(
     handle.tx_if = send_if;
     handle.tx_pkt_type = bytes[0];
 
-    var local = std.mem.zeroes(c.fw_c6link_stats_t);
+    var local = std.mem.zeroes(c.Stats);
     const pumped = priv_c6link_pump(handle, c.k_ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;

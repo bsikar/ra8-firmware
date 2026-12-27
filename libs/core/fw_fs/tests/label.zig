@@ -27,7 +27,7 @@ const marker_used: u8 = @intCast(c.k_dir_marker_free_used);
 /// the C fmt unit and is exercised there.
 /// Root reads land on the laid directory (dir_lba == walk_lba); boot reads
 /// fall through to whatever the walker buffer last held.
-fn setupRoot(fat_type: u8) *const c.ra8_fs_mount_t {
+fn setupRoot(fat_type: u8) *const c.FsMount {
     fake.reset(fat_type);
     fake.dir_lba = fake.walk_lba;
     fake.walk_fixed = 1;
@@ -38,7 +38,7 @@ fn setupRoot(fat_type: u8) *const c.ra8_fs_mount_t {
 
 /// Boot reads (lba 0) land on the laid bytes via dir_lba == 0; root reads
 /// (lba 10) leave the walker buffer untouched, so it keeps the boot image.
-fn setupBoot(fat_type: u8) *const c.ra8_fs_mount_t {
+fn setupBoot(fat_type: u8) *const c.FsMount {
     fake.reset(fat_type);
     fake.dir_lba = 0;
     fake.walk_lba = 10;

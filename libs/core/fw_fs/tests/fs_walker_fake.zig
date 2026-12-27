@@ -19,7 +19,7 @@ pub var dir: [slots][entry_bytes]u8 = undefined;
 pub var read_error: u16 = 0;
 pub var written_index: ?u32 = null;
 pub var written_cluster: u32 = 0;
-pub var mount_store: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
+pub var mount_store: c.FsMount = std.mem.zeroes(c.FsMount);
 
 pub var sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 pub var walk_lba: u64 = 10;
@@ -76,7 +76,7 @@ pub var fat_sets: u32 = 0;
 pub var gave: u32 = 0;
 pub var hint_low: u32 = 0xFFFF_FFFF;
 
-pub fn mount() *const c.ra8_fs_mount_t {
+pub fn mount() *const c.FsMount {
     return &mount_store;
 }
 
@@ -103,7 +103,7 @@ pub fn reset(fs_type: u8) void {
     // mutable global, and undefined garbage read as directory entries sends a
     // real entry scan into a protocol error.
     for (dir[2..]) |*e| e.* = @splat(0);
-    mount_store = std.mem.zeroes(c.ra8_fs_mount_t);
+    mount_store = std.mem.zeroes(c.FsMount);
     mount_store.in_use = 1;
     mount_store.type = fs_type;
     mount_store.bytes_per_sector = 512;

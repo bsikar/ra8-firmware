@@ -12,11 +12,11 @@ const schema = c6proto.schema;
 const codec_rpc = c6proto.codec_rpc;
 
 pub const tlv_hdr: u16 = 4;
-pub const ok: c.ra8_err_t = 0;
-pub const busy: c.ra8_err_t = 0x109;
-pub const invalid_size: c.ra8_err_t = 0x105;
+pub const ok: c.Ra8Err = 0;
+pub const busy: c.Ra8Err = 0x109;
+pub const invalid_size: c.Ra8Err = 0x105;
 
-pub const Hook = *const fn (link: *c.fw_c6link_t, req: *const schema.RpcMessage, call_idx: usize) ?schema.RpcMessage;
+pub const Hook = *const fn (link: *c.Link, req: *const schema.RpcMessage, call_idx: usize) ?schema.RpcMessage;
 
 pub const State = struct {
     calls: usize = 0,
@@ -25,8 +25,8 @@ pub const State = struct {
     resp_ids: [8]u32 = @splat(0),
     fault_id: u32 = 0,
     fault_resp: i32 = 0,
-    verdict: c.ra8_err_t = 0,
-    pump_ret: c.ra8_err_t = 0,
+    verdict: c.Ra8Err = 0,
+    pump_ret: c.Ra8Err = 0,
     hook: ?Hook = null,
 };
 
@@ -36,8 +36,8 @@ pub fn reset(hook: ?Hook) void {
     state = .{ .hook = hook };
 }
 
-pub fn openLink() c.fw_c6link_t {
-    var link = @import("std").mem.zeroes(c.fw_c6link_t);
+pub fn openLink() c.Link {
+    var link = @import("std").mem.zeroes(c.Link);
     link.open = true;
     return link;
 }
@@ -47,24 +47,24 @@ comptime {
 }
 
 pub const exports = struct {
-    pub export fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) callconv(.c) c.ra8_err_t {
+    pub export fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) callconv(.c) c.Ra8Err {
         return if (open and !armed and tx_len == 0) ok else busy;
     }
 
-    pub export fn priv_c6link_tlv_open(_: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) c.ra8_err_t {
+    pub export fn priv_c6link_tlv_open(_: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) c.Ra8Err {
         if (@as(usize, tlv_hdr) + proto_len > cap) return invalid_size;
         body_at.?.* = tlv_hdr;
         return ok;
     }
 
-    pub export fn priv_c6link_resp(_: ?*c.fw_c6link_t, rpc_id: u32, resp: i32) callconv(.c) c.ra8_err_t {
+    pub export fn priv_c6link_resp(_: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
         state.fault_id = rpc_id;
         state.fault_resp = resp;
         if (state.verdict != 0) return state.verdict;
         return if (resp == 0) ok else 0x406;
     }
 
-    pub export fn priv_c6link_pump(link: ?*c.fw_c6link_t, _: u16, _: ?*c.fw_c6link_stats_t) callconv(.c) c.ra8_err_t {
+    pub export fn priv_c6link_pump(link: ?*c.Link, _: u16, _: ?*c.Stats) callconv(.c) c.Ra8Err {
         const h = link.?;
         const idx = state.calls;
         state.calls += 1;

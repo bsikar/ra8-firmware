@@ -12,11 +12,11 @@ const Err = @import("abi_err.zig");
 /// The public `fw_c6link.h` view (`c6link_h`, from build.zig).
 pub const c = @import("c6link_h");
 
-pub const fw_c6link_capture_sink_t = ?*const fn (ctx: ?*anyopaque, text: ?[*]const u8, len: u16) callconv(.c) void;
+pub const CaptureSink = ?*const fn (ctx: ?*anyopaque, text: ?[*]const u8, len: u16) callconv(.c) void;
 
-pub const fw_c6link_capture_t = extern struct {
-    inner: c.fw_c6link_transport_t = std.mem.zeroes(c.fw_c6link_transport_t),
-    sink: fw_c6link_capture_sink_t = null,
+pub const Capture = extern struct {
+    inner: c.Transport = std.mem.zeroes(c.Transport),
+    sink: CaptureSink = null,
     sink_ctx: ?*anyopaque = null,
     seq: u32 = 0,
     handshake: u8 = 0,
@@ -27,7 +27,7 @@ const unknown: u8 = 0xFF;
 
 /// A capture's sink as a `put` writer.
 const Sink = struct {
-    cap: *fw_c6link_capture_t,
+    cap: *Capture,
 
     pub fn put(self: Sink, text: []const u8) void {
         const sink = self.cap.sink orelse return;
@@ -36,12 +36,12 @@ const Sink = struct {
     }
 };
 
-fn capture(ctx: ?*anyopaque) ?*fw_c6link_capture_t {
+fn capture(ctx: ?*anyopaque) ?*Capture {
     const raw = ctx orelse return null;
     return @ptrCast(@alignCast(raw));
 }
 
-fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.ra8_err_t {
+fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
     const cap = capture(ctx) orelse return Err.null_ptr;
     const clock = cap.inner.transfer orelse return Err.invalid_arg;
     const err = clock(cap.inner.ctx, tx, rx, len);
@@ -72,12 +72,12 @@ fn delayMs(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
 
 /// `fw_c6link_capture_bind`: wrap `inner` and fill `out` with the capture rows.
 pub export fn fw_c6link_capture_bind(
-    cap: ?*fw_c6link_capture_t,
-    inner: ?*const c.fw_c6link_transport_t,
-    sink: fw_c6link_capture_sink_t,
+    cap: ?*Capture,
+    inner: ?*const c.Transport,
+    sink: CaptureSink,
     sink_ctx: ?*anyopaque,
-    out: ?*c.fw_c6link_transport_t,
-) callconv(.c) c.ra8_err_t {
+    out: ?*c.Transport,
+) callconv(.c) c.Ra8Err {
     const state = cap orelse return Err.null_ptr;
     const wrapped = inner orelse return Err.null_ptr;
     const bound = out orelse return Err.null_ptr;

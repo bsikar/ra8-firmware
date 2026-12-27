@@ -132,44 +132,44 @@ fn bytesEqualText(bytes: [*]const u8, text: []const u8) bool {
 
 test "tar: numeric field parser" {
     var v: u64 = 0;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.priv_unarch_tar_num(null, 8, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.priv_unarch_tar_num(null, 8, &v));
     const f_ok = "00000000644\x00";
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.priv_unarch_tar_num(f_ok, f_ok.len, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_ok, 0, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.priv_unarch_tar_num(f_ok, f_ok.len, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_ok, 0, &v));
 
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(f_ok, f_ok.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(f_ok, f_ok.len, &v));
     try testing.expectEqual(@as(u64, 0o644), v);
     const f_full = [3]u8{ '6', '4', '4' };
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(&f_full, f_full.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(&f_full, f_full.len, &v));
     try testing.expectEqual(@as(u64, 0o644), v);
     const f_sp = "     644   \x00";
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(f_sp, f_sp.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(f_sp, f_sp.len, &v));
     try testing.expectEqual(@as(u64, 0o644), v);
     const f_empty = "        \x00";
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_empty, 8, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_empty, 8, &v));
     const f_bad8 = "00000000648\x00";
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_bad8, f_bad8.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_bad8, f_bad8.len, &v));
     const f_alpha = "0000000064a\x00";
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_alpha, f_alpha.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_alpha, f_alpha.len, &v));
     var f_over: [k_t_num_overlong]u8 = @splat('7');
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_over, f_over.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_over, f_over.len, &v));
 
     var f_b256: [k_tt_len_size]u8 = @splat(0);
     f_b256[0] = k_t_b256_positive;
     f_b256[k_t_b256_hi_byte] = 0x01;
     f_b256[k_t_b256_lo_byte] = 0x02;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(&f_b256, f_b256.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(&f_b256, f_b256.len, &v));
     try testing.expectEqual(@as(u64, 0x0102), v);
     var f_neg: [k_tt_len_size]u8 = @splat(0);
     f_neg[0] = k_t_b256_negative;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_neg, f_neg.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_neg, f_neg.len, &v));
     var f_pay: [k_tt_len_size]u8 = @splat(0);
     f_pay[0] = k_t_b256_payload;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_pay, f_pay.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_pay, f_pay.len, &v));
     var f_high: [k_tt_len_size]u8 = @splat(0);
     f_high[0] = k_t_b256_positive;
     f_high[2] = 0x01;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_high, f_high.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_high, f_high.len, &v));
 }
 
 test "tar: block primitives" {
@@ -212,9 +212,9 @@ test "tar: full-width name field MC/DC" {
     s_arc_len = internal_tb_end(member_end);
     var t: unarch.Tar = undefined;
     var mem: unarch.Mem = undefined;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     var entry: unarch.TarEntry = undefined;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &entry));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &entry));
     try testing.expectEqual(@as(u16, k_tt_len_name), entry.name_len);
 }
 
@@ -225,7 +225,7 @@ fn tpxExpectBad(d: []const u8) !void {
     var hsize = false;
     var nb: [32]u8 = @splat(0);
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed),
         ua.priv_unarch_tar_pax_parse(d.ptr, d.len, &nb, 32, &nlen, &hpath, &sz, &hsize),
     );
 }
@@ -252,16 +252,16 @@ test "tar: pax record parser" {
     var nb: [32]u8 = @splat(0);
 
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
         ua.priv_unarch_tar_pax_parse(null, 4, &nb, 32, &nlen, &hpath, &sz, &hsize),
     );
     const d_ok = "16 path=x/y.png\n13 size=1234\n15 abcd=ignore\n16 mtime=123456\n";
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
         ua.priv_unarch_tar_pax_parse(d_ok, d_ok.len, null, 32, &nlen, &hpath, &sz, &hsize),
     );
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_ok),
         ua.priv_unarch_tar_pax_parse(d_ok, d_ok.len, &nb, 32, &nlen, &hpath, &sz, &hsize),
     );
     try testing.expect(hpath);
@@ -273,7 +273,7 @@ test "tar: pax record parser" {
     nlen = 0;
     hpath = false;
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_ok),
         ua.priv_unarch_tar_pax_parse(d_ok, d_ok.len, &nb, 3, &nlen, &hpath, &sz, &hsize),
     );
     try testing.expectEqual(@as(u16, 3), nlen);
@@ -302,16 +302,16 @@ fn tbBuildHonestArchive() void {
 
 fn tarWalkTail(t: *unarch.Tar, e: *unarch.TarEntry, d3: []const u8) !void {
     var got: usize = 0;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
     try testing.expectEqual(@as(u8, 1), e.is_file);
     try testing.expect(charsEqual(&s_name, "pax/page2.png"));
     try testing.expectEqual(@as(u64, d3.len), e.size);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_read(t, e, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_read(t, e, &s_out, s_out.len, &got));
     try testing.expect(bytesEqualText(&s_out, d3[0..got]));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
     try testing.expectEqual(@as(u8, 0), e.is_file);
     try testing.expectEqual(@as(u8, 0), e.is_dir);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_not_found), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_not_found), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
 }
 
 test "tar: honest archive walk + extract" {
@@ -319,29 +319,29 @@ test "tar: honest archive walk + extract" {
 
     var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
     var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
 
     var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     try testing.expectEqual(@as(u8, 1), e.is_dir);
     try testing.expectEqual(@as(u8, 0), e.is_file);
     try testing.expectEqual(@as(u16, 4), e.name_len);
     try testing.expect(charsEqual(&s_name, "dir/"));
 
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
     try testing.expectEqual(@as(u8, 1), e.is_file);
     try testing.expect(charsEqual(&s_name, "vol1/ch1/b.png"));
     try testing.expectEqual(@as(u64, s_honest_d1.len), e.size);
     var got: usize = 0;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
     try testing.expectEqual(s_honest_d1.len, got);
     try testing.expect(bytesEqualText(&s_out, s_honest_d1[0..got]));
 
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
     try testing.expectEqual(@as(u8, 1), e.is_file);
     try testing.expectEqual(@as(u16, s_honest_lname.len), e.name_len);
     try testing.expect(charsEqual(&s_name, s_honest_lname[0..e.name_len]));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
     try testing.expect(bytesEqualText(&s_out, s_honest_d2[0..got]));
     try tarWalkTail(&t, &e, s_honest_d3);
 }
@@ -359,27 +359,27 @@ test "tar: probe + open guards" {
 
     var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
     var mem: unarch.Mem = .{ .base = &s_arc, .len = s_arc_len };
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_open(null, ua.unarch_mem_read, &mem, 1024, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_open(&t, null, &mem, 1024, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_size), ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, 511, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_open(null, ua.unarch_mem_read, &mem, 1024, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_open(&t, null, &mem, 1024, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size), ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, 511, null));
     var bad = fw_core.decomp.defaultLimits();
     bad.max_entries = 0;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_arg), ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, 1024, &bad));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_arg), ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, 1024, &bad));
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_not_supported),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported),
         ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, @intCast(s_arc_len), null),
     );
     mem.len = k_tt_len_name;
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
         ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, 1024, null),
     );
 
     var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_state), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_state), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     var got: usize = 0;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_state), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_next(null, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_state), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_next(null, 0, &s_name, s_name.len, &e));
 }
 
 fn tarHostilePaxFloods(
@@ -395,27 +395,27 @@ fn tarHostilePaxFloods(
     }
     off = internal_tb_add(off, "a.png", null, '0', data.ptr, data.len);
     s_arc_len = internal_tb_end(off);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
 
     var big: [k_t_pax_oversize]u8 = @splat('a');
     off = internal_tb_add(0, "x", null, 'x', &big, big.len);
     off = internal_tb_add(off, "a.png", null, '0', data.ptr, data.len);
     s_arc_len = internal_tb_end(off);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
 
     const paxbad = "99 path=x\n";
     off = internal_tb_add(0, "x", null, 'x', paxbad.ptr, paxbad.len);
     off = internal_tb_add(off, "a.png", null, '0', data.ptr, data.len);
     s_arc_len = internal_tb_end(off);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
 
     s_arc_len = internal_tb_add(0, "a.png", null, '0', data.ptr, data.len);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_not_found), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_not_found), ua.unarch_tar_next(t, e.next_off, &s_name, s_name.len, e));
 }
 
 test "tar: hostile headers rejected" {
@@ -429,20 +429,20 @@ test "tar: hostile headers rejected" {
     off = internal_tb_add(off, "b.png", null, '0', data.ptr, data.len);
     s_arc_len = internal_tb_end(off);
     s_arc[second] ^= k_t_corrupt_mask;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
 
     s_arc_len = internal_tb_add(0, "a.png", null, '0', data.ptr, data.len);
     internal_tb_header(&s_arc, "a.png", null, '0', k_t_size_lie);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
 
     var big_member: [k_t_member_len]u8 = @splat('m');
     s_arc_len = internal_tb_add(0, "a.png", null, '0', &big_member, big_member.len);
     s_arc_len -= k_t_truncate_by;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
 
     try tarHostilePaxFloods(&t, &mem, &e, data);
 }
@@ -461,22 +461,22 @@ test "tar: policy bounds fire" {
 
     var lim = fw_core.decomp.defaultLimits();
     lim.max_entries = 2;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, &lim));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_decomp_entries), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, &lim));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_entries), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
 
     lim = fw_core.decomp.defaultLimits();
     lim.max_iterations = 2;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, &lim));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_decomp_iterations), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, &lim));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_iterations), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
 
     lim = fw_core.decomp.defaultLimits();
     lim.max_output_bytes = 4;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, &lim));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_decomp_output_cap), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, &lim));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_output_cap), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
 }
 
 test "tar: extractor guards" {
@@ -488,42 +488,42 @@ test "tar: extractor guards" {
 
     var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
     var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     var dir: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &dir));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &dir));
     var file: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, dir.next_off, &s_name, s_name.len, &file));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, dir.next_off, &s_name, s_name.len, &file));
     var empty: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, file.next_off, &s_name, s_name.len, &empty));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, file.next_off, &s_name, s_name.len, &empty));
 
     var got: usize = 1;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(null, &file, &s_out, s_out.len, &got));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(&t, null, &s_out, s_out.len, &got));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(&t, &file, null, s_out.len, &got));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(&t, &file, &s_out, s_out.len, null));
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_not_supported), ua.unarch_tar_read(&t, &dir, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(null, &file, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(&t, null, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(&t, &file, null, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_read(&t, &file, &s_out, s_out.len, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported), ua.unarch_tar_read(&t, &dir, &s_out, s_out.len, &got));
     try testing.expectEqual(@as(usize, 0), got);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_no_mem), ua.unarch_tar_read(&t, &file, &s_out, 4, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_no_mem), ua.unarch_tar_read(&t, &file, &s_out, 4, &got));
 
     var forged = file;
     forged.data_off = @as(u64, s_arc_len) + k_tt_tar_block;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_size), ua.unarch_tar_read(&t, &forged, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size), ua.unarch_tar_read(&t, &forged, &s_out, s_out.len, &got));
     forged = file;
     forged.size = @intCast(s_arc_len);
     try testing.expectEqual(
-        @as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
         ua.unarch_tar_read(&t, &forged, &s_out, @as(usize, @intCast(forged.size)) + 1, &got),
     );
 
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &empty, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &empty, &s_out, s_out.len, &got));
     try testing.expectEqual(@as(usize, 0), got);
 
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &file, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &file, &s_out, s_out.len, &got));
     try testing.expectEqual(data.len, got);
     try testing.expect(bytesEqualText(&s_out, data[0..got]));
 
     mem.len = @as(usize, @intCast(file.data_off)) + 2;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_invalid_size), ua.unarch_tar_read(&t, &file, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size), ua.unarch_tar_read(&t, &file, &s_out, s_out.len, &got));
     try testing.expectEqual(@as(usize, 0), got);
 }
 
@@ -541,12 +541,12 @@ test "tar: base-256 size + old-GNU magic" {
 
     var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
     var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     try testing.expectEqual(@as(u64, data.len), e.size);
     var got: usize = 0;
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
     try testing.expect(bytesEqualText(&s_out, data[0..got]));
 }
 
@@ -563,10 +563,10 @@ test "tar: untrusted member names are returned unjudged" {
 
         var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
         var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
-        try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+        try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
         var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
         @memset(&s_name, 0);
-        try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+        try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
         try testing.expectEqual(@as(u8, 1), e.is_file);
         try testing.expectEqual(@as(u16, @intCast(h.len)), e.name_len);
         try testing.expect(charsEqual(&s_name, h));
@@ -576,10 +576,10 @@ test "tar: untrusted member names are returned unjudged" {
     s_arc_len = internal_tb_end(end);
     var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
     var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
     @memset(&s_name, 0);
-    try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     try testing.expect(charsEqual(&s_name, "../../passwd"));
     try testing.expectEqual(@as(u16, "../../passwd".len), e.name_len);
 }

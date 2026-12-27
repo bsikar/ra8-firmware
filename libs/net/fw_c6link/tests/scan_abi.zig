@@ -12,7 +12,7 @@ comptime {
 
 var announced: i32 = 2;
 
-fn replyScan(link: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
+fn replyScan(link: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     switch (req.msg_id) {
         .req_wifi_scan_start => {
             link.scan_done = true;
@@ -41,7 +41,7 @@ test "wifi_scan runs start -> ap_num -> ap_records and fills output" {
     announced = 2;
     stub.reset(replyScan);
     var link = stub.openLink();
-    var out: [4]c.fw_c6link_ap_info_t = std.mem.zeroes([4]c.fw_c6link_ap_info_t);
+    var out: [4]c.ApInfo = std.mem.zeroes([4]c.ApInfo);
     var count: u16 = 99;
     try std.testing.expectEqual(@as(u16, 0), scan.fw_c6link_wifi_scan(&link, &out, 4, &count));
     try std.testing.expectEqual(@as(u16, 2), count);

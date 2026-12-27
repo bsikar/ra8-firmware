@@ -804,11 +804,11 @@ test "MQTT 5.0 CONNECT with LWT, QoS 0/1/2 handshakes, deduplication, and keep-a
     var pipe = transport_mod.MemoryPipe(4096).init(true);
     var cli_end = pipe.endA();
     var brk_end = pipe.endB();
-    const cli_t = cli_end.transport();
-    const brk_t = brk_end.transport();
+    const cli_transport = cli_end.transport();
+    const brk_transport = brk_end.transport();
 
     var client: MqttClient = .{};
-    try client.connect(cli_t, .{
+    try client.connect(cli_transport, .{
         .version = .v5_0,
         .client_id = "ra8d2-node-01",
         .keep_alive_s = 10,
@@ -823,32 +823,32 @@ test "MQTT 5.0 CONNECT with LWT, QoS 0/1/2 handshakes, deduplication, and keep-a
         },
         .session_expiry_s = 300,
     }, 1000);
-    try testing.expect(cli_t.isEncrypted());
+    try testing.expect(cli_transport.isEncrypted());
 
     // Drain CONNECT at broker side and send MQTT 5.0 CONNACK (success, 0-len props).
     var brk_rx: [512]u8 = undefined;
-    const clen = try brk_t.read(&brk_rx);
+    const clen = try brk_transport.read(&brk_rx);
     try testing.expectEqual(@as(u8, 0x10), brk_rx[0]);
     try testing.expect(clen > 20);
-    try brk_t.writeAll(&.{ 0x20, 0x03, 0x00, 0x00, 0x00 });
+    try brk_transport.writeAll(&.{ 0x20, 0x03, 0x00, 0x00, 0x00 });
     _ = try client.poll(1010, null);
     try testing.expectEqual(MqttClient.State.connected, client.state);
 
     // Outbound QoS 2 publish: PUBLISH -> PUBREC -> PUBREL -> PUBCOMP.
     const pid = try client.publish("telemetry/temp", "24.5C", .exactly_once, false, 1020);
     try testing.expectEqual(@as(usize, 1), client.inflightCount());
-    _ = try brk_t.read(&brk_rx); // consume PUBLISH
+    _ = try brk_transport.read(&brk_rx); // consume PUBLISH
 
     var ack_buf: [16]u8 = undefined;
     const prec_len = try encodePacketIdAck(&ack_buf, .pubrec, pid);
-    try brk_t.writeAll(ack_buf[0..prec_len]);
+    try brk_transport.writeAll(ack_buf[0..prec_len]);
     _ = try client.poll(1030, null);
-    const prel_n = try brk_t.read(&brk_rx);
+    const prel_n = try brk_transport.read(&brk_rx);
     try testing.expectEqual(@as(u8, 0x62), brk_rx[0]); // PUBREL with required 0x02 flags
     try testing.expectEqual(@as(usize, 4), prel_n);
 
     const pcomp_len = try encodePacketIdAck(&ack_buf, .pubcomp, pid);
-    try brk_t.writeAll(ack_buf[0..pcomp_len]);
+    try brk_transport.writeAll(ack_buf[0..pcomp_len]);
     _ = try client.poll(1040, null);
     try testing.expectEqual(@as(usize, 0), client.inflightCount());
 
@@ -860,30 +860,30 @@ test "MQTT 5.0 CONNECT with LWT, QoS 0/1/2 handshakes, deduplication, and keep-a
         .topic = "cmd/led",
         .payload = "on",
     });
-    try brk_t.writeAll(pub_wire[0..plen]);
+    try brk_transport.writeAll(pub_wire[0..plen]);
     var rx_msg: MqttClient.ReceivedMessage = .{};
     try testing.expect(try client.poll(1050, &rx_msg));
     try testing.expectEqualStrings("cmd/led", rx_msg.topicSlice());
     try testing.expectEqualStrings("on", rx_msg.payloadSlice());
 
     // Duplicate PUBLISH with same packet_id 77 must NOT re-deliver!
-    try brk_t.writeAll(pub_wire[0..plen]);
+    try brk_transport.writeAll(pub_wire[0..plen]);
     try testing.expect(!(try client.poll(1060, &rx_msg)));
 
     // Keep-alive timer fires PINGREQ at +10s.
-    _ = try brk_t.read(&brk_rx); // drain PUBRECs
+    _ = try brk_transport.read(&brk_rx); // drain PUBRECs
     _ = try client.poll(11_100, null);
     try testing.expect(client.ping_outstanding);
-    const ping_n = try brk_t.read(&brk_rx);
+    const ping_n = try brk_transport.read(&brk_rx);
     try testing.expectEqualSlices(u8, &.{ 0xc0, 0x00 }, brk_rx[0..ping_n]);
-    try brk_t.writeAll(&.{ 0xd0, 0x00 }); // PINGRESP
+    try brk_transport.writeAll(&.{ 0xd0, 0x00 }); // PINGRESP
     _ = try client.poll(11_120, null);
     try testing.expect(!client.ping_outstanding);
 
     try client.disconnect(0x00);
     try testing.expectEqual(MqttClient.State.disconnected, client.state);
     try testing.expect(client.stream == null);
-    const disc_n = try brk_t.read(&brk_rx);
+    const disc_n = try brk_transport.read(&brk_rx);
     try testing.expectEqual(@as(u8, 0xe0), brk_rx[0]);
     try testing.expect(disc_n >= 2);
 }

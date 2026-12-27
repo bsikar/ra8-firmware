@@ -10,8 +10,8 @@ const tx = @import("tx_types.zig");
 
 const is_freestanding = builtin.os.tag == .freestanding;
 
-const EventFn = *const fn (?*anyopaque, u8, [*c]const u8, u8) callconv(.c) void;
-const AclFn = *const fn (?*anyopaque, u16, [*c]const u8, u16) callconv(.c) void;
+const EventFn = *const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void;
+const AclFn = *const fn (?*anyopaque, u16, ?[*]const u8, u16) callconv(.c) void;
 
 extern fn ble_transport_alloc_evt(discardable: i32) callconv(.c) ?*anyopaque;
 extern fn ble_transport_free(buf: ?*anyopaque) callconv(.c) void;
@@ -23,11 +23,11 @@ extern fn os_mbuf_copydata(om: ?*const abi.OsMbuf, off: i32, len: i32, dst: ?*an
 extern fn os_mbuf_len(om: ?*const abi.OsMbuf) callconv(.c) u16;
 extern fn os_mbuf_free_chain(om: ?*abi.OsMbuf) callconv(.c) i32;
 
-extern fn ra8_ble_attach_event_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) callconv(.c) abi.ra8_err_t;
-extern fn ra8_ble_attach_acl_handler(fn_ptr: ?AclFn, ctx: ?*anyopaque) callconv(.c) abi.ra8_err_t;
-extern fn ra8_ble_dispatch() callconv(.c) abi.ra8_err_t;
-extern fn ra8_ble_hci_send_command(opcode: u16, params: [*c]const u8, params_len: u8) callconv(.c) abi.ra8_err_t;
-extern fn ra8_ble_hci_send_acl_data(handle: u16, payload: [*c]const u8, len: u16) callconv(.c) abi.ra8_err_t;
+extern fn ra8_ble_attach_event_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) callconv(.c) abi.Ra8Err;
+extern fn ra8_ble_attach_acl_handler(fn_ptr: ?AclFn, ctx: ?*anyopaque) callconv(.c) abi.Ra8Err;
+extern fn ra8_ble_dispatch() callconv(.c) abi.Ra8Err;
+extern fn ra8_ble_hci_send_command(opcode: u16, params: ?[*]const u8, params_len: u8) callconv(.c) abi.Ra8Err;
+extern fn ra8_ble_hci_send_acl_data(handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) abi.Ra8Err;
 
 const State = enum(u8) {
     idle = 0,
@@ -74,7 +74,7 @@ fn unlockHci() void {
 fn internalEventCb(
     ctx: ?*anyopaque,
     evt_code: u8,
-    params: [*c]const u8,
+    params: ?[*]const u8,
     params_len: u8,
 ) callconv(.c) void {
     _ = ctx;
@@ -86,7 +86,7 @@ fn internalEventCb(
     hci_evt[EvtLayout.off_code] = evt_code;
     hci_evt[EvtLayout.off_len] = params_len;
     if (params_len > 0) {
-        const src: [*]const u8 = @ptrCast(params);
+        const src = params orelse return;
         @memcpy(hci_evt[EvtLayout.off_params .. EvtLayout.off_params + params_len], src[0..params_len]);
     }
     _ = ble_transport_to_hs_evt(raw);
@@ -95,7 +95,7 @@ fn internalEventCb(
 fn internalAclCb(
     ctx: ?*anyopaque,
     handle: u16,
-    payload: [*c]const u8,
+    payload: ?[*]const u8,
     len: u16,
 ) callconv(.c) void {
     _ = ctx;
@@ -122,7 +122,7 @@ fn internalAclCb(
 }
 
 /// Attach inbound callbacks to `ra8_ble` and prepare adapter serialization.
-pub export fn ble_hci_ra8_ble_init() callconv(.c) abi.ra8_err_t {
+pub export fn ble_hci_ra8_ble_init() callconv(.c) abi.Ra8Err {
     if (is_freestanding and s_hci_mtx_ready == 0) {
         if (tx._tx_mutex_create(&s_hci_mtx, &s_mtx_name, tx.TX_INHERIT) != tx.TX_SUCCESS) {
             return abi.k_ra8_err_not_initialized;
@@ -140,7 +140,7 @@ pub export fn ble_hci_ra8_ble_init() callconv(.c) abi.ra8_err_t {
 }
 
 /// Detach inbound callbacks from `ra8_ble`.
-pub export fn ble_hci_ra8_ble_deinit() callconv(.c) abi.ra8_err_t {
+pub export fn ble_hci_ra8_ble_deinit() callconv(.c) abi.Ra8Err {
     s_state = .idle;
     _ = ra8_ble_attach_event_handler(null, null);
     _ = ra8_ble_attach_acl_handler(null, null);
@@ -148,7 +148,7 @@ pub export fn ble_hci_ra8_ble_deinit() callconv(.c) abi.ra8_err_t {
 }
 
 /// Poll and dispatch inbound HCI traffic under the adapter TX/RX lock.
-pub export fn ble_hci_ra8_ble_dispatch() callconv(.c) abi.ra8_err_t {
+pub export fn ble_hci_ra8_ble_dispatch() callconv(.c) abi.Ra8Err {
     lockHci();
     const err = ra8_ble_dispatch();
     unlockHci();
@@ -168,7 +168,7 @@ pub export fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) i32 {
     const bytes: [*]const u8 = @ptrCast(ptr);
     const opcode: u16 = @as(u16, bytes[0]) | (@as(u16, bytes[1]) << 8);
     const params_len: u8 = bytes[2];
-    const params: [*c]const u8 = if (params_len == 0) null else @ptrCast(&bytes[3]);
+    const params: ?[*]const u8 = if (params_len == 0) null else bytes + 3;
 
     lockHci();
     const err = ra8_ble_hci_send_command(opcode, params, params_len);
@@ -201,7 +201,7 @@ pub export fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i3
         return -1;
     }
 
-    const payload: [*c]const u8 = if (len == 0) null else @ptrCast(&flat[AclLayout.off_payload]);
+    const payload: ?[*]const u8 = if (len == 0) null else flat[AclLayout.off_payload..].ptr;
     lockHci();
     const err = ra8_ble_hci_send_acl_data(handle, payload, len);
     unlockHci();

@@ -23,19 +23,19 @@ pub const k_zero_sector: [c.k_ra8_fs_sector_max]u8 = @splat(0);
 /// Mount table -- max `k_ra8_fs_max_mounts` simultaneous volumes.
 /// Static because firmware does not allocate; the adapter is
 /// single-threaded by contract and callers serialise mount/unmount.
-var s_mounts: [c.k_ra8_fs_max_mounts]c.ra8_fs_mount_t =
-    std.mem.zeroes([c.k_ra8_fs_max_mounts]c.ra8_fs_mount_t);
+var s_mounts: [c.k_ra8_fs_max_mounts]c.FsMount =
+    std.mem.zeroes([c.k_ra8_fs_max_mounts]c.FsMount);
 
 /// File handle table -- max `k_ra8_fs_max_files` open at once.
-pub var s_files: [c.k_ra8_fs_max_files]c.ra8_fs_file_t =
-    std.mem.zeroes([c.k_ra8_fs_max_files]c.ra8_fs_file_t);
+pub var s_files: [c.k_ra8_fs_max_files]c.FsFile =
+    std.mem.zeroes([c.k_ra8_fs_max_files]c.FsFile);
 
 /// Allocate a free entry from the mount table; returns NULL if full.
 ///
 /// Linear scan of `s_mounts` for an entry with `in_use == 0`. The caller
 /// serialises mount/unmount operations; not thread-safe. The returned
 /// pointer remains valid for the program lifetime.
-pub fn internal_alloc_mount_slot() callconv(.c) ?*c.ra8_fs_mount_t {
+pub fn internal_alloc_mount_slot() callconv(.c) ?*c.FsMount {
     for (&s_mounts) |*m| {
         if (m.in_use == 0) return m;
     }
@@ -45,7 +45,7 @@ pub fn internal_alloc_mount_slot() callconv(.c) ?*c.ra8_fs_mount_t {
 /// Allocate a free entry from the file handle table; returns NULL if full.
 /// Linear scan of `s_files` for an entry with `in_use == 0`. The caller
 /// sets `in_use` on the slot it takes; not thread-safe.
-pub fn priv_alloc_file_slot() callconv(.c) ?*c.ra8_fs_file_t {
+pub fn priv_alloc_file_slot() callconv(.c) ?*c.FsFile {
     for (&s_files) |*f| {
         if (f.in_use == 0) return f;
     }
@@ -55,7 +55,7 @@ pub fn priv_alloc_file_slot() callconv(.c) ?*c.ra8_fs_file_t {
 /// Test surface: clear every file slot, as the zero-initialised table
 /// starts out.
 pub fn filesReset() void {
-    for (&s_files) |*f| f.* = std.mem.zeroes(c.ra8_fs_file_t);
+    for (&s_files) |*f| f.* = std.mem.zeroes(c.FsFile);
 }
 
 /// Test surface: mark every file slot busy, standing in for a full table.

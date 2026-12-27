@@ -11,19 +11,19 @@ const std = @import("std");
 // ---- miniz surface (libs/codecs/fw_deflate) --------------------------
 // The first-party fw_deflate compat archive provides these; the library only declares them.
 const is_arm_short_enums = builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding;
-const tdefl_status = if (is_arm_short_enums) i8 else c_int;
-const tdefl_flush = if (is_arm_short_enums) u8 else c_int;
+const tdefl_status = if (is_arm_short_enums) i8 else i32;
+const tdefl_flush = if (is_arm_short_enums) u8 else i32;
 
 const TDEFL_STATUS_OKAY: tdefl_status = 0;
 const TDEFL_STATUS_DONE: tdefl_status = 1;
-const TDEFL_DEFAULT_MAX_PROBES: c_int = 128;
-const TDEFL_WRITE_ZLIB_HEADER: c_int = 0x01000;
+const TDEFL_DEFAULT_MAX_PROBES: i32 = 128;
+const TDEFL_WRITE_ZLIB_HEADER: i32 = 0x01000;
 const TDEFL_FINISH: tdefl_flush = 4;
 const TINFL_DECOMPRESS_MEM_TO_MEM_FAILED: usize = std.math.maxInt(usize);
 
 const tdefl_compressor = opaque {};
 const tdefl_put_buf_func_ptr =
-    *const fn (buf: ?*const anyopaque, len: c_int, user: ?*anyopaque) callconv(.c) c_int;
+    *const fn (buf: ?*const anyopaque, len: i32, user: ?*anyopaque) callconv(.c) i32;
 
 /// Target-exact mirror of `fw_deflate`'s `tdefl_compressor` struct from
 /// `miniz.in` so scratch validation matches
@@ -36,7 +36,7 @@ extern fn fw_deflate_init(
     d: *tdefl_compressor,
     pPut_buf_func: ?tdefl_put_buf_func_ptr,
     pPut_buf_user: ?*anyopaque,
-    flags: c_int,
+    flags: i32,
 ) tdefl_status;
 extern fn fw_deflate_buffer(
     d: *tdefl_compressor,
@@ -49,16 +49,16 @@ extern fn fw_inflate_mem(
     out_buf_len: usize,
     pSrc_buf: ?*const anyopaque,
     src_buf_len: usize,
-    flags: c_int,
+    flags: i32,
 ) usize;
 
-// ---- ra8_err_t (`fw_core` error codes) --------------
-pub const ra8_err_t = u16;
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_fail: ra8_err_t = 0x101;
-pub const k_ra8_err_no_mem: ra8_err_t = 0x102;
-pub const k_ra8_err_invalid_size: ra8_err_t = 0x105;
-pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
+// ---- Ra8Err (`fw_core` error codes) --------------
+pub const Ra8Err = u16;
+pub const k_ra8_ok: Ra8Err = 0;
+pub const k_ra8_fail: Ra8Err = 0x101;
+pub const k_ra8_err_no_mem: Ra8Err = 0x102;
+pub const k_ra8_err_invalid_size: Ra8Err = 0x105;
+pub const k_ra8_err_null_ptr: Ra8Err = 0x504;
 
 /// Minimum compressor scratch size for the compiled target, matching
 /// `k_ra8_compress_scratch_bytes = sizeof(tdefl_compressor)` in fw_compress.h.
@@ -76,7 +76,7 @@ const CompressCtx = struct {
     overflow: u8,
 };
 
-fn internal_compress_put(buf: ?*const anyopaque, len: c_int, user: ?*anyopaque) callconv(.c) c_int {
+fn internal_compress_put(buf: ?*const anyopaque, len: i32, user: ?*anyopaque) callconv(.c) i32 {
     if (len < 0) return 0;
     if (len == 0) return 1;
     const c: *CompressCtx = @ptrCast(@alignCast(user.?));
@@ -97,7 +97,7 @@ fn internal_compress_validate(
     scratch: ?*const anyopaque,
     scratch_len: u32,
     out_len: ?*const u32,
-) ra8_err_t {
+) Ra8Err {
     if (src == null) return k_ra8_err_null_ptr;
     if (out == null) return k_ra8_err_null_ptr;
     if (scratch == null) return k_ra8_err_null_ptr;
@@ -111,9 +111,9 @@ fn internal_compress_drive(
     ctx: *CompressCtx,
     src: [*]const u8,
     src_len: u32,
-    flags: c_int,
+    flags: i32,
     out_len: *u32,
-) ra8_err_t {
+) Ra8Err {
     if (fw_deflate_init(d, internal_compress_put, ctx, flags) != TDEFL_STATUS_OKAY) {
         return k_ra8_fail;
     }
@@ -140,7 +140,7 @@ pub fn fw_compress(
     scratch: ?*anyopaque,
     scratch_len: u32,
     out_len: ?*u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const vr = internal_compress_validate(src, out, scratch, scratch_len, out_len);
     if (vr != k_ra8_ok) {
         return vr;
@@ -158,14 +158,14 @@ pub fn fw_compress_zlib(
     scratch: ?*anyopaque,
     scratch_len: u32,
     out_len: ?*u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const vr = internal_compress_validate(src, out, scratch, scratch_len, out_len);
     if (vr != k_ra8_ok) {
         return vr;
     }
     var ctx = CompressCtx{ .out = out.?, .cap = out_cap, .len = 0, .overflow = 0 };
     const d: *tdefl_compressor = @ptrCast(@alignCast(scratch.?));
-    const flags: c_int = TDEFL_DEFAULT_MAX_PROBES | TDEFL_WRITE_ZLIB_HEADER;
+    const flags: i32 = TDEFL_DEFAULT_MAX_PROBES | TDEFL_WRITE_ZLIB_HEADER;
     return internal_compress_drive(d, &ctx, src.?, src_len, flags, out_len.?);
 }
 
@@ -175,7 +175,7 @@ pub fn ra8_decompress(
     out: ?[*]u8,
     out_cap: u32,
     out_len: ?*u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     if (src == null) return k_ra8_err_null_ptr;
     if (out == null) return k_ra8_err_null_ptr;
     if (out_len == null) return k_ra8_err_null_ptr;
@@ -207,12 +207,12 @@ test "fw_compress internal_compress_put guards negative, zero, and overflow writ
     const testing = std.testing;
     var out: [4]u8 = @splat(0);
     var ctx: CompressCtx = .{ .out = &out, .cap = out.len, .len = 0, .overflow = 0 };
-    try testing.expectEqual(@as(c_int, 0), internal_compress_put(null, -1, &ctx));
-    try testing.expectEqual(@as(c_int, 1), internal_compress_put(null, 0, &ctx));
+    try testing.expectEqual(@as(i32, 0), internal_compress_put(null, -1, &ctx));
+    try testing.expectEqual(@as(i32, 1), internal_compress_put(null, 0, &ctx));
     const chunk = [_]u8{ 'A', 'B', 'C' };
-    try testing.expectEqual(@as(c_int, 1), internal_compress_put(&chunk, 3, &ctx));
+    try testing.expectEqual(@as(i32, 1), internal_compress_put(&chunk, 3, &ctx));
     try testing.expectEqual(@as(u32, 3), ctx.len);
-    try testing.expectEqual(@as(c_int, 0), internal_compress_put(&chunk, 2, &ctx));
+    try testing.expectEqual(@as(i32, 0), internal_compress_put(&chunk, 2, &ctx));
     try testing.expectEqual(@as(u8, 1), ctx.overflow);
 }
 

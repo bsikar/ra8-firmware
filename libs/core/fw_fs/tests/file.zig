@@ -96,7 +96,7 @@ test "open existing refuses a directory entry before consuming a slot" {
     // "notes" parent and the "a.txt" leaf live in it
     layEntry(0, &notes, attr_directory, 0x21, 0);
     layEntry(1, &a_txt, attr_directory, 0x21, 0);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "notes/a.txt", mode_read, &f);
     try std.testing.expectEqual(err_invalid_arg, err);
     try std.testing.expectEqual(@as(u32, 0), fake.usedFiles());
@@ -106,7 +106,7 @@ test "open existing refuses a directory entry before consuming a slot" {
 test "open existing refuses a write mode on a read-only file" {
     setupFat();
     layEntry(0, &a_txt, attr_read_only | attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_write, &f);
     try std.testing.expectEqual(err_access_denied, err);
     try std.testing.expectEqual(@as(u32, 0), fake.usedFiles());
@@ -119,7 +119,7 @@ test "open existing refuses a write mode on a read-only file" {
 test "open existing populates the handle from the entry" {
     setupFat();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_read, &f);
     try std.testing.expectEqual(ok, err);
     try std.testing.expectEqual(@as(u32, 1), fake.usedFiles());
@@ -135,7 +135,7 @@ test "open existing populates the handle from the entry" {
 test "append mode starts the offset at the file size" {
     setupFat();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_append, &f);
     try std.testing.expectEqual(ok, err);
     try std.testing.expectEqual(@as(u64, 0x1234), f.?.offset);
@@ -144,7 +144,7 @@ test "append mode starts the offset at the file size" {
 test "write mode truncates the entry, stamps it, and sets archive" {
     setupFat();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_write, &f);
     try std.testing.expectEqual(ok, err);
     try std.testing.expectEqual(@as(u32, 0), f.?.first_cluster);
@@ -162,7 +162,7 @@ test "truncate failure frees the slot and reports the error" {
     setupFat();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
     fake.sector_write_err = 0x21;
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_write, &f);
     try std.testing.expectEqual(@as(u16, 0x21), err);
     try std.testing.expect(f == null);
@@ -174,7 +174,7 @@ test "truncate failure frees the slot and reports the error" {
 
 test "create_new carves an empty archive entry and stamps its creation" {
     setupFat();
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "new.bin", mode_write, &f);
     try std.testing.expectEqual(ok, err);
     const h = f.?;
@@ -193,7 +193,7 @@ test "create_new carves an empty archive entry and stamps its creation" {
 test "a read failure leaves the pool untouched" {
     setupFat();
     fake.sector_read_err = err_access_denied;
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "new.bin", mode_write, &f);
     try std.testing.expectEqual(err_access_denied, err);
     try std.testing.expectEqual(@as(u32, 0), fake.usedFiles());
@@ -201,7 +201,7 @@ test "a read failure leaves the pool untouched" {
 
 test "not-found in read mode is not_found, not a create" {
     setupFat();
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const err = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_read, &f);
     try std.testing.expectEqual(err_not_found, err);
     try std.testing.expectEqual(@as(u32, 0), fake.usedFiles());
@@ -209,7 +209,7 @@ test "not-found in read mode is not_found, not a create" {
 
 test "open_locked guards: null handle and unmounted volume" {
     setupFat();
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     try std.testing.expectEqual(err_null_ptr, fw_fs.file.priv_open_locked(null, "a", mode_read, &f));
     fake.mount_store.in_use = 0;
     try std.testing.expectEqual(err_invalid_state, fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a", mode_read, &f));
@@ -219,14 +219,14 @@ test "pool exhaustion is no_mem" {
     setupFat();
     st.filesFill();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     try std.testing.expectEqual(err_no_mem, fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_read, &f));
 }
 
 test "close stamps a dirty handle" {
     setupFat();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     _ = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_read, &f);
     f.?.dirty = 1;
     const err = fw_fs.file.priv_close_locked(f);
@@ -240,7 +240,7 @@ test "close stamps a dirty handle" {
 test "close on a clean handle writes nothing" {
     setupFat();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     _ = fw_fs.file.priv_open_locked(@constCast(fake.mount()), "a.txt", mode_read, &f);
     const err = fw_fs.file.priv_close_locked(f);
     try std.testing.expectEqual(ok, err);
@@ -249,7 +249,7 @@ test "close on a clean handle writes nothing" {
 
 test "close_locked guards: null and already-closed" {
     try std.testing.expectEqual(err_null_ptr, fw_fs.file.priv_close_locked(null));
-    var f: c.ra8_fs_file_t = std.mem.zeroes(c.ra8_fs_file_t);
+    var f: c.FsFile = std.mem.zeroes(c.FsFile);
     f.in_use = 0;
     try std.testing.expectEqual(ok, fw_fs.file.priv_close_locked(&f));
 }
@@ -257,7 +257,7 @@ test "close_locked guards: null and already-closed" {
 test "ra8_fs_open and ra8_fs_close run the lock brackets end to end" {
     setupFat();
     layEntry(0, &a_txt, attr_archive, 0x21, 0x1234);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.FsFile = null;
     const oerr = fw_fs.file.ra8_fs_open(@constCast(fake.mount()), "a.txt", mode_read, &f);
     try std.testing.expectEqual(ok, oerr);
     try std.testing.expect(f != null);

@@ -26,12 +26,12 @@ fn cmdFor(req_id: u32) ?schema.CtrlCmd {
 
 /// `priv_c6link_bare_req`: send the empty-body request `req_id` and return
 /// the co-processor's verdict.
-pub export fn priv_c6link_bare_req(link: ?*c.fw_c6link_t, req_id: u32) callconv(.c) c.ra8_err_t {
+pub export fn priv_c6link_bare_req(link: ?*c.Link, req_id: u32) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const resp_id = bare_rpc.respFor(req_id) orelse return Err.not_supported;
     const cmd = cmdFor(req_id) orelse return Err.not_supported;
 
     var req = schema.RpcMessage.initCmd(0, cmd);
-    var take = c.fw_c6link_take_ctx_t{ .link = handle, .out = null, .rpc_id = req_id };
+    var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = req_id };
     return rpc_call.call(handle, &req, @fromBackingInt(resp_id), c.priv_c6link_take_resp, &take);
 }

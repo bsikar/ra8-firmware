@@ -26,10 +26,10 @@ const fs_lock = @import("ra8_fs_lock.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_resolve = @import("ra8_fs_resolve.zig");
 
-const Mount = c.ra8_fs_mount_t;
-pub const Stat = c.ra8_fs_stat_t;
-pub const Timestamp = c.ra8_fs_timestamp_t;
-pub const DateTime = c.ra8_fs_datetime_t;
+const Mount = c.FsMount;
+pub const Stat = c.FsStat;
+pub const Timestamp = c.FsTimestamp;
+pub const DateTime = c.FsDateTime;
 
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
@@ -227,12 +227,12 @@ pub fn entry_to_stat(entry: [*]const u8, out: *Stat) void {
 /// entry's attribute byte, so a directory is told from a file by the bit that
 /// says so and the lengths come out of the same 32 bytes.
 fn stat_exfat(m: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
-    var parent = std.mem.zeroes(c.exfat_dir_t);
+    var parent = std.mem.zeroes(c.ExfatDir);
     var leaf: ?[*:0]const u8 = null;
     const pe = fs_exfat_dir.priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (pe != ok) return pe;
     const leaf_ptr = leaf orelse return err_not_found;
-    var pos: [set_max]c.exfat_setpos_t = @splat(std.mem.zeroes(c.exfat_setpos_t));
+    var pos: [set_max]c.ExfatSetPos = @splat(std.mem.zeroes(c.ExfatSetPos));
     var count: u32 = 0;
     var file_e: [entry_len]u8 = @splat(0);
     var strm: [entry_len]u8 = @splat(0);
@@ -264,7 +264,7 @@ fn stat_exfat(m: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
 /// same two-step `priv_open_locked` uses, so `stat` and `open` agree about
 /// what exists.
 fn stat_fat(handle: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
-    var parent = std.mem.zeroes(c.dir_loc_t);
+    var parent = std.mem.zeroes(c.DirLoc);
     var leaf: [*:0]const u8 = undefined;
     const rerr = fs_resolve.priv_resolve_parent(handle, path, &parent, &leaf);
     if (rerr != ok) return rerr;

@@ -170,7 +170,7 @@ pub fn internal_exfat_build_vbr(sec: [*]u8, g: *const Geom) callconv(.c) void {
 /// Write one sector to both its primary location and its backup one
 /// `k_exfat_fmt_backup_lba` sectors later; the first failure aborts so the
 /// backup write is skipped rather than half-applied.
-pub fn internal_exfat_wr_dual(b: *const c.ra8_fs_backend_t, part_lba: u64, lba: u32, buf: [*]const u8) callconv(.c) u16 {
+pub fn internal_exfat_wr_dual(b: *const c.FsBackend, part_lba: u64, lba: u32, buf: [*]const u8) callconv(.c) u16 {
     const write_fn = b.write_block orelse return c.k_ra8_err_null_ptr;
     const err = write_fn(b.ctx, part_lba +% lba, 1, buf);
     if (err != ok) {
@@ -186,7 +186,7 @@ pub fn internal_exfat_put32(buf: [*]u8, idx: u32, val: u32) callconv(.c) void {
 
 /// Write boot sectors 1-11 (ext-boot, OEM, reserved, checksum) to main and
 /// backup, folding each into the running boot checksum as it goes.
-pub fn internal_exfat_write_boot_tail(backend: *const c.ra8_fs_backend_t, g: *const Geom, cs_in: u32) callconv(.c) u16 {
+pub fn internal_exfat_write_boot_tail(backend: *const c.FsBackend, g: *const Geom, cs_in: u32) callconv(.c) u16 {
     var cs = cs_in;
     // Sectors 1-8: extended boot (ext-boot signature only). The extended
     // boot signature sits in the sector's LAST four bytes (exFAT spec 3.2).
@@ -229,7 +229,7 @@ pub fn internal_exfat_write_boot_tail(backend: *const c.ra8_fs_backend_t, g: *co
 /// Write the complete exFAT main and backup boot regions (sectors 0-23):
 /// build the VBR, fold the boot checksum over it skipping the VolumeFlags
 /// and PercentInUse bytes, land sector 0, then the rest of the region.
-pub fn internal_exfat_write_boot(backend: *const c.ra8_fs_backend_t, g: *const Geom) callconv(.c) u16 {
+pub fn internal_exfat_write_boot(backend: *const c.FsBackend, g: *const Geom) callconv(.c) u16 {
     internal_exfat_build_vbr(&fs_fat_state.g_fs_scratch, g);
     // Boot checksum over sector 0 skips bytes 106,107 (VolumeFlags) and 112
     // (PercentInUse): fold [0,106), [106,112), [113,bps).
@@ -289,7 +289,7 @@ const not_supported: u16 = @intCast(c.k_ra8_err_not_supported);
 /// EOC, the bitmap and up-case chains as linked runs terminating in EOC, and
 /// the root cluster as a single EOC entry. The orchestrator's root-cluster
 /// guard keeps every word inside sector 0.
-pub fn internal_exfat_write_fat(backend: *const c.ra8_fs_backend_t, g: *const Geom) u16 {
+pub fn internal_exfat_write_fat(backend: *const c.FsBackend, g: *const Geom) u16 {
     const err = fs_fmt.priv_fmt_clear_region(backend, g.part_lba +% g.fat_offset, g.fat_length, g.bps);
     if (err != ok) {
         return err;
@@ -315,7 +315,7 @@ pub fn internal_exfat_write_fat(backend: *const c.ra8_fs_backend_t, g: *const Ge
 /// Zero the allocation-bitmap region, then mark the pre-allocated clusters
 /// in its first sector: full bytes 0xFF, a trailing partial byte gets a mask
 /// of the remaining bits.
-pub fn internal_exfat_write_bitmap(backend: *const c.ra8_fs_backend_t, g: *const Geom) u16 {
+pub fn internal_exfat_write_bitmap(backend: *const c.FsBackend, g: *const Geom) u16 {
     const bmp_lba = g.part_lba +% g.heap_offset;
     const bmp_sectors = g.bitmap_clusters * g.spc;
     const err = fs_fmt.priv_fmt_clear_region(backend, bmp_lba, bmp_sectors, g.bps);
@@ -356,7 +356,7 @@ pub fn internal_exfat_label_utf16(dst: [*]u8, label: ?[*:0]const u8) u32 {
 /// Table entry, and a Volume Label entry. The whole root cluster is zeroed
 /// first, not just this sector, so anything scanning past the three entries
 /// reads end-of-directory rather than pre-format device data.
-pub fn internal_exfat_write_root(backend: *const c.ra8_fs_backend_t, g: *const Geom, upcase_csum: u32, label: ?[*:0]const u8) u16 {
+pub fn internal_exfat_write_root(backend: *const c.FsBackend, g: *const Geom, upcase_csum: u32, label: ?[*:0]const u8) u16 {
     const lba = @as(u64, g.heap_offset) + @as(u64, g.root_cluster - fmt_first_clus) * g.spc;
     const ze = fs_fmt.priv_fmt_clear_region(backend, g.part_lba +% lba, g.spc, g.bps);
     if (ze != ok) {
@@ -397,7 +397,7 @@ pub fn internal_exfat_lba_to_chs(lba: u32, out3: *[3]u8) void {
 
 /// Write the MBR at LBA 0: a disk signature, one non-bootable type-0x07
 /// partition entry describing the exFAT partition, and the 0x55AA signature.
-pub fn internal_exfat_write_mbr(backend: *const c.ra8_fs_backend_t, bps: u32, part_lba: u32, part_sectors: u32) u16 {
+pub fn internal_exfat_write_mbr(backend: *const c.FsBackend, bps: u32, part_lba: u32, part_sectors: u32) u16 {
     @memset(fs_fat_state.g_fs_scratch[0..bps], 0);
     fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[mbr_disk_sig_off..].ptr, mbr_disk_sig_base ^ part_sectors);
     fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_boot] = mbr_boot_none;
@@ -448,7 +448,7 @@ pub fn internal_exfat_fmt_place(total_sectors: u64, bps: u32) ?Placement {
 /// Format a fresh exFAT volume: place the partition, resolve the geometry,
 /// write the MBR, the boot region and its backup, seed the FAT, clear and
 /// mark the bitmap, write the up-case table, then lay the root directory.
-pub fn priv_exfat_format(backend: *const c.ra8_fs_backend_t, total_sectors: u64, bps: u32, label: ?[*:0]const u8) callconv(.c) u16 {
+pub fn priv_exfat_format(backend: *const c.FsBackend, total_sectors: u64, bps: u32, label: ?[*:0]const u8) callconv(.c) u16 {
     const place = internal_exfat_fmt_place(total_sectors, bps) orelse return not_supported;
     var g = std.mem.zeroes(Geom);
     g.bps = bps;

@@ -25,9 +25,9 @@ const fs_lock = @import("ra8_fs_lock.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_time = @import("ra8_fs_time.zig");
 
-const Mount = c.ra8_fs_mount_t;
-pub const File = c.ra8_fs_file_t;
-const Mode = c.ra8_fs_mode_t;
+const Mount = c.FsMount;
+pub const File = c.FsFile;
+const Mode = c.FsMode;
 const ok: u16 = c.k_ra8_ok;
 const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 const err_invalid_state: u16 = c.k_ra8_err_invalid_state;

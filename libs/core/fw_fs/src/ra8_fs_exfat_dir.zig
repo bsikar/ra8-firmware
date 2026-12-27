@@ -21,7 +21,7 @@
 //! frees anything, so a refusal costs the volume nothing.
 //!
 //! The run mkdir allocates is contiguous and carries NoFatChain, which is why
-//! `exfat_cursor_t` has a run bound: the exFAT specification declares the FAT
+//! `ExfatCursor` has a run bound: the exFAT specification declares the FAT
 //! entries of a NoFatChain run invalid, and the ones left behind here read as
 //! 0 -- not end-of-chain -- so a FAT-following walk would step into cluster 0.
 //!
@@ -44,7 +44,7 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_time = @import("ra8_fs_time.zig");
 const exfat_write = @import("ra8_fs_exfat_write.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
@@ -104,7 +104,7 @@ fn wr32(p: []u8, off: usize, v: u32) void {
 /// times that many bytes. The UNIT bound is the one the FORMAT imposes, so it
 /// is checked after conversion -- 65 ASCII characters and 65 accented ones
 /// are equally one over, and only the unit count says so.
-fn enter(m: *const Mount, cur: *const c.exfat_dir_t, comp: []const u8, out: *c.exfat_dir_t) u16 {
+fn enter(m: *const Mount, cur: *const c.ExfatDir, comp: []const u8, out: *c.ExfatDir) u16 {
     if (comp.len >= name_u8_cap) {
         return err_invalid_arg;
     }
@@ -127,7 +127,7 @@ fn enter(m: *const Mount, cur: *const c.exfat_dir_t, comp: []const u8, out: *c.e
     // find_set reports where that set lives. `pos[0]` is the File entry;
     // carrying it in the descendant is what lets the grow path patch the
     // right metadata without a second walk of the parent.
-    var pos: [set_max]c.exfat_setpos_t = @splat(std.mem.zeroes(c.exfat_setpos_t));
+    var pos: [set_max]c.ExfatSetPos = @splat(std.mem.zeroes(c.ExfatSetPos));
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
     var strm: [entry_bytes]u8 = @splat(0);
@@ -147,10 +147,10 @@ fn enter(m: *const Mount, cur: *const c.exfat_dir_t, comp: []const u8, out: *c.e
 }
 
 /// See `ra8_fs_fat_exfat_dir_internal.h` for the documented contract.
-pub fn priv_exfat_resolve_parent(m: *const c.ra8_fs_mount_t, path: [*:0]const u8, out_parent: *c.exfat_dir_t, out_leaf: *?[*:0]const u8) callconv(.c) u16 {
+pub fn priv_exfat_resolve_parent(m: *const c.FsMount, path: [*:0]const u8, out_parent: *c.ExfatDir, out_leaf: *?[*:0]const u8) callconv(.c) u16 {
     var p = path;
     while (p[0] == '/') p += 1;
-    var cur: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+    var cur: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
     fs_exfat_read.priv_exfat_dir_root(m, &cur);
     var depth: u32 = 0;
     while (depth < path_depth) : (depth += 1) {
@@ -166,7 +166,7 @@ pub fn priv_exfat_resolve_parent(m: *const c.ra8_fs_mount_t, path: [*:0]const u8
             out_leaf.* = p;
             return ok;
         }
-        var next: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+        var next: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
         const e = enter(m, &cur, p[0..nlen], &next);
         if (e != ok) {
             return e;
@@ -179,14 +179,14 @@ pub fn priv_exfat_resolve_parent(m: *const c.ra8_fs_mount_t, path: [*:0]const u8
 }
 
 /// See `ra8_fs_fat_exfat_dir_internal.h` for the documented contract.
-pub fn priv_exfat_resolve_dir(m: *const c.ra8_fs_mount_t, path: [*:0]const u8, out: *c.exfat_dir_t) callconv(.c) u16 {
+pub fn priv_exfat_resolve_dir(m: *const c.FsMount, path: [*:0]const u8, out: *c.ExfatDir) callconv(.c) u16 {
     var p = path;
     while (p[0] == '/') p += 1;
     if (p[0] == 0) {
         fs_exfat_read.priv_exfat_dir_root(m, out);
         return ok;
     }
-    var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+    var parent: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
     var leaf: ?[*:0]const u8 = null;
     const e = priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
@@ -202,8 +202,8 @@ pub fn priv_exfat_resolve_dir(m: *const c.ra8_fs_mount_t, path: [*:0]const u8, o
 }
 
 /// See `ra8_fs_fat_exfat_dir_internal.h` for the documented contract.
-pub fn priv_exfat_lookup(m: *const c.ra8_fs_mount_t, path: [*:0]const u8, out_strm: ?[*]u8, out_attr: ?*u8) callconv(.c) u16 {
-    var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+pub fn priv_exfat_lookup(m: *const c.FsMount, path: [*:0]const u8, out_strm: ?[*]u8, out_attr: ?*u8) callconv(.c) u16 {
+    var parent: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
     var leaf: ?[*:0]const u8 = null;
     const e = priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
@@ -219,7 +219,7 @@ pub fn priv_exfat_lookup(m: *const c.ra8_fs_mount_t, path: [*:0]const u8, out_st
 }
 
 /// Zero every sector of one cluster.
-pub fn priv_exfat_zero_cluster(m: *const c.ra8_fs_mount_t, clus: u32) callconv(.c) u16 {
+pub fn priv_exfat_zero_cluster(m: *const c.FsMount, clus: u32) callconv(.c) u16 {
     const base = fs_fat_entry.priv_cluster_to_lba(m, clus);
     var s: u32 = 0;
     const spc = m.*.sectors_per_cluster;
@@ -235,7 +235,7 @@ pub fn priv_exfat_zero_cluster(m: *const c.ra8_fs_mount_t, clus: u32) callconv(.
 /// Rewrite every end-of-directory marker of one cluster as a deleted File
 /// entry, so a walk stops one entry earlier and the cluster reads as a
 /// genuinely empty directory.
-pub fn priv_exfat_seal_cluster(m: *const c.ra8_fs_mount_t, clus: u32) callconv(.c) u16 {
+pub fn priv_exfat_seal_cluster(m: *const c.FsMount, clus: u32) callconv(.c) u16 {
     const unused: u8 = entry_file & ~inuse_bit;
     const base = fs_fat_entry.priv_cluster_to_lba(m, clus);
     const bps = fs_prim.priv_bps(m);
@@ -346,7 +346,7 @@ fn dirAlloc(m: *const Mount, out_clus: *u32, out_bmp: *u64) u16 {
 /// Decide whether `leaf` may be created in `parent`: length first, then the
 /// name lookup. Split out of `priv_exfat_mkdir` so that function stays inside
 /// the function-size gate.
-fn mkdirCheck(m: *const Mount, parent: *const c.exfat_dir_t, leaf: [*:0]const u8, nlen: u32) u16 {
+fn mkdirCheck(m: *const Mount, parent: *const c.ExfatDir, leaf: [*:0]const u8, nlen: u32) u16 {
     if (nlen == 0) {
         return err_invalid_arg; // "/" or a trailing slash: the root itself
     }
@@ -377,8 +377,8 @@ fn mkdirCheck(m: *const Mount, parent: *const c.exfat_dir_t, leaf: [*:0]const u8
 /// Create a directory: resolve the parent, prove the leaf is free, reserve
 /// the parent's slot run, allocate and zero the directory's cluster, then
 /// link the entry set.
-pub fn priv_exfat_mkdir(m: *const c.ra8_fs_mount_t, path: [*:0]const u8) callconv(.c) u16 {
-    var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+pub fn priv_exfat_mkdir(m: *const c.FsMount, path: [*:0]const u8) callconv(.c) u16 {
+    var parent: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
     var leaf: ?[*:0]const u8 = null;
     var e = priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
@@ -440,8 +440,8 @@ pub fn priv_exfat_mkdir(m: *const c.ra8_fs_mount_t, path: [*:0]const u8) callcon
 /// discount before the count starts: an empty exFAT directory really is an
 /// empty cluster. The walk is bounded twice over: by the directory's own run
 /// (or FAT chain) and by `k_exfat_scan_limit` (NASA Power of 10 Rule 2).
-fn dirIsEmpty(m: *const Mount, dir: *const c.exfat_dir_t, out_empty: *u8) u16 {
-    var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
+fn dirIsEmpty(m: *const Mount, dir: *const c.ExfatDir, out_empty: *u8) u16 {
+    var cur: c.ExfatCursor = std.mem.zeroes(c.ExfatCursor);
     fs_exfat_read.priv_exfat_cursor_init(dir, &cur);
     while (cur.scanned < scan_limit) {
         var e: [entry_bytes]u8 = @splat(0);
@@ -494,8 +494,8 @@ fn dirIsEmpty(m: *const Mount, dir: *const c.exfat_dir_t, out_empty: *u8) u16 {
 /// per-entry positions, and require it to carry the Directory attribute and
 /// to name a real heap cluster. Split out of `priv_exfat_rmdir` so both stay
 /// inside the function-size gate.
-fn rmdirLocate(m: *const Mount, path: [*:0]const u8, pos: [*]c.exfat_setpos_t, out_count: *u32, strm: *[entry_bytes]u8, out_dir: *c.exfat_dir_t) u16 {
-    var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+fn rmdirLocate(m: *const Mount, path: [*:0]const u8, pos: [*]c.ExfatSetPos, out_count: *u32, strm: *[entry_bytes]u8, out_dir: *c.ExfatDir) u16 {
+    var parent: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
     var leaf: ?[*:0]const u8 = null;
     var e = priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
@@ -525,11 +525,11 @@ fn rmdirLocate(m: *const Mount, path: [*:0]const u8, pos: [*]c.exfat_setpos_t, o
 /// used with nothing pointing at them, which a host `fsck` reports and
 /// repairs; the reverse order would leave a live entry set pointing at free
 /// space, which it cannot.
-pub fn priv_exfat_rmdir(m: *const c.ra8_fs_mount_t, path: [*:0]const u8) callconv(.c) u16 {
-    var pos: [set_max]c.exfat_setpos_t = @splat(std.mem.zeroes(c.exfat_setpos_t));
+pub fn priv_exfat_rmdir(m: *const c.FsMount, path: [*:0]const u8) callconv(.c) u16 {
+    var pos: [set_max]c.ExfatSetPos = @splat(std.mem.zeroes(c.ExfatSetPos));
     var count: u32 = 0;
     var strm: [entry_bytes]u8 = @splat(0);
-    var victim: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+    var victim: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
     var e = rmdirLocate(m, path, &pos, &count, &strm, &victim);
     if (e != ok) {
         return e;

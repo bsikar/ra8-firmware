@@ -17,7 +17,7 @@ const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_protocol: u16 = c.k_ra8_err_protocol_error;
 

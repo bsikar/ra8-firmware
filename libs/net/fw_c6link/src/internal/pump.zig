@@ -25,7 +25,7 @@ pub const Timing = struct {
     pub const gap_ms: u16 = 2;
 };
 
-/// `fw_c6link_stats_t`: counters for one pump run. The C ABI pins the layout.
+/// `Stats`: counters for one pump run. The C ABI pins the layout.
 pub const Stats = extern struct {
     transfers: u16 = 0,
     data: u16 = 0,

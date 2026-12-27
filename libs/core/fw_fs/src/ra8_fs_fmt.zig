@@ -103,8 +103,8 @@ const eoc_min_fat32: u32 = @intCast(c.k_cluster_eoc_min_fat32);
 const eoc_write_fat16: u16 = @intCast(c.k_cluster_eoc_write_fat16);
 const eoc_write_fat32: u32 = @intCast(c.k_cluster_eoc_write_fat32);
 
-const Geom = c.ra8_fs_fmt_geom_t;
-const Backend = c.ra8_fs_backend_t;
+const Geom = c.FsFmtGeom;
+const Backend = c.FsBackend;
 
 /// All-zero source for the chunked FAT/root wipe (read-only, in flash).
 const zero_chunk: [16384]u8 = @splat(0);
@@ -137,7 +137,7 @@ fn clustersFor(g: *const Geom, spc: u32, out_fatsz: *u32) u64 {
 
 /// MS FAT spec sec 3.5 thresholds: FAT12 < 4085, FAT16 4085..65524,
 /// FAT32 65525..k_fmt_fat32_clus_cap.
-fn countInBand(vol_type: c.ra8_fs_type_t, count: u64) bool {
+fn countInBand(vol_type: c.FsType, count: u64) bool {
     if (vol_type == c.k_ra8_fs_type_fat12) {
         return count < fat12_max;
     }

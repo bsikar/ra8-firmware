@@ -13,7 +13,7 @@
 const std = @import("std");
 
 const core_err = @import("fw_core").err;
-pub const ra8_err_t = core_err.ra8_err_t;
+pub const Ra8Err = core_err.Err;
 pub const k_ra8_ok = core_err.k_ra8_ok;
 pub const k_ra8_err_no_mem = core_err.k_ra8_err_no_mem;
 pub const k_ra8_err_null_ptr = core_err.k_ra8_err_null_ptr;
@@ -21,7 +21,7 @@ pub const k_ra8_err_invalid_size = core_err.k_ra8_err_invalid_size;
 pub const k_ra8_err_validation_failed = core_err.k_ra8_err_validation_failed;
 
 // ---- xml.h public types (extern layout matches the C header) ---------------
-pub const xml_span_t = extern struct { offset: u32, length: u32 };
+pub const XmlSpan = extern struct { offset: u32, length: u32 };
 
 // ---- xml_internal.h constants (priv_xml_encoding_t, enum : uint32_t) -------
 const k_priv_xml_tab: u32 = 0x09;
@@ -94,7 +94,7 @@ fn internal_utf8_lead(
     out_cp: *u32,
     out_used: *usize,
     out_minimum: *u32,
-) ra8_err_t {
+) Ra8Err {
     var cp: u32 = lead;
     var used: usize = 1;
     var minimum: u32 = 0;
@@ -129,7 +129,7 @@ fn internal_utf8_next(
     position: usize,
     out_cp: *u32,
     out_used: *usize,
-) ra8_err_t {
+) Ra8Err {
     if (position >= end) {
         return k_ra8_err_validation_failed;
     }
@@ -161,7 +161,7 @@ fn internal_utf8_next(
 
 /// Check that a source-relative span is in range. Uses subtraction after
 /// checking the offset to avoid overflow.
-pub fn priv_xml_span_valid(source_len: usize, span: xml_span_t) callconv(.c) bool {
+pub fn priv_xml_span_valid(source_len: usize, span: XmlSpan) callconv(.c) bool {
     return (@as(usize, span.offset) <= source_len) and
         (@as(usize, span.length) <= (source_len - @as(usize, span.offset)));
 }
@@ -235,7 +235,7 @@ fn internal_entity(
     position: usize,
     out_cp: *u32,
     out_used: *usize,
-) ra8_err_t {
+) Ra8Err {
     const names = [_][]const u8{ "amp;", "lt;", "gt;", "quot;", "apos;" };
     const cps = [_]u32{ '&', '<', '>', '"', '\'' };
     if ((position + 2) >= end) {
@@ -296,7 +296,7 @@ fn internal_decode_one(
     output: *usize,
     clipped: *bool,
     out_used: *usize,
-) ra8_err_t {
+) Ra8Err {
     var bytes: [4]u8 = .{ 0, 0, 0, 0 };
     var count: usize = 0;
     var used: usize = 0;
@@ -337,12 +337,12 @@ fn internal_decode_one(
 /// complete span even when prefix output clips.
 fn internal_decode(
     source: [*]const u8,
-    span: xml_span_t,
+    span: XmlSpan,
     destination: ?[*]u8,
     capacity: usize,
     truncate: bool,
     out_length: *usize,
-) ra8_err_t {
+) Ra8Err {
     var output: usize = 0;
     var clipped = false;
     const end: usize = @as(usize, span.offset) + @as(usize, span.length);
@@ -382,7 +382,7 @@ fn internal_decoded_byte(
     source: [*]const u8,
     cursor: *PrivDecodeCursor,
     out: *u8,
-) ra8_err_t {
+) Ra8Err {
     if (cursor.pending_at < cursor.pending_len) {
         out.* = cursor.pending[cursor.pending_at];
         cursor.pending_at += 1;
@@ -413,11 +413,11 @@ fn internal_decoded_byte(
 pub fn xml_decode(
     source_opt: ?[*]const u8,
     source_len: usize,
-    span: xml_span_t,
+    span: XmlSpan,
     destination_opt: ?[*]u8,
     capacity: usize,
     out_length_opt: ?*usize,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const source = source_opt orelse return k_ra8_err_null_ptr;
     const destination = destination_opt orelse return k_ra8_err_null_ptr;
     const out_length = out_length_opt orelse return k_ra8_err_null_ptr;
@@ -436,11 +436,11 @@ pub fn xml_decode(
 pub fn xml_decode_prefix(
     source_opt: ?[*]const u8,
     source_len: usize,
-    span: xml_span_t,
+    span: XmlSpan,
     destination_opt: ?[*]u8,
     capacity: usize,
     out_length_opt: ?*usize,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const source = source_opt orelse return k_ra8_err_null_ptr;
     const destination = destination_opt orelse return k_ra8_err_null_ptr;
     const out_length = out_length_opt orelse return k_ra8_err_null_ptr;
@@ -457,9 +457,9 @@ pub fn xml_decode_prefix(
 pub fn xml_decoded_size(
     source_opt: ?[*]const u8,
     source_len: usize,
-    span: xml_span_t,
+    span: XmlSpan,
     out_length_opt: ?*usize,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const source = source_opt orelse return k_ra8_err_null_ptr;
     const out_length = out_length_opt orelse return k_ra8_err_null_ptr;
     if (!priv_xml_span_valid(source_len, span)) {
@@ -475,7 +475,7 @@ pub fn xml_decoded_size(
 pub fn xml_span_equal(
     source_opt: ?[*]const u8,
     source_len: usize,
-    span: xml_span_t,
+    span: XmlSpan,
     literal_opt: ?[*]const u8,
 ) callconv(.c) bool {
     const source = source_opt orelse return false;
@@ -493,7 +493,7 @@ pub fn xml_span_equal(
 pub fn xml_span_local_equal(
     source_opt: ?[*]const u8,
     source_len: usize,
-    span: xml_span_t,
+    span: XmlSpan,
     literal_opt: ?[*]const u8,
 ) callconv(.c) bool {
     const source = source_opt orelse return false;
@@ -517,8 +517,8 @@ pub fn xml_span_local_equal(
 pub fn xml_decoded_equal(
     source_opt: ?[*]const u8,
     source_len: usize,
-    left: xml_span_t,
-    right: xml_span_t,
+    left: XmlSpan,
+    right: XmlSpan,
 ) callconv(.c) bool {
     const source = source_opt orelse return false;
     var left_size: usize = 0;
@@ -551,7 +551,7 @@ pub fn xml_decoded_equal(
 
 /// Validate canonical UTF-8 XML 1.0 characters over a byte range: rejects
 /// overlong encoding, invalid continuations, controls, and surrogates.
-pub fn priv_xml_raw(source_opt: ?[*]const u8, start: usize, end: usize) callconv(.c) ra8_err_t {
+pub fn priv_xml_raw(source_opt: ?[*]const u8, start: usize, end: usize) callconv(.c) Ra8Err {
     const source = source_opt orelse return k_ra8_err_null_ptr;
     var cursor = start;
     while (cursor < end) {

@@ -28,7 +28,7 @@ fn deepDocument(destination: []u8, levels: u16) !usize {
 }
 
 fn reject(source: []const u8) !void {
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     try std.testing.expectEqual(
         xml.k_ra8_err_validation_failed,
         xml.xml_validate(source.ptr, source.len, &workspace),
@@ -36,8 +36,8 @@ fn reject(source: []const u8) !void {
 }
 
 fn expectNoBom(source: []const u8) !void {
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var reader = std.mem.zeroes(xml.xml_reader_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var reader = std.mem.zeroes(xml.XmlReader);
     try std.testing.expectEqual(
         xml.k_ra8_ok,
         xml.xml_reader_init(&reader, source.ptr, source.len, &workspace),
@@ -47,7 +47,7 @@ fn expectNoBom(source: []const u8) !void {
 
 test "depth bound" {
     var s_source: [4096]u8 = @splat(0);
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     var length = try deepDocument(&s_source, xml.k_xml_max_element_depth);
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(&s_source, length, &workspace));
     length = try deepDocument(&s_source, xml.k_xml_max_element_depth + 1);
@@ -60,11 +60,11 @@ test "depth bound" {
 test "independent readers" {
     const left = "<a><b x='1'/>left</a>";
     const right = "<r><s/>right</r>";
-    var left_workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var right_workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var left_reader = std.mem.zeroes(xml.xml_reader_t);
-    var right_reader = std.mem.zeroes(xml.xml_reader_t);
-    var event = std.mem.zeroes(xml.xml_event_t);
+    var left_workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var right_workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var left_reader = std.mem.zeroes(xml.XmlReader);
+    var right_reader = std.mem.zeroes(xml.XmlReader);
+    var event = std.mem.zeroes(xml.XmlEvent);
     try std.testing.expectEqual(
         xml.k_ra8_ok,
         xml.xml_reader_init(&left_reader, left.ptr, left.len, &left_workspace),
@@ -87,9 +87,9 @@ test "independent readers" {
 
 test "public reader guards" {
     const source = "<a x='1'/>";
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var reader = std.mem.zeroes(xml.xml_reader_t);
-    var event = std.mem.zeroes(xml.xml_event_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var reader = std.mem.zeroes(xml.XmlReader);
+    var event = std.mem.zeroes(xml.XmlEvent);
     try std.testing.expectEqual(
         xml.k_ra8_err_null_ptr,
         xml.xml_reader_init(null, source.ptr, source.len, &workspace),
@@ -114,13 +114,13 @@ test "public reader guards" {
     try std.testing.expectEqual(xml.k_ra8_err_null_ptr, xml.xml_reader_next(&reader, null));
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_next(&reader, &event));
 
-    var cursor: xml.xml_attr_cursor_t = .{ .position = 7, .emitted = 8 };
+    var cursor: xml.XmlAttrCursor = .{ .position = 7, .emitted = 8 };
     xml.xml_attr_begin(null, &cursor);
     try std.testing.expectEqual(@as(u32, 7), cursor.position);
     try std.testing.expectEqual(@as(u16, 8), cursor.emitted);
     xml.xml_attr_begin(&event, null);
     xml.xml_attr_begin(&event, &cursor);
-    var attribute = std.mem.zeroes(xml.xml_attribute_t);
+    var attribute = std.mem.zeroes(xml.XmlAttribute);
     var present: bool = false;
     try std.testing.expectEqual(
         xml.k_ra8_err_null_ptr,
@@ -161,12 +161,12 @@ test "entities and faults" {
     const source = "<r a='A&amp;&#x42;&#67;' b=\"q\"> x &lt; y </r>";
     var snapshot: [source.len]u8 = @splat(0);
     @memcpy(&snapshot, source);
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(source.ptr, source.len, &workspace));
     try std.testing.expectEqualSlices(u8, &snapshot, source);
 
-    var reader = std.mem.zeroes(xml.xml_reader_t);
-    var event = std.mem.zeroes(xml.xml_event_t);
+    var reader = std.mem.zeroes(xml.XmlReader);
+    var event = std.mem.zeroes(xml.XmlEvent);
     try std.testing.expectEqual(
         xml.k_ra8_ok,
         xml.xml_reader_init(&reader, source.ptr, source.len, &workspace),
@@ -174,8 +174,8 @@ test "entities and faults" {
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_next(&reader, &event));
     try std.testing.expectEqual(@as(u16, 2), event.attribute_count);
 
-    var cursor = std.mem.zeroes(xml.xml_attr_cursor_t);
-    var attribute = std.mem.zeroes(xml.xml_attribute_t);
+    var cursor = std.mem.zeroes(xml.XmlAttrCursor);
+    var attribute = std.mem.zeroes(xml.XmlAttribute);
     var present: bool = false;
     xml.xml_attr_begin(&event, &cursor);
     try std.testing.expectEqual(
@@ -214,18 +214,18 @@ test "entity comparison" {
     const source = [_]u8{
         '<', 'r', ' ', 'a', '=', '\'', 0xC3, 0xA9, '\'', ' ', 'b', '=', '\'', '&', '#', 'x', 'E', '9', ';', '\'', '/', '>',
     };
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var reader = std.mem.zeroes(xml.xml_reader_t);
-    var event = std.mem.zeroes(xml.xml_event_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var reader = std.mem.zeroes(xml.XmlReader);
+    var event = std.mem.zeroes(xml.XmlEvent);
     try std.testing.expectEqual(
         xml.k_ra8_ok,
         xml.xml_reader_init(&reader, &source, source.len, &workspace),
     );
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_next(&reader, &event));
 
-    var cursor = std.mem.zeroes(xml.xml_attr_cursor_t);
-    var left = std.mem.zeroes(xml.xml_attribute_t);
-    var right = std.mem.zeroes(xml.xml_attribute_t);
+    var cursor = std.mem.zeroes(xml.XmlAttrCursor);
+    var left = std.mem.zeroes(xml.XmlAttribute);
+    var right = std.mem.zeroes(xml.XmlAttribute);
     var present: bool = false;
     xml.xml_attr_begin(&event, &cursor);
     try std.testing.expectEqual(
@@ -244,7 +244,7 @@ test "entity comparison" {
 test "hostile syntax" {
     const close_space = "<a></a >";
     const good_colon = "<a:b c:d='1'/>";
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(close_space.ptr, close_space.len, &workspace));
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(good_colon.ptr, good_colon.len, &workspace));
 
@@ -269,7 +269,7 @@ test "character classes" {
     const names = "<_A:b-c.d1\tq='1'\nr='2'\rs='3' />";
     const entities = "<a>&amp;&lt;&gt;&quot;&apos;&#65;&#x42;</a>";
     const utf8 = "<a>\xC3\xA9\xE2\x82\xAC\xF0\x90\x80\x80</a>";
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(names.ptr, names.len, &workspace));
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(entities.ptr, entities.len, &workspace));
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(utf8.ptr, utf8.len, &workspace));
@@ -299,7 +299,7 @@ test "declarations and bom" {
     @memcpy(bom[3..], bom_tail);
 
     const feff_text = [_]u8{ '<', 'a', '>', 0xEF, 0xBB, 0xBF, '<', '/', 'a', '>' };
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(declaration.ptr, declaration.len, &workspace));
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(lower_encoding.ptr, lower_encoding.len, &workspace));
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(doctype.ptr, doctype.len, &workspace));
@@ -335,17 +335,17 @@ test "declaration faults" {
 
 test "span bounds and prefix" {
     const source = "<r a='123&amp;456'/>";
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var reader = std.mem.zeroes(xml.xml_reader_t);
-    var event = std.mem.zeroes(xml.xml_event_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var reader = std.mem.zeroes(xml.XmlReader);
+    var event = std.mem.zeroes(xml.XmlEvent);
     try std.testing.expectEqual(
         xml.k_ra8_ok,
         xml.xml_reader_init(&reader, source.ptr, source.len, &workspace),
     );
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_next(&reader, &event));
 
-    var cursor = std.mem.zeroes(xml.xml_attr_cursor_t);
-    var attribute = std.mem.zeroes(xml.xml_attribute_t);
+    var cursor = std.mem.zeroes(xml.XmlAttrCursor);
+    var attribute = std.mem.zeroes(xml.XmlAttribute);
     var present: bool = false;
     xml.xml_attr_begin(&event, &cursor);
     try std.testing.expectEqual(
@@ -363,7 +363,7 @@ test "span bounds and prefix" {
     try std.testing.expectEqual(@as(usize, 4), length);
     try std.testing.expectEqualStrings("123&", std.mem.sliceTo(&decoded, 0));
 
-    const forged: xml.xml_span_t = .{ .offset = std.math.maxInt(u32), .length = 8 };
+    const forged: xml.XmlSpan = .{ .offset = std.math.maxInt(u32), .length = 8 };
     try std.testing.expect(!xml.xml_span_equal(source.ptr, source.len, forged, "x"));
     try std.testing.expectEqual(
         xml.k_ra8_err_validation_failed,
@@ -374,11 +374,11 @@ test "span bounds and prefix" {
 test "public span guards" {
     const names = "ns:a";
     const values = "A&amp;A&amp;B";
-    const name: xml.xml_span_t = .{ .offset = 0, .length = 4 };
-    const left: xml.xml_span_t = .{ .offset = 0, .length = 6 };
-    const right: xml.xml_span_t = .{ .offset = 6, .length = 6 };
-    const different: xml.xml_span_t = .{ .offset = 12, .length = 1 };
-    const forged: xml.xml_span_t = .{ .offset = std.math.maxInt(u32), .length = 8 };
+    const name: xml.XmlSpan = .{ .offset = 0, .length = 4 };
+    const left: xml.XmlSpan = .{ .offset = 0, .length = 6 };
+    const right: xml.XmlSpan = .{ .offset = 6, .length = 6 };
+    const different: xml.XmlSpan = .{ .offset = 12, .length = 1 };
+    const forged: xml.XmlSpan = .{ .offset = std.math.maxInt(u32), .length = 8 };
     var decoded: [3]u8 = @splat(0);
     var length: usize = 0;
 
@@ -441,7 +441,7 @@ test "public span guards" {
 }
 
 test "doctype lexer vectors" {
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     const tab_spacing = "<!DOCTYPE\ta\t\r\n><a/>";
     const double_quoted = "<!DOCTYPE a SYSTEM \"x\"><a/>";
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(tab_spacing.ptr, tab_spacing.len, &workspace));
@@ -457,7 +457,7 @@ test "doctype lexer vectors" {
 }
 
 test "xml lexer vectors" {
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     const hex_letter = "<a>&#xab;</a>";
     const hex_upper_x = "<a>&#X41;</a>";
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(hex_letter.ptr, hex_letter.len, &workspace));
@@ -473,7 +473,7 @@ test "xml lexer vectors" {
 }
 
 test "xml attribute vectors" {
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     const slash_space = "<a / >";
     const space_tag = "<a ></a>";
     const spaced_equals = "<a x = '1'/>";
@@ -489,15 +489,15 @@ test "xml attribute vectors" {
 
 test "xml attr guard vectors" {
     const source = "<a x='12'/>";
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var reader = std.mem.zeroes(xml.xml_reader_t);
-    var event = std.mem.zeroes(xml.xml_event_t);
-    var attribute = std.mem.zeroes(xml.xml_attribute_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var reader = std.mem.zeroes(xml.XmlReader);
+    var event = std.mem.zeroes(xml.XmlEvent);
+    var attribute = std.mem.zeroes(xml.XmlAttribute);
     var present: bool = false;
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_init(&reader, source.ptr, source.len, &workspace));
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_reader_next(&reader, &event));
 
-    var cursor = std.mem.zeroes(xml.xml_attr_cursor_t);
+    var cursor = std.mem.zeroes(xml.XmlAttrCursor);
     var forged_name = event;
     forged_name.name.offset = std.math.maxInt(u32);
     xml.xml_attr_begin(&forged_name, &cursor);
@@ -514,7 +514,7 @@ test "xml attr guard vectors" {
         xml.xml_attr_next(source.ptr, source.len, &empty_markup, &cursor, &attribute, &present),
     );
 
-    var parked: xml.xml_attr_cursor_t = .{
+    var parked: xml.XmlAttrCursor = .{
         .position = event.markup.offset + event.markup.length - 1,
         .emitted = 0,
     };
@@ -525,7 +525,7 @@ test "xml attr guard vectors" {
 }
 
 test "xml structure vectors" {
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     const empty_comment = "<a><!----></a>";
     const bracket_text = "<a>]x]]yy</a>";
     try std.testing.expectEqual(xml.k_ra8_ok, xml.xml_validate(empty_comment.ptr, empty_comment.len, &workspace));
@@ -538,7 +538,7 @@ test "xml structure vectors" {
 }
 
 test "xml pi vectors" {
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
     const alt_targets = "<?yml a?><?xnl a?><?xmz a?><a/>";
     const standalone_no = "<?xml version='1.0' standalone='no'?><a/>";
     const trailing_space = "<?xml version='1.0' ?><a/>";
@@ -559,14 +559,14 @@ test "xml public boundary vectors" {
     const short_bom = [_]u8{ 0xEF, 0xBB };
     const wrong_two = [_]u8{ 0xEF, 0x41, 0x42 };
     const wrong_three = [_]u8{ 0xEF, 0xBB, 0x41 };
-    const left: xml.xml_span_t = .{ .offset = 0, .length = 6 };
-    const right: xml.xml_span_t = .{ .offset = 6, .length = 6 };
-    const overrun: xml.xml_span_t = .{ .offset = 0, .length = values.len + 1 };
-    const forged: xml.xml_span_t = .{ .offset = std.math.maxInt(u32), .length = 8 };
+    const left: xml.XmlSpan = .{ .offset = 0, .length = 6 };
+    const right: xml.XmlSpan = .{ .offset = 6, .length = 6 };
+    const overrun: xml.XmlSpan = .{ .offset = 0, .length = values.len + 1 };
+    const forged: xml.XmlSpan = .{ .offset = std.math.maxInt(u32), .length = 8 };
     var decoded: [3]u8 = @splat(0);
     var length: usize = 0;
-    var workspace = std.mem.zeroes(xml.xml_workspace_t);
-    var reader = std.mem.zeroes(xml.xml_reader_t);
+    var workspace = std.mem.zeroes(xml.XmlWorkspace);
+    var reader = std.mem.zeroes(xml.XmlReader);
     try std.testing.expect(!xml.xml_span_equal(values.ptr, values.len, overrun, "A&"));
     try std.testing.expectEqual(
         xml.k_ra8_err_no_mem,

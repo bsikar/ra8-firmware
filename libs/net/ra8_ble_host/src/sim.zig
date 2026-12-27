@@ -659,19 +659,19 @@ pub const DualRoleHub = struct {
                     },
                     hci.Opcode.le_create_connection => {
                         try me.emitCmdStatus(cmd.opcode, hci.Status.success);
-                        const own_t: AddrType = if (cmd.params.len >= 13) (AddrType.fromByte(cmd.params[12]) catch .public) else .public;
+                        const own_addr_type: AddrType = if (cmd.params.len >= 13) (AddrType.fromByte(cmd.params[12]) catch .public) else .public;
                         if (id == .a and self.ctrl(.b).adv_enabled and !self.link_ab_up) {
                             self.link_ab_up = true;
                             self.ctrl(.b).adv_enabled = false;
                             const b_c = self.ctrl(.b);
                             try self.ctrl(.a).emitLeConnComplete(handle_ab, .central, b_c.activeAddrType(b_c.adv_own_addr_type), b_c.activeAddr(b_c.adv_own_addr_type));
-                            try self.ctrl(.b).emitLeConnComplete(handle_ab, .peripheral, me.activeAddrType(own_t), me.activeAddr(own_t));
+                            try self.ctrl(.b).emitLeConnComplete(handle_ab, .peripheral, me.activeAddrType(own_addr_type), me.activeAddr(own_addr_type));
                         } else if (id == .b and self.ctrl(.c).adv_enabled and !self.link_bc_up) {
                             self.link_bc_up = true;
                             self.ctrl(.c).adv_enabled = false;
                             const c_c = self.ctrl(.c);
                             try self.ctrl(.b).emitLeConnComplete(handle_bc, .central, c_c.activeAddrType(c_c.adv_own_addr_type), c_c.activeAddr(c_c.adv_own_addr_type));
-                            try self.ctrl(.c).emitLeConnComplete(handle_bc, .peripheral, me.activeAddrType(own_t), me.activeAddr(own_t));
+                            try self.ctrl(.c).emitLeConnComplete(handle_bc, .peripheral, me.activeAddrType(own_addr_type), me.activeAddr(own_addr_type));
                         }
                     },
                     hci.Opcode.le_connection_update => {

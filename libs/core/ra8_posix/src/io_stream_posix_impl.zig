@@ -8,8 +8,8 @@ const t = @import("posix_types.zig");
 
 const k_posix_write_interrupt_limit: u32 = 16;
 
-fn mapErrno(error_number: c_int) t.ra8_err_t {
-    const E = std.c.E;
+fn mapErrno(error_number: c_int) t.Ra8Err {
+    const E = std.posix.E;
     if (error_number == 0) return t.k_ra8_err_protocol_error;
     if (error_number == @backingInt(E.AGAIN) or
         (@hasField(E, "WOULDBLOCK") and error_number == @backingInt(E.WOULDBLOCK)))
@@ -33,13 +33,13 @@ fn writeLoopStep(
     interrupts: *u32,
     writer: *const fn (?*anyopaque, c_int, ?[*]const u8, u32, ?*c_int) callconv(.c) i64,
     writer_context: ?*anyopaque,
-) t.ra8_err_t {
+) t.Ra8Err {
     if (done.* > length) return t.k_ra8_err_protocol_error;
     var error_number: c_int = 0;
     const rem: u32 = length - done.*;
     const result: i64 = writer(writer_context, fd, bytes + done.*, rem, &error_number);
     if (result < 0) {
-        if (error_number == @backingInt(std.c.E.INTR)) {
+        if (error_number == @backingInt(std.posix.E.INTR)) {
             interrupts.* += 1;
             if (interrupts.* > k_posix_write_interrupt_limit) {
                 return t.k_ra8_err_retry_limit;
@@ -60,9 +60,9 @@ pub fn writeLoop(
     bytes: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
-    writer: t.ra8_io_stream_posix_write_fn_t,
+    writer: t.IoStreamPosixWriteFn,
     writer_context: ?*anyopaque,
-) t.ra8_err_t {
+) t.Ra8Err {
     const src = bytes orelse return t.k_ra8_err_null_ptr;
     const written = out_written orelse return t.k_ra8_err_null_ptr;
     const write_fn = writer orelse return t.k_ra8_err_null_ptr;
@@ -89,8 +89,8 @@ fn nativeWrite(
 ) callconv(.c) i64 {
     _ = context;
     const ptr = bytes orelse return -1;
-    const result = std.c.write(fd, ptr, @as(usize, length));
-    if (out_errno) |e| e.* = if (result < 0) std.c._errno().* else 0;
+    const result = std.posix.system.write(fd, ptr, @as(usize, length));
+    if (out_errno) |e| e.* = if (result < 0) std.posix.system._errno().* else 0;
     return @as(i64, result);
 }
 
@@ -99,22 +99,22 @@ fn posixWrite(
     bytes: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
-) callconv(.c) t.ra8_err_t {
+) callconv(.c) t.Ra8Err {
     const raw_ctx = context orelse return t.k_ra8_err_null_ptr;
-    const state: *const t.ra8_io_stream_posix_state_t = @ptrCast(@alignCast(raw_ctx));
+    const state: *const t.IoStreamPosixState = @ptrCast(@alignCast(raw_ctx));
     return writeLoop(state.fd, bytes, length, out_written, nativeWrite, null);
 }
 
-const s_posix_stream_iface: t.ra8_io_stream_iface_t = .{
+const s_posix_stream_iface: t.IoStreamIface = .{
     .write = posixWrite,
     .flush = null,
 };
 
 pub fn init(
-    stream: ?*t.ra8_io_stream_t,
-    state: ?*t.ra8_io_stream_posix_state_t,
+    stream: ?*t.IoStream,
+    state: ?*t.IoStreamPosixState,
     fd: c_int,
-) t.ra8_err_t {
+) t.Ra8Err {
     const s = stream orelse return t.k_ra8_err_null_ptr;
     const st = state orelse return t.k_ra8_err_null_ptr;
     if (fd < 0) {

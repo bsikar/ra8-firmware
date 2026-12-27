@@ -12,7 +12,7 @@ comptime {
 
 var fw_resp_code: i32 = 0;
 
-fn replyFw(_: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
+fn replyFw(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     var body: schema.CtrlResp = .{ .get_coprocessor_fw_version = .{
         .resp = fw_resp_code,
         .major1 = 2,
@@ -28,7 +28,7 @@ test "fw_version copies fields and handles guards/errors" {
     fw_resp_code = 0;
     stub.reset(replyFw);
     var link = stub.openLink();
-    var out = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var out = std.mem.zeroes(c.FwVersion);
     try std.testing.expectEqual(@as(u16, 0), fw.fw_c6link_fw_version(&link, &out));
     try std.testing.expectEqual(schema.RpcId.req_get_coprocessor_fw_version, stub.state.last_req.msg_id);
     try std.testing.expectEqual(@as(u32, 2), out.major);

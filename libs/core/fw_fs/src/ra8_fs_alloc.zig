@@ -19,7 +19,7 @@ const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 
 const first_data: u32 = @intCast(c.k_cluster_first_data);
@@ -354,11 +354,11 @@ pub export fn priv_fsinfo_flush(m: ?*const Mount) callconv(.c) u16 {
 }
 
 test "priv_alloc_state_reset clears all cached allocator slots" {
-    const std_t = @import("std");
+    const std_test = @import("std");
     s_alloc[0].next_free = 42;
     s_alloc[0].dirty = 1;
     priv_alloc_state_reset();
-    try std_t.testing.expect(s_alloc[0].owner == null);
-    try std_t.testing.expectEqual(@as(u32, 0), s_alloc[0].next_free);
-    try std_t.testing.expectEqual(@as(u8, 0), s_alloc[0].dirty);
+    try std_test.testing.expect(s_alloc[0].owner == null);
+    try std_test.testing.expectEqual(@as(u32, 0), s_alloc[0].next_free);
+    try std_test.testing.expectEqual(@as(u8, 0), s_alloc[0].dirty);
 }

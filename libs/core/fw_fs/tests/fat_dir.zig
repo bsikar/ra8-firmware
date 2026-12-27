@@ -131,9 +131,9 @@ test "the dir cursor walks the same sequence and closes" {
     fake.dir_lba_serves_sector = true;
     fake.dir_lba = fake.walk_lba;
     layRoot();
-    var directory: c.ra8_fs_dir_t = std.mem.zeroes(c.ra8_fs_dir_t);
+    var directory: c.FsDir = std.mem.zeroes(c.FsDir);
     try std.testing.expectEqual(ok, dir_ops.ra8_fs_dir_open(@constCast(fake.mount()), "/", &directory));
-    var out: c.ra8_fs_dirent_t = std.mem.zeroes(c.ra8_fs_dirent_t);
+    var out: c.FsDirent = std.mem.zeroes(c.FsDirent);
     var got: bool = false;
     try std.testing.expectEqual(ok, dir_ops.ra8_fs_dir_next(&directory, &out, &got));
     try std.testing.expect(got);
@@ -154,11 +154,11 @@ test "dir_open refuses a handle that is already open and clears state on failure
     fake.reset(fat16);
     fake.dir_lba_serves_sector = true;
     fake.dir_lba = fake.walk_lba;
-    var directory: c.ra8_fs_dir_t = std.mem.zeroes(c.ra8_fs_dir_t);
+    var directory: c.FsDir = std.mem.zeroes(c.FsDir);
     try std.testing.expectEqual(ok, dir_ops.ra8_fs_dir_open(@constCast(fake.mount()), "/", &directory));
     try std.testing.expectEqual(err_busy, dir_ops.ra8_fs_dir_open(@constCast(fake.mount()), "/", &directory));
     fake.mount_store.in_use = 0;
-    var other: c.ra8_fs_dir_t = std.mem.zeroes(c.ra8_fs_dir_t);
+    var other: c.FsDir = std.mem.zeroes(c.FsDir);
     try std.testing.expectEqual(err_invalid_state, dir_ops.ra8_fs_dir_open(@constCast(fake.mount()), "/", &other));
     var bytes: [c.k_ra8_fs_dir_state_bytes]u8 = @splat(0);
     @memcpy(&bytes, other.state[0..]);
@@ -268,11 +268,11 @@ test "rename on exFAT dispatches to the exFAT path" {
     try std.testing.expectEqual(err_not_found, err);
 }
 
-test "directory cursor entrypoints reject misaligned ra8_fs_dir_t storage" {
+test "directory cursor entrypoints reject misaligned FsDir storage" {
     fake.reset(fat16);
-    var raw: [@sizeOf(c.ra8_fs_dir_t) + 16]u8 align(16) = @splat(0);
-    const bad_dir: *align(1) c.ra8_fs_dir_t = @ptrCast(&raw[1]);
-    var out: c.ra8_fs_dirent_t = std.mem.zeroes(c.ra8_fs_dirent_t);
+    var raw: [@sizeOf(c.FsDir) + 16]u8 align(16) = @splat(0);
+    const bad_dir: *align(1) c.FsDir = @ptrCast(&raw[1]);
+    var out: c.FsDirent = std.mem.zeroes(c.FsDirent);
     var got: bool = false;
 
     try std.testing.expectEqual(err_invalid_arg, dir_ops.ra8_fs_dir_open(@constCast(fake.mount()), "/", bad_dir));

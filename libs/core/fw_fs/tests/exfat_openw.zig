@@ -11,8 +11,8 @@ const fake = @import("fs_walker_fake.zig");
 const st = fs.fat_state;
 const ow = fs.exfat_openw;
 
-const write_mode: c.ra8_fs_mode_t = c.k_ra8_fs_mode_write;
-const append_mode: c.ra8_fs_mode_t = c.k_ra8_fs_mode_append;
+const write_mode: c.FsMode = c.k_ra8_fs_mode_write;
+const append_mode: c.FsMode = c.k_ra8_fs_mode_append;
 
 const entry_bytes: usize = 32;
 const entry_file: u8 = @intCast(c.k_exfat_entry_file);
@@ -101,11 +101,11 @@ fn existingCount(attr: u8, clus: u32, len: u64, valid: u64, flags: u8, secnt: u8
     if (flags == 0) fake.fat[clus] = eoc;
 }
 
-fn open(mode: c.ra8_fs_mode_t, out: *?*ow.File) u16 {
+fn open(mode: c.FsMode, out: *?*ow.File) u16 {
     return ow.priv_exfat_open_write(&fake.mount_store, "/dir/f.bin", mode, out);
 }
 
-fn openAt(path: [*:0]const u8, mode: c.ra8_fs_mode_t, out: *?*ow.File) u16 {
+fn openAt(path: [*:0]const u8, mode: c.FsMode, out: *?*ow.File) u16 {
     return ow.priv_exfat_open_write(&fake.mount_store, path, mode, out);
 }
 

@@ -22,8 +22,8 @@ const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 const lock = @import("ra8_fs_lock.zig");
 
-const Mount = c.ra8_fs_mount_t;
-pub const Space = c.ra8_fs_space_t;
+const Mount = c.FsMount;
+pub const Space = c.FsSpace;
 
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_null_ptr: u16 = c.k_ra8_err_null_ptr;

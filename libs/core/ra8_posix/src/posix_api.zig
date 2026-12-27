@@ -8,40 +8,45 @@ const fs_bind = @import("fs_posix_bind.zig");
 const stream_impl = @import("io_stream_posix_impl.zig");
 const host_impl = @import("host_impl.zig");
 
-pub const ra8_err_t = types.ra8_err_t;
-pub const fw_fs_t = types.fw_fs_t;
-pub const fw_fs_file_t = types.fw_fs_file_t;
-pub const fw_fs_dirent_t = types.fw_fs_dirent_t;
-pub const fw_fs_space_t = types.fw_fs_space_t;
-pub const fw_fs_posix_cfg_t = types.fw_fs_posix_cfg_t;
-pub const fw_fs_posix_state_t = types.fw_fs_posix_state_t;
-pub const ra8_io_stream_t = types.ra8_io_stream_t;
-pub const ra8_io_stream_posix_state_t = types.ra8_io_stream_posix_state_t;
-pub const ra8_host_t = types.ra8_host_t;
-pub const ra8_host_cfg_t = types.ra8_host_cfg_t;
+pub const Ra8Err = types.Ra8Err;
+pub const Fs = types.Fs;
+pub const FsFile = types.FsFile;
+pub const FsDirent = types.FsDirent;
+pub const FsSpace = types.FsSpace;
+pub const FsPosixCfg = types.FsPosixCfg;
+pub const FsPosixState = types.FsPosixState;
+pub const IoStream = types.IoStream;
+pub const IoStreamPosixState = types.IoStreamPosixState;
+pub const Host = types.Host;
+pub const HostCfg = types.HostCfg;
+
+// Compat aliases kept for external consumers (tools/glyph_bench) until Phase B.
+pub const ra8_io_stream_t = types.IoStream;
+pub const ra8_host_t = types.Host;
+pub const ra8_host_cfg_t = types.HostCfg;
 
 pub const abi = struct {
     pub fn fw_fs_posix_init(
-        out: ?*fw_fs_t,
-        state: ?*fw_fs_posix_state_t,
-        cfg: ?*const fw_fs_posix_cfg_t,
-    ) callconv(.c) ra8_err_t {
+        out: ?*Fs,
+        state: ?*FsPosixState,
+        cfg: ?*const FsPosixCfg,
+    ) callconv(.c) Ra8Err {
         return fs_bind.init(out, state, cfg);
     }
-    pub fn fw_fs_posix_deinit(state: ?*fw_fs_posix_state_t) callconv(.c) ra8_err_t {
+    pub fn fw_fs_posix_deinit(state: ?*FsPosixState) callconv(.c) Ra8Err {
         return fs_bind.deinit(state);
     }
     pub fn ra8_io_stream_posix_init(
-        stream: ?*ra8_io_stream_t,
-        state: ?*ra8_io_stream_posix_state_t,
+        stream: ?*IoStream,
+        state: ?*IoStreamPosixState,
         fd: c_int,
-    ) callconv(.c) ra8_err_t {
+    ) callconv(.c) Ra8Err {
         return stream_impl.init(stream, state, fd);
     }
-    pub fn ra8_host_open(host: ?*ra8_host_t, cfg: ?*const ra8_host_cfg_t) callconv(.c) ra8_err_t {
+    pub fn ra8_host_open(host: ?*Host, cfg: ?*const HostCfg) callconv(.c) Ra8Err {
         return host_impl.open(host, cfg);
     }
-    pub fn ra8_host_close(host: ?*ra8_host_t) callconv(.c) ra8_err_t {
+    pub fn ra8_host_close(host: ?*Host) callconv(.c) Ra8Err {
         return host_impl.close(host);
     }
 };

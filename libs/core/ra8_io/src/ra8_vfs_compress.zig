@@ -16,10 +16,10 @@
 
 const std = @import("std");
 
-pub const ra8_err_t = u16;
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_err_invalid_size: ra8_err_t = 0x105;
-pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
+pub const Ra8Err = u16;
+pub const k_ra8_ok: Ra8Err = 0;
+pub const k_ra8_err_invalid_size: Ra8Err = 0x105;
+pub const k_ra8_err_null_ptr: Ra8Err = 0x504;
 
 const fw_fs = @import("fw_fs");
 const ra8_io = @import("ra8_io");
@@ -27,22 +27,22 @@ const compress = @import("fw_compress");
 
 const k_ra8_fs_mode_read: u8 = fw_fs.mode_read;
 const k_ra8_fs_mode_write: u8 = fw_fs.mode_write;
-const ra8_fs_file_t = fw_fs.File;
+const FsFile = fw_fs.File;
 
-inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
+inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
     return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
 }
 const ra8_fs_close = fw_fs.abi.ra8_fs_close;
-inline fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: u32, got_len: ?*u32) ra8_err_t {
+inline fn ra8_fs_read(file: ?*FsFile, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Ra8Err {
     return fw_fs.abi.ra8_fs_read(file, buf, @intCast(max_len), @ptrCast(got_len));
 }
-inline fn ra8_fs_write(file: ?*ra8_fs_file_t, buf: ?[*]const u8, len: u32) ra8_err_t {
+inline fn ra8_fs_write(file: ?*FsFile, buf: ?[*]const u8, len: u32) Ra8Err {
     return fw_fs.abi.ra8_fs_write(file, buf, @intCast(len));
 }
 const fw_compress = compress.abi.fw_compress;
 const ra8_decompress = compress.abi.ra8_decompress;
 
-/// ra8_vfs_compress.h: `[[nodiscard]] ra8_err_t ra8_vfs_compress_write(...)`.
+/// ra8_vfs_compress.h: `[[nodiscard]] Ra8Err ra8_vfs_compress_write(...)`.
 /// Validate, compress into the caller blob, stream the blob to the file.
 pub export fn ra8_vfs_compress_write(
     path: ?[*:0]const u8,
@@ -53,7 +53,7 @@ pub export fn ra8_vfs_compress_write(
     blob_buf: ?[*]u8,
     blob_cap: u32,
     out_blob_len: ?*u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const p = path orelse return k_ra8_err_null_ptr;
     const src_ptr = src orelse return k_ra8_err_null_ptr;
     const scratch_ptr = scratch orelse return k_ra8_err_null_ptr;
@@ -76,7 +76,7 @@ pub export fn ra8_vfs_compress_write(
     return k_ra8_ok;
 }
 
-/// ra8_vfs_compress.h: `[[nodiscard]] ra8_err_t ra8_vfs_compress_read(...)`.
+/// ra8_vfs_compress.h: `[[nodiscard]] Ra8Err ra8_vfs_compress_read(...)`.
 /// Pull the whole blob off the file, inflate it into the caller output.
 pub export fn ra8_vfs_compress_read(
     path: ?[*:0]const u8,
@@ -85,7 +85,7 @@ pub export fn ra8_vfs_compress_read(
     out: ?[*]u8,
     out_cap: u32,
     out_len: ?*u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const p = path orelse return k_ra8_err_null_ptr;
     const blob_ptr = blob_buf orelse return k_ra8_err_null_ptr;
     const out_ptr = out orelse return k_ra8_err_null_ptr;
@@ -102,8 +102,8 @@ pub export fn ra8_vfs_compress_read(
 /// Open `path` for write, stream the whole blob, close. The write and close
 /// error codes are captured separately so the file is always closed even when
 /// the write fails; the write error takes precedence over the close error.
-fn store_blob(path: [*:0]const u8, blob: [*]const u8, blob_len: u32) ra8_err_t {
-    var f: ?*ra8_fs_file_t = null;
+fn store_blob(path: [*:0]const u8, blob: [*]const u8, blob_len: u32) Ra8Err {
+    var f: ?*FsFile = null;
     const oerr = ra8_io_vfs_open(path, k_ra8_fs_mode_write, &f);
     if (oerr != k_ra8_ok) {
         return oerr;
@@ -121,8 +121,8 @@ fn store_blob(path: [*:0]const u8, blob: [*]const u8, blob_len: u32) ra8_err_t {
 /// close-always discipline. Because ra8_fs_read caps the copy at blob_cap, a
 /// blob that fills the buffer exactly cannot be told from a truncated larger
 /// file, so a full-buffer read is rejected as invalid_size.
-fn load_blob(path: [*:0]const u8, blob_buf: [*]u8, blob_cap: u32, out_blob_len: *u32) ra8_err_t {
-    var f: ?*ra8_fs_file_t = null;
+fn load_blob(path: [*:0]const u8, blob_buf: [*]u8, blob_cap: u32, out_blob_len: *u32) Ra8Err {
+    var f: ?*FsFile = null;
     const oerr = ra8_io_vfs_open(path, k_ra8_fs_mode_read, &f);
     if (oerr != k_ra8_ok) {
         return oerr;
@@ -211,8 +211,8 @@ const unit_tests = struct {
         var out: [32]u8 = undefined;
         var out_len: u32 = 0;
         // The stub VFS refuses "absent:/..." with k_ra8_err_not_found (0x106).
-        try std.testing.expectEqual(@as(vfs.ra8_err_t, 0x106), vfs.ra8_vfs_compress_write("absent:/X", &payload, payload.len, &scratch, scratch.len, &blob, blob.len, &blob_len));
-        try std.testing.expectEqual(@as(vfs.ra8_err_t, 0x106), vfs.ra8_vfs_compress_read("absent:/X", &blob, blob.len, &out, out.len, &out_len));
+        try std.testing.expectEqual(@as(vfs.Ra8Err, 0x106), vfs.ra8_vfs_compress_write("absent:/X", &payload, payload.len, &scratch, scratch.len, &blob, blob.len, &blob_len));
+        try std.testing.expectEqual(@as(vfs.Ra8Err, 0x106), vfs.ra8_vfs_compress_read("absent:/X", &blob, blob.len, &out, out.len, &out_len));
     }
 
     test "zero-length payload round trips and zero blob_cap read is refused" {
