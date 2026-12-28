@@ -4,7 +4,7 @@
 //! Unit tests for the UTF-8 <-> UTF-16LE codec and exFAT up-case folding.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fs_int = @import("fw_fs_internal.zig");
 
 const ut_units: usize = 32;

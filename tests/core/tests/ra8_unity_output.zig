@@ -4,7 +4,7 @@
 //! Exact failure-output contracts for the minimal Unity compatibility layer.
 
 const std = @import("std");
-const c = @import("core_if_api");
+const c = @import("posix_test_helpers.zig");
 
 const unity_output_source_cap: usize = c.unity_minimal_detail_cap + 2;
 
@@ -37,7 +37,8 @@ test "compatibility failure macro exact diagnostic and exit status" {
         _ = c.close(descriptors[1]);
 
         var local_detail: [c.unity_minimal_detail_cap:0]u8 = @splat(0);
-        const local_length = c.snprintf(&local_detail, local_detail.len, "%s", "boom");
+        const printed = std.mem.printSentinel(&local_detail, "{s}", .{"boom"}, 0) catch "";
+        const local_length: c_int = @intCast(printed.len);
         if (local_length < 0) {
             c.internal_test_fail("unity_output_fixture.c", 700, "failure detail formatting failed");
         }

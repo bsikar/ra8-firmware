@@ -4,7 +4,7 @@
 //! VFAT long-filename (LFN) read support for fw_fs.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 
 const sfn_name_bytes: usize = 11;
 const bpb_off_bytes_per_sec: usize = 11;

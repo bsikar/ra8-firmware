@@ -4,7 +4,7 @@
 //! MC/DC vectors for the public ra8_fs_* entry-point argument guards.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 
 const disk_block_size: u32 = 512;
 const disk_blocks_fat16: u32 = 8 * 1024;

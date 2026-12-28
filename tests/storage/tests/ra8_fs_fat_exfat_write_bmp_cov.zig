@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fs_int = @import("fw_fs_internal.zig");
 const wc_util = @import("fs_fat_exfat_write_test_util.zig").forC(c);
 

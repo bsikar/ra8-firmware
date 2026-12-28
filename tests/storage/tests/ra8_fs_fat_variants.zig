@@ -4,7 +4,7 @@
 //! Focused FAT12/FAT16/FAT32 variant selection and directory-entry edge tests.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 
 const sfn_name_bytes: usize = 11;
 const bpb_off_bytes_per_sec: usize = 11;

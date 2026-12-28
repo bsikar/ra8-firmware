@@ -4,7 +4,7 @@
 //! Coverage tests for ra8_fs_lfn_find_abi.zig.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fs_int = @import("fw_fs_internal.zig");
 
 const sfn_name_bytes: usize = 11;

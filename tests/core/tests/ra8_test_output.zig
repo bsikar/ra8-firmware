@@ -4,7 +4,7 @@
 //! Focused contract tests for the bounded host-test output sink.
 
 const std = @import("std");
-const c = @import("core_if_api");
+const c = @import("posix_test_helpers.zig");
 
 const test_output_capacity: usize = 256;
 const test_output_short_chunk: usize = 2;
@@ -22,7 +22,7 @@ const TestRamSink = struct {
     zero_progress: bool = false,
 };
 
-fn ramWrite(context: ?*anyopaque, bytes: ?[*]const u8, length: usize) callconv(.c) c.Ra8TestOutputResult {
+fn ramWrite(context: ?*anyopaque, bytes: ?[*]const u8, length: usize) c.Ra8TestOutputResult {
     const ram: *TestRamSink = @ptrCast(@alignCast(context.?));
     ram.calls += 1;
     if (ram.fail_call != 0 and ram.calls == ram.fail_call) {
@@ -117,8 +117,9 @@ test "exact raw-pipe output and observable EPIPE propagation" {
     _ = c.close(descriptors[1]);
 
     try std.testing.expectEqual(@as(c_int, 0), c.pipe(&descriptors));
-    const previous = c.signal(c.SIGPIPE, c.SIG_IGN);
-    defer _ = c.signal(c.SIGPIPE, previous);
+    var previous: std.c.Sigaction = undefined;
+    c.ignoreSigpipe(&previous);
+    defer c.restoreSigpipe(&previous);
     _ = c.close(descriptors[0]);
 
     output = .{};

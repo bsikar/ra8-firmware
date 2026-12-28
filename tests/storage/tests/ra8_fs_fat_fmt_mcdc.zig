@@ -4,7 +4,7 @@
 //! MC/DC vectors for FAT format-time and BPB-parse compound decisions.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fs_int = @import("fw_fs_internal.zig");
 
 const disk_block_size: u32 = 512;
@@ -35,7 +35,7 @@ fn scratchPut16(off: usize, v: u16) void {
 }
 
 fn seedValidBpb() void {
-    @memset(&c.fs_scratch, 0);
+    @memset(c.fs_scratch, 0);
     c.fs_scratch[@intCast(c.bpb_off_signature_lo)] = @intCast(c.bpb_sig_lo);
     c.fs_scratch[@intCast(c.bpb_off_signature_hi)] = @intCast(c.bpb_sig_hi);
     scratchPut16(@intCast(c.bpb_off_bytes_per_sec), @intCast(c.ra8_fs_sector_min));

@@ -4,7 +4,7 @@
 //! MC/DC vector suite for `ra8_fs_check()` compound decisions.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 const chk_util = @import("test_ra8_fs_check_util.zig").forC(c);
 

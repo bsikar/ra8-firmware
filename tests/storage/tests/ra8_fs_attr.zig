@@ -4,7 +4,7 @@
 //! File-attribute honor and set/clear (`ra8_fs_set_attr()`) on FAT and exFAT.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const at_entry_size: u32 = 32;

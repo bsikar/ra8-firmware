@@ -4,7 +4,7 @@
 //! Fault and real-POSIX tests for bounded host fixture I/O.
 
 const std = @import("std");
-const c = @import("core_if_api");
+const c = @import("posix_test_helpers.zig");
 
 const mock_read_fd: c_int = 40;
 const mock_parent_fd: c_int = 41;
@@ -31,8 +31,8 @@ const MockFile = struct {
     eintr_remaining: [mock_op_count]usize = @splat(0),
     fail_call: [mock_op_count]usize = @splat(0),
     fail_error: [mock_op_count]c_int = @splat(0),
-    before: c.struct_stat = .{},
-    after: c.struct_stat = .{},
+    before: c.struct_stat = c.zeroStat(),
+    after: c.struct_stat = c.zeroStat(),
     source: [mock_data_cap]u8 = @splat(0),
     source_length: usize = 0,
     written: [mock_data_cap]u8 = @splat(0),
@@ -57,11 +57,11 @@ const MockFile = struct {
 
 fn setStatTimes(status: *c.struct_stat, nanoseconds: c_long) void {
     if (@hasField(c.struct_stat, "st_mtimespec")) {
-        status.st_mtimespec = .{ .tv_sec = 100, .tv_nsec = nanoseconds };
-        status.st_ctimespec = .{ .tv_sec = 101, .tv_nsec = nanoseconds };
+        status.mtimespec = .{ .sec = 100, .nsec = nanoseconds };
+        status.ctimespec = .{ .sec = 101, .nsec = nanoseconds };
     } else {
-        status.st_mtim = .{ .tv_sec = 100, .tv_nsec = nanoseconds };
-        status.st_ctim = .{ .tv_sec = 101, .tv_nsec = nanoseconds };
+        status.mtim = .{ .sec = 100, .nsec = nanoseconds };
+        status.ctim = .{ .sec = 101, .nsec = nanoseconds };
     }
 }
 
@@ -69,10 +69,10 @@ fn mockInit(mock: *MockFile) void {
     mock.* = .{};
     @memcpy(mock.source[0..7], "fixture");
     mock.source_length = 7;
-    mock.before.st_dev = 1;
-    mock.before.st_ino = 2;
-    mock.before.st_mode = c.S_IFREG | @as(c.Mode, 0o600);
-    mock.before.st_size = @intCast(mock.source_length);
+    mock.before.dev = 1;
+    mock.before.ino = 2;
+    mock.before.mode = c.S_IFREG | @as(c.Mode, 0o600);
+    mock.before.size = @intCast(mock.source_length);
     mock.after = mock.before;
     mock.destination_exists = true;
     mock.destination_mode = c.S_IFREG | @as(c.Mode, 0o600);
@@ -96,7 +96,7 @@ fn mockGate(mock: *MockFile, op: MockOp) bool {
     return true;
 }
 
-fn mockOpenPath(context: ?*anyopaque, path: ?[*:0]const u8, flags: c_int, mode: c.Mode) callconv(.c) c_int {
+fn mockOpenPath(context: ?*anyopaque, path: ?[*:0]const u8, flags: c_int, mode: c.Mode) c_int {
     _ = path;
     _ = mode;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
@@ -111,7 +111,7 @@ fn mockOpenAt(
     path: ?[*:0]const u8,
     flags: c_int,
     mode: c.Mode,
-) callconv(.c) c_int {
+) c_int {
     _ = dir_fd;
     _ = path;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
@@ -126,7 +126,7 @@ fn mockOpenAt(
     return mock_temp_fd;
 }
 
-fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.struct_stat) callconv(.c) c_int {
+fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.struct_stat) c_int {
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     if (!mockGate(mock, .stat_fd)) return -1;
     if (descriptor == mock_read_fd) {
@@ -134,10 +134,10 @@ fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.struct_stat) 
         mock.read_stat_calls += 1;
         status.?.* = if (idx == 0) mock.before else mock.after;
     } else {
-        status.?.* = .{};
-        status.?.*.st_mode = c.S_IFREG | @as(c.Mode, 0o600);
+        status.?.* = c.zeroStat();
+        status.?.*.mode = c.S_IFREG | @as(c.Mode, 0o600);
         const extra: usize = if (mock.final_size_wrong) 1 else 0;
-        status.?.*.st_size = @intCast(mock.written_length + extra);
+        status.?.*.size = @intCast(mock.written_length + extra);
     }
     return 0;
 }
@@ -148,7 +148,7 @@ fn mockStatAt(
     path: ?[*:0]const u8,
     status: ?*c.struct_stat,
     flags: c_int,
-) callconv(.c) c_int {
+) c_int {
     _ = dir_fd;
     _ = path;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
@@ -158,8 +158,8 @@ fn mockStatAt(
         c.__errno_location().* = c.ENOENT;
         return -1;
     }
-    status.?.* = .{};
-    status.?.*.st_mode = mock.destination_mode;
+    status.?.* = c.zeroStat();
+    status.?.*.mode = mock.destination_mode;
     return 0;
 }
 
@@ -169,7 +169,7 @@ fn mockReadAt(
     destination: ?*anyopaque,
     length: usize,
     offset: c.Off,
-) callconv(.c) isize {
+) isize {
     _ = descriptor;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     if (!mockGate(mock, .read_at)) return -1;
@@ -197,7 +197,7 @@ fn mockWriteAt(
     source: ?*const anyopaque,
     length: usize,
     offset: c.Off,
-) callconv(.c) isize {
+) isize {
     _ = descriptor;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     if (!mockGate(mock, .write_at)) return -1;
@@ -216,7 +216,7 @@ fn mockWriteAt(
     return @intCast(amount);
 }
 
-fn mockSyncFd(context: ?*anyopaque, descriptor: c_int) callconv(.c) c_int {
+fn mockSyncFd(context: ?*anyopaque, descriptor: c_int) c_int {
     _ = descriptor;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     return if (mockGate(mock, .sync_fd)) 0 else -1;
@@ -228,7 +228,7 @@ fn mockRenameAt(
     old_path: ?[*:0]const u8,
     new_dir_fd: c_int,
     new_path: ?[*:0]const u8,
-) callconv(.c) c_int {
+) c_int {
     _ = old_dir_fd;
     _ = old_path;
     _ = new_dir_fd;
@@ -240,7 +240,7 @@ fn mockRenameAt(
     return 0;
 }
 
-fn mockUnlinkAt(context: ?*anyopaque, dir_fd: c_int, path: ?[*:0]const u8, flags: c_int) callconv(.c) c_int {
+fn mockUnlinkAt(context: ?*anyopaque, dir_fd: c_int, path: ?[*:0]const u8, flags: c_int) c_int {
     _ = dir_fd;
     _ = path;
     _ = flags;
@@ -250,7 +250,7 @@ fn mockUnlinkAt(context: ?*anyopaque, dir_fd: c_int, path: ?[*:0]const u8, flags
     return 0;
 }
 
-fn mockCloseFd(context: ?*anyopaque, descriptor: c_int) callconv(.c) c_int {
+fn mockCloseFd(context: ?*anyopaque, descriptor: c_int) c_int {
     _ = descriptor;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     return if (mockGate(mock, .close_fd)) 0 else -1;

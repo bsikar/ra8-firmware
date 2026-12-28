@@ -5,7 +5,7 @@
 //! replacing the retired `compat_exports.zig` C-ABI `priv_*` export table.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fw_fs = @import("fw_fs");
 
 comptime {

@@ -4,7 +4,7 @@
 //! ra8_fs_truncate on FAT12/16/32: shrink, grow-with-zero-fill, to-zero.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 
 const ftr_block_size: u32 = 512;
 const ftr_blocks_fat32: u32 = 73728;

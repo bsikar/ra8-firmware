@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_api");
+const mocks = @import("ra8_test_mocks");
 const fw_core = @import("fw_core");
 
 const log_val_small_signed: i32 = 42;
@@ -59,182 +59,182 @@ fn itmArm() void {
 }
 
 const TestErrEntry = struct {
-    code: c.Ra8Err,
+    code: fw_core.err.Err,
     text: []const u8,
 };
 
 const all_err_codes = [_]TestErrEntry{
-    .{ .code = c.ok, .text = "ok" },
-    .{ .code = c.fail, .text = "fail" },
-    .{ .code = c.no_mem, .text = "no_mem" },
-    .{ .code = c.invalid_arg, .text = "invalid_arg" },
-    .{ .code = c.invalid_state, .text = "invalid_state" },
-    .{ .code = c.invalid_size, .text = "invalid_size" },
-    .{ .code = c.not_found, .text = "not_found" },
-    .{ .code = c.not_supported, .text = "not_supported" },
-    .{ .code = c.timeout, .text = "timeout" },
-    .{ .code = c.busy, .text = "busy" },
-    .{ .code = c.no_data, .text = "no_data" },
-    .{ .code = c.would_block, .text = "would_block" },
-    .{ .code = c.exists, .text = "exists" },
-    .{ .code = c.empty, .text = "empty" },
-    .{ .code = c.cancelled, .text = "cancelled" },
-    .{ .code = c.not_initialized, .text = "not_initialized" },
-    .{ .code = c.estop, .text = "estop" },
-    .{ .code = c.not_empty, .text = "not_empty" },
-    .{ .code = c.access_denied, .text = "access_denied" },
-    .{ .code = c.hw_init_failed, .text = "hw_init_failed" },
-    .{ .code = c.hw_not_ready, .text = "hw_not_ready" },
-    .{ .code = c.hw_timeout, .text = "hw_timeout" },
-    .{ .code = c.hw_error, .text = "hw_error" },
-    .{ .code = c.gpio_conflict, .text = "gpio_conflict" },
-    .{ .code = c.gpio_invalid_port, .text = "gpio_invalid_port" },
-    .{ .code = c.gpio_invalid_pin, .text = "gpio_invalid_pin" },
-    .{ .code = c.out_of_range, .text = "out_of_range" },
-    .{ .code = c.hw_unmapped, .text = "hw_unmapped" },
-    .{ .code = c.rtos_error, .text = "rtos_error" },
-    .{ .code = c.rtos_thread_create, .text = "rtos_thread_create" },
-    .{ .code = c.rtos_semaphore, .text = "rtos_semaphore" },
-    .{ .code = c.rtos_mutex, .text = "rtos_mutex" },
-    .{ .code = c.rtos_queue, .text = "rtos_queue" },
-    .{ .code = c.rtos_timer, .text = "rtos_timer" },
-    .{ .code = c.comm_error, .text = "comm_error" },
-    .{ .code = c.spi_error, .text = "spi_error" },
-    .{ .code = c.uart_error, .text = "uart_error" },
-    .{ .code = c.i2c_error, .text = "i2c_error" },
-    .{ .code = c.crc_mismatch, .text = "crc_mismatch" },
-    .{ .code = c.protocol_error, .text = "protocol_error" },
-    .{ .code = c.nack, .text = "nack" },
-    .{ .code = c.conflict, .text = "conflict" },
-    .{ .code = c.retry_limit, .text = "retry_limit" },
-    .{ .code = c.validation_failed, .text = "validation_failed" },
-    .{ .code = c.checksum_mismatch, .text = "checksum_mismatch" },
-    .{ .code = c.range_check_failed, .text = "range_check_failed" },
-    .{ .code = c.null_ptr, .text = "null_ptr" },
-    .{ .code = c.decomp_output_cap, .text = "decomp_output_cap" },
-    .{ .code = c.decomp_ratio, .text = "decomp_ratio" },
-    .{ .code = c.decomp_entries, .text = "decomp_entries" },
-    .{ .code = c.decomp_depth, .text = "decomp_depth" },
-    .{ .code = c.decomp_iterations, .text = "decomp_iterations" },
+    .{ .code = fw_core.err.ok, .text = "ok" },
+    .{ .code = fw_core.err.fail, .text = "fail" },
+    .{ .code = fw_core.err.no_mem, .text = "no_mem" },
+    .{ .code = fw_core.err.invalid_arg, .text = "invalid_arg" },
+    .{ .code = fw_core.err.invalid_state, .text = "invalid_state" },
+    .{ .code = fw_core.err.invalid_size, .text = "invalid_size" },
+    .{ .code = fw_core.err.not_found, .text = "not_found" },
+    .{ .code = fw_core.err.not_supported, .text = "not_supported" },
+    .{ .code = fw_core.err.timeout, .text = "timeout" },
+    .{ .code = fw_core.err.busy, .text = "busy" },
+    .{ .code = fw_core.err.no_data, .text = "no_data" },
+    .{ .code = fw_core.err.would_block, .text = "would_block" },
+    .{ .code = fw_core.err.exists, .text = "exists" },
+    .{ .code = fw_core.err.empty, .text = "empty" },
+    .{ .code = fw_core.err.cancelled, .text = "cancelled" },
+    .{ .code = fw_core.err.not_initialized, .text = "not_initialized" },
+    .{ .code = fw_core.err.estop, .text = "estop" },
+    .{ .code = fw_core.err.not_empty, .text = "not_empty" },
+    .{ .code = fw_core.err.access_denied, .text = "access_denied" },
+    .{ .code = fw_core.err.hw_init_failed, .text = "hw_init_failed" },
+    .{ .code = fw_core.err.hw_not_ready, .text = "hw_not_ready" },
+    .{ .code = fw_core.err.hw_timeout, .text = "hw_timeout" },
+    .{ .code = fw_core.err.hw_error, .text = "hw_error" },
+    .{ .code = fw_core.err.gpio_conflict, .text = "gpio_conflict" },
+    .{ .code = fw_core.err.gpio_invalid_port, .text = "gpio_invalid_port" },
+    .{ .code = fw_core.err.gpio_invalid_pin, .text = "gpio_invalid_pin" },
+    .{ .code = fw_core.err.out_of_range, .text = "out_of_range" },
+    .{ .code = fw_core.err.hw_unmapped, .text = "hw_unmapped" },
+    .{ .code = fw_core.err.rtos_error, .text = "rtos_error" },
+    .{ .code = fw_core.err.rtos_thread_create, .text = "rtos_thread_create" },
+    .{ .code = fw_core.err.rtos_semaphore, .text = "rtos_semaphore" },
+    .{ .code = fw_core.err.rtos_mutex, .text = "rtos_mutex" },
+    .{ .code = fw_core.err.rtos_queue, .text = "rtos_queue" },
+    .{ .code = fw_core.err.rtos_timer, .text = "rtos_timer" },
+    .{ .code = fw_core.err.comm_error, .text = "comm_error" },
+    .{ .code = fw_core.err.spi_error, .text = "spi_error" },
+    .{ .code = fw_core.err.uart_error, .text = "uart_error" },
+    .{ .code = fw_core.err.i2c_error, .text = "i2c_error" },
+    .{ .code = fw_core.err.crc_mismatch, .text = "crc_mismatch" },
+    .{ .code = fw_core.err.protocol_error, .text = "protocol_error" },
+    .{ .code = fw_core.err.nack, .text = "nack" },
+    .{ .code = fw_core.err.conflict, .text = "conflict" },
+    .{ .code = fw_core.err.retry_limit, .text = "retry_limit" },
+    .{ .code = fw_core.err.validation_failed, .text = "validation_failed" },
+    .{ .code = fw_core.err.checksum_mismatch, .text = "checksum_mismatch" },
+    .{ .code = fw_core.err.range_check_failed, .text = "range_check_failed" },
+    .{ .code = fw_core.err.null_ptr, .text = "null_ptr" },
+    .{ .code = fw_core.err.decomp_output_cap, .text = "decomp_output_cap" },
+    .{ .code = fw_core.err.decomp_ratio, .text = "decomp_ratio" },
+    .{ .code = fw_core.err.decomp_entries, .text = "decomp_entries" },
+    .{ .code = fw_core.err.decomp_depth, .text = "decomp_depth" },
+    .{ .code = fw_core.err.decomp_iterations, .text = "decomp_iterations" },
 };
 
 test "ra8_log drops hosted output when no sink is bound" {
-    c.ra8_log_set_byte_sink(null, null);
-    c.ra8_log_emit_warn("HOST", "drop without ITM access");
+    fw_core.log.setByteSink(null, null);
+    fw_core.log.emitWarn("HOST", "drop without ITM access");
 }
 
 test "ra8_log_init runs" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.init();
 }
 
 test "ra8_log plain tag/message at every level" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.init();
 
-    c.ra8_log_emit_error("TAG", "error line");
-    c.ra8_log_emit_warn("TAG", "warn line");
-    c.ra8_log_emit_info("TAG", "info line");
-    c.ra8_log_emit_debug("TAG", "debug line");
+    fw_core.log.emitError("TAG", "error line");
+    fw_core.log.emitWarn("TAG", "warn line");
+    fw_core.log.emitInfo("TAG", "info line");
+    fw_core.log.emitDebug("TAG", "debug line");
 }
 
 test "ra8_log with companion value at every level" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.init();
 
-    c.ra8_log_emit_error_val("TAG", "value", log_val_hex_small);
-    c.ra8_log_emit_warn_val("TAG", "value", log_val_hex_mid);
-    c.ra8_log_emit_info_val("TAG", "value", log_val_hex_full);
-    c.ra8_log_emit_debug_val("TAG", "value", -log_val_small_signed);
+    fw_core.log.emitErrorVal("TAG", "value", log_val_hex_small);
+    fw_core.log.emitWarnVal("TAG", "value", log_val_hex_mid);
+    fw_core.log.emitInfoVal("TAG", "value", log_val_hex_full);
+    fw_core.log.emitDebugVal("TAG", "value", -log_val_small_signed);
 }
 
 test "ra8_log value edge cases" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.init();
 
-    c.ra8_log_emit_info_val("ZERO", "v", 0);
-    c.ra8_log_emit_info_val("MAX", "v", log_val_u32_max);
-    c.ra8_log_emit_debug_val("NEG", "v", -1);
-    c.ra8_log_emit_debug_val("MIN", "v", -log_val_i32_max - 1);
-    c.ra8_log_emit_debug_val("POS", "v", log_val_positive_decimal);
+    fw_core.log.emitInfoVal("ZERO", "v", 0);
+    fw_core.log.emitInfoVal("MAX", "v", log_val_u32_max);
+    fw_core.log.emitDebugVal("NEG", "v", -1);
+    fw_core.log.emitDebugVal("MIN", "v", -log_val_i32_max - 1);
+    fw_core.log.emitDebugVal("POS", "v", log_val_positive_decimal);
 }
 
 test "ra8_log_*_val macros through public header" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.init();
 
-    c.ra8_log_error("MAC", "err");
-    c.ra8_log_warn("MAC", "warn");
-    c.ra8_log_info("MAC", "info");
-    c.ra8_log_debug("MAC", "dbg");
-    c.ra8_log_error_val("MAC", "err", 1);
-    c.ra8_log_warn_val("MAC", "warn", 2);
-    c.ra8_log_info_val("MAC", "info", 3);
-    c.ra8_log_debug_val("MAC", "dbg", -3);
+    fw_core.log.emitError("MAC", "err");
+    fw_core.log.emitWarn("MAC", "warn");
+    fw_core.log.emitInfo("MAC", "info");
+    fw_core.log.emitDebug("MAC", "dbg");
+    fw_core.log.emitErrorVal("MAC", "err", 1);
+    fw_core.log.emitWarnVal("MAC", "warn", 2);
+    fw_core.log.emitInfoVal("MAC", "info", 3);
+    fw_core.log.emitDebugVal("MAC", "dbg", -3);
 }
 
 test "ra8_log many calls do not crash" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.init();
     for (0..32) |i| {
-        c.ra8_log_emit_info_val("LOOP", "i", @intCast(i));
+        fw_core.log.emitInfoVal("LOOP", "i", @intCast(i));
     }
 }
 
 test "ra8_log plain writes walk the ITM path when armed" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     itmArm();
-    c.ra8_log_emit_error("RDY", "error msg");
-    c.ra8_log_emit_warn("RDY", "warn msg");
-    c.ra8_log_emit_info("RDY", "info msg");
-    c.ra8_log_emit_debug("RDY", "debug msg");
+    fw_core.log.emitError("RDY", "error msg");
+    fw_core.log.emitWarn("RDY", "warn msg");
+    fw_core.log.emitInfo("RDY", "info msg");
+    fw_core.log.emitDebug("RDY", "debug msg");
 }
 
 test "ra8_log unsigned-value writes walk the ITM path when armed" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     itmArm();
-    c.ra8_log_emit_info_val("RDY", "zero", 0);
-    c.ra8_log_emit_info_val("RDY", "big", log_all_ones);
-    c.ra8_log_emit_error_val("RDY", "mid", log_val_mid_decimal);
-    c.ra8_log_emit_warn_val("RDY", "small", log_val_single_digit);
+    fw_core.log.emitInfoVal("RDY", "zero", 0);
+    fw_core.log.emitInfoVal("RDY", "big", log_all_ones);
+    fw_core.log.emitErrorVal("RDY", "mid", log_val_mid_decimal);
+    fw_core.log.emitWarnVal("RDY", "small", log_val_single_digit);
 }
 
 test "ra8_log signed-value writes walk the ITM path when armed" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     itmArm();
-    c.ra8_log_emit_debug_val("RDY", "neg", -log_val_small_signed);
-    c.ra8_log_emit_debug_val("RDY", "pos", log_val_small_signed);
-    c.ra8_log_emit_debug_val("RDY", "min", -log_val_i32_max - 1);
-    c.ra8_log_emit_debug_val("RDY", "max", log_val_i32_max);
-    c.ra8_log_emit_debug_val("RDY", "zero", 0);
+    fw_core.log.emitDebugVal("RDY", "neg", -log_val_small_signed);
+    fw_core.log.emitDebugVal("RDY", "pos", log_val_small_signed);
+    fw_core.log.emitDebugVal("RDY", "min", -log_val_i32_max - 1);
+    fw_core.log.emitDebugVal("RDY", "max", log_val_i32_max);
+    fw_core.log.emitDebugVal("RDY", "zero", 0);
 }
 
 test "ra8_log bails out when TCR.ITMENA is clear" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     @as(*volatile u32, @ptrFromInt(test_itm_tcr)).* = 0x00000000;
     @as(*volatile u32, @ptrFromInt(test_itm_tenr)).* = 0x00000001;
     @as(*volatile u32, @ptrFromInt(test_itm_stim0)).* = log_all_ones;
-    c.ra8_log_emit_info("OFF", "should drop");
+    fw_core.log.emitInfo("OFF", "should drop");
 }
 
 test "ra8_log bails out when TENR port 0 is clear" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     @as(*volatile u32, @ptrFromInt(test_itm_tcr)).* = 0x00000001;
     @as(*volatile u32, @ptrFromInt(test_itm_tenr)).* = 0x00000000;
     @as(*volatile u32, @ptrFromInt(test_itm_stim0)).* = log_all_ones;
-    c.ra8_log_emit_info("OFF", "should drop");
+    fw_core.log.emitInfo("OFF", "should drop");
 }
 
 test "ra8_log drops byte when STIM0 is zero for the full poll" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     @as(*volatile u32, @ptrFromInt(test_itm_tcr)).* = 0x00000001;
     @as(*volatile u32, @ptrFromInt(test_itm_tenr)).* = 0x00000001;
     @as(*volatile u32, @ptrFromInt(test_itm_stim0)).* = 0x00000000;
-    c.ra8_log_emit_info("FULL", "should drop");
+    fw_core.log.emitInfo("FULL", "should drop");
 }
 
 test "ra8_err_to_str covers every enum value" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     for (all_err_codes) |entry| {
         const actual_ptr = fw_core.errToStr(entry.code);
         const actual = std.mem.sliceTo(actual_ptr, 0);
@@ -243,56 +243,56 @@ test "ra8_err_to_str covers every enum value" {
 }
 
 test "ra8_err_to_str returns 'unknown' for out-of-enum value" {
-    c.ra8_fake_mmap_reset();
-    const ptr = fw_core.errToStr(@as(c.Ra8Err, log_err_code_unknown));
+    mocks.ra8_fake_mmap_reset();
+    const ptr = fw_core.errToStr(@as(fw_core.err.Err, log_err_code_unknown));
     const s = std.mem.sliceTo(ptr, 0);
     try std.testing.expectEqualStrings("unknown", s);
 }
 
 test "ra8_log put_u32 MC/DC: value!=0 && i<max_digits" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     itmArm();
-    c.ra8_log_init();
+    fw_core.log.init();
 
-    c.ra8_log_emit_info_val("V1", "zero", 0);
-    c.ra8_log_emit_info_val("V2", "one", 1);
-    c.ra8_log_emit_info_val("V3", "max", log_val_u32_max);
+    fw_core.log.emitInfoVal("V1", "zero", 0);
+    fw_core.log.emitInfoVal("V2", "one", 1);
+    fw_core.log.emitInfoVal("V3", "max", log_val_u32_max);
 }
 
 test "ra8_log renders signed-value lines byte-for-byte into a sink" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_set_byte_sink(captureByte, &log_capture);
-    defer c.ra8_log_set_byte_sink(null, null);
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.setByteSink(captureByte, &log_capture);
+    defer fw_core.log.setByteSink(null, null);
+    fw_core.log.init();
 
     captureReset();
-    c.ra8_log_emit_debug_val("SINK", "delta", -log_val_small_signed);
+    fw_core.log.emitDebugVal("SINK", "delta", -log_val_small_signed);
     try expectCapture("[SINK] DEBUG: delta=-42\r\n");
 
     captureReset();
-    c.ra8_log_emit_debug_val("SINK", "delta", log_val_small_signed);
+    fw_core.log.emitDebugVal("SINK", "delta", log_val_small_signed);
     try expectCapture("[SINK] DEBUG: delta=42\r\n");
 
     captureReset();
-    c.ra8_log_emit_debug_val("SINK", "delta", 0);
+    fw_core.log.emitDebugVal("SINK", "delta", 0);
     try expectCapture("[SINK] DEBUG: delta=0\r\n");
 
     captureReset();
-    c.ra8_log_emit_debug_val("SINK", "edge", -log_val_i32_max - 1);
+    fw_core.log.emitDebugVal("SINK", "edge", -log_val_i32_max - 1);
     try expectCapture("[SINK] DEBUG: edge=-2147483648\r\n");
 
     captureReset();
-    c.ra8_log_emit_debug_val("SINK", "edge", log_val_i32_max);
+    fw_core.log.emitDebugVal("SINK", "edge", log_val_i32_max);
     try expectCapture("[SINK] DEBUG: edge=2147483647\r\n");
 
     captureReset();
-    c.ra8_log_emit_info_val("SINK", "count", 0);
+    fw_core.log.emitInfoVal("SINK", "count", 0);
     try expectCapture("[SINK] INFO: count=0\r\n");
 
     // Removing the sink must silence the hosted backend completely.
-    c.ra8_log_set_byte_sink(null, null);
+    fw_core.log.setByteSink(null, null);
     captureReset();
-    c.ra8_log_emit_debug_val("SINK", "delta", -log_val_small_signed);
+    fw_core.log.emitDebugVal("SINK", "delta", -log_val_small_signed);
     try std.testing.expectEqual(@as(u32, 0), log_capture.len);
     try std.testing.expectEqual(@as(u32, 0), log_capture.dropped);
 }

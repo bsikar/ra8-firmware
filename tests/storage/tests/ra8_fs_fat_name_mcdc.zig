@@ -4,7 +4,7 @@
 //! MC/DC vectors for the compound decisions in ra8_fs_fat_name / utf/lfn.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fs_int = @import("fw_fs_internal.zig");
 
 const name_packed_len: usize = 11;

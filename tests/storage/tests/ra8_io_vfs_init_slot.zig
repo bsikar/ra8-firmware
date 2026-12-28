@@ -4,33 +4,34 @@
 //! MC/DC vectors for the ra8_io VFS mount-slot reset decision.
 
 const std = @import("std");
-const c = @import("storage_api");
+const fw_core = @import("fw_core");
+const ra8_io = @import("ra8_io");
 
 var init_slot_unmounts: u32 = 0;
 
-fn initSlotUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn initSlotUnmount(mount_ctx: ?*anyopaque) callconv(.c) fw_core.err.Err {
     _ = mount_ctx;
     init_slot_unmounts += 1;
-    return c.ok;
+    return fw_core.err.ok;
 }
 
-const init_slot_ops: c.Ra8IoFsfmtOps = .{
-    .unmount = initSlotUnmount,
+const init_slot_ops: ra8_io.fsfmt.Ops = .{
+    .unmount = @ptrCast(&initSlotUnmount),
 };
 
-const init_slot_fmt: c.Ra8IoFsfmt = .{
+const init_slot_fmt: ra8_io.fsfmt.Format = .{
     .name = "init_slot_fixture",
     .ops = &init_slot_ops,
 };
 
 test "vfs init_slot MC/DC" {
-    var slot: c.VfsSlot = .{
+    var slot: ra8_io.vfs.Slot = .{
         .format = &init_slot_fmt,
         .in_use = true,
         .owned = true,
     };
     init_slot_unmounts = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_io_vfs_init_slot_test(&slot));
+    try std.testing.expectEqual(fw_core.err.ok, ra8_io.vfs.ra8_io_vfs_init_slot_test(&slot));
     try std.testing.expectEqual(@as(u32, 1), init_slot_unmounts);
     try std.testing.expect(!slot.in_use);
 
@@ -40,7 +41,7 @@ test "vfs init_slot MC/DC" {
         .owned = true,
     };
     init_slot_unmounts = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_io_vfs_init_slot_test(&slot));
+    try std.testing.expectEqual(fw_core.err.ok, ra8_io.vfs.ra8_io_vfs_init_slot_test(&slot));
     try std.testing.expectEqual(@as(u32, 0), init_slot_unmounts);
 
     slot = .{
@@ -49,6 +50,6 @@ test "vfs init_slot MC/DC" {
         .owned = false,
     };
     init_slot_unmounts = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_io_vfs_init_slot_test(&slot));
+    try std.testing.expectEqual(fw_core.err.ok, ra8_io.vfs.ra8_io_vfs_init_slot_test(&slot));
     try std.testing.expectEqual(@as(u32, 0), init_slot_unmounts);
 }
