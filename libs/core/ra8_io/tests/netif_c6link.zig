@@ -25,13 +25,13 @@ var last_send_len: u16 = 0;
 var last_send_link: ?*anyopaque = null;
 var staged_this_pump: u32 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn fw_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn fw_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
     send_calls += 1;
     last_send_link = link;
     last_send_frame = frame;
@@ -39,7 +39,7 @@ export fn fw_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) u
     return send_result;
 }
 
-export fn fw_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) u16 {
+fn fw_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) u16 {
     _ = stats;
     _ = max_transactions;
     pump_calls += 1;
@@ -75,6 +75,7 @@ fn bind() void {
 }
 
 test "bind refuses NULLs and an undersized ring" {
+    installTestHooks();
     var n: Bus = .{ .iface = null, .ctx = null };
     var c: Ctx = undefined;
     try std.testing.expectEqual(err_null_ptr, ra8_io_netif_bind_c6link(null, &c, null, &ring, ring.len));
@@ -86,6 +87,7 @@ test "bind refuses NULLs and an undersized ring" {
 }
 
 test "bind resets the ring state and dispatches" {
+    installTestHooks();
     bind();
     try std.testing.expectEqual(@as(u16, 2), ctx.slots);
     try std.testing.expectEqual(@as(u16, 0), ctx.count);
@@ -102,6 +104,7 @@ test "bind resets the ring state and dispatches" {
 }
 
 test "poll pumps the link once, then drains staged frames FIFO" {
+    installTestHooks();
     bind();
     staged_this_pump = 2; // the fake pump stages a frame per transaction
 
@@ -118,6 +121,7 @@ test "poll pumps the link once, then drains staged frames FIFO" {
 }
 
 test "poll with nothing staged answers no_data" {
+    installTestHooks();
     bind();
     var len: u16 = 16;
     try std.testing.expectEqual(err_no_data, ra8_io_netif_poll(&netif, null, &len));
@@ -125,6 +129,7 @@ test "poll with nothing staged answers no_data" {
 }
 
 test "a frame larger than the caller buffer stays staged" {
+    installTestHooks();
     bind();
     const f = [_]u8{ 0x11, 0x11, 0x11, 0x11, 0x11 };
     backend.ra8_io_netif_c6link_rx_sink(&ctx, &f, f.len);
@@ -142,6 +147,7 @@ test "a frame larger than the caller buffer stays staged" {
 }
 
 test "a full ring counts drops and never blocks the pump" {
+    installTestHooks();
     bind();
     const f = [_]u8{ 0x22, 0x33 };
     backend.ra8_io_netif_c6link_rx_sink(&ctx, &f, f.len);
@@ -159,6 +165,7 @@ test "a full ring counts drops and never blocks the pump" {
 }
 
 test "the sink refuses malformed frames" {
+    installTestHooks();
     bind();
     const f = [_]u8{0x44};
     backend.ra8_io_netif_c6link_rx_sink(&ctx, null, 4);
@@ -169,6 +176,7 @@ test "the sink refuses malformed frames" {
 }
 
 test "a NULL link skips the pump but still drains" {
+    installTestHooks();
     var n: Bus = .{ .iface = null, .ctx = null };
     var c: Ctx = undefined;
     _ = ra8_io_netif_bind_c6link(&n, &c, null, &ring, ring.len);
@@ -183,6 +191,7 @@ test "a NULL link skips the pump but still drains" {
 }
 
 test "poll rejects corrupted oversized staged frame length and rx_sink ignores null ring" {
+    installTestHooks();
     bind();
     const f = [_]u8{ 0x77, 0x88 };
     backend.ra8_io_netif_c6link_rx_sink(&ctx, &f, f.len);
@@ -195,4 +204,11 @@ test "poll rejects corrupted oversized staged frame length and rx_sink ignores n
     var bad_ctx = Ctx{ .link = null, .ring = null, .slots = 2, .head = 0, .count = 0, .dropped = 0 };
     backend.ra8_io_netif_c6link_rx_sink(&bad_ctx, &f, f.len);
     try std.testing.expectEqual(@as(u16, 0), bad_ctx.count);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.c6link.eth_send = fw_c6link_eth_send;
+    io.hooks.c6link.poll = fw_c6link_poll;
 }

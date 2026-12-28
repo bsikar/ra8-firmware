@@ -23,11 +23,11 @@ var last_baud: u32 = 0;
 var last_pclk: u32 = 0;
 var result: u16 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-export fn ra8_sci_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
+fn ra8_sci_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
     calls += 1;
     last_channel = channel;
     last_tx = tx;
@@ -35,7 +35,7 @@ export fn ra8_sci_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
     return result;
 }
 
-export fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
+fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     calls += 1;
     last_channel = channel;
     last_tx_buf = tx;
@@ -44,7 +44,7 @@ export fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) 
     return result;
 }
 
-export fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16 {
+fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16 {
     calls += 1;
     last_channel = channel;
     last_baud = baud_hz;
@@ -52,14 +52,14 @@ export fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16 {
     return result;
 }
 
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
+fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
     return 0;
 }
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
+fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
 
@@ -79,12 +79,14 @@ fn bound(channel: u8) !Bus {
 }
 
 test "bind rejects a null bus and logs once" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(sci.err_null_ptr, ra8_io_spi_bus_bind_sci_spi(null, 0));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "bind rejects channel 10 and up without touching the bus" {
+    installTestHooks();
     reset();
     var b = Bus{ .iface = null, .ctx = null };
     try std.testing.expectEqual(sci.err_invalid_arg, ra8_io_spi_bus_bind_sci_spi(&b, sci.channel_count));
@@ -93,6 +95,7 @@ test "bind rejects channel 10 and up without touching the bus" {
 }
 
 test "bind fills the SCI vtable and packs the channel into ctx" {
+    installTestHooks();
     reset();
     const b = try bound(9);
     try std.testing.expect(b.iface == &sci.iface);
@@ -101,6 +104,7 @@ test "bind fills the SCI vtable and packs the channel into ctx" {
 }
 
 test "xfer8 forwards channel, byte and rx pointer" {
+    installTestHooks();
     reset();
     const b = try bound(3);
     var rx: u8 = 0;
@@ -111,6 +115,7 @@ test "xfer8 forwards channel, byte and rx pointer" {
 }
 
 test "an 8-bit write_read forwards buffers and length" {
+    installTestHooks();
     reset();
     const b = try bound(2);
     var tx = [_]u8{ 1, 2, 3 };
@@ -123,6 +128,7 @@ test "an 8-bit write_read forwards buffers and length" {
 }
 
 test "16- and 32-bit frames are not supported and never reach the driver" {
+    installTestHooks();
     reset();
     const b = try bound(0);
     try std.testing.expectEqual(sci.err_not_supported, b.iface.?.write_read.?(b.ctx, null, null, 4, 15));
@@ -131,6 +137,7 @@ test "16- and 32-bit frames are not supported and never reach the driver" {
 }
 
 test "set_clock forwards and a driver error passes straight back" {
+    installTestHooks();
     reset();
     const b = try bound(5);
     try std.testing.expectEqual(sci.ok, b.iface.?.set_clock.?(b.ctx, 1_000_000, 100_000_000));
@@ -141,4 +148,15 @@ test "set_clock forwards and a driver error passes straight back" {
     try std.testing.expectEqual(err_busy, b.iface.?.xfer8.?(b.ctx, 0, null));
     try std.testing.expectEqual(err_busy, b.iface.?.write_read.?(b.ctx, null, null, 0, sci.width_8));
     try std.testing.expectEqual(err_busy, b.iface.?.set_clock.?(b.ctx, 1, 1));
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.sci_spi.xfer8 = ra8_sci_spi_xfer8;
+    io.hooks.sci_spi.xfer = ra8_sci_spi_xfer;
+    io.hooks.sci_spi.set_clock = ra8_sci_spi_set_clock;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.spi_b.xfer8 = ra8_spi_xfer8;
+    io.hooks.spi_b.write_read = ra8_spi_write_read;
+    io.hooks.spi_b.set_clock = ra8_spi_set_clock;
 }

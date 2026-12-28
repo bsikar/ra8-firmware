@@ -16,6 +16,8 @@
 //! `fatalCompat` bridges are retained ONLY until `@fw-final-integrator`
 //! migrates external libraries and test fixtures off link-time interposition.
 
+const runtime = @import("core_runtime.zig");
+
 /// Severity level for `Logger` records.
 pub const Level = enum(u8) {
     err,
@@ -206,52 +208,16 @@ pub const Logger = struct {
     /// logger interposition.
     pub fn externCompat() Logger {
         const Bridge = struct {
-            extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-            extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-            extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-            extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-            extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-            extern fn ra8_log_emit_warn_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-            extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-            extern fn ra8_log_emit_debug_val(tag: [*:0]const u8, message: [*:0]const u8, value: i32) callconv(.c) void;
-
             fn emitFn(_: ?*anyopaque, level: Level, tag: []const u8, message: []const u8) void {
-                var tag_buf: [64]u8 = undefined;
-                var msg_buf: [192]u8 = undefined;
-                const tag_z = copyToZBuf(&tag_buf, tag);
-                const msg_z = copyToZBuf(&msg_buf, message);
-                switch (level) {
-                    .err => ra8_log_emit_error(tag_z, msg_z),
-                    .warn => ra8_log_emit_warn(tag_z, msg_z),
-                    .info => ra8_log_emit_info(tag_z, msg_z),
-                    .debug => ra8_log_emit_debug(tag_z, msg_z),
-                }
+                runtime.log.emitPlainSlice(level.name(), tag, message);
             }
 
             fn emitUnsignedFn(_: ?*anyopaque, level: Level, tag: []const u8, message: []const u8, value: u32) void {
-                var tag_buf: [64]u8 = undefined;
-                var msg_buf: [192]u8 = undefined;
-                const tag_z = copyToZBuf(&tag_buf, tag);
-                const msg_z = copyToZBuf(&msg_buf, message);
-                switch (level) {
-                    .err => ra8_log_emit_error_val(tag_z, msg_z, value),
-                    .warn => ra8_log_emit_warn_val(tag_z, msg_z, value),
-                    .info => ra8_log_emit_info_val(tag_z, msg_z, value),
-                    .debug => ra8_log_emit_debug_val(tag_z, msg_z, @bitCast(value)),
-                }
+                runtime.log.emitUnsignedSlice(level.name(), tag, message, value);
             }
 
             fn emitSignedFn(_: ?*anyopaque, level: Level, tag: []const u8, message: []const u8, value: i32) void {
-                var tag_buf: [64]u8 = undefined;
-                var msg_buf: [192]u8 = undefined;
-                const tag_z = copyToZBuf(&tag_buf, tag);
-                const msg_z = copyToZBuf(&msg_buf, message);
-                switch (level) {
-                    .debug => ra8_log_emit_debug_val(tag_z, msg_z, value),
-                    .err => ra8_log_emit_error_val(tag_z, msg_z, @bitCast(value)),
-                    .warn => ra8_log_emit_warn_val(tag_z, msg_z, @bitCast(value)),
-                    .info => ra8_log_emit_info_val(tag_z, msg_z, @bitCast(value)),
-                }
+                runtime.log.emitSignedSlice(level.name(), tag, message, value);
             }
 
             const vtable: VTable = .{
@@ -393,14 +359,11 @@ pub const Clock = struct {
     /// direct Zig DI wiring.
     pub fn systickCompat() Clock {
         const Bridge = struct {
-            extern fn ra8_time_ms() callconv(.c) u32;
-            extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-
             fn nowFn(_: ?*anyopaque) u32 {
-                return ra8_time_ms();
+                return runtime.time.ms();
             }
             fn delayFn(_: ?*anyopaque, ms: u32) void {
-                ra8_delay_ms(ms);
+                runtime.time.delayMs(ms);
             }
             const vtable: VTable = .{
                 .nowMs = nowFn,
@@ -492,21 +455,16 @@ pub const Assert = struct {
     /// `ra8_fatal_error` and `ra8_log_emit_error_val` symbols.
     pub fn fatalCompat() Assert {
         const Bridge = struct {
-            extern fn ra8_fatal_error(tag: [*:0]const u8, message: [*:0]const u8, err: u32) callconv(.c) noreturn;
-            extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-
             fn failFn(_: ?*anyopaque, tag: []const u8, message: []const u8, code: u32) noreturn {
                 var tag_buf: [64]u8 = undefined;
                 var msg_buf: [192]u8 = undefined;
-                ra8_fatal_error(copyToZBuf(&tag_buf, tag), copyToZBuf(&msg_buf, message), code);
+                runtime.fatal.fatalError(copyToZBuf(&tag_buf, tag), copyToZBuf(&msg_buf, message), code);
             }
 
             fn reportFn(_: ?*anyopaque, tag: []const u8, message: []const u8, code: u16) void {
-                var tag_buf: [64]u8 = undefined;
-                var msg_buf: [192]u8 = undefined;
                 const tag_use = if (tag.len == 0) "ERR_SINK" else tag;
                 const msg_use = if (message.len == 0) "(no message)" else message;
-                ra8_log_emit_error_val(copyToZBuf(&tag_buf, tag_use), copyToZBuf(&msg_buf, msg_use), code);
+                runtime.log.emitUnsignedSlice(runtime.log.level.err, tag_use, msg_use, code);
             }
 
             const vtable: VTable = .{

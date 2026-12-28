@@ -23,7 +23,7 @@ var capacity: u32 = 0;
 var errors_logged: u32 = 0;
 var error_value: u32 = 0;
 
-export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
+fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
     read_calls += 1;
     last_lba = lba;
     last_count = count;
@@ -31,7 +31,7 @@ export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
     return io_status;
 }
 
-export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
+fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
     write_calls += 1;
     last_lba = lba;
     last_count = count;
@@ -39,27 +39,27 @@ export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16
     return io_status;
 }
 
-export fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16 {
+fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16 {
     erase_calls += 1;
     last_lba = lba;
     last_count = count;
     return io_status;
 }
 
-export fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16 {
+fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16 {
     cap_calls += 1;
     if (io_status == sdspi.ok) out_blocks.* = capacity;
     return io_status;
 }
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
 // The archive root also emits the log unit; satisfy its imports.
-export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
 
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, value: u32) void {
+fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, value: u32) void {
     error_value = value;
 }
 
@@ -89,12 +89,14 @@ fn bound() !*const sdspi.Iface {
 }
 
 test "null bd logs and returns null_ptr" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(sdspi.err_null_ptr, ra8_io_blockdev_sdspi_init(null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "init binds read, write, erase and caps with no sync" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expect(vt.read != null and vt.write != null and vt.get_caps != null);
@@ -103,6 +105,7 @@ test "init binds read, write, erase and caps with no sync" {
 }
 
 test "read forwards lba, buffer and count and passes the status through" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expectEqual(sdspi.ok, vt.read.?(null, 7, 3, &block));
@@ -114,6 +117,7 @@ test "read forwards lba, buffer and count and passes the status through" {
 }
 
 test "write forwards lba, buffer and count and passes the status through" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expectEqual(sdspi.ok, vt.write.?(null, 9, 2, &block));
@@ -125,6 +129,7 @@ test "write forwards lba, buffer and count and passes the status through" {
 }
 
 test "null buffers log and never reach the card" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expectEqual(sdspi.err_null_ptr, vt.read.?(null, 0, 1, null));
@@ -134,6 +139,7 @@ test "null buffers log and never reach the card" {
 }
 
 test "caps report the card capacity as 512-byte, zero-erase, writable media" {
+    installTestHooks();
     reset();
     const vt = try bound();
     capacity = 0x00EE_0000;
@@ -148,6 +154,7 @@ test "caps report the card capacity as 512-byte, zero-erase, writable media" {
 }
 
 test "erase forwards lba and count and passes the status through" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expectEqual(sdspi.ok, vt.erase.?(null, 11, 4));
@@ -159,6 +166,7 @@ test "erase forwards lba and count and passes the status through" {
 }
 
 test "caps pass a capacity failure through and reject a null out" {
+    installTestHooks();
     reset();
     const vt = try bound();
     var caps: sdspi.Caps = sdspi.Caps{};
@@ -169,4 +177,14 @@ test "caps pass a capacity failure through and reject a null out" {
     try std.testing.expectEqual(@as(u32, 0x10A), error_value);
     try std.testing.expectEqual(sdspi.err_null_ptr, vt.get_caps.?(null, null));
     try std.testing.expectEqual(@as(u32, 1), cap_calls);
+}
+
+fn installTestHooks() void {
+    io.hooks.sdspi.read_blocks = ra8_sdmmc_spi_read_blocks;
+    io.hooks.sdspi.write_blocks = ra8_sdmmc_spi_write_blocks;
+    io.hooks.sdspi.erase_blocks = ra8_sdmmc_spi_erase_blocks;
+    io.hooks.sdspi.get_capacity = ra8_sdmmc_spi_get_capacity;
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.log.emit_error_val = ra8_log_emit_error_val;
 }

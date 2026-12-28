@@ -8,6 +8,7 @@
 //! lives in C and ra8_io_blockdev_write in ra8_io_blockdev.zig; both are
 //! reached as externs.
 
+const io_hooks = @import("io_hooks.zig");
 const Stream = @import("ra8_io_log.zig").Stream;
 const ram = @import("ra8_io_stream_ram.zig");
 const io_blockdev = @import("ra8_io_blockdev.zig");
@@ -33,7 +34,9 @@ pub const State = extern struct {
     sector: [sector_bytes]u8,
 };
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -81,7 +84,7 @@ fn bdFlush(ctx: ?*anyopaque) callconv(.c) u16 {
 
 pub const iface = ram.Iface{ .write = &bdWrite, .flush = &bdFlush };
 
-pub export fn ra8_io_stream_blockdev_init(
+pub fn ra8_io_stream_blockdev_init(
     s: ?*Stream,
     state: ?*State,
     bd: ?*const anyopaque,

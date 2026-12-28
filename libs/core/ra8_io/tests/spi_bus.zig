@@ -25,12 +25,12 @@ var last_baud: u32 = 0;
 var last_pclk: u32 = 0;
 var result: u16 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 const ra8_io_spi_bus_xfer8 = io.spi_bus.ra8_io_spi_bus_xfer8;
 const ra8_io_spi_bus_write_read = io.spi_bus.ra8_io_spi_bus_write_read;
 const ra8_io_spi_bus_set_clock = io.spi_bus.ra8_io_spi_bus_set_clock;
@@ -76,6 +76,7 @@ fn reset() void {
 }
 
 test "a null bus is a null pointer on every entry point, unlogged" {
+    installTestHooks();
     reset();
     var ops: front.Ops = undefined;
     try std.testing.expectEqual(front.err_null_ptr, ra8_io_spi_bus_xfer8(null, 0, null));
@@ -86,6 +87,7 @@ test "a null bus is a null pointer on every entry point, unlogged" {
 }
 
 test "an unbound bus reports not initialized on every entry point" {
+    installTestHooks();
     reset();
     const b = Bus{ .iface = null, .ctx = cookie };
     var ops: front.Ops = undefined;
@@ -97,6 +99,7 @@ test "an unbound bus reports not initialized on every entry point" {
 }
 
 test "a missing backend op logs once and reports a null pointer" {
+    installTestHooks();
     reset();
     const b = Bus{ .iface = &empty, .ctx = cookie };
     try std.testing.expectEqual(front.err_null_ptr, ra8_io_spi_bus_xfer8(&b, 0, null));
@@ -106,6 +109,7 @@ test "a missing backend op logs once and reports a null pointer" {
 }
 
 test "xfer8 hands ctx, byte and rx pointer to the backend" {
+    installTestHooks();
     reset();
     const b = Bus{ .iface = &full, .ctx = cookie };
     var rx: u8 = 0;
@@ -117,6 +121,7 @@ test "xfer8 hands ctx, byte and rx pointer to the backend" {
 }
 
 test "write_read and set_clock forward every argument" {
+    installTestHooks();
     reset();
     const b = Bus{ .iface = &full, .ctx = cookie };
     var tx = [_]u8{ 1, 2, 3 };
@@ -133,6 +138,7 @@ test "write_read and set_clock forward every argument" {
 }
 
 test "a backend error passes straight back" {
+    installTestHooks();
     reset();
     result = err_busy;
     const b = Bus{ .iface = &full, .ctx = cookie };
@@ -142,6 +148,7 @@ test "a backend error passes straight back" {
 }
 
 test "as_ops rejects a null out, then bridges xfer8 through the bus" {
+    installTestHooks();
     reset();
     const b = Bus{ .iface = &full, .ctx = cookie };
     try std.testing.expectEqual(front.err_null_ptr, ra8_io_spi_bus_as_ops(&b, null));
@@ -155,4 +162,9 @@ test "as_ops rejects a null out, then bridges xfer8 through the bus" {
     try std.testing.expectEqual(@as(u8, 0x3C), last_tx);
     try std.testing.expectEqual(front.err_null_ptr, ops.xfer8.?(null, 0, null));
     try std.testing.expectEqual(@as(u32, 2), errors_logged);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

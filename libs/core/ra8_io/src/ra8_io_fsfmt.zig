@@ -7,6 +7,7 @@
 //! ra8_io_fsfmt, which is deleted. fw_fs is reached as externs with
 //! opaque handles, so ra8_io still does not import it.
 
+const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
 const ns = @import("ra8_io_vfs_namespace.zig");
 
@@ -56,27 +57,69 @@ comptime {
 const H = ?*anyopaque;
 const Path = [*:0]const u8;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_fs_probe(backend: *const anyopaque, out_type: *i32) u16;
-extern fn ra8_fs_mount(backend: *const anyopaque, out: *H) u16;
-extern fn ra8_fs_unmount(mount: H) u16;
-extern fn ra8_fs_open(mount: H, path: Path, mode: i32, out: *H) u16;
-extern fn ra8_fs_close(file: H) u16;
-extern fn ra8_fs_read(file: H, buf: *anyopaque, bytes: u32, out_read: *u32) u16;
-extern fn ra8_fs_write(file: H, buf: *const anyopaque, bytes: u32) u16;
-extern fn ra8_fs_seek(file: H, offset: u64) u16;
-extern fn ra8_fs_tell(file: ?*const anyopaque, out: *u64) u16;
-extern fn ra8_fs_size(file: ?*const anyopaque, out: *u64) u16;
-extern fn ra8_fs_stat(mount: H, path: Path, out: *ns.FsStat) u16;
-extern fn ra8_fs_dir_open(mount: H, path: Path, dir: *FsDir) u16;
-extern fn ra8_fs_dir_next(dir: *FsDir, out: *FsDirent, out_entry: *bool) u16;
-extern fn ra8_fs_dir_close(dir: *FsDir) u16;
-extern fn ra8_fs_unlink(mount: H, path: Path) u16;
-extern fn ra8_fs_rename(mount: H, old_path: Path, new_path: Path) u16;
-extern fn ra8_fs_mkdir(mount: H, path: Path) u16;
-extern fn ra8_fs_rmdir(mount: H, path: Path) u16;
-extern fn ra8_fs_free_space(mount: H, out: *anyopaque) u16;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
+    io_hooks.log.emit_error_val(t, m, v);
+}
+fn ra8_fs_probe(backend: *const anyopaque, out_type: *i32) u16 {
+    return io_hooks.fs.probe(backend, out_type);
+}
+fn ra8_fs_mount(backend: *const anyopaque, out: *H) u16 {
+    return io_hooks.fs.mount(backend, out);
+}
+fn ra8_fs_unmount(mount: H) u16 {
+    return io_hooks.fs.unmount(mount);
+}
+fn ra8_fs_open(mount: H, path: Path, mode: i32, out: *H) u16 {
+    return io_hooks.fs.open(mount, path, mode, out);
+}
+fn ra8_fs_close(file: H) u16 {
+    return io_hooks.fs.close(file);
+}
+fn ra8_fs_read(file: H, buf: *anyopaque, bytes: u32, out_read: *u32) u16 {
+    return io_hooks.fs.read(file, buf, bytes, out_read);
+}
+fn ra8_fs_write(file: H, buf: *const anyopaque, bytes: u32) u16 {
+    return io_hooks.fs.write(file, buf, bytes);
+}
+fn ra8_fs_seek(file: H, offset: u64) u16 {
+    return io_hooks.fs.seek(file, offset);
+}
+fn ra8_fs_tell(file: ?*const anyopaque, out: *u64) u16 {
+    return io_hooks.fs.tell(file, out);
+}
+fn ra8_fs_size(file: ?*const anyopaque, out: *u64) u16 {
+    return io_hooks.fs.size(file, out);
+}
+fn ra8_fs_stat(mount: H, path: Path, out: *ns.FsStat) u16 {
+    return io_hooks.fs.stat(mount, path, @ptrCast(out));
+}
+fn ra8_fs_dir_open(mount: H, path: Path, dir: *FsDir) u16 {
+    return io_hooks.fs.dir_open(mount, path, @ptrCast(dir));
+}
+fn ra8_fs_dir_next(dir: *FsDir, out: *FsDirent, out_entry: *bool) u16 {
+    return io_hooks.fs.dir_next(@ptrCast(dir), @ptrCast(out), out_entry);
+}
+fn ra8_fs_dir_close(dir: *FsDir) u16 {
+    return io_hooks.fs.dir_close(@ptrCast(dir));
+}
+fn ra8_fs_unlink(mount: H, path: Path) u16 {
+    return io_hooks.fs.unlink(mount, path);
+}
+fn ra8_fs_rename(mount: H, old_path: Path, new_path: Path) u16 {
+    return io_hooks.fs.rename(mount, old_path, new_path);
+}
+fn ra8_fs_mkdir(mount: H, path: Path) u16 {
+    return io_hooks.fs.mkdir(mount, path);
+}
+fn ra8_fs_rmdir(mount: H, path: Path) u16 {
+    return io_hooks.fs.rmdir(mount, path);
+}
+fn ra8_fs_free_space(mount: H, out: *anyopaque) u16 {
+    return io_hooks.fs.free_space(mount, out);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -300,7 +343,7 @@ fn validateRequiredOps(f: *const Format) u16 {
     return ok;
 }
 
-pub export fn ra8_io_fsfmt_init() u16 {
+pub fn ra8_io_fsfmt_init() u16 {
     count = 0;
     var e = ra8_io_fsfmt_register(&fmt_exfat);
     if (e != ok) return logged(e, "register exfat");
@@ -309,7 +352,7 @@ pub export fn ra8_io_fsfmt_init() u16 {
     return ok;
 }
 
-pub export fn ra8_io_fsfmt_register(fmt: ?*const Format) u16 {
+pub fn ra8_io_fsfmt_register(fmt: ?*const Format) u16 {
     const f = fmt orelse return nullPtr("fmt must not be nullptr");
     if (f.name == null) return nullPtr("fmt->name must not be nullptr");
     if (@intFromPtr(f.ops) == 0) return nullPtr("fmt->ops must not be nullptr");
@@ -323,7 +366,7 @@ pub export fn ra8_io_fsfmt_register(fmt: ?*const Format) u16 {
     return ok;
 }
 
-pub export fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 {
+pub fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 {
     const o = out orelse return nullPtr("out must not be nullptr");
     if (fs_type == fs_type_exfat) {
         o.* = &fmt_exfat;
@@ -339,7 +382,7 @@ pub export fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 
 
 const ProbeFn = *align(1) const fn (*const anyopaque) callconv(.c) bool;
 
-pub export fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16 {
+pub fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16 {
     const b = backend orelse return nullPtr("backend must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
     o.* = null;

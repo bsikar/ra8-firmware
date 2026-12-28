@@ -6,6 +6,7 @@
 //! memset over 512-byte blocks; a read-only device rejects write and erase.
 //! There is no write buffering, so sync stays null. Replaces
 //! ra8_io_blockdev_ram, which is deleted.
+const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
 
 const sdhi = @import("ra8_io_types.zig").blockdev;
@@ -39,7 +40,9 @@ comptime {
     if (@offsetOf(State, "read_only") != @sizeOf(usize) + 4) @compileError("ram state layout drifted");
 }
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -119,7 +122,7 @@ pub const iface: Iface = .{
     .sync = null,
 };
 
-pub export fn ra8_io_blockdev_ram_init(
+pub fn ra8_io_blockdev_ram_init(
     bd: ?*Device,
     state: ?*State,
     storage: ?[*]u8,

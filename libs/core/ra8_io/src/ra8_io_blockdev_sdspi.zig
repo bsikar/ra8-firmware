@@ -7,8 +7,7 @@
 //! The caps/iface/device mirrors are the SDHI unit's (RA8FW-715). Replaces
 //! ra8_io_blockdev_sdspi, which is deleted.
 
-const builtin = @import("builtin");
-const sdmmc = @import("ra8_sdmmc_spi");
+const io_hooks = @import("io_hooks.zig");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_sdspi";
@@ -19,18 +18,24 @@ pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
 pub const Device = sdhi.Device;
 
-const test_sdmmc_stubs = struct {
-    extern fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16;
-    extern fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16;
-    extern fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16;
-    extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16;
-};
-const ra8_sdmmc_spi_read_blocks = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_read_blocks else sdmmc.readBlocks;
-const ra8_sdmmc_spi_write_blocks = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_write_blocks else sdmmc.writeBlocks;
-const ra8_sdmmc_spi_erase_blocks = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_erase_blocks else sdmmc.eraseBlocks;
-const ra8_sdmmc_spi_get_capacity = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_get_capacity else sdmmc.getCapacity;
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
+    return io_hooks.sdspi.read_blocks(lba, buf, count);
+}
+fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
+    return io_hooks.sdspi.write_blocks(lba, buf, count);
+}
+fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16 {
+    return io_hooks.sdspi.erase_blocks(lba, count);
+}
+fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16 {
+    return io_hooks.sdspi.get_capacity(out_blocks);
+}
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
+    io_hooks.log.emit_error_val(t, m, v);
+}
 
 fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const dst = buf orelse {
@@ -84,7 +89,7 @@ pub const iface: Iface = .{
     .sync = null,
 };
 
-pub export fn ra8_io_blockdev_sdspi_init(bd: ?*Device) u16 {
+pub fn ra8_io_blockdev_sdspi_init(bd: ?*Device) u16 {
     const device = bd orelse {
         ra8_log_emit_error(tag, "bd must not be nullptr");
         return err_null_ptr;

@@ -1,37 +1,29 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! COMPAT(@fw-final-integrator): thin archive-singleton facade kept ONLY while
-//! `build/workspace/custom_pkgs.zig` wires `zig_api_mod` into `fw_core` and
-//! external libraries still share singleton backing stores (`pin_validator`,
-//! `crashlog`, `boot_region`, `infrastructure`, `sbrk`, `error_interface`,
-//! `time_interface`) through the linked static archive.
-//!
-//! Stateless modules (`err`, `decomp`, `secure`, `di`) bypass this file
-//! completely in `src/fw_core.zig`.
+//! Pure-Zig `fw_core` runtime facade (zero `export fn`, zero `extern fn`).
 
 const builtin = @import("builtin");
 const fault_crashlog = @import("fault_crashlog");
 const fault_record = @import("fault_record");
 
-pub const boot_region = struct {
-    extern fn ra8_boot_zero_region(start: ?*anyopaque, end: ?*const anyopaque) callconv(.c) u16;
-    extern fn ra8_boot_zero_sdram_bss() callconv(.c) u16;
-    extern fn ra8_boot_test_sdram_window(out_bytes: ?*usize) callconv(.c) ?[*]u8;
+pub const runtime = @import("core_runtime.zig");
+pub const di = @import("di.zig");
 
+pub const boot_region = struct {
     pub inline fn zeroRegion(start: ?*anyopaque, end: ?*const anyopaque) u16 {
-        return ra8_boot_zero_region(start, end);
+        return runtime.boot_region.zeroRegion(start, end);
     }
 
     pub inline fn zeroSdramBss() u16 {
-        return ra8_boot_zero_sdram_bss();
+        return runtime.boot_region.zeroSdramBss();
     }
 
     pub inline fn testSdramWindow(out_bytes: ?*usize) ?[*]u8 {
         if (builtin.target.os.tag == .freestanding) {
             @compileError("boot_region.testSdramWindow is off-target only");
         }
-        return ra8_boot_test_sdram_window(out_bytes);
+        return runtime.boot_region.testSdramWindow(out_bytes);
     }
 };
 
@@ -45,118 +37,110 @@ pub const crashlog = struct {
     pub const loop_threshold: u32 = fault_crashlog.limits.loop_threshold;
     pub const reserve_bytes: u32 = fault_crashlog.limits.reserve_bytes;
 
-    extern fn ra8_crashlog_install() callconv(.c) void;
-    extern fn ra8_crashlog_record_fault(decoded: ?*const volatile ExceptionLast) callconv(.c) void;
-    extern fn ra8_crashlog_peek(out: ?*Record) callconv(.c) bool;
-    extern fn ra8_crashlog_claim() callconv(.c) void;
-    extern fn ra8_crashlog_safe_mode_requested() callconv(.c) bool;
-    extern fn ra8_crashlog_test_record() callconv(.c) *volatile Record;
-    extern fn ra8_crashlog_test_wipe() callconv(.c) void;
+    pub const PersistFn = *const fn (decoded: *const volatile ExceptionLast) void;
+    pub const PersistRegistrarFn = *const fn (hook: ?PersistFn) void;
 
-    pub inline fn install() void {
-        ra8_crashlog_install();
+    const on_target = builtin.target.os.tag == .freestanding;
+    const storage = if (on_target) struct {
+        pub var cell: Record linksection(".noinit") = undefined;
+    } else struct {
+        pub var cell: Record = .{};
+    };
+
+    const rec: *volatile Record = &storage.cell;
+    var persist_registrar: ?PersistRegistrarFn = null;
+
+    pub fn setPersistRegistrar(registrar: ?PersistRegistrarFn) void {
+        persist_registrar = registrar;
     }
 
-    pub inline fn recordFault(decoded: ?*const volatile ExceptionLast) void {
-        ra8_crashlog_record_fault(decoded);
+    fn persistCallback(decoded: *const volatile ExceptionLast) void {
+        fault_crashlog.recordFault(rec, decoded);
     }
 
-    pub inline fn peek(out: ?*Record) bool {
-        return ra8_crashlog_peek(out);
+    pub fn install() void {
+        if (persist_registrar) |reg| reg(&persistCallback);
     }
 
-    pub inline fn claim() void {
-        ra8_crashlog_claim();
+    pub fn recordFault(decoded: ?*const volatile ExceptionLast) void {
+        const snapshot = decoded orelse return;
+        fault_crashlog.recordFault(rec, snapshot);
     }
 
-    pub inline fn safeModeRequested() bool {
-        return ra8_crashlog_safe_mode_requested();
+    pub fn peek(out: ?*Record) bool {
+        const slot = out orelse return false;
+        return fault_crashlog.peek(rec, slot);
     }
 
-    pub inline fn testRecord() *volatile Record {
+    pub fn claim() void {
+        fault_crashlog.claim(rec);
+    }
+
+    pub fn safeModeRequested() bool {
+        return fault_crashlog.safeModeRequested(rec);
+    }
+
+    pub fn testRecord() *volatile Record {
         if (builtin.target.os.tag == .freestanding) {
             @compileError("crashlog.testRecord is off-target only");
         }
-        return ra8_crashlog_test_record();
+        return rec;
     }
 
-    pub inline fn testWipe() void {
+    pub fn testWipe() void {
         if (builtin.target.os.tag == .freestanding) {
             @compileError("crashlog.testWipe is off-target only");
         }
-        ra8_crashlog_test_wipe();
+        fault_crashlog.wipe(rec);
     }
 };
 
-/// COMPAT(@fw-final-integrator): prefer `fw_core.ErrorSink` / `fw_core.Assert`.
 pub const error_interface = struct {
-    pub const ErrorInterface = extern struct {
-        report: ?*const fn (ctx: ?*anyopaque, tag: ?[*:0]const u8, msg: ?[*:0]const u8, err: u16) callconv(.c) void,
-        ctx: ?*anyopaque,
-    };
-
-    pub extern const g_ra8_error_sink_log: ErrorInterface;
+    pub const ErrorInterface = runtime.error_sink.Interface;
 
     pub inline fn logSink() *const ErrorInterface {
-        return &g_ra8_error_sink_log;
+        return &runtime.error_sink.log_sink;
     }
 };
 
 pub const infrastructure = struct {
-    extern fn ra8_infrastructure_init() callconv(.c) void;
-    extern fn ra8_stack_canary_check() callconv(.c) u16;
-
     pub inline fn init() void {
-        ra8_infrastructure_init();
+        runtime.infrastructure.init();
     }
 
     pub inline fn stackCanaryCheck() u16 {
-        return ra8_stack_canary_check();
+        return runtime.infrastructure.stackCanaryCheck();
     }
 };
 
 pub const pin_validator = struct {
-    extern fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) u16;
-    extern fn ra8_pin_validator_release(pin: u16) callconv(.c) u16;
-    extern fn ra8_pin_validator_is_claimed(pin: u16) callconv(.c) bool;
-    extern fn ra8_pin_validator_reset() callconv(.c) void;
-
     pub inline fn claim(pin: u16, owner: ?*const anyopaque) u16 {
-        return ra8_pin_validator_claim(pin, owner);
+        return runtime.pin_validator.claim(pin, owner);
     }
 
     pub inline fn release(pin: u16) u16 {
-        return ra8_pin_validator_release(pin);
+        return runtime.pin_validator.release(pin);
     }
 
     pub inline fn isClaimed(pin: u16) bool {
-        return ra8_pin_validator_is_claimed(pin);
+        return runtime.pin_validator.isClaimed(pin);
     }
 
     pub inline fn reset() void {
-        ra8_pin_validator_reset();
+        runtime.pin_validator.reset();
     }
 };
 
 pub const sbrk = struct {
-    extern fn _sbrk(incr: isize) callconv(.c) ?*anyopaque;
-
     pub inline fn trap(incr: isize) ?*anyopaque {
-        return _sbrk(incr);
+        return runtime.sbrk.trap(incr);
     }
 };
 
-/// COMPAT(@fw-final-integrator): prefer `fw_core.Clock`.
 pub const time_interface = struct {
-    pub const TimeInterface = extern struct {
-        now_ms: ?*const fn (ctx: ?*anyopaque) callconv(.c) u32,
-        delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u32) callconv(.c) void,
-        ctx: ?*anyopaque,
-    };
-
-    pub extern const g_ra8_time_interface_systick: TimeInterface;
+    pub const TimeInterface = runtime.time_interface.TimeInterface;
 
     pub inline fn systick() *const TimeInterface {
-        return &g_ra8_time_interface_systick;
+        return &runtime.time_interface.systick;
     }
 };

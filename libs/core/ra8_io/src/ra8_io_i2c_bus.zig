@@ -7,6 +7,7 @@
 //! ra8_io_i2c_bus, which is deleted. The vtable shape is the one the RIIC
 //! unit pins against src/ra8_io_i2c_bus_internal.
 
+const io_hooks = @import("io_hooks.zig");
 const riic = @import("ra8_io_types.zig").i2c;
 
 pub const Iface = riic.Iface;
@@ -19,9 +20,11 @@ pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;
 
-pub const Ops = @import("fw_if").i2c_bus_ops.BusOps;
+pub const Ops = @import("ra8_io_types.zig").i2c.BusOps;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 /// The bound vtable, or the error the C front end returned for this bus.
 fn vtable(bus: ?*const Bus) union(enum) { bound: struct { bus: *const Bus, iface: *const Iface }, err: u16 } {
@@ -36,7 +39,7 @@ fn missing(message: [*:0]const u8) u16 {
     return err_null_ptr;
 }
 
-pub export fn ra8_io_i2c_bus_write(bus: ?*const Bus, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
+pub fn ra8_io_i2c_bus_write(bus: ?*const Bus, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,
@@ -45,7 +48,7 @@ pub export fn ra8_io_i2c_bus_write(bus: ?*const Bus, addr: u8, data: ?[*]const u
     return op(b.bus.ctx, addr, data, len, send_stop);
 }
 
-pub export fn ra8_io_i2c_bus_read(bus: ?*const Bus, addr: u8, data: ?[*]u8, len: u32) u16 {
+pub fn ra8_io_i2c_bus_read(bus: ?*const Bus, addr: u8, data: ?[*]u8, len: u32) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,
@@ -54,7 +57,7 @@ pub export fn ra8_io_i2c_bus_read(bus: ?*const Bus, addr: u8, data: ?[*]u8, len:
     return op(b.bus.ctx, addr, data, len);
 }
 
-pub export fn ra8_io_i2c_bus_transfer(bus: ?*const Bus, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
+pub fn ra8_io_i2c_bus_transfer(bus: ?*const Bus, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,
@@ -83,7 +86,7 @@ fn opsTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[
     return ra8_io_i2c_bus_transfer(bus, addr, wr, wr_len, rd, rd_len);
 }
 
-pub export fn ra8_io_i2c_bus_as_ops(bus: ?*const Bus, out: ?*Ops) u16 {
+pub fn ra8_io_i2c_bus_as_ops(bus: ?*const Bus, out: ?*Ops) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,

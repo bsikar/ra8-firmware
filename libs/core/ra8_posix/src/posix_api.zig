@@ -4,6 +4,7 @@
 //! Pure-Zig package facade for `libs/core/ra8_posix` (`ra8_posix`).
 
 pub const types = @import("posix_types.zig");
+const fs_common = @import("fs_posix_common.zig");
 const fs_bind = @import("fs_posix_bind.zig");
 const stream_impl = @import("io_stream_posix_impl.zig");
 const host_impl = @import("host_impl.zig");
@@ -20,28 +21,35 @@ pub const IoStreamPosixState = types.IoStreamPosixState;
 pub const Host = types.Host;
 pub const HostCfg = types.HostCfg;
 
+pub const writeLoop = stream_impl.writeLoop;
+pub const closeFd = fs_common.closeFd;
+pub const closeFdPreserve = fs_common.closeFdPreserve;
+pub const rootAliasClassify = fs_common.rootAliasClassify;
+pub const rootAliasOpen = fs_common.rootAliasOpen;
+pub const setTestDirectoryReader = fs_common.setTestDirectoryReader;
+
 pub const abi = struct {
     pub fn fw_fs_posix_init(
         out: ?*Fs,
         state: ?*FsPosixState,
         cfg: ?*const FsPosixCfg,
-    ) callconv(.c) Ra8Err {
+    ) Ra8Err {
         return fs_bind.init(out, state, cfg);
     }
-    pub fn fw_fs_posix_deinit(state: ?*FsPosixState) callconv(.c) Ra8Err {
+    pub fn fw_fs_posix_deinit(state: ?*FsPosixState) Ra8Err {
         return fs_bind.deinit(state);
     }
     pub fn ra8_io_stream_posix_init(
         stream: ?*IoStream,
         state: ?*IoStreamPosixState,
         fd: c_int,
-    ) callconv(.c) Ra8Err {
+    ) Ra8Err {
         return stream_impl.init(stream, state, fd);
     }
-    pub fn ra8_host_open(host: ?*Host, cfg: ?*const HostCfg) callconv(.c) Ra8Err {
+    pub fn ra8_host_open(host: ?*Host, cfg: ?*const HostCfg) Ra8Err {
         return host_impl.open(host, cfg);
     }
-    pub fn ra8_host_close(host: ?*Host) callconv(.c) Ra8Err {
+    pub fn ra8_host_close(host: ?*Host) Ra8Err {
         return host_impl.close(host);
     }
 };

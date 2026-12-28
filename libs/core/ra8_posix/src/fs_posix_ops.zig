@@ -152,7 +152,7 @@ fn nativeStat(
     return t.ra8_ok;
 }
 
-fn opStat(ctx: ?*anyopaque, path: ?[*:0]const u8, out_opt: ?*t.FsStat) callconv(.c) t.Ra8Err {
+fn opStat(ctx: ?*anyopaque, path: ?[*:0]const u8, out_opt: ?*t.FsStat) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const out = out_opt orelse return t.ra8_err_null_ptr;
@@ -197,7 +197,7 @@ fn directoryOpen(state: *t.FsPosixState, path: [*:0]const u8, out_fd: *c_int) t.
     return t.ra8_ok;
 }
 
-fn opDirOpen(ctx: ?*anyopaque, path: ?[*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) callconv(.c) t.Ra8Err {
+fn opDirOpen(ctx: ?*anyopaque, path: ?[*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
     if (state_bytes < @sizeOf(t.PosixDirectoryState)) return t.ra8_err_no_mem;
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
@@ -212,7 +212,7 @@ fn opDirNext(
     dir_state: ?*anyopaque,
     out_opt: ?*t.FsDirentValue,
     out_entry_opt: ?*bool,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     _ = ctx;
     const raw_dir = dir_state orelse return t.ra8_err_null_ptr;
     const out = out_opt orelse return t.ra8_err_null_ptr;
@@ -260,7 +260,7 @@ fn opListdir(
     callback_ctx: ?*anyopaque,
     out_count: ?*u32,
     out_complete: ?*bool,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     const cb = callback orelse return t.ra8_err_null_ptr;
     const count_ptr = out_count orelse return t.ra8_err_null_ptr;
     const complete_ptr = out_complete orelse return t.ra8_err_null_ptr;
@@ -294,7 +294,7 @@ fn opListdir(
     return if (result == t.ra8_ok) closed else result;
 }
 
-fn opMkdir(ctx: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) t.Ra8Err {
+fn opMkdir(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
@@ -309,7 +309,7 @@ fn opMkdir(ctx: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) t.Ra8Err {
     return closed;
 }
 
-fn opUnlink(ctx: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) t.Ra8Err {
+fn opUnlink(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
@@ -332,7 +332,7 @@ fn opUnlink(ctx: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) t.Ra8Err {
     return closed;
 }
 
-fn opRmdir(ctx: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) t.Ra8Err {
+fn opRmdir(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
@@ -408,7 +408,7 @@ fn renameValidateEndpoints(state: *t.FsPosixState, old_path: [*:0]const u8, new_
     return t.ra8_ok;
 }
 
-fn opRename(ctx: ?*anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8, replace: bool) callconv(.c) t.Ra8Err {
+fn opRename(ctx: ?*anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8, replace: bool) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const old_p = old_path orelse return t.ra8_err_null_ptr;
     const new_p = new_path orelse return t.ra8_err_null_ptr;
@@ -433,7 +433,7 @@ fn opRename(ctx: ?*anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8
     return result;
 }
 
-fn opSpace(ctx: ?*anyopaque, out_opt: ?*t.FsSpace) callconv(.c) t.Ra8Err {
+fn opSpace(ctx: ?*anyopaque, out_opt: ?*t.FsSpace) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const out = out_opt orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
@@ -474,7 +474,7 @@ fn opTxnBegin(
     state_bytes: u32,
     destination: ?[*:0]const u8,
     policy: t.FsTransactionPolicy,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     if (state_bytes < @sizeOf(t.PosixTransactionState)) return t.ra8_err_no_mem;
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const raw_txn = txn_state orelse return t.ra8_err_null_ptr;
@@ -504,7 +504,7 @@ fn opTxnWrite(
     src: ?[*]const u8,
     len: u32,
     out_written: ?*u32,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     const raw_txn = txn_state orelse return t.ra8_err_null_ptr;
     const txn: *t.PosixTransactionState = @ptrCast(@alignCast(raw_txn));
     if (!txn.writer_open) return t.ra8_err_invalid_state;
@@ -568,7 +568,7 @@ fn parentSync(state: *t.FsPosixState, path: [*:0]const u8) t.Ra8Err {
     return if (result == t.ra8_ok) closed else result;
 }
 
-fn opTxnCommit(ctx: ?*anyopaque, txn_state: ?*anyopaque, out_published: ?*bool) callconv(.c) t.Ra8Err {
+fn opTxnCommit(ctx: ?*anyopaque, txn_state: ?*anyopaque, out_published: ?*bool) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const raw_txn = txn_state orelse return t.ra8_err_null_ptr;
     const published = out_published orelse return t.ra8_err_null_ptr;

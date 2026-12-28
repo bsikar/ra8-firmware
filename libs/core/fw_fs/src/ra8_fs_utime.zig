@@ -106,7 +106,7 @@ fn utimeLocked(handle: ?*const Mount, path: ?[*:0]const u8, s: Stamps) u16 {
     return utimeFat(m, p, s);
 }
 
-pub export fn ra8_fs_utime(
+pub fn ra8_fs_utime(
     handle: ?*const Mount,
     path: ?[*:0]const u8,
     create: ?*const DateTime,

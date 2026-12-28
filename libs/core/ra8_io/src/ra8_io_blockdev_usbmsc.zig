@@ -6,6 +6,7 @@
 //! ra8_usb_hmsc READ(10)/WRITE(10) commands for the bound LUN, get_caps reads
 //! READ CAPACITY(10).
 
+const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
 
 const tag = "ra8_io_blockdev_usbmsc";
@@ -26,7 +27,7 @@ pub const max_transfer_blocks: u32 = 65535;
 /// ra8_usb_hmsc: ra8_hmsc_max_lun.
 pub const max_lun: u8 = 4;
 
-const bd_if = @import("fw_if").blockdev;
+const bd_if = @import("ra8_io_types.zig").blockdev;
 
 pub const Caps = bd_if.Caps;
 pub const Iface = bd_if.Iface;
@@ -44,10 +45,18 @@ comptime {
     if (@sizeOf(State) != 1) @compileError("State must be one byte");
 }
 
-extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out: ?[*]u8) u16;
-extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in: ?[*]const u8) u16;
-extern fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) u16;
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out: ?[*]u8) u16 {
+    return io_hooks.usbmsc.read10(lun, lba, count, out);
+}
+fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, inp: ?[*]const u8) u16 {
+    return io_hooks.usbmsc.write10(lun, lba, count, inp);
+}
+fn ra8_usb_hmsc_read_capacity(lun: u8, bc: *u32, bs: *u32) u16 {
+    return io_hooks.usbmsc.read_capacity(lun, bc, bs);
+}
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -98,7 +107,7 @@ fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
 
 pub const iface = Iface{ .read = &read, .write = &write, .erase = null, .get_caps = &getCaps, .sync = null };
 
-pub export fn ra8_io_blockdev_usbmsc_init(bd: ?*Bd, state: ?*State, lun: u8) u16 {
+pub fn ra8_io_blockdev_usbmsc_init(bd: ?*Bd, state: ?*State, lun: u8) u16 {
     const b = bd orelse return nullPtr("bd must not be nullptr");
     const s = state orelse return nullPtr("state must not be nullptr");
     if (lun > max_lun) return err_out_of_range;

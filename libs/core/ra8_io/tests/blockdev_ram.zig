@@ -12,7 +12,7 @@ const log = io.log;
 
 var errors_logged: u32 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 const ra8_io_blockdev_ram_init = io.blockdev_ram.ra8_io_blockdev_ram_init;
@@ -30,6 +30,7 @@ fn setup(read_only: bool) !*const ram.Iface {
 }
 
 test "init rejects null arguments with a log line each" {
+    installTestHooks();
     errors_logged = 0;
     try std.testing.expectEqual(ram.err_null_ptr, ra8_io_blockdev_ram_init(null, &state, &disk, blocks, false));
     try std.testing.expectEqual(ram.err_null_ptr, ra8_io_blockdev_ram_init(&device, null, &disk, blocks, false));
@@ -38,12 +39,14 @@ test "init rejects null arguments with a log line each" {
 }
 
 test "init rejects zero blocks without logging" {
+    installTestHooks();
     errors_logged = 0;
     try std.testing.expectEqual(ram.err_invalid_size, ra8_io_blockdev_ram_init(&device, &state, &disk, 0, false));
     try std.testing.expectEqual(@as(u32, 0), errors_logged);
 }
 
 test "init binds the shared vtable and fills the state" {
+    installTestHooks();
     const iface = try setup(true);
     try std.testing.expect(iface == &ram.iface);
     try std.testing.expect(device.ctx == @as(?*anyopaque, @ptrCast(&state)));
@@ -54,6 +57,7 @@ test "init binds the shared vtable and fills the state" {
 }
 
 test "write then read round-trips one block" {
+    installTestHooks();
     const iface = try setup(false);
     var src: [512]u8 = undefined;
     for (&src, 0..) |*b, i| b.* = @truncate(i);
@@ -65,6 +69,7 @@ test "write then read round-trips one block" {
 }
 
 test "bounds reject count past the device and lba past the end" {
+    installTestHooks();
     const iface = try setup(false);
     var buf: [512]u8 = undefined;
     try std.testing.expectEqual(ram.err_out_of_range, iface.read.?(device.ctx, 0, blocks + 1, &buf));
@@ -74,6 +79,7 @@ test "bounds reject count past the device and lba past the end" {
 }
 
 test "erase fills with zero and leaves neighbours alone" {
+    installTestHooks();
     const iface = try setup(false);
     try std.testing.expectEqual(ram.ok, iface.erase.?(device.ctx, 2, 2));
     for (disk[2 * 512 .. 4 * 512]) |b| try std.testing.expectEqual(@as(u8, 0), b);
@@ -82,6 +88,7 @@ test "erase fills with zero and leaves neighbours alone" {
 }
 
 test "read-only device rejects write and erase but still reads" {
+    installTestHooks();
     const iface = try setup(true);
     var buf: [512]u8 = undefined;
     try std.testing.expectEqual(ram.err_not_supported, iface.write.?(device.ctx, 0, 1, &buf));
@@ -91,6 +98,7 @@ test "read-only device rejects write and erase but still reads" {
 }
 
 test "null ctx, buffer and caps out log and return null_ptr" {
+    installTestHooks();
     const iface = try setup(false);
     var buf: [512]u8 = undefined;
     try std.testing.expectEqual(ram.err_null_ptr, iface.read.?(null, 0, 1, &buf));
@@ -102,6 +110,7 @@ test "null ctx, buffer and caps out log and return null_ptr" {
 }
 
 test "caps describe a zero-erase, 512-byte, no-erase-before-write device" {
+    installTestHooks();
     const iface = try setup(true);
     var caps: ram.Caps = undefined;
     try std.testing.expectEqual(ram.ok, iface.get_caps.?(device.ctx, &caps));
@@ -115,4 +124,9 @@ test "caps describe a zero-erase, 512-byte, no-erase-before-write device" {
 }
 
 // The archive root also emits the log unit; satisfy its imports.
-export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+}

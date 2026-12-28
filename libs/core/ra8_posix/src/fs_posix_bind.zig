@@ -217,7 +217,7 @@ pub fn init(
     out_opt: ?*t.Fs,
     state_opt: ?*t.FsPosixState,
     cfg_opt: ?*const t.FsPosixCfg,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     const out = out_opt orelse return t.ra8_err_null_ptr;
     const state = state_opt orelse return t.ra8_err_null_ptr;
     const cfg = cfg_opt orelse return t.ra8_err_null_ptr;
@@ -242,7 +242,7 @@ pub fn init(
     return bound;
 }
 
-pub fn deinit(state_opt: ?*t.FsPosixState) callconv(.c) t.Ra8Err {
+pub fn deinit(state_opt: ?*t.FsPosixState) t.Ra8Err {
     const state = state_opt orelse return t.ra8_err_null_ptr;
     if (!state.initialized) return t.ra8_err_not_initialized;
     const status = common.closeFd(&state.root_fd);

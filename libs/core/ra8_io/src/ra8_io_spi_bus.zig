@@ -6,6 +6,7 @@
 //! ra8_io_spi_bus, which is deleted. The vtable shape is the one the spi_b
 //! unit pins against src/ra8_io_spi_bus_internal.
 
+const io_hooks = @import("io_hooks.zig");
 const spib = @import("ra8_io_types.zig").spi;
 
 pub const Iface = spib.Iface;
@@ -18,9 +19,11 @@ pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;
 
-pub const Ops = @import("fw_if").spi_bus_ops.BusOps;
+pub const Ops = @import("ra8_io_types.zig").spi.BusOps;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 /// The bound vtable, or the error the C front end returned for this bus.
 fn vtable(bus: ?*const Bus) union(enum) { bound: struct { bus: *const Bus, iface: *const Iface }, err: u16 } {
@@ -35,7 +38,7 @@ fn missing(message: [*:0]const u8) u16 {
     return err_null_ptr;
 }
 
-pub export fn ra8_io_spi_bus_xfer8(bus: ?*const Bus, tx: u8, rx: ?*u8) u16 {
+pub fn ra8_io_spi_bus_xfer8(bus: ?*const Bus, tx: u8, rx: ?*u8) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,
@@ -44,7 +47,7 @@ pub export fn ra8_io_spi_bus_xfer8(bus: ?*const Bus, tx: u8, rx: ?*u8) u16 {
     return op(b.bus.ctx, tx, rx);
 }
 
-pub export fn ra8_io_spi_bus_write_read(bus: ?*const Bus, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
+pub fn ra8_io_spi_bus_write_read(bus: ?*const Bus, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,
@@ -53,7 +56,7 @@ pub export fn ra8_io_spi_bus_write_read(bus: ?*const Bus, tx: ?*const anyopaque,
     return op(b.bus.ctx, tx, rx, len, width);
 }
 
-pub export fn ra8_io_spi_bus_set_clock(bus: ?*const Bus, baud_hz: u32, pclk_hz: u32) u16 {
+pub fn ra8_io_spi_bus_set_clock(bus: ?*const Bus, baud_hz: u32, pclk_hz: u32) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,
@@ -68,7 +71,7 @@ fn opsXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
     return ra8_io_spi_bus_xfer8(bus, tx, rx);
 }
 
-pub export fn ra8_io_spi_bus_as_ops(bus: ?*const Bus, out: ?*Ops) u16 {
+pub fn ra8_io_spi_bus_as_ops(bus: ?*const Bus, out: ?*Ops) u16 {
     const b = switch (vtable(bus)) {
         .bound => |b| b,
         .err => |e| return e,

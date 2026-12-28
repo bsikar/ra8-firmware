@@ -488,13 +488,13 @@ fn rename_locked(handle_opt: ?*const Mount, old_path_opt: ?[*:0]const u8, new_pa
 
 // Public entry points -- the lock brackets
 
-pub export fn ra8_fs_listdir(handle: ?*const Mount, path: ?[*:0]const u8, cb: c.FsListDirCb, ctx: ?*anyopaque) u16 {
+pub fn ra8_fs_listdir(handle: ?*const Mount, path: ?[*:0]const u8, cb: c.FsListDirCb, ctx: ?*anyopaque) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     return listdir_locked(handle, path, cb, ctx);
 }
 
-pub export fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_opt: ?*align(1) c.FsDir) callconv(.c) u16 {
+pub fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_opt: ?*align(1) c.FsDir) u16 {
     if (handle == null or path == null) return err_null_ptr;
     const directory = directory_opt orelse return err_null_ptr;
     const state = state_of(directory) orelse return err_invalid_arg;
@@ -512,7 +512,7 @@ pub export fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_o
     return err;
 }
 
-pub export fn ra8_fs_dir_next(directory_opt: ?*align(1) c.FsDir, out_opt: ?*c.FsDirent, out_entry_opt: ?*bool) callconv(.c) u16 {
+pub fn ra8_fs_dir_next(directory_opt: ?*align(1) c.FsDir, out_opt: ?*c.FsDirent, out_entry_opt: ?*bool) u16 {
     const directory = directory_opt orelse return err_null_ptr;
     const out = out_opt orelse return err_null_ptr;
     const out_entry = out_entry_opt orelse return err_null_ptr;
@@ -543,7 +543,7 @@ pub export fn ra8_fs_dir_next(directory_opt: ?*align(1) c.FsDir, out_opt: ?*c.Fs
     return err;
 }
 
-pub export fn ra8_fs_dir_close(directory_opt: ?*align(1) c.FsDir) callconv(.c) u16 {
+pub fn ra8_fs_dir_close(directory_opt: ?*align(1) c.FsDir) u16 {
     const directory = directory_opt orelse return err_null_ptr;
     if (state_of(directory) == null) return err_invalid_arg;
     if (!directory.*.is_open) {
@@ -553,13 +553,13 @@ pub export fn ra8_fs_dir_close(directory_opt: ?*align(1) c.FsDir) callconv(.c) u
     return ok;
 }
 
-pub export fn ra8_fs_unlink(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_unlink(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     return unlink_locked(handle, path);
 }
 
-pub export fn ra8_fs_rename(handle: ?*const Mount, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_rename(handle: ?*const Mount, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     return rename_locked(handle, old_path, new_path);

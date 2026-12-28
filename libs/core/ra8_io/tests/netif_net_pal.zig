@@ -21,20 +21,20 @@ var last_len: u16 = 0;
 var last_out: ?[*]u8 = null;
 var last_inout: ?*u16 = null;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_net_pal_send_frame(fbuf: ?[*]const u8, len: u16) u16 {
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_net_pal_send_frame(fbuf: ?[*]const u8, len: u16) u16 {
     pal_calls += 1;
     last_frame = fbuf;
     last_len = len;
     return pal_result;
 }
 
-export fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) u16 {
+fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     pal_calls += 1;
     last_out = out_buf;
     last_inout = inout_len;
@@ -48,12 +48,14 @@ const ra8_io_netif_poll = io.netif.ra8_io_netif_poll;
 const frame = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
 
 test "bind: NULL handle is refused once" {
+    installTestHooks();
     errors_logged = 0;
     try std.testing.expectEqual(@as(u16, 0x504), ra8_io_netif_bind_net_pal(null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "bind leaves the backend context NULL and routes to the PAL" {
+    installTestHooks();
     var netif: Bus = .{ .iface = null, .ctx = undefined };
     try std.testing.expectEqual(front.ok, ra8_io_netif_bind_net_pal(&netif));
     try std.testing.expect(netif.iface != null);
@@ -77,6 +79,7 @@ test "bind leaves the backend context NULL and routes to the PAL" {
 }
 
 test "the PAL's verdict passes through both directions" {
+    installTestHooks();
     var netif: Bus = .{ .iface = null, .ctx = undefined };
     try std.testing.expectEqual(front.ok, ra8_io_netif_bind_net_pal(&netif));
 
@@ -88,6 +91,14 @@ test "the PAL's verdict passes through both directions" {
 }
 
 test "an unbound handle is refused" {
+    installTestHooks();
     var netif: Bus = .{ .iface = null, .ctx = null };
     try std.testing.expectEqual(front.err_not_initialized, ra8_io_netif_send(&netif, &frame, frame.len));
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.net_pal.send_frame = ra8_net_pal_send_frame;
+    io.hooks.net_pal.recv_frame = ra8_net_pal_recv_frame;
 }

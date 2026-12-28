@@ -23,7 +23,7 @@ var last_lba: u32 = 0;
 var last_sector: [512]u8 = undefined;
 var fail_on_write: u32 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 fn captureWrite(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
@@ -43,7 +43,7 @@ const capture_iface: io.blockdev.Iface = .{
 };
 // The other units in the same archive need these to link; unused here.
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 var fake_bd: io.blockdev.Device = .{ .iface = &capture_iface, .ctx = null };
 
 fn reset() void {
@@ -73,12 +73,14 @@ fn write(buf: []const u8, out: ?*u32) u16 {
 }
 
 test "state matches the C layout" {
+    installTestHooks();
     try std.testing.expectEqual(@sizeOf(usize) + 8 + 512, @sizeOf(State));
     try std.testing.expectEqual(@sizeOf(usize), @offsetOf(State, "lba"));
     try std.testing.expectEqual(@sizeOf(usize) + 8, @offsetOf(State, "sector"));
 }
 
 test "init rejects null arguments and logs" {
+    installTestHooks();
     reset();
     var st: State = undefined;
     var s: Stream = .{ .iface = null, .ctx = null };
@@ -92,6 +94,7 @@ test "init rejects null arguments and logs" {
 }
 
 test "init records the device and start LBA and binds the sink" {
+    installTestHooks();
     var st: State = undefined;
     st.fill = 77;
     var s: Stream = .{ .iface = null, .ctx = null };
@@ -103,6 +106,7 @@ test "init records the device and start LBA and binds the sink" {
 }
 
 test "bytes gather into sectors across writes" {
+    installTestHooks();
     var st: State = undefined;
     var s: Stream = .{ .iface = null, .ctx = null };
     try bindFresh(&st, &s, 7);
@@ -124,6 +128,7 @@ test "bytes gather into sectors across writes" {
 }
 
 test "a device error mid-write reports the bytes taken so far" {
+    installTestHooks();
     var st: State = undefined;
     var s: Stream = .{ .iface = null, .ctx = null };
     try bindFresh(&st, &s, 0);
@@ -138,6 +143,7 @@ test "a device error mid-write reports the bytes taken so far" {
 }
 
 test "flush pads the partial sector with zeros and is a no-op when empty" {
+    installTestHooks();
     var st: State = undefined;
     var s: Stream = .{ .iface = null, .ctx = null };
     try bindFresh(&st, &s, 3);
@@ -156,6 +162,7 @@ test "flush pads the partial sector with zeros and is a no-op when empty" {
 }
 
 test "null ctx or buffer logs and returns null_ptr" {
+    installTestHooks();
     reset();
     const it = sbd.iface;
     var b = [_]u8{1};
@@ -167,6 +174,7 @@ test "null ctx or buffer logs and returns null_ptr" {
 }
 
 test "corrupted fill beyond sector_bytes fails cleanly with invalid_size" {
+    installTestHooks();
     var st: State = undefined;
     var s: Stream = .{ .iface = null, .ctx = null };
     try bindFresh(&st, &s, 0);
@@ -174,4 +182,9 @@ test "corrupted fill beyond sector_bytes fails cleanly with invalid_size" {
     try std.testing.expectEqual(sbd.err_invalid_size, write("x", null));
     try std.testing.expectEqual(sbd.err_invalid_size, bound_iface.?.flush.?(bound_ctx));
     try std.testing.expectEqual(@as(u32, 0), writes);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

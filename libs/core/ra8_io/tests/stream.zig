@@ -19,7 +19,7 @@ var accept_override: ?u32 = null;
 var sink_status: u16 = st.ok;
 var sink_ctx: u8 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
@@ -71,6 +71,7 @@ fn out() []const u8 {
 }
 
 test "bind rejects null arguments and a vtable without write" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     try std.testing.expectEqual(st.err_null_ptr, ra8_io_stream_bind(null, &full, &sink_ctx));
@@ -82,12 +83,14 @@ test "bind rejects null arguments and a vtable without write" {
 }
 
 test "bind stores the vtable and context" {
+    installTestHooks();
     const s = try bound(&full);
     try std.testing.expect(s.iface == @as(?*const io.stream_ram.Iface, &full));
     try std.testing.expect(s.ctx == @as(?*anyopaque, &sink_ctx));
 }
 
 test "every entry point rejects a null or unbound handle" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     const handles = [_]?*Stream{ null, &s };
@@ -105,6 +108,7 @@ test "every entry point rejects a null or unbound handle" {
 }
 
 test "write forwards bytes and reports the accepted count" {
+    installTestHooks();
     var s = try bound(&full);
     var n: u32 = 99;
     try std.testing.expectEqual(st.ok, ra8_io_stream_write(&s, "abc", 3, &n));
@@ -114,12 +118,14 @@ test "write forwards bytes and reports the accepted count" {
 }
 
 test "write logs and rejects a null buffer" {
+    installTestHooks();
     var s = try bound(&full);
     try std.testing.expectEqual(st.err_null_ptr, ra8_io_stream_write(&s, null, 1, null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "a short accept is a protocol error that still publishes the count" {
+    installTestHooks();
     var s = try bound(&full);
     accept_override = 2;
     var n: u32 = 0;
@@ -128,6 +134,7 @@ test "a short accept is a protocol error that still publishes the count" {
 }
 
 test "an over-accept is a protocol error and publishes nothing" {
+    installTestHooks();
     var s = try bound(&full);
     accept_override = 4;
     var n: u32 = 7;
@@ -136,6 +143,7 @@ test "an over-accept is a protocol error and publishes nothing" {
 }
 
 test "a sink error passes through with the accepted count" {
+    installTestHooks();
     var s = try bound(&full);
     sink_status = 0x10A;
     accept_override = 1;
@@ -145,6 +153,7 @@ test "a sink error passes through with the accepted count" {
 }
 
 test "flush calls the sink, or succeeds when it has none" {
+    installTestHooks();
     var s = try bound(&full);
     try std.testing.expectEqual(st.ok, ra8_io_stream_flush(&s));
     try std.testing.expectEqual(@as(u32, 1), flushes);
@@ -154,6 +163,7 @@ test "flush calls the sink, or succeeds when it has none" {
 }
 
 test "putc and puts write the bytes" {
+    installTestHooks();
     var s = try bound(&full);
     try std.testing.expectEqual(st.ok, ra8_io_stream_putc(&s, 'x'));
     try std.testing.expectEqual(st.ok, ra8_io_stream_puts(&s, "yz"));
@@ -162,6 +172,7 @@ test "putc and puts write the bytes" {
 }
 
 test "puts logs a null string and rejects an unterminated one" {
+    installTestHooks();
     var s = try bound(&full);
     try std.testing.expectEqual(st.err_null_ptr, ra8_io_stream_puts(&s, null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
@@ -173,6 +184,7 @@ test "puts logs a null string and rejects an unterminated one" {
 }
 
 test "put_u32 and put_u64 render decimal" {
+    installTestHooks();
     var s = try bound(&full);
     try std.testing.expectEqual(st.ok, ra8_io_stream_put_u32(&s, 0));
     try std.testing.expectEqual(st.ok, ra8_io_stream_putc(&s, ' '));
@@ -183,6 +195,7 @@ test "put_u32 and put_u64 render decimal" {
 }
 
 test "put_hex renders lowercase with zero padding" {
+    installTestHooks();
     var s = try bound(&full);
     try std.testing.expectEqual(st.ok, ra8_io_stream_put_hex(&s, 0xAB, 1));
     try std.testing.expectEqual(st.ok, ra8_io_stream_put_hex(&s, 0xAB, 4));
@@ -191,6 +204,7 @@ test "put_hex renders lowercase with zero padding" {
 }
 
 test "put_hex rejects zero and over-wide min_digits" {
+    installTestHooks();
     var s = try bound(&full);
     try std.testing.expectEqual(st.err_invalid_arg, ra8_io_stream_put_hex(&s, 1, 0));
     try std.testing.expectEqual(st.err_invalid_arg, ra8_io_stream_put_hex(&s, 1, 9));
@@ -198,8 +212,9 @@ test "put_hex rejects zero and over-wide min_digits" {
 }
 
 // The log unit in the same archive needs these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 test "stream exports refuse null/unbound handles and handle hex/u64 boundaries without trapping" {
+    installTestHooks();
     reset();
     var unbound: Stream = .{};
     var out_written: u32 = 99;
@@ -219,4 +234,9 @@ test "stream exports refuse null/unbound handles and handle hex/u64 boundaries w
     captured_len = 0;
     try std.testing.expectEqual(st.ok, ra8_io_stream_put_hex(&s, 0xA5, 8));
     try std.testing.expectEqualStrings("000000a5", captured[0..captured_len]);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

@@ -351,7 +351,7 @@ pub fn exfat_file_set_times(
 /// Install (or remove) the calendar source used to stamp files. The binding
 /// is copied; a null pointer goes back to the epoch default, and a non-null
 /// binding whose `now` is null is rejected without touching the installed one.
-pub export fn ra8_fs_set_clock(clock: ?*const c.FsClock) u16 {
+pub fn ra8_fs_set_clock(clock: ?*const c.FsClock) u16 {
     const clk = clock orelse {
         clock_bound = false;
         active_clock = .{};

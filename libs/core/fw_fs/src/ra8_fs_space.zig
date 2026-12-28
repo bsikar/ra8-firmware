@@ -115,7 +115,7 @@ fn spaceLocked(handle: ?*const Mount, dst: ?*Space) u16 {
     return ok;
 }
 
-pub export fn ra8_fs_free_space(handle: ?*const Mount, out: ?*Space) u16 {
+pub fn ra8_fs_free_space(handle: ?*const Mount, out: ?*Space) u16 {
     lock.lock_acquire();
     defer lock.lock_release();
     return spaceLocked(handle, out);

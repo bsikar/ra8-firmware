@@ -1,63 +1,51 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI exports for `ra8_decomp_limits`.
-//!
-//! The units behind this file deal in policies, budgets and Zig errors.
-//! This one maps them onto the `ra8_err_t` codes the header promises and
-//! emits the same null-pointer log lines `RA8_CHECK_NULL_PTR` emitted,
-//! through `ra8_log_emit_error` (Zig).
-//!
-//! Every entry point stays STRONG: unlike the log emitters and the
-//! timebase, nothing in the tree overrides a bound check, and a weak
-//! policy is a policy an image can silently lose.
+//! Pure-Zig decompression-bomb budget and preflight unit (zero `export fn`,
+//! zero `extern fn`).
 
-const policy = @import("decomp_policy");
-const budget = @import("decomp_budget");
-const zip = @import("decomp_zip_eocd");
+pub const policy = @import("decomp_policy");
+pub const budget = @import("decomp_budget");
+pub const zip = @import("decomp_zip_eocd");
 
-/// `ra8_err_t` values this module returns.
-const err = struct {
+pub const err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
     pub const null_ptr: u16 = 0x504;
-    pub const decomp_output_cap: u16 = 0x505;
-    pub const decomp_ratio: u16 = 0x506;
-    pub const decomp_entries: u16 = 0x507;
-    pub const decomp_depth: u16 = 0x508;
-    pub const decomp_iterations: u16 = 0x509;
+    pub const decomp_output: u16 = 0xD01;
+    pub const decomp_ratio: u16 = 0xD02;
+    pub const decomp_entries: u16 = 0xD03;
+    pub const decomp_depth: u16 = 0xD04;
+    pub const decomp_iters: u16 = 0xD05;
 };
 
-const tag: [*:0]const u8 = "ra8_decomp";
+pub const ErrLogFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8) void;
+pub var err_log_hook: ?ErrLogFn = null;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-
-fn errorFor(breach: budget.Breach) u16 {
-    return switch (breach) {
-        budget.Breach.OutputCap => err.decomp_output_cap,
-        budget.Breach.Ratio => err.decomp_ratio,
-        budget.Breach.Entries => err.decomp_entries,
-        budget.Breach.Iterations => err.decomp_iterations,
-        budget.Breach.Depth => err.decomp_depth,
-    };
-}
+const tag: [*:0]const u8 = "decomp";
 
 fn rejectNull(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+    if (err_log_hook) |cb| cb(tag, message);
     return err.null_ptr;
 }
 
-pub export fn ra8_decomp_limits_default() callconv(.c) policy.Limits {
+fn errorFor(breach: budget.Breach) u16 {
+    return switch (breach) {
+        error.OutputCap => err.decomp_output,
+        error.Ratio => err.decomp_ratio,
+        error.Entries => err.decomp_entries,
+        error.Depth => err.decomp_depth,
+        error.Iterations => err.decomp_iters,
+    };
+}
+
+pub fn limitsDefault() policy.Limits {
     return policy.default();
 }
 
-pub export fn ra8_decomp_budget_init(
-    b: ?*budget.Budget,
-    limits: ?*const policy.Limits,
-) callconv(.c) u16 {
+pub fn budgetInit(b: ?*budget.Budget, limits: ?*const policy.Limits) u16 {
     const tracker = b orelse return rejectNull("budget init: null budget");
     tracker.* = .{};
-
     const bound = limits orelse {
         tracker.limits = policy.default();
         return err.ok;
@@ -67,55 +55,43 @@ pub export fn ra8_decomp_budget_init(
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_charge_output(
-    b: ?*budget.Budget,
-    in_total: u64,
-    out_delta: u64,
-) callconv(.c) u16 {
+pub fn budgetChargeOutput(b: ?*budget.Budget, in_total: u64, out_delta: u64) u16 {
     const tracker = b orelse return rejectNull("charge output: null budget");
     tracker.chargeOutput(in_total, out_delta) catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_charge_entry(b: ?*budget.Budget) callconv(.c) u16 {
+pub fn budgetChargeEntry(b: ?*budget.Budget) u16 {
     const tracker = b orelse return rejectNull("charge entry: null budget");
     tracker.chargeEntry() catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_charge_iter(b: ?*budget.Budget) callconv(.c) u16 {
+pub fn budgetChargeIter(b: ?*budget.Budget) u16 {
     const tracker = b orelse return rejectNull("charge iter: null budget");
     tracker.chargeIter() catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_enter(b: ?*budget.Budget) callconv(.c) u16 {
+pub fn budgetEnter(b: ?*budget.Budget) u16 {
     const tracker = b orelse return rejectNull("enter: null budget");
     tracker.enter() catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_leave(b: ?*budget.Budget) callconv(.c) void {
+pub fn budgetLeave(b: ?*budget.Budget) void {
     const tracker = b orelse return;
     tracker.leave();
 }
 
-pub export fn ra8_decomp_check_declared(
-    limits: ?*const policy.Limits,
-    comp_size: u64,
-    out_size: u64,
-) callconv(.c) u16 {
+pub fn checkDeclared(limits: ?*const policy.Limits, comp_size: u64, out_size: u64) u16 {
     const bound = limits orelse return rejectNull("check declared: null limits");
     budget.checkDeclared(bound.*, comp_size, out_size) catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-/// `ra8_decomp_read_fn`: the positioned reader the preflight is handed.
-const ReadFn = *const fn (ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
+pub const ReadFn = *const fn (ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
 
-/// The C callback and its context, bridged to the slice-shaped reader the
-/// scan unit takes. A function pointer cannot close over the pair, so the
-/// pair travels as the scan's opaque context instead.
 const Bridge = struct {
     read: ReadFn,
     ctx: ?*anyopaque,
@@ -127,17 +103,11 @@ const Bridge = struct {
     }
 };
 
-pub export fn ra8_decomp_zip_entry_preflight(
-    read: ?ReadFn,
-    ctx: ?*anyopaque,
-    archive_size: u64,
-) callconv(.c) u16 {
+pub fn zipEntryPreflight(read: ?ReadFn, ctx: ?*anyopaque, archive_size: u64) u16 {
     const callback = read orelse return rejectNull("zip preflight: null reader");
-
     var bridge = Bridge{ .read = callback, .ctx = ctx };
     var scratch: [zip.scratch_bytes]u8 = undefined;
     const reader = zip.Reader{ .ctx = &bridge, .read = Bridge.call };
-
     return switch (zip.preflight(reader, archive_size, &scratch, policy.defaults.max_entries)) {
         .inconclusive => err.ok,
         .over_entry_cap => err.decomp_entries,

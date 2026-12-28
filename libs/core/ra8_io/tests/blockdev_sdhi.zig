@@ -21,7 +21,7 @@ var io_status: u16 = sdhi.ok;
 var capacity: u32 = 0;
 var errors_logged: u32 = 0;
 
-export fn ra8_sdcard_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
+fn ra8_sdcard_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
     read_calls += 1;
     last_lba = lba;
     last_count = count;
@@ -29,7 +29,7 @@ export fn ra8_sdcard_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
     return io_status;
 }
 
-export fn ra8_sdcard_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
+fn ra8_sdcard_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
     write_calls += 1;
     last_lba = lba;
     last_count = count;
@@ -37,18 +37,18 @@ export fn ra8_sdcard_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
     return io_status;
 }
 
-export fn ra8_sdcard_get_capacity(out_blocks: *u32) u16 {
+fn ra8_sdcard_get_capacity(out_blocks: *u32) u16 {
     cap_calls += 1;
     if (io_status == sdhi.ok) out_blocks.* = capacity;
     return io_status;
 }
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
 // The archive root also emits the log unit; satisfy its imports.
-export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
 
 const ra8_io_blockdev_sdhi_init = io.blockdev_sdhi.ra8_io_blockdev_sdhi_init;
 
@@ -74,12 +74,14 @@ fn bound() !*const sdhi.Iface {
 }
 
 test "null bd logs and returns null_ptr" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(sdhi.err_null_ptr, ra8_io_blockdev_sdhi_init(null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "init binds the vtable with no erase and no sync" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expect(vt.read != null and vt.write != null and vt.get_caps != null);
@@ -88,6 +90,7 @@ test "init binds the vtable with no erase and no sync" {
 }
 
 test "read forwards lba, buffer and count and passes the status through" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expectEqual(sdhi.ok, vt.read.?(null, 7, 3, &block));
@@ -99,6 +102,7 @@ test "read forwards lba, buffer and count and passes the status through" {
 }
 
 test "write forwards lba, buffer and count and passes the status through" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expectEqual(sdhi.ok, vt.write.?(null, 9, 2, &block));
@@ -110,6 +114,7 @@ test "write forwards lba, buffer and count and passes the status through" {
 }
 
 test "null buffers log and never reach the card" {
+    installTestHooks();
     reset();
     const vt = try bound();
     try std.testing.expectEqual(sdhi.err_null_ptr, vt.read.?(null, 0, 1, null));
@@ -119,6 +124,7 @@ test "null buffers log and never reach the card" {
 }
 
 test "caps report the card capacity as 512-byte, zero-erase, writable media" {
+    installTestHooks();
     reset();
     const vt = try bound();
     capacity = 0x00EE_0000;
@@ -133,6 +139,7 @@ test "caps report the card capacity as 512-byte, zero-erase, writable media" {
 }
 
 test "caps pass a capacity failure through and reject a null out" {
+    installTestHooks();
     reset();
     const vt = try bound();
     var caps: sdhi.Caps = sdhi.Caps{};
@@ -141,4 +148,12 @@ test "caps pass a capacity failure through and reject a null out" {
     try std.testing.expectEqual(@as(u32, 0), caps.block_count);
     try std.testing.expectEqual(sdhi.err_null_ptr, vt.get_caps.?(null, null));
     try std.testing.expectEqual(@as(u32, 1), cap_calls);
+}
+
+fn installTestHooks() void {
+    io.hooks.sdhi.read_blocks = ra8_sdcard_read_blocks;
+    io.hooks.sdhi.write_blocks = ra8_sdcard_write_blocks;
+    io.hooks.sdhi.get_capacity = ra8_sdcard_get_capacity;
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

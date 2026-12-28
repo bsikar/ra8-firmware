@@ -288,14 +288,14 @@ fn rmdir_locked(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
     return fat_rmdir(m, p);
 }
 
-pub export fn ra8_fs_mkdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_mkdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
     fs_lock.lock_acquire();
     const err: u16 = mkdir_locked(handle, path);
     fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_rmdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_rmdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
     fs_lock.lock_acquire();
     const err: u16 = rmdir_locked(handle, path);
     fs_lock.lock_release();

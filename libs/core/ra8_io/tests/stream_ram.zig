@@ -13,12 +13,12 @@ var errors_logged: u32 = 0;
 var bound_iface: ?*const ram.Iface = null;
 var bound_ctx: ?*anyopaque = null;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
 // The log unit in the same archive needs these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 
 const ra8_io_stream_ram_init = io.stream_ram.ra8_io_stream_ram_init;
 const ra8_io_stream_ram_used = io.stream_ram.ra8_io_stream_ram_used;
@@ -40,6 +40,7 @@ fn write(bytes: []const u8, out: ?*u32) u16 {
 }
 
 test "init rejects each null argument and logs once per call" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: ram.State = undefined;
@@ -54,6 +55,7 @@ test "init rejects each null argument and logs once per call" {
 }
 
 test "init rejects a zero capacity without logging" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: ram.State = undefined;
@@ -64,6 +66,7 @@ test "init rejects a zero capacity without logging" {
 }
 
 test "init binds the ram vtable with the state as context" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: ram.State = undefined;
@@ -77,6 +80,7 @@ test "init binds the ram vtable with the state as context" {
 }
 
 test "writes append and used reports the count" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: ram.State = undefined;
@@ -94,6 +98,7 @@ test "writes append and used reports the count" {
 }
 
 test "a write past capacity keeps what fits and returns no_mem" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: ram.State = undefined;
@@ -109,6 +114,7 @@ test "a write past capacity keeps what fits and returns no_mem" {
 }
 
 test "write rejects a null context or buffer" {
+    installTestHooks();
     reset();
     var st = ram.State{ .buf = null, .cap = 0, .len = 0 };
     try std.testing.expectEqual(ram.err_null_ptr, ram.iface.write.?(null, "a", 1, null));
@@ -117,10 +123,16 @@ test "write rejects a null context or buffer" {
 }
 
 test "used rejects null arguments" {
+    installTestHooks();
     reset();
     const st = ram.State{ .buf = null, .cap = 0, .len = 0 };
     var used: u32 = 0;
     try std.testing.expectEqual(ram.err_null_ptr, ra8_io_stream_ram_used(null, &used));
     try std.testing.expectEqual(ram.err_null_ptr, ra8_io_stream_ram_used(&st, null));
     try std.testing.expectEqual(@as(u32, 2), errors_logged);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

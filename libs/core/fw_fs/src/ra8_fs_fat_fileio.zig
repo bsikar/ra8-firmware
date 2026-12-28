@@ -448,42 +448,42 @@ pub fn size_locked(file_opt: ?*const File, out_bytes_opt: ?*u64) u16 {
 
 // Public entry points -- the lock brackets
 
-pub export fn ra8_fs_read(file: ?*File, buf: ?[*]u8, max_len: u32, got_len: ?*u32) u16 {
+pub fn ra8_fs_read(file: ?*File, buf: ?[*]u8, max_len: u32, got_len: ?*u32) u16 {
     fs_lock.lock_acquire();
     const err = read_locked(file, buf, max_len, got_len);
     fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) u16 {
+pub fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) u16 {
     fs_lock.lock_acquire();
     const err = write_locked(file, buf, len);
     fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_write_file(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) u16 {
+pub fn ra8_fs_write_file(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) u16 {
     fs_lock.lock_acquire();
     const err = write_file_locked(handle, path, data, len);
     fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_seek(file: ?*File, offset_bytes: u64) u16 {
+pub fn ra8_fs_seek(file: ?*File, offset_bytes: u64) u16 {
     fs_lock.lock_acquire();
     const err = seek_locked(file, offset_bytes);
     fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_tell(file: ?*const File, out_offset: ?*u64) u16 {
+pub fn ra8_fs_tell(file: ?*const File, out_offset: ?*u64) u16 {
     fs_lock.lock_acquire();
     const err = tell_locked(file, out_offset);
     fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) u16 {
+pub fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) u16 {
     fs_lock.lock_acquire();
     const err = size_locked(file, out_bytes);
     fs_lock.lock_release();

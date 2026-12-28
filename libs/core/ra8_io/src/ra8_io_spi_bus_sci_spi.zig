@@ -8,6 +8,7 @@
 //! ra8_io_spi_bus_sci_spi, which is deleted. Iface and Bus come from the
 //! SPI_B unit so there is one Zig mirror of the C vtable.
 
+const io_hooks = @import("io_hooks.zig");
 const spib = @import("ra8_io_types.zig").spi;
 pub const Iface = spib.Iface;
 pub const Bus = spib.Bus;
@@ -26,10 +27,18 @@ pub const channel_count: u8 = 10;
 /// ra8_spi: ra8_spi_width_8, the only frame width SCI SPI carries.
 pub const width_8: u8 = 7;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_sci_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16;
-extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16;
-extern fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_sci_spi_xfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
+    return io_hooks.sci_spi.xfer8(ch, tx, rx);
+}
+fn ra8_sci_spi_xfer(ch: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
+    return io_hooks.sci_spi.xfer(ch, tx, rx, len);
+}
+fn ra8_sci_spi_set_clock(ch: u8, baud_hz: u32, pclk_hz: u32) u16 {
+    return io_hooks.sci_spi.set_clock(ch, baud_hz, pclk_hz);
+}
 
 fn xfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
     return ra8_sci_spi_xfer8(channelOf(ctx), tx, rx);
@@ -46,7 +55,7 @@ fn setClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16 {
 
 pub const iface = Iface{ .xfer8 = &xfer8, .write_read = &writeRead, .set_clock = &setClock };
 
-pub export fn ra8_io_spi_bus_bind_sci_spi(bus: ?*Bus, channel: u8) u16 {
+pub fn ra8_io_spi_bus_bind_sci_spi(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

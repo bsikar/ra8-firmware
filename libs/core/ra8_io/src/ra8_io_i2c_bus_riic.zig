@@ -9,6 +9,7 @@
 //! (src/ra8_io_i2c_bus_internal), which the Zig front end
 //! (ra8_io_i2c_bus.zig) dispatches through.
 
+const io_hooks = @import("io_hooks.zig");
 const tag = "ra8_io_i2c_bus_riic";
 
 /// ra8_err_t values this unit returns (ra8_err).
@@ -23,10 +24,18 @@ const types = @import("ra8_io_types.zig").i2c;
 pub const Iface = types.Iface;
 pub const Bus = types.Bus;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_i2c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16;
-extern fn ra8_i2c_read(channel: u8, addr: u8, data: ?[*]u8, len: u32) u16;
-extern fn ra8_i2c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_i2c_write(ch: u8, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
+    return io_hooks.i2c.write(ch, addr, data, len, send_stop);
+}
+fn ra8_i2c_read(ch: u8, addr: u8, data: ?[*]u8, len: u32) u16 {
+    return io_hooks.i2c.read(ch, addr, data, len);
+}
+fn ra8_i2c_transfer(ch: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
+    return io_hooks.i2c.transfer(ch, addr, wr, wr_len, rd, rd_len);
+}
 
 /// The channel rides in ctx as an integer, as the C backend did.
 pub fn channelOf(ctx: ?*anyopaque) u8 {
@@ -47,7 +56,7 @@ fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u
 
 pub const iface = Iface{ .write = &write, .read = &read, .transfer = &transfer };
 
-pub export fn ra8_io_i2c_bus_bind_riic(bus: ?*Bus, channel: u8) u16 {
+pub fn ra8_io_i2c_bus_bind_riic(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

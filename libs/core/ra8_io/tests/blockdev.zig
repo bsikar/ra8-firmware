@@ -19,7 +19,7 @@ var last_count: u32 = 0;
 var op_status: u16 = bd.ok;
 var caps_erase_value: u8 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 fn record(lba: u32, count: u32) u16 {
@@ -80,6 +80,7 @@ var unbound: bd.Device = .{ .iface = null, .ctx = null };
 var sector: [512]u8 = undefined;
 
 test "null and unbound devices are rejected without logging" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(bd.err_null_ptr, ra8_io_blockdev_read(null, 0, 1, &sector));
     try std.testing.expectEqual(bd.err_not_initialized, ra8_io_blockdev_write(&unbound, 0, 1, &sector));
@@ -90,6 +91,7 @@ test "null and unbound devices are rejected without logging" {
 }
 
 test "read, write and erase dispatch with lba, count and status" {
+    installTestHooks();
     reset();
     op_status = err_io;
     try std.testing.expectEqual(err_io, ra8_io_blockdev_read(&full_dev, 7, 2, &sector));
@@ -102,6 +104,7 @@ test "read, write and erase dispatch with lba, count and status" {
 }
 
 test "null buffers, caps out and missing ops log and return null_ptr" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(bd.err_null_ptr, ra8_io_blockdev_read(&full_dev, 0, 1, null));
     try std.testing.expectEqual(bd.err_null_ptr, ra8_io_blockdev_write(&full_dev, 0, 1, null));
@@ -115,6 +118,7 @@ test "null buffers, caps out and missing ops log and return null_ptr" {
 }
 
 test "missing erase is not_supported and missing sync is ok" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(bd.err_not_supported, ra8_io_blockdev_erase(&bare_dev, 0, 1));
     try std.testing.expectEqual(bd.ok, ra8_io_blockdev_sync(&bare_dev));
@@ -132,12 +136,14 @@ fn adapter() !bd.FsBackend {
 }
 
 test "as_fs_backend logs a null out" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(bd.err_null_ptr, ra8_io_blockdev_as_fs_backend(&full_dev, null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "fs read and write forward 32-bit lbas and reject larger ones" {
+    installTestHooks();
     reset();
     const fs = try adapter();
     try std.testing.expectEqual(bd.ok, fs.read_block.?(fs.ctx, 5, 1, &sector));
@@ -152,6 +158,7 @@ test "fs read and write forward 32-bit lbas and reject larger ones" {
 }
 
 test "fs capacity reports block count and size or the caps error" {
+    installTestHooks();
     reset();
     const fs = try adapter();
     var n: u64 = 0;
@@ -167,6 +174,7 @@ test "fs capacity reports block count and size or the caps error" {
 }
 
 test "fs erase needs a zero-erase device and 32-bit ranges" {
+    installTestHooks();
     reset();
     const fs = try adapter();
     try std.testing.expectEqual(bd.ok, fs.erase_blocks.?(fs.ctx, 3, 2));
@@ -180,6 +188,7 @@ test "fs erase needs a zero-erase device and 32-bit ranges" {
 }
 
 test "fs adapters reject 32-bit LBA + count wraparound" {
+    installTestHooks();
     reset();
     const fs = try adapter();
     try std.testing.expectEqual(bd.err_out_of_range, fs.read_block.?(fs.ctx, 0xFFFF_FFFF, 2, &sector));
@@ -189,4 +198,9 @@ test "fs adapters reject 32-bit LBA + count wraparound" {
 }
 
 // The archive root also emits the log unit; satisfy its imports.
-export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+}

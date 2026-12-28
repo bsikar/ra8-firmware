@@ -251,14 +251,14 @@ fn setLabelLocked(handle: *const Mount, label: ?[*:0]const u8) u16 {
     return setLabelFat(handle, label);
 }
 
-pub export fn ra8_fs_get_label(handle: ?*const Mount, out: ?[*]u8, out_len: u32) u16 {
+pub fn ra8_fs_get_label(handle: ?*const Mount, out: ?[*]u8, out_len: u32) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     if (handle == null or out == null) return err_null_ptr;
     return getLabelLocked(handle.?, out.?, out_len);
 }
 
-pub export fn ra8_fs_set_label(handle: ?*const Mount, label: ?[*:0]const u8) u16 {
+pub fn ra8_fs_set_label(handle: ?*const Mount, label: ?[*:0]const u8) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     if (handle == null) return err_null_ptr;

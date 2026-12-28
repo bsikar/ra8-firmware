@@ -7,6 +7,7 @@
 //! read-modify-write through a module-static 4 KiB scratch buffer (read the
 //! sector, overlay the touched blocks, erase, program back). Replaces
 //! ra8_io_blockdev_xspi, which is deleted.
+const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
 
 const blockdev = @import("ra8_io_blockdev.zig");
@@ -54,10 +55,18 @@ comptime {
     if (sector_bytes != blocks_per_sector * block_bytes) @compileError("xspi sector geometry drifted");
 }
 
-extern fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) u16;
-extern fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) u16;
-extern fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) u16;
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_xspi_flash_read(inst: u8, addr: u32, buf: ?[*]u8, len: u32) u16 {
+    return io_hooks.xspi.read(inst, addr, buf, len);
+}
+fn ra8_xspi_flash_program(inst: u8, addr: u32, data: ?[*]const u8, len: u32) u16 {
+    return io_hooks.xspi.program(inst, addr, data, len);
+}
+fn ra8_xspi_flash_erase_sector(inst: u8, addr: u32) u16 {
+    return io_hooks.xspi.erase_sector(inst, addr);
+}
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -218,7 +227,7 @@ fn checkGeom(instance: u8, base_off: u32, block_count: u32) u16 {
     return ok;
 }
 
-pub export fn ra8_io_blockdev_xspi_init(
+pub fn ra8_io_blockdev_xspi_init(
     bd: ?*Device,
     state: ?*State,
     instance: u8,

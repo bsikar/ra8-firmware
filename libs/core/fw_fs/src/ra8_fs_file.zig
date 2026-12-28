@@ -300,7 +300,7 @@ pub fn close_locked(file: ?*File) u16 {
 }
 
 /// Public entry point: open with the lock brackets.
-pub export fn ra8_fs_open(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) u16 {
+pub fn ra8_fs_open(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) u16 {
     fs_lock.lock_acquire();
     const err = open_locked(handle, path, mode, out_file);
     fs_lock.lock_release();
@@ -308,7 +308,7 @@ pub export fn ra8_fs_open(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out
 }
 
 /// Public entry point: close with the lock brackets.
-pub export fn ra8_fs_close(file: ?*File) u16 {
+pub fn ra8_fs_close(file: ?*File) u16 {
     fs_lock.lock_acquire();
     const err = close_locked(file);
     fs_lock.lock_release();

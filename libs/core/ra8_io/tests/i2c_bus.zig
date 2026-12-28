@@ -24,7 +24,7 @@ var last_rd_len: u32 = 0;
 var last_stop: bool = false;
 var result: u16 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
@@ -63,7 +63,7 @@ const no_ops = Iface{ .write = null, .read = null, .transfer = null };
 var cookie: u32 = 0xC0FFEE;
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 const ra8_io_i2c_bus_write = io.i2c_bus.ra8_io_i2c_bus_write;
 const ra8_io_i2c_bus_read = io.i2c_bus.ra8_io_i2c_bus_read;
 const ra8_io_i2c_bus_transfer = io.i2c_bus.ra8_io_i2c_bus_transfer;
@@ -81,6 +81,7 @@ fn boundBus() Bus {
 }
 
 test "a null bus is a null pointer and an unbound bus is not initialized" {
+    installTestHooks();
     reset();
     const unbound = Bus{ .iface = null, .ctx = null };
     var rx = [_]u8{0};
@@ -95,6 +96,7 @@ test "a null bus is a null pointer and an unbound bus is not initialized" {
 }
 
 test "a missing backend op is logged and reported as a null pointer" {
+    installTestHooks();
     reset();
     const b = Bus{ .iface = &no_ops, .ctx = &cookie };
     var rx = [_]u8{0};
@@ -105,6 +107,7 @@ test "a missing backend op is logged and reported as a null pointer" {
 }
 
 test "write, read and transfer dispatch to the backend with its ctx" {
+    installTestHooks();
     reset();
     const b = boundBus();
     const tx = [_]u8{ 0x0F, 0x01 };
@@ -126,6 +129,7 @@ test "write, read and transfer dispatch to the backend with its ctx" {
 }
 
 test "a backend error passes straight back" {
+    installTestHooks();
     reset();
     const b = boundBus();
     result = err_nack;
@@ -135,6 +139,7 @@ test "a backend error passes straight back" {
 }
 
 test "as_ops validates the bus first, then the out pointer" {
+    installTestHooks();
     reset();
     var ops: Ops = undefined;
     const unbound = Bus{ .iface = null, .ctx = null };
@@ -147,6 +152,7 @@ test "as_ops validates the bus first, then the out pointer" {
 }
 
 test "as_ops trampolines forward through the bus to the backend" {
+    installTestHooks();
     reset();
     const b = boundBus();
     var ops: Ops = undefined;
@@ -164,6 +170,7 @@ test "as_ops trampolines forward through the bus to the backend" {
 }
 
 test "as_ops trampolines reject a null ctx and log it" {
+    installTestHooks();
     reset();
     const b = boundBus();
     var ops: Ops = undefined;
@@ -173,4 +180,9 @@ test "as_ops trampolines reject a null ctx and log it" {
     try std.testing.expectEqual(front.err_null_ptr, ops.transfer.?(null, 0x48, null, 0, null, 0));
     try std.testing.expectEqual(@as(u32, 3), errors_logged);
     try std.testing.expectEqual(@as(u32, 0), calls);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

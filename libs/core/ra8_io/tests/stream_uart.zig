@@ -20,23 +20,23 @@ var sci_channel: u8 = 0xFF;
 var sci_len: u32 = 0;
 var flushed_channel: u8 = 0xFF;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-export fn ra8_sci_write_polling(channel: u8, _: [*]const u8, len: u32) u16 {
+fn ra8_sci_write_polling(channel: u8, _: [*]const u8, len: u32) u16 {
     sci_channel = channel;
     sci_len = len;
     return sci_status;
 }
 
-export fn ra8_sci_flush(channel: u8) u16 {
+fn ra8_sci_flush(channel: u8) u16 {
     flushed_channel = channel;
     return sci_status;
 }
 
 // The log unit in the same archive needs these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 
 const ra8_io_stream_uart_init = io.stream_uart.ra8_io_stream_uart_init;
 
@@ -57,6 +57,7 @@ fn capture(s: *const Stream) void {
 }
 
 test "init rejects each null argument and logs once per call" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: uart.State = undefined;
@@ -68,6 +69,7 @@ test "init rejects each null argument and logs once per call" {
 }
 
 test "init records the channel and binds the uart vtable" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: uart.State = undefined;
@@ -79,6 +81,7 @@ test "init records the channel and binds the uart vtable" {
 }
 
 test "write forwards to the SCI channel and publishes len" {
+    installTestHooks();
     reset();
     var st = uart.State{ .channel = 4 };
     var n: u32 = 0;
@@ -90,6 +93,7 @@ test "write forwards to the SCI channel and publishes len" {
 }
 
 test "a failed SCI write passes its error through and publishes nothing" {
+    installTestHooks();
     reset();
     var st = uart.State{ .channel = 1 };
     sci_status = err_busy;
@@ -99,6 +103,7 @@ test "a failed SCI write passes its error through and publishes nothing" {
 }
 
 test "write rejects a null context or buffer" {
+    installTestHooks();
     reset();
     var st = uart.State{ .channel = 0 };
     try std.testing.expectEqual(uart.err_null_ptr, uart.iface.write.?(null, "a", 1, null));
@@ -108,6 +113,7 @@ test "write rejects a null context or buffer" {
 }
 
 test "flush forwards to the SCI channel and returns its status" {
+    installTestHooks();
     reset();
     var st = uart.State{ .channel = 5 };
     try std.testing.expectEqual(uart.ok, uart.iface.flush.?(&st));
@@ -117,8 +123,16 @@ test "flush forwards to the SCI channel and returns its status" {
 }
 
 test "flush rejects a null context" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(uart.err_null_ptr, uart.iface.flush.?(null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
     try std.testing.expectEqual(@as(u8, 0xFF), flushed_channel);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.uart.write_polling = ra8_sci_write_polling;
+    io.hooks.uart.flush = ra8_sci_flush;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

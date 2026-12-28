@@ -8,6 +8,7 @@
 //! struct ra8_io_spi_bus_iface (src/ra8_io_spi_bus_internal); the Zig front
 //! end (ra8_io_spi_bus.zig, RA8FW-707) dispatches through it.
 
+const io_hooks = @import("io_hooks.zig");
 const tag = "ra8_io_spi_bus_spi_b";
 
 /// ra8_err_t values this unit returns (ra8_err).
@@ -22,10 +23,18 @@ const types = @import("ra8_io_types.zig").spi;
 pub const Iface = types.Iface;
 pub const Bus = types.Bus;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16;
-extern fn ra8_spi_write_read(channel: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16;
-extern fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) u16;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_spi_xfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
+    return io_hooks.spi_b.xfer8(ch, tx, rx);
+}
+fn ra8_spi_write_read(ch: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
+    return io_hooks.spi_b.write_read(ch, tx, rx, len, width);
+}
+fn ra8_spi_set_clock(ch: u8, baud_hz: u32, pclka_hz: u32) u16 {
+    return io_hooks.spi_b.set_clock(ch, baud_hz, pclka_hz);
+}
 
 /// The channel rides in ctx as an integer, as the C backend did.
 pub fn channelOf(ctx: ?*anyopaque) u8 {
@@ -46,7 +55,7 @@ fn setClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16 {
 
 pub const iface = Iface{ .xfer8 = &xfer8, .write_read = &writeRead, .set_clock = &setClock };
 
-pub export fn ra8_io_spi_bus_bind_spi_b(bus: ?*Bus, channel: u8) u16 {
+pub fn ra8_io_spi_bus_bind_spi_b(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

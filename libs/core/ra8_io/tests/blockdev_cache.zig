@@ -21,10 +21,10 @@ var fail: bool = false;
 var disk: [blocks * 512]u8 = undefined;
 var scribble_on_fail: bool = false;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
 
 fn ramRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     backend_reads += 1;
@@ -84,6 +84,7 @@ fn read(lba: u32, count: u32) u16 {
 }
 
 test "slot and state match the C layout" {
+    installTestHooks();
     try std.testing.expectEqual(@as(usize, 12), @sizeOf(cache.Slot));
     try std.testing.expectEqual(@as(usize, 4), @offsetOf(cache.Slot, "last_use"));
     try std.testing.expectEqual(@as(usize, 8), @offsetOf(cache.Slot, "valid"));
@@ -92,6 +93,7 @@ test "slot and state match the C layout" {
 }
 
 test "init rejects null arguments and zero slots" {
+    installTestHooks();
     errors_logged = 0;
     try std.testing.expectEqual(cache.err_null_ptr, cache.ra8_io_blockdev_cache_init(null, &state, &under, &data, &slots, 3));
     try std.testing.expectEqual(cache.err_null_ptr, cache.ra8_io_blockdev_cache_init(&dev, null, &under, &data, &slots, 3));
@@ -104,6 +106,7 @@ test "init rejects null arguments and zero slots" {
 }
 
 test "init clears every slot and binds the vtable" {
+    installTestHooks();
     for (&slots) |*s| s.* = .{ .lba = 9, .last_use = 9, .valid = true };
     try setup();
     for (slots) |s| try std.testing.expect(!s.valid and s.lba == 0 and s.last_use == 0);
@@ -112,6 +115,7 @@ test "init clears every slot and binds the vtable" {
 }
 
 test "a repeated read hits the cache" {
+    installTestHooks();
     try setup();
     try std.testing.expectEqual(cache.ok, read(2, 1));
     try std.testing.expectEqual(cache.ok, read(2, 1));
@@ -126,6 +130,7 @@ test "a repeated read hits the cache" {
 }
 
 test "a miss evicts the least recently used slot" {
+    installTestHooks();
     try setup();
     for ([_]u32{ 0, 1, 2 }) |lba| try std.testing.expectEqual(cache.ok, read(lba, 1));
     try std.testing.expectEqual(cache.ok, read(0, 1));
@@ -137,6 +142,7 @@ test "a miss evicts the least recently used slot" {
 }
 
 test "multi-block reads fill each block" {
+    installTestHooks();
     try setup();
     try std.testing.expectEqual(cache.ok, read(4, 2));
     try std.testing.expectEqual(@as(u8, 5), io_buf[0]);
@@ -144,6 +150,7 @@ test "multi-block reads fill each block" {
 }
 
 test "writes go through and refresh the cached copy" {
+    installTestHooks();
     try setup();
     try std.testing.expectEqual(cache.ok, read(1, 1));
     @memset(io_buf[0..512], 0xAB);
@@ -157,6 +164,7 @@ test "writes go through and refresh the cached copy" {
 }
 
 test "erase invalidates only the erased range" {
+    installTestHooks();
     try setup();
     for ([_]u32{ 1, 2, 5 }) |lba| try std.testing.expectEqual(cache.ok, read(lba, 1));
     try std.testing.expectEqual(cache.ok, dev.iface.?.erase.?(dev.ctx, 2, 3));
@@ -167,6 +175,7 @@ test "erase invalidates only the erased range" {
 }
 
 test "backend failures pass through and leave the cache alone" {
+    installTestHooks();
     try setup();
     fail = true;
     try std.testing.expectEqual(err_io, read(0, 1));
@@ -178,6 +187,7 @@ test "backend failures pass through and leave the cache alone" {
 }
 
 test "caps and sync forward, null arguments are rejected" {
+    installTestHooks();
     try setup();
     var caps: cache.Caps = undefined;
     try std.testing.expectEqual(cache.ok, dev.iface.?.get_caps.?(dev.ctx, &caps));
@@ -194,6 +204,7 @@ test "caps and sync forward, null arguments are rejected" {
 }
 
 test "LBA wraparound ranges are rejected before touching backend or LBA 0" {
+    installTestHooks();
     try setup();
     try std.testing.expectEqual(cache.ok, read(0, 1));
     backend_reads = 0;
@@ -210,6 +221,7 @@ test "LBA wraparound ranges are rejected before touching backend or LBA 0" {
 }
 
 test "a failed read that scribbles its victim buffer invalidates the victim instead of serving corrupt data" {
+    installTestHooks();
     try setup();
     // Fill all 3 cache slots with LBAs 0, 1, 2 (LBA 0 is oldest / LRU victim).
     for ([_]u32{ 0, 1, 2 }) |lba| try std.testing.expectEqual(cache.ok, read(lba, 1));
@@ -230,6 +242,7 @@ test "a failed read that scribbles its victim buffer invalidates the victim inst
 }
 
 test "LRU eviction remains accurate across u32 clock wraparound" {
+    installTestHooks();
     try setup();
     state.clock = 0xFFFF_FFFD;
     // LBA 0 -> last_use 0xFFFF_FFFE, LBA 1 -> 0xFFFF_FFFF, LBA 2 -> 0 (wrapped).
@@ -244,4 +257,10 @@ test "LRU eviction remains accurate across u32 clock wraparound" {
 }
 
 // The archive root also emits the log unit; satisfy its imports.
-export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.emit_error_val = ra8_log_emit_error_val;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+}

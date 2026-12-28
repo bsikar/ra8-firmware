@@ -35,7 +35,7 @@ pub fn lock_release() void {
     if (installed) |lock| lock.release(lock.ctx);
 }
 
-pub export fn ra8_fs_set_lock(lock: ?*const Lock) u16 {
+pub fn ra8_fs_set_lock(lock: ?*const Lock) u16 {
     const binding = lock orelse {
         installed = null;
         return ok;
