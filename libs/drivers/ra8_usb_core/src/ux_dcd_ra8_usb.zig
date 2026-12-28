@@ -120,7 +120,7 @@ pub fn ux_dcd_ra8_usb_auto_echo_enable(out_pipe: u8, in_pipe: u8) void {
 }
 
 /// Storm-guard recovery + stalled transfer watchdog kick (1 ms SysTick hook).
-pub export fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void {
+pub fn ux_dcd_ra8_usb_irq_reenable() void {
     state.volWrite(u32, &state.isr_spurious_run, 0);
     state.nvicSetEnabled(state.usb_irq_slot, true);
 
@@ -137,7 +137,7 @@ pub export fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void {
 }
 
 /// Bring up the USBX DCD bridge for the selected RA8 USB controller.
-pub export fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16 {
+pub fn ux_dcd_ra8_usb_initialize(speed: u8) u16 {
     if (speed > ra8_hal.usb.speed_hs) {
         return fw_core.err.invalid_arg;
     }
@@ -311,4 +311,10 @@ pub fn ux_device_port_stack_ops() *const usb_pal.StackOps {
 /// Return the USBX stack ops table including `ux_dcd_ra8_usb_initialize`.
 pub fn ux_device_port_stack_ops_with_dcd() *const usb_pal.StackOps {
     return &stack_ops_with_dcd;
+}
+
+comptime {
+    if (!@import("builtin").is_test) {
+        _ = @import("compat_exports.zig");
+    }
 }

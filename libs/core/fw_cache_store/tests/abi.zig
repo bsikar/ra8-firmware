@@ -5,7 +5,7 @@
 //! sync / close over a RAM medium, plus the argument-guard order the C host
 //! suite depends on to tell one error code from another.
 //!
-//! The seven `priv_cache_store_*` helpers still live in the C mount TU, so this
+//! The cache-store mount helpers live in `mount.zig`, so this
 //! file exports its own implementations of them over a fake sector array. That
 //! is the same substitution the linker performs in the real build, which means
 //! the membrane under test is byte-identical to the shipped one.

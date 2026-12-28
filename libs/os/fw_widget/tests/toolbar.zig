@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
 
 comptime {
     _ = @import("host_box_shims.zig");
@@ -21,7 +22,7 @@ var invalidations: u32 = 0;
 var last_refresh: u8 = 0xFF;
 var contains_calls: u32 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
+fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
@@ -64,6 +65,7 @@ const Recorder = struct {
     fn reset() void {
         fills.clearRetainingCapacity();
         draws.clearRetainingCapacity();
+        test_fw_core.log.on_error = observeLogError;
         last_message = null;
         abi.types.test_invalidate_observer = observeInvalidate;
         invalidations = 0;

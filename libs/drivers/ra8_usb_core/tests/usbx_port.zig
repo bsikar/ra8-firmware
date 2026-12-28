@@ -74,12 +74,12 @@ fn mockChangeFn(new_state: usize) callconv(.c) u32 {
     return ux.UX_SUCCESS;
 }
 
-pub export fn _tx_semaphore_get(_: ?*ux.TxSemaphore, _: usize) callconv(.c) u32 {
+fn mockSemGet(_: *ux.TxSemaphore, _: usize) u32 {
     mock_sem_gets += 1;
     return mock_sem_status;
 }
 
-pub export fn _tx_semaphore_put(_: ?*ux.TxSemaphore) callconv(.c) u32 {
+fn mockSemPut(_: *ux.TxSemaphore) u32 {
     mock_sem_puts += 1;
     return ux.TX_SUCCESS;
 }
@@ -128,66 +128,65 @@ const mock_inq_ops: inq.InquiryOps = .{
     .transfer = mockTransferRequest,
 };
 
-pub export fn ra8_log_emit_info(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-
-pub export fn ra8_isr_init() callconv(.c) u16 {
+fn mockIsrInit() u16 {
     return fw_core.err.ok;
 }
 
-pub export fn ra8_isr_register(_: u16, handler: ?dcd.isr.IsrHandler, _: ?*anyopaque, _: u8, _: ?*u16) callconv(.c) u16 {
+fn mockIsrRegister(_: u16, handler_raw: ?*const anyopaque, _: ?*anyopaque, _: u8, _: ?*u16) u16 {
+    const handler: ?dcd.isr.IsrHandler = if (handler_raw) |h| @ptrCast(@alignCast(h)) else null;
     mock_registered_isr = handler;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_isr_lookup_slot(_: u16, out_slot: *u16) callconv(.c) u16 {
+fn mockIsrLookupSlot(_: u16, out_slot: *u16) u16 {
     out_slot.* = mock_isr_slot;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_device_init(_: u8) callconv(.c) u16 {
+fn mockUsbDeviceInit(_: u8) u16 {
     return mock_hal_init_rc;
 }
 
-pub export fn ra8_usb_device_deinit(_: u8) callconv(.c) u16 {
+fn mockUsbDeviceDeinit(_: u8) u16 {
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_attach_handler(_: u8, fn_ptr: ?ra8_hal.usb.EventFn, ctx: ?*anyopaque) callconv(.c) void {
+fn mockUsbAttachHandler(_: u8, fn_ptr: ?ra8_hal.usb.EventFn, ctx: ?*anyopaque) void {
     mock_attached_fn = fn_ptr;
     mock_attached_ctx = ctx;
 }
 
-pub export fn ra8_usb_intsts0_snapshot(_: u8) callconv(.c) u16 {
+fn mockUsbIntsts0Snapshot(_: u8) u16 {
     return mock_intsts0_snap;
 }
 
-pub export fn ra8_usb_dispatch(_: u8) callconv(.c) void {
+fn mockUsbDispatch(_: u8) void {
     mock_dispatch_calls += 1;
 }
 
-pub export fn ra8_usb_clear_status(_: u8, _: u16) callconv(.c) u16 {
+fn mockUsbClearStatus(_: u8, _: u16) u16 {
     mock_clear_status_calls += 1;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_device_busreset_rearm(_: u8) callconv(.c) u16 {
+fn mockUsbBusresetRearm(_: u8) u16 {
     mock_busreset_rearm_calls += 1;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_configure_endpoint(_: u8, _: u8, _: u8, dir: u8, ep_type: u8, _: u16) callconv(.c) u16 {
+fn mockUsbConfigureEndpoint(_: u8, _: u8, _: u8, dir: u8, ep_type: u8, _: u16) u16 {
     mock_cfg_ep_calls += 1;
     mock_last_cfg_dir = dir;
     mock_last_cfg_type = ep_type;
     return mock_cfg_ep_rc;
 }
 
-pub export fn ra8_usb_stall_endpoint(_: u8, _: u8) callconv(.c) u16 {
+fn mockUsbStallEndpoint(_: u8, _: u8) u16 {
     mock_stall_ep_calls += 1;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_queue_in(_: u8, _: u8, data: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn mockUsbQueueIn(_: u8, _: u8, data: ?[*]const u8, len: u16) u16 {
     mock_queue_in_calls += 1;
     mock_queue_in_last_len = len;
     if (len > 0 and data != null) {
@@ -197,7 +196,7 @@ pub export fn ra8_usb_queue_in(_: u8, _: u8, data: ?[*]const u8, len: u16) callc
     return mock_queue_in_rc;
 }
 
-pub export fn ra8_usb_queue_out(_: u8, _: u8, data: [*]u8, in_out_len: *u16, _: bool) callconv(.c) u16 {
+fn mockUsbQueueOut(_: u8, _: u8, data: [*]u8, in_out_len: *u16, _: bool) u16 {
     if (mock_queue_out_rc != fw_core.err.ok) return mock_queue_out_rc;
     const cap = in_out_len.*;
     const n = if (mock_queue_out_len < cap) mock_queue_out_len else cap;
@@ -206,46 +205,77 @@ pub export fn ra8_usb_queue_out(_: u8, _: u8, data: [*]u8, in_out_len: *u16, _: 
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_rearm_out_pipe(_: u8, _: u8) callconv(.c) u16 {
+fn mockUsbRearmOutPipe(_: u8, _: u8) u16 {
     mock_rearm_calls += 1;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_park_out_pipe(_: u8, _: u8) callconv(.c) u16 {
+fn mockUsbParkOutPipe(_: u8, _: u8) u16 {
     mock_park_calls += 1;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_control_response(_: u8, accept: bool) callconv(.c) u16 {
+fn mockUsbControlResponse(_: u8, accept: bool) u16 {
     mock_ctrl_resp_calls += 1;
     mock_ctrl_resp_last_accept = accept;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_dcp_in_data(_: u8, _: ?[*]const u8, _: u16) callconv(.c) u16 {
+fn mockUsbDcpInData(_: u8, _: ?[*]const u8, _: u16) u16 {
     mock_dcp_in_calls += 1;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_dcp_out_arm(_: u8) callconv(.c) u16 {
+fn mockUsbDcpOutArm(_: u8) u16 {
     mock_dcp_out_arm_calls += 1;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_dcp_out_read(_: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) u16 {
+fn mockUsbDcpOutRead(_: u8, buf: [*]u8, cap: u16, out_rx: *u16) u16 {
     const n = if (mock_dcp_out_read_len < cap) mock_dcp_out_read_len else cap;
     if (n > 0) @memcpy(buf[0..n], mock_dcp_out_read_data[0..n]);
     out_rx.* = n;
     return fw_core.err.ok;
 }
 
-pub export fn ra8_usb_read_setup_unconditional(_: u8, out_setup: *ra8_hal.usb.Setup) callconv(.c) u16 {
+fn mockUsbReadSetupUnconditional(_: u8, out_setup: *ra8_hal.usb.Setup) u16 {
     if (mock_read_setup_rc != fw_core.err.ok) return mock_read_setup_rc;
     out_setup.* = mock_read_setup_pkt;
     return fw_core.err.ok;
 }
 
+fn installPortHooks() void {
+    ux.tx_hooks = .{
+        .semaphore_get = mockSemGet,
+        .semaphore_put = mockSemPut,
+    };
+    ra8_hal.abi_hooks = .{
+        .isr_init = mockIsrInit,
+        .isr_register = mockIsrRegister,
+        .isr_lookup_slot = mockIsrLookupSlot,
+        .usb_device_init = mockUsbDeviceInit,
+        .usb_device_deinit = mockUsbDeviceDeinit,
+        .usb_attach_handler = mockUsbAttachHandler,
+        .usb_intsts0_snapshot = mockUsbIntsts0Snapshot,
+        .usb_dispatch = mockUsbDispatch,
+        .usb_clear_status = mockUsbClearStatus,
+        .usb_device_busreset_rearm = mockUsbBusresetRearm,
+        .usb_configure_endpoint = mockUsbConfigureEndpoint,
+        .usb_stall_endpoint = mockUsbStallEndpoint,
+        .usb_queue_in = mockUsbQueueIn,
+        .usb_queue_out = mockUsbQueueOut,
+        .usb_rearm_out_pipe = mockUsbRearmOutPipe,
+        .usb_park_out_pipe = mockUsbParkOutPipe,
+        .usb_control_response = mockUsbControlResponse,
+        .usb_dcp_in_data = mockUsbDcpInData,
+        .usb_dcp_out_arm = mockUsbDcpOutArm,
+        .usb_dcp_out_read = mockUsbDcpOutRead,
+        .usb_read_setup_unconditional = mockUsbReadSetupUnconditional,
+    };
+}
+
 fn resetDcdGlobals() void {
+    installPortHooks();
     if (dcd.ux_dcd_ra8_usb_state() != state.ux_dcd_ra8_usb_state_uninit) {
         _ = dcd.ux_dcd_ra8_usb_uninitialize();
     }
@@ -325,6 +355,7 @@ fn resetHarness() void {
 }
 
 test "ux_dcd initialize, EP0 setup, and uninitialize lifecycle" {
+    installPortHooks();
     resetHarness();
     try std.testing.expectEqual(state.ux_dcd_ra8_usb_state_uninit, dcd.ux_dcd_ra8_usb_state());
     try std.testing.expectEqual(fw_core.err.invalid_state, dcd.ux_dcd_ra8_usb_uninitialize());
@@ -343,6 +374,7 @@ test "ux_dcd initialize, EP0 setup, and uninitialize lifecycle" {
 }
 
 test "ux_dcd function dispatcher handles endpoint create, stall, destroy, state change" {
+    installPortHooks();
     resetHarness();
     try std.testing.expectEqual(ux.UX_CONTROLLER_UNKNOWN, dcd.ep._ux_dcd_ra8_usb_function(null, ux.UX_DCD_GET_FRAME_NUMBER, null));
     try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
@@ -367,6 +399,7 @@ test "ux_dcd function dispatcher handles endpoint create, stall, destroy, state 
 }
 
 test "ux_dcd orphan OUT capture and consumption on subsequent transfer request" {
+    installPortHooks();
     resetHarness();
     try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
 
@@ -396,6 +429,7 @@ test "ux_dcd orphan OUT capture and consumption on subsequent transfer request" 
 }
 
 test "ux_dcd IRQ DVST speed tracking, CTRT SET_ADDRESS short-circuit, and deferred ctrl OUT" {
+    installPortHooks();
     resetHarness();
     try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_hs));
 
@@ -441,6 +475,7 @@ test "ux_dcd IRQ DVST speed tracking, CTRT SET_ADDRESS short-circuit, and deferr
 }
 
 test "ux_dcd storm guard masks after threshold and reenable clears run counter + pends stashed pipe" {
+    installPortHooks();
     resetHarness();
     try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
 
@@ -461,6 +496,7 @@ test "ux_dcd storm guard masks after threshold and reenable clears run counter +
 }
 
 test "ux_device_port_stack_ops opens USBX stack cleanly" {
+    installPortHooks();
     resetHarness();
     const ops = dcd.ux_device_port_stack_ops_with_dcd();
     var pool: [128]u8 = @splat(0);
@@ -479,6 +515,7 @@ test "ux_device_port_stack_ops opens USBX stack cleanly" {
 }
 
 test "ux_device_class_storage_inquiry handles SPC-2 standard, VPD 0x00, VPD 0x80, and rejects bad requests" {
+    installPortHooks();
     resetHarness();
     var vendor_id: [8]u8 = "RA8D2   ".*;
     var product_id: [16]u8 = "USBX MSC DRIVE  ".*;

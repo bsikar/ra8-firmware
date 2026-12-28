@@ -35,6 +35,11 @@ pub fn build(b: *std.Build) void {
     const box_dep = b.dependency("fw_box", .{ .target = target, .optimize = optimize });
     const ui_dep = b.dependency("fw_ui", .{ .target = target, .optimize = optimize });
     const core_mod = core_dep.module("fw_core");
+    const test_core_mod = b.createModule(.{
+        .root_source_file = b.path("tests/test_fw_core.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const gfx_module = gfx_dep.module("fw_gfx");
     const box_module = box_dep.module("fw_box");
     const ui_module = ui_dep.module("fw_ui");
@@ -94,6 +99,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    abi_test_module.addImport("test_fw_core", test_core_mod);
     abi_test_module.addImport("abi", abi_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
@@ -102,7 +108,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    label_module.addImport("fw_core", core_mod);
+    label_module.addImport("fw_core", test_core_mod);
     label_module.addImport("fw_box_core", box_core_mod);
     label_module.addImport("fw_ui_core", ui_core_mod);
     const label_test_module = b.createModule(.{
@@ -110,6 +116,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    label_test_module.addImport("test_fw_core", test_core_mod);
     label_test_module.addImport("abi", label_module);
     const label_tests = b.addTest(.{ .root_module = label_test_module });
 
@@ -118,7 +125,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    button_module.addImport("fw_core", core_mod);
+    button_module.addImport("fw_core", test_core_mod);
     button_module.addImport("fw_box_core", box_core_mod);
     button_module.addImport("fw_ui_core", ui_core_mod);
     const button_test_module = b.createModule(.{
@@ -126,6 +133,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    button_test_module.addImport("test_fw_core", test_core_mod);
     button_test_module.addImport("abi", button_module);
     const button_tests = b.addTest(.{ .root_module = button_test_module });
 
@@ -146,10 +154,11 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    host_render_abi_module.addImport("fw_core", core_mod);
+    host_render_abi_module.addImport("fw_core", test_core_mod);
     host_render_abi_module.addImport("fw_box_core", box_core_mod);
     host_render_abi_module.addImport("fw_ui_core", ui_core_mod);
     host_render_abi_module.addImport("debug", debug_module);
+    host_render_test_module.addImport("test_fw_core", test_core_mod);
     host_render_test_module.addImport("abi", host_render_abi_module);
     host_render_test_module.addImport("debug", debug_module);
     const host_render_tests = b.addTest(.{ .root_module = host_render_test_module });
@@ -159,6 +168,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     icon_render_test_module.addImport("host", host_paint_module);
+    icon_render_test_module.addImport("test_fw_core", test_core_mod);
     icon_render_test_module.addImport("abi", host_render_abi_module);
     icon_render_test_module.addImport("debug", debug_module);
     const icon_render_tests = b.addTest(.{ .root_module = icon_render_test_module });
@@ -168,6 +178,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     label_ui_size_render_test_module.addImport("host", host_paint_module);
+    label_ui_size_render_test_module.addImport("test_fw_core", test_core_mod);
     label_ui_size_render_test_module.addImport("abi", host_render_abi_module);
     const label_ui_size_render_tests = b.addTest(.{ .root_module = label_ui_size_render_test_module });
     const text_field_render_test_module = b.createModule(.{
@@ -176,6 +187,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     text_field_render_test_module.addImport("host", host_paint_module);
+    text_field_render_test_module.addImport("test_fw_core", test_core_mod);
     text_field_render_test_module.addImport("abi", host_render_abi_module);
     const text_field_render_tests = b.addTest(.{ .root_module = text_field_render_test_module });
     const panel_paint_module = b.createModule(.{
@@ -205,6 +217,7 @@ pub fn build(b: *std.Build) void {
     });
     surface_render_test_module.addImport("surface_paint", surface_paint_module);
     surface_render_test_module.addImport("fw_gfx", gfx_module);
+    surface_render_test_module.addImport("test_fw_core", test_core_mod);
     surface_render_test_module.addImport("abi", host_render_abi_module);
     const surface_render_tests = b.addTest(.{ .root_module = surface_render_test_module });
     const eink_render_test_module = b.createModule(.{
@@ -215,6 +228,7 @@ pub fn build(b: *std.Build) void {
     eink_render_test_module.addImport("eink_paint", eink_paint_module);
     eink_render_test_module.addImport("surface_paint", surface_paint_module);
     eink_render_test_module.addImport("fw_gfx", gfx_module);
+    eink_render_test_module.addImport("test_fw_core", test_core_mod);
     eink_render_test_module.addImport("abi", host_render_abi_module);
     const eink_render_tests = b.addTest(.{ .root_module = eink_render_test_module });
 
@@ -247,7 +261,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    toggle_module.addImport("fw_core", core_mod);
+    toggle_module.addImport("fw_core", test_core_mod);
     toggle_module.addImport("fw_box_core", box_core_mod);
     toggle_module.addImport("fw_ui_core", ui_core_mod);
     const toggle_test_module = b.createModule(.{
@@ -255,6 +269,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    toggle_test_module.addImport("test_fw_core", test_core_mod);
     toggle_test_module.addImport("abi", toggle_module);
     const toggle_tests = b.addTest(.{ .root_module = toggle_test_module });
 
@@ -263,7 +278,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    segmented_module.addImport("fw_core", core_mod);
+    segmented_module.addImport("fw_core", test_core_mod);
     segmented_module.addImport("fw_box_core", box_core_mod);
     segmented_module.addImport("fw_ui_core", ui_core_mod);
     const segmented_test_module = b.createModule(.{
@@ -271,6 +286,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    segmented_test_module.addImport("test_fw_core", test_core_mod);
     segmented_test_module.addImport("abi", segmented_module);
     const segmented_tests = b.addTest(.{ .root_module = segmented_test_module });
 
@@ -279,7 +295,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    progress_bar_module.addImport("fw_core", core_mod);
+    progress_bar_module.addImport("fw_core", test_core_mod);
     progress_bar_module.addImport("fw_box_core", box_core_mod);
     progress_bar_module.addImport("fw_ui_core", ui_core_mod);
     const progress_bar_test_module = b.createModule(.{
@@ -287,6 +303,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    progress_bar_test_module.addImport("test_fw_core", test_core_mod);
     progress_bar_test_module.addImport("abi", progress_bar_module);
     const progress_bar_tests = b.addTest(.{ .root_module = progress_bar_test_module });
 
@@ -295,7 +312,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    level_bar_module.addImport("fw_core", core_mod);
+    level_bar_module.addImport("fw_core", test_core_mod);
     level_bar_module.addImport("fw_box_core", box_core_mod);
     level_bar_module.addImport("fw_ui_core", ui_core_mod);
     const level_bar_test_module = b.createModule(.{
@@ -303,6 +320,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    level_bar_test_module.addImport("test_fw_core", test_core_mod);
     level_bar_test_module.addImport("abi", level_bar_module);
     const level_bar_tests = b.addTest(.{ .root_module = level_bar_test_module });
 
@@ -311,7 +329,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    status_bar_module.addImport("fw_core", core_mod);
+    status_bar_module.addImport("fw_core", test_core_mod);
     status_bar_module.addImport("fw_box_core", box_core_mod);
     status_bar_module.addImport("fw_ui_core", ui_core_mod);
     const status_bar_test_module = b.createModule(.{
@@ -319,6 +337,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    status_bar_test_module.addImport("test_fw_core", test_core_mod);
     status_bar_test_module.addImport("abi", status_bar_module);
     const status_bar_tests = b.addTest(.{ .root_module = status_bar_test_module });
 
@@ -327,7 +346,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    toolbar_module.addImport("fw_core", core_mod);
+    toolbar_module.addImport("fw_core", test_core_mod);
     toolbar_module.addImport("fw_box_core", box_core_mod);
     toolbar_module.addImport("fw_ui_core", ui_core_mod);
     const toolbar_test_module = b.createModule(.{
@@ -335,6 +354,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    toolbar_test_module.addImport("test_fw_core", test_core_mod);
     toolbar_test_module.addImport("abi", toolbar_module);
     const toolbar_tests = b.addTest(.{ .root_module = toolbar_test_module });
 
@@ -343,7 +363,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    keyboard_module.addImport("fw_core", core_mod);
+    keyboard_module.addImport("fw_core", test_core_mod);
     keyboard_module.addImport("fw_box_core", box_core_mod);
     keyboard_module.addImport("fw_ui_core", ui_core_mod);
     const keyboard_test_module = b.createModule(.{
@@ -351,6 +371,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    keyboard_test_module.addImport("test_fw_core", test_core_mod);
     keyboard_test_module.addImport("abi", keyboard_module);
     const keyboard_tests = b.addTest(.{ .root_module = keyboard_test_module });
 
@@ -359,7 +380,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    nav_bar_module.addImport("fw_core", core_mod);
+    nav_bar_module.addImport("fw_core", test_core_mod);
     nav_bar_module.addImport("fw_box_core", box_core_mod);
     nav_bar_module.addImport("fw_ui_core", ui_core_mod);
     const nav_bar_test_module = b.createModule(.{
@@ -367,6 +388,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    nav_bar_test_module.addImport("test_fw_core", test_core_mod);
     nav_bar_test_module.addImport("abi", nav_bar_module);
     const nav_bar_tests = b.addTest(.{ .root_module = nav_bar_test_module });
 
@@ -375,7 +397,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    panel_module.addImport("fw_core", core_mod);
+    panel_module.addImport("fw_core", test_core_mod);
     panel_module.addImport("fw_box_core", box_core_mod);
     panel_module.addImport("fw_ui_core", ui_core_mod);
     if (optimize == .debug) panel_module.addImport("debug", debug_module);
@@ -384,6 +406,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    panel_test_module.addImport("test_fw_core", test_core_mod);
     panel_test_module.addImport("abi", panel_module);
     panel_test_module.addImport("debug", debug_module);
     const panel_tests = b.addTest(.{ .root_module = panel_test_module });
@@ -393,7 +416,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    reflow_view_module.addImport("fw_core", core_mod);
+    reflow_view_module.addImport("fw_core", test_core_mod);
     reflow_view_module.addImport("fw_box_core", box_core_mod);
     reflow_view_module.addImport("fw_ui_core", ui_core_mod);
     const reflow_view_test_module = b.createModule(.{
@@ -401,6 +424,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    reflow_view_test_module.addImport("test_fw_core", test_core_mod);
     reflow_view_test_module.addImport("abi", reflow_view_module);
     const reflow_view_tests = b.addTest(.{ .root_module = reflow_view_test_module });
 
@@ -409,7 +433,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    pager_module.addImport("fw_core", core_mod);
+    pager_module.addImport("fw_core", test_core_mod);
     pager_module.addImport("fw_box_core", box_core_mod);
     pager_module.addImport("fw_ui_core", ui_core_mod);
     const pager_test_module = b.createModule(.{
@@ -418,6 +442,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     pager_module.addImport("debug", debug_module);
+    pager_test_module.addImport("test_fw_core", test_core_mod);
     pager_test_module.addImport("abi", pager_module);
 
     const core_module = b.createModule(.{
@@ -425,7 +450,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    core_module.addImport("fw_core", core_mod);
+    core_module.addImport("fw_core", test_core_mod);
     core_module.addImport("fw_box_core", box_core_mod);
     core_module.addImport("fw_ui_core", ui_core_mod);
     const core_test_module = b.createModule(.{
@@ -433,6 +458,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    core_test_module.addImport("test_fw_core", test_core_mod);
     core_test_module.addImport("abi", core_module);
     const core_tests = b.addTest(.{ .root_module = core_test_module });
     const pager_tests = b.addTest(.{ .root_module = pager_test_module });
@@ -442,7 +468,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    image_module.addImport("fw_core", core_mod);
+    image_module.addImport("fw_core", test_core_mod);
     image_module.addImport("fw_box_core", box_core_mod);
     image_module.addImport("fw_ui_core", ui_core_mod);
     const image_test_module = b.createModule(.{
@@ -469,7 +495,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    image_widget_module.addImport("fw_core", core_mod);
+    image_widget_module.addImport("fw_core", test_core_mod);
     image_widget_module.addImport("fw_box_core", box_core_mod);
     image_widget_module.addImport("fw_ui_core", ui_core_mod);
     const image_widget_test_module = b.createModule(.{
@@ -477,6 +503,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    image_widget_test_module.addImport("test_fw_core", test_core_mod);
     image_widget_test_module.addImport("abi", image_widget_module);
     const image_widget_tests = b.addTest(.{ .root_module = image_widget_test_module });
 
@@ -485,7 +512,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    book_module.addImport("fw_core", core_mod);
+    book_module.addImport("fw_core", test_core_mod);
     book_module.addImport("fw_box_core", box_core_mod);
     book_module.addImport("fw_ui_core", ui_core_mod);
     const book_test_module = b.createModule(.{
@@ -493,6 +520,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    book_test_module.addImport("test_fw_core", test_core_mod);
     book_test_module.addImport("abi", book_module);
     const book_tests = b.addTest(.{ .root_module = book_test_module });
 
@@ -502,12 +530,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_core", .module = test_core_mod },
             .{ .name = "fw_box_core", .module = box_core_mod },
             .{ .name = "fw_ui_core", .module = ui_core_mod },
         },
     });
     const list_test_module = b.createModule(.{ .root_source_file = b.path("tests/list.zig"), .target = target, .optimize = optimize });
+    list_test_module.addImport("test_fw_core", test_core_mod);
     list_test_module.addImport("abi", list_module);
     const list_tests = b.addTest(.{ .root_module = list_test_module });
 

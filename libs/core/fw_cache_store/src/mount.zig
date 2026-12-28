@@ -6,7 +6,7 @@
 //! `fw_cache_store_init`. This is the other half of the library; the runtime
 //! path (put / get / read / evict / pin / sync / close) lives in
 //! `fw_cache_store.zig` and reaches the medium only through the seven
-//! `priv_cache_store_*` helpers exported here.
+//! mount helpers exposed here.
 //!
 //! The seam is deliberate and unchanged from the C: the runtime file declares
 //! those helpers `extern`, so its tests can substitute a RAM medium at link

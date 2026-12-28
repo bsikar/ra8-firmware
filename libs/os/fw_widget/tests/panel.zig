@@ -11,6 +11,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
 const debug = @import("debug");
 
 comptime {
@@ -55,7 +56,7 @@ var invalidations_buffer: [16]Invalidation = undefined;
 var invalidations: std.ArrayList(Invalidation) = .initBuffer(&invalidations_buffer);
 var last_message: ?[*:0]const u8 = null;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
+fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
@@ -138,6 +139,7 @@ fn reset() void {
     Flat.render_recurses = false;
     Flat.dispatch_handled = false;
     invalidations.clearRetainingCapacity();
+    test_fw_core.log.on_error = observeLogError;
     last_message = null;
 }
 

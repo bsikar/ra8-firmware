@@ -101,19 +101,19 @@ fn rejectNull(ptr: ?*const anyopaque, message: [:0]const u8) bool {
 // Promoted predicates (internal ring/state predicates)
 
 // C23 bool is one byte; use u8 at the exported boundary and return only 0/1.
-fn priv_usb_pal_should_dispatch_event(
+fn shouldDispatchEvent(
     event_fn: ?*const anyopaque,
     mask: u16,
     none_value: u16,
-) callconv(.c) u8 {
+) u8 {
     return @intFromBool(core.shouldDispatchEvent(event_fn, mask, none_value));
 }
 
-fn priv_usb_pal_ep_out_of_range(ep_addr: u8, ep_max: u8) callconv(.c) u8 {
+fn epOutOfRange(ep_addr: u8, ep_max: u8) u8 {
     return @intFromBool(core.epOutOfRange(ep_addr, ep_max));
 }
 
-fn priv_usb_pal_translate_event(intsts0: u16) callconv(.c) u16 {
+fn translateEvent(intsts0: u16) u16 {
     return core.translateEvent(intsts0);
 }
 
@@ -320,17 +320,17 @@ comptime {
     }
 }
 
-test "priv_usb_pal_should_dispatch_event covers all three MC/DC vectors" {
+test "shouldDispatchEvent covers all three MC/DC vectors" {
     var sink: u8 = 0;
-    try std.testing.expect(priv_usb_pal_should_dispatch_event(null, 0x0001, 0x0000) == 0);
-    try std.testing.expect(priv_usb_pal_should_dispatch_event(&sink, 0x0001, 0x0000) != 0);
-    try std.testing.expect(priv_usb_pal_should_dispatch_event(&sink, 0x0000, 0x0000) == 0);
+    try std.testing.expect(shouldDispatchEvent(null, 0x0001, 0x0000) == 0);
+    try std.testing.expect(shouldDispatchEvent(&sink, 0x0001, 0x0000) != 0);
+    try std.testing.expect(shouldDispatchEvent(&sink, 0x0000, 0x0000) == 0);
 }
 
-test "priv_usb_pal_ep_out_of_range and priv_usb_pal_translate_event match core" {
-    try std.testing.expect(priv_usb_pal_ep_out_of_range(1, 10) == 0);
-    try std.testing.expect(priv_usb_pal_ep_out_of_range(0, 10) != 0);
-    try std.testing.expect(priv_usb_pal_ep_out_of_range(11, 10) != 0);
-    try std.testing.expectEqual(core.translateEvent(0), priv_usb_pal_translate_event(0));
-    try std.testing.expectEqual(core.translateEvent(0xFFFF), priv_usb_pal_translate_event(0xFFFF));
+test "epOutOfRange and translateEvent match core" {
+    try std.testing.expect(epOutOfRange(1, 10) == 0);
+    try std.testing.expect(epOutOfRange(0, 10) != 0);
+    try std.testing.expect(epOutOfRange(11, 10) != 0);
+    try std.testing.expectEqual(core.translateEvent(0), translateEvent(0));
+    try std.testing.expectEqual(core.translateEvent(0xFFFF), translateEvent(0xFFFF));
 }

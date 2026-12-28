@@ -29,4 +29,7 @@ pub const sourceMemoryInit = source_memory.fw_audio_source_memory_init;
 comptime {
     _ = facade;
     _ = source_memory;
+    if (!@import("builtin").is_test) {
+        _ = @import("compat_exports.zig");
+    }
 }

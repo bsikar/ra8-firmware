@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
 
 var log_calls: usize = 0;
 var last_tag: [64]u8 = undefined;
@@ -21,19 +22,21 @@ fn capture(destination: []u8, length: *usize, text: [*:0]const u8) void {
     length.* = take;
 }
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
+fn mockLogEmitError(tag: [*:0]const u8, message: [*:0]const u8) void {
     log_calls += 1;
     capture(&last_tag, &last_tag_len, tag);
     capture(&last_message, &last_message_len, message);
 }
 
-export fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void {
+fn mockLogEmitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
     log_calls += 1;
     capture(&last_tag, &last_tag_len, tag);
     capture(&last_message, &last_message_len, message);
 }
 
 fn resetLog() void {
+    test_fw_core.log.on_error = mockLogEmitError;
+    test_fw_core.log.on_info = mockLogEmitInfo;
     log_calls = 0;
     last_tag_len = 0;
     last_message_len = 0;

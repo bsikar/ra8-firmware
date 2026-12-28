@@ -33,6 +33,12 @@ pub const err = struct {
 
 /// `RA8_CHECK_NULL_PTR(ptr, s_tag, message)`: log under the caller's tag, then
 /// answer null_ptr.
+pub fn setTestLogErrorObserver(cb: ?*const fn ([*:0]const u8, [*:0]const u8) void) void {
+    if (@hasDecl(fw_core.log, "on_error")) {
+        fw_core.log.on_error = cb;
+    }
+}
+
 pub fn refuseNull(tag: [*:0]const u8, message: [*:0]const u8) u16 {
     fw_core.log.emitError(tag, message);
     return err.null_ptr;

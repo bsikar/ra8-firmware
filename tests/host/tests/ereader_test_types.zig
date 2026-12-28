@@ -541,8 +541,8 @@ pub extern fn jof_produce(cfg: ?*const JofProduceCfg, out_info: ?*JofInfo) callc
 const MgPngSym = struct {
     extern const mg_png: [1]u8;
 };
-pub const mg_png: [*]const u8 = @ptrCast(&MgPngSym.k_mg_png);
-pub extern const k_mg_png_len: u32;
+pub const mg_png: [*]const u8 = @ptrCast(&MgPngSym.mg_png);
+pub extern const mg_png_len: u32;
 
 comptime {
     if (@sizeOf(usize) == 8) {

@@ -59,8 +59,29 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const test_core_mod = b.createModule(.{
+        .root_source_file = b.path("tests/test_fw_core.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const test_hal_mod = b.createModule(.{
+        .root_source_file = b.path("tests/test_ra8_hal.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const test_board_mod = b.createModule(.{
+        .root_source_file = b.path("tests/test_ra8_board.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const test_pal_imports = &[_]std.Build.Module.Import{
+        .{ .name = "fw_core", .module = test_core_mod },
+        .{ .name = "ra8_hal", .module = test_hal_mod },
+        .{ .name = "ra8_board_ek_ra8d2", .module = test_board_mod },
+    };
+
     const abi_module = b.createModule(.{
-        .imports = pal_imports,
+        .imports = test_pal_imports,
         .root_source_file = b.path("src/ra8_display_pal.zig"),
         .target = target,
         .optimize = optimize,
@@ -91,6 +112,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     abi_test_module.addImport("abi", abi_module);
+    abi_test_module.addImport("test_fw_core", test_core_mod);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const lcd_tests = b.addTest(.{ .root_module = lcd_module });
@@ -105,7 +127,7 @@ pub fn build(b: *std.Build) void {
     const backlight_tests = b.addTest(.{ .root_module = backlight_module });
 
     const backlight_abi_module = b.createModule(.{
-        .imports = pal_imports,
+        .imports = test_pal_imports,
         .root_source_file = b.path("src/ra8_display_pal_backlight.zig"),
         .target = target,
         .optimize = optimize,
@@ -116,13 +138,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     backlight_abi_test_module.addImport("backlight_abi", backlight_abi_module);
+    backlight_abi_test_module.addImport("test_fw_core", test_core_mod);
     const backlight_abi_tests = b.addTest(.{ .root_module = backlight_abi_test_module });
 
     const lcd_abi_options = b.addOptions();
     lcd_abi_options.addOption(bool, "off_target", true);
     lcd_abi_options.addOption(bool, "boot_enable_cache_mpu", true);
     const lcd_abi_module = b.createModule(.{
-        .imports = pal_imports,
+        .imports = test_pal_imports,
         .root_source_file = b.path("src/ra8_display_pal_lcd.zig"),
         .target = target,
         .optimize = optimize,
@@ -134,6 +157,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     lcd_abi_test_module.addImport("lcd_abi", lcd_abi_module);
+    lcd_abi_test_module.addImport("test_fw_core", test_core_mod);
+    lcd_abi_test_module.addImport("test_ra8_hal", test_hal_mod);
+    lcd_abi_test_module.addImport("test_ra8_board", test_board_mod);
     const lcd_abi_tests = b.addTest(.{ .root_module = lcd_abi_test_module });
     lcd_abi_tests.pie = false;
 

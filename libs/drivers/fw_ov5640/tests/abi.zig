@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const test_fw_core = @import("test_fw_core");
 const abi = @import("abi");
 
 var log_count: u32 = 0;
@@ -15,7 +16,7 @@ var last_tag: [*:0]const u8 = "";
 var last_message: [*:0]const u8 = "";
 
 /// Link-time substitute for the real `fw_core` log sink.
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void {
+fn mockLogEmitError(tag: [*:0]const u8, message: [*:0]const u8) void {
     log_count += 1;
     last_tag = tag;
     last_message = message;
@@ -120,6 +121,7 @@ fn freshDevice() abi.Device {
 }
 
 test "init rejects a null device and logs the init guard" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     log_count = 0;
     const bus = freshBus();
@@ -130,6 +132,7 @@ test "init rejects a null device and logs the init guard" {
 }
 
 test "init rejects a null bus" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     log_count = 0;
     var device: abi.Device = .{};
@@ -139,6 +142,7 @@ test "init rejects a null bus" {
 }
 
 test "init rejects each missing transport callback in header order" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{};
     var bus = freshBus();
@@ -159,6 +163,7 @@ test "init rejects each missing transport callback in header order" {
 }
 
 test "init copies the transport, selects the primary address and performs no io" {
+    test_fw_core.log.on_error = mockLogEmitError;
     const device = freshDevice();
     try testing.expect(device.initialized);
     try testing.expectEqual(@as(u8, 0x3C), device.address);
@@ -168,6 +173,7 @@ test "init copies the transport, selects the primary address and performs no io"
 }
 
 test "read_reg rejects a null device then a null destination" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var value: u8 = 0;
     log_count = 0;
@@ -182,6 +188,7 @@ test "read_reg rejects a null device then a null destination" {
 }
 
 test "read_reg answers not_initialized before touching the transport" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{ .bus = freshBus() };
     var value: u8 = 0;
@@ -190,6 +197,7 @@ test "read_reg answers not_initialized before touching the transport" {
 }
 
 test "read_reg returns the register byte through the bound transport" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.regs[0x4407] = 0x0C;
     var value: u8 = 0;
@@ -199,6 +207,7 @@ test "read_reg returns the register byte through the bound transport" {
 }
 
 test "read_reg propagates a transport error verbatim" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.forced_read_error = nack;
     var value: u8 = 0;
@@ -206,6 +215,7 @@ test "read_reg propagates a transport error verbatim" {
 }
 
 test "write_reg rejects a null device and logs the write guard" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     log_count = 0;
     try testing.expectEqual(null_ptr, abi.fw_ov5640_write_reg(null, 0x4407, 0x01));
@@ -214,6 +224,7 @@ test "write_reg rejects a null device and logs the write guard" {
 }
 
 test "write_reg checks the init state before the transport" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{ .bus = freshBus() };
     try testing.expectEqual(not_initialized, abi.fw_ov5640_write_reg(&device, 0x4407, 0x01));
@@ -221,6 +232,7 @@ test "write_reg checks the init state before the transport" {
 }
 
 test "write_reg reaches the register file at the selected address" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_write_reg(&device, 0x4407, 0x2A));
     try testing.expectEqual(@as(u8, 0x2A), mock.regs[0x4407]);
@@ -228,6 +240,7 @@ test "write_reg reaches the register file at the selected address" {
 }
 
 test "probe rejects a null device then a null id" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var id: u16 = 0;
     log_count = 0;
@@ -241,6 +254,7 @@ test "probe rejects a null device then a null id" {
 }
 
 test "probe requires an initialized device" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{ .bus = freshBus() };
     var id: u16 = 0;
@@ -249,6 +263,7 @@ test "probe requires an initialized device" {
 }
 
 test "probe finds the sensor at the primary address" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     var id: u16 = 0;
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_probe(&device, &id));
@@ -258,6 +273,7 @@ test "probe finds the sensor at the primary address" {
 }
 
 test "probe falls through to the secondary address and keeps it" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.primary_present = false;
     mock.secondary_present = true;
@@ -268,6 +284,7 @@ test "probe falls through to the secondary address and keeps it" {
 }
 
 test "probe reports not_found and restores the primary address" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.primary_present = false;
     mock.secondary_present = false;
@@ -278,6 +295,7 @@ test "probe reports not_found and restores the primary address" {
 }
 
 test "probe reports the last id it read when both addresses answer wrongly" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.secondary_present = true;
     mock.regs[0x300A] = 0x26;
@@ -289,6 +307,7 @@ test "probe reports the last id it read when both addresses answer wrongly" {
 }
 
 test "probe clears the reported id when the last address does not answer" {
+    test_fw_core.log.on_error = mockLogEmitError;
     // Verbatim C behaviour: each attempt overwrites the reported id, and a
     // failed chip-ID read leaves its local zero, so a wrong id found at the
     // primary address is clobbered by the silent secondary.
@@ -302,6 +321,7 @@ test "probe clears the reported id when the last address does not answer" {
 }
 
 test "configure rejects a null device and an unsupported mode" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     log_count = 0;
     try testing.expectEqual(null_ptr, abi.fw_ov5640_configure(null, 0));
@@ -314,12 +334,14 @@ test "configure rejects a null device and an unsupported mode" {
 }
 
 test "configure checks the init state before the mode" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{ .bus = freshBus() };
     try testing.expectEqual(not_initialized, abi.fw_ov5640_configure(&device, 7));
 }
 
 test "configure uyvy writes the base table with the documented delays" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_configure(&device, 0));
     // One software-reset write plus every base-table row.
@@ -335,6 +357,7 @@ test "configure uyvy writes the base table with the documented delays" {
 }
 
 test "configure uyvy leaves the sensor in the verified yuyv scene" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_configure(&device, 0));
     try testing.expectEqual(@as(u8, 0x30), mock.regs[0x4300]);
@@ -343,6 +366,7 @@ test "configure uyvy leaves the sensor in the verified yuyv scene" {
 }
 
 test "configure uyvy fails when a verified register reads back corrupt" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.corrupt_read = true;
     mock.corrupt_reg = 0x4300;
@@ -351,6 +375,7 @@ test "configure uyvy fails when a verified register reads back corrupt" {
 }
 
 test "configure jpeg programs the overlay and holds the mcu reset" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_configure(&device, 1));
     try testing.expectEqual(@as(u8, 0x0C), mock.regs[0x4407] & 0x3F);
@@ -363,6 +388,7 @@ test "configure jpeg programs the overlay and holds the mcu reset" {
 }
 
 test "configure jpeg fails when the first software reset write nacks" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.fail_write_at = 0;
     try testing.expectEqual(nack, abi.fw_ov5640_configure(&device, 1));
@@ -370,12 +396,14 @@ test "configure jpeg fails when the first software reset write nacks" {
 }
 
 test "configure propagates a base-table write fault in uyvy mode" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.fail_write_at = 5;
     try testing.expectEqual(nack, abi.fw_ov5640_configure(&device, 0));
 }
 
 test "configure propagates a read fault raised during verification" {
+    test_fw_core.log.on_error = mockLogEmitError;
     const device_init = freshDevice();
     var device = device_init;
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_configure(&device, 0));
@@ -384,6 +412,7 @@ test "configure propagates a read fault raised during verification" {
 }
 
 test "quantization scale rejects a null device and logs jpeg_quality" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     log_count = 0;
     try testing.expectEqual(null_ptr, abi.fw_ov5640_set_jpeg_quantization_scale(null, 0x10));
@@ -392,18 +421,21 @@ test "quantization scale rejects a null device and logs jpeg_quality" {
 }
 
 test "quantization scale checks the init state before the range" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{ .bus = freshBus() };
     try testing.expectEqual(not_initialized, abi.fw_ov5640_set_jpeg_quantization_scale(&device, 0xFF));
 }
 
 test "quantization scale rejects a value above the field" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     try testing.expectEqual(invalid_arg, abi.fw_ov5640_set_jpeg_quantization_scale(&device, 0x40));
     try testing.expectEqual(@as(u32, 0), mock.write_count);
 }
 
 test "quantization scale merges into ctrl07 and keeps the unrelated bits" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.regs[0x4407] = 0xC0;
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_set_jpeg_quantization_scale(&device, 0x3F));
@@ -413,12 +445,14 @@ test "quantization scale merges into ctrl07 and keeps the unrelated bits" {
 }
 
 test "quantization scale propagates a read fault from the merge" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.forced_read_error = nack;
     try testing.expectEqual(nack, abi.fw_ov5640_set_jpeg_quantization_scale(&device, 0x10));
 }
 
 test "jpeg status rejects a null device then a null destination" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var status: abi.JpegStatus = .{};
     log_count = 0;
@@ -432,6 +466,7 @@ test "jpeg status rejects a null device then a null destination" {
 }
 
 test "jpeg status zeroes the snapshot before reporting not_initialized" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{ .bus = freshBus() };
     var status: abi.JpegStatus = .{ .encoded_bytes = 0xDEAD, .fifo_overflow = true };
@@ -441,6 +476,7 @@ test "jpeg status zeroes the snapshot before reporting not_initialized" {
 }
 
 test "jpeg status decodes every register it read" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.regs[0x4414] = 0x01;
     mock.regs[0x4415] = 0x23;
@@ -474,6 +510,7 @@ test "jpeg status decodes every register it read" {
 }
 
 test "jpeg status stops at the first transport fault" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.forced_read_error = nack;
     var status: abi.JpegStatus = .{};
@@ -483,6 +520,7 @@ test "jpeg status stops at the first transport fault" {
 }
 
 test "stream_set rejects a null device without logging" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     log_count = 0;
     try testing.expectEqual(null_ptr, abi.fw_ov5640_stream_set(null, 1));
@@ -490,6 +528,7 @@ test "stream_set rejects a null device without logging" {
 }
 
 test "stream_set requires an initialized device" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{ .bus = freshBus() };
     try testing.expectEqual(not_initialized, abi.fw_ov5640_stream_set(&device, 1));
@@ -497,6 +536,7 @@ test "stream_set requires an initialized device" {
 }
 
 test "stream_set writes wake or standby and waits for the transition" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     try testing.expectEqual(@as(u16, 0), abi.fw_ov5640_stream_set(&device, 1));
     try testing.expectEqual(@as(u8, 0x02), mock.regs[0x3008]);
@@ -509,6 +549,7 @@ test "stream_set writes wake or standby and waits for the transition" {
 }
 
 test "stream_set skips the settle delay when the write faults" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device = freshDevice();
     mock.fail_write_at = 0;
     try testing.expectEqual(nack, abi.fw_ov5640_stream_set(&device, 1));
@@ -516,6 +557,7 @@ test "stream_set skips the settle delay when the write faults" {
 }
 
 test "a hand-built device with no read callback answers null_ptr" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{
         .bus = .{ .write_reg = &mockWrite, .delay_ms = &mockDelay },
@@ -528,6 +570,7 @@ test "a hand-built device with no read callback answers null_ptr" {
 }
 
 test "a hand-built device with no write callback answers null_ptr" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{
         .bus = .{ .read_reg = &mockRead, .delay_ms = &mockDelay },
@@ -539,6 +582,7 @@ test "a hand-built device with no write callback answers null_ptr" {
 }
 
 test "a hand-built device with no delay callback still streams" {
+    test_fw_core.log.on_error = mockLogEmitError;
     mock.reset();
     var device: abi.Device = .{
         .bus = .{ .read_reg = &mockRead, .write_reg = &mockWrite },
@@ -550,6 +594,7 @@ test "a hand-built device with no delay callback still streams" {
 }
 
 test "exported layouts match the caller-owned c structs" {
+    test_fw_core.log.on_error = mockLogEmitError;
     const word = @sizeOf(usize);
     try testing.expectEqual(word * 4, @sizeOf(abi.Bus));
     try testing.expectEqual(word * 5, @sizeOf(abi.Device));

@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
 
 comptime {
     _ = @import("host_box_shims.zig");
@@ -17,7 +18,7 @@ comptime {
 /// records the last guard message so each refusal can be told apart.
 var last_message: ?[*:0]const u8 = null;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
+fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
@@ -67,6 +68,7 @@ const Recorder = struct {
         styled_face = null;
         styled_weight = null;
         styled_size = null;
+        test_fw_core.log.on_error = observeLogError;
         last_message = null;
     }
 

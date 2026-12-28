@@ -71,7 +71,7 @@ comptime {
 pub const header_crc_span: u32 = @sizeOf(EntryHeader) - @sizeOf(u32);
 
 /// Fold a block into a seeded and finalised CRC-32/ISO-HDLC value bit by bit,
-/// exactly as `priv_cache_store_crc32` does (no lookup table, so no .rodata).
+/// matching `mount.crc32` (no lookup table, so no .rodata).
 pub fn crc32(data: []const u8) u32 {
     var crc: u32 = crc32_seed;
     for (data) |byte| {
@@ -110,7 +110,7 @@ pub fn indexUsed(entries: []const Entry) u16 {
     return used;
 }
 
-/// Slot holding `key`, or null when absent (`priv_cache_store_index_find`).
+/// Slot holding `key`, or null when absent (`mount.indexFind`).
 pub fn findKey(entries: []const Entry, key: u32) ?u16 {
     for (entries, 0..) |entry, slot| {
         if (!inUse(entry)) continue;

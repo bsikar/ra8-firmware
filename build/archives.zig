@@ -86,6 +86,23 @@ pub const archive_free_libs = [_][]const u8{
     "ra8_dfu_device",
     "ra8_rot",
     "ra8_tz_secure_boot",
+    // Wave 5A: already pure-Zig (0 export fn, 0 extern fn)
+    "fw_diag",
+    "fw_log",
+    "fw_fonts",
+    "fw_os",
+    "fw_os_audio",
+    "fw_os_diagnostics",
+    "fw_os_security",
+    "fw_os_sync",
+    "fw_rpc_rtos",
+    "fw_drv_audio",
+    "fw_drv_camera",
+    "fw_drv_comms",
+    "fw_drv_display",
+    "fw_drv_power",
+    "fw_drv_rtc",
+    "fw_drv_sensors",
 };
 
 const ArchiveRef = struct { dep: []const u8, artifact: []const u8 };
@@ -258,6 +275,24 @@ test "isArchiveFree skips dissolved Wave 1 pure-Zig libs and keeps documented br
     try std.testing.expect(isArchiveFree("fw_secure_app"));
     try std.testing.expect(isArchiveFree("ra8_tz_secure_boot"));
     try std.testing.expect(isArchiveFree("fw_app"));
+    try std.testing.expectEqual(@as(usize, 68), archive_free_libs.len);
+    // Wave 5A pure-Zig libs:
+    try std.testing.expect(isArchiveFree("fw_diag"));
+    try std.testing.expect(isArchiveFree("fw_log"));
+    try std.testing.expect(isArchiveFree("fw_fonts"));
+    try std.testing.expect(isArchiveFree("fw_os"));
+    try std.testing.expect(isArchiveFree("fw_os_audio"));
+    try std.testing.expect(isArchiveFree("fw_os_diagnostics"));
+    try std.testing.expect(isArchiveFree("fw_os_security"));
+    try std.testing.expect(isArchiveFree("fw_os_sync"));
+    try std.testing.expect(isArchiveFree("fw_rpc_rtos"));
+    try std.testing.expect(isArchiveFree("fw_drv_audio"));
+    try std.testing.expect(isArchiveFree("fw_drv_camera"));
+    try std.testing.expect(isArchiveFree("fw_drv_comms"));
+    try std.testing.expect(isArchiveFree("fw_drv_display"));
+    try std.testing.expect(isArchiveFree("fw_drv_power"));
+    try std.testing.expect(isArchiveFree("fw_drv_rtc"));
+    try std.testing.expect(isArchiveFree("fw_drv_sensors"));
     // Remaining documented Wave 1 bridges (`ra8_hal` / `c6_camera_server` externs):
     try std.testing.expect(!isArchiveFree("fw_ov5640"));
     try std.testing.expect(!isArchiveFree("fw_audio"));

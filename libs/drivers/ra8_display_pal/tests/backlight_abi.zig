@@ -7,15 +7,12 @@
 
 const std = @import("std");
 const backlight_abi = @import("backlight_abi");
+const test_fw_core = @import("test_fw_core");
 
 var log_calls: usize = 0;
 
-fn emitLogError(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {
+fn emitLogError(_: [*:0]const u8, _: [*:0]const u8) void {
     log_calls += 1;
-}
-
-comptime {
-    @export(&emitLogError, .{ .name = "ra8_log_emit_error" });
 }
 
 const FakePwm = struct {
@@ -29,6 +26,7 @@ const FakePwm = struct {
     var last_gate: u8 = 0xFF;
 
     fn reset() void {
+        test_fw_core.log.on_error = emitLogError;
         open_calls = 0;
         close_calls = 0;
         start_calls = 0;

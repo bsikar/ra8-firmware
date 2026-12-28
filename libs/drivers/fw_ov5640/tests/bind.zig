@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const test_fw_core = @import("test_fw_core");
 const ov5640 = @import("ov5640");
 
 const binder = ov5640.binder;
@@ -21,7 +22,7 @@ const nack: u16 = 0x407;
 var log_count: u32 = 0;
 
 /// Link-time substitute for the real `fw_core` log sink.
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {
+fn mockLogEmitError(_: [*:0]const u8, _: [*:0]const u8) void {
     log_count += 1;
 }
 
@@ -88,20 +89,24 @@ fn fakeDelay(_: ?*anyopaque, _: u32) callconv(.c) void {
 }
 
 test "a register pointer goes out big-endian, high byte first" {
+    test_fw_core.log.on_error = mockLogEmitError;
     try testing.expectEqualSlices(u8, &.{ 0x30, 0x0A }, &framing.packReg(0x300A));
     try testing.expectEqualSlices(u8, &.{ 0x00, 0xFF }, &framing.packReg(0x00FF));
 }
 
 test "a write frame stages the pointer then the value" {
+    test_fw_core.log.on_error = mockLogEmitError;
     try testing.expectEqualSlices(u8, &.{ 0x38, 0x21, 0x07 }, &framing.packWrite(0x3821, 0x07));
 }
 
 test "the wire sizes match the header's constants" {
+    test_fw_core.log.on_error = mockLogEmitError;
     try testing.expectEqual(@as(usize, 2), framing.wire.reg_bytes);
     try testing.expectEqual(@as(usize, 3), framing.wire.frame_bytes);
 }
 
 test "bind rejects each null argument in the C's order" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device: driver.Device = .{};
     var context: binder.I2cCtx = .{};
     const ops = FakeBus.ops();
@@ -113,6 +118,7 @@ test "bind rejects each null argument in the C's order" {
 }
 
 test "bind rejects a seam missing write or transfer" {
+    test_fw_core.log.on_error = mockLogEmitError;
     var device: driver.Device = .{};
     var context: binder.I2cCtx = .{};
 
@@ -126,6 +132,7 @@ test "bind rejects a seam missing write or transfer" {
 }
 
 test "a bound device carries the seam, the trampolines and the primary address" {
+    test_fw_core.log.on_error = mockLogEmitError;
     FakeBus.reset();
     var device: driver.Device = .{};
     var context: binder.I2cCtx = .{};
@@ -140,6 +147,7 @@ test "a bound device carries the seam, the trampolines and the primary address" 
 }
 
 test "a read is one write-restart-read of the two-byte pointer" {
+    test_fw_core.log.on_error = mockLogEmitError;
     FakeBus.reset();
     FakeBus.read_back = 0x56;
     var device: driver.Device = .{};
@@ -157,6 +165,7 @@ test "a read is one write-restart-read of the two-byte pointer" {
 }
 
 test "a write is one framed transaction terminated with stop" {
+    test_fw_core.log.on_error = mockLogEmitError;
     FakeBus.reset();
     var device: driver.Device = .{};
     var context: binder.I2cCtx = .{};
@@ -170,6 +179,7 @@ test "a write is one framed transaction terminated with stop" {
 }
 
 test "the binder forwards the seam's own cookie, not the binding state" {
+    test_fw_core.log.on_error = mockLogEmitError;
     FakeBus.reset();
     var marker: u32 = 0xA5;
     var device: driver.Device = .{};
@@ -183,6 +193,7 @@ test "the binder forwards the seam's own cookie, not the binding state" {
 }
 
 test "a transport refusal passes through untouched" {
+    test_fw_core.log.on_error = mockLogEmitError;
     FakeBus.reset();
     FakeBus.write_status = nack;
     FakeBus.transfer_status = nack;
@@ -197,6 +208,7 @@ test "a transport refusal passes through untouched" {
 }
 
 test "the bound delay callback is the one the caller supplied" {
+    test_fw_core.log.on_error = mockLogEmitError;
     FakeBus.reset();
     var device: driver.Device = .{};
     var context: binder.I2cCtx = .{};
@@ -209,11 +221,13 @@ test "the bound delay callback is the one the caller supplied" {
 }
 
 test "the binding state is the house seam, copied by value" {
+    test_fw_core.log.on_error = mockLogEmitError;
     try testing.expectEqual(@sizeOf(binder.BusOps), @sizeOf(binder.I2cCtx));
     try testing.expectEqual(@as(usize, 0), @offsetOf(binder.I2cCtx, "bus"));
 }
 
 test "bound trampolines reject null ctx, null out_value, and zeroed I2cCtx cleanly" {
+    test_fw_core.log.on_error = mockLogEmitError;
     FakeBus.reset();
     var device: driver.Device = .{};
     var context: binder.I2cCtx = .{};
