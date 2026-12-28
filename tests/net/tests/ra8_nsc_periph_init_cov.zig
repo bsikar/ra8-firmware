@@ -2,71 +2,38 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Coverage-focused unit tests for libs/security/ra8_nsc/src/ra8_nsc_periph_init.zig.
-//! Link-wrapped fault tests + ordered s_initialized latch MC/DC vectors.
+//! MSTP fault injection + ordered s_initialized latch idempotency vectors.
+//!
+//! Note (W5B/W5C): Wave 5A migrated `ra8_nsc_periph_init.zig` to direct Zig
+//! `hal.abi.ra8_{pwr,isr,dma}_init` calls, so legacy `-Wl,--wrap=` link-time
+//! interposition (`__real_*`/`__wrap_*`) was removed. If per-dependency fault
+//! injection for `pwr`/`isr`/`dma` init is still desired, add a pure-Zig DI
+//! hook seam in `libs/security/ra8_nsc/src/ra8_nsc_periph_init.zig` in W5C.
 
 const std = @import("std");
-const c = @import("net_api");
-
-const DepFault = enum(u8) {
-    none = 0,
-    pwr,
-    isr,
-    dma,
-};
-
-var dep_fault: DepFault = .none;
-
-extern "c" fn __real_ra8_pwr_init() c.Ra8Err;
-extern "c" fn __real_ra8_isr_init() c.Ra8Err;
-extern "c" fn __real_ra8_dma_init() c.Ra8Err;
-
-export fn __wrap_ra8_pwr_init() callconv(.c) c.Ra8Err {
-    return if (dep_fault == .pwr) c.hw_timeout else __real_ra8_pwr_init();
-}
-
-export fn __wrap_ra8_isr_init() callconv(.c) c.Ra8Err {
-    return if (dep_fault == .isr) c.hw_timeout else __real_ra8_isr_init();
-}
-
-export fn __wrap_ra8_dma_init() callconv(.c) c.Ra8Err {
-    return if (dep_fault == .dma) c.hw_timeout else __real_ra8_dma_init();
-}
+const fw_core = @import("fw_core");
+const ra8_regs = @import("ra8_regs");
+const ra8_nsc = @import("ra8_nsc");
+const mocks = @import("ra8_test_mocks");
+const fw_err = fw_core.err;
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    c.ra8_fake_mmio_reset();
-    dep_fault = .none;
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
 }
 
-fn testMstpFaultFirstCall() !void {
+test "ra8_nsc_periph_init: MSTP fault on first call" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRA));
-    try std.testing.expectEqual(c.hw_init_failed, c.ra8_nsc_periph_init());
-    c.ra8_fake_mmio_reset();
+    try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(&ra8_regs.mstp.ra8_mstp().*.MSTPCRA));
+    try std.testing.expectEqual(fw_err.hw_init_failed, ra8_nsc.ra8_nsc_periph_init());
+    mocks.ra8_fake_mmio_reset();
 }
 
-fn testDepFaults() !void {
-    const faults = [_]DepFault{ .pwr, .isr, .dma };
-    for (faults) |fault| {
-        prep();
-        dep_fault = fault;
-        try std.testing.expectEqual(c.hw_init_failed, c.ra8_nsc_periph_init());
-        dep_fault = .none;
-    }
-}
-
-fn testSuccessAndIdempotency() !void {
+test "ra8_nsc_periph_init: success and s_initialized idempotency" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
-}
-
-pub fn main() u8 {
-    testMstpFaultFirstCall() catch return 1;
-    testDepFaults() catch return 1;
-    testSuccessAndIdempotency() catch return 1;
-    return 0;
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
 }

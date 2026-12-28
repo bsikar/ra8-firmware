@@ -6,8 +6,11 @@
 //! crypto stubs (TRNG, key vault challenge, RSIP key-wrap).
 
 const std = @import("std");
-const c = @import("security_api");
-const rsip_ext = @import("ra8_hal_ext").rsip_ext(c);
+const fw_core = @import("fw_core");
+const fw_secure_app = @import("fw_secure_app");
+const hal = @import("ra8_hal");
+const fw_err = fw_core.err;
+const sec = fw_secure_app.abi;
 
 const stub_trng_len: usize = 32;
 const stub_key_bytes: usize = 32;
@@ -20,10 +23,10 @@ test "stub-gate: TRNG is a reachable deterministic PRNG (insecure)" {
     var a: [stub_trng_len]u8 = @splat(0);
     var b: [stub_trng_len]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
-    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&a, stub_trng_len));
-    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
-    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&b, stub_trng_len));
+    try std.testing.expectEqual(fw_err.ok, sec.trngReset());
+    try std.testing.expectEqual(fw_err.ok, sec.trngRead(&a, stub_trng_len));
+    try std.testing.expectEqual(fw_err.ok, sec.trngReset());
+    try std.testing.expectEqual(fw_err.ok, sec.trngRead(&b, stub_trng_len));
 
     try std.testing.expectEqualSlices(u8, &a, &b);
 
@@ -44,10 +47,10 @@ test "stub-gate: vault store + challenge reachable and deterministic" {
         chal[i] = @intCast(stub_key_bytes - i);
     }
 
-    try std.testing.expectEqual(c.ok, c.fw_key_vault_init());
-    try std.testing.expectEqual(c.ok, c.fw_key_vault_store(stub_slot_zero, &key));
-    try std.testing.expectEqual(c.ok, c.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out1));
-    try std.testing.expectEqual(c.ok, c.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out2));
+    try std.testing.expectEqual(fw_err.ok, sec.fw_key_vault_init());
+    try std.testing.expectEqual(fw_err.ok, sec.fw_key_vault_store(stub_slot_zero, &key));
+    try std.testing.expectEqual(fw_err.ok, sec.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out1));
+    try std.testing.expectEqual(fw_err.ok, sec.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out2));
 
     try std.testing.expectEqualSlices(u8, &out1, &out2);
 }
@@ -60,11 +63,11 @@ test "stub-gate: RSIP key-wrap round-trips (non-cryptographic)" {
     }
 
     try std.testing.expectEqual(
-        c.ok,
-        rsip_ext.ra8_rsip_key_inject_aes(&wrapped, &raw, rsip_ext.ra8_rsip_aes_key_bits_128),
+        fw_err.ok,
+        hal.abi.ra8_rsip_key_inject_aes(&wrapped, &raw, @as(u16, 128)),
     );
     try std.testing.expectEqual(
-        c.ok,
-        rsip_ext.ra8_rsip_key_validate(&wrapped, rsip_ext.ra8_rsip_wrapped_type_aes),
+        fw_err.ok,
+        hal.abi.ra8_rsip_key_validate(&wrapped, @as(u32, 0xD1D2D3D4)),
     );
 }

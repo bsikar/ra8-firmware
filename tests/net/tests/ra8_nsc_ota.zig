@@ -4,7 +4,10 @@
 //! Unit tests + MC/DC vectors for libs/security/ra8_nsc/src/ra8_nsc_ota.zig.
 
 const std = @import("std");
-const c = @import("net_api");
+const fw_core = @import("fw_core");
+const fw_secure_app = @import("fw_secure_app");
+const ra8_nsc = @import("ra8_nsc");
+const fw_err = fw_core.err;
 
 // MC/DC:
 // Decision:
@@ -16,19 +19,19 @@ const c = @import("net_api");
 // - V2: target=k_ra8_ota_bank_b (1) -> C1=T, C2=F. Decision F (forward).
 // - V3: target=99 (invalid)         -> C1=T, C2=T. Decision T -> invalid_arg.
 test "ra8_nsc_ota_commit MC/DC: target_bank != A && target_bank != B" {
-    _ = c.fw_ota_commit_reset();
+    _ = fw_secure_app.abi.fw_ota_commit_reset();
     // V1: target_bank == A -> C1=F. Decision F, forwards to swap_bank, ok.
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_ota_commit(@intCast(c.ra8_ota_bank_a)));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_ota_commit(@intCast(@as(u8, @backingInt(fw_secure_app.ota.Bank.a)))));
 
-    _ = c.fw_ota_commit_reset();
+    _ = fw_secure_app.abi.fw_ota_commit_reset();
     // V2: target_bank == B -> C1=T, C2=F. Decision F, forwards, ok.
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_ota_commit(@intCast(c.ra8_ota_bank_b)));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_ota_commit(@intCast(@as(u8, @backingInt(fw_secure_app.ota.Bank.b)))));
 
-    _ = c.fw_ota_commit_reset();
+    _ = fw_secure_app.abi.fw_ota_commit_reset();
     // V3: target_bank == 99 -> C1=T, C2=T. Decision T, invalid_arg.
-    try std.testing.expectEqual(c.invalid_arg, c.ra8_nsc_ota_commit(99));
+    try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_ota_commit(99));
 }
 
 test "ra8_nsc_flash_bank_config forwards (no compound decisions)" {
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_flash_bank_config(0x0));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_flash_bank_config(0x0));
 }

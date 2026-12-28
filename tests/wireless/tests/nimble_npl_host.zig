@@ -4,23 +4,63 @@
 //! Deterministic host-side NimBLE NPL backend for wireless integration tests.
 
 const std = @import("std");
-const c = @import("wireless_api");
+const ble_host = @import("ra8_ble_host");
+
+pub const BleNplTime = u32;
+pub const BleNplStime = i32;
+pub const nimble_host_evq_cap: u16 = 64;
+
+pub const BleNplError = c_uint;
+pub const BLE_NPL_OK: BleNplError = 0;
+pub const BLE_NPL_INVALID_PARAM: BleNplError = 3;
+pub const BLE_NPL_TIMEOUT: BleNplError = 6;
+
+pub const BleNplEventFn = fn (?*Event) callconv(.c) void;
+pub const PumpFn = ?*const fn (?*anyopaque) void;
+
+pub const Event = extern struct {
+    queued: u8 = 0,
+    @"fn": ?*const BleNplEventFn = null,
+    arg: ?*anyopaque = null,
+};
+
+pub const Eventq = extern struct {
+    ring: [nimble_host_evq_cap]?*Event = @splat(null),
+    head: u16 = 0,
+    tail: u16 = 0,
+    count: u16 = 0,
+};
+
+pub const Callout = extern struct {
+    evq: ?*Eventq = null,
+    ev: Event = .{},
+    ticks: BleNplTime = 0,
+    active: bool = false,
+};
+
+pub const Mutex = extern struct {
+    depth: u32 = 0,
+};
+
+pub const Sem = extern struct {
+    count: u16 = 0,
+};
 
 const sem_pump_limit: u32 = 64;
 const max_callouts: usize = 32;
 const sem_max: u16 = 0xFFFF;
 
-var now_ticks: c.BleNplTime = 0;
+var now_ticks: BleNplTime = 0;
 var crit_nesting: u32 = 0;
-var test_pump_cb: c.NimbleNplHostPumpFn = null;
+var test_pump_cb: PumpFn = null;
 var pump_ctx: ?*anyopaque = null;
-var callouts: [max_callouts]?*c.struct_ble_npl_callout = @splat(null);
+var callouts: [max_callouts]?*Callout = @splat(null);
 var callout_count: usize = 0;
 
-pub export fn nimble_npl_host_set_pump(
-    pump_cb: c.NimbleNplHostPumpFn,
+pub fn nimble_npl_host_set_pump(
+    pump_cb: PumpFn,
     ctx: ?*anyopaque,
-) callconv(.c) void {
+) void {
     test_pump_cb = pump_cb;
     pump_ctx = ctx;
 }
@@ -44,14 +84,14 @@ fn hostEventRun(ev: ?*anyopaque) callconv(.c) void {
     ble_npl_event_run(@ptrCast(@alignCast(ev)));
 }
 
-pub export fn nimble_npl_host_reset() callconv(.c) void {
+pub fn nimble_npl_host_reset() void {
     now_ticks = 0;
     crit_nesting = 0;
     test_pump_cb = null;
     pump_ctx = null;
     callout_count = 0;
     callouts = @splat(null);
-    c.ble_npl_set_ops(.{
+    ble_host.npl.setOps(.{
         .eventq_init = hostEventqInit,
         .eventq_put = hostEventqPut,
         .eventq_get = hostEventqGet,
@@ -64,12 +104,12 @@ pub export fn nimble_npl_host_reset() callconv(.c) void {
     });
 }
 
-pub export fn nimble_npl_host_tick(delta_ms: u32) callconv(.c) void {
-    now_ticks +%= @as(c.BleNplTime, delta_ms);
+pub fn nimble_npl_host_tick(delta_ms: u32) void {
+    now_ticks +%= @as(BleNplTime, delta_ms);
     for (callouts[0..callout_count]) |maybe_co| {
         const co = maybe_co orelse continue;
         if (!co.active) continue;
-        const delta: c.BleNplStime = @bitCast(now_ticks -% co.ticks);
+        const delta: BleNplStime = @bitCast(now_ticks -% co.ticks);
         if (delta >= 0) {
             co.active = false;
             if (co.evq) |evq| {
@@ -81,26 +121,26 @@ pub export fn nimble_npl_host_tick(delta_ms: u32) callconv(.c) void {
     }
 }
 
-pub export fn ble_npl_os_started() callconv(.c) bool {
+pub fn ble_npl_os_started() bool {
     return true;
 }
 
-pub export fn ble_npl_get_current_task_id() callconv(.c) ?*anyopaque {
+pub fn ble_npl_get_current_task_id() ?*anyopaque {
     const Token = struct {
         var main_task_token: u8 = 0;
     };
     return @ptrCast(&Token.main_task_token);
 }
 
-pub export fn ble_npl_eventq_init(evq: ?*c.struct_ble_npl_eventq) callconv(.c) void {
+pub fn ble_npl_eventq_init(evq: ?*Eventq) void {
     const q = evq orelse return;
-    q.* = c.struct_ble_npl_eventq{};
+    q.* = Eventq{};
 }
 
-pub export fn ble_npl_eventq_get(
-    evq: ?*c.struct_ble_npl_eventq,
-    tmo: c.BleNplTime,
-) callconv(.c) ?*c.struct_ble_npl_event {
+pub fn ble_npl_eventq_get(
+    evq: ?*Eventq,
+    tmo: BleNplTime,
+) ?*Event {
     const q = evq orelse return null;
     if (q.count == 0 and tmo != 0) {
         if (test_pump_cb) |pump| {
@@ -110,7 +150,7 @@ pub export fn ble_npl_eventq_get(
     if (q.count == 0) {
         return null;
     }
-    const cap: usize = @intCast(c.nimble_host_evq_cap);
+    const cap: usize = @intCast(nimble_host_evq_cap);
     const ev = q.ring[q.head];
     q.ring[q.head] = null;
     q.head = @intCast((@as(usize, q.head) + 1) % cap);
@@ -121,14 +161,14 @@ pub export fn ble_npl_eventq_get(
     return ev;
 }
 
-pub export fn ble_npl_eventq_put(
-    evq: ?*c.struct_ble_npl_eventq,
-    ev: ?*c.struct_ble_npl_event,
-) callconv(.c) void {
+pub fn ble_npl_eventq_put(
+    evq: ?*Eventq,
+    ev: ?*Event,
+) void {
     const q = evq orelse return;
     const e = ev orelse return;
     if (e.queued != 0) return;
-    const cap: usize = @intCast(c.nimble_host_evq_cap);
+    const cap: usize = @intCast(nimble_host_evq_cap);
     if (q.count >= cap) return;
     q.ring[q.tail] = e;
     q.tail = @intCast((@as(usize, q.tail) + 1) % cap);
@@ -136,10 +176,10 @@ pub export fn ble_npl_eventq_put(
     e.queued = 1;
 }
 
-pub export fn ble_npl_eventq_remove(
-    evq: ?*c.struct_ble_npl_eventq,
-    ev: ?*c.struct_ble_npl_event,
-) callconv(.c) void {
+pub fn ble_npl_eventq_remove(
+    evq: ?*Eventq,
+    ev: ?*Event,
+) void {
     const q = evq orelse return;
     const target = ev orelse return;
     if (target.queued == 0) return;
@@ -155,85 +195,85 @@ pub export fn ble_npl_eventq_remove(
     target.queued = 0;
 }
 
-pub export fn ble_npl_event_init(
-    ev: ?*c.struct_ble_npl_event,
-    fn_cb: ?*const c.ble_npl_event_fn,
+pub fn ble_npl_event_init(
+    ev: ?*Event,
+    fn_cb: ?*const BleNplEventFn,
     arg: ?*anyopaque,
-) callconv(.c) void {
+) void {
     const e = ev orelse return;
-    e.* = c.struct_ble_npl_event{};
+    e.* = Event{};
     e.@"fn" = fn_cb;
     e.arg = arg;
 }
 
-pub export fn ble_npl_event_is_queued(ev: ?*c.struct_ble_npl_event) callconv(.c) bool {
+pub fn ble_npl_event_is_queued(ev: ?*Event) bool {
     const e = ev orelse return false;
     return e.queued != 0;
 }
 
-pub export fn ble_npl_event_get_arg(ev: ?*c.struct_ble_npl_event) callconv(.c) ?*anyopaque {
+pub fn ble_npl_event_get_arg(ev: ?*Event) ?*anyopaque {
     const e = ev orelse return null;
     return e.arg;
 }
 
-pub export fn ble_npl_event_set_arg(
-    ev: ?*c.struct_ble_npl_event,
+pub fn ble_npl_event_set_arg(
+    ev: ?*Event,
     arg: ?*anyopaque,
-) callconv(.c) void {
+) void {
     const e = ev orelse return;
     e.arg = arg;
 }
 
-pub export fn ble_npl_eventq_is_empty(evq: ?*c.struct_ble_npl_eventq) callconv(.c) bool {
+pub fn ble_npl_eventq_is_empty(evq: ?*Eventq) bool {
     const q = evq orelse return true;
     return q.count == 0;
 }
 
-pub export fn ble_npl_event_run(ev: ?*c.struct_ble_npl_event) callconv(.c) void {
+pub fn ble_npl_event_run(ev: ?*Event) void {
     const e = ev orelse return;
     if (e.@"fn") |cb| {
         cb(e);
     }
 }
 
-pub export fn ble_npl_mutex_init(mu: ?*c.struct_ble_npl_mutex) callconv(.c) c.BleNplError {
-    const m = mu orelse return c.BLE_NPL_INVALID_PARAM;
+pub fn ble_npl_mutex_init(mu: ?*Mutex) BleNplError {
+    const m = mu orelse return BLE_NPL_INVALID_PARAM;
     m.depth = 0;
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_mutex_pend(
-    mu: ?*c.struct_ble_npl_mutex,
-    timeout: c.BleNplTime,
-) callconv(.c) c.BleNplError {
+pub fn ble_npl_mutex_pend(
+    mu: ?*Mutex,
+    timeout: BleNplTime,
+) BleNplError {
     _ = timeout;
-    const m = mu orelse return c.BLE_NPL_INVALID_PARAM;
+    const m = mu orelse return BLE_NPL_INVALID_PARAM;
     m.depth += 1;
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_mutex_release(mu: ?*c.struct_ble_npl_mutex) callconv(.c) c.BleNplError {
-    const m = mu orelse return c.BLE_NPL_INVALID_PARAM;
+pub fn ble_npl_mutex_release(mu: ?*Mutex) BleNplError {
+    const m = mu orelse return BLE_NPL_INVALID_PARAM;
     if (m.depth > 0) {
         m.depth -= 1;
     }
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_sem_init(
-    sem: ?*c.struct_ble_npl_sem,
+pub fn ble_npl_sem_init(
+    sem: ?*Sem,
     tokens: u16,
-) callconv(.c) c.BleNplError {
-    const s = sem orelse return c.BLE_NPL_INVALID_PARAM;
+) BleNplError {
+    const s = sem orelse return BLE_NPL_INVALID_PARAM;
     s.count = tokens;
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_sem_pend(
-    sem: ?*c.struct_ble_npl_sem,
-    timeout: c.BleNplTime,
-) callconv(.c) c.BleNplError {
-    const s = sem orelse return c.BLE_NPL_INVALID_PARAM;
+pub fn ble_npl_sem_pend(
+    sem: ?*Sem,
+    timeout: BleNplTime,
+) BleNplError {
+    const s = sem orelse return BLE_NPL_INVALID_PARAM;
     if (s.count == 0 and timeout > 0) {
         if (test_pump_cb) |pump| {
             var i: u32 = 0;
@@ -243,33 +283,33 @@ pub export fn ble_npl_sem_pend(
         }
     }
     if (s.count == 0) {
-        return c.BLE_NPL_TIMEOUT;
+        return BLE_NPL_TIMEOUT;
     }
     s.count -= 1;
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_sem_release(sem: ?*c.struct_ble_npl_sem) callconv(.c) c.BleNplError {
-    const s = sem orelse return c.BLE_NPL_INVALID_PARAM;
+pub fn ble_npl_sem_release(sem: ?*Sem) BleNplError {
+    const s = sem orelse return BLE_NPL_INVALID_PARAM;
     if (s.count < sem_max) {
         s.count += 1;
     }
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_sem_get_count(sem: ?*c.struct_ble_npl_sem) callconv(.c) u16 {
+pub fn ble_npl_sem_get_count(sem: ?*Sem) u16 {
     const s = sem orelse return 0;
     return s.count;
 }
 
-pub export fn ble_npl_callout_init(
-    co: ?*c.struct_ble_npl_callout,
-    evq: ?*c.struct_ble_npl_eventq,
-    ev_cb: ?*const c.ble_npl_event_fn,
+pub fn ble_npl_callout_init(
+    co: ?*Callout,
+    evq: ?*Eventq,
+    ev_cb: ?*const BleNplEventFn,
     ev_arg: ?*anyopaque,
-) callconv(.c) void {
+) void {
     const callout = co orelse return;
-    callout.* = c.struct_ble_npl_callout{};
+    callout.* = Callout{};
     callout.evq = evq;
     callout.ev.@"fn" = ev_cb;
     callout.ev.arg = ev_arg;
@@ -287,92 +327,92 @@ pub export fn ble_npl_callout_init(
     }
 }
 
-pub export fn ble_npl_callout_reset(
-    co: ?*c.struct_ble_npl_callout,
-    ticks: c.BleNplTime,
-) callconv(.c) c.BleNplError {
-    const callout = co orelse return c.BLE_NPL_INVALID_PARAM;
+pub fn ble_npl_callout_reset(
+    co: ?*Callout,
+    ticks: BleNplTime,
+) BleNplError {
+    const callout = co orelse return BLE_NPL_INVALID_PARAM;
     callout.ticks = now_ticks +% ticks;
     callout.active = true;
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_callout_stop(co: ?*c.struct_ble_npl_callout) callconv(.c) void {
+pub fn ble_npl_callout_stop(co: ?*Callout) void {
     const callout = co orelse return;
     callout.active = false;
 }
 
-pub export fn ble_npl_callout_is_active(co: ?*c.struct_ble_npl_callout) callconv(.c) bool {
+pub fn ble_npl_callout_is_active(co: ?*Callout) bool {
     const callout = co orelse return false;
     return callout.active;
 }
 
-pub export fn ble_npl_callout_get_ticks(co: ?*c.struct_ble_npl_callout) callconv(.c) c.BleNplTime {
+pub fn ble_npl_callout_get_ticks(co: ?*Callout) BleNplTime {
     const callout = co orelse return 0;
     return callout.ticks;
 }
 
-pub export fn ble_npl_callout_remaining_ticks(
-    co: ?*c.struct_ble_npl_callout,
-    time: c.BleNplTime,
-) callconv(.c) c.BleNplTime {
+pub fn ble_npl_callout_remaining_ticks(
+    co: ?*Callout,
+    time: BleNplTime,
+) BleNplTime {
     const callout = co orelse return 0;
-    const delta: c.BleNplStime = @bitCast(callout.ticks -% time);
+    const delta: BleNplStime = @bitCast(callout.ticks -% time);
     return if (delta > 0) @intCast(delta) else 0;
 }
 
-pub export fn ble_npl_callout_set_arg(
-    co: ?*c.struct_ble_npl_callout,
+pub fn ble_npl_callout_set_arg(
+    co: ?*Callout,
     arg: ?*anyopaque,
-) callconv(.c) void {
+) void {
     const callout = co orelse return;
     callout.ev.arg = arg;
 }
 
-pub export fn ble_npl_time_get() callconv(.c) c.BleNplTime {
+pub fn ble_npl_time_get() BleNplTime {
     return now_ticks;
 }
 
-pub export fn ble_npl_time_ms_to_ticks(
+pub fn ble_npl_time_ms_to_ticks(
     ms: u32,
-    out_ticks: ?*c.BleNplTime,
-) callconv(.c) c.BleNplError {
-    const out = out_ticks orelse return c.BLE_NPL_INVALID_PARAM;
-    out.* = @as(c.BleNplTime, ms);
-    return c.BLE_NPL_OK;
+    out_ticks: ?*BleNplTime,
+) BleNplError {
+    const out = out_ticks orelse return BLE_NPL_INVALID_PARAM;
+    out.* = @as(BleNplTime, ms);
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_time_ticks_to_ms(
-    ticks: c.BleNplTime,
+pub fn ble_npl_time_ticks_to_ms(
+    ticks: BleNplTime,
     out_ms: ?*u32,
-) callconv(.c) c.BleNplError {
-    const out = out_ms orelse return c.BLE_NPL_INVALID_PARAM;
+) BleNplError {
+    const out = out_ms orelse return BLE_NPL_INVALID_PARAM;
     out.* = @as(u32, ticks);
-    return c.BLE_NPL_OK;
+    return BLE_NPL_OK;
 }
 
-pub export fn ble_npl_time_ms_to_ticks32(ms: u32) callconv(.c) c.BleNplTime {
-    return @as(c.BleNplTime, ms);
+pub fn ble_npl_time_ms_to_ticks32(ms: u32) BleNplTime {
+    return @as(BleNplTime, ms);
 }
 
-pub export fn ble_npl_time_ticks_to_ms32(ticks: c.BleNplTime) callconv(.c) u32 {
+pub fn ble_npl_time_ticks_to_ms32(ticks: BleNplTime) u32 {
     return @as(u32, ticks);
 }
 
-pub export fn ble_npl_time_delay(ticks: c.BleNplTime) callconv(.c) void {
+pub fn ble_npl_time_delay(ticks: BleNplTime) void {
     nimble_npl_host_tick(@as(u32, ticks));
 }
 
-pub export fn ble_npl_hw_enter_critical() callconv(.c) u32 {
+pub fn ble_npl_hw_enter_critical() u32 {
     const prev = crit_nesting;
     crit_nesting += 1;
     return prev;
 }
 
-pub export fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
+pub fn ble_npl_hw_exit_critical(ctx: u32) void {
     crit_nesting = ctx;
 }
 
-pub export fn ble_npl_hw_is_in_critical() callconv(.c) bool {
+pub fn ble_npl_hw_is_in_critical() bool {
     return crit_nesting > 0;
 }

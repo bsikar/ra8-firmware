@@ -5,7 +5,11 @@
 //! Exercises AEAD MC/DC vectors and scratch overflow paths of `fw_crypto`.
 
 const std = @import("std");
-const c = @import("security_api");
+const fw_core = @import("fw_core");
+const fw_crypto = @import("fw_crypto");
+const fw_err = fw_core.err;
+const psa = fw_crypto.abi;
+const vocab = fw_crypto.vocab;
 
 const t_plain_len: usize = 240;
 const psa_mcdc_short_aad: usize = 4;
@@ -25,222 +29,222 @@ const test_nonce = [12]u8{
 };
 
 fn prepInit() !void {
-    _ = c.fw_crypto_deinit();
-    try std.testing.expectEqual(c.ok, c.fw_crypto_init());
+    _ = psa.fw_crypto_deinit();
+    try std.testing.expectEqual(fw_err.ok, psa.fw_crypto_init());
 }
 
 fn teardown() void {
-    _ = c.fw_crypto_deinit();
+    _ = psa.fw_crypto_deinit();
 }
 
-fn importAes(usage: c.FwPsaKeyUsage) !c.FwPsaKey {
-    const attr: c.FwPsaKeyAttr = .{
-        .type = c.ra8_psa_key_type_aes,
-        .alg = c.ra8_psa_alg_aes_gcm,
+fn importAes(usage: u32) !?*anyopaque {
+    const attr: fw_crypto.KeyAttr = .{
+        .type = vocab.KeyType.aes,
+        .alg = vocab.Alg.aes_gcm,
         .usage = usage,
     };
-    var k: c.FwPsaKey = null;
-    try std.testing.expectEqual(c.ok, c.fw_psa_key_import(&k, &attr, &test_aes_key, test_aes_key.len));
+    var k: ?*anyopaque = null;
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_key_import(&k, &attr, &test_aes_key, test_aes_key.len));
     return k;
 }
 
-fn encStd(key: c.FwPsaKey, aad: ?[*]const u8, aad_len: usize, plain: ?[*]const u8, plain_len: usize) c.Ra8Err {
-    var out: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+fn encStd(key: ?*anyopaque, aad: ?[*]const u8, aad_len: usize, plain: ?[*]const u8, plain_len: usize) fw_err.Err {
+    var out: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ol: usize = 0;
-    return c.fw_psa_aead_encrypt(key, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, aad, aad_len, plain, plain_len, &out, out.len, &ol);
+    return psa.fw_psa_aead_encrypt(key, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, aad, aad_len, plain, plain_len, &out, out.len, &ol);
 }
 
-fn encCt(key: c.FwPsaKey, aad: ?[*]const u8, aad_len: usize, plain_len: usize, ct: [*]u8, ct_len: *usize) c.Ra8Err {
+fn encCt(key: ?*anyopaque, aad: ?[*]const u8, aad_len: usize, plain_len: usize, ct: [*]u8, ct_len: *usize) fw_err.Err {
     const plain: [psa_mcdc_plain_len]u8 = @splat(0);
-    return c.fw_psa_aead_encrypt(key, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, aad, aad_len, &plain, plain_len, ct, plain_len + c.ra8_psa_gcm_tag_len, ct_len);
+    return psa.fw_psa_aead_encrypt(key, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, aad, aad_len, &plain, plain_len, ct, plain_len + vocab.Limits.gcm_tag_len, ct_len);
 }
 
-fn decStd(key: c.FwPsaKey, aad: ?[*]const u8, aad_len: usize, cipher: ?[*]const u8, cipher_len: usize, out: ?[*]u8, out_cap: usize, out_len: ?*usize) c.Ra8Err {
-    return c.fw_psa_aead_decrypt(key, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, aad, aad_len, cipher, cipher_len, out, out_cap, out_len);
+fn decStd(key: ?*anyopaque, aad: ?[*]const u8, aad_len: usize, cipher: ?[*]const u8, cipher_len: usize, out: ?[*]u8, out_cap: usize, out_len: ?*usize) fw_err.Err {
+    return psa.fw_psa_aead_decrypt(key, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, aad, aad_len, cipher, cipher_len, out, out_cap, out_len);
 }
 
 test "psa MC/DC: aead_encrypt_check (nonce||out||out_len) NULL triple" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt);
+    const k = try importAes(vocab.Usage.encrypt);
     const plain: [psa_mcdc_plain_len]u8 = @splat(0);
-    var out: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    var out: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ol: usize = 0;
 
-    try std.testing.expectEqual(c.ok, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, null, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, &plain, plain.len, null, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, null));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), null, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, &plain, plain.len, null, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, null));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: encrypt_check (plain==NULL&&len) || (aad==NULL&&len)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt);
+    const k = try importAes(vocab.Usage.encrypt);
     const plain: [psa_mcdc_plain_len]u8 = @splat(0);
     const aad: [psa_mcdc_short_aad]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.ok, encStd(k, null, 0, &plain, plain.len));
-    try std.testing.expectEqual(c.invalid_arg, encStd(k, null, 0, null, plain.len));
-    try std.testing.expectEqual(c.ok, encStd(k, null, 0, null, 0));
-    try std.testing.expectEqual(c.invalid_arg, encStd(k, null, aad.len, &plain, plain.len));
-    try std.testing.expectEqual(c.ok, encStd(k, &aad, 0, &plain, plain.len));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, encStd(k, null, 0, &plain, plain.len));
+    try std.testing.expectEqual(fw_err.invalid_arg, encStd(k, null, 0, null, plain.len));
+    try std.testing.expectEqual(fw_err.ok, encStd(k, null, 0, null, 0));
+    try std.testing.expectEqual(fw_err.invalid_arg, encStd(k, null, aad.len, &plain, plain.len));
+    try std.testing.expectEqual(fw_err.ok, encStd(k, &aad, 0, &plain, plain.len));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: encrypt (!valid || alg!=gcm || !usage_encrypt)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt);
+    const k = try importAes(vocab.Usage.encrypt);
     const plain: [psa_mcdc_plain_len]u8 = @splat(0);
-    var out: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    var out: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ol: usize = 0;
 
-    try std.testing.expectEqual(c.ok, encStd(k, null, 0, &plain, plain.len));
-    try std.testing.expectEqual(c.invalid_arg, encStd(null, null, 0, &plain, plain.len));
-    try std.testing.expectEqual(c.invalid_arg, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_sha_256, &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, encStd(k, null, 0, &plain, plain.len));
+    try std.testing.expectEqual(fw_err.invalid_arg, encStd(null, null, 0, &plain, plain.len));
+    try std.testing.expectEqual(fw_err.invalid_arg, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.sha_256), &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
+    _ = psa.fw_psa_key_destroy(k);
 
-    const k2 = try importAes(c.ra8_psa_usage_decrypt);
-    try std.testing.expectEqual(c.invalid_arg, encStd(k2, null, 0, &plain, plain.len));
-    _ = c.fw_psa_key_destroy(k2);
+    const k2 = try importAes(vocab.Usage.decrypt);
+    try std.testing.expectEqual(fw_err.invalid_arg, encStd(k2, null, 0, &plain, plain.len));
+    _ = psa.fw_psa_key_destroy(k2);
 }
 
 test "psa MC/DC: encrypt sizes (nonce_len||out_cap)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt);
+    const k = try importAes(vocab.Usage.encrypt);
     const plain: [psa_mcdc_plain_len]u8 = @splat(0);
-    var out: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    var out: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ol: usize = 0;
 
-    try std.testing.expectEqual(c.ok, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_size, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, psa_mcdc_bad_nonce, null, 0, &plain, plain.len, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_size, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, psa_mcdc_small_outcap, &ol));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_size, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, psa_mcdc_bad_nonce, null, 0, &plain, plain.len, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_size, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &out, psa_mcdc_small_outcap, &ol));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: decrypt_check (nonce||cipher||out_len) NULL triple" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt | c.ra8_psa_usage_decrypt);
-    var ct: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    const k = try importAes(vocab.Usage.encrypt | vocab.Usage.decrypt);
+    var ct: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl: usize = 0;
-    try std.testing.expectEqual(c.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct, &ctl));
+    try std.testing.expectEqual(fw_err.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct, &ctl));
     var out: [psa_mcdc_plain_len]u8 = undefined;
     var ol: usize = 0;
 
-    try std.testing.expectEqual(c.ok, decStd(k, null, 0, &ct, ctl, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, c.fw_psa_aead_decrypt(k, c.ra8_psa_alg_aes_gcm, null, test_nonce.len, null, 0, &ct, ctl, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, decStd(k, null, 0, null, ctl, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, decStd(k, null, 0, &ct, ctl, &out, out.len, null));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, decStd(k, null, 0, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, psa.fw_psa_aead_decrypt(k, @backingInt(vocab.Alg.aes_gcm), null, test_nonce.len, null, 0, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, decStd(k, null, 0, null, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, decStd(k, null, 0, &ct, ctl, &out, out.len, null));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: decrypt_check (aad==NULL && aad_len!=0)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt | c.ra8_psa_usage_decrypt);
+    const k = try importAes(vocab.Usage.encrypt | vocab.Usage.decrypt);
     const aad: [psa_mcdc_short_aad]u8 = @splat(0);
-    var ct: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    var ct: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl: usize = 0;
-    try std.testing.expectEqual(c.ok, encCt(k, &aad, aad.len, psa_mcdc_plain_len, &ct, &ctl));
+    try std.testing.expectEqual(fw_err.ok, encCt(k, &aad, aad.len, psa_mcdc_plain_len, &ct, &ctl));
     var out: [psa_mcdc_plain_len]u8 = undefined;
     var ol: usize = 0;
 
     const v1 = decStd(k, null, 0, &ct, ctl, &out, out.len, &ol);
-    try std.testing.expect(v1 == c.ok or v1 == c.crc_mismatch);
-    try std.testing.expectEqual(c.ok, decStd(k, &aad, aad.len, &ct, ctl, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, decStd(k, null, aad.len, &ct, ctl, &out, out.len, &ol));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expect(v1 == fw_err.ok or v1 == fw_err.crc_mismatch);
+    try std.testing.expectEqual(fw_err.ok, decStd(k, &aad, aad.len, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, decStd(k, null, aad.len, &ct, ctl, &out, out.len, &ol));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: decrypt (!valid || alg!=gcm || !usage_decrypt)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt | c.ra8_psa_usage_decrypt);
-    var ct: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    const k = try importAes(vocab.Usage.encrypt | vocab.Usage.decrypt);
+    var ct: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl: usize = 0;
-    try std.testing.expectEqual(c.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct, &ctl));
+    try std.testing.expectEqual(fw_err.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct, &ctl));
     var out: [psa_mcdc_plain_len]u8 = undefined;
     var ol: usize = 0;
 
-    try std.testing.expectEqual(c.ok, decStd(k, null, 0, &ct, ctl, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, decStd(null, null, 0, &ct, ctl, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, c.fw_psa_aead_decrypt(k, c.ra8_psa_alg_sha_256, &test_nonce, test_nonce.len, null, 0, &ct, ctl, &out, out.len, &ol));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, decStd(k, null, 0, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, decStd(null, null, 0, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, psa.fw_psa_aead_decrypt(k, @backingInt(vocab.Alg.sha_256), &test_nonce, test_nonce.len, null, 0, &ct, ctl, &out, out.len, &ol));
+    _ = psa.fw_psa_key_destroy(k);
 
-    const k2 = try importAes(c.ra8_psa_usage_encrypt);
-    try std.testing.expectEqual(c.invalid_arg, decStd(k2, null, 0, &ct, ctl, &out, out.len, &ol));
-    _ = c.fw_psa_key_destroy(k2);
+    const k2 = try importAes(vocab.Usage.encrypt);
+    try std.testing.expectEqual(fw_err.invalid_arg, decStd(k2, null, 0, &ct, ctl, &out, out.len, &ol));
+    _ = psa.fw_psa_key_destroy(k2);
 }
 
 test "psa MC/DC: decrypt sizes (nonce_len||cipher_len)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt | c.ra8_psa_usage_decrypt);
-    var ct: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    const k = try importAes(vocab.Usage.encrypt | vocab.Usage.decrypt);
+    var ct: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl: usize = 0;
-    try std.testing.expectEqual(c.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct, &ctl));
+    try std.testing.expectEqual(fw_err.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct, &ctl));
     var out: [psa_mcdc_plain_len]u8 = undefined;
     var ol: usize = 0;
 
-    try std.testing.expectEqual(c.ok, decStd(k, null, 0, &ct, ctl, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_size, c.fw_psa_aead_decrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, psa_mcdc_bad_nonce, null, 0, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.ok, decStd(k, null, 0, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_size, psa.fw_psa_aead_decrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, psa_mcdc_bad_nonce, null, 0, &ct, ctl, &out, out.len, &ol));
     const tiny: [psa_mcdc_tiny_len]u8 = @splat(0);
-    try std.testing.expectEqual(c.invalid_size, decStd(k, null, 0, &tiny, tiny.len, &out, out.len, &ol));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.invalid_size, decStd(k, null, 0, &tiny, tiny.len, &out, out.len, &ol));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: decrypt_check (out==NULL && plain_len!=0)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt | c.ra8_psa_usage_decrypt);
-    var ct8: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    const k = try importAes(vocab.Usage.encrypt | vocab.Usage.decrypt);
+    var ct8: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl8: usize = 0;
-    try std.testing.expectEqual(c.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct8, &ctl8));
-    var ct0: [c.ra8_psa_gcm_tag_len]u8 = undefined;
+    try std.testing.expectEqual(fw_err.ok, encCt(k, null, 0, psa_mcdc_plain_len, &ct8, &ctl8));
+    var ct0: [vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl0: usize = 0;
-    try std.testing.expectEqual(c.ok, encCt(k, null, 0, 0, &ct0, &ctl0));
+    try std.testing.expectEqual(fw_err.ok, encCt(k, null, 0, 0, &ct0, &ctl0));
     var out: [psa_mcdc_plain_len]u8 = undefined;
     var ol: usize = 0;
 
-    try std.testing.expectEqual(c.ok, decStd(k, null, 0, &ct0, ctl0, null, 0, &ol));
-    try std.testing.expectEqual(c.ok, decStd(k, null, 0, &ct8, ctl8, &out, out.len, &ol));
-    try std.testing.expectEqual(c.invalid_arg, decStd(k, null, 0, &ct8, ctl8, null, 0, &ol));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, decStd(k, null, 0, &ct0, ctl0, null, 0, &ol));
+    try std.testing.expectEqual(fw_err.ok, decStd(k, null, 0, &ct8, ctl8, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.invalid_arg, decStd(k, null, 0, &ct8, ctl8, null, 0, &ol));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: fake AEAD/keystream buffer loop guards (C1)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt | c.ra8_psa_usage_decrypt);
+    const k = try importAes(vocab.Usage.encrypt | vocab.Usage.decrypt);
     const plain: [psa_mcdc_plain_len]u8 = @splat(0);
     const aad: [psa_mcdc_short_aad]u8 = @splat(0);
-    var ct: [psa_mcdc_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    var ct: [psa_mcdc_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl: usize = 0;
-    try std.testing.expectEqual(c.ok, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, &aad, aad.len, &plain, plain.len, &ct, ct.len, &ctl));
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, &aad, aad.len, &plain, plain.len, &ct, ct.len, &ctl));
     var out: [psa_mcdc_plain_len]u8 = undefined;
     var ol: usize = 0;
-    try std.testing.expectEqual(c.ok, c.fw_psa_aead_decrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, &aad, aad.len, &ct, ctl, &out, out.len, &ol));
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_aead_decrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, &aad, aad.len, &ct, ctl, &out, out.len, &ol));
 
-    var ct0: [c.ra8_psa_gcm_tag_len]u8 = undefined;
+    var ct0: [vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl0: usize = 0;
-    try std.testing.expectEqual(c.ok, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, null, 0, &ct0, ct0.len, &ctl0));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, null, 0, &ct0, ct0.len, &ctl0));
+    _ = psa.fw_psa_key_destroy(k);
 }
 
 test "psa MC/DC: fake AEAD scratch overflow (C2 for line 485)" {
     try prepInit();
     defer teardown();
-    const k = try importAes(c.ra8_psa_usage_encrypt | c.ra8_psa_usage_decrypt);
+    const k = try importAes(vocab.Usage.encrypt | vocab.Usage.decrypt);
     const plain: [t_plain_len]u8 = @splat(0);
-    var ct: [t_plain_len + c.ra8_psa_gcm_tag_len]u8 = undefined;
+    var ct: [t_plain_len + vocab.Limits.gcm_tag_len]u8 = undefined;
     var ctl: usize = 0;
-    try std.testing.expectEqual(c.ok, c.fw_psa_aead_encrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &ct, ct.len, &ctl));
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_aead_encrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, &plain, plain.len, &ct, ct.len, &ctl));
     var out: [t_plain_len]u8 = undefined;
     var ol: usize = 0;
-    try std.testing.expectEqual(c.ok, c.fw_psa_aead_decrypt(k, c.ra8_psa_alg_aes_gcm, &test_nonce, test_nonce.len, null, 0, &ct, ctl, &out, out.len, &ol));
-    _ = c.fw_psa_key_destroy(k);
+    try std.testing.expectEqual(fw_err.ok, psa.fw_psa_aead_decrypt(k, @backingInt(vocab.Alg.aes_gcm), &test_nonce, test_nonce.len, null, 0, &ct, ctl, &out, out.len, &ol));
+    _ = psa.fw_psa_key_destroy(k);
 }
