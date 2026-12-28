@@ -14,55 +14,46 @@ comptime {
     _ = @import("sd_fake.zig");
 }
 
-test "crc7 of a null pointer is zero, as in the C" {
-    try testing.expectEqual(@as(u8, 0), core.crc7(null, 5));
-    try testing.expectEqual(@as(u8, 0), core.crc7(null, 0));
-}
-
 test "crc7 of an empty span is the zero register" {
     const data = [_]u8{ 0x40, 0, 0, 0, 0 };
-    try testing.expectEqual(@as(u8, 0), core.crc7(&data, 0));
+    try testing.expectEqual(@as(u8, 0), core.crc7(data[0..0]));
 }
 
 test "crc7 reproduces the spec's CMD0 frame byte" {
     // CMD0 with a zero argument: the spec publishes (CRC7 << 1) | 1 == 0x95.
     const frame = [_]u8{ 0x40, 0, 0, 0, 0 };
-    const c = core.crc7(&frame, 5);
+    const c = core.crc7(&frame);
     try testing.expectEqual(core.proto.crc7_cmd0_byte, (c << 1) | 1);
 }
 
 test "crc7 reproduces the spec's CMD8 frame byte" {
     // CMD8 with argument 0x000001AA: the spec publishes 0x87.
     const frame = [_]u8{ 0x48, 0x00, 0x00, 0x01, 0xAA };
-    const c = core.crc7(&frame, 5);
+    const c = core.crc7(&frame);
     try testing.expectEqual(core.proto.crc7_cmd8_byte, (c << 1) | 1);
 }
 
 test "crc7 keeps the working register inside seven bits" {
     const data = [_]u8{ 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
-    var n: u32 = 1;
+    var n: usize = 1;
     while (n <= data.len) : (n += 1) {
-        try testing.expect(core.crc7(&data, n) <= 0x7F);
+        try testing.expect(core.crc7(data[0..n]) <= 0x7F);
     }
-}
-
-test "crc16 of a null pointer is zero, as in the C" {
-    try testing.expectEqual(@as(u16, 0), core.crc16(null, 512));
 }
 
 test "crc16-ccitt matches the classic check vector" {
     const data = "123456789";
-    try testing.expectEqual(@as(u16, 0x31C3), core.crc16(data.ptr, data.len));
+    try testing.expectEqual(@as(u16, 0x31C3), core.crc16(data));
 }
 
 test "crc16 of an all-zero block is zero" {
     const block: [512]u8 = @splat(0);
-    try testing.expectEqual(@as(u16, 0), core.crc16(&block, block.len));
+    try testing.expectEqual(@as(u16, 0), core.crc16(&block));
 }
 
 test "crc16 of a single 0xFF byte" {
     const data = [_]u8{0xFF};
-    try testing.expectEqual(@as(u16, 0x1EF0), core.crc16(&data, 1));
+    try testing.expectEqual(@as(u16, 0x1EF0), core.crc16(&data));
 }
 
 test "buildFrame lays the argument out big-endian behind the command byte" {
@@ -88,7 +79,7 @@ test "buildFrame uses the constant CRC byte only for the documented CMD8 argumen
 
     // Any other CMD8 argument falls through to the computed CRC.
     core.buildFrame(core.cmd.send_if_cond, 0x0000_01AB, &frame);
-    const computed = core.crc7(&frame, 5);
+    const computed = core.crc7(frame[0..5]);
     try testing.expectEqual((computed << 1) | 1, frame[5]);
 }
 

@@ -43,8 +43,8 @@ const ra8_epaper_init = hal_abi.ra8_epaper_init;
 fn ra8_epaper_image_bytes(area: *const EpaperArea, pf: u8, out_bytes: *usize) u16 {
     return hal_abi.ra8_epaper_image_bytes(area, pf, out_bytes);
 }
-fn ra8_epaper_load_image(area: *const EpaperArea, buf: [*]const u8, buf_len: usize, pf: u8, endian: u8) u16 {
-    return hal_abi.ra8_epaper_load_image(area, buf, buf_len, pf, endian);
+fn ra8_epaper_load_image(area: *const EpaperArea, buf: []const u8, pf: u8, endian: u8) u16 {
+    return hal_abi.ra8_epaper_load_image(area, buf.ptr, buf.len, pf, endian);
 }
 fn ra8_epaper_display_area(area: *const EpaperArea, waveform: u8) u16 {
     return hal_abi.ra8_epaper_display_area(area, waveform);
@@ -120,8 +120,7 @@ fn loadRect(ctx: *const implementation.Ctx, rect: core.Rect) u16 {
         }
         const err = ra8_epaper_load_image(
             &area,
-            &s_eink_line,
-            need,
+            s_eink_line[0..need],
             @backingInt(PixelFormat.bpp4),
             endian_little,
         );

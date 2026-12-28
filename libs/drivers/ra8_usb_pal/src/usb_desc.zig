@@ -202,7 +202,7 @@ pub fn ra8_usb_desc_build_langid(
     out: ?[*]u8,
     cap: u32,
     out_len: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const buf = out orelse return err_null_ptr;
     const len_out = out_len orelse return err_null_ptr;
     const len = descriptor.langid(langid, outSlice(buf, cap)) catch |err| return code(err);
@@ -214,7 +214,7 @@ pub fn ra8_usb_desc_build_strings(
     out: ?[*]u8,
     cap: u32,
     out_len: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const c_dev = dev orelse return err_null_ptr;
     const buf = out orelse return err_null_ptr;
     const len_out = out_len orelse return err_null_ptr;
@@ -229,7 +229,7 @@ pub fn ra8_usb_desc_build_cdc_acm(
     out: ?[*]u8,
     cap: u32,
     out_len: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const c_dev = dev orelse return err_null_ptr;
     const c_cdc = cdc orelse return err_null_ptr;
     const buf = out orelse return err_null_ptr;
@@ -246,7 +246,7 @@ pub fn ra8_usb_desc_build_msc(
     out: ?[*]u8,
     cap: u32,
     out_len: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const c_dev = dev orelse return err_null_ptr;
     const c_msc = msc orelse return err_null_ptr;
     const buf = out orelse return err_null_ptr;
@@ -263,7 +263,7 @@ pub fn ra8_usb_desc_build_hid(
     out: ?[*]u8,
     cap: u32,
     out_len: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const c_dev = dev orelse return err_null_ptr;
     const c_hid = hid orelse return err_null_ptr;
     const buf = out orelse return err_null_ptr;
@@ -280,7 +280,7 @@ pub fn ra8_usb_desc_build_dfu(
     out: ?[*]u8,
     cap: u32,
     out_len: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const c_dev = dev orelse return err_null_ptr;
     const c_dfu = dfu orelse return err_null_ptr;
     const buf = out orelse return err_null_ptr;

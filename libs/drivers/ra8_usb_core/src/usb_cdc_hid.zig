@@ -153,7 +153,7 @@ pub export fn _ux_device_class_cdc_acm_read(
     tr.ux_slave_transfer_request_data_pointer = buffer;
     tr.ux_slave_transfer_request_current_data_pointer = buffer;
     tr.ux_slave_transfer_request_timeout = t.UX_WAIT_FOREVER;
-    const rc = dev._ux_device_stack_transfer_request(tr, k_max_pkt, requested_length);
+    const rc = dev.transferRequest(tr, k_max_pkt, requested_length);
     if (actual_length) |out| out.* = tr.ux_slave_transfer_request_actual_length;
     return rc;
 }
@@ -172,7 +172,7 @@ pub export fn _ux_device_class_cdc_acm_write(
     tr.ux_slave_transfer_request_data_pointer = buffer;
     tr.ux_slave_transfer_request_current_data_pointer = buffer;
     tr.ux_slave_transfer_request_timeout = t.UX_WAIT_FOREVER;
-    const rc = dev._ux_device_stack_transfer_request(tr, requested_length, requested_length);
+    const rc = dev.transferRequest(tr, requested_length, requested_length);
     if (actual_length) |out| out.* = tr.ux_slave_transfer_request_actual_length;
     return rc;
 }
@@ -279,5 +279,5 @@ pub export fn _ux_device_class_hid_event_set(
     tr.ux_slave_transfer_request_data_pointer = &inst.in_buf;
     tr.ux_slave_transfer_request_current_data_pointer = &inst.in_buf;
     tr.ux_slave_transfer_request_timeout = t.UX_WAIT_FOREVER;
-    return dev._ux_device_stack_transfer_request(tr, @intCast(len), @intCast(len));
+    return dev.transferRequest(tr, @intCast(len), @intCast(len));
 }

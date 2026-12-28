@@ -97,31 +97,31 @@ fn rejectRange() u16 {
 /// Transport read. The seam pointers are non-NULL for any device that came
 /// through `fw_lsm6dso_init`; answering `null_ptr` on a hand-built device is
 /// a hardening over the C, which dereferenced the slot unconditionally.
-fn busRead(dev: *Device, reg: u8, buf: [*]u8, len: u32) u16 {
+fn busRead(dev: *Device, reg: u8, buf: []u8) u16 {
     const read_regs = dev.bus.read_regs orelse {
         return rejectNull("bus: read_regs");
     };
-    return read_regs(dev.bus.ctx, reg, buf, len);
+    return read_regs(dev.bus.ctx, reg, buf.ptr, @intCast(buf.len));
 }
 
 /// Transport write, with the same hardening as `busRead`.
-fn busWrite(dev: *Device, reg: u8, buf: [*]const u8, len: u32) u16 {
+fn busWrite(dev: *Device, reg: u8, buf: []const u8) u16 {
     const write_regs = dev.bus.write_regs orelse {
         return rejectNull("bus: write_regs");
     };
-    return write_regs(dev.bus.ctx, reg, buf, len);
+    return write_regs(dev.bus.ctx, reg, buf.ptr, @intCast(buf.len));
 }
 
 /// Read one register byte.
 fn readByte(dev: *Device, reg: u8, out: *u8) u16 {
-    return busRead(dev, reg, @ptrCast(out), 1);
+    return busRead(dev, reg, out[0..1]);
 }
 
 /// Write one register byte. The value is staged on this frame so the
 /// transport may DMA out of it, exactly as the C helper did.
 fn writeByte(dev: *Device, reg: u8, value: u8) u16 {
-    var staged = value;
-    return busWrite(dev, reg, @ptrCast(&staged), 1);
+    const staged = [1]u8{value};
+    return busWrite(dev, reg, &staged);
 }
 
 /// Read-modify-write the ODR nibble [7:4] of a CTRL register.
@@ -136,7 +136,7 @@ fn rmwOdr(dev: *Device, reg: u8, odr_bits: u8) u16 {
 
 /// Bind a transport and reset the cached configuration to the DS12140
 /// power-on defaults.
-pub fn fw_lsm6dso_init(out_dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
+pub fn fw_lsm6dso_init(out_dev: ?*Device, bus: ?*const Bus) u16 {
     const dev = out_dev orelse return rejectNull("init: out_dev");
     const source = bus orelse return rejectNull("init: bus");
     if (source.read_regs == null) {
@@ -246,7 +246,7 @@ pub export fn fw_lsm6dso_set_odr(dev: ?*Device, odr: u8) callconv(.c) u16 {
 /// Burst six bytes at `reg` and pack them into a caller sample.
 fn readXyz(device: *Device, reg: u8, out: *Xyz) u16 {
     var bytes: [6]u8 = @splat(0);
-    const r = busRead(device, reg, &bytes, implementation.xyz_burst_bytes);
+    const r = busRead(device, reg, bytes[0..implementation.xyz_burst_bytes]);
     if (r != ok) {
         return r;
     }
@@ -286,8 +286,7 @@ pub export fn fw_lsm6dso_read_temp(dev: ?*Device, out_centi_c: ?*i32) callconv(.
     const r = busRead(
         device,
         implementation.reg_out_temp_l,
-        &bytes,
-        implementation.temp_burst_bytes,
+        bytes[0..implementation.temp_burst_bytes],
     );
     if (r != ok) {
         return r;
@@ -328,7 +327,7 @@ pub fn fw_lsm6dso_read_xl_gyro_fifo(
     out_buf: ?[*]u8,
     max_words: u32,
     out_words: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     // Set the output count early so callers can rely on it on failure, before
     // any other guard runs. The C did this first too.
     if (out_words) |words| {
@@ -346,8 +345,7 @@ pub fn fw_lsm6dso_read_xl_gyro_fifo(
     const rs = busRead(
         device,
         implementation.reg_fifo_status1,
-        &status,
-        implementation.fifo_status_bytes,
+        status[0..implementation.fifo_status_bytes],
     );
     if (rs != ok) {
         return rs;
@@ -360,8 +358,7 @@ pub fn fw_lsm6dso_read_xl_gyro_fifo(
     const rd = busRead(
         device,
         implementation.reg_fifo_data_out,
-        buffer,
-        implementation.fifoTotalBytes(to_read),
+        buffer[0..implementation.fifoTotalBytes(to_read)],
     );
     if (rd != ok) {
         return rd;

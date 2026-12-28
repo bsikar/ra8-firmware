@@ -221,7 +221,7 @@ pub fn fw_epd_cal_serialize(
     rec: ?*const Record,
     dst: ?[*]u8,
     dst_size: usize,
-) callconv(.c) RawErr {
+) RawErr {
     const record = rec orelse {
         ra8_log_emit_error(tag, "serialize: rec null");
         return err(.null_ptr);
@@ -246,7 +246,7 @@ pub fn fw_epd_cal_deserialize(
     src: ?[*]const u8,
     src_size: usize,
     out_rec: ?*Record,
-) callconv(.c) RawErr {
+) RawErr {
     const source = src orelse {
         ra8_log_emit_error(tag, "deserialize: src null");
         return err(.null_ptr);

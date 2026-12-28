@@ -155,15 +155,12 @@ comptime {
         std.mem.alignForward(usize, @offsetOf(State, "initialized") + 1, ptr));
 }
 
-/// CRC7 over `data`, generator `G(x) = x^7 + x^3 + 1` (spec 4.5), returned
-/// as a 7-bit value in the low bits. A null pointer answers 0, exactly as
-/// the C did, so a caller that never checked still gets a defined byte.
-pub fn crc7(data: ?[*]const u8, len: u32) u8 {
-    const bytes = data orelse return 0;
+/// CRC7 over `bytes`, generator `G(x) = x^7 + x^3 + 1` (spec 4.5), returned
+/// as a 7-bit value in the low bits.
+pub fn crc7(bytes: []const u8) u8 {
     var crc: u8 = 0;
-    var i: u32 = 0;
-    while (i < len) : (i += 1) {
-        var byte = bytes[i];
+    for (bytes) |raw_byte| {
+        var byte = raw_byte;
         var b: u8 = 0;
         while (b < 8) : (b += 1) {
             const top = (crc & 0x40) ^ ((byte & 0x80) >> 1);
@@ -175,14 +172,12 @@ pub fn crc7(data: ?[*]const u8, len: u32) u8 {
     return crc;
 }
 
-/// CRC16-CCITT over `data`, generator `0x1021` with the implicit x^16 term
-/// (spec 4.5). Null answers 0, as in the C.
-pub fn crc16(data: ?[*]const u8, len: u32) u16 {
-    const bytes = data orelse return 0;
+/// CRC16-CCITT over `bytes`, generator `0x1021` with the implicit x^16 term
+/// (spec 4.5).
+pub fn crc16(bytes: []const u8) u16 {
     var crc: u16 = 0;
-    var i: u32 = 0;
-    while (i < len) : (i += 1) {
-        crc ^= @as(u16, bytes[i]) << 8;
+    for (bytes) |byte| {
+        crc ^= @as(u16, byte) << 8;
         var b: u8 = 0;
         while (b < 8) : (b += 1) {
             if ((crc & 0x8000) != 0) {
@@ -211,7 +206,7 @@ pub fn buildFrame(command: u8, arg: u32, out_frame: *[6]u8) void {
     } else if (command == cmd.send_if_cond and arg == proto.cmd8_arg_check_pattern) {
         out_frame[5] = proto.crc7_cmd8_byte;
     } else {
-        const c = crc7(out_frame, cmd_frame_len);
+        const c = crc7(out_frame[0..cmd_frame_len]);
         out_frame[5] = (c << 1) | 1;
     }
 }

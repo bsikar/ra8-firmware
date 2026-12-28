@@ -76,11 +76,10 @@ fn initParseFramework(device: *ux.UxSlaveDevice) void {
     }
 
     if (slave.ux_system_slave_device_framework) |fw| {
-        _ = ux._ux_utility_descriptor_parse(
-            fw,
-            &ux._ux_system_device_descriptor_structure,
-            ux.UX_DEVICE_DESCRIPTOR_ENTRIES,
-            @ptrCast(&device.ux_slave_device_descriptor),
+        _ = ux.parseDescriptor(
+            fw[0..slave.ux_system_slave_device_framework_length],
+            ux.device_descriptor_structure[0..ux.UX_DEVICE_DESCRIPTOR_ENTRIES],
+            @import("std").mem.asBytes(&device.ux_slave_device_descriptor),
         );
     }
 }

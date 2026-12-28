@@ -48,9 +48,6 @@ export fn _tx_thread_delete(_: *t.TxThread) callconv(.c) u32 {
 export fn _tx_thread_sleep(_: usize) callconv(.c) u32 {
     return 0;
 }
-export fn _ux_device_class_storage_inquiry(_: ?*t.UxSlaveClassStorage, _: usize, _: ?*t.UxSlaveEndpoint, _: ?*t.UxSlaveEndpoint, _: ?[*]u8) callconv(.c) u32 {
-    return t.UX_SUCCESS;
-}
 
 fn mockDcdFn(_: ?*t.UxSlaveDcd, func: u32, param: ?*anyopaque) callconv(.c) u32 {
     switch (func) {
@@ -167,9 +164,9 @@ test "usb_runtime: dfu class dnload, notify, and status flow" {
     try std.testing.expectEqual(t.UX_SUCCESS, dev._ux_device_stack_control_request_process(tr));
     try std.testing.expect(DfuHooks.ended);
 
-    var dst: [4]u8 = @splat(0);
-    sys._ux_utility_short_put_big_endian(&dst, 0x1234);
-    try std.testing.expectEqual(@as(u8, 0x12), dst[0]);
-    try std.testing.expectEqual(@as(u8, 0x34), dst[1]);
+    var desc: t.UxDeviceDescriptor = .{};
+    const raw = [_]u8{ 18, 1, 0x00, 0x02, 0x02, 0, 0, 64, 0x09, 0x12, 0x17, 0x00, 0x00, 0x01, 1, 2, 0, 1 };
+    try std.testing.expectEqual(t.UX_SUCCESS, t.parseDescriptor(&raw, &t.device_descriptor_structure, std.mem.asBytes(&desc)));
+    try std.testing.expectEqual(@as(u8, 64), desc.bMaxPacketSize0);
     _ = msc;
 }

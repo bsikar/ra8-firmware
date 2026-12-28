@@ -138,7 +138,7 @@ fn setPwmBrightness(dev: *BacklightDev, percent: u8) u16 {
     return impl.err_ok;
 }
 
-pub export fn display_backlight_percent_to_q16(percent: u8, out_q16: ?*u32) callconv(.c) u16 {
+pub fn display_backlight_percent_to_q16(percent: u8, out_q16: ?*u32) u16 {
     const dst = out_q16 orelse return nullPtr(tag_backlight, "out_q16 must not be nullptr");
     const duty = impl.percentToQ16(percent) orelse {
         ra8_log_emit_error(tag_backlight, "percent_to_q16: percent > 100");
@@ -148,7 +148,7 @@ pub export fn display_backlight_percent_to_q16(percent: u8, out_q16: ?*u32) call
     return impl.err_ok;
 }
 
-pub export fn display_backlight_init(dev: ?*BacklightDev, cfg: ?*const BacklightCfg) callconv(.c) u16 {
+pub fn display_backlight_init(dev: ?*BacklightDev, cfg: ?*const BacklightCfg) u16 {
     const d = dev orelse return nullPtr(tag_backlight, "dev must not be nullptr");
     const c = cfg orelse return nullPtr(tag_backlight, "cfg must not be nullptr");
     if (!impl.modeValid(c.mode)) {
@@ -204,7 +204,7 @@ pub export fn display_backlight_init(dev: ?*BacklightDev, cfg: ?*const Backlight
     return impl.err_ok;
 }
 
-pub export fn display_backlight_deinit(dev: ?*BacklightDev) callconv(.c) u16 {
+pub fn display_backlight_deinit(dev: ?*BacklightDev) u16 {
     const d = dev orelse return nullPtr(tag_backlight, "dev must not be nullptr");
     if (d.initialized == 0) return impl.err_not_initialized;
 
@@ -238,7 +238,7 @@ pub export fn display_backlight_deinit(dev: ?*BacklightDev) callconv(.c) u16 {
     return first_err;
 }
 
-pub export fn display_backlight_set_brightness(dev: ?*BacklightDev, percent: u8) callconv(.c) u16 {
+pub fn display_backlight_set_brightness(dev: ?*BacklightDev, percent: u8) u16 {
     const d = dev orelse return nullPtr(tag_backlight, "dev must not be nullptr");
     if (d.initialized == 0) return impl.err_not_initialized;
     if (percent > 100) {
@@ -262,10 +262,10 @@ pub export fn display_backlight_set_brightness(dev: ?*BacklightDev, percent: u8)
     return setPwmBrightness(d, percent);
 }
 
-pub export fn display_backlight_apply_decision(
+pub fn display_backlight_apply_decision(
     dev: ?*BacklightDev,
     decision: ?*const impl.BacklightPolicyDecision,
-) callconv(.c) u16 {
+) u16 {
     const d = dev orelse return nullPtr(tag_backlight, "dev must not be nullptr");
     const dec = decision orelse return nullPtr(tag_backlight, "decision must not be nullptr");
     if (d.initialized == 0) return impl.err_not_initialized;
@@ -274,11 +274,11 @@ pub export fn display_backlight_apply_decision(
     return display_backlight_set_brightness(d, dec.target_pct);
 }
 
-pub export fn display_backlight_policy_init(
+pub fn display_backlight_policy_init(
     policy: ?*impl.BacklightPolicy,
     cfg: ?*const impl.BacklightPolicyCfg,
     now_ms: u32,
-) callconv(.c) u16 {
+) u16 {
     const p = policy orelse return nullPtr(tag_policy, "policy must not be nullptr");
     const c = cfg orelse return nullPtr(tag_policy, "cfg must not be nullptr");
     const err = impl.initPolicy(p, c, now_ms);
@@ -289,11 +289,11 @@ pub export fn display_backlight_policy_init(
     return impl.err_ok;
 }
 
-pub export fn display_backlight_policy_activity(
+pub fn display_backlight_policy_activity(
     policy: ?*impl.BacklightPolicy,
     now_ms: u32,
     out: ?*impl.BacklightPolicyDecision,
-) callconv(.c) u16 {
+) u16 {
     const p = policy orelse return nullPtr(tag_policy, "policy must not be nullptr");
     const dst = out orelse return nullPtr(tag_policy, "out must not be nullptr");
     if (p.initialized == 0) return impl.err_not_initialized;
@@ -301,11 +301,11 @@ pub export fn display_backlight_policy_activity(
     return impl.err_ok;
 }
 
-pub export fn display_backlight_policy_step(
+pub fn display_backlight_policy_step(
     policy: ?*impl.BacklightPolicy,
     now_ms: u32,
     out: ?*impl.BacklightPolicyDecision,
-) callconv(.c) u16 {
+) u16 {
     const p = policy orelse return nullPtr(tag_policy, "policy must not be nullptr");
     const dst = out orelse return nullPtr(tag_policy, "out must not be nullptr");
     if (p.initialized == 0) return impl.err_not_initialized;

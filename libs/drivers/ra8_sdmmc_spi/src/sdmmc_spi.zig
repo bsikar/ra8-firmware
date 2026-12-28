@@ -54,11 +54,13 @@ pub export var g_sdmmc_spi_state: State = .{};
 // CRC helpers (public API, exported for unit-test coverage)
 
 pub export fn ra8_sdmmc_spi_crc7(data: ?[*]const u8, len: u32) callconv(.c) u8 {
-    return core.crc7(data, len);
+    const bytes = data orelse return 0;
+    return core.crc7(bytes[0..len]);
 }
 
 pub export fn ra8_sdmmc_spi_crc16(data: ?[*]const u8, len: u32) callconv(.c) u16 {
-    return core.crc16(data, len);
+    const bytes = data orelse return 0;
+    return core.crc16(bytes[0..len]);
 }
 
 // Low-level byte exchange
@@ -73,55 +75,55 @@ fn chipSelect(asserted: bool) u16 {
     return f(g_sdmmc_spi_state.transport.ctx, asserted);
 }
 
-fn priv_sdmmc_spi_xfer_one(tx: u8, rx: ?[*]u8) callconv(.c) u16 {
+fn xferOne(tx: u8, rx: ?*u8) u16 {
     const tx_buf = [1]u8{tx};
     var rx_buf = [1]u8{0};
     const rc = xfer(&tx_buf, &rx_buf, 1);
     if (rc != core.err.ok) return rc;
-    if (rx) |out| out[0] = rx_buf[0];
+    if (rx) |out| out.* = rx_buf[0];
     return core.err.ok;
 }
 
-fn priv_sdmmc_spi_send_idle(n: u32) callconv(.c) u16 {
+fn sendIdle(n: u32) u16 {
     var byte: u8 = 0;
     var i: u32 = 0;
     while (i < n) : (i += 1) {
-        const rc = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&byte));
+        const rc = xferOne(core.token.idle, &byte);
         if (rc != core.err.ok) return rc;
     }
     return core.err.ok;
 }
 
-fn priv_sdmmc_spi_cs_assert() callconv(.c) u16 {
+fn csAssert() u16 {
     const rc = chipSelect(true);
     if (rc != core.err.ok) return rc;
-    return priv_sdmmc_spi_send_idle(1);
+    return sendIdle(1);
 }
 
-fn priv_sdmmc_spi_cs_release() callconv(.c) u16 {
+fn csRelease() u16 {
     const rc = chipSelect(false);
     if (rc != core.err.ok) return rc;
-    return priv_sdmmc_spi_send_idle(1);
+    return sendIdle(1);
 }
 
 // Command framing and responses
 
 /// Poll bounded idle bytes until the card presents an R1 token.
-fn readR1(out_r1: ?[*]u8) u16 {
+fn readR1(out_r1: ?*u8) u16 {
     var i: u32 = 0;
     while (i < core.proto.max_r1_wait_bytes) : (i += 1) {
         var byte: u8 = 0;
-        const rc = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&byte));
+        const rc = xferOne(core.token.idle, &byte);
         if (rc != core.err.ok) return rc;
         if (core.isR1(byte)) {
-            if (out_r1) |out| out[0] = byte;
+            if (out_r1) |out| out.* = byte;
             return core.err.ok;
         }
     }
     return core.err.hw_timeout;
 }
 
-fn priv_sdmmc_spi_send_command(command: u8, arg: u32, out_r1: ?[*]u8) callconv(.c) u16 {
+fn sendCommand(command: u8, arg: u32, out_r1: ?*u8) u16 {
     var frame: [6]u8 = undefined;
     core.buildFrame(command, arg, &frame);
     var rx_dummy: [6]u8 = undefined;
@@ -130,23 +132,23 @@ fn priv_sdmmc_spi_send_command(command: u8, arg: u32, out_r1: ?[*]u8) callconv(.
     return readR1(out_r1);
 }
 
-fn priv_sdmmc_spi_send_acmd(acmd: u8, arg: u32, out_r1: ?[*]u8) callconv(.c) u16 {
+fn sendAcmd(acmd: u8, arg: u32, out_r1: ?*u8) u16 {
     var r1: u8 = 0;
-    const rc = priv_sdmmc_spi_send_command(core.cmd.app_cmd, 0, @ptrCast(&r1));
+    const rc = sendCommand(core.cmd.app_cmd, 0, &r1);
     if (rc != core.err.ok) return rc;
-    return priv_sdmmc_spi_send_command(acmd, arg, out_r1);
+    return sendCommand(acmd, arg, out_r1);
 }
 
 /// CMD12 cannot reuse `send_command`: one stuff byte follows the frame on an
 /// interrupted read stream and its value is undefined, so a bit-7-clear
 /// garbage byte would be mistaken for R1. Discard that byte first.
-fn priv_sdmmc_spi_send_stop_transmission(out_r1: ?[*]u8) callconv(.c) u16 {
+fn sendStopTransmission(out_r1: ?*u8) u16 {
     var frame: [6]u8 = undefined;
     core.buildFrame(core.cmd.stop_transmission, 0, &frame);
     var rx_dummy: [6]u8 = undefined;
     var rc = xfer(&frame, &rx_dummy, core.cmd_frame_bytes);
     if (rc != core.err.ok) return rc;
-    rc = priv_sdmmc_spi_send_idle(1);
+    rc = sendIdle(1);
     if (rc != core.err.ok) return rc;
     return readR1(out_r1);
 }
@@ -160,7 +162,7 @@ fn readR3OrR7Tail(out_word: *u32) u16 {
     if (rc != core.err.ok) {
         var i: u32 = 0;
         while (i < 4) : (i += 1) {
-            rc = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&bytes[i]));
+            rc = xferOne(core.token.idle, &bytes[i]);
             if (rc != core.err.ok) return rc;
         }
     }
@@ -170,11 +172,11 @@ fn readR3OrR7Tail(out_word: *u32) u16 {
 
 // Bounded waits
 
-fn priv_sdmmc_spi_wait_data_token() callconv(.c) u16 {
+fn waitDataToken() u16 {
     var i: u32 = 0;
     while (i < core.proto.max_data_token_polls) : (i += 1) {
         var byte: u8 = 0;
-        const rc = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&byte));
+        const rc = xferOne(core.token.idle, &byte);
         if (rc != core.err.ok) return rc;
         if (byte == core.token.data_start_single) return core.err.ok;
         if ((byte & 0xF0) == 0) return core.err.protocol_error;
@@ -182,26 +184,22 @@ fn priv_sdmmc_spi_wait_data_token() callconv(.c) u16 {
     return core.err.hw_timeout;
 }
 
-fn priv_sdmmc_spi_wait_not_busy_bounded(max_polls: u32) callconv(.c) u16 {
+fn waitNotBusyBounded(max_polls: u32) u16 {
     var i: u32 = 0;
     while (i < max_polls) : (i += 1) {
         var byte: u8 = 0;
-        const rc = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&byte));
+        const rc = xferOne(core.token.idle, &byte);
         if (rc != core.err.ok) return rc;
         if (byte == core.token.idle) return core.err.ok;
     }
     return core.err.hw_timeout;
 }
 
-fn priv_sdmmc_spi_wait_not_busy() callconv(.c) u16 {
-    return priv_sdmmc_spi_wait_not_busy_bounded(core.proto.max_busy_poll_bytes);
+fn waitNotBusy() u16 {
+    return waitNotBusyBounded(core.proto.max_busy_poll_bytes);
 }
 
 // Transport validation
-
-fn priv_sdmmc_spi_validate_transport(transport: ?*const Transport) callconv(.c) u16 {
-    return core.validateTransport(transport);
-}
 
 // Identification sequence
 
@@ -210,59 +208,59 @@ fn priv_sdmmc_spi_validate_transport(transport: ?*const Transport) callconv(.c) 
 /// deliberately discarded, as in the C; the caller retries the probe.
 fn recoverStuckCard() void {
     _ = chipSelect(false);
-    _ = priv_sdmmc_spi_send_idle(core.proto.recover_idle_bytes);
+    _ = sendIdle(core.proto.recover_idle_bytes);
 
     if (chipSelect(true) != core.err.ok) return;
-    _ = priv_sdmmc_spi_xfer_one(core.token.stop_multi, null);
-    _ = priv_sdmmc_spi_send_idle(core.proto.recover_flush_bytes);
-    _ = priv_sdmmc_spi_wait_not_busy();
+    _ = xferOne(core.token.stop_multi, null);
+    _ = sendIdle(core.proto.recover_flush_bytes);
+    _ = waitNotBusy();
 
     var r1: u8 = 0;
-    _ = priv_sdmmc_spi_send_command(core.cmd.stop_transmission, 0, @ptrCast(&r1));
-    _ = priv_sdmmc_spi_wait_not_busy();
+    _ = sendCommand(core.cmd.stop_transmission, 0, &r1);
+    _ = waitNotBusy();
     _ = chipSelect(false);
 
-    _ = priv_sdmmc_spi_send_idle(core.proto.recover_idle_bytes);
+    _ = sendIdle(core.proto.recover_idle_bytes);
 }
 
 fn wakeCard() u16 {
     const rc = chipSelect(false);
     if (rc != core.err.ok) return rc;
-    return priv_sdmmc_spi_send_idle(core.wakeIdleBytes());
+    return sendIdle(core.wakeIdleBytes());
 }
 
 fn sendCmd0() u16 {
-    var rc = priv_sdmmc_spi_cs_assert();
+    var rc = csAssert();
     if (rc != core.err.ok) return rc;
     var r1: u8 = 0;
-    rc = priv_sdmmc_spi_send_command(core.cmd.go_idle_state, 0, @ptrCast(&r1));
-    _ = priv_sdmmc_spi_cs_release();
+    rc = sendCommand(core.cmd.go_idle_state, 0, &r1);
+    _ = csRelease();
     if (rc != core.err.ok) return rc;
     if (r1 != core.r1.idle_state) return core.err.protocol_error;
     return core.err.ok;
 }
 
 fn sendCmd8(out_is_v2: *bool) u16 {
-    var rc = priv_sdmmc_spi_cs_assert();
+    var rc = csAssert();
     if (rc != core.err.ok) return rc;
     var r1: u8 = 0;
-    rc = priv_sdmmc_spi_send_command(
+    rc = sendCommand(
         core.cmd.send_if_cond,
         core.proto.cmd8_arg_check_pattern,
-        @ptrCast(&r1),
+        &r1,
     );
     if (rc != core.err.ok) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return rc;
     }
     if (core.cmd8SaysLegacy(r1)) {
         out_is_v2.* = false;
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return core.err.ok;
     }
     var echo: u32 = 0;
     rc = readR3OrR7Tail(&echo);
-    _ = priv_sdmmc_spi_cs_release();
+    _ = csRelease();
     if (rc != core.err.ok) return rc;
     if (!core.echoMatches(echo)) return core.err.protocol_error;
     out_is_v2.* = true;
@@ -273,11 +271,11 @@ fn acmd41Loop(is_v2: bool) u16 {
     const arg: u32 = if (is_v2) core.proto.acmd41_arg_hcs else 0;
     var i: u32 = 0;
     while (i < core.proto.max_acmd41_attempts) : (i += 1) {
-        var rc = priv_sdmmc_spi_cs_assert();
+        var rc = csAssert();
         if (rc != core.err.ok) return rc;
         var r1: u8 = 0;
-        rc = priv_sdmmc_spi_send_acmd(core.cmd.acmd_sd_send_op_cond, arg, @ptrCast(&r1));
-        _ = priv_sdmmc_spi_cs_release();
+        rc = sendAcmd(core.cmd.acmd_sd_send_op_cond, arg, &r1);
+        _ = csRelease();
         if (rc != core.err.ok) return rc;
         if (core.acmd41Done(r1)) return core.err.ok;
     }
@@ -285,65 +283,65 @@ fn acmd41Loop(is_v2: bool) u16 {
 }
 
 fn readOcr(out_is_hc: *bool) u16 {
-    var rc = priv_sdmmc_spi_cs_assert();
+    var rc = csAssert();
     if (rc != core.err.ok) return rc;
     var r1: u8 = 0;
-    rc = priv_sdmmc_spi_send_command(core.cmd.read_ocr, 0, @ptrCast(&r1));
+    rc = sendCommand(core.cmd.read_ocr, 0, &r1);
     if (rc != core.err.ok) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return rc;
     }
     var ocr: u32 = 0;
     rc = readR3OrR7Tail(&ocr);
-    _ = priv_sdmmc_spi_cs_release();
+    _ = csRelease();
     if (rc != core.err.ok) return rc;
     out_is_hc.* = core.ocrIsHighCapacity(ocr);
     return core.err.ok;
 }
 
 fn readCsd(out_blocks: *u32) u16 {
-    var rc = priv_sdmmc_spi_cs_assert();
+    var rc = csAssert();
     if (rc != core.err.ok) return rc;
     var r1: u8 = 0;
-    rc = priv_sdmmc_spi_send_command(core.cmd.send_csd, 0, @ptrCast(&r1));
+    rc = sendCommand(core.cmd.send_csd, 0, &r1);
     if (rc != core.err.ok) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return rc;
     }
     if (r1 != 0) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return core.err.protocol_error;
     }
-    rc = priv_sdmmc_spi_wait_data_token();
+    rc = waitDataToken();
     if (rc != core.err.ok) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return rc;
     }
     var csd: [16]u8 = @splat(0);
     var i: u32 = 0;
     while (i < core.csd_response_len) : (i += 1) {
-        rc = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&csd[i]));
+        rc = xferOne(core.token.idle, &csd[i]);
         if (rc != core.err.ok) {
-            _ = priv_sdmmc_spi_cs_release();
+            _ = csRelease();
             return rc;
         }
     }
     // The two CRC16 bytes are clocked and dropped, as in the C.
     var crc_bytes = [2]u8{ 0, 0 };
-    _ = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&crc_bytes[0]));
-    _ = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&crc_bytes[1]));
-    _ = priv_sdmmc_spi_cs_release();
+    _ = xferOne(core.token.idle, &crc_bytes[0]);
+    _ = xferOne(core.token.idle, &crc_bytes[1]);
+    _ = csRelease();
     out_blocks.* = core.csdToBlocks(&csd);
     if (out_blocks.* == 0) return core.err.protocol_error;
     return core.err.ok;
 }
 
 fn setBlockLen() u16 {
-    var rc = priv_sdmmc_spi_cs_assert();
+    var rc = csAssert();
     if (rc != core.err.ok) return rc;
     var r1: u8 = 0;
-    rc = priv_sdmmc_spi_send_command(core.cmd.set_blocklen, core.block_size, @ptrCast(&r1));
-    _ = priv_sdmmc_spi_cs_release();
+    rc = sendCommand(core.cmd.set_blocklen, core.block_size, &r1);
+    _ = csRelease();
     if (rc != core.err.ok) return rc;
     if (r1 != 0) return core.err.protocol_error;
     return core.err.ok;
@@ -370,7 +368,7 @@ fn probeCard(out_is_v2: *bool, out_is_hc: *bool) u16 {
 
 /// CMD0 / CMD8 / ACMD41 / CMD58 / CMD9 / CMD16, then publish the card class
 /// and capacity. Only CMD9 and CMD16 log on failure, as in the C.
-pub fn priv_sdmmc_spi_run_init_sequence() callconv(.c) u16 {
+pub fn priv_sdmmc_spi_run_init_sequence() u16 {
     var is_v2 = false;
     var is_hc = false;
     var rc = probeCard(&is_v2, &is_hc);
@@ -574,11 +572,11 @@ fn lbaArg(lba: u32) u32 {
 
 /// One command inside its own CS frame that must answer a clean R1.
 fn cmdRequireReady(command: u8, arg: u32) u16 {
-    var code = priv_sdmmc_spi_cs_assert();
+    var code = csAssert();
     if (code != core.err.ok) return code;
     var r1: u8 = 0;
-    code = priv_sdmmc_spi_send_command(command, arg, @ptrCast(&r1));
-    _ = priv_sdmmc_spi_cs_release();
+    code = sendCommand(command, arg, &r1);
+    _ = csRelease();
     if (code != core.err.ok) return code;
     if (r1 != 0) return core.err.protocol_error;
     return core.err.ok;
@@ -592,27 +590,26 @@ fn eraseRange(lba: u32, count: u32) u16 {
     code = cmdRequireReady(core.cmd.erase_wr_blk_end, lbaArg(core.eraseEndLba(lba, count)));
     if (code != core.err.ok) return code;
 
-    code = priv_sdmmc_spi_cs_assert();
+    code = csAssert();
     if (code != core.err.ok) return code;
     var r1: u8 = 0;
-    code = priv_sdmmc_spi_send_command(core.cmd.erase, 0, @ptrCast(&r1));
+    code = sendCommand(core.cmd.erase, 0, &r1);
     if (code != core.err.ok) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return code;
     }
     if (r1 != 0) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return core.err.protocol_error;
     }
-    code = priv_sdmmc_spi_wait_not_busy_bounded(core.proto.max_erase_poll_bytes);
-    _ = priv_sdmmc_spi_cs_release();
+    code = waitNotBusyBounded(core.proto.max_erase_poll_bytes);
+    _ = csRelease();
     return code;
 }
 
-fn readBlockPayload(buf: [*]u8) u16 {
-    var i: u32 = 0;
-    while (i < core.block_size) : (i += 1) {
-        const code = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&buf[i]));
+fn readBlockPayload(buf: *[core.block_size]u8) u16 {
+    for (buf) |*slot| {
+        const code = xferOne(core.token.idle, slot);
         if (code != core.err.ok) return code;
     }
     return core.err.ok;
@@ -621,22 +618,22 @@ fn readBlockPayload(buf: [*]u8) u16 {
 /// Read the two trailing CRC bytes and check them against the payload. The
 /// two exchanges are deliberately unchecked, exactly as the C left them: a
 /// transport fault shows up as a CRC mismatch.
-fn readBlockCrcCheck(buf: [*]const u8) u16 {
+fn readBlockCrcCheck(buf: *const [core.block_size]u8) u16 {
     var crc_hi: u8 = 0;
     var crc_lo: u8 = 0;
-    _ = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&crc_hi));
-    _ = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&crc_lo));
-    const expected = core.crc16(buf, core.block_size);
+    _ = xferOne(core.token.idle, &crc_hi);
+    _ = xferOne(core.token.idle, &crc_lo);
+    const expected = core.crc16(buf);
     if (expected != core.crcFromBytes(crc_hi, crc_lo)) return core.err.crc_mismatch;
     return core.err.ok;
 }
 
-fn readDataPhase(lba: u32, buf: [*]u8) u16 {
+fn readDataPhase(lba: u32, buf: *[core.block_size]u8) u16 {
     var r1: u8 = 0;
-    var code = priv_sdmmc_spi_send_command(core.cmd.read_single_block, lbaArg(lba), @ptrCast(&r1));
+    var code = sendCommand(core.cmd.read_single_block, lbaArg(lba), &r1);
     if (code != core.err.ok) return code;
     if (r1 != 0) return core.err.protocol_error;
-    code = priv_sdmmc_spi_wait_data_token();
+    code = waitDataToken();
     if (code != core.err.ok) return code;
     code = readBlockPayload(buf);
     if (code != core.err.ok) return code;
@@ -654,22 +651,23 @@ pub export fn ra8_sdmmc_spi_read_block(lba: u32, buf: ?[*]u8) callconv(.c) u16 {
     if (!core.singleBlockInRange(g_sdmmc_spi_state.capacity_blocks, lba)) {
         return core.err.out_of_range;
     }
-    const code = priv_sdmmc_spi_cs_assert();
+    const code = csAssert();
     if (code != core.err.ok) {
         logError("cs assert", code);
         return code;
     }
-    const result = readDataPhase(lba, dst);
-    _ = priv_sdmmc_spi_cs_release();
+    const result = readDataPhase(lba, dst[0..core.block_size]);
+    _ = csRelease();
     return result;
 }
 
 /// Drain `count` streamed blocks (token + payload + CRC) of an open CMD18.
-fn readMultiStream(buf: [*]u8, count: u32) u16 {
+fn readMultiStream(buf: []u8, count: u32) u16 {
     var i: u32 = 0;
     while (i < count) : (i += 1) {
-        const block = buf + (@as(usize, i) * core.block_size);
-        var code = priv_sdmmc_spi_wait_data_token();
+        const off = @as(usize, i) * core.block_size;
+        const block = buf[off..][0..core.block_size];
+        var code = waitDataToken();
         if (code != core.err.ok) return code;
         code = readBlockPayload(block);
         if (code != core.err.ok) return code;
@@ -681,13 +679,13 @@ fn readMultiStream(buf: [*]u8, count: u32) u16 {
 
 fn readMultiStop() u16 {
     var r1: u8 = 0;
-    const code = priv_sdmmc_spi_send_stop_transmission(@ptrCast(&r1));
+    const code = sendStopTransmission(&r1);
     if (code != core.err.ok) return code;
     if (r1 != 0) {
-        _ = priv_sdmmc_spi_wait_not_busy();
+        _ = waitNotBusy();
         return core.err.protocol_error;
     }
-    return priv_sdmmc_spi_wait_not_busy();
+    return waitNotBusy();
 }
 
 pub export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) u16 {
@@ -702,24 +700,24 @@ pub export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callc
     }
     if (count == 1) return ra8_sdmmc_spi_read_block(lba, dst);
 
-    var code = priv_sdmmc_spi_cs_assert();
+    var code = csAssert();
     if (code != core.err.ok) {
         logError("cs assert", code);
         return code;
     }
     var r1: u8 = 0;
-    code = priv_sdmmc_spi_send_command(core.cmd.read_multi_block, lbaArg(lba), @ptrCast(&r1));
+    code = sendCommand(core.cmd.read_multi_block, lbaArg(lba), &r1);
     if (code != core.err.ok or r1 != 0) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return if (code != core.err.ok) code else core.err.protocol_error;
     }
-    code = readMultiStream(dst, count);
+    code = readMultiStream(dst[0 .. @as(usize, count) * core.block_size], count);
     // CMD12 runs on the success AND the abort path: the card keeps streaming
     // read data until it sees STOP_TRANSMISSION, so it must leave the data
     // state before CS is released or the next command collides with the
     // still-open stream. A stream error takes precedence over a stop error.
     const stop_code = readMultiStop();
-    _ = priv_sdmmc_spi_cs_release();
+    _ = csRelease();
     if (code != core.err.ok) return code;
     return stop_code;
 }
@@ -728,10 +726,10 @@ pub export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callc
 
 /// One data block: N_WR pad, start token, payload, CRC16, then the
 /// data-response token and the programming busy wait.
-fn writeDataBlock(buf: [*]const u8, start_token: u8) u16 {
-    var code = priv_sdmmc_spi_send_idle(1); // N_WR pad (spec >= 1 byte).
+fn writeDataBlock(buf: *const [core.block_size]u8, start_token: u8) u16 {
+    var code = sendIdle(1); // N_WR pad (spec >= 1 byte).
     if (code != core.err.ok) return code;
-    code = priv_sdmmc_spi_xfer_one(start_token, null);
+    code = xferOne(start_token, null);
     if (code != core.err.ok) return code;
 
     const f = g_sdmmc_spi_state.transport.xfer;
@@ -741,30 +739,29 @@ fn writeDataBlock(buf: [*]const u8, start_token: u8) u16 {
         core.err.null_ptr;
     if (code != core.err.ok) {
         // Some transports require non-NULL rx -- fall back to per-byte.
-        var i: u32 = 0;
-        while (i < core.block_size) : (i += 1) {
+        for (buf) |byte| {
             var dummy: u8 = 0;
-            code = priv_sdmmc_spi_xfer_one(buf[i], @ptrCast(&dummy));
+            code = xferOne(byte, &dummy);
             if (code != core.err.ok) return code;
         }
     }
 
-    const crc = core.crcBytes(core.crc16(buf, core.block_size));
-    _ = priv_sdmmc_spi_xfer_one(crc[0], null);
-    _ = priv_sdmmc_spi_xfer_one(crc[1], null);
+    const crc = core.crcBytes(core.crc16(buf));
+    _ = xferOne(crc[0], null);
+    _ = xferOne(crc[1], null);
 
     var response: u8 = core.token.idle;
     var polls: u32 = 0;
     while (polls < core.proto.max_r1_wait_bytes) : (polls += 1) {
-        code = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&response));
+        code = xferOne(core.token.idle, &response);
         if (code != core.err.ok) return code;
         if (response != core.token.idle) break;
     }
     if (!core.dataResponseAccepted(response)) {
-        _ = priv_sdmmc_spi_wait_not_busy();
+        _ = waitNotBusy();
         return core.err.protocol_error;
     }
-    return priv_sdmmc_spi_wait_not_busy();
+    return waitNotBusy();
 }
 
 pub export fn ra8_sdmmc_spi_write_block(lba: u32, buf: ?[*]const u8) callconv(.c) u16 {
@@ -776,50 +773,51 @@ pub export fn ra8_sdmmc_spi_write_block(lba: u32, buf: ?[*]const u8) callconv(.c
     if (!core.singleBlockInRange(g_sdmmc_spi_state.capacity_blocks, lba)) {
         return core.err.out_of_range;
     }
-    var code = priv_sdmmc_spi_cs_assert();
+    var code = csAssert();
     if (code != core.err.ok) {
         logError("cs assert", code);
         return code;
     }
     var r1: u8 = 0;
-    code = priv_sdmmc_spi_send_command(core.cmd.write_single_block, lbaArg(lba), @ptrCast(&r1));
+    code = sendCommand(core.cmd.write_single_block, lbaArg(lba), &r1);
     if (code != core.err.ok) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return code;
     }
     if (r1 != 0) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return core.err.protocol_error;
     }
-    const result = writeDataBlock(src, core.token.data_start_single);
-    _ = priv_sdmmc_spi_cs_release();
+    const result = writeDataBlock(src[0..core.block_size], core.token.data_start_single);
+    _ = csRelease();
     return result;
 }
 
 /// Stream `count` blocks with the multi-block start token, then the
 /// stop-tran token and the final busy wait.
-fn writeMultiStream(buf: [*]const u8, count: u32) u16 {
+fn writeMultiStream(buf: []const u8, count: u32) u16 {
     var i: u32 = 0;
     while (i < count) : (i += 1) {
+        const off = @as(usize, i) * core.block_size;
         const code = writeDataBlock(
-            buf + (@as(usize, i) * core.block_size),
+            buf[off..][0..core.block_size],
             core.token.data_start_multi,
         );
         if (code != core.err.ok) {
-            _ = priv_sdmmc_spi_send_idle(1);
-            _ = priv_sdmmc_spi_xfer_one(core.token.stop_multi, null);
-            _ = priv_sdmmc_spi_send_idle(1);
-            _ = priv_sdmmc_spi_wait_not_busy();
+            _ = sendIdle(1);
+            _ = xferOne(core.token.stop_multi, null);
+            _ = sendIdle(1);
+            _ = waitNotBusy();
             return code;
         }
     }
-    var stop_rc = priv_sdmmc_spi_send_idle(1);
+    var stop_rc = sendIdle(1);
     if (stop_rc != core.err.ok) return stop_rc;
-    stop_rc = priv_sdmmc_spi_xfer_one(core.token.stop_multi, null);
+    stop_rc = xferOne(core.token.stop_multi, null);
     if (stop_rc != core.err.ok) return stop_rc;
-    stop_rc = priv_sdmmc_spi_send_idle(1);
+    stop_rc = sendIdle(1);
     if (stop_rc != core.err.ok) return stop_rc;
-    return priv_sdmmc_spi_wait_not_busy();
+    return waitNotBusy();
 }
 
 pub export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) u16 {
@@ -834,7 +832,7 @@ pub export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32
     }
     if (count == 1) return ra8_sdmmc_spi_write_block(lba, src);
 
-    var code = priv_sdmmc_spi_cs_assert();
+    var code = csAssert();
     if (code != core.err.ok) {
         logError("cs assert", code);
         return code;
@@ -842,15 +840,15 @@ pub export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32
     // Pre-erase hint (ACMD23): best-effort -- ignore the response so a card
     // that does not implement it still streams correctly below.
     var acmd_r1: u8 = 0;
-    _ = priv_sdmmc_spi_send_acmd(core.cmd.acmd_set_wr_blk_erase_count, count, @ptrCast(&acmd_r1));
+    _ = sendAcmd(core.cmd.acmd_set_wr_blk_erase_count, count, &acmd_r1);
     var r1: u8 = 0;
-    code = priv_sdmmc_spi_send_command(core.cmd.write_multi_block, lbaArg(lba), @ptrCast(&r1));
+    code = sendCommand(core.cmd.write_multi_block, lbaArg(lba), &r1);
     if (code != core.err.ok or r1 != 0) {
-        _ = priv_sdmmc_spi_cs_release();
+        _ = csRelease();
         return if (code != core.err.ok) code else core.err.protocol_error;
     }
-    const result = writeMultiStream(src, count);
-    _ = priv_sdmmc_spi_cs_release();
+    const result = writeMultiStream(src[0 .. @as(usize, count) * core.block_size], count);
+    _ = csRelease();
     return result;
 }
 
@@ -952,7 +950,7 @@ pub export fn ra8_sdmmc_spi_bind_fs_backend(out_backend: ?*FsBackend) callconv(.
 
 test "priv_sdmmc_spi_validate_transport keeps null_ptr before invalid_arg order" {
     const testing = std.testing;
-    try testing.expectEqual(core.err.null_ptr, priv_sdmmc_spi_validate_transport(null));
+    try testing.expectEqual(core.err.null_ptr, core.validateTransport(null));
 
     var t = Transport{
         .set_clock = mockSetClock,
@@ -960,9 +958,9 @@ test "priv_sdmmc_spi_validate_transport keeps null_ptr before invalid_arg order"
         .xfer = mockXfer,
         .ctx = null,
     };
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_validate_transport(&t));
+    try testing.expectEqual(core.err.ok, core.validateTransport(&t));
     t.xfer = null;
-    try testing.expectEqual(core.err.invalid_arg, priv_sdmmc_spi_validate_transport(&t));
+    try testing.expectEqual(core.err.invalid_arg, core.validateTransport(&t));
 }
 
 const MockSpi = struct {
@@ -1038,20 +1036,20 @@ test "priv_sdmmc_spi_xfer_one handles normal, null-rx, and transport error" {
     m.bind();
 
     var rx: u8 = 0;
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_xfer_one(0xA5, @ptrCast(&rx)));
+    try testing.expectEqual(core.err.ok, xferOne(0xA5, @ptrCast(&rx)));
     try testing.expectEqual(@as(u8, 0x5A), rx);
     try testing.expectEqual(@as(usize, 1), m.tx_len);
     try testing.expectEqual(@as(u8, 0xA5), m.tx_log[0]);
 
     m = MockSpi{};
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_xfer_one(0x00, null));
+    try testing.expectEqual(core.err.ok, xferOne(0x00, null));
     try testing.expectEqual(@as(u32, 1), m.bytes_clocked);
 
     m = MockSpi{ .fail_xfer_after = 0 };
     m.bind();
     rx = 0xEE;
-    try testing.expectEqual(MockSpi.err_transport, priv_sdmmc_spi_xfer_one(0x01, @ptrCast(&rx)));
+    try testing.expectEqual(MockSpi.err_transport, xferOne(0x01, @ptrCast(&rx)));
     try testing.expectEqual(@as(u8, 0xEE), rx);
 }
 
@@ -1059,32 +1057,32 @@ test "priv_sdmmc_spi_send_idle and cs_assert/cs_release clock expected bytes" {
     const testing = std.testing;
     var m = MockSpi{};
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_idle(10));
+    try testing.expectEqual(core.err.ok, sendIdle(10));
     try testing.expectEqual(@as(u32, 10), m.bytes_clocked);
     for (m.tx_log[0..10]) |byte| try testing.expectEqual(core.token.idle, byte);
 
     m = MockSpi{};
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_idle(0));
+    try testing.expectEqual(core.err.ok, sendIdle(0));
     try testing.expectEqual(@as(u32, 0), m.xfer_calls);
 
     m = MockSpi{};
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_cs_assert());
+    try testing.expectEqual(core.err.ok, csAssert());
     try testing.expectEqual(@as(usize, 1), m.cs_len);
     try testing.expect(m.cs_log[0]);
     try testing.expectEqual(@as(u32, 1), m.bytes_clocked);
 
     m = MockSpi{};
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_cs_release());
+    try testing.expectEqual(core.err.ok, csRelease());
     try testing.expectEqual(@as(usize, 1), m.cs_len);
     try testing.expect(!m.cs_log[0]);
     try testing.expectEqual(@as(u32, 1), m.bytes_clocked);
 
     m = MockSpi{ .fail_cs_on_call = 1 };
     m.bind();
-    try testing.expectEqual(MockSpi.err_transport, priv_sdmmc_spi_cs_assert());
+    try testing.expectEqual(MockSpi.err_transport, csAssert());
     try testing.expectEqual(@as(u32, 0), m.bytes_clocked);
 }
 
@@ -1095,19 +1093,19 @@ test "priv_sdmmc_spi command framing, acmd prefix, and stop stuff-byte discard" 
     var m = MockSpi{ .rx_script = &.{ idle, idle, idle, idle, idle, idle, 0xFF, 0x01 } };
     m.bind();
     var r1: u8 = 0;
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_command(0x40, 0, @ptrCast(&r1)));
+    try testing.expectEqual(core.err.ok, sendCommand(0x40, 0, &r1));
     try testing.expectEqual(@as(u8, 0x01), r1);
     try testing.expectEqual(@as(u8, 0x40), m.tx_log[0]);
     try testing.expectEqual(@as(u8, 0x95), m.tx_log[5]);
 
     m = MockSpi{};
     m.bind();
-    try testing.expectEqual(core.err.hw_timeout, priv_sdmmc_spi_send_command(0x51, 0, @ptrCast(&r1)));
+    try testing.expectEqual(core.err.hw_timeout, sendCommand(0x51, 0, &r1));
     try testing.expectEqual(@as(u32, 6 + 16), m.bytes_clocked);
 
     m = MockSpi{ .rx_script = &.{ idle, idle, idle, idle, idle, idle, 0x00 } };
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_command(0x50, 0, null));
+    try testing.expectEqual(core.err.ok, sendCommand(0x50, 0, null));
 
     m = MockSpi{ .rx_script = &.{
         idle, idle, idle, idle, idle, idle, 0x01,
@@ -1115,7 +1113,7 @@ test "priv_sdmmc_spi command framing, acmd prefix, and stop stuff-byte discard" 
     } };
     m.bind();
     r1 = 0xFF;
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_acmd(0x69, 0x4000_0000, @ptrCast(&r1)));
+    try testing.expectEqual(core.err.ok, sendAcmd(0x69, 0x4000_0000, &r1));
     try testing.expectEqual(@as(u8, 0x00), r1);
     try testing.expectEqual(@as(u8, 0x77), m.tx_log[0]);
     try testing.expectEqual(@as(u8, 0x69), m.tx_log[7]);
@@ -1123,7 +1121,7 @@ test "priv_sdmmc_spi command framing, acmd prefix, and stop stuff-byte discard" 
     m = MockSpi{ .rx_script = &.{ idle, idle, idle, idle, idle, idle, 0x7F, 0x00 } };
     m.bind();
     r1 = 0xFF;
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_stop_transmission(@ptrCast(&r1)));
+    try testing.expectEqual(core.err.ok, sendStopTransmission(&r1));
     try testing.expectEqual(@as(u8, 0x00), r1);
     try testing.expectEqual(@as(u8, 0x4C), m.tx_log[0]);
 }
@@ -1134,20 +1132,20 @@ test "priv_sdmmc_spi_wait_data_token and busy waits honor bounds and tokens" {
 
     var m = MockSpi{ .rx_script = &.{ idle, idle, 0xFE } };
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_wait_data_token());
+    try testing.expectEqual(core.err.ok, waitDataToken());
     try testing.expectEqual(@as(u32, 3), m.bytes_clocked);
 
     m = MockSpi{ .rx_script = &.{0xFC}, .fail_xfer_after = 4 };
     m.bind();
-    try testing.expectEqual(MockSpi.err_transport, priv_sdmmc_spi_wait_data_token());
+    try testing.expectEqual(MockSpi.err_transport, waitDataToken());
 
     m = MockSpi{ .rx_script = &.{ 0x00, 0x00, 0x00 } };
     m.bind();
-    try testing.expectEqual(core.err.hw_timeout, priv_sdmmc_spi_wait_not_busy_bounded(2));
+    try testing.expectEqual(core.err.hw_timeout, waitNotBusyBounded(2));
     try testing.expectEqual(@as(u32, 2), m.bytes_clocked);
 
     m = MockSpi{ .rx_script = &.{ 0x00, 0x00, idle } };
     m.bind();
-    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_wait_not_busy());
+    try testing.expectEqual(core.err.ok, waitNotBusy());
     try testing.expectEqual(@as(u32, 3), m.bytes_clocked);
 }

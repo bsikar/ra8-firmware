@@ -28,8 +28,8 @@ const k_desc_other_speed: u8 = 0x07;
 
 var s_sem_name = "ux_ep_sem".*;
 
-fn le16(p: [*]const u8) u16 {
-    return @as(u16, p[0]) | (@as(u16, p[1]) << 8);
+fn le16(p: []const u8) u16 {
+    return std.mem.readInt(u16, p[0..2], .little);
 }
 
 fn activeFramework(slave: *t.UxSystemSlave) ?[]const u8 {
@@ -61,7 +61,7 @@ fn findDescriptor(fw: []const u8, desc_type: u8, want_index: u8) ?[]const u8 {
         if (kind == desc_type) {
             if (desc_type == k_desc_config or desc_type == k_desc_other_speed) {
                 if (fw.len - pos < 4) break;
-                const total = @as(usize, le16(fw[pos + 2 ..].ptr));
+                const total = @as(usize, le16(fw[pos + 2 ..]));
                 if (total < 4) break;
                 const span = @min(total, fw.len - pos);
                 if (seen == want_index) return fw[pos .. pos + span];
@@ -83,7 +83,7 @@ fn findConfigByValue(fw: []const u8, cfg_val: u8) ?[]const u8 {
         const len = fw[pos];
         if (len < 2 or len > fw.len - pos) break;
         if (fw[pos + 1] == k_desc_config and pos + 6 <= fw.len) {
-            const raw_total = @as(usize, le16(fw[pos + 2 ..].ptr));
+            const raw_total = @as(usize, le16(fw[pos + 2 ..]));
             if (raw_total < 4) break;
             const total = @min(raw_total, fw.len - pos);
             if (fw[pos + 5] == cfg_val) return fw[pos .. pos + total];
@@ -227,7 +227,7 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
                     .bDescriptorType = k_desc_endpoint,
                     .bEndpointAddress = cfg_slice[pos + 2],
                     .bmAttributes = cfg_slice[pos + 3],
-                    .wMaxPacketSize = le16(cfg_slice[pos + 4 ..].ptr),
+                    .wMaxPacketSize = le16(cfg_slice[pos + 4 ..]),
                     .bInterval = cfg_slice[pos + 6],
                 };
                 ep.ux_slave_endpoint_interface = iface;
@@ -394,7 +394,7 @@ pub export fn _ux_device_stack_disconnect() callconv(.c) u32 {
     return t.UX_SUCCESS;
 }
 
-pub export fn _ux_device_stack_endpoint_stall(endpoint: ?*t.UxSlaveEndpoint) callconv(.c) u32 {
+pub fn endpointStall(endpoint: ?*t.UxSlaveEndpoint) u32 {
     const ep = endpoint orelse return t.UX_ERROR;
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;
@@ -402,11 +402,11 @@ pub export fn _ux_device_stack_endpoint_stall(endpoint: ?*t.UxSlaveEndpoint) cal
     return dcd_fn(dcd, t.UX_DCD_STALL_ENDPOINT, ep);
 }
 
-pub export fn _ux_device_stack_transfer_request(
+pub fn transferRequest(
     transfer_request: ?*t.UxSlaveTransfer,
     slave_length: usize,
     host_length: usize,
-) callconv(.c) u32 {
+) u32 {
     const tr = transfer_request orelse return t.UX_ERROR;
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;
@@ -429,13 +429,13 @@ pub export fn _ux_device_stack_control_request_process(
     const setup = &tr.ux_slave_transfer_request_setup;
     const bm_req = setup[0];
     const b_req = setup[1];
-    const w_val = le16(setup[2..].ptr);
-    const w_idx = le16(setup[4..].ptr);
-    const w_len = le16(setup[6..].ptr);
+    const w_val = le16(setup[2..]);
+    const w_idx = le16(setup[4..]);
+    const w_len = le16(setup[6..]);
 
     if ((bm_req & 0x60) != 0) {
         const rc = dispatchClassSetup(slave, tr, @truncate(w_idx));
-        if (rc != t.UX_SUCCESS) _ = _ux_device_stack_endpoint_stall(&slave.ux_system_slave_device.ux_slave_device_control_endpoint);
+        if (rc != t.UX_SUCCESS) _ = endpointStall(&slave.ux_system_slave_device.ux_slave_device_control_endpoint);
         return rc;
     }
 
@@ -496,6 +496,6 @@ pub export fn _ux_device_stack_control_request_process(
         k_req_clear_feature, k_req_set_feature => return t.UX_SUCCESS,
         else => {},
     }
-    _ = _ux_device_stack_endpoint_stall(&slave.ux_system_slave_device.ux_slave_device_control_endpoint);
+    _ = endpointStall(&slave.ux_system_slave_device.ux_slave_device_control_endpoint);
     return t.UX_ERROR;
 }

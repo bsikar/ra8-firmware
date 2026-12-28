@@ -13,8 +13,7 @@ pub const Frame = core.Frame;
 pub const Stream = stream_if.Stream;
 pub const StreamIface = stream_if.Iface;
 
-/// `fw_camera_codec_encode`, from the `fw_camera` archive.
-const fw_camera_codec_encode = @import("fw_camera").abi.fw_camera_codec_encode;
+const fw_camera = @import("fw_camera");
 
 /// `fw_camera_codec_encode_to_stream`: encode one frame, then write the
 /// whole result to the sink in a single bounded operation.
@@ -29,7 +28,12 @@ pub export fn fw_camera_codec_encode_to_stream(
     if (out_written) |slot| slot.* = 0;
 
     var encoded: Frame = .{};
-    const codec_err = fw_camera_codec_encode(codec, input, output_buffer, &encoded);
+    const codec_err = fw_camera.fw_camera_codec_encode(
+        @ptrCast(@alignCast(codec)),
+        @ptrCast(@alignCast(input)),
+        @ptrCast(@alignCast(output_buffer)),
+        @ptrCast(&encoded),
+    );
     if (codec_err != core.err.ok) return codec_err;
 
     var written: u32 = 0;

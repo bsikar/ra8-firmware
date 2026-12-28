@@ -6,7 +6,7 @@
 
 const builtin = @import("builtin");
 
-pub const ULONG = c_ulong;
+pub const ULONG = usize;
 pub const UINT = u32;
 
 pub const k_lx_false: UINT = 0;

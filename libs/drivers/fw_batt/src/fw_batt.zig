@@ -70,8 +70,8 @@ pub export fn fw_batt_update(
 /// The parameter is the raw enumerator byte: `fw_batt_nag_t` is
 /// `uint8_t`-backed and the documented contract answers `"?"` for a value
 /// outside the enum, which a Zig `Nag` parameter could not represent.
-pub fn fw_batt_nag_str(nag: u8) callconv(.c) [*:0]const u8 {
-    return implementation.label(nag).ptr;
+pub fn fw_batt_nag_str(nag: u8) [:0]const u8 {
+    return implementation.label(nag);
 }
 
 comptime {
@@ -118,8 +118,8 @@ test "fw_batt_update enforces low/critical hysteresis and rearms when charging" 
 }
 
 test "fw_batt_nag_str returns stable labels for valid and out-of-range values" {
-    try std.testing.expectEqualStrings("OK", std.mem.span(fw_batt_nag_str(@backingInt(Nag.none))));
-    try std.testing.expectEqualStrings("LOW", std.mem.span(fw_batt_nag_str(@backingInt(Nag.low))));
-    try std.testing.expectEqualStrings("CRITICAL", std.mem.span(fw_batt_nag_str(@backingInt(Nag.critical))));
-    try std.testing.expectEqualStrings("?", std.mem.span(fw_batt_nag_str(99)));
+    try std.testing.expectEqualStrings("OK", fw_batt_nag_str(@backingInt(Nag.none)));
+    try std.testing.expectEqualStrings("LOW", fw_batt_nag_str(@backingInt(Nag.low)));
+    try std.testing.expectEqualStrings("CRITICAL", fw_batt_nag_str(@backingInt(Nag.critical)));
+    try std.testing.expectEqualStrings("?", fw_batt_nag_str(99));
 }
