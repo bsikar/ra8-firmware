@@ -5,7 +5,6 @@
 //! Mirrors examples/ek_ra8d2/pdg_delay_demo/src/main.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
 
 const t_pdg_delay_code: u8 = 0x40;
 const t_pdg_delay_max: u8 = 0x7F;
@@ -15,7 +14,6 @@ fn computeOk(dll: u8, powered: u8, bypass_off: u8) u8 {
 }
 
 test "pdg_delay_demo: delay code in DLY[6:0] range" {
-    _ = c;
     try std.testing.expect(t_pdg_delay_code <= t_pdg_delay_max);
     try std.testing.expect(t_pdg_delay_code != 0);
 }

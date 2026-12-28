@@ -5,7 +5,11 @@
 //! Mirrors `examples/ek_ra8d2/dtc_isr_arm_demo/src/main`.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
 
 const t_arm_words: usize = 256;
 const t_arm_byte_sh: u5 = 8;
@@ -104,7 +108,7 @@ test "dtc_isr_arm_demo: match + untouched helpers cover both branches" {
 
 test "dtc_isr_arm_demo: TI mode word == 0xA8080000" {
     resetWorld();
-    var ti: c.RDtcXferInfo = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
+    var ti: soc.dtc.RDtcXferInfo = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
     ti.MR = buildMr();
     ti.CRB = 0x0001;
     ti.CRA = 0x0000;
@@ -121,23 +125,23 @@ test "dtc_isr_arm_demo MC/DC: armed_ok && disarmed_ok" {
 }
 
 test "dtc_isr_arm_demo: ra8_isr_set_dtc arms + disarms the slot" {
-    c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.ok, c.ra8_isr_init());
+    mocks.ra8_fake_mmap_reset();
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_init());
 
     var slot: u16 = t_arm_slot_unset;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_isr_register(@intCast(t_arm_event), armStubHandler, null, 12, &slot),
+        err.ok,
+        hal.abi.ra8_isr_register(@intCast(t_arm_event), armStubHandler, null, 12, &slot),
     );
 
-    const ielsr = c.ra8_icu_ielsr(slot);
+    const ielsr = soc.icu.ra8_icu_ielsr(slot);
     try std.testing.expect(ielsr != null);
 
-    try std.testing.expectEqual(c.ok, c.ra8_isr_set_dtc(slot, true));
-    try std.testing.expect((ielsr.?.* & @as(u32, c.ra8_ielsr_dtce_mask)) != 0);
-    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, c.ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_set_dtc(slot, true));
+    try std.testing.expect((ielsr.?.* & @as(u32, soc.icu.ra8_ielsr_dtce_mask)) != 0);
+    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, soc.icu.ra8_ielsr_iels_mask));
 
-    try std.testing.expectEqual(c.ok, c.ra8_isr_set_dtc(slot, false));
-    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, c.ra8_ielsr_dtce_mask));
-    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, c.ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_set_dtc(slot, false));
+    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, soc.icu.ra8_ielsr_dtce_mask));
+    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, soc.icu.ra8_ielsr_iels_mask));
 }

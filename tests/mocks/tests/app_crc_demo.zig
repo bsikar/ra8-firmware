@@ -5,7 +5,11 @@
 //! Mirrors `examples/ek_ra8d2/crc_demo/src/main`.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
 
 const crc_poison_out: u32 = 0xDEADBEEF;
 const t_crc_sw_poly_rev: u32 = 0xEDB88320;
@@ -21,7 +25,7 @@ const t_crc_payload = [t_crc_payload_n]u8{
 };
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 }
 
 fn swCrc32(data: []const u8) u32 {
@@ -43,18 +47,18 @@ fn swCrc32(data: []const u8) u32 {
 // Bring-up succeeds with the IEEE 802.3 polynomial selector.
 test "crc_demo: init with IEEE 802.3 polynomial" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_crc_init(soc.crc.ra8_crc_poly_32_ieee802_3));
 }
 
 // Reset + compute applies the IEEE-802.3 init / xor-out convention.
 test "crc_demo: compute applies IEEE seed + xor-out" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3));
-    c.ra8_crc_reset();
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_crc_init(soc.crc.ra8_crc_poly_32_ieee802_3));
+    hal.direct.ra8_crc_reset();
     var got: u32 = crc_poison_out;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_crc_compute(&t_crc_payload, t_crc_payload_n, &got),
+        err.ok,
+        hal.abi.ra8_crc_compute(&t_crc_payload, t_crc_payload_n, &got),
     );
     try std.testing.expectEqual(@as(u32, 0), got);
 }
@@ -72,7 +76,7 @@ test "crc_demo: software CRC-32 takes both bit branches" {
 // NULL data pointer rejected by ra8_crc_compute.
 test "crc_demo: NULL data rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_crc_init(soc.crc.ra8_crc_poly_32_ieee802_3));
     var out: u32 = 0;
-    try std.testing.expect(c.ra8_crc_compute(null, t_crc_payload_n, &out) != c.ok);
+    try std.testing.expect(hal.abi.ra8_crc_compute(null, t_crc_payload_n, &out) != err.ok);
 }

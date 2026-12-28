@@ -4,7 +4,7 @@
 //! Host unit test for the usb_printer_vendor example chapter-9 router.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
+const defs = @import("mock_test_defs.zig");
 const ch9 = @import("usb_printer_vendor_ch9");
 
 const usb_printer_get_port_status: u8 = 0x09;
@@ -33,8 +33,8 @@ const t_wlen_probe: u16 = 8;
 const t_iface_vend: u8 = 0xFF;
 const t_iface_print: u8 = 0x07;
 
-fn tSetup(bm: u8, req: u8, wval: u16, wlen: u16) c.Ra8UsbSetup {
-    var s: c.Ra8UsbSetup = .{};
+fn tSetup(bm: u8, req: u8, wval: u16, wlen: u16) defs.Ra8UsbSetup {
+    var s: defs.Ra8UsbSetup = .{};
     s.bm_request_type = bm;
     s.b_request = req;
     s.w_value = wval;

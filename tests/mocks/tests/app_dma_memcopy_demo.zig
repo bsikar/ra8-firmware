@@ -5,7 +5,12 @@
 //! Mirrors `examples/ek_ra8d2/dma_memcopy_demo/src/main` bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
+const defs = @import("mock_test_defs.zig");
 
 const t_dma_words: usize = 256;
 const t_dma_channel: u8 = 0;
@@ -15,7 +20,7 @@ var state_src: [t_dma_words]u32 = @splat(0);
 var state_dst: [t_dma_words]u32 = @splat(0);
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     @memset(&state_src, 0);
     @memset(&state_dst, 0);
 }
@@ -67,33 +72,33 @@ test "dma_memcopy_demo: start programmes DMSAR/DMDAR/DMCRA" {
     fillBuffers();
     const exp_src: u32 = @truncate(@intFromPtr(&state_src));
     const exp_dst: u32 = @truncate(@intFromPtr(&state_dst));
-    const cfg: c.Ra8DmacConfig = .{
+    const cfg: defs.Ra8DmacConfig = .{
         .src = exp_src,
         .dst = exp_dst,
         .count = @intCast(t_dma_words),
-        .width = c.ra8_dmac_width_word,
+        .width = defs.ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(c.ok, c.ra8_dmac_start(t_dma_channel, &cfg));
-    const reg = c.ra8_dmac(t_dma_channel);
+    try std.testing.expectEqual(err.ok, hal.direct.ra8_dmac_start(t_dma_channel, &cfg));
+    const reg = soc.dmac.ra8_dmac(t_dma_channel);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(exp_src, reg.?.DMSAR);
     try std.testing.expectEqual(exp_dst, reg.?.DMDAR);
     try std.testing.expectEqual(@as(u32, t_dma_words), reg.?.DMCRA);
-    _ = c.ra8_dmac_stop(t_dma_channel);
+    _ = hal.abi.ra8_dmac_stop(t_dma_channel);
 }
 
 // ra8_dmac_start rejects an out-of-range channel.
 test "dma_memcopy_demo: bad channel rejected" {
     resetWorld();
-    const cfg: c.Ra8DmacConfig = .{
+    const cfg: defs.Ra8DmacConfig = .{
         .src = 0,
         .dst = 0,
         .count = 1,
-        .width = c.ra8_dmac_width_word,
+        .width = defs.ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expect(c.ra8_dmac_start(9, &cfg) != c.ok);
+    try std.testing.expect(hal.direct.ra8_dmac_start(9, &cfg) != err.ok);
 }

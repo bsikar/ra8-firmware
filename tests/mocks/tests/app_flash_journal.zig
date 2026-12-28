@@ -5,7 +5,11 @@
 //! Mirrors `examples/ek_ra8d2/flash_journal/src/main`.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
 
 const journal_seq_small: u32 = 42;
 const byte_mask: u32 = 0xFF;
@@ -16,10 +20,10 @@ const test_flash_record_addr: u32 = 0x0;
 const test_flash_instance: u8 = 0;
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
-    c.ra8_fake_mmio_reset();
-    c.ra8_fake_xspi_flash_install();
-    _ = c.ra8_xspi_init(test_flash_instance, c.ra8_xspi_lio_1s1s1s);
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
+    mocks.ra8_fake_xspi_flash_install();
+    _ = hal.abi.ra8_xspi_init(test_flash_instance, soc.ospi.ra8_xspi_lio_1s1s1s);
 }
 
 fn flashJournalPack(counter: u32, rec: []u8) void {
@@ -57,12 +61,12 @@ test "flash_journal: erase + program + read sequence ok" {
     var rec: [test_flash_record_bytes]u8 = undefined;
     flashJournalPack(journal_seq_small, &rec);
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_xspi_flash_erase_sector(test_flash_instance, test_flash_record_addr),
+        err.ok,
+        hal.abi.ra8_xspi_flash_erase_sector(test_flash_instance, test_flash_record_addr),
     );
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_xspi_flash_program(
+        err.ok,
+        hal.abi.ra8_xspi_flash_program(
             test_flash_instance,
             test_flash_record_addr,
             &rec,
@@ -71,8 +75,8 @@ test "flash_journal: erase + program + read sequence ok" {
     );
     var back: [test_flash_record_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_xspi_flash_read(
+        err.ok,
+        hal.abi.ra8_xspi_flash_read(
             test_flash_instance,
             test_flash_record_addr,
             &back,
@@ -85,13 +89,13 @@ test "flash_journal: program rejects bad instance" {
     resetWorld();
     var rec: [test_flash_record_bytes]u8 = @splat(0);
     try std.testing.expect(
-        c.ra8_xspi_flash_program(99, 0, &rec, test_flash_record_bytes) != c.ok,
+        hal.abi.ra8_xspi_flash_program(99, 0, &rec, test_flash_record_bytes) != err.ok,
     );
 }
 
 test "flash_journal: read rejects NULL buf" {
     resetWorld();
     try std.testing.expect(
-        c.ra8_xspi_flash_read(test_flash_instance, 0, null, test_flash_record_bytes) != c.ok,
+        hal.abi.ra8_xspi_flash_read(test_flash_instance, 0, null, test_flash_record_bytes) != err.ok,
     );
 }

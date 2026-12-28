@@ -6,7 +6,9 @@
 //! against the fake MMIO map.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_err = @import("fw_core").err;
+const mocks = @import("ra8_test_mocks");
+const arch = @import("fw_arch_armv8m");
 
 const t_csr: usize = 0xE000_E010;
 const t_rvr: usize = 0xE000_E014;
@@ -42,32 +44,32 @@ fn demoMicros(cpuclk_hz: u32, cycles: u32) u32 {
 }
 
 test "hal_timebase_demo: reload banner value" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     var reload: u32 = t_sentinel;
-    try std.testing.expectEqual(c.ok, c.ra8_systick_reload_for(t_cpu_1ghz, t_tick_1khz, &reload));
+    try std.testing.expectEqual(fw_err.ok, @as(fw_err.Err, @intCast(arch.systick.reloadForCode(t_cpu_1ghz, t_tick_1khz, &reload))));
     try std.testing.expectEqual(t_reload_1ghz, reload);
 }
 
 test "hal_timebase_demo: configure arms SysTick as the demo does" {
-    c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.ok, c.ra8_systick_configure(t_reload_1ghz, c.ra8_systick_clk_cpu, true));
+    mocks.ra8_fake_mmap_reset();
+    try std.testing.expectEqual(fw_err.ok, @as(fw_err.Err, @intCast(arch.systick.configure(t_reload_1ghz, arch.systick.clock_source.cpu, true))));
     try std.testing.expectEqual(t_csr_all, reg(t_csr).*);
     try std.testing.expectEqual(t_reload_1ghz, reg(t_rvr).*);
     try std.testing.expectEqual(@as(u32, 0), reg(t_cvr).*);
 }
 
 test "hal_timebase_demo: DWT enable/reset/read path" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_dwt_cyccnt_enable();
+    mocks.ra8_fake_mmap_reset();
+    arch.systick.dwtCyccntEnable();
     try std.testing.expectEqual(t_demcr_trcena, reg(t_demcr).*);
     try std.testing.expectEqual(t_dwt_cyccntena, reg(t_dwt_ctrl).*);
 
     reg(t_cyccnt).* = t_sentinel;
-    c.ra8_dwt_cyccnt_reset();
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_dwt_cyccnt_read());
+    arch.systick.dwtCyccntReset();
+    try std.testing.expectEqual(@as(u32, 0), arch.systick.dwtCyccntRead());
 
     reg(t_cyccnt).* = t_cyccnt_seed;
-    try std.testing.expectEqual(t_cyccnt_seed, c.ra8_dwt_cyccnt_read());
+    try std.testing.expectEqual(t_cyccnt_seed, arch.systick.dwtCyccntRead());
 }
 
 // MC/DC:

@@ -10,67 +10,8 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const c = @import("mocks_src_api");
 const fake_mmap_options = @import("fake_mmap_options");
-
-const Region = struct {
-    base: usize,
-    size: usize,
-    asan_shadow_gap: bool = false,
-};
-
-const fake_peri_size: usize = 0x0080_0000;
-const fake_core_size: usize = 0x0010_0000;
-const fake_mram_size: usize = 0x0010_0000;
-const fake_sram_size: usize = 0x0020_0000;
-const fake_sdram_size: usize = 0x0010_0000;
-const fake_code_mram_size: usize = 0x0010_0000;
-const fake_extra_mram_size: usize = 0x0001_1000;
-
-const fake_peri_base: usize = c.ra8_periph_bus_base_addr;
-const fake_core_base: usize = c.ra8_core_ppb_base_addr;
-const fake_mram_base: usize = 0x02C0_0000;
-const fake_sram_base: usize = c.ra8_board_sram_base;
-const fake_sdram_base: usize = c.ra8_board_sdram_base;
-const fake_code_mram_base: usize = c.ra8_board_mram_base;
-const fake_extra_mram_base: usize = c.ra8_board_ofs_otp_base;
-const fake_peri_ns_base: usize = c.ra8_periph_bus_ns_base_addr;
-
-fn dealiasNs(addr: usize) usize {
-    return addr & ~(@as(usize, 1) << 28);
-}
-
-comptime {
-    if (fake_sram_size < c.ra8_board_sram_size + c.ra8_board_noinit_size) {
-        @compileError("SRAM window must cover the board SRAM region and its NOINIT tail");
-    }
-    if (dealiasNs(c.ra8_board_ns_sram_base) + c.ra8_board_ns_sram_size > fake_sram_base + fake_sram_size) {
-        @compileError("SRAM window must cover the Non-Secure SRAM placeholder");
-    }
-    if (fake_code_mram_size < c.ra8_board_mram_size) {
-        @compileError("Code-MRAM window must cover the board MRAM region");
-    }
-    if (dealiasNs(c.ra8_board_ns_mram_base) + c.ra8_board_ns_mram_size > fake_code_mram_base + fake_code_mram_size) {
-        @compileError("Code-MRAM window must cover the Non-Secure MRAM placeholder");
-    }
-    if (fake_extra_mram_size < c.ra8_board_ofs_otp_size) {
-        @compileError("Extra-MRAM window must cover the board OFS/OTP region");
-    }
-    if (fake_sdram_size > c.ra8_board_sdram_size) {
-        @compileError("SDRAM window must be a head of the board SDRAM region, not larger than it");
-    }
-}
-
-const s_ra8_fake_regions = [_]Region{
-    .{ .base = fake_peri_base, .size = fake_peri_size },
-    .{ .base = fake_core_base, .size = fake_core_size, .asan_shadow_gap = true },
-    .{ .base = fake_mram_base, .size = fake_mram_size },
-    .{ .base = fake_sram_base, .size = fake_sram_size },
-    .{ .base = fake_sdram_base, .size = fake_sdram_size },
-    .{ .base = fake_code_mram_base, .size = fake_code_mram_size },
-    .{ .base = fake_extra_mram_base, .size = fake_extra_mram_size },
-    .{ .base = fake_peri_ns_base, .size = fake_peri_size },
-};
+const mm = @import("ra8_fake_mmap_regions.zig");
 
 var s_ra8_fake_mapped: u8 = 0;
 
@@ -79,15 +20,10 @@ const under_asan: bool = fake_mmap_options.under_asan;
 const os_tag = builtin.target.os.tag;
 const is_windows = os_tag == .windows;
 
-// Linux-only: the loaded-image bounds and the ASLR-off re-exec.
+// Permanent linker boundary: ELF image start symbol on Linux.
 extern const __executable_start: u8;
-extern fn sbrk(increment: isize) ?*anyopaque;
-extern fn personality(persona: c_ulong) c_int;
-extern fn getenv(name: [*:0]const u8) ?[*:0]u8;
-extern fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
-extern fn execv(path: [*:0]const u8, argv: [*:null]?[*:0]u8) c_int;
 
-// Windows-only: fixed-address commit of a window.
+// Permanent OS boundary: Windows fixed-address commit of a window.
 const win = struct {
     const mem_commit: u32 = 0x1000;
     const mem_reserve: u32 = 0x2000;
@@ -100,21 +36,16 @@ const win = struct {
     ) callconv(.winapi) ?*anyopaque;
 };
 
-const addr_no_randomize: c_ulong = 0x0040_000;
+const addr_no_randomize: usize = 0x0040_000;
 
 fn fail(comptime fmt: []const u8, args: anytype) noreturn {
     std.debug.print(fmt, args);
     std.process.abort();
 }
 
-fn internalRegionMappable(asan_shadow_gap: bool) bool {
-    if (under_asan) return !asan_shadow_gap;
-    return true;
-}
-
 fn internalCheckOverlap(image_lo: usize, image_hi: usize) void {
-    for (s_ra8_fake_regions) |region| {
-        if (!internalRegionMappable(region.asan_shadow_gap)) continue;
+    for (mm.regions) |region| {
+        if (!mm.regionMappable(under_asan, region.asan_shadow_gap)) continue;
         if (region.base < image_hi and image_lo < (region.base + region.size)) {
             fail(
                 "ra8_fake_mmap: window 0x{x}..0x{x} overlaps the loaded image/heap 0x{x}..0x{x} -- relink the test binary clear of the backing windows\n",
@@ -126,7 +57,7 @@ fn internalCheckOverlap(image_lo: usize, image_hi: usize) void {
 
 /// Map one window at exactly `region.base`; false if the OS put it elsewhere
 /// or refused.
-fn mapRegionAtBase(region: Region) bool {
+fn mapRegionAtBase(region: mm.Region) bool {
     if (comptime is_windows) {
         const p = win.VirtualAlloc(
             @ptrFromInt(region.base),
@@ -136,17 +67,21 @@ fn mapRegionAtBase(region: Region) bool {
         );
         return p != null and @intFromPtr(p.?) == region.base;
     } else {
-        const prot: c_int = c.PROT_READ | c.PROT_WRITE;
-        const map_flags: c_int = c.MAP_FIXED | c.MAP_ANONYMOUS | c.MAP_PRIVATE;
-        const map_failed: *anyopaque = @ptrFromInt(std.math.maxInt(usize));
-        const p = c.mmap(@ptrFromInt(region.base), region.size, prot, map_flags, -1, 0);
-        return p != map_failed and @intFromPtr(p) == region.base;
+        const p = std.c.mmap(
+            @ptrFromInt(region.base),
+            region.size,
+            .{ .READ = true, .WRITE = true },
+            .{ .TYPE = .PRIVATE, .FIXED = true, .ANONYMOUS = true },
+            -1,
+            0,
+        );
+        return p != std.c.MAP_FAILED and @intFromPtr(p) == region.base;
     }
 }
 
 fn internalMapRegions() void {
-    for (s_ra8_fake_regions) |region| {
-        if (!internalRegionMappable(region.asan_shadow_gap)) continue;
+    for (mm.regions) |region| {
+        if (!mm.regionMappable(under_asan, region.asan_shadow_gap)) continue;
         if (!mapRegionAtBase(region)) {
             fail("ra8_fake_mmap: failed to map 0x{x}..0x{x}\n", .{ region.base, region.base + region.size });
         }
@@ -155,19 +90,32 @@ fn internalMapRegions() void {
     }
 }
 
-fn internalInstall(argv: ?[*:null]?[*:0]u8) void {
+fn internalReexecNoAslr(argv: [*:null]const ?[*:0]const u8, envp: ?[*:null]const ?[*:0]const u8) void {
+    var new_env: [512]?[*:0]const u8 = @splat(null);
+    var n: usize = 0;
+    if (envp) |e| {
+        while (n + 2 < new_env.len) : (n += 1) {
+            const entry = e[n] orelse break;
+            new_env[n] = entry;
+        }
+    }
+    new_env[n] = "RA8_FAKE_NO_ASLR=1";
+    new_env[n + 1] = null;
+    _ = std.os.linux.syscall1(.personality, addr_no_randomize);
+    _ = std.c.execve("/proc/self/exe", argv, @ptrCast(&new_env));
+}
+
+fn internalInstall(argv: ?[*:null]const ?[*:0]const u8, envp: ?[*:null]const ?[*:0]const u8) void {
     if (s_ra8_fake_mapped != 0) return;
 
     if (comptime os_tag == .linux) {
-        if (getenv("RA8_FAKE_NO_ASLR") == null) {
-            _ = personality(addr_no_randomize);
-            _ = setenv("RA8_FAKE_NO_ASLR", "1", 1);
-            _ = execv("/proc/self/exe", argv.?);
+        if (std.c.getenv("RA8_FAKE_NO_ASLR") == null) {
+            internalReexecNoAslr(argv.?, envp);
         }
-        if (sbrk(0)) |brk_now| {
+        const brk_now = std.os.linux.syscall1(.brk, 0);
+        if (brk_now != 0) {
             const image_lo = @intFromPtr(&__executable_start);
-            const image_hi = @intFromPtr(brk_now);
-            internalCheckOverlap(image_lo, image_hi);
+            internalCheckOverlap(image_lo, brk_now);
         }
     }
 
@@ -175,22 +123,21 @@ fn internalInstall(argv: ?[*:null]?[*:0]u8) void {
     s_ra8_fake_mapped = 1;
 }
 
-/// ELF/Mach-O loaders pass `(argc, argv, envp)` to `.init_array` entries.
-fn internalInstallPosix(argc: c_int, argv: ?[*:null]?[*:0]u8, envp: ?[*:null]?[*:0]u8) callconv(.c) void {
+/// Permanent OS loader boundary: ELF/Mach-O pass `(argc, argv, envp)` to `.init_array`.
+fn internalInstallPosix(argc: c_int, argv: ?[*:null]const ?[*:0]const u8, envp: ?[*:null]const ?[*:0]const u8) callconv(.c) void {
     _ = argc;
-    _ = envp;
-    internalInstall(argv);
+    internalInstall(argv, envp);
 }
 
-/// The CRT runs `.CRT$XCU` entries with no arguments before `main`.
+/// Permanent OS loader boundary: Windows CRT runs `.CRT$XCU` entries before `main`.
 fn internalInstallWindows() callconv(.c) void {
-    internalInstall(null);
+    internalInstall(null, null);
 }
 
 const InitFn = if (is_windows)
     *const fn () callconv(.c) void
 else
-    *const fn (c_int, ?[*:null]?[*:0]u8, ?[*:null]?[*:0]u8) callconv(.c) void;
+    *const fn (c_int, ?[*:null]const ?[*:0]const u8, ?[*:null]const ?[*:0]const u8) callconv(.c) void;
 
 const init_fn: InitFn = if (is_windows) &internalInstallWindows else &internalInstallPosix;
 
@@ -202,10 +149,8 @@ const init_section = switch (os_tag) {
 
 export const ra8_fake_mmap_init_array: InitFn linksection(init_section) = init_fn;
 
-export fn ra8_fake_mmap_reset() callconv(.c) void {
-    for (s_ra8_fake_regions) |region| {
-        if (!internalRegionMappable(region.asan_shadow_gap)) continue;
-        const slice: [*]u8 = @ptrFromInt(region.base);
-        @memset(slice[0..region.size], 0);
-    }
+pub fn reset() void {
+    mm.resetFor(under_asan);
 }
+
+pub const ra8_fake_mmap_reset = reset;

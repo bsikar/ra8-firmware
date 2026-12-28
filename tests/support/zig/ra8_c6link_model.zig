@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Shared implementation of the bounded C6 link model-test fixture.
+//! Shared pure-Zig implementation of the bounded C6 link model-test fixture.
+//!
+//! W5C boundary: `internalOnEvent` and `internalOnRx` keep `callconv(.c)` until
+//! `libs/net/fw_c6link/src/internal/c6link_types.zig` drops `callconv(.c)` on
+//! `Cfg.{event_cb,rx_cb}`.
 
 const std = @import("std");
-const c = @import("support_api");
-const c6m = @import("c6_model_api").forC(c);
+const err = @import("fw_core").err;
+const fw_c6link = @import("fw_c6link");
+pub const c6_model = @import("ra8_c6_model");
 
 const internal_arena_bytes: usize = 4096;
 const internal_event_slots: usize = 8;
+const announce_transfers: u16 = 8;
 
 var s_arena: [internal_arena_bytes]u8 align(@alignOf(usize)) = @splat(0);
-var s_link: c.FwC6link = .{};
-var s_events: [internal_event_slots]c.FwC6linkEvent = @splat(.{});
+var s_link: fw_c6link.Link = .{};
+var s_events: [internal_event_slots]fw_c6link.Event = @splat(.{});
 var s_event_count: u8 = 0;
 var s_rx_len: u16 = 0;
 
@@ -23,9 +29,9 @@ fn assertCond(ok: bool, msg: []const u8) void {
     }
 }
 
-fn internalOnEvent(context: ?*anyopaque, event: ?*const c.FwC6linkEvent) callconv(.c) void {
+fn internalOnEvent(context: ?*anyopaque, ev_ptr: ?*const fw_c6link.Event) callconv(.c) void {
     _ = context;
-    const ev = event orelse return;
+    const ev = ev_ptr orelse return;
     if (s_event_count < internal_event_slots) {
         s_events[s_event_count] = ev.*;
         s_event_count += 1;
@@ -38,51 +44,51 @@ fn internalOnRx(context: ?*anyopaque, frame: ?[*]const u8, length: u16) callconv
     s_rx_len = length;
 }
 
-export fn priv_c6link_test_cfg(config: *c.FwC6linkCfg) callconv(.c) void {
+pub fn cfg(config: *fw_c6link.Cfg) void {
     config.* = .{};
-    c6m.ra8_c6_model_bind(&config.transport);
+    c6_model.bind(&config.transport);
     config.arena = &s_arena;
     config.arena_bytes = @intCast(s_arena.len);
     config.event_cb = &internalOnEvent;
     config.rx_cb = &internalOnRx;
 }
 
-export fn priv_c6link_test_reset() callconv(.c) void {
-    c6m.ra8_c6_model_reset();
+pub fn reset() void {
+    c6_model.reset();
     s_event_count = 0;
     s_rx_len = 0;
     s_link = .{};
 
-    var config: c.FwC6linkCfg = .{};
-    priv_c6link_test_cfg(&config);
-    assertCond(c.fw_c6link_open(&s_link, &config) == c.ok, "fw_c6link_open");
+    var config: fw_c6link.Cfg = .{};
+    cfg(&config);
+    assertCond(fw_c6link.lib.lifecycle.fw_c6link_open(&s_link, &config) == err.ok, "fw_c6link_open");
 }
 
-export fn priv_c6link_test_bringup() callconv(.c) void {
-    priv_c6link_test_reset();
-    var version: c.FwC6linkFwVersion = .{};
+pub fn bringup() void {
+    reset();
+    var version: fw_c6link.FwVersion = .{};
     assertCond(
-        c.fw_c6link_await_ready(&s_link, c.ra8_c6link_announce_transfers, &version) == c.ok,
+        fw_c6link.lib.ready.fw_c6link_await_ready(&s_link, announce_transfers, &version) == err.ok,
         "fw_c6link_await_ready",
     );
-    assertCond(c6m.ra8_c6_model().*.caps_seen, "caps_seen");
-    assertCond(version.chip_id == c6m.c6m_chip_id, "version.chip_id == k_c6m_chip_id");
+    assertCond(c6_model.model().*.caps_seen, "caps_seen");
+    assertCond(version.chip_id == c6_model.c6m_chip_id, "version.chip_id == c6m_chip_id");
     s_event_count = 0;
-    c6m.ra8_c6_model().*.seen_n = 0;
+    c6_model.model().*.seen_n = 0;
 }
 
-export fn priv_c6link_test_link() callconv(.c) *c.FwC6link {
+pub fn link() *fw_c6link.Link {
     return &s_link;
 }
 
-export fn priv_c6link_test_event_count() callconv(.c) u8 {
+pub fn eventCount() u8 {
     return s_event_count;
 }
 
-export fn priv_c6link_test_event(index: u8) callconv(.c) ?*const c.FwC6linkEvent {
+pub fn event(index: u8) ?*const fw_c6link.Event {
     return if (index < internal_event_slots) &s_events[index] else null;
 }
 
-export fn priv_c6link_test_rx_len() callconv(.c) u16 {
+pub fn rxLen() u16 {
     return s_rx_len;
 }

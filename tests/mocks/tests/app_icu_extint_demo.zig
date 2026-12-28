@@ -5,19 +5,24 @@
 //! Mirrors examples/ek_ra8d2/icu_extint_demo/src/main bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
+const defs = @import("mock_test_defs.zig");
 
 const test_icu_extint_irq: u8 = 13;
 const test_icu_extint_irq_oor: u8 = 99;
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 }
 
-fn makeCfg() c.Ra8IcuIrqCfg {
-    var cfg: c.Ra8IcuIrqCfg = .{};
-    cfg.sense = c.ra8_icu_irqmd_falling;
-    cfg.filter_div = c.ra8_icu_fclksel_pclkb_64;
+fn makeCfg() defs.Ra8IcuIrqCfg {
+    var cfg: defs.Ra8IcuIrqCfg = .{};
+    cfg.sense = soc.icu.ra8_icu_irqmd_falling;
+    cfg.filter_div = soc.icu.ra8_icu_fclksel_pclkb_64;
     cfg.filter_en = true;
     return cfg;
 }
@@ -25,31 +30,31 @@ fn makeCfg() c.Ra8IcuIrqCfg {
 // Golden bring-up: init + configure IRQ13 + readback IRQCR.
 test "icu_extint_demo: configure IRQ13 + readback" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_icu_init());
+    try std.testing.expectEqual(err.ok, hal.direct.ra8_icu_init());
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.ok, c.ra8_icu_configure_irq_pin(test_icu_extint_irq, &cfg));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_icu_configure_irq_pin(test_icu_extint_irq, &cfg));
     var irqcr: u8 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_icu_read_irqcr(test_icu_extint_irq, &irqcr));
+    try std.testing.expectEqual(err.ok, hal.direct.ra8_icu_read_irqcr(test_icu_extint_irq, &irqcr));
 }
 
 // NULL cfg rejected by `ra8_icu_configure_irq_pin`.
 test "icu_extint_demo: NULL cfg rejected" {
     resetWorld();
-    _ = c.ra8_icu_init();
-    try std.testing.expect(c.ra8_icu_configure_irq_pin(test_icu_extint_irq, null) != c.ok);
+    _ = hal.direct.ra8_icu_init();
+    try std.testing.expect(hal.abi.ra8_icu_configure_irq_pin(test_icu_extint_irq, null) != err.ok);
 }
 
 // Out-of-range IRQ number rejected.
 test "icu_extint_demo: out-of-range IRQ rejected" {
     resetWorld();
-    _ = c.ra8_icu_init();
+    _ = hal.direct.ra8_icu_init();
     const cfg = makeCfg();
-    try std.testing.expect(c.ra8_icu_configure_irq_pin(test_icu_extint_irq_oor, &cfg) != c.ok);
+    try std.testing.expect(hal.abi.ra8_icu_configure_irq_pin(test_icu_extint_irq_oor, &cfg) != err.ok);
 }
 
 // NULL `out_val` rejected by `ra8_icu_read_irqcr`.
 test "icu_extint_demo: NULL out_val rejected" {
     resetWorld();
-    _ = c.ra8_icu_init();
-    try std.testing.expect(c.ra8_icu_read_irqcr(test_icu_extint_irq, null) != c.ok);
+    _ = hal.direct.ra8_icu_init();
+    try std.testing.expect(hal.direct.ra8_icu_read_irqcr(test_icu_extint_irq, null) != err.ok);
 }

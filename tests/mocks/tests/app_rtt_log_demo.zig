@@ -5,7 +5,8 @@
 //! Replays the SEGGER RTT control-block initialisation and ring-buffer write logic.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
 
 const rtt_read_offset: u32 = 5;
 const test_rtt_buf_bytes: u32 = 16;
@@ -23,8 +24,8 @@ fn resetWorld() void {
     ring = .{};
 }
 
-fn rttWriteUnderTest(up: *TestRttRing, data: ?[*]const u8, len: u32) c.Ra8Err {
-    const ptr = data orelse return c.null_ptr;
+fn rttWriteUnderTest(up: *TestRttRing, data: ?[*]const u8, len: u32) err.Err {
+    const ptr = data orelse return err.null_ptr;
     var i: u32 = 0;
     while (i < len) : (i += 1) {
         var next = up.wr_off + 1;
@@ -35,25 +36,25 @@ fn rttWriteUnderTest(up: *TestRttRing, data: ?[*]const u8, len: u32) c.Ra8Err {
             break;
         }
         if (up.wr_off >= up.buf.len) {
-            return c.invalid_state;
+            return err.invalid_state;
         }
         up.buf[up.wr_off] = ptr[i];
         up.wr_off = next;
     }
-    return c.ok;
+    return err.ok;
 }
 
 // MC/DC: Decision `data == NULL` (NULL vector).
 test "rtt_log_demo: rtt_write NULL data rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.null_ptr, rttWriteUnderTest(&ring, null, 4));
+    try std.testing.expectEqual(err.null_ptr, rttWriteUnderTest(&ring, null, 4));
 }
 
 // MC/DC: Decision `next == rd_off` (not-full vector).
 test "rtt_log_demo: rtt_write basic 4 bytes" {
     resetWorld();
     const data_val = [_]u8{ 1, 2, 3, 4 };
-    try std.testing.expectEqual(c.ok, rttWriteUnderTest(&ring, &data_val, data_val.len));
+    try std.testing.expectEqual(err.ok, rttWriteUnderTest(&ring, &data_val, data_val.len));
     try std.testing.expectEqual(@as(u32, 4), ring.wr_off);
     try std.testing.expectEqual(@as(u8, 1), ring.buf[0]);
     try std.testing.expectEqual(@as(u8, 4), ring.buf[3]);
@@ -66,7 +67,7 @@ test "rtt_log_demo: rtt_write wraps at size boundary" {
     ring.rd_off = test_rtt_buf_bytes - 1;
     ring.rd_off = rtt_read_offset;
     const data_val = [_]u8{ 0xAA, 0xBB };
-    try std.testing.expectEqual(c.ok, rttWriteUnderTest(&ring, &data_val, data_val.len));
+    try std.testing.expectEqual(err.ok, rttWriteUnderTest(&ring, &data_val, data_val.len));
     try std.testing.expectEqual(@as(u8, 0xAA), ring.buf[15]);
     try std.testing.expectEqual(@as(u8, 0xBB), ring.buf[0]);
     try std.testing.expectEqual(@as(u32, 1), ring.wr_off);
@@ -78,7 +79,7 @@ test "rtt_log_demo: rtt_write drops tail when full" {
     ring.wr_off = 0;
     ring.rd_off = 2;
     const data_val = [_]u8{ 0xC0, 0xDE, 0xEF };
-    try std.testing.expectEqual(c.ok, rttWriteUnderTest(&ring, &data_val, data_val.len));
+    try std.testing.expectEqual(err.ok, rttWriteUnderTest(&ring, &data_val, data_val.len));
     try std.testing.expectEqual(@as(u8, 0xC0), ring.buf[0]);
     try std.testing.expectEqual(@as(u32, 1), ring.wr_off);
 }

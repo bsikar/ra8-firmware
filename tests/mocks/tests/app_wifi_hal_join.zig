@@ -4,7 +4,8 @@
 //! Host test for the wifi_hal_join example's core wiring.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
+const fw_err = @import("fw_core").err;
+const fw_wifi = @import("fw_wifi");
 const wifi_hal = @import("wifi_hal_core");
 
 const t_ip: u32 = 0xC0A8_0164;
@@ -17,60 +18,60 @@ const t_mac_low: u8 = 0x2A;
 const t_rssi_dbm: i8 = -55;
 
 var link_up: bool = false;
-var ip_ret: c.Ra8Err = c.ok;
-var ip_lease: c.FwWifiLease = .{};
-var join_invalidation_target: ?*c.FwWifi = null;
-var scan_ret: c.Ra8Err = c.ok;
-var scan_fixture: [4]c.FwWifiAp = @splat(.{});
+var ip_ret: fw_err.Err = fw_err.ok;
+var ip_lease: fw_wifi.Lease = .{};
+var join_invalidation_target: ?*fw_wifi.Wifi = null;
+var scan_ret: fw_err.Err = fw_err.ok;
+var scan_fixture: [4]fw_wifi.impl.Ap = @splat(.{});
 var scan_fixture_count: u16 = 0;
 var close_calls: u32 = 0;
 
-fn mOk(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn mOk(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
     _ = ctx;
-    return c.ok;
+    return fw_err.ok;
 }
 
-fn mClose(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn mClose(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
     _ = ctx;
     close_calls += 1;
-    return c.ok;
+    return fw_err.ok;
 }
 
-fn mJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn mJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*]const u8) callconv(.c) fw_err.Err {
     _ = ctx;
     _ = ssid;
     _ = psk;
     if (join_invalidation_target) |target| {
         target.open = false;
     }
-    return c.ok;
+    return fw_err.ok;
 }
 
-fn mService(ctx: ?*anyopaque, out: ?*c.FwWifiLink) callconv(.c) c.Ra8Err {
+fn mService(ctx: ?*anyopaque, out: ?*u8) callconv(.c) fw_err.Err {
     _ = ctx;
-    out.?.* = if (link_up) c.ra8_wifi_link_up else c.ra8_wifi_link_down;
-    return c.ok;
+    out.?.* = if (link_up) @as(u8, 1) else @as(u8, 0);
+    return fw_err.ok;
 }
 
-fn mGetMac(ctx: ?*anyopaque, out: ?*c.FwWifiMac) callconv(.c) c.Ra8Err {
+fn mGetMac(ctx: ?*anyopaque, out: ?*fw_wifi.Mac) callconv(.c) fw_err.Err {
     _ = ctx;
-    out.?.* = .{};
+    out.?.* = .{ .octet = @splat(0) };
     out.?.*.octet[0] = t_mac_first;
     out.?.*.octet[t_mac_last] = t_mac_low;
-    return c.ok;
+    return fw_err.ok;
 }
 
-fn mGetAp(ctx: ?*anyopaque, out: ?*c.FwWifiAp) callconv(.c) c.Ra8Err {
+fn mGetAp(ctx: ?*anyopaque, out: ?*fw_wifi.impl.Ap) callconv(.c) fw_err.Err {
     _ = ctx;
     out.?.* = .{};
     out.?.*.channel = t_channel;
     out.?.*.rssi = t_rssi_dbm;
-    return c.ok;
+    return fw_err.ok;
 }
 
-fn mScan(ctx: ?*anyopaque, out: ?[*]c.FwWifiAp, max: u16, count: ?*u16) callconv(.c) c.Ra8Err {
+fn mScan(ctx: ?*anyopaque, out: ?[*]fw_wifi.impl.Ap, max: u16, count: ?*u16) callconv(.c) fw_err.Err {
     _ = ctx;
-    if (scan_ret != c.ok) {
+    if (scan_ret != fw_err.ok) {
         count.?.* = 0;
         return scan_ret;
     }
@@ -80,7 +81,7 @@ fn mScan(ctx: ?*anyopaque, out: ?[*]c.FwWifiAp, max: u16, count: ?*u16) callconv
         out.?[i] = scan_fixture[i];
     }
     count.?.* = take;
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn mIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
@@ -88,7 +89,7 @@ fn mIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     _ = ms;
 }
 
-const mock: c.FwWifiBackend = .{
+const mock: fw_wifi.Backend = .{
     .open = mOk,
     .close = mClose,
     .radio_up = mOk,
@@ -102,29 +103,29 @@ const mock: c.FwWifiBackend = .{
     .idle = mIdle,
 };
 
-fn mIpBind(ctx: ?*anyopaque, mac: ?*const c.FwWifiMac, out: ?*c.FwWifiLease) callconv(.c) c.Ra8Err {
+fn mIpBind(ctx: ?*anyopaque, mac: ?*const fw_wifi.Mac, out: ?*fw_wifi.Lease) callconv(.c) fw_err.Err {
     _ = ctx;
     _ = mac;
-    if (ip_ret != c.ok) {
+    if (ip_ret != fw_err.ok) {
         return ip_ret;
     }
     out.?.* = ip_lease;
-    return c.ok;
+    return fw_err.ok;
 }
 
-fn tReset() c.FwWifiCfg {
+fn tReset() fw_wifi.Config {
     link_up = true;
-    ip_ret = c.ok;
+    ip_ret = fw_err.ok;
     ip_lease = .{};
     ip_lease.ip = t_ip;
     ip_lease.gateway = t_gw;
     join_invalidation_target = null;
-    scan_ret = c.ok;
+    scan_ret = fw_err.ok;
     scan_fixture_count = 0;
     close_calls = 0;
     scan_fixture = @splat(.{});
 
-    var cfg: c.FwWifiCfg = .{};
+    var cfg: fw_wifi.Config = .{};
     cfg.backend = &mock;
     cfg.backend_ctx = null;
     cfg.ip_bind = mIpBind;
@@ -132,7 +133,7 @@ fn tReset() c.FwWifiCfg {
     return cfg;
 }
 
-fn tRunCfg(cfg: *const c.FwWifiCfg, wifi: *c.FwWifi, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) wifi_hal.WifiHalRunCfg {
+fn tRunCfg(cfg: *const fw_wifi.Config, wifi: *fw_wifi.Wifi, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) wifi_hal.WifiHalRunCfg {
     return .{
         .wifi_cfg = @ptrCast(cfg),
         .wifi = @ptrCast(wifi),
@@ -144,7 +145,7 @@ fn tRunCfg(cfg: *const c.FwWifiCfg, wifi: *c.FwWifi, ssid: ?[*:0]const u8, psk: 
 
 test "wifi_hal_join reaches IP" {
     const cfg = tReset();
-    var wifi: c.FwWifi = .{};
+    var wifi: fw_wifi.Wifi = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "hunter2hunter2");
 
     var res: wifi_hal.WifiHalResult = .{};
@@ -166,7 +167,7 @@ test "wifi_hal_join reaches IP" {
 
 test "wifi_hal_join zero settle budget" {
     const cfg = tReset();
-    var wifi: c.FwWifi = .{};
+    var wifi: fw_wifi.Wifi = .{};
     var rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "hunter2hunter2");
     rcfg.poll_budget = 0;
     var res: wifi_hal.WifiHalResult = .{};
@@ -177,7 +178,7 @@ test "wifi_hal_join zero settle budget" {
 
 test "wifi_hal_join settle status failures" {
     const loop_cfg = tReset();
-    var loop_wifi: c.FwWifi = .{};
+    var loop_wifi: fw_wifi.Wifi = .{};
     const loop_run = tRunCfg(&loop_cfg, &loop_wifi, "ra8-bench", "pw");
     join_invalidation_target = &loop_wifi;
 
@@ -187,7 +188,7 @@ test "wifi_hal_join settle status failures" {
     try std.testing.expect(!loop_result.ip_bound);
 
     const final_cfg = tReset();
-    var final_wifi: c.FwWifi = .{};
+    var final_wifi: fw_wifi.Wifi = .{};
     var final_run = tRunCfg(&final_cfg, &final_wifi, "ra8-bench", "pw");
     final_run.poll_budget = 0;
     join_invalidation_target = &final_wifi;
@@ -200,7 +201,7 @@ test "wifi_hal_join settle status failures" {
 
 test "wifi_hal_join no credentials" {
     const cfg = tReset();
-    var wifi: c.FwWifi = .{};
+    var wifi: fw_wifi.Wifi = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "", "");
 
     var res: wifi_hal.WifiHalResult = .{};
@@ -213,7 +214,7 @@ test "wifi_hal_join no credentials" {
 test "wifi_hal_join association fails" {
     const cfg = tReset();
     link_up = false;
-    var wifi: c.FwWifi = .{};
+    var wifi: fw_wifi.Wifi = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
 
     var res: wifi_hal.WifiHalResult = .{};
@@ -222,14 +223,14 @@ test "wifi_hal_join association fails" {
     try std.testing.expect(!res.associated);
     try std.testing.expect(!res.ip_bound);
     try std.testing.expect(!res.passed);
-    try std.testing.expectEqual(c.timeout, res.connect_err);
-    try std.testing.expectEqual(c.not_initialized, res.ip_err);
+    try std.testing.expectEqual(fw_err.timeout, res.connect_err);
+    try std.testing.expectEqual(fw_err.not_initialized, res.ip_err);
 }
 
 test "wifi_hal_join dhcp fails" {
     const cfg = tReset();
-    ip_ret = c.timeout;
-    var wifi: c.FwWifi = .{};
+    ip_ret = fw_err.timeout;
+    var wifi: fw_wifi.Wifi = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
 
     var res: wifi_hal.WifiHalResult = .{};
@@ -237,14 +238,14 @@ test "wifi_hal_join dhcp fails" {
     try std.testing.expect(res.associated);
     try std.testing.expect(!res.ip_bound);
     try std.testing.expect(!res.passed);
-    try std.testing.expectEqual(c.ok, res.init_err);
-    try std.testing.expectEqual(c.ok, res.connect_err);
-    try std.testing.expectEqual(c.timeout, res.ip_err);
+    try std.testing.expectEqual(fw_err.ok, res.init_err);
+    try std.testing.expectEqual(fw_err.ok, res.connect_err);
+    try std.testing.expectEqual(fw_err.timeout, res.ip_err);
 }
 
 test "wifi_hal_join null guards" {
     const cfg = tReset();
-    var wifi: c.FwWifi = .{};
+    var wifi: fw_wifi.Wifi = .{};
     var rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
 
     var res: wifi_hal.WifiHalResult = .{};
@@ -276,8 +277,8 @@ test "wifi_hal_join scan runs through fw_wifi_scan and tears down" {
     scan_fixture[2].channel = 11;
     scan_fixture[2].rssi = -81;
 
-    var wifi: c.FwWifi = .{};
-    var aps: [2]c.FwWifiAp = @splat(.{});
+    var wifi: fw_wifi.Wifi = .{};
+    var aps: [2]fw_wifi.impl.Ap = @splat(.{});
     const scfg: wifi_hal.WifiHalScanCfg = .{
         .wifi_cfg = @ptrCast(&cfg),
         .wifi = @ptrCast(&wifi),
@@ -288,7 +289,7 @@ test "wifi_hal_join scan runs through fw_wifi_scan and tears down" {
     try std.testing.expect(wifi_hal.wifi_hal_scan_run(&scfg, &sres));
     try std.testing.expect(sres.init_ok);
     try std.testing.expect(sres.scan_ok);
-    try std.testing.expectEqual(c.ok, sres.scan_err);
+    try std.testing.expectEqual(fw_err.ok, sres.scan_err);
     try std.testing.expectEqual(@as(u16, 2), sres.count);
     try std.testing.expectEqual(@as(u32, 1), close_calls);
     try std.testing.expectEqualStrings("bench-ap", aps[0].ssid[0..8]);
@@ -303,9 +304,9 @@ test "wifi_hal_join scan runs through fw_wifi_scan and tears down" {
 
 test "wifi_hal_join scan failure and guards" {
     const cfg = tReset();
-    scan_ret = c.timeout;
-    var wifi: c.FwWifi = .{};
-    var aps: [2]c.FwWifiAp = @splat(.{});
+    scan_ret = fw_err.timeout;
+    var wifi: fw_wifi.Wifi = .{};
+    var aps: [2]fw_wifi.impl.Ap = @splat(.{});
 
     var scfg: wifi_hal.WifiHalScanCfg = .{
         .wifi_cfg = @ptrCast(&cfg),
@@ -317,7 +318,7 @@ test "wifi_hal_join scan failure and guards" {
     try std.testing.expect(!wifi_hal.wifi_hal_scan_run(&scfg, &sres));
     try std.testing.expect(sres.init_ok);
     try std.testing.expect(!sres.scan_ok);
-    try std.testing.expectEqual(c.timeout, sres.scan_err);
+    try std.testing.expectEqual(fw_err.timeout, sres.scan_err);
     try std.testing.expectEqual(@as(u16, 0), sres.count);
     try std.testing.expectEqual(@as(u32, 1), close_calls);
 

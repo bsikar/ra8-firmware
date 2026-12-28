@@ -5,7 +5,6 @@
 //! Mirrors examples/ek_ra8d2/ra8_sdhi_card_demo/src/main.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
 
 const sdhi_flip_mask: u8 = 0xFF;
 const sdhi_corrupt_offset: usize = 100;
@@ -30,7 +29,6 @@ fn tCompare(payload: []const u8, readback: []const u8) u8 {
 }
 
 test "ra8_sdhi_card_demo: LCG payload pattern" {
-    _ = c;
     var buf: [t_sdhi_block_bytes]u8 = @splat(0);
     tFill(&buf);
 

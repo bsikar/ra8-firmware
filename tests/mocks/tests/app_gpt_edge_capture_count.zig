@@ -6,7 +6,12 @@
 //! minimal MC/DC vector set and the input-capture / pulse-count driver sequences.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
+const defs = @import("mock_test_defs.zig");
 
 const test_gpt_ecc_capture_channel: u8 = 0;
 const test_gpt_ecc_count_channel: u8 = 1;
@@ -20,8 +25,8 @@ const test_gpt_ecc_latch: u32 = 0x0002_ABCD;
 const test_gpt_ecc_pulses: u32 = 0x0000_0123;
 
 fn prepEcc() void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
 }
 
 fn mirrorPeriodValid(delta_ticks: u32) bool {
@@ -43,18 +48,18 @@ test "gpt_ecc period_valid MC/DC: delta>=min && delta<=max" {
 test "gpt_ecc input-capture driver sequence" {
     prepEcc();
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_gpt_capture_configure(test_gpt_ecc_capture_channel, c.ra8_gpt_ccr_a, c.ra8_gpt_cap_src_ioca_rising),
+        err.ok,
+        hal.abi.ra8_gpt_capture_configure(test_gpt_ecc_capture_channel, defs.ra8_gpt_ccr_a, defs.ra8_gpt_cap_src_ioca_rising),
     );
-    const reg = c.ra8_gpt(test_gpt_ecc_capture_channel);
+    const reg = soc.gpt.ra8_gpt(test_gpt_ecc_capture_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.ra8_gpt_cap_src_ioca_rising), reg.?.GTICASR);
+    try std.testing.expectEqual(@as(u32, defs.ra8_gpt_cap_src_ioca_rising), reg.?.GTICASR);
 
     reg.?.GTCCR[0] = test_gpt_ecc_latch;
     var latch: u32 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_gpt_capture_read(test_gpt_ecc_capture_channel, c.ra8_gpt_ccr_a, &latch),
+        err.ok,
+        hal.abi.ra8_gpt_capture_read(test_gpt_ecc_capture_channel, defs.ra8_gpt_ccr_a, &latch),
     );
     try std.testing.expectEqual(test_gpt_ecc_latch, latch);
 }
@@ -62,16 +67,16 @@ test "gpt_ecc input-capture driver sequence" {
 test "gpt_ecc event-count driver sequence" {
     prepEcc();
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_gpt_event_count_configure(test_gpt_ecc_count_channel, c.ra8_gpt_cnt_src_ioca_rising, c.ra8_gpt_cnt_src_none),
+        err.ok,
+        hal.direct.ra8_gpt_event_count_configure(test_gpt_ecc_count_channel, defs.ra8_gpt_cnt_src_ioca_rising, defs.ra8_gpt_cnt_src_none),
     );
-    const reg = c.ra8_gpt(test_gpt_ecc_count_channel);
+    const reg = soc.gpt.ra8_gpt(test_gpt_ecc_count_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.ra8_gpt_cnt_src_ioca_rising), reg.?.GTUPSR);
+    try std.testing.expectEqual(@as(u32, defs.ra8_gpt_cnt_src_ioca_rising), reg.?.GTUPSR);
     try std.testing.expectEqual(@as(u32, 0), reg.?.GTDNSR);
 
     reg.?.GTCNT = test_gpt_ecc_pulses;
     var pulses: u32 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_gpt_read(test_gpt_ecc_count_channel, &pulses));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_gpt_read(test_gpt_ecc_count_channel, &pulses));
     try std.testing.expectEqual(test_gpt_ecc_pulses, pulses);
 }
