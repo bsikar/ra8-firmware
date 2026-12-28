@@ -5,10 +5,10 @@
 //! (R7KA8P1KFLCAC), in Zig. Translates board coordinates ("LED1", "SW1", "the
 //! console") into HAL calls.
 //!
-//! The ABI the firmware links against lives in `ra8_board_ra8p1.zig`;
-//! referencing it here is what pulls those exports into the archive.
+//! Temporary C-ABI archive exports live in `compat_exports.zig` (deleted in W5C).
 
 pub const abi = @import("ra8_board_ra8p1.zig");
+pub const compat_exports = @import("compat_exports.zig");
 pub const console = @import("internal/console.zig");
 pub const identity = @import("internal/identity.zig");
 pub const pins = @import("internal/pins.zig");
@@ -18,5 +18,5 @@ pub const hooks = @import("internal/hooks.zig");
 pub const BoardHooks = hooks.BoardHooks;
 
 comptime {
-    _ = abi;
+    _ = compat_exports.exports;
 }

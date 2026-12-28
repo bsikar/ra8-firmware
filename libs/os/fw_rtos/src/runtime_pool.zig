@@ -62,12 +62,12 @@ fn bytePoolCoalesceAndStats(bp: *TxBytePool) void {
     bp.tx_byte_pool_fragments = frags;
 }
 
-pub export fn _tx_byte_pool_create(
+pub fn _tx_byte_pool_create(
     pool_opt: ?*TxBytePool,
     name_ptr: ?[*:0]u8,
     pool_start: ?*anyopaque,
     pool_size: ULONG,
-) callconv(.c) UINT {
+) UINT {
     ensureInit();
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const raw_start = pool_start orelse return TX_PTR_ERROR;
@@ -97,18 +97,18 @@ pub export fn _tx_byte_pool_create(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_byte_pool_create(
+pub fn _txe_byte_pool_create(
     pool_opt: ?*TxBytePool,
     name_ptr: ?[*:0]u8,
     pool_start: ?*anyopaque,
     pool_size: ULONG,
     pool_cb_size: UINT,
-) callconv(.c) UINT {
+) UINT {
     if (pool_cb_size != @sizeOf(TxBytePool)) return TX_POOL_ERROR;
     return _tx_byte_pool_create(pool_opt, name_ptr, pool_start, pool_size);
 }
 
-pub export fn _tx_byte_pool_delete(pool_opt: ?*TxBytePool) callconv(.c) UINT {
+pub fn _tx_byte_pool_delete(pool_opt: ?*TxBytePool) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
@@ -123,12 +123,12 @@ pub fn _txe_byte_pool_delete(pool_opt: ?*TxBytePool) UINT {
     return _tx_byte_pool_delete(pool_opt);
 }
 
-pub export fn _tx_byte_allocate(
+pub fn _tx_byte_allocate(
     pool_opt: ?*TxBytePool,
     memory_opt: ?*?*anyopaque,
     memory_size: ULONG,
     wait_option: ULONG,
-) callconv(.c) UINT {
+) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const out = memory_opt orelse return TX_PTR_ERROR;
     if (!bytePoolValid(bp)) return TX_POOL_ERROR;
@@ -195,16 +195,16 @@ pub export fn _tx_byte_allocate(
     }
 }
 
-pub export fn _txe_byte_allocate(
+pub fn _txe_byte_allocate(
     pool_opt: ?*TxBytePool,
     memory_opt: ?*?*anyopaque,
     memory_size: ULONG,
     wait_option: ULONG,
-) callconv(.c) UINT {
+) UINT {
     return _tx_byte_allocate(pool_opt, memory_opt, memory_size, wait_option);
 }
 
-pub export fn _tx_byte_release(memory_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _tx_byte_release(memory_opt: ?*anyopaque) UINT {
     const ptr = memory_opt orelse return TX_PTR_ERROR;
     const addr = @intFromPtr(ptr);
     if (addr < @sizeOf(ChunkHdr)) return TX_PTR_ERROR;
@@ -227,11 +227,11 @@ pub export fn _tx_byte_release(memory_opt: ?*anyopaque) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_byte_release(memory_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _txe_byte_release(memory_opt: ?*anyopaque) UINT {
     return _tx_byte_release(memory_opt);
 }
 
-pub export fn _tx_byte_pool_info_get(
+pub fn _tx_byte_pool_info_get(
     pool_opt: ?*TxBytePool,
     name: ?*?[*:0]u8,
     available_bytes: ?*ULONG,
@@ -239,7 +239,7 @@ pub export fn _tx_byte_pool_info_get(
     first_suspended: ?*?*TxThread,
     suspended_count: ?*ULONG,
     next_pool: ?*?*TxBytePool,
-) callconv(.c) UINT {
+) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);

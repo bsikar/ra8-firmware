@@ -61,10 +61,10 @@ pub const Shareability = enum(u2) {
 
 /// PMSAv8 AP[2:1] encodings.
 pub const AccessPerm = enum(u2) {
-    priv_rw_unpriv_none = 0b00,
-    priv_rw_unpriv_rw = 0b01,
-    priv_ro_unpriv_none = 0b10,
-    priv_ro_unpriv_ro = 0b11,
+    kernel_rw_user_none = 0b00,
+    kernel_rw_user_rw = 0b01,
+    kernel_ro_user_none = 0b10,
+    kernel_ro_user_ro = 0b11,
 };
 
 pub const Region = struct {
@@ -98,7 +98,7 @@ pub fn validateRegion(r: Region) MpuError!void {
     if ((r.size & (granularity_bytes - 1)) != 0) return MpuError.UnalignedSize;
     if (@as(u64, r.base) + @as(u64, r.size) > 0x1_0000_0000) return MpuError.AddressOverflow;
 
-    const writable = r.ap == .priv_rw_unpriv_none or r.ap == .priv_rw_unpriv_rw;
+    const writable = r.ap == .kernel_rw_user_none or r.ap == .kernel_rw_user_rw;
     if (writable and r.executable) return MpuError.WriteExecuteViolation;
 }
 
@@ -134,22 +134,22 @@ pub fn validateTable(regions: []const Region) MpuError!void {
 }
 
 /// Canonical RP2350 W^X memory map:
-/// - Region 0: XIP QSPI Flash (`0x1000_0000`, 4 MiB) — RO + Executable
-/// - Region 1: Main SRAM (`0x2000_0000`, 512 KiB) — RW + XN
-/// - Region 2: Peripherals (`0x4000_0000`, 256 MiB) — Device-nGnRnE RW + XN
-/// - Region 3: SIO (`0xD000_0000`, 64 KiB) — Device-nGnRnE RW + XN
+/// - Region 0: XIP QSPI Flash (`0x1000_0000`, 4 MiB) -- RO + Executable
+/// - Region 1: Main SRAM (`0x2000_0000`, 512 KiB) -- RW + XN
+/// - Region 2: Peripherals (`0x4000_0000`, 256 MiB) -- Device-nGnRnE RW + XN
+/// - Region 3: SIO (`0xD000_0000`, 64 KiB) -- Device-nGnRnE RW + XN
 pub const canonical_rp2350_regions = [_]Region{
     .{
         .base = 0x1000_0000,
         .size = 4 * 1024 * 1024,
-        .ap = .priv_ro_unpriv_ro,
+        .ap = .kernel_ro_user_ro,
         .executable = true,
         .attr = .normal_wb,
     },
     .{
         .base = 0x2000_0000,
         .size = 512 * 1024,
-        .ap = .priv_rw_unpriv_none,
+        .ap = .kernel_rw_user_none,
         .executable = false,
         .shareable = .inner_shareable,
         .attr = .normal_wb,
@@ -157,14 +157,14 @@ pub const canonical_rp2350_regions = [_]Region{
     .{
         .base = 0x4000_0000,
         .size = 0x1000_0000,
-        .ap = .priv_rw_unpriv_none,
+        .ap = .kernel_rw_user_none,
         .executable = false,
         .attr = .device_ngnrne,
     },
     .{
         .base = 0xD000_0000,
         .size = 64 * 1024,
-        .ap = .priv_rw_unpriv_none,
+        .ap = .kernel_rw_user_none,
         .executable = false,
         .attr = .device_ngnrne,
     },
@@ -216,7 +216,7 @@ test "MPU validation rejects W^X, unaligned, and overlapping regions" {
     const wx = Region{
         .base = 0x2000_0000,
         .size = 4096,
-        .ap = .priv_rw_unpriv_none,
+        .ap = .kernel_rw_user_none,
         .executable = true,
         .attr = .normal_wb,
     };
@@ -225,25 +225,25 @@ test "MPU validation rejects W^X, unaligned, and overlapping regions" {
     const unaligned = Region{
         .base = 0x2000_0004,
         .size = 4096,
-        .ap = .priv_rw_unpriv_none,
+        .ap = .kernel_rw_user_none,
         .executable = false,
         .attr = .normal_wb,
     };
     try std.testing.expectError(MpuError.UnalignedBase, validateRegion(unaligned));
 
     const overlap_tbl = [_]Region{
-        .{ .base = 0x2000_0000, .size = 4096, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb },
-        .{ .base = 0x2000_0800, .size = 4096, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb },
+        .{ .base = 0x2000_0000, .size = 4096, .ap = .kernel_rw_user_none, .executable = false, .attr = .normal_wb },
+        .{ .base = 0x2000_0800, .size = 4096, .ap = .kernel_rw_user_none, .executable = false, .attr = .normal_wb },
     };
     try std.testing.expectError(MpuError.OverlappingRegions, validateTable(&overlap_tbl));
 }
 
 test "inline mpu overlaps handles adjacent, nested, and high-address boundaries" {
-    const a = Region{ .base = 0x2000_0000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb };
-    const adj = Region{ .base = 0x2000_1000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb };
-    const nested = Region{ .base = 0x2000_0400, .size = 0x200, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb };
-    const hi_a = Region{ .base = 0xFFFF_F000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .device_ngnrne };
-    const hi_b = Region{ .base = 0xFFFF_E000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .device_ngnrne };
+    const a = Region{ .base = 0x2000_0000, .size = 0x1000, .ap = .kernel_rw_user_none, .executable = false, .attr = .normal_wb };
+    const adj = Region{ .base = 0x2000_1000, .size = 0x1000, .ap = .kernel_rw_user_none, .executable = false, .attr = .normal_wb };
+    const nested = Region{ .base = 0x2000_0400, .size = 0x200, .ap = .kernel_rw_user_none, .executable = false, .attr = .normal_wb };
+    const hi_a = Region{ .base = 0xFFFF_F000, .size = 0x1000, .ap = .kernel_rw_user_none, .executable = false, .attr = .device_ngnrne };
+    const hi_b = Region{ .base = 0xFFFF_E000, .size = 0x1000, .ap = .kernel_rw_user_none, .executable = false, .attr = .device_ngnrne };
     try std.testing.expect(!overlaps(a, adj));
     try std.testing.expect(!overlaps(adj, a));
     try std.testing.expect(overlaps(a, nested));

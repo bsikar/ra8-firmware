@@ -312,57 +312,7 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
         }
 
         pub fn exportCSymbols() void {
-            const S = struct {
-                export fn fw_os_thread_create(t: ?*ThreadStorage, c: ?*const ThreadCfgC) callconv(.c) u16 {
-                    return threadCreate(t, c);
-                }
-                export fn fw_os_thread_delete(t: ?*ThreadStorage) callconv(.c) u16 {
-                    return threadDelete(t);
-                }
-                export fn fw_os_thread_sleep_ms(ms: u32) callconv(.c) void {
-                    threadSleepMs(ms);
-                }
-                export fn fw_os_thread_yield() callconv(.c) void {
-                    threadYield();
-                }
-                export fn fw_os_mutex_init(m: ?*MutexStorage, r: bool) callconv(.c) u16 {
-                    return mutexInit(m, r);
-                }
-                export fn fw_os_mutex_deinit(m: ?*MutexStorage) callconv(.c) u16 {
-                    return mutexDeinit(m);
-                }
-                export fn fw_os_mutex_lock(m: ?*MutexStorage, ms: u32) callconv(.c) u16 {
-                    return mutexLock(m, ms);
-                }
-                export fn fw_os_mutex_unlock(m: ?*MutexStorage) callconv(.c) u16 {
-                    return mutexUnlock(m);
-                }
-                export fn fw_os_sem_init(s: ?*SemStorage, init_cnt: u32) callconv(.c) u16 {
-                    return semInit(s, init_cnt);
-                }
-                export fn fw_os_sem_deinit(s: ?*SemStorage) callconv(.c) u16 {
-                    return semDeinit(s);
-                }
-                export fn fw_os_sem_take(s: ?*SemStorage, ms: u32) callconv(.c) u16 {
-                    return semTake(s, ms);
-                }
-                export fn fw_os_sem_give(s: ?*SemStorage) callconv(.c) u16 {
-                    return semGive(s);
-                }
-                export fn fw_os_uptime_ms() callconv(.c) u32 {
-                    return uptimeMs();
-                }
-                export fn fw_os_tick_hz() callconv(.c) u32 {
-                    return tickHz();
-                }
-                export fn fw_os_irq_lock() callconv(.c) u32 {
-                    return irqLock();
-                }
-                export fn fw_os_irq_unlock(key: u32) callconv(.c) void {
-                    irqUnlock(key);
-                }
-            };
-            _ = S;
+            @import("compat_exports.zig").exportFwOsSymbols(@This());
         }
     };
 }

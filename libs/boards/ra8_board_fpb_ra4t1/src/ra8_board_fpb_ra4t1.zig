@@ -112,7 +112,7 @@ fn formatHex32(value: u32) [8]u8 {
     return out;
 }
 
-pub export fn ra8_board_fpb_ra4t1_init() callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_init() void {
     initClockHoco20m();
     led1_on = false;
     reg32(port2_pcntr1).* = led1_bit;
@@ -124,7 +124,7 @@ pub fn ra8_board_fpb_ra4t1_led1_set(on: bool) void {
     reg32(port2_pcntr1).* = ledPcntr1Val(on);
 }
 
-pub export fn ra8_board_fpb_ra4t1_led1_toggle() callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_led1_toggle() void {
     ra8_board_fpb_ra4t1_led1_set(!led1_on);
 }
 
@@ -133,7 +133,7 @@ pub fn ra8_board_fpb_ra4t1_uart_write_byte(byte: u8) void {
     reg8(sci9_tdr).* = byte;
 }
 
-pub export fn ra8_board_fpb_ra4t1_uart_write_str(str: ?[*:0]const u8) callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_uart_write_str(str: ?[*:0]const u8) void {
     const p = str orelse return;
     var idx: usize = 0;
     while (p[idx] != 0) : (idx += 1) {
@@ -141,13 +141,13 @@ pub export fn ra8_board_fpb_ra4t1_uart_write_str(str: ?[*:0]const u8) callconv(.
     }
 }
 
-pub export fn ra8_board_fpb_ra4t1_uart_write_hex32(value: u32) callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_uart_write_hex32(value: u32) void {
     for (formatHex32(value)) |ch| {
         ra8_board_fpb_ra4t1_uart_write_byte(ch);
     }
 }
 
-pub export fn ra8_board_fpb_ra4t1_uart_write_u32(value: u32) callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_uart_write_u32(value: u32) void {
     var buf: [10]u8 = undefined;
     var idx: usize = 0;
     var v = value;
@@ -166,11 +166,11 @@ pub export fn ra8_board_fpb_ra4t1_uart_write_u32(value: u32) callconv(.c) void {
     }
 }
 
-pub export fn ra8_board_fpb_ra4t1_cpuid() callconv(.c) u32 {
+pub fn ra8_board_fpb_ra4t1_cpuid() u32 {
     return reg32(scb_cpuid_addr).*;
 }
 
-pub export fn ra8_board_fpb_ra4t1_delay_cycles(cycles: u32) callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_delay_cycles(cycles: u32) void {
     var i: u32 = 0;
     while (i < cycles) : (i += 1) {
         asm volatile ("nop");
@@ -186,6 +186,10 @@ pub const uartWriteHex32 = ra8_board_fpb_ra4t1_uart_write_hex32;
 pub const uartWriteU32 = ra8_board_fpb_ra4t1_uart_write_u32;
 pub const cpuid = ra8_board_fpb_ra4t1_cpuid;
 pub const delayCycles = ra8_board_fpb_ra4t1_delay_cycles;
+
+comptime {
+    if (!@import("builtin").is_test) _ = @import("compat_exports.zig");
+}
 
 test "fpb_ra4t1 helpers" {
     try std.testing.expectEqual(@as(u32, (1 << 23) | (1 << 7)), ledPcntr1Val(true));

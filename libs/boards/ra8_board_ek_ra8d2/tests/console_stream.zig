@@ -13,7 +13,7 @@ var bound_channel: u8 = 0;
 var bind_calls: usize = 0;
 var bound_state: ?*anyopaque = null;
 
-fn fakeConsoleUp() callconv(.c) bool {
+fn fakeConsoleUp() bool {
     return console_up;
 }
 

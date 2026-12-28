@@ -132,3 +132,75 @@ test "start, double-start, and host RTOS failure injection" {
     try testing.expectEqual(@as(u32, 0), sup.mutexWaitOptionForThread(false));
     try testing.expectEqual(@as(u32, 0xFFFFFFFF), sup.mutexWaitOptionForThread(true));
 }
+
+test "RtosHooks DI seam routes mutex, thread, and uptime calls" {
+    const Fake = struct {
+        var init_calls: u32 = 0;
+        var deinit_calls: u32 = 0;
+        var lock_calls: u32 = 0;
+        var unlock_calls: u32 = 0;
+        var create_calls: u32 = 0;
+        var delete_calls: u32 = 0;
+        var now_ms: u32 = 500;
+
+        fn mutexInit(_: *anyopaque, _: bool) u16 {
+            init_calls += 1;
+            return 0;
+        }
+        fn mutexDeinit(_: *anyopaque) u16 {
+            deinit_calls += 1;
+            return 0;
+        }
+        fn mutexLock(_: *anyopaque, _: u32) u16 {
+            lock_calls += 1;
+            return 0;
+        }
+        fn mutexUnlock(_: *anyopaque) u16 {
+            unlock_calls += 1;
+            return 0;
+        }
+        fn threadCreate(_: *anyopaque, _: *const fn () void, _: []u8, _: u32) u16 {
+            create_calls += 1;
+            return 0;
+        }
+        fn threadDelete(_: *anyopaque) u16 {
+            delete_calls += 1;
+            return 0;
+        }
+        fn threadSleep(_: u32) void {}
+        fn uptime() u32 {
+            return now_ms;
+        }
+    };
+
+    resetHarness();
+    sup.setRtosHooks(.{
+        .mutex_init = &Fake.mutexInit,
+        .mutex_deinit = &Fake.mutexDeinit,
+        .mutex_lock = &Fake.mutexLock,
+        .mutex_unlock = &Fake.mutexUnlock,
+        .thread_create = &Fake.threadCreate,
+        .thread_delete = &Fake.threadDelete,
+        .thread_sleep_ms = &Fake.threadSleep,
+        .uptime_ms = &Fake.uptime,
+    });
+    defer {
+        sup.deinit();
+        sup.setRtosHooks(null);
+    }
+
+    try sup.init(validCfg());
+    const h = try sup.registerThread("di", 100);
+    Fake.now_ms = 550;
+    try sup.checkin(h);
+    try sup.start();
+    try testing.expect(try sup.tick());
+    sup.deinit();
+
+    try testing.expectEqual(@as(u32, 1), Fake.init_calls);
+    try testing.expectEqual(@as(u32, 1), Fake.deinit_calls);
+    try testing.expectEqual(@as(u32, 3), Fake.lock_calls);
+    try testing.expectEqual(@as(u32, 3), Fake.unlock_calls);
+    try testing.expectEqual(@as(u32, 1), Fake.create_calls);
+    try testing.expectEqual(@as(u32, 1), Fake.delete_calls);
+}

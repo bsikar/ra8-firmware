@@ -405,7 +405,7 @@ pub fn _tx_thread_interrupt_restore(prev: UINT) void {
     cfg_mod.exitCritical(@intCast(prev));
 }
 
-pub export fn _tx_thread_interrupt_control(new_posture: UINT) callconv(.c) UINT {
+pub fn _tx_thread_interrupt_control(new_posture: UINT) UINT {
     if (new_posture != 0) {
         return @intCast(cfg_mod.enterCritical());
     }
@@ -414,7 +414,7 @@ pub export fn _tx_thread_interrupt_control(new_posture: UINT) callconv(.c) UINT 
     return @intCast(prev);
 }
 
-pub export fn _tx_initialize_kernel_enter() callconv(.c) void {
+pub fn _tx_initialize_kernel_enter() void {
     ensureInit();
     _tx_thread_system_state = 1;
     if (comptime is_arm) {
@@ -461,14 +461,14 @@ fn advanceTimers() void {
     for (due[0..due_n]) |d| d.cb(d.param);
 }
 
-pub export fn _tx_timer_interrupt() callconv(.c) void {
+pub fn _tx_timer_interrupt() void {
     if (!kernel_inited) return;
     _tx_timer_system_clock +%= 1;
     advanceTimers();
     if (kernel.started) kernel.tick();
 }
 
-pub export fn ra8_rtos_timer_tick() callconv(.c) void {
+pub fn ra8_rtos_timer_tick() void {
     _tx_timer_interrupt();
 }
 
@@ -476,7 +476,7 @@ pub fn _tx_thread_get_system_state() ULONG {
     return _tx_thread_system_state;
 }
 
-pub export fn _tx_time_get() callconv(.c) ULONG {
+pub fn _tx_time_get() ULONG {
     if (!kernel_inited) return 0;
     return @truncate(kernel.ticks);
 }
@@ -489,7 +489,7 @@ pub fn _tx_time_set(new_time: ULONG) void {
     _tx_timer_system_clock = new_time;
 }
 
-pub export fn _tx_thread_create(
+pub fn _tx_thread_create(
     thread_opt: ?*TxThread,
     name_ptr: ?[*:0]u8,
     entry_function: ?*const fn (ULONG) callconv(.c) void,
@@ -500,7 +500,7 @@ pub export fn _tx_thread_create(
     preempt_threshold: UINT,
     time_slice: ULONG,
     auto_start: UINT,
-) callconv(.c) UINT {
+) UINT {
     ensureInit();
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const entry_fn = entry_function orelse return TX_PTR_ERROR;
@@ -553,7 +553,7 @@ pub export fn _tx_thread_create(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_thread_create(
+pub fn _txe_thread_create(
     thread_opt: ?*TxThread,
     name_ptr: ?[*:0]u8,
     entry_function: ?*const fn (ULONG) callconv(.c) void,
@@ -565,12 +565,12 @@ pub export fn _txe_thread_create(
     time_slice: ULONG,
     auto_start: UINT,
     cb_size: UINT,
-) callconv(.c) UINT {
+) UINT {
     if (cb_size != @sizeOf(TxThread)) return TX_THREAD_ERROR;
     return _tx_thread_create(thread_opt, name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start);
 }
 
-pub export fn _tx_thread_terminate(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_terminate(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
@@ -583,7 +583,7 @@ pub fn _txe_thread_terminate(thread_opt: ?*TxThread) UINT {
     return _tx_thread_terminate(thread_opt);
 }
 
-pub export fn _tx_thread_delete(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_delete(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
@@ -602,20 +602,20 @@ pub fn _txe_thread_delete(thread_opt: ?*TxThread) UINT {
     return _tx_thread_delete(thread_opt);
 }
 
-pub export fn _tx_thread_identify() callconv(.c) ?*TxThread {
+pub fn _tx_thread_identify() ?*TxThread {
     if (!kernel_inited or !kernel.started) return null;
     const tid = kernel.currentThread() orelse return null;
     return tx_by_tid[tid];
 }
 
-pub export fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT {
+pub fn _tx_thread_sleep(timer_ticks: ULONG) UINT {
     if (!kernel_inited or !kernel.started) return TX_CALLER_ERROR;
     const ticks: u32 = @intCast(@min(timer_ticks, std.math.maxInt(u32)));
     kernel.sleep(ticks) catch return TX_CALLER_ERROR;
     return TX_SUCCESS;
 }
 
-pub export fn _tx_thread_relinquish() callconv(.c) void {
+pub fn _tx_thread_relinquish() void {
     if (!kernel_inited or !kernel.started) return;
     kernel.yield() catch {};
 }
@@ -628,7 +628,7 @@ pub fn _tx_thread_resume(thread_opt: ?*TxThread) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_thread_resume(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_resume(thread_opt: ?*TxThread) UINT {
     return _tx_thread_resume(thread_opt);
 }
 
@@ -817,9 +817,12 @@ pub fn _tx_thread_timeout(_: ULONG) void {}
 const sync_impl = @import("runtime_sync.zig");
 const pool_impl = @import("runtime_pool.zig");
 
+const compat_exports = @import("compat_exports.zig");
+
 comptime {
     _ = sync_impl;
     _ = pool_impl;
+    _ = compat_exports.tx_exports;
 }
 
 pub const _txe_mutex_create = sync_impl._txe_mutex_create;

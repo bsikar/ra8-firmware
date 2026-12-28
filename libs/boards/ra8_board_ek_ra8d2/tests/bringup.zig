@@ -28,36 +28,36 @@ const Log = struct {
         }
     }
 
-    fn clocksInit(out: *bringup.ClockRates) callconv(.c) u16 {
+    fn clocksInit(out: *bringup.ClockRates) u16 {
         push('C');
         out.* = .{ .cpuclk0_hz = 1_000_000_000, .pclka_hz = 125_000_000 };
         return bringup.Err.ok;
     }
 
-    fn mstpInit() callconv(.c) u16 {
+    fn mstpInit() u16 {
         push('M');
         return bringup.Err.ok;
     }
 
-    fn getClockHz(id: u32, out_hz: *u32) callconv(.c) u16 {
+    fn getClockHz(id: u32, out_hz: *u32) u16 {
         push('G');
         out_hz.* = if (id == 0) 1_000_000_000 else 125_000_000;
         return bringup.Err.ok;
     }
 
-    fn timeInit(hz: u32) callconv(.c) u16 {
+    fn timeInit(hz: u32) u16 {
         push('T');
         last_time_hz = hz;
         return bringup.Err.ok;
     }
 
-    fn consoleInit(baud: u32) callconv(.c) u16 {
+    fn consoleInit(baud: u32) u16 {
         push('U');
         last_baud = baud;
         return bringup.Err.ok;
     }
 
-    fn ledInit(led: u8) callconv(.c) u16 {
+    fn ledInit(led: u8) u16 {
         push('0' + led);
         if (fail_led) |bad| {
             if (led == bad) return bringup.Err.gpio_conflict;
@@ -65,7 +65,7 @@ const Log = struct {
         return bringup.Err.ok;
     }
 
-    fn isrEnable() callconv(.c) void {
+    fn isrEnable() void {
         push('I');
     }
 };

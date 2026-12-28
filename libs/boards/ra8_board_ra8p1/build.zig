@@ -33,7 +33,7 @@ pub fn build(b: *std.Build) void {
     const build_options = b.addOptions();
     build_options.addOption([]const u8, "abi_prefix", abi_prefix);
 
-    _ = b.addModule("ra8_board_ra8p1", .{
+    const zig_api_mod = b.addModule("ra8_board_ra8p1", .{
         .root_source_file = b.path("src/zig_api.zig"),
         .target = target,
         .optimize = optimize,
@@ -113,4 +113,14 @@ pub fn build(b: *std.Build) void {
     const run_memmap = b.addRunArtifact(memmap_tests);
     run_memmap.setCwd(b.path("."));
     test_step.dependOn(&run_memmap.step);
+    const zig_api_tests = b.addTest(.{ .root_module = zig_api_mod });
+    test_step.dependOn(&b.addRunArtifact(zig_api_tests).step);
+    const impl_test_mod = b.createModule(.{
+        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
+        .root_source_file = b.path("src/ra8_board_ra8p1.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const impl_tests = b.addTest(.{ .root_module = impl_test_mod });
+    test_step.dependOn(&b.addRunArtifact(impl_tests).step);
 }

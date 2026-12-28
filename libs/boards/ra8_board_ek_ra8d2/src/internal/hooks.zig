@@ -6,7 +6,7 @@
 //! Replaces link-time weak `@extern` interposition (`ra8_io_stream_uart_init`,
 //! `ra8_io_i2c_bus_bind_riic`, `ra8_io_i2c_bus_bind_i3c`,
 //! `ra8_io_i2c_bus_as_ops`) and internal link-time board fakes
-//! (`priv_ra8_board_uart_console_is_up`, `ra8_board_clocks_init`,
+//! (`uart_console.isUp`, `ra8_board_clocks_init`,
 //! `ra8_board_uart_console_init`, `ra8_board_led_init`) with an explicit
 //! `BoardHooks` table testable on host.
 //!
@@ -65,19 +65,19 @@ pub const IoI2cAsOps = fn (bus: *const IoI2cBus, out: *I2cBusOps) callconv(.c) E
 
 /// Injectable board hooks for optional `ra8_io` sinks, console status, and
 /// bringup prologue steps.
-pub const BoardHooks = extern struct {
+pub const BoardHooks = struct {
     uart_stream_init: ?*const UartStreamInit = null,
     i2c_bus_bind_riic: ?*const IoI2cBindRiic = null,
     i2c_bus_bind_i3c: ?*const IoI2cBindI3cCompat = null,
     i2c_bus_as_ops: ?*const IoI2cAsOps = null,
-    uart_console_is_up: ?*const fn () callconv(.c) bool = null,
-    bringup_clocks_init: ?*const fn (*ClockRates) callconv(.c) ErrCode = null,
-    bringup_uart_console_init: ?*const fn (u32) callconv(.c) ErrCode = null,
-    bringup_led_init: ?*const fn (u8) callconv(.c) ErrCode = null,
-    bringup_mstp_init: ?*const fn () callconv(.c) ErrCode = null,
-    bringup_get_clock_hz: ?*const fn (u32, *u32) callconv(.c) ErrCode = null,
-    bringup_time_init: ?*const fn (u32) callconv(.c) ErrCode = null,
-    bringup_isr_globals_enable: ?*const fn () callconv(.c) void = null,
+    uart_console_is_up: ?*const fn () bool = null,
+    bringup_clocks_init: ?*const fn (*ClockRates) ErrCode = null,
+    bringup_uart_console_init: ?*const fn (u32) ErrCode = null,
+    bringup_led_init: ?*const fn (u8) ErrCode = null,
+    bringup_mstp_init: ?*const fn () ErrCode = null,
+    bringup_get_clock_hz: ?*const fn (u32, *u32) ErrCode = null,
+    bringup_time_init: ?*const fn (u32) ErrCode = null,
+    bringup_isr_globals_enable: ?*const fn () void = null,
 };
 
 var active_hooks: BoardHooks = .{};
@@ -150,7 +150,7 @@ test "BoardHooks stores, resolves, and resets cleanly" {
         fn uartInit(_: *stream.IoStream, _: *stream.UartState, _: u8) callconv(.c) ErrCode {
             return 0;
         }
-        fn consoleUp() callconv(.c) bool {
+        fn consoleUp() bool {
             return true;
         }
     };
@@ -158,7 +158,7 @@ test "BoardHooks stores, resolves, and resets cleanly" {
     reset();
     defer reset();
 
-    try std.testing.expectEqual(@as(?*const fn () callconv(.c) bool, null), get().uart_console_is_up);
+    try std.testing.expectEqual(@as(?*const fn () bool, null), get().uart_console_is_up);
     set(.{
         .uart_stream_init = &Fake.uartInit,
         .uart_console_is_up = &Fake.consoleUp,
@@ -167,5 +167,5 @@ test "BoardHooks stores, resolves, and resets cleanly" {
     try std.testing.expect(get().uart_console_is_up.?());
 
     reset();
-    try std.testing.expectEqual(@as(?*const fn () callconv(.c) bool, null), get().uart_console_is_up);
+    try std.testing.expectEqual(@as(?*const fn () bool, null), get().uart_console_is_up);
 }

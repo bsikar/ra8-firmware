@@ -5,6 +5,7 @@
 //! optional `ra8_io` services (routed through `BoardHooks` with thin weak
 //! compat fallbacks).
 
+const builtin = @import("builtin");
 const hooks = @import("hooks.zig");
 const stream = @import("stream.zig");
 const clock = @import("clock_types.zig");
@@ -74,25 +75,38 @@ pub const ra8_isr_globals_enable = hal_abi.ra8_isr_globals_enable;
 pub fn ra8_glcdc_init(cfg: *const GlcdcCfg) ErrCode {
     return hal_abi.ra8_glcdc_init(cfg);
 }
-pub const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
+pub fn ra8_glcdc_set_background_color(argb: u32) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u32) callconv(.c) ErrCode, .{ .name = "ra8_glcdc_set_background_color" })(argb);
+    }
+    return hal_abi.ra8_glcdc_set_background_color(argb);
+}
 pub const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
 
-/// `clocks.zig` and `uart_console.zig` define these two; they stay on the
-/// extern seam rather than being imported directly so a suite rooted at
-/// `bringup.zig` can stand a fake behind either without dragging the real
-/// CGC and SCI calls into its link.
-pub extern fn ra8_board_clocks_init(out_rates: *ClockRates) ErrCode;
-pub extern fn ra8_board_uart_console_init(baud: u32) ErrCode;
-pub extern fn ra8_board_led_init(led: u8) ErrCode;
+// `clocks`, `uart_console`, and `leds` are imported directly by `bringup.zig` (or overridden via `BoardHooks`).
 
 pub fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [:0]const u8) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16, u8, [*:0]const u8) callconv(.c) ErrCode, .{ .name = "ra8_pfs_route_peripheral" })(pin, @intCast(psel), owner.ptr);
+    }
     return hal_abi.ra8_pfs_route_peripheral(pin, @intCast(psel), owner.ptr);
 }
-pub const ra8_pfs_set_drive_strength = hal_abi.ra8_pfs_set_drive_strength;
+pub fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16, u8) callconv(.c) ErrCode, .{ .name = "ra8_pfs_set_drive_strength" })(pin, dscr);
+    }
+    return hal_abi.ra8_pfs_set_drive_strength(pin, dscr);
+}
 pub fn ra8_gpio_output_init(pin: u16, init_level: u32) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16, u8) callconv(.c) ErrCode, .{ .name = "ra8_gpio_output_init" })(pin, @intCast(init_level));
+    }
     return hal_abi.ra8_gpio_output_init(pin, @intCast(init_level));
 }
 pub fn ra8_gpio_write(pin: u16, level: u32) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16, u8) callconv(.c) ErrCode, .{ .name = "ra8_gpio_write" })(pin, @intCast(level));
+    }
     return hal_abi.ra8_gpio_write(pin, @intCast(level));
 }
 pub fn ra8_sci_init(channel: u8, cfg: *const SciCfg) ErrCode {
@@ -132,12 +146,22 @@ pub const ra8_cgc_eswclk_init = hal_abi.ra8_cgc_eswclk_init;
 pub fn ra8_cgc_eswclk_hz(out_hz: *u32) ErrCode {
     return hal_abi.ra8_cgc_eswclk_hz(out_hz);
 }
-pub const ra8_eth_coma_bringup = hal_abi.ra8_eth_coma_bringup;
+pub fn ra8_eth_coma_bringup() ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn () callconv(.c) ErrCode, .{ .name = "ra8_eth_coma_bringup" })();
+    }
+    return hal_abi.ra8_eth_coma_bringup();
+}
 pub const ra8_eth_rgmii_select = hal_abi.ra8_eth_rgmii_select;
 pub fn ra8_etha_init(port: u8, cfg: *const EthaConfig) ErrCode {
     return hal_abi.ra8_etha_init(port, @ptrCast(cfg));
 }
-pub const ra8_etha_set_mode = hal_abi.ra8_etha_set_mode;
+pub fn ra8_etha_set_mode(port: u8, mode: u8) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u8, u8) callconv(.c) ErrCode, .{ .name = "ra8_etha_set_mode" })(port, mode);
+    }
+    return hal_abi.ra8_etha_set_mode(port, mode);
+}
 pub fn ra8_rmac_init(port: u8, cfg: *const RmacConfig) ErrCode {
     return hal_abi.ra8_rmac_init(port, @ptrCast(cfg));
 }
@@ -302,16 +326,35 @@ pub fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, se
     return hal_abi.ra8_i2c_write(channel, addr_7b, data, @intCast(len), send_stop);
 }
 pub fn ra8_gpio_input_init(pin: u16, pull: u32) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16, u8) callconv(.c) ErrCode, .{ .name = "ra8_gpio_input_init" })(pin, @intCast(pull));
+    }
     return hal_abi.ra8_gpio_input_init(pin, @intCast(pull));
 }
 pub fn ra8_gpio_read(pin: u16, out_level: *u32) ErrCode {
+    if (comptime builtin.is_test) {
+        var lvl: u8 = 0;
+        const rc = @extern(*const fn (u16, *u8) callconv(.c) ErrCode, .{ .name = "ra8_gpio_read" })(pin, &lvl);
+        out_level.* = lvl;
+        return rc;
+    }
     var lvl: u8 = 0;
     const rc = hal_abi.ra8_gpio_read(pin, &lvl);
     out_level.* = lvl;
     return rc;
 }
-pub const ra8_gpio_release = hal_abi.ra8_gpio_release;
-pub const ra8_mpc_set_open_drain = hal_abi.ra8_mpc_set_open_drain;
+pub fn ra8_gpio_release(pin: u16) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16) callconv(.c) ErrCode, .{ .name = "ra8_gpio_release" })(pin);
+    }
+    return hal_abi.ra8_gpio_release(pin);
+}
+pub fn ra8_mpc_set_open_drain(port: u8, pin_index: u8, enable: bool) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u8, u8, bool) callconv(.c) ErrCode, .{ .name = "ra8_mpc_set_open_drain" })(port, pin_index, enable);
+    }
+    return hal_abi.ra8_mpc_set_open_drain(port, pin_index, enable);
+}
 pub const ra8_cgc_usbhs_pll_enable = hal_abi.ra8_cgc_usbhs_pll_enable;
 pub fn ra8_usb_device_init(speed: u32) ErrCode {
     return hal_abi.ra8_usb_device_init(@intCast(speed));
@@ -337,8 +380,16 @@ pub const IcuIrqCfg = extern struct {
 
 pub const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
 
-pub const ra8_gpio_toggle = hal_abi.ra8_gpio_toggle;
+pub fn ra8_gpio_toggle(pin: u16) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16) callconv(.c) ErrCode, .{ .name = "ra8_gpio_toggle" })(pin);
+    }
+    return hal_abi.ra8_gpio_toggle(pin);
+}
 pub fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u8, *const IcuIrqCfg) callconv(.c) ErrCode, .{ .name = "ra8_icu_configure_irq_pin" })(irq_num, cfg);
+    }
     return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg);
 }
 pub fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
