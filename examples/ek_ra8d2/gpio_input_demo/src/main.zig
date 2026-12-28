@@ -13,7 +13,7 @@ const k_ra8_board_sw1: u8 = 0;
 const k_ra8_board_sw_released: u8 = 0;
 const k_ra8_board_sw_pressed: u8 = 1;
 const k_ra8_board_bringup_led1: u32 = 1;
-const k_gpio_demo_poll_ms: u32 = 100;
+const gpio_demo_poll_ms: u32 = 100;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -51,7 +51,7 @@ pub fn main() void {
         if (oneIter(&s) != k_ra8_ok) break;
         const tick_ptr: *volatile u32 = &g_gpio_input_tick;
         tick_ptr.* += 1;
-        core.time.delayMs(k_gpio_demo_poll_ms);
+        core.time.delayMs(gpio_demo_poll_ms);
     }
     panicHalt();
 }

@@ -15,7 +15,7 @@ const k_ra8_err_invalid_size: u16 = 261;
 const k_ra8_err_hw_error: u16 = 516;
 const k_ra8_err_validation_failed: u16 = 1281;
 
-const k_fw_clock_module_uart: u8 = 2;
+const fw_clock_module_uart: u8 = 2;
 const k_ra8_board_clock_uart_pmod2: u8 = 0;
 const k_ra8_sdmmc_spi_clock_init_hz: u32 = 400_000;
 const k_ra8_spi_mode_0: u8 = 0;
@@ -26,12 +26,12 @@ const k_ra8_fs_type_fat16: u8 = 16;
 const k_ra8_fs_type_fat32: u8 = 32;
 const k_ra8_fs_type_exfat: u8 = 64;
 
-const k_fs_fmt_uart_baud: u32 = 115_200;
-const k_fs_fmt_spi_channel: u8 = 0;
-const k_fs_fmt_payload_bytes: usize = 1300;
-const k_fs_fmt_prng_seed: u32 = 0xA5F0_0DAD;
-const k_fs_fmt_prng_mul: u32 = 1664525;
-const k_fs_fmt_prng_add: u32 = 1013904223;
+const fs_fmt_uart_baud: u32 = 115_200;
+const fs_fmt_spi_channel: u8 = 0;
+const fs_fmt_payload_bytes: usize = 1300;
+const fs_fmt_prng_seed: u32 = 0xA5F0_0DAD;
+const fs_fmt_prng_mul: u32 = 1664525;
+const fs_fmt_prng_add: u32 = 1013904223;
 
 const msg_boot = "fsfmt: boot\r\n";
 const msg_card_ok = "fsfmt: card ready\r\n";
@@ -52,8 +52,8 @@ const msg_fail_rename = " FAIL rename\r\n";
 const msg_fail_unlink = " FAIL unlink\r\n";
 const msg_skip_size = " SKIP: capacity out of range for this type\r\n";
 
-const k_name_a = "FMTTEST.BIN";
-const k_name_b = "FMTDONE.BIN";
+const name_a = "FMTTEST.BIN";
+const name_b = "FMTDONE.BIN";
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -86,9 +86,9 @@ const ListdirCb = ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) 
 
 extern fn fw_clock_rate_for(clk: ?*const FwClock, module: ClockModule, out_hz: *u32) u16;
 
-var s_payload: [k_fs_fmt_payload_bytes]u8 = undefined;
-var s_readback: [k_fs_fmt_payload_bytes]u8 = undefined;
-var s_exfat_listed: u32 = 0;
+var payload: [fs_fmt_payload_bytes]u8 = undefined;
+var readback: [fs_fmt_payload_bytes]u8 = undefined;
+var exfat_listed: u32 = 0;
 
 fn printStr(s: []const u8) void {
     _ = board.console.write(s);
@@ -116,7 +116,7 @@ fn printLine(fs_type: u8, suffix: []const u8) void {
 fn spiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
     const raw = ctx orelse return k_ra8_err_invalid_state;
     const pclka_ptr: *const u32 = @ptrCast(@alignCast(raw));
-    return hal.abi.ra8_sci_spi_set_clock(k_fs_fmt_spi_channel, hz, pclka_ptr.*);
+    return hal.abi.ra8_sci_spi_set_clock(fs_fmt_spi_channel, hz, pclka_ptr.*);
 }
 
 fn spiCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
@@ -126,17 +126,17 @@ fn spiCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
 
 fn spiXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
     _ = ctx;
-    return hal.abi.ra8_sci_spi_xfer(k_fs_fmt_spi_channel, tx, rx, len);
+    return hal.abi.ra8_sci_spi_xfer(fs_fmt_spi_channel, tx, rx, len);
 }
 
 fn setupOrHalt(out_pclka_hz: *u32) void {
     var pclka_hz: u32 = 0;
-    const bringup_cfg = BringupCfg{ .console_baud = k_fs_fmt_uart_baud };
+    const bringup_cfg = BringupCfg{ .console_baud = fs_fmt_uart_baud };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
 
     const clk_spi = ClockModule{
-        .kind = k_fw_clock_module_uart,
+        .kind = fw_clock_module_uart,
         .index = k_ra8_board_clock_uart_pmod2,
     };
     if (fw_clock_rate_for(board.clock.handle(), clk_spi, &pclka_hz) != k_ra8_ok) panicHalt();
@@ -148,7 +148,7 @@ fn setupOrHalt(out_pclka_hz: *u32) void {
         .mode = .cpol0_cpha0,
         .lsb_first = false,
     };
-    if (hal.abi.ra8_sci_spi_init(k_fs_fmt_spi_channel, &spi_cfg) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_sci_spi_init(fs_fmt_spi_channel, &spi_cfg) != k_ra8_ok) panicHalt();
     out_pclka_hz.* = pclka_hz;
 }
 
@@ -167,22 +167,22 @@ fn initCardOrHalt(pclka_hz: *u32) void {
 }
 
 fn fillPayload() void {
-    var state: u32 = k_fs_fmt_prng_seed;
-    for (&s_payload) |*b| {
-        state = state *% k_fs_fmt_prng_mul +% k_fs_fmt_prng_add;
+    var state: u32 = fs_fmt_prng_seed;
+    for (&payload) |*b| {
+        state = state *% fs_fmt_prng_mul +% fs_fmt_prng_add;
         b.* = @truncate(state >> 16);
     }
 }
 
 fn payloadsMatch() bool {
-    for (s_payload, s_readback) |a, b| {
+    for (payload, readback) |a, b| {
         if (a != b) return false;
     }
     return true;
 }
 
 fn createAndVerify(mount: *FsMount, path: [:0]const u8) u16 {
-    var err = fs.abi.ra8_fs_write_file(mount, path, &s_payload, k_fs_fmt_payload_bytes);
+    var err = fs.abi.ra8_fs_write_file(mount, path, &payload, fs_fmt_payload_bytes);
     if (err != k_ra8_ok) return err;
 
     var f: ?*FsFile = null;
@@ -190,12 +190,12 @@ fn createAndVerify(mount: *FsMount, path: [:0]const u8) u16 {
     if (err != k_ra8_ok) return err;
     const fh = f orelse return k_ra8_err_invalid_state;
 
-    @memset(&s_readback, 0);
+    @memset(&readback, 0);
     var got: u32 = 0;
-    err = fs.abi.ra8_fs_read(fh, &s_readback, k_fs_fmt_payload_bytes, &got);
+    err = fs.abi.ra8_fs_read(fh, &readback, fs_fmt_payload_bytes, &got);
     _ = fs.abi.ra8_fs_close(fh);
     if (err != k_ra8_ok) return err;
-    if (got != k_fs_fmt_payload_bytes) return k_ra8_err_validation_failed;
+    if (got != fs_fmt_payload_bytes) return k_ra8_err_validation_failed;
     if (!payloadsMatch()) return k_ra8_err_validation_failed;
     return k_ra8_ok;
 }
@@ -215,27 +215,27 @@ fn renameAndVerify(mount: *FsMount, from: [:0]const u8, to: [:0]const u8) u16 {
     if (err != k_ra8_ok) return err;
     const fh = f orelse return k_ra8_err_invalid_state;
 
-    @memset(&s_readback, 0);
+    @memset(&readback, 0);
     var got: u32 = 0;
-    err = fs.abi.ra8_fs_read(fh, &s_readback, k_fs_fmt_payload_bytes, &got);
+    err = fs.abi.ra8_fs_read(fh, &readback, fs_fmt_payload_bytes, &got);
     _ = fs.abi.ra8_fs_close(fh);
     if (err != k_ra8_ok) return err;
-    if (got != k_fs_fmt_payload_bytes or !payloadsMatch()) return k_ra8_err_validation_failed;
+    if (got != fs_fmt_payload_bytes or !payloadsMatch()) return k_ra8_err_validation_failed;
     return k_ra8_ok;
 }
 
 fn writeCycle(mount: *FsMount, fs_type: u8) u16 {
-    var err = createAndVerify(mount, k_name_a);
+    var err = createAndVerify(mount, name_a);
     if (err != k_ra8_ok) {
         printLine(fs_type, msg_fail_write);
         return err;
     }
-    err = renameAndVerify(mount, k_name_a, k_name_b);
+    err = renameAndVerify(mount, name_a, name_b);
     if (err != k_ra8_ok) {
         printLine(fs_type, msg_fail_rename);
         return err;
     }
-    err = fs.abi.ra8_fs_unlink(mount, k_name_b);
+    err = fs.abi.ra8_fs_unlink(mount, name_b);
     if (err != k_ra8_ok) {
         printLine(fs_type, msg_fail_unlink);
         return err;
@@ -286,13 +286,13 @@ fn countCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(
     _ = attr;
     _ = size;
     _ = ctx;
-    s_exfat_listed += 1;
+    exfat_listed += 1;
 }
 
 fn assertEmptyRoot(mount: *const FsMount, fs_type: u8) u16 {
-    s_exfat_listed = 0;
+    exfat_listed = 0;
     const err = fs.abi.ra8_fs_listdir(@constCast(mount), "/", countCb, null);
-    if (err != k_ra8_ok or s_exfat_listed != 0) {
+    if (err != k_ra8_ok or exfat_listed != 0) {
         printLine(fs_type, msg_fail_mount);
         return if (err != k_ra8_ok) err else k_ra8_err_validation_failed;
     }

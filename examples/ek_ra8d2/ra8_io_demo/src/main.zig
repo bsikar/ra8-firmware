@@ -7,10 +7,10 @@ const k_ra8_ok: u32 = 0;
 const k_ra8_fs_type_fat12: u8 = 12;
 const k_ra8_io_block_size_bytes: usize = 512;
 
-const k_demo_uart_baud: u32 = 115200;
-const k_demo_disk_blocks: u32 = 512;
-const k_demo_payload: u32 = 128;
-const k_demo_note_len: u32 = 64;
+const demo_uart_baud: u32 = 115200;
+const demo_disk_blocks: u32 = 512;
+const demo_payload: u32 = 128;
+const demo_note_len: u32 = 64;
 
 const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -41,56 +41,56 @@ inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamS
     return io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(state)), buf, blocks, ro);
 }
 
-const s_tag = "ra8_io_demo";
-const s_params = rt.RoundtripParams{
+const tag = "ra8_io_demo";
+const params = rt.RoundtripParams{
     .vfs_prefix = "ram",
     .fat_type = k_ra8_fs_type_fat12,
     .volume_label = "RAIO",
-    .log_tag = s_tag,
+    .log_tag = tag,
     .root_file = "HELLO.TXT",
     .root_path = "ram:/HELLO.TXT",
-    .root_bytes = k_demo_payload,
+    .root_bytes = demo_payload,
     .subdir_path = "ram:/SUB",
     .subdir_file = "ram:/SUB/NOTE.TXT",
-    .subdir_bytes = k_demo_note_len,
+    .subdir_bytes = demo_note_len,
 };
 
-var s_disk: [k_demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_bd = Ra8IoBlockdev{};
-var s_bstate = Ra8IoBlockdevRamState{};
-var s_be = Ra8FsBackend{};
-var s_uart = Ra8IoStream{};
+var disk: [demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var bd_state = Ra8IoBlockdev{};
+var bstate = Ra8IoBlockdevRamState{};
+var be = Ra8FsBackend{};
+var uart = Ra8IoStream{};
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, msg);
+    _ = ra8_io_stream_puts(&uart, msg);
 }
 
 fn setupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_demo_uart_baud };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = demo_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok or ra8_board_console_stream(&s_uart) != k_ra8_ok) {
+    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok or ra8_board_console_stream(&uart) != k_ra8_ok) {
         while (true) {}
     }
 }
 
 fn demoRun(out_mount: *?*anyopaque) u32 {
-    var e = rt.check(ra8_io_blockdev_ram_init(&s_bd, &s_bstate, &s_disk, k_demo_disk_blocks, false), s_tag, "blockdev init");
+    var e = rt.check(ra8_io_blockdev_ram_init(&bd_state, &bstate, &disk, demo_disk_blocks, false), tag, "blockdev init");
     if (e != k_ra8_ok) return e;
-    e = rt.check(rt.roundtripMount(&s_bd, &s_params, &s_be, out_mount), s_tag, "mount");
+    e = rt.check(rt.roundtripMount(&bd_state, &params, &be, out_mount), tag, "mount");
     if (e != k_ra8_ok) return e;
-    return rt.roundtripRootFile(out_mount.*, &s_params);
+    return rt.roundtripRootFile(out_mount.*, &params);
 }
 
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_log_attach(&s_uart);
+    _ = ra8_io_log_attach(&uart);
     demoPrint("ra8_io_demo: boot\r\n");
 
     var mnt: ?*anyopaque = null;
     if (demoRun(&mnt) == k_ra8_ok) {
         demoPrint("ra8_io_demo: wrote/read 128 bytes ram:/HELLO.TXT PASS\r\n");
-        if (rt.roundtripSubdirFile(&s_params) == k_ra8_ok) {
+        if (rt.roundtripSubdirFile(&params) == k_ra8_ok) {
             demoPrint("ra8_io_demo: mkdir+nested ram:/SUB/NOTE.TXT PASS\r\n");
         } else {
             demoPrint("ra8_io_demo: mkdir FAIL\r\n");

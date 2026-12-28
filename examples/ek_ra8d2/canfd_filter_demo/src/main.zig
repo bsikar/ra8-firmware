@@ -7,20 +7,20 @@ const k_ra8_err_hw_error: u16 = 0x204;
 const k_ra8_err_no_data: u16 = 0x10A;
 const k_ra8_ctms_self_test_1: u8 = 3;
 
-const k_canfd_filter_period_ms: u32 = 500;
-const k_canfd_filter_bitrate: u32 = 500000;
-const k_canfd_filter_id_exact: u32 = 0x100;
-const k_canfd_filter_id_mask: u32 = 0x110;
-const k_canfd_filter_mask_low4: u32 = 0x7F0;
-const k_canfd_filter_mask_full: u32 = 0x7FF;
-const k_canfd_filter_id_nomatch: u32 = 0x200;
-const k_canfd_filter_rx_spin: u32 = 200000;
-const k_canfd_filter_drain_max: u8 = 8;
+const canfd_filter_period_ms: u32 = 500;
+const canfd_filter_bitrate: u32 = 500000;
+const canfd_filter_id_exact: u32 = 0x100;
+const canfd_filter_id_mask: u32 = 0x110;
+const canfd_filter_mask_low4: u32 = 0x7F0;
+const canfd_filter_mask_full: u32 = 0x7FF;
+const canfd_filter_id_nomatch: u32 = 0x200;
+const canfd_filter_rx_spin: u32 = 200000;
+const canfd_filter_drain_max: u8 = 8;
 
-const k_canfd_filter_channel: u8 = 0;
-const k_canfd_filter_slot_a: u16 = 0;
-const k_canfd_filter_slot_b: u16 = 1;
-const k_canfd_filter_dlc: u8 = 8;
+const canfd_filter_channel: u8 = 0;
+const canfd_filter_slot_a: u16 = 0;
+const canfd_filter_slot_b: u16 = 1;
+const canfd_filter_dlc: u8 = 8;
 
 const Ra8CanfdFrame = extern struct {
     id: u32 = 0,
@@ -55,17 +55,17 @@ fn panicHalt() noreturn {
 
 fn programSlots() u16 {
     const err = ra8_canfd_filter_set(
-        k_canfd_filter_slot_a,
-        k_canfd_filter_id_exact,
-        k_canfd_filter_mask_full,
-        k_canfd_filter_dlc,
+        canfd_filter_slot_a,
+        canfd_filter_id_exact,
+        canfd_filter_mask_full,
+        canfd_filter_dlc,
     );
     if (err != k_ra8_ok) return err;
     return ra8_canfd_filter_set(
-        k_canfd_filter_slot_b,
-        k_canfd_filter_id_mask,
-        k_canfd_filter_mask_low4,
-        k_canfd_filter_dlc,
+        canfd_filter_slot_b,
+        canfd_filter_id_mask,
+        canfd_filter_mask_low4,
+        canfd_filter_dlc,
     );
 }
 
@@ -75,16 +75,16 @@ fn setupOrHalt() void {
     };
     var bringup_out: board.bringup.Rates = .{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (ra8_canfd_init(k_canfd_filter_channel) != k_ra8_ok) panicHalt();
-    if (ra8_canfd_set_bitrate(k_canfd_filter_channel, k_canfd_filter_bitrate, k_canfd_filter_bitrate) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_init(canfd_filter_channel) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_set_bitrate(canfd_filter_channel, canfd_filter_bitrate, canfd_filter_bitrate) != k_ra8_ok) panicHalt();
     if (programSlots() != k_ra8_ok) panicHalt();
-    if (ra8_canfd_set_test_mode(k_canfd_filter_channel, k_ra8_ctms_self_test_1) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_set_test_mode(canfd_filter_channel, k_ra8_ctms_self_test_1) != k_ra8_ok) panicHalt();
 }
 
 fn oneRound(id: u32) u16 {
     var tx: Ra8CanfdFrame = .{
         .id = id,
-        .dlc = k_canfd_filter_dlc,
+        .dlc = canfd_filter_dlc,
         .is_extended = 0,
         .is_fd = 0,
         .is_brs = 0,
@@ -98,11 +98,11 @@ fn oneRound(id: u32) u16 {
     tx.data[6] = 0xBE;
     tx.data[7] = 0xEF;
 
-    if (ra8_canfd_transmit(k_canfd_filter_channel, &tx) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_canfd_transmit(canfd_filter_channel, &tx) != k_ra8_ok) return k_ra8_err_hw_error;
     var rx: Ra8CanfdFrame = .{};
     var i: u32 = 0;
-    while (i < k_canfd_filter_rx_spin) : (i += 1) {
-        if (ra8_canfd_receive(k_canfd_filter_channel, &rx) == k_ra8_ok) return k_ra8_ok;
+    while (i < canfd_filter_rx_spin) : (i += 1) {
+        if (ra8_canfd_receive(canfd_filter_channel, &rx) == k_ra8_ok) return k_ra8_ok;
     }
     return k_ra8_err_no_data;
 }
@@ -123,10 +123,10 @@ pub fn main() void {
     while (true) {
         var scratch: Ra8CanfdFrame = .{};
         var i: u8 = 0;
-        while (i < k_canfd_filter_drain_max) : (i += 1) {
-            if (ra8_canfd_receive(k_canfd_filter_channel, &scratch) != k_ra8_ok) break;
+        while (i < canfd_filter_drain_max) : (i += 1) {
+            if (ra8_canfd_receive(canfd_filter_channel, &scratch) != k_ra8_ok) break;
         }
-        if (oneRound(k_canfd_filter_id_exact) == k_ra8_ok) {
+        if (oneRound(canfd_filter_id_exact) == k_ra8_ok) {
             _ = board.leds.toggle(board.leds.led1);
             em_p.* += 1;
             match_p.* += 1;
@@ -134,7 +134,7 @@ pub fn main() void {
             emm_p.* += 1;
             mismatch_p.* += 1;
         }
-        if (oneRound(k_canfd_filter_id_mask) == k_ra8_ok) {
+        if (oneRound(canfd_filter_id_mask) == k_ra8_ok) {
             _ = board.leds.toggle(board.leds.led1);
             mm_p.* += 1;
             match_p.* += 1;
@@ -142,7 +142,7 @@ pub fn main() void {
             mmm_p.* += 1;
             mismatch_p.* += 1;
         }
-        if (oneRound(k_canfd_filter_id_nomatch) == k_ra8_ok) {
+        if (oneRound(canfd_filter_id_nomatch) == k_ra8_ok) {
             _ = board.leds.toggle(board.leds.led2);
             nmm_p.* += 1;
             mismatch_p.* += 1;
@@ -150,6 +150,6 @@ pub fn main() void {
             nm_p.* += 1;
             match_p.* += 1;
         }
-        core.time.delayMs(k_canfd_filter_period_ms);
+        core.time.delayMs(canfd_filter_period_ms);
     }
 }

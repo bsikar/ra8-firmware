@@ -18,14 +18,14 @@ const k_ra8_sram_ecc_with_chk: u8 = 2;
 const k_ra8_sram_on_error_interrupt: u8 = 0;
 const k_ra8_sram_region_128kb: u8 = 1;
 
-const k_ecc_demo_baud: u32 = 115200;
-const k_ecc_demo_period_ms: u32 = 1000;
-const k_ecc_demo_pat_xor: u32 = 0x5A5A5A5A;
-const k_ecc_demo_bank: usize = 2;
-const k_ecc_demo_test_words: u32 = 64;
+const ecc_demo_baud: u32 = 115200;
+const ecc_demo_period_ms: u32 = 1000;
+const ecc_demo_pat_xor: u32 = 0x5A5A5A5A;
+const ecc_demo_bank: usize = 2;
+const ecc_demo_test_words: u32 = 64;
 
-const s_ecc_demo_ok_msg = "ecc: sram2 ecc=on rw=ok ok=Y\r\n";
-const s_ecc_demo_bad_msg = "ecc: sram2 rw=BAD ok=N\r\n";
+const ecc_demo_ok_msg = "ecc: sram2 ecc=on rw=ok ok=Y\r\n";
+const ecc_demo_bad_msg = "ecc: sram2 rw=BAD ok=N\r\n";
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 
@@ -79,7 +79,7 @@ pub export var g_ecc_1bit: u32 = 0;
 pub export var g_ecc_2bit: u32 = 0;
 pub export var g_ecc_heartbeat: u32 = 0;
 
-var s_ecc_buf: ?[*]volatile u32 = null;
+var ecc_buf: ?[*]volatile u32 = null;
 
 extern fn ra8_sram_init(cfg: ?*const Ra8SramConfig) callconv(.c) u16;
 extern fn ra8_sram_get_bank_info(bank: u8, out_info: ?*Ra8SramBankInfo) callconv(.c) u16;
@@ -92,12 +92,12 @@ fn panicHalt() noreturn {
 }
 
 fn pattern(i: u32) u32 {
-    return (i *% i) ^ k_ecc_demo_pat_xor;
+    return (i *% i) ^ ecc_demo_pat_xor;
 }
 
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{
-        .console_baud = k_ecc_demo_baud,
+        .console_baud = ecc_demo_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
@@ -106,32 +106,32 @@ fn setupOrHalt() void {
 
 fn configure() u16 {
     var cfg = Ra8SramConfig{};
-    cfg.banks[k_ecc_demo_bank].ecc_mode = k_ra8_sram_ecc_with_chk;
-    cfg.banks[k_ecc_demo_bank].on_error = k_ra8_sram_on_error_interrupt;
-    cfg.banks[k_ecc_demo_bank].enable_1bit_latch = true;
-    cfg.banks[k_ecc_demo_bank].eccrgn = k_ra8_sram_region_128kb;
-    cfg.banks[k_ecc_demo_bank].zero_init = true;
+    cfg.banks[ecc_demo_bank].ecc_mode = k_ra8_sram_ecc_with_chk;
+    cfg.banks[ecc_demo_bank].on_error = k_ra8_sram_on_error_interrupt;
+    cfg.banks[ecc_demo_bank].enable_1bit_latch = true;
+    cfg.banks[ecc_demo_bank].eccrgn = k_ra8_sram_region_128kb;
+    cfg.banks[ecc_demo_bank].zero_init = true;
 
     const ierr = ra8_sram_init(&cfg);
     if (ierr != k_ra8_ok) return ierr;
 
     var info = Ra8SramBankInfo{};
-    const berr = ra8_sram_get_bank_info(@intCast(k_ecc_demo_bank), &info);
+    const berr = ra8_sram_get_bank_info(@intCast(ecc_demo_bank), &info);
     if (berr != k_ra8_ok) return berr;
-    s_ecc_buf = @ptrFromInt(info.data_base);
+    ecc_buf = @ptrFromInt(info.data_base);
     return k_ra8_ok;
 }
 
-fn sample(out_ok: *u8) u16 {
-    const buf = s_ecc_buf orelse return k_ra8_err_not_initialized;
-    for (0..k_ecc_demo_test_words) |i| {
+fn sample(out_ok: *bool) u16 {
+    const buf = ecc_buf orelse return k_ra8_err_not_initialized;
+    for (0..ecc_demo_test_words) |i| {
         buf[i] = pattern(@intCast(i));
     }
-    var rw: u8 = 1;
-    for (0..k_ecc_demo_test_words) |i| {
-        if (buf[i] != pattern(@intCast(i))) rw = 0;
+    var rw = true;
+    for (0..ecc_demo_test_words) |i| {
+        if (buf[i] != pattern(@intCast(i))) rw = false;
     }
-    @as(*volatile u32, @ptrCast(&g_ecc_rw_ok)).* = rw;
+    @as(*volatile u32, @ptrCast(&g_ecc_rw_ok)).* = if (rw) 1 else 0;
 
     var st = Ra8SramStatus{};
     const err = ra8_sram_get_status(&st);
@@ -140,7 +140,7 @@ fn sample(out_ok: *u8) u16 {
     @as(*volatile u32, @ptrCast(&g_ecc_esr)).* = st.raw_esr;
     @as(*volatile u32, @ptrCast(&g_ecc_1bit)).* = st.one_bit_mask;
     @as(*volatile u32, @ptrCast(&g_ecc_2bit)).* = st.two_bit_mask;
-    out_ok.* = if (rw != 0) 1 else 0;
+    out_ok.* = rw;
     return k_ra8_ok;
 }
 
@@ -150,19 +150,19 @@ pub fn main() void {
     if (configure() != k_ra8_ok) panicHalt();
 
     while (true) {
-        var ok: u8 = 0;
+        var ok = false;
         const err = sample(&ok);
-        const good = err == k_ra8_ok and ok != 0;
+        const good = err == k_ra8_ok and ok;
         @as(*volatile u32, @ptrCast(&g_ecc_ok)).* = if (good) 1 else 0;
         if (good) {
-            _ = board.console.write(s_ecc_demo_ok_msg);
+            _ = board.console.write(ecc_demo_ok_msg);
             _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = board.console.write(s_ecc_demo_bad_msg);
+            _ = board.console.write(ecc_demo_bad_msg);
             _ = board.leds.toggle(k_ra8_board_led2);
         }
         const hb: *volatile u32 = @ptrCast(&g_ecc_heartbeat);
         hb.* +%= 1;
-        core.time.delayMs(k_ecc_demo_period_ms);
+        core.time.delayMs(ecc_demo_period_ms);
     }
 }

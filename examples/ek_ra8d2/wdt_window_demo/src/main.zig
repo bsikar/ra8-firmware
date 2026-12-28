@@ -15,17 +15,17 @@ const k_ra8_wdt_window_end_25: u8 = 2;
 const k_ra8_wdt_on_expiry_nmi: u8 = 0;
 const k_ra8_wdt_sleep_stop_count: u8 = 1;
 
-const k_baud: u32 = 115200;
-const k_poll_ms: u32 = 5;
-const k_window_low: u16 = 256;
-const k_window_high: u16 = 768;
+const baud: u32 = 115200;
+const poll_ms: u32 = 5;
+const window_low: u16 = 256;
+const window_high: u16 = 768;
 
-const k_msg_refresh = "wdt: window_tick=ok\r\n";
-const k_msg_boot = "wdt: window-mode boot\r\n";
-const k_msg_init_failed = "wdt: init failed\r\n";
-const k_msg_counter_failed = "wdt: get_counter failed\r\n";
-const k_msg_refresh_failed = "wdt: refresh_for failed\r\n";
-const k_msg_clear_failed = "wdt: clear_status failed\r\n";
+const msg_refresh = "wdt: window_tick=ok\r\n";
+const msg_boot = "wdt: window-mode boot\r\n";
+const msg_init_failed = "wdt: init failed\r\n";
+const msg_counter_failed = "wdt: get_counter failed\r\n";
+const msg_refresh_failed = "wdt: refresh_for failed\r\n";
+const msg_clear_failed = "wdt: clear_status failed\r\n";
 
 const BringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -72,34 +72,34 @@ fn banner(msg: []const u8) void {
 fn iter() bool {
     var counter: u16 = 0;
     if (ra8_wdt_get_counter(&counter) != k_ra8_ok) {
-        banner(k_msg_counter_failed);
+        banner(msg_counter_failed);
         return false;
     }
-    if (counter < k_window_low or counter > k_window_high) {
+    if (counter < window_low or counter > window_high) {
         return true;
     }
     if (ra8_wdt_refresh_for(k_ra8_wdt0) != k_ra8_ok) {
-        banner(k_msg_refresh_failed);
+        banner(msg_refresh_failed);
         return false;
     }
     if (ra8_wdt_clear_status() != k_ra8_ok) {
-        banner(k_msg_clear_failed);
+        banner(msg_clear_failed);
         return false;
     }
     _ = ra8_board_led_toggle(k_ra8_board_led1);
-    banner(k_msg_refresh);
+    banner(msg_refresh);
     return true;
 }
 
 pub fn main() void {
     const bcfg: BringupCfg = .{
-        .console_baud = k_baud,
+        .console_baud = baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var bout: BringupOut = .{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
-    banner(k_msg_boot);
+    banner(msg_boot);
 
     const cfg: WdtCfg = .{
         .timeout = k_ra8_wdt_timeout_1024,
@@ -110,11 +110,11 @@ pub fn main() void {
         .stop_in_sleep = k_ra8_wdt_sleep_stop_count,
     };
     if (ra8_wdt_init(&cfg) != k_ra8_ok) {
-        banner(k_msg_init_failed);
+        banner(msg_init_failed);
         panicHalt();
     }
     while (iter()) {
-        ra8_delay_ms(k_poll_ms);
+        ra8_delay_ms(poll_ms);
     }
     panicHalt();
 }

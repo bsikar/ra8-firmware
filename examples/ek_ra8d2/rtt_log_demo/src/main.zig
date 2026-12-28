@@ -7,12 +7,12 @@ const core = @import("fw_core");
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1 << 0;
-const k_rtt_demo_period_ms: u32 = 1000;
-const k_rtt_up_buf_bytes: usize = 1024;
-const k_rtt_down_buf_bytes: usize = 32;
-const k_rtt_decimal_base: u32 = 10;
-const k_rtt_max_digits: usize = 10;
-const k_rtt_msg_buf_bytes: usize = 32;
+const rtt_demo_period_ms: u32 = 1000;
+const rtt_up_buf_bytes: usize = 1024;
+const rtt_down_buf_bytes: usize = 32;
+const rtt_decimal_base: u32 = 10;
+const rtt_max_digits: usize = 10;
+const rtt_msg_buf_bytes: usize = 32;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
@@ -26,8 +26,8 @@ const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 
-export var s_rtt_up_buf: [k_rtt_up_buf_bytes]u8 = undefined;
-var s_rtt_down_buf: [k_rtt_down_buf_bytes]u8 = undefined;
+export var s_rtt_up_buf: [rtt_up_buf_bytes]u8 = undefined;
+var rtt_down_buf: [rtt_down_buf_bytes]u8 = undefined;
 export var s_rtt_cb: RttCb = .{};
 
 fn panicHalt() noreturn {
@@ -37,12 +37,12 @@ fn panicHalt() noreturn {
 }
 
 fn rttInit() void {
-    const k_magic = [11]u8{ 'S', 'E', 'G', 'G', 'E', 'R', ' ', 'R', 'T', 'T', 0 };
-    for (k_magic, 0..) |b, i| s_rtt_cb.id[i] = b;
+    const magic = [11]u8{ 'S', 'E', 'G', 'G', 'E', 'R', ' ', 'R', 'T', 'T', 0 };
+    for (magic, 0..) |b, i| s_rtt_cb.id[i] = b;
     s_rtt_cb.max_up = 1;
     s_rtt_cb.max_down = 1;
-    s_rtt_cb.up[0] = .{ .name = "Terminal", .buf = &s_rtt_up_buf, .size = k_rtt_up_buf_bytes, .wr_off = 0, .rd_off = 0, .flags = 0 };
-    s_rtt_cb.down[0] = .{ .name = "Terminal", .buf = &s_rtt_down_buf, .size = k_rtt_down_buf_bytes, .wr_off = 0, .rd_off = 0, .flags = 0 };
+    s_rtt_cb.up[0] = .{ .name = "Terminal", .buf = &s_rtt_up_buf, .size = rtt_up_buf_bytes, .wr_off = 0, .rd_off = 0, .flags = 0 };
+    s_rtt_cb.down[0] = .{ .name = "Terminal", .buf = &rtt_down_buf, .size = rtt_down_buf_bytes, .wr_off = 0, .rd_off = 0, .flags = 0 };
 }
 
 fn rttWrite(data: []const u8) u16 {
@@ -67,14 +67,14 @@ fn formatLine(counter: u32, buf: []u8) usize {
         buf[n] = ch;
         n += 1;
     }
-    var dig: [k_rtt_max_digits]u8 = undefined;
+    var dig: [rtt_max_digits]u8 = undefined;
     var d: usize = 0;
     var tmp = counter;
     while (true) {
-        dig[d] = @as(u8, @intCast('0' + (tmp % k_rtt_decimal_base)));
+        dig[d] = @as(u8, @intCast('0' + (tmp % rtt_decimal_base)));
         d += 1;
-        tmp /= k_rtt_decimal_base;
-        if (tmp == 0 or d >= k_rtt_max_digits) break;
+        tmp /= rtt_decimal_base;
+        if (tmp == 0 or d >= rtt_max_digits) break;
     }
     while (d > 0) {
         d -= 1;
@@ -100,12 +100,12 @@ pub fn main() void {
     ra8_isr_globals_enable();
     var counter: u32 = 0;
     while (true) {
-        var buf: [k_rtt_msg_buf_bytes]u8 = undefined;
+        var buf: [rtt_msg_buf_bytes]u8 = undefined;
         const n = formatLine(counter, &buf);
         if (rttWrite(buf[0..n]) != k_ra8_ok) break;
         if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
         counter += 1;
-        ra8_delay_ms(k_rtt_demo_period_ms);
+        ra8_delay_ms(rtt_demo_period_ms);
     }
     panicHalt();
 }

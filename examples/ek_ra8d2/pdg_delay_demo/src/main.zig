@@ -18,11 +18,11 @@ const k_ra8_pdg_frange_80_160_mhz: u8 = 0;
 const k_ra8_pdg_pin_a: u8 = 0;
 const k_ra8_pdg_edge_rising: u8 = 0;
 
-const k_pdg_demo_baud: u32 = 115200;
-const k_pdg_demo_period_ms: u32 = 1000;
-const k_pdg_demo_channel: u8 = 0;
-const k_pdg_demo_chan_mask: u8 = 0x01;
-const k_pdg_demo_delay_code: u8 = 0x40;
+const pdg_demo_baud: u32 = 115200;
+const pdg_demo_period_ms: u32 = 1000;
+const pdg_demo_channel: u8 = 0;
+const pdg_demo_chan_mask: u8 = 0x01;
+const pdg_demo_delay_code: u8 = 0x40;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
@@ -52,8 +52,8 @@ pub export var g_pdg_delay_readback: u32 = 0;
 pub export var g_pdg_dll: u32 = 0;
 pub export var g_pdg_heartbeat: u32 = 0;
 
-const s_pdg_demo_ok_msg = "pdg: dll=on ch0=on delay=0x40 cfg=ok\r\n";
-const s_pdg_demo_bad_msg = "pdg: dll/ch0 cfg=BAD\r\n";
+const pdg_demo_ok_msg = "pdg: dll=on ch0=on delay=0x40 cfg=ok\r\n";
+const pdg_demo_bad_msg = "pdg: dll/ch0 cfg=BAD\r\n";
 
 fn writeVol(ptr: *u32, val: u32) void {
     @as(*volatile u32, @ptrCast(ptr)).* = val;
@@ -71,7 +71,7 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{
-        .console_baud = k_pdg_demo_baud,
+        .console_baud = pdg_demo_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out: Ra8BoardBringupOut = .{};
@@ -81,18 +81,18 @@ fn setupOrHalt() void {
 fn configure() Ra8Err {
     const cfg: Ra8PdgConfig = .{
         .frange = k_ra8_pdg_frange_80_160_mhz,
-        .channel_mask = k_pdg_demo_chan_mask,
+        .channel_mask = pdg_demo_chan_mask,
         .auto_tune = 0,
         .gptclk_hz = 0,
     };
     const ierr = ra8_pdg_init(&cfg);
     if (ierr != k_ra8_ok) return ierr;
-    return ra8_pdg_set_delay(k_pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, k_pdg_demo_delay_code);
+    return ra8_pdg_set_delay(pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, pdg_demo_delay_code);
 }
 
-fn sample(out_ok: *u8) Ra8Err {
+fn sample(out_ok: *bool) Ra8Err {
     var code: u8 = 0;
-    const derr = ra8_pdg_get_delay(k_pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, &code);
+    const derr = ra8_pdg_get_delay(pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, &code);
     if (derr != k_ra8_ok) return derr;
 
     var st: Ra8PdgStatusFull = .{};
@@ -102,9 +102,9 @@ fn sample(out_ok: *u8) Ra8Err {
     writeVol(&g_pdg_delay_readback, code);
     writeVol(&g_pdg_dll, if (st.dll_enabled != 0) 1 else 0);
 
-    const powered = st.per_channel_powered[k_pdg_demo_channel] != 0;
-    const bypass_n = st.per_channel_bypass_off[k_pdg_demo_channel] != 0;
-    out_ok.* = if (st.dll_enabled != 0 and powered and bypass_n) 1 else 0;
+    const powered = st.per_channel_powered[pdg_demo_channel] != 0;
+    const bypass_n = st.per_channel_bypass_off[pdg_demo_channel] != 0;
+    out_ok.* = st.dll_enabled != 0 and powered and bypass_n;
     return k_ra8_ok;
 }
 
@@ -114,18 +114,18 @@ pub fn main() void {
     if (configure() != k_ra8_ok) panicHalt();
 
     while (true) {
-        var ok: u8 = 0;
+        var ok = false;
         const err = sample(&ok);
-        const good: u32 = if (err == k_ra8_ok and ok != 0) 1 else 0;
-        writeVol(&g_pdg_cfg_ok, good);
-        if (good != 0) {
-            _ = board.console.write(s_pdg_demo_ok_msg);
+        const good = err == k_ra8_ok and ok;
+        writeVol(&g_pdg_cfg_ok, if (good) 1 else 0);
+        if (good) {
+            _ = board.console.write(pdg_demo_ok_msg);
             _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = board.console.write(s_pdg_demo_bad_msg);
+            _ = board.console.write(pdg_demo_bad_msg);
             _ = board.leds.toggle(k_ra8_board_led2);
         }
         writeVol(&g_pdg_heartbeat, readVol(&g_pdg_heartbeat) + 1);
-        core.time.delayMs(k_pdg_demo_period_ms);
+        core.time.delayMs(pdg_demo_period_ms);
     }
 }

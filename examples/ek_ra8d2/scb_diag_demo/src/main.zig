@@ -4,9 +4,9 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_baud: u32 = 115200;
-const k_period_ms: u32 = 1000;
-const k_hex_digits: u32 = 8;
+const baud: u32 = 115200;
+const period_ms: u32 = 1000;
+const hex_digits: u32 = 8;
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
@@ -35,14 +35,14 @@ fn writeStr(msg: []const u8) void {
 }
 
 fn writeHex32(val: u32) void {
-    const k_hex = "0123456789ABCDEF";
-    var buf: [2 + k_hex_digits]u8 = undefined;
+    const hex = "0123456789ABCDEF";
+    var buf: [2 + hex_digits]u8 = undefined;
     buf[0] = '0';
     buf[1] = 'x';
     var i: u32 = 0;
-    while (i < k_hex_digits) : (i += 1) {
-        const shift: u5 = @intCast((k_hex_digits - 1 - i) * 4);
-        buf[2 + i] = k_hex[(val >> shift) & 0xF];
+    while (i < hex_digits) : (i += 1) {
+        const shift: u5 = @intCast((hex_digits - 1 - i) * 4);
+        buf[2 + i] = hex[(val >> shift) & 0xF];
     }
     writeStr(&buf);
 }
@@ -81,14 +81,14 @@ fn probeAndReport() bool {
 }
 
 pub fn main() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = baud, .leds_mask = k_ra8_board_bringup_led1 };
     var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");
     ra8_isr_globals_enable();
     while (true) {
         writeStr(if (probeAndReport()) "scb: probe PASS\r\n" else "scb: probe FAIL\r\n");
         if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        ra8_delay_ms(k_period_ms);
+        ra8_delay_ms(period_ms);
     }
     while (true) asm volatile ("wfi");
 }

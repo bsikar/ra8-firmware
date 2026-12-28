@@ -3,7 +3,6 @@
 //!
 //! Deliberate SRAM ECC 1-bit / 2-bit fault-injection demo for EK-RA8D2.
 
-const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -20,10 +19,10 @@ const k_ra8_sram_ecc_with_chk: u8 = 2;
 const k_ra8_sram_on_error_interrupt: u8 = 0;
 const k_ra8_sram_region_128kb: u8 = 1;
 
-const k_mecc_baud: u32 = 115200;
-const k_mecc_period_ms: u32 = 1000;
-const k_mecc_bank: u8 = 2;
-const k_mecc_probe_offset: u32 = 0;
+const mecc_baud: u32 = 115200;
+const mecc_period_ms: u32 = 1000;
+const mecc_bank: u8 = 2;
+const mecc_probe_offset: u32 = 0;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
@@ -70,8 +69,8 @@ pub export var g_mecc_2bit_mask: u32 = 0;
 pub export var g_mecc_heartbeat: u32 = 0;
 pub export var g_mecc_cnecc_ctrl: u32 = 0;
 
-const s_mecc_ok_msg = "ecc: sram2 1bit-inj=caught 2bit-inj=caught ok=Y\r\n";
-const s_mecc_bad_msg = "ecc: sram2 fault-inject ok=N\r\n";
+const mecc_ok_msg = "ecc: sram2 1bit-inj=caught 2bit-inj=caught ok=Y\r\n";
+const mecc_bad_msg = "ecc: sram2 fault-inject ok=N\r\n";
 
 fn writeVol(ptr: *u32, val: u32) void {
     @as(*volatile u32, @ptrCast(ptr)).* = val;
@@ -89,7 +88,7 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{
-        .console_baud = k_mecc_baud,
+        .console_baud = mecc_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out: Ra8BoardBringupOut = .{};
@@ -98,7 +97,7 @@ fn setupOrHalt() void {
 
 fn configure() Ra8Err {
     var cfg: Ra8SramConfig = .{};
-    cfg.banks[k_mecc_bank] = .{
+    cfg.banks[mecc_bank] = .{
         .ecc_mode = k_ra8_sram_ecc_with_chk,
         .on_error = k_ra8_sram_on_error_interrupt,
         .enable_1bit_latch = true,
@@ -108,9 +107,9 @@ fn configure() Ra8Err {
     return ra8_sram_init(&cfg);
 }
 
-fn inject(two_bit: bool, out_caught: *u8) Ra8Err {
+fn inject(two_bit: bool, out_caught: *bool) Ra8Err {
     var caught: bool = false;
-    const serr = ra8_sram_self_test(k_mecc_bank, k_mecc_probe_offset, two_bit, &caught);
+    const serr = ra8_sram_self_test(mecc_bank, mecc_probe_offset, two_bit, &caught);
     if (serr != k_ra8_ok) return serr;
 
     var st: Ra8SramStatus = .{};
@@ -126,7 +125,7 @@ fn inject(two_bit: bool, out_caught: *u8) Ra8Err {
     const cerr = ra8_sram_clear_status(st.raw_esr);
     if (cerr != k_ra8_ok) return cerr;
 
-    out_caught.* = if (caught) 1 else 0;
+    out_caught.* = caught;
     return k_ra8_ok;
 }
 
@@ -134,29 +133,29 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     if (configure() != k_ra8_ok) panicHalt();
-    var cnecc_st = std.mem.zeroes(hal.cnecc.Status);
+    var cnecc_st: hal.cnecc.Status = undefined;
     if (hal.cnecc.ra8_cnecc_get_status(0, &cnecc_st) == k_ra8_ok) {
         writeVol(&g_mecc_cnecc_ctrl, cnecc_st.raw_ctl);
     }
 
     while (true) {
-        var c1: u8 = 0;
-        var c2: u8 = 0;
+        var c1 = false;
+        var c2 = false;
         const e1 = inject(false, &c1);
         const e2 = inject(true, &c2);
-        const ok1: u32 = if (e1 == k_ra8_ok and c1 != 0) 1 else 0;
-        const ok2: u32 = if (e2 == k_ra8_ok and c2 != 0) 1 else 0;
-        writeVol(&g_mecc_1bit_caught, ok1);
-        writeVol(&g_mecc_2bit_caught, ok2);
+        const ok1 = e1 == k_ra8_ok and c1;
+        const ok2 = e2 == k_ra8_ok and c2;
+        writeVol(&g_mecc_1bit_caught, if (ok1) 1 else 0);
+        writeVol(&g_mecc_2bit_caught, if (ok2) 1 else 0);
 
-        if (ok1 != 0 and ok2 != 0) {
-            _ = board.console.write(s_mecc_ok_msg);
+        if (ok1 and ok2) {
+            _ = board.console.write(mecc_ok_msg);
             _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = board.console.write(s_mecc_bad_msg);
+            _ = board.console.write(mecc_bad_msg);
             _ = board.leds.toggle(k_ra8_board_led2);
         }
         writeVol(&g_mecc_heartbeat, readVol(&g_mecc_heartbeat) + 1);
-        core.time.delayMs(k_mecc_period_ms);
+        core.time.delayMs(mecc_period_ms);
     }
 }

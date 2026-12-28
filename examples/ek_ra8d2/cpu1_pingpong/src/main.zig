@@ -6,11 +6,11 @@
 
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
-const k_shared_addr: usize = 0x22100000;
-const k_magic_ping: u32 = 0x1234;
-const k_magic_pong: u32 = 0x4321;
-const k_poll_budget: u32 = 2000000;
-const k_err_none: u32 = 0xFFFFFFFF;
+const shared_addr: usize = 0x22100000;
+const magic_ping: u32 = 0x1234;
+const magic_pong: u32 = 0x4321;
+const poll_budget: u32 = 2000000;
+const err_none: u32 = 0xFFFFFFFF;
 
 const Cpu1PingpongShared = extern struct {
     ping_seq: u32,
@@ -22,18 +22,18 @@ const Cpu1PingpongShared = extern struct {
 pub export var g_cpu1_pingpong_match: u32 = 0;
 pub export var g_cpu1_pingpong_mismatch: u32 = 0;
 pub export var g_cpu1_pingpong_step: u32 = 0;
-pub export var g_cpu1_pingpong_release_err: u32 = k_err_none;
+pub export var g_cpu1_pingpong_release_err: u32 = err_none;
 
 extern var g_ra8_ls_cpu1_mram_start: u32;
 extern var g_ra8_ls_cpu1_stack_top: u32;
 
 inline fn sharedBlock() *volatile Cpu1PingpongShared {
-    return @ptrFromInt(k_shared_addr);
+    return @ptrFromInt(shared_addr);
 }
 
 fn waitForPong(shared: *const volatile Cpu1PingpongShared, target: u32) bool {
     var i: u32 = 0;
-    while (i < k_poll_budget) : (i += 1) {
+    while (i < poll_budget) : (i += 1) {
         if (shared.pong_seq == target) return true;
     }
     return false;
@@ -62,7 +62,7 @@ pub fn main() void {
 
     while (true) {
         @as(*volatile u32, @ptrCast(&g_cpu1_pingpong_step)).* = 4;
-        shared.ping_payload = k_magic_ping;
+        shared.ping_payload = magic_ping;
         asm volatile ("dsb" ::: .{ .memory = true });
         shared.ping_seq = next_seq;
 
@@ -72,7 +72,7 @@ pub fn main() void {
             next_seq +%= 1;
             continue;
         }
-        if (shared.pong_payload != k_magic_pong) {
+        if (shared.pong_payload != magic_pong) {
             const p: *volatile u32 = @ptrCast(&g_cpu1_pingpong_mismatch);
             p.* +%= 1;
             next_seq +%= 1;

@@ -6,13 +6,13 @@ const core = @import("fw_core");
 
 const k_ra8_ok: u32 = 0;
 
-const k_rcs_baud: u32 = 115200;
-const k_rcs_index_cap: u16 = 16;
-const k_rcs_staging_bytes: usize = 512;
-const k_rcs_scratch_bytes: usize = 1536;
-const k_rcs_logical_sectors: u32 = 128;
-const k_rcs_reemit_ms: u32 = 1000;
-const k_rcs_u32_buf_size: usize = 12;
+const rcs_baud: u32 = 115200;
+const rcs_index_cap: u16 = 16;
+const rcs_staging_bytes: usize = 512;
+const rcs_scratch_bytes: usize = 1536;
+const rcs_logical_sectors: u32 = 128;
+const rcs_reemit_ms: u32 = 1000;
+const rcs_u32_buf_size: usize = 12;
 
 const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -35,10 +35,10 @@ const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 
-var s_nor_flash = lx.LxNorFlash{};
-var s_index: [k_rcs_index_cap]demo.Ra8CacheStoreEntry = @splat(demo.Ra8CacheStoreEntry{});
-var s_staging: [k_rcs_staging_bytes]u8 = @splat(0);
-var s_scratch: [k_rcs_scratch_bytes]u8 = @splat(0);
+var nor_flash_state = lx.LxNorFlash{};
+var index_state: [rcs_index_cap]demo.Ra8CacheStoreEntry = @splat(demo.Ra8CacheStoreEntry{});
+var staging_state: [rcs_staging_bytes]u8 = @splat(0);
+var scratch_state: [rcs_scratch_bytes]u8 = @splat(0);
 
 fn panicHalt() noreturn {
     _ = ra8_board_uart_console_flush();
@@ -48,7 +48,7 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_rcs_baud };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = rcs_baud };
     var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
 }
@@ -59,7 +59,7 @@ fn rcsPrint(s: []const u8) void {
 
 fn rcsPrintU32(val_in: u32) void {
     var value = val_in;
-    var buf: [k_rcs_u32_buf_size]u8 = undefined;
+    var buf: [rcs_u32_buf_size]u8 = undefined;
     var i: usize = buf.len;
     if (value == 0) {
         i -= 1;
@@ -98,15 +98,15 @@ pub fn main() void {
     lx.lx_nor_ram_wipe();
 
     const cfg = demo.CacheStoreDemoCfg{
-        .nor_flash = &s_nor_flash,
+        .nor_flash = &nor_flash_state,
         .nor_driver_init = lx.lx_nor_ram_init,
-        .index = &s_index,
-        .staging = &s_staging,
-        .scratch = &s_scratch,
-        .staging_bytes = k_rcs_staging_bytes,
-        .scratch_bytes = k_rcs_scratch_bytes,
-        .logical_sectors = k_rcs_logical_sectors,
-        .index_cap = k_rcs_index_cap,
+        .index = &index_state,
+        .staging = &staging_state,
+        .scratch = &scratch_state,
+        .staging_bytes = rcs_staging_bytes,
+        .scratch_bytes = rcs_scratch_bytes,
+        .logical_sectors = rcs_logical_sectors,
+        .index_cap = rcs_index_cap,
     };
     var res = demo.CacheStoreDemoResult{};
     const rc = demo.cache_store_demo_run(&cfg, &res);
@@ -114,7 +114,7 @@ pub fn main() void {
     _ = ra8_board_uart_console_flush();
 
     while (true) {
-        ra8_delay_ms(k_rcs_reemit_ms);
+        ra8_delay_ms(rcs_reemit_ms);
         rcsReport(rc, &res);
     }
 }

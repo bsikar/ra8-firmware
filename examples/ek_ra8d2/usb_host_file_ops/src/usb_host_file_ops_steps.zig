@@ -14,19 +14,19 @@ pub const k_ra8_err_invalid_state: u16 = 260;
 pub const k_ra8_err_not_found: u16 = 262;
 pub const k_ra8_err_exists: u16 = 268;
 
-pub const k_fileops_baud: u32 = 115200;
-pub const k_fileops_idle_ms: u32 = 50;
-pub const k_fileops_retry_ms: u32 = 5000;
-pub const k_fileops_target_lun: u8 = 0;
-const k_fileops_sector_bytes: usize = 512;
-pub const k_fileops_hex_chars_u16: u8 = 4;
-const k_fileops_hex_chars_u32: u8 = 8;
-const k_fileops_dec_chars_u64: usize = 20;
-const k_fileops_probe_tbl_off: u32 = 432;
-const k_fileops_probe_tbl_len: u32 = 80;
-const k_fileops_probe_head_len: u32 = 64;
-const k_fileops_probe_row: u32 = 16;
-const k_fileops_probe_lba_max: u32 = 3;
+pub const fileops_baud: u32 = 115200;
+pub const fileops_idle_ms: u32 = 50;
+pub const fileops_retry_ms: u32 = 5000;
+pub const fileops_target_lun: u8 = 0;
+const fileops_sector_bytes: usize = 512;
+pub const fileops_hex_chars_u16: u8 = 4;
+const fileops_hex_chars_u32: u8 = 8;
+const fileops_dec_chars_u64: usize = 20;
+const fileops_probe_tbl_off: u32 = 432;
+const fileops_probe_tbl_len: u32 = 80;
+const fileops_probe_head_len: u32 = 64;
+const fileops_probe_row: u32 = 16;
+const fileops_probe_lba_max: u32 = 3;
 
 const k_ra8_board_led2: u8 = 1;
 const k_ra8_fs_mode_read: u8 = 0;
@@ -36,9 +36,9 @@ const k_ra8_fs_type_fat16: u8 = 16;
 const k_ra8_fs_type_fat32: u8 = 32;
 const k_ra8_fs_type_exfat: u8 = 64;
 
-const k_fileops_name_a = "USBTEST.TXT";
-const k_fileops_name_b = "USBDONE.TXT";
-const k_fileops_payload = "ra8d2 usb-hs host file-ops payload 0123456789 the quick brown fox\n";
+const fileops_name_a = "USBTEST.TXT";
+const fileops_name_b = "USBDONE.TXT";
+const fileops_payload = "ra8d2 usb-hs host file-ops payload 0123456789 the quick brown fox\n";
 
 const Ra8IoBlockdevUsbmscState = extern struct {
     lun: u8 = 0,
@@ -55,10 +55,10 @@ const ListdirCtx = struct {
     count: u32 = 0,
 };
 
-var s_fileops_usb_dev = io.Blockdev{ .iface = null, .ctx = null };
-var s_fileops_usb_state = Ra8IoBlockdevUsbmscState{};
-var s_read_buf: [k_fileops_sector_bytes]u8 = @splat(0);
-var s_probe_buf: [k_fileops_sector_bytes]u8 = @splat(0);
+var fileops_usb_dev = io.Blockdev{ .iface = null, .ctx = null };
+var fileops_usb_state = Ra8IoBlockdevUsbmscState{};
+var read_buf: [fileops_sector_bytes]u8 = @splat(0);
+var probe_buf: [fileops_sector_bytes]u8 = @splat(0);
 
 fn nibbleToHex(nibble: u32) u8 {
     const low: u8 = @intCast(nibble & 0xF);
@@ -70,15 +70,15 @@ pub fn print(text: []const u8) u16 {
 }
 
 fn printDec(value: u64) u16 {
-    var scratch: [k_fileops_dec_chars_u64]u8 = @splat(0);
-    var out: [k_fileops_dec_chars_u64]u8 = @splat(0);
+    var scratch: [fileops_dec_chars_u64]u8 = @splat(0);
+    var out: [fileops_dec_chars_u64]u8 = @splat(0);
     if (value == 0) {
         out[0] = '0';
         return board.console.write(out[0..1]);
     }
     var count: usize = 0;
     var v = value;
-    while (v != 0 and count < k_fileops_dec_chars_u64) : (count += 1) {
+    while (v != 0 and count < fileops_dec_chars_u64) : (count += 1) {
         scratch[count] = '0' + @as(u8, @intCast(v % 10));
         v /= 10;
     }
@@ -89,8 +89,8 @@ fn printDec(value: u64) u16 {
 }
 
 pub fn printHex(value: u32, digits: u8) u16 {
-    var out: [k_fileops_hex_chars_u32]u8 = @splat(0);
-    const width: usize = @min(digits, k_fileops_hex_chars_u32);
+    var out: [fileops_hex_chars_u32]u8 = @splat(0);
+    const width: usize = @min(digits, fileops_hex_chars_u32);
     for (0..width) |i| {
         const shift: u5 = @intCast((width - 1 - i) * 4);
         out[i] = nibbleToHex((value >> shift) & 0xF);
@@ -105,7 +105,7 @@ pub fn printFail(what: []const u8, err: u16) u16 {
     if (e != k_ra8_ok) return e;
     e = print(" err=0x");
     if (e != k_ra8_ok) return e;
-    e = printHex(err, k_fileops_hex_chars_u32);
+    e = printHex(err, fileops_hex_chars_u32);
     if (e != k_ra8_ok) return e;
     return print("\n");
 }
@@ -121,13 +121,13 @@ fn fsTypeName(fs_type: u8) []const u8 {
 }
 
 pub fn mountVolume(out_mount: *?*Ra8FsMount) u16 {
-    var err = io.abi.ra8_io_blockdev_usbmsc_init(&s_fileops_usb_dev, &s_fileops_usb_state, k_fileops_target_lun);
+    var err = io.abi.ra8_io_blockdev_usbmsc_init(&fileops_usb_dev, &fileops_usb_state, fileops_target_lun);
     if (err != k_ra8_ok) {
         _ = printFail("blockdev", err);
         return err;
     }
     var backend = Ra8FsBackend{};
-    err = io.abi.ra8_io_blockdev_as_fs_backend(&s_fileops_usb_dev, &backend);
+    err = io.abi.ra8_io_blockdev_as_fs_backend(&fileops_usb_dev, &backend);
     if (err != k_ra8_ok) {
         _ = printFail("backend", err);
         return err;
@@ -205,18 +205,18 @@ fn readBack(mount: *Ra8FsMount, path: [:0]const u8) u16 {
     }
     const fh = file orelse return k_ra8_err_invalid_state;
     var got: u32 = 0;
-    err = fs.abi.ra8_fs_read(fh, &s_read_buf, s_read_buf.len, &got);
+    err = fs.abi.ra8_fs_read(fh, &read_buf, read_buf.len, &got);
     _ = fs.abi.ra8_fs_close(fh);
     if (err != k_ra8_ok) {
         _ = printFail("read", err);
         return err;
     }
-    if (got != k_fileops_payload.len) {
+    if (got != fileops_payload.len) {
         _ = printFail("read-back length", k_ra8_err_invalid_size);
         return k_ra8_err_invalid_size;
     }
-    for (k_fileops_payload, 0..) |expected, i| {
-        if (s_read_buf[i] != expected) {
+    for (fileops_payload, 0..) |expected, i| {
+        if (read_buf[i] != expected) {
             _ = printFail("read-back content", k_ra8_err_invalid_state);
             return k_ra8_err_invalid_state;
         }
@@ -242,11 +242,11 @@ fn expectAbsent(mount: *Ra8FsMount, path: [:0]const u8) u16 {
 fn stepWrite(mount: *Ra8FsMount) u16 {
     var err = print("ra8d2 fileops: [3/9] write USBTEST.TXT len=");
     if (err != k_ra8_ok) return err;
-    err = printDec(k_fileops_payload.len);
+    err = printDec(fileops_payload.len);
     if (err != k_ra8_ok) return err;
     err = print("\n");
     if (err != k_ra8_ok) return err;
-    err = fs.abi.ra8_fs_write_file(mount, k_fileops_name_a, k_fileops_payload.ptr, k_fileops_payload.len);
+    err = fs.abi.ra8_fs_write_file(mount, fileops_name_a, fileops_payload.ptr, fileops_payload.len);
     if (err != k_ra8_ok) {
         _ = printFail("write", err);
         return err;
@@ -257,8 +257,8 @@ fn stepWrite(mount: *Ra8FsMount) u16 {
 pub fn suiteCreate(mount: *Ra8FsMount) u16 {
     var err = print("ra8d2 fileops: [1/9] cleanup leftovers\n");
     if (err != k_ra8_ok) return err;
-    _ = fs.abi.ra8_fs_unlink(mount, k_fileops_name_a);
-    _ = fs.abi.ra8_fs_unlink(mount, k_fileops_name_b);
+    _ = fs.abi.ra8_fs_unlink(mount, fileops_name_a);
+    _ = fs.abi.ra8_fs_unlink(mount, fileops_name_b);
     _ = board.leds.toggle(k_ra8_board_led2);
 
     err = print("ra8d2 fileops: [2/9] baseline root listing\n");
@@ -273,13 +273,13 @@ pub fn suiteCreate(mount: *Ra8FsMount) u16 {
 
     err = print("ra8d2 fileops: [4/9] read back + verify payload\n");
     if (err != k_ra8_ok) return err;
-    err = readBack(mount, k_fileops_name_a);
+    err = readBack(mount, fileops_name_a);
     if (err != k_ra8_ok) return err;
     _ = board.leds.toggle(k_ra8_board_led2);
 
     err = print("ra8d2 fileops: [5/9] listdir must show USBTEST.TXT\n");
     if (err != k_ra8_ok) return err;
-    err = stepListdir(mount, k_fileops_name_a, null);
+    err = stepListdir(mount, fileops_name_a, null);
     if (err != k_ra8_ok) return err;
     _ = board.leds.toggle(k_ra8_board_led2);
     return k_ra8_ok;
@@ -288,7 +288,7 @@ pub fn suiteCreate(mount: *Ra8FsMount) u16 {
 pub fn suiteMutate(mount: *Ra8FsMount) u16 {
     var err = print("ra8d2 fileops: [6/9] rename USBTEST.TXT -> USBDONE.TXT\n");
     if (err != k_ra8_ok) return err;
-    err = fs.abi.ra8_fs_rename(mount, k_fileops_name_a, k_fileops_name_b);
+    err = fs.abi.ra8_fs_rename(mount, fileops_name_a, fileops_name_b);
     if (err != k_ra8_ok) {
         _ = printFail("rename", err);
         return err;
@@ -297,28 +297,28 @@ pub fn suiteMutate(mount: *Ra8FsMount) u16 {
 
     err = print("ra8d2 fileops: [7/9] old name gone, new name intact\n");
     if (err != k_ra8_ok) return err;
-    err = expectAbsent(mount, k_fileops_name_a);
+    err = expectAbsent(mount, fileops_name_a);
     if (err != k_ra8_ok) return err;
-    err = readBack(mount, k_fileops_name_b);
+    err = readBack(mount, fileops_name_b);
     if (err != k_ra8_ok) return err;
     _ = board.leds.toggle(k_ra8_board_led2);
 
     err = print("ra8d2 fileops: [8/9] listdir must show USBDONE.TXT only\n");
     if (err != k_ra8_ok) return err;
-    err = stepListdir(mount, k_fileops_name_b, k_fileops_name_a);
+    err = stepListdir(mount, fileops_name_b, fileops_name_a);
     if (err != k_ra8_ok) return err;
     _ = board.leds.toggle(k_ra8_board_led2);
 
     err = print("ra8d2 fileops: [9/9] unlink USBDONE.TXT\n");
     if (err != k_ra8_ok) return err;
-    err = fs.abi.ra8_fs_unlink(mount, k_fileops_name_b);
+    err = fs.abi.ra8_fs_unlink(mount, fileops_name_b);
     if (err != k_ra8_ok) {
         _ = printFail("unlink", err);
         return err;
     }
-    err = expectAbsent(mount, k_fileops_name_b);
+    err = expectAbsent(mount, fileops_name_b);
     if (err != k_ra8_ok) return err;
-    err = stepListdir(mount, null, k_fileops_name_b);
+    err = stepListdir(mount, null, fileops_name_b);
     if (err != k_ra8_ok) return err;
     _ = board.leds.toggle(k_ra8_board_led2);
     return k_ra8_ok;
@@ -327,14 +327,14 @@ pub fn suiteMutate(mount: *Ra8FsMount) u16 {
 fn dumpRows(data: [*]const u8, offset: u32, len: u32) void {
     var i: u32 = 0;
     while (i < len) : (i += 1) {
-        if ((i % k_fileops_probe_row) == 0) {
+        if ((i % fileops_probe_row) == 0) {
             _ = print("ra8d2 fileops:   0x");
-            _ = printHex(offset + i, k_fileops_hex_chars_u16);
+            _ = printHex(offset + i, fileops_hex_chars_u16);
             _ = print(":");
         }
         _ = print(" ");
         _ = printHex(data[offset + i], 2);
-        if ((i % k_fileops_probe_row) == (k_fileops_probe_row - 1)) {
+        if ((i % fileops_probe_row) == (fileops_probe_row - 1)) {
             _ = print("\n");
         }
     }
@@ -342,8 +342,8 @@ fn dumpRows(data: [*]const u8, offset: u32, len: u32) void {
 
 pub fn probeLayout() void {
     var lba: u32 = 0;
-    while (lba < k_fileops_probe_lba_max) : (lba += 1) {
-        if (io.abi.ra8_io_blockdev_read(&s_fileops_usb_dev, @intCast(lba), 1, &s_probe_buf) != k_ra8_ok) {
+    while (lba < fileops_probe_lba_max) : (lba += 1) {
+        if (io.abi.ra8_io_blockdev_read(&fileops_usb_dev, @intCast(lba), 1, &probe_buf) != k_ra8_ok) {
             _ = print("ra8d2 fileops: probe read failed\n");
             return;
         }
@@ -351,9 +351,9 @@ pub fn probeLayout() void {
         _ = printDec(lba);
         _ = print("\n");
         if (lba == 0) {
-            dumpRows(&s_probe_buf, k_fileops_probe_tbl_off, k_fileops_probe_tbl_len);
+            dumpRows(&probe_buf, fileops_probe_tbl_off, fileops_probe_tbl_len);
         } else {
-            dumpRows(&s_probe_buf, 0, k_fileops_probe_head_len);
+            dumpRows(&probe_buf, 0, fileops_probe_head_len);
         }
     }
 }

@@ -17,18 +17,18 @@ const k_ra8_npu_region_count: usize = 8;
 const k_ra8_npu_fake_word_count: usize = 3;
 const k_ra8_npu_fake_word_const: usize = 4;
 
-const k_npu_vela_baud: u32 = 115200;
-const k_npu_vela_arena: usize = 128;
-const k_npu_vela_word_bytes: usize = 4;
-const k_npu_vela_byte_mask: u32 = 0xFF;
-const k_npu_vela_hex_digits: usize = 8;
-const k_npu_vela_hex_shift: u5 = 4;
-const k_npu_vela_hex_mask: u32 = 0x0F;
+const npu_vela_baud: u32 = 115200;
+const npu_vela_arena: usize = 128;
+const npu_vela_word_bytes: usize = 4;
+const npu_vela_byte_mask: u32 = 0xFF;
+const npu_vela_hex_digits: usize = 8;
+const npu_vela_hex_shift: u5 = 4;
+const npu_vela_hex_mask: u32 = 0x0F;
 
-const k_npu_vela_fnv_offset: u32 = 0x811C_9DC5;
-const k_npu_vela_fnv_prime: u32 = 0x0100_0193;
+const npu_vela_fnv_offset: u32 = 0x811C_9DC5;
+const npu_vela_fnv_prime: u32 = 0x0100_0193;
 
-const s_addk_fake_data = [_]u8{
+const addk_fake_data = [_]u8{
     0x4E, 0x50, 0x55, 0x31, 0x01, 0x00, 0x00, 0x00, 0xE4, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,
     0x50, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x47, 0x1D, 0x0E, 0x41,
     0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00,
@@ -61,7 +61,7 @@ const Ra8NpuArena = extern struct {
 extern fn ra8_npu_arena_bytes(blob: *const anyopaque, blob_bytes: u32, out_bytes: *u32) callconv(.c) u16;
 extern fn ra8_npu_load(blob: *const anyopaque, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) callconv(.c) u16;
 
-var s_npu_vela_arena: [k_npu_vela_arena]u8 = @splat(0);
+var npu_vela_arena_state: [npu_vela_arena]u8 = @splat(0);
 
 pub export var g_npu_vela_id: u32 = 0;
 pub export var g_npu_vela_arena_need: u32 = 0;
@@ -82,12 +82,12 @@ fn parkLoop() noreturn {
 
 fn setupOrHalt() void {
     if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(k_npu_vela_baud) != k_ra8_ok) panicHalt();
+    if (board.console.init(npu_vela_baud) != k_ra8_ok) panicHalt();
 }
 
 fn readCmdWord(stream: *const anyopaque, widx: usize) u32 {
     const bytes: [*]const u8 = @ptrCast(stream);
-    const off = widx * k_npu_vela_word_bytes;
+    const off = widx * npu_vela_word_bytes;
     return std.mem.readInt(u32, bytes[off..][0..4], .little);
 }
 
@@ -97,12 +97,12 @@ fn verify(job: *const Ra8NpuJob, out_check: *u32) bool {
     const output: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[k_ra8_npu_region_2])));
     const konst = readCmdWord(stream, k_ra8_npu_fake_word_const);
     const count = readCmdWord(stream, k_ra8_npu_fake_word_count);
-    var check = k_npu_vela_fnv_offset;
+    var check = npu_vela_fnv_offset;
     var ok = true;
     for (0..count) |i| {
-        const expected: u8 = @intCast((@as(u32, input[i]) + konst) & k_npu_vela_byte_mask);
+        const expected: u8 = @intCast((@as(u32, input[i]) + konst) & npu_vela_byte_mask);
         if (output[i] != expected) ok = false;
-        check = (check ^ output[i]) *% k_npu_vela_fnv_prime;
+        check = (check ^ output[i]) *% npu_vela_fnv_prime;
     }
     out_check.* = check;
     return ok;
@@ -110,12 +110,12 @@ fn verify(job: *const Ra8NpuJob, out_check: *u32) bool {
 
 fn runJob(out_job: *Ra8NpuJob) u16 {
     var need: u32 = 0;
-    var err = ra8_npu_arena_bytes(&s_addk_fake_data, s_addk_fake_data.len, &need);
+    var err = ra8_npu_arena_bytes(&addk_fake_data, addk_fake_data.len, &need);
     if (err != k_ra8_ok) return err;
     @as(*volatile u32, &g_npu_vela_arena_need).* = need;
-    if (need > k_npu_vela_arena) return k_ra8_err_no_mem;
-    const arena = Ra8NpuArena{ .base = &s_npu_vela_arena, .bytes = k_npu_vela_arena };
-    err = ra8_npu_load(&s_addk_fake_data, s_addk_fake_data.len, &arena, out_job);
+    if (need > npu_vela_arena) return k_ra8_err_no_mem;
+    const arena = Ra8NpuArena{ .base = &npu_vela_arena_state, .bytes = npu_vela_arena };
+    err = ra8_npu_load(&addk_fake_data, addk_fake_data.len, &arena, out_job);
     if (err != k_ra8_ok) return err;
     err = hal.abi.ra8_npu_submit(out_job);
     if (err != k_ra8_ok) return err;
@@ -129,11 +129,11 @@ fn writeConsole(s: []const u8) void {
 }
 
 fn writeHex32(value: u32) void {
-    const k_hex = "0123456789ABCDEF";
-    var digits: [k_npu_vela_hex_digits]u8 = @splat(0);
-    for (0..k_npu_vela_hex_digits) |i| {
-        const shift: u5 = @intCast((k_npu_vela_hex_digits - 1 - i) * k_npu_vela_hex_shift);
-        digits[i] = k_hex[(value >> shift) & k_npu_vela_hex_mask];
+    const hex = "0123456789ABCDEF";
+    var digits: [npu_vela_hex_digits]u8 = @splat(0);
+    for (0..npu_vela_hex_digits) |i| {
+        const shift: u5 = @intCast((npu_vela_hex_digits - 1 - i) * npu_vela_hex_shift);
+        digits[i] = hex[(value >> shift) & npu_vela_hex_mask];
     }
     writeConsole(&digits);
 }

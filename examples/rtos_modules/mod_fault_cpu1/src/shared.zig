@@ -24,20 +24,20 @@ pub const Step = struct {
 };
 
 pub const Block = extern struct {
-    signature: u32,
+    signature: u32 = 0,
     /// A `Step` value; `Step.none` while every call has succeeded.
-    failed_step: u32,
+    failed_step: u32 = 0,
     /// The status code the failed step returned.
-    result: u32,
+    result: u32 = 0,
     /// Memory faults the manager has reported through the notify callback.
-    faults: u32,
+    faults: u32 = 0,
     /// 1 when the last fault named this app's module instance.
-    own_module: u32,
+    own_module: u32 = 0,
     /// CFSR and MMFAR as the manager's MemManage handler saved them.
-    cfsr: u32,
-    mmfar: u32,
+    cfsr: u32 = 0,
+    mmfar: u32 = 0,
     /// Manager ticks counted since the first fault.
-    ticks_after_fault: u32,
+    ticks_after_fault: u32 = 0,
 };
 
 pub fn block() *volatile Block {

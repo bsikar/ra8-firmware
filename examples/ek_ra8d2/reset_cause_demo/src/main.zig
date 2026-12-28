@@ -12,9 +12,9 @@ const k_ra8_err_invalid_state: u32 = core.err.invalid_state;
 const k_ra8_reset_cause_unknown: u8 = 0;
 const k_ra8_reset_cause_software: u8 = 13;
 
-const k_reset_cause_cpu_hz_at_reset: u32 = 8400000;
-const k_reset_cause_settle_ms: u32 = 200;
-const k_reset_cause_loop_period_ms: u32 = 50;
+const reset_cause_cpu_hz_at_reset: u32 = 8400000;
+const reset_cause_settle_ms: u32 = 200;
+const reset_cause_loop_period_ms: u32 = 50;
 
 pub export var g_reset_cause_loop: u32 = 0;
 pub export var g_reset_cause_initial: u32 = 0;
@@ -27,7 +27,7 @@ fn requireOk(err: u32, label: [:0]const u8) void {
 }
 
 pub fn main() void {
-    requireOk(core.time.init(k_reset_cause_cpu_hz_at_reset), "time_init");
+    requireOk(core.time.init(reset_cause_cpu_hz_at_reset), "time_init");
     hal.isr.enableGlobals();
     requireOk(hal.abi.ra8_reset_init(), "reset_init");
 
@@ -38,7 +38,7 @@ pub fn main() void {
     core.log.emitInfoVal("reset_cause_demo", "boot cause", cause);
 
     if (cause != k_ra8_reset_cause_software) {
-        core.time.delayMs(k_reset_cause_settle_ms);
+        core.time.delayMs(reset_cause_settle_ms);
         ra8_reset_software_reset();
         ra8_fatal_error("BOOT", "software_reset returned", k_ra8_err_invalid_state);
     }
@@ -46,6 +46,6 @@ pub fn main() void {
     const loop_post: *volatile u32 = &g_reset_cause_loop;
     while (true) {
         loop_post.* += 1;
-        core.time.delayMs(k_reset_cause_loop_period_ms);
+        core.time.delayMs(reset_cause_loop_period_ms);
     }
 }

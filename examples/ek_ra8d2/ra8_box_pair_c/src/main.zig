@@ -9,10 +9,10 @@ const core = @import("fw_core");
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1 << 0;
-const k_pair_baud: u32 = 115200;
-const k_pair_period_ms: u32 = 1000;
-const k_pair_banner_bytes: usize = 96;
-const k_pair_dec_base: u16 = 10;
+const pair_baud: u32 = 115200;
+const pair_period_ms: u32 = 1000;
+const pair_banner_bytes: usize = 96;
+const pair_dec_base: u16 = 10;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
@@ -51,8 +51,8 @@ fn appendU16(dst: []u8, pos_in: usize, value: u16) usize {
     var count: usize = 0;
     var rem = value;
     while (true) {
-        digits[count] = @as(u8, @intCast('0' + (rem % k_pair_dec_base)));
-        rem /= k_pair_dec_base;
+        digits[count] = @as(u8, @intCast('0' + (rem % pair_dec_base)));
+        rem /= pair_dec_base;
         count += 1;
         if (rem == 0 or count >= digits.len) break;
     }
@@ -66,7 +66,7 @@ fn appendU16(dst: []u8, pos_in: usize, value: u16) usize {
 }
 
 fn emitBanner(ok: bool, res: *const BoxPairResult) void {
-    var buf: [k_pair_banner_bytes]u8 = undefined;
+    var buf: [pair_banner_bytes]u8 = undefined;
     var len: usize = 0;
     if (ok) {
         len = appendSlice(&buf, len, "RA8_BOX_PAIR_C PASS ");
@@ -88,7 +88,7 @@ fn emitBanner(ok: bool, res: *const BoxPairResult) void {
 }
 
 fn setupOrHalt() void {
-    const cfg = BringupCfg{ .console_baud = k_pair_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .console_baud = pair_baud, .leds_mask = k_ra8_board_bringup_led1 };
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
 }
@@ -108,7 +108,7 @@ pub fn main() void {
     while (true) {
         emitBanner(true, &result);
         if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        ra8_delay_ms(k_pair_period_ms);
+        ra8_delay_ms(pair_period_ms);
     }
     panicHalt();
 }

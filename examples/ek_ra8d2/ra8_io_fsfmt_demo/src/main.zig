@@ -25,17 +25,17 @@ const k_ra8_psel_sci_async: u8 = 4;
 const k_ra8_sci_data_8: u8 = 8;
 const k_ra8_sci_parity_none: u8 = 0;
 const k_ra8_sci_stop_1: u8 = 0;
-const k_fw_clock_module_uart: u8 = 2;
+const fw_clock_module_uart: u8 = 2;
 const k_ra8_board_clock_uart_console: u8 = 3;
 
-const k_demo_uart_chan: u8 = 8;
-const k_demo_uart_baud: u32 = 115200;
-const k_demo_disk_blocks: u32 = 512;
-const k_demo_stub_blocks: u32 = 8;
-const k_demo_stub_maxname: u16 = 16;
-const k_demo_stub_magic: u8 = 0x5A;
-const s_demo_txd: u16 = (13 << 8) | 2;
-const s_demo_rxd: u16 = (13 << 8) | 3;
+const demo_uart_chan: u8 = 8;
+const demo_uart_baud: u32 = 115200;
+const demo_disk_blocks: u32 = 512;
+const demo_stub_blocks: u32 = 8;
+const demo_stub_maxname: u16 = 16;
+const demo_stub_magic: u8 = 0x5A;
+const demo_txd: u16 = (13 << 8) | 2;
+const demo_rxd: u16 = (13 << 8) | 3;
 
 const FwClockModule = extern struct { kind: u8, index: u8 };
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
@@ -153,29 +153,29 @@ inline fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: *?*const Ra8IoFsfm
     return io.abi.ra8_io_fsfmt_probe(backend, @ptrCast(out));
 }
 
-const s_tag = "ra8_io_fsfmt_demo";
-const s_demo_stub_payload = "registered-format-data";
+const tag = "ra8_io_fsfmt_demo";
+const demo_stub_payload = "registered-format-data";
 
 const DemoStubMount = struct { mounted: bool = false };
 const DemoStubFile = struct { offset: u32 = 0, open: bool = false };
 
-var s_disk: [k_demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_stub_disk: [k_demo_stub_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_bd = Ra8IoBlockdev{};
-var s_bstate = Ra8IoBlockdevRamState{};
-var s_be = Ra8FsBackend{};
-var s_uart = Ra8IoStream{};
-var s_ust = Ra8IoStreamUartState{};
-var s_demo_stub_mount = DemoStubMount{};
-var s_demo_stub_file = DemoStubFile{};
+var disk: [demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var stub_disk: [demo_stub_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var bd_state = Ra8IoBlockdev{};
+var bstate = Ra8IoBlockdevRamState{};
+var be_state = Ra8FsBackend{};
+var uart = Ra8IoStream{};
+var ust = Ra8IoStreamUartState{};
+var demo_stub_mount = DemoStubMount{};
+var demo_stub_file = DemoStubFile{};
 
 fn checkErr(e: u32, msg: [:0]const u8) u32 {
-    if (e != k_ra8_ok) ra8_log_emit_error_val(s_tag, msg.ptr, e);
+    if (e != k_ra8_ok) ra8_log_emit_error_val(tag, msg.ptr, e);
     return e;
 }
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, msg);
+    _ = ra8_io_stream_puts(&uart, msg);
 }
 
 fn stubProbe(be_opt: ?*const Ra8FsBackend) callconv(.c) bool {
@@ -183,80 +183,80 @@ fn stubProbe(be_opt: ?*const Ra8FsBackend) callconv(.c) bool {
     const read_fn = be.read_block orelse return false;
     var blk: [k_ra8_io_block_size_bytes]u8 = undefined;
     if (read_fn(be.ctx, 0, 1, &blk) != k_ra8_ok) return false;
-    return blk[0] == k_demo_stub_magic;
+    return blk[0] == demo_stub_magic;
 }
 
 fn stubMount(be_opt: ?*const Ra8FsBackend, out_mount: *?*anyopaque) callconv(.c) u16 {
     if (!stubProbe(be_opt)) return @intCast(k_ra8_err_not_found);
-    if (s_demo_stub_mount.mounted) return @intCast(k_ra8_err_busy);
-    s_demo_stub_mount.mounted = true;
-    out_mount.* = &s_demo_stub_mount;
+    if (demo_stub_mount.mounted) return @intCast(k_ra8_err_busy);
+    demo_stub_mount.mounted = true;
+    out_mount.* = &demo_stub_mount;
     return @intCast(k_ra8_ok);
 }
 
 fn stubUnmount(mount_ctx: ?*anyopaque) callconv(.c) u16 {
-    if (mount_ctx != @as(?*anyopaque, &s_demo_stub_mount) or !s_demo_stub_mount.mounted or s_demo_stub_file.open) {
+    if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted or demo_stub_file.open) {
         return @intCast(k_ra8_err_invalid_state);
     }
-    s_demo_stub_mount.mounted = false;
+    demo_stub_mount.mounted = false;
     return @intCast(k_ra8_ok);
 }
 
 fn stubOpen(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) u16 {
     const path = path_opt orelse return @intCast(k_ra8_err_null_ptr);
-    if (mount_ctx != @as(?*anyopaque, &s_demo_stub_mount) or !s_demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
+    if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
     if (mode != k_ra8_fs_mode_read) return @intCast(k_ra8_err_not_supported);
     if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/README.TXT")) return @intCast(k_ra8_err_not_found);
-    if (s_demo_stub_file.open) return @intCast(k_ra8_err_busy);
-    s_demo_stub_file.offset = 0;
-    s_demo_stub_file.open = true;
-    out_file.* = &s_demo_stub_file;
+    if (demo_stub_file.open) return @intCast(k_ra8_err_busy);
+    demo_stub_file.offset = 0;
+    demo_stub_file.open = true;
+    out_file.* = &demo_stub_file;
     return @intCast(k_ra8_ok);
 }
 
 fn stubClose(file_ctx: ?*anyopaque) callconv(.c) u16 {
-    if (file_ctx != @as(?*anyopaque, &s_demo_stub_file) or !s_demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
-    s_demo_stub_file.open = false;
+    if (file_ctx != @as(?*anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
+    demo_stub_file.open = false;
     return @intCast(k_ra8_ok);
 }
 
 fn stubRead(file_ctx: ?*anyopaque, buf_opt: ?[*]u8, bytes: u32, out_read: *u32) callconv(.c) u16 {
     if (buf_opt == null and bytes != 0) return @intCast(k_ra8_err_null_ptr);
-    if (file_ctx != @as(?*anyopaque, &s_demo_stub_file) or !s_demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
-    const size: u32 = s_demo_stub_payload.len;
-    const count: u32 = @min(bytes, size - s_demo_stub_file.offset);
+    if (file_ctx != @as(?*anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
+    const size: u32 = demo_stub_payload.len;
+    const count: u32 = @min(bytes, size - demo_stub_file.offset);
     if (count > 0) {
         const dst = buf_opt orelse return @intCast(k_ra8_err_null_ptr);
-        @memcpy(dst[0..count], s_demo_stub_payload[s_demo_stub_file.offset..][0..count]);
+        @memcpy(dst[0..count], demo_stub_payload[demo_stub_file.offset..][0..count]);
     }
-    s_demo_stub_file.offset += count;
+    demo_stub_file.offset += count;
     out_read.* = count;
     return @intCast(k_ra8_ok);
 }
 
 fn stubSeek(file_ctx: ?*anyopaque, offset_bytes: u64) callconv(.c) u16 {
-    if (file_ctx != @as(?*anyopaque, &s_demo_stub_file) or !s_demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
-    const size: u32 = s_demo_stub_payload.len;
-    s_demo_stub_file.offset = if (offset_bytes > size) size else @intCast(offset_bytes);
+    if (file_ctx != @as(?*anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
+    const size: u32 = demo_stub_payload.len;
+    demo_stub_file.offset = if (offset_bytes > size) size else @intCast(offset_bytes);
     return @intCast(k_ra8_ok);
 }
 
 fn stubTell(file_ctx: ?*const anyopaque, out_offset: *u64) callconv(.c) u16 {
-    if (file_ctx != @as(?*const anyopaque, &s_demo_stub_file) or !s_demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
-    out_offset.* = s_demo_stub_file.offset;
+    if (file_ctx != @as(?*const anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
+    out_offset.* = demo_stub_file.offset;
     return @intCast(k_ra8_ok);
 }
 
 fn stubSize(file_ctx: ?*const anyopaque, out_bytes: *u64) callconv(.c) u16 {
-    if (file_ctx != @as(?*const anyopaque, &s_demo_stub_file) or !s_demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
-    out_bytes.* = s_demo_stub_payload.len;
+    if (file_ctx != @as(?*const anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(k_ra8_err_invalid_state);
+    out_bytes.* = demo_stub_payload.len;
     return @intCast(k_ra8_ok);
 }
 
 fn stubStat(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, out_opt: ?*Ra8FsStat) callconv(.c) u16 {
     const path = path_opt orelse return @intCast(k_ra8_err_null_ptr);
     const out = out_opt orelse return @intCast(k_ra8_err_null_ptr);
-    if (mount_ctx != @as(?*anyopaque, &s_demo_stub_mount) or !s_demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
+    if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
     out.* = .{};
     const p = std.mem.sliceTo(path, 0);
     if (std.mem.eql(u8, p, "/")) {
@@ -266,7 +266,7 @@ fn stubStat(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, out_opt: ?*Ra8FsSt
     }
     if (std.mem.eql(u8, p, "/README.TXT")) {
         out.bytes[48] = k_ra8_fs_attr_read_only;
-        const sz: u64 = s_demo_stub_payload.len;
+        const sz: u64 = demo_stub_payload.len;
         @memcpy(out.bytes[0..8], std.mem.asBytes(&sz));
         return @intCast(k_ra8_ok);
     }
@@ -276,13 +276,13 @@ fn stubStat(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, out_opt: ?*Ra8FsSt
 fn stubListdir(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, cb_opt: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, cb_ctx: ?*anyopaque) callconv(.c) u16 {
     const path = path_opt orelse return @intCast(k_ra8_err_null_ptr);
     const cb = cb_opt orelse return @intCast(k_ra8_err_null_ptr);
-    if (mount_ctx != @as(?*anyopaque, &s_demo_stub_mount) or !s_demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
+    if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
     if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) return @intCast(k_ra8_err_not_found);
-    cb("README.TXT", k_ra8_fs_attr_read_only, s_demo_stub_payload.len, cb_ctx);
+    cb("README.TXT", k_ra8_fs_attr_read_only, demo_stub_payload.len, cb_ctx);
     return @intCast(k_ra8_ok);
 }
 
-const s_demo_stub_ops = Ra8IoFsfmtOps{
+const demo_stub_ops = Ra8IoFsfmtOps{
     .probe = stubProbe,
     .mount = stubMount,
     .unmount = stubUnmount,
@@ -296,53 +296,53 @@ const s_demo_stub_ops = Ra8IoFsfmtOps{
     .listdir = stubListdir,
 };
 
-const s_demo_stub = Ra8IoFsfmt{
+const demo_stub = Ra8IoFsfmt{
     .name = "stub",
     .caps = .{
-        .max_name_len = k_demo_stub_maxname,
+        .max_name_len = demo_stub_maxname,
         .read_only = true,
         .supports_mkdir = false,
         .supports_streaming_write = false,
         .case_sensitive = true,
     },
-    .ops = &s_demo_stub_ops,
+    .ops = &demo_stub_ops,
 };
 
 fn setupOrHalt() void {
     var pclka_hz: u32 = 0;
     const bcfg = Ra8BoardBringupCfg{};
     var bout = Ra8BoardBringupOut{};
-    const cmod = FwClockModule{ .kind = k_fw_clock_module_uart, .index = k_ra8_board_clock_uart_console };
+    const cmod = FwClockModule{ .kind = fw_clock_module_uart, .index = k_ra8_board_clock_uart_console };
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok or
         fw_clock_rate_for(ra8_board_clock(), cmod, &pclka_hz) != k_ra8_ok or
-        ra8_pfs_route_peripheral(s_demo_txd, k_ra8_psel_sci_async, "demo.txd") != k_ra8_ok or
-        ra8_pfs_route_peripheral(s_demo_rxd, k_ra8_psel_sci_async, "demo.rxd") != k_ra8_ok)
+        ra8_pfs_route_peripheral(demo_txd, k_ra8_psel_sci_async, "demo.txd") != k_ra8_ok or
+        ra8_pfs_route_peripheral(demo_rxd, k_ra8_psel_sci_async, "demo.rxd") != k_ra8_ok)
     {
         while (true) {}
     }
     const scfg = Ra8SciCfg{
-        .baud = k_demo_uart_baud,
+        .baud = demo_uart_baud,
         .data_bits = k_ra8_sci_data_8,
         .parity = k_ra8_sci_parity_none,
         .stop_bits = k_ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(k_demo_uart_chan, &scfg) != k_ra8_ok) {
+    if (ra8_sci_init(demo_uart_chan, &scfg) != k_ra8_ok) {
         while (true) {}
     }
 }
 
 fn probeFat(out_fmt: *?*const Ra8IoFsfmt) u32 {
-    var e = checkErr(ra8_io_blockdev_ram_init(&s_bd, &s_bstate, &s_disk, k_demo_disk_blocks, false), "blockdev init");
+    var e = checkErr(ra8_io_blockdev_ram_init(&bd_state, &bstate, &disk, demo_disk_blocks, false), "blockdev init");
     if (e != k_ra8_ok) return e;
-    e = checkErr(ra8_io_blockdev_as_fs_backend(&s_bd, &s_be), "fs bridge");
+    e = checkErr(ra8_io_blockdev_as_fs_backend(&bd_state, &be_state), "fs bridge");
     if (e != k_ra8_ok) return e;
     const opts = Ra8FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "RAIO" };
-    e = checkErr(ra8_fs_format(&s_be, &opts), "format");
+    e = checkErr(ra8_fs_format(&be_state, &opts), "format");
     if (e != k_ra8_ok) return e;
     e = checkErr(ra8_io_fsfmt_init(), "fsfmt init");
     if (e != k_ra8_ok) return e;
-    e = checkErr(ra8_io_fsfmt_probe(&s_be, out_fmt), "probe fat");
+    e = checkErr(ra8_io_fsfmt_probe(&be_state, out_fmt), "probe fat");
     if (e != k_ra8_ok) return e;
     const fmt = out_fmt.* orelse return k_ra8_err_not_found;
     if (!std.mem.eql(u8, std.mem.sliceTo(fmt.name, 0), "fat")) return k_ra8_err_not_found;
@@ -352,14 +352,14 @@ fn probeFat(out_fmt: *?*const Ra8IoFsfmt) u32 {
 }
 
 fn probeForeign() u32 {
-    var e = checkErr(ra8_io_fsfmt_register(&s_demo_stub), "register stub");
+    var e = checkErr(ra8_io_fsfmt_register(&demo_stub), "register stub");
     if (e != k_ra8_ok) return e;
     var bd = Ra8IoBlockdev{};
     var state = Ra8IoBlockdevRamState{};
-    e = checkErr(ra8_io_blockdev_ram_init(&bd, &state, &s_stub_disk, k_demo_stub_blocks, false), "stub blockdev");
+    e = checkErr(ra8_io_blockdev_ram_init(&bd, &state, &stub_disk, demo_stub_blocks, false), "stub blockdev");
     if (e != k_ra8_ok) return e;
     var blk: [k_ra8_io_block_size_bytes]u8 = @splat(0);
-    blk[0] = k_demo_stub_magic;
+    blk[0] = demo_stub_magic;
     e = checkErr(ra8_io_blockdev_write(&bd, 0, 1, &blk), "stub mark");
     if (e != k_ra8_ok) return e;
     var be = Ra8FsBackend{};
@@ -377,25 +377,25 @@ fn probeForeign() u32 {
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_stream_uart_init(&s_uart, &s_ust, k_demo_uart_chan);
-    _ = ra8_io_log_attach(&s_uart);
+    _ = ra8_io_stream_uart_init(&uart, &ust, demo_uart_chan);
+    _ = ra8_io_log_attach(&uart);
     demoPrint("ra8_io_fsfmt_demo: boot\r\n");
 
     var fat_opt: ?*const Ra8IoFsfmt = null;
     if (probeFat(&fat_opt) == k_ra8_ok and probeForeign() == k_ra8_ok and fat_opt != null) {
         const fat = fat_opt orelse {
             demoPrint("ra8_io_fsfmt_demo: FAIL\r\n");
-            _ = ra8_sci_flush(k_demo_uart_chan);
+            _ = ra8_sci_flush(demo_uart_chan);
             while (true) {}
         };
         demoPrint("ra8_io_fsfmt_demo: probed ");
         demoPrint(std.mem.sliceTo(fat.name, 0));
         demoPrint(" maxname=");
-        _ = ra8_io_stream_put_u32(&s_uart, fat.caps.max_name_len);
+        _ = ra8_io_stream_put_u32(&uart, fat.caps.max_name_len);
         demoPrint(" + foreign stub seam PASS\r\n");
     } else {
         demoPrint("ra8_io_fsfmt_demo: FAIL\r\n");
     }
-    _ = ra8_sci_flush(k_demo_uart_chan);
+    _ = ra8_sci_flush(demo_uart_chan);
     while (true) {}
 }

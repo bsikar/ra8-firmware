@@ -48,7 +48,7 @@ fn park() noreturn {
 
 pub fn main() void {
     const block = shared.block();
-    block.* = std.mem.zeroes(shared.Block);
+    block.* = .{};
     asm volatile ("dsb" ::: .{ .memory = true });
     if (ra8_cgc_init() != ok) park();
     const console = ra8_board_uart_console_init(baud) == ok;

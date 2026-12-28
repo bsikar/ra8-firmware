@@ -9,41 +9,41 @@ const k_ra8_err_invalid_state: u16 = 0x104;
 const k_ra8_err_invalid_size: u16 = 0x105;
 
 const k_ra8_usb_speed_hs: u8 = 1;
-const k_tx_thread_size: u32 = 176;
-const k_ns_host_stack_bytes: usize = 8192;
+const tx_thread_size: u32 = 176;
+const ns_host_stack_bytes: usize = 8192;
 
-const k_ns_bm_std_dev_in: u8 = 0x80;
-const k_ns_bm_std_dev_out: u8 = 0x00;
-const k_ns_breq_get_desc: u8 = 0x06;
-const k_ns_breq_set_addr: u8 = 0x05;
-const k_ns_breq_set_config: u8 = 0x09;
-const k_ns_desc_device: u16 = 0x01;
-const k_ns_dev_desc_len: usize = 18;
-const k_ns_off_dev_pid: usize = 10;
-const k_ns_byte_bits: u5 = 8;
-const k_ns_config_value: u16 = 1;
+const ns_bm_std_dev_in: u8 = 0x80;
+const ns_bm_std_dev_out: u8 = 0x00;
+const ns_breq_get_desc: u8 = 0x06;
+const ns_breq_set_addr: u8 = 0x05;
+const ns_breq_set_config: u8 = 0x09;
+const ns_desc_device: u16 = 0x01;
+const ns_dev_desc_len: usize = 18;
+const ns_off_dev_pid: usize = 10;
+const ns_byte_bits: u5 = 8;
+const ns_config_value: u16 = 1;
 
-const k_ns_vbus_settle_ms: u32 = 200;
-const k_ns_attach_to_ms: u32 = 2000;
-const k_ns_debounce_ms: u32 = 500;
-const k_ns_reset_hold_ms: u32 = 50;
-const k_ns_recovery_ms: u32 = 20;
-const k_ns_addr_settle_ms: u32 = 5;
-const k_ns_enum_tries: u8 = 8;
-const k_ns_attach_spin: u32 = 50000000;
-const k_ns_dev_addr: u8 = 1;
-const k_ns_mps: u16 = 64;
-const k_ns_payload: usize = 60;
-const k_ns_echo_buf: usize = 64;
-const k_ns_ep_in_num: u8 = 1;
-const k_ns_ep_out_num: u8 = 2;
-const k_ns_host_pipe_in: u8 = 1;
-const k_ns_host_pipe_out: u8 = 2;
-const k_ns_pat_round_mul: u32 = 97;
-const k_ns_pat_idx_mul: u32 = 7;
-const k_ns_pat_bias: u32 = 0x5A;
-const k_ns_boot_wait_tk: u32 = 500;
-const k_ns_retry_tk: u32 = 1000;
+const ns_vbus_settle_ms: u32 = 200;
+const ns_attach_to_ms: u32 = 2000;
+const ns_debounce_ms: u32 = 500;
+const ns_reset_hold_ms: u32 = 50;
+const ns_recovery_ms: u32 = 20;
+const ns_addr_settle_ms: u32 = 5;
+const ns_enum_tries: u8 = 8;
+const ns_attach_spin: u32 = 50000000;
+const ns_dev_addr: u8 = 1;
+const ns_mps: u16 = 64;
+const ns_payload: usize = 60;
+const ns_echo_buf: usize = 64;
+const ns_ep_in_num: u8 = 1;
+const ns_ep_out_num: u8 = 2;
+const ns_host_pipe_in: u8 = 1;
+const ns_host_pipe_out: u8 = 2;
+const ns_pat_round_mul: u32 = 97;
+const ns_pat_idx_mul: u32 = 7;
+const ns_pat_bias: u32 = 0x5A;
+const ns_boot_wait_tk: u32 = 500;
+const ns_retry_tk: u32 = 1000;
 
 const Ra8UsbSetup = extern struct {
     bm_request_type: u8,
@@ -73,52 +73,52 @@ pub export var g_tz_usb_host_pid: u32 = 0;
 pub export var g_tz_usb_host_rounds_ok: u32 = 0;
 pub export var g_tz_usb_host_err: u32 = 0;
 
-pub export var s_ns_host_thread: [k_tx_thread_size]u8 align(4) = @splat(0);
-pub export var s_ns_host_stack: [k_ns_host_stack_bytes]u8 align(8) = @splat(0);
+pub export var s_ns_host_thread: [tx_thread_size]u8 align(4) = @splat(0);
+pub export var s_ns_host_stack: [ns_host_stack_bytes]u8 align(8) = @splat(0);
 pub export var s_ns_host_thread_name: [11:0]u8 = "ns_usb_host".*;
 
-var s_tx: [k_ns_payload]u8 align(4) = @splat(0);
-var s_rx: [k_ns_echo_buf]u8 align(4) = @splat(0);
+var tx: [ns_payload]u8 align(4) = @splat(0);
+var rx_state: [ns_echo_buf]u8 align(4) = @splat(0);
 
 fn nsHostPatternFill(round: u32, out: []u8) void {
     for (out, 0..) |*dst, i| {
         const idx: u32 = @intCast(i);
-        const v: u32 = (round *% k_ns_pat_round_mul) +% (idx *% k_ns_pat_idx_mul) +% k_ns_pat_bias;
+        const v: u32 = (round *% ns_pat_round_mul) +% (idx *% ns_pat_idx_mul) +% ns_pat_bias;
         dst.* = @truncate(v);
     }
 }
 
-fn nsHostGetDevDesc(desc: *[k_ns_dev_desc_len]u8) u16 {
+fn nsHostGetDevDesc(desc: *[ns_dev_desc_len]u8) u16 {
     const setup: Ra8UsbSetup = .{
-        .bm_request_type = k_ns_bm_std_dev_in,
-        .b_request = k_ns_breq_get_desc,
-        .w_value = k_ns_desc_device << 8,
+        .bm_request_type = ns_bm_std_dev_in,
+        .b_request = ns_breq_get_desc,
+        .w_value = ns_desc_device << 8,
         .w_index = 0,
-        .w_length = k_ns_dev_desc_len,
+        .w_length = ns_dev_desc_len,
     };
     var rx: u16 = 0;
-    const err = hal.abi.ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, desc, k_ns_dev_desc_len, &rx);
+    const err = hal.abi.ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, desc, ns_dev_desc_len, &rx);
     if (err != k_ra8_ok) return err;
-    return if (rx == k_ns_dev_desc_len) k_ra8_ok else k_ra8_err_hw_error;
+    return if (rx == ns_dev_desc_len) k_ra8_ok else k_ra8_err_hw_error;
 }
 
-fn nsHostEnumHunt(desc: *[k_ns_dev_desc_len]u8) u16 {
-    core.time.delayMs(k_ns_vbus_settle_ms);
+fn nsHostEnumHunt(desc: *[ns_dev_desc_len]u8) u16 {
+    core.time.delayMs(ns_vbus_settle_ms);
     const t0 = core.time.ms();
     var spin: u32 = 0;
-    while (spin < k_ns_attach_spin) : (spin += 1) {
+    while (spin < ns_attach_spin) : (spin += 1) {
         if (hal.abi.ra8_usb_host_line_state(k_ra8_usb_speed_hs) != 0) break;
-        if ((core.time.ms() -% t0) > k_ns_attach_to_ms) break;
+        if ((core.time.ms() -% t0) > ns_attach_to_ms) break;
     }
-    core.time.delayMs(k_ns_debounce_ms);
+    core.time.delayMs(ns_debounce_ms);
     var err: u16 = k_ra8_err_hw_timeout;
     var attempt: u8 = 0;
-    while (attempt < k_ns_enum_tries) : (attempt += 1) {
+    while (attempt < ns_enum_tries) : (attempt += 1) {
         _ = hal.abi.ra8_usb_host_bus_reset(k_ra8_usb_speed_hs, true);
-        core.time.delayMs(k_ns_reset_hold_ms);
+        core.time.delayMs(ns_reset_hold_ms);
         _ = hal.abi.ra8_usb_host_bus_reset(k_ra8_usb_speed_hs, false);
         _ = hal.abi.ra8_usb_host_set_uact(k_ra8_usb_speed_hs, true);
-        core.time.delayMs(k_ns_recovery_ms);
+        core.time.delayMs(ns_recovery_ms);
         _ = hal.abi.ra8_usb_host_set_target(k_ra8_usb_speed_hs, 0);
         err = nsHostGetDevDesc(desc);
         if (err == k_ra8_ok) return k_ra8_ok;
@@ -128,23 +128,23 @@ fn nsHostEnumHunt(desc: *[k_ns_dev_desc_len]u8) u16 {
 
 fn nsHostSetAddress() u16 {
     const setup: Ra8UsbSetup = .{
-        .bm_request_type = k_ns_bm_std_dev_out,
-        .b_request = k_ns_breq_set_addr,
-        .w_value = k_ns_dev_addr,
+        .bm_request_type = ns_bm_std_dev_out,
+        .b_request = ns_breq_set_addr,
+        .w_value = ns_dev_addr,
         .w_index = 0,
         .w_length = 0,
     };
     const err = hal.abi.ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != k_ra8_ok) return err;
-    core.time.delayMs(k_ns_addr_settle_ms);
-    return hal.abi.ra8_usb_host_set_target(k_ra8_usb_speed_hs, k_ns_dev_addr);
+    core.time.delayMs(ns_addr_settle_ms);
+    return hal.abi.ra8_usb_host_set_target(k_ra8_usb_speed_hs, ns_dev_addr);
 }
 
 fn nsHostSetConfig() u16 {
     const setup: Ra8UsbSetup = .{
-        .bm_request_type = k_ns_bm_std_dev_out,
-        .b_request = k_ns_breq_set_config,
-        .w_value = k_ns_config_value,
+        .bm_request_type = ns_bm_std_dev_out,
+        .b_request = ns_breq_set_config,
+        .w_value = ns_config_value,
         .w_index = 0,
         .w_length = 0,
     };
@@ -154,28 +154,28 @@ fn nsHostSetConfig() u16 {
 fn nsHostOpenPipes() u16 {
     const err = ra8_usb_host_pipe_setup(
         k_ra8_usb_speed_hs,
-        k_ns_host_pipe_out,
-        k_ns_dev_addr,
-        k_ns_ep_out_num,
+        ns_host_pipe_out,
+        ns_dev_addr,
+        ns_ep_out_num,
         false,
-        k_ns_mps,
+        ns_mps,
     );
     if (err != k_ra8_ok) return err;
     return ra8_usb_host_pipe_setup(
         k_ra8_usb_speed_hs,
-        k_ns_host_pipe_in,
-        k_ns_dev_addr,
-        k_ns_ep_in_num,
+        ns_host_pipe_in,
+        ns_dev_addr,
+        ns_ep_in_num,
         true,
-        k_ns_mps,
+        ns_mps,
     );
 }
 
 fn nsHostEnumerate(out_pid: *u32) u16 {
-    var desc: [k_ns_dev_desc_len]u8 = @splat(0);
+    var desc: [ns_dev_desc_len]u8 = @splat(0);
     var err = nsHostEnumHunt(&desc);
     if (err != k_ra8_ok) return err;
-    out_pid.* = @as(u32, desc[k_ns_off_dev_pid]) | (@as(u32, desc[k_ns_off_dev_pid + 1]) << k_ns_byte_bits);
+    out_pid.* = @as(u32, desc[ns_off_dev_pid]) | (@as(u32, desc[ns_off_dev_pid + 1]) << ns_byte_bits);
     err = nsHostSetAddress();
     if (err != k_ra8_ok) return err;
     err = nsHostSetConfig();
@@ -184,23 +184,23 @@ fn nsHostEnumerate(out_pid: *u32) u16 {
 }
 
 fn nsHostEchoRound(round: u32) u16 {
-    nsHostPatternFill(round, &s_tx);
-    var err = ra8_usb_host_bulk_out(k_ra8_usb_speed_hs, k_ns_host_pipe_out, &s_tx, k_ns_payload);
+    nsHostPatternFill(round, &tx);
+    var err = ra8_usb_host_bulk_out(k_ra8_usb_speed_hs, ns_host_pipe_out, &tx, ns_payload);
     if (err != k_ra8_ok) return err;
     var rx: u16 = 0;
-    err = ra8_usb_host_bulk_in(k_ra8_usb_speed_hs, k_ns_host_pipe_in, &s_rx, k_ns_echo_buf, &rx);
+    err = ra8_usb_host_bulk_in(k_ra8_usb_speed_hs, ns_host_pipe_in, &rx_state, ns_echo_buf, &rx);
     if (err != k_ra8_ok) return err;
-    if (rx != k_ns_payload) return k_ra8_err_invalid_size;
+    if (rx != ns_payload) return k_ra8_err_invalid_size;
     var i: usize = 0;
-    while (i < k_ns_payload) : (i += 1) {
-        if (s_rx[i] != s_tx[i]) return k_ra8_err_invalid_state;
+    while (i < ns_payload) : (i += 1) {
+        if (rx_state[i] != tx[i]) return k_ra8_err_invalid_state;
     }
     return k_ra8_ok;
 }
 
 pub export fn ns_host_worker(arg: u32) callconv(.c) void {
     _ = arg;
-    _ = usb_types._tx_thread_sleep(k_ns_boot_wait_tk);
+    _ = usb_types._tx_thread_sleep(ns_boot_wait_tk);
 
     const phase_p: *volatile u32 = &g_tz_usb_host_phase;
     const pid_p: *volatile u32 = &g_tz_usb_host_pid;
@@ -213,7 +213,7 @@ pub export fn ns_host_worker(arg: u32) callconv(.c) void {
         var err = hal.abi.ra8_usb_host_init(k_ra8_usb_speed_hs);
         if (err != k_ra8_ok) {
             err_p.* = err;
-            _ = usb_types._tx_thread_sleep(k_ns_retry_tk);
+            _ = usb_types._tx_thread_sleep(ns_retry_tk);
             continue;
         }
         phase_p.* = 2;
@@ -221,7 +221,7 @@ pub export fn ns_host_worker(arg: u32) callconv(.c) void {
         if (err != k_ra8_ok) {
             err_p.* = err;
             _ = hal.abi.ra8_usb_host_deinit(k_ra8_usb_speed_hs);
-            _ = usb_types._tx_thread_sleep(k_ns_retry_tk);
+            _ = usb_types._tx_thread_sleep(ns_retry_tk);
             continue;
         }
         pid_p.* = pid;

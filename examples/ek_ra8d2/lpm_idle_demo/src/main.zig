@@ -16,12 +16,12 @@ const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
 const k_ra8_sleep_mode_sleep: u8 = 0;
 
-const k_lpm_demo_baud: u32 = 115200;
-const k_lpm_demo_period_ms: u32 = 100;
-const k_lpm_demo_nibble_mask: u8 = 0x0F;
-const k_lpm_demo_nibble_shift: u5 = 4;
-const k_lpm_demo_alpha_thresh: u8 = 10;
-const k_lpm_demo_hex_per_word: usize = 8;
+const lpm_demo_baud: u32 = 115200;
+const lpm_demo_period_ms: u32 = 100;
+const lpm_demo_nibble_mask: u8 = 0x0F;
+const lpm_demo_nibble_shift: u5 = 4;
+const lpm_demo_alpha_thresh: u8 = 10;
+const lpm_demo_hex_per_word: usize = 8;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
@@ -33,10 +33,10 @@ const Ra8LpmConfig = extern struct {
     sscr_low_power: u8,
 };
 
-const s_lpm_demo_prefix = "lpm: wake_count=";
-const s_lpm_demo_eol = "\r\n";
+const lpm_demo_prefix = "lpm: wake_count=";
+const lpm_demo_eol = "\r\n";
 
-var s_wake_count: u32 = 0;
+var wake_count: u32 = 0;
 
 fn panicHalt() noreturn {
     while (true) {
@@ -45,23 +45,23 @@ fn panicHalt() noreturn {
 }
 
 fn nibbleToHex(nibble: u8) u8 {
-    const n = nibble & k_lpm_demo_nibble_mask;
-    if (n < k_lpm_demo_alpha_thresh) return '0' + n;
-    return 'a' + (n - k_lpm_demo_alpha_thresh);
+    const n = nibble & lpm_demo_nibble_mask;
+    if (n < lpm_demo_alpha_thresh) return '0' + n;
+    return 'a' + (n - lpm_demo_alpha_thresh);
 }
 
-fn wordToHex(v: u32, dst: *[k_lpm_demo_hex_per_word]u8) void {
+fn wordToHex(v: u32, dst: *[lpm_demo_hex_per_word]u8) void {
     var i: usize = 0;
-    while (i < k_lpm_demo_hex_per_word) : (i += 1) {
-        const shift: u5 = @intCast((k_lpm_demo_hex_per_word - 1 - i) * k_lpm_demo_nibble_shift);
-        const nib: u8 = @intCast((v >> shift) & k_lpm_demo_nibble_mask);
+    while (i < lpm_demo_hex_per_word) : (i += 1) {
+        const shift: u5 = @intCast((lpm_demo_hex_per_word - 1 - i) * lpm_demo_nibble_shift);
+        const nib: u8 = @intCast((v >> shift) & lpm_demo_nibble_mask);
         dst[i] = nibbleToHex(nib);
     }
 }
 
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{
-        .console_baud = k_lpm_demo_baud,
+        .console_baud = lpm_demo_baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var out: Ra8BoardBringupOut = .{};
@@ -86,15 +86,15 @@ fn oneWake() Ra8Err {
     if (hal.abi.ra8_lpm_prcr_relock() != k_ra8_ok) return k_ra8_err_hw_error;
     if (sleep_err != k_ra8_ok) return k_ra8_err_hw_error;
 
-    core.time.delayMs(k_lpm_demo_period_ms);
-    s_wake_count +%= 1;
+    core.time.delayMs(lpm_demo_period_ms);
+    wake_count +%= 1;
 
-    var hex: [k_lpm_demo_hex_per_word]u8 = @splat(0);
-    wordToHex(s_wake_count, &hex);
+    var hex: [lpm_demo_hex_per_word]u8 = @splat(0);
+    wordToHex(wake_count, &hex);
 
-    _ = board.console.write(s_lpm_demo_prefix);
+    _ = board.console.write(lpm_demo_prefix);
     _ = board.console.write(hex[0..hex.len]);
-    _ = board.console.write(s_lpm_demo_eol);
+    _ = board.console.write(lpm_demo_eol);
     return k_ra8_ok;
 }
 

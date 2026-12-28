@@ -7,10 +7,10 @@ const std = @import("std");
 
 pub const panic = std.debug.no_panic;
 
-const k_blink_spins: u32 = 3_000_000;
-const k_port6_pcntr1_addr: usize = 0x4040_00C0;
-const k_led1_pdr_mask: u32 = 1 << 0;
-const k_led1_podr_mask: u32 = k_led1_pdr_mask << 16;
+const blink_spins: u32 = 3_000_000;
+const port6_pcntr1_addr: usize = 0x4040_00C0;
+const led1_pdr_mask: u32 = 1 << 0;
+const led1_podr_mask: u32 = led1_pdr_mask << 16;
 
 extern const g_ra8_ls_cpu1_stack_top: u8;
 extern var g_ra8_ls_cpu1_data_start: u32;
@@ -20,13 +20,13 @@ extern var g_ra8_ls_cpu1_bss_start: u32;
 extern const g_ra8_ls_cpu1_bss_end: u32;
 
 fn pcntrSetLed1(high: bool) void {
-    const pcntr1: *volatile u32 = @ptrFromInt(k_port6_pcntr1_addr);
+    const pcntr1: *volatile u32 = @ptrFromInt(port6_pcntr1_addr);
     var v = pcntr1.*;
-    v |= k_led1_pdr_mask;
+    v |= led1_pdr_mask;
     if (high) {
-        v |= k_led1_podr_mask;
+        v |= led1_podr_mask;
     } else {
-        v &= ~k_led1_podr_mask;
+        v &= ~led1_podr_mask;
     }
     pcntr1.* = v;
 }
@@ -35,7 +35,7 @@ fn cpu1Main() noreturn {
     var high = false;
     while (true) {
         var d: u32 = 0;
-        while (d < k_blink_spins) : (d += 1) {
+        while (d < blink_spins) : (d += 1) {
             asm volatile ("nop");
         }
         high = !high;

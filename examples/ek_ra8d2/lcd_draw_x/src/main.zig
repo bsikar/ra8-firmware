@@ -9,20 +9,20 @@ const display_pal = @import("ra8_display_pal");
 
 const k_ra8_ok: u16 = 0;
 
-const k_fb_w: u16 = 512;
-const k_fb_h: u16 = 512;
+const fb_w: u16 = 512;
+const fb_h: u16 = 512;
 const k_ra8_board_fb_align_bytes: usize = 64;
-const k_color_bg: u16 = 0x001F;
-const k_color_x: u16 = 0xFFE0;
-const k_lcd_x_thickness: i32 = 4;
-const k_lcd_powerup_delay_ms: u32 = 500;
-const k_lcd_heartbeat_ms: u32 = 500;
+const color_bg: u16 = 0x001F;
+const color_x: u16 = 0xFFE0;
+const lcd_x_thickness: i32 = 4;
+const lcd_powerup_delay_ms: u32 = 500;
+const lcd_heartbeat_ms: u32 = 500;
 
 const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_board_bringup_led3: u32 = 4;
 const k_ra8_board_led_blue: u8 = 0;
 const k_ra8_board_led_red: u8 = 2;
-const k_display_pixfmt_rgb565: u8 = 0;
+const display_pixfmt_rgb565: u8 = 0;
 
 const Ra8GlcdcTiming = extern struct {
     h_active: u16 = 0,
@@ -35,7 +35,7 @@ const Ra8GlcdcTiming = extern struct {
     v_sync: u16 = 0,
 };
 
-const k_panel_ek_ra8d2_timing = Ra8GlcdcTiming{
+const panel_ek_ra8d2_timing = Ra8GlcdcTiming{
     .h_active = 1024,
     .h_front = 160,
     .h_back = 160,
@@ -54,14 +54,14 @@ const DisplayFbCfg = extern struct {
     pixfmt: u8 = 0,
 };
 
-var s_framebuffer: [@as(usize, k_fb_w) * @as(usize, k_fb_h)]u16 align(k_ra8_board_fb_align_bytes) = @splat(0);
+var framebuffer: [@as(usize, fb_w) * @as(usize, fb_h)]u16 align(k_ra8_board_fb_align_bytes) = @splat(0);
 
-const k_lcd_draw_x_fb_cfg = DisplayFbCfg{
-    .pixels = &s_framebuffer,
-    .bytes = @sizeOf(@TypeOf(s_framebuffer)),
-    .width_px = k_fb_w,
-    .height_px = k_fb_h,
-    .pixfmt = k_display_pixfmt_rgb565,
+const lcd_draw_x_fb_cfg = DisplayFbCfg{
+    .pixels = &framebuffer,
+    .bytes = @sizeOf(@TypeOf(framebuffer)),
+    .width_px = fb_w,
+    .height_px = fb_h,
+    .pixfmt = display_pixfmt_rgb565,
 };
 
 fn lcdPanicHalt() noreturn {
@@ -72,26 +72,26 @@ fn lcdPanicHalt() noreturn {
 }
 
 fn lcdFbFill(color: u16) void {
-    for (&s_framebuffer) |*px| {
+    for (&framebuffer) |*px| {
         px.* = color;
     }
     asm volatile ("dsb" ::: .{ .memory = true });
 }
 
 fn lcdDrawX(color: u16) void {
-    for (0..k_fb_w) |x| {
+    for (0..fb_w) |x| {
         const xi: i32 = @intCast(x);
-        const y_down = @divTrunc(xi * @as(i32, k_fb_h), @as(i32, k_fb_w));
-        const y_up = (@as(i32, k_fb_h) - 1) - y_down;
-        var dy: i32 = -k_lcd_x_thickness;
-        while (dy <= k_lcd_x_thickness) : (dy += 1) {
+        const y_down = @divTrunc(xi * @as(i32, fb_h), @as(i32, fb_w));
+        const y_up = (@as(i32, fb_h) - 1) - y_down;
+        var dy: i32 = -lcd_x_thickness;
+        while (dy <= lcd_x_thickness) : (dy += 1) {
             const yy_down = y_down + dy;
             const yy_up = y_up + dy;
-            if (yy_down >= 0 and yy_down < k_fb_h) {
-                s_framebuffer[@as(usize, @intCast(yy_down)) * k_fb_w + x] = color;
+            if (yy_down >= 0 and yy_down < fb_h) {
+                framebuffer[@as(usize, @intCast(yy_down)) * fb_w + x] = color;
             }
-            if (yy_up >= 0 and yy_up < k_fb_h) {
-                s_framebuffer[@as(usize, @intCast(yy_up)) * k_fb_w + x] = color;
+            if (yy_up >= 0 and yy_up < fb_h) {
+                framebuffer[@as(usize, @intCast(yy_up)) * fb_w + x] = color;
             }
         }
     }
@@ -109,19 +109,19 @@ fn lcdBringupClocks() void {
 
 fn lcdBringupPanel() void {
     var d: ?*display_pal.Handle = null;
-    if (display_pal.abi.display_pal_bind_glcdc(&d, &k_lcd_draw_x_fb_cfg, &k_panel_ek_ra8d2_timing) != k_ra8_ok) {
+    if (display_pal.abi.display_pal_bind_glcdc(&d, &lcd_draw_x_fb_cfg, &panel_ek_ra8d2_timing) != k_ra8_ok) {
         lcdPanicHalt();
     }
 }
 
 pub fn main() void {
     lcdBringupClocks();
-    core.time.delayMs(k_lcd_powerup_delay_ms);
-    lcdFbFill(k_color_bg);
-    lcdDrawX(k_color_x);
+    core.time.delayMs(lcd_powerup_delay_ms);
+    lcdFbFill(color_bg);
+    lcdDrawX(color_x);
     lcdBringupPanel();
     while (true) {
         _ = board.leds.toggle(k_ra8_board_led_blue);
-        core.time.delayMs(k_lcd_heartbeat_ms);
+        core.time.delayMs(lcd_heartbeat_ms);
     }
 }

@@ -1,7 +1,7 @@
 //! Native-SDHI block-device + ra8_io VFS demo entry point.
 
-const k_uart_baud: u32 = 115200;
-const k_sdhi_instance: u8 = 1;
+const uart_baud: u32 = 115200;
+const sdhi_instance: u8 = 1;
 const k_ra8_ok: u16 = 0;
 
 const Ra8Err = u16;
@@ -42,20 +42,20 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_uart_baud };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = uart_baud };
     var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     if (ra8_board_sdhi_pins_init() != k_ra8_ok) panicHalt();
 }
 
 fn initCardOrHalt() void {
-    const cfg = Ra8SdcardCfg{ .instance = k_sdhi_instance };
+    const cfg = Ra8SdcardCfg{ .instance = sdhi_instance };
     if (ra8_sdcard_init(&cfg) != k_ra8_ok) {
         puts("ra8_io_sdhi_demo: FAIL init\r\n");
         panicHalt();
     }
     var sdhi_mask: u32 = 0;
-    if (ra8_sdhi_get_status(k_sdhi_instance, &sdhi_mask) == k_ra8_ok) {
+    if (ra8_sdhi_get_status(sdhi_instance, &sdhi_mask) == k_ra8_ok) {
         @as(*volatile u32, &g_sdhi_status).* = sdhi_mask;
     }
     puts("ra8_io_sdhi_demo: card ready\r\n");

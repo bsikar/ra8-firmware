@@ -7,12 +7,12 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_demo_baud: u32 = 115200;
-const k_demo_period_ms: u32 = 1000;
-const k_demo_tick_hz: u32 = 1000;
-const k_demo_u32_digits: usize = 10;
-const k_demo_hz_per_mhz: u32 = 1000000;
-const k_demo_dec_base: u32 = 10;
+const demo_baud: u32 = 115200;
+const demo_period_ms: u32 = 1000;
+const demo_tick_hz: u32 = 1000;
+const demo_u32_digits: usize = 10;
+const demo_hz_per_mhz: u32 = 1000000;
+const demo_dec_base: u32 = 10;
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
@@ -41,28 +41,28 @@ fn demoEmit(data: []const u8) void {
 }
 
 fn demoEmitU32(value_in: u32) void {
-    var buf: [k_demo_u32_digits]u8 = @splat(0);
-    var idx: usize = k_demo_u32_digits;
+    var buf: [demo_u32_digits]u8 = @splat(0);
+    var idx: usize = demo_u32_digits;
     var value = value_in;
 
     if (value == 0) {
         idx -= 1;
         buf[idx] = '0';
     } else {
-        for (0..k_demo_u32_digits) |_| {
+        for (0..demo_u32_digits) |_| {
             if (value == 0) break;
             idx -= 1;
-            buf[idx] = '0' + @as(u8, @intCast(value % k_demo_dec_base));
-            value /= k_demo_dec_base;
+            buf[idx] = '0' + @as(u8, @intCast(value % demo_dec_base));
+            value /= demo_dec_base;
         }
     }
 
-    demoEmit(buf[idx..k_demo_u32_digits]);
+    demoEmit(buf[idx..demo_u32_digits]);
 }
 
 fn demoSetupOrHalt(out_cpuclk_hz: *u32) void {
     const bringup_cfg = BringupCfg{
-        .console_baud = k_demo_baud,
+        .console_baud = demo_baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
@@ -74,7 +74,7 @@ fn demoSetupOrHalt(out_cpuclk_hz: *u32) void {
     ra8_dwt_cyccnt_enable();
 
     var reload: u32 = 0;
-    if (ra8_systick_reload_for(cpuclk0_hz, k_demo_tick_hz, &reload) != k_ra8_ok) {
+    if (ra8_systick_reload_for(cpuclk0_hz, demo_tick_hz, &reload) != k_ra8_ok) {
         demoPanicHalt();
     }
     if (ra8_systick_configure(reload, k_ra8_systick_clk_cpu, true) != k_ra8_ok) {
@@ -89,16 +89,16 @@ fn demoSetupOrHalt(out_cpuclk_hz: *u32) void {
 }
 
 fn demoEmitMeasurement(cpuclk_hz: u32) void {
-    var cycles_per_us = cpuclk_hz / k_demo_hz_per_mhz;
+    var cycles_per_us = cpuclk_hz / demo_hz_per_mhz;
     if (cycles_per_us == 0) cycles_per_us = 1;
 
     ra8_dwt_cyccnt_reset();
-    core.time.delayMs(k_demo_period_ms);
+    core.time.delayMs(demo_period_ms);
     const cycles = ra8_dwt_cyccnt_read();
     const micros = cycles / cycles_per_us;
 
     demoEmit("hal timebase ms=");
-    demoEmitU32(k_demo_period_ms);
+    demoEmitU32(demo_period_ms);
     demoEmit(" cycles=");
     demoEmitU32(cycles);
     demoEmit(" us=");

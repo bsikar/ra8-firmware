@@ -6,26 +6,26 @@ const app_cfg = @import("cfg.zig");
 const con = @import("usb_host_keyboard_console.zig");
 const dev = @import("usb_host_keyboard_device.zig");
 
-var s_tx_kernel_up: bool = false;
-var s_typed: [app_cfg.k_hid_nkeys + 1]u8 = @splat(0);
-var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = undefined;
-var s_host_stack: [abi.k_hid_host_stack]u8 align(8) = undefined;
-var s_active_sem: [abi.k_tx_sem_bytes]u8 align(4) = undefined;
-var s_sem_name: [11]u8 = "hid_active\x00".*;
-var s_host_name: [9]u8 = "hid_host\x00".*;
+var tx_kernel_up: bool = false;
+var typed: [app_cfg.k_hid_nkeys + 1]u8 = @splat(0);
+var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = undefined;
+var host_stack: [abi.k_hid_host_stack]u8 align(8) = undefined;
+var active_sem: [abi.k_tx_sem_bytes]u8 align(4) = undefined;
+var sem_name: [11]u8 = "hid_active\x00".*;
+var host_name: [9]u8 = "hid_host\x00".*;
 
-var s_dbg_phase: u32 = 0;
-var s_dbg_rounds_ok: u32 = 0;
-var s_dbg_pid: u32 = 0;
-var s_dbg_mismatch: u32 = abi.k_hid_no_mismatch;
-var s_dbg_pass_count: u32 = 0;
-var s_dbg_last_seq: u32 = 0;
-var s_expect: [abi.k_hid_read_buf]u8 = @splat(0);
-var s_rx: [abi.k_hid_read_buf]u8 = @splat(0);
+var dbg_phase: u32 = 0;
+var dbg_rounds_ok: u32 = 0;
+var dbg_pid: u32 = 0;
+var dbg_mismatch: u32 = abi.k_hid_no_mismatch;
+var dbg_pass_count: u32 = 0;
+var dbg_last_seq: u32 = 0;
+var expect: [abi.k_hid_read_buf]u8 = @splat(0);
+var rx_state: [abi.k_hid_read_buf]u8 = @splat(0);
 
 pub export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
-    const p: *const volatile bool = &s_tx_kernel_up;
+    const p: *const volatile bool = &tx_kernel_up;
     if (p.*) {
         abi._tx_timer_interrupt();
         abi.ux_dcd_ra8_usb_irq_reenable();
@@ -116,34 +116,34 @@ fn enumerate(out_pid: *u32) u32 {
 }
 
 fn readRound(round: u32) u32 {
-    dev.fillReportBody(s_expect[0..abi.k_hid_report_len]);
+    dev.fillReportBody(expect[0..abi.k_hid_report_len]);
     var rx: u16 = 0;
-    const err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, abi.k_hid_pipe_in, &s_rx, abi.k_hid_read_buf, &rx);
+    const err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, abi.k_hid_pipe_in, &rx_state, abi.k_hid_read_buf, &rx);
     if (err != abi.k_ra8_ok) {
         _ = con.printFail("report read", err);
         return err;
     }
-    const p_mm: *volatile u32 = &s_dbg_mismatch;
+    const mm_ptr: *volatile u32 = &dbg_mismatch;
     if (rx != abi.k_hid_report_len) {
-        p_mm.* = round;
+        mm_ptr.* = round;
         _ = con.printFail("report length", abi.k_ra8_err_invalid_size);
         return abi.k_ra8_err_invalid_size;
     }
-    if (!std.mem.eql(u8, s_rx[1..abi.k_hid_report_len], s_expect[1..abi.k_hid_report_len])) {
-        p_mm.* = round;
+    if (!std.mem.eql(u8, rx_state[1..abi.k_hid_report_len], expect[1..abi.k_hid_report_len])) {
+        mm_ptr.* = round;
         _ = con.printFail("report pattern mismatch", abi.k_ra8_err_invalid_state);
         return abi.k_ra8_err_invalid_state;
     }
-    const p_seq: *volatile u32 = &s_dbg_last_seq;
-    p_seq.* = s_rx[0];
-    for (0..app_cfg.k_hid_nkeys) |i| s_typed[i] = keycodeToAscii(s_rx[app_cfg.k_hid_key0_idx + i]);
-    s_typed[app_cfg.k_hid_nkeys] = 0;
+    const seq_ptr: *volatile u32 = &dbg_last_seq;
+    seq_ptr.* = rx_state[0];
+    for (0..app_cfg.k_hid_nkeys) |i| typed[i] = keycodeToAscii(rx_state[app_cfg.k_hid_key0_idx + i]);
+    typed[app_cfg.k_hid_nkeys] = 0;
     return abi.k_ra8_ok;
 }
 
 fn hostPass() u32 {
-    const p_phase: *volatile u32 = &s_dbg_phase;
-    p_phase.* = 1;
+    const phase_ptr: *volatile u32 = &dbg_phase;
+    phase_ptr.* = 1;
     var err = con.print("ra8d2 hid: host up on USB-HS, probing the loop...\r\n");
     if (err != abi.k_ra8_ok) return err;
     err = abi.ra8_usb_host_init(abi.k_ra8_usb_speed_hs);
@@ -151,36 +151,36 @@ fn hostPass() u32 {
         _ = con.printFail("host init", err);
         return err;
     }
-    p_phase.* = 2;
+    phase_ptr.* = 2;
     var pid: u32 = 0;
     err = enumerate(&pid);
     if (err != abi.k_ra8_ok) {
         _ = abi.ra8_usb_host_deinit(abi.k_ra8_usb_speed_hs);
         return err;
     }
-    const p_pid: *volatile u32 = &s_dbg_pid;
-    p_pid.* = pid;
+    const pid_ptr: *volatile u32 = &dbg_pid;
+    pid_ptr.* = pid;
     _ = con.print("ra8d2 hid: enumerated pid=0x");
     _ = con.printHex(pid, 4);
     err = con.print("\r\n");
     if (err != abi.k_ra8_ok) return err;
 
-    p_phase.* = 3;
-    const p_ok: *volatile u32 = &s_dbg_rounds_ok;
-    p_ok.* = 0;
+    phase_ptr.* = 3;
+    const ok_ptr: *volatile u32 = &dbg_rounds_ok;
+    ok_ptr.* = 0;
     for (0..abi.k_hid_rounds) |r| {
         err = readRound(@intCast(r));
         if (err != abi.k_ra8_ok) {
             _ = abi.ra8_usb_host_deinit(abi.k_ra8_usb_speed_hs);
             return err;
         }
-        p_ok.* += 1;
+        ok_ptr.* += 1;
     }
-    p_phase.* = 4;
-    const p_pass: *volatile u32 = &s_dbg_pass_count;
-    p_pass.* += 1;
+    phase_ptr.* = 4;
+    const pass_ptr: *volatile u32 = &dbg_pass_count;
+    pass_ptr.* += 1;
     _ = con.print("ra8d2 hid: host decoded keys \"");
-    _ = con.print(std.mem.sliceTo(&s_typed, 0));
+    _ = con.print(std.mem.sliceTo(&typed, 0));
     _ = con.print("\" over ");
     _ = con.printDec(abi.k_hid_rounds);
     err = con.print(" reports -- USB HOST KEYBOARD PASS\r\n");
@@ -201,17 +201,17 @@ fn hostWorker(_: u32) callconv(.c) void {
 }
 
 pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
-    const p_up: *volatile bool = &s_tx_kernel_up;
-    p_up.* = true;
-    _ = abi._txe_semaphore_create(&s_active_sem, @ptrCast(&s_sem_name), 0, abi.k_tx_sem_bytes);
-    dev.g_active_sem_ptr = &s_active_sem;
+    const up_ptr: *volatile bool = &tx_kernel_up;
+    up_ptr.* = true;
+    _ = abi._txe_semaphore_create(&active_sem, @ptrCast(&sem_name), 0, abi.k_tx_sem_bytes);
+    dev.g_active_sem_ptr = &active_sem;
     dev.createDeviceThread();
     _ = abi._txe_thread_create(
-        &s_host_thread,
-        @ptrCast(&s_host_name),
+        &host_thread,
+        @ptrCast(&host_name),
         hostWorker,
         0,
-        &s_host_stack,
+        &host_stack,
         abi.k_hid_host_stack,
         abi.k_hid_host_priority,
         abi.k_hid_host_priority,

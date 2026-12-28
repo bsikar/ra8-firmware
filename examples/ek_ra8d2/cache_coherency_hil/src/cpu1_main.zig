@@ -4,8 +4,8 @@
 //! CPU1 (Cortex-M33) cache-coherency responder.
 //! [Ring 1 / app] {World: NS}
 
-const k_shared_addr: usize = 0x22100000;
-const k_delta: u32 = 0x30ED;
+const shared_addr: usize = 0x22100000;
+const delta: u32 = 0x30ED;
 
 const CacheCoherencyShared = extern struct {
     ping_seq: u32,
@@ -22,7 +22,7 @@ extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
 inline fn sharedBlock() *volatile CacheCoherencyShared {
-    return @ptrFromInt(k_shared_addr);
+    return @ptrFromInt(shared_addr);
 }
 
 fn cpu1Main() noreturn {
@@ -36,7 +36,7 @@ fn cpu1Main() noreturn {
         last_observed = shared.ping_seq;
 
         const got = shared.ping_payload;
-        shared.pong_payload = got +% k_delta;
+        shared.pong_payload = got +% delta;
         asm volatile ("dsb" ::: .{ .memory = true });
         shared.pong_seq = last_observed;
     }

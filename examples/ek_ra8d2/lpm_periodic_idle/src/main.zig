@@ -13,9 +13,9 @@ const k_ra8_isr_prio_default: u8 = 8;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
 
-const k_lpi_baud: u32 = 115200;
-const k_lpi_period_ticks: u32 = 0x4000;
-const k_lpi_period_count: u32 = 8;
+const lpi_baud: u32 = 115200;
+const lpi_period_ticks: u32 = 0x4000;
+const lpi_period_count: u32 = 8;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
@@ -28,9 +28,9 @@ const Ra8LpmConfig = extern struct {
 };
 const IsrFn = *const fn (?*anyopaque) callconv(.c) void;
 
-const k_lpi_boot_msg = "lpm_periodic_idle: boot\r\n";
-const k_lpi_work_msg = "lpm_periodic_idle: work\r\n";
-const k_lpi_pass_msg = "lpm_periodic_idle PASS\r\n";
+const lpi_boot_msg = "lpm_periodic_idle: boot\r\n";
+const lpi_work_msg = "lpm_periodic_idle: work\r\n";
+const lpi_pass_msg = "lpm_periodic_idle PASS\r\n";
 
 pub export var g_lpm_periodic_wake_count: u32 = 0;
 
@@ -46,7 +46,7 @@ fn ulptIsr(_: ?*anyopaque) callconv(.c) void {
 }
 
 fn setupOrHalt() void {
-    const cfg: Ra8BoardBringupCfg = .{ .console_baud = k_lpi_baud };
+    const cfg: Ra8BoardBringupCfg = .{ .console_baud = lpi_baud };
     var out: Ra8BoardBringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 
@@ -72,7 +72,7 @@ fn armWake() Ra8Err {
 fn doWork() Ra8Err {
     var err = board.leds.toggle(k_ra8_board_led1);
     if (err != k_ra8_ok) return err;
-    err = board.console.write(k_lpi_work_msg);
+    err = board.console.write(lpi_work_msg);
     if (err != k_ra8_ok) return err;
     return board.console.flush();
 }
@@ -82,17 +82,17 @@ pub fn main() void {
     if (armWake() != k_ra8_ok) panicHalt();
     hal.isr.enableGlobals();
 
-    if (board.console.write(k_lpi_boot_msg) != k_ra8_ok) panicHalt();
+    if (board.console.write(lpi_boot_msg) != k_ra8_ok) panicHalt();
     _ = board.console.flush();
 
     var period: u32 = 0;
-    while (period < k_lpi_period_count) : (period += 1) {
+    while (period < lpi_period_count) : (period += 1) {
         if (doWork() != k_ra8_ok) panicHalt();
-        if (hal.abi.ra8_lpm_ulpt_standby_ticks(k_lpi_period_ticks) != k_ra8_ok) panicHalt();
+        if (hal.abi.ra8_lpm_ulpt_standby_ticks(lpi_period_ticks) != k_ra8_ok) panicHalt();
     }
 
     _ = hal.abi.ra8_lpm_ulpt_wake_disarm();
-    if (board.console.write(k_lpi_pass_msg) != k_ra8_ok) panicHalt();
+    if (board.console.write(lpi_pass_msg) != k_ra8_ok) panicHalt();
     _ = board.console.flush();
     panicHalt();
 }

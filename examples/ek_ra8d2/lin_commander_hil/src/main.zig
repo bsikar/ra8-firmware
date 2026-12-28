@@ -7,14 +7,14 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_lin_hil_console_baud: u32 = 115200;
-const k_lin_hil_lin_baud: u32 = 19200;
-const k_lin_hil_pclk_hz: u32 = 60000000;
-const k_lin_hil_period_ms: u32 = 500;
-const k_lin_hil_channel: u8 = 2;
-const k_lin_hil_id_count: usize = 4;
-const k_lin_hil_data_len: u8 = 2;
-const k_lin_hil_break_len: u16 = 0x00A0;
+const lin_hil_console_baud: u32 = 115200;
+const lin_hil_lin_baud: u32 = 19200;
+const lin_hil_pclk_hz: u32 = 60000000;
+const lin_hil_period_ms: u32 = 500;
+const lin_hil_channel: u8 = 2;
+const lin_hil_id_count: usize = 4;
+const lin_hil_data_len: u8 = 2;
+const lin_hil_break_len: u16 = 0x00A0;
 
 const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_board_led1: u8 = board.leds.led1;
@@ -29,11 +29,11 @@ const k_ra8_sci_lin_role_commander: u8 = 0;
 const k_ra8_sci_lin_clk_div16: u8 = 2;
 const k_ra8_sci_lin_checksum_enhanced: u8 = 1;
 
-const k_lin_hil_ids = [k_lin_hil_id_count]u8{ 0x01, 0x02, 0x11, 0x3C };
-const k_lin_hil_payload = [k_lin_hil_data_len]u8{ 0xA5, 0x5A };
-const k_lin_hil_banner = "lin_commander_hil: SCI2 LIN commander up\r\n";
-const k_lin_hil_frame_msg = "lin_commander_hil: frame sent\r\n";
-const k_lin_hil_fault_msg = "lin_commander_hil: LIN TX error\r\n";
+const lin_hil_ids = [lin_hil_id_count]u8{ 0x01, 0x02, 0x11, 0x3C };
+const lin_hil_payload = [lin_hil_data_len]u8{ 0xA5, 0x5A };
+const lin_hil_banner = "lin_commander_hil: SCI2 LIN commander up\r\n";
+const lin_hil_frame_msg = "lin_commander_hil: frame sent\r\n";
+const lin_hil_fault_msg = "lin_commander_hil: LIN TX error\r\n";
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
@@ -66,7 +66,7 @@ fn linHilPanicHalt() noreturn {
 
 fn linHilSetupOrHalt() void {
     const bringup_cfg = BringupCfg{
-        .console_baud = k_lin_hil_console_baud,
+        .console_baud = lin_hil_console_baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
@@ -76,48 +76,48 @@ fn linHilSetupOrHalt() void {
 
     const lin_cfg = SciLinCfg{
         .uart = .{
-            .baud = k_lin_hil_lin_baud,
+            .baud = lin_hil_lin_baud,
             .data_bits = k_ra8_sci_data_8,
             .parity = k_ra8_sci_parity_none,
             .stop_bits = k_ra8_sci_stop_1,
-            .pclk_hz = k_lin_hil_pclk_hz,
+            .pclk_hz = lin_hil_pclk_hz,
         },
         .role = k_ra8_sci_lin_role_commander,
         .timer_clk = k_ra8_sci_lin_clk_div16,
-        .break_field_len = k_lin_hil_break_len,
+        .break_field_len = lin_hil_break_len,
     };
-    if (ra8_sci_lin_init(k_lin_hil_channel, &lin_cfg) != k_ra8_ok) linHilPanicHalt();
+    if (ra8_sci_lin_init(lin_hil_channel, &lin_cfg) != k_ra8_ok) linHilPanicHalt();
 }
 
 fn linHilSendFrame(id: u8) u16 {
-    const herr = ra8_sci_lin_send_header(k_lin_hil_channel, id);
+    const herr = ra8_sci_lin_send_header(lin_hil_channel, id);
     if (herr != k_ra8_ok) return herr;
     const pid = ra8_sci_lin_pid(id);
     return ra8_sci_lin_send_response(
-        k_lin_hil_channel,
+        lin_hil_channel,
         k_ra8_sci_lin_checksum_enhanced,
         pid,
-        &k_lin_hil_payload,
-        k_lin_hil_data_len,
+        &lin_hil_payload,
+        lin_hil_data_len,
     );
 }
 
 pub fn main() void {
     linHilSetupOrHalt();
     hal.isr.enableGlobals();
-    _ = board.console.write(k_lin_hil_banner);
+    _ = board.console.write(lin_hil_banner);
 
     var idx: usize = 0;
     while (true) {
-        const id = k_lin_hil_ids[idx];
+        const id = lin_hil_ids[idx];
         if (linHilSendFrame(id) == k_ra8_ok) {
-            _ = board.console.write(k_lin_hil_frame_msg);
+            _ = board.console.write(lin_hil_frame_msg);
         } else {
-            _ = board.console.write(k_lin_hil_fault_msg);
+            _ = board.console.write(lin_hil_fault_msg);
         }
         if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        idx = (idx + 1) % k_lin_hil_id_count;
-        core.time.delayMs(k_lin_hil_period_ms);
+        idx = (idx + 1) % lin_hil_id_count;
+        core.time.delayMs(lin_hil_period_ms);
     }
 
     linHilPanicHalt();

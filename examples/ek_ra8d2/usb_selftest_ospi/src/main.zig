@@ -5,20 +5,20 @@ const app_cfg = @import("cfg.zig");
 const fmt = @import("usb_selftest_ospi_format.zig");
 const host = @import("usb_selftest_ospi_host.zig");
 
-var s_tx_kernel_up: bool = false;
-var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [abi.k_thread_stack]u8 align(8) = @splat(0);
-var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [abi.k_host_stack]u8 align(8) = @splat(0);
-var s_usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
-var s_msc_vendor_id = "RA8D2   ".*;
-var s_msc_product_id = "SELFTEST OSPI RO".*;
-var s_msc_product_rev = "0001".*;
-var s_dbg_ospi_id: u32 = 0;
-var s_dbg_ospi_prov: u32 = abi.k_no_mismatch;
-var s_ospi_chunk: [app_cfg.k_ospi_erase_sector]u8 = @splat(0);
+var tx_kernel_up: bool = false;
+var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var device_stack: [abi.k_thread_stack]u8 align(8) = @splat(0);
+var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var host_stack: [abi.k_host_stack]u8 align(8) = @splat(0);
+var usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
+var msc_vendor_id = "RA8D2   ".*;
+var msc_product_id = "SELFTEST OSPI RO".*;
+var msc_product_rev = "0001".*;
+var dbg_ospi_id: u32 = 0;
+var dbg_ospi_prov: u32 = abi.k_no_mismatch;
+var ospi_chunk: [app_cfg.ospi_erase_sector]u8 = @splat(0);
 
-const k_usb_dev: abi.DescDevice = .{
+const usb_dev: abi.DescDevice = .{
     .vid = 0x1209,
     .pid = 0x0010,
     .bcd_device = 0x0100,
@@ -28,41 +28,41 @@ const k_usb_dev: abi.DescDevice = .{
     .langid = abi.k_ra8_usb_desc_langid_en_us,
     .max_power_ma = 100,
 };
-const k_usb_msc: abi.DescMsc = .{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 64, .high_speed = false };
-var s_device_framework_fs: [256]u8 = @splat(0);
-var s_string_framework: [256]u8 = @splat(0);
-var s_language_id_framework: [4]u8 = @splat(0);
-var s_device_framework_len: u32 = 0;
-var s_string_framework_len: u32 = 0;
-var s_language_id_framework_len: u32 = 0;
+const usb_msc: abi.DescMsc = .{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 64, .high_speed = false };
+var device_framework_fs: [256]u8 = @splat(0);
+var string_framework: [256]u8 = @splat(0);
+var language_id_framework: [4]u8 = @splat(0);
+var device_framework_len: u32 = 0;
+var string_framework_len: u32 = 0;
+var language_id_framework_len: u32 = 0;
 
-var s_dev_name = "selftest_device".*;
-var s_host_name = "selftest_host".*;
+var dev_name = "selftest_device".*;
+var host_name = "selftest_host".*;
 
 export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
-    if (@as(*volatile bool, &s_tx_kernel_up).*) {
+    if (@as(*volatile bool, &tx_kernel_up).*) {
         abi._tx_timer_interrupt();
         abi.ux_dcd_ra8_usb_irq_reenable();
     }
 }
 
 fn buildFrameworks() u32 {
-    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = k_usb_msc } }};
-    const cfg: abi.UsbDeviceCfg = .{ .desc = &k_usb_dev, .classes = &funcs, .class_count = 1 };
+    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = usb_msc } }};
+    const cfg: abi.UsbDeviceCfg = .{ .desc = &usb_dev, .classes = &funcs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
     };
     const err = abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != abi.k_ra8_ok) return err;
-    s_device_framework_len = fw.device_len;
-    s_string_framework_len = fw.strings_len;
-    s_language_id_framework_len = fw.langid_len;
+    device_framework_len = fw.device_len;
+    string_framework_len = fw.strings_len;
+    language_id_framework_len = fw.langid_len;
     return abi.k_ra8_ok;
 }
 
@@ -71,9 +71,9 @@ fn usbOpen() u32 {
     if (built != abi.k_ra8_ok) return built;
     var msc_params: abi.StorageParam = .{
         .number_lun = 1,
-        .vendor_id = &s_msc_vendor_id,
-        .product_id = &s_msc_product_id,
-        .product_rev = &s_msc_product_rev,
+        .vendor_id = &msc_vendor_id,
+        .product_id = &msc_product_id,
+        .product_rev = &msc_product_rev,
     };
     msc_params.lun[0] = .{
         .last_lba = abi.k_fat_total_sectors - 1,
@@ -86,22 +86,22 @@ fn usbOpen() u32 {
         .media_status = fmt.mscStatus,
     };
     var fw: abi.UsbFrameworks = .{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .device_len = s_device_framework_len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .strings_len = s_string_framework_len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
-        .langid_len = s_language_id_framework_len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .device_len = device_framework_len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .strings_len = string_framework_len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
+        .langid_len = language_id_framework_len,
     };
     const cfg: abi.DeviceOpenCfg = .{
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = abi.k_usbx_pool_bytes,
-        .pool = &s_usbx_pool,
+        .pool = &usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops_with_dcd(),
         .class_driver = &abi.k_msc_driver,
@@ -111,19 +111,19 @@ fn usbOpen() u32 {
 }
 
 fn ospiWritePattern() u16 {
-    const sec_per_erase = app_cfg.k_ospi_erase_sector / abi.k_block_size;
-    for (0..app_cfg.k_ospi_erase_count) |e| {
-        const addr = app_cfg.k_ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.k_ospi_erase_sector);
-        const err = abi.ra8_xspi_flash_erase_sector(app_cfg.k_ospi_instance, addr);
+    const sec_per_erase = app_cfg.ospi_erase_sector / abi.k_block_size;
+    for (0..app_cfg.ospi_erase_count) |e| {
+        const addr = app_cfg.ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.ospi_erase_sector);
+        const err = abi.ra8_xspi_flash_erase_sector(app_cfg.ospi_instance, addr);
         if (err != abi.k_ra8_ok_u16) return err;
     }
-    for (0..app_cfg.k_ospi_erase_count) |e| {
+    for (0..app_cfg.ospi_erase_count) |e| {
         for (0..sec_per_erase) |s| {
             const win_sec = (@as(u32, @intCast(e)) * sec_per_erase) + @as(u32, @intCast(s));
-            fmt.patternFill(win_sec, s_ospi_chunk[s * abi.k_block_size ..][0..abi.k_block_size]);
+            fmt.patternFill(win_sec, ospi_chunk[s * abi.k_block_size ..][0..abi.k_block_size]);
         }
-        const addr = app_cfg.k_ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.k_ospi_erase_sector);
-        const err = abi.ra8_xspi_flash_program(app_cfg.k_ospi_instance, addr, &s_ospi_chunk, app_cfg.k_ospi_erase_sector);
+        const addr = app_cfg.ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.ospi_erase_sector);
+        const err = abi.ra8_xspi_flash_program(app_cfg.ospi_instance, addr, &ospi_chunk, app_cfg.ospi_erase_sector);
         if (err != abi.k_ra8_ok_u16) return err;
     }
     return abi.k_ra8_ok_u16;
@@ -133,19 +133,19 @@ fn ospiProvision() u16 {
     _ = abi.ra8_board_io_expander_set_octospi_active();
     var err = abi.ra8_board_xspi_pins_init();
     if (err != abi.k_ra8_ok_u16) {
-        @as(*volatile u32, &s_dbg_ospi_prov).* = err;
+        @as(*volatile u32, &dbg_ospi_prov).* = err;
         return err;
     }
-    err = abi.ra8_xspi_init(app_cfg.k_ospi_instance, abi.k_ra8_xspi_lio_1s1s1s);
+    err = abi.ra8_xspi_init(app_cfg.ospi_instance, abi.k_ra8_xspi_lio_1s1s1s);
     if (err != abi.k_ra8_ok_u16) {
-        @as(*volatile u32, &s_dbg_ospi_prov).* = err;
+        @as(*volatile u32, &dbg_ospi_prov).* = err;
         return err;
     }
     var id: u32 = 0;
-    _ = abi.ra8_xspi_flash_read_id(app_cfg.k_ospi_instance, &id);
-    @as(*volatile u32, &s_dbg_ospi_id).* = id;
+    _ = abi.ra8_xspi_flash_read_id(app_cfg.ospi_instance, &id);
+    @as(*volatile u32, &dbg_ospi_id).* = id;
     err = ospiWritePattern();
-    @as(*volatile u32, &s_dbg_ospi_prov).* = err;
+    @as(*volatile u32, &dbg_ospi_prov).* = err;
     return err;
 }
 
@@ -166,9 +166,9 @@ fn selftestHostWorker(_: u32) callconv(.c) void {
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
-    @as(*volatile bool, &s_tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, selftestDeviceWorker, 0, &s_device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, selftestHostWorker, 0, &s_host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    @as(*volatile bool, &tx_kernel_up).* = true;
+    _ = abi._txe_thread_create(&device_thread, &dev_name, selftestDeviceWorker, 0, &device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, &host_name, selftestHostWorker, 0, &host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {

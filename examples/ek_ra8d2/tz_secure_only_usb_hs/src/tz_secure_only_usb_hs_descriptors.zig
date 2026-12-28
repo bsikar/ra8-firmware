@@ -91,7 +91,7 @@ pub const Ra8UsbDeviceFrameworks = extern struct {
     langid_len: u32 = 0,
 };
 
-const k_demo_usb_device = Ra8UsbDescDevice{
+const demo_usb_device = Ra8UsbDescDevice{
     .vid = 0x1209,
     .pid = 0x000C,
     .bcd_device = 0x0100,
@@ -104,7 +104,7 @@ const k_demo_usb_device = Ra8UsbDescDevice{
     .remote_wakeup = false,
 };
 
-const k_demo_usb_cdc_fs = Ra8UsbDescCdcAcm{
+const demo_usb_cdc_fs = Ra8UsbDescCdcAcm{
     .notify_ep = 0x83,
     .notify_bytes = 8,
     .notify_interval_ms = 255,
@@ -114,7 +114,7 @@ const k_demo_usb_cdc_fs = Ra8UsbDescCdcAcm{
     .high_speed = false,
 };
 
-const k_demo_usb_cdc_hs = Ra8UsbDescCdcAcm{
+const demo_usb_cdc_hs = Ra8UsbDescCdcAcm{
     .notify_ep = 0x83,
     .notify_bytes = 8,
     .notify_interval_ms = 8,
@@ -134,10 +134,10 @@ pub var s_string_framework_len: u32 = 0;
 pub var s_language_id_framework_len: u32 = 0;
 
 pub fn buildFrameworks() u16 {
-    const cdc_fs = [_]Ra8UsbClass{.{ .kind = k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = k_demo_usb_cdc_fs } }};
-    const cdc_hs = [_]Ra8UsbClass{.{ .kind = k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = k_demo_usb_cdc_hs } }};
+    const cdc_fs = [_]Ra8UsbClass{.{ .kind = k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = demo_usb_cdc_fs } }};
+    const cdc_hs = [_]Ra8UsbClass{.{ .kind = k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = demo_usb_cdc_hs } }};
     var cfg = Ra8UsbDeviceCfg{
-        .desc = &k_demo_usb_device,
+        .desc = &demo_usb_device,
         .classes = &cdc_fs,
         .class_count = 1,
     };

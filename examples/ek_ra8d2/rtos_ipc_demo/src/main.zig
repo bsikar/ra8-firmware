@@ -5,13 +5,13 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = 0;
-const k_ipc_demo_baud: u32 = 115200;
-const k_ipc_demo_period_ticks: u32 = 1000;
-const k_ipc_demo_thread_stack: usize = 2048;
-const k_ipc_demo_producer_prio: rtos.Priority = 5;
-const k_ipc_demo_consumer_prio: rtos.Priority = 4;
-const k_ipc_demo_queue_capacity: usize = 8;
-const k_ipc_demo_payload_ping: u32 = 0x676E6970;
+const ipc_demo_baud: u32 = 115200;
+const ipc_demo_period_ticks: u32 = 1000;
+const ipc_demo_thread_stack: usize = 2048;
+const ipc_demo_producer_prio: rtos.Priority = 5;
+const ipc_demo_consumer_prio: rtos.Priority = 4;
+const ipc_demo_queue_capacity: usize = 8;
+const ipc_demo_payload_ping: u32 = 0x676E6970;
 
 const rtos_cfg = rtos.KernelConfig{
     .max_threads = 4,
@@ -26,7 +26,7 @@ const rtos_cfg = rtos.KernelConfig{
 
 const Kernel = rtos.Kernel(rtos_cfg);
 const Port = rtos.Armv8mPort(rtos_cfg);
-const Queue = rtos.BoundedQueue(rtos_cfg, u32, k_ipc_demo_queue_capacity);
+const Queue = rtos.BoundedQueue(rtos_cfg, u32, ipc_demo_queue_capacity);
 
 comptime {
     Port.exportHandlers();
@@ -43,16 +43,16 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
-const k_banner = "[ipc_demo] M85 starting\r\n";
-const k_send_msg = "[ipc_demo] -> ping\r\n";
-const k_recv_msg = "[ipc_demo] <- pong\r\n";
+const banner = "[ipc_demo] M85 starting\r\n";
+const send_msg = "[ipc_demo] -> ping\r\n";
+const recv_msg = "[ipc_demo] <- pong\r\n";
 
 export var g_ipc_demo_tick: u32 = 0;
 
-var s_kernel: Kernel = undefined;
-var s_ipc_queue: Queue = undefined;
-var s_producer_stack: [k_ipc_demo_thread_stack]u8 align(8) = undefined;
-var s_consumer_stack: [k_ipc_demo_thread_stack]u8 align(8) = undefined;
+var kernel: Kernel = undefined;
+var ipc_queue: Queue = undefined;
+var producer_stack: [ipc_demo_thread_stack]u8 align(8) = undefined;
+var consumer_stack: [ipc_demo_thread_stack]u8 align(8) = undefined;
 
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
@@ -63,37 +63,37 @@ fn logMsg(s: []const u8) void {
 }
 
 fn producerEntry(_: usize) void {
-    logMsg(k_banner);
+    logMsg(banner);
     while (true) {
-        if (s_ipc_queue.send(k_ipc_demo_payload_ping, rtos.config.wait_forever)) {
-            logMsg(k_send_msg);
+        if (ipc_queue.send(ipc_demo_payload_ping, rtos.config.wait_forever)) {
+            logMsg(send_msg);
         } else |_| {}
-        s_kernel.sleep(k_ipc_demo_period_ticks) catch {};
+        kernel.sleep(ipc_demo_period_ticks) catch {};
     }
 }
 
 fn consumerEntry(_: usize) void {
     const tick: *volatile u32 = &g_ipc_demo_tick;
     while (true) {
-        const msg = s_ipc_queue.recv(rtos.config.wait_forever) catch continue;
-        if (msg != k_ipc_demo_payload_ping) continue;
-        logMsg(k_recv_msg);
+        const msg = ipc_queue.recv(rtos.config.wait_forever) catch continue;
+        if (msg != ipc_demo_payload_ping) continue;
+        logMsg(recv_msg);
         tick.* += 1;
     }
 }
 
 pub fn main() void {
-    const cfg = BringupCfg{ .console_baud = k_ipc_demo_baud };
+    const cfg = BringupCfg{ .console_baud = ipc_demo_baud };
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
 
-    s_kernel.initInPlace();
-    s_ipc_queue = Queue.init(&s_kernel);
-    Port.bind(&s_kernel);
+    kernel.initInPlace();
+    ipc_queue = Queue.init(&kernel);
+    Port.bind(&kernel);
     Port.initLowLevel(out.cpuclk0_hz, rtos_cfg.tick_hz) catch panicHalt();
-    _ = s_kernel.createThread(.{ .name = "consumer", .entry = &consumerEntry, .priority = k_ipc_demo_consumer_prio, .stack = &s_consumer_stack }) catch panicHalt();
-    _ = s_kernel.createThread(.{ .name = "producer", .entry = &producerEntry, .priority = k_ipc_demo_producer_prio, .stack = &s_producer_stack }) catch panicHalt();
-    _ = s_kernel.start() catch panicHalt();
+    _ = kernel.createThread(.{ .name = "consumer", .entry = &consumerEntry, .priority = ipc_demo_consumer_prio, .stack = &consumer_stack }) catch panicHalt();
+    _ = kernel.createThread(.{ .name = "producer", .entry = &producerEntry, .priority = ipc_demo_producer_prio, .stack = &producer_stack }) catch panicHalt();
+    _ = kernel.start() catch panicHalt();
     Port.startFirstThread();
 }

@@ -1,7 +1,7 @@
-const k_dualcore_mailbox_addr: usize = 0x22100000;
-const k_dualcore_m33_signature: u32 = 33;
-const k_dualcore_m33_mul: u32 = 3;
-const k_dualcore_m33_add: u32 = 1;
+const dualcore_mailbox_addr: usize = 0x22100000;
+const dualcore_m33_signature: u32 = 33;
+const dualcore_m33_mul: u32 = 3;
+const dualcore_m33_add: u32 = 1;
 
 const DualcoreMailbox = extern struct {
     request_seq: u32,
@@ -20,7 +20,7 @@ extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
 fn dualcore_mailbox() *volatile DualcoreMailbox {
-    return @ptrFromInt(k_dualcore_mailbox_addr);
+    return @ptrFromInt(dualcore_mailbox_addr);
 }
 
 fn cpu1_main() noreturn {
@@ -28,7 +28,7 @@ fn cpu1_main() noreturn {
     var last_seen: u32 = 0;
     var reply_count: u32 = 0;
 
-    mb.m33_signature = k_dualcore_m33_signature;
+    mb.m33_signature = dualcore_m33_signature;
     asm volatile ("dsb" ::: .{ .memory = true });
 
     while (true) {
@@ -37,7 +37,7 @@ fn cpu1_main() noreturn {
         }
         last_seen = mb.request_seq;
         const operand = mb.request;
-        const answer = operand *% k_dualcore_m33_mul +% k_dualcore_m33_add;
+        const answer = operand *% dualcore_m33_mul +% dualcore_m33_add;
         mb.reply = answer;
         reply_count +%= 1;
         mb.m33_replies = reply_count;

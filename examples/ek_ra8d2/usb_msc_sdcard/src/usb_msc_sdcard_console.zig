@@ -5,20 +5,20 @@
 
 const k_ra8_ok: u16 = 0;
 
-const k_sdmsc_hex_chars_u32: u8 = 8;
-const k_sdmsc_dec_chars_u32: u8 = 10;
-const k_sdmsc_nibble_bits: u5 = 4;
-const k_sdmsc_hex_digit_split: u32 = 10;
-const k_sdmsc_nibble_mask: u32 = 0xF;
-const k_sdmsc_dec_radix: u32 = 10;
+const sdmsc_hex_chars_u32: u8 = 8;
+const sdmsc_dec_chars_u32: u8 = 10;
+const sdmsc_nibble_bits: u5 = 4;
+const sdmsc_hex_digit_split: u32 = 10;
+const sdmsc_nibble_mask: u32 = 0xF;
+const sdmsc_dec_radix: u32 = 10;
 
 const board = @import("ra8_board");
 
 fn nibbleToHex(nibble: u32) u8 {
-    if (nibble < k_sdmsc_hex_digit_split) {
+    if (nibble < sdmsc_hex_digit_split) {
         return @intCast('0' + nibble);
     }
-    return @intCast('A' + nibble - k_sdmsc_hex_digit_split);
+    return @intCast('A' + nibble - sdmsc_hex_digit_split);
 }
 
 fn sciWrite(data: []const u8) u16 {
@@ -30,8 +30,8 @@ pub fn sdmsc_print(text: []const u8) u16 {
 }
 
 pub fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
-    var scratch: [k_sdmsc_dec_chars_u32]u8 = @splat(0);
-    var out: [k_sdmsc_dec_chars_u32]u8 = @splat(0);
+    var scratch: [sdmsc_dec_chars_u32]u8 = @splat(0);
+    var out: [sdmsc_dec_chars_u32]u8 = @splat(0);
     var count: u8 = 0;
     var v = value;
     if (v == 0) {
@@ -39,9 +39,9 @@ pub fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
         return sciWrite(out[0..1]);
     }
     while (v != 0) {
-        if (count >= k_sdmsc_dec_chars_u32) break;
-        scratch[count] = @intCast('0' + (v % k_sdmsc_dec_radix));
-        v /= k_sdmsc_dec_radix;
+        if (count >= sdmsc_dec_chars_u32) break;
+        scratch[count] = @intCast('0' + (v % sdmsc_dec_radix));
+        v /= sdmsc_dec_radix;
         count += 1;
     }
     for (0..count) |i| {
@@ -51,11 +51,11 @@ pub fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
 }
 
 fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
-    var out: [k_sdmsc_hex_chars_u32]u8 = @splat(0);
-    const width: u8 = @min(digits, k_sdmsc_hex_chars_u32);
+    var out: [sdmsc_hex_chars_u32]u8 = @splat(0);
+    const width: u8 = @min(digits, sdmsc_hex_chars_u32);
     for (0..width) |i| {
-        const shift: u5 = @intCast((@as(u32, width) - 1 - @as(u32, @intCast(i))) * k_sdmsc_nibble_bits);
-        out[i] = nibbleToHex((value >> shift) & k_sdmsc_nibble_mask);
+        const shift: u5 = @intCast((@as(u32, width) - 1 - @as(u32, @intCast(i))) * sdmsc_nibble_bits);
+        out[i] = nibbleToHex((value >> shift) & sdmsc_nibble_mask);
     }
     return sciWrite(out[0..width]);
 }
@@ -67,7 +67,7 @@ pub fn sdmsc_print_fail(what: []const u8, err: u16) u16 {
     if (e != k_ra8_ok) return e;
     e = sdmsc_print(" err=0x");
     if (e != k_ra8_ok) return e;
-    e = sdmsc_print_hex(err, k_sdmsc_hex_chars_u32);
+    e = sdmsc_print_hex(err, sdmsc_hex_chars_u32);
     if (e != k_ra8_ok) return e;
     return sdmsc_print("\r\n");
 }

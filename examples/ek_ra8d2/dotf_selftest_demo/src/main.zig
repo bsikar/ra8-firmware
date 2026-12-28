@@ -10,17 +10,17 @@ const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = core.err.ok;
 
-const k_dotf_demo_baud: u32 = 115200;
-const k_dotf_demo_period_ms: u32 = 1000;
-const k_dotf_demo_ch0: u8 = 0;
-const k_dotf_demo_ch1: u8 = 1;
-const k_dotf_demo_err_unset: u32 = 0xFFFFFFFF;
+const dotf_demo_baud: u32 = 115200;
+const dotf_demo_period_ms: u32 = 1000;
+const dotf_demo_ch0: u8 = 0;
+const dotf_demo_ch1: u8 = 1;
+const dotf_demo_err_unset: u32 = 0xFFFFFFFF;
 
-const s_dotf_demo_ok_msg = "dotf: ch0/1 init=ok selftest=run ok=Y\r\n";
-const s_dotf_demo_bad_msg = "dotf: selftest=FAIL ok=N\r\n";
+const dotf_demo_ok_msg = "dotf: ch0/1 init=ok selftest=run ok=Y\r\n";
+const dotf_demo_bad_msg = "dotf: selftest=FAIL ok=N\r\n";
 
 pub export var g_dotf_ok: u32 = 0;
-pub export var g_dotf_init_err: u32 = k_dotf_demo_err_unset;
+pub export var g_dotf_init_err: u32 = dotf_demo_err_unset;
 pub export var g_dotf_reg00: u32 = 0;
 pub export var g_dotf_st0_snap: u32 = 0;
 pub export var g_dotf_st1_snap: u32 = 0;
@@ -34,28 +34,28 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() void {
     const cfg = board.bringup.Cfg{
-        .console_baud = k_dotf_demo_baud,
+        .console_baud = dotf_demo_baud,
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
-fn verdict(st0_err: u16, st1_err: u16, status_err: u16) u8 {
-    return if (st0_err == k_ra8_ok and st1_err == k_ra8_ok and status_err == k_ra8_ok) 1 else 0;
+fn verdict(st0_err: u16, st1_err: u16, status_err: u16) bool {
+    return st0_err == k_ra8_ok and st1_err == k_ra8_ok and status_err == k_ra8_ok;
 }
 
-fn sample(out_ok: *u8) u16 {
+fn sample(out_ok: *bool) u16 {
     var st0: u32 = 0;
-    const st0_err = hal.dotf.ra8_dotf_run_self_test(k_dotf_demo_ch0, &st0);
+    const st0_err = hal.dotf.ra8_dotf_run_self_test(dotf_demo_ch0, &st0);
     @as(*volatile u32, @ptrCast(&g_dotf_st0_snap)).* = st0;
 
     var st1: u32 = 0;
-    const st1_err = hal.dotf.ra8_dotf_run_self_test(k_dotf_demo_ch1, &st1);
+    const st1_err = hal.dotf.ra8_dotf_run_self_test(dotf_demo_ch1, &st1);
     @as(*volatile u32, @ptrCast(&g_dotf_st1_snap)).* = st1;
 
     var reg00: u32 = 0;
-    const stat_err = hal.dotf.ra8_dotf_get_status(k_dotf_demo_ch0, &reg00);
+    const stat_err = hal.dotf.ra8_dotf_get_status(dotf_demo_ch0, &reg00);
     @as(*volatile u32, @ptrCast(&g_dotf_reg00)).* = reg00;
 
     out_ok.* = verdict(st0_err, st1_err, stat_err);
@@ -73,19 +73,19 @@ pub fn main() void {
     if (init_err != k_ra8_ok) panicHalt();
 
     while (true) {
-        var ok: u8 = 0;
+        var ok = false;
         const err = sample(&ok);
-        const good = err == k_ra8_ok and ok != 0;
+        const good = err == k_ra8_ok and ok;
         @as(*volatile u32, @ptrCast(&g_dotf_ok)).* = if (good) 1 else 0;
         if (good) {
-            _ = board.console.write(s_dotf_demo_ok_msg);
+            _ = board.console.write(dotf_demo_ok_msg);
             _ = board.leds.toggle(board.leds.led1);
         } else {
-            _ = board.console.write(s_dotf_demo_bad_msg);
+            _ = board.console.write(dotf_demo_bad_msg);
             _ = board.leds.toggle(board.leds.led2);
         }
         const hb: *volatile u32 = @ptrCast(&g_dotf_heartbeat);
         hb.* +%= 1;
-        core.time.delayMs(k_dotf_demo_period_ms);
+        core.time.delayMs(dotf_demo_period_ms);
     }
 }

@@ -33,7 +33,7 @@ comptime {
     Port.exportHandlers();
 }
 
-var s_kernel: Kernel = undefined;
+var kernel: Kernel = undefined;
 var overflow_tid: rtos.ThreadId = rtos.config.invalid_tid;
 var overflow_stack: [overflow_stack_bytes]u8 align(8) = undefined;
 
@@ -60,7 +60,7 @@ fn overflowEntry(_: usize) void {
 }
 
 export fn ra8_rtos_on_stkof() callconv(.c) noreturn {
-    if (s_kernel.currentThread() == overflow_tid) {
+    if (kernel.currentThread() == overflow_tid) {
         say("stkof: thread=overflow caught\r\nstkof: PASS\r\n");
     } else {
         say("stkof: FAIL (stack error on an unexpected thread)\r\n");
@@ -73,10 +73,10 @@ pub fn main() void {
     _ = board.console.init(console_baud);
     say("stkof: start\r\n");
 
-    s_kernel.initInPlace();
-    Port.bind(&s_kernel);
+    kernel.initInPlace();
+    Port.bind(&kernel);
     Port.initLowLevel(1_000_000_000, rtos_cfg.tick_hz) catch park();
-    overflow_tid = s_kernel.createThread(.{
+    overflow_tid = kernel.createThread(.{
         .name = "overflow",
         .entry = &overflowEntry,
         .priority = overflow_priority,
@@ -85,7 +85,7 @@ pub fn main() void {
         say("stkof: FAIL (thread create rejected)\r\n");
         park();
     };
-    _ = s_kernel.start() catch park();
+    _ = kernel.start() catch park();
     Port.startFirstThread();
 }
 

@@ -6,11 +6,11 @@ const k_ra8_err_hw_error: u16 = 0x204;
 const k_ra8_err_no_data: u16 = 0x10A;
 const k_ra8_ctms_self_test_1: u8 = 3;
 
-const k_can_demo_period_ms: u32 = 1000;
-const k_can_demo_bitrate: u32 = 250000;
-const k_can_demo_id: u32 = 0x456;
-const k_can_demo_channel: u8 = 0;
-const k_can_demo_dlc: u8 = 8;
+const can_demo_period_ms: u32 = 1000;
+const can_demo_bitrate: u32 = 250000;
+const can_demo_id: u32 = 0x456;
+const can_demo_channel: u8 = 0;
+const can_demo_dlc: u8 = 8;
 
 const Ra8CanfdFrame = extern struct {
     id: u32 = 0,
@@ -42,15 +42,15 @@ fn setupOrHalt() void {
     };
     var bringup_out: board.bringup.Rates = .{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
-    if (ra8_canfd_init(k_can_demo_channel) != core.err.ok) panicHalt();
-    if (ra8_canfd_set_bitrate(k_can_demo_channel, k_can_demo_bitrate, 0) != core.err.ok) panicHalt();
-    if (ra8_canfd_set_test_mode(k_can_demo_channel, k_ra8_ctms_self_test_1) != core.err.ok) panicHalt();
+    if (ra8_canfd_init(can_demo_channel) != core.err.ok) panicHalt();
+    if (ra8_canfd_set_bitrate(can_demo_channel, can_demo_bitrate, 0) != core.err.ok) panicHalt();
+    if (ra8_canfd_set_test_mode(can_demo_channel, k_ra8_ctms_self_test_1) != core.err.ok) panicHalt();
 }
 
 fn oneRoundTrip(seq: u8) u16 {
     var tx: Ra8CanfdFrame = .{
-        .id = k_can_demo_id,
-        .dlc = k_can_demo_dlc,
+        .id = can_demo_id,
+        .dlc = can_demo_dlc,
         .is_extended = 0,
         .is_fd = 0,
         .is_brs = 0,
@@ -64,9 +64,9 @@ fn oneRoundTrip(seq: u8) u16 {
     tx.data[6] = 0x30;
     tx.data[7] = 0x40;
 
-    if (ra8_canfd_transmit(k_can_demo_channel, &tx) != core.err.ok) return k_ra8_err_hw_error;
+    if (ra8_canfd_transmit(can_demo_channel, &tx) != core.err.ok) return k_ra8_err_hw_error;
     var rx: Ra8CanfdFrame = .{};
-    if (ra8_canfd_receive(k_can_demo_channel, &rx) != core.err.ok) return k_ra8_err_no_data;
+    if (ra8_canfd_receive(can_demo_channel, &rx) != core.err.ok) return k_ra8_err_no_data;
     return core.err.ok;
 }
 
@@ -86,6 +86,6 @@ pub fn main() void {
             mismatch_p.* += 1;
         }
         seq +%= 1;
-        core.time.delayMs(k_can_demo_period_ms);
+        core.time.delayMs(can_demo_period_ms);
     }
 }

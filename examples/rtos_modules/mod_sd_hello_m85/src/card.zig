@@ -37,7 +37,7 @@ const ok: u16 = 0;
 const err_invalid_arg: u16 = 0x103;
 const err_out_of_range: u16 = 0x208;
 
-/// `ra8_fs_backend_t` (libs/core/fw_fs/inc/ra8_fs_types.h), field order exact.
+/// `fw_fs` backend vtable layout (`libs/core/fw_fs`), field order exact.
 const FsBackend = extern struct {
     read_block: *const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) u16,
     write_block: *const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) u16,

@@ -3,7 +3,6 @@
 
 //! Dave2D (DRW) display-list render demo for EK-RA8D2.
 
-const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -11,23 +10,23 @@ const hal = @import("ra8_hal");
 const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 
-const k_demo_baud: u32 = 115200;
-const k_demo_period_ms: u32 = 1000;
-const k_demo_fill_argb: u32 = 0xFF00FF00;
-const k_demo_poison: u32 = 0xDEADBEEF;
-const k_demo_idle_budget: u32 = 500000;
-const k_demo_golden_crc: u32 = 0xE6B215C5;
-const k_demo_fnv_offset: u32 = 2166136261;
-const k_demo_fnv_prime: u32 = 16777619;
+const demo_baud: u32 = 115200;
+const demo_period_ms: u32 = 1000;
+const demo_fill_argb: u32 = 0xFF00FF00;
+const demo_poison: u32 = 0xDEADBEEF;
+const demo_idle_budget: u32 = 500000;
+const demo_golden_crc: u32 = 0xE6B215C5;
+const demo_fnv_offset: u32 = 2166136261;
+const demo_fnv_prime: u32 = 16777619;
 
-const k_demo_fb_dim: u16 = 32;
-const k_demo_box_xy: i16 = 8;
-const k_demo_box_wh: u16 = 16;
+const demo_fb_dim: u16 = 32;
+const demo_box_xy: i16 = 8;
+const demo_box_wh: u16 = 16;
 
-const k_demo_hex_digits: usize = 8;
-const k_demo_nibble_bits: u5 = 4;
-const k_demo_nibble_mask: u32 = 0x0F;
-const k_demo_dlist_words: usize = 32;
+const demo_hex_digits: usize = 8;
+const demo_nibble_bits: u5 = 4;
+const demo_nibble_mask: u32 = 0x0F;
+const demo_dlist_words: usize = 32;
 
 const k_ra8_drw_writefmt_argb8888: u8 = 2;
 const k_ra8_drw_status_buserr_mask: u32 = (1 << 8) | (1 << 9) | (1 << 10);
@@ -51,13 +50,13 @@ const Ra8DrwRect = extern struct {
 extern fn ra8_drw_get_hwrevision(out_rev: *u32) callconv(.c) Ra8Err;
 extern fn ra8_drw_get_status(out_status: *u32) callconv(.c) Ra8Err;
 
-const k_demo_prefix = "drw: dlist crc=";
-const k_demo_ok_msg = " PASS\r\n";
-const k_demo_bad_msg = " FAIL\r\n";
-const k_demo_hex_lut = "0123456789ABCDEF";
+const demo_prefix = "drw: dlist crc=";
+const demo_ok_msg = " PASS\r\n";
+const demo_bad_msg = " FAIL\r\n";
+const demo_hex_lut = "0123456789ABCDEF";
 
-var g_dlist_fb: [@as(usize, k_demo_fb_dim) * @as(usize, k_demo_fb_dim)]u32 align(4) = @splat(0);
-var g_dlist_buf: [k_demo_dlist_words]u32 align(4) = @splat(0);
+var dlist_fb: [@as(usize, demo_fb_dim) * @as(usize, demo_fb_dim)]u32 align(4) = @splat(0);
+var dlist_buf: [demo_dlist_words]u32 align(4) = @splat(0);
 
 export var g_dlist_crc: u32 = 0;
 export var g_dlist_match: u32 = 0;
@@ -73,7 +72,7 @@ fn demo_panic_halt() noreturn {
 
 fn demo_setup_or_halt() void {
     const cfg = board.bringup.Cfg{
-        .console_baud = k_demo_baud,
+        .console_baud = demo_baud,
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
@@ -84,8 +83,8 @@ fn demo_setup_or_halt() void {
 
 fn demo_configure() Ra8Err {
     const cfg = Ra8DrwConfig{
-        .framebuffer_addr = @intFromPtr(&g_dlist_fb[0]),
-        .pitch_px = k_demo_fb_dim,
+        .framebuffer_addr = @intFromPtr(&dlist_fb[0]),
+        .pitch_px = demo_fb_dim,
         .format = k_ra8_drw_writefmt_argb8888,
         .enable_caches = false,
         .enable_buffered_writes = false,
@@ -100,21 +99,21 @@ fn demo_configure() Ra8Err {
 }
 
 fn demo_build_dlist(out_dl: *hal.drw.Dlist) Ra8Err {
-    var err = hal.drw.ra8_drw_dlist_begin(out_dl, &g_dlist_buf, @intCast(k_demo_dlist_words));
+    var err = hal.drw.ra8_drw_dlist_begin(out_dl, &dlist_buf, @intCast(demo_dlist_words));
     if (err != k_ra8_ok) return err;
     const clear = Ra8DrwRect{
         .x = 0,
         .y = 0,
-        .width_px = k_demo_fb_dim,
-        .height_px = k_demo_fb_dim,
+        .width_px = demo_fb_dim,
+        .height_px = demo_fb_dim,
         .color_argb8888 = 0x00000000,
     };
     const box = Ra8DrwRect{
-        .x = k_demo_box_xy,
-        .y = k_demo_box_xy,
-        .width_px = k_demo_box_wh,
-        .height_px = k_demo_box_wh,
-        .color_argb8888 = k_demo_fill_argb,
+        .x = demo_box_xy,
+        .y = demo_box_xy,
+        .width_px = demo_box_wh,
+        .height_px = demo_box_wh,
+        .color_argb8888 = demo_fill_argb,
     };
     err = hal.drw.ra8_drw_dlist_add_fill(out_dl, &clear);
     if (err != k_ra8_ok) return err;
@@ -124,33 +123,33 @@ fn demo_build_dlist(out_dl: *hal.drw.Dlist) Ra8Err {
 }
 
 fn demo_fb_hash() u32 {
-    const bytes: [*]const u8 = @ptrCast(&g_dlist_fb[0]);
-    const total = @sizeOf(@TypeOf(g_dlist_fb));
-    var hash: u32 = k_demo_fnv_offset;
+    const bytes: [*]const u8 = @ptrCast(&dlist_fb[0]);
+    const total = @sizeOf(@TypeOf(dlist_fb));
+    var hash: u32 = demo_fnv_offset;
     for (0..total) |i| {
         hash ^= bytes[i];
-        hash *%= k_demo_fnv_prime;
+        hash *%= demo_fnv_prime;
     }
     return hash;
 }
 
-fn demo_fmt_hex(crc: u32, out: *[k_demo_hex_digits]u8) void {
-    for (0..k_demo_hex_digits) |i| {
-        const shift: u5 = @intCast((k_demo_hex_digits - 1 - i) * k_demo_nibble_bits);
-        out[i] = k_demo_hex_lut[@intCast((crc >> shift) & k_demo_nibble_mask)];
+fn demo_fmt_hex(crc: u32, out: *[demo_hex_digits]u8) void {
+    for (0..demo_hex_digits) |i| {
+        const shift: u5 = @intCast((demo_hex_digits - 1 - i) * demo_nibble_bits);
+        out[i] = demo_hex_lut[@intCast((crc >> shift) & demo_nibble_mask)];
     }
 }
 
 fn demo_report(crc: u32, match: bool) void {
-    var hex: [k_demo_hex_digits]u8 = undefined;
+    var hex: [demo_hex_digits]u8 = undefined;
     demo_fmt_hex(crc, &hex);
-    _ = board.console.write(k_demo_prefix);
+    _ = board.console.write(demo_prefix);
     _ = board.console.write(&hex);
     if (match) {
-        _ = board.console.write(k_demo_ok_msg);
+        _ = board.console.write(demo_ok_msg);
         _ = board.leds.toggle(board.leds.led1);
     } else {
-        _ = board.console.write(k_demo_bad_msg);
+        _ = board.console.write(demo_bad_msg);
         _ = board.leds.toggle(board.leds.led2);
     }
 }
@@ -161,27 +160,27 @@ pub fn main() noreturn {
 
     if (demo_configure() != k_ra8_ok) demo_panic_halt();
 
-    var dl: hal.drw.Dlist = std.mem.zeroes(hal.drw.Dlist);
+    var dl: hal.drw.Dlist = .{ .buf = null, .cap_words = 0, .count = 0, .overflow = false, .terminated = false };
     if (demo_build_dlist(&dl) != k_ra8_ok) demo_panic_halt();
 
-    for (&g_dlist_fb) |*px| {
-        px.* = k_demo_poison;
+    for (&dlist_fb) |*px| {
+        px.* = demo_poison;
     }
 
     while (true) {
         if (hal.drw.ra8_drw_dlist_run(&dl) == k_ra8_ok) {
-            _ = hal.abi.ra8_drw_wait_idle(k_demo_idle_budget);
+            _ = hal.abi.ra8_drw_wait_idle(demo_idle_budget);
         }
         var status: u32 = 0;
         if (ra8_drw_get_status(&status) == k_ra8_ok) {
             @as(*volatile u32, &g_dlist_buserr).* |= (status & k_ra8_drw_status_buserr_mask);
         }
         const crc = demo_fb_hash();
-        const match = (crc == k_demo_golden_crc);
+        const match = (crc == demo_golden_crc);
         @as(*volatile u32, &g_dlist_crc).* = crc;
         @as(*volatile u32, &g_dlist_match).* = if (match) 1 else 0;
         demo_report(crc, match);
         @as(*volatile u32, &g_dlist_heartbeat).* +%= 1;
-        core.time.delayMs(k_demo_period_ms);
+        core.time.delayMs(demo_period_ms);
     }
 }

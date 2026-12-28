@@ -11,20 +11,20 @@ const hal = @import("ra8_hal");
 pub const panic = std.debug.no_panic;
 
 const k_ra8_ok: u16 = core.err.ok;
-const k_hil_baud: u32 = 115200;
-const k_pass_banner = "blink_m33_hal: m33 released PASS\r\n";
+const hil_baud: u32 = 115200;
+const pass_banner = "blink_m33_hal: m33 released PASS\r\n";
 
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
 fn consoleInit() bool {
-    const cfg: board.bringup.Cfg = .{ .console_baud = k_hil_baud };
+    const cfg: board.bringup.Cfg = .{ .console_baud = hil_baud };
     var out: board.bringup.Rates = .{};
     return board.bringup.run(&cfg, &out) == k_ra8_ok;
 }
 
 fn emitPass() void {
-    _ = board.console.write(k_pass_banner);
+    _ = board.console.write(pass_banner);
     _ = board.console.flush();
 }
 

@@ -16,26 +16,26 @@ const hal = @import("ra8_hal");
 pub const panic = std.debug.no_panic;
 
 const k_ra8_ok: u16 = 0;
-const k_baud: u32 = 115_200;
+const baud: u32 = 115_200;
 
 extern fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) callconv(.c) f64;
 
 pub export var g_sysdiag_dlm_lifecycle: u32 = 0;
 pub export var g_sysdiag_hw_probe: u32 = 0;
 
-const k_demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
-const k_dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
-const k_dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
+const demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
+const dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
+const dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
 
 const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-var s_ring: fw_log.DefaultRingLog = fw_log.DefaultRingLog.init(.info);
-var s_flush_buf: [2048]u8 = @splat(0);
-var s_dump_buf: [fw_log.crashdump.max_encoded_bytes]u8 = @splat(0);
-var s_shell_out: [512]u8 = @splat(0);
-var s_shell_len: usize = 0;
+var ring: fw_log.DefaultRingLog = fw_log.DefaultRingLog.init(.info);
+var flush_buf: [2048]u8 = @splat(0);
+var dump_buf: [fw_log.crashdump.max_encoded_bytes]u8 = @splat(0);
+var shell_out: [512]u8 = @splat(0);
+var shell_len: usize = 0;
 
 fn emit(s: []const u8) void {
     _ = board.console.write(s);
@@ -61,9 +61,9 @@ fn emitU32(val_in: u32) void {
 }
 
 fn dwtEnable() void {
-    k_demcr.* |= (1 << 24);
-    k_dwt_cyccnt.* = 0;
-    k_dwt_ctrl.* |= 1;
+    demcr.* |= (1 << 24);
+    dwt_cyccnt.* = 0;
+    dwt_ctrl.* |= 1;
     asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
 }
 
@@ -82,9 +82,9 @@ fn sinkWrite(raw: ?*anyopaque, off: u32, data: []const u8) bool {
 }
 
 fn shellWrite(_: ?*anyopaque, text: []const u8) usize {
-    const take = @min(text.len, s_shell_out.len - s_shell_len);
-    @memcpy(s_shell_out[s_shell_len .. s_shell_len + take], text[0..take]);
-    s_shell_len += take;
+    const take = @min(text.len, shell_out.len - shell_len);
+    @memcpy(shell_out[shell_len .. shell_len + take], text[0..take]);
+    shell_len += take;
     return take;
 }
 
@@ -92,18 +92,18 @@ fn noopSleep(_: ?*anyopaque, _: fw_log.PowerState) void {}
 
 fn runSysDiagChecks(cpu_hz: u32) bool {
     dwtEnable();
-    const t0 = k_dwt_cyccnt.*;
+    const t0 = dwt_cyccnt.*;
 
     // 1. Ring log + panic-flush encode/parse round-trip
-    s_ring.clear();
-    _ = s_ring.log(1000, .info, .kernel, 1, "ek-ra8d2 boot");
-    _ = s_ring.log(2000, .warn, .power, 1, "wake check");
-    _ = s_ring.log(3000, .err, .fs, 1, "crash test");
-    var sink_ctx: SinkCtx = .{ .buf = &s_flush_buf };
+    ring.clear();
+    _ = ring.log(1000, .info, .kernel, 1, "ek-ra8d2 boot");
+    _ = ring.log(2000, .warn, .power, 1, "wake check");
+    _ = ring.log(3000, .err, .fs, 1, "crash test");
+    var sink_ctx: SinkCtx = .{ .buf = &flush_buf };
     const sink: fw_log.ring_log.FlashSink = .{ .ctx = &sink_ctx, .writeFn = sinkWrite };
-    const flushed = s_ring.panicFlush(sink, 0, s_flush_buf.len) catch return false;
+    const flushed = ring.panicFlush(sink, 0, flush_buf.len) catch return false;
     var parsed_entries: [8]fw_log.ring_log.Entry = undefined;
-    const summary = fw_log.ring_log.parseFlushed(s_flush_buf[0..flushed.bytes_written], &parsed_entries) catch return false;
+    const summary = fw_log.ring_log.parseFlushed(flush_buf[0..flushed.bytes_written], &parsed_entries) catch return false;
     if (summary.decoded_entries != 3) return false;
 
     // 2. Crashdump CRC-protected encode/decode round-trip
@@ -113,8 +113,8 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
         .regs = .{ .pc = 0x0200_1234, .lr = 0x0200_1001, .sp = 0x2201_0000 },
         .fault = .{ .cfsr = 0x0000_8200, .hfsr = 0x4000_0000 },
     };
-    const enc_len = fw_log.crashdump.encode(&dump, &s_dump_buf) catch return false;
-    const decoded = fw_log.crashdump.decode(s_dump_buf[0..enc_len]) catch return false;
+    const enc_len = fw_log.crashdump.encode(&dump, &dump_buf) catch return false;
+    const decoded = fw_log.crashdump.decode(dump_buf[0..enc_len]) catch return false;
     if (decoded.regs.pc != 0x0200_1234 or decoded.fault_kind != .hard_fault) return false;
 
     // 3. Power-state governor wake-lock + deep-sleep transition/wake check
@@ -130,12 +130,12 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
     if (step.current == .active) return false;
 
     // 4. Interactive diagnostics shell command dispatch
-    s_shell_len = 0;
+    shell_len = 0;
     const out: fw_diag.Output = .{ .ctx = &dummy_ctx, .writeFn = shellWrite };
     const svc: fw_diag.Services = .{};
     var shell = fw_diag.Shell.init(svc, out, .{});
     shell.start();
-    if (s_shell_len == 0) return false;
+    if (shell_len == 0) return false;
 
     // 5. Silicon register + DLM + binary64 FPU sanity probes
     var dlm_st: hal.sys.dlm.DlmStatus = .{};
@@ -149,7 +149,7 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
     @as(*volatile u32, &g_sysdiag_hw_probe).* = mrcpfb ^ pwpr ^ p0_in ^ rstsr1;
     if (ra8_fpu_dp_madd(2.0, 3.0, 1.0) != 7.0) return false;
 
-    const total_cyc = k_dwt_cyccnt.* -% t0;
+    const total_cyc = dwt_cyccnt.* -% t0;
     emit("SYSDIAG_METRIC|cpu_hz=");
     emitU32(cpu_hz);
     emit("|ring_entries=");
@@ -157,7 +157,7 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
     emit("|dump_bytes=");
     emitU32(@intCast(enc_len));
     emit("|shell_bytes=");
-    emitU32(@intCast(s_shell_len));
+    emitU32(@intCast(shell_len));
     emit("|cyccnt=");
     emitU32(total_cyc);
     emit("\r\n");
@@ -166,7 +166,7 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
 }
 
 pub fn main() void {
-    const cfg: BringupCfg = .{ .console_baud = k_baud };
+    const cfg: BringupCfg = .{ .console_baud = baud };
     var out: BringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         emit("fw_sys_diag_hil: FAIL bringup\r\n");

@@ -8,22 +8,22 @@ const core = @import("fw_core");
 const k_ra8_ok: u32 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_clock_uart_console: u8 = 3;
-const k_fw_clock_module_uart: u8 = 2;
+const fw_clock_module_uart: u8 = 2;
 const k_ra8_psel_sci_async: u8 = 4;
 const k_ra8_sci_data_8: u8 = 8;
 const k_ra8_sci_parity_none: u8 = 0;
 const k_ra8_sci_stop_1: u8 = 0;
 
-const k_uart_irq_baud: u32 = 115200;
-const k_uart_irq_loop_ms: u32 = 100;
-const k_uart_irq_sci_chan: u8 = 8;
-const k_uart_irq_isr_prio: u8 = 4;
-const k_uart_irq_event_rxi: u16 = 0x122;
-const k_uart_irq_event_txi: u16 = 0x123;
-const k_uart_irq_event_tei: u16 = 0x124;
-const k_uart_irq_pin_txd: u16 = 3330;
-const k_uart_irq_pin_rxd: u16 = 3331;
-const k_uart_irq_banner = "uart_irq_echo ready\r\n";
+const uart_irq_baud: u32 = 115200;
+const uart_irq_loop_ms: u32 = 100;
+const uart_irq_sci_chan: u8 = 8;
+const uart_irq_isr_prio: u8 = 4;
+const uart_irq_event_rxi: u16 = 0x122;
+const uart_irq_event_txi: u16 = 0x123;
+const uart_irq_event_tei: u16 = 0x124;
+const uart_irq_pin_txd: u16 = 3330;
+const uart_irq_pin_rxd: u16 = 3331;
+const uart_irq_banner = "uart_irq_echo ready\r\n";
 
 const BringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -77,7 +77,7 @@ const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 
 pub export var g_uart_irq_echoes: u32 = 0;
-var s_uart_irq_rx_byte: u8 = 0;
+var uart_irq_rx_byte: u8 = 0;
 
 fn panicHalt() noreturn {
     while (true) {
@@ -86,24 +86,24 @@ fn panicHalt() noreturn {
 }
 
 fn rxiIsr(_: ?*anyopaque) callconv(.c) void {
-    ra8_sci_dispatch_rxi(k_uart_irq_sci_chan);
+    ra8_sci_dispatch_rxi(uart_irq_sci_chan);
 }
 
 fn txiIsr(_: ?*anyopaque) callconv(.c) void {
-    ra8_sci_dispatch_txi(k_uart_irq_sci_chan);
+    ra8_sci_dispatch_txi(uart_irq_sci_chan);
 }
 
 fn teiIsr(_: ?*anyopaque) callconv(.c) void {
-    ra8_sci_dispatch_eri(k_uart_irq_sci_chan);
+    ra8_sci_dispatch_eri(uart_irq_sci_chan);
 }
 
 fn rxCb(_: ?*anyopaque, byte: u8) callconv(.c) void {
     const p: *volatile u32 = &g_uart_irq_echoes;
     p.* += 1;
     _ = ra8_board_led_toggle(k_ra8_board_led1);
-    s_uart_irq_rx_byte = byte;
-    _ = ra8_sci_write(k_uart_irq_sci_chan, (&s_uart_irq_rx_byte)[0..1], 1);
-    _ = ra8_sci_read(k_uart_irq_sci_chan, (&s_uart_irq_rx_byte)[0..1], 1);
+    uart_irq_rx_byte = byte;
+    _ = ra8_sci_write(uart_irq_sci_chan, (&uart_irq_rx_byte)[0..1], 1);
+    _ = ra8_sci_read(uart_irq_sci_chan, (&uart_irq_rx_byte)[0..1], 1);
 }
 
 pub fn main() void {
@@ -112,33 +112,33 @@ pub fn main() void {
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
     var pclka_hz: u32 = 0;
     const clk_sci: ClockMod = .{
-        .kind = k_fw_clock_module_uart,
+        .kind = fw_clock_module_uart,
         .index = k_ra8_board_clock_uart_console,
     };
     if (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != k_ra8_ok) panicHalt();
-    if (ra8_pfs_route_peripheral(k_uart_irq_pin_txd, k_ra8_psel_sci_async, "uart_irq.txd8") != k_ra8_ok) panicHalt();
-    if (ra8_pfs_route_peripheral(k_uart_irq_pin_rxd, k_ra8_psel_sci_async, "uart_irq.rxd8") != k_ra8_ok) panicHalt();
+    if (ra8_pfs_route_peripheral(uart_irq_pin_txd, k_ra8_psel_sci_async, "uart_irq.txd8") != k_ra8_ok) panicHalt();
+    if (ra8_pfs_route_peripheral(uart_irq_pin_rxd, k_ra8_psel_sci_async, "uart_irq.rxd8") != k_ra8_ok) panicHalt();
 
     const sci_cfg: SciCfg = .{
-        .baud = k_uart_irq_baud,
+        .baud = uart_irq_baud,
         .data_bits = k_ra8_sci_data_8,
         .parity = k_ra8_sci_parity_none,
         .stop_bits = k_ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(k_uart_irq_sci_chan, &sci_cfg) != k_ra8_ok) panicHalt();
+    if (ra8_sci_init(uart_irq_sci_chan, &sci_cfg) != k_ra8_ok) panicHalt();
     if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
     if (ra8_isr_init() != k_ra8_ok) panicHalt();
-    if (ra8_isr_register(k_uart_irq_event_rxi, rxiIsr, null, k_uart_irq_isr_prio, null) != k_ra8_ok) panicHalt();
-    if (ra8_isr_register(k_uart_irq_event_txi, txiIsr, null, k_uart_irq_isr_prio, null) != k_ra8_ok) panicHalt();
-    if (ra8_isr_register(k_uart_irq_event_tei, teiIsr, null, k_uart_irq_isr_prio, null) != k_ra8_ok) panicHalt();
+    if (ra8_isr_register(uart_irq_event_rxi, rxiIsr, null, uart_irq_isr_prio, null) != k_ra8_ok) panicHalt();
+    if (ra8_isr_register(uart_irq_event_txi, txiIsr, null, uart_irq_isr_prio, null) != k_ra8_ok) panicHalt();
+    if (ra8_isr_register(uart_irq_event_tei, teiIsr, null, uart_irq_isr_prio, null) != k_ra8_ok) panicHalt();
 
-    _ = ra8_sci_write_polling(k_uart_irq_sci_chan, k_uart_irq_banner.ptr, k_uart_irq_banner.len);
-    if (ra8_sci_attach_rx_handler(k_uart_irq_sci_chan, rxCb, null) != k_ra8_ok) panicHalt();
-    if (ra8_sci_read(k_uart_irq_sci_chan, (&s_uart_irq_rx_byte)[0..1], 1) != k_ra8_ok) panicHalt();
+    _ = ra8_sci_write_polling(uart_irq_sci_chan, uart_irq_banner.ptr, uart_irq_banner.len);
+    if (ra8_sci_attach_rx_handler(uart_irq_sci_chan, rxCb, null) != k_ra8_ok) panicHalt();
+    if (ra8_sci_read(uart_irq_sci_chan, (&uart_irq_rx_byte)[0..1], 1) != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
 
     while (true) {
-        ra8_delay_ms(k_uart_irq_loop_ms);
+        ra8_delay_ms(uart_irq_loop_ms);
     }
 }

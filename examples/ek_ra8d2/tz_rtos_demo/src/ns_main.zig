@@ -6,15 +6,15 @@
 const rtos = @import("fw_rtos");
 
 const k_ra8_ok: u16 = 0;
-const k_ns_scb_vtor_addr: usize = 0xE000ED08;
-const k_ns_cpuclk_hz: u32 = 1_000_000_000;
+const ns_scb_vtor_addr: usize = 0xE000ED08;
+const ns_cpuclk_hz: u32 = 1_000_000_000;
 
-const k_ns_ui_thread_stack_size: usize = 2048;
-const k_ns_work_thread_stack_size: usize = 2048;
-const k_ns_ui_heartbeat_iters: u32 = 50;
-const k_ns_work_heartbeat_iters: u32 = 10;
-const k_ns_ui_sleep_ticks: u32 = 20;
-const k_ns_work_sleep_ticks: u32 = 100;
+const ns_ui_thread_stack_size: usize = 2048;
+const ns_work_thread_stack_size: usize = 2048;
+const ns_ui_heartbeat_iters: u32 = 50;
+const ns_work_heartbeat_iters: u32 = 10;
+const ns_ui_sleep_ticks: u32 = 20;
+const ns_work_sleep_ticks: u32 = 100;
 
 const rtos_cfg = rtos.KernelConfig{
     .max_threads = 4,
@@ -42,9 +42,9 @@ extern var g_ra8_ls_ns_run_start: u32;
 extern fn ra8_nsc_log_emit(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) u16;
 extern fn ra8_nsc_periph_init() callconv(.c) u16;
 
-var s_kernel: Kernel linksection(".ns_bss") = undefined;
-var s_ui_thread_stack: [k_ns_ui_thread_stack_size]u8 align(8) linksection(".ns_bss") = undefined;
-var s_work_thread_stack: [k_ns_work_thread_stack_size]u8 align(8) linksection(".ns_bss") = undefined;
+var kernel: Kernel linksection(".ns_bss") = undefined;
+var ui_thread_stack: [ns_ui_thread_stack_size]u8 align(8) linksection(".ns_bss") = undefined;
+var work_thread_stack: [ns_work_thread_stack_size]u8 align(8) linksection(".ns_bss") = undefined;
 
 export fn ns_nmi_halt() linksection(".ns_text") callconv(.c) noreturn {
     while (true) {
@@ -57,10 +57,10 @@ fn uiThreadEntry(_: usize) linksection(".ns_text") void {
     var count: u32 = 0;
     while (true) {
         count +%= 1;
-        if ((count % k_ns_ui_heartbeat_iters) == 0) {
+        if ((count % ns_ui_heartbeat_iters) == 0) {
             _ = ra8_nsc_log_emit("UI", "UI Loop: Refreshing screen layout...");
         }
-        s_kernel.sleep(k_ns_ui_sleep_ticks) catch {};
+        kernel.sleep(ns_ui_sleep_ticks) catch {};
     }
 }
 
@@ -69,10 +69,10 @@ fn workThreadEntry(_: usize) linksection(".ns_text") void {
     var count: u32 = 0;
     while (true) {
         count +%= 1;
-        if ((count % k_ns_work_heartbeat_iters) == 0) {
+        if ((count % ns_work_heartbeat_iters) == 0) {
             _ = ra8_nsc_log_emit("WORK", "Worker Loop: Reading battery & sensor state via NSC veneers");
         }
-        s_kernel.sleep(k_ns_work_sleep_ticks) catch {};
+        kernel.sleep(ns_work_sleep_ticks) catch {};
     }
 }
 
@@ -83,30 +83,30 @@ pub export fn ns_reset_handler() linksection(".ns_text") callconv(.c) noreturn {
         dst[0] = 0;
         dst += 1;
     }
-    const vtor: *volatile u32 = @ptrFromInt(k_ns_scb_vtor_addr);
+    const vtor: *volatile u32 = @ptrFromInt(ns_scb_vtor_addr);
     vtor.* = @intFromPtr(&g_ra8_ls_ns_run_start);
 
     if (ra8_nsc_periph_init() != k_ra8_ok) ns_nmi_halt();
     _ = ra8_nsc_log_emit("BOOT", "tz_rtos_demo: Non-Secure world online!");
 
-    s_kernel = Kernel.init();
-    Port.bind(&s_kernel);
-    Port.initLowLevel(k_ns_cpuclk_hz, rtos_cfg.tick_hz) catch ns_nmi_halt();
+    kernel = Kernel.init();
+    Port.bind(&kernel);
+    Port.initLowLevel(ns_cpuclk_hz, rtos_cfg.tick_hz) catch ns_nmi_halt();
 
-    _ = s_kernel.createThread(.{
+    _ = kernel.createThread(.{
         .name = "UI Thread",
         .entry = &uiThreadEntry,
         .priority = 10,
-        .stack = &s_ui_thread_stack,
+        .stack = &ui_thread_stack,
     }) catch ns_nmi_halt();
-    _ = s_kernel.createThread(.{
+    _ = kernel.createThread(.{
         .name = "Worker Thread",
         .entry = &workThreadEntry,
         .priority = 15,
-        .stack = &s_work_thread_stack,
+        .stack = &work_thread_stack,
     }) catch ns_nmi_halt();
 
-    _ = s_kernel.start() catch ns_nmi_halt();
+    _ = kernel.start() catch ns_nmi_halt();
     Port.startFirstThread();
 }
 

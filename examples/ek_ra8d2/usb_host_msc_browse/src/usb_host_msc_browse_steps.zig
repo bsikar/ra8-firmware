@@ -2,12 +2,12 @@
 
 const abi = @import("example_helpers").usb_api;
 
-const k_fat_oem = "RA8D2FW ".*;
-const k_fat_vol = "RA8D2 MRAM ".*;
-const k_fat_fst = "FAT16   ".*;
-const k_fat_fil = "MRAM    BIN".*;
+const fat_oem = "RA8D2FW ".*;
+const fat_vol = "RA8D2 MRAM ".*;
+const fat_fst = "FAT16   ".*;
+const fat_fil = "MRAM    BIN".*;
 
-var s_dbg_read_calls: u32 = 0;
+var dbg_read_calls: u32 = 0;
 
 fn put16(dst: [*]u8, value: u16) void {
     dst[0] = @intCast(value & 0xFF);
@@ -23,7 +23,7 @@ fn fillBoot(out: []u8) void {
     out[0] = 0xEB;
     out[1] = 0x3C;
     out[2] = 0x90;
-    @memcpy(out[3..11], &k_fat_oem);
+    @memcpy(out[3..11], &fat_oem);
     put16(out.ptr + 11, @intCast(abi.k_block_size));
     out[13] = 1;
     put16(out.ptr + 14, abi.k_fat_reserved_sectors);
@@ -37,8 +37,8 @@ fn fillBoot(out: []u8) void {
     out[36] = 0x80;
     out[38] = 0x29;
     put32(out.ptr + 39, 0x52A8D20A);
-    @memcpy(out[43..54], &k_fat_vol);
-    @memcpy(out[54..62], &k_fat_fst);
+    @memcpy(out[43..54], &fat_vol);
+    @memcpy(out[54..62], &fat_fst);
     out[510] = 0x55;
     out[511] = 0xAA;
 }
@@ -61,10 +61,10 @@ fn fillFat(fat_sector: u32, out: []u8) void {
 
 fn fillRoot(root_sector: u32, out: []u8) void {
     if (root_sector != 0) return;
-    @memcpy(out[0..11], &k_fat_vol);
+    @memcpy(out[0..11], &fat_vol);
     out[11] = 0x08;
     const ent = out[32..];
-    @memcpy(ent[0..11], &k_fat_fil);
+    @memcpy(ent[0..11], &fat_fil);
     ent[11] = 0x01;
     put16(ent.ptr + 26, abi.k_fat_first_cluster);
     put32(ent.ptr + 28, abi.k_mram_bytes);
@@ -84,8 +84,8 @@ fn fillSector(lba: u32, out: []u8) void {
 }
 
 pub fn mscRead(_: ?*anyopaque, _: u32, data: [*]u8, blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
-    const p_calls: *volatile u32 = &s_dbg_read_calls;
-    p_calls.* += 1;
+    const calls_ptr: *volatile u32 = &dbg_read_calls;
+    calls_ptr.* += 1;
     if (lba + blocks > abi.k_fat_total_sectors) {
         media_status.* = 0x05 | (0x21 << 8);
         return abi.k_ux_error;

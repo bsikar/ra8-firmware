@@ -18,15 +18,15 @@ const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_null_ptr: u16 = core.err.null_ptr;
 const k_ra8_err_invalid_arg: u16 = core.err.invalid_arg;
 
-const k_cam_yuv_luma_black: i32 = 16;
-const k_cam_yuv_chroma_mid: i32 = 128;
-const k_cam_yuv_luma_scale: i32 = 298;
-const k_cam_yuv_red_cr: i32 = 409;
-const k_cam_yuv_green_cb: i32 = 100;
-const k_cam_yuv_green_cr: i32 = 208;
-const k_cam_yuv_blue_cb: i32 = 516;
-const k_cam_yuv_rounding: i32 = 128;
-const k_cam_yuv_shift: u5 = 8;
+const cam_yuv_luma_black: i32 = 16;
+const cam_yuv_chroma_mid: i32 = 128;
+const cam_yuv_luma_scale: i32 = 298;
+const cam_yuv_red_cr: i32 = 409;
+const cam_yuv_green_cb: i32 = 100;
+const cam_yuv_green_cr: i32 = 208;
+const cam_yuv_blue_cb: i32 = 516;
+const cam_yuv_rounding: i32 = 128;
+const cam_yuv_shift: u5 = 8;
 
 const CamRgb = struct {
     red: u8,
@@ -47,14 +47,14 @@ fn clamp(component: i32) u8 {
 }
 
 fn ycbcrToRgb(y: u8, cb: u8, cr: u8) CamRgb {
-    var luma: i32 = @as(i32, y) - k_cam_yuv_luma_black;
+    var luma: i32 = @as(i32, y) - cam_yuv_luma_black;
     if (luma < 0) luma = 0;
-    const blue_delta: i32 = @as(i32, cb) - k_cam_yuv_chroma_mid;
-    const red_delta: i32 = @as(i32, cr) - k_cam_yuv_chroma_mid;
+    const blue_delta: i32 = @as(i32, cb) - cam_yuv_chroma_mid;
+    const red_delta: i32 = @as(i32, cr) - cam_yuv_chroma_mid;
     return .{
-        .red = clamp((k_cam_yuv_luma_scale * luma + k_cam_yuv_red_cr * red_delta + k_cam_yuv_rounding) >> k_cam_yuv_shift),
-        .green = clamp((k_cam_yuv_luma_scale * luma - k_cam_yuv_green_cb * blue_delta - k_cam_yuv_green_cr * red_delta + k_cam_yuv_rounding) >> k_cam_yuv_shift),
-        .blue = clamp((k_cam_yuv_luma_scale * luma + k_cam_yuv_blue_cb * blue_delta + k_cam_yuv_rounding) >> k_cam_yuv_shift),
+        .red = clamp((cam_yuv_luma_scale * luma + cam_yuv_red_cr * red_delta + cam_yuv_rounding) >> cam_yuv_shift),
+        .green = clamp((cam_yuv_luma_scale * luma - cam_yuv_green_cb * blue_delta - cam_yuv_green_cr * red_delta + cam_yuv_rounding) >> cam_yuv_shift),
+        .blue = clamp((cam_yuv_luma_scale * luma + cam_yuv_blue_cb * blue_delta + cam_yuv_rounding) >> cam_yuv_shift),
     };
 }
 

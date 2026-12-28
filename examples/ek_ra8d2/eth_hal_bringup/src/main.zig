@@ -9,7 +9,7 @@ const hal = @import("ra8_hal");
 const k_ra8_ok: u16 = 0;
 const k_ra8_mstp_eswm: u16 = 542;
 const k_ra8_eth_mii_port_1: u8 = 1;
-const k_ehb_baud: u32 = 115_200;
+const ehb_baud: u32 = 115_200;
 
 const msg_boot = "eth-hal: boot\r\n";
 const msg_eswclk = "eth-hal: eswclk_init rc=";
@@ -55,7 +55,7 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .console_baud = k_ehb_baud };
+    const bringup_cfg = BringupCfg{ .console_baud = ehb_baud };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
 }

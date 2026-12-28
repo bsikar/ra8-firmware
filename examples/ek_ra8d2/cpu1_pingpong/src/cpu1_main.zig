@@ -4,9 +4,9 @@
 //! CPU1 (Cortex-M33) ping-pong responder.
 //! [Ring 1 / app] {World: NS}
 
-const k_shared_addr: usize = 0x22100000;
-const k_magic_ping: u32 = 0x1234;
-const k_magic_pong: u32 = 0x4321;
+const shared_addr: usize = 0x22100000;
+const magic_ping: u32 = 0x1234;
+const magic_pong: u32 = 0x4321;
 
 const Cpu1PingpongShared = extern struct {
     ping_seq: u32,
@@ -23,7 +23,7 @@ extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
 inline fn sharedBlock() *volatile Cpu1PingpongShared {
-    return @ptrFromInt(k_shared_addr);
+    return @ptrFromInt(shared_addr);
 }
 
 fn cpu1Main() noreturn {
@@ -37,10 +37,10 @@ fn cpu1Main() noreturn {
         last_observed = shared.ping_seq;
 
         const got = shared.ping_payload;
-        if (got != k_magic_ping) {
+        if (got != magic_ping) {
             shared.pong_payload = 0;
         } else {
-            shared.pong_payload = k_magic_pong;
+            shared.pong_payload = magic_pong;
         }
         asm volatile ("dsb" ::: .{ .memory = true });
         shared.pong_seq = last_observed;

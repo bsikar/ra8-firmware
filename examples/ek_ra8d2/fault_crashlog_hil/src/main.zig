@@ -3,18 +3,17 @@
 //!
 //! Cross-reset crash-log + reset-loop guard HIL demo (EK-RA8D2).
 
-const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_exc_magic_valid: u32 = 4195868333;
-const k_fc_uart_baud: u32 = 115_200;
-const k_fc_synth_exc: u32 = 6;
-const k_fc_synth_pc: u32 = 0x0200_1234;
-const k_fc_synth_lr: u32 = 0x0200_1200;
-const k_fc_synth_cfsr: u32 = 0x0200_0000;
+const fc_uart_baud: u32 = 115_200;
+const fc_synth_exc: u32 = 6;
+const fc_synth_pc: u32 = 0x0200_1234;
+const fc_synth_lr: u32 = 0x0200_1200;
+const fc_synth_cfsr: u32 = 0x0200_0000;
 
 const msg_boot = "crashlog: boot\r\n";
 const msg_fail = "crashlog: FAIL init\r\n";
@@ -88,7 +87,7 @@ fn panicHalt(msg: []const u8) noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .console_baud = k_fc_uart_baud };
+    const bringup_cfg = BringupCfg{ .console_baud = fc_uart_baud };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         panicHalt(msg_fail);
@@ -106,12 +105,19 @@ fn printRecord(rec: *const CrashlogRecord) void {
 }
 
 fn makeSynth(out: *ExcLast) void {
-    out.* = std.mem.zeroes(ExcLast);
+    out.* = .{
+        .magic = 0,
+        .exc_number = 0,
+        .frame = .{ .r0 = 0, .r1 = 0, .r2 = 0, .r3 = 0, .r12 = 0, .lr = 0, .pc = 0, .xpsr = 0 },
+        .diag = .{ .cfsr = 0, .hfsr = 0, .dfsr = 0, .bfar = 0, .mmfar = 0, .afsr = 0, .sfsr = 0, .sfar = 0 },
+        .frame_ptr = 0,
+        .nmisr = 0,
+    };
     out.magic = k_ra8_exc_magic_valid;
-    out.exc_number = k_fc_synth_exc;
-    out.frame.pc = k_fc_synth_pc;
-    out.frame.lr = k_fc_synth_lr;
-    out.diag.cfsr = k_fc_synth_cfsr;
+    out.exc_number = fc_synth_exc;
+    out.frame.pc = fc_synth_pc;
+    out.frame.lr = fc_synth_lr;
+    out.diag.cfsr = fc_synth_cfsr;
 }
 
 pub fn main() void {
@@ -122,7 +128,14 @@ pub fn main() void {
 
     core.crashlog.install();
 
-    var rec = std.mem.zeroes(CrashlogRecord);
+    var rec: CrashlogRecord = .{ .magic = 0, .crc = 0, .boot_loops = 0, .fault = .{
+        .magic = 0,
+        .exc_number = 0,
+        .frame = .{ .r0 = 0, .r1 = 0, .r2 = 0, .r3 = 0, .r12 = 0, .lr = 0, .pc = 0, .xpsr = 0 },
+        .diag = .{ .cfsr = 0, .hfsr = 0, .dfsr = 0, .bfar = 0, .mmfar = 0, .afsr = 0, .sfsr = 0, .sfar = 0 },
+        .frame_ptr = 0,
+        .nmisr = 0,
+    } };
     if (core.crashlog.peek(&rec)) {
         printRecord(&rec);
         if (core.crashlog.safeModeRequested()) {
@@ -134,7 +147,14 @@ pub fn main() void {
         printStr(msg_none);
     }
 
-    var synth = std.mem.zeroes(ExcLast);
+    var synth: ExcLast = .{
+        .magic = 0,
+        .exc_number = 0,
+        .frame = .{ .r0 = 0, .r1 = 0, .r2 = 0, .r3 = 0, .r12 = 0, .lr = 0, .pc = 0, .xpsr = 0 },
+        .diag = .{ .cfsr = 0, .hfsr = 0, .dfsr = 0, .bfar = 0, .mmfar = 0, .afsr = 0, .sfsr = 0, .sfar = 0 },
+        .frame_ptr = 0,
+        .nmisr = 0,
+    };
     makeSynth(&synth);
     core.crashlog.recordFault(&synth);
 

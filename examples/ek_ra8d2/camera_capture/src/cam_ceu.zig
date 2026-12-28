@@ -14,17 +14,17 @@ const k_ra8_err_gpio_conflict: u16 = 0x0205;
 
 const k_ra8_port0_base_addr: usize = 0x40400000;
 const k_ra8_port_stride: usize = 0x20;
-const k_port_pcntr2_off: usize = 0x04;
+const port_pcntr2_off: usize = 0x04;
 
 const k_ra8_pull_none: u8 = 0;
 
-const k_cam_sync_samples: u32 = 2000000;
-const k_cam_data_d2_pin_bit: u5 = 5;
-const k_cam_data_d5_out_bit: u5 = 5;
-const k_cam_data_d7_out_bit: u5 = 7;
-const k_cam_long_line_pclk: u32 = 1024;
-const k_u32_max: u32 = 0xFFFFFFFF;
-const k_u8_max: u8 = 0xFF;
+const cam_sync_samples: u32 = 2000000;
+const cam_data_d2_pin_bit: u5 = 5;
+const cam_data_d5_out_bit: u5 = 5;
+const cam_data_d7_out_bit: u5 = 7;
+const cam_long_line_pclk: u32 = 1024;
+const u32_max: u32 = 0xFFFFFFFF;
+const u8_max: u8 = 0xFF;
 
 pub const CamCeuSyncProbe = extern struct {
     vsync_edges: u32 = 0,
@@ -80,7 +80,7 @@ const CamSyncState = struct {
     prior_data: u8 = 0,
 };
 
-const s_ceu_pins = [_]CamCeuPin{
+const ceu_pins = [_]CamCeuPin{
     .{ .port = 4, .pin = 0 },
     .{ .port = 9, .pin = 2 },
     .{ .port = 4, .pin = 5 },
@@ -101,21 +101,21 @@ inline fn ra8Pin(port: u8, pin: u8) u16 {
 }
 
 inline fn pcntr2Ptr(port: u8) *volatile u32 {
-    return @ptrFromInt(k_ra8_port0_base_addr + @as(usize, port) * k_ra8_port_stride + k_port_pcntr2_off);
+    return @ptrFromInt(k_ra8_port0_base_addr + @as(usize, port) * k_ra8_port_stride + port_pcntr2_off);
 }
 
 fn releaseProbePins(count: usize) void {
-    const bounded = @min(count, s_ceu_pins.len);
+    const bounded = @min(count, ceu_pins.len);
     const pins = hal.abi.ra8_pin_interface_default();
     for (0..bounded) |i| {
-        _ = pins.release(pins.ctx, ra8Pin(s_ceu_pins[i].port, s_ceu_pins[i].pin));
+        _ = pins.release(pins.ctx, ra8Pin(ceu_pins[i].port, ceu_pins[i].pin));
     }
 }
 
 fn claimProbePins() u16 {
     const pins = hal.abi.ra8_pin_interface_default();
-    for (0..s_ceu_pins.len) |i| {
-        const pin = ra8Pin(s_ceu_pins[i].port, s_ceu_pins[i].pin);
+    for (0..ceu_pins.len) |i| {
+        const pin = ra8Pin(ceu_pins[i].port, ceu_pins[i].pin);
         if (pins.input_init(pins.ctx, pin, k_ra8_pull_none) != k_ra8_ok) {
             releaseProbePins(i);
             return k_ra8_err_gpio_conflict;
@@ -139,12 +139,12 @@ inline fn readProbeData(ports: *const CamProbePorts) u8 {
     const p9 = ports.port9.*;
     const b0 = (p4 >> 0) & 1;
     const b1 = ((p9 >> 2) & 1) << 1;
-    const b2 = ((p4 >> k_cam_data_d2_pin_bit) & 1) << 2;
+    const b2 = ((p4 >> cam_data_d2_pin_bit) & 1) << 2;
     const b3 = ((p4 >> 6) & 1) << 3;
     const b4 = ((p7 >> 0) & 1) << 4;
-    const b5 = ((p7 >> 1) & 1) << k_cam_data_d5_out_bit;
+    const b5 = ((p7 >> 1) & 1) << cam_data_d5_out_bit;
     const b6 = ((p7 >> 2) & 1) << 6;
-    const b7 = ((p7 >> 3) & 1) << k_cam_data_d7_out_bit;
+    const b7 = ((p7 >> 3) & 1) << cam_data_d7_out_bit;
     return @truncate(b0 | b1 | b2 | b3 | b4 | b5 | b6 | b7);
 }
 
@@ -159,11 +159,11 @@ fn syncStateInit(prior: u32) CamSyncState {
         .run_samples = 1,
         .run_start_cycles = now,
         .prior_pclk_cycles = now,
-        .high_min = k_u32_max,
-        .low_min = k_u32_max,
-        .high_cycles_min = k_u32_max,
-        .data_min = k_u8_max,
-        .data_and = k_u8_max,
+        .high_min = u32_max,
+        .low_min = u32_max,
+        .high_cycles_min = u32_max,
+        .data_min = u8_max,
+        .data_and = u8_max,
     };
 }
 
@@ -214,19 +214,19 @@ inline fn recordSyncSample(ports: *const CamProbePorts, current: u32, state: *Ca
 
 fn measureSync(ports: *const CamProbePorts, sync_mask: u32, probe: *CamCeuSyncProbe) void {
     var state = syncStateInit(readProbeSync(ports, sync_mask));
-    probe.pclk_half_cycles_min = k_u32_max;
+    probe.pclk_half_cycles_min = u32_max;
     var i: u32 = 0;
-    while (i < k_cam_sync_samples) : (i += 1) {
+    while (i < cam_sync_samples) : (i += 1) {
         recordSyncSample(ports, readProbeSync(ports, sync_mask), &state, probe);
     }
-    probe.hsync_high_min = if (state.high_min == k_u32_max) 0 else state.high_min;
+    probe.hsync_high_min = if (state.high_min == u32_max) 0 else state.high_min;
     probe.hsync_high_max = state.high_max;
-    probe.hsync_low_min = if (state.low_min == k_u32_max) 0 else state.low_min;
+    probe.hsync_low_min = if (state.low_min == u32_max) 0 else state.low_min;
     probe.hsync_low_max = state.low_max;
-    probe.hsync_high_cycles_min = if (state.high_cycles_min == k_u32_max) 0 else state.high_cycles_min;
+    probe.hsync_high_cycles_min = if (state.high_cycles_min == u32_max) 0 else state.high_cycles_min;
     probe.hsync_high_cycles_max = state.high_cycles_max;
-    probe.pclk_half_cycles_min = if (probe.pclk_half_cycles_min == k_u32_max) 0 else probe.pclk_half_cycles_min;
-    probe.data_min = if (state.data_min == k_u8_max) 0 else state.data_min;
+    probe.pclk_half_cycles_min = if (probe.pclk_half_cycles_min == u32_max) 0 else probe.pclk_half_cycles_min;
+    probe.data_min = if (state.data_min == u8_max) 0 else state.data_min;
     probe.data_max = state.data_max;
     probe.data_and = if (probe.data_samples == 0) 0 else state.data_and;
     probe.data_or = state.data_or;
@@ -235,18 +235,18 @@ fn measureSync(ports: *const CamProbePorts, sync_mask: u32, probe: *CamCeuSyncPr
 fn measureLines(ports: *const CamProbePorts, sync_mask: u32, probe: *CamCeuSyncProbe) void {
     var prior = readProbeSync(ports, sync_mask);
     var i: u32 = 0;
-    while (i < k_cam_sync_samples and (prior & (@as(u32, 1) << 3)) != 0) : (i += 1) {
+    while (i < cam_sync_samples and (prior & (@as(u32, 1) << 3)) != 0) : (i += 1) {
         prior = readProbeSync(ports, sync_mask);
     }
     i = 0;
-    while (i < k_cam_sync_samples and (prior & (@as(u32, 1) << 3)) == 0) : (i += 1) {
+    while (i < cam_sync_samples and (prior & (@as(u32, 1) << 3)) == 0) : (i += 1) {
         prior = readProbeSync(ports, sync_mask);
     }
     var line_pclk: u32 = 0;
     var line_sum: u32 = 0;
-    var line_min: u32 = k_u32_max;
+    var line_min: u32 = u32_max;
     i = 0;
-    while (i < k_cam_sync_samples) : (i += 1) {
+    while (i < cam_sync_samples) : (i += 1) {
         const current = readProbeSync(ports, sync_mask);
         const changed = current ^ prior;
         if ((changed & (@as(u32, 1) << 4)) != 0 and (current & (@as(u32, 1) << 4)) != 0 and (current & (@as(u32, 1) << 3)) != 0) {
@@ -256,13 +256,13 @@ fn measureLines(ports: *const CamProbePorts, sync_mask: u32, probe: *CamCeuSyncP
             line_min = @min(line_pclk, line_min);
             probe.line_pclk_max = @max(line_pclk, probe.line_pclk_max);
             line_sum +%= line_pclk;
-            if (line_pclk > k_cam_long_line_pclk) probe.line_pclk_long +%= 1;
+            if (line_pclk > cam_long_line_pclk) probe.line_pclk_long +%= 1;
             probe.measured_lines +%= 1;
             line_pclk = 0;
         }
         prior = current;
     }
-    probe.line_pclk_min = if (line_min == k_u32_max) 0 else line_min;
+    probe.line_pclk_min = if (line_min == u32_max) 0 else line_min;
     probe.line_pclk_mean = if (probe.measured_lines == 0) 0 else line_sum / probe.measured_lines;
 }
 
@@ -275,6 +275,6 @@ pub fn cam_probe_sync_activity(out_opt: ?*CamCeuSyncProbe) callconv(.c) u16 {
     const sync_mask: u32 = (@as(u32, 1) << 2) | (@as(u32, 1) << 3) | (@as(u32, 1) << 4);
     measureSync(&ports, sync_mask, out_probe);
     measureLines(&ports, sync_mask, out_probe);
-    releaseProbePins(s_ceu_pins.len);
+    releaseProbePins(ceu_pins.len);
     return k_ra8_ok;
 }

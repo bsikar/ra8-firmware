@@ -17,15 +17,15 @@ const k_ra8_wdt_window_end_0: u8 = 3;
 const k_ra8_wdt_on_expiry_reset: u8 = 1;
 const k_ra8_wdt_sleep_stop_count: u8 = 1;
 
-const k_reset_cause_all_mask: u32 = 0x7FFFFFFF;
-const k_wdt_rr_baud: u32 = 115200;
-const k_wdt_rr_refresh_ms: u32 = 50;
-const k_wdt_rr_arm_iters: u32 = 30;
+const reset_cause_all_mask: u32 = 0x7FFFFFFF;
+const wdt_rr_baud: u32 = 115200;
+const wdt_rr_refresh_ms: u32 = 50;
+const wdt_rr_arm_iters: u32 = 30;
 
-const k_msg_pwr = "wdt_rr: boot reason=power_on\r\n";
-const k_msg_recovered = "wdt: reset_by=watchdog\r\n";
-const k_msg_other = "wdt_rr: boot reason=other\r\n";
-const k_msg_arming = "wdt_rr: arming WWDT for reset\r\n";
+const msg_pwr = "wdt_rr: boot reason=power_on\r\n";
+const msg_recovered = "wdt: reset_by=watchdog\r\n";
+const msg_other = "wdt_rr: boot reason=other\r\n";
+const msg_arming = "wdt_rr: arming WWDT for reset\r\n";
 
 const BringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -69,9 +69,9 @@ fn panicHalt() noreturn {
 }
 
 fn bannerFor(cause: u8) []const u8 {
-    if (cause == k_ra8_reset_cause_power_on) return k_msg_pwr;
-    if (cause == k_ra8_reset_cause_wdt0) return k_msg_recovered;
-    return k_msg_other;
+    if (cause == k_ra8_reset_cause_power_on) return msg_pwr;
+    if (cause == k_ra8_reset_cause_wdt0) return msg_recovered;
+    return msg_other;
 }
 
 fn setupOrHalt() void {
@@ -79,7 +79,7 @@ fn setupOrHalt() void {
     var bout: BringupOut = .{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
     if (ra8_reset_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_wdt_rr_baud) != k_ra8_ok) panicHalt();
+    if (ra8_board_uart_console_init(wdt_rr_baud) != k_ra8_ok) panicHalt();
     if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
 }
 
@@ -89,7 +89,7 @@ pub fn main() void {
 
     var cause: u8 = k_ra8_reset_cause_unknown;
     _ = ra8_reset_get_cause(&cause);
-    _ = ra8_reset_clear_cause(k_reset_cause_all_mask);
+    _ = ra8_reset_clear_cause(reset_cause_all_mask);
     const msg = bannerFor(cause);
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
 
@@ -106,11 +106,11 @@ pub fn main() void {
         .stop_in_sleep = k_ra8_wdt_sleep_stop_count,
     };
     if (ra8_wdt_init(&cfg) != k_ra8_ok) panicHalt();
-    _ = ra8_board_uart_console_write(k_msg_arming.ptr, k_msg_arming.len);
-    for (0..k_wdt_rr_arm_iters) |_| {
+    _ = ra8_board_uart_console_write(msg_arming.ptr, msg_arming.len);
+    for (0..wdt_rr_arm_iters) |_| {
         _ = ra8_wdt_refresh_for(k_ra8_wdt0);
         _ = ra8_board_led_toggle(k_ra8_board_led1);
-        ra8_delay_ms(k_wdt_rr_refresh_ms);
+        ra8_delay_ms(wdt_rr_refresh_ms);
     }
     panicHalt();
 }

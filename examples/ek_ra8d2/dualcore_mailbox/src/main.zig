@@ -5,14 +5,14 @@ const hal = @import("ra8_hal");
 const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 
-const k_dualcore_mailbox_hil_baud: u32 = 115200;
-const k_dualcore_mailbox_addr: usize = 0x22100000;
-const k_dualcore_m33_signature: u32 = 33;
-const k_dualcore_m33_mul: u32 = 3;
-const k_dualcore_m33_add: u32 = 1;
-const k_dualcore_poll_budget: u32 = 20000000;
-const k_m85_demo_rounds: u32 = 6;
-const k_m85_heartbeat_nop: u32 = 4000000;
+const dualcore_mailbox_hil_baud: u32 = 115200;
+const dualcore_mailbox_addr: usize = 0x22100000;
+const dualcore_m33_signature: u32 = 33;
+const dualcore_m33_mul: u32 = 3;
+const dualcore_m33_add: u32 = 1;
+const dualcore_poll_budget: u32 = 20000000;
+const m85_demo_rounds: u32 = 6;
+const m85_heartbeat_nop: u32 = 4000000;
 
 const DualcoreMailbox = extern struct {
     request_seq: u32,
@@ -26,26 +26,26 @@ const DualcoreMailbox = extern struct {
 extern var g_ra8_ls_cpu1_mram_start: u32;
 extern var g_ra8_ls_cpu1_stack_top: u32;
 
-const k_dualcore_mailbox_pass_banner = "dualcore_mailbox: 6 rounds PASS\r\n";
+const dualcore_mailbox_pass_banner = "dualcore_mailbox: 6 rounds PASS\r\n";
 
 fn dualcore_mailbox() *volatile DualcoreMailbox {
-    return @ptrFromInt(k_dualcore_mailbox_addr);
+    return @ptrFromInt(dualcore_mailbox_addr);
 }
 
 fn dualcore_mailbox_hil_console_init() bool {
-    const cfg = board.bringup.Cfg{ .console_baud = k_dualcore_mailbox_hil_baud };
+    const cfg = board.bringup.Cfg{ .console_baud = dualcore_mailbox_hil_baud };
     var out = board.bringup.Rates{};
     return board.bringup.run(&cfg, &out) == k_ra8_ok;
 }
 
 fn dualcore_mailbox_hil_emit_pass() void {
-    _ = board.console.write(k_dualcore_mailbox_pass_banner);
+    _ = board.console.write(dualcore_mailbox_pass_banner);
     _ = board.console.flush();
 }
 
 fn wait_for_reply(mb: *const volatile DualcoreMailbox, target: u32) bool {
     var i: u32 = 0;
-    while (i < k_dualcore_poll_budget) : (i += 1) {
+    while (i < dualcore_poll_budget) : (i += 1) {
         if (mb.reply_seq == target) return true;
     }
     return false;
@@ -53,8 +53,8 @@ fn wait_for_reply(mb: *const volatile DualcoreMailbox, target: u32) bool {
 
 fn wait_for_m33_boot(mb: *const volatile DualcoreMailbox) bool {
     var i: u32 = 0;
-    while (i < k_dualcore_poll_budget) : (i += 1) {
-        if (mb.m33_signature == k_dualcore_m33_signature) return true;
+    while (i < dualcore_poll_budget) : (i += 1) {
+        if (mb.m33_signature == dualcore_m33_signature) return true;
     }
     return false;
 }
@@ -64,7 +64,7 @@ fn ping_once(mb: *volatile DualcoreMailbox, seq: u32) bool {
     asm volatile ("dsb" ::: .{ .memory = true });
     mb.request_seq = seq;
     if (!wait_for_reply(mb, seq)) return false;
-    const expected = seq *% k_dualcore_m33_mul +% k_dualcore_m33_add;
+    const expected = seq *% dualcore_m33_mul +% dualcore_m33_add;
     return mb.reply == expected;
 }
 
@@ -92,7 +92,7 @@ fn heartbeat_loop(mb: *volatile DualcoreMailbox, seq0: u32) noreturn {
     var seq = seq0;
     while (true) {
         var d: u32 = 0;
-        while (d < k_m85_heartbeat_nop) : (d += 1) {
+        while (d < m85_heartbeat_nop) : (d += 1) {
             asm volatile ("nop");
         }
         seq +%= 1;
@@ -141,7 +141,7 @@ pub fn main() noreturn {
     var seq: u32 = 0;
     var ok_rounds: u32 = 0;
     var r: u32 = 0;
-    while (r < k_m85_demo_rounds) : (r += 1) {
+    while (r < m85_demo_rounds) : (r += 1) {
         seq +%= 1;
         if (do_round(mb, seq)) {
             ok_rounds += 1;
@@ -150,7 +150,7 @@ pub fn main() noreturn {
 
     core.log.emitInfoVal("M85", "demo done; total M33 replies", mb.m33_replies);
     core.log.emitInfo("M85", "both cores confirmed alive -- idle heartbeat follows");
-    if (ok_rounds == k_m85_demo_rounds) {
+    if (ok_rounds == m85_demo_rounds) {
         dualcore_mailbox_hil_emit_pass();
     }
     heartbeat_loop(mb, seq);

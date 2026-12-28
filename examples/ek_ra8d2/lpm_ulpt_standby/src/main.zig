@@ -13,11 +13,11 @@ const k_ra8_isr_prio_default: u8 = 8;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
 
-const k_lus_baud: u32 = 115200;
-const k_lus_period_ticks: u32 = 0x4000;
+const lus_baud: u32 = 115200;
+const lus_period_ticks: u32 = 0x4000;
 
-const s_lus_boot_msg = "lpm_ulpt: boot\r\n";
-const s_lus_wake_msg = "lpm_ulpt: wake\r\n";
+const lus_boot_msg = "lpm_ulpt: boot\r\n";
+const lus_wake_msg = "lpm_ulpt: wake\r\n";
 
 pub export var g_lpm_ulpt_wake_count: u32 = 0;
 
@@ -33,7 +33,7 @@ fn ulptIsr(_: ?*anyopaque) callconv(.c) void {
 }
 
 fn setupOrHalt() void {
-    const cfg: board.bringup.Cfg = .{ .console_baud = k_lus_baud };
+    const cfg: board.bringup.Cfg = .{ .console_baud = lus_baud };
     var out: board.bringup.Rates = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 
@@ -61,12 +61,12 @@ pub fn main() void {
     if (armWake() != k_ra8_ok) panicHalt();
     hal.isr.enableGlobals();
 
-    _ = board.console.write(s_lus_boot_msg);
+    _ = board.console.write(lus_boot_msg);
     _ = board.console.flush();
 
     while (true) {
-        if (hal.abi.ra8_lpm_ulpt_standby_ticks(k_lus_period_ticks) != k_ra8_ok) break;
-        if (board.console.write(s_lus_wake_msg) != k_ra8_ok) break;
+        if (hal.abi.ra8_lpm_ulpt_standby_ticks(lus_period_ticks) != k_ra8_ok) break;
+        if (board.console.write(lus_wake_msg) != k_ra8_ok) break;
         _ = board.console.flush();
     }
     panicHalt();

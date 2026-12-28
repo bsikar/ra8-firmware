@@ -10,15 +10,15 @@ const k_ra8_reset_cause_unknown: u8 = 0;
 const k_ra8_reset_cause_power_on: u8 = 1;
 const k_ra8_reset_cause_iwdt: u8 = 11;
 
-const k_ms_per_sec: u32 = 1000;
-const k_wdt_demo_baud: u32 = 115200;
-const k_wdt_demo_refresh_ms: u32 = 100;
-const k_wdt_demo_alive_seconds: u32 = 30;
+const ms_per_sec: u32 = 1000;
+const wdt_demo_baud: u32 = 115200;
+const wdt_demo_refresh_ms: u32 = 100;
+const wdt_demo_alive_seconds: u32 = 30;
 
-const k_msg_pwr = "wdt: boot reason=power_on\r\n";
-const k_msg_wdt = "wdt: boot reason=iwdt\r\n";
-const k_msg_other = "wdt: boot reason=other\r\n";
-const k_msg_stop = "wdt: stopping refresh, expect reset\r\n";
+const msg_pwr = "wdt: boot reason=power_on\r\n";
+const msg_wdt = "wdt: boot reason=iwdt\r\n";
+const msg_other = "wdt: boot reason=other\r\n";
+const msg_stop = "wdt: stopping refresh, expect reset\r\n";
 
 const BringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -53,9 +53,9 @@ fn panicHalt() noreturn {
 }
 
 fn bannerFor(cause: u8) []const u8 {
-    if (cause == k_ra8_reset_cause_power_on) return k_msg_pwr;
-    if (cause == k_ra8_reset_cause_iwdt) return k_msg_wdt;
-    return k_msg_other;
+    if (cause == k_ra8_reset_cause_power_on) return msg_pwr;
+    if (cause == k_ra8_reset_cause_iwdt) return msg_wdt;
+    return msg_other;
 }
 
 fn setupOrHalt() void {
@@ -63,7 +63,7 @@ fn setupOrHalt() void {
     var bout: BringupOut = .{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
     if (ra8_reset_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_wdt_demo_baud) != k_ra8_ok) panicHalt();
+    if (ra8_board_uart_console_init(wdt_demo_baud) != k_ra8_ok) panicHalt();
     if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
     if (ra8_iwdt_init() != k_ra8_ok) panicHalt();
 }
@@ -77,14 +77,14 @@ pub fn main() void {
     const msg = bannerFor(cause);
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
 
-    const refreshes_per_sec = k_ms_per_sec / k_wdt_demo_refresh_ms;
-    const total_refreshes = k_wdt_demo_alive_seconds * refreshes_per_sec;
+    const refreshes_per_sec = ms_per_sec / wdt_demo_refresh_ms;
+    const total_refreshes = wdt_demo_alive_seconds * refreshes_per_sec;
     for (0..total_refreshes) |_| {
         ra8_iwdt_refresh_deferred();
         _ = ra8_board_led_toggle(k_ra8_board_led1);
-        ra8_delay_ms(k_wdt_demo_refresh_ms);
+        ra8_delay_ms(wdt_demo_refresh_ms);
     }
 
-    _ = ra8_board_uart_console_write(k_msg_stop.ptr, k_msg_stop.len);
+    _ = ra8_board_uart_console_write(msg_stop.ptr, msg_stop.len);
     panicHalt();
 }

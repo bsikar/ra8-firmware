@@ -3,35 +3,34 @@
 
 //! TSN scheduled-traffic demo: 802.1Qbv time-aware + 802.1Qav credit shaper.
 
-const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_tsn_baud: u32 = 115200;
-const k_tsn_period_ms: u32 = 1000;
-const k_tsn_win_units: u32 = 125000;
-const k_tsn_cycle_units: u32 = 250000;
-const k_tsn_cbs_increment: u32 = 1500;
-const k_tsn_cbs_upper_lim: u32 = 65536;
-const k_tsn_mode_poll_max: u32 = 100000;
+const tsn_baud: u32 = 115200;
+const tsn_period_ms: u32 = 1000;
+const tsn_win_units: u32 = 125000;
+const tsn_cycle_units: u32 = 250000;
+const tsn_cbs_increment: u32 = 1500;
+const tsn_cbs_upper_lim: u32 = 65536;
+const tsn_mode_poll_max: u32 = 100000;
 
-const k_tsn_radix: u8 = 10;
-const k_tsn_dec_u32_max: usize = 10;
-const k_tsn_dec_u64_max: usize = 20;
-const k_tsn_gate_entries: usize = 2;
+const tsn_radix: u8 = 10;
+const tsn_dec_u32_max: usize = 10;
+const tsn_dec_u64_max: usize = 20;
+const tsn_gate_entries: usize = 2;
 
-const k_tsn_hex_u32_digits: usize = 8;
-const k_tsn_hex_nibble_bits: u5 = 4;
-const k_tsn_hex_nibble_mask: u32 = 0x0F;
+const tsn_hex_u32_digits: usize = 8;
+const tsn_hex_nibble_bits: u5 = 4;
+const tsn_hex_nibble_mask: u32 = 0x0F;
 
-const k_tsn_gptp_window_ms: u32 = 200;
-const k_tsn_ns_per_ms: u64 = 1000000;
-const k_tsn_ns_per_sec: u64 = 1000000000;
-const k_tsn_sec_flatten_max: u64 = 18446744073;
-const k_tsn_tolerance_pct: u64 = 10;
-const k_tsn_pct_full: u64 = 100;
-const k_tsn_gate_ptp_only: u8 = 0x80;
+const tsn_gptp_window_ms: u32 = 200;
+const tsn_ns_per_ms: u64 = 1000000;
+const tsn_ns_per_sec: u64 = 1000000000;
+const tsn_sec_flatten_max: u64 = 18446744073;
+const tsn_tolerance_pct: u64 = 10;
+const tsn_pct_full: u64 = 100;
+const tsn_gate_ptp_only: u8 = 0x80;
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_hw_timeout: u16 = 515;
@@ -66,23 +65,23 @@ const EthaTasEntry = hal.etha.TasEntry;
 
 const EthaTasQueue = hal.etha.TasQueue;
 
-const k_tsn_tas_prefix = "tsn: tas_entries=";
-const k_tsn_cbs_prefix = "tsn: cbs_en=";
-const k_tsn_cbs_gate_sep = " gate=";
-const k_tsn_cyc_prefix = "tsn: tas_cycle=";
-const k_tsn_base_prefix = "tsn: gptp_adv_ns=";
-const k_tsn_base_sep = " sys_ms=";
-const k_tsn_crlf = "\r\n";
-const k_tsn_verdict_pass = "tsn: schedule PASS\r\n";
-const k_tsn_verdict_fail = "tsn: schedule FAIL\r\n";
+const tsn_tas_prefix = "tsn: tas_entries=";
+const tsn_cbs_prefix = "tsn: cbs_en=";
+const tsn_cbs_gate_sep = " gate=";
+const tsn_cyc_prefix = "tsn: tas_cycle=";
+const tsn_base_prefix = "tsn: gptp_adv_ns=";
+const tsn_base_sep = " sys_ms=";
+const tsn_crlf = "\r\n";
+const tsn_verdict_pass = "tsn: schedule PASS\r\n";
+const tsn_verdict_fail = "tsn: schedule FAIL\r\n";
 
-const k_tsn_fail_prefix = "tsn: fail step=";
-const k_tsn_fail_err = " err=0x";
-const k_tsn_fail_idx = " idx=";
-const k_tsn_fail_got = " got=";
-const k_tsn_fail_want = " want=";
-const k_tsn_fail_band = " band=";
-const k_tsn_fail_open = "/open=";
+const tsn_fail_prefix = "tsn: fail step=";
+const tsn_fail_err = " err=0x";
+const tsn_fail_idx = " idx=";
+const tsn_fail_got = " got=";
+const tsn_fail_want = " want=";
+const tsn_fail_band = " band=";
+const tsn_fail_open = "/open=";
 
 fn tsnPanicHalt() noreturn {
     while (true) {
@@ -96,18 +95,18 @@ fn tsnWrite(bytes: []const u8) void {
 }
 
 fn tsnWriteU32(val: u32) void {
-    var buf: [k_tsn_dec_u32_max]u8 = @splat(0);
+    var buf: [tsn_dec_u32_max]u8 = @splat(0);
     if (val == 0) {
         buf[0] = '0';
         tsnWrite(buf[0..1]);
         return;
     }
-    var tmp: [k_tsn_dec_u32_max]u8 = @splat(0);
+    var tmp: [tsn_dec_u32_max]u8 = @splat(0);
     var n: usize = 0;
     var v = val;
     while (v != 0) : (n += 1) {
-        tmp[n] = '0' + @as(u8, @intCast(v % k_tsn_radix));
-        v /= k_tsn_radix;
+        tmp[n] = '0' + @as(u8, @intCast(v % tsn_radix));
+        v /= tsn_radix;
     }
     for (0..n) |i| {
         buf[i] = tmp[n - 1 - i];
@@ -116,18 +115,18 @@ fn tsnWriteU32(val: u32) void {
 }
 
 fn tsnWriteU64(val: u64) void {
-    var buf: [k_tsn_dec_u64_max]u8 = @splat(0);
+    var buf: [tsn_dec_u64_max]u8 = @splat(0);
     if (val == 0) {
         buf[0] = '0';
         tsnWrite(buf[0..1]);
         return;
     }
-    var tmp: [k_tsn_dec_u64_max]u8 = @splat(0);
+    var tmp: [tsn_dec_u64_max]u8 = @splat(0);
     var n: usize = 0;
     var v = val;
     while (v != 0) : (n += 1) {
-        tmp[n] = '0' + @as(u8, @intCast(v % k_tsn_radix));
-        v /= k_tsn_radix;
+        tmp[n] = '0' + @as(u8, @intCast(v % tsn_radix));
+        v /= tsn_radix;
     }
     for (0..n) |i| {
         buf[i] = tmp[n - 1 - i];
@@ -136,63 +135,63 @@ fn tsnWriteU64(val: u64) void {
 }
 
 fn tsnFlattenNs(sec: u64, nsec: u32) u64 {
-    if (sec > k_tsn_sec_flatten_max) {
+    if (sec > tsn_sec_flatten_max) {
         return 0xFFFF_FFFF_FFFF_FFFF;
     }
-    return (sec * k_tsn_ns_per_sec) + @as(u64, nsec);
+    return (sec * tsn_ns_per_sec) + @as(u64, nsec);
 }
 
 fn tsnWriteHex32(val: u32) void {
-    var buf: [k_tsn_hex_u32_digits]u8 = @splat(0);
-    for (0..k_tsn_hex_u32_digits) |i| {
-        const shift: u5 = @intCast((k_tsn_hex_u32_digits - 1 - i) * k_tsn_hex_nibble_bits);
-        const nib: u8 = @intCast((val >> shift) & k_tsn_hex_nibble_mask);
-        buf[i] = if (nib < k_tsn_radix) ('0' + nib) else ('a' + (nib - k_tsn_radix));
+    var buf: [tsn_hex_u32_digits]u8 = @splat(0);
+    for (0..tsn_hex_u32_digits) |i| {
+        const shift: u5 = @intCast((tsn_hex_u32_digits - 1 - i) * tsn_hex_nibble_bits);
+        const nib: u8 = @intCast((val >> shift) & tsn_hex_nibble_mask);
+        buf[i] = if (nib < tsn_radix) ('0' + nib) else ('a' + (nib - tsn_radix));
     }
     tsnWrite(&buf);
 }
 
 fn tsnFailBegin(step: []const u8) void {
-    tsnWrite(k_tsn_fail_prefix);
+    tsnWrite(tsn_fail_prefix);
     tsnWrite(step);
 }
 
 fn tsnFailMismatch(step: []const u8, got: u32, want: u32) void {
     tsnFailBegin(step);
-    tsnWrite(k_tsn_fail_got);
+    tsnWrite(tsn_fail_got);
     tsnWriteU32(got);
-    tsnWrite(k_tsn_fail_want);
+    tsnWrite(tsn_fail_want);
     tsnWriteU32(want);
-    tsnWrite(k_tsn_crlf);
+    tsnWrite(tsn_crlf);
 }
 
 fn tsnFailErr(step: []const u8, err: u16) void {
     tsnFailBegin(step);
-    tsnWrite(k_tsn_fail_err);
+    tsnWrite(tsn_fail_err);
     tsnWriteHex32(err);
-    tsnWrite(k_tsn_crlf);
+    tsnWrite(tsn_crlf);
 }
 
 fn tsnWriteEntry(entry: *const EthaTasEntry) void {
     tsnWriteU32(entry.gate_time_ns);
-    tsnWrite(k_tsn_fail_open);
+    tsnWrite(tsn_fail_open);
     tsnWriteU32(if (entry.gate_open) 1 else 0);
 }
 
 fn tsnFailEntry(index: u8, err: u16, got: *const EthaTasEntry, want: *const EthaTasEntry) void {
     tsnFailBegin("read_tas_entry");
-    tsnWrite(k_tsn_fail_idx);
+    tsnWrite(tsn_fail_idx);
     tsnWriteU32(index);
     if (err != k_ra8_ok) {
-        tsnWrite(k_tsn_fail_err);
+        tsnWrite(tsn_fail_err);
         tsnWriteHex32(err);
     } else {
-        tsnWrite(k_tsn_fail_got);
+        tsnWrite(tsn_fail_got);
         tsnWriteEntry(got);
-        tsnWrite(k_tsn_fail_want);
+        tsnWrite(tsn_fail_want);
         tsnWriteEntry(want);
     }
-    tsnWrite(k_tsn_crlf);
+    tsnWrite(tsn_crlf);
 }
 
 fn tsnCheckTimeBase() bool {
@@ -208,7 +207,7 @@ fn tsnCheckTimeBase() bool {
         tsnFailErr("gptp_get_time", t0_err);
         ok = false;
     }
-    core.time.delayMs(k_tsn_gptp_window_ms);
+    core.time.delayMs(tsn_gptp_window_ms);
     const t1_err = hal.eth.gptp.ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec1, &nsec1);
     if (t1_err != k_ra8_ok) {
         tsnFailErr("gptp_get_time", t1_err);
@@ -218,34 +217,34 @@ fn tsnCheckTimeBase() bool {
     const ns0 = tsnFlattenNs(sec0, nsec0);
     const ns1 = tsnFlattenNs(sec1, nsec1);
     const advance_ns: u64 = if (ns1 > ns0) (ns1 - ns0) else 0;
-    const expected_ns: u64 = @as(u64, elapsed_ms) * k_tsn_ns_per_ms;
-    const band_ns: u64 = (expected_ns * k_tsn_tolerance_pct) / k_tsn_pct_full;
+    const expected_ns: u64 = @as(u64, elapsed_ms) * tsn_ns_per_ms;
+    const band_ns: u64 = (expected_ns * tsn_tolerance_pct) / tsn_pct_full;
 
-    tsnWrite(k_tsn_base_prefix);
+    tsnWrite(tsn_base_prefix);
     tsnWriteU64(advance_ns);
-    tsnWrite(k_tsn_base_sep);
+    tsnWrite(tsn_base_sep);
     tsnWriteU32(elapsed_ms);
-    tsnWrite(k_tsn_crlf);
+    tsnWrite(tsn_crlf);
 
     if (elapsed_ms == 0) {
         tsnFailBegin("gptp_window");
-        tsnWrite(k_tsn_crlf);
+        tsnWrite(tsn_crlf);
         return false;
     }
     if ((advance_ns > (expected_ns + band_ns)) or (advance_ns < (expected_ns - band_ns))) {
         tsnFailBegin("gptp_band");
-        tsnWrite(k_tsn_fail_want);
+        tsnWrite(tsn_fail_want);
         tsnWriteU64(expected_ns);
-        tsnWrite(k_tsn_fail_band);
+        tsnWrite(tsn_fail_band);
         tsnWriteU64(band_ns);
-        tsnWrite(k_tsn_crlf);
+        tsnWrite(tsn_crlf);
         ok = false;
     }
     return ok;
 }
 
 fn tsnTasEntryMatches(index: u8, want: *const EthaTasEntry) bool {
-    var got = std.mem.zeroes(EthaTasEntry);
+    var got: EthaTasEntry = .{ .gate_time_ns = 0, .gate_open = false };
     const err = hal.etha.ra8_etha_read_tas_entry(k_ra8_etha_port_0, index, &got);
     const same = (err == k_ra8_ok) and (got.gate_time_ns == want.gate_time_ns) and (got.gate_open == want.gate_open);
     if (!same) {
@@ -256,13 +255,13 @@ fn tsnTasEntryMatches(index: u8, want: *const EthaTasEntry) bool {
 
 fn tsnProgramTas() bool {
     var ok = true;
-    const entries: [k_tsn_gate_entries]EthaTasEntry = .{
-        .{ .gate_time_ns = k_tsn_win_units, .gate_open = true },
-        .{ .gate_time_ns = k_tsn_win_units, .gate_open = false },
+    const entries: [tsn_gate_entries]EthaTasEntry = .{
+        .{ .gate_time_ns = tsn_win_units, .gate_open = true },
+        .{ .gate_time_ns = tsn_win_units, .gate_open = false },
     };
-    var queues: [k_ra8_etha_tc_count]EthaTasQueue = std.mem.zeroes([k_ra8_etha_tc_count]EthaTasQueue);
+    var queues: [k_ra8_etha_tc_count]EthaTasQueue = @splat(.{ .entries = null, .count = 0 });
     queues[k_ra8_etha_tc_7].entries = &entries;
-    queues[k_ra8_etha_tc_7].count = @intCast(k_tsn_gate_entries);
+    queues[k_ra8_etha_tc_7].count = @intCast(tsn_gate_entries);
 
     const reset_err = hal.etha.ra8_etha_tas_ram_reset(k_ra8_etha_port_0);
     if (reset_err != k_ra8_ok) {
@@ -272,15 +271,15 @@ fn tsnProgramTas() bool {
     const sched_err = hal.etha.ra8_etha_set_tas_schedule(
         k_ra8_etha_port_0,
         &queues,
-        k_tsn_gate_ptp_only,
-        k_tsn_cycle_units,
+        tsn_gate_ptp_only,
+        tsn_cycle_units,
         0,
     );
     if (sched_err != k_ra8_ok) {
         tsnFailErr("set_tas_schedule", sched_err);
         ok = false;
     }
-    for (0..k_tsn_gate_entries) |idx| {
+    for (0..tsn_gate_entries) |idx| {
         if (!tsnTasEntryMatches(@intCast(idx), &entries[idx])) {
             ok = false;
         }
@@ -290,15 +289,15 @@ fn tsnProgramTas() bool {
         tsnFailErr("enable_tas", enable_err);
         ok = false;
     }
-    tsnWrite(k_tsn_tas_prefix);
-    tsnWriteU32(@intCast(k_tsn_gate_entries));
-    tsnWrite(k_tsn_crlf);
+    tsnWrite(tsn_tas_prefix);
+    tsnWriteU32(@intCast(tsn_gate_entries));
+    tsnWrite(tsn_crlf);
     return ok;
 }
 
 fn tsnWaitOps(target: u8) u16 {
-    for (0..k_tsn_mode_poll_max) |_| {
-        var sts = std.mem.zeroes(EthaStatus);
+    for (0..tsn_mode_poll_max) |_| {
+        var sts: EthaStatus = .{ .ops = 0, .eaeis0 = 0, .eaeis1 = 0, .eaeis2 = 0, .tas_cycle = 0 };
         const err = hal.etha.ra8_etha_get_status(k_ra8_etha_port_0, &sts);
         if (err != k_ra8_ok) return err;
         if (sts.ops == target) return k_ra8_ok;
@@ -332,8 +331,8 @@ fn tsnEnterOperation() bool {
 fn tsnProgramCbs() bool {
     var ok = true;
     const param = EthaCbsParam{
-        .increment = k_tsn_cbs_increment,
-        .upper_lim = k_tsn_cbs_upper_lim,
+        .increment = tsn_cbs_increment,
+        .upper_lim = tsn_cbs_upper_lim,
     };
     const cfg_err = hal.etha.ra8_etha_configure_cbs(k_ra8_etha_port_0, k_ra8_etha_tc_2, 1, &param);
     if (cfg_err != k_ra8_ok) {
@@ -342,42 +341,42 @@ fn tsnProgramCbs() bool {
     }
     var enabled: u8 = 0;
     var gate_open: u8 = 0;
-    var oper = std.mem.zeroes(EthaCbsParam);
+    var oper: EthaCbsParam = .{ .increment = 0, .upper_lim = 0 };
     const st_err = hal.etha.ra8_etha_get_cbs_state(k_ra8_etha_port_0, k_ra8_etha_tc_2, &enabled, &gate_open, &oper);
     if (st_err != k_ra8_ok) {
         tsnFailErr("get_cbs_state", st_err);
         ok = false;
     }
-    const oper_match = (enabled == 1) and (oper.increment == k_tsn_cbs_increment) and (oper.upper_lim == k_tsn_cbs_upper_lim);
+    const oper_match = (enabled == 1) and (oper.increment == tsn_cbs_increment) and (oper.upper_lim == tsn_cbs_upper_lim);
     if ((st_err == k_ra8_ok) and !oper_match) {
         tsnFailMismatch("cbs_oper", enabled, 1);
         ok = false;
     }
-    tsnWrite(k_tsn_cbs_prefix);
+    tsnWrite(tsn_cbs_prefix);
     tsnWriteU32(enabled);
-    tsnWrite(k_tsn_cbs_gate_sep);
+    tsnWrite(tsn_cbs_gate_sep);
     tsnWriteU32(gate_open);
-    tsnWrite(k_tsn_crlf);
+    tsnWrite(tsn_crlf);
     return ok;
 }
 
 fn tsnLogStatus() bool {
     var ok = true;
-    var sts = std.mem.zeroes(EthaStatus);
-    for (0..k_tsn_mode_poll_max) |_| {
+    var sts: EthaStatus = .{ .ops = 0, .eaeis0 = 0, .eaeis1 = 0, .eaeis2 = 0, .tas_cycle = 0 };
+    for (0..tsn_mode_poll_max) |_| {
         const err = hal.etha.ra8_etha_get_status(k_ra8_etha_port_0, &sts);
         if (err != k_ra8_ok) {
             tsnFailErr("get_status", err);
             ok = false;
             break;
         }
-        if (sts.tas_cycle == k_tsn_cycle_units) break;
+        if (sts.tas_cycle == tsn_cycle_units) break;
     }
-    tsnWrite(k_tsn_cyc_prefix);
+    tsnWrite(tsn_cyc_prefix);
     tsnWriteU32(sts.tas_cycle);
-    tsnWrite(k_tsn_crlf);
-    if (ok and (sts.tas_cycle != k_tsn_cycle_units)) {
-        tsnFailMismatch("tas_cycle", sts.tas_cycle, k_tsn_cycle_units);
+    tsnWrite(tsn_crlf);
+    if (ok and (sts.tas_cycle != tsn_cycle_units)) {
+        tsnFailMismatch("tas_cycle", sts.tas_cycle, tsn_cycle_units);
         ok = false;
     }
     return ok;
@@ -396,7 +395,7 @@ fn tsnRunCycle() bool {
 
 fn tsnSetupOrHalt() void {
     const bringup_cfg = BringupCfg{
-        .console_baud = k_tsn_baud,
+        .console_baud = tsn_baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
@@ -440,9 +439,9 @@ pub fn main() void {
 
     while (true) {
         const healthy = tsnRunCycle();
-        tsnWrite(if (healthy) k_tsn_verdict_pass else k_tsn_verdict_fail);
+        tsnWrite(if (healthy) tsn_verdict_pass else tsn_verdict_fail);
         if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        core.time.delayMs(k_tsn_period_ms);
+        core.time.delayMs(tsn_period_ms);
     }
     tsnPanicHalt();
 }
