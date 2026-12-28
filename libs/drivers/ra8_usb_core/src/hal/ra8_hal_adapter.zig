@@ -69,10 +69,10 @@ pub const ra8_ok: Ra8Err = 0;
 
 /// Injectable operations table matching `ra8_hal.usb`.
 pub const Ra8HalOps = struct {
-    device_init: *const fn (speed: Ra8Speed) callconv(.c) Ra8Err,
-    device_deinit: *const fn (speed: Ra8Speed) callconv(.c) Ra8Err,
-    device_attach: *const fn (speed: Ra8Speed, attached: bool) callconv(.c) Ra8Err,
-    set_address: *const fn (speed: Ra8Speed, addr: u8) callconv(.c) Ra8Err,
+    device_init: *const fn (speed: Ra8Speed) Ra8Err,
+    device_deinit: *const fn (speed: Ra8Speed) Ra8Err,
+    device_attach: *const fn (speed: Ra8Speed, attached: bool) Ra8Err,
+    set_address: *const fn (speed: Ra8Speed, addr: u8) Ra8Err,
     configure_endpoint: *const fn (
         speed: Ra8Speed,
         pipe_num: u8,
@@ -80,37 +80,37 @@ pub const Ra8HalOps = struct {
         dir: Ra8EpDir,
         ep_type: Ra8EpType,
         mps: u16,
-    ) callconv(.c) Ra8Err,
-    stall_endpoint: *const fn (speed: Ra8Speed, pipe_num: u8) callconv(.c) Ra8Err,
-    queue_in: *const fn (speed: Ra8Speed, pipe_num: u8, data: [*]const u8, len: u16) callconv(.c) Ra8Err,
-    queue_out: *const fn (speed: Ra8Speed, pipe_num: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err,
-    control_response: *const fn (speed: Ra8Speed, accept: bool) callconv(.c) Ra8Err,
-    dcp_in_data: *const fn (speed: Ra8Speed, data: [*]const u8, len: u16) callconv(.c) Ra8Err,
-    dcp_out_arm: *const fn (speed: Ra8Speed) callconv(.c) Ra8Err,
-    dcp_out_read: *const fn (speed: Ra8Speed, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err,
+    ) Ra8Err,
+    stall_endpoint: *const fn (speed: Ra8Speed, pipe_num: u8) Ra8Err,
+    queue_in: *const fn (speed: Ra8Speed, pipe_num: u8, data: [*]const u8, len: u16) Ra8Err,
+    queue_out: *const fn (speed: Ra8Speed, pipe_num: u8, buf: [*]u8, cap: u16, out_rx: *u16) Ra8Err,
+    control_response: *const fn (speed: Ra8Speed, accept: bool) Ra8Err,
+    dcp_in_data: *const fn (speed: Ra8Speed, data: [*]const u8, len: u16) Ra8Err,
+    dcp_out_arm: *const fn (speed: Ra8Speed) Ra8Err,
+    dcp_out_read: *const fn (speed: Ra8Speed, buf: [*]u8, cap: u16, out_rx: *u16) Ra8Err,
 
-    host_init: *const fn (speed: Ra8Speed) callconv(.c) Ra8Err,
-    host_deinit: *const fn (speed: Ra8Speed) callconv(.c) Ra8Err,
-    host_bus_reset: *const fn (speed: Ra8Speed, assert_reset: bool) callconv(.c) Ra8Err,
-    host_set_uact: *const fn (speed: Ra8Speed, enable: bool) callconv(.c) Ra8Err,
-    host_line_state: *const fn (speed: Ra8Speed) callconv(.c) u16,
-    host_set_target: *const fn (speed: Ra8Speed, dev_addr: u8) callconv(.c) Ra8Err,
+    host_init: *const fn (speed: Ra8Speed) Ra8Err,
+    host_deinit: *const fn (speed: Ra8Speed) Ra8Err,
+    host_bus_reset: *const fn (speed: Ra8Speed, assert_reset: bool) Ra8Err,
+    host_set_uact: *const fn (speed: Ra8Speed, enable: bool) Ra8Err,
+    host_line_state: *const fn (speed: Ra8Speed) u16,
+    host_set_target: *const fn (speed: Ra8Speed, dev_addr: u8) Ra8Err,
     host_control_xfer: *const fn (
         speed: Ra8Speed,
         setup: *const Ra8Setup,
         buf: ?[*]u8,
         len: u16,
         out_actual: *u16,
-    ) callconv(.c) Ra8Err,
+    ) Ra8Err,
     host_pipe_setup: *const fn (
         speed: Ra8Speed,
         pipe_num: u8,
         ep_num: u8,
         dir: Ra8EpDir,
         mps: u16,
-    ) callconv(.c) Ra8Err,
-    host_bulk_out: *const fn (speed: Ra8Speed, pipe_num: u8, data: [*]const u8, len: u16) callconv(.c) Ra8Err,
-    host_bulk_in: *const fn (speed: Ra8Speed, pipe_num: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err,
+    ) Ra8Err,
+    host_bulk_out: *const fn (speed: Ra8Speed, pipe_num: u8, data: [*]const u8, len: u16) Ra8Err,
+    host_bulk_in: *const fn (speed: Ra8Speed, pipe_num: u8, buf: [*]u8, cap: u16, out_rx: *u16) Ra8Err,
 };
 
 fn mapErr(rc: Ra8Err) UsbError!void {
@@ -585,19 +585,19 @@ fn okOrFail() Ra8Err {
     return ra8_ok;
 }
 
-fn mockDevInit(_: Ra8Speed) callconv(.c) Ra8Err {
+fn mockDevInit(_: Ra8Speed) Ra8Err {
     mock_state.dev_inited = true;
     return okOrFail();
 }
-fn mockDevDeinit(_: Ra8Speed) callconv(.c) Ra8Err {
+fn mockDevDeinit(_: Ra8Speed) Ra8Err {
     mock_state.dev_inited = false;
     return ra8_ok;
 }
-fn mockDevAttach(_: Ra8Speed, attached: bool) callconv(.c) Ra8Err {
+fn mockDevAttach(_: Ra8Speed, attached: bool) Ra8Err {
     mock_state.attached = attached;
     return okOrFail();
 }
-fn mockSetAddr(_: Ra8Speed, addr: u8) callconv(.c) Ra8Err {
+fn mockSetAddr(_: Ra8Speed, addr: u8) Ra8Err {
     mock_state.last_addr = addr;
     return okOrFail();
 }
@@ -608,59 +608,59 @@ fn mockCfgEp(
     _: Ra8EpDir,
     ep_type: Ra8EpType,
     _: u16,
-) callconv(.c) Ra8Err {
+) Ra8Err {
     mock_state.last_pipe = pipe;
     mock_state.last_ep_type = ep_type;
     return okOrFail();
 }
-fn mockStall(_: Ra8Speed, pipe: u8) callconv(.c) Ra8Err {
+fn mockStall(_: Ra8Speed, pipe: u8) Ra8Err {
     mock_state.stalled_pipe = pipe;
     return okOrFail();
 }
-fn mockQueueIn(_: Ra8Speed, _: u8, _: [*]const u8, _: u16) callconv(.c) Ra8Err {
+fn mockQueueIn(_: Ra8Speed, _: u8, _: [*]const u8, _: u16) Ra8Err {
     return okOrFail();
 }
-fn mockQueueOut(_: Ra8Speed, _: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err {
+fn mockQueueOut(_: Ra8Speed, _: u8, buf: [*]u8, cap: u16, out_rx: *u16) Ra8Err {
     const n: u16 = @min(cap, 4);
     for (0..n) |i| buf[i] = 0x42;
     out_rx.* = n;
     return okOrFail();
 }
-fn mockCtrlResp(_: Ra8Speed, _: bool) callconv(.c) Ra8Err {
+fn mockCtrlResp(_: Ra8Speed, _: bool) Ra8Err {
     return okOrFail();
 }
-fn mockDcpIn(_: Ra8Speed, _: [*]const u8, _: u16) callconv(.c) Ra8Err {
+fn mockDcpIn(_: Ra8Speed, _: [*]const u8, _: u16) Ra8Err {
     return okOrFail();
 }
-fn mockDcpOutArm(_: Ra8Speed) callconv(.c) Ra8Err {
+fn mockDcpOutArm(_: Ra8Speed) Ra8Err {
     return okOrFail();
 }
-fn mockDcpOutRead(_: Ra8Speed, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err {
+fn mockDcpOutRead(_: Ra8Speed, buf: [*]u8, cap: u16, out_rx: *u16) Ra8Err {
     const n: u16 = @min(cap, 2);
     for (0..n) |i| buf[i] = 0x77;
     out_rx.* = n;
     return okOrFail();
 }
-fn mockHostInit(_: Ra8Speed) callconv(.c) Ra8Err {
+fn mockHostInit(_: Ra8Speed) Ra8Err {
     mock_state.host_inited = true;
     return okOrFail();
 }
-fn mockHostDeinit(_: Ra8Speed) callconv(.c) Ra8Err {
+fn mockHostDeinit(_: Ra8Speed) Ra8Err {
     mock_state.host_inited = false;
     return ra8_ok;
 }
-fn mockHostReset(_: Ra8Speed, assert_reset: bool) callconv(.c) Ra8Err {
+fn mockHostReset(_: Ra8Speed, assert_reset: bool) Ra8Err {
     if (assert_reset) mock_state.reset_pulses += 1;
     return okOrFail();
 }
-fn mockHostUact(_: Ra8Speed, en: bool) callconv(.c) Ra8Err {
+fn mockHostUact(_: Ra8Speed, en: bool) Ra8Err {
     mock_state.uact = en;
     return okOrFail();
 }
-fn mockHostLineState(_: Ra8Speed) callconv(.c) u16 {
+fn mockHostLineState(_: Ra8Speed) u16 {
     return mock_state.line_state;
 }
-fn mockHostTarget(_: Ra8Speed, addr: u8) callconv(.c) Ra8Err {
+fn mockHostTarget(_: Ra8Speed, addr: u8) Ra8Err {
     mock_state.last_addr = addr;
     return okOrFail();
 }
@@ -670,21 +670,21 @@ fn mockHostCtrl(
     buf: ?[*]u8,
     len: u16,
     out_actual: *u16,
-) callconv(.c) Ra8Err {
+) Ra8Err {
     if (buf) |b| {
         for (0..len) |i| b[i] = @truncate(i);
     }
     out_actual.* = len;
     return okOrFail();
 }
-fn mockHostPipe(_: Ra8Speed, pipe: u8, _: u8, _: Ra8EpDir, _: u16) callconv(.c) Ra8Err {
+fn mockHostPipe(_: Ra8Speed, pipe: u8, _: u8, _: Ra8EpDir, _: u16) Ra8Err {
     mock_state.last_pipe = pipe;
     return okOrFail();
 }
-fn mockHostBulkOut(_: Ra8Speed, _: u8, _: [*]const u8, _: u16) callconv(.c) Ra8Err {
+fn mockHostBulkOut(_: Ra8Speed, _: u8, _: [*]const u8, _: u16) Ra8Err {
     return okOrFail();
 }
-fn mockHostBulkIn(_: Ra8Speed, _: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err {
+fn mockHostBulkIn(_: Ra8Speed, _: u8, buf: [*]u8, cap: u16, out_rx: *u16) Ra8Err {
     const n: u16 = @min(cap, 8);
     for (0..n) |i| buf[i] = 0xAA;
     out_rx.* = n;

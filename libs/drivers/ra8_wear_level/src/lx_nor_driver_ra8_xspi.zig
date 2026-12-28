@@ -9,8 +9,10 @@ const ra8_hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
 const lx_types = @import("ra8_wear_level").lx_abi_types;
 
-extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u16;
-extern fn ra8_board_xspi_pins_init() callconv(.c) u16;
+pub const compat = @import("compat_exports.zig");
+pub const BoardHooks = compat.BoardHooks;
+pub const setBoardHooks = compat.setBoardHooks;
+pub const resetBoardHooks = compat.resetBoardHooks;
 
 const tag = "LX_XSPI";
 
@@ -249,9 +251,9 @@ fn internalBusInitOnce() lx_types.UINT {
     }
 
     internalStampObservedStart();
-    _ = ra8_board_io_expander_set_octospi_active();
+    _ = compat.ioExpanderSetOctospiActive();
 
-    if (ra8_board_xspi_pins_init() != fw_core.err.ok) {
+    if (compat.xspiPinsInit() != fw_core.err.ok) {
         internalCaptureXspiPinState();
         fw_core.log.emitError(tag, "xspi pin init failed");
         return lx_types.lx_error;
@@ -271,7 +273,7 @@ fn internalBusInitOnce() lx_types.UINT {
 }
 
 /// LevelX NOR driver-initialise entry point bridging onto `ra8_xspi`.
-pub fn lx_nor_driver_ra8_xspi_initialize(nor_flash_opt: ?*lx_types.LX_NOR_FLASH) callconv(.c) lx_types.UINT {
+pub fn lx_nor_driver_ra8_xspi_initialize(nor_flash_opt: ?*lx_types.LX_NOR_FLASH) lx_types.UINT {
     const nor_flash = nor_flash_opt orelse return lx_types.lx_error;
 
     const bus = internalBusInitOnce();

@@ -33,8 +33,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const test_core_mod = b.createModule(.{
+        .root_source_file = b.path("tests/abi_fixture.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const abi_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .imports = &.{.{ .name = "fw_core", .module = test_core_mod }},
         .root_source_file = b.path("src/fw_lsm6dso.zig"),
         .target = target,
         .optimize = optimize,
@@ -54,10 +59,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     abi_test_module.addImport("abi", abi_module);
+    abi_test_module.addImport("abi_fixture", test_core_mod);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const bind_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .imports = &.{.{ .name = "fw_core", .module = test_core_mod }},
         .root_source_file = b.path("src/bind.zig"),
         .target = target,
         .optimize = optimize,
@@ -69,6 +75,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     bind_test_module.addImport("lsm6dso", bind_module);
+    bind_test_module.addImport("abi_fixture", test_core_mod);
     const bind_tests = b.addTest(.{ .root_module = bind_test_module });
 
     const run_internal_tests = b.addRunArtifact(internal_tests);

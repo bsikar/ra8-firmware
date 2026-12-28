@@ -13,22 +13,6 @@
 const std = @import("std");
 const store = @import("store");
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
-    _ = tag;
-    _ = message;
-}
-
-export fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void {
-    _ = tag;
-    _ = message;
-}
-
-export fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-    _ = tag;
-    _ = message;
-    _ = value;
-}
-
 const ok: u16 = 0;
 const err_out_of_range: u16 = 0x208;
 const err_null_ptr: u16 = 0x504;

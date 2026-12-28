@@ -52,23 +52,6 @@ fn failingRead(offset: u32, dst: [*]u8, len: u32) callconv(.c) abi.RawErr {
 
 const mock: abi.Store = .{ .read = mockRead, .write = mockWrite };
 
-// The library logs through the repo's `ra8_log` externs, which live in
-// `fw_core` on a real link. A test binary links neither, so stand them up
-// here; the C host suite's link brings the real ones.
-export fn ra8_log_emit_error(log_tag: [*:0]const u8, message: [*:0]const u8) void {
-    _ = log_tag;
-    _ = message;
-}
-export fn ra8_log_emit_warn(log_tag: [*:0]const u8, message: [*:0]const u8) void {
-    _ = log_tag;
-    _ = message;
-}
-export fn ra8_log_emit_error_val(log_tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-    _ = log_tag;
-    _ = message;
-    _ = value;
-}
-
 fn blankMock() void {
     @memset(&mem, blank_byte);
     write_budget = -1;

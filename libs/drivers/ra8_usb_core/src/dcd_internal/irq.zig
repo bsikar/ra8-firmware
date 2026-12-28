@@ -265,7 +265,7 @@ fn irqWalkPipe(i: u8) void {
 }
 
 /// Bottom-half USB ISR dispatcher invoked via `ra8_usb_attach_handler`.
-pub fn ux_dcd_ra8_usb_irq(speed: u8, intsts0: u16) callconv(.c) void {
+pub fn ux_dcd_ra8_usb_irq(speed: u8, intsts0: u16) void {
     if (state.dcd.state == state.ux_dcd_ra8_usb_state_uninit) {
         return;
     }

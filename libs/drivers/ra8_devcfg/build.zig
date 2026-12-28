@@ -53,8 +53,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const test_core_mod = b.createModule(.{
+        .root_source_file = b.path("tests/test_fw_core.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const abi_module = b.createModule(.{
-        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .imports = &.{ .{ .name = "fw_core", .module = test_core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/devcfg.zig"),
         .target = target,
         .optimize = optimize,
@@ -72,7 +77,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const store_module = b.createModule(.{
-        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .imports = &.{ .{ .name = "fw_core", .module = test_core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/store_extra_mram.zig"),
         .target = target,
         .optimize = optimize,

@@ -21,7 +21,7 @@ const nack: u16 = 0x407;
 const sa0_high: u8 = 0x6B;
 
 comptime {
-    _ = @import("abi_fixture.zig");
+    _ = @import("abi_fixture");
 }
 
 /// A fake house seam that records what the binder handed it.

@@ -87,25 +87,19 @@ pub const UX_THREAD_PRIORITY_CLASS: u32 = 20;
 pub const TxSemaphore = [if (is_64) 12 else 7]usize;
 pub const TxThread = [if (is_64) 48 else 44]usize;
 
-pub extern fn _tx_semaphore_create(sem: *TxSemaphore, name: [*:0]u8, initial_count: usize) callconv(.c) u32;
-pub extern fn _tx_semaphore_delete(sem: *TxSemaphore) callconv(.c) u32;
-pub extern fn _tx_semaphore_put(sem: *TxSemaphore) callconv(.c) u32;
-pub extern fn _tx_semaphore_get(sem: *TxSemaphore, wait_option: usize) callconv(.c) u32;
-pub extern fn _tx_thread_create(
-    thread_ptr: *TxThread,
-    name_ptr: [*:0]u8,
-    entry_function: *const fn (usize) callconv(.c) void,
-    entry_input: usize,
-    stack_start: ?*anyopaque,
-    stack_size: usize,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: usize,
-    auto_start: u32,
-) callconv(.c) u32;
-pub extern fn _tx_thread_terminate(thread_ptr: *TxThread) callconv(.c) u32;
-pub extern fn _tx_thread_delete(thread_ptr: *TxThread) callconv(.c) u32;
-pub extern fn _tx_thread_sleep(ticks: usize) callconv(.c) u32;
+pub const rtos_compat = @import("rtos_compat.zig");
+pub const RtosOps = rtos_compat.RtosOps;
+pub const setRtosOps = rtos_compat.setRtosOps;
+pub const resetRtosOps = rtos_compat.resetRtosOps;
+
+pub const _tx_semaphore_create = rtos_compat.semaphoreCreate;
+pub const _tx_semaphore_delete = rtos_compat.semaphoreDelete;
+pub const _tx_semaphore_put = rtos_compat.semaphorePut;
+pub const _tx_semaphore_get = rtos_compat.semaphoreGet;
+pub const _tx_thread_create = rtos_compat.threadCreate;
+pub const _tx_thread_terminate = rtos_compat.threadTerminate;
+pub const _tx_thread_delete = rtos_compat.threadDelete;
+pub const _tx_thread_sleep = rtos_compat.threadSleep;
 
 pub const UxEndpointDescriptor = extern struct {
     bLength: u8 = 0,

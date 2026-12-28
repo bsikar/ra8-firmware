@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const camera = @import("camera");
+const test_jpeg = @import("test_fw_jpeg");
 
 const abi = camera.abi;
 const core = abi.core;
@@ -19,46 +20,6 @@ const jpeg_sw = camera.jpeg_sw;
 const rgb888 = core.format.rgb888;
 const uyvy422 = core.format.uyvy422;
 const jpeg = core.format.jpeg;
-
-/// What the fake encoder saw and what it will answer.
-const Encoder = struct {
-    calls: u32 = 0,
-    width: u16 = 0,
-    height: u16 = 0,
-    quality: u8 = 0,
-    capacity: u32 = 0,
-    first_workspace_byte: u8 = 0,
-    produced: u32 = 4,
-    result: u16 = err.ok,
-};
-
-var encoder: Encoder = .{};
-
-export fn fw_jpeg_sw_encode(
-    rgb_buf: [*]const u8,
-    width: u16,
-    height: u16,
-    quality: u8,
-    out_buf: [*]u8,
-    out_capacity: u32,
-    out_bytes: *u32,
-) callconv(.c) u16 {
-    encoder.calls += 1;
-    encoder.width = width;
-    encoder.height = height;
-    encoder.quality = quality;
-    encoder.capacity = out_capacity;
-    encoder.first_workspace_byte = rgb_buf[0];
-    if (encoder.result != err.ok) {
-        return encoder.result;
-    }
-    var index: u32 = 0;
-    while (index < encoder.produced) : (index += 1) {
-        out_buf[index] = @truncate(0xD8 + index);
-    }
-    out_bytes.* = encoder.produced;
-    return err.ok;
-}
 
 var fixture: [4 * 3 * 3]u8 = undefined;
 var capture_bytes: [40]u8 = undefined;
@@ -296,7 +257,7 @@ test "jpeg init: a valid configuration is copied into caller-owned state" {
 
 test "jpeg encode: an rgb frame is sampled, encoded, and published as jpeg" {
     fillFixture();
-    encoder = .{ .produced = 6 };
+    test_jpeg.encoder = .{ .produced = 6 };
     @memset(&workspace, 0);
     var codec = abi.Codec{};
     var state = jpeg_sw.State{};
@@ -306,13 +267,13 @@ test "jpeg encode: an rgb frame is sampled, encoded, and published as jpeg" {
     const output = core.Buffer{ .data = &encoded_bytes, .capacity = encoded_bytes.len };
     var out = core.Frame{};
     try std.testing.expectEqual(err.ok, abi.fw_camera_codec_encode(&codec, &input, &output, &out));
-    try std.testing.expectEqual(@as(u32, 1), encoder.calls);
-    try std.testing.expectEqual(@as(u16, 8), encoder.width);
-    try std.testing.expectEqual(@as(u16, 8), encoder.height);
-    try std.testing.expectEqual(@as(u8, 75), encoder.quality);
-    try std.testing.expectEqual(@as(u32, encoded_bytes.len), encoder.capacity);
+    try std.testing.expectEqual(@as(u32, 1), test_jpeg.encoder.calls);
+    try std.testing.expectEqual(@as(u16, 8), test_jpeg.encoder.width);
+    try std.testing.expectEqual(@as(u16, 8), test_jpeg.encoder.height);
+    try std.testing.expectEqual(@as(u8, 75), test_jpeg.encoder.quality);
+    try std.testing.expectEqual(@as(u32, encoded_bytes.len), test_jpeg.encoder.capacity);
     // The encoder saw the sampled workspace, not the zeroed fixture.
-    try std.testing.expectEqual(fixture[0], encoder.first_workspace_byte);
+    try std.testing.expectEqual(fixture[0], test_jpeg.encoder.first_workspace_byte);
     try std.testing.expect(out.data == @as(?[*]const u8, &encoded_bytes));
     try std.testing.expectEqual(@as(u32, 6), out.bytes);
     try std.testing.expectEqual(@as(u32, 0), out.stride_bytes);
@@ -322,7 +283,7 @@ test "jpeg encode: an rgb frame is sampled, encoded, and published as jpeg" {
 }
 
 test "jpeg encode: a uyvy frame is converted through the colour transform" {
-    encoder = .{ .produced = 4 };
+    test_jpeg.encoder = .{ .produced = 4 };
     @memset(&workspace, 0);
     var source: [12 * 16 * 2]u8 = @splat(0);
     var index: usize = 0;
@@ -355,7 +316,7 @@ test "jpeg encode: a uyvy frame is converted through the colour transform" {
 }
 
 test "jpeg encode: a compressed input is not_supported and never samples" {
-    encoder = .{};
+    test_jpeg.encoder = .{};
     @memset(&workspace, 0);
     var codec = abi.Codec{};
     var state = jpeg_sw.State{};
@@ -365,13 +326,13 @@ test "jpeg encode: a compressed input is not_supported and never samples" {
     const output = core.Buffer{ .data = &encoded_bytes, .capacity = encoded_bytes.len };
     var out = core.Frame{};
     try std.testing.expectEqual(err.not_supported, abi.fw_camera_codec_encode(&codec, &input, &output, &out));
-    try std.testing.expectEqual(@as(u32, 0), encoder.calls);
+    try std.testing.expectEqual(@as(u32, 0), test_jpeg.encoder.calls);
     try std.testing.expectEqual(@as(u8, 0), workspace[1]);
 }
 
 test "jpeg encode: both output-buffer guards answer null_ptr before sampling" {
     fillFixture();
-    encoder = .{};
+    test_jpeg.encoder = .{};
     @memset(&workspace, 0);
     var codec = abi.Codec{};
     var state = jpeg_sw.State{};
@@ -386,12 +347,12 @@ test "jpeg encode: both output-buffer guards answer null_ptr before sampling" {
     try std.testing.expect(out.data == null);
     // Both rejections precede conversion, so the workspace is still zeroed.
     try std.testing.expectEqual(@as(u8, 0), workspace[1]);
-    try std.testing.expectEqual(@as(u32, 0), encoder.calls);
+    try std.testing.expectEqual(@as(u32, 0), test_jpeg.encoder.calls);
 }
 
 test "jpeg encode: the row's own null guards are reachable through the vtable" {
     fillFixture();
-    encoder = .{};
+    test_jpeg.encoder = .{};
     var codec = abi.Codec{};
     var state = jpeg_sw.State{};
     var cfg = jpegCfg(workspace.len);
@@ -404,12 +365,12 @@ test "jpeg encode: the row's own null guards are reachable through the vtable" {
     try std.testing.expectEqual(err.null_ptr, row(codec.ctx, null, &output, &out));
     try std.testing.expectEqual(err.null_ptr, row(codec.ctx, &input, null, &out));
     try std.testing.expectEqual(err.null_ptr, row(codec.ctx, &input, &output, null));
-    try std.testing.expectEqual(@as(u32, 0), encoder.calls);
+    try std.testing.expectEqual(@as(u32, 0), test_jpeg.encoder.calls);
 }
 
 test "jpeg encode: an encoder error is forwarded and publishes nothing" {
     fillFixture();
-    encoder = .{ .result = 0x102 };
+    test_jpeg.encoder = .{ .result = 0x102 };
     var codec = abi.Codec{};
     var state = jpeg_sw.State{};
     var cfg = jpegCfg(workspace.len);
@@ -419,12 +380,12 @@ test "jpeg encode: an encoder error is forwarded and publishes nothing" {
     var out = core.Frame{};
     try std.testing.expectEqual(@as(u16, 0x102), abi.fw_camera_codec_encode(&codec, &input, &output, &out));
     try std.testing.expect(out.data == null);
-    try std.testing.expectEqual(@as(u32, 1), encoder.calls);
+    try std.testing.expectEqual(@as(u32, 1), test_jpeg.encoder.calls);
 }
 
 test "jpeg encode: a zero-byte encode result fails the facade's output check" {
     fillFixture();
-    encoder = .{ .produced = 0 };
+    test_jpeg.encoder = .{ .produced = 0 };
     var codec = abi.Codec{};
     var state = jpeg_sw.State{};
     var cfg = jpegCfg(workspace.len);
