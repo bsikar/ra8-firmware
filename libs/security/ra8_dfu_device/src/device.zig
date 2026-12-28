@@ -31,7 +31,13 @@ const ra8_dfu_program_commit = dfu_abi.ra8_dfu_program_commit;
 const ra8_dfu_slot_seq = dfu_abi.ra8_dfu_slot_seq;
 const ra8_dfu_other_slot = dfu_abi.ra8_dfu_other_slot;
 const ra8_dfu_slot_base = dfu_abi.ra8_dfu_slot_base;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
+const test_dcd_stub = struct {
+    extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
+};
+fn ux_dcd_ra8_usb_initialize(speed: u8) u16 {
+    if (@import("builtin").is_test) return test_dcd_stub.ux_dcd_ra8_usb_initialize(speed);
+    return @import("ux_dcd_ra8_usb").ux_dcd_ra8_usb_initialize(speed);
+}
 const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
 /// The single device instance, shared by the USBX callbacks and the worker.

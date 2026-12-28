@@ -16,15 +16,15 @@ pub const ra8_err_validation_failed = decode.ra8_err_validation_failed;
 
 pub const XmlSpan = decode.XmlSpan;
 
-const priv_xml_encoding_bytes = decode.priv_xml_encoding_bytes;
-const priv_xml_cdata_open_bytes = decode.priv_xml_cdata_open_bytes;
+const xml_encoding_bytes = decode.xml_encoding_bytes;
+const xml_cdata_open_bytes = decode.xml_cdata_open_bytes;
 const parseDoctype_open_bytes = decode.parseDoctype_open_bytes;
-const priv_utf8_bom_first = decode.priv_utf8_bom_first;
-const priv_utf8_bom_second = decode.priv_utf8_bom_second;
-const priv_utf8_bom_third = decode.priv_utf8_bom_third;
+const utf8_bom_first = decode.utf8_bom_first;
+const utf8_bom_second = decode.utf8_bom_second;
+const utf8_bom_third = decode.utf8_bom_third;
 
 const spanValid = decode.spanValid;
-const priv_xml_bytes_equal = decode.priv_xml_bytes_equal;
+const xml_bytes_equal = decode.xml_bytes_equal;
 const validateRaw = decode.validateRaw;
 pub const xml_decode = decode.xml_decode;
 pub const xml_decode_prefix = decode.xml_decode_prefix;
@@ -127,7 +127,7 @@ fn internal_literal(source: [*]const u8, end: usize, position: *usize, public_id
 /// intentionally case-sensitive.
 fn internal_keyword(source: [*]const u8, end: usize, position: *usize, keyword: []const u8) Ra8Err {
     if ((position.* + keyword.len > end) or
-        !priv_xml_bytes_equal(source, position.*, keyword.ptr, keyword.len))
+        !xml_bytes_equal(source, position.*, keyword.ptr, keyword.len))
     {
         return ra8_err_validation_failed;
     }
@@ -138,11 +138,11 @@ fn internal_keyword(source: [*]const u8, end: usize, position: *usize, keyword: 
 /// Parse a SYSTEM or PUBLIC external identifier; external identifiers are
 /// checked but never resolved.
 fn internal_external_id(source: [*]const u8, end: usize, position: *usize) Ra8Err {
-    if (((position.* + 6) <= end) and priv_xml_bytes_equal(source, position.*, "SYSTEM".ptr, "SYSTEM".len)) {
+    if (((position.* + 6) <= end) and xml_bytes_equal(source, position.*, "SYSTEM".ptr, "SYSTEM".len)) {
         const err = internal_keyword(source, end, position, "SYSTEM");
         return if (err == ra8_ok) internal_literal(source, end, position, false) else err;
     }
-    if (((position.* + 6) <= end) and priv_xml_bytes_equal(source, position.*, "PUBLIC".ptr, "PUBLIC".len)) {
+    if (((position.* + 6) <= end) and xml_bytes_equal(source, position.*, "PUBLIC".ptr, "PUBLIC".len)) {
         var err = internal_keyword(source, end, position, "PUBLIC");
         if (err == ra8_ok) {
             err = internal_literal(source, end, position, true);
@@ -241,7 +241,7 @@ fn internal_bytes_same(source: [*]const u8, a: u32, b: u32, length: u32) bool {
 
 /// Compare bounded source bytes against a literal of known length.
 fn internal_matches(source: [*]const u8, offset: usize, literal: []const u8) bool {
-    return priv_xml_bytes_equal(source, offset, literal.ptr, literal.len);
+    return xml_bytes_equal(source, offset, literal.ptr, literal.len);
 }
 
 /// Scan the supported QName subset over a bounded byte range: one or two
@@ -593,7 +593,7 @@ fn internal_xml_target(source: [*]const u8, start: usize, end: usize) bool {
 
 /// Validate an XML declaration encoding name: exactly `UTF-8` or `utf-8`.
 fn internal_encoding(source: [*]const u8, value: XmlSpan) bool {
-    return (@as(usize, value.length) == priv_xml_encoding_bytes) and
+    return (@as(usize, value.length) == xml_encoding_bytes) and
         (internal_matches(source, @as(usize, value.offset), "UTF-8") or
             internal_matches(source, @as(usize, value.offset), "utf-8"));
 }
@@ -625,7 +625,7 @@ fn internal_declaration_attr(source: [*]const u8, source_len: usize, attribute: 
 /// placement and ordered declaration grammar.
 fn internal_declaration(reader: *XmlReader, target_end: usize, term: usize) Ra8Err {
     const initial = (reader.*.position == 0) or
-        ((reader.*.position == 3) and (reader.source.?[0] == priv_utf8_bom_first));
+        ((reader.*.position == 3) and (reader.source.?[0] == utf8_bom_first));
     // mcdc-deactivated: internal_declaration placement gate; `initial` is
     // only true at offset 0 or at offset 3 behind a BOM, and both
     // declaration_seen and root_count are set by passes that leave
@@ -705,7 +705,7 @@ fn internal_cdata(reader: *XmlReader, event: *XmlEvent) Ra8Err {
     if (reader.*.stack_size == 0) {
         return ra8_err_validation_failed;
     }
-    const content: usize = reader.*.position + priv_xml_cdata_open_bytes;
+    const content: usize = reader.*.position + xml_cdata_open_bytes;
     var term: usize = 0;
     var err = internal_terminator(reader.source.?, reader.*.source_len, content, "]]>", &term);
     if (err != ra8_ok) {
@@ -730,7 +730,7 @@ fn internal_special(reader: *XmlReader, event: *XmlEvent, out_emitted: *bool) Ra
     if (((pos + 4) <= reader.*.source_len) and internal_matches(reader.source.?, pos, "<!--")) {
         return internal_comment(reader);
     }
-    if (((pos + priv_xml_cdata_open_bytes) <= reader.*.source_len) and
+    if (((pos + xml_cdata_open_bytes) <= reader.*.source_len) and
         internal_matches(reader.source.?, pos, "<![CDATA["))
     {
         const err = internal_cdata(reader, event);
@@ -810,8 +810,8 @@ pub fn xml_reader_init(reader_opt: ?*XmlReader, source_opt: ?[*]const u8, source
         .doctype_seen = 0,
         .finished = 0,
     };
-    if ((source_len >= 3) and (source[0] == priv_utf8_bom_first) and
-        (source[1] == priv_utf8_bom_second) and (source[2] == priv_utf8_bom_third))
+    if ((source_len >= 3) and (source[0] == utf8_bom_first) and
+        (source[1] == utf8_bom_second) and (source[2] == utf8_bom_third))
     {
         reader.*.position = 3;
     }

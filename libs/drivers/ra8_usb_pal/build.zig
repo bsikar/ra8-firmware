@@ -19,6 +19,7 @@ pub fn build(b: *std.Build) void {
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const build_options = b.addOptions();
+    build_options.addOption([]const u8, "pkg", "ra8_usb_pal");
     build_options.addOption(bool, "use_archive_state", false);
     const build_config_mod = build_options.createModule();
     const pal_imports = &[_]std.Build.Module.Import{

@@ -93,7 +93,7 @@ pub fn call(
 }
 
 /// C ABI wrapper for `call`; `req_v` points to a `c6proto.schema.RpcMessage`.
-pub fn priv_c6link_rpc_call(
+pub fn rpcCall(
     link: ?*c.Link,
     req_v: ?*anyopaque,
     resp_id: u32,

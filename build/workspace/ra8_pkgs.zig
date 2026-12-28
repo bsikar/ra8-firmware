@@ -192,7 +192,13 @@ fn buildRa8Io(pb: *ws.PkgBuilder) void {
     const ra8_io_mod = pb.addModule("ra8_io", .{ .root_source_file = pb.path("src/ra8_io.zig") });
     const unwind = freeUnwind(pb);
     const root_src: []const u8 = if (std.mem.eql(u8, pb.opts.units orelse "all", "stream")) "src/root_stream.zig" else "src/root.zig";
-    _ = pb.staticLib("ra8_io", addMod(pb, root_src, &.{.{ .name = "fw_if", .module = pb.depMod("if", "fw_if") }}, true, unwind), .{ .sections = true, .bundle_rt = .never });
+    _ = pb.staticLib("ra8_io", addMod(pb, root_src, &.{
+        .{ .name = "fw_if", .module = pb.depMod("if", "fw_if") },
+        .{ .name = "ra8_sdmmc_spi", .module = pb.depMod("ra8_sdmmc_spi", "ra8_sdmmc_spi") },
+        .{ .name = "ra8_usb_pal", .module = pb.depMod("ra8_usb_pal", "ra8_usb_pal") },
+        .{ .name = "fw_c6link", .module = pb.depMod("fw_c6link", "fw_c6link") },
+        .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
+    }, true, unwind), .{ .sections = true, .bundle_rt = .never });
     _ = pb.staticLib("vfs_compress", addMod(pb, "src/ra8_vfs_compress.zig", &.{
         .{ .name = "fw_fs", .module = pb.depMod("fw_fs", "fw_fs") },
         .{ .name = "ra8_io", .module = ra8_io_mod },
@@ -289,11 +295,15 @@ fn buildRa8Dfu(pb: *ws.PkgBuilder) void {
 }
 
 fn buildRa8DfuDevice(pb: *ws.PkgBuilder) void {
+    const usbx = pb.mod("src/internal/usbx.zig", &.{
+        .{ .name = "ra8_usb_core_runtime", .module = pb.depMod("ra8_usb_core", "ra8_usb_core_runtime") },
+    }, null);
     const abi = pb.mod("src/device.zig", &.{
-        .{ .name = "device", .module = pb.mod("src/internal/device.zig", &.{}, null) },
-        .{ .name = "usbx", .module = pb.mod("src/internal/usbx.zig", &.{}, null) },
+        .{ .name = "device", .module = pb.mod("src/internal/device.zig", &.{.{ .name = "usbx", .module = usbx }}, null) },
+        .{ .name = "usbx", .module = usbx },
         .{ .name = "ra8_dfu", .module = pb.depMod("ra8_dfu", "ra8_dfu") },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ux_dcd_ra8_usb", .module = pb.depMod("ra8_usb_core", "ux_dcd_ra8_usb") },
     }, null);
     _ = pb.staticLib("ra8_dfu_device", addTargetMod(pb, "ra8_dfu_device", "src/root.zig", &.{.{ .name = "device_api", .module = abi }}), .{ .sections = true, .pic = false });
 }
@@ -416,7 +426,9 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
     key_opts.addOption(?[]const u8, "configured_pubkey_hex", pb.opts.appimg_pubkey_hex);
     pb.addModule("ra8_nsc_appimg_pubkey", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_pubkey.zig") }).addOptions("appimg_key_options", key_opts);
     _ = pb.addModule("ra8_nsc_appimg_verify_facade", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_verify_facade.zig") });
-    _ = pb.staticLib("ra8_nsc_appimg", pb.mod("src/ra8_nsc_appimg_verify.zig", &.{}, true), .{});
+    _ = pb.staticLib("ra8_nsc_appimg", pb.mod("src/ra8_nsc_appimg_verify.zig", &.{
+        .{ .name = "ed25519_backend", .module = pb.depMod("fw_app", "ed25519_backend") },
+    }, true), .{});
     const pubkey_lib_mod = pb.mod("src/ra8_nsc_appimg_pubkey.zig", &.{}, true);
     pubkey_lib_mod.addOptions("appimg_key_options", key_opts);
     _ = pb.staticLib("ra8_nsc_appimg_pubkey", pubkey_lib_mod, .{});

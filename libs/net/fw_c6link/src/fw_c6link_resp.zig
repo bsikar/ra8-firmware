@@ -60,7 +60,7 @@ pub fn record(link: *c.Link, rpc_id: u32, resp: i32) c.Ra8Err {
     return Err.ok;
 }
 
-pub fn priv_c6link_resp(link: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
+pub fn respAbi(link: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     return record(handle, rpc_id, resp);
 }

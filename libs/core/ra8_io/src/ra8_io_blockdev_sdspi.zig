@@ -7,6 +7,8 @@
 //! The caps/iface/device mirrors are the SDHI unit's (RA8FW-715). Replaces
 //! ra8_io_blockdev_sdspi, which is deleted.
 
+const builtin = @import("builtin");
+const sdmmc = @import("ra8_sdmmc_spi");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_sdspi";
@@ -17,10 +19,16 @@ pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
 pub const Device = sdhi.Device;
 
-extern fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16;
-extern fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16;
-extern fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16;
-extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16;
+const test_sdmmc_stubs = struct {
+    extern fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16;
+    extern fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16;
+    extern fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16;
+    extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16;
+};
+const ra8_sdmmc_spi_read_blocks = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_read_blocks else sdmmc.readBlocks;
+const ra8_sdmmc_spi_write_blocks = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_write_blocks else sdmmc.writeBlocks;
+const ra8_sdmmc_spi_erase_blocks = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_erase_blocks else sdmmc.eraseBlocks;
+const ra8_sdmmc_spi_get_capacity = if (builtin.is_test) test_sdmmc_stubs.ra8_sdmmc_spi_get_capacity else sdmmc.getCapacity;
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 

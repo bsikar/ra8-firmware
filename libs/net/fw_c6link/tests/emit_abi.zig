@@ -24,21 +24,21 @@ fn onEvent(ctx: ?*anyopaque, ev: ?*const c.Event) callconv(.c) void {
 }
 
 fn event(kind: anytype) c.Event {
-    var ev = std.mem.zeroes(c.Event);
+    var ev: c.Event = .{};
     ev.kind = @intCast(kind);
     return ev;
 }
 
 test "a boot announcement marks the handle, counts and reaches the callback" {
     seen = .{};
-    var link = std.mem.zeroes(c.Link);
-    var stats = std.mem.zeroes(c.Stats);
+    var link: c.Link = .{};
+    var stats: c.Stats = .{};
     var marker: u8 = 0;
     link.event_cb = onEvent;
     link.cb_ctx = &marker;
     link.stats = &stats;
     const ev = event(c.k_ra8_c6link_event_boot);
-    emit_abi.priv_c6link_emit(&link, &ev);
+    emit_abi.emitAbi(&link, &ev);
     try std.testing.expect(link.boot_seen);
     try std.testing.expectEqual(@as(u16, 1), stats.events);
     try std.testing.expectEqual(@as(usize, 1), seen.calls);
@@ -48,25 +48,25 @@ test "a boot announcement marks the handle, counts and reaches the callback" {
 
 test "another announcement leaves the boot flag alone" {
     seen = .{};
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     link.event_cb = onEvent;
     const ev = event(c.k_ra8_c6link_event_boot + 1);
-    emit_abi.priv_c6link_emit(&link, &ev);
+    emit_abi.emitAbi(&link, &ev);
     try std.testing.expect(!link.boot_seen);
     try std.testing.expectEqual(@as(usize, 1), seen.calls);
 }
 
 test "no callback, no pump, or a null argument is quiet" {
     seen = .{};
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     const ev = event(c.k_ra8_c6link_event_boot);
-    emit_abi.priv_c6link_emit(&link, &ev);
+    emit_abi.emitAbi(&link, &ev);
     try std.testing.expect(link.boot_seen);
 
     link.boot_seen = false;
     link.event_cb = onEvent;
-    emit_abi.priv_c6link_emit(null, &ev);
-    emit_abi.priv_c6link_emit(&link, null);
+    emit_abi.emitAbi(null, &ev);
+    emit_abi.emitAbi(&link, null);
     try std.testing.expect(!link.boot_seen);
     try std.testing.expectEqual(@as(usize, 0), seen.calls);
 }

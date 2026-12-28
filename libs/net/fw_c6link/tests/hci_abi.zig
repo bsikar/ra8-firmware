@@ -56,7 +56,7 @@ fn code(err: c.Ra8Err) u16 {
 
 fn openLink() c.Link {
     lib.pump.test_hook = pumpHook;
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     link.open = true;
     return link;
 }

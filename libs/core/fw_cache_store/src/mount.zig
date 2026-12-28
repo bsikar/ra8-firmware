@@ -202,14 +202,14 @@ fn propagate(code: RawErr, message: [*:0]const u8) ?RawErr {
 // Shared low-level helpers (the seam the runtime half links against)
 
 /// CRC-32 over `data`; 0 for a null pointer or an empty span.
-pub fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) u32 {
+pub fn crc32(data: ?[*]const u8, len: u32) u32 {
     const base = data orelse return 0;
     if (len == 0) return 0;
     return implementation.crc32(base[0..len]);
 }
 
 /// Read one logical sector into `out512`.
-pub fn priv_cache_store_sector_read(
+pub fn sectorRead(
     store_arg: ?*const Store,
     sector: u32,
     out512: ?[*]u8,
@@ -223,7 +223,7 @@ pub fn priv_cache_store_sector_read(
 }
 
 /// Write one logical sector from `in512`.
-pub fn priv_cache_store_sector_write(
+pub fn sectorWrite(
     store_arg: ?*Store,
     sector: u32,
     in512: ?[*]const u8,
@@ -239,7 +239,7 @@ pub fn priv_cache_store_sector_write(
 /// Release one logical sector back to LevelX.
 /// The `flash` guard here has no counterpart in read/write; that asymmetry is
 /// the C's and the MC/DC vectors depend on it.
-pub fn priv_cache_store_sector_release(store_arg: ?*Store, sector: u32) RawErr {
+pub fn sectorRelease(store_arg: ?*Store, sector: u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const flash = store.flash orelse return reject("flash", abi.err_null_ptr);
     const rc = nor_ops.sector_release(flash, sector);
@@ -248,7 +248,7 @@ pub fn priv_cache_store_sector_release(store_arg: ?*Store, sector: u32) RawErr {
 }
 
 /// Slot holding `key`, or -1 when absent.
-pub fn priv_cache_store_index_find(store_arg: ?*const Store, key: u32) i32 {
+pub fn indexFind(store_arg: ?*const Store, key: u32) i32 {
     const store = store_arg orelse return -1;
     const base = store.index orelse return -1;
     const slot = implementation.findKey(base[0..store.index_cap], key) orelse return -1;
@@ -256,7 +256,7 @@ pub fn priv_cache_store_index_find(store_arg: ?*const Store, key: u32) i32 {
 }
 
 /// Claim the first free index slot, or -1 when the index is full.
-pub fn priv_cache_store_index_add(
+pub fn indexAdd(
     store_arg: ?*Store,
     key: u32,
     start_sector: u32,
@@ -288,7 +288,7 @@ pub fn priv_cache_store_index_add(
 // Superblock
 
 /// Stamp sector 0 with the current geometry and the `clean` marker.
-pub fn priv_cache_store_super_write(store_arg: ?*Store, clean: u32) RawErr {
+pub fn superWrite(store_arg: ?*Store, clean: u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const staging = store.staging orelse return reject("staging", abi.err_null_ptr);
     // One superblock write, one step of the checkpoint counter. It is stamped
@@ -317,13 +317,13 @@ pub fn priv_cache_store_super_write(store_arg: ?*Store, clean: u32) RawErr {
     const sector = staging[0..sector_bytes];
     @memset(sector, 0);
     @memcpy(sector[0..@sizeOf(Super)], std.mem.asBytes(&sb));
-    return priv_cache_store_sector_write(store, 0, staging);
+    return sectorWrite(store, 0, staging);
 }
 
 /// Read and parse sector 0; an unreadable sector yields a zeroed record so the
 /// caller falls back to a log replay (`internal_super_read`).
 fn superRead(store: *Store, out_sb: *Super) RawErr {
-    if (priv_cache_store_sector_read(store, 0, store.staging) != abi.ok) {
+    if (sectorRead(store, 0, store.staging) != abi.ok) {
         out_sb.* = .{};
         return abi.ok;
     }
@@ -378,7 +378,7 @@ fn dirPackSector(store: *Store, slot: *u16, sector: *[sector_bytes]u8) u32 {
 }
 
 /// Write the whole checkpoint directory and report the entry count.
-pub fn priv_cache_store_dir_save(store_arg: ?*Store, out_entry_count: ?*u32) RawErr {
+pub fn dirSave(store_arg: ?*Store, out_entry_count: ?*u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const out = out_entry_count orelse return reject("out_entry_count", abi.err_null_ptr);
     var count: u32 = 0;
@@ -388,7 +388,7 @@ pub fn priv_cache_store_dir_save(store_arg: ?*Store, out_entry_count: ?*u32) Raw
         // A null staging buffer packs nothing and fails on the write below,
         // which is the code path (and the error code) the C produced.
         if (store.staging) |staging| count += dirPackSector(store, &slot, staging[0..sector_bytes]);
-        const wrote = priv_cache_store_sector_write(store, 1 + @as(u32, d), store.staging);
+        const wrote = sectorWrite(store, 1 + @as(u32, d), store.staging);
         if (propagate(wrote, "dir")) |code| return code;
     }
     out.* = count;
@@ -406,9 +406,9 @@ fn dirUnpackSector(store: *Store, in512: *const [sector_bytes]u8, loaded: *u32, 
         if (ent.sector_count == 0) return err_invalid_state;
         if (ent.start_sector < store.log_start) return err_invalid_state;
         if (@as(u64, ent.start_sector) + ent.sector_count > store.logical_sectors) return err_invalid_state;
-        if (priv_cache_store_index_find(store, ent.key) >= 0) return err_invalid_state;
+        if (indexFind(store, ent.key) >= 0) return err_invalid_state;
         const pinned = (ent.flags & implementation.flag_pinned) != 0;
-        if (priv_cache_store_index_add(
+        if (indexAdd(
             store,
             ent.key,
             ent.start_sector,
@@ -431,7 +431,7 @@ fn dirLoad(store: *Store, entry_count: u32) RawErr {
     var d: u16 = 0;
     while (d < store.checkpoint_dirs) : (d += 1) {
         if (loaded >= entry_count) break;
-        const read = priv_cache_store_sector_read(store, 1 + @as(u32, d), staging);
+        const read = sectorRead(store, 1 + @as(u32, d), staging);
         if (propagate(read, "dir")) |code| return code;
         const unpacked = dirUnpackSector(store, staging[0..sector_bytes], &loaded, entry_count);
         if (unpacked != abi.ok) return unpacked;
@@ -445,7 +445,7 @@ fn dirLoad(store: *Store, entry_count: u32) RawErr {
 /// Read sector `s` and accept it only as a self-anchored, CRC-sealed, in-bounds
 /// entry header (`internal_hdr_read`).
 fn hdrRead(store: *Store, s: u32, out_hdr: *EntryHeader) bool {
-    if (priv_cache_store_sector_read(store, s, store.staging) != abi.ok) return false;
+    if (sectorRead(store, s, store.staging) != abi.ok) return false;
     const staging = store.staging orelse return false;
     var h: EntryHeader = .{};
     @memcpy(std.mem.asBytes(&h), staging[0..@sizeOf(EntryHeader)]);
@@ -464,8 +464,8 @@ fn hdrRead(store: *Store, s: u32, out_hdr: *EntryHeader) bool {
 fn scanAccept(store: *Store, h: *const EntryHeader, max_seq: *u32) void {
     const pinned = (h.flags & implementation.flag_pinned) != 0;
     // Write-once: a duplicate key on flash is ignored (keep the first).
-    if (priv_cache_store_index_find(store, h.key) >= 0) return;
-    const slot = priv_cache_store_index_add(
+    if (indexFind(store, h.key) >= 0) return;
+    const slot = indexAdd(
         store,
         h.key,
         h.start_sector,
@@ -553,7 +553,7 @@ fn openLevelx(store: *Store, cfg: *const Config) RawErr {
     // (empty) checkpoint instead of scanning the whole -- as-yet unmapped -- log
     // region, which on LevelX would allocate a physical sector per read.
     if (cfg.format) {
-        const wrote = priv_cache_store_super_write(store, abi.clean_clean);
+        const wrote = superWrite(store, abi.clean_clean);
         if (propagate(wrote, "format super")) |code| return code;
     }
     return abi.ok;

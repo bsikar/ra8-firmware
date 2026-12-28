@@ -34,4 +34,13 @@ pub const abi = struct {
     pub fn ra8_sdmmc_spi_bind_fs_backend(out_backend: ?*anyopaque) u16 {
         return driver.ra8_sdmmc_spi_bind_fs_backend(@ptrCast(@alignCast(out_backend)));
     }
+    pub const ra8_sdmmc_spi_deinit = driver.ra8_sdmmc_spi_deinit;
+    pub const ra8_sdmmc_spi_read_block = driver.ra8_sdmmc_spi_read_block;
+    pub const ra8_sdmmc_spi_read_blocks = driver.ra8_sdmmc_spi_read_blocks;
+    pub const ra8_sdmmc_spi_write_block = driver.ra8_sdmmc_spi_write_block;
+    pub const ra8_sdmmc_spi_write_blocks = driver.ra8_sdmmc_spi_write_blocks;
+    pub const ra8_sdmmc_spi_erase_blocks = driver.ra8_sdmmc_spi_erase_blocks;
+    pub const ra8_sdmmc_spi_get_capacity = driver.ra8_sdmmc_spi_get_capacity;
+    pub const ra8_sdmmc_spi_get_card_type = driver.ra8_sdmmc_spi_get_card_type;
+    pub const ra8_sdmmc_spi_transport_sci = driver.ra8_sdmmc_spi_transport_sci;
 };

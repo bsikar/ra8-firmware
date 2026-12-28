@@ -26,7 +26,7 @@ var timer_live: bool = false;
 var poll_ms: u16 = abi.k_ra8_esp_hosted_gpio_poll_ms_default;
 var tx_name_eh_edge: [7:0]tx.CHAR = "eh_edge".*;
 
-pub fn priv_ra8_esp_hosted_gpio_edge_seen(prev_level: u8, now_level: u8, sense: u8) callconv(.c) bool {
+pub fn gpioEdgeSeen(prev_level: u8, now_level: u8, sense: u8) callconv(.c) bool {
     if (sense > abi.k_ra8_icu_irqmd_low) return false;
     if (sense == abi.k_ra8_icu_irqmd_low) return now_level == edge_low;
     if (prev_level == now_level) return false;
@@ -43,7 +43,7 @@ fn findRow(pin: abi.PortPin) usize {
 }
 
 fn samplePin(pin: abi.PortPin, out_level: *u8) bool {
-    const pif = abi.priv_ra8_esp_hosted_gpio_pin_interface();
+    const pif = abi.gpioPinInterface();
     const read_fn = pif.read orelse return false;
     var level: abi.Level = abi.k_ra8_level_low;
     if (read_fn(pif.ctx, pin, &level) != abi.k_ra8_ok) return false;
@@ -53,7 +53,7 @@ fn samplePin(pin: abi.PortPin, out_level: *u8) bool {
 
 fn timerExpiry(arg: tx.ULONG) callconv(.c) void {
     _ = arg;
-    priv_ra8_esp_hosted_gpio_edge_poll_once();
+    gpioEdgePollOnce();
 }
 
 fn armTimer() abi.Ra8Err {
@@ -87,7 +87,7 @@ fn disarmTimer() abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_gpio_edge_count() callconv(.c) u8 {
+pub fn gpioEdgeCount() callconv(.c) u8 {
     var count: u8 = 0;
     for (rows) |row| {
         if (row.used) count += 1;
@@ -95,7 +95,7 @@ pub fn priv_ra8_esp_hosted_gpio_edge_count() callconv(.c) u8 {
     return count;
 }
 
-pub fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) abi.Ra8Err {
+pub fn gpioSetEdgePollMs(period_ms: u16) callconv(.c) abi.Ra8Err {
     if (period_ms == 0) return abi.k_ra8_err_invalid_arg;
     poll_ms = period_ms;
     if (!timer_live) return abi.k_ra8_ok;
@@ -103,7 +103,7 @@ pub fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) ab
     return if (err == abi.k_ra8_ok) armTimer() else err;
 }
 
-pub fn priv_ra8_esp_hosted_gpio_edge_register(
+pub fn gpioEdgeRegister(
     pin: abi.PortPin,
     sense: u8,
     handler_opt: ?*const fn (?*anyopaque) callconv(.c) void,
@@ -122,7 +122,7 @@ pub fn priv_ra8_esp_hosted_gpio_edge_register(
     }
     if (slot >= row_max) return abi.k_ra8_err_no_mem;
 
-    const pif = abi.priv_ra8_esp_hosted_gpio_pin_interface();
+    const pif = abi.gpioPinInterface();
     const input_init = pif.input_init orelse return abi.k_ra8_err_invalid_state;
     const err = input_init(pif.ctx, pin, abi.k_ra8_pull_none);
     if (err != abi.k_ra8_ok) {
@@ -149,25 +149,33 @@ pub fn priv_ra8_esp_hosted_gpio_edge_register(
     return timer_err;
 }
 
-pub fn priv_ra8_esp_hosted_gpio_edge_unregister(pin: abi.PortPin) callconv(.c) abi.Ra8Err {
+pub fn gpioEdgeUnregister(pin: abi.PortPin) callconv(.c) abi.Ra8Err {
     const slot = findRow(pin);
     if (slot >= row_max) return abi.k_ra8_err_not_found;
     rows[slot] = .{};
-    const pif = abi.priv_ra8_esp_hosted_gpio_pin_interface();
+    const pif = abi.gpioPinInterface();
     if (pif.release) |rel| _ = rel(pif.ctx, pin);
-    if (priv_ra8_esp_hosted_gpio_edge_count() != 0) return abi.k_ra8_ok;
+    if (gpioEdgeCount() != 0) return abi.k_ra8_ok;
     return disarmTimer();
 }
 
-pub fn priv_ra8_esp_hosted_gpio_edge_poll_once() callconv(.c) void {
+pub fn gpioEdgePollOnce() callconv(.c) void {
     for (&rows) |*row| {
         var now: u8 = edge_low;
         if (row.used and samplePin(row.pin, &now)) {
             const prev = row.last_level;
             row.last_level = now;
-            if (priv_ra8_esp_hosted_gpio_edge_seen(prev, now, row.sense)) {
+            if (gpioEdgeSeen(prev, now, row.sense)) {
                 if (row.handler) |cb| cb(row.arg);
             }
         }
     }
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_gpio_edge_count = gpioEdgeCount;
+pub const priv_ra8_esp_hosted_gpio_edge_poll_once = gpioEdgePollOnce;
+pub const priv_ra8_esp_hosted_gpio_edge_register = gpioEdgeRegister;
+pub const priv_ra8_esp_hosted_gpio_edge_seen = gpioEdgeSeen;
+pub const priv_ra8_esp_hosted_gpio_edge_unregister = gpioEdgeUnregister;
+pub const priv_ra8_esp_hosted_gpio_set_edge_poll_ms = gpioSetEdgePollMs;

@@ -59,12 +59,12 @@ fn code(err: Code) u16 {
 /// `k_ra8_err_validation_failed`, and a key or signature whose encoding the
 /// primitive rejects is `k_ra8_err_invalid_arg`; both are refusals to the
 /// gate. A NULL argument is refused the same way.
-pub export fn ra8_appimg_ed25519_verify(
+pub fn verify(
     ctx: ?*anyopaque,
     msg: ?*const WireMsg,
     signature: ?[*]const u8,
     public_key: ?[*]const u8,
-) callconv(.c) u16 {
+) u16 {
     _ = ctx;
     const wire = msg orelse return code(.null_ptr);
     const signature_bytes = signature orelse return code(.null_ptr);
@@ -81,4 +81,14 @@ pub export fn ra8_appimg_ed25519_verify(
     verifier.update(tail[0..wire.tail_len]);
     verifier.verify() catch return code(.validation_failed);
     return code(.ok);
+}
+
+/// Preserved C-ABI export of the Ed25519 verify backend (`ra8_appimg_verify_fn`).
+pub export fn ra8_appimg_ed25519_verify(
+    ctx: ?*anyopaque,
+    msg: ?*const WireMsg,
+    signature: ?[*]const u8,
+    public_key: ?[*]const u8,
+) callconv(.c) u16 {
+    return verify(ctx, msg, signature, public_key);
 }

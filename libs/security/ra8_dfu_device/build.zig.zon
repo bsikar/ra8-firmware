@@ -8,6 +8,7 @@
     .dependencies = .{
         .ra8_dfu = .{ .path = "../ra8_dfu" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+        .ra8_usb_core = .{ .path = "../../drivers/ra8_usb_core" },
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{

@@ -214,8 +214,8 @@ test "recovery: a clean checkpoint is loaded back into the index" {
     writer.store.live_sectors = 5;
     writer.store.next_seq = 7;
     var count: u32 = 0;
-    try std.testing.expectEqual(ok, mount.priv_cache_store_dir_save(&writer.store, &count));
-    try std.testing.expectEqual(ok, mount.priv_cache_store_super_write(&writer.store, 1));
+    try std.testing.expectEqual(ok, mount.dirSave(&writer.store, &count));
+    try std.testing.expectEqual(ok, mount.superWrite(&writer.store, 1));
 
     var reader = Fixture{};
     reader.bind();
@@ -228,7 +228,7 @@ test "recovery: a clean checkpoint is loaded back into the index" {
     try std.testing.expectEqual(@as(u32, 7), reader.store.next_seq);
     try std.testing.expectEqual(@as(u32, 5), reader.store.live_sectors);
     try std.testing.expectEqual(@as(u16, 2), implementation.indexUsed(&reader.index));
-    const slot = mount.priv_cache_store_index_find(&reader.store, 202);
+    const slot = mount.indexFind(&reader.store, 202);
     try std.testing.expect(slot >= 0);
     try std.testing.expect(implementation.isPinned(reader.index[@intCast(slot)]));
 }
@@ -240,12 +240,12 @@ test "checkpoint seq: counts superblock writes, not appends" {
     fixture.store.next_seq = 7;
 
     try std.testing.expectEqual(@as(u32, 0), fixture.store.checkpoint_seq);
-    try std.testing.expectEqual(ok, mount.priv_cache_store_super_write(&fixture.store, 1));
+    try std.testing.expectEqual(ok, mount.superWrite(&fixture.store, 1));
     try std.testing.expectEqual(@as(u32, 1), fixture.store.checkpoint_seq);
     try std.testing.expectEqual(@as(u32, 1), readSuper().seq);
 
     // The append counter stands still while the checkpoint counter moves.
-    try std.testing.expectEqual(ok, mount.priv_cache_store_super_write(&fixture.store, 1));
+    try std.testing.expectEqual(ok, mount.superWrite(&fixture.store, 1));
     try std.testing.expectEqual(@as(u32, 2), fixture.store.checkpoint_seq);
     try std.testing.expectEqual(@as(u32, 2), readSuper().seq);
     try std.testing.expectEqual(@as(u32, 7), fixture.store.next_seq);
@@ -260,7 +260,7 @@ test "checkpoint seq: resumes from the fake.medium across a mount" {
     try std.testing.expectEqual(ok, mount.fw_cache_store_init(&writer.store, &first));
     // Formatting stamps one superblock, so the counter has already moved.
     try std.testing.expect(writer.store.checkpoint_seq > 0);
-    try std.testing.expectEqual(ok, mount.priv_cache_store_super_write(&writer.store, 1));
+    try std.testing.expectEqual(ok, mount.superWrite(&writer.store, 1));
     const at_reboot = writer.store.checkpoint_seq;
 
     var reader = Fixture{};
@@ -272,7 +272,7 @@ test "checkpoint seq: resumes from the fake.medium across a mount" {
 
     // Resumed, not restarted, so the next record outranks the one on the media.
     try std.testing.expectEqual(at_reboot, reader.store.checkpoint_seq);
-    try std.testing.expectEqual(ok, mount.priv_cache_store_super_write(&reader.store, 1));
+    try std.testing.expectEqual(ok, mount.superWrite(&reader.store, 1));
     try std.testing.expect(readSuper().seq > at_reboot);
 }
 
@@ -376,7 +376,7 @@ test "replay: an absent superblock rebuilds the index from the log" {
     try std.testing.expectEqual(@as(u16, 2), implementation.indexUsed(&fixture.index));
     try std.testing.expectEqual(@as(u32, 5), fixture.store.live_sectors);
     try std.testing.expectEqual(@as(u32, 10), fixture.store.next_seq);
-    const slot = mount.priv_cache_store_index_find(&fixture.store, 222);
+    const slot = mount.indexFind(&fixture.store, 222);
     try std.testing.expect(slot >= 0);
     try std.testing.expect(implementation.isPinned(fixture.index[@intCast(slot)]));
 }
@@ -394,7 +394,7 @@ test "replay: a torn header is skipped and the scan carries on" {
     const cfg = fixture.cfg(64, false);
     try std.testing.expectEqual(ok, mount.fw_cache_store_init(&fixture.store, &cfg));
     try std.testing.expectEqual(@as(u16, 2), implementation.indexUsed(&fixture.index));
-    try std.testing.expect(mount.priv_cache_store_index_find(&fixture.store, 222) < 0);
+    try std.testing.expect(mount.indexFind(&fixture.store, 222) < 0);
     try std.testing.expectEqual(@as(u32, 4), fixture.store.next_seq);
 }
 
@@ -451,7 +451,7 @@ test "replay: a duplicate key keeps the first run" {
     const cfg = fixture.cfg(64, false);
     try std.testing.expectEqual(ok, mount.fw_cache_store_init(&fixture.store, &cfg));
     try std.testing.expectEqual(@as(u16, 1), implementation.indexUsed(&fixture.index));
-    const slot = mount.priv_cache_store_index_find(&fixture.store, 500);
+    const slot = mount.indexFind(&fixture.store, 500);
     try std.testing.expectEqual(@as(u32, 2), fixture.index[@intCast(slot)].start_sector);
     try std.testing.expectEqual(@as(u32, 1), fixture.store.live_sectors);
 }

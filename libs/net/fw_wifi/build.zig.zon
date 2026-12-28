@@ -6,7 +6,7 @@
     .fingerprint = 0x6f49be951fd3ccd7,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        .fw_c6link = .{ .path = "../fw_c6link" },
+        .fw_c6link = .{ .path = "../../net/fw_c6link" },
         .fw_core = .{ .path = "../../core/fw_core" },
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },

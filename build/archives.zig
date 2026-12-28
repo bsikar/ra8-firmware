@@ -20,11 +20,15 @@ const lib_domains = [_][]const u8{
 };
 
 /// Pure-Zig libraries consumed strictly via Zig `@import` (zero C-ABI `.a`
-/// archive emission). Wave 1 libraries that still carry a thin link-time
-/// bridge to an untouched Wave 2 library (`fw_compress`, `fw_jpeg`,
-/// `fw_ov5640`, `fw_audio`, `ra8_sdmmc_spi`, `ra8_usb_pal`, `ra8_usb_core`,
-/// `fw_c6link`, `ra8_net_pal`, `fw_secure_app`, `ra8_tz_secure_boot`, and
-/// `fw_app` NSC) remain archive-contributing until Wave 2 finishes.
+/// archive emission). Only two Wave 1 libraries still require a thin `.a`
+/// bridge due to untouched external consumers outside `libs/` W3 bridge scope:
+/// - `fw_ov5640`: `fw_ov5640_probe`, `fw_ov5640_configure` (called via
+///   `extern fn` by `libs/hal/ra8_hal/src/camera_ov5640_open.zig`).
+/// - `fw_audio`: `fw_audio_frame_validate`, `fw_audio_source_get_info`,
+///   `fw_audio_source_capture`, `fw_audio_source_stream_start`,
+///   `fw_audio_source_stop` (called via `extern fn` by
+///   `examples/ek_ra8d2/common/c6_camera_server/src/c6_api.zig` and linked by
+///   `libs/hal/ra8_hal/build.zig` for `tests/audio_source_pdm.zig`).
 pub const archive_free_libs = [_][]const u8{
     "fw_update",
     // Wave 1: drivers, policy, and core
@@ -43,14 +47,20 @@ pub const archive_free_libs = [_][]const u8{
     "fw_xml",
     "fw_cache_store",
     "fw_npu",
+    "ra8_sdmmc_spi",
+    "ra8_usb_pal",
+    "ra8_usb_core",
     // Wave 1: codecs
+    "fw_compress",
     "fw_deflate",
+    "fw_jpeg",
     "fw_unarch",
     "fw_imgdec",
     "fw_ttf",
     "fw_webp",
     "fw_xz",
     // Wave 1: UI, OS, and layout
+    "fw_app",
     "fw_box",
     "fw_ui",
     "fw_widget",
@@ -60,18 +70,22 @@ pub const archive_free_libs = [_][]const u8{
     "fw_wdt_supervisor",
     "fw_layout",
     // Wave 1: networking and security
+    "fw_c6link",
     "fw_net_policy",
     "fw_modem_at",
     "fw_wifi",
     "ra8_c6proto",
     "ra8_ble_host",
     "ra8_nimble_c6link",
+    "ra8_net_pal",
     "ra8_tcpip",
     "fw_crypto",
     "fw_tls",
+    "fw_secure_app",
     "ra8_dfu",
     "ra8_dfu_device",
     "ra8_rot",
+    "ra8_tz_secure_boot",
 };
 
 const ArchiveRef = struct { dep: []const u8, artifact: []const u8 };
@@ -226,7 +240,7 @@ test "needsMathLib covers audio, camera, gfx, npu, and ttf" {
     try std.testing.expect(!needsMathLib(&.{ "ra8_io", "fw_compress" }));
 }
 
-test "isArchiveFree skips Wave 1 pure-Zig libs and keeps documented Wave 2 bridges" {
+test "isArchiveFree skips dissolved Wave 1 pure-Zig libs and keeps documented bridges" {
     try std.testing.expect(isArchiveFree("fw_update"));
     try std.testing.expect(isArchiveFree("fw_deflate"));
     try std.testing.expect(isArchiveFree("fw_unarch"));
@@ -234,18 +248,19 @@ test "isArchiveFree skips Wave 1 pure-Zig libs and keeps documented Wave 2 bridg
     try std.testing.expect(isArchiveFree("fw_crypto"));
     try std.testing.expect(isArchiveFree("ra8_ble_host"));
     try std.testing.expect(isArchiveFree("ra8_nimble_c6link"));
-    try std.testing.expect(!isArchiveFree("fw_compress"));
-    try std.testing.expect(!isArchiveFree("fw_jpeg"));
+    try std.testing.expect(isArchiveFree("fw_compress"));
+    try std.testing.expect(isArchiveFree("fw_jpeg"));
+    try std.testing.expect(isArchiveFree("ra8_sdmmc_spi"));
+    try std.testing.expect(isArchiveFree("ra8_usb_pal"));
+    try std.testing.expect(isArchiveFree("ra8_usb_core"));
+    try std.testing.expect(isArchiveFree("fw_c6link"));
+    try std.testing.expect(isArchiveFree("ra8_net_pal"));
+    try std.testing.expect(isArchiveFree("fw_secure_app"));
+    try std.testing.expect(isArchiveFree("ra8_tz_secure_boot"));
+    try std.testing.expect(isArchiveFree("fw_app"));
+    // Remaining documented Wave 1 bridges (`ra8_hal` / `c6_camera_server` externs):
     try std.testing.expect(!isArchiveFree("fw_ov5640"));
     try std.testing.expect(!isArchiveFree("fw_audio"));
-    try std.testing.expect(!isArchiveFree("ra8_sdmmc_spi"));
-    try std.testing.expect(!isArchiveFree("ra8_usb_pal"));
-    try std.testing.expect(!isArchiveFree("ra8_usb_core"));
-    try std.testing.expect(!isArchiveFree("fw_c6link"));
-    try std.testing.expect(!isArchiveFree("ra8_net_pal"));
-    try std.testing.expect(!isArchiveFree("fw_secure_app"));
-    try std.testing.expect(!isArchiveFree("ra8_tz_secure_boot"));
-    try std.testing.expect(!isArchiveFree("fw_app"));
     try std.testing.expect(!isArchiveFree("fw_core"));
     try std.testing.expect(!isArchiveFree("ra8_io"));
 }

@@ -34,10 +34,10 @@ pub fn bareReq(handle: *c.Link, req_id: u32) c.Ra8Err {
 
     var req = schema.RpcMessage.initCmd(0, cmd);
     var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = req_id };
-    return rpc_call.call(handle, &req, @fromBackingInt(resp_id), take_mod.priv_c6link_take_resp, &take);
+    return rpc_call.call(handle, &req, @fromBackingInt(resp_id), take_mod.takeResp, &take);
 }
 
-pub fn priv_c6link_bare_req(link: ?*c.Link, req_id: u32) callconv(.c) c.Ra8Err {
+pub fn bareReqAbi(link: ?*c.Link, req_id: u32) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     return bareReq(handle, req_id);
 }

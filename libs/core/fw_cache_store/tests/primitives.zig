@@ -31,19 +31,19 @@ const readSuper = fake.readSuper;
 // crc32
 
 test "crc32: a null pointer folds to zero" {
-    try std.testing.expectEqual(@as(u32, 0), mount.priv_cache_store_crc32(null, 8));
+    try std.testing.expectEqual(@as(u32, 0), mount.crc32(null, 8));
 }
 
 test "crc32: an empty span folds to zero" {
     const data = [_]u8{ 1, 2, 3 };
-    try std.testing.expectEqual(@as(u32, 0), mount.priv_cache_store_crc32(&data, 0));
+    try std.testing.expectEqual(@as(u32, 0), mount.crc32(&data, 0));
 }
 
 test "crc32: matches the shared reflected CRC-32" {
     const data = "fw_cache_store";
     try std.testing.expectEqual(
         implementation.crc32(data),
-        mount.priv_cache_store_crc32(data, data.len),
+        mount.crc32(data, data.len),
     );
 }
 
@@ -51,7 +51,7 @@ test "crc32: only folds the requested prefix" {
     const data = [_]u8{ 9, 8, 7, 6 };
     try std.testing.expectEqual(
         implementation.crc32(data[0..2]),
-        mount.priv_cache_store_crc32(&data, 2),
+        mount.crc32(&data, 2),
     );
 }
 
@@ -62,7 +62,7 @@ test "sector_read: a null store is rejected before the fake.medium is touched" {
     var buffer: [sector_bytes]u8 = undefined;
     try std.testing.expectEqual(
         err_null_ptr,
-        mount.priv_cache_store_sector_read(null, 0, &buffer),
+        mount.sectorRead(null, 0, &buffer),
     );
 }
 
@@ -72,7 +72,7 @@ test "sector_read: a null destination is rejected" {
     fixture.bind();
     try std.testing.expectEqual(
         err_null_ptr,
-        mount.priv_cache_store_sector_read(&fixture.store, 0, null),
+        mount.sectorRead(&fixture.store, 0, null),
     );
 }
 
@@ -83,7 +83,7 @@ test "sector_read: an unmapped sector reports not_found" {
     var buffer: [sector_bytes]u8 = undefined;
     try std.testing.expectEqual(
         err_not_found,
-        mount.priv_cache_store_sector_read(&fixture.store, 4, &buffer),
+        mount.sectorRead(&fixture.store, 4, &buffer),
     );
 }
 
@@ -95,7 +95,7 @@ test "sector_read: any other driver failure is hardware failure" {
     fake.forced_read_rc = 1;
     try std.testing.expectEqual(
         err_hw_init_failed,
-        mount.priv_cache_store_sector_read(&fixture.store, 4, &buffer),
+        mount.sectorRead(&fixture.store, 4, &buffer),
     );
 }
 
@@ -107,9 +107,9 @@ test "sector_write then sector_read round-trips the payload" {
     @memset(&fixture.staging, 0xA5);
     try std.testing.expectEqual(
         ok,
-        mount.priv_cache_store_sector_write(&fixture.store, 7, &fixture.staging),
+        mount.sectorWrite(&fixture.store, 7, &fixture.staging),
     );
-    try std.testing.expectEqual(ok, mount.priv_cache_store_sector_read(&fixture.store, 7, &out));
+    try std.testing.expectEqual(ok, mount.sectorRead(&fixture.store, 7, &out));
     try std.testing.expectEqual(@as(u8, 0xA5), out[0]);
     try std.testing.expectEqual(@as(u8, 0xA5), out[sector_bytes - 1]);
 }
@@ -120,11 +120,11 @@ test "sector_write: null store and null source are both rejected" {
     fixture.bind();
     try std.testing.expectEqual(
         err_null_ptr,
-        mount.priv_cache_store_sector_write(null, 0, &fixture.staging),
+        mount.sectorWrite(null, 0, &fixture.staging),
     );
     try std.testing.expectEqual(
         err_null_ptr,
-        mount.priv_cache_store_sector_write(&fixture.store, 0, null),
+        mount.sectorWrite(&fixture.store, 0, null),
     );
 }
 
@@ -135,7 +135,7 @@ test "sector_write: a driver failure is hardware failure" {
     fake.forced_write_rc = 1;
     try std.testing.expectEqual(
         err_hw_init_failed,
-        mount.priv_cache_store_sector_write(&fixture.store, 3, &fixture.staging),
+        mount.sectorWrite(&fixture.store, 3, &fixture.staging),
     );
 }
 
@@ -143,11 +143,11 @@ test "sector_release: guards the store, then the flash handle" {
     resetMedium();
     var fixture = Fixture{};
     fixture.bind();
-    try std.testing.expectEqual(err_null_ptr, mount.priv_cache_store_sector_release(null, 1));
+    try std.testing.expectEqual(err_null_ptr, mount.sectorRelease(null, 1));
     fixture.store.flash = null;
     try std.testing.expectEqual(
         err_null_ptr,
-        mount.priv_cache_store_sector_release(&fixture.store, 1),
+        mount.sectorRelease(&fixture.store, 1),
     );
 }
 
@@ -157,10 +157,10 @@ test "sector_release: drops a mapped sector" {
     fixture.bind();
     try std.testing.expectEqual(
         ok,
-        mount.priv_cache_store_sector_write(&fixture.store, 5, &fixture.staging),
+        mount.sectorWrite(&fixture.store, 5, &fixture.staging),
     );
     try std.testing.expect(fake.present[5]);
-    try std.testing.expectEqual(ok, mount.priv_cache_store_sector_release(&fixture.store, 5));
+    try std.testing.expectEqual(ok, mount.sectorRelease(&fixture.store, 5));
     try std.testing.expect(!fake.present[5]);
 }
 
@@ -171,7 +171,7 @@ test "sector_release: a driver failure is hardware failure" {
     fake.forced_release_rc = 1;
     try std.testing.expectEqual(
         err_hw_init_failed,
-        mount.priv_cache_store_sector_release(&fixture.store, 2),
+        mount.sectorRelease(&fixture.store, 2),
     );
 }
 
@@ -180,11 +180,11 @@ test "sector_release: a driver failure is hardware failure" {
 test "index_find: a null store or a null index array misses" {
     var fixture = Fixture{};
     fixture.bind();
-    try std.testing.expectEqual(@as(i32, -1), mount.priv_cache_store_index_find(null, 1));
+    try std.testing.expectEqual(@as(i32, -1), mount.indexFind(null, 1));
     fixture.store.index = null;
     try std.testing.expectEqual(
         @as(i32, -1),
-        mount.priv_cache_store_index_find(&fixture.store, 1),
+        mount.indexFind(&fixture.store, 1),
     );
 }
 
@@ -194,12 +194,12 @@ test "index_find: only in-use slots match" {
     fixture.index[3] = .{ .key = 42, .flags = 0 };
     try std.testing.expectEqual(
         @as(i32, -1),
-        mount.priv_cache_store_index_find(&fixture.store, 42),
+        mount.indexFind(&fixture.store, 42),
     );
     fixture.index[3].flags = implementation.flag_in_use;
     try std.testing.expectEqual(
         @as(i32, 3),
-        mount.priv_cache_store_index_find(&fixture.store, 42),
+        mount.indexFind(&fixture.store, 42),
     );
 }
 
@@ -208,12 +208,12 @@ test "index_add: a null store or a null index array cannot claim a slot" {
     fixture.bind();
     try std.testing.expectEqual(
         @as(i32, -1),
-        mount.priv_cache_store_index_add(null, 1, 2, 3, 4, false),
+        mount.indexAdd(null, 1, 2, 3, 4, false),
     );
     fixture.store.index = null;
     try std.testing.expectEqual(
         @as(i32, -1),
-        mount.priv_cache_store_index_add(&fixture.store, 1, 2, 3, 4, false),
+        mount.indexAdd(&fixture.store, 1, 2, 3, 4, false),
     );
 }
 
@@ -221,7 +221,7 @@ test "index_add: claims the first free slot and records the run" {
     var fixture = Fixture{};
     fixture.bind();
     fixture.index[0].flags = implementation.flag_in_use;
-    const slot = mount.priv_cache_store_index_add(&fixture.store, 77, 12, 3, 900, false);
+    const slot = mount.indexAdd(&fixture.store, 77, 12, 3, 900, false);
     try std.testing.expectEqual(@as(i32, 1), slot);
     try std.testing.expectEqual(@as(u32, 77), fixture.index[1].key);
     try std.testing.expectEqual(@as(u32, 12), fixture.index[1].start_sector);
@@ -233,7 +233,7 @@ test "index_add: claims the first free slot and records the run" {
 test "index_add: the pinned bit rides along" {
     var fixture = Fixture{};
     fixture.bind();
-    _ = mount.priv_cache_store_index_add(&fixture.store, 1, 2, 1, 1, true);
+    _ = mount.indexAdd(&fixture.store, 1, 2, 1, 1, true);
     try std.testing.expect(implementation.isPinned(fixture.index[0]));
 }
 
@@ -243,7 +243,7 @@ test "index_add: a full index refuses" {
     for (&fixture.index) |*entry| entry.flags = implementation.flag_in_use;
     try std.testing.expectEqual(
         @as(i32, -1),
-        mount.priv_cache_store_index_add(&fixture.store, 1, 2, 1, 1, false),
+        mount.indexAdd(&fixture.store, 1, 2, 1, 1, false),
     );
 }
 
@@ -253,11 +253,11 @@ test "super_write: null store and null staging are rejected" {
     resetMedium();
     var fixture = Fixture{};
     fixture.bind();
-    try std.testing.expectEqual(err_null_ptr, mount.priv_cache_store_super_write(null, 1));
+    try std.testing.expectEqual(err_null_ptr, mount.superWrite(null, 1));
     fixture.store.staging = null;
     try std.testing.expectEqual(
         err_null_ptr,
-        mount.priv_cache_store_super_write(&fixture.store, 1),
+        mount.superWrite(&fixture.store, 1),
     );
 }
 
@@ -273,7 +273,7 @@ test "super_write: stamps a sealed record that reads back clean" {
     fixture.index[0].flags = implementation.flag_in_use;
     fixture.index[4].flags = implementation.flag_in_use;
 
-    try std.testing.expectEqual(ok, mount.priv_cache_store_super_write(&fixture.store, 1));
+    try std.testing.expectEqual(ok, mount.superWrite(&fixture.store, 1));
     var sb = readSuper();
     try std.testing.expectEqual(mount.super_magic, sb.magic);
     try std.testing.expectEqual(mount.format_version, sb.version);
@@ -287,7 +287,7 @@ test "super_write: a dirty marker is not a clean superblock" {
     resetMedium();
     var fixture = Fixture{};
     fixture.bind();
-    try std.testing.expectEqual(ok, mount.priv_cache_store_super_write(&fixture.store, 0));
+    try std.testing.expectEqual(ok, mount.superWrite(&fixture.store, 0));
     var sb = readSuper();
     try std.testing.expect(!mount.superIsClean(&sb));
 }
@@ -309,10 +309,10 @@ test "dir_save: null store and null out-count are rejected" {
     var fixture = Fixture{};
     fixture.bind();
     var count: u32 = 0;
-    try std.testing.expectEqual(err_null_ptr, mount.priv_cache_store_dir_save(null, &count));
+    try std.testing.expectEqual(err_null_ptr, mount.dirSave(null, &count));
     try std.testing.expectEqual(
         err_null_ptr,
-        mount.priv_cache_store_dir_save(&fixture.store, null),
+        mount.dirSave(&fixture.store, null),
     );
 }
 
@@ -336,7 +336,7 @@ test "dir_save: packs every in-use slot into the checkpoint sector" {
         .flags = implementation.flag_in_use,
     };
     var count: u32 = 0;
-    try std.testing.expectEqual(ok, mount.priv_cache_store_dir_save(&fixture.store, &count));
+    try std.testing.expectEqual(ok, mount.dirSave(&fixture.store, &count));
     try std.testing.expectEqual(@as(u32, 2), count);
 
     var first: DirEntry = .{};
@@ -356,7 +356,7 @@ test "dir_save: an empty index writes a zeroed directory sector" {
     fixture.bind();
     fixture.store.checkpoint_dirs = 1;
     var count: u32 = 0;
-    try std.testing.expectEqual(ok, mount.priv_cache_store_dir_save(&fixture.store, &count));
+    try std.testing.expectEqual(ok, mount.dirSave(&fixture.store, &count));
     try std.testing.expectEqual(@as(u32, 0), count);
     try std.testing.expect(fake.present[1]);
     for (fake.medium[1]) |byte| try std.testing.expectEqual(@as(u8, 0), byte);
@@ -371,6 +371,6 @@ test "dir_save: a write failure propagates out" {
     var count: u32 = 0;
     try std.testing.expectEqual(
         err_hw_init_failed,
-        mount.priv_cache_store_dir_save(&fixture.store, &count),
+        mount.dirSave(&fixture.store, &count),
     );
 }

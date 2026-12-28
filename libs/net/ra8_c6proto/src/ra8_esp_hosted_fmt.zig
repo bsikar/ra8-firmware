@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("esp_hosted_types.zig");
 const core = @import("esp_hosted_fmt_core.zig");
 
-pub fn priv_ra8_esp_hosted_fmt_utoa(
+pub fn fmtUtoa(
     buf_opt: ?[*]u8,
     value: u64,
     base: u8,
@@ -17,7 +17,7 @@ pub fn priv_ra8_esp_hosted_fmt_utoa(
     return core.utoa(buf[0 .. abi.k_ra8_esp_hosted_fmt_digits_max + 1], value, base, upper);
 }
 
-pub fn priv_ra8_esp_hosted_fmt_parse(
+pub fn fmtParse(
     after_percent_opt: ?[*:0]const u8,
     out_opt: ?*abi.FmtSpec,
 ) callconv(.c) bool {
@@ -26,7 +26,7 @@ pub fn priv_ra8_esp_hosted_fmt_parse(
     return core.parseSpec(std.mem.sliceTo(text, 0), out);
 }
 
-pub fn priv_ra8_esp_hosted_fmt_vformat(
+pub fn fmtVformat(
     out_opt: ?[*]u8,
     cap: u32,
     fmt_opt: ?[*:0]const u8,
@@ -40,3 +40,8 @@ pub fn priv_ra8_esp_hosted_fmt_vformat(
     };
     return core.vformat(out[0..cap], std.mem.sliceTo(fmt, 0), ap_in);
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_fmt_parse = fmtParse;
+pub const priv_ra8_esp_hosted_fmt_utoa = fmtUtoa;
+pub const priv_ra8_esp_hosted_fmt_vformat = fmtVformat;

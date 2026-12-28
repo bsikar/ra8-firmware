@@ -641,9 +641,9 @@ test "TargetCryptoAdapter decrypts golden ECIES-P256 + AES-128-CTR vector and sc
             var sec1: [dec.Size.pubkey_bytes]u8 = undefined;
             sec1[0] = dec.Format.uncompressed_point_tag;
             @memcpy(sec1[1..], peer_xy[0..64]);
-            const priv_ptr: *const [dec.Size.privkey_bytes]u8 = @ptrCast(priv);
+            const key_ptr: *const [dec.Size.privkey_bytes]u8 = @ptrCast(priv);
             const out_ptr: *[dec.Size.shared_secret_bytes]u8 = @ptrCast(shared);
-            return switch (dec.HostCrypto.ecdhP256(priv_ptr, &sec1, out_ptr)) {
+            return switch (dec.HostCrypto.ecdhP256(key_ptr, &sec1, out_ptr)) {
                 .ok => p256_success,
                 .invalid_point => p256_invalid_pubkey,
                 .fault => -1,

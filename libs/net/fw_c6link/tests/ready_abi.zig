@@ -44,7 +44,7 @@ fn pumpHook(handle: *c.Link, max_transactions: u16, stats: *c.Stats) u16 {
 
 fn fwVersionHook(_: *c.Link, out: *c.FwVersion) c.Ra8Err {
     script.fw_calls += 1;
-    out.* = std.mem.zeroes(c.FwVersion);
+    out.* = .{};
     return @intCast(script.fw_verdict);
 }
 
@@ -55,7 +55,7 @@ fn code(err: c.Ra8Err) u16 {
 fn openLink() c.Link {
     lib.pump.test_hook = pumpHook;
     lib.fw.test_hook = fwVersionHook;
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     link.open = true;
     return link;
 }
@@ -63,7 +63,7 @@ fn openLink() c.Link {
 test "poll pumps with local counters and copies them out" {
     script = .{};
     var link = openLink();
-    var stats = std.mem.zeroes(c.Stats);
+    var stats: c.Stats = .{};
     try std.testing.expectEqual(Code.ok, code(ready.fw_c6link_poll(&link, 7, &stats)));
     try std.testing.expectEqual(@as(u16, 7), script.budget);
     try std.testing.expectEqual(@as(u16, 3), stats.transfers);

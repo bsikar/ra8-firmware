@@ -277,7 +277,7 @@ pub fn addCrossAppWithExtra(
         const dep = workspace.dependency(b, library, .{ .target = arm_target, .optimize = opt, .off_target = true });
         arc_list.append(b.allocator, dep.artifact(library).getEmittedBin()) catch @panic("OOM");
     }
-    if (cross_sources.declaresLibrary(app, "fw_camera") and !cross_sources.declaresLibrary(app, "fw_jpeg")) {
+    if (cross_sources.declaresLibrary(app, "fw_camera") and !cross_sources.declaresLibrary(app, "fw_jpeg") and archives.contributesArchive(b, "fw_jpeg")) {
         arc_list.append(b.allocator, archives.depArchive(b, "fw_jpeg", arm_target, opt)) catch @panic("OOM");
     }
     if (cross_sources.declaresLibrary(app, "fw_camera") and !cross_sources.declaresLibrary(app, "ra8_io") and !cross_sources.declaresLibrary(app, "ra8_io_bus")) {

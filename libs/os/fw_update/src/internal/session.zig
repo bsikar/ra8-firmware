@@ -14,64 +14,64 @@ const ptr_bytes = @sizeOf(*anyopaque);
 const ptr_align = @alignOf(*anyopaque);
 
 pub const StorageIface = extern struct {
-    prepare: ?*const fn (?*anyopaque, u32) callconv(.c) u16,
-    write: ?*const fn (?*anyopaque, u32, [*]const u8, u32) callconv(.c) u16,
-    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) callconv(.c) u16,
-    ctx: ?*anyopaque,
+    prepare: ?*const fn (?*anyopaque, u32) callconv(.c) u16 = null,
+    write: ?*const fn (?*anyopaque, u32, [*]const u8, u32) callconv(.c) u16 = null,
+    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) callconv(.c) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
 pub const CryptoIface = extern struct {
-    sha256_init: ?*const fn (?*anyopaque) callconv(.c) u16,
-    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) callconv(.c) u16,
-    sha256_final: ?*const fn (?*anyopaque, [*]u8) callconv(.c) u16,
-    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) u16,
-    ctx: ?*anyopaque,
+    sha256_init: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
+    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) callconv(.c) u16 = null,
+    sha256_final: ?*const fn (?*anyopaque, [*]u8) callconv(.c) u16 = null,
+    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
 pub const RollbackIface = extern struct {
-    read_floor: ?*const fn (?*anyopaque, *u32) callconv(.c) u16,
-    commit_floor: ?*const fn (?*anyopaque, u32) callconv(.c) u16,
-    ctx: ?*anyopaque,
+    read_floor: ?*const fn (?*anyopaque, *u32) callconv(.c) u16 = null,
+    commit_floor: ?*const fn (?*anyopaque, u32) callconv(.c) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
 pub const CommitIface = extern struct {
-    commit: ?*const fn (?*anyopaque, u32, u32, bool, u8) callconv(.c) u16,
-    confirm: ?*const fn (?*anyopaque) callconv(.c) u16,
-    rollback: ?*const fn (?*anyopaque, u16) callconv(.c) u16,
-    ctx: ?*anyopaque,
+    commit: ?*const fn (?*anyopaque, u32, u32, bool, u8) callconv(.c) u16 = null,
+    confirm: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
+    rollback: ?*const fn (?*anyopaque, u16) callconv(.c) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
 pub const Cfg = extern struct {
-    decl: pl.PipelineDecl,
-    pubkey_handle: u32,
-    align_bytes: u32,
-    max_bytes: u32,
-    reserved0: u32,
-    storage: StorageIface,
-    crypto: CryptoIface,
-    rollback: RollbackIface,
-    commit: CommitIface,
+    decl: pl.PipelineDecl = .{},
+    pubkey_handle: u32 = 0,
+    align_bytes: u32 = 0,
+    max_bytes: u32 = 0,
+    reserved0: u32 = 0,
+    storage: StorageIface = .{},
+    crypto: CryptoIface = .{},
+    rollback: RollbackIface = .{},
+    commit: CommitIface = .{},
 };
 
 pub const VerifyReq = extern struct {
-    expected_version: u32,
-    sig_len: u32,
-    meta_prefix_len: u32,
-    reserved0: u32,
-    meta_prefix: ?[*]const u8,
-    expected_sha256: ?[*]const u8,
-    sig: ?[*]const u8,
+    expected_version: u32 = 0,
+    sig_len: u32 = 0,
+    meta_prefix_len: u32 = 0,
+    reserved0: u32 = 0,
+    meta_prefix: ?[*]const u8 = null,
+    expected_sha256: ?[*]const u8 = null,
+    sig: ?[*]const u8 = null,
 };
 
 pub const Session = extern struct {
-    cfg: Cfg,
-    stage: u8,
-    verified: u8,
-    last_err: u16,
-    expected_bytes: u32,
-    bytes_written: u32,
-    verified_version: u32,
-    staged_digest: [pl.sha256_bytes]u8,
+    cfg: Cfg = .{},
+    stage: u8 = 0,
+    verified: u8 = 0,
+    last_err: u16 = 0,
+    expected_bytes: u32 = 0,
+    bytes_written: u32 = 0,
+    verified_version: u32 = 0,
+    staged_digest: [pl.sha256_bytes]u8 = @splat(0),
 };
 
 comptime {

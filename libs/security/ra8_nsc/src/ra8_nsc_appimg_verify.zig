@@ -41,15 +41,18 @@ comptime {
     std.debug.assert(@offsetOf(WireMsg, "tail_len") == 2 * @sizeOf(usize) + 4);
 }
 
-/// The backend the veneer forwards to, as the ABI links it out of
-/// libfw_app.a. Same contract as `ra8_appimg_verify_fn`: only
-/// k_ra8_ok admits.
-pub extern fn ra8_appimg_ed25519_verify(
+const ed25519_backend = @import("ed25519_backend");
+
+/// Direct Zig forwarder to `fw_app`'s Ed25519 verify backend (`ed25519_backend`),
+/// preserving the TrustZone SG veneer contract without linking `libfw_app.a`.
+pub fn ra8_appimg_ed25519_verify(
     ctx: ?*anyopaque,
     msg: ?*const WireMsg,
     signature: ?[*]const u8,
     public_key: ?[*]const u8,
-) callconv(.c) u16;
+) u16 {
+    return ed25519_backend.verify(ctx, @ptrCast(msg), signature, public_key);
+}
 
 /// CMSE_MPU_READ: the TT result bit position clang's
 /// `cmse_check_address_range` expansion tests for readable.

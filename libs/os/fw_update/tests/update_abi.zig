@@ -153,7 +153,7 @@ fn mockRollback(ctx: ?*anyopaque, reason: u16) callconv(.c) u16 {
 }
 
 fn makeCfg(t: u8) !sess_mod.Cfg {
-    var decl = std.mem.zeroes(pl.PipelineDecl);
+    var decl: pl.PipelineDecl = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_decl_canonical(t, &decl));
     return .{
         .decl = decl,
@@ -200,7 +200,7 @@ fn computeExpectedDigest(
 test "ota immediate flow verifies, commits, and advances floor" {
     envReset(4);
     const cfg = try makeCfg(@backingInt(pl.Transport.ota));
-    var sess = std.mem.zeroes(sess_mod.Session);
+    var sess: sess_mod.Session = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_init(&sess, &cfg));
 
     var payload: [128]u8 = undefined;
@@ -240,7 +240,7 @@ test "ota immediate flow verifies, commits, and advances floor" {
 test "dfu trial defers floor until confirm and rolls back on bad verify" {
     envReset(7);
     const cfg = try makeCfg(@backingInt(pl.Transport.dfu));
-    var sess = std.mem.zeroes(sess_mod.Session);
+    var sess: sess_mod.Session = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_init(&sess, &cfg));
 
     var payload: [128]u8 = @splat(0xA5);
@@ -292,7 +292,7 @@ test "dfu trial defers floor until confirm and rolls back on bad verify" {
 test "guards, downgrade rejection, and explicit rollback" {
     envReset(9);
     var cfg = try makeCfg(@backingInt(pl.Transport.dfu));
-    var sess = std.mem.zeroes(sess_mod.Session);
+    var sess: sess_mod.Session = .{};
     try std.testing.expectEqual(err_mod.Err.null_ptr.raw(), fw_update_init(null, &cfg));
     try std.testing.expectEqual(err_mod.Err.null_ptr.raw(), fw_update_init(&sess, null));
     cfg.storage.write = null;
@@ -367,7 +367,7 @@ test "ra8u multi-image bundle pipeline verifies, commits, and detects tampering"
     @memset(container[pay_off..][0..48], 0x11);
     @memset(container[pay_off + 64 ..][0..32], 0x22);
 
-    var descs: [2]bundle_mod.ImageDesc = @splat(std.mem.zeroes(bundle_mod.ImageDesc));
+    var descs: [2]bundle_mod.ImageDesc = @splat(.{});
     descs[0].target = @backingInt(bundle_mod.Target.fw_app);
     descs[0].format = @backingInt(bundle_mod.PayloadFmt.rot1_img);
     descs[0].image_version = 11;
@@ -398,19 +398,19 @@ test "ra8u multi-image bundle pipeline verifies, commits, and detects tampering"
         .ecdsa_verify = mockEcdsaVerify,
         .ctx = &s_env,
     };
-    var out_hdr = std.mem.zeroes(bundle_mod.Header);
-    var out_descs: [4]bundle_mod.ImageDesc = @splat(std.mem.zeroes(bundle_mod.ImageDesc));
+    var out_hdr: bundle_mod.Header = .{};
+    var out_descs: [4]bundle_mod.ImageDesc = @splat(.{});
     var scratch: [test_scratch_size]u8 = @splat(0);
     try std.testing.expectEqual(
         err_mod.Err.ok.raw(),
         fw_bundle_verify_mem(&container, total, test_pubkey, 5, &crypto, &scratch, scratch.len, &out_hdr, &out_descs, 4),
     );
-    var ra8_hit = std.mem.zeroes(bundle_mod.ImageDesc);
+    var ra8_hit: bundle_mod.ImageDesc = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_bundle_find_target(&out_descs, out_hdr.image_count, @backingInt(bundle_mod.Target.fw_app), &ra8_hit));
     try std.testing.expectEqual(pay_off, ra8_hit.offset);
 
     const cfg = try makeCfg(@backingInt(pl.Transport.dfu));
-    var sess = std.mem.zeroes(sess_mod.Session);
+    var sess: sess_mod.Session = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_init(&sess, &cfg));
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_begin(&sess, total));
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_write(&sess, 0, &container, total));
@@ -438,7 +438,7 @@ test "ra8u multi-image bundle pipeline verifies, commits, and detects tampering"
 
 const CReconcileCtx = struct {
     has_nv: bool = false,
-    nv: rec_mod.NvState = std.mem.zeroes(rec_mod.NvState),
+    nv: rec_mod.NvState = .{},
     c6_ver: u32 = 0,
     disp_ver: u32 = 0,
     c6_applies: u32 = 0,
@@ -510,7 +510,7 @@ fn cRecSafe(ctx: ?*anyopaque, _: u32, _: ?*const rec_mod.NvState) callconv(.c) v
 }
 
 fn zeroDesc(target: u32, format: u16, image_version: u32, compat_proto_ver: u32, offset: u32, size: u32) bundle_mod.ImageDesc {
-    var d = std.mem.zeroes(bundle_mod.ImageDesc);
+    var d: bundle_mod.ImageDesc = .{};
     d.target = target;
     d.format = format;
     d.image_version = image_version;
@@ -539,7 +539,7 @@ test "reconcile desired state convergence and safe-halt retry budget" {
         zeroDesc(@backingInt(bundle_mod.Target.esp32_c6), @backingInt(bundle_mod.PayloadFmt.c6_img), 200, 4, pay_off + 64, 64),
         zeroDesc(@backingInt(bundle_mod.Target.display), @backingInt(bundle_mod.PayloadFmt.raw), 300, 0, pay_off + 128, 64),
     };
-    var nv_check = std.mem.zeroes(rec_mod.NvState);
+    var nv_check: rec_mod.NvState = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_reconcile_nv_init(40, &descs, 3, &nv_check));
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_reconcile_nv_validate(&nv_check));
     nv_check.bundle_version ^= 1;
@@ -567,7 +567,7 @@ test "reconcile desired state convergence and safe-halt retry budget" {
         .on_safe_state = cRecSafe,
         .ctx = &ctx,
     };
-    var rpt = std.mem.zeroes(rec_mod.Report);
+    var rpt: rec_mod.Report = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_reconcile_boot(&hdr, &descs, &pol, &ops, &rpt));
     try std.testing.expectEqual(@backingInt(rec_mod.OverallState.pending_retry), rpt.overall_state);
     try std.testing.expectEqual(@as(u32, 1), ctx.c6_applies);
@@ -591,7 +591,7 @@ test "reconcile desired state convergence and safe-halt retry budget" {
 
 test "rehashSpan rejects start_offset + span_bytes u32 overflow without panicking" {
     envReset(0);
-    var sess_obj = std.mem.zeroes(sess_mod.Session);
+    var sess_obj: sess_mod.Session = .{};
     const cfg = try makeCfg(@backingInt(pl.Transport.ota));
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_init(&sess_obj, &cfg));
 
@@ -702,14 +702,14 @@ test "verifyBundleSession detects TOCTOU header mutation between header and meta
         .commit = .{ .commit = ToctouCtx.cmt, .confirm = null, .rollback = ToctouCtx.rbCb, .ctx = &tctx },
     };
 
-    var sess_obj = std.mem.zeroes(sess_mod.Session);
+    var sess_obj: sess_mod.Session = .{};
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_init(&sess_obj, &cfg));
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_begin(&sess_obj, total));
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_write(&sess_obj, 0, &raw, total));
     try std.testing.expectEqual(err_mod.Err.ok.raw(), fw_update_stage_finish(&sess_obj));
 
     var scratch: [64]u8 = @splat(0);
-    var out_hdr = std.mem.zeroes(bundle_mod.Header);
+    var out_hdr: bundle_mod.Header = .{};
     var out_descs: [bundle_mod.max_images]bundle_mod.ImageDesc = undefined;
     try std.testing.expectEqual(
         err_mod.Err.validation_failed.raw(),

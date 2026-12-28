@@ -15,6 +15,7 @@
 //! codec has its own package tests (RA8FW-1155).
 
 const std = @import("std");
+const builtin = @import("builtin");
 
 pub const Ra8Err = u16;
 pub const ra8_ok: Ra8Err = 0;
@@ -39,8 +40,26 @@ inline fn ra8_fs_read(file: ?*FsFile, buf: ?[*]u8, max_len: u32, got_len: ?*u32)
 inline fn ra8_fs_write(file: ?*FsFile, buf: ?[*]const u8, len: u32) Ra8Err {
     return fw_fs.abi.ra8_fs_write(file, buf, @intCast(len));
 }
-const fw_compress = compress.abi.fw_compress;
-const ra8_decompress = compress.abi.ra8_decompress;
+const test_codec_stubs = struct {
+    extern fn fw_compress(
+        src: ?[*]const u8,
+        src_len: u32,
+        out: ?[*]u8,
+        out_cap: u32,
+        scratch: ?*anyopaque,
+        scratch_len: u32,
+        out_len: ?*u32,
+    ) callconv(.c) Ra8Err;
+    extern fn ra8_decompress(
+        src: ?[*]const u8,
+        src_len: u32,
+        out: ?[*]u8,
+        out_cap: u32,
+        out_len: ?*u32,
+    ) callconv(.c) Ra8Err;
+};
+const fw_compress = if (builtin.is_test) test_codec_stubs.fw_compress else compress.abi.fw_compress;
+const ra8_decompress = if (builtin.is_test) test_codec_stubs.ra8_decompress else compress.abi.ra8_decompress;
 
 /// ra8_vfs_compress: `[[nodiscard]] Ra8Err ra8_vfs_compress_write(...)`.
 /// Validate, compress into the caller blob, stream the blob to the file.

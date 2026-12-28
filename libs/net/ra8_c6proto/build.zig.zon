@@ -7,7 +7,7 @@
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
         .fw_core = .{ .path = "../../core/fw_core" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
-        .fw_c6link = .{ .path = "../fw_c6link" },
+        .fw_c6link = .{ .path = "../../net/fw_c6link" },
     },
     .paths = .{
         "build.zig",

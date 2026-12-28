@@ -35,17 +35,17 @@ fn emitLine(level: i32, tag: [*:0]const u8, line: [*:0]const u8) void {
     }
 }
 
-pub fn priv_ra8_esp_hosted_log_accepts(level: i32) callconv(.c) bool {
+pub fn logAccepts(level: i32) callconv(.c) bool {
     return (level > abi.ESP_LOG_NONE) and (level <= log_level);
 }
 
-pub fn priv_ra8_esp_hosted_log_vwrite(
+pub fn logVwrite(
     level: i32,
     tag: ?[*:0]const u8,
     fmt_opt: ?[*:0]const u8,
     ap_in: abi.va.CValistParam,
 ) callconv(.c) void {
-    if (!priv_ra8_esp_hosted_log_accepts(level)) return;
+    if (!logAccepts(level)) return;
     const fmt = fmt_opt orelse return;
 
     var line: [line_max]u8 = @splat(0);
@@ -61,7 +61,7 @@ pub fn ra8_esp_hosted_log_write(
 ) callconv(.c) void {
     var ap = @cVaStart();
     defer @cVaEnd(&ap);
-    priv_ra8_esp_hosted_log_vwrite(level, tag, fmt, abi.va.fromLocal(&ap));
+    logVwrite(level, tag, fmt, abi.va.fromLocal(&ap));
 }
 
 pub fn ra8_esp_hosted_log_hexdump(
@@ -70,7 +70,7 @@ pub fn ra8_esp_hosted_log_hexdump(
     buf_opt: ?*const anyopaque,
     len: u32,
 ) callconv(.c) void {
-    if (!priv_ra8_esp_hosted_log_accepts(level) or len == 0) return;
+    if (!logAccepts(level) or len == 0) return;
     const buf = buf_opt orelse return;
     const bytes: [*]const u8 = @ptrCast(buf);
     const shown = @min(len, dump_bytes_max);
@@ -106,14 +106,14 @@ pub fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: i32) callconv(.c
     log_level = @max(abi.ESP_LOG_NONE, @min(abi.ESP_LOG_VERBOSE, level));
 }
 
-pub fn priv_ra8_esp_hosted_log_level_get() callconv(.c) i32 {
+pub fn logLevelGet() callconv(.c) i32 {
     return log_level;
 }
 
 pub fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
     var available: u32 = 0;
     var fragments: u32 = 0;
-    abi.priv_ra8_esp_hosted_rtos_pool_stats(&available, &fragments);
+    abi.rtosPoolStats(&available, &fragments);
     ra8_esp_hosted_log_write(
         abi.ESP_LOG_INFO,
         default_tag.ptr,
@@ -133,3 +133,8 @@ pub fn ra8_esp_hosted_alloc_failed(func: ?[*:0]const u8, bytes: usize) callconv(
         bytes,
     );
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_log_accepts = logAccepts;
+pub const priv_ra8_esp_hosted_log_level_get = logLevelGet;
+pub const priv_ra8_esp_hosted_log_vwrite = logVwrite;

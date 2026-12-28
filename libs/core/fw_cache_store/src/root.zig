@@ -27,11 +27,19 @@ pub const fw_cache_store_pin = store.fw_cache_store_pin;
 pub const fw_cache_store_sync = store.fw_cache_store_sync;
 pub const fw_cache_store_close = store.fw_cache_store_close;
 
-pub const priv_cache_store_crc32 = mount.priv_cache_store_crc32;
-pub const priv_cache_store_sector_read = mount.priv_cache_store_sector_read;
-pub const priv_cache_store_sector_write = mount.priv_cache_store_sector_write;
-pub const priv_cache_store_sector_release = mount.priv_cache_store_sector_release;
-pub const priv_cache_store_index_find = mount.priv_cache_store_index_find;
-pub const priv_cache_store_index_add = mount.priv_cache_store_index_add;
-pub const priv_cache_store_super_write = mount.priv_cache_store_super_write;
-pub const priv_cache_store_dir_save = mount.priv_cache_store_dir_save;
+pub const crc32 = mount.crc32;
+pub const sectorRead = mount.sectorRead;
+pub const sectorWrite = mount.sectorWrite;
+pub const sectorRelease = mount.sectorRelease;
+pub const indexFind = mount.indexFind;
+pub const indexAdd = mount.indexAdd;
+pub const superWrite = mount.superWrite;
+pub const dirSave = mount.dirSave;
+
+// Compatibility aliases for untouched `tests/support/zig/special_host_api.zig`:
+pub const priv_cache_store_crc32 = mount.crc32;
+pub const priv_cache_store_sector_read = mount.sectorRead;
+pub const priv_cache_store_sector_write = mount.sectorWrite;
+pub const priv_cache_store_sector_release = mount.sectorRelease;
+pub const priv_cache_store_index_find = mount.indexFind;
+pub const priv_cache_store_index_add = mount.indexAdd;

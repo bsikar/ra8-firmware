@@ -7,6 +7,8 @@
 //! NULL and every call goes straight to the PAL, whose own validation and
 //! error codes pass through.
 
+const builtin = @import("builtin");
+const net_pal = @import("ra8_net_pal");
 const front = @import("ra8_io_netif.zig");
 
 pub const Iface = front.Iface;
@@ -15,10 +17,12 @@ pub const Bus = front.Bus;
 const tag = "ra8_io_netif_net_pal";
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-// The PAL's exports return ra8_err_t's u16 backing type (ra8_net_pal.zig),
-// not a widened c_int: declare them exactly as the PAL defines them.
-extern fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) callconv(.c) u16;
-extern fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16;
+const test_net_pal_stubs = struct {
+    extern fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) callconv(.c) u16;
+    extern fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16;
+};
+const ra8_net_pal_send_frame = if (builtin.is_test) test_net_pal_stubs.ra8_net_pal_send_frame else net_pal.abi.ra8_net_pal_send_frame;
+const ra8_net_pal_recv_frame = if (builtin.is_test) test_net_pal_stubs.ra8_net_pal_recv_frame else net_pal.abi.ra8_net_pal_recv_frame;
 
 fn missing(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);

@@ -6,9 +6,9 @@
 const std = @import("std");
 const xml = @import("fw_xml");
 
-const priv_utf8_bom_first: u8 = 0xEF;
-const priv_utf8_bom_second: u8 = 0xBB;
-const priv_utf8_bom_third: u8 = 0xBF;
+const utf8_bom_first: u8 = 0xEF;
+const utf8_bom_second: u8 = 0xBB;
+const utf8_bom_third: u8 = 0xBF;
 
 fn deepDocument(destination: []u8, levels: u16) !usize {
     const xml_open = "<x>";
@@ -293,9 +293,9 @@ test "declarations and bom" {
     const valid_pi = "<?build target?><a><?inside?></a><?after?>";
     const bom_tail = "<?xml version='1.0' encoding='UTF-8'?><!DOCTYPE a><a/>";
     var bom: [3 + bom_tail.len]u8 = @splat(0);
-    bom[0] = @intCast(priv_utf8_bom_first);
-    bom[1] = @intCast(priv_utf8_bom_second);
-    bom[2] = @intCast(priv_utf8_bom_third);
+    bom[0] = @intCast(utf8_bom_first);
+    bom[1] = @intCast(utf8_bom_second);
+    bom[2] = @intCast(utf8_bom_third);
     @memcpy(bom[3..], bom_tail);
 
     const feff_text = [_]u8{ '<', 'a', '>', 0xEF, 0xBB, 0xBF, '<', '/', 'a', '>' };

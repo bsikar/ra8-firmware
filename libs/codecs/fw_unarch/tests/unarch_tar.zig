@@ -9,49 +9,49 @@ const fw_core = @import("fw_core");
 const unarch = @import("fw_unarch");
 const ua = unarch.c_abi;
 
-const k_t_b256_positive: u8 = 0x80;
-const k_t_b256_negative: u8 = 0xC0;
-const k_t_b256_payload: u8 = 0x81;
-const k_t_corrupt_mask: u8 = 0xFF;
-const k_t_num_overlong: u16 = 24;
-const k_t_b256_hi_byte: u16 = 10;
-const k_t_b256_lo_byte: u16 = 11;
-const k_t_nonzero_off: u16 = 300;
-const k_t_pax_flood: u32 = 5;
-const k_t_pax_oversize: u32 = 4096;
-const k_t_member_len: u32 = 600;
-const k_t_truncate_by: u32 = 700;
-const k_t_size_lie: u32 = 100000;
-const k_unarch_tar_tb_octal_0644: u16 = 0o644;
-const k_tt_tar_block: u16 = 512;
-const k_tt_end_marker_bytes: u16 = 1024;
-const k_tt_off_name: u16 = 0;
-const k_tt_len_name: u16 = 100;
-const k_tt_off_mode: u16 = 100;
-const k_tt_off_uid: u16 = 108;
-const k_tt_off_gid: u16 = 116;
-const k_tt_len_id: u16 = 8;
-const k_tt_off_size: u16 = 124;
-const k_tt_len_size: u16 = 12;
-const k_tt_off_mtime: u16 = 136;
-const k_tt_off_chksum: u16 = 148;
-const k_tt_len_chksum: u16 = 8;
-const k_tt_chksum_digits: u16 = 7;
-const k_tt_off_chksum_pad: u16 = 155;
-const k_tt_off_type: u16 = 156;
-const k_tt_off_magic: u16 = 257;
-const k_tt_off_magic_nul: u16 = 262;
-const k_tt_off_version: u16 = 263;
-const k_tt_off_prefix: u16 = 345;
-const k_tt_len_prefix: u16 = 155;
-const k_tt_arc_cap: u32 = 64 * 1024;
-const k_tt_name_cap: u32 = 128;
-const k_tt_out_cap: u32 = 4096;
+const t_b256_positive: u8 = 0x80;
+const t_b256_negative: u8 = 0xC0;
+const t_b256_payload: u8 = 0x81;
+const t_corrupt_mask: u8 = 0xFF;
+const t_num_overlong: u16 = 24;
+const t_b256_hi_byte: u16 = 10;
+const t_b256_lo_byte: u16 = 11;
+const t_nonzero_off: u16 = 300;
+const t_pax_flood: u32 = 5;
+const t_pax_oversize: u32 = 4096;
+const t_member_len: u32 = 600;
+const t_truncate_by: u32 = 700;
+const t_size_lie: u32 = 100000;
+const unarch_tar_tb_octal_0644: u16 = 0o644;
+const tt_tar_block: u16 = 512;
+const tt_end_marker_bytes: u16 = 1024;
+const tt_off_name: u16 = 0;
+const tt_len_name: u16 = 100;
+const tt_off_mode: u16 = 100;
+const tt_off_uid: u16 = 108;
+const tt_off_gid: u16 = 116;
+const tt_len_id: u16 = 8;
+const tt_off_size: u16 = 124;
+const tt_len_size: u16 = 12;
+const tt_off_mtime: u16 = 136;
+const tt_off_chksum: u16 = 148;
+const tt_len_chksum: u16 = 8;
+const tt_chksum_digits: u16 = 7;
+const tt_off_chksum_pad: u16 = 155;
+const tt_off_type: u16 = 156;
+const tt_off_magic: u16 = 257;
+const tt_off_magic_nul: u16 = 262;
+const tt_off_version: u16 = 263;
+const tt_off_prefix: u16 = 345;
+const tt_len_prefix: u16 = 155;
+const tt_arc_cap: u32 = 64 * 1024;
+const tt_name_cap: u32 = 128;
+const tt_out_cap: u32 = 4096;
 
-var s_arc: [k_tt_arc_cap]u8 = @splat(0);
+var s_arc: [tt_arc_cap]u8 = @splat(0);
 var s_arc_len: usize = 0;
-var s_out: [k_tt_out_cap]u8 = @splat(0);
-var s_name: [k_tt_name_cap]u8 = @splat(0);
+var s_out: [tt_out_cap]u8 = @splat(0);
+var s_name: [tt_name_cap]u8 = @splat(0);
 
 fn internalTbOctal(f: []u8, v: u64) void {
     @memset(f, 0);
@@ -67,11 +67,11 @@ fn internalTbOctal(f: []u8, v: u64) void {
 }
 
 fn internal_tb_finish(block: []u8) void {
-    @memset(block[k_tt_off_chksum..][0..k_tt_len_chksum], ' ');
+    @memset(block[tt_off_chksum..][0..tt_len_chksum], ' ');
     var sum: u32 = 0;
-    for (block[0..k_tt_tar_block]) |b| sum += b;
-    internalTbOctal(block[k_tt_off_chksum..][0..k_tt_chksum_digits], sum);
-    block[k_tt_off_chksum_pad] = ' ';
+    for (block[0..tt_tar_block]) |b| sum += b;
+    internalTbOctal(block[tt_off_chksum..][0..tt_chksum_digits], sum);
+    block[tt_off_chksum_pad] = ' ';
 }
 
 fn internalTbCopySlice(dst: []u8, src: []const u8) void {
@@ -80,27 +80,27 @@ fn internalTbCopySlice(dst: []u8, src: []const u8) void {
 }
 
 fn internal_tb_header(block: []u8, name: []const u8, prefix: ?[]const u8, typ: u8, dsize: u64) void {
-    @memset(block[0..k_tt_tar_block], 0);
-    internalTbCopySlice(block[k_tt_off_name..][0..k_tt_len_name], name);
-    internalTbOctal(block[k_tt_off_mode..][0..k_tt_len_id], k_unarch_tar_tb_octal_0644);
-    internalTbOctal(block[k_tt_off_uid..][0..k_tt_len_id], 0);
-    internalTbOctal(block[k_tt_off_gid..][0..k_tt_len_id], 0);
-    internalTbOctal(block[k_tt_off_size..][0..k_tt_len_size], dsize);
-    internalTbOctal(block[k_tt_off_mtime..][0..k_tt_len_size], 0);
-    block[k_tt_off_type] = typ;
-    @memcpy(block[k_tt_off_magic..][0..5], "ustar");
-    block[k_tt_off_magic_nul] = 0;
-    @memcpy(block[k_tt_off_version..][0..2], "00");
+    @memset(block[0..tt_tar_block], 0);
+    internalTbCopySlice(block[tt_off_name..][0..tt_len_name], name);
+    internalTbOctal(block[tt_off_mode..][0..tt_len_id], unarch_tar_tb_octal_0644);
+    internalTbOctal(block[tt_off_uid..][0..tt_len_id], 0);
+    internalTbOctal(block[tt_off_gid..][0..tt_len_id], 0);
+    internalTbOctal(block[tt_off_size..][0..tt_len_size], dsize);
+    internalTbOctal(block[tt_off_mtime..][0..tt_len_size], 0);
+    block[tt_off_type] = typ;
+    @memcpy(block[tt_off_magic..][0..5], "ustar");
+    block[tt_off_magic_nul] = 0;
+    @memcpy(block[tt_off_version..][0..2], "00");
     if (prefix) |pfx| {
-        internalTbCopySlice(block[k_tt_off_prefix..][0..k_tt_len_prefix], pfx);
+        internalTbCopySlice(block[tt_off_prefix..][0..tt_len_prefix], pfx);
     }
     internal_tb_finish(block);
 }
 
 fn internal_tb_add(off: usize, name: []const u8, prefix: ?[]const u8, typ: u8, data: ?[*]const u8, dsize: usize) usize {
     var cursor = off;
-    internal_tb_header(s_arc[cursor..][0..k_tt_tar_block], name, prefix, typ, dsize);
-    cursor += k_tt_tar_block;
+    internal_tb_header(s_arc[cursor..][0..tt_tar_block], name, prefix, typ, dsize);
+    cursor += tt_tar_block;
     if (dsize > 0) {
         @memcpy(s_arc[cursor..][0..dsize], data.?[0..dsize]);
         const padded = ((dsize + 511) / 512) * 512;
@@ -111,8 +111,8 @@ fn internal_tb_add(off: usize, name: []const u8, prefix: ?[]const u8, typ: u8, d
 }
 
 fn internal_tb_end(off: usize) usize {
-    @memset(s_arc[off..][0..k_tt_end_marker_bytes], 0);
-    return off + k_tt_end_marker_bytes;
+    @memset(s_arc[off..][0..tt_end_marker_bytes], 0);
+    return off + tt_end_marker_bytes;
 }
 
 fn internal_tt_open(t: *unarch.Tar, mem: *unarch.Mem, lim: ?*const fw_core.decomp.Limits) u16 {
@@ -150,48 +150,48 @@ test "tar: numeric field parser" {
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(f_bad8, f_bad8.len, &v));
     const f_alpha = "0000000064a\x00";
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(f_alpha, f_alpha.len, &v));
-    var f_over: [k_t_num_overlong]u8 = @splat('7');
+    var f_over: [t_num_overlong]u8 = @splat('7');
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_over, f_over.len, &v));
 
-    var f_b256: [k_tt_len_size]u8 = @splat(0);
-    f_b256[0] = k_t_b256_positive;
-    f_b256[k_t_b256_hi_byte] = 0x01;
-    f_b256[k_t_b256_lo_byte] = 0x02;
+    var f_b256: [tt_len_size]u8 = @splat(0);
+    f_b256[0] = t_b256_positive;
+    f_b256[t_b256_hi_byte] = 0x01;
+    f_b256[t_b256_lo_byte] = 0x02;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), unarch.tar_fields.parseNum(&f_b256, f_b256.len, &v));
     try testing.expectEqual(@as(u64, 0x0102), v);
-    var f_neg: [k_tt_len_size]u8 = @splat(0);
-    f_neg[0] = k_t_b256_negative;
+    var f_neg: [tt_len_size]u8 = @splat(0);
+    f_neg[0] = t_b256_negative;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_neg, f_neg.len, &v));
-    var f_pay: [k_tt_len_size]u8 = @splat(0);
-    f_pay[0] = k_t_b256_payload;
+    var f_pay: [tt_len_size]u8 = @splat(0);
+    f_pay[0] = t_b256_payload;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_pay, f_pay.len, &v));
-    var f_high: [k_tt_len_size]u8 = @splat(0);
-    f_high[0] = k_t_b256_positive;
+    var f_high: [tt_len_size]u8 = @splat(0);
+    f_high[0] = t_b256_positive;
     f_high[2] = 0x01;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_high, f_high.len, &v));
 }
 
 test "tar: block primitives" {
-    var block: [k_tt_tar_block]u8 = @splat(0);
+    var block: [tt_tar_block]u8 = @splat(0);
     try testing.expect(unarch.tar_fields.isBlockZero(&block));
-    block[k_t_nonzero_off] = 1;
+    block[t_nonzero_off] = 1;
     try testing.expect(!unarch.tar_fields.isBlockZero(&block));
 
     internal_tb_header(&block, "a.png", null, '0', 4);
     try testing.expect(unarch.tar_fields.isChecksumOk(&block));
     try testing.expect(unarch.tar_fields.isMagicOk(&block));
-    block[0] ^= k_t_corrupt_mask;
+    block[0] ^= t_corrupt_mask;
     try testing.expect(!unarch.tar_fields.isChecksumOk(&block));
-    block[0] ^= k_t_corrupt_mask;
-    @memset(block[k_tt_off_chksum..][0..k_tt_len_chksum], 0);
+    block[0] ^= t_corrupt_mask;
+    @memset(block[tt_off_chksum..][0..tt_len_chksum], 0);
     try testing.expect(!unarch.tar_fields.isChecksumOk(&block));
 
     internal_tb_header(&block, "a.png", null, '0', 4);
-    block[k_tt_off_magic_nul] = ' ';
+    block[tt_off_magic_nul] = ' ';
     try testing.expect(unarch.tar_fields.isMagicOk(&block));
-    block[k_tt_off_magic_nul] = 'X';
+    block[tt_off_magic_nul] = 'X';
     try testing.expect(!unarch.tar_fields.isMagicOk(&block));
-    block[k_tt_off_magic] = 'v';
+    block[tt_off_magic] = 'v';
     try testing.expect(!unarch.tar_fields.isMagicOk(&block));
 
     try testing.expectEqual(unarch.tar_type_file, unarch.tar_fields.classifyType('0'));
@@ -205,8 +205,8 @@ test "tar: block primitives" {
 }
 
 test "tar: full-width name field MC/DC" {
-    var full_name: [k_tt_len_name + 1]u8 = @splat('n');
-    full_name[k_tt_len_name] = 0;
+    var full_name: [tt_len_name + 1]u8 = @splat('n');
+    full_name[tt_len_name] = 0;
     const member_end = internal_tb_add(0, @ptrCast(&full_name), null, '0', null, 0);
     s_arc_len = internal_tb_end(member_end);
     var t: unarch.Tar = undefined;
@@ -214,7 +214,7 @@ test "tar: full-width name field MC/DC" {
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     var entry: unarch.TarEntry = undefined;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &entry));
-    try testing.expectEqual(@as(u16, k_tt_len_name), entry.name_len);
+    try testing.expectEqual(@as(u16, tt_len_name), entry.name_len);
 }
 
 fn tpxExpectBad(d: []const u8) !void {
@@ -316,11 +316,11 @@ fn tarWalkTail(t: *unarch.Tar, e: *unarch.TarEntry, d3: []const u8) !void {
 test "tar: honest archive walk + extract" {
     tbBuildHonestArchive();
 
-    var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
-    var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
+    var t: unarch.Tar = .{};
+    var mem: unarch.Mem = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
 
-    var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var e: unarch.TarEntry = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     try testing.expectEqual(@as(u8, 1), e.is_dir);
     try testing.expectEqual(@as(u8, 0), e.is_file);
@@ -350,13 +350,13 @@ test "tar: probe + open guards" {
     try testing.expect(!ua.unarch_tar_probe(null, 512));
     try testing.expect(!ua.unarch_tar_probe(&s_arc, 511));
     try testing.expect(!ua.unarch_tar_probe(&s_arc, 512));
-    var good: [k_tt_tar_block]u8 = @splat(0);
+    var good: [tt_tar_block]u8 = @splat(0);
     internal_tb_header(&good, "x.png", null, '0', 0);
     try testing.expect(ua.unarch_tar_probe(&good, good.len));
-    good[k_tt_off_magic_nul] = 'X';
+    good[tt_off_magic_nul] = 'X';
     try testing.expect(!ua.unarch_tar_probe(&good, good.len));
 
-    var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
+    var t: unarch.Tar = .{};
     var mem: unarch.Mem = .{ .base = &s_arc, .len = s_arc_len };
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_open(null, ua.unarch_mem_read, &mem, 1024, null));
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_tar_open(&t, null, &mem, 1024, null));
@@ -368,13 +368,13 @@ test "tar: probe + open guards" {
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported),
         ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, @intCast(s_arc_len), null),
     );
-    mem.len = k_tt_len_name;
+    mem.len = tt_len_name;
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
         ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, 1024, null),
     );
 
-    var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var e: unarch.TarEntry = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_state), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     var got: usize = 0;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_state), ua.unarch_tar_read(&t, &e, &s_out, s_out.len, &got));
@@ -389,7 +389,7 @@ fn tarHostilePaxFloods(
 ) !void {
     const paxr = "11 size=5\n";
     var off: usize = 0;
-    for (0..k_t_pax_flood) |_| {
+    for (0..t_pax_flood) |_| {
         off = internal_tb_add(off, "x", null, 'x', paxr.ptr, paxr.len);
     }
     off = internal_tb_add(off, "a.png", null, '0', data.ptr, data.len);
@@ -397,7 +397,7 @@ fn tarHostilePaxFloods(
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(t, mem, null));
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(t, 0, &s_name, s_name.len, e));
 
-    var big: [k_t_pax_oversize]u8 = @splat('a');
+    var big: [t_pax_oversize]u8 = @splat('a');
     off = internal_tb_add(0, "x", null, 'x', &big, big.len);
     off = internal_tb_add(off, "a.png", null, '0', data.ptr, data.len);
     s_arc_len = internal_tb_end(off);
@@ -419,27 +419,27 @@ fn tarHostilePaxFloods(
 
 test "tar: hostile headers rejected" {
     const data = "0123456789";
-    var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
-    var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
-    var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var t: unarch.Tar = .{};
+    var mem: unarch.Mem = .{};
+    var e: unarch.TarEntry = .{};
 
     var off = internal_tb_add(0, "a.png", null, '0', data.ptr, data.len);
     const second = off;
     off = internal_tb_add(off, "b.png", null, '0', data.ptr, data.len);
     s_arc_len = internal_tb_end(off);
-    s_arc[second] ^= k_t_corrupt_mask;
+    s_arc[second] ^= t_corrupt_mask;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
 
     s_arc_len = internal_tb_add(0, "a.png", null, '0', data.ptr, data.len);
-    internal_tb_header(&s_arc, "a.png", null, '0', k_t_size_lie);
+    internal_tb_header(&s_arc, "a.png", null, '0', t_size_lie);
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
 
-    var big_member: [k_t_member_len]u8 = @splat('m');
+    var big_member: [t_member_len]u8 = @splat('m');
     s_arc_len = internal_tb_add(0, "a.png", null, '0', &big_member, big_member.len);
-    s_arc_len -= k_t_truncate_by;
+    s_arc_len -= t_truncate_by;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
 
@@ -454,9 +454,9 @@ test "tar: policy bounds fire" {
     }
     s_arc_len = internal_tb_end(off);
 
-    var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
-    var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
-    var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var t: unarch.Tar = .{};
+    var mem: unarch.Mem = .{};
+    var e: unarch.TarEntry = .{};
 
     var lim = fw_core.decomp.defaultLimits();
     lim.max_entries = 2;
@@ -485,14 +485,14 @@ test "tar: extractor guards" {
     off = internal_tb_add(off, "empty.png", null, '0', null, 0);
     s_arc_len = internal_tb_end(off);
 
-    var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
-    var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
+    var t: unarch.Tar = .{};
+    var mem: unarch.Mem = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
-    var dir: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var dir: unarch.TarEntry = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &dir));
-    var file: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var file: unarch.TarEntry = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, dir.next_off, &s_name, s_name.len, &file));
-    var empty: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var empty: unarch.TarEntry = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, file.next_off, &s_name, s_name.len, &empty));
 
     var got: usize = 1;
@@ -505,7 +505,7 @@ test "tar: extractor guards" {
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_no_mem), ua.unarch_tar_read(&t, &file, &s_out, 4, &got));
 
     var forged = file;
-    forged.data_off = @as(u64, s_arc_len) + k_tt_tar_block;
+    forged.data_off = @as(u64, s_arc_len) + tt_tar_block;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size), ua.unarch_tar_read(&t, &forged, &s_out, s_out.len, &got));
     forged = file;
     forged.size = @intCast(s_arc_len);
@@ -529,19 +529,19 @@ test "tar: extractor guards" {
 test "tar: base-256 size + old-GNU magic" {
     const data = "binary-size-member";
     const off = internal_tb_add(0, "b256.png", null, '0', data.ptr, data.len);
-    @memset(s_arc[k_tt_off_size..][0..k_tt_len_size], 0);
-    s_arc[k_tt_off_size] = k_t_b256_positive;
-    s_arc[k_tt_off_size + k_tt_len_size - 1] = @intCast(data.len);
-    s_arc[k_tt_off_magic_nul] = ' ';
-    s_arc[k_tt_off_version] = ' ';
-    s_arc[k_tt_off_version + 1] = 0;
+    @memset(s_arc[tt_off_size..][0..tt_len_size], 0);
+    s_arc[tt_off_size] = t_b256_positive;
+    s_arc[tt_off_size + tt_len_size - 1] = @intCast(data.len);
+    s_arc[tt_off_magic_nul] = ' ';
+    s_arc[tt_off_version] = ' ';
+    s_arc[tt_off_version + 1] = 0;
     internal_tb_finish(&s_arc);
     s_arc_len = internal_tb_end(off);
 
-    var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
-    var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
+    var t: unarch.Tar = .{};
+    var mem: unarch.Mem = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
-    var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var e: unarch.TarEntry = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     try testing.expectEqual(@as(u64, data.len), e.size);
     var got: usize = 0;
@@ -560,10 +560,10 @@ test "tar: untrusted member names are returned unjudged" {
         const end = internal_tb_add(0, h, null, '0', data.ptr, data.len);
         s_arc_len = internal_tb_end(end);
 
-        var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
-        var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
+        var t: unarch.Tar = .{};
+        var mem: unarch.Mem = .{};
         try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
-        var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+        var e: unarch.TarEntry = .{};
         @memset(&s_name, 0);
         try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
         try testing.expectEqual(@as(u8, 1), e.is_file);
@@ -573,10 +573,10 @@ test "tar: untrusted member names are returned unjudged" {
 
     const end = internal_tb_add(0, "../passwd", "..", '0', data.ptr, data.len);
     s_arc_len = internal_tb_end(end);
-    var t: unarch.Tar = std.mem.zeroes(unarch.Tar);
-    var mem: unarch.Mem = std.mem.zeroes(unarch.Mem);
+    var t: unarch.Tar = .{};
+    var mem: unarch.Mem = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
-    var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
+    var e: unarch.TarEntry = .{};
     @memset(&s_name, 0);
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
     try testing.expect(charsEqual(&s_name, "../../passwd"));

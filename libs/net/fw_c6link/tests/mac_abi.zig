@@ -21,7 +21,7 @@ test "wifi_mac asks station interface, copies mac, rejects bad len and errors" {
     mac_resp_code = 0;
     stub.reset(replyMac);
     var link = stub.openLink();
-    var out = std.mem.zeroes(c.Mac);
+    var out: c.Mac = .{};
     try std.testing.expectEqual(@as(u16, 0), mac.fw_c6link_wifi_mac(&link, &out));
     try std.testing.expectEqual(@as(i32, 0), stub.state.last_req.payload.cmd.get_mac_address.mode);
     try std.testing.expectEqualSlices(u8, mac_bytes, &out.octet);

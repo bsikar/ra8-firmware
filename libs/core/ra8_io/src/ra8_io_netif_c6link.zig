@@ -10,6 +10,8 @@
 //! transaction (which runs the sink) and drains one staged frame.
 
 const std = @import("std");
+const builtin = @import("builtin");
+const c6link = @import("fw_c6link");
 const front = @import("ra8_io_netif.zig");
 
 pub const Iface = front.Iface;
@@ -40,8 +42,12 @@ pub const Ctx = extern struct {
 };
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn fw_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16;
-extern fn fw_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) callconv(.c) u16;
+const test_c6link_stubs = struct {
+    extern fn fw_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16;
+    extern fn fw_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) callconv(.c) u16;
+};
+const fw_c6link_eth_send = if (builtin.is_test) test_c6link_stubs.fw_c6link_eth_send else c6link.abi.fw_c6link_eth_send;
+const fw_c6link_poll = if (builtin.is_test) test_c6link_stubs.fw_c6link_poll else c6link.abi.fw_c6link_poll;
 
 fn missing(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);

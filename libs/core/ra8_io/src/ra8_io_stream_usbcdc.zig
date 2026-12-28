@@ -7,6 +7,8 @@
 //! The vtable is bound through ra8_io_stream_bind, in
 //! ra8_io_stream.zig.
 
+const builtin = @import("builtin");
+const usb_pal = @import("ra8_usb_pal");
 const log = @import("ra8_io_log.zig");
 const io_stream = @import("ra8_io_stream.zig");
 const ram = @import("ra8_io_stream_ram.zig");
@@ -27,7 +29,10 @@ pub const State = extern struct {
 };
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*]const u8, len: u16) u16;
+const test_usb_pal_stubs = struct {
+    extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*]const u8, len: u16) u16;
+};
+const ra8_usb_pal_ep_send = if (builtin.is_test) test_usb_pal_stubs.ra8_usb_pal_ep_send else usb_pal.abi.ra8_usb_pal_ep_send;
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);

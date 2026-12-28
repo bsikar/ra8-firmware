@@ -18,30 +18,30 @@ test "pins maps P006 to IRQ11 and P402 to unrouted" {
 
 test "fmt utoa formats decimal and hex bounds safely" {
     var buf: [32]u8 = @splat(0);
-    const dec_len = fmt.priv_ra8_esp_hosted_fmt_utoa(&buf, 4294967295, 10, false);
+    const dec_len = fmt.fmtUtoa(&buf, 4294967295, 10, false);
     try std.testing.expectEqual(@as(u8, 10), dec_len);
     try std.testing.expectEqualStrings("4294967295", buf[0..dec_len]);
 
-    const hex_len = fmt.priv_ra8_esp_hosted_fmt_utoa(&buf, 0xCAFE, 16, true);
+    const hex_len = fmt.fmtUtoa(&buf, 0xCAFE, 16, true);
     try std.testing.expectEqual(@as(u8, 4), hex_len);
     try std.testing.expectEqualStrings("CAFE", buf[0..hex_len]);
 
-    try std.testing.expectEqual(@as(u8, 0), fmt.priv_ra8_esp_hosted_fmt_utoa(null, 1, 10, false));
-    try std.testing.expectEqual(@as(u8, 0), fmt.priv_ra8_esp_hosted_fmt_utoa(&buf, 1, 1, false));
+    try std.testing.expectEqual(@as(u8, 0), fmt.fmtUtoa(null, 1, 10, false));
+    try std.testing.expectEqual(@as(u8, 0), fmt.fmtUtoa(&buf, 1, 1, false));
 }
 
 test "rtos ms_to_ticks and spin_iters arithmetic" {
-    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), rtos.priv_ra8_esp_hosted_rtos_ms_to_ticks(-1));
-    try std.testing.expectEqual(@as(u32, 0), rtos.priv_ra8_esp_hosted_rtos_ms_to_ticks(0));
-    try std.testing.expectEqual(@as(u32, 25), rtos.priv_ra8_esp_hosted_rtos_ms_to_ticks(25));
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), rtos.rtosMsToTicks(-1));
+    try std.testing.expectEqual(@as(u32, 0), rtos.rtosMsToTicks(0));
+    try std.testing.expectEqual(@as(u32, 25), rtos.rtosMsToTicks(25));
 
-    try std.testing.expectEqual(@as(u32, 0), rtos.priv_ra8_esp_hosted_rtos_us_spin_iters(0, 10));
-    try std.testing.expectEqual(@as(u32, 0), rtos.priv_ra8_esp_hosted_rtos_us_spin_iters(1_000_000_000, 0));
-    try std.testing.expectEqual(@as(u32, 2500), rtos.priv_ra8_esp_hosted_rtos_us_spin_iters(1_000_000_000, 10));
+    try std.testing.expectEqual(@as(u32, 0), rtos.rtosUsSpinIters(0, 10));
+    try std.testing.expectEqual(@as(u32, 0), rtos.rtosUsSpinIters(1_000_000_000, 0));
+    try std.testing.expectEqual(@as(u32, 2500), rtos.rtosUsSpinIters(1_000_000_000, 10));
 }
 
 test "port pins check rejects duplicates and sentinel" {
-    try std.testing.expectEqual(@as(u16, 0), port.priv_ra8_esp_hosted_port_pins_check());
-    try std.testing.expect(port.priv_ra8_esp_hosted_port_pins_check_values(0x0101, 0x0101, 0x0102) != 0);
-    try std.testing.expect(port.priv_ra8_esp_hosted_port_pins_check_values(0xFFFF, 0x0101, 0x0102) != 0);
+    try std.testing.expectEqual(@as(u16, 0), port.portPinsCheck());
+    try std.testing.expect(port.portPinsCheckValues(0x0101, 0x0101, 0x0102) != 0);
+    try std.testing.expect(port.portPinsCheckValues(0xFFFF, 0x0101, 0x0102) != 0);
 }
