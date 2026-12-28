@@ -422,18 +422,31 @@ pub const FwGfxFont = extern struct {
     last_codepoint: u8 = 0,
 };
 
-pub extern const fw_gfx_font_8x16: FwGfxFont;
-
-pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_clear(color: u32) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_text_out(
+const fw_gfx = @import("fw_gfx");
+pub const fw_gfx_font_8x16: FwGfxFont = .{
+    .glyph_data = fw_gfx.font.font_8x16.glyph_data,
+    .glyph_width = fw_gfx.font.font_8x16.glyph_width,
+    .glyph_height = fw_gfx.font.font_8x16.glyph_height,
+    .bytes_per_glyph = fw_gfx.font.font_8x16.bytes_per_glyph,
+    .first_codepoint = fw_gfx.font.font_8x16.first_codepoint,
+    .last_codepoint = fw_gfx.font.font_8x16.last_codepoint,
+};
+pub fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) Ra8Err {
+    return fw_gfx.abi.fw_gfx_init(fb, width, height, format);
+}
+pub fn fw_gfx_clear(color: u32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_clear(color);
+}
+pub fn fw_gfx_text_out(
     x: i32,
     y: i32,
     str: ?[*:0]const u8,
     font: ?*const FwGfxFont,
     fg_color: u32,
     bg_color: u32,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_gfx.abi.fw_gfx_text_out(x, y, str, if (font) |ptr| @ptrCast(ptr) else null, fg_color, bg_color);
+}
 
 // ---- libs/codecs/fw_jpeg/inc/fw_jpeg_sw.h -----------------------------------------
 pub extern fn fw_jpeg_sw_get_dimensions(

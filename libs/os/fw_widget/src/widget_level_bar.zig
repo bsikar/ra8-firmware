@@ -92,7 +92,7 @@ fn valueAt(rect: Rect, y: i32) ?i8 {
     return null;
 }
 
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const bar: *const LevelBar = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = bar.paint orelse return;
     if (backend.fill_rect == null) return;
@@ -105,7 +105,7 @@ fn render(w: *Widget) callconv(.c) void {
     }
 }
 
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     if (event.kind != .touch or event.x < w.rect.x or @as(i64, event.x) >= @as(i64, w.rect.x) + @as(i64, w.rect.w)) return false;
     const bar: *LevelBar = @ptrCast(@alignCast(w.ctx orelse return false));
     const next = valueAt(w.rect, event.y) orelse return false;
@@ -123,11 +123,11 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
 
 const vtable: Vtable = .{ .measure = null, .render = render, .on_input = onInput };
 
-pub fn fw_widget_level_bar_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_level_bar_vtable() *const Vtable {
     return &vtable;
 }
 
-pub fn fw_widget_level_bar_init(w: ?*Widget, bar: ?*LevelBar) callconv(.c) u16 {
+pub fn fw_widget_level_bar_init(w: ?*Widget, bar: ?*LevelBar) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = bar orelse return types.refuseNull(tag, "bar must not be nullptr");
     if (descriptor.value < geometry.min_value or descriptor.value > geometry.max_value) return err.invalid_arg;

@@ -1,49 +1,29 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Parsing and validation helpers for `fw_ota`.
-//!
-//! Exports the five promoted symbols `src/fw_ota_internal.h` declares for this
-//! cluster, with the C's guard order and log lines preserved byte for byte.
-//! The orchestration TU (`fw_ota.c`) and the verify cluster
-//! (`fw_ota_verify.c`) are deliberately still C on this branch: they own every
-//! mutable module static, so they call into this archive and never the other
-//! way round.
+//! Pure-Zig configuration validation and manifest decoding helpers for `fw_ota`.
 
 const std = @import("std");
 const impl = @import("internal/root.zig");
 
-/// Re-exported so the ABI tests share these exact types with the membrane.
 pub const internal = impl;
 
-const ra8_log_emit_error = @import("fw_core").log.emitError;
-
-/// The C duplicates this immutable literal in every fw_ota TU.
+const emitError = @import("fw_core").log.emitError;
 const tag = "fw_ota";
 
-/// `RA8_CHECK_NULL_PTR(ptr, s_tag, message)`: log then answer null_ptr.
 fn refuseNull(message: [:0]const u8) u16 {
-    ra8_log_emit_error(tag, message.ptr);
+    emitError(tag, message.ptr);
     return impl.err.null_ptr;
 }
 
-// The two promoted MC/DC predicates
-
-fn priv_ota_char_in_range(c: u8, lo: u8, hi: u8) callconv(.c) u8 {
-    return @intFromBool(impl.charInRange(c, lo, hi));
+pub fn charInRange(c: u8, lo: u8, hi: u8) bool {
+    return impl.charInRange(c, lo, hi);
 }
 
-fn priv_ota_download_state_invalid(
-    state_idle_val: u32,
-    state_downloading_val: u32,
-    state: u32,
-) callconv(.c) u8 {
-    return @intFromBool(impl.downloadStateInvalid(state_idle_val, state_downloading_val, state));
+pub fn downloadStateInvalid(state_idle_val: u32, state_downloading_val: u32, state_val: u32) bool {
+    return impl.downloadStateInvalid(state_idle_val, state_downloading_val, state_val);
 }
 
-// Configuration validation
-
-/// `internal_validate_cfg_net`.
 fn validateNet(cfg: *const impl.Cfg) u16 {
     if (cfg.net.open == null) return refuseNull("net.open");
     if (cfg.net.read == null) return refuseNull("net.read");
@@ -51,7 +31,6 @@ fn validateNet(cfg: *const impl.Cfg) u16 {
     return impl.err.ok;
 }
 
-/// `internal_validate_cfg_crypto`.
 fn validateCrypto(cfg: *const impl.Cfg) u16 {
     if (cfg.crypto.sha256_init == null) return refuseNull("crypto.sha256_init");
     if (cfg.crypto.sha256_update == null) return refuseNull("crypto.sha256_update");
@@ -60,7 +39,6 @@ fn validateCrypto(cfg: *const impl.Cfg) u16 {
     return impl.err.ok;
 }
 
-/// `internal_validate_cfg_flash`. The two size gates emit no log line.
 fn validateFlash(cfg: *const impl.Cfg) u16 {
     if (cfg.flash.erase == null) return refuseNull("flash.erase");
     if (cfg.flash.program == null) return refuseNull("flash.program");
@@ -69,7 +47,7 @@ fn validateFlash(cfg: *const impl.Cfg) u16 {
     return impl.bankSizeStatus(cfg.flash.bank_size_bytes);
 }
 
-pub fn priv_ota_validate_cfg(cfg_or_null: ?*const impl.Cfg) callconv(.c) u16 {
+pub fn validateCfg(cfg_or_null: ?*const impl.Cfg) u16 {
     const cfg = cfg_or_null orelse return refuseNull("cfg");
 
     const net_status = validateNet(cfg);
@@ -85,19 +63,10 @@ pub fn priv_ota_validate_cfg(cfg_or_null: ?*const impl.Cfg) callconv(.c) u16 {
     return impl.err.ok;
 }
 
-// JSON scanning
-
-pub fn priv_ota_json_u32(
-    json: []const u8,
-    key: []const u8,
-    out_v: *u32,
-) u16 {
+pub fn jsonU32(json: []const u8, key: []const u8, out_v: *u32) u16 {
     return impl.jsonU32(json, key, out_v);
 }
 
-// Manifest decode
-
-/// `internal_manifest_decode_crypto`: the sha256 and signature hex blobs.
 fn decodeCrypto(json: []const u8, out: *impl.Manifest) u16 {
     var hex: [impl.hex_buf_bytes]u8 = undefined;
 
@@ -115,11 +84,8 @@ fn decodeCrypto(json: []const u8, out: *impl.Manifest) u16 {
     return impl.err.ok;
 }
 
-pub fn priv_ota_manifest_decode(
-    json: []const u8,
-    out: *impl.Manifest,
-) u16 {
-    @memset(std.mem.asBytes(out), 0);
+pub fn manifestDecode(json: []const u8, out: *impl.Manifest) u16 {
+    out.* = .{};
 
     const version_status = impl.jsonStr(json, "\"version\"", out.version[0..]);
     if (version_status != impl.err.ok) return version_status;
@@ -136,12 +102,12 @@ pub fn priv_ota_manifest_decode(
     return decodeCrypto(json, out);
 }
 
-test "priv_ota_char_in_range and priv_ota_download_state_invalid preserve MC/DC semantics" {
-    try std.testing.expect(priv_ota_char_in_range('c', 'a', 'f') != 0);
-    try std.testing.expect(priv_ota_char_in_range('g', 'a', 'f') == 0);
-    try std.testing.expect(priv_ota_char_in_range('A', 'a', 'f') == 0);
+test "charInRange and downloadStateInvalid preserve MC/DC semantics" {
+    try std.testing.expect(charInRange('c', 'a', 'f'));
+    try std.testing.expect(!charInRange('g', 'a', 'f'));
+    try std.testing.expect(!charInRange('A', 'a', 'f'));
 
-    try std.testing.expect(priv_ota_download_state_invalid(0, 1, 0) == 0);
-    try std.testing.expect(priv_ota_download_state_invalid(0, 1, 1) == 0);
-    try std.testing.expect(priv_ota_download_state_invalid(0, 1, 2) != 0);
+    try std.testing.expect(!downloadStateInvalid(0, 1, 0));
+    try std.testing.expect(!downloadStateInvalid(0, 1, 1));
+    try std.testing.expect(downloadStateInvalid(0, 1, 2));
 }

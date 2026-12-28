@@ -1,18 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure, state-free half of `fw_ota`: the configuration validators, the
-//! minimal JSON scanners, the hex decoder and the manifest field gates that
-//! used to live in `src/fw_ota_parse.c`.
-//!
-//! Nothing in this file touches module state and nothing here is `extern`:
-//! the orchestration TU (`fw_ota.c`) owns every mutable static, and the
-//! `string.h` calls the C made (`strstr` / `strchr` / `strlen`) are
-//! reimplemented here so the archive names no libc symbol.
+//! Pure, state-free core of `fw_ota`: configuration gates, minimal JSON
+//! scanners, hex decoding, manifest bounds, and orchestration predicates.
 
 const std = @import("std");
 
-/// `ra8_err_t` values this cluster can return (C23 `enum : uint16_t`).
+/// Status codes returned by `fw_ota` operations (aligned with `fw_core.err`).
 pub const err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -24,8 +18,7 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// `fw_ota_state_t` (C23 `enum : uint8_t`). `k_ra8_ota_state_error` is spelled
-/// `failed` here because `error` is a Zig keyword; the numeric values are ABI.
+/// Cooperative OTA state machine values.
 pub const state = struct {
     pub const idle: u8 = 0;
     pub const checking: u8 = 1;
@@ -45,7 +38,6 @@ pub const url_max_bytes: u32 = 256;
 pub const version_str_bytes: u32 = 32;
 pub const max_image_bytes: u32 = 0x80000;
 
-/// Mirrors `fw_ota_internal_const_t` in the C.
 pub const json_skip_max: u32 = 8;
 pub const u32_decimal_digits: u32 = 12;
 pub const u32_decimal_base: u32 = 10;
@@ -55,113 +47,71 @@ pub const hex_chars_per_byte: u32 = 2;
 pub const hex_nibble_shift: u3 = 4;
 pub const hex_buf_bytes: usize = 257;
 
-/// `fw_ota_net_iface_t`.
-pub const NetIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, *u32) callconv(.c) u16,
-    read: ?*const fn (?*anyopaque, [*]u8, u32, *u32) callconv(.c) u16,
-    close: ?*const fn (?*anyopaque) callconv(.c) u16,
-    ctx: ?*anyopaque,
+/// Optional system reset callback invoked after a verified bank swap commits.
+pub const ResetHook = *const fn () void;
+
+/// Network transport callbacks for fetching manifests and images.
+pub const NetIface = struct {
+    open: ?*const fn (?*anyopaque, [*:0]const u8, *u32) callconv(.c) u16 = null,
+    read: ?*const fn (?*anyopaque, [*]u8, u32, *u32) callconv(.c) u16 = null,
+    close: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
-/// `fw_ota_crypto_iface_t`.
-pub const CryptoIface = extern struct {
-    sha256_init: ?*const fn (?*anyopaque) callconv(.c) u16,
-    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) callconv(.c) u16,
-    sha256_final: ?*const fn (?*anyopaque, [*]u8) callconv(.c) u16,
-    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) u16,
-    ctx: ?*anyopaque,
+/// Cryptographic callbacks (matching `fw_update` session crypto ops).
+pub const CryptoIface = struct {
+    sha256_init: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
+    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) callconv(.c) u16 = null,
+    sha256_final: ?*const fn (?*anyopaque, [*]u8) callconv(.c) u16 = null,
+    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
-/// `fw_ota_flash_iface_t`.
-pub const FlashIface = extern struct {
-    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) u16,
-    program: ?*const fn (?*anyopaque, u32, [*]const u8, u32) callconv(.c) u16,
-    set_startup: ?*const fn (?*anyopaque, u8, bool) callconv(.c) u16,
-    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) callconv(.c) u16,
-    inactive_bank_addr: u32,
-    bank_size_bytes: u32,
-    inactive_bank_index: u8,
-    ctx: ?*anyopaque,
+/// Inactive-bank flash storage callbacks.
+pub const FlashIface = struct {
+    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) u16 = null,
+    program: ?*const fn (?*anyopaque, u32, [*]const u8, u32) callconv(.c) u16 = null,
+    set_startup: ?*const fn (?*anyopaque, u8, bool) callconv(.c) u16 = null,
+    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) callconv(.c) u16 = null,
+    inactive_bank_addr: u32 = 0,
+    bank_size_bytes: u32 = 0,
+    inactive_bank_index: u8 = 0,
+    ctx: ?*anyopaque = null,
 };
 
-/// `fw_ota_cfg_t`.
-pub const Cfg = extern struct {
-    manifest_url: [url_max_bytes]u8,
-    pubkey_handle: u32,
-    on_progress: ?*const fn (?*const anyopaque) callconv(.c) void,
-    net: NetIface,
-    crypto: CryptoIface,
-    flash: FlashIface,
-    run_as_thread: bool,
+/// Configuration passed to `fw_ota.init`.
+pub const Cfg = struct {
+    manifest_url: [url_max_bytes]u8 = @splat(0),
+    pubkey_handle: u32 = 0,
+    on_progress: ?*const fn (?*const anyopaque) callconv(.c) void = null,
+    net: NetIface = .{},
+    crypto: CryptoIface = .{},
+    flash: FlashIface = .{},
+    run_as_thread: bool = false,
+    reset_hook: ?ResetHook = null,
 };
 
-/// `fw_ota_manifest_t`.
-pub const Manifest = extern struct {
-    version: [version_str_bytes]u8,
-    image_url: [url_max_bytes]u8,
-    image_size_bytes: u32,
-    image_sha256: [sha256_bytes]u8,
-    signature: [signature_max_bytes]u8,
-    signature_len: u16,
+/// Decoded OTA manifest payload.
+pub const Manifest = struct {
+    version: [version_str_bytes]u8 = @splat(0),
+    image_url: [url_max_bytes]u8 = @splat(0),
+    image_size_bytes: u32 = 0,
+    image_sha256: [sha256_bytes]u8 = @splat(0),
+    signature: [signature_max_bytes]u8 = @splat(0),
+    signature_len: u16 = 0,
 };
 
-/// `fw_ota_progress_t`: the snapshot `priv_ota_set_state` hands the caller's
-/// progress callback.
+/// Progress snapshot delivered to `Cfg.on_progress`.
 pub const Progress = extern struct {
-    state: u8,
-    bytes_done: u32,
-    bytes_total: u32,
-    last_err: u16,
+    state: u8 = 0,
+    bytes_done: u32 = 0,
+    bytes_total: u32 = 0,
+    last_err: u16 = 0,
 };
-
-const ptr_bytes = @sizeOf(*anyopaque);
-const ptr_align = @alignOf(*anyopaque);
-
-fn after(offset: usize, comptime T: type) usize {
-    return std.mem.alignForward(usize, offset, @alignOf(T)) + @sizeOf(T);
-}
-
-comptime {
-    // Layouts are ABI: fw_ota.c and three C suites see the same structs.
-    std.debug.assert(@sizeOf(NetIface) == ptr_bytes * 4);
-    std.debug.assert(@sizeOf(CryptoIface) == ptr_bytes * 5);
-
-    std.debug.assert(@offsetOf(FlashIface, "inactive_bank_addr") == ptr_bytes * 4);
-    std.debug.assert(@offsetOf(FlashIface, "bank_size_bytes") == (ptr_bytes * 4) + 4);
-    std.debug.assert(@offsetOf(FlashIface, "inactive_bank_index") == (ptr_bytes * 4) + 8);
-    std.debug.assert(@offsetOf(FlashIface, "ctx") ==
-        std.mem.alignForward(usize, (ptr_bytes * 4) + 9, ptr_align));
-    std.debug.assert(@sizeOf(FlashIface) ==
-        std.mem.alignForward(usize, (ptr_bytes * 5) + 9, ptr_align));
-
-    std.debug.assert(@offsetOf(Cfg, "manifest_url") == 0);
-    std.debug.assert(@offsetOf(Cfg, "pubkey_handle") == url_max_bytes);
-    std.debug.assert(@offsetOf(Cfg, "on_progress") ==
-        std.mem.alignForward(usize, url_max_bytes + 4, ptr_align));
-    std.debug.assert(@offsetOf(Cfg, "net") == @offsetOf(Cfg, "on_progress") + ptr_bytes);
-    std.debug.assert(@offsetOf(Cfg, "crypto") == @offsetOf(Cfg, "net") + @sizeOf(NetIface));
-    std.debug.assert(@offsetOf(Cfg, "flash") == @offsetOf(Cfg, "crypto") + @sizeOf(CryptoIface));
-    std.debug.assert(@offsetOf(Cfg, "run_as_thread") ==
-        @offsetOf(Cfg, "flash") + @sizeOf(FlashIface));
-
-    std.debug.assert(@offsetOf(Manifest, "version") == 0);
-    std.debug.assert(@offsetOf(Manifest, "image_url") == 32);
-    std.debug.assert(@offsetOf(Manifest, "image_size_bytes") == 288);
-    std.debug.assert(@offsetOf(Manifest, "image_sha256") == 292);
-    std.debug.assert(@offsetOf(Manifest, "signature") == 324);
-    std.debug.assert(@offsetOf(Manifest, "signature_len") == 420);
-    std.debug.assert(@sizeOf(Manifest) == 424);
-
-    std.debug.assert(@offsetOf(Progress, "state") == 0);
-    std.debug.assert(@offsetOf(Progress, "bytes_done") == 4);
-    std.debug.assert(@offsetOf(Progress, "bytes_total") == 8);
-    std.debug.assert(@offsetOf(Progress, "last_err") == 12);
-    std.debug.assert(@sizeOf(Progress) == 16);
-}
 
 // The two promoted MC/DC predicates
 
-/// `(c >= lo) && (c <= hi)`, judged with the platform's own `char` signedness.
+/// `(c >= lo) && (c <= hi)`, inclusive ASCII byte range test.
 pub fn charInRange(c: u8, lo: u8, hi: u8) bool {
     return (c >= lo) and (c <= hi);
 }
@@ -179,7 +129,7 @@ pub fn strLen(s: []const u8) usize {
 }
 
 /// Find `c` starting at `from` within the NUL-delimited prefix of `s`.
-/// A `c` of 0 returns the terminator offset (`trimmed.len`), matching C `strchr`.
+/// A `c` of 0 returns the terminator offset (`trimmed.len`), stopping at the first NUL byte.
 pub fn chrFrom(s: []const u8, from: usize, c: u8) ?usize {
     const trimmed = std.mem.sliceTo(s, 0);
     if (from > trimmed.len) return null;
@@ -196,7 +146,7 @@ pub fn strStr(haystack: []const u8, needle: []const u8) ?usize {
 
 // JSON / hex scanning
 
-/// `internal_json_str`: copy the quoted value that follows `key` into `dst`,
+/// copy the quoted value that follows `key` into `dst`,
 /// NUL-terminated. `dst.len` is the destination capacity.
 pub fn jsonStr(json: []const u8, key: []const u8, dst: []u8) u16 {
     const k = std.mem.sliceTo(key, 0);
@@ -211,7 +161,7 @@ pub fn jsonStr(json: []const u8, key: []const u8, dst: []u8) u16 {
     return err.ok;
 }
 
-/// `priv_ota_json_u32`: bounded skip run, then up to 12 decimal digits.
+/// bounded skip run, then up to 12 decimal digits.
 pub fn jsonU32(json: []const u8, key: []const u8, out_v: *u32) u16 {
     const trimmed = std.mem.sliceTo(json, 0);
     const k = std.mem.sliceTo(key, 0);
@@ -271,37 +221,34 @@ pub fn hexDecode(in: []const u8, out: []u8) u32 {
 
 // Configuration / manifest gates
 
-/// `internal_validate_cfg_flash`'s two numeric gates, both invalid_arg.
+/// Flash bank-size numeric gates.
 pub fn bankSizeStatus(bank_size_bytes: u32) u16 {
     if (bank_size_bytes == 0) return err.invalid_arg;
     if (bank_size_bytes > max_image_bytes) return err.invalid_arg;
     return err.ok;
 }
 
-/// `priv_manifest_decode`'s size gates: zero is invalid_arg, over the cap is
-/// invalid_size. Two different codes, deliberately.
+/// Manifest image-size gates: zero is invalid_arg, over the cap is invalid_size.
 pub fn manifestSizeStatus(image_size_bytes: u32) u16 {
     if (image_size_bytes == 0) return err.invalid_arg;
     if (image_size_bytes > max_image_bytes) return err.invalid_size;
     return err.ok;
 }
 
-/// The `cfg->manifest_url[0] == '\0'` gate.
+/// Returns true when the manifest URL begins with a NUL byte.
 pub fn manifestUrlEmpty(first_byte: u8) bool {
     return first_byte == 0;
 }
 
 // Orchestration / verify predicates and arithmetic
 //
-// The state machine itself lives in the ABI membrane (it mutates the module
-// statics the C suites poke); everything here is the pure decision material
-// that used to sit inline in `fw_ota.c` / `fw_ota_verify.c`.
+// Pure decision helpers for OTA orchestration and verification.
 
-/// `k_ra8_ota_manifest_max_bytes - 1U`: the drain cap the manifest fetch uses,
+/// Manifest drain cap (`manifest_max_bytes - 1`),
 /// leaving room for the NUL the JSON scanners need.
 pub const manifest_drain_cap: u32 = manifest_max_bytes - 1;
 
-/// `(k_ra8_ota_max_image_bytes / k_ra8_ota_chunk_bytes) + 1U`: the static loop
+/// Static loop bound (`max_image_bytes / chunk_bytes + 1`)
 /// bound both the download loop and the re-hash pass carry (NASA Rule 2).
 pub const max_chunks: u32 = (max_image_bytes / chunk_bytes) + 1;
 
@@ -314,24 +261,24 @@ pub fn drainFilled(total: u32, cap: u32) bool {
     return total >= cap;
 }
 
-/// `content_len > k_ra8_ota_manifest_max_bytes`: the advertised-length gate the
+/// Advertised manifest length gate:
 /// manifest fetch applies after a successful open (invalid_size, no log line).
 pub fn manifestPayloadTooLarge(content_len: u32) bool {
     return content_len >= manifest_max_bytes;
 }
 
-/// `(remaining < k_ra8_ota_chunk_bytes) ? remaining : k_ra8_ota_chunk_bytes`,
+/// Chunk sizing clamp (`min(remaining, chunk_bytes)`),
 /// shared by the download chunk sizing and the re-hash pass.
 pub fn chunkWant(remaining: u32) u32 {
     return if (remaining < chunk_bytes) remaining else chunk_bytes;
 }
 
-/// `manifest->image_size_bytes > g_ra8_ota_cfg.flash.bank_size_bytes`.
+/// Returns true when `image_size_bytes` exceeds `bank_size_bytes`.
 pub fn imageExceedsBank(image_size_bytes: u32, bank_size_bytes: u32) bool {
     return image_size_bytes > bank_size_bytes;
 }
 
-/// `s_bytes_done == 0U`: a fresh download start erases the bank and primes SHA.
+/// Returns true on a fresh download start (`bytes_done == 0`).
 pub fn freshDownload(bytes_done: u32) bool {
     return bytes_done == 0;
 }
@@ -342,7 +289,7 @@ pub fn progressTotal(manifest_valid: bool, image_size_bytes: u32) u32 {
     return if (manifest_valid) image_size_bytes else 0;
 }
 
-/// `(state == done) || (state == error)`: `fw_ota_run_full_update`'s stop gate.
+/// Returns true when the state machine has reached a terminal state.
 pub fn isTerminal(s: u8) bool {
     return (s == state.done) or (s == state.failed);
 }
@@ -357,7 +304,7 @@ pub fn sizeLe(image_size_bytes: u32) [size_field_bytes]u8 {
     return out;
 }
 
-/// What `internal_step_dispatch` resolves the current state to.
+/// Next action selected by `stepAction` for the current OTA state.
 pub const StepAction = enum {
     /// Fetch and decode the manifest (idle, nothing cached yet).
     check,
@@ -373,7 +320,7 @@ pub const StepAction = enum {
     refuse,
 };
 
-/// `internal_step_dispatch`'s switch, decided without touching module state.
+/// Resolve the next orchestration action from state and manifest validity.
 pub fn stepAction(s: u8, manifest_valid: bool) StepAction {
     return switch (s) {
         state.idle => if (manifest_valid) .download else .check,

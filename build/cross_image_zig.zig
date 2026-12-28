@@ -54,6 +54,7 @@ pub const universal_firmware_modules = [_]ModuleBinding{
 
 pub const declared_workspace_modules = [_][]const u8{
     "fw_app",           "fw_audio",          "fw_batt",
+    "fw_box",           "fw_ui",             "fw_widget",
     "fw_c6link",        "fw_cache_store",    "fw_camera",
     "fw_camera_io",     "fw_compress",       "fw_deflate",
     "fw_epd_cal",       "fw_fonts",          "fw_ftl",
@@ -139,7 +140,11 @@ fn addExampleHelpersImport(
         sameMod("ra8_hal"),
         sameMod("ra8_io"),
         sameMod("fw_fs"),
+        sameMod("fw_app"),
+        sameMod("fw_box"),
         sameMod("fw_gfx"),
+        sameMod("fw_ui"),
+        sameMod("fw_widget"),
         sameMod("ra8_display_pal"),
         sameMod("ra8_usb_pal"),
         sameMod("ra8_sdmmc_spi"),

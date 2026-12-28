@@ -55,7 +55,7 @@ pub const Canvas = struct {
         self.pixels[py * self.width + px] = value;
     }
 
-    pub fn fillRect(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    pub fn fillRect(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         const self: *Canvas = @ptrCast(@alignCast(user orelse return));
         if (w <= 0 or h <= 0) return;
         const x0 = @max(x, 0);
@@ -74,39 +74,39 @@ pub const Canvas = struct {
         }
     }
 
-    fn putPixel(user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
+    fn putPixel(user: ?*anyopaque, x: i32, y: i32, color: u32) void {
         const self: *Canvas = @ptrCast(@alignCast(user orelse return));
         self.set(x, y, shade(color));
     }
 
-    pub fn drawText(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+    pub fn drawText(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
         text.drawSans(str, x, y, fg, bg, user, putPixel);
     }
 
-    pub fn drawTextFace(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) callconv(.c) void {
+    pub fn drawTextFace(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) void {
         const family: text.Face = if (face == 1) .serif else .sans;
         if (family == .serif) text.drawSerif(str, x, y, fg, bg, user, putPixel) else text.drawSans(str, x, y, fg, bg, user, putPixel);
     }
 
-    pub fn drawTextStyle(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, weight: u8, size: u8, fg: u32, bg: u32) callconv(.c) void {
+    pub fn drawTextStyle(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, weight: u8, size: u8, fg: u32, bg: u32) void {
         const family: text.Face = if (face == 1) .serif else .sans;
         const stroke: text.Weight = if (weight == 1) .bold else .regular;
         text.drawStyle(str, x, y, family, stroke, size, fg, bg, user, putPixel);
     }
 
-    pub fn textSizeFace(_: ?*anyopaque, str: [*:0]const u8, face: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    pub fn textSizeFace(_: ?*anyopaque, str: [*:0]const u8, face: u8, out_w: *i32, out_h: *i32) void {
         const extent = text.measure(str, if (face == 1) .serif else .sans);
         out_w.* = @intCast(extent.width);
         out_h.* = @intCast(extent.height);
     }
 
-    pub fn textSizeStyle(_: ?*anyopaque, str: [*:0]const u8, face: u8, weight: u8, size: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    pub fn textSizeStyle(_: ?*anyopaque, str: [*:0]const u8, face: u8, weight: u8, size: u8, out_w: *i32, out_h: *i32) void {
         const extent = text.measureStyle(str, if (face == 1) .serif else .sans, if (weight == 1) .bold else .regular, size);
         out_w.* = @intCast(extent.width);
         out_h.* = @intCast(extent.height);
     }
 
-    pub fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    pub fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
         const extent = text.measure(str, .sans);
         out_w.* = @intCast(extent.width);
         out_h.* = @intCast(extent.height);

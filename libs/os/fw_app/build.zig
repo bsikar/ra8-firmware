@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_app`: the app registry core, `.fwapp` container
-//! format, admission gate, and exported exported API.
+//! format, admission gate, and pure-Zig module API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -14,7 +14,10 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
-    _ = b.addModule("fw_app", .{ .root_source_file = b.path("src/internal/root.zig") });
+    _ = b.addModule("fw_app", .{
+        .root_source_file = b.path("src/fw_app.zig"),
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+    });
     _ = b.addModule("module_pack", .{ .root_source_file = b.path("src/internal/module_pack.zig") });
     _ = b.addModule("test_key", .{ .root_source_file = b.path("tools/test_key.zig") });
     _ = b.addModule("appimg_verify", .{ .root_source_file = b.path("src/internal/appimg_verify.zig") });

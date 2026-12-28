@@ -1,15 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the bundled 8x16 font: the single exported descriptor
-//! `fw_gfx_font_8x16` that `fw_gfx_font` declares, pointing at the
+//! Bundled 8x16 bitmap font descriptor
+//! `font_8x16` that `fw_gfx_font` declares, pointing at the
 //! table in `internal/font_8x16.zig`. Nothing is computed here; the geometry
 //! fields are the table's own constants, so the descriptor and the bytes it
 //! describes cannot drift apart.
 //!
-//! `../fw_gfx_abi.zig` references this file so the export lands in the
-//! installed archive: the linker only sees what the archive's root analyses.
-
+//!
 const impl = @import("internal/root.zig");
 const font = @import("internal/font_8x16.zig");
 
@@ -17,10 +15,10 @@ const font = @import("internal/font_8x16.zig");
 pub const table = font;
 
 /// Re-exported so a test binary shares the exact descriptor type.
-const Font = impl.Font;
+pub const Font = impl.Font;
 
-/// `fw_gfx_font_8x16` -- the bundled IBM PC VGA table, ASCII 0x20..0x7E.
-pub export const fw_gfx_font_8x16: impl.Font = .{
+/// `font_8x16` -- the bundled IBM PC VGA table, ASCII 0x20..0x7E.
+pub const font_8x16: impl.Font = .{
     .glyph_data = &font.glyphs,
     .glyph_width = font.geometry.width,
     .glyph_height = font.geometry.height,
@@ -35,7 +33,7 @@ const font_self = @This();
 const geometry = font_self.table.geometry;
 
 test "descriptor points at the table with the promised geometry" {
-    const d = font_self.fw_gfx_font_8x16;
+    const d = font_self.font_8x16;
     try std.testing.expect(d.glyph_data != null);
     try std.testing.expectEqual(@as(u8, 8), d.glyph_width);
     try std.testing.expectEqual(@as(u8, 16), d.glyph_height);
@@ -46,7 +44,7 @@ test "descriptor points at the table with the promised geometry" {
 }
 
 test "the header's three descriptor invariants hold" {
-    const d = font_self.fw_gfx_font_8x16;
+    const d = font_self.font_8x16;
     try std.testing.expect(d.glyph_width >= 1);
     try std.testing.expect(d.glyph_height >= 1);
     try std.testing.expect(d.first_codepoint <= d.last_codepoint);

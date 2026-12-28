@@ -1319,10 +1319,19 @@ pub const k_ra8_gfx_format_rgb565: FwGfxFormat = 2;
 pub const k_ra8_gfx_format_rgb888: FwGfxFormat = 3;
 pub const k_ra8_gfx_format_argb8888: FwGfxFormat = 4;
 
-pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_clear(color: u32) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_reset_clip() callconv(.c) Ra8Err;
-pub extern fn fw_gfx_blit_gray8(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) Ra8Err;
+const fw_gfx = @import("fw_gfx");
+pub fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) Ra8Err {
+    return fw_gfx.abi.fw_gfx_init(fb, width, height, format);
+}
+pub fn fw_gfx_clear(color: u32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_clear(color);
+}
+pub fn fw_gfx_reset_clip() Ra8Err {
+    return fw_gfx.abi.fw_gfx_reset_clip();
+}
+pub fn fw_gfx_blit_gray8(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_blit_gray8(src, w, h, dst_x, dst_y);
+}
 
 pub const k_ra8_jpeg_sw_quality_default: u8 = 75;
 pub extern fn fw_jpeg_sw_get_dimensions(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) Ra8Err;

@@ -6,6 +6,7 @@
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ui = @import("fw_ui");
 
 const k_ra8_ok: u16 = 0;
 const k_iu_uart_baud: u32 = 115200;
@@ -41,29 +42,9 @@ const Ra8BoardBringupCfg = board.bringup.Cfg;
 
 const Ra8BoardBringupOut = board.bringup.Rates;
 
-const Ra8UiRect = extern struct {
-    x: i32 = 0,
-    y: i32 = 0,
-    w: i32 = 0,
-    h: i32 = 0,
-};
-
-const Ra8UiTarget = extern struct {
-    rect: Ra8UiRect = .{},
-    action_id: u16 = 0,
-    reserved: u16 = 0,
-};
-
-const Ra8UiNav = extern struct {
-    stack: [8]u16 = @splat(0),
-    depth: u8 = 0,
-    reserved: [3]u8 = @splat(0),
-};
-
-comptime {
-    if (@sizeOf(Ra8UiTarget) != 20) @compileError("Ra8UiTarget");
-    if (@sizeOf(Ra8UiNav) != 20) @compileError("Ra8UiNav");
-}
+const Ra8UiRect = ui.Rect;
+const Ra8UiTarget = ui.Target;
+const Ra8UiNav = ui.Nav;
 
 const k_iu_targets = [_]Ra8UiTarget{
     .{ .rect = .{ .x = k_iu_grid_col0_x, .y = k_iu_grid_row0_y, .w = k_iu_cell_w, .h = k_iu_cell_h }, .action_id = k_iu_act_book0 },
@@ -80,12 +61,6 @@ const k_msg_hits = " hits=";
 const k_msg_nav = " nav_ok=";
 const k_msg_pass = " PASS\r\n";
 const k_msg_failr = " FAIL\r\n";
-
-extern fn fw_ui_hit_test(targets: ?[*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: ?*u16, out_hit: ?*bool) callconv(.c) u16;
-extern fn fw_ui_nav_init(nav: ?*Ra8UiNav, root_screen: u16) callconv(.c) u16;
-extern fn fw_ui_nav_push(nav: ?*Ra8UiNav, screen: u16) callconv(.c) u16;
-extern fn fw_ui_nav_pop(nav: ?*Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
-extern fn fw_ui_nav_top(nav: ?*const Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
 
 fn iuPrint(msg: []const u8) void {
     _ = board.console.write(msg);
@@ -119,25 +94,21 @@ fn iuPrintUint(val_in: u32) void {
 }
 
 fn iuTap(px: i32, py: i32, want_hit: bool, want_act: u16, hits: *u32) bool {
-    var action: u16 = 0;
-    var hit = false;
-    if (fw_ui_hit_test(&k_iu_targets, k_iu_targets.len, px, py, &action, &hit) != k_ra8_ok) return false;
-    if (hit) hits.* +%= 1;
-    if (hit != want_hit) return false;
-    return if (want_hit) action == want_act else true;
+    if (ui.hitTest(&k_iu_targets, px, py)) |action| {
+        hits.* +%= 1;
+        return want_hit and action == want_act;
+    }
+    return !want_hit;
 }
 
 fn iuNavCheck() bool {
-    var nav = Ra8UiNav{};
-    var top: u16 = 0;
-    if (fw_ui_nav_init(&nav, k_iu_screen_library) != k_ra8_ok) return false;
-    if (fw_ui_nav_top(&nav, &top) != k_ra8_ok or top != k_iu_screen_library) return false;
-    if (fw_ui_nav_push(&nav, k_iu_screen_reading) != k_ra8_ok) return false;
-    if (fw_ui_nav_top(&nav, &top) != k_ra8_ok or top != k_iu_screen_reading) return false;
-    var new_top: u16 = 0;
-    if (fw_ui_nav_pop(&nav, &new_top) != k_ra8_ok or new_top != k_iu_screen_library) return false;
-    if (fw_ui_nav_pop(&nav, &new_top) == k_ra8_ok) return false;
-    return fw_ui_nav_top(&nav, &top) == k_ra8_ok and top == k_iu_screen_library;
+    var nav = ui.Nav.init(k_iu_screen_library);
+    if ((nav.top() catch return false) != k_iu_screen_library) return false;
+    nav.push(k_iu_screen_reading) catch return false;
+    if ((nav.top() catch return false) != k_iu_screen_reading) return false;
+    if ((nav.pop() catch return false) != k_iu_screen_library) return false;
+    if (nav.pop()) |_| return false else |_| {}
+    return (nav.top() catch return false) == k_iu_screen_library;
 }
 
 fn setupOrHalt() void {

@@ -5,6 +5,8 @@ const gfx = @import("fw_gfx");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
+const fw_widget = @import("fw_widget");
+const fw_app = @import("fw_app");
 
 pub const k_ra8_ok: u32 = 0;
 pub const k_ra8_err_null_ptr: u32 = 257;
@@ -69,9 +71,9 @@ pub const WidgetEvent = extern struct {
     y: i32 = 0,
 };
 pub const WidgetVtable = extern struct {
-    measure: ?*const fn (?*Widget, i32, i32, *i32, *i32) callconv(.c) void = null,
-    render: ?*const fn (?*Widget) callconv(.c) void = null,
-    on_input: ?*const fn (?*Widget, *const WidgetEvent) callconv(.c) bool = null,
+    measure: ?*const fn (?*Widget, i32, i32, *i32, *i32) void = null,
+    render: ?*const fn (?*Widget) void = null,
+    on_input: ?*const fn (?*Widget, *const WidgetEvent) bool = null,
 };
 pub const Widget = extern struct {
     vt: ?*const WidgetVtable = null,
@@ -86,9 +88,9 @@ pub const Widget = extern struct {
 };
 pub const WidgetPaint = extern struct {
     user: ?*anyopaque = null,
-    fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
-    draw_text: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u32, u32) callconv(.c) void = null,
-    text_size: ?*const fn (?*anyopaque, [*:0]const u8, *i32, *i32) callconv(.c) void = null,
+    fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) void = null,
+    draw_text: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u32, u32) void = null,
+    text_size: ?*const fn (?*anyopaque, [*:0]const u8, *i32, *i32) void = null,
     draw_text_face: ?*const anyopaque = null,
     text_size_face: ?*const anyopaque = null,
     draw_text_style: ?*const anyopaque = null,
@@ -127,7 +129,7 @@ pub const WidgetToolbar = extern struct {
     paint: ?*const WidgetPaint = null,
     hint: ?[*:0]const u8 = null,
     count: ?[*:0]const u8 = null,
-    on_search: ?*const fn (?*Widget) callconv(.c) void = null,
+    on_search: ?*const fn (?*Widget) void = null,
     bg: u32 = 0,
     field: u32 = 0,
     border: u32 = 0,
@@ -147,7 +149,7 @@ pub const WidgetBook = extern struct {
 pub const WidgetBookGrid = extern struct {
     paint: ?*const WidgetPaint = null,
     books: ?[*]const WidgetBook = null,
-    on_open: ?*const fn (?*Widget, u16) callconv(.c) void = null,
+    on_open: ?*const fn (?*Widget, u16) void = null,
     bg: u32 = 0,
     title_fg: u32 = 0,
     author_fg: u32 = 0,
@@ -171,7 +173,7 @@ pub const WidgetProgressBar = extern struct {
 pub const WidgetNavBar = extern struct {
     paint: ?*const WidgetPaint = null,
     items: ?[*]const [*:0]const u8 = null,
-    on_select: ?*const fn (?*Widget, u16) callconv(.c) void = null,
+    on_select: ?*const fn (?*Widget, u16) void = null,
     bg: u32 = 0,
     fg_active: u32 = 0,
     fg_muted: u32 = 0,
@@ -198,7 +200,7 @@ pub const WidgetLabel = extern struct {
 pub const WidgetButton = extern struct {
     paint: ?*const WidgetPaint = null,
     text: ?[*:0]const u8 = null,
-    on_press: ?*const fn (?*Widget) callconv(.c) void = null,
+    on_press: ?*const fn (?*Widget) void = null,
     fg: u32 = 0,
     face: u32 = 0,
     face_pressed: u32 = 0,
@@ -284,7 +286,7 @@ pub const PinInterface = extern struct {
 pub const k_ek_ra8d2_timing: GlcdcTiming = .{};
 
 pub extern const k_display_backend_lcd_ra8_glcdc: u8;
-pub extern const fw_gfx_font_8x16: GfxFont;
+pub const fw_gfx_font_8x16 = gfx.font.font_8x16;
 pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
@@ -319,29 +321,79 @@ pub const fw_gfx_rect = gfx.abi.fw_gfx_rect;
 pub const fw_gfx_text_out = gfx.abi.fw_gfx_text_out;
 pub const fw_gfx_text_size = gfx.abi.fw_gfx_text_size;
 
-pub extern fn fw_widget_layout_stack(widgets: [*]Widget, count: u16, frame: *const Rect, axis: u8, gap: i16, pad: i16, scratch: [*]Box, cap: u16) callconv(.c) u16;
-pub extern fn fw_widget_dispatch(widgets: [*]Widget, count: u16, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u16;
-pub extern fn fw_widget_invalidate(w: *Widget, refresh: u8) callconv(.c) u16;
-pub extern fn fw_widget_damage(widgets: [*]const Widget, count: u16, out_rect: *Rect, out_hint: *u8, out_count: *u16) callconv(.c) u16;
-pub extern fn fw_widget_render_dirty(widgets: [*]Widget, count: u16) callconv(.c) u16;
-pub extern fn fw_widget_panel_init(w: *Widget, panel: *WidgetPanel) callconv(.c) u16;
-pub extern fn fw_widget_panel_compose(panel_w: *Widget, frame: *const Rect, dmg: *Rect, hint: *u8, dirty: *u16) callconv(.c) u16;
-pub extern fn fw_widget_status_bar_vtable() *const WidgetVtable;
-pub extern fn fw_widget_toolbar_vtable() *const WidgetVtable;
-pub extern fn fw_widget_book_grid_vtable() *const WidgetVtable;
-pub extern fn fw_widget_progress_bar_vtable() *const WidgetVtable;
-pub extern fn fw_widget_nav_bar_vtable() *const WidgetVtable;
-pub extern fn fw_widget_label_init(w: *Widget, lbl: *WidgetLabel) callconv(.c) u16;
-pub extern fn fw_widget_button_init(w: *Widget, btn: *WidgetButton) callconv(.c) u16;
+pub fn fw_widget_layout_stack(widgets: [*]Widget, count: u16, frame: *const Rect, axis: u8, gap: i16, pad: i16, scratch: [*]Box, cap: u16) u16 {
+    return fw_widget.core.fw_widget_layout_stack(@ptrCast(widgets), count, @ptrCast(frame), @fromBackingInt(@intCast(axis)), gap, pad, @ptrCast(scratch), cap);
+}
+pub fn fw_widget_dispatch(widgets: [*]Widget, count: u16, ev: *const WidgetEvent, out_handled: *bool) u16 {
+    return fw_widget.core.fw_widget_dispatch(@ptrCast(widgets), count, @ptrCast(ev), out_handled);
+}
+pub fn fw_widget_invalidate(w: *Widget, refresh: u8) u16 {
+    return fw_widget.core.fw_widget_invalidate(@ptrCast(w), @fromBackingInt(@intCast(refresh)));
+}
+pub fn fw_widget_damage(widgets: [*]const Widget, count: u16, out_rect: *Rect, out_hint: *u8, out_count: *u16) u16 {
+    var hint_val: fw_widget.types.Refresh = .none;
+    const rc = fw_widget.core.fw_widget_damage(@ptrCast(widgets), count, @ptrCast(out_rect), &hint_val, out_count);
+    out_hint.* = @backingInt(hint_val);
+    return rc;
+}
+pub fn fw_widget_render_dirty(widgets: [*]Widget, count: u16) u16 {
+    return fw_widget.core.fw_widget_render_dirty(@ptrCast(widgets), count);
+}
+pub fn fw_widget_panel_init(w: *Widget, panel: *WidgetPanel) u16 {
+    return fw_widget.panel.fw_widget_panel_init(@ptrCast(w), @ptrCast(panel));
+}
+pub fn fw_widget_panel_compose(panel_w: *Widget, frame: *const Rect, dmg: *Rect, hint: *u8, dirty: *u16) u16 {
+    var hint_val: fw_widget.types.Refresh = .none;
+    const rc = fw_widget.panel.fw_widget_panel_compose(@ptrCast(panel_w), @ptrCast(frame), @ptrCast(dmg), &hint_val, dirty);
+    hint.* = @backingInt(hint_val);
+    return rc;
+}
+pub fn fw_widget_status_bar_vtable() *const WidgetVtable {
+    return @ptrCast(fw_widget.status_bar.fw_widget_status_bar_vtable());
+}
+pub fn fw_widget_toolbar_vtable() *const WidgetVtable {
+    return @ptrCast(fw_widget.toolbar.fw_widget_toolbar_vtable());
+}
+pub fn fw_widget_book_grid_vtable() *const WidgetVtable {
+    return @ptrCast(fw_widget.book.fw_widget_book_grid_vtable());
+}
+pub fn fw_widget_progress_bar_vtable() *const WidgetVtable {
+    return @ptrCast(fw_widget.progress_bar.fw_widget_progress_bar_vtable());
+}
+pub fn fw_widget_nav_bar_vtable() *const WidgetVtable {
+    return @ptrCast(fw_widget.nav_bar.fw_widget_nav_bar_vtable());
+}
+pub fn fw_widget_label_init(w: *Widget, lbl: *WidgetLabel) u16 {
+    return fw_widget.label.fw_widget_label_init(@ptrCast(w), @ptrCast(lbl));
+}
+pub fn fw_widget_button_init(w: *Widget, btn: *WidgetButton) u16 {
+    return fw_widget.button.fw_widget_button_init(@ptrCast(w), @ptrCast(btn));
+}
 
-pub extern fn fw_app_registry_init(reg: *AppRegistry, storage: [*]?*App, cap: u16) callconv(.c) u16;
-pub extern fn fw_app_register(reg: *AppRegistry, app: *App) callconv(.c) u16;
-pub extern fn fw_app_launch(reg: *AppRegistry, id: u16) callconv(.c) u16;
-pub extern fn fw_app_active(reg: *const AppRegistry, out_app: *?*App) callconv(.c) u16;
-pub extern fn fw_app_route_input(reg: *AppRegistry, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u16;
-pub extern fn fw_app_render(reg: *AppRegistry) callconv(.c) u16;
-pub extern fn fw_app_count(reg: *const AppRegistry, out_count: *u16) callconv(.c) u16;
-pub extern fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) callconv(.c) u16;
+pub fn fw_app_registry_init(reg: *AppRegistry, storage: [*]?*App, cap: u16) u16 {
+    return fw_app.fw_app_registry_init(@ptrCast(reg), @ptrCast(storage), cap);
+}
+pub fn fw_app_register(reg: *AppRegistry, app: *App) u16 {
+    return fw_app.fw_app_register(@ptrCast(reg), @ptrCast(app));
+}
+pub fn fw_app_launch(reg: *AppRegistry, id: u16) u16 {
+    return fw_app.fw_app_launch(@ptrCast(reg), id);
+}
+pub fn fw_app_active(reg: *const AppRegistry, out_app: *?*App) u16 {
+    return fw_app.fw_app_active(@ptrCast(reg), @ptrCast(out_app));
+}
+pub fn fw_app_route_input(reg: *AppRegistry, ev: *const WidgetEvent, out_handled: *bool) u16 {
+    return fw_app.fw_app_route_input(@ptrCast(reg), @ptrCast(ev), out_handled);
+}
+pub fn fw_app_render(reg: *AppRegistry) u16 {
+    return fw_app.fw_app_render(@ptrCast(reg));
+}
+pub fn fw_app_count(reg: *const AppRegistry, out_count: *u16) u16 {
+    return fw_app.fw_app_count(@ptrCast(reg), out_count);
+}
+pub fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) u16 {
+    return fw_app.fw_app_at(@ptrCast(reg), idx, @ptrCast(out_app));
+}
 
 pub fn displayBindGfx(fb: *const DisplayFb) u32 {
     if (fb.pixels == null) return k_ra8_err_null_ptr;

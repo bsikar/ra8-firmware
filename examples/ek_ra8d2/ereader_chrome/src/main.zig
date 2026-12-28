@@ -7,6 +7,7 @@
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const gfx = @import("fw_gfx");
+const box = @import("fw_box");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_gfx_format_rgb565: u8 = 2;
@@ -43,43 +44,9 @@ const Ra8BoardBringupCfg = board.bringup.Cfg;
 
 const Ra8BoardBringupOut = board.bringup.Rates;
 
-const Ra8UiRect = extern struct {
-    x: i32 = 0,
-    y: i32 = 0,
-    w: i32 = 0,
-    h: i32 = 0,
-};
-
-const Ra8Box = extern struct {
-    kind: u8 = 0,
-    grid_cols: u8 = 0,
-    fixed: i16 = 0,
-    flex: u16 = 0,
-    pad: i16 = 0,
-    gap: i16 = 0,
-    _pad0: u16 = 0,
-    fill: u32 = 0,
-    border: u32 = 0,
-    border_w: i16 = 0,
-    tag: i16 = 0,
-    first_child: i32 = 0,
-    next: i32 = 0,
-    rect: Ra8UiRect = .{},
-};
-
-const Ra8BoxTree = extern struct {
-    nodes: ?[*]Ra8Box = null,
-    cap: u16 = 0,
-    count: u16 = 0,
-};
-
-const Ra8GfxFont = opaque {};
-
-comptime {
-    if (@sizeOf(Ra8UiRect) != 16) @compileError("Ra8UiRect");
-    if (@sizeOf(Ra8Box) != 48 or @offsetOf(Ra8Box, "rect") != 32 or @offsetOf(Ra8Box, "tag") != 22) @compileError("Ra8Box");
-    if (@sizeOf(Ra8BoxTree) != 8 or @offsetOf(Ra8BoxTree, "count") != 6) @compileError("Ra8BoxTree");
-}
+const Ra8UiRect = box.Rect;
+const Ra8Box = box.Node;
+const Ra8BoxTree = box.Tree;
 
 var s_framebuffer: [k_ch_fb_h * k_ch_fb_w]u16 = @splat(0);
 var s_box_nodes: [k_ch_max_nodes]Ra8Box = @splat(.{});
@@ -98,11 +65,7 @@ const k_msg_pre = "ereader-hil: chrome boxes=";
 const k_msg_crc = " crc=";
 const k_msg_eol = "\r\n";
 
-extern const fw_gfx_font_8x16: Ra8GfxFont;
-
-extern fn fw_box_tree_init(tree: ?*Ra8BoxTree, storage: ?[*]Ra8Box, cap: u16) callconv(.c) u16;
-extern fn fw_box_add(tree: ?*Ra8BoxTree, parent: i16, node: ?*const Ra8Box) callconv(.c) i16;
-extern fn fw_box_layout(tree: ?*Ra8BoxTree, root: i16, frame: ?*const Ra8UiRect) callconv(.c) u16;
+const fw_gfx_font_8x16 = gfx.font.font_8x16;
 
 fn chPrint(msg: []const u8) void {
     _ = board.console.write(msg);
@@ -144,47 +107,43 @@ fn chPrintUint(val_in: u32) void {
     }
 }
 
-fn buildChrome(tree: *Ra8BoxTree) i16 {
+fn buildChrome(tree: *Ra8BoxTree) usize {
     s_label = @splat(null);
-    _ = fw_box_tree_init(tree, &s_box_nodes, k_ch_max_nodes);
-    const root_n = Ra8Box{
-        .kind = k_ra8_box_stack_v,
+    tree.* = box.Tree.init(&s_box_nodes) catch chPanicHalt();
+    const root = tree.add(null, .{
+        .kind = .stack_v,
         .pad = k_ch_root_pad,
         .gap = k_ch_root_pad,
         .flex = 1,
         .fill = k_ch_col_page,
-    };
-    const root = fw_box_add(tree, k_ra8_box_none, &root_n);
+    }) catch chPanicHalt();
 
-    const bar_n = Ra8Box{
-        .kind = k_ra8_box_leaf,
+    const bar = tree.add(root, .{
+        .kind = .leaf,
         .fixed = k_ch_status_h,
         .fill = k_ch_col_bar,
-    };
-    const bar = fw_box_add(tree, root, &bar_n);
-    s_label[@intCast(bar)] = "Library";
+    }) catch chPanicHalt();
+    s_label[bar] = "Library";
 
-    const grid_n = Ra8Box{
-        .kind = k_ra8_box_grid,
+    const grid = tree.add(root, .{
+        .kind = .grid,
         .grid_cols = 2,
         .flex = 1,
         .pad = k_ch_grid_pad,
         .gap = k_ch_grid_gap,
-    };
-    const grid = fw_box_add(tree, root, &grid_n);
+    }) catch chPanicHalt();
 
     for (0..k_ch_cell_count) |i| {
-        const cell_n = Ra8Box{
-            .kind = k_ra8_box_leaf,
+        const cell = tree.add(grid, .{
+            .kind = .leaf,
             .flex = 1,
             .pad = k_ch_cell_pad,
             .fill = k_ch_col_cell,
             .border = k_ch_col_edge,
             .border_w = k_ch_border_w,
             .tag = @intCast(i),
-        };
-        const cell = fw_box_add(tree, grid, &cell_n);
-        s_label[@intCast(cell)] = k_ch_titles[i];
+        }) catch chPanicHalt();
+        s_label[cell] = k_ch_titles[i];
     }
     return root;
 }
@@ -207,7 +166,7 @@ fn chBorder(r: *const Ra8UiRect, color: u32) void {
 
 fn chRender(tree: *const Ra8BoxTree) void {
     _ = gfx.abi.fw_gfx_clear(k_ch_col_page);
-    const nodes = tree.nodes orelse return;
+    const nodes = tree.items();
     for (0..tree.count) |i| {
         const b = &nodes[i];
         if (b.fill != k_ra8_box_no_colour) chFill(&b.rect, b.fill);
@@ -249,7 +208,7 @@ pub fn main() void {
     var tree = Ra8BoxTree{};
     const root = buildChrome(&tree);
     const frame = Ra8UiRect{ .x = 0, .y = 0, .w = @intCast(k_ch_fb_w), .h = @intCast(k_ch_fb_h) };
-    _ = fw_box_layout(&tree, root, &frame);
+    tree.layout(root, frame) catch chPanicHalt();
     chRender(&tree);
 
     chPrint(k_msg_pre);

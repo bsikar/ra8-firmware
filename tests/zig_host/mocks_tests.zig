@@ -249,6 +249,10 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     });
     mocks_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     mocks_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    mocks_p2_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+    mocks_p2_api_mod.addImport("fw_widget", ctx.bundle.zig_archives.fw_widget_mod);
+    mocks_p2_api_mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app_mod);
+    mocks_p2_api_mod.addImport("fw_ota", ctx.bundle.zig_archives.fw_ota_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

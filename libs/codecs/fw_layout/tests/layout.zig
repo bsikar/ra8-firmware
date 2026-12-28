@@ -342,7 +342,7 @@ test "images, hyperlinks, anchors, ordered/unordered list markers, and hr" {
             if (std.mem.eql(u8, op.text, "1.")) saw_num1 = true;
             if (std.mem.eql(u8, op.text, "2.")) saw_num2 = true;
             if (std.mem.eql(u8, op.text, "\u{2022}")) saw_bullet = true;
-        } else if (op.kind == .text_run and op.link_index != zl.display_list.no_link) {
+        } else if (op.kind == .text_run and op.link_index != null) {
             link_rect = op.rect;
         }
     }

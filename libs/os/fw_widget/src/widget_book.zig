@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the book-grid leaf widget declared in
+//! Pure-Zig API for the book-grid leaf widget declared in
 //! `fw_widget_book`: `fw_widget_book_grid_vtable` and
 //! `fw_widget_book_grid_init`.
 //!
@@ -49,7 +49,7 @@ pub const geometry = struct {
 
 const tag = "fw_widget_book_grid";
 
-/// `fw_ui_rect_contains` from `libs/os/fw_ui`: the hit test the C grid used,
+/// `fw_ui_rect_contains` from `libs/os/fw_ui`: the hit test the implementation grid used,
 /// kept so a card's tap target stays bit-identical to the C's.
 /// One card's data (`fw_widget_book_t`): the grid owns the backend and the
 /// colours, so a record is just the per-book content.
@@ -62,13 +62,13 @@ pub const Book = extern struct {
 
 /// Caller-owned book-grid descriptor (`fw_widget_book_grid_t`).
 ///
-/// `books` is the C `const fw_widget_book_t*`: a bare pointer to `count`
+/// `books` is the implementation `const fw_widget_book_t*`: a bare pointer to `count`
 /// records. It becomes a slice in one place, `cards()`, which every entry
 /// point starts from, so nothing below indexes a raw pointer.
 pub const BookGrid = extern struct {
     paint: ?*const Paint,
     books: ?[*]const Book,
-    on_open: ?*const fn (w: *Widget, index: u16) callconv(.c) void,
+    on_open: ?*const fn (w: *Widget, index: u16) void,
     bg: u32,
     title_fg: u32,
     author_fg: u32,
@@ -174,14 +174,14 @@ fn drawCard(grid: *const BookGrid, book: Book, cell: Rect) void {
     }
 
     ops.fillBox(backend, bands.bar, grid.bar_track, grid.bar_track, geometry.no_pad);
-    const filled = paint_abi.priv_widget_fill_frac(book.percent, geometry.pct_full, cell.w);
+    const filled = paint_abi.fillFrac(book.percent, geometry.pct_full, cell.w);
     if (filled > geometry.no_fill_width) {
         ops.fillRect(backend, .{ .x = cell.x, .y = bands.bar.y, .w = filled, .h = bands.bar.h }, grid.bar_fill);
     }
 }
 
 /// Fill the grid background, then tile and paint every card.
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const grid: *const BookGrid = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = grid.paint orelse return;
 
@@ -199,7 +199,7 @@ fn render(w: *Widget) callconv(.c) void {
 
 /// Route a touch to the card it landed on; a tap in no card is declined so it
 /// can keep travelling.
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     const grid: *BookGrid = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
 
@@ -211,7 +211,7 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
     for (books, 0..) |_, i| {
         const idx: u16 = @intCast(i);
         const cell = cellRect(content, idx, cols, rows, grid.gap);
-        if (!(@as(*const fw_ui.Rect, @ptrCast(&cell))).contains(event.x, event.y)) continue;
+        if (!(fw_ui.Rect{ .x = cell.x, .y = cell.y, .w = cell.w, .h = cell.h }).contains(event.x, event.y)) continue;
 
         grid.selected = idx;
         _ = types.fw_widget_invalidate(w, .fast);
@@ -228,12 +228,12 @@ const vtable: Vtable = .{
 };
 
 /// Return the one immutable vtable shared by every book grid.
-pub export fn fw_widget_book_grid_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_book_grid_vtable() *const Vtable {
     return &vtable;
 }
 
 /// Bind `w` to book grid `grid`: vtable, context, visible.
-pub export fn fw_widget_book_grid_init(w: ?*Widget, grid: ?*BookGrid) callconv(.c) u16 {
+pub fn fw_widget_book_grid_init(w: ?*Widget, grid: ?*BookGrid) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = grid orelse return types.refuseNull(tag, "grid must not be nullptr");
 

@@ -1,11 +1,28 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Typed Zig module facade for `fw_wdt_supervisor` (zero `export fn` emissions).
+//! Public pure-Zig module root for `fw_wdt_supervisor` (no C-ABI exports).
 
-pub const abi = struct {
-    pub extern fn fw_wdt_supervisor_init(cfg: ?*const anyopaque) callconv(.c) u16;
-    pub extern fn fw_wdt_supervisor_register_thread(name: ?[*:0]const u8, timeout_ms: u32, out_handle: ?*u8) callconv(.c) u16;
-    pub extern fn fw_wdt_supervisor_checkin(handle: u8) callconv(.c) u16;
-    pub extern fn fw_wdt_supervisor_start() callconv(.c) u16;
-};
+const impl = @import("wdt_supervisor.zig");
+
+pub const Error = impl.Error;
+pub const NowFn = impl.NowFn;
+pub const RefreshFn = impl.RefreshFn;
+pub const Cfg = impl.Cfg;
+pub const RtosCall = impl.RtosCall;
+
+pub const max_threads = impl.max_threads;
+pub const min_stack_bytes = impl.min_stack_bytes;
+pub const max_priority = impl.max_priority;
+pub const handle_invalid = impl.handle_invalid;
+
+pub const init = impl.init;
+pub const deinit = impl.deinit;
+pub const registerThread = impl.registerThread;
+pub const checkin = impl.checkin;
+pub const start = impl.start;
+pub const tick = impl.tick;
+pub const setNowHook = impl.setNowHook;
+pub const setRefreshHook = impl.setRefreshHook;
+pub const forceRtosFailure = impl.forceRtosFailure;
+pub const mutexWaitOptionForThread = impl.mutexWaitOptionForThread;

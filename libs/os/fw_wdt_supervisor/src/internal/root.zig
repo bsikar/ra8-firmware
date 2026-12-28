@@ -18,7 +18,7 @@ pub const handle_invalid: u8 = 0xFF;
 /// Smallest supervisor stack the config gate accepts, in bytes.
 pub const min_stack_bytes: u32 = 512;
 /// Highest legal `fw_rtos` priority.
-const max_priority: u32 = 31;
+pub const max_priority: u32 = 31;
 /// Default kernel tick, in milliseconds: a 1 kHz tick.
 pub const default_tick_ms: u32 = 1;
 
@@ -27,7 +27,7 @@ const slot_free: u8 = 0;
 /// Slot tag: registered.
 const slot_used: u8 = 1;
 
-/// One row of the registry. Module-private in the C too, so the layout is not
+/// One row of the registry. Module-private in the implementation too, so the layout is not
 /// part of the ABI; it stays `extern` only to keep the field order readable.
 pub const Slot = extern struct {
     state: u8 = slot_free,
@@ -39,7 +39,7 @@ pub const Slot = extern struct {
 /// Which of the two config errors the gate reports.
 pub const CfgFault = enum { null_ptr, invalid_arg };
 
-/// The config fields the gate actually reads, lifted out of the C struct so the
+/// The config fields the gate actually reads, lifted out of the implementation struct so the
 /// gate is testable without a pointer.
 pub const CfgView = struct {
     has_stack: bool,
@@ -136,7 +136,7 @@ pub const Registry = extern struct {
     }
 
     /// Walk the registry once and decide whether this tick refreshes the WDT.
-    /// Stops at the first overdue slot, as the C loop does.
+    /// Stops at the first overdue slot, as the implementation loop does.
     pub fn verdict(self: *const Registry, now: u32) Verdict {
         var result = Verdict{ .any_present = false, .all_alive = true };
         var i: u8 = 0;

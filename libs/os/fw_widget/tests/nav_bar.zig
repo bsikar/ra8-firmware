@@ -51,7 +51,7 @@ const Recorder = struct {
     var draws_buffer: [32]Draw = undefined;
     var draws: std.ArrayList(Draw) = .initBuffer(&draws_buffer);
 
-    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
     }
 
@@ -62,12 +62,12 @@ const Recorder = struct {
         str: [*:0]const u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void {
+    ) void {
         draws.appendBounded(.{ .x = x, .y = y, .text = str, .fg = fg, .bg = bg }) catch unreachable;
     }
 
     /// Fixed-width measurement so centring has something to halve.
-    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
         out_w.* = @intCast(std.mem.span(str).len * 6);
         out_h.* = 12;
     }
@@ -77,7 +77,7 @@ var selections_buffer: [32]u16 = undefined;
 
 var selections: std.ArrayList(u16) = .initBuffer(&selections_buffer);
 
-fn noteSelect(_: *abi.Widget, index: u16) callconv(.c) void {
+fn noteSelect(_: *abi.Widget, index: u16) void {
     selections.appendBounded(index) catch unreachable;
 }
 

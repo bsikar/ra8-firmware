@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the progress-bar leaf widget: what used to be
-//! `src/fw_widget_progress_bar.c`. It owns the bar descriptor, the one
+//! Pure-Zig API for the progress-bar leaf widget: what used to be
+//! `fw_widget`. It owns the bar descriptor, the one
 //! immutable bar vtable, and the two published entry points. The widget tree's
 //! shared types live in `widget_abi_types.zig` and the fill-fraction maths in
 //! `internal/paint.zig`, so this file is binding plus dispatch and nothing else.
@@ -60,8 +60,8 @@ comptime {
 /// The bar issues its two fills directly rather than through the box helper:
 /// it has no frame, and the second fill is a partial-width overpaint the box
 /// helper does not express. A missing descriptor, backend or `fill_rect` is a
-/// no-op in exactly the place the C returned.
-fn renderProgressBar(w: *Widget) callconv(.c) void {
+/// no-op in exactly the place the implementation returned.
+fn renderProgressBar(w: *Widget) void {
     const bar: *const ProgressBar = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = bar.paint orelse return;
     if (backend.fill_rect == null) return;
@@ -69,7 +69,7 @@ fn renderProgressBar(w: *Widget) callconv(.c) void {
     const rect = w.rect;
     ops.fillRect(backend, rect, bar.track);
 
-    const filled = paint_abi.priv_widget_fill_frac(bar.value, bar.total, rect.w);
+    const filled = paint_abi.fillFrac(bar.value, bar.total, rect.w);
     if (filled > geometry.empty) {
         ops.fillRect(backend, .{ .x = rect.x, .y = rect.y, .w = filled, .h = rect.h }, bar.fill);
     }
@@ -84,13 +84,13 @@ const progress_bar_vtable: Vtable = .{
 };
 
 /// `fw_widget_progress_bar_vtable`: the shared bar vtable, in static storage.
-pub export fn fw_widget_progress_bar_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_progress_bar_vtable() *const Vtable {
     return &progress_bar_vtable;
 }
 
 /// `fw_widget_progress_bar_init`: bind `w` to render `bar`. The caller still
 /// sets `w`'s `fixed` / `flex` for its parent's layout.
-pub fn fw_widget_progress_bar_init(w: ?*Widget, bar: ?*ProgressBar) callconv(.c) u16 {
+pub fn fw_widget_progress_bar_init(w: ?*Widget, bar: ?*ProgressBar) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = bar orelse return types.refuseNull(tag, "bar must not be nullptr");
 

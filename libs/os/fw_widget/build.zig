@@ -70,27 +70,6 @@ pub fn build(b: *std.Build) void {
     });
     debug_module.addOptions("build_options", debug_build_options);
 
-    const library = b.addLibrary(.{
-        .name = "fw_widget",
-        .linkage = .static,
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/fw_widget.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
-    });
-    // The host C test executables are linked by the system toolchain, not by
-    // `zig cc`, so nothing else on that link line provides Zig's runtime
-    // helpers. Without this the archive leaves `__zig_probe_stack` undefined.
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.addImport("fw_core", core_mod);
-    library.root_module.addImport("fw_box_core", box_core_mod);
-    library.root_module.addImport("fw_ui_core", ui_core_mod);
-    if (optimize == .debug) library.root_module.addImport("debug", debug_module);
-    b.installArtifact(library);
-
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/paint.zig"),
         .target = target,

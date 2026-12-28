@@ -7,7 +7,7 @@
 //! circle steppers. Nothing here reads module state or calls out of the
 //! library, so every branch is reachable from a host unit test.
 //!
-//! The framebuffer binding itself (`g_gfx_text_state`) and the exported C
+//! The framebuffer binding itself and the public Zig
 //! entry points live in `../fw_gfx_abi.zig`. The lifecycle's own decisions --
 //! the two bind forms and the teardown -- live in `bind.zig`.
 
@@ -52,10 +52,10 @@ const b565_shift_in: u5 = 3;
 const r565_shift_out: u5 = 11;
 const g565_shift_out: u5 = 5;
 
-/// Bytes per pixel of the RGB565 fast paths, spelled out where the C did.
+/// Bytes per pixel of the RGB565 fast paths, spelled out where the rasteriser did.
 pub const rgb565_bpp: usize = 2;
 
-/// `fw_gfx_state_t` from `src/fw_gfx_internal.h`, the single module-wide
+/// `fw_gfx_state_t` from `fw_widget`, the single module-wide
 /// framebuffer binding. That header is still the record of this object for any
 /// C that includes it, so the layout is ABI and is pinned below. `pitch` is the row stride in bytes (RA8FW-304): every draw path
 /// addresses rows through it rather than recomputing `width * bpp`.
@@ -116,7 +116,7 @@ pub fn colorA(color: u32) u8 {
     return @intCast((color >> shift_alpha) & mask_byte);
 }
 
-/// Pack a 0xAARRGGBB colour into one RGB565 word (`priv_gfx_text_pack_565`).
+/// Pack a 0xAARRGGBB colour into one RGB565 word .
 pub fn pack565(color: u32) u16 {
     const r: u16 = @as(u16, colorR(color)) >> r565_shift_in;
     const g: u16 = @as(u16, colorG(color)) >> g565_shift_in;
@@ -133,7 +133,7 @@ pub fn unpack565(word: u16) u32 {
     return (r << shift_red) | (g << shift_green) | (b << shift_blue);
 }
 
-/// Bytes per pixel of a format: the C returned the enumerator unchanged.
+/// Bytes per pixel of a format: the rasteriser returned the enumerator unchanged.
 pub fn bppOf(fmt: u8) u8 {
     return fmt;
 }
@@ -215,7 +215,7 @@ pub fn pixelInBounds(x: i32, y: i32, width: u16, height: u16) bool {
     return (x < @as(i32, width)) and (y < @as(i32, height));
 }
 
-/// `priv_gfx_text_plot`'s clip test, in the C's two-comparison order.
+/// Clip test using inclusive-start, exclusive-end bounds.
 pub fn plotInClip(x: i32, y: i32, clip: Box) bool {
     if ((x < clip.x0) or (y < clip.y0)) return false;
     if ((x >= clip.x1) or (y >= clip.y1)) return false;
@@ -234,7 +234,7 @@ pub fn pixelOffset(stride: usize, bpp: usize, x: usize, y: usize) usize {
 }
 
 /// Write one pixel into `dst` in the given format (`internal_put_pixel`). An
-/// unrecognised format writes nothing, matching the C switch with no default.
+/// unrecognised format writes nothing, matching the rasteriser switch with no default.
 pub fn putPixel(dst: [*]u8, stride: usize, fmt: u8, x: usize, y: usize, color: u32) void {
     const p = dst + pixelOffset(stride, bppOf(fmt), x, y);
     switch (fmt) {
@@ -294,7 +294,7 @@ pub const Line = struct {
     sx: i32,
     sy: i32,
 
-    /// Iteration ceiling the C used instead of trusting the endpoints.
+    /// Iteration ceiling the rasteriser used instead of trusting the endpoints.
     pub const max_iterations: i32 = @as(i32, dim.max) * 2;
 };
 
@@ -336,7 +336,7 @@ pub const Circle = struct {
     y: i32,
     e: i32,
 
-    /// Iteration ceiling the C used.
+    /// Iteration ceiling the rasteriser used.
     pub const max_iterations: i32 = @as(i32, dim.max);
 
     /// The walk stops once the octant closes.
@@ -534,7 +534,7 @@ pub fn glyphBitSet(gd: []const u8, row_bytes: u32, row: u32, col: u32) bool {
 /// The on-screen span of one glyph cell: the cell intersected with the active
 /// clip box. Null is the C's "glyph fully outside the clip" early return.
 ///
-/// The far edges are summed in 64-bit, exactly as the C widened them, so a
+/// The far edges are summed in 64-bit, exactly as the rasteriser widened them, so a
 /// cell pinned at the end of the coordinate space cannot wrap back into view.
 pub fn glyphWindow(x: i32, y: i32, gw: u8, gh: u8, box: Box) ?Box {
     const xr = @as(i64, x) + @as(i64, gw);

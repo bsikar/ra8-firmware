@@ -1,17 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the container panel declared in `fw_widget`:
+//! Pure-Zig API for the container panel declared in `fw_widget`:
 //! `fw_widget_panel_vtable`, `fw_widget_panel_init` and
 //! `fw_widget_panel_compose`.
 //!
 //! A panel is the widget that makes the widget array a tree: it is itself a
 //! `fw_widget_t` whose `ctx` is a child array, so a panel nests in a panel.
 //! The compositing itself stays with the flat ops in the Zig
-//! `src/fw_widget.c`; this file is only the tree-recursion glue, and it
+//! `fw_widget`; this file is only the tree-recursion glue, and it
 //! carries no framebuffer dependency.
 //!
-//! The child array crosses the ABI as the C pair (pointer, count) and becomes
+//! The child array crosses the ABI as the implementation pair (pointer, count) and becomes
 //! a Zig slice at the top of every entry point, so nothing below indexes a
 //! raw pointer. That is the shape every container in this library uses.
 
@@ -129,7 +129,7 @@ fn allVisibleChildrenDirty(kids: []const Widget, dirty: u16) bool {
 
 /// The panel's children as a slice, or null when the widget is not a panel.
 ///
-/// This is the one place the C `(children, count)` pair is turned into a
+/// This is the one place the implementation `(children, count)` pair is turned into a
 /// bounded thing; every entry point below starts here.
 pub fn children(w: *Widget) ?[]Widget {
     const panel: *Panel = @ptrCast(@alignCast(w.ctx orelse return null));
@@ -172,7 +172,7 @@ fn subtreeHint(w: *const Widget) Refresh {
 /// Vtable render: lay the subtree out, mark every visible child dirty with
 /// the panel's hint, then composite. A child that is itself a panel re-enters
 /// here, so the depth is the caller's static tree.
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const kids = children(w) orelse return;
     const panel: *Panel = @ptrCast(@alignCast(w.ctx.?));
     if (layoutInto(panel, kids, &w.rect) != err.ok) return;
@@ -187,7 +187,7 @@ fn render(w: *Widget) callconv(.c) void {
 
 /// Vtable input: offer the event to the children, and report whether one of
 /// them consumed it.
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     const kids = children(w) orelse return false;
 
     var handled = false;
@@ -202,7 +202,7 @@ const vtable: Vtable = .{
 };
 
 /// Return the one immutable vtable shared by every container panel.
-pub fn fw_widget_panel_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_panel_vtable() *const Vtable {
     return &vtable;
 }
 
@@ -210,7 +210,7 @@ pub fn fw_widget_panel_vtable() callconv(.c) *const Vtable {
 ///
 /// A panel that claims children has to carry them, and has to carry scratch
 /// for one box per child plus the container.
-pub export fn fw_widget_panel_init(w: ?*Widget, panel: ?*Panel) callconv(.c) u16 {
+pub fn fw_widget_panel_init(w: ?*Widget, panel: ?*Panel) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = panel orelse return types.refuseNull(tag, "panel must not be nullptr");
 
@@ -228,13 +228,13 @@ pub export fn fw_widget_panel_init(w: ?*Widget, panel: ?*Panel) callconv(.c) u16
 
 /// Run one top-level compose cycle: pin the panel to `frame`, lay its
 /// children out, report the minimal flush, composite the dirty ones.
-pub export fn fw_widget_panel_compose(
+pub fn fw_widget_panel_compose(
     panel_w: ?*Widget,
     frame: ?*const Rect,
     out_damage: ?*Rect,
     out_hint: ?*Refresh,
     out_dirty: ?*u16,
-) callconv(.c) u16 {
+) u16 {
     const widget = panel_w orelse return types.refuseNull(tag, "panel_w must not be nullptr");
     const rect = frame orelse return types.refuseNull(tag, "frame must not be nullptr");
     const damage = out_damage orelse return types.refuseNull(tag, "out_damage must not be nullptr");

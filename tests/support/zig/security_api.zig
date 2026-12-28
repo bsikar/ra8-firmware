@@ -417,14 +417,85 @@ pub const Ra8KbdText = extern struct {
     committed: bool = false,
 };
 
-pub extern fn ra8_kbd_layout_init(kb: ?*Ra8KbdLayout, frame: ?*const FwUiRect) callconv(.c) Ra8Err;
-pub extern fn ra8_kbd_hit(kb: ?*const Ra8KbdLayout, px: i32, py: i32) callconv(.c) u8;
-pub inline fn ra8_kbd_key_glyph(kb: ?*const Ra8KbdLayout, key_idx: u8) u8 {
-    const f = @extern(*const fn (kb: ?*const Ra8KbdLayout, key_idx: u8) callconv(.c) c_char, .{ .name = "ra8_kbd_key_glyph" });
-    return @bitCast(f(kb, key_idx));
+const fw_keyboard = @import("fw_keyboard");
+
+fn kbdFromWire(src: *const Ra8KbdLayout) fw_keyboard.Layout {
+    var dst: fw_keyboard.Layout = .{
+        .count = src.count,
+        .shift = src.shift,
+        .layer = src.layer,
+        .frame = .{ .x = src.frame.x, .y = src.frame.y, .w = src.frame.w, .h = src.frame.h },
+    };
+    for (0..@min(@as(usize, src.count), fw_keyboard.max_keys)) |i| {
+        dst.keys[i] = .{
+            .rect = .{ .x = src.keys[i].rect.x, .y = src.keys[i].rect.y, .w = src.keys[i].rect.w, .h = src.keys[i].rect.h },
+            .ch_lower = src.keys[i].ch_lower,
+            .ch_upper = src.keys[i].ch_upper,
+            .kind = src.keys[i].kind,
+            .aux = src.keys[i].aux,
+        };
+    }
+    return dst;
 }
-pub extern fn ra8_kbd_text_init(t: ?*Ra8KbdText) callconv(.c) Ra8Err;
-pub extern fn ra8_kbd_apply(t: ?*Ra8KbdText, kb: ?*Ra8KbdLayout, key_idx: u8) callconv(.c) Ra8Err;
+
+fn kbdToWire(dst: *Ra8KbdLayout, src: *const fw_keyboard.Layout) void {
+    dst.count = src.count;
+    dst.shift = src.shift;
+    dst.layer = src.layer;
+    dst.frame = .{ .x = src.frame.x, .y = src.frame.y, .w = src.frame.w, .h = src.frame.h };
+    for (0..@min(@as(usize, src.count), k_ra8_kbd_max_keys)) |i| {
+        dst.keys[i] = .{
+            .rect = .{ .x = src.keys[i].rect.x, .y = src.keys[i].rect.y, .w = src.keys[i].rect.w, .h = src.keys[i].rect.h },
+            .ch_lower = src.keys[i].ch_lower,
+            .ch_upper = src.keys[i].ch_upper,
+            .kind = src.keys[i].kind,
+            .aux = src.keys[i].aux,
+        };
+    }
+}
+
+pub fn ra8_kbd_layout_init(kb: ?*Ra8KbdLayout, frame: ?*const FwUiRect) Ra8Err {
+    const dst = kb orelse return k_ra8_err_null_ptr;
+    const f = frame orelse return k_ra8_err_null_ptr;
+    var native: fw_keyboard.Layout = .{};
+    const r: fw_keyboard.Rect = .{ .x = f.x, .y = f.y, .w = f.w, .h = f.h };
+    fw_keyboard.layoutInit(&native, &r) catch return k_ra8_err_invalid_arg;
+    kbdToWire(dst, &native);
+    return k_ra8_ok;
+}
+
+pub fn ra8_kbd_hit(kb: ?*const Ra8KbdLayout, px: i32, py: i32) u8 {
+    const src = kb orelse return k_ra8_kbd_no_hit;
+    const native = kbdFromWire(src);
+    return fw_keyboard.hit(&native, px, py) orelse k_ra8_kbd_no_hit;
+}
+
+pub fn ra8_kbd_key_glyph(kb: ?*const Ra8KbdLayout, key_idx: u8) u8 {
+    const src = kb orelse return 0;
+    const native = kbdFromWire(src);
+    return fw_keyboard.keyGlyph(&native, key_idx);
+}
+
+pub fn ra8_kbd_text_init(t: ?*Ra8KbdText) Ra8Err {
+    const dst = t orelse return k_ra8_err_null_ptr;
+    dst.len = 0;
+    dst.buf[0] = 0;
+    dst.committed = false;
+    return k_ra8_ok;
+}
+
+pub fn ra8_kbd_apply(t: ?*Ra8KbdText, kb: ?*Ra8KbdLayout, key_idx: u8) Ra8Err {
+    const txt = t orelse return k_ra8_err_null_ptr;
+    const layout = kb orelse return k_ra8_err_null_ptr;
+    var native_kb = kbdFromWire(layout);
+    var native_t: fw_keyboard.Text = .{ .buf = txt.buf, .len = txt.len, .committed = txt.committed };
+    fw_keyboard.apply(&native_t, &native_kb, key_idx);
+    txt.buf = native_t.buf;
+    txt.len = native_t.len;
+    txt.committed = native_t.committed;
+    kbdToWire(layout, &native_kb);
+    return k_ra8_ok;
+}
 
 // ---- PSA Crypto (`fw_crypto.h`) ----------------------------------------
 pub const FwPsaLimits = u8;

@@ -88,7 +88,7 @@ test "the surface table binds every Paint member and desktop capabilities" {
     try std.testing.expectEqual(@as(u32, 0xFF00_0000), surface.at(0, 0));
 }
 
-fn renderPageFill(user: ?*anyopaque, _: u16, body: *const abi.types.Rect) callconv(.c) void {
+fn renderPageFill(user: ?*anyopaque, _: u16, body: *const abi.types.Rect) void {
     const paint: *const abi.types.Paint = @ptrCast(@alignCast(user orelse return));
     // Intentionally overshoot the body rect; clip capability must contain it.
     paint.fill_rect.?(paint.user, body.x - 10, body.y - 10, body.w + 20, body.h + 20, 0x38BDF8);
@@ -245,11 +245,11 @@ test "generic widgets paint through shared Paint ops on host surface" {
     try std.testing.expectEqual(@as(u32, 0xFF38_BDF8), surface.at(200, 170));
 }
 
-fn countBlit(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: [*]const u8, _: i32, _: u8) callconv(.c) void {
+fn countBlit(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: [*]const u8, _: i32, _: u8) void {
     @panic("image renderer must skip blit when capabilities advertise blit=0");
 }
 
-fn noopFill(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: u32) callconv(.c) void {}
+fn noopFill(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: u32) void {}
 
 test "widgets respect explicit capabilities on fallback backends" {
     const no_blit_caps = abi.types.CanvasCaps{ .pixel_format = .gray8, .blit = 0 };

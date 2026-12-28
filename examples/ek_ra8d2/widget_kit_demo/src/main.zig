@@ -45,15 +45,15 @@ const k_fnv_prime: u32 = 16777619;
 
 var s_framebuffer: [@as(usize, k_fb_w) * k_fb_h]u16 align(64) = @splat(0);
 
-fn paintFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+fn paintFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
     _ = abi.fw_gfx_rect(x, y, w, h, color, true);
 }
 
-fn paintText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+fn paintText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
     _ = abi.fw_gfx_text_out(x, y, str, &abi.fw_gfx_font_8x16, fg, bg);
 }
 
-fn paintSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+fn paintSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
     var pw: u32 = 0;
     var ph: u32 = 0;
     _ = abi.fw_gfx_text_size(str, &abi.fw_gfx_font_8x16, &pw, &ph);
@@ -67,7 +67,7 @@ const k_paint: abi.WidgetPaint = .{
     .text_size = paintSize,
 };
 
-fn onButtonPress(_: ?*abi.Widget) callconv(.c) void {
+fn onButtonPress(_: ?*abi.Widget) void {
     _ = abi.fw_widget_invalidate(&s_root_kids[k_w_body], abi.k_ra8_widget_refresh_fast);
 }
 

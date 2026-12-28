@@ -3,10 +3,10 @@
 //!
 //! exported API for the `fw_gfx` software rasteriser: the lifecycle, the
 //! drawing entry points, the glyph/text stack and the per-panel tone curve
-//! alike. Defines the one module-wide framebuffer binding `g_gfx_text_state`,
-//! exports the four promoted helpers `priv_gfx_text_pack_565`,
-//! `priv_gfx_text_plot`, `priv_gfx_bpp` and `priv_gfx_format_ok` that
-//! `src/fw_gfx_internal.h` declares, exports the fifteen entry points
+//! alike. Defines the one module-wide framebuffer binding `active_state`,
+//! exports the four promoted helpers `pack565`,
+//! `plotPixel`, `bppOf` and `formatOk` that
+//! `fw_widget` declares, exports the fifteen entry points
 //! declared in `fw_gfx`, the two bind forms and the teardown among
 //! them, the three `fw_gfx_tone` calls with their committed nominal
 //! curve, and the six `fw_gfx_dither` calls over the committed
@@ -49,9 +49,17 @@ pub const text_renderer = text_impl;
 /// The lifecycle's own pure half, re-exported for the same reason.
 pub const bind = bind_impl;
 
-/// `g_gfx_text_state` -- the single shared framebuffer binding. The C
+/// `active_state` -- the single shared framebuffer binding. The C
 /// definition initialised only `.format`, so RGB565 is the pre-init format.
-pub export var g_gfx_text_state: impl.State = .{ .format = impl.format.rgb565 };
+var active_state: impl.State = .{ .format = impl.format.rgb565 };
+
+pub fn stateView() *const impl.State {
+    return &active_state;
+}
+
+pub fn stateMut() *impl.State {
+    return &active_state;
+}
 
 /// Optional hardware-acceleration callback signatures mirroring `fw_gfx_accel_t`.
 pub const AccelFillRectFn = *const fn (?*anyopaque, i32, i32, u16, u16, u32) callconv(.c) u16;
@@ -70,15 +78,15 @@ comptime {
     std.debug.assert(@sizeOf(Accel) == @sizeOf(usize) * 4);
 }
 
-var s_accel: Accel = .{};
+var active_accel: Accel = .{};
 
 /// The active clip box as a value.
 fn clip() impl.Box {
     return .{
-        .x0 = g_gfx_text_state.clip_x0,
-        .y0 = g_gfx_text_state.clip_y0,
-        .x1 = g_gfx_text_state.clip_x1,
-        .y1 = g_gfx_text_state.clip_y1,
+        .x0 = active_state.clip_x0,
+        .y0 = active_state.clip_y0,
+        .x1 = active_state.clip_x1,
+        .y1 = active_state.clip_y1,
     };
 }
 
@@ -86,33 +94,33 @@ fn clip() impl.Box {
 /// carries its own pitch, so a padded surface addresses rows correctly and a
 /// packed one is bit-for-bit what `width * bpp` gave before.
 fn stride() usize {
-    return @as(usize, g_gfx_text_state.pitch);
+    return @as(usize, active_state.pitch);
 }
 
-/// `priv_gfx_text_pack_565`
-fn priv_gfx_text_pack_565(color: u32) callconv(.c) u16 {
+/// `pack565`
+fn pack565(color: u32) u16 {
     return impl.pack565(color);
 }
 
-/// `priv_gfx_bpp`
-fn priv_gfx_bpp(fmt: u8) callconv(.c) u8 {
+/// `bppOf`
+fn bppOf(fmt: u8) u8 {
     return impl.bppOf(fmt);
 }
 
-/// `priv_gfx_format_ok`. Declared `bool` in the header, so the byte the C
+/// `formatOk`. Declared `bool` in the header, so the byte the C
 /// reads is 0 or 1; `bool` itself is not a boundary type this repo allows.
-fn priv_gfx_format_ok(fmt: u8) callconv(.c) u8 {
-    return @intFromBool(impl.formatOk(fmt));
+fn formatOk(fmt: u8) bool {
+    return impl.formatOk(fmt);
 }
 
-/// `priv_gfx_text_plot`
-fn priv_gfx_text_plot(x: i32, y: i32, color: u32) callconv(.c) void {
+/// `plotPixel`
+fn plotPixel(x: i32, y: i32, color: u32) void {
     if (!impl.plotInClip(x, y, clip())) return;
-    const fb = g_gfx_text_state.fb orelse return;
+    const fb = active_state.fb orelse return;
     impl.putPixel(
         fb,
         stride(),
-        g_gfx_text_state.format,
+        active_state.format,
         @intCast(x),
         @intCast(y),
         color,
@@ -137,21 +145,21 @@ fn fill565(dst: []u8, lo: u8, hi: u8) void {
 /// `internal_fill_rect_565`
 fn fillRect565(x: i32, y: i32, w: i32, h: i32, color: u32) void {
     const box = impl.fillSpan(x, y, w, h, clip()) orelse return;
-    if (s_accel.fill_rect) |hw_fill| {
+    if (active_accel.fill_rect) |hw_fill| {
         const bw: i32 = box.x1 - box.x0;
         const bh: i32 = box.y1 - box.y0;
         if (bw <= std.math.maxInt(u16) and bh <= std.math.maxInt(u16)) {
-            if (hw_fill(s_accel.ctx, box.x0, box.y0, @intCast(bw), @intCast(bh), color) == impl.err.ok) {
+            if (hw_fill(active_accel.ctx, box.x0, box.y0, @intCast(bw), @intCast(bh), color) == impl.err.ok) {
                 return;
             }
         }
     }
-    const fb = g_gfx_text_state.fb orelse return;
+    const fb = active_state.fb orelse return;
 
     const v = impl.pack565(color);
     const lo: u8 = @intCast(v & 0xFF);
     const hi: u8 = @intCast((v >> 8) & 0xFF);
-    const bpp: usize = g_gfx_text_state.bpp;
+    const bpp: usize = active_state.bpp;
     const row_bytes = stride();
     const count: usize = @intCast(box.x1 - box.x0);
 
@@ -164,7 +172,7 @@ fn fillRect565(x: i32, y: i32, w: i32, h: i32, color: u32) void {
 
 /// `internal_fill_rect`
 fn fillRect(x: i32, y: i32, w: i32, h: i32, color: u32) void {
-    if (g_gfx_text_state.format == impl.format.rgb565) {
+    if (active_state.format == impl.format.rgb565) {
         fillRect565(x, y, w, h, color);
         return;
     }
@@ -173,7 +181,7 @@ fn fillRect(x: i32, y: i32, w: i32, h: i32, color: u32) void {
     while (row < box.y1) : (row += 1) {
         var col = box.x0;
         while (col < box.x1) : (col += 1) {
-            priv_gfx_text_plot(col, row, color);
+            plotPixel(col, row, color);
         }
     }
 }
@@ -183,41 +191,41 @@ fn rectOutline(x: i32, y: i32, w: i32, h: i32, color: u32) void {
     const c = clip();
     if (impl.fillSpan(x, y, w, 1, c)) |top| {
         var col = top.x0;
-        while (col < top.x1) : (col += 1) priv_gfx_text_plot(col, top.y0, color);
+        while (col < top.x1) : (col += 1) plotPixel(col, top.y0, color);
     }
     const bot_y = @as(i64, y) + @as(i64, h) - 1;
     if (bot_y >= c.y0 and bot_y < c.y1) {
         if (impl.fillSpan(x, @intCast(bot_y), w, 1, c)) |bot| {
             var col = bot.x0;
-            while (col < bot.x1) : (col += 1) priv_gfx_text_plot(col, bot.y0, color);
+            while (col < bot.x1) : (col += 1) plotPixel(col, bot.y0, color);
         }
     }
     if (impl.fillSpan(x, y, 1, h, c)) |left| {
         var row = left.y0;
-        while (row < left.y1) : (row += 1) priv_gfx_text_plot(left.x0, row, color);
+        while (row < left.y1) : (row += 1) plotPixel(left.x0, row, color);
     }
     const right_x = @as(i64, x) + @as(i64, w) - 1;
     if (right_x >= c.x0 and right_x < c.x1) {
         if (impl.fillSpan(@intCast(right_x), y, 1, h, c)) |right| {
             var row = right.y0;
-            while (row < right.y1) : (row += 1) priv_gfx_text_plot(right.x0, row, color);
+            while (row < right.y1) : (row += 1) plotPixel(right.x0, row, color);
         }
     }
 }
 
 /// `fw_gfx_init` -- the positional bind form. No stride parameter, so the
 /// buffer is densely packed by definition and the pitch is one packed row.
-pub export fn fw_gfx_init(
+pub fn fw_gfx_init(
     fb: ?*anyopaque,
     width: u16,
     height: u16,
     fmt: u8,
-) callconv(.c) u16 {
+) u16 {
     const base = fb orelse return impl.err.null_ptr;
     const status = bind_impl.checkDims(width, height, fmt);
     if (status != impl.err.ok) return status;
-    s_accel = .{};
-    g_gfx_text_state = bind_impl.bound(
+    active_accel = .{};
+    active_state = bind_impl.bound(
         @ptrCast(base),
         width,
         height,
@@ -229,13 +237,13 @@ pub export fn fw_gfx_init(
 
 /// `fw_gfx_init_surface` -- the pitch-carrying bind form (RA8FW-304). The
 /// descriptor is copied, so the caller may reuse the object.
-pub export fn fw_gfx_init_surface(s: ?*const bind_impl.Surface) callconv(.c) u16 {
+pub fn fw_gfx_init_surface(s: ?*const bind_impl.Surface) u16 {
     const surface = s orelse return impl.err.null_ptr;
     const pixels = surface.pixels orelse return impl.err.null_ptr;
     const status = bind_impl.checkSurface(surface.*);
     if (status != impl.err.ok) return status;
-    s_accel = .{};
-    g_gfx_text_state = bind_impl.bound(
+    active_accel = .{};
+    active_state = bind_impl.bound(
         @ptrCast(pixels),
         surface.w,
         surface.h,
@@ -246,43 +254,43 @@ pub export fn fw_gfx_init_surface(s: ?*const bind_impl.Surface) callconv(.c) u16
 }
 
 /// `fw_gfx_deinit`
-pub export fn fw_gfx_deinit() callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
-    s_accel = .{};
-    g_gfx_text_state = bind_impl.released(g_gfx_text_state);
+pub fn fw_gfx_deinit() u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
+    active_accel = .{};
+    active_state = bind_impl.released(active_state);
     return impl.err.ok;
 }
 
 /// `fw_gfx_set_accel`
-pub export fn fw_gfx_set_accel(accel: ?*const Accel) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+pub fn fw_gfx_set_accel(accel: ?*const Accel) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
     if (accel) |a| {
-        s_accel = a.*;
+        active_accel = a.*;
     } else {
-        s_accel = .{};
+        active_accel = .{};
     }
     return impl.err.ok;
 }
 
 /// `fw_gfx_clear`
-pub export fn fw_gfx_clear(color: u32) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+pub fn fw_gfx_clear(color: u32) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
 
-    if (g_gfx_text_state.format == impl.format.rgb565) {
-        fillRect565(0, 0, @intCast(g_gfx_text_state.width), @intCast(g_gfx_text_state.height), color);
+    if (active_state.format == impl.format.rgb565) {
+        fillRect565(0, 0, @intCast(active_state.width), @intCast(active_state.height), color);
         return impl.err.ok;
     }
 
-    const fb = g_gfx_text_state.fb orelse return impl.err.ok;
+    const fb = active_state.fb orelse return impl.err.ok;
     const row_bytes = stride();
-    var y = g_gfx_text_state.clip_y0;
-    while (y < g_gfx_text_state.clip_y1) : (y += 1) {
-        var x = g_gfx_text_state.clip_x0;
-        while (x < g_gfx_text_state.clip_x1) : (x += 1) {
+    var y = active_state.clip_y0;
+    while (y < active_state.clip_y1) : (y += 1) {
+        var x = active_state.clip_x0;
+        while (x < active_state.clip_x1) : (x += 1) {
             impl.putPixel(
                 fb,
                 row_bytes,
-                g_gfx_text_state.format,
+                active_state.format,
                 @intCast(x),
                 @intCast(y),
                 color,
@@ -293,47 +301,47 @@ pub export fn fw_gfx_clear(color: u32) callconv(.c) u16 {
 }
 
 /// `fw_gfx_set_clip`
-pub export fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+pub fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
 
     const box = impl.clampClip(
         x,
         y,
         w,
         h,
-        @intCast(g_gfx_text_state.width),
-        @intCast(g_gfx_text_state.height),
+        @intCast(active_state.width),
+        @intCast(active_state.height),
     );
-    g_gfx_text_state.clip_x0 = box.x0;
-    g_gfx_text_state.clip_y0 = box.y0;
-    g_gfx_text_state.clip_x1 = box.x1;
-    g_gfx_text_state.clip_y1 = box.y1;
+    active_state.clip_x0 = box.x0;
+    active_state.clip_y0 = box.y0;
+    active_state.clip_x1 = box.x1;
+    active_state.clip_y1 = box.y1;
     return impl.err.ok;
 }
 
 /// `fw_gfx_reset_clip`
-pub export fn fw_gfx_reset_clip() callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
-    g_gfx_text_state.clip_x0 = 0;
-    g_gfx_text_state.clip_y0 = 0;
-    g_gfx_text_state.clip_x1 = @intCast(g_gfx_text_state.width);
-    g_gfx_text_state.clip_y1 = @intCast(g_gfx_text_state.height);
+pub fn fw_gfx_reset_clip() u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
+    active_state.clip_x0 = 0;
+    active_state.clip_y0 = 0;
+    active_state.clip_x1 = @intCast(active_state.width);
+    active_state.clip_y1 = @intCast(active_state.height);
     return impl.err.ok;
 }
 
 /// `fw_gfx_pixel`
-pub export fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
-    if (!impl.pixelInBounds(x, y, g_gfx_text_state.width, g_gfx_text_state.height)) {
+pub fn fw_gfx_pixel(x: i32, y: i32, color: u32) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
+    if (!impl.pixelInBounds(x, y, active_state.width, active_state.height)) {
         return impl.err.range_check_failed;
     }
-    priv_gfx_text_plot(x, y, color);
+    plotPixel(x, y, color);
     return impl.err.ok;
 }
 
 /// `internal_blit_gray8_565`
 fn blitGray8Fast(src: []const u8, w: i32, dst_x: i32, dst_y: i32, box: impl.Box) void {
-    const fb = g_gfx_text_state.fb orelse return;
+    const fb = active_state.fb orelse return;
     const row_bytes = stride();
     const src_w: usize = @intCast(w);
 
@@ -364,34 +372,34 @@ fn blitGray8Slow(src: []const u8, w: i32, h: i32, dx: i32, dy: i32) void {
         var x: i32 = x_start;
         while (x < x_end) : (x += 1) {
             const sample = src[(@as(usize, @intCast(y)) * src_w) + @as(usize, @intCast(x))];
-            priv_gfx_text_plot(dx +% x, dy +% y, impl.grayToColor(sample));
+            plotPixel(dx +% x, dy +% y, impl.grayToColor(sample));
         }
     }
 }
 
 /// `fw_gfx_blit_gray8`
-pub export fn fw_gfx_blit_gray8(
+pub fn fw_gfx_blit_gray8(
     src: ?[*]const u8,
     w: i32,
     h: i32,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
     if (!impl.blitGray8ArgsOk(src != null, w, h)) return impl.err.invalid_arg;
     const pixels = src.?;
 
     const src_slice = pixels[0 .. @as(usize, @intCast(w)) * @as(usize, @intCast(h))];
-    if (g_gfx_text_state.format != impl.format.rgb565) {
+    if (active_state.format != impl.format.rgb565) {
         blitGray8Slow(src_slice, w, h, dst_x, dst_y);
         return impl.err.ok;
     }
 
     if (impl.blitWindow(dst_x, dst_y, w, h, clip())) |box| {
-        if (s_accel.blit_gray8) |hw_blit| {
+        if (active_accel.blit_gray8) |hw_blit| {
             if (w <= std.math.maxInt(u16) and h <= std.math.maxInt(u16)) {
                 const c = clip();
-                if (hw_blit(s_accel.ctx, pixels, @intCast(w), @intCast(h), dst_x, dst_y, c.x0, c.y0, c.x1, c.y1) == impl.err.ok) {
+                if (hw_blit(active_accel.ctx, pixels, @intCast(w), @intCast(h), dst_x, dst_y, c.x0, c.y0, c.x1, c.y1) == impl.err.ok) {
                     return impl.err.ok;
                 }
             }
@@ -402,10 +410,10 @@ pub export fn fw_gfx_blit_gray8(
 }
 
 /// `fw_gfx_line`
-pub export fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+pub fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
 
-    if (g_gfx_text_state.format == impl.format.rgb565 and s_accel.fill_rect != null) {
+    if (active_state.format == impl.format.rgb565 and active_accel.fill_rect != null) {
         if (y0 == y1) {
             const lx = @min(x0, x1);
             const rx = @max(x0, x1);
@@ -428,7 +436,7 @@ pub export fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callco
     var walk = impl.lineStart(x0, y0, x1, y1);
     var i: i32 = 0;
     while (i < impl.Line.max_iterations) : (i += 1) {
-        priv_gfx_text_plot(walk.x, walk.y, color);
+        plotPixel(walk.x, walk.y, color);
         if ((walk.x == x1) and (walk.y == y1)) break;
         walk = impl.lineStep(walk);
     }
@@ -436,15 +444,15 @@ pub export fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callco
 }
 
 /// `fw_gfx_rect`; C23 `bool` arrives as its one-byte `_Bool` ABI value.
-pub export fn fw_gfx_rect(
+pub fn fw_gfx_rect(
     x: i32,
     y: i32,
     w: i32,
     h: i32,
     color: u32,
     filled: u8,
-) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
     if ((w <= 0) or (h <= 0)) return impl.err.ok;
     if (filled != 0) {
         fillRect(x, y, w, h, color);
@@ -456,14 +464,14 @@ pub export fn fw_gfx_rect(
 
 /// `internal_circle_outline_step`: the eight-way octant reflection.
 fn circleOutlineStep(cx: i32, cy: i32, x: i32, y: i32, color: u32) void {
-    priv_gfx_text_plot(cx +% x, cy +% y, color);
-    priv_gfx_text_plot(cx -% x, cy +% y, color);
-    priv_gfx_text_plot(cx +% x, cy -% y, color);
-    priv_gfx_text_plot(cx -% x, cy -% y, color);
-    priv_gfx_text_plot(cx +% y, cy +% x, color);
-    priv_gfx_text_plot(cx -% y, cy +% x, color);
-    priv_gfx_text_plot(cx +% y, cy -% x, color);
-    priv_gfx_text_plot(cx -% y, cy -% x, color);
+    plotPixel(cx +% x, cy +% y, color);
+    plotPixel(cx -% x, cy +% y, color);
+    plotPixel(cx +% x, cy -% y, color);
+    plotPixel(cx -% x, cy -% y, color);
+    plotPixel(cx +% y, cy +% x, color);
+    plotPixel(cx -% y, cy +% x, color);
+    plotPixel(cx +% y, cy -% x, color);
+    plotPixel(cx -% y, cy -% x, color);
 }
 
 /// `internal_circle_filled_step`: the two mirrored spans. The counters are
@@ -473,26 +481,26 @@ fn circleFilledStep(cx: i32, cy: i32, x: i32, y: i32, color: u32) void {
     var col: i64 = -@as(i64, x);
     while (col <= @as(i64, x)) : (col += 1) {
         const c: i32 = @truncate(col);
-        priv_gfx_text_plot(cx +% c, cy +% y, color);
-        priv_gfx_text_plot(cx +% c, cy -% y, color);
+        plotPixel(cx +% c, cy +% y, color);
+        plotPixel(cx +% c, cy -% y, color);
     }
     col = -@as(i64, y);
     while (col <= @as(i64, y)) : (col += 1) {
         const c: i32 = @truncate(col);
-        priv_gfx_text_plot(cx +% c, cy +% x, color);
-        priv_gfx_text_plot(cx +% c, cy -% x, color);
+        plotPixel(cx +% c, cy +% x, color);
+        plotPixel(cx +% c, cy -% x, color);
     }
 }
 
 /// `fw_gfx_circle`; C23 `bool` arrives as its one-byte `_Bool` ABI value.
-pub export fn fw_gfx_circle(
+pub fn fw_gfx_circle(
     cx: i32,
     cy: i32,
     r: i32,
     color: u32,
     filled: u8,
-) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
     if (r < 0) return impl.err.invalid_arg;
 
     var walk = impl.circleStart(r);
@@ -510,22 +518,22 @@ pub export fn fw_gfx_circle(
 }
 
 /// `fw_gfx_blit`
-pub export fn fw_gfx_blit(
+pub fn fw_gfx_blit(
     src_buf: ?*const anyopaque,
     src_w: u16,
     src_h: u16,
     src_format: u8,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) u16 {
+) u16 {
     if (src_buf == null) return impl.err.null_ptr;
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+    if (!active_state.initialized) return impl.err.not_initialized;
     if (!impl.blitArgsOk(src_w, src_h, src_format)) return impl.err.invalid_arg;
 
-    if (g_gfx_text_state.format == impl.format.rgb565) {
-        if (s_accel.blit) |hw_blit| {
+    if (active_state.format == impl.format.rgb565) {
+        if (active_accel.blit) |hw_blit| {
             const c = clip();
-            if (hw_blit(s_accel.ctx, src_buf.?, src_w, src_h, src_format, dst_x, dst_y, c.x0, c.y0, c.x1, c.y1) == impl.err.ok) {
+            if (hw_blit(active_accel.ctx, src_buf.?, src_w, src_h, src_format, dst_x, dst_y, c.x0, c.y0, c.x1, c.y1) == impl.err.ok) {
                 return impl.err.ok;
             }
         }
@@ -539,7 +547,7 @@ pub export fn fw_gfx_blit(
         var col: u32 = 0;
         while (col < src_w) : (col += 1) {
             const color = impl.getPixel(src, src_stride, src_format, col, row);
-            priv_gfx_text_plot(
+            plotPixel(
                 dst_x +% @as(i32, @intCast(col)),
                 dst_y +% @as(i32, @intCast(row)),
                 color,
@@ -565,13 +573,13 @@ fn gray4Block(bx: i32, by: i32, bw: i32, bh: i32, color: u32) void {
     while (dy < bh) : (dy += 1) {
         var dx: i32 = 0;
         while (dx < bw) : (dx += 1) {
-            priv_gfx_text_plot(bx +% dx, by +% dy, color);
+            plotPixel(bx +% dx, by +% dy, color);
         }
     }
 }
 
 /// `fw_gfx_blit_gray4_zoom`
-pub export fn fw_gfx_blit_gray4_zoom(
+pub fn fw_gfx_blit_gray4_zoom(
     src: ?[*]const u8,
     src_w: i32,
     src_h: i32,
@@ -582,8 +590,8 @@ pub export fn fw_gfx_blit_gray4_zoom(
     zoom: i32,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) {
+) u16 {
+    if (!active_state.initialized) {
         return impl.err.not_initialized;
     }
     if (!impl.gray4ZoomArgsOk(src != null, zoom, src_w, src_h)) {
@@ -634,7 +642,7 @@ fn blitGlyph565(
     bg: u32,
 ) void {
     const box = impl.glyphWindow(x, y, font.glyph_width, font.glyph_height, clip()) orelse return;
-    const fb = g_gfx_text_state.fb orelse return;
+    const fb = active_state.fb orelse return;
 
     const row_bytes = impl.glyphRowBytes(font.glyph_width);
     const vfg = impl.pack565(fg);
@@ -643,7 +651,7 @@ fn blitGlyph565(
     const fhi: u8 = @intCast((vfg >> 8) & 0xFF);
     const blo: u8 = @intCast(vbg & 0xFF);
     const bhi: u8 = @intCast((vbg >> 8) & 0xFF);
-    const bpp: usize = g_gfx_text_state.bpp;
+    const bpp: usize = active_state.bpp;
     const row_stride = stride();
 
     var sy = box.y0;
@@ -675,7 +683,7 @@ fn renderGlyph(x: i32, y: i32, font: *const impl.Font, cp: u8, fg: u32, bg: u32)
     const off = impl.glyphDataOffset(idx, font.bytes_per_glyph);
     const gd = table[off .. off + font.bytes_per_glyph];
 
-    if (g_gfx_text_state.format == impl.format.rgb565) {
+    if (active_state.format == impl.format.rgb565) {
         blitGlyph565(x, y, font, gd, fg, bg);
         return;
     }
@@ -686,7 +694,7 @@ fn renderGlyph(x: i32, y: i32, font: *const impl.Font, cp: u8, fg: u32, bg: u32)
         var col: u32 = 0;
         while (col < font.glyph_width) : (col += 1) {
             const on = impl.glyphBitSet(gd, row_bytes, row, col);
-            priv_gfx_text_plot(
+            plotPixel(
                 x +% @as(i32, @intCast(col)),
                 y +% @as(i32, @intCast(row)),
                 if (on) fg else bg,
@@ -696,15 +704,15 @@ fn renderGlyph(x: i32, y: i32, font: *const impl.Font, cp: u8, fg: u32, bg: u32)
 }
 
 /// `fw_gfx_text_out`
-pub export fn fw_gfx_text_out(
+pub fn fw_gfx_text_out(
     x: i32,
     y: i32,
     str: ?[*:0]const u8,
     font: ?*const impl.Font,
     fg_color: u32,
     bg_color: u32,
-) callconv(.c) u16 {
-    const status = impl.textOutStatus(str != null, font != null, g_gfx_text_state.initialized);
+) u16 {
+    const status = impl.textOutStatus(str != null, font != null, active_state.initialized);
     if (status != impl.err.ok) {
         return status;
     }
@@ -726,21 +734,21 @@ pub export fn fw_gfx_text_out(
 
 /// `fw_gfx_text_size`
 /// Plotter adapted to the pure Literata atlas renderer.
-fn textPixel(_: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
-    priv_gfx_text_plot(x, y, color);
+fn textPixel(_: ?*anyopaque, x: i32, y: i32, color: u32) void {
+    plotPixel(x, y, color);
 }
 
 /// fw_gfx_text_out_face
-pub export fn fw_gfx_text_out_face(
+pub fn fw_gfx_text_out_face(
     x: i32,
     y: i32,
     str: ?[*:0]const u8,
     face: u8,
     fg_color: u32,
     bg_color: u32,
-) callconv(.c) u16 {
+) u16 {
     const text_value = str orelse return impl.err.null_ptr;
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+    if (!active_state.initialized) return impl.err.not_initialized;
     const family = std.enums.fromInt(text_impl.Face, face) orelse return impl.err.invalid_arg;
 
     if (family == .sans) {
@@ -759,9 +767,9 @@ pub fn fw_gfx_text_out_style(
     weight: u8,
     fg_color: u32,
     bg_color: u32,
-) callconv(.c) u16 {
+) u16 {
     const text_value = str orelse return impl.err.null_ptr;
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+    if (!active_state.initialized) return impl.err.not_initialized;
     const family = std.enums.fromInt(text_impl.Face, face) orelse return impl.err.invalid_arg;
     const stroke = std.enums.fromInt(text_impl.Weight, weight) orelse return impl.err.invalid_arg;
 
@@ -781,7 +789,7 @@ pub fn fw_gfx_text_size_style(
     weight: u8,
     out_w: ?*u32,
     out_h: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const text_value = str orelse return impl.err.null_ptr;
     const width = out_w orelse return impl.err.null_ptr;
     const height = out_h orelse return impl.err.null_ptr;
@@ -799,7 +807,7 @@ pub fn fw_gfx_text_size_face(
     face: u8,
     out_w: ?*u32,
     out_h: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const text_value = str orelse return impl.err.null_ptr;
     const width = out_w orelse return impl.err.null_ptr;
     const height = out_h orelse return impl.err.null_ptr;
@@ -810,12 +818,12 @@ pub fn fw_gfx_text_size_face(
     return impl.err.ok;
 }
 
-pub export fn fw_gfx_text_size(
+pub fn fw_gfx_text_size(
     str: ?[*:0]const u8,
     font: ?*const impl.Font,
     out_w: ?*u32,
     out_h: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const status = impl.textSizeStatus(str != null, font != null, out_w != null, out_h != null);
     if (status != impl.err.ok) {
         return status;
@@ -828,21 +836,21 @@ pub export fn fw_gfx_text_size(
     return impl.err.ok;
 }
 
-/// `k_ra8_gfx_tone_lut_nominal` -- the committed uncalibrated curve, so the
+/// `tone_lut_nominal` -- the committed uncalibrated curve, so the
 /// renderer works with no calibration data at all.
-pub export const k_ra8_gfx_tone_lut_nominal: tone_impl.Lut = tone_impl.nominal;
+pub const tone_lut_nominal: tone_impl.Lut = tone_impl.nominal;
 
 /// `fw_gfx_tone_lut_validate`
-pub export fn fw_gfx_tone_lut_validate(lut: ?*const tone_impl.Lut) callconv(.c) u16 {
+pub fn fw_gfx_tone_lut_validate(lut: ?*const tone_impl.Lut) u16 {
     const curve = lut orelse return impl.err.null_ptr;
     return tone_impl.validateLut(curve);
 }
 
 /// `fw_gfx_tone_prepare`
-pub export fn fw_gfx_tone_prepare(
+pub fn fw_gfx_tone_prepare(
     lut: ?*const tone_impl.Lut,
     out: ?*tone_impl.Map,
-) callconv(.c) u16 {
+) u16 {
     const map = out orelse return impl.err.null_ptr;
     const curve = lut orelse return impl.err.null_ptr;
     const status = tone_impl.validateLut(curve);
@@ -854,31 +862,31 @@ pub export fn fw_gfx_tone_prepare(
 }
 
 /// `fw_gfx_tone_quantise`
-pub export fn fw_gfx_tone_quantise(
+pub fn fw_gfx_tone_quantise(
     map: *const tone_impl.Map,
     gray8: u8,
     thr: u8,
-) callconv(.c) u8 {
+) u8 {
     return tone_impl.quantise(map, gray8, thr);
 }
 
 /// `fw_gfx_dither_gray4_level`
-pub export fn fw_gfx_dither_gray4_level(gray8: u8, x: i32, y: i32) callconv(.c) u8 {
+pub fn fw_gfx_dither_gray4_level(gray8: u8, x: i32, y: i32) u8 {
     return dither_impl.quantise(gray8, dither_impl.thresholdAt(x, y));
 }
 
 /// `fw_gfx_dither_gray4_level_tone`
-pub export fn fw_gfx_dither_gray4_level_tone(
+pub fn fw_gfx_dither_gray4_level_tone(
     map: ?*const tone_impl.Map,
     gray8: u8,
     x: i32,
     y: i32,
-) callconv(.c) u8 {
+) u8 {
     return dither_impl.quantiseAny(map, gray8, dither_impl.thresholdAt(x, y));
 }
 
 /// `fw_gfx_dither_gray8_to_gray4`
-pub export fn fw_gfx_dither_gray8_to_gray4(
+pub fn fw_gfx_dither_gray8_to_gray4(
     src: ?[*]const u8,
     w: i32,
     h: i32,
@@ -887,12 +895,12 @@ pub export fn fw_gfx_dither_gray8_to_gray4(
     out: ?[*]u8,
     out_cap: u32,
     out_size: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     return fw_gfx_dither_gray8_to_gray4_tone(null, src, w, h, origin_x, origin_y, out, out_cap, out_size);
 }
 
 /// `fw_gfx_dither_gray8_to_gray4_tone`
-pub export fn fw_gfx_dither_gray8_to_gray4_tone(
+pub fn fw_gfx_dither_gray8_to_gray4_tone(
     map: ?*const tone_impl.Map,
     src: ?[*]const u8,
     w: i32,
@@ -902,7 +910,7 @@ pub export fn fw_gfx_dither_gray8_to_gray4_tone(
     out: ?[*]u8,
     out_cap: u32,
     out_size: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const source = src orelse return impl.err.null_ptr;
     const sink = out orelse return impl.err.null_ptr;
     const size = out_size orelse return impl.err.null_ptr;
@@ -924,26 +932,26 @@ pub export fn fw_gfx_dither_gray8_to_gray4_tone(
 }
 
 /// `fw_gfx_blit_gray8_dither`
-pub export fn fw_gfx_blit_gray8_dither(
+pub fn fw_gfx_blit_gray8_dither(
     src: ?[*]const u8,
     w: i32,
     h: i32,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) u16 {
+) u16 {
     return fw_gfx_blit_gray8_dither_tone(null, src, w, h, dst_x, dst_y);
 }
 
 /// `fw_gfx_blit_gray8_dither_tone`
-pub export fn fw_gfx_blit_gray8_dither_tone(
+pub fn fw_gfx_blit_gray8_dither_tone(
     map: ?*const tone_impl.Map,
     src: ?[*]const u8,
     w: i32,
     h: i32,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) u16 {
-    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+) u16 {
+    if (!active_state.initialized) return impl.err.not_initialized;
     const source = src orelse return impl.err.invalid_arg;
     if (w <= 0 or h <= 0) {
         return impl.err.invalid_arg;
@@ -966,25 +974,25 @@ pub export fn fw_gfx_blit_gray8_dither_tone(
             const x = dst_x +% col;
             const y = dst_y +% row;
             const level = dither_impl.quantiseAny(map, source[i], dither_impl.thresholdAt(x, y));
-            priv_gfx_text_plot(x, y, dither_impl.levelToColor(level));
+            plotPixel(x, y, dither_impl.levelToColor(level));
         }
     }
     return impl.err.ok;
 }
 
-test "priv_gfx_text_pack_565, priv_gfx_bpp, and priv_gfx_format_ok match impl" {
-    try std.testing.expectEqual(@as(u16, 0xFFFF), priv_gfx_text_pack_565(0x00FF_FFFF));
-    try std.testing.expectEqual(@as(u16, 0), priv_gfx_text_pack_565(0xFF00_0000));
-    try std.testing.expectEqual(impl.bppOf(impl.format.rgb565), priv_gfx_bpp(impl.format.rgb565));
-    try std.testing.expectEqual(@as(u8, 1), priv_gfx_format_ok(impl.format.rgb565));
-    try std.testing.expectEqual(@as(u8, 0), priv_gfx_format_ok(0xFF));
+test "pack565, bppOf, and formatOk match impl" {
+    try std.testing.expectEqual(@as(u16, 0xFFFF), pack565(0x00FF_FFFF));
+    try std.testing.expectEqual(@as(u16, 0), pack565(0xFF00_0000));
+    try std.testing.expectEqual(impl.bppOf(impl.format.rgb565), bppOf(impl.format.rgb565));
+    try std.testing.expect(formatOk(impl.format.rgb565));
+    try std.testing.expect(!formatOk(0xFF));
 }
 
-test "priv_gfx_text_plot writes inside the clip and nowhere else" {
+test "plotPixel writes inside the clip and nowhere else" {
     var fb: [16 * 8 * 2]u8 = @splat(0);
-    const saved = g_gfx_text_state;
-    defer g_gfx_text_state = saved;
-    g_gfx_text_state = .{
+    const saved = active_state;
+    defer active_state = saved;
+    active_state = .{
         .fb = &fb,
         .width = 16,
         .height = 8,
@@ -998,11 +1006,11 @@ test "priv_gfx_text_plot writes inside the clip and nowhere else" {
         .clip_y1 = 4,
     };
 
-    priv_gfx_text_plot(4, 2, 0x00FF_FFFF);
-    priv_gfx_text_plot(3, 2, 0x00FF_FFFF);
-    priv_gfx_text_plot(4, 1, 0x00FF_FFFF);
-    priv_gfx_text_plot(8, 2, 0x00FF_FFFF);
-    priv_gfx_text_plot(4, 4, 0x00FF_FFFF);
+    plotPixel(4, 2, 0x00FF_FFFF);
+    plotPixel(3, 2, 0x00FF_FFFF);
+    plotPixel(4, 1, 0x00FF_FFFF);
+    plotPixel(8, 2, 0x00FF_FFFF);
+    plotPixel(4, 4, 0x00FF_FFFF);
 
     var non_zero: usize = 0;
     var i: usize = 0;

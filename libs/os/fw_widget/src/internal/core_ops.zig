@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig flat widget container ops shared directly by `widget_core.zig`
-//! (which exposes the C ABI wrappers) and `widget_panel.zig` (which recurses
+//! (which exposes the public Zig API) and `widget_panel.zig` (which recurses
 //! over child slices without `extern fn` symbol indirection).
 
 const std = @import("std");
@@ -62,17 +62,77 @@ pub const BoxTree = extern struct {
 };
 
 pub const RealSeams = struct {
+    const max_stack_nodes: usize = 128;
+
+    fn toBoxNode(src: Box) fw_box.Node {
+        return .{
+            .kind = @fromBackingInt(@intCast(src.kind)),
+            .grid_cols = src.grid_cols,
+            .fixed = src.fixed,
+            .flex = src.flex,
+            .pad = src.pad,
+            .gap = src.gap,
+            .fill = src.fill,
+            .border = src.border,
+            .border_w = src.border_w,
+            .tag = src.tag,
+            .first_child = if (src.first_child >= 0) @intCast(src.first_child) else null,
+            .next = if (src.next >= 0) @intCast(src.next) else null,
+            .rect = .{ .x = src.rect.x, .y = src.rect.y, .w = src.rect.w, .h = src.rect.h },
+        };
+    }
+
+    fn syncBoxNode(dst: *Box, src: fw_box.Node) void {
+        dst.kind = @backingInt(src.kind);
+        dst.grid_cols = src.grid_cols;
+        dst.fixed = src.fixed;
+        dst.flex = src.flex;
+        dst.pad = src.pad;
+        dst.gap = src.gap;
+        dst.fill = src.fill;
+        dst.border = src.border;
+        dst.border_w = src.border_w;
+        dst.tag = src.tag;
+        dst.first_child = if (src.first_child) |idx| @intCast(idx) else -1;
+        dst.next = if (src.next) |idx| @intCast(idx) else -1;
+        dst.rect = .{ .x = src.rect.x, .y = src.rect.y, .w = src.rect.w, .h = src.rect.h };
+    }
+
     pub fn boxTreeInit(tree: *BoxTree, storage: [*]Box, cap: u16) u16 {
-        return if (fw_box.treeInit(@ptrCast(tree), @ptrCast(storage), cap)) err.ok else err.invalid_arg;
+        if (cap == 0 or cap > max_stack_nodes) return err.invalid_arg;
+        tree.nodes = storage;
+        tree.cap = cap;
+        tree.count = 0;
+        return err.ok;
     }
+
     pub fn boxAdd(tree: *BoxTree, parent: i16, node: *const Box) i16 {
-        return fw_box.add(@ptrCast(tree), parent, @as(*const fw_box.Node, @ptrCast(node)).*);
+        const raw = tree.nodes orelse return box.none;
+        if (tree.cap == 0 or tree.cap > max_stack_nodes or tree.count >= tree.cap) return box.none;
+        const parent_opt: ?usize = if (parent == box.none) null else if (parent < 0) return box.none else @intCast(parent);
+        var scratch: [max_stack_nodes]fw_box.Node = @splat(.{});
+        for (0..tree.count) |i| scratch[i] = toBoxNode(raw[i]);
+        var zig_tree = fw_box.Tree{ .nodes = scratch[0..tree.cap], .count = tree.count };
+        const idx = zig_tree.add(parent_opt, toBoxNode(node.*)) catch return box.none;
+        tree.count = @intCast(zig_tree.count);
+        for (0..tree.count) |i| syncBoxNode(&raw[i], scratch[i]);
+        return @intCast(idx);
     }
+
     pub fn boxLayout(tree: *BoxTree, root: i16, frame: *const Rect) u16 {
-        return if (fw_box.layout(@ptrCast(tree), root, @as(*const fw_box.Rect, @ptrCast(frame)).*)) err.ok else err.invalid_arg;
+        const raw = tree.nodes orelse return err.invalid_arg;
+        if (tree.count == 0 or tree.count > max_stack_nodes or root < 0) return err.invalid_arg;
+        var scratch: [max_stack_nodes]fw_box.Node = @splat(.{});
+        for (0..tree.count) |i| scratch[i] = toBoxNode(raw[i]);
+        var zig_tree = fw_box.Tree{ .nodes = scratch[0..tree.count], .count = tree.count };
+        zig_tree.layout(@intCast(root), .{ .x = frame.x, .y = frame.y, .w = frame.w, .h = frame.h }) catch return err.invalid_arg;
+        for (0..tree.count) |i| syncBoxNode(&raw[i], scratch[i]);
+        return err.ok;
     }
+
     pub fn rectContains(r: *const Rect, px: i32, py: i32) bool {
-        return (@as(*const fw_ui.Rect, @ptrCast(r))).contains(px, py);
+        const ui_rect: fw_ui.Rect = .{ .x = r.x, .y = r.y, .w = r.w, .h = r.h };
+        return ui_rect.contains(px, py);
     }
 };
 

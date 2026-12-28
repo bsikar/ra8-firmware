@@ -33,7 +33,7 @@ pub const sans = struct {
 };
 
 /// Pixel output callback used by the pure atlas renderer.
-pub const PixelFn = *const fn (user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void;
+pub const PixelFn = *const fn (user: ?*anyopaque, x: i32, y: i32, color: u32) void;
 
 /// Measured dimensions of a single-line text run.
 pub const Extent = struct {
@@ -355,7 +355,7 @@ fn scaleCoordinate(value: i32, origin: i32, numerator: i32) i32 {
 }
 
 /// Map a source pixel to all output pixels covered by its scaled cell.
-fn putScaled(user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
+fn putScaled(user: ?*anyopaque, x: i32, y: i32, color: u32) void {
     const sink: *const ScaledSink = @ptrCast(@alignCast(user orelse return));
     const x0 = scaleCoordinate(x, sink.origin_x, sink.numerator);
     const x1 = scaleCoordinate(x +% 1, sink.origin_x, sink.numerator);
@@ -426,9 +426,8 @@ fn scaleNumerator(size: u8) i32 {
 
 /// Slice a NUL-terminated string capped at the existing fw_gfx text walk limit.
 fn boundedSlice(text: [*:0]const u8) []const u8 {
-    var length: usize = 0;
-    while (length < max_bytes and text[length] != 0) : (length += 1) {}
-    return text[0..length];
+    const full = std.mem.span(text);
+    return full[0..@min(full.len, max_bytes)];
 }
 
 /// One decoded scalar and the number of input bytes consumed.
@@ -590,7 +589,7 @@ const PixelRecorder = struct {
     topmost: i32 = std.math.maxInt(i32),
     bottommost: i32 = std.math.minInt(i32),
 
-    fn putPixel(user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
+    fn putPixel(user: ?*anyopaque, x: i32, y: i32, color: u32) void {
         const recorder: *PixelRecorder = @ptrCast(@alignCast(user.?));
         if (color != 0xFFFFFF) {
             recorder.ink_pixels += 1;
@@ -818,7 +817,7 @@ test "native UI sans atlases measure and draw at 26 and 30 pixels" {
             try std.testing.expect(measured.height >= @as(u32, if (size == 9) 26 else 30));
             var canvas: [4096]u8 = @splat(255);
             const sink = struct {
-                fn pixel(user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
+                fn pixel(user: ?*anyopaque, x: i32, y: i32, color: u32) void {
                     const pixels: *[4096]u8 = @ptrCast(@alignCast(user.?));
                     if (x >= 0 and x < 64 and y >= 0 and y < 64) pixels[@as(usize, @intCast(y * 64 + x))] = @truncate(color);
                 }

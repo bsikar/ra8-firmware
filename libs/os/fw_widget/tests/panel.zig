@@ -144,7 +144,7 @@ fn reset() void {
 /// A leaf whose render only records that it ran.
 var leaf_renders: u32 = 0;
 
-fn leafRender(_: *abi.Widget) callconv(.c) void {
+fn leafRender(_: *abi.Widget) void {
     leaf_renders += 1;
 }
 

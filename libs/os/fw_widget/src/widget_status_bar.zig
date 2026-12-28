@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the status-bar leaf widget: what used to be
-//! `src/fw_widget_status_bar.c`. It owns the band descriptor, the one
+//! Pure-Zig API for the status-bar leaf widget: what used to be
+//! `fw_widget`. It owns the band descriptor, the one
 //! immutable status-bar vtable, and the two published entry points. The widget
 //! tree's shared types live in `widget_abi_types.zig` and the geometry in
 //! `internal/paint.zig`, so this file is binding plus dispatch and nothing else.
@@ -85,7 +85,7 @@ fn drawAligned(
 ///
 /// A single-pixel rule routes through `paint_ops.line` so capable canvases draw
 /// native lines while panel backends fall back to a horizontal `fill_rect`.
-fn renderStatusBar(w: *Widget) callconv(.c) void {
+fn renderStatusBar(w: *Widget) void {
     const bar: *const StatusBar = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = bar.paint orelse return;
 
@@ -113,13 +113,13 @@ const status_bar_vtable: Vtable = .{
 };
 
 /// `fw_widget_status_bar_vtable`: the shared band vtable, in static storage.
-pub export fn fw_widget_status_bar_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_status_bar_vtable() *const Vtable {
     return &status_bar_vtable;
 }
 
 /// `fw_widget_status_bar_init`: bind `w` to render `bar`. The caller still
 /// sets `w`'s `fixed` / `flex` for its parent's layout.
-pub fn fw_widget_status_bar_init(w: ?*Widget, bar: ?*StatusBar) callconv(.c) u16 {
+pub fn fw_widget_status_bar_init(w: ?*Widget, bar: ?*StatusBar) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = bar orelse return types.refuseNull(tag, "bar must not be nullptr");
 

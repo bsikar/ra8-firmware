@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the flat container ops of `fw_widget`: the core
+//! Pure-Zig API for the flat container ops of `fw_widget`: the core
 //! every widget in this library dispatches through. Five published entry
 //! points live here, `fw_widget_layout_stack`, `_dispatch`, `_invalidate`,
 //! `_damage` and `_render_dirty`, and nothing else does.
@@ -31,7 +31,7 @@ pub const measuredExtent = core_ops.measuredExtent;
 const tag = core_ops.tag;
 const prod = core_ops.prod;
 
-pub export fn fw_widget_layout_stack(
+pub fn fw_widget_layout_stack(
     widgets: ?[*]Widget,
     count: u16,
     frame: ?*const Rect,
@@ -40,33 +40,33 @@ pub export fn fw_widget_layout_stack(
     pad: i16,
     box_scratch: ?[*]Box,
     box_cap: u16,
-) callconv(.c) u16 {
+) u16 {
     return prod.fw_widget_layout_stack(widgets, count, frame, axis, gap, pad, box_scratch, box_cap);
 }
 
-pub export fn fw_widget_dispatch(
+pub fn fw_widget_dispatch(
     widgets: ?[*]Widget,
     count: u16,
     ev: ?*const Event,
     out_handled: ?*bool,
-) callconv(.c) u16 {
+) u16 {
     return prod.fw_widget_dispatch(widgets, count, ev, out_handled);
 }
 
-pub export fn fw_widget_invalidate(w: ?*Widget, refresh: Refresh) callconv(.c) u16 {
+pub fn fw_widget_invalidate(w: ?*Widget, refresh: Refresh) u16 {
     const wg = w orelse return types.refuseNull(tag, "w must not be nullptr");
     return types.fw_widget_invalidate(wg, refresh);
 }
 
 /// `fw_widget_damage`: bounding rect, strongest refresh hint and count of the
 /// visible dirty widgets.
-pub export fn fw_widget_damage(
+pub fn fw_widget_damage(
     widgets: ?[*]const Widget,
     count: u16,
     out_rect: ?*Rect,
     out_hint: ?*Refresh,
     out_count: ?*u16,
-) callconv(.c) u16 {
+) u16 {
     const rect = out_rect orelse return types.refuseNull(tag, "out_rect must not be nullptr");
     const hint_out = out_hint orelse return types.refuseNull(tag, "out_hint must not be nullptr");
     const count_out = out_count orelse
@@ -79,7 +79,7 @@ pub export fn fw_widget_damage(
 
 /// `fw_widget_render_dirty`: render every visible dirty widget, then clear
 /// its dirty flag and refresh hint.
-pub export fn fw_widget_render_dirty(widgets: ?[*]Widget, count: u16) callconv(.c) u16 {
+pub fn fw_widget_render_dirty(widgets: ?[*]Widget, count: u16) u16 {
     if (count > 0 and widgets == null) return err.null_ptr;
 
     const wids = widgets orelse return err.ok;

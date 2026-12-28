@@ -88,7 +88,7 @@ pub fn bound(fb: [*]u8, w: u16, h: u16, fmt: u8, pitch: u32) core.State {
 /// so nothing is released beyond the binding itself: the pointer is dropped so
 /// no later draw call can reach a buffer the caller has retired, and the clip
 /// collapses to empty. The format is deliberately left as it was, which is
-/// what the C did.
+/// what the implementation did.
 pub fn released(current: core.State) core.State {
     return .{ .format = current.format };
 }

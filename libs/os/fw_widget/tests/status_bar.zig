@@ -49,7 +49,7 @@ const Recorder = struct {
         last_message = null;
     }
 
-    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
     }
 
@@ -60,12 +60,12 @@ const Recorder = struct {
         str: [*:0]const u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void {
+    ) void {
         draws.appendBounded(.{ .x = x, .y = y, .text = str, .fg = fg, .bg = bg }) catch unreachable;
     }
 
     /// Fixed-width measurement so right alignment has something to subtract.
-    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
         out_w.* = @intCast(std.mem.span(str).len * 6);
         out_h.* = 12;
     }

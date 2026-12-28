@@ -24,7 +24,7 @@ const Surface = struct {
     /// `fw_gfx_init_surface()` publishes for a padded buffer.
     fn bindPitch(self: *Surface, w: u16, h: u16, fmt: u8, pitch: u32) void {
         @memset(&self.bytes, 0);
-        abi.g_gfx_text_state = .{
+        abi.stateMut().* = .{
             .fb = &self.bytes,
             .width = w,
             .height = h,
@@ -40,14 +40,14 @@ const Surface = struct {
     }
 
     fn at(self: *Surface, x: usize, y: usize) u32 {
-        const pitch: usize = abi.g_gfx_text_state.pitch;
-        return impl.getPixel(&self.bytes, pitch, abi.g_gfx_text_state.format, x, y);
+        const pitch: usize = abi.stateView().pitch;
+        return impl.getPixel(&self.bytes, pitch, abi.stateView().format, x, y);
     }
 
     fn nonZeroCount(self: *Surface) usize {
         var n: usize = 0;
-        const w: usize = abi.g_gfx_text_state.width;
-        const h: usize = abi.g_gfx_text_state.height;
+        const w: usize = abi.stateView().width;
+        const h: usize = abi.stateView().height;
         var y: usize = 0;
         while (y < h) : (y += 1) {
             var x: usize = 0;
@@ -61,7 +61,7 @@ const Surface = struct {
 
 /// Put the shared binding back to its pre-init value.
 fn unbind() void {
-    abi.g_gfx_text_state = .{ .format = impl.format.rgb565 };
+    abi.stateMut().* = .{ .format = impl.format.rgb565 };
 }
 
 /// C23 `bool` reaches the Zig exported API as its one-byte integer value.
@@ -71,9 +71,9 @@ fn cBool(value: bool) u8 {
 
 test "the shared binding starts unbound in RGB565" {
     unbind();
-    try std.testing.expect(!abi.g_gfx_text_state.initialized);
-    try std.testing.expectEqual(@as(u8, impl.format.rgb565), abi.g_gfx_text_state.format);
-    try std.testing.expect(abi.g_gfx_text_state.fb == null);
+    try std.testing.expect(!abi.stateView().initialized);
+    try std.testing.expectEqual(@as(u8, impl.format.rgb565), abi.stateView().format);
+    try std.testing.expect(abi.stateView().fb == null);
 }
 
 test "every entry point refuses before init" {
@@ -131,17 +131,17 @@ test "set_clip clamps and reset_clip restores the full surface" {
     var s = Surface{};
     s.bind(16, 8, impl.format.rgb565);
     try std.testing.expectEqual(impl.err.ok, abi.fw_gfx_set_clip(-4, -4, 100, 100));
-    try std.testing.expectEqual(@as(i32, 0), abi.g_gfx_text_state.clip_x0);
-    try std.testing.expectEqual(@as(i32, 16), abi.g_gfx_text_state.clip_x1);
+    try std.testing.expectEqual(@as(i32, 0), abi.stateView().clip_x0);
+    try std.testing.expectEqual(@as(i32, 16), abi.stateView().clip_x1);
 
     try std.testing.expectEqual(impl.err.ok, abi.fw_gfx_set_clip(20, 20, 4, 4));
-    try std.testing.expectEqual(@as(i32, 16), abi.g_gfx_text_state.clip_x0);
-    try std.testing.expectEqual(@as(i32, 16), abi.g_gfx_text_state.clip_x1);
+    try std.testing.expectEqual(@as(i32, 16), abi.stateView().clip_x0);
+    try std.testing.expectEqual(@as(i32, 16), abi.stateView().clip_x1);
 
     try std.testing.expectEqual(impl.err.ok, abi.fw_gfx_reset_clip());
-    try std.testing.expectEqual(@as(i32, 0), abi.g_gfx_text_state.clip_x0);
-    try std.testing.expectEqual(@as(i32, 16), abi.g_gfx_text_state.clip_x1);
-    try std.testing.expectEqual(@as(i32, 8), abi.g_gfx_text_state.clip_y1);
+    try std.testing.expectEqual(@as(i32, 0), abi.stateView().clip_x0);
+    try std.testing.expectEqual(@as(i32, 16), abi.stateView().clip_x1);
+    try std.testing.expectEqual(@as(i32, 8), abi.stateView().clip_y1);
 }
 
 test "pixel is bounded by the surface, not the clip" {
@@ -386,11 +386,11 @@ test "the binding this archive defines is the one the C bind TU writes" {
     unbind();
     var s = Surface{};
     s.bind(16, 8, impl.format.rgb565);
-    try std.testing.expect(abi.g_gfx_text_state.initialized);
-    try std.testing.expectEqual(@as(u32, 32), abi.g_gfx_text_state.pitch);
-    try std.testing.expectEqual(@as(u8, 2), abi.g_gfx_text_state.bpp);
-    try std.testing.expectEqual(@as(i32, 16), abi.g_gfx_text_state.clip_x1);
-    try std.testing.expectEqual(@as(i32, 8), abi.g_gfx_text_state.clip_y1);
+    try std.testing.expect(abi.stateView().initialized);
+    try std.testing.expectEqual(@as(u32, 32), abi.stateView().pitch);
+    try std.testing.expectEqual(@as(u8, 2), abi.stateView().bpp);
+    try std.testing.expectEqual(@as(i32, 16), abi.stateView().clip_x1);
+    try std.testing.expectEqual(@as(i32, 8), abi.stateView().clip_y1);
 }
 
 test "a padded surface addresses rows through the pitch, not width * bpp" {
@@ -763,7 +763,7 @@ const face = impl.Font{
 };
 
 test "text_out judges its pointers before the binding" {
-    abi.g_gfx_text_state = .{};
+    abi.stateMut().* = .{};
     try std.testing.expectEqual(impl.err.null_ptr, abi.fw_gfx_text_out(0, 0, null, &face, 1, 0));
     try std.testing.expectEqual(impl.err.null_ptr, abi.fw_gfx_text_out(0, 0, "A", null, 1, 0));
     try std.testing.expectEqual(
@@ -773,7 +773,7 @@ test "text_out judges its pointers before the binding" {
 }
 
 test "text_size measures a string with no binding at all" {
-    abi.g_gfx_text_state = .{};
+    abi.stateMut().* = .{};
     var w: u32 = 0;
     var h: u32 = 0;
     try std.testing.expectEqual(impl.err.ok, abi.fw_gfx_text_size("ABC", &face, &w, &h));

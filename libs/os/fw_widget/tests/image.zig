@@ -15,7 +15,7 @@ const Fill = struct { x: i32, y: i32, w: i32, h: i32, color: u32 };
 var fills_buffer: [64]Fill = undefined;
 var fills: std.ArrayList(Fill) = .initBuffer(&fills_buffer);
 
-fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
     fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
 }
 
@@ -63,13 +63,13 @@ var blits_buffer: [4]Blit = undefined;
 var blits: std.ArrayList(Blit) = .initBuffer(&blits_buffer);
 var clips: i32 = 0;
 
-fn blitImage(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, pixels: [*]const u8, stride: i32, format: u8) callconv(.c) void {
+fn blitImage(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, pixels: [*]const u8, stride: i32, format: u8) void {
     blits.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .first = pixels[0], .stride = stride, .format = format }) catch unreachable;
 }
-fn pushClip(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32) callconv(.c) void {
+fn pushClip(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32) void {
     clips += 1;
 }
-fn popClip(_: ?*anyopaque) callconv(.c) void {
+fn popClip(_: ?*anyopaque) void {
     clips -= 1;
 }
 
@@ -105,7 +105,7 @@ test "a scaled bitmap keeps the fill_rect runs even when blit is bound" {
 test "placeholder clamps large negative border width without panicking" {
     var fill_calls: usize = 0;
     const Hooks = struct {
-        fn fill(user: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: u32) callconv(.c) void {
+        fn fill(user: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: u32) void {
             const count: *usize = @ptrCast(@alignCast(user.?));
             count.* += 1;
         }

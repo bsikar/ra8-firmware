@@ -1,26 +1,22 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Layout and typing core for `fw_keyboard`, the iOS-style on-screen
-//! keyboard. Everything here is pure: the caller owns the layout and the text
-//! buffer, nothing is allocated, and the only outside dependency is the
-//! rectangle hit test, which arrives as a function pointer so the exported API
-//! can bind it to `fw_ui_rect_contains` while these tests bind a local copy.
+//! Pure-Zig layout and typing core for `fw_keyboard`, the iOS-style on-screen
+//! keyboard. Everything here is allocation-free and caller-owned.
 //!
 //! The half-unit grid is the whole geometry model: each row is 20 half-units
-//! wide, a normal key is 2, and pixel positions come from truncating integer
-//! division, exactly as the C did.
+//! wide, a normal key is 2, and pixel positions use truncating integer
+//! division.
 
 const std = @import("std");
+const fw_ui = @import("fw_ui_core");
 
 /// Key rows per layer.
 pub const rows: i32 = 4;
 /// Key-rect slots in a layout.
 pub const max_keys: usize = 40;
-/// Text buffer capacity including the NUL.
+/// Text buffer capacity including the trailing NUL byte.
 pub const text_max: usize = 64;
-/// `ra8_kbd_hit` "no key" sentinel.
-pub const no_hit: u8 = 255;
 
 /// Half-units per row; a normal key is `key_hu` of these.
 pub const hu_div: i32 = 20;
@@ -49,14 +45,14 @@ pub const sym1_n: i32 = 7;
 /// Centred start half-unit for symbols row 1.
 pub const sym1_hu0: i32 = 3;
 
-/// Active layer (`ra8_kbd_layer_t`).
+/// Active keyboard layer.
 pub const Layer = enum(u8) {
     letters = 0,
     numbers = 1,
     symbols = 2,
 };
 
-/// Key behaviour (`ra8_kbd_key_kind_t`).
+/// Key behaviour tag.
 pub const KeyKind = enum(u8) {
     char = 0,
     space = 1,
@@ -66,60 +62,61 @@ pub const KeyKind = enum(u8) {
     layer = 5,
 };
 
-/// Rectangle in framebuffer pixels (`fw_ui_rect_t`, owned by `fw_ui`).
-pub const Rect = extern struct {
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
+/// Rectangle in framebuffer pixels (owned by `fw_ui`).
+pub const Rect = fw_ui.Rect;
+
+/// One key: hit rectangle, glyph pair, behaviour tag.
+pub const Key = struct {
+    rect: Rect = .{},
+    ch_lower: u8 = 0,
+    ch_upper: u8 = 0,
+    kind: u8 = 0,
+    aux: u8 = 0,
 };
 
-/// One key: hit rectangle, glyph pair, behaviour tag (`ra8_kbd_key_t`).
-pub const Key = extern struct {
-    rect: Rect,
-    ch_lower: u8,
-    ch_upper: u8,
-    kind: u8,
-    aux: u8,
+/// Caller-owned key grid for the active layer.
+pub const Layout = struct {
+    keys: [max_keys]Key = @splat(.{}),
+    count: u8 = 0,
+    shift: bool = false,
+    layer: u8 = 0,
+    frame: Rect = .{},
+
+    pub fn init(frame: Rect) FrameFault!Layout {
+        var kb: Layout = .{};
+        try layoutInit(&kb, &frame);
+        return kb;
+    }
+
+    pub fn hitAt(self: *const Layout, px: i32, py: i32) ?u8 {
+        return hit(self, px, py);
+    }
+
+    pub fn glyph(self: *const Layout, key_idx: u8) u8 {
+        return glyphOf(self, key_idx);
+    }
 };
 
-/// Caller-owned key grid for the active layer (`ra8_kbd_layout_t`).
-pub const Layout = extern struct {
-    keys: [max_keys]Key,
-    count: u8,
-    shift: bool,
-    layer: u8,
-    frame: Rect,
-};
+/// Caller-owned text state.
+pub const Text = struct {
+    buf: [text_max]u8 = @splat(0),
+    len: u8 = 0,
+    committed: bool = false,
 
-/// Caller-owned text state (`ra8_kbd_text_t`).
-pub const Text = extern struct {
-    buf: [text_max]u8,
-    len: u8,
-    committed: bool,
-};
+    pub fn init() Text {
+        var t: Text = .{};
+        textInit(&t);
+        return t;
+    }
 
-comptime {
-    // These layouts are the C ABI: the header hands them to the caller by
-    // value, so every offset below is load-bearing.
-    std.debug.assert(@sizeOf(Rect) == 16);
-    std.debug.assert(@sizeOf(Key) == 20);
-    std.debug.assert(@offsetOf(Key, "rect") == 0);
-    std.debug.assert(@offsetOf(Key, "ch_lower") == 16);
-    std.debug.assert(@offsetOf(Key, "ch_upper") == 17);
-    std.debug.assert(@offsetOf(Key, "kind") == 18);
-    std.debug.assert(@offsetOf(Key, "aux") == 19);
-    std.debug.assert(@sizeOf(Layout) == 820);
-    std.debug.assert(@offsetOf(Layout, "keys") == 0);
-    std.debug.assert(@offsetOf(Layout, "count") == 800);
-    std.debug.assert(@offsetOf(Layout, "shift") == 801);
-    std.debug.assert(@offsetOf(Layout, "layer") == 802);
-    std.debug.assert(@offsetOf(Layout, "frame") == 804);
-    std.debug.assert(@sizeOf(Text) == 66);
-    std.debug.assert(@offsetOf(Text, "buf") == 0);
-    std.debug.assert(@offsetOf(Text, "len") == 64);
-    std.debug.assert(@offsetOf(Text, "committed") == 65);
-}
+    pub fn slice(self: *const Text) []const u8 {
+        return self.buf[0..self.len];
+    }
+
+    pub fn apply(self: *Text, kb: *Layout, key_idx: u8) void {
+        applyKey(self, kb, key_idx);
+    }
+};
 
 /// Letters layer, unshifted row 0.
 pub const letters_row0_lower = "qwertyuiop";
@@ -150,13 +147,7 @@ fn clampToI32(value: i64) i32 {
     return @intCast(value);
 }
 
-/// Pixel X of half-unit `hu` inside `frame`.
-///
-/// The C computed `f->x + (f->w * hu) / 20` in `int32_t`, which overflows for a
-/// frame wider than about 107 million pixels. The arithmetic here happens in
-/// 64 bits and saturates, so a frame that large yields a pinned edge instead of
-/// a wrapped coordinate. Every in-range frame maps identically, truncating
-/// division included.
+/// Pixel X of half-unit `hu` inside `frame`, computed in 64-bit with saturation.
 pub fn hx(frame: *const Rect, hu: i32) i32 {
     const product: i64 = @as(i64, frame.w) * @as(i64, hu);
     const scaled: i64 = @divTrunc(product, @as(i64, hu_div));
@@ -193,9 +184,6 @@ pub fn add(
 }
 
 /// Place `n` character keys of `key_hu` half-units each from half-unit `hu0`.
-///
-/// `upper` of `null` means the layer has no shift effect, so the shifted glyph
-/// is the unshifted one.
 pub fn place(
     kb: *Layout,
     lower: []const u8,
@@ -317,9 +305,7 @@ pub fn buildSymbols(kb: *Layout, frame: *const Rect, row_height: i32) void {
 }
 
 /// Rebuild the grid for whatever layer `kb.layer` currently names.
-///
-/// An unknown layer byte falls back to letters, which is what the C's trailing
-/// `else` did.
+/// Unknown layer values fall back to letters.
 pub fn buildLayer(kb: *Layout) void {
     kb.count = 0;
     const row_height = @divTrunc(kb.frame.h, rows);
@@ -333,7 +319,7 @@ pub fn buildLayer(kb: *Layout) void {
     }
 }
 
-/// Why `layoutInit` refused. The ABI maps this onto `ra8_err_t`.
+/// Errors returned by `layoutInit`.
 pub const FrameFault = error{
     /// `w <= 0` or `h <= 0`: a frame with no area.
     NoArea,
@@ -348,19 +334,16 @@ pub fn layoutInit(kb: *Layout, frame: *const Rect) FrameFault!void {
     buildLayer(kb);
 }
 
-/// Rectangle hit test, supplied by the caller so the core stays pure.
-pub const ContainsFn = *const fn (?*const Rect, i32, i32) callconv(.c) bool;
-
-/// Index of the first key containing the point, else `no_hit`.
-pub fn hit(kb: *const Layout, px: i32, py: i32, contains: ContainsFn) u8 {
+/// Index of the first key containing `(px, py)`, or null if no key was hit.
+pub fn hit(kb: *const Layout, px: i32, py: i32) ?u8 {
     var index: usize = 0;
     while (index < kb.count) : (index += 1) {
-        if (contains(&kb.keys[index].rect, px, py)) return @intCast(index);
+        if (kb.keys[index].rect.contains(px, py)) return @intCast(index);
     }
-    return no_hit;
+    return null;
 }
 
-/// Shift-correct glyph for a key, or 0 for a special key or a bad index.
+/// Shift-correct glyph for a key, or 0 for a special key or out-of-range index.
 pub fn glyphOf(kb: *const Layout, key_idx: u8) u8 {
     if (key_idx >= kb.count) return 0;
     const key = &kb.keys[key_idx];
@@ -369,9 +352,6 @@ pub fn glyphOf(kb: *const Layout, key_idx: u8) u8 {
 }
 
 /// Reset the text state to empty and uncommitted.
-///
-/// Only `buf[0]` is written, as the C did: the bytes past the NUL stay
-/// whatever the caller's storage held.
 pub fn textInit(t: *Text) void {
     t.len = 0;
     t.buf[0] = 0;
@@ -388,8 +368,7 @@ pub fn append(t: *Text, ch: u8) void {
 }
 
 /// Apply a key press to the text and layout state.
-///
-/// An index at or past `kb.count`, the `no_hit` sentinel included, is a no-op.
+/// An index at or past `kb.count` is a no-op.
 pub fn applyKey(t: *Text, kb: *Layout, key_idx: u8) void {
     if (key_idx >= kb.count) return;
     const key = kb.keys[key_idx];
@@ -420,30 +399,29 @@ pub fn applyKey(t: *Text, kb: *Layout, key_idx: u8) void {
 }
 
 test "textInit, append capacity cap, and applyKey handle shift, backspace, enter, and bounds" {
-    var t: Text = undefined;
-    textInit(&t);
+    var t = Text.init();
     try std.testing.expectEqual(@as(u8, 0), t.len);
     try std.testing.expectEqual(@as(u8, 0), t.buf[0]);
     try std.testing.expect(!t.committed);
 
-    var kb: Layout = std.mem.zeroes(Layout);
+    var kb: Layout = .{};
     kb.count = 4;
-    kb.keys[0] = .{ .rect = .{ .x = 0, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.char), .ch_lower = 'a', .ch_upper = 'A', .aux = 0 };
-    kb.keys[1] = .{ .rect = .{ .x = 10, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.shift), .ch_lower = 0, .ch_upper = 0, .aux = 0 };
-    kb.keys[2] = .{ .rect = .{ .x = 20, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.backspace), .ch_lower = 0, .ch_upper = 0, .aux = 0 };
-    kb.keys[3] = .{ .rect = .{ .x = 30, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.enter), .ch_lower = 0, .ch_upper = 0, .aux = 0 };
+    kb.keys[0] = .{ .rect = .{ .x = 0, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.char), .ch_lower = 'a', .ch_upper = 'A' };
+    kb.keys[1] = .{ .rect = .{ .x = 10, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.shift) };
+    kb.keys[2] = .{ .rect = .{ .x = 20, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.backspace) };
+    kb.keys[3] = .{ .rect = .{ .x = 30, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.enter) };
 
-    applyKey(&t, &kb, 1); // shift on
+    applyKey(&t, &kb, 1);
     try std.testing.expectEqual(@as(u8, 'A'), glyphOf(&kb, 0));
-    applyKey(&t, &kb, 0); // types 'A', auto-clears shift
+    applyKey(&t, &kb, 0);
     try std.testing.expect(!kb.shift);
-    applyKey(&t, &kb, 0); // types 'a'
-    try std.testing.expectEqualStrings("Aa", t.buf[0..t.len]);
-    applyKey(&t, &kb, 2); // backspace
-    try std.testing.expectEqualStrings("A", t.buf[0..t.len]);
-    applyKey(&t, &kb, 99); // out-of-range no-op
+    applyKey(&t, &kb, 0);
+    try std.testing.expectEqualStrings("Aa", t.slice());
+    applyKey(&t, &kb, 2);
+    try std.testing.expectEqualStrings("A", t.slice());
+    applyKey(&t, &kb, 99);
     try std.testing.expectEqual(@as(u8, 1), t.len);
-    applyKey(&t, &kb, 3); // enter commits
+    applyKey(&t, &kb, 3);
     try std.testing.expect(t.committed);
 
     for (0..text_max + 8) |_| append(&t, 'x');

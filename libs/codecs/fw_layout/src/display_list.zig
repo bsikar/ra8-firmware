@@ -61,11 +61,9 @@ pub const PaintOp = struct {
     border_left: u16 = 0,
     baseline_y: i32 = 0,
     text: []const u8 = "",
-    link_index: u32 = no_link,
+    link_index: ?u32 = null,
     page_index: u32 = 0,
 };
-
-pub const no_link: u32 = std.math.maxInt(u32);
 
 pub const Page = struct {
     op_first: u32 = 0,

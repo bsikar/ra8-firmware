@@ -350,8 +350,11 @@ fn buildIfRa8Gpt(pb: *ws.PkgBuilder) void {
 
 fn buildFwApp(pb: *ws.PkgBuilder) void {
     const core_mod = pb.depMod("fw_core", "fw_core");
+    _ = pb.addModule("fw_app", .{
+        .root_source_file = pb.path("src/fw_app.zig"),
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+    });
     const exports = [_]struct { name: []const u8, src: []const u8 }{
-        .{ .name = "fw_app", .src = "src/internal/root.zig" },
         .{ .name = "module_pack", .src = "src/internal/module_pack.zig" },
         .{ .name = "test_key", .src = "tools/test_key.zig" },
         .{ .name = "appimg_verify", .src = "src/internal/appimg_verify.zig" },
@@ -405,25 +408,22 @@ fn buildFwModemAt(pb: *ws.PkgBuilder) void {
 
 fn buildFwOta(pb: *ws.PkgBuilder) void {
     const core_mod = pb.depMod("fw_core", "fw_core");
-    _ = pb.addModule("fw_ota", .{
-        .root_source_file = pb.path("src/fw_ota.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
     const upd = pb.dependency("fw_update", .{ .target = pb.target, .optimize = pb.optimize });
-    const lib_mod = pb.mod("src/ota.zig", &.{
+    const ota_imps = [_]Import{
         .{ .name = "fw_core", .module = core_mod },
         .{ .name = "err", .module = upd.module("err") },
         .{ .name = "pipeline", .module = upd.module("pipeline") },
         .{ .name = "session", .module = upd.module("session") },
         .{ .name = "bundle", .module = upd.module("bundle") },
-    }, true);
-    const lib = pb.staticLib("fw_ota", lib_mod, .{});
-    const reset_hook = pb.b.addObject(.{
-        .name = "fw_ota_reset_hook",
-        .root_module = pb.mod("src/reset_hook.zig", &.{}, null),
+    };
+    const ota_mod = pb.addModule("fw_ota", .{
+        .root_source_file = pb.path("src/fw_ota.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .pic = true,
+        .imports = &ota_imps,
     });
-    lib.root_module.addObject(reset_hook);
+    _ = pb.staticLib("fw_ota", ota_mod, .{});
 }
 
 fn buildFwTls(pb: *ws.PkgBuilder) void {
@@ -573,7 +573,6 @@ fn buildFwJpeg(pb: *ws.PkgBuilder) void {
 
 fn buildFwKeyboard(pb: *ws.PkgBuilder) void {
     const imps = [_]Import{
-        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "fw_ui_core", .module = pb.depMod("fw_ui", "core") },
     };
     const core_kbd = pb.addModule("core", .{

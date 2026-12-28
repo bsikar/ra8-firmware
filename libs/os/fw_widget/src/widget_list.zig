@@ -36,7 +36,7 @@ pub const List = extern struct {
     paint: ?*const Paint,
     rows: ?[*]const Row,
     count: u16,
-    on_select: ?*const fn (w: *Widget, action_id: u16) callconv(.c) void,
+    on_select: ?*const fn (w: *Widget, action_id: u16) void,
     bg: u32,
     title_fg: u32,
     subtitle_fg: u32,
@@ -50,7 +50,7 @@ pub const List = extern struct {
     text_face: paint.Face = .sans,
     text_weight: paint.Weight = .regular,
     text_size: paint.TextSize = .default,
-    on_select_element: ?*const fn (w: *Widget, row: u16, element: u8, action_id: u16) callconv(.c) void = null,
+    on_select_element: ?*const fn (w: *Widget, row: u16, element: u8, action_id: u16) void = null,
     selected_element: u8 = 0,
 };
 
@@ -132,7 +132,7 @@ fn drawToggle(b: *const Paint, row: Row, bounds: Rect, list: *const List) void {
         }
     }
 }
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const list: *const List = @ptrCast(@alignCast(w.ctx orelse return));
     const b = list.paint orelse return;
     if (b.fill_rect == null) return;
@@ -181,7 +181,7 @@ fn render(w: *Widget) callconv(.c) void {
         }
     }
 }
-fn onInput(w: *Widget, e: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, e: *const Event) bool {
     const list: *List = @ptrCast(@alignCast(w.ctx orelse return false));
     if (e.kind != .touch) return false;
     const i = hitRow(w.rect, list.row_height, list.count, e.y) orelse return false;
@@ -211,10 +211,10 @@ fn onInput(w: *Widget, e: *const Event) callconv(.c) bool {
     return true;
 }
 const vtable: Vtable = .{ .measure = null, .render = render, .on_input = onInput };
-pub fn fw_widget_list_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_list_vtable() *const Vtable {
     return &vtable;
 }
-pub fn fw_widget_list_init(w: ?*Widget, list: ?*List) callconv(.c) u16 {
+pub fn fw_widget_list_init(w: ?*Widget, list: ?*List) u16 {
     const widget = w orelse return types.refuseNull("fw_widget_list", "w must not be nullptr");
     const descriptor = list orelse return types.refuseNull("fw_widget_list", "list must not be nullptr");
     widget.vt = &vtable;

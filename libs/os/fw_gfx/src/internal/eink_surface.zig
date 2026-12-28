@@ -233,7 +233,7 @@ pub const EinkSurface = struct {
         }
     }
 
-    fn plotCallback(user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
+    fn plotCallback(user: ?*anyopaque, x: i32, y: i32, color: u32) void {
         const self: *EinkSurface = @ptrCast(@alignCast(user orelse return));
         self.plot(x, y, color);
     }

@@ -31,42 +31,42 @@ fn record(call: Call) void {
     calls.appendBounded(call) catch unreachable;
 }
 
-fn fill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+fn fill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
     record(.{ .fill = .{ x, y, w, h, color } });
 }
-fn line(_: ?*anyopaque, x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) void {
+fn line(_: ?*anyopaque, x0: i32, y0: i32, x1: i32, y1: i32, color: u32) void {
     record(.{ .line = .{ x0, y0, x1, y1, color } });
 }
-fn blit(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, pixels: [*]const u8, stride: i32, format: u8) callconv(.c) void {
+fn blit(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, pixels: [*]const u8, stride: i32, format: u8) void {
     record(.{ .blit = .{ x, y, w, h, pixels[0], stride, format } });
 }
-fn push(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32) callconv(.c) void {
+fn push(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32) void {
     record(.{ .push = .{ x, y, w, h } });
 }
-fn pop(_: ?*anyopaque) callconv(.c) void {
+fn pop(_: ?*anyopaque) void {
     record(.pop);
 }
-fn alpha(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32, a: u8) callconv(.c) void {
+fn alpha(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32, a: u8) void {
     record(.{ .alpha = .{ x, y, w, h, color, a } });
 }
-fn drawText(_: ?*anyopaque, x: i32, y: i32, _: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+fn drawText(_: ?*anyopaque, x: i32, y: i32, _: [*:0]const u8, fg: u32, bg: u32) void {
     record(.{ .text = .{ x, y, fg, bg } });
 }
-fn drawTextFace(_: ?*anyopaque, x: i32, y: i32, _: [*:0]const u8, family: u8, fg: u32, bg: u32) callconv(.c) void {
+fn drawTextFace(_: ?*anyopaque, x: i32, y: i32, _: [*:0]const u8, family: u8, fg: u32, bg: u32) void {
     record(.{ .text_face = .{ x, y, family, fg, bg } });
 }
-fn drawTextStyle(_: ?*anyopaque, x: i32, y: i32, _: [*:0]const u8, family: u8, stroke: u8, size: u8, fg: u32, bg: u32) callconv(.c) void {
+fn drawTextStyle(_: ?*anyopaque, x: i32, y: i32, _: [*:0]const u8, family: u8, stroke: u8, size: u8, fg: u32, bg: u32) void {
     record(.{ .text_style = .{ x, y, family, stroke, size, fg, bg } });
 }
-fn textSize(_: ?*anyopaque, _: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+fn textSize(_: ?*anyopaque, _: [*:0]const u8, out_w: *i32, out_h: *i32) void {
     out_w.* = 12;
     out_h.* = 16;
 }
-fn textSizeFace(_: ?*anyopaque, _: [*:0]const u8, family: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+fn textSizeFace(_: ?*anyopaque, _: [*:0]const u8, family: u8, out_w: *i32, out_h: *i32) void {
     out_w.* = 20 + family;
     out_h.* = 22;
 }
-fn textSizeStyle(_: ?*anyopaque, _: [*:0]const u8, family: u8, stroke: u8, size: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+fn textSizeStyle(_: ?*anyopaque, _: [*:0]const u8, family: u8, stroke: u8, size: u8, out_w: *i32, out_h: *i32) void {
     out_w.* = 30 + family + stroke + size;
     out_h.* = 34;
 }
@@ -229,7 +229,7 @@ test "normalizeTextSize, hasText, hasMeasure, fillBox, and drawTextInRect share 
 test "line fallback handles extreme endpoint span without i32 overflow" {
     var last_w: i32 = 0;
     const Hooks = struct {
-        fn fill(user: ?*anyopaque, _: i32, _: i32, w: i32, _: i32, _: u32) callconv(.c) void {
+        fn fill(user: ?*anyopaque, _: i32, _: i32, w: i32, _: i32, _: u32) void {
             const out: *i32 = @ptrCast(@alignCast(user.?));
             out.* = w;
         }

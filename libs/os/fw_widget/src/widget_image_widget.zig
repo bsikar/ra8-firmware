@@ -31,7 +31,7 @@ pub const ImageWidget = extern struct {
 
 const tag = "fw_widget_image";
 
-fn render(widget: *Widget) callconv(.c) void {
+fn render(widget: *Widget) void {
     const descriptor: *const ImageWidget = @ptrCast(@alignCast(widget.ctx orelse return));
     const backend = descriptor.paint orelse return;
     const pixels = descriptor.pixels;
@@ -51,12 +51,12 @@ fn render(widget: *Widget) callconv(.c) void {
 const vtable: Vtable = .{ .measure = null, .render = render, .on_input = null };
 
 /// Shared vtable backing every image widget.
-pub fn fw_widget_image_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_image_vtable() *const Vtable {
     return &vtable;
 }
 
 /// Bind  to a decoded greyscale bitmap or placeholder.
-pub fn fw_widget_image_init(widget: ?*Widget, descriptor: ?*ImageWidget) callconv(.c) u16 {
+pub fn fw_widget_image_init(widget: ?*Widget, descriptor: ?*ImageWidget) u16 {
     const instance = widget orelse return types.refuseNull(tag, "widget must not be nullptr");
     const image_descriptor = descriptor orelse return types.refuseNull(tag, "image must not be nullptr");
     if (image_descriptor.scale != .fit and image_descriptor.scale != .fill) return types.err.invalid_arg;

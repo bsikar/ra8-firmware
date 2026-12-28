@@ -72,9 +72,9 @@ pub const Vtable = extern struct {
         avail_h: i32,
         out_w: *i32,
         out_h: *i32,
-    ) callconv(.c) void,
-    render: ?*const fn (w: *Widget) callconv(.c) void,
-    on_input: ?*const fn (w: *Widget, event: *const Event) callconv(.c) bool,
+    ) void,
+    render: ?*const fn (w: *Widget) void,
+    on_input: ?*const fn (w: *Widget, event: *const Event) bool,
 };
 
 /// Widget instance of the published ABI (`fw_widget_t`).

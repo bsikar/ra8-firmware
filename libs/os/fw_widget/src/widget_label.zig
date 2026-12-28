@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the text-label leaf widget: what used to be
-//! `src/fw_widget_label.c`. It owns the label descriptor, the one immutable
+//! Pure-Zig API for the text-label leaf widget: what used to be
+//! `fw_widget`. It owns the label descriptor, the one immutable
 //! label vtable, and the two published entry points. The widget tree's shared
 //! types live in `widget_abi_types.zig` and the geometry in `internal/paint.zig`,
 //! so this file is binding plus dispatch and nothing else.
@@ -75,7 +75,7 @@ comptime {
 /// Every guard is a single condition, so a label with no descriptor, no paint
 /// backend, no text or no `draw_text` is a no-op in exactly the place the C
 /// returned, and the background fill still lands whenever there is a backend.
-fn renderLabel(w: *Widget) callconv(.c) void {
+fn renderLabel(w: *Widget) void {
     const label: *const Label = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = label.paint orelse return;
 
@@ -211,13 +211,13 @@ const label_vtable: Vtable = .{
 };
 
 /// `fw_widget_label_vtable`: the shared label vtable, in static storage.
-pub fn fw_widget_label_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_label_vtable() *const Vtable {
     return &label_vtable;
 }
 
 /// `fw_widget_label_init`: bind `w` to render `label`. The caller still sets
 /// `w`'s `fixed` / `flex` for its parent's layout.
-pub export fn fw_widget_label_init(w: ?*Widget, label: ?*Label) callconv(.c) u16 {
+pub fn fw_widget_label_init(w: ?*Widget, label: ?*Label) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = label orelse return types.refuseNull(tag, "label must not be nullptr");
 

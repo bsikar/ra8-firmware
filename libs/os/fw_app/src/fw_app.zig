@@ -1,11 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported exported API for `fw_app`. The table arithmetic and
+//! Pure-Zig module API for `fw_app` (no C-ABI archive exports). The table arithmetic and
 //! the back-stack rule live in `internal/root.zig`; this file owns the
-//! exported symbols, the caller-owned struct layouts, the pointer guards in
-//! their original order, the `ra8_err_t` mapping, and the diagnostic lines the
-//! C emitted through `RA8_CHECK_NULL_PTR`.
+//! caller-owned registry/nav structs, argument validation, status code
+//! mapping, and diagnostic error logging.
 //!
 //! Guard order is part of the contract. `fw_app_register` reports a duplicate
 //! id before a full registry, `fw_app_uninstall` refuses a core app before it
@@ -40,7 +39,7 @@ pub const AppError = enum(u16) {
     null_ptr = 0x504,
 };
 
-/// Component tag on the library's log lines, matching the C's `s_tag`.
+/// Component tag for diagnostic error logs.
 const tag = "fw_app";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
@@ -96,7 +95,7 @@ pub const Nav = extern struct {
     depth: u16 = 0,
 };
 
-// The four layouts above are the published C ABI. Offsets are asserted in
+// Fixed struct layout invariants verified in
 // pointer-width multiples so they hold on the 64-bit host and on 32-bit Arm.
 comptime {
     const word = @sizeOf(usize);
@@ -125,7 +124,8 @@ comptime {
     std.debug.assert(@sizeOf(AppState) == 1);
 }
 
-const Table = implementation.Table(App);
+pub const Table = implementation.Table(App);
+pub const core = implementation;
 
 const empty_slots: []?*App = &[_]?*App{};
 
@@ -133,7 +133,7 @@ const empty_slots: []?*App = &[_]?*App{};
 ///
 /// A registry whose `apps` is NULL holds nothing: `fw_app_registry_init`
 /// rejects NULL storage, so this only shields a hand-built registry from the
-/// dereference the C would have made.
+/// dereference the implementation would have made.
 fn liveSlots(reg: *const Registry) []?*App {
     const base = reg.apps orelse return empty_slots;
     return base[0..reg.count];
@@ -157,11 +157,11 @@ fn activeSlot(reg: *const Registry) ?*App {
 // Registry lifecycle
 
 /// Bind a registry to caller-owned pointer storage (empty, no focus).
-pub export fn fw_app_registry_init(
+pub fn fw_app_registry_init(
     reg: ?*Registry,
     storage: ?[*]?*App,
     cap: u16,
-) callconv(.c) u16 {
+) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const slots = storage orelse return rejectNull("storage must not be nullptr");
     if (cap == 0) return code(.invalid_arg);
@@ -177,7 +177,7 @@ pub fn fw_app_find(
     reg: ?*const Registry,
     id: u16,
     out_idx: ?*i16,
-) callconv(.c) u16 {
+) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const out = out_idx orelse return rejectNull("out_idx must not be nullptr");
     out.* = Table.find(liveSlots(registry), id);
@@ -185,7 +185,7 @@ pub fn fw_app_find(
 }
 
 /// Register an app (running its `init` once) and add it to the registry.
-pub export fn fw_app_register(reg: ?*Registry, app: ?*App) callconv(.c) u16 {
+pub fn fw_app_register(reg: ?*Registry, app: ?*App) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const instance = app orelse return rejectNull("app must not be nullptr");
     const vtable = instance.vt orelse return rejectNull("app->vt must not be nullptr");
@@ -209,7 +209,7 @@ pub export fn fw_app_register(reg: ?*Registry, app: ?*App) callconv(.c) u16 {
 // Focus and routing
 
 /// Focus the app with `id`, running the focus lifecycle.
-pub export fn fw_app_launch(reg: ?*Registry, id: u16) callconv(.c) u16 {
+pub fn fw_app_launch(reg: ?*Registry, id: u16) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const target = Table.find(liveSlots(registry), id);
     if (target == none_index) return code(.not_found);
@@ -232,7 +232,7 @@ pub export fn fw_app_launch(reg: ?*Registry, id: u16) callconv(.c) u16 {
 }
 
 /// Report the currently focused app (null when none).
-pub export fn fw_app_active(reg: ?*const Registry, out_app: ?*?*App) callconv(.c) u16 {
+pub fn fw_app_active(reg: ?*const Registry, out_app: ?*?*App) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const out = out_app orelse return rejectNull("out_app must not be nullptr");
     out.* = activeSlot(registry);
@@ -240,11 +240,11 @@ pub export fn fw_app_active(reg: ?*const Registry, out_app: ?*?*App) callconv(.c
 }
 
 /// Route an input event to the focused app.
-pub export fn fw_app_route_input(
+pub fn fw_app_route_input(
     reg: ?*Registry,
     event: ?*const WidgetEvent,
     out_handled: ?*bool,
-) callconv(.c) u16 {
+) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const input = event orelse return rejectNull("ev must not be nullptr");
     const handled = out_handled orelse return rejectNull("out_handled must not be nullptr");
@@ -259,7 +259,7 @@ pub export fn fw_app_route_input(
 }
 
 /// Run the focused app's per-frame `tick` (no-op when there is none).
-pub fn fw_app_tick(reg: ?*Registry) callconv(.c) u16 {
+pub fn fw_app_tick(reg: ?*Registry) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     if (registry.active == none_index) return code(.ok);
     if (activeSlot(registry)) |app| {
@@ -271,7 +271,7 @@ pub fn fw_app_tick(reg: ?*Registry) callconv(.c) u16 {
 }
 
 /// Run the focused app's `render` (on-target; no-op when there is none).
-pub export fn fw_app_render(reg: ?*Registry) callconv(.c) u16 {
+pub fn fw_app_render(reg: ?*Registry) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     if (registry.active == none_index) return code(.ok);
     if (activeSlot(registry)) |app| {
@@ -283,7 +283,7 @@ pub export fn fw_app_render(reg: ?*Registry) callconv(.c) u16 {
 }
 
 /// Number of registered apps (for the launcher to list).
-pub export fn fw_app_count(reg: ?*const Registry, out_count: ?*u16) callconv(.c) u16 {
+pub fn fw_app_count(reg: ?*const Registry, out_count: ?*u16) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const out = out_count orelse return rejectNull("out_count must not be nullptr");
     out.* = registry.count;
@@ -291,11 +291,11 @@ pub export fn fw_app_count(reg: ?*const Registry, out_count: ?*u16) callconv(.c)
 }
 
 /// App at registry index `idx` (launcher enumeration).
-pub export fn fw_app_at(
+pub fn fw_app_at(
     reg: ?*const Registry,
     idx: u16,
     out_app: ?*?*App,
-) callconv(.c) u16 {
+) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const out = out_app orelse return rejectNull("out_app must not be nullptr");
     if (!implementation.inRange(idx, registry.count)) return code(.out_of_range);
@@ -306,12 +306,12 @@ pub export fn fw_app_at(
 // Navigation back-stack
 
 /// Bind a navigation back-stack to a registry and caller-owned storage.
-pub export fn fw_app_nav_init(
+pub fn fw_app_nav_init(
     nav: ?*Nav,
     reg: ?*Registry,
     storage: ?[*]u16,
     cap: u16,
-) callconv(.c) u16 {
+) u16 {
     const navigation = nav orelse return rejectNull("nav must not be nullptr");
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const trail = storage orelse return rejectNull("storage must not be nullptr");
@@ -324,7 +324,7 @@ pub export fn fw_app_nav_init(
 }
 
 /// Focus app `id`, pushing the outgoing app onto the back-stack.
-pub export fn fw_app_nav_go(nav: ?*Nav, id: u16) callconv(.c) u16 {
+pub fn fw_app_nav_go(nav: ?*Nav, id: u16) u16 {
     const navigation = nav orelse return rejectNull("nav must not be nullptr");
     const registry = navigation.reg orelse return rejectNull("nav->reg must not be nullptr");
 
@@ -347,7 +347,7 @@ pub export fn fw_app_nav_go(nav: ?*Nav, id: u16) callconv(.c) u16 {
 }
 
 /// Focus the app at registry index `idx` (launcher select-by-position).
-pub export fn fw_app_nav_go_index(nav: ?*Nav, idx: u16) callconv(.c) u16 {
+pub fn fw_app_nav_go_index(nav: ?*Nav, idx: u16) u16 {
     const navigation = nav orelse return rejectNull("nav must not be nullptr");
     const registry = navigation.reg orelse return rejectNull("nav->reg must not be nullptr");
 
@@ -359,7 +359,7 @@ pub export fn fw_app_nav_go_index(nav: ?*Nav, idx: u16) callconv(.c) u16 {
 }
 
 /// Return to the most recently pushed app (pop the back-stack).
-pub export fn fw_app_nav_back(nav: ?*Nav, out_popped: ?*bool) callconv(.c) u16 {
+pub fn fw_app_nav_back(nav: ?*Nav, out_popped: ?*bool) u16 {
     const navigation = nav orelse return rejectNull("nav must not be nullptr");
     const registry = navigation.reg orelse return rejectNull("nav->reg must not be nullptr");
     const popped = out_popped orelse return rejectNull("out_popped must not be nullptr");
@@ -377,7 +377,7 @@ pub export fn fw_app_nav_back(nav: ?*Nav, out_popped: ?*bool) callconv(.c) u16 {
 }
 
 /// Current back-stack depth.
-pub export fn fw_app_nav_depth(nav: ?*const Nav, out_depth: ?*u16) callconv(.c) u16 {
+pub fn fw_app_nav_depth(nav: ?*const Nav, out_depth: ?*u16) u16 {
     const navigation = nav orelse return rejectNull("nav must not be nullptr");
     const out = out_depth orelse return rejectNull("out_depth must not be nullptr");
     out.* = navigation.depth;
@@ -387,11 +387,11 @@ pub export fn fw_app_nav_depth(nav: ?*const Nav, out_depth: ?*u16) callconv(.c) 
 // Lifecycle state and uninstall
 
 /// Report an app's lifecycle state, derived from the registry.
-pub export fn fw_app_state(
+pub fn fw_app_state(
     reg: ?*const Registry,
     id: u16,
     out_state: ?*AppState,
-) callconv(.c) u16 {
+) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const out = out_state orelse return rejectNull("out_state must not be nullptr");
     const index = Table.find(liveSlots(registry), id);
@@ -400,7 +400,7 @@ pub export fn fw_app_state(
 }
 
 /// Uninstall (unmount) a removable, non-focused app from the registry.
-pub export fn fw_app_uninstall(reg: ?*Registry, id: u16) callconv(.c) u16 {
+pub fn fw_app_uninstall(reg: ?*Registry, id: u16) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     const index = Table.find(liveSlots(registry), id);
     if (index == none_index) return code(.not_found);
@@ -443,7 +443,7 @@ pub const AppImgMsg = extern struct {
     tail_len: u32 = 0,
 };
 
-/// Ed25519 verify backend as the C declares it (`ra8_appimg_verify_fn`).
+/// Ed25519 verify backend as the implementation declares it (`ra8_appimg_verify_fn`).
 pub const AppImgVerifyFn = *const fn (
     ctx: ?*anyopaque,
     msg: *const AppImgMsg,
@@ -489,7 +489,7 @@ comptime {
 
 /// The production Ed25519 verify backend (`ra8_appimg_ed25519_verify`), the
 /// platform's supply of the verify seam `ra8_appimg_verify` consumes
-/// (RA8FW-291). Re-exported so the C links it out of this archive.
+/// (RA8FW-291). Re-exported so the implementation links it out of this archive.
 pub const ed25519_backend = @import("internal/ed25519_backend.zig");
 
 comptime {
@@ -497,7 +497,7 @@ comptime {
     _ = ed25519_backend;
 }
 
-/// Map a format refusal onto the `ra8_err_t` the C returned for it.
+/// Map a format refusal onto the `ra8_err_t` the implementation returned for it.
 fn imageCode(err: appimg.Error) u16 {
     return code(switch (err) {
         appimg.Error.Validation => .validation_failed,
@@ -507,9 +507,9 @@ fn imageCode(err: appimg.Error) u16 {
     });
 }
 
-/// Map an admission refusal onto the `ra8_err_t` the C returned for it.
+/// Map an admission refusal onto the `ra8_err_t` the implementation returned for it.
 ///
-/// A failed signature reports `crc_mismatch`, as the C did: the gate tells a
+/// A failed signature reports `crc_mismatch`, as the implementation did: the gate tells a
 /// caller the image did not authenticate without telling an attacker which of
 /// the backend's refusals produced that.
 fn admissionCode(err: appimg_verify.Error) u16 {
@@ -521,11 +521,11 @@ fn admissionCode(err: appimg_verify.Error) u16 {
 }
 
 /// Read and validate a `.fwapp` header from the head of a file image.
-pub export fn ra8_appimg_parse(
+pub fn ra8_appimg_parse(
     bytes: ?[*]const u8,
     len: usize,
     out: ?*AppImgHeader,
-) callconv(.c) u16 {
+) u16 {
     const base = bytes orelse return rejectNull("bytes must not be nullptr");
     const sink = out orelse return rejectNull("out must not be nullptr");
 
@@ -539,7 +539,7 @@ pub fn ra8_appimg_signed_span(
     header: ?*const AppImgHeader,
     len: usize,
     out: ?*AppImgSpan,
-) callconv(.c) u16 {
+) u16 {
     if (out) |sink| sink.* = .{};
     const image = header orelse return rejectNull("header must not be nullptr");
     const sink = out orelse return rejectNull("out must not be nullptr");
@@ -554,7 +554,7 @@ pub fn ra8_appimg_payload_span(
     header: ?*const AppImgHeader,
     len: usize,
     out: ?*AppImgSpan,
-) callconv(.c) u16 {
+) u16 {
     if (out) |sink| sink.* = .{};
     const image = header orelse return rejectNull("header must not be nullptr");
     const sink = out orelse return rejectNull("out must not be nullptr");
@@ -569,7 +569,7 @@ pub fn ra8_appimg_icon_span(
     header: ?*const AppImgHeader,
     len: usize,
     out: ?*AppImgSpan,
-) callconv(.c) u16 {
+) u16 {
     if (out) |sink| sink.* = .{};
     const image = header orelse return rejectNull("header must not be nullptr");
     const sink = out orelse return rejectNull("out must not be nullptr");
@@ -580,13 +580,13 @@ pub fn ra8_appimg_icon_span(
 }
 
 /// Retrieve a pointer to the app icon data from an `.fwapp` image buffer.
-pub export fn ra8_appimg_get_icon(
+pub fn ra8_appimg_get_icon(
     header: ?*const AppImgHeader,
     bytes: ?[*]const u8,
     len: usize,
     out_icon: ?*?[*]const u8,
     out_len: ?*usize,
-) callconv(.c) u16 {
+) u16 {
     if (out_icon) |sink| sink.* = null;
     if (out_len) |sink| sink.* = 0;
     const image = header orelse return rejectNull("header must not be nullptr");
@@ -610,7 +610,7 @@ pub export fn ra8_appimg_get_icon(
 pub fn ra8_appimg_capabilities_permitted(
     header: ?*const AppImgHeader,
     granted: u32,
-) callconv(.c) u16 {
+) u16 {
     const image = header orelse return rejectNull("header must not be nullptr");
 
     const refusal = appimg.capabilitiesPermitted(image.*, granted) orelse return code(.ok);
@@ -628,7 +628,7 @@ pub fn ra8_appimg_signed_message(
     bytes: ?[*]const u8,
     len: usize,
     out: ?*AppImgMsg,
-) callconv(.c) u16 {
+) u16 {
     if (out) |sink| sink.* = .{};
     const image = header orelse return rejectNull("header must not be nullptr");
     const base = bytes orelse return rejectNull("bytes must not be nullptr");
@@ -645,9 +645,9 @@ pub fn ra8_appimg_signed_message(
     return code(.ok);
 }
 
-/// Bridge from the Zig `Backend` seam to the C function pointer.
+/// Bridge from the Zig `Backend` seam to the NSC/verification callback.
 ///
-/// The C backend answers with an open `ra8_err_t`, and only success is an
+/// The verification callback returns a `u16` status code, and only success is an
 /// admission: every other code, recognised or not, is a refusal. Exactly one
 /// of them is distinguished, `not_supported`, because a platform with no
 /// Ed25519 at all is a different fact from an image that failed to verify.
@@ -682,8 +682,8 @@ pub fn ra8_appimg_verify(
     bytes: ?[*]const u8,
     len: usize,
     out_header: ?*AppImgHeader,
-) callconv(.c) u16 {
-    if (out_header) |sink| sink.* = std.mem.zeroes(AppImgHeader);
+) u16 {
+    if (out_header) |sink| @memset(std.mem.asBytes(sink), 0);
     const gate = verifier orelse return rejectNull("verifier must not be nullptr");
     const base = bytes orelse return rejectNull("bytes must not be nullptr");
     const sink = out_header orelse return rejectNull("out_header must not be nullptr");

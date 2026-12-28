@@ -44,22 +44,22 @@ pub fn table(comptime Target: type, comptime Paint: type, target: *Target, compt
             return @ptrCast(@alignCast(user orelse return null));
         }
 
-        fn fillRect(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+        fn fillRect(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
             const c = targetOf(user) orelse return;
             c.fill(.{ .x = x, .y = y, .w = w, .h = h }, color);
         }
 
-        fn fillRectAlpha(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32, alpha: u8) callconv(.c) void {
+        fn fillRectAlpha(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32, alpha: u8) void {
             const c = targetOf(user) orelse return;
             c.fillAlpha(.{ .x = x, .y = y, .w = w, .h = h }, color, alpha);
         }
 
-        fn drawLine(user: ?*anyopaque, x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) void {
+        fn drawLine(user: ?*anyopaque, x0: i32, y0: i32, x1: i32, y1: i32, color: u32) void {
             const c = targetOf(user) orelse return;
             c.line(x0, y0, x1, y1, color);
         }
 
-        fn blit(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, pixels: [*]const u8, stride: i32, format: u8) callconv(.c) void {
+        fn blit(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, pixels: [*]const u8, stride: i32, format: u8) void {
             const c = targetOf(user) orelse return;
             if (w <= 0 or h <= 0 or stride <= 0) return;
             const rows: usize = @intCast(h);
@@ -82,27 +82,27 @@ pub fn table(comptime Target: type, comptime Paint: type, target: *Target, compt
             c.blit(.{ .x = x, .y = y, .w = w, .h = h }, pixels[0..len], pitch, kind);
         }
 
-        fn pushClip(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32) callconv(.c) void {
+        fn pushClip(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32) void {
             const c = targetOf(user) orelse return;
             c.pushClip(.{ .x = x, .y = y, .w = w, .h = h });
         }
 
-        fn popClip(user: ?*anyopaque) callconv(.c) void {
+        fn popClip(user: ?*anyopaque) void {
             const c = targetOf(user) orelse return;
             c.popClip();
         }
 
-        fn drawText(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+        fn drawText(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
             const c = targetOf(user) orelse return;
             c.drawText(str, x, y, fg, bg);
         }
 
-        fn drawTextFace(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, family: u8, fg: u32, bg: u32) callconv(.c) void {
+        fn drawTextFace(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, family: u8, fg: u32, bg: u32) void {
             const c = targetOf(user) orelse return;
             c.drawTextFace(str, x, y, face(family), fg, bg);
         }
 
-        fn drawTextStyle(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, family: u8, stroke: u8, size: u8, fg: u32, bg: u32) callconv(.c) void {
+        fn drawTextStyle(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, family: u8, stroke: u8, size: u8, fg: u32, bg: u32) void {
             const c = targetOf(user) orelse return;
             c.drawTextStyle(str, x, y, face(family), weight(stroke), size, fg, bg);
         }
@@ -112,15 +112,15 @@ pub fn table(comptime Target: type, comptime Paint: type, target: *Target, compt
             out_h.* = @intCast(extent.height);
         }
 
-        fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+        fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
             store(Target.measureText(str, .sans), out_w, out_h);
         }
 
-        fn textSizeFace(_: ?*anyopaque, str: [*:0]const u8, family: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+        fn textSizeFace(_: ?*anyopaque, str: [*:0]const u8, family: u8, out_w: *i32, out_h: *i32) void {
             store(Target.measureText(str, face(family)), out_w, out_h);
         }
 
-        fn textSizeStyle(_: ?*anyopaque, str: [*:0]const u8, family: u8, stroke: u8, size: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+        fn textSizeStyle(_: ?*anyopaque, str: [*:0]const u8, family: u8, stroke: u8, size: u8, out_w: *i32, out_h: *i32) void {
             store(Target.measureTextStyle(str, face(family), weight(stroke), size), out_w, out_h);
         }
     };

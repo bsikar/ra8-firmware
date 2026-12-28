@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the checkbox toggle leaf widget. It paints and routes
+//! Pure-Zig API for the checkbox toggle leaf widget. It paints and routes
 //! through the shared widget paint backend, with all mutable state kept in the
 //! caller-owned descriptor.
 
@@ -53,7 +53,7 @@ comptime {
     if (@offsetOf(Toggle, "checked") != 2 * ptr + 20) @compileError("fw_widget_toggle_t checked offset");
 }
 
-fn renderToggle(w: *Widget) callconv(.c) void {
+fn renderToggle(w: *Widget) void {
     const toggle: *const Toggle = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = toggle.paint orelse return;
     if (backend.fill_rect == null) return;
@@ -81,7 +81,7 @@ fn renderToggle(w: *Widget) callconv(.c) void {
     ops.drawTextInRect(backend, label_rect, label, 0, .left, toggle.text_face, toggle.text_weight, toggle.text_size, toggle.fg, toggle.bg);
 }
 
-fn onToggleInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onToggleInput(w: *Widget, event: *const Event) bool {
     const toggle: *Toggle = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
     toggle.checked = !toggle.checked;
@@ -92,12 +92,12 @@ fn onToggleInput(w: *Widget, event: *const Event) callconv(.c) bool {
 const toggle_vtable: Vtable = .{ .measure = null, .render = renderToggle, .on_input = onToggleInput };
 
 /// Return the shared vtable backing every checkbox toggle.
-pub fn fw_widget_toggle_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_toggle_vtable() *const Vtable {
     return &toggle_vtable;
 }
 
 /// Bind a widget instance to a caller-owned checkbox toggle descriptor.
-pub fn fw_widget_toggle_init(w: ?*Widget, toggle: ?*Toggle) callconv(.c) u16 {
+pub fn fw_widget_toggle_init(w: ?*Widget, toggle: ?*Toggle) u16 {
     const widget = w orelse return types.refuseNull("fw_widget_toggle", "w must not be nullptr");
     const descriptor = toggle orelse return types.refuseNull("fw_widget_toggle", "toggle must not be nullptr");
     widget.vt = fw_widget_toggle_vtable();

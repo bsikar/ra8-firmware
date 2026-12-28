@@ -60,7 +60,7 @@ const Recorder = struct {
         presses_seen = 0;
     }
 
-    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
     }
 
@@ -71,7 +71,7 @@ const Recorder = struct {
         _: [*:0]const u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void {
+    ) void {
         draws.appendBounded(.{ .x = x, .y = y, .fg = fg, .bg = bg }) catch unreachable;
     }
 };
@@ -79,7 +79,7 @@ const Recorder = struct {
 /// Observed by the `on_press` hook so the callback order can be asserted.
 var presses_seen: u32 = 0;
 
-fn onPress(w: *abi.Widget) callconv(.c) void {
+fn onPress(w: *abi.Widget) void {
     const button: *const abi.Button = @ptrCast(@alignCast(w.ctx.?));
     presses_seen = button.presses;
 }

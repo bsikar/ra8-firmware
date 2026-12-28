@@ -542,20 +542,28 @@ pub const FwGfxToneMap = extern struct {
     up_threshold: [k_ra8_gfx_tone_domain]u16 = @splat(0),
 };
 
-pub extern const k_ra8_gfx_tone_lut_nominal: FwGfxToneLut;
-pub extern fn fw_gfx_tone_lut_validate(lut: ?*const FwGfxToneLut) callconv(.c) Ra8Err;
+pub const k_ra8_gfx_tone_lut_nominal: FwGfxToneLut = .{ .level_gray8 = fw_gfx.tone_lut_nominal.level_gray8 };
+pub fn fw_gfx_tone_lut_validate(lut: ?*const FwGfxToneLut) Ra8Err {
+    return fw_gfx.abi.fw_gfx_tone_lut_validate(if (lut) |ptr| @ptrCast(ptr) else null);
+}
 pub fn fw_gfx_tone_prepare(lut: ?*const FwGfxToneLut, out: ?*FwGfxToneMap) Ra8Err {
     return fw_gfx.abi.fw_gfx_tone_prepare(if (lut) |ptr| @ptrCast(ptr) else null, if (out) |ptr| @ptrCast(ptr) else null);
 }
-pub extern fn fw_gfx_tone_quantise(map: ?*const FwGfxToneMap, gray8: u8, thr: u8) callconv(.c) u8;
+pub fn fw_gfx_tone_quantise(map: ?*const FwGfxToneMap, gray8: u8, thr: u8) u8 {
+    return fw_gfx.abi.fw_gfx_tone_quantise(if (map) |ptr| @ptrCast(ptr) else null, gray8, thr);
+}
 
 pub const FwGfxDitherConst = u8;
 pub const k_ra8_gfx_dither_max_level: FwGfxDitherConst = 15;
 pub const k_ra8_gfx_dither_nib_shift: FwGfxDitherConst = 4;
 
-pub extern fn fw_gfx_dither_gray4_level(gray8: u8, x: i32, y: i32) callconv(.c) u8;
-pub extern fn fw_gfx_dither_gray4_level_tone(map: ?*const FwGfxToneMap, gray8: u8, x: i32, y: i32) callconv(.c) u8;
-pub extern fn fw_gfx_dither_gray8_to_gray4(
+pub fn fw_gfx_dither_gray4_level(gray8: u8, x: i32, y: i32) u8 {
+    return fw_gfx.abi.fw_gfx_dither_gray4_level(gray8, x, y);
+}
+pub fn fw_gfx_dither_gray4_level_tone(map: ?*const FwGfxToneMap, gray8: u8, x: i32, y: i32) u8 {
+    return fw_gfx.abi.fw_gfx_dither_gray4_level_tone(if (map) |ptr| @ptrCast(ptr) else null, gray8, x, y);
+}
+pub fn fw_gfx_dither_gray8_to_gray4(
     src: ?[*]const u8,
     w: i32,
     h: i32,
@@ -564,8 +572,10 @@ pub extern fn fw_gfx_dither_gray8_to_gray4(
     out: ?[*]u8,
     out_cap: u32,
     out_size: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_dither_gray8_to_gray4_tone(
+) Ra8Err {
+    return fw_gfx.abi.fw_gfx_dither_gray8_to_gray4(src, w, h, origin_x, origin_y, out, out_cap, out_size);
+}
+pub fn fw_gfx_dither_gray8_to_gray4_tone(
     map: ?*const FwGfxToneMap,
     src: ?[*]const u8,
     w: i32,
@@ -575,8 +585,12 @@ pub extern fn fw_gfx_dither_gray8_to_gray4_tone(
     out: ?[*]u8,
     out_cap: u32,
     out_size: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_blit_gray8_dither(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_gfx.abi.fw_gfx_dither_gray8_to_gray4_tone(if (map) |ptr| @ptrCast(ptr) else null, src, w, h, origin_x, origin_y, out, out_cap, out_size);
+}
+pub fn fw_gfx_blit_gray8_dither(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_blit_gray8_dither(src, w, h, dst_x, dst_y);
+}
 pub fn fw_gfx_blit_gray8_dither_tone(
     map: ?*const FwGfxToneMap,
     src: ?[*]const u8,
