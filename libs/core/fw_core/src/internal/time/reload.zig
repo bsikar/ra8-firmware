@@ -6,7 +6,7 @@
 //! One deliberate difference from the C this replaces. The C computed
 //! `cpu_hz / 1000 - 1` and then rejected a zero reload, which caught a clock
 //! in [1000, 1999]. A clock in [1, 999] divided to zero and the subtraction
-//! wrapped to 0xFFFFFFFF, so the check passed and the caller got `k_ra8_ok`
+//! wrapped to 0xFFFFFFFF, so the check passed and the caller got `err.ok`
 //! with a reload no SysTick can hold. This rejects every clock below two tick
 //! periods outright, which is what the header already promises.
 

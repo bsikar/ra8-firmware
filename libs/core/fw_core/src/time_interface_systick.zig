@@ -1,7 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The SysTick binding of the injectable time interface.
+//! COMPAT(@fw-final-integrator): legacy C-ABI SysTick binding of
+//! `g_ra8_time_interface_systick`. New Zig code should inject `fw_core.Clock`.
 //!
 //! `time_interface_systick` publishes a two-call vtable so a
 //! caller can be handed a fake clock in a test. This file is the production

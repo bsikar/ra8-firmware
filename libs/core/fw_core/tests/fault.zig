@@ -15,11 +15,11 @@ const crc32 = @import("fault_crc32");
 const record = @import("fault_record");
 
 fn emptyRecord() crashlog.Record {
-    return std.mem.zeroes(crashlog.Record);
+    return .{};
 }
 
 fn sampleFault(pc: u32) record.Last {
-    var last = std.mem.zeroes(record.Last);
+    var last: record.Last = .{};
     last.magic = record.magic.valid;
     last.exc_number = 3;
     last.frame.pc = pc;

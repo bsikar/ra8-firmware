@@ -5,7 +5,7 @@
 //!
 //! Every raw address in the timebase lives here so the driver above reads as
 //! a sequence of named register operations. The host suites reach these same
-//! addresses through the fake MMIO map (`tests/mocks/src/ra8_fake_mmap.c`),
+//! addresses through the fake MMIO map (`tests/mocks/src/ra8_fake_mmap.zig`),
 //! which is why the accessors are plain volatile loads and stores rather
 //! than anything conditional on the target.
 

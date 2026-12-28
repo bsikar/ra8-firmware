@@ -103,7 +103,7 @@ test "lookup finds ok at zero" {
     try std.testing.expectEqualStrings("ok", err_names.lookup(0));
 }
 
-test "lookup finds a code from each ra8_err.h group" {
+test "lookup finds a code from each err group" {
     try std.testing.expectEqualStrings("invalid_arg", err_names.lookup(0x103));
     try std.testing.expectEqualStrings("out_of_range", err_names.lookup(0x208));
     try std.testing.expectEqualStrings("rtos_mutex", err_names.lookup(0x304));

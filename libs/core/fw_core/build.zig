@@ -525,4 +525,12 @@ pub fn build(b: *std.Build) void {
     secure_tests.addImport("secure_compare", secure_compare);
     secure_tests.addImport("secure_scrub", secure_scrub);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = secure_tests })).step);
+
+    const di_tests = b.createModule(.{
+        .root_source_file = b.path("tests/di.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    di_tests.addImport("fw_core", exported_core);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = di_tests })).step);
 }

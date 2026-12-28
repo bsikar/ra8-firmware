@@ -4,7 +4,7 @@
 //! Host tests for the error sink pair.
 //!
 //! The fatal path itself is not callable from a Zig test: it ends in a trap
-//! by contract. `tests/misc/src/test_ra8_error_handler.c` covers that end,
+//! by contract. `tests/misc/tests/ra8_error_handler.zig` covers that end,
 //! catching the trap signal and longjmp-ing out. What is testable here is
 //! everything the fatal path decides BEFORE it stops, plus the whole of the
 //! non-fatal sink's substitution policy.

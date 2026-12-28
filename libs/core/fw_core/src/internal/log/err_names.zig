@@ -3,9 +3,8 @@
 //!
 //! Short ASCII names for `ra8_err_t` codes.
 //!
-//! This lived in ra8_log.c because the log backend is the only caller. The
-//! table is the authority for the spellings that reach a log line, so the
-//! codes are written out rather than imported: a renumbered `ra8_err.h` must
+//! The table is the authority for the spellings that reach a log line, so the
+//! codes are written out explicitly: a renumbered `fw_core.err` code must
 //! show up as a test failure here, not as a silently relabelled line.
 
 /// One code and the name a log line prints for it.
@@ -17,7 +16,7 @@ pub const Entry = struct {
 /// What a code with no entry prints as.
 pub const unknown: [:0]const u8 = "unknown";
 
-/// Every named code, in `ra8_err.h` order.
+/// Every named code, in `fw_core.err` group order.
 pub const table = [_]Entry{
     .{ .code = 0x000, .name = "ok" },
     .{ .code = 0x101, .name = "fail" },

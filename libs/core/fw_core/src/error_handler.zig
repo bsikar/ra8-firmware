@@ -18,6 +18,8 @@ const builtin = @import("builtin");
 
 const fatal = @import("error_fatal");
 
+// COMPAT(@fw-final-integrator): weak `ra8_fatal_error` and its extern log
+// calls are retained until downstream callers migrate onto `fw_core.Assert`.
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 
