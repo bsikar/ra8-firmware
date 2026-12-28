@@ -19,7 +19,7 @@ const k_ac_shift_byte: u5 = 8;
 const k_ac_byte_mask: u32 = 0xFF;
 const k_ac_free_unknown: u32 = 0xFFFFFFFF;
 
-const s_inject_backend = c.ra8_fs_backend_t{
+const s_inject_backend = c.Ra8FsBackend{
     .read_block = fat_dir.internal_inj_read,
     .write_block = fat_dir.internal_inj_write,
     .get_capacity = fat_dir.internal_inj_capacity,
@@ -39,9 +39,9 @@ fn buildFat32Vol() !void {
     fat_dir.internal_free_vol();
     fat_dir.s_disk.block_count = k_ac_f32_blocks;
     fat_dir.s_disk.byte_count = k_ac_f32_blocks * @as(u32, fat_dir.k_geo_blk_sz);
-    fat_dir.s_disk.bytes = @ptrCast(c.calloc(1, fat_dir.s_disk.byte_count));
-    try std.testing.expect(fat_dir.s_disk.bytes != null);
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    fat_dir.s_disk.bytes = try std.testing.allocator.alloc(u8, fat_dir.s_disk.byte_count);
+    @memset(fat_dir.s_disk.bytes, 0);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat32;
     opts.label = "ALLOCCOV";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fat_dir.s_backend, &opts));
@@ -55,7 +55,7 @@ fn readFsinfoFree() u32 {
         (@as(u32, fat_dir.s_disk.bytes[at + 3]) << (3 * k_ac_shift_byte));
 }
 
-fn seedFile(h: ?*c.ra8_fs_mount_t) !void {
+fn seedFile(h: ?*c.Ra8FsMount) !void {
     const payload: [k_ac_payload]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "DATA.BIN", &payload, payload.len));
 }
@@ -67,7 +67,7 @@ test "fs alloc: an out-of-range BPB_FSInfo is treated as absent" {
     fat_dir.s_disk.bytes[k_ac_bpb_off_fsi] = @intCast(k_ac_fsi_bad_lba & k_ac_byte_mask);
     fat_dir.s_disk.bytes[k_ac_bpb_off_fsi + 1] = @intCast((k_ac_fsi_bad_lba >> k_ac_shift_byte) & k_ac_byte_mask);
 
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     try seedFile(h);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -79,7 +79,7 @@ test "fs alloc: FSInfo seed reports its read failures" {
     try buildFat32Vol();
 
     armInject(k_ac_reads_locate);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_mount(&s_inject_backend, &h));
 
     armInject(k_ac_reads_sector);
@@ -94,7 +94,7 @@ test "fs alloc: FSInfo seed reports its read failures" {
 test "fs alloc: FSInfo writeback reports its I/O failures" {
     defer fat_dir.internal_free_vol();
     try buildFat32Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     try seedFile(h);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "DATA.BIN"));

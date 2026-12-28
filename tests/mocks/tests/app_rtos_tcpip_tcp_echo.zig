@@ -31,8 +31,8 @@ fn resetWorld() void {
     c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
 }
 
-fn makeNetxCfg() c.ra8_eth_cfg_t {
-    var cfg: c.ra8_eth_cfg_t = .{};
+fn makeNetxCfg() c.Ra8EthCfg {
+    var cfg: c.Ra8EthCfg = .{};
     @memcpy(&cfg.mac_address, &k_test_netx_mac);
     cfg.channel = 0;
     cfg.num_tx_descriptors = 0;
@@ -71,7 +71,7 @@ test "netx_tcp_echo: get_stats returns ok" {
     const cfg = makeNetxCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&cfg));
 
-    var stats: c.ra8_eth_stats_t = .{};
+    var stats: c.Ra8EthStats = .{};
     const err = c.ra8_eth_get_stats(&stats);
     try std.testing.expect(err == c.k_ra8_ok or err == c.k_ra8_err_not_initialized);
 }

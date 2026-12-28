@@ -202,7 +202,7 @@ test "canfd set_bitrate rejects bad channel" {
 test "canfd transmit standard frame happy" {
     c.ra8_fake_mmap_reset();
 
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     frame.id = k_ra8_test_std_id;
     frame.dlc = 8;
     frame.is_extended = 0;
@@ -226,7 +226,7 @@ test "canfd transmit TMTRF spin retry / full-budget legs" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
 
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     frame.id = k_ra8_test_std_id;
     frame.dlc = 8;
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
@@ -250,7 +250,7 @@ test "canfd transmit TMTRF spin retry / full-budget legs" {
 test "canfd transmit extended CAN-FD frame" {
     c.ra8_fake_mmap_reset();
 
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     frame.id = k_ra8_test_ext_id;
     frame.dlc = k_canfd_test_dlc_bad;
     frame.is_extended = 1;
@@ -277,7 +277,7 @@ test "canfd transmit rejects NULL frame" {
 
 test "canfd transmit rejects bad channel" {
     c.ra8_fake_mmap_reset();
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_canfd_transmit(k_ra8_canfd_test_channel_bad, &frame),
@@ -286,7 +286,7 @@ test "canfd transmit rejects bad channel" {
 
 test "canfd transmit rejects DLC > 15" {
     c.ra8_fake_mmap_reset();
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     frame.dlc = 16;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -296,7 +296,7 @@ test "canfd transmit rejects DLC > 15" {
 
 test "canfd transmit rejects 11-bit overflow" {
     c.ra8_fake_mmap_reset();
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     frame.id = k_ra8_test_oversized_std_id;
     frame.is_extended = 0;
     try std.testing.expectEqual(
@@ -307,7 +307,7 @@ test "canfd transmit rejects 11-bit overflow" {
 
 test "canfd transmit rejects 29-bit overflow" {
     c.ra8_fake_mmap_reset();
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     frame.id = k_ra8_test_invalid_ext_id;
     frame.is_extended = 1;
     try std.testing.expectEqual(
@@ -318,7 +318,7 @@ test "canfd transmit rejects 29-bit overflow" {
 
 test "canfd transmit rejects BRS without FD" {
     c.ra8_fake_mmap_reset();
-    var frame: c.ra8_canfd_frame_t = .{};
+    var frame: c.Ra8CanfdFrame = .{};
     frame.is_fd = 0;
     frame.is_brs = 1;
     try std.testing.expectEqual(
@@ -333,7 +333,7 @@ test "canfd receive returns no_data on empty FIFO" {
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     reg.?.*.CFDRFSTS[0] = c.k_ra8_rfsts_bit_empty;
 
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_no_data,
         c.ra8_canfd_receive(k_ra8_canfd_test_channel_0, &out),
@@ -353,7 +353,7 @@ test "canfd receive decodes standard frame" {
     reg.?.*.CFDRF[0].DF[2] = k_canfd_test_df2;
     reg.?.*.CFDRF[0].DF[3] = k_canfd_test_df3;
 
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     const err = c.ra8_canfd_receive(k_ra8_canfd_test_channel_0, &out);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(k_ra8_test_std_id, out.id);
@@ -374,7 +374,7 @@ test "canfd receive decodes extended FD frame" {
     reg.?.*.CFDRF[0].PTR = @as(u32, k_canfd_test_dlc_bad) << k_canfd_test_shift_dlc;
     reg.?.*.CFDRF[0].FDSTS = c.k_ra8_canfd_fd_fdf | c.k_ra8_canfd_fd_brs;
 
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     const err = c.ra8_canfd_receive(k_ra8_canfd_test_channel_1, &out);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(@as(u8, 1), out.is_extended);
@@ -394,7 +394,7 @@ test "canfd receive rejects NULL out" {
 
 test "canfd receive rejects bad channel" {
     c.ra8_fake_mmap_reset();
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_canfd_receive(k_ra8_canfd_test_channel_bad, &out),

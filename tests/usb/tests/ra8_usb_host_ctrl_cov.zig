@@ -51,7 +51,7 @@ fn prep() void {
 test "control_xfer rejects NULL setup and a bogus speed" {
     prep();
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     var buf: [k_thc_buf_in]u8 = @splat(0);
     var rx: u16 = 0;
 
@@ -66,7 +66,7 @@ test "control_xfer rejects NULL setup and a bogus speed" {
 }
 
 test "control_xfer surfaces the SETUP SIGN error and timeout legs" {
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_thc_dir_in;
     setup.b_request = k_thc_breq_in;
     setup.w_length = k_thc_buf_in;
@@ -92,7 +92,7 @@ test "control_xfer surfaces the SETUP SIGN error and timeout legs" {
 }
 
 test "control_xfer aborts busy when DCPCTR.SUREQ is already set (FS + HS)" {
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_thc_dir_in;
     setup.b_request = k_thc_breq_in;
     setup.w_length = k_thc_buf_in;
@@ -118,7 +118,7 @@ fn thcVectorWriteData(data: [*]u8) !void {
     prep();
     soc.usb.ra8_usb_fs().*.INTSTS1 = k_thc_sack_bit;
     soc.usb.ra8_usb_fs().*.DCPMAXP = k_thc_mps_multi;
-    var wr = std.mem.zeroes(c.ra8_usb_setup_t);
+    var wr = std.mem.zeroes(c.Ra8UsbSetup);
     wr.bm_request_type = k_thc_dir_out;
     wr.b_request = k_thc_breq_out;
     wr.w_length = k_thc_wlen_out;
@@ -136,7 +136,7 @@ fn thcVectorRead() !void {
     soc.usb.ra8_usb_fs().*.INTSTS1 = k_thc_sack_bit;
     soc.usb.ra8_usb_fs().*.NRDYSTS = k_thc_dcp_bit;
     soc.usb.ra8_usb_fs().*.DCPMAXP = k_thc_mps_dcp;
-    var rd = std.mem.zeroes(c.ra8_usb_setup_t);
+    var rd = std.mem.zeroes(c.Ra8UsbSetup);
     rd.bm_request_type = k_thc_dir_in;
     rd.b_request = k_thc_breq_in;
     rd.w_length = k_thc_wlen_in;
@@ -157,7 +157,7 @@ test "control_xfer DATA-phase direction MC/DC (write / no-data / read / null)" {
 
     prep();
     soc.usb.ra8_usb_fs().*.INTSTS1 = k_thc_sack_bit;
-    var nd = std.mem.zeroes(c.ra8_usb_setup_t);
+    var nd = std.mem.zeroes(c.Ra8UsbSetup);
     nd.bm_request_type = k_thc_dir_in;
     nd.b_request = k_thc_breq_in;
     nd.w_length = 0;
@@ -171,7 +171,7 @@ test "control_xfer DATA-phase direction MC/DC (write / no-data / read / null)" {
 
     prep();
     soc.usb.ra8_usb_fs().*.INTSTS1 = k_thc_sack_bit;
-    var wn = std.mem.zeroes(c.ra8_usb_setup_t);
+    var wn = std.mem.zeroes(c.Ra8UsbSetup);
     wn.bm_request_type = k_thc_dir_out;
     wn.b_request = k_thc_breq_out;
     wn.w_length = k_thc_wlen_out;
@@ -188,7 +188,7 @@ test "control_xfer DATA-OUT falls back to step==1 when DCPMAXP.MXPS is 0" {
     soc.usb.ra8_usb_fs().*.INTSTS1 = k_thc_sack_bit;
     soc.usb.ra8_usb_fs().*.DCPMAXP = 0;
 
-    var wr = std.mem.zeroes(c.ra8_usb_setup_t);
+    var wr = std.mem.zeroes(c.Ra8UsbSetup);
     wr.bm_request_type = k_thc_dir_out;
     wr.b_request = k_thc_breq_out;
     wr.w_length = k_thc_wlen_step1;
@@ -208,7 +208,7 @@ test "control_xfer control-READ completes through the OUT-ZLP status stage" {
     soc.usb.ra8_usb_fs().*.INTSTS1 = k_thc_sack_bit;
     soc.usb.ra8_usb_fs().*.BRDYSTS = k_thc_dcp_bit;
     soc.usb.ra8_usb_fs().*.DCPMAXP = k_thc_mps_dcp;
-    var rd = std.mem.zeroes(c.ra8_usb_setup_t);
+    var rd = std.mem.zeroes(c.Ra8UsbSetup);
     rd.bm_request_type = k_thc_dir_in;
     rd.b_request = k_thc_breq_in;
     rd.w_length = k_thc_buf_in;
@@ -224,7 +224,7 @@ test "control_xfer control-READ completes through the OUT-ZLP status stage" {
     soc.usb.ra8_usb_fs().*.INTSTS1 = k_thc_sack_bit;
     soc.usb.ra8_usb_fs().*.BRDYSTS = k_thc_dcp_bit;
     soc.usb.ra8_usb_fs().*.DCPMAXP = k_thc_mps_dcp;
-    var rd0 = std.mem.zeroes(c.ra8_usb_setup_t);
+    var rd0 = std.mem.zeroes(c.Ra8UsbSetup);
     rd0.bm_request_type = k_thc_dir_in;
     rd0.b_request = k_thc_breq_in;
     rd0.w_length = k_thc_buf_in;
@@ -247,7 +247,7 @@ test "control_xfer DATA-IN drain surfaces the FRDY timeout leg" {
     soc.usb.ra8_usb_fs().*.DCPMAXP = k_thc_mps_dcp;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.CFIFOCTR));
 
-    var rd = std.mem.zeroes(c.ra8_usb_setup_t);
+    var rd = std.mem.zeroes(c.Ra8UsbSetup);
     rd.bm_request_type = k_thc_dir_in;
     rd.b_request = k_thc_breq_in;
     rd.w_length = k_thc_buf_in;

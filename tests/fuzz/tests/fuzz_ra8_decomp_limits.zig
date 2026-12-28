@@ -25,7 +25,7 @@ fn fuzzOne(data: []const u8) !void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > input_cap) return;
 
-    var lim: c.ra8_decomp_limits_t = .{};
+    var lim: c.Ra8DecompLimits = .{};
     lim.max_output_bytes = fzU64(data, 0);
     lim.max_ratio = @truncate(fzU64(data, 1));
     lim.ratio_grace_bytes = @truncate(fzU64(data, 2));
@@ -36,7 +36,7 @@ fn fuzzOne(data: []const u8) !void {
     const comp = fzU64(data, 6);
     const outb = fzU64(data, 7);
 
-    var b: c.ra8_decomp_budget_t = .{};
+    var b: c.Ra8DecompBudget = .{};
     if (c.ra8_decomp_budget_init(&b, &lim) != c.k_ra8_ok) {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, null));
     }

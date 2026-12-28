@@ -32,11 +32,11 @@ var s_evt_last_plen: u8 = 0;
 var s_evt_last_param0: u8 = 0;
 var s_evt_last_ctx: ?*anyopaque = null;
 
-fn stubEvtCb(ctx: ?*anyopaque, code: u8, params: [*c]const u8, plen: u8) callconv(.c) void {
+fn stubEvtCb(ctx: ?*anyopaque, code: u8, params: ?[*]const u8, plen: u8) callconv(.c) void {
     s_evt_count += 1;
     s_evt_last_code = code;
     s_evt_last_plen = plen;
-    s_evt_last_param0 = if (plen > 0) params[0] else 0;
+    s_evt_last_param0 = if (plen > 0) params.?[0] else 0;
     s_evt_last_ctx = ctx;
 }
 
@@ -45,19 +45,19 @@ var s_acl_last_handle: u16 = 0;
 var s_acl_last_len: u16 = 0;
 var s_acl_last_payload0: u8 = 0;
 
-fn stubAclCb(ctx: ?*anyopaque, handle: u16, payload: [*c]const u8, len: u16) callconv(.c) void {
+fn stubAclCb(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) void {
     _ = ctx;
     s_acl_count += 1;
     s_acl_last_handle = handle;
     s_acl_last_len = len;
-    s_acl_last_payload0 = if (len > 0) payload[0] else 0;
+    s_acl_last_payload0 = if (len > 0) payload.?[0] else 0;
 }
 
 fn prepOpen() !void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_ble_close();
     _ = c.ra8_ble_unbind_transport();
-    const cfg: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    const cfg: c.Ra8BleConfig = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_open(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, hal.ble.ra8_ble_test_bind_loopback());
     hal.ble.ra8_ble_test_reset_capture();
@@ -69,21 +69,21 @@ const BleTestExt = struct {
     tx_calls: u32 = 0,
     poll_calls: u32 = 0,
     push_on_poll: bool = false,
-    send_ret: c.ra8_err_t = c.k_ra8_ok,
-    poll_ret: c.ra8_err_t = c.k_ra8_ok,
-    push_err: c.ra8_err_t = c.k_ra8_ok,
+    send_ret: c.Ra8Err = c.k_ra8_ok,
+    poll_ret: c.Ra8Err = c.k_ra8_ok,
+    push_err: c.Ra8Err = c.k_ra8_ok,
 };
 
-fn extSend(ctx: ?*anyopaque, h4_pkt: [*c]const u8, len: u16) callconv(.c) c.ra8_err_t {
+fn extSend(ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) c.Ra8Err {
     const ext: *BleTestExt = @ptrCast(@alignCast(ctx.?));
     ext.tx_calls += 1;
     ext.last_tx_len = len;
     const take: usize = @min(@as(usize, len), ext.last_tx.len);
-    @memcpy(ext.last_tx[0..take], h4_pkt[0..take]);
+    @memcpy(ext.last_tx[0..take], h4_pkt.?[0..take]);
     return ext.send_ret;
 }
 
-fn extPoll(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn extPoll(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     const ext: *BleTestExt = @ptrCast(@alignCast(ctx.?));
     ext.poll_calls += 1;
     if (ext.push_on_poll) {
@@ -98,7 +98,7 @@ test "ble unbound refuses implicit loopback" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_ble_close();
     _ = c.ra8_ble_unbind_transport();
-    const cfg: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    const cfg: c.Ra8BleConfig = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_open(&cfg));
     hal.ble.ra8_ble_test_reset_capture();
 
@@ -133,7 +133,7 @@ test "ble unbound refuses implicit loopback" {
 test "ble open + close" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_ble_close();
-    const cfg: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    const cfg: c.Ra8BleConfig = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_open(&cfg));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ble_open(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_close());
@@ -144,14 +144,14 @@ test "ble open validates its descriptor" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_ble_close();
 
-    const bad_osc_range: c.ra8_ble_config_t = .{ .use_external_osc = k_test_cfg_flag_bad, .deep_sleep_enable = 0 };
+    const bad_osc_range: c.Ra8BleConfig = .{ .use_external_osc = k_test_cfg_flag_bad, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ble_open(&bad_osc_range));
-    const bad_sleep_range: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = k_test_cfg_flag_bad };
+    const bad_sleep_range: c.Ra8BleConfig = .{ .use_external_osc = 0, .deep_sleep_enable = k_test_cfg_flag_bad };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ble_open(&bad_sleep_range));
 
-    const osc_requested: c.ra8_ble_config_t = .{ .use_external_osc = 1, .deep_sleep_enable = 0 };
+    const osc_requested: c.Ra8BleConfig = .{ .use_external_osc = 1, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_ble_open(&osc_requested));
-    const sleep_requested: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = 1 };
+    const sleep_requested: c.Ra8BleConfig = .{ .use_external_osc = 0, .deep_sleep_enable = 1 };
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_ble_open(&sleep_requested));
 
     try std.testing.expectEqual(
@@ -160,7 +160,7 @@ test "ble open validates its descriptor" {
     );
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ble_close());
 
-    const good: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    const good: c.Ra8BleConfig = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_open(&good));
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_ble_open(&osc_requested));
@@ -396,7 +396,7 @@ test "ble MC/DC: send_acl_data + inject_rx arg pairs" {
 test "ble external transport bind, rx_push and unbind" {
     _ = c.ra8_ble_unbind_transport();
 
-    const bad_no_send: c.ra8_ble_transport_t = .{ .send = null, .poll = null, .ctx = null };
+    const bad_no_send: c.Ra8BleTransport = .{ .send = null, .poll = null, .ctx = null };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ble_bind_transport(null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ble_bind_transport(&bad_no_send));
     _ = c.ra8_ble_close();
@@ -409,7 +409,7 @@ test "ble external transport bind, rx_push and unbind" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_attach_event_handler(stubEvtCb, null));
 
     var ext: BleTestExt = .{ .send_ret = c.k_ra8_ok, .poll_ret = c.k_ra8_ok, .push_on_poll = true };
-    const tr: c.ra8_ble_transport_t = .{ .send = extSend, .poll = extPoll, .ctx = &ext };
+    const tr: c.Ra8BleTransport = .{ .send = extSend, .poll = extPoll, .ctx = &ext };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_bind_transport(&tr));
 
     const param = [_]u8{0x01};

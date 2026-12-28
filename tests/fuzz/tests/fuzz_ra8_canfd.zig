@@ -35,7 +35,7 @@ fn fuzzOne(data: []const u8) void {
     }
     reg.*.CFDRFSTS[0] &= ~@as(u32, soc.canfd.k_ra8_rfsts_bit_empty);
 
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     _ = c.ra8_canfd_receive(channel, &out);
 }
 

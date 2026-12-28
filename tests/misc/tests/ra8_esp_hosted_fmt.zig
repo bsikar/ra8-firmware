@@ -32,7 +32,7 @@ fn vaArgFor(comptime Fn: type, comptime idx: usize, ap: *std.builtin.VaList) @ty
     };
 }
 
-fn internalFormat(out: [*c]u8, cap: u32, fmt: [*c]const u8, ...) callconv(.c) u32 {
+fn internalFormat(out: ?[*]u8, cap: u32, fmt: ?[*:0]const u8, ...) callconv(.c) u32 {
     var ap = @cVaStart();
     defer @cVaEnd(&ap);
     return c.priv_ra8_esp_hosted_fmt_vformat(
@@ -91,7 +91,7 @@ test "fmt utoa rendering" {
 }
 
 test "fmt parse guards and flags" {
-    var spec = std.mem.zeroes(c.ra8_esp_hosted_fmt_spec_t);
+    var spec = std.mem.zeroes(c.Ra8EspHostedFmtSpec);
 
     try std.testing.expect(!c.priv_ra8_esp_hosted_fmt_parse(null, &spec));
     try std.testing.expect(!c.priv_ra8_esp_hosted_fmt_parse("d", null));
@@ -120,7 +120,7 @@ test "fmt parse guards and flags" {
 }
 
 test "fmt parse width and length" {
-    var spec = std.mem.zeroes(c.ra8_esp_hosted_fmt_spec_t);
+    var spec = std.mem.zeroes(c.Ra8EspHostedFmtSpec);
 
     try std.testing.expect(c.priv_ra8_esp_hosted_fmt_parse("d", &spec));
     try std.testing.expectEqual(@as(u16, 0), spec.width);
@@ -157,7 +157,7 @@ test "fmt parse width and length" {
 }
 
 test "fmt parse conversion set" {
-    var spec = std.mem.zeroes(c.ra8_esp_hosted_fmt_spec_t);
+    var spec = std.mem.zeroes(c.Ra8EspHostedFmtSpec);
     const supported = [_][*:0]const u8{ "d", "i", "u", "x", "X", "c", "s", "p", "%" };
 
     for (supported) |fmt| {
@@ -205,8 +205,8 @@ test "fmt vformat conversions" {
     try internalAssertText("deadbeef", &line, internalFormat(&line, line.len, "%x", k_t_fmt_hex_sample));
     try internalAssertText("DEADBEEF", &line, internalFormat(&line, line.len, "%X", k_t_fmt_hex_sample));
     try internalAssertText("Z", &line, internalFormat(&line, line.len, "%c", @as(c_int, 'Z')));
-    try internalAssertText("abc", &line, internalFormat(&line, line.len, "%s", @as([*c]const u8, "abc")));
-    try internalAssertText("(null)", &line, internalFormat(&line, line.len, "%s", @as([*c]const u8, null)));
+    try internalAssertText("abc", &line, internalFormat(&line, line.len, "%s", @as(?[*]const u8, "abc")));
+    try internalAssertText("(null)", &line, internalFormat(&line, line.len, "%s", @as(?[*]const u8, null)));
     try internalAssertText("%", &line, internalFormat(&line, line.len, "%%"));
 
     try internalAssertText(
@@ -263,8 +263,8 @@ test "fmt vformat padding" {
 
     try internalAssertText("1234", &line, internalFormat(&line, line.len, "%1d", k_t_fmt_wide_sample));
 
-    try internalAssertText("      ab", &line, internalFormat(&line, line.len, "%8s", @as([*c]const u8, "ab")));
-    try internalAssertText("ab      ", &line, internalFormat(&line, line.len, "%-8s", @as([*c]const u8, "ab")));
+    try internalAssertText("      ab", &line, internalFormat(&line, line.len, "%8s", @as(?[*]const u8, "ab")));
+    try internalAssertText("ab      ", &line, internalFormat(&line, line.len, "%-8s", @as(?[*]const u8, "ab")));
     try internalAssertText("   Z", &line, internalFormat(&line, line.len, "%4c", @as(c_int, 'Z')));
 }
 
@@ -307,7 +307,7 @@ test "fmt vformat bounded string" {
     var long_text: [k_t_fmt_long_str + 1]u8 = @splat(0);
     @memset(long_text[0..k_t_fmt_long_str], 'a');
 
-    const written = internalFormat(&line, line.len, "%s", @as([*c]const u8, &long_text));
+    const written = internalFormat(&line, line.len, "%s", @as(?[*]const u8, &long_text));
     try std.testing.expectEqual(@as(u32, c.k_ra8_esp_hosted_fmt_width_max), written);
     const line_z: [*:0]const u8 = @ptrCast(&line);
     try std.testing.expectEqual(@as(usize, c.k_ra8_esp_hosted_fmt_width_max), std.mem.span(line_z).len);

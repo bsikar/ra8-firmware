@@ -24,17 +24,17 @@ const k_test_gtior_a_mask: u32 = 0x000007FF;
 const k_test_gtior_high: u32 = 0x00000109;
 const k_test_gtior_low: u32 = 0x00000146;
 
-fn pwmBound() !c.fw_pwm_t {
-    var pwm = std.mem.zeroes(c.fw_pwm_t);
+fn pwmBound() !c.FwPwm {
+    var pwm = std.mem.zeroes(c.FwPwm);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_ra8_bind(&pwm));
     return pwm;
 }
 
-fn outOf(index: u32) c.fw_pwm_ch_t {
+fn outOf(index: u32) c.FwPwmCh {
     return .{ .index = @intCast(index) };
 }
 
-fn openHigh(pwm: *const c.fw_pwm_t, index: u32) !void {
+fn openHigh(pwm: *const c.FwPwm, index: u32) !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_pwm_open(pwm, outOf(index), k_test_period, c.k_fw_pwm_pol_active_high),
@@ -43,7 +43,7 @@ fn openHigh(pwm: *const c.fw_pwm_t, index: u32) !void {
 
 test "caps: ten outputs, 32-bit, period_max one short, active-low" {
     const pwm = try pwmBound();
-    var caps = std.mem.zeroes(c.fw_pwm_caps_t);
+    var caps = std.mem.zeroes(c.FwPwmCaps);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_get_caps(&pwm, &caps));
     try std.testing.expectEqual(@as(u8, c.k_fw_pwm_ra8_channel_count), caps.channel_count);
     try std.testing.expectEqual(@as(u8, c.k_fw_pwm_ra8_counter_bits), caps.counter_bits);
@@ -153,9 +153,9 @@ test "double open busy; unopened refused; close frees for reopen" {
 test "a channel held by one adapter is busy and closed to the other" {
     c.ra8_fake_mmap_reset();
     const pwm = try pwmBound();
-    var tmr = std.mem.zeroes(c.fw_timer_t);
+    var tmr = std.mem.zeroes(c.FwTimer);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_ra8_bind(&tmr));
-    const tch: c.fw_timer_ch_t = .{ .index = @intCast(k_test_ch) };
+    const tch: c.FwTimerCh = .{ .index = @intCast(k_test_ch) };
 
     try openHigh(&pwm, k_test_ch);
     try std.testing.expectEqual(

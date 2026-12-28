@@ -7,7 +7,7 @@ const std = @import("std");
 const c = @import("misc_part2_api");
 
 test "k_ra8_ok is zero" {
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0), c.k_ra8_ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, 0), c.k_ra8_ok);
 }
 
 test "ra8_err_is_error" {
@@ -25,6 +25,6 @@ test "ra8_err_to_str known codes" {
 }
 
 test "ra8_err_to_str unknown code" {
-    const sentinel: c.ra8_err_t = 0xBEEF;
+    const sentinel: c.Ra8Err = 0xBEEF;
     try std.testing.expectEqualStrings("unknown", std.mem.span(c.ra8_err_to_str(sentinel)));
 }

@@ -84,7 +84,7 @@ const s_test_vendor = [8]u8{ 'A', 'C', 'M', 'E', ' ', ' ', ' ', ' ' };
 const s_test_product = [16]u8{ 'T', 'E', 'S', 'T', 'D', 'R', 'V', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ' };
 const s_test_revision = [4]u8{ '1', '.', '0', '0' };
 
-fn stubReadBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn stubReadBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_storage_state.read_calls += 1;
     s_storage_state.last_lba = lba;
@@ -92,46 +92,46 @@ fn stubReadBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]u8) call
     const total: usize = @as(usize, block_count) * @as(usize, k_test_pmsc_block_size);
     var i: usize = 0;
     while (i < total) : (i += 1) {
-        buf[i] = s_storage_state.read_fill_byte;
+        buf.?[i] = s_storage_state.read_fill_byte;
     }
     return c.k_ra8_ok;
 }
 
-fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_storage_state.write_calls += 1;
     s_storage_state.last_lba = lba;
     s_storage_state.last_block_count = block_count;
     if (block_count > 0) {
-        s_storage_state.last_write_byte = buf[0];
+        s_storage_state.last_write_byte = buf.?[0];
     }
     return c.k_ra8_ok;
 }
 
-fn stubGetCapacity(ctx: ?*anyopaque, block_count: [*c]u32, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn stubGetCapacity(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_storage_state.capacity_calls += 1;
-    block_count.* = k_test_pmsc_block_count;
-    block_size.* = k_test_pmsc_block_size;
+    block_count.?.* = k_test_pmsc_block_count;
+    block_size.?.* = k_test_pmsc_block_size;
     return c.k_ra8_ok;
 }
 
-fn stubGetInquiry(ctx: ?*anyopaque, vendor8: [*c]u8, product16: [*c]u8, revision4: [*c]u8) callconv(.c) c.ra8_err_t {
+fn stubGetInquiry(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_storage_state.inquiry_calls += 1;
     for (s_test_vendor, 0..) |ch, i| {
-        vendor8[i] = ch;
+        vendor8.?[i] = ch;
     }
     for (s_test_product, 0..) |ch, i| {
-        product16[i] = ch;
+        product16.?[i] = ch;
     }
     for (s_test_revision, 0..) |ch, i| {
-        revision4[i] = ch;
+        revision4.?[i] = ch;
     }
     return c.k_ra8_ok;
 }
 
-const s_test_storage = c.ra8_usb_pmsc_storage_t{
+const s_test_storage = c.Ra8UsbPmscStorage{
     .read_block = stubReadBlock,
     .write_block = stubWriteBlock,
     .get_capacity = stubGetCapacity,
@@ -234,7 +234,7 @@ test "INQUIRY response includes backend-supplied vendor / product / revision" {
 
     var data: [k_test_pmsc_buf_capacity]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_failed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_failed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),
@@ -276,7 +276,7 @@ test "READ_CAPACITY(10) returns block_count-1 + block_size big-endian" {
 
     var data: [k_test_pmsc_buf_capacity]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_failed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_failed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),
@@ -309,7 +309,7 @@ test "READ(10) happy path -- backend produces 512 bytes" {
 
     var data: [k_test_pmsc_buf_capacity]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_failed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_failed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),
@@ -340,7 +340,7 @@ test "WRITE(10) happy path -- backend receives 512 bytes" {
     @memset(data[0..k_test_pmsc_block_size], k_t_fill_written);
 
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_failed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_failed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),
@@ -366,7 +366,7 @@ test "TEST_UNIT_READY produces zero-byte data phase + passed CSW" {
 
     var data: [k_test_pmsc_buf_capacity]u8 = @splat(0);
     var data_len: u32 = k_t_byte_mask;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_failed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_failed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),
@@ -388,7 +388,7 @@ test "Unsupported SCSI opcode -> CSW status FAILED" {
 
     var data: [k_test_pmsc_buf_capacity]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_passed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_passed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),
@@ -415,7 +415,7 @@ test "dispatch routes REQUEST SENSE + MODE SENSE(6) to their handlers" {
 
     var data: [k_test_pmsc_buf_capacity]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_failed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_failed;
 
     var cdb_sense: [6]u8 = @splat(0);
     cdb_sense[0] = k_test_pmsc_scsi_request_sense;
@@ -452,7 +452,7 @@ test "dispatch before feed_cbw is rejected with invalid_state" {
 
     var data: [16]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_passed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_passed;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
         c.ra8_usb_pmsc_dispatch_command(&data, 16, &data_len, &status),
@@ -472,7 +472,7 @@ test "dispatch with zero capacity is rejected with invalid_size" {
 
     var data: [16]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_passed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_passed;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
         c.ra8_usb_pmsc_dispatch_command(&data, 0, &data_len, &status),
@@ -492,7 +492,7 @@ test "dispatch handler error -> CSW FAILED + zero data_len" {
 
     var data: [k_test_pmsc_tiny_cap]u8 = @splat(0);
     var data_len: u32 = k_t_byte_mask;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_passed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_passed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_tiny_cap, &data_len, &status),
@@ -514,7 +514,7 @@ test "step from DATA_TX advances to CSW_TX" {
 
     var data: [k_test_pmsc_buf_capacity]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_failed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_failed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),

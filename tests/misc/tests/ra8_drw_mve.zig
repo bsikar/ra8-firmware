@@ -25,7 +25,7 @@ fn reg32(off: soc.drw.ra8_drw_off_t) *volatile u32 {
 fn prepDrw(pitch_px: u16) !void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    const cfg: c.ra8_drw_config_t = .{
+    const cfg: c.Ra8DrwConfig = .{
         .framebuffer_addr = k_t_fb_addr,
         .pitch_px = pitch_px,
         .format = soc.drw.k_ra8_drw_writefmt_rgb565,
@@ -42,7 +42,7 @@ fn refRgb565(r: u8, g: u8, b: u8) u16 {
 test "drw_mve: TEXMASK [31:11] packing and bounds" {
     try prepDrw(@intCast(k_t_view_w));
 
-    var tex: c.ra8_drw_texture_t = .{
+    var tex: c.Ra8DrwTexture = .{
         .base_addr = k_t_tex_addr,
         .pitch_px = @intCast(k_t_view_w),
         .u_mask = @intCast(k_t_view_w - 1),
@@ -68,7 +68,7 @@ test "drw_mve: TEXMASK [31:11] packing and bounds" {
 test "drw_mve: blit_textured_subrect HUM registers and Copy reset" {
     try prepDrw(@intCast(k_t_view_w));
 
-    const fill: c.ra8_drw_rect_t = .{
+    const fill: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = 4,
@@ -77,7 +77,7 @@ test "drw_mve: blit_textured_subrect HUM registers and Copy reset" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_fill_rect(&fill));
 
-    const rect: c.ra8_drw_rect_t = .{
+    const rect: c.Ra8DrwRect = .{
         .x = 10,
         .y = 20,
         .width_px = 64,
@@ -86,7 +86,7 @@ test "drw_mve: blit_textured_subrect HUM registers and Copy reset" {
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_drw_blit_textured_subrect(&rect, 0, 0));
 
-    const tex: c.ra8_drw_texture_t = .{
+    const tex: c.Ra8DrwTexture = .{
         .base_addr = k_t_tex_addr,
         .pitch_px = 256,
         .u_mask = 255,

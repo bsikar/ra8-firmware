@@ -26,7 +26,7 @@ fn resetWorld() void {
 test "rtc_alarm: arm +5 s alarm" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
-    const seed: hal_rtc.ra8_rtc_datetime_t = .{
+    const seed: hal_rtc.Ra8RtcDatetime = .{
         .year = 2000 + @as(u16, k_test_rtc_app_seed_year_lo),
         .month = k_test_rtc_app_seed_month,
         .day = k_test_rtc_app_seed_day,
@@ -36,7 +36,7 @@ test "rtc_alarm: arm +5 s alarm" {
         .second = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_set(&seed));
-    const alarm: hal_rtc.ra8_rtc_datetime_t = .{
+    const alarm: hal_rtc.Ra8RtcDatetime = .{
         .year = seed.year,
         .month = seed.month,
         .day = seed.day,
@@ -64,7 +64,7 @@ test "rtc_alarm: NULL alarm rejected" {
 test "rtc_alarm: out-of-range fields rejected" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
-    var a: hal_rtc.ra8_rtc_datetime_t = .{
+    var a: hal_rtc.Ra8RtcDatetime = .{
         .year = k_rtc_alarm_year,
         .month = 1,
         .day = 1,

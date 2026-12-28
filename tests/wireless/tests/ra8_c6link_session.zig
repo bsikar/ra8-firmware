@@ -16,38 +16,38 @@ const k_caps_tlv_bytes: u8 = 15;
 const k_throttle_high: u8 = 80;
 const k_throttle_low: u8 = 60;
 
-fn errCode(val: anytype) c.ra8_err_t {
+fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
 }
 
-fn assertTxCleared(link: [*c]const c.fw_c6link_t) !void {
-    try std.testing.expect(std.mem.allEqual(u8, &link.*.tx, 0));
+fn assertTxCleared(link: ?*const c.FwC6link) !void {
+    try std.testing.expect(std.mem.allEqual(u8, &link.?.*.tx, 0));
 }
 
-fn exerciseJoinRpcFailures(sta: *const c.fw_c6link_sta_cfg_t) !void {
+fn exerciseJoinRpcFailures(sta: *const c.FwC6linkStaCfg) !void {
     c6m.priv_c6link_test_bringup();
-    var link = &c6m.priv_c6link_test_link()[0];
+    var link = c6m.priv_c6link_test_link().?;
     c6m.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiSetConfig);
     @memset(&link.tx, k_junk_octet);
     try std.testing.expectEqual(errCode(c.k_ra8_err_protocol_error), c.fw_c6link_wifi_join(link, sta));
     try assertTxCleared(link);
 
     c6m.priv_c6link_test_bringup();
-    link = &c6m.priv_c6link_test_link()[0];
+    link = c6m.priv_c6link_test_link().?;
     c6m.ra8_c6_model().*.fail_transfer = true;
     @memset(&link.tx, k_junk_octet);
     try std.testing.expectEqual(errCode(c.k_ra8_err_spi_error), c.fw_c6link_wifi_join(link, sta));
     try assertTxCleared(link);
 
     c6m.priv_c6link_test_bringup();
-    link = &c6m.priv_c6link_test_link()[0];
+    link = c6m.priv_c6link_test_link().?;
     c6m.ra8_c6_model().*.mute = true;
     @memset(&link.tx, k_junk_octet);
     try std.testing.expectEqual(errCode(c.k_ra8_err_timeout), c.fw_c6link_wifi_join(link, sta));
     try assertTxCleared(link);
 }
 
-fn exerciseJoinGuards(sta: *const c.fw_c6link_sta_cfg_t) !void {
+fn exerciseJoinGuards(sta: *const c.FwC6linkStaCfg) !void {
     const link = c6m.priv_c6link_test_link();
     var bad = sta.*;
     bad.ssid_len = 0;
@@ -68,8 +68,8 @@ fn exerciseJoinGuards(sta: *const c.fw_c6link_sta_cfg_t) !void {
 // MC/DC: `(transfer == nullptr) || (handshake_active == nullptr) || (delay_ms == nullptr) || (arena == nullptr)`.
 test "c6link open validation" {
     c6m.ra8_c6_model_reset();
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var cfg = std.mem.zeroes(c.fw_c6link_cfg_t);
+    var link = std.mem.zeroes(c.FwC6link);
+    var cfg = std.mem.zeroes(c.FwC6linkCfg);
     c6m.priv_c6link_test_cfg(&cfg);
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_open(null, &cfg));
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_open(&link, null));
@@ -107,7 +107,7 @@ test "c6link open validation" {
 test "c6link host announcement" {
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model().*.silent_boot = true;
-    var fw = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var fw = std.mem.zeroes(c.FwC6linkFwVersion);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_timeout),
         c.fw_c6link_fw_version(c6m.priv_c6link_test_link(), &fw),
@@ -120,7 +120,7 @@ test "c6link host announcement" {
     );
     try std.testing.expectEqual(@as(u32, @intCast(c6m.k_c6m_fw_major)), fw.major);
 
-    const c6 = &c6m.ra8_c6_model()[0];
+    const c6 = c6m.ra8_c6_model();
     try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_caps_bytes)), c6.caps_len);
     try std.testing.expectEqual(@as(u8, @intCast(c.ESP_PRIV_EVENT_INIT)), c6.caps[0]);
     try std.testing.expectEqual(k_caps_tlv_bytes, c6.caps[1]);
@@ -138,7 +138,7 @@ test "c6link host announcement" {
 
 test "c6link identity round trip" {
     c6m.priv_c6link_test_bringup();
-    var fw = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var fw = std.mem.zeroes(c.FwC6linkFwVersion);
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
         c.fw_c6link_fw_version(c6m.priv_c6link_test_link(), &fw),
@@ -168,7 +168,7 @@ test "c6link identity round trip" {
 
 // MC/DC: `!armed || (msg->uid != wait.uid) || (msg->msg_id != wait.resp_id)`.
 test "c6link answer correlation" {
-    var fw = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var fw = std.mem.zeroes(c.FwC6linkFwVersion);
 
     c6m.priv_c6link_test_bringup();
     c6m.ra8_c6_model().*.wrong_uid = true;
@@ -193,7 +193,7 @@ test "c6link answer correlation" {
 
     c6m.priv_c6link_test_bringup();
     c6m.ra8_c6_model_emit_stray();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.FwC6linkStats);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
     try std.testing.expectEqual(@as(u32, 1), stats.rpc_in);
     try std.testing.expectEqual(@as(u32, 0), stats.events);
@@ -202,7 +202,7 @@ test "c6link answer correlation" {
 test "c6link station start sequence" {
     c6m.priv_c6link_test_bringup();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_wifi_start(c6m.priv_c6link_test_link()));
-    const model = &c6m.ra8_c6_model()[0];
+    const model = c6m.ra8_c6_model();
     try std.testing.expectEqual(@as(u8, 3), model.seen_n);
     try std.testing.expectEqual(@as(u32, @intCast(c.RPC_ID__Req_WifiInit)), model.seen[0]);
     try std.testing.expectEqual(@as(u32, @intCast(c.RPC_ID__Req_SetWifiMode)), model.seen[1]);
@@ -216,7 +216,7 @@ test "c6link station start sequence" {
     );
     try std.testing.expectEqual(@as(u8, 2), c6m.ra8_c6_model().*.seen_n);
 
-    var fault = std.mem.zeroes(c.fw_c6link_fault_t);
+    var fault = std.mem.zeroes(c.FwC6linkFault);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_last_fault(c6m.priv_c6link_test_link(), &fault));
     try std.testing.expectEqual(@as(u32, @intCast(c.RPC_ID__Req_SetWifiMode)), fault.rpc_id);
     try std.testing.expectEqual(@as(i32, @intCast(c6m.k_c6m_esp_fail)), fault.resp);
@@ -242,14 +242,14 @@ test "c6link station start sequence" {
 // MC/DC: `(ssid_len == 0) || (ssid_len > 32) || (pass_len > 64)`.
 test "c6link credentials reach the co-processor" {
     c6m.priv_c6link_test_bringup();
-    var sta = std.mem.zeroes(c.fw_c6link_sta_cfg_t);
+    var sta = std.mem.zeroes(c.FwC6linkStaCfg);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_sta_cfg_set(&sta, "ra8-bench", "hunter2hunter2"));
     sta.channel = @intCast(c6m.k_c6m_channel);
 
-    const link = &c6m.priv_c6link_test_link()[0];
+    const link = c6m.priv_c6link_test_link().?;
     @memset(&link.tx, k_junk_octet);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_wifi_join(link, &sta));
-    const model = &c6m.ra8_c6_model()[0];
+    const model = c6m.ra8_c6_model();
     try std.testing.expectEqual(@as(u8, 2), model.seen_n);
     try std.testing.expectEqual(@as(u32, @intCast(c.RPC_ID__Req_WifiSetConfig)), model.seen[0]);
     try std.testing.expectEqual(@as(u32, @intCast(c.RPC_ID__Req_WifiConnect)), model.seen[1]);
@@ -267,7 +267,7 @@ test "c6link credentials reach the co-processor" {
 
 // MC/DC: `(ssid_len == 0) || (ssid_len > k_ra8_c6link_ssid_max)`.
 test "c6link station configuration builder" {
-    var cfg = std.mem.zeroes(c.fw_c6link_sta_cfg_t);
+    var cfg = std.mem.zeroes(c.FwC6linkStaCfg);
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_sta_cfg_set(null, "x", null));
     @memset(std.mem.asBytes(&cfg), k_junk_octet);
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_sta_cfg_set(&cfg, null, null));
@@ -298,7 +298,7 @@ test "c6link station address and AP record" {
     const want = [6]u8{ 9, 8, 7, 6, 5, 4 };
 
     c6m.priv_c6link_test_bringup();
-    var mac = std.mem.zeroes(c.fw_c6link_mac_t);
+    var mac = std.mem.zeroes(c.FwC6linkMac);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_wifi_mac(c6m.priv_c6link_test_link(), &mac));
     try std.testing.expectEqualSlices(u8, &want, &mac.octet);
     try std.testing.expectEqual(
@@ -315,7 +315,7 @@ test "c6link station address and AP record" {
     );
 
     c6m.priv_c6link_test_bringup();
-    var ap = std.mem.zeroes(c.fw_c6link_ap_info_t);
+    var ap = std.mem.zeroes(c.FwC6linkApInfo);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_wifi_ap_info(c6m.priv_c6link_test_link(), &ap));
     try std.testing.expectEqualStrings("benc", std.mem.sliceTo(&ap.ssid, 0));
     try std.testing.expectEqual(@as(u8, @intCast(c6m.k_c6m_channel)), ap.channel);
@@ -338,28 +338,28 @@ test "c6link station address and AP record" {
 // MC/DC: `if ((link == nullptr) || (out == nullptr))`.
 test "c6link announcements" {
     c6m.priv_c6link_test_reset();
-    var fw = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var fw = std.mem.zeroes(c.FwC6linkFwVersion);
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
         c.fw_c6link_await_ready(c6m.priv_c6link_test_link(), @intCast(c.k_ra8_c6link_announce_transfers), &fw),
     );
     try std.testing.expect(c6m.ra8_c6_model().*.caps_seen);
     try std.testing.expectEqual(@as(u8, 1), c6m.priv_c6link_test_event_count());
-    try std.testing.expectEqual(@as(c.fw_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_boot)), c6m.priv_c6link_test_event(0).*.kind);
+    try std.testing.expectEqual(@as(c.FwC6linkEventKind, @intCast(c.k_ra8_c6link_event_boot)), c6m.priv_c6link_test_event(0).?.kind);
 
     c6m.ra8_c6_model_emit_disconnected();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.FwC6linkStats);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 4, &stats));
     try std.testing.expectEqual(@as(u8, 2), c6m.priv_c6link_test_event_count());
-    const ev1 = &c6m.priv_c6link_test_event(1)[0];
-    try std.testing.expectEqual(@as(c.fw_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_sta_disconnected)), ev1.kind);
+    const ev1 = c6m.priv_c6link_test_event(1).?;
+    try std.testing.expectEqual(@as(c.FwC6linkEventKind, @intCast(c.k_ra8_c6link_event_sta_disconnected)), ev1.kind);
     try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_reason)), ev1.reason);
     try std.testing.expectEqual(-@as(i8, @intCast(c6m.k_c6m_rssi_mag)), ev1.rssi);
     try std.testing.expectEqualStrings("benc", std.mem.sliceTo(@as([*]const u8, @ptrCast(&ev1.ssid))[0..ev1.ssid.len], 0));
 
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model().*.silent_boot = true;
-    var quiet = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var quiet = std.mem.zeroes(c.FwC6linkFwVersion);
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
         c.fw_c6link_await_ready(c6m.priv_c6link_test_link(), @intCast(c.k_ra8_c6link_announce_transfers), &quiet),
@@ -372,7 +372,7 @@ test "c6link announcements" {
     const polls_per_wait: u16 = @as(u16, @intCast(c.k_ra8_c6link_hs_wait_ms)) /
         @as(u16, @intCast(c.k_ra8_c6link_hs_poll_ms));
     c6m.ra8_c6_model().*.hs_quiet_polls = polls_per_wait * @as(u16, @intCast(c.k_ra8_c6link_hs_giveup));
-    var busy = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var busy = std.mem.zeroes(c.FwC6linkFwVersion);
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
         c.fw_c6link_await_ready(c6m.priv_c6link_test_link(), @intCast(c.k_ra8_c6link_announce_transfers), &busy),
@@ -384,7 +384,7 @@ test "c6link announcements" {
 
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model().*.handshake = false;
-    var absent = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    var absent = std.mem.zeroes(c.FwC6linkFwVersion);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_hw_timeout),
         c.fw_c6link_await_ready(c6m.priv_c6link_test_link(), @intCast(c.k_ra8_c6link_announce_transfers), &absent),
@@ -414,26 +414,26 @@ test "c6link association announcements" {
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model_emit_connected();
     c6m.ra8_c6_model_emit_wifi_event();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.FwC6linkStats);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 4, &stats));
     try std.testing.expectEqual(@as(u8, 2), c6m.priv_c6link_test_event_count());
     try std.testing.expectEqual(@as(u32, 2), stats.events);
 
-    const ev0 = &c6m.priv_c6link_test_event(0)[0];
-    try std.testing.expectEqual(@as(c.fw_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_sta_connected)), ev0.kind);
+    const ev0 = c6m.priv_c6link_test_event(0).?;
+    try std.testing.expectEqual(@as(c.FwC6linkEventKind, @intCast(c.k_ra8_c6link_event_sta_connected)), ev0.kind);
     try std.testing.expectEqualStrings("benc", std.mem.sliceTo(@as([*]const u8, @ptrCast(&ev0.ssid))[0..ev0.ssid.len], 0));
     try std.testing.expectEqual(@as(u8, @intCast(c6m.k_c6m_channel)), ev0.channel);
     try std.testing.expectEqualSlices(u8, &want_bssid, &ev0.bssid.octet);
 
-    const ev1 = &c6m.priv_c6link_test_event(1)[0];
-    try std.testing.expectEqual(@as(c.fw_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_wifi)), ev1.kind);
+    const ev1 = c6m.priv_c6link_test_event(1).?;
+    try std.testing.expectEqual(@as(c.FwC6linkEventKind, @intCast(c.k_ra8_c6link_event_wifi)), ev1.kind);
     try std.testing.expectEqual(@as(i32, @intCast(c6m.k_c6m_wifi_ev)), ev1.wifi_event_id);
     try std.testing.expectEqual(@as(u8, 0), ev1.ssid_len);
 }
 
 test "c6link pinned BSSID and unknown bare request" {
     c6m.priv_c6link_test_bringup();
-    var sta = std.mem.zeroes(c.fw_c6link_sta_cfg_t);
+    var sta = std.mem.zeroes(c.FwC6linkStaCfg);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_sta_cfg_set(&sta, "ra8-bench", "hunter2hunter2"));
     sta.bssid_set = true;
     sta.bssid.octet[0] = k_pin_first;
@@ -451,7 +451,7 @@ test "c6link pinned BSSID and unknown bare request" {
 test "c6link Wi-Fi scan roundtrip via C6 model" {
     const want_bssid0 = [6]u8{ 9, 8, 7, 6, 5, 4 };
     const want_bssid1 = [6]u8{ 3, 4, 5, 6, 7, 8 };
-    var aps: [4]c.fw_c6link_ap_info_t = @splat(std.mem.zeroes(c.fw_c6link_ap_info_t));
+    var aps: [4]c.FwC6linkApInfo = @splat(std.mem.zeroes(c.FwC6linkApInfo));
     var found: u16 = 99;
 
     c6m.priv_c6link_test_bringup();
@@ -474,7 +474,7 @@ test "c6link Wi-Fi scan roundtrip via C6 model" {
         c.fw_c6link_wifi_scan(c6m.priv_c6link_test_link(), &aps, 4, &found),
     );
     try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_scan_count)), found);
-    const model = &c6m.ra8_c6_model()[0];
+    const model = c6m.ra8_c6_model();
     try std.testing.expectEqual(@as(u8, 3), model.seen_n);
     try std.testing.expectEqual(@as(u32, @intCast(c.RPC_ID__Req_WifiScanStart)), model.seen[0]);
     try std.testing.expectEqual(@as(u32, @intCast(c.RPC_ID__Req_WifiScanGetApNum)), model.seen[1]);
@@ -492,7 +492,7 @@ test "c6link Wi-Fi scan roundtrip via C6 model" {
 }
 
 test "c6link Wi-Fi scan truncation empty and error paths" {
-    var aps: [4]c.fw_c6link_ap_info_t = @splat(std.mem.zeroes(c.fw_c6link_ap_info_t));
+    var aps: [4]c.FwC6linkApInfo = @splat(std.mem.zeroes(c.FwC6linkApInfo));
     var found: u16 = 99;
 
     c6m.priv_c6link_test_bringup();

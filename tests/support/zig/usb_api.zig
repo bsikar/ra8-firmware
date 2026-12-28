@@ -11,7 +11,7 @@ const ra8_hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
 
 // ---- Re-exports from host_common_api ------------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -55,7 +55,7 @@ pub const k_ra8_err_range_check_failed = common.k_ra8_err_range_check_failed;
 pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
-pub const ra8_fake_mmio_limits_t = common.ra8_fake_mmio_limits_t;
+pub const Ra8FakeMmioLimits = common.Ra8FakeMmioLimits;
 pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
@@ -64,7 +64,7 @@ pub const ra8_fake_mmio_fail_nth_wait = common.ra8_fake_mmio_fail_nth_wait;
 pub const ra8_fake_mmio_set_poll_hook = common.ra8_fake_mmio_set_poll_hook;
 pub const ra8_fake_mmio_set_wait_hook = common.ra8_fake_mmio_set_wait_hook;
 
-pub const ra8_mstp_t = common.ra8_mstp_t;
+pub const Ra8Mstp = common.Ra8Mstp;
 pub const k_ra8_mstp_usbfs = common.k_ra8_mstp_usbfs;
 pub const k_ra8_mstp_usbhs = common.k_ra8_mstp_usbhs;
 pub const ra8_mstp_init = common.ra8_mstp_init;
@@ -76,216 +76,216 @@ pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 pub const usb_regs = soc.usb;
 
 // ---- ra8_usb_device.h / ra8_usb.h ------------------------------------------
-pub const ra8_usb_speed_t = u8;
-pub const k_ra8_usb_speed_fs: ra8_usb_speed_t = 0;
-pub const k_ra8_usb_speed_hs: ra8_usb_speed_t = 1;
+pub const Ra8UsbSpeed = u8;
+pub const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
+pub const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
 
-pub const ra8_usb_dev_state_t = u8;
-pub const k_ra8_usb_dev_state_powered: ra8_usb_dev_state_t = 0;
-pub const k_ra8_usb_dev_state_default: ra8_usb_dev_state_t = 1;
-pub const k_ra8_usb_dev_state_address: ra8_usb_dev_state_t = 2;
-pub const k_ra8_usb_dev_state_configured: ra8_usb_dev_state_t = 3;
-pub const k_ra8_usb_dev_state_suspended: ra8_usb_dev_state_t = 4;
+pub const Ra8UsbDevState = u8;
+pub const k_ra8_usb_dev_state_powered: Ra8UsbDevState = 0;
+pub const k_ra8_usb_dev_state_default: Ra8UsbDevState = 1;
+pub const k_ra8_usb_dev_state_address: Ra8UsbDevState = 2;
+pub const k_ra8_usb_dev_state_configured: Ra8UsbDevState = 3;
+pub const k_ra8_usb_dev_state_suspended: Ra8UsbDevState = 4;
 
-pub const ra8_usb_ep_dir_t = u8;
-pub const k_ra8_usb_ep_dir_out: ra8_usb_ep_dir_t = 0;
-pub const k_ra8_usb_ep_dir_in: ra8_usb_ep_dir_t = 1;
+pub const Ra8UsbEpDir = u8;
+pub const k_ra8_usb_ep_dir_out: Ra8UsbEpDir = 0;
+pub const k_ra8_usb_ep_dir_in: Ra8UsbEpDir = 1;
 
-pub const ra8_usb_ep_type_t = u8;
-pub const k_ra8_usb_ep_type_bulk: ra8_usb_ep_type_t = 0;
-pub const k_ra8_usb_ep_type_intr: ra8_usb_ep_type_t = 1;
-pub const k_ra8_usb_ep_type_iso: ra8_usb_ep_type_t = 2;
+pub const Ra8UsbEpType = u8;
+pub const k_ra8_usb_ep_type_bulk: Ra8UsbEpType = 0;
+pub const k_ra8_usb_ep_type_intr: Ra8UsbEpType = 1;
+pub const k_ra8_usb_ep_type_iso: Ra8UsbEpType = 2;
 
-pub const ra8_usb_setup_t = ra8_hal.usb.Setup;
-pub const ra8_usb_event_fn_t = ?*const fn (?*anyopaque, ra8_usb_speed_t, u16) callconv(.c) void;
+pub const Ra8UsbSetup = ra8_hal.usb.Setup;
+pub const Ra8UsbEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv(.c) void;
 
-pub extern fn ra8_usb_device_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_device_deinit(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_device_attach(speed: ra8_usb_speed_t, attached: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_get_status(speed: ra8_usb_speed_t, out_mask: [*c]u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_clear_status(speed: ra8_usb_speed_t, mask: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_get_device_state(speed: ra8_usb_speed_t, out_state: [*c]ra8_usb_dev_state_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_set_address(speed: ra8_usb_speed_t, address: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_device_busreset_rearm(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_device_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_device_deinit(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_device_attach(speed: Ra8UsbSpeed, attached: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_get_status(speed: Ra8UsbSpeed, out_mask: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_clear_status(speed: Ra8UsbSpeed, mask: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_get_device_state(speed: Ra8UsbSpeed, out_state: ?*Ra8UsbDevState) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_set_address(speed: Ra8UsbSpeed, address: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_device_busreset_rearm(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_configure_endpoint(
-    speed: ra8_usb_speed_t,
+    speed: Ra8UsbSpeed,
     pipe_num: u8,
     ep_addr: u8,
-    dir: ra8_usb_ep_dir_t,
-    ep_type: ra8_usb_ep_type_t,
+    dir: Ra8UsbEpDir,
+    ep_type: Ra8UsbEpType,
     max_packet: u16,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_stall_endpoint(speed: ra8_usb_speed_t, pipe_num: u8) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_stall_endpoint(speed: Ra8UsbSpeed, pipe_num: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_queue_in(
-    speed: ra8_usb_speed_t,
+    speed: Ra8UsbSpeed,
     pipe_num: u8,
-    data: [*c]const u8,
+    data: ?[*]const u8,
     len: u16,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_queue_out(
-    speed: ra8_usb_speed_t,
+    speed: Ra8UsbSpeed,
     pipe_num: u8,
-    out_buf: [*c]u8,
-    inout_len: [*c]u16,
+    out_buf: ?[*]u8,
+    inout_len: ?*u16,
     rearm: bool,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_rearm_out_pipe(speed: ra8_usb_speed_t, pipe_num: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_park_out_pipe(speed: ra8_usb_speed_t, pipe_num: u8) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_rearm_out_pipe(speed: Ra8UsbSpeed, pipe_num: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_park_out_pipe(speed: Ra8UsbSpeed, pipe_num: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_read_setup_if_valid(
-    speed: ra8_usb_speed_t,
-    out_setup: [*c]ra8_usb_setup_t,
-) callconv(.c) ra8_err_t;
+    speed: Ra8UsbSpeed,
+    out_setup: ?*Ra8UsbSetup,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_read_setup_unconditional(
-    speed: ra8_usb_speed_t,
-    out_setup: [*c]ra8_usb_setup_t,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_control_response(speed: ra8_usb_speed_t, accept: bool) callconv(.c) ra8_err_t;
+    speed: Ra8UsbSpeed,
+    out_setup: ?*Ra8UsbSetup,
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_control_response(speed: Ra8UsbSpeed, accept: bool) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_dcp_in_data(
-    speed: ra8_usb_speed_t,
-    data: [*c]const u8,
+    speed: Ra8UsbSpeed,
+    data: ?[*]const u8,
     len: u16,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_dcp_out_arm(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_dcp_out_arm(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_dcp_out_read(
-    speed: ra8_usb_speed_t,
-    buf: [*c]u8,
+    speed: Ra8UsbSpeed,
+    buf: ?[*]u8,
     cap: u16,
-    out_rx: [*c]u16,
-) callconv(.c) ra8_err_t;
+    out_rx: ?*u16,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_attach_handler(
-    speed: ra8_usb_speed_t,
-    fn_ptr: ra8_usb_event_fn_t,
+    speed: Ra8UsbSpeed,
+    fn_ptr: Ra8UsbEventFn,
     ctx: ?*anyopaque,
 ) callconv(.c) void;
-pub extern fn ra8_usb_dispatch(speed: ra8_usb_speed_t) callconv(.c) void;
-pub extern fn ra8_usb_intsts0_snapshot(speed: ra8_usb_speed_t) callconv(.c) u16;
-pub extern fn ra8_usb_enter_stop(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_exit_stop(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_dispatch(speed: Ra8UsbSpeed) callconv(.c) void;
+pub extern fn ra8_usb_intsts0_snapshot(speed: Ra8UsbSpeed) callconv(.c) u16;
+pub extern fn ra8_usb_enter_stop(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_exit_stop(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
 
 // ---- ra8_usb_host.h --------------------------------------------------------
-pub extern fn ra8_usb_host_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_host_deinit(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_host_bus_reset(speed: ra8_usb_speed_t, assert_reset: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_host_set_uact(speed: ra8_usb_speed_t, enable: bool) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_host_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_host_deinit(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_host_bus_reset(speed: Ra8UsbSpeed, assert_reset: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_host_set_uact(speed: Ra8UsbSpeed, enable: bool) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_host_setup_request(
-    speed: ra8_usb_speed_t,
-    setup: [*c]const ra8_usb_setup_t,
-) callconv(.c) ra8_err_t;
+    speed: Ra8UsbSpeed,
+    setup: ?*const Ra8UsbSetup,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_host_control_xfer(
-    speed: ra8_usb_speed_t,
-    setup: [*c]const ra8_usb_setup_t,
-    data: [*c]u8,
+    speed: Ra8UsbSpeed,
+    setup: ?*const Ra8UsbSetup,
+    data: ?[*]u8,
     data_len: u16,
-    out_received: [*c]u16,
-) callconv(.c) ra8_err_t;
+    out_received: ?*u16,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_host_ctrl_stage() callconv(.c) u8;
-pub extern fn ra8_usb_host_line_state(speed: ra8_usb_speed_t) callconv(.c) u16;
-pub extern fn ra8_usb_host_set_target(speed: ra8_usb_speed_t, dev_addr: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_host_line_state(speed: Ra8UsbSpeed) callconv(.c) u16;
+pub extern fn ra8_usb_host_set_target(speed: Ra8UsbSpeed, dev_addr: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_host_pipe_setup(
-    speed: ra8_usb_speed_t,
+    speed: Ra8UsbSpeed,
     pipe_num: u8,
     dev_addr: u8,
     ep_num: u8,
     device_to_host: bool,
     max_packet: u16,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_host_bulk_out(
-    speed: ra8_usb_speed_t,
+    speed: Ra8UsbSpeed,
     pipe_num: u8,
-    data: [*c]const u8,
+    data: ?[*]const u8,
     len: u16,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_host_bulk_in(
-    speed: ra8_usb_speed_t,
+    speed: Ra8UsbSpeed,
     pipe_num: u8,
-    buf: [*c]u8,
+    buf: ?[*]u8,
     max_len: u16,
-    out_received: [*c]u16,
-) callconv(.c) ra8_err_t;
+    out_received: ?*u16,
+) callconv(.c) Ra8Err;
 
 // ---- ra8_usb_cdc.h ---------------------------------------------------------
-pub const ra8_usb_cdc_pipe_t = u8;
-pub const k_ra8_cdc_pipe_bulk_in: ra8_usb_cdc_pipe_t = 1;
-pub const k_ra8_cdc_pipe_bulk_out: ra8_usb_cdc_pipe_t = 2;
-pub const k_ra8_cdc_pipe_intr_in: ra8_usb_cdc_pipe_t = 6;
+pub const Ra8UsbCdcPipe = u8;
+pub const k_ra8_cdc_pipe_bulk_in: Ra8UsbCdcPipe = 1;
+pub const k_ra8_cdc_pipe_bulk_out: Ra8UsbCdcPipe = 2;
+pub const k_ra8_cdc_pipe_intr_in: Ra8UsbCdcPipe = 6;
 
-pub const ra8_usb_cdc_ep_t = u8;
-pub const k_ra8_cdc_ep_bulk_in_addr: ra8_usb_cdc_ep_t = 1;
-pub const k_ra8_cdc_ep_bulk_out_addr: ra8_usb_cdc_ep_t = 2;
-pub const k_ra8_cdc_ep_intr_in_addr: ra8_usb_cdc_ep_t = 3;
+pub const Ra8UsbCdcEp = u8;
+pub const k_ra8_cdc_ep_bulk_in_addr: Ra8UsbCdcEp = 1;
+pub const k_ra8_cdc_ep_bulk_out_addr: Ra8UsbCdcEp = 2;
+pub const k_ra8_cdc_ep_intr_in_addr: Ra8UsbCdcEp = 3;
 
-pub const ra8_usb_cdc_packet_t = u16;
-pub const k_ra8_cdc_bulk_max_packet_fs: ra8_usb_cdc_packet_t = 64;
-pub const k_ra8_cdc_bulk_max_packet_hs: ra8_usb_cdc_packet_t = 512;
-pub const k_ra8_cdc_intr_max_packet: ra8_usb_cdc_packet_t = 8;
+pub const Ra8UsbCdcPacket = u16;
+pub const k_ra8_cdc_bulk_max_packet_fs: Ra8UsbCdcPacket = 64;
+pub const k_ra8_cdc_bulk_max_packet_hs: Ra8UsbCdcPacket = 512;
+pub const k_ra8_cdc_intr_max_packet: Ra8UsbCdcPacket = 8;
 
-pub const ra8_usb_cdc_request_t = u8;
-pub const k_ra8_cdc_req_set_line_coding: ra8_usb_cdc_request_t = 0x20;
-pub const k_ra8_cdc_req_get_line_coding: ra8_usb_cdc_request_t = 0x21;
-pub const k_ra8_cdc_req_set_control_line_state: ra8_usb_cdc_request_t = 0x22;
+pub const Ra8UsbCdcRequest = u8;
+pub const k_ra8_cdc_req_set_line_coding: Ra8UsbCdcRequest = 0x20;
+pub const k_ra8_cdc_req_get_line_coding: Ra8UsbCdcRequest = 0x21;
+pub const k_ra8_cdc_req_set_control_line_state: Ra8UsbCdcRequest = 0x22;
 
-pub const ra8_usb_cdc_line_state_t = u16;
-pub const k_ra8_cdc_line_state_dtr: ra8_usb_cdc_line_state_t = 0x0001;
-pub const k_ra8_cdc_line_state_rts: ra8_usb_cdc_line_state_t = 0x0002;
+pub const Ra8UsbCdcLineState = u16;
+pub const k_ra8_cdc_line_state_dtr: Ra8UsbCdcLineState = 0x0001;
+pub const k_ra8_cdc_line_state_rts: Ra8UsbCdcLineState = 0x0002;
 
-pub const ra8_usb_cdc_line_coding_t = extern struct {
+pub const Ra8UsbCdcLineCoding = extern struct {
     dte_rate: u32 = 0,
     char_format: u8 = 0,
     parity_type: u8 = 0,
     data_bits: u8 = 0,
 };
 
-pub extern fn ra8_usb_cdc_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_send(data: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_recv(out_buf: [*c]u8, inout_len: [*c]u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_handle_setup(setup: [*c]const ra8_usb_setup_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_get_line_coding(out: [*c]ra8_usb_cdc_line_coding_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_get_line_state(out_dtr: [*c]bool, out_rts: [*c]bool) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_cdc_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_handle_setup(setup: ?*const Ra8UsbSetup) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_get_line_coding(out: ?*Ra8UsbCdcLineCoding) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) callconv(.c) Ra8Err;
 
 // ---- ra8_usb_hmsc.h --------------------------------------------------------
-pub const ra8_usb_hmsc_pipe_t = u8;
-pub const k_ra8_hmsc_pipe_bulk_in: ra8_usb_hmsc_pipe_t = 3;
-pub const k_ra8_hmsc_pipe_bulk_out: ra8_usb_hmsc_pipe_t = 4;
+pub const Ra8UsbHmscPipe = u8;
+pub const k_ra8_hmsc_pipe_bulk_in: Ra8UsbHmscPipe = 3;
+pub const k_ra8_hmsc_pipe_bulk_out: Ra8UsbHmscPipe = 4;
 
-pub const ra8_usb_hmsc_packet_t = u16;
-pub const k_ra8_hmsc_bulk_max_packet_fs: ra8_usb_hmsc_packet_t = 64;
-pub const k_ra8_hmsc_bulk_max_packet_hs: ra8_usb_hmsc_packet_t = 512;
+pub const Ra8UsbHmscPacket = u16;
+pub const k_ra8_hmsc_bulk_max_packet_fs: Ra8UsbHmscPacket = 64;
+pub const k_ra8_hmsc_bulk_max_packet_hs: Ra8UsbHmscPacket = 512;
 
-pub const ra8_usb_hmsc_class_t = u8;
-pub const k_ra8_hmsc_class_msc: ra8_usb_hmsc_class_t = 0x08;
-pub const k_ra8_hmsc_subclass_scsi: ra8_usb_hmsc_class_t = 0x06;
-pub const k_ra8_hmsc_protocol_bbb: ra8_usb_hmsc_class_t = 0x50;
+pub const Ra8UsbHmscClass = u8;
+pub const k_ra8_hmsc_class_msc: Ra8UsbHmscClass = 0x08;
+pub const k_ra8_hmsc_subclass_scsi: Ra8UsbHmscClass = 0x06;
+pub const k_ra8_hmsc_protocol_bbb: Ra8UsbHmscClass = 0x50;
 
-pub const ra8_usb_hmsc_request_t = u8;
-pub const k_ra8_hmsc_req_mass_storage_reset: ra8_usb_hmsc_request_t = 0xFF;
-pub const k_ra8_hmsc_req_get_max_lun: ra8_usb_hmsc_request_t = 0xFE;
+pub const Ra8UsbHmscRequest = u8;
+pub const k_ra8_hmsc_req_mass_storage_reset: Ra8UsbHmscRequest = 0xFF;
+pub const k_ra8_hmsc_req_get_max_lun: Ra8UsbHmscRequest = 0xFE;
 
-pub const ra8_usb_hmsc_max_lun_t = u8;
-pub const k_ra8_hmsc_max_lun: ra8_usb_hmsc_max_lun_t = 4;
+pub const Ra8UsbHmscMaxLun = u8;
+pub const k_ra8_hmsc_max_lun: Ra8UsbHmscMaxLun = 4;
 
-pub const ra8_usb_hmsc_csw_status_t = u8;
-pub const k_ra8_hmsc_csw_status_passed: ra8_usb_hmsc_csw_status_t = 0x00;
-pub const k_ra8_hmsc_csw_status_failed: ra8_usb_hmsc_csw_status_t = 0x01;
-pub const k_ra8_hmsc_csw_status_phase_error: ra8_usb_hmsc_csw_status_t = 0x02;
+pub const Ra8UsbHmscCswStatus = u8;
+pub const k_ra8_hmsc_csw_status_passed: Ra8UsbHmscCswStatus = 0x00;
+pub const k_ra8_hmsc_csw_status_failed: Ra8UsbHmscCswStatus = 0x01;
+pub const k_ra8_hmsc_csw_status_phase_error: Ra8UsbHmscCswStatus = 0x02;
 
-pub const ra8_usb_hmsc_scsi_t = u8;
-pub const k_ra8_hmsc_scsi_test_unit_ready: ra8_usb_hmsc_scsi_t = 0x00;
-pub const k_ra8_hmsc_scsi_request_sense: ra8_usb_hmsc_scsi_t = 0x03;
-pub const k_ra8_hmsc_scsi_inquiry: ra8_usb_hmsc_scsi_t = 0x12;
-pub const k_ra8_hmsc_scsi_read_capacity_10: ra8_usb_hmsc_scsi_t = 0x25;
-pub const k_ra8_hmsc_scsi_read_10: ra8_usb_hmsc_scsi_t = 0x28;
-pub const k_ra8_hmsc_scsi_write_10: ra8_usb_hmsc_scsi_t = 0x2A;
+pub const Ra8UsbHmscScsi = u8;
+pub const k_ra8_hmsc_scsi_test_unit_ready: Ra8UsbHmscScsi = 0x00;
+pub const k_ra8_hmsc_scsi_request_sense: Ra8UsbHmscScsi = 0x03;
+pub const k_ra8_hmsc_scsi_inquiry: Ra8UsbHmscScsi = 0x12;
+pub const k_ra8_hmsc_scsi_read_capacity_10: Ra8UsbHmscScsi = 0x25;
+pub const k_ra8_hmsc_scsi_read_10: Ra8UsbHmscScsi = 0x28;
+pub const k_ra8_hmsc_scsi_write_10: Ra8UsbHmscScsi = 0x2A;
 
-pub const ra8_usb_hmsc_resp_size_t = u16;
-pub const k_ra8_hmsc_inquiry_resp_len: ra8_usb_hmsc_resp_size_t = 36;
-pub const k_ra8_hmsc_read_capacity_resp_len: ra8_usb_hmsc_resp_size_t = 8;
-pub const k_ra8_hmsc_block_size_default: ra8_usb_hmsc_resp_size_t = 512;
+pub const Ra8UsbHmscRespSize = u16;
+pub const k_ra8_hmsc_inquiry_resp_len: Ra8UsbHmscRespSize = 36;
+pub const k_ra8_hmsc_read_capacity_resp_len: Ra8UsbHmscRespSize = 8;
+pub const k_ra8_hmsc_block_size_default: Ra8UsbHmscRespSize = 512;
 
-pub const ra8_usb_hmsc_device_t = ra8_hal.usb.HmscDevice;
+pub const Ra8UsbHmscDevice = ra8_hal.usb.HmscDevice;
 
-pub const ra8_usb_hmsc_inquiry_response_t = extern struct {
+pub const Ra8UsbHmscInquiryResponse = extern struct {
     peripheral_qualifier: u8 = 0,
     peripheral_device_type: u8 = 0,
     removable: u8 = 0,
@@ -295,307 +295,307 @@ pub const ra8_usb_hmsc_inquiry_response_t = extern struct {
     product_revision: [4]u8 = @splat(0),
 };
 
-pub const ra8_usb_hmsc_attach_fn_t = ?*const fn (?*anyopaque, [*c]const ra8_usb_hmsc_device_t) callconv(.c) void;
+pub const Ra8UsbHmscAttachFn = ?*const fn (?*anyopaque, ?*const Ra8UsbHmscDevice) callconv(.c) void;
 
-pub extern fn ra8_usb_hmsc_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_hmsc_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_hmsc_enumerate(out_device: [*c]ra8_usb_hmsc_device_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_hmsc_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_hmsc_close() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_hmsc_enumerate(out_device: ?*Ra8UsbHmscDevice) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_hmsc_attach_callback(
-    on_attach: ra8_usb_hmsc_attach_fn_t,
+    on_attach: Ra8UsbHmscAttachFn,
     ctx: ?*anyopaque,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_hmsc_inquiry(
     target_lun: u8,
-    response: [*c]ra8_usb_hmsc_inquiry_response_t,
-) callconv(.c) ra8_err_t;
+    response: ?*Ra8UsbHmscInquiryResponse,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_hmsc_read_capacity(
     target_lun: u8,
-    block_count: [*c]u32,
-    block_size: [*c]u32,
-) callconv(.c) ra8_err_t;
+    block_count: ?*u32,
+    block_size: ?*u32,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_hmsc_read10(
     target_lun: u8,
     lba: u32,
     block_count: u16,
-    out_buf: [*c]u8,
-) callconv(.c) ra8_err_t;
+    out_buf: ?[*]u8,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_hmsc_write10(
     target_lun: u8,
     lba: u32,
     block_count: u16,
-    in_buf: [*c]const u8,
-) callconv(.c) ra8_err_t;
+    in_buf: ?[*]const u8,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_hmsc_build_cbw(
     target_lun: u8,
     data_transfer_length: u32,
     data_in: bool,
-    cdb: [*c]const u8,
+    cdb: ?[*]const u8,
     cdb_len: u8,
-    out_cbw: [*c]u8,
-) callconv(.c) ra8_err_t;
+    out_cbw: ?[*]u8,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_hmsc_decode_csw(
-    csw: [*c]const u8,
+    csw: ?[*]const u8,
     expected_tag: u32,
-    out_status: [*c]ra8_usb_hmsc_csw_status_t,
-) callconv(.c) ra8_err_t;
+    out_status: ?*Ra8UsbHmscCswStatus,
+) callconv(.c) Ra8Err;
 
 // ---- ra8_usb_paud.h --------------------------------------------------------
-pub const ra8_usb_paud_pipe_t = u8;
-pub const k_ra8_paud_pipe_iso_in: ra8_usb_paud_pipe_t = 1;
-pub const k_ra8_paud_pipe_iso_out: ra8_usb_paud_pipe_t = 2;
+pub const Ra8UsbPaudPipe = u8;
+pub const k_ra8_paud_pipe_iso_in: Ra8UsbPaudPipe = 1;
+pub const k_ra8_paud_pipe_iso_out: Ra8UsbPaudPipe = 2;
 
-pub const ra8_usb_paud_ep_t = u8;
-pub const k_ra8_paud_ep_iso_in_addr: ra8_usb_paud_ep_t = 1;
-pub const k_ra8_paud_ep_iso_out_addr: ra8_usb_paud_ep_t = 2;
+pub const Ra8UsbPaudEp = u8;
+pub const k_ra8_paud_ep_iso_in_addr: Ra8UsbPaudEp = 1;
+pub const k_ra8_paud_ep_iso_out_addr: Ra8UsbPaudEp = 2;
 
-pub const ra8_usb_paud_packet_t = u16;
-pub const k_ra8_paud_iso_max_packet_fs_default: ra8_usb_paud_packet_t = 192;
-pub const k_ra8_paud_iso_max_packet_fs: ra8_usb_paud_packet_t = 1023;
-pub const k_ra8_paud_iso_max_packet_hs: ra8_usb_paud_packet_t = 1024;
+pub const Ra8UsbPaudPacket = u16;
+pub const k_ra8_paud_iso_max_packet_fs_default: Ra8UsbPaudPacket = 192;
+pub const k_ra8_paud_iso_max_packet_fs: Ra8UsbPaudPacket = 1023;
+pub const k_ra8_paud_iso_max_packet_hs: Ra8UsbPaudPacket = 1024;
 
-pub const ra8_usb_paud_class_t = u8;
-pub const k_ra8_paud_class_audio: ra8_usb_paud_class_t = 0x01;
-pub const k_ra8_paud_subclass_control: ra8_usb_paud_class_t = 0x01;
-pub const k_ra8_paud_subclass_streaming: ra8_usb_paud_class_t = 0x02;
-pub const k_ra8_paud_protocol_none: ra8_usb_paud_class_t = 0x00;
+pub const Ra8UsbPaudClass = u8;
+pub const k_ra8_paud_class_audio: Ra8UsbPaudClass = 0x01;
+pub const k_ra8_paud_subclass_control: Ra8UsbPaudClass = 0x01;
+pub const k_ra8_paud_subclass_streaming: Ra8UsbPaudClass = 0x02;
+pub const k_ra8_paud_protocol_none: Ra8UsbPaudClass = 0x00;
 
-pub const ra8_usb_paud_request_t = u8;
-pub const k_ra8_paud_req_set_cur: ra8_usb_paud_request_t = 0x01;
-pub const k_ra8_paud_req_get_cur: ra8_usb_paud_request_t = 0x81;
-pub const k_ra8_paud_req_set_min: ra8_usb_paud_request_t = 0x02;
-pub const k_ra8_paud_req_get_min: ra8_usb_paud_request_t = 0x82;
-pub const k_ra8_paud_req_set_max: ra8_usb_paud_request_t = 0x03;
-pub const k_ra8_paud_req_get_max: ra8_usb_paud_request_t = 0x83;
-pub const k_ra8_paud_req_set_res: ra8_usb_paud_request_t = 0x04;
-pub const k_ra8_paud_req_get_res: ra8_usb_paud_request_t = 0x84;
-pub const k_ra8_paud_req_get_stat: ra8_usb_paud_request_t = 0xFF;
+pub const Ra8UsbPaudRequest = u8;
+pub const k_ra8_paud_req_set_cur: Ra8UsbPaudRequest = 0x01;
+pub const k_ra8_paud_req_get_cur: Ra8UsbPaudRequest = 0x81;
+pub const k_ra8_paud_req_set_min: Ra8UsbPaudRequest = 0x02;
+pub const k_ra8_paud_req_get_min: Ra8UsbPaudRequest = 0x82;
+pub const k_ra8_paud_req_set_max: Ra8UsbPaudRequest = 0x03;
+pub const k_ra8_paud_req_get_max: Ra8UsbPaudRequest = 0x83;
+pub const k_ra8_paud_req_set_res: Ra8UsbPaudRequest = 0x04;
+pub const k_ra8_paud_req_get_res: Ra8UsbPaudRequest = 0x84;
+pub const k_ra8_paud_req_get_stat: Ra8UsbPaudRequest = 0xFF;
 
-pub const ra8_usb_paud_control_sel_t = u8;
-pub const k_ra8_paud_ctl_mute: ra8_usb_paud_control_sel_t = 0x01;
-pub const k_ra8_paud_ctl_volume: ra8_usb_paud_control_sel_t = 0x02;
-pub const k_ra8_paud_ctl_sample_rate: ra8_usb_paud_control_sel_t = 0x01;
+pub const Ra8UsbPaudControlSel = u8;
+pub const k_ra8_paud_ctl_mute: Ra8UsbPaudControlSel = 0x01;
+pub const k_ra8_paud_ctl_volume: Ra8UsbPaudControlSel = 0x02;
+pub const k_ra8_paud_ctl_sample_rate: Ra8UsbPaudControlSel = 0x01;
 
-pub const ra8_usb_paud_format_t = extern struct {
+pub const Ra8UsbPaudFormat = extern struct {
     sample_rate_hz: u32 = 0,
     channels: u8 = 0,
     bytes_per_sample: u8 = 0,
 };
 
-pub const ra8_usb_paud_setup_fn_t = ?*const fn (?*anyopaque, [*c]const ra8_usb_setup_t) callconv(.c) ra8_err_t;
+pub const Ra8UsbPaudSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) callconv(.c) Ra8Err;
 
-pub extern fn ra8_usb_paud_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_set_descriptors(desc: [*c]const u8, desc_len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_send_frame(frame: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_paud_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_close() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_set_descriptors(desc: ?[*]const u8, desc_len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_send_frame(frame: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_paud_recv_frame(
-    buf: [*c]u8,
+    buf: ?[*]u8,
     max_len: u16,
-    got_len: [*c]u16,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_set_format(format: ra8_usb_paud_format_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_get_format(out_format: [*c]ra8_usb_paud_format_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_set_volume(volume_q8_8: i16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_get_volume(out_volume: [*c]i16) callconv(.c) ra8_err_t;
+    got_len: ?*u16,
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_set_format(format: Ra8UsbPaudFormat) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_get_format(out_format: ?*Ra8UsbPaudFormat) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_set_volume(volume_q8_8: i16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_get_volume(out_volume: ?*i16) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_paud_attach_setup_handler(
-    setup_fn: ra8_usb_paud_setup_fn_t,
+    setup_fn: Ra8UsbPaudSetupFn,
     ctx: ?*anyopaque,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_paud_handle_setup(setup: [*c]const ra8_usb_setup_t) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_paud_handle_setup(setup: ?*const Ra8UsbSetup) callconv(.c) Ra8Err;
 
 // ---- ra8_usb_pmsc.h --------------------------------------------------------
-pub const ra8_usb_pmsc_pipe_t = u8;
-pub const k_ra8_pmsc_pipe_bulk_in: ra8_usb_pmsc_pipe_t = 3;
-pub const k_ra8_pmsc_pipe_bulk_out: ra8_usb_pmsc_pipe_t = 4;
+pub const Ra8UsbPmscPipe = u8;
+pub const k_ra8_pmsc_pipe_bulk_in: Ra8UsbPmscPipe = 3;
+pub const k_ra8_pmsc_pipe_bulk_out: Ra8UsbPmscPipe = 4;
 
-pub const ra8_usb_pmsc_endpoint_t = u8;
-pub const k_ra8_pmsc_ep_bulk_in: ra8_usb_pmsc_endpoint_t = 1;
-pub const k_ra8_pmsc_ep_bulk_out: ra8_usb_pmsc_endpoint_t = 2;
+pub const Ra8UsbPmscEndpoint = u8;
+pub const k_ra8_pmsc_ep_bulk_in: Ra8UsbPmscEndpoint = 1;
+pub const k_ra8_pmsc_ep_bulk_out: Ra8UsbPmscEndpoint = 2;
 
-pub const ra8_usb_pmsc_packet_t = u16;
-pub const k_ra8_pmsc_bulk_max_packet_fs: ra8_usb_pmsc_packet_t = 64;
-pub const k_ra8_pmsc_bulk_max_packet_hs: ra8_usb_pmsc_packet_t = 512;
+pub const Ra8UsbPmscPacket = u16;
+pub const k_ra8_pmsc_bulk_max_packet_fs: Ra8UsbPmscPacket = 64;
+pub const k_ra8_pmsc_bulk_max_packet_hs: Ra8UsbPmscPacket = 512;
 
-pub const ra8_usb_pmsc_class_t = u8;
-pub const k_ra8_pmsc_class_msc: ra8_usb_pmsc_class_t = 0x08;
-pub const k_ra8_pmsc_subclass_scsi: ra8_usb_pmsc_class_t = 0x06;
-pub const k_ra8_pmsc_protocol_bbb: ra8_usb_pmsc_class_t = 0x50;
+pub const Ra8UsbPmscClass = u8;
+pub const k_ra8_pmsc_class_msc: Ra8UsbPmscClass = 0x08;
+pub const k_ra8_pmsc_subclass_scsi: Ra8UsbPmscClass = 0x06;
+pub const k_ra8_pmsc_protocol_bbb: Ra8UsbPmscClass = 0x50;
 
-pub const ra8_usb_pmsc_request_t = u8;
-pub const k_ra8_pmsc_req_mass_storage_reset: ra8_usb_pmsc_request_t = 0xFF;
-pub const k_ra8_pmsc_req_get_max_lun: ra8_usb_pmsc_request_t = 0xFE;
+pub const Ra8UsbPmscRequest = u8;
+pub const k_ra8_pmsc_req_mass_storage_reset: Ra8UsbPmscRequest = 0xFF;
+pub const k_ra8_pmsc_req_get_max_lun: Ra8UsbPmscRequest = 0xFE;
 
-pub const ra8_usb_pmsc_max_lun_t = u8;
-pub const k_ra8_pmsc_max_lun: ra8_usb_pmsc_max_lun_t = 0;
+pub const Ra8UsbPmscMaxLun = u8;
+pub const k_ra8_pmsc_max_lun: Ra8UsbPmscMaxLun = 0;
 
-pub const ra8_usb_pmsc_csw_status_t = u8;
-pub const k_ra8_pmsc_csw_status_passed: ra8_usb_pmsc_csw_status_t = 0x00;
-pub const k_ra8_pmsc_csw_status_failed: ra8_usb_pmsc_csw_status_t = 0x01;
-pub const k_ra8_pmsc_csw_status_phase_error: ra8_usb_pmsc_csw_status_t = 0x02;
+pub const Ra8UsbPmscCswStatus = u8;
+pub const k_ra8_pmsc_csw_status_passed: Ra8UsbPmscCswStatus = 0x00;
+pub const k_ra8_pmsc_csw_status_failed: Ra8UsbPmscCswStatus = 0x01;
+pub const k_ra8_pmsc_csw_status_phase_error: Ra8UsbPmscCswStatus = 0x02;
 
-pub const ra8_usb_pmsc_scsi_t = u8;
-pub const k_ra8_pmsc_scsi_test_unit_ready: ra8_usb_pmsc_scsi_t = 0x00;
-pub const k_ra8_pmsc_scsi_request_sense: ra8_usb_pmsc_scsi_t = 0x03;
-pub const k_ra8_pmsc_scsi_inquiry: ra8_usb_pmsc_scsi_t = 0x12;
-pub const k_ra8_pmsc_scsi_mode_sense_6: ra8_usb_pmsc_scsi_t = 0x1A;
-pub const k_ra8_pmsc_scsi_read_capacity_10: ra8_usb_pmsc_scsi_t = 0x25;
-pub const k_ra8_pmsc_scsi_read_10: ra8_usb_pmsc_scsi_t = 0x28;
-pub const k_ra8_pmsc_scsi_write_10: ra8_usb_pmsc_scsi_t = 0x2A;
+pub const Ra8UsbPmscScsi = u8;
+pub const k_ra8_pmsc_scsi_test_unit_ready: Ra8UsbPmscScsi = 0x00;
+pub const k_ra8_pmsc_scsi_request_sense: Ra8UsbPmscScsi = 0x03;
+pub const k_ra8_pmsc_scsi_inquiry: Ra8UsbPmscScsi = 0x12;
+pub const k_ra8_pmsc_scsi_mode_sense_6: Ra8UsbPmscScsi = 0x1A;
+pub const k_ra8_pmsc_scsi_read_capacity_10: Ra8UsbPmscScsi = 0x25;
+pub const k_ra8_pmsc_scsi_read_10: Ra8UsbPmscScsi = 0x28;
+pub const k_ra8_pmsc_scsi_write_10: Ra8UsbPmscScsi = 0x2A;
 
-pub const ra8_usb_pmsc_resp_size_t = u16;
-pub const k_ra8_pmsc_inquiry_resp_len: ra8_usb_pmsc_resp_size_t = 36;
-pub const k_ra8_pmsc_read_capacity_resp_len: ra8_usb_pmsc_resp_size_t = 8;
-pub const k_ra8_pmsc_request_sense_resp_len: ra8_usb_pmsc_resp_size_t = 18;
-pub const k_ra8_pmsc_mode_sense_resp_len: ra8_usb_pmsc_resp_size_t = 4;
-pub const k_ra8_pmsc_block_size_default: ra8_usb_pmsc_resp_size_t = 512;
+pub const Ra8UsbPmscRespSize = u16;
+pub const k_ra8_pmsc_inquiry_resp_len: Ra8UsbPmscRespSize = 36;
+pub const k_ra8_pmsc_read_capacity_resp_len: Ra8UsbPmscRespSize = 8;
+pub const k_ra8_pmsc_request_sense_resp_len: Ra8UsbPmscRespSize = 18;
+pub const k_ra8_pmsc_mode_sense_resp_len: Ra8UsbPmscRespSize = 4;
+pub const k_ra8_pmsc_block_size_default: Ra8UsbPmscRespSize = 512;
 
-pub const ra8_usb_pmsc_inquiry_field_t = u8;
-pub const k_ra8_pmsc_inq_vendor_len: ra8_usb_pmsc_inquiry_field_t = 8;
-pub const k_ra8_pmsc_inq_product_len: ra8_usb_pmsc_inquiry_field_t = 16;
-pub const k_ra8_pmsc_inq_revision_len: ra8_usb_pmsc_inquiry_field_t = 4;
+pub const Ra8UsbPmscInquiryField = u8;
+pub const k_ra8_pmsc_inq_vendor_len: Ra8UsbPmscInquiryField = 8;
+pub const k_ra8_pmsc_inq_product_len: Ra8UsbPmscInquiryField = 16;
+pub const k_ra8_pmsc_inq_revision_len: Ra8UsbPmscInquiryField = 4;
 
-pub const ra8_usb_pmsc_read_block_fn_t = ?*const fn (?*anyopaque, u32, u32, [*c]u8) callconv(.c) ra8_err_t;
-pub const ra8_usb_pmsc_write_block_fn_t = ?*const fn (?*anyopaque, u32, u32, [*c]const u8) callconv(.c) ra8_err_t;
-pub const ra8_usb_pmsc_get_capacity_fn_t = ?*const fn (?*anyopaque, [*c]u32, [*c]u32) callconv(.c) ra8_err_t;
-pub const ra8_usb_pmsc_get_inquiry_fn_t = ?*const fn (?*anyopaque, [*c]u8, [*c]u8, [*c]u8) callconv(.c) ra8_err_t;
+pub const Ra8UsbPmscReadBlockFn = ?*const fn (?*anyopaque, u32, u32, ?[*]u8) callconv(.c) Ra8Err;
+pub const Ra8UsbPmscWriteBlockFn = ?*const fn (?*anyopaque, u32, u32, ?[*]const u8) callconv(.c) Ra8Err;
+pub const Ra8UsbPmscGetCapacityFn = ?*const fn (?*anyopaque, ?*u32, ?*u32) callconv(.c) Ra8Err;
+pub const Ra8UsbPmscGetInquiryFn = ?*const fn (?*anyopaque, ?[*]u8, ?[*]u8, ?[*]u8) callconv(.c) Ra8Err;
 
-pub const ra8_usb_pmsc_storage_t = extern struct {
-    read_block: ra8_usb_pmsc_read_block_fn_t = null,
-    write_block: ra8_usb_pmsc_write_block_fn_t = null,
-    get_capacity: ra8_usb_pmsc_get_capacity_fn_t = null,
-    get_inquiry: ra8_usb_pmsc_get_inquiry_fn_t = null,
+pub const Ra8UsbPmscStorage = extern struct {
+    read_block: Ra8UsbPmscReadBlockFn = null,
+    write_block: Ra8UsbPmscWriteBlockFn = null,
+    get_capacity: Ra8UsbPmscGetCapacityFn = null,
+    get_inquiry: Ra8UsbPmscGetInquiryFn = null,
     ctx: ?*anyopaque = null,
 };
 
-pub extern fn ra8_usb_pmsc_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pmsc_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pmsc_attach_storage(storage: [*c]const ra8_usb_pmsc_storage_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pmsc_step() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pmsc_feed_cbw(cbw: [*c]const u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_pmsc_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pmsc_close() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pmsc_attach_storage(storage: ?*const Ra8UsbPmscStorage) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pmsc_step() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pmsc_feed_cbw(cbw: ?[*]const u8) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_pmsc_dispatch_command(
-    data_buf: [*c]u8,
+    data_buf: ?[*]u8,
     data_buf_capacity: u32,
-    data_len: [*c]u32,
-    csw_status: [*c]ra8_usb_pmsc_csw_status_t,
-) callconv(.c) ra8_err_t;
+    data_len: ?*u32,
+    csw_status: ?*Ra8UsbPmscCswStatus,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_pmsc_build_csw(
-    csw_status: ra8_usb_pmsc_csw_status_t,
+    csw_status: Ra8UsbPmscCswStatus,
     residue: u32,
-    out_csw: [*c]u8,
-) callconv(.c) ra8_err_t;
+    out_csw: ?[*]u8,
+) callconv(.c) Ra8Err;
 
 // ---- ra8_usb_pal.h ---------------------------------------------------------
-pub const ra8_usb_pal_limits_t = u16;
-pub const k_ra8_usb_pal_ep_max: ra8_usb_pal_limits_t = 10;
-pub const k_ra8_usb_pal_ep0_max_packet: ra8_usb_pal_limits_t = 64;
-pub const k_ra8_usb_pal_bulk_max_fs: ra8_usb_pal_limits_t = 64;
-pub const k_ra8_usb_pal_bulk_max_hs: ra8_usb_pal_limits_t = 512;
-pub const k_ra8_usb_pal_xfer_max: ra8_usb_pal_limits_t = 1024;
-pub const k_ra8_usb_pal_ep_addr_mask: ra8_usb_pal_limits_t = 0x7F;
+pub const Ra8UsbPalLimits = u16;
+pub const k_ra8_usb_pal_ep_max: Ra8UsbPalLimits = 10;
+pub const k_ra8_usb_pal_ep0_max_packet: Ra8UsbPalLimits = 64;
+pub const k_ra8_usb_pal_bulk_max_fs: Ra8UsbPalLimits = 64;
+pub const k_ra8_usb_pal_bulk_max_hs: Ra8UsbPalLimits = 512;
+pub const k_ra8_usb_pal_xfer_max: Ra8UsbPalLimits = 1024;
+pub const k_ra8_usb_pal_ep_addr_mask: Ra8UsbPalLimits = 0x7F;
 
-pub const ra8_usb_pal_ep_dir_t = u8;
-pub const k_ra8_usb_pal_ep_dir_out: ra8_usb_pal_ep_dir_t = 0;
-pub const k_ra8_usb_pal_ep_dir_in: ra8_usb_pal_ep_dir_t = 1;
+pub const Ra8UsbPalEpDir = u8;
+pub const k_ra8_usb_pal_ep_dir_out: Ra8UsbPalEpDir = 0;
+pub const k_ra8_usb_pal_ep_dir_in: Ra8UsbPalEpDir = 1;
 
-pub const ra8_usb_pal_ep_type_t = u8;
-pub const k_ra8_usb_pal_ep_type_control: ra8_usb_pal_ep_type_t = 0;
-pub const k_ra8_usb_pal_ep_type_iso: ra8_usb_pal_ep_type_t = 1;
-pub const k_ra8_usb_pal_ep_type_bulk: ra8_usb_pal_ep_type_t = 2;
-pub const k_ra8_usb_pal_ep_type_intr: ra8_usb_pal_ep_type_t = 3;
+pub const Ra8UsbPalEpType = u8;
+pub const k_ra8_usb_pal_ep_type_control: Ra8UsbPalEpType = 0;
+pub const k_ra8_usb_pal_ep_type_iso: Ra8UsbPalEpType = 1;
+pub const k_ra8_usb_pal_ep_type_bulk: Ra8UsbPalEpType = 2;
+pub const k_ra8_usb_pal_ep_type_intr: Ra8UsbPalEpType = 3;
 
-pub const ra8_usb_pal_state_t = u8;
-pub const k_ra8_usb_pal_state_detached: ra8_usb_pal_state_t = 0;
-pub const k_ra8_usb_pal_state_attached: ra8_usb_pal_state_t = 1;
-pub const k_ra8_usb_pal_state_default: ra8_usb_pal_state_t = 2;
-pub const k_ra8_usb_pal_state_addressed: ra8_usb_pal_state_t = 3;
-pub const k_ra8_usb_pal_state_configd: ra8_usb_pal_state_t = 4;
-pub const k_ra8_usb_pal_state_suspended: ra8_usb_pal_state_t = 5;
+pub const Ra8UsbPalState = u8;
+pub const k_ra8_usb_pal_state_detached: Ra8UsbPalState = 0;
+pub const k_ra8_usb_pal_state_attached: Ra8UsbPalState = 1;
+pub const k_ra8_usb_pal_state_default: Ra8UsbPalState = 2;
+pub const k_ra8_usb_pal_state_addressed: Ra8UsbPalState = 3;
+pub const k_ra8_usb_pal_state_configd: Ra8UsbPalState = 4;
+pub const k_ra8_usb_pal_state_suspended: Ra8UsbPalState = 5;
 
-pub const ra8_usb_pal_event_t = u16;
-pub const k_ra8_usb_pal_event_none: ra8_usb_pal_event_t = 0x0000;
-pub const k_ra8_usb_pal_event_reset: ra8_usb_pal_event_t = 0x0001;
-pub const k_ra8_usb_pal_event_suspend: ra8_usb_pal_event_t = 0x0002;
-pub const k_ra8_usb_pal_event_resume: ra8_usb_pal_event_t = 0x0004;
-pub const k_ra8_usb_pal_event_setup: ra8_usb_pal_event_t = 0x0008;
-pub const k_ra8_usb_pal_event_ep_in: ra8_usb_pal_event_t = 0x0010;
-pub const k_ra8_usb_pal_event_ep_out: ra8_usb_pal_event_t = 0x0020;
-pub const k_ra8_usb_pal_event_sof: ra8_usb_pal_event_t = 0x0040;
-pub const k_ra8_usb_pal_event_attach: ra8_usb_pal_event_t = 0x0080;
-pub const k_ra8_usb_pal_event_detach: ra8_usb_pal_event_t = 0x0100;
-pub const k_ra8_usb_pal_event_error: ra8_usb_pal_event_t = 0x8000;
+pub const Ra8UsbPalEvent = u16;
+pub const k_ra8_usb_pal_event_none: Ra8UsbPalEvent = 0x0000;
+pub const k_ra8_usb_pal_event_reset: Ra8UsbPalEvent = 0x0001;
+pub const k_ra8_usb_pal_event_suspend: Ra8UsbPalEvent = 0x0002;
+pub const k_ra8_usb_pal_event_resume: Ra8UsbPalEvent = 0x0004;
+pub const k_ra8_usb_pal_event_setup: Ra8UsbPalEvent = 0x0008;
+pub const k_ra8_usb_pal_event_ep_in: Ra8UsbPalEvent = 0x0010;
+pub const k_ra8_usb_pal_event_ep_out: Ra8UsbPalEvent = 0x0020;
+pub const k_ra8_usb_pal_event_sof: Ra8UsbPalEvent = 0x0040;
+pub const k_ra8_usb_pal_event_attach: Ra8UsbPalEvent = 0x0080;
+pub const k_ra8_usb_pal_event_detach: Ra8UsbPalEvent = 0x0100;
+pub const k_ra8_usb_pal_event_error: Ra8UsbPalEvent = 0x8000;
 
-pub const ra8_usb_pal_event_fn_t = ?*const fn (?*anyopaque, ra8_usb_speed_t, u16) callconv(.c) void;
+pub const Ra8UsbPalEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv(.c) void;
 
-pub extern fn ra8_usb_pal_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_attach(attached: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_get_state(out_state: [*c]ra8_usb_pal_state_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_pal_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_attach(attached: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_get_state(out_state: ?*Ra8UsbPalState) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_pal_ep_open(
     ep_addr: u8,
-    dir: ra8_usb_pal_ep_dir_t,
-    ep_type: ra8_usb_pal_ep_type_t,
+    dir: Ra8UsbPalEpDir,
+    ep_type: Ra8UsbPalEpType,
     max_packet: u16,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_pal_ep_recv(
     ep_addr: u8,
-    out_buf: [*c]u8,
-    inout_len: [*c]u16,
-) callconv(.c) ra8_err_t;
+    out_buf: ?[*]u8,
+    inout_len: ?*u16,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_pal_set_event_handler(
-    fn_ptr: ra8_usb_pal_event_fn_t,
+    fn_ptr: Ra8UsbPalEventFn,
     ctx: ?*anyopaque,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 
 // ---- ra8_dfu.h -------------------------------------------------------------
-pub const ra8_dfu_layout_t = u32;
-pub const k_ra8_dfu_mram_base: ra8_dfu_layout_t = 0x02000000;
-pub const k_ra8_dfu_mram_size: ra8_dfu_layout_t = 0x00100000;
-pub const k_ra8_dfu_bl_size: ra8_dfu_layout_t = 0x00020000;
-pub const k_ra8_dfu_slot_a_base: ra8_dfu_layout_t = 0x02020000;
-pub const k_ra8_dfu_slot_b_base: ra8_dfu_layout_t = 0x0208F000;
-pub const k_ra8_dfu_slot_size: ra8_dfu_layout_t = 0x0006F000;
-pub const k_ra8_dfu_page_size: ra8_dfu_layout_t = 0x00000020;
-pub const k_ra8_dfu_hdr_size: ra8_dfu_layout_t = 0x00000020;
-pub const k_ra8_dfu_img_max: ra8_dfu_layout_t = 0x0006EFE0;
-pub const k_ra8_dfu_hdr_offset: ra8_dfu_layout_t = 0x0006EFE0;
-pub const k_ra8_dfu_hdr_magic: ra8_dfu_layout_t = 0x52413844;
-pub const k_ra8_dfu_trigger_magic: ra8_dfu_layout_t = 0xDF00B007;
+pub const Ra8DfuLayout = u32;
+pub const k_ra8_dfu_mram_base: Ra8DfuLayout = 0x02000000;
+pub const k_ra8_dfu_mram_size: Ra8DfuLayout = 0x00100000;
+pub const k_ra8_dfu_bl_size: Ra8DfuLayout = 0x00020000;
+pub const k_ra8_dfu_slot_a_base: Ra8DfuLayout = 0x02020000;
+pub const k_ra8_dfu_slot_b_base: Ra8DfuLayout = 0x0208F000;
+pub const k_ra8_dfu_slot_size: Ra8DfuLayout = 0x0006F000;
+pub const k_ra8_dfu_page_size: Ra8DfuLayout = 0x00000020;
+pub const k_ra8_dfu_hdr_size: Ra8DfuLayout = 0x00000020;
+pub const k_ra8_dfu_img_max: Ra8DfuLayout = 0x0006EFE0;
+pub const k_ra8_dfu_hdr_offset: Ra8DfuLayout = 0x0006EFE0;
+pub const k_ra8_dfu_hdr_magic: Ra8DfuLayout = 0x52413844;
+pub const k_ra8_dfu_trigger_magic: Ra8DfuLayout = 0xDF00B007;
 
-pub const ra8_dfu_slot_t = u8;
-pub const k_ra8_dfu_slot_a: ra8_dfu_slot_t = 0;
-pub const k_ra8_dfu_slot_b: ra8_dfu_slot_t = 1;
-pub const k_ra8_dfu_slot_none: ra8_dfu_slot_t = 2;
+pub const Ra8DfuSlot = u8;
+pub const k_ra8_dfu_slot_a: Ra8DfuSlot = 0;
+pub const k_ra8_dfu_slot_b: Ra8DfuSlot = 1;
+pub const k_ra8_dfu_slot_none: Ra8DfuSlot = 2;
 
-pub extern fn ra8_dfu_slot_base(slot: ra8_dfu_slot_t) callconv(.c) usize;
-pub extern fn ra8_dfu_other_slot(slot: ra8_dfu_slot_t) callconv(.c) ra8_dfu_slot_t;
-pub extern fn ra8_dfu_slot_valid(slot: ra8_dfu_slot_t) callconv(.c) bool;
-pub extern fn ra8_dfu_slot_seq(slot: ra8_dfu_slot_t, out_seq: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_dfu_program_prepare(inactive: ra8_dfu_slot_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_dfu_slot_base(slot: Ra8DfuSlot) callconv(.c) usize;
+pub extern fn ra8_dfu_other_slot(slot: Ra8DfuSlot) callconv(.c) Ra8DfuSlot;
+pub extern fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) callconv(.c) bool;
+pub extern fn ra8_dfu_slot_seq(slot: Ra8DfuSlot, out_seq: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_dfu_program_prepare(inactive: Ra8DfuSlot) callconv(.c) Ra8Err;
 pub extern fn ra8_dfu_program_image(
-    inactive: ra8_dfu_slot_t,
+    inactive: Ra8DfuSlot,
     img_offset: u32,
-    data: [*c]const u8,
+    data: ?[*]const u8,
     len: u32,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn ra8_dfu_program_commit(
-    inactive: ra8_dfu_slot_t,
+    inactive: Ra8DfuSlot,
     img_len: u32,
     seq: u32,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_dfu_program_verify(slot: ra8_dfu_slot_t) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_dfu_program_verify(slot: Ra8DfuSlot) callconv(.c) Ra8Err;
 
 // ---- ra8_rot.h -------------------------------------------------------------
-pub const ra8_rot_size_t = u8;
-pub const k_ra8_rot_digest_bytes: ra8_rot_size_t = 32;
-pub const k_ra8_rot_sig_bytes: ra8_rot_size_t = 64;
-pub const k_ra8_rot_pubkey_bytes: ra8_rot_size_t = 65;
+pub const Ra8RotSize = u8;
+pub const k_ra8_rot_digest_bytes: Ra8RotSize = 32;
+pub const k_ra8_rot_sig_bytes: Ra8RotSize = 64;
+pub const k_ra8_rot_pubkey_bytes: Ra8RotSize = 65;
 
-pub const ra8_rot_const_t = u32;
-pub const k_ra8_rot_trailer_magic: ra8_rot_const_t = 0x524F5431;
-pub const k_ra8_rot_version: ra8_rot_const_t = 0x00000001;
-pub const k_ra8_rot_body_max: ra8_rot_const_t = 0x00100000;
+pub const Ra8RotConst = u32;
+pub const k_ra8_rot_trailer_magic: Ra8RotConst = 0x524F5431;
+pub const k_ra8_rot_version: Ra8RotConst = 0x00000001;
+pub const k_ra8_rot_body_max: Ra8RotConst = 0x00100000;
 
-pub const ra8_rot_trailer_t = extern struct {
+pub const Ra8RotTrailer = extern struct {
     magic: u32 = 0,
     version: u32 = 0,
     img_version: u32 = 0,
@@ -606,106 +606,106 @@ pub const ra8_rot_trailer_t = extern struct {
 };
 
 pub extern fn ra8_rot_verify_image(
-    body: [*c]const u8,
+    body: ?[*]const u8,
     body_len: u32,
-    trailer: [*c]const ra8_rot_trailer_t,
-) callconv(.c) ra8_err_t;
+    trailer: ?*const Ra8RotTrailer,
+) callconv(.c) Ra8Err;
 pub extern fn ra8_rot_trailer_after(
     image_base: ?*const anyopaque,
     body_len: u32,
-) callconv(.c) [*c]const ra8_rot_trailer_t;
-pub extern fn ra8_rot_trailer_image_version(trailer: [*c]const ra8_rot_trailer_t) callconv(.c) u32;
+) callconv(.c) ?*const Ra8RotTrailer;
+pub extern fn ra8_rot_trailer_image_version(trailer: ?*const Ra8RotTrailer) callconv(.c) u32;
 pub extern fn ra8_rot_root_public_key(
-    out_key: [*c][*c]const u8,
-    out_len: [*c]u32,
-) callconv(.c) ra8_err_t;
+    out_key: ?*?[*]const u8,
+    out_len: ?*u32,
+) callconv(.c) Ra8Err;
 
 // ---- fw_crypto.h -------------------------------------------------------
-pub const fw_psa_limits_t = u8;
-pub const k_ra8_psa_max_keys: fw_psa_limits_t = 16;
-pub const k_ra8_psa_max_key_bytes: fw_psa_limits_t = 96;
-pub const k_ra8_psa_sha256_len: fw_psa_limits_t = 32;
-pub const k_ra8_psa_gcm_nonce_len: fw_psa_limits_t = 12;
-pub const k_ra8_psa_gcm_tag_len: fw_psa_limits_t = 16;
-pub const k_ra8_psa_max_sig_bytes: fw_psa_limits_t = 96;
+pub const FwPsaLimits = u8;
+pub const k_ra8_psa_max_keys: FwPsaLimits = 16;
+pub const k_ra8_psa_max_key_bytes: FwPsaLimits = 96;
+pub const k_ra8_psa_sha256_len: FwPsaLimits = 32;
+pub const k_ra8_psa_gcm_nonce_len: FwPsaLimits = 12;
+pub const k_ra8_psa_gcm_tag_len: FwPsaLimits = 16;
+pub const k_ra8_psa_max_sig_bytes: FwPsaLimits = 96;
 
-pub const fw_psa_key_type_t = u8;
-pub const k_ra8_psa_key_type_raw: fw_psa_key_type_t = 0;
-pub const k_ra8_psa_key_type_aes: fw_psa_key_type_t = 1;
-pub const k_ra8_psa_key_type_hmac: fw_psa_key_type_t = 2;
-pub const k_ra8_psa_key_type_ecc_p256_priv: fw_psa_key_type_t = 3;
-pub const k_ra8_psa_key_type_ecc_p256_pub: fw_psa_key_type_t = 4;
+pub const FwPsaKeyType = u8;
+pub const k_ra8_psa_key_type_raw: FwPsaKeyType = 0;
+pub const k_ra8_psa_key_type_aes: FwPsaKeyType = 1;
+pub const k_ra8_psa_key_type_hmac: FwPsaKeyType = 2;
+pub const k_ra8_psa_key_type_ecc_p256_priv: FwPsaKeyType = 3;
+pub const k_ra8_psa_key_type_ecc_p256_pub: FwPsaKeyType = 4;
 
-pub const fw_psa_alg_t = u8;
-pub const k_ra8_psa_alg_none: fw_psa_alg_t = 0;
-pub const k_ra8_psa_alg_sha_256: fw_psa_alg_t = 1;
-pub const k_ra8_psa_alg_aes_gcm: fw_psa_alg_t = 2;
-pub const k_ra8_psa_alg_ecdsa_sha_256: fw_psa_alg_t = 3;
+pub const FwPsaAlg = u8;
+pub const k_ra8_psa_alg_none: FwPsaAlg = 0;
+pub const k_ra8_psa_alg_sha_256: FwPsaAlg = 1;
+pub const k_ra8_psa_alg_aes_gcm: FwPsaAlg = 2;
+pub const k_ra8_psa_alg_ecdsa_sha_256: FwPsaAlg = 3;
 
-pub const fw_psa_key_usage_t = u32;
-pub const k_ra8_psa_usage_none: fw_psa_key_usage_t = 0x00;
-pub const k_ra8_psa_usage_sign: fw_psa_key_usage_t = 0x01;
-pub const k_ra8_psa_usage_verify: fw_psa_key_usage_t = 0x02;
-pub const k_ra8_psa_usage_encrypt: fw_psa_key_usage_t = 0x04;
-pub const k_ra8_psa_usage_decrypt: fw_psa_key_usage_t = 0x08;
-pub const k_ra8_psa_usage_derive: fw_psa_key_usage_t = 0x10;
+pub const FwPsaKeyUsage = u32;
+pub const k_ra8_psa_usage_none: FwPsaKeyUsage = 0x00;
+pub const k_ra8_psa_usage_sign: FwPsaKeyUsage = 0x01;
+pub const k_ra8_psa_usage_verify: FwPsaKeyUsage = 0x02;
+pub const k_ra8_psa_usage_encrypt: FwPsaKeyUsage = 0x04;
+pub const k_ra8_psa_usage_decrypt: FwPsaKeyUsage = 0x08;
+pub const k_ra8_psa_usage_derive: FwPsaKeyUsage = 0x10;
 
 pub const fw_psa_key_handle = opaque {};
-pub const fw_psa_key_t = ?*fw_psa_key_handle;
+pub const FwPsaKey = ?*fw_psa_key_handle;
 
-pub const fw_psa_key_attr_t = extern struct {
-    type: fw_psa_key_type_t = 0,
-    alg: fw_psa_alg_t = 0,
-    usage: fw_psa_key_usage_t align(4) = 0,
+pub const FwPsaKeyAttr = extern struct {
+    type: FwPsaKeyType = 0,
+    alg: FwPsaAlg = 0,
+    usage: FwPsaKeyUsage align(4) = 0,
 };
 
-pub extern fn fw_crypto_init() callconv(.c) ra8_err_t;
-pub extern fn fw_crypto_deinit() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_init() callconv(.c) Ra8Err;
+pub extern fn fw_crypto_deinit() callconv(.c) Ra8Err;
 pub extern fn fw_psa_key_import(
-    out_handle: [*c]fw_psa_key_t,
-    attr: [*c]const fw_psa_key_attr_t,
-    data: [*c]const u8,
+    out_handle: ?*FwPsaKey,
+    attr: ?*const FwPsaKeyAttr,
+    data: ?[*]const u8,
     data_len: usize,
-) callconv(.c) ra8_err_t;
-pub extern fn fw_psa_key_destroy(handle: fw_psa_key_t) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn fw_psa_key_destroy(handle: FwPsaKey) callconv(.c) Ra8Err;
 pub extern fn fw_psa_hash_compute(
-    alg: fw_psa_alg_t,
-    input: [*c]const u8,
+    alg: FwPsaAlg,
+    input: ?[*]const u8,
     input_len: usize,
-    out: [*c]u8,
+    out: ?[*]u8,
     out_cap: usize,
-    out_len: [*c]usize,
-) callconv(.c) ra8_err_t;
+    out_len: ?*usize,
+) callconv(.c) Ra8Err;
 pub extern fn fw_psa_sign_hash(
-    handle: fw_psa_key_t,
-    alg: fw_psa_alg_t,
-    hash: [*c]const u8,
+    handle: FwPsaKey,
+    alg: FwPsaAlg,
+    hash: ?[*]const u8,
     hash_len: usize,
-    sig: [*c]u8,
+    sig: ?[*]u8,
     sig_cap: usize,
-    sig_len: [*c]usize,
-) callconv(.c) ra8_err_t;
+    sig_len: ?*usize,
+) callconv(.c) Ra8Err;
 pub extern fn fw_psa_verify_hash(
-    handle: fw_psa_key_t,
-    alg: fw_psa_alg_t,
-    hash: [*c]const u8,
+    handle: FwPsaKey,
+    alg: FwPsaAlg,
+    hash: ?[*]const u8,
     hash_len: usize,
-    sig: [*c]const u8,
+    sig: ?[*]const u8,
     sig_len: usize,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 
 // ---- ABI layout guards -----------------------------------------------------
 comptime {
-    if (@sizeOf(ra8_usb_setup_t) != 8) @compileError("ra8_usb_setup_t must be 8 bytes");
-    if (@sizeOf(ra8_usb_cdc_line_coding_t) != 8) @compileError("ra8_usb_cdc_line_coding_t must be 8 bytes");
-    if (@sizeOf(ra8_usb_paud_format_t) != 8) @compileError("ra8_usb_paud_format_t must be 8 bytes");
-    if (@sizeOf(ra8_usb_hmsc_device_t) != 14) @compileError("ra8_usb_hmsc_device_t must be 14 bytes");
-    if (@sizeOf(ra8_usb_hmsc_inquiry_response_t) != 32) @compileError("ra8_usb_hmsc_inquiry_response_t must be 32 bytes");
-    if (@sizeOf(ra8_usb_pmsc_storage_t) != 5 * @sizeOf(?*anyopaque)) @compileError("ra8_usb_pmsc_storage_t size mismatch");
-    if (@sizeOf(ra8_rot_trailer_t) != (5 * @sizeOf(u32)) + k_ra8_rot_digest_bytes + k_ra8_rot_sig_bytes) {
+    if (@sizeOf(Ra8UsbSetup) != 8) @compileError("ra8_usb_setup_t must be 8 bytes");
+    if (@sizeOf(Ra8UsbCdcLineCoding) != 8) @compileError("ra8_usb_cdc_line_coding_t must be 8 bytes");
+    if (@sizeOf(Ra8UsbPaudFormat) != 8) @compileError("ra8_usb_paud_format_t must be 8 bytes");
+    if (@sizeOf(Ra8UsbHmscDevice) != 14) @compileError("ra8_usb_hmsc_device_t must be 14 bytes");
+    if (@sizeOf(Ra8UsbHmscInquiryResponse) != 32) @compileError("ra8_usb_hmsc_inquiry_response_t must be 32 bytes");
+    if (@sizeOf(Ra8UsbPmscStorage) != 5 * @sizeOf(?*anyopaque)) @compileError("ra8_usb_pmsc_storage_t size mismatch");
+    if (@sizeOf(Ra8RotTrailer) != (5 * @sizeOf(u32)) + k_ra8_rot_digest_bytes + k_ra8_rot_sig_bytes) {
         @compileError("ra8_rot_trailer_t must have no implicit padding");
     }
-    if (@sizeOf(fw_psa_key_attr_t) != 8 or @alignOf(fw_psa_key_attr_t) != 4 or @offsetOf(fw_psa_key_attr_t, "usage") != 4) {
+    if (@sizeOf(FwPsaKeyAttr) != 8 or @alignOf(FwPsaKeyAttr) != 4 or @offsetOf(FwPsaKeyAttr, "usage") != 4) {
         @compileError("fw_psa_key_attr_t ABI layout mismatch");
     }
 }

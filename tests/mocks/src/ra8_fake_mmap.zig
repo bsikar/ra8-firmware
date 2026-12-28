@@ -85,7 +85,7 @@ extern fn sbrk(increment: isize) ?*anyopaque;
 extern fn personality(persona: c_ulong) c_int;
 extern fn getenv(name: [*:0]const u8) ?[*:0]u8;
 extern fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
-extern fn execv(path: [*:0]const u8, argv: [*c][*c]u8) c_int;
+extern fn execv(path: [*:0]const u8, argv: [*:null]?[*:0]u8) c_int;
 
 // Windows-only: fixed-address commit of a window.
 const win = struct {
@@ -155,7 +155,7 @@ fn internalMapRegions() void {
     }
 }
 
-fn internalInstall(argv: ?[*c][*c]u8) void {
+fn internalInstall(argv: ?[*:null]?[*:0]u8) void {
     if (s_ra8_fake_mapped != 0) return;
 
     if (comptime os_tag == .linux) {
@@ -176,7 +176,7 @@ fn internalInstall(argv: ?[*c][*c]u8) void {
 }
 
 /// ELF/Mach-O loaders pass `(argc, argv, envp)` to `.init_array` entries.
-fn internalInstallPosix(argc: c_int, argv: [*c][*c]u8, envp: [*c][*c]u8) callconv(.c) void {
+fn internalInstallPosix(argc: c_int, argv: ?[*:null]?[*:0]u8, envp: ?[*:null]?[*:0]u8) callconv(.c) void {
     _ = argc;
     _ = envp;
     internalInstall(argv);
@@ -190,7 +190,7 @@ fn internalInstallWindows() callconv(.c) void {
 const InitFn = if (is_windows)
     *const fn () callconv(.c) void
 else
-    *const fn (c_int, [*c][*c]u8, [*c][*c]u8) callconv(.c) void;
+    *const fn (c_int, ?[*:null]?[*:0]u8, ?[*:null]?[*:0]u8) callconv(.c) void;
 
 const init_fn: InitFn = if (is_windows) &internalInstallWindows else &internalInstallPosix;
 

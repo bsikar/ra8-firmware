@@ -38,8 +38,8 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeGptCfg() c.ra8_gpt_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_gpt_cfg_t);
+fn makeGptCfg() c.Ra8GptCfg {
+    var cfg = std.mem.zeroes(c.Ra8GptCfg);
     cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
     cfg.prescaler = c.k_ra8_gpt_ps_div_4;
     cfg.period = k_t_poeg_gpt_prd;
@@ -49,8 +49,8 @@ fn makeGptCfg() c.ra8_gpt_cfg_t {
     return cfg;
 }
 
-fn makePoegCfg() c.ra8_poeg_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_poeg_cfg_t);
+fn makePoegCfg() c.Ra8PoegCfg {
+    var cfg = std.mem.zeroes(c.Ra8PoegCfg);
     cfg.enable_pin = false;
     cfg.enable_ioc = false;
     cfg.enable_osc_stop = false;

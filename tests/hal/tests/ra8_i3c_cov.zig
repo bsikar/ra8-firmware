@@ -23,13 +23,13 @@ fn stubCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     s_cb_mask = mask;
 }
 
-const s_native_cfg: c.ra8_i3c_cfg_t = .{
+const s_native_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_native,
     .bus_hz = 0,
     .pclka_hz = 0,
 };
 
-const s_i2c_cfg: c.ra8_i3c_cfg_t = .{
+const s_i2c_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_i2c,
     .bus_hz = 100000,
     .pclka_hz = 8000000,
@@ -66,7 +66,7 @@ test "i3c send_ccc large payload covers regular path + fifo partial" {
 
 test "i3c init i2c mode propagates internal error (line 319)" {
     prep();
-    const i2c_fail_cfg: c.ra8_i3c_cfg_t = .{
+    const i2c_fail_cfg: c.Ra8I3cCfg = .{
         .mode = c.k_ra8_i3c_mode_i2c,
         .bus_hz = 0,
         .pclka_hz = 8000000,
@@ -244,7 +244,7 @@ test "i3c ibi_read: hot-join type (line 939)" {
     c.ra8_i3c().*.NTST = c.k_ra8_i3c_ntst_ibiqeff_mask;
     c.ra8_i3c().*.NIBIQP = k_ibi_status_error_a;
 
-    var ibi: c.ra8_i3c_ibi_t = .{};
+    var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));
     try std.testing.expectEqual(c.k_ra8_i3c_ibi_type_hot_join, ibi.type);
     try std.testing.expectEqual(@as(u8, 0), ibi.payload_len);
@@ -255,7 +255,7 @@ test "i3c ibi_read: main-request type (line 941)" {
     c.ra8_i3c().*.NTST = c.k_ra8_i3c_ntst_ibiqeff_mask;
     c.ra8_i3c().*.NIBIQP = k_ibi_status_error_b;
 
-    var ibi: c.ra8_i3c_ibi_t = .{};
+    var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));
     try std.testing.expectEqual(c.k_ra8_i3c_ibi_type_main_request, ibi.type);
     try std.testing.expectEqual(@as(u8, 0), ibi.payload_len);
@@ -267,7 +267,7 @@ test "i3c ibi_read: payload length clamped to 8 (lines 947-948)" {
     c.ra8_i3c().*.NIBIQP = k_ibi_status_with_len;
     c.ra8_i3c().*.NTDTBP0 = k_probe_word;
 
-    var ibi: c.ra8_i3c_ibi_t = .{};
+    var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));
     try std.testing.expectEqual(c.k_ra8_i3c_ibi_type_interrupt, ibi.type);
     try std.testing.expectEqual(@as(u8, 8), ibi.payload_len);

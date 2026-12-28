@@ -33,29 +33,29 @@ fn teardown() void {
     _ = c.fw_crypto_deinit();
 }
 
-fn importAes(usage: c.fw_psa_key_usage_t) !c.fw_psa_key_t {
-    const attr: c.fw_psa_key_attr_t = .{
+fn importAes(usage: c.FwPsaKeyUsage) !c.FwPsaKey {
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = usage,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&k, &attr, &k_test_aes_key, k_test_aes_key.len));
     return k;
 }
 
-fn encStd(key: c.fw_psa_key_t, aad: ?[*]const u8, aad_len: usize, plain: ?[*]const u8, plain_len: usize) c.ra8_err_t {
+fn encStd(key: c.FwPsaKey, aad: ?[*]const u8, aad_len: usize, plain: ?[*]const u8, plain_len: usize) c.Ra8Err {
     var out: [k_psa_mcdc_plain_len + c.k_ra8_psa_gcm_tag_len]u8 = undefined;
     var ol: usize = 0;
     return c.fw_psa_aead_encrypt(key, c.k_ra8_psa_alg_aes_gcm, &k_test_nonce, k_test_nonce.len, aad, aad_len, plain, plain_len, &out, out.len, &ol);
 }
 
-fn encCt(key: c.fw_psa_key_t, aad: ?[*]const u8, aad_len: usize, plain_len: usize, ct: [*]u8, ct_len: *usize) c.ra8_err_t {
+fn encCt(key: c.FwPsaKey, aad: ?[*]const u8, aad_len: usize, plain_len: usize, ct: [*]u8, ct_len: *usize) c.Ra8Err {
     const plain: [k_psa_mcdc_plain_len]u8 = @splat(0);
     return c.fw_psa_aead_encrypt(key, c.k_ra8_psa_alg_aes_gcm, &k_test_nonce, k_test_nonce.len, aad, aad_len, &plain, plain_len, ct, plain_len + c.k_ra8_psa_gcm_tag_len, ct_len);
 }
 
-fn decStd(key: c.fw_psa_key_t, aad: ?[*]const u8, aad_len: usize, cipher: ?[*]const u8, cipher_len: usize, out: ?[*]u8, out_cap: usize, out_len: ?*usize) c.ra8_err_t {
+fn decStd(key: c.FwPsaKey, aad: ?[*]const u8, aad_len: usize, cipher: ?[*]const u8, cipher_len: usize, out: ?[*]u8, out_cap: usize, out_len: ?*usize) c.Ra8Err {
     return c.fw_psa_aead_decrypt(key, c.k_ra8_psa_alg_aes_gcm, &k_test_nonce, k_test_nonce.len, aad, aad_len, cipher, cipher_len, out, out_cap, out_len);
 }
 

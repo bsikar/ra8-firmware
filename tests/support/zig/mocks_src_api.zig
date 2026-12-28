@@ -10,7 +10,7 @@ const soc = @import("ra8_regs");
 const rpc_types = @import("rpc_types");
 
 // ---- Common error codes, fakes, DMA, ISR, time, board memmap, target model --
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
 pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
@@ -19,17 +19,17 @@ pub const k_ra8_err_spi_error = common.k_ra8_err_spi_error;
 pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 
 pub const k_ra8_dma_channel_count = common.k_ra8_dma_channel_count;
-pub const ra8_dmac_width_t = common.ra8_dmac_width_t;
+pub const Ra8DmacWidth = common.Ra8DmacWidth;
 pub const k_ra8_dmac_width_byte = common.k_ra8_dmac_width_byte;
 pub const k_ra8_dmac_width_half = common.k_ra8_dmac_width_half;
-pub const ra8_dma_request_t = common.ra8_dma_request_t;
+pub const Ra8DmaRequest = common.Ra8DmaRequest;
 pub const ra8_dma_fake_peek_request = common.ra8_dma_fake_peek_request;
 pub const ra8_dma_dispatch_complete = common.ra8_dma_dispatch_complete;
 
-pub const r_dmac_channel_regs_t = soc.dmac.r_dmac_channel_regs_t;
+pub const RDmacChannelRegs = soc.dmac.r_dmac_channel_regs_t;
 pub const ra8_dmac = soc.dmac.ra8_dmac;
 
-pub const ra8_elc_event_t = common.ra8_elc_event_t;
+pub const Ra8ElcEvent = common.Ra8ElcEvent;
 pub const k_ra8_isr_slot_none = common.k_ra8_isr_slot_none;
 pub const ra8_isr_lookup_slot = common.ra8_isr_lookup_slot;
 pub const ra8_isr_dispatch = common.ra8_isr_dispatch;
@@ -41,14 +41,14 @@ pub const ra8_time_init = common.ra8_time_init;
 pub const ra8_time_on_tick = common.ra8_time_on_tick;
 
 pub const k_ra8_fake_world_max_regions = common.k_ra8_fake_world_max_regions;
-pub const ra8_fake_world_attr_t = common.ra8_fake_world_attr_t;
+pub const Ra8FakeWorldAttr = common.Ra8FakeWorldAttr;
 pub const k_ra8_fake_world_attr_secure = common.k_ra8_fake_world_attr_secure;
 pub const k_ra8_fake_world_attr_ns = common.k_ra8_fake_world_attr_ns;
 
 pub const k_ra8_fake_xspi_flash_bytes = common.k_ra8_fake_xspi_flash_bytes;
 pub const k_ra8_fake_xspi_flash_status_idle = common.k_ra8_fake_xspi_flash_status_idle;
 
-pub const r_xspi_regs_t = soc.ospi.r_xspi_regs_t;
+pub const RXspiRegs = soc.ospi.r_xspi_regs_t;
 pub const ra8_xspi = soc.ospi.ra8_xspi;
 pub const k_ra8_xspi_instance_count = soc.ospi.k_ra8_xspi_instance_count;
 pub const k_ra8_xspi_cdctl0_mask_trreq = soc.ospi.k_ra8_xspi_cdctl0_mask_trreq;
@@ -107,17 +107,17 @@ pub const k_ra8_c6link_mac_bytes: u16 = 6;
 pub const k_ra8_c6link_ssid_max: u16 = 32;
 pub const k_ra8_c6link_pass_max: u16 = 64;
 
-pub const fw_c6link_transport_t = extern struct {
-    transfer: ?*const fn (?*anyopaque, [*c]const u8, [*c]u8, u16) callconv(.c) ra8_err_t = null,
+pub const FwC6linkTransport = extern struct {
+    transfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) Ra8Err = null,
     handshake_active: ?*const fn (?*anyopaque) callconv(.c) bool = null,
     delay_ms: ?*const fn (?*anyopaque, u16) callconv(.c) void = null,
     ctx: ?*anyopaque = null,
 };
 
 // Opaque placeholders for ra8_c6_model_api.forC(c) extern prototypes unused in ra8_c6_model.zig
-pub const fw_c6link_cfg_t = opaque {};
-pub const fw_c6link_t = opaque {};
-pub const fw_c6link_event_t = opaque {};
+pub const FwC6linkCfg = opaque {};
+pub const FwC6link = opaque {};
+pub const FwC6linkEvent = opaque {};
 
 pub const ESP_STA_IF: u8 = 1;
 pub const ESP_SERIAL_IF: u8 = 3;
@@ -228,7 +228,7 @@ pub inline fn compute_checksum(buf: [*]const u8, len: u16) u16 {
     return checksum;
 }
 
-pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) Ra8Err;
 pub extern fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) callconv(.c) ?[*]const u8;
 pub extern fn priv_c6link_frame_filler(tx: ?[*]u8) callconv(.c) void;
 pub extern fn priv_c6link_frame_seal(tx: ?[*]u8, if_type: u8, if_num: u8, len: u16) callconv(.c) void;

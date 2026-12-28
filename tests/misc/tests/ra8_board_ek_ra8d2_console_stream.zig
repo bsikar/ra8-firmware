@@ -39,7 +39,7 @@ test "board_console_stream: null handle rejected" {
 
 test "board_console_stream: refuses to bind a console that is down" {
     resetState();
-    var stream = std.mem.zeroes(c.ra8_io_stream_t);
+    var stream = std.mem.zeroes(c.Ra8IoStream);
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, board.console_stream.open(@ptrCast(&stream)));
     try std.testing.expect(stream.iface == null);
 }
@@ -48,7 +48,7 @@ test "board_console_stream: bound sink reaches the console channel" {
     resetState();
     try bringConsoleUp();
 
-    var stream = std.mem.zeroes(c.ra8_io_stream_t);
+    var stream = std.mem.zeroes(c.Ra8IoStream);
     try std.testing.expectEqual(c.k_ra8_ok, board.console_stream.open(@ptrCast(&stream)));
     try std.testing.expect(stream.iface != null);
 

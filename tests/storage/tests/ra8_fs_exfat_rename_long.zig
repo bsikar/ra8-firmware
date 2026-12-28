@@ -22,8 +22,8 @@ fn fillPayload(buf: []u8) void {
     }
 }
 
-fn expectContent(h: ?*c.ra8_fs_mount_t, path: [*c]const u8, want: []const u8) !void {
-    var f: ?*c.ra8_fs_file_t = null;
+fn expectContent(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, want: []const u8) !void {
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_read, &f));
     var got: [k_rn_read_cap]u8 = @splat(0);
     var n: u32 = 0;
@@ -33,15 +33,15 @@ fn expectContent(h: ?*c.ra8_fs_mount_t, path: [*c]const u8, want: []const u8) !v
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn expectAbsent(h: ?*c.ra8_fs_mount_t, path: [*c]const u8) !void {
-    var f: ?*c.ra8_fs_file_t = null;
+fn expectAbsent(h: ?*c.Ra8FsMount, path: ?[*:0]const u8) !void {
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_read, &f));
 }
 
-fn doRenameRoundtrip(from: [*c]const u8, to: [*c]const u8) !void {
+fn doRenameRoundtrip(from: ?[*:0]const u8, to: ?[*:0]const u8) !void {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     var payload: [k_rn_payload_len]u8 = undefined;
@@ -52,7 +52,7 @@ fn doRenameRoundtrip(from: [*c]const u8, to: [*c]const u8) !void {
     try expectAbsent(h, from);
     try expectContent(h, to, &payload);
 
-    var ctx = std.mem.zeroes(mut_util.mut_list_ctx_t);
+    var ctx = std.mem.zeroes(mut_util.MutListCtx);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", mut_util.internal_count_cb, &ctx));
     try std.testing.expectEqual(@as(u32, 1), ctx.count);
 
@@ -71,16 +71,15 @@ fn setChecksum3Of(file_off: usize) u32 {
 }
 
 fn maybeDumpImage(tag: []const u8, base_lba: u64) void {
-    const base_ptr = c.getenv("RA8_FS603_DUMP") orelse return;
-    const base = std.mem.span(base_ptr);
+    const base = std.testing.environ.getPosix("RA8_FS603_DUMP") orelse return;
     var path_buf: [k_rn_path_cap]u8 = undefined;
-    const path = std.fmt.bufPrint(&path_buf, "{s}.{s}\x00", .{ base, tag }) catch return;
-    const fp = c.fopen(@ptrCast(path.ptr), "wb");
-    if (fp == null) return;
-    defer _ = c.fclose(fp);
+    const path = std.fmt.bufPrint(&path_buf, "{s}.{s}", .{ base, tag }) catch return;
     const off: usize = @as(usize, base_lba) * @as(usize, mut_util.k_mut_block_size);
     const all: usize = @as(usize, mut_util.s_disk.block_count) * @as(usize, mut_util.k_mut_block_size);
-    _ = c.fwrite(mut_util.s_disk.bytes + off, 1, all - off, fp);
+    std.Io.Dir.cwd().writeFile(std.testing.io, .{
+        .sub_path = path,
+        .data = mut_util.s_disk.bytes[off..all],
+    }) catch {};
 }
 
 test "exfat rename: short -> short, in place" {
@@ -106,15 +105,15 @@ test "exfat rename: long -> long, differing entry count, relocate" {
 test "exfat rename: long onto existing long -> exists" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     const one: u8 = '1';
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "SIXTEEN_CHARS.AB", &one, 1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "LONGER_FILENAME_HERE.TXT", &one, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "SIXTEEN_CHARS.AB", @ptrCast(&one), 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "LONGER_FILENAME_HERE.TXT", @ptrCast(&one), 1));
     try std.testing.expectEqual(c.k_ra8_err_exists, c.ra8_fs_rename(h, "SIXTEEN_CHARS.AB", "LONGER_FILENAME_HERE.TXT"));
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "SIXTEEN_CHARS.AB", &st));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "LONGER_FILENAME_HERE.TXT", &st));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -123,15 +122,15 @@ test "exfat rename: long onto existing long -> exists" {
 test "exfat rename: new name over the cap -> invalid_arg" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     const one: u8 = '1';
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "A.TXT", &one, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&one), 1));
     const over = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLM";
     try std.testing.expectEqual(@as(usize, 65), over.len);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rename(h, "A.TXT", over));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "A.TXT", &st));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -139,11 +138,11 @@ test "exfat rename: new name over the cap -> invalid_arg" {
 test "exfat rename: relocate with no slots and no growth -> no_mem" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     const one: u8 = '1';
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "SHORT.TXT", &one, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "SHORT.TXT", @ptrCast(&one), 1));
 
     const entries_per_cluster: u32 = (h.?.sectors_per_cluster * @as(u32, mut_util.k_mut_block_size)) / @as(u32, mut_util.k_mut_entry_bytes);
     var idx: u32 = @intCast(mut_util.k_mut_root_file1_idx);
@@ -162,7 +161,7 @@ test "exfat rename: images for the out-of-band fsck.exfat run" {
     fillPayload(&payload);
 
     mut_util.internal_build_exfat_volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "SHORT.TXT", &payload, payload.len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "A_LONG_NAME_FILE.DAT", &payload, payload.len));

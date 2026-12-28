@@ -27,7 +27,7 @@ test "tdc enable: manual mode, offset=42 -> TDE|TDCOC|TDCO in FDCFG" {
     try std.testing.expect(reg != null);
     reg.?.*.CFDC[0].STS = k_tdc_sts_all_set;
 
-    const cfg: c.ra8_canfd_tdc_cfg_t = .{
+    const cfg: c.Ra8CanfdTdcCfg = .{
         .enable = true,
         .manual = true,
         .offset = k_tdc_offset_a,
@@ -48,7 +48,7 @@ test "tdc enable: measured mode (TDCOC=0), offset=10" {
     try std.testing.expect(reg != null);
     reg.?.*.CFDC[0].STS = k_tdc_sts_all_set;
 
-    const cfg: c.ra8_canfd_tdc_cfg_t = .{
+    const cfg: c.Ra8CanfdTdcCfg = .{
         .enable = true,
         .manual = false,
         .offset = k_tdc_offset_b,
@@ -69,7 +69,7 @@ test "tdc max offset 127 (7-bit cap) accepted" {
     try std.testing.expect(reg != null);
     reg.?.*.CFDC[0].STS = k_tdc_sts_all_set;
 
-    const cfg: c.ra8_canfd_tdc_cfg_t = .{
+    const cfg: c.Ra8CanfdTdcCfg = .{
         .enable = true,
         .manual = true,
         .offset = k_tdc_offset_max,
@@ -90,7 +90,7 @@ test "tdc disable: TDE cleared in FDCFG" {
 
     reg.?.*.CFDC2[0].FDCFG = c.k_ra8_fdcfg_mask_tde;
 
-    const cfg: c.ra8_canfd_tdc_cfg_t = .{
+    const cfg: c.Ra8CanfdTdcCfg = .{
         .enable = false,
         .manual = false,
         .offset = 0,
@@ -108,7 +108,7 @@ test "tdc null cfg -> k_ra8_err_null_ptr" {
 test "tdc bad channel -> k_ra8_err_null_ptr" {
     prepTdc();
 
-    const cfg: c.ra8_canfd_tdc_cfg_t = .{
+    const cfg: c.Ra8CanfdTdcCfg = .{
         .enable = true,
         .manual = false,
         .offset = k_tdc_offset_a,
@@ -122,7 +122,7 @@ test "tdc offset=128 (overflow) -> k_ra8_err_invalid_arg" {
     const reg = c.ra8_canfd(k_tdc_ch0);
     try std.testing.expect(reg != null);
 
-    const cfg: c.ra8_canfd_tdc_cfg_t = .{
+    const cfg: c.Ra8CanfdTdcCfg = .{
         .enable = true,
         .manual = true,
         .offset = k_tdc_offset_bad,
@@ -138,7 +138,7 @@ test "tdc channel 1 enable: FDCFG.TDE set" {
     try std.testing.expect(reg1 != null);
     reg1.?.*.CFDC[0].STS = k_tdc_sts_all_set;
 
-    const cfg: c.ra8_canfd_tdc_cfg_t = .{
+    const cfg: c.Ra8CanfdTdcCfg = .{
         .enable = true,
         .manual = false,
         .offset = k_tdc_offset_a,

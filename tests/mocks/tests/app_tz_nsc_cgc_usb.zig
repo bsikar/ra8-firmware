@@ -12,8 +12,8 @@ const k_test_pll2_mul_quarters: u8 = 0;
 const k_test_pll2_bad_mul_int: u8 = 0;
 const k_test_pll2_bad_mul_q: u8 = 7;
 
-const k_test_tz_pin_dp: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
-const k_test_tz_pin_dm: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
+const k_test_tz_pin_dp: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
+const k_test_tz_pin_dm: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();

@@ -29,19 +29,19 @@ fn fillPayload(buf: []u8) void {
     }
 }
 
-fn rootDirByte(h: *const c.ra8_fs_mount_t) usize {
+fn rootDirByte(h: *const c.Ra8FsMount) usize {
     return @intCast((h.partition_base_lba + h.first_root_lba) * @as(u64, fat_dir.k_geo_blk_sz));
 }
 
-fn clusterByte(h: *const c.ra8_fs_mount_t, cluster: u32) usize {
+fn clusterByte(h: *const c.Ra8FsMount, cluster: u32) usize {
     const lba: u64 = h.partition_base_lba + h.first_data_lba +
         (@as(u64, cluster - k_rd_cluster_first) * @as(u64, h.sectors_per_cluster));
     return @intCast(lba * @as(u64, fat_dir.k_geo_blk_sz));
 }
 
-fn rootEntryByte(h: *const c.ra8_fs_mount_t, name11: []const u8) !usize {
+fn rootEntryByte(h: *const c.Ra8FsMount, name11: []const u8) !usize {
     const base = rootDirByte(h);
-    const disk: [*]const u8 = fat_dir.s_disk.bytes;
+    const disk: [*]const u8 = fat_dir.s_disk.bytes.ptr;
     for (0..k_rd_per_sector) |slot| {
         const off = base + (slot * k_rd_entry_bytes);
         if (std.mem.eql(u8, disk[off + k_rd_off_name .. off + k_rd_off_name + k_rd_name_len], name11)) {
@@ -58,13 +58,13 @@ fn entryCluster(entry_off: usize) u32 {
     return (hi << 16) | lo;
 }
 
-fn pokeDirSlot(h: *const c.ra8_fs_mount_t, cluster: u32, slot: u32, name0: u8, attr: u8) void {
+fn pokeDirSlot(h: *const c.Ra8FsMount, cluster: u32, slot: u32, name0: u8, attr: u8) void {
     const off = clusterByte(h, cluster) + (@as(usize, slot) * k_rd_entry_bytes);
     fat_dir.s_disk.bytes[off + k_rd_off_name] = name0;
     fat_dir.s_disk.bytes[off + k_rd_off_attr] = attr;
 }
 
-fn listingSize(h: *c.ra8_fs_mount_t, path: [*:0]const u8) !u32 {
+fn listingSize(h: *c.Ra8FsMount, path: [*:0]const u8) !u32 {
     var count: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, path, fat_dir.internal_count_cb, &count));
     return count;
@@ -73,7 +73,7 @@ fn listingSize(h: *c.ra8_fs_mount_t, path: [*:0]const u8) !u32 {
 test "rmdir: an empty directory is removed and its cluster reused" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -90,7 +90,7 @@ test "rmdir: an empty directory is removed and its cluster reused" {
 test "rmdir: nested directory, then its parent" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -107,7 +107,7 @@ test "rmdir: nested directory, then its parent" {
 test "rmdir: a non-empty directory is refused and left intact" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -120,7 +120,7 @@ test "rmdir: a non-empty directory is refused and left intact" {
     try std.testing.expectEqual(c.k_ra8_err_not_empty, c.ra8_fs_rmdir(mount, "/LOGS"));
 
     try std.testing.expectEqual(k_rd_entries_one, try listingSize(mount, "/LOGS"));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     var got: [k_rd_payload]u8 = @splat(0);
     var got_len: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/LOGS/A.TXT", c.k_ra8_fs_mode_read, &f));
@@ -136,7 +136,7 @@ test "rmdir: a non-empty directory is refused and left intact" {
 test "rmdir: a stranded long-name slot is not contents" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -152,7 +152,7 @@ test "rmdir: a stranded long-name slot is not contents" {
 test "rmdir: a sector of deleted slots with no free marker reads as empty" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -170,7 +170,7 @@ test "rmdir: a sector of deleted slots with no free marker reads as empty" {
 test "rmdir: a regular file is refused" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -181,7 +181,7 @@ test "rmdir: a regular file is refused" {
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rmdir(mount, "/F.TXT"));
     try std.testing.expectEqual(k_rd_entries_one, try listingSize(mount, "/"));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/F.TXT", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
@@ -189,7 +189,7 @@ test "rmdir: a regular file is refused" {
 test "rmdir: argument, root, and lookup guards" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
 
@@ -208,7 +208,7 @@ test "rmdir: argument, root, and lookup guards" {
 test "rmdir: a directory entry with no cluster is corrupt, not empty" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -228,7 +228,7 @@ test "rmdir: every read failure on the path is reported" {
     var succeeded = false;
     for (0..k_rd_io_budget_cap) |budget| {
         fat_dir.internal_build_fat16_vol();
-        var h: ?*c.ra8_fs_mount_t = null;
+        var h: ?*c.Ra8FsMount = null;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
         const mount = h.?;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(mount, "/LOGS"));
@@ -255,7 +255,7 @@ test "rmdir: every write failure on the path is reported" {
     var succeeded = false;
     for (0..k_rd_io_budget_cap) |budget| {
         fat_dir.internal_build_fat16_vol();
-        var h: ?*c.ra8_fs_mount_t = null;
+        var h: ?*c.Ra8FsMount = null;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
         const mount = h.?;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(mount, "/LOGS"));
@@ -280,7 +280,7 @@ test "rmdir: every write failure on the path is reported" {
 test "unlink: a directory is refused, its contents are not orphaned" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -294,7 +294,7 @@ test "unlink: a directory is refused, its contents are not orphaned" {
 
     try std.testing.expectEqual(k_rd_entries_one, try listingSize(mount, "/"));
     try std.testing.expectEqual(k_rd_entries_one, try listingSize(mount, "/LOGS"));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     var got: [k_rd_payload]u8 = @splat(0);
     var got_len: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/LOGS/A.TXT", c.k_ra8_fs_mode_read, &f));
@@ -307,7 +307,7 @@ test "unlink: a directory is refused, its contents are not orphaned" {
 test "open: a directory is refused in every mode, and not truncated" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -317,7 +317,7 @@ test "open: a directory is refused in every mode, and not truncated" {
     fillPayload(&data);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "/LOGS/A.TXT", &data, k_rd_payload));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(mount, "/LOGS", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(mount, "/LOGS", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(mount, "/LOGS", c.k_ra8_fs_mode_append, &f));
@@ -335,7 +335,7 @@ test "open: a directory is refused in every mode, and not truncated" {
 test "write_file: writing over a FAT directory name is refused" {
     fat_dir.internal_build_fat16_vol();
     defer fat_dir.internal_free_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);

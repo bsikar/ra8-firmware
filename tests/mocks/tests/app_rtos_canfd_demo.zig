@@ -23,8 +23,8 @@ fn resetWorld() void {
     _ = c.ra8_cgc_init();
 }
 
-fn makeHeartbeatFrame() c.ra8_canfd_frame_t {
-    var f: c.ra8_canfd_frame_t = .{};
+fn makeHeartbeatFrame() c.Ra8CanfdFrame {
+    var f: c.Ra8CanfdFrame = .{};
     f.id = k_test_canfd_heartbeat_id;
     f.dlc = k_test_canfd_heartbeat_dlc;
     f.is_extended = 0;
@@ -63,7 +63,7 @@ test "canfd_demo: transmit heartbeat" {
 test "canfd_demo: receive on empty FIFO returns no-data" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(k_test_canfd_channel));
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     const err = c.ra8_canfd_receive(k_test_canfd_channel, &out);
     try std.testing.expect(
         err == c.k_ra8_err_no_data or err == c.k_ra8_ok or err == c.k_ra8_err_not_initialized,

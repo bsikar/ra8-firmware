@@ -14,10 +14,10 @@ const k_test_tzso_max_packet: u16 = 64;
 const k_test_tzso_intr_packet: u16 = 8;
 const k_test_tzso_echo_payload: u16 = 8;
 
-const k_test_tzso_pin_vbus: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_7);
-const k_test_tzso_pin_vbusen: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_5) << 8) | @as(u16, c.k_ra8_pin_0);
-const k_test_tzso_pin_dp: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
-const k_test_tzso_pin_dm: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
+const k_test_tzso_pin_vbus: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_7);
+const k_test_tzso_pin_vbusen: c.Ra8PortPin = (@as(u16, c.k_ra8_port_5) << 8) | @as(u16, c.k_ra8_pin_0);
+const k_test_tzso_pin_dp: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
+const k_test_tzso_pin_dm: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -43,7 +43,7 @@ test "tz_secure_only_usb_fs: full bring-up chain" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_detached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_detached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_attached, state);
 }
@@ -109,7 +109,7 @@ test "tz_secure_only_usb_fs: echo one bulk-IN packet" {
 // MC/DC: Failure-side vector for `ra8_pfs_route_peripheral != ok`.
 test "tz_secure_only_usb_fs: PFS rejects out-of-range port" {
     resetWorld();
-    const bad_pin: c.ra8_port_pin_t = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
+    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
     try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, c.k_ra8_psel_usb_fs, "test.bad") != c.k_ra8_ok);
 }
 
@@ -119,7 +119,7 @@ test "tz_secure_only_usb_fs: attach(false) returns to detached" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(false));
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_attached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_attached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_detached, state);
 }

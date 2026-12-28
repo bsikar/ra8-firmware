@@ -33,7 +33,7 @@ const k_lf_first_cluster: u32 = 2;
 const k_lf_byte_mask: u32 = 0xFF;
 const k_lf_probe_fill: u8 = 0xEE;
 
-var s_sp = std.mem.zeroes(sp_util.sparse_disk_t);
+var s_sp = std.mem.zeroes(sp_util.SparseDisk);
 var s_stage: u8 = 0;
 
 fn lfPattern(buf: []u8, seed: u8) void {
@@ -52,12 +52,12 @@ fn lfSetChecksum(set: []const u8) u16 {
     return cs;
 }
 
-fn lfRootLba(m: *const c.ra8_fs_mount_t) u64 {
+fn lfRootLba(m: *const c.Ra8FsMount) u64 {
     return @as(u64, m.partition_base_lba) + m.first_data_lba +
         (@as(u64, m.root_cluster - k_lf_first_cluster) * m.sectors_per_cluster);
 }
 
-fn lfMakeFullyValid(m: *const c.ra8_fs_mount_t) void {
+fn lfMakeFullyValid(m: *const c.Ra8FsMount) void {
     const lba = lfRootLba(m);
     var sec: [sp_util.k_sp_sector_max]u8 = @splat(0);
     sp_util.internal_sp_peek(&s_sp, lba, &sec);
@@ -77,10 +77,10 @@ var s_expect: [k_lf_append_len]u8 = undefined;
 var s_back: [k_lf_append_len]u8 = undefined;
 var s_prefix_back: [k_lf_prefix_len]u8 = undefined;
 
-fn lfWritePastLine(m: ?*c.ra8_fs_mount_t) !void {
+fn lfWritePastLine(m: ?*c.Ra8FsMount) !void {
     lfPattern(&s_append, k_lf_seed_append);
     lfPattern(&s_span, k_lf_seed_span);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(m, "BIG.BIN", c.k_ra8_fs_mode_append, &f));
     var pos: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_tell(f, &pos));
@@ -92,9 +92,9 @@ fn lfWritePastLine(m: ?*c.ra8_fs_mount_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn lfReadBackPastLine(m: ?*c.ra8_fs_mount_t) !void {
+fn lfReadBackPastLine(m: ?*c.Ra8FsMount) !void {
     var got: u32 = 0;
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(m, "BIG.BIN", c.k_ra8_fs_mode_read, &f));
     var size: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &size));
@@ -116,17 +116,17 @@ fn lfReadBackPastLine(m: ?*c.ra8_fs_mount_t) !void {
 fn runStage1() !void {
     sp_util.internal_sp_init(&s_sp, k_lf_disk_blocks, k_lf_bps);
     const be = sp_util.internal_sp_backend(&s_sp);
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_exfat;
     opts.label = "BIGVOL";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&be, &opts));
 
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
     try std.testing.expectEqual(c.k_ra8_fs_type_exfat, m.?.type);
 
     lfPattern(&s_prefix, k_lf_seed_prefix);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(m, "BIG.BIN", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &s_prefix, s_prefix.len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_truncate(f, k_lf_big_size));
@@ -158,13 +158,13 @@ fn runStage1() !void {
 fn runStage2() !void {
     if (s_stage < 1) try runStage1();
     const be = sp_util.internal_sp_backend(&s_sp);
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
     lfMakeFullyValid(m.?);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(m));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(m, "BIG.BIN", &st));
     try std.testing.expectEqual(k_lf_big_size, st.size_bytes);
 
@@ -185,10 +185,10 @@ test "exfat >4GiB: appended and boundary-spanning bytes round-trip" {
 test "exfat >4GiB: truncate down through the line keeps the prefix" {
     if (s_stage < 2) try runStage2();
     const be = sp_util.internal_sp_backend(&s_sp);
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(m, "BIG.BIN", c.k_ra8_fs_mode_append, &f));
     var size: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_truncate(f, k_lf_shrink_mid));

@@ -36,32 +36,32 @@ const MemDisk = struct {
 
 var s_disk: MemDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_disk_block_size);
     const len: usize = @intCast(count * k_disk_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_disk_block_size);
     const len: usize = @intCast(count * k_disk_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_disk_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_disk_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
@@ -105,23 +105,23 @@ fn fillPayload(buf: []u8) void {
     }
 }
 
-fn mountWithDataFile(out_h: *?*c.ra8_fs_mount_t) !*c.ra8_fs_file_t {
+fn mountWithDataFile(out_h: *?*c.Ra8FsMount) !*c.Ra8FsFile {
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     var payload: [k_data_len]u8 = @splat(0);
     fillPayload(&payload);
-    var wf: ?*c.ra8_fs_file_t = null;
+    var wf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "DATA.BIN", c.k_ra8_fs_mode_write, &wf));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(wf, &payload, k_data_len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(wf));
-    var rf: ?*c.ra8_fs_file_t = null;
+    var rf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "DATA.BIN", c.k_ra8_fs_mode_read, &rf));
     out_h.* = h;
     return rf.?;
 }
 
-fn countCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = name;
     _ = attr;
     _ = size;
@@ -132,7 +132,7 @@ fn countCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.
 test "fw_fs MC/DC: ra8_fs_mount null and ops guards" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -155,9 +155,9 @@ test "fw_fs MC/DC: ra8_fs_mount null and ops guards" {
 test "fw_fs MC/DC: ra8_fs_open null guard" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
 
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "NONE.BIN", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_open(null, "A.BIN", c.k_ra8_fs_mode_read, &f));
@@ -170,7 +170,7 @@ test "fw_fs MC/DC: ra8_fs_open null guard" {
 test "fw_fs MC/DC: ra8_fs_listdir and ra8_fs_unlink null guards" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     var seen: u32 = 0;
@@ -188,7 +188,7 @@ test "fw_fs MC/DC: ra8_fs_listdir and ra8_fs_unlink null guards" {
 
 test "fw_fs MC/DC: ra8_fs_read pointer and short-read guards" {
     defer freeVolume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     const f = try mountWithDataFile(&h);
     var buf: [k_data_len]u8 = @splat(0);
     var got: u32 = 0;
@@ -218,12 +218,12 @@ test "fw_fs MC/DC: ra8_fs_read pointer and short-read guards" {
 test "fw_fs MC/DC: ra8_fs_write pointer and state guards" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     var payload: [k_data_len]u8 = @splat(0);
     fillPayload(&payload);
 
-    var wf: ?*c.ra8_fs_file_t = null;
+    var wf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WR.BIN", c.k_ra8_fs_mode_write, &wf));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(wf, &payload, k_data_len));
 
@@ -231,12 +231,12 @@ test "fw_fs MC/DC: ra8_fs_write pointer and state guards" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_write(wf, null, k_data_len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(wf));
 
-    var stale: c.ra8_fs_file_t = std.mem.zeroes(c.ra8_fs_file_t);
+    var stale: c.Ra8FsFile = std.mem.zeroes(c.Ra8FsFile);
     stale.in_use = 0;
     stale.mode = c.k_ra8_fs_mode_write;
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_write(&stale, &payload, k_data_len));
 
-    var rf: ?*c.ra8_fs_file_t = null;
+    var rf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WR.BIN", c.k_ra8_fs_mode_read, &rf));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_write(rf, &payload, k_data_len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(rf));
@@ -246,7 +246,7 @@ test "fw_fs MC/DC: ra8_fs_write pointer and state guards" {
 
 test "fw_fs MC/DC: ra8_fs_tell and ra8_fs_size null guards" {
     defer freeVolume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     const f = try mountWithDataFile(&h);
     var pos: u64 = k_poison;
     var sz: u64 = 0;
@@ -268,7 +268,7 @@ test "fw_fs MC/DC: ra8_fs_tell and ra8_fs_size null guards" {
 test "fw_fs MC/DC: ra8_fs_format null and ops guards" {
     defer freeVolume();
     try buildFat16Volume();
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));

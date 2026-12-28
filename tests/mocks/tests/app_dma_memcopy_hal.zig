@@ -64,7 +64,7 @@ test "dma_memcopy_hal: start_block + software_trigger + wait_idle" {
     fillBuffers();
     const exp_src: u32 = @truncate(@intFromPtr(&s_src));
     const exp_dst: u32 = @truncate(@intFromPtr(&s_dst));
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = exp_src,
         .dst = exp_dst,
         .count = @intCast(k_t_hal_words),
@@ -101,7 +101,7 @@ test "dma_memcopy_hal: wait_idle times out on stuck ACT" {
 
 test "dma_memcopy_hal: bad channel rejected" {
     resetWorld();
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = 0,
         .dst = 0,
         .count = 1,

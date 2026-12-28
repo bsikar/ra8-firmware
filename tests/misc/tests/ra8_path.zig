@@ -192,16 +192,16 @@ test "path: containment rejects bad arguments" {
 }
 
 test "path: sanitise then join cannot escape" {
-    const hostile = [_][*c]const u8{ "../../etc/passwd", "..", "/absolute", "a/b/c", "NUL" };
+    const hostile = [_]?[*:0]const u8{ "../../etc/passwd", "..", "/absolute", "a/b/c", "NUL" };
 
     for (hostile) |name| {
-        var leaf: [k_path_test_cap]u8 = @splat(0);
+        var leaf: [k_path_test_cap:0]u8 = @splat(0);
         try std.testing.expectEqual(
             c.k_ra8_ok,
             c.ra8_path_sanitize_segment(name, &leaf, leaf.len, null),
         );
 
-        var dest: [c.k_ra8_path_cap]u8 = @splat(0);
+        var dest: [c.k_ra8_path_cap:0]u8 = @splat(0);
         try std.testing.expectEqual(
             c.k_ra8_ok,
             c.ra8_path_join_under("/books/in", &leaf, &dest, dest.len),

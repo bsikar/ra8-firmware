@@ -16,11 +16,11 @@ var s_rx_pos: usize = 0;
 var s_now_ms: u32 = 0;
 var s_line_buf: [line_buf_len]u8 = undefined;
 
-fn fuzzTx(_: ?*anyopaque, _: u8) callconv(.c) c.ra8_err_t {
+fn fuzzTx(_: ?*anyopaque, _: u8) callconv(.c) c.Ra8Err {
     return c.k_ra8_ok;
 }
 
-fn fuzzRx(_: ?*anyopaque, out: ?*u8) callconv(.c) c.ra8_err_t {
+fn fuzzRx(_: ?*anyopaque, out: ?*u8) callconv(.c) c.Ra8Err {
     if (s_rx_pos >= s_rx_data.len) {
         return c.k_ra8_err_no_data;
     }
@@ -44,7 +44,7 @@ fn fuzzOne(data: []const u8) void {
     s_rx_pos = 0;
     s_now_ms = 0;
 
-    var cfg: c.fw_modem_at_cfg_t = .{
+    var cfg: c.FwModemAtCfg = .{
         .io = .{
             .tx_byte = fuzzTx,
             .rx_byte = fuzzRx,

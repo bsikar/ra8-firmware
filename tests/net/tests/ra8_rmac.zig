@@ -67,9 +67,9 @@ var s_cb_last_err: u32 = 0;
 var s_cb_last_m0: u32 = 0;
 var s_cb_last_m1: u32 = 0;
 var s_cb_last_m2: u32 = 0;
-var s_cb_last_port: c.ra8_rmac_port_t = c.k_ra8_rmac_port_0;
+var s_cb_last_port: c.Ra8RmacPort = c.k_ra8_rmac_port_0;
 
-fn stubCb(ctx: ?*anyopaque, port: c.ra8_rmac_port_t, err: u32, m0: u32, m1: u32, m2: u32) callconv(.c) void {
+fn stubCb(ctx: ?*anyopaque, port: c.Ra8RmacPort, err: u32, m0: u32, m1: u32, m2: u32) callconv(.c) void {
     _ = ctx;
     s_cb_count += 1;
     s_cb_last_err = err;
@@ -91,8 +91,8 @@ fn prep() void {
     s_cb_last_port = c.k_ra8_rmac_port_0;
 }
 
-fn defaultCfg() c.ra8_rmac_config_t {
-    var cfg = std.mem.zeroes(c.ra8_rmac_config_t);
+fn defaultCfg() c.Ra8RmacConfig {
+    var cfg = std.mem.zeroes(c.Ra8RmacConfig);
     cfg.rx_filter = c.k_ra8_rmac_mrafc_unicast_match;
     cfg.err_irq_enable = k_rmac_cfg_err_irq_enable;
     cfg.mon0_irq_enable = k_rmac_cfg_mon0_irq_enable;
@@ -104,7 +104,7 @@ fn defaultCfg() c.ra8_rmac_config_t {
     return cfg;
 }
 
-fn stampRxCounters(reg: *volatile c.r_rmac_regs_t) void {
+fn stampRxCounters(reg: *volatile c.RRmacRegs) void {
     reg.MMPFTCT = 0x10;
     reg.MAPFTCT = k_rmac_stamp_mapftct;
     reg.MPFRCT = k_rmac_stamp_mpfrct;
@@ -143,7 +143,7 @@ fn stampRxCounters(reg: *volatile c.r_rmac_regs_t) void {
     reg.MRXBCPL = k_rmac_stamp_mrxbcpl;
 }
 
-fn stampTxCounters(reg: *volatile c.r_rmac_regs_t) void {
+fn stampTxCounters(reg: *volatile c.RRmacRegs) void {
     reg.MTGFCE = k_rmac_stamp_mtgfce;
     reg.MTGFCP = k_rmac_stamp_mtgfcp;
     reg.MTBFC = k_rmac_stamp_mtbfc;
@@ -156,7 +156,7 @@ fn stampTxCounters(reg: *volatile c.r_rmac_regs_t) void {
     reg.MTXBCPL = k_rmac_stamp_mtxbcpl;
 }
 
-fn stampStatsCounters(reg: *volatile c.r_rmac_regs_t) void {
+fn stampStatsCounters(reg: *volatile c.RRmacRegs) void {
     stampRxCounters(reg);
     stampTxCounters(reg);
 }
@@ -165,7 +165,7 @@ test "rmac init happy" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(@as(u32, c.k_ra8_rmac_mrafc_unicast_match), rmac0.MRAFC);
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), rmac0.MEIE);
     try std.testing.expectEqual(@as(u32, 0x00001FFF), rmac0.MMIE0);
@@ -207,7 +207,7 @@ test "rmac set mac address" {
 
     const expected_mrmac0: u32 = (@as(u32, 0x12) << 8) | 0x34;
     const expected_mrmac1: u32 = (@as(u32, 0x56) << 24) | (@as(u32, 0x78) << 16) | (@as(u32, 0x9A) << 8) | 0xBC;
-    const rmac1: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_1));
+    const rmac1: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_1));
     try std.testing.expectEqual(expected_mrmac0, rmac1.MRMAC0);
     try std.testing.expectEqual(expected_mrmac1, rmac1.MRMAC1);
 
@@ -226,7 +226,7 @@ test "rmac set rx filter" {
             c.k_ra8_rmac_mrafc_promiscuous | c.k_ra8_rmac_mrafc_perfect_unicast,
         ),
     );
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_rmac_mrafc_promiscuous | c.k_ra8_rmac_mrafc_perfect_unicast),
         rmac0.MRAFC,
@@ -241,14 +241,14 @@ test "rmac status read + clear" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     rmac0.MEIS = k_rmac_stamp_meis;
     rmac0.MMIS0 = k_rmac_stamp_mmis0;
     rmac0.MMIS1 = k_rmac_stamp_mmis1;
     rmac0.MMIS2 = k_rmac_stamp_mmis2;
     rmac0.MPIM = c.k_ra8_rmac_mpim_pls;
 
-    var snap = std.mem.zeroes(c.ra8_rmac_status_t);
+    var snap = std.mem.zeroes(c.Ra8RmacStatus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_get_status(c.k_ra8_rmac_port_0, &snap));
     try std.testing.expectEqual(@as(u32, 0xC0FFEE00), snap.err_status);
     try std.testing.expectEqual(@as(u32, 0x00001234), snap.mon_status[0]);
@@ -273,15 +273,15 @@ test "rmac set link modes" {
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
 
-    const ifaces = [_]c.ra8_rmac_pis_t{ c.k_ra8_rmac_pis_mii, c.k_ra8_rmac_pis_gmii };
-    const speeds = [_]c.ra8_rmac_lsc_t{
+    const ifaces = [_]c.Ra8RmacPis{ c.k_ra8_rmac_pis_mii, c.k_ra8_rmac_pis_gmii };
+    const speeds = [_]c.Ra8RmacLsc{
         c.k_ra8_rmac_lsc_10mbit,
         c.k_ra8_rmac_lsc_100mbit,
         c.k_ra8_rmac_lsc_1000mbit,
     };
-    const duplexes = [_]c.ra8_rmac_duplex_t{ c.k_ra8_rmac_duplex_half, c.k_ra8_rmac_duplex_full };
+    const duplexes = [_]c.Ra8RmacDuplex{ c.k_ra8_rmac_duplex_half, c.k_ra8_rmac_duplex_full };
 
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     for (ifaces) |iface| {
         for (speeds) |speed| {
             for (duplexes) |duplex| {
@@ -313,7 +313,7 @@ test "rmac frame size + vlan" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_set_frame_size(c.k_ra8_rmac_port_0, false, 64, 9018));
     const expected_e: u32 = (@as(u32, 9018) << 0) | (@as(u32, 64) << 16);
@@ -337,7 +337,7 @@ test "rmac pause + pfc" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -366,7 +366,7 @@ test "rmac lpi + magic packet" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_set_lpi(c.k_ra8_rmac_port_0, true));
     try std.testing.expectEqual(@as(u32, c.k_ra8_rmac_meeec_lpitr), rmac0.MEEEC);
@@ -386,7 +386,7 @@ test "rmac loopback" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_set_loopback(c.k_ra8_rmac_port_0, true));
     try std.testing.expectEqual(@as(u32, c.k_ra8_rmac_mlbc_lbme), rmac0.MLBC);
@@ -399,7 +399,7 @@ test "rmac ptp filter" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_set_ptp_filter(c.k_ra8_rmac_port_0, 5, 12, 0x88, true, true));
     const expected: u32 = 12 | (@as(u32, 0x88) << 8) | (@as(u32, 1) << 16) | (@as(u32, 1) << 17);
@@ -419,10 +419,10 @@ test "rmac read stats" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     stampStatsCounters(rmac0);
 
-    var s = std.mem.zeroes(c.ra8_rmac_stats_t);
+    var s = std.mem.zeroes(c.Ra8RmacStats);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_read_stats(c.k_ra8_rmac_port_0, &s));
     try std.testing.expectEqual(@as(u32, 0x10), s.pause_tx_manual);
     try std.testing.expectEqual(@as(u32, 0x14), s.eee_count);
@@ -446,7 +446,7 @@ test "rmac attach + dispatch" {
         c.ra8_rmac_attach_handler(c.k_ra8_rmac_port_1, stubCb, @ptrFromInt(0xABCD)),
     );
 
-    const rmac1: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_1));
+    const rmac1: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_1));
     rmac1.MEIS = k_rmac_stamp_meis2;
     rmac1.MMIS0 = k_rmac_stamp_mmis02;
     rmac1.MMIS1 = k_rmac_stamp_mmis12;
@@ -479,7 +479,7 @@ test "rmac stop + resume" {
     var cfg = defaultCfg();
     cfg.rx_filter = c.k_ra8_rmac_mrafc_unicast_match | c.k_ra8_rmac_mrafc_broadcast;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_enter_stop(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(@as(u32, 0), rmac0.MRAFC);
@@ -493,7 +493,7 @@ test "rmac deinit" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_deinit(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(@as(u32, 0), rmac0.MRAFC);

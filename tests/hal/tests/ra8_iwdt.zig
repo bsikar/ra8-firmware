@@ -25,12 +25,12 @@ test "ra8_iwdt_init returns ok" {
 }
 
 test "r_iwdt_regs_t offsets match FSP R_IWDT_Type" {
-    try std.testing.expectEqual(@as(usize, 0x00), @offsetOf(c.r_iwdt_regs_t, "IWDTRR"));
-    try std.testing.expectEqual(@as(usize, 0x02), @offsetOf(c.r_iwdt_regs_t, "IWDTCR"));
-    try std.testing.expectEqual(@as(usize, 0x04), @offsetOf(c.r_iwdt_regs_t, "IWDTSR"));
-    try std.testing.expectEqual(@as(usize, 0x06), @offsetOf(c.r_iwdt_regs_t, "IWDTRCR"));
-    try std.testing.expectEqual(@as(usize, 0x08), @offsetOf(c.r_iwdt_regs_t, "IWDTCSTPR"));
-    try std.testing.expectEqual(@as(usize, 0x0C), @sizeOf(c.r_iwdt_regs_t));
+    try std.testing.expectEqual(@as(usize, 0x00), @offsetOf(c.RIwdtRegs, "IWDTRR"));
+    try std.testing.expectEqual(@as(usize, 0x02), @offsetOf(c.RIwdtRegs, "IWDTCR"));
+    try std.testing.expectEqual(@as(usize, 0x04), @offsetOf(c.RIwdtRegs, "IWDTSR"));
+    try std.testing.expectEqual(@as(usize, 0x06), @offsetOf(c.RIwdtRegs, "IWDTRCR"));
+    try std.testing.expectEqual(@as(usize, 0x08), @offsetOf(c.RIwdtRegs, "IWDTCSTPR"));
+    try std.testing.expectEqual(@as(usize, 0x0C), @sizeOf(c.RIwdtRegs));
 }
 
 test "ra8_iwdt_refresh_deferred writes 0x00,0xFF to IWDTRR" {

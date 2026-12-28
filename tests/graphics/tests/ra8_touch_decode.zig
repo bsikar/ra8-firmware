@@ -44,7 +44,7 @@ test "ra8_touch_test_decode: single point" {
     var raw: [c.k_ra8_touch_gt911_point_bytes]u8 = @splat(0);
     buildPoint(&raw, k_test_track_zero, k_test_x_one, k_test_y_one, k_test_pressure_one);
 
-    var pts: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pts: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -64,7 +64,7 @@ test "ra8_touch_test_decode: three points" {
     buildPoint(raw[1 * stride ..][0..stride], k_test_track_one, k_test_x_two, k_test_y_two, k_test_pressure_two);
     buildPoint(raw[2 * stride ..][0..stride], k_test_track_two, k_test_x_three, k_test_y_three, k_test_pressure_one);
 
-    var pts: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pts: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -91,7 +91,7 @@ test "ra8_touch_test_decode: five points (max)" {
         );
     }
 
-    var pts: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pts: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -117,7 +117,7 @@ test "ra8_touch_test_decode: input > max_count clamps" {
         );
     }
 
-    var pts: [2]c.ra8_touch_point_t = undefined;
+    var pts: [2]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_test_decode(&raw, 3, &pts, 2, &got));
     try std.testing.expectEqual(@as(u8, 2), got);
@@ -137,7 +137,7 @@ test "ra8_touch_test_decode: input > hw max clamps to 5" {
         );
     }
 
-    var pts: [k_test_decode_hw_over]c.ra8_touch_point_t = undefined;
+    var pts: [k_test_decode_hw_over]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -148,7 +148,7 @@ test "ra8_touch_test_decode: input > hw max clamps to 5" {
 
 test "ra8_touch_test_decode: max_count == 0 rejected" {
     var raw: [c.k_ra8_touch_gt911_point_bytes]u8 = @splat(0);
-    var pts: [1]c.ra8_touch_point_t = undefined;
+    var pts: [1]c.Ra8TouchPoint = undefined;
     var got: u8 = 3;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_touch_test_decode(&raw, 1, &pts, 0, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
@@ -156,7 +156,7 @@ test "ra8_touch_test_decode: max_count == 0 rejected" {
 
 test "ra8_touch_test_decode: NULL args rejected" {
     var raw: [c.k_ra8_touch_gt911_point_bytes]u8 = @splat(0);
-    var pts: [1]c.ra8_touch_point_t = undefined;
+    var pts: [1]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_touch_test_decode(null, 1, &pts, 1, &got));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_touch_test_decode(&raw, 1, null, 1, &got));

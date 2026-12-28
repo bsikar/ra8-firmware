@@ -17,18 +17,18 @@ const k_test_pmsc_vendor_len: usize = 8;
 const k_test_pmsc_product_len: usize = 16;
 const k_test_pmsc_revision_len: usize = 4;
 
-fn stubReadBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn stubReadBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = lba;
     const total: usize = @as(usize, count) * @as(usize, k_test_pmsc_blk_size);
     var i: usize = 0;
     while (i < total) : (i += 1) {
-        buf[i] = k_test_pmsc_fill_byte;
+        buf.?[i] = k_test_pmsc_fill_byte;
     }
     return c.k_ra8_ok;
 }
 
-fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = lba;
     _ = count;
@@ -36,22 +36,22 @@ fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*c]const u8) cal
     return c.k_ra8_ok;
 }
 
-fn stubGetCapacity(ctx: ?*anyopaque, block_count: [*c]u32, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn stubGetCapacity(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    block_count.* = k_test_pmsc_blk_count;
-    block_size.* = k_test_pmsc_blk_size;
+    block_count.?.* = k_test_pmsc_blk_count;
+    block_size.?.* = k_test_pmsc_blk_size;
     return c.k_ra8_ok;
 }
 
-fn stubGetInquiry(ctx: ?*anyopaque, vendor8: [*c]u8, product16: [*c]u8, revision4: [*c]u8) callconv(.c) c.ra8_err_t {
+fn stubGetInquiry(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
-    @memset(vendor8[0..k_test_pmsc_vendor_len], ' ');
-    @memset(product16[0..k_test_pmsc_product_len], ' ');
-    @memset(revision4[0..k_test_pmsc_revision_len], ' ');
+    @memset(vendor8.?[0..k_test_pmsc_vendor_len], ' ');
+    @memset(product16.?[0..k_test_pmsc_product_len], ' ');
+    @memset(revision4.?[0..k_test_pmsc_revision_len], ' ');
     return c.k_ra8_ok;
 }
 
-const s_test_storage = c.ra8_usb_pmsc_storage_t{
+const s_test_storage = c.Ra8UsbPmscStorage{
     .read_block = stubReadBlock,
     .write_block = stubWriteBlock,
     .get_capacity = stubGetCapacity,
@@ -70,7 +70,7 @@ test "attach_storage / step / feed_cbw / dispatch / build_csw reject pre-init" {
 
     var buf: [k_test_pmsc_cbw_len]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_passed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_passed;
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pmsc_attach_storage(&s_test_storage));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pmsc_step());
@@ -91,7 +91,7 @@ test "step / feed_cbw / dispatch reject pre-attach (post-init)" {
 
     var buf: [k_test_pmsc_cbw_len]u8 = @splat(0);
     var data_len: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_passed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_passed;
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pmsc_step());
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pmsc_feed_cbw(&buf));
@@ -140,7 +140,7 @@ test "dispatch_command rejects NULL output pointers" {
 
     var data: [k_test_pmsc_data_len]u8 = @splat(0);
     var dl: u32 = 0;
-    var status: c.ra8_usb_pmsc_csw_status_t = c.k_ra8_pmsc_csw_status_passed;
+    var status: c.Ra8UsbPmscCswStatus = c.k_ra8_pmsc_csw_status_passed;
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,

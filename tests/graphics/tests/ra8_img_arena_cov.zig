@@ -14,7 +14,7 @@ const k_arena_bytes_small: usize = 64;
 // MC/DC: `if (aligned > (a->cap - a->offset))` (1 condition, ra8_img_arena.c line 64).
 test "ra8_img_arena_malloc: partial-capacity OOM (line 65)" {
     var buf: [32]u8 = @splat(0);
-    var arena = c.ra8_img_arena_t{
+    var arena = c.Ra8ImgArena{
         .base = &buf,
         .cap = buf.len,
         .offset = 0,
@@ -40,7 +40,7 @@ test "ra8_img_arena_malloc: partial-capacity OOM (line 65)" {
 
 test "ra8_img_arena_realloc_sized: non-nullptr p, success + copy > 0" {
     var buf: [k_arena_bytes_large]u8 = @splat(0);
-    var arena = c.ra8_img_arena_t{
+    var arena = c.Ra8ImgArena{
         .base = &buf,
         .cap = buf.len,
         .offset = 0,
@@ -72,7 +72,7 @@ test "ra8_img_arena_realloc_sized: non-nullptr p, success + copy > 0" {
 
 test "ra8_img_arena_realloc_sized: non-nullptr p, fresh-alloc fails" {
     var buf: [32]u8 = @splat(0);
-    var arena = c.ra8_img_arena_t{
+    var arena = c.Ra8ImgArena{
         .base = &buf,
         .cap = buf.len,
         .offset = 0,
@@ -97,7 +97,7 @@ test "ra8_img_arena_realloc_sized: non-nullptr p, fresh-alloc fails" {
 
 test "ra8_img_arena_realloc_sized: oldsz=0 skips memcpy (line 98 false)" {
     var buf: [k_arena_bytes_small]u8 = @splat(0);
-    var arena = c.ra8_img_arena_t{
+    var arena = c.Ra8ImgArena{
         .base = &buf,
         .cap = buf.len,
         .offset = 0,
@@ -122,7 +122,7 @@ test "ra8_img_arena_realloc_sized: oldsz=0 skips memcpy (line 98 false)" {
 
 test "ra8_img_arena_realloc_sized: shrink (oldsz > newsz -> copy = newsz)" {
     var buf: [k_arena_bytes_large]u8 = @splat(0);
-    var arena = c.ra8_img_arena_t{
+    var arena = c.Ra8ImgArena{
         .base = &buf,
         .cap = buf.len,
         .offset = 0,

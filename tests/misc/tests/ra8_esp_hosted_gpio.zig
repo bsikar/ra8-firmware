@@ -27,7 +27,7 @@ const k_gpio_test_level_high: u8 = 1;
 const k_gpio_test_unwired: u32 = 0xFFFFFFFF;
 
 const MockLevel = struct {
-    pin: c.ra8_port_pin_t = 0,
+    pin: c.Ra8PortPin = 0,
     level: u8 = 0,
     used: bool = false,
 };
@@ -37,17 +37,17 @@ var s_read_fails: bool = false;
 var s_handler_calls: u32 = 0;
 var s_handler_arg: ?*anyopaque = null;
 var s_input_inits: u32 = 0;
-var s_last_pull: c.ra8_pin_pull_t = c.k_ra8_pull_none;
+var s_last_pull: c.Ra8PinPull = c.k_ra8_pull_none;
 
 fn portPtr(port: u8) ?*anyopaque {
     return @ptrFromInt(@as(usize, port));
 }
 
-fn hostedGpioPin(pin: c.ra8_port_pin_t) u32 {
+fn hostedGpioPin(pin: c.Ra8PortPin) u32 {
     return @bitCast(c.RA8_ESP_HOSTED_GPIO_PIN(pin));
 }
 
-fn internalMockRow(pin: c.ra8_port_pin_t) ?*MockLevel {
+fn internalMockRow(pin: c.Ra8PortPin) ?*MockLevel {
     for (&s_levels) |*row| {
         if (row.used and row.pin == pin) return row;
     }
@@ -61,33 +61,33 @@ fn internalMockRow(pin: c.ra8_port_pin_t) ?*MockLevel {
     return null;
 }
 
-fn internalMockOutputInit(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, init_level: c.ra8_level_t) callconv(.c) c.ra8_err_t {
+fn internalMockOutputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, init_level: c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
     const row = internalMockRow(pin) orelse return c.k_ra8_err_no_mem;
     row.level = init_level;
     return c.k_ra8_ok;
 }
 
-fn internalMockWrite(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, level: c.ra8_level_t) callconv(.c) c.ra8_err_t {
+fn internalMockWrite(ctx: ?*anyopaque, pin: c.Ra8PortPin, level: c.Ra8Level) callconv(.c) c.Ra8Err {
     return internalMockOutputInit(ctx, pin, level);
 }
 
-fn internalMockRead(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, out_level: [*c]c.ra8_level_t) callconv(.c) c.ra8_err_t {
+fn internalMockRead(ctx: ?*anyopaque, pin: c.Ra8PortPin, out_level: ?*c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
     if (s_read_fails or out_level == null) return c.k_ra8_err_hw_timeout;
     const row = internalMockRow(pin) orelse return c.k_ra8_err_no_mem;
-    out_level.* = if (row.level != 0) c.k_ra8_level_high else c.k_ra8_level_low;
+    out_level.?.* = if (row.level != 0) c.k_ra8_level_high else c.k_ra8_level_low;
     return c.k_ra8_ok;
 }
 
-fn internalMockToggle(ctx: ?*anyopaque, pin: c.ra8_port_pin_t) callconv(.c) c.ra8_err_t {
+fn internalMockToggle(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     _ = ctx;
     const row = internalMockRow(pin) orelse return c.k_ra8_err_no_mem;
     row.level = if (row.level != k_gpio_test_level_low) k_gpio_test_level_low else k_gpio_test_level_high;
     return c.k_ra8_ok;
 }
 
-fn internalMockInputInit(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, pull: c.ra8_pin_pull_t) callconv(.c) c.ra8_err_t {
+fn internalMockInputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, pull: c.Ra8PinPull) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = internalMockRow(pin) orelse return c.k_ra8_err_no_mem;
     s_input_inits += 1;
@@ -95,7 +95,7 @@ fn internalMockInputInit(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, pull: c.ra8_pi
     return c.k_ra8_ok;
 }
 
-fn internalMockRelease(ctx: ?*anyopaque, pin: c.ra8_port_pin_t) callconv(.c) c.ra8_err_t {
+fn internalMockRelease(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     _ = ctx;
     for (&s_levels) |*row| {
         if (row.used and row.pin == pin) {
@@ -106,7 +106,7 @@ fn internalMockRelease(ctx: ?*anyopaque, pin: c.ra8_port_pin_t) callconv(.c) c.r
     return c.k_ra8_ok;
 }
 
-const s_mock_pin_if: c.ra8_pin_interface_t = .{
+const s_mock_pin_if: c.Ra8PinInterface = .{
     .output_init = internalMockOutputInit,
     .input_init = internalMockInputInit,
     .write = internalMockWrite,
@@ -121,18 +121,18 @@ fn internalCountHandler(arg: ?*anyopaque) callconv(.c) void {
     s_handler_arg = arg;
 }
 
-fn internalSetLevel(pin: c.ra8_port_pin_t, level: u8) !void {
+fn internalSetLevel(pin: c.Ra8PortPin, level: u8) !void {
     const row = internalMockRow(pin) orelse return error.OutOfMockRows;
     row.level = level;
 }
 
-fn internalGetLevel(pin: c.ra8_port_pin_t) !u8 {
+fn internalGetLevel(pin: c.Ra8PortPin) !u8 {
     const row = internalMockRow(pin) orelse return error.OutOfMockRows;
     return row.level;
 }
 
-fn internalBoundVtable() !c.hosted_osi_funcs_t {
-    var funcs = std.mem.zeroes(c.hosted_osi_funcs_t);
+fn internalBoundVtable() !c.HostedOsiFuncs {
+    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
     return funcs;
 }
@@ -154,7 +154,7 @@ fn internalResetState() void {
 
 test "esp_hosted gpio: port/pin decode round trip and rejections" {
     internalResetState();
-    var pin: c.ra8_port_pin_t = c.k_ra8_pin_none;
+    var pin: c.Ra8PortPin = c.k_ra8_pin_none;
 
     // Port 0 encodes as a null pointer, which is valid rather than absent.
     try std.testing.expect(c.priv_ra8_esp_hosted_gpio_decode_pin(
@@ -198,7 +198,7 @@ test "esp_hosted gpio: bind populates the eight GPIO rows" {
     internalResetState();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_gpio_bind(null));
 
-    var funcs = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
     try std.testing.expect(funcs._h_config_gpio != null);
     try std.testing.expect(funcs._h_config_gpio_as_interrupt != null);
@@ -342,10 +342,10 @@ test "esp_hosted gpio: edge detection across every sense and pair" {
 test "esp_hosted gpio: a pin with an ICU channel takes the hardware path" {
     internalResetState();
     const f = try internalBoundVtable();
-    const pin: c.ra8_port_pin_t = c.k_ra8_esp_hosted_pin_handshake;
+    const pin: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_handshake;
     const prt = c.RA8_ESP_HOSTED_GPIO_PORT(pin);
     const num = hostedGpioPin(pin);
-    const spare: c.ra8_port_pin_t = c.k_ra8_esp_hosted_pin_data_ready;
+    const spare: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_data_ready;
     const spare_prt = c.RA8_ESP_HOSTED_GPIO_PORT(spare);
     const spare_num = hostedGpioPin(spare);
 
@@ -371,7 +371,7 @@ test "esp_hosted gpio: a pin with an ICU channel takes the hardware path" {
 test "esp_hosted gpio: interrupt configuration rejects bad arguments" {
     internalResetState();
     const f = try internalBoundVtable();
-    const pin: c.ra8_port_pin_t = c.k_ra8_esp_hosted_pin_data_ready;
+    const pin: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_data_ready;
     const prt = c.RA8_ESP_HOSTED_GPIO_PORT(pin);
     const num = hostedGpioPin(pin);
 
@@ -406,7 +406,7 @@ test "esp_hosted gpio: interrupt configuration rejects bad arguments" {
 test "esp_hosted gpio: a pin with no ICU channel is sampled in software" {
     internalResetState();
     const f = try internalBoundVtable();
-    const pin: c.ra8_port_pin_t = c.k_ra8_esp_hosted_pin_data_ready;
+    const pin: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_data_ready;
     const prt = c.RA8_ESP_HOSTED_GPIO_PORT(pin);
     const num = hostedGpioPin(pin);
 
@@ -494,13 +494,12 @@ test "esp_hosted gpio: the polled table fills up and then refuses" {
 test "esp_hosted gpio: the pin-driver seam falls back on the HAL" {
     internalResetState();
     try std.testing.expectEqual(
-        @as([*c]const c.ra8_pin_interface_t, &s_mock_pin_if),
+        @as(?*const c.Ra8PinInterface, &s_mock_pin_if),
         c.priv_ra8_esp_hosted_gpio_pin_interface(),
     );
     c.priv_ra8_esp_hosted_gpio_set_pin_interface(null);
     const fallback = c.priv_ra8_esp_hosted_gpio_pin_interface();
-    try std.testing.expect(fallback != null);
-    try std.testing.expect(fallback != @as([*c]const c.ra8_pin_interface_t, &s_mock_pin_if));
+    try std.testing.expect(fallback != @as(?*const c.Ra8PinInterface, &s_mock_pin_if));
     try std.testing.expect(fallback.*.read != null);
     c.priv_ra8_esp_hosted_gpio_set_pin_interface(&s_mock_pin_if);
 }

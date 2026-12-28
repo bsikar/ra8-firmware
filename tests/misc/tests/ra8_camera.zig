@@ -36,11 +36,11 @@ const k_t_written_sentinel: u32 = 77;
 
 const TFaultCtx = struct {
     frame: cam.Frame = std.mem.zeroes(cam.Frame),
-    result: c.ra8_err_t = 0,
+    result: c.Ra8Err = 0,
     calls: u32 = 0,
 };
 
-fn tFaultGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.ra8_err_t {
+fn tFaultGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.Ra8Err {
     _ = ctx;
     out_info.?.* = .{
         .frame_bytes_max = k_t_tiny_frame,
@@ -56,7 +56,7 @@ fn tFaultCapture(
     ctx: ?*anyopaque,
     buffer: ?*const cam.Buffer,
     out_frame: ?*cam.Frame,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     _ = buffer;
     const fault: *TFaultCtx = @ptrCast(@alignCast(ctx.?));
     fault.calls += 1;
@@ -66,10 +66,10 @@ fn tFaultCapture(
 
 fn tFaultEncode(
     ctx: ?*anyopaque,
-    input: [*c]const cam.Frame,
+    input: ?*const cam.Frame,
     output_buffer: ?*const cam.Buffer,
     out_frame: ?*cam.Frame,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     _ = input;
     _ = output_buffer;
     const fault: *TFaultCtx = @ptrCast(@alignCast(ctx.?));
@@ -121,7 +121,7 @@ fn rgbFrame(pixels: [*]const u8) cam.Frame {
     };
 }
 
-fn jpegCfg(workspace: ?[*]u8, capacity: u32) c.fw_camera_codec_jpeg_sw_cfg_t {
+fn jpegCfg(workspace: ?[*]u8, capacity: u32) c.FwCameraCodecJpegSwCfg {
     return .{
         .rgb_workspace = workspace,
         .rgb_workspace_capacity = capacity,
@@ -164,7 +164,7 @@ fn internalTestJpegSwBackendMore(
 
     const tiny: cam.Buffer = .{ .data = jpeg, .capacity = 4 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, cam.fw_camera_codec_encode(codec, input, &tiny, &encoded));
-    try std.testing.expectEqual(@as([*c]const u8, null), encoded.data);
+    try std.testing.expectEqual(@as(?[*]const u8, null), encoded.data);
 }
 
 test "camera frame validation" {
@@ -227,13 +227,13 @@ test "camera fixed memory source" {
     const capture: cam.Buffer = .{ .data = &capture_bytes, .capacity = capture_bytes.len };
     var out = std.mem.zeroes(cam.Frame);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_capture(&source, &capture, &out));
-    try std.testing.expectEqual(@as([*c]const u8, &capture_bytes), out.data);
+    try std.testing.expectEqual(@as(?[*]const u8, &capture_bytes), out.data);
     try std.testing.expectEqual(@as(u32, k_t_rgb_bytes), out.bytes);
     try std.testing.expectEqualSlices(u8, &source_bytes, &capture_bytes);
 
     const tiny: cam.Buffer = .{ .data = &capture_bytes, .capacity = capture_bytes.len - 1 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, cam.fw_camera_source_capture(&source, &tiny, &out));
-    try std.testing.expectEqual(@as([*c]const u8, null), out.data);
+    try std.testing.expectEqual(@as(?[*]const u8, null), out.data);
 }
 
 test "camera facade guards" {
@@ -311,18 +311,18 @@ test "camera codec encode guards" {
 
     fault.result = c.k_ra8_err_busy;
     try std.testing.expectEqual(c.k_ra8_err_busy, cam.fw_camera_codec_encode(&fault_codec, &frame, &buffer, &out));
-    try std.testing.expectEqual(@as([*c]const u8, null), out.data);
+    try std.testing.expectEqual(@as(?[*]const u8, null), out.data);
 
     fault.result = c.k_ra8_ok;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_codec_encode(&fault_codec, &frame, &buffer, &out));
-    try std.testing.expectEqual(@as([*c]const u8, null), out.data);
+    try std.testing.expectEqual(@as(?[*]const u8, null), out.data);
     try std.testing.expectEqual(@as(u32, 2), fault.calls);
 }
 
 test "camera CEU diagnostic state" {
     var events: u32 = std.math.maxInt(u32);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_camera_source_ceu_get_last_events(null, &events));
-    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.FwCameraSourceCeuState);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_camera_source_ceu_get_last_events(&state, null));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_camera_source_ceu_get_last_events(&state, &events));
     try std.testing.expectEqual(@as(u32, 0), events);
@@ -338,7 +338,7 @@ test "camera CEU VBP overrides CPE" {
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = events;
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = 64;
 
-    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.FwCameraSourceCeuState);
     state.info.frame_bytes_max = 128;
     state.capture_format = c.k_ra8_ceu_fmt_data_enable;
     state.poll_interval_ms = 1;
@@ -380,12 +380,12 @@ test "camera JPEG passthrough" {
         .format = cam.core.format.rgb888,
     };
     try std.testing.expectEqual(c.k_ra8_err_not_supported, cam.fw_camera_codec_encode(&codec, &raw, &unused, &out));
-    try std.testing.expectEqual(@as([*c]const u8, null), out.data);
+    try std.testing.expectEqual(@as(?[*]const u8, null), out.data);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, codec.iface.?.encode.?(codec.ctx, null, &unused, &out));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, codec.iface.?.encode.?(codec.ctx, &input, &unused, null));
     try std.testing.expectEqual(c.k_ra8_ok, codec.iface.?.encode.?(codec.ctx, &input, &unused, &out));
-    try std.testing.expectEqual(@as([*c]const u8, &jpeg), out.data);
+    try std.testing.expectEqual(@as(?[*]const u8, &jpeg), out.data);
     try std.testing.expectEqual(input.bytes, out.bytes);
 }
 
@@ -397,12 +397,12 @@ test "camera software JPEG backend" {
     const input = rgbFrame(&rgb);
     const output: cam.Buffer = .{ .data = &jpeg, .capacity = jpeg.len };
     var codec = std.mem.zeroes(cam.Codec);
-    var state = std.mem.zeroes(c.fw_camera_codec_jpeg_sw_state_t);
+    var state = std.mem.zeroes(c.FwCameraCodecJpegSwState);
     const cfg = jpegCfg(&workspace, workspace.len);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_jpeg_sw_init(&codec, &state, &cfg));
     var encoded = std.mem.zeroes(cam.Frame);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_encode(&codec, &input, &output, &encoded));
-    try std.testing.expectEqual(@as([*c]const u8, &jpeg), encoded.data);
+    try std.testing.expectEqual(@as(?[*]const u8, &jpeg), encoded.data);
     try std.testing.expectEqual(cam.core.format.jpeg, encoded.format);
     try std.testing.expect(encoded.bytes > 4);
     try std.testing.expectEqual(@as(u8, 0xFF), jpeg[0]);
@@ -418,7 +418,7 @@ test "camera software JPEG backend" {
 
 test "camera software JPEG guards" {
     var codec = std.mem.zeroes(cam.Codec);
-    var state = std.mem.zeroes(c.fw_camera_codec_jpeg_sw_state_t);
+    var state = std.mem.zeroes(c.FwCameraCodecJpegSwState);
     var workspace: [k_t_output_rgb_bytes]u8 = @splat(0);
     var cfg = jpegCfg(&workspace, workspace.len);
 
@@ -473,7 +473,7 @@ test "camera software JPEG encode guards" {
     const input = rgbFrame(&rgb);
     const output: cam.Buffer = .{ .data = &jpeg, .capacity = jpeg.len };
     var codec = std.mem.zeroes(cam.Codec);
-    var state = std.mem.zeroes(c.fw_camera_codec_jpeg_sw_state_t);
+    var state = std.mem.zeroes(c.FwCameraCodecJpegSwState);
     const cfg = jpegCfg(&workspace, workspace.len);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_jpeg_sw_init(&codec, &state, &cfg));
 
@@ -487,7 +487,7 @@ test "camera software JPEG encode guards" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_codec_encode(&codec, &input, &no_data, &out));
     const empty: cam.Buffer = .{ .data = &jpeg, .capacity = 0 };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_codec_encode(&codec, &input, &empty, &out));
-    try std.testing.expectEqual(@as([*c]const u8, null), out.data);
+    try std.testing.expectEqual(@as(?[*]const u8, null), out.data);
     try std.testing.expectEqual(@as(u8, 0), workspace[1]);
 }
 
@@ -511,7 +511,7 @@ test "camera software JPEG colour clamp" {
     };
     const output: cam.Buffer = .{ .data = &jpeg, .capacity = jpeg.len };
     var codec = std.mem.zeroes(cam.Codec);
-    var state = std.mem.zeroes(c.fw_camera_codec_jpeg_sw_state_t);
+    var state = std.mem.zeroes(c.FwCameraCodecJpegSwState);
     const cfg = jpegCfg(&workspace, workspace.len);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_jpeg_sw_init(&codec, &state, &cfg));
 
@@ -540,8 +540,8 @@ test "camera stream bridge" {
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_passthrough_init(&codec));
 
     var sink_bytes: [32]u8 = @splat(0);
-    var sink_state = std.mem.zeroes(c.ra8_io_stream_ram_state_t);
-    var stream = std.mem.zeroes(c.ra8_io_stream_t);
+    var sink_state = std.mem.zeroes(c.Ra8IoStreamRamState);
+    var stream = std.mem.zeroes(c.Ra8IoStream);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_stream_ram_init(&stream, &sink_state, &sink_bytes, sink_bytes.len),
@@ -555,8 +555,8 @@ test "camera stream bridge" {
     try std.testing.expectEqualSlices(u8, &jpeg, sink_bytes[0..jpeg.len]);
 
     var tiny_bytes: [k_t_stream_tiny]u8 = @splat(0);
-    var tiny_state = std.mem.zeroes(c.ra8_io_stream_ram_state_t);
-    var tiny_stream = std.mem.zeroes(c.ra8_io_stream_t);
+    var tiny_state = std.mem.zeroes(c.Ra8IoStreamRamState);
+    var tiny_stream = std.mem.zeroes(c.Ra8IoStream);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_stream_ram_init(&tiny_stream, &tiny_state, &tiny_bytes, tiny_bytes.len),

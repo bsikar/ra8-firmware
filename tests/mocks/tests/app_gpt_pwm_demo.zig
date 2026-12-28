@@ -17,8 +17,8 @@ fn resetWorld() void {
     c.ra8_fake_mmap_reset();
 }
 
-fn makeCfg() c.ra8_gpt_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_gpt_cfg_t);
+fn makeCfg() c.Ra8GptCfg {
+    var cfg = std.mem.zeroes(c.Ra8GptCfg);
     cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
     cfg.prescaler = c.k_ra8_gpt_ps_div_4;
     cfg.period = k_test_gpt_pwm_period;

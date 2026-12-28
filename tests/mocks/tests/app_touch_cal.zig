@@ -21,11 +21,11 @@ fn tcPixelInBounds(v: i32, dim: i32) bool {
     return (v >= 0) and (v < dim);
 }
 
-fn tcSampleUsable(rc: c.ra8_err_t, got: u8) bool {
+fn tcSampleUsable(rc: c.Ra8Err, got: u8) bool {
     return (rc == c.k_ra8_ok) and (got >= 1);
 }
 
-fn tcCalPass(run_rc: c.ra8_err_t, maxerr: i32, tol: i32, blob_ok: bool) bool {
+fn tcCalPass(run_rc: c.Ra8Err, maxerr: i32, tol: i32, blob_ok: bool) bool {
     return (run_rc == c.k_ra8_ok) and (maxerr <= tol) and blob_ok;
 }
 
@@ -34,7 +34,7 @@ fn tcAxisErr(a: i32, b: i32) i32 {
     return if (d < 0) -d else d;
 }
 
-fn tcBuildTargets(t: *[k_t_tc_n]c.fw_touch_cal_point_t) void {
+fn tcBuildTargets(t: *[k_t_tc_n]c.FwTouchCalPoint) void {
     const w: i32 = k_t_tc_fb_w;
     const h: i32 = k_t_tc_fb_h;
     const ins: i32 = k_t_tc_inset_px;
@@ -45,7 +45,7 @@ fn tcBuildTargets(t: *[k_t_tc_n]c.fw_touch_cal_point_t) void {
     t[4] = .{ .x = @divTrunc(w, 2), .y = @divTrunc(h, 2) };
 }
 
-fn tcSynthRaw(screen: c.fw_touch_cal_point_t) c.fw_touch_cal_point_t {
+fn tcSynthRaw(screen: c.FwTouchCalPoint) c.FwTouchCalPoint {
     return .{
         .x = (screen.x * k_t_tc_gain) + k_t_tc_off_x,
         .y = (screen.y * k_t_tc_gain) + k_t_tc_off_y,
@@ -82,8 +82,8 @@ test "touch_cal: axis-error" {
 }
 
 test "touch_cal: end-to-end solve residual 0" {
-    var targets: [k_t_tc_n]c.fw_touch_cal_point_t = @splat(.{});
-    var raws: [k_t_tc_n]c.fw_touch_cal_point_t = @splat(.{});
+    var targets: [k_t_tc_n]c.FwTouchCalPoint = @splat(.{});
+    var raws: [k_t_tc_n]c.FwTouchCalPoint = @splat(.{});
     tcBuildTargets(&targets);
     var i: usize = 0;
     while (i < k_t_tc_n) : (i += 1) {
@@ -97,13 +97,13 @@ test "touch_cal: end-to-end solve residual 0" {
     try std.testing.expectEqual(@as(i32, 2148), raws[4].x);
     try std.testing.expectEqual(@as(i32, 2248), raws[4].y);
 
-    var m: c.fw_touch_cal_matrix_t = .{};
-    const rc = c.fw_touch_cal_compute(&raws[0], &targets[0], k_t_tc_n, &m);
+    var m: c.FwTouchCalMatrix = .{};
+    const rc = c.fw_touch_cal_compute(&raws, &targets, k_t_tc_n, &m);
     try std.testing.expectEqual(c.k_ra8_ok, rc);
 
     var blob0: [c.k_ra8_touch_cal_blob_size]u8 = @splat(0);
     var blob1: [c.k_ra8_touch_cal_blob_size]u8 = @splat(0);
-    var back: c.fw_touch_cal_matrix_t = .{};
+    var back: c.FwTouchCalMatrix = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_touch_cal_save(&m, &blob0, blob0.len));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_touch_cal_load(&blob0, blob0.len, &back));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_touch_cal_save(&back, &blob1, blob1.len));
@@ -112,7 +112,7 @@ test "touch_cal: end-to-end solve residual 0" {
     var worst: i32 = 0;
     i = 0;
     while (i < k_t_tc_n) : (i += 1) {
-        var screen: c.fw_touch_cal_point_t = .{};
+        var screen: c.FwTouchCalPoint = .{};
         try std.testing.expectEqual(
             c.k_ra8_ok,
             c.fw_touch_cal_apply(raws[i], &back, k_t_tc_fb_w, k_t_tc_fb_h, &screen),

@@ -33,8 +33,8 @@ const k_t_wlen_probe: u16 = 8;
 const k_t_iface_vend: u8 = 0xFF;
 const k_t_iface_print: u8 = 0x07;
 
-fn tSetup(bm: u8, req: u8, wval: u16, wlen: u16) c.ra8_usb_setup_t {
-    var s: c.ra8_usb_setup_t = .{};
+fn tSetup(bm: u8, req: u8, wval: u16, wlen: u16) c.Ra8UsbSetup {
+    var s: c.Ra8UsbSetup = .{};
     s.bm_request_type = bm;
     s.b_request = req;
     s.w_value = wval;

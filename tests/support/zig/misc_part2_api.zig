@@ -9,7 +9,7 @@ const builtin = @import("builtin");
 const common = @import("host_common_api");
 
 // ---- Re-exports from host_common_api --------------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -63,7 +63,7 @@ pub const ra8_fake_mmio_fail_nth_wait = common.ra8_fake_mmio_fail_nth_wait;
 pub const ra8_fake_mmio_set_poll_hook = common.ra8_fake_mmio_set_poll_hook;
 pub const ra8_fake_mmio_set_wait_hook = common.ra8_fake_mmio_set_wait_hook;
 
-pub const ra8_mstp_t = common.ra8_mstp_t;
+pub const Ra8Mstp = common.Ra8Mstp;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_mstp_enable = common.ra8_mstp_enable;
 pub const ra8_mstp_disable = common.ra8_mstp_disable;
@@ -71,17 +71,17 @@ pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
 pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
 // ---- ra8_err.h helpers -----------------------------------------------------
-pub inline fn ra8_err_is_error(err: ra8_err_t) bool {
+pub inline fn ra8_err_is_error(err: Ra8Err) bool {
     return err != k_ra8_ok;
 }
 
-pub extern fn ra8_err_to_str(err: ra8_err_t) callconv(.c) [*:0]const u8;
+pub extern fn ra8_err_to_str(err: Ra8Err) callconv(.c) [*:0]const u8;
 
 // ---- ra8_error_handler.h ---------------------------------------------------
 pub extern fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn;
 
 // ---- ra8_exception.h -------------------------------------------------------
-pub const ra8_exception_frame_t = extern struct {
+pub const Ra8ExceptionFrame = extern struct {
     r0: u32 = 0,
     r1: u32 = 0,
     r2: u32 = 0,
@@ -92,7 +92,7 @@ pub const ra8_exception_frame_t = extern struct {
     xpsr: u32 = 0,
 };
 
-pub const ra8_exception_diagnostics_t = extern struct {
+pub const Ra8ExceptionDiagnostics = extern struct {
     cfsr: u32 = 0,
     hfsr: u32 = 0,
     dfsr: u32 = 0,
@@ -105,20 +105,20 @@ pub const ra8_exception_diagnostics_t = extern struct {
 
 pub const k_ra8_exc_magic_valid: u32 = 0xFA17_DEAD;
 
-pub const ra8_exception_last_t = extern struct {
+pub const Ra8ExceptionLast = extern struct {
     magic: u32 = 0,
     exc_number: u32 = 0,
-    frame: ra8_exception_frame_t = .{},
-    diag: ra8_exception_diagnostics_t = .{},
+    frame: Ra8ExceptionFrame = .{},
+    diag: Ra8ExceptionDiagnostics = .{},
     frame_ptr: usize = 0,
     nmisr: u32 = 0,
 };
 
-pub extern var g_ra8_exception_last: ra8_exception_last_t;
+pub extern var g_ra8_exception_last: Ra8ExceptionLast;
 
-pub extern fn ra8_exception_capture_diagnostics(out: ?*ra8_exception_diagnostics_t) callconv(.c) void;
-pub extern fn ra8_exception_report(frame: ?*const ra8_exception_frame_t, exc_number: u32) callconv(.c) noreturn;
-pub extern fn ra8_exception_report_nmi(frame: ?*const ra8_exception_frame_t, nmisr: u32) callconv(.c) noreturn;
+pub extern fn ra8_exception_capture_diagnostics(out: ?*Ra8ExceptionDiagnostics) callconv(.c) void;
+pub extern fn ra8_exception_report(frame: ?*const Ra8ExceptionFrame, exc_number: u32) callconv(.c) noreturn;
+pub extern fn ra8_exception_report_nmi(frame: ?*const Ra8ExceptionFrame, nmisr: u32) callconv(.c) noreturn;
 
 // ---- ra8_time.h / ra8_fake_time.h ------------------------------------------
 pub extern fn ra8_time_ms() callconv(.c) u32;
@@ -134,32 +134,32 @@ pub const ra8_fake_world_mark_s = common.ra8_fake_world_mark_s;
 pub const ra8_fake_world_check_ns_range = common.ra8_fake_world_check_ns_range;
 
 // ---- ra8_spi.h / ra8_spi_bus_ops.h / ra8_io_spi_bus.h ----------------------
-pub const ra8_spi_mode_t = u8;
-pub const k_ra8_spi_mode_0: ra8_spi_mode_t = 0;
-pub const k_ra8_spi_mode_1: ra8_spi_mode_t = 1;
-pub const k_ra8_spi_mode_2: ra8_spi_mode_t = 2;
-pub const k_ra8_spi_mode_3: ra8_spi_mode_t = 3;
+pub const Ra8SpiMode = u8;
+pub const k_ra8_spi_mode_0: Ra8SpiMode = 0;
+pub const k_ra8_spi_mode_1: Ra8SpiMode = 1;
+pub const k_ra8_spi_mode_2: Ra8SpiMode = 2;
+pub const k_ra8_spi_mode_3: Ra8SpiMode = 3;
 
-pub const ra8_spi_cfg_t = extern struct {
+pub const Ra8SpiCfg = extern struct {
     baud_hz: u32 = 0,
     pclka_hz: u32 = 0,
-    mode: ra8_spi_mode_t = 0,
+    mode: Ra8SpiMode = 0,
     lsb_first: bool = false,
     loopback: bool = false,
 };
 
-pub const ra8_spi_bus_ops_t = extern struct {
-    xfer8: ?*const fn (?*anyopaque, u8, [*c]u8) callconv(.c) ra8_err_t = null,
+pub const Ra8SpiBusOps = extern struct {
+    xfer8: ?*const fn (?*anyopaque, u8, ?[*]u8) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_io_spi_bus_t = extern struct {
+pub const Ra8IoSpiBus = extern struct {
     iface: ?*const anyopaque = null,
     ctx: ?*anyopaque = null,
 };
 
-pub extern fn ra8_spi_init(channel: u8, cfg: ?*const ra8_spi_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_spi_bus_as_ops(bus: ?*const ra8_io_spi_bus_t, out: ?*ra8_spi_bus_ops_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_spi_init(channel: u8, cfg: ?*const Ra8SpiCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_io_spi_bus_as_ops(bus: ?*const Ra8IoSpiBus, out: ?*Ra8SpiBusOps) callconv(.c) Ra8Err;
 
 // ---- Ahem TTF fixture (tests/fixtures/ahem_fixture.zig) --------------------
 extern const k_fixture_ahem: [1]u8;
@@ -185,7 +185,7 @@ pub const MZ_TRUE: mz_bool = 1;
 pub const MZ_NO_COMPRESSION: mz_uint = 0;
 pub const MZ_DEFAULT_COMPRESSION: c_int = -1;
 
-const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else c_int;
+const MzEnum = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else c_int;
 
 pub const mz_alloc_func = *const fn (?*anyopaque, usize, usize) callconv(.c) ?*anyopaque;
 pub const mz_free_func = *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void;
@@ -198,9 +198,9 @@ pub const mz_zip_archive = extern struct {
     m_archive_size: u64 = 0,
     m_central_directory_file_ofs: u64 = 0,
     m_total_files: u32 = 0,
-    m_zip_mode: mz_enum_t = 0,
-    m_zip_type: mz_enum_t = 0,
-    m_last_error: mz_enum_t = 0,
+    m_zip_mode: MzEnum = 0,
+    m_zip_type: MzEnum = 0,
+    m_last_error: MzEnum = 0,
     m_file_offset_alignment: u64 = 0,
     m_pAlloc: ?mz_alloc_func = null,
     m_pFree: ?mz_free_func = null,

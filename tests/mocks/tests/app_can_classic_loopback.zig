@@ -62,7 +62,7 @@ test "can_classic_loopback: TX classic frame" {
         c.k_ra8_ok,
         c.ra8_canfd_set_bitrate(k_test_can_classic_channel, k_test_can_classic_bitrate, 0),
     );
-    var tx: c.ra8_canfd_frame_t = .{
+    var tx: c.Ra8CanfdFrame = .{
         .id = k_test_can_classic_id,
         .dlc = k_test_can_classic_dlc,
         .is_extended = 0,
@@ -73,7 +73,7 @@ test "can_classic_loopback: TX classic frame" {
     @memcpy(tx.data[0..payload.len], &payload);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(k_test_can_classic_channel, &tx));
-    var rx: c.ra8_canfd_frame_t = .{};
+    var rx: c.Ra8CanfdFrame = .{};
     const r = c.ra8_canfd_receive(k_test_can_classic_channel, &rx);
     try std.testing.expect(r == c.k_ra8_ok or r == c.k_ra8_err_no_data);
 }

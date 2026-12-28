@@ -15,7 +15,7 @@ const k_e2e_list_cap: usize = 8;
 const k_e2e_name_cap: usize = 64;
 
 const E2eWorkspace = extern union {
-    alignment: c.max_align_t,
+    alignment: c.MaxAlign,
     bytes: [k_e2e_ws_bytes]u8,
 };
 
@@ -30,8 +30,8 @@ const E2eListing = struct {
 };
 
 var s_nor_flash: c.LX_NOR_FLASH = std.mem.zeroes(c.LX_NOR_FLASH);
-var s_backend: c.ra8_fs_backend_t = std.mem.zeroes(c.ra8_fs_backend_t);
-var s_mount: [*c]c.ra8_fs_mount_t = null;
+var s_backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
+var s_mount: ?*c.Ra8FsMount = null;
 var s_book: [k_e2e_book_bytes]u8 = @splat(0);
 var s_stage: [k_e2e_stage_bytes]u8 = @splat(0);
 var s_file_ws: E2eWorkspace = .{ .bytes = @splat(0) };
@@ -47,7 +47,7 @@ fn internalSeedPayloads() void {
     }
 }
 
-fn internalBringUp(out_fs: *c.fw_fs_t, out_state: *c.fw_fs_ra8_vfs_state_t) !void {
+fn internalBringUp(out_fs: *c.FwFs, out_state: *c.FwFsRa8VfsState) !void {
     internalSeedPayloads();
     try std.testing.expectEqual(
         @as(c.UINT, c.LX_SUCCESS),
@@ -58,7 +58,7 @@ fn internalBringUp(out_fs: *c.fw_fs_t, out_state: *c.fw_fs_ra8_vfs_state_t) !voi
         c.lx_nor_flash_open(&s_nor_flash, @constCast("fake_nor"), c.lx_nor_fake_ram_init),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&s_nor_flash, &s_backend));
-    const format: c.ra8_fs_format_opts_t = .{
+    const format: c.Ra8FsFormatOpts = .{
         .type = c.k_ra8_fs_type_fat12,
         .label = "E2E",
         .sectors_per_cluster = 0,
@@ -68,9 +68,9 @@ fn internalBringUp(out_fs: *c.fw_fs_t, out_state: *c.fw_fs_ra8_vfs_state_t) !voi
     try std.testing.expect(s_mount != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount("flash", s_mount));
-    out_fs.* = std.mem.zeroes(c.fw_fs_t);
-    out_state.* = std.mem.zeroes(c.fw_fs_ra8_vfs_state_t);
-    const cfg: c.fw_fs_ra8_vfs_cfg_t = .{
+    out_fs.* = std.mem.zeroes(c.FwFs);
+    out_state.* = std.mem.zeroes(c.FwFsRa8VfsState);
+    const cfg: c.FwFsRa8VfsCfg = .{
         .mount_name = "flash",
         .mount = s_mount,
         .removable_media = false,
@@ -88,8 +88,8 @@ fn internalTearDown() !void {
     try std.testing.expectEqual(@as(c.UINT, c.LX_SUCCESS), c.lx_nor_flash_close(&s_nor_flash));
 }
 
-fn internalWriteBook(fs: *c.fw_fs_t) !void {
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+fn internalWriteBook(fs: *c.FwFs) !void {
+    var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
@@ -104,7 +104,7 @@ fn internalWriteBook(fs: *c.fw_fs_t) !void {
     var off: u32 = 0;
     while (off < k_e2e_book_bytes) : (off += k_e2e_chunk) {
         var written: u32 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_write(&file, &s_book[off], k_e2e_chunk, &written));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_write(&file, @ptrCast(&s_book[off]), k_e2e_chunk, &written));
         try std.testing.expectEqual(k_e2e_chunk, written);
     }
     var size: u64 = 0;
@@ -113,7 +113,7 @@ fn internalWriteBook(fs: *c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
 }
 
-fn internalValidateStage(ctx: ?*anyopaque, staged: [*c]c.fw_fs_file_t) callconv(.c) c.ra8_err_t {
+fn internalValidateStage(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
     const want: *const E2eExpect = @ptrCast(@alignCast(ctx.?));
     var buf: [k_e2e_chunk]u8 = undefined;
     var off: u32 = 0;
@@ -138,17 +138,17 @@ fn internalValidateStage(ctx: ?*anyopaque, staged: [*c]c.fw_fs_file_t) callconv(
 
 fn internalCaptureEntry(
     ctx: ?*anyopaque,
-    entry: [*c]const c.fw_fs_dirent_t,
-    out_continue: [*c]bool,
-) callconv(.c) c.ra8_err_t {
+    entry: ?*const c.FwFsDirent,
+    out_continue: ?*bool,
+) callconv(.c) c.Ra8Err {
     const listing: *E2eListing = @ptrCast(@alignCast(ctx.?));
-    const name_len: usize = entry.*.name_bytes;
+    const name_len: usize = entry.?.*.name_bytes;
     if ((listing.count < k_e2e_list_cap) and (name_len < k_e2e_name_cap)) {
-        @memcpy(listing.names[listing.count][0..name_len], entry.*.name[0..name_len]);
+        @memcpy(listing.names[listing.count][0..name_len], entry.?.*.name.?[0..name_len]);
         listing.names[listing.count][name_len] = 0;
         listing.count += 1;
     }
-    out_continue.* = true;
+    out_continue.?.* = true;
     return c.k_ra8_ok;
 }
 
@@ -162,27 +162,27 @@ fn internalListingHas(listing: *const E2eListing, name: []const u8) bool {
 }
 
 test "lx_fs_vfs_e2e: FAT12 mounts over LevelX NOR" {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_ra8_vfs_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsRa8VfsState);
     try internalBringUp(&fs, &state);
     var block_count: u64 = 0;
     var block_size: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, s_backend.get_capacity.?(s_backend.ctx, &block_count, &block_size));
     try std.testing.expect(block_count > 0);
     try std.testing.expectEqual(k_e2e_sector_bytes, block_size);
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/books", &stat));
     try std.testing.expect(!stat.exists);
     try internalTearDown();
 }
 
 test "lx_fs_vfs_e2e: reader write/read roundtrip" {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_ra8_vfs_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsRa8VfsState);
     try internalBringUp(&fs, &state);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_mkdir(&fs.names, "/books"));
     try internalWriteBook(&fs);
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+    var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
@@ -211,7 +211,7 @@ test "lx_fs_vfs_e2e: reader write/read roundtrip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_tell(&file, &tell));
     try std.testing.expectEqual(@as(u64, k_e2e_book_bytes), tell);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
-    var again = std.mem.zeroes(c.fw_fs_file_t);
+    var again = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_err_exists,
         c.fw_fs_open(
@@ -227,12 +227,12 @@ test "lx_fs_vfs_e2e: reader write/read roundtrip" {
 }
 
 test "lx_fs_vfs_e2e: stat, listdir, cursor, space" {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_ra8_vfs_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsRa8VfsState);
     try internalBringUp(&fs, &state);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_mkdir(&fs.names, "/books"));
     try internalWriteBook(&fs);
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/books/demo.cbz", &stat));
     try std.testing.expect(stat.exists);
     try std.testing.expectEqual(c.k_fw_fs_node_file, stat.type);
@@ -257,8 +257,8 @@ test "lx_fs_vfs_e2e: stat, listdir, cursor, space" {
     try std.testing.expect(done);
     try std.testing.expect(internalListingHas(&listing, "demo.cbz"));
 
-    var dir = std.mem.zeroes(c.fw_fs_dir_t);
-    var ent = std.mem.zeroes(c.fw_fs_dirent_value_t);
+    var dir = std.mem.zeroes(c.FwFsDir);
+    var ent = std.mem.zeroes(c.FwFsDirentValue);
     var have: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -279,7 +279,7 @@ test "lx_fs_vfs_e2e: stat, listdir, cursor, space" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_dir_close(&dir));
     try std.testing.expect(saw_books);
 
-    var space = std.mem.zeroes(c.fw_fs_space_t);
+    var space = std.mem.zeroes(c.FwFsSpace);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_space(&fs.names, &space));
     try std.testing.expect(space.total_bytes > 0);
     try std.testing.expect(space.used_bytes > 0);
@@ -288,12 +288,12 @@ test "lx_fs_vfs_e2e: stat, listdir, cursor, space" {
 }
 
 test "lx_fs_vfs_e2e: staged transaction publishes" {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_ra8_vfs_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsRa8VfsState);
     try internalBringUp(&fs, &state);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_mkdir(&fs.names, "/books"));
 
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     const expect: E2eExpect = .{ .bytes = &s_stage, .length = k_e2e_stage_bytes };
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -312,7 +312,7 @@ test "lx_fs_vfs_e2e: staged transaction publishes" {
         var written: u32 = 0;
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.fw_fs_transaction_write(&txn, &s_stage[off], k_e2e_chunk, &written),
+            c.fw_fs_transaction_write(&txn, @ptrCast(&s_stage[off]), k_e2e_chunk, &written),
         );
         try std.testing.expectEqual(k_e2e_chunk, written);
     }
@@ -324,7 +324,7 @@ test "lx_fs_vfs_e2e: staged transaction publishes" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_transaction_commit(&txn, &published));
     try std.testing.expect(published);
 
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+    var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
@@ -351,7 +351,7 @@ test "lx_fs_vfs_e2e: staged transaction publishes" {
     try std.testing.expectEqual(k_e2e_stage_bytes, total);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
 
-    var dropped = std.mem.zeroes(c.fw_fs_transaction_t);
+    var dropped = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_transaction_begin(
@@ -364,20 +364,20 @@ test "lx_fs_vfs_e2e: staged transaction publishes" {
         ),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_transaction_abort(&dropped));
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/books/demo3.cbz", &stat));
     try std.testing.expect(!stat.exists);
     try internalTearDown();
 }
 
 test "lx_fs_vfs_e2e: unlink, rmdir, clean unmount" {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_ra8_vfs_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsRa8VfsState);
     try internalBringUp(&fs, &state);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_mkdir(&fs.names, "/books"));
     try internalWriteBook(&fs);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/books/demo.cbz"));
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/books/demo.cbz", &stat));
     try std.testing.expect(!stat.exists);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_rmdir(&fs.names, "/books"));

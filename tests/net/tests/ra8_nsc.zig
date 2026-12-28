@@ -11,7 +11,7 @@ const ra8_io = @import("ra8_io");
 const k_t_buf_cap: usize = 64;
 const k_t_mask_unset: u32 = 0xDEAD;
 
-const s_test_mac: c.ra8_net_pal_mac_t = .{
+const s_test_mac: c.Ra8NetPalMac = .{
     .bytes = .{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 },
 };
 
@@ -84,7 +84,7 @@ test "ra8_nsc_eth: bound seam forwards through ra8_io_netif" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&s_test_mac));
 
-    var netif = std.mem.zeroes(c.ra8_io_netif_t);
+    var netif = std.mem.zeroes(c.Ra8IoNetif);
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.netif_net_pal.ra8_io_netif_bind_net_pal(@ptrCast(&netif)));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_eth_bind(&netif));
 
@@ -139,7 +139,7 @@ test "ra8_nsc_periph_init: idempotent" {
 test "ra8_nsc panel backlight and switch veneers" {
     prep();
 
-    var caps = std.mem.zeroes(c.ra8_nsc_backlight_caps_t);
+    var caps = std.mem.zeroes(c.Ra8NscBacklightCaps);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_backlight_get_caps(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_backlight_get_caps(&caps));
     try std.testing.expectEqual(@as(u8, 0), caps.min_pct);
@@ -166,7 +166,7 @@ test "ra8_nsc panel backlight and switch veneers" {
 
     // Touch veneers
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_board_touch_open(null));
-    var pts: [1]c.ra8_nsc_touch_point_t = .{std.mem.zeroes(c.ra8_nsc_touch_point_t)};
+    var pts: [1]c.Ra8NscTouchPoint = .{std.mem.zeroes(c.Ra8NscTouchPoint)};
     var got_pts: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_touch_read(null, 1, &got_pts));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_touch_read(&pts, 1, null));

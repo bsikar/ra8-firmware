@@ -500,7 +500,7 @@ test "etha open bad args" {
     prep();
     const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     const phy: hal.etha.PhyOpen = .{
         .phy_addr = 5,
         .advertise = c.k_ra8_rmac_phy_advert_100_fd,
@@ -515,14 +515,14 @@ test "etha open EAMC transition" {
     prep();
     const ecfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &ecfg));
-    var rcfg = std.mem.zeroes(c.ra8_rmac_config_t);
+    var rcfg = std.mem.zeroes(c.Ra8RmacConfig);
     rcfg.rx_filter = soc.rmac.k_ra8_rmac_mrafc_unicast_match;
     rcfg.phy_interface = soc.rmac.k_ra8_rmac_pis_mii;
     rcfg.link_speed = soc.rmac.k_ra8_rmac_lsc_100mbit;
     rcfg.duplex = soc.rmac.k_ra8_rmac_duplex_full;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(soc.rmac.k_ra8_rmac_port_0, &rcfg));
 
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     const phy: hal.etha.PhyOpen = .{
         .phy_addr = 1,
         .advertise = c.k_ra8_rmac_phy_advert_100_fd,

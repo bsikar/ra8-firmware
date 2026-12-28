@@ -13,18 +13,18 @@ const k_test_hkbd_pclk_hz: u32 = 125_000_000;
 const k_test_hkbd_sci_channel: u8 = 8;
 const k_test_hkbd_report_bytes: u16 = 8;
 const k_test_hkbd_ctx_token: usize = 0x4842; // 'HB'
-const k_test_hkbd_bogus_speed: c.ra8_usb_speed_t = 9;
+const k_test_hkbd_bogus_speed: c.Ra8UsbSpeed = 9;
 
-const k_test_hkbd_pin_txd: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_2);
-const k_test_hkbd_pin_rxd: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_3);
+const k_test_hkbd_pin_txd: c.Ra8PortPin = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_2);
+const k_test_hkbd_pin_rxd: c.Ra8PortPin = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_3);
 
 var s_test_hkbd_attach_ctx: usize = 0;
-var s_test_hkbd_attach_device: usb_ext.ra8_usb_hhid_device_t = .{};
+var s_test_hkbd_attach_device: usb_ext.Ra8UsbHhidDevice = .{};
 
-fn testHkbdOnAttach(ctx: ?*anyopaque, device: [*c]const usb_ext.ra8_usb_hhid_device_t) callconv(.c) void {
+fn testHkbdOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHhidDevice) callconv(.c) void {
     s_test_hkbd_attach_ctx = @intFromPtr(ctx);
     if (device != null) {
-        s_test_hkbd_attach_device = device.*;
+        s_test_hkbd_attach_device = device.?.*;
     }
 }
 
@@ -46,7 +46,7 @@ test "usb_host_keyboard: PFS routes SCI8 TXD8 + RXD8" {
 // MC/DC: Decision `ra8_sci_init() != k_ra8_ok` (ok vector).
 test "usb_host_keyboard: SCI8 init 115200 8N1" {
     resetWorld();
-    const cfg: c.ra8_sci_cfg_t = .{
+    const cfg: c.Ra8SciCfg = .{
         .baud = k_test_hkbd_baud,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -101,6 +101,6 @@ test "usb_host_keyboard: set_protocol before init rejected" {
 // MC/DC: Failure-side vector for `ra8_pfs_route_peripheral != ok`.
 test "usb_host_keyboard: PFS rejects out-of-range port" {
     resetWorld();
-    const bad_pin: c.ra8_port_pin_t = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
+    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
     try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, c.k_ra8_psel_sci_async, "test.bad") != c.k_ra8_ok);
 }

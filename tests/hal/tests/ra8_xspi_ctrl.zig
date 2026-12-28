@@ -62,7 +62,7 @@ test "xspi deinit" {
 
 test "xspi status read + clear" {
     prepW51();
-    c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0).*.COMSTT = k_xspi_ctrl_stamp_comstt;
+    c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0).?.*.COMSTT = k_xspi_ctrl_stamp_comstt;
 
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_get_status(xspi_util.k_test_xspi_valid_inst0, &mask));
@@ -75,7 +75,7 @@ test "xspi status read + clear" {
 test "xspi attach + dispatch" {
     prepW51();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_attach_handler(xspi_util.k_test_xspi_valid_inst0, stubXspiCb, null));
-    c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0).*.INTS = k_xspi_ctrl_stamp_ints;
+    c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0).?.*.INTS = k_xspi_ctrl_stamp_ints;
     c.ra8_xspi_dispatch(xspi_util.k_test_xspi_valid_inst0);
     try std.testing.expectEqual(@as(u32, 1), s_xspi_cb_count);
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), s_xspi_cb_last_mask);
@@ -100,14 +100,14 @@ test "xspi set_xip_mode enable+disable" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_set_xip_mode(xspi_util.k_test_xspi_valid_inst0, true, 0xEB, 3));
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_only), reg.*.BMCTL0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_cmctlch_xipen_mask), reg.*.CMCTLCH[0]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_cmctlch_xipen_mask), reg.*.CMCTLCH[1]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_only), reg.?.*.BMCTL0);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_cmctlch_xipen_mask), reg.?.*.CMCTLCH[0]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_cmctlch_xipen_mask), reg.?.*.CMCTLCH[1]);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_set_xip_mode(xspi_util.k_test_xspi_valid_inst0, false, 0xEB, 3));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CMCTLCH[0]);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CMCTLCH[1]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_write), reg.*.BMCTL0);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CMCTLCH[0]);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CMCTLCH[1]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_write), reg.?.*.BMCTL0);
 }
 
 test "xspi set_xip_mode rejects bad args" {
@@ -124,11 +124,11 @@ test "xspi set_dtr_mode toggles DDREN" {
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_xspi_liocfgcs_mask_ddren),
-        reg.*.LIOCFGCS[0] & @as(u32, c.k_ra8_xspi_liocfgcs_mask_ddren),
+        reg.?.*.LIOCFGCS[0] & @as(u32, c.k_ra8_xspi_liocfgcs_mask_ddren),
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_set_dtr_mode(xspi_util.k_test_xspi_valid_inst0, false));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.LIOCFGCS[0] & @as(u32, c.k_ra8_xspi_liocfgcs_mask_ddren));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.LIOCFGCS[0] & @as(u32, c.k_ra8_xspi_liocfgcs_mask_ddren));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_xspi_set_dtr_mode(xspi_util.k_test_xspi_bad_instance, true));
 }
@@ -141,14 +141,14 @@ test "xspi calibrate_dqs happy / retry / timeout legs" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_calibrate_dqs(xspi_util.k_test_xspi_valid_inst0));
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_xspi_ccctl0_mask_caen),
-        reg.*.CCCTLCS[0] & @as(u32, c.k_ra8_xspi_ccctl0_mask_caen),
+        reg.?.*.CCCTLCS[0] & @as(u32, c.k_ra8_xspi_ccctl0_mask_caen),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CCCTLCS[0], 3));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CCCTLCS[0], 3));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_calibrate_dqs(xspi_util.k_test_xspi_valid_inst0));
     c.ra8_fake_mmio_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.CCCTLCS[0]));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.?.*.CCCTLCS[0]));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_xspi_calibrate_dqs(xspi_util.k_test_xspi_valid_inst0));
     c.ra8_fake_mmio_reset();
 

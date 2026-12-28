@@ -38,7 +38,7 @@ const k_test_lnst_j_state: u16 = 0x0001;
 const k_test_hmsc_ctx_token: usize = 0xDEADBEEF;
 
 var s_attach_count: u32 = 0;
-var s_attach_last_device: c.ra8_usb_hmsc_device_t = .{};
+var s_attach_last_device: c.Ra8UsbHmscDevice = .{};
 var s_attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
@@ -50,10 +50,10 @@ fn prep() void {
     s_attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: [*c]const c.ra8_usb_hmsc_device_t) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: ?*const c.Ra8UsbHmscDevice) callconv(.c) void {
     s_attach_count += 1;
     s_attach_last_ctx = ctx;
-    s_attach_last_device = device.*;
+    s_attach_last_device = device.?.*;
 }
 
 test "ra8_usb_hmsc_init FS returns k_ra8_ok" {
@@ -74,7 +74,7 @@ test "ra8_usb_hmsc_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_hmsc_init(@as(c.ra8_usb_speed_t, 9)),
+        c.ra8_usb_hmsc_init(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -103,11 +103,11 @@ test "enumerate fails cleanly when nothing answers, callback never fires" {
 
     soc.usb.ra8_usb_fs().*.SYSSTS0 = k_test_lnst_j_state;
 
-    var device: c.ra8_usb_hmsc_device_t = .{};
+    var device: c.Ra8UsbHmscDevice = .{};
     try std.testing.expect(c.ra8_usb_hmsc_enumerate(&device) != c.k_ra8_ok);
     try std.testing.expectEqual(@as(u32, 0), s_attach_count);
 
-    var resp: c.ra8_usb_hmsc_inquiry_response_t = .{};
+    var resp: c.Ra8UsbHmscInquiryResponse = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hmsc_inquiry(0, &resp));
 }
 
@@ -115,10 +115,10 @@ test "attach_callback / enumerate / SCSI ops reject pre-init" {
     prep();
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hmsc_attach_callback(stubOnAttach, null));
-    var device: c.ra8_usb_hmsc_device_t = .{};
+    var device: c.Ra8UsbHmscDevice = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hmsc_enumerate(&device));
 
-    var resp: c.ra8_usb_hmsc_inquiry_response_t = .{};
+    var resp: c.Ra8UsbHmscInquiryResponse = .{};
     var block_count: u32 = 0;
     var block_size: u32 = 0;
     var buf: [16]u8 = @splat(0);
@@ -136,7 +136,7 @@ test "SCSI ops reject pre-attach (post-init)" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
 
-    var resp: c.ra8_usb_hmsc_inquiry_response_t = .{};
+    var resp: c.Ra8UsbHmscInquiryResponse = .{};
     var block_count: u32 = 0;
     var block_size: u32 = 0;
     var buf: [16]u8 = @splat(0);
@@ -206,7 +206,7 @@ test "ra8_usb_hmsc_build_cbw rejects NULL / out-of-range" {
 
 test "ra8_usb_hmsc_decode_csw decodes status bytes" {
     var csw: [k_test_csw_len]u8 = @splat(0);
-    var status_out: c.ra8_usb_hmsc_csw_status_t = c.k_ra8_hmsc_csw_status_passed;
+    var status_out: c.Ra8UsbHmscCswStatus = c.k_ra8_hmsc_csw_status_passed;
 
     csw[k_test_csw_off_signature + 0] = k_t_csw_sig_b0;
     csw[k_test_csw_off_signature + 1] = k_t_csw_sig_b1;
@@ -250,7 +250,7 @@ test "hmsc MC/DC: init / build_cbw / decode_csw status OR chain" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_hmsc_init(@as(c.ra8_usb_speed_t, 9)),
+        c.ra8_usb_hmsc_init(@as(c.Ra8UsbSpeed, 9)),
     );
 
     prep();
@@ -271,7 +271,7 @@ test "hmsc MC/DC: init / build_cbw / decode_csw status OR chain" {
     csw[k_test_csw_off_tag + 1] = @truncate(tag >> 8);
     csw[k_test_csw_off_tag + 2] = @truncate(tag >> 16);
     csw[k_test_csw_off_tag + 3] = @truncate(tag >> k_t_le32_hi_shift);
-    var out_status: c.ra8_usb_hmsc_csw_status_t = @intCast(k_t_byte_mask);
+    var out_status: c.Ra8UsbHmscCswStatus = @intCast(k_t_byte_mask);
 
     csw[k_test_csw_off_status] = @intCast(c.k_ra8_hmsc_csw_status_passed);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_decode_csw(&csw, tag, &out_status));
@@ -294,7 +294,7 @@ test "hmsc MC/DC: decode_csw 3-cond status AND-chain" {
     csw[6] = k_t_tag_b2;
     csw[k_t_csw_off_tag_b3] = k_t_tag_b3;
 
-    var out: c.ra8_usb_hmsc_csw_status_t = c.k_ra8_hmsc_csw_status_passed;
+    var out: c.Ra8UsbHmscCswStatus = c.k_ra8_hmsc_csw_status_passed;
 
     csw[k_test_csw_off_status] = @intCast(c.k_ra8_hmsc_csw_status_passed);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_decode_csw(&csw, 0xCAFEBABE, &out));

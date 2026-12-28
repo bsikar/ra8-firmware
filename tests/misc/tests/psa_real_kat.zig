@@ -55,7 +55,7 @@ test "psa real kat: aes-128-gcm test case 3" {
     c.fw_tls_set_key_usage_flags(&attr, c.PSA_KEY_USAGE_ENCRYPT | c.PSA_KEY_USAGE_DECRYPT);
     c.fw_tls_set_key_algorithm(&attr, c.PSA_ALG_GCM);
     c.fw_tls_set_key_type(&attr, c.PSA_KEY_TYPE_AES);
-    var kid: c.psa_key_id_t = 0;
+    var kid: c.PsaKeyId = 0;
     try std.testing.expectEqual(c.PSA_SUCCESS, c.fw_tls_key_import(&attr, &key, key.len, &kid));
     defer _ = c.fw_tls_key_destroy(kid);
 
@@ -117,7 +117,7 @@ test "psa real kat: ecdsa-p256 sha-256 rfc 6979 a.2.5" {
     c.fw_tls_set_key_usage_flags(&attr, c.PSA_KEY_USAGE_VERIFY_HASH);
     c.fw_tls_set_key_algorithm(&attr, c.PSA_ALG_ECDSA(c.PSA_ALG_SHA_256));
     c.fw_tls_set_key_type(&attr, c.PSA_KEY_TYPE_ECC_PUBLIC_KEY(c.PSA_ECC_FAMILY_SECP_R1));
-    var kid: c.psa_key_id_t = 0;
+    var kid: c.PsaKeyId = 0;
     try std.testing.expectEqual(c.PSA_SUCCESS, c.fw_tls_key_import(&attr, &pub_key, pub_key.len, &kid));
     defer _ = c.fw_tls_key_destroy(kid);
 

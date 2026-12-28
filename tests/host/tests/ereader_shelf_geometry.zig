@@ -39,11 +39,11 @@ fn pack565(rgb: u32) u16 {
 var s_fb: [@as(usize, @intCast(k_fb_h)) * @as(usize, @intCast(k_fb_w))]u16 = @splat(0);
 var s_second_fb: [@as(usize, @intCast(k_fb_h)) * @as(usize, @intCast(k_fb_w))]u16 = @splat(0);
 
-fn layoutShelf(store: []c.fw_box_t, out: *[k_books]c.fw_ui_rect_t) !void {
-    var tree: c.fw_box_tree_t = std.mem.zeroes(c.fw_box_tree_t);
+fn layoutShelf(store: []c.FwBox, out: *[k_books]c.FwUiRect) !void {
+    var tree: c.FwBoxTree = std.mem.zeroes(c.FwBoxTree);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_box_tree_init(&tree, store.ptr, k_box_cap));
 
-    var grid: c.fw_box_t = .{};
+    var grid: c.FwBox = .{};
     grid.kind = @intCast(c.k_ra8_box_grid);
     grid.grid_cols = @intCast(k_grid_cols);
     grid.flex = 1;
@@ -53,7 +53,7 @@ fn layoutShelf(store: []c.fw_box_t, out: *[k_books]c.fw_ui_rect_t) !void {
     try std.testing.expectEqual(@as(i16, 0), gi);
 
     for (0..k_books) |i| {
-        var cell: c.fw_box_t = .{};
+        var cell: c.FwBox = .{};
         cell.kind = @intCast(c.k_ra8_box_leaf);
         cell.flex = 1;
         cell.tag = @intCast(i);
@@ -66,7 +66,7 @@ fn layoutShelf(store: []c.fw_box_t, out: *[k_books]c.fw_ui_rect_t) !void {
     if (ah > avail) {
         ah = avail;
     }
-    const area: c.fw_ui_rect_t = .{ .x = 0, .y = k_bar_h, .w = k_fb_w, .h = ah };
+    const area: c.FwUiRect = .{ .x = 0, .y = k_bar_h, .w = k_fb_w, .h = ah };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_box_layout(&tree, gi, &area));
     const gi_idx: usize = @intCast(gi);
     for (0..k_books) |i| {
@@ -74,7 +74,7 @@ fn layoutShelf(store: []c.fw_box_t, out: *[k_books]c.fw_ui_rect_t) !void {
     }
 }
 
-fn renderShelf(fb: []u16, card: *const [k_books]c.fw_ui_rect_t) !void {
+fn renderShelf(fb: []u16, card: *const [k_books]c.FwUiRect) !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_gfx_init(fb.ptr, @intCast(k_fb_w), @intCast(k_fb_h), c.k_ra8_gfx_format_rgb565),
@@ -91,8 +91,8 @@ fn renderShelf(fb: []u16, card: *const [k_books]c.fw_ui_rect_t) !void {
 }
 
 test "ereader_shelf card geometry" {
-    var store: [k_box_cap]c.fw_box_t = @splat(std.mem.zeroes(c.fw_box_t));
-    var card: [k_books]c.fw_ui_rect_t = @splat(std.mem.zeroes(c.fw_ui_rect_t));
+    var store: [k_box_cap]c.FwBox = @splat(std.mem.zeroes(c.FwBox));
+    var card: [k_books]c.FwUiRect = @splat(std.mem.zeroes(c.FwUiRect));
     try layoutShelf(&store, &card);
 
     const want_x = [k_books]i32{ 24, 274, 524 };
@@ -105,8 +105,8 @@ test "ereader_shelf card geometry" {
 }
 
 test "ereader_shelf render pixels" {
-    var store: [k_box_cap]c.fw_box_t = @splat(std.mem.zeroes(c.fw_box_t));
-    var card: [k_books]c.fw_ui_rect_t = @splat(std.mem.zeroes(c.fw_ui_rect_t));
+    var store: [k_box_cap]c.FwBox = @splat(std.mem.zeroes(c.FwBox));
+    var card: [k_books]c.FwUiRect = @splat(std.mem.zeroes(c.FwUiRect));
     try layoutShelf(&store, &card);
     try renderShelf(&s_fb, &card);
 
@@ -129,8 +129,8 @@ test "ereader_shelf render pixels" {
 }
 
 test "ereader_shelf render deterministic" {
-    var store: [k_box_cap]c.fw_box_t = @splat(std.mem.zeroes(c.fw_box_t));
-    var card: [k_books]c.fw_ui_rect_t = @splat(std.mem.zeroes(c.fw_ui_rect_t));
+    var store: [k_box_cap]c.FwBox = @splat(std.mem.zeroes(c.FwBox));
+    var card: [k_books]c.FwUiRect = @splat(std.mem.zeroes(c.FwUiRect));
     try layoutShelf(&store, &card);
 
     try renderShelf(&s_fb, &card);

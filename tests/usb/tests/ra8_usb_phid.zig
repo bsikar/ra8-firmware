@@ -48,12 +48,12 @@ const s_dummy_desc_b: [8]u8 = @splat(0);
 
 var s_setup_cb_calls: i32 = 0;
 var s_setup_cb_last_breq: u8 = 0;
-var s_setup_cb_return_code: c.ra8_err_t = c.k_ra8_ok;
+var s_setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
 
-fn testSetupCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_setup_cb_calls += 1;
-    s_setup_cb_last_breq = setup.*.b_request;
+    s_setup_cb_last_breq = setup.?.*.b_request;
     return s_setup_cb_return_code;
 }
 
@@ -85,7 +85,7 @@ test "ra8_usb_phid_init seeds protocol=report and idle=0" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_get_idle(&idle));
     try std.testing.expectEqual(@as(u8, 0), idle);
 
-    var proto: usb_ext.ra8_usb_phid_protocol_select_t = usb_ext.k_ra8_phid_proto_boot;
+    var proto: usb_ext.Ra8UsbPhidProtocolSelect = usb_ext.k_ra8_phid_proto_boot;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_get_protocol(&proto));
     try std.testing.expectEqual(usb_ext.k_ra8_phid_proto_report, proto);
 
@@ -108,8 +108,8 @@ test "PHID API rejects calls before init" {
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
     var idle: u8 = 0;
-    var proto: usb_ext.ra8_usb_phid_protocol_select_t = usb_ext.k_ra8_phid_proto_report;
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var proto: usb_ext.Ra8UsbPhidProtocolSelect = usb_ext.k_ra8_phid_proto_report;
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_phid_close());
     try std.testing.expectEqual(
@@ -247,7 +247,7 @@ test "ra8_usb_phid_attach_setup_handler stores callback" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_attach_setup_handler(testSetupCb, null));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_class_out;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_set_idle);
     setup.w_value = k_t_idle_duration << 8;
@@ -271,7 +271,7 @@ test "ra8_usb_phid_handle_setup updates protocol shadow" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_class_out;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_set_protocol);
     setup.w_value = @intCast(usb_ext.k_ra8_phid_proto_boot);
@@ -279,7 +279,7 @@ test "ra8_usb_phid_handle_setup updates protocol shadow" {
     setup.w_length = 0;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));
 
-    var proto: usb_ext.ra8_usb_phid_protocol_select_t = usb_ext.k_ra8_phid_proto_report;
+    var proto: usb_ext.Ra8UsbPhidProtocolSelect = usb_ext.k_ra8_phid_proto_report;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_get_protocol(&proto));
     try std.testing.expectEqual(usb_ext.k_ra8_phid_proto_boot, proto);
 
@@ -293,7 +293,7 @@ test "ra8_usb_phid_handle_setup rejects non-class SETUPs and NULL" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_std_in;
     setup.b_request = 0x06;
     setup.w_value = k_t_wvalue_dev_desc;
@@ -312,7 +312,7 @@ test "ra8_usb_phid_handle_setup ACKs GET_REPORT" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_get_report);
     setup.w_value = @as(u16, @intCast(usb_ext.k_ra8_phid_report_type_input)) << 8;
@@ -331,7 +331,7 @@ test "ra8_usb_phid_handle_setup stalls EP0 when callback returns error" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_attach_setup_handler(testSetupCb, null));
 
     s_setup_cb_return_code = c.k_ra8_err_not_supported;
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_get_report);
     setup.w_value = 0;
@@ -367,7 +367,7 @@ fn phidMcdcSendReport() !void {
 
 fn phidMcdcHandleSetup() !void {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_attach_setup_handler(testSetupCb, null));
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_test_phid_iface_in;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_get_report);
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));

@@ -100,13 +100,13 @@ test "vin set_preclip MC/DC: line_end<start || pixel_end<start" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const v1: hal_vin.ra8_vin_preclip_t = .{ .line_start = 0, .line_end = 10, .pixel_start = 0, .pixel_end = 10 };
+    const v1: hal_vin.Ra8VinPreclip = .{ .line_start = 0, .line_end = 10, .pixel_start = 0, .pixel_end = 10 };
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_preclip(&v1));
 
-    const v2: hal_vin.ra8_vin_preclip_t = .{ .line_start = 10, .line_end = 0, .pixel_start = 0, .pixel_end = 10 };
+    const v2: hal_vin.Ra8VinPreclip = .{ .line_start = 10, .line_end = 0, .pixel_start = 0, .pixel_end = 10 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_preclip(&v2));
 
-    const v3: hal_vin.ra8_vin_preclip_t = .{ .line_start = 0, .line_end = 10, .pixel_start = 10, .pixel_end = 0 };
+    const v3: hal_vin.Ra8VinPreclip = .{ .line_start = 0, .line_end = 10, .pixel_start = 10, .pixel_end = 0 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_preclip(&v3));
 }
 
@@ -115,19 +115,19 @@ test "vin set_uds_scale MC/DC: 4-cond OR field range" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const v1: hal_vin.ra8_vin_uds_scale_t = .{ .v_mantissa = 1, .h_mantissa = 1, .v_fraction = 0, .h_fraction = 0 };
+    const v1: hal_vin.Ra8VinUdsScale = .{ .v_mantissa = 1, .h_mantissa = 1, .v_fraction = 0, .h_fraction = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_uds_scale(&v1));
 
-    const v2: hal_vin.ra8_vin_uds_scale_t = .{ .v_mantissa = 0x10, .h_mantissa = 1, .v_fraction = 0, .h_fraction = 0 };
+    const v2: hal_vin.Ra8VinUdsScale = .{ .v_mantissa = 0x10, .h_mantissa = 1, .v_fraction = 0, .h_fraction = 0 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_uds_scale(&v2));
 
-    const v3: hal_vin.ra8_vin_uds_scale_t = .{ .v_mantissa = 1, .h_mantissa = 0x10, .v_fraction = 0, .h_fraction = 0 };
+    const v3: hal_vin.Ra8VinUdsScale = .{ .v_mantissa = 1, .h_mantissa = 0x10, .v_fraction = 0, .h_fraction = 0 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_uds_scale(&v3));
 
-    const v4: hal_vin.ra8_vin_uds_scale_t = .{ .v_mantissa = 1, .h_mantissa = 1, .v_fraction = 0x1000, .h_fraction = 0 };
+    const v4: hal_vin.Ra8VinUdsScale = .{ .v_mantissa = 1, .h_mantissa = 1, .v_fraction = 0x1000, .h_fraction = 0 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_uds_scale(&v4));
 
-    const v5: hal_vin.ra8_vin_uds_scale_t = .{ .v_mantissa = 1, .h_mantissa = 1, .v_fraction = 0, .h_fraction = 0x1000 };
+    const v5: hal_vin.Ra8VinUdsScale = .{ .v_mantissa = 1, .h_mantissa = 1, .v_fraction = 0, .h_fraction = 0x1000 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_uds_scale(&v5));
 }
 
@@ -169,7 +169,7 @@ test "vin set_data_mode MC/DC: conv||y > max" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    var m: hal_vin.ra8_vin_data_mode_t = .{};
+    var m: hal_vin.Ra8VinDataMode = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_data_mode(&m));
 
     m.conv_mode = k_t_field_bad;
@@ -186,7 +186,7 @@ test "vin set_csi_input MC/DC: vc||dt > max" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    var in: hal_vin.ra8_vin_csi_input_t = .{};
+    var in: hal_vin.Ra8VinCsiInput = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_csi_input(&in));
 
     in.virtual_channel = k_t_field_bad;

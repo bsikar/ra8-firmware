@@ -25,23 +25,23 @@ const k_test_latched: u32 = 0x0000BEEF;
 const k_test_latched_2: u32 = 0x0000CAFE;
 const k_test_ch_past: u32 = 10;
 
-fn bound() !c.fw_timer_t {
-    var tmr = std.mem.zeroes(c.fw_timer_t);
+fn bound() !c.FwTimer {
+    var tmr = std.mem.zeroes(c.FwTimer);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_ra8_bind(&tmr));
     return tmr;
 }
 
-fn chOf(index: u32) c.fw_timer_ch_t {
+fn chOf(index: u32) c.FwTimerCh {
     return .{ .index = @intCast(index) };
 }
 
-fn captureOp(index: u32, out: *u32) c.ra8_err_t {
+fn captureOp(index: u32, out: *u32) c.Ra8Err {
     return c.fw_timer_ra8_iface().*.capture_read.?(null, chOf(index), out);
 }
 
 test "caps: ten 32-bit channels, one-shot yes, capture no" {
     const tmr = try bound();
-    var caps = std.mem.zeroes(c.fw_timer_caps_t);
+    var caps = std.mem.zeroes(c.FwTimerCaps);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_get_caps(&tmr, &caps));
     try std.testing.expectEqual(@as(u8, c.k_fw_timer_ra8_channel_count), caps.channel_count);
     try std.testing.expectEqual(@as(u8, c.k_fw_timer_ra8_counter_bits), caps.counter_bits);

@@ -38,7 +38,7 @@ fn internalMakeWebp(buf: []u8, chunk: *const [4]u8) void {
 
 test "PNG geometry comes from a checked IHDR" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
 
     internalMakePng(&buf, "IHDR", 1280, 800);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, k_png_bytes, &got));
@@ -59,7 +59,7 @@ test "PNG geometry comes from a checked IHDR" {
 
 test "GIF and BMP geometry" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
 
     @memcpy(buf[0..6], "GIF89a");
     buf[6] = 0x40;
@@ -100,7 +100,7 @@ test "GIF and BMP geometry" {
 
 test "WebP geometry from VP8, VP8L and VP8X" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
 
     // Lossy VP8.
     internalMakeWebp(&buf, "VP8 ");
@@ -154,20 +154,20 @@ test "WebP geometry from VP8, VP8L and VP8X" {
 
 test "a recognised WebP with an unreadable first chunk is refused" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
 
     internalMakeWebp(&buf, "ALPH");
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_dims(&buf, k_webp_bytes, &got));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_none, got.format);
 
-    var fmt: c.fw_imgdec_format_t = c.k_ra8_imgdec_format_none;
+    var fmt: c.FwImgdecFormat = c.k_ra8_imgdec_format_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_sniff(&buf, k_webp_bytes, &fmt));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, fmt);
 }
 
 test "JPEG geometry comes from the first real SOF" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
     var at: u32 = 0;
 
     buf[at] = 0xFF;
@@ -219,7 +219,7 @@ test "JPEG geometry comes from the first real SOF" {
 
 test "a JPEG whose scan starts before any SOF is refused" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
 
     buf[0] = 0xFF;
     buf[1] = 0xD8;
@@ -235,7 +235,7 @@ test "a JPEG whose scan starts before any SOF is refused" {
 
 test "null, empty and unrecognised inputs" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{
+    var got: c.FwImgdecGeom = .{
         .format = c.k_ra8_imgdec_format_png,
         .width_px = 7,
         .height_px = 7,
@@ -255,7 +255,7 @@ test "null, empty and unrecognised inputs" {
 
 test "a declared dimension outside the fabric's bounds is refused" {
     var buf: [k_buf_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
 
     internalMakePng(&buf, "IHDR", 0, 480);
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_dims(&buf, k_png_bytes, &got));
@@ -276,7 +276,7 @@ test "the published read window covers every fixed-offset container" {
     try std.testing.expectEqual(@as(u32, 30), c.k_ra8_imgdec_dims_bytes);
 
     var buf: [c.k_ra8_imgdec_dims_bytes]u8 = @splat(0);
-    var got: c.fw_imgdec_geom_t = .{};
+    var got: c.FwImgdecGeom = .{};
 
     @memcpy(buf[0..4], "RIFF");
     @memcpy(buf[8..12], "WEBP");

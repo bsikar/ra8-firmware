@@ -7,8 +7,8 @@ const std = @import("std");
 const c = @import("misc_part1_api");
 
 const k_posix_root_test_path_bytes: usize = 512;
-const k_posix_root_test_file_mode: c.mode_t = 0o600;
-const k_posix_root_test_dir_mode: c.mode_t = 0o700;
+const k_posix_root_test_file_mode: c.Mode = 0o600;
+const k_posix_root_test_dir_mode: c.Mode = 0o700;
 
 const PosixFdProbe = struct {
     descriptor: c_int = -1,
@@ -16,8 +16,8 @@ const PosixFdProbe = struct {
 };
 
 const PosixRootObservation = struct {
-    status: c.ra8_err_t = c.k_ra8_ok,
-    cleanup: c.ra8_err_t = c.k_ra8_ok,
+    status: c.Ra8Err = c.k_ra8_ok,
+    cleanup: c.Ra8Err = c.k_ra8_ok,
     before: PosixFdProbe = .{},
     after: PosixFdProbe = .{},
     attempted_initialized: bool = false,
@@ -56,10 +56,10 @@ fn probeFd() PosixFdProbe {
 }
 
 fn observeRoot(path: [*:0]const u8) PosixRootObservation {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
     state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = path, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     var observation: PosixRootObservation = .{
         .cleanup = c.k_ra8_ok,
         .before = probeFd(),
@@ -88,7 +88,7 @@ fn assertCommon(observation: PosixRootObservation) !void {
     try std.testing.expectEqual(@as(c_int, -1), observation.final_root_fd);
 }
 
-fn assertFailure(observation: PosixRootObservation, expected: c.ra8_err_t) !void {
+fn assertFailure(observation: PosixRootObservation, expected: c.Ra8Err) !void {
     try std.testing.expectEqual(expected, observation.status);
     try std.testing.expect(!observation.attempted_initialized);
     try std.testing.expectEqual(@as(c_int, -1), observation.attempted_root_fd);
@@ -285,9 +285,9 @@ fn checkInvalidIntermediate(root: [*:0]const u8) !void {
 fn checkZeroStateFailure(root: [*:0]const u8) !void {
     var missing_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&missing_path, root, "/zero-missing");
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = &missing_path, .removable_media = true };
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
+    const cfg: c.FwFsPosixCfg = .{ .root_path = &missing_path, .removable_media = true };
     const before = probeFd();
     const status = c.fw_fs_posix_init(&fs, &state, &cfg);
     const after = probeFd();

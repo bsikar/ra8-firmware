@@ -22,9 +22,9 @@ const k_t_pan_span: u16 = 2;
 const k_t_distinct_tx: u16 = 20;
 
 var s_cells: [k_t_cells * k_t_cell_bytes]u8 = @splat(0);
-var s_keys: [k_t_cells]c.ra8_tile_key_t = undefined;
-var s_dims: [k_t_cells]c.ra8_tile_dims_t = undefined;
-var s_meta: [k_t_cells]c.fw_keycache_cell_t = undefined;
+var s_keys: [k_t_cells]c.Ra8TileKey = undefined;
+var s_dims: [k_t_cells]c.Ra8TileDims = undefined;
+var s_meta: [k_t_cells]c.FwKeycacheCell = undefined;
 var s_buckets: [k_t_buckets]i32 = @splat(0);
 var s_decode_calls: u32 = 0;
 
@@ -35,37 +35,37 @@ fn internalHostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
 
 fn internalTDecode(
     ctx: ?*anyopaque,
-    key: [*c]const c.ra8_tile_key_t,
-    cell: [*c]u8,
+    key: ?*const c.Ra8TileKey,
+    cell: ?[*]u8,
     cell_bytes: u32,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
-) callconv(.c) c.ra8_err_t {
+    out_w: ?*u16,
+    out_h: ?*u16,
+) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_decode_calls += 1;
-    @memset(cell[0..cell_bytes], 0);
-    cell[0] = @truncate(key.*.image_id);
-    cell[1] = @truncate(key.*.tile_x);
-    cell[2] = @truncate(key.*.tile_y);
-    cell[3] = @truncate(key.*.zoom);
-    if (key.*.tile_x == k_t_edge_x) {
-        out_w.* = k_t_edge_dim;
-        out_h.* = k_t_edge_dim;
+    @memset(cell.?[0..cell_bytes], 0);
+    cell.?[0] = @truncate(key.?.*.image_id);
+    cell.?[1] = @truncate(key.?.*.tile_x);
+    cell.?[2] = @truncate(key.?.*.tile_y);
+    cell.?[3] = @truncate(key.?.*.zoom);
+    if (key.?.*.tile_x == k_t_edge_x) {
+        out_w.?.* = k_t_edge_dim;
+        out_h.?.* = k_t_edge_dim;
     } else {
-        out_w.* = k_t_full_dim;
-        out_h.* = k_t_full_dim;
+        out_w.?.* = k_t_full_dim;
+        out_h.?.* = k_t_full_dim;
     }
     return c.k_ra8_ok;
 }
 
 fn internalTDecodeFail(
     ctx: ?*anyopaque,
-    key: [*c]const c.ra8_tile_key_t,
-    cell: [*c]u8,
+    key: ?*const c.Ra8TileKey,
+    cell: ?[*]u8,
     cell_bytes: u32,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
-) callconv(.c) c.ra8_err_t {
+    out_w: ?*u16,
+    out_h: ?*u16,
+) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = key;
     _ = cell;
@@ -75,10 +75,10 @@ fn internalTDecodeFail(
     return c.k_ra8_err_timeout;
 }
 
-fn internalTCfg() c.fw_tile_cache_cfg_t {
-    s_keys = std.mem.zeroes([k_t_cells]c.ra8_tile_key_t);
-    s_dims = std.mem.zeroes([k_t_cells]c.ra8_tile_dims_t);
-    s_meta = std.mem.zeroes([k_t_cells]c.fw_keycache_cell_t);
+fn internalTCfg() c.FwTileCacheCfg {
+    s_keys = std.mem.zeroes([k_t_cells]c.Ra8TileKey);
+    s_dims = std.mem.zeroes([k_t_cells]c.Ra8TileDims);
+    s_meta = std.mem.zeroes([k_t_cells]c.FwKeycacheCell);
     s_buckets = @splat(0);
     return .{
         .cell_mem = &s_cells,
@@ -94,7 +94,7 @@ fn internalTCfg() c.fw_tile_cache_cfg_t {
     };
 }
 
-fn internalTKey(image: u32, tx: u16, ty: u16, zoom: u16) c.ra8_tile_key_t {
+fn internalTKey(image: u32, tx: u16, ty: u16, zoom: u16) c.Ra8TileKey {
     return .{
         .image_id = image,
         .tile_x = tx,
@@ -103,7 +103,7 @@ fn internalTKey(image: u32, tx: u16, ty: u16, zoom: u16) c.ra8_tile_key_t {
     };
 }
 
-fn internalTReq(v: c.ra8_tile_rect_t, dir: c.ra8_tile_pan_dir_t, max_tiles: u16) c.ra8_tile_prefetch_req_t {
+fn internalTReq(v: c.Ra8TileRect, dir: c.Ra8TilePanDir, max_tiles: u16) c.Ra8TilePrefetchReq {
     return .{
         .image_id = k_t_image_id,
         .view = v,
@@ -115,7 +115,7 @@ fn internalTReq(v: c.ra8_tile_rect_t, dir: c.ra8_tile_pan_dir_t, max_tiles: u16)
     };
 }
 
-fn internalTPan(tc: *c.fw_tile_cache_t, v: c.ra8_tile_rect_t, dir: c.ra8_tile_pan_dir_t, maxt: u16) !u16 {
+fn internalTPan(tc: *c.FwTileCache, v: c.Ra8TileRect, dir: c.Ra8TilePanDir, maxt: u16) !u16 {
     const req = internalTReq(v, dir, maxt);
     var warmed: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_prefetch_pan(tc, &req, &warmed));
@@ -127,28 +127,28 @@ test "tile decode-on-miss + hit" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     s_decode_calls = 0;
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
     const k = internalTKey(k_t_image_id, 1, 2, 0);
-    var t: c.ra8_tile_t = .{};
+    var t: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k, &t));
     try std.testing.expectEqual(k_t_full_dim, t.width);
     try std.testing.expectEqual(k_t_full_dim, t.height);
-    try std.testing.expectEqual(@as(u8, 0x42), t.pixels[0]);
-    try std.testing.expectEqual(@as(u8, 1), t.pixels[1]);
+    try std.testing.expectEqual(@as(u8, 0x42), t.pixels.?[0]);
+    try std.testing.expectEqual(@as(u8, 1), t.pixels.?[1]);
     try std.testing.expectEqual(@as(u32, 1), s_decode_calls);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t.pixels));
 
-    var t2: c.ra8_tile_t = .{};
+    var t2: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k, &t2));
     try std.testing.expect(t2.pixels == t.pixels);
     try std.testing.expectEqual(@as(u32, 1), s_decode_calls);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t2.pixels));
 
     const ke = internalTKey(k_t_image_id, k_t_edge_x, 0, 0);
-    var te: c.ra8_tile_t = .{};
+    var te: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &ke, &te));
     try std.testing.expectEqual(k_t_edge_dim, te.width);
     try std.testing.expectEqual(k_t_edge_dim, te.height);
@@ -166,13 +166,13 @@ test "tile LRU eviction" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     s_decode_calls = 0;
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
     for (0..6) |i| {
         const k = internalTKey(1, @intCast(i), 0, 0);
-        var t: c.ra8_tile_t = .{};
+        var t: c.Ra8Tile = .{};
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k, &t));
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t.pixels));
     }
@@ -182,7 +182,7 @@ test "tile LRU eviction" {
 
     const before = s_decode_calls;
     const k0 = internalTKey(1, 0, 0, 0);
-    var t0: c.ra8_tile_t = .{};
+    var t0: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k0, &t0));
     try std.testing.expectEqual(before + 1, s_decode_calls);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t0.pixels));
@@ -192,19 +192,19 @@ test "tile pin protection" {
     c.ra8_log_set_byte_sink(internalHostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
-    var pins: [k_t_cells][*c]const u8 = @splat(null);
+    var pins: [k_t_cells]?[*]const u8 = @splat(null);
     for (0..k_t_cells) |i| {
         const k = internalTKey(2, @intCast(i), 1, 0);
-        var t: c.ra8_tile_t = .{};
+        var t: c.Ra8Tile = .{};
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k, &t));
         pins[i] = t.pixels;
     }
     const kn = internalTKey(2, k_t_tile_id, 1, 0);
-    var tn: c.ra8_tile_t = .{};
+    var tn: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_tile_cache_get(&tc, &kn, &tn));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, pins[0]));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &kn, &tn));
@@ -218,13 +218,13 @@ test "tile decode failure leaves cell cold" {
     c.ra8_log_set_byte_sink(internalHostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     var cfg = internalTCfg();
     cfg.decode = internalTDecodeFail;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
     const k = internalTKey(3, 0, 0, 0);
-    var t: c.ra8_tile_t = .{};
+    var t: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_tile_cache_get(&tc, &k, &t));
 
     var miss: u32 = 0;
@@ -236,10 +236,10 @@ test "tile validation" {
     c.ra8_log_set_byte_sink(internalHostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     const k = internalTKey(1, 0, 0, 0);
-    var t: c.ra8_tile_t = .{};
+    var t: c.Ra8Tile = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_tile_cache_init(null, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_tile_cache_init(&tc, null));
@@ -257,7 +257,7 @@ test "tile validation" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_tile_cache_get(&tc, null, &t));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_tile_cache_get(&tc, &k, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_tile_cache_put(&tc, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_tile_cache_put(&tc, &s_cells[1]));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_tile_cache_put(&tc, @ptrCast(&s_cells[1])));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k, &t));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t.pixels));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_tile_cache_put(&tc, t.pixels));
@@ -269,7 +269,7 @@ test "tile prefetch warms resident + unpinned" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     s_decode_calls = 0;
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
@@ -277,7 +277,7 @@ test "tile prefetch warms resident + unpinned" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_prefetch(&tc, &k));
     try std.testing.expectEqual(@as(u32, 1), s_decode_calls);
 
-    var t: c.ra8_tile_t = .{};
+    var t: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k, &t));
     try std.testing.expectEqual(@as(u32, 1), s_decode_calls);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t.pixels));
@@ -287,7 +287,7 @@ test "tile prefetch warms resident + unpinned" {
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_prefetch(&tc, &kf));
     }
     const before = s_decode_calls;
-    var t2: c.ra8_tile_t = .{};
+    var t2: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k, &t2));
     try std.testing.expectEqual(before + 1, s_decode_calls);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t2.pixels));
@@ -298,11 +298,11 @@ test "tile pan prefetch warms the lead column, resident" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     s_decode_calls = 0;
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
-    const v: c.ra8_tile_rect_t = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
+    const v: c.Ra8TileRect = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
     const req = internalTReq(v, c.k_ra8_tile_pan_right, k_t_pan_span);
     var warmed: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_prefetch_pan(&tc, &req, &warmed));
@@ -311,7 +311,7 @@ test "tile pan prefetch warms the lead column, resident" {
 
     const k10 = internalTKey(k_t_image_id, 1, 0, 0);
     const k11 = internalTKey(k_t_image_id, 1, 1, 0);
-    var t: c.ra8_tile_t = .{};
+    var t: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k10, &t));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&tc, t.pixels));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &k11, &t));
@@ -325,21 +325,21 @@ test "tile pan prefetch: each direction, edges, none, budget" {
     c.ra8_log_set_byte_sink(internalHostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
-    const col: c.ra8_tile_rect_t = .{ .tx0 = 1, .ty0 = 1, .tx1 = 1, .ty1 = 2 };
-    const row: c.ra8_tile_rect_t = .{ .tx0 = 1, .ty0 = 1, .tx1 = 2, .ty1 = 1 };
+    const col: c.Ra8TileRect = .{ .tx0 = 1, .ty0 = 1, .tx1 = 1, .ty1 = 2 };
+    const row: c.Ra8TileRect = .{ .tx0 = 1, .ty0 = 1, .tx1 = 2, .ty1 = 1 };
     try std.testing.expectEqual(@as(u16, 2), try internalTPan(&tc, col, c.k_ra8_tile_pan_right, k_t_pan_span));
     try std.testing.expectEqual(@as(u16, 2), try internalTPan(&tc, col, c.k_ra8_tile_pan_left, k_t_pan_span));
     try std.testing.expectEqual(@as(u16, 2), try internalTPan(&tc, row, c.k_ra8_tile_pan_down, k_t_pan_span));
     try std.testing.expectEqual(@as(u16, 2), try internalTPan(&tc, row, c.k_ra8_tile_pan_up, k_t_pan_span));
 
-    const e_r: c.ra8_tile_rect_t = .{ .tx0 = 3, .ty0 = 0, .tx1 = 3, .ty1 = 1 };
-    const e_l: c.ra8_tile_rect_t = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
-    const e_d: c.ra8_tile_rect_t = .{ .tx0 = 0, .ty0 = 3, .tx1 = 1, .ty1 = 3 };
-    const e_u: c.ra8_tile_rect_t = .{ .tx0 = 0, .ty0 = 0, .tx1 = 1, .ty1 = 0 };
+    const e_r: c.Ra8TileRect = .{ .tx0 = 3, .ty0 = 0, .tx1 = 3, .ty1 = 1 };
+    const e_l: c.Ra8TileRect = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
+    const e_d: c.Ra8TileRect = .{ .tx0 = 0, .ty0 = 3, .tx1 = 1, .ty1 = 3 };
+    const e_u: c.Ra8TileRect = .{ .tx0 = 0, .ty0 = 0, .tx1 = 1, .ty1 = 0 };
     try std.testing.expectEqual(@as(u16, 0), try internalTPan(&tc, e_r, c.k_ra8_tile_pan_right, k_t_pan_span));
     try std.testing.expectEqual(@as(u16, 0), try internalTPan(&tc, e_l, c.k_ra8_tile_pan_left, k_t_pan_span));
     try std.testing.expectEqual(@as(u16, 0), try internalTPan(&tc, e_d, c.k_ra8_tile_pan_down, k_t_pan_span));
@@ -352,18 +352,18 @@ test "tile pan prefetch is best-effort on a full cache" {
     c.ra8_log_set_byte_sink(internalHostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
-    var pins: [k_t_cells][*c]const u8 = @splat(null);
+    var pins: [k_t_cells]?[*]const u8 = @splat(null);
     for (0..k_t_cells) |i| {
         const kp = internalTKey(k_t_image_id, @intCast(i), 3, 0);
-        var tp: c.ra8_tile_t = .{};
+        var tp: c.Ra8Tile = .{};
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&tc, &kp, &tp));
         pins[i] = tp.pixels;
     }
-    const v: c.ra8_tile_rect_t = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
+    const v: c.Ra8TileRect = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
     const warmed = try internalTPan(&tc, v, c.k_ra8_tile_pan_right, k_t_pan_span);
     try std.testing.expectEqual(@as(u16, 0), warmed);
     for (0..k_t_cells) |i| {
@@ -375,10 +375,10 @@ test "tile prefetch validation + capacity" {
     c.ra8_log_set_byte_sink(internalHostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var tc: c.fw_tile_cache_t = .{};
+    var tc: c.FwTileCache = .{};
     const cfg = internalTCfg();
     const k = internalTKey(k_t_image_id, 1, 1, 0);
-    const v: c.ra8_tile_rect_t = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
+    const v: c.Ra8TileRect = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
     const req = internalTReq(v, c.k_ra8_tile_pan_right, k_t_pan_span);
     var w: u16 = 0;
 

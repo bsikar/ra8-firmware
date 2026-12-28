@@ -16,7 +16,7 @@ fn resetWorld() void {
     c.ra8_fake_mmap_reset();
 }
 
-fn makeCfg() c.ra8_dac_b_cfg_t {
+fn makeCfg() c.Ra8DacBCfg {
     return .{
         .vref = c.k_ra8_dac_b_vref_normal,
         .data_format = c.k_ra8_dac_b_format_right,

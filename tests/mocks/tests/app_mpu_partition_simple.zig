@@ -19,8 +19,8 @@ fn resetWorld() void {
     c.ra8_mpu_regs().*.TYPE = k_test_mpu_simple_dregion16;
 }
 
-fn makeRegion(size: u32) c.ra8_mpu_region_t {
-    var region = std.mem.zeroes(c.ra8_mpu_region_t);
+fn makeRegion(size: u32) c.Ra8MpuRegion {
+    var region = std.mem.zeroes(c.Ra8MpuRegion);
     region.base = @intFromPtr(&s_buf[0]);
     region.size = size;
     region.priv = c.k_ra8_mpu_perm_ro;
@@ -31,9 +31,9 @@ fn makeRegion(size: u32) c.ra8_mpu_region_t {
     return region;
 }
 
-fn makeCfg(region: *const c.ra8_mpu_region_t) c.ra8_mpu_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_mpu_cfg_t);
-    cfg.regions = region;
+fn makeCfg(region: *const c.Ra8MpuRegion) c.Ra8MpuCfg {
+    var cfg = std.mem.zeroes(c.Ra8MpuCfg);
+    cfg.regions = @ptrCast(region);
     cfg.region_count = 1;
     cfg.mair0 = k_test_mpu_simple_mair0;
     cfg.mair1 = 0;

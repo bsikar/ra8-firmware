@@ -43,7 +43,7 @@ fn ltPrep() !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_init());
 }
 
-fn ltArena(bytes: u32) c.ra8_npu_arena_t {
+fn ltArena(bytes: u32) c.Ra8NpuArena {
     return .{ .base = &s_arena, .bytes = bytes };
 }
 
@@ -155,7 +155,7 @@ fn ltExec() void {
         (@as(u32, 1) << c.k_ra8_npu_status_irq_raised_bit);
 }
 
-fn ltGoldenRfield(r: u32, field: c.ra8_npu_blob_rdesc_t) u32 {
+fn ltGoldenRfield(r: u32, field: c.Ra8NpuBlobRdesc) u32 {
     const desc: u32 = @as(u32, c.k_ra8_npu_blob_header_bytes) +
         (r * @as(u32, c.k_ra8_npu_blob_region_desc_bytes));
     return c.ra8_npu_blob_read_word(
@@ -164,7 +164,7 @@ fn ltGoldenRfield(r: u32, field: c.ra8_npu_blob_rdesc_t) u32 {
     );
 }
 
-fn ltCheckCmdStream(job: *const c.ra8_npu_job_t) !void {
+fn ltCheckCmdStream(job: *const c.Ra8NpuJob) !void {
     const cs: [*]const u8 = @ptrCast(job.cmd_stream);
     const exp_op: u32 = @as(u32, c.k_ra8_npu_fake_magic) | @as(u32, c.k_ra8_npu_fake_op_addk);
     const exp_src: u32 = @as(u32, c.k_ra8_npu_region_1);
@@ -207,14 +207,14 @@ fn ltBuildAddkModel(
 }
 
 fn ltRunAndVerifyModel(
-    table: *const c.ra8_npu_model_table_t,
+    table: *const c.Ra8NpuModelTable,
     idx: u32,
-    arena: *const c.ra8_npu_arena_t,
+    arena: *const c.Ra8NpuArena,
     out_reg: u32,
     out_bytes: u32,
     konst: u32,
 ) !void {
-    const blob: [*]const u8 = @ptrCast(table.models[idx].blob);
+    const blob: [*]const u8 = @ptrCast(table.models.?[idx].blob);
     const coff = c.ra8_npu_blob_read_word(blob, @as(u32, c.k_ra8_npu_blob_word_cmd_offset) * k_lt_word_bytes);
     const w_off = c.ra8_npu_blob_read_word(
         blob,
@@ -226,7 +226,7 @@ fn ltRunAndVerifyModel(
         @as(u32, c.k_ra8_npu_blob_header_bytes) + @as(u32, c.k_ra8_npu_blob_region_desc_bytes) +
             (@as(u32, c.k_ra8_npu_blob_rdesc_data_offset) * k_lt_word_bytes),
     );
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     c.ra8_npu_reg(c.k_ra8_npu_off_status).* = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_table_load(table, idx, arena, &job));
     try std.testing.expectEqual(@intFromPtr(blob + coff), @intFromPtr(job.cmd_stream));
@@ -257,7 +257,7 @@ test "loader maps the golden blob into a runnable job" {
     const blob: [*]const u8 = @ptrCast(c.ra8_npu_model_addk_fake_blob());
     const bytes = c.ra8_npu_model_addk_fake_bytes();
     var arena = ltArena(@sizeOf(@TypeOf(s_arena)));
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_load(blob, bytes, &arena, &job));
 
     const coff = c.ra8_npu_blob_read_word(blob, @as(u32, c.k_ra8_npu_blob_word_cmd_offset) * k_lt_word_bytes);
@@ -288,7 +288,7 @@ test "loader rejects null arguments" {
     const blob = c.ra8_npu_model_addk_fake_blob();
     const bytes = c.ra8_npu_model_addk_fake_bytes();
     var arena = ltArena(@sizeOf(@TypeOf(s_arena)));
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_load(null, bytes, &arena, &job));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_load(blob, bytes, null, &job));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_load(blob, bytes, &arena, null));
@@ -296,7 +296,7 @@ test "loader rejects null arguments" {
 
 test "loader rejects malformed containers" {
     var arena = ltArena(@sizeOf(@TypeOf(s_arena)));
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     const regs = [_]LtRegion{
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_weights), .baked = true, .size = 32 },
     };
@@ -338,7 +338,7 @@ test "loader rejects malformed containers" {
 
 test "loader rejects a corrupted payload" {
     var arena = ltArena(@sizeOf(@TypeOf(s_arena)));
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     const regs = [_]LtRegion{
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_weights), .baked = true, .size = 32 },
     };
@@ -349,7 +349,7 @@ test "loader rejects a corrupted payload" {
 
 test "loader rejects a baked region outside the blob" {
     var arena = ltArena(@sizeOf(@TypeOf(s_arena)));
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     const regs = [_]LtRegion{
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_weights), .baked = true, .size = 32 },
     };
@@ -365,7 +365,7 @@ test "loader rejects a baked region outside the blob" {
 }
 
 test "loader rejects when runtime regions do not fit" {
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
 
     const one = [_]LtRegion{
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_output), .baked = false, .size = 64 },
@@ -385,7 +385,7 @@ test "loader rejects when runtime regions do not fit" {
 
 test "loader resolves an alias region onto its target's base" {
     var arena = ltArena(@sizeOf(@TypeOf(s_arena)));
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
 
     const regs = [_]LtRegion{
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_scratch), .size = k_lt_alias_bytes },
@@ -399,7 +399,7 @@ test "loader resolves an alias region onto its target's base" {
 }
 
 test "arena query skips alias regions, as the load does (RA8FW-429)" {
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
 
     const regs = [_]LtRegion{
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_scratch), .size = k_lt_alias_bytes },
@@ -424,7 +424,7 @@ test "arena query reports exactly what the golden model needs" {
     try std.testing.expectEqual(k_lt_out_bytes, needed);
     try std.testing.expect(needed <= @sizeOf(@TypeOf(s_arena)));
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     var exact = ltArena(needed);
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -439,7 +439,7 @@ test "arena query reports exactly what the golden model needs" {
 }
 
 test "loader rejects malformed alias regions" {
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
 
     const baked_alias = [_]LtRegion{
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_scratch), .size = k_lt_alias_bytes },
@@ -475,8 +475,8 @@ test "arena query skips baked regions and counts alignment padding" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_arena_bytes(&s_scratch, t1, &needed));
     try std.testing.expectEqual(@as(u32, 0), needed);
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
-    const none: c.ra8_npu_arena_t = .{ .base = null, .bytes = 0 };
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
+    const none: c.Ra8NpuArena = .{ .base = null, .bytes = 0 };
     try ltPrep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_load(&s_scratch, t1, &none, &job));
 
@@ -517,7 +517,7 @@ test "arena query refuses null arguments, bad containers, and overflow" {
     const t2 = ltBuild(&s_scratch, &huge);
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_npu_arena_bytes(&s_scratch, t2, &needed));
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     var arena = ltArena(@sizeOf(@TypeOf(s_arena)));
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_npu_load(&s_scratch, t2, &arena, &job));
 }
@@ -529,17 +529,17 @@ test "flash XIP model binding validates OSPI CS0/CS1 windows and blobs" {
         .{ .role = @as(u32, c.k_ra8_npu_blob_role_output), .baked = false, .size = 24 },
     };
     const len = ltBuildAddkModel(@ptrCast(&s_xip_flash[64]), &regs, 1, 2, 24, 3);
-    const cs0: c.ra8_npu_flash_window_t = .{
+    const cs0: c.Ra8NpuFlashWindow = .{
         .mapped_base = &s_xip_flash,
         .xip_base = c.k_ra8_mem_ospi_cs0_base,
         .window_bytes = @sizeOf(@TypeOf(s_xip_flash)),
     };
-    const cs1: c.ra8_npu_flash_window_t = .{
+    const cs1: c.Ra8NpuFlashWindow = .{
         .mapped_base = &s_xip_flash,
         .xip_base = c.k_ra8_mem_ospi_cs1_base,
         .window_bytes = @sizeOf(@TypeOf(s_xip_flash)),
     };
-    var e: c.ra8_npu_model_entry_t = std.mem.zeroes(c.ra8_npu_model_entry_t);
+    var e: c.Ra8NpuModelEntry = std.mem.zeroes(c.Ra8NpuModelEntry);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_model_from_flash(&cs0, 64, len, &e));
     try std.testing.expectEqual(@intFromPtr(&s_xip_flash[64]), @intFromPtr(e.blob));
@@ -549,25 +549,25 @@ test "flash XIP model binding validates OSPI CS0/CS1 windows and blobs" {
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_model_from_flash(null, 64, len, &e));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_model_from_flash(&cs0, 64, len, null));
-    const no_map: c.ra8_npu_flash_window_t = .{
+    const no_map: c.Ra8NpuFlashWindow = .{
         .mapped_base = null,
         .xip_base = c.k_ra8_mem_ospi_cs0_base,
         .window_bytes = 256,
     };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_model_from_flash(&no_map, 0, len, &e));
-    const bad_base: c.ra8_npu_flash_window_t = .{
+    const bad_base: c.Ra8NpuFlashWindow = .{
         .mapped_base = &s_xip_flash,
         .xip_base = @as(u32, c.k_ra8_mem_mram_base),
         .window_bytes = 256,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_npu_model_from_flash(&bad_base, 64, len, &e));
-    const zero_win: c.ra8_npu_flash_window_t = .{
+    const zero_win: c.Ra8NpuFlashWindow = .{
         .mapped_base = &s_xip_flash,
         .xip_base = c.k_ra8_mem_ospi_cs0_base,
         .window_bytes = 0,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_npu_model_from_flash(&zero_win, 0, len, &e));
-    const huge_win: c.ra8_npu_flash_window_t = .{
+    const huge_win: c.Ra8NpuFlashWindow = .{
         .mapped_base = &s_xip_flash,
         .xip_base = c.k_ra8_mem_ospi_cs0_base,
         .window_bytes = @as(u32, c.k_ra8_npu_xip_ospi_cs_size) + 1,
@@ -600,16 +600,16 @@ test "two external flash models alternate over one shared scratch arena" {
     const det_len = ltBuildAddkModel(@ptrCast(&s_xip_flash[det_off]), &det_regs, 1, 3, 24, 5);
     const rec_len = ltBuildAddkModel(@ptrCast(&s_xip_flash[rec_off]), &rec_regs, 1, 3, 40, 11);
 
-    const cs0: c.ra8_npu_flash_window_t = .{
+    const cs0: c.Ra8NpuFlashWindow = .{
         .mapped_base = &s_xip_flash,
         .xip_base = c.k_ra8_mem_ospi_cs0_base,
         .window_bytes = @sizeOf(@TypeOf(s_xip_flash)),
     };
-    var entries: [2]c.ra8_npu_model_entry_t = @splat(std.mem.zeroes(c.ra8_npu_model_entry_t));
+    var entries: [2]c.Ra8NpuModelEntry = @splat(std.mem.zeroes(c.Ra8NpuModelEntry));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_model_from_flash(&cs0, det_off, det_len, &entries[0]));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_model_from_flash(&cs0, rec_off, rec_len, &entries[1]));
 
-    const table: c.ra8_npu_model_table_t = .{ .models = &entries, .count = 2 };
+    const table: c.Ra8NpuModelTable = .{ .models = &entries, .count = 2 };
     var det_need: u32 = 0;
     var rec_need: u32 = 0;
     var shared_bytes: u32 = 0;
@@ -619,16 +619,16 @@ test "two external flash models alternate over one shared scratch arena" {
     try std.testing.expect(rec_need > det_need);
     try std.testing.expectEqual(rec_need, shared_bytes);
 
-    const shared: c.ra8_npu_arena_t = .{ .base = &s_shared_arena, .bytes = shared_bytes };
+    const shared: c.Ra8NpuArena = .{ .base = &s_shared_arena, .bytes = shared_bytes };
     try ltPrep();
     try ltRunAndVerifyModel(&table, 0, &shared, 3, 24, 5);
     try ltRunAndVerifyModel(&table, 1, &shared, 3, 40, 11);
     try ltRunAndVerifyModel(&table, 0, &shared, 3, 24, 5);
     try ltRunAndVerifyModel(&table, 1, &shared, 3, 40, 11);
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
-    const too_short: c.ra8_npu_arena_t = .{ .base = &s_shared_arena, .bytes = shared_bytes - 1 };
-    const unaligned: c.ra8_npu_arena_t = .{ .base = @ptrCast(&s_shared_arena[1]), .bytes = shared_bytes };
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
+    const too_short: c.Ra8NpuArena = .{ .base = &s_shared_arena, .bytes = shared_bytes - 1 };
+    const unaligned: c.Ra8NpuArena = .{ .base = @ptrCast(&s_shared_arena[1]), .bytes = shared_bytes };
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_npu_table_load(&table, 1, &too_short, &job));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_npu_table_load(&table, 0, &unaligned, &job));
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_npu_table_load(&table, 2, &shared, &job));
@@ -636,7 +636,7 @@ test "two external flash models alternate over one shared scratch arena" {
 
 test "multi-model table planner and loader guard invalid tables" {
     var canary: u32 = 0xCAFEBABE;
-    var bad_list = [2]c.ra8_npu_model_entry_t{
+    var bad_list = [2]c.Ra8NpuModelEntry{
         .{
             .blob = c.ra8_npu_model_addk_fake_blob(),
             .blob_bytes = c.ra8_npu_model_addk_fake_bytes(),
@@ -648,11 +648,11 @@ test "multi-model table planner and loader guard invalid tables" {
             .xip_addr = 0,
         },
     };
-    const empty_tbl: c.ra8_npu_model_table_t = .{ .models = &bad_list, .count = 0 };
-    const over_tbl: c.ra8_npu_model_table_t = .{ .models = &bad_list, .count = @as(u32, c.k_ra8_npu_max_models) + 1 };
-    const corrupt_tb: c.ra8_npu_model_table_t = .{ .models = &bad_list, .count = 2 };
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
-    const arena: c.ra8_npu_arena_t = .{ .base = &s_shared_arena, .bytes = @sizeOf(@TypeOf(s_shared_arena)) };
+    const empty_tbl: c.Ra8NpuModelTable = .{ .models = &bad_list, .count = 0 };
+    const over_tbl: c.Ra8NpuModelTable = .{ .models = &bad_list, .count = @as(u32, c.k_ra8_npu_max_models) + 1 };
+    const corrupt_tb: c.Ra8NpuModelTable = .{ .models = &bad_list, .count = 2 };
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
+    const arena: c.Ra8NpuArena = .{ .base = &s_shared_arena, .bytes = @sizeOf(@TypeOf(s_shared_arena)) };
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_shared_arena_bytes(null, &canary));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_npu_shared_arena_bytes(&empty_tbl, &canary));

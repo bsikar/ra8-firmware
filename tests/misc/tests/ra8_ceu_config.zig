@@ -53,8 +53,8 @@ fn internalBoardCamPrep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_ceu_config_t {
-    var cfg = std.mem.zeroes(c.ra8_ceu_config_t);
+fn makeCfg() c.Ra8CeuConfig {
+    var cfg = std.mem.zeroes(c.Ra8CeuConfig);
     cfg.width_px = k_test_ceu_width;
     cfg.height_px = k_test_ceu_height;
     cfg.x_capture_px = k_test_ceu_width;
@@ -103,7 +103,7 @@ test "ceu status_snapshot" {
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = soc.ceu.k_ra8_ceu_cstsr_mask_cpton | soc.ceu.k_ra8_ceu_cstsr_mask_cpfld;
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = k_ceu_probe_cdssr_small;
 
-    var st = std.mem.zeroes(c.ra8_ceu_status_t);
+    var st = std.mem.zeroes(c.Ra8CeuStatus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_status_snapshot(&st));
     try std.testing.expect(st.capturing);
     try std.testing.expect(st.top_field);
@@ -204,7 +204,7 @@ test "ceu plane_b_program" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
     soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_a_off).* = k_test_ceu_buffer_addr;
-    var bufs = std.mem.zeroes(c.ra8_ceu_buffers_t);
+    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
     bufs.y_top = @ptrFromInt(k_test_ceu_buffer_b);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_plane_b_program(&bufs));
     try std.testing.expectEqual(
@@ -217,7 +217,7 @@ test "ceu plane_b_program" {
 
 test "ceu plane_b misaligned" {
     prep();
-    var bufs = std.mem.zeroes(c.ra8_ceu_buffers_t);
+    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
     bufs.y_top = @ptrFromInt(k_test_ceu_unaligned);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_plane_b_program(&bufs));
 }
@@ -252,7 +252,7 @@ test "ceu firewall_set" {
 test "ceu byte_swap_set" {
     prep();
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdocr).* = soc.ceu.k_ra8_ceu_cdocr_mask_cds;
-    const sw: c.ra8_ceu_byte_swap_t = .{
+    const sw: c.Ra8CeuByteSwap = .{
         .swap_8_bit = true,
         .swap_16_bit = false,
         .swap_32_bit = true,
@@ -344,7 +344,7 @@ test "board camera: XCLK divisor bounds and routing" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_camera_xclk_start(pclkd_hz));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_camera_xclk_start(1));
 
-    const xclk: c.ra8_port_pin_t = c.k_ra8_board_cam_xclk;
+    const xclk: c.Ra8PortPin = c.k_ra8_board_cam_xclk;
     const freq: u32 = pclkd_hz / k_board_cam_xclk_div;
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(xclk, "test.camera.xclk"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, c.ra8_board_camera_xclk_start(freq));
@@ -379,7 +379,7 @@ test "board camera: parallel pins route to the CEU" {
     try std.testing.expect(fw_core.pin_validator.isClaimed(c.k_ra8_board_cam_hsync));
     try std.testing.expect(fw_core.pin_validator.isClaimed(c.k_ra8_board_cam_pclk));
 
-    const d0: c.ra8_port_pin_t = c.k_ra8_board_cam_d0;
+    const d0: c.Ra8PortPin = c.k_ra8_board_cam_d0;
     const expected_pfs: u32 = soc.pfs.k_ra8_pfs_mask_pmr | (@as(u32, c.k_ra8_psel_ceu) << soc.pfs.k_ra8_pfs_bit_psel0);
     try std.testing.expectEqual(expected_pfs, soc.pfs.ra8_pfs_pmn(c.RA8_PIN_PORT(d0), c.RA8_PIN_PIN(d0)).?.*);
 
@@ -388,7 +388,7 @@ test "board camera: parallel pins route to the CEU" {
 
 test "board camera: reset pulses CAM_RST and releases it" {
     internalBoardCamPrep();
-    const rst: c.ra8_port_pin_t = c.k_ra8_board_cam_rst;
+    const rst: c.Ra8PortPin = c.k_ra8_board_cam_rst;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_reset());
     try std.testing.expect(fw_core.pin_validator.isClaimed(rst));
     const port = soc.port.ra8_port(c.RA8_PIN_PORT(rst));

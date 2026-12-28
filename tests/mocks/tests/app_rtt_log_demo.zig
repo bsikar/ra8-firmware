@@ -23,7 +23,7 @@ fn resetWorld() void {
     s_ring = .{};
 }
 
-fn rttWriteUnderTest(up: *TestRttRing, data: ?[*]const u8, len: u32) c.ra8_err_t {
+fn rttWriteUnderTest(up: *TestRttRing, data: ?[*]const u8, len: u32) c.Ra8Err {
     const ptr = data orelse return c.k_ra8_err_null_ptr;
     var i: u32 = 0;
     while (i < len) : (i += 1) {

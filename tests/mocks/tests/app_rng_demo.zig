@@ -29,7 +29,7 @@ test "rng_demo: init + random(32) ok" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_init());
     var buf: [k_t_rng_bytes_per_line]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_random(&buf[0], buf.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_random(@ptrCast(&buf[0]), buf.len));
     var accum: u8 = 0;
     for (buf) |b| {
         accum |= b;
@@ -42,7 +42,7 @@ test "rng_demo: random before init rejected" {
     var buf: [k_t_rng_bytes_per_line]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        c.fw_crypto_random(&buf[0], buf.len),
+        c.fw_crypto_random(@ptrCast(&buf[0]), buf.len),
     );
 }
 
@@ -59,7 +59,7 @@ test "rng_demo: zero len rejected" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_init());
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_crypto_random(&buf[0], 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_crypto_random(@ptrCast(&buf[0]), 0));
 }
 
 test "rng_demo: nibble_to_hex digit + alpha branches" {

@@ -10,7 +10,7 @@ const k_test_hcdc_max_steps: u8 = 16;
 const k_test_hcdc_ctx_token: usize = 0xCAFEBABE;
 
 var s_attach_count: u32 = 0;
-var s_attach_last_device: c.ra8_usb_hcdc_device_t = std.mem.zeroes(c.ra8_usb_hcdc_device_t);
+var s_attach_last_device: c.Ra8UsbHcdcDevice = std.mem.zeroes(c.Ra8UsbHcdcDevice);
 var s_attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
@@ -18,14 +18,14 @@ fn prep() void {
     _ = c.ra8_mstp_init();
     _ = c.ra8_usb_hcdc_close();
     s_attach_count = 0;
-    s_attach_last_device = std.mem.zeroes(c.ra8_usb_hcdc_device_t);
+    s_attach_last_device = std.mem.zeroes(c.Ra8UsbHcdcDevice);
     s_attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: [*c]const c.ra8_usb_hcdc_device_t) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: ?*const c.Ra8UsbHcdcDevice) callconv(.c) void {
     s_attach_count += 1;
     s_attach_last_ctx = ctx;
-    s_attach_last_device = device.*;
+    s_attach_last_device = device.?.*;
 }
 
 fn walkToAttach() !void {
@@ -58,7 +58,7 @@ test "ra8_usb_hcdc_init HS returns k_ra8_ok and sets HSE" {
 
 test "ra8_usb_hcdc_init rejects bogus speed" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_init(@as(c.ra8_usb_speed_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_init(@as(c.Ra8UsbSpeed, 9)));
 }
 
 test "ra8_usb_hcdc_close before init returns invalid_state" {
@@ -130,11 +130,11 @@ test "ra8_usb_hcdc_set_line_coding rejects bogus args" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_hcdc_set_line_coding(9600, @as(c.ra8_usb_hcdc_parity_t, 99), c.k_ra8_hcdc_stop_1),
+        c.ra8_usb_hcdc_set_line_coding(9600, @as(c.Ra8UsbHcdcParity, 99), c.k_ra8_hcdc_stop_1),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_hcdc_set_line_coding(9600, c.k_ra8_hcdc_parity_none, @as(c.ra8_usb_hcdc_stop_bits_t, 99)),
+        c.ra8_usb_hcdc_set_line_coding(9600, c.k_ra8_hcdc_parity_none, @as(c.Ra8UsbHcdcStopBits, 99)),
     );
 
     c.ra8_usb_fs().*.DCPCTR = 0;
@@ -170,19 +170,19 @@ test "ra8_usb_host_set_uact + bus_reset toggle DVSTCTR0 bits" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_bus_reset(c.k_ra8_usb_speed_fs, false));
     try std.testing.expectEqual(@as(u16, 0), reg.*.DVSTCTR0 & 0x40);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_set_uact(@as(c.ra8_usb_speed_t, 9), true));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_bus_reset(@as(c.ra8_usb_speed_t, 9), true));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_set_uact(@as(c.Ra8UsbSpeed, 9), true));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_bus_reset(@as(c.Ra8UsbSpeed, 9), true));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_deinit(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_init(@as(c.ra8_usb_speed_t, 9)));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_deinit(@as(c.ra8_usb_speed_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_init(@as(c.Ra8UsbSpeed, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_deinit(@as(c.Ra8UsbSpeed, 9)));
 }
 
 test "ra8_usb_host_setup_request validates args" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_init(c.k_ra8_usb_speed_fs));
 
-    const setup: c.ra8_usb_setup_t = .{
+    const setup: c.Ra8UsbSetup = .{
         .bm_request_type = 0x80,
         .b_request = 0x06,
         .w_value = 0x0100,
@@ -191,7 +191,7 @@ test "ra8_usb_host_setup_request validates args" {
     };
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_host_setup_request(c.k_ra8_usb_speed_fs, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_setup_request(@as(c.ra8_usb_speed_t, 9), &setup));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_setup_request(@as(c.Ra8UsbSpeed, 9), &setup));
 
     const reg = c.ra8_usb_fs();
     reg.*.DCPCTR = 0;
@@ -208,7 +208,7 @@ test "hcdc MC/DC: init speed / send NULL-with-len" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_hs));
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_init(@as(c.ra8_usb_speed_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_init(@as(c.Ra8UsbSpeed, 9)));
 
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));

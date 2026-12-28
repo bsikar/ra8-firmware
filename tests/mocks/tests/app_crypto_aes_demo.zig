@@ -34,13 +34,13 @@ fn teardown() void {
     _ = c.fw_crypto_deinit();
 }
 
-fn doRoundTrip(recovered: []u8, rec_len: *usize) c.ra8_err_t {
-    const attr: c.fw_psa_key_attr_t = .{
+fn doRoundTrip(recovered: []u8, rec_len: *usize) c.Ra8Err {
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,
     };
-    var key: c.fw_psa_key_t = null;
+    var key: c.FwPsaKey = null;
     var err = c.fw_psa_key_import(&key, &attr, &k_t_aes_key, k_test_aes_app_key_bytes);
     if (err != c.k_ra8_ok) return err;
 
@@ -97,12 +97,12 @@ test "crypto_aes_demo: encrypt + decrypt round-trip" {
 test "crypto_aes_demo: tampered tag rejected" {
     prep();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,
     };
-    var key: c.fw_psa_key_t = null;
+    var key: c.FwPsaKey = null;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_psa_key_import(&key, &attr, &k_t_aes_key, k_test_aes_app_key_bytes),
@@ -149,7 +149,7 @@ test "crypto_aes_demo: tampered tag rejected" {
 test "crypto_aes_demo: NULL handle import rejected" {
     prep();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,

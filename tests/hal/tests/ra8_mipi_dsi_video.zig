@@ -34,7 +34,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_mipi_dsi_config_t {
+fn makeCfg() c.Ra8MipiDsiConfig {
     return .{
         .lane_count = c.k_ra8_mipi_dsi_lanes_2,
         .clock_mode = c.k_ra8_mipi_dsi_clock_continuous,
@@ -62,13 +62,13 @@ fn makeCfg() c.ra8_mipi_dsi_config_t {
     };
 }
 
-fn makeCfgNonContinuous() c.ra8_mipi_dsi_config_t {
+fn makeCfgNonContinuous() c.Ra8MipiDsiConfig {
     var cfg = makeCfg();
     cfg.clock_mode = c.k_ra8_mipi_dsi_clock_non_continuous;
     return cfg;
 }
 
-fn makeTiming() c.ra8_mipi_dsi_video_timing_t {
+fn makeTiming() c.Ra8MipiDsiVideoTiming {
     return .{
         .horizontal_sync = k_test_video_hsa,
         .horizontal_back_porch = k_test_video_hbp,
@@ -81,7 +81,7 @@ fn makeTiming() c.ra8_mipi_dsi_video_timing_t {
     };
 }
 
-fn makeVideoCfg() c.ra8_mipi_dsi_video_cfg_t {
+fn makeVideoCfg() c.Ra8MipiDsiVideoCfg {
     return .{
         .pixel_format = c.k_ra8_mipi_dsi_dt_pixel_rgb888,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
@@ -120,7 +120,7 @@ test "mipi_dsi video configure" {
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_dsi_video_configure(null));
     var bad = v;
-    bad.virtual_channel = @as(c.ra8_mipi_dsi_vc_t, k_test_bad_vc);
+    bad.virtual_channel = @as(c.Ra8MipiDsiVc, k_test_bad_vc);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_video_configure(&bad));
 }
 
@@ -196,7 +196,7 @@ test "mipi_dsi link status decode" {
         @as(u32, c.k_ra8_mipi_dsi_link_vrun) |
         @as(u32, c.k_ra8_mipi_dsi_link_hsbusy);
 
-    var s: c.ra8_mipi_dsi_link_status_t = .{};
+    var s: c.Ra8MipiDsiLinkStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_link_status_get(&s));
     try std.testing.expect(s.sequence_ch0_running);
     try std.testing.expect(!s.sequence_ch1_running);
@@ -216,7 +216,7 @@ test "mipi_dsi ack/error get" {
     const reg = c.ra8_mipi_dsi();
     reg.*.AKEPACMSR = k_t_ack_err_word;
 
-    var e: c.ra8_mipi_dsi_ack_error_t = .{};
+    var e: c.Ra8MipiDsiAckError = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_ack_error_get(&e));
     try std.testing.expectEqual(@as(u16, 0xA55A), e.error_report);
     try std.testing.expectEqual(c.k_ra8_mipi_dsi_vc1, e.virtual_channel);
@@ -235,11 +235,11 @@ test "mipi_dsi rx result decode" {
     reg.*.RXRSS0R = k_t_rx_payload_b0 | (k_t_rx_payload_b1 << 8) | (0x06 << 16) |
         @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
 
-    var r: c.ra8_mipi_dsi_rx_result_t = .{};
+    var r: c.Ra8MipiDsiRxResult = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_rx_result_get(0, &r));
     try std.testing.expectEqual(@as(u8, 0x12), r.data[0]);
     try std.testing.expectEqual(@as(u8, 0x34), r.data[1]);
-    try std.testing.expectEqual(@as(c.ra8_mipi_dsi_dt_t, 0x06), r.cmd_id);
+    try std.testing.expectEqual(@as(c.Ra8MipiDsiDt, 0x06), r.cmd_id);
     try std.testing.expect(r.rx_success);
 
     reg.*.RXRSSR = 0;
@@ -320,7 +320,7 @@ test "mipi_dsi irq enable per class" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_dsi_irq_enable(@as(c.ra8_mipi_dsi_event_t, 99), 1, true),
+        c.ra8_mipi_dsi_irq_enable(@as(c.Ra8MipiDsiEvent, 99), 1, true),
     );
 }
 
@@ -451,7 +451,7 @@ test "mipi_dsi get_link_status decodes LINKSR" {
     const reg = c.ra8_mipi_dsi();
     reg.*.LINKSR = @as(u32, c.k_ra8_mipi_dsi_link_vrun) | @as(u32, c.k_ra8_mipi_dsi_link_hsbusy);
 
-    var st: c.ra8_mipi_dsi_link_status_t = .{};
+    var st: c.Ra8MipiDsiLinkStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_get_link_status(&st));
     try std.testing.expect(st.video_running);
     try std.testing.expect(st.hs_busy);

@@ -15,10 +15,10 @@ const k_bench_text_bg: u32 = 0x00000000;
 var s_fb: [@as(usize, k_bench_text_fb_w) * @as(usize, k_bench_text_fb_h) * k_bench_text_bpp]u8 = @splat(0);
 
 pub fn main() u8 {
-    var output: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
-    var output_state: c.ra8_test_output_fd_t = std.mem.zeroes(c.ra8_test_output_fd_t);
-    var errors: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
-    var error_state: c.ra8_test_output_fd_t = std.mem.zeroes(c.ra8_test_output_fd_t);
+    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
+    var output_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
+    var errors: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
+    var error_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
     if (!c.internal_test_output_fd_init(&output, &output_state, c.STDOUT_FILENO) or
         !c.internal_test_output_fd_init(&errors, &error_state, c.STDERR_FILENO))
     {

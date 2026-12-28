@@ -37,11 +37,11 @@ fn fuzzOne(data: []const u8) void {
     const raw_desc = data[0];
     const ep_addr = raw_desc & ep_addr_mask;
     const dir_bit = raw_desc & ep_dir_bit;
-    const dir: c.ra8_usb_pal_ep_dir_t = if (dir_bit != 0)
+    const dir: c.Ra8UsbPalEpDir = if (dir_bit != 0)
         c.k_ra8_usb_pal_ep_dir_in
     else
         c.k_ra8_usb_pal_ep_dir_out;
-    const ep_type: c.ra8_usb_pal_ep_type_t = @intCast(data[1] % ep_type_mod);
+    const ep_type: c.Ra8UsbPalEpType = @intCast(data[1] % ep_type_mod);
     const max_packet: u16 = @as(u16, data[2]) | (@as(u16, data[3]) << 8);
 
     _ = c.ra8_usb_pal_ep_open(ep_addr, dir, ep_type, max_packet);

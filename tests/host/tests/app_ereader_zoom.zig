@@ -27,9 +27,9 @@ const k_t_ez_burst_ms: u32 = 200;
 
 var s_fb: [@as(usize, k_t_ez_fb_h) * @as(usize, k_t_ez_fb_w)]u16 = @splat(0);
 var s_cell_mem: [@as(usize, ez.k_ez_cells) * @as(usize, ez.k_ez_cell_bytes)]u8 = @splat(0);
-var s_meta: [ez.k_ez_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
-var s_keys: [ez.k_ez_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
-var s_dims: [ez.k_ez_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
+var s_meta: [ez.k_ez_cells]c.FwKeycacheCell = @splat(std.mem.zeroes(c.FwKeycacheCell));
+var s_keys: [ez.k_ez_cells]c.Ra8TileKey = @splat(std.mem.zeroes(c.Ra8TileKey));
+var s_dims: [ez.k_ez_cells]c.Ra8TileDims = @splat(std.mem.zeroes(c.Ra8TileDims));
 var s_buckets: [ez.k_ez_buckets]i32 = @splat(0);
 var s_row: [ez.k_ez_row_bytes]u8 = @splat(0);
 var s_strip: [ez.k_ez_strip_bytes]u8 = @splat(0);

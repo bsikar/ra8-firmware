@@ -21,14 +21,14 @@ fn dummySwIrqCb(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 test "board_get_info populates strings" {
-    var info = std.mem.zeroes(c.ra8_board_info_t);
+    var info = std.mem.zeroes(c.Ra8BoardInfo);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_get_info(&info));
     try std.testing.expect(info.name != null);
     try std.testing.expect(info.doc_rev != null);
     try std.testing.expect(info.mcu != null);
-    try std.testing.expectEqualStrings("EK-RA8D2 v1", std.mem.span(info.name));
-    try std.testing.expectEqualStrings("R20UT5523EG0101 Rev 1.01", std.mem.span(info.doc_rev));
-    try std.testing.expectEqualStrings("R7KA8D2KFLCAC", std.mem.span(info.mcu));
+    try std.testing.expectEqualStrings("EK-RA8D2 v1", std.mem.span(info.name.?));
+    try std.testing.expectEqualStrings("R20UT5523EG0101 Rev 1.01", std.mem.span(info.doc_rev.?));
+    try std.testing.expectEqualStrings("R7KA8D2KFLCAC", std.mem.span(info.mcu.?));
 }
 
 test "board_get_info rejects NULL" {
@@ -36,7 +36,7 @@ test "board_get_info rejects NULL" {
 }
 
 test "led pins match UM Table 24" {
-    var pin: c.ra8_port_pin_t = c.k_ra8_pin_none;
+    var pin: c.Ra8PortPin = c.k_ra8_pin_none;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_pin(c.k_ra8_board_led1, &pin));
     try std.testing.expectEqual(c.RA8_PIN(c.k_ra8_port_6, c.k_ra8_pin_0), pin);
@@ -53,7 +53,7 @@ test "led pins match UM Table 24" {
 }
 
 test "led_pin rejects out-of-range / null" {
-    var pin: c.ra8_port_pin_t = c.k_ra8_pin_none;
+    var pin: c.Ra8PortPin = c.k_ra8_pin_none;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_board_led_pin(c.k_ra8_board_led_count, &pin),
@@ -62,7 +62,7 @@ test "led_pin rejects out-of-range / null" {
 }
 
 test "sw pins match UM Table 25" {
-    var pin: c.ra8_port_pin_t = c.k_ra8_pin_none;
+    var pin: c.Ra8PortPin = c.k_ra8_pin_none;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_pin(c.k_ra8_board_sw1, &pin));
     try std.testing.expectEqual(c.RA8_PIN(c.k_ra8_port_0, c.k_ra8_pin_9), pin);
@@ -274,7 +274,7 @@ test "board_led_funcs forward to hal or return error" {
 test "board_sw_funcs forward to hal or return error" {
     resetBoardHalState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_init(c.k_ra8_board_sw1));
-    var sw_val: c.ra8_board_sw_state_t = c.k_ra8_board_sw_released;
+    var sw_val: c.Ra8BoardSwState = c.k_ra8_board_sw_released;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_read(c.k_ra8_board_sw1, &sw_val));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_sw_read(99, &sw_val));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_sw_read(c.k_ra8_board_sw1, null));
@@ -305,7 +305,7 @@ test "board_arduino_gpio_funcs forward to hal or return error" {
         c.ra8_board_arduino_gpio_write(99, c.k_ra8_level_high),
     );
 
-    var ard_val: c.ra8_level_t = c.k_ra8_level_low;
+    var ard_val: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_board_arduino_gpio_read(c.k_ra8_board_arduino_d2, &ard_val),

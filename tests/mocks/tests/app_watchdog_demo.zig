@@ -10,7 +10,7 @@ const k_t_msg_pwr = "wdt: boot reason=power_on\r\n";
 const k_t_msg_wdt = "wdt: boot reason=iwdt\r\n";
 const k_t_msg_other = "wdt: boot reason=other\r\n";
 
-fn bannerFor(cause: c.ra8_reset_cause_t) []const u8 {
+fn bannerFor(cause: c.Ra8ResetCause) []const u8 {
     if (cause == c.k_ra8_reset_cause_power_on) {
         return k_t_msg_pwr;
     }
@@ -36,7 +36,7 @@ test "watchdog_demo: banner picks correct branch" {
 test "watchdog_demo: reset_init + get_cause" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_init());
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
 }
 

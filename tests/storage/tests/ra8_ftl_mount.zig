@@ -25,7 +25,7 @@ const MountFake = struct {
 const MountStorage = struct {
     ckbuf: [k_mount_tail * k_mount_block]u8 = @splat(0),
     map: [k_mount_logical]u16 = @splat(0),
-    pb: [k_mount_phys]c.fw_ftl_pblock_t = undefined,
+    pb: [k_mount_phys]c.FwFtlPblock = undefined,
     scratch: [k_mount_block]u8 = @splat(0),
 };
 
@@ -36,18 +36,18 @@ fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = byte;
 }
 
-fn mountRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn mountRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const st: *MountFake = @ptrCast(@alignCast(ctx));
     if (lba + count > st.block_count) {
         return c.k_ra8_err_out_of_range;
     }
     const start: usize = @as(usize, lba) * k_mount_block;
     const n: usize = @as(usize, count) * k_mount_block;
-    @memcpy(buf[0..n], st.store[start .. start + n]);
+    @memcpy(buf.?[0..n], st.store[start .. start + n]);
     return c.k_ra8_ok;
 }
 
-fn mountWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn mountWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const st: *MountFake = @ptrCast(@alignCast(ctx));
     if (lba + count > st.block_count) {
         return c.k_ra8_err_out_of_range;
@@ -59,11 +59,11 @@ fn mountWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*c]const u8) callcon
             return c.k_ra8_err_invalid_state;
         }
     }
-    @memcpy(st.store[base_off .. base_off + n], buf[0..n]);
+    @memcpy(st.store[base_off .. base_off + n], buf.?[0..n]);
     return c.k_ra8_ok;
 }
 
-fn mountErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c.ra8_err_t {
+fn mountErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c.Ra8Err {
     const st: *MountFake = @ptrCast(@alignCast(ctx));
     if (lba + count > st.block_count) {
         return c.k_ra8_err_out_of_range;
@@ -74,15 +74,15 @@ fn mountErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-fn mountGetCaps(ctx: ?*const anyopaque, out: [*c]c.ra8_io_blockdev_caps_t) callconv(.c) c.ra8_err_t {
+fn mountGetCaps(ctx: ?*const anyopaque, out: ?*c.Ra8IoBlockdevCaps) callconv(.c) c.Ra8Err {
     const st: *const MountFake = @ptrCast(@alignCast(ctx));
-    out.*.block_count = st.block_count;
-    out.*.erase_unit_blocks = 1;
-    out.*.program_size_bytes = k_mount_block;
-    out.*.logical_block_bytes = @intCast(k_mount_block);
-    out.*.erase_value = k_mount_erase_byte;
-    out.*.must_erase_before_write = true;
-    out.*.read_only = false;
+    out.?.*.block_count = st.block_count;
+    out.?.*.erase_unit_blocks = 1;
+    out.?.*.program_size_bytes = k_mount_block;
+    out.?.*.logical_block_bytes = @intCast(k_mount_block);
+    out.?.*.erase_value = k_mount_erase_byte;
+    out.?.*.must_erase_before_write = true;
+    out.?.*.read_only = false;
     return c.k_ra8_ok;
 }
 
@@ -94,14 +94,14 @@ const k_mount_iface: ra8_io.blockdev.Iface = .{
     .sync = null,
 };
 
-fn mountBind(bd: *c.ra8_io_blockdev_t, st: *MountFake, blocks: u32) void {
+fn mountBind(bd: *c.Ra8IoBlockdev, st: *MountFake, blocks: u32) void {
     @memset(&st.store, k_mount_erase_byte);
     st.block_count = blocks;
     bd.iface = @ptrCast(&k_mount_iface);
     bd.ctx = st;
 }
 
-fn mountCfg(cfg: *c.fw_ftl_cfg_t, raw: *const c.ra8_io_blockdev_t, sto: *MountStorage) void {
+fn mountCfg(cfg: *c.FwFtlCfg, raw: *const c.Ra8IoBlockdev, sto: *MountStorage) void {
     cfg.raw = raw;
     cfg.map = &sto.map;
     cfg.pblocks = &sto.pb;
@@ -119,7 +119,7 @@ fn mountPattern(blk: []u8, lbn: u32) void {
     }
 }
 
-fn mountFill(bd: *c.ra8_io_blockdev_t) !void {
+fn mountFill(bd: *c.Ra8IoBlockdev) !void {
     var blk: [k_mount_block]u8 = @splat(0);
     for (0..k_mount_logical) |lbn_usize| {
         const lbn: u32 = @intCast(lbn_usize);
@@ -128,7 +128,7 @@ fn mountFill(bd: *c.ra8_io_blockdev_t) !void {
     }
 }
 
-fn mountExpectFill(bd: *c.ra8_io_blockdev_t) !void {
+fn mountExpectFill(bd: *c.Ra8IoBlockdev) !void {
     var want: [k_mount_block]u8 = @splat(0);
     var got: [k_mount_block]u8 = @splat(0);
     for (0..k_mount_logical) |lbn_usize| {
@@ -142,21 +142,21 @@ fn mountExpectFill(bd: *c.ra8_io_blockdev_t) !void {
 test "ftl mount cold-start derives its own span" {
     c.ra8_log_set_byte_sink(logSink, null);
     var fake_st: MountFake = .{};
-    var fake: c.ra8_io_blockdev_t = .{};
+    var fake: c.Ra8IoBlockdev = .{};
     mountBind(&fake, &fake_st, k_mount_total);
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.fw_ftl_cfg_t = .{};
+    var cfg: c.FwFtlCfg = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.fw_ftl_t = .{};
-    var state: c.fw_ftl_mount_state_t = c.k_ra8_ftl_mount_resumed;
+    var ftl: c.FwFtl = .{};
+    var state: c.FwFtlMountState = c.k_ra8_ftl_mount_resumed;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, &state));
     try std.testing.expectEqual(c.k_ra8_ftl_mount_cold, state);
 
-    var bd: c.ra8_io_blockdev_t = .{};
-    var caps: c.ra8_io_blockdev_caps_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var caps: c.Ra8IoBlockdevCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_as_blockdev(&ftl, &bd));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(k_mount_logical, caps.block_count);
@@ -177,17 +177,17 @@ test "ftl mount cold-start derives its own span" {
 test "ftl mount/unmount power-cycle round trip" {
     c.ra8_log_set_byte_sink(logSink, null);
     var fake_st: MountFake = .{};
-    var fake: c.ra8_io_blockdev_t = .{};
+    var fake: c.Ra8IoBlockdev = .{};
     mountBind(&fake, &fake_st, k_mount_total);
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.fw_ftl_cfg_t = .{};
+    var cfg: c.FwFtlCfg = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.fw_ftl_t = .{};
+    var ftl: c.FwFtl = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, null));
-    var bd: c.ra8_io_blockdev_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_as_blockdev(&ftl, &bd));
     try mountFill(&bd);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_unmount(&ftl));
@@ -197,7 +197,7 @@ test "ftl mount/unmount power-cycle round trip" {
     ftl = .{};
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var state: c.fw_ftl_mount_state_t = c.k_ra8_ftl_mount_cold;
+    var state: c.FwFtlMountState = c.k_ra8_ftl_mount_cold;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, &state));
     try std.testing.expectEqual(c.k_ra8_ftl_mount_resumed, state);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_as_blockdev(&ftl, &bd));
@@ -211,23 +211,23 @@ test "ftl mount/unmount power-cycle round trip" {
 test "ftl mount refuses a tail it cannot load" {
     c.ra8_log_set_byte_sink(logSink, null);
     var fake_st: MountFake = .{};
-    var fake: c.ra8_io_blockdev_t = .{};
+    var fake: c.Ra8IoBlockdev = .{};
     mountBind(&fake, &fake_st, k_mount_total);
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.fw_ftl_cfg_t = .{};
+    var cfg: c.FwFtlCfg = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.fw_ftl_t = .{};
+    var ftl: c.FwFtl = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, null));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_sync(&ftl));
 
     const tail_base: usize = @as(usize, k_mount_phys) * k_mount_block;
     fake_st.store[tail_base + 1] ^= 0xA5;
 
-    var again: c.fw_ftl_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
+    var again: c.FwFtl = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expect(c.fw_ftl_mount(&again, &cfg, null) != c.k_ra8_ok);
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_ftl_as_blockdev(&again, &bd));
 }
@@ -235,15 +235,15 @@ test "ftl mount refuses a tail it cannot load" {
 test "ftl mount configuration guards" {
     c.ra8_log_set_byte_sink(logSink, null);
     var fake_st: MountFake = .{};
-    var fake: c.ra8_io_blockdev_t = .{};
+    var fake: c.Ra8IoBlockdev = .{};
     mountBind(&fake, &fake_st, k_mount_total);
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.fw_ftl_cfg_t = .{};
+    var cfg: c.FwFtlCfg = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.fw_ftl_t = .{};
+    var ftl: c.FwFtl = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_mount(null, &cfg, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_mount(&ftl, null, null));
 
@@ -280,13 +280,13 @@ test "ftl mount configuration guards" {
 test "ftl sync refuses an unmounted handle" {
     c.ra8_log_set_byte_sink(logSink, null);
     var fake_st: MountFake = .{};
-    var fake: c.ra8_io_blockdev_t = .{};
+    var fake: c.Ra8IoBlockdev = .{};
     mountBind(&fake, &fake_st, k_mount_total);
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
 
-    var init_only: c.fw_ftl_t = .{};
+    var init_only: c.FwFtl = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_ftl_init(&init_only, &fake, &s_sto.map, k_mount_logical, &s_sto.pb, k_mount_phys, &s_sto.scratch),
@@ -294,7 +294,7 @@ test "ftl sync refuses an unmounted handle" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_ftl_sync(&init_only));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_ftl_unmount(&init_only));
 
-    var unbound: c.fw_ftl_t = .{};
+    var unbound: c.FwFtl = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_ftl_sync(&unbound));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_sync(null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_unmount(null));

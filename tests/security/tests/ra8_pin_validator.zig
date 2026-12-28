@@ -46,14 +46,14 @@ test "null owner rejected" {
 
 test "invalid pin rejected" {
     fw_core.pin_validator.reset();
-    const bad_pin: c.ra8_port_pin_t = 0xFFFE;
+    const bad_pin: c.Ra8PortPin = 0xFFFE;
     const err = fw_core.pin_validator.claim(bad_pin, "TEST");
     try std.testing.expect(err != c.k_ra8_ok);
 }
 
 test "out-of-range pin index rejected by release and is_claimed" {
     fw_core.pin_validator.reset();
-    const bad_pin: c.ra8_port_pin_t = k_pin_bad_index_only;
+    const bad_pin: c.Ra8PortPin = k_pin_bad_index_only;
 
     try std.testing.expectEqual(c.k_ra8_err_gpio_invalid_pin, fw_core.pin_validator.release(bad_pin));
     try std.testing.expect(!fw_core.pin_validator.isClaimed(bad_pin));

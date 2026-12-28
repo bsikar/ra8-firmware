@@ -22,7 +22,7 @@ fn resetWorld() void {
     @memset(&s_test_fb, 0);
 }
 
-fn makeCfg() c.display_cfg_t {
+fn makeCfg() c.DisplayCfg {
     return .{
         .iface = &c.k_display_backend_lcd_ra8_glcdc,
         .framebuffer = &s_test_fb,
@@ -38,16 +38,16 @@ fn makeCfg() c.display_cfg_t {
 test "display_pal_animation: full main() bring-up sequence" {
     resetWorld();
 
-    var d: ?*c.display_handle_t = null;
+    var d: ?*c.DisplayHandle = null;
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.display_init(&cfg, &d));
 
-    var caps: c.display_caps_t = .{};
+    var caps: c.DisplayCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.display_get_caps(d, &caps));
     try std.testing.expect(caps.continuous_refresh);
     try std.testing.expectEqual(@as(u32, 0), caps.refresh_latency_us_typ);
 
-    var fb: c.display_fb_t = .{};
+    var fb: c.DisplayFb = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.display_get_framebuffer(d, &fb));
     try std.testing.expectEqual(@intFromPtr(&s_test_fb), @intFromPtr(fb.pixels));
 
@@ -66,13 +66,13 @@ test "display_pal_animation: full main() bring-up sequence" {
 test "display_pal_animation: per-frame paint + flush" {
     resetWorld();
 
-    var d: ?*c.display_handle_t = null;
+    var d: ?*c.DisplayHandle = null;
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.display_init(&cfg, &d));
 
-    var caps: c.display_caps_t = .{};
+    var caps: c.DisplayCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.display_get_caps(d, &caps));
-    const hint: c.display_refresh_hint_t = if (caps.continuous_refresh)
+    const hint: c.DisplayRefreshHint = if (caps.continuous_refresh)
         c.k_display_refresh_fast
     else
         c.k_display_refresh_quality;

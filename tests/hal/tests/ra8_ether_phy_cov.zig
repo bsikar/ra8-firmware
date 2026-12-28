@@ -25,7 +25,7 @@ const TestCovIo = struct {
 
 var s_cov_io: TestCovIo = .{};
 
-fn covBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c) c.ra8_err_t {
+fn covBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestCovIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_read != 0) {
@@ -42,11 +42,11 @@ fn covBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c) c.r
             st.regs[0] &= ~k_phy_bmcr_reset;
         }
     }
-    out.* = st.regs[reg];
+    out.?.* = st.regs[reg];
     return c.k_ra8_ok;
 }
 
-fn covBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.ra8_err_t {
+fn covBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestCovIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_write != 0) {
@@ -66,7 +66,7 @@ fn covPrep() void {
     s_cov_io = .{ .reset_reads_remaining = 1 };
 }
 
-fn covMakeCfg() c.ra8_ether_phy_cfg_t {
+fn covMakeCfg() c.Ra8EtherPhyCfg {
     return .{
         .io = .{
             .read = covBusRead,
@@ -121,7 +121,7 @@ test "link_status_get: BMSR read failure propagates error" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_open(&cfg));
 
     s_cov_io.fail_next_read = 1;
-    var link: c.ra8_ether_phy_link_t = .{};
+    var link: c.Ra8EtherPhyLink = .{};
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_ether_phy_link_status_get(&link));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_close());
@@ -135,7 +135,7 @@ test "link_status_get: LPA 100half resolves speed to k_ra8_ether_phy_speed_100h"
     s_cov_io.regs[1] = 0x0004 | 0x0020;
     s_cov_io.regs[k_phy_reg_1000base_status] = k_phy_ability_full_duplex;
 
-    var link: c.ra8_ether_phy_link_t = .{};
+    var link: c.Ra8EtherPhyLink = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);
@@ -152,7 +152,7 @@ test "link_status_get: LPA 10full resolves speed to k_ra8_ether_phy_speed_10f" {
     s_cov_io.regs[1] = 0x0004 | 0x0020;
     s_cov_io.regs[k_phy_reg_1000base_status] = k_phy_ability_half_duplex;
 
-    var link: c.ra8_ether_phy_link_t = .{};
+    var link: c.Ra8EtherPhyLink = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);
@@ -169,7 +169,7 @@ test "link_status_get: LPA 10half resolves speed to k_ra8_ether_phy_speed_10h" {
     s_cov_io.regs[1] = 0x0004 | 0x0020;
     s_cov_io.regs[k_phy_reg_1000base_status] = 0x0020;
 
-    var link: c.ra8_ether_phy_link_t = .{};
+    var link: c.Ra8EtherPhyLink = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);

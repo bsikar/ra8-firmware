@@ -50,26 +50,26 @@ pub const k_mg_min_oversub: u32 = 100;
 
 pub const CacheStorage = struct {
     pc_frames: [@as(usize, k_mg_frames) * @as(usize, k_mg_frame_bytes)]u8 = @splat(0),
-    pc_meta: [k_mg_frames]c.fw_vmem_frame_t = @splat(std.mem.zeroes(c.fw_vmem_frame_t)),
-    pc_keys: [k_mg_frames]c.fw_vmem_key_t = @splat(std.mem.zeroes(c.fw_vmem_key_t)),
+    pc_meta: [k_mg_frames]c.FwVmemFrame = @splat(std.mem.zeroes(c.FwVmemFrame)),
+    pc_keys: [k_mg_frames]c.FwVmemKey = @splat(std.mem.zeroes(c.FwVmemKey)),
     pc_buckets: [k_mg_pc_buckets]i32 = @splat(0),
     tc_cells: [@as(usize, k_mg_cells) * @as(usize, k_mg_cell_bytes)]u8 = @splat(0),
-    tc_keys: [k_mg_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t)),
-    tc_dims: [k_mg_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t)),
-    tc_meta: [k_mg_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t)),
+    tc_keys: [k_mg_cells]c.Ra8TileKey = @splat(std.mem.zeroes(c.Ra8TileKey)),
+    tc_dims: [k_mg_cells]c.Ra8TileDims = @splat(std.mem.zeroes(c.Ra8TileDims)),
+    tc_meta: [k_mg_cells]c.FwKeycacheCell = @splat(std.mem.zeroes(c.FwKeycacheCell)),
     tc_buckets: [k_mg_tc_buckets]i32 = @splat(0),
 };
 
 pub var s_cache_storage: CacheStorage = .{};
 
 pub const AtlasPread = struct {
-    st: *c.fw_vmem_stream_t,
+    st: *c.FwVmemStream,
     base: u64,
 };
 
 pub const DecodeCtx = struct {
-    st: ?*c.fw_vmem_stream_t = null,
-    info: ?*const c.jof_info_t = null,
+    st: ?*c.FwVmemStream = null,
+    info: ?*const c.JofInfo = null,
 };
 
 pub const HighWater = struct {
@@ -159,7 +159,7 @@ fn volByte(abs: u64) u8 {
     return ftrByte(local - (k_mg_index_off + k_mg_index_len));
 }
 
-fn volRead(_: ?*anyopaque, offset: u64, buf_opt: ?[*]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn volRead(_: ?*anyopaque, offset: u64, buf_opt: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
     const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     var j: u32 = 0;
     while (j < len) : (j += 1) {
@@ -168,7 +168,7 @@ fn volRead(_: ?*anyopaque, offset: u64, buf_opt: ?[*]u8, len: u32) callconv(.c) 
     return c.k_ra8_ok;
 }
 
-fn atlasPread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got_opt: ?*usize) callconv(.c) c.ra8_err_t {
+fn atlasPread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got_opt: ?*usize) callconv(.c) c.Ra8Err {
     const got = got_opt orelse return c.k_ra8_err_null_ptr;
     const ap: *AtlasPread = @ptrCast(@alignCast(ctx.?));
     var read: u32 = 0;
@@ -179,12 +179,12 @@ fn atlasPread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got_opt: ?
 
 fn tileDecode(
     ctx: ?*anyopaque,
-    key: ?*const c.ra8_tile_key_t,
+    key: ?*const c.Ra8TileKey,
     cell: ?[*]u8,
     cell_bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const dc: *const DecodeCtx = @ptrCast(@alignCast(ctx.?));
     const k = key orelse return c.k_ra8_err_null_ptr;
     var ap: AtlasPread = .{
@@ -229,12 +229,12 @@ pub fn hwSample(hw: *HighWater) void {
     if (tc > hw.tc_cells) hw.tc_cells = tc;
 }
 
-pub fn touchBand(tc: *c.fw_tile_cache_t, page: u32, band: u32, hw: *HighWater) !void {
-    var key: c.ra8_tile_key_t = .{};
+pub fn touchBand(tc: *c.FwTileCache, page: u32, band: u32, hw: *HighWater) !void {
+    var key: c.Ra8TileKey = .{};
     key.image_id = page;
     key.tile_x = 0;
     key.tile_y = @intCast(band);
-    var tile: c.ra8_tile_t = .{};
+    var tile: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(tc, &key, &tile));
     try std.testing.expectEqual(@as(u16, @intCast(k_mg_tile_w)), tile.width);
     try std.testing.expectEqual(@as(u16, @intCast(k_mg_tile_h)), tile.height);
@@ -247,7 +247,7 @@ pub fn touchBand(tc: *c.fw_tile_cache_t, page: u32, band: u32, hw: *HighWater) !
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(tc, tile.pixels));
 }
 
-pub fn openPage(st: *c.fw_vmem_stream_t, page: u32, info: *c.jof_info_t) !void {
+pub fn openPage(st: *c.FwVmemStream, page: u32, info: *c.JofInfo) !void {
     var ap: AtlasPread = .{
         .st = st,
         .base = @as(u64, page) * @as(u64, k_mg_atlas_size),
@@ -263,20 +263,20 @@ pub fn openPage(st: *c.fw_vmem_stream_t, page: u32, info: *c.jof_info_t) !void {
 pub fn setup(
     atlas_count: u32,
     protected_pct: u8,
-    vs: *c.ra8_vsource_t,
-    objs: *[1]c.ra8_vsource_obj_t,
-    vm: *c.fw_vmem_t,
-    st: *c.fw_vmem_stream_t,
-    tc: *c.fw_tile_cache_t,
+    vs: *c.Ra8Vsource,
+    objs: *[1]c.Ra8VsourceObj,
+    vm: *c.FwVmem,
+    st: *c.FwVmemStream,
+    tc: *c.FwTileCache,
     dc: *DecodeCtx,
-    info: *c.jof_info_t,
+    info: *c.JofInfo,
 ) !u64 {
     const vol: u64 = @as(u64, atlas_count) * @as(u64, k_mg_atlas_size);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(vs, objs, 1));
     var obj: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_add_paged(vs, volRead, null, 0, vol, &obj));
 
-    const vcfg: c.fw_vmem_cfg_t = .{
+    const vcfg: c.FwVmemCfg = .{
         .frame_mem = &s_cache_storage.pc_frames,
         .frame_bytes = k_mg_frame_bytes,
         .frame_count = k_mg_frames,
@@ -295,7 +295,7 @@ pub fn setup(
     try openPage(st, 0, info);
 
     dc.* = .{ .st = st, .info = info };
-    const tcfg: c.fw_tile_cache_cfg_t = .{
+    const tcfg: c.FwTileCacheCfg = .{
         .cell_mem = &s_cache_storage.tc_cells,
         .cell_bytes = k_mg_cell_bytes,
         .cell_count = k_mg_cells,

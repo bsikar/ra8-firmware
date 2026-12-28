@@ -14,16 +14,16 @@ const k_test_i3c_app_channel: u8 = 0;
 const k_test_i3c_app_probe_addr: u8 = 0x43;
 const k_test_i3c_app_bad_channel: u8 = 99;
 
-const k_test_i3c_app_pin_scl: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_0);
-const k_test_i3c_app_pin_sda: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_1);
+const k_test_i3c_app_pin_scl: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_0);
+const k_test_i3c_app_pin_sda: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_1);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
 }
 
-fn makeCfg() c.ra8_i3c_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_i3c_cfg_t);
+fn makeCfg() c.Ra8I3cCfg {
+    var cfg = std.mem.zeroes(c.Ra8I3cCfg);
     cfg.mode = c.k_ra8_i3c_mode_i2c;
     cfg.bus_hz = k_test_i3c_app_bus_hz;
     cfg.pclka_hz = k_test_i3c_app_pclka_hz;

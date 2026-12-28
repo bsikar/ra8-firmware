@@ -16,8 +16,8 @@ fn resetWorld() void {
     fw_core.pin_validator.reset();
 }
 
-fn makeCfg() c.ra8_icu_irq_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_icu_irq_cfg_t);
+fn makeCfg() c.Ra8IcuIrqCfg {
+    var cfg = std.mem.zeroes(c.Ra8IcuIrqCfg);
     cfg.sense = c.k_ra8_icu_irqmd_falling;
     cfg.filter_div = c.k_ra8_icu_fclksel_pclkb_64;
     cfg.filter_en = true;

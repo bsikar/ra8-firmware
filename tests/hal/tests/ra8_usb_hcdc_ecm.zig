@@ -11,7 +11,7 @@ const k_test_hcdc_ecm_max_steps: u8 = 24;
 const k_test_hcdc_ecm_ctx_token: usize = 0xFEEDFACE;
 
 var s_attach_count: u32 = 0;
-var s_attach_last_device: usb_ext.ra8_usb_hcdc_ecm_device_t = std.mem.zeroes(usb_ext.ra8_usb_hcdc_ecm_device_t);
+var s_attach_last_device: usb_ext.Ra8UsbHcdcEcmDevice = std.mem.zeroes(usb_ext.Ra8UsbHcdcEcmDevice);
 var s_attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
@@ -19,14 +19,14 @@ fn prep() void {
     _ = c.ra8_mstp_init();
     _ = usb_ext.ra8_usb_hcdc_ecm_close();
     s_attach_count = 0;
-    s_attach_last_device = std.mem.zeroes(usb_ext.ra8_usb_hcdc_ecm_device_t);
+    s_attach_last_device = std.mem.zeroes(usb_ext.Ra8UsbHcdcEcmDevice);
     s_attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: [*c]const usb_ext.ra8_usb_hcdc_ecm_device_t) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHcdcEcmDevice) callconv(.c) void {
     s_attach_count += 1;
     s_attach_last_ctx = ctx;
-    s_attach_last_device = device.*;
+    s_attach_last_device = device.?.*;
 }
 
 fn walkToAttach() !void {
@@ -61,7 +61,7 @@ test "ra8_usb_hcdc_ecm_init HS sets HSE" {
 
 test "ra8_usb_hcdc_ecm_init rejects bogus speed" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hcdc_ecm_init(@as(c.ra8_usb_speed_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hcdc_ecm_init(@as(c.Ra8UsbSpeed, 9)));
 }
 
 test "ra8_usb_hcdc_ecm_close before init returns invalid_state" {
@@ -97,7 +97,7 @@ test "ra8_usb_hcdc_ecm_send_frame rejects null+len and oversized frames" {
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hcdc_ecm_send_frame(null, 8));
     const dummy: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hcdc_ecm_send_frame(&dummy, 1600));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hcdc_ecm_send_frame(@ptrCast(&dummy), 1600));
 }
 
 test "ra8_usb_hcdc_ecm_recv_frame rejects null buf / null got_len / zero max_len" {
@@ -143,7 +143,7 @@ test "ra8_usb_hcdc_ecm_set_packet_filter formats class-iface-out SETUP" {
 
 test "ra8_usb_hcdc_ecm_get_link_status validates and queues GET_ETHERNET_STATISTIC" {
     prep();
-    var link: usb_ext.ra8_usb_hcdc_ecm_link_t = usb_ext.k_ra8_hcdc_ecm_link_up;
+    var link: usb_ext.Ra8UsbHcdcEcmLink = usb_ext.k_ra8_hcdc_ecm_link_up;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_hcdc_ecm_get_link_status(null));
 
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_hcdc_ecm_init(c.k_ra8_usb_speed_fs));
@@ -190,7 +190,7 @@ test "attach_callback / step / send / recv / filter / link reject pre-init" {
         usb_ext.ra8_usb_hcdc_ecm_set_packet_filter(@as(u16, usb_ext.k_ra8_hcdc_ecm_filter_broadcast)),
     );
 
-    var link: usb_ext.ra8_usb_hcdc_ecm_link_t = usb_ext.k_ra8_hcdc_ecm_link_up;
+    var link: usb_ext.Ra8UsbHcdcEcmLink = usb_ext.k_ra8_hcdc_ecm_link_up;
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_hcdc_ecm_get_link_status(&link));
 }
 
@@ -211,7 +211,7 @@ test "hcdc_ecm MC/DC: init speed / send_frame / hex_nibble ranges" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_hcdc_ecm_init(c.k_ra8_usb_speed_hs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_hcdc_ecm_close());
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hcdc_ecm_init(@as(c.ra8_usb_speed_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hcdc_ecm_init(@as(c.Ra8UsbSpeed, 9)));
 
     var mac: [6]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_hcdc_ecm_parse_mac("0123456789AB", &mac));

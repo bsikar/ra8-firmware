@@ -30,7 +30,7 @@ var s_ipc_irq_cb_last_channel: u8 = k_ipc_ch_unset;
 var s_ipc_irq_cb_last_event: u8 = k_ipc_ch_unset;
 var s_ipc_irq_cb_last_ctx: ?*anyopaque = null;
 
-fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: c.ra8_ipc_irq_event_id_t) callconv(.c) void {
+fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: c.Ra8IpcIrqEventId) callconv(.c) void {
     s_ipc_irq_cb_count += 1;
     s_ipc_irq_cb_last_channel = channel;
     s_ipc_irq_cb_last_event = @intCast(event_id);
@@ -49,7 +49,7 @@ fn prep() void {
     _ = c.ra8_ipc_attach_nmi_handler(null, null);
 }
 
-fn makeCfg(channel: u8) c.ra8_ipc_config_t {
+fn makeCfg(channel: u8) c.Ra8IpcConfig {
     return .{
         .channel = channel,
         .reset_fifo = true,
@@ -142,10 +142,10 @@ test "ipc channel-pair convention" {
     try std.testing.expectEqual(@as(u8, 3), ch);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ipc_channel_for_send(c.k_ra8_ipc_core_cpu0, 0, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_channel_for_send(@as(c.ra8_ipc_core_id_t, 9), 0, &ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_channel_for_send(@as(c.Ra8IpcCoreId, 9), 0, &ch));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_channel_for_send(c.k_ra8_ipc_core_cpu0, 5, &ch));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, 0, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_channel_for_recv(@as(c.ra8_ipc_core_id_t, 9), 0, &ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_channel_for_recv(@as(c.Ra8IpcCoreId, 9), 0, &ch));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, 5, &ch));
 }
 
@@ -167,7 +167,7 @@ test "ipc send_event bad args" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_ipc_send_event(k_ra8_ipc_test_ch_first, @as(c.ra8_ipc_irq_event_id_t, c.k_ra8_ipc_irq_event_count)),
+        c.ra8_ipc_send_event(k_ra8_ipc_test_ch_first, @as(c.Ra8IpcIrqEventId, c.k_ra8_ipc_irq_event_count)),
     );
 }
 
@@ -183,7 +183,7 @@ test "ipc clear_event writes CLR" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_ipc_clear_event(k_ra8_ipc_test_ch_first, @as(c.ra8_ipc_irq_event_id_t, c.k_ra8_ipc_irq_event_count)),
+        c.ra8_ipc_clear_event(k_ra8_ipc_test_ch_first, @as(c.Ra8IpcIrqEventId, c.k_ra8_ipc_irq_event_count)),
     );
 }
 
@@ -406,7 +406,7 @@ test "ipc get_attribution decodes IPCSAR/IPCPAR" {
     try std.testing.expect(@intFromPtr(par) != 0);
     sar.* = c.k_ra8_ipcsar_mask_saipcir1;
     par.* = 0;
-    var attr: c.ra8_ipc_attr_t = .{
+    var attr: c.Ra8IpcAttr = .{
         .world = c.k_ra8_ipc_world_secure,
         .access = c.k_ra8_ipc_access_unprivileged,
     };
@@ -433,7 +433,7 @@ test "ipc get_nmi_attribution" {
     sar.* = c.k_ra8_ipcsar_mask_saipcnmi1;
     par.* = c.k_ra8_ipcpar_mask_paipcnmi0;
 
-    var attr: c.ra8_ipc_attr_t = .{
+    var attr: c.Ra8IpcAttr = .{
         .world = c.k_ra8_ipc_world_secure,
         .access = c.k_ra8_ipc_access_privileged,
     };
@@ -456,7 +456,7 @@ test "ipc get_sem_attribution" {
     sar.* = c.k_ra8_ipcsar_mask_saipcsem1;
     par.* = c.k_ra8_ipcpar_mask_paipcsem0;
 
-    var attr: c.ra8_ipc_attr_t = .{
+    var attr: c.Ra8IpcAttr = .{
         .world = c.k_ra8_ipc_world_secure,
         .access = c.k_ra8_ipc_access_privileged,
     };
@@ -471,7 +471,7 @@ test "ipc get_sem_attribution" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ipc_get_sem_attribution(c.k_ra8_ipc_sem_group_low, null));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_ipc_get_sem_attribution(@as(c.ra8_ipc_sem_attr_group_t, 9), &attr),
+        c.ra8_ipc_get_sem_attribution(@as(c.Ra8IpcSemAttrGroup, 9), &attr),
     );
 }
 
@@ -482,7 +482,7 @@ test "ipc can_access predicate" {
     sar.* = c.k_ra8_ipcsar_mask_saipcir2;
     par.* = c.k_ra8_ipcpar_mask_paipcir2;
 
-    var want: c.ra8_ipc_attr_t = .{
+    var want: c.Ra8IpcAttr = .{
         .world = c.k_ra8_ipc_world_non_secure,
         .access = c.k_ra8_ipc_access_unprivileged,
     };

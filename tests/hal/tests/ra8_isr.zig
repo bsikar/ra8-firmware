@@ -215,7 +215,7 @@ test "ra8_isr_register: registration past the last slot reports no_mem" {
 
     for (0..@intCast(c.k_ra8_isr_slot_count)) |i_usize| {
         const i: u16 = @intCast(i_usize);
-        const event: c.ra8_elc_event_t = k_isr_event_base + i;
+        const event: c.Ra8ElcEvent = k_isr_event_base + i;
         var slot: u16 = k_isr_slot_poison;
         try std.testing.expectEqual(
             c.k_ra8_ok,
@@ -224,7 +224,7 @@ test "ra8_isr_register: registration past the last slot reports no_mem" {
         try std.testing.expectEqual(i, slot);
     }
 
-    const overflow_event: c.ra8_elc_event_t = k_isr_event_base + @as(u16, @intCast(c.k_ra8_isr_slot_count));
+    const overflow_event: c.Ra8ElcEvent = k_isr_event_base + @as(u16, @intCast(c.k_ra8_isr_slot_count));
     var overflow_slot: u16 = k_isr_slot_poison;
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,

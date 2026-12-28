@@ -12,9 +12,9 @@ const k_test_usb_hid_max_packet: u16 = 8;
 const k_test_usb_report_len: u16 = 8;
 
 var s_last_event_mask: u16 = 0;
-var s_last_event_speed: c.ra8_usb_speed_t = c.k_ra8_usb_speed_fs;
+var s_last_event_speed: c.Ra8UsbSpeed = c.k_ra8_usb_speed_fs;
 
-fn testUsbEventCb(ctx: ?*anyopaque, speed: c.ra8_usb_speed_t, event_mask: u16) callconv(.c) void {
+fn testUsbEventCb(ctx: ?*anyopaque, speed: c.Ra8UsbSpeed, event_mask: u16) callconv(.c) void {
     _ = ctx;
     s_last_event_speed = speed;
     s_last_event_mask |= event_mask;
@@ -33,7 +33,7 @@ test "usb_hid: pal_init full-speed" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
 
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_attached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_attached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_detached, state);
 }
@@ -44,7 +44,7 @@ test "usb_hid: attach(true) moves detached -> attached" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
 
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_detached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_detached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_attached, state);
 }
@@ -106,7 +106,7 @@ test "usb_hid: attach(false) returns to detached" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(false));
 
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_attached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_attached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_detached, state);
 }

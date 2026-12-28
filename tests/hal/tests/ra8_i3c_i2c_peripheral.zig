@@ -14,12 +14,12 @@ const k_test_byte_b: u8 = 0x5A;
 const k_test_ntst_tdbef0: u32 = 0x01;
 const k_test_ntst_rdbff0: u32 = 0x02;
 
-const s_cfg: c.ra8_i3c_i2c_peripheral_cfg_t = .{
+const s_cfg: c.Ra8I3cI2cPeripheralCfg = .{
     .peripheral_addr_7b = k_test_addr_7b,
     .general_call = 1,
 };
 
-fn prearm(reg: [*c]volatile c.r_i3c_i2c_regs_t) void {
+fn prearm(reg: ?*volatile c.RI3cI2cRegs) void {
     reg.?.*.NTST = k_test_ntst_tdbef0 | k_test_ntst_rdbff0;
 }
 

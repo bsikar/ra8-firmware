@@ -29,8 +29,8 @@ const k_epaper_bytes_1bpp_8x8: usize = 8;
 const k_epaper_bytes_4bpp_8x8: usize = 32;
 const k_epaper_bytes_8bpp_8x8: usize = 64;
 
-var s_bus: c.ra8_io_spi_bus_t = std.mem.zeroes(c.ra8_io_spi_bus_t);
-var s_bus_ops: c.ra8_spi_bus_ops_t = std.mem.zeroes(c.ra8_spi_bus_ops_t);
+var s_bus: c.Ra8IoSpiBus = std.mem.zeroes(c.Ra8IoSpiBus);
+var s_bus_ops: c.Ra8SpiBusOps = std.mem.zeroes(c.Ra8SpiBusOps);
 
 fn pinPort(pin: soc.common.ra8_port_pin_t) soc.common.ra8_port_t {
     return @intCast((pin >> 8) & 0xFF);
@@ -57,7 +57,7 @@ fn prep() !void {
     _ = hal.epaper.ra8_epaper_sleep();
     _ = c.ra8_mstp_init();
 
-    const spi_cfg: c.ra8_spi_cfg_t = .{
+    const spi_cfg: c.Ra8SpiCfg = .{
         .baud_hz = k_epaper_test_baud_hz,
         .pclka_hz = k_epaper_test_pclka_hz,
         .mode = c.k_ra8_spi_mode_0,

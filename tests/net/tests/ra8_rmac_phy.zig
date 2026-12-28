@@ -31,7 +31,7 @@ const TestRmacIo = struct {
 
 var s_io: TestRmacIo = .{};
 
-fn internalBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c) c.ra8_err_t {
+fn internalBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestRmacIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_read != 0) {
@@ -45,11 +45,11 @@ fn internalBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c
             st.regs[0] &= ~k_t_bmcr_reset;
         }
     }
-    out[0] = st.regs[reg];
+    out.?.* = st.regs[reg];
     return c.k_ra8_ok;
 }
 
-fn internalBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.ra8_err_t {
+fn internalBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestRmacIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_write != 0) {
@@ -67,8 +67,8 @@ fn internalPrep() void {
     s_io.reset_reads_remaining = 1;
 }
 
-fn internalMakeCfg() c.ra8_rmac_phy_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_rmac_phy_cfg_t);
+fn internalMakeCfg() c.Ra8RmacPhyCfg {
+    var cfg = std.mem.zeroes(c.Ra8RmacPhyCfg);
     cfg.io.read = internalBusRead;
     cfg.io.write = internalBusWrite;
     cfg.io.ctx = &s_io;
@@ -143,7 +143,7 @@ test "link_status resolves 1000Base-T full-duplex from MSR" {
     s_io.regs[1] = 0x0004 | 0x0020; // link + AN done
     s_io.regs[k_t_reg_gbit_status] = k_t_gbit_1000_full; // 1000F
 
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_rmac_phy_link_status_get(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 1), lk.link_up);
@@ -159,7 +159,7 @@ test "link_status falls back to LPA when no gbit advertised" {
     s_io.regs[1] = 0x0004 | 0x0020;
     s_io.regs[k_t_reg_lp_ability] = k_t_lpa_100_half;
 
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_100h, lk.speed);
 }
@@ -169,7 +169,7 @@ test "lsi_get + auto_negotiate_start" {
     const cfg = internalMakeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_open(&cfg));
 
-    var lsi: c.ra8_rmac_phy_lsi_t = c.k_ra8_rmac_phy_lsi_default;
+    var lsi: c.Ra8RmacPhyLsi = c.k_ra8_rmac_phy_lsi_default;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_rmac_phy_lsi_get(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_lsi_get(&lsi));
     try std.testing.expectEqual(c.k_ra8_rmac_phy_lsi_ksz8091rnb, lsi);
@@ -184,9 +184,9 @@ test "ops fail with not_initialized when closed" {
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_rmac_phy_mdio_read(0, &v));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_rmac_phy_mdio_write(0, 0));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_rmac_phy_auto_negotiate_start());
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_rmac_phy_link_status_get(&lk));
-    var lsi: c.ra8_rmac_phy_lsi_t = c.k_ra8_rmac_phy_lsi_default;
+    var lsi: c.Ra8RmacPhyLsi = c.k_ra8_rmac_phy_lsi_default;
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_rmac_phy_lsi_get(&lsi));
 }
 
@@ -201,7 +201,7 @@ test "rmac_phy link_status MC/DC: link_up && auto_neg_done" {
     cfg.gbit_advertise = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_open(&cfg));
 
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
 
     // Vector 1
     s_io.regs[1] = 0x0000;

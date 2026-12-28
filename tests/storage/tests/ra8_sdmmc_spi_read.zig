@@ -186,7 +186,7 @@ test "sdmmc spi read block byte addressed v1" {
     internalQueueFullInitSdv11Gib();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.s_mock_transport));
 
-    var card_type: c.ra8_sdmmc_spi_card_type_t = c.k_ra8_sdmmc_spi_type_unknown;
+    var card_type: c.Ra8SdmmcSpiCardType = c.k_ra8_sdmmc_spi_type_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_card_type(&card_type));
     try std.testing.expectEqual(c.k_ra8_sdmmc_spi_type_sdv1, card_type);
 

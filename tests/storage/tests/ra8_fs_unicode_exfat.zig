@@ -10,9 +10,9 @@ const ux_util = @import("fs_unicode_exfat_test_util.zig").forC(c);
 
 var s_volume_upcase: [ux_util.k_ux_bmp_units]u16 = @splat(0);
 
-fn clusterByte(h: [*c]const c.ra8_fs_mount_t, cluster: u32) u32 {
-    const lba = h.*.partition_base_lba + h.*.first_data_lba +
-        (@as(u64, cluster - 2) * h.*.sectors_per_cluster);
+fn clusterByte(h: ?*const c.Ra8FsMount, cluster: u32) u32 {
+    const lba = h.?.*.partition_base_lba + h.?.*.first_data_lba +
+        (@as(u64, cluster - 2) * h.?.*.sectors_per_cluster);
     return @intCast(lba * mut_util.k_mut_block_size);
 }
 
@@ -39,7 +39,7 @@ fn expandVolumeUpcase(base: u32, words: u32) void {
     }
 }
 
-fn loadVolumeUpcase(h: [*c]const c.ra8_fs_mount_t, out_csum: *u32) !void {
+fn loadVolumeUpcase(h: ?*const c.Ra8FsMount, out_csum: *u32) !void {
     for (0..ux_util.k_ux_bmp_units) |u| {
         s_volume_upcase[u] = @intCast(u);
     }
@@ -72,18 +72,18 @@ fn expectedNameHash(units: []const u16) u32 {
     return h;
 }
 
-fn seenCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn seenCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = attr;
     _ = size;
     const want: *?[*:0]const u8 = @ptrCast(@alignCast(ctx));
     if (want.*) |w| {
-        if (std.mem.eql(u8, std.mem.sliceTo(name, 0), std.mem.sliceTo(w, 0))) {
+        if (std.mem.eql(u8, std.mem.sliceTo(name.?, 0), std.mem.sliceTo(w, 0))) {
             want.* = null;
         }
     }
 }
 
-fn listingHolds(h: [*c]c.ra8_fs_mount_t, want: [*:0]const u8) bool {
+fn listingHolds(h: ?*c.Ra8FsMount, want: [*:0]const u8) bool {
     var probe: ?[*:0]const u8 = want;
     if (c.ra8_fs_listdir(h, "/", seenCb, @ptrCast(&probe)) != c.k_ra8_ok) {
         return false;
@@ -94,7 +94,7 @@ fn listingHolds(h: [*c]c.ra8_fs_mount_t, want: [*:0]const u8) bool {
 test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     const names = [_][*:0]const u8{
@@ -102,7 +102,7 @@ test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
         @ptrCast(&ux_util.s_cjk_u8),
         @ptrCast(&ux_util.s_emoji_u8),
     };
-    const tags = [_][*:0]const u8{
+    const tags = [_][]const u8{
         "unicode_name_2byte",
         "unicode_name_3byte",
         "unicode_name_4byte",
@@ -116,9 +116,9 @@ test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
     for (names, tags) |name, tag| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &payload, ux_util.k_ux_payload));
         try std.testing.expect(listingHolds(h, name));
-        ux_util.internal_unicode_dump_image(tag, @intCast(h.*.partition_base_lba));
+        ux_util.internal_unicode_dump_image(tag, @intCast(h.?.partition_base_lba));
 
-        var f: [*c]c.ra8_fs_file_t = null;
+        var f: ?*c.Ra8FsFile = null;
         var back: [ux_util.k_ux_payload]u8 = @splat(0);
         var got: u32 = 0;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_read, &f));
@@ -142,7 +142,7 @@ test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
 test "exfat unicode: Name entries hold units, NameLength counts units" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     const payload: [1]u8 = .{'x'};
@@ -159,14 +159,14 @@ test "exfat unicode: Name entries hold units, NameLength counts units" {
     }
     try std.testing.expectEqual(@as(u32, 0), ux_util.internal_disk_rd16(name + ux_util.k_ux_name_off + (want * 2)));
 
-    ux_util.internal_unicode_dump_image("unicode_name_units", @intCast(h.*.partition_base_lba));
+    ux_util.internal_unicode_dump_image("unicode_name_units", @intCast(h.?.partition_base_lba));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat unicode: the stored NameHash is the one a host recomputes" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     var stored_csum: u32 = 0;
@@ -210,14 +210,14 @@ test "exfat unicode: the stored NameHash is the one a host recomputes" {
 test "exfat unicode: the fold agrees with the volume's own table" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     var stored_csum: u32 = 0;
     try loadVolumeUpcase(h, &stored_csum);
     try std.testing.expectEqual(@as(u32, ux_util.k_ux_upcase_csum), stored_csum);
     try std.testing.expectEqual(@as(u32, ux_util.k_ux_upcase_csum), c.priv_exfat_upcase_checksum());
-    try std.testing.expectEqual(@as(u8, 1), h.*.exfat_upcase_ok);
+    try std.testing.expectEqual(@as(u8, 1), h.?.exfat_upcase_ok);
 
     var mismatches: u32 = 0;
     for (0..ux_util.k_ux_bmp_units) |u| {
@@ -241,19 +241,19 @@ test "exfat unicode: the fold agrees with the volume's own table" {
 test "exfat unicode: an upper-case spelling opens an accented name" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     const payload: [1]u8 = .{'x'};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, @ptrCast(&ux_util.s_acc_u8), &payload, 1));
 
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, @ptrCast(&ux_util.s_acc_upper_u8), c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "CAFE.TXT", c.k_ra8_fs_mode_read, &f));
 
     try std.testing.expect(listingHolds(h, @ptrCast(&ux_util.s_acc_u8)));
-    ux_util.internal_unicode_dump_image("unicode_mixed_case", @intCast(h.*.partition_base_lba));
+    ux_util.internal_unicode_dump_image("unicode_mixed_case", @intCast(h.?.partition_base_lba));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
@@ -261,23 +261,23 @@ test "exfat unicode: a foreign up-case table refuses non-ASCII, loudly" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
 
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
     const upc = mut_util.internal_root_byte(h, mut_util.k_mut_root_upcase_idx);
     try std.testing.expectEqual(@as(u8, ux_util.k_ux_type_upcase), mut_util.s_disk.bytes[upc]);
-    try std.testing.expectEqual(@as(u8, 1), h.*.exfat_upcase_ok);
+    try std.testing.expectEqual(@as(u8, 1), h.?.exfat_upcase_ok);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
     mut_util.s_disk.bytes[upc + ux_util.k_ux_upc_off_csum] ^= 1;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
-    try std.testing.expectEqual(@as(u8, 0), h.*.exfat_upcase_ok);
+    try std.testing.expectEqual(@as(u8, 0), h.?.exfat_upcase_ok);
 
     const payload: [1]u8 = .{'x'};
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.ra8_fs_write_file(h, @ptrCast(&ux_util.s_acc_u8), &payload, 1),
     );
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.ra8_fs_open(h, @ptrCast(&ux_util.s_acc_u8), c.k_ra8_fs_mode_read, &f),

@@ -21,24 +21,24 @@ var s_acl_handle: u16 = 0;
 var s_acl_len: u16 = 0;
 var s_acl_first: u8 = 0;
 
-fn errCode(val: anytype) c.ra8_err_t {
+fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
 }
 
-fn onHciEvt(ctx: ?*anyopaque, evt_code: u8, params: [*c]const u8, len: u8) callconv(.c) void {
+fn onHciEvt(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, len: u8) callconv(.c) void {
     _ = ctx;
     s_evt_count += 1;
     s_evt_code = evt_code;
     s_evt_plen = len;
-    s_evt_param0 = if (len > 0) params[0] else 0;
+    s_evt_param0 = if (len > 0) params.?[0] else 0;
 }
 
-fn onHciAcl(ctx: ?*anyopaque, handle: u16, payload: [*c]const u8, len: u16) callconv(.c) void {
+fn onHciAcl(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) void {
     _ = ctx;
     s_acl_count += 1;
     s_acl_handle = handle;
     s_acl_len = len;
-    s_acl_first = if (len > 0) payload[0] else 0;
+    s_acl_first = if (len > 0) payload.?[0] else 0;
 }
 
 fn prepStack() !void {
@@ -47,7 +47,7 @@ fn prepStack() !void {
     _ = c.ra8_ble_close();
     c6m.priv_c6link_test_bringup();
 
-    const cfg = c.ra8_ble_config_t{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    const cfg = c.Ra8BleConfig{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_open(&cfg));
     hal.ble.ra8_ble_test_reset_capture();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ble_hci_c6link_init(c6m.priv_c6link_test_link()));
@@ -71,7 +71,7 @@ test "ble_hci_c6link init/deinit guards" {
     try std.testing.expect(!c.ble_hci_c6link_is_bound());
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ble_hci_c6link_init(null));
 
-    var closed_link = std.mem.zeroes(c.fw_c6link_t);
+    var closed_link = std.mem.zeroes(c.FwC6link);
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ble_hci_c6link_init(&closed_link));
     try std.testing.expect(!c.ble_hci_c6link_is_bound());
 
@@ -87,7 +87,7 @@ test "ble_hci_c6link init/deinit guards" {
 
     c6m.ra8_c6_model().*.fail_req = 0;
     c6m.ra8_c6_model().*.bt_already_inited = true;
-    const cfg = c.ra8_ble_config_t{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    const cfg = c.Ra8BleConfig{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_open(&cfg));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ble_hci_c6link_init(c6m.priv_c6link_test_link()));
     try std.testing.expect(c.ble_hci_c6link_is_bound());
@@ -106,7 +106,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
 
     const bd_addr = [6]u8{ 0x11, 0x22, 0x33, 0x44, 0x55, 0xC6 };
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_set_random_address(&bd_addr));
-    const model = &c6m.ra8_c6_model()[0];
+    const model = c6m.ra8_c6_model();
     try std.testing.expectEqual(@as(u8, 0x01), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u16, 9), model.hci_tx_len);
     try std.testing.expectEqual(@as(u8, 0x05), model.hci_tx[0]);
@@ -172,7 +172,7 @@ test "ble_hci_c6link inbound dispatch and transport faults" {
     try std.testing.expectEqual(@as(u8, 0x5A), s_acl_first);
 
     // Idle handshake miss during dispatch poll returns k_ra8_ok cleanly.
-    const model = &c6m.ra8_c6_model()[0];
+    const model = c6m.ra8_c6_model();
     model.handshake = false;
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_dispatch());
     // Outbound TX preserves handshake timeout error so callers know TX failed.

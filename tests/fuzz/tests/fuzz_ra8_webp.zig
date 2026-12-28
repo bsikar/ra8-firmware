@@ -25,7 +25,7 @@ fn fuzzOne(data: []const u8) void {
     if (c.fw_webp_get_info(data.ptr, data.len, &w, &h) != c.k_ra8_ok) return;
     if (w > max_dim or h > max_dim) return;
 
-    var arena: c.ra8_webp_arena_t = .{
+    var arena: c.Ra8WebpArena = .{
         .base = &s_scratch,
         .cap = s_scratch.len,
         .offset = 0,

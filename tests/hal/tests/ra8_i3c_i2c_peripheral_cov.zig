@@ -12,7 +12,7 @@ const k_cov_addr_oor: u8 = 0x80;
 const k_cov_byte_a: u8 = 0xA5;
 
 test "ra8_i3c_i2c_peripheral_open addr > 0x7F" {
-    const cfg_oor: c.ra8_i3c_i2c_peripheral_cfg_t = .{
+    const cfg_oor: c.Ra8I3cI2cPeripheralCfg = .{
         .peripheral_addr_7b = k_cov_addr_oor,
         .general_call = 0,
     };

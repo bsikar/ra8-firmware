@@ -17,7 +17,7 @@ test "ra8_nsc_wdt_refresh writes the WDTRR unlock byte" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_wdt_start());
 
-    const reg: *volatile c.r_wdt_regs_t = @ptrCast(c.ra8_wdt());
+    const reg: *volatile c.RWdtRegs = @ptrCast(c.ra8_wdt());
     reg.WDTRR = k_t_wdtrr_sentinel;
     c.ra8_nsc_wdt_refresh();
     // The unlock sequence writes 0x00 then 0xFF; the last byte latched is 0xFF.

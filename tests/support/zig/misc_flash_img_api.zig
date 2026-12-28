@@ -12,7 +12,7 @@ const fw_imgdec = @import("fw_imgdec");
 const ra8_io = @import("ra8_io");
 
 // ---- fw_core.err (via host_common_api) ------------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -36,40 +36,40 @@ pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
 pub const ra8_fake_mmio_satisfy_after = common.ra8_fake_mmio_satisfy_after;
-pub const ra8_log_byte_sink_fn_t = common.ra8_log_byte_sink_fn_t;
+pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
 // ---- Flash (`ra8_flash_types.h`, `ra8_flash_core.h`, `ra8_flash_fsp.h`) ----
-pub const ra8_flash_world_t = u8;
-pub const k_ra8_flash_world_ns: ra8_flash_world_t = 0;
-pub const k_ra8_flash_world_s: ra8_flash_world_t = 1;
+pub const Ra8FlashWorld = u8;
+pub const k_ra8_flash_world_ns: Ra8FlashWorld = 0;
+pub const k_ra8_flash_world_s: Ra8FlashWorld = 1;
 
-pub const ra8_flash_irq_src_t = u8;
-pub const k_ra8_flash_irq_code_ecc_ted: ra8_flash_irq_src_t = 0;
-pub const k_ra8_flash_irq_code_ecc_dec: ra8_flash_irq_src_t = 1;
-pub const k_ra8_flash_irq_extra_ecc_ted: ra8_flash_irq_src_t = 2;
-pub const k_ra8_flash_irq_extra_ecc_dec: ra8_flash_irq_src_t = 3;
-pub const k_ra8_flash_irq_program_err: ra8_flash_irq_src_t = 4;
-pub const k_ra8_flash_irq_extra_err: ra8_flash_irq_src_t = 5;
-pub const k_ra8_flash_irq_extra_cmdlk: ra8_flash_irq_src_t = 6;
-pub const k_ra8_flash_irq_extra_ready: ra8_flash_irq_src_t = 7;
-pub const k_ra8_flash_irq_count: ra8_flash_irq_src_t = 8;
+pub const Ra8FlashIrqSrc = u8;
+pub const k_ra8_flash_irq_code_ecc_ted: Ra8FlashIrqSrc = 0;
+pub const k_ra8_flash_irq_code_ecc_dec: Ra8FlashIrqSrc = 1;
+pub const k_ra8_flash_irq_extra_ecc_ted: Ra8FlashIrqSrc = 2;
+pub const k_ra8_flash_irq_extra_ecc_dec: Ra8FlashIrqSrc = 3;
+pub const k_ra8_flash_irq_program_err: Ra8FlashIrqSrc = 4;
+pub const k_ra8_flash_irq_extra_err: Ra8FlashIrqSrc = 5;
+pub const k_ra8_flash_irq_extra_cmdlk: Ra8FlashIrqSrc = 6;
+pub const k_ra8_flash_irq_extra_ready: Ra8FlashIrqSrc = 7;
+pub const k_ra8_flash_irq_count: Ra8FlashIrqSrc = 8;
 
-pub const ra8_flash_startup_t = u8;
-pub const k_ra8_flash_startup_default: ra8_flash_startup_t = 0;
-pub const k_ra8_flash_startup_alternate: ra8_flash_startup_t = 1;
-pub const k_ra8_flash_startup_btflg: ra8_flash_startup_t = 2;
+pub const Ra8FlashStartup = u8;
+pub const k_ra8_flash_startup_default: Ra8FlashStartup = 0;
+pub const k_ra8_flash_startup_alternate: Ra8FlashStartup = 1;
+pub const k_ra8_flash_startup_btflg: Ra8FlashStartup = 2;
 
-pub const ra8_flash_arc_id_t = u8;
-pub const k_ra8_flash_arc_sec: ra8_flash_arc_id_t = 0;
-pub const k_ra8_flash_arc_oembl: ra8_flash_arc_id_t = 1;
-pub const k_ra8_flash_arc_nsec_0: ra8_flash_arc_id_t = 2;
-pub const k_ra8_flash_arc_nsec_1: ra8_flash_arc_id_t = 3;
-pub const k_ra8_flash_arc_nsec_2: ra8_flash_arc_id_t = 4;
-pub const k_ra8_flash_arc_nsec_3: ra8_flash_arc_id_t = 5;
-pub const k_ra8_flash_arc_count: ra8_flash_arc_id_t = 6;
+pub const Ra8FlashArcId = u8;
+pub const k_ra8_flash_arc_sec: Ra8FlashArcId = 0;
+pub const k_ra8_flash_arc_oembl: Ra8FlashArcId = 1;
+pub const k_ra8_flash_arc_nsec_0: Ra8FlashArcId = 2;
+pub const k_ra8_flash_arc_nsec_1: Ra8FlashArcId = 3;
+pub const k_ra8_flash_arc_nsec_2: Ra8FlashArcId = 4;
+pub const k_ra8_flash_arc_nsec_3: Ra8FlashArcId = 5;
+pub const k_ra8_flash_arc_count: Ra8FlashArcId = 6;
 
-pub const ra8_flash_cfg_t = extern struct {
+pub const Ra8FlashCfg = extern struct {
     mrcfreq_mhz: u16 = 0,
     mrefreq_mhz: u8 = 0,
     prefetch_en: bool = false,
@@ -77,7 +77,7 @@ pub const ra8_flash_cfg_t = extern struct {
     ecc_decoder_enable: bool = false,
 };
 
-pub const ra8_flash_status_ext_t = extern struct {
+pub const Ra8FlashStatusExt = extern struct {
     mrcps: u8 = 0,
     mastat: u8 = 0,
     mrezs: u8 = 0,
@@ -85,7 +85,7 @@ pub const ra8_flash_status_ext_t = extern struct {
     mstatr: u32 = 0,
 };
 
-pub const ra8_flash_status_t = extern struct {
+pub const Ra8FlashStatus = extern struct {
     programming_busy: bool = false,
     erase_busy: bool = false,
     illegal_command: bool = false,
@@ -95,81 +95,81 @@ pub const ra8_flash_status_t = extern struct {
     ecc_error: bool = false,
 };
 
-pub const ra8_flash_isr_event_t = extern struct {
-    src: ra8_flash_irq_src_t = 0,
+pub const Ra8FlashIsrEvent = extern struct {
+    src: Ra8FlashIrqSrc = 0,
     fault_addr: u32 = 0,
     status_word: u32 = 0,
     user_ctx: ?*anyopaque = null,
 };
 
-pub const ra8_flash_callback_t = ?*const fn ([*c]const ra8_flash_isr_event_t) callconv(.c) void;
+pub const Ra8FlashCallback = ?*const fn (?*const Ra8FlashIsrEvent) callconv(.c) void;
 
-pub extern fn ra8_flash_init(cfg: [*c]const ra8_flash_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_get_status(out_status: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_get_extended_status(out: [*c]ra8_flash_status_ext_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_clear_status(mask: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_write_block(mram_addr: u32, src: [*c]const u8, len: u32, world: ra8_flash_world_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_erase_block(mram_addr: u32, world: ra8_flash_world_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_set_rww_disable(disable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_block_protect_set(world: ra8_flash_world_t, lock: bool, permanent: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_set_startup_area(target: ra8_flash_startup_t, temporary: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_get_startup_area(out_btflg: [*c]u8, out_fspr: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_arc_increment(counter: ra8_flash_arc_id_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_arc_read(counter: ra8_flash_arc_id_t, out_count: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_config_set_write(target_addr: u32, words: [*c]const u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_zeroize_huk() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_force_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_reset() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_set_security_attribution(new_msar: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_set_irq_enable(src: ra8_flash_irq_src_t, enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_callback_set(cb: ra8_flash_callback_t, user_ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_flash_init(cfg: ?*const Ra8FlashCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_get_status(out_status: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_get_extended_status(out: ?*Ra8FlashStatusExt) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_clear_status(mask: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_write_block(mram_addr: u32, src: ?[*]const u8, len: u32, world: Ra8FlashWorld) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_erase_block(mram_addr: u32, world: Ra8FlashWorld) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_set_rww_disable(disable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_block_protect_set(world: Ra8FlashWorld, lock: bool, permanent: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_set_startup_area(target: Ra8FlashStartup, temporary: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_get_startup_area(out_btflg: ?*u8, out_fspr: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_arc_increment(counter: Ra8FlashArcId) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_arc_read(counter: Ra8FlashArcId, out_count: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_config_set_write(target_addr: u32, words: ?[*]const u16) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_zeroize_huk() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_force_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_reset() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_set_security_attribution(new_msar: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_set_irq_enable(src: Ra8FlashIrqSrc, enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_callback_set(cb: Ra8FlashCallback, user_ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_flash_dispatch_isr() callconv(.c) u32;
-pub extern fn ra8_flash_set_ecc_encoder_enable(enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_set_ecc_decoder_enable(enable: bool) callconv(.c) ra8_err_t;
+pub extern fn ra8_flash_set_ecc_encoder_enable(enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_set_ecc_decoder_enable(enable: bool) callconv(.c) Ra8Err;
 pub extern fn ra8_flash_get_ecc_error_addr(
-    out_code_ted: [*c]u32,
-    out_code_dec: [*c]u32,
-    out_extra_ted: [*c]u32,
-    out_extra_dec: [*c]u32,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_get_program_error_addr(out_addr: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_update_clock_freq(mrcfreq_mhz: u16, mrefreq_mhz: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_msuinitr_kick() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_set_update_transfer(list_select: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_get_update_status(out_busy: [*c]u8, out_done: [*c]u8, out_err: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*c]const u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_extra_mram_erase(mram_addr: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_enter_pe_mode() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_exit_pe_mode() callconv(.c) ra8_err_t;
+    out_code_ted: ?*u32,
+    out_code_dec: ?*u32,
+    out_extra_ted: ?*u32,
+    out_extra_dec: ?*u32,
+) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_get_program_error_addr(out_addr: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_update_clock_freq(mrcfreq_mhz: u16, mrefreq_mhz: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_msuinitr_kick() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_set_update_transfer(list_select: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_get_update_status(out_busy: ?*u8, out_done: ?*u8, out_err: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_extra_mram_erase(mram_addr: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_enter_pe_mode() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_exit_pe_mode() callconv(.c) Ra8Err;
 
-pub extern fn ra8_flash_open(cfg: [*c]const ra8_flash_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_erase(address: usize, num_blocks: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_write(address: usize, src: [*c]const u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_blank_check(address: usize, len: u32, out_blank: [*c]bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_status(out: [*c]ra8_flash_status_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_suspend() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_resume() callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_lock_set(addr: usize, lock_bits: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_flash_set_window(low: usize, high: usize) callconv(.c) ra8_err_t;
+pub extern fn ra8_flash_open(cfg: ?*const Ra8FlashCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_close() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_erase(address: usize, num_blocks: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_write(address: usize, src: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_blank_check(address: usize, len: u32, out_blank: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_status(out: ?*Ra8FlashStatus) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_suspend() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_resume() callconv(.c) Ra8Err;
+pub extern fn ra8_flash_lock_set(addr: usize, lock_bits: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_flash_set_window(low: usize, high: usize) callconv(.c) Ra8Err;
 
 // ---- Flash test fixture (`flash_test_util.h`) ------------------------------
-pub const ra8_flash_test_const_t = u32;
-pub const k_test_mrcfreq_mhz: ra8_flash_test_const_t = 200;
-pub const k_test_mrefreq_mhz: ra8_flash_test_const_t = 100;
-pub const k_test_bad_freq: ra8_flash_test_const_t = 0xFFFF;
-pub const k_test_bad_efreq: ra8_flash_test_const_t = 0x0200;
+pub const Ra8FlashTestConst = u32;
+pub const k_test_mrcfreq_mhz: Ra8FlashTestConst = 200;
+pub const k_test_mrefreq_mhz: Ra8FlashTestConst = 100;
+pub const k_test_bad_freq: Ra8FlashTestConst = 0xFFFF;
+pub const k_test_bad_efreq: Ra8FlashTestConst = 0x0200;
 
-pub const ra8_flash_test_addr_t = u32;
-pub const k_test_addr_below_mram: ra8_flash_test_addr_t = 0x01FFFFF0;
-pub const k_test_addr_in_mram: ra8_flash_test_addr_t = 0x02000020;
-pub const k_test_addr_misaligned: ra8_flash_test_addr_t = 0x02000005;
-pub const k_test_addr_above_mram: ra8_flash_test_addr_t = 0x02100000;
-pub const k_test_addr_extra_in: ra8_flash_test_addr_t = 0x02C9F040;
-pub const k_test_addr_extra_bad: ra8_flash_test_addr_t = 0x03100000;
+pub const Ra8FlashTestAddr = u32;
+pub const k_test_addr_below_mram: Ra8FlashTestAddr = 0x01FFFFF0;
+pub const k_test_addr_in_mram: Ra8FlashTestAddr = 0x02000020;
+pub const k_test_addr_misaligned: Ra8FlashTestAddr = 0x02000005;
+pub const k_test_addr_above_mram: Ra8FlashTestAddr = 0x02100000;
+pub const k_test_addr_extra_in: Ra8FlashTestAddr = 0x02C9F040;
+pub const k_test_addr_extra_bad: Ra8FlashTestAddr = 0x03100000;
 
-pub fn make_cfg() ra8_flash_cfg_t {
+pub fn make_cfg() Ra8FlashCfg {
     return .{
         .mrcfreq_mhz = @intCast(k_test_mrcfreq_mhz),
         .mrefreq_mhz = @intCast(k_test_mrefreq_mhz),
@@ -180,16 +180,16 @@ pub fn make_cfg() ra8_flash_cfg_t {
 }
 
 // ---- Arena (`fw_arena.h`) --------------------------------------------------
-pub const fw_arena_t = fw_mem.arena.Arena;
+pub const FwArena = fw_mem.arena.Arena;
 
-pub extern fn fw_arena_init(arena: [*c]fw_arena_t, base: ?*anyopaque, size: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_arena_carve(arena: [*c]fw_arena_t, bytes: u32, alignment: u32, out_ptr: [*c]?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn fw_arena_remaining(arena: [*c]const fw_arena_t, out_remaining: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn fw_arena_high_water(arena: [*c]const fw_arena_t, out_high_water: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn fw_arena_reset(arena: [*c]fw_arena_t) callconv(.c) ra8_err_t;
+pub extern fn fw_arena_init(arena: ?*FwArena, base: ?*anyopaque, size: u32) callconv(.c) Ra8Err;
+pub extern fn fw_arena_carve(arena: ?*FwArena, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn fw_arena_remaining(arena: ?*const FwArena, out_remaining: ?*u32) callconv(.c) Ra8Err;
+pub extern fn fw_arena_high_water(arena: ?*const FwArena, out_high_water: ?*u32) callconv(.c) Ra8Err;
+pub extern fn fw_arena_reset(arena: ?*FwArena) callconv(.c) Ra8Err;
 
 // ---- Host composition root (`ra8_host.h`, `fw_if_fs_types.h`) --------------
-pub const fw_fs_caps_t = extern struct {
+pub const FwFsCaps = extern struct {
     max_file_bytes: u64 = 0,
     flags: u32 = 0,
     file_workspace_bytes: u32 = 0,
@@ -204,32 +204,32 @@ pub const fw_fs_caps_t = extern struct {
     transaction_workspace_align: u8 = 0,
 };
 
-pub const fw_fs_namespace_t = extern struct {
+pub const FwFsNamespace = extern struct {
     iface: ?*const anyopaque = null,
     ctx: ?*anyopaque = null,
-    caps: fw_fs_caps_t = .{},
+    caps: FwFsCaps = .{},
 };
 
-pub const fw_fs_stream_port_t = extern struct {
+pub const FwFsStreamPort = extern struct {
     iface: ?*const anyopaque = null,
     ctx: ?*anyopaque = null,
-    caps: fw_fs_caps_t = .{},
+    caps: FwFsCaps = .{},
 };
 
-pub const fw_fs_transaction_port_t = extern struct {
+pub const FwFsTransactionPort = extern struct {
     iface: ?*const anyopaque = null,
     ctx: ?*anyopaque = null,
-    caps: fw_fs_caps_t = .{},
+    caps: FwFsCaps = .{},
 };
 
-pub const fw_fs_t = extern struct {
-    names: fw_fs_namespace_t = .{},
-    streams: fw_fs_stream_port_t = .{},
-    transactions: fw_fs_transaction_port_t = .{},
-    caps: fw_fs_caps_t = .{},
+pub const FwFs = extern struct {
+    names: FwFsNamespace = .{},
+    streams: FwFsStreamPort = .{},
+    transactions: FwFsTransactionPort = .{},
+    caps: FwFsCaps = .{},
 };
 
-pub const fw_fs_posix_state_t = extern struct {
+pub const FwFsPosixState = extern struct {
     root_fd: c_int = -1,
     transaction_id: u32 = 0,
     removable_media: bool = false,
@@ -237,14 +237,14 @@ pub const fw_fs_posix_state_t = extern struct {
     initialized: bool = false,
 };
 
-pub const ra8_io_stream_t = ra8_io.Stream;
+pub const Ra8IoStream = ra8_io.Stream;
 
-pub const ra8_io_stream_posix_state_t = extern struct {
+pub const Ra8IoStreamPosixState = extern struct {
     fd: c_int = -1,
 };
 
-pub const ra8_host_cfg_t = extern struct {
-    root_path: [*c]const u8 = null,
+pub const Ra8HostCfg = extern struct {
+    root_path: ?[*:0]const u8 = null,
     arena_base: ?*anyopaque = null,
     arena_bytes: u32 = 0,
     bind_filesystem: bool = false,
@@ -252,132 +252,132 @@ pub const ra8_host_cfg_t = extern struct {
     removable_media: bool = false,
 };
 
-pub const ra8_host_t = extern struct {
-    fs: [*c]fw_fs_t = null,
-    output: [*c]ra8_io_stream_t = null,
-    diagnostic: [*c]ra8_io_stream_t = null,
-    arena: fw_arena_t = .{},
-    fs_storage: fw_fs_t = .{},
-    fs_state: fw_fs_posix_state_t = .{},
-    out_storage: ra8_io_stream_t = .{ .iface = null, .ctx = null },
-    err_storage: ra8_io_stream_t = .{ .iface = null, .ctx = null },
-    out_state: ra8_io_stream_posix_state_t = .{},
-    err_state: ra8_io_stream_posix_state_t = .{},
+pub const Ra8Host = extern struct {
+    fs: ?*FwFs = null,
+    output: ?*Ra8IoStream = null,
+    diagnostic: ?*Ra8IoStream = null,
+    arena: FwArena = .{},
+    fs_storage: FwFs = .{},
+    fs_state: FwFsPosixState = .{},
+    out_storage: Ra8IoStream = .{ .iface = null, .ctx = null },
+    err_storage: Ra8IoStream = .{ .iface = null, .ctx = null },
+    out_state: Ra8IoStreamPosixState = .{},
+    err_state: Ra8IoStreamPosixState = .{},
     fs_bound: bool = false,
     opened: bool = false,
 };
 
-pub extern fn ra8_host_open(host: [*c]ra8_host_t, cfg: [*c]const ra8_host_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_host_close(host: [*c]ra8_host_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_host_open(host: ?*Ra8Host, cfg: ?*const Ra8HostCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_host_close(host: ?*Ra8Host) callconv(.c) Ra8Err;
 
 // ---- Imgdec (`fw_imgdec.h`, `fw_imgdec_backend.h`, `fw_imgdec_name.h`, `fw_imgdec_scratch.h`)
-pub const fw_imgdec_format_t = u32;
-pub const k_ra8_imgdec_format_none: fw_imgdec_format_t = fw_imgdec.Format.none;
-pub const k_ra8_imgdec_format_jpeg: fw_imgdec_format_t = fw_imgdec.Format.jpeg;
-pub const k_ra8_imgdec_format_png: fw_imgdec_format_t = fw_imgdec.Format.png;
-pub const k_ra8_imgdec_format_webp: fw_imgdec_format_t = fw_imgdec.Format.webp;
-pub const k_ra8_imgdec_format_gif: fw_imgdec_format_t = fw_imgdec.Format.gif;
-pub const k_ra8_imgdec_format_bmp: fw_imgdec_format_t = fw_imgdec.Format.bmp;
-pub const k_ra8_imgdec_format_tga: fw_imgdec_format_t = fw_imgdec.Format.tga;
+pub const FwImgdecFormat = u32;
+pub const k_ra8_imgdec_format_none: FwImgdecFormat = fw_imgdec.Format.none;
+pub const k_ra8_imgdec_format_jpeg: FwImgdecFormat = fw_imgdec.Format.jpeg;
+pub const k_ra8_imgdec_format_png: FwImgdecFormat = fw_imgdec.Format.png;
+pub const k_ra8_imgdec_format_webp: FwImgdecFormat = fw_imgdec.Format.webp;
+pub const k_ra8_imgdec_format_gif: FwImgdecFormat = fw_imgdec.Format.gif;
+pub const k_ra8_imgdec_format_bmp: FwImgdecFormat = fw_imgdec.Format.bmp;
+pub const k_ra8_imgdec_format_tga: FwImgdecFormat = fw_imgdec.Format.tga;
 
-pub const fw_imgdec_pixel_t = u32;
-pub const k_ra8_imgdec_pixel_none: fw_imgdec_pixel_t = fw_imgdec.Pixel.none;
-pub const k_ra8_imgdec_pixel_grey8: fw_imgdec_pixel_t = fw_imgdec.Pixel.grey8;
-pub const k_ra8_imgdec_pixel_rgb888: fw_imgdec_pixel_t = fw_imgdec.Pixel.rgb888;
-pub const k_ra8_imgdec_pixel_rgba8888: fw_imgdec_pixel_t = fw_imgdec.Pixel.rgba8888;
+pub const FwImgdecPixel = u32;
+pub const k_ra8_imgdec_pixel_none: FwImgdecPixel = fw_imgdec.Pixel.none;
+pub const k_ra8_imgdec_pixel_grey8: FwImgdecPixel = fw_imgdec.Pixel.grey8;
+pub const k_ra8_imgdec_pixel_rgb888: FwImgdecPixel = fw_imgdec.Pixel.rgb888;
+pub const k_ra8_imgdec_pixel_rgba8888: FwImgdecPixel = fw_imgdec.Pixel.rgba8888;
 
-pub const fw_imgdec_limits_t = u32;
-pub const k_ra8_imgdec_dim_max: fw_imgdec_limits_t = fw_imgdec.Limits.dim_max;
-pub const k_ra8_imgdec_format_mask: fw_imgdec_limits_t = fw_imgdec.Format.mask;
-pub const k_ra8_imgdec_pixel_mask: fw_imgdec_limits_t = fw_imgdec.Pixel.mask;
-pub const k_ra8_imgdec_sniff_bytes: fw_imgdec_limits_t = fw_imgdec.Limits.sniff_bytes;
-pub const k_ra8_imgdec_dims_bytes: fw_imgdec_limits_t = fw_imgdec.Limits.dims_bytes;
+pub const FwImgdecLimits = u32;
+pub const k_ra8_imgdec_dim_max: FwImgdecLimits = fw_imgdec.Limits.dim_max;
+pub const k_ra8_imgdec_format_mask: FwImgdecLimits = fw_imgdec.Format.mask;
+pub const k_ra8_imgdec_pixel_mask: FwImgdecLimits = fw_imgdec.Pixel.mask;
+pub const k_ra8_imgdec_sniff_bytes: FwImgdecLimits = fw_imgdec.Limits.sniff_bytes;
+pub const k_ra8_imgdec_dims_bytes: FwImgdecLimits = fw_imgdec.Limits.dims_bytes;
 
-pub const fw_imgdec_scratch_limits_t = u32;
-pub const k_ra8_imgdec_scratch_align: fw_imgdec_scratch_limits_t = 16;
+pub const FwImgdecScratchLimits = u32;
+pub const k_ra8_imgdec_scratch_align: FwImgdecScratchLimits = 16;
 
-pub const fw_imgdec_caps_t = fw_imgdec.Caps;
-pub const fw_imgdec_image_t = fw_imgdec.Image;
-pub const fw_imgdec_geom_t = fw_imgdec.Geom;
-pub const fw_imgdec_scratch_t = fw_imgdec.Scratch;
+pub const FwImgdecCaps = fw_imgdec.Caps;
+pub const FwImgdecImage = fw_imgdec.Image;
+pub const FwImgdecGeom = fw_imgdec.Geom;
+pub const FwImgdecScratch = fw_imgdec.Scratch;
 
-pub const fw_imgdec_req_t = extern struct {
-    bytes: [*c]const u8 = null,
+pub const FwImgdecReq = extern struct {
+    bytes: ?[*]const u8 = null,
     byte_count: u32 = 0,
-    arena: [*c]fw_arena_t = null,
-    dst: [*c]u8 = null,
+    arena: ?*FwArena = null,
+    dst: ?[*]u8 = null,
     dst_bytes: u32 = 0,
     dst_stride: u32 = 0,
-    format: fw_imgdec_format_t = 0,
-    want: fw_imgdec_pixel_t = 0,
+    format: FwImgdecFormat = 0,
+    want: FwImgdecPixel = 0,
 };
 
-pub const fw_imgdec_caps_fn = ?*const fn (?*anyopaque, [*c]fw_imgdec_caps_t) callconv(.c) ra8_err_t;
-pub const fw_imgdec_decode_fn = ?*const fn (?*anyopaque, [*c]const fw_imgdec_req_t, [*c]fw_imgdec_image_t) callconv(.c) ra8_err_t;
+pub const fw_imgdec_caps_fn = ?*const fn (?*anyopaque, ?*FwImgdecCaps) callconv(.c) Ra8Err;
+pub const fw_imgdec_decode_fn = ?*const fn (?*anyopaque, ?*const FwImgdecReq, ?*FwImgdecImage) callconv(.c) Ra8Err;
 
-pub const fw_imgdec_iface_t = extern struct {
+pub const FwImgdecIface = extern struct {
     get_caps: fw_imgdec_caps_fn = null,
     decode: fw_imgdec_decode_fn = null,
 };
 
-pub const fw_imgdec_t = extern struct {
-    iface: [*c]const fw_imgdec_iface_t = null,
+pub const FwImgdec = extern struct {
+    iface: ?*const FwImgdecIface = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_imgdec_name_t = extern struct {
-    format: fw_imgdec_format_t = 0,
-    ext: [*c]const u8 = null,
-    mime: [*c]const u8 = null,
+pub const FwImgdecName = extern struct {
+    format: FwImgdecFormat = 0,
+    ext: ?[*:0]const u8 = null,
+    mime: ?[*:0]const u8 = null,
 };
 
-pub extern fn fw_imgdec_pixel_bytes(pixel: fw_imgdec_pixel_t) callconv(.c) u32;
-pub extern fn fw_imgdec_sniff(bytes: [*c]const u8, byte_count: u32, out: [*c]fw_imgdec_format_t) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_get_caps(dec: [*c]const fw_imgdec_t, out: [*c]fw_imgdec_caps_t) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_supports(dec: [*c]const fw_imgdec_t, format: fw_imgdec_format_t, pixel: fw_imgdec_pixel_t, out_ok: [*c]bool) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_decode(dec: [*c]const fw_imgdec_t, req: [*c]const fw_imgdec_req_t, out: [*c]fw_imgdec_image_t) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_dims(bytes: [*c]const u8, byte_count: u32, out: [*c]fw_imgdec_geom_t) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_probe(dec: [*c]const fw_imgdec_t, bytes: [*c]const u8, byte_count: u32, out: [*c]fw_imgdec_geom_t) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_name(format: fw_imgdec_format_t, out: [*c]fw_imgdec_name_t) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_identify(bytes: [*c]const u8, byte_count: u32, out: [*c]fw_imgdec_name_t) callconv(.c) ra8_err_t;
+pub extern fn fw_imgdec_pixel_bytes(pixel: FwImgdecPixel) callconv(.c) u32;
+pub extern fn fw_imgdec_sniff(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecFormat) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_supports(dec: ?*const FwImgdec, format: FwImgdecFormat, pixel: FwImgdecPixel, out_ok: ?*bool) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_decode(dec: ?*const FwImgdec, req: ?*const FwImgdecReq, out: ?*FwImgdecImage) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_dims(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_probe(dec: ?*const FwImgdec, bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_name(format: FwImgdecFormat, out: ?*FwImgdecName) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_identify(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecName) callconv(.c) Ra8Err;
 
-pub extern fn fw_imgdec_scratch_init(scratch: [*c]fw_imgdec_scratch_t, base: ?*anyopaque, cap: usize) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_scratch_reset(scratch: [*c]fw_imgdec_scratch_t) callconv(.c) void;
-pub extern fn fw_imgdec_scratch_alloc(scratch: [*c]fw_imgdec_scratch_t, bytes: usize) callconv(.c) ?*anyopaque;
-pub extern fn fw_imgdec_scratch_calloc(scratch: [*c]fw_imgdec_scratch_t, count: usize, size: usize) callconv(.c) ?*anyopaque;
-pub extern fn fw_imgdec_scratch_realloc(scratch: [*c]fw_imgdec_scratch_t, ptr: ?*anyopaque, old_bytes: usize, new_bytes: usize) callconv(.c) ?*anyopaque;
-pub extern fn fw_imgdec_scratch_free(scratch: [*c]fw_imgdec_scratch_t, ptr: ?*anyopaque) callconv(.c) void;
-pub extern fn fw_imgdec_scratch_carve(scratch: [*c]fw_imgdec_scratch_t, arena: [*c]fw_arena_t, bytes: u32, alignment: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_imgdec_scratch_high_water(scratch: [*c]const fw_imgdec_scratch_t) callconv(.c) usize;
+pub extern fn fw_imgdec_scratch_init(scratch: ?*FwImgdecScratch, base: ?*anyopaque, cap: usize) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_scratch_reset(scratch: ?*FwImgdecScratch) callconv(.c) void;
+pub extern fn fw_imgdec_scratch_alloc(scratch: ?*FwImgdecScratch, bytes: usize) callconv(.c) ?*anyopaque;
+pub extern fn fw_imgdec_scratch_calloc(scratch: ?*FwImgdecScratch, count: usize, size: usize) callconv(.c) ?*anyopaque;
+pub extern fn fw_imgdec_scratch_realloc(scratch: ?*FwImgdecScratch, ptr: ?*anyopaque, old_bytes: usize, new_bytes: usize) callconv(.c) ?*anyopaque;
+pub extern fn fw_imgdec_scratch_free(scratch: ?*FwImgdecScratch, ptr: ?*anyopaque) callconv(.c) void;
+pub extern fn fw_imgdec_scratch_carve(scratch: ?*FwImgdecScratch, arena: ?*FwArena, bytes: u32, alignment: u32) callconv(.c) Ra8Err;
+pub extern fn fw_imgdec_scratch_high_water(scratch: ?*const FwImgdecScratch) callconv(.c) usize;
 
 comptime {
-    std.debug.assert(@sizeOf(ra8_flash_cfg_t) == 6 and @alignOf(ra8_flash_cfg_t) == 2);
-    std.debug.assert(@sizeOf(ra8_flash_status_ext_t) == 12);
-    std.debug.assert(@offsetOf(ra8_flash_status_ext_t, "mcmdr") == 4);
-    std.debug.assert(@offsetOf(ra8_flash_status_ext_t, "mstatr") == 8);
-    std.debug.assert(@sizeOf(ra8_flash_status_t) == 7);
-    std.debug.assert(@offsetOf(ra8_flash_isr_event_t, "fault_addr") == 4);
-    std.debug.assert(@offsetOf(ra8_flash_isr_event_t, "status_word") == 8);
-    std.debug.assert(@sizeOf(fw_fs_caps_t) == 40);
-    std.debug.assert(@sizeOf(fw_imgdec_req_t) == @sizeOf(fw_imgdec.Req));
-    std.debug.assert(@offsetOf(fw_imgdec_req_t, "arena") == @offsetOf(fw_imgdec.Req, "arena"));
-    std.debug.assert(@offsetOf(fw_imgdec_req_t, "dst") == @offsetOf(fw_imgdec.Req, "dst"));
-    std.debug.assert(@sizeOf(fw_imgdec_iface_t) == @sizeOf(fw_imgdec.Iface));
-    std.debug.assert(@sizeOf(fw_imgdec_t) == @sizeOf(fw_imgdec.Handle));
-    std.debug.assert(@sizeOf(fw_imgdec_name_t) == @sizeOf(fw_imgdec.Name));
-    std.debug.assert(@offsetOf(fw_imgdec_name_t, "ext") == @offsetOf(fw_imgdec.Name, "ext"));
-    std.debug.assert(@offsetOf(fw_imgdec_name_t, "mime") == @offsetOf(fw_imgdec.Name, "mime"));
+    std.debug.assert(@sizeOf(Ra8FlashCfg) == 6 and @alignOf(Ra8FlashCfg) == 2);
+    std.debug.assert(@sizeOf(Ra8FlashStatusExt) == 12);
+    std.debug.assert(@offsetOf(Ra8FlashStatusExt, "mcmdr") == 4);
+    std.debug.assert(@offsetOf(Ra8FlashStatusExt, "mstatr") == 8);
+    std.debug.assert(@sizeOf(Ra8FlashStatus) == 7);
+    std.debug.assert(@offsetOf(Ra8FlashIsrEvent, "fault_addr") == 4);
+    std.debug.assert(@offsetOf(Ra8FlashIsrEvent, "status_word") == 8);
+    std.debug.assert(@sizeOf(FwFsCaps) == 40);
+    std.debug.assert(@sizeOf(FwImgdecReq) == @sizeOf(fw_imgdec.Req));
+    std.debug.assert(@offsetOf(FwImgdecReq, "arena") == @offsetOf(fw_imgdec.Req, "arena"));
+    std.debug.assert(@offsetOf(FwImgdecReq, "dst") == @offsetOf(fw_imgdec.Req, "dst"));
+    std.debug.assert(@sizeOf(FwImgdecIface) == @sizeOf(fw_imgdec.Iface));
+    std.debug.assert(@sizeOf(FwImgdec) == @sizeOf(fw_imgdec.Handle));
+    std.debug.assert(@sizeOf(FwImgdecName) == @sizeOf(fw_imgdec.Name));
+    std.debug.assert(@offsetOf(FwImgdecName, "ext") == @offsetOf(fw_imgdec.Name, "ext"));
+    std.debug.assert(@offsetOf(FwImgdecName, "mime") == @offsetOf(fw_imgdec.Name, "mime"));
     if (@sizeOf(usize) == 8) {
-        std.debug.assert(@sizeOf(ra8_host_cfg_t) == 24);
-        std.debug.assert(@sizeOf(ra8_host_t) == 320);
-        std.debug.assert(@offsetOf(ra8_host_t, "arena") == 24);
-        std.debug.assert(@offsetOf(ra8_host_t, "fs_storage") == 48);
-        std.debug.assert(@offsetOf(ra8_host_t, "fs_state") == 256);
-        std.debug.assert(@offsetOf(ra8_host_t, "out_storage") == 272);
-        std.debug.assert(@offsetOf(ra8_host_t, "err_storage") == 288);
-        std.debug.assert(@offsetOf(ra8_host_t, "out_state") == 304);
-        std.debug.assert(@offsetOf(ra8_host_t, "err_state") == 308);
-        std.debug.assert(@offsetOf(ra8_host_t, "fs_bound") == 312);
-        std.debug.assert(@offsetOf(ra8_host_t, "opened") == 313);
+        std.debug.assert(@sizeOf(Ra8HostCfg) == 24);
+        std.debug.assert(@sizeOf(Ra8Host) == 320);
+        std.debug.assert(@offsetOf(Ra8Host, "arena") == 24);
+        std.debug.assert(@offsetOf(Ra8Host, "fs_storage") == 48);
+        std.debug.assert(@offsetOf(Ra8Host, "fs_state") == 256);
+        std.debug.assert(@offsetOf(Ra8Host, "out_storage") == 272);
+        std.debug.assert(@offsetOf(Ra8Host, "err_storage") == 288);
+        std.debug.assert(@offsetOf(Ra8Host, "out_state") == 304);
+        std.debug.assert(@offsetOf(Ra8Host, "err_state") == 308);
+        std.debug.assert(@offsetOf(Ra8Host, "fs_bound") == 312);
+        std.debug.assert(@offsetOf(Ra8Host, "opened") == 313);
     }
 }

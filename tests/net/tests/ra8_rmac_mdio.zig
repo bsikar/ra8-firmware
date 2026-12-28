@@ -21,8 +21,8 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn defaultCfg() c.ra8_rmac_config_t {
-    var cfg = std.mem.zeroes(c.ra8_rmac_config_t);
+fn defaultCfg() c.Ra8RmacConfig {
+    var cfg = std.mem.zeroes(c.Ra8RmacConfig);
     cfg.rx_filter = c.k_ra8_rmac_mrafc_unicast_match;
     cfg.err_irq_enable = k_rmac_mdio_cfg_err_irq_enable;
     cfg.mon0_irq_enable = k_rmac_mdio_cfg_mon0_irq_enable;
@@ -34,8 +34,8 @@ fn defaultCfg() c.ra8_rmac_config_t {
     return cfg;
 }
 
-fn primeMdio(port: c.ra8_rmac_port_t, mpsm_prd: u16) void {
-    const rmac: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(port));
+fn primeMdio(port: c.Ra8RmacPort, mpsm_prd: u16) void {
+    const rmac: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(port));
     rmac.MPSM = @as(u32, mpsm_prd) << 16;
 }
 
@@ -43,7 +43,7 @@ test "rmac mdio c22" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_mdio_c22_write(c.k_ra8_rmac_port_0, 0x1F, 0x1A, 0xBEEF));
     const mpsm_w = rmac0.MPSM;
@@ -64,7 +64,7 @@ test "rmac mdio c45" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&rmac0.MPSM, 2));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_mdio_c45_write(c.k_ra8_rmac_port_0, 0x07, 0x03, 0x1234, 0xABCD));
@@ -80,7 +80,7 @@ test "rmac mdio drain + post-wait timeout legs (c22 + c45 stages)" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const mpsm: *volatile u32 = &@as(*volatile c.r_rmac_regs_t, @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0))).MPSM;
+    const mpsm: *volatile u32 = &@as(*volatile c.RRmacRegs, @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0))).MPSM;
 
     // Wait-loop 0: c22 write's pre-issue drain times out.
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(mpsm, 0));
@@ -105,7 +105,7 @@ test "rmac phy reset happy" {
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     primeMdio(c.k_ra8_rmac_port_0, 0x0000);
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&rmac0.MPSM, 2));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_reset(c.k_ra8_rmac_port_0, 5));
 }
@@ -131,7 +131,7 @@ test "rmac phy set_advertise" {
             c.k_ra8_rmac_phy_advert_100_fd | c.k_ra8_rmac_phy_advert_10_fd,
         ),
     );
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     const prd: u16 = @intCast((rmac0.MPSM >> 16) & 0xFFFF);
     try std.testing.expect((prd & c.k_ra8_rmac_phy_advert_100_fd) != 0);
     try std.testing.expect((prd & c.k_ra8_rmac_phy_advert_10_fd) != 0);
@@ -145,7 +145,7 @@ test "rmac phy auto_neg_start" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     primeMdio(c.k_ra8_rmac_port_0, 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_auto_neg_start(c.k_ra8_rmac_port_0, 1));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     const prd: u16 = @intCast((rmac0.MPSM >> 16) & 0xFFFF);
     try std.testing.expect((prd & 0x1000) != 0); // AN_ENABLE
     try std.testing.expect((prd & 0x0200) != 0); // AN_RESTART
@@ -157,9 +157,9 @@ test "rmac phy auto_neg_wait MPSM transaction shape" {
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     primeMdio(c.k_ra8_rmac_port_0, 0);
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&rmac0.MPSM, 2));
-    var link = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var link = std.mem.zeroes(c.Ra8RmacPhyLink);
     const r = c.ra8_rmac_phy_auto_neg_wait(c.k_ra8_rmac_port_0, 0, 1, &link);
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, r);
     try std.testing.expect(!link.up);
@@ -172,9 +172,9 @@ test "rmac phy auto_neg_wait timeout" {
     prep();
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&rmac0.MPSM, 2));
-    var link: c.ra8_rmac_phy_link_t = .{
+    var link: c.Ra8RmacPhyLink = .{
         .up = true,
         .speed = c.k_ra8_rmac_phy_speed_100_fd,
     };
@@ -191,7 +191,7 @@ test "rmac phy link_status" {
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     primeMdio(c.k_ra8_rmac_port_0, 0);
-    var link: c.ra8_rmac_phy_link_t = .{
+    var link: c.Ra8RmacPhyLink = .{
         .up = true,
         .speed = c.k_ra8_rmac_phy_speed_100_fd,
     };
@@ -212,9 +212,9 @@ test "rmac MC/DC: phy_args_ok + link_status decisions" {
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     primeMdio(c.k_ra8_rmac_port_0, 0);
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&rmac0.MPSM, 2));
-    var link: c.ra8_rmac_phy_link_t = .{
+    var link: c.Ra8RmacPhyLink = .{
         .up = true,
         .speed = c.k_ra8_rmac_phy_speed_100_fd,
     };
@@ -235,7 +235,7 @@ test "rmac MC/DC: psmcs clamp on zero clock inputs" {
     prep();
     const psmcs_shift: u5 = 16;
     const psmcs_mask: u32 = 0x7F;
-    const rmac0: *volatile c.r_rmac_regs_t = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
 
     // V1: eswclk=125M, mdc=1M -> PSMCS = (125M/1M/2)-1 = 61.
     var cfg = defaultCfg();

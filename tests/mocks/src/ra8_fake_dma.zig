@@ -5,13 +5,13 @@
 
 const c = @import("mocks_src_api");
 
-fn internalSizeBytes(width: c.ra8_dmac_width_t) u8 {
+fn internalSizeBytes(width: c.Ra8DmacWidth) u8 {
     if (width == c.k_ra8_dmac_width_byte) return 1;
     if (width == c.k_ra8_dmac_width_half) return 2;
     return 4;
 }
 
-export fn ra8_fake_dma_memcpy(channel: u8) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_dma_memcpy(channel: u8) callconv(.c) c.Ra8Err {
     const req = c.ra8_dma_fake_peek_request(channel) orelse return c.k_ra8_err_invalid_arg;
 
     const bpe = internalSizeBytes(req.*.width);
@@ -38,13 +38,13 @@ export fn ra8_fake_dma_memcpy(channel: u8) callconv(.c) c.ra8_err_t {
     }
 
     if (c.ra8_dmac(channel)) |reg| {
-        const vreg: *volatile c.r_dmac_channel_regs_t = @volatileCast(reg);
+        const vreg: *volatile c.RDmacChannelRegs = @volatileCast(reg);
         vreg.DMCRA = 0;
     }
     return c.k_ra8_ok;
 }
 
-export fn ra8_fake_dma_complete(channel: u8) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_dma_complete(channel: u8) callconv(.c) c.Ra8Err {
     if (channel >= c.k_ra8_dma_channel_count) {
         return c.k_ra8_err_invalid_arg;
     }

@@ -11,20 +11,20 @@ const k_mc_xf_lbl_cnt: usize = 1;
 const k_mc_bad_count: u8 = 20;
 const k_mc_entries_per_sector: u32 = 16;
 
-fn fmtFaultMount(blocks: u32, fs_type: c.ra8_fs_type_t) !*c.ra8_fs_mount_t {
+fn fmtFaultMount(blocks: u32, fs_type: c.Ra8FsType) !*c.Ra8FsMount {
     fmt_fix.internal_alloc_garbage_card(blocks);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = fs_type;
     opts.label = "COV";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     fmt_fix.internal_fault_reset();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_fault_backend, &h));
     fmt_fix.internal_fault_reset();
     return h.?;
 }
 
-fn exfatRootByte(h: *const c.ra8_fs_mount_t) usize {
+fn exfatRootByte(h: *const c.Ra8FsMount) usize {
     const lba: u64 = h.partition_base_lba + h.first_data_lba +
         (@as(u64, h.root_cluster - k_mc_first_clus) * @as(u64, h.sectors_per_cluster));
     return @intCast(lba * @as(u64, fmt_fix.k_fmt_block_size));
@@ -37,7 +37,7 @@ fn cStrSlice(buf: []const u8) []const u8 {
 
 test "fw_fs free_space cov: FAT scan + exFAT bitmap read errors" {
     defer fmt_fix.internal_free_volume();
-    var sp: c.ra8_fs_space_t = std.mem.zeroes(c.ra8_fs_space_t);
+    var sp: c.Ra8FsSpace = std.mem.zeroes(c.Ra8FsSpace);
 
     const fat = try fmtFaultMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16);
     fmt_fix.s_fault_read_at = 1;
@@ -84,18 +84,18 @@ test "fw_fs label cov: volume-label scan skips a long-name entry" {
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
     defer fmt_fix.internal_free_volume();
 
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "HASLFN";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
 
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     const root: usize = @intCast((mount.partition_base_lba + mount.first_root_lba) * @as(u64, fmt_fix.k_fmt_block_size));
-    const disk: [*]u8 = fmt_fix.s_disk.bytes;
+    const disk: [*]u8 = fmt_fix.s_disk.bytes.ptr;
     @memset(disk[root .. root + k_mc_entry_size], 'A');
     disk[root + k_mc_attr_off] = k_mc_attr_lfn;
     @memset(disk[root + k_mc_entry_size .. root + (2 * k_mc_entry_size)], 0);
@@ -109,12 +109,12 @@ test "fw_fs label cov: scans walk into the second root sector" {
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
     defer fmt_fix.internal_free_volume();
 
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "FULLSEC";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
 
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -158,12 +158,12 @@ test "fw_fs label cov: set_label deep read errors (create + clear)" {
     fmt_fix.internal_free_volume();
 
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "HAVE";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
 
-    var p: ?*c.ra8_fs_mount_t = null;
+    var p: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &p));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_label(p.?, "HAVE"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(p.?));
@@ -191,7 +191,7 @@ test "fw_fs label cov: exFAT absent/over-long label + I/O errors" {
     const h = try fmtFaultMount(fmt_fix.k_fmt_blocks_exfat, c.k_ra8_fs_type_exfat);
     defer _ = c.ra8_fs_unmount(h);
     const root = exfatRootByte(h);
-    const disk: [*]u8 = fmt_fix.s_disk.bytes;
+    const disk: [*]u8 = fmt_fix.s_disk.bytes.ptr;
 
     @memset(disk[root + k_mc_xf_lbl_off .. root + k_mc_xf_lbl_off + k_mc_entry_size], 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_get_label(h, &out, out.len));
@@ -214,7 +214,7 @@ test "fw_fs label cov: exFAT absent/over-long label + I/O errors" {
 test "fw_fs utime cov: FAT + exFAT resolve/read/write errors" {
     defer fmt_fix.internal_free_volume();
     const body = [_]u8{ 'x', 'y', 'z', 'w' };
-    var when: c.ra8_fs_datetime_t = std.mem.zeroes(c.ra8_fs_datetime_t);
+    var when: c.Ra8FsDatetime = std.mem.zeroes(c.Ra8FsDatetime);
     when.year = 2020;
     when.month = 1;
     when.day = 1;

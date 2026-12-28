@@ -67,7 +67,7 @@ test "dma_memcopy_demo: start programmes DMSAR/DMDAR/DMCRA" {
     fillBuffers();
     const exp_src: u32 = @truncate(@intFromPtr(&s_src));
     const exp_dst: u32 = @truncate(@intFromPtr(&s_dst));
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = exp_src,
         .dst = exp_dst,
         .count = @intCast(k_t_dma_words),
@@ -87,7 +87,7 @@ test "dma_memcopy_demo: start programmes DMSAR/DMDAR/DMCRA" {
 // ra8_dmac_start rejects an out-of-range channel.
 test "dma_memcopy_demo: bad channel rejected" {
     resetWorld();
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = 0,
         .dst = 0,
         .count = 1,

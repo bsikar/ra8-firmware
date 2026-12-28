@@ -46,7 +46,7 @@ test "ra8_scb_read_fault_status maps every register" {
     scbTestReg(k_scb_sfsr_addr).* = k_plant_sfsr;
     scbTestReg(k_scb_sfar_addr).* = k_plant_sfar;
 
-    var fs: c.ra8_scb_fault_status_t = std.mem.zeroes(c.ra8_scb_fault_status_t);
+    var fs: c.Ra8ScbFaultStatus = std.mem.zeroes(c.Ra8ScbFaultStatus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_scb_read_fault_status(&fs));
 
     try std.testing.expectEqual(k_plant_cfsr, fs.cfsr);

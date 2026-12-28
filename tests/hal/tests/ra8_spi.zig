@@ -51,10 +51,10 @@ fn prepW33() void {
 }
 
 fn prepSpsrBoth(channel: u8) void {
-    c.ra8_spi(channel).*.SPSR = k_spsr_both;
+    c.ra8_spi(channel).?.*.SPSR = k_spsr_both;
 }
 
-const k_spi_cfg: c.ra8_spi_cfg_t = .{
+const k_spi_cfg: c.Ra8SpiCfg = .{
     .baud_hz = 10000000,
     .pclka_hz = 120000000,
     .mode = c.k_ra8_spi_mode_0,
@@ -68,12 +68,12 @@ test "spi controller_init ch0" {
 
     const reg = c.ra8_spi(k_ch_zero);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(k_spcr_en, reg.*.SPCR);
-    try std.testing.expect((reg.*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr)) != 0);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.SPCR2);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.SPDECR);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.SPDCR);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.SPDCR2);
+    try std.testing.expectEqual(k_spcr_en, reg.?.*.SPCR);
+    try std.testing.expect((reg.?.*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr)) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.SPCR2);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.SPDECR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.SPDCR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.SPDCR2);
 }
 
 test "spi controller_init ch1" {
@@ -99,7 +99,7 @@ test "spi xfer8 happy with rx" {
     c.ra8_fake_mmio_reset();
     const reg = c.ra8_spi(k_ch_zero);
     try std.testing.expect(reg != null);
-    reg.*.SPSR = k_spsr_both;
+    reg.?.*.SPSR = k_spsr_both;
 
     var rx: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_xfer8(k_ch_zero, k_tx_byte, &rx));
@@ -111,7 +111,7 @@ test "spi xfer8 happy null rx" {
     c.ra8_fake_mmio_reset();
     const reg = c.ra8_spi(k_ch_one);
     try std.testing.expect(reg != null);
-    reg.*.SPSR = k_spsr_both;
+    reg.?.*.SPSR = k_spsr_both;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_xfer8(k_ch_one, k_tx_byte, null));
 }
@@ -119,7 +119,7 @@ test "spi xfer8 happy null rx" {
 test "spi xfer8 timeout sptef" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_spi(k_ch_zero).*.SPSR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_spi(k_ch_zero).?.*.SPSR));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_spi_xfer8(k_ch_zero, k_tx_byte, null));
 }
 
@@ -128,7 +128,7 @@ test "spi xfer8 timeout sprf" {
     c.ra8_fake_mmio_reset();
     const reg = c.ra8_spi(k_ch_zero);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.SPSR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.?.*.SPSR));
 
     var rx: u8 = k_t_rx_unset;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_spi_xfer8(k_ch_zero, k_tx_byte, &rx));
@@ -145,10 +145,10 @@ test "ra8_spi_init: SPCR.SPE set" {
     prepW33();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &k_spi_cfg));
     const reg = c.ra8_spi(0);
-    try std.testing.expect((reg.*.SPCR & @as(u32, c.k_ra8_spcr_mask_spe)) != 0);
-    try std.testing.expect((reg.*.SPCR & @as(u32, c.k_ra8_spcr_mask_mstr)) != 0);
-    try std.testing.expect((reg.*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr)) != 0);
-    const spb_field = (reg.*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_spb)) >> @intCast(c.k_ra8_spcmd_bit_spb_lo);
+    try std.testing.expect((reg.?.*.SPCR & @as(u32, c.k_ra8_spcr_mask_spe)) != 0);
+    try std.testing.expect((reg.?.*.SPCR & @as(u32, c.k_ra8_spcr_mask_mstr)) != 0);
+    try std.testing.expect((reg.?.*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr)) != 0);
+    const spb_field = (reg.?.*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_spb)) >> @intCast(c.k_ra8_spcmd_bit_spb_lo);
     try std.testing.expectEqual(@as(u32, c.k_ra8_spcmd_spb_8bit), spb_field);
 }
 
@@ -158,16 +158,16 @@ test "ra8_spi_init: mode 1/2/3 programme SPCMD bits" {
 
     cfg.mode = c.k_ra8_spi_mode_1;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &cfg));
-    try std.testing.expect((c.ra8_spi(0).*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_cpha)) != 0);
+    try std.testing.expect((c.ra8_spi(0).?.*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_cpha)) != 0);
 
     cfg.mode = c.k_ra8_spi_mode_2;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(1, &cfg));
-    try std.testing.expect((c.ra8_spi(1).*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_cpol)) != 0);
+    try std.testing.expect((c.ra8_spi(1).?.*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_cpol)) != 0);
 
     cfg.mode = c.k_ra8_spi_mode_3;
     cfg.lsb_first = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &cfg));
-    try std.testing.expect((c.ra8_spi(0).*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_lsbf)) != 0);
+    try std.testing.expect((c.ra8_spi(0).?.*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_lsbf)) != 0);
 }
 
 test "ra8_spi_init: bad inputs rejected" {
@@ -189,9 +189,9 @@ test "ra8_spi_deinit: SPCR cleared, MSTP released" {
 test "ra8_spi_set_clock: updates SPCR3.SPBR" {
     prepW33();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &k_spi_cfg));
-    const before_spbr = c.ra8_spi(0).*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr);
+    const before_spbr = c.ra8_spi(0).?.*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_set_clock(0, 500000, 120000000));
-    const after_spbr = c.ra8_spi(0).*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr);
+    const after_spbr = c.ra8_spi(0).?.*.SPCR3 & @as(u32, c.k_ra8_spcr3_mask_spbr);
     try std.testing.expect(after_spbr != before_spbr);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_spi_set_clock(0, 0, 120000000));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_spi_set_clock(9, 1000000, 120000000));
@@ -201,7 +201,7 @@ test "ra8_spi_get/clear_errors" {
     prepW33();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &k_spi_cfg));
     const reg = c.ra8_spi(0);
-    reg.*.SPSR = @as(u32, c.k_ra8_spsr_mask_errs);
+    reg.?.*.SPSR = @as(u32, c.k_ra8_spsr_mask_errs);
 
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_get_errors(0, &mask));
@@ -212,7 +212,7 @@ test "ra8_spi_get/clear_errors" {
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_clear_errors(0));
-    reg.*.SPSR = 0;
+    reg.?.*.SPSR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_get_errors(0, &mask));
     try std.testing.expectEqual(@as(u8, c.k_ra8_spi_err_none), mask);
 
@@ -226,12 +226,12 @@ test "ra8_spi_attach_transfer_handler: dispatch fires callback" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &k_spi_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_attach_transfer_handler(0, stubSpiCb, null));
 
-    c.ra8_spi(0).*.SPSR = @as(u32, c.k_ra8_spsr_mask_ovrf);
+    c.ra8_spi(0).?.*.SPSR = @as(u32, c.k_ra8_spsr_mask_ovrf);
     c.ra8_spi_dispatch_spei(0);
     try std.testing.expectEqual(@as(i32, 1), s_spi_cb_count);
     try std.testing.expectEqual(@as(i32, c.k_ra8_spi_err_overrun), s_spi_cb_err);
 
-    c.ra8_spi(0).*.SPSR = 0;
+    c.ra8_spi(0).?.*.SPSR = 0;
     s_spi_cb_count = 0;
     c.ra8_spi_dispatch_spei(0);
     try std.testing.expectEqual(@as(i32, 0), s_spi_cb_count);
@@ -267,7 +267,7 @@ test "ra8_spi_write_dma: buffer streams into SPDR" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_write_dma(0, &src, src.len, stubSpiDmaDone, null, &dch));
     try std.testing.expect(dch < 8);
     try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dch));
-    try std.testing.expectEqual(@as(u32, 0x99), c.ra8_spi(0).*.SPDR & 0xFF);
+    try std.testing.expectEqual(@as(u32, 0x99), c.ra8_spi(0).?.*.SPDR & 0xFF);
     try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dch));
     try std.testing.expectEqual(@as(i32, 1), s_spi_dma_done);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
@@ -278,7 +278,7 @@ test "ra8_spi_read_dma: SPDR streams into buffer" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &k_spi_cfg));
 
-    c.ra8_spi(0).*.SPDR = k_t_spdr_byte;
+    c.ra8_spi(0).?.*.SPDR = k_t_spdr_byte;
     var out = [_]u8{ 0, 0 };
     var dch: u8 = k_t_rx_unset;
     s_spi_dma_done = 0;
@@ -320,7 +320,7 @@ test "ra8_spi_write: 8-bit, 16-byte payload" {
         b.* = k_seed8 + @as(u8, @intCast(i));
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_write(0, &tx, k_buf16, c.k_ra8_spi_width_8));
-    try std.testing.expectEqual(@as(u32, tx[k_buf16 - 1]), c.ra8_spi(0).*.SPDR & 0xFF);
+    try std.testing.expectEqual(@as(u32, tx[k_buf16 - 1]), c.ra8_spi(0).?.*.SPDR & 0xFF);
 }
 
 test "ra8_spi_read: 8-bit, 16-byte payload" {
@@ -349,7 +349,7 @@ test "ra8_spi_write_read: 16-bit, 8-word full-duplex" {
     for (tx, rx) |expected, got| {
         try std.testing.expectEqual(expected, got);
     }
-    const spb_field = (c.ra8_spi(0).*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_spb)) >>
+    const spb_field = (c.ra8_spi(0).?.*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_spb)) >>
         @intCast(c.k_ra8_spcmd_bit_spb_lo);
     try std.testing.expectEqual(@as(u32, c.k_ra8_spcmd_spb_16bit), spb_field);
 }
@@ -368,7 +368,7 @@ test "ra8_spi_write_read: 32-bit, 4-word full-duplex" {
     for (tx, rx) |expected, got| {
         try std.testing.expectEqual(expected, got);
     }
-    const spb_field = (c.ra8_spi(0).*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_spb)) >>
+    const spb_field = (c.ra8_spi(0).?.*.SPCMD[0] & @as(u32, c.k_ra8_spcmd_mask_spb)) >>
         @intCast(c.k_ra8_spcmd_bit_spb_lo);
     try std.testing.expectEqual(@as(u32, c.k_ra8_spcmd_spb_32bit), spb_field);
 }
@@ -395,7 +395,7 @@ test "ra8_spi_{write,read,write_read}: invalid bit_width rejected" {
     prepW33();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &k_spi_cfg));
     var buf = [_]u8{0};
-    const bogus = @as(c.ra8_spi_bit_width_t, 0xAA);
+    const bogus = @as(c.Ra8SpiBitWidth, 0xAA);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_spi_write(0, &buf, 1, bogus));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_spi_read(0, &buf, 1, bogus));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_spi_write_read(0, &buf, &buf, 1, bogus));
@@ -448,7 +448,7 @@ test "spi_b MC/DC: write/read/dma/dispatch_spei vectors" {
     c.ra8_spi_dispatch_spei(k_ch_zero);
     try std.testing.expectEqual(@as(i32, 0), s_spi_cb_count);
 
-    c.ra8_spi(k_ch_zero).*.SPSR = @as(u32, c.k_ra8_spsr_mask_ovrf);
+    c.ra8_spi(k_ch_zero).?.*.SPSR = @as(u32, c.k_ra8_spsr_mask_ovrf);
     c.ra8_spi_dispatch_spei(k_ch_zero);
     try std.testing.expectEqual(@as(i32, 1), s_spi_cb_count);
 }

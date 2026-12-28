@@ -26,7 +26,7 @@ const k_lwm_name3_1: usize = 30;
 const k_lwm_u8_lead2: u8 = 0xC3;
 const k_lwm_u8_cont_e9: u8 = 0xA9;
 
-fn kindOf(leaf: [*:0]const u8) c.ra8_fs_name_kind_t {
+fn kindOf(leaf: [*:0]const u8) c.Ra8FsNameKind {
     var units: [c.k_lfn_write_max]u16 = @splat(0);
     var nunits: u32 = 0;
     var name83: [c.k_max_8_3_name]u8 = @splat(0);
@@ -173,14 +173,14 @@ test "lfn slot MC/DC: fixed fields, terminator and padding" {
     try std.testing.expectEqual(@as(u8, c.k_ra8_fs_attr_lfn), ent[c.k_dir_off_attr]);
     try std.testing.expectEqual(@as(u8, 0), ent[c.k_lfn_off_type]);
     try std.testing.expectEqual(k_lwm_csum_a, ent[c.k_lfn_off_checksum]);
-    try std.testing.expectEqual(@as(u16, 0), c.priv_rd16(&ent[c.k_lfn_off_clus_lo]));
-    try std.testing.expectEqual(@as(u16, 'H'), c.priv_rd16(&ent[k_lwm_name1_0]));
-    try std.testing.expectEqual(@as(u16, 0), c.priv_rd16(&ent[k_lwm_name2_0]));
-    try std.testing.expectEqual(k_lwm_pad, c.priv_rd16(&ent[k_lwm_name2_1]));
+    try std.testing.expectEqual(@as(u16, 0), c.priv_rd16(@ptrCast(&ent[c.k_lfn_off_clus_lo])));
+    try std.testing.expectEqual(@as(u16, 'H'), c.priv_rd16(@ptrCast(&ent[k_lwm_name1_0])));
+    try std.testing.expectEqual(@as(u16, 0), c.priv_rd16(@ptrCast(&ent[k_lwm_name2_0])));
+    try std.testing.expectEqual(k_lwm_pad, c.priv_rd16(@ptrCast(&ent[k_lwm_name2_1])));
 
     const thirteen = [_]u16{ 'T', 'H', 'I', 'R', 'T', 'E', 'E', 'N', 'C', 'H', 'A', 'R', 'S' };
     c.priv_lfn_fill_slot(&ent, &thirteen, k_lwm_per_group, 1, 1, 0);
-    try std.testing.expectEqual(@as(u16, 'S'), c.priv_rd16(&ent[k_lwm_name3_1]));
+    try std.testing.expectEqual(@as(u16, 'S'), c.priv_rd16(@ptrCast(&ent[k_lwm_name3_1])));
 
     const twentysix = [_]u16{
         'T', 'W', 'E', 'N', 'T', 'Y', 'S', 'I', 'X',
@@ -189,11 +189,11 @@ test "lfn slot MC/DC: fixed fields, terminator and padding" {
     };
     c.priv_lfn_fill_slot(&ent, &twentysix, k_lwm_two_groups, 1, 0, k_lwm_csum_b);
     try std.testing.expectEqual(@as(u8, 1), ent[c.k_lfn_off_seq]);
-    try std.testing.expectEqual(@as(u16, 'T'), c.priv_rd16(&ent[k_lwm_name1_0]));
+    try std.testing.expectEqual(@as(u16, 'T'), c.priv_rd16(@ptrCast(&ent[k_lwm_name1_0])));
 
     const accented = [_]u16{ 0x00E9, 'x' };
     c.priv_lfn_fill_slot(&ent, &accented, 2, 1, 1, 0);
-    try std.testing.expectEqual(@as(u16, 0x00E9), c.priv_rd16(&ent[k_lwm_name1_0]));
+    try std.testing.expectEqual(@as(u16, 0x00E9), c.priv_rd16(@ptrCast(&ent[k_lwm_name1_0])));
 }
 
 test "lfn slot MC/DC: writer output survives the reader" {
@@ -213,7 +213,7 @@ test "lfn slot MC/DC: writer output survives the reader" {
         var nlen: u32 = 0;
         try std.testing.expectEqual(c.k_ra8_ok, c.priv_utf8_to_utf16(name.ptr, &units, c.k_lfn_write_max, &nlen));
         const groups: u32 = (nlen + k_lwm_per_group - 1) / k_lwm_per_group;
-        var st: c.lfn_state_t = std.mem.zeroes(c.lfn_state_t);
+        var st: c.LfnState = std.mem.zeroes(c.LfnState);
         c.priv_lfn_reset(&st);
         for (0..groups) |i_usize| {
             const i: u32 = @intCast(i_usize);

@@ -22,7 +22,7 @@ const k_probe_descending: u32 = 0x44332211;
 var s_i3c_cb_count: u32 = 0;
 var s_i3c_cb_last_mask: u32 = 0;
 
-const s_native_cfg: c.ra8_i3c_cfg_t = .{
+const s_native_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_native,
     .bus_hz = 0,
     .pclka_hz = 0,
@@ -115,7 +115,7 @@ test "i3c dynamic_address_assign (ENTDAA)" {
 
     c.ra8_i3c().*.NTDTBP0 = k_probe_descending;
 
-    var targets = [_]c.ra8_i3c_daa_target_t{
+    var targets = [_]c.Ra8I3cDaaTarget{
         .{ .dynamic_address = 0x10 },
         .{ .dynamic_address = k_dynamic_addr },
     };
@@ -224,7 +224,7 @@ test "i3c read (happy path)" {
 test "i3c ibi_read empty queue" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
-    var ibi: c.ra8_i3c_ibi_t = .{};
+    var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_i3c_ibi_read(&ibi));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_ibi_read(null));
 }
@@ -238,7 +238,7 @@ test "i3c ibi_read one IBI" {
     c.ra8_i3c().*.NIBIQP = ibi_status;
     c.ra8_i3c().*.NTDTBP0 = k_probe_half_word;
 
-    var ibi: c.ra8_i3c_ibi_t = .{};
+    var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));
     try std.testing.expectEqual(@as(u8, 0x42), ibi.address);
     try std.testing.expectEqual(c.k_ra8_i3c_ibi_type_interrupt, ibi.type);
@@ -267,7 +267,7 @@ test "i3c set_hdr_mode TS + validation" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_set_hdr_mode(0x80, c.k_ra8_i3c_hdr_mode_ddr));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_set_hdr_mode(0x10, @as(c.ra8_i3c_hdr_mode_t, 9)),
+        c.ra8_i3c_set_hdr_mode(0x10, @as(c.Ra8I3cHdrMode, 9)),
     );
 }
 
@@ -284,7 +284,7 @@ test "i3c ibi_drain mirrors ibi_read semantics" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
 
-    var ibi: c.ra8_i3c_ibi_t = .{};
+    var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_i3c_ibi_drain(&ibi));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_ibi_drain(null));
 
@@ -311,8 +311,8 @@ test "i3c MC/DC: three 2-cond arg decisions" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
 
-    var one: c.ra8_i3c_daa_target_t = .{};
-    var many: [9]c.ra8_i3c_daa_target_t = @splat(.{});
+    var one: c.Ra8I3cDaaTarget = .{};
+    var many: [9]c.Ra8I3cDaaTarget = @splat(.{});
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_dynamic_address_assign(@ptrCast(&one), 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_dynamic_address_assign(@ptrCast(&one), 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_dynamic_address_assign(&many, 0xFF));

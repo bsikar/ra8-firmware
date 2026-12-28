@@ -19,7 +19,7 @@ const k_mg_tune_bands: u32 = 3;
 const k_mg_tune_pct_good: u8 = 60;
 const k_mg_tune_pct_tiny: u8 = 2;
 
-fn reparseWarmDelta(vm: *const c.fw_vmem_t, st: *c.fw_vmem_stream_t, info: *c.jof_info_t) !u32 {
+fn reparseWarmDelta(vm: *const c.FwVmem, st: *c.FwVmemStream, info: *c.JofInfo) !u32 {
     var before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(vm, null, &before, null));
     var p: u32 = 0;
@@ -32,13 +32,13 @@ fn reparseWarmDelta(vm: *const c.fw_vmem_t, st: *c.fw_vmem_stream_t, info: *c.jo
 }
 
 test "manga stream: bookmarked chapter metadata survives a cross-chapter flood" {
-    var vs: c.ra8_vsource_t = .{};
-    var objs: [1]c.ra8_vsource_obj_t = @splat(std.mem.zeroes(c.ra8_vsource_obj_t));
-    var vm: c.fw_vmem_t = std.mem.zeroes(c.fw_vmem_t);
-    var st: c.fw_vmem_stream_t = std.mem.zeroes(c.fw_vmem_stream_t);
-    var tc: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
+    var vs: c.Ra8Vsource = .{};
+    var objs: [1]c.Ra8VsourceObj = @splat(std.mem.zeroes(c.Ra8VsourceObj));
+    var vm: c.FwVmem = std.mem.zeroes(c.FwVmem);
+    var st: c.FwVmemStream = std.mem.zeroes(c.FwVmemStream);
+    var tc: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
     var dc: harness.DecodeCtx = .{};
-    var info: c.jof_info_t = .{};
+    var info: c.JofInfo = .{};
     _ = try harness.setup(k_mg_scan_atlases, 0, &vs, &objs, &vm, &st, &tc, &dc, &info);
     var hw: harness.HighWater = .{};
 
@@ -73,13 +73,13 @@ test "manga stream: bookmarked chapter metadata survives a cross-chapter flood" 
 }
 
 fn tuneMisses(protected_pct: u8) !u32 {
-    var vs: c.ra8_vsource_t = .{};
-    var objs: [1]c.ra8_vsource_obj_t = @splat(std.mem.zeroes(c.ra8_vsource_obj_t));
-    var vm: c.fw_vmem_t = std.mem.zeroes(c.fw_vmem_t);
-    var st: c.fw_vmem_stream_t = std.mem.zeroes(c.fw_vmem_stream_t);
-    var tc: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
+    var vs: c.Ra8Vsource = .{};
+    var objs: [1]c.Ra8VsourceObj = @splat(std.mem.zeroes(c.Ra8VsourceObj));
+    var vm: c.FwVmem = std.mem.zeroes(c.FwVmem);
+    var st: c.FwVmemStream = std.mem.zeroes(c.FwVmemStream);
+    var tc: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
     var dc: harness.DecodeCtx = .{};
-    var info: c.jof_info_t = .{};
+    var info: c.JofInfo = .{};
     _ = try harness.setup(k_mg_tune_atlases, protected_pct, &vs, &objs, &vm, &st, &tc, &dc, &info);
     var hw: harness.HighWater = .{};
 

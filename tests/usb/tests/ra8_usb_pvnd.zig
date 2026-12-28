@@ -22,12 +22,12 @@ const s_sample_desc = [_]u8{
 
 var s_setup_cb_calls: i32 = 0;
 var s_setup_cb_last_breq: u8 = 0;
-var s_setup_cb_return_code: c.ra8_err_t = c.k_ra8_ok;
+var s_setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
 
-fn testSetupCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_setup_cb_calls += 1;
-    s_setup_cb_last_breq = setup.*.b_request;
+    s_setup_cb_last_breq = setup.?.*.b_request;
     return s_setup_cb_return_code;
 }
 
@@ -61,7 +61,7 @@ test "PVND API rejects calls before init" {
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pvnd_close());
     try std.testing.expectEqual(
@@ -96,7 +96,7 @@ test "ra8_usb_pvnd_handle_setup forwards every vendor envelope to callback" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_attach_setup_handler(testSetupCb, null));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = @intCast(usb_ext.k_ra8_pvnd_bm_vendor_dev_in);
     setup.b_request = k_t_breq_handled;
     setup.w_value = 0;
@@ -120,7 +120,7 @@ test "ra8_usb_pvnd_handle_setup rejects standard / class / NULL" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_std_in;
     setup.b_request = 0x06;
     setup.w_value = 0;
@@ -138,7 +138,7 @@ test "ra8_usb_pvnd_handle_setup stalls vendor SETUP when no callback registered"
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = @intCast(usb_ext.k_ra8_pvnd_bm_vendor_dev_out);
     setup.b_request = 0x10;
     setup.w_value = 0;
@@ -166,7 +166,7 @@ test "pvnd MC/DC: init / send envelope / vendor OR chain" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pvnd_send(&buf, 1024));
 
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_attach_setup_handler(testSetupCb, null));
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = @intCast(usb_ext.k_ra8_pvnd_bm_vendor_dev_in);
     setup.b_request = 0x10;
     setup.w_value = 0;

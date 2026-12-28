@@ -74,7 +74,7 @@ test "xspi_pins_init second call fails at gpio step (line 714)" {
 test "xspi_pins_init fails in pfs loop (line 733)" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_xspi_pins_init());
-    const reset_pin: c.ra8_port_pin_t = @intCast(c.k_ra8_board_xspi_reset);
+    const reset_pin: c.Ra8PortPin = @intCast(c.k_ra8_board_xspi_reset);
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.release(reset_pin));
     const err = c.ra8_board_xspi_pins_init();
     try std.testing.expect(err != c.k_ra8_ok);
@@ -155,7 +155,7 @@ test "pdm_mic_get_config returns per-microphone edge policy" {
 test "backlight caps, standalone init, and brightness bounds" {
     resetState();
 
-    var caps = std.mem.zeroes(c.ra8_board_backlight_caps_t);
+    var caps = std.mem.zeroes(c.Ra8BoardBacklightCaps);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_backlight_caps(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_caps(&caps));
     try std.testing.expectEqual(@as(u8, 0), caps.min_pct);

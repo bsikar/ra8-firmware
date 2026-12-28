@@ -15,8 +15,8 @@ const k_test_uart_bad_channel: u8 = 99;
 
 const k_test_uart_greeting = "hello, ra8d2!\r\n";
 
-const k_test_uart_pin_txd: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_2);
-const k_test_uart_pin_rxd: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_3);
+const k_test_uart_pin_txd: c.Ra8PortPin = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_2);
+const k_test_uart_pin_rxd: c.Ra8PortPin = (@as(u16, c.k_ra8_port_13) << 8) | @as(u16, c.k_ra8_pin_3);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -34,7 +34,7 @@ test "uart_hello: PFS routes TXD8 + RXD8" {
 // MC/DC: Decision `ra8_sci_init() != k_ra8_ok` (ok vector).
 test "uart_hello: ra8_sci_init 115200 8N1" {
     resetWorld();
-    const cfg: c.ra8_sci_cfg_t = .{
+    const cfg: c.Ra8SciCfg = .{
         .baud = k_test_uart_baud,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -49,7 +49,7 @@ test "uart_hello: write+toggle loop" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_uart_pin_txd, c.k_ra8_psel_sci_async, "test.txd8"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_uart_pin_rxd, c.k_ra8_psel_sci_async, "test.rxd8"));
-    const cfg: c.ra8_sci_cfg_t = .{
+    const cfg: c.Ra8SciCfg = .{
         .baud = k_test_uart_baud,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -74,7 +74,7 @@ test "uart_hello: write+toggle loop" {
 // MC/DC: Decision `ra8_sci_init() != k_ra8_ok` (failure vector).
 test "uart_hello: ra8_sci_init rejects channel 99" {
     resetWorld();
-    const cfg: c.ra8_sci_cfg_t = .{
+    const cfg: c.Ra8SciCfg = .{
         .baud = k_test_uart_baud,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -93,6 +93,6 @@ test "uart_hello: ra8_sci_init rejects NULL cfg" {
 // MC/DC: Decision `ra8_pfs_route_peripheral` failure vector.
 test "uart_hello: PFS route rejects bad port" {
     resetWorld();
-    const bad_pin: c.ra8_port_pin_t = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
+    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
     try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, c.k_ra8_psel_sci_async, "test.bad") != c.k_ra8_ok);
 }

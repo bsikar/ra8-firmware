@@ -23,10 +23,10 @@ const k_t_block_len: usize = 512;
 
 var s_disk: [k_t_total]u8 = @splat(0);
 var s_golden: [k_t_total]u8 = @splat(0);
-var s_bd: c.ra8_io_blockdev_t = .{};
-var s_state: c.ra8_io_blockdev_ram_state_t = .{};
+var s_bd: c.Ra8IoBlockdev = .{};
+var s_state: c.Ra8IoBlockdevRamState = .{};
 var s_ctx: ra8_io.blockdev_vsource.Ctx = .{ .bd = null, .scratch = @splat(0) };
-var s_objs: [k_t_objs]c.ra8_vsource_obj_t = undefined;
+var s_objs: [k_t_objs]c.Ra8VsourceObj = undefined;
 
 fn setupDisk() !void {
     s_bd = .{};
@@ -40,7 +40,7 @@ fn setupDisk() !void {
 
 test "bdvs init validation" {
     var ctx: ra8_io.blockdev_vsource.Ctx = .{ .bd = null, .scratch = @splat(0) };
-    var bd: c.ra8_io_blockdev_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_io.blockdev_vsource.ra8_io_blockdev_vsource_init(null, @ptrCast(&bd)));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_io.blockdev_vsource.ra8_io_blockdev_vsource_init(&ctx, null));
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.blockdev_vsource.ra8_io_blockdev_vsource_init(&ctx, @ptrCast(&bd)));
@@ -92,7 +92,7 @@ test "bdvs wired into ra8_vsource_add_paged" {
     try setupDisk();
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.blockdev_vsource.ra8_io_blockdev_vsource_init(&s_ctx, @ptrCast(&s_bd)));
 
-    var vs: c.ra8_vsource_t = .{};
+    var vs: c.Ra8Vsource = .{};
     @memset(std.mem.asBytes(&s_objs), 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &s_objs, k_t_objs));
     var oid: u32 = k_vsrc_oid_poison;

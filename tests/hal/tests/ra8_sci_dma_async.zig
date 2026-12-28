@@ -33,7 +33,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-const k_cfg: c.ra8_sci_cfg_t = .{
+const k_cfg: c.Ra8SciCfg = .{
     .baud = 115200,
     .data_bits = c.k_ra8_sci_data_8,
     .parity = c.k_ra8_sci_parity_none,
@@ -49,7 +49,7 @@ fn stubDmaDone(ctx: ?*anyopaque) callconv(.c) void {
     s_dma_complete_count += 1;
 }
 
-fn stubAsyncTxVisibility(ctx: ?*anyopaque, byte: [*c]u8) callconv(.c) bool {
+fn stubAsyncTxVisibility(ctx: ?*anyopaque, byte: ?*u8) callconv(.c) bool {
     _ = ctx;
     _ = byte;
     s_async_tx_cb_count += 1;
@@ -71,7 +71,7 @@ test "ra8_sci_write_dma: buffer streams into TDR via DMA" {
     try std.testing.expect(dma_ch < 8);
 
     try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dma_ch));
-    try std.testing.expectEqual(@as(u32, 0xDD), c.ra8_sci(0).*.TDR & 0xFF);
+    try std.testing.expectEqual(@as(u32, 0xDD), c.ra8_sci(0).?.*.TDR & 0xFF);
 
     try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dma_ch));
     try std.testing.expectEqual(@as(i32, 1), s_dma_complete_count);
@@ -83,7 +83,7 @@ test "ra8_sci_read_dma: RDR streams into buffer via DMA" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(0, &k_cfg));
 
-    c.ra8_sci(0).*.RDR = k_t_rdr_byte;
+    c.ra8_sci(0).?.*.RDR = k_t_rdr_byte;
 
     var out: [3]u8 = @splat(0);
     var dma_ch: u8 = k_t_dma_ch_unset;
@@ -139,13 +139,13 @@ test "ra8_sci_write: 16-byte async TX drains via TXI" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_write(0, &payload, k_test_async_len));
 
     const reg = c.ra8_sci(0);
-    try std.testing.expect((reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie))) != 0);
+    try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie))) != 0);
 
     for (payload) |expected| {
         c.ra8_sci_dispatch_txi(0);
-        try std.testing.expectEqual(@as(u32, expected), reg.*.TDR & 0xFF);
+        try std.testing.expectEqual(@as(u32, expected), reg.?.*.TDR & 0xFF);
     }
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)));
     try std.testing.expectEqual(@as(i32, @intCast(k_test_async_len)), s_async_tx_cb_count);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_write(0, &payload, k_test_async_len));
@@ -159,13 +159,13 @@ test "ra8_sci_read: 16-byte async RX captures via RXI" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_read(1, &buf, k_test_async_len));
 
     const reg = c.ra8_sci(1);
-    try std.testing.expect((reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie))) != 0);
+    try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie))) != 0);
 
     for (0..k_test_async_len) |i| {
-        reg.*.RDR = @as(u32, k_t_rx_base) + @as(u32, @intCast(i));
+        reg.?.*.RDR = @as(u32, k_t_rx_base) + @as(u32, @intCast(i));
         c.ra8_sci_dispatch_rxi(1);
     }
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie)));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie)));
     for (buf, 0..) |got, i| {
         try std.testing.expectEqual(@as(u8, 0x80) + @as(u8, @intCast(i)), got);
     }
@@ -188,7 +188,7 @@ test "ra8_sci_abort: TX direction disarms TIE mid-stream" {
 
     try std.testing.expectEqual(
         @as(u32, 0),
-        c.ra8_sci(2).*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)),
+        c.ra8_sci(2).?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_write(2, &payload, k_test_async_len));
 }
@@ -202,14 +202,14 @@ test "ra8_sci_read_stop: returns bytes still pending" {
 
     const reg = c.ra8_sci(3);
     for (0..4) |i| {
-        reg.*.RDR = @intCast(i);
+        reg.?.*.RDR = @intCast(i);
         c.ra8_sci_dispatch_rxi(3);
     }
 
     var remaining: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_read_stop(3, &remaining));
     try std.testing.expectEqual(@as(u32, k_test_async_len - 4), remaining);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie)));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie)));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_read_stop(3, &remaining));
     try std.testing.expectEqual(@as(u32, 0), remaining);
@@ -245,13 +245,13 @@ test "ra8_sci_receive_suspend / resume toggles CCR0.RE" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(4, &k_cfg));
 
     const reg = c.ra8_sci(4);
-    try std.testing.expect((reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_re))) != 0);
+    try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_re))) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_receive_suspend(4));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_re)));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_re)));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_receive_resume(4));
-    try std.testing.expect((reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_re))) != 0);
+    try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_re))) != 0);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_receive_suspend(99));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_receive_resume(99));
@@ -271,7 +271,7 @@ test "ra8_sci async API: NULL + bad-channel rejection" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_write(99, &buf, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_read(99, &buf, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_abort(99, c.k_ra8_sci_dir_both));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_abort(5, @as(c.ra8_sci_dir_t, 0xFF)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_abort(5, @as(c.Ra8SciDir, 0xFF)));
 
     var remaining: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sci_read_stop(5, null));
@@ -294,10 +294,10 @@ test "ra8_sci async API: NULL + bad-channel rejection" {
 test "mcdc: internal_brr (baud|pclk == 0) decision" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(k_mcdc_sci_ch_ok, &k_cfg));
-    try std.testing.expect(c.ra8_sci(k_mcdc_sci_ch_ok).*.CCR2 != 0);
+    try std.testing.expect(c.ra8_sci(k_mcdc_sci_ch_ok).?.*.CCR2 != 0);
 
     prep();
-    const cfg_v2: c.ra8_sci_cfg_t = .{
+    const cfg_v2: c.Ra8SciCfg = .{
         .baud = k_mcdc_sci_baud_zero,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -307,7 +307,7 @@ test "mcdc: internal_brr (baud|pclk == 0) decision" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(k_mcdc_sci_ch_ok, &cfg_v2));
 
     prep();
-    const cfg_v3: c.ra8_sci_cfg_t = .{
+    const cfg_v3: c.Ra8SciCfg = .{
         .baud = k_mcdc_sci_baud_ok,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -322,7 +322,7 @@ test "mcdc: write_polling (data&&len) decision" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(k_mcdc_sci_ch_ok, &k_cfg));
 
     const buf = [_]u8{0xA5};
-    c.ra8_sci(k_mcdc_sci_ch_ok).*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
+    c.ra8_sci(k_mcdc_sci_ch_ok).?.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_write_polling(k_mcdc_sci_ch_ok, &buf, k_mcdc_sci_len_one));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_write_polling(k_mcdc_sci_ch_ok, null, k_mcdc_sci_len_zero));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sci_write_polling(k_mcdc_sci_ch_ok, null, k_mcdc_sci_len_one));
@@ -391,7 +391,7 @@ test "mcdc: ra8_sci_abort 3-condition direction decision" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_abort(k_mcdc_sci_ch_ok, c.k_ra8_sci_dir_tx));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_abort(k_mcdc_sci_ch_ok, c.k_ra8_sci_dir_rx));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_abort(k_mcdc_sci_ch_ok, c.k_ra8_sci_dir_both));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_abort(k_mcdc_sci_ch_ok, @as(c.ra8_sci_dir_t, 0xFF)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_abort(k_mcdc_sci_ch_ok, @as(c.Ra8SciDir, 0xFF)));
 }
 
 test "write_dma sequential reg and len guards" {

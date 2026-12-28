@@ -24,11 +24,11 @@ const k_test_lut_word0: usize = 12;
 const k_test_lut_word1: usize = 13;
 const k_test_offgrid_w: u16 = 40;
 
-fn pureBusXfer8(ctx: ?*anyopaque, tx: u8, rx: [*c]u8) callconv(.c) c.ra8_err_t {
+fn pureBusXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = tx;
     if (rx != null) {
-        rx.* = 0;
+        rx.?.* = 0;
     }
     return c.k_ra8_ok;
 }

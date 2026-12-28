@@ -27,22 +27,22 @@ const k_t_split_flood0: u32 = 200;
 const k_t_split_flood_n: u32 = 40;
 
 var s_frames: [k_t_frames * k_t_frame_bytes]u8 = @splat(0);
-var s_meta: [k_t_frames]c.fw_vmem_frame_t = undefined;
-var s_keys: [k_t_frames]c.fw_vmem_key_t = undefined;
+var s_meta: [k_t_frames]c.FwVmemFrame = undefined;
+var s_keys: [k_t_frames]c.FwVmemKey = undefined;
 var s_buckets: [k_t_buckets]i32 = @splat(0);
 
 fn testLoader(
     ctx: ?*anyopaque,
     object_id: u32,
     offset: u64,
-    frame: [*c]u8,
+    frame: ?[*]u8,
     frame_bytes: u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     _ = ctx;
     const page: u8 = @truncate(offset / @as(u64, k_t_frame_bytes));
-    @memset(frame[0..frame_bytes], 0);
-    frame[0] = @truncate(object_id);
-    frame[1] = page;
+    @memset(frame.?[0..frame_bytes], 0);
+    frame.?[0] = @truncate(object_id);
+    frame.?[1] = page;
     return c.k_ra8_ok;
 }
 
@@ -51,8 +51,8 @@ fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = byte;
 }
 
-fn testCfg() c.fw_vmem_cfg_t {
-    var cfg = std.mem.zeroes(c.fw_vmem_cfg_t);
+fn testCfg() c.FwVmemCfg {
+    var cfg = std.mem.zeroes(c.FwVmemCfg);
     cfg.frame_mem = &s_frames;
     cfg.frame_bytes = k_t_frame_bytes;
     cfg.frame_count = k_t_frames;
@@ -65,14 +65,14 @@ fn testCfg() c.fw_vmem_cfg_t {
     return cfg;
 }
 
-fn testGet(vm: *c.fw_vmem_t, obj: u32, page: u32) !?*anyopaque {
+fn testGet(vm: *c.FwVmem, obj: u32, page: u32) !?*anyopaque {
     var p: ?*anyopaque = null;
     const e = c.fw_vmem_get(vm, obj, @as(u64, page) * @as(u64, k_t_frame_bytes), &p);
     try std.testing.expectEqual(c.k_ra8_ok, e);
     return p;
 }
 
-fn splitHotSetSurvival(vm: *c.fw_vmem_t) !u32 {
+fn splitHotSetSurvival(vm: *c.FwVmem) !u32 {
     for (0..k_t_split_passes) |_| {
         for (0..k_t_split_hot) |h| {
             const p = try testGet(vm, k_t_split_obj, @intCast(h));
@@ -103,7 +103,7 @@ test "vmem miss/hit + content" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var vm = std.mem.zeroes(c.FwVmem);
     var cfg = testCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &cfg));
 
@@ -132,7 +132,7 @@ test "vmem SLRU scan resistance" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var vm = std.mem.zeroes(c.FwVmem);
     var cfg = testCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &cfg));
 
@@ -172,7 +172,7 @@ test "vmem pin protection" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var vm = std.mem.zeroes(c.FwVmem);
     var cfg = testCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &cfg));
 
@@ -206,7 +206,7 @@ test "vmem validation" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var vm = std.mem.zeroes(c.FwVmem);
     var cfg = testCfg();
     var p: ?*anyopaque = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_vmem_init(null, &cfg));
@@ -234,7 +234,7 @@ test "vmem prefetch warms cache" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var vm = std.mem.zeroes(c.FwVmem);
     var cfg = testCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &cfg));
 
@@ -272,7 +272,7 @@ test "vmem protected/probationary split knob" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var vm = std.mem.zeroes(c.FwVmem);
 
     // Reject an out-of-range split (guard: protected_pct > 100).
     var bad = testCfg();

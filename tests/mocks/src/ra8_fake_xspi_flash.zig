@@ -31,7 +31,7 @@ fn internalOpcode(cdt: u32) u8 {
     return @truncate(cmdfield >> shift);
 }
 
-fn internalRead(instance: u8, reg: *volatile c.r_xspi_regs_t, addr: u32, n: u32) void {
+fn internalRead(instance: u8, reg: *volatile c.RXspiRegs, addr: u32, n: u32) void {
     var d0: u32 = 0;
     var d1: u32 = 0;
     var i: u32 = 0;
@@ -51,7 +51,7 @@ fn internalRead(instance: u8, reg: *volatile c.r_xspi_regs_t, addr: u32, n: u32)
     reg.CDBUF[c.k_ra8_xspi_cdbuf_idx_data1] = d1;
 }
 
-fn internalProgram(instance: u8, reg: *volatile c.r_xspi_regs_t, addr: u32, n: u32) void {
+fn internalProgram(instance: u8, reg: *volatile c.RXspiRegs, addr: u32, n: u32) void {
     const d0 = reg.CDBUF[c.k_ra8_xspi_cdbuf_idx_data0];
     const d1 = reg.CDBUF[c.k_ra8_xspi_cdbuf_idx_data1];
     var i: u32 = 0;
@@ -84,7 +84,7 @@ fn internalErase(instance: u8, addr: u32) void {
     s_fake_xspi_busy_left[instance] = s_fake_xspi_busy_cfg[instance];
 }
 
-fn internalStatus(instance: u8, reg: *volatile c.r_xspi_regs_t) void {
+fn internalStatus(instance: u8, reg: *volatile c.RXspiRegs) void {
     var status: u32 = c.k_ra8_fake_xspi_flash_status_idle;
     if (s_fake_xspi_busy_left[instance] > 0) {
         status |= status_wip;
@@ -93,7 +93,7 @@ fn internalStatus(instance: u8, reg: *volatile c.r_xspi_regs_t) void {
     reg.CDBUF[c.k_ra8_xspi_cdbuf_idx_data0] = status;
 }
 
-fn internalExec(instance: u8, reg: *volatile c.r_xspi_regs_t) void {
+fn internalExec(instance: u8, reg: *volatile c.RXspiRegs) void {
     const cdt = reg.CDBUF[c.k_ra8_xspi_cdbuf_idx_cdt];
     const addr = reg.CDBUF[c.k_ra8_xspi_cdbuf_idx_addr];
     const n = (cdt >> @intCast(c.k_ra8_xspi_cdt_pos_datasize)) & c.k_ra8_xspi_cdt_mask_datasize;
@@ -112,7 +112,7 @@ fn internalExec(instance: u8, reg: *volatile c.r_xspi_regs_t) void {
 fn internalPollHook() callconv(.c) void {
     var i: u8 = 0;
     while (i < c.k_ra8_xspi_instance_count) : (i += 1) {
-        const reg: *volatile c.r_xspi_regs_t = @volatileCast(c.ra8_xspi(i).?);
+        const reg: *volatile c.RXspiRegs = @volatileCast(c.ra8_xspi(i).?);
         const w1c = reg.INTC;
         if (w1c != 0) {
             reg.INTS = reg.INTS & ~w1c;
@@ -138,7 +138,7 @@ export fn ra8_fake_xspi_flash_install() callconv(.c) void {
     c.ra8_fake_mmio_set_poll_hook(&internalPollHook);
 }
 
-export fn ra8_fake_xspi_flash_set_busy_polls(instance: u8, n: u32) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_xspi_flash_set_busy_polls(instance: u8, n: u32) callconv(.c) c.Ra8Err {
     if (instance >= c.k_ra8_xspi_instance_count) {
         return c.k_ra8_err_invalid_arg;
     }

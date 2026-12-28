@@ -27,7 +27,7 @@ test "inquiry (attached) builds CDB + pushes CBW, bulk-OUT wait times out" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
     markAttached();
 
-    var resp: c.ra8_usb_hmsc_inquiry_response_t = .{};
+    var resp: c.Ra8UsbHmscInquiryResponse = .{};
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_usb_hmsc_inquiry(k_test_lun_ok, &resp));
 }
 
@@ -73,7 +73,7 @@ test "attached SCSI ops reject an out-of-range LUN via internal_check_ready" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
     markAttached();
 
-    var resp: c.ra8_usb_hmsc_inquiry_response_t = .{};
+    var resp: c.Ra8UsbHmscInquiryResponse = .{};
     var block_count: u32 = 0;
     var block_size: u32 = 0;
     var buf: [k_test_scratch_len]u8 = @splat(0);

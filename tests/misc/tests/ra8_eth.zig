@@ -43,7 +43,7 @@ fn prep() void {
     s_eth_cb_last_mask = 0;
 }
 
-const s_test_cfg: c.ra8_eth_cfg_t = .{
+const s_test_cfg: c.Ra8EthCfg = .{
     .mac_address = .{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 },
     .channel = 0,
     .num_tx_descriptors = 0,
@@ -153,7 +153,7 @@ test "eth write enqueues + advances" {
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_write(&pkt, pkt.len));
 
-    var stats = std.mem.zeroes(c.ra8_eth_stats_t);
+    var stats = std.mem.zeroes(c.Ra8EthStats);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, 1), stats.tx_ok);
 
@@ -169,7 +169,7 @@ test "eth write slot-0 reuse" {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_write(&pkt, pkt.len));
     }
 
-    var stats = std.mem.zeroes(c.ra8_eth_stats_t);
+    var stats = std.mem.zeroes(c.Ra8EthStats);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, c.k_ra8_eth_num_tx_desc), stats.tx_ok);
     try std.testing.expectEqual(@as(u32, 0), stats.tx_err);
@@ -214,7 +214,7 @@ test "eth read returns frame" {
     try std.testing.expectEqual(@as(u32, expected.len), got);
     try std.testing.expectEqualSlices(u8, &expected, buf[0..expected.len]);
 
-    var stats = std.mem.zeroes(c.ra8_eth_stats_t);
+    var stats = std.mem.zeroes(c.Ra8EthStats);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, 1), stats.rx_ok);
 
@@ -229,7 +229,7 @@ test "eth link status via mdio" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
 
     soc.rmac.ra8_rmac(soc.rmac.k_ra8_rmac_port_0).*.MPSM = 0;
-    var out = std.mem.zeroes(c.ra8_eth_link_t);
+    var out = std.mem.zeroes(c.Ra8EthLink);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_link_status(&out));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_link_status(null));
 
@@ -248,7 +248,7 @@ test "eth get_stats after writes + reads" {
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_eth_read(&buf, buf.len, &got));
 
-    var stats = std.mem.zeroes(c.ra8_eth_stats_t);
+    var stats = std.mem.zeroes(c.Ra8EthStats);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, 2), stats.tx_ok);
     try std.testing.expectEqual(@as(u32, 0), stats.rx_ok);
@@ -263,8 +263,8 @@ test "eth apis require open" {
     prep();
     var buf: [k_eth_bytes_min_frame]u8 = @splat(0);
     var got: u32 = 0;
-    var link = std.mem.zeroes(c.ra8_eth_link_t);
-    var stats = std.mem.zeroes(c.ra8_eth_stats_t);
+    var link = std.mem.zeroes(c.Ra8EthLink);
+    var stats = std.mem.zeroes(c.Ra8EthStats);
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_write(&buf, 64));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_read(&buf, buf.len, &got));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_link_status(&link));

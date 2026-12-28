@@ -22,7 +22,7 @@ const TestRamSink = struct {
     zero_progress: bool = false,
 };
 
-fn ramWrite(context: ?*anyopaque, bytes: [*c]const u8, length: usize) callconv(.c) c.ra8_test_output_result_t {
+fn ramWrite(context: ?*anyopaque, bytes: ?[*]const u8, length: usize) callconv(.c) c.Ra8TestOutputResult {
     const ram: *TestRamSink = @ptrCast(@alignCast(context.?));
     ram.calls += 1;
     if (ram.fail_call != 0 and ram.calls == ram.fail_call) {
@@ -42,7 +42,7 @@ fn ramWrite(context: ?*anyopaque, bytes: [*c]const u8, length: usize) callconv(.
     if (accepted == 0) {
         return .{ .status = c.k_ra8_test_output_short, .accepted = 0, .os_error = 0 };
     }
-    @memcpy(ram.bytes[ram.length .. ram.length + accepted], bytes[0..accepted]);
+    @memcpy(ram.bytes[ram.length .. ram.length + accepted], bytes.?[0..accepted]);
     ram.length += accepted;
     return .{ .status = c.k_ra8_test_output_ok, .accepted = accepted, .os_error = 0 };
 }
@@ -50,7 +50,7 @@ fn ramWrite(context: ?*anyopaque, bytes: [*c]const u8, length: usize) callconv(.
 test "injected positive-short retries, zero-progress, and error latches" {
     const payload = "abcdef";
     var ram = TestRamSink{ .max_chunk = k_test_output_short_chunk };
-    var output: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
+    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
 
     try std.testing.expect(c.internal_test_output_init(&output, ramWrite, &ram));
     try std.testing.expectEqual(
@@ -80,7 +80,7 @@ test "injected positive-short retries, zero-progress, and error latches" {
 test "signed, unsigned, padded-hex, and fixed-two formatting" {
     const expected = "0|-9223372036854775808|0123ABCD|12.34";
     var ram = TestRamSink{};
-    var output: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
+    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
 
     try std.testing.expect(c.internal_test_output_init(&output, ramWrite, &ram));
     _ = c.internal_test_output_u64(&output, 0);
@@ -101,8 +101,8 @@ test "exact raw-pipe output and observable EPIPE propagation" {
     var descriptors: [2]c_int = undefined;
     try std.testing.expectEqual(@as(c_int, 0), c.pipe(&descriptors));
 
-    var output: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
-    var state: c.ra8_test_output_fd_t = std.mem.zeroes(c.ra8_test_output_fd_t);
+    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
+    var state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
     try std.testing.expect(c.internal_test_output_fd_init(&output, &state, descriptors[1]));
     try std.testing.expectEqual(
         c.k_ra8_test_output_ok,
@@ -121,8 +121,8 @@ test "exact raw-pipe output and observable EPIPE propagation" {
     defer _ = c.signal(c.SIGPIPE, previous);
     _ = c.close(descriptors[0]);
 
-    output = std.mem.zeroes(c.ra8_test_output_t);
-    state = std.mem.zeroes(c.ra8_test_output_fd_t);
+    output = std.mem.zeroes(c.Ra8TestOutput);
+    state = std.mem.zeroes(c.Ra8TestOutputFd);
     try std.testing.expect(c.internal_test_output_fd_init(&output, &state, descriptors[1]));
     try std.testing.expectEqual(
         c.k_ra8_test_output_error,

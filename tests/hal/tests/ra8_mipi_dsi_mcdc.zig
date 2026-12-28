@@ -34,7 +34,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_mipi_dsi_config_t {
+fn makeCfg() c.Ra8MipiDsiConfig {
     return .{
         .lane_count = c.k_ra8_mipi_dsi_lanes_2,
         .clock_mode = c.k_ra8_mipi_dsi_clock_continuous,
@@ -62,13 +62,13 @@ fn makeCfg() c.ra8_mipi_dsi_config_t {
     };
 }
 
-fn makeCfgNonContinuous() c.ra8_mipi_dsi_config_t {
+fn makeCfgNonContinuous() c.Ra8MipiDsiConfig {
     var cfg = makeCfg();
     cfg.clock_mode = c.k_ra8_mipi_dsi_clock_non_continuous;
     return cfg;
 }
 
-fn makeTiming() c.ra8_mipi_dsi_video_timing_t {
+fn makeTiming() c.Ra8MipiDsiVideoTiming {
     return .{
         .horizontal_sync = k_test_video_hsa,
         .horizontal_back_porch = k_test_video_hbp,
@@ -93,7 +93,7 @@ test "mipi_dsi MC/DC validate_cfg: lc!=1 && lc!=2" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
     prep();
     cfg = makeCfg();
-    cfg.lane_count = @as(c.ra8_mipi_dsi_lane_count_t, k_mcdc_dsi_lane_bad_5);
+    cfg.lane_count = @as(c.Ra8MipiDsiLaneCount, k_mcdc_dsi_lane_bad_5);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_init(&cfg));
 }
 
@@ -487,7 +487,7 @@ test "mipi_dsi MC/DC program_descriptor: bta==read || p_rx!=NULL" {
     reg.*.LINKSR = 0;
     var rx_only: [4]u8 = @splat(0);
     const tx_buf = [2]u8{ k_t_payload_b0, k_t_payload_b1 };
-    const cmd: c.ra8_mipi_dsi_command_t = .{
+    const cmd: c.Ra8MipiDsiCommand = .{
         .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
         .bta = c.k_ra8_mipi_dsi_bta_none,
@@ -510,7 +510,7 @@ test "mipi_dsi MC/DC validate_cmd: tx_len>0 && p_tx==NULL via send_command" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
 
-    const v1_cmd: c.ra8_mipi_dsi_command_t = .{
+    const v1_cmd: c.Ra8MipiDsiCommand = .{
         .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_short_write_0,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
         .bta = c.k_ra8_mipi_dsi_bta_none,
@@ -524,7 +524,7 @@ test "mipi_dsi MC/DC validate_cmd: tx_len>0 && p_tx==NULL via send_command" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_send_command(&v1_cmd));
 
-    const v2_cmd: c.ra8_mipi_dsi_command_t = .{
+    const v2_cmd: c.Ra8MipiDsiCommand = .{
         .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_long_write,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
         .bta = c.k_ra8_mipi_dsi_bta_none,
@@ -539,7 +539,7 @@ test "mipi_dsi MC/DC validate_cmd: tx_len>0 && p_tx==NULL via send_command" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_dsi_send_command(&v2_cmd));
 
     const v3_payload = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
-    const v3_cmd: c.ra8_mipi_dsi_command_t = .{
+    const v3_cmd: c.Ra8MipiDsiCommand = .{
         .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_long_write,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
         .bta = c.k_ra8_mipi_dsi_bta_none,
@@ -562,7 +562,7 @@ test "mipi_dsi MC/DC check_link_state: aux_op && VRUN" {
     const reg = c.ra8_mipi_dsi();
 
     const hs_payload = [_]u8{ 0x10, 0x20 };
-    const base: c.ra8_mipi_dsi_command_t = .{
+    const base: c.Ra8MipiDsiCommand = .{
         .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_long_write,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
         .bta = c.k_ra8_mipi_dsi_bta_none,

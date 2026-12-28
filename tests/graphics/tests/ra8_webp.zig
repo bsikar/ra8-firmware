@@ -43,7 +43,7 @@ const k_alpha_opq: u8 = 255;
 
 var s_scratch: [1 << k_t_scratch_log2]u8 align(16) = @splat(0);
 
-fn internalFreshArena() c.ra8_webp_arena_t {
+fn internalFreshArena() c.Ra8WebpArena {
     return .{
         .base = &s_scratch,
         .cap = s_scratch.len,
@@ -206,7 +206,7 @@ test "fw_webp_decode_rgba: stride > INT_MAX rejected" {
 
 test "fw_webp_decode_rgba: arena OOM -> clean failure" {
     var s_tiny: [k_t_tiny_cap]u8 = @splat(0);
-    var arena: c.ra8_webp_arena_t = .{ .base = &s_tiny, .cap = s_tiny.len, .offset = 0, .live = 0 };
+    var arena: c.Ra8WebpArena = .{ .base = &s_tiny, .cap = s_tiny.len, .offset = 0, .live = 0 };
     var fb: [k_fb_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_validation_failed,
@@ -224,7 +224,7 @@ test "ra8_webp_arena: malloc guards + bind/unbind" {
     try std.testing.expect(c.ra8_webp_arena_malloc(16) == null);
 
     var s_buffer: [32]u8 = @splat(0);
-    var a: c.ra8_webp_arena_t = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
+    var a: c.Ra8WebpArena = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
     c.ra8_webp_arena_bind(&a);
     defer c.ra8_webp_arena_unbind();
 
@@ -253,7 +253,7 @@ test "ra8_webp_arena: malloc guards + bind/unbind" {
 
 test "ra8_webp_arena_calloc: overflow MC/DC" {
     var s_buffer: [k_t_tiny_cap]u8 = @splat(0);
-    var a: c.ra8_webp_arena_t = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
+    var a: c.Ra8WebpArena = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
     c.ra8_webp_arena_bind(&a);
     defer c.ra8_webp_arena_unbind();
 
@@ -273,7 +273,7 @@ test "ra8_webp_arena_calloc: overflow MC/DC" {
 
 test "ra8_webp_arena_free: null-guard MC/DC" {
     var s_buffer: [k_t_tiny_cap]u8 = @splat(0);
-    var a: c.ra8_webp_arena_t = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
+    var a: c.Ra8WebpArena = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
     c.ra8_webp_arena_bind(&a);
 
     const p = c.ra8_webp_arena_malloc(16);

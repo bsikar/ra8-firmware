@@ -24,12 +24,12 @@ fn internalBody(arg: ?*anyopaque) callconv(.c) void {
 
 const TestThreadPool = struct {
     stacks: [c.k_fw_os_host_test_max_threads + 1][k_test_stack_bytes / @sizeOf(u64)]u64 = @splat(@splat(0)),
-    handles: [c.k_fw_os_host_test_max_threads + 1]c.fw_os_thread_t = undefined,
+    handles: [c.k_fw_os_host_test_max_threads + 1]c.FwOsThread = undefined,
 };
 
 var s_pool: TestThreadPool = .{};
 
-fn internalCfgFor(slot: usize) c.fw_os_thread_cfg_t {
+fn internalCfgFor(slot: usize) c.FwOsThreadCfg {
     return .{
         .name = "vector",
         .entry = internalBody,
@@ -41,11 +41,11 @@ fn internalCfgFor(slot: usize) c.fw_os_thread_cfg_t {
 }
 
 test "fw_os mutex: lock, contention, ownership" {
-    var mutex = std.mem.zeroes(c.fw_os_mutex_t);
+    var mutex = std.mem.zeroes(c.FwOsMutex);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_mutex_init(null, false));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
 
-    var raw = std.mem.zeroes(c.fw_os_mutex_t);
+    var raw = std.mem.zeroes(c.FwOsMutex);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_mutex_lock(&raw, c.K_FW_OS_NO_WAIT));
     try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_os_mutex_unlock(&mutex));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_WAIT_FOREVER));
@@ -60,7 +60,7 @@ test "fw_os mutex: lock, contention, ownership" {
 }
 
 test "fw_os mutex: recursive depth" {
-    var mutex = std.mem.zeroes(c.fw_os_mutex_t);
+    var mutex = std.mem.zeroes(c.FwOsMutex);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, true));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_NO_WAIT));
@@ -75,11 +75,11 @@ test "fw_os mutex: recursive depth" {
 }
 
 test "fw_os semaphore: counts and empty waits" {
-    var sem = std.mem.zeroes(c.fw_os_sem_t);
+    var sem = std.mem.zeroes(c.FwOsSem);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_sem_take(null, c.K_FW_OS_NO_WAIT));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_init(&sem, k_test_sem_initial));
 
-    var raw = std.mem.zeroes(c.fw_os_sem_t);
+    var raw = std.mem.zeroes(c.FwOsSem);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_sem_take(&raw, c.K_FW_OS_NO_WAIT));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.K_FW_OS_NO_WAIT));
@@ -97,7 +97,7 @@ test "fw_os semaphore: counts and empty waits" {
 test "fw_os threads: rejected requests" {
     c.fw_os_host_test_reset();
     s_body = .{};
-    s_pool.handles = @splat(std.mem.zeroes(c.fw_os_thread_t));
+    s_pool.handles = @splat(std.mem.zeroes(c.FwOsThread));
     const cfg = internalCfgFor(0);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_thread_create(null, &cfg));
@@ -119,7 +119,7 @@ test "fw_os threads: rejected requests" {
 test "fw_os threads: capacity, running, delete" {
     c.fw_os_host_test_reset();
     s_body = .{};
-    s_pool.handles = @splat(std.mem.zeroes(c.fw_os_thread_t));
+    s_pool.handles = @splat(std.mem.zeroes(c.FwOsThread));
 
     for (0..c.k_fw_os_host_test_max_threads) |slot| {
         const cfg = internalCfgFor(slot);
@@ -170,8 +170,8 @@ test "fw_os time: uptime, sleep, tick rate, yield" {
 
 test "fw_os host binding: reset" {
     var stack: [k_test_stack_bytes / @sizeOf(u64)]u64 = @splat(0);
-    var thread = std.mem.zeroes(c.fw_os_thread_t);
-    const cfg: c.fw_os_thread_cfg_t = .{
+    var thread = std.mem.zeroes(c.FwOsThread);
+    const cfg: c.FwOsThreadCfg = .{
         .name = "reset",
         .entry = internalBody,
         .arg = null,
@@ -200,7 +200,7 @@ test "fw_os irq: lock, nested save/restore, re-entrancy" {
     try std.testing.expectEqual(@as(u32, 0), c.fw_os_host_test_irq_unlock_count());
 
     const single = c.fw_os_irq_lock();
-    try std.testing.expectEqual(@as(c.fw_os_irq_key_t, 0), single);
+    try std.testing.expectEqual(@as(c.FwOsIrqKey, 0), single);
     try std.testing.expect(c.fw_os_host_test_irq_is_masked());
     try std.testing.expectEqual(@as(u32, 1), c.fw_os_host_test_irq_lock_count());
 
@@ -211,7 +211,7 @@ test "fw_os irq: lock, nested save/restore, re-entrancy" {
     const outer = c.fw_os_irq_lock();
     const mid = c.fw_os_irq_lock();
     const inner = c.fw_os_irq_lock();
-    try std.testing.expectEqual(@as(c.fw_os_irq_key_t, 0), outer);
+    try std.testing.expectEqual(@as(c.FwOsIrqKey, 0), outer);
     try std.testing.expect(mid != 0);
     try std.testing.expect(inner != 0);
     try std.testing.expect(c.fw_os_host_test_irq_is_masked());
@@ -226,7 +226,7 @@ test "fw_os irq: lock, nested save/restore, re-entrancy" {
     try std.testing.expectEqual(@as(u32, 4), c.fw_os_host_test_irq_unlock_count());
 
     const reenter = c.fw_os_irq_lock();
-    try std.testing.expectEqual(@as(c.fw_os_irq_key_t, 0), reenter);
+    try std.testing.expectEqual(@as(c.FwOsIrqKey, 0), reenter);
     try std.testing.expect(c.fw_os_host_test_irq_is_masked());
     c.fw_os_host_test_reset();
     try std.testing.expect(!c.fw_os_host_test_irq_is_masked());
@@ -237,7 +237,7 @@ test "fw_os irq: lock, nested save/restore, re-entrancy" {
 test "fw_os host: a forced failure fires once and clears" {
     c.fw_os_host_test_reset();
 
-    var mutex = std.mem.zeroes(c.fw_os_mutex_t);
+    var mutex = std.mem.zeroes(c.FwOsMutex);
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -254,8 +254,8 @@ test "fw_os host: a forced failure fires once and clears" {
 test "fw_os host: a forced failure hits only the call it names" {
     c.fw_os_host_test_reset();
 
-    var mutex = std.mem.zeroes(c.fw_os_mutex_t);
-    var sem = std.mem.zeroes(c.fw_os_sem_t);
+    var mutex = std.mem.zeroes(c.FwOsMutex);
+    var sem = std.mem.zeroes(c.FwOsSem);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_os_host_test_fail_next(c.k_fw_os_host_test_call_sem_take, c.k_ra8_err_rtos_semaphore),
@@ -278,7 +278,7 @@ test "fw_os host: a forced failure leaves state untouched" {
     c.fw_os_host_test_reset();
 
     var stack: [256]u8 = @splat(0);
-    const cfg: c.fw_os_thread_cfg_t = .{
+    const cfg: c.FwOsThreadCfg = .{
         .name = "forced",
         .entry = null,
         .arg = null,
@@ -286,7 +286,7 @@ test "fw_os host: a forced failure leaves state untouched" {
         .stack_bytes = stack.len,
         .priority = c.k_fw_os_priority_normal,
     };
-    var thread = std.mem.zeroes(c.fw_os_thread_t);
+    var thread = std.mem.zeroes(c.FwOsThread);
 
     try std.testing.expectEqual(@as(u32, 0), c.fw_os_host_test_thread_count());
     try std.testing.expectEqual(
@@ -309,7 +309,7 @@ test "fw_os host: arming refuses k_ra8_ok and an unknown call" {
     );
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
 
-    const past_end: c.fw_os_host_test_call_t = c.k_fw_os_host_test_call_sem_give + 1;
+    const past_end: c.FwOsHostTestCall = c.k_fw_os_host_test_call_sem_give + 1;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.fw_os_host_test_fail_next(past_end, c.k_ra8_err_rtos_error),
@@ -327,7 +327,7 @@ test "fw_os host: reset disarms a forced failure" {
     c.fw_os_host_test_reset();
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
 
-    var mutex = std.mem.zeroes(c.fw_os_mutex_t);
+    var mutex = std.mem.zeroes(c.FwOsMutex);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_deinit(&mutex));
 }

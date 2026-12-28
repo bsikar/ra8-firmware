@@ -11,7 +11,7 @@ const k_ssie_mcdc_thresh_in: u8 = 0x10;
 const k_ssie_mcdc_thresh_over: u8 = 0x40;
 const k_ssie_mcdc_dma_valid: u8 = 3;
 const k_ssie_mcdc_dma_bad: u8 = 100;
-const k_ssie_mcdc_dir_bad: c.ra8_ssie_dir_t = 5;
+const k_ssie_mcdc_dir_bad: c.Ra8SsieDir = 5;
 
 var s_txbuf: [4]u32 = @splat(0);
 var s_rxbuf: [4]u32 = @splat(0);
@@ -25,7 +25,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeControllerI2sCfg() c.ra8_ssie_cfg_t {
+fn makeControllerI2sCfg() c.Ra8SsieCfg {
     return .{
         .role = c.k_ra8_ssie_role_controller,
         .format = c.k_ra8_ssie_format_i2s,
@@ -197,7 +197,7 @@ test "ssie MC/DC validate_dma_cfg !want_tx && !want_rx" {
     const cfg = makeControllerI2sCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
-    const dma1: c.ra8_ssie_dma_cfg_t = .{
+    const dma1: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = &s_txbuf,
@@ -207,7 +207,7 @@ test "ssie MC/DC validate_dma_cfg !want_tx && !want_rx" {
     };
     _ = c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &dma1);
 
-    const dma2: c.ra8_ssie_dma_cfg_t = .{
+    const dma2: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_bad,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = null,
@@ -217,7 +217,7 @@ test "ssie MC/DC validate_dma_cfg !want_tx && !want_rx" {
     };
     _ = c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &dma2);
 
-    const dma3: c.ra8_ssie_dma_cfg_t = .{
+    const dma3: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_bad,
         .rx_dma_channel = k_ssie_mcdc_dma_bad,
         .tx_buffer = null,
@@ -233,7 +233,7 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
     const cfg = makeControllerI2sCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
-    const v1cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v1cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = &s_txbuf,
@@ -243,7 +243,7 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
     };
     _ = c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &v1cfg);
 
-    const v2cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v2cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_bad,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = null,
@@ -253,7 +253,7 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
     };
     _ = c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &v2cfg);
 
-    const v3cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v3cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = null,
@@ -263,7 +263,7 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &v3cfg));
 
-    const v4cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v4cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = &s_txbuf,
@@ -279,7 +279,7 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
     const cfg = makeControllerI2sCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
-    const v1cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v1cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = &s_txbuf,
@@ -289,7 +289,7 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
     };
     _ = c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &v1cfg);
 
-    const v2cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v2cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_bad,
         .tx_buffer = &s_txbuf,
@@ -299,7 +299,7 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
     };
     _ = c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &v2cfg);
 
-    const v3cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v3cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = &s_txbuf,
@@ -309,7 +309,7 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &v3cfg));
 
-    const v4cfg: c.ra8_ssie_dma_cfg_t = .{
+    const v4cfg: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_mcdc_dma_valid,
         .rx_dma_channel = k_ssie_mcdc_dma_valid,
         .tx_buffer = &s_txbuf,

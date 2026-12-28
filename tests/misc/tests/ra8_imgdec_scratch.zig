@@ -12,14 +12,14 @@ const k_fill_byte: u8 = 0xA5;
 
 var g_store: [k_store_bytes]u8 = @splat(0);
 
-fn internalFresh(scratch: *c.fw_imgdec_scratch_t) !void {
+fn internalFresh(scratch: *c.FwImgdecScratch) !void {
     @memset(&g_store, k_fill_byte);
     scratch.* = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_init(scratch, &g_store, g_store.len));
 }
 
 test "init refuses a missing record, store or capacity" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(null, &g_store, g_store.len));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(&scratch, null, g_store.len));
@@ -30,7 +30,7 @@ test "init refuses a missing record, store or capacity" {
 }
 
 test "every block is alignment-rounded and inside the store" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     const first = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
@@ -47,7 +47,7 @@ test "every block is alignment-rounded and inside the store" {
 }
 
 test "a request past the capacity is refused, not clamped" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, 0) == null);
@@ -63,7 +63,7 @@ test "a request past the capacity is refused, not clamped" {
 }
 
 test "the cursor rewinds only when the last block is released" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     const a = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
@@ -86,7 +86,7 @@ test "the cursor rewinds only when the last block is released" {
 }
 
 test "calloc zeroes its block and refuses an overflowing product" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     const raw = c.fw_imgdec_scratch_calloc(&scratch, 4, 4);
@@ -106,7 +106,7 @@ test "calloc zeroes its block and refuses an overflowing product" {
 }
 
 test "realloc carries the old contents and drops the old block" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     const first_raw = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
@@ -133,7 +133,7 @@ test "realloc carries the old contents and drops the old block" {
 }
 
 test "a refused grow leaves the old block and the scratch intact" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     const held_raw = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
@@ -150,7 +150,7 @@ test "a refused grow leaves the old block and the scratch intact" {
 }
 
 test "the peak survives a reset, the occupancy does not" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     try std.testing.expectEqual(@as(usize, 0), c.fw_imgdec_scratch_high_water(&scratch));
@@ -173,7 +173,7 @@ test "the peak survives a reset, the occupancy does not" {
 }
 
 test "a drained scratch hands the same bytes out again" {
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try internalFresh(&scratch);
 
     const first = c.fw_imgdec_scratch_alloc(&scratch, g_store.len);

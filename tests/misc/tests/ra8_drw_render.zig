@@ -52,7 +52,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_drw_config_t {
+fn makeCfg() c.Ra8DrwConfig {
     return .{
         .framebuffer_addr = k_ra8_drw_test_fb_addr_lo,
         .pitch_px = k_ra8_drw_test_pitch_px,
@@ -62,7 +62,7 @@ fn makeCfg() c.ra8_drw_config_t {
     };
 }
 
-fn makeTex() c.ra8_drw_texture_t {
+fn makeTex() c.Ra8DrwTexture {
     return .{
         .base_addr = k_ra8_drw_test_tex_addr,
         .pitch_px = 256,
@@ -164,7 +164,7 @@ test "drw fill_rect happy" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
 
-    const rect: c.ra8_drw_rect_t = .{
+    const rect: c.Ra8DrwRect = .{
         .x = k_ra8_drw_test_rect_x,
         .y = k_ra8_drw_test_rect_y,
         .width_px = k_ra8_drw_test_rect_w,
@@ -207,7 +207,7 @@ test "drw fill_rect null" {
 test "drw fill_rect zero dim" {
     prep();
 
-    var rect: c.ra8_drw_rect_t = .{
+    var rect: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = k_ra8_drw_test_zero_dim,
@@ -224,7 +224,7 @@ test "drw fill_rect zero dim" {
 test "drw fill_rect oversize" {
     prep();
 
-    var rect: c.ra8_drw_rect_t = .{
+    var rect: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = k_ra8_drw_test_too_big_dim,
@@ -242,7 +242,7 @@ test "drw blit_textured_rect happy + bad args" {
     prep();
     const tex = makeTex();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_texture(&tex));
-    const rect: c.ra8_drw_rect_t = .{
+    const rect: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = k_ra8_drw_test_rect_w,
@@ -265,7 +265,7 @@ test "drw blit_textured_rect happy + bad args" {
 
 test "drw draw_line writes limiters + bands" {
     prep();
-    const line: c.ra8_drw_line_t = .{
+    const line: c.Ra8DrwLine = .{
         .x0 = 10,
         .y0 = 20,
         .x1 = 50,
@@ -290,7 +290,7 @@ test "drw draw_line writes limiters + bands" {
 
 test "drw draw_triangle writes 3 limiters" {
     prep();
-    const tri: c.ra8_drw_triangle_t = .{
+    const tri: c.Ra8DrwTriangle = .{
         .x0 = 0,
         .y0 = 0,
         .x1 = 100,
@@ -309,27 +309,27 @@ test "drw draw_triangle writes 3 limiters" {
 test "drw run_dlist alignment + happy" {
     prep();
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_run_dlist(null));
-    const run_dlist_unaligned: *const fn ([*c]align(1) const u32) callconv(.c) c.ra8_err_t =
+    const run_dlist_unaligned: *const fn (?*align(1) const u32) callconv(.c) c.Ra8Err =
         @ptrCast(&c.ra8_drw_run_dlist);
-    const unaligned: [*c]align(1) const u32 = @ptrFromInt(k_ra8_drw_test_dlist_addr | 0x1);
+    const unaligned: ?*align(1) const u32 = @ptrFromInt(k_ra8_drw_test_dlist_addr | 0x1);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, run_dlist_unaligned(unaligned));
 
     const dlist: *const u32 = @ptrFromInt(k_ra8_drw_test_dlist_addr);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_run_dlist(dlist));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_run_dlist(@ptrCast(dlist)));
     try std.testing.expectEqual(k_ra8_drw_test_dlist_addr, reg32(soc.drw.k_ra8_drw_off_dliststart).*);
 }
 
 fn buildClearFill(buf: [*]u32, cap: u32) !u32 {
     var dl = std.mem.zeroes(hal.drw.Dlist);
     try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, buf, cap));
-    const clear: c.ra8_drw_rect_t = .{
+    const clear: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = k_drw_dl_clear_dim,
         .height_px = k_drw_dl_clear_dim,
         .color_argb8888 = k_drw_dl_clear_color,
     };
-    const box: c.ra8_drw_rect_t = .{
+    const box: c.Ra8DrwRect = .{
         .x = k_drw_dl_box_xy,
         .y = k_drw_dl_box_xy,
         .width_px = k_drw_dl_box_wh,
@@ -391,9 +391,9 @@ test "drw dlist begin/add rejects" {
     var dl = std.mem.zeroes(hal.drw.Dlist);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_begin(null, &buf, k_drw_dl_cap));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_begin(&dl, null, k_drw_dl_cap));
-    const dlist_begin_unaligned: *const fn ([*c]hal.drw.Dlist, [*c]align(1) u32, u32) callconv(.c) c.ra8_err_t =
+    const dlist_begin_unaligned: *const fn (?*hal.drw.Dlist, ?*align(1) u32, u32) callconv(.c) c.Ra8Err =
         @ptrCast(&hal.drw.ra8_drw_dlist_begin);
-    const unaligned: [*c]align(1) u32 = @ptrFromInt(k_ra8_drw_test_dlist_addr | 0x1);
+    const unaligned: ?*align(1) u32 = @ptrFromInt(k_ra8_drw_test_dlist_addr | 0x1);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         dlist_begin_unaligned(&dl, unaligned, k_drw_dl_cap),
@@ -402,7 +402,7 @@ test "drw dlist begin/add rejects" {
 
     try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, &buf, k_drw_dl_cap));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_add_fill(&dl, null));
-    const zero: c.ra8_drw_rect_t = .{
+    const zero: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = 0,
@@ -410,7 +410,7 @@ test "drw dlist begin/add rejects" {
         .color_argb8888 = 0,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_add_fill(&dl, &zero));
-    const big: c.ra8_drw_rect_t = .{
+    const big: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = k_ra8_drw_test_too_big_dim,
@@ -418,7 +418,7 @@ test "drw dlist begin/add rejects" {
         .color_argb8888 = 0,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_add_fill(&dl, &big));
-    const offs: c.ra8_drw_rect_t = .{
+    const offs: c.Ra8DrwRect = .{
         .x = -1,
         .y = 0,
         .width_px = k_drw_dl_box_wh,
@@ -436,7 +436,7 @@ test "drw dlist overflow" {
     var tiny: [k_drw_dl_tiny_cap]u32 = @splat(0);
     var dl = std.mem.zeroes(hal.drw.Dlist);
     try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, &tiny, k_drw_dl_tiny_cap));
-    const box: c.ra8_drw_rect_t = .{
+    const box: c.Ra8DrwRect = .{
         .x = k_drw_dl_box_xy,
         .y = k_drw_dl_box_xy,
         .width_px = k_drw_dl_box_wh,
@@ -575,7 +575,7 @@ test "drw MC/DC: rect_off_surface OR" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
 
-    const on: c.ra8_drw_rect_t = .{
+    const on: c.Ra8DrwRect = .{
         .x = k_ra8_drw_test_rect_x,
         .y = k_ra8_drw_test_rect_y,
         .width_px = k_ra8_drw_test_rect_w,

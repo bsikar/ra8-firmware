@@ -20,15 +20,15 @@ const k_t_mram_oversize: u32 = 2048;
 const k_t_sdram_oversize: u32 = 200000;
 
 test "sdram backend" {
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_ram_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevRamState = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_sdram_init(null, &state, k_t_sdram_blocks));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_sdram_init(&bd, null, k_t_sdram_blocks));
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_io_blockdev_sdram_init(&bd, &state, 0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_io_blockdev_sdram_init(&bd, &state, k_t_sdram_oversize));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdram_init(&bd, &state, k_t_sdram_blocks));
 
-    var caps: c.ra8_io_blockdev_caps_t = .{};
+    var caps: c.Ra8IoBlockdevCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(k_t_sdram_blocks, caps.block_count);
     try std.testing.expectEqual(@as(u8, c.k_ra8_io_erase_value_zero), caps.erase_value);
@@ -50,8 +50,8 @@ test "sdram backend" {
 }
 
 test "xspi geom validation" {
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_xspi_init(&bd, &state, 2, 0, 8, false));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_xspi_init(&bd, &state, 0, 1, 8, false));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_xspi_init(&bd, &state, 0, 0, 5, false));
@@ -64,8 +64,8 @@ test "xspi RMW round-trip" {
     c.ra8_fake_mmio_reset();
     c.ra8_fake_xspi_flash_install();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_xspi_init(&bd, &state, 0, 0, k_t_xspi_blocks, false));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_erase(&bd, 0, k_t_xspi_blocks));
 
@@ -91,8 +91,8 @@ test "xspi RMW round-trip" {
 }
 
 test "mram fence" {
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_mram_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevMramState = .{};
     const base: usize = c.k_ra8_io_mram_scratch_start;
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_mram_init(null, &state, base, k_t_mram_blocks, false));
@@ -103,7 +103,7 @@ test "mram fence" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_mram_init(&bd, &state, base, k_t_mram_oversize, false));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_mram_init(&bd, &state, base, k_t_mram_blocks, false));
 
-    var caps: c.ra8_io_blockdev_caps_t = .{};
+    var caps: c.Ra8IoBlockdevCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(k_t_mram_blocks, caps.block_count);
     try std.testing.expectEqual(@as(u8, c.k_ra8_io_erase_value_ones), caps.erase_value);
@@ -121,8 +121,8 @@ test "mram fence" {
 }
 
 test "mram oob and init extended" {
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_mram_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevMramState = .{};
     const base: usize = c.k_ra8_io_mram_scratch_start;
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_mram_init(&bd, &state, base, 0, false));
@@ -145,15 +145,15 @@ test "mram write and erase" {
 
     c.ra8_mram_reg8(c.k_ra8_mram_off_mrcps).* = c.k_ra8_mrcps_mask_prgbsyc;
 
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_mram_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevMramState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_mram_init(&bd, &state, base, k_t_mram_blocks, false));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_io_blockdev_write(&bd, 0, 1, &src));
 
     c.ra8_mram_reg8(c.k_ra8_mram_off_mrcps).* = c.k_ra8_mrcps_mask_abufemp;
 
-    var bd_ro: c.ra8_io_blockdev_t = .{};
-    var state_ro: c.ra8_io_blockdev_mram_state_t = .{};
+    var bd_ro: c.Ra8IoBlockdev = .{};
+    var state_ro: c.Ra8IoBlockdevMramState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_mram_init(&bd_ro, &state_ro, base, k_t_mram_blocks, true));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_blockdev_write(&bd_ro, 0, 1, &src));
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_io_blockdev_write(&bd, 0, k_t_mram_blocks + 1, &src));
@@ -177,10 +177,10 @@ test "mram write and erase" {
 }
 
 test "sdspi/sdhi bind" {
-    var bd: c.ra8_io_blockdev_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_sdspi_init(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdspi_init(&bd));
-    var bd2: c.ra8_io_blockdev_t = .{};
+    var bd2: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_sdhi_init(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd2));
 }

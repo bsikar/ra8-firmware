@@ -7,19 +7,19 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_test_hmsc_psel_usbhs: c.ra8_psel_t = 0x14;
+const k_test_hmsc_psel_usbhs: c.Ra8Psel = 0x14;
 const k_test_hmsc_target_lun: u8 = 0;
 const k_test_hmsc_block_size: usize = 512;
 const k_test_hmsc_ctx_token: usize = 0x484D; // 'HM'
-const k_test_hmsc_bogus_speed: c.ra8_usb_speed_t = 9;
+const k_test_hmsc_bogus_speed: c.Ra8UsbSpeed = 9;
 
 var s_test_hmsc_attach_ctx: usize = 0;
-var s_test_hmsc_attach_device: c.ra8_usb_hmsc_device_t = .{};
+var s_test_hmsc_attach_device: c.Ra8UsbHmscDevice = .{};
 
-fn testHmscOnAttach(ctx: ?*anyopaque, device: [*c]const c.ra8_usb_hmsc_device_t) callconv(.c) void {
+fn testHmscOnAttach(ctx: ?*anyopaque, device: ?*const c.Ra8UsbHmscDevice) callconv(.c) void {
     s_test_hmsc_attach_ctx = @intFromPtr(ctx);
     if (device != null) {
-        s_test_hmsc_attach_device = device.*;
+        s_test_hmsc_attach_device = device.?.*;
     }
 }
 
@@ -34,7 +34,7 @@ fn resetWorld() void {
 // MC/DC: Decision `ra8_pfs_route_peripheral != ok` (ok vector).
 test "usb_host_msc_browse: PFS routes USBHS_VBUS sense" {
     resetWorld();
-    const pin: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_8);
+    const pin: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_8);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(pin, k_test_hmsc_psel_usbhs, "test.vbus_sns"));
 }
 
@@ -58,7 +58,7 @@ test "usb_host_msc_browse: init + attach_callback" {
 test "usb_host_msc_browse: inquiry + read_capacity call-shape" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_hs));
-    var resp: c.ra8_usb_hmsc_inquiry_response_t = .{};
+    var resp: c.Ra8UsbHmscInquiryResponse = .{};
     const e1 = c.ra8_usb_hmsc_inquiry(k_test_hmsc_target_lun, &resp);
     try std.testing.expect(e1 != c.k_ra8_err_invalid_arg);
     var blocks: u32 = 0;
@@ -91,6 +91,6 @@ test "usb_host_msc_browse: hmsc_close before init rejected" {
 // MC/DC: Failure-side vector for `ra8_pfs_route_peripheral != ok`.
 test "usb_host_msc_browse: PFS rejects out-of-range port" {
     resetWorld();
-    const bad_pin: c.ra8_port_pin_t = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
+    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
     try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, k_test_hmsc_psel_usbhs, "test.bad") != c.k_ra8_ok);
 }

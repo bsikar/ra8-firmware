@@ -24,7 +24,7 @@ const TestIoState = struct {
 
 var s_io: TestIoState = .{};
 
-fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c) c.ra8_err_t {
+fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestIoState = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_read != 0) {
@@ -41,11 +41,11 @@ fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c) c.ra8_
             st.regs[0] &= ~k_phy_bmcr_reset;
         }
     }
-    out.* = st.regs[reg];
+    out.?.* = st.regs[reg];
     return c.k_ra8_ok;
 }
 
-fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.ra8_err_t {
+fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestIoState = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_write != 0) {
@@ -65,7 +65,7 @@ fn prep() void {
     s_io = .{ .reset_reads_remaining = 1 };
 }
 
-fn makeCfg() c.ra8_ether_phy_cfg_t {
+fn makeCfg() c.Ra8EtherPhyCfg {
     return .{
         .io = .{
             .read = busRead,
@@ -128,7 +128,7 @@ test "link_status_get reflects BMSR + LPA" {
     s_io.regs[1] = 0x0004 | 0x0020;
     s_io.regs[k_phy_reg_link_partner] = k_phy_ability_100_full;
 
-    var link: c.ra8_ether_phy_link_t = .{};
+    var link: c.Ra8EtherPhyLink = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ether_phy_link_status_get(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
@@ -150,7 +150,7 @@ test "ops fail with not_initialized when closed" {
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_mdio_read(0, &v));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_mdio_write(0, 0));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_auto_negotiate_start());
-    var link: c.ra8_ether_phy_link_t = .{};
+    var link: c.Ra8EtherPhyLink = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_link_status_get(&link));
 }
 
@@ -159,7 +159,7 @@ test "ra8_ether_phy_link_status_get MC/DC: link_up && auto_neg_done" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_open(&cfg));
 
-    var link: c.ra8_ether_phy_link_t = .{};
+    var link: c.Ra8EtherPhyLink = .{};
 
     // V1: BMSR=0 -> link_up=0 -> C1=F, decision F. Speed stays no_link.
     s_io.regs[1] = 0x0000;

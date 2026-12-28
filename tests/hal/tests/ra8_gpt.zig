@@ -40,7 +40,7 @@ fn prepW35() void {
     s_gpt_cb_last_ctx = null;
 }
 
-fn makeGptCfg() c.ra8_gpt_cfg_t {
+fn makeGptCfg() c.Ra8GptCfg {
     return .{
         .mode = c.k_ra8_gpt_mode_saw_pwm,
         .prescaler = c.k_ra8_gpt_ps_div_4,
@@ -187,7 +187,7 @@ test "gpt set_duty bad sel" {
     prepW35();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_set_duty(k_channel_valid, @as(c.ra8_gpt_ccr_sel_t, 9), 0),
+        c.ra8_gpt_set_duty(k_channel_valid, @as(c.Ra8GptCcrSel, 9), 0),
     );
 }
 

@@ -11,7 +11,7 @@ pub const common = @import("hal_mocks_api");
 pub const soc = @import("ra8_regs");
 
 // ---- Re-exports from hal_mocks_api -------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -68,7 +68,7 @@ pub const ra8_err_is_ok = common.ra8_err_is_ok;
 pub const ra8_err_is_err = common.ra8_err_is_err;
 pub const ra8_err_to_str = common.ra8_err_to_str;
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
-pub const ra8_fake_mmio_limits_t = common.ra8_fake_mmio_limits_t;
+pub const Ra8FakeMmioLimits = common.Ra8FakeMmioLimits;
 pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
@@ -82,11 +82,11 @@ pub const ra8_fake_mmio_read_to_set32 = common.ra8_fake_mmio_read_to_set32;
 pub const ra8_fake_mmio_write1_clear32 = common.ra8_fake_mmio_write1_clear32;
 pub const ra8_fake_time_reset = common.ra8_fake_time_reset;
 pub const ra8_fake_time_advance_ms = common.ra8_fake_time_advance_ms;
-pub const ra8_elc_event_t = common.ra8_elc_event_t;
+pub const Ra8ElcEvent = common.Ra8ElcEvent;
 pub const ra8_fake_irq_fire = common.ra8_fake_irq_fire;
-pub const ra8_fake_world_limits_t = common.ra8_fake_world_limits_t;
+pub const Ra8FakeWorldLimits = common.Ra8FakeWorldLimits;
 pub const k_ra8_fake_world_max_regions = common.k_ra8_fake_world_max_regions;
-pub const ra8_fake_world_attr_t = common.ra8_fake_world_attr_t;
+pub const Ra8FakeWorldAttr = common.Ra8FakeWorldAttr;
 pub const k_ra8_fake_world_attr_secure = common.k_ra8_fake_world_attr_secure;
 pub const k_ra8_fake_world_attr_ns = common.k_ra8_fake_world_attr_ns;
 pub const ra8_fake_world_reset = common.ra8_fake_world_reset;
@@ -95,14 +95,14 @@ pub const ra8_fake_world_mark_s = common.ra8_fake_world_mark_s;
 pub const ra8_fake_world_check_ns_range = common.ra8_fake_world_check_ns_range;
 pub const ra8_fake_dma_memcpy = common.ra8_fake_dma_memcpy;
 pub const ra8_fake_dma_complete = common.ra8_fake_dma_complete;
-pub const ra8_fake_xspi_flash_vals_t = common.ra8_fake_xspi_flash_vals_t;
+pub const Ra8FakeXspiFlashVals = common.Ra8FakeXspiFlashVals;
 pub const k_ra8_fake_xspi_flash_bytes = common.k_ra8_fake_xspi_flash_bytes;
 pub const k_ra8_fake_xspi_flash_jedec_id = common.k_ra8_fake_xspi_flash_jedec_id;
 pub const k_ra8_fake_xspi_flash_status_idle = common.k_ra8_fake_xspi_flash_status_idle;
 pub const k_ra8_fake_xspi_flash_busy_forever = common.k_ra8_fake_xspi_flash_busy_forever;
 pub const ra8_fake_xspi_flash_install = common.ra8_fake_xspi_flash_install;
 pub const ra8_fake_xspi_flash_set_busy_polls = common.ra8_fake_xspi_flash_set_busy_polls;
-pub const ra8_hw_err_budget_t = common.ra8_hw_err_budget_t;
+pub const Ra8HwErrBudget = common.Ra8HwErrBudget;
 pub const k_ra8_hw_budget_short = common.k_ra8_hw_budget_short;
 pub const k_ra8_hw_budget_medium = common.k_ra8_hw_budget_medium;
 pub const k_ra8_hw_budget_long = common.k_ra8_hw_budget_long;
@@ -117,20 +117,20 @@ pub const ra8_delay_ms = common.ra8_delay_ms;
 pub const ra8_time_on_tick = common.ra8_time_on_tick;
 pub const ra8_now_ms = common.ra8_now_ms;
 pub const ra8_sleep_ms = common.ra8_sleep_ms;
-pub const ra8_mstp_t = common.ra8_mstp_t;
+pub const Ra8Mstp = common.Ra8Mstp;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_mstp_enable = common.ra8_mstp_enable;
 pub const ra8_mstp_disable = common.ra8_mstp_disable;
 pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
 pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
-pub const ra8_isr_slot_count_t = common.ra8_isr_slot_count_t;
+pub const Ra8IsrSlotCount = common.Ra8IsrSlotCount;
 pub const k_ra8_isr_slot_count = common.k_ra8_isr_slot_count;
-pub const ra8_isr_prio_t = common.ra8_isr_prio_t;
+pub const Ra8IsrPrio = common.Ra8IsrPrio;
 pub const k_ra8_isr_prio_max = common.k_ra8_isr_prio_max;
 pub const k_ra8_isr_prio_default = common.k_ra8_isr_prio_default;
-pub const ra8_isr_invalid_slot_t = common.ra8_isr_invalid_slot_t;
+pub const Ra8IsrInvalidSlot = common.Ra8IsrInvalidSlot;
 pub const k_ra8_isr_slot_none = common.k_ra8_isr_slot_none;
-pub const ra8_isr_handler_t = common.ra8_isr_handler_t;
+pub const Ra8IsrHandler = common.Ra8IsrHandler;
 pub const ra8_isr_init = common.ra8_isr_init;
 pub const ra8_isr_register = common.ra8_isr_register;
 pub const ra8_isr_unregister = common.ra8_isr_unregister;
@@ -140,16 +140,16 @@ pub const ra8_isr_lookup_slot = common.ra8_isr_lookup_slot;
 pub const ra8_isr_set_dtc = common.ra8_isr_set_dtc;
 pub const ra8_isr_globals_enable = common.ra8_isr_globals_enable;
 pub const ra8_isr_globals_disable = common.ra8_isr_globals_disable;
-pub const ra8_dma_channel_count_t = common.ra8_dma_channel_count_t;
+pub const Ra8DmaChannelCount = common.Ra8DmaChannelCount;
 pub const k_ra8_dma_channel_count = common.k_ra8_dma_channel_count;
-pub const ra8_dma_invalid_channel_t = common.ra8_dma_invalid_channel_t;
+pub const Ra8DmaInvalidChannel = common.Ra8DmaInvalidChannel;
 pub const k_ra8_dma_channel_none = common.k_ra8_dma_channel_none;
-pub const ra8_dmac_width_t = common.ra8_dmac_width_t;
+pub const Ra8DmacWidth = common.Ra8DmacWidth;
 pub const k_ra8_dmac_width_byte = common.k_ra8_dmac_width_byte;
 pub const k_ra8_dmac_width_half = common.k_ra8_dmac_width_half;
 pub const k_ra8_dmac_width_word = common.k_ra8_dmac_width_word;
-pub const ra8_dma_complete_fn_t = common.ra8_dma_complete_fn_t;
-pub const ra8_dma_request_t = common.ra8_dma_request_t;
+pub const Ra8DmaCompleteFn = common.Ra8DmaCompleteFn;
+pub const Ra8DmaRequest = common.Ra8DmaRequest;
 pub const ra8_dma_init = common.ra8_dma_init;
 pub const ra8_dma_deinit = common.ra8_dma_deinit;
 pub const ra8_dma_request = common.ra8_dma_request;
@@ -157,7 +157,7 @@ pub const ra8_dma_release = common.ra8_dma_release;
 pub const ra8_dma_channel_is_busy = common.ra8_dma_channel_is_busy;
 pub const ra8_dma_fake_peek_request = common.ra8_dma_fake_peek_request;
 pub const ra8_dma_dispatch_complete = common.ra8_dma_dispatch_complete;
-pub const ra8_port_t = common.ra8_port_t;
+pub const Ra8Port = common.Ra8Port;
 pub const k_ra8_port_0 = common.k_ra8_port_0;
 pub const k_ra8_port_1 = common.k_ra8_port_1;
 pub const k_ra8_port_2 = common.k_ra8_port_2;
@@ -175,7 +175,7 @@ pub const k_ra8_port_13 = common.k_ra8_port_13;
 pub const k_ra8_port_14 = common.k_ra8_port_14;
 pub const k_ra8_port_count = common.k_ra8_port_count;
 pub const k_ra8_port_max = common.k_ra8_port_max;
-pub const ra8_pin_t = common.ra8_pin_t;
+pub const Ra8Pin = common.Ra8Pin;
 pub const k_ra8_pin_0 = common.k_ra8_pin_0;
 pub const k_ra8_pin_1 = common.k_ra8_pin_1;
 pub const k_ra8_pin_2 = common.k_ra8_pin_2;
@@ -194,7 +194,7 @@ pub const k_ra8_pin_14 = common.k_ra8_pin_14;
 pub const k_ra8_pin_15 = common.k_ra8_pin_15;
 pub const k_ra8_pin_count = common.k_ra8_pin_count;
 pub const k_ra8_pin_max = common.k_ra8_pin_max;
-pub const ra8_port_pin_t = common.ra8_port_pin_t;
+pub const Ra8PortPin = common.Ra8PortPin;
 pub const k_ra8_pin_none = common.k_ra8_pin_none;
 pub const k_ra8_pin_led1 = common.k_ra8_pin_led1;
 pub const k_ra8_pin_led2 = common.k_ra8_pin_led2;
@@ -204,17 +204,17 @@ pub const k_ra8_pin_lcd_blen = common.k_ra8_pin_lcd_blen;
 pub const RA8_PIN = common.RA8_PIN;
 pub const RA8_PIN_PORT = common.RA8_PIN_PORT;
 pub const RA8_PIN_PIN = common.RA8_PIN_PIN;
-pub const ra8_pin_dir_t = common.ra8_pin_dir_t;
+pub const Ra8PinDir = common.Ra8PinDir;
 pub const k_ra8_dir_input = common.k_ra8_dir_input;
 pub const k_ra8_dir_output = common.k_ra8_dir_output;
-pub const ra8_level_t = common.ra8_level_t;
+pub const Ra8Level = common.Ra8Level;
 pub const k_ra8_level_low = common.k_ra8_level_low;
 pub const k_ra8_level_high = common.k_ra8_level_high;
-pub const ra8_pin_pull_t = common.ra8_pin_pull_t;
+pub const Ra8PinPull = common.Ra8PinPull;
 pub const k_ra8_pull_none = common.k_ra8_pull_none;
 pub const k_ra8_pull_up = common.k_ra8_pull_up;
 pub const k_ra8_pull_down = common.k_ra8_pull_down;
-pub const ra8_pin_drive_t = common.ra8_pin_drive_t;
+pub const Ra8PinDrive = common.Ra8PinDrive;
 pub const k_ra8_drive_low = common.k_ra8_drive_low;
 pub const k_ra8_drive_medium = common.k_ra8_drive_medium;
 pub const k_ra8_drive_high = common.k_ra8_drive_high;
@@ -224,13 +224,13 @@ pub const RA8_LOG_LEVEL_ERROR = common.RA8_LOG_LEVEL_ERROR;
 pub const RA8_LOG_LEVEL_WARN = common.RA8_LOG_LEVEL_WARN;
 pub const RA8_LOG_LEVEL_INFO = common.RA8_LOG_LEVEL_INFO;
 pub const RA8_LOG_LEVEL_DEBUG = common.RA8_LOG_LEVEL_DEBUG;
-pub const ra8_log_level_t = common.ra8_log_level_t;
+pub const Ra8LogLevel = common.Ra8LogLevel;
 pub const k_ra8_log_level_none = common.k_ra8_log_level_none;
 pub const k_ra8_log_level_error = common.k_ra8_log_level_error;
 pub const k_ra8_log_level_warn = common.k_ra8_log_level_warn;
 pub const k_ra8_log_level_info = common.k_ra8_log_level_info;
 pub const k_ra8_log_level_debug = common.k_ra8_log_level_debug;
-pub const ra8_log_byte_sink_fn_t = common.ra8_log_byte_sink_fn_t;
+pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
 pub const ra8_log_init = common.ra8_log_init;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 pub const ra8_log_emit_error = common.ra8_log_emit_error;
@@ -249,7 +249,7 @@ pub const ra8_log_error_val = common.ra8_log_error_val;
 pub const ra8_log_warn_val = common.ra8_log_warn_val;
 pub const ra8_log_info_val = common.ra8_log_info_val;
 pub const ra8_log_debug_val = common.ra8_log_debug_val;
-pub const ra8_board_memmap_base_t = common.ra8_board_memmap_base_t;
+pub const Ra8BoardMemmapBase = common.Ra8BoardMemmapBase;
 pub const k_ra8_board_mram_base = common.k_ra8_board_mram_base;
 pub const k_ra8_board_ofs_cfg_base = common.k_ra8_board_ofs_cfg_base;
 pub const k_ra8_board_ofs_otp_base = common.k_ra8_board_ofs_otp_base;
@@ -260,7 +260,7 @@ pub const k_ra8_board_noinit_base = common.k_ra8_board_noinit_base;
 pub const k_ra8_board_sdram_base = common.k_ra8_board_sdram_base;
 pub const k_ra8_board_ns_mram_base = common.k_ra8_board_ns_mram_base;
 pub const k_ra8_board_ns_sram_base = common.k_ra8_board_ns_sram_base;
-pub const ra8_board_memmap_size_t = common.ra8_board_memmap_size_t;
+pub const Ra8BoardMemmapSize = common.Ra8BoardMemmapSize;
 pub const k_ra8_board_mram_size = common.k_ra8_board_mram_size;
 pub const k_ra8_board_ofs_cfg_size = common.k_ra8_board_ofs_cfg_size;
 pub const k_ra8_board_ofs_otp_size = common.k_ra8_board_ofs_otp_size;
@@ -271,7 +271,7 @@ pub const k_ra8_board_noinit_size = common.k_ra8_board_noinit_size;
 pub const k_ra8_board_sdram_size = common.k_ra8_board_sdram_size;
 pub const k_ra8_board_ns_mram_size = common.k_ra8_board_ns_mram_size;
 pub const k_ra8_board_ns_sram_size = common.k_ra8_board_ns_sram_size;
-pub const ra8_target_model_bus_t = common.ra8_target_model_bus_t;
+pub const Ra8TargetModelBus = common.Ra8TargetModelBus;
 pub const k_ra8_periph_bus_base_addr = common.k_ra8_periph_bus_base_addr;
 pub const k_ra8_idau_ns_alias_offset = common.k_ra8_idau_ns_alias_offset;
 pub const k_ra8_periph_bus_ns_base_addr = common.k_ra8_periph_bus_ns_base_addr;
@@ -398,14 +398,14 @@ pub const k_ra8_gfdcfg_bit_niso = soc.canfd.k_ra8_gfdcfg_bit_niso;
 pub const k_ra8_gsts_bit_graminit = soc.canfd.k_ra8_gsts_bit_graminit;
 pub const k_ra8_rfpctr_value_ack = soc.canfd.k_ra8_rfpctr_value_ack;
 pub const k_ra8_rfsts_bit_empty = soc.canfd.k_ra8_rfsts_bit_empty;
-pub const r_canfd_t = soc.canfd.r_canfd_t;
+pub const RCanfd = soc.canfd.r_canfd_t;
 pub const ra8_canfd = soc.canfd.ra8_canfd;
-pub const ra8_ctms_mode_t = soc.canfd.ra8_ctms_mode_t;
+pub const Ra8CtmsMode = soc.canfd.ra8_ctms_mode_t;
 
 // soc.cgc
 pub const k_ra8_hococr_hcstp = soc.cgc.k_ra8_hococr_hcstp;
 pub const k_ra8_plodiv_div4 = soc.cgc.k_ra8_plodiv_div4;
-pub const ra8_plodiv_t = soc.cgc.ra8_plodiv_t;
+pub const Ra8Plodiv = soc.cgc.ra8_plodiv_t;
 
 // soc.dac_b
 pub const k_ra8_dacr0_mask_dacen = soc.dac_b.k_ra8_dacr0_mask_dacen;
@@ -480,7 +480,7 @@ pub const k_ra8_glcdc_off_panel_dtha = soc.glcdc.k_ra8_glcdc_off_panel_dtha;
 pub const k_ra8_glcdc_off_sys_cfg = soc.glcdc.k_ra8_glcdc_off_sys_cfg;
 pub const k_ra8_glcdc_off_sys_stat = soc.glcdc.k_ra8_glcdc_off_sys_stat;
 pub const ra8_glcdc_gam_regs = soc.glcdc.ra8_glcdc_gam_regs;
-pub const ra8_glcdc_pixel_fmt_t = soc.glcdc.ra8_glcdc_pixel_fmt_t;
+pub const Ra8GlcdcPixelFmt = soc.glcdc.ra8_glcdc_pixel_fmt_t;
 pub const ra8_glcdc_reg32 = soc.glcdc.ra8_glcdc_reg32;
 
 // soc.gpt
@@ -498,7 +498,7 @@ pub const k_ra8_i2c_msk_icsr2_nackf = soc.i2c.k_ra8_i2c_msk_icsr2_nackf;
 pub const k_ra8_i2c_msk_icsr2_rdrf = soc.i2c.k_ra8_i2c_msk_icsr2_rdrf;
 pub const k_ra8_i2c_msk_icsr2_tdre = soc.i2c.k_ra8_i2c_msk_icsr2_tdre;
 pub const k_ra8_i2c_msk_icsr2_tend = soc.i2c.k_ra8_i2c_msk_icsr2_tend;
-pub const r_i2c_regs_t = soc.i2c.r_i2c_regs_t;
+pub const RI2cRegs = soc.i2c.r_i2c_regs_t;
 pub const ra8_i2c_regs = soc.i2c.ra8_i2c_regs;
 
 // soc.i3c
@@ -516,7 +516,7 @@ pub const k_ra8_i3c_i2c_msk_cndctl_spcnd = soc.i3c_i2c.k_ra8_i3c_i2c_msk_cndctl_
 pub const k_ra8_i3c_i2c_msk_cndctl_stcnd = soc.i3c_i2c.k_ra8_i3c_i2c_msk_cndctl_stcnd;
 pub const k_ra8_i3c_i2c_msk_ntst_rdbff0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
 pub const k_ra8_i3c_i2c_msk_ntst_tdbef0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0;
-pub const r_i3c_i2c_regs_t = soc.i3c_i2c.r_i3c_i2c_regs_t;
+pub const RI3cI2cRegs = soc.i3c_i2c.r_i3c_i2c_regs_t;
 
 // soc.icu
 pub const k_ra8_icu_fclksel_pclkb = soc.icu.k_ra8_icu_fclksel_pclkb;
@@ -528,10 +528,10 @@ pub const k_ra8_icu_irqmd_rising = soc.icu.k_ra8_icu_irqmd_rising;
 pub const k_ra8_ielsr_dtce_mask = soc.icu.k_ra8_ielsr_dtce_mask;
 pub const k_ra8_ielsr_iels_mask = soc.icu.k_ra8_ielsr_iels_mask;
 pub const k_ra8_ielsr_ir_mask = soc.icu.k_ra8_ielsr_ir_mask;
-pub const ra8_icu_fclksel_t = soc.icu.ra8_icu_fclksel_t;
+pub const Ra8IcuFclksel = soc.icu.ra8_icu_fclksel_t;
 pub const ra8_icu_ielsr = soc.icu.ra8_icu_ielsr;
 pub const ra8_icu_irqcr = soc.icu.ra8_icu_irqcr;
-pub const ra8_icu_irqmd_t = soc.icu.ra8_icu_irqmd_t;
+pub const Ra8IcuIrqmd = soc.icu.ra8_icu_irqmd_t;
 pub const ra8_icu_nmiclr = soc.icu.ra8_icu_nmiclr;
 pub const ra8_icu_nmier = soc.icu.ra8_icu_nmier;
 pub const ra8_icu_nmisr = soc.icu.ra8_icu_nmisr;
@@ -569,16 +569,16 @@ pub const k_ra8_ipcsar_mask_saipcir2 = soc.ipc.k_ra8_ipcsar_mask_saipcir2;
 pub const k_ra8_ipcsar_mask_saipcnmi1 = soc.ipc.k_ra8_ipcsar_mask_saipcnmi1;
 pub const k_ra8_ipcsar_mask_saipcsem1 = soc.ipc.k_ra8_ipcsar_mask_saipcsem1;
 pub const ra8_ipc_channel = soc.ipc.ra8_ipc_channel;
-pub const ra8_ipc_core_id_t = soc.ipc.ra8_ipc_core_id_t;
+pub const Ra8IpcCoreId = soc.ipc.ra8_ipc_core_id_t;
 pub const ra8_ipc_ipcpar = soc.ipc.ra8_ipc_ipcpar;
 pub const ra8_ipc_ipcsar = soc.ipc.ra8_ipc_ipcsar;
 pub const ra8_ipc_nmi = soc.ipc.ra8_ipc_nmi;
 pub const ra8_ipc_sem = soc.ipc.ra8_ipc_sem;
-pub const ra8_ipc_sem_attr_group_t = soc.ipc.ra8_ipc_sem_attr_group_t;
+pub const Ra8IpcSemAttrGroup = soc.ipc.ra8_ipc_sem_attr_group_t;
 
 // soc.iwdt
 pub const k_ra8_iwdt_refresh_b = soc.iwdt.k_ra8_iwdt_refresh_b;
-pub const r_iwdt_regs_t = soc.iwdt.r_iwdt_regs_t;
+pub const RIwdtRegs = soc.iwdt.r_iwdt_regs_t;
 pub const ra8_iwdt = soc.iwdt.ra8_iwdt;
 
 // soc.lpm
@@ -650,15 +650,15 @@ pub const k_ra8_sleep_mode_deep_standby_2 = soc.lpm.k_ra8_sleep_mode_deep_standb
 pub const k_ra8_sleep_mode_deep_standby_3 = soc.lpm.k_ra8_sleep_mode_deep_standby_3;
 pub const k_ra8_sleep_mode_sleep = soc.lpm.k_ra8_sleep_mode_sleep;
 pub const k_ra8_sleep_mode_software_std = soc.lpm.k_ra8_sleep_mode_software_std;
-pub const ra8_lpm_dcssmode_t = soc.lpm.ra8_lpm_dcssmode_t;
-pub const ra8_lpm_dpsier_idx_t = soc.lpm.ra8_lpm_dpsier_idx_t;
+pub const Ra8LpmDcssmode = soc.lpm.ra8_lpm_dcssmode_t;
+pub const Ra8LpmDpsierIdx = soc.lpm.ra8_lpm_dpsier_idx_t;
 pub const ra8_lpm_icu_reg32 = soc.lpm.ra8_lpm_icu_reg32;
-pub const ra8_lpm_ldo_state_t = soc.lpm.ra8_lpm_ldo_state_t;
+pub const Ra8LpmLdoState = soc.lpm.ra8_lpm_ldo_state_t;
 pub const ra8_lpm_scb_scr = soc.lpm.ra8_lpm_scb_scr;
-pub const ra8_lpm_sscr1_ss2lp_t = soc.lpm.ra8_lpm_sscr1_ss2lp_t;
+pub const Ra8LpmSscr1Ss2lp = soc.lpm.ra8_lpm_sscr1_ss2lp_t;
 pub const ra8_lpm_sysc_reg16 = soc.lpm.ra8_lpm_sysc_reg16;
 pub const ra8_lpm_sysc_reg8 = soc.lpm.ra8_lpm_sysc_reg8;
-pub const ra8_sleep_mode_t = soc.lpm.ra8_sleep_mode_t;
+pub const Ra8SleepMode = soc.lpm.ra8_sleep_mode_t;
 
 // soc.mipi_csi
 pub const k_ra8_mipi_csi_dlie_all_mask = soc.mipi_csi.k_ra8_mipi_csi_dlie_all_mask;
@@ -750,7 +750,7 @@ pub const k_ra8_mipi_csi_vlsien_x2 = soc.mipi_csi.k_ra8_mipi_csi_vlsien_x2;
 pub const k_ra8_mipi_csi_vlsien_x4 = soc.mipi_csi.k_ra8_mipi_csi_vlsien_x4;
 pub const ra8_mipi_csi_reg32 = soc.mipi_csi.ra8_mipi_csi_reg32;
 pub const ra8_mipi_csi_vc_off = soc.mipi_csi.ra8_mipi_csi_vc_off;
-pub const ra8_mipi_csi_vlsien_t = soc.mipi_csi.ra8_mipi_csi_vlsien_t;
+pub const Ra8MipiCsiVlsien = soc.mipi_csi.ra8_mipi_csi_vlsien_t;
 
 // soc.mipi_dsi
 pub const k_ra8_mipi_dsi_bta_none = soc.mipi_dsi.k_ra8_mipi_dsi_bta_none;
@@ -796,7 +796,7 @@ pub const k_ra8_mipi_dsi_vmsr_vbufovf = soc.mipi_dsi.k_ra8_mipi_dsi_vmsr_vbufovf
 pub const k_ra8_mipi_dsi_vmsr_vbufudf = soc.mipi_dsi.k_ra8_mipi_dsi_vmsr_vbufudf;
 pub const k_ra8_mipi_dsi_vmsr_virdy = soc.mipi_dsi.k_ra8_mipi_dsi_vmsr_virdy;
 pub const ra8_mipi_dsi = soc.mipi_dsi.ra8_mipi_dsi;
-pub const ra8_mipi_dsi_bta_t = soc.mipi_dsi.ra8_mipi_dsi_bta_t;
+pub const Ra8MipiDsiBta = soc.mipi_dsi.ra8_mipi_dsi_bta_t;
 
 // soc.mrms
 pub const k_ra8_mrcpfb_disable = soc.mrms.k_ra8_mrcpfb_disable;
@@ -820,7 +820,7 @@ pub const k_ra8_pfs_mask_pcr = soc.pfs.k_ra8_pfs_mask_pcr;
 pub const k_ra8_pfs_mask_pdr = soc.pfs.k_ra8_pfs_mask_pdr;
 pub const k_ra8_pfs_mask_pmr = soc.pfs.k_ra8_pfs_mask_pmr;
 pub const k_ra8_pfs_mask_podr = soc.pfs.k_ra8_pfs_mask_podr;
-pub const ra8_pfs_dscr_t = soc.pfs.ra8_pfs_dscr_t;
+pub const Ra8PfsDscr = soc.pfs.ra8_pfs_dscr_t;
 pub const ra8_pfs_pmn = soc.pfs.ra8_pfs_pmn;
 
 // soc.port
@@ -853,117 +853,117 @@ pub const ra8_sys_vscr = soc.system.ra8_sys_vscr;
 
 // soc.tsn
 pub const k_ra8_tsn_cal_base_addr = soc.tsn.k_ra8_tsn_cal_base_addr;
-pub const r_tsn_cal_regs_t = soc.tsn.r_tsn_cal_regs_t;
+pub const RTsnCalRegs = soc.tsn.r_tsn_cal_regs_t;
 
 // soc.ulpt
 pub const ra8_ulpt = soc.ulpt.ra8_ulpt;
 
 // ---- ra8_adc.h -------------------------------------------------------------
-pub const ra8_adc_resolution_t = u8;
-pub const k_ra8_adc_res_16bit: ra8_adc_resolution_t = 0;
-pub const k_ra8_adc_res_14bit: ra8_adc_resolution_t = 1;
-pub const k_ra8_adc_res_12bit: ra8_adc_resolution_t = 2;
-pub const k_ra8_adc_res_10bit: ra8_adc_resolution_t = 3;
+pub const Ra8AdcResolution = u8;
+pub const k_ra8_adc_res_16bit: Ra8AdcResolution = 0;
+pub const k_ra8_adc_res_14bit: Ra8AdcResolution = 1;
+pub const k_ra8_adc_res_12bit: Ra8AdcResolution = 2;
+pub const k_ra8_adc_res_10bit: Ra8AdcResolution = 3;
 
-pub const ra8_adc_trigger_t = u8;
-pub const k_ra8_adc_trig_software: ra8_adc_trigger_t = 0;
-pub const k_ra8_adc_trig_external: ra8_adc_trigger_t = 1;
-pub const k_ra8_adc_trig_elc: ra8_adc_trigger_t = 2;
+pub const Ra8AdcTrigger = u8;
+pub const k_ra8_adc_trig_software: Ra8AdcTrigger = 0;
+pub const k_ra8_adc_trig_external: Ra8AdcTrigger = 1;
+pub const k_ra8_adc_trig_elc: Ra8AdcTrigger = 2;
 
-pub const ra8_adc_cfg_t = extern struct {
-    resolution: ra8_adc_resolution_t = 0,
-    trigger: ra8_adc_trigger_t = 0,
+pub const Ra8AdcCfg = extern struct {
+    resolution: Ra8AdcResolution = 0,
+    trigger: Ra8AdcTrigger = 0,
     right_aligned: bool = false,
     scan_mode: bool = false,
 };
 
-pub const ra8_adc_status_mask_t = u16;
-pub const k_ra8_adc_status_none: ra8_adc_status_mask_t = 0x0000;
-pub const k_ra8_adc_status_busy: ra8_adc_status_mask_t = 0x8000;
-pub const k_ra8_adc_status_ie: ra8_adc_status_mask_t = 0x1000;
+pub const Ra8AdcStatusMask = u16;
+pub const k_ra8_adc_status_none: Ra8AdcStatusMask = 0x0000;
+pub const k_ra8_adc_status_busy: Ra8AdcStatusMask = 0x8000;
+pub const k_ra8_adc_status_ie: Ra8AdcStatusMask = 0x1000;
 
-pub const ra8_adc_complete_fn_t = ?*const fn (?*anyopaque, u16) callconv(.c) void;
+pub const Ra8AdcCompleteFn = ?*const fn (?*anyopaque, u16) callconv(.c) void;
 
-pub const ra8_adc_trigger_src_t = u8;
-pub const k_ra8_adc_trig_src_software: ra8_adc_trigger_src_t = 0;
-pub const k_ra8_adc_trig_src_elc: ra8_adc_trigger_src_t = 1;
-pub const k_ra8_adc_trig_src_gpt: ra8_adc_trigger_src_t = 2;
-pub const k_ra8_adc_trig_src_pin: ra8_adc_trigger_src_t = 3;
+pub const Ra8AdcTriggerSrc = u8;
+pub const k_ra8_adc_trig_src_software: Ra8AdcTriggerSrc = 0;
+pub const k_ra8_adc_trig_src_elc: Ra8AdcTriggerSrc = 1;
+pub const k_ra8_adc_trig_src_gpt: Ra8AdcTriggerSrc = 2;
+pub const k_ra8_adc_trig_src_pin: Ra8AdcTriggerSrc = 3;
 
-pub const ra8_adc_priority_t = u8;
-pub const k_ra8_adc_priority_low: ra8_adc_priority_t = 0;
-pub const k_ra8_adc_priority_high: ra8_adc_priority_t = 1;
+pub const Ra8AdcPriority = u8;
+pub const k_ra8_adc_priority_low: Ra8AdcPriority = 0;
+pub const k_ra8_adc_priority_high: Ra8AdcPriority = 1;
 
-pub const ra8_adc_oversample_t = u8;
-pub const k_ra8_adc_oversample_off: ra8_adc_oversample_t = 0;
-pub const k_ra8_adc_oversample_4x: ra8_adc_oversample_t = 1;
-pub const k_ra8_adc_oversample_16x: ra8_adc_oversample_t = 2;
-pub const k_ra8_adc_oversample_64x: ra8_adc_oversample_t = 3;
+pub const Ra8AdcOversample = u8;
+pub const k_ra8_adc_oversample_off: Ra8AdcOversample = 0;
+pub const k_ra8_adc_oversample_4x: Ra8AdcOversample = 1;
+pub const k_ra8_adc_oversample_16x: Ra8AdcOversample = 2;
+pub const k_ra8_adc_oversample_64x: Ra8AdcOversample = 3;
 
-pub const ra8_adc_scan_group_caps_t = u8;
-pub const k_ra8_adc_scan_group_max_channels: ra8_adc_scan_group_caps_t = 8;
+pub const Ra8AdcScanGroupCaps = u8;
+pub const k_ra8_adc_scan_group_max_channels: Ra8AdcScanGroupCaps = 8;
 
-pub const ra8_adc_scan_group_cfg_t = extern struct {
+pub const Ra8AdcScanGroupCfg = extern struct {
     num_channels: u8 = 0,
     channels: [k_ra8_adc_scan_group_max_channels]u8 = @splat(0),
-    trigger: ra8_adc_trigger_src_t = 0,
-    priority: ra8_adc_priority_t = 0,
+    trigger: Ra8AdcTriggerSrc = 0,
+    priority: Ra8AdcPriority = 0,
 };
 
-pub const ra8_adc_selfdiag_mode_t = u8;
-pub const k_ra8_adc_selfdiag_mode_1: ra8_adc_selfdiag_mode_t = 1;
-pub const k_ra8_adc_selfdiag_mode_2: ra8_adc_selfdiag_mode_t = 2;
-pub const k_ra8_adc_selfdiag_mode_3: ra8_adc_selfdiag_mode_t = 3;
+pub const Ra8AdcSelfdiagMode = u8;
+pub const k_ra8_adc_selfdiag_mode_1: Ra8AdcSelfdiagMode = 1;
+pub const k_ra8_adc_selfdiag_mode_2: Ra8AdcSelfdiagMode = 2;
+pub const k_ra8_adc_selfdiag_mode_3: Ra8AdcSelfdiagMode = 3;
 
-pub const ra8_adc_internal_chan_t = u8;
-pub const k_ra8_adc_chan_temperature: ra8_adc_internal_chan_t = 0x64;
-pub const k_ra8_adc_chan_int_ref_volt: ra8_adc_internal_chan_t = 0x65;
+pub const Ra8AdcInternalChan = u8;
+pub const k_ra8_adc_chan_temperature: Ra8AdcInternalChan = 0x64;
+pub const k_ra8_adc_chan_int_ref_volt: Ra8AdcInternalChan = 0x65;
 
-pub extern fn ra8_adc_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_init_configured(cfg: ?*const ra8_adc_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_read_channel(channel: u8, out_raw: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_set_resolution(resolution: ra8_adc_resolution_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_get_status(out_mask: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_clear_status() callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_attach_handler(fn_cb: ra8_adc_complete_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_exit_stop() callconv(.c) ra8_err_t;
+pub extern fn ra8_adc_init() callconv(.c) Ra8Err;
+pub extern fn ra8_adc_init_configured(cfg: ?*const Ra8AdcCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_adc_read_channel(channel: u8, out_raw: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_set_resolution(resolution: Ra8AdcResolution) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_get_status(out_mask: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_clear_status() callconv(.c) Ra8Err;
+pub extern fn ra8_adc_attach_handler(fn_cb: Ra8AdcCompleteFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_enter_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_adc_exit_stop() callconv(.c) Ra8Err;
 pub extern fn ra8_adc_dispatch_cnv_end(channel: u8) callconv(.c) void;
-pub extern fn ra8_adc_configure_scan_group(group: u8, cfg: ?*const ra8_adc_scan_group_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_start_group(group: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_stop_group(group: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_read_group_results(group: u8, out_buf: ?[*]u16, out_count: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_set_continuous_scan(group: u8, enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_set_compare_window(channel: u8, low: u16, high: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_set_oversampling(channel: u8, mode: ra8_adc_oversample_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_self_diagnose(mode: ra8_adc_selfdiag_mode_t, out_code: ?*u16, out_pass: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_adc_read_internal_channel(chan: ra8_adc_internal_chan_t, out_raw: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn ra8_adc_configure_scan_group(group: u8, cfg: ?*const Ra8AdcScanGroupCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_start_group(group: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_stop_group(group: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_read_group_results(group: u8, out_buf: ?[*]u16, out_count: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_set_continuous_scan(group: u8, enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_set_compare_window(channel: u8, low: u16, high: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_set_oversampling(channel: u8, mode: Ra8AdcOversample) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_self_diagnose(mode: Ra8AdcSelfdiagMode, out_code: ?*u16, out_pass: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_adc_read_internal_channel(chan: Ra8AdcInternalChan, out_raw: ?*u16) callconv(.c) Ra8Err;
 
 // ---- ra8_tsn.h -------------------------------------------------------------
-pub const ra8_tsn_cal_temp_t = i16;
-pub const k_ra8_tsn_cal_temp_high_125: ra8_tsn_cal_temp_t = 125;
-pub const k_ra8_tsn_cal_temp_high_105: ra8_tsn_cal_temp_t = 105;
-pub const k_ra8_tsn_cal_temp_low_n40: ra8_tsn_cal_temp_t = -40;
+pub const Ra8TsnCalTemp = i16;
+pub const k_ra8_tsn_cal_temp_high_125: Ra8TsnCalTemp = 125;
+pub const k_ra8_tsn_cal_temp_high_105: Ra8TsnCalTemp = 105;
+pub const k_ra8_tsn_cal_temp_low_n40: Ra8TsnCalTemp = -40;
 
-pub const ra8_tsn_config_t = extern struct {
-    high_ref_degc: ra8_tsn_cal_temp_t = 0,
-    low_ref_degc: ra8_tsn_cal_temp_t = 0,
+pub const Ra8TsnConfig = extern struct {
+    high_ref_degc: Ra8TsnCalTemp = 0,
+    low_ref_degc: Ra8TsnCalTemp = 0,
     stab_us: u16 = 0,
 };
 
-pub extern fn ra8_tsn_init(cfg: ?*const ra8_tsn_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_read_raw(raw: u16, out_code: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_convert_to_milli_c(raw_code: u16, out_milli_c: ?*i32) callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_read_die_temp_milli_c(out_milli_c: ?*i32) callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_get_status(out_tscr: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_clear_status() callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_tsn_exit_stop() callconv(.c) ra8_err_t;
+pub extern fn ra8_tsn_init(cfg: ?*const Ra8TsnConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_read_raw(raw: u16, out_code: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_convert_to_milli_c(raw_code: u16, out_milli_c: ?*i32) callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_read_die_temp_milli_c(out_milli_c: ?*i32) callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_get_status(out_tscr: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_clear_status() callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_enter_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_tsn_exit_stop() callconv(.c) Ra8Err;
 
 // ---- ra8_canfd.h -----------------------------------------------------------
-pub const ra8_canfd_frame_t = extern struct {
+pub const Ra8CanfdFrame = extern struct {
     id: u32 = 0,
     dlc: u8 = 0,
     is_extended: u8 = 0,
@@ -972,12 +972,12 @@ pub const ra8_canfd_frame_t = extern struct {
     data: [k_ra8_canfd_data_bytes_max]u8 = @splat(0),
 };
 
-pub const ra8_canfd_event_fn_t = ?*const fn (?*anyopaque, u8, u32) callconv(.c) void;
+pub const Ra8CanfdEventFn = ?*const fn (?*anyopaque, u8, u32) callconv(.c) void;
 
-pub const ra8_canfd_afl_capacity_t = u8;
-pub const k_ra8_canfd_afl_rule_capacity: ra8_canfd_afl_capacity_t = 16;
+pub const Ra8CanfdAflCapacity = u8;
+pub const k_ra8_canfd_afl_rule_capacity: Ra8CanfdAflCapacity = 16;
 
-pub const ra8_canfd_afl_rule_t = extern struct {
+pub const Ra8CanfdAflRule = extern struct {
     id: u32 = 0,
     mask: u32 = 0,
     extended: bool = false,
@@ -985,232 +985,232 @@ pub const ra8_canfd_afl_rule_t = extern struct {
     target_rx: u8 = 0,
 };
 
-pub const ra8_canfd_tdc_cfg_t = extern struct {
+pub const Ra8CanfdTdcCfg = extern struct {
     enable: bool = false,
     manual: bool = false,
     offset: u8 = 0,
 };
 
-pub extern fn ra8_canfd_init(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_transmit(channel: u8, frame: ?*const ra8_canfd_frame_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_receive(channel: u8, out_frame: ?*ra8_canfd_frame_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_get_error_state(channel: u8, tx_err: ?*u8, rx_err: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_get_status(channel: u8, out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_clear_status(channel: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_attach_handler(fn_cb: ra8_canfd_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_canfd_init(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_transmit(channel: u8, frame: ?*const Ra8CanfdFrame) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_receive(channel: u8, out_frame: ?*Ra8CanfdFrame) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_get_error_state(channel: u8, tx_err: ?*u8, rx_err: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_get_status(channel: u8, out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_clear_status(channel: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_attach_handler(fn_cb: Ra8CanfdEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_canfd_dispatch(channel: u8) callconv(.c) void;
-pub extern fn ra8_canfd_filter_set(filter_id: u16, accept_id: u32, mask: u32, dlc: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_set_accept_filter(channel: u8, rules: ?[*]const ra8_canfd_afl_rule_t, count: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_set_brs(channel: u8, fast_bitrate: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_set_tdc(channel: u8, cfg: ?*const ra8_canfd_tdc_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_set_iso_mode(enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_set_test_mode(channel: u8, mode: c_uint) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_enter_stop(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_exit_stop(channel: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_canfd_filter_set(filter_id: u16, accept_id: u32, mask: u32, dlc: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_set_accept_filter(channel: u8, rules: ?[*]const Ra8CanfdAflRule, count: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_set_brs(channel: u8, fast_bitrate: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_set_tdc(channel: u8, cfg: ?*const Ra8CanfdTdcCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_set_iso_mode(enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_set_test_mode(channel: u8, mode: c_uint) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_enter_stop(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_exit_stop(channel: u8) callconv(.c) Ra8Err;
 
 // ---- ra8_cgc.h -------------------------------------------------------------
-pub const ra8_clock_id_t = u8;
-pub const k_ra8_clock_id_cpuclk0: ra8_clock_id_t = 0;
-pub const k_ra8_clock_id_cpuclk1: ra8_clock_id_t = 1;
-pub const k_ra8_clock_id_iclk: ra8_clock_id_t = 2;
-pub const k_ra8_clock_id_pclka: ra8_clock_id_t = 3;
-pub const k_ra8_clock_id_pclkb: ra8_clock_id_t = 4;
-pub const k_ra8_clock_id_pclkc: ra8_clock_id_t = 5;
-pub const k_ra8_clock_id_pclkd: ra8_clock_id_t = 6;
-pub const k_ra8_clock_id_pclke: ra8_clock_id_t = 7;
-pub const k_ra8_clock_id_fclk: ra8_clock_id_t = 8;
-pub const k_ra8_clock_id_mriclk: ra8_clock_id_t = 9;
+pub const Ra8ClockId = u8;
+pub const k_ra8_clock_id_cpuclk0: Ra8ClockId = 0;
+pub const k_ra8_clock_id_cpuclk1: Ra8ClockId = 1;
+pub const k_ra8_clock_id_iclk: Ra8ClockId = 2;
+pub const k_ra8_clock_id_pclka: Ra8ClockId = 3;
+pub const k_ra8_clock_id_pclkb: Ra8ClockId = 4;
+pub const k_ra8_clock_id_pclkc: Ra8ClockId = 5;
+pub const k_ra8_clock_id_pclkd: Ra8ClockId = 6;
+pub const k_ra8_clock_id_pclke: Ra8ClockId = 7;
+pub const k_ra8_clock_id_fclk: Ra8ClockId = 8;
+pub const k_ra8_clock_id_mriclk: Ra8ClockId = 9;
 
-pub const ra8_cgc_ostd_fn_t = ?*const fn (?*anyopaque) callconv(.c) void;
+pub const Ra8CgcOstdFn = ?*const fn (?*anyopaque) callconv(.c) void;
 
-pub extern fn ra8_cgc_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_npuclk_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_use_hoco() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_get_clock_hz(id: ra8_clock_id_t, out_hz: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_switch_pll1_target(new_cpuclk_hz: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_enable_stop_detection(handler: ra8_cgc_ostd_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_disable_stop_detection() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_eswclk_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_eswclk_hz(out_hz: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: ra8_plodiv_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) ra8_err_t;
+pub extern fn ra8_cgc_init() callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_npuclk_init() callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_use_hoco() callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_get_clock_hz(id: Ra8ClockId, out_hz: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_switch_pll1_target(new_cpuclk_hz: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_enable_stop_detection(handler: Ra8CgcOstdFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_disable_stop_detection() callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_eswclk_init() callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_eswclk_hz(out_hz: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: Ra8Plodiv) callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) Ra8Err;
 pub extern fn ra8_cgc_fake_trigger_stop_detection() callconv(.c) void;
 
 // ---- ra8_dac_b.h -----------------------------------------------------------
-pub const ra8_dac_b_vref_t = u8;
-pub const k_ra8_dac_b_vref_normal: ra8_dac_b_vref_t = 0;
-pub const k_ra8_dac_b_vref_low: ra8_dac_b_vref_t = 1;
+pub const Ra8DacBVref = u8;
+pub const k_ra8_dac_b_vref_normal: Ra8DacBVref = 0;
+pub const k_ra8_dac_b_vref_low: Ra8DacBVref = 1;
 
-pub const ra8_dac_b_data_format_t = u8;
-pub const k_ra8_dac_b_format_right: ra8_dac_b_data_format_t = 0;
-pub const k_ra8_dac_b_format_left: ra8_dac_b_data_format_t = 1;
+pub const Ra8DacBDataFormat = u8;
+pub const k_ra8_dac_b_format_right: Ra8DacBDataFormat = 0;
+pub const k_ra8_dac_b_format_left: Ra8DacBDataFormat = 1;
 
-pub const ra8_dac_b_cfg_t = extern struct {
-    vref: ra8_dac_b_vref_t = 0,
-    data_format: ra8_dac_b_data_format_t = 0,
+pub const Ra8DacBCfg = extern struct {
+    vref: Ra8DacBVref = 0,
+    data_format: Ra8DacBDataFormat = 0,
     internal_output_enabled: bool = false,
     enable_channel0: bool = false,
     enable_channel1: bool = false,
 };
 
-pub const ra8_dac_b_update_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+pub const Ra8DacBUpdateFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
-pub extern fn ra8_dac_b_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_init_configured(cfg: ?*const ra8_dac_b_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_write(channel: u8, value: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_set_vref(vref: ra8_dac_b_vref_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_set_output_enable(channel: u8, enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_get_status(out_mask: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_clear_status() callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_attach_handler(fn_cb: ra8_dac_b_update_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_dac_b_exit_stop() callconv(.c) ra8_err_t;
+pub extern fn ra8_dac_b_init() callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_init_configured(cfg: ?*const Ra8DacBCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_write(channel: u8, value: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_set_vref(vref: Ra8DacBVref) callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_set_output_enable(channel: u8, enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_get_status(out_mask: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_clear_status() callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_attach_handler(fn_cb: Ra8DacBUpdateFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_enter_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_dac_b_exit_stop() callconv(.c) Ra8Err;
 pub extern fn ra8_dac_b_dispatch_update(channel: u8) callconv(.c) void;
 
 // ---- ra8_dmac.h & ra8_dmac_internal.h --------------------------------------
-pub const ra8_dmac_mode_t = u8;
-pub const k_ra8_dmac_mode_normal: ra8_dmac_mode_t = 0;
-pub const k_ra8_dmac_mode_repeat: ra8_dmac_mode_t = 1;
-pub const k_ra8_dmac_mode_block: ra8_dmac_mode_t = 2;
-pub const k_ra8_dmac_mode_repeat_block: ra8_dmac_mode_t = 3;
+pub const Ra8DmacMode = u8;
+pub const k_ra8_dmac_mode_normal: Ra8DmacMode = 0;
+pub const k_ra8_dmac_mode_repeat: Ra8DmacMode = 1;
+pub const k_ra8_dmac_mode_block: Ra8DmacMode = 2;
+pub const k_ra8_dmac_mode_repeat_block: Ra8DmacMode = 3;
 
-pub const ra8_dmac_repeat_area_t = u8;
-pub const k_ra8_dmac_repeat_area_dest: ra8_dmac_repeat_area_t = 0;
-pub const k_ra8_dmac_repeat_area_src: ra8_dmac_repeat_area_t = 1;
-pub const k_ra8_dmac_repeat_area_none: ra8_dmac_repeat_area_t = 2;
+pub const Ra8DmacRepeatArea = u8;
+pub const k_ra8_dmac_repeat_area_dest: Ra8DmacRepeatArea = 0;
+pub const k_ra8_dmac_repeat_area_src: Ra8DmacRepeatArea = 1;
+pub const k_ra8_dmac_repeat_area_none: Ra8DmacRepeatArea = 2;
 
-pub const ra8_dmac_config_t = extern struct {
+pub const Ra8DmacConfig = extern struct {
     src: u32 = 0,
     dst: u32 = 0,
     count: u16 = 0,
-    width: ra8_dmac_width_t = 0,
+    width: Ra8DmacWidth = 0,
     src_inc: bool = false,
     dst_inc: bool = false,
-    mode: ra8_dmac_mode_t = 0,
+    mode: Ra8DmacMode = 0,
     block_count: u16 = 0,
-    repeat_area: ra8_dmac_repeat_area_t = 0,
+    repeat_area: Ra8DmacRepeatArea = 0,
     irq_each: bool = false,
     enable_dtie: bool = false,
 };
 
-pub const ra8_dmac_addr_mode_t = u8;
-pub const k_ra8_dmac_addr_fixed: ra8_dmac_addr_mode_t = 0;
-pub const k_ra8_dmac_addr_offset: ra8_dmac_addr_mode_t = 1;
-pub const k_ra8_dmac_addr_increment: ra8_dmac_addr_mode_t = 2;
-pub const k_ra8_dmac_addr_decrement: ra8_dmac_addr_mode_t = 3;
+pub const Ra8DmacAddrMode = u8;
+pub const k_ra8_dmac_addr_fixed: Ra8DmacAddrMode = 0;
+pub const k_ra8_dmac_addr_offset: Ra8DmacAddrMode = 1;
+pub const k_ra8_dmac_addr_increment: Ra8DmacAddrMode = 2;
+pub const k_ra8_dmac_addr_decrement: Ra8DmacAddrMode = 3;
 
-pub const ra8_dmac_callback_fn_t = ?*const fn (?*anyopaque) callconv(.c) void;
+pub const Ra8DmacCallbackFn = ?*const fn (?*anyopaque) callconv(.c) void;
 
-pub extern fn ra8_dmac_start(channel: u8, cfg: ?*const ra8_dmac_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_stop(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_start_repeat(channel: u8, cfg: ?*const ra8_dmac_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_start_block(channel: u8, cfg: ?*const ra8_dmac_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_set_address_mode(channel: u8, src_mode: ra8_dmac_addr_mode_t, dest_mode: ra8_dmac_addr_mode_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_attach_half_complete_handler(channel: u8, fn_cb: ra8_dmac_callback_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_attach_callback(channel: u8, fn_cb: ra8_dmac_callback_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_dmac_start(channel: u8, cfg: ?*const Ra8DmacConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_stop(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_start_repeat(channel: u8, cfg: ?*const Ra8DmacConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_start_block(channel: u8, cfg: ?*const Ra8DmacConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_set_address_mode(channel: u8, src_mode: Ra8DmacAddrMode, dest_mode: Ra8DmacAddrMode) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_attach_half_complete_handler(channel: u8, fn_cb: Ra8DmacCallbackFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_attach_callback(channel: u8, fn_cb: Ra8DmacCallbackFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_dmac_dispatch(channel: u8) callconv(.c) void;
 pub extern fn ra8_dmac_dispatch_half(channel: u8) callconv(.c) void;
-pub extern fn ra8_dmac_software_trigger(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_is_active(channel: u8, out_active: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_dmac_wait_idle(channel: u8, poll_limit: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_dmac_software_trigger(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_is_active(channel: u8, out_active: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_dmac_wait_idle(channel: u8, poll_limit: u32) callconv(.c) Ra8Err;
 
 pub extern fn priv_ra8_dmac_internal_mode_disables_dts(mode_normal_val: u32, mode_repeat_block_val: u32, mode: u32) callconv(.c) bool;
 pub extern fn priv_ra8_dmac_internal_dmint_extra_irq(irq_each: bool, mode_repeat_block_val: u32, mode: u32) callconv(.c) bool;
 
 // ---- ra8_ether_phy.h -------------------------------------------------------
-pub const ra8_ether_phy_speed_t = u8;
-pub const k_ra8_ether_phy_speed_no_link: ra8_ether_phy_speed_t = 0;
-pub const k_ra8_ether_phy_speed_10h: ra8_ether_phy_speed_t = 1;
-pub const k_ra8_ether_phy_speed_10f: ra8_ether_phy_speed_t = 2;
-pub const k_ra8_ether_phy_speed_100h: ra8_ether_phy_speed_t = 3;
-pub const k_ra8_ether_phy_speed_100f: ra8_ether_phy_speed_t = 4;
-pub const k_ra8_ether_phy_speed_1000h: ra8_ether_phy_speed_t = 5;
-pub const k_ra8_ether_phy_speed_1000f: ra8_ether_phy_speed_t = 6;
+pub const Ra8EtherPhySpeed = u8;
+pub const k_ra8_ether_phy_speed_no_link: Ra8EtherPhySpeed = 0;
+pub const k_ra8_ether_phy_speed_10h: Ra8EtherPhySpeed = 1;
+pub const k_ra8_ether_phy_speed_10f: Ra8EtherPhySpeed = 2;
+pub const k_ra8_ether_phy_speed_100h: Ra8EtherPhySpeed = 3;
+pub const k_ra8_ether_phy_speed_100f: Ra8EtherPhySpeed = 4;
+pub const k_ra8_ether_phy_speed_1000h: Ra8EtherPhySpeed = 5;
+pub const k_ra8_ether_phy_speed_1000f: Ra8EtherPhySpeed = 6;
 
-pub const ra8_ether_phy_mii_t = u8;
-pub const k_ra8_ether_phy_mii: ra8_ether_phy_mii_t = 0;
-pub const k_ra8_ether_phy_rmii: ra8_ether_phy_mii_t = 1;
-pub const k_ra8_ether_phy_gmii: ra8_ether_phy_mii_t = 2;
-pub const k_ra8_ether_phy_rgmii: ra8_ether_phy_mii_t = 3;
+pub const Ra8EtherPhyMii = u8;
+pub const k_ra8_ether_phy_mii: Ra8EtherPhyMii = 0;
+pub const k_ra8_ether_phy_rmii: Ra8EtherPhyMii = 1;
+pub const k_ra8_ether_phy_gmii: Ra8EtherPhyMii = 2;
+pub const k_ra8_ether_phy_rgmii: Ra8EtherPhyMii = 3;
 
-pub const ra8_ether_phy_clause22_reg_t = u8;
-pub const k_ra8_ether_phy_reg_control: ra8_ether_phy_clause22_reg_t = 0;
-pub const k_ra8_ether_phy_reg_status: ra8_ether_phy_clause22_reg_t = 1;
-pub const k_ra8_ether_phy_reg_id_low: ra8_ether_phy_clause22_reg_t = 2;
-pub const k_ra8_ether_phy_reg_id_high: ra8_ether_phy_clause22_reg_t = 3;
-pub const k_ra8_ether_phy_reg_an_advert: ra8_ether_phy_clause22_reg_t = 4;
-pub const k_ra8_ether_phy_reg_an_partner: ra8_ether_phy_clause22_reg_t = 5;
-pub const k_ra8_ether_phy_reg_an_expand: ra8_ether_phy_clause22_reg_t = 6;
+pub const Ra8EtherPhyClause22Reg = u8;
+pub const k_ra8_ether_phy_reg_control: Ra8EtherPhyClause22Reg = 0;
+pub const k_ra8_ether_phy_reg_status: Ra8EtherPhyClause22Reg = 1;
+pub const k_ra8_ether_phy_reg_id_low: Ra8EtherPhyClause22Reg = 2;
+pub const k_ra8_ether_phy_reg_id_high: Ra8EtherPhyClause22Reg = 3;
+pub const k_ra8_ether_phy_reg_an_advert: Ra8EtherPhyClause22Reg = 4;
+pub const k_ra8_ether_phy_reg_an_partner: Ra8EtherPhyClause22Reg = 5;
+pub const k_ra8_ether_phy_reg_an_expand: Ra8EtherPhyClause22Reg = 6;
 
-pub const ra8_ether_phy_addr_limit_t = u8;
-pub const k_ra8_ether_phy_addr_max: ra8_ether_phy_addr_limit_t = 31;
+pub const Ra8EtherPhyAddrLimit = u8;
+pub const k_ra8_ether_phy_addr_max: Ra8EtherPhyAddrLimit = 31;
 
-pub const ra8_ether_phy_io_t = extern struct {
-    read: ?*const fn (?*anyopaque, u8, u8, ?*u16) callconv(.c) ra8_err_t = null,
-    write: ?*const fn (?*anyopaque, u8, u8, u16) callconv(.c) ra8_err_t = null,
+pub const Ra8EtherPhyIo = extern struct {
+    read: ?*const fn (?*anyopaque, u8, u8, ?*u16) callconv(.c) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, u8, u8, u16) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_ether_phy_link_t = extern struct {
+pub const Ra8EtherPhyLink = extern struct {
     link_up: u8 = 0,
     auto_neg_done: u8 = 0,
-    speed: ra8_ether_phy_speed_t = 0,
+    speed: Ra8EtherPhySpeed = 0,
     bmsr: u16 = 0,
 };
 
-pub const ra8_ether_phy_cfg_t = extern struct {
-    io: ra8_ether_phy_io_t = .{},
+pub const Ra8EtherPhyCfg = extern struct {
+    io: Ra8EtherPhyIo = .{},
     phy_address: u8 = 0,
-    mii_type: ra8_ether_phy_mii_t = 0,
+    mii_type: Ra8EtherPhyMii = 0,
     reset_wait_us: u16 = 0,
 };
 
-pub extern fn ra8_ether_phy_open(cfg: ?*const ra8_ether_phy_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ether_phy_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_ether_phy_mdio_read(reg_addr: u8, out_data: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_ether_phy_mdio_write(reg_addr: u8, data: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_ether_phy_auto_negotiate_start() callconv(.c) ra8_err_t;
-pub extern fn ra8_ether_phy_link_status_get(out: ?*ra8_ether_phy_link_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_ether_phy_open(cfg: ?*const Ra8EtherPhyCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_ether_phy_close() callconv(.c) Ra8Err;
+pub extern fn ra8_ether_phy_mdio_read(reg_addr: u8, out_data: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_ether_phy_mdio_write(reg_addr: u8, data: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_ether_phy_auto_negotiate_start() callconv(.c) Ra8Err;
+pub extern fn ra8_ether_phy_link_status_get(out: ?*Ra8EtherPhyLink) callconv(.c) Ra8Err;
 
 // ---- ra8_i2c_bus_ops.h & ra8_fuelgauge.h -----------------------------------
-pub const ra8_i2c_bus_ops_t = extern struct {
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) ra8_err_t = null,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) ra8_err_t = null,
-    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) callconv(.c) ra8_err_t = null,
+pub const Ra8I2cBusOps = extern struct {
+    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) Ra8Err = null,
+    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_fuelgauge_addr_t = u8;
-pub const k_ra8_fuelgauge_default_addr_7b: ra8_fuelgauge_addr_t = @intCast(k_ra8_fuelgauge_max17048_addr_7b);
+pub const Ra8FuelgaugeAddr = u8;
+pub const k_ra8_fuelgauge_default_addr_7b: Ra8FuelgaugeAddr = @intCast(k_ra8_fuelgauge_max17048_addr_7b);
 
-pub const ra8_fuelgauge_cfg_t = extern struct {
-    bus: ra8_i2c_bus_ops_t = .{},
+pub const Ra8FuelgaugeCfg = extern struct {
+    bus: Ra8I2cBusOps = .{},
     target_7b: u8 = 0,
 };
 
-pub const ra8_fuelgauge_state_t = extern struct {
+pub const Ra8FuelgaugeState = extern struct {
     vcell_mv: u16 = 0,
     crate_raw: i16 = 0,
     soc_pct: u8 = 0,
     charging: bool = false,
 };
 
-pub const ra8_fuelgauge_t = extern struct {
-    bus: ra8_i2c_bus_ops_t = .{},
+pub const Ra8Fuelgauge = extern struct {
+    bus: Ra8I2cBusOps = .{},
     target_7b: u8 = 0,
     opened: bool = false,
 };
 
-pub extern fn ra8_fuelgauge_open(fg: ?*ra8_fuelgauge_t, cfg: ?*const ra8_fuelgauge_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fuelgauge_read(fg: ?*ra8_fuelgauge_t, out: ?*ra8_fuelgauge_state_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fuelgauge_close(fg: ?*ra8_fuelgauge_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_fuelgauge_open(fg: ?*Ra8Fuelgauge, cfg: ?*const Ra8FuelgaugeCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_fuelgauge_read(fg: ?*Ra8Fuelgauge, out: ?*Ra8FuelgaugeState) callconv(.c) Ra8Err;
+pub extern fn ra8_fuelgauge_close(fg: ?*Ra8Fuelgauge) callconv(.c) Ra8Err;
 
 // ---- ra8_glcdc.h -----------------------------------------------------------
-pub const ra8_glcdc_timing_t = extern struct {
+pub const Ra8GlcdcTiming = extern struct {
     h_active: u16 = 0,
     h_front: u16 = 0,
     h_back: u16 = 0,
@@ -1221,707 +1221,707 @@ pub const ra8_glcdc_timing_t = extern struct {
     v_sync: u16 = 0,
 };
 
-pub const ra8_glcdc_config_t = extern struct {
+pub const Ra8GlcdcConfig = extern struct {
     framebuffer_addr: u32 = 0,
     width_px: u16 = 0,
     height_px: u16 = 0,
-    format: ra8_glcdc_pixel_fmt_t = 0,
-    timing: ra8_glcdc_timing_t = .{},
+    format: Ra8GlcdcPixelFmt = 0,
+    timing: Ra8GlcdcTiming = .{},
 };
 
-pub const ra8_glcdc_layer2_cfg_t = extern struct {
+pub const Ra8GlcdcLayer2Cfg = extern struct {
     framebuffer_addr: u32 = 0,
     line_stride_bytes: u32 = 0,
     width_px: u16 = 0,
     height_px: u16 = 0,
     pos_x: u16 = 0,
     pos_y: u16 = 0,
-    format: ra8_glcdc_pixel_fmt_t = 0,
+    format: Ra8GlcdcPixelFmt = 0,
     alpha: u8 = 0,
 };
 
-pub const ra8_glcdc_blend_mode_t = u8;
-pub const k_ra8_blend_overwrite: ra8_glcdc_blend_mode_t = 0;
-pub const k_ra8_blend_normal: ra8_glcdc_blend_mode_t = 1;
-pub const k_ra8_blend_alpha: ra8_glcdc_blend_mode_t = 2;
+pub const Ra8GlcdcBlendMode = u8;
+pub const k_ra8_blend_overwrite: Ra8GlcdcBlendMode = 0;
+pub const k_ra8_blend_normal: Ra8GlcdcBlendMode = 1;
+pub const k_ra8_blend_alpha: Ra8GlcdcBlendMode = 2;
 
-pub const ra8_glcdc_dither_mode_t = u8;
-pub const k_ra8_dither_off: ra8_glcdc_dither_mode_t = 0;
-pub const k_ra8_dither_truncate: ra8_glcdc_dither_mode_t = 1;
-pub const k_ra8_dither_2x2: ra8_glcdc_dither_mode_t = 2;
+pub const Ra8GlcdcDitherMode = u8;
+pub const k_ra8_dither_off: Ra8GlcdcDitherMode = 0;
+pub const k_ra8_dither_truncate: Ra8GlcdcDitherMode = 1;
+pub const k_ra8_dither_2x2: Ra8GlcdcDitherMode = 2;
 
-pub const ra8_glcdc_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8GlcdcEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
-pub const ra8_glcdc_color_channel_t = u8;
-pub const k_ra8_glcdc_ch_r: ra8_glcdc_color_channel_t = 0;
-pub const k_ra8_glcdc_ch_g: ra8_glcdc_color_channel_t = 1;
-pub const k_ra8_glcdc_ch_b: ra8_glcdc_color_channel_t = 2;
-pub const k_ra8_glcdc_ch_count: ra8_glcdc_color_channel_t = 3;
+pub const Ra8GlcdcColorChannel = u8;
+pub const k_ra8_glcdc_ch_r: Ra8GlcdcColorChannel = 0;
+pub const k_ra8_glcdc_ch_g: Ra8GlcdcColorChannel = 1;
+pub const k_ra8_glcdc_ch_b: Ra8GlcdcColorChannel = 2;
+pub const k_ra8_glcdc_ch_count: Ra8GlcdcColorChannel = 3;
 
-pub const ra8_glcdc_gamma_lut_const_t = u8;
-pub const k_ra8_glcdc_gamma_lut_depth: ra8_glcdc_gamma_lut_const_t = 16;
+pub const Ra8GlcdcGammaLutConst = u8;
+pub const k_ra8_glcdc_gamma_lut_depth: Ra8GlcdcGammaLutConst = 16;
 
-pub extern fn ra8_glcdc_init(cfg: ?*const ra8_glcdc_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_start(enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_get_status(out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_attach_handler(fn_cb: ra8_glcdc_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_glcdc_init(cfg: ?*const Ra8GlcdcConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_start(enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_get_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_clear_status(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_attach_handler(fn_cb: Ra8GlcdcEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_glcdc_dispatch() callconv(.c) void;
-pub extern fn ra8_glcdc_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_exit_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_layer2(cfg: ?*const ra8_glcdc_layer2_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_layer1_show(fb_addr: usize) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_layer2_show(fb_addr: usize, panel_x: u16, panel_y: u16, fb_w: u16, fb_h: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_layer2_chroma_key_enable(key_rgb888: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_blend(mode: ra8_glcdc_blend_mode_t, global_alpha: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_background_color(argb: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_clut_double_buffered(layer: u8, clut: ?[*]const u32, entries: u32, swap_now: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_dithering(mode: ra8_glcdc_dither_mode_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_brightness(r: u8, g: u8, b: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_contrast(r: u8, g: u8, b: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_set_gamma(channel: ra8_glcdc_color_channel_t, gain: ?[*]const u16, threshold: ?[*]const u16, count: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_glcdc_gamma_enable(enable: bool) callconv(.c) ra8_err_t;
+pub extern fn ra8_glcdc_enter_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_exit_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_layer2(cfg: ?*const Ra8GlcdcLayer2Cfg) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_layer1_show(fb_addr: usize) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_layer2_show(fb_addr: usize, panel_x: u16, panel_y: u16, fb_w: u16, fb_h: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_layer2_chroma_key_enable(key_rgb888: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_blend(mode: Ra8GlcdcBlendMode, global_alpha: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_background_color(argb: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_clut_double_buffered(layer: u8, clut: ?[*]const u32, entries: u32, swap_now: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_dithering(mode: Ra8GlcdcDitherMode) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_brightness(r: u8, g: u8, b: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_contrast(r: u8, g: u8, b: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_set_gamma(channel: Ra8GlcdcColorChannel, gain: ?[*]const u16, threshold: ?[*]const u16, count: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_glcdc_gamma_enable(enable: bool) callconv(.c) Ra8Err;
 
 // ---- ra8_gpio_constants.h, ra8_pin_interface.h & ra8_port_utils.h ----------
-pub const ra8_psel_t = u8;
-pub const k_ra8_psel_gpio: ra8_psel_t = 0x00;
-pub const k_ra8_psel_agt: ra8_psel_t = 0x01;
-pub const k_ra8_psel_gpt_trig: ra8_psel_t = 0x02;
-pub const k_ra8_psel_gpt0: ra8_psel_t = 0x03;
-pub const k_ra8_psel_sci_async: ra8_psel_t = 0x04;
-pub const k_ra8_psel_sci_sync: ra8_psel_t = 0x05;
-pub const k_ra8_psel_spi: ra8_psel_t = 0x06;
-pub const k_ra8_psel_iic: ra8_psel_t = 0x07;
-pub const k_ra8_psel_rtc_clkout: ra8_psel_t = 0x09;
-pub const k_ra8_psel_cac_adc: ra8_psel_t = 0x0A;
-pub const k_ra8_psel_bus: ra8_psel_t = 0x0B;
-pub const k_ra8_psel_sci_de: ra8_psel_t = 0x0D;
-pub const k_ra8_psel_sci_alt: ra8_psel_t = 0x0E;
-pub const k_ra8_psel_ceu: ra8_psel_t = 0x0F;
-pub const k_ra8_psel_can: ra8_psel_t = 0x10;
-pub const k_ra8_psel_ssie: ra8_psel_t = 0x12;
-pub const k_ra8_psel_usb_fs: ra8_psel_t = 0x13;
-pub const k_ra8_psel_usb_hs: ra8_psel_t = 0x14;
-pub const k_ra8_psel_sdhi: ra8_psel_t = 0x15;
-pub const k_ra8_psel_ether_mii: ra8_psel_t = 0x16;
-pub const k_ra8_psel_ether_rmii: ra8_psel_t = 0x17;
-pub const k_ra8_psel_ether_rgmii: ra8_psel_t = 0x18;
-pub const k_ra8_psel_glcdc: ra8_psel_t = 0x19;
-pub const k_ra8_psel_pdm: ra8_psel_t = 0x1B;
-pub const k_ra8_psel_qspi: ra8_psel_t = 0x1C;
-pub const k_ra8_psel_ulpt: ra8_psel_t = 0x1E;
-pub const k_ra8_psel_adc_b: ra8_psel_t = 0x00;
-pub const k_ra8_psel_dac: ra8_psel_t = 0x00;
+pub const Ra8Psel = u8;
+pub const k_ra8_psel_gpio: Ra8Psel = 0x00;
+pub const k_ra8_psel_agt: Ra8Psel = 0x01;
+pub const k_ra8_psel_gpt_trig: Ra8Psel = 0x02;
+pub const k_ra8_psel_gpt0: Ra8Psel = 0x03;
+pub const k_ra8_psel_sci_async: Ra8Psel = 0x04;
+pub const k_ra8_psel_sci_sync: Ra8Psel = 0x05;
+pub const k_ra8_psel_spi: Ra8Psel = 0x06;
+pub const k_ra8_psel_iic: Ra8Psel = 0x07;
+pub const k_ra8_psel_rtc_clkout: Ra8Psel = 0x09;
+pub const k_ra8_psel_cac_adc: Ra8Psel = 0x0A;
+pub const k_ra8_psel_bus: Ra8Psel = 0x0B;
+pub const k_ra8_psel_sci_de: Ra8Psel = 0x0D;
+pub const k_ra8_psel_sci_alt: Ra8Psel = 0x0E;
+pub const k_ra8_psel_ceu: Ra8Psel = 0x0F;
+pub const k_ra8_psel_can: Ra8Psel = 0x10;
+pub const k_ra8_psel_ssie: Ra8Psel = 0x12;
+pub const k_ra8_psel_usb_fs: Ra8Psel = 0x13;
+pub const k_ra8_psel_usb_hs: Ra8Psel = 0x14;
+pub const k_ra8_psel_sdhi: Ra8Psel = 0x15;
+pub const k_ra8_psel_ether_mii: Ra8Psel = 0x16;
+pub const k_ra8_psel_ether_rmii: Ra8Psel = 0x17;
+pub const k_ra8_psel_ether_rgmii: Ra8Psel = 0x18;
+pub const k_ra8_psel_glcdc: Ra8Psel = 0x19;
+pub const k_ra8_psel_pdm: Ra8Psel = 0x1B;
+pub const k_ra8_psel_qspi: Ra8Psel = 0x1C;
+pub const k_ra8_psel_ulpt: Ra8Psel = 0x1E;
+pub const k_ra8_psel_adc_b: Ra8Psel = 0x00;
+pub const k_ra8_psel_dac: Ra8Psel = 0x00;
 
-pub const ra8_pin_interface_t = extern struct {
-    output_init: ?*const fn (?*anyopaque, ra8_port_pin_t, ra8_level_t) callconv(.c) ra8_err_t = null,
-    input_init: ?*const fn (?*anyopaque, ra8_port_pin_t, ra8_pin_pull_t) callconv(.c) ra8_err_t = null,
-    write: ?*const fn (?*anyopaque, ra8_port_pin_t, ra8_level_t) callconv(.c) ra8_err_t = null,
-    read: ?*const fn (?*anyopaque, ra8_port_pin_t, ?*ra8_level_t) callconv(.c) ra8_err_t = null,
-    toggle: ?*const fn (?*anyopaque, ra8_port_pin_t) callconv(.c) ra8_err_t = null,
-    release: ?*const fn (?*anyopaque, ra8_port_pin_t) callconv(.c) ra8_err_t = null,
+pub const Ra8PinInterface = extern struct {
+    output_init: ?*const fn (?*anyopaque, Ra8PortPin, Ra8Level) callconv(.c) Ra8Err = null,
+    input_init: ?*const fn (?*anyopaque, Ra8PortPin, Ra8PinPull) callconv(.c) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, Ra8PortPin, Ra8Level) callconv(.c) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, Ra8PortPin, ?*Ra8Level) callconv(.c) Ra8Err = null,
+    toggle: ?*const fn (?*anyopaque, Ra8PortPin) callconv(.c) Ra8Err = null,
+    release: ?*const fn (?*anyopaque, Ra8PortPin) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub extern const g_ra8_gpio_pin_interface: ra8_pin_interface_t;
-pub extern fn ra8_pin_interface_default() callconv(.c) ?*const ra8_pin_interface_t;
+pub extern const g_ra8_gpio_pin_interface: Ra8PinInterface;
+pub extern fn ra8_pin_interface_default() callconv(.c) ?*const Ra8PinInterface;
 
-pub const ra8_gpio_irq_cfg_t = extern struct {
-    pull: ra8_pin_pull_t = 0,
-    sense: ra8_icu_irqmd_t = 0,
-    filter_div: ra8_icu_fclksel_t = 0,
+pub const Ra8GpioIrqCfg = extern struct {
+    pull: Ra8PinPull = 0,
+    sense: Ra8IcuIrqmd = 0,
+    filter_div: Ra8IcuFclksel = 0,
     filter_en: bool = false,
     priority: u8 = 0,
 };
 
-pub extern fn ra8_gpio_output_init(pin: ra8_port_pin_t, init_level: ra8_level_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_input_init(pin: ra8_port_pin_t, pull: ra8_pin_pull_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_write(pin: ra8_port_pin_t, level: ra8_level_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_toggle(pin: ra8_port_pin_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_read(pin: ra8_port_pin_t, out_level: ?*ra8_level_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_release(pin: ra8_port_pin_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_pfs_route_peripheral(pin: ra8_port_pin_t, psel: ra8_psel_t, owner: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_pfs_set_drive_strength(pin: ra8_port_pin_t, dscr: ra8_pfs_dscr_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_attach_irq(pin: ra8_port_pin_t, irq_num: u8, cfg: ?*const ra8_gpio_irq_cfg_t, handler: ra8_isr_handler_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpio_detach_irq(pin: ra8_port_pin_t, irq_num: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_gpio_output_init(pin: Ra8PortPin, init_level: Ra8Level) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_input_init(pin: Ra8PortPin, pull: Ra8PinPull) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_write(pin: Ra8PortPin, level: Ra8Level) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_toggle(pin: Ra8PortPin) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_read(pin: Ra8PortPin, out_level: ?*Ra8Level) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_release(pin: Ra8PortPin) callconv(.c) Ra8Err;
+pub extern fn ra8_pfs_route_peripheral(pin: Ra8PortPin, psel: Ra8Psel, owner: ?[*:0]const u8) callconv(.c) Ra8Err;
+pub extern fn ra8_pfs_set_drive_strength(pin: Ra8PortPin, dscr: Ra8PfsDscr) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_attach_irq(pin: Ra8PortPin, irq_num: u8, cfg: ?*const Ra8GpioIrqCfg, handler: Ra8IsrHandler, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_gpio_detach_irq(pin: Ra8PortPin, irq_num: u8) callconv(.c) Ra8Err;
 
 // ---- ra8_gpt.h & ra8_gpt_capture.h -----------------------------------------
-pub const ra8_gpt_mode_t = u8;
-pub const k_ra8_gpt_mode_saw_pwm: ra8_gpt_mode_t = 0;
-pub const k_ra8_gpt_mode_saw_one_shot: ra8_gpt_mode_t = 1;
-pub const k_ra8_gpt_mode_triangle_pwm: ra8_gpt_mode_t = 4;
-pub const k_ra8_gpt_mode_triangle_pwm2: ra8_gpt_mode_t = 5;
-pub const k_ra8_gpt_mode_triangle_pwm3: ra8_gpt_mode_t = 6;
+pub const Ra8GptMode = u8;
+pub const k_ra8_gpt_mode_saw_pwm: Ra8GptMode = 0;
+pub const k_ra8_gpt_mode_saw_one_shot: Ra8GptMode = 1;
+pub const k_ra8_gpt_mode_triangle_pwm: Ra8GptMode = 4;
+pub const k_ra8_gpt_mode_triangle_pwm2: Ra8GptMode = 5;
+pub const k_ra8_gpt_mode_triangle_pwm3: Ra8GptMode = 6;
 
-pub const ra8_gpt_prescaler_t = u8;
-pub const k_ra8_gpt_ps_div_1: ra8_gpt_prescaler_t = 0;
-pub const k_ra8_gpt_ps_div_4: ra8_gpt_prescaler_t = 1;
-pub const k_ra8_gpt_ps_div_16: ra8_gpt_prescaler_t = 2;
-pub const k_ra8_gpt_ps_div_64: ra8_gpt_prescaler_t = 3;
-pub const k_ra8_gpt_ps_div_256: ra8_gpt_prescaler_t = 4;
-pub const k_ra8_gpt_ps_div_1024: ra8_gpt_prescaler_t = 5;
+pub const Ra8GptPrescaler = u8;
+pub const k_ra8_gpt_ps_div_1: Ra8GptPrescaler = 0;
+pub const k_ra8_gpt_ps_div_4: Ra8GptPrescaler = 1;
+pub const k_ra8_gpt_ps_div_16: Ra8GptPrescaler = 2;
+pub const k_ra8_gpt_ps_div_64: Ra8GptPrescaler = 3;
+pub const k_ra8_gpt_ps_div_256: Ra8GptPrescaler = 4;
+pub const k_ra8_gpt_ps_div_1024: Ra8GptPrescaler = 5;
 
-pub const ra8_gpt_cfg_t = extern struct {
-    mode: ra8_gpt_mode_t = 0,
-    prescaler: ra8_gpt_prescaler_t = 0,
+pub const Ra8GptCfg = extern struct {
+    mode: Ra8GptMode = 0,
+    prescaler: Ra8GptPrescaler = 0,
     period: u32 = 0,
     duty_a: u32 = 0,
     duty_b: u32 = 0,
     auto_start: bool = false,
 };
 
-pub const ra8_gpt_status_mask_t = u32;
-pub const k_ra8_gpt_status_none: ra8_gpt_status_mask_t = 0x0000_0000;
-pub const k_ra8_gpt_status_ccra: ra8_gpt_status_mask_t = 0x0000_0001;
-pub const k_ra8_gpt_status_ccrb: ra8_gpt_status_mask_t = 0x0000_0002;
-pub const k_ra8_gpt_status_overflow: ra8_gpt_status_mask_t = 0x0000_0040;
-pub const k_ra8_gpt_status_underflow: ra8_gpt_status_mask_t = 0x0000_0080;
+pub const Ra8GptStatusMask = u32;
+pub const k_ra8_gpt_status_none: Ra8GptStatusMask = 0x0000_0000;
+pub const k_ra8_gpt_status_ccra: Ra8GptStatusMask = 0x0000_0001;
+pub const k_ra8_gpt_status_ccrb: Ra8GptStatusMask = 0x0000_0002;
+pub const k_ra8_gpt_status_overflow: Ra8GptStatusMask = 0x0000_0040;
+pub const k_ra8_gpt_status_underflow: Ra8GptStatusMask = 0x0000_0080;
 
-pub const ra8_gpt_ccr_sel_t = u8;
-pub const k_ra8_gpt_ccr_a: ra8_gpt_ccr_sel_t = 0;
-pub const k_ra8_gpt_ccr_b: ra8_gpt_ccr_sel_t = 1;
+pub const Ra8GptCcrSel = u8;
+pub const k_ra8_gpt_ccr_a: Ra8GptCcrSel = 0;
+pub const k_ra8_gpt_ccr_b: Ra8GptCcrSel = 1;
 
-pub const ra8_gpt_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8GptEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
-pub const ra8_gpt_pwm_pin_t = u8;
-pub const k_ra8_gpt_pin_a: ra8_gpt_pwm_pin_t = 0;
-pub const k_ra8_gpt_pin_b: ra8_gpt_pwm_pin_t = 1;
+pub const Ra8GptPwmPin = u8;
+pub const k_ra8_gpt_pin_a: Ra8GptPwmPin = 0;
+pub const k_ra8_gpt_pin_b: Ra8GptPwmPin = 1;
 
-pub const ra8_gpt_pwm_polarity_t = u8;
-pub const k_ra8_gpt_pol_active_high: ra8_gpt_pwm_polarity_t = 0;
-pub const k_ra8_gpt_pol_active_low: ra8_gpt_pwm_polarity_t = 1;
+pub const Ra8GptPwmPolarity = u8;
+pub const k_ra8_gpt_pol_active_high: Ra8GptPwmPolarity = 0;
+pub const k_ra8_gpt_pol_active_low: Ra8GptPwmPolarity = 1;
 
-pub const ra8_gpt_pwm_stop_level_t = u8;
-pub const k_ra8_gpt_stop_low: ra8_gpt_pwm_stop_level_t = 0;
-pub const k_ra8_gpt_stop_high: ra8_gpt_pwm_stop_level_t = 1;
+pub const Ra8GptPwmStopLevel = u8;
+pub const k_ra8_gpt_stop_low: Ra8GptPwmStopLevel = 0;
+pub const k_ra8_gpt_stop_high: Ra8GptPwmStopLevel = 1;
 
-pub const ra8_gpt_pwm_disable_t = u8;
-pub const k_ra8_gpt_disable_none: ra8_gpt_pwm_disable_t = 0;
-pub const k_ra8_gpt_disable_high_z: ra8_gpt_pwm_disable_t = 1;
-pub const k_ra8_gpt_disable_drive_low: ra8_gpt_pwm_disable_t = 2;
-pub const k_ra8_gpt_disable_drive_hi: ra8_gpt_pwm_disable_t = 3;
+pub const Ra8GptPwmDisable = u8;
+pub const k_ra8_gpt_disable_none: Ra8GptPwmDisable = 0;
+pub const k_ra8_gpt_disable_high_z: Ra8GptPwmDisable = 1;
+pub const k_ra8_gpt_disable_drive_low: Ra8GptPwmDisable = 2;
+pub const k_ra8_gpt_disable_drive_hi: Ra8GptPwmDisable = 3;
 
-pub const ra8_gpt_pwm_pin_cfg_t = extern struct {
+pub const Ra8GptPwmPinCfg = extern struct {
     output_enable: bool = false,
-    polarity: ra8_gpt_pwm_polarity_t = 0,
-    stop_level: ra8_gpt_pwm_stop_level_t = 0,
-    disable_on_fault: ra8_gpt_pwm_disable_t = 0,
+    polarity: Ra8GptPwmPolarity = 0,
+    stop_level: Ra8GptPwmStopLevel = 0,
+    disable_on_fault: Ra8GptPwmDisable = 0,
 };
 
-pub const ra8_gpt_three_phase_idx_t = u8;
-pub const k_ra8_gpt_three_phase_u: ra8_gpt_three_phase_idx_t = 0;
-pub const k_ra8_gpt_three_phase_v: ra8_gpt_three_phase_idx_t = 1;
-pub const k_ra8_gpt_three_phase_w: ra8_gpt_three_phase_idx_t = 2;
-pub const k_ra8_gpt_three_phase_count: ra8_gpt_three_phase_idx_t = 3;
+pub const Ra8GptThreePhaseIdx = u8;
+pub const k_ra8_gpt_three_phase_u: Ra8GptThreePhaseIdx = 0;
+pub const k_ra8_gpt_three_phase_v: Ra8GptThreePhaseIdx = 1;
+pub const k_ra8_gpt_three_phase_w: Ra8GptThreePhaseIdx = 2;
+pub const k_ra8_gpt_three_phase_count: Ra8GptThreePhaseIdx = 3;
 
-pub const ra8_gpt_three_phase_cfg_t = extern struct {
+pub const Ra8GptThreePhaseCfg = extern struct {
     channels: [k_ra8_gpt_three_phase_count]u8 = @splat(0),
-    mode: ra8_gpt_mode_t = 0,
-    prescaler: ra8_gpt_prescaler_t = 0,
+    mode: Ra8GptMode = 0,
+    prescaler: Ra8GptPrescaler = 0,
     period_counts: u32 = 0,
     initial_duty_u: u32 = 0,
     initial_duty_v: u32 = 0,
     initial_duty_w: u32 = 0,
 };
 
-pub const ra8_gpt_capture_source_t = u32;
-pub const k_ra8_gpt_cap_src_none: ra8_gpt_capture_source_t = 0x0000_0000;
-pub const k_ra8_gpt_cap_src_gtetrga_rising: ra8_gpt_capture_source_t = 0x0000_0001;
-pub const k_ra8_gpt_cap_src_gtetrga_falling: ra8_gpt_capture_source_t = 0x0000_0002;
-pub const k_ra8_gpt_cap_src_gtetrgb_rising: ra8_gpt_capture_source_t = 0x0000_0004;
-pub const k_ra8_gpt_cap_src_gtetrgb_falling: ra8_gpt_capture_source_t = 0x0000_0008;
-pub const k_ra8_gpt_cap_src_gtetrgc_rising: ra8_gpt_capture_source_t = 0x0000_0010;
-pub const k_ra8_gpt_cap_src_gtetrgc_falling: ra8_gpt_capture_source_t = 0x0000_0020;
-pub const k_ra8_gpt_cap_src_gtetrgd_rising: ra8_gpt_capture_source_t = 0x0000_0040;
-pub const k_ra8_gpt_cap_src_gtetrgd_falling: ra8_gpt_capture_source_t = 0x0000_0080;
-pub const k_ra8_gpt_cap_src_ioca_rising: ra8_gpt_capture_source_t = 0x0000_0300;
-pub const k_ra8_gpt_cap_src_ioca_falling: ra8_gpt_capture_source_t = 0x0000_0C00;
-pub const k_ra8_gpt_cap_src_iocb_rising: ra8_gpt_capture_source_t = 0x0000_3000;
-pub const k_ra8_gpt_cap_src_iocb_falling: ra8_gpt_capture_source_t = 0x0000_C000;
-pub const k_ra8_gpt_cap_src_elc_a: ra8_gpt_capture_source_t = 0x0001_0000;
-pub const k_ra8_gpt_cap_src_elc_b: ra8_gpt_capture_source_t = 0x0002_0000;
-pub const k_ra8_gpt_cap_src_elc_c: ra8_gpt_capture_source_t = 0x0004_0000;
-pub const k_ra8_gpt_cap_src_elc_d: ra8_gpt_capture_source_t = 0x0008_0000;
-pub const k_ra8_gpt_cap_src_elc_e: ra8_gpt_capture_source_t = 0x0010_0000;
-pub const k_ra8_gpt_cap_src_elc_f: ra8_gpt_capture_source_t = 0x0020_0000;
-pub const k_ra8_gpt_cap_src_elc_g: ra8_gpt_capture_source_t = 0x0040_0000;
-pub const k_ra8_gpt_cap_src_elc_h: ra8_gpt_capture_source_t = 0x0080_0000;
-pub const k_ra8_gpt_cap_src_other_channel: ra8_gpt_capture_source_t = 0x0100_0000;
-pub const k_ra8_gpt_cap_src_valid_mask: ra8_gpt_capture_source_t = 0x01FF_FFFF;
+pub const Ra8GptCaptureSource = u32;
+pub const k_ra8_gpt_cap_src_none: Ra8GptCaptureSource = 0x0000_0000;
+pub const k_ra8_gpt_cap_src_gtetrga_rising: Ra8GptCaptureSource = 0x0000_0001;
+pub const k_ra8_gpt_cap_src_gtetrga_falling: Ra8GptCaptureSource = 0x0000_0002;
+pub const k_ra8_gpt_cap_src_gtetrgb_rising: Ra8GptCaptureSource = 0x0000_0004;
+pub const k_ra8_gpt_cap_src_gtetrgb_falling: Ra8GptCaptureSource = 0x0000_0008;
+pub const k_ra8_gpt_cap_src_gtetrgc_rising: Ra8GptCaptureSource = 0x0000_0010;
+pub const k_ra8_gpt_cap_src_gtetrgc_falling: Ra8GptCaptureSource = 0x0000_0020;
+pub const k_ra8_gpt_cap_src_gtetrgd_rising: Ra8GptCaptureSource = 0x0000_0040;
+pub const k_ra8_gpt_cap_src_gtetrgd_falling: Ra8GptCaptureSource = 0x0000_0080;
+pub const k_ra8_gpt_cap_src_ioca_rising: Ra8GptCaptureSource = 0x0000_0300;
+pub const k_ra8_gpt_cap_src_ioca_falling: Ra8GptCaptureSource = 0x0000_0C00;
+pub const k_ra8_gpt_cap_src_iocb_rising: Ra8GptCaptureSource = 0x0000_3000;
+pub const k_ra8_gpt_cap_src_iocb_falling: Ra8GptCaptureSource = 0x0000_C000;
+pub const k_ra8_gpt_cap_src_elc_a: Ra8GptCaptureSource = 0x0001_0000;
+pub const k_ra8_gpt_cap_src_elc_b: Ra8GptCaptureSource = 0x0002_0000;
+pub const k_ra8_gpt_cap_src_elc_c: Ra8GptCaptureSource = 0x0004_0000;
+pub const k_ra8_gpt_cap_src_elc_d: Ra8GptCaptureSource = 0x0008_0000;
+pub const k_ra8_gpt_cap_src_elc_e: Ra8GptCaptureSource = 0x0010_0000;
+pub const k_ra8_gpt_cap_src_elc_f: Ra8GptCaptureSource = 0x0020_0000;
+pub const k_ra8_gpt_cap_src_elc_g: Ra8GptCaptureSource = 0x0040_0000;
+pub const k_ra8_gpt_cap_src_elc_h: Ra8GptCaptureSource = 0x0080_0000;
+pub const k_ra8_gpt_cap_src_other_channel: Ra8GptCaptureSource = 0x0100_0000;
+pub const k_ra8_gpt_cap_src_valid_mask: Ra8GptCaptureSource = 0x01FF_FFFF;
 
-pub const ra8_gpt_count_source_t = u32;
-pub const k_ra8_gpt_cnt_src_none: ra8_gpt_count_source_t = 0x0000_0000;
-pub const k_ra8_gpt_cnt_src_gtetrga_rising: ra8_gpt_count_source_t = 0x0000_0001;
-pub const k_ra8_gpt_cnt_src_gtetrga_falling: ra8_gpt_count_source_t = 0x0000_0002;
-pub const k_ra8_gpt_cnt_src_gtetrgb_rising: ra8_gpt_count_source_t = 0x0000_0004;
-pub const k_ra8_gpt_cnt_src_gtetrgb_falling: ra8_gpt_count_source_t = 0x0000_0008;
-pub const k_ra8_gpt_cnt_src_gtetrgc_rising: ra8_gpt_count_source_t = 0x0000_0010;
-pub const k_ra8_gpt_cnt_src_gtetrgc_falling: ra8_gpt_count_source_t = 0x0000_0020;
-pub const k_ra8_gpt_cnt_src_gtetrgd_rising: ra8_gpt_count_source_t = 0x0000_0040;
-pub const k_ra8_gpt_cnt_src_gtetrgd_falling: ra8_gpt_count_source_t = 0x0000_0080;
-pub const k_ra8_gpt_cnt_src_ioca_rising: ra8_gpt_count_source_t = 0x0000_0300;
-pub const k_ra8_gpt_cnt_src_ioca_falling: ra8_gpt_count_source_t = 0x0000_0C00;
-pub const k_ra8_gpt_cnt_src_iocb_rising: ra8_gpt_count_source_t = 0x0000_3000;
-pub const k_ra8_gpt_cnt_src_iocb_falling: ra8_gpt_count_source_t = 0x0000_C000;
-pub const k_ra8_gpt_cnt_src_elc_a: ra8_gpt_count_source_t = 0x0001_0000;
-pub const k_ra8_gpt_cnt_src_elc_b: ra8_gpt_count_source_t = 0x0002_0000;
-pub const k_ra8_gpt_cnt_src_elc_c: ra8_gpt_count_source_t = 0x0004_0000;
-pub const k_ra8_gpt_cnt_src_elc_d: ra8_gpt_count_source_t = 0x0008_0000;
-pub const k_ra8_gpt_cnt_src_elc_e: ra8_gpt_count_source_t = 0x0010_0000;
-pub const k_ra8_gpt_cnt_src_elc_f: ra8_gpt_count_source_t = 0x0020_0000;
-pub const k_ra8_gpt_cnt_src_elc_g: ra8_gpt_count_source_t = 0x0040_0000;
-pub const k_ra8_gpt_cnt_src_elc_h: ra8_gpt_count_source_t = 0x0080_0000;
-pub const k_ra8_gpt_cnt_src_valid_mask: ra8_gpt_count_source_t = 0x00FF_FFFF;
+pub const Ra8GptCountSource = u32;
+pub const k_ra8_gpt_cnt_src_none: Ra8GptCountSource = 0x0000_0000;
+pub const k_ra8_gpt_cnt_src_gtetrga_rising: Ra8GptCountSource = 0x0000_0001;
+pub const k_ra8_gpt_cnt_src_gtetrga_falling: Ra8GptCountSource = 0x0000_0002;
+pub const k_ra8_gpt_cnt_src_gtetrgb_rising: Ra8GptCountSource = 0x0000_0004;
+pub const k_ra8_gpt_cnt_src_gtetrgb_falling: Ra8GptCountSource = 0x0000_0008;
+pub const k_ra8_gpt_cnt_src_gtetrgc_rising: Ra8GptCountSource = 0x0000_0010;
+pub const k_ra8_gpt_cnt_src_gtetrgc_falling: Ra8GptCountSource = 0x0000_0020;
+pub const k_ra8_gpt_cnt_src_gtetrgd_rising: Ra8GptCountSource = 0x0000_0040;
+pub const k_ra8_gpt_cnt_src_gtetrgd_falling: Ra8GptCountSource = 0x0000_0080;
+pub const k_ra8_gpt_cnt_src_ioca_rising: Ra8GptCountSource = 0x0000_0300;
+pub const k_ra8_gpt_cnt_src_ioca_falling: Ra8GptCountSource = 0x0000_0C00;
+pub const k_ra8_gpt_cnt_src_iocb_rising: Ra8GptCountSource = 0x0000_3000;
+pub const k_ra8_gpt_cnt_src_iocb_falling: Ra8GptCountSource = 0x0000_C000;
+pub const k_ra8_gpt_cnt_src_elc_a: Ra8GptCountSource = 0x0001_0000;
+pub const k_ra8_gpt_cnt_src_elc_b: Ra8GptCountSource = 0x0002_0000;
+pub const k_ra8_gpt_cnt_src_elc_c: Ra8GptCountSource = 0x0004_0000;
+pub const k_ra8_gpt_cnt_src_elc_d: Ra8GptCountSource = 0x0008_0000;
+pub const k_ra8_gpt_cnt_src_elc_e: Ra8GptCountSource = 0x0010_0000;
+pub const k_ra8_gpt_cnt_src_elc_f: Ra8GptCountSource = 0x0020_0000;
+pub const k_ra8_gpt_cnt_src_elc_g: Ra8GptCountSource = 0x0040_0000;
+pub const k_ra8_gpt_cnt_src_elc_h: Ra8GptCountSource = 0x0080_0000;
+pub const k_ra8_gpt_cnt_src_valid_mask: Ra8GptCountSource = 0x00FF_FFFF;
 
-pub extern fn ra8_gpt_init(channel: u8, cfg: ?*const ra8_gpt_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_stop(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_start(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_read(channel: u8, out: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_set_period(channel: u8, period: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_set_duty(channel: u8, which: ra8_gpt_ccr_sel_t, value: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_period_set(channel: u8, period_counts: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_duty_cycle_set(channel: u8, pin: ra8_gpt_pwm_pin_t, compare_counts: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_counter_set(channel: u8, value: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_pwm_pin_configure(channel: u8, pin: ra8_gpt_pwm_pin_t, cfg: ?*const ra8_gpt_pwm_pin_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_dead_time_set(channel: u8, rising_dt: u32, falling_dt: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_three_phase_open(cfg: ?*const ra8_gpt_three_phase_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_three_phase_set_duty(u_duty: u32, v_duty: u32, w_duty: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_three_phase_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_get_status(channel: u8, out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_clear_status(channel: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_attach_handler(channel: u8, fn_cb: ra8_gpt_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_enter_stop(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_exit_stop(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_write_dma(channel: u8, periods: ?[*]const u32, count: u16, on_complete: ra8_dma_complete_fn_t, ctx: ?*anyopaque, out_dma_channel: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_read_dma(channel: u8, out_counts: ?[*]u32, count: u16, on_complete: ra8_dma_complete_fn_t, ctx: ?*anyopaque, out_dma_channel: ?*u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_gpt_init(channel: u8, cfg: ?*const Ra8GptCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_stop(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_start(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_read(channel: u8, out: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_set_period(channel: u8, period: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_set_duty(channel: u8, which: Ra8GptCcrSel, value: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_period_set(channel: u8, period_counts: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_duty_cycle_set(channel: u8, pin: Ra8GptPwmPin, compare_counts: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_counter_set(channel: u8, value: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_pwm_pin_configure(channel: u8, pin: Ra8GptPwmPin, cfg: ?*const Ra8GptPwmPinCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_dead_time_set(channel: u8, rising_dt: u32, falling_dt: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_three_phase_open(cfg: ?*const Ra8GptThreePhaseCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_three_phase_set_duty(u_duty: u32, v_duty: u32, w_duty: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_three_phase_close() callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_get_status(channel: u8, out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_clear_status(channel: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_attach_handler(channel: u8, fn_cb: Ra8GptEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_enter_stop(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_exit_stop(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_write_dma(channel: u8, periods: ?[*]const u32, count: u16, on_complete: Ra8DmaCompleteFn, ctx: ?*anyopaque, out_dma_channel: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_read_dma(channel: u8, out_counts: ?[*]u32, count: u16, on_complete: Ra8DmaCompleteFn, ctx: ?*anyopaque, out_dma_channel: ?*u8) callconv(.c) Ra8Err;
 pub extern fn ra8_gpt_dispatch_ovf(channel: u8) callconv(.c) void;
 pub extern fn ra8_gpt_dispatch_und(channel: u8) callconv(.c) void;
 pub extern fn ra8_gpt_dispatch_ccra(channel: u8) callconv(.c) void;
 pub extern fn ra8_gpt_dispatch_ccrb(channel: u8) callconv(.c) void;
-pub extern fn ra8_gpt_capture_configure(channel: u8, which: ra8_gpt_ccr_sel_t, source_mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_capture_read(channel: u8, which: ra8_gpt_ccr_sel_t, out_value: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_event_count_configure(channel: u8, up_source: u32, down_source: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_gpt_capture_configure(channel: u8, which: Ra8GptCcrSel, source_mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_capture_read(channel: u8, which: Ra8GptCcrSel, out_value: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_event_count_configure(channel: u8, up_source: u32, down_source: u32) callconv(.c) Ra8Err;
 
 // ---- ra8_i2c.h & ra8_i2c_internal.h ----------------------------------------
-pub const ra8_i2c_speed_t = u32;
-pub const k_ra8_i2c_speed_standard: ra8_i2c_speed_t = 100_000;
-pub const k_ra8_i2c_speed_fast: ra8_i2c_speed_t = 400_000;
-pub const k_ra8_i2c_speed_fast_plus: ra8_i2c_speed_t = 1_000_000;
+pub const Ra8I2cSpeed = u32;
+pub const k_ra8_i2c_speed_standard: Ra8I2cSpeed = 100_000;
+pub const k_ra8_i2c_speed_fast: Ra8I2cSpeed = 400_000;
+pub const k_ra8_i2c_speed_fast_plus: Ra8I2cSpeed = 1_000_000;
 
-pub const ra8_i2c_cfg_t = extern struct {
+pub const Ra8I2cCfg = extern struct {
     bus_hz: u32 = 0,
     pclkb_hz: u32 = 0,
 };
 
-pub const ra8_i2c_err_mask_t = u8;
-pub const k_ra8_i2c_err_none: ra8_i2c_err_mask_t = 0x00;
-pub const k_ra8_i2c_err_arb_lost: ra8_i2c_err_mask_t = 0x01;
-pub const k_ra8_i2c_err_nack: ra8_i2c_err_mask_t = 0x02;
-pub const k_ra8_i2c_err_timeout: ra8_i2c_err_mask_t = 0x04;
+pub const Ra8I2cErrMask = u8;
+pub const k_ra8_i2c_err_none: Ra8I2cErrMask = 0x00;
+pub const k_ra8_i2c_err_arb_lost: Ra8I2cErrMask = 0x01;
+pub const k_ra8_i2c_err_nack: Ra8I2cErrMask = 0x02;
+pub const k_ra8_i2c_err_timeout: Ra8I2cErrMask = 0x04;
 
-pub const ra8_i2c_peripheral_slot_t = u8;
-pub const k_ra8_i2c_peripheral_slot_0: ra8_i2c_peripheral_slot_t = 0;
-pub const k_ra8_i2c_peripheral_slot_1: ra8_i2c_peripheral_slot_t = 1;
-pub const k_ra8_i2c_peripheral_slot_2: ra8_i2c_peripheral_slot_t = 2;
+pub const Ra8I2cPeripheralSlot = u8;
+pub const k_ra8_i2c_peripheral_slot_0: Ra8I2cPeripheralSlot = 0;
+pub const k_ra8_i2c_peripheral_slot_1: Ra8I2cPeripheralSlot = 1;
+pub const k_ra8_i2c_peripheral_slot_2: Ra8I2cPeripheralSlot = 2;
 
-pub const ra8_i2c_peripheral_event_t = u8;
-pub const k_ra8_i2c_peripheral_event_none: ra8_i2c_peripheral_event_t = 0;
-pub const k_ra8_i2c_peripheral_event_write: ra8_i2c_peripheral_event_t = 1;
-pub const k_ra8_i2c_peripheral_event_read: ra8_i2c_peripheral_event_t = 2;
-pub const k_ra8_i2c_peripheral_event_stop: ra8_i2c_peripheral_event_t = 3;
+pub const Ra8I2cPeripheralEvent = u8;
+pub const k_ra8_i2c_peripheral_event_none: Ra8I2cPeripheralEvent = 0;
+pub const k_ra8_i2c_peripheral_event_write: Ra8I2cPeripheralEvent = 1;
+pub const k_ra8_i2c_peripheral_event_read: Ra8I2cPeripheralEvent = 2;
+pub const k_ra8_i2c_peripheral_event_stop: Ra8I2cPeripheralEvent = 3;
 
-pub const ra8_i2c_peripheral_event_fn_t = ?*const fn (?*anyopaque, ra8_i2c_peripheral_event_t) callconv(.c) void;
+pub const Ra8I2cPeripheralEventFn = ?*const fn (?*anyopaque, Ra8I2cPeripheralEvent) callconv(.c) void;
 
-pub const ra8_i2c_peripheral_cfg_t = extern struct {
+pub const Ra8I2cPeripheralCfg = extern struct {
     own_addr_7b: u8 = 0,
-    slot: ra8_i2c_peripheral_slot_t = 0,
+    slot: Ra8I2cPeripheralSlot = 0,
     general_call: bool = false,
     clock_stretch: bool = false,
     irq_enable: bool = false,
 };
 
-pub extern fn ra8_i2c_init(channel: u8, cfg: ?*const ra8_i2c_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_set_clock(channel: u8, bus_hz: u32, pclkb_hz: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_write(channel: u8, peripheral_7b: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_read(channel: u8, peripheral_7b: u8, data: ?[*]u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_get_errors(channel: u8, out_mask: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_clear_errors(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_peripheral_init(channel: u8, cfg: ?*const ra8_i2c_peripheral_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_peripheral_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_peripheral_poll(channel: u8, out_event: ?*ra8_i2c_peripheral_event_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_peripheral_receive(channel: u8, buf: ?[*]u8, capacity: u32, out_received: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_peripheral_transmit(channel: u8, data: ?[*]const u8, len: u32, out_sent: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i2c_peripheral_attach_handler(channel: u8, fn_cb: ra8_i2c_peripheral_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_i2c_init(channel: u8, cfg: ?*const Ra8I2cCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_set_clock(channel: u8, bus_hz: u32, pclkb_hz: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_write(channel: u8, peripheral_7b: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_read(channel: u8, peripheral_7b: u8, data: ?[*]u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_get_errors(channel: u8, out_mask: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_clear_errors(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_peripheral_init(channel: u8, cfg: ?*const Ra8I2cPeripheralCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_peripheral_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_peripheral_poll(channel: u8, out_event: ?*Ra8I2cPeripheralEvent) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_peripheral_receive(channel: u8, buf: ?[*]u8, capacity: u32, out_received: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_peripheral_transmit(channel: u8, data: ?[*]const u8, len: u32, out_sent: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i2c_peripheral_attach_handler(channel: u8, fn_cb: Ra8I2cPeripheralEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_i2c_peripheral_dispatch(channel: u8) callconv(.c) void;
 pub extern fn priv_ra8_i2c_internal_clk_invalid(bus_hz: u32, pclkb_hz: u32) callconv(.c) bool;
 
 // ---- ra8_i3c.h & ra8_i3c_internal.h ----------------------------------------
-pub const ra8_i3c_mode_t = u8;
-pub const k_ra8_i3c_mode_native: ra8_i3c_mode_t = 0;
-pub const k_ra8_i3c_mode_i2c: ra8_i3c_mode_t = 1;
+pub const Ra8I3cMode = u8;
+pub const k_ra8_i3c_mode_native: Ra8I3cMode = 0;
+pub const k_ra8_i3c_mode_i2c: Ra8I3cMode = 1;
 
-pub const ra8_i3c_cfg_t = extern struct {
-    mode: ra8_i3c_mode_t = 0,
+pub const Ra8I3cCfg = extern struct {
+    mode: Ra8I3cMode = 0,
     bus_hz: u32 = 0,
     pclka_hz: u32 = 0,
 };
 
-pub const ra8_i3c_err_t = u8;
-pub const k_ra8_i3c_err_none: ra8_i3c_err_t = 0x00;
-pub const k_ra8_i3c_err_arb_lost: ra8_i3c_err_t = 0x01;
-pub const k_ra8_i3c_err_nack: ra8_i3c_err_t = 0x02;
-pub const k_ra8_i3c_err_timeout: ra8_i3c_err_t = 0x04;
+pub const Ra8I3cErr = u8;
+pub const k_ra8_i3c_err_none: Ra8I3cErr = 0x00;
+pub const k_ra8_i3c_err_arb_lost: Ra8I3cErr = 0x01;
+pub const k_ra8_i3c_err_nack: Ra8I3cErr = 0x02;
+pub const k_ra8_i3c_err_timeout: Ra8I3cErr = 0x04;
 
-pub const ra8_i3c_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8I3cEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
-pub const ra8_i3c_daa_target_t = extern struct {
+pub const Ra8I3cDaaTarget = extern struct {
     pid: [6]u8 = @splat(0),
     bcr: u8 = 0,
     dcr: u8 = 0,
     dynamic_address: u8 = 0,
 };
 
-pub const ra8_i3c_ibi_type_t = u8;
-pub const k_ra8_i3c_ibi_type_interrupt: ra8_i3c_ibi_type_t = 0;
-pub const k_ra8_i3c_ibi_type_hot_join: ra8_i3c_ibi_type_t = 1;
-pub const k_ra8_i3c_ibi_type_main_request: ra8_i3c_ibi_type_t = 2;
+pub const Ra8I3cIbiType = u8;
+pub const k_ra8_i3c_ibi_type_interrupt: Ra8I3cIbiType = 0;
+pub const k_ra8_i3c_ibi_type_hot_join: Ra8I3cIbiType = 1;
+pub const k_ra8_i3c_ibi_type_main_request: Ra8I3cIbiType = 2;
 
-pub const ra8_i3c_ibi_t = extern struct {
+pub const Ra8I3cIbi = extern struct {
     address: u8 = 0,
-    type: ra8_i3c_ibi_type_t = 0,
+    type: Ra8I3cIbiType = 0,
     payload_len: u8 = 0,
     payload: [8]u8 = @splat(0),
     last: u8 = 0,
 };
 
-pub const ra8_i3c_hdr_mode_t = u8;
-pub const k_ra8_i3c_hdr_mode_sdr: ra8_i3c_hdr_mode_t = 0;
-pub const k_ra8_i3c_hdr_mode_ddr: ra8_i3c_hdr_mode_t = 1;
-pub const k_ra8_i3c_hdr_mode_ts: ra8_i3c_hdr_mode_t = 2;
+pub const Ra8I3cHdrMode = u8;
+pub const k_ra8_i3c_hdr_mode_sdr: Ra8I3cHdrMode = 0;
+pub const k_ra8_i3c_hdr_mode_ddr: Ra8I3cHdrMode = 1;
+pub const k_ra8_i3c_hdr_mode_ts: Ra8I3cHdrMode = 2;
 
-pub const ra8_i3c_peripheral_cfg_t = extern struct {
+pub const Ra8I3cPeripheralCfg = extern struct {
     peripheral_addr_7b: u8 = 0,
     general_call: u8 = 0,
 };
 
-pub const ra8_i3c_peripheral_status_t = u8;
-pub const k_ra8_i3c_peripheral_status_idle: ra8_i3c_peripheral_status_t = 0x00;
-pub const k_ra8_i3c_peripheral_status_aas: ra8_i3c_peripheral_status_t = 0x01;
-pub const k_ra8_i3c_peripheral_status_rx_full: ra8_i3c_peripheral_status_t = 0x02;
-pub const k_ra8_i3c_peripheral_status_tx_empty: ra8_i3c_peripheral_status_t = 0x04;
-pub const k_ra8_i3c_peripheral_status_stop: ra8_i3c_peripheral_status_t = 0x08;
-pub const k_ra8_i3c_peripheral_status_nack: ra8_i3c_peripheral_status_t = 0x10;
+pub const Ra8I3cPeripheralStatus = u8;
+pub const k_ra8_i3c_peripheral_status_idle: Ra8I3cPeripheralStatus = 0x00;
+pub const k_ra8_i3c_peripheral_status_aas: Ra8I3cPeripheralStatus = 0x01;
+pub const k_ra8_i3c_peripheral_status_rx_full: Ra8I3cPeripheralStatus = 0x02;
+pub const k_ra8_i3c_peripheral_status_tx_empty: Ra8I3cPeripheralStatus = 0x04;
+pub const k_ra8_i3c_peripheral_status_stop: Ra8I3cPeripheralStatus = 0x08;
+pub const k_ra8_i3c_peripheral_status_nack: Ra8I3cPeripheralStatus = 0x10;
 
-pub extern fn ra8_i3c_init(channel: u8, cfg: ?*const ra8_i3c_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_read(channel: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_scan(channel: u8, addr: u8, out_acked: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_get_errors(channel: u8, out_mask: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_clear_errors(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_abort(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_attach_handler(channel: u8, fn_cb: ra8_i3c_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_i3c_init(channel: u8, cfg: ?*const Ra8I3cCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_read(channel: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_scan(channel: u8, addr: u8, out_acked: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_get_errors(channel: u8, out_mask: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_clear_errors(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_abort(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_attach_handler(channel: u8, fn_cb: Ra8I3cEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_i3c_dispatch(channel: u8) callconv(.c) void;
-pub extern fn ra8_i3c_set_address(addr: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_bus_enable(enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_get_status(out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_exit_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_dynamic_address_assign(targets: ?[*]ra8_i3c_daa_target_t, target_count: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_set_dynamic_address(static_addr: u8, dynamic_addr: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_reset_dynamic_addresses() callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_send_ccc(ccc: u8, target_addr: u8, payload: ?[*]const u8, len: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_recv_ccc(ccc: u8, target_addr: u8, buf: ?[*]u8, max_len: u8, got_len: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_set_hdr_mode(target_addr: u8, mode: ra8_i3c_hdr_mode_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_ibi_enable(target_addr: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_ibi_drain(ibi: ?*ra8_i3c_ibi_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_ibi_read(out_ibi: ?*ra8_i3c_ibi_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_target_open(static_addr: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_peripheral_open(channel: u8, cfg: ?*const ra8_i3c_peripheral_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_peripheral_close(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_peripheral_send(channel: u8, data: ?[*]const u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_peripheral_receive(channel: u8, buf: ?[*]u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: ?*u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_i3c_set_address(addr: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_bus_enable(enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_get_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_clear_status(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_enter_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_exit_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_dynamic_address_assign(targets: ?[*]Ra8I3cDaaTarget, target_count: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_set_dynamic_address(static_addr: u8, dynamic_addr: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_reset_dynamic_addresses() callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_send_ccc(ccc: u8, target_addr: u8, payload: ?[*]const u8, len: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_recv_ccc(ccc: u8, target_addr: u8, buf: ?[*]u8, max_len: u8, got_len: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_set_hdr_mode(target_addr: u8, mode: Ra8I3cHdrMode) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_ibi_enable(target_addr: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_ibi_drain(ibi: ?*Ra8I3cIbi) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_ibi_read(out_ibi: ?*Ra8I3cIbi) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_target_open(static_addr: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_peripheral_open(channel: u8, cfg: ?*const Ra8I3cPeripheralCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_peripheral_close(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_peripheral_send(channel: u8, data: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_peripheral_receive(channel: u8, buf: ?[*]u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: ?*u8) callconv(.c) Ra8Err;
 pub extern fn priv_ra8_i3c_internal_recv_ccc_invalid(addr_mask: u8, target: u8, max_len: u8) callconv(.c) bool;
 pub extern fn priv_ra8_i3c_internal_hdr_mode_invalid(sdr_val: u32, ddr_val: u32, ts_val: u32, mode: u32) callconv(.c) bool;
 
 // ---- ra8_i3c_i2c.h, ra8_i3c_i2c_internal.h & ra8_i3c_i2c_peripheral.h ------
-pub const ra8_i3c_i2c_speed_t = u32;
-pub const k_ra8_i3c_i2c_speed_standard: ra8_i3c_i2c_speed_t = 100_000;
-pub const k_ra8_i3c_i2c_speed_fast: ra8_i3c_i2c_speed_t = 400_000;
-pub const k_ra8_i3c_i2c_speed_fast_plus: ra8_i3c_i2c_speed_t = 1_000_000;
+pub const Ra8I3cI2cSpeed = u32;
+pub const k_ra8_i3c_i2c_speed_standard: Ra8I3cI2cSpeed = 100_000;
+pub const k_ra8_i3c_i2c_speed_fast: Ra8I3cI2cSpeed = 400_000;
+pub const k_ra8_i3c_i2c_speed_fast_plus: Ra8I3cI2cSpeed = 1_000_000;
 
-pub const ra8_i3c_i2c_cfg_t = extern struct {
+pub const Ra8I3cI2cCfg = extern struct {
     bus_hz: u32 = 0,
     pclka_hz: u32 = 0,
 };
 
-pub const ra8_i3c_i2c_err_mask_t = u8;
-pub const k_ra8_i3c_i2c_err_none: ra8_i3c_i2c_err_mask_t = 0x00;
-pub const k_ra8_i3c_i2c_err_arb_lost: ra8_i3c_i2c_err_mask_t = 0x01;
-pub const k_ra8_i3c_i2c_err_nack: ra8_i3c_i2c_err_mask_t = 0x02;
-pub const k_ra8_i3c_i2c_err_timeout: ra8_i3c_i2c_err_mask_t = 0x04;
+pub const Ra8I3cI2cErrMask = u8;
+pub const k_ra8_i3c_i2c_err_none: Ra8I3cI2cErrMask = 0x00;
+pub const k_ra8_i3c_i2c_err_arb_lost: Ra8I3cI2cErrMask = 0x01;
+pub const k_ra8_i3c_i2c_err_nack: Ra8I3cI2cErrMask = 0x02;
+pub const k_ra8_i3c_i2c_err_timeout: Ra8I3cI2cErrMask = 0x04;
 
-pub const ra8_i3c_i2c_complete_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+pub const Ra8I3cI2cCompleteFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
-pub const ra8_i3c_i2c_peripheral_cfg_t = extern struct {
+pub const Ra8I3cI2cPeripheralCfg = extern struct {
     peripheral_addr_7b: u8 = 0,
     general_call: u8 = 0,
 };
 
-pub const ra8_i3c_i2c_peripheral_status_t = u8;
-pub const k_ra8_i3c_i2c_peripheral_status_idle: ra8_i3c_i2c_peripheral_status_t = 0x00;
-pub const k_ra8_i3c_i2c_peripheral_status_aas: ra8_i3c_i2c_peripheral_status_t = 0x01;
-pub const k_ra8_i3c_i2c_peripheral_status_rx_full: ra8_i3c_i2c_peripheral_status_t = 0x02;
-pub const k_ra8_i3c_i2c_peripheral_status_tx_empty: ra8_i3c_i2c_peripheral_status_t = 0x04;
-pub const k_ra8_i3c_i2c_peripheral_status_stop: ra8_i3c_i2c_peripheral_status_t = 0x08;
-pub const k_ra8_i3c_i2c_peripheral_status_nack: ra8_i3c_i2c_peripheral_status_t = 0x10;
+pub const Ra8I3cI2cPeripheralStatus = u8;
+pub const k_ra8_i3c_i2c_peripheral_status_idle: Ra8I3cI2cPeripheralStatus = 0x00;
+pub const k_ra8_i3c_i2c_peripheral_status_aas: Ra8I3cI2cPeripheralStatus = 0x01;
+pub const k_ra8_i3c_i2c_peripheral_status_rx_full: Ra8I3cI2cPeripheralStatus = 0x02;
+pub const k_ra8_i3c_i2c_peripheral_status_tx_empty: Ra8I3cI2cPeripheralStatus = 0x04;
+pub const k_ra8_i3c_i2c_peripheral_status_stop: Ra8I3cI2cPeripheralStatus = 0x08;
+pub const k_ra8_i3c_i2c_peripheral_status_nack: Ra8I3cI2cPeripheralStatus = 0x10;
 
-pub extern fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const ra8_i3c_i2c_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_read(channel: u8, target_7b: u8, buf: ?[*]u8, len: u32, restart: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_transfer(channel: u8, target_7b: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_abort(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_scan(channel: u8, target_7b: u8, out_acked: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_get_errors(channel: u8, out_mask: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_clear_errors(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_attach_handler(channel: u8, fn_cb: ra8_i3c_i2c_complete_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const Ra8I3cI2cCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_read(channel: u8, target_7b: u8, buf: ?[*]u8, len: u32, restart: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_transfer(channel: u8, target_7b: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_abort(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_scan(channel: u8, target_7b: u8, out_acked: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_get_errors(channel: u8, out_mask: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_clear_errors(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_attach_handler(channel: u8, fn_cb: Ra8I3cI2cCompleteFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_i3c_i2c_dispatch_eri(channel: u8) callconv(.c) void;
-pub extern fn ra8_i3c_i2c_peripheral_open(channel: u8, cfg: ?*const ra8_i3c_i2c_peripheral_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_peripheral_close(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_peripheral_send(channel: u8, data: ?[*]const u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_peripheral_receive(channel: u8, buf: ?[*]u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_i3c_i2c_peripheral_status(channel: u8, out_mask: ?*u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_i3c_i2c_peripheral_open(channel: u8, cfg: ?*const Ra8I3cI2cPeripheralCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_peripheral_close(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_peripheral_send(channel: u8, data: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_peripheral_receive(channel: u8, buf: ?[*]u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_i3c_i2c_peripheral_status(channel: u8, out_mask: ?*u8) callconv(.c) Ra8Err;
 pub extern fn priv_i3c_i2c_len_buf_invalid(len: u32, buf: ?*const anyopaque) callconv(.c) bool;
 pub extern fn priv_i3c_i2c_should_dispatch(mask: u8, cb: ?*const anyopaque) callconv(.c) bool;
 
 // ---- ra8_icu.h -------------------------------------------------------------
-pub const ra8_icu_irq_cfg_t = extern struct {
-    sense: ra8_icu_irqmd_t = 0,
-    filter_div: ra8_icu_fclksel_t = 0,
+pub const Ra8IcuIrqCfg = extern struct {
+    sense: Ra8IcuIrqmd = 0,
+    filter_div: Ra8IcuFclksel = 0,
     filter_en: bool = false,
 };
 
-pub extern fn ra8_icu_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: ?*const ra8_icu_irq_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_icu_read_irqcr(irq_num: u8, out_val: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_icu_nmi_enable(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_icu_nmi_disable(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_icu_nmi_clear(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_icu_nmi_status(out_status: ?*u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_icu_init() callconv(.c) Ra8Err;
+pub extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: ?*const Ra8IcuIrqCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_icu_read_irqcr(irq_num: u8, out_val: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_icu_nmi_enable(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_icu_nmi_disable(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_icu_nmi_clear(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_icu_nmi_status(out_status: ?*u32) callconv(.c) Ra8Err;
 
 // ---- ra8_ipc_types.h, ra8_ipc_xfer.h & ra8_ipc_sync.h ----------------------
-pub const ra8_ipc_event_t = u32;
-pub const k_ra8_ipc_event_none: ra8_ipc_event_t = 0x0000_0000;
-pub const k_ra8_ipc_event_irq0: ra8_ipc_event_t = 0x0000_0001;
-pub const k_ra8_ipc_event_irq1: ra8_ipc_event_t = 0x0000_0002;
-pub const k_ra8_ipc_event_irq2: ra8_ipc_event_t = 0x0000_0004;
-pub const k_ra8_ipc_event_irq3: ra8_ipc_event_t = 0x0000_0008;
-pub const k_ra8_ipc_event_irq4: ra8_ipc_event_t = 0x0000_0010;
-pub const k_ra8_ipc_event_irq5: ra8_ipc_event_t = 0x0000_0020;
-pub const k_ra8_ipc_event_irq6: ra8_ipc_event_t = 0x0000_0040;
-pub const k_ra8_ipc_event_irq7: ra8_ipc_event_t = 0x0000_0080;
-pub const k_ra8_ipc_event_irq_all: ra8_ipc_event_t = 0x0000_00FF;
-pub const k_ra8_ipc_event_msg_ready: ra8_ipc_event_t = 0x0001_0000;
-pub const k_ra8_ipc_event_fifo_full: ra8_ipc_event_t = 0x0002_0000;
-pub const k_ra8_ipc_event_err_empty: ra8_ipc_event_t = 0x0100_0000;
-pub const k_ra8_ipc_event_err_full: ra8_ipc_event_t = 0x0200_0000;
+pub const Ra8IpcEvent = u32;
+pub const k_ra8_ipc_event_none: Ra8IpcEvent = 0x0000_0000;
+pub const k_ra8_ipc_event_irq0: Ra8IpcEvent = 0x0000_0001;
+pub const k_ra8_ipc_event_irq1: Ra8IpcEvent = 0x0000_0002;
+pub const k_ra8_ipc_event_irq2: Ra8IpcEvent = 0x0000_0004;
+pub const k_ra8_ipc_event_irq3: Ra8IpcEvent = 0x0000_0008;
+pub const k_ra8_ipc_event_irq4: Ra8IpcEvent = 0x0000_0010;
+pub const k_ra8_ipc_event_irq5: Ra8IpcEvent = 0x0000_0020;
+pub const k_ra8_ipc_event_irq6: Ra8IpcEvent = 0x0000_0040;
+pub const k_ra8_ipc_event_irq7: Ra8IpcEvent = 0x0000_0080;
+pub const k_ra8_ipc_event_irq_all: Ra8IpcEvent = 0x0000_00FF;
+pub const k_ra8_ipc_event_msg_ready: Ra8IpcEvent = 0x0001_0000;
+pub const k_ra8_ipc_event_fifo_full: Ra8IpcEvent = 0x0002_0000;
+pub const k_ra8_ipc_event_err_empty: Ra8IpcEvent = 0x0100_0000;
+pub const k_ra8_ipc_event_err_full: Ra8IpcEvent = 0x0200_0000;
 
-pub const ra8_ipc_irq_event_id_t = u8;
-pub const k_ra8_ipc_irq_event_0: ra8_ipc_irq_event_id_t = 0;
-pub const k_ra8_ipc_irq_event_1: ra8_ipc_irq_event_id_t = 1;
-pub const k_ra8_ipc_irq_event_2: ra8_ipc_irq_event_id_t = 2;
-pub const k_ra8_ipc_irq_event_3: ra8_ipc_irq_event_id_t = 3;
-pub const k_ra8_ipc_irq_event_4: ra8_ipc_irq_event_id_t = 4;
-pub const k_ra8_ipc_irq_event_5: ra8_ipc_irq_event_id_t = 5;
-pub const k_ra8_ipc_irq_event_6: ra8_ipc_irq_event_id_t = 6;
-pub const k_ra8_ipc_irq_event_7: ra8_ipc_irq_event_id_t = 7;
+pub const Ra8IpcIrqEventId = u8;
+pub const k_ra8_ipc_irq_event_0: Ra8IpcIrqEventId = 0;
+pub const k_ra8_ipc_irq_event_1: Ra8IpcIrqEventId = 1;
+pub const k_ra8_ipc_irq_event_2: Ra8IpcIrqEventId = 2;
+pub const k_ra8_ipc_irq_event_3: Ra8IpcIrqEventId = 3;
+pub const k_ra8_ipc_irq_event_4: Ra8IpcIrqEventId = 4;
+pub const k_ra8_ipc_irq_event_5: Ra8IpcIrqEventId = 5;
+pub const k_ra8_ipc_irq_event_6: Ra8IpcIrqEventId = 6;
+pub const k_ra8_ipc_irq_event_7: Ra8IpcIrqEventId = 7;
 
-pub const ra8_ipc_retry_limits_t = u16;
-pub const k_ra8_ipc_retry_default: ra8_ipc_retry_limits_t = 16;
-pub const k_ra8_ipc_retry_max: ra8_ipc_retry_limits_t = 1024;
-pub const k_ra8_ipc_sem_take_max: ra8_ipc_retry_limits_t = 1024;
+pub const Ra8IpcRetryLimits = u16;
+pub const k_ra8_ipc_retry_default: Ra8IpcRetryLimits = 16;
+pub const k_ra8_ipc_retry_max: Ra8IpcRetryLimits = 1024;
+pub const k_ra8_ipc_sem_take_max: Ra8IpcRetryLimits = 1024;
 
-pub const ra8_ipc_world_t = u8;
-pub const k_ra8_ipc_world_secure: ra8_ipc_world_t = 0;
-pub const k_ra8_ipc_world_non_secure: ra8_ipc_world_t = 1;
+pub const Ra8IpcWorld = u8;
+pub const k_ra8_ipc_world_secure: Ra8IpcWorld = 0;
+pub const k_ra8_ipc_world_non_secure: Ra8IpcWorld = 1;
 
-pub const ra8_ipc_access_t = u8;
-pub const k_ra8_ipc_access_privileged: ra8_ipc_access_t = 0;
-pub const k_ra8_ipc_access_unprivileged: ra8_ipc_access_t = 1;
+pub const Ra8IpcAccess = u8;
+pub const k_ra8_ipc_access_privileged: Ra8IpcAccess = 0;
+pub const k_ra8_ipc_access_unprivileged: Ra8IpcAccess = 1;
 
-pub const ra8_ipc_attr_t = extern struct {
-    world: ra8_ipc_world_t = 0,
-    access: ra8_ipc_access_t = 0,
+pub const Ra8IpcAttr = extern struct {
+    world: Ra8IpcWorld = 0,
+    access: Ra8IpcAccess = 0,
 };
 
-pub const ra8_ipc_config_t = extern struct {
+pub const Ra8IpcConfig = extern struct {
     channel: u8 = 0,
     reset_fifo: bool = false,
     clear_status: bool = false,
     event_mask: u32 = 0,
 };
 
-pub const ra8_ipc_event_fn_t = ?*const fn (?*anyopaque, u8, u32, u32) callconv(.c) void;
-pub const ra8_ipc_irq_fn_t = ?*const fn (?*anyopaque, u8, ra8_ipc_irq_event_id_t) callconv(.c) void;
-pub const ra8_ipc_nmi_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+pub const Ra8IpcEventFn = ?*const fn (?*anyopaque, u8, u32, u32) callconv(.c) void;
+pub const Ra8IpcIrqFn = ?*const fn (?*anyopaque, u8, Ra8IpcIrqEventId) callconv(.c) void;
+pub const Ra8IpcNmiFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
-pub const ra8_ipc_ring_t = extern struct {
+pub const Ra8IpcRing = extern struct {
     slots: ?[*]volatile u32 = null,
     head: ?*volatile u32 = null,
     tail: ?*volatile u32 = null,
     capacity: u32 = 0,
     channel: u8 = 0,
     sem_id: u8 = 0,
-    notify_id: ra8_ipc_irq_event_id_t = 0,
+    notify_id: Ra8IpcIrqEventId = 0,
 };
 
-pub extern fn ra8_ipc_init(cfg: ?*const ra8_ipc_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_reset_fifo(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_set_event_mask(channel: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_channel_for_send(core: ra8_ipc_core_id_t, pair: u8, out_channel: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_channel_for_recv(core: ra8_ipc_core_id_t, pair: u8, out_channel: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_send_event(channel: u8, event_id: ra8_ipc_irq_event_id_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_clear_event(channel: u8, event_id: ra8_ipc_irq_event_id_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_send_message(channel: u8, message: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_send_message_retry(channel: u8, message: u32, max_retries: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_send_burst(channel: u8, data: ?[*]const u32, count: u32, out_written: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_recv_message(channel: u8, out_msg: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_recv_message_retry(channel: u8, out_msg: ?*u32, max_retries: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_recv_burst(channel: u8, out_data: ?[*]u32, capacity: u32, out_read: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_get_status(channel: u8, out_sta: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_clear_status(channel: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_clear_errors(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_can_send(channel: u8, out_can_send: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_has_data(channel: u8, out_has_data: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_get_attribution(channel: u8, out_attr: ?*ra8_ipc_attr_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_get_nmi_attribution(unit: u8, out_attr: ?*ra8_ipc_attr_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_get_sem_attribution(group: ra8_ipc_sem_attr_group_t, out_attr: ?*ra8_ipc_attr_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_can_access(channel: u8, required: ?*const ra8_ipc_attr_t, out_can_access: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_sem_try_take(sem_id: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_sem_take_timeout(sem_id: u8, max_spins: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_sem_release(sem_id: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_sem_is_locked(sem_id: u8, out_locked: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_nmi_send(unit: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_nmi_clear(unit: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_nmi_get_status(unit: u8, out_pending: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_attach_nmi_handler(fn_cb: ra8_ipc_nmi_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_ipc_init(cfg: ?*const Ra8IpcConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_reset_fifo(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_set_event_mask(channel: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_channel_for_send(core: Ra8IpcCoreId, pair: u8, out_channel: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_channel_for_recv(core: Ra8IpcCoreId, pair: u8, out_channel: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_send_event(channel: u8, event_id: Ra8IpcIrqEventId) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_clear_event(channel: u8, event_id: Ra8IpcIrqEventId) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_send_message(channel: u8, message: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_send_message_retry(channel: u8, message: u32, max_retries: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_send_burst(channel: u8, data: ?[*]const u32, count: u32, out_written: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_recv_message(channel: u8, out_msg: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_recv_message_retry(channel: u8, out_msg: ?*u32, max_retries: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_recv_burst(channel: u8, out_data: ?[*]u32, capacity: u32, out_read: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_get_status(channel: u8, out_sta: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_clear_status(channel: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_clear_errors(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_can_send(channel: u8, out_can_send: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_has_data(channel: u8, out_has_data: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_get_attribution(channel: u8, out_attr: ?*Ra8IpcAttr) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_get_nmi_attribution(unit: u8, out_attr: ?*Ra8IpcAttr) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_get_sem_attribution(group: Ra8IpcSemAttrGroup, out_attr: ?*Ra8IpcAttr) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_can_access(channel: u8, required: ?*const Ra8IpcAttr, out_can_access: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_sem_try_take(sem_id: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_sem_take_timeout(sem_id: u8, max_spins: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_sem_release(sem_id: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_sem_is_locked(sem_id: u8, out_locked: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_nmi_send(unit: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_nmi_clear(unit: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_nmi_get_status(unit: u8, out_pending: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_attach_nmi_handler(fn_cb: Ra8IpcNmiFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_ipc_dispatch_nmi(unit: u8) callconv(.c) void;
-pub extern fn ra8_ipc_attach_handler(fn_cb: ra8_ipc_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_attach_event_handler(channel: u8, event_id: ra8_ipc_irq_event_id_t, fn_cb: ra8_ipc_irq_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_ipc_attach_handler(fn_cb: Ra8IpcEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_attach_event_handler(channel: u8, event_id: Ra8IpcIrqEventId, fn_cb: Ra8IpcIrqFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_ipc_dispatch(channel: u8) callconv(.c) void;
-pub extern fn ra8_ipc_install_isr(unit: u8, priority: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_uninstall_isr(unit: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_ring_init(ring: ?*ra8_ipc_ring_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_ring_produce(ring: ?*ra8_ipc_ring_t, payload: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_ring_consume(ring: ?*ra8_ipc_ring_t, out_payload: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_ring_is_empty(ring: ?*const ra8_ipc_ring_t, out_empty: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_ring_is_full(ring: ?*const ra8_ipc_ring_t, out_full: ?*bool) callconv(.c) ra8_err_t;
+pub extern fn ra8_ipc_install_isr(unit: u8, priority: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_uninstall_isr(unit: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_ring_init(ring: ?*Ra8IpcRing) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_ring_produce(ring: ?*Ra8IpcRing, payload: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_ring_consume(ring: ?*Ra8IpcRing, out_payload: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_ring_is_empty(ring: ?*const Ra8IpcRing, out_empty: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_ring_is_full(ring: ?*const Ra8IpcRing, out_full: ?*bool) callconv(.c) Ra8Err;
 
 // ---- ra8_iwdt.h ------------------------------------------------------------
-pub const ra8_iwdt_status_mask_t = u16;
-pub const k_ra8_iwdt_status_none: ra8_iwdt_status_mask_t = 0x0000;
-pub const k_ra8_iwdt_status_underflow: ra8_iwdt_status_mask_t = 0x4000;
-pub const k_ra8_iwdt_status_refresh: ra8_iwdt_status_mask_t = 0x8000;
+pub const Ra8IwdtStatusMask = u16;
+pub const k_ra8_iwdt_status_none: Ra8IwdtStatusMask = 0x0000;
+pub const k_ra8_iwdt_status_underflow: Ra8IwdtStatusMask = 0x4000;
+pub const k_ra8_iwdt_status_refresh: Ra8IwdtStatusMask = 0x8000;
 
-pub const ra8_iwdt_event_fn_t = ?*const fn (?*anyopaque, u16) callconv(.c) void;
+pub const Ra8IwdtEventFn = ?*const fn (?*anyopaque, u16) callconv(.c) void;
 
-pub extern fn ra8_iwdt_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_iwdt_init() callconv(.c) Ra8Err;
 pub extern fn ra8_iwdt_refresh_deferred() callconv(.c) void;
-pub extern fn ra8_iwdt_get_status(out_mask: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_iwdt_clear_status() callconv(.c) ra8_err_t;
-pub extern fn ra8_iwdt_get_counter(out_counter: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_iwdt_attach_handler(fn_cb: ra8_iwdt_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_iwdt_get_status(out_mask: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_iwdt_clear_status() callconv(.c) Ra8Err;
+pub extern fn ra8_iwdt_get_counter(out_counter: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_iwdt_attach_handler(fn_cb: Ra8IwdtEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_iwdt_dispatch() callconv(.c) void;
 
 // ---- ra8_lpm.h & ra8_lpm_ulpt.h --------------------------------------------
-pub const ra8_lpm_config_t = extern struct {
+pub const Ra8LpmConfig = extern struct {
     io_port_keep: bool = false,
     opa_bus_keep: bool = false,
     sscr_fast_return: bool = false,
-    dcdc_softstart: ra8_lpm_dcssmode_t = 0,
-    sscr_low_power: ra8_lpm_sscr1_ss2lp_t = 0,
+    dcdc_softstart: Ra8LpmDcssmode = 0,
+    sscr_low_power: Ra8LpmSscr1Ss2lp = 0,
 };
 
-pub const ra8_lpm_ldo_cfg_t = extern struct {
-    pll1: ra8_lpm_ldo_state_t = 0,
-    pll2: ra8_lpm_ldo_state_t = 0,
-    hoco: ra8_lpm_ldo_state_t = 0,
+pub const Ra8LpmLdoCfg = extern struct {
+    pll1: Ra8LpmLdoState = 0,
+    pll2: Ra8LpmLdoState = 0,
+    hoco: Ra8LpmLdoState = 0,
 };
 
-pub const ra8_lpm_ram_retention_t = extern struct {
+pub const Ra8LpmRamRetention = extern struct {
     pdramscr0_bits: u16 = 0,
     cpu0_tcm_keep: bool = false,
     cpu1_tcm_keep: bool = false,
 };
 
-pub const ra8_lpm_pd_timeout_t = u32;
-pub const k_ra8_lpm_pd_timeout_default: ra8_lpm_pd_timeout_t = 100_000;
+pub const Ra8LpmPdTimeout = u32;
+pub const k_ra8_lpm_pd_timeout_default: Ra8LpmPdTimeout = 100_000;
 
-pub const ra8_lpm_clock_t = u8;
-pub const k_ra8_lpm_clock_moco: ra8_lpm_clock_t = 0;
-pub const k_ra8_lpm_clock_hoco: ra8_lpm_clock_t = 1;
-pub const k_ra8_lpm_clock_loco: ra8_lpm_clock_t = 2;
-pub const k_ra8_lpm_clock_main: ra8_lpm_clock_t = 3;
-pub const k_ra8_lpm_clock_sub: ra8_lpm_clock_t = 4;
-pub const k_ra8_lpm_clock_count: ra8_lpm_clock_t = 5;
+pub const Ra8LpmClock = u8;
+pub const k_ra8_lpm_clock_moco: Ra8LpmClock = 0;
+pub const k_ra8_lpm_clock_hoco: Ra8LpmClock = 1;
+pub const k_ra8_lpm_clock_loco: Ra8LpmClock = 2;
+pub const k_ra8_lpm_clock_main: Ra8LpmClock = 3;
+pub const k_ra8_lpm_clock_sub: Ra8LpmClock = 4;
+pub const k_ra8_lpm_clock_count: Ra8LpmClock = 5;
 
-pub const ra8_lpm_ulpt_const_t = u32;
-pub const k_ra8_lpm_ulpt_loco_hz: ra8_lpm_ulpt_const_t = 32_768;
-pub const k_ra8_lpm_ulpt_start_poll_max: ra8_lpm_ulpt_const_t = 0x40000;
-pub const k_ra8_lpm_ulpt_default_isr_prio: ra8_lpm_ulpt_const_t = 4;
+pub const Ra8LpmUlptConst = u32;
+pub const k_ra8_lpm_ulpt_loco_hz: Ra8LpmUlptConst = 32_768;
+pub const k_ra8_lpm_ulpt_start_poll_max: Ra8LpmUlptConst = 0x40000;
+pub const k_ra8_lpm_ulpt_default_isr_prio: Ra8LpmUlptConst = 4;
 
-pub extern fn ra8_lpm_init(cfg: ?*const ra8_lpm_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_prcr_unlock() callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_prcr_relock() callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_set_wakeup_sources(wupen0: u32, wupen1: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_arm_wupen0_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_clear_wupen0_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_arm_wupen1_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_clear_wupen1_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_arm_dpsier(idx: ra8_lpm_dpsier_idx_t, value: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_clear_dpsifr(idx: ra8_lpm_dpsier_idx_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_set_dpsiegr(idx: ra8_lpm_dpsier_idx_t, value: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_snooze_set_request_sources(ulpt0_underflow: bool, ulpt1_underflow: bool, acmphs0: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_snooze_set_end_sources(ulpt0: bool, ulpt1: bool, usbfs: bool, usbhs: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_set_ram_retention(cfg: ?*const ra8_lpm_ram_retention_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_set_ldo_standby(cfg: ?*const ra8_lpm_ldo_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_set_clock_stop(clock: ra8_lpm_clock_t, stop: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_graphics_power_on(timeout_iters: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_get_clock_stop(clock: ra8_lpm_clock_t, stop: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_get_opccr(opccr: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_wait_for_opccr(poll_limit: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_enter_sleep(mode: ra8_sleep_mode_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_enter_deep_standby() callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_get_status(out: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_get_exit_cause(out: ?*u64) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_get_dpsi_state(enables: ?*[4]u8, flags: ?*[4]u8, edges: ?*[3]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_ms_to_ticks(period_ms: u32, out_ticks: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_wake_prepare(isr_cb: ra8_isr_handler_t, isr_ctx: ?*anyopaque, priority: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_standby_ticks(period_ticks: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_standby_ms(period_ms: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_wake_disarm() callconv(.c) ra8_err_t;
+pub extern fn ra8_lpm_init(cfg: ?*const Ra8LpmConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_prcr_unlock() callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_prcr_relock() callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_set_wakeup_sources(wupen0: u32, wupen1: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_arm_wupen0_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_clear_wupen0_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_arm_wupen1_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_clear_wupen1_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_arm_dpsier(idx: Ra8LpmDpsierIdx, value: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_clear_dpsifr(idx: Ra8LpmDpsierIdx) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_set_dpsiegr(idx: Ra8LpmDpsierIdx, value: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_snooze_set_request_sources(ulpt0_underflow: bool, ulpt1_underflow: bool, acmphs0: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_snooze_set_end_sources(ulpt0: bool, ulpt1: bool, usbfs: bool, usbhs: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_set_ram_retention(cfg: ?*const Ra8LpmRamRetention) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_set_ldo_standby(cfg: ?*const Ra8LpmLdoCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_set_clock_stop(clock: Ra8LpmClock, stop: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_graphics_power_on(timeout_iters: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_get_clock_stop(clock: Ra8LpmClock, stop: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_get_opccr(opccr: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_wait_for_opccr(poll_limit: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_enter_sleep(mode: Ra8SleepMode) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_enter_deep_standby() callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_get_status(out: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_get_exit_cause(out: ?*u64) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_get_dpsi_state(enables: ?*[4]u8, flags: ?*[4]u8, edges: ?*[3]u8) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_ms_to_ticks(period_ms: u32, out_ticks: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_wake_prepare(isr_cb: Ra8IsrHandler, isr_ctx: ?*anyopaque, priority: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_standby_ticks(period_ticks: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_standby_ms(period_ms: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_wake_disarm() callconv(.c) Ra8Err;
 
 // ---- ra8_mipi_csi_types.h, ra8_mipi_csi_ctrl.h & ra8_mipi_csi_isr.h --------
-pub const ra8_mipi_csi_lanes_t = u8;
-pub const k_ra8_mipi_csi_lanes_1: ra8_mipi_csi_lanes_t = 1;
-pub const k_ra8_mipi_csi_lanes_2: ra8_mipi_csi_lanes_t = 2;
+pub const Ra8MipiCsiLanes = u8;
+pub const k_ra8_mipi_csi_lanes_1: Ra8MipiCsiLanes = 1;
+pub const k_ra8_mipi_csi_lanes_2: Ra8MipiCsiLanes = 2;
 
-pub const ra8_mipi_csi_config_t = extern struct {
-    lanes: ra8_mipi_csi_lanes_t = 0,
+pub const Ra8MipiCsiConfig = extern struct {
+    lanes: Ra8MipiCsiLanes = 0,
     generic_rule: bool = false,
     eccv13: bool = false,
     lfsren: bool = false,
@@ -1934,7 +1934,7 @@ pub const ra8_mipi_csi_config_t = extern struct {
     epd_option_2: bool = false,
     epd_long_spacer: u16 = 0,
     epd_short_spacer: u16 = 0,
-    vlsien: ra8_mipi_csi_vlsien_t = 0,
+    vlsien: Ra8MipiCsiVlsien = 0,
     eotp_enable: bool = false,
     dt_low_mask: u32 = 0,
     dt_high_mask: u32 = 0,
@@ -1947,36 +1947,36 @@ pub const ra8_mipi_csi_config_t = extern struct {
     short_store_enable: bool = false,
 };
 
-pub const ra8_mipi_csi_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
-pub const ra8_mipi_csi_dl_event_fn_t = ?*const fn (?*anyopaque, u8, u32) callconv(.c) void;
-pub const ra8_mipi_csi_vc_event_fn_t = ?*const fn (?*anyopaque, u8, u32) callconv(.c) void;
-pub const ra8_mipi_csi_pm_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
-pub const ra8_mipi_csi_short_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8MipiCsiEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8MipiCsiDlEventFn = ?*const fn (?*anyopaque, u8, u32) callconv(.c) void;
+pub const Ra8MipiCsiVcEventFn = ?*const fn (?*anyopaque, u8, u32) callconv(.c) void;
+pub const Ra8MipiCsiPmEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8MipiCsiShortEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
-pub const ra8_mipi_csi_short_packet_t = extern struct {
+pub const Ra8MipiCsiShortPacket = extern struct {
     payload: u16 = 0,
     data_type: u8 = 0,
     vc: u8 = 0,
     raw: u32 = 0,
 };
 
-pub const ra8_mipi_csi_module_info_t = extern struct {
+pub const Ra8MipiCsiModuleInfo = extern struct {
     version: u8 = 0,
     lanes_max: u8 = 0,
     fifo_stages: u8 = 0,
     raw: u32 = 0,
 };
 
-pub const ra8_mipi_csi_data_format_t = u8;
-pub const k_ra8_mipi_csi_format_off: ra8_mipi_csi_data_format_t = 0;
-pub const k_ra8_mipi_csi_format_yuv420: ra8_mipi_csi_data_format_t = 0x18;
-pub const k_ra8_mipi_csi_format_yuv422_8: ra8_mipi_csi_data_format_t = 0x1E;
-pub const k_ra8_mipi_csi_format_yuv422_10: ra8_mipi_csi_data_format_t = 0x1F;
-pub const k_ra8_mipi_csi_format_rgb888: ra8_mipi_csi_data_format_t = 0x24;
-pub const k_ra8_mipi_csi_format_raw8: ra8_mipi_csi_data_format_t = 0x2A;
-pub const k_ra8_mipi_csi_format_raw10: ra8_mipi_csi_data_format_t = 0x2B;
+pub const Ra8MipiCsiDataFormat = u8;
+pub const k_ra8_mipi_csi_format_off: Ra8MipiCsiDataFormat = 0;
+pub const k_ra8_mipi_csi_format_yuv420: Ra8MipiCsiDataFormat = 0x18;
+pub const k_ra8_mipi_csi_format_yuv422_8: Ra8MipiCsiDataFormat = 0x1E;
+pub const k_ra8_mipi_csi_format_yuv422_10: Ra8MipiCsiDataFormat = 0x1F;
+pub const k_ra8_mipi_csi_format_rgb888: Ra8MipiCsiDataFormat = 0x24;
+pub const k_ra8_mipi_csi_format_raw8: Ra8MipiCsiDataFormat = 0x2A;
+pub const k_ra8_mipi_csi_format_raw10: Ra8MipiCsiDataFormat = 0x2B;
 
-pub const ra8_mipi_csi_error_report_t = extern struct {
+pub const Ra8MipiCsiErrorReport = extern struct {
     vc: u8 = 0,
     ecc_corrected: bool = false,
     ecc_two_bit_error: bool = false,
@@ -1984,124 +1984,124 @@ pub const ra8_mipi_csi_error_report_t = extern struct {
     raw_vcst: u32 = 0,
 };
 
-pub const ra8_mipi_csi_error_fn_t = ?*const fn (?*anyopaque, ?*const ra8_mipi_csi_error_report_t) callconv(.c) void;
+pub const Ra8MipiCsiErrorFn = ?*const fn (?*anyopaque, ?*const Ra8MipiCsiErrorReport) callconv(.c) void;
 
-pub extern fn ra8_mipi_csi_init(cfg: ?*const ra8_mipi_csi_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_reset() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_start_receive() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_stop_receive() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_get_status(out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_set_rx_irq_enable(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_get_module_irq_status(out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_get_module_info(out: ?*ra8_mipi_csi_module_info_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_set_data_type_filter(low_mask: u32, high_mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_set_ecc_mode(eccv13: bool, lfsren: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_set_frame_error_mode(zlmd: bool, edmd: bool, rvmd: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_set_epd(enable: bool, option_2: bool, long_spacer: u16, short_spacer: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_set_lrte(vlsien: ra8_mipi_csi_vlsien_t, eotp_enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_dl_get_status(lane: u8, out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_dl_clear_status(lane: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_dl_set_irq_enable(lane: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_vc_get_status(vc: u8, out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_vc_clear_status(vc: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_vc_set_irq_enable(vc: u8, mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_pm_get_status(out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_pm_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_pm_set_irq_enable(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_short_packet_configure(threshold: u8, store_enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_short_packet_set_irq_enable(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_short_packet_get_status(out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_short_packet_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_read_short_packet(out: ?*ra8_mipi_csi_short_packet_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_short_packet_clear_fifo() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_short_packet_re_enable_store() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_attach_handler(fn_cb: ra8_mipi_csi_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_attach_dl_handler(fn_cb: ra8_mipi_csi_dl_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_attach_vc_handler(fn_cb: ra8_mipi_csi_vc_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_attach_pm_handler(fn_cb: ra8_mipi_csi_pm_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_attach_short_packet_handler(fn_cb: ra8_mipi_csi_short_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_mipi_csi_init(cfg: ?*const Ra8MipiCsiConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_reset() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_start_receive() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_stop_receive() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_get_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_clear_status(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_set_rx_irq_enable(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_get_module_irq_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_get_module_info(out: ?*Ra8MipiCsiModuleInfo) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_set_data_type_filter(low_mask: u32, high_mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_set_ecc_mode(eccv13: bool, lfsren: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_set_frame_error_mode(zlmd: bool, edmd: bool, rvmd: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_set_epd(enable: bool, option_2: bool, long_spacer: u16, short_spacer: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_set_lrte(vlsien: Ra8MipiCsiVlsien, eotp_enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_dl_get_status(lane: u8, out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_dl_clear_status(lane: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_dl_set_irq_enable(lane: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_vc_get_status(vc: u8, out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_vc_clear_status(vc: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_vc_set_irq_enable(vc: u8, mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_pm_get_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_pm_clear_status(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_pm_set_irq_enable(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_short_packet_configure(threshold: u8, store_enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_short_packet_set_irq_enable(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_short_packet_get_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_short_packet_clear_status(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_read_short_packet(out: ?*Ra8MipiCsiShortPacket) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_short_packet_clear_fifo() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_short_packet_re_enable_store() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_attach_handler(fn_cb: Ra8MipiCsiEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_attach_dl_handler(fn_cb: Ra8MipiCsiDlEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_attach_vc_handler(fn_cb: Ra8MipiCsiVcEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_attach_pm_handler(fn_cb: Ra8MipiCsiPmEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_attach_short_packet_handler(fn_cb: Ra8MipiCsiShortEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_mipi_csi_dispatch() callconv(.c) void;
 pub extern fn ra8_mipi_csi_dispatch_dl() callconv(.c) void;
 pub extern fn ra8_mipi_csi_dispatch_vc() callconv(.c) void;
 pub extern fn ra8_mipi_csi_dispatch_pm() callconv(.c) void;
 pub extern fn ra8_mipi_csi_dispatch_short_packet() callconv(.c) void;
-pub extern fn ra8_mipi_csi_set_virtual_channels(vc_mask: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_set_data_format(vc: u8, format: ra8_mipi_csi_data_format_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_attach_error_handler(fn_cb: ra8_mipi_csi_error_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_csi_exit_stop() callconv(.c) ra8_err_t;
+pub extern fn ra8_mipi_csi_set_virtual_channels(vc_mask: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_set_data_format(vc: u8, format: Ra8MipiCsiDataFormat) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_attach_error_handler(fn_cb: Ra8MipiCsiErrorFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_enter_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_csi_exit_stop() callconv(.c) Ra8Err;
 
 // ---- ra8_mipi_dsi_types.h & ra8_mipi_dsi_api.h -----------------------------
-pub const ra8_mipi_dsi_lane_count_t = u8;
-pub const k_ra8_mipi_dsi_lanes_1: ra8_mipi_dsi_lane_count_t = 1;
-pub const k_ra8_mipi_dsi_lanes_2: ra8_mipi_dsi_lane_count_t = 2;
+pub const Ra8MipiDsiLaneCount = u8;
+pub const k_ra8_mipi_dsi_lanes_1: Ra8MipiDsiLaneCount = 1;
+pub const k_ra8_mipi_dsi_lanes_2: Ra8MipiDsiLaneCount = 2;
 
-pub const ra8_mipi_dsi_clock_mode_t = u8;
-pub const k_ra8_mipi_dsi_clock_non_continuous: ra8_mipi_dsi_clock_mode_t = 0;
-pub const k_ra8_mipi_dsi_clock_continuous: ra8_mipi_dsi_clock_mode_t = 1;
+pub const Ra8MipiDsiClockMode = u8;
+pub const k_ra8_mipi_dsi_clock_non_continuous: Ra8MipiDsiClockMode = 0;
+pub const k_ra8_mipi_dsi_clock_continuous: Ra8MipiDsiClockMode = 1;
 
-pub const ra8_mipi_dsi_vc_t = u8;
-pub const k_ra8_mipi_dsi_vc0: ra8_mipi_dsi_vc_t = 0;
-pub const k_ra8_mipi_dsi_vc1: ra8_mipi_dsi_vc_t = 1;
-pub const k_ra8_mipi_dsi_vc2: ra8_mipi_dsi_vc_t = 2;
-pub const k_ra8_mipi_dsi_vc3: ra8_mipi_dsi_vc_t = 3;
+pub const Ra8MipiDsiVc = u8;
+pub const k_ra8_mipi_dsi_vc0: Ra8MipiDsiVc = 0;
+pub const k_ra8_mipi_dsi_vc1: Ra8MipiDsiVc = 1;
+pub const k_ra8_mipi_dsi_vc2: Ra8MipiDsiVc = 2;
+pub const k_ra8_mipi_dsi_vc3: Ra8MipiDsiVc = 3;
 
-pub const ra8_mipi_dsi_dt_t = u8;
-pub const k_ra8_mipi_dsi_dt_none: ra8_mipi_dsi_dt_t = 0x00;
-pub const k_ra8_mipi_dsi_dt_v_sync_start: ra8_mipi_dsi_dt_t = 0x01;
-pub const k_ra8_mipi_dsi_dt_color_mode_off: ra8_mipi_dsi_dt_t = 0x02;
-pub const k_ra8_mipi_dsi_dt_gen_short_write_0: ra8_mipi_dsi_dt_t = 0x03;
-pub const k_ra8_mipi_dsi_dt_gen_read_0: ra8_mipi_dsi_dt_t = 0x04;
-pub const k_ra8_mipi_dsi_dt_dcs_short_write_0: ra8_mipi_dsi_dt_t = 0x05;
-pub const k_ra8_mipi_dsi_dt_dcs_read: ra8_mipi_dsi_dt_t = 0x06;
-pub const k_ra8_mipi_dsi_dt_compression_mode: ra8_mipi_dsi_dt_t = 0x07;
-pub const k_ra8_mipi_dsi_dt_end_of_transmission: ra8_mipi_dsi_dt_t = 0x08;
-pub const k_ra8_mipi_dsi_dt_null_packet: ra8_mipi_dsi_dt_t = 0x09;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb565: ra8_mipi_dsi_dt_t = 0x0E;
-pub const k_ra8_mipi_dsi_dt_v_sync_end: ra8_mipi_dsi_dt_t = 0x11;
-pub const k_ra8_mipi_dsi_dt_color_mode_on: ra8_mipi_dsi_dt_t = 0x12;
-pub const k_ra8_mipi_dsi_dt_gen_short_write_1: ra8_mipi_dsi_dt_t = 0x13;
-pub const k_ra8_mipi_dsi_dt_gen_read_1: ra8_mipi_dsi_dt_t = 0x14;
-pub const k_ra8_mipi_dsi_dt_dcs_short_write_1: ra8_mipi_dsi_dt_t = 0x15;
-pub const k_ra8_mipi_dsi_dt_execute_queue: ra8_mipi_dsi_dt_t = 0x16;
-pub const k_ra8_mipi_dsi_dt_blanking_packet: ra8_mipi_dsi_dt_t = 0x19;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb666: ra8_mipi_dsi_dt_t = 0x1E;
-pub const k_ra8_mipi_dsi_dt_h_sync_start: ra8_mipi_dsi_dt_t = 0x21;
-pub const k_ra8_mipi_dsi_dt_shutdown_peripheral: ra8_mipi_dsi_dt_t = 0x22;
-pub const k_ra8_mipi_dsi_dt_gen_short_write_2: ra8_mipi_dsi_dt_t = 0x23;
-pub const k_ra8_mipi_dsi_dt_gen_read_2: ra8_mipi_dsi_dt_t = 0x24;
-pub const k_ra8_mipi_dsi_dt_gen_long_write: ra8_mipi_dsi_dt_t = 0x29;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb666_loose: ra8_mipi_dsi_dt_t = 0x2E;
-pub const k_ra8_mipi_dsi_dt_h_sync_end: ra8_mipi_dsi_dt_t = 0x31;
-pub const k_ra8_mipi_dsi_dt_turn_on_peripheral: ra8_mipi_dsi_dt_t = 0x32;
-pub const k_ra8_mipi_dsi_dt_set_max_return_pkt: ra8_mipi_dsi_dt_t = 0x37;
-pub const k_ra8_mipi_dsi_dt_dcs_long_write: ra8_mipi_dsi_dt_t = 0x39;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb888: ra8_mipi_dsi_dt_t = 0x3E;
+pub const Ra8MipiDsiDt = u8;
+pub const k_ra8_mipi_dsi_dt_none: Ra8MipiDsiDt = 0x00;
+pub const k_ra8_mipi_dsi_dt_v_sync_start: Ra8MipiDsiDt = 0x01;
+pub const k_ra8_mipi_dsi_dt_color_mode_off: Ra8MipiDsiDt = 0x02;
+pub const k_ra8_mipi_dsi_dt_gen_short_write_0: Ra8MipiDsiDt = 0x03;
+pub const k_ra8_mipi_dsi_dt_gen_read_0: Ra8MipiDsiDt = 0x04;
+pub const k_ra8_mipi_dsi_dt_dcs_short_write_0: Ra8MipiDsiDt = 0x05;
+pub const k_ra8_mipi_dsi_dt_dcs_read: Ra8MipiDsiDt = 0x06;
+pub const k_ra8_mipi_dsi_dt_compression_mode: Ra8MipiDsiDt = 0x07;
+pub const k_ra8_mipi_dsi_dt_end_of_transmission: Ra8MipiDsiDt = 0x08;
+pub const k_ra8_mipi_dsi_dt_null_packet: Ra8MipiDsiDt = 0x09;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb565: Ra8MipiDsiDt = 0x0E;
+pub const k_ra8_mipi_dsi_dt_v_sync_end: Ra8MipiDsiDt = 0x11;
+pub const k_ra8_mipi_dsi_dt_color_mode_on: Ra8MipiDsiDt = 0x12;
+pub const k_ra8_mipi_dsi_dt_gen_short_write_1: Ra8MipiDsiDt = 0x13;
+pub const k_ra8_mipi_dsi_dt_gen_read_1: Ra8MipiDsiDt = 0x14;
+pub const k_ra8_mipi_dsi_dt_dcs_short_write_1: Ra8MipiDsiDt = 0x15;
+pub const k_ra8_mipi_dsi_dt_execute_queue: Ra8MipiDsiDt = 0x16;
+pub const k_ra8_mipi_dsi_dt_blanking_packet: Ra8MipiDsiDt = 0x19;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb666: Ra8MipiDsiDt = 0x1E;
+pub const k_ra8_mipi_dsi_dt_h_sync_start: Ra8MipiDsiDt = 0x21;
+pub const k_ra8_mipi_dsi_dt_shutdown_peripheral: Ra8MipiDsiDt = 0x22;
+pub const k_ra8_mipi_dsi_dt_gen_short_write_2: Ra8MipiDsiDt = 0x23;
+pub const k_ra8_mipi_dsi_dt_gen_read_2: Ra8MipiDsiDt = 0x24;
+pub const k_ra8_mipi_dsi_dt_gen_long_write: Ra8MipiDsiDt = 0x29;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb666_loose: Ra8MipiDsiDt = 0x2E;
+pub const k_ra8_mipi_dsi_dt_h_sync_end: Ra8MipiDsiDt = 0x31;
+pub const k_ra8_mipi_dsi_dt_turn_on_peripheral: Ra8MipiDsiDt = 0x32;
+pub const k_ra8_mipi_dsi_dt_set_max_return_pkt: Ra8MipiDsiDt = 0x37;
+pub const k_ra8_mipi_dsi_dt_dcs_long_write: Ra8MipiDsiDt = 0x39;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb888: Ra8MipiDsiDt = 0x3E;
 
-pub const ra8_mipi_dsi_lane_sel_t = u8;
-pub const k_ra8_mipi_dsi_lane_none: ra8_mipi_dsi_lane_sel_t = 0;
-pub const k_ra8_mipi_dsi_lane_clock: ra8_mipi_dsi_lane_sel_t = 1 << 0;
-pub const k_ra8_mipi_dsi_lane_data: ra8_mipi_dsi_lane_sel_t = 1 << 1;
-pub const k_ra8_mipi_dsi_lane_all: ra8_mipi_dsi_lane_sel_t = (1 << 0) | (1 << 1);
+pub const Ra8MipiDsiLaneSel = u8;
+pub const k_ra8_mipi_dsi_lane_none: Ra8MipiDsiLaneSel = 0;
+pub const k_ra8_mipi_dsi_lane_clock: Ra8MipiDsiLaneSel = 1 << 0;
+pub const k_ra8_mipi_dsi_lane_data: Ra8MipiDsiLaneSel = 1 << 1;
+pub const k_ra8_mipi_dsi_lane_all: Ra8MipiDsiLaneSel = (1 << 0) | (1 << 1);
 
-pub const ra8_mipi_dsi_event_t = u8;
-pub const k_ra8_mipi_dsi_event_seq0: ra8_mipi_dsi_event_t = 0;
-pub const k_ra8_mipi_dsi_event_seq1: ra8_mipi_dsi_event_t = 1;
-pub const k_ra8_mipi_dsi_event_video: ra8_mipi_dsi_event_t = 2;
-pub const k_ra8_mipi_dsi_event_receive: ra8_mipi_dsi_event_t = 3;
-pub const k_ra8_mipi_dsi_event_fatal: ra8_mipi_dsi_event_t = 4;
-pub const k_ra8_mipi_dsi_event_phy: ra8_mipi_dsi_event_t = 5;
+pub const Ra8MipiDsiEvent = u8;
+pub const k_ra8_mipi_dsi_event_seq0: Ra8MipiDsiEvent = 0;
+pub const k_ra8_mipi_dsi_event_seq1: Ra8MipiDsiEvent = 1;
+pub const k_ra8_mipi_dsi_event_video: Ra8MipiDsiEvent = 2;
+pub const k_ra8_mipi_dsi_event_receive: Ra8MipiDsiEvent = 3;
+pub const k_ra8_mipi_dsi_event_fatal: Ra8MipiDsiEvent = 4;
+pub const k_ra8_mipi_dsi_event_phy: Ra8MipiDsiEvent = 5;
 
-pub const ra8_mipi_dsi_timing_t = extern struct {
+pub const Ra8MipiDsiTiming = extern struct {
     clock_stop_time: u16 = 0,
     clock_beforehand_time: u8 = 0,
     clock_keep_time: u8 = 0,
     go_lp_and_back: u16 = 0,
 };
 
-pub const ra8_mipi_dsi_timeouts_t = extern struct {
+pub const Ra8MipiDsiTimeouts = extern struct {
     hs_tx_timeout: u32 = 0,
     lp_rx_host_timeout: u32 = 0,
     turnaround_timeout: u32 = 0,
@@ -2110,9 +2110,9 @@ pub const ra8_mipi_dsi_timeouts_t = extern struct {
     hs_rw_timeout: u32 = 0,
 };
 
-pub const ra8_mipi_dsi_video_cfg_t = extern struct {
-    pixel_format: ra8_mipi_dsi_dt_t = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
+pub const Ra8MipiDsiVideoCfg = extern struct {
+    pixel_format: Ra8MipiDsiDt = 0,
+    virtual_channel: Ra8MipiDsiVc = 0,
     sync_pulse: bool = false,
     hsa_no_lp: bool = false,
     hbp_no_lp: bool = false,
@@ -2130,10 +2130,10 @@ pub const ra8_mipi_dsi_video_cfg_t = extern struct {
     video_mode_delay: u16 = 0,
 };
 
-pub const ra8_mipi_dsi_command_t = extern struct {
-    cmd_id: ra8_mipi_dsi_dt_t = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
-    bta: ra8_mipi_dsi_bta_t = 0,
+pub const Ra8MipiDsiCommand = extern struct {
+    cmd_id: Ra8MipiDsiDt = 0,
+    virtual_channel: Ra8MipiDsiVc = 0,
+    bta: Ra8MipiDsiBta = 0,
     low_power: bool = false,
     ack_request: bool = false,
     aux_operation: bool = false,
@@ -2143,10 +2143,10 @@ pub const ra8_mipi_dsi_command_t = extern struct {
     p_rx_buffer: ?[*]u8 = null,
 };
 
-pub const ra8_mipi_dsi_rx_result_t = extern struct {
+pub const Ra8MipiDsiRxResult = extern struct {
     data: [2]u8 = @splat(0),
-    cmd_id: ra8_mipi_dsi_dt_t = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
+    cmd_id: Ra8MipiDsiDt = 0,
+    virtual_channel: Ra8MipiDsiVc = 0,
     long_packet: bool = false,
     rx_success: bool = false,
     rx_fatal_error: bool = false,
@@ -2157,7 +2157,7 @@ pub const ra8_mipi_dsi_rx_result_t = extern struct {
     info_overwritten: bool = false,
 };
 
-pub const ra8_mipi_dsi_link_status_t = extern struct {
+pub const Ra8MipiDsiLinkStatus = extern struct {
     sequence_ch0_running: bool = false,
     sequence_ch1_running: bool = false,
     video_running: bool = false,
@@ -2165,14 +2165,14 @@ pub const ra8_mipi_dsi_link_status_t = extern struct {
     lp_busy: bool = false,
 };
 
-pub const ra8_mipi_dsi_ack_error_t = extern struct {
+pub const Ra8MipiDsiAckError = extern struct {
     error_report: u16 = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
+    virtual_channel: Ra8MipiDsiVc = 0,
 };
 
-pub const ra8_mipi_dsi_config_t = extern struct {
-    lane_count: ra8_mipi_dsi_lane_count_t = 0,
-    clock_mode: ra8_mipi_dsi_clock_mode_t = 0,
+pub const Ra8MipiDsiConfig = extern struct {
+    lane_count: Ra8MipiDsiLaneCount = 0,
+    clock_mode: Ra8MipiDsiClockMode = 0,
     max_return_packet_size: u16 = 0,
     ulps_wakeup_period: u8 = 0,
     ecc_check_enable: bool = false,
@@ -2180,11 +2180,11 @@ pub const ra8_mipi_dsi_config_t = extern struct {
     scramble_enable: bool = false,
     tearing_detect_enable: bool = false,
     crc_check_vc_mask: u8 = 0,
-    timing: ra8_mipi_dsi_timing_t = .{},
-    timeouts: ra8_mipi_dsi_timeouts_t = .{},
+    timing: Ra8MipiDsiTiming = .{},
+    timeouts: Ra8MipiDsiTimeouts = .{},
 };
 
-pub const ra8_mipi_dsi_video_timing_t = extern struct {
+pub const Ra8MipiDsiVideoTiming = extern struct {
     horizontal_sync: u16 = 0,
     horizontal_back_porch: u16 = 0,
     horizontal_active: u16 = 0,
@@ -2195,34 +2195,34 @@ pub const ra8_mipi_dsi_video_timing_t = extern struct {
     vertical_front_porch: u16 = 0,
 };
 
-pub const ra8_mipi_dsi_event_fn_t = ?*const fn (?*anyopaque, ra8_mipi_dsi_event_t, u32) callconv(.c) void;
+pub const Ra8MipiDsiEventFn = ?*const fn (?*anyopaque, Ra8MipiDsiEvent, u32) callconv(.c) void;
 
-pub extern fn ra8_mipi_dsi_init(cfg: ?*const ra8_mipi_dsi_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_exit_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_soft_reset() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_hs_clock_start() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_hs_clock_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_short_packet(cmd_id: ra8_mipi_dsi_dt_t, vc: ra8_mipi_dsi_vc_t, param0: u8, param1: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_long_packet(cmd_id: ra8_mipi_dsi_dt_t, vc: ra8_mipi_dsi_vc_t, data: ?[*]const u8, tx_len: u16, low_power: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command(cmd: ?*const ra8_mipi_dsi_command_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_read_packet(cmd_id: ra8_mipi_dsi_dt_t, vc: ra8_mipi_dsi_vc_t, param0: u8, param1: u8, p_rx_buffer: ?[*]u8, rx_len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_ulps_enter(lanes: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_ulps_exit(lanes: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_video_configure(vcfg: ?*const ra8_mipi_dsi_video_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_video_start(vcfg: ?*const ra8_mipi_dsi_video_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_video_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_get_status(out_mask: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_link_status_get(out_status: ?*ra8_mipi_dsi_link_status_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_ack_error_get(out_err: ?*ra8_mipi_dsi_ack_error_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_rx_result_get(slot: u8, out_result: ?*ra8_mipi_dsi_rx_result_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_rx_payload_read(dest: ?[*]u8, max_len: u16, out_len: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_te_event_pending(out_pending: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_te_event_clear() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_irq_enable(event: ra8_mipi_dsi_event_t, mask: u32, enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_attach_handler(fn_cb: ra8_mipi_dsi_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_mipi_dsi_init(cfg: ?*const Ra8MipiDsiConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_enter_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_exit_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_soft_reset() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_hs_clock_start() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_hs_clock_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_send_short_packet(cmd_id: Ra8MipiDsiDt, vc: Ra8MipiDsiVc, param0: u8, param1: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_send_long_packet(cmd_id: Ra8MipiDsiDt, vc: Ra8MipiDsiVc, data: ?[*]const u8, tx_len: u16, low_power: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_send_command(cmd: ?*const Ra8MipiDsiCommand) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_read_packet(cmd_id: Ra8MipiDsiDt, vc: Ra8MipiDsiVc, param0: u8, param1: u8, p_rx_buffer: ?[*]u8, rx_len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_ulps_enter(lanes: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_ulps_exit(lanes: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_video_configure(vcfg: ?*const Ra8MipiDsiVideoCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_video_start(vcfg: ?*const Ra8MipiDsiVideoCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_video_stop() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_get_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_link_status_get(out_status: ?*Ra8MipiDsiLinkStatus) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_clear_status(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_ack_error_get(out_err: ?*Ra8MipiDsiAckError) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_rx_result_get(slot: u8, out_result: ?*Ra8MipiDsiRxResult) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_rx_payload_read(dest: ?[*]u8, max_len: u16, out_len: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_te_event_pending(out_pending: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_te_event_clear() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_irq_enable(event: Ra8MipiDsiEvent, mask: u32, enable: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_attach_handler(fn_cb: Ra8MipiDsiEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_mipi_dsi_dispatch() callconv(.c) void;
 pub extern fn ra8_mipi_dsi_dispatch_seq0() callconv(.c) void;
 pub extern fn ra8_mipi_dsi_dispatch_seq1() callconv(.c) void;
@@ -2230,10 +2230,10 @@ pub extern fn ra8_mipi_dsi_dispatch_video() callconv(.c) void;
 pub extern fn ra8_mipi_dsi_dispatch_receive() callconv(.c) void;
 pub extern fn ra8_mipi_dsi_dispatch_fatal() callconv(.c) void;
 pub extern fn ra8_mipi_dsi_dispatch_phy() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_set_video_timing(timing: ?*const ra8_mipi_dsi_video_timing_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command_short(dt: ra8_mipi_dsi_dt_t, params: ?*const [2]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command_long(dt: ra8_mipi_dsi_dt_t, payload: ?[*]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command_payload(packet_type: ra8_mipi_dsi_dt_t, payload: ?[*]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_enter_ulps() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_exit_ulps() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_get_link_status(out: ?*ra8_mipi_dsi_link_status_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_mipi_dsi_set_video_timing(timing: ?*const Ra8MipiDsiVideoTiming) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_send_command_short(dt: Ra8MipiDsiDt, params: ?*const [2]u8) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_send_command_long(dt: Ra8MipiDsiDt, payload: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_send_command_payload(packet_type: Ra8MipiDsiDt, payload: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_enter_ulps() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_exit_ulps() callconv(.c) Ra8Err;
+pub extern fn ra8_mipi_dsi_get_link_status(out: ?*Ra8MipiDsiLinkStatus) callconv(.c) Ra8Err;

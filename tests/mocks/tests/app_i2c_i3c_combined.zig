@@ -21,15 +21,15 @@ fn resetWorld() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeI2cCfg() c.ra8_i2c_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_i2c_cfg_t);
+fn makeI2cCfg() c.Ra8I2cCfg {
+    var cfg = std.mem.zeroes(c.Ra8I2cCfg);
     cfg.bus_hz = k_combo_test_bus_hz;
     cfg.pclkb_hz = k_combo_test_pclkb_hz;
     return cfg;
 }
 
-fn makeI3cCfg() c.ra8_i3c_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_i3c_cfg_t);
+fn makeI3cCfg() c.Ra8I3cCfg {
+    var cfg = std.mem.zeroes(c.Ra8I3cCfg);
     cfg.mode = c.k_ra8_i3c_mode_i2c;
     cfg.bus_hz = k_combo_test_bus_hz;
     cfg.pclka_hz = k_combo_test_pclka_hz;

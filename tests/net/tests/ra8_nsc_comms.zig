@@ -12,7 +12,7 @@ const k_t_iic_addr_7b: u8 = 0x50;
 const k_t_baud_hz: u32 = 1000000;
 const k_t_pclka_hz: u32 = 60000000;
 
-const s_sci_cfg: c.ra8_sci_cfg_t = .{
+const s_sci_cfg: c.Ra8SciCfg = .{
     .baud = 115200,
     .data_bits = c.k_ra8_sci_data_8,
     .parity = c.k_ra8_sci_parity_none,
@@ -20,7 +20,7 @@ const s_sci_cfg: c.ra8_sci_cfg_t = .{
     .pclk_hz = 60000000,
 };
 
-const s_iic_cfg: c.ra8_i3c_cfg_t = .{
+const s_iic_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_i2c,
     .bus_hz = 100000,
     .pclka_hz = 60000000,
@@ -44,7 +44,7 @@ test "ra8_nsc_sci_init: NULL cfg rejected" {
 test "ra8_nsc_sci_{putc,getc} round trip" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sci_init(0, &s_sci_cfg));
-    const reg: *volatile c.r_sci_regs_t = @ptrCast(c.ra8_sci(0));
+    const reg: *volatile c.RSciRegs = @ptrCast(c.ra8_sci(0));
     reg.CSR = (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre)) |
         (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_rdrf));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sci_putc(0, 0xA5));
@@ -77,14 +77,14 @@ test "ra8_nsc_iic_read: valid buffer forwards to ra8_i3c_read" {
 
 test "ra8_nsc_spi_init + xfer8" {
     prep();
-    var cfg = std.mem.zeroes(c.ra8_spi_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
     cfg.mode = c.k_ra8_spi_mode_0;
     cfg.baud_hz = k_t_baud_hz;
     cfg.pclka_hz = k_t_pclka_hz;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_spi_init(0, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_spi_init(0, null));
 
-    const sreg: *volatile c.r_spi_regs_t = @ptrCast(c.ra8_spi(0));
+    const sreg: *volatile c.RSpiRegs = @ptrCast(c.ra8_spi(0));
     sreg.SPSR = c.k_ra8_spsr_mask_sptef | c.k_ra8_spsr_mask_sprf;
     var rx: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_spi_xfer8(0, 0xCA, &rx));
@@ -94,7 +94,7 @@ test "ra8_nsc_spi_init + xfer8" {
 
 test "ra8_nsc_spi bulk transfers" {
     prep();
-    var cfg = std.mem.zeroes(c.ra8_spi_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
     cfg.mode = c.k_ra8_spi_mode_0;
     cfg.baud_hz = k_t_baud_hz;
     cfg.pclka_hz = k_t_pclka_hz;
@@ -103,7 +103,7 @@ test "ra8_nsc_spi bulk transfers" {
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
 
-    const sreg: *volatile c.r_spi_regs_t = @ptrCast(c.ra8_spi(0));
+    const sreg: *volatile c.RSpiRegs = @ptrCast(c.ra8_spi(0));
     sreg.SPSR = c.k_ra8_spsr_mask_sptef | c.k_ra8_spsr_mask_sprf;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_spi_write(0, &tx, 4, c.k_ra8_spi_width_8));
@@ -134,7 +134,7 @@ test "ra8_nsc_spi bulk transfers" {
 
 test "ra8_nsc_spi 16/32-bit widths forward" {
     prep();
-    var cfg = std.mem.zeroes(c.ra8_spi_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
     cfg.mode = c.k_ra8_spi_mode_0;
     cfg.baud_hz = k_t_baud_hz;
     cfg.pclka_hz = k_t_pclka_hz;
@@ -143,7 +143,7 @@ test "ra8_nsc_spi 16/32-bit widths forward" {
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
 
-    const sreg: *volatile c.r_spi_regs_t = @ptrCast(c.ra8_spi(0));
+    const sreg: *volatile c.RSpiRegs = @ptrCast(c.ra8_spi(0));
     sreg.SPSR = c.k_ra8_spsr_mask_sptef | c.k_ra8_spsr_mask_sprf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_spi_write(0, &tx, 2, c.k_ra8_spi_width_16));
     sreg.SPSR = c.k_ra8_spsr_mask_sptef | c.k_ra8_spsr_mask_sprf;
@@ -152,7 +152,7 @@ test "ra8_nsc_spi 16/32-bit widths forward" {
 
 test "ra8_nsc_spi unsupported width rejected" {
     prep();
-    var cfg = std.mem.zeroes(c.ra8_spi_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
     cfg.mode = c.k_ra8_spi_mode_0;
     cfg.baud_hz = k_t_baud_hz;
     cfg.pclka_hz = k_t_pclka_hz;
@@ -160,7 +160,7 @@ test "ra8_nsc_spi unsupported width rejected" {
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
-    const bad_width: c.ra8_spi_bit_width_t = 0;
+    const bad_width: c.Ra8SpiBitWidth = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_nsc_spi_write(0, &tx, 4, bad_width));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_nsc_spi_read(0, &rx, 4, bad_width));
     try std.testing.expectEqual(
@@ -171,7 +171,7 @@ test "ra8_nsc_spi unsupported width rejected" {
 
 test "ra8_nsc_spi rejects a frame count whose byte span overflows uint32" {
     prep();
-    var cfg = std.mem.zeroes(c.ra8_spi_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
     cfg.mode = c.k_ra8_spi_mode_0;
     cfg.baud_hz = k_t_baud_hz;
     cfg.pclka_hz = k_t_pclka_hz;

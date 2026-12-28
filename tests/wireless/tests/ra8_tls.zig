@@ -19,7 +19,7 @@ const LoopBio = struct {
 
 var s_loop: LoopBio = .{};
 
-fn errCode(val: anytype) c.ra8_err_t {
+fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
 }
 
@@ -29,42 +29,42 @@ fn loopReset() void {
 
 fn loopBioSend(
     ctx: ?*anyopaque,
-    buf: [*c]const u8,
+    buf: ?[*]const u8,
     len: usize,
-    out_sent: [*c]usize,
-) callconv(.c) c.ra8_err_t {
+    out_sent: ?*usize,
+) callconv(.c) c.Ra8Err {
     _ = ctx;
-    out_sent.* = 0;
+    out_sent.?.* = 0;
     var written: usize = 0;
     while (written < len and s_loop.count < k_loop_buf_capacity) : (written += 1) {
-        s_loop.buf[s_loop.head] = buf[written];
+        s_loop.buf[s_loop.head] = buf.?[written];
         s_loop.head = @intCast((@as(usize, s_loop.head) + 1) % k_loop_buf_capacity);
         s_loop.count += 1;
     }
-    out_sent.* = written;
+    out_sent.?.* = written;
     return errCode(c.k_ra8_ok);
 }
 
 fn loopBioRecv(
     ctx: ?*anyopaque,
-    buf: [*c]u8,
+    buf: ?[*]u8,
     len: usize,
-    out_received: [*c]usize,
-) callconv(.c) c.ra8_err_t {
+    out_received: ?*usize,
+) callconv(.c) c.Ra8Err {
     _ = ctx;
-    out_received.* = 0;
+    out_received.?.* = 0;
     var read: usize = 0;
     while (read < len and s_loop.count > 0) : (read += 1) {
-        buf[read] = s_loop.buf[s_loop.tail];
+        buf.?[read] = s_loop.buf[s_loop.tail];
         s_loop.tail = @intCast((@as(usize, s_loop.tail) + 1) % k_loop_buf_capacity);
         s_loop.count -= 1;
     }
-    out_received.* = read;
+    out_received.?.* = read;
     return errCode(c.k_ra8_ok);
 }
 
-fn makeLoopbackCfg() c.fw_tls_session_cfg_t {
-    var cfg = std.mem.zeroes(c.fw_tls_session_cfg_t);
+fn makeLoopbackCfg() c.FwTlsSessionCfg {
+    var cfg = std.mem.zeroes(c.FwTlsSessionCfg);
     cfg.transport.send = loopBioSend;
     cfg.transport.recv = loopBioRecv;
     cfg.transport.ctx = &s_loop;
@@ -83,32 +83,32 @@ test "global_init refuses double-init" {
 }
 
 test "session_open before global_init returns not_initialized" {
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeLoopbackCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.fw_tls_session_open(&s, &cfg));
-    try std.testing.expectEqual(@as(c.fw_tls_session_t, null), s);
+    try std.testing.expectEqual(@as(c.FwTlsSession, null), s);
 }
 
 test "session_open argument validation" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
 
-    var s: c.fw_tls_session_t = @ptrFromInt(0x1);
+    var s: c.FwTlsSession = @ptrFromInt(0x1);
     const cfg = makeLoopbackCfg();
 
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_open(null, &cfg));
 
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_open(&s, null));
-    try std.testing.expectEqual(@as(c.fw_tls_session_t, null), s);
+    try std.testing.expectEqual(@as(c.FwTlsSession, null), s);
 
     var bad = makeLoopbackCfg();
     bad.transport.send = null;
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_open(&s, &bad));
-    try std.testing.expectEqual(@as(c.fw_tls_session_t, null), s);
+    try std.testing.expectEqual(@as(c.FwTlsSession, null), s);
 
     bad = makeLoopbackCfg();
     bad.transport.recv = null;
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_open(&s, &bad));
-    try std.testing.expectEqual(@as(c.fw_tls_session_t, null), s);
+    try std.testing.expectEqual(@as(c.FwTlsSession, null), s);
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_deinit());
 }
@@ -117,15 +117,15 @@ test "session pool exhaustion returns no_mem" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
 
     const cfg = makeLoopbackCfg();
-    var sessions: [c.k_ra8_tls_max_sessions]c.fw_tls_session_t = @splat(null);
+    var sessions: [c.k_ra8_tls_max_sessions]c.FwTlsSession = @splat(null);
     for (&sessions) |*slot| {
         try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(slot, &cfg));
         try std.testing.expect(slot.* != null);
     }
 
-    var overflow: c.fw_tls_session_t = null;
+    var overflow: c.FwTlsSession = null;
     try std.testing.expectEqual(errCode(c.k_ra8_err_no_mem), c.fw_tls_session_open(&overflow, &cfg));
-    try std.testing.expectEqual(@as(c.fw_tls_session_t, null), overflow);
+    try std.testing.expectEqual(@as(c.FwTlsSession, null), overflow);
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_close(sessions[0]));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&overflow, &cfg));
@@ -145,7 +145,7 @@ test "session_close rejects bogus handles" {
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_close(null));
 
     var bogus_storage: [16]u8 = @splat(0);
-    const bogus: c.fw_tls_session_t = @ptrCast(&bogus_storage);
+    const bogus: c.FwTlsSession = @ptrCast(&bogus_storage);
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_close(bogus));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_deinit());
@@ -155,7 +155,7 @@ test "loopback handshake + send + recv round-trip" {
     loopReset();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
 
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeLoopbackCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
     try std.testing.expect(s != null);
@@ -189,7 +189,7 @@ test "loopback handshake + send + recv round-trip" {
 test "send/recv argument validation" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
 
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeLoopbackCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
 
@@ -215,7 +215,7 @@ test "tls MC/DC: session_open BIO + send NULL/len decisions" {
     loopReset();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
 
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     var v2 = makeLoopbackCfg();
     v2.transport.send = null;
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_open(&s, &v2));
@@ -243,7 +243,7 @@ test "tls MC/DC: session_open BIO + send NULL/len decisions" {
 test "tls MC/DC: recv buf == NULL && len > 0" {
     loopReset();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeLoopbackCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
 
@@ -262,14 +262,14 @@ test "tls MC/DC: recv buf == NULL && len > 0" {
 test "tls MC/DC: handle_valid (session<base || session>=end)" {
     loopReset();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeLoopbackCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
 
-    const below: c.fw_tls_session_t = @ptrFromInt(k_handle_below);
+    const below: c.FwTlsSession = @ptrFromInt(k_handle_below);
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_close(below));
 
-    const above: c.fw_tls_session_t = @ptrFromInt(std.math.maxInt(usize));
+    const above: c.FwTlsSession = @ptrFromInt(std.math.maxInt(usize));
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_close(above));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_close(s));

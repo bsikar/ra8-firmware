@@ -21,11 +21,11 @@ fn setSregion(n: u8) void {
 
 fn setup() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_sau_regs().* = std.mem.zeroes(c.r_sau_regs_t);
+    c.ra8_sau_regs().* = std.mem.zeroes(c.RSauRegs);
     setSregion(k_test_tz_sregion_count);
 }
 
-fn nsRegion() c.ra8_sau_region_t {
+fn nsRegion() c.Ra8SauRegion {
     return .{
         .base = k_test_tz_ns_base,
         .size = k_test_tz_ns_size,
@@ -38,7 +38,7 @@ test "a NULL descriptor and a NULL region table are refused" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_tz_partition_validate(null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_tz_partition_apply(null));
 
-    const headless: c.ra8_tz_partition_t = .{
+    const headless: c.Ra8TzPartition = .{
         .sau_regions = null,
         .sram_boundary = null,
         .sau_region_count = 1,
@@ -52,8 +52,8 @@ test "a region count above SAU_TYPE.SREGION is not supported" {
     setup();
     setSregion(2);
 
-    const regions = [_]c.ra8_sau_region_t{nsRegion()};
-    const partition: c.ra8_tz_partition_t = .{
+    const regions = [_]c.Ra8SauRegion{nsRegion()};
+    const partition: c.Ra8TzPartition = .{
         .sau_regions = &regions,
         .sram_boundary = null,
         .sau_region_count = 3,
@@ -67,8 +67,8 @@ test "misaligned, empty and wrapping windows are invalid" {
 
     var region = nsRegion();
     region.base = k_test_tz_ns_base + 1;
-    const partition: c.ra8_tz_partition_t = .{
-        .sau_regions = &region,
+    const partition: c.Ra8TzPartition = .{
+        .sau_regions = @ptrCast(&region),
         .sram_boundary = null,
         .sau_region_count = 1,
         .sau_all_ns = false,
@@ -94,8 +94,8 @@ test "a refused descriptor leaves the SAU untouched" {
 
     var region = nsRegion();
     region.size = k_test_tz_ns_size + 1;
-    const partition: c.ra8_tz_partition_t = .{
-        .sau_regions = &region,
+    const partition: c.Ra8TzPartition = .{
+        .sau_regions = @ptrCast(&region),
         .sram_boundary = null,
         .sau_region_count = 1,
         .sau_all_ns = false,
@@ -110,8 +110,8 @@ test "a refused descriptor leaves the SAU untouched" {
 test "apply programmes and enables the SAU" {
     setup();
 
-    const regions = [_]c.ra8_sau_region_t{nsRegion()};
-    const partition: c.ra8_tz_partition_t = .{
+    const regions = [_]c.Ra8SauRegion{nsRegion()};
+    const partition: c.Ra8TzPartition = .{
         .sau_regions = &regions,
         .sram_boundary = null,
         .sau_region_count = 1,
@@ -125,29 +125,29 @@ test "apply programmes and enables the SAU" {
 test "NSC is accepted and an unknown attribute is not" {
     setup();
 
-    var region: c.ra8_sau_region_t = .{
+    var region: c.Ra8SauRegion = .{
         .base = k_test_tz_nsc_base,
         .size = k_test_tz_nsc_size,
         .attr = c.k_ra8_sau_attr_nsc,
     };
-    const partition: c.ra8_tz_partition_t = .{
-        .sau_regions = &region,
+    const partition: c.Ra8TzPartition = .{
+        .sau_regions = @ptrCast(&region),
         .sram_boundary = null,
         .sau_region_count = 1,
         .sau_all_ns = false,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_partition_validate(&partition));
 
-    region.attr = @as(c.ra8_sau_attr_t, 7);
+    region.attr = @as(c.Ra8SauAttr, 7);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tz_partition_validate(&partition));
 }
 
 test "a misaligned SRAM boundary is refused before any write" {
     setup();
 
-    const regions = [_]c.ra8_sau_region_t{nsRegion()};
+    const regions = [_]c.Ra8SauRegion{nsRegion()};
     const bad = [k_test_tz_sram_banks]u32{ k_test_tz_sram_split, k_test_tz_bad_split, 0, 0 };
-    const partition: c.ra8_tz_partition_t = .{
+    const partition: c.Ra8TzPartition = .{
         .sau_regions = &regions,
         .sram_boundary = &bad,
         .sau_region_count = 1,
@@ -161,9 +161,9 @@ test "a misaligned SRAM boundary is refused before any write" {
 test "a boundary array reaches all four SRAMSABARn registers" {
     setup();
 
-    const regions = [_]c.ra8_sau_region_t{nsRegion()};
+    const regions = [_]c.Ra8SauRegion{nsRegion()};
     const split = [k_test_tz_sram_banks]u32{ k_test_tz_sram_split, k_test_tz_sram_split, 0, k_test_tz_sram_split };
-    const partition: c.ra8_tz_partition_t = .{
+    const partition: c.Ra8TzPartition = .{
         .sau_regions = &regions,
         .sram_boundary = &split,
         .sau_region_count = 1,
@@ -189,8 +189,8 @@ test "applying an SRAM boundary operates the PRC4 gate" {
         k_test_tz_sram_split,
         k_test_tz_sram_split,
     };
-    const partition: c.ra8_tz_partition_t = .{
-        .sau_regions = &region,
+    const partition: c.Ra8TzPartition = .{
+        .sau_regions = @ptrCast(&region),
         .sram_boundary = &offsets,
         .sau_region_count = 1,
         .sau_all_ns = false,
@@ -208,8 +208,8 @@ test "a SAU-only partition never opens the PRC4 gate" {
     c.ra8_sys_prcr().* = 0;
 
     const region = nsRegion();
-    const partition: c.ra8_tz_partition_t = .{
-        .sau_regions = &region,
+    const partition: c.Ra8TzPartition = .{
+        .sau_regions = @ptrCast(&region),
         .sram_boundary = null,
         .sau_region_count = 1,
         .sau_all_ns = false,
@@ -223,15 +223,14 @@ test "the canonical board map is applicable and default-deny" {
     setup();
 
     const map = c.ra8_tz_partition_board_map();
-    try std.testing.expect(map != null);
     try std.testing.expectEqual(@as(u8, c.k_ra8_sau_boot_region_count), map.*.sau_region_count);
     try std.testing.expect(map.*.sram_boundary == null);
     try std.testing.expect(!map.*.sau_all_ns);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_partition_validate(map));
 
     for (0..map.*.sau_region_count) |i| {
-        try std.testing.expect(map.*.sau_regions[i].base != c.k_ra8_board_mram_base);
-        try std.testing.expect(map.*.sau_regions[i].base != c.k_ra8_board_sram_base);
+        try std.testing.expect(map.*.sau_regions.?[i].base != c.k_ra8_board_mram_base);
+        try std.testing.expect(map.*.sau_regions.?[i].base != c.k_ra8_board_sram_base);
     }
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_partition_apply(map));

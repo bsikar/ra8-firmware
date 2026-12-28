@@ -15,11 +15,11 @@ fn resetState() void {
     c.ra8_fake_mmap_reset();
 }
 
-fn pinPort(pin: c.ra8_port_pin_t) c.ra8_port_t {
+fn pinPort(pin: c.Ra8PortPin) c.Ra8Port {
     return @intCast((@as(u16, @intCast(pin)) >> 8) & 0xFF);
 }
 
-fn pinPin(pin: c.ra8_port_pin_t) u32 {
+fn pinPin(pin: c.Ra8PortPin) u32 {
     return @as(u32, @as(u16, @intCast(pin)) & 0xFF);
 }
 
@@ -79,7 +79,7 @@ test "blink_m33_hal: bounded blink loop alternates LED1" {
     const reg = c.ra8_port(pinPort(c.k_ra8_pin_led1));
     try std.testing.expect(reg != null);
 
-    var level: c.ra8_level_t = c.k_ra8_level_low;
+    var level: c.Ra8Level = c.k_ra8_level_low;
     var i: u32 = 0;
     while (i < k_blink_iters) : (i += 1) {
         level = blink.step(level);

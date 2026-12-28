@@ -45,7 +45,7 @@ fn prep() void {
     s_ssie_cb_last_events = 0;
 }
 
-fn makeControllerI2sCfg() c.ra8_ssie_cfg_t {
+fn makeControllerI2sCfg() c.Ra8SsieCfg {
     return .{
         .role = c.k_ra8_ssie_role_controller,
         .format = c.k_ra8_ssie_format_i2s,
@@ -160,7 +160,7 @@ test "ssie attach_dma + detach_dma full duplex" {
         s_dma_tx_buf[i] = @intCast(i);
     }
 
-    const dma: c.ra8_ssie_dma_cfg_t = .{
+    const dma: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = c.k_ra8_ssie_test_dma_tx,
         .rx_dma_channel = c.k_ra8_ssie_test_dma_rx,
         .tx_buffer = &s_dma_tx_buf,
@@ -174,7 +174,7 @@ test "ssie attach_dma + detach_dma full duplex" {
 
 test "ssie attach_dma TX-only path" {
     prep();
-    const dma: c.ra8_ssie_dma_cfg_t = .{
+    const dma: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = c.k_ra8_ssie_test_dma_tx,
         .rx_dma_channel = 0xFF,
         .tx_buffer = &s_dma_tx_only_buf,
@@ -190,7 +190,7 @@ test "ssie attach_dma rejects bad descriptors" {
     prep();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, null));
 
-    var dma: c.ra8_ssie_dma_cfg_t = .{
+    var dma: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = k_ssie_io_cfg_tx_dma_channel,
         .rx_dma_channel = k_ssie_io_cfg_rx_dma_channel,
         .tx_buffer = null,
@@ -220,7 +220,7 @@ test "ssie get_status decodes RDC/TDC + flags" {
     reg.SSIFSR = c.k_ra8_ssie_test_ssifsr_demo;
     reg.SSISR = @as(u32, soc.ssie.k_ra8_ssie_mask_iirq) | @as(u32, c.k_ra8_ssie_test_ssisr_err);
 
-    var st: c.ra8_ssie_status_t = std.mem.zeroes(c.ra8_ssie_status_t);
+    var st: c.Ra8SsieStatus = std.mem.zeroes(c.Ra8SsieStatus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_get_status(c.k_ra8_ssie_test_ch0, &st));
     try std.testing.expectEqual(@as(u8, 10), st.tx_count);
     try std.testing.expectEqual(@as(u8, 5), st.rx_count);
@@ -404,6 +404,6 @@ test "ssie recv_iso rejects null + bad channel" {
     var out: u32 = 0;
     var got: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ssie_recv_iso(c.k_ra8_ssie_test_ch0, null, 1, &got));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ssie_recv_iso(c.k_ra8_ssie_test_ch0, &out, 1, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_recv_iso(c.k_ra8_ssie_test_ch_bad, &out, 1, &got));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ssie_recv_iso(c.k_ra8_ssie_test_ch0, @ptrCast(&out), 1, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_recv_iso(c.k_ra8_ssie_test_ch_bad, @ptrCast(&out), 1, &got));
 }

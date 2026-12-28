@@ -22,7 +22,7 @@ const k_t_cap_big: u32 = 8;
 const k_t_buf_len: usize = 4;
 const k_t_tx_len: usize = 3;
 
-var s_cb_event: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_none;
+var s_cb_event: c.Ra8I2cPeripheralEvent = c.k_ra8_i2c_peripheral_event_none;
 var s_cb_ctx: ?*anyopaque = null;
 var s_cb_count: u32 = 0;
 var s_ctx_token: u8 = 0;
@@ -36,7 +36,7 @@ fn prep() void {
     _ = c.ra8_i2c_peripheral_deinit(k_t_ch);
 }
 
-fn makeCfg() c.ra8_i2c_peripheral_cfg_t {
+fn makeCfg() c.Ra8I2cPeripheralCfg {
     return .{
         .own_addr_7b = k_t_addr,
         .slot = c.k_ra8_i2c_peripheral_slot_0,
@@ -46,7 +46,7 @@ fn makeCfg() c.ra8_i2c_peripheral_cfg_t {
     };
 }
 
-fn recordCb(ctx: ?*anyopaque, event: c.ra8_i2c_peripheral_event_t) callconv(.c) void {
+fn recordCb(ctx: ?*anyopaque, event: c.Ra8I2cPeripheralEvent) callconv(.c) void {
     s_cb_event = event;
     s_cb_ctx = ctx;
     s_cb_count += 1;
@@ -169,7 +169,7 @@ test "target_poll controller-write event" {
     reg.ICSR1 = soc.i2c.k_ra8_i2c_msk_icsr1_aas0;
     reg.ICCR2 = 0;
 
-    var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_none;
+    var ev: c.Ra8I2cPeripheralEvent = c.k_ra8_i2c_peripheral_event_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_poll(k_t_ch, &ev));
     try std.testing.expectEqual(c.k_ra8_i2c_peripheral_event_write, ev);
 }
@@ -183,7 +183,7 @@ test "target_poll controller-read event" {
     reg.ICSR1 = soc.i2c.k_ra8_i2c_msk_icsr1_aas0;
     reg.ICCR2 = soc.i2c.k_ra8_i2c_msk_iccr2_trs;
 
-    var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_none;
+    var ev: c.Ra8I2cPeripheralEvent = c.k_ra8_i2c_peripheral_event_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_poll(k_t_ch, &ev));
     try std.testing.expectEqual(c.k_ra8_i2c_peripheral_event_read, ev);
 }
@@ -197,7 +197,7 @@ test "target_poll none on stop" {
     reg.ICSR1 = 0;
     reg.ICSR2 = soc.i2c.k_ra8_i2c_msk_icsr2_stop;
 
-    var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_read;
+    var ev: c.Ra8I2cPeripheralEvent = c.k_ra8_i2c_peripheral_event_read;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_poll(k_t_ch, &ev));
     try std.testing.expectEqual(c.k_ra8_i2c_peripheral_event_none, ev);
 }
@@ -211,7 +211,7 @@ test "target_poll exhausts its budget without an event" {
     reg.ICSR1 = 0;
     reg.ICSR2 = 0;
 
-    var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_read;
+    var ev: c.Ra8I2cPeripheralEvent = c.k_ra8_i2c_peripheral_event_read;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_poll(k_t_ch, &ev));
     try std.testing.expectEqual(c.k_ra8_i2c_peripheral_event_none, ev);
 }
@@ -219,7 +219,7 @@ test "target_poll exhausts its budget without an event" {
 test "target_poll rejects" {
     prep();
 
-    var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_none;
+    var ev: c.Ra8I2cPeripheralEvent = c.k_ra8_i2c_peripheral_event_none;
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_i2c_peripheral_poll(k_t_ch, &ev));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i2c_peripheral_poll(k_t_ch, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i2c_peripheral_poll(k_t_ch_bad, &ev));

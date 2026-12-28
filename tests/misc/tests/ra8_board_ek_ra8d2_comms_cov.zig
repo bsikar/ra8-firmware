@@ -69,7 +69,7 @@ test "board_clocks_init: null output rejected" {
 test "board_clocks_init: CGC failure propagated" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_oscsf()));
-    var rates: c.ra8_board_clock_rates_t = .{ .cpuclk0_hz = 1, .pclka_hz = 2 };
+    var rates: c.Ra8BoardClockRates = .{ .cpuclk0_hz = 1, .pclka_hz = 2 };
     try std.testing.expect(c.ra8_board_clocks_init(&rates) != c.k_ra8_ok);
     try std.testing.expectEqual(@as(u32, 1), rates.cpuclk0_hz);
     try std.testing.expectEqual(@as(u32, 2), rates.pclka_hz);
@@ -78,7 +78,7 @@ test "board_clocks_init: CGC failure propagated" {
 test "board_clocks_init: qualified rates published" {
     resetState();
     soc.system.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
-    var rates = std.mem.zeroes(c.ra8_board_clock_rates_t);
+    var rates = std.mem.zeroes(c.Ra8BoardClockRates);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clocks_init(&rates));
     try std.testing.expectEqual(@as(u32, c.k_ra8_cpuclk0_hz), rates.cpuclk0_hz);
     try std.testing.expectEqual(@as(u32, c.k_ra8_pclka_hz), rates.pclka_hz);
@@ -87,7 +87,7 @@ test "board_clocks_init: qualified rates published" {
 test "uart_console_init: TXD pin conflict propagated (line 236)" {
     resetState();
     cgcInitWithOscsfPreseed();
-    const txd_pin: c.ra8_port_pin_t = c.k_ra8_board_uart_console_pin_txd;
+    const txd_pin: c.Ra8PortPin = c.k_ra8_board_uart_console_pin_txd;
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(txd_pin, "test.txd.conflict"));
     const err = c.ra8_board_uart_console_init(115200);
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, err);
@@ -96,7 +96,7 @@ test "uart_console_init: TXD pin conflict propagated (line 236)" {
 test "uart_console_init: RXD pin conflict propagated (line 243)" {
     resetState();
     cgcInitWithOscsfPreseed();
-    const rxd_pin: c.ra8_port_pin_t = c.k_ra8_board_uart_console_pin_rxd;
+    const rxd_pin: c.Ra8PortPin = c.k_ra8_board_uart_console_pin_rxd;
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(rxd_pin, "test.rxd.conflict"));
     const err = c.ra8_board_uart_console_init(115200);
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, err);

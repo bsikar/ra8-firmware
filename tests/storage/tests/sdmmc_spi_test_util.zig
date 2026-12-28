@@ -28,7 +28,7 @@ pub fn forC(comptime C: type) type {
         pub const k_test_cmd_frame_bytes: u32 = 6;
         pub const k_test_r1_padding_bytes: u32 = 1;
 
-        pub const mock_spi_t = extern struct {
+        pub const MockSpi = extern struct {
             rx_queue: [k_mock_buf_bytes]u8 = @splat(0),
             rx_len: u32 = 0,
             rx_pos: u32 = 0,
@@ -41,7 +41,7 @@ pub fn forC(comptime C: type) type {
             xfer_fail_at: u32 = 0,
         };
 
-        pub var s_mock: mock_spi_t = .{};
+        pub var s_mock: MockSpi = .{};
         pub var s_setclk_calls: u32 = 0;
 
         pub fn mock_reset() void {
@@ -69,13 +69,13 @@ pub fn forC(comptime C: type) type {
             }
         }
 
-        pub fn mock_set_clock(ctx: ?*anyopaque, hz: u32) callconv(.c) C.ra8_err_t {
+        pub fn mock_set_clock(ctx: ?*anyopaque, hz: u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             s_mock.clock_hz = hz;
             return C.k_ra8_ok;
         }
 
-        pub fn mock_cs(ctx: ?*anyopaque, asserted: bool) callconv(.c) C.ra8_err_t {
+        pub fn mock_cs(ctx: ?*anyopaque, asserted: bool) callconv(.c) C.Ra8Err {
             _ = ctx;
             s_mock.cs_asserted = asserted;
             if (asserted) {
@@ -84,7 +84,7 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn mock_xfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.ra8_err_t {
+        pub fn mock_xfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             s_mock.xfer_calls += 1;
             if (s_mock.xfer_fail_at != 0 and s_mock.xfer_calls >= s_mock.xfer_fail_at) {
@@ -109,14 +109,14 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn mock_xfer_no_bulk(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.ra8_err_t {
+        pub fn mock_xfer_no_bulk(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.Ra8Err {
             if (len >= k_mock_bulk_min_len) {
                 return C.k_ra8_err_not_supported;
             }
             return mock_xfer(ctx, tx, rx, len);
         }
 
-        pub fn mock_set_clock_fail_second(ctx: ?*anyopaque, hz: u32) callconv(.c) C.ra8_err_t {
+        pub fn mock_set_clock_fail_second(ctx: ?*anyopaque, hz: u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             s_mock.clock_hz = hz;
             s_setclk_calls += 1;
@@ -126,21 +126,21 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub const s_mock_transport: C.ra8_sdmmc_spi_transport_t = .{
+        pub const s_mock_transport: C.Ra8SdmmcSpiTransport = .{
             .set_clock = mock_set_clock,
             .cs = mock_cs,
             .xfer = mock_xfer,
             .ctx = null,
         };
 
-        pub const s_mock_transport_no_bulk: C.ra8_sdmmc_spi_transport_t = .{
+        pub const s_mock_transport_no_bulk: C.Ra8SdmmcSpiTransport = .{
             .set_clock = mock_set_clock,
             .cs = mock_cs,
             .xfer = mock_xfer_no_bulk,
             .ctx = null,
         };
 
-        pub const s_mock_transport_failclk: C.ra8_sdmmc_spi_transport_t = .{
+        pub const s_mock_transport_failclk: C.Ra8SdmmcSpiTransport = .{
             .set_clock = mock_set_clock_fail_second,
             .cs = mock_cs,
             .xfer = mock_xfer,

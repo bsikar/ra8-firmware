@@ -12,17 +12,17 @@ const k_posix_test_work_bytes: usize = 8192;
 const k_posix_test_path_bytes: usize = 256;
 const k_posix_test_stage_seed: u32 = 0x100;
 const k_posix_test_stage_next: u32 = 0x102;
-const k_posix_test_file_mode: c.mode_t = 0o600;
-const k_posix_test_dir_mode: c.mode_t = 0o700;
+const k_posix_test_file_mode: c.Mode = 0o600;
+const k_posix_test_dir_mode: c.Mode = 0o700;
 
 const PosixTestWorkspace = extern union {
-    alignment: c.max_align_t,
+    alignment: c.MaxAlign,
     bytes: [k_posix_test_work_bytes]u8,
 };
 
 const PosixBindObservation = struct {
-    status: c.ra8_err_t = c.k_ra8_ok,
-    cleanup: c.ra8_err_t = c.k_ra8_ok,
+    status: c.Ra8Err = c.k_ra8_ok,
+    cleanup: c.Ra8Err = c.k_ra8_ok,
     attempted_initialized: bool = false,
     attempted_root_fd: c_int = -1,
     final_initialized: bool = false,
@@ -30,8 +30,8 @@ const PosixBindObservation = struct {
 };
 
 const PosixAliasOpenObservation = struct {
-    status: c.ra8_err_t = c.k_ra8_ok,
-    cleanup: c.ra8_err_t = c.k_ra8_ok,
+    status: c.Ra8Err = c.k_ra8_ok,
+    cleanup: c.Ra8Err = c.k_ra8_ok,
     published: bool = false,
     final_fd: c_int = -1,
     before_fd: c_int = -1,
@@ -43,9 +43,9 @@ const PosixAliasOpenObservation = struct {
 const PosixAliasClassifierVector = struct {
     component: [*:0]const u8,
     target: []const u8,
-    initial_alias: c.posix_root_alias_t,
-    expected_status: c.ra8_err_t,
-    expected_alias: c.posix_root_alias_t,
+    initial_alias: c.PosixRootAlias,
+    expected_status: c.Ra8Err,
+    expected_alias: c.PosixRootAlias,
 };
 
 const s_posix_alias_classifier_vectors = [_]PosixAliasClassifierVector{
@@ -155,7 +155,7 @@ fn formatPath(out: *[k_posix_test_path_bytes:0]u8, root: [*:0]const u8, suffix: 
 
 fn checkRootAliasClassifier() !void {
     for (s_posix_alias_classifier_vectors) |vector| {
-        var alias: c.posix_root_alias_t = vector.initial_alias;
+        var alias: c.PosixRootAlias = vector.initial_alias;
         const status = c.priv_fs_posix_root_alias_classify(
             vector.component,
             vector.target.ptr,
@@ -167,7 +167,7 @@ fn checkRootAliasClassifier() !void {
     }
 }
 
-fn observeAliasOpen(root_fd: c_int, alias: c.posix_root_alias_t) PosixAliasOpenObservation {
+fn observeAliasOpen(root_fd: c_int, alias: c.PosixRootAlias) PosixAliasOpenObservation {
     const before_fd = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     const before_close: c_int = if (before_fd >= 0) c.close(before_fd) else -1;
     var alias_fd: c_int = -1;
@@ -189,7 +189,7 @@ fn observeAliasOpen(root_fd: c_int, alias: c.posix_root_alias_t) PosixAliasOpenO
 
 fn assertAliasResult(
     observation: PosixAliasOpenObservation,
-    expected: c.ra8_err_t,
+    expected: c.Ra8Err,
     expected_publication: bool,
 ) !void {
     try std.testing.expectEqual(expected, observation.status);
@@ -266,10 +266,10 @@ fn checkAliasSuccesses(root_fd: c_int) !void {
 }
 
 fn observeBind(path: [*:0]const u8) PosixBindObservation {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
     state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = path, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     var observation: PosixBindObservation = .{
         .status = c.fw_fs_posix_init(&fs, &state, &cfg),
         .cleanup = c.k_ra8_ok,
@@ -286,7 +286,7 @@ fn observeBind(path: [*:0]const u8) PosixBindObservation {
     return observation;
 }
 
-fn assertBindFailure(observation: PosixBindObservation, expected: c.ra8_err_t) !void {
+fn assertBindFailure(observation: PosixBindObservation, expected: c.Ra8Err) !void {
     try std.testing.expectEqual(expected, observation.status);
     try std.testing.expectEqual(c.k_ra8_ok, observation.cleanup);
     try std.testing.expect(!observation.attempted_initialized);
@@ -296,11 +296,11 @@ fn assertBindFailure(observation: PosixBindObservation, expected: c.ra8_err_t) !
 }
 
 fn checkInitPointerGuards(root: [*:0]const u8) !void {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
     state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = root, .removable_media = false };
-    const null_root: c.fw_fs_posix_cfg_t = .{ .root_path = null, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = root, .removable_media = false };
+    const null_root: c.FwFsPosixCfg = .{ .root_path = null, .removable_media = false };
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_posix_init(null, &state, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_posix_init(&fs, null, &cfg));
@@ -311,17 +311,17 @@ fn checkInitPointerGuards(root: [*:0]const u8) !void {
 }
 
 fn checkPublicLifecycle(root: [*:0]const u8) !void {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
     state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = root, .removable_media = true };
-    var caps = std.mem.zeroes(c.fw_fs_caps_t);
+    const cfg: c.FwFsPosixCfg = .{ .root_path = root, .removable_media = true };
+    var caps = std.mem.zeroes(c.FwFsCaps);
     const opened = c.fw_fs_posix_init(&fs, &state, &cfg);
     const initialized = state.initialized;
     const root_fd = state.root_fd;
     const caps_status = c.fw_fs_get_caps(&fs, &caps);
     const duplicate = c.fw_fs_posix_init(&fs, &state, &cfg);
-    var closed: c.ra8_err_t = c.k_ra8_ok;
+    var closed: c.Ra8Err = c.k_ra8_ok;
     if (state.initialized) {
         closed = c.fw_fs_posix_deinit(&state);
     }
@@ -365,10 +365,10 @@ fn checkPublicRootFailures(root: [*:0]const u8) !void {
 }
 
 fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
     state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = path, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     const opened = c.fw_fs_posix_init(&fs, &state, &cfg);
     const initialized = state.initialized;
     const opened_fd = state.root_fd;
@@ -382,7 +382,7 @@ fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
             canonical_stat = c.stat(canonical, &canonical_meta);
         }
     }
-    var closed: c.ra8_err_t = c.k_ra8_ok;
+    var closed: c.Ra8Err = c.k_ra8_ok;
     if (state.initialized) {
         closed = c.fw_fs_posix_deinit(&state);
     }
@@ -401,9 +401,9 @@ fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
     try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
 }
 
-fn checkIntermediateComponents(fs: *const c.fw_fs_t, root: [*:0]const u8) !void {
+fn checkIntermediateComponents(fs: *const c.FwFs, root: [*:0]const u8) !void {
     var link_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     for (s_posix_symlink_vectors) |vector| {
         try formatPath(&link_path, root, vector.component_name);
         try std.testing.expectEqual(@as(c_int, 0), c.symlink(vector.symlink_target, &link_path));
@@ -411,7 +411,7 @@ fn checkIntermediateComponents(fs: *const c.fw_fs_t, root: [*:0]const u8) !void 
             c.k_ra8_err_access_denied,
             c.fw_fs_stat(&fs.names, vector.intermediate_path, &stat),
         );
-        var directory = std.mem.zeroes(c.fw_fs_dir_t);
+        var directory = std.mem.zeroes(c.FwFsDir);
         var directory_work: PosixTestWorkspace = .{ .bytes = @splat(0) };
         try std.testing.expectEqual(
             c.k_ra8_err_access_denied,
@@ -428,7 +428,7 @@ fn checkIntermediateComponents(fs: *const c.fw_fs_t, root: [*:0]const u8) !void 
     }
 }
 
-fn checkStageCollision(fs: *const c.fw_fs_t, state: *c.fw_fs_posix_state_t) !void {
+fn checkStageCollision(fs: *const c.FwFs, state: *c.FwFsPosixState) !void {
     const occupied = [_]u8{ 'b', 'u', 's', 'y' };
     const fd = c.openat(
         state.root_fd,
@@ -441,7 +441,7 @@ fn checkStageCollision(fs: *const c.fw_fs_t, state: *c.fw_fs_posix_state_t) !voi
     try std.testing.expectEqual(@as(c_int, 0), c.close(fd));
 
     var work: PosixTestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     state.transaction_id = k_posix_test_stage_seed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -459,7 +459,7 @@ fn checkStageCollision(fs: *const c.fw_fs_t, state: *c.fw_fs_posix_state_t) !voi
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/TX000101.TMP"));
 }
 
-fn checkSymlinks(fs: *const c.fw_fs_t, root: [*:0]const u8) !void {
+fn checkSymlinks(fs: *const c.FwFs, root: [*:0]const u8) !void {
     var link_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
     var target_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&link_path, root, "link");
@@ -468,13 +468,13 @@ fn checkSymlinks(fs: *const c.fw_fs_t, root: [*:0]const u8) !void {
     try std.testing.expectEqual(@as(c_int, 0), c.mkdir(&target_path, k_posix_test_dir_mode));
     try std.testing.expectEqual(@as(c_int, 0), c.symlink("target", &link_path));
 
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/link", &stat));
     try std.testing.expect(stat.exists and stat.type == c.k_fw_fs_node_symlink);
     try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_fs_stat(&fs.names, "/link/file", &stat));
 
     var work: PosixTestWorkspace = .{ .bytes = @splat(0) };
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+    var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_err_access_denied,
         c.fw_fs_open(&fs.streams, "/link", c.k_fw_fs_open_read, &file, &work.bytes, work.bytes.len),
@@ -484,7 +484,7 @@ fn checkSymlinks(fs: *const c.fw_fs_t, root: [*:0]const u8) !void {
     try std.testing.expectEqual(@as(c_int, 0), c.rmdir(&target_path));
 }
 
-pub fn runCases(fs: *const c.fw_fs_t, state: *c.fw_fs_posix_state_t, root: [*:0]const u8) !void {
+pub fn runCases(fs: *const c.FwFs, state: *c.FwFsPosixState, root: [*:0]const u8) !void {
     try checkInitPointerGuards(root);
     try checkPublicLifecycle(root);
     try checkPublicRootFailures(root);
@@ -506,10 +506,10 @@ test "fw_if_fs posix cases" {
     try std.testing.expect(c.mkdtemp(&root) != null);
     defer _ = c.rmdir(&root);
 
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
     state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = &root, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = &root, .removable_media = false };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_init(&fs, &state, &cfg));
     defer _ = c.fw_fs_posix_deinit(&state);
 

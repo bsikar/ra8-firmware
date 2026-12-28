@@ -19,8 +19,8 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeDefaultCfg() c.ra8_sram_config_t {
-    var cfg: c.ra8_sram_config_t = .{};
+fn makeDefaultCfg() c.Ra8SramConfig {
+    var cfg: c.Ra8SramConfig = .{};
     for (0..c.k_ra8_sram_bank_count) |i| {
         cfg.banks[i].ecc_mode = c.k_ra8_sram_ecc_disabled;
         cfg.banks[i].on_error = c.k_ra8_sram_on_error_interrupt;

@@ -14,7 +14,7 @@ const s_payload = [_]u8{
 
 var s_long_buffer: [fixture.k_ra8_i3c_i2c_test_long_len]u8 = @splat(0);
 
-const s_iic_b_cfg: c.ra8_i3c_i2c_cfg_t = .{
+const s_iic_b_cfg: c.Ra8I3cI2cCfg = .{
     .bus_hz = @intCast(c.k_ra8_i3c_i2c_speed_fast),
     .pclka_hz = 60000000,
 };

@@ -34,7 +34,7 @@ var s_event_count: u32 = 0;
 var s_seen_cs_setup_us: u32 = 0;
 var s_seen_len: u32 = 0;
 var s_seen_width: u8 = 0;
-var s_bus_result: c.ra8_err_t = 0;
+var s_bus_result: c.Ra8Err = 0;
 var s_seen_tx: ?*const anyopaque = null;
 var s_tx_frame: [k_spi_test_frame_bytes]u8 = @splat(0);
 var s_rx_frame: [k_spi_test_frame_bytes]u8 = @splat(0);
@@ -46,7 +46,7 @@ fn internalLogEvent(event: SpiTestEvent) void {
     }
 }
 
-fn internalMockOutputInit(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, init_level: c.ra8_level_t) callconv(.c) c.ra8_err_t {
+fn internalMockOutputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, init_level: c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     _ = init_level;
@@ -54,43 +54,43 @@ fn internalMockOutputInit(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, init_level: c
     return c.k_ra8_ok;
 }
 
-fn internalMockWrite(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, level: c.ra8_level_t) callconv(.c) c.ra8_err_t {
+fn internalMockWrite(ctx: ?*anyopaque, pin: c.Ra8PortPin, level: c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     internalLogEvent(if (level == c.k_ra8_level_low) .cs_low else .cs_high);
     return c.k_ra8_ok;
 }
 
-fn internalMockRead(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, out_level: [*c]c.ra8_level_t) callconv(.c) c.ra8_err_t {
+fn internalMockRead(ctx: ?*anyopaque, pin: c.Ra8PortPin, out_level: ?*c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     if (out_level != null) {
-        out_level.* = c.k_ra8_level_high;
+        out_level.?.* = c.k_ra8_level_high;
     }
     return c.k_ra8_ok;
 }
 
-fn internalMockToggle(ctx: ?*anyopaque, pin: c.ra8_port_pin_t) callconv(.c) c.ra8_err_t {
+fn internalMockToggle(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     return c.k_ra8_ok;
 }
 
-fn internalMockInputInit(ctx: ?*anyopaque, pin: c.ra8_port_pin_t, pull: c.ra8_pin_pull_t) callconv(.c) c.ra8_err_t {
+fn internalMockInputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, pull: c.Ra8PinPull) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     _ = pull;
     return c.k_ra8_ok;
 }
 
-fn internalMockRelease(ctx: ?*anyopaque, pin: c.ra8_port_pin_t) callconv(.c) c.ra8_err_t {
+fn internalMockRelease(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     internalLogEvent(.cs_free);
     return c.k_ra8_ok;
 }
 
-const s_mock_pin_if: c.ra8_pin_interface_t = .{
+const s_mock_pin_if: c.Ra8PinInterface = .{
     .output_init = internalMockOutputInit,
     .input_init = internalMockInputInit,
     .write = internalMockWrite,
@@ -100,11 +100,11 @@ const s_mock_pin_if: c.ra8_pin_interface_t = .{
     .ctx = null,
 };
 
-fn internalMockXfer8(ctx: ?*anyopaque, tx: u8, rx: [*c]u8) callconv(.c) c.ra8_err_t {
+fn internalMockXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = tx;
     if (rx != null) {
-        rx.* = 0;
+        rx.?.* = 0;
     }
     return c.k_ra8_err_not_supported;
 }
@@ -114,8 +114,8 @@ fn internalMockWriteRead(
     tx: ?*const anyopaque,
     rx: ?*anyopaque,
     len: u32,
-    width: c.ra8_spi_bit_width_t,
-) callconv(.c) c.ra8_err_t {
+    width: c.Ra8SpiBitWidth,
+) callconv(.c) c.Ra8Err {
     _ = ctx;
     internalLogEvent(.xfer);
     s_seen_len = len;
@@ -128,7 +128,7 @@ fn internalMockWriteRead(
     return s_bus_result;
 }
 
-fn internalMockSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) c.ra8_err_t {
+fn internalMockSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = baud_hz;
     _ = pclk_hz;
@@ -141,24 +141,24 @@ fn internalMockUsleep(usec: c_uint) callconv(.c) c_uint {
     return usec;
 }
 
-const s_mock_iface: c.ra8_io_spi_bus_iface_t = .{
+const s_mock_iface: c.Ra8IoSpiBusIface = .{
     .xfer8 = internalMockXfer8,
     .write_read = internalMockWriteRead,
     .set_clock = internalMockSetClock,
 };
 
-const s_mock_bus: c.ra8_io_spi_bus_t = .{
+const s_mock_bus: c.Ra8IoSpiBus = .{
     .iface = &s_mock_iface,
     .ctx = null,
 };
 
-fn internalBoundVtable() !c.hosted_osi_funcs_t {
-    var funcs = std.mem.zeroes(c.hosted_osi_funcs_t);
+fn internalBoundVtable() !c.HostedOsiFuncs {
+    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
     return funcs;
 }
 
-fn internalMakeCtx(len: u32) c.struct_hosted_transport_context_t {
+fn internalMakeCtx(len: u32) c.StructHostedTransportContext {
     return .{
         .tx_buf = &s_tx_frame,
         .tx_buf_size = len,
@@ -189,7 +189,7 @@ test "esp_hosted spi: bind populates the three transport rows" {
     internalResetState();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_spi_bind(null));
 
-    var funcs = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
     try std.testing.expect(funcs._h_bus_init != null);
     try std.testing.expect(funcs._h_bus_deinit != null);
@@ -347,7 +347,7 @@ test "esp_hosted spi: CS setup delay runs between CS-low and SCK xfer" {
     const saved_funcs = c.g_h.funcs;
     try std.testing.expect(saved_funcs != null);
 
-    var spy_funcs = saved_funcs[0];
+    var spy_funcs = saved_funcs.?.*;
     spy_funcs._h_usleep = internalMockUsleep;
     c.g_h.funcs = &spy_funcs;
 

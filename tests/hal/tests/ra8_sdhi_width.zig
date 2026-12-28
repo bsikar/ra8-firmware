@@ -23,7 +23,7 @@ var s_srv_inst: u8 = 0;
 fn rspendHook() callconv(.c) void {
     const reg = c.ra8_sdhi(s_srv_inst);
     if (reg != null) {
-        reg.*.SD_INFO1 = reg.*.SD_INFO1 | k_sdhi_srv_rspend;
+        reg.?.*.SD_INFO1 = reg.?.*.SD_INFO1 | k_sdhi_srv_rspend;
     }
 }
 
@@ -44,8 +44,8 @@ fn prep() void {
 
 fn seedResponse(inst: u8, r1: u32) void {
     const reg = c.ra8_sdhi(inst);
-    reg.*.SD_RSP10 = r1;
-    reg.*.SD_INFO1 = 1;
+    reg.?.*.SD_RSP10 = r1;
+    reg.?.*.SD_INFO1 = 1;
 }
 
 test "sdhi set_bus_width: width validation MC/DC" {
@@ -56,24 +56,24 @@ test "sdhi set_bus_width: width validation MC/DC" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdhi_set_bus_width(k_test_inst_0, c.k_ra8_sdhi_bus_width_1bit));
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_sdhi_option_width_bit),
-        reg.*.SD_OPTION & @as(u32, c.k_ra8_sdhi_option_width_mask),
+        reg.?.*.SD_OPTION & @as(u32, c.k_ra8_sdhi_option_width_mask),
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdhi_set_bus_width(k_test_inst_0, c.k_ra8_sdhi_bus_width_4bit));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.SD_OPTION & @as(u32, c.k_ra8_sdhi_option_width_mask));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.SD_OPTION & @as(u32, c.k_ra8_sdhi_option_width_mask));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdhi_set_bus_width(k_test_inst_0, c.k_ra8_sdhi_bus_width_8bit));
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_sdhi_option_width8_bit),
-        reg.*.SD_OPTION & @as(u32, c.k_ra8_sdhi_option_width_mask),
+        reg.?.*.SD_OPTION & @as(u32, c.k_ra8_sdhi_option_width_mask),
     );
 
-    const before = reg.*.SD_OPTION;
+    const before = reg.?.*.SD_OPTION;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_sdhi_set_bus_width(k_test_inst_0, @as(c.ra8_sdhi_bus_width_t, k_test_bad_width)),
+        c.ra8_sdhi_set_bus_width(k_test_inst_0, @as(c.Ra8SdhiBusWidth, k_test_bad_width)),
     );
-    try std.testing.expectEqual(before, reg.*.SD_OPTION);
+    try std.testing.expectEqual(before, reg.?.*.SD_OPTION);
 }
 
 test "sdhi set_bus_width: RMW preserves timeout fields" {
@@ -81,16 +81,16 @@ test "sdhi set_bus_width: RMW preserves timeout fields" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdhi_init(k_test_inst_1));
     const reg = c.ra8_sdhi(k_test_inst_1);
 
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), reg.*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), reg.?.*.SD_OPTION);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdhi_set_bus_width(k_test_inst_1, c.k_ra8_sdhi_bus_width_4bit));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_4bit), reg.*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_4bit), reg.?.*.SD_OPTION);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdhi_set_bus_width(k_test_inst_1, c.k_ra8_sdhi_bus_width_8bit));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_8bit), reg.*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_8bit), reg.?.*.SD_OPTION);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdhi_set_bus_width(k_test_inst_1, c.k_ra8_sdhi_bus_width_1bit));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), reg.*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), reg.?.*.SD_OPTION);
 }
 
 test "sdhi set_bus_width: bad instance" {
@@ -109,9 +109,9 @@ test "sdhi acmd6: card ACK widens host to 4-bit" {
 
     try std.testing.expectEqual(c.k_ra8_ok, err);
     const reg = c.ra8_sdhi(k_test_inst_0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_4bit), reg.*.SD_OPTION);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_cmd_set_bus_width), reg.*.SD_CMD);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_acmd6_arg_4bit), reg.*.SD_ARG);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_4bit), reg.?.*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_cmd_set_bus_width), reg.?.*.SD_CMD);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_acmd6_arg_4bit), reg.?.*.SD_ARG);
 }
 
 test "sdhi acmd6: missing APP_CMD echo stays 1-bit" {
@@ -124,7 +124,7 @@ test "sdhi acmd6: missing APP_CMD echo stays 1-bit" {
     rspendHookDisarm();
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, err);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), c.ra8_sdhi(k_test_inst_1).*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), c.ra8_sdhi(k_test_inst_1).?.*.SD_OPTION);
 }
 
 test "sdhi acmd6: R1 error bit stays 1-bit" {
@@ -137,7 +137,7 @@ test "sdhi acmd6: R1 error bit stays 1-bit" {
     rspendHookDisarm();
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, err);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), c.ra8_sdhi(k_test_inst_0).*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), c.ra8_sdhi(k_test_inst_0).?.*.SD_OPTION);
 }
 
 test "sdhi acmd6: CMD55 timeout propagates" {
@@ -162,9 +162,9 @@ test "sdhi cmd6: eMMC ACK widens host to 8-bit" {
 
     try std.testing.expectEqual(c.k_ra8_ok, err);
     const reg = c.ra8_sdhi(k_test_inst_0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_8bit), reg.*.SD_OPTION);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_cmd_emmc_switch), reg.*.SD_CMD);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_cmd6_arg_8bit), reg.*.SD_ARG);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_8bit), reg.?.*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_cmd_emmc_switch), reg.?.*.SD_CMD);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_cmd6_arg_8bit), reg.?.*.SD_ARG);
 }
 
 test "sdhi cmd6: R1 error bit stays narrow" {
@@ -177,7 +177,7 @@ test "sdhi cmd6: R1 error bit stays narrow" {
     rspendHookDisarm();
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, err);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), c.ra8_sdhi(k_test_inst_1).*.SD_OPTION);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sdhi_option_bus_1bit), c.ra8_sdhi(k_test_inst_1).?.*.SD_OPTION);
 }
 
 test "sdhi cmd6: CMD6 timeout propagates" {

@@ -40,7 +40,7 @@ const k_test_usb_dcp_max_packet: u16 = 64;
 var s_usb_cb_count: u32 = 0;
 var s_usb_cb_last_mask: u16 = 0;
 
-fn stubUsbCb(ctx: ?*anyopaque, speed: c.ra8_usb_speed_t, mask: u16) callconv(.c) void {
+fn stubUsbCb(ctx: ?*anyopaque, speed: c.Ra8UsbSpeed, mask: u16) callconv(.c) void {
     _ = ctx;
     _ = speed;
     s_usb_cb_count += 1;
@@ -59,20 +59,20 @@ fn prepCb() void {
     s_usb_cb_last_mask = 0;
 }
 
-fn usbCfifoh(reg: [*c]volatile soc.usb.r_usb_regs_t) *volatile u16 {
-    return @ptrFromInt(@intFromPtr(&reg.*.CFIFO) + 2);
+fn usbCfifoh(reg: ?*volatile soc.usb.r_usb_regs_t) *volatile u16 {
+    return @ptrFromInt(@intFromPtr(&reg.?.*.CFIFO) + 2);
 }
 
-fn usbCfifohh(reg: [*c]volatile soc.usb.r_usb_regs_t) *volatile u8 {
-    return @ptrFromInt(@intFromPtr(&reg.*.CFIFO) + 3);
+fn usbCfifohh(reg: ?*volatile soc.usb.r_usb_regs_t) *volatile u8 {
+    return @ptrFromInt(@intFromPtr(&reg.?.*.CFIFO) + 3);
 }
 
-fn usbCfifo32(reg: [*c]volatile soc.usb.r_usb_regs_t) *volatile u32 {
-    return @ptrFromInt(@intFromPtr(&reg.*.CFIFO));
+fn usbCfifo32(reg: ?*volatile soc.usb.r_usb_regs_t) *volatile u32 {
+    return @ptrFromInt(@intFromPtr(&reg.?.*.CFIFO));
 }
 
 fn assertHsTailRead(
-    hreg: [*c]volatile soc.usb.r_usb_regs_t,
+    hreg: ?*volatile soc.usb.r_usb_regs_t,
     pipe_bit: u16,
     word: u32,
     tail: u16,
@@ -80,8 +80,8 @@ fn assertHsTailRead(
 ) !void {
     var out: [4]u8 = @splat(0);
     var len: u16 = tail;
-    hreg.*.BRDYSTS = pipe_bit;
-    hreg.*.CFIFOCTR = @as(u16, soc.usb.k_ra8_fifoctr_frdy) | tail;
+    hreg.?.*.BRDYSTS = pipe_bit;
+    hreg.?.*.CFIFOCTR = @as(u16, soc.usb.k_ra8_fifoctr_frdy) | tail;
     usbCfifo32(hreg).* = word;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_queue_out(c.k_ra8_usb_speed_hs, 1, &out, &len, true));
     try std.testing.expectEqual(tail, len);
@@ -135,7 +135,7 @@ test "ra8_usb_device_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_device_init(@as(c.ra8_usb_speed_t, 9)),
+        c.ra8_usb_device_init(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -179,7 +179,7 @@ test "usb deinit" {
     try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.SYSCFG);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_device_deinit(@as(c.ra8_usb_speed_t, 9)),
+        c.ra8_usb_device_deinit(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -193,11 +193,11 @@ test "usb status read + clear" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_get_status(c.k_ra8_usb_speed_fs, null));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_get_status(@as(c.ra8_usb_speed_t, 9), &mask),
+        c.ra8_usb_get_status(@as(c.Ra8UsbSpeed, 9), &mask),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_clear_status(@as(c.ra8_usb_speed_t, 9), 0),
+        c.ra8_usb_clear_status(@as(c.Ra8UsbSpeed, 9), 0),
     );
 }
 
@@ -217,11 +217,11 @@ test "usb power transition" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_exit_stop(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_enter_stop(@as(c.ra8_usb_speed_t, 9)),
+        c.ra8_usb_enter_stop(@as(c.Ra8UsbSpeed, 9)),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_exit_stop(@as(c.ra8_usb_speed_t, 9)),
+        c.ra8_usb_exit_stop(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -233,7 +233,7 @@ test "ra8_usb_set_address writes USBADDR low 7 bits" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_set_address(c.k_ra8_usb_speed_fs, 200));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_set_address(@as(c.ra8_usb_speed_t, 9), 1),
+        c.ra8_usb_set_address(@as(c.Ra8UsbSpeed, 9), 1),
     );
 }
 
@@ -241,7 +241,7 @@ test "ra8_usb_get_device_state decodes DVSQ" {
     prepCb();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
-    var state: c.ra8_usb_dev_state_t = c.k_ra8_usb_dev_state_powered;
+    var state: c.Ra8UsbDevState = c.k_ra8_usb_dev_state_powered;
     soc.usb.ra8_usb_fs().*.INTSTS0 = @intCast(soc.usb.k_ra8_dvsq_default);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_get_device_state(c.k_ra8_usb_speed_fs, &state));
     try std.testing.expectEqual(c.k_ra8_usb_dev_state_default, state);
@@ -265,7 +265,7 @@ test "ra8_usb_get_device_state decodes DVSQ" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_get_device_state(c.k_ra8_usb_speed_fs, null));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_get_device_state(@as(c.ra8_usb_speed_t, 9), &state),
+        c.ra8_usb_get_device_state(@as(c.Ra8UsbSpeed, 9), &state),
     );
 }
 
@@ -275,7 +275,7 @@ test "ra8_usb_configure_endpoint validates args + writes PIPECFG" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_configure_endpoint(@as(c.ra8_usb_speed_t, 9), 1, 1, c.k_ra8_usb_ep_dir_in, c.k_ra8_usb_ep_type_bulk, 64),
+        c.ra8_usb_configure_endpoint(@as(c.Ra8UsbSpeed, 9), 1, 1, c.k_ra8_usb_ep_dir_in, c.k_ra8_usb_ep_type_bulk, 64),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -295,11 +295,11 @@ test "ra8_usb_configure_endpoint validates args + writes PIPECFG" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_configure_endpoint(c.k_ra8_usb_speed_fs, 1, 1, @as(c.ra8_usb_ep_dir_t, 9), c.k_ra8_usb_ep_type_bulk, 64),
+        c.ra8_usb_configure_endpoint(c.k_ra8_usb_speed_fs, 1, 1, @as(c.Ra8UsbEpDir, 9), c.k_ra8_usb_ep_type_bulk, 64),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_configure_endpoint(c.k_ra8_usb_speed_fs, 1, 1, c.k_ra8_usb_ep_dir_in, @as(c.ra8_usb_ep_type_t, 99), 64),
+        c.ra8_usb_configure_endpoint(c.k_ra8_usb_speed_fs, 1, 1, c.k_ra8_usb_ep_dir_in, @as(c.Ra8UsbEpType, 99), 64),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -336,7 +336,7 @@ test "ra8_usb_stall_endpoint sets PID = STALL" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_stall_endpoint(c.k_ra8_usb_speed_fs, 99));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_stall_endpoint(@as(c.ra8_usb_speed_t, 9), 1),
+        c.ra8_usb_stall_endpoint(@as(c.Ra8UsbSpeed, 9), 1),
     );
 }
 
@@ -354,7 +354,7 @@ test "ra8_usb_control_response programs DCPCTR PID + CCPL" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_control_response(@as(c.ra8_usb_speed_t, 9), true),
+        c.ra8_usb_control_response(@as(c.Ra8UsbSpeed, 9), true),
     );
 }
 
@@ -362,7 +362,7 @@ test "ra8_usb_read_setup_if_valid decodes USBREQ/USBVAL/USBINDX/USBLENG" {
     prepCb();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
-    var setup: c.ra8_usb_setup_t = .{};
+    var setup: c.Ra8UsbSetup = .{};
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_usb_read_setup_if_valid(c.k_ra8_usb_speed_fs, &setup));
 
     const reg = soc.usb.ra8_usb_fs();
@@ -383,7 +383,7 @@ test "ra8_usb_read_setup_if_valid decodes USBREQ/USBVAL/USBINDX/USBLENG" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_read_setup_if_valid(c.k_ra8_usb_speed_fs, null));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_read_setup_if_valid(@as(c.ra8_usb_speed_t, 9), &setup),
+        c.ra8_usb_read_setup_if_valid(@as(c.Ra8UsbSpeed, 9), &setup),
     );
 }
 
@@ -398,7 +398,7 @@ test "ra8_usb_read_setup_unconditional drains latch when VALID=0" {
     reg.*.USBINDX = 0x0000;
     reg.*.USBLENG = k_t_leng_max_packet;
 
-    var setup: c.ra8_usb_setup_t = .{};
+    var setup: c.Ra8UsbSetup = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_read_setup_unconditional(c.k_ra8_usb_speed_fs, &setup));
     try std.testing.expectEqual(@as(u8, 0x06), setup.bm_request_type);
     try std.testing.expectEqual(@as(u8, 0x80), setup.b_request);
@@ -407,14 +407,14 @@ test "ra8_usb_read_setup_unconditional drains latch when VALID=0" {
     try std.testing.expectEqual(@as(u16, 0x0040), setup.w_length);
     try std.testing.expectEqual(@as(u16, 0), reg.*.INTSTS0 & soc.usb.k_ra8_intsts0_mask_valid);
 
-    var setup_again: c.ra8_usb_setup_t = .{};
+    var setup_again: c.Ra8UsbSetup = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_read_setup_unconditional(c.k_ra8_usb_speed_fs, &setup_again));
     try std.testing.expectEqual(@as(u8, 0x06), setup_again.bm_request_type);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_read_setup_unconditional(c.k_ra8_usb_speed_fs, null));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_read_setup_unconditional(@as(c.ra8_usb_speed_t, 9), &setup),
+        c.ra8_usb_read_setup_unconditional(@as(c.Ra8UsbSpeed, 9), &setup),
     );
 }
 
@@ -423,7 +423,7 @@ test "ra8_usb_queue_in arg validation" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
     var buf: [8]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_in(@as(c.ra8_usb_speed_t, 9), 1, &buf, 8));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_in(@as(c.Ra8UsbSpeed, 9), 1, &buf, 8));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, 0, &buf, 8));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, 99, &buf, 8));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, 1, null, 8));
@@ -446,7 +446,7 @@ test "ra8_usb_queue_out arg validation" {
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, 1, null, &len, true));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, 1, &buf, null, true));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_out(@as(c.ra8_usb_speed_t, 9), 1, &buf, &len, true));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_out(@as(c.Ra8UsbSpeed, 9), 1, &buf, &len, true));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, 0, &buf, &len, true));
     var zero: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, 1, &buf, &zero, true));
@@ -552,7 +552,7 @@ test "usb dispatch rejects bogus speed" {
     c.ra8_usb_attach_handler(c.k_ra8_usb_speed_fs, stubUsbCb, @ptrFromInt(0xAA));
     soc.usb.ra8_usb_fs().*.INTSTS0 = k_t_intsts_fs_b;
 
-    c.ra8_usb_dispatch(@as(c.ra8_usb_speed_t, 9));
+    c.ra8_usb_dispatch(@as(c.Ra8UsbSpeed, 9));
     try std.testing.expectEqual(@as(u32, 0), s_usb_cb_count);
     try std.testing.expectEqual(k_t_intsts_fs_b, soc.usb.ra8_usb_fs().*.INTSTS0);
 

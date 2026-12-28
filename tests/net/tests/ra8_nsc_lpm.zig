@@ -52,7 +52,7 @@ test "ra8_nsc_lpm: prepare idempotent, standby arms/clears, wake count increment
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_lpm_standby_ms(k_t_nsc_lpm_standby_ms));
 
-    const reg: *volatile c.r_ulpt_regs_t = @ptrCast(c.ra8_ulpt(0));
+    const reg: *volatile c.RUlptRegs = @ptrCast(c.ra8_ulpt(0));
     try std.testing.expectEqual(k_t_nsc_lpm_expected_100ms, reg.ULPTCNT);
     try std.testing.expectEqual(@as(u8, 0), reg.ULPTCR);
     try std.testing.expectEqual(@as(u16, 0), c.ra8_lpm_sysc_reg16(c.k_ra8_lpm_prcr_off).* & @as(u16, c.k_ra8_lpm_prcr_prc1_msk));
@@ -68,7 +68,7 @@ test "ra8_nsc_lpm: lazy prepare + TCSTF timeout preserves wake count and relocks
     var before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_lpm_get_wake_count(&before));
 
-    const reg: *volatile c.r_ulpt_regs_t = @ptrCast(c.ra8_ulpt(0));
+    const reg: *volatile c.RUlptRegs = @ptrCast(c.ra8_ulpt(0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.ULPTCR));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_nsc_lpm_standby_ms(k_t_nsc_lpm_standby_ms));
     try std.testing.expectEqual(@as(u16, 0), c.ra8_lpm_sysc_reg16(c.k_ra8_lpm_prcr_off).* & @as(u16, c.k_ra8_lpm_prcr_prc1_msk));

@@ -18,8 +18,8 @@ const TdZipSource = struct {
     short_read: bool = false,
 };
 
-fn internalTight() c.ra8_decomp_limits_t {
-    var lim = std.mem.zeroes(c.ra8_decomp_limits_t);
+fn internalTight() c.Ra8DecompLimits {
+    var lim = std.mem.zeroes(c.Ra8DecompLimits);
     lim.max_output_bytes = k_td_cap;
     lim.max_ratio = k_td_ratio;
     lim.ratio_grace_bytes = k_td_grace;
@@ -65,7 +65,7 @@ test "decomp: default policy populated + binds" {
     try std.testing.expectEqual(c.k_ra8_decomp_def_max_iters, lim.max_iterations);
     try std.testing.expectEqual(c.k_ra8_decomp_def_max_depth, lim.max_depth);
 
-    var b = std.mem.zeroes(c.ra8_decomp_budget_t);
+    var b = std.mem.zeroes(c.Ra8DecompBudget);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
     try std.testing.expectEqual(@as(u32, 0), b.entries);
 
@@ -76,7 +76,7 @@ test "decomp: default policy populated + binds" {
 }
 
 test "decomp: zero-field policies rejected" {
-    var b = std.mem.zeroes(c.ra8_decomp_budget_t);
+    var b = std.mem.zeroes(c.Ra8DecompBudget);
 
     var lim = internalTight();
     lim.max_output_bytes = 0;
@@ -105,7 +105,7 @@ test "decomp: zero-field policies rejected" {
 
 test "decomp: output cap + ratio bound fire exactly" {
     const lim = internalTight();
-    var b = std.mem.zeroes(c.ra8_decomp_budget_t);
+    var b = std.mem.zeroes(c.Ra8DecompBudget);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_decomp_budget_charge_output(null, 0, 0));
@@ -123,7 +123,7 @@ test "decomp: output cap + ratio bound fire exactly" {
 
 test "decomp: hostile 64-bit values saturate, never wrap" {
     const lim = internalTight();
-    var b = std.mem.zeroes(c.ra8_decomp_budget_t);
+    var b = std.mem.zeroes(c.Ra8DecompBudget);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_charge_output(&b, 8, 8));
@@ -149,7 +149,7 @@ test "decomp: hostile 64-bit values saturate, never wrap" {
 
 test "decomp: entry / iteration / depth budgets fire" {
     const lim = internalTight();
-    var b = std.mem.zeroes(c.ra8_decomp_budget_t);
+    var b = std.mem.zeroes(c.Ra8DecompBudget);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_decomp_budget_charge_entry(null));

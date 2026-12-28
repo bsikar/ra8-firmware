@@ -12,7 +12,7 @@ const k_as_push_low: u32 = 7;
 const k_as_clusters: u32 = 8192;
 
 test "fs alloc: an unbound mount gets the pre-allocation-hint behaviour" {
-    var orphan = std.mem.zeroes(c.ra8_fs_mount_t);
+    var orphan = std.mem.zeroes(c.Ra8FsMount);
     orphan.count_of_clusters = k_as_clusters;
 
     try std.testing.expectEqual(k_as_expect_hint, c.priv_alloc_hint_get(&orphan));

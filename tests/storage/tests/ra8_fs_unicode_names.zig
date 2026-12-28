@@ -20,39 +20,33 @@ const s_cjk_name = [_:0]u8{ 0xE4, 0xBD, 0xA0, 0xE5, 0xA5, 0xBD, '.', 't', 'x', '
 const s_emoji_name = [_:0]u8{ 0xF0, 0x9F, 0x98, 0x80, '.', 't', 'x', 't' };
 
 fn buildFormattedFat16() !void {
-    if (fat_dir.s_disk.bytes != null) {
-        c.free(fat_dir.s_disk.bytes);
-        fat_dir.s_disk.bytes = null;
-    }
+    fat_dir.internal_free_vol();
     fat_dir.s_disk.byte_count = lfn_util.k_lw_fmt_blocks * fat_dir.k_geo_blk_sz;
-    fat_dir.s_disk.bytes = @ptrCast(c.calloc(1, fat_dir.s_disk.byte_count));
+    fat_dir.s_disk.bytes = try std.testing.allocator.alloc(u8, fat_dir.s_disk.byte_count);
+    @memset(fat_dir.s_disk.bytes, 0);
     fat_dir.s_disk.block_count = lfn_util.k_lw_fmt_blocks;
-    try std.testing.expect(fat_dir.s_disk.bytes != null);
-    var opts: c.ra8_fs_format_opts_t = .{};
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat16;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fat_dir.s_backend, &opts));
 }
 
 fn releaseVolume() void {
-    if (fat_dir.s_disk.bytes != null) {
-        c.free(fat_dir.s_disk.bytes);
-        fat_dir.s_disk.bytes = null;
-    }
+    fat_dir.internal_free_vol();
 }
 
-fn maybeDumpImage(tag: [*:0]const u8) !void {
-    const base_c = c.getenv("RA8_FS606_DUMP") orelse return;
+fn maybeDumpImage(tag: []const u8) !void {
+    const base = std.testing.environ.getPosix("RA8_FS606_DUMP") orelse return;
     var path_buf: [k_un_path_cap]u8 = @splat(0);
     const path = try std.mem.printSentinel(&path_buf, "{s}.{s}", .{
-        std.mem.sliceTo(base_c, 0),
-        std.mem.sliceTo(tag, 0),
+        base,
+        tag,
     }, 0);
-    const result = c.internal_test_file_replace(path.ptr, fat_dir.s_disk.bytes, fat_dir.s_disk.byte_count);
+    const result = c.internal_test_file_replace(path.ptr, fat_dir.s_disk.bytes.ptr, fat_dir.s_disk.byte_count);
     if (result.status != c.k_ra8_test_file_ok) {
         return;
     }
-    var output: c.ra8_test_output_t = .{};
-    var state: c.ra8_test_output_fd_t = .{};
+    var output: c.Ra8TestOutput = .{};
+    var state: c.Ra8TestOutputFd = .{};
     try std.testing.expect(c.internal_test_output_fd_init(&output, &state, std.posix.STDOUT_FILENO));
     _ = c.internal_test_output_text(&output, "  [dump] ");
     _ = c.internal_test_output_text(&output, path.ptr);
@@ -60,8 +54,8 @@ fn maybeDumpImage(tag: [*:0]const u8) !void {
     try std.testing.expectEqual(c.k_ra8_test_output_ok, output.status);
 }
 
-fn listingHolds(h: [*c]c.ra8_fs_mount_t, want: [*:0]const u8) bool {
-    var l: lfn_util.name_list_t = .{};
+fn listingHolds(h: ?*c.Ra8FsMount, want: [*:0]const u8) bool {
+    var l: lfn_util.NameList = .{};
     if (c.ra8_fs_listdir(h, "/", lfn_util.internal_collect_cb, &l) != c.k_ra8_ok) {
         return false;
     }
@@ -78,7 +72,7 @@ fn listingHolds(h: [*c]c.ra8_fs_mount_t, want: [*:0]const u8) bool {
 test "fs unicode: 2-, 3- and 4-byte names survive every verb" {
     defer releaseVolume();
     try buildFormattedFat16();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
 
     const names = [_][*:0]const u8{ &s_resume_nfc, &s_cjk_name, &s_emoji_name };
@@ -96,14 +90,14 @@ test "fs unicode: 2-, 3- and 4-byte names survive every verb" {
         try std.testing.expect(!listingHolds(h, name));
         try std.testing.expect(listingHolds(h, renamed_name.ptr));
 
-        var f: [*c]c.ra8_fs_file_t = null;
+        var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, renamed.ptr, c.k_ra8_fs_mode_read, &f));
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, renamed.ptr));
         try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, renamed.ptr, c.k_ra8_fs_mode_read, &f));
     }
 
-    var l: lfn_util.name_list_t = .{};
+    var l: lfn_util.NameList = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", lfn_util.internal_collect_cb, &l));
     try std.testing.expectEqual(@as(u32, 0), l.count);
     try std.testing.expectEqual(@as(u32, 0), lfn_util.internal_count_orphan_slots(h));
@@ -113,7 +107,7 @@ test "fs unicode: 2-, 3- and 4-byte names survive every verb" {
 test "fs unicode: an upper-case spelling opens an accented name" {
     defer releaseVolume();
     try buildFormattedFat16();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
 
     var path_buf: [k_un_path_cap]u8 = @splat(0);
@@ -122,7 +116,7 @@ test "fs unicode: an upper-case spelling opens an accented name" {
 
     var upper_buf: [k_un_path_cap]u8 = @splat(0);
     const upper = try std.mem.printSentinel(&upper_buf, "/{s}", .{&s_resume_upper}, 0);
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, upper.ptr, c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
@@ -136,7 +130,7 @@ test "fs unicode: an upper-case spelling opens an accented name" {
 test "fs unicode: names differing only in an accent are two files" {
     defer releaseVolume();
     try buildFormattedFat16();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
 
     var accented_buf: [k_un_path_cap]u8 = @splat(0);
@@ -146,7 +140,7 @@ test "fs unicode: names differing only in an accent are two files" {
     lfn_util.internal_write_and_verify(h, accented.ptr);
     lfn_util.internal_write_and_verify(h, plain.ptr);
 
-    var l: lfn_util.name_list_t = .{};
+    var l: lfn_util.NameList = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", lfn_util.internal_collect_cb, &l));
     try std.testing.expectEqual(@as(u32, 2), l.count);
     try std.testing.expect(listingHolds(h, &s_resume_nfc));
@@ -161,7 +155,7 @@ test "fs unicode: names differing only in an accent are two files" {
 test "fs unicode: NFC and NFD are different names, on purpose" {
     defer releaseVolume();
     try buildFormattedFat16();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
 
     var nfc_buf: [k_un_path_cap]u8 = @splat(0);
@@ -170,7 +164,7 @@ test "fs unicode: NFC and NFD are different names, on purpose" {
     const nfd = try std.mem.printSentinel(&nfd_buf, "/{s}", .{&s_resume_nfd}, 0);
     lfn_util.internal_write_and_verify(h, nfc.ptr);
 
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, nfd.ptr, c.k_ra8_fs_mode_read, &f));
 
     lfn_util.internal_write_and_verify(h, nfd.ptr);
@@ -182,14 +176,14 @@ test "fs unicode: NFC and NFD are different names, on purpose" {
 test "fs unicode: the 8.3 alias substitutes per character, not per byte" {
     defer releaseVolume();
     try buildFormattedFat16();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
 
     var path_buf: [k_un_path_cap]u8 = @splat(0);
     const path = try std.mem.printSentinel(&path_buf, "/{s}", .{&s_cjk_name}, 0);
     lfn_util.internal_write_and_verify(h, path.ptr);
 
-    var found: [*c]const u8 = null;
+    var found: ?[*]const u8 = null;
     for (0..k_un_scan_slots) |i| {
         const slot = lfn_util.internal_root_slot(h, @intCast(i));
         if (slot[lfn_util.k_lw_off_name] == lfn_util.k_lw_free_perm) {
@@ -208,21 +202,21 @@ test "fs unicode: the 8.3 alias substitutes per character, not per byte" {
 
     var underscores: u32 = 0;
     for (0..lfn_util.k_lw_name_len) |i| {
-        if (found[i] == '_') {
+        if (found.?[i] == '_') {
             underscores += 1;
         }
     }
     try std.testing.expectEqual(k_un_alias_underscores, underscores);
-    try std.testing.expectEqual(@as(u8, 'T'), found[8]);
-    try std.testing.expectEqual(@as(u8, 'X'), found[9]);
-    try std.testing.expectEqual(@as(u8, 'T'), found[10]);
+    try std.testing.expectEqual(@as(u8, 'T'), found.?[8]);
+    try std.testing.expectEqual(@as(u8, 'X'), found.?[9]);
+    try std.testing.expectEqual(@as(u8, 'T'), found.?[10]);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
 test "fs unicode: a name that is not UTF-8 never reaches the disk" {
     defer releaseVolume();
     try buildFormattedFat16();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
 
     const truncated = [_:0]u8{ '/', 'a', 0xC3 };
@@ -231,11 +225,11 @@ test "fs unicode: a name that is not UTF-8 never reaches the disk" {
     const bad = [_][*:0]const u8{ &truncated, &overlong, &surrogate };
 
     for (bad) |b| {
-        var f: [*c]c.ra8_fs_file_t = null;
+        var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(h, b, c.k_ra8_fs_mode_write, &f));
     }
 
-    var l: lfn_util.name_list_t = .{};
+    var l: lfn_util.NameList = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", lfn_util.internal_collect_cb, &l));
     try std.testing.expectEqual(@as(u32, 0), l.count);
     try std.testing.expectEqual(@as(u32, 0), lfn_util.internal_count_orphan_slots(h));
@@ -250,7 +244,7 @@ test "fs unicode: a name that is not UTF-8 never reaches the disk" {
 test "fs unicode: images for the out-of-band fsck.fat run" {
     defer releaseVolume();
     try buildFormattedFat16();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
 
     const names = [_][*:0]const u8{ &s_resume_nfc, &s_cjk_name, &s_emoji_name };

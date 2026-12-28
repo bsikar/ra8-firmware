@@ -12,7 +12,7 @@ const c6m = @import("c6_model_api").forC(c);
 const schema = ra8_c6proto.schema;
 const codec_rpc = ra8_c6proto.codec_rpc;
 
-var s_c6: c6m.ra8_c6_model_t = .{};
+var s_c6: c6m.Ra8C6Model = .{};
 
 fn assertCond(ok: bool, msg: []const u8) void {
     if (!ok) {
@@ -21,7 +21,7 @@ fn assertCond(ok: bool, msg: []const u8) void {
     }
 }
 
-export fn ra8_c6_model() callconv(.c) *c6m.ra8_c6_model_t {
+export fn ra8_c6_model() callconv(.c) *c6m.Ra8C6Model {
     return &s_c6;
 }
 
@@ -413,13 +413,13 @@ fn internalObserve(tx: [*]const u8) void {
     internalAnswer(&req);
 }
 
-fn internalTransfer(ctx: ?*anyopaque, tx: [*c]const u8, rx: [*c]u8, len: u16) callconv(.c) c.ra8_err_t {
+fn internalTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
     _ = ctx;
     assertCond(len == c.k_ra8_c6link_frame_bytes, "frame_bytes == len");
     if (s_c6.fail_transfer) return c.k_ra8_err_spi_error;
     s_c6.transfers += 1;
     if (s_c6.head < s_c6.tail) {
-        @memcpy(rx[0..len], s_c6.queue[s_c6.head][0..len]);
+        @memcpy(rx.?[0..len], s_c6.queue[s_c6.head][0..len]);
         s_c6.head += 1;
         if (s_c6.head == s_c6.tail) {
             s_c6.head = 0;
@@ -428,7 +428,7 @@ fn internalTransfer(ctx: ?*anyopaque, tx: [*c]const u8, rx: [*c]u8, len: u16) ca
     } else {
         c.priv_c6link_frame_filler(rx);
     }
-    internalObserve(tx);
+    internalObserve(tx.?);
     return c.k_ra8_ok;
 }
 
@@ -447,7 +447,7 @@ fn internalDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     s_c6.last_delay_ms = ms;
 }
 
-export fn ra8_c6_model_bind(out: ?*c.fw_c6link_transport_t) callconv(.c) void {
+export fn ra8_c6_model_bind(out: ?*c.FwC6linkTransport) callconv(.c) void {
     const t = out orelse return;
     t.transfer = &internalTransfer;
     t.handshake_active = &internalHandshake;

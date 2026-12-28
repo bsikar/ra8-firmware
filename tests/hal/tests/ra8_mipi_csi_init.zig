@@ -24,7 +24,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_mipi_csi_config_t {
+fn makeCfg() c.Ra8MipiCsiConfig {
     return .{
         .lanes = c.k_ra8_mipi_csi_lanes_2,
         .generic_rule = true,
@@ -190,10 +190,10 @@ test "mipi_csi init bad lanes" {
     prep();
 
     var cfg = makeCfg();
-    cfg.lanes = @as(c.ra8_mipi_csi_lanes_t, 0);
+    cfg.lanes = @as(c.Ra8MipiCsiLanes, 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_init(&cfg));
 
-    cfg.lanes = @as(c.ra8_mipi_csi_lanes_t, 3);
+    cfg.lanes = @as(c.Ra8MipiCsiLanes, 3);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_init(&cfg));
 }
 
@@ -201,7 +201,7 @@ test "mipi_csi init misc bad args" {
     prep();
 
     var cfg = makeCfg();
-    cfg.vlsien = @as(c.ra8_mipi_csi_vlsien_t, 4);
+    cfg.vlsien = @as(c.Ra8MipiCsiVlsien, 4);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_init(&cfg));
 
     cfg = makeCfg();
@@ -315,7 +315,7 @@ test "mipi_csi get module info" {
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mcg).* = k_ra8_mipi_csi_test_mcg_value;
 
-    var info: c.ra8_mipi_csi_module_info_t = .{};
+    var info: c.Ra8MipiCsiModuleInfo = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_get_module_info(&info));
     try std.testing.expectEqual(@as(u8, 2), info.version);
     try std.testing.expectEqual(@as(u8, 0xA), info.lanes_max);
@@ -404,7 +404,7 @@ test "mipi_csi set lrte" {
         emct & @as(u32, c.k_ra8_mipi_csi_emct_vlsien_mask),
     );
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_set_lrte(@as(c.ra8_mipi_csi_vlsien_t, 4), false));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_set_lrte(@as(c.Ra8MipiCsiVlsien, 4), false));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_start_receive());
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_mipi_csi_set_lrte(c.k_ra8_mipi_csi_vlsien_x1, false));
@@ -463,6 +463,6 @@ test "mipi_csi init MC/DC: lanes!=1 && lanes!=2" {
     prep();
 
     cfg = makeCfg();
-    cfg.lanes = @as(c.ra8_mipi_csi_lanes_t, 3);
+    cfg.lanes = @as(c.Ra8MipiCsiLanes, 3);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_init(&cfg));
 }

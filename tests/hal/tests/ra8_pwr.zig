@@ -75,7 +75,7 @@ test "ra8_pwr_set_wake_source: invalid id rejected" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pwr_init());
 
-    const bogus: c.ra8_pwr_wake_t = @as(c.ra8_pwr_wake_t, (2 << 8) | 0);
+    const bogus: c.Ra8PwrWake = @as(c.Ra8PwrWake, (2 << 8) | 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pwr_set_wake_source(bogus));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pwr_clear_wake_source(bogus));
 

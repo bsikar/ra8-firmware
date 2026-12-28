@@ -53,7 +53,7 @@ fn prepW35() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeGptCfg() c.ra8_gpt_cfg_t {
+fn makeGptCfg() c.Ra8GptCfg {
     return .{
         .mode = c.k_ra8_gpt_mode_saw_pwm,
         .prescaler = c.k_ra8_gpt_ps_div_4,
@@ -64,7 +64,7 @@ fn makeGptCfg() c.ra8_gpt_cfg_t {
     };
 }
 
-fn makeThreePhaseCfg() c.ra8_gpt_three_phase_cfg_t {
+fn makeThreePhaseCfg() c.Ra8GptThreePhaseCfg {
     return .{
         .channels = .{ k_t2_ch_u, k_t2_ch_v, k_t2_ch_w },
         .mode = c.k_ra8_gpt_mode_triangle_pwm,
@@ -185,7 +185,7 @@ test "gpt duty_cycle_set routes to GTCCRC/GTCCRE + asserts GTBER" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_duty_cycle_set(k_channel_valid, @as(c.ra8_gpt_pwm_pin_t, 9), 0),
+        c.ra8_gpt_duty_cycle_set(k_channel_valid, @as(c.Ra8GptPwmPin, 9), 0),
     );
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_duty_cycle_set(k_t2_ch_bad, c.k_ra8_gpt_pin_a, 0));
 }
@@ -212,7 +212,7 @@ test "gpt pwm_pin_configure pin A active-high + output enable + POEG" {
     const cfg = makeGptCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(k_channel_valid, &cfg));
 
-    const pin_cfg: c.ra8_gpt_pwm_pin_cfg_t = .{
+    const pin_cfg: c.Ra8GptPwmPinCfg = .{
         .output_enable = true,
         .polarity = c.k_ra8_gpt_pol_active_high,
         .stop_level = c.k_ra8_gpt_stop_high,
@@ -236,7 +236,7 @@ test "gpt pwm_pin_configure pin B active-low + disabled output" {
     const cfg = makeGptCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(k_channel_valid, &cfg));
 
-    const pin_cfg: c.ra8_gpt_pwm_pin_cfg_t = .{
+    const pin_cfg: c.Ra8GptPwmPinCfg = .{
         .output_enable = false,
         .polarity = c.k_ra8_gpt_pol_active_low,
         .stop_level = c.k_ra8_gpt_stop_low,
@@ -257,7 +257,7 @@ test "gpt pwm_pin_configure pin B active-low + disabled output" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_pwm_pin_configure(k_channel_valid, @as(c.ra8_gpt_pwm_pin_t, 5), &pin_cfg),
+        c.ra8_gpt_pwm_pin_configure(k_channel_valid, @as(c.Ra8GptPwmPin, 5), &pin_cfg),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,

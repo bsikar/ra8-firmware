@@ -32,7 +32,7 @@ fn internalDcMockBlank() void {
     ra8_devcfg.ra8_devcfg_reset();
 }
 
-fn internalDcMockRead(offset: u32, dst: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn internalDcMockRead(offset: u32, dst: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
     if (dst == null) {
         return c.k_ra8_err_null_ptr;
     }
@@ -44,7 +44,7 @@ fn internalDcMockRead(offset: u32, dst: [*c]u8, len: u32) callconv(.c) c.ra8_err
     return c.k_ra8_ok;
 }
 
-fn internalDcMockWrite(offset: u32, src: [*c]const u8, len: u32) callconv(.c) c.ra8_err_t {
+fn internalDcMockWrite(offset: u32, src: ?[*]const u8, len: u32) callconv(.c) c.Ra8Err {
     if (src == null) {
         return c.k_ra8_err_null_ptr;
     }

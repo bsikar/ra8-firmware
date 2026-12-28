@@ -40,20 +40,17 @@ pub fn forC(comptime C: type) type {
                 (@as(u32, m.s_disk.bytes[off + 1]) << @intCast(m.k_mut_shift_byte8));
         }
 
-        pub fn internal_unicode_dump_image(tag: [*:0]const u8, base_lba: u32) void {
-            const dir_ptr = std.c.getenv("RA8_EXFAT_DUMP_DIR") orelse return;
-            if (m.s_disk.bytes == null) return;
+        pub fn internal_unicode_dump_image(tag: []const u8, base_lba: u32) void {
+            const dir = std.testing.environ.getPosix("RA8_EXFAT_DUMP_DIR") orelse return;
+            if (m.s_disk.bytes.len == 0) return;
             var path_buf: [k_ux_path_cap]u8 = undefined;
-            const path_s = std.fmt.bufPrint(path_buf[0 .. path_buf.len - 1], "{s}/{s}.img", .{ std.mem.span(dir_ptr), std.mem.span(tag) }) catch return;
-            path_buf[path_s.len] = 0;
-            const path: [*:0]const u8 = @ptrCast(&path_buf);
-            const fp = std.c.fopen(path, "wb") orelse @panic("short dump write");
-            defer _ = std.c.fclose(fp);
+            const path_s = std.fmt.bufPrint(&path_buf, "{s}/{s}.img", .{ dir, tag }) catch return;
             const base: usize = @as(usize, base_lba) * m.k_mut_block_size;
             const total: usize = @as(usize, m.s_disk.block_count) * m.k_mut_block_size;
-            if (std.c.fwrite(m.s_disk.bytes + base, 1, total - base, fp) != total - base) {
-                @panic("short dump write");
-            }
+            std.Io.Dir.cwd().writeFile(std.testing.io, .{
+                .sub_path = path_s,
+                .data = m.s_disk.bytes[base..total],
+            }) catch @panic("short dump write");
         }
     };
 }

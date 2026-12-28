@@ -23,7 +23,7 @@ test "ra8_usb_cdc_handle_setup drives SET_LINE_CODING dispatch" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
-    const setup: c.ra8_usb_setup_t = .{
+    const setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_test_cdc_iface_class,
         .b_request = @intCast(c.k_ra8_cdc_req_set_line_coding),
         .w_value = 0,
@@ -32,7 +32,7 @@ test "ra8_usb_cdc_handle_setup drives SET_LINE_CODING dispatch" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_handle_setup(&setup));
 
-    var coding: c.ra8_usb_cdc_line_coding_t = .{};
+    var coding: c.Ra8UsbCdcLineCoding = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
     try std.testing.expectEqual(@as(u32, 9600), coding.dte_rate);
     try std.testing.expectEqual(@as(u8, 8), coding.data_bits);
@@ -42,7 +42,7 @@ test "ra8_usb_cdc_handle_setup default-rejects unknown class req" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
-    const setup: c.ra8_usb_setup_t = .{
+    const setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_test_cdc_iface_class_in,
         .b_request = k_test_cdc_unknown_req,
         .w_value = 0,

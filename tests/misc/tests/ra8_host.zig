@@ -11,8 +11,8 @@ const k_t_scratch_bytes: u32 = 1024;
 var s_scratch: [k_t_scratch_bytes]u8 align(16) = @splat(0);
 
 test "host empty request binds nothing" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg = std.mem.zeroes(c.ra8_host_cfg_t);
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg = std.mem.zeroes(c.Ra8HostCfg);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_host_open(&host, &cfg));
     try std.testing.expect(host.fs == null);
     try std.testing.expect(host.output == null);
@@ -22,8 +22,8 @@ test "host empty request binds nothing" {
 }
 
 test "host binds the standard stream pair" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg: c.ra8_host_cfg_t = .{
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg: c.Ra8HostCfg = .{
         .bind_streams = true,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_host_open(&host, &cfg));
@@ -33,12 +33,12 @@ test "host binds the standard stream pair" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_host_close(&host));
     try std.testing.expect(host.output == null);
     try std.testing.expect(host.diagnostic == null);
-    try std.testing.expectEqual(@as(isize, 0), std.c.write(std.posix.STDERR_FILENO, "", 0));
+    try std.testing.expectEqual(@as(usize, 0), std.os.linux.write(std.posix.STDERR_FILENO, "", 0));
 }
 
 test "host binds the caller scratch block" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg: c.ra8_host_cfg_t = .{
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg: c.Ra8HostCfg = .{
         .arena_base = &s_scratch,
         .arena_bytes = k_t_scratch_bytes,
     };
@@ -54,8 +54,8 @@ test "host binds the caller scratch block" {
 }
 
 test "host binds the root-confined filesystem" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg: c.ra8_host_cfg_t = .{
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg: c.Ra8HostCfg = .{
         .root_path = "/",
         .bind_filesystem = true,
     };
@@ -66,8 +66,8 @@ test "host binds the root-confined filesystem" {
 }
 
 test "host composes filesystem, streams and scratch" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg: c.ra8_host_cfg_t = .{
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg: c.Ra8HostCfg = .{
         .root_path = "/",
         .arena_base = &s_scratch,
         .arena_bytes = k_t_scratch_bytes,
@@ -83,19 +83,19 @@ test "host composes filesystem, streams and scratch" {
 }
 
 test "host refuses malformed requests" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg = std.mem.zeroes(c.ra8_host_cfg_t);
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg = std.mem.zeroes(c.Ra8HostCfg);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_host_open(null, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_host_open(&host, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_host_close(null));
 
-    const no_root: c.ra8_host_cfg_t = .{
+    const no_root: c.Ra8HostCfg = .{
         .bind_filesystem = true,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_host_open(&host, &no_root));
     try std.testing.expect(host.fs == null);
 
-    const no_base: c.ra8_host_cfg_t = .{
+    const no_base: c.Ra8HostCfg = .{
         .arena_bytes = k_t_scratch_bytes,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_host_open(&host, &no_base));
@@ -103,8 +103,8 @@ test "host refuses malformed requests" {
 }
 
 test "host unwinds an earlier binding on a later failure" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg: c.ra8_host_cfg_t = .{
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg: c.Ra8HostCfg = .{
         .root_path = "/",
         .arena_bytes = k_t_scratch_bytes,
         .bind_filesystem = true,
@@ -112,7 +112,7 @@ test "host unwinds an earlier binding on a later failure" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_host_open(&host, &cfg));
     try std.testing.expect(host.fs == null);
 
-    const good: c.ra8_host_cfg_t = .{
+    const good: c.Ra8HostCfg = .{
         .root_path = "/",
         .bind_filesystem = true,
     };
@@ -122,8 +122,8 @@ test "host unwinds an earlier binding on a later failure" {
 }
 
 test "host guards duplicate open and repeated close" {
-    var host = std.mem.zeroes(c.ra8_host_t);
-    const cfg: c.ra8_host_cfg_t = .{
+    var host = std.mem.zeroes(c.Ra8Host);
+    const cfg: c.Ra8HostCfg = .{
         .bind_streams = true,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_host_open(&host, &cfg));

@@ -23,10 +23,10 @@ const LoopCtx = struct {
 var s_loop: LoopCtx = .{};
 var s_initialized: bool = false;
 
-fn loopSend(_: ?*anyopaque, buf: [*c]const u8, len: usize, out_sent: ?*usize) callconv(.c) c.ra8_err_t {
+fn loopSend(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) c.Ra8Err {
     var written: usize = 0;
     while (written < len and s_loop.count < loop_cap) {
-        s_loop.buf[s_loop.head] = buf[written];
+        s_loop.buf[s_loop.head] = buf.?[written];
         s_loop.head = @intCast((@as(usize, s_loop.head) + 1) % loop_cap);
         s_loop.count += 1;
         written += 1;
@@ -35,15 +35,15 @@ fn loopSend(_: ?*anyopaque, buf: [*c]const u8, len: usize, out_sent: ?*usize) ca
     return c.k_ra8_ok;
 }
 
-fn loopRecv(_: ?*anyopaque, buf: [*c]u8, len: usize, out_received: ?*usize) callconv(.c) c.ra8_err_t {
+fn loopRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) c.Ra8Err {
     var produced: usize = 0;
     while (produced < len and s_loop.feed_pos < s_loop.feed_data.len) {
-        buf[produced] = s_loop.feed_data[s_loop.feed_pos];
+        buf.?[produced] = s_loop.feed_data[s_loop.feed_pos];
         s_loop.feed_pos += 1;
         produced += 1;
     }
     while (produced < len and s_loop.count > 0) {
-        buf[produced] = s_loop.buf[s_loop.tail];
+        buf.?[produced] = s_loop.buf[s_loop.tail];
         s_loop.tail = @intCast((@as(usize, s_loop.tail) + 1) % loop_cap);
         s_loop.count -= 1;
         produced += 1;
@@ -62,13 +62,13 @@ fn fuzzOne(data: []const u8) void {
 
     s_loop = .{ .feed_data = data };
 
-    var cfg: c.fw_tls_session_cfg_t = .{};
+    var cfg: c.FwTlsSessionCfg = .{};
     cfg.transport.send = loopSend;
     cfg.transport.recv = loopRecv;
     cfg.transport.ctx = null;
     cfg.server_name = null;
 
-    var session: c.fw_tls_session_t = null;
+    var session: c.FwTlsSession = null;
     if (c.fw_tls_session_open(&session, &cfg) != c.k_ra8_ok) return;
     _ = c.fw_tls_handshake(session);
 

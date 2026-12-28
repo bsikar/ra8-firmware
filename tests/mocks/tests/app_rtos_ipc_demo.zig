@@ -49,13 +49,13 @@ test "ipc_demo: init send + recv channels" {
         c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, k_test_ipc_pair_zero, &recv_ch),
     );
 
-    const cfg_send: c.ra8_ipc_config_t = .{
+    const cfg_send: c.Ra8IpcConfig = .{
         .channel = send_ch,
         .reset_fifo = true,
         .clear_status = true,
         .event_mask = @as(u32, c.k_ra8_ipc_event_msg_ready),
     };
-    const cfg_recv: c.ra8_ipc_config_t = .{
+    const cfg_recv: c.Ra8IpcConfig = .{
         .channel = recv_ch,
         .reset_fifo = true,
         .clear_status = true,
@@ -73,7 +73,7 @@ test "ipc_demo: send_message_retry(ping)" {
         c.k_ra8_ok,
         c.ra8_ipc_channel_for_send(c.k_ra8_ipc_core_cpu0, k_test_ipc_pair_zero, &send_ch),
     );
-    const cfg: c.ra8_ipc_config_t = .{
+    const cfg: c.Ra8IpcConfig = .{
         .channel = send_ch,
         .reset_fifo = true,
         .clear_status = true,
@@ -93,7 +93,7 @@ test "ipc_demo: recv on empty channel returns no_data" {
         c.k_ra8_ok,
         c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, k_test_ipc_pair_zero, &recv_ch),
     );
-    const cfg: c.ra8_ipc_config_t = .{
+    const cfg: c.Ra8IpcConfig = .{
         .channel = recv_ch,
         .reset_fifo = true,
         .clear_status = true,

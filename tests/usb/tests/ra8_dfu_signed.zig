@@ -33,7 +33,7 @@ fn fillBodyPattern(buf: []u8) void {
 fn buildTestSignedTrailer(
     body: []const u8,
     img_version: u32,
-    out_trailer: *c.ra8_rot_trailer_t,
+    out_trailer: *c.Ra8RotTrailer,
 ) !void {
     var digest: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
     var dlen: usize = 0;
@@ -49,16 +49,16 @@ fn buildTestSignedTrailer(
         ),
     );
 
-    var rootkey: [*c]const u8 = null;
+    var rootkey: ?[*]const u8 = null;
     var rootlen: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rot_root_public_key(&rootkey, &rootlen));
 
-    const sattr: c.fw_psa_key_attr_t = .{
+    const sattr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_ecc_p256_priv,
         .alg = c.k_ra8_psa_alg_ecdsa_sha_256,
         .usage = c.k_ra8_psa_usage_sign,
     };
-    var signer: c.fw_psa_key_t = null;
+    var signer: c.FwPsaKey = null;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_psa_key_import(&signer, &sattr, rootkey, @intCast(rootlen)),
@@ -118,12 +118,12 @@ test "dfu_signed: valid signed image accepted" {
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
 
-    var trailer: c.ra8_rot_trailer_t = .{};
+    var trailer: c.Ra8RotTrailer = .{};
     try buildTestSignedTrailer(&body, k_test_signed_img_ver, &trailer);
 
     var payload: [k_test_program_len]u8 = @splat(0);
     @memcpy(payload[0..body.len], &body);
-    @memcpy(payload[body.len .. body.len + @sizeOf(c.ra8_rot_trailer_t)], std.mem.asBytes(&trailer));
+    @memcpy(payload[body.len .. body.len + @sizeOf(c.Ra8RotTrailer)], std.mem.asBytes(&trailer));
 
     const found_tr = c.ra8_rot_trailer_after(&payload, k_test_signed_body_len);
     try std.testing.expect(found_tr != null);
@@ -160,7 +160,7 @@ test "dfu_signed: tampered body rejected" {
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
 
-    var trailer: c.ra8_rot_trailer_t = .{};
+    var trailer: c.Ra8RotTrailer = .{};
     try buildTestSignedTrailer(&body, k_test_signed_img_ver, &trailer);
 
     body[0] ^= k_t_tamper_body_mask;
@@ -183,7 +183,7 @@ test "dfu_signed: corrupted signature rejected" {
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
 
-    var trailer: c.ra8_rot_trailer_t = .{};
+    var trailer: c.Ra8RotTrailer = .{};
     try buildTestSignedTrailer(&body, k_test_signed_img_ver, &trailer);
 
     trailer.sig[0] ^= k_t_tamper_sig_mask;
@@ -197,7 +197,7 @@ test "dfu_signed: bad magic and version rejected" {
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
 
-    var trailer: c.ra8_rot_trailer_t = .{};
+    var trailer: c.Ra8RotTrailer = .{};
     try buildTestSignedTrailer(&body, k_test_signed_img_ver, &trailer);
 
     trailer.magic = k_test_bad_magic;
@@ -220,7 +220,7 @@ test "dfu_signed: mismatched lengths rejected" {
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
 
-    var trailer: c.ra8_rot_trailer_t = .{};
+    var trailer: c.Ra8RotTrailer = .{};
     try buildTestSignedTrailer(&body, k_test_signed_img_ver, &trailer);
 
     try std.testing.expectEqual(
@@ -252,7 +252,7 @@ test "dfu_signed: NULL guards fail closed" {
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
 
-    var trailer: c.ra8_rot_trailer_t = .{};
+    var trailer: c.Ra8RotTrailer = .{};
     try buildTestSignedTrailer(&body, k_test_signed_img_ver, &trailer);
 
     try std.testing.expectEqual(

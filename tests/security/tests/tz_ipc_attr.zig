@@ -12,7 +12,7 @@ const k_t_pingpong_ipcpar: u32 = 0x00000000;
 const k_t_sentinel: u32 = 0xA5A5A5A5;
 const k_t_all_ns: u32 = 0x000F0303;
 
-fn fillAll(cfg: *c.ra8_tz_ipc_attribution_t, world: c.ra8_tz_ipc_world_t, access: c.ra8_tz_ipc_access_t) void {
+fn fillAll(cfg: *c.Ra8TzIpcAttribution, world: c.Ra8TzIpcWorld, access: c.Ra8TzIpcAccess) void {
     for (0..c.k_ra8_tz_ipc_target_count) |i| {
         cfg.target[i].world = world;
         cfg.target[i].access = access;
@@ -20,7 +20,7 @@ fn fillAll(cfg: *c.ra8_tz_ipc_attribution_t, world: c.ra8_tz_ipc_world_t, access
 }
 
 test "tz_ipc_attr: empty map is the cold-reset pair" {
-    var cfg: c.ra8_tz_ipc_attribution_t = .{};
+    var cfg: c.Ra8TzIpcAttribution = .{};
     var ipcsar: u32 = k_t_sentinel;
     var ipcpar: u32 = k_t_sentinel;
 
@@ -36,7 +36,7 @@ test "tz_ipc_attr: one target, one bit, one word" {
     };
 
     for (0..c.k_ra8_tz_ipc_target_count) |i| {
-        var cfg: c.ra8_tz_ipc_attribution_t = .{};
+        var cfg: c.Ra8TzIpcAttribution = .{};
         var ipcsar: u32 = k_t_sentinel;
         var ipcpar: u32 = k_t_sentinel;
 
@@ -45,7 +45,7 @@ test "tz_ipc_attr: one target, one bit, one word" {
         try std.testing.expectEqual(expect[i], ipcsar);
         try std.testing.expectEqual(@as(u32, 0), ipcpar);
 
-        var priv_cfg: c.ra8_tz_ipc_attribution_t = .{};
+        var priv_cfg: c.Ra8TzIpcAttribution = .{};
         priv_cfg.target[i].access = c.k_ra8_tz_ipc_access_unprivileged;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_ipc_attribution_encode(&priv_cfg, &ipcsar, &ipcpar));
         try std.testing.expectEqual(@as(u32, 0), ipcsar);
@@ -54,7 +54,7 @@ test "tz_ipc_attr: one target, one bit, one word" {
 }
 
 test "tz_ipc_attr: the two words are asked separately" {
-    var cfg: c.ra8_tz_ipc_attribution_t = .{};
+    var cfg: c.Ra8TzIpcAttribution = .{};
     var ipcsar: u32 = k_t_sentinel;
     var ipcpar: u32 = k_t_sentinel;
 
@@ -70,7 +70,7 @@ test "tz_ipc_attr: the two words are asked separately" {
 }
 
 test "tz_ipc_attr: cpu1 ping-pong map equals the literal pair" {
-    var cfg: c.ra8_tz_ipc_attribution_t = .{};
+    var cfg: c.Ra8TzIpcAttribution = .{};
     var ipcsar: u32 = k_t_sentinel;
     var ipcpar: u32 = k_t_sentinel;
 
@@ -86,7 +86,7 @@ test "tz_ipc_attr: cpu1 ping-pong map equals the literal pair" {
 }
 
 test "tz_ipc_attr: NULL arguments refused" {
-    var cfg: c.ra8_tz_ipc_attribution_t = .{};
+    var cfg: c.Ra8TzIpcAttribution = .{};
     var ipcsar: u32 = k_t_sentinel;
     var ipcpar: u32 = k_t_sentinel;
 
@@ -101,7 +101,7 @@ test "tz_ipc_attr: NULL arguments refused" {
 }
 
 test "tz_ipc_attr: out-of-range attribute refused" {
-    var cfg: c.ra8_tz_ipc_attribution_t = .{};
+    var cfg: c.Ra8TzIpcAttribution = .{};
     var ipcsar: u32 = k_t_sentinel;
     var ipcpar: u32 = k_t_sentinel;
 
@@ -111,7 +111,7 @@ test "tz_ipc_attr: out-of-range attribute refused" {
     try std.testing.expectEqual(k_t_sentinel, ipcpar);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tz_secure_boot_security_init_map(&cfg));
 
-    var bad_access: c.ra8_tz_ipc_attribution_t = .{};
+    var bad_access: c.Ra8TzIpcAttribution = .{};
     bad_access.target[c.k_ra8_tz_ipc_target_sem_low].access = 7;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tz_ipc_attribution_encode(&bad_access, &ipcsar, &ipcpar));
     try std.testing.expectEqual(k_t_sentinel, ipcsar);
@@ -119,7 +119,7 @@ test "tz_ipc_attr: out-of-range attribute refused" {
 }
 
 test "tz_ipc_attr: typed security_init accepts a valid map" {
-    var cfg: c.ra8_tz_ipc_attribution_t = .{};
+    var cfg: c.Ra8TzIpcAttribution = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_ipc_attribution_cpu1_pingpong(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_secure_boot_security_init_map(&cfg));
     try std.testing.expectEqual(c.k_ra8_tz_secure_boot_step_prcr_relocked, c.ra8_tz_secure_boot_get_step());

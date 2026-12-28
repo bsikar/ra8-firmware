@@ -9,7 +9,7 @@ pub fn forC(comptime C: type) type {
         pub const k_sp_sector_max: u32 = 4096;
         pub const k_sp_probe_max: u32 = 8192;
 
-        pub const sparse_disk_t = extern struct {
+        pub const SparseDisk = extern struct {
             block_count: u64 = 0,
             bps: u32 = 0,
             stored: u32 = 0,
@@ -20,13 +20,13 @@ pub fn forC(comptime C: type) type {
             data: [k_sp_slots][k_sp_sector_max]u8 = @splat(@splat(0)),
         };
 
-        pub const sparse_window_t = extern struct {
-            disk: ?*sparse_disk_t = null,
+        pub const SparseWindow = extern struct {
+            disk: ?*SparseDisk = null,
             base: u64 = 0,
             count: u64 = 0,
         };
 
-        pub fn internal_sp_slot(d: *const sparse_disk_t, lba: u64, out_found: *u8) u32 {
+        pub fn internal_sp_slot(d: *const SparseDisk, lba: u64, out_found: *u8) u32 {
             var i: u32 = @intCast(lba % k_sp_slots);
             var probe: u32 = 0;
             while (probe < k_sp_probe_max) : (probe += 1) {
@@ -52,13 +52,13 @@ pub fn forC(comptime C: type) type {
             return 1;
         }
 
-        pub fn internal_sp_init(d: *sparse_disk_t, blocks: u64, bps: u32) void {
+        pub fn internal_sp_init(d: *SparseDisk, blocks: u64, bps: u32) void {
             d.* = .{};
             d.block_count = blocks;
             d.bps = bps;
         }
 
-        pub fn internal_sp_peek(d: *sparse_disk_t, lba: u64, out: [*]u8) void {
+        pub fn internal_sp_peek(d: *SparseDisk, lba: u64, out: [*]u8) void {
             var found: u8 = 0;
             const i = internal_sp_slot(d, lba, &found);
             if (found != 0) {
@@ -68,7 +68,7 @@ pub fn forC(comptime C: type) type {
             }
         }
 
-        pub fn internal_sp_poke(d: *sparse_disk_t, lba: u64, src: [*]const u8) void {
+        pub fn internal_sp_poke(d: *SparseDisk, lba: u64, src: [*]const u8) void {
             var found: u8 = 0;
             const i = internal_sp_slot(d, lba, &found);
             if (i >= k_sp_slots) return;
@@ -81,8 +81,8 @@ pub fn forC(comptime C: type) type {
             @memcpy(d.data[i][0..d.bps], src[0..d.bps]);
         }
 
-        pub fn internal_sp_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
-            const d: *sparse_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_sp_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+            const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba >= d.block_count or count > (d.block_count - lba)) return C.k_ra8_err_out_of_range;
             const b = buf orelse return C.k_ra8_err_null_ptr;
             var k: u32 = 0;
@@ -95,8 +95,8 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_sp_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
-            const d: *sparse_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_sp_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+            const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba >= d.block_count or count > (d.block_count - lba)) return C.k_ra8_err_out_of_range;
             const b = buf orelse return C.k_ra8_err_null_ptr;
             var k: u32 = 0;
@@ -109,14 +109,14 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_sp_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
-            const d: *const sparse_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_sp_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+            const d: *const SparseDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = d.bps;
             return C.k_ra8_ok;
         }
 
-        pub fn internal_sp_backend(d: *sparse_disk_t) C.ra8_fs_backend_t {
+        pub fn internal_sp_backend(d: *SparseDisk) C.Ra8FsBackend {
             return .{
                 .read_block = @ptrCast(&internal_sp_read),
                 .write_block = @ptrCast(&internal_sp_write),
@@ -126,26 +126,26 @@ pub fn forC(comptime C: type) type {
             };
         }
 
-        pub fn internal_spw_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
-            const w: *sparse_window_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_spw_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+            const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba >= w.count or count > (w.count - lba)) return C.k_ra8_err_out_of_range;
             return internal_sp_read(w.disk, w.base + lba, count, buf);
         }
 
-        pub fn internal_spw_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
-            const w: *sparse_window_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_spw_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+            const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba >= w.count or count > (w.count - lba)) return C.k_ra8_err_out_of_range;
             return internal_sp_write(w.disk, w.base + lba, count, buf);
         }
 
-        pub fn internal_spw_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
-            const w: *const sparse_window_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_spw_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+            const w: *const SparseWindow = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             block_count.?.* = w.count;
             block_size.?.* = w.disk.?.bps;
             return C.k_ra8_ok;
         }
 
-        pub fn internal_spw_backend(w: *sparse_window_t) C.ra8_fs_backend_t {
+        pub fn internal_spw_backend(w: *SparseWindow) C.Ra8FsBackend {
             return .{
                 .read_block = @ptrCast(&internal_spw_read),
                 .write_block = @ptrCast(&internal_spw_write),

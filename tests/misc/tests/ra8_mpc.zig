@@ -111,8 +111,8 @@ test "ra8_mpc_read_pfs: round-trip" {
 test "ra8_mpc: bounds checks" {
     c.ra8_fake_mmap_reset();
 
-    const bad_port: c.ra8_port_t = c.k_ra8_port_max + 1;
-    const bad_pin: c.ra8_pin_t = c.k_ra8_pin_max + 1;
+    const bad_port: c.Ra8Port = c.k_ra8_port_max + 1;
+    const bad_pin: c.Ra8Pin = c.k_ra8_pin_max + 1;
     try std.testing.expectEqual(
         c.k_ra8_err_gpio_invalid_port,
         hal_mpc.ra8_mpc_set_gpio(bad_port, 0, hal_mpc.k_ra8_mpc_dir_input),

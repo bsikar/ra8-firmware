@@ -108,13 +108,13 @@ const PtSink = struct {
     rows: u32 = 0,
 };
 
-fn internalPtPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn internalPtPull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) c.Ra8Err {
     const p: *PtPullCtx = @ptrCast(@alignCast(ctx.?));
     const left: usize = @intCast(p.len - p.pos);
     const n: usize = @min(left, cap);
-    @memcpy(buf[0..n], s_pt_jpeg[p.pos..][0..n]);
+    @memcpy(buf.?[0..n], s_pt_jpeg[p.pos..][0..n]);
     p.pos += @intCast(n);
-    got.* = n;
+    got.?.* = n;
     return c.k_ra8_ok;
 }
 
@@ -124,31 +124,31 @@ fn internalPtOnGeom(
     height: u16,
     channels: u8,
     stripe_rows: u16,
-    out_stripe: [*c][*c]u8,
-    out_stripe_cap: [*c]u32,
-) callconv(.c) c.ra8_err_t {
+    out_stripe: ?*?[*]u8,
+    out_stripe_cap: ?*u32,
+) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = width;
     _ = height;
     _ = channels;
     _ = stripe_rows;
-    out_stripe.* = &s_pt_stripe;
-    out_stripe_cap.* = @intCast(s_pt_stripe.len);
+    out_stripe.?.* = &s_pt_stripe;
+    out_stripe_cap.?.* = @intCast(s_pt_stripe.len);
     return c.k_ra8_ok;
 }
 
 fn internalPtOnRows(
     ctx: ?*anyopaque,
-    px: [*c]const u8,
+    px: ?[*]const u8,
     width: u16,
     y0: u16,
     nrows: u16,
     channels: u8,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     _ = y0;
     const s: *PtSink = @ptrCast(@alignCast(ctx.?));
     const nbytes: usize = @as(usize, width) * nrows * channels;
-    s.hash = internalPtFnv1a32(s.hash, px[0..nbytes]);
+    s.hash = internalPtFnv1a32(s.hash, px.?[0..nbytes]);
     s.rows += nrows;
     return c.k_ra8_ok;
 }

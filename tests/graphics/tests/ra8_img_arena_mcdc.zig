@@ -18,7 +18,7 @@ const k_block_bytes: usize = 16;
 //  - V4: scratch bound, ptr real, live=0  -> F,F,T -> true  (early return).
 test "fw_imgdec_scratch_free MC/DC via the stb_image arena hooks" {
     var buf: [k_arena_bytes]u8 = @splat(0);
-    var arena = c.ra8_img_arena_t{
+    var arena = c.Ra8ImgArena{
         .base = &buf,
         .cap = buf.len,
         .offset = 0,

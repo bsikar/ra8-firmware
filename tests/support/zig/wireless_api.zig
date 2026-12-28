@@ -9,7 +9,7 @@ const common = @import("host_common_api");
 const c6proto = @import("ra8_c6proto");
 
 // ---- Shared error codes & fake MMAP ----------------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -37,19 +37,19 @@ pub const k_ra8_net_pal_mac_addr_len: u16 = 6;
 pub const k_ra8_net_pal_mtu: u16 = 1500;
 pub const k_ra8_net_pal_frame_max: u16 = 1518;
 
-pub const ra8_net_pal_link_state_t = u8;
-pub const k_ra8_net_pal_link_down: ra8_net_pal_link_state_t = 0;
-pub const k_ra8_net_pal_link_up: ra8_net_pal_link_state_t = 1;
+pub const Ra8NetPalLinkState = u8;
+pub const k_ra8_net_pal_link_down: Ra8NetPalLinkState = 0;
+pub const k_ra8_net_pal_link_up: Ra8NetPalLinkState = 1;
 
-pub const ra8_net_pal_mac_t = extern struct {
+pub const Ra8NetPalMac = extern struct {
     bytes: [k_ra8_net_pal_mac_addr_len]u8 = @splat(0),
 };
 
-pub extern fn ra8_net_pal_init(mac: ?*const ra8_net_pal_mac_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_net_pal_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_net_pal_link_status(out_state: ?*ra8_net_pal_link_state_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_net_pal_send_frame(frame: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_net_pal_recv_frame(out_buf: [*c]u8, inout_len: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn ra8_net_pal_init(mac: ?*const Ra8NetPalMac) callconv(.c) Ra8Err;
+pub extern fn ra8_net_pal_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_net_pal_link_status(out_state: ?*Ra8NetPalLinkState) callconv(.c) Ra8Err;
+pub extern fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Ra8Err;
 
 // ---- TLS (`fw_tls.h`) ------------------------------------------------------
 pub const k_ra8_tls_max_sessions: u8 = 4;
@@ -59,42 +59,42 @@ pub const k_ra8_tls_tcp_hdr_bytes: u16 = 20;
 pub const k_ra8_tls_mtu_min: u16 = 128;
 pub const k_ra8_tls_mss_min: u16 = 64;
 
-pub const fw_tls_verify_mode_t = u8;
-pub const k_ra8_tls_verify_default: fw_tls_verify_mode_t = 0;
-pub const k_ra8_tls_verify_none: fw_tls_verify_mode_t = 1;
-pub const k_ra8_tls_verify_optional: fw_tls_verify_mode_t = 2;
-pub const k_ra8_tls_verify_required: fw_tls_verify_mode_t = 3;
+pub const FwTlsVerifyMode = u8;
+pub const k_ra8_tls_verify_default: FwTlsVerifyMode = 0;
+pub const k_ra8_tls_verify_none: FwTlsVerifyMode = 1;
+pub const k_ra8_tls_verify_optional: FwTlsVerifyMode = 2;
+pub const k_ra8_tls_verify_required: FwTlsVerifyMode = 3;
 
-pub const fw_tls_transport_send_fn = ?*const fn (?*anyopaque, [*c]const u8, usize, [*c]usize) callconv(.c) ra8_err_t;
-pub const fw_tls_transport_recv_fn = ?*const fn (?*anyopaque, [*c]u8, usize, [*c]usize) callconv(.c) ra8_err_t;
+pub const fw_tls_transport_send_fn = ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) Ra8Err;
+pub const fw_tls_transport_recv_fn = ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) Ra8Err;
 
-pub const fw_tls_transport_t = extern struct {
+pub const FwTlsTransport = extern struct {
     send: fw_tls_transport_send_fn = null,
     recv: fw_tls_transport_recv_fn = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_tls_session_cfg_t = extern struct {
-    transport: fw_tls_transport_t = .{},
-    server_name: [*c]const u8 = null,
-    verify_mode: fw_tls_verify_mode_t = 0,
-    ca_pem: [*c]const u8 = null,
+pub const FwTlsSessionCfg = extern struct {
+    transport: FwTlsTransport = .{},
+    server_name: ?[*:0]const u8 = null,
+    verify_mode: FwTlsVerifyMode = 0,
+    ca_pem: ?[*]const u8 = null,
     ca_pem_len: usize = 0,
 };
 
 pub const struct_fw_tls_session_handle = opaque {};
-pub const fw_tls_session_t = ?*struct_fw_tls_session_handle;
+pub const FwTlsSession = ?*struct_fw_tls_session_handle;
 
-pub extern fn fw_tls_global_init() callconv(.c) ra8_err_t;
-pub extern fn fw_tls_global_deinit() callconv(.c) ra8_err_t;
-pub extern fn fw_tls_session_open(out_session: ?*fw_tls_session_t, cfg: ?*const fw_tls_session_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_tls_session_close(session: fw_tls_session_t) callconv(.c) ra8_err_t;
-pub extern fn fw_tls_handshake(session: fw_tls_session_t) callconv(.c) ra8_err_t;
-pub extern fn fw_tls_send(session: fw_tls_session_t, buf: [*c]const u8, len: usize, out_sent: ?*usize) callconv(.c) ra8_err_t;
-pub extern fn fw_tls_recv(session: fw_tls_session_t, buf: [*c]u8, len: usize, out_received: ?*usize) callconv(.c) ra8_err_t;
-pub extern fn fw_tls_get_cipher_suite(session: fw_tls_session_t, out_id: ?*u16, out_name: [*c]u8, name_cap: usize) callconv(.c) ra8_err_t;
-pub extern fn fw_tls_get_verify_result(session: fw_tls_session_t, out_flags: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn fw_tls_mss_clamp(mtu: u16, out_mss: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn fw_tls_global_init() callconv(.c) Ra8Err;
+pub extern fn fw_tls_global_deinit() callconv(.c) Ra8Err;
+pub extern fn fw_tls_session_open(out_session: ?*FwTlsSession, cfg: ?*const FwTlsSessionCfg) callconv(.c) Ra8Err;
+pub extern fn fw_tls_session_close(session: FwTlsSession) callconv(.c) Ra8Err;
+pub extern fn fw_tls_handshake(session: FwTlsSession) callconv(.c) Ra8Err;
+pub extern fn fw_tls_send(session: FwTlsSession, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) Ra8Err;
+pub extern fn fw_tls_recv(session: FwTlsSession, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) Ra8Err;
+pub extern fn fw_tls_get_cipher_suite(session: FwTlsSession, out_id: ?*u16, out_name: ?[*]u8, name_cap: usize) callconv(.c) Ra8Err;
+pub extern fn fw_tls_get_verify_result(session: FwTlsSession, out_flags: ?*u32) callconv(.c) Ra8Err;
+pub extern fn fw_tls_mss_clamp(mtu: u16, out_mss: ?*u16) callconv(.c) Ra8Err;
 
 // ---- ESP-Hosted / Protobuf-C / IDF Compat (`ra8_c6proto`) ------------------
 pub const ESP_OK: i32 = 0;
@@ -161,7 +161,7 @@ pub const ProtobufCAllocator = extern struct {
 
 pub const ProtobufCBinaryData = extern struct {
     len: usize = 0,
-    data: [*c]u8 = null,
+    data: ?[*]u8 = null,
 };
 
 pub const ProtobufCMessage = extern struct {
@@ -186,7 +186,7 @@ pub const RpcEventStaItwtSuspend = extern struct {
     status: i32 = 0,
     flow_id_bitmap: u32 = 0,
     n_actual_suspend_time_ms: usize = 0,
-    actual_suspend_time_ms: [*c]u32 = null,
+    actual_suspend_time_ms: ?*u32 = null,
 };
 
 pub const Rpc = extern struct {
@@ -203,11 +203,11 @@ pub const Rpc = extern struct {
 
 pub extern fn rpc__init(message: ?*Rpc) callconv(.c) void;
 pub extern fn rpc__event__espinit__init(message: ?*RpcEventESPInit) callconv(.c) void;
-pub extern fn rpc__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: [*c]const u8) callconv(.c) ?*Rpc;
+pub extern fn rpc__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: ?[*]const u8) callconv(.c) ?*Rpc;
 pub extern fn rpc__free_unpacked(message: ?*Rpc, allocator: ?*ProtobufCAllocator) callconv(.c) void;
-pub extern fn rpc__req__get_mode__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: [*c]const u8) callconv(.c) ?*RpcReqGetMode;
+pub extern fn rpc__req__get_mode__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: ?[*]const u8) callconv(.c) ?*RpcReqGetMode;
 pub extern fn rpc__req__get_mode__free_unpacked(message: ?*RpcReqGetMode, allocator: ?*ProtobufCAllocator) callconv(.c) void;
-pub extern fn rpc__event__sta_itwt_suspend__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: [*c]const u8) callconv(.c) ?*RpcEventStaItwtSuspend;
+pub extern fn rpc__event__sta_itwt_suspend__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: ?[*]const u8) callconv(.c) ?*RpcEventStaItwtSuspend;
 pub extern fn rpc__event__sta_itwt_suspend__free_unpacked(message: ?*RpcEventStaItwtSuspend, allocator: ?*ProtobufCAllocator) callconv(.c) void;
 
 // ---- fw_c6link (`fw_c6link.h`, `fw_c6link_wifi.h`, `fw_c6link_internal.h`) --
@@ -242,31 +242,31 @@ pub const k_ra8_c6link_tlv_value: u16 = 3;
 pub const k_ra8_c6link_tlv_ep_len: u16 = c6proto.SerialTlv.ep_len;
 pub const k_ra8_c6link_tlv_overhead: u16 = c6proto.SerialTlv.overhead;
 
-pub const fw_c6link_event_kind_t = u8;
-pub const k_ra8_c6link_event_boot: fw_c6link_event_kind_t = 0;
-pub const k_ra8_c6link_event_sta_connected: fw_c6link_event_kind_t = 1;
-pub const k_ra8_c6link_event_sta_disconnected: fw_c6link_event_kind_t = 2;
-pub const k_ra8_c6link_event_wifi: fw_c6link_event_kind_t = 3;
-pub const k_ra8_c6link_event_scan_done: fw_c6link_event_kind_t = 4;
+pub const FwC6linkEventKind = u8;
+pub const k_ra8_c6link_event_boot: FwC6linkEventKind = 0;
+pub const k_ra8_c6link_event_sta_connected: FwC6linkEventKind = 1;
+pub const k_ra8_c6link_event_sta_disconnected: FwC6linkEventKind = 2;
+pub const k_ra8_c6link_event_wifi: FwC6linkEventKind = 3;
+pub const k_ra8_c6link_event_scan_done: FwC6linkEventKind = 4;
 
-pub const fw_c6link_frame_class_t = u8;
-pub const k_ra8_c6link_frame_data: fw_c6link_frame_class_t = 0;
-pub const k_ra8_c6link_frame_idle: fw_c6link_frame_class_t = 1;
-pub const k_ra8_c6link_frame_malformed: fw_c6link_frame_class_t = 2;
-pub const k_ra8_c6link_frame_bad_checksum: fw_c6link_frame_class_t = 3;
+pub const FwC6linkFrameClass = u8;
+pub const k_ra8_c6link_frame_data: FwC6linkFrameClass = 0;
+pub const k_ra8_c6link_frame_idle: FwC6linkFrameClass = 1;
+pub const k_ra8_c6link_frame_malformed: FwC6linkFrameClass = 2;
+pub const k_ra8_c6link_frame_bad_checksum: FwC6linkFrameClass = 3;
 
-pub const fw_c6link_transport_t = extern struct {
-    transfer: ?*const fn (?*anyopaque, [*c]const u8, [*c]u8, u16) callconv(.c) ra8_err_t = null,
+pub const FwC6linkTransport = extern struct {
+    transfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) Ra8Err = null,
     handshake_active: ?*const fn (?*anyopaque) callconv(.c) bool = null,
     delay_ms: ?*const fn (?*anyopaque, u16) callconv(.c) void = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_c6link_mac_t = extern struct {
+pub const FwC6linkMac = extern struct {
     octet: [k_ra8_c6link_mac_bytes]u8 = @splat(0),
 };
 
-pub const fw_c6link_fw_version_t = extern struct {
+pub const FwC6linkFwVersion = extern struct {
     major: u32 = 0,
     minor: u32 = 0,
     patch: u32 = 0,
@@ -275,24 +275,24 @@ pub const fw_c6link_fw_version_t = extern struct {
     target_len: u8 = 0,
 };
 
-pub const fw_c6link_event_t = extern struct {
-    kind: fw_c6link_event_kind_t = 0,
+pub const FwC6linkEvent = extern struct {
+    kind: FwC6linkEventKind = 0,
     ssid_len: u8 = 0,
     channel: u8 = 0,
     rssi: i8 = 0,
     reason: u16 = 0,
     wifi_event_id: i32 = 0,
     reset_reason: u32 = 0,
-    bssid: fw_c6link_mac_t = .{},
+    bssid: FwC6linkMac = .{},
     ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
 };
 
-pub const fw_c6link_fault_t = extern struct {
+pub const FwC6linkFault = extern struct {
     rpc_id: u32 = 0,
     resp: i32 = 0,
 };
 
-pub const fw_c6link_stats_t = extern struct {
+pub const FwC6linkStats = extern struct {
     transfers: u16 = 0,
     data: u16 = 0,
     idle: u16 = 0,
@@ -306,45 +306,45 @@ pub const fw_c6link_stats_t = extern struct {
     hs_timeouts: u16 = 0,
 };
 
-pub const fw_c6link_event_cb_t = ?*const fn (?*anyopaque, [*c]const fw_c6link_event_t) callconv(.c) void;
-pub const fw_c6link_rx_cb_t = ?*const fn (?*anyopaque, [*c]const u8, u16) callconv(.c) void;
-pub const fw_c6link_take_fn_t = ?*const fn (?*anyopaque, ?*const anyopaque) callconv(.c) ra8_err_t;
+pub const FwC6linkEventCb = ?*const fn (?*anyopaque, ?*const FwC6linkEvent) callconv(.c) void;
+pub const FwC6linkRxCb = ?*const fn (?*anyopaque, ?[*]const u8, u16) callconv(.c) void;
+pub const FwC6linkTakeFn = ?*const fn (?*anyopaque, ?*const anyopaque) callconv(.c) Ra8Err;
 
-pub const fw_c6link_cfg_t = extern struct {
-    transport: fw_c6link_transport_t = .{},
-    arena: [*c]u8 = null,
+pub const FwC6linkCfg = extern struct {
+    transport: FwC6linkTransport = .{},
+    arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
-    event_cb: fw_c6link_event_cb_t = null,
-    rx_cb: fw_c6link_rx_cb_t = null,
+    event_cb: FwC6linkEventCb = null,
+    rx_cb: FwC6linkRxCb = null,
     cb_ctx: ?*anyopaque = null,
 };
 
-pub const fw_c6link_wait_t = extern struct {
+pub const FwC6linkWait = extern struct {
     uid: u32 = 0,
     resp_id: u32 = 0,
-    take: fw_c6link_take_fn_t = null,
+    take: FwC6linkTakeFn = null,
     take_ctx: ?*anyopaque = null,
-    result: ra8_err_t = 0,
+    result: Ra8Err = 0,
     armed: bool = false,
     satisfied: bool = false,
 };
 
-pub const fw_c6link_t = extern struct {
-    transport: fw_c6link_transport_t align(k_ra8_c6link_dma_align) = .{},
-    event_cb: fw_c6link_event_cb_t = null,
-    rx_cb: fw_c6link_rx_cb_t = null,
+pub const FwC6link = extern struct {
+    transport: FwC6linkTransport align(k_ra8_c6link_dma_align) = .{},
+    event_cb: FwC6linkEventCb = null,
+    rx_cb: FwC6linkRxCb = null,
     cb_ctx: ?*anyopaque = null,
-    arena: [*c]u8 = null,
+    arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
     arena_used: u32 = 0,
     arena_last: u32 = 0,
     next_uid: u32 = 0,
-    wait: fw_c6link_wait_t = .{},
-    fault: fw_c6link_fault_t = .{},
-    stats: [*c]fw_c6link_stats_t = null,
+    wait: FwC6linkWait = .{},
+    fault: FwC6linkFault = .{},
+    stats: ?*FwC6linkStats = null,
     tx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
     rx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
-    hci_rx_cb: fw_c6link_rx_cb_t = null,
+    hci_rx_cb: FwC6linkRxCb = null,
     hci_ctx: ?*anyopaque = null,
     tx_len: u16 = 0,
     tx_if: u8 = 0,
@@ -354,18 +354,18 @@ pub const fw_c6link_t = extern struct {
     scan_done: bool = false,
 };
 
-pub const fw_c6link_sta_cfg_t = extern struct {
+pub const FwC6linkStaCfg = extern struct {
     ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
     pass: [k_ra8_c6link_pass_max + 1]u8 = @splat(0),
-    bssid: fw_c6link_mac_t = .{},
+    bssid: FwC6linkMac = .{},
     ssid_len: u8 = 0,
     pass_len: u8 = 0,
     channel: u8 = 0,
     bssid_set: bool = false,
 };
 
-pub const fw_c6link_ap_info_t = extern struct {
-    bssid: fw_c6link_mac_t = .{},
+pub const FwC6linkApInfo = extern struct {
+    bssid: FwC6linkMac = .{},
     ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
     ssid_len: u8 = 0,
     channel: u8 = 0,
@@ -373,59 +373,59 @@ pub const fw_c6link_ap_info_t = extern struct {
     authmode: i32 = 0,
 };
 
-pub const fw_c6link_rx_view_t = extern struct {
+pub const FwC6linkRxView = extern struct {
     offset: u16 = 0,
     len: u16 = 0,
     if_type: u8 = 0,
     if_num: u8 = 0,
 };
 
-pub const fw_c6link_take_ctx_t = extern struct {
-    link: ?*fw_c6link_t = null,
+pub const FwC6linkTakeCtx = extern struct {
+    link: ?*FwC6link = null,
     out: ?*anyopaque = null,
     rpc_id: u32 = 0,
 };
 
-pub extern fn fw_c6link_open(link: ?*fw_c6link_t, cfg: ?*const fw_c6link_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_close(link: ?*fw_c6link_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_is_open(link: ?*const fw_c6link_t) callconv(.c) bool;
-pub extern fn fw_c6link_poll(link: ?*fw_c6link_t, max_transactions: u16, stats: ?*fw_c6link_stats_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_await_ready(link: ?*fw_c6link_t, max_transactions: u16, out: ?*fw_c6link_fw_version_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_fw_version(link: ?*fw_c6link_t, out: ?*fw_c6link_fw_version_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_eth_send(link: ?*fw_c6link_t, frame: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_set_hci_rx(link: ?*fw_c6link_t, cb: fw_c6link_rx_cb_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_hci_send(link: ?*fw_c6link_t, h4_pkt: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_last_fault(link: ?*const fw_c6link_t, out: ?*fw_c6link_fault_t) callconv(.c) ra8_err_t;
+pub extern fn fw_c6link_open(link: ?*FwC6link, cfg: ?*const FwC6linkCfg) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_close(link: ?*FwC6link) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_is_open(link: ?*const FwC6link) callconv(.c) bool;
+pub extern fn fw_c6link_poll(link: ?*FwC6link, max_transactions: u16, stats: ?*FwC6linkStats) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_await_ready(link: ?*FwC6link, max_transactions: u16, out: ?*FwC6linkFwVersion) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_fw_version(link: ?*FwC6link, out: ?*FwC6linkFwVersion) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_eth_send(link: ?*FwC6link, frame: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_set_hci_rx(link: ?*FwC6link, cb: FwC6linkRxCb, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_hci_send(link: ?*FwC6link, h4_pkt: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_last_fault(link: ?*const FwC6link, out: ?*FwC6linkFault) callconv(.c) Ra8Err;
 
-pub extern fn fw_c6link_sta_cfg_set(cfg: ?*fw_c6link_sta_cfg_t, ssid: [*c]const u8, pass: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_wifi_start(link: ?*fw_c6link_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_wifi_stop(link: ?*fw_c6link_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_wifi_join(link: ?*fw_c6link_t, cfg: ?*const fw_c6link_sta_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_wifi_leave(link: ?*fw_c6link_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_wifi_mac(link: ?*fw_c6link_t, out: ?*fw_c6link_mac_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_wifi_ap_info(link: ?*fw_c6link_t, out: ?*fw_c6link_ap_info_t) callconv(.c) ra8_err_t;
-pub extern fn fw_c6link_wifi_scan(link: ?*fw_c6link_t, out: [*c]fw_c6link_ap_info_t, max: u16, count: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn fw_c6link_sta_cfg_set(cfg: ?*FwC6linkStaCfg, ssid: ?[*]const u8, pass: ?[*]const u8) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_wifi_start(link: ?*FwC6link) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_wifi_stop(link: ?*FwC6link) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_wifi_join(link: ?*FwC6link, cfg: ?*const FwC6linkStaCfg) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_wifi_leave(link: ?*FwC6link) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_wifi_mac(link: ?*FwC6link, out: ?*FwC6linkMac) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_wifi_ap_info(link: ?*FwC6link, out: ?*FwC6linkApInfo) callconv(.c) Ra8Err;
+pub extern fn fw_c6link_wifi_scan(link: ?*FwC6link, out: ?[*]FwC6linkApInfo, max: u16, count: ?*u16) callconv(.c) Ra8Err;
 
 pub extern fn priv_c6link_arena_alloc(ctx: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque;
 pub extern fn priv_c6link_arena_free(ctx: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void;
-pub extern fn priv_c6link_arena_reset(link: ?*fw_c6link_t) callconv(.c) void;
-pub extern fn priv_c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*fw_c6link_t) callconv(.c) void;
-pub extern fn priv_c6link_frame_filler(tx: [*c]u8) callconv(.c) void;
-pub extern fn priv_c6link_frame_seal(tx: [*c]u8, if_type: u8, if_num: u8, len: u16) callconv(.c) void;
-pub extern fn priv_c6link_frame_classify(rx: [*c]u8, view: ?*fw_c6link_rx_view_t) callconv(.c) fw_c6link_frame_class_t;
-pub extern fn priv_c6link_caps(out: [*c]u8, cap: u8) callconv(.c) u8;
-pub extern fn priv_c6link_tlv_open(out: [*c]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn priv_c6link_arena_reset(link: ?*FwC6link) callconv(.c) void;
+pub extern fn priv_c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*FwC6link) callconv(.c) void;
+pub extern fn priv_c6link_frame_filler(tx: ?[*]u8) callconv(.c) void;
+pub extern fn priv_c6link_frame_seal(tx: ?[*]u8, if_type: u8, if_num: u8, len: u16) callconv(.c) void;
+pub extern fn priv_c6link_frame_classify(rx: ?[*]u8, view: ?*FwC6linkRxView) callconv(.c) FwC6linkFrameClass;
+pub extern fn priv_c6link_caps(out: ?[*]u8, cap: u8) callconv(.c) u8;
+pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) Ra8Err;
 pub extern fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) callconv(.c) ?[*]const u8;
-pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) ra8_err_t;
-pub extern fn priv_c6link_bare_req(link: ?*fw_c6link_t, req_id: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_c6link_rpc_call(link: ?*fw_c6link_t, req: ?*anyopaque, resp_id: u32, take: fw_c6link_take_fn_t, take_ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn priv_c6link_rpc_consume(link: ?*fw_c6link_t, payload: [*c]const u8, len: u16) callconv(.c) bool;
-pub extern fn priv_c6link_resp(link: ?*fw_c6link_t, rpc_id: u32, resp: i32) callconv(.c) ra8_err_t;
-pub extern fn priv_c6link_pump(link: ?*fw_c6link_t, max_transactions: u16, stats: ?*fw_c6link_stats_t) callconv(.c) ra8_err_t;
-pub extern fn priv_c6link_dispatch(link: ?*fw_c6link_t, view: ?*const fw_c6link_rx_view_t) callconv(.c) bool;
-pub extern fn priv_c6link_emit(link: ?*fw_c6link_t, ev: ?*const fw_c6link_event_t) callconv(.c) void;
-pub extern fn priv_c6link_copy_str(dst: [*c]u8, cap: u8, src: ?*const ProtobufCBinaryData) callconv(.c) u8;
-pub extern fn priv_c6link_copy_mac(dst: ?*fw_c6link_mac_t, src: ?*const ProtobufCBinaryData) callconv(.c) bool;
+pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) Ra8Err;
+pub extern fn priv_c6link_bare_req(link: ?*FwC6link, req_id: u32) callconv(.c) Ra8Err;
+pub extern fn priv_c6link_rpc_call(link: ?*FwC6link, req: ?*anyopaque, resp_id: u32, take: FwC6linkTakeFn, take_ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn priv_c6link_rpc_consume(link: ?*FwC6link, payload: ?[*]const u8, len: u16) callconv(.c) bool;
+pub extern fn priv_c6link_resp(link: ?*FwC6link, rpc_id: u32, resp: i32) callconv(.c) Ra8Err;
+pub extern fn priv_c6link_pump(link: ?*FwC6link, max_transactions: u16, stats: ?*FwC6linkStats) callconv(.c) Ra8Err;
+pub extern fn priv_c6link_dispatch(link: ?*FwC6link, view: ?*const FwC6linkRxView) callconv(.c) bool;
+pub extern fn priv_c6link_emit(link: ?*FwC6link, ev: ?*const FwC6linkEvent) callconv(.c) void;
+pub extern fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) callconv(.c) u8;
+pub extern fn priv_c6link_copy_mac(dst: ?*FwC6linkMac, src: ?*const ProtobufCBinaryData) callconv(.c) bool;
 
 // ---- fw_wifi (`fw_wifi.h`, `fw_wifi_backend.h`, `fw_wifi_c6link.h`) --------
 pub const k_ra8_wifi_mac_bytes: u8 = 6;
@@ -433,21 +433,21 @@ pub const k_ra8_wifi_ssid_max: u8 = 32;
 pub const k_ra8_wifi_join_polls: u16 = 200;
 pub const k_ra8_wifi_poll_gap_ms: u16 = 50;
 
-pub const fw_wifi_state_t = u8;
-pub const k_ra8_wifi_state_down: fw_wifi_state_t = 0;
-pub const k_ra8_wifi_state_associating: fw_wifi_state_t = 1;
-pub const k_ra8_wifi_state_associated: fw_wifi_state_t = 2;
-pub const k_ra8_wifi_state_ip_bound: fw_wifi_state_t = 3;
+pub const FwWifiState = u8;
+pub const k_ra8_wifi_state_down: FwWifiState = 0;
+pub const k_ra8_wifi_state_associating: FwWifiState = 1;
+pub const k_ra8_wifi_state_associated: FwWifiState = 2;
+pub const k_ra8_wifi_state_ip_bound: FwWifiState = 3;
 
-pub const fw_wifi_link_t = u8;
-pub const k_ra8_wifi_link_down: fw_wifi_link_t = 0;
-pub const k_ra8_wifi_link_up: fw_wifi_link_t = 1;
+pub const FwWifiLink = u8;
+pub const k_ra8_wifi_link_down: FwWifiLink = 0;
+pub const k_ra8_wifi_link_up: FwWifiLink = 1;
 
-pub const fw_wifi_mac_t = extern struct {
+pub const FwWifiMac = extern struct {
     octet: [k_ra8_wifi_mac_bytes]u8 = @splat(0),
 };
 
-pub const fw_wifi_lease_t = extern struct {
+pub const FwWifiLease = extern struct {
     ip: u32 = 0,
     mask: u32 = 0,
     gateway: u32 = 0,
@@ -455,8 +455,8 @@ pub const fw_wifi_lease_t = extern struct {
     bound: bool = false,
 };
 
-pub const fw_wifi_ap_t = extern struct {
-    bssid: fw_wifi_mac_t = .{},
+pub const FwWifiAp = extern struct {
+    bssid: FwWifiMac = .{},
     ssid: [k_ra8_wifi_ssid_max + 1]u8 = @splat(0),
     ssid_len: u8 = 0,
     channel: u8 = 0,
@@ -464,115 +464,115 @@ pub const fw_wifi_ap_t = extern struct {
     authmode: i32 = 0,
 };
 
-pub const fw_wifi_status_t = extern struct {
-    state: fw_wifi_state_t = 0,
+pub const FwWifiStatus = extern struct {
+    state: FwWifiState = 0,
     associated: bool = false,
     ip_bound: bool = false,
     rssi: i8 = 0,
-    ip: fw_wifi_lease_t = .{},
+    ip: FwWifiLease = .{},
 };
 
-pub const fw_wifi_ip_bind_fn = ?*const fn (?*anyopaque, ?*const fw_wifi_mac_t, ?*fw_wifi_lease_t) callconv(.c) ra8_err_t;
+pub const fw_wifi_ip_bind_fn = ?*const fn (?*anyopaque, ?*const FwWifiMac, ?*FwWifiLease) callconv(.c) Ra8Err;
 
-pub const fw_wifi_backend_t = extern struct {
-    open: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    close: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    radio_up: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    radio_down: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    join: ?*const fn (?*anyopaque, [*c]const u8, [*c]const u8) callconv(.c) ra8_err_t = null,
-    leave: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    service: ?*const fn (?*anyopaque, ?*fw_wifi_link_t) callconv(.c) ra8_err_t = null,
-    get_mac: ?*const fn (?*anyopaque, ?*fw_wifi_mac_t) callconv(.c) ra8_err_t = null,
-    get_ap: ?*const fn (?*anyopaque, ?*fw_wifi_ap_t) callconv(.c) ra8_err_t = null,
-    scan: ?*const fn (?*anyopaque, [*c]fw_wifi_ap_t, u16, ?*u16) callconv(.c) ra8_err_t = null,
+pub const FwWifiBackend = extern struct {
+    open: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    close: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    radio_up: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    radio_down: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    join: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]const u8) callconv(.c) Ra8Err = null,
+    leave: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    service: ?*const fn (?*anyopaque, ?*FwWifiLink) callconv(.c) Ra8Err = null,
+    get_mac: ?*const fn (?*anyopaque, ?*FwWifiMac) callconv(.c) Ra8Err = null,
+    get_ap: ?*const fn (?*anyopaque, ?*FwWifiAp) callconv(.c) Ra8Err = null,
+    scan: ?*const fn (?*anyopaque, ?[*]FwWifiAp, u16, ?*u16) callconv(.c) Ra8Err = null,
     idle: ?*const fn (?*anyopaque, u16) callconv(.c) void = null,
 };
 
-pub const fw_wifi_cfg_t = extern struct {
-    backend: ?*const fw_wifi_backend_t = null,
+pub const FwWifiCfg = extern struct {
+    backend: ?*const FwWifiBackend = null,
     backend_ctx: ?*anyopaque = null,
     ip_bind: fw_wifi_ip_bind_fn = null,
     ip_ctx: ?*anyopaque = null,
 };
 
-pub const fw_wifi_t = extern struct {
-    backend: ?*const fw_wifi_backend_t = null,
+pub const FwWifi = extern struct {
+    backend: ?*const FwWifiBackend = null,
     backend_ctx: ?*anyopaque = null,
     ip_bind: fw_wifi_ip_bind_fn = null,
     ip_ctx: ?*anyopaque = null,
-    mac: fw_wifi_mac_t = .{},
-    lease: fw_wifi_lease_t = .{},
-    state: fw_wifi_state_t = 0,
+    mac: FwWifiMac = .{},
+    lease: FwWifiLease = .{},
+    state: FwWifiState = 0,
     rssi: i8 = 0,
     open: bool = false,
     radio_on: bool = false,
     mac_valid: bool = false,
 };
 
-pub const fw_wifi_c6link_cfg_t = extern struct {
-    link: ?*fw_c6link_t = null,
-    transport: fw_c6link_transport_t = .{},
-    arena: [*c]u8 = null,
+pub const FwWifiC6linkCfg = extern struct {
+    link: ?*FwC6link = null,
+    transport: FwC6linkTransport = .{},
+    arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
-    rx_cb: fw_c6link_rx_cb_t = null,
+    rx_cb: FwC6linkRxCb = null,
 };
 
-pub const fw_wifi_c6link_t = extern struct {
-    link: ?*fw_c6link_t = null,
-    transport: fw_c6link_transport_t = .{},
-    arena: [*c]u8 = null,
+pub const FwWifiC6link = extern struct {
+    link: ?*FwC6link = null,
+    transport: FwC6linkTransport = .{},
+    arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
-    rx_cb: fw_c6link_rx_cb_t = null,
+    rx_cb: FwC6linkRxCb = null,
     connected: bool = false,
     disconnected: bool = false,
     reason: u16 = 0,
 };
 
-pub extern const k_ra8_wifi_backend_c6link: fw_wifi_backend_t;
-pub extern fn fw_wifi_c6link_setup(self: ?*fw_wifi_c6link_t, cfg: ?*const fw_wifi_c6link_cfg_t, out_wcfg: ?*fw_wifi_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_init(wifi: ?*fw_wifi_t, cfg: ?*const fw_wifi_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_deinit(wifi: ?*fw_wifi_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_connect(wifi: ?*fw_wifi_t, ssid: [*c]const u8, psk: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_disconnect(wifi: ?*fw_wifi_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_wait_ip(wifi: ?*fw_wifi_t, out: ?*fw_wifi_lease_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_status(wifi: ?*const fw_wifi_t, out: ?*fw_wifi_status_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_poll(wifi: ?*fw_wifi_t, out: ?*fw_wifi_link_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_get_ap(wifi: ?*fw_wifi_t, out: ?*fw_wifi_ap_t) callconv(.c) ra8_err_t;
-pub extern fn fw_wifi_scan(wifi: ?*fw_wifi_t, out: [*c]fw_wifi_ap_t, max: u16, count: ?*u16) callconv(.c) ra8_err_t;
+pub extern const k_ra8_wifi_backend_c6link: FwWifiBackend;
+pub extern fn fw_wifi_c6link_setup(self: ?*FwWifiC6link, cfg: ?*const FwWifiC6linkCfg, out_wcfg: ?*FwWifiCfg) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_init(wifi: ?*FwWifi, cfg: ?*const FwWifiCfg) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_deinit(wifi: ?*FwWifi) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_connect(wifi: ?*FwWifi, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_disconnect(wifi: ?*FwWifi) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_wait_ip(wifi: ?*FwWifi, out: ?*FwWifiLease) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_status(wifi: ?*const FwWifi, out: ?*FwWifiStatus) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_poll(wifi: ?*FwWifi, out: ?*FwWifiLink) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_get_ap(wifi: ?*FwWifi, out: ?*FwWifiAp) callconv(.c) Ra8Err;
+pub extern fn fw_wifi_scan(wifi: ?*FwWifi, out: ?[*]FwWifiAp, max: u16, count: ?*u16) callconv(.c) Ra8Err;
 
 // ---- BLE & NimBLE (`ra8_ble.h`, `ble_hci_*.h`, `nimble_npl*.h`) ------------
-pub const ra8_ble_config_t = extern struct {
+pub const Ra8BleConfig = extern struct {
     use_external_osc: u8 = 0,
     deep_sleep_enable: u8 = 0,
 };
 
-pub const ra8_ble_event_fn_t = ?*const fn (?*anyopaque, u8, [*c]const u8, u8) callconv(.c) void;
-pub const ra8_ble_acl_fn_t = ?*const fn (?*anyopaque, u16, [*c]const u8, u16) callconv(.c) void;
+pub const Ra8BleEventFn = ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void;
+pub const Ra8BleAclFn = ?*const fn (?*anyopaque, u16, ?[*]const u8, u16) callconv(.c) void;
 
-pub extern fn ra8_ble_open(cfg: ?*const ra8_ble_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_hci_send_acl_data(handle: u16, payload: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_attach_event_handler(fn_cb: ra8_ble_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_attach_acl_handler(fn_cb: ra8_ble_acl_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_dispatch() callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_set_random_address(addr: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_set_advertising_data(data: [*c]const u8, len: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_set_advertising_enable(enable: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ble_scan_start(active: u8, interval: u16, window: u16) callconv(.c) ra8_err_t;
+pub extern fn ra8_ble_open(cfg: ?*const Ra8BleConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_ble_close() callconv(.c) Ra8Err;
+pub extern fn ra8_ble_hci_send_acl_data(handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_ble_attach_event_handler(fn_cb: Ra8BleEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_ble_attach_acl_handler(fn_cb: Ra8BleAclFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_ble_dispatch() callconv(.c) Ra8Err;
+pub extern fn ra8_ble_set_random_address(addr: ?[*]const u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ble_set_advertising_data(data: ?[*]const u8, len: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ble_set_advertising_enable(enable: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ble_scan_start(active: u8, interval: u16, window: u16) callconv(.c) Ra8Err;
 
-pub extern fn ble_hci_c6link_init(link: ?*fw_c6link_t) callconv(.c) ra8_err_t;
-pub extern fn ble_hci_c6link_deinit() callconv(.c) ra8_err_t;
+pub extern fn ble_hci_c6link_init(link: ?*FwC6link) callconv(.c) Ra8Err;
+pub extern fn ble_hci_c6link_deinit() callconv(.c) Ra8Err;
 pub extern fn ble_hci_c6link_is_bound() callconv(.c) bool;
-pub extern fn ble_hci_ra8_ble_dispatch() callconv(.c) ra8_err_t;
+pub extern fn ble_hci_ra8_ble_dispatch() callconv(.c) Ra8Err;
 
-pub const ble_npl_time_t = u32;
-pub const ble_npl_stime_t = i32;
+pub const BleNplTime = u32;
+pub const BleNplStime = i32;
 pub const k_nimble_host_evq_cap: u16 = 64;
 
-pub const ble_npl_error_t = c_uint;
-pub const BLE_NPL_OK: ble_npl_error_t = 0;
-pub const BLE_NPL_INVALID_PARAM: ble_npl_error_t = 3;
-pub const BLE_NPL_TIMEOUT: ble_npl_error_t = 6;
+pub const BleNplError = c_uint;
+pub const BLE_NPL_OK: BleNplError = 0;
+pub const BLE_NPL_INVALID_PARAM: BleNplError = 3;
+pub const BLE_NPL_TIMEOUT: BleNplError = 6;
 
 pub const ble_npl_event_fn = fn (?*struct_ble_npl_event) callconv(.c) void;
 
@@ -592,7 +592,7 @@ pub const struct_ble_npl_eventq = extern struct {
 pub const struct_ble_npl_callout = extern struct {
     evq: ?*struct_ble_npl_eventq = null,
     ev: struct_ble_npl_event = .{},
-    ticks: ble_npl_time_t = 0,
+    ticks: BleNplTime = 0,
     active: bool = false,
 };
 
@@ -604,11 +604,11 @@ pub const struct_ble_npl_sem = extern struct {
     count: u16 = 0,
 };
 
-pub const nimble_npl_host_pump_fn_t = ?*const fn (?*anyopaque) callconv(.c) void;
+pub const NimbleNplHostPumpFn = ?*const fn (?*anyopaque) callconv(.c) void;
 
-pub extern fn nimble_npl_host_set_pump(pump_cb: nimble_npl_host_pump_fn_t, ctx: ?*anyopaque) callconv(.c) void;
+pub extern fn nimble_npl_host_set_pump(pump_cb: NimbleNplHostPumpFn, ctx: ?*anyopaque) callconv(.c) void;
 pub extern fn nimble_npl_host_reset() callconv(.c) void;
-pub extern fn ble_npl_eventq_get(evq: ?*struct_ble_npl_eventq, tmo: ble_npl_time_t) callconv(.c) ?*struct_ble_npl_event;
+pub extern fn ble_npl_eventq_get(evq: ?*struct_ble_npl_eventq, tmo: BleNplTime) callconv(.c) ?*struct_ble_npl_event;
 pub extern fn ble_npl_eventq_is_empty(evq: ?*struct_ble_npl_eventq) callconv(.c) bool;
 pub extern fn ble_npl_event_run(ev: ?*struct_ble_npl_event) callconv(.c) void;
 pub extern fn nimble_port_get_dflt_eventq() callconv(.c) ?*struct_ble_npl_eventq;

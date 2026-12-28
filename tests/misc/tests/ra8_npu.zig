@@ -41,8 +41,8 @@ const NpuExecCmd = struct {
     konst: u32 = 0,
 };
 
-fn npuFillJob(job: *c.ra8_npu_job_t) void {
-    job.* = std.mem.zeroes(c.ra8_npu_job_t);
+fn npuFillJob(job: *c.Ra8NpuJob) void {
+    job.* = std.mem.zeroes(c.Ra8NpuJob);
     job.cmd_stream = &s_cmd_stream;
     job.cmd_stream_bytes = k_test_npu_cmd_bytes;
     job.region_count = k_test_npu_region_count;
@@ -57,7 +57,7 @@ fn npuPrep() !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_init());
 }
 
-fn npuAssertRegion(idx: c.ra8_npu_region_idx_t, base: u64) !void {
+fn npuAssertRegion(idx: c.Ra8NpuRegionIdx, base: u64) !void {
     const lo_off: u32 = @as(u32, c.k_ra8_npu_off_basep0_lo) +
         (@as(u32, @intCast(idx)) * @as(u32, c.k_ra8_npu_basep_stride_bytes));
     const hi_off: u32 = lo_off + @as(u32, c.k_ra8_npu_reg_hi_offset);
@@ -134,8 +134,8 @@ fn npuExecSeed() void {
     }
 }
 
-fn npuExecFillJob(job: *c.ra8_npu_job_t) void {
-    job.* = std.mem.zeroes(c.ra8_npu_job_t);
+fn npuExecFillJob(job: *c.Ra8NpuJob) void {
+    job.* = std.mem.zeroes(c.Ra8NpuJob);
     job.cmd_stream = &s_exec_cmd;
     job.cmd_stream_bytes = @sizeOf(@TypeOf(s_exec_cmd));
     job.region_count = k_test_npu_region_count;
@@ -147,7 +147,7 @@ fn npuExecFillJob(job: *c.ra8_npu_job_t) void {
 test "npu rejects ops before init" {
     c.ra8_fake_mmap_reset();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     var id: u32 = 0;
     var done = false;
@@ -213,7 +213,7 @@ test "npu init/deinit propagate MSTP read-back timeout" {
 test "npu submit programs queue + regions" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
 
@@ -230,7 +230,7 @@ test "npu submit programs queue + regions" {
 test "npu submit rejects bad args" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_npu_submit(null));
@@ -253,7 +253,7 @@ test "npu run needs submit then kicks" {
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_npu_run());
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_run());
@@ -264,7 +264,7 @@ test "npu run needs submit then kicks" {
 test "npu poll + status decode" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_run());
@@ -277,7 +277,7 @@ test "npu poll + status decode" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_poll(&done));
     try std.testing.expect(done);
 
-    var st: c.ra8_npu_status_t = std.mem.zeroes(c.ra8_npu_status_t);
+    var st: c.Ra8NpuStatus = std.mem.zeroes(c.Ra8NpuStatus);
     c.ra8_npu_reg(c.k_ra8_npu_off_status).* = (@as(u32, 1) << c.k_ra8_npu_status_state_bit) |
         (@as(u32, 1) << c.k_ra8_npu_status_cmd_end_bit);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_read_status(&st));
@@ -292,7 +292,7 @@ test "npu poll + status decode" {
 test "npu wait paths + clear irq" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_run());
@@ -311,7 +311,7 @@ test "npu wait paths + clear irq" {
 test "npu wait times out" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_run());
@@ -322,7 +322,7 @@ test "npu wait times out" {
 test "npu reset + deinit" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
 
@@ -343,7 +343,7 @@ test "npu reset propagates a stuck STATUS.reset timeout" {
 test "npu irq arm/wait gating" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_npu_irq_arm());
@@ -356,7 +356,7 @@ test "npu irq arm/wait gating" {
 test "npu irq-driven completion" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_irq_arm());
@@ -374,7 +374,7 @@ test "npu irq-driven completion" {
 test "npu irq fault + timeout paths" {
     try npuPrep();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_irq_arm());
@@ -397,7 +397,7 @@ test "npu exec add-const job end-to-end" {
     npuExecBuildStream();
     npuExecSeed();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuExecFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_run());
@@ -408,7 +408,7 @@ test "npu exec add-const job end-to-end" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_poll(&done));
     try std.testing.expect(done);
 
-    var st: c.ra8_npu_status_t = std.mem.zeroes(c.ra8_npu_status_t);
+    var st: c.Ra8NpuStatus = std.mem.zeroes(c.Ra8NpuStatus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_read_status(&st));
     try std.testing.expect(st.cmd_end);
     try std.testing.expect(!st.fault);
@@ -427,7 +427,7 @@ test "npu exec rejects non-fake stream" {
     }
     npuExecSeed();
 
-    var job: c.ra8_npu_job_t = std.mem.zeroes(c.ra8_npu_job_t);
+    var job: c.Ra8NpuJob = std.mem.zeroes(c.Ra8NpuJob);
     npuExecFillJob(&job);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_submit(&job));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_run());

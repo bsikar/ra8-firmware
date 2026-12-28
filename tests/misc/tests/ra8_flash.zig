@@ -97,7 +97,7 @@ test "flash get_extended_status" {
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mcmdr)).* = @intCast(soc.flash.k_ra8_mcmdr_mask_cmd_progress);
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = @intCast(soc.flash.k_ra8_mstatr_mask_mrdy);
 
-    var s = std.mem.zeroes(c.ra8_flash_status_ext_t);
+    var s = std.mem.zeroes(c.Ra8FlashStatusExt);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_get_extended_status(&s));
     try std.testing.expectEqual(@as(u8, 0x21), s.mrcps);
     try std.testing.expectEqual(@as(u8, @intCast(soc.flash.k_ra8_mastat_mask_cmdlk)), s.mastat);

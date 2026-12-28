@@ -27,7 +27,7 @@ fn resetWorld() void {
     c.ra8_mpu_regs().*.TYPE = k_test_mpu_dregion16;
 }
 
-const s_mpu_test_regions = [3]c.ra8_mpu_region_t{
+const s_mpu_test_regions = [3]c.Ra8MpuRegion{
     .{
         .base = k_test_mpu_mram_base,
         .size = k_test_mpu_mram_size,
@@ -57,9 +57,9 @@ const s_mpu_test_regions = [3]c.ra8_mpu_region_t{
     },
 };
 
-fn makeDemoCfg() c.ra8_mpu_cfg_t {
+fn makeDemoCfg() c.Ra8MpuCfg {
     return .{
-        .regions = &s_mpu_test_regions[0],
+        .regions = &s_mpu_test_regions,
         .region_count = s_mpu_test_regions.len,
         .mair0 = k_test_mpu_mair0_word,
         .mair1 = 0,
@@ -104,7 +104,7 @@ test "mpu_demo: configure(NULL) rejected" {
 // MC/DC: Decision `size is power-of-two` (failure vector).
 test "mpu_demo: configure rejects non-power-of-two region size" {
     resetWorld();
-    const bad: c.ra8_mpu_region_t = .{
+    const bad: c.Ra8MpuRegion = .{
         .base = k_test_mpu_sram_base,
         .size = 0x0001_2345,
         .priv = c.k_ra8_mpu_perm_rw,
@@ -113,8 +113,8 @@ test "mpu_demo: configure rejects non-power-of-two region size" {
         .shareable = c.k_ra8_mpu_share_inner,
         .attr_idx = c.k_ra8_mpu_attr_idx_0,
     };
-    const cfg: c.ra8_mpu_cfg_t = .{
-        .regions = &bad,
+    const cfg: c.Ra8MpuCfg = .{
+        .regions = @ptrCast(&bad),
         .region_count = 1,
         .mair0 = k_test_mpu_mair0_word,
         .mair1 = 0,

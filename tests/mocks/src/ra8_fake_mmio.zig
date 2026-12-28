@@ -34,7 +34,7 @@ fn internalFind(addr: usize) ?*Fault {
     return null;
 }
 
-fn internalArm(reg: ?*const volatile anyopaque, mode: Mode, arg: u32) c.ra8_err_t {
+fn internalArm(reg: ?*const volatile anyopaque, mode: Mode, arg: u32) c.Ra8Err {
     const p = reg orelse return c.k_ra8_err_null_ptr;
     const addr = @intFromPtr(p);
     var slot = internalFind(addr);
@@ -62,15 +62,15 @@ export fn ra8_fake_mmio_reset() callconv(.c) void {
     s_wait_hook = null;
 }
 
-export fn ra8_fake_mmio_fail_wait(reg: ?*const volatile anyopaque) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_mmio_fail_wait(reg: ?*const volatile anyopaque) callconv(.c) c.Ra8Err {
     return internalArm(reg, .fail, 0);
 }
 
-export fn ra8_fake_mmio_satisfy_after(reg: ?*const volatile anyopaque, n: u32) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_mmio_satisfy_after(reg: ?*const volatile anyopaque, n: u32) callconv(.c) c.Ra8Err {
     return internalArm(reg, .satisfy_after, n);
 }
 
-export fn ra8_fake_mmio_fail_nth_wait(reg: ?*const volatile anyopaque, n: u32) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_mmio_fail_nth_wait(reg: ?*const volatile anyopaque, n: u32) callconv(.c) c.Ra8Err {
     return internalArm(reg, .fail_nth, n);
 }
 

@@ -18,7 +18,7 @@ const k_flash_edge_addr_extra_in: usize = 0x02C9F040;
 const k_flash_edge_addr_extra_bad: u32 = 0x03100000;
 const k_flash_edge_addr_below_mram: u32 = 0x01FFFFF0;
 
-fn internalMakeCfg() c.ra8_flash_cfg_t {
+fn internalMakeCfg() c.Ra8FlashCfg {
     return .{
         .mrcfreq_mhz = k_flash_core_clock_mhz,
         .mrefreq_mhz = k_flash_periph_clock_mhz,

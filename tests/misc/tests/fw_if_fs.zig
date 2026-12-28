@@ -23,7 +23,7 @@ const k_vfs_next: u32 = 0x102;
 const k_vfs_bad_mode: u32 = 0xFF;
 
 const TestWorkspace = extern union {
-    alignment: c.max_align_t,
+    alignment: c.MaxAlign,
     bytes: [k_test_txn_work]u8,
 };
 
@@ -38,14 +38,14 @@ const ListCtx = struct {
 };
 
 var s_disk: [@as(usize, k_test_disk_blocks) * @as(usize, c.k_ra8_io_block_size_bytes)]u8 = @splat(0);
-var s_ram_state: c.ra8_io_blockdev_ram_state_t = std.mem.zeroes(c.ra8_io_blockdev_ram_state_t);
-var s_blockdev: c.ra8_io_blockdev_t = std.mem.zeroes(c.ra8_io_blockdev_t);
-var s_backend: c.ra8_fs_backend_t = std.mem.zeroes(c.ra8_fs_backend_t);
-var s_mount: [*c]c.ra8_fs_mount_t = null;
+var s_ram_state: c.Ra8IoBlockdevRamState = std.mem.zeroes(c.Ra8IoBlockdevRamState);
+var s_blockdev: c.Ra8IoBlockdev = std.mem.zeroes(c.Ra8IoBlockdev);
+var s_backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
+var s_mount: ?*c.Ra8FsMount = null;
 
-fn internalExpectFile(fs: *const c.fw_fs_t, path: [*:0]const u8, expected: []const u8) !void {
+fn internalExpectFile(fs: *const c.FwFs, path: [*:0]const u8, expected: []const u8) !void {
     var file_work: TestWorkspace = .{ .bytes = @splat(0) };
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+    var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(&fs.streams, path, c.k_fw_fs_open_read, &file, &file_work.bytes, file_work.bytes.len),
@@ -61,7 +61,7 @@ fn internalExpectFile(fs: *const c.fw_fs_t, path: [*:0]const u8, expected: []con
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
 }
 
-fn internalValidateExact(ctx: ?*anyopaque, staged: [*c]c.fw_fs_file_t) callconv(.c) c.ra8_err_t {
+fn internalValidateExact(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
     const expected: *const ValidatorCtx = @ptrCast(@alignCast(ctx.?));
     if (expected.reject) {
         return c.k_ra8_err_protocol_error;
@@ -83,33 +83,33 @@ fn internalValidateExact(ctx: ?*anyopaque, staged: [*c]c.fw_fs_file_t) callconv(
 
 fn internalCountEntry(
     ctx: ?*anyopaque,
-    entry: [*c]const c.fw_fs_dirent_t,
-    out_continue: [*c]bool,
-) callconv(.c) c.ra8_err_t {
+    entry: ?*const c.FwFsDirent,
+    out_continue: ?*bool,
+) callconv(.c) c.Ra8Err {
     const list: *ListCtx = @ptrCast(@alignCast(ctx.?));
     list.count += 1;
-    if (entry.*.type == c.k_fw_fs_node_directory) {
+    if (entry.?.*.type == c.k_fw_fs_node_directory) {
         list.saw_directory = true;
     }
-    out_continue.* = true;
+    out_continue.?.* = true;
     return c.k_ra8_ok;
 }
 
 fn internalStopEntry(
     ctx: ?*anyopaque,
-    entry: [*c]const c.fw_fs_dirent_t,
-    out_continue: [*c]bool,
-) callconv(.c) c.ra8_err_t {
+    entry: ?*const c.FwFsDirent,
+    out_continue: ?*bool,
+) callconv(.c) c.Ra8Err {
     const list: *ListCtx = @ptrCast(@alignCast(ctx.?));
     _ = entry;
     list.count += 1;
-    out_continue.* = false;
+    out_continue.?.* = false;
     return c.k_ra8_ok;
 }
 
-fn internalWriteFile(fs: *const c.fw_fs_t, path: [*:0]const u8, bytes: []const u8) !void {
+fn internalWriteFile(fs: *const c.FwFs, path: [*:0]const u8, bytes: []const u8) !void {
     var file_work: TestWorkspace = .{ .bytes = @splat(0) };
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+    var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
@@ -130,8 +130,8 @@ fn internalWriteFile(fs: *const c.fw_fs_t, path: [*:0]const u8, bytes: []const u
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
 }
 
-fn internalCheckPathPolicy(fs: *const c.fw_fs_t) !void {
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+fn internalCheckPathPolicy(fs: *const c.FwFs) !void {
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_fs_stat(&fs.names, "relative", &stat));
     try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_fs_stat(&fs.names, "/../escape", &stat));
     try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_fs_stat(&fs.names, "/a/./b", &stat));
@@ -141,7 +141,7 @@ fn internalCheckPathPolicy(fs: *const c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_fs_stat(&fs.names, "/a\\b", &stat));
 }
 
-fn internalCheckTimestamp(flags: u32, capability: u32, stamp: *const c.fw_fs_timestamp_t) !void {
+fn internalCheckTimestamp(flags: u32, capability: u32, stamp: *const c.FwFsTimestamp) !void {
     if ((flags & capability) == 0) {
         try std.testing.expect(!stamp.valid);
         try std.testing.expect(!stamp.utc_offset_valid);
@@ -157,8 +157,8 @@ fn internalCheckTimestamp(flags: u32, capability: u32, stamp: *const c.fw_fs_tim
     try std.testing.expect(!stamp.utc_offset_valid or stamp.valid);
 }
 
-fn internalCheckNamespaceSetup(fs: *const c.fw_fs_t) !void {
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+fn internalCheckNamespaceSetup(fs: *const c.FwFs) !void {
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/", &stat));
     try std.testing.expect(stat.exists and stat.type == c.k_fw_fs_node_directory);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/missing", &stat));
@@ -170,13 +170,13 @@ fn internalCheckNamespaceSetup(fs: *const c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_err_exists, c.fw_fs_mkdir(&fs.names, "/books"));
 }
 
-fn internalCheckStreamRoundtrip(fs: *const c.fw_fs_t) !void {
+fn internalCheckStreamRoundtrip(fs: *const c.FwFs) !void {
     const first = [_]u8{ 1, 2, 3, 4 };
     const tail = [_]u8{ 5, 6 };
     const whole = [_]u8{ 1, 2, 3, 4, 5, 6 };
     try internalWriteFile(fs, "/books/a.bin", &first);
     var file_work: TestWorkspace = .{ .bytes = @splat(0) };
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+    var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
@@ -204,7 +204,7 @@ fn internalCheckStreamRoundtrip(fs: *const c.fw_fs_t) !void {
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
     try internalExpectFile(fs, "/books/a.bin", &whole);
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/books/a.bin", &stat));
     try std.testing.expect(stat.exists and stat.type == c.k_fw_fs_node_file and stat.size_bytes == whole.len);
     try internalCheckTimestamp(fs.caps.flags, c.k_fw_fs_cap_created_time, &stat.created);
@@ -212,7 +212,7 @@ fn internalCheckStreamRoundtrip(fs: *const c.fw_fs_t) !void {
     try internalCheckTimestamp(fs.caps.flags, c.k_fw_fs_cap_accessed_time, &stat.accessed);
 }
 
-fn internalCheckNamespaceCleanup(fs: *const c.fw_fs_t) !void {
+fn internalCheckNamespaceCleanup(fs: *const c.FwFs) !void {
     const first = [_]u8{ 1, 2, 3, 4 };
     var list: ListCtx = .{};
     var count: u32 = 0;
@@ -250,15 +250,15 @@ fn internalCheckNamespaceCleanup(fs: *const c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_rmdir(&fs.names, "/books"));
 }
 
-fn internalCheckNamespaceAndStreams(fs: *const c.fw_fs_t) !void {
+fn internalCheckNamespaceAndStreams(fs: *const c.FwFs) !void {
     try internalCheckNamespaceSetup(fs);
     try internalCheckStreamRoundtrip(fs);
     try internalCheckNamespaceCleanup(fs);
 }
 
-fn internalCheckExclusiveCreate(fs: *const c.fw_fs_t) !void {
+fn internalCheckExclusiveCreate(fs: *const c.FwFs) !void {
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var file = std.mem.zeroes(c.fw_fs_file_t);
+    var file = std.mem.zeroes(c.FwFsFile);
     const opened = c.fw_fs_open(
         &fs.streams,
         "/exclusive.bin",
@@ -287,7 +287,7 @@ fn internalCheckExclusiveCreate(fs: *const c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/exclusive.bin"));
 }
 
-fn internalCheckAtomicNoreplaceGate(fs: *const c.fw_fs_t) !void {
+fn internalCheckAtomicNoreplaceGate(fs: *const c.FwFs) !void {
     var names = fs.names;
     names.caps.flags &= ~@as(u32, c.k_fw_fs_cap_atomic_noreplace);
     try std.testing.expectEqual(
@@ -298,7 +298,7 @@ fn internalCheckAtomicNoreplaceGate(fs: *const c.fw_fs_t) !void {
     var transactions = fs.transactions;
     transactions.caps.flags &= ~@as(u32, c.k_fw_fs_cap_atomic_noreplace);
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.fw_fs_transaction_begin(
@@ -312,13 +312,13 @@ fn internalCheckAtomicNoreplaceGate(fs: *const c.fw_fs_t) !void {
     );
 }
 fn internalCommitTransaction(
-    fs: *const c.fw_fs_t,
+    fs: *const c.FwFs,
     destination: [*:0]const u8,
-    policy: c.fw_fs_transaction_policy_t,
+    policy: c.FwFsTransactionPolicy,
     validator: *const ValidatorCtx,
 ) !void {
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_transaction_begin(&fs.transactions, destination, policy, &txn, &work.bytes, work.bytes.len),
@@ -338,14 +338,14 @@ fn internalCommitTransaction(
     try std.testing.expect(published);
 }
 
-fn internalCheckTransactionBackfill(fs: *const c.fw_fs_t) !void {
+fn internalCheckTransactionBackfill(fs: *const c.FwFs) !void {
     const reserved = [_]u8{ 0, 0, 0, 0 };
     const offset = [_]u8{ 4, 0, 0, 0 };
     const payload = [_]u8{ 'D', 'A', 'T', 'A' };
     const expected = [_]u8{ 4, 0, 0, 0, 'D', 'A', 'T', 'A' };
     var validator: ValidatorCtx = .{ .bytes = &expected, .reject = false };
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_transaction_begin(
@@ -376,12 +376,12 @@ fn internalCheckTransactionBackfill(fs: *const c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/backfill.bin"));
 }
 
-fn internalCheckTransactionDestinationRace(fs: *const c.fw_fs_t) !void {
+fn internalCheckTransactionDestinationRace(fs: *const c.FwFs) !void {
     const staged = [_]u8{ 's', 't', 'a', 'g', 'e' };
     const competitor = [_]u8{ 'w', 'i', 'n' };
     var validator: ValidatorCtx = .{ .bytes = &staged, .reject = false };
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_transaction_begin(
@@ -405,14 +405,14 @@ fn internalCheckTransactionDestinationRace(fs: *const c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/race.bin"));
 }
 
-fn internalCheckTransactionAbortCycle(fs: *const c.fw_fs_t) !void {
+fn internalCheckTransactionAbortCycle(fs: *const c.FwFs) !void {
     const good = [_]u8{ 'g', 'o', 'o', 'd' };
     const good_validator: ValidatorCtx = .{ .bytes = &good, .reject = false };
     try internalCommitTransaction(fs, "/artifact.bin", c.k_fw_fs_txn_create_new, &good_validator);
     try internalExpectFile(fs, "/artifact.bin", &good);
 
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_err_exists,
         c.fw_fs_transaction_begin(
@@ -438,16 +438,16 @@ fn internalCheckTransactionAbortCycle(fs: *const c.fw_fs_t) !void {
     var written: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_transaction_write(&txn, &good, good.len, &written));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_transaction_abort(&txn));
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/abort.bin", &stat));
     try std.testing.expect(!stat.exists);
 }
 
-fn internalCheckTransactionReplace(fs: *const c.fw_fs_t) !void {
+fn internalCheckTransactionReplace(fs: *const c.FwFs) !void {
     const old = [_]u8{ 'o', 'l', 'd' };
     const newer = [_]u8{ 'n', 'e', 'w' };
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     var written: u32 = 0;
     try internalWriteFile(fs, "/keep.bin", &old);
     if ((fs.caps.flags & @as(u32, c.k_fw_fs_cap_atomic_replace)) != 0) {
@@ -490,7 +490,7 @@ fn internalCheckTransactionReplace(fs: *const c.fw_fs_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/keep.bin"));
 }
 
-fn internalCheckTransactions(fs: *const c.fw_fs_t) !void {
+fn internalCheckTransactions(fs: *const c.FwFs) !void {
     try internalCheckTransactionAbortCycle(fs);
     try internalCheckTransactionReplace(fs);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/artifact.bin"));
@@ -498,8 +498,8 @@ fn internalCheckTransactions(fs: *const c.fw_fs_t) !void {
     try internalCheckTransactionDestinationRace(fs);
 }
 
-fn internalRunConformance(fs: *const c.fw_fs_t) !void {
-    var caps = std.mem.zeroes(c.fw_fs_caps_t);
+fn internalRunConformance(fs: *const c.FwFs) !void {
+    var caps = std.mem.zeroes(c.FwFsCaps);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_get_caps(fs, &caps));
     try std.testing.expect((caps.flags & @as(u32, c.k_fw_fs_cap_namespace)) != 0);
     try std.testing.expect((caps.flags & @as(u32, c.k_fw_fs_cap_stream)) != 0);
@@ -510,7 +510,7 @@ fn internalRunConformance(fs: *const c.fw_fs_t) !void {
     try std.testing.expect((caps.file_workspace_align & (caps.file_workspace_align - 1)) == 0);
     try std.testing.expect(caps.transaction_workspace_align != 0);
     try std.testing.expect((caps.transaction_workspace_align & (caps.transaction_workspace_align - 1)) == 0);
-    var space = std.mem.zeroes(c.fw_fs_space_t);
+    var space = std.mem.zeroes(c.FwFsSpace);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_space(&fs.names, &space));
     try std.testing.expect(space.total_bytes > 0 and space.free_bytes <= space.total_bytes);
     try internalCheckPathPolicy(fs);
@@ -521,11 +521,11 @@ fn internalRunConformance(fs: *const c.fw_fs_t) !void {
     try internalCheckTransactions(fs);
 }
 
-fn internalCheckVfsFullMedia(fs: *const c.fw_fs_t) !void {
+fn internalCheckVfsFullMedia(fs: *const c.FwFs) !void {
     var chunk: [k_test_fill_chunk]u8 = @splat(0);
     chunk[0] = 0xA5;
     var work: TestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.fw_fs_transaction_t);
+    var txn = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_transaction_begin(
@@ -537,7 +537,7 @@ fn internalCheckVfsFullMedia(fs: *const c.fw_fs_t) !void {
             work.bytes.len,
         ),
     );
-    var result: c.ra8_err_t = c.k_ra8_ok;
+    var result: c.Ra8Err = c.k_ra8_ok;
     var attempts: u32 = 0;
     while (attempts < k_test_fill_attempt) : (attempts += 1) {
         var written: u32 = 0;
@@ -551,21 +551,21 @@ fn internalCheckVfsFullMedia(fs: *const c.fw_fs_t) !void {
     try std.testing.expect(attempts < k_test_fill_attempt);
     try std.testing.expect(result != c.k_ra8_ok);
     _ = c.fw_fs_transaction_abort(&txn);
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/full.bin", &stat));
     try std.testing.expect(!stat.exists);
 }
 
-fn internalCheckVfsPathGuards(fs: *const c.fw_fs_t, over: [*:0]const u8) !void {
+fn internalCheckVfsPathGuards(fs: *const c.FwFs, over: [*:0]const u8) !void {
     const ns = fs.names.iface.?;
     const st = fs.streams.iface.?;
     const ctx = fs.names.ctx;
-    var bad: c.fw_fs_ra8_vfs_state_t = @as(*const c.fw_fs_ra8_vfs_state_t, @ptrCast(@alignCast(ctx.?))).*;
+    var bad: c.FwFsRa8VfsState = @as(*const c.FwFsRa8VfsState, @ptrCast(@alignCast(ctx.?))).*;
     var work: TestWorkspace align(k_vfs_align) = .{ .bytes = @splat(0) };
-    var stat = std.mem.zeroes(c.fw_fs_stat_t);
-    var space = std.mem.zeroes(c.fw_fs_space_t);
+    var stat = std.mem.zeroes(c.FwFsStat);
+    var space = std.mem.zeroes(c.FwFsSpace);
     var list: ListCtx = .{};
-    var value = std.mem.zeroes(c.fw_fs_dirent_value_t);
+    var value = std.mem.zeroes(c.FwFsDirentValue);
     var count: u32 = 0;
     var complete: bool = false;
     var present: bool = false;
@@ -603,10 +603,10 @@ fn internalCheckVfsPathGuards(fs: *const c.fw_fs_t, over: [*:0]const u8) !void {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, ns.*.dir_next.?(ctx, &work.bytes, &value, &present));
 }
 
-fn internalCheckVfsTransactionGuards(fs: *const c.fw_fs_t, over: [*:0]const u8) !void {
+fn internalCheckVfsTransactionGuards(fs: *const c.FwFs, over: [*:0]const u8) !void {
     const tx = fs.transactions.iface.?;
     const ctx = fs.transactions.ctx;
-    const state: *c.fw_fs_ra8_vfs_state_t = @ptrCast(@alignCast(ctx.?));
+    const state: *c.FwFsRa8VfsState = @ptrCast(@alignCast(ctx.?));
 
     const seed = [_]u8{ 's', 'e', 'e', 'd' };
     var reject: ValidatorCtx = .{ .bytes = &seed, .reject = true };
@@ -664,7 +664,7 @@ fn internalCheckVfsTransactionGuards(fs: *const c.fw_fs_t, over: [*:0]const u8) 
     try std.testing.expectEqual(c.k_ra8_ok, tx.*.abort.?(ctx, &work.bytes));
 }
 
-fn internalCheckVfsAdapterGuards(fs: *const c.fw_fs_t) !void {
+fn internalCheckVfsAdapterGuards(fs: *const c.FwFs) !void {
     var over: [k_vfs_over_bytes - 1:0]u8 = @splat('a');
     over[0] = '/';
     try internalCheckVfsPathGuards(fs, &over);
@@ -678,10 +678,10 @@ test "fw_if_fs POSIX conformance" {
     try std.testing.expect(c.mkdtemp(&root) != null);
     defer _ = c.rmdir(&root);
 
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_posix_state_t);
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsPosixState);
     state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{ .root_path = &root, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = &root, .removable_media = false };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_init(&fs, &state, &cfg));
     defer _ = c.fw_fs_posix_deinit(&state);
 
@@ -696,7 +696,7 @@ test "fw_if_fs RAM/FAT/VFS conformance" {
         c.ra8_io_blockdev_ram_init(&s_blockdev, &s_ram_state, &s_disk, k_test_disk_blocks, false),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&s_blockdev, &s_backend));
-    const format: c.ra8_fs_format_opts_t = .{
+    const format: c.Ra8FsFormatOpts = .{
         .type = c.k_ra8_fs_type_fat12,
         .label = "PORT",
         .sectors_per_cluster = 0,
@@ -706,9 +706,9 @@ test "fw_if_fs RAM/FAT/VFS conformance" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount("ram", s_mount));
 
-    var fs = std.mem.zeroes(c.fw_fs_t);
-    var state = std.mem.zeroes(c.fw_fs_ra8_vfs_state_t);
-    const cfg: c.fw_fs_ra8_vfs_cfg_t = .{
+    var fs = std.mem.zeroes(c.FwFs);
+    var state = std.mem.zeroes(c.FwFsRa8VfsState);
+    const cfg: c.FwFsRa8VfsCfg = .{
         .mount_name = "ram",
         .mount = s_mount,
         .removable_media = false,

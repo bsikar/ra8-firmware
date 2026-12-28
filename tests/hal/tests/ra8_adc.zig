@@ -41,7 +41,7 @@ fn adcAdprcOf(ch: u8) u32 {
     return (opcrc & c.k_ra8_addopcrc_mask_adprc) >> @intCast(c.k_ra8_addopcrc_bit_adprc);
 }
 
-fn makeCfg() c.ra8_adc_cfg_t {
+fn makeCfg() c.Ra8AdcCfg {
     return .{
         .resolution = c.k_ra8_adc_res_14bit,
         .trigger = c.k_ra8_adc_trig_software,
@@ -214,7 +214,7 @@ test "adc init configured: unknown trigger rejected" {
     c.ra8_fake_mmap_reset();
 
     var cfg = makeCfg();
-    cfg.trigger = @as(c.ra8_adc_trigger_t, k_adc_trigger_invalid);
+    cfg.trigger = @as(c.Ra8AdcTrigger, k_adc_trigger_invalid);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_adc_init_configured(&cfg));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_adc_b_admdr().*);
 }
@@ -304,7 +304,7 @@ test "adc set_resolution bad" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_adc_set_resolution(@as(c.ra8_adc_resolution_t, k_adc_resolution_invalid)),
+        c.ra8_adc_set_resolution(@as(c.Ra8AdcResolution, k_adc_resolution_invalid)),
     );
 }
 
@@ -328,7 +328,7 @@ test "adc init configured: bad resolution rejected" {
     c.ra8_fake_mmap_reset();
 
     var cfg = makeCfg();
-    cfg.resolution = @as(c.ra8_adc_resolution_t, k_adc_resolution_invalid);
+    cfg.resolution = @as(c.Ra8AdcResolution, k_adc_resolution_invalid);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_adc_init_configured(&cfg));
 }
 

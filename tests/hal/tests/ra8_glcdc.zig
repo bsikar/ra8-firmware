@@ -28,7 +28,7 @@ const k_test_glcdc_v_front: u16 = 12;
 const k_test_glcdc_v_back: u16 = 23;
 const k_test_glcdc_v_sync: u16 = 3;
 
-const k_test_glcdc_timing: c.ra8_glcdc_timing_t = .{
+const k_test_glcdc_timing: c.Ra8GlcdcTiming = .{
     .h_active = k_test_glcdc_width,
     .h_front = k_test_glcdc_h_front,
     .h_back = k_test_glcdc_h_back,
@@ -125,7 +125,7 @@ fn prepW61() void {
     s_glcdc_cb_last_mask = 0;
 }
 
-fn defaultCfg() c.ra8_glcdc_config_t {
+fn defaultCfg() c.Ra8GlcdcConfig {
     return .{
         .framebuffer_addr = k_test_glcdc_fb_addr,
         .width_px = k_test_glcdc_width,
@@ -234,7 +234,7 @@ test "glcdc power transition" {
 
 test "glcdc set_layer2 happy path" {
     resetFake();
-    const cfg: c.ra8_glcdc_layer2_cfg_t = .{
+    const cfg: c.Ra8GlcdcLayer2Cfg = .{
         .framebuffer_addr = k_test_glcdc_fb2_addr,
         .line_stride_bytes = k_test_layer2_strd,
         .width_px = k_test_layer2_w,
@@ -323,7 +323,7 @@ test "glcdc set_blend k_ra8_blend_overwrite" {
 
 test "glcdc set_blend rejects invalid mode" {
     resetFake();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_glcdc_set_blend(@as(c.ra8_glcdc_blend_mode_t, 0xFF), 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_glcdc_set_blend(@as(c.Ra8GlcdcBlendMode, 0xFF), 0));
 }
 
 test "glcdc set_background_color" {
@@ -392,7 +392,7 @@ test "glcdc set_dithering modes" {
     try std.testing.expectEqual(@as(u32, 2 << 8), c.ra8_glcdc_reg32(c.k_ra8_glcdc_off_panel_dtha).*);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_dithering(c.k_ra8_dither_2x2));
     try std.testing.expectEqual(@as(u32, 3 << 8), c.ra8_glcdc_reg32(c.k_ra8_glcdc_off_panel_dtha).*);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_glcdc_set_dithering(@as(c.ra8_glcdc_dither_mode_t, 0xFF)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_glcdc_set_dithering(@as(c.Ra8GlcdcDitherMode, 0xFF)));
 }
 
 test "glcdc set_brightness" {

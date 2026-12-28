@@ -36,7 +36,7 @@ fn setChecksumOf(file_off: u32) u32 {
 test "exfat unicode: images for the out-of-band fsck.exfat run" {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
 
     const payload: [1]u8 = .{'x'};
@@ -48,7 +48,7 @@ test "exfat unicode: images for the out-of-band fsck.exfat run" {
     for (names) |name| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &payload, 1));
     }
-    const base: u32 = @intCast(h.*.partition_base_lba);
+    const base: u32 = @intCast(h.?.partition_base_lba);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
     ux_util.internal_unicode_dump_image("unicode_files_three", base);
 

@@ -16,7 +16,7 @@ pub fn forC(comptime C: type) type {
 
         pub var s_upc_table: [k_upc_bmp_units]u16 = @splat(0);
 
-        pub fn internal_upc_clus_byte(h_in: ?*const C.ra8_fs_mount_t, clus: u32) u32 {
+        pub fn internal_upc_clus_byte(h_in: ?*const C.Ra8FsMount, clus: u32) u32 {
             const h = h_in.?;
             const lba: u32 = @as(u32, @intCast(h.partition_base_lba + h.first_data_lba)) +
                 @as(u32, @intCast(@as(u64, clus - m.k_mut_cluster_first) * h.sectors_per_cluster));
@@ -28,7 +28,7 @@ pub fn forC(comptime C: type) type {
                 (@as(u32, m.s_disk.bytes[off + 1]) << @intCast(m.k_mut_shift_byte8));
         }
 
-        pub fn internal_upc_load(h_in: ?*const C.ra8_fs_mount_t) void {
+        pub fn internal_upc_load(h_in: ?*const C.Ra8FsMount) void {
             const h = h_in.?;
             var u: u32 = 0;
             while (u < k_upc_bmp_units) : (u += 1) {

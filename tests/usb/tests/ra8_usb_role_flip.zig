@@ -10,19 +10,19 @@ const c = @import("usb_api");
 const fw_core = @import("fw_core");
 const role_flip = @import("usb_role_flip");
 
-var s_mock_dcd_init_ret: c.ra8_err_t = c.k_ra8_ok;
-var s_mock_dcd_deinit_ret: c.ra8_err_t = c.k_ra8_ok;
+var s_mock_dcd_init_ret: c.Ra8Err = c.k_ra8_ok;
+var s_mock_dcd_deinit_ret: c.Ra8Err = c.k_ra8_ok;
 var s_mock_dcd_init_calls: u32 = 0;
 var s_mock_dcd_deinit_calls: u32 = 0;
-var s_mock_dcd_last_speed: c.ra8_usb_speed_t = c.k_ra8_usb_speed_fs;
+var s_mock_dcd_last_speed: c.Ra8UsbSpeed = c.k_ra8_usb_speed_fs;
 
-export fn ux_dcd_ra8_usb_initialize(speed: c.ra8_usb_speed_t) callconv(.c) c.ra8_err_t {
+export fn ux_dcd_ra8_usb_initialize(speed: c.Ra8UsbSpeed) callconv(.c) c.Ra8Err {
     s_mock_dcd_init_calls += 1;
     s_mock_dcd_last_speed = speed;
     return s_mock_dcd_init_ret;
 }
 
-export fn ux_dcd_ra8_usb_uninitialize() callconv(.c) c.ra8_err_t {
+export fn ux_dcd_ra8_usb_uninitialize() callconv(.c) c.Ra8Err {
     s_mock_dcd_deinit_calls += 1;
     return s_mock_dcd_deinit_ret;
 }

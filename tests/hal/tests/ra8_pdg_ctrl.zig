@@ -31,7 +31,7 @@ fn prep() void {
     s_pdg_cb_last_ctx = null;
 }
 
-fn makeCfg() c.ra8_pdg_config_t {
+fn makeCfg() c.Ra8PdgConfig {
     return .{
         .frange = c.k_ra8_pdg_frange_80_160_mhz,
         .channel_mask = k_ra8_pdg_test_mask_all,
@@ -114,7 +114,7 @@ test "pdg pin_disable" {
     try std.testing.expectEqual(@as(u8, 0), got);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_pin_disable(k_ra8_pdg_test_ch_bad, c.k_ra8_pdg_pin_a));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_pin_disable(k_ra8_pdg_test_ch_first, @as(c.ra8_pdg_pin_t, 0xFF)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_pin_disable(k_ra8_pdg_test_ch_first, @as(c.Ra8PdgPin, 0xFF)));
 }
 
 test "pdg status read + clear" {
@@ -142,7 +142,7 @@ test "pdg status_full snapshot" {
     const ch_one: u8 = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_enter_stop(ch_one));
 
-    var st: c.ra8_pdg_status_full_t = .{};
+    var st: c.Ra8PdgStatusFull = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_get_status_full(&st));
     try std.testing.expectEqual(@as(u8, 1), st.dll_enabled);
     try std.testing.expectEqual(@as(u8, 0), st.in_reset);
@@ -157,7 +157,7 @@ test "pdg status_full snapshot" {
 test "pdg pick_frange" {
     prep();
 
-    var f: c.ra8_pdg_frange_t = @as(c.ra8_pdg_frange_t, k_t_out_unset);
+    var f: c.Ra8PdgFrange = @as(c.Ra8PdgFrange, k_t_out_unset);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_pick_frange(k_ra8_pdg_test_clk_low_band, &f));
     try std.testing.expectEqual(c.k_ra8_pdg_frange_80_160_mhz, f);
 
@@ -191,7 +191,7 @@ test "pdg set_frange runtime switch" {
     try std.testing.expect((reg.*.GTDLYCR & @as(u16, @intCast(c.k_ra8_pdg_gtdlycr_mask_dlyrst))) == 0);
     try std.testing.expectEqual(expect2, reg.*.GTDLYCR2);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_set_frange(@as(c.ra8_pdg_frange_t, 0xFF)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_set_frange(@as(c.Ra8PdgFrange, 0xFF)));
 }
 
 test "pdg bind / unbind gpt channel" {
@@ -204,9 +204,9 @@ test "pdg bind / unbind gpt channel" {
     const gpt = c.ra8_gpt(k_ra8_pdg_test_ch_first);
     try std.testing.expect(gpt != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_bind_gpt_channel(k_ra8_pdg_test_ch_first));
-    try std.testing.expectEqual(@as(u32, 0xA500), gpt.*.GTWP);
+    try std.testing.expectEqual(@as(u32, 0xA500), gpt.?.*.GTWP);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_unbind_gpt_channel(k_ra8_pdg_test_ch_first));
-    try std.testing.expectEqual(@as(u32, 0xA501), gpt.*.GTWP);
+    try std.testing.expectEqual(@as(u32, 0xA501), gpt.?.*.GTWP);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_bind_gpt_channel(k_ra8_pdg_test_ch_bad));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_unbind_gpt_channel(k_ra8_pdg_test_ch_bad));
@@ -245,11 +245,11 @@ test "pdg check_constraints (HUM Ch 23.4.2)" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_check_constraints(@as(c.ra8_pdg_wave_mode_t, 0xFF), c.k_ra8_pdg_dir_up, 1, gtpr),
+        c.ra8_pdg_check_constraints(@as(c.Ra8PdgWaveMode, 0xFF), c.k_ra8_pdg_dir_up, 1, gtpr),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_check_constraints(c.k_ra8_pdg_wave_saw, @as(c.ra8_pdg_count_dir_t, 0xFF), 1, gtpr),
+        c.ra8_pdg_check_constraints(c.k_ra8_pdg_wave_saw, @as(c.Ra8PdgCountDir, 0xFF), 1, gtpr),
     );
 }
 
@@ -287,7 +287,7 @@ test "pdg capture_start happy" {
     s_pdg_cb_count = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_attach_handler(stubPdgCb, @ptrFromInt(0xBEEF)));
 
-    const entries = [_]c.ra8_pdg_delay_entry_t{.{
+    const entries = [_]c.Ra8PdgDelayEntry{.{
         .channel = k_ra8_pdg_test_ch_first,
         .pin = c.k_ra8_pdg_pin_a,
         .edge = c.k_ra8_pdg_edge_rising,
@@ -309,7 +309,7 @@ test "pdg capture_start zero len" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
-    const entries = [_]c.ra8_pdg_delay_entry_t{.{
+    const entries = [_]c.Ra8PdgDelayEntry{.{
         .channel = 0,
         .pin = c.k_ra8_pdg_pin_a,
         .edge = c.k_ra8_pdg_edge_rising,
@@ -322,7 +322,7 @@ test "pdg capture_start bad entry" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
-    const bad = [_]c.ra8_pdg_delay_entry_t{.{
+    const bad = [_]c.Ra8PdgDelayEntry{.{
         .channel = k_ra8_pdg_test_ch_bad,
         .pin = c.k_ra8_pdg_pin_a,
         .edge = c.k_ra8_pdg_edge_rising,
@@ -345,7 +345,7 @@ test "pdg capture_start without handler" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_attach_handler(null, null));
     s_pdg_cb_count = 0;
 
-    const entries = [_]c.ra8_pdg_delay_entry_t{.{
+    const entries = [_]c.Ra8PdgDelayEntry{.{
         .channel = k_ra8_pdg_test_ch_first,
         .pin = c.k_ra8_pdg_pin_b,
         .edge = c.k_ra8_pdg_edge_falling,
@@ -384,7 +384,7 @@ test "pdg MC/DC: check_constraints mode + dir 2-cond rejects" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_check_constraints(@as(c.ra8_pdg_wave_mode_t, 0xFF), c.k_ra8_pdg_dir_up, 100, 200),
+        c.ra8_pdg_check_constraints(@as(c.Ra8PdgWaveMode, 0xFF), c.k_ra8_pdg_dir_up, 100, 200),
     );
 
     try std.testing.expectEqual(
@@ -393,7 +393,7 @@ test "pdg MC/DC: check_constraints mode + dir 2-cond rejects" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_check_constraints(c.k_ra8_pdg_wave_saw, @as(c.ra8_pdg_count_dir_t, 0xFF), 100, 200),
+        c.ra8_pdg_check_constraints(c.k_ra8_pdg_wave_saw, @as(c.Ra8PdgCountDir, 0xFF), 100, 200),
     );
 }
 
@@ -402,7 +402,7 @@ test "pdg MC/DC: set_delay_batch count == 0 || count > slot_count" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
 
-    const one = [_]c.ra8_pdg_delay_entry_t{.{
+    const one = [_]c.Ra8PdgDelayEntry{.{
         .channel = k_ra8_pdg_test_ch_first,
         .pin = c.k_ra8_pdg_pin_a,
         .edge = c.k_ra8_pdg_edge_rising,
@@ -425,13 +425,13 @@ test "pdg MC/DC: pin_disable pin != A && pin != B" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_pin_disable(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_b));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_pin_disable(k_ra8_pdg_test_ch_first, @as(c.ra8_pdg_pin_t, 0xFE)),
+        c.ra8_pdg_pin_disable(k_ra8_pdg_test_ch_first, @as(c.Ra8PdgPin, 0xFE)),
     );
 }
 
 test "pdg MC/DC: validate_cfg auto-tune gptclk band" {
     prep();
-    var cfg: c.ra8_pdg_config_t = .{
+    var cfg: c.Ra8PdgConfig = .{
         .frange = c.k_ra8_pdg_frange_80_160_mhz,
         .channel_mask = k_ra8_pdg_test_mask_one,
         .auto_tune = 1,

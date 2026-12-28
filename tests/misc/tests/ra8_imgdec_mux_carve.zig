@@ -21,7 +21,7 @@ const FakeBackend = struct {
     @"align": u32 = 0,
 };
 
-fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) callconv(.c) c.ra8_err_t {
+fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) callconv(.c) c.Ra8Err {
     const be: *const FakeBackend = @ptrCast(@alignCast(ctx.?));
     out.*.formats = be.formats;
     out.*.pixels = be.pixels;
@@ -36,7 +36,7 @@ fn internalFakeDecode(
     ctx: ?*anyopaque,
     req: *const imgdec.Req,
     out: *imgdec.Image,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = req;
     _ = out;
@@ -50,7 +50,7 @@ const s_fake_iface: imgdec.Iface = .{
 
 var g_pool: [k_pool_bytes]u8 align(64) = @splat(0);
 
-fn internalFreshArena(arena: *c.fw_arena_t) !void {
+fn internalFreshArena(arena: *c.FwArena) !void {
     @memset(&g_pool, k_fill_byte);
     arena.* = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(arena, &g_pool, g_pool.len));
@@ -133,7 +133,7 @@ test "one carve funds whichever member the router picks" {
     var mux: imgdec.Mux = .{};
     try internalBuild(&mux, &small, &big);
 
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
     var scratch: imgdec.Scratch = .{};
@@ -166,7 +166,7 @@ test "a set that needs no scratch carves nothing and keeps the arena whole" {
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
     try std.testing.expectEqual(@as(u32, 0), bytes);
 
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
     var before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &before));
@@ -197,7 +197,7 @@ test "a member wanting more alignment than the contract gives is refused" {
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
     try std.testing.expectEqual(k_strong_align, align_out);
 
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
     var before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &before));
@@ -221,7 +221,7 @@ test "a peak the arena cannot fund is no_mem, and spends nothing" {
     var mux: imgdec.Mux = .{};
     try internalBuild(&mux, &huge, null);
 
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
     var before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &before));
@@ -262,7 +262,7 @@ test "an empty or absent set is refused before any arena is touched" {
     );
     try std.testing.expectEqual(@as(u32, 0), bytes);
 
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
     var scratch: imgdec.Scratch = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_carve(&mux, null, &scratch));
@@ -287,7 +287,7 @@ test "the carved scratch rewinds between decodes instead of re-carving" {
     var mux: imgdec.Mux = .{};
     try internalBuild(&mux, &big, null);
 
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
     var scratch: imgdec.Scratch = .{};

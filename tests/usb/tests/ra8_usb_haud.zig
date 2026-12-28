@@ -12,7 +12,7 @@ const k_test_haud_max_steps: u8 = 16;
 const k_test_haud_ctx_token: usize = 0xCAFE1234;
 
 var s_attach_count: u32 = 0;
-var s_attach_last_device: usb_ext.ra8_usb_haud_device_t = .{};
+var s_attach_last_device: usb_ext.Ra8UsbHaudDevice = .{};
 var s_attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
@@ -24,10 +24,10 @@ fn prep() void {
     s_attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: [*c]const usb_ext.ra8_usb_haud_device_t) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHaudDevice) callconv(.c) void {
     s_attach_count += 1;
     s_attach_last_ctx = ctx;
-    s_attach_last_device = device.*;
+    s_attach_last_device = device.?.*;
 }
 
 fn walkToAttach() !void {
@@ -61,7 +61,7 @@ test "ra8_usb_haud_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_haud_init(@as(c.ra8_usb_speed_t, 9)),
+        usb_ext.ra8_usb_haud_init(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -200,7 +200,7 @@ test "haud MC/DC: init speed / send_samples / format ranges" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_haud_init(@as(c.ra8_usb_speed_t, 9)),
+        usb_ext.ra8_usb_haud_init(@as(c.Ra8UsbSpeed, 9)),
     );
 
     prep();

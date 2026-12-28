@@ -19,7 +19,7 @@ fn prep() void {
 
 test "reset get_cause unknown when all zero" {
     prep();
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_software;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_software;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_unknown, cause);
 }
@@ -27,7 +27,7 @@ test "reset get_cause unknown when all zero" {
 test "reset get_cause power-on" {
     prep();
     c.ra8_reset_rstsr0().* = @as(u8, c.k_ra8_reset_rstsr0_porf_msk);
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_power_on, cause);
 }
@@ -35,7 +35,7 @@ test "reset get_cause power-on" {
 test "reset get_cause software" {
     prep();
     c.ra8_reset_rstsr1().* = @as(u32, c.k_ra8_reset_rstsr1_swrf_msk);
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_software, cause);
 }
@@ -43,7 +43,7 @@ test "reset get_cause software" {
 test "reset get_cause iwdt" {
     prep();
     c.ra8_reset_rstsr1().* = @as(u32, c.k_ra8_reset_rstsr1_iwdtrf_msk);
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_iwdt, cause);
 }
@@ -51,7 +51,7 @@ test "reset get_cause iwdt" {
 test "reset get_cause temperature" {
     prep();
     c.ra8_reset_rstsr3().* = @as(u8, c.k_ra8_reset_rstsr3_temprf_msk);
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_temperature, cause);
 }
@@ -59,7 +59,7 @@ test "reset get_cause temperature" {
 test "reset get_cause warm start" {
     prep();
     c.ra8_reset_rstsr2().* = @as(u8, c.k_ra8_reset_rstsr2_cwsf_msk);
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_warm_start, cause);
 }
@@ -68,7 +68,7 @@ test "reset get_cause priority POR > IWDT" {
     prep();
     c.ra8_reset_rstsr0().* = @as(u8, c.k_ra8_reset_rstsr0_porf_msk);
     c.ra8_reset_rstsr1().* = @as(u32, c.k_ra8_reset_rstsr1_iwdtrf_msk);
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_power_on, cause);
 }
@@ -84,7 +84,7 @@ test "reset init snapshot survives subsequent register clear" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_init());
 
     c.ra8_reset_rstsr1().* = 0;
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_software, cause);
 }
@@ -96,7 +96,7 @@ test "reset get_raw returns register words" {
     c.ra8_reset_rstsr2().* = @as(u8, c.k_ra8_reset_rstsr2_cwsf_msk);
     c.ra8_reset_rstsr3().* = @as(u8, c.k_ra8_reset_rstsr3_cvmrf_msk);
 
-    var raw: c.ra8_reset_raw_t = std.mem.zeroes(c.ra8_reset_raw_t);
+    var raw: c.Ra8ResetRaw = std.mem.zeroes(c.Ra8ResetRaw);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_raw(&raw));
     try std.testing.expectEqual(@as(u8, c.k_ra8_reset_rstsr0_lvd1rf_msk), raw.rstsr0);
     try std.testing.expectEqual(@as(u32, c.k_ra8_reset_rstsr1_wdt1rf_msk), raw.rstsr1);
@@ -206,7 +206,7 @@ test "reset get_source_mask rejects out-of-range source" {
 }
 
 test "reset get_cause RSTSR0 remaining flags" {
-    const cases = [_]struct { mask: u8, expected: c.ra8_reset_cause_t }{
+    const cases = [_]struct { mask: u8, expected: c.Ra8ResetCause }{
         .{ .mask = @as(u8, c.k_ra8_reset_rstsr0_lvd0rf_msk), .expected = c.k_ra8_reset_cause_lvd0 },
         .{ .mask = @as(u8, c.k_ra8_reset_rstsr0_lvd1rf_msk), .expected = c.k_ra8_reset_cause_lvd1 },
         .{ .mask = @as(u8, c.k_ra8_reset_rstsr0_lvd2rf_msk), .expected = c.k_ra8_reset_cause_lvd2 },
@@ -217,14 +217,14 @@ test "reset get_cause RSTSR0 remaining flags" {
     for (cases) |tc| {
         prep();
         c.ra8_reset_rstsr0().* = tc.mask;
-        var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+        var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
         try std.testing.expectEqual(tc.expected, cause);
     }
 }
 
 test "reset get_cause RSTSR1 remaining flags" {
-    const cases = [_]struct { mask: u32, expected: c.ra8_reset_cause_t }{
+    const cases = [_]struct { mask: u32, expected: c.Ra8ResetCause }{
         .{ .mask = @as(u32, c.k_ra8_reset_rstsr1_wdtrf_msk), .expected = c.k_ra8_reset_cause_wdt0 },
         .{ .mask = @as(u32, c.k_ra8_reset_rstsr1_clurf_msk), .expected = c.k_ra8_reset_cause_lockup0 },
         .{ .mask = @as(u32, c.k_ra8_reset_rstsr1_lm0rf_msk), .expected = c.k_ra8_reset_cause_local_memory0 },
@@ -238,21 +238,21 @@ test "reset get_cause RSTSR1 remaining flags" {
     for (cases) |tc| {
         prep();
         c.ra8_reset_rstsr1().* = tc.mask;
-        var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+        var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
         try std.testing.expectEqual(tc.expected, cause);
     }
 }
 
 test "reset get_cause RSTSR3 remaining flags" {
-    const cases = [_]struct { mask: u8, expected: c.ra8_reset_cause_t }{
+    const cases = [_]struct { mask: u8, expected: c.Ra8ResetCause }{
         .{ .mask = @as(u8, c.k_ra8_reset_rstsr3_cvmrf_msk), .expected = c.k_ra8_reset_cause_core_voltage },
         .{ .mask = @as(u8, c.k_ra8_reset_rstsr3_ocprf_msk), .expected = c.k_ra8_reset_cause_overcurrent },
     };
     for (cases) |tc| {
         prep();
         c.ra8_reset_rstsr3().* = tc.mask;
-        var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+        var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
         try std.testing.expectEqual(tc.expected, cause);
     }
@@ -267,7 +267,7 @@ test "reset get_raw returns cached snapshot" {
     c.ra8_reset_rstsr0().* = 0;
     c.ra8_reset_rstsr1().* = 0;
 
-    var raw: c.ra8_reset_raw_t = std.mem.zeroes(c.ra8_reset_raw_t);
+    var raw: c.Ra8ResetRaw = std.mem.zeroes(c.Ra8ResetRaw);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_raw(&raw));
     try std.testing.expectEqual(@as(u8, c.k_ra8_reset_rstsr0_lvd2rf_msk), raw.rstsr0);
     try std.testing.expectEqual(@as(u32, c.k_ra8_reset_rstsr1_swrf_msk), raw.rstsr1);
@@ -284,7 +284,7 @@ test "reset clear_cause refreshes cached snapshot when initialized" {
     c.ra8_reset_rstsr1().* = @as(u32, c.k_ra8_reset_rstsr1_swrf_msk);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_init());
 
-    var cause: c.ra8_reset_cause_t = c.k_ra8_reset_cause_unknown;
+    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_software, cause);
 
@@ -300,7 +300,7 @@ test "reset set_source_mask WDT0 routes to SYRSTMSK0" {
 }
 
 test "reset set_source_mask SYRSTMSK0 remaining sources" {
-    const cases = [_]struct { src: c.ra8_reset_source_t, mask: u8 }{
+    const cases = [_]struct { src: c.Ra8ResetSource, mask: u8 }{
         .{ .src = c.k_ra8_reset_source_clu0, .mask = @as(u8, c.k_ra8_reset_syrstmsk0_clu0_msk) },
         .{ .src = c.k_ra8_reset_source_lm0, .mask = @as(u8, c.k_ra8_reset_syrstmsk0_lm0_msk) },
         .{ .src = c.k_ra8_reset_source_cm, .mask = @as(u8, c.k_ra8_reset_syrstmsk0_cm_msk) },

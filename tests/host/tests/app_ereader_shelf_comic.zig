@@ -22,7 +22,7 @@ const k_tsc_golden_h: i32 = 106;
 const k_tsc_golden_page: u32 = 2;
 
 var s_fb: [@as(usize, k_tsc_fb_h) * @as(usize, k_tsc_fb_w)]u16 = @splat(0);
-var s_page_index: [k_tsc_page_cap]c.comic_page_t = @splat(std.mem.zeroes(c.comic_page_t));
+var s_page_index: [k_tsc_page_cap]c.ComicPage = @splat(std.mem.zeroes(c.ComicPage));
 var s_names: [k_tsc_name_cap]u8 = @splat(0);
 var s_pagebuf: [k_tsc_pagebuf]u8 = @splat(0);
 var s_decode_arena: [k_tsc_arena]u8 = @splat(0);
@@ -63,7 +63,7 @@ const ProbeResult = struct {
 };
 
 fn tscProbe(data: []const u8) !ProbeResult {
-    var comic: c.comic_t = .{};
+    var comic: c.Comic = .{};
     var src: TscSrc = .{ .d = data.ptr, .n = data.len };
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -89,7 +89,7 @@ fn tscProbe(data: []const u8) !ProbeResult {
         c.fw_gfx_init(&s_fb, @intCast(k_tsc_fb_w), @intCast(k_tsc_fb_h), c.k_ra8_gfx_format_rgb565),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_tsc_probe_bg));
-    var arena: c.ra8_img_arena_t = .{
+    var arena: c.Ra8ImgArena = .{
         .base = &s_decode_arena,
         .cap = s_decode_arena.len,
         .offset = 0,

@@ -15,26 +15,26 @@ fn pad16(prefix: []const u8) [k_fixture_bytes]u8 {
 }
 
 test "every format bit names itself, nothing else does" {
-    var id: c.fw_imgdec_name_t = .{};
+    var id: c.FwImgdecName = .{};
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_name(c.k_ra8_imgdec_format_jpeg, &id));
-    try std.testing.expectEqualStrings("jpg", std.mem.span(id.ext));
-    try std.testing.expectEqualStrings("image/jpeg", std.mem.span(id.mime));
+    try std.testing.expectEqualStrings("jpg", std.mem.span(id.ext.?));
+    try std.testing.expectEqualStrings("image/jpeg", std.mem.span(id.mime.?));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_jpeg, id.format);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_name(c.k_ra8_imgdec_format_png, &id));
-    try std.testing.expectEqualStrings("png", std.mem.span(id.ext));
+    try std.testing.expectEqualStrings("png", std.mem.span(id.ext.?));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_name(c.k_ra8_imgdec_format_webp, &id));
-    try std.testing.expectEqualStrings("webp", std.mem.span(id.ext));
+    try std.testing.expectEqualStrings("webp", std.mem.span(id.ext.?));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_name(c.k_ra8_imgdec_format_gif, &id));
-    try std.testing.expectEqualStrings("gif", std.mem.span(id.ext));
+    try std.testing.expectEqualStrings("gif", std.mem.span(id.ext.?));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_name(c.k_ra8_imgdec_format_bmp, &id));
-    try std.testing.expectEqualStrings("bmp", std.mem.span(id.ext));
+    try std.testing.expectEqualStrings("bmp", std.mem.span(id.ext.?));
 
     // TGA has no signature, so it is nameable but never sniffable.
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_name(c.k_ra8_imgdec_format_tga, &id));
-    try std.testing.expectEqualStrings("tga", std.mem.span(id.ext));
-    try std.testing.expectEqualStrings("image/x-tga", std.mem.span(id.mime));
+    try std.testing.expectEqualStrings("tga", std.mem.span(id.ext.?));
+    try std.testing.expectEqualStrings("image/x-tga", std.mem.span(id.mime.?));
 
     // The empty set, a combination and an undefined bit are all refusals.
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_imgdec_name(c.k_ra8_imgdec_format_none, &id));
@@ -53,33 +53,33 @@ test "every format bit names itself, nothing else does" {
 }
 
 test "a recognised buffer comes back named" {
-    var id: c.fw_imgdec_name_t = .{};
+    var id: c.FwImgdecName = .{};
 
     const jpeg = pad16(&.{ 0xFF, 0xD8, 0xFF, 0xE0 });
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_identify(&jpeg, k_fixture_bytes, &id));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_jpeg, id.format);
-    try std.testing.expectEqualStrings("image/jpeg", std.mem.span(id.mime));
+    try std.testing.expectEqualStrings("image/jpeg", std.mem.span(id.mime.?));
 
     const png = pad16(&.{ 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A });
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_identify(&png, k_fixture_bytes, &id));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_png, id.format);
-    try std.testing.expectEqualStrings("png", std.mem.span(id.ext));
+    try std.testing.expectEqualStrings("png", std.mem.span(id.ext.?));
 
     const webp = [k_fixture_bytes]u8{ 'R', 'I', 'F', 'F', 0x10, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' ' };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_identify(&webp, k_fixture_bytes, &id));
-    try std.testing.expectEqualStrings("webp", std.mem.span(id.ext));
+    try std.testing.expectEqualStrings("webp", std.mem.span(id.ext.?));
 
     const gif = pad16("GIF89a");
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_identify(&gif, k_fixture_bytes, &id));
-    try std.testing.expectEqualStrings("gif", std.mem.span(id.ext));
+    try std.testing.expectEqualStrings("gif", std.mem.span(id.ext.?));
 
     const bmp = pad16(&.{ 'B', 'M', 0x36 });
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_identify(&bmp, k_fixture_bytes, &id));
-    try std.testing.expectEqualStrings("image/bmp", std.mem.span(id.mime));
+    try std.testing.expectEqualStrings("image/bmp", std.mem.span(id.mime.?));
 }
 
 test "an unrecognised buffer reports nothing at all" {
-    var id: c.fw_imgdec_name_t = .{};
+    var id: c.FwImgdecName = .{};
     const junk = pad16("not an img");
 
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_imgdec_identify(&junk, k_fixture_bytes, &id));

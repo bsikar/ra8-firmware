@@ -13,19 +13,19 @@ const mode_armed: u8 = 0x02;
 const c6_arena_bytes: usize = c.k_ra8_c6link_arena_min;
 const c6_frame_bytes: usize = c.k_ra8_c6link_frame_bytes;
 
-var s_link: c.fw_c6link_t = .{};
-var s_stats: c.fw_c6link_stats_t = .{};
+var s_link: c.FwC6link = .{};
+var s_stats: c.FwC6linkStats = .{};
 var s_arena: [c6_arena_bytes]u8 align(8) = undefined;
 var s_frame: [c6_frame_bytes]u8 = undefined;
 
-fn fuzzC6Event(_: ?*anyopaque, ev: ?*const c.fw_c6link_event_t) callconv(.c) void {
+fn fuzzC6Event(_: ?*anyopaque, ev: ?*const c.FwC6linkEvent) callconv(.c) void {
     if (ev) |ptr| {
         const sink: u8 = @intCast(ptr.kind);
         std.mem.doNotOptimizeAway(sink);
     }
 }
 
-fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) c.ra8_err_t {
+fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) c.Ra8Err {
     if (msg == null) return c.k_ra8_err_validation_failed;
     const rpc: *const c.Rpc = @ptrCast(@alignCast(msg.?));
     return if (rpc.msg_id != 0) c.k_ra8_ok else c.k_ra8_err_validation_failed;

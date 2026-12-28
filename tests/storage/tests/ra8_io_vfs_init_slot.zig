@@ -8,23 +8,23 @@ const c = @import("storage_api");
 
 var s_init_slot_unmounts: u32 = 0;
 
-fn initSlotUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn initSlotUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = mount_ctx;
     s_init_slot_unmounts += 1;
     return c.k_ra8_ok;
 }
 
-const s_init_slot_ops: c.ra8_io_fsfmt_ops_t = .{
+const s_init_slot_ops: c.Ra8IoFsfmtOps = .{
     .unmount = initSlotUnmount,
 };
 
-const s_init_slot_fmt: c.ra8_io_fsfmt_t = .{
+const s_init_slot_fmt: c.Ra8IoFsfmt = .{
     .name = "init_slot_fixture",
     .ops = &s_init_slot_ops,
 };
 
 test "vfs init_slot MC/DC" {
-    var slot: c.vfs_slot_t = .{
+    var slot: c.VfsSlot = .{
         .format = &s_init_slot_fmt,
         .in_use = true,
         .owned = true,

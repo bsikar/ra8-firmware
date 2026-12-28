@@ -10,7 +10,7 @@ const k_t_u8_unset: u8 = 0xFF;
 const k_t_count_unset: u16 = 0xFFFF;
 const k_t_wdtsr_refresh: u16 = 0x0100;
 
-const k_valid_cfg: c.ra8_wdt_cfg_t = .{
+const k_valid_cfg: c.Ra8WdtCfg = .{
     .timeout = c.k_ra8_wdt_timeout_16384,
     .clock_div = c.k_ra8_wdt_clkdiv_8192,
     .window_start = c.k_ra8_wdt_window_start_100,
@@ -35,14 +35,14 @@ test "ra8_wdt_init null cfg rejected" {
 test "ra8_wdt_init bad clock_div rejected" {
     c.ra8_fake_mmap_reset();
     var cfg = k_valid_cfg;
-    cfg.clock_div = @as(c.ra8_wdt_clock_div_t, 0);
+    cfg.clock_div = @as(c.Ra8WdtClockDiv, 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_wdt_init(&cfg));
 }
 
 test "ra8_wdt_init bad timeout rejected" {
     c.ra8_fake_mmap_reset();
     var cfg = k_valid_cfg;
-    cfg.timeout = @as(c.ra8_wdt_timeout_sel_t, k_t_u8_unset);
+    cfg.timeout = @as(c.Ra8WdtTimeoutSel, k_t_u8_unset);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_wdt_init(&cfg));
 }
 
@@ -68,14 +68,14 @@ test "ra8_wdt_deinit ok" {
 
 test "ra8_wdt_refresh_for valid instance" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_refresh_for(@as(c.ra8_wdt_instance_t, 0)));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_refresh_for(@as(c.Ra8WdtInstance, 0)));
 }
 
 test "ra8_wdt_refresh_for oob instance rejected" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_wdt_refresh_for(@as(c.ra8_wdt_instance_t, c.k_ra8_wdt_instance_count)),
+        c.ra8_wdt_refresh_for(@as(c.Ra8WdtInstance, c.k_ra8_wdt_instance_count)),
     );
 }
 
@@ -124,7 +124,7 @@ test "ra8_wdt_clear_status_blocking stuck status times out" {
 
 test "ra8_wdt_timeout_cycles_get all valid selectors" {
     var cycles: u16 = 0;
-    const cases = [_]struct { sel: c.ra8_wdt_timeout_sel_t, expected: u16 }{
+    const cases = [_]struct { sel: c.Ra8WdtTimeoutSel, expected: u16 }{
         .{ .sel = c.k_ra8_wdt_timeout_1024, .expected = @as(u16, c.k_ra8_wdt_cycles_1024) },
         .{ .sel = c.k_ra8_wdt_timeout_4096, .expected = @as(u16, c.k_ra8_wdt_cycles_4096) },
         .{ .sel = c.k_ra8_wdt_timeout_8192, .expected = @as(u16, c.k_ra8_wdt_cycles_8192) },
@@ -144,13 +144,13 @@ test "ra8_wdt_timeout_cycles_get invalid selector rejected" {
     var cycles: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_wdt_timeout_cycles_get(@as(c.ra8_wdt_timeout_sel_t, 0xFF), &cycles),
+        c.ra8_wdt_timeout_cycles_get(@as(c.Ra8WdtTimeoutSel, 0xFF), &cycles),
     );
 }
 
 test "ra8_wdt_pclkb_divisor all valid dividers" {
     var div: u16 = 0;
-    const cases = [_]struct { clkdiv: c.ra8_wdt_clock_div_t, expected: u16 }{
+    const cases = [_]struct { clkdiv: c.Ra8WdtClockDiv, expected: u16 }{
         .{ .clkdiv = c.k_ra8_wdt_clkdiv_4, .expected = @as(u16, c.k_ra8_wdt_div_value_4) },
         .{ .clkdiv = c.k_ra8_wdt_clkdiv_64, .expected = @as(u16, c.k_ra8_wdt_div_value_64) },
         .{ .clkdiv = c.k_ra8_wdt_clkdiv_128, .expected = @as(u16, c.k_ra8_wdt_div_value_128) },
@@ -172,7 +172,7 @@ test "ra8_wdt_pclkb_divisor invalid rejected" {
     var div: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_wdt_pclkb_divisor(@as(c.ra8_wdt_clock_div_t, 0xFF), &div),
+        c.ra8_wdt_pclkb_divisor(@as(c.Ra8WdtClockDiv, 0xFF), &div),
     );
 }
 
@@ -197,7 +197,7 @@ test "ra8_wdt_total_pclkb_cycles bad sel propagated" {
     var total: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_wdt_total_pclkb_cycles(@as(c.ra8_wdt_timeout_sel_t, 0xFF), c.k_ra8_wdt_clkdiv_4, &total),
+        c.ra8_wdt_total_pclkb_cycles(@as(c.Ra8WdtTimeoutSel, 0xFF), c.k_ra8_wdt_clkdiv_4, &total),
     );
 }
 
@@ -205,7 +205,7 @@ test "ra8_wdt_total_pclkb_cycles bad div propagated" {
     var total: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_wdt_total_pclkb_cycles(c.k_ra8_wdt_timeout_1024, @as(c.ra8_wdt_clock_div_t, 0xFF), &total),
+        c.ra8_wdt_total_pclkb_cycles(c.k_ra8_wdt_timeout_1024, @as(c.Ra8WdtClockDiv, 0xFF), &total),
     );
 }
 

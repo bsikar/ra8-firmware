@@ -31,7 +31,7 @@ const k_test_ssie_pattern = [16]u32{
     0xCF05_0000,
 };
 
-fn defaultCfg() c.ra8_ssie_cfg_t {
+fn defaultCfg() c.Ra8SsieCfg {
     return .{
         .role = c.k_ra8_ssie_role_controller,
         .format = c.k_ra8_ssie_format_i2s,

@@ -33,7 +33,7 @@ test "ra8_icu_configure_irq_pin: rising-edge w/ filter" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_icu_init();
 
-    const cfg: c.ra8_icu_irq_cfg_t = .{
+    const cfg: c.Ra8IcuIrqCfg = .{
         .sense = c.k_ra8_icu_irqmd_rising,
         .filter_div = c.k_ra8_icu_fclksel_pclkb_32,
         .filter_en = true,
@@ -49,7 +49,7 @@ test "ra8_icu_configure_irq_pin: bad inputs rejected" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_icu_init();
 
-    const cfg: c.ra8_icu_irq_cfg_t = .{
+    const cfg: c.Ra8IcuIrqCfg = .{
         .sense = c.k_ra8_icu_irqmd_falling,
         .filter_div = c.k_ra8_icu_fclksel_pclkb,
         .filter_en = false,
@@ -66,7 +66,7 @@ test "ra8_icu_configure_irq_pin: IRQCRb channel 20" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_icu_init();
 
-    const cfg: c.ra8_icu_irq_cfg_t = .{
+    const cfg: c.Ra8IcuIrqCfg = .{
         .sense = c.k_ra8_icu_irqmd_both,
         .filter_div = c.k_ra8_icu_fclksel_pclkb_64,
         .filter_en = true,

@@ -31,9 +31,9 @@ const k_test_pid_byte_mismatch: u8 = 0x35;
 const k_test_status_ready_zero: u8 = 0x80;
 const k_test_status_ready_one: u8 = 0x81;
 
-var s_bus: c.ra8_io_i2c_bus_t = .{};
-var s_bus_ops: c.ra8_i2c_bus_ops_t = .{};
-var s_cfg_default: c.ra8_touch_cfg_t = .{};
+var s_bus: c.Ra8IoI2cBus = .{};
+var s_bus_ops: c.Ra8I2cBusOps = .{};
+var s_cfg_default: c.Ra8TouchCfg = .{};
 
 var s_script_pid_armed: bool = false;
 var s_script_pid_byte0: u8 = 0;
@@ -45,34 +45,34 @@ var s_cb_last_ctx: ?*anyopaque = null;
 
 fn primeIicB() void {
     const reg = c.i3c_i2c_regs(0);
-    reg.*.NTST = c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
-    reg.*.BCST = c.k_ra8_i3c_i2c_msk_bcst_bfref;
+    reg.?.*.NTST = c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
+    reg.?.*.BCST = c.k_ra8_i3c_i2c_msk_bcst_bfref;
 }
 
-fn trampWrite(ctx: ?*anyopaque, addr: u8, data: [*c]const u8, len: u32, send_stop: bool) callconv(.c) c.ra8_err_t {
-    const real: *const c.ra8_i2c_bus_ops_t = @ptrCast(@alignCast(ctx.?));
+fn trampWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) c.Ra8Err {
+    const real: *const c.Ra8I2cBusOps = @ptrCast(@alignCast(ctx.?));
     return real.write.?(real.ctx, addr, data, len, send_stop);
 }
 
-fn trampRead(ctx: ?*anyopaque, addr: u8, data: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
-    const real: *const c.ra8_i2c_bus_ops_t = @ptrCast(@alignCast(ctx.?));
+fn trampRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
+    const real: *const c.Ra8I2cBusOps = @ptrCast(@alignCast(ctx.?));
     return real.read.?(real.ctx, addr, data, len);
 }
 
-fn trampDecodeReg(wr: [*c]const u8, wr_len: u32) u16 {
+fn trampDecodeReg(wr: ?[*]const u8, wr_len: u32) u16 {
     if (wr == null or wr_len != c.k_ra8_touch_gt911_reg_ptr_bytes) {
         return 0;
     }
-    return @intCast((@as(u32, wr[0]) << k_test_byte_shift) | @as(u32, wr[1]));
+    return @intCast((@as(u32, wr.?[0]) << k_test_byte_shift) | @as(u32, wr.?[1]));
 }
 
-fn trampFillRx(rd: [*c]u8, rd_len: u32, byte0: u8) c.ra8_err_t {
+fn trampFillRx(rd: ?[*]u8, rd_len: u32, byte0: u8) c.Ra8Err {
     if (rd == null) {
         return c.k_ra8_err_null_ptr;
     }
-    @memset(rd[0..rd_len], 0);
+    @memset(rd.?[0..rd_len], 0);
     if (rd_len > 0) {
-        rd[0] = byte0;
+        rd.?[0] = byte0;
     }
     return c.k_ra8_ok;
 }
@@ -80,12 +80,12 @@ fn trampFillRx(rd: [*c]u8, rd_len: u32, byte0: u8) c.ra8_err_t {
 fn trampTransfer(
     ctx: ?*anyopaque,
     addr: u8,
-    wr: [*c]const u8,
+    wr: ?[*]const u8,
     wr_len: u32,
-    rd: [*c]u8,
+    rd: ?[*]u8,
     rd_len: u32,
-) callconv(.c) c.ra8_err_t {
-    const real: *const c.ra8_i2c_bus_ops_t = @ptrCast(@alignCast(ctx.?));
+) callconv(.c) c.Ra8Err {
+    const real: *const c.Ra8I2cBusOps = @ptrCast(@alignCast(ctx.?));
     const reg = trampDecodeReg(wr, wr_len);
     if (s_script_pid_armed and reg == c.k_ra8_touch_gt911_reg_product) {
         return trampFillRx(rd, rd_len, s_script_pid_byte0);
@@ -99,7 +99,7 @@ fn trampTransfer(
 fn prep() !void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    const iic_cfg: c.ra8_i3c_cfg_t = .{
+    const iic_cfg: c.Ra8I3cCfg = .{
         .mode = c.k_ra8_i3c_mode_i2c,
         .bus_hz = k_test_bus_hz,
         .pclka_hz = k_test_pclka_hz,
@@ -113,7 +113,7 @@ fn prep() !void {
     s_script_status_armed = false;
     s_script_status_byte = 0;
 
-    const tramp_ops: c.ra8_i2c_bus_ops_t = .{
+    const tramp_ops: c.Ra8I2cBusOps = .{
         .write = trampWrite,
         .read = trampRead,
         .transfer = trampTransfer,
@@ -185,7 +185,7 @@ test "ra8_touch_read: NULL args rejected" {
     try prep();
     primeIicB();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&s_cfg_default));
-    var pt: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pt: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_touch_read(null, k_test_max_points_default, &got));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_touch_read(&pt, k_test_max_points_default, null));
@@ -198,7 +198,7 @@ test "ra8_touch_read: returns ok with primed I2C transport" {
     primeIicB();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&s_cfg_default));
 
-    var pt: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pt: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = k_t_got_seed_max;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, k_test_max_points_default, &got));
     try std.testing.expect(got <= k_test_max_points_default);
@@ -207,7 +207,7 @@ test "ra8_touch_read: returns ok with primed I2C transport" {
 
 test "ra8_touch_read: not-initialized rejected" {
     try prep();
-    var pt: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pt: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_touch_read(&pt, k_test_max_points_default, &got));
 }
@@ -285,7 +285,7 @@ test "ra8_touch_read: status bit7 clear -> no frame, got=0" {
     cfg.target_7b = k_test_addr_alt;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
 
-    var pt: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pt: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = k_t_got_seed_a;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, k_test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
@@ -297,7 +297,7 @@ test "ra8_touch_read: emit clamped to max_points (5)" {
     primeIicB();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&s_cfg_default));
 
-    var pt: [k_test_max_count_wide]c.ra8_touch_point_t = undefined;
+    var pt: [k_test_max_count_wide]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, @intCast(k_test_max_count_wide), &got));
     try std.testing.expectEqual(c.k_ra8_touch_max_points, got);
@@ -310,9 +310,9 @@ test "ra8_touch_read: status-read transport error -> hw_error" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&s_cfg_default));
 
     const reg = c.i3c_i2c_regs(0);
-    reg.*.BCST = 0;
+    reg.?.*.BCST = 0;
 
-    var pt: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pt: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = k_t_got_seed_b;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_touch_read(&pt, k_test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
@@ -324,7 +324,7 @@ test "ra8_touch_open: product-id read transport error -> hw_init_failed" {
     primeIicB();
     s_script_pid_armed = false;
     const reg = c.i3c_i2c_regs(0);
-    reg.*.BCST = 0;
+    reg.?.*.BCST = 0;
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_touch_open(&s_cfg_default));
 }
 
@@ -346,9 +346,9 @@ test "ra8_touch_read: point-block transport error -> hw_error" {
     s_script_status_armed = true;
     s_script_status_byte = k_test_status_ready_one;
     const reg = c.i3c_i2c_regs(0);
-    reg.*.BCST = 0;
+    reg.?.*.BCST = 0;
 
-    var pt: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pt: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = k_t_got_seed_b;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_touch_read(&pt, k_test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
@@ -363,7 +363,7 @@ test "ra8_touch_read: ready frame with zero contacts -> ok, got=0" {
     s_script_status_armed = true;
     s_script_status_byte = k_test_status_ready_zero;
 
-    var pt: [k_t_point_cap]c.ra8_touch_point_t = undefined;
+    var pt: [k_t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = k_t_got_seed_a;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, k_test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);

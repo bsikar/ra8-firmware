@@ -32,7 +32,7 @@ fn epRegionFits(x: u16, y: u16, w: u16, h: u16, pw: u16, ph: u16) bool {
         (@as(u32, y) + @as(u32, h) <= @as(u32, ph));
 }
 
-fn epFlushOk(init_err: c.ra8_err_t, full_err: c.ra8_err_t, part_err: c.ra8_err_t) bool {
+fn epFlushOk(init_err: c.Ra8Err, full_err: c.Ra8Err, part_err: c.Ra8Err) bool {
     return (init_err == c.k_ra8_ok) and (full_err == c.k_ra8_ok) and (part_err == c.k_ra8_ok);
 }
 

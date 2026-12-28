@@ -15,7 +15,7 @@ fn internalCovAppend(dst: []u8, off: *u32, seg: []const u8) !void {
     off.* += @intCast(seg.len);
 }
 
-fn internalJdExpect(d: []const u8, want: c.ra8_err_t) !void {
+fn internalJdExpect(d: []const u8, want: c.Ra8Err) !void {
     var w: u16 = 0;
     var h: u16 = 0;
     try std.testing.expectEqual(

@@ -19,7 +19,7 @@ fn internalPrep() void {
 test "ra8_nsc_drw: init, fill_rect, and deinit" {
     internalPrep();
 
-    const valid_rect: c.ra8_drw_rect_t = .{
+    const valid_rect: c.Ra8DrwRect = .{
         .x = 4,
         .y = 2,
         .width_px = 16,
@@ -30,7 +30,7 @@ test "ra8_nsc_drw: init, fill_rect, and deinit" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_drw_fill_rect(null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_drw_init(null, k_t_drw_h));
 
-    var cfg: c.ra8_drw_config_t = .{
+    var cfg: c.Ra8DrwConfig = .{
         .framebuffer_addr = 0,
         .pitch_px = k_t_drw_w,
         .format = c.k_ra8_drw_writefmt_rgb565,
@@ -59,7 +59,7 @@ test "ra8_nsc_drw: init, fill_rect, and deinit" {
         @as(u32, valid_rect.width_px);
     try std.testing.expectEqual(expected_size, c.ra8_drw_reg32(c.k_ra8_drw_off_size).*);
 
-    const full_rect: c.ra8_drw_rect_t = .{
+    const full_rect: c.Ra8DrwRect = .{
         .x = 0,
         .y = 0,
         .width_px = k_t_drw_w,

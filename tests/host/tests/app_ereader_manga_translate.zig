@@ -47,16 +47,16 @@ var s_fb: [@as(usize, k_mt_fb_h) * @as(usize, k_mt_fb_w)]u16 = @splat(0);
 var s_orig_fb: [@as(usize, k_mt_fb_h) * @as(usize, k_mt_fb_w)]u16 = @splat(0);
 var s_orig_fb_ready: bool = false;
 var s_cell_mem: [@as(usize, k_mt_cells) * @as(usize, k_mt_cell_bytes)]u8 = @splat(0);
-var s_keys: [k_mt_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
-var s_dims: [k_mt_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
-var s_meta: [k_mt_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
+var s_keys: [k_mt_cells]c.Ra8TileKey = @splat(std.mem.zeroes(c.Ra8TileKey));
+var s_dims: [k_mt_cells]c.Ra8TileDims = @splat(std.mem.zeroes(c.Ra8TileDims));
+var s_meta: [k_mt_cells]c.FwKeycacheCell = @splat(std.mem.zeroes(c.FwKeycacheCell));
 var s_buckets: [k_mt_buckets]i32 = @splat(0);
 var s_scratch: [k_mt_scratch]u8 = @splat(0);
 var s_work: [k_mt_work]u8 = @splat(0);
 var s_store_buf: [k_mt_store]u8 = @splat(0);
-var s_store: c.jof_memstore_t = .{};
-var s_info: c.jof_info_t = .{};
-var s_cache: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
+var s_store: c.JofMemstore = .{};
+var s_info: c.JofInfo = .{};
+var s_cache: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
 var s_tile_src: mg.mg_tile_src_t = .{};
 var s_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
 var s_bad_buf: [k_mt_trn1_cap]u8 = @splat(0);
@@ -67,7 +67,7 @@ const MtPngCursor = struct {
     pos: u32,
 };
 
-fn mtPngPull(ctx: ?*anyopaque, buf_opt: ?[*]u8, cap: usize, got_opt: ?*usize) callconv(.c) c.ra8_err_t {
+fn mtPngPull(ctx: ?*anyopaque, buf_opt: ?[*]u8, cap: usize, got_opt: ?*usize) callconv(.c) c.Ra8Err {
     const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     const got = got_opt orelse return c.k_ra8_err_null_ptr;
     const cur: *MtPngCursor = @ptrCast(@alignCast(ctx.?));
@@ -91,7 +91,7 @@ fn mtSetupReader() !void {
     try std.testing.expect(need > 0 and need <= s_work.len);
     var cur: MtPngCursor = .{ .data = c.k_mg_png, .len = c.k_mg_png_len, .pos = 0 };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const pcfg: c.jof_produce_cfg_t = .{
+    const pcfg: c.JofProduceCfg = .{
         .pull = mtPngPull,
         .pull_ctx = &cur,
         .sink = c.jof_memstore_sink,
@@ -116,7 +116,7 @@ fn mtSetupReader() !void {
         .scratch = &s_scratch,
         .scratch_cap = @intCast(s_scratch.len),
     };
-    const ccfg: c.fw_tile_cache_cfg_t = .{
+    const ccfg: c.FwTileCacheCfg = .{
         .cell_mem = &s_cell_mem,
         .cell_bytes = k_mt_cell_bytes,
         .cell_count = k_mt_cells,

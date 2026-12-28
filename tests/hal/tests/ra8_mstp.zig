@@ -10,7 +10,7 @@ const k_t_module_sweep: u16 = 255;
 const k_t_ref_unset: u8 = 0xFF;
 const k_t_psarb_usb_ns: u32 = 0x00001800;
 
-fn internalPeekBit(id: c.ra8_mstp_t) bool {
+fn internalPeekBit(id: c.Ra8Mstp) bool {
     const reg: usize = @intCast(c.ra8_mstp_id_reg(id));
     const bit: u5 = @intCast(c.ra8_mstp_id_bit(id));
     const base: [*]const volatile u32 = @ptrCast(&c.ra8_mstp().*.MSTPCRA);
@@ -97,14 +97,14 @@ test "ra8_mstp_enable / disable / get_refcount: invalid id" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
 
-    const bogus: c.ra8_mstp_t = @as(c.ra8_mstp_t, (7 << 8) | 0);
+    const bogus: c.Ra8Mstp = @as(c.Ra8Mstp, (7 << 8) | 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_enable(bogus));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_disable(bogus));
 
     var ref: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_get_refcount(bogus, &ref));
 
-    const bogus2: c.ra8_mstp_t = @as(c.ra8_mstp_t, (0 << 8) | 33);
+    const bogus2: c.Ra8Mstp = @as(c.Ra8Mstp, (0 << 8) | 33);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_enable(bogus2));
 }
 
@@ -178,7 +178,7 @@ test "ra8_mstp_is_stopped: invalid id rejected" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
 
     var stopped: bool = false;
-    const bogus: c.ra8_mstp_t = @as(c.ra8_mstp_t, (9 << 8) | 0);
+    const bogus: c.Ra8Mstp = @as(c.Ra8Mstp, (9 << 8) | 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_is_stopped(bogus, &stopped));
 }
 

@@ -13,11 +13,11 @@ const k_flash_erased_byte: u8 = 0xFF;
 const k_test_below_code_aligned: usize = 0x01FFE000;
 
 var s_cov_cb_count: u32 = 0;
-var s_cov_cb_last: c.ra8_flash_irq_src_t = 0;
+var s_cov_cb_last: c.Ra8FlashIrqSrc = 0;
 
-fn internalCovCallback(ev: [*c]const c.ra8_flash_isr_event_t) callconv(.c) void {
+fn internalCovCallback(ev: ?*const c.Ra8FlashIsrEvent) callconv(.c) void {
     s_cov_cb_count += 1;
-    s_cov_cb_last = ev.*.src;
+    s_cov_cb_last = ev.?.*.src;
 }
 
 fn internalHostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
@@ -25,7 +25,7 @@ fn internalHostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = byte;
 }
 
-fn internalCfgMake() c.ra8_flash_cfg_t {
+fn internalCfgMake() c.Ra8FlashCfg {
     return .{
         .mrcfreq_mhz = k_flash_core_clock_mhz,
         .mrefreq_mhz = k_flash_periph_clock_mhz,

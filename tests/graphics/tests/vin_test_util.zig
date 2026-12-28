@@ -21,7 +21,7 @@ pub fn forC(comptime C: type) type {
         pub const k_ra8_vin_test_status: u32 = 0x00000080;
         pub const k_ra8_vin_test_si_val: u32 = 600;
 
-        pub fn makeCfg() hal_vin.ra8_vin_config_t {
+        pub fn makeCfg() hal_vin.Ra8VinConfig {
             return .{
                 .input_fmt = hal_vin.k_ra8_vin_input_rgb888,
                 .bypass_csc = true,

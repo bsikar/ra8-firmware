@@ -41,7 +41,7 @@ var s_phy_cb_last_sfr: u32 = 0;
 var s_phy_cb_last_ctx: ?*anyopaque = null;
 var s_phy_cb_last_event: u8 = k_t_event_none;
 
-fn stubPhyCb(ctx: ?*anyopaque, event: c.ra8_mipi_phy_event_t, sfr: u32) callconv(.c) void {
+fn stubPhyCb(ctx: ?*anyopaque, event: c.Ra8MipiPhyEvent, sfr: u32) callconv(.c) void {
     s_phy_cb_count += 1;
     s_phy_cb_last_sfr = sfr;
     s_phy_cb_last_ctx = ctx;
@@ -62,7 +62,7 @@ fn prepFixture() void {
         @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf) | @as(u32, c.k_ra8_mipi_phy_sfr_pllsf);
 }
 
-fn makeTiming() c.ra8_mipi_phy_timing_t {
+fn makeTiming() c.Ra8MipiPhyTiming {
     return .{
         .tinit = 0x000124F9,
         .tclkprep = 0x08,
@@ -81,7 +81,7 @@ fn makeTiming() c.ra8_mipi_phy_timing_t {
     };
 }
 
-fn makePll() c.ra8_mipi_phy_pll_t {
+fn makePll() c.Ra8MipiPhyPll {
     return .{
         .idiv = c.k_ra8_mipi_phy_idiv_2,
         .pmul = c.k_ra8_mipi_phy_pmul_1,
@@ -90,7 +90,7 @@ fn makePll() c.ra8_mipi_phy_pll_t {
     };
 }
 
-fn makeDsiCfg(tim: ?*const c.ra8_mipi_phy_timing_t) c.ra8_mipi_phy_config_t {
+fn makeDsiCfg(tim: ?*const c.Ra8MipiPhyTiming) c.Ra8MipiPhyConfig {
     return .{
         .mode = c.k_ra8_mipi_phy_mode_dsi_host,
         .pclka_mhz = k_test_mipi_phy_pclka_mhz,
@@ -147,7 +147,7 @@ test "mipi_phy switch_mode toggles MASTEREN + clears DPHYEN" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_switch_mode(c.k_ra8_mipi_phy_mode_dsi_host));
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_phy_mdc_hosten), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_mdc).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_switch_mode(@as(c.ra8_mipi_phy_mode_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_switch_mode(@as(c.Ra8MipiPhyMode, 9)));
 }
 
 test "mipi_phy lane count get/set" {
@@ -164,7 +164,7 @@ test "mipi_phy lane count get/set" {
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_mipi_phy_set_lane_count(c.k_ra8_mipi_phy_lane_count_4));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_set_lane_count(@as(c.ra8_mipi_phy_lane_count_t, 0)),
+        c.ra8_mipi_phy_set_lane_count(@as(c.Ra8MipiPhyLaneCount, 0)),
     );
 }
 
@@ -201,7 +201,7 @@ test "mipi_phy clock_mode setter / getter" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_set_clock_mode(@as(c.ra8_mipi_phy_clk_mode_t, 9)),
+        c.ra8_mipi_phy_set_clock_mode(@as(c.Ra8MipiPhyClkMode, 9)),
     );
 }
 
@@ -214,7 +214,7 @@ test "mipi_phy eotp setter / getter" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_set_eotp(c.k_ra8_mipi_phy_eotp_disabled));
     try std.testing.expectEqual(c.k_ra8_mipi_phy_eotp_disabled, c.ra8_mipi_phy_get_eotp());
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_set_eotp(@as(c.ra8_mipi_phy_eotp_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_set_eotp(@as(c.Ra8MipiPhyEotp, 9)));
 }
 
 test "mipi_phy set_pclka_freq" {
@@ -263,7 +263,7 @@ test "mipi_phy pll start / stop / ldo enable / disable" {
 test "mipi_phy select_timing DSI 125 MHz 250 Mbps" {
     prepFixture();
 
-    var out: c.ra8_mipi_phy_timing_t = .{};
+    var out: c.Ra8MipiPhyTiming = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mipi_phy_select_timing(c.k_ra8_mipi_phy_mode_dsi_host, 125, 250, &out),
@@ -276,7 +276,7 @@ test "mipi_phy select_timing DSI 125 MHz 250 Mbps" {
 test "mipi_phy select_timing CSI 100 MHz 300 Mbps" {
     prepFixture();
 
-    var out: c.ra8_mipi_phy_timing_t = .{};
+    var out: c.Ra8MipiPhyTiming = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mipi_phy_select_timing(c.k_ra8_mipi_phy_mode_csi_device, 100, 300, &out),
@@ -298,7 +298,7 @@ test "mipi_phy select_timing rejects bad input" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_select_timing(@as(c.ra8_mipi_phy_mode_t, 9), 125, 250, null),
+        c.ra8_mipi_phy_select_timing(@as(c.Ra8MipiPhyMode, 9), 125, 250, null),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
@@ -366,7 +366,7 @@ test "mipi_phy MC/DC init: lane_count gating + 3/4 disambiguation" {
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_mipi_phy_init(&cfg));
     prepFixture();
     cfg = makeDsiCfg(&tim);
-    cfg.lane_count = @as(c.ra8_mipi_phy_lane_count_t, k_mcdc_phy_lane_bad_5);
+    cfg.lane_count = @as(c.Ra8MipiPhyLaneCount, k_mcdc_phy_lane_bad_5);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
     prepFixture();
     cfg = makeDsiCfg(&tim);
@@ -417,7 +417,7 @@ test "mipi_phy MC/DC switch_mode: mode != dsi && mode != csi" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_switch_mode(c.k_ra8_mipi_phy_mode_csi_device));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_switch_mode(@as(c.ra8_mipi_phy_mode_t, k_mcdc_phy_mode_bad)),
+        c.ra8_mipi_phy_switch_mode(@as(c.Ra8MipiPhyMode, k_mcdc_phy_mode_bad)),
     );
 }
 
@@ -430,7 +430,7 @@ test "mipi_phy MC/DC set_lane_count: 3/4 reject + 1/2 accept" {
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_mipi_phy_set_lane_count(c.k_ra8_mipi_phy_lane_count_4));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_set_lane_count(@as(c.ra8_mipi_phy_lane_count_t, k_mcdc_phy_lane_bad_5)),
+        c.ra8_mipi_phy_set_lane_count(@as(c.Ra8MipiPhyLaneCount, k_mcdc_phy_lane_bad_5)),
     );
 }
 
@@ -454,13 +454,13 @@ test "mipi_phy MC/DC set_clock_mode + set_eotp guards" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_set_clock_mode(c.k_ra8_mipi_phy_clk_noncontinuous));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_set_clock_mode(@as(c.ra8_mipi_phy_clk_mode_t, k_mcdc_phy_clk_bad)),
+        c.ra8_mipi_phy_set_clock_mode(@as(c.Ra8MipiPhyClkMode, k_mcdc_phy_clk_bad)),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_set_eotp(c.k_ra8_mipi_phy_eotp_enabled));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_set_eotp(c.k_ra8_mipi_phy_eotp_disabled));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_set_eotp(@as(c.ra8_mipi_phy_eotp_t, k_mcdc_phy_eotp_bad)),
+        c.ra8_mipi_phy_set_eotp(@as(c.Ra8MipiPhyEotp, k_mcdc_phy_eotp_bad)),
     );
 }
 
@@ -475,7 +475,7 @@ test "mipi_phy MC/DC set_pclka_freq: mhz<min || mhz>max" {
 // MC/DC: `(mode != dsi_host) && (mode != csi_device)` and `(rate < min) || (rate > max)`.
 test "mipi_phy MC/DC select_timing: mode + rate guards" {
     prepFixture();
-    var out: c.ra8_mipi_phy_timing_t = .{};
+    var out: c.Ra8MipiPhyTiming = .{};
     const e1 = c.ra8_mipi_phy_select_timing(
         c.k_ra8_mipi_phy_mode_dsi_host,
         k_mcdc_phy_pclka_in,
@@ -494,7 +494,7 @@ test "mipi_phy MC/DC select_timing: mode + rate guards" {
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_mipi_phy_select_timing(
-            @as(c.ra8_mipi_phy_mode_t, k_mcdc_phy_mode_bad),
+            @as(c.Ra8MipiPhyMode, k_mcdc_phy_mode_bad),
             k_mcdc_phy_pclka_in,
             k_mcdc_phy_rate_in,
             &out,

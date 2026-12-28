@@ -31,9 +31,9 @@ test "ra8_xspi_xip_enter arms XIPEN + read-only map" {
 
     const reg = c.ra8_xspi(k_test_xspi_cov_inst0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_only), reg.*.BMCTL0);
-    try std.testing.expectEqual(expect_ch, reg.*.CMCTLCH[0]);
-    try std.testing.expectEqual(expect_ch, reg.*.CMCTLCH[1]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_only), reg.?.*.BMCTL0);
+    try std.testing.expectEqual(expect_ch, reg.?.*.CMCTLCH[0]);
+    try std.testing.expectEqual(expect_ch, reg.?.*.CMCTLCH[1]);
 }
 
 test "ra8_xspi_xip_enter rejects out-of-range instance" {
@@ -54,9 +54,9 @@ test "ra8_xspi_xip_exit disarms XIPEN + restores read/write" {
 
     const reg = c.ra8_xspi(k_test_xspi_cov_inst0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CMCTLCH[0]);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CMCTLCH[1]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_write), reg.*.BMCTL0);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CMCTLCH[0]);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CMCTLCH[1]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_bmctl0_read_write), reg.?.*.BMCTL0);
 }
 
 test "ra8_xspi_xip_exit rejects out-of-range instance" {

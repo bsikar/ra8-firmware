@@ -318,7 +318,7 @@ test "appimg: format v3 with icon" {
     );
     try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.icon_bytes), icon_span.length);
 
-    var got_icon: [*c]const u8 = null;
+    var got_icon: ?[*]const u8 = null;
     var got_len: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -326,7 +326,7 @@ test "appimg: format v3 with icon" {
     );
     try std.testing.expect(got_icon != null);
     try std.testing.expectEqual(@as(usize, 64), got_len);
-    try std.testing.expectEqualSlices(u8, icon_dst, got_icon[0..fw_app.appimg.Format.icon_bytes]);
+    try std.testing.expectEqualSlices(u8, icon_dst, got_icon.?[0..fw_app.appimg.Format.icon_bytes]);
 }
 
 test "appimg: invalid icon rejected" {
@@ -366,7 +366,7 @@ test "appimg: invalid icon rejected" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, fw_app.ra8_appimg_icon_span(null, file_len, &span));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, fw_app.ra8_appimg_icon_span(&hdr, file_len, null));
 
-    var icon_ptr: [*c]const u8 = null;
+    var icon_ptr: ?[*]const u8 = null;
     var icon_len: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,

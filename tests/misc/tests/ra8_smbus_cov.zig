@@ -12,14 +12,14 @@ const k_t_block_cap: usize = 256;
 const k_cov_target: u8 = 0x40;
 const k_cov_cmd: u8 = 0x10;
 
-var s_bus: c.ra8_io_i2c_bus_t = std.mem.zeroes(c.ra8_io_i2c_bus_t);
+var s_bus: c.Ra8IoI2cBus = std.mem.zeroes(c.Ra8IoI2cBus);
 
 fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.r_i3c_i2c_regs_t {
     return @ptrCast(soc.i3c_i2c.i3c_i2c_regs(ch).?);
 }
 
-fn bindBus(out: *c.ra8_i2c_bus_ops_t) !void {
-    const iic_cfg: c.ra8_i3c_cfg_t = .{
+fn bindBus(out: *c.Ra8I2cBusOps) !void {
+    const iic_cfg: c.Ra8I3cCfg = .{
         .mode = c.k_ra8_i3c_mode_i2c,
         .bus_hz = @as(u32, c.k_ra8_i3c_i2c_speed_fast),
         .pclka_hz = 60000000,
@@ -29,9 +29,9 @@ fn bindBus(out: *c.ra8_i2c_bus_ops_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_as_ops(&s_bus, out));
 }
 
-fn makeCfg(pec_enabled: bool) !c.ra8_smbus_cfg_t {
-    var cfg: c.ra8_smbus_cfg_t = .{
-        .bus = std.mem.zeroes(c.ra8_i2c_bus_ops_t),
+fn makeCfg(pec_enabled: bool) !c.Ra8SmbusCfg {
+    var cfg: c.Ra8SmbusCfg = .{
+        .bus = std.mem.zeroes(c.Ra8I2cBusOps),
         .pec_enabled = pec_enabled,
     };
     try bindBus(&cfg.bus);
@@ -153,7 +153,7 @@ test "ra8_smbus_block_read: count > cap returns invalid_size (line 348)" {
     var out_len: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.ra8_smbus_block_read(k_cov_target, k_cov_cmd, &buf, 1, &out_len),
+        c.ra8_smbus_block_read(k_cov_target, k_cov_cmd, @ptrCast(&buf), 1, &out_len),
     );
     try std.testing.expectEqual(@as(u8, 0x81), out_len);
 }

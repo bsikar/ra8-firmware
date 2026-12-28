@@ -23,41 +23,41 @@ const NpBio = struct {
 };
 
 var s_np_bio: NpBio = .{};
-const s_np_bio_mac = c.ra8_net_pal_mac_t{ .bytes = .{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x42 } };
+const s_np_bio_mac = c.Ra8NetPalMac{ .bytes = .{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x42 } };
 
-fn errCode(val: anytype) c.ra8_err_t {
+fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
 }
 
 fn npBioSend(
     ctx: ?*anyopaque,
-    buf: [*c]const u8,
+    buf: ?[*]const u8,
     len: usize,
-    out_sent: [*c]usize,
-) callconv(.c) c.ra8_err_t {
+    out_sent: ?*usize,
+) callconv(.c) c.Ra8Err {
     const b: *NpBio = @ptrCast(@alignCast(ctx));
     var off: usize = 0;
-    out_sent.* = 0;
+    out_sent.?.* = 0;
     while (off < len) {
         const remain = len - off;
         const chunk: u16 = if (remain > b.mtu) b.mtu else @intCast(remain);
-        if (c.ra8_net_pal_send_frame(buf + off, chunk) != errCode(c.k_ra8_ok)) {
+        if (c.ra8_net_pal_send_frame(buf.? + off, chunk) != errCode(c.k_ra8_ok)) {
             break;
         }
         off += chunk;
     }
-    out_sent.* = off;
+    out_sent.?.* = off;
     return errCode(c.k_ra8_ok);
 }
 
 fn npBioRecv(
     ctx: ?*anyopaque,
-    buf: [*c]u8,
+    buf: ?[*]u8,
     len: usize,
-    out_received: [*c]usize,
-) callconv(.c) c.ra8_err_t {
+    out_received: ?*usize,
+) callconv(.c) c.Ra8Err {
     const b: *NpBio = @ptrCast(@alignCast(ctx));
-    out_received.* = 0;
+    out_received.?.* = 0;
     if (b.reasm_pos >= b.reasm_len) {
         var cap: u16 = @intCast(c.k_ra8_net_pal_frame_max);
         b.reasm_len = 0;
@@ -70,15 +70,15 @@ fn npBioRecv(
     }
     const avail: usize = b.reasm_len - b.reasm_pos;
     const n: usize = @min(len, avail);
-    @memcpy(buf[0..n], b.reasm[b.reasm_pos .. b.reasm_pos + n]);
+    @memcpy(buf.?[0..n], b.reasm[b.reasm_pos .. b.reasm_pos + n]);
     b.reasm_pos += @intCast(n);
-    out_received.* = n;
+    out_received.?.* = n;
     return errCode(c.k_ra8_ok);
 }
 
-fn makeNpCfg() c.fw_tls_session_cfg_t {
+fn makeNpCfg() c.FwTlsSessionCfg {
     s_np_bio = .{ .mtu = @intCast(c.k_ra8_tls_mtu_min) };
-    var cfg = std.mem.zeroes(c.fw_tls_session_cfg_t);
+    var cfg = std.mem.zeroes(c.FwTlsSessionCfg);
     cfg.transport.send = npBioSend;
     cfg.transport.recv = npBioRecv;
     cfg.transport.ctx = &s_np_bio;
@@ -119,7 +119,7 @@ test "mss_clamp MC/DC: (mtu<=overhead) || ((mtu-overhead)<mss_min)" {
 
 test "get_cipher_suite/get_verify_result report the fake sentinels" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeNpCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
@@ -145,7 +145,7 @@ test "get_cipher_suite/get_verify_result report the fake sentinels" {
 // MC/DC: `(out_id == NULL) || (out_name == NULL) || (name_cap == 0)` in `fw_tls_get_cipher_suite`.
 test "get_cipher_suite MC/DC: (out_id||out_name||cap) NULL/zero guard" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeNpCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
@@ -171,7 +171,7 @@ test "get_cipher_suite MC/DC: (out_id||out_name||cap) NULL/zero guard" {
 // MC/DC: `(i < last) && (src[i] != '\0')` bounded name copy truncate vs terminate.
 test "get_cipher_suite MC/DC: bounded name copy truncate vs terminate" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeNpCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
@@ -204,7 +204,7 @@ test "cipher/verify accessors reject uninit + bogus handle" {
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
     var bogus_storage: [16]u8 = @splat(0);
-    const bogus: c.fw_tls_session_t = @ptrCast(&bogus_storage);
+    const bogus: c.FwTlsSession = @ptrCast(&bogus_storage);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_arg),
         c.fw_tls_get_cipher_suite(bogus, &id, &name, name.len),
@@ -217,11 +217,11 @@ test "tls handshake + one record over the ra8_net_pal frame ring" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
 
-    var link: c.ra8_net_pal_link_state_t = @intCast(c.k_ra8_net_pal_link_up);
+    var link: c.Ra8NetPalLinkState = @intCast(c.k_ra8_net_pal_link_up);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(@as(c.ra8_net_pal_link_state_t, @intCast(c.k_ra8_net_pal_link_down)), link);
+    try std.testing.expectEqual(@as(c.Ra8NetPalLinkState, @intCast(c.k_ra8_net_pal_link_down)), link);
 
-    var s: c.fw_tls_session_t = null;
+    var s: c.FwTlsSession = null;
     const cfg = makeNpCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
     try std.testing.expect(s != null);

@@ -32,7 +32,7 @@ fn appScbReg(addr: usize) *volatile u32 {
     return @ptrFromInt(addr);
 }
 
-fn appScbDemoVerdict(err: c.ra8_err_t, cfsr: u32, hfsr: u32) bool {
+fn appScbDemoVerdict(err: c.Ra8Err, cfsr: u32, hfsr: u32) bool {
     return (err == c.k_ra8_ok) and (cfsr == 0) and (hfsr == 0);
 }
 
@@ -57,7 +57,7 @@ test "scb_diag_demo: VTOR query + fault-status dump" {
     c.ra8_scb_trace_enable();
     try std.testing.expect(c.ra8_scb_trace_enabled());
 
-    var fs: c.ra8_scb_fault_status_t = .{};
+    var fs: c.Ra8ScbFaultStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_scb_read_fault_status(&fs));
     try std.testing.expectEqual(k_app_plant_cfsr, fs.cfsr);
     try std.testing.expectEqual(k_app_plant_hfsr, fs.hfsr);
@@ -84,7 +84,7 @@ test "scb_diag_demo: clean boot -> probe PASS" {
     appScbReg(k_app_scb_dfsr_addr).* = k_app_plant_dfsr;
 
     c.ra8_scb_trace_enable();
-    var fs: c.ra8_scb_fault_status_t = .{};
+    var fs: c.Ra8ScbFaultStatus = .{};
     const err = c.ra8_scb_read_fault_status(&fs);
     try std.testing.expect(appScbDemoVerdict(err, fs.cfsr, fs.hfsr));
 }
@@ -93,7 +93,7 @@ test "scb_diag_demo: latched fault -> probe FAIL" {
     resetWorld();
     appScbReg(k_app_scb_cfsr_addr).* = k_app_fault_bit;
     appScbReg(k_app_scb_hfsr_addr).* = 0;
-    var fs: c.ra8_scb_fault_status_t = .{};
+    var fs: c.Ra8ScbFaultStatus = .{};
     var err = c.ra8_scb_read_fault_status(&fs);
     try std.testing.expect(!appScbDemoVerdict(err, fs.cfsr, fs.hfsr));
 

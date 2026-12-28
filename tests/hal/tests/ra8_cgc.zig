@@ -35,7 +35,7 @@ test "cgc get_clock_hz null out" {
 test "cgc get_clock_hz all ids" {
     cgcTestReset();
 
-    const ids = [_]c.ra8_clock_id_t{
+    const ids = [_]c.Ra8ClockId{
         c.k_ra8_clock_id_cpuclk0,
         c.k_ra8_clock_id_cpuclk1,
         c.k_ra8_clock_id_iclk,
@@ -57,7 +57,7 @@ test "cgc get_clock_hz all ids" {
 test "cgc get_clock_hz out of range" {
     cgcTestReset();
     var hz: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_cgc_get_clock_hz(@as(c.ra8_clock_id_t, 200), &hz));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_cgc_get_clock_hz(@as(c.Ra8ClockId, 200), &hz));
 }
 
 test "cgc init happy (oscsf preseeded)" {

@@ -30,7 +30,7 @@ const k_lb_far_cluster: u32 = 128;
 const k_lb_skip_none: u32 = 0;
 const k_lb_skip_first: u32 = 1;
 
-fn diskBootLabel(h: *const c.ra8_fs_mount_t, out: *[c.k_ra8_fs_label_cap]u8) []const u8 {
+fn diskBootLabel(h: *const c.Ra8FsMount, out: *[c.k_ra8_fs_label_cap]u8) []const u8 {
     const off: usize = if (h.type == c.k_ra8_fs_type_fat32) k_lb_f32_off else k_lb_f16_off;
     var n: usize = k_lb_width;
     while (n > 0 and fmt_fix.s_disk.bytes[off + n - 1] == ' ') {
@@ -41,7 +41,7 @@ fn diskBootLabel(h: *const c.ra8_fs_mount_t, out: *[c.k_ra8_fs_label_cap]u8) []c
     return out[0..n];
 }
 
-fn fat16FindVolid(h: *const c.ra8_fs_mount_t, out_entry: *[k_lb_entry_size]u8) bool {
+fn fat16FindVolid(h: *const c.Ra8FsMount, out_entry: *[k_lb_entry_size]u8) bool {
     const base: usize = @intCast((h.partition_base_lba + h.first_root_lba) * fmt_fix.k_fmt_block_size);
     for (0..h.root_entries) |e| {
         const off = base + (e * k_lb_entry_size);
@@ -58,35 +58,35 @@ fn fat16FindVolid(h: *const c.ra8_fs_mount_t, out_entry: *[k_lb_entry_size]u8) b
     return false;
 }
 
-fn fmtMount(blocks: u32, fs_type: c.ra8_fs_type_t, label: ?[*:0]const u8) !*c.ra8_fs_mount_t {
+fn fmtMount(blocks: u32, fs_type: c.Ra8FsType, label: ?[*:0]const u8) !*c.Ra8FsMount {
     fmt_fix.internal_alloc_garbage_card(blocks);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = fs_type;
     opts.label = label;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     return h.?;
 }
 
-fn expectLabel(h: *c.ra8_fs_mount_t, want: []const u8) !void {
+fn expectLabel(h: *c.Ra8FsMount, want: []const u8) !void {
     var got: [c.k_ra8_fs_label_cap]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_get_label(h, &got, got.len));
     const len = std.mem.indexOfScalar(u8, &got, 0).?;
     try std.testing.expectEqualStrings(want, got[0..len]);
 }
 
-fn clusOff(h: *const c.ra8_fs_mount_t, clus: u32) usize {
+fn clusOff(h: *const c.Ra8FsMount, clus: u32) usize {
     const vlba: u64 = h.first_data_lba + (@as(u64, clus - k_lb_first_clus) * h.sectors_per_cluster);
     return @intCast((h.partition_base_lba + vlba) * fmt_fix.k_fmt_block_size);
 }
 
-fn fatLba(h: *const c.ra8_fs_mount_t, clus: u32) u64 {
+fn fatLba(h: *const c.Ra8FsMount, clus: u32) u64 {
     const byte_off: u64 = @as(u64, clus) * k_lb_fat32_ent;
     return h.partition_base_lba + h.first_fat_lba + (byte_off / fmt_fix.k_fmt_block_size);
 }
 
-fn fat32Set(h: *const c.ra8_fs_mount_t, clus: u32, val: u32) void {
+fn fat32Set(h: *const c.Ra8FsMount, clus: u32, val: u32) void {
     const off: usize = @intCast(((h.partition_base_lba + h.first_fat_lba) * fmt_fix.k_fmt_block_size) + (@as(u64, clus) * k_lb_fat32_ent));
     fmt_fix.s_disk.bytes[off] = @truncate(val & 0xFF);
     fmt_fix.s_disk.bytes[off + 1] = @truncate((val >> 8) & 0xFF);
@@ -103,13 +103,13 @@ fn fillOccupied(base: usize, byte_len: usize) void {
     }
 }
 
-fn fat32FullRoot() !*c.ra8_fs_mount_t {
+fn fat32FullRoot() !*c.Ra8FsMount {
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat32);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat32;
     opts.label = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     fmt_fix.internal_fault_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_fault_backend, &h));
     fillOccupied(clusOff(h.?, h.?.root_cluster), @as(usize, h.?.sectors_per_cluster) * fmt_fix.k_fmt_block_size);

@@ -43,11 +43,11 @@ test "npu quant rejects bad args" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_npu_quantize_i8(&in, &o8, k_test_q_count, 0.0, 0),
+        c.ra8_npu_quantize_i8(@ptrCast(&in), @ptrCast(&o8), k_test_q_count, 0.0, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_npu_quantize_i8(&in, &o8, k_test_q_count, -1.0, 0),
+        c.ra8_npu_quantize_i8(@ptrCast(&in), @ptrCast(&o8), k_test_q_count, -1.0, 0),
     );
 
     try std.testing.expectEqual(
@@ -60,7 +60,7 @@ test "npu quant rejects bad args" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_npu_quantize_u8(&in, &ou8, k_test_q_count, -k_t_scale_negative, 0),
+        c.ra8_npu_quantize_u8(@ptrCast(&in), @ptrCast(&ou8), k_test_q_count, -k_t_scale_negative, 0),
     );
 
     try std.testing.expectEqual(
@@ -161,11 +161,11 @@ test "npu quant zero count is a no-op" {
     var in: f32 = 1.0;
     var o8: i8 = @intCast(k_t_out_seed);
     var ou8: u8 = k_t_out_seed;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_quantize_i8(&in, &o8, 0, s_q_scale, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_quantize_i8(@ptrCast(&in), @ptrCast(&o8), 0, s_q_scale, 0));
     try std.testing.expectEqual(@as(i8, 42), o8);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_quantize_u8(&in, &ou8, 0, s_q_scale, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_quantize_u8(@ptrCast(&in), @ptrCast(&ou8), 0, s_q_scale, 0));
     try std.testing.expectEqual(@as(u8, 42), ou8);
     var f: f32 = k_t_float_seed;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_dequantize_i8(&o8, &f, 0, s_q_scale, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_dequantize_u8(&ou8, &f, 0, s_q_scale, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_dequantize_i8(@ptrCast(&o8), @ptrCast(&f), 0, s_q_scale, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_npu_dequantize_u8(@ptrCast(&ou8), @ptrCast(&f), 0, s_q_scale, 0));
 }

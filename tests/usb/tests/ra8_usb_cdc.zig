@@ -40,7 +40,7 @@ test "ra8_usb_cdc_init seeds 9600/8/N/1 line coding on FS" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
-    var coding: c.ra8_usb_cdc_line_coding_t = .{};
+    var coding: c.Ra8UsbCdcLineCoding = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
     try std.testing.expectEqual(@as(u32, 9600), coding.dte_rate);
     try std.testing.expectEqual(@as(u8, 8), coding.data_bits);
@@ -52,7 +52,7 @@ test "ra8_usb_cdc_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_cdc_init(@as(c.ra8_usb_speed_t, 9)),
+        c.ra8_usb_cdc_init(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -88,13 +88,13 @@ test "CDC API rejects calls before init" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_cdc_recv(&buf, &len));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_cdc_deinit());
 
-    var coding: c.ra8_usb_cdc_line_coding_t = .{};
+    var coding: c.Ra8UsbCdcLineCoding = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_cdc_get_line_coding(&coding));
     var dtr: bool = false;
     var rts: bool = false;
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_cdc_get_line_state(&dtr, &rts));
 
-    var setup: c.ra8_usb_setup_t = .{};
+    var setup: c.Ra8UsbSetup = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_cdc_handle_setup(&setup));
 }
 
@@ -102,7 +102,7 @@ test "ra8_usb_cdc_handle_setup updates DTR/RTS" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
-    var setup: c.ra8_usb_setup_t = .{
+    var setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_t_bmreq_class_out,
         .b_request = @intCast(c.k_ra8_cdc_req_set_control_line_state),
         .w_value = @intCast(c.k_ra8_cdc_line_state_dtr | c.k_ra8_cdc_line_state_rts),
@@ -128,7 +128,7 @@ test "ra8_usb_cdc_handle_setup ACKs GET_LINE_CODING" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
-    const setup: c.ra8_usb_setup_t = .{
+    const setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_t_bmreq_class_in,
         .b_request = @intCast(c.k_ra8_cdc_req_get_line_coding),
         .w_value = 0,
@@ -145,7 +145,7 @@ test "ra8_usb_cdc_handle_setup rejects non-class SETUPs" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
-    const setup: c.ra8_usb_setup_t = .{
+    const setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_t_bmreq_std_in,
         .b_request = 0x06,
         .w_value = k_t_wvalue_dev_desc,
@@ -188,7 +188,7 @@ test "cdc MC/DC: line-coding null and short payload gate" {
         k_test_cdc_parity_type,
         k_test_cdc_data_bits,
     };
-    var coding: c.ra8_usb_cdc_line_coding_t = .{};
+    var coding: c.Ra8UsbCdcLineCoding = .{};
 
     hal.usb.ra8_usb_cdc_test_apply_line_coding(null, k_test_cdc_coding_len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
@@ -214,7 +214,7 @@ test "cdc MC/DC: init / send / handle_setup compound decisions" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_cdc_init(@as(c.ra8_usb_speed_t, k_test_cdc_speed_bad)),
+        c.ra8_usb_cdc_init(@as(c.Ra8UsbSpeed, k_test_cdc_speed_bad)),
     );
 
     prep();
@@ -227,7 +227,7 @@ test "cdc MC/DC: init / send / handle_setup compound decisions" {
     const b_v2 = c.ra8_usb_cdc_send(&buf, 4);
     try std.testing.expect(b_v2 != c.k_ra8_err_invalid_arg);
 
-    var setup: c.ra8_usb_setup_t = .{
+    var setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_test_cdc_iface_class,
         .b_request = @intCast(c.k_ra8_cdc_req_set_control_line_state),
         .w_value = 0,

@@ -14,20 +14,20 @@ const k_test_arb_arc_max: u32 = 64;
 const k_test_arb_arc_over: u32 = 65;
 
 var s_mock_stored: u32 = 0;
-var s_mock_read_result: c.ra8_err_t = 0;
-var s_mock_commit_result: c.ra8_err_t = 0;
+var s_mock_read_result: c.Ra8Err = 0;
+var s_mock_commit_result: c.Ra8Err = 0;
 var s_mock_commit_called: bool = false;
 var s_mock_committed: u32 = 0;
 
-fn mockRead(out_min_version: [*c]u32) callconv(.c) c.ra8_err_t {
+fn mockRead(out_min_version: ?*u32) callconv(.c) c.Ra8Err {
     if (out_min_version == null) {
         return c.k_ra8_err_null_ptr;
     }
-    out_min_version[0] = s_mock_stored;
+    out_min_version.?.* = s_mock_stored;
     return s_mock_read_result;
 }
 
-fn mockCommit(new_version: u32) callconv(.c) c.ra8_err_t {
+fn mockCommit(new_version: u32) callconv(.c) c.Ra8Err {
     s_mock_committed = new_version;
     s_mock_commit_called = true;
     return s_mock_commit_result;

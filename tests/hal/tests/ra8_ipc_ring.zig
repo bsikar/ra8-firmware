@@ -45,7 +45,7 @@ fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) callc
     s_ipc_cb_last_ctx = ctx;
 }
 
-fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: c.ra8_ipc_irq_event_id_t) callconv(.c) void {
+fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: c.Ra8IpcIrqEventId) callconv(.c) void {
     s_ipc_irq_cb_count += 1;
     s_ipc_irq_cb_last_channel = channel;
     s_ipc_irq_cb_last_event = @intCast(event_id);
@@ -74,7 +74,7 @@ fn prep() void {
     _ = c.ra8_ipc_attach_nmi_handler(null, null);
 }
 
-fn makeCfg(channel: u8) c.ra8_ipc_config_t {
+fn makeCfg(channel: u8) c.Ra8IpcConfig {
     return .{
         .channel = channel,
         .reset_fifo = true,
@@ -83,7 +83,7 @@ fn makeCfg(channel: u8) c.ra8_ipc_config_t {
     };
 }
 
-fn makeRing() c.ra8_ipc_ring_t {
+fn makeRing() c.Ra8IpcRing {
     return .{
         .slots = &s_ring_slots,
         .head = &s_ring_head,
@@ -143,7 +143,7 @@ test "ipc ring init bad params" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_ring_init(&r));
 
     r = makeRing();
-    r.notify_id = @as(c.ra8_ipc_irq_event_id_t, c.k_ra8_ipc_irq_event_count);
+    r.notify_id = @as(c.Ra8IpcIrqEventId, c.k_ra8_ipc_irq_event_count);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_ring_init(&r));
 }
 
@@ -294,21 +294,21 @@ test "ipc MC/DC: can_access + dispatch 2-cond decisions" {
     const live_bit: u32 = @as(u32, 1) << (@as(u5, @intCast(c.k_ra8_ipc_attr_shift_ir_base)) + @as(u5, k_ra8_ipc_test_ch_mid));
     sar.* = live_bit;
     par.* = live_bit;
-    const want_v1: c.ra8_ipc_attr_t = .{
+    const want_v1: c.Ra8IpcAttr = .{
         .world = c.k_ra8_ipc_world_non_secure,
         .access = c.k_ra8_ipc_access_unprivileged,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_can_access(k_ra8_ipc_test_ch_mid, &want_v1, &ok));
     try std.testing.expect(ok);
 
-    const want_v2: c.ra8_ipc_attr_t = .{
+    const want_v2: c.Ra8IpcAttr = .{
         .world = c.k_ra8_ipc_world_secure,
         .access = c.k_ra8_ipc_access_unprivileged,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_can_access(k_ra8_ipc_test_ch_mid, &want_v2, &ok));
     try std.testing.expect(!ok);
 
-    const want_v3: c.ra8_ipc_attr_t = .{
+    const want_v3: c.Ra8IpcAttr = .{
         .world = c.k_ra8_ipc_world_non_secure,
         .access = c.k_ra8_ipc_access_privileged,
     };

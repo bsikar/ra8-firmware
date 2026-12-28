@@ -40,7 +40,7 @@ fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) callc
     s_ipc_cb_last_ctx = ctx;
 }
 
-fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: c.ra8_ipc_irq_event_id_t) callconv(.c) void {
+fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: c.Ra8IpcIrqEventId) callconv(.c) void {
     s_ipc_irq_cb_count += 1;
     s_ipc_irq_cb_last_channel = channel;
     s_ipc_irq_cb_last_event = @intCast(event_id);
@@ -73,7 +73,7 @@ fn prep() void {
     _ = c.ra8_ipc_attach_nmi_handler(null, null);
 }
 
-fn makeCfg(channel: u8) c.ra8_ipc_config_t {
+fn makeCfg(channel: u8) c.Ra8IpcConfig {
     return .{
         .channel = channel,
         .reset_fifo = true,
@@ -130,7 +130,7 @@ test "ipc per-event handler fires per line" {
             c.k_ra8_ok,
             c.ra8_ipc_attach_event_handler(
                 k_ra8_ipc_test_ch_first,
-                @as(c.ra8_ipc_irq_event_id_t, @intCast(i)),
+                @as(c.Ra8IpcIrqEventId, @intCast(i)),
                 stubIpcIrqCb,
                 @ptrFromInt(k_ra8_ipc_test_irq_ctx),
             ),
@@ -153,7 +153,7 @@ test "ipc per-event handler fires per line" {
         c.k_ra8_err_invalid_arg,
         c.ra8_ipc_attach_event_handler(
             k_ra8_ipc_test_ch_first,
-            @as(c.ra8_ipc_irq_event_id_t, c.k_ra8_ipc_irq_event_count),
+            @as(c.Ra8IpcIrqEventId, c.k_ra8_ipc_irq_event_count),
             stubIpcIrqCb,
             null,
         ),

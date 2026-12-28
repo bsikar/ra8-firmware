@@ -21,7 +21,7 @@ fn resetWorld() void {
 test "acmphs_compare: bring-up ok" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_init());
-    const cfg: c.ra8_acmphs_cfg_t = .{
+    const cfg: c.Ra8AcmphsCfg = .{
         .ivpsel = 0,
         .ivrefsel = 0,
         .edge = c.k_ra8_acmphs_edge_none,
@@ -36,7 +36,7 @@ test "acmphs_compare: bring-up ok" {
 test "acmphs_compare: read_output returns legal value" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_init());
-    const cfg: c.ra8_acmphs_cfg_t = .{
+    const cfg: c.Ra8AcmphsCfg = .{
         .ivpsel = 0,
         .ivrefsel = 0,
         .edge = c.k_ra8_acmphs_edge_none,
@@ -44,7 +44,7 @@ test "acmphs_compare: read_output returns legal value" {
         .invert_out = false,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(k_test_acmphs_app_channel, &cfg));
-    var lv: c.ra8_level_t = c.k_ra8_level_low;
+    var lv: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_read_output(k_test_acmphs_app_channel, &lv));
     try std.testing.expect(lv == c.k_ra8_level_low or lv == c.k_ra8_level_high);
 }
@@ -62,6 +62,6 @@ test "acmphs_compare: null cfg rejected" {
 test "acmphs_compare: bad channel rejected" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_init());
-    var lv: c.ra8_level_t = c.k_ra8_level_low;
+    var lv: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expect(c.ra8_acmphs_read_output(k_test_acmphs_app_bad_ch, &lv) != c.k_ra8_ok);
 }

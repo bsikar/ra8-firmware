@@ -59,12 +59,12 @@ test "psa deinit without init" {
 
 test "psa import without init" {
     _ = c.fw_crypto_deinit();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,
     };
-    var k: c.fw_psa_key_t = @ptrFromInt(1);
+    var k: c.FwPsaKey = @ptrFromInt(1);
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
         c.fw_psa_key_import(&k, &attr, &k_test_aes_key, k_test_aes_key.len),
@@ -75,12 +75,12 @@ test "psa import without init" {
 test "psa import invalid args" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_psa_key_import(null, &attr, &k_test_aes_key, k_test_aes_key.len));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_psa_key_import(&k, null, &k_test_aes_key, k_test_aes_key.len));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_psa_key_import(&k, &attr, null, k_psa_test_aes_key_len));
@@ -89,7 +89,7 @@ test "psa import invalid args" {
     const big: [k_psa_test_oversize_len]u8 = @splat(k_psa_fill_plaintext);
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_psa_key_import(&k, &attr, &big, big.len));
 
-    const no_use: c.fw_psa_key_attr_t = .{
+    const no_use: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_none,
@@ -100,12 +100,12 @@ test "psa import invalid args" {
 test "psa import + destroy round trip" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&k, &attr, &k_test_aes_key, k_test_aes_key.len));
     try std.testing.expect(k != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_destroy(k));
@@ -115,18 +115,18 @@ test "psa import + destroy round trip" {
 test "psa pool exhaustion" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt,
     };
-    var handles: [c.k_ra8_psa_max_keys]c.fw_psa_key_t = undefined;
+    var handles: [c.k_ra8_psa_max_keys]c.FwPsaKey = undefined;
     for (0..c.k_ra8_psa_max_keys) |i| {
         handles[i] = null;
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&handles[i], &attr, &k_test_aes_key, k_test_aes_key.len));
         try std.testing.expect(handles[i] != null);
     }
-    var over: c.fw_psa_key_t = null;
+    var over: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_psa_key_import(&over, &attr, &k_test_aes_key, k_test_aes_key.len));
     try std.testing.expect(over == null);
 
@@ -140,7 +140,7 @@ test "psa destroy invalid handle" {
     defer teardown();
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_psa_key_destroy(null));
     var fake: u8 align(8) = 0;
-    const bogus: c.fw_psa_key_t = @ptrCast(&fake);
+    const bogus: c.FwPsaKey = @ptrCast(&fake);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_psa_key_destroy(bogus));
 }
 
@@ -171,12 +171,12 @@ test "psa sha-256 invalid args" {
 test "psa sign + verify round trip" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_ecc_p256_priv,
         .alg = c.k_ra8_psa_alg_ecdsa_sha_256,
         .usage = c.k_ra8_psa_usage_sign | c.k_ra8_psa_usage_verify,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&k, &attr, &k_test_ecdsa_key, k_test_ecdsa_key.len));
 
     const msg = "abc";
@@ -204,12 +204,12 @@ test "psa sign + verify round trip" {
 test "psa sign wrong alg" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_ecc_p256_priv,
         .alg = c.k_ra8_psa_alg_ecdsa_sha_256,
         .usage = c.k_ra8_psa_usage_sign,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&k, &attr, &k_test_ecdsa_key, k_test_ecdsa_key.len));
     const hash: [c.k_ra8_psa_sha256_len]u8 = @splat(0);
     var sig: [c.k_ra8_psa_max_sig_bytes]u8 = undefined;
@@ -221,12 +221,12 @@ test "psa sign wrong alg" {
 test "psa aead encrypt + decrypt round trip" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&k, &attr, &k_test_aes_key, k_test_aes_key.len));
 
     const plain = [k_psa_test_plain_len]u8{ 'h', 'e', 'l', 'l', 'o', '!', '!', 0 };
@@ -253,12 +253,12 @@ test "psa aead encrypt + decrypt round trip" {
 test "psa aead decrypt detects a tampered tag" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&k, &attr, &k_test_aes_key, k_test_aes_key.len));
 
     const plain = [k_psa_test_plain_len]u8{ 'h', 'e', 'l', 'l', 'o', '!', '!', 0 };
@@ -283,12 +283,12 @@ test "psa aead decrypt detects a tampered tag" {
 test "psa aead invalid args" {
     try prepInit();
     defer teardown();
-    const attr: c.fw_psa_key_attr_t = .{
+    const attr: c.FwPsaKeyAttr = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
         .usage = c.k_ra8_psa_usage_encrypt | c.k_ra8_psa_usage_decrypt,
     };
-    var k: c.fw_psa_key_t = null;
+    var k: c.FwPsaKey = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_key_import(&k, &attr, &k_test_aes_key, k_test_aes_key.len));
 
     var out: [k_t_out_cap]u8 = undefined;

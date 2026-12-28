@@ -20,7 +20,7 @@ const MemDisk = struct {
 var s_disk: MemDisk = .{};
 var s_disk_bytes: [@as(usize, k_disk_blocks) * @as(usize, k_disk_block_size)]u8 = @splat(0);
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]u8) callconv(.c) c.Ra8Err {
     const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + @as(u64, count) > @as(u64, disk.block_count)) {
@@ -32,7 +32,7 @@ fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]u8) callconv(.c)
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]const u8) callconv(.c) c.Ra8Err {
     const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + @as(u64, count) > @as(u64, disk.block_count)) {
@@ -44,7 +44,7 @@ fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]const u8) callc
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count_opt: ?*u64, block_size_opt: ?*u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count_opt: ?*u64, block_size_opt: ?*u32) callconv(.c) c.Ra8Err {
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
     const block_count = block_count_opt orelse return c.k_ra8_err_null_ptr;
     const block_size = block_size_opt orelse return c.k_ra8_err_null_ptr;
@@ -53,29 +53,29 @@ fn memCapacity(ctx: ?*anyopaque, block_count_opt: ?*u64, block_size_opt: ?*u32) 
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
     .ctx = &s_disk,
 };
 
-fn freshVolume() !*c.ra8_fs_mount_t {
+fn freshVolume() !*c.Ra8FsMount {
     s_disk_bytes = @splat(0);
     s_disk.block_count = k_disk_blocks;
     s_disk.bytes = &s_disk_bytes;
 
-    var opts: c.ra8_fs_format_opts_t = .{};
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "SHELF";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
 
-    var mount: ?*c.ra8_fs_mount_t = null;
+    var mount: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &mount));
     return mount.?;
 }
 
-fn teardown(mount: *c.ra8_fs_mount_t) !void {
+fn teardown(mount: *c.Ra8FsMount) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
     s_disk.bytes = null;
 }
@@ -116,7 +116,7 @@ fn shcFind(sc: *const ShcScan, want: []const u8) i32 {
     return -1;
 }
 
-fn putFile(mount: *c.ra8_fs_mount_t, name: [*:0]const u8, body: []const u8) !void {
+fn putFile(mount: *c.Ra8FsMount, name: [*:0]const u8, body: []const u8) !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_fs_write_file(mount, name, body.ptr, @intCast(body.len)),
@@ -178,7 +178,7 @@ test "shelf: long book names discovered + openable through a mount" {
 
     // Every discovered name opens -- the discovery name is the on-card name.
     for (0..sc.count) |i| {
-        var file: ?*c.ra8_fs_file_t = null;
+        var file: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(
             c.k_ra8_ok,
             c.ra8_fs_open(mount, @ptrCast(&sc.name[i]), c.k_ra8_fs_mode_read, &file),

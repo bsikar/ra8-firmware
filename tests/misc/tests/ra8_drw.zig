@@ -31,7 +31,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_drw_config_t {
+fn makeCfg() c.Ra8DrwConfig {
     return .{
         .framebuffer_addr = k_ra8_drw_test_fb_addr_lo,
         .pitch_px = k_ra8_drw_test_pitch_px,
@@ -198,7 +198,7 @@ test "drw cache_flush sets bits" {
 
 test "drw set_gradient writes COLOR1+COLOR2" {
     prep();
-    const g: c.ra8_drw_gradient_t = .{
+    const g: c.Ra8DrwGradient = .{
         .color1_argb8888 = k_ra8_drw_test_rect_color,
         .color2_argb8888 = k_ra8_drw_test_color2,
     };
@@ -225,12 +225,12 @@ test "drw set_pattern + enable bits" {
 
 test "drw set_blend full source-over" {
     prep();
-    const pre: c.ra8_drw_gradient_t = .{
+    const pre: c.Ra8DrwGradient = .{
         .color1_argb8888 = 0x00112233,
         .color2_argb8888 = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_gradient(&pre));
-    const b: c.ra8_drw_blend_t = .{
+    const b: c.Ra8DrwBlend = .{
         .use_alpha_channel = true,
         .src_factor = true,
         .dst_factor = true,

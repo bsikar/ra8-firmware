@@ -12,18 +12,18 @@ const k_test_fslx_block_count: u64 = 256;
 const k_test_fslx_block_size: u32 = 512;
 const k_test_fslx_sci_chan: u8 = 8;
 
-fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = lba;
     if (buf == null) {
         return c.k_ra8_err_null_ptr;
     }
     const total: usize = @as(usize, count) * k_test_fslx_block_size;
-    @memset(buf[0..total], 0);
+    @memset(buf.?[0..total], 0);
     return c.k_ra8_ok;
 }
 
-fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = lba;
     _ = count;
@@ -31,18 +31,18 @@ fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) cal
     return c.k_ra8_ok;
 }
 
-fn mockGetCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn mockGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     if (block_count == null or block_size == null) {
         return c.k_ra8_err_null_ptr;
     }
-    block_count.* = k_test_fslx_block_count;
-    block_size.* = k_test_fslx_block_size;
+    block_count.?.* = k_test_fslx_block_count;
+    block_size.?.* = k_test_fslx_block_size;
     return c.k_ra8_ok;
 }
 
-fn makeMockBackend() c.ra8_fs_backend_t {
-    var b: c.ra8_fs_backend_t = .{};
+fn makeMockBackend() c.Ra8FsBackend {
+    var b: c.Ra8FsBackend = .{};
     b.read_block = mockReadBlock;
     b.write_block = mockWriteBlock;
     b.get_capacity = mockGetCapacity;
@@ -69,7 +69,7 @@ test "fslx_demo: pre-kernel CGC + clock readback" {
 // MC/DC: Compound decision `backend == NULL || out_handle == NULL` (backend == NULL vector).
 test "fslx_demo: mount(NULL backend) rejected" {
     resetWorld();
-    var handle: ?*c.ra8_fs_mount_t = null;
+    var handle: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_mount(null, &handle));
 }
 
@@ -83,7 +83,7 @@ test "fslx_demo: mount(NULL out_handle) rejected" {
 test "fslx_demo: mount of unformatted device fails" {
     resetWorld();
     const backend = makeMockBackend();
-    var handle: ?*c.ra8_fs_mount_t = null;
+    var handle: ?*c.Ra8FsMount = null;
     try std.testing.expect(c.ra8_fs_mount(&backend, &handle) != c.k_ra8_ok);
 }
 
@@ -92,7 +92,7 @@ test "fslx_demo: mount rejects backend with NULL get_capacity" {
     resetWorld();
     var backend = makeMockBackend();
     backend.get_capacity = null;
-    var handle: ?*c.ra8_fs_mount_t = null;
+    var handle: ?*c.Ra8FsMount = null;
     try std.testing.expect(c.ra8_fs_mount(&backend, &handle) != c.k_ra8_ok);
 }
 

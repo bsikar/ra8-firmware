@@ -16,19 +16,19 @@ const DepFault = enum(u8) {
 
 var s_dep_fault: DepFault = .none;
 
-extern "c" fn __real_ra8_pwr_init() c.ra8_err_t;
-extern "c" fn __real_ra8_isr_init() c.ra8_err_t;
-extern "c" fn __real_ra8_dma_init() c.ra8_err_t;
+extern "c" fn __real_ra8_pwr_init() c.Ra8Err;
+extern "c" fn __real_ra8_isr_init() c.Ra8Err;
+extern "c" fn __real_ra8_dma_init() c.Ra8Err;
 
-export fn __wrap_ra8_pwr_init() callconv(.c) c.ra8_err_t {
+export fn __wrap_ra8_pwr_init() callconv(.c) c.Ra8Err {
     return if (s_dep_fault == .pwr) c.k_ra8_err_hw_timeout else __real_ra8_pwr_init();
 }
 
-export fn __wrap_ra8_isr_init() callconv(.c) c.ra8_err_t {
+export fn __wrap_ra8_isr_init() callconv(.c) c.Ra8Err {
     return if (s_dep_fault == .isr) c.k_ra8_err_hw_timeout else __real_ra8_isr_init();
 }
 
-export fn __wrap_ra8_dma_init() callconv(.c) c.ra8_err_t {
+export fn __wrap_ra8_dma_init() callconv(.c) c.Ra8Err {
     return if (s_dep_fault == .dma) c.k_ra8_err_hw_timeout else __real_ra8_dma_init();
 }
 

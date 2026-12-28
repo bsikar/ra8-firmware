@@ -22,7 +22,7 @@ fn prep() !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
 }
 
-fn bind(bd: *c.ra8_io_blockdev_t, state: *c.ra8_io_blockdev_usbmsc_state_t) !void {
+fn bind(bd: *c.Ra8IoBlockdev, state: *c.Ra8IoBlockdevUsbmscState) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_usbmsc_init(bd, state, k_test_usbmsc_lun));
 }
 
@@ -30,8 +30,8 @@ test "usbmsc_init guards + bind" {
     try prep();
     defer _ = c.ra8_usb_hmsc_close();
 
-    var state: c.ra8_io_blockdev_usbmsc_state_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
+    var state: c.Ra8IoBlockdevUsbmscState = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_usbmsc_init(null, &state, k_test_usbmsc_lun));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_usbmsc_init(&bd, null, k_test_usbmsc_lun));
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_io_blockdev_usbmsc_init(&bd, &state, k_test_usbmsc_lun_reject));
@@ -47,8 +47,8 @@ test "usbmsc read bounds the run and forwards the bound LUN" {
     try prep();
     defer _ = c.ra8_usb_hmsc_close();
 
-    var state: c.ra8_io_blockdev_usbmsc_state_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
+    var state: c.Ra8IoBlockdevUsbmscState = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     var buf: [k_test_usbmsc_block_bytes]u8 = @splat(0);
     try bind(&bd, &state);
 
@@ -64,8 +64,8 @@ test "usbmsc write bounds the run and forwards the bound LUN" {
     try prep();
     defer _ = c.ra8_usb_hmsc_close();
 
-    var state: c.ra8_io_blockdev_usbmsc_state_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
+    var state: c.Ra8IoBlockdevUsbmscState = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     var buf: [k_test_usbmsc_block_bytes]u8 = @splat(0);
     try bind(&bd, &state);
 
@@ -81,9 +81,9 @@ test "usbmsc get_caps propagates the class-layer refusal" {
     try prep();
     defer _ = c.ra8_usb_hmsc_close();
 
-    var state: c.ra8_io_blockdev_usbmsc_state_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
-    var caps: c.ra8_io_blockdev_caps_t = .{};
+    var state: c.Ra8IoBlockdevUsbmscState = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var caps: c.Ra8IoBlockdevCaps = .{};
     try bind(&bd, &state);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_get_caps(&bd, &caps));
@@ -99,8 +99,8 @@ test "usbmsc erase is unsupported and sync is a no-op" {
     try prep();
     defer _ = c.ra8_usb_hmsc_close();
 
-    var state: c.ra8_io_blockdev_usbmsc_state_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
+    var state: c.Ra8IoBlockdevUsbmscState = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     try bind(&bd, &state);
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_blockdev_erase(&bd, 0, k_test_usbmsc_one_block));
@@ -111,9 +111,9 @@ test "usbmsc vtable ops reject a lost backend context" {
     try prep();
     defer _ = c.ra8_usb_hmsc_close();
 
-    var state: c.ra8_io_blockdev_usbmsc_state_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
-    var caps: c.ra8_io_blockdev_caps_t = .{};
+    var state: c.Ra8IoBlockdevUsbmscState = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var caps: c.Ra8IoBlockdevCaps = .{};
     var buf: [k_test_usbmsc_block_bytes]u8 = @splat(0);
     try bind(&bd, &state);
     bd.ctx = null;
@@ -127,8 +127,8 @@ test "usbmsc vtable ops reject a NULL buffer through the backend seam" {
     try prep();
     defer _ = c.ra8_usb_hmsc_close();
 
-    var state: c.ra8_io_blockdev_usbmsc_state_t = .{};
-    var bd: c.ra8_io_blockdev_t = .{};
+    var state: c.Ra8IoBlockdevUsbmscState = .{};
+    var bd: c.Ra8IoBlockdev = .{};
     try bind(&bd, &state);
 
     const iface: *const ra8_io.blockdev.Iface = @ptrCast(@alignCast(bd.iface.?));

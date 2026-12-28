@@ -8,7 +8,7 @@ const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
 // ---- fw_core.err -----------------------------------------------------------
-pub const ra8_err_t = fw_core.err.ra8_err_t;
+pub const Ra8Err = fw_core.err.ra8_err_t;
 pub const k_ra8_ok = fw_core.err.k_ra8_ok;
 pub const k_ra8_fail = fw_core.err.k_ra8_fail;
 pub const k_ra8_err_no_mem = fw_core.err.k_ra8_err_no_mem;
@@ -69,46 +69,46 @@ pub const k_ra8_err_decomp_iterations = fw_core.err.k_ra8_err_decomp_iterations;
 // ---- Host fake MMAP / MMIO / xSPI flash seams ------------------------------
 pub extern fn ra8_fake_mmap_reset() callconv(.c) void;
 
-pub const ra8_fake_mmio_limits_t = u8;
-pub const k_ra8_fake_mmio_max_faults: ra8_fake_mmio_limits_t = 8;
+pub const Ra8FakeMmioLimits = u8;
+pub const k_ra8_fake_mmio_max_faults: Ra8FakeMmioLimits = 8;
 
 pub extern fn ra8_fake_mmio_reset() callconv(.c) void;
-pub extern fn ra8_fake_mmio_fail_wait(reg: ?*const volatile anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_mmio_satisfy_after(reg: ?*const volatile anyopaque, n: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_mmio_fail_nth_wait(reg: ?*const volatile anyopaque, n: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_fake_mmio_fail_wait(reg: ?*const volatile anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_fake_mmio_satisfy_after(reg: ?*const volatile anyopaque, n: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_fake_mmio_fail_nth_wait(reg: ?*const volatile anyopaque, n: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_fake_mmio_set_poll_hook(hook: ?*const fn () callconv(.c) void) callconv(.c) void;
 pub extern fn ra8_fake_mmio_set_wait_hook(hook: ?*const fn (?*const volatile anyopaque, u32) callconv(.c) void) callconv(.c) void;
 
-pub const ra8_fake_xspi_flash_vals_t = u32;
-pub const k_ra8_fake_xspi_flash_bytes: ra8_fake_xspi_flash_vals_t = 0x1000000;
-pub const k_ra8_fake_xspi_flash_jedec_id: ra8_fake_xspi_flash_vals_t = 0x9D5A1A;
-pub const k_ra8_fake_xspi_flash_status_idle: ra8_fake_xspi_flash_vals_t = 0x02;
-pub const k_ra8_fake_xspi_flash_busy_forever: ra8_fake_xspi_flash_vals_t = 0xFFFFFFFF;
+pub const Ra8FakeXspiFlashVals = u32;
+pub const k_ra8_fake_xspi_flash_bytes: Ra8FakeXspiFlashVals = 0x1000000;
+pub const k_ra8_fake_xspi_flash_jedec_id: Ra8FakeXspiFlashVals = 0x9D5A1A;
+pub const k_ra8_fake_xspi_flash_status_idle: Ra8FakeXspiFlashVals = 0x02;
+pub const k_ra8_fake_xspi_flash_busy_forever: Ra8FakeXspiFlashVals = 0xFFFFFFFF;
 
 pub extern fn ra8_fake_xspi_flash_install() callconv(.c) void;
-pub extern fn ra8_fake_xspi_flash_set_busy_polls(instance: u8, n: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_fake_xspi_flash_set_busy_polls(instance: u8, n: u32) callconv(.c) Ra8Err;
 
 // ---- Host fake time / world seams ------------------------------------------
 pub extern fn ra8_fake_time_reset() callconv(.c) void;
 pub extern fn ra8_fake_time_advance_ms(n: u32) callconv(.c) void;
 
-pub const ra8_fake_world_limits_t = u8;
-pub const k_ra8_fake_world_max_regions: ra8_fake_world_limits_t = 16;
+pub const Ra8FakeWorldLimits = u8;
+pub const k_ra8_fake_world_max_regions: Ra8FakeWorldLimits = 16;
 
-pub const ra8_fake_world_attr_t = u8;
-pub const k_ra8_fake_world_attr_secure: ra8_fake_world_attr_t = 0;
-pub const k_ra8_fake_world_attr_ns: ra8_fake_world_attr_t = 1;
+pub const Ra8FakeWorldAttr = u8;
+pub const k_ra8_fake_world_attr_secure: Ra8FakeWorldAttr = 0;
+pub const k_ra8_fake_world_attr_ns: Ra8FakeWorldAttr = 1;
 
 pub extern fn ra8_fake_world_reset() callconv(.c) void;
-pub extern fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callconv(.c) bool;
 
 // ---- MSTP ------------------------------------------------------------------
 pub const mstp = soc.mstp;
-pub const ra8_mstp_t = soc.mstp.ra8_mstp_t;
+pub const Ra8Mstp = soc.mstp.ra8_mstp_t;
 pub const ra8_mstp = soc.mstp.ra8_mstp;
-pub const r_mstp_regs_t = soc.mstp.r_mstp_regs_t;
+pub const RMstpRegs = soc.mstp.r_mstp_regs_t;
 
 pub const k_ra8_mstp_sram0 = soc.mstp.k_ra8_mstp_sram0;
 pub const k_ra8_mstp_sram1 = soc.mstp.k_ra8_mstp_sram1;
@@ -182,18 +182,18 @@ pub const k_ra8_mstp_gpt2 = soc.mstp.k_ra8_mstp_gpt2;
 pub const k_ra8_mstp_gpt1 = soc.mstp.k_ra8_mstp_gpt1;
 pub const k_ra8_mstp_gpt0 = soc.mstp.k_ra8_mstp_gpt0;
 
-pub extern fn ra8_mstp_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_enable(id: ra8_mstp_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_disable(id: ra8_mstp_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_get_refcount(id: ra8_mstp_t, out_ref: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_is_stopped(id: ra8_mstp_t, out_stopped: ?*bool) callconv(.c) ra8_err_t;
+pub extern fn ra8_mstp_init() callconv(.c) Ra8Err;
+pub extern fn ra8_mstp_enable(id: Ra8Mstp) callconv(.c) Ra8Err;
+pub extern fn ra8_mstp_disable(id: Ra8Mstp) callconv(.c) Ra8Err;
+pub extern fn ra8_mstp_get_refcount(id: Ra8Mstp, out_ref: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_mstp_is_stopped(id: Ra8Mstp, out_stopped: ?*bool) callconv(.c) Ra8Err;
 
 // ---- Logging ---------------------------------------------------------------
-pub const ra8_log_byte_sink_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
-pub extern fn ra8_log_emit_error(tag: [*c]const u8, message: [*c]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_warn(tag: [*c]const u8, message: [*c]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_info(tag: [*c]const u8, message: [*c]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_error_val(tag: [*c]const u8, message: [*c]const u8, value: u32) callconv(.c) void;
-pub extern fn ra8_log_emit_info_val(tag: [*c]const u8, message: [*c]const u8, value: u32) callconv(.c) void;
-pub extern fn ra8_log_emit_debug(tag: [*c]const u8, message: [*c]const u8) callconv(.c) void;
-pub extern fn ra8_log_set_byte_sink(sink: ra8_log_byte_sink_fn_t, ctx: ?*anyopaque) callconv(.c) void;
+pub const Ra8LogByteSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+pub extern fn ra8_log_emit_error(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
+pub extern fn ra8_log_emit_warn(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
+pub extern fn ra8_log_emit_info(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
+pub extern fn ra8_log_emit_error_val(tag: ?[*:0]const u8, message: ?[*:0]const u8, value: u32) callconv(.c) void;
+pub extern fn ra8_log_emit_info_val(tag: ?[*:0]const u8, message: ?[*:0]const u8, value: u32) callconv(.c) void;
+pub extern fn ra8_log_emit_debug(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
+pub extern fn ra8_log_set_byte_sink(sink: Ra8LogByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;

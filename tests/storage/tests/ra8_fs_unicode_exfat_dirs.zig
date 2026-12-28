@@ -27,10 +27,10 @@ const s_showcase_files = [_][*:0]const u8{
     @ptrCast(&ux_util.s_emoji_u8),
 };
 
-fn mountFixture() ![*c]c.ra8_fs_mount_t {
-    var h: [*c]c.ra8_fs_mount_t = null;
+fn mountFixture() !?*c.Ra8FsMount {
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
-    try std.testing.expectEqual(c.k_ra8_fs_type_exfat, h.*.type);
+    try std.testing.expectEqual(c.k_ra8_fs_type_exfat, h.?.type);
     return h;
 }
 
@@ -46,13 +46,13 @@ test "exfat unicode dirs: a non-ASCII folder round-trips" {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, path.ptr));
     }
 
-    var listing: list_util.name_ctx_t = .{};
+    var listing: list_util.NameCtx = .{};
     try std.testing.expectEqual(@as(u32, 3), list_util.internal_list_names(h, "/", &listing));
     for (names) |name| {
         try std.testing.expectEqual(@as(u8, 1), list_util.internal_has_dir(&listing, name));
     }
     dir_util.internal_exfat_verify(h, "unicode_dirs_created");
-    ux_util.internal_unicode_dump_image("unicode_dirs_created", @intCast(h.*.partition_base_lba));
+    ux_util.internal_unicode_dump_image("unicode_dirs_created", @intCast(h.?.partition_base_lba));
 
     for (names) |name| {
         var path_buf: [k_udir_path_cap]u8 = @splat(0);
@@ -60,7 +60,7 @@ test "exfat unicode dirs: a non-ASCII folder round-trips" {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, path.ptr));
     }
 
-    var empty: list_util.name_ctx_t = .{};
+    var empty: list_util.NameCtx = .{};
     try std.testing.expectEqual(@as(u32, 0), list_util.internal_list_names(h, "/", &empty));
     dir_util.internal_exfat_verify(h, "unicode_dirs_removed");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -86,11 +86,11 @@ test "exfat unicode dirs: a nested non-ASCII path resolves" {
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, file.ptr, &payload, k_udir_payload));
 
-    var listing: list_util.name_ctx_t = .{};
+    var listing: list_util.NameCtx = .{};
     try std.testing.expectEqual(@as(u32, 1), list_util.internal_list_names(h, inner.ptr, &listing));
     try std.testing.expectEqualStrings(&s_file_acc, std.mem.sliceTo(&listing.names[0], 0));
 
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     var back: [k_udir_payload]u8 = @splat(0);
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, file.ptr, c.k_ra8_fs_mode_read, &f));
@@ -100,7 +100,7 @@ test "exfat unicode dirs: a nested non-ASCII path resolves" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
     dir_util.internal_exfat_verify(h, "unicode_dirs_nested");
-    ux_util.internal_unicode_dump_image("unicode_dirs_nested", @intCast(h.*.partition_base_lba));
+    ux_util.internal_unicode_dump_image("unicode_dirs_nested", @intCast(h.?.partition_base_lba));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
@@ -114,7 +114,7 @@ test "exfat unicode dirs: an accent distinguishes two folders" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, accented.ptr));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/Caf"));
 
-    var listing: list_util.name_ctx_t = .{};
+    var listing: list_util.NameCtx = .{};
     try std.testing.expectEqual(@as(u32, 2), list_util.internal_list_names(h, "/", &listing));
     try std.testing.expectEqual(@as(u8, 1), list_util.internal_has_dir(&listing, &s_dir_acc));
     try std.testing.expectEqual(@as(u8, 1), list_util.internal_has_dir(&listing, "Caf"));
@@ -124,11 +124,11 @@ test "exfat unicode dirs: an accent distinguishes two folders" {
     try std.testing.expectEqual(c.k_ra8_err_exists, c.ra8_fs_mkdir(h, upper.ptr));
 
     dir_util.internal_exfat_verify(h, "unicode_dirs_no_collision");
-    ux_util.internal_unicode_dump_image("unicode_dirs_no_collision", @intCast(h.*.partition_base_lba));
+    ux_util.internal_unicode_dump_image("unicode_dirs_no_collision", @intCast(h.?.partition_base_lba));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-fn showcasePopulate(h: [*c]c.ra8_fs_mount_t) !void {
+fn showcasePopulate(h: ?*c.Ra8FsMount) !void {
     for (s_showcase_dirs) |dir| {
         var path_buf: [k_udir_path_cap]u8 = @splat(0);
         const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(dir, 0)}, 0);
@@ -150,8 +150,8 @@ fn showcasePopulate(h: [*c]c.ra8_fs_mount_t) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, nested.ptr, &payload, k_udir_payload));
 }
 
-fn showcaseAssertListings(h: [*c]c.ra8_fs_mount_t) !void {
-    var listing: list_util.name_ctx_t = .{};
+fn showcaseAssertListings(h: ?*c.Ra8FsMount) !void {
+    var listing: list_util.NameCtx = .{};
     try std.testing.expectEqual(@as(u32, 5), list_util.internal_list_names(h, "/", &listing));
     for (s_showcase_dirs) |dir| {
         try std.testing.expectEqual(@as(u8, 1), list_util.internal_has_dir(&listing, dir));
@@ -163,7 +163,7 @@ fn showcaseAssertListings(h: [*c]c.ra8_fs_mount_t) !void {
 
     var folder_buf: [k_udir_path_cap]u8 = @splat(0);
     const folder = try std.mem.printSentinel(&folder_buf, "/{s}", .{&s_dir_cyr}, 0);
-    var inside: list_util.name_ctx_t = .{};
+    var inside: list_util.NameCtx = .{};
     try std.testing.expectEqual(@as(u32, 1), list_util.internal_list_names(h, folder.ptr, &inside));
     try std.testing.expectEqualStrings(&s_file_acc, std.mem.sliceTo(&inside.names[0], 0));
 }
@@ -177,6 +177,6 @@ test "exfat unicode dirs: one volume, four scripts, files and folders" {
     try showcaseAssertListings(h);
 
     dir_util.internal_exfat_verify(h, "unicode_showcase");
-    ux_util.internal_unicode_dump_image("unicode_showcase", @intCast(h.*.partition_base_lba));
+    ux_util.internal_unicode_dump_image("unicode_showcase", @intCast(h.?.partition_base_lba));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }

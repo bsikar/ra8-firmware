@@ -28,21 +28,21 @@ fn swapVerdict(got: u32, len: u32, bytes_equal: bool) bool {
     return (got != len) or (!bytes_equal);
 }
 
-fn swapCaptureOk(rep_e: c.ra8_err_t, captured: u32) bool {
+fn swapCaptureOk(rep_e: c.Ra8Err, captured: u32) bool {
     return (rep_e == c.k_ra8_ok) and (captured > 0);
 }
 
 fn swapPrepareVolume(
-    bd: *c.ra8_io_blockdev_t,
+    bd: *c.Ra8IoBlockdev,
     name: [*:0]const u8,
     label: [*:0]const u8,
-    mnt: *?*c.ra8_fs_mount_t,
-) c.ra8_err_t {
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    mnt: *?*c.Ra8FsMount,
+) c.Ra8Err {
+    var be = std.mem.zeroes(c.Ra8FsBackend);
     var err = c.ra8_io_blockdev_as_fs_backend(bd, &be);
     if (err != c.k_ra8_ok) return err;
 
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat12;
     opts.label = label;
     err = c.ra8_fs_format(&be, &opts);
@@ -57,36 +57,36 @@ fn swapPrepareVolume(
     return c.k_ra8_ok;
 }
 
-fn swapWritePayload(file: [*:0]const u8, len: u32) c.ra8_err_t {
+fn swapWritePayload(file: [*:0]const u8, len: u32) c.Ra8Err {
     var i: u32 = 0;
     while (i < len) : (i += 1) {
         s_pay[i] = swapPattern(i);
     }
-    var wf: ?*c.ra8_fs_file_t = null;
+    var wf: ?*c.Ra8FsFile = null;
     var err = c.ra8_io_vfs_open(file, c.k_ra8_fs_mode_write, &wf);
     if (err != c.k_ra8_ok) return err;
 
-    const we = c.ra8_fs_write(wf, &s_pay[0], len);
+    const we = c.ra8_fs_write(wf, @ptrCast(&s_pay[0]), len);
     err = c.ra8_fs_close(wf);
     if (err != c.k_ra8_ok) return err;
     if (we != c.k_ra8_ok) return we;
     return c.k_ra8_ok;
 }
 
-fn swapReadPayload(file: [*:0]const u8, len: u32, got: *u32) c.ra8_err_t {
+fn swapReadPayload(file: [*:0]const u8, len: u32, got: *u32) c.Ra8Err {
     @memset(&s_rb, 0);
-    var rf: ?*c.ra8_fs_file_t = null;
+    var rf: ?*c.Ra8FsFile = null;
     var err = c.ra8_io_vfs_open(file, c.k_ra8_fs_mode_read, &rf);
     if (err != c.k_ra8_ok) return err;
 
-    const re = c.ra8_fs_read(rf, &s_rb[0], len, got);
+    const re = c.ra8_fs_read(rf, @ptrCast(&s_rb[0]), len, got);
     err = c.ra8_fs_close(rf);
     if (err != c.k_ra8_ok) return err;
     if (re != c.k_ra8_ok) return re;
     return c.k_ra8_ok;
 }
 
-fn swapRoundtripFile(file: [*:0]const u8, len: u32, match: *bool) c.ra8_err_t {
+fn swapRoundtripFile(file: [*:0]const u8, len: u32, match: *bool) c.Ra8Err {
     var err = swapWritePayload(file, len);
     if (err != c.k_ra8_ok) return err;
 
@@ -99,7 +99,7 @@ fn swapRoundtripFile(file: [*:0]const u8, len: u32, match: *bool) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-fn swapReleaseVolume(name: [*:0]const u8, mnt: ?*c.ra8_fs_mount_t) c.ra8_err_t {
+fn swapReleaseVolume(name: [*:0]const u8, mnt: ?*c.Ra8FsMount) c.Ra8Err {
     var err = c.ra8_io_vfs_unmount(name);
     if (err != c.k_ra8_ok) return err;
 
@@ -110,14 +110,14 @@ fn swapReleaseVolume(name: [*:0]const u8, mnt: ?*c.ra8_fs_mount_t) c.ra8_err_t {
 }
 
 fn runBackend(
-    bd: *c.ra8_io_blockdev_t,
+    bd: *c.Ra8IoBlockdev,
     name: [*:0]const u8,
     label: [*:0]const u8,
     file: [*:0]const u8,
     len: u32,
-    log: *c.ra8_io_stream_t,
-) c.ra8_err_t {
-    var mnt: ?*c.ra8_fs_mount_t = null;
+    log: *c.Ra8IoStream,
+) c.Ra8Err {
+    var mnt: ?*c.Ra8FsMount = null;
     var err = swapPrepareVolume(bd, name, label, &mnt);
     if (err != c.k_ra8_ok) return err;
 
@@ -180,26 +180,26 @@ test "swap RAM+xSPI integration" {
     c.ra8_fake_xspi_flash_install();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
 
-    var ram_bd = std.mem.zeroes(c.ra8_io_blockdev_t);
-    var ram_state = std.mem.zeroes(c.ra8_io_blockdev_ram_state_t);
+    var ram_bd = std.mem.zeroes(c.Ra8IoBlockdev);
+    var ram_state = std.mem.zeroes(c.Ra8IoBlockdevRamState);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_blockdev_ram_init(&ram_bd, &ram_state, &s_ram_disk[0], k_t_ram_blocks, false),
+        c.ra8_io_blockdev_ram_init(&ram_bd, &ram_state, @ptrCast(&s_ram_disk[0]), k_t_ram_blocks, false),
     );
 
-    var xspi_bd = std.mem.zeroes(c.ra8_io_blockdev_t);
-    var xspi_state = std.mem.zeroes(c.ra8_io_blockdev_xspi_state_t);
+    var xspi_bd = std.mem.zeroes(c.Ra8IoBlockdev);
+    var xspi_state = std.mem.zeroes(c.Ra8IoBlockdevXspiState);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_blockdev_xspi_init(&xspi_bd, &xspi_state, 0, 0, k_t_xspi_blocks, false),
     );
 
-    var log = std.mem.zeroes(c.ra8_io_stream_t);
-    var log_state = std.mem.zeroes(c.ra8_io_stream_ram_state_t);
+    var log = std.mem.zeroes(c.Ra8IoStream);
+    var log_state = std.mem.zeroes(c.Ra8IoStreamRamState);
     @memset(&s_log_buf, 0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_stream_ram_init(&log, &log_state, &s_log_buf[0], k_t_log_cap),
+        c.ra8_io_stream_ram_init(&log, &log_state, @ptrCast(&s_log_buf), k_t_log_cap),
     );
 
     try std.testing.expectEqual(
@@ -211,8 +211,8 @@ test "swap RAM+xSPI integration" {
         runBackend(&xspi_bd, "xs", "RAIOXS", "xs:/DATA.BIN", k_t_payload, &log),
     );
 
-    var ram_caps = std.mem.zeroes(c.ra8_io_blockdev_caps_t);
-    var xspi_caps = std.mem.zeroes(c.ra8_io_blockdev_caps_t);
+    var ram_caps = std.mem.zeroes(c.Ra8IoBlockdevCaps);
+    var xspi_caps = std.mem.zeroes(c.Ra8IoBlockdevCaps);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&ram_bd, &ram_caps));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&xspi_bd, &xspi_caps));
     try std.testing.expect(!ram_caps.must_erase_before_write);

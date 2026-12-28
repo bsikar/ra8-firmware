@@ -55,32 +55,32 @@ const ListdirCapture = struct {
 
 var s_disk: MemDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_block_size);
     const len: usize = @intCast(count * k_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_block_size);
     const len: usize = @intCast(count * k_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
@@ -154,11 +154,11 @@ fn buildVolumeWithLfn() !void {
     @memset(sfn[k_dir_off_file_size .. k_dir_off_file_size + 4], 0);
 }
 
-fn captureCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn captureCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = attr;
     _ = size;
     const cap: *ListdirCapture = @ptrCast(@alignCast(ctx.?));
-    const span = std.mem.span(name);
+    const span = std.mem.span(name.?);
     const n = @min(span.len, cap.last.len - 1);
     @memset(&cap.last, 0);
     @memcpy(cap.last[0..n], span[0..n]);
@@ -168,10 +168,10 @@ fn captureCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv
 test "fw_fs LFN: open by long name + 8.3 alias" {
     defer freeVolume();
     try buildVolumeWithLfn();
-    var mount: ?*c.ra8_fs_mount_t = null;
+    var mount: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &mount));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "mybook.epub", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "MyBook.EPUB", c.k_ra8_fs_mode_read, &f));
@@ -186,7 +186,7 @@ test "fw_fs LFN: open by long name + 8.3 alias" {
 test "fw_fs LFN: listdir reports the long name" {
     defer freeVolume();
     try buildVolumeWithLfn();
-    var mount: ?*c.ra8_fs_mount_t = null;
+    var mount: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &mount));
 
     var cap: ListdirCapture = .{};

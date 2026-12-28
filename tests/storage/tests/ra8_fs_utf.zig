@@ -221,13 +221,13 @@ test "fw_fs utf: the ASCII-only predicate" {
 
 test "fw_fs utf: an exFAT name slice folds a non-ASCII unit" {
     var entry: [c.k_exfat_entry_bytes]u8 = @splat(0);
-    c.priv_wr16(&entry[c.k_exfat_name_off], k_ut_chunk_mapped);
+    c.priv_wr16(@ptrCast(&entry[c.k_exfat_name_off]), k_ut_chunk_mapped);
     const same = [_]u16{k_ut_chunk_mapped};
     const lowbyte = [_]u16{k_ut_chunk_lowbyte};
     try std.testing.expectEqual(@as(u8, 1), c.priv_exfat_name_chunk_eq(&entry, &same, 0, 1));
     try std.testing.expectEqual(@as(u8, 0), c.priv_exfat_name_chunk_eq(&entry, &lowbyte, 0, 1));
 
-    c.priv_wr16(&entry[c.k_exfat_name_off], k_ut_up_lower_e);
+    c.priv_wr16(@ptrCast(&entry[c.k_exfat_name_off]), k_ut_up_lower_e);
     const upper = [_]u16{k_ut_up_upper_e};
     try std.testing.expectEqual(@as(u8, 1), c.priv_exfat_name_chunk_eq(&entry, &upper, 0, 1));
 }

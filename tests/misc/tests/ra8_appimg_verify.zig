@@ -10,9 +10,9 @@ const fw_app = @import("fw_app");
 extern fn ra8_appimg_ed25519_verify(
     ctx: ?*anyopaque,
     msg: *const fw_app.AppImgMsg,
-    signature: [*c]const u8,
-    public_key: [*c]const u8,
-) callconv(.c) c.ra8_err_t;
+    signature: ?[*]const u8,
+    public_key: ?[*]const u8,
+) callconv(.c) c.Ra8Err;
 
 const k_verify_test_code: u32 = 256;
 const k_verify_test_data: u32 = 128;
@@ -25,22 +25,22 @@ const VerifySpy = struct {
     tail_len: u32 = 0,
     first_byte: u8 = 0,
     key_byte: u8 = 0,
-    answer: c.ra8_err_t = c.k_ra8_ok,
+    answer: c.Ra8Err = c.k_ra8_ok,
 };
 
 fn spyVerify(
     ctx: ?*anyopaque,
     msg: *const fw_app.AppImgMsg,
-    signature: [*c]const u8,
-    public_key: [*c]const u8,
-) callconv(.c) c.ra8_err_t {
+    signature: ?[*]const u8,
+    public_key: ?[*]const u8,
+) callconv(.c) c.Ra8Err {
     _ = signature;
     const spy: *VerifySpy = @ptrCast(@alignCast(ctx.?));
     spy.calls += 1;
     spy.head_len = msg.head_len;
     spy.tail_len = msg.tail_len;
     spy.first_byte = msg.head.?[0];
-    spy.key_byte = public_key[0];
+    spy.key_byte = public_key.?[0];
     return spy.answer;
 }
 

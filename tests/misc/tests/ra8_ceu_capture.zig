@@ -37,8 +37,8 @@ fn prep() void {
     _ = c.ra8_ceu_attach_handler(null, null);
 }
 
-fn makeCfg() c.ra8_ceu_config_t {
-    var cfg = std.mem.zeroes(c.ra8_ceu_config_t);
+fn makeCfg() c.Ra8CeuConfig {
+    var cfg = std.mem.zeroes(c.Ra8CeuConfig);
     cfg.width_px = k_test_ceu_width;
     cfg.height_px = k_test_ceu_height;
     cfg.x_capture_px = k_test_ceu_width;
@@ -217,7 +217,7 @@ test "ceu capture_start_ex full bundle" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
 
-    var bufs = std.mem.zeroes(c.ra8_ceu_buffers_t);
+    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
     bufs.y_top = @ptrFromInt(k_test_ceu_buffer_addr);
     bufs.c_top = @ptrFromInt(k_test_ceu_buffer_b);
     bufs.y_bottom = @ptrFromInt(k_test_ceu_buffer_c);
@@ -236,7 +236,7 @@ test "ceu capture_start_ex misaligned" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    var bufs = std.mem.zeroes(c.ra8_ceu_buffers_t);
+    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
     bufs.y_top = @ptrFromInt(k_test_ceu_buffer_addr);
     bufs.c_top = @ptrFromInt(k_test_ceu_unaligned);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_capture_start_ex(&bufs));
@@ -407,7 +407,7 @@ test "ceu arm MC/DC: image_area!=0 && y_top!=NULL" {
     cfg.capture_format = c.k_ra8_ceu_fmt_data_enable;
     cfg.image_area_size = k_ceu_image_area_bytes;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    const bufs_v2 = std.mem.zeroes(c.ra8_ceu_buffers_t);
+    const bufs_v2 = std.mem.zeroes(c.Ra8CeuBuffers);
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).* = k_ceu_probe_cfwcr_b;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_capture_start_ex(&bufs_v2));
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).*);

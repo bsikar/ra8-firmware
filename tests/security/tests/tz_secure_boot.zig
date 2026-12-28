@@ -29,7 +29,7 @@ const k_test_tz_stale_word: u32 = 0xDEADBEE1;
 fn sauSetup() void {
     c.ra8_fake_mmap_reset();
     const sau = c.ra8_sau_regs();
-    sau.* = std.mem.zeroes(c.r_sau_regs_t);
+    sau.* = std.mem.zeroes(c.RSauRegs);
     sau.*.TYPE = k_test_tz_sregion_count;
     sau.*.RNR = k_test_tz_stale_region;
     sau.*.RBAR = k_test_tz_stale_word;
@@ -117,7 +117,7 @@ test "tz_secure_boot: jump_ns guards + capture (MC/DC reset_entry)" {
         @setRuntimeSafety(false);
         break :blk @ptrFromInt(@intFromPtr(&scratch[1]));
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tz_secure_boot_jump_ns(misaligned));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tz_secure_boot_jump_ns(@ptrCast(misaligned)));
 
     c.ra8_tz_secure_boot_host_reset();
     const happy_vt = [_]u32{ 0x22180000, 0x02080101 };

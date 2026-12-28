@@ -42,7 +42,7 @@ test "vin set_preclip" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const w: hal_vin.ra8_vin_preclip_t = .{
+    const w: hal_vin.Ra8VinPreclip = .{
         .line_start = 4,
         .line_end = 595,
         .pixel_start = 0,
@@ -56,7 +56,7 @@ test "vin set_preclip" {
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal_vin.ra8_vin_set_preclip(null));
 
-    const bad: hal_vin.ra8_vin_preclip_t = .{
+    const bad: hal_vin.Ra8VinPreclip = .{
         .line_start = 100,
         .line_end = 50,
         .pixel_start = 0,
@@ -64,7 +64,7 @@ test "vin set_preclip" {
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_preclip(&bad));
 
-    const huge: hal_vin.ra8_vin_preclip_t = .{
+    const huge: hal_vin.Ra8VinPreclip = .{
         .line_start = 0,
         .line_end = 5000,
         .pixel_start = 0,
@@ -78,7 +78,7 @@ test "vin set_uds_scale" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const s: hal_vin.ra8_vin_uds_scale_t = .{
+    const s: hal_vin.Ra8VinUdsScale = .{
         .v_mantissa = 1,
         .v_fraction = 0x800,
         .h_mantissa = 2,
@@ -93,7 +93,7 @@ test "vin set_uds_scale" {
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal_vin.ra8_vin_set_uds_scale(null));
 
-    const bad: hal_vin.ra8_vin_uds_scale_t = .{
+    const bad: hal_vin.Ra8VinUdsScale = .{
         .v_mantissa = 99,
         .v_fraction = 0,
         .h_mantissa = 0,
@@ -133,7 +133,7 @@ test "vin set_uds_ctrl" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const ctrl: hal_vin.ra8_vin_uds_ctrl_t = .{
+    const ctrl: hal_vin.Ra8VinUdsCtrl = .{
         .b_cb_nearest = true,
         .g_y_nearest = false,
         .r_cr_nearest = true,
@@ -199,7 +199,7 @@ test "vin set_yc_to_rgb" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const ycbcr: hal_vin.ra8_vin_yc_to_rgb_t = .{
+    const ycbcr: hal_vin.Ra8VinYcToRgb = .{
         .y_multiplier = 0x129F,
         .enable_round = true,
         .y_sub = 0x100,
@@ -231,7 +231,7 @@ test "vin set_rgb_to_yc" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const y_row: hal_vin.ra8_vin_rgb_to_yc_chan_t = .{
+    const y_row: hal_vin.Ra8VinRgbToYcChan = .{
         .r_coeff = 0x4D,
         .g_coeff = 0x96,
         .b_coeff = 0x1D,
@@ -250,7 +250,7 @@ test "vin set_rgb_to_yc" {
     try std.testing.expect((yccr3 & c.k_ra8_vin_yc3_hen) != 0);
     try std.testing.expectEqual(@as(u32, 8) << 24, yccr3 & c.k_ra8_vin_yc3_sft);
 
-    const cb_row: hal_vin.ra8_vin_rgb_to_yc_chan_t = .{
+    const cb_row: hal_vin.Ra8VinRgbToYcChan = .{
         .r_coeff = 0x12,
         .g_coeff = 0x34,
         .b_coeff = 0x56,
@@ -261,7 +261,7 @@ test "vin set_rgb_to_yc" {
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_rgb_to_yc(1, &cb_row));
     try std.testing.expectEqual(@as(u32, 0x12), c.ra8_vin_reg32(c.k_ra8_vin_off_cbccr1).* & c.k_ra8_vin_yc1_rp);
 
-    const cr_row: hal_vin.ra8_vin_rgb_to_yc_chan_t = .{
+    const cr_row: hal_vin.Ra8VinRgbToYcChan = .{
         .r_coeff = 0x78,
         .g_coeff = 0x9A,
         .b_coeff = 0xBC,
@@ -278,7 +278,7 @@ test "vin set_rgb_to_yc rejects" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const y_row: hal_vin.ra8_vin_rgb_to_yc_chan_t = .{
+    const y_row: hal_vin.Ra8VinRgbToYcChan = .{
         .r_coeff = 0x4D,
         .g_coeff = 0x96,
         .b_coeff = 0x1D,
@@ -289,7 +289,7 @@ test "vin set_rgb_to_yc rejects" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal_vin.ra8_vin_set_rgb_to_yc(0, null));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_rgb_to_yc(7, &y_row));
 
-    const bad_shift: hal_vin.ra8_vin_rgb_to_yc_chan_t = .{
+    const bad_shift: hal_vin.Ra8VinRgbToYcChan = .{
         .r_coeff = 0,
         .g_coeff = 0,
         .b_coeff = 0,
@@ -345,7 +345,7 @@ test "vin set_data_mode" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const m: hal_vin.ra8_vin_data_mode_t = .{
+    const m: hal_vin.Ra8VinDataMode = .{
         .conv_mode = c.k_ra8_vin_dtmd_yc_separated,
         .alpha_bit = true,
         .byte_swap = true,
@@ -376,7 +376,7 @@ test "vin set_csi_input" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const in: hal_vin.ra8_vin_csi_input_t = .{
+    const in: hal_vin.Ra8VinCsiInput = .{
         .virtual_channel = 2,
         .data_type = c.k_ra8_vin_csi_dt_rgb888,
         .zero_extend = true,
@@ -399,7 +399,7 @@ test "vin set_field_detect" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    const d: hal_vin.ra8_vin_field_detect_t = .{
+    const d: hal_vin.Ra8VinFieldDetect = .{
         .enable = true,
         .even_field_sel = true,
         .even_field_num = k_ra8_vin_test_field_even_one,
@@ -467,7 +467,7 @@ test "vin module status" {
     const synthetic: u32 = c.k_ra8_vin_ms_ca | (@as(u32, 2) << 3) | (@as(u32, 1) << 19) | c.k_ra8_vin_ms_av;
     c.ra8_vin_reg32(c.k_ra8_vin_off_ms).* = synthetic;
 
-    var s: hal_vin.ra8_vin_module_status_t = .{};
+    var s: hal_vin.Ra8VinModuleStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_get_module_status(&s));
     try std.testing.expect(s.capture_active);
     try std.testing.expect(s.active_video);

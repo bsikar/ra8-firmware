@@ -15,17 +15,17 @@ const k_fill_byte: u8 = 0x5A;
 
 var g_pool: [k_pool_bytes]u8 align(64) = @splat(0);
 
-fn internalFreshArena(arena: *c.fw_arena_t) !void {
+fn internalFreshArena(arena: *c.FwArena) !void {
     @memset(&g_pool, k_fill_byte);
     arena.* = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(arena, &g_pool, g_pool.len));
 }
 
 test "a carve binds the published budget and nothing more" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_imgdec_scratch_carve(&scratch, &arena, k_budget_bytes, c.k_ra8_imgdec_scratch_align),
@@ -43,10 +43,10 @@ test "a carve binds the published budget and nothing more" {
 }
 
 test "the carved block is the scratch's whole store" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_carve(&scratch, &arena, k_budget_bytes, 0));
 
     const whole = c.fw_imgdec_scratch_alloc(&scratch, k_budget_bytes);
@@ -65,13 +65,13 @@ test "the carved block is the scratch's whole store" {
 }
 
 test "a zero alignment means the contract's block alignment" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
     var taken: ?*anyopaque = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_carve(&arena, 1, 1, &taken));
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_carve(&scratch, &arena, k_budget_bytes, 0));
 
     const addr = @intFromPtr(scratch.base);
@@ -79,10 +79,10 @@ test "a zero alignment means the contract's block alignment" {
 }
 
 test "a missing record, arena or budget is refused" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_carve(null, &arena, k_budget_bytes, 0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_carve(&scratch, null, k_budget_bytes, 0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_scratch_carve(&scratch, &arena, 0, 0));
@@ -93,10 +93,10 @@ test "a missing record, arena or budget is refused" {
 }
 
 test "an alignment stronger than the blocks is refused, not faked" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.fw_imgdec_scratch_carve(&scratch, &arena, k_budget_bytes, k_strong_align),
@@ -112,10 +112,10 @@ test "an alignment stronger than the blocks is refused, not faked" {
 }
 
 test "a budget the arena cannot hold is reported as no memory" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,
         c.fw_imgdec_scratch_carve(&scratch, &arena, @as(u32, g_pool.len) + 1, 0),
@@ -127,10 +127,10 @@ test "a budget the arena cannot hold is reported as no memory" {
 }
 
 test "a refused carve leaves no usable scratch behind" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_carve(&scratch, &arena, k_budget_bytes, 0));
     try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes) != null);
 
@@ -146,11 +146,11 @@ test "a refused carve leaves no usable scratch behind" {
 }
 
 test "two backends carve side by side without overlapping" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var first: c.fw_imgdec_scratch_t = .{};
-    var second: c.fw_imgdec_scratch_t = .{};
+    var first: c.FwImgdecScratch = .{};
+    var second: c.FwImgdecScratch = .{};
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_carve(&first, &arena, k_budget_bytes, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_carve(&second, &arena, k_budget_bytes, 0));
@@ -169,10 +169,10 @@ test "two backends carve side by side without overlapping" {
 }
 
 test "the scratch peak measures the carve, the arena measures the carve out" {
-    var arena: c.fw_arena_t = .{};
+    var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
 
-    var scratch: c.fw_imgdec_scratch_t = .{};
+    var scratch: c.FwImgdecScratch = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_carve(&scratch, &arena, k_budget_bytes, 0));
 
     try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes) != null);

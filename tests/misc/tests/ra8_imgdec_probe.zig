@@ -21,23 +21,23 @@ const FakeBackend = struct {
     decode_calls: u32 = 0,
 };
 
-fn internalFakeCaps(ctx: ?*anyopaque, out: [*c]c.fw_imgdec_caps_t) callconv(.c) c.ra8_err_t {
+fn internalFakeCaps(ctx: ?*anyopaque, out: ?*c.FwImgdecCaps) callconv(.c) c.Ra8Err {
     const be: *FakeBackend = @ptrCast(@alignCast(ctx.?));
     be.caps_calls += 1;
-    out.*.formats = be.formats;
-    out.*.pixels = be.pixels;
-    out.*.scratch_bytes = 0;
-    out.*.scratch_align = 0;
-    out.*.dim_max = be.dim_max;
-    out.*.streams = false;
+    out.?.*.formats = be.formats;
+    out.?.*.pixels = be.pixels;
+    out.?.*.scratch_bytes = 0;
+    out.?.*.scratch_align = 0;
+    out.?.*.dim_max = be.dim_max;
+    out.?.*.streams = false;
     return c.k_ra8_ok;
 }
 
 fn internalFakeDecode(
     ctx: ?*anyopaque,
-    req: [*c]const c.fw_imgdec_req_t,
-    out: [*c]c.fw_imgdec_image_t,
-) callconv(.c) c.ra8_err_t {
+    req: ?*const c.FwImgdecReq,
+    out: ?*c.FwImgdecImage,
+) callconv(.c) c.Ra8Err {
     const be: *FakeBackend = @ptrCast(@alignCast(ctx.?));
     be.decode_calls += 1;
     _ = req;
@@ -45,23 +45,23 @@ fn internalFakeDecode(
     return c.k_ra8_err_not_supported;
 }
 
-const s_fake_iface: c.fw_imgdec_iface_t = .{
+const s_fake_iface: c.FwImgdecIface = .{
     .get_caps = internalFakeCaps,
     .decode = internalFakeDecode,
 };
 
-fn internalBrokenCaps(ctx: ?*anyopaque, out: [*c]c.fw_imgdec_caps_t) callconv(.c) c.ra8_err_t {
+fn internalBrokenCaps(ctx: ?*anyopaque, out: ?*c.FwImgdecCaps) callconv(.c) c.Ra8Err {
     _ = ctx;
-    out.*.formats = 0;
-    out.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
-    out.*.scratch_bytes = 0;
-    out.*.scratch_align = 0;
-    out.*.dim_max = k_wide_dim;
-    out.*.streams = false;
+    out.?.*.formats = 0;
+    out.?.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
+    out.?.*.scratch_bytes = 0;
+    out.?.*.scratch_align = 0;
+    out.?.*.dim_max = k_wide_dim;
+    out.?.*.streams = false;
     return c.k_ra8_ok;
 }
 
-const s_broken_iface: c.fw_imgdec_iface_t = .{
+const s_broken_iface: c.FwImgdecIface = .{
     .get_caps = internalBrokenCaps,
     .decode = internalFakeDecode,
 };
@@ -96,7 +96,7 @@ const s_riff_wave = pad32(&.{
     0x66, 0x6D, 0x74, 0x20,
 });
 
-fn internalBind(be: *FakeBackend, formats: u32, dim_max: u32) c.fw_imgdec_t {
+fn internalBind(be: *FakeBackend, formats: u32, dim_max: u32) c.FwImgdec {
     be.formats = formats;
     be.pixels = c.k_ra8_imgdec_pixel_rgb888;
     be.dim_max = dim_max;
@@ -109,7 +109,7 @@ test "a probe answers the container and its declared size" {
     var be: FakeBackend = .{};
     const dec = internalBind(&be, c.k_ra8_imgdec_format_png, k_wide_dim);
 
-    var geom: c.fw_imgdec_geom_t = .{};
+    var geom: c.FwImgdecGeom = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_probe(&dec, &s_png, k_src_bytes, &geom));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_png, geom.format);
     try std.testing.expectEqual(k_png_w, geom.width_px);
@@ -121,7 +121,7 @@ test "a container the backend does not open is refused, not described" {
     var be: FakeBackend = .{};
     const dec = internalBind(&be, c.k_ra8_imgdec_format_png, k_wide_dim);
 
-    var geom: c.fw_imgdec_geom_t = .{};
+    var geom: c.FwImgdecGeom = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.fw_imgdec_probe(&dec, &s_gif, k_src_bytes, &geom),
@@ -141,7 +141,7 @@ test "a size past this backend's own dim_max is refused" {
     var tight: FakeBackend = .{};
     const narrow = internalBind(&tight, c.k_ra8_imgdec_format_png, k_tight_dim);
 
-    var geom: c.fw_imgdec_geom_t = .{};
+    var geom: c.FwImgdecGeom = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.fw_imgdec_probe(&narrow, &s_png, k_src_bytes, &geom),
@@ -178,7 +178,7 @@ test "bytes the seam cannot open are not_supported, as a decode says" {
         k_wide_dim,
     );
 
-    var geom: c.fw_imgdec_geom_t = .{};
+    var geom: c.FwImgdecGeom = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.fw_imgdec_probe(&dec, &s_junk, k_src_bytes, &geom),
@@ -204,9 +204,9 @@ test "bytes the seam cannot open are not_supported, as a decode says" {
 }
 
 test "an unbound or unusable backend is caught before the bytes are read" {
-    var geom: c.fw_imgdec_geom_t = .{};
+    var geom: c.FwImgdecGeom = .{};
 
-    const unbound: c.fw_imgdec_t = .{};
+    const unbound: c.FwImgdec = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
         c.fw_imgdec_probe(&unbound, &s_png, k_src_bytes, &geom),
@@ -214,16 +214,16 @@ test "an unbound or unusable backend is caught before the bytes are read" {
     try std.testing.expectEqual(c.k_ra8_imgdec_format_none, geom.format);
 
     var broken_ctx: FakeBackend = .{};
-    const broken: c.fw_imgdec_t = .{ .iface = &s_broken_iface, .ctx = &broken_ctx };
+    const broken: c.FwImgdec = .{ .iface = &s_broken_iface, .ctx = &broken_ctx };
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
         c.fw_imgdec_probe(&broken, &s_png, k_src_bytes, &geom),
     );
 
-    const s_caps_only: c.fw_imgdec_iface_t = .{ .get_caps = internalFakeCaps };
+    const s_caps_only: c.FwImgdecIface = .{ .get_caps = internalFakeCaps };
     var caps_ctx: FakeBackend = .{};
     _ = internalBind(&caps_ctx, c.k_ra8_imgdec_format_png, k_wide_dim);
-    const caps_only: c.fw_imgdec_t = .{ .iface = &s_caps_only, .ctx = &caps_ctx };
+    const caps_only: c.FwImgdec = .{ .iface = &s_caps_only, .ctx = &caps_ctx };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_probe(&caps_only, &s_png, k_src_bytes, &geom));
     try std.testing.expectEqual(k_png_w, geom.width_px);
 }
@@ -232,7 +232,7 @@ test "every pointer and an empty buffer are refused, and out is cleared" {
     var be: FakeBackend = .{};
     const dec = internalBind(&be, c.k_ra8_imgdec_format_png, k_wide_dim);
 
-    var geom: c.fw_imgdec_geom_t = .{
+    var geom: c.FwImgdecGeom = .{
         .format = c.k_ra8_imgdec_format_webp,
         .width_px = 7,
         .height_px = 9,
@@ -255,7 +255,7 @@ test "the probe answers about the image, fw_imgdec_supports about the layout" {
     var be: FakeBackend = .{};
     const dec = internalBind(&be, c.k_ra8_imgdec_format_png, k_wide_dim);
 
-    var geom: c.fw_imgdec_geom_t = .{};
+    var geom: c.FwImgdecGeom = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_probe(&dec, &s_png, k_src_bytes, &geom));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_png, geom.format);
 

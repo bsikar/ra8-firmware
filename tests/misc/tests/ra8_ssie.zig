@@ -20,7 +20,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeControllerI2sCfg() c.ra8_ssie_cfg_t {
+fn makeControllerI2sCfg() c.Ra8SsieCfg {
     return .{
         .role = c.k_ra8_ssie_role_controller,
         .format = c.k_ra8_ssie_format_i2s,
@@ -108,7 +108,7 @@ test "ssie init peripheral TDM-4 24-bit" {
 
 test "ssie init covers all seven formats" {
     const Case = struct {
-        fmt: c.ra8_ssie_format_t,
+        fmt: c.Ra8SsieFormat,
         omod: u32,
         frm: u32,
         expect_pdta: bool,
@@ -140,7 +140,7 @@ test "ssie init covers all seven formats" {
 }
 
 test "ssie init walks all 13 CKDV values" {
-    const divs = [_]c.ra8_ssie_bclk_div_t{
+    const divs = [_]c.Ra8SsieBclkDiv{
         c.k_ra8_ssie_bclk_div_1,
         c.k_ra8_ssie_bclk_div_2,
         c.k_ra8_ssie_bclk_div_4,
@@ -171,7 +171,7 @@ test "ssie init walks all 13 CKDV values" {
 }
 
 test "ssie init covers every SWL+DWL combination" {
-    const sw = [_]c.ra8_ssie_system_word_t{
+    const sw = [_]c.Ra8SsieSystemWord{
         c.k_ra8_ssie_swl_8,
         c.k_ra8_ssie_swl_16,
         c.k_ra8_ssie_swl_24,
@@ -181,7 +181,7 @@ test "ssie init covers every SWL+DWL combination" {
         c.k_ra8_ssie_swl_128,
         c.k_ra8_ssie_swl_256,
     };
-    const dw = [_]c.ra8_ssie_data_word_t{
+    const dw = [_]c.Ra8SsieDataWord{
         c.k_ra8_ssie_dwl_8,
         c.k_ra8_ssie_dwl_16,
         c.k_ra8_ssie_dwl_18,

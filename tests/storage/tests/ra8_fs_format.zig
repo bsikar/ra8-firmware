@@ -24,8 +24,8 @@ const k_fmt_f16_label_off: usize = 43;
 const k_fmt_label_width: usize = 11;
 const k_fmt_ascii_space: u8 = 0x20;
 
-fn verifyMountFileCycle(be: *const c.ra8_fs_backend_t, fs_type: c.ra8_fs_type_t) !void {
-    var h: ?*c.ra8_fs_mount_t = null;
+fn verifyMountFileCycle(be: *const c.Ra8FsBackend, fs_type: c.Ra8FsType) !void {
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(be, &h));
     try std.testing.expectEqual(fs_type, h.?.type);
 
@@ -35,7 +35,7 @@ fn verifyMountFileCycle(be: *const c.ra8_fs_backend_t, fs_type: c.ra8_fs_type_t)
         slot.* = @truncate((i * fmt_fix.k_fs_pattern_stride) + fmt_fix.k_fs_pattern_bias);
     }
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "HELLO.BIN", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &wr, wr.len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
@@ -47,7 +47,7 @@ fn verifyMountFileCycle(be: *const c.ra8_fs_backend_t, fs_type: c.ra8_fs_type_t)
     try std.testing.expectEqualSlices(u8, &wr, &rd);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
-    var ctx: fmt_fix.list_ctx_t = std.mem.zeroes(fmt_fix.list_ctx_t);
+    var ctx: fmt_fix.ListCtx = std.mem.zeroes(fmt_fix.ListCtx);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", fmt_fix.internal_count_cb, &ctx));
     try std.testing.expectEqual(@as(u32, 1), ctx.count);
     const len = std.mem.indexOfScalar(u8, &ctx.last, 0).?;
@@ -61,20 +61,20 @@ fn verifyMountFileCycle(be: *const c.ra8_fs_backend_t, fs_type: c.ra8_fs_type_t)
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-fn formatMountCycle(blocks: u32, fs_type: c.ra8_fs_type_t, label: ?[*:0]const u8) !void {
+fn formatMountCycle(blocks: u32, fs_type: c.Ra8FsType, label: ?[*:0]const u8) !void {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(blocks);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = fs_type;
     opts.label = label;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     try verifyMountFileCycle(&fmt_fix.s_backend, fs_type);
 }
 
-fn badCap(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn badCap(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    block_count.* = fmt_fix.k_fmt_blocks_fat16;
-    block_size.* = fmt_fix.k_fs_block_size_unsupported;
+    block_count.?.* = fmt_fix.k_fmt_blocks_fat16;
+    block_size.?.* = fmt_fix.k_fs_block_size_unsupported;
     return c.k_ra8_ok;
 }
 
@@ -93,13 +93,13 @@ test "fw_fs format: FAT32 format + mount + file cycle" {
 test "fw_fs format: fresh FAT16 root is empty" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "SCRATCH";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
-    var ctx: fmt_fix.list_ctx_t = std.mem.zeroes(fmt_fix.list_ctx_t);
+    var ctx: fmt_fix.ListCtx = std.mem.zeroes(fmt_fix.ListCtx);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", fmt_fix.internal_count_cb, &ctx));
     try std.testing.expectEqual(@as(u32, 0), ctx.count);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -108,7 +108,7 @@ test "fw_fs format: fresh FAT16 root is empty" {
 test "fw_fs format MC/DC: (backend||opts) NULL pair" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_format(null, &opts));
@@ -118,7 +118,7 @@ test "fw_fs format MC/DC: (backend||opts) NULL pair" {
 test "fw_fs format MC/DC: (write_block||get_capacity) NULL pair" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
 
@@ -133,7 +133,7 @@ test "fw_fs format MC/DC: (write_block||get_capacity) NULL pair" {
 
 test "fw_fs format MC/DC: type triple" {
     defer fmt_fix.internal_free_volume();
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
 
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
     opts.type = c.k_ra8_fs_type_fat16;
@@ -154,7 +154,7 @@ test "fw_fs format MC/DC: type triple" {
 
 test "fw_fs format MC/DC: spc guard" {
     defer fmt_fix.internal_free_volume();
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
 
@@ -169,7 +169,7 @@ test "fw_fs format MC/DC: spc guard" {
 test "fw_fs format MC/DC: (!bps_valid || block_count==0) guard" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var wrong_bs = fmt_fix.s_backend;
@@ -179,7 +179,7 @@ test "fw_fs format MC/DC: (!bps_valid || block_count==0) guard" {
 
 test "fw_fs format MC/DC: count-in-band / capacity guard" {
     defer fmt_fix.internal_free_volume();
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
 
     opts.type = c.k_ra8_fs_type_fat16;
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
@@ -196,7 +196,7 @@ test "fw_fs format MC/DC: count-in-band / capacity guard" {
 
 test "fw_fs format MC/DC: choose-geometry sweep early-out" {
     defer fmt_fix.internal_free_volume();
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
 
     opts.type = c.k_ra8_fs_type_fat32;
     opts.sectors_per_cluster = 0;
@@ -219,7 +219,7 @@ test "fw_fs format MC/DC: label_field (!past_end && NUL)" {
     const k_no_name = "NO NAME    ";
 
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
@@ -242,7 +242,7 @@ test "fw_fs format MC/DC: label_field (!past_end && NUL)" {
 test "fw_fs format: FAT32 cluster-size table" {
     const blocks = [_]u32{ k_test_blk_256m, k_test_blk_4g, k_test_blk_12g, k_test_blk_24g, k_test_blk_128g };
     const want_spc = [_]u8{ k_test_spc_256m, k_test_spc_4g, k_test_spc_12g, k_test_spc_24g, k_test_spc_128g };
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat32;
     opts.sectors_per_cluster = 0;
     opts.label = "BIGCARD";
@@ -257,7 +257,7 @@ test "fw_fs format: FAT32 cluster-size table" {
 test "fw_fs format: FAT32 count over cap rejected" {
     fmt_fix.s_sink_blocks = k_test_blk_512g;
     @memset(&fmt_fix.s_sink_boot, 0);
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat32;
     opts.sectors_per_cluster = 1;
     opts.label = "TOOBIG";
@@ -267,7 +267,7 @@ test "fw_fs format: FAT32 count over cap rejected" {
 test "fw_fs format: erase-or-zero clear_region" {
     defer fmt_fix.internal_free_volume();
     defer fmt_fix.s_erase_mode = fmt_fix.k_erase_mode_zero;
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat32;
     opts.label = "ERASEVOL";
 
@@ -278,7 +278,7 @@ test "fw_fs format: erase-or-zero clear_region" {
     try verifyMountFileCycle(&fmt_fix.s_backend, c.k_ra8_fs_type_fat32);
     fmt_fix.internal_free_volume();
 
-    for ([_]fmt_fix.erase_mode_t{ fmt_fix.k_erase_mode_zero, fmt_fix.k_erase_mode_unsupported, fmt_fix.k_erase_mode_error }) |mode| {
+    for ([_]fmt_fix.EraseMode{ fmt_fix.k_erase_mode_zero, fmt_fix.k_erase_mode_unsupported, fmt_fix.k_erase_mode_error }) |mode| {
         fmt_fix.s_erase_mode = mode;
         fmt_fix.s_erase_calls = 0;
         fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat32);

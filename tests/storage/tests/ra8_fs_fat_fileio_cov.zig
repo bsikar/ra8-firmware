@@ -50,39 +50,39 @@ const InjectDisk = struct {
 var s_disk: MemDisk = .{};
 var s_inject: InjectDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_fio_block_size);
     const len: usize = @intCast(count * k_fio_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_fio_block_size);
     const len: usize = @intCast(count * k_fio_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_fio_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_fio_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
     .ctx = &s_disk,
 };
 
-fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (d.fail_read_lba != k_fio_lba_none and lba == d.fail_read_lba) return c.k_ra8_err_hw_error;
     if (d.reads_left == 0) return c.k_ra8_err_hw_error;
@@ -90,25 +90,25 @@ fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.r
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_fio_block_size);
     const len: usize = @intCast(count * k_fio_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (d.writes_fail != 0) return c.k_ra8_err_hw_error;
     if (d.fail_write_lba != k_fio_lba_none and lba == d.fail_write_lba) return c.k_ra8_err_hw_error;
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_fio_block_size);
     const len: usize = @intCast(count * k_fio_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn injCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_fio_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_fio_block_size;
     return c.k_ra8_ok;
 }
 
@@ -143,7 +143,7 @@ fn buildFat16Volume() !void {
     bpb[k_bpb_off_sig_hi] = k_bpb_sig_hi;
 }
 
-fn useInject(h: *c.ra8_fs_mount_t, reads_left: u32, fail_read_lba: u64, fail_write_lba: u64, writes_fail: u8) void {
+fn useInject(h: *c.Ra8FsMount, reads_left: u32, fail_read_lba: u64, fail_write_lba: u64, writes_fail: u8) void {
     s_inject = .{
         .bytes = s_disk.bytes,
         .block_count = s_disk.block_count,
@@ -159,13 +159,13 @@ fn useInject(h: *c.ra8_fs_mount_t, reads_left: u32, fail_read_lba: u64, fail_wri
     h.backend.ctx = &s_inject;
 }
 
-fn seedFile(h: *c.ra8_fs_mount_t, name: [*c]const u8, len: u32) !void {
+fn seedFile(h: *c.Ra8FsMount, name: ?[*:0]const u8, len: u32) !void {
     var pat: [k_fio_pat_max]u8 = @splat(0);
     var i: u32 = 0;
     while (i < len and i < k_fio_pat_max) : (i += 1) {
         pat[i] = @truncate(i & k_byte_mask);
     }
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &pat, len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
@@ -174,12 +174,12 @@ fn seedFile(h: *c.ra8_fs_mount_t, name: [*c]const u8, len: u32) !void {
 test "ra8_fs_fileio: read/seek/tell/size not-in-use" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "NIU.TXT", c.k_ra8_fs_mode_write, &f));
     const payload: u8 = 'Q';
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, @ptrCast(&payload), 1));
 
     var closed = f.?.*;
     closed.in_use = 0;
@@ -199,9 +199,9 @@ test "ra8_fs_fileio: read/seek/tell/size not-in-use" {
 test "ra8_fs_fileio: read after write walks from head (cache unset)" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "RDCACHE.BIN", c.k_ra8_fs_mode_write, &f));
 
     var wr: [k_fio_two_clusters]u8 = @splat(0);
@@ -224,12 +224,12 @@ test "ra8_fs_fileio: read after write walks from head (cache unset)" {
 test "ra8_fs_fileio: write zero length" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "ZERO.TXT", c.k_ra8_fs_mode_write, &f));
     const byte: u8 = '0';
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &byte, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, @ptrCast(&byte), 0));
     var sz: u64 = k_fio_poison_out;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &sz));
     try std.testing.expectEqual(@as(u64, 0), sz);
@@ -240,7 +240,7 @@ test "ra8_fs_fileio: write zero length" {
 test "ra8_fs_fileio: write_file guards" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const data = [k_fio_small_write]u8{ 1, 2, 3, 4 };
 
@@ -259,7 +259,7 @@ test "ra8_fs_fileio: write_file guards" {
 test "ra8_fs_fileio: write_file write error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const saved = h.?.backend;
     const data = [k_fio_small_write]u8{ 5, 6, 7, 8 };
@@ -272,13 +272,13 @@ test "ra8_fs_fileio: write_file write error" {
 test "ra8_fs_fileio: read walk FAT-get error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try seedFile(h.?, "RWALK.BIN", k_fio_two_clusters);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
     h = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "RWALK.BIN", c.k_ra8_fs_mode_read, &f));
 
     const saved = h.?.backend;
@@ -295,10 +295,10 @@ test "ra8_fs_fileio: read walk FAT-get error" {
 test "ra8_fs_fileio: read walk hits EOC" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try seedFile(h.?, "REOC.BIN", k_fio_two_clusters);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "REOC.BIN", c.k_ra8_fs_mode_read, &f));
     const first_cluster = f.?.first_cluster;
     const fat0_lba = h.?.first_fat_lba;
@@ -325,9 +325,9 @@ test "ra8_fs_fileio: read walk hits EOC" {
 test "ra8_fs_fileio: write stream alloc error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WALLOC.BIN", c.k_ra8_fs_mode_write, &f));
 
     const saved = h.?.backend;
@@ -343,9 +343,9 @@ test "ra8_fs_fileio: write stream alloc error" {
 test "ra8_fs_fileio: write_into_sector read error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WRMW.BIN", c.k_ra8_fs_mode_write, &f));
 
     const saved = h.?.backend;
@@ -361,9 +361,9 @@ test "ra8_fs_fileio: write_into_sector read error" {
 test "ra8_fs_fileio: write_into_sector write error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WSEC.BIN", c.k_ra8_fs_mode_write, &f));
 
     const saved = h.?.backend;
@@ -379,9 +379,9 @@ test "ra8_fs_fileio: write_into_sector write error" {
 test "ra8_fs_fileio: write dir-entry read error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WDIR.BIN", c.k_ra8_fs_mode_write, &f));
 
     const saved = h.?.backend;
@@ -397,13 +397,13 @@ test "ra8_fs_fileio: write dir-entry read error" {
 test "ra8_fs_fileio: walk_grow FAT-get error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try seedFile(h.?, "WGGET.BIN", k_fio_two_clusters);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
     h = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WGGET.BIN", c.k_ra8_fs_mode_append, &f));
 
     const data: [k_fio_small_write]u8 = @splat(0);
@@ -419,9 +419,9 @@ test "ra8_fs_fileio: walk_grow FAT-get error" {
 test "ra8_fs_fileio: walk_grow FAT-set error" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WGSET.BIN", c.k_ra8_fs_mode_write, &f));
 
     const data: [k_fio_two_clusters]u8 = @splat(0);

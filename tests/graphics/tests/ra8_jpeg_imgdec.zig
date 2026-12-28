@@ -46,7 +46,7 @@ fn ensureFixture() !void {
         @intCast(k_t_jpeg_cap),
         &s_jpeg_len,
     );
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), enc);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), enc);
     s_fixture_ready = true;
 }
 
@@ -59,7 +59,7 @@ fn internalMse(a: []const u8, b: []const u8, n: u32) u32 {
     return @intCast(acc / @as(u64, n));
 }
 
-fn internalReq(dst_bytes: u32, dst_stride: u32, want: c.fw_imgdec_pixel_t) c.fw_imgdec_req_t {
+fn internalReq(dst_bytes: u32, dst_stride: u32, want: c.FwImgdecPixel) c.FwImgdecReq {
     return .{
         .bytes = &s_jpeg,
         .byte_count = s_jpeg_len,
@@ -74,11 +74,11 @@ fn internalReq(dst_bytes: u32, dst_stride: u32, want: c.fw_imgdec_pixel_t) c.fw_
 
 test "jpeg backend advertises baseline JPEG into packed RGB888 only" {
     try ensureFixture();
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
 
-    var caps: c.fw_imgdec_caps_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_get_caps(&dec, &caps));
+    var caps: c.FwImgdecCaps = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_get_caps(&dec, &caps));
     try std.testing.expectEqual(@as(u32, c.k_ra8_imgdec_format_jpeg), caps.formats);
     try std.testing.expectEqual(@as(u32, c.k_ra8_imgdec_pixel_rgb888), caps.pixels);
     try std.testing.expectEqual(@as(u32, 0), caps.scratch_bytes);
@@ -89,32 +89,32 @@ test "jpeg backend advertises baseline JPEG into packed RGB888 only" {
 
 test "jpeg backend opens exactly one format/layout pair" {
     try ensureFixture();
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
 
     var ok: bool = false;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_jpeg, c.k_ra8_imgdec_pixel_rgb888, &ok));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_jpeg, c.k_ra8_imgdec_pixel_rgb888, &ok));
     try std.testing.expect(ok);
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_jpeg, c.k_ra8_imgdec_pixel_rgba8888, &ok));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_jpeg, c.k_ra8_imgdec_pixel_rgba8888, &ok));
     try std.testing.expect(!ok);
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_png, c.k_ra8_imgdec_pixel_rgb888, &ok));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_png, c.k_ra8_imgdec_pixel_rgb888, &ok));
     try std.testing.expect(!ok);
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_webp, c.k_ra8_imgdec_pixel_rgb888, &ok));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_webp, c.k_ra8_imgdec_pixel_rgb888, &ok));
     try std.testing.expect(!ok);
 }
 
 test "a sniffed JPEG decodes and the result describes what was written" {
     try ensureFixture();
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
 
     s_rgb_out = @splat(0);
     const req = internalReq(k_t_rgb_bytes, 0, c.k_ra8_imgdec_pixel_rgb888);
-    var img: c.fw_imgdec_image_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_decode(&dec, &req, &img));
+    var img: c.FwImgdecImage = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_decode(&dec, &req, &img));
 
     try std.testing.expectEqual(k_t_w, img.width_px);
     try std.testing.expectEqual(k_t_h, img.height_px);
@@ -130,14 +130,14 @@ test "a sniffed JPEG decodes and the result describes what was written" {
 
 test "declaring JPEG reaches the same surface as sniffing it" {
     try ensureFixture();
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
 
     s_rgb_out = @splat(0);
     var req = internalReq(k_t_rgb_bytes, 0, c.k_ra8_imgdec_pixel_rgb888);
     req.format = c.k_ra8_imgdec_format_jpeg;
-    var img: c.fw_imgdec_image_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_decode(&dec, &req, &img));
+    var img: c.FwImgdecImage = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_decode(&dec, &req, &img));
     try std.testing.expectEqual(k_t_w, img.width_px);
     try std.testing.expectEqual(k_t_rgb_bytes, img.used_bytes);
 }
@@ -145,51 +145,51 @@ test "declaring JPEG reaches the same surface as sniffing it" {
 // MC/DC: `(dst_stride != 0) && (dst_stride > stride)` in `libs/codecs/fw_jpeg/src/fw_jpeg_imgdec.c`.
 test "a padded destination stride is refused, not silently ignored" {
     try ensureFixture();
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
-    var img: c.fw_imgdec_image_t = .{};
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var img: c.FwImgdecImage = .{};
 
     const packed_req = internalReq(k_t_rgb_bytes, 0, c.k_ra8_imgdec_pixel_rgb888);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_imgdec_decode(&dec, &packed_req, &img));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_imgdec_decode(&dec, &packed_req, &img));
 
     const padded = internalReq(k_t_rgb_bytes, k_t_pad_stride, c.k_ra8_imgdec_pixel_rgb888);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), c.fw_imgdec_decode(&dec, &padded, &img));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.fw_imgdec_decode(&dec, &padded, &img));
     try std.testing.expectEqual(@as(u32, 0), img.width_px);
 
     const narrow = internalReq(k_t_rgb_bytes, k_t_short_stride, c.k_ra8_imgdec_pixel_rgb888);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.fw_imgdec_decode(&dec, &narrow, &img));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.fw_imgdec_decode(&dec, &narrow, &img));
     try std.testing.expectEqual(@as(u32, 0), img.used_bytes);
 }
 
 test "a destination one byte short of the surface is refused" {
     try ensureFixture();
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
 
     const req = internalReq(k_t_rgb_bytes - 1, 0, c.k_ra8_imgdec_pixel_rgb888);
-    var img: c.fw_imgdec_image_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.fw_imgdec_decode(&dec, &req, &img));
+    var img: c.FwImgdecImage = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.fw_imgdec_decode(&dec, &req, &img));
     try std.testing.expectEqual(@as(u32, 0), img.used_bytes);
 }
 
 test "an RGBA destination is refused before the codec runs" {
     try ensureFixture();
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
 
     s_rgb_out = @splat(0);
     const req = internalReq(k_t_rgb_bytes, 0, c.k_ra8_imgdec_pixel_rgba8888);
-    var img: c.fw_imgdec_image_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), c.fw_imgdec_decode(&dec, &req, &img));
+    var img: c.FwImgdecImage = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.fw_imgdec_decode(&dec, &req, &img));
     try std.testing.expectEqual(@as(u8, 0), s_rgb_out[0]);
 }
 
 test "a PNG declared as JPEG is refused by the codec, not accepted" {
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
 
     const png = [_]u8{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
-    const req = c.fw_imgdec_req_t{
+    const req = c.FwImgdecReq{
         .bytes = &png,
         .byte_count = png.len,
         .arena = null,
@@ -199,20 +199,20 @@ test "a PNG declared as JPEG is refused by the codec, not accepted" {
         .format = c.k_ra8_imgdec_format_jpeg,
         .want = c.k_ra8_imgdec_pixel_rgb888,
     };
-    var img: c.fw_imgdec_image_t = .{};
+    var img: c.FwImgdecImage = .{};
     try std.testing.expect(c.fw_imgdec_decode(&dec, &req, &img) != c.k_ra8_ok);
     try std.testing.expectEqual(@as(u32, 0), img.width_px);
 }
 
 test "bind refuses a null handle and binds a stateless one" {
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.fw_jpeg_imgdec_bind(null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_jpeg_imgdec_bind(null));
 
-    var dec: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
+    var dec: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&dec));
     try std.testing.expect(dec.iface != null);
     try std.testing.expect(dec.ctx == null);
 
-    var again: c.fw_imgdec_t = .{};
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&again));
+    var again: c.FwImgdec = .{};
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_imgdec_bind(&again));
     try std.testing.expect(again.iface == dec.iface);
 }

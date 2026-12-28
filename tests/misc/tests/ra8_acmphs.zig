@@ -30,7 +30,7 @@ fn prepW42() void {
     s_acmphs_cb_last_ch = 0;
 }
 
-fn makeCfg() c.ra8_acmphs_cfg_t {
+fn makeCfg() c.Ra8AcmphsCfg {
     return .{
         .ivpsel = 0x01,
         .ivrefsel = 0x02,
@@ -81,14 +81,14 @@ test "acmphs read output high" {
     const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(k_ra8_acmphs_test_ch_first).?);
     reg.CMPMON = @intCast(soc.acmphs.k_ra8_acmphs_mask_hcmon);
 
-    var level: c.ra8_level_t = c.k_ra8_level_low;
+    var level: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_read_output(k_ra8_acmphs_test_ch_first, &level));
     try std.testing.expectEqual(c.k_ra8_level_high, level);
 }
 
 test "acmphs read output low" {
     c.ra8_fake_mmap_reset();
-    var level: c.ra8_level_t = c.k_ra8_level_high;
+    var level: c.Ra8Level = c.k_ra8_level_high;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_read_output(k_ra8_acmphs_test_ch_first, &level));
     try std.testing.expectEqual(c.k_ra8_level_low, level);
 }
@@ -100,7 +100,7 @@ test "acmphs read output null" {
 
 test "acmphs read output bad channel" {
     c.ra8_fake_mmap_reset();
-    var level: c.ra8_level_t = c.k_ra8_level_low;
+    var level: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_acmphs_read_output(k_ra8_acmphs_test_ch_bad, &level));
 }
 

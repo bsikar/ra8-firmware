@@ -16,7 +16,7 @@ pub const INT_MAX: c_int = std.math.maxInt(c_int);
 pub const SIZE_MAX: usize = std.math.maxInt(usize);
 
 // ---- fw_core.err (via host_common_api) ------------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -64,7 +64,7 @@ pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 
 // ---- Host fake MMAP / MMIO / MSTP / Log (via host_common_api) -------------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
-pub const ra8_fake_mmio_limits_t = common.ra8_fake_mmio_limits_t;
+pub const Ra8FakeMmioLimits = common.Ra8FakeMmioLimits;
 pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
@@ -73,20 +73,20 @@ pub const ra8_fake_mmio_fail_nth_wait = common.ra8_fake_mmio_fail_nth_wait;
 pub const ra8_fake_mmio_set_poll_hook = common.ra8_fake_mmio_set_poll_hook;
 pub const ra8_fake_mmio_set_wait_hook = common.ra8_fake_mmio_set_wait_hook;
 
-pub const ra8_mstp_t = common.ra8_mstp_t;
+pub const Ra8Mstp = common.Ra8Mstp;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_mstp_enable = common.ra8_mstp_enable;
 pub const ra8_mstp_disable = common.ra8_mstp_disable;
 pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
 pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
-pub const ra8_log_byte_sink_fn_t = common.ra8_log_byte_sink_fn_t;
+pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
 // ---- Board memmap & panel timing (ra8_board_ek_ra8d2) ----------------------
 pub const k_ra8_board_sdram_base: usize = 0x68000000;
 
-pub const ra8_glcdc_timing_t = extern struct {
+pub const Ra8GlcdcTiming = extern struct {
     h_active: u16 = 0,
     h_front: u16 = 0,
     h_back: u16 = 0,
@@ -97,7 +97,7 @@ pub const ra8_glcdc_timing_t = extern struct {
     v_sync: u16 = 0,
 };
 
-pub const s_ra8_panel_ek_ra8d2_timing: ra8_glcdc_timing_t = .{
+pub const s_ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
     .h_active = 1024,
     .h_front = 160,
     .h_back = 160,
@@ -109,24 +109,24 @@ pub const s_ra8_panel_ek_ra8d2_timing: ra8_glcdc_timing_t = .{
 };
 
 // ---- SoC DRW registers & HAL (`ra8_regs.drw`, `ra8_drw.h`) ------------------
-pub const ra8_drw_off_t = soc.drw.ra8_drw_off_t;
+pub const Ra8DrwOff = soc.drw.ra8_drw_off_t;
 pub const k_ra8_drw_off_color1 = soc.drw.k_ra8_drw_off_color1;
 pub const k_ra8_drw_off_lustart = soc.drw.k_ra8_drw_off_lustart;
 pub const k_ra8_drw_off_lvstarti = soc.drw.k_ra8_drw_off_lvstarti;
 pub const k_ra8_drw_off_lvyaddi = soc.drw.k_ra8_drw_off_lvyaddi;
-pub const ra8_drw_writeformat_t = soc.drw.ra8_drw_writeformat_t;
+pub const Ra8DrwWriteformat = soc.drw.ra8_drw_writeformat_t;
 pub const k_ra8_drw_writefmt_rgb565 = soc.drw.k_ra8_drw_writefmt_rgb565;
 pub const ra8_drw_reg32 = soc.drw.ra8_drw_reg32;
 
-pub const ra8_drw_config_t = extern struct {
+pub const Ra8DrwConfig = extern struct {
     framebuffer_addr: usize = 0,
     pitch_px: u16 = 0,
-    format: ra8_drw_writeformat_t = 0,
+    format: Ra8DrwWriteformat = 0,
     enable_caches: bool = false,
     enable_buffered_writes: bool = false,
 };
 
-pub const ra8_drw_rect_t = extern struct {
+pub const Ra8DrwRect = extern struct {
     x: i16 = 0,
     y: i16 = 0,
     width_px: u16 = 0,
@@ -134,83 +134,83 @@ pub const ra8_drw_rect_t = extern struct {
     color_argb8888: u32 = 0,
 };
 
-pub extern fn ra8_drw_init(cfg: [*c]const ra8_drw_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_drw_fill_rect(rect: [*c]const ra8_drw_rect_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_drw_init(cfg: ?*const Ra8DrwConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_drw_fill_rect(rect: ?*const Ra8DrwRect) callconv(.c) Ra8Err;
 
 // ---- SoC SPI registers, HAL, and IO bus (`ra8_regs.spi`, `ra8_spi.h`) -------
-pub const r_spi_regs_t = soc.spi.r_spi_regs_t;
+pub const RSpiRegs = soc.spi.r_spi_regs_t;
 pub const k_ra8_spsr_mask_sprf = soc.spi.k_ra8_spsr_mask_sprf;
 pub const k_ra8_spsr_mask_sptef = soc.spi.k_ra8_spsr_mask_sptef;
 
-pub inline fn ra8_spi(channel: u8) [*c]volatile r_spi_regs_t {
+pub inline fn ra8_spi(channel: u8) ?*volatile RSpiRegs {
     return @ptrCast(soc.spi.ra8_spi(channel));
 }
 
-pub const ra8_spi_mode_t = u8;
-pub const k_ra8_spi_mode_0: ra8_spi_mode_t = 0;
-pub const k_ra8_spi_mode_1: ra8_spi_mode_t = 1;
-pub const k_ra8_spi_mode_2: ra8_spi_mode_t = 2;
-pub const k_ra8_spi_mode_3: ra8_spi_mode_t = 3;
+pub const Ra8SpiMode = u8;
+pub const k_ra8_spi_mode_0: Ra8SpiMode = 0;
+pub const k_ra8_spi_mode_1: Ra8SpiMode = 1;
+pub const k_ra8_spi_mode_2: Ra8SpiMode = 2;
+pub const k_ra8_spi_mode_3: Ra8SpiMode = 3;
 
-pub const ra8_spi_cfg_t = extern struct {
+pub const Ra8SpiCfg = extern struct {
     baud_hz: u32 = 0,
     pclka_hz: u32 = 0,
-    mode: ra8_spi_mode_t = 0,
+    mode: Ra8SpiMode = 0,
     lsb_first: bool = false,
     loopback: bool = false,
 };
 
-pub extern fn ra8_spi_init(channel: u8, cfg: [*c]const ra8_spi_cfg_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_spi_init(channel: u8, cfg: ?*const Ra8SpiCfg) callconv(.c) Ra8Err;
 
-pub const ra8_spi_bus_ops_t = extern struct {
-    xfer8: ?*const fn (?*anyopaque, u8, [*c]u8) callconv(.c) ra8_err_t = null,
+pub const Ra8SpiBusOps = extern struct {
+    xfer8: ?*const fn (?*anyopaque, u8, ?[*]u8) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_io_spi_bus_iface_t = opaque {};
-pub const ra8_io_spi_bus_t = extern struct {
-    iface: ?*const ra8_io_spi_bus_iface_t = null,
+pub const Ra8IoSpiBusIface = opaque {};
+pub const Ra8IoSpiBus = extern struct {
+    iface: ?*const Ra8IoSpiBusIface = null,
     ctx: ?*anyopaque = null,
 };
 
-pub extern fn ra8_io_spi_bus_as_ops(bus: [*c]const ra8_io_spi_bus_t, out: [*c]ra8_spi_bus_ops_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_spi_bus_as_ops(bus: ?*const Ra8IoSpiBus, out: ?*Ra8SpiBusOps) callconv(.c) Ra8Err;
 
 // ---- SoC I3C-I2C registers, HAL, IO bus, and Touch (`ra8_touch.h`) ---------
-pub const r_i3c_i2c_regs_t = soc.i3c_i2c.r_i3c_i2c_regs_t;
+pub const RI3cI2cRegs = soc.i3c_i2c.r_i3c_i2c_regs_t;
 pub const k_ra8_i3c_i2c_msk_bcst_bfref = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
 pub const k_ra8_i3c_i2c_msk_ntst_rdbff0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
 pub const k_ra8_i3c_i2c_msk_ntst_tdbef0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0;
 
-pub inline fn i3c_i2c_regs(channel: u8) [*c]volatile r_i3c_i2c_regs_t {
+pub inline fn i3c_i2c_regs(channel: u8) ?*volatile RI3cI2cRegs {
     return @ptrCast(soc.i3c_i2c.i3c_i2c_regs(channel));
 }
 
-pub const ra8_i3c_mode_t = u8;
-pub const k_ra8_i3c_mode_native: ra8_i3c_mode_t = 0;
-pub const k_ra8_i3c_mode_i2c: ra8_i3c_mode_t = 1;
+pub const Ra8I3cMode = u8;
+pub const k_ra8_i3c_mode_native: Ra8I3cMode = 0;
+pub const k_ra8_i3c_mode_i2c: Ra8I3cMode = 1;
 
-pub const ra8_i3c_cfg_t = extern struct {
-    mode: ra8_i3c_mode_t = 0,
+pub const Ra8I3cCfg = extern struct {
+    mode: Ra8I3cMode = 0,
     bus_hz: u32 = 0,
     pclka_hz: u32 = 0,
 };
 
-pub extern fn ra8_i3c_init(channel: u8, cfg: [*c]const ra8_i3c_cfg_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_i3c_init(channel: u8, cfg: ?*const Ra8I3cCfg) callconv(.c) Ra8Err;
 
-pub const ra8_i2c_bus_ops_t = extern struct {
-    write: ?*const fn (?*anyopaque, u8, [*c]const u8, u32, bool) callconv(.c) ra8_err_t = null,
-    read: ?*const fn (?*anyopaque, u8, [*c]u8, u32) callconv(.c) ra8_err_t = null,
-    transfer: ?*const fn (?*anyopaque, u8, [*c]const u8, u32, [*c]u8, u32) callconv(.c) ra8_err_t = null,
+pub const Ra8I2cBusOps = extern struct {
+    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) Ra8Err = null,
+    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_io_i2c_bus_iface_t = opaque {};
-pub const ra8_io_i2c_bus_t = extern struct {
-    iface: ?*const ra8_io_i2c_bus_iface_t = null,
+pub const Ra8IoI2cBusIface = opaque {};
+pub const Ra8IoI2cBus = extern struct {
+    iface: ?*const Ra8IoI2cBusIface = null,
     ctx: ?*anyopaque = null,
 };
 
-pub extern fn ra8_io_i2c_bus_as_ops(bus: [*c]const ra8_io_i2c_bus_t, out: [*c]ra8_i2c_bus_ops_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_i2c_bus_as_ops(bus: ?*const Ra8IoI2cBus, out: ?*Ra8I2cBusOps) callconv(.c) Ra8Err;
 
 pub const k_ra8_touch_gt911_addr_high = soc.touch_gt911.k_ra8_touch_gt911_addr_high;
 pub const k_ra8_touch_gt911_addr_low = soc.touch_gt911.k_ra8_touch_gt911_addr_low;
@@ -225,39 +225,39 @@ pub const k_ra8_touch_gt911_reg_product = soc.touch_gt911.k_ra8_touch_gt911_reg_
 pub const k_ra8_touch_gt911_reg_ptr_bytes = soc.touch_gt911.k_ra8_touch_gt911_reg_ptr_bytes;
 pub const k_ra8_touch_gt911_reg_status = soc.touch_gt911.k_ra8_touch_gt911_reg_status;
 
-pub const ra8_touch_limits_t = u8;
-pub const k_ra8_touch_max_points: ra8_touch_limits_t = 5;
-pub const k_ra8_touch_irq_pin_unset: ra8_touch_limits_t = 32;
+pub const Ra8TouchLimits = u8;
+pub const k_ra8_touch_max_points: Ra8TouchLimits = 5;
+pub const k_ra8_touch_irq_pin_unset: Ra8TouchLimits = 32;
 
-pub const ra8_touch_point_t = extern struct {
+pub const Ra8TouchPoint = extern struct {
     x: u16 = 0,
     y: u16 = 0,
     track_id: u8 = 0,
     pressure: u8 = 0,
 };
 
-pub const ra8_touch_cfg_t = extern struct {
-    bus: ra8_i2c_bus_ops_t = .{},
+pub const Ra8TouchCfg = extern struct {
+    bus: Ra8I2cBusOps = .{},
     target_7b: u8 = 0,
     irq_pin: u8 = 0,
     max_points: u8 = 0,
 };
 
-pub const ra8_touch_event_fn_t = ?*const fn (?*anyopaque) callconv(.c) void;
+pub const Ra8TouchEventFn = ?*const fn (?*anyopaque) callconv(.c) void;
 
-pub extern fn ra8_touch_open(cfg: [*c]const ra8_touch_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_touch_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_touch_attach_handler(fn_cb: ra8_touch_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn ra8_touch_open(cfg: ?*const Ra8TouchCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_touch_close() callconv(.c) Ra8Err;
+pub extern fn ra8_touch_attach_handler(fn_cb: Ra8TouchEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_touch_dispatch_irq() callconv(.c) void;
-pub extern fn ra8_touch_read(out_points: [*c]ra8_touch_point_t, max_count: u8, got_count: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_touch_calibrate() callconv(.c) ra8_err_t;
+pub extern fn ra8_touch_read(out_points: ?[*]Ra8TouchPoint, max_count: u8, got_count: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_touch_calibrate() callconv(.c) Ra8Err;
 pub extern fn ra8_touch_test_decode(
-    raw: [*c]const u8,
+    raw: ?[*]const u8,
     n_points: u8,
-    out_points: [*c]ra8_touch_point_t,
+    out_points: ?[*]Ra8TouchPoint,
     max_count: u8,
-    got_count: [*c]u8,
-) callconv(.c) ra8_err_t;
+    got_count: ?*u8,
+) callconv(.c) Ra8Err;
 
 // ---- SoC VIN registers (`ra8_regs.vin`) -------------------------------------
 pub const ra8_vin_reg32 = soc.vin.ra8_vin_reg32;
@@ -364,152 +364,152 @@ pub const k_ra8_vin_yuv444_data_extend = soc.vin.k_ra8_vin_yuv444_data_extend;
 pub const k_ra8_vin_yuv444_interpolate = soc.vin.k_ra8_vin_yuv444_interpolate;
 
 // ---- Display PAL (`ra8_display_pal*.h`) ------------------------------------
-pub const display_pixfmt_t = u8;
-pub const k_display_pixfmt_rgb565: display_pixfmt_t = 0;
-pub const k_display_pixfmt_rgb888: display_pixfmt_t = 1;
-pub const k_display_pixfmt_grey4: display_pixfmt_t = 2;
-pub const k_display_pixfmt_grey1: display_pixfmt_t = 3;
+pub const DisplayPixfmt = u8;
+pub const k_display_pixfmt_rgb565: DisplayPixfmt = 0;
+pub const k_display_pixfmt_rgb888: DisplayPixfmt = 1;
+pub const k_display_pixfmt_grey4: DisplayPixfmt = 2;
+pub const k_display_pixfmt_grey1: DisplayPixfmt = 3;
 
-pub const display_refresh_hint_t = u8;
-pub const k_display_refresh_fast: display_refresh_hint_t = 0;
-pub const k_display_refresh_quality: display_refresh_hint_t = 1;
-pub const k_display_refresh_init: display_refresh_hint_t = 2;
+pub const DisplayRefreshHint = u8;
+pub const k_display_refresh_fast: DisplayRefreshHint = 0;
+pub const k_display_refresh_quality: DisplayRefreshHint = 1;
+pub const k_display_refresh_init: DisplayRefreshHint = 2;
 
-pub const display_caps_t = extern struct {
+pub const DisplayCaps = extern struct {
     width_px: u16 = 0,
     height_px: u16 = 0,
-    pixfmt: display_pixfmt_t = 0,
+    pixfmt: DisplayPixfmt = 0,
     stride_bytes: u32 = 0,
     refresh_latency_us_typ: u32 = 0,
     supports_partial_update: bool = false,
     continuous_refresh: bool = false,
 };
 
-pub const display_fb_t = extern struct {
+pub const DisplayFb = extern struct {
     pixels: ?*anyopaque = null,
     width_px: u16 = 0,
     height_px: u16 = 0,
     stride_bytes: u32 = 0,
-    pixfmt: display_pixfmt_t = 0,
+    pixfmt: DisplayPixfmt = 0,
 };
 
-pub const display_rect_t = extern struct {
+pub const DisplayRect = extern struct {
     x: u16 = 0,
     y: u16 = 0,
     w: u16 = 0,
     h: u16 = 0,
 };
 
-pub const display_backend_iface_t = extern struct {
-    init: ?*const fn ([*c]const display_cfg_t, [*c]?*anyopaque) callconv(.c) ra8_err_t = null,
-    get_caps: ?*const fn (?*const anyopaque, [*c]display_caps_t) callconv(.c) ra8_err_t = null,
-    get_framebuffer: ?*const fn (?*anyopaque, [*c]display_fb_t) callconv(.c) ra8_err_t = null,
-    flush: ?*const fn (?*anyopaque, display_rect_t, display_refresh_hint_t) callconv(.c) ra8_err_t = null,
-    clear: ?*const fn (?*anyopaque, u32) callconv(.c) ra8_err_t = null,
-    deinit: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
+pub const DisplayBackendIface = extern struct {
+    init: ?*const fn (?*const DisplayCfg, ?*?*anyopaque) callconv(.c) Ra8Err = null,
+    get_caps: ?*const fn (?*const anyopaque, ?*DisplayCaps) callconv(.c) Ra8Err = null,
+    get_framebuffer: ?*const fn (?*anyopaque, ?*DisplayFb) callconv(.c) Ra8Err = null,
+    flush: ?*const fn (?*anyopaque, DisplayRect, DisplayRefreshHint) callconv(.c) Ra8Err = null,
+    clear: ?*const fn (?*anyopaque, u32) callconv(.c) Ra8Err = null,
+    deinit: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
 };
 
-pub const display_handle_t = extern struct {
-    iface: [*c]const display_backend_iface_t = null,
+pub const DisplayHandle = extern struct {
+    iface: ?*const DisplayBackendIface = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const display_cfg_t = extern struct {
-    iface: [*c]const display_backend_iface_t = null,
+pub const DisplayCfg = extern struct {
+    iface: ?*const DisplayBackendIface = null,
     framebuffer: ?*anyopaque = null,
     framebuffer_bytes: u32 = 0,
     width_px: u16 = 0,
     height_px: u16 = 0,
-    pixfmt: display_pixfmt_t = 0,
+    pixfmt: DisplayPixfmt = 0,
     panel_timing: ?*const anyopaque = null,
 };
 
-pub const display_fb_cfg_t = extern struct {
+pub const DisplayFbCfg = extern struct {
     pixels: ?*anyopaque = null,
     bytes: u32 = 0,
     width_px: u16 = 0,
     height_px: u16 = 0,
-    pixfmt: display_pixfmt_t = 0,
+    pixfmt: DisplayPixfmt = 0,
 };
 
-pub extern const k_display_backend_eink_it8951: display_backend_iface_t;
-pub extern const k_display_backend_lcd_ra8_glcdc: display_backend_iface_t;
+pub extern const k_display_backend_eink_it8951: DisplayBackendIface;
+pub extern const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface;
 
-pub extern fn display_init(cfg: [*c]const display_cfg_t, out_handle: [*c][*c]display_handle_t) callconv(.c) ra8_err_t;
-pub extern fn display_get_caps(d: [*c]const display_handle_t, out: [*c]display_caps_t) callconv(.c) ra8_err_t;
-pub extern fn display_get_framebuffer(d: [*c]const display_handle_t, out: [*c]display_fb_t) callconv(.c) ra8_err_t;
-pub extern fn display_flush(d: [*c]const display_handle_t, rect: display_rect_t, hint: display_refresh_hint_t) callconv(.c) ra8_err_t;
-pub extern fn display_clear(d: [*c]const display_handle_t, color: u32) callconv(.c) ra8_err_t;
-pub extern fn display_deinit(d: [*c]const display_handle_t) callconv(.c) ra8_err_t;
-pub extern fn display_full_rect(d: [*c]const display_handle_t) callconv(.c) display_rect_t;
+pub extern fn display_init(cfg: ?*const DisplayCfg, out_handle: ?*?*DisplayHandle) callconv(.c) Ra8Err;
+pub extern fn display_get_caps(d: ?*const DisplayHandle, out: ?*DisplayCaps) callconv(.c) Ra8Err;
+pub extern fn display_get_framebuffer(d: ?*const DisplayHandle, out: ?*DisplayFb) callconv(.c) Ra8Err;
+pub extern fn display_flush(d: ?*const DisplayHandle, rect: DisplayRect, hint: DisplayRefreshHint) callconv(.c) Ra8Err;
+pub extern fn display_clear(d: ?*const DisplayHandle, color: u32) callconv(.c) Ra8Err;
+pub extern fn display_deinit(d: ?*const DisplayHandle) callconv(.c) Ra8Err;
+pub extern fn display_full_rect(d: ?*const DisplayHandle) callconv(.c) DisplayRect;
 
 pub extern fn ra8_display_pal_eink_luma_from_rgb565(px: u16) callconv(.c) u8;
 pub extern fn display_pal_bind_glcdc(
-    out: [*c][*c]display_handle_t,
-    fb: [*c]const display_fb_cfg_t,
-    timing: [*c]const ra8_glcdc_timing_t,
-) callconv(.c) ra8_err_t;
+    out: ?*?*DisplayHandle,
+    fb: ?*const DisplayFbCfg,
+    timing: ?*const Ra8GlcdcTiming,
+) callconv(.c) Ra8Err;
 
-pub const display_policy_kind_t = u8;
-pub const k_display_policy_fast_only: display_policy_kind_t = 0;
-pub const k_display_policy_quality: display_policy_kind_t = 1;
-pub const k_display_policy_fast_clean: display_policy_kind_t = 2;
+pub const DisplayPolicyKind = u8;
+pub const k_display_policy_fast_only: DisplayPolicyKind = 0;
+pub const k_display_policy_quality: DisplayPolicyKind = 1;
+pub const k_display_policy_fast_clean: DisplayPolicyKind = 2;
 
-pub const display_turn_event_t = u8;
-pub const k_display_event_open: display_turn_event_t = 0;
-pub const k_display_event_turn: display_turn_event_t = 1;
-pub const k_display_event_chapter: display_turn_event_t = 2;
+pub const DisplayTurnEvent = u8;
+pub const k_display_event_open: DisplayTurnEvent = 0;
+pub const k_display_event_turn: DisplayTurnEvent = 1;
+pub const k_display_event_chapter: DisplayTurnEvent = 2;
 
-pub const display_policy_t = extern struct {
+pub const DisplayPolicy = extern struct {
     kind: u8 = 0,
     clean_every: u16 = 0,
     turns_since_clean: u16 = 0,
 };
 
-pub const display_policy_decision_t = extern struct {
-    hint: display_refresh_hint_t = 0,
+pub const DisplayPolicyDecision = extern struct {
+    hint: DisplayRefreshHint = 0,
     full_update: bool = false,
 };
 
-pub extern fn display_policy_init(p: [*c]display_policy_t, kind: display_policy_kind_t, clean_every: u16) callconv(.c) ra8_err_t;
-pub extern fn display_policy_decide(p: [*c]display_policy_t, event: display_turn_event_t, out: [*c]display_policy_decision_t) callconv(.c) ra8_err_t;
+pub extern fn display_policy_init(p: ?*DisplayPolicy, kind: DisplayPolicyKind, clean_every: u16) callconv(.c) Ra8Err;
+pub extern fn display_policy_decide(p: ?*DisplayPolicy, event: DisplayTurnEvent, out: ?*DisplayPolicyDecision) callconv(.c) Ra8Err;
 
 // ---- fw_gfx (`fw_gfx.h`, `fw_gfx_tone.h`, `fw_gfx_dither.h`) ---------------
-pub const fw_gfx_format_t = u8;
-pub const k_ra8_gfx_format_rgb565: fw_gfx_format_t = 2;
-pub const k_ra8_gfx_format_rgb888: fw_gfx_format_t = 3;
-pub const k_ra8_gfx_format_argb8888: fw_gfx_format_t = 4;
+pub const FwGfxFormat = u8;
+pub const k_ra8_gfx_format_rgb565: FwGfxFormat = 2;
+pub const k_ra8_gfx_format_rgb888: FwGfxFormat = 3;
+pub const k_ra8_gfx_format_argb8888: FwGfxFormat = 4;
 
-pub const fw_gfx_surface_t = extern struct {
+pub const FwGfxSurface = extern struct {
     pixels: ?*anyopaque = null,
     w: u16 = 0,
     h: u16 = 0,
     stride_bytes: u32 = 0,
-    fmt: fw_gfx_format_t = 0,
+    fmt: FwGfxFormat = 0,
 };
 
-pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: fw_gfx_format_t) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_init_surface(s: [*c]const fw_gfx_surface_t) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_deinit() callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_clear(color: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) ra8_err_t;
+pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_init_surface(s: ?*const FwGfxSurface) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_deinit() callconv(.c) Ra8Err;
+pub extern fn fw_gfx_clear(color: u32) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) Ra8Err;
 
-pub inline fn display_bind_gfx(fb: [*c]const display_fb_t) ra8_err_t {
-    if (fb == null or fb.*.pixels == null) {
+pub inline fn display_bind_gfx(fb: ?*const DisplayFb) Ra8Err {
+    if (fb == null or fb.?.pixels == null) {
         return k_ra8_err_null_ptr;
     }
-    const gfx_fmt: fw_gfx_format_t = switch (fb.*.pixfmt) {
+    const gfx_fmt: FwGfxFormat = switch (fb.?.pixfmt) {
         k_display_pixfmt_rgb565 => k_ra8_gfx_format_rgb565,
         k_display_pixfmt_rgb888 => k_ra8_gfx_format_rgb888,
         k_display_pixfmt_grey4, k_display_pixfmt_grey1 => return k_ra8_err_not_supported,
         else => return k_ra8_err_invalid_arg,
     };
-    const surface: fw_gfx_surface_t = .{
-        .pixels = fb.*.pixels,
-        .w = fb.*.width_px,
-        .h = fb.*.height_px,
-        .stride_bytes = fb.*.stride_bytes,
+    const surface: FwGfxSurface = .{
+        .pixels = fb.?.pixels,
+        .w = fb.?.width_px,
+        .h = fb.?.height_px,
+        .stride_bytes = fb.?.stride_bytes,
         .fmt = gfx_fmt,
     };
     return fw_gfx_init_surface(&surface);
@@ -518,70 +518,70 @@ pub inline fn display_bind_gfx(fb: [*c]const display_fb_t) ra8_err_t {
 pub const k_ra8_gfx_tone_knots: u16 = 16;
 pub const k_ra8_gfx_tone_domain: u16 = 256;
 
-pub const fw_gfx_tone_lut_t = extern struct {
+pub const FwGfxToneLut = extern struct {
     level_gray8: [k_ra8_gfx_tone_knots]u8 = @splat(0),
 };
 
-pub const fw_gfx_tone_map_t = extern struct {
+pub const FwGfxToneMap = extern struct {
     level: [k_ra8_gfx_tone_domain]u8 = @splat(0),
     up_threshold: [k_ra8_gfx_tone_domain]u16 = @splat(0),
 };
 
-pub extern const k_ra8_gfx_tone_lut_nominal: fw_gfx_tone_lut_t;
-pub extern fn fw_gfx_tone_lut_validate(lut: [*c]const fw_gfx_tone_lut_t) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_tone_prepare(lut: [*c]const fw_gfx_tone_lut_t, out: [*c]fw_gfx_tone_map_t) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_tone_quantise(map: [*c]const fw_gfx_tone_map_t, gray8: u8, thr: u8) callconv(.c) u8;
+pub extern const k_ra8_gfx_tone_lut_nominal: FwGfxToneLut;
+pub extern fn fw_gfx_tone_lut_validate(lut: ?*const FwGfxToneLut) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_tone_prepare(lut: ?*const FwGfxToneLut, out: ?*FwGfxToneMap) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_tone_quantise(map: ?*const FwGfxToneMap, gray8: u8, thr: u8) callconv(.c) u8;
 
-pub const fw_gfx_dither_const_t = u8;
-pub const k_ra8_gfx_dither_max_level: fw_gfx_dither_const_t = 15;
-pub const k_ra8_gfx_dither_nib_shift: fw_gfx_dither_const_t = 4;
+pub const FwGfxDitherConst = u8;
+pub const k_ra8_gfx_dither_max_level: FwGfxDitherConst = 15;
+pub const k_ra8_gfx_dither_nib_shift: FwGfxDitherConst = 4;
 
 pub extern fn fw_gfx_dither_gray4_level(gray8: u8, x: i32, y: i32) callconv(.c) u8;
-pub extern fn fw_gfx_dither_gray4_level_tone(map: [*c]const fw_gfx_tone_map_t, gray8: u8, x: i32, y: i32) callconv(.c) u8;
+pub extern fn fw_gfx_dither_gray4_level_tone(map: ?*const FwGfxToneMap, gray8: u8, x: i32, y: i32) callconv(.c) u8;
 pub extern fn fw_gfx_dither_gray8_to_gray4(
-    src: [*c]const u8,
+    src: ?[*]const u8,
     w: i32,
     h: i32,
     origin_x: i32,
     origin_y: i32,
-    out: [*c]u8,
+    out: ?[*]u8,
     out_cap: u32,
-    out_size: [*c]u32,
-) callconv(.c) ra8_err_t;
+    out_size: ?*u32,
+) callconv(.c) Ra8Err;
 pub extern fn fw_gfx_dither_gray8_to_gray4_tone(
-    map: [*c]const fw_gfx_tone_map_t,
-    src: [*c]const u8,
+    map: ?*const FwGfxToneMap,
+    src: ?[*]const u8,
     w: i32,
     h: i32,
     origin_x: i32,
     origin_y: i32,
-    out: [*c]u8,
+    out: ?[*]u8,
     out_cap: u32,
-    out_size: [*c]u32,
-) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_blit_gray8_dither(src: [*c]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) ra8_err_t;
+    out_size: ?*u32,
+) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_blit_gray8_dither(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) Ra8Err;
 pub extern fn fw_gfx_blit_gray8_dither_tone(
-    map: [*c]const fw_gfx_tone_map_t,
-    src: [*c]const u8,
+    map: ?*const FwGfxToneMap,
+    src: ?[*]const u8,
     w: i32,
     h: i32,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 
 // ---- fw_mem (`fw_arena.h`, `fw_keycache.h`, `fw_tile_cache.h`, `fw_glyph_atlas.h`)
-pub const fw_arena_t = extern struct {
-    base: [*c]u8 = null,
+pub const FwArena = extern struct {
+    base: ?[*]u8 = null,
     size: u32 = 0,
     used: u32 = 0,
     high_water: u32 = 0,
 };
 
-pub const fw_keycache_evict_t = u8;
+pub const FwKeycacheEvict = u8;
 pub const fw_keycache_hash_fn = ?*const fn (?*const anyopaque, u32, ?*anyopaque) callconv(.c) u32;
-pub const fw_keycache_render_fn = ?*const fn (?*anyopaque, ?*const anyopaque, [*c]u8, u32, ?*anyopaque) callconv(.c) ra8_err_t;
+pub const fw_keycache_render_fn = ?*const fn (?*anyopaque, ?*const anyopaque, ?[*]u8, u32, ?*anyopaque) callconv(.c) Ra8Err;
 
-pub const fw_keycache_cell_t = extern struct {
+pub const FwKeycacheCell = extern struct {
     prev: i32 = 0,
     next: i32 = 0,
     hash_next: i32 = 0,
@@ -590,27 +590,27 @@ pub const fw_keycache_cell_t = extern struct {
     valid: u8 = 0,
 };
 
-pub const fw_keycache_cfg_t = extern struct {
-    cell_mem: [*c]u8 = null,
+pub const FwKeycacheCfg = extern struct {
+    cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
-    key_mem: [*c]u8 = null,
+    key_mem: ?[*]u8 = null,
     key_bytes: u32 = 0,
-    user_mem: [*c]u8 = null,
+    user_mem: ?[*]u8 = null,
     user_bytes: u32 = 0,
-    meta: [*c]fw_keycache_cell_t = null,
-    buckets: [*c]i32 = null,
+    meta: ?[*]FwKeycacheCell = null,
+    buckets: ?[*]i32 = null,
     bucket_count: u32 = 0,
     render: fw_keycache_render_fn = null,
     render_ctx: ?*anyopaque = null,
-    evict: fw_keycache_evict_t = 0,
+    evict: FwKeycacheEvict = 0,
     protected_pct: u8 = 0,
     hash: fw_keycache_hash_fn = null,
     hash_ctx: ?*anyopaque = null,
 };
 
-pub const fw_keycache_t = extern struct {
-    cfg: fw_keycache_cfg_t = .{},
+pub const FwKeycache = extern struct {
+    cfg: FwKeycacheCfg = .{},
     pb_head: i32 = 0,
     pb_tail: i32 = 0,
     pt_head: i32 = 0,
@@ -622,7 +622,7 @@ pub const fw_keycache_t = extern struct {
     evictions: u32 = 0,
 };
 
-pub const ra8_tile_key_t = extern struct {
+pub const Ra8TileKey = extern struct {
     image_id: u32 = 0,
     tile_x: u16 = 0,
     tile_y: u16 = 0,
@@ -630,80 +630,80 @@ pub const ra8_tile_key_t = extern struct {
     reserved: u16 = 0,
 };
 
-pub const ra8_tile_dims_t = extern struct {
+pub const Ra8TileDims = extern struct {
     w: u16 = 0,
     h: u16 = 0,
 };
 
-pub const ra8_tile_t = extern struct {
-    pixels: [*c]const u8 = null,
+pub const Ra8Tile = extern struct {
+    pixels: ?[*]const u8 = null,
     width: u16 = 0,
     height: u16 = 0,
 };
 
-pub const ra8_tile_decode_fn = ?*const fn (?*anyopaque, [*c]const ra8_tile_key_t, [*c]u8, u32, [*c]u16, [*c]u16) callconv(.c) ra8_err_t;
+pub const ra8_tile_decode_fn = ?*const fn (?*anyopaque, ?*const Ra8TileKey, ?[*]u8, u32, ?*u16, ?*u16) callconv(.c) Ra8Err;
 
-pub const fw_tile_cache_cfg_t = extern struct {
-    cell_mem: [*c]u8 = null,
+pub const FwTileCacheCfg = extern struct {
+    cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
-    meta: [*c]fw_keycache_cell_t = null,
-    keys: [*c]ra8_tile_key_t = null,
-    dims: [*c]ra8_tile_dims_t = null,
-    buckets: [*c]i32 = null,
+    meta: ?[*]FwKeycacheCell = null,
+    keys: ?[*]Ra8TileKey = null,
+    dims: ?[*]Ra8TileDims = null,
+    buckets: ?[*]i32 = null,
     bucket_count: u32 = 0,
     decode: ra8_tile_decode_fn = null,
     decode_ctx: ?*anyopaque = null,
 };
 
-pub const fw_tile_cache_t = extern struct {
-    kc: fw_keycache_t = .{},
+pub const FwTileCache = extern struct {
+    kc: FwKeycache = .{},
     decode: ra8_tile_decode_fn = null,
     decode_ctx: ?*anyopaque = null,
 };
 
-pub const ra8_tile_pan_dir_t = u8;
-pub const k_ra8_tile_pan_none: ra8_tile_pan_dir_t = 0;
-pub const k_ra8_tile_pan_left: ra8_tile_pan_dir_t = 1;
-pub const k_ra8_tile_pan_right: ra8_tile_pan_dir_t = 2;
-pub const k_ra8_tile_pan_up: ra8_tile_pan_dir_t = 3;
-pub const k_ra8_tile_pan_down: ra8_tile_pan_dir_t = 4;
+pub const Ra8TilePanDir = u8;
+pub const k_ra8_tile_pan_none: Ra8TilePanDir = 0;
+pub const k_ra8_tile_pan_left: Ra8TilePanDir = 1;
+pub const k_ra8_tile_pan_right: Ra8TilePanDir = 2;
+pub const k_ra8_tile_pan_up: Ra8TilePanDir = 3;
+pub const k_ra8_tile_pan_down: Ra8TilePanDir = 4;
 
-pub const ra8_tile_rect_t = extern struct {
+pub const Ra8TileRect = extern struct {
     tx0: u16 = 0,
     ty0: u16 = 0,
     tx1: u16 = 0,
     ty1: u16 = 0,
 };
 
-pub const ra8_tile_prefetch_req_t = extern struct {
+pub const Ra8TilePrefetchReq = extern struct {
     image_id: u32 = 0,
-    view: ra8_tile_rect_t = .{},
+    view: Ra8TileRect = .{},
     tile_cols: u16 = 0,
     tile_rows: u16 = 0,
     zoom: u16 = 0,
     max_tiles: u16 = 0,
-    dir: ra8_tile_pan_dir_t = 0,
+    dir: Ra8TilePanDir = 0,
 };
 
-pub extern fn fw_tile_cache_init(tc: [*c]fw_tile_cache_t, cfg: [*c]const fw_tile_cache_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_tile_cache_get(tc: [*c]fw_tile_cache_t, key: [*c]const ra8_tile_key_t, out_tile: [*c]ra8_tile_t) callconv(.c) ra8_err_t;
-pub extern fn fw_tile_cache_put(tc: [*c]fw_tile_cache_t, pixels: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_tile_cache_capacity(tc: [*c]const fw_tile_cache_t) callconv(.c) u32;
-pub extern fn fw_tile_cache_prefetch(tc: [*c]fw_tile_cache_t, key: [*c]const ra8_tile_key_t) callconv(.c) ra8_err_t;
+pub extern fn fw_tile_cache_init(tc: ?*FwTileCache, cfg: ?*const FwTileCacheCfg) callconv(.c) Ra8Err;
+pub extern fn fw_tile_cache_get(tc: ?*FwTileCache, key: ?*const Ra8TileKey, out_tile: ?*Ra8Tile) callconv(.c) Ra8Err;
+pub extern fn fw_tile_cache_put(tc: ?*FwTileCache, pixels: ?[*]const u8) callconv(.c) Ra8Err;
+pub extern fn fw_tile_cache_capacity(tc: ?*const FwTileCache) callconv(.c) u32;
+pub extern fn fw_tile_cache_prefetch(tc: ?*FwTileCache, key: ?*const Ra8TileKey) callconv(.c) Ra8Err;
 pub extern fn fw_tile_cache_prefetch_pan(
-    tc: [*c]fw_tile_cache_t,
-    req: [*c]const ra8_tile_prefetch_req_t,
-    out_warmed: [*c]u16,
-) callconv(.c) ra8_err_t;
+    tc: ?*FwTileCache,
+    req: ?*const Ra8TilePrefetchReq,
+    out_warmed: ?*u16,
+) callconv(.c) Ra8Err;
 pub extern fn fw_tile_cache_stats(
-    tc: [*c]const fw_tile_cache_t,
-    out_hits: [*c]u32,
-    out_misses: [*c]u32,
-    out_evictions: [*c]u32,
-) callconv(.c) ra8_err_t;
+    tc: ?*const FwTileCache,
+    out_hits: ?*u32,
+    out_misses: ?*u32,
+    out_evictions: ?*u32,
+) callconv(.c) Ra8Err;
 
-pub const ra8_glyph_key_t = extern struct {
+pub const Ra8GlyphKey = extern struct {
     glyph_id: u32 = 0,
     face_id: u16 = 0,
     size_px: u16 = 0,
@@ -711,54 +711,54 @@ pub const ra8_glyph_key_t = extern struct {
     reserved: u16 = 0,
 };
 
-pub const ra8_glyph_dims_t = extern struct {
+pub const Ra8GlyphDims = extern struct {
     w: u16 = 0,
     h: u16 = 0,
 };
 
-pub const ra8_glyph_t = extern struct {
-    bitmap: [*c]const u8 = null,
+pub const Ra8Glyph = extern struct {
+    bitmap: ?[*]const u8 = null,
     width: u16 = 0,
     height: u16 = 0,
 };
 
-pub const ra8_glyph_render_fn = ?*const fn (?*anyopaque, [*c]const ra8_glyph_key_t, [*c]u8, u32, [*c]u16, [*c]u16) callconv(.c) ra8_err_t;
+pub const ra8_glyph_render_fn = ?*const fn (?*anyopaque, ?*const Ra8GlyphKey, ?[*]u8, u32, ?*u16, ?*u16) callconv(.c) Ra8Err;
 
-pub const fw_glyph_atlas_cfg_t = extern struct {
-    cell_mem: [*c]u8 = null,
+pub const FwGlyphAtlasCfg = extern struct {
+    cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
-    meta: [*c]fw_keycache_cell_t = null,
-    keys: [*c]ra8_glyph_key_t = null,
-    dims: [*c]ra8_glyph_dims_t = null,
-    buckets: [*c]i32 = null,
+    meta: ?[*]FwKeycacheCell = null,
+    keys: ?[*]Ra8GlyphKey = null,
+    dims: ?[*]Ra8GlyphDims = null,
+    buckets: ?[*]i32 = null,
     bucket_count: u32 = 0,
     render: ra8_glyph_render_fn = null,
     render_ctx: ?*anyopaque = null,
 };
 
-pub const fw_glyph_atlas_t = extern struct {
-    kc: fw_keycache_t = .{},
+pub const FwGlyphAtlas = extern struct {
+    kc: FwKeycache = .{},
     render: ra8_glyph_render_fn = null,
     render_ctx: ?*anyopaque = null,
 };
 
-pub extern fn fw_glyph_atlas_init(atlas: [*c]fw_glyph_atlas_t, cfg: [*c]const fw_glyph_atlas_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_glyph_atlas_get(atlas: [*c]fw_glyph_atlas_t, key: [*c]const ra8_glyph_key_t, out_glyph: [*c]ra8_glyph_t) callconv(.c) ra8_err_t;
-pub extern fn fw_glyph_atlas_put(atlas: [*c]fw_glyph_atlas_t, bitmap: [*c]const u8) callconv(.c) ra8_err_t;
+pub extern fn fw_glyph_atlas_init(atlas: ?*FwGlyphAtlas, cfg: ?*const FwGlyphAtlasCfg) callconv(.c) Ra8Err;
+pub extern fn fw_glyph_atlas_get(atlas: ?*FwGlyphAtlas, key: ?*const Ra8GlyphKey, out_glyph: ?*Ra8Glyph) callconv(.c) Ra8Err;
+pub extern fn fw_glyph_atlas_put(atlas: ?*FwGlyphAtlas, bitmap: ?[*]const u8) callconv(.c) Ra8Err;
 pub extern fn fw_glyph_atlas_stats(
-    atlas: [*c]const fw_glyph_atlas_t,
-    out_hits: [*c]u32,
-    out_misses: [*c]u32,
-    out_evictions: [*c]u32,
-) callconv(.c) ra8_err_t;
+    atlas: ?*const FwGlyphAtlas,
+    out_hits: ?*u32,
+    out_misses: ?*u32,
+    out_evictions: ?*u32,
+) callconv(.c) Ra8Err;
 
 // ---- fw_jof & fw_longstrip (`jof.h`, `longstrip.h`) ------------------------
-pub const jof_codec_t = u8;
-pub const k_jof_codec_raw: jof_codec_t = 0;
-pub const k_jof_codec_deflate: jof_codec_t = 1;
+pub const JofCodec = u8;
+pub const k_jof_codec_raw: JofCodec = 0;
+pub const k_jof_codec_deflate: JofCodec = 1;
 
-pub const jof_info_t = extern struct {
+pub const JofInfo = extern struct {
     width: u16 = 0,
     height: u16 = 0,
     tile_w: u16 = 0,
@@ -772,32 +772,32 @@ pub const jof_info_t = extern struct {
     total_size: u32 = 0,
 };
 
-pub const jof_pread_fn = ?*const fn (?*anyopaque, u64, [*c]u8, usize, [*c]usize) callconv(.c) ra8_err_t;
+pub const jof_pread_fn = ?*const fn (?*anyopaque, u64, ?[*]u8, usize, ?*usize) callconv(.c) Ra8Err;
 
-pub const jof_memstore_t = extern struct {
-    buf: [*c]u8 = null,
+pub const JofMemstore = extern struct {
+    buf: ?[*]u8 = null,
     cap: usize = 0,
     len: usize = 0,
 };
 
-pub extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) callconv(.c) ra8_err_t;
-pub extern fn jof_parse(pread: jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, out_info: [*c]jof_info_t) callconv(.c) ra8_err_t;
+pub extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) Ra8Err;
+pub extern fn jof_parse(pread: jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, out_info: ?*JofInfo) callconv(.c) Ra8Err;
 
-pub const longstrip_blit_fn = ?*const fn (?*anyopaque, [*c]const u8, u16, u16, u8, i32, i32) callconv(.c) ra8_err_t;
+pub const longstrip_blit_fn = ?*const fn (?*anyopaque, ?[*]const u8, u16, u16, u8, i32, i32) callconv(.c) Ra8Err;
 
-pub const longstrip_decode_ctx_t = extern struct {
+pub const LongstripDecodeCtx = extern struct {
     pread: jof_pread_fn = null,
     pread_ctx: ?*anyopaque = null,
-    info: jof_info_t = .{},
-    scratch: [*c]u8 = null,
+    info: JofInfo = .{},
+    scratch: ?[*]u8 = null,
     scratch_cap: u32 = 0,
 };
 
-pub const longstrip_cfg_t = extern struct {
+pub const LongstripCfg = extern struct {
     pread: jof_pread_fn = null,
     pread_ctx: ?*anyopaque = null,
     atlas_size: u64 = 0,
-    cache: [*c]fw_tile_cache_t = null,
+    cache: ?*FwTileCache = null,
     image_id: u32 = 0,
     viewport_w: u16 = 0,
     viewport_h: u16 = 0,
@@ -805,8 +805,8 @@ pub const longstrip_cfg_t = extern struct {
     blit_ctx: ?*anyopaque = null,
 };
 
-pub const longstrip_t = extern struct {
-    info: jof_info_t = .{},
+pub const Longstrip = extern struct {
+    info: JofInfo = .{},
     canvas_w: u32 = 0,
     canvas_h: u32 = 0,
     band_h: u16 = 0,
@@ -816,19 +816,19 @@ pub const longstrip_t = extern struct {
     scroll_y: i32 = 0,
     max_scroll: i32 = 0,
     velocity: i32 = 0,
-    cache: [*c]fw_tile_cache_t = null,
+    cache: ?*FwTileCache = null,
     image_id: u32 = 0,
     blit: longstrip_blit_fn = null,
     blit_ctx: ?*anyopaque = null,
 };
 
-pub const longstrip_render_stats_t = extern struct {
+pub const LongstripRenderStats = extern struct {
     bands_drawn: u16 = 0,
     skipped: u16 = 0,
     covered_rows: u32 = 0,
 };
 
-pub const longstrip_clip_rect_t = extern struct {
+pub const LongstripClipRect = extern struct {
     src_x: u16 = 0,
     src_y: u16 = 0,
     dst_x: i32 = 0,
@@ -838,48 +838,48 @@ pub const longstrip_clip_rect_t = extern struct {
     visible: bool = false,
 };
 
-pub const longstrip_hw_blit_fn = ?*const fn (?*anyopaque, [*c]const u8, u16, u16, u8, i32, i32, u16, u16) callconv(.c) ra8_err_t;
-pub const longstrip_hw_fill_fn = ?*const fn (?*anyopaque, i32, i32, u16, u16, u32) callconv(.c) ra8_err_t;
+pub const longstrip_hw_blit_fn = ?*const fn (?*anyopaque, ?[*]const u8, u16, u16, u8, i32, i32, u16, u16) callconv(.c) Ra8Err;
+pub const longstrip_hw_fill_fn = ?*const fn (?*anyopaque, i32, i32, u16, u16, u32) callconv(.c) Ra8Err;
 
-pub const longstrip_hw_ops_t = extern struct {
+pub const LongstripHwOps = extern struct {
     blit_band: longstrip_hw_blit_fn = null,
     fill_rect: longstrip_hw_fill_fn = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const longstrip_target_t = extern struct {
-    fb565: [*c]u16 = null,
+pub const LongstripTarget = extern struct {
+    fb565: ?*u16 = null,
     fb_pitch_px: u16 = 0,
     view_w: u16 = 0,
     view_h: u16 = 0,
     x_off: i32 = 0,
     prefer_hw: bool = false,
-    hw: longstrip_hw_ops_t = .{},
+    hw: LongstripHwOps = .{},
 };
 
 pub extern fn longstrip_tile_decode(
     ctx: ?*anyopaque,
-    key: [*c]const ra8_tile_key_t,
-    cell: [*c]u8,
+    key: ?*const Ra8TileKey,
+    cell: ?[*]u8,
     cell_bytes: u32,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
-) callconv(.c) ra8_err_t;
-pub extern fn longstrip_open(wt: [*c]longstrip_t, cfg: [*c]const longstrip_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn longstrip_set_viewport(wt: [*c]longstrip_t, viewport_w: u16, viewport_h: u16) callconv(.c) ra8_err_t;
-pub extern fn longstrip_clamp_scroll(wt: [*c]const longstrip_t, y: i32) callconv(.c) i32;
-pub extern fn longstrip_band_at_y(wt: [*c]const longstrip_t, y: u32, out_band: [*c]u16) callconv(.c) ra8_err_t;
+    out_w: ?*u16,
+    out_h: ?*u16,
+) callconv(.c) Ra8Err;
+pub extern fn longstrip_open(wt: ?*Longstrip, cfg: ?*const LongstripCfg) callconv(.c) Ra8Err;
+pub extern fn longstrip_set_viewport(wt: ?*Longstrip, viewport_w: u16, viewport_h: u16) callconv(.c) Ra8Err;
+pub extern fn longstrip_clamp_scroll(wt: ?*const Longstrip, y: i32) callconv(.c) i32;
+pub extern fn longstrip_band_at_y(wt: ?*const Longstrip, y: u32, out_band: ?*u16) callconv(.c) Ra8Err;
 pub extern fn longstrip_visible_bands(
-    wt: [*c]const longstrip_t,
+    wt: ?*const Longstrip,
     scroll_y: i32,
-    out_first: [*c]u16,
-    out_last: [*c]u16,
-) callconv(.c) ra8_err_t;
-pub extern fn longstrip_scroll_by(wt: [*c]longstrip_t, delta: i32) callconv(.c) ra8_err_t;
-pub extern fn longstrip_fling(wt: [*c]longstrip_t, v0: i32) callconv(.c) ra8_err_t;
-pub extern fn longstrip_tick(wt: [*c]longstrip_t) callconv(.c) bool;
-pub extern fn longstrip_prefetch(wt: [*c]longstrip_t, depth: u16) callconv(.c) ra8_err_t;
-pub extern fn longstrip_render(wt: [*c]longstrip_t, stats: [*c]longstrip_render_stats_t) callconv(.c) ra8_err_t;
+    out_first: ?*u16,
+    out_last: ?*u16,
+) callconv(.c) Ra8Err;
+pub extern fn longstrip_scroll_by(wt: ?*Longstrip, delta: i32) callconv(.c) Ra8Err;
+pub extern fn longstrip_fling(wt: ?*Longstrip, v0: i32) callconv(.c) Ra8Err;
+pub extern fn longstrip_tick(wt: ?*Longstrip) callconv(.c) bool;
+pub extern fn longstrip_prefetch(wt: ?*Longstrip, depth: u16) callconv(.c) Ra8Err;
+pub extern fn longstrip_render(wt: ?*Longstrip, stats: ?*LongstripRenderStats) callconv(.c) Ra8Err;
 pub extern fn longstrip_clip_band(
     dst_x: i32,
     dst_y: i32,
@@ -887,46 +887,46 @@ pub extern fn longstrip_clip_band(
     src_h: u16,
     view_w: u16,
     view_h: u16,
-    out: [*c]longstrip_clip_rect_t,
-) callconv(.c) ra8_err_t;
+    out: ?*LongstripClipRect,
+) callconv(.c) Ra8Err;
 pub extern fn longstrip_target_blit(
     target_ctx: ?*anyopaque,
-    pixels: [*c]const u8,
+    pixels: ?[*]const u8,
     src_w: u16,
     src_h: u16,
     bpp: u8,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn longstrip_target_fill(
-    target: [*c]const longstrip_target_t,
+    target: ?*const LongstripTarget,
     x: i32,
     y: i32,
     w: u16,
     h: u16,
     argb8888: u32,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 
 // ---- fw_imgdec (`fw_imgdec.h`, `fw_imgdec_scratch.h`) ----------------------
-pub const fw_imgdec_format_t = u32;
-pub const k_ra8_imgdec_format_none: fw_imgdec_format_t = 0;
-pub const k_ra8_imgdec_format_jpeg: fw_imgdec_format_t = 1 << 0;
-pub const k_ra8_imgdec_format_png: fw_imgdec_format_t = 1 << 1;
-pub const k_ra8_imgdec_format_webp: fw_imgdec_format_t = 1 << 2;
-pub const k_ra8_imgdec_format_gif: fw_imgdec_format_t = 1 << 3;
-pub const k_ra8_imgdec_format_bmp: fw_imgdec_format_t = 1 << 4;
-pub const k_ra8_imgdec_format_tga: fw_imgdec_format_t = 1 << 5;
+pub const FwImgdecFormat = u32;
+pub const k_ra8_imgdec_format_none: FwImgdecFormat = 0;
+pub const k_ra8_imgdec_format_jpeg: FwImgdecFormat = 1 << 0;
+pub const k_ra8_imgdec_format_png: FwImgdecFormat = 1 << 1;
+pub const k_ra8_imgdec_format_webp: FwImgdecFormat = 1 << 2;
+pub const k_ra8_imgdec_format_gif: FwImgdecFormat = 1 << 3;
+pub const k_ra8_imgdec_format_bmp: FwImgdecFormat = 1 << 4;
+pub const k_ra8_imgdec_format_tga: FwImgdecFormat = 1 << 5;
 
-pub const fw_imgdec_pixel_t = u32;
-pub const k_ra8_imgdec_pixel_none: fw_imgdec_pixel_t = 0;
-pub const k_ra8_imgdec_pixel_grey8: fw_imgdec_pixel_t = 1 << 0;
-pub const k_ra8_imgdec_pixel_rgb888: fw_imgdec_pixel_t = 1 << 1;
-pub const k_ra8_imgdec_pixel_rgba8888: fw_imgdec_pixel_t = 1 << 2;
+pub const FwImgdecPixel = u32;
+pub const k_ra8_imgdec_pixel_none: FwImgdecPixel = 0;
+pub const k_ra8_imgdec_pixel_grey8: FwImgdecPixel = 1 << 0;
+pub const k_ra8_imgdec_pixel_rgb888: FwImgdecPixel = 1 << 1;
+pub const k_ra8_imgdec_pixel_rgba8888: FwImgdecPixel = 1 << 2;
 
 pub const k_ra8_imgdec_dim_max: u32 = 16384;
 pub const k_ra8_imgdec_scratch_align: u32 = 16;
 
-pub const fw_imgdec_caps_t = extern struct {
+pub const FwImgdecCaps = extern struct {
     formats: u32 = 0,
     pixels: u32 = 0,
     scratch_bytes: u32 = 0,
@@ -935,116 +935,116 @@ pub const fw_imgdec_caps_t = extern struct {
     streams: bool = false,
 };
 
-pub const fw_imgdec_req_t = extern struct {
-    bytes: [*c]const u8 = null,
+pub const FwImgdecReq = extern struct {
+    bytes: ?[*]const u8 = null,
     byte_count: u32 = 0,
-    arena: [*c]fw_arena_t = null,
-    dst: [*c]u8 = null,
+    arena: ?*FwArena = null,
+    dst: ?[*]u8 = null,
     dst_bytes: u32 = 0,
     dst_stride: u32 = 0,
-    format: fw_imgdec_format_t = 0,
-    want: fw_imgdec_pixel_t = 0,
+    format: FwImgdecFormat = 0,
+    want: FwImgdecPixel = 0,
 };
 
-pub const fw_imgdec_image_t = extern struct {
+pub const FwImgdecImage = extern struct {
     width_px: u32 = 0,
     height_px: u32 = 0,
     stride: u32 = 0,
     used_bytes: u32 = 0,
-    format: fw_imgdec_format_t = 0,
-    pixel: fw_imgdec_pixel_t = 0,
+    format: FwImgdecFormat = 0,
+    pixel: FwImgdecPixel = 0,
     had_alpha: bool = false,
 };
 
-pub const fw_imgdec_geom_t = extern struct {
-    format: fw_imgdec_format_t = 0,
+pub const FwImgdecGeom = extern struct {
+    format: FwImgdecFormat = 0,
     width_px: u32 = 0,
     height_px: u32 = 0,
 };
 
-pub const fw_imgdec_iface_t = opaque {};
-pub const fw_imgdec_t = extern struct {
-    iface: ?*const fw_imgdec_iface_t = null,
+pub const FwImgdecIface = opaque {};
+pub const FwImgdec = extern struct {
+    iface: ?*const FwImgdecIface = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_imgdec_scratch_t = extern struct {
-    base: [*c]u8 = null,
+pub const FwImgdecScratch = extern struct {
+    base: ?[*]u8 = null,
     cap: usize = 0,
     offset: usize = 0,
     live: usize = 0,
     high_water: usize = 0,
 };
 
-pub extern fn fw_imgdec_get_caps(dec: [*c]const fw_imgdec_t, out: [*c]fw_imgdec_caps_t) callconv(.c) ra8_err_t;
+pub extern fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) callconv(.c) Ra8Err;
 pub extern fn fw_imgdec_supports(
-    dec: [*c]const fw_imgdec_t,
-    format: fw_imgdec_format_t,
-    pixel: fw_imgdec_pixel_t,
-    out_ok: [*c]bool,
-) callconv(.c) ra8_err_t;
+    dec: ?*const FwImgdec,
+    format: FwImgdecFormat,
+    pixel: FwImgdecPixel,
+    out_ok: ?*bool,
+) callconv(.c) Ra8Err;
 pub extern fn fw_imgdec_decode(
-    dec: [*c]const fw_imgdec_t,
-    req: [*c]const fw_imgdec_req_t,
-    out: [*c]fw_imgdec_image_t,
-) callconv(.c) ra8_err_t;
+    dec: ?*const FwImgdec,
+    req: ?*const FwImgdecReq,
+    out: ?*FwImgdecImage,
+) callconv(.c) Ra8Err;
 pub extern fn fw_imgdec_probe(
-    dec: [*c]const fw_imgdec_t,
-    bytes: [*c]const u8,
+    dec: ?*const FwImgdec,
+    bytes: ?[*]const u8,
     byte_count: u32,
-    out: [*c]fw_imgdec_geom_t,
-) callconv(.c) ra8_err_t;
+    out: ?*FwImgdecGeom,
+) callconv(.c) Ra8Err;
 
 // ---- fw_jpeg (`fw_jpeg_sw.h`, `fw_jpeg_sw_internal.h`, `fw_jpeg_imgdec.h`) -
-pub const fw_jpeg_sw_quality_t = u8;
-pub const k_ra8_jpeg_sw_quality_min: fw_jpeg_sw_quality_t = 1;
-pub const k_ra8_jpeg_sw_quality_low: fw_jpeg_sw_quality_t = 50;
-pub const k_ra8_jpeg_sw_quality_default: fw_jpeg_sw_quality_t = 75;
-pub const k_ra8_jpeg_sw_quality_high: fw_jpeg_sw_quality_t = 90;
-pub const k_ra8_jpeg_sw_quality_max: fw_jpeg_sw_quality_t = 100;
+pub const FwJpegSwQuality = u8;
+pub const k_ra8_jpeg_sw_quality_min: FwJpegSwQuality = 1;
+pub const k_ra8_jpeg_sw_quality_low: FwJpegSwQuality = 50;
+pub const k_ra8_jpeg_sw_quality_default: FwJpegSwQuality = 75;
+pub const k_ra8_jpeg_sw_quality_high: FwJpegSwQuality = 90;
+pub const k_ra8_jpeg_sw_quality_max: FwJpegSwQuality = 100;
 
 pub const k_ra8_jpeg_sw_stream_mcu_rows_max: u8 = 16;
 
-pub const fw_jpeg_sw_pull_fn = ?*const fn (?*anyopaque, [*c]u8, usize, [*c]usize) callconv(.c) ra8_err_t;
-pub const fw_jpeg_sw_geom_fn = ?*const fn (?*anyopaque, u16, u16, u8, u16, [*c][*c]u8, [*c]u32) callconv(.c) ra8_err_t;
-pub const fw_jpeg_sw_rows_fn = ?*const fn (?*anyopaque, [*c]const u8, u16, u16, u16, u8) callconv(.c) ra8_err_t;
+pub const fw_jpeg_sw_pull_fn = ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) Ra8Err;
+pub const fw_jpeg_sw_geom_fn = ?*const fn (?*anyopaque, u16, u16, u8, u16, ?*?[*]u8, ?*u32) callconv(.c) Ra8Err;
+pub const fw_jpeg_sw_rows_fn = ?*const fn (?*anyopaque, ?[*]const u8, u16, u16, u16, u8) callconv(.c) Ra8Err;
 
-pub extern fn fw_jpeg_imgdec_bind(out: [*c]fw_imgdec_t) callconv(.c) ra8_err_t;
+pub extern fn fw_jpeg_imgdec_bind(out: ?*FwImgdec) callconv(.c) Ra8Err;
 pub extern fn fw_jpeg_sw_get_dimensions(
-    jpeg_buf: [*c]const u8,
+    jpeg_buf: ?[*]const u8,
     jpeg_len: u32,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
-) callconv(.c) ra8_err_t;
+    out_w: ?*u16,
+    out_h: ?*u16,
+) callconv(.c) Ra8Err;
 pub extern fn fw_jpeg_sw_decode(
-    jpeg_buf: [*c]const u8,
+    jpeg_buf: ?[*]const u8,
     jpeg_len: u32,
-    out_buf: [*c]u8,
+    out_buf: ?[*]u8,
     out_buf_len: u32,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
-) callconv(.c) ra8_err_t;
+    out_w: ?*u16,
+    out_h: ?*u16,
+) callconv(.c) Ra8Err;
 pub extern fn fw_jpeg_sw_encode(
-    rgb_buf: [*c]const u8,
+    rgb_buf: ?[*]const u8,
     width: u16,
     height: u16,
     quality: u8,
-    out_buf: [*c]u8,
+    out_buf: ?[*]u8,
     out_buf_len: u32,
-    out_len: [*c]u32,
-) callconv(.c) ra8_err_t;
+    out_len: ?*u32,
+) callconv(.c) Ra8Err;
 pub extern fn fw_jpeg_sw_decode_stripes(
     pull: fw_jpeg_sw_pull_fn,
     pull_ctx: ?*anyopaque,
-    window: [*c]u8,
+    window: ?[*]u8,
     window_cap: u32,
     on_geom: fw_jpeg_sw_geom_fn,
     on_rows: fw_jpeg_sw_rows_fn,
     cb_ctx: ?*anyopaque,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 
-pub const fw_jpeg_bitreader_t = extern struct {
-    buf: [*c]const u8 = null,
+pub const FwJpegBitreader = extern struct {
+    buf: ?[*]const u8 = null,
     len: u32 = 0,
     pos: u32 = 0,
     acc: u32 = 0,
@@ -1052,7 +1052,7 @@ pub const fw_jpeg_bitreader_t = extern struct {
     had_eoi: u8 = 0,
 };
 
-pub const fw_jpeg_htab_t = extern struct {
+pub const FwJpegHtab = extern struct {
     bits: [16]u8 = @splat(0),
     vals: [256]u8 = @splat(0),
     huffcode: [256]u16 = @splat(0),
@@ -1063,61 +1063,61 @@ pub const fw_jpeg_htab_t = extern struct {
     total: u16 = 0,
 };
 
-pub extern fn priv_jpeg_sw_br_get_bits(br: [*c]fw_jpeg_bitreader_t, n: u8) callconv(.c) i32;
-pub extern fn priv_jpeg_sw_htab_build(h: [*c]fw_jpeg_htab_t) callconv(.c) void;
-pub extern fn priv_jpeg_sw_htab_decode(br: [*c]fw_jpeg_bitreader_t, h: [*c]const fw_jpeg_htab_t) callconv(.c) i32;
+pub extern fn priv_jpeg_sw_br_get_bits(br: ?*FwJpegBitreader, n: u8) callconv(.c) i32;
+pub extern fn priv_jpeg_sw_htab_build(h: ?*FwJpegHtab) callconv(.c) void;
+pub extern fn priv_jpeg_sw_htab_decode(br: ?*FwJpegBitreader, h: ?*const FwJpegHtab) callconv(.c) i32;
 
 // ---- fw_webp (`fw_webp.h`, `ra8_webp_arena.h`, `fw_webp_imgdec.h`) ---------
 pub const k_ra8_webp_max_dim: u32 = 8192;
-pub const ra8_webp_arena_t = fw_imgdec_scratch_t;
+pub const Ra8WebpArena = FwImgdecScratch;
 
-pub extern fn ra8_webp_arena_bind(arena: [*c]ra8_webp_arena_t) callconv(.c) void;
+pub extern fn ra8_webp_arena_bind(arena: ?*Ra8WebpArena) callconv(.c) void;
 pub extern fn ra8_webp_arena_unbind() callconv(.c) void;
 pub extern fn ra8_webp_arena_malloc(n: usize) callconv(.c) ?*anyopaque;
 pub extern fn ra8_webp_arena_calloc(nmemb: usize, size: usize) callconv(.c) ?*anyopaque;
 pub extern fn ra8_webp_arena_free(p: ?*anyopaque) callconv(.c) void;
 
-pub extern fn fw_webp_get_info(data: [*c]const u8, size: usize, out_w: [*c]u32, out_h: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, out_h: ?*u32) callconv(.c) Ra8Err;
 pub extern fn fw_webp_decode_rgba(
-    data: [*c]const u8,
+    data: ?[*]const u8,
     size: usize,
-    arena: [*c]ra8_webp_arena_t,
-    out_rgba: [*c]u8,
+    arena: ?*Ra8WebpArena,
+    out_rgba: ?[*]u8,
     out_stride: usize,
     out_capacity: usize,
-    out_w: [*c]u32,
-    out_h: [*c]u32,
-) callconv(.c) ra8_err_t;
-pub extern fn fw_webp_imgdec_bind(out: [*c]fw_imgdec_t, scratch: [*c]ra8_webp_arena_t) callconv(.c) ra8_err_t;
+    out_w: ?*u32,
+    out_h: ?*u32,
+) callconv(.c) Ra8Err;
+pub extern fn fw_webp_imgdec_bind(out: ?*FwImgdec, scratch: ?*Ra8WebpArena) callconv(.c) Ra8Err;
 
 // ---- fw_reflow image arena & imgdec (`ra8_img_arena.h`, `ra8_img_imgdec.h`)
-pub const ra8_img_arena_t = fw_imgdec_scratch_t;
+pub const Ra8ImgArena = FwImgdecScratch;
 
-pub extern fn ra8_img_arena_bind(arena: [*c]ra8_img_arena_t) callconv(.c) void;
+pub extern fn ra8_img_arena_bind(arena: ?*Ra8ImgArena) callconv(.c) void;
 pub extern fn ra8_img_arena_unbind() callconv(.c) void;
 pub extern fn ra8_img_arena_malloc(n: usize) callconv(.c) ?*anyopaque;
 pub extern fn ra8_img_arena_free(p: ?*anyopaque) callconv(.c) void;
 pub extern fn ra8_img_arena_realloc_sized(p: ?*anyopaque, oldsz: usize, newsz: usize) callconv(.c) ?*anyopaque;
 
 // ---- stbtt guard, fw_epub, fw_reflow, and Ahem fixture ---------------------
-pub extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*c]const u8, len: usize, fontstart: u32) callconv(.c) bool;
+pub extern fn ra8_stbtt_sfnt_dir_in_bounds(data: ?[*]const u8, len: usize, fontstart: u32) callconv(.c) bool;
 
 const FixtureAhemSym = struct {
     extern const k_fixture_ahem: [1]u8;
 };
-pub const k_fixture_ahem: [*c]const u8 = &FixtureAhemSym.k_fixture_ahem;
+pub const k_fixture_ahem: ?[*]const u8 = &FixtureAhemSym.k_fixture_ahem;
 pub extern const k_fixture_ahem_len: u32;
 
 comptime {
-    std.debug.assert(@sizeOf(display_rect_t) == 8);
-    std.debug.assert(@offsetOf(display_rect_t, "w") == 4);
-    std.debug.assert(@sizeOf(display_caps_t) == 20);
-    std.debug.assert(@offsetOf(display_caps_t, "stride_bytes") == 8);
-    std.debug.assert(@offsetOf(display_fb_t, "width_px") == @sizeOf(usize));
-    std.debug.assert(@sizeOf(display_policy_t) == 6);
-    std.debug.assert(@offsetOf(display_policy_t, "clean_every") == 2);
-    std.debug.assert(@offsetOf(display_policy_decision_t, "full_update") == 1);
-    std.debug.assert(@sizeOf(display_handle_t) == @sizeOf(usize) * 2);
-    std.debug.assert(@sizeOf(ra8_tile_key_t) == 12);
-    std.debug.assert(@sizeOf(ra8_glyph_key_t) == 12);
+    std.debug.assert(@sizeOf(DisplayRect) == 8);
+    std.debug.assert(@offsetOf(DisplayRect, "w") == 4);
+    std.debug.assert(@sizeOf(DisplayCaps) == 20);
+    std.debug.assert(@offsetOf(DisplayCaps, "stride_bytes") == 8);
+    std.debug.assert(@offsetOf(DisplayFb, "width_px") == @sizeOf(usize));
+    std.debug.assert(@sizeOf(DisplayPolicy) == 6);
+    std.debug.assert(@offsetOf(DisplayPolicy, "clean_every") == 2);
+    std.debug.assert(@offsetOf(DisplayPolicyDecision, "full_update") == 1);
+    std.debug.assert(@sizeOf(DisplayHandle) == @sizeOf(usize) * 2);
+    std.debug.assert(@sizeOf(Ra8TileKey) == 12);
+    std.debug.assert(@sizeOf(Ra8GlyphKey) == 12);
 }

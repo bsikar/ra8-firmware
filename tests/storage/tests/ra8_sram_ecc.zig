@@ -72,8 +72,8 @@ fn prep() void {
     s_bank_cb_last_ctx = null;
 }
 
-fn makeDefaultCfg() c.ra8_sram_config_t {
-    var cfg: c.ra8_sram_config_t = .{};
+fn makeDefaultCfg() c.Ra8SramConfig {
+    var cfg: c.Ra8SramConfig = .{};
     for (0..c.k_ra8_sram_bank_count) |i| {
         cfg.banks[i].ecc_mode = c.k_ra8_sram_ecc_disabled;
         cfg.banks[i].on_error = c.k_ra8_sram_on_error_interrupt;
@@ -90,7 +90,7 @@ test "sram set_mode reprograms one bank" {
     const cfg = makeDefaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
 
-    const bank_cfg: c.ra8_sram_bank_cfg_t = .{
+    const bank_cfg: c.Ra8SramBankCfg = .{
         .ecc_mode = c.k_ra8_sram_ecc_with_chk,
         .on_error = c.k_ra8_sram_on_error_reset,
         .enable_1bit_latch = true,
@@ -111,7 +111,7 @@ test "sram set_mode reprograms one bank" {
 
 test "sram set_mode bad bank" {
     prep();
-    const bank_cfg: c.ra8_sram_bank_cfg_t = .{
+    const bank_cfg: c.Ra8SramBankCfg = .{
         .ecc_mode = c.k_ra8_sram_ecc_no_check,
         .on_error = c.k_ra8_sram_on_error_interrupt,
         .enable_1bit_latch = false,
@@ -180,7 +180,7 @@ test "sram status decodes per-bank flags" {
     regs.*.SRAMEAR[k_ra8_sram_test_bank_first][0] = k_ra8_sram_test_fault_addr;
     regs.*.SRAMEAR[k_ra8_sram_test_bank_last][1] = k_ra8_sram_test_fault_addr;
 
-    var out: c.ra8_sram_status_t = .{};
+    var out: c.Ra8SramStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_get_status(&out));
     try std.testing.expectEqual(@as(u16, c.k_ra8_sram_err_bank0_1bit | c.k_ra8_sram_err_bank3_2bit), out.raw_esr);
     try std.testing.expectEqual(@as(u8, 0x01), out.one_bit_mask);
@@ -286,7 +286,7 @@ test "sram self_test rejects bad probe offset" {
 
 test "sram get_bank_info reports static layout" {
     prep();
-    var info: c.ra8_sram_bank_info_t = .{};
+    var info: c.Ra8SramBankInfo = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_get_bank_info(k_ra8_sram_test_bank_one, &info));
     try std.testing.expectEqual(k_ra8_sram_test_bank_one, info.bank);
     try std.testing.expectEqual(@as(usize, c.k_ra8_sram_data_base_addr + c.k_ra8_sram_bank1_data_off), info.data_base);
@@ -368,7 +368,7 @@ test "sram dispatch_from_esr fans every set bit" {
     regs.*.SRAMEAR[k_ra8_sram_test_bank_mid][1] = k_t_ear_bank_mid;
     regs.*.SRAMEAR[k_ra8_sram_test_bank_last][0] = k_t_ear_bank_last;
 
-    var snapshot: c.ra8_sram_status_t = .{};
+    var snapshot: c.Ra8SramStatus = .{};
     const fired = c.ra8_sram_dispatch_from_esr(&snapshot);
     const want: u16 = c.k_ra8_sram_err_bank0_1bit | c.k_ra8_sram_err_bank2_2bit | c.k_ra8_sram_err_bank3_1bit;
     try std.testing.expectEqual(want, fired);

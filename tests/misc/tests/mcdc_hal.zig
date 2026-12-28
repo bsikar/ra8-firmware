@@ -84,7 +84,7 @@ const k_i2c_ch: u8 = 0;
 const k_i2c_periph: u8 = 0x50;
 const k_i2c_pclkb_hz: u32 = 50_000_000;
 
-const s_i2c_cfg: c.ra8_i2c_cfg_t = .{
+const s_i2c_cfg: c.Ra8I2cCfg = .{
     .bus_hz = c.k_ra8_i2c_speed_standard,
     .pclkb_hz = k_i2c_pclkb_hz,
 };
@@ -138,7 +138,7 @@ const k_tgt_cap: u32 = 3;
 const k_tgt_cap_big: u32 = 8;
 const k_tgt_buf: usize = 8;
 
-fn internalTgtMakeCfg() c.ra8_i2c_peripheral_cfg_t {
+fn internalTgtMakeCfg() c.Ra8I2cPeripheralCfg {
     return .{
         .own_addr_7b = k_tgt_addr,
         .slot = c.k_ra8_i2c_peripheral_slot_0,
@@ -204,7 +204,7 @@ const k_jm_jpg: u8 = 0xC8;
 
 var s_jpeg_out: [k_jpeg_out_len]u8 = @splat(0);
 
-fn internalJpegDecodeMarker(marker_lo: u8) c.ra8_err_t {
+fn internalJpegDecodeMarker(marker_lo: u8) c.Ra8Err {
     const stream = [_]u8{ 0xFF, 0xD8, 0xFF, marker_lo, 0x00, 0x00, 0x00, 0x00 };
     var w: u16 = 0;
     var h: u16 = 0;

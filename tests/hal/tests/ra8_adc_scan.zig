@@ -37,8 +37,8 @@ const k_ra8_adc_test_cmp_oor: u8 = 8;
 const k_ra8_adc_test_window_low: u16 = 0x0100;
 const k_ra8_adc_test_window_high: u16 = 0x0FFF;
 
-fn makeScanCfg() c.ra8_adc_scan_group_cfg_t {
-    var cfg: c.ra8_adc_scan_group_cfg_t = .{};
+fn makeScanCfg() c.Ra8AdcScanGroupCfg {
+    var cfg: c.Ra8AdcScanGroupCfg = .{};
     cfg.num_channels = 3;
     cfg.channels[0] = 4;
     cfg.channels[1] = k_adc_second_channel;
@@ -314,7 +314,7 @@ test "adc oversampling: rejects bad mode and oor channel" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_adc_set_oversampling(0, @as(c.ra8_adc_oversample_t, 0xFF)),
+        c.ra8_adc_set_oversampling(0, @as(c.Ra8AdcOversample, 0xFF)),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_out_of_range,

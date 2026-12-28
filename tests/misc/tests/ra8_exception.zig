@@ -29,34 +29,34 @@ const k_exc_num_securefault: u32 = 7;
 
 const TrapPayload = extern struct {
     hits: u32 = 0,
-    first: c.ra8_exception_last_t = std.mem.zeroes(c.ra8_exception_last_t),
-    second: c.ra8_exception_last_t = std.mem.zeroes(c.ra8_exception_last_t),
+    first: c.Ra8ExceptionLast = std.mem.zeroes(c.Ra8ExceptionLast),
+    second: c.Ra8ExceptionLast = std.mem.zeroes(c.Ra8ExceptionLast),
 };
 
-var s_trap_pipe_write_fd: c_int = -1;
+var s_trap_pipe_write_fd: std.posix.fd_t = -1;
 var s_chain_hardfault: bool = false;
 var s_trap_payload: TrapPayload = .{};
 
-fn internalWriteAll(fd: c_int, bytes: []const u8) void {
+fn internalWriteAll(fd: std.posix.fd_t, bytes: []const u8) void {
     var sent: usize = 0;
     while (sent < bytes.len) {
-        const n = std.c.write(fd, bytes.ptr + sent, bytes.len - sent);
-        if (n <= 0) break;
-        sent += @intCast(n);
+        const rc = std.os.linux.write(fd, bytes.ptr + sent, bytes.len - sent);
+        if (std.os.linux.errno(rc) != .SUCCESS or rc == 0) break;
+        sent += rc;
     }
 }
 
-fn internalReadAll(fd: c_int, dst: []u8) usize {
+fn internalReadAll(fd: std.posix.fd_t, dst: []u8) usize {
     var got: usize = 0;
     while (got < dst.len) {
-        const n = std.c.read(fd, dst.ptr + got, dst.len - got);
-        if (n <= 0) break;
-        got += @intCast(n);
+        const rc = std.os.linux.read(fd, dst.ptr + got, dst.len - got);
+        if (std.os.linux.errno(rc) != .SUCCESS or rc == 0) break;
+        got += rc;
     }
     return got;
 }
 
-export fn ra8_fatal_error(tag: [*c]const u8, message: [*c]const u8, err: u32) callconv(.c) noreturn {
+export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
     _ = tag;
     _ = message;
     _ = err;
@@ -72,38 +72,40 @@ export fn ra8_fatal_error(tag: [*c]const u8, message: [*c]const u8, err: u32) ca
     }
     if (s_trap_pipe_write_fd >= 0) {
         internalWriteAll(s_trap_pipe_write_fd, std.mem.asBytes(&s_trap_payload));
-        _ = std.c.close(s_trap_pipe_write_fd);
+        _ = std.os.linux.close(s_trap_pipe_write_fd);
     }
-    std.c._exit(0);
+    std.os.linux.exit_group(0);
 }
 
 fn internalRunTrappedChild(body: fn () void) !TrapPayload {
-    var fds: [2]c_int = .{ -1, -1 };
-    try std.testing.expectEqual(@as(c_int, 0), std.c.pipe(&fds));
+    var fds: [2]std.posix.fd_t = .{ -1, -1 };
+    try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(std.os.linux.pipe(&fds)));
 
-    const pid = std.c.fork();
-    try std.testing.expect(pid >= 0);
+    const fork_rc = std.os.linux.fork();
+    try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(fork_rc));
+    const pid: std.os.linux.pid_t = @intCast(fork_rc);
 
     if (pid == 0) {
-        _ = std.c.close(fds[0]);
+        _ = std.os.linux.close(fds[0]);
         s_trap_pipe_write_fd = fds[1];
         s_trap_payload = .{};
         body();
-        std.c._exit(1);
+        std.os.linux.exit_group(1);
     }
 
-    _ = std.c.close(fds[1]);
+    _ = std.os.linux.close(fds[1]);
     var payload: TrapPayload = .{};
     const dst = std.mem.asBytes(&payload);
     const got = internalReadAll(fds[0], dst);
-    _ = std.c.close(fds[0]);
+    _ = std.os.linux.close(fds[0]);
 
-    var status: c_int = 0;
-    const waited = std.c.waitpid(pid, &status, 0);
-    try std.testing.expectEqual(pid, waited);
+    var status: i32 = 0;
+    const wait_rc = std.os.linux.waitpid(pid, &status, 0);
+    try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(wait_rc));
+    try std.testing.expectEqual(pid, @as(std.os.linux.pid_t, @intCast(wait_rc)));
     const raw_status: u32 = @bitCast(status);
-    try std.testing.expect(std.c.W.IFEXITED(raw_status));
-    try std.testing.expectEqual(@as(u8, 0), std.c.W.EXITSTATUS(raw_status));
+    try std.testing.expect(std.posix.W.IFEXITED(raw_status));
+    try std.testing.expectEqual(@as(u8, 0), std.posix.W.EXITSTATUS(raw_status));
     try std.testing.expectEqual(dst.len, got);
     return payload;
 }
@@ -124,7 +126,7 @@ test "ra8_exception_capture_diagnostics fills buffer" {
     internalReg32(k_scb_sfsr_addr).* = k_poison_sfsr;
     internalReg32(k_scb_sfar_addr).* = k_poison_sfar;
 
-    var diag = std.mem.zeroes(c.ra8_exception_diagnostics_t);
+    var diag = std.mem.zeroes(c.Ra8ExceptionDiagnostics);
     c.ra8_exception_capture_diagnostics(&diag);
 
     try std.testing.expectEqual(@as(u32, 0xC0FFEE00), diag.cfsr);
@@ -145,7 +147,7 @@ test "ra8_exception_capture_diagnostics tolerates NULL" {
 fn internalChildWithFrame() void {
     c.ra8_fake_mmap_reset();
     s_chain_hardfault = false;
-    const frame: c.ra8_exception_frame_t = .{
+    const frame: c.Ra8ExceptionFrame = .{
         .r0 = 0x01,
         .r1 = 0x02,
         .r2 = 0x03,
@@ -179,7 +181,7 @@ fn internalChildSecureFault() void {
     s_chain_hardfault = false;
     internalReg32(k_scb_sfsr_addr).* = k_sfsr_auviol_sfarvalid;
     internalReg32(k_scb_sfar_addr).* = k_sfar_violating_addr;
-    const frame: c.ra8_exception_frame_t = .{
+    const frame: c.Ra8ExceptionFrame = .{
         .pc = 0x02001000,
         .lr = 0x02000FFF,
     };
@@ -200,7 +202,7 @@ fn internalChildNmiCause() void {
     c.ra8_fake_mmap_reset();
     s_chain_hardfault = false;
     const nmisr: u32 = (@as(u32, 1) << 1) | (@as(u32, 1) << 14);
-    const frame: c.ra8_exception_frame_t = .{
+    const frame: c.Ra8ExceptionFrame = .{
         .pc = 0x02002000,
     };
     c.ra8_exception_report_nmi(&frame, nmisr);

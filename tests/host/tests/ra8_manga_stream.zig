@@ -16,7 +16,7 @@ const k_mg_cover_reread: u32 = 6;
 
 var s_raw: [harness.k_mg_payload]u8 = @splat(0);
 
-fn crosscheckRaw(st: *c.fw_vmem_stream_t, page: u32, band: u32) !void {
+fn crosscheckRaw(st: *c.FwVmemStream, page: u32, band: u32) !void {
     const abs: u64 = (@as(u64, page) * @as(u64, harness.k_mg_atlas_size)) +
         @as(u64, c.k_jof_hdr_bytes) +
         (@as(u64, band) * @as(u64, harness.k_mg_payload));
@@ -33,10 +33,10 @@ fn crosscheckRaw(st: *c.fw_vmem_stream_t, page: u32, band: u32) !void {
 }
 
 fn skimForwardPages(
-    st: *c.fw_vmem_stream_t,
-    tc: *c.fw_tile_cache_t,
+    st: *c.FwVmemStream,
+    tc: *c.FwTileCache,
     hw: *harness.HighWater,
-    info: *c.jof_info_t,
+    info: *c.JofInfo,
 ) !u32 {
     var touched: u32 = 0;
     var p: u32 = 1;
@@ -53,10 +53,10 @@ fn skimForwardPages(
 
 fn seekAcrossVolume(
     atlas_count: u32,
-    st: *c.fw_vmem_stream_t,
-    tc: *c.fw_tile_cache_t,
+    st: *c.FwVmemStream,
+    tc: *c.FwTileCache,
     hw: *harness.HighWater,
-    info: *c.jof_info_t,
+    info: *c.JofInfo,
 ) !u32 {
     const total_bands: u32 = atlas_count * harness.k_mg_bands;
     var s: u32 = 0;
@@ -72,11 +72,11 @@ fn seekAcrossVolume(
 
 fn runMangaPattern(
     atlas_count: u32,
-    st: *c.fw_vmem_stream_t,
-    tc: *c.fw_tile_cache_t,
+    st: *c.FwVmemStream,
+    tc: *c.FwTileCache,
     hw: *harness.HighWater,
 ) !u32 {
-    var info: c.jof_info_t = .{};
+    var info: c.JofInfo = .{};
 
     // 1. Cover scroll: read every band of atlas 0 top-to-bottom (the flood).
     var band: u32 = 0;
@@ -113,13 +113,13 @@ fn runMangaPattern(
 }
 
 fn gateSize(atlas_count: u32, target: u64) !void {
-    var vs: c.ra8_vsource_t = .{};
-    var objs: [1]c.ra8_vsource_obj_t = @splat(std.mem.zeroes(c.ra8_vsource_obj_t));
-    var vm: c.fw_vmem_t = std.mem.zeroes(c.fw_vmem_t);
-    var st: c.fw_vmem_stream_t = std.mem.zeroes(c.fw_vmem_stream_t);
-    var tc: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
+    var vs: c.Ra8Vsource = .{};
+    var objs: [1]c.Ra8VsourceObj = @splat(std.mem.zeroes(c.Ra8VsourceObj));
+    var vm: c.FwVmem = std.mem.zeroes(c.FwVmem);
+    var st: c.FwVmemStream = std.mem.zeroes(c.FwVmemStream);
+    var tc: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
     var dc: harness.DecodeCtx = .{};
-    var info: c.jof_info_t = .{};
+    var info: c.JofInfo = .{};
     const vol = try harness.setup(atlas_count, 0, &vs, &objs, &vm, &st, &tc, &dc, &info);
 
     // The modelled volume genuinely spans the cited manga scale.

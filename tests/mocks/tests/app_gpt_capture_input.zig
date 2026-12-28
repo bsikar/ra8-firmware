@@ -17,14 +17,14 @@ fn resetWorld() void {
 }
 
 /// Mirror of the app's edge detector.
-fn edgeDetect(prev: *c.ra8_board_sw_state_t, now: c.ra8_board_sw_state_t) bool {
+fn edgeDetect(prev: *c.Ra8BoardSwState, now: c.Ra8BoardSwState) bool {
     const fell = (prev.* == c.k_ra8_board_sw_released) and (now == c.k_ra8_board_sw_pressed);
     prev.* = now;
     return fell;
 }
 
-fn makeCaptureCfg() c.ra8_gpt_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_gpt_cfg_t);
+fn makeCaptureCfg() c.Ra8GptCfg {
+    var cfg = std.mem.zeroes(c.Ra8GptCfg);
     cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
     cfg.prescaler = c.k_ra8_gpt_ps_div_64;
     cfg.period = k_test_gpt_capture_period;
@@ -42,21 +42,21 @@ fn makeCaptureCfg() c.ra8_gpt_cfg_t {
 //  - V3: prev=released, now=released -> false (varies now).
 test "gpt_capture: falling edge V1 (released->pressed)" {
     resetWorld();
-    var prev: c.ra8_board_sw_state_t = c.k_ra8_board_sw_released;
+    var prev: c.Ra8BoardSwState = c.k_ra8_board_sw_released;
     try std.testing.expect(edgeDetect(&prev, c.k_ra8_board_sw_pressed));
 }
 
 // MC/DC vector V2 (prev=pressed, now=pressed -> false).
 test "gpt_capture: falling edge V2 (pressed->pressed = false)" {
     resetWorld();
-    var prev: c.ra8_board_sw_state_t = c.k_ra8_board_sw_pressed;
+    var prev: c.Ra8BoardSwState = c.k_ra8_board_sw_pressed;
     try std.testing.expect(!edgeDetect(&prev, c.k_ra8_board_sw_pressed));
 }
 
 // MC/DC vector V3 (prev=released, now=released -> false).
 test "gpt_capture: falling edge V3 (released->released = false)" {
     resetWorld();
-    var prev: c.ra8_board_sw_state_t = c.k_ra8_board_sw_released;
+    var prev: c.Ra8BoardSwState = c.k_ra8_board_sw_released;
     try std.testing.expect(!edgeDetect(&prev, c.k_ra8_board_sw_released));
 }
 

@@ -27,7 +27,7 @@ fn prep() void {
     s_poeg_cb_last_ctx = null;
 }
 
-fn makeCfg() c.ra8_poeg_cfg_t {
+fn makeCfg() c.Ra8PoegCfg {
     return .{
         .enable_pin = true,
         .enable_ioc = true,
@@ -47,7 +47,7 @@ test "poeg init configured" {
     const expected: u32 = @as(u32, @intCast(c.k_ra8_poeg_en_pide)) |
         @as(u32, @intCast(c.k_ra8_poeg_en_iocen)) |
         @as(u32, @intCast(c.k_ra8_poeg_en_inv));
-    try std.testing.expectEqual(expected, reg.*.POEGG);
+    try std.testing.expectEqual(expected, reg.?.*.POEGG);
 }
 
 test "poeg init null cfg" {
@@ -68,7 +68,7 @@ test "poeg deinit" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_poeg_deinit(k_ra8_poeg_test_group_valid));
 
     const reg = c.ra8_poeg(k_ra8_poeg_test_group_valid);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.POEGG);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.POEGG);
 }
 
 test "poeg deinit bad group" {
@@ -83,7 +83,7 @@ test "poeg trigger stop" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_poeg_trigger_stop(k_ra8_poeg_test_group_valid));
 
     const reg = c.ra8_poeg(k_ra8_poeg_test_group_valid);
-    try std.testing.expect((reg.*.POEGG & @as(u32, @intCast(c.k_ra8_poeg_status_ssf))) != 0);
+    try std.testing.expect((reg.?.*.POEGG & @as(u32, @intCast(c.k_ra8_poeg_status_ssf))) != 0);
 }
 
 test "poeg trigger stop bad group" {
@@ -95,7 +95,7 @@ test "poeg status read + clear" {
     prep();
 
     const reg = c.ra8_poeg(k_ra8_poeg_test_group_valid);
-    reg.*.POEGG = @as(u32, @intCast(c.k_ra8_poeg_status_pidf)) |
+    reg.?.*.POEGG = @as(u32, @intCast(c.k_ra8_poeg_status_pidf)) |
         @as(u32, @intCast(c.k_ra8_poeg_status_iocf));
 
     var mask: u32 = 0;
@@ -126,7 +126,7 @@ test "poeg attach + dispatch" {
     );
 
     const reg = c.ra8_poeg(k_ra8_poeg_test_group_valid);
-    reg.*.POEGG = @as(u32, @intCast(c.k_ra8_poeg_status_ssf));
+    reg.?.*.POEGG = @as(u32, @intCast(c.k_ra8_poeg_status_ssf));
 
     c.ra8_poeg_dispatch(k_ra8_poeg_test_group_valid);
     try std.testing.expectEqual(@as(u32, 1), s_poeg_cb_count);

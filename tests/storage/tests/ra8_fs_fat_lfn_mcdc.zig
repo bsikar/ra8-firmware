@@ -46,32 +46,32 @@ const MemDisk = struct {
 
 var s_disk: MemDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_lt_block_size);
     const len: usize = @intCast(count * k_lt_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_lt_block_size);
     const len: usize = @intCast(count * k_lt_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_lt_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_lt_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
@@ -154,7 +154,7 @@ test "fw_fs MC/DC: priv_lfn_units_for have/empty guard" {
     const csum = sfnChecksum(&name83);
     var n: u32 = 0;
 
-    var s: c.lfn_state_t = std.mem.zeroes(c.lfn_state_t);
+    var s: c.LfnState = std.mem.zeroes(c.LfnState);
     s.have = 1;
     s.checksum = csum;
     s.units[0] = 'A';
@@ -162,13 +162,13 @@ test "fw_fs MC/DC: priv_lfn_units_for have/empty guard" {
     try std.testing.expect(c.priv_lfn_units_for(&s, &name83, &n) != null);
     try std.testing.expectEqual(@as(u32, 1), n);
 
-    var nohave: c.lfn_state_t = std.mem.zeroes(c.lfn_state_t);
+    var nohave: c.LfnState = std.mem.zeroes(c.LfnState);
     nohave.have = 0;
     nohave.units[0] = 'A';
     try std.testing.expect(c.priv_lfn_units_for(&nohave, &name83, &n) == null);
     try std.testing.expectEqual(@as(u32, 0), n);
 
-    var empty: c.lfn_state_t = std.mem.zeroes(c.lfn_state_t);
+    var empty: c.LfnState = std.mem.zeroes(c.LfnState);
     empty.have = 1;
     empty.checksum = csum;
     empty.units[0] = 0;
@@ -178,17 +178,17 @@ test "fw_fs MC/DC: priv_lfn_units_for have/empty guard" {
 test "fw_fs MC/DC: priv_slot_is_free marker (perm || used)" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const ent1: usize = @intCast(c.k_ra8_fs_dir_entry_bytes);
     const root_off: usize = @intCast(h.?.first_root_lba * k_lt_block_size);
     const root = s_disk.bytes.?[root_off .. root_off + k_lt_block_size];
-    var loc: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
+    var loc: c.DirLoc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1;
 
     root[@intCast(c.k_dir_off_name)] = k_lt_occupied_mark;
     root[ent1 + @as(usize, @intCast(c.k_dir_off_name))] = @intCast(c.k_dir_marker_free_used);
-    var slot: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var slot: c.DirSlot = std.mem.zeroes(c.DirSlot);
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_dir_find_free_run(h, &loc, 1, &slot));
     try std.testing.expectEqual(@as(u32, 1), slot.ent);
 
@@ -203,7 +203,7 @@ test "fw_fs MC/DC: priv_slot_is_free marker (perm || used)" {
 test "fw_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     const ab11 = [11]u8{ 'A', 'B', '1', '2', '3', '4', '5', '6', 'E', 'P', 'U' };
@@ -216,7 +216,7 @@ test "fw_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
     plantShortEntry(root[eb .. eb * 2], &ab11, 0);
     plantShortEntry(root[eb * 2 .. eb * 3], &cd11, 0);
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "AB.EPUB", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "AB.EPUBX", c.k_ra8_fs_mode_read, &f));
@@ -227,19 +227,19 @@ test "fw_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
 test "fw_fs MC/DC: priv_free_chain walk bound" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     var payload: [k_lt_chain_payload]u8 = @splat(0);
     for (&payload, 0..) |*slot, i| {
         slot.* = @truncate(i & k_lt_byte_mask);
     }
-    var wf: ?*c.ra8_fs_file_t = null;
+    var wf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "CHAIN.BIN", c.k_ra8_fs_mode_write, &wf));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(wf, &payload, payload.len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(wf));
 
-    var rf: ?*c.ra8_fs_file_t = null;
+    var rf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "CHAIN.BIN", c.k_ra8_fs_mode_read, &rf));
     const head = rf.?.first_cluster;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(rf));

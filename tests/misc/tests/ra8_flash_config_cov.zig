@@ -29,19 +29,17 @@ var s_arc_pages_installed: bool = false;
 
 fn internalEnsureArcPagesInstalled() !void {
     if (s_arc_pages_installed) return;
-    const prot: std.c.PROT = .{
+    const prot: std.posix.PROT = .{
         .READ = true,
         .WRITE = true,
     };
-    const flags: std.c.MAP = .{
+    const flags: std.posix.MAP = .{
         .TYPE = .PRIVATE,
         .ANONYMOUS = true,
         .FIXED = true,
     };
-    const a = std.c.mmap(@ptrFromInt(k_arc_page_arccs), k_arc_page_size, prot, flags, -1, 0);
-    const b = std.c.mmap(@ptrFromInt(k_arc_page_data), k_arc_page_size, prot, flags, -1, 0);
-    try std.testing.expect(a != std.c.MAP_FAILED);
-    try std.testing.expect(b != std.c.MAP_FAILED);
+    _ = try std.posix.mmap(@ptrFromInt(k_arc_page_arccs), k_arc_page_size, prot, flags, -1, 0);
+    _ = try std.posix.mmap(@ptrFromInt(k_arc_page_data), k_arc_page_size, prot, flags, -1, 0);
     s_arc_pages_installed = true;
 }
 
@@ -67,7 +65,7 @@ fn internalArcSeedNsecWord(idx: usize, v: u32) void {
     p[idx] = v;
 }
 
-fn internalMakeCfg() c.ra8_flash_cfg_t {
+fn internalMakeCfg() c.Ra8FlashCfg {
     return .{
         .mrcfreq_mhz = 200,
         .mrefreq_mhz = 100,

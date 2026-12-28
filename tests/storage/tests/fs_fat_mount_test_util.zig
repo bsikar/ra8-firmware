@@ -34,15 +34,15 @@ pub fn forC(comptime C: type) type {
         pub const k_mc_blk: u32 = 512;
         pub const k_mc_fat16: u32 = 8 * 1024;
 
-        pub const mc_disk_t = extern struct {
-            bytes: [*c]u8 = null,
+        pub const McDisk = struct {
+            bytes: []u8 = &.{},
             block_count: u32 = 0,
         };
 
-        pub var s_disk: mc_disk_t = .{};
+        pub var s_disk: McDisk = .{};
 
-        pub fn internal_mc_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
-            const d: *const mc_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_mc_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+            const d: *const McDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
             const n: usize = @as(usize, count) * k_mc_blk;
             const off: usize = @as(usize, @intCast(lba)) * k_mc_blk;
@@ -50,8 +50,8 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_mc_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
-            const d: *mc_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_mc_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+            const d: *McDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
             const n: usize = @as(usize, count) * k_mc_blk;
             const off: usize = @as(usize, @intCast(lba)) * k_mc_blk;
@@ -59,21 +59,21 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_mc_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
-            const d: *const mc_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_mc_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+            const d: *const McDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = k_mc_blk;
             return C.k_ra8_ok;
         }
 
-        pub const s_backend: C.ra8_fs_backend_t = .{
+        pub const s_backend: C.Ra8FsBackend = .{
             .read_block = @ptrCast(&internal_mc_read),
             .write_block = @ptrCast(&internal_mc_write),
             .get_capacity = @ptrCast(&internal_mc_capacity),
             .ctx = &s_disk,
         };
 
-        pub fn internal_always_fail_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
+        pub fn internal_always_fail_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
             _ = ctx;
             _ = lba;
             _ = count;
@@ -81,7 +81,7 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_err_hw_error;
         }
 
-        pub fn internal_dummy_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
+        pub fn internal_dummy_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             _ = ctx;
             _ = lba;
             _ = count;
@@ -89,21 +89,21 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_dummy_capacity_ok(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
+        pub fn internal_dummy_capacity_ok(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             block_count.?.* = k_mc_fat16;
             block_size.?.* = k_mc_blk;
             return C.k_ra8_ok;
         }
 
-        pub fn internal_fail_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
+        pub fn internal_fail_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             _ = block_count;
             _ = block_size;
             return C.k_ra8_err_hw_error;
         }
 
-        pub fn internal_zero_count_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
+        pub fn internal_zero_count_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             block_count.?.* = 0;
             block_size.?.* = k_mc_blk;
@@ -123,25 +123,22 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn internal_alloc_disk(sectors: u32) void {
-            if (s_disk.bytes != null) {
-                std.c.free(s_disk.bytes);
-                s_disk.bytes = null;
-            }
+            internal_free_disk();
             s_disk.block_count = sectors;
-            const raw = std.c.calloc(1, @as(usize, sectors) * k_mc_blk) orelse @panic("calloc failed");
-            s_disk.bytes = @ptrCast(raw);
+            s_disk.bytes = std.testing.allocator.alloc(u8, @as(usize, sectors) * k_mc_blk) catch @panic("alloc failed");
+            @memset(s_disk.bytes, 0);
         }
 
         pub fn internal_free_disk() void {
-            if (s_disk.bytes != null) {
-                std.c.free(s_disk.bytes);
-                s_disk.bytes = null;
+            if (s_disk.bytes.len > 0) {
+                std.testing.allocator.free(s_disk.bytes);
+                s_disk.bytes = &.{};
             }
         }
 
         pub fn internal_build_fat16_volume() void {
             internal_alloc_disk(k_mc_fat16);
-            const bpb: [*]u8 = @ptrCast(s_disk.bytes);
+            const bpb: [*]u8 = s_disk.bytes.ptr;
             internal_put16(bpb, k_bpb_off_bytes_per_sec, @intCast(k_mc_blk));
             bpb[k_bpb_off_sec_per_clus] = 1;
             internal_put16(bpb, k_bpb_off_rsvd_sec_cnt, 1);
@@ -153,20 +150,20 @@ pub fn forC(comptime C: type) type {
             bpb[k_bpb_off_sig1] = k_bpb_sig1_val;
         }
 
-        pub fn internal_write_protective_mbr(buf: [*c]u8, part_lba: u32) void {
-            buf[k_bpb_off_sig0] = k_bpb_sig0_val;
-            buf[k_bpb_off_sig1] = k_bpb_sig1_val;
-            buf[k_mbr_off_part_type] = k_mbr_type_gpt;
-            internal_put32(buf, k_mbr_off_part_lba, part_lba);
+        pub fn internal_write_protective_mbr(buf: ?[*]u8, part_lba: u32) void {
+            buf.?[k_bpb_off_sig0] = k_bpb_sig0_val;
+            buf.?[k_bpb_off_sig1] = k_bpb_sig1_val;
+            buf.?[k_mbr_off_part_type] = k_mbr_type_gpt;
+            internal_put32(buf.?, k_mbr_off_part_lba, part_lba);
         }
 
-        pub fn internal_write_gpt_header(buf: [*c]u8, entry_lba: u32, entry_lba_hi: u32, count: u32, size: u32) void {
+        pub fn internal_write_gpt_header(buf: ?[*]u8, entry_lba: u32, entry_lba_hi: u32, count: u32, size: u32) void {
             const k_efi = [8]u8{ 0x45, 0x46, 0x49, 0x20, 0x50, 0x41, 0x52, 0x54 };
-            @memcpy(buf[0..8], &k_efi);
-            internal_put32(buf, k_gpt_off_entry_lba, entry_lba);
-            internal_put32(buf, k_gpt_off_entry_lba_hi, entry_lba_hi);
-            internal_put32(buf, k_gpt_off_entry_count, count);
-            internal_put32(buf, k_gpt_off_entry_size, size);
+            @memcpy(buf.?[0..8], &k_efi);
+            internal_put32(buf.?, k_gpt_off_entry_lba, entry_lba);
+            internal_put32(buf.?, k_gpt_off_entry_lba_hi, entry_lba_hi);
+            internal_put32(buf.?, k_gpt_off_entry_count, count);
+            internal_put32(buf.?, k_gpt_off_entry_size, size);
         }
     };
 }

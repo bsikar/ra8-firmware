@@ -22,7 +22,7 @@ const k_rx_byte: u8 = 0xC3;
 const k_pclkb_hz: u32 = 50000000;
 const k_cks_max: u8 = 7;
 
-const s_i2c_cfg: c.ra8_i2c_cfg_t = .{
+const s_i2c_cfg: c.Ra8I2cCfg = .{
     .bus_hz = c.k_ra8_i2c_speed_standard,
     .pclkb_hz = k_pclkb_hz,
 };
@@ -110,7 +110,7 @@ test "ra8_i2c_init: propagates MSTP timeout" {
 
 test "ra8_i2c_init: Fm+ sets ICFER.FMPE" {
     prep();
-    const cfg: c.ra8_i2c_cfg_t = .{
+    const cfg: c.Ra8I2cCfg = .{
         .bus_hz = c.k_ra8_i2c_speed_fast_plus,
         .pclkb_hz = k_pclkb_hz,
     };

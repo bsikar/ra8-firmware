@@ -19,9 +19,9 @@ test "ra8_xspi_init instance 0" {
 
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.WRAPCFG);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.COMCFG);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_lio_1s1s1s), reg.*.LIOCFGCS[1]);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.WRAPCFG);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.COMCFG);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_lio_1s1s1s), reg.?.*.LIOCFGCS[1]);
 }
 
 test "ra8_xspi_init instance 1" {
@@ -30,7 +30,7 @@ test "ra8_xspi_init instance 1" {
 
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst1);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_lio_1s8s8s), reg.*.LIOCFGCS[1]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_xspi_lio_1s8s8s), reg.?.*.LIOCFGCS[1]);
 }
 
 test "ra8_xspi_init rejects out-of-range instance" {
@@ -68,7 +68,7 @@ test "ra8_xspi_direct_command packs 4-byte-aligned payload" {
 
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, 0x44332211), reg.*.CDBUF[0]);
+    try std.testing.expectEqual(@as(u32, 0x44332211), reg.?.*.CDBUF[0]);
 }
 
 test "ra8_xspi_direct_command flushes trailing partial word" {
@@ -78,8 +78,8 @@ test "ra8_xspi_direct_command flushes trailing partial word" {
 
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, 0x44332211), reg.*.CDBUF[0]);
-    try std.testing.expectEqual(@as(u32, 0x55), reg.*.CDBUF[1]);
+    try std.testing.expectEqual(@as(u32, 0x44332211), reg.?.*.CDBUF[0]);
+    try std.testing.expectEqual(@as(u32, 0x55), reg.?.*.CDBUF[1]);
 }
 
 test "ra8_xspi_direct_command accepts len=0" {
@@ -98,10 +98,10 @@ test "ra8_xspi_direct_command packs 16-byte payload" {
 
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, 0x04030201), reg.*.CDBUF[0]);
-    try std.testing.expectEqual(@as(u32, 0x08070605), reg.*.CDBUF[1]);
-    try std.testing.expectEqual(@as(u32, 0x0C0B0A09), reg.*.CDBUF[2]);
-    try std.testing.expectEqual(@as(u32, 0x100F0E0D), reg.*.CDBUF[3]);
+    try std.testing.expectEqual(@as(u32, 0x04030201), reg.?.*.CDBUF[0]);
+    try std.testing.expectEqual(@as(u32, 0x08070605), reg.?.*.CDBUF[1]);
+    try std.testing.expectEqual(@as(u32, 0x0C0B0A09), reg.?.*.CDBUF[2]);
+    try std.testing.expectEqual(@as(u32, 0x100F0E0D), reg.?.*.CDBUF[3]);
 }
 
 test "ra8_xspi_flash_read rejects NULL buf" {

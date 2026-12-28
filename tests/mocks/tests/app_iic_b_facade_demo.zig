@@ -26,7 +26,7 @@ const k_t_ctrl_ok: u8 = 0;
 const k_t_ctrl_nak: u8 = 1;
 const k_t_ctrl_idle: u8 = 2;
 
-fn classifyCtrl(err: c.ra8_err_t) u8 {
+fn classifyCtrl(err: c.Ra8Err) u8 {
     if (err == c.k_ra8_ok) {
         return k_t_ctrl_ok;
     }
@@ -48,7 +48,7 @@ fn resetWorld() void {
 }
 
 fn bringUpCtrl() !void {
-    var cfg = std.mem.zeroes(c.ra8_i3c_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8I3cCfg);
     cfg.mode = c.k_ra8_i3c_mode_i2c;
     cfg.bus_hz = k_t_bus_hz;
     cfg.pclka_hz = k_t_pclka_hz;
@@ -81,7 +81,7 @@ test "iic_b_facade_demo: facade controller PRODUCT_ID transfer forwards" {
     resetWorld();
     try bringUpCtrl();
 
-    var bus = std.mem.zeroes(c.ra8_io_i2c_bus_t);
+    var bus = std.mem.zeroes(c.Ra8IoI2cBus);
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c.ra8_io_i2c_bus_bind_i3c(@ptrCast(&bus), k_t_channel));
 
     const reg = c.i3c_i2c_regs(k_t_channel);
@@ -100,7 +100,7 @@ test "iic_b_facade_demo: facade controller PRODUCT_ID transfer forwards" {
 test "iic_b_facade_demo: peripheral open / status guards" {
     resetWorld();
 
-    var cfg = std.mem.zeroes(c.ra8_i3c_peripheral_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8I3cPeripheralCfg);
     cfg.peripheral_addr_7b = k_t_periph_addr_7b;
     cfg.general_call = 0;
 

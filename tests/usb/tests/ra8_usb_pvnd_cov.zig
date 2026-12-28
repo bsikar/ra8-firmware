@@ -20,9 +20,9 @@ const k_test_setup_breq: u8 = 0x42;
 const s_sample_desc = [k_test_desc_len]u8{ 0x09, 0x02, 0x12, 0x00, 0x01, 0x01, 0x00, 0x80 };
 
 var s_setup_cb_calls: i32 = 0;
-var s_setup_cb_return_code: c.ra8_err_t = c.k_ra8_ok;
+var s_setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
 
-fn testSetupCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = setup;
     s_setup_cb_calls += 1;
@@ -79,7 +79,7 @@ test "ra8_usb_pvnd_handle_setup stalls EP0 when the vendor callback fails" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_attach_setup_handler(testSetupCb, null));
 
     s_setup_cb_return_code = c.k_ra8_err_timeout;
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = @intCast(usb_ext.k_ra8_pvnd_bm_vendor_dev_in);
     setup.b_request = k_test_setup_breq;
     setup.w_value = 0;

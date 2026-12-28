@@ -15,11 +15,11 @@ const k_stop_poll_ms: u32 = 1;
 const k_stop_poll_attempts: u32 = 3;
 
 const TestStopCtx = struct {
-    result: c.ra8_err_t = 0,
+    result: c.Ra8Err = 0,
     calls: u32 = 0,
 };
 
-fn testStopGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.ra8_err_t {
+fn testStopGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.Ra8Err {
     _ = ctx;
     out_info.?.* = .{
         .frame_bytes_max = k_stop_frame_bytes,
@@ -35,14 +35,14 @@ fn testStopCapture(
     ctx: ?*anyopaque,
     buffer: ?*const cam.Buffer,
     out_frame: ?*cam.Frame,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = buffer;
     _ = out_frame;
     return c.k_ra8_err_not_supported;
 }
 
-fn testStopStop(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn testStopStop(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     const fixture: *TestStopCtx = @ptrCast(@alignCast(ctx.?));
     fixture.calls += 1;
     return fixture.result;
@@ -66,8 +66,8 @@ fn testStopPrep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn testStopMakeCfg() c.fw_camera_source_ceu_cfg_t {
-    var ceu = std.mem.zeroes(c.ra8_ceu_config_t);
+fn testStopMakeCfg() c.FwCameraSourceCeuCfg {
+    var ceu = std.mem.zeroes(c.Ra8CeuConfig);
     ceu.width_px = k_stop_width;
     ceu.height_px = k_stop_height;
     ceu.x_capture_px = @intCast(k_stop_stride);
@@ -162,7 +162,7 @@ test "camera stop: fixed-frame backend" {
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_memory_init(&source, &state, &frame));
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_stop(&source));
     try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
-    try std.testing.expectEqual(@as([*c]const u8, null), state.frame.data);
+    try std.testing.expectEqual(@as(?[*]const u8, null), state.frame.data);
 
     var info = std.mem.zeroes(cam.Info);
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_get_info(&source, &info));
@@ -171,7 +171,7 @@ test "camera stop: fixed-frame backend" {
 test "camera stop: ceu backend releases the peripheral" {
     testStopPrep();
     var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.FwCameraSourceCeuState);
     const cfg = testStopMakeCfg();
 
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));

@@ -43,8 +43,8 @@ const MockFile = struct {
     read_stat_calls: usize = 0,
     open_path_flags: c_int = 0,
     open_at_flags: c_int = 0,
-    open_at_mode: c.mode_t = 0,
-    destination_mode: c.mode_t = 0,
+    open_at_mode: c.Mode = 0,
+    destination_mode: c.Mode = 0,
     destination_exists: bool = false,
     read_zero: bool = false,
     write_zero: bool = false,
@@ -71,11 +71,11 @@ fn mockInit(mock: *MockFile) void {
     mock.source_length = 7;
     mock.before.st_dev = 1;
     mock.before.st_ino = 2;
-    mock.before.st_mode = c.S_IFREG | @as(c.mode_t, 0o600);
+    mock.before.st_mode = c.S_IFREG | @as(c.Mode, 0o600);
     mock.before.st_size = @intCast(mock.source_length);
     mock.after = mock.before;
     mock.destination_exists = true;
-    mock.destination_mode = c.S_IFREG | @as(c.mode_t, 0o600);
+    mock.destination_mode = c.S_IFREG | @as(c.Mode, 0o600);
     mock.generation = 1;
     setStatTimes(&mock.before, 10);
     setStatTimes(&mock.after, 10);
@@ -96,7 +96,7 @@ fn mockGate(mock: *MockFile, op: MockOp) bool {
     return true;
 }
 
-fn mockOpenPath(context: ?*anyopaque, path: [*c]const u8, flags: c_int, mode: c.mode_t) callconv(.c) c_int {
+fn mockOpenPath(context: ?*anyopaque, path: ?[*:0]const u8, flags: c_int, mode: c.Mode) callconv(.c) c_int {
     _ = path;
     _ = mode;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
@@ -108,9 +108,9 @@ fn mockOpenPath(context: ?*anyopaque, path: [*c]const u8, flags: c_int, mode: c.
 fn mockOpenAt(
     context: ?*anyopaque,
     dir_fd: c_int,
-    path: [*c]const u8,
+    path: ?[*:0]const u8,
     flags: c_int,
-    mode: c.mode_t,
+    mode: c.Mode,
 ) callconv(.c) c_int {
     _ = dir_fd;
     _ = path;
@@ -126,18 +126,18 @@ fn mockOpenAt(
     return k_mock_temp_fd;
 }
 
-fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: [*c]c.struct_stat) callconv(.c) c_int {
+fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.struct_stat) callconv(.c) c_int {
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     if (!mockGate(mock, .stat_fd)) return -1;
     if (descriptor == k_mock_read_fd) {
         const idx = mock.read_stat_calls;
         mock.read_stat_calls += 1;
-        status.* = if (idx == 0) mock.before else mock.after;
+        status.?.* = if (idx == 0) mock.before else mock.after;
     } else {
-        status.* = std.mem.zeroes(c.struct_stat);
-        status.*.st_mode = c.S_IFREG | @as(c.mode_t, 0o600);
+        status.?.* = std.mem.zeroes(c.struct_stat);
+        status.?.*.st_mode = c.S_IFREG | @as(c.Mode, 0o600);
         const extra: usize = if (mock.final_size_wrong) 1 else 0;
-        status.*.st_size = @intCast(mock.written_length + extra);
+        status.?.*.st_size = @intCast(mock.written_length + extra);
     }
     return 0;
 }
@@ -145,8 +145,8 @@ fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: [*c]c.struct_stat
 fn mockStatAt(
     context: ?*anyopaque,
     dir_fd: c_int,
-    path: [*c]const u8,
-    status: [*c]c.struct_stat,
+    path: ?[*:0]const u8,
+    status: ?*c.struct_stat,
     flags: c_int,
 ) callconv(.c) c_int {
     _ = dir_fd;
@@ -158,8 +158,8 @@ fn mockStatAt(
         c.__errno_location().* = c.ENOENT;
         return -1;
     }
-    status.* = std.mem.zeroes(c.struct_stat);
-    status.*.st_mode = mock.destination_mode;
+    status.?.* = std.mem.zeroes(c.struct_stat);
+    status.?.*.st_mode = mock.destination_mode;
     return 0;
 }
 
@@ -168,7 +168,7 @@ fn mockReadAt(
     descriptor: c_int,
     destination: ?*anyopaque,
     length: usize,
-    offset: c.off_t,
+    offset: c.Off,
 ) callconv(.c) isize {
     _ = descriptor;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
@@ -196,7 +196,7 @@ fn mockWriteAt(
     descriptor: c_int,
     source: ?*const anyopaque,
     length: usize,
-    offset: c.off_t,
+    offset: c.Off,
 ) callconv(.c) isize {
     _ = descriptor;
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
@@ -225,9 +225,9 @@ fn mockSyncFd(context: ?*anyopaque, descriptor: c_int) callconv(.c) c_int {
 fn mockRenameAt(
     context: ?*anyopaque,
     old_dir_fd: c_int,
-    old_path: [*c]const u8,
+    old_path: ?[*:0]const u8,
     new_dir_fd: c_int,
-    new_path: [*c]const u8,
+    new_path: ?[*:0]const u8,
 ) callconv(.c) c_int {
     _ = old_dir_fd;
     _ = old_path;
@@ -240,7 +240,7 @@ fn mockRenameAt(
     return 0;
 }
 
-fn mockUnlinkAt(context: ?*anyopaque, dir_fd: c_int, path: [*c]const u8, flags: c_int) callconv(.c) c_int {
+fn mockUnlinkAt(context: ?*anyopaque, dir_fd: c_int, path: ?[*:0]const u8, flags: c_int) callconv(.c) c_int {
     _ = dir_fd;
     _ = path;
     _ = flags;
@@ -256,7 +256,7 @@ fn mockCloseFd(context: ?*anyopaque, descriptor: c_int) callconv(.c) c_int {
     return if (mockGate(mock, .close_fd)) 0 else -1;
 }
 
-fn mockOps(mock: *MockFile) c.ra8_test_file_ops_t {
+fn mockOps(mock: *MockFile) c.Ra8TestFileOps {
     return .{
         .context = mock,
         .open_path = mockOpenPath,
@@ -272,7 +272,7 @@ fn mockOps(mock: *MockFile) c.ra8_test_file_ops_t {
     };
 }
 
-fn joinPath(output: []u8, directory: [*c]const u8, leaf: [*c]const u8) bool {
+fn joinPath(output: []u8, directory: ?[*:0]const u8, leaf: ?[*:0]const u8) bool {
     const dir_slice = std.mem.span(@as([*:0]const u8, @ptrCast(directory)));
     const leaf_slice = std.mem.span(@as([*:0]const u8, @ptrCast(leaf)));
     if (dir_slice.len + 1 + leaf_slice.len + 1 > output.len) return false;
@@ -392,7 +392,7 @@ test "successful replacement is exact, synchronized, and published once" {
     try std.testing.expectEqual(expected_dir_flags, mock.open_path_flags & expected_dir_flags);
     const expected_temp_flags = c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC | c.O_NOFOLLOW | c.O_NONBLOCK;
     try std.testing.expectEqual(expected_temp_flags, mock.open_at_flags & expected_temp_flags);
-    try std.testing.expectEqual(@as(c.mode_t, 0o600), mock.open_at_mode);
+    try std.testing.expectEqual(@as(c.Mode, 0o600), mock.open_at_mode);
 }
 
 test "prepublication failures preserve the old target and clean staging" {
@@ -495,13 +495,13 @@ test "rename/cleanup and postpublication failures keep truthful precedence" {
 }
 
 test "real POSIX paths preserve targets, reject links/specials, and leave no stages" {
-    var directory = "/tmp/ra8-test-file.XXXXXX".*;
+    var directory: [25:0]u8 = "/tmp/ra8-test-file.XXXXXX".*;
     try std.testing.expect(c.mkdtemp(&directory) != null);
     defer _ = c.rmdir(&directory);
 
-    var path: [256]u8 = @splat(0);
-    var link_path: [256]u8 = @splat(0);
-    var fifo_path: [256]u8 = @splat(0);
+    var path: [256:0]u8 = @splat(0);
+    var link_path: [256:0]u8 = @splat(0);
+    var fifo_path: [256:0]u8 = @splat(0);
     try std.testing.expect(joinPath(&path, &directory, "fixture.bin"));
     try std.testing.expect(joinPath(&link_path, &directory, "fixture.link"));
     try std.testing.expect(joinPath(&fifo_path, &directory, "fixture.fifo"));
@@ -536,7 +536,7 @@ test "real POSIX paths preserve targets, reject links/specials, and leave no sta
         c.k_ra8_test_file_nonregular,
         c.internal_test_file_replace(&link_path, &old_data, old_data.len).status,
     );
-    try std.testing.expectEqual(@as(c_int, 0), c.mkfifo(&fifo_path, @as(c.mode_t, 0o600)));
+    try std.testing.expectEqual(@as(c_int, 0), c.mkfifo(&fifo_path, @as(c.Mode, 0o600)));
     try std.testing.expectEqual(
         c.k_ra8_test_file_nonregular,
         c.internal_test_file_read(&fifo_path, &output, output.len, &staging, staging.len).status,
@@ -544,7 +544,7 @@ test "real POSIX paths preserve targets, reject links/specials, and leave no sta
 
     var temporary: [c.k_ra8_test_file_temp_cap]u8 = @splat(0);
     try std.testing.expect(c.internal_ra8_test_file_temp_name("fixture.bin", 0, &temporary));
-    var temp_path: [256]u8 = @splat(0);
+    var temp_path: [256:0]u8 = @splat(0);
     const temp_slice: [*:0]const u8 = @ptrCast(&temporary);
     try std.testing.expect(joinPath(&temp_path, &directory, temp_slice));
     try std.testing.expectEqual(@as(c_int, -1), c.access(&temp_path, c.F_OK));
@@ -556,11 +556,11 @@ test "real POSIX paths preserve targets, reject links/specials, and leave no sta
 }
 
 test "real temp collision and symlink-parent cases preserve unrelated nodes" {
-    var directory = "/tmp/ra8-test-file-more.XXXXXX".*;
+    var directory: [30:0]u8 = "/tmp/ra8-test-file-more.XXXXXX".*;
     try std.testing.expect(c.mkdtemp(&directory) != null);
     defer _ = c.rmdir(&directory);
 
-    var path: [256]u8 = @splat(0);
+    var path: [256:0]u8 = @splat(0);
     try std.testing.expect(joinPath(&path, &directory, "target"));
     const old_data = [_]u8{1};
     const new_data = [_]u8{ 2, 3 };
@@ -571,13 +571,13 @@ test "real temp collision and symlink-parent cases preserve unrelated nodes" {
 
     var candidate: [c.k_ra8_test_file_temp_cap]u8 = @splat(0);
     try std.testing.expect(c.internal_ra8_test_file_temp_name("target", 0, &candidate));
-    var candidate_path: [256]u8 = @splat(0);
+    var candidate_path: [256:0]u8 = @splat(0);
     const cand0: [*:0]const u8 = @ptrCast(&candidate);
     try std.testing.expect(joinPath(&candidate_path, &directory, cand0));
     const collision_fd = c.open(
         &candidate_path,
         c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC | c.O_NOFOLLOW,
-        @as(c.mode_t, 0o600),
+        @as(c.Mode, 0o600),
     );
     try std.testing.expect(collision_fd >= 0);
     try std.testing.expectEqual(@as(c_int, 0), c.close(collision_fd));
@@ -589,25 +589,25 @@ test "real temp collision and symlink-parent cases preserve unrelated nodes" {
     try std.testing.expectEqual(@as(c_int, 0), c.access(&candidate_path, c.F_OK));
 
     try std.testing.expect(c.internal_ra8_test_file_temp_name("target", 1, &candidate));
-    var unused_path: [256]u8 = @splat(0);
+    var unused_path: [256:0]u8 = @splat(0);
     const cand1: [*:0]const u8 = @ptrCast(&candidate);
     try std.testing.expect(joinPath(&unused_path, &directory, cand1));
     try std.testing.expectEqual(@as(c_int, -1), c.access(&unused_path, c.F_OK));
     try std.testing.expectEqual(@as(c_int, c.ENOENT), c.__errno_location().*);
 
-    var real_parent: [256]u8 = @splat(0);
-    var link_parent: [256]u8 = @splat(0);
+    var real_parent: [256:0]u8 = @splat(0);
+    var link_parent: [256:0]u8 = @splat(0);
     try std.testing.expect(joinPath(&real_parent, &directory, "real"));
     try std.testing.expect(joinPath(&link_parent, &directory, "link"));
-    try std.testing.expectEqual(@as(c_int, 0), c.mkdir(&real_parent, @as(c.mode_t, 0o700)));
+    try std.testing.expectEqual(@as(c_int, 0), c.mkdir(&real_parent, @as(c.Mode, 0o700)));
     try std.testing.expectEqual(@as(c_int, 0), c.symlink(&real_parent, &link_parent));
 
-    var through_link: [256]u8 = @splat(0);
+    var through_link: [256:0]u8 = @splat(0);
     try std.testing.expect(joinPath(&through_link, &link_parent, "blocked"));
     const result = c.internal_test_file_replace(&through_link, &new_data, new_data.len);
     try std.testing.expectEqual(c.k_ra8_test_file_error, result.status);
 
-    var blocked: [256]u8 = @splat(0);
+    var blocked: [256:0]u8 = @splat(0);
     try std.testing.expect(joinPath(&blocked, &real_parent, "blocked"));
     try std.testing.expectEqual(@as(c_int, -1), c.access(&blocked, c.F_OK));
 

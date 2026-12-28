@@ -222,7 +222,7 @@ test "ra8_xspi_flash_program per-command CMDCMP timeout legs" {
     for ([_]u32{ xspi_util.k_test_xspi_nth_wren, xspi_util.k_test_xspi_nth_pp_or_se, xspi_util.k_test_xspi_nth_rdsr }) |nth| {
         xspi_util.prepFlash(c);
         const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.INTS, nth));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.INTS, nth));
         try std.testing.expectEqual(
             c.k_ra8_err_hw_timeout,
             c.ra8_xspi_flash_program(xspi_util.k_test_xspi_valid_inst0, xspi_util.k_test_xspi_flash_addr_middle, &src, xspi_util.k_test_xspi_len_small),
@@ -234,7 +234,7 @@ test "ra8_xspi_flash_erase_sector per-command CMDCMP timeout legs" {
     for ([_]u32{ xspi_util.k_test_xspi_nth_wren, xspi_util.k_test_xspi_nth_pp_or_se }) |nth| {
         xspi_util.prepFlash(c);
         const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.INTS, nth));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.INTS, nth));
         try std.testing.expectEqual(
             c.k_ra8_err_hw_timeout,
             c.ra8_xspi_flash_erase_sector(xspi_util.k_test_xspi_valid_inst0, xspi_util.k_test_xspi_flash_addr_start),
@@ -245,7 +245,7 @@ test "ra8_xspi_flash_erase_sector per-command CMDCMP timeout legs" {
 test "ra8_xspi flash ops surface a CMDCMP timeout" {
     xspi_util.prepFlash(c);
     const reg = c.ra8_xspi(xspi_util.k_test_xspi_valid_inst0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.INTS));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.?.*.INTS));
 
     var buf: [8]u8 = @splat(0);
     try std.testing.expectEqual(

@@ -22,7 +22,7 @@ fn prep() void {
 test "ra8_nsc_gpt_init forwards + null rejected" {
     prep();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_gpt_init(0, null));
-    var cfg = std.mem.zeroes(c.ra8_gpt_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8GptCfg);
     cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
     cfg.prescaler = c.k_ra8_gpt_ps_div_4;
     cfg.period = k_t_pwm_period;
@@ -46,7 +46,7 @@ test "ra8_nsc_{adc,dac_b,acmphs}_init forwards" {
     _ = c.ra8_nsc_adc_read_channel(0, &raw);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_adc_read_channel(0, null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_dac_b_write(0, 0x800));
-    var lvl: c.ra8_level_t = c.k_ra8_level_low;
+    var lvl: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_acmphs_read_output(0, &lvl));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_acmphs_read_output(0, null));
 }
@@ -56,15 +56,15 @@ test "ra8_nsc_crc_init + compute" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_crc_init(c.k_ra8_crc_poly_16_ccitt));
     var out: u32 = 0;
     const data: u8 = 0xAA;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_crc_compute(&data, 1, &out));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_crc_compute(@ptrCast(&data), 1, &out));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_crc_compute(null, 1, &out));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_crc_compute(&data, 1, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_crc_compute(@ptrCast(&data), 1, null));
 }
 
 test "ra8_nsc_{glcdc,sdramc,pdm,eth,dcache} forwards" {
     prep();
     fw_core.pin_validator.reset();
-    var glcfg = std.mem.zeroes(c.ra8_glcdc_config_t);
+    var glcfg = std.mem.zeroes(c.Ra8GlcdcConfig);
     glcfg.width_px = k_t_screen_w;
     glcfg.height_px = k_t_screen_h;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sdramc_init());

@@ -27,7 +27,7 @@ var s_log_len: u32 = 0;
 var s_log_lines: u32 = 0;
 var s_log_overflow: u8 = 0;
 
-fn internalErrorSource(err: c.ra8_err_t) c.ra8_err_t {
+fn internalErrorSource(err: c.Ra8Err) c.Ra8Err {
     s_err_evals += 1;
     return err;
 }
@@ -55,7 +55,7 @@ fn internalReset() void {
     s_void_tail = k_guard_tail_unreached;
 }
 
-fn internalVoidHelper(err: c.ra8_err_t) void {
+fn internalVoidHelper(err: c.Ra8Err) void {
     const err_rc = internalErrorSource(err);
     if (c.ra8_err_is_error(err_rc)) {
         c.ra8_log_emit_error("VOIDG", "bind failed");
@@ -65,7 +65,7 @@ fn internalVoidHelper(err: c.ra8_err_t) void {
     s_void_tail = k_guard_tail_reached;
 }
 
-fn internalFactory(err: c.ra8_err_t) ?*anyopaque {
+fn internalFactory(err: c.Ra8Err) ?*anyopaque {
     const err_rc = internalErrorSource(err);
     if (c.ra8_err_is_error(err_rc)) {
         c.ra8_log_emit_error("NULLG", "no slot free");
@@ -75,7 +75,7 @@ fn internalFactory(err: c.ra8_err_t) ?*anyopaque {
     return &s_factory_obj;
 }
 
-fn internalValidateAlias(ptr: ?*const anyopaque) c.ra8_err_t {
+fn internalValidateAlias(ptr: ?*const anyopaque) c.Ra8Err {
     if (ptr == null) {
         c.ra8_log_emit_error("ALIASG", "handle must not be nullptr");
         return c.k_ra8_err_null_ptr;
@@ -83,7 +83,7 @@ fn internalValidateAlias(ptr: ?*const anyopaque) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-fn internalValidateReference(ptr: ?*const anyopaque) c.ra8_err_t {
+fn internalValidateReference(ptr: ?*const anyopaque) c.Ra8Err {
     if (ptr == null) {
         c.ra8_log_emit_error("ALIASG", "handle must not be nullptr");
         return c.k_ra8_err_null_ptr;
@@ -166,7 +166,7 @@ test "validate-ptr alias matches the null-ptr guard byte for byte" {
 
 test "static assert wrapper holds at block scope" {
     comptime {
-        if (@sizeOf(c.ra8_err_t) < 2) {
+        if (@sizeOf(c.Ra8Err) < 2) {
             @compileError("ra8_err_t holds the 0x5xx codes");
         }
         if (c.k_ra8_err_null_ptr == c.k_ra8_ok) {
@@ -174,7 +174,7 @@ test "static assert wrapper holds at block scope" {
         }
     }
 
-    try std.testing.expect(@sizeOf(c.ra8_err_t) >= 2);
+    try std.testing.expect(@sizeOf(c.Ra8Err) >= 2);
     try std.testing.expect(c.ra8_err_is_error(c.k_ra8_err_null_ptr));
     try std.testing.expect(!c.ra8_err_is_error(c.k_ra8_ok));
 }

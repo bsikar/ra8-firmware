@@ -25,7 +25,7 @@ test "gpio_input_demo: bring-up ok" {
 test "gpio_input_demo: sw_read returns legal value" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_init(c.k_ra8_board_sw1));
-    var s: c.ra8_board_sw_state_t = c.k_ra8_board_sw_released;
+    var s: c.Ra8BoardSwState = c.k_ra8_board_sw_released;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_read(c.k_ra8_board_sw1, &s));
     try std.testing.expect(s == c.k_ra8_board_sw_released or s == c.k_ra8_board_sw_pressed);
 }

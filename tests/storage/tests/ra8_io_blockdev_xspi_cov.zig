@@ -23,14 +23,14 @@ fn prep() void {
     c.ra8_fake_xspi_flash_install();
 }
 
-fn fixtureInitValid(bd: *c.ra8_io_blockdev_t, state: *c.ra8_io_blockdev_xspi_state_t) !void {
+fn fixtureInitValid(bd: *c.Ra8IoBlockdev, state: *c.Ra8IoBlockdevXspiState) !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_blockdev_xspi_init(bd, state, 0, k_cov_bd_base_valid, k_cov_bd_blocks_per_sector, false),
     );
 }
 
-fn fixtureInitReadOnly(bd: *c.ra8_io_blockdev_t, state: *c.ra8_io_blockdev_xspi_state_t) !void {
+fn fixtureInitReadOnly(bd: *c.Ra8IoBlockdev, state: *c.Ra8IoBlockdevXspiState) !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_blockdev_xspi_init(bd, state, 0, k_cov_bd_base_valid, k_cov_bd_blocks_per_sector, true),
@@ -39,8 +39,8 @@ fn fixtureInitReadOnly(bd: *c.ra8_io_blockdev_t, state: *c.ra8_io_blockdev_xspi_
 
 test "xspi_bounds count > block_count" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     var buf: [k_cov_bd_blocks_per_sector * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
@@ -51,8 +51,8 @@ test "xspi_bounds count > block_count" {
 
 test "xspi_bounds lba + count > block_count" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     var buf: [k_cov_bd_count_two * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
@@ -64,11 +64,11 @@ test "xspi_bounds lba + count > block_count" {
 test "xspi_read_chunked HAL error propagation" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     const reg = c.ra8_xspi(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.INTS));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.?.*.INTS));
     var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     const e = c.ra8_io_blockdev_read(&bd, k_cov_bd_lba_zero, 1, &buf);
     try std.testing.expect(e != c.k_ra8_ok);
@@ -76,8 +76,8 @@ test "xspi_read_chunked HAL error propagation" {
 
 test "xspi_write read-only rejection" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitReadOnly(&bd, &state);
     const buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
@@ -88,8 +88,8 @@ test "xspi_write read-only rejection" {
 
 test "xspi_write bounds overflow" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     const buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
@@ -101,11 +101,11 @@ test "xspi_write bounds overflow" {
 test "xspi_write HAL error propagation via write_one_sector" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     const reg = c.ra8_xspi(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.INTS));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.?.*.INTS));
     const buf: [k_cov_bd_blocks_per_sector * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     const e = c.ra8_io_blockdev_write(&bd, k_cov_bd_lba_zero, k_cov_bd_blocks_per_sector, &buf);
     try std.testing.expect(e != c.k_ra8_ok);
@@ -114,11 +114,11 @@ test "xspi_write HAL error propagation via write_one_sector" {
 test "write_one_sector erase-leg error propagation" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     const reg = c.ra8_xspi(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.INTS, k_cov_bd_nth_erase_se));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.INTS, k_cov_bd_nth_erase_se));
     const buf: [k_cov_bd_blocks_per_sector * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     const e = c.ra8_io_blockdev_write(&bd, k_cov_bd_lba_zero, k_cov_bd_blocks_per_sector, &buf);
     try std.testing.expect(e != c.k_ra8_ok);
@@ -127,11 +127,11 @@ test "write_one_sector erase-leg error propagation" {
 test "xspi_program_chunked program-leg error propagation" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     const reg = c.ra8_xspi(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.INTS, k_cov_bd_nth_first_pp));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.INTS, k_cov_bd_nth_first_pp));
     const buf: [k_cov_bd_blocks_per_sector * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     const e = c.ra8_io_blockdev_write(&bd, k_cov_bd_lba_zero, k_cov_bd_blocks_per_sector, &buf);
     try std.testing.expect(e != c.k_ra8_ok);
@@ -139,8 +139,8 @@ test "xspi_program_chunked program-leg error propagation" {
 
 test "xspi_erase read-only rejection" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitReadOnly(&bd, &state);
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
@@ -150,8 +150,8 @@ test "xspi_erase read-only rejection" {
 
 test "xspi_erase lba not sector-aligned" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -161,8 +161,8 @@ test "xspi_erase lba not sector-aligned" {
 
 test "xspi_erase count not sector-aligned" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -172,8 +172,8 @@ test "xspi_erase count not sector-aligned" {
 
 test "xspi_erase bounds overflow" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     try std.testing.expectEqual(
         c.k_ra8_err_out_of_range,
@@ -184,22 +184,22 @@ test "xspi_erase bounds overflow" {
 test "xspi_erase HAL erase-sector failure propagation" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
     const reg = c.ra8_xspi(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.INTS));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.?.*.INTS));
     const e = c.ra8_io_blockdev_erase(&bd, k_cov_bd_lba_zero, k_cov_bd_blocks_per_sector);
     try std.testing.expect(e != c.k_ra8_ok);
 }
 
 test "xspi_get_caps full body coverage" {
     prep();
-    var bd: c.ra8_io_blockdev_t = .{};
-    var state: c.ra8_io_blockdev_xspi_state_t = .{};
+    var bd: c.Ra8IoBlockdev = .{};
+    var state: c.Ra8IoBlockdevXspiState = .{};
     try fixtureInitValid(&bd, &state);
 
-    var caps: c.ra8_io_blockdev_caps_t = .{};
+    var caps: c.Ra8IoBlockdevCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(k_cov_bd_blocks_per_sector, caps.block_count);
     try std.testing.expectEqual(k_cov_bd_blocks_per_sector, caps.erase_unit_blocks);

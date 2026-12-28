@@ -27,32 +27,32 @@ const FtrDisk = struct {
 
 var s_disk: FtrDisk = .{};
 
-fn ftrRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn ftrRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *const FtrDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_ftr_block_size);
     const len: usize = @intCast(count * k_ftr_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn ftrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn ftrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *FtrDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_ftr_block_size);
     const len: usize = @intCast(count * k_ftr_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn ftrCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn ftrCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *const FtrDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_ftr_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_ftr_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = ftrRead,
     .write_block = ftrWrite,
     .get_capacity = ftrCapacity,
@@ -70,42 +70,41 @@ fn freeVolume() void {
     }
 }
 
-fn buildFatVolume(blocks: u32, fs_type: c.ra8_fs_type_t) !void {
+fn buildFatVolume(blocks: u32, fs_type: c.Ra8FsType) !void {
     freeVolume();
     const total: usize = @as(usize, blocks) * @as(usize, k_ftr_block_size);
     const buf = try std.testing.allocator.alloc(u8, total);
     @memset(buf, k_ftr_poison);
     s_disk.bytes = buf;
     s_disk.block_count = blocks;
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = fs_type;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
 }
 
 fn dumpImage(tag: []const u8) !void {
-    const dir_ptr = std.c.getenv("RA8_FAT_DUMP_DIR") orelse return;
+    const dir = std.testing.environ.getPosix("RA8_FAT_DUMP_DIR") orelse return;
     const disk = s_disk.bytes orelse return;
     var path_buf: [k_ftr_dump_cap]u8 = @splat(0);
-    const s = try std.fmt.bufPrint(&path_buf, "{s}/{s}.img", .{ std.mem.span(dir_ptr), tag });
-    path_buf[s.len] = 0;
-    const fp = std.c.fopen(path_buf[0..s.len :0].ptr, "wb") orelse return error.DumpOpenFailed;
-    defer _ = std.c.fclose(fp);
-    const written = std.c.fwrite(disk.ptr, 1, disk.len, fp);
-    try std.testing.expectEqual(disk.len, written);
+    const s = try std.fmt.bufPrint(&path_buf, "{s}/{s}.img", .{ dir, tag });
+    std.Io.Dir.cwd().writeFile(std.testing.io, .{
+        .sub_path = s,
+        .data = disk,
+    }) catch return error.DumpOpenFailed;
 }
 
-fn cbytesOf(h: *const c.ra8_fs_mount_t) u32 {
+fn cbytesOf(h: *const c.Ra8FsMount) u32 {
     return h.sectors_per_cluster * k_ftr_bytes_per_sector;
 }
 
-fn freeClusters(h: *c.ra8_fs_mount_t) !u32 {
-    var sp: c.ra8_fs_space_t = std.mem.zeroes(c.ra8_fs_space_t);
+fn freeClusters(h: *c.Ra8FsMount) !u32 {
+    var sp: c.Ra8FsSpace = std.mem.zeroes(c.Ra8FsSpace);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_free_space(h, &sp));
     return sp.free_clusters;
 }
 
-fn writeFile(h: *c.ra8_fs_mount_t, name: [*c]const u8, len: u32) !void {
-    var f: ?*c.ra8_fs_file_t = null;
+fn writeFile(h: *c.Ra8FsMount, name: ?[*:0]const u8, len: u32) !void {
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_write, &f));
     var buf: [k_ftr_block_size]u8 = @splat(0);
     var done: u32 = 0;
@@ -120,8 +119,8 @@ fn writeFile(h: *c.ra8_fs_mount_t, name: [*c]const u8, len: u32) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn expectPatternThenZero(h: *c.ra8_fs_mount_t, name: [*c]const u8, total: u32, pat_end: u32) !void {
-    var f: ?*c.ra8_fs_file_t = null;
+fn expectPatternThenZero(h: *c.Ra8FsMount, name: ?[*:0]const u8, total: u32, pat_end: u32) !void {
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_read, &f));
     var size: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &size));
@@ -143,8 +142,8 @@ fn expectPatternThenZero(h: *c.ra8_fs_mount_t, name: [*c]const u8, total: u32, p
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn truncateNamed(h: *c.ra8_fs_mount_t, name: [*c]const u8, size: u32) !void {
-    var f: ?*c.ra8_fs_file_t = null;
+fn truncateNamed(h: *c.Ra8FsMount, name: ?[*:0]const u8, size: u32) !void {
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_append, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_truncate(f, size));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
@@ -153,7 +152,7 @@ fn truncateNamed(h: *c.ra8_fs_mount_t, name: [*c]const u8, size: u32) !void {
 test "fat truncate: shrink keeps the prefix, frees the tail" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const cb = cbytesOf(h.?);
     const base = try freeClusters(h.?);
@@ -176,7 +175,7 @@ test "fat truncate: shrink keeps the prefix, frees the tail" {
 test "fat truncate: shrink to zero frees the whole chain" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const cb = cbytesOf(h.?);
     const base = try freeClusters(h.?);
@@ -197,7 +196,7 @@ test "fat truncate: shrink to zero frees the whole chain" {
 test "fat truncate: grow zero-fills the gap on disk" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const cb = cbytesOf(h.?);
     const base = try freeClusters(h.?);
@@ -219,7 +218,7 @@ test "fat truncate: grow zero-fills the gap on disk" {
 test "fat truncate: grow inside one sector zero-fills only the gap" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try writeFile(h.?, "TINY.BIN", k_ftr_tiny_old);
     try truncateNamed(h.?, "TINY.BIN", k_ftr_tiny_new);
@@ -231,12 +230,12 @@ test "fat truncate: grow inside one sector zero-fills only the gap" {
 test "fat truncate: grow from an empty file zero-fills" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const cb = cbytesOf(h.?);
     const new_len = cb + 1;
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "EMPTY.BIN", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_truncate(f, new_len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
@@ -249,7 +248,7 @@ test "fat truncate: grow from an empty file zero-fills" {
 test "fat truncate: grow and shrink across a FAT-sector boundary" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const cb = cbytesOf(h.?);
     const per_fat_sec = k_ftr_bytes_per_sector / k_ftr_fat_entry_bytes;
@@ -272,12 +271,12 @@ test "fat truncate: grow and shrink across a FAT-sector boundary" {
 test "fat truncate: offset stays on grow, clamps on shrink" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const cb = cbytesOf(h.?);
     try writeFile(h.?, "OFF.BIN", 3 * cb);
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "OFF.BIN", c.k_ra8_fs_mode_append, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, cb + 10));
     var off: u64 = 0;
@@ -295,14 +294,14 @@ test "fat truncate: offset stays on grow, clamps on shrink" {
 test "fat truncate: refuses null, closed, and read-only handles" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat32, c.k_ra8_fs_type_fat32);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const cb = cbytesOf(h.?);
     try writeFile(h.?, "RO.BIN", cb);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_truncate(null, 0));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "RO.BIN", c.k_ra8_fs_mode_append, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_truncate(f, 0));
@@ -320,7 +319,7 @@ test "fat truncate: refuses null, closed, and read-only handles" {
 test "fat truncate: shrink and grow on a FAT16 volume" {
     defer freeVolume();
     try buildFatVolume(k_ftr_blocks_fat16, c.k_ra8_fs_type_fat16);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat16, h.?.type);
     const cb = cbytesOf(h.?);

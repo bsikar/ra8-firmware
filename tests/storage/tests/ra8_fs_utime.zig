@@ -38,9 +38,9 @@ const k_ut_shl_b2: u5 = 16;
 const k_ut_shl_b3: u5 = 24;
 const k_ut_csum_wrap: u32 = 0x8000;
 
-const s_create: c.ra8_fs_datetime_t = .{ .year = 2020, .month = 1, .day = 2, .hour = 3, .minute = 4, .second = 6 };
-const s_modify: c.ra8_fs_datetime_t = .{ .year = 2021, .month = 6, .day = 7, .hour = 8, .minute = 9, .second = 10 };
-const s_access: c.ra8_fs_datetime_t = .{ .year = 2022, .month = 11, .day = 12, .hour = 13, .minute = 14, .second = 16 };
+const s_create: c.Ra8FsDatetime = .{ .year = 2020, .month = 1, .day = 2, .hour = 3, .minute = 4, .second = 6 };
+const s_modify: c.Ra8FsDatetime = .{ .year = 2021, .month = 6, .day = 7, .hour = 8, .minute = 9, .second = 10 };
+const s_access: c.Ra8FsDatetime = .{ .year = 2022, .month = 11, .day = 12, .hour = 13, .minute = 14, .second = 16 };
 
 fn fatDate(y: u32, mo: u32, d: u32) u16 {
     return @intCast(((y - k_ut_epoch_year) << k_ut_date_yshf) | (mo << k_ut_date_mshf) | d);
@@ -62,10 +62,10 @@ fn imgRd32(off: u32) u32 {
         (@as(u32, fmt_fix.s_disk.bytes[off + 3]) << k_ut_shl_b3);
 }
 
-fn fatFileOff(h: [*c]const c.ra8_fs_mount_t) !u32 {
-    const base_u64 = (h.*.partition_base_lba + h.*.first_root_lba) * fmt_fix.k_fmt_block_size;
+fn fatFileOff(h: ?*const c.Ra8FsMount) !u32 {
+    const base_u64 = (h.?.*.partition_base_lba + h.?.*.first_root_lba) * fmt_fix.k_fmt_block_size;
     const base_off: u32 = @intCast(base_u64);
-    for (0..h.*.root_entries) |e| {
+    for (0..h.?.*.root_entries) |e| {
         const off: u32 = base_off + @as(u32, @intCast(e)) * k_ut_entry_size;
         const name0 = fmt_fix.s_disk.bytes[off];
         const attr = fmt_fix.s_disk.bytes[off + k_ut_dir_attr];
@@ -78,11 +78,11 @@ fn fatFileOff(h: [*c]const c.ra8_fs_mount_t) !u32 {
     return error.TestUnexpectedResult;
 }
 
-fn exfatFileOff(h: [*c]const c.ra8_fs_mount_t) !u32 {
-    const root_u64 = (h.*.partition_base_lba + h.*.first_data_lba +
-        (@as(u64, h.*.root_cluster - k_ut_first_clus) * h.*.sectors_per_cluster)) * fmt_fix.k_fmt_block_size;
+fn exfatFileOff(h: ?*const c.Ra8FsMount) !u32 {
+    const root_u64 = (h.?.*.partition_base_lba + h.?.*.first_data_lba +
+        (@as(u64, h.?.*.root_cluster - k_ut_first_clus) * h.?.*.sectors_per_cluster)) * fmt_fix.k_fmt_block_size;
     const root: u32 = @intCast(root_u64);
-    const per: u32 = (h.*.sectors_per_cluster * fmt_fix.k_fmt_block_size) / k_ut_entry_size;
+    const per: u32 = (h.?.*.sectors_per_cluster * fmt_fix.k_fmt_block_size) / k_ut_entry_size;
     for (0..per) |e| {
         const off: u32 = root + @as(u32, @intCast(e)) * k_ut_entry_size;
         if (fmt_fix.s_disk.bytes[off] == k_ut_xf_file) {
@@ -101,13 +101,13 @@ fn exfatImgSetcsum(off: u32, count: u32) u16 {
     return @intCast(cs);
 }
 
-fn fmtMountFile(blocks: u32, fs_type: c.ra8_fs_type_t, name: [*:0]const u8) ![*c]c.ra8_fs_mount_t {
+fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: [*:0]const u8) !?*c.Ra8FsMount {
     fmt_fix.internal_alloc_garbage_card(blocks);
-    var opts: c.ra8_fs_format_opts_t = .{};
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = "UTIME";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
-    var h: [*c]c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const body = [_]u8{ 'd', 'a', 't', 'a' };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &body, body.len));
@@ -126,7 +126,7 @@ test "fw_fs utime: FAT16 create/modify/access on-disk decode" {
     try std.testing.expectEqual(fatTime(8, 9, 10), imgRd16(off + k_ut_dir_wrtt));
     try std.testing.expectEqual(fatDate(2022, 11, 12), imgRd16(off + k_ut_dir_accd));
 
-    const m2: c.ra8_fs_datetime_t = .{ .year = 2019, .month = 3, .day = 4 };
+    const m2: c.Ra8FsDatetime = .{ .year = 2019, .month = 3, .day = 4 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "LOG.BIN", null, &m2, null));
     off = try fatFileOff(h);
     try std.testing.expectEqual(fatDate(2020, 1, 2), imgRd16(off + k_ut_dir_crtd));
@@ -157,9 +157,9 @@ test "fw_fs utime: exFAT create/modify/access + checksum integrity" {
     try std.testing.expectEqual(exfatImgSetcsum(off, count), imgRd16(off + k_ut_xf_csum));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 
-    var h2: [*c]c.ra8_fs_mount_t = null;
+    var h2: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h2));
-    var st: c.ra8_fs_stat_t = .{};
+    var st: c.Ra8FsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h2, "REC.BIN", &st));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
 }
@@ -167,7 +167,7 @@ test "fw_fs utime: exFAT create/modify/access + checksum integrity" {
 test "fw_fs utime: out-of-range reading is clamped, never rejected" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "C.BIN");
-    const bad: c.ra8_fs_datetime_t = .{ .year = 1900, .month = 13, .day = 40, .hour = 30 };
+    const bad: c.Ra8FsDatetime = .{ .year = 1900, .month = 13, .day = 40, .hour = 30 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "C.BIN", &bad, null, null));
 
     const off = try fatFileOff(h);

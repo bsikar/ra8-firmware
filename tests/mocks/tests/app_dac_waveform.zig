@@ -21,7 +21,7 @@ fn resetWorld() void {
 // MC/DC: `write != ok` checked twice (up + down).
 test "dac_waveform: init + triangle write loop" {
     resetWorld();
-    const cfg: c.ra8_dac_b_cfg_t = .{
+    const cfg: c.Ra8DacBCfg = .{
         .vref = c.k_ra8_dac_b_vref_normal,
         .data_format = c.k_ra8_dac_b_format_right,
         .internal_output_enabled = false,
@@ -52,7 +52,7 @@ test "dac_waveform: bad channel rejected" {
 // Oversize value is silently clamped to 12-bit max.
 test "dac_waveform: oversize value clamps OK" {
     resetWorld();
-    const cfg: c.ra8_dac_b_cfg_t = .{
+    const cfg: c.Ra8DacBCfg = .{
         .vref = c.k_ra8_dac_b_vref_normal,
         .data_format = c.k_ra8_dac_b_format_right,
         .internal_output_enabled = false,

@@ -13,17 +13,17 @@ const k_flash_ops_lit_xff: u8 = 0xFF;
 const k_flash_ops_lit_64: usize = 64;
 
 var s_cb_invocations: u32 = 0;
-var s_cb_last_src: c.ra8_flash_irq_src_t = 0;
+var s_cb_last_src: c.Ra8FlashIrqSrc = 0;
 var s_cb_last_addr: u32 = 0;
 var s_cb_last_status: u32 = 0;
 var s_cb_last_ctx: ?*anyopaque = null;
 
-fn internalTestCallback(ev: [*c]const c.ra8_flash_isr_event_t) callconv(.c) void {
+fn internalTestCallback(ev: ?*const c.Ra8FlashIsrEvent) callconv(.c) void {
     s_cb_invocations += 1;
-    s_cb_last_src = ev.*.src;
-    s_cb_last_addr = ev.*.fault_addr;
-    s_cb_last_status = ev.*.status_word;
-    s_cb_last_ctx = ev.*.user_ctx;
+    s_cb_last_src = ev.?.*.src;
+    s_cb_last_addr = ev.?.*.fault_addr;
+    s_cb_last_status = ev.?.*.status_word;
+    s_cb_last_ctx = ev.?.*.user_ctx;
 }
 
 test "flash set_irq_enable" {
@@ -226,7 +226,7 @@ test "flash status decoder" {
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot0)).* = @intCast(soc.flash.k_ra8_mrcbprot0_key_lock);
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot1)).* = @intCast(soc.flash.k_ra8_mrcbprot1_key_unlock);
 
-    var s = std.mem.zeroes(c.ra8_flash_status_t);
+    var s = std.mem.zeroes(c.Ra8FlashStatus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_status(&s));
     try std.testing.expect(s.programming_busy);
     try std.testing.expect(s.erase_busy);
@@ -245,7 +245,7 @@ test "flash status clean" {
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot0)).* = @intCast(soc.flash.k_ra8_mrcbprot0_key_unlock);
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot1)).* = @intCast(soc.flash.k_ra8_mrcbprot1_key_unlock);
 
-    var s = std.mem.zeroes(c.ra8_flash_status_t);
+    var s = std.mem.zeroes(c.Ra8FlashStatus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_status(&s));
     try std.testing.expect(!s.programming_busy);
     try std.testing.expect(!s.illegal_command);
@@ -372,7 +372,7 @@ test "flash blank_check MC/DC: in_code window AND (both bounds)" {
 
 test "flash status MC/DC: OR pairs in busy/illegal/protected" {
     c.ra8_fake_mmap_reset();
-    var s = std.mem.zeroes(c.ra8_flash_status_t);
+    var s = std.mem.zeroes(c.Ra8FlashStatus);
 
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot0)).* = 0x0001;
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot1)).* = 0x0001;

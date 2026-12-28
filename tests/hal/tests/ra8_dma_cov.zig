@@ -16,7 +16,7 @@ fn covReset() !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
 }
 
-fn covMakeReq(src_addr: usize, dst_addr: usize) c.ra8_dma_request_t {
+fn covMakeReq(src_addr: usize, dst_addr: usize) c.Ra8DmaRequest {
     return .{
         .src_addr = src_addr,
         .dst_addr = dst_addr,

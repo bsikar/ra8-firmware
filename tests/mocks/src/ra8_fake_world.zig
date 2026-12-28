@@ -8,7 +8,7 @@ const c = @import("mocks_src_api");
 const Region = struct {
     start: usize = 0,
     end: usize = 0,
-    attr: c.ra8_fake_world_attr_t = c.k_ra8_fake_world_attr_secure,
+    attr: c.Ra8FakeWorldAttr = c.k_ra8_fake_world_attr_secure,
     in_use: bool = false,
 };
 
@@ -20,7 +20,7 @@ export fn ra8_fake_world_reset() callconv(.c) void {
     }
 }
 
-fn internalMark(ptr: ?*const anyopaque, len: u32, attr: c.ra8_fake_world_attr_t) c.ra8_err_t {
+fn internalMark(ptr: ?*const anyopaque, len: u32, attr: c.Ra8FakeWorldAttr) c.Ra8Err {
     if (len == 0) {
         return c.k_ra8_err_invalid_arg;
     }
@@ -37,11 +37,11 @@ fn internalMark(ptr: ?*const anyopaque, len: u32, attr: c.ra8_fake_world_attr_t)
     return c.k_ra8_err_no_mem;
 }
 
-export fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) c.Ra8Err {
     return internalMark(ptr, len, c.k_ra8_fake_world_attr_ns);
 }
 
-export fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) c.ra8_err_t {
+export fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) c.Ra8Err {
     return internalMark(ptr, len, c.k_ra8_fake_world_attr_secure);
 }
 

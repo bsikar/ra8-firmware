@@ -9,11 +9,11 @@ const fw_core = @import("fw_core");
 
 const k_gpio_poison_irqcr: u8 = 0xFF;
 
-const k_ra8_gpio_test_pin_valid_low: c.ra8_port_pin_t = 0x0000;
-const k_ra8_gpio_test_pin_valid_high: c.ra8_port_pin_t = 0x0E0F;
-const k_ra8_gpio_test_pin_alt: c.ra8_port_pin_t = 0x0102;
-const k_ra8_gpio_test_pin_bad_port: c.ra8_port_pin_t = 0x0F00;
-const k_ra8_gpio_test_pin_bad_pin: c.ra8_port_pin_t = 0x0010;
+const k_ra8_gpio_test_pin_valid_low: c.Ra8PortPin = 0x0000;
+const k_ra8_gpio_test_pin_valid_high: c.Ra8PortPin = 0x0E0F;
+const k_ra8_gpio_test_pin_alt: c.Ra8PortPin = 0x0102;
+const k_ra8_gpio_test_pin_bad_port: c.Ra8PortPin = 0x0F00;
+const k_ra8_gpio_test_pin_bad_pin: c.Ra8PortPin = 0x0010;
 
 const k_ra8_gpio_test_irq_num: u8 = 3;
 const k_ra8_gpio_test_irq_bad_num: u8 = 16;
@@ -40,7 +40,7 @@ fn resetIrqState() void {
     _ = c.ra8_isr_init();
 }
 
-fn makeIrqCfg() c.ra8_gpio_irq_cfg_t {
+fn makeIrqCfg() c.Ra8GpioIrqCfg {
     return .{
         .pull = c.k_ra8_pull_up,
         .sense = c.k_ra8_icu_irqmd_falling,
@@ -197,12 +197,12 @@ test "gpio read both levels" {
     const reg = c.ra8_port(c.k_ra8_port_1);
 
     reg.?.*.PCNTR2 = @as(u32, 1) << @intCast(c.k_ra8_pin_2);
-    var got_high: c.ra8_level_t = c.k_ra8_level_low;
+    var got_high: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_read(k_ra8_gpio_test_pin_alt, &got_high));
     try std.testing.expectEqual(c.k_ra8_level_high, got_high);
 
     reg.?.*.PCNTR2 = 0;
-    var got_low: c.ra8_level_t = c.k_ra8_level_high;
+    var got_low: c.Ra8Level = c.k_ra8_level_high;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_read(k_ra8_gpio_test_pin_alt, &got_low));
     try std.testing.expectEqual(c.k_ra8_level_low, got_low);
 }
@@ -214,13 +214,13 @@ test "gpio read null out" {
 
 test "gpio read invalid port" {
     resetState();
-    var got: c.ra8_level_t = c.k_ra8_level_low;
+    var got: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_err_gpio_invalid_port, c.ra8_gpio_read(k_ra8_gpio_test_pin_bad_port, &got));
 }
 
 test "gpio read invalid pin" {
     resetState();
-    var got: c.ra8_level_t = c.k_ra8_level_low;
+    var got: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_err_gpio_invalid_pin, c.ra8_gpio_read(k_ra8_gpio_test_pin_bad_pin, &got));
 }
 
@@ -296,7 +296,7 @@ test "vtable output_init + write" {
 
 test "vtable read + toggle" {
     resetState();
-    var got: c.ra8_level_t = c.k_ra8_level_low;
+    var got: c.Ra8Level = c.k_ra8_level_low;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.g_ra8_gpio_pin_interface.read.?(c.g_ra8_gpio_pin_interface.ctx, k_ra8_gpio_test_pin_alt, &got),

@@ -44,25 +44,25 @@ const k_t_gray_edge: u8 = 0;
 
 var s_fb: [@as(usize, k_t_fb_h) * @as(usize, k_t_fb_w)]u16 = @splat(0);
 var s_cell_mem: [@as(usize, k_t_cells) * @as(usize, k_t_cell_bytes)]u8 = @splat(0);
-var s_keys: [k_t_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
-var s_dims: [k_t_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
-var s_meta: [k_t_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
+var s_keys: [k_t_cells]c.Ra8TileKey = @splat(std.mem.zeroes(c.Ra8TileKey));
+var s_dims: [k_t_cells]c.Ra8TileDims = @splat(std.mem.zeroes(c.Ra8TileDims));
+var s_meta: [k_t_cells]c.FwKeycacheCell = @splat(std.mem.zeroes(c.FwKeycacheCell));
 var s_buckets: [k_t_buckets]i32 = @splat(0);
 var s_scratch: [k_t_scratch]u8 = @splat(0);
 var s_work: [k_t_work]u8 = @splat(0);
 var s_store_buf: [k_t_store]u8 = @splat(0);
 
-var s_store: c.jof_memstore_t = .{};
-var s_info: c.jof_info_t = .{};
-var s_cache: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
+var s_store: c.JofMemstore = .{};
+var s_info: c.JofInfo = .{};
+var s_cache: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
 var s_tile_src: mg.mg_tile_src_t = .{};
 var s_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
 
 var s_probe_cell: [k_t_cell_bytes]u8 = @splat(0);
 var s_stress_cell_mem: [@as(usize, k_t_stress_cells) * @as(usize, k_t_cell_bytes)]u8 = @splat(0);
-var s_stress_keys: [k_t_stress_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
-var s_stress_dims: [k_t_stress_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
-var s_stress_meta: [k_t_stress_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
+var s_stress_keys: [k_t_stress_cells]c.Ra8TileKey = @splat(std.mem.zeroes(c.Ra8TileKey));
+var s_stress_dims: [k_t_stress_cells]c.Ra8TileDims = @splat(std.mem.zeroes(c.Ra8TileDims));
+var s_stress_meta: [k_t_stress_cells]c.FwKeycacheCell = @splat(std.mem.zeroes(c.FwKeycacheCell));
 var s_stress_buckets: [k_t_buckets]i32 = @splat(0);
 
 fn internalHostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
@@ -73,7 +73,7 @@ const PngCursor = struct {
     pos: u32,
 };
 
-fn pngPull(ctx: ?*anyopaque, buf_opt: ?[*]u8, cap: usize, got_opt: ?*usize) callconv(.c) c.ra8_err_t {
+fn pngPull(ctx: ?*anyopaque, buf_opt: ?[*]u8, cap: usize, got_opt: ?*usize) callconv(.c) c.Ra8Err {
     const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     const got = got_opt orelse return c.k_ra8_err_null_ptr;
     const cur: *PngCursor = @ptrCast(@alignCast(ctx.?));
@@ -88,7 +88,7 @@ fn pngPull(ctx: ?*anyopaque, buf_opt: ?[*]u8, cap: usize, got_opt: ?*usize) call
 fn setupReader() !void {
     var cur: PngCursor = .{ .data = c.k_mg_png, .len = c.k_mg_png_len, .pos = 0 };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const pcfg: c.jof_produce_cfg_t = .{
+    const pcfg: c.JofProduceCfg = .{
         .pull = pngPull,
         .pull_ctx = &cur,
         .sink = c.jof_memstore_sink,
@@ -114,7 +114,7 @@ fn setupReader() !void {
         .scratch = &s_scratch,
         .scratch_cap = @intCast(s_scratch.len),
     };
-    const ccfg: c.fw_tile_cache_cfg_t = .{
+    const ccfg: c.FwTileCacheCfg = .{
         .cell_mem = &s_cell_mem,
         .cell_bytes = k_t_cell_bytes,
         .cell_count = k_t_cells,
@@ -142,12 +142,12 @@ fn setupReader() !void {
     try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&s_reader, &rcfg));
 }
 
-fn tPutU16(st: *c.jof_memstore_t, v: u16) !void {
+fn tPutU16(st: *c.JofMemstore, v: u16) !void {
     const b = [2]u8{ @truncate(v & 0xFF), @truncate(v >> 8) };
     try std.testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(st, &b, b.len));
 }
 
-fn tPutU32(st: *c.jof_memstore_t, v: u32) !void {
+fn tPutU32(st: *c.JofMemstore, v: u32) !void {
     const b = [4]u8{
         @truncate(v & 0xFF),
         @truncate((v >> 8) & 0xFF),
@@ -157,11 +157,11 @@ fn tPutU32(st: *c.jof_memstore_t, v: u32) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(st, &b, b.len));
 }
 
-fn tPutBytes(st: *c.jof_memstore_t, p: []const u8) !void {
+fn tPutBytes(st: *c.JofMemstore, p: []const u8) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(st, p.ptr, p.len));
 }
 
-fn buildBpp3Atlas(st: *c.jof_memstore_t) !void {
+fn buildBpp3Atlas(st: *c.JofMemstore) !void {
     st.* = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
     const magic = [4]u8{ 'J', 'O', 'F', '1' };
     try tPutBytes(st, &magic);
@@ -194,9 +194,9 @@ fn buildBpp3Atlas(st: *c.jof_memstore_t) !void {
 
 const PanStore = struct {
     cell_mem: [*]u8,
-    keys: [*]c.ra8_tile_key_t,
-    dims: [*]c.ra8_tile_dims_t,
-    meta: [*]c.fw_keycache_cell_t,
+    keys: [*]c.Ra8TileKey,
+    dims: [*]c.Ra8TileDims,
+    meta: [*]c.FwKeycacheCell,
     buckets: [*]i32,
     bucket_count: u32,
     cell_count: u32,
@@ -208,8 +208,8 @@ const PanStats = struct {
 };
 
 fn runPanThrash(store: *const PanStore) !PanStats {
-    var cache: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
-    const ccfg: c.fw_tile_cache_cfg_t = .{
+    var cache: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
+    const ccfg: c.FwTileCacheCfg = .{
         .cell_mem = store.cell_mem,
         .cell_bytes = k_t_cell_bytes,
         .cell_count = store.cell_count,
@@ -247,13 +247,13 @@ fn runPanThrash(store: *const PanStore) !PanStats {
 }
 
 fn assertTileResident(tx: u16, ty: u16) !void {
-    const key: c.ra8_tile_key_t = .{
+    const key: c.Ra8TileKey = .{
         .image_id = k_t_image_id,
         .tile_x = tx,
         .tile_y = ty,
         .zoom = 0,
     };
-    var t: c.ra8_tile_t = .{};
+    var t: c.Ra8Tile = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&s_cache, &key, &t));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&s_cache, t.pixels));
 }
@@ -414,7 +414,7 @@ test "ereader_manga: each geometry bound is enforced" {
 
     try setupReader();
     var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
-    var info: c.jof_info_t = s_info;
+    var info: c.JofInfo = s_info;
     var cfg: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,
         .fb_w = @intCast(k_t_fb_w),
@@ -452,9 +452,9 @@ test "ereader_manga: reader rejects a non-gray8 (colour) JOF atlas" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    var store3: c.jof_memstore_t = .{};
+    var store3: c.JofMemstore = .{};
     try buildBpp3Atlas(&store3);
-    var info3: c.jof_info_t = .{};
+    var info3: c.JofInfo = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.jof_parse(c.jof_memstore_pread, &store3, store3.len, &info3),

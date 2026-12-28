@@ -47,16 +47,16 @@ const k_xts_utc_odd: i16 = 7;
 const k_xts_utc_far: i16 = 900;
 const k_xts_payload: usize = 64;
 
-var s_now: c.ra8_fs_datetime_t = std.mem.zeroes(c.ra8_fs_datetime_t);
+var s_now: c.Ra8FsDatetime = std.mem.zeroes(c.Ra8FsDatetime);
 
-fn fakeNow(ctx: ?*anyopaque, out: [*c]c.ra8_fs_datetime_t) callconv(.c) c.ra8_err_t {
+fn fakeNow(ctx: ?*anyopaque, out: ?*c.Ra8FsDatetime) callconv(.c) c.Ra8Err {
     _ = ctx;
-    out.* = s_now;
+    out.?.* = s_now;
     return c.k_ra8_ok;
 }
 
 fn setClock(y: u16, mo: u8, d: u8, h: u8, mi: u8, s: u8, offmin: i16) !void {
-    s_now = std.mem.zeroes(c.ra8_fs_datetime_t);
+    s_now = std.mem.zeroes(c.Ra8FsDatetime);
     s_now.year = y;
     s_now.month = mo;
     s_now.day = d;
@@ -64,20 +64,20 @@ fn setClock(y: u16, mo: u8, d: u8, h: u8, mi: u8, s: u8, offmin: i16) !void {
     s_now.minute = mi;
     s_now.second = s;
     s_now.utc_offset_min = offmin;
-    const clk = c.ra8_fs_clock_t{ .now = fakeNow, .ctx = null };
+    const clk = c.Ra8FsClock{ .now = fakeNow, .ctx = null };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_clock(&clk));
 }
 
-fn rootClusterByte(h: *const c.ra8_fs_mount_t) usize {
+fn rootClusterByte(h: *const c.Ra8FsMount) usize {
     const lba: u64 = h.partition_base_lba + h.first_data_lba +
         (@as(u64, h.root_cluster - 2) * @as(u64, h.sectors_per_cluster));
     return @intCast(lba * @as(u64, fat_dir.k_geo_blk_sz));
 }
 
-fn findFileEntry(h: *const c.ra8_fs_mount_t) !usize {
+fn findFileEntry(h: *const c.Ra8FsMount) !usize {
     const base = rootClusterByte(h);
     const bytes: usize = @as(usize, h.sectors_per_cluster) * fat_dir.k_geo_blk_sz;
-    const disk: [*]const u8 = fat_dir.s_disk.bytes;
+    const disk: [*]const u8 = fat_dir.s_disk.bytes.ptr;
     var i: usize = 0;
     while (i < bytes) : (i += k_xts_entry) {
         if (disk[base + i] == k_xts_type_file) {
@@ -89,7 +89,7 @@ fn findFileEntry(h: *const c.ra8_fs_mount_t) !usize {
 
 fn readStamp(entry_byte: usize, field_off: usize) u32 {
     const at = entry_byte + field_off;
-    const disk: [*]const u8 = fat_dir.s_disk.bytes;
+    const disk: [*]const u8 = fat_dir.s_disk.bytes.ptr;
     return @as(u32, disk[at]) |
         (@as(u32, disk[at + 1]) << 8) |
         (@as(u32, disk[at + 2]) << 16) |
@@ -105,7 +105,7 @@ fn expectLegalStamp(stamp: u32) !void {
 }
 
 fn recomputeSetChecksum(entry_byte: usize) u16 {
-    const disk: [*]const u8 = fat_dir.s_disk.bytes;
+    const disk: [*]const u8 = fat_dir.s_disk.bytes.ptr;
     const entries: usize = 1 + @as(usize, disk[entry_byte + k_xts_off_secnt]);
     const bytes = entries * k_xts_entry;
     var cs: u16 = 0;
@@ -117,9 +117,9 @@ fn recomputeSetChecksum(entry_byte: usize) u16 {
     return cs;
 }
 
-fn makeExfatFile(name: [*:0]const u8) !*c.ra8_fs_mount_t {
+fn makeExfatFile(name: [*:0]const u8) !*c.Ra8FsMount {
     fat_dir.internal_build_exfat_vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     const payload: [k_xts_payload]u8 = @splat(0);
@@ -166,7 +166,7 @@ test "exfat timestamps: clock stamps create + 10ms + UtcOffset" {
         (@as(u16, fat_dir.s_disk.bytes[e + k_xts_off_csum + 1]) << 8);
     try std.testing.expectEqual(on_disk, recomputeSetChecksum(e));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "STAMP.BIN", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
@@ -222,7 +222,7 @@ test "exfat timestamps: rename moves atime only" {
         (@as(u16, fat_dir.s_disk.bytes[e + k_xts_off_csum + 1]) << 8);
     try std.testing.expectEqual(on_disk, recomputeSetChecksum(e));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "NEW.BIN", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }

@@ -16,13 +16,13 @@ comptime {
     if (c.k_ra8_sdhi0_base_addr == c.k_ra8_sdhi1_base_addr) @compileError("SDHI bases collided");
     if (c.k_ra8_drw_base_addr == c.k_ra8_drw_ns_base_addr) @compileError("DRW S/NS aliases collided");
 
-    if (@sizeOf(c.r_i2c_regs_t) == 0) @compileError("IIC window is empty");
-    if (@sizeOf(c.r_sdhi_regs_t) == 0) @compileError("SDHI window is empty");
-    if (@sizeOf(c.r_ssie_regs_t) == 0) @compileError("SSIE window is empty");
-    if (@sizeOf(c.r_ulpt_regs_t) == 0) @compileError("ULPT window is empty");
-    if (@sizeOf(c.r_acmphs_regs_t) == 0) @compileError("ACMPHS window is empty");
+    if (@sizeOf(c.RI2cRegs) == 0) @compileError("IIC window is empty");
+    if (@sizeOf(c.RSdhiRegs) == 0) @compileError("SDHI window is empty");
+    if (@sizeOf(c.RSsieRegs) == 0) @compileError("SSIE window is empty");
+    if (@sizeOf(c.RUlptRegs) == 0) @compileError("ULPT window is empty");
+    if (@sizeOf(c.RAcmphsRegs) == 0) @compileError("ACMPHS window is empty");
 }
 
 test "ra8_regs.h: one include reaches every re-exported domain" {
-    try std.testing.expect(@sizeOf(c.r_i2c_regs_t) > 0);
+    try std.testing.expect(@sizeOf(c.RI2cRegs) > 0);
 }

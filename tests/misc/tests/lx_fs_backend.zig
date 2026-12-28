@@ -37,14 +37,14 @@ fn resetLevelx() !void {
     );
 }
 
-fn roundtripListCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn roundtripListCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = attr;
     _ = size;
     _ = ctx;
     if (s_seen_count >= k_lxfsbe_max_root_names) {
         return;
     }
-    const src = std.mem.sliceTo(name, 0);
+    const src = std.mem.sliceTo(name.?, 0);
     const copy_len = @min(src.len, k_lxfsbe_name_cap - 1);
     @memcpy(s_seen_names[s_seen_count][0..copy_len], src[0..copy_len]);
     s_seen_names[s_seen_count][copy_len] = 0;
@@ -62,7 +62,7 @@ fn roundtripSaw(want: []const u8) bool {
 
 test "lx_fs_backend: bind precondition guards" {
     try resetLevelx();
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    var be = std.mem.zeroes(c.Ra8FsBackend);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.lx_fs_backend_bind(null, &be));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.lx_fs_backend_bind(&s_nor_flash, null));
     var unopened = std.mem.zeroes(c.LX_NOR_FLASH);
@@ -76,7 +76,7 @@ test "lx_fs_backend: bind precondition guards" {
 
 test "lx_fs_backend: capacity = blocks * (phys_per_block - 1)" {
     try resetLevelx();
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    var be = std.mem.zeroes(c.Ra8FsBackend);
     try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&s_nor_flash, &be));
     var block_count: u64 = 0;
     var block_size: u32 = 0;
@@ -90,7 +90,7 @@ test "lx_fs_backend: capacity = blocks * (phys_per_block - 1)" {
 
 test "lx_fs_backend: unmapped sector reads as erased space" {
     try resetLevelx();
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    var be = std.mem.zeroes(c.Ra8FsBackend);
     try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&s_nor_flash, &be));
     var buf: [k_lxfsbe_sector_bytes]u8 = @splat(0);
     // Branch 1: LevelX allocate-on-read path passes through as success.
@@ -108,7 +108,7 @@ test "lx_fs_backend: unmapped sector reads as erased space" {
 
 test "lx_fs_backend: sector write/read roundtrip" {
     try resetLevelx();
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    var be = std.mem.zeroes(c.Ra8FsBackend);
     try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&s_nor_flash, &be));
     var wr: [k_lxfsbe_sector_bytes]u8 = undefined;
     var rd: [k_lxfsbe_sector_bytes]u8 = @splat(0);
@@ -122,7 +122,7 @@ test "lx_fs_backend: sector write/read roundtrip" {
 
 test "lx_fs_backend: range guards + injected write fault" {
     try resetLevelx();
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    var be = std.mem.zeroes(c.Ra8FsBackend);
     try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&s_nor_flash, &be));
     var buf: [k_lxfsbe_sector_bytes]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, be.read_block.?(null, 0, 1, &buf));
@@ -144,15 +144,15 @@ test "lx_fs_backend: range guards + injected write fault" {
 
 test "lx_fs_backend: full fw_fs FAT roundtrip over LevelX" {
     try resetLevelx();
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    var be = std.mem.zeroes(c.Ra8FsBackend);
     try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&s_nor_flash, &be));
 
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat12;
     opts.label = "LXFSBE";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&be, &opts));
 
-    var mnt: [*c]c.ra8_fs_mount_t = null;
+    var mnt: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &mnt));
 
     const payload = "fw_fs FAT on LevelX (host twin of the HIL demos)";
@@ -165,7 +165,7 @@ test "lx_fs_backend: full fw_fs FAT roundtrip over LevelX" {
     try std.testing.expect(roundtripSaw("readme.txt"));
     try std.testing.expect(roundtripSaw("scratch.txt"));
 
-    var file: [*c]c.ra8_fs_file_t = null;
+    var file: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "/readme.txt", c.k_ra8_fs_mode_read, &file));
     var rd: [k_lxfsbe_sector_bytes]u8 = @splat(0);
     var off: u32 = 0;
@@ -180,7 +180,7 @@ test "lx_fs_backend: full fw_fs FAT roundtrip over LevelX" {
     try std.testing.expectEqualSlices(u8, payload, rd[0..len]);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mnt, "/scratch.txt"));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(mnt, "/scratch.txt", &st));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mnt));

@@ -34,7 +34,7 @@ fn internalGate() void {
     mstpc.* = mstpc.* | (@as(u32, 1) << k_test_ops_mstpc_bit);
 }
 
-fn internalPll() c.ra8_mipi_phy_pll_t {
+fn internalPll() c.Ra8MipiPhyPll {
     return .{
         .idiv = c.k_ra8_mipi_phy_idiv_1,
         .pmul = c.k_ra8_mipi_phy_pmul_1,
@@ -76,7 +76,7 @@ test "mipi_phy get_active_mode reads DPHYMDC" {
 test "mipi_phy get_status_decoded" {
     c.ra8_fake_mmap_reset();
     internalUngate();
-    var snap: c.ra8_mipi_phy_status_decoded_t = .{};
+    var snap: c.Ra8MipiPhyStatusDecoded = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_phy_get_status_decoded(null));
 
@@ -124,7 +124,7 @@ test "mipi_phy compute_pll_freq and compute_lane_rate_mbps" {
 test "mipi_phy lookup_timing touches no register" {
     c.ra8_fake_mmap_reset();
     internalUngate();
-    var tim: c.ra8_mipi_phy_timing_t = .{};
+    var tim: c.Ra8MipiPhyTiming = .{};
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -132,7 +132,7 @@ test "mipi_phy lookup_timing touches no register" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_lookup_timing(@as(c.ra8_mipi_phy_mode_t, k_test_ops_mode_bad), k_test_ops_pclka_dsi, k_test_ops_rate_mbps, &tim),
+        c.ra8_mipi_phy_lookup_timing(@as(c.Ra8MipiPhyMode, k_test_ops_mode_bad), k_test_ops_pclka_dsi, k_test_ops_rate_mbps, &tim),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -155,7 +155,7 @@ test "mipi_phy lookup_timing touches no register" {
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_tim1).*);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_tim6).*);
 
-    var csi: c.ra8_mipi_phy_timing_t = .{};
+    var csi: c.Ra8MipiPhyTiming = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mipi_phy_lookup_timing(c.k_ra8_mipi_phy_mode_csi_device, k_test_ops_pclka_csi, k_test_ops_rate_mbps, &csi),
@@ -166,8 +166,8 @@ test "mipi_phy lookup_timing touches no register" {
 test "mipi_phy select_timing still programs the row" {
     c.ra8_fake_mmap_reset();
     internalUngate();
-    var looked: c.ra8_mipi_phy_timing_t = .{};
-    var chosen: c.ra8_mipi_phy_timing_t = .{};
+    var looked: c.Ra8MipiPhyTiming = .{};
+    var chosen: c.Ra8MipiPhyTiming = .{};
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -186,7 +186,7 @@ test "mipi_phy select_timing still programs the row" {
 test "mipi_phy dual_mode policy" {
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_mipi_phy_set_dual_mode(@as(c.ra8_mipi_phy_dual_mode_t, k_test_ops_dual_bad)),
+        c.ra8_mipi_phy_set_dual_mode(@as(c.Ra8MipiPhyDualMode, k_test_ops_dual_bad)),
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_set_dual_mode(c.k_ra8_mipi_phy_dual_off));
@@ -209,7 +209,7 @@ test "mipi_phy dual_mode policy" {
     try std.testing.expectEqual(false, c.ra8_mipi_phy_dual_mode_can_acquire(c.k_ra8_mipi_phy_mode_dsi_host));
     try std.testing.expectEqual(true, c.ra8_mipi_phy_dual_mode_can_acquire(c.k_ra8_mipi_phy_mode_csi_device));
 
-    try std.testing.expectEqual(false, c.ra8_mipi_phy_dual_mode_can_acquire(@as(c.ra8_mipi_phy_mode_t, k_test_ops_mode_bad)));
+    try std.testing.expectEqual(false, c.ra8_mipi_phy_dual_mode_can_acquire(@as(c.Ra8MipiPhyMode, k_test_ops_mode_bad)));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_set_dual_mode(c.k_ra8_mipi_phy_dual_off));
 }

@@ -30,7 +30,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_pdg_config_t {
+fn makeCfg() c.Ra8PdgConfig {
     return .{
         .frange = c.k_ra8_pdg_frange_80_160_mhz,
         .channel_mask = k_ra8_pdg_test_mask_all,
@@ -64,7 +64,7 @@ test "pdg init null cfg" {
 test "pdg init bad frange" {
     prep();
     var cfg = makeCfg();
-    cfg.frange = @as(c.ra8_pdg_frange_t, 0x3);
+    cfg.frange = @as(c.Ra8PdgFrange, 0x3);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_init(&cfg));
 }
 
@@ -174,11 +174,11 @@ test "pdg set_delay bad inputs" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, @as(c.ra8_pdg_pin_t, 0xFF), c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, @as(c.Ra8PdgPin, 0xFF), c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, @as(c.ra8_pdg_edge_t, 0xFF), k_ra8_pdg_test_code_lo),
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, @as(c.Ra8PdgEdge, 0xFF), k_ra8_pdg_test_code_lo),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -217,7 +217,7 @@ test "pdg set_delay batch happy" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
 
-    const batch = [_]c.ra8_pdg_delay_entry_t{
+    const batch = [_]c.Ra8PdgDelayEntry{
         .{
             .channel = k_ra8_pdg_test_ch_first,
             .pin = c.k_ra8_pdg_pin_a,
@@ -261,7 +261,7 @@ test "pdg set_delay batch bad inputs" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
 
-    const one = [_]c.ra8_pdg_delay_entry_t{.{
+    const one = [_]c.Ra8PdgDelayEntry{.{
         .channel = k_ra8_pdg_test_ch_bad,
         .pin = c.k_ra8_pdg_pin_a,
         .edge = c.k_ra8_pdg_edge_rising,
@@ -281,7 +281,7 @@ test "pdg set_delay before init" {
         c.k_ra8_err_not_initialized,
         c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
     );
-    const one = [_]c.ra8_pdg_delay_entry_t{.{
+    const one = [_]c.Ra8PdgDelayEntry{.{
         .channel = k_ra8_pdg_test_ch_first,
         .pin = c.k_ra8_pdg_pin_a,
         .edge = c.k_ra8_pdg_edge_rising,
@@ -326,6 +326,6 @@ test "pdg delay_ns_to_code low band" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_pdg_delay_ns_to_code(1, 1, @as(c.ra8_pdg_frange_t, 0xFF), &code),
+        c.ra8_pdg_delay_ns_to_code(1, 1, @as(c.Ra8PdgFrange, 0xFF), &code),
     );
 }

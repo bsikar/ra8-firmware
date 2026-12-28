@@ -26,12 +26,12 @@ const k_test_cal_hi_125: u32 = 2400;
 const k_test_cal_lo_n40: u32 = 1500;
 
 fn injectCalWords(hi_code: u32, lo_code: u32) void {
-    const cal: *volatile c.r_tsn_cal_regs_t = @ptrFromInt(@as(usize, @intCast(c.k_ra8_tsn_cal_base_addr)));
+    const cal: *volatile c.RTsnCalRegs = @ptrFromInt(@as(usize, @intCast(c.k_ra8_tsn_cal_base_addr)));
     cal.TSCDR = hi_code;
     cal.TSCDR2 = lo_code;
 }
 
-fn makeTsnCfg() c.ra8_tsn_config_t {
+fn makeTsnCfg() c.Ra8TsnConfig {
     return .{
         .high_ref_degc = c.k_ra8_tsn_cal_temp_high_125,
         .low_ref_degc = c.k_ra8_tsn_cal_temp_low_n40,
@@ -55,7 +55,7 @@ test "self_diagnose rejects null + bad mode" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_adc_self_diagnose(@as(c.ra8_adc_selfdiag_mode_t, 0), &code, &pass),
+        c.ra8_adc_self_diagnose(@as(c.Ra8AdcSelfdiagMode, 0), &code, &pass),
     );
 }
 
@@ -275,6 +275,6 @@ test "MC/DC: in_band AND, pass AND, supported_chan OR" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_adc_read_internal_channel(@as(c.ra8_adc_internal_chan_t, 0x66), &raw),
+        c.ra8_adc_read_internal_channel(@as(c.Ra8AdcInternalChan, 0x66), &raw),
     );
 }

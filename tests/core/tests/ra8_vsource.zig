@@ -20,15 +20,15 @@ const k_t_xip_bytes: u32 = 256;
 
 var s_store: [k_t_store_bytes]u8 = @splat(0);
 var s_xip: [k_t_xip_bytes]u8 = @splat(0);
-var s_objs: [k_t_objs]c.ra8_vsource_obj_t = undefined;
+var s_objs: [k_t_objs]c.Ra8VsourceObj = undefined;
 
-fn testRead(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn testRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     if (offset + @as(u64, len) > @as(u64, k_t_store_bytes)) {
         return c.k_ra8_err_out_of_range;
     }
     const off: usize = @intCast(offset);
-    @memcpy(buf[0..len], s_store[off .. off + len]);
+    @memcpy(buf.?[0..len], s_store[off .. off + len]);
     return c.k_ra8_ok;
 }
 
@@ -54,7 +54,7 @@ test "vsource loader (paged) + zero-pad tail" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     fillBacking();
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
+    var vs = std.mem.zeroes(c.Ra8Vsource);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &s_objs, k_t_objs));
     var oid: u32 = k_t_oid_unset;
     try std.testing.expectEqual(
@@ -90,7 +90,7 @@ test "vsource XIP pointer" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     fillBacking();
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
+    var vs = std.mem.zeroes(c.Ra8Vsource);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &s_objs, k_t_objs));
     var paged_id: u32 = 0;
     var xip_id: u32 = 0;
@@ -100,10 +100,10 @@ test "vsource XIP pointer" {
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_add_xip(&vs, &s_xip, k_t_xip_bytes, &xip_id));
 
-    var p: [*c]const u8 = null;
+    var p: ?[*]const u8 = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_xip_ptr(&vs, xip_id, 32, 16, &p));
-    try std.testing.expectEqual(@as([*c]const u8, &s_xip[32]), p);
-    try std.testing.expectEqualSlices(u8, s_xip[32 .. 32 + 16], p[0..16]);
+    try std.testing.expectEqual(@as(?[*]const u8, s_xip[32..].ptr), p);
+    try std.testing.expectEqualSlices(u8, s_xip[32 .. 32 + 16], p.?[0..16]);
 
     // out-of-range length, and the paged object refuses XIP
     try std.testing.expectEqual(
@@ -125,11 +125,11 @@ test "vsource + vmem page-in integration" {
 
     fillBacking();
     var frames: [k_t_frames * k_t_frame_bytes]u8 = @splat(0);
-    var meta: [k_t_frames]c.fw_vmem_frame_t = undefined;
-    var keys: [k_t_frames]c.fw_vmem_key_t = undefined;
+    var meta: [k_t_frames]c.FwVmemFrame = undefined;
+    var keys: [k_t_frames]c.FwVmemKey = undefined;
     var buckets: [k_t_buckets]i32 = @splat(0);
 
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
+    var vs = std.mem.zeroes(c.Ra8Vsource);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &s_objs, k_t_objs));
     var oid: u32 = 0;
     try std.testing.expectEqual(
@@ -137,7 +137,7 @@ test "vsource + vmem page-in integration" {
         c.ra8_vsource_add_paged(&vs, testRead, null, 0, k_t_store_bytes, &oid),
     );
 
-    var cfg = std.mem.zeroes(c.fw_vmem_cfg_t);
+    var cfg = std.mem.zeroes(c.FwVmemCfg);
     cfg.frame_mem = &frames;
     cfg.frame_bytes = k_t_frame_bytes;
     cfg.frame_count = k_t_frames;
@@ -148,7 +148,7 @@ test "vsource + vmem page-in integration" {
     cfg.loader = c.ra8_vsource_loader;
     cfg.loader_ctx = &vs;
 
-    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var vm = std.mem.zeroes(c.FwVmem);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &cfg));
 
     // Page in three different offsets and verify against the backing.
@@ -169,7 +169,7 @@ test "vsource validation" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
+    var vs = std.mem.zeroes(c.Ra8Vsource);
     var id: u32 = 0;
     var fr: [k_t_frame_bytes]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_vsource_init(null, &s_objs, k_t_objs));

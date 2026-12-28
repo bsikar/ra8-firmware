@@ -19,7 +19,7 @@ fn resetWorld() void {
 test "spi_loopback: ra8_spi_init ok" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    const cfg: c.ra8_spi_cfg_t = .{
+    const cfg: c.Ra8SpiCfg = .{
         .baud_hz = k_test_spi_app_baud_hz,
         .pclka_hz = k_test_spi_app_pclka_hz,
         .mode = c.k_ra8_spi_mode_0,
@@ -32,7 +32,7 @@ test "spi_loopback: ra8_spi_init ok" {
 test "spi_loopback: SPCR2.SPLP programmed by init" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    const cfg: c.ra8_spi_cfg_t = .{
+    const cfg: c.Ra8SpiCfg = .{
         .baud_hz = k_test_spi_app_baud_hz,
         .pclka_hz = k_test_spi_app_pclka_hz,
         .mode = c.k_ra8_spi_mode_0,
@@ -54,7 +54,7 @@ test "spi_loopback: NULL cfg rejected" {
 // MC/DC: Decision `channel out-of-range` (out-of-range vector).
 test "spi_loopback: bad channel rejected" {
     resetWorld();
-    const cfg: c.ra8_spi_cfg_t = .{
+    const cfg: c.Ra8SpiCfg = .{
         .baud_hz = k_test_spi_app_baud_hz,
         .pclka_hz = k_test_spi_app_pclka_hz,
         .mode = c.k_ra8_spi_mode_0,

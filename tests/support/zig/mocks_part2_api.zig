@@ -20,7 +20,7 @@ pub const soc = @import("ra8_regs");
 // ============================================================================
 
 // ---- fw_core.err -----------------------------------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -84,7 +84,7 @@ pub const ra8_err_to_str = common.ra8_err_to_str;
 
 // ---- Host fake MMAP / MMIO / Time / IRQ / World / DMA / xSPI seams ---------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
-pub const ra8_fake_mmio_limits_t = common.ra8_fake_mmio_limits_t;
+pub const Ra8FakeMmioLimits = common.Ra8FakeMmioLimits;
 pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
@@ -98,11 +98,11 @@ pub const ra8_fake_mmio_read_to_set32 = common.ra8_fake_mmio_read_to_set32;
 pub const ra8_fake_mmio_write1_clear32 = common.ra8_fake_mmio_write1_clear32;
 pub const ra8_fake_time_reset = common.ra8_fake_time_reset;
 pub const ra8_fake_time_advance_ms = common.ra8_fake_time_advance_ms;
-pub const ra8_elc_event_t = common.ra8_elc_event_t;
+pub const Ra8ElcEvent = common.Ra8ElcEvent;
 pub const ra8_fake_irq_fire = common.ra8_fake_irq_fire;
-pub const ra8_fake_world_limits_t = common.ra8_fake_world_limits_t;
+pub const Ra8FakeWorldLimits = common.Ra8FakeWorldLimits;
 pub const k_ra8_fake_world_max_regions = common.k_ra8_fake_world_max_regions;
-pub const ra8_fake_world_attr_t = common.ra8_fake_world_attr_t;
+pub const Ra8FakeWorldAttr = common.Ra8FakeWorldAttr;
 pub const k_ra8_fake_world_attr_secure = common.k_ra8_fake_world_attr_secure;
 pub const k_ra8_fake_world_attr_ns = common.k_ra8_fake_world_attr_ns;
 pub const ra8_fake_world_reset = common.ra8_fake_world_reset;
@@ -111,7 +111,7 @@ pub const ra8_fake_world_mark_s = common.ra8_fake_world_mark_s;
 pub const ra8_fake_world_check_ns_range = common.ra8_fake_world_check_ns_range;
 pub const ra8_fake_dma_memcpy = common.ra8_fake_dma_memcpy;
 pub const ra8_fake_dma_complete = common.ra8_fake_dma_complete;
-pub const ra8_fake_xspi_flash_vals_t = common.ra8_fake_xspi_flash_vals_t;
+pub const Ra8FakeXspiFlashVals = common.Ra8FakeXspiFlashVals;
 pub const k_ra8_fake_xspi_flash_bytes = common.k_ra8_fake_xspi_flash_bytes;
 pub const k_ra8_fake_xspi_flash_jedec_id = common.k_ra8_fake_xspi_flash_jedec_id;
 pub const k_ra8_fake_xspi_flash_status_idle = common.k_ra8_fake_xspi_flash_status_idle;
@@ -120,7 +120,7 @@ pub const ra8_fake_xspi_flash_install = common.ra8_fake_xspi_flash_install;
 pub const ra8_fake_xspi_flash_set_busy_polls = common.ra8_fake_xspi_flash_set_busy_polls;
 
 // ---- ra8_hw_err / ra8_time / ra8_mstp / ra8_isr / ra8_dma ------------------
-pub const ra8_hw_err_budget_t = common.ra8_hw_err_budget_t;
+pub const Ra8HwErrBudget = common.Ra8HwErrBudget;
 pub const k_ra8_hw_budget_short = common.k_ra8_hw_budget_short;
 pub const k_ra8_hw_budget_medium = common.k_ra8_hw_budget_medium;
 pub const k_ra8_hw_budget_long = common.k_ra8_hw_budget_long;
@@ -137,21 +137,21 @@ pub const ra8_time_on_tick = common.ra8_time_on_tick;
 pub const ra8_now_ms = common.ra8_now_ms;
 pub const ra8_sleep_ms = common.ra8_sleep_ms;
 
-pub const ra8_mstp_t = common.ra8_mstp_t;
+pub const Ra8Mstp = common.Ra8Mstp;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_mstp_enable = common.ra8_mstp_enable;
 pub const ra8_mstp_disable = common.ra8_mstp_disable;
 pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
 pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
-pub const ra8_isr_slot_count_t = common.ra8_isr_slot_count_t;
+pub const Ra8IsrSlotCount = common.Ra8IsrSlotCount;
 pub const k_ra8_isr_slot_count = common.k_ra8_isr_slot_count;
-pub const ra8_isr_prio_t = common.ra8_isr_prio_t;
+pub const Ra8IsrPrio = common.Ra8IsrPrio;
 pub const k_ra8_isr_prio_max = common.k_ra8_isr_prio_max;
 pub const k_ra8_isr_prio_default = common.k_ra8_isr_prio_default;
-pub const ra8_isr_invalid_slot_t = common.ra8_isr_invalid_slot_t;
+pub const Ra8IsrInvalidSlot = common.Ra8IsrInvalidSlot;
 pub const k_ra8_isr_slot_none = common.k_ra8_isr_slot_none;
-pub const ra8_isr_handler_t = common.ra8_isr_handler_t;
+pub const Ra8IsrHandler = common.Ra8IsrHandler;
 pub const ra8_isr_init = common.ra8_isr_init;
 pub const ra8_isr_register = common.ra8_isr_register;
 pub const ra8_isr_unregister = common.ra8_isr_unregister;
@@ -162,16 +162,16 @@ pub const ra8_isr_set_dtc = common.ra8_isr_set_dtc;
 pub const ra8_isr_globals_enable = common.ra8_isr_globals_enable;
 pub const ra8_isr_globals_disable = common.ra8_isr_globals_disable;
 
-pub const ra8_dma_channel_count_t = common.ra8_dma_channel_count_t;
+pub const Ra8DmaChannelCount = common.Ra8DmaChannelCount;
 pub const k_ra8_dma_channel_count = common.k_ra8_dma_channel_count;
-pub const ra8_dma_invalid_channel_t = common.ra8_dma_invalid_channel_t;
+pub const Ra8DmaInvalidChannel = common.Ra8DmaInvalidChannel;
 pub const k_ra8_dma_channel_none = common.k_ra8_dma_channel_none;
-pub const ra8_dmac_width_t = common.ra8_dmac_width_t;
+pub const Ra8DmacWidth = common.Ra8DmacWidth;
 pub const k_ra8_dmac_width_byte = common.k_ra8_dmac_width_byte;
 pub const k_ra8_dmac_width_half = common.k_ra8_dmac_width_half;
 pub const k_ra8_dmac_width_word = common.k_ra8_dmac_width_word;
-pub const ra8_dma_complete_fn_t = common.ra8_dma_complete_fn_t;
-pub const ra8_dma_request_t = common.ra8_dma_request_t;
+pub const Ra8DmaCompleteFn = common.Ra8DmaCompleteFn;
+pub const Ra8DmaRequest = common.Ra8DmaRequest;
 pub const ra8_dma_init = common.ra8_dma_init;
 pub const ra8_dma_deinit = common.ra8_dma_deinit;
 pub const ra8_dma_request = common.ra8_dma_request;
@@ -181,7 +181,7 @@ pub const ra8_dma_fake_peek_request = common.ra8_dma_fake_peek_request;
 pub const ra8_dma_dispatch_complete = common.ra8_dma_dispatch_complete;
 
 // ---- ra8_port_constants / ra8_log / memmap / target_model ------------------
-pub const ra8_port_t = common.ra8_port_t;
+pub const Ra8Port = common.Ra8Port;
 pub const k_ra8_port_0 = common.k_ra8_port_0;
 pub const k_ra8_port_1 = common.k_ra8_port_1;
 pub const k_ra8_port_2 = common.k_ra8_port_2;
@@ -200,7 +200,7 @@ pub const k_ra8_port_14 = common.k_ra8_port_14;
 pub const k_ra8_port_count = common.k_ra8_port_count;
 pub const k_ra8_port_max = common.k_ra8_port_max;
 
-pub const ra8_pin_t = common.ra8_pin_t;
+pub const Ra8Pin = common.Ra8Pin;
 pub const k_ra8_pin_0 = common.k_ra8_pin_0;
 pub const k_ra8_pin_1 = common.k_ra8_pin_1;
 pub const k_ra8_pin_2 = common.k_ra8_pin_2;
@@ -220,7 +220,7 @@ pub const k_ra8_pin_15 = common.k_ra8_pin_15;
 pub const k_ra8_pin_count = common.k_ra8_pin_count;
 pub const k_ra8_pin_max = common.k_ra8_pin_max;
 
-pub const ra8_port_pin_t = common.ra8_port_pin_t;
+pub const Ra8PortPin = common.Ra8PortPin;
 pub const k_ra8_pin_none = common.k_ra8_pin_none;
 pub const k_ra8_pin_led1 = common.k_ra8_pin_led1;
 pub const k_ra8_pin_led2 = common.k_ra8_pin_led2;
@@ -230,17 +230,17 @@ pub const k_ra8_pin_lcd_blen = common.k_ra8_pin_lcd_blen;
 pub const RA8_PIN = common.RA8_PIN;
 pub const RA8_PIN_PORT = common.RA8_PIN_PORT;
 pub const RA8_PIN_PIN = common.RA8_PIN_PIN;
-pub const ra8_pin_dir_t = common.ra8_pin_dir_t;
+pub const Ra8PinDir = common.Ra8PinDir;
 pub const k_ra8_dir_input = common.k_ra8_dir_input;
 pub const k_ra8_dir_output = common.k_ra8_dir_output;
-pub const ra8_level_t = common.ra8_level_t;
+pub const Ra8Level = common.Ra8Level;
 pub const k_ra8_level_low = common.k_ra8_level_low;
 pub const k_ra8_level_high = common.k_ra8_level_high;
-pub const ra8_pin_pull_t = common.ra8_pin_pull_t;
+pub const Ra8PinPull = common.Ra8PinPull;
 pub const k_ra8_pull_none = common.k_ra8_pull_none;
 pub const k_ra8_pull_up = common.k_ra8_pull_up;
 pub const k_ra8_pull_down = common.k_ra8_pull_down;
-pub const ra8_pin_drive_t = common.ra8_pin_drive_t;
+pub const Ra8PinDrive = common.Ra8PinDrive;
 pub const k_ra8_drive_low = common.k_ra8_drive_low;
 pub const k_ra8_drive_medium = common.k_ra8_drive_medium;
 pub const k_ra8_drive_high = common.k_ra8_drive_high;
@@ -251,13 +251,13 @@ pub const RA8_LOG_LEVEL_ERROR = common.RA8_LOG_LEVEL_ERROR;
 pub const RA8_LOG_LEVEL_WARN = common.RA8_LOG_LEVEL_WARN;
 pub const RA8_LOG_LEVEL_INFO = common.RA8_LOG_LEVEL_INFO;
 pub const RA8_LOG_LEVEL_DEBUG = common.RA8_LOG_LEVEL_DEBUG;
-pub const ra8_log_level_t = common.ra8_log_level_t;
+pub const Ra8LogLevel = common.Ra8LogLevel;
 pub const k_ra8_log_level_none = common.k_ra8_log_level_none;
 pub const k_ra8_log_level_error = common.k_ra8_log_level_error;
 pub const k_ra8_log_level_warn = common.k_ra8_log_level_warn;
 pub const k_ra8_log_level_info = common.k_ra8_log_level_info;
 pub const k_ra8_log_level_debug = common.k_ra8_log_level_debug;
-pub const ra8_log_byte_sink_fn_t = common.ra8_log_byte_sink_fn_t;
+pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
 pub const ra8_log_init = common.ra8_log_init;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 pub const ra8_log_emit_error = common.ra8_log_emit_error;
@@ -277,7 +277,7 @@ pub const ra8_log_warn_val = common.ra8_log_warn_val;
 pub const ra8_log_info_val = common.ra8_log_info_val;
 pub const ra8_log_debug_val = common.ra8_log_debug_val;
 
-pub const ra8_board_memmap_base_t = common.ra8_board_memmap_base_t;
+pub const Ra8BoardMemmapBase = common.Ra8BoardMemmapBase;
 pub const k_ra8_board_mram_base = common.k_ra8_board_mram_base;
 pub const k_ra8_board_ofs_cfg_base = common.k_ra8_board_ofs_cfg_base;
 pub const k_ra8_board_ofs_otp_base = common.k_ra8_board_ofs_otp_base;
@@ -289,7 +289,7 @@ pub const k_ra8_board_sdram_base = common.k_ra8_board_sdram_base;
 pub const k_ra8_board_ns_mram_base = common.k_ra8_board_ns_mram_base;
 pub const k_ra8_board_ns_sram_base = common.k_ra8_board_ns_sram_base;
 
-pub const ra8_board_memmap_size_t = common.ra8_board_memmap_size_t;
+pub const Ra8BoardMemmapSize = common.Ra8BoardMemmapSize;
 pub const k_ra8_board_mram_size = common.k_ra8_board_mram_size;
 pub const k_ra8_board_ofs_cfg_size = common.k_ra8_board_ofs_cfg_size;
 pub const k_ra8_board_ofs_otp_size = common.k_ra8_board_ofs_otp_size;
@@ -301,7 +301,7 @@ pub const k_ra8_board_sdram_size = common.k_ra8_board_sdram_size;
 pub const k_ra8_board_ns_mram_size = common.k_ra8_board_ns_mram_size;
 pub const k_ra8_board_ns_sram_size = common.k_ra8_board_ns_sram_size;
 
-pub const ra8_target_model_bus_t = common.ra8_target_model_bus_t;
+pub const Ra8TargetModelBus = common.Ra8TargetModelBus;
 pub const k_ra8_periph_bus_base_addr = common.k_ra8_periph_bus_base_addr;
 pub const k_ra8_idau_ns_alias_offset = common.k_ra8_idau_ns_alias_offset;
 pub const k_ra8_periph_bus_ns_base_addr = common.k_ra8_periph_bus_ns_base_addr;
@@ -327,18 +327,18 @@ pub const k_ra8_core_scb_ns_base_addr = common.k_ra8_core_scb_ns_base_addr;
 // Re-exports from ra8_regs (register structs, bit masks, accessors)
 
 // ---- soc.cgc ---------------------------------------------------------------
-pub const ra8_plodiv_t = soc.cgc.ra8_plodiv_t;
+pub const Ra8Plodiv = soc.cgc.ra8_plodiv_t;
 pub const k_ra8_plodiv_div4 = soc.cgc.k_ra8_plodiv_div4;
 
 // ---- soc.ipc ---------------------------------------------------------------
-pub const ra8_ipc_core_id_t = soc.ipc.ra8_ipc_core_id_t;
+pub const Ra8IpcCoreId = soc.ipc.ra8_ipc_core_id_t;
 pub const k_ra8_ipc_core_cpu0 = soc.ipc.k_ra8_ipc_core_cpu0;
 
 // ---- soc.lpm ---------------------------------------------------------------
-pub const ra8_lpm_dcssmode_t = soc.lpm.ra8_lpm_dcssmode_t;
-pub const ra8_lpm_sscr1_ss2lp_t = soc.lpm.ra8_lpm_sscr1_ss2lp_t;
-pub const ra8_lpm_dpsier_idx_t = soc.lpm.ra8_lpm_dpsier_idx_t;
-pub const ra8_sleep_mode_t = soc.lpm.ra8_sleep_mode_t;
+pub const Ra8LpmDcssmode = soc.lpm.ra8_lpm_dcssmode_t;
+pub const Ra8LpmSscr1Ss2lp = soc.lpm.ra8_lpm_sscr1_ss2lp_t;
+pub const Ra8LpmDpsierIdx = soc.lpm.ra8_lpm_dpsier_idx_t;
+pub const Ra8SleepMode = soc.lpm.ra8_sleep_mode_t;
 pub const k_ra8_lpm_dcssmode_128us = soc.lpm.k_ra8_lpm_dcssmode_128us;
 pub const k_ra8_lpm_dpsier2_drtcaie_mask = soc.lpm.k_ra8_lpm_dpsier2_drtcaie_mask;
 pub const k_ra8_lpm_dpsier2_off = soc.lpm.k_ra8_lpm_dpsier2_off;
@@ -377,13 +377,13 @@ pub const k_ra8_prcr_lock_all = soc.system.k_ra8_prcr_lock_all;
 pub const ra8_sys_oscsf = soc.system.ra8_sys_oscsf;
 
 // ---- soc.mpu ---------------------------------------------------------------
-pub const r_mpu_regs_t = soc.mpu.r_mpu_regs_t;
+pub const RMpuRegs = soc.mpu.r_mpu_regs_t;
 pub const ra8_mpu_regs = soc.mpu.ra8_mpu_regs;
 pub const k_ra8_mpu_ctrl_enable = soc.mpu.k_ra8_mpu_ctrl_enable;
 pub const k_ra8_mpu_ctrl_privdefena = soc.mpu.k_ra8_mpu_ctrl_privdefena;
 
 // ---- soc.ospi / soc.rtc / soc.sci / soc.spi / soc.ssie / soc.usb -----------
-pub const ra8_xspi_lio_mode_t = soc.ospi.ra8_xspi_lio_mode_t;
+pub const Ra8XspiLioMode = soc.ospi.ra8_xspi_lio_mode_t;
 pub const k_ra8_xspi_lio_1s1s1s = soc.ospi.k_ra8_xspi_lio_1s1s1s;
 pub const ra8_rtc = soc.rtc.ra8_rtc;
 pub const k_ra8_sci_csr_bit_tdre = soc.sci.k_ra8_sci_csr_bit_tdre;
@@ -397,14 +397,14 @@ pub const ra8_usb_fs = soc.usb.ra8_usb_fs;
 
 // fw_ui / fw_box / fw_gfx / fw_widget / fw_app
 
-pub const fw_ui_rect_t = extern struct {
+pub const FwUiRect = extern struct {
     x: i32 = 0,
     y: i32 = 0,
     w: i32 = 0,
     h: i32 = 0,
 };
 
-pub const fw_box_t = extern struct {
+pub const FwBox = extern struct {
     kind: u8 = 0,
     grid_cols: u8 = 0,
     fixed: i16 = 0,
@@ -417,16 +417,16 @@ pub const fw_box_t = extern struct {
     tag: i16 = 0,
     first_child: i32 = 0,
     next: i32 = 0,
-    rect: fw_ui_rect_t = .{},
+    rect: FwUiRect = .{},
 };
 
-pub const fw_gfx_format_t = u8;
-pub const k_ra8_gfx_format_rgb565: fw_gfx_format_t = 2;
-pub const k_ra8_gfx_format_rgb888: fw_gfx_format_t = 3;
-pub const k_ra8_gfx_format_argb8888: fw_gfx_format_t = 4;
+pub const FwGfxFormat = u8;
+pub const k_ra8_gfx_format_rgb565: FwGfxFormat = 2;
+pub const k_ra8_gfx_format_rgb888: FwGfxFormat = 3;
+pub const k_ra8_gfx_format_argb8888: FwGfxFormat = 4;
 
-pub const fw_gfx_font_t = extern struct {
-    glyph_data: [*c]const u8 = null,
+pub const FwGfxFont = extern struct {
+    glyph_data: ?[*]const u8 = null,
     glyph_width: u8 = 0,
     glyph_height: u8 = 0,
     bytes_per_glyph: u8 = 0,
@@ -434,70 +434,70 @@ pub const fw_gfx_font_t = extern struct {
     last_codepoint: u8 = 0,
 };
 
-pub extern const fw_gfx_font_8x16: fw_gfx_font_t;
+pub extern const fw_gfx_font_8x16: FwGfxFont;
 
-pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: fw_gfx_format_t) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_clear(color: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) ra8_err_t;
+pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_clear(color: u32) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) Ra8Err;
+pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) Ra8Err;
 pub extern fn fw_gfx_text_out(
     x: i32,
     y: i32,
-    str: [*c]const u8,
-    font: [*c]const fw_gfx_font_t,
+    str: ?[*:0]const u8,
+    font: ?*const FwGfxFont,
     fg_color: u32,
     bg_color: u32,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn fw_gfx_text_size(
-    str: [*c]const u8,
-    font: [*c]const fw_gfx_font_t,
-    out_w: [*c]u32,
-    out_h: [*c]u32,
-) callconv(.c) ra8_err_t;
+    str: ?[*:0]const u8,
+    font: ?*const FwGfxFont,
+    out_w: ?*u32,
+    out_h: ?*u32,
+) callconv(.c) Ra8Err;
 
-pub const fw_widget_ev_kind_t = u8;
-pub const k_ra8_widget_ev_touch: fw_widget_ev_kind_t = 0;
-pub const k_ra8_widget_ev_button: fw_widget_ev_kind_t = 1;
+pub const FwWidgetEvKind = u8;
+pub const k_ra8_widget_ev_touch: FwWidgetEvKind = 0;
+pub const k_ra8_widget_ev_button: FwWidgetEvKind = 1;
 
-pub const fw_widget_event_t = extern struct {
-    kind: fw_widget_ev_kind_t = 0,
+pub const FwWidgetEvent = extern struct {
+    kind: FwWidgetEvKind = 0,
     reserved: u8 = 0,
     button_id: u16 = 0,
     x: i32 = 0,
     y: i32 = 0,
 };
 
-pub const fw_widget_refresh_t = u8;
-pub const k_ra8_widget_refresh_none: fw_widget_refresh_t = 0;
-pub const k_ra8_widget_refresh_fast: fw_widget_refresh_t = 1;
-pub const k_ra8_widget_refresh_quality: fw_widget_refresh_t = 2;
+pub const FwWidgetRefresh = u8;
+pub const k_ra8_widget_refresh_none: FwWidgetRefresh = 0;
+pub const k_ra8_widget_refresh_fast: FwWidgetRefresh = 1;
+pub const k_ra8_widget_refresh_quality: FwWidgetRefresh = 2;
 
-pub const fw_widget_axis_t = u8;
-pub const k_ra8_widget_axis_col: fw_widget_axis_t = 0;
-pub const k_ra8_widget_axis_row: fw_widget_axis_t = 1;
+pub const FwWidgetAxis = u8;
+pub const k_ra8_widget_axis_col: FwWidgetAxis = 0;
+pub const k_ra8_widget_axis_row: FwWidgetAxis = 1;
 
-pub const fw_widget_text_face_t = u8;
-pub const fw_widget_text_weight_t = u8;
-pub const fw_widget_text_size_t = u8;
-pub const fw_widget_pixel_format_t = u8;
+pub const FwWidgetTextFace = u8;
+pub const FwWidgetTextWeight = u8;
+pub const FwWidgetTextSize = u8;
+pub const FwWidgetPixelFormat = u8;
 
-pub const fw_widget_align_t = u8;
-pub const k_ra8_widget_align_left: fw_widget_align_t = 0;
-pub const k_ra8_widget_align_center: fw_widget_align_t = 1;
-pub const k_ra8_widget_align_right: fw_widget_align_t = 2;
+pub const FwWidgetAlign = u8;
+pub const k_ra8_widget_align_left: FwWidgetAlign = 0;
+pub const k_ra8_widget_align_center: FwWidgetAlign = 1;
+pub const k_ra8_widget_align_right: FwWidgetAlign = 2;
 
-pub const fw_widget_label_wrap_t = u8;
+pub const FwWidgetLabelWrap = u8;
 
-pub const fw_widget_vtable_t = extern struct {
-    measure: ?*const fn ([*c]fw_widget_t, i32, i32, [*c]i32, [*c]i32) callconv(.c) void = null,
-    render: ?*const fn ([*c]fw_widget_t) callconv(.c) void = null,
-    on_input: ?*const fn ([*c]fw_widget_t, [*c]const fw_widget_event_t) callconv(.c) bool = null,
+pub const FwWidgetVtable = extern struct {
+    measure: ?*const fn (?*FwWidget, i32, i32, ?*i32, ?*i32) callconv(.c) void = null,
+    render: ?*const fn (?*FwWidget) callconv(.c) void = null,
+    on_input: ?*const fn (?*FwWidget, ?*const FwWidgetEvent) callconv(.c) bool = null,
 };
 
-pub const fw_widget_t = extern struct {
-    vt: [*c]const fw_widget_vtable_t = null,
+pub const FwWidget = extern struct {
+    vt: ?*const FwWidgetVtable = null,
     ctx: ?*anyopaque = null,
-    rect: fw_ui_rect_t = .{},
+    rect: FwUiRect = .{},
     fixed: i16 = 0,
     flex: u16 = 0,
     action_id: u16 = 0,
@@ -506,8 +506,8 @@ pub const fw_widget_t = extern struct {
     dirty: bool = false,
 };
 
-pub const fw_widget_canvas_caps_t = extern struct {
-    pixel_format: fw_widget_pixel_format_t = 0,
+pub const FwWidgetCanvasCaps = extern struct {
+    pixel_format: FwWidgetPixelFormat = 0,
     color: u8 = 0,
     alpha: u8 = 0,
     gray4: u8 = 0,
@@ -517,123 +517,123 @@ pub const fw_widget_canvas_caps_t = extern struct {
     clip: u8 = 0,
 };
 
-pub const fw_widget_paint_t = extern struct {
+pub const FwWidgetPaint = extern struct {
     user: ?*anyopaque = null,
     fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
-    draw_text: ?*const fn (?*anyopaque, i32, i32, [*c]const u8, u32, u32) callconv(.c) void = null,
-    text_size: ?*const fn (?*anyopaque, [*c]const u8, [*c]i32, [*c]i32) callconv(.c) void = null,
-    draw_text_face: ?*const fn (?*anyopaque, i32, i32, [*c]const u8, fw_widget_text_face_t, u32, u32) callconv(.c) void = null,
-    text_size_face: ?*const fn (?*anyopaque, [*c]const u8, fw_widget_text_face_t, [*c]i32, [*c]i32) callconv(.c) void = null,
-    draw_text_style: ?*const fn (?*anyopaque, i32, i32, [*c]const u8, fw_widget_text_face_t, fw_widget_text_weight_t, fw_widget_text_size_t, u32, u32) callconv(.c) void = null,
-    text_size_style: ?*const fn (?*anyopaque, [*c]const u8, fw_widget_text_face_t, fw_widget_text_weight_t, fw_widget_text_size_t, [*c]i32, [*c]i32) callconv(.c) void = null,
+    draw_text: ?*const fn (?*anyopaque, i32, i32, ?[*:0]const u8, u32, u32) callconv(.c) void = null,
+    text_size: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*i32, ?*i32) callconv(.c) void = null,
+    draw_text_face: ?*const fn (?*anyopaque, i32, i32, ?[*]const u8, FwWidgetTextFace, u32, u32) callconv(.c) void = null,
+    text_size_face: ?*const fn (?*anyopaque, ?[*]const u8, FwWidgetTextFace, ?*i32, ?*i32) callconv(.c) void = null,
+    draw_text_style: ?*const fn (?*anyopaque, i32, i32, ?[*]const u8, FwWidgetTextFace, FwWidgetTextWeight, FwWidgetTextSize, u32, u32) callconv(.c) void = null,
+    text_size_style: ?*const fn (?*anyopaque, ?[*]const u8, FwWidgetTextFace, FwWidgetTextWeight, FwWidgetTextSize, ?*i32, ?*i32) callconv(.c) void = null,
     draw_line: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
-    blit: ?*const fn (?*anyopaque, i32, i32, i32, i32, [*c]const u8, i32, fw_widget_pixel_format_t) callconv(.c) void = null,
+    blit: ?*const fn (?*anyopaque, i32, i32, i32, i32, ?[*]const u8, i32, FwWidgetPixelFormat) callconv(.c) void = null,
     push_clip: ?*const fn (?*anyopaque, i32, i32, i32, i32) callconv(.c) void = null,
     pop_clip: ?*const fn (?*anyopaque) callconv(.c) void = null,
     fill_rect_alpha: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32, u8) callconv(.c) void = null,
-    caps: [*c]const fw_widget_canvas_caps_t = null,
+    caps: ?*const FwWidgetCanvasCaps = null,
 };
 
-pub const fw_widget_panel_t = extern struct {
-    children: [*c]fw_widget_t = null,
-    box_scratch: [*c]fw_box_t = null,
+pub const FwWidgetPanel = extern struct {
+    children: ?*FwWidget = null,
+    box_scratch: ?*FwBox = null,
     count: u16 = 0,
     box_cap: u16 = 0,
     gap: i16 = 0,
     pad: i16 = 0,
-    axis: fw_widget_axis_t = 0,
+    axis: FwWidgetAxis = 0,
     reserved: u8 = 0,
-    paint: [*c]const fw_widget_paint_t = null,
+    paint: ?*const FwWidgetPaint = null,
     bg: u32 = 0,
 };
 
-pub const fw_widget_label_t = extern struct {
-    paint: [*c]const fw_widget_paint_t = null,
-    text: [*c]const u8 = null,
+pub const FwWidgetLabel = extern struct {
+    paint: ?*const FwWidgetPaint = null,
+    text: ?[*:0]const u8 = null,
     fg: u32 = 0,
     bg: u32 = 0,
     pad: i16 = 0,
-    @"align": fw_widget_align_t = 0,
-    face: fw_widget_text_face_t = 0,
-    weight: fw_widget_text_weight_t = 0,
-    size: fw_widget_text_size_t = 0,
-    wrap: fw_widget_label_wrap_t = 0,
+    @"align": FwWidgetAlign = 0,
+    face: FwWidgetTextFace = 0,
+    weight: FwWidgetTextWeight = 0,
+    size: FwWidgetTextSize = 0,
+    wrap: FwWidgetLabelWrap = 0,
 };
 
-pub extern fn fw_widget_invalidate(w: [*c]fw_widget_t, refresh: fw_widget_refresh_t) callconv(.c) ra8_err_t;
-pub extern fn fw_widget_label_init(w: [*c]fw_widget_t, label: [*c]fw_widget_label_t) callconv(.c) ra8_err_t;
-pub extern fn fw_widget_panel_init(w: [*c]fw_widget_t, panel: [*c]fw_widget_panel_t) callconv(.c) ra8_err_t;
+pub extern fn fw_widget_invalidate(w: ?*FwWidget, refresh: FwWidgetRefresh) callconv(.c) Ra8Err;
+pub extern fn fw_widget_label_init(w: ?*FwWidget, label: ?*FwWidgetLabel) callconv(.c) Ra8Err;
+pub extern fn fw_widget_panel_init(w: ?*FwWidget, panel: ?*FwWidgetPanel) callconv(.c) Ra8Err;
 pub extern fn fw_widget_panel_compose(
-    panel_w: [*c]fw_widget_t,
-    frame: [*c]const fw_ui_rect_t,
-    out_damage: [*c]fw_ui_rect_t,
-    out_hint: [*c]fw_widget_refresh_t,
-    out_dirty: [*c]u16,
-) callconv(.c) ra8_err_t;
+    panel_w: ?*FwWidget,
+    frame: ?*const FwUiRect,
+    out_damage: ?*FwUiRect,
+    out_hint: ?*FwWidgetRefresh,
+    out_dirty: ?*u16,
+) callconv(.c) Ra8Err;
 
-pub const fw_app_vtable_t = extern struct {
-    init: ?*const fn ([*c]fw_app_t) callconv(.c) ra8_err_t = null,
-    on_enter: ?*const fn ([*c]fw_app_t) callconv(.c) void = null,
-    tick: ?*const fn ([*c]fw_app_t) callconv(.c) void = null,
-    render: ?*const fn ([*c]const fw_app_t) callconv(.c) void = null,
-    on_input: ?*const fn ([*c]fw_app_t, [*c]const fw_widget_event_t) callconv(.c) bool = null,
-    on_leave: ?*const fn ([*c]fw_app_t) callconv(.c) void = null,
-    deinit: ?*const fn ([*c]fw_app_t) callconv(.c) void = null,
+pub const FwAppVtable = extern struct {
+    init: ?*const fn (?*FwApp) callconv(.c) Ra8Err = null,
+    on_enter: ?*const fn (?*FwApp) callconv(.c) void = null,
+    tick: ?*const fn (?*FwApp) callconv(.c) void = null,
+    render: ?*const fn (?*const FwApp) callconv(.c) void = null,
+    on_input: ?*const fn (?*FwApp, ?*const FwWidgetEvent) callconv(.c) bool = null,
+    on_leave: ?*const fn (?*FwApp) callconv(.c) void = null,
+    deinit: ?*const fn (?*FwApp) callconv(.c) void = null,
 };
 
-pub const fw_app_t = extern struct {
-    vt: [*c]const fw_app_vtable_t = null,
+pub const FwApp = extern struct {
+    vt: ?*const FwAppVtable = null,
     ctx: ?*anyopaque = null,
     id: u16 = 0,
-    name: [*c]const u8 = null,
+    name: ?[*:0]const u8 = null,
     removable: bool = false,
     initialized: bool = false,
 };
 
-pub const fw_app_registry_t = extern struct {
-    apps: [*c][*c]fw_app_t = null,
+pub const FwAppRegistry = extern struct {
+    apps: ?[*]?*FwApp = null,
     cap: u16 = 0,
     count: u16 = 0,
     active: i16 = 0,
 };
 
-pub extern fn fw_app_registry_init(reg: [*c]fw_app_registry_t, storage: [*c][*c]fw_app_t, cap: u16) callconv(.c) ra8_err_t;
-pub extern fn fw_app_register(reg: [*c]fw_app_registry_t, app: [*c]fw_app_t) callconv(.c) ra8_err_t;
-pub extern fn fw_app_count(reg: [*c]const fw_app_registry_t, out_count: [*c]u16) callconv(.c) ra8_err_t;
-pub extern fn fw_app_at(reg: [*c]const fw_app_registry_t, idx: u16, out_app: [*c][*c]fw_app_t) callconv(.c) ra8_err_t;
-pub extern fn fw_app_uninstall(reg: [*c]fw_app_registry_t, id: u16) callconv(.c) ra8_err_t;
+pub extern fn fw_app_registry_init(reg: ?*FwAppRegistry, storage: ?[*]?*FwApp, cap: u16) callconv(.c) Ra8Err;
+pub extern fn fw_app_register(reg: ?*FwAppRegistry, app: ?*FwApp) callconv(.c) Ra8Err;
+pub extern fn fw_app_count(reg: ?*const FwAppRegistry, out_count: ?*u16) callconv(.c) Ra8Err;
+pub extern fn fw_app_at(reg: ?*const FwAppRegistry, idx: u16, out_app: ?*?*FwApp) callconv(.c) Ra8Err;
+pub extern fn fw_app_uninstall(reg: ?*FwAppRegistry, id: u16) callconv(.c) Ra8Err;
 
 // fw_mem (arena, slab, keycache, tile_cache, vmem, vmem_stream, vsource)
 
-pub const fw_arena_t = extern struct {
-    base: [*c]u8 = null,
+pub const FwArena = extern struct {
+    base: ?[*]u8 = null,
     size: u32 = 0,
     used: u32 = 0,
     high_water: u32 = 0,
 };
 
-pub extern fn fw_arena_init(arena: [*c]fw_arena_t, base: ?*anyopaque, size: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_arena_carve(arena: [*c]fw_arena_t, bytes: u32, alignment: u32, out_ptr: [*c]?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn fw_arena_remaining(arena: [*c]const fw_arena_t, out_remaining: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn fw_arena_init(arena: ?*FwArena, base: ?*anyopaque, size: u32) callconv(.c) Ra8Err;
+pub extern fn fw_arena_carve(arena: ?*FwArena, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn fw_arena_remaining(arena: ?*const FwArena, out_remaining: ?*u32) callconv(.c) Ra8Err;
 
-pub const ra8_slab_t = extern struct {
-    base: [*c]u8 = null,
+pub const Ra8Slab = extern struct {
+    base: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
     free_head: u32 = 0,
     free_count: u32 = 0,
 };
 
-pub extern fn ra8_slab_init(slab: [*c]ra8_slab_t, buffer: ?*anyopaque, buffer_bytes: u32, cell_bytes: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_slab_alloc(slab: [*c]ra8_slab_t, out_cell: [*c]?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_slab_free(slab: [*c]ra8_slab_t, cell: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_slab_stats(slab: [*c]const ra8_slab_t, out_free: [*c]u32, out_total: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_slab_init(slab: ?*Ra8Slab, buffer: ?*anyopaque, buffer_bytes: u32, cell_bytes: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_slab_alloc(slab: ?*Ra8Slab, out_cell: ?*?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_slab_free(slab: ?*Ra8Slab, cell: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_slab_stats(slab: ?*const Ra8Slab, out_free: ?*u32, out_total: ?*u32) callconv(.c) Ra8Err;
 
-pub const fw_keycache_evict_t = u8;
+pub const FwKeycacheEvict = u8;
 pub const fw_keycache_hash_fn = ?*const fn (?*const anyopaque, u32, ?*anyopaque) callconv(.c) u32;
-pub const fw_keycache_render_fn = ?*const fn (?*anyopaque, ?*const anyopaque, [*c]u8, u32, ?*anyopaque) callconv(.c) ra8_err_t;
+pub const fw_keycache_render_fn = ?*const fn (?*anyopaque, ?*const anyopaque, ?[*]u8, u32, ?*anyopaque) callconv(.c) Ra8Err;
 
-pub const fw_keycache_cell_t = extern struct {
+pub const FwKeycacheCell = extern struct {
     prev: i32 = 0,
     next: i32 = 0,
     hash_next: i32 = 0,
@@ -642,27 +642,27 @@ pub const fw_keycache_cell_t = extern struct {
     valid: u8 = 0,
 };
 
-pub const fw_keycache_cfg_t = extern struct {
-    cell_mem: [*c]u8 = null,
+pub const FwKeycacheCfg = extern struct {
+    cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
-    key_mem: [*c]u8 = null,
+    key_mem: ?[*]u8 = null,
     key_bytes: u32 = 0,
-    user_mem: [*c]u8 = null,
+    user_mem: ?[*]u8 = null,
     user_bytes: u32 = 0,
-    meta: [*c]fw_keycache_cell_t = null,
-    buckets: [*c]i32 = null,
+    meta: ?[*]FwKeycacheCell = null,
+    buckets: ?[*]i32 = null,
     bucket_count: u32 = 0,
     render: fw_keycache_render_fn = null,
     render_ctx: ?*anyopaque = null,
-    evict: fw_keycache_evict_t = 0,
+    evict: FwKeycacheEvict = 0,
     protected_pct: u8 = 0,
     hash: fw_keycache_hash_fn = null,
     hash_ctx: ?*anyopaque = null,
 };
 
-pub const fw_keycache_t = extern struct {
-    cfg: fw_keycache_cfg_t = .{},
+pub const FwKeycache = extern struct {
+    cfg: FwKeycacheCfg = .{},
     pb_head: i32 = 0,
     pb_tail: i32 = 0,
     pt_head: i32 = 0,
@@ -674,7 +674,7 @@ pub const fw_keycache_t = extern struct {
     evictions: u32 = 0,
 };
 
-pub const ra8_tile_key_t = extern struct {
+pub const Ra8TileKey = extern struct {
     image_id: u32 = 0,
     tile_x: u16 = 0,
     tile_y: u16 = 0,
@@ -682,152 +682,152 @@ pub const ra8_tile_key_t = extern struct {
     reserved: u16 = 0,
 };
 
-pub const ra8_tile_dims_t = extern struct {
+pub const Ra8TileDims = extern struct {
     w: u16 = 0,
     h: u16 = 0,
 };
 
-pub const ra8_tile_t = extern struct {
-    pixels: [*c]const u8 = null,
+pub const Ra8Tile = extern struct {
+    pixels: ?[*]const u8 = null,
     width: u16 = 0,
     height: u16 = 0,
 };
 
-pub const ra8_tile_decode_fn = ?*const fn (?*anyopaque, [*c]const ra8_tile_key_t, [*c]u8, u32, [*c]u16, [*c]u16) callconv(.c) ra8_err_t;
+pub const ra8_tile_decode_fn = ?*const fn (?*anyopaque, ?*const Ra8TileKey, ?[*]u8, u32, ?*u16, ?*u16) callconv(.c) Ra8Err;
 
-pub const fw_tile_cache_cfg_t = extern struct {
-    cell_mem: [*c]u8 = null,
+pub const FwTileCacheCfg = extern struct {
+    cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
-    meta: [*c]fw_keycache_cell_t = null,
-    keys: [*c]ra8_tile_key_t = null,
-    dims: [*c]ra8_tile_dims_t = null,
-    buckets: [*c]i32 = null,
+    meta: ?[*]FwKeycacheCell = null,
+    keys: ?[*]Ra8TileKey = null,
+    dims: ?[*]Ra8TileDims = null,
+    buckets: ?[*]i32 = null,
     bucket_count: u32 = 0,
     decode: ra8_tile_decode_fn = null,
     decode_ctx: ?*anyopaque = null,
 };
 
-pub const fw_tile_cache_t = extern struct {
-    kc: fw_keycache_t = .{},
+pub const FwTileCache = extern struct {
+    kc: FwKeycache = .{},
     decode: ra8_tile_decode_fn = null,
     decode_ctx: ?*anyopaque = null,
 };
 
-pub extern fn fw_tile_cache_init(tc: [*c]fw_tile_cache_t, cfg: [*c]const fw_tile_cache_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_tile_cache_get(tc: [*c]fw_tile_cache_t, key: [*c]const ra8_tile_key_t, out_tile: [*c]ra8_tile_t) callconv(.c) ra8_err_t;
-pub extern fn fw_tile_cache_put(tc: [*c]fw_tile_cache_t, pixels: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_tile_cache_stats(tc: [*c]const fw_tile_cache_t, out_hits: [*c]u32, out_misses: [*c]u32, out_evictions: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn fw_tile_cache_init(tc: ?*FwTileCache, cfg: ?*const FwTileCacheCfg) callconv(.c) Ra8Err;
+pub extern fn fw_tile_cache_get(tc: ?*FwTileCache, key: ?*const Ra8TileKey, out_tile: ?*Ra8Tile) callconv(.c) Ra8Err;
+pub extern fn fw_tile_cache_put(tc: ?*FwTileCache, pixels: ?[*]const u8) callconv(.c) Ra8Err;
+pub extern fn fw_tile_cache_stats(tc: ?*const FwTileCache, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) callconv(.c) Ra8Err;
 
-pub const fw_vmem_loader_fn = ?*const fn (?*anyopaque, u32, u64, [*c]u8, u32) callconv(.c) ra8_err_t;
-pub const fw_vmem_frame_t = fw_keycache_cell_t;
+pub const fw_vmem_loader_fn = ?*const fn (?*anyopaque, u32, u64, ?[*]u8, u32) callconv(.c) Ra8Err;
+pub const FwVmemFrame = FwKeycacheCell;
 
-pub const fw_vmem_key_t = extern struct {
+pub const FwVmemKey = extern struct {
     object_id: u32 = 0,
     offset: u64 = 0,
 };
 
-pub const fw_vmem_cfg_t = extern struct {
-    frame_mem: [*c]u8 = null,
+pub const FwVmemCfg = extern struct {
+    frame_mem: ?[*]u8 = null,
     frame_bytes: u32 = 0,
     frame_count: u32 = 0,
-    meta: [*c]fw_vmem_frame_t = null,
-    keys: [*c]fw_vmem_key_t = null,
-    buckets: [*c]i32 = null,
+    meta: ?[*]FwVmemFrame = null,
+    keys: ?[*]FwVmemKey = null,
+    buckets: ?[*]i32 = null,
     bucket_count: u32 = 0,
     loader: fw_vmem_loader_fn = null,
     loader_ctx: ?*anyopaque = null,
     protected_pct: u8 = 0,
 };
 
-pub const fw_vmem_t = extern struct {
-    cfg: fw_vmem_cfg_t = .{},
-    kc: fw_keycache_t = .{},
+pub const FwVmem = extern struct {
+    cfg: FwVmemCfg = .{},
+    kc: FwKeycache = .{},
     protected_cap: u32 = 0,
 };
 
-pub extern fn fw_vmem_init(vm: [*c]fw_vmem_t, cfg: [*c]const fw_vmem_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_vmem_stats(vm: [*c]const fw_vmem_t, out_hits: [*c]u32, out_misses: [*c]u32, out_evictions: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn fw_vmem_init(vm: ?*FwVmem, cfg: ?*const FwVmemCfg) callconv(.c) Ra8Err;
+pub extern fn fw_vmem_stats(vm: ?*const FwVmem, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) callconv(.c) Ra8Err;
 
-pub const fw_vmem_stream_t = extern struct {
-    vm: [*c]fw_vmem_t = null,
+pub const FwVmemStream = extern struct {
+    vm: ?*FwVmem = null,
     object_id: u32 = 0,
     frame_bytes: u32 = 0,
     size: u64 = 0,
 };
 
-pub extern fn fw_vmem_stream_init(st: [*c]fw_vmem_stream_t, vm: [*c]fw_vmem_t, object_id: u32, size: u64) callconv(.c) ra8_err_t;
-pub extern fn fw_vmem_stream_read_checked(st: [*c]fw_vmem_stream_t, offset: u64, buf: ?*anyopaque, len: u32, out_read: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn fw_vmem_stream_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: u32, out_read: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn fw_vmem_stream_init(st: ?*FwVmemStream, vm: ?*FwVmem, object_id: u32, size: u64) callconv(.c) Ra8Err;
+pub extern fn fw_vmem_stream_read_checked(st: ?*FwVmemStream, offset: u64, buf: ?*anyopaque, len: u32, out_read: ?*u32) callconv(.c) Ra8Err;
+pub extern fn fw_vmem_stream_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: u32, out_read: ?*u32) callconv(.c) Ra8Err;
 
-pub const ra8_vsource_read_fn = ?*const fn (?*anyopaque, u64, [*c]u8, u32) callconv(.c) ra8_err_t;
+pub const ra8_vsource_read_fn = ?*const fn (?*anyopaque, u64, ?[*]u8, u32) callconv(.c) Ra8Err;
 
-pub const ra8_vsource_obj_t = extern struct {
+pub const Ra8VsourceObj = extern struct {
     read: ra8_vsource_read_fn = null,
     ctx: ?*anyopaque = null,
-    xip: [*c]const u8 = null,
+    xip: ?[*]const u8 = null,
     base: u64 = 0,
     size: u64 = 0,
 };
 
-pub const ra8_vsource_t = extern struct {
-    objs: [*c]ra8_vsource_obj_t = null,
+pub const Ra8Vsource = extern struct {
+    objs: ?*Ra8VsourceObj = null,
     cap: u32 = 0,
     count: u32 = 0,
 };
 
-pub extern fn ra8_vsource_init(vs: [*c]ra8_vsource_t, objs: [*c]ra8_vsource_obj_t, cap: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_vsource_init(vs: ?*Ra8Vsource, objs: ?[*]Ra8VsourceObj, cap: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_vsource_add_paged(
-    vs: [*c]ra8_vsource_t,
+    vs: ?*Ra8Vsource,
     read: ra8_vsource_read_fn,
     ctx: ?*anyopaque,
     base: u64,
     size: u64,
-    out_id: [*c]u32,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: [*c]u8, frame_bytes: u32) callconv(.c) ra8_err_t;
+    out_id: ?*u32,
+) callconv(.c) Ra8Err;
+pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: ?[*]u8, frame_bytes: u32) callconv(.c) Ra8Err;
 
 // fw_modem_at / fw_ota / fw_power_profile / fw_crypto / fw_touch_cal / fw_wifi
 
-pub const fw_modem_at_io_t = extern struct {
-    tx_byte: ?*const fn (?*anyopaque, u8) callconv(.c) ra8_err_t = null,
-    rx_byte: ?*const fn (?*anyopaque, [*c]u8) callconv(.c) ra8_err_t = null,
+pub const FwModemAtIo = extern struct {
+    tx_byte: ?*const fn (?*anyopaque, u8) callconv(.c) Ra8Err = null,
+    rx_byte: ?*const fn (?*anyopaque, ?*u8) callconv(.c) Ra8Err = null,
     now_ms: ?*const fn (?*anyopaque) callconv(.c) u32 = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_modem_at_cfg_t = extern struct {
-    io: fw_modem_at_io_t = .{},
-    line_buf: [*c]u8 = null,
+pub const FwModemAtCfg = extern struct {
+    io: FwModemAtIo = .{},
+    line_buf: ?[*]u8 = null,
     line_buf_len: u16 = 0,
     default_timeout_ms: u16 = 0,
 };
 
-pub const fw_modem_at_urc_fn_t = ?*const fn ([*c]const u8, ?*anyopaque) callconv(.c) void;
+pub const FwModemAtUrcFn = ?*const fn (?[*:0]const u8, ?*anyopaque) callconv(.c) void;
 
-pub extern fn fw_modem_at_init(cfg: [*c]const fw_modem_at_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_modem_at_send_cmd(cmd: [*c]const u8, expected_response: [*c]const u8, timeout_ms: u16) callconv(.c) ra8_err_t;
-pub extern fn fw_modem_at_send_cmd_capture(cmd: [*c]const u8, out_buf: [*c]u8, buf_len: usize, timeout_ms: u16) callconv(.c) ra8_err_t;
-pub extern fn fw_modem_at_register_unsolicited_handler(prefix: [*c]const u8, fn_ptr: fw_modem_at_urc_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn fw_modem_at_poll() callconv(.c) ra8_err_t;
+pub extern fn fw_modem_at_init(cfg: ?*const FwModemAtCfg) callconv(.c) Ra8Err;
+pub extern fn fw_modem_at_send_cmd(cmd: ?[*:0]const u8, expected_response: ?[*:0]const u8, timeout_ms: u16) callconv(.c) Ra8Err;
+pub extern fn fw_modem_at_send_cmd_capture(cmd: ?[*:0]const u8, out_buf: ?[*]u8, buf_len: usize, timeout_ms: u16) callconv(.c) Ra8Err;
+pub extern fn fw_modem_at_register_unsolicited_handler(prefix: ?[*:0]const u8, fn_ptr: FwModemAtUrcFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn fw_modem_at_poll() callconv(.c) Ra8Err;
 
-pub const fw_ota_constants_t = u32;
-pub const k_ra8_ota_sha256_bytes: fw_ota_constants_t = 32;
-pub const k_ra8_ota_signature_max_bytes: fw_ota_constants_t = 96;
-pub const k_ra8_ota_url_max_bytes: fw_ota_constants_t = 256;
-pub const k_ra8_ota_version_str_bytes: fw_ota_constants_t = 32;
+pub const FwOtaConstants = u32;
+pub const k_ra8_ota_sha256_bytes: FwOtaConstants = 32;
+pub const k_ra8_ota_signature_max_bytes: FwOtaConstants = 96;
+pub const k_ra8_ota_url_max_bytes: FwOtaConstants = 256;
+pub const k_ra8_ota_version_str_bytes: FwOtaConstants = 32;
 
-pub const fw_ota_state_t = u8;
-pub const k_ra8_ota_state_idle: fw_ota_state_t = 0;
-pub const k_ra8_ota_state_checking: fw_ota_state_t = 1;
-pub const k_ra8_ota_state_downloading: fw_ota_state_t = 2;
-pub const k_ra8_ota_state_verifying: fw_ota_state_t = 3;
-pub const k_ra8_ota_state_committing: fw_ota_state_t = 4;
-pub const k_ra8_ota_state_done: fw_ota_state_t = 5;
-pub const k_ra8_ota_state_error: fw_ota_state_t = 6;
-pub const k_ra8_ota_state_count: fw_ota_state_t = 7;
+pub const FwOtaState = u8;
+pub const k_ra8_ota_state_idle: FwOtaState = 0;
+pub const k_ra8_ota_state_checking: FwOtaState = 1;
+pub const k_ra8_ota_state_downloading: FwOtaState = 2;
+pub const k_ra8_ota_state_verifying: FwOtaState = 3;
+pub const k_ra8_ota_state_committing: FwOtaState = 4;
+pub const k_ra8_ota_state_done: FwOtaState = 5;
+pub const k_ra8_ota_state_error: FwOtaState = 6;
+pub const k_ra8_ota_state_count: FwOtaState = 7;
 
-pub const fw_ota_manifest_t = extern struct {
+pub const FwOtaManifest = extern struct {
     version: [k_ra8_ota_version_str_bytes]u8 = @splat(0),
     image_url: [k_ra8_ota_url_max_bytes]u8 = @splat(0),
     image_size_bytes: u32 = 0,
@@ -836,73 +836,73 @@ pub const fw_ota_manifest_t = extern struct {
     signature_len: u16 = 0,
 };
 
-pub const fw_ota_progress_t = extern struct {
-    state: fw_ota_state_t = 0,
+pub const FwOtaProgress = extern struct {
+    state: FwOtaState = 0,
     bytes_done: u32 = 0,
     bytes_total: u32 = 0,
-    last_err: ra8_err_t = 0,
+    last_err: Ra8Err = 0,
 };
 
-pub const fw_ota_progress_cb_t = ?*const fn ([*c]const fw_ota_progress_t) callconv(.c) void;
+pub const FwOtaProgressCb = ?*const fn (?*const FwOtaProgress) callconv(.c) void;
 
-pub const fw_ota_net_iface_t = extern struct {
-    open: ?*const fn (?*anyopaque, [*c]const u8, [*c]u32) callconv(.c) ra8_err_t = null,
-    read: ?*const fn (?*anyopaque, [*c]u8, u32, [*c]u32) callconv(.c) ra8_err_t = null,
-    close: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
+pub const FwOtaNetIface = extern struct {
+    open: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*u32) callconv(.c) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, ?[*]u8, u32, ?*u32) callconv(.c) Ra8Err = null,
+    close: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_ota_crypto_iface_t = extern struct {
-    sha256_init: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    sha256_update: ?*const fn (?*anyopaque, [*c]const u8, u32) callconv(.c) ra8_err_t = null,
-    sha256_final: ?*const fn (?*anyopaque, [*c]u8) callconv(.c) ra8_err_t = null,
-    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*c]const u8, [*c]const u8, u32) callconv(.c) ra8_err_t = null,
+pub const FwOtaCryptoIface = extern struct {
+    sha256_init: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    sha256_update: ?*const fn (?*anyopaque, ?[*]const u8, u32) callconv(.c) Ra8Err = null,
+    sha256_final: ?*const fn (?*anyopaque, ?[*]u8) callconv(.c) Ra8Err = null,
+    ecdsa_verify: ?*const fn (?*anyopaque, u32, ?[*]const u8, ?[*]const u8, u32) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_ota_flash_iface_t = extern struct {
-    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) ra8_err_t = null,
-    program: ?*const fn (?*anyopaque, u32, [*c]const u8, u32) callconv(.c) ra8_err_t = null,
-    set_startup: ?*const fn (?*anyopaque, u8, bool) callconv(.c) ra8_err_t = null,
-    readback: ?*const fn (?*anyopaque, u32, [*c]u8, u32) callconv(.c) ra8_err_t = null,
+pub const FwOtaFlashIface = extern struct {
+    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) Ra8Err = null,
+    program: ?*const fn (?*anyopaque, u32, ?[*]const u8, u32) callconv(.c) Ra8Err = null,
+    set_startup: ?*const fn (?*anyopaque, u8, bool) callconv(.c) Ra8Err = null,
+    readback: ?*const fn (?*anyopaque, u32, ?[*]u8, u32) callconv(.c) Ra8Err = null,
     inactive_bank_addr: u32 = 0,
     bank_size_bytes: u32 = 0,
     inactive_bank_index: u8 = 0,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_ota_cfg_t = extern struct {
+pub const FwOtaCfg = extern struct {
     manifest_url: [k_ra8_ota_url_max_bytes]u8 = @splat(0),
     pubkey_handle: u32 = 0,
-    on_progress: fw_ota_progress_cb_t = null,
-    net: fw_ota_net_iface_t = .{},
-    crypto: fw_ota_crypto_iface_t = .{},
-    flash: fw_ota_flash_iface_t = .{},
+    on_progress: FwOtaProgressCb = null,
+    net: FwOtaNetIface = .{},
+    crypto: FwOtaCryptoIface = .{},
+    flash: FwOtaFlashIface = .{},
     run_as_thread: bool = false,
 };
 
-pub extern fn fw_ota_init(cfg: [*c]const fw_ota_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_ota_deinit() callconv(.c) ra8_err_t;
-pub extern fn fw_ota_download_to_inactive_bank(manifest: [*c]const fw_ota_manifest_t) callconv(.c) ra8_err_t;
-pub extern fn fw_ota_verify_signature(manifest: [*c]const fw_ota_manifest_t) callconv(.c) ra8_err_t;
-pub extern fn fw_ota_commit_and_reboot() callconv(.c) ra8_err_t;
-pub extern fn fw_ota_get_state() callconv(.c) fw_ota_state_t;
+pub extern fn fw_ota_init(cfg: ?*const FwOtaCfg) callconv(.c) Ra8Err;
+pub extern fn fw_ota_deinit() callconv(.c) Ra8Err;
+pub extern fn fw_ota_download_to_inactive_bank(manifest: ?*const FwOtaManifest) callconv(.c) Ra8Err;
+pub extern fn fw_ota_verify_signature(manifest: ?*const FwOtaManifest) callconv(.c) Ra8Err;
+pub extern fn fw_ota_commit_and_reboot() callconv(.c) Ra8Err;
+pub extern fn fw_ota_get_state() callconv(.c) FwOtaState;
 
-pub const fw_power_profile_limits_t = u8;
-pub const k_ra8_power_profile_max_regions: fw_power_profile_limits_t = 16;
+pub const FwPowerProfileLimits = u8;
+pub const k_ra8_power_profile_max_regions: FwPowerProfileLimits = 16;
 
-pub const fw_power_profile_region_id_t = u8;
-pub const k_ra8_power_profile_region_active: fw_power_profile_region_id_t = 0;
-pub const k_ra8_power_profile_region_sleep: fw_power_profile_region_id_t = 1;
-pub const k_ra8_power_profile_region_software_standby: fw_power_profile_region_id_t = 2;
-pub const k_ra8_power_profile_region_deep_standby: fw_power_profile_region_id_t = 3;
-pub const k_ra8_power_profile_region_snooze: fw_power_profile_region_id_t = 4;
-pub const k_ra8_power_profile_region_user_0: fw_power_profile_region_id_t = 5;
+pub const FwPowerProfileRegionId = u8;
+pub const k_ra8_power_profile_region_active: FwPowerProfileRegionId = 0;
+pub const k_ra8_power_profile_region_sleep: FwPowerProfileRegionId = 1;
+pub const k_ra8_power_profile_region_software_standby: FwPowerProfileRegionId = 2;
+pub const k_ra8_power_profile_region_deep_standby: FwPowerProfileRegionId = 3;
+pub const k_ra8_power_profile_region_snooze: FwPowerProfileRegionId = 4;
+pub const k_ra8_power_profile_region_user_0: FwPowerProfileRegionId = 5;
 
-pub const fw_power_profile_gpio_pulse_fn_t = ?*const fn (?*anyopaque, fw_power_profile_region_id_t, bool) callconv(.c) void;
-pub const fw_power_profile_now_us_fn_t = ?*const fn (?*anyopaque) callconv(.c) u64;
+pub const FwPowerProfileGpioPulseFn = ?*const fn (?*anyopaque, FwPowerProfileRegionId, bool) callconv(.c) void;
+pub const FwPowerProfileNowUsFn = ?*const fn (?*anyopaque) callconv(.c) u64;
 
-pub const fw_power_profile_region_stats_t = extern struct {
+pub const FwPowerProfileRegionStats = extern struct {
     entries: u64 = 0,
     exits: u64 = 0,
     total_time_us: u64 = 0,
@@ -910,35 +910,35 @@ pub const fw_power_profile_region_stats_t = extern struct {
     is_open: bool = false,
 };
 
-pub const fw_power_profile_stats_t = extern struct {
-    regions: [k_ra8_power_profile_max_regions]fw_power_profile_region_stats_t = std.mem.zeroes([k_ra8_power_profile_max_regions]fw_power_profile_region_stats_t),
+pub const FwPowerProfileStats = extern struct {
+    regions: [k_ra8_power_profile_max_regions]FwPowerProfileRegionStats = std.mem.zeroes([k_ra8_power_profile_max_regions]FwPowerProfileRegionStats),
 };
 
-pub const fw_power_profile_config_t = extern struct {
-    pulse: fw_power_profile_gpio_pulse_fn_t = null,
-    now_us: fw_power_profile_now_us_fn_t = null,
+pub const FwPowerProfileConfig = extern struct {
+    pulse: FwPowerProfileGpioPulseFn = null,
+    now_us: FwPowerProfileNowUsFn = null,
     user_ctx_gpio: ?*anyopaque = null,
     user_ctx_time: ?*anyopaque = null,
 };
 
-pub extern fn fw_power_profile_init(cfg: [*c]const fw_power_profile_config_t) callconv(.c) ra8_err_t;
-pub extern fn fw_power_profile_mark_enter(region_id: fw_power_profile_region_id_t) callconv(.c) ra8_err_t;
-pub extern fn fw_power_profile_mark_exit(region_id: fw_power_profile_region_id_t) callconv(.c) ra8_err_t;
-pub extern fn fw_power_profile_get_stats(out_stats: [*c]fw_power_profile_stats_t) callconv(.c) ra8_err_t;
+pub extern fn fw_power_profile_init(cfg: ?*const FwPowerProfileConfig) callconv(.c) Ra8Err;
+pub extern fn fw_power_profile_mark_enter(region_id: FwPowerProfileRegionId) callconv(.c) Ra8Err;
+pub extern fn fw_power_profile_mark_exit(region_id: FwPowerProfileRegionId) callconv(.c) Ra8Err;
+pub extern fn fw_power_profile_get_stats(out_stats: ?*FwPowerProfileStats) callconv(.c) Ra8Err;
 
-pub extern fn fw_crypto_init() callconv(.c) ra8_err_t;
-pub extern fn fw_crypto_deinit() callconv(.c) ra8_err_t;
-pub extern fn fw_crypto_random(out: [*c]u8, out_len: usize) callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_init() callconv(.c) Ra8Err;
+pub extern fn fw_crypto_deinit() callconv(.c) Ra8Err;
+pub extern fn fw_crypto_random(out: ?[*]u8, out_len: usize) callconv(.c) Ra8Err;
 
-pub const fw_touch_cal_limits_t = u8;
-pub const k_ra8_touch_cal_blob_size: fw_touch_cal_limits_t = 36;
+pub const FwTouchCalLimits = u8;
+pub const k_ra8_touch_cal_blob_size: FwTouchCalLimits = 36;
 
-pub const fw_touch_cal_point_t = extern struct {
+pub const FwTouchCalPoint = extern struct {
     x: i32 = 0,
     y: i32 = 0,
 };
 
-pub const fw_touch_cal_matrix_t = extern struct {
+pub const FwTouchCalMatrix = extern struct {
     a: f32 = 0,
     b: f32 = 0,
     c: f32 = 0,
@@ -948,35 +948,35 @@ pub const fw_touch_cal_matrix_t = extern struct {
 };
 
 pub extern fn fw_touch_cal_compute(
-    raw: [*c]const fw_touch_cal_point_t,
-    screen: [*c]const fw_touch_cal_point_t,
+    raw: ?[*]const FwTouchCalPoint,
+    screen: ?[*]const FwTouchCalPoint,
     n: u8,
-    out_mtx: [*c]fw_touch_cal_matrix_t,
-) callconv(.c) ra8_err_t;
+    out_mtx: ?*FwTouchCalMatrix,
+) callconv(.c) Ra8Err;
 pub extern fn fw_touch_cal_apply(
-    raw: fw_touch_cal_point_t,
-    matrix: [*c]const fw_touch_cal_matrix_t,
+    raw: FwTouchCalPoint,
+    matrix: ?*const FwTouchCalMatrix,
     screen_width: u16,
     screen_height: u16,
-    out_screen: [*c]fw_touch_cal_point_t,
-) callconv(.c) ra8_err_t;
-pub extern fn fw_touch_cal_save(matrix: [*c]const fw_touch_cal_matrix_t, dst: [*c]u8, dst_size: usize) callconv(.c) ra8_err_t;
-pub extern fn fw_touch_cal_load(src: [*c]const u8, src_size: usize, out_matrix: [*c]fw_touch_cal_matrix_t) callconv(.c) ra8_err_t;
+    out_screen: ?*FwTouchCalPoint,
+) callconv(.c) Ra8Err;
+pub extern fn fw_touch_cal_save(matrix: ?*const FwTouchCalMatrix, dst: ?[*]u8, dst_size: usize) callconv(.c) Ra8Err;
+pub extern fn fw_touch_cal_load(src: ?[*]const u8, src_size: usize, out_matrix: ?*FwTouchCalMatrix) callconv(.c) Ra8Err;
 
-pub const fw_wifi_limits_t = u8;
-pub const k_ra8_wifi_mac_bytes: fw_wifi_limits_t = 6;
-pub const k_ra8_wifi_ssid_max: fw_wifi_limits_t = 32;
+pub const FwWifiLimits = u8;
+pub const k_ra8_wifi_mac_bytes: FwWifiLimits = 6;
+pub const k_ra8_wifi_ssid_max: FwWifiLimits = 32;
 
-pub const fw_wifi_state_t = u8;
-pub const fw_wifi_link_t = u8;
-pub const k_ra8_wifi_link_down: fw_wifi_link_t = 0;
-pub const k_ra8_wifi_link_up: fw_wifi_link_t = 1;
+pub const FwWifiState = u8;
+pub const FwWifiLink = u8;
+pub const k_ra8_wifi_link_down: FwWifiLink = 0;
+pub const k_ra8_wifi_link_up: FwWifiLink = 1;
 
-pub const fw_wifi_mac_t = extern struct {
+pub const FwWifiMac = extern struct {
     octet: [k_ra8_wifi_mac_bytes]u8 = @splat(0),
 };
 
-pub const fw_wifi_lease_t = extern struct {
+pub const FwWifiLease = extern struct {
     ip: u32 = 0,
     mask: u32 = 0,
     gateway: u32 = 0,
@@ -984,8 +984,8 @@ pub const fw_wifi_lease_t = extern struct {
     bound: bool = false,
 };
 
-pub const fw_wifi_ap_t = extern struct {
-    bssid: fw_wifi_mac_t = .{},
+pub const FwWifiAp = extern struct {
+    bssid: FwWifiMac = .{},
     ssid: [k_ra8_wifi_ssid_max + 1]u8 = @splat(0),
     ssid_len: u8 = 0,
     channel: u8 = 0,
@@ -993,37 +993,37 @@ pub const fw_wifi_ap_t = extern struct {
     authmode: i32 = 0,
 };
 
-pub const fw_wifi_ip_bind_fn = ?*const fn (?*anyopaque, [*c]const fw_wifi_mac_t, [*c]fw_wifi_lease_t) callconv(.c) ra8_err_t;
+pub const fw_wifi_ip_bind_fn = ?*const fn (?*anyopaque, ?*const FwWifiMac, ?*FwWifiLease) callconv(.c) Ra8Err;
 
-pub const fw_wifi_backend_t = extern struct {
-    open: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    close: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    radio_up: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    radio_down: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    join: ?*const fn (?*anyopaque, [*c]const u8, [*c]const u8) callconv(.c) ra8_err_t = null,
-    leave: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
-    service: ?*const fn (?*anyopaque, [*c]fw_wifi_link_t) callconv(.c) ra8_err_t = null,
-    get_mac: ?*const fn (?*anyopaque, [*c]fw_wifi_mac_t) callconv(.c) ra8_err_t = null,
-    get_ap: ?*const fn (?*anyopaque, [*c]fw_wifi_ap_t) callconv(.c) ra8_err_t = null,
-    scan: ?*const fn (?*anyopaque, [*c]fw_wifi_ap_t, u16, [*c]u16) callconv(.c) ra8_err_t = null,
+pub const FwWifiBackend = extern struct {
+    open: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    close: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    radio_up: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    radio_down: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    join: ?*const fn (?*anyopaque, ?[*:0]const u8, ?[*:0]const u8) callconv(.c) Ra8Err = null,
+    leave: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    service: ?*const fn (?*anyopaque, ?*FwWifiLink) callconv(.c) Ra8Err = null,
+    get_mac: ?*const fn (?*anyopaque, ?*FwWifiMac) callconv(.c) Ra8Err = null,
+    get_ap: ?*const fn (?*anyopaque, ?*FwWifiAp) callconv(.c) Ra8Err = null,
+    scan: ?*const fn (?*anyopaque, ?[*]FwWifiAp, u16, ?*u16) callconv(.c) Ra8Err = null,
     idle: ?*const fn (?*anyopaque, u16) callconv(.c) void = null,
 };
 
-pub const fw_wifi_cfg_t = extern struct {
-    backend: [*c]const fw_wifi_backend_t = null,
+pub const FwWifiCfg = extern struct {
+    backend: ?*const FwWifiBackend = null,
     backend_ctx: ?*anyopaque = null,
     ip_bind: fw_wifi_ip_bind_fn = null,
     ip_ctx: ?*anyopaque = null,
 };
 
-pub const fw_wifi_t = extern struct {
-    backend: [*c]const fw_wifi_backend_t = null,
+pub const FwWifi = extern struct {
+    backend: ?*const FwWifiBackend = null,
     backend_ctx: ?*anyopaque = null,
     ip_bind: fw_wifi_ip_bind_fn = null,
     ip_ctx: ?*anyopaque = null,
-    mac: fw_wifi_mac_t = .{},
-    lease: fw_wifi_lease_t = .{},
-    state: fw_wifi_state_t = 0,
+    mac: FwWifiMac = .{},
+    lease: FwWifiLease = .{},
+    state: FwWifiState = 0,
     rssi: i8 = 0,
     open: bool = false,
     radio_on: bool = false,
@@ -1032,35 +1032,35 @@ pub const fw_wifi_t = extern struct {
 
 // fw_fs & ra8_io
 
-pub const ra8_fs_mode_t = u8;
-pub const k_ra8_fs_mode_read: ra8_fs_mode_t = 0;
-pub const k_ra8_fs_mode_write: ra8_fs_mode_t = 1;
-pub const k_ra8_fs_mode_append: ra8_fs_mode_t = 2;
+pub const Ra8FsMode = u8;
+pub const k_ra8_fs_mode_read: Ra8FsMode = 0;
+pub const k_ra8_fs_mode_write: Ra8FsMode = 1;
+pub const k_ra8_fs_mode_append: Ra8FsMode = 2;
 
-pub const ra8_fs_type_t = u8;
-pub const k_ra8_fs_type_unknown: ra8_fs_type_t = 0;
-pub const k_ra8_fs_type_fat12: ra8_fs_type_t = 12;
-pub const k_ra8_fs_type_fat16: ra8_fs_type_t = 16;
-pub const k_ra8_fs_type_fat32: ra8_fs_type_t = 32;
-pub const k_ra8_fs_type_exfat: ra8_fs_type_t = 64;
+pub const Ra8FsType = u8;
+pub const k_ra8_fs_type_unknown: Ra8FsType = 0;
+pub const k_ra8_fs_type_fat12: Ra8FsType = 12;
+pub const k_ra8_fs_type_fat16: Ra8FsType = 16;
+pub const k_ra8_fs_type_fat32: Ra8FsType = 32;
+pub const k_ra8_fs_type_exfat: Ra8FsType = 64;
 
-pub const ra8_fs_backend_t = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, [*c]u8) callconv(.c) ra8_err_t = null,
-    write_block: ?*const fn (?*anyopaque, u64, u32, [*c]const u8) callconv(.c) ra8_err_t = null,
-    get_capacity: ?*const fn (?*anyopaque, [*c]u64, [*c]u32) callconv(.c) ra8_err_t = null,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) ra8_err_t = null,
+pub const Ra8FsBackend = extern struct {
+    read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) Ra8Err = null,
+    write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) Ra8Err = null,
+    get_capacity: ?*const fn (?*anyopaque, ?*u64, ?*u32) callconv(.c) Ra8Err = null,
+    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_fs_format_opts_t = extern struct {
-    type: ra8_fs_type_t = 0,
-    label: [*c]const u8 = null,
+pub const Ra8FsFormatOpts = extern struct {
+    type: Ra8FsType = 0,
+    label: ?[*:0]const u8 = null,
     sectors_per_cluster: u8 = 0,
 };
 
-pub const ra8_fs_mount_t = extern struct {
-    backend: ra8_fs_backend_t = .{},
-    type: ra8_fs_type_t = 0,
+pub const Ra8FsMount = extern struct {
+    backend: Ra8FsBackend = .{},
+    type: Ra8FsType = 0,
     bytes_per_sector: u32 = 0,
     sectors_per_cluster: u32 = 0,
     reserved_sectors: u32 = 0,
@@ -1078,8 +1078,8 @@ pub const ra8_fs_mount_t = extern struct {
     exfat_upcase_ok: u8 = 0,
 };
 
-pub const ra8_fs_file_t = extern struct {
-    mount: [*c]ra8_fs_mount_t = null,
+pub const Ra8FsFile = extern struct {
+    mount: ?*Ra8FsMount = null,
     first_cluster: u32 = 0,
     cur_cluster: u32 = 0,
     walk_cache_idx: u32 = 0,
@@ -1094,27 +1094,27 @@ pub const ra8_fs_file_t = extern struct {
     entry_set_count: u32 = 0,
     alloc_clusters: u32 = 0,
     tail_cluster: u32 = 0,
-    mode: ra8_fs_mode_t = 0,
+    mode: Ra8FsMode = 0,
     in_use: u8 = 0,
     no_fat_chain: u8 = 0,
     dirty: u8 = 0,
 };
 
-pub extern fn ra8_fs_format(backend: [*c]const ra8_fs_backend_t, opts: [*c]const ra8_fs_format_opts_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_mount(backend: [*c]const ra8_fs_backend_t, out_handle: [*c][*c]ra8_fs_mount_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_unmount(handle: [*c]ra8_fs_mount_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_close(file: [*c]ra8_fs_file_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_read(file: [*c]ra8_fs_file_t, buf: [*c]u8, max_len: u32, got_len: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_write(file: [*c]ra8_fs_file_t, buf: [*c]const u8, len: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_fs_format(backend: ?*const Ra8FsBackend, opts: ?*const Ra8FsFormatOpts) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_mount(backend: ?*const Ra8FsBackend, out_handle: ?*?*Ra8FsMount) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_unmount(handle: ?*Ra8FsMount) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_close(file: ?*Ra8FsFile) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_read(file: ?*Ra8FsFile, buf: ?[*]u8, max_len: u32, got_len: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_write(file: ?*Ra8FsFile, buf: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
 
-pub const ra8_io_block_size_t = u16;
-pub const k_ra8_io_block_size_bytes: ra8_io_block_size_t = 512;
+pub const Ra8IoBlockSize = u16;
+pub const k_ra8_io_block_size_bytes: Ra8IoBlockSize = 512;
 
-pub const ra8_io_erase_value_t = u8;
-pub const k_ra8_io_erase_value_zero: ra8_io_erase_value_t = 0x00;
-pub const k_ra8_io_erase_value_ones: ra8_io_erase_value_t = 0xFF;
+pub const Ra8IoEraseValue = u8;
+pub const k_ra8_io_erase_value_zero: Ra8IoEraseValue = 0x00;
+pub const k_ra8_io_erase_value_ones: Ra8IoEraseValue = 0xFF;
 
-pub const ra8_io_blockdev_caps_t = extern struct {
+pub const Ra8IoBlockdevCaps = extern struct {
     block_count: u32 = 0,
     erase_unit_blocks: u32 = 0,
     program_size_bytes: u32 = 0,
@@ -1124,120 +1124,120 @@ pub const ra8_io_blockdev_caps_t = extern struct {
     read_only: bool = false,
 };
 
-pub const ra8_io_blockdev_iface_t = opaque {};
-pub const ra8_io_blockdev_t = extern struct {
-    iface: ?*const ra8_io_blockdev_iface_t = null,
+pub const Ra8IoBlockdevIface = opaque {};
+pub const Ra8IoBlockdev = extern struct {
+    iface: ?*const Ra8IoBlockdevIface = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_io_blockdev_ram_state_t = extern struct {
-    storage: [*c]u8 = null,
+pub const Ra8IoBlockdevRamState = extern struct {
+    storage: ?[*]u8 = null,
     block_count: u32 = 0,
     read_only: bool = false,
 };
 
-pub const ra8_io_blockdev_xspi_state_t = extern struct {
+pub const Ra8IoBlockdevXspiState = extern struct {
     instance: u8 = 0,
     base_off: u32 = 0,
     block_count: u32 = 0,
     read_only: bool = false,
 };
 
-pub const ra8_io_stream_iface_t = opaque {};
-pub const ra8_io_stream_t = extern struct {
-    iface: ?*const ra8_io_stream_iface_t = null,
+pub const Ra8IoStreamIface = opaque {};
+pub const Ra8IoStream = extern struct {
+    iface: ?*const Ra8IoStreamIface = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const ra8_io_stream_ram_state_t = extern struct {
-    buf: [*c]u8 = null,
+pub const Ra8IoStreamRamState = extern struct {
+    buf: ?[*]u8 = null,
     cap: u32 = 0,
     len: u32 = 0,
 };
 
-pub extern fn ra8_io_blockdev_get_caps(bd: [*c]const ra8_io_blockdev_t, out: [*c]ra8_io_blockdev_caps_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_blockdev_as_fs_backend(bd: [*c]const ra8_io_blockdev_t, out: [*c]ra8_fs_backend_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_blockdev_get_caps(bd: ?*const Ra8IoBlockdev, out: ?*Ra8IoBlockdevCaps) callconv(.c) Ra8Err;
+pub extern fn ra8_io_blockdev_as_fs_backend(bd: ?*const Ra8IoBlockdev, out: ?*Ra8FsBackend) callconv(.c) Ra8Err;
 pub extern fn ra8_io_blockdev_ram_init(
-    bd: [*c]ra8_io_blockdev_t,
-    state: [*c]ra8_io_blockdev_ram_state_t,
-    storage: [*c]u8,
+    bd: ?*Ra8IoBlockdev,
+    state: ?*Ra8IoBlockdevRamState,
+    storage: ?[*]u8,
     block_count: u32,
     read_only: bool,
-) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
 pub extern fn ra8_io_blockdev_xspi_init(
-    bd: [*c]ra8_io_blockdev_t,
-    state: [*c]ra8_io_blockdev_xspi_state_t,
+    bd: ?*Ra8IoBlockdev,
+    state: ?*Ra8IoBlockdevXspiState,
     instance: u8,
     base_off: u32,
     block_count: u32,
     read_only: bool,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_stream_puts(s: [*c]ra8_io_stream_t, str: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_stream_ram_init(s: [*c]ra8_io_stream_t, state: [*c]ra8_io_stream_ram_state_t, buf: [*c]u8, cap: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_stream_ram_used(state: [*c]const ra8_io_stream_ram_state_t, out_used: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_vfs_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_io_vfs_mount(name: [*c]const u8, mount: [*c]ra8_fs_mount_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_vfs_unmount(name: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_vfs_open(path: [*c]const u8, mode: ra8_fs_mode_t, out_file: [*c][*c]ra8_fs_file_t) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_io_stream_puts(s: ?*Ra8IoStream, str: ?[*]const u8) callconv(.c) Ra8Err;
+pub extern fn ra8_io_stream_ram_init(s: ?*Ra8IoStream, state: ?*Ra8IoStreamRamState, buf: ?[*]u8, cap: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_io_stream_ram_used(state: ?*const Ra8IoStreamRamState, out_used: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_io_vfs_init() callconv(.c) Ra8Err;
+pub extern fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*Ra8FsMount) callconv(.c) Ra8Err;
+pub extern fn ra8_io_vfs_unmount(name: ?[*:0]const u8) callconv(.c) Ra8Err;
+pub extern fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: Ra8FsMode, out_file: ?*?*Ra8FsFile) callconv(.c) Ra8Err;
 
 // ra8_board_ek_ra8d2 / ra8_gpio_constants / ra8_port_utils / ra8_mpu / ra8_nsc / ra8_scb
 
-pub const ra8_board_led_id_t = u8;
-pub const k_ra8_board_led1: ra8_board_led_id_t = 0;
-pub const k_ra8_board_led2: ra8_board_led_id_t = 1;
-pub const k_ra8_board_led3: ra8_board_led_id_t = 2;
-pub const k_ra8_board_led_count: ra8_board_led_id_t = 3;
+pub const Ra8BoardLedId = u8;
+pub const k_ra8_board_led1: Ra8BoardLedId = 0;
+pub const k_ra8_board_led2: Ra8BoardLedId = 1;
+pub const k_ra8_board_led3: Ra8BoardLedId = 2;
+pub const k_ra8_board_led_count: Ra8BoardLedId = 3;
 
-pub const ra8_board_uart_sci_channel_t = u8;
-pub const k_ra8_board_uart_console_sci_channel: ra8_board_uart_sci_channel_t = 8;
+pub const Ra8BoardUartSciChannel = u8;
+pub const k_ra8_board_uart_console_sci_channel: Ra8BoardUartSciChannel = 8;
 
-pub extern fn ra8_board_led_init(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_led_toggle(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_uart_console_flush() callconv(.c) ra8_err_t;
-pub extern fn ra8_board_ethernet_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_init(led: Ra8BoardLedId) callconv(.c) Ra8Err;
+pub extern fn ra8_board_led_toggle(led: Ra8BoardLedId) callconv(.c) Ra8Err;
+pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) Ra8Err;
+pub extern fn ra8_board_uart_console_flush() callconv(.c) Ra8Err;
+pub extern fn ra8_board_ethernet_init() callconv(.c) Ra8Err;
 
-pub const ra8_psel_t = u8;
-pub const k_ra8_psel_gpio: ra8_psel_t = 0x00;
-pub const k_ra8_psel_sci_async: ra8_psel_t = 0x04;
-pub const k_ra8_psel_usb_fs: ra8_psel_t = 0x13;
-pub const k_ra8_psel_usb_hs: ra8_psel_t = 0x14;
+pub const Ra8Psel = u8;
+pub const k_ra8_psel_gpio: Ra8Psel = 0x00;
+pub const k_ra8_psel_sci_async: Ra8Psel = 0x04;
+pub const k_ra8_psel_usb_fs: Ra8Psel = 0x13;
+pub const k_ra8_psel_usb_hs: Ra8Psel = 0x14;
 
-pub extern fn ra8_pfs_route_peripheral(pin: ra8_port_pin_t, psel: ra8_psel_t, owner: [*c]const u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_pfs_route_peripheral(pin: Ra8PortPin, psel: Ra8Psel, owner: ?[*]const u8) callconv(.c) Ra8Err;
 
-pub const ra8_mpu_perm_t = u8;
-pub const k_ra8_mpu_perm_none: ra8_mpu_perm_t = 0;
-pub const k_ra8_mpu_perm_ro: ra8_mpu_perm_t = 1;
-pub const k_ra8_mpu_perm_rw: ra8_mpu_perm_t = 2;
+pub const Ra8MpuPerm = u8;
+pub const k_ra8_mpu_perm_none: Ra8MpuPerm = 0;
+pub const k_ra8_mpu_perm_ro: Ra8MpuPerm = 1;
+pub const k_ra8_mpu_perm_rw: Ra8MpuPerm = 2;
 
-pub const ra8_mpu_share_t = u8;
-pub const k_ra8_mpu_share_non: ra8_mpu_share_t = 0;
-pub const k_ra8_mpu_share_outer: ra8_mpu_share_t = 2;
-pub const k_ra8_mpu_share_inner: ra8_mpu_share_t = 3;
+pub const Ra8MpuShare = u8;
+pub const k_ra8_mpu_share_non: Ra8MpuShare = 0;
+pub const k_ra8_mpu_share_outer: Ra8MpuShare = 2;
+pub const k_ra8_mpu_share_inner: Ra8MpuShare = 3;
 
-pub const ra8_mpu_attr_idx_t = u8;
-pub const k_ra8_mpu_attr_idx_0: ra8_mpu_attr_idx_t = 0;
-pub const k_ra8_mpu_attr_idx_1: ra8_mpu_attr_idx_t = 1;
-pub const k_ra8_mpu_attr_idx_2: ra8_mpu_attr_idx_t = 2;
-pub const k_ra8_mpu_attr_idx_3: ra8_mpu_attr_idx_t = 3;
-pub const k_ra8_mpu_attr_idx_4: ra8_mpu_attr_idx_t = 4;
-pub const k_ra8_mpu_attr_idx_5: ra8_mpu_attr_idx_t = 5;
-pub const k_ra8_mpu_attr_idx_6: ra8_mpu_attr_idx_t = 6;
-pub const k_ra8_mpu_attr_idx_7: ra8_mpu_attr_idx_t = 7;
+pub const Ra8MpuAttrIdx = u8;
+pub const k_ra8_mpu_attr_idx_0: Ra8MpuAttrIdx = 0;
+pub const k_ra8_mpu_attr_idx_1: Ra8MpuAttrIdx = 1;
+pub const k_ra8_mpu_attr_idx_2: Ra8MpuAttrIdx = 2;
+pub const k_ra8_mpu_attr_idx_3: Ra8MpuAttrIdx = 3;
+pub const k_ra8_mpu_attr_idx_4: Ra8MpuAttrIdx = 4;
+pub const k_ra8_mpu_attr_idx_5: Ra8MpuAttrIdx = 5;
+pub const k_ra8_mpu_attr_idx_6: Ra8MpuAttrIdx = 6;
+pub const k_ra8_mpu_attr_idx_7: Ra8MpuAttrIdx = 7;
 
-pub const ra8_mpu_region_t = extern struct {
+pub const Ra8MpuRegion = extern struct {
     base: usize = 0,
     size: u32 = 0,
-    priv: ra8_mpu_perm_t = 0,
-    unpriv: ra8_mpu_perm_t = 0,
+    priv: Ra8MpuPerm = 0,
+    unpriv: Ra8MpuPerm = 0,
     executable: bool = false,
-    shareable: ra8_mpu_share_t = 0,
-    attr_idx: ra8_mpu_attr_idx_t = 0,
+    shareable: Ra8MpuShare = 0,
+    attr_idx: Ra8MpuAttrIdx = 0,
 };
 
-pub const ra8_mpu_cfg_t = extern struct {
-    regions: [*c]const ra8_mpu_region_t = null,
+pub const Ra8MpuCfg = extern struct {
+    regions: ?[*]const Ra8MpuRegion = null,
     region_count: u8 = 0,
     mair0: u32 = 0,
     mair1: u32 = 0,
@@ -1245,36 +1245,36 @@ pub const ra8_mpu_cfg_t = extern struct {
     hfnmiena: bool = false,
 };
 
-pub extern fn ra8_mpu_configure(cfg: [*c]const ra8_mpu_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mpu_enable() callconv(.c) ra8_err_t;
-pub extern fn ra8_mpu_disable() callconv(.c) ra8_err_t;
-pub extern fn ra8_mpu_apply_boot_map() callconv(.c) ra8_err_t;
-pub extern fn ra8_mpu_boot_map(out_count: [*c]u8) callconv(.c) [*c]const ra8_mpu_region_t;
+pub extern fn ra8_mpu_configure(cfg: ?*const Ra8MpuCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_mpu_enable() callconv(.c) Ra8Err;
+pub extern fn ra8_mpu_disable() callconv(.c) Ra8Err;
+pub extern fn ra8_mpu_apply_boot_map() callconv(.c) Ra8Err;
+pub extern fn ra8_mpu_boot_map(out_count: ?*u8) callconv(.c) ?[*]const Ra8MpuRegion;
 pub inline fn ra8_mpu_is_enabled() bool {
     const f = @extern(*const fn () callconv(.c) u8, .{ .name = "ra8_mpu_is_enabled" });
     return f() != 0;
 }
 
-pub const ra8_clock_id_t = u8;
-pub const k_ra8_clock_id_cpuclk0: ra8_clock_id_t = 0;
-pub const k_ra8_clock_id_cpuclk1: ra8_clock_id_t = 1;
-pub const k_ra8_clock_id_iclk: ra8_clock_id_t = 2;
-pub const k_ra8_clock_id_pclka: ra8_clock_id_t = 3;
-pub const k_ra8_clock_id_pclkb: ra8_clock_id_t = 4;
-pub const k_ra8_clock_id_pclkc: ra8_clock_id_t = 5;
-pub const k_ra8_clock_id_pclkd: ra8_clock_id_t = 6;
-pub const k_ra8_clock_id_pclke: ra8_clock_id_t = 7;
-pub const k_ra8_clock_id_fclk: ra8_clock_id_t = 8;
-pub const k_ra8_clock_id_mriclk: ra8_clock_id_t = 9;
+pub const Ra8ClockId = u8;
+pub const k_ra8_clock_id_cpuclk0: Ra8ClockId = 0;
+pub const k_ra8_clock_id_cpuclk1: Ra8ClockId = 1;
+pub const k_ra8_clock_id_iclk: Ra8ClockId = 2;
+pub const k_ra8_clock_id_pclka: Ra8ClockId = 3;
+pub const k_ra8_clock_id_pclkb: Ra8ClockId = 4;
+pub const k_ra8_clock_id_pclkc: Ra8ClockId = 5;
+pub const k_ra8_clock_id_pclkd: Ra8ClockId = 6;
+pub const k_ra8_clock_id_pclke: Ra8ClockId = 7;
+pub const k_ra8_clock_id_fclk: Ra8ClockId = 8;
+pub const k_ra8_clock_id_mriclk: Ra8ClockId = 9;
 
-pub extern fn ra8_cgc_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_get_clock_hz(id: ra8_clock_id_t, out_hz: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_cgc_init() callconv(.c) Ra8Err;
+pub extern fn ra8_cgc_get_clock_hz(id: Ra8ClockId, out_hz: ?*u32) callconv(.c) Ra8Err;
 
-pub extern fn ra8_nsc_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: ra8_plodiv_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) ra8_err_t;
-pub extern fn ra8_nsc_cgc_get_clock_hz(id: ra8_clock_id_t, hz_out: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_nsc_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: Ra8Plodiv) callconv(.c) Ra8Err;
+pub extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) Ra8Err;
+pub extern fn ra8_nsc_cgc_get_clock_hz(id: Ra8ClockId, hz_out: ?*u32) callconv(.c) Ra8Err;
 
-pub const ra8_scb_fault_status_t = extern struct {
+pub const Ra8ScbFaultStatus = extern struct {
     cfsr: u32 = 0,
     hfsr: u32 = 0,
     dfsr: u32 = 0,
@@ -1285,8 +1285,8 @@ pub const ra8_scb_fault_status_t = extern struct {
     sfar: u32 = 0,
 };
 
-pub inline fn ra8_scb_read_fault_status(out: [*c]ra8_scb_fault_status_t) ra8_err_t {
-    const f = @extern(*const fn (out: [*c]ra8_scb_fault_status_t) callconv(.c) i32, .{ .name = "ra8_scb_read_fault_status" });
+pub inline fn ra8_scb_read_fault_status(out: ?*Ra8ScbFaultStatus) Ra8Err {
+    const f = @extern(*const fn (out: ?*Ra8ScbFaultStatus) callconv(.c) i32, .{ .name = "ra8_scb_read_fault_status" });
     return @intCast(f(out));
 }
 pub extern fn ra8_scb_set_vtor(base: usize) callconv(.c) void;
@@ -1297,7 +1297,7 @@ pub extern fn ra8_scb_trace_enable() callconv(.c) void;
 // ra8_hal peripheral drivers
 
 // ---- ra8_canfd -------------------------------------------------------------
-pub const ra8_canfd_frame_t = extern struct {
+pub const Ra8CanfdFrame = extern struct {
     id: u32 = 0,
     dlc: u8 = 0,
     is_extended: u8 = 0,
@@ -1306,16 +1306,16 @@ pub const ra8_canfd_frame_t = extern struct {
     data: [soc.canfd.k_ra8_canfd_data_bytes_max]u8 = @splat(0),
 };
 
-pub extern fn ra8_canfd_init(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_transmit(channel: u8, frame: [*c]const ra8_canfd_frame_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_canfd_receive(channel: u8, out_frame: [*c]ra8_canfd_frame_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_canfd_init(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_transmit(channel: u8, frame: ?*const Ra8CanfdFrame) callconv(.c) Ra8Err;
+pub extern fn ra8_canfd_receive(channel: u8, out_frame: ?*Ra8CanfdFrame) callconv(.c) Ra8Err;
 
 // ---- ra8_eth ---------------------------------------------------------------
-pub const ra8_eth_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8EthEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
-pub const ra8_eth_cfg_t = extern struct {
+pub const Ra8EthCfg = extern struct {
     mac_address: [6]u8 = @splat(0),
     channel: u8 = 0,
     num_tx_descriptors: u16 = 0,
@@ -1323,132 +1323,132 @@ pub const ra8_eth_cfg_t = extern struct {
     buffer_size: u16 = 0,
 };
 
-pub const ra8_eth_stats_t = extern struct {
+pub const Ra8EthStats = extern struct {
     tx_ok: u32 = 0,
     rx_ok: u32 = 0,
     tx_err: u32 = 0,
     rx_err: u32 = 0,
 };
 
-pub extern fn ra8_eth_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_eth_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_eth_get_status(out_mask: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_eth_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_eth_attach_handler(fn_ptr: ra8_eth_event_fn_t, ctx: ?*anyopaque) callconv(.c) void;
-pub extern fn ra8_eth_open(cfg: [*c]const ra8_eth_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_eth_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_eth_get_stats(out_stats: [*c]ra8_eth_stats_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_eth_init() callconv(.c) Ra8Err;
+pub extern fn ra8_eth_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_eth_get_status(out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_eth_clear_status(mask: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_eth_attach_handler(fn_ptr: Ra8EthEventFn, ctx: ?*anyopaque) callconv(.c) void;
+pub extern fn ra8_eth_open(cfg: ?*const Ra8EthCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_eth_close() callconv(.c) Ra8Err;
+pub extern fn ra8_eth_get_stats(out_stats: ?*Ra8EthStats) callconv(.c) Ra8Err;
 
 // ---- ra8_gpt ---------------------------------------------------------------
-pub const ra8_gpt_mode_t = u8;
-pub const k_ra8_gpt_mode_saw_pwm: ra8_gpt_mode_t = 0;
+pub const Ra8GptMode = u8;
+pub const k_ra8_gpt_mode_saw_pwm: Ra8GptMode = 0;
 
-pub const ra8_gpt_prescaler_t = u8;
-pub const k_ra8_gpt_ps_div_1: ra8_gpt_prescaler_t = 0;
-pub const k_ra8_gpt_ps_div_4: ra8_gpt_prescaler_t = 1;
+pub const Ra8GptPrescaler = u8;
+pub const k_ra8_gpt_ps_div_1: Ra8GptPrescaler = 0;
+pub const k_ra8_gpt_ps_div_4: Ra8GptPrescaler = 1;
 
-pub const ra8_gpt_cfg_t = extern struct {
-    mode: ra8_gpt_mode_t = 0,
-    prescaler: ra8_gpt_prescaler_t = 0,
+pub const Ra8GptCfg = extern struct {
+    mode: Ra8GptMode = 0,
+    prescaler: Ra8GptPrescaler = 0,
     period: u32 = 0,
     duty_a: u32 = 0,
     duty_b: u32 = 0,
     auto_start: bool = false,
 };
 
-pub extern fn ra8_gpt_init(channel: u8, cfg: [*c]const ra8_gpt_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_gpt_read(channel: u8, out: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_gpt_init(channel: u8, cfg: ?*const Ra8GptCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_gpt_read(channel: u8, out: ?*u32) callconv(.c) Ra8Err;
 
 // ---- ra8_ipc ---------------------------------------------------------------
-pub const ra8_ipc_event_t = u32;
-pub const k_ra8_ipc_event_msg_ready: ra8_ipc_event_t = 0x0001_0000;
+pub const Ra8IpcEvent = u32;
+pub const k_ra8_ipc_event_msg_ready: Ra8IpcEvent = 0x0001_0000;
 
-pub const ra8_ipc_config_t = extern struct {
+pub const Ra8IpcConfig = extern struct {
     channel: u8 = 0,
     reset_fifo: bool = false,
     clear_status: bool = false,
     event_mask: u32 = 0,
 };
 
-pub extern fn ra8_ipc_init(cfg: [*c]const ra8_ipc_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_channel_for_send(core: ra8_ipc_core_id_t, pair: u8, out_channel: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_channel_for_recv(core: ra8_ipc_core_id_t, pair: u8, out_channel: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_send_message_retry(channel: u8, message: u32, max_retries: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_ipc_recv_message(channel: u8, out_msg: [*c]u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_ipc_init(cfg: ?*const Ra8IpcConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_channel_for_send(core: Ra8IpcCoreId, pair: u8, out_channel: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_channel_for_recv(core: Ra8IpcCoreId, pair: u8, out_channel: ?*u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_send_message_retry(channel: u8, message: u32, max_retries: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_ipc_recv_message(channel: u8, out_msg: ?*u32) callconv(.c) Ra8Err;
 
 // ---- ra8_iwdt / ra8_reset --------------------------------------------------
-pub extern fn ra8_iwdt_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_iwdt_init() callconv(.c) Ra8Err;
 pub extern fn ra8_iwdt_refresh_deferred() callconv(.c) void;
-pub extern fn ra8_iwdt_get_status(out_mask: [*c]u16) callconv(.c) ra8_err_t;
+pub extern fn ra8_iwdt_get_status(out_mask: ?*u16) callconv(.c) Ra8Err;
 
-pub const ra8_reset_cause_t = u8;
-pub const k_ra8_reset_cause_unknown: ra8_reset_cause_t = 0;
-pub const k_ra8_reset_cause_power_on: ra8_reset_cause_t = 1;
-pub const k_ra8_reset_cause_iwdt: ra8_reset_cause_t = 11;
-pub const k_ra8_reset_cause_software: ra8_reset_cause_t = 13;
+pub const Ra8ResetCause = u8;
+pub const k_ra8_reset_cause_unknown: Ra8ResetCause = 0;
+pub const k_ra8_reset_cause_power_on: Ra8ResetCause = 1;
+pub const k_ra8_reset_cause_iwdt: Ra8ResetCause = 11;
+pub const k_ra8_reset_cause_software: Ra8ResetCause = 13;
 
-pub extern fn ra8_reset_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_reset_init() callconv(.c) Ra8Err;
 pub extern fn ra8_reset_test_only_reset_state() callconv(.c) void;
-pub extern fn ra8_reset_get_cause(out: [*c]ra8_reset_cause_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_reset_get_cause(out: ?*Ra8ResetCause) callconv(.c) Ra8Err;
 
 // ---- ra8_lpm / ra8_lpm_ulpt ------------------------------------------------
-pub const ra8_lpm_ulpt_const_t = u32;
-pub const k_ra8_lpm_ulpt_default_isr_prio: ra8_lpm_ulpt_const_t = 4;
+pub const Ra8LpmUlptConst = u32;
+pub const k_ra8_lpm_ulpt_default_isr_prio: Ra8LpmUlptConst = 4;
 
-pub const ra8_lpm_config_t = extern struct {
+pub const Ra8LpmConfig = extern struct {
     io_port_keep: bool = false,
     opa_bus_keep: bool = false,
     sscr_fast_return: bool = false,
-    dcdc_softstart: ra8_lpm_dcssmode_t = 0,
-    sscr_low_power: ra8_lpm_sscr1_ss2lp_t = 0,
+    dcdc_softstart: Ra8LpmDcssmode = 0,
+    sscr_low_power: Ra8LpmSscr1Ss2lp = 0,
 };
 
-pub extern fn ra8_lpm_init(cfg: [*c]const ra8_lpm_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_prcr_unlock() callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_prcr_relock() callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_arm_wupen0_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_clear_wupen0_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_arm_wupen1_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_clear_wupen1_bits(bits: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_arm_dpsier(idx: ra8_lpm_dpsier_idx_t, value: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_enter_sleep(mode: ra8_sleep_mode_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_get_status(out: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_get_exit_cause(out: [*c]u64) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_wake_prepare(isr_cb: ra8_isr_handler_t, isr_ctx: ?*anyopaque, priority: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_standby_ms(period_ms: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_lpm_ulpt_wake_disarm() callconv(.c) ra8_err_t;
+pub extern fn ra8_lpm_init(cfg: ?*const Ra8LpmConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_prcr_unlock() callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_prcr_relock() callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_arm_wupen0_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_clear_wupen0_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_arm_wupen1_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_clear_wupen1_bits(bits: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_arm_dpsier(idx: Ra8LpmDpsierIdx, value: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_enter_sleep(mode: Ra8SleepMode) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_get_status(out: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_get_exit_cause(out: ?*u64) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_wake_prepare(isr_cb: Ra8IsrHandler, isr_ctx: ?*anyopaque, priority: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_standby_ms(period_ms: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_lpm_ulpt_wake_disarm() callconv(.c) Ra8Err;
 
 // ---- ra8_poeg --------------------------------------------------------------
-pub const ra8_poeg_status_mask_t = u32;
-pub const k_ra8_poeg_status_none: ra8_poeg_status_mask_t = 0x0000_0000;
-pub const k_ra8_poeg_status_pidf: ra8_poeg_status_mask_t = 0x0000_0001;
-pub const k_ra8_poeg_status_iocf: ra8_poeg_status_mask_t = 0x0000_0002;
-pub const k_ra8_poeg_status_ovrf: ra8_poeg_status_mask_t = 0x0000_0004;
-pub const k_ra8_poeg_status_ssf: ra8_poeg_status_mask_t = 0x0000_0008;
-pub const k_ra8_poeg_status_st: ra8_poeg_status_mask_t = 0x0001_0000;
+pub const Ra8PoegStatusMask = u32;
+pub const k_ra8_poeg_status_none: Ra8PoegStatusMask = 0x0000_0000;
+pub const k_ra8_poeg_status_pidf: Ra8PoegStatusMask = 0x0000_0001;
+pub const k_ra8_poeg_status_iocf: Ra8PoegStatusMask = 0x0000_0002;
+pub const k_ra8_poeg_status_ovrf: Ra8PoegStatusMask = 0x0000_0004;
+pub const k_ra8_poeg_status_ssf: Ra8PoegStatusMask = 0x0000_0008;
+pub const k_ra8_poeg_status_st: Ra8PoegStatusMask = 0x0001_0000;
 
-pub const ra8_poeg_enable_mask_t = u32;
-pub const k_ra8_poeg_en_pide: ra8_poeg_enable_mask_t = 0x0000_0010;
+pub const Ra8PoegEnableMask = u32;
+pub const k_ra8_poeg_en_pide: Ra8PoegEnableMask = 0x0000_0010;
 
-pub const ra8_poeg_cfg_t = extern struct {
+pub const Ra8PoegCfg = extern struct {
     enable_pin: bool = false,
     enable_ioc: bool = false,
     enable_osc_stop: bool = false,
     invert_input: bool = false,
 };
 
-pub extern fn ra8_poeg_init(group: u8, cfg: [*c]const ra8_poeg_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_poeg_trigger_stop(group: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_poeg_get_status(group: u8, out_mask: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_poeg_clear_status(group: u8, mask: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_poeg_init(group: u8, cfg: ?*const Ra8PoegCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_poeg_trigger_stop(group: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_poeg_get_status(group: u8, out_mask: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_poeg_clear_status(group: u8, mask: u32) callconv(.c) Ra8Err;
 
 // ---- ra8_rsip --------------------------------------------------------------
-pub const ra8_rsip_sha_buf_t = u16;
-pub const k_ra8_rsip_sha256_state_words: ra8_rsip_sha_buf_t = 8;
-pub const k_ra8_rsip_sha256_block: ra8_rsip_sha_buf_t = 64;
+pub const Ra8RsipShaBuf = u16;
+pub const k_ra8_rsip_sha256_state_words: Ra8RsipShaBuf = 8;
+pub const k_ra8_rsip_sha256_block: Ra8RsipShaBuf = 64;
 
-pub const ra8_rsip_sha256_ctx_t = extern struct {
+pub const Ra8RsipSha256Ctx = extern struct {
     state: [k_ra8_rsip_sha256_state_words]u32 = @splat(0),
     block: [k_ra8_rsip_sha256_block]u8 = @splat(0),
     total_bytes: u64 = 0,
@@ -1456,76 +1456,76 @@ pub const ra8_rsip_sha256_ctx_t = extern struct {
     initialized: u8 = 0,
 };
 
-pub extern fn ra8_rsip_sha256(msg: [*c]const u8, msg_len: u32, digest: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_rsip_sha256_init(ctx: [*c]ra8_rsip_sha256_ctx_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_rsip_sha256_update(ctx: [*c]ra8_rsip_sha256_ctx_t, data: [*c]const u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_rsip_sha256_final(ctx: [*c]ra8_rsip_sha256_ctx_t, digest_out: [*c]u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_rsip_sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) callconv(.c) Ra8Err;
+pub extern fn ra8_rsip_sha256_init(ctx: ?*Ra8RsipSha256Ctx) callconv(.c) Ra8Err;
+pub extern fn ra8_rsip_sha256_update(ctx: ?*Ra8RsipSha256Ctx, data: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_rsip_sha256_final(ctx: ?*Ra8RsipSha256Ctx, digest_out: ?[*]u8) callconv(.c) Ra8Err;
 
 // ---- ra8_sci / ra8_sdramc / ra8_spi / ra8_ssie / ra8_ulpt / ra8_xspi -------
-pub const ra8_sci_parity_t = u8;
-pub const k_ra8_sci_parity_none: ra8_sci_parity_t = 0;
+pub const Ra8SciParity = u8;
+pub const k_ra8_sci_parity_none: Ra8SciParity = 0;
 
-pub const ra8_sci_stop_bits_t = u8;
-pub const k_ra8_sci_stop_1: ra8_sci_stop_bits_t = 0;
+pub const Ra8SciStopBits = u8;
+pub const k_ra8_sci_stop_1: Ra8SciStopBits = 0;
 
-pub const ra8_sci_data_bits_t = u8;
-pub const k_ra8_sci_data_8: ra8_sci_data_bits_t = 8;
+pub const Ra8SciDataBits = u8;
+pub const k_ra8_sci_data_8: Ra8SciDataBits = 8;
 
-pub const ra8_sci_cfg_t = extern struct {
+pub const Ra8SciCfg = extern struct {
     baud: u32 = 0,
-    data_bits: ra8_sci_data_bits_t = 0,
-    parity: ra8_sci_parity_t = 0,
-    stop_bits: ra8_sci_stop_bits_t = 0,
+    data_bits: Ra8SciDataBits = 0,
+    parity: Ra8SciParity = 0,
+    stop_bits: Ra8SciStopBits = 0,
     pclk_hz: u32 = 0,
 };
 
-pub extern fn ra8_sci_init(channel: u8, cfg: [*c]const ra8_sci_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_sci_write_polling(channel: u8, data: [*c]const u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_sci_init(channel: u8, cfg: ?*const Ra8SciCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_sci_write_polling(channel: u8, data: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_sci_flush(channel: u8) callconv(.c) Ra8Err;
 
-pub extern fn ra8_sdramc_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_sdramc_get_status(out_enabled: [*c]u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_sdramc_init() callconv(.c) Ra8Err;
+pub extern fn ra8_sdramc_get_status(out_enabled: ?*u8) callconv(.c) Ra8Err;
 
-pub const ra8_spi_mode_t = u8;
-pub const k_ra8_spi_mode_0: ra8_spi_mode_t = 0;
+pub const Ra8SpiMode = u8;
+pub const k_ra8_spi_mode_0: Ra8SpiMode = 0;
 
-pub const ra8_spi_cfg_t = extern struct {
+pub const Ra8SpiCfg = extern struct {
     baud_hz: u32 = 0,
     pclka_hz: u32 = 0,
-    mode: ra8_spi_mode_t = 0,
+    mode: Ra8SpiMode = 0,
     lsb_first: bool = false,
     loopback: bool = false,
 };
 
-pub extern fn ra8_spi_init(channel: u8, cfg: [*c]const ra8_spi_cfg_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_spi_init(channel: u8, cfg: ?*const Ra8SpiCfg) callconv(.c) Ra8Err;
 
-pub const ra8_ssie_role_t = u8;
-pub const k_ra8_ssie_role_peripheral: ra8_ssie_role_t = 0;
-pub const k_ra8_ssie_role_controller: ra8_ssie_role_t = 1;
+pub const Ra8SsieRole = u8;
+pub const k_ra8_ssie_role_peripheral: Ra8SsieRole = 0;
+pub const k_ra8_ssie_role_controller: Ra8SsieRole = 1;
 
-pub const ra8_ssie_format_t = u8;
-pub const k_ra8_ssie_format_i2s: ra8_ssie_format_t = 0;
+pub const Ra8SsieFormat = u8;
+pub const k_ra8_ssie_format_i2s: Ra8SsieFormat = 0;
 
-pub const ra8_ssie_data_word_t = u8;
-pub const k_ra8_ssie_dwl_16: ra8_ssie_data_word_t = 1;
+pub const Ra8SsieDataWord = u8;
+pub const k_ra8_ssie_dwl_16: Ra8SsieDataWord = 1;
 
-pub const ra8_ssie_system_word_t = u8;
-pub const k_ra8_ssie_swl_32: ra8_ssie_system_word_t = 3;
+pub const Ra8SsieSystemWord = u8;
+pub const k_ra8_ssie_swl_32: Ra8SsieSystemWord = 3;
 
-pub const ra8_ssie_bclk_div_t = u8;
-pub const k_ra8_ssie_bclk_div_32: ra8_ssie_bclk_div_t = 0x5;
+pub const Ra8SsieBclkDiv = u8;
+pub const k_ra8_ssie_bclk_div_32: Ra8SsieBclkDiv = 0x5;
 
-pub const ra8_ssie_dir_t = u8;
-pub const k_ra8_ssie_dir_rx: ra8_ssie_dir_t = 1;
-pub const k_ra8_ssie_dir_tx: ra8_ssie_dir_t = 2;
-pub const k_ra8_ssie_dir_tx_rx: ra8_ssie_dir_t = 3;
+pub const Ra8SsieDir = u8;
+pub const k_ra8_ssie_dir_rx: Ra8SsieDir = 1;
+pub const k_ra8_ssie_dir_tx: Ra8SsieDir = 2;
+pub const k_ra8_ssie_dir_tx_rx: Ra8SsieDir = 3;
 
-pub const ra8_ssie_cfg_t = extern struct {
-    role: ra8_ssie_role_t = 0,
-    format: ra8_ssie_format_t = 0,
-    data_word: ra8_ssie_data_word_t = 0,
-    system_word: ra8_ssie_system_word_t = 0,
-    bclk_div: ra8_ssie_bclk_div_t = 0,
+pub const Ra8SsieCfg = extern struct {
+    role: Ra8SsieRole = 0,
+    format: Ra8SsieFormat = 0,
+    data_word: Ra8SsieDataWord = 0,
+    system_word: Ra8SsieSystemWord = 0,
+    bclk_div: Ra8SsieBclkDiv = 0,
     use_gpt_clk: bool = false,
     long_frame: bool = false,
     bckp_rising: bool = false,
@@ -1539,26 +1539,26 @@ pub const ra8_ssie_cfg_t = extern struct {
     rx_threshold: u8 = 0,
 };
 
-pub extern fn ra8_ssie_init(channel: u8, cfg: [*c]const ra8_ssie_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ssie_deinit(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ssie_start(channel: u8, dir: ra8_ssie_dir_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_ssie_stop(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ssie_write_sample(channel: u8, sample: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_ssie_init(channel: u8, cfg: ?*const Ra8SsieCfg) callconv(.c) Ra8Err;
+pub extern fn ra8_ssie_deinit(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ssie_start(channel: u8, dir: Ra8SsieDir) callconv(.c) Ra8Err;
+pub extern fn ra8_ssie_stop(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ssie_write_sample(channel: u8, sample: u32) callconv(.c) Ra8Err;
 
-pub extern fn ra8_ulpt_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_ulpt_stop(channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_ulpt_get_status(channel: u8, out_mask: [*c]u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_ulpt_init() callconv(.c) Ra8Err;
+pub extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_ulpt_stop(channel: u8) callconv(.c) Ra8Err;
+pub extern fn ra8_ulpt_get_status(channel: u8, out_mask: ?*u8) callconv(.c) Ra8Err;
 
 /// `libs/hal/ra8_hal/src/xspi_init_abi.zig` exports `mode: u32`; `ra8_xspi_lio_mode_t` (`u16`) widens implicitly.
-pub extern fn ra8_xspi_init(instance: u8, mode: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_xspi_init(instance: u8, mode: u32) callconv(.c) Ra8Err;
 
 // ---- ra8_usb / ra8_usb_cdc / ra8_usb_hmsc / ra8_usb_pal --------------------
-pub const ra8_usb_speed_t = u8;
-pub const k_ra8_usb_speed_fs: ra8_usb_speed_t = 0;
-pub const k_ra8_usb_speed_hs: ra8_usb_speed_t = 1;
+pub const Ra8UsbSpeed = u8;
+pub const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
+pub const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
 
-pub const ra8_usb_setup_t = extern struct {
+pub const Ra8UsbSetup = extern struct {
     bm_request_type: u8 = 0,
     b_request: u8 = 0,
     w_value: u16 = 0,
@@ -1566,32 +1566,32 @@ pub const ra8_usb_setup_t = extern struct {
     w_length: u16 = 0,
 };
 
-pub const ra8_usb_cdc_request_t = u8;
-pub const k_ra8_cdc_req_set_line_coding: ra8_usb_cdc_request_t = 0x20;
-pub const k_ra8_cdc_req_get_line_coding: ra8_usb_cdc_request_t = 0x21;
-pub const k_ra8_cdc_req_set_control_line_state: ra8_usb_cdc_request_t = 0x22;
+pub const Ra8UsbCdcRequest = u8;
+pub const k_ra8_cdc_req_set_line_coding: Ra8UsbCdcRequest = 0x20;
+pub const k_ra8_cdc_req_get_line_coding: Ra8UsbCdcRequest = 0x21;
+pub const k_ra8_cdc_req_set_control_line_state: Ra8UsbCdcRequest = 0x22;
 
-pub const ra8_usb_cdc_line_state_t = u16;
-pub const k_ra8_cdc_line_state_dtr: ra8_usb_cdc_line_state_t = 0x0001;
-pub const k_ra8_cdc_line_state_rts: ra8_usb_cdc_line_state_t = 0x0002;
+pub const Ra8UsbCdcLineState = u16;
+pub const k_ra8_cdc_line_state_dtr: Ra8UsbCdcLineState = 0x0001;
+pub const k_ra8_cdc_line_state_rts: Ra8UsbCdcLineState = 0x0002;
 
-pub const ra8_usb_cdc_line_coding_t = extern struct {
+pub const Ra8UsbCdcLineCoding = extern struct {
     dte_rate: u32 = 0,
     char_format: u8 = 0,
     parity_type: u8 = 0,
     data_bits: u8 = 0,
 };
 
-pub extern fn ra8_usb_cdc_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_send(data: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_recv(out_buf: [*c]u8, inout_len: [*c]u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_handle_setup(setup: [*c]const ra8_usb_setup_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_get_line_coding(out: [*c]ra8_usb_cdc_line_coding_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_cdc_get_line_state(out_dtr: [*c]bool, out_rts: [*c]bool) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_cdc_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_handle_setup(setup: ?*const Ra8UsbSetup) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_get_line_coding(out: ?*Ra8UsbCdcLineCoding) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) callconv(.c) Ra8Err;
 
-pub const ra8_usb_hmsc_device_t = extern struct {
+pub const Ra8UsbHmscDevice = extern struct {
     device_address: u8 = 0,
     bulk_in_ep: u8 = 0,
     bulk_out_ep: u8 = 0,
@@ -1603,7 +1603,7 @@ pub const ra8_usb_hmsc_device_t = extern struct {
     product_id: u16 = 0,
 };
 
-pub const ra8_usb_hmsc_inquiry_response_t = extern struct {
+pub const Ra8UsbHmscInquiryResponse = extern struct {
     peripheral_qualifier: u8 = 0,
     peripheral_device_type: u8 = 0,
     removable: u8 = 0,
@@ -1613,44 +1613,44 @@ pub const ra8_usb_hmsc_inquiry_response_t = extern struct {
     product_revision: [4]u8 = @splat(0),
 };
 
-pub const ra8_usb_hmsc_attach_fn_t = ?*const fn (?*anyopaque, [*c]const ra8_usb_hmsc_device_t) callconv(.c) void;
+pub const Ra8UsbHmscAttachFn = ?*const fn (?*anyopaque, ?*const Ra8UsbHmscDevice) callconv(.c) void;
 
-pub extern fn ra8_usb_hmsc_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_hmsc_close() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_hmsc_attach_callback(on_attach: ra8_usb_hmsc_attach_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_hmsc_inquiry(target_lun: u8, response: [*c]ra8_usb_hmsc_inquiry_response_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_hmsc_read_capacity(target_lun: u8, block_count: [*c]u32, block_size: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_hmsc_read10(target_lun: u8, lba: u32, block_count: u16, out_buf: [*c]u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_hmsc_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_hmsc_close() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_hmsc_attach_callback(on_attach: Ra8UsbHmscAttachFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_hmsc_inquiry(target_lun: u8, response: ?*Ra8UsbHmscInquiryResponse) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_hmsc_read_capacity(target_lun: u8, block_count: ?*u32, block_size: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_hmsc_read10(target_lun: u8, lba: u32, block_count: u16, out_buf: ?[*]u8) callconv(.c) Ra8Err;
 
-pub const ra8_usb_pal_ep_dir_t = u8;
-pub const k_ra8_usb_pal_ep_dir_out: ra8_usb_pal_ep_dir_t = 0;
-pub const k_ra8_usb_pal_ep_dir_in: ra8_usb_pal_ep_dir_t = 1;
+pub const Ra8UsbPalEpDir = u8;
+pub const k_ra8_usb_pal_ep_dir_out: Ra8UsbPalEpDir = 0;
+pub const k_ra8_usb_pal_ep_dir_in: Ra8UsbPalEpDir = 1;
 
-pub const ra8_usb_pal_ep_type_t = u8;
-pub const k_ra8_usb_pal_ep_type_control: ra8_usb_pal_ep_type_t = 0;
-pub const k_ra8_usb_pal_ep_type_iso: ra8_usb_pal_ep_type_t = 1;
-pub const k_ra8_usb_pal_ep_type_bulk: ra8_usb_pal_ep_type_t = 2;
-pub const k_ra8_usb_pal_ep_type_intr: ra8_usb_pal_ep_type_t = 3;
+pub const Ra8UsbPalEpType = u8;
+pub const k_ra8_usb_pal_ep_type_control: Ra8UsbPalEpType = 0;
+pub const k_ra8_usb_pal_ep_type_iso: Ra8UsbPalEpType = 1;
+pub const k_ra8_usb_pal_ep_type_bulk: Ra8UsbPalEpType = 2;
+pub const k_ra8_usb_pal_ep_type_intr: Ra8UsbPalEpType = 3;
 
-pub const ra8_usb_pal_state_t = u8;
-pub const k_ra8_usb_pal_state_detached: ra8_usb_pal_state_t = 0;
-pub const k_ra8_usb_pal_state_attached: ra8_usb_pal_state_t = 1;
-pub const k_ra8_usb_pal_state_default: ra8_usb_pal_state_t = 2;
-pub const k_ra8_usb_pal_state_addressed: ra8_usb_pal_state_t = 3;
-pub const k_ra8_usb_pal_state_configd: ra8_usb_pal_state_t = 4;
-pub const k_ra8_usb_pal_state_suspended: ra8_usb_pal_state_t = 5;
+pub const Ra8UsbPalState = u8;
+pub const k_ra8_usb_pal_state_detached: Ra8UsbPalState = 0;
+pub const k_ra8_usb_pal_state_attached: Ra8UsbPalState = 1;
+pub const k_ra8_usb_pal_state_default: Ra8UsbPalState = 2;
+pub const k_ra8_usb_pal_state_addressed: Ra8UsbPalState = 3;
+pub const k_ra8_usb_pal_state_configd: Ra8UsbPalState = 4;
+pub const k_ra8_usb_pal_state_suspended: Ra8UsbPalState = 5;
 
-pub const ra8_usb_pal_event_fn_t = ?*const fn (?*anyopaque, ra8_usb_speed_t, u16) callconv(.c) void;
+pub const Ra8UsbPalEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv(.c) void;
 
-pub extern fn ra8_usb_pal_init(speed: ra8_usb_speed_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_attach(attached: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_get_state(out_state: [*c]ra8_usb_pal_state_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_usb_pal_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_attach(attached: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_get_state(out_state: ?*Ra8UsbPalState) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_pal_ep_open(
     ep_addr: u8,
-    dir: ra8_usb_pal_ep_dir_t,
-    ep_type: ra8_usb_pal_ep_type_t,
+    dir: Ra8UsbPalEpDir,
+    ep_type: Ra8UsbPalEpType,
     max_packet: u16,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_usb_pal_set_event_handler(fn_ptr: ra8_usb_pal_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
+pub extern fn ra8_usb_pal_set_event_handler(fn_ptr: Ra8UsbPalEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;

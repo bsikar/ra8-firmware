@@ -34,7 +34,7 @@ test "adc read_channel MC/DC: (chcr==NULL || addr==NULL)" {
 
 test "adc validate_group_cfg MC/DC: num==0 || num>max" {
     try testSetup();
-    var cfg = std.mem.zeroes(c.ra8_adc_scan_group_cfg_t);
+    var cfg = std.mem.zeroes(c.Ra8AdcScanGroupCfg);
     cfg.channels[0] = k_test_adc_ch_in_range;
     cfg.trigger = c.k_ra8_adc_trig_src_software;
     cfg.priority = c.k_ra8_adc_priority_low;

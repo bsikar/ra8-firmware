@@ -36,7 +36,7 @@ test "compatibility failure macro exact diagnostic and exit status" {
         }
         _ = c.close(descriptors[1]);
 
-        var local_detail: [c.k_unity_minimal_detail_cap]u8 = @splat(0);
+        var local_detail: [c.k_unity_minimal_detail_cap:0]u8 = @splat(0);
         const local_length = c.snprintf(&local_detail, local_detail.len, "%s", "boom");
         if (local_length < 0) {
             c.internal_test_fail("unity_output_fixture.c", 700, "failure detail formatting failed");

@@ -25,34 +25,34 @@ var s_found_hello: bool = false;
 var s_names_len: usize = 0;
 var s_names: [k_exfat_names_cap]u8 = @splat(0);
 
-fn beRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn beRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     const off: usize = @intCast(lba * k_exfat_test_block_bytes);
     const len: usize = @intCast(count * k_exfat_test_block_bytes);
-    @memcpy(buf[0..len], s_img[off .. off + len]);
+    @memcpy(buf.?[0..len], s_img[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn beWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn beWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     const off: usize = @intCast(lba * k_exfat_test_block_bytes);
     const len: usize = @intCast(count * k_exfat_test_block_bytes);
-    @memcpy(s_img[off .. off + len], buf[0..len]);
+    @memcpy(s_img[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn beCap(ctx: ?*anyopaque, bc: [*c]u64, bs: [*c]u32) callconv(.c) c.ra8_err_t {
+fn beCap(ctx: ?*anyopaque, bc: ?*u64, bs: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    bc.* = s_blocks;
-    bs.* = k_exfat_test_block_bytes;
+    bc.?.* = s_blocks;
+    bs.?.* = k_exfat_test_block_bytes;
     return c.k_ra8_ok;
 }
 
-fn onEntry(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn onEntry(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = attr;
     _ = size;
     _ = ctx;
-    const slice = std.mem.span(name);
+    const slice = std.mem.span(name.?);
     if (std.mem.eql(u8, slice, "HELLO.TXT")) {
         s_found_hello = true;
     }
@@ -66,7 +66,7 @@ fn onEntry(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.
     }
 }
 
-fn namePresent(mnt: *c.ra8_fs_mount_t, name: []const u8) bool {
+fn namePresent(mnt: *c.Ra8FsMount, name: []const u8) bool {
     s_names_len = 0;
     s_names[0] = 0;
     _ = c.ra8_fs_listdir(mnt, "/", onEntry, null);
@@ -97,8 +97,8 @@ fn loadFixtureFromPath(path: [*:0]const u8) ![]u8 {
 }
 
 fn loadFixture() ![]u8 {
-    if (c.getenv("RA8_EXFAT_FIXTURE")) |env_path| {
-        return loadFixtureFromPath(env_path);
+    if (std.testing.environ.getPosix("RA8_EXFAT_FIXTURE")) |env_path| {
+        return loadFixtureFromPath(env_path.ptr);
     }
     if (@hasDecl(c, "RA8_EXFAT_FIXTURE")) {
         return loadFixtureFromPath(c.RA8_EXFAT_FIXTURE);
@@ -129,8 +129,8 @@ fn loadFixture() ![]u8 {
     return loadFixtureFromPath("exfat_small.img");
 }
 
-fn checkOpenReadsHello(mnt: *c.ra8_fs_mount_t, path: [*:0]const u8) !void {
-    var fp: ?*c.ra8_fs_file_t = null;
+fn checkOpenReadsHello(mnt: *c.Ra8FsMount, path: [*:0]const u8) !void {
+    var fp: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, path, c.k_ra8_fs_mode_read, &fp));
     var buf: [k_exfat_read_chunk]u8 = @splat(0);
     var got: u32 = 0;
@@ -158,14 +158,14 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     s_names_len = 0;
     s_names[0] = 0;
 
-    const be: c.ra8_fs_backend_t = .{
+    const be: c.Ra8FsBackend = .{
         .read_block = beRead,
         .write_block = beWrite,
         .get_capacity = beCap,
         .erase_blocks = null,
         .ctx = null,
     };
-    var mnt_opt: ?*c.ra8_fs_mount_t = null;
+    var mnt_opt: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &mnt_opt));
     try std.testing.expect(mnt_opt != null);
     const mnt = mnt_opt.?;
@@ -179,29 +179,29 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     try checkOpenReadsHello(mnt, "HELLO.TXT");
 
     // Negative: a missing file still reports not-found.
-    var nf: ?*c.ra8_fs_file_t = null;
+    var nf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(
         c.k_ra8_err_not_found,
         c.ra8_fs_open(mnt, "/NOPE.TXT", c.k_ra8_fs_mode_read, &nf),
     );
 
     // Stat paths: directory, ordinary file, missing name, volume root.
-    var dir = std.mem.zeroes(c.ra8_fs_stat_t);
+    var dir = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(mnt, "/.fseventsd", &dir));
     try std.testing.expect(dir.is_directory);
     try std.testing.expectEqual(@as(u32, 0), dir.size_bytes);
     try std.testing.expect((dir.attr & @as(u8, c.k_ra8_fs_attr_directory)) != 0);
     try std.testing.expect((dir.attr & @as(u8, c.k_ra8_fs_attr_hidden)) != 0);
 
-    var file = std.mem.zeroes(c.ra8_fs_stat_t);
+    var file = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(mnt, "/HELLO.TXT", &file));
     try std.testing.expect(!file.is_directory);
     try std.testing.expectEqual(@as(u32, @intCast(s_expect.len)), file.size_bytes);
 
-    var gone = std.mem.zeroes(c.ra8_fs_stat_t);
+    var gone = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(mnt, "/NOPE.TXT", &gone));
 
-    var root = std.mem.zeroes(c.ra8_fs_stat_t);
+    var root = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(mnt, "/", &root));
     try std.testing.expect(root.is_directory);
 
@@ -213,7 +213,7 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     );
     try std.testing.expect(namePresent(mnt, "W83.TXT"));
 
-    var fp: ?*c.ra8_fs_file_t = null;
+    var fp: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "/W83.TXT", c.k_ra8_fs_mode_read, &fp));
     var buf: [k_exfat_name_cap]u8 = @splat(0);
     var got: u32 = 0;
@@ -241,10 +241,10 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     );
     try std.testing.expect(namePresent(mnt, "BIG.BIN"));
 
-    var big_fp: ?*c.ra8_fs_file_t = null;
+    var big_fp: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "/BIG.BIN", c.k_ra8_fs_mode_read, &big_fp));
     var total: u32 = 0;
-    var mc_err: c.ra8_err_t = c.k_ra8_ok;
+    var mc_err: c.Ra8Err = c.k_ra8_ok;
     while (total < k_mc_payload_bytes) {
         var mc_got: u32 = 0;
         mc_err = c.ra8_fs_read(big_fp.?, &back[total], k_mc_payload_bytes - total, &mc_got);

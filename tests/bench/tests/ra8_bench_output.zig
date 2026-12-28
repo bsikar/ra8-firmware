@@ -13,16 +13,16 @@ const BenchGoldenSink = struct {
     length: usize = 0,
 };
 
-fn benchGoldenWrite(context: ?*anyopaque, bytes: [*c]const u8, length: usize) callconv(.c) c.ra8_test_output_result_t {
+fn benchGoldenWrite(context: ?*anyopaque, bytes: ?[*]const u8, length: usize) callconv(.c) c.Ra8TestOutputResult {
     const sink: *BenchGoldenSink = @ptrCast(@alignCast(context.?));
     const available = sink.bytes.len - sink.length;
-    var result: c.ra8_test_output_result_t = std.mem.zeroes(c.ra8_test_output_result_t);
+    var result: c.Ra8TestOutputResult = std.mem.zeroes(c.Ra8TestOutputResult);
     if (length > available) {
         result.status = c.k_ra8_test_output_short;
         return result;
     }
     if (length > 0) {
-        @memcpy(sink.bytes[sink.length..][0..length], bytes[0..length]);
+        @memcpy(sink.bytes[sink.length..][0..length], bytes.?[0..length]);
         sink.length += length;
     }
     result.status = c.k_ra8_test_output_ok;
@@ -37,7 +37,7 @@ test "benchmark CSV header and row golden matches byte-for-byte" {
         "fixture,4,250.00,1000.00\n";
 
     var sink: BenchGoldenSink = .{};
-    var output: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
+    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
     try std.testing.expect(c.internal_test_output_init(&output, benchGoldenWrite, &sink));
     try std.testing.expectEqual(c.k_ra8_test_output_ok, c.internal_bench_print_header(&output, "bench_fixture"));
     try std.testing.expectEqual(c.k_ra8_test_output_ok, c.internal_bench_report(&output, "fixture", 4, 1000, 250));

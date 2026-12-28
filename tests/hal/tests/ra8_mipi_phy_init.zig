@@ -28,7 +28,7 @@ var s_phy_cb_last_sfr: u32 = 0;
 var s_phy_cb_last_ctx: ?*anyopaque = null;
 var s_phy_cb_last_event: u8 = k_t_event_none;
 
-fn stubPhyCb(ctx: ?*anyopaque, event: c.ra8_mipi_phy_event_t, sfr: u32) callconv(.c) void {
+fn stubPhyCb(ctx: ?*anyopaque, event: c.Ra8MipiPhyEvent, sfr: u32) callconv(.c) void {
     s_phy_cb_count += 1;
     s_phy_cb_last_sfr = sfr;
     s_phy_cb_last_ctx = ctx;
@@ -49,7 +49,7 @@ fn prepFixture() void {
         @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf) | @as(u32, c.k_ra8_mipi_phy_sfr_pllsf);
 }
 
-fn makeTiming() c.ra8_mipi_phy_timing_t {
+fn makeTiming() c.Ra8MipiPhyTiming {
     return .{
         .tinit = 0x000124F9,
         .tclkprep = 0x08,
@@ -68,7 +68,7 @@ fn makeTiming() c.ra8_mipi_phy_timing_t {
     };
 }
 
-fn makePll() c.ra8_mipi_phy_pll_t {
+fn makePll() c.Ra8MipiPhyPll {
     return .{
         .idiv = c.k_ra8_mipi_phy_idiv_2,
         .pmul = c.k_ra8_mipi_phy_pmul_1,
@@ -77,7 +77,7 @@ fn makePll() c.ra8_mipi_phy_pll_t {
     };
 }
 
-fn makeDsiCfg(tim: ?*const c.ra8_mipi_phy_timing_t) c.ra8_mipi_phy_config_t {
+fn makeDsiCfg(tim: ?*const c.Ra8MipiPhyTiming) c.Ra8MipiPhyConfig {
     return .{
         .mode = c.k_ra8_mipi_phy_mode_dsi_host,
         .pclka_mhz = k_test_mipi_phy_pclka_mhz,
@@ -91,7 +91,7 @@ fn makeDsiCfg(tim: ?*const c.ra8_mipi_phy_timing_t) c.ra8_mipi_phy_config_t {
     };
 }
 
-fn makeCsiCfg(tim: ?*const c.ra8_mipi_phy_timing_t) c.ra8_mipi_phy_config_t {
+fn makeCsiCfg(tim: ?*const c.Ra8MipiPhyTiming) c.Ra8MipiPhyConfig {
     return .{
         .mode = c.k_ra8_mipi_phy_mode_csi_device,
         .pclka_mhz = k_test_mipi_phy_pclka_mhz,
@@ -393,7 +393,7 @@ test "mipi_phy power transition" {
 test "mipi_phy validate_pll_band" {
     prepFixture();
 
-    var pll: c.ra8_mipi_phy_pll_t = .{
+    var pll: c.Ra8MipiPhyPll = .{
         .idiv = c.k_ra8_mipi_phy_idiv_2,
         .pmul = c.k_ra8_mipi_phy_pmul_1,
         .nfmul = c.k_ra8_mipi_phy_nfmul_0_50,

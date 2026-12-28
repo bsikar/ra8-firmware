@@ -23,11 +23,11 @@ test "ra8_usb_device_attach rejects a speed priv_pick cannot map" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_device_attach(@as(c.ra8_usb_speed_t, k_test_usb_speed_bogus), true),
+        c.ra8_usb_device_attach(@as(c.Ra8UsbSpeed, k_test_usb_speed_bogus), true),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_device_attach(@as(c.ra8_usb_speed_t, k_test_usb_speed_bogus), false),
+        c.ra8_usb_device_attach(@as(c.Ra8UsbSpeed, k_test_usb_speed_bogus), false),
     );
 }
 
@@ -36,7 +36,7 @@ test "ra8_usb_device_busreset_rearm rejects bogus speed" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_device_busreset_rearm(@as(c.ra8_usb_speed_t, k_test_usb_speed_bogus)),
+        c.ra8_usb_device_busreset_rearm(@as(c.Ra8UsbSpeed, k_test_usb_speed_bogus)),
     );
 }
 

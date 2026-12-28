@@ -50,14 +50,14 @@ test "blit-dither MC/DC not-init + src/dim guards" {
     _ = c.fw_gfx_deinit();
     defer _ = c.fw_gfx_deinit();
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_initialized), c.fw_gfx_blit_gray8_dither(&s_dt_src, 8, 8, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.fw_gfx_blit_gray8_dither(&s_dt_src, 8, 8, 0, 0));
     s_dt_fb_full = @splat(0);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_full, k_dt_grad_w, k_dt_grad_h, c.k_ra8_gfx_format_argb8888));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_full, k_dt_grad_w, k_dt_grad_h, c.k_ra8_gfx_format_argb8888));
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&s_dt_src, 8, 8, 0, 0));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.fw_gfx_blit_gray8_dither(null, 8, 8, 0, 0));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.fw_gfx_blit_gray8_dither(&s_dt_src, 0, 8, 0, 0));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.fw_gfx_blit_gray8_dither(&s_dt_src, 8, 0, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&s_dt_src, 8, 8, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_gfx_blit_gray8_dither(null, 8, 8, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_gfx_blit_gray8_dither(&s_dt_src, 0, 8, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_gfx_blit_gray8_dither(&s_dt_src, 8, 0, 0, 0));
 }
 
 test "dither level endpoint/range/monotonic invariants" {
@@ -101,7 +101,7 @@ test "packed gray4 == per-pixel level, correct size" {
     fillHramp(k_dt_grad_w, k_dt_grad_h);
     var size: u32 = 0;
     const err = c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, k_dt_grad_w, k_dt_grad_h, 0, 0, &s_dt_pack, s_dt_pack.len, &size);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), err);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), err);
     try std.testing.expectEqual(@as(u32, (@as(u32, k_dt_grad_w) * @as(u32, k_dt_grad_h) + 1) / 2), size);
 
     var y: i32 = 0;
@@ -137,13 +137,13 @@ test "tiled dither render == whole render (no seam)" {
     }
 
     s_dt_fb_whole = @splat(0);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_whole, k_dt_seam_w, k_dt_seam_h, c.k_ra8_gfx_format_argb8888));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&s_dt_src, k_dt_seam_w, k_dt_seam_h, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_whole, k_dt_seam_w, k_dt_seam_h, c.k_ra8_gfx_format_argb8888));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&s_dt_src, k_dt_seam_w, k_dt_seam_h, 0, 0));
 
     s_dt_fb_tiled = @splat(0);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_tiled, k_dt_seam_w, k_dt_seam_h, c.k_ra8_gfx_format_argb8888));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&left, k_dt_seam_split, k_dt_seam_h, 0, 0));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&right, rw, k_dt_seam_h, k_dt_seam_split, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_tiled, k_dt_seam_w, k_dt_seam_h, c.k_ra8_gfx_format_argb8888));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&left, k_dt_seam_split, k_dt_seam_h, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&right, rw, k_dt_seam_h, k_dt_seam_split, 0));
 
     try std.testing.expectEqualSlices(u8, &s_dt_fb_whole, &s_dt_fb_tiled);
 }
@@ -152,21 +152,21 @@ test "dithered ramp blit matches committed framebuffer golden" {
     defer _ = c.fw_gfx_deinit();
     fillHramp(k_dt_grad_w, k_dt_grad_h);
     s_dt_fb_full = @splat(0);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_full, k_dt_grad_w, k_dt_grad_h, c.k_ra8_gfx_format_argb8888));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&s_dt_src, k_dt_grad_w, k_dt_grad_h, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_init(&s_dt_fb_full, k_dt_grad_w, k_dt_grad_h, c.k_ra8_gfx_format_argb8888));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&s_dt_src, k_dt_grad_w, k_dt_grad_h, 0, 0));
     try std.testing.expectEqual(k_dt_blit_golden, fnv1a(&s_dt_fb_full));
 }
 
 // MC/DC: Decision `if (w <= 0 || h <= 0)` (2 conditions).
 test "packed-dither MC/DC dimension + pointer + capacity guards" {
     var size: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.fw_gfx_dither_gray8_to_gray4(null, 4, 4, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 4, 4, 0, 0, null, s_dt_pack.len, &size));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 4, 4, 0, 0, &s_dt_pack, s_dt_pack.len, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_gfx_dither_gray8_to_gray4(null, 4, 4, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 4, 4, 0, 0, null, s_dt_pack.len, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 4, 4, 0, 0, &s_dt_pack, s_dt_pack.len, null));
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, k_dt_grad_w, k_dt_grad_h, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 0, k_dt_grad_h, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, k_dt_grad_w, 0, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, k_dt_grad_w, k_dt_grad_h, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 0, k_dt_grad_h, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, k_dt_grad_w, 0, 0, 0, &s_dt_pack, s_dt_pack.len, &size));
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_no_mem), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 4, 4, 0, 0, &s_dt_pack, 7, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_no_mem), c.fw_gfx_dither_gray8_to_gray4(&s_dt_src, 4, 4, 0, 0, &s_dt_pack, 7, &size));
 }

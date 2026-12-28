@@ -38,7 +38,7 @@ const TestRmacCovIo = struct {
 
 var s_io: TestRmacCovIo = .{};
 
-fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c) c.ra8_err_t {
+fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestRmacCovIo = @ptrCast(@alignCast(ctx.?));
     if (st.read_fail_en and reg == st.read_fail_reg) {
@@ -51,11 +51,11 @@ fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: [*c]u16) callconv(.c) c.ra8_
             st.regs[k_reg_control] &= ~k_t_bmcr_reset;
         }
     }
-    out[0] = st.regs[reg];
+    out.?.* = st.regs[reg];
     return c.k_ra8_ok;
 }
 
-fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.ra8_err_t {
+fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.Ra8Err {
     _ = phy;
     const st: *TestRmacCovIo = @ptrCast(@alignCast(ctx.?));
     if (st.write_fail_en and reg == st.write_fail_reg) {
@@ -71,8 +71,8 @@ fn prep() void {
     s_io = .{};
 }
 
-fn makeCfg() c.ra8_rmac_phy_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_rmac_phy_cfg_t);
+fn makeCfg() c.Ra8RmacPhyCfg {
+    var cfg = std.mem.zeroes(c.Ra8RmacPhyCfg);
     cfg.io.read = busRead;
     cfg.io.write = busWrite;
     cfg.io.ctx = &s_io;
@@ -128,7 +128,7 @@ test "link_status propagates BMSR read failure" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_open(&cfg));
     s_io.read_fail_en = true;
     s_io.read_fail_reg = k_reg_status;
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_rmac_phy_link_status_get(&lk));
 }
 
@@ -138,7 +138,7 @@ test "link_status resolves 1000Base-T half-duplex from MSR" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_open(&cfg));
     s_io.regs[k_reg_status] = k_bmsr_link_up | k_bmsr_an_complete;
     s_io.regs[k_reg_1000t_status] = k_msr_1000half;
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 1), lk.link_up);
     try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_1000h, lk.speed);
@@ -151,7 +151,7 @@ test "link_status falls through MSR to LPA 100Base-TX full" {
     s_io.regs[k_reg_status] = k_bmsr_link_up | k_bmsr_an_complete;
     s_io.regs[k_reg_1000t_status] = 0x0000;
     s_io.regs[k_reg_an_partner] = k_lpa_100full;
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_100f, lk.speed);
     try std.testing.expectEqual(k_lpa_100full, lk.partner_ability);
@@ -164,7 +164,7 @@ test "link_status resolves LPA 10Base-T full-duplex" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_open(&cfg));
     s_io.regs[k_reg_status] = k_bmsr_link_up | k_bmsr_an_complete;
     s_io.regs[k_reg_an_partner] = k_lpa_10full;
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_10f, lk.speed);
 }
@@ -176,7 +176,7 @@ test "link_status resolves LPA 10Base-T half-duplex" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_open(&cfg));
     s_io.regs[k_reg_status] = k_bmsr_link_up | k_bmsr_an_complete;
     s_io.regs[k_reg_an_partner] = k_lpa_10half;
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_10h, lk.speed);
 }

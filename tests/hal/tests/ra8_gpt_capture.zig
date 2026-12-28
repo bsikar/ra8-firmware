@@ -15,7 +15,7 @@ const k_latched_a: u32 = 0x0001ABCD;
 const k_latched_b: u32 = 0x00027654;
 const k_reserved: u32 = 0x80000000;
 const k_gtwp_lock: u32 = 0x0000A501;
-const k_bad_select: c.ra8_gpt_ccr_sel_t = 9;
+const k_bad_select: c.Ra8GptCcrSel = 9;
 
 fn prepCapture() void {
     c.ra8_fake_mmap_reset();

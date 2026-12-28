@@ -9,7 +9,7 @@ const c = @import("misc_esp_api");
 const k_t_port_channel_last_ok: u8 = 9;
 const k_t_port_channel_first_bad: u8 = 10;
 
-const s_t_good_cfg: c.ra8_esp_hosted_port_cfg_t = .{
+const s_t_good_cfg: c.Ra8EspHostedPortCfg = .{
     .pclk_hz = 100_000_000,
     .sck_hz = 5_000_000,
     .edge_poll_ms = 2,

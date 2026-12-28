@@ -41,26 +41,26 @@ pub fn forC(comptime C: type) type {
 
         pub const k_mut_fault_never: i32 = -1;
 
-        pub const mut_disk_t = extern struct {
-            bytes: [*c]u8 = null,
+        pub const MutDisk = struct {
+            bytes: []u8 = &.{},
             block_count: u32 = 0,
         };
 
-        pub const mut_list_ctx_t = extern struct {
+        pub const MutListCtx = extern struct {
             count: u32 = 0,
         };
 
-        pub var s_disk: mut_disk_t = .{};
+        pub var s_disk: MutDisk = .{};
         pub var s_mut_rd_fail_in: i32 = k_mut_fault_never;
         pub var s_mut_wr_fail_in: i32 = k_mut_fault_never;
 
-        pub fn internal_mut_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
+        pub fn internal_mut_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
             if (s_mut_rd_fail_in == 0) {
                 s_mut_rd_fail_in = k_mut_fault_never;
                 return C.k_ra8_err_out_of_range;
             }
             if (s_mut_rd_fail_in > 0) s_mut_rd_fail_in -= 1;
-            const d: *const mut_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *const MutDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
             const n: usize = @as(usize, count) * k_mut_block_size;
             const off: usize = @as(usize, @intCast(lba)) * k_mut_block_size;
@@ -68,13 +68,13 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_mut_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
+        pub fn internal_mut_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             if (s_mut_wr_fail_in == 0) {
                 s_mut_wr_fail_in = k_mut_fault_never;
                 return C.k_ra8_err_out_of_range;
             }
             if (s_mut_wr_fail_in > 0) s_mut_wr_fail_in -= 1;
-            const d: *mut_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *MutDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
             const n: usize = @as(usize, count) * k_mut_block_size;
             const off: usize = @as(usize, @intCast(lba)) * k_mut_block_size;
@@ -82,14 +82,14 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_mut_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
-            const d: *const mut_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_mut_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+            const d: *const MutDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = k_mut_block_size;
             return C.k_ra8_ok;
         }
 
-        pub const s_backend: C.ra8_fs_backend_t = .{
+        pub const s_backend: C.Ra8FsBackend = .{
             .read_block = @ptrCast(&internal_mut_read),
             .write_block = @ptrCast(&internal_mut_write),
             .get_capacity = @ptrCast(&internal_mut_capacity),
@@ -97,21 +97,21 @@ pub fn forC(comptime C: type) type {
         };
 
         pub fn internal_free_volume() void {
-            if (s_disk.bytes != null) {
-                std.c.free(s_disk.bytes);
-                s_disk.bytes = null;
+            if (s_disk.bytes.len > 0) {
+                std.testing.allocator.free(s_disk.bytes);
+                s_disk.bytes = &.{};
             }
         }
 
         pub fn internal_build_exfat_volume() void {
             internal_free_volume();
             const total: usize = @as(usize, k_mut_blocks_exfat) * k_mut_block_size;
-            s_disk.bytes = @ptrCast(std.c.malloc(total) orelse @panic("malloc failed"));
+            s_disk.bytes = std.testing.allocator.alloc(u8, total) catch @panic("alloc failed");
             s_disk.block_count = k_mut_blocks_exfat;
             @memset(s_disk.bytes[0..total], @intCast(k_mut_fill_byte));
             s_mut_rd_fail_in = k_mut_fault_never;
             s_mut_wr_fail_in = k_mut_fault_never;
-            var opts: C.ra8_fs_format_opts_t = .{};
+            var opts: C.Ra8FsFormatOpts = .{};
             opts.type = C.k_ra8_fs_type_exfat;
             if (C.ra8_fs_format(&s_backend, &opts) != C.k_ra8_ok) @panic("format failed");
         }
@@ -120,18 +120,18 @@ pub fn forC(comptime C: type) type {
             _ = name;
             _ = attr;
             _ = size;
-            const lc: *mut_list_ctx_t = @ptrCast(@alignCast(ctx orelse return));
+            const lc: *MutListCtx = @ptrCast(@alignCast(ctx orelse return));
             lc.count += 1;
         }
 
-        pub fn internal_root_byte(h_in: ?*const C.ra8_fs_mount_t, idx: u32) u32 {
+        pub fn internal_root_byte(h_in: ?*const C.Ra8FsMount, idx: u32) u32 {
             const h = h_in.?;
             const root_lba: u32 = @as(u32, @intCast(h.partition_base_lba + h.first_data_lba)) +
                 @as(u32, @intCast(@as(u64, h.root_cluster - 2) * h.sectors_per_cluster));
             return (root_lba * k_mut_block_size) + (idx * k_mut_entry_bytes);
         }
 
-        pub fn internal_fat_byte(h_in: ?*const C.ra8_fs_mount_t, clus: u32) u32 {
+        pub fn internal_fat_byte(h_in: ?*const C.Ra8FsMount, clus: u32) u32 {
             const h = h_in.?;
             return @as(u32, @intCast((h.partition_base_lba + h.first_fat_lba) * k_mut_block_size)) +
                 @as(u32, @intCast(@as(u64, clus) * 4));
@@ -151,7 +151,7 @@ pub fn forC(comptime C: type) type {
                 (@as(u32, s_disk.bytes[off + 3]) << @intCast(k_mut_shift_byte24));
         }
 
-        pub fn internal_alloc_bitmap_used(h_in: ?*const C.ra8_fs_mount_t) u32 {
+        pub fn internal_alloc_bitmap_used(h_in: ?*const C.Ra8FsMount) u32 {
             const h = h_in.?;
             const entry_off = internal_root_byte(h, k_mut_root_bitmap_idx);
             const bmp_clus = internal_disk_get_u32le(entry_off + k_mut_strm_off_clus);
@@ -167,7 +167,7 @@ pub fn forC(comptime C: type) type {
             return used;
         }
 
-        pub fn internal_alloc_bitmap_fill(h_in: ?*const C.ra8_fs_mount_t) void {
+        pub fn internal_alloc_bitmap_fill(h_in: ?*const C.Ra8FsMount) void {
             const h = h_in.?;
             const entry_off = internal_root_byte(h, k_mut_root_bitmap_idx);
             const bmp_clus = internal_disk_get_u32le(entry_off + k_mut_strm_off_clus);
@@ -178,7 +178,7 @@ pub fn forC(comptime C: type) type {
             @memset(s_disk.bytes[base..][0..bytes], @intCast(k_mut_mask_byte));
         }
 
-        pub fn internal_mark_first_file_as_directory(h: ?*const C.ra8_fs_mount_t) void {
+        pub fn internal_mark_first_file_as_directory(h: ?*const C.Ra8FsMount) void {
             const entry_off = internal_root_byte(h, k_mut_root_file0_idx);
             s_disk.bytes[entry_off + k_mut_file_attr_off] |= @intCast(k_mut_attr_directory);
         }

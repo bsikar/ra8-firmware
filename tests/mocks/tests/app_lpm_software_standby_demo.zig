@@ -11,8 +11,8 @@ fn resetWorld() void {
     c.ra8_fake_mmap_reset();
 }
 
-fn makeDemoCfg() c.ra8_lpm_config_t {
-    var cfg = std.mem.zeroes(c.ra8_lpm_config_t);
+fn makeDemoCfg() c.Ra8LpmConfig {
+    var cfg = std.mem.zeroes(c.Ra8LpmConfig);
     cfg.io_port_keep = false;
     cfg.opa_bus_keep = true;
     cfg.sscr_fast_return = false;

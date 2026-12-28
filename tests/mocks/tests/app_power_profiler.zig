@@ -29,8 +29,8 @@ fn testPpNowUs(ctx: ?*anyopaque) callconv(.c) u64 {
     return s_now_us;
 }
 
-fn makeLpmCfg() c.ra8_lpm_config_t {
-    var cfg = std.mem.zeroes(c.ra8_lpm_config_t);
+fn makeLpmCfg() c.Ra8LpmConfig {
+    var cfg = std.mem.zeroes(c.Ra8LpmConfig);
     cfg.io_port_keep = false;
     cfg.opa_bus_keep = true;
     cfg.sscr_fast_return = true;
@@ -39,8 +39,8 @@ fn makeLpmCfg() c.ra8_lpm_config_t {
     return cfg;
 }
 
-fn makePpCfg() c.fw_power_profile_config_t {
-    var cfg = std.mem.zeroes(c.fw_power_profile_config_t);
+fn makePpCfg() c.FwPowerProfileConfig {
+    var cfg = std.mem.zeroes(c.FwPowerProfileConfig);
     cfg.pulse = null;
     cfg.now_us = testPpNowUs;
     cfg.user_ctx_gpio = null;
@@ -100,7 +100,7 @@ test "power_profiler: cycle 4 modes accumulates time" {
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_ulpt_wake_disarm());
 
-    var stats = std.mem.zeroes(c.fw_power_profile_stats_t);
+    var stats = std.mem.zeroes(c.FwPowerProfileStats);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_get_stats(&stats));
     const active_idx: usize = @intCast(c.k_ra8_power_profile_region_active);
     const standby_idx: usize = @intCast(c.k_ra8_power_profile_region_software_standby);

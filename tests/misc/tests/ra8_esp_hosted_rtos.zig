@@ -11,7 +11,7 @@ const k_t_rtos_ticks_pre_wrap: u32 = 0xFFFFFF00;
 const k_t_rtos_ticks_late_pre_wrap: u32 = 0xFFFFFFF0;
 const k_hosted_block_max_int: i32 = -1;
 
-var s_funcs: c.hosted_osi_funcs_t = std.mem.zeroes(c.hosted_osi_funcs_t);
+var s_funcs: c.HostedOsiFuncs = std.mem.zeroes(c.HostedOsiFuncs);
 var s_timer_hits: u32 = 0;
 var s_thread_arg_seen: ?*const anyopaque = null;
 
@@ -20,7 +20,7 @@ fn internalResetPort() !void {
         _ = c.priv_ra8_esp_hosted_rtos_deinit();
     }
     c.internal_ra8_esp_hosted_tx_shim_reset();
-    s_funcs = std.mem.zeroes(c.hosted_osi_funcs_t);
+    s_funcs = std.mem.zeroes(c.HostedOsiFuncs);
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind(&s_funcs));
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind_pool(&s_funcs));
@@ -117,7 +117,7 @@ test "init reports a refused byte pool" {
 }
 
 test "each binder fills its own rows and rejects a null table" {
-    var table = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var table = std.mem.zeroes(c.HostedOsiFuncs);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_bind(null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_bind_pool(null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_bind_sync(null));

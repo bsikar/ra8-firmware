@@ -49,28 +49,28 @@ const k_fp_dev = [c.k_ra8_dfu_enc_fingerprint_bytes]u8{
     0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xDB, 0xDC,
 };
 
-var s_mock_rsip_err: c.ra8_err_t = c.k_ra8_err_not_supported;
-var s_mock_rsip_slot: c.ra8_dfu_enc_key_slot_t = std.mem.zeroes(c.ra8_dfu_enc_key_slot_t);
-var s_mock_otp_err: c.ra8_err_t = c.k_ra8_err_not_found;
-var s_mock_otp_rec: c.ra8_dfu_enc_key_record_t = std.mem.zeroes(c.ra8_dfu_enc_key_record_t);
-var s_mock_dev_err: c.ra8_err_t = c.k_ra8_err_not_found;
-var s_mock_dev_rec: c.ra8_dfu_enc_key_record_t = std.mem.zeroes(c.ra8_dfu_enc_key_record_t);
+var s_mock_rsip_err: c.Ra8Err = c.k_ra8_err_not_supported;
+var s_mock_rsip_slot: c.Ra8DfuEncKeySlot = std.mem.zeroes(c.Ra8DfuEncKeySlot);
+var s_mock_otp_err: c.Ra8Err = c.k_ra8_err_not_found;
+var s_mock_otp_rec: c.Ra8DfuEncKeyRecord = std.mem.zeroes(c.Ra8DfuEncKeyRecord);
+var s_mock_dev_err: c.Ra8Err = c.k_ra8_err_not_found;
+var s_mock_dev_rec: c.Ra8DfuEncKeyRecord = std.mem.zeroes(c.Ra8DfuEncKeyRecord);
 
-fn mockReadRsip(_: u32, out_slot: [*c]c.ra8_dfu_enc_key_slot_t) callconv(.c) c.ra8_err_t {
+fn mockReadRsip(_: u32, out_slot: ?*c.Ra8DfuEncKeySlot) callconv(.c) c.Ra8Err {
     if (out_slot == null) return c.k_ra8_err_null_ptr;
-    if (s_mock_rsip_err == c.k_ra8_ok) out_slot.* = s_mock_rsip_slot;
+    if (s_mock_rsip_err == c.k_ra8_ok) out_slot.?.* = s_mock_rsip_slot;
     return s_mock_rsip_err;
 }
 
-fn mockReadOtp(out_record: [*c]c.ra8_dfu_enc_key_record_t) callconv(.c) c.ra8_err_t {
+fn mockReadOtp(out_record: ?*c.Ra8DfuEncKeyRecord) callconv(.c) c.Ra8Err {
     if (out_record == null) return c.k_ra8_err_null_ptr;
-    if (s_mock_otp_err == c.k_ra8_ok) out_record.* = s_mock_otp_rec;
+    if (s_mock_otp_err == c.k_ra8_ok) out_record.?.* = s_mock_otp_rec;
     return s_mock_otp_err;
 }
 
-fn mockReadDev(out_record: [*c]c.ra8_dfu_enc_key_record_t) callconv(.c) c.ra8_err_t {
+fn mockReadDev(out_record: ?*c.Ra8DfuEncKeyRecord) callconv(.c) c.Ra8Err {
     if (out_record == null) return c.k_ra8_err_null_ptr;
-    if (s_mock_dev_err == c.k_ra8_ok) out_record.* = s_mock_dev_rec;
+    if (s_mock_dev_err == c.k_ra8_ok) out_record.?.* = s_mock_dev_rec;
     return s_mock_dev_err;
 }
 
@@ -82,48 +82,48 @@ fn allBytesEq(bytes: []const u8, value: u8) bool {
 }
 
 test "ra8_dfu_enc_key: P-256 scalar bounds (MC/DC)" {
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_validate_scalar(null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_validate_scalar(&k_valid_scalar_otp));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_validate_scalar(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_validate_scalar(&k_valid_scalar_otp));
 
     var one: [c.k_ra8_dfu_enc_privkey_bytes]u8 = @splat(0);
     one[k_t_scalar_last_idx] = k_t_byte_one;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_validate_scalar(&one));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_validate_scalar(&one));
 
     var n_minus_1 = k_p256_order_be;
     n_minus_1[k_t_scalar_last_idx] -%= 1;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_validate_scalar(&n_minus_1));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_validate_scalar(&n_minus_1));
 
     const all_zero: [c.k_ra8_dfu_enc_privkey_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&all_zero));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&all_zero));
 
     const all_ff: [c.k_ra8_dfu_enc_privkey_bytes]u8 = @splat(k_t_byte_erased);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&all_ff));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&all_ff));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&k_p256_order_be));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&k_p256_order_be));
 
     var n_plus_1 = k_p256_order_be;
     n_plus_1[k_t_scalar_last_idx] +%= 1;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&n_plus_1));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_validate_scalar(&n_plus_1));
 }
 
 test "ra8_dfu_enc_key: record seal + validation (MC/DC)" {
-    var rec = std.mem.zeroes(c.ra8_dfu_enc_key_record_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_validate(null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_seal(
+    var rec = std.mem.zeroes(c.Ra8DfuEncKeyRecord);
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_validate(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256,
         &k_valid_scalar_otp,
         &k_fp_otp,
         null,
     ));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256,
         null,
         &k_fp_otp,
         &rec,
     ));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256,
         &k_valid_scalar_otp,
@@ -131,12 +131,12 @@ test "ra8_dfu_enc_key: record seal + validation (MC/DC)" {
         &rec,
     ));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_record_validate(&rec));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_record_validate(&rec));
     @memset(std.mem.asBytes(&rec), k_t_byte_erased);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_record_validate(&rec));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_record_validate(&rec));
 
     @memset(std.mem.asBytes(&rec), k_t_byte_sentinel);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_none,
         &k_valid_scalar_otp,
@@ -144,14 +144,14 @@ test "ra8_dfu_enc_key: record seal + validation (MC/DC)" {
         &rec,
     ));
     try testing.expect(allBytesEq(std.mem.asBytes(&rec), 0));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         k_t_unknown_flags,
         &k_valid_scalar_otp,
         &k_fp_otp,
         &rec,
     ));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256,
         &k_p256_order_be,
@@ -159,26 +159,26 @@ test "ra8_dfu_enc_key: record seal + validation (MC/DC)" {
         &rec,
     ));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256,
         &k_valid_scalar_otp,
         &k_fp_otp,
         &rec,
     ));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_record_validate(&rec));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_record_validate(&rec));
 
     var bad = rec;
     bad.magic = k_t_bad_magic;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_validate(&bad));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_validate(&bad));
 
     bad = rec;
     bad.version = k_t_bad_version;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_validate(&bad));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_record_validate(&bad));
 
     bad = rec;
     bad.priv_scalar[k_t_scalar_first_idx] ^= k_t_byte_one;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_crc_mismatch), c.ra8_dfu_enc_key_record_validate(&bad));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_dfu_enc_key_record_validate(&bad));
 
     c.ra8_dfu_enc_key_record_zeroize(&rec);
     c.ra8_dfu_enc_key_record_zeroize(&bad);
@@ -187,31 +187,30 @@ test "ra8_dfu_enc_key: record seal + validation (MC/DC)" {
 test "ra8_dfu_enc_key: default provider OTP provision + read + zeroize" {
     c.ra8_dfu_enc_key_reset_host_otp();
     const prov = c.ra8_dfu_enc_key_default_provider();
-    try testing.expect(prov != null);
     try testing.expectEqual(k_t_allow_dev_no, prov.*.allow_dev);
     try testing.expect(prov.*.read_dev == null);
 
-    var slot = std.mem.zeroes(c.ra8_dfu_enc_key_slot_t);
+    var slot = std.mem.zeroes(c.Ra8DfuEncKeySlot);
     @memset(std.mem.asBytes(&slot), k_t_byte_sentinel);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_load(prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_load(prov, k_t_slot_id, &slot));
     try testing.expect(allBytesEq(std.mem.asBytes(&slot), 0));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_provision_otp(null));
-    const blank_rec = std.mem.zeroes(c.ra8_dfu_enc_key_record_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_provision_otp(&blank_rec));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_provision_otp(null));
+    const blank_rec = std.mem.zeroes(c.Ra8DfuEncKeyRecord);
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_key_provision_otp(&blank_rec));
 
-    var rec = std.mem.zeroes(c.ra8_dfu_enc_key_record_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
+    var rec = std.mem.zeroes(c.Ra8DfuEncKeyRecord);
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256,
         &k_valid_scalar_otp,
         &k_fp_otp,
         &rec,
     ));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_provision_otp(&rec));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_exists), c.ra8_dfu_enc_key_provision_otp(&rec));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_provision_otp(&rec));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_exists), c.ra8_dfu_enc_key_provision_otp(&rec));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_load(prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_load(prov, k_t_slot_id, &slot));
     try testing.expectEqual(@as(u8, c.k_ra8_dfu_enc_backend_otp), slot.backend);
     try testing.expectEqual(k_t_key_id_otp, slot.key_id);
     try testing.expectEqual(@as(u32, c.k_ra8_dfu_enc_flag_ecies_p256), slot.flags);
@@ -229,28 +228,28 @@ test "ra8_dfu_enc_key: default provider OTP provision + read + zeroize" {
 }
 
 test "ra8_dfu_enc_key: provider hierarchy + fail-closed (MC/DC)" {
-    var slot = std.mem.zeroes(c.ra8_dfu_enc_key_slot_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_load(null, k_t_slot_id, &slot));
+    var slot = std.mem.zeroes(c.Ra8DfuEncKeySlot);
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_load(null, k_t_slot_id, &slot));
 
-    var prov = std.mem.zeroes(c.ra8_dfu_enc_key_provider_t);
+    var prov = std.mem.zeroes(c.Ra8DfuEncKeyProvider);
     prov.read_rsip = mockReadRsip;
     prov.read_otp = mockReadOtp;
     prov.read_dev = mockReadDev;
     prov.allow_dev = k_t_allow_dev_yes;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, null));
 
     prov.allow_dev = k_t_allow_dev_bogus;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
     prov.allow_dev = k_t_allow_dev_yes;
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256,
         &k_valid_scalar_otp,
         &k_fp_otp,
         &s_mock_otp_rec,
     ));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_dev,
         c.k_ra8_dfu_enc_flag_ecies_p256 | c.k_ra8_dfu_enc_flag_dev_only,
         &k_valid_scalar_dev,
@@ -258,32 +257,32 @@ test "ra8_dfu_enc_key: provider hierarchy + fail-closed (MC/DC)" {
         &s_mock_dev_rec,
     ));
 
-    s_mock_rsip_slot = std.mem.zeroes(c.ra8_dfu_enc_key_slot_t);
+    s_mock_rsip_slot = std.mem.zeroes(c.Ra8DfuEncKeySlot);
     s_mock_rsip_slot.backend = @intCast(c.k_ra8_dfu_enc_backend_rsip_slot);
     s_mock_rsip_slot.key_id = k_t_key_id_rsip;
     s_mock_rsip_slot.flags = @intCast(c.k_ra8_dfu_enc_flag_ecies_p256);
     s_mock_rsip_err = c.k_ra8_ok;
     s_mock_otp_err = c.k_ra8_ok;
     s_mock_dev_err = c.k_ra8_ok;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
     try testing.expectEqual(@as(u8, c.k_ra8_dfu_enc_backend_rsip_slot), slot.backend);
     try testing.expectEqual(k_t_key_id_rsip, slot.key_id);
     c.ra8_dfu_enc_key_zeroize(&slot);
 
     s_mock_rsip_err = c.k_ra8_err_hw_error;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_hw_error), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
 
     s_mock_rsip_err = c.k_ra8_err_not_supported;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
     try testing.expectEqual(@as(u8, c.k_ra8_dfu_enc_backend_otp), slot.backend);
     try testing.expectEqual(k_t_key_id_otp, slot.key_id);
     c.ra8_dfu_enc_key_zeroize(&slot);
 
     s_mock_otp_rec.priv_scalar[k_t_scalar_first_idx] ^= k_t_byte_one;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_crc_mismatch), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
     s_mock_otp_rec.priv_scalar[k_t_scalar_first_idx] ^= k_t_byte_one;
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
         k_t_key_id_otp,
         c.k_ra8_dfu_enc_flag_ecies_p256 | c.k_ra8_dfu_enc_flag_dev_only,
         &k_valid_scalar_otp,
@@ -291,13 +290,13 @@ test "ra8_dfu_enc_key: provider hierarchy + fail-closed (MC/DC)" {
         &s_mock_otp_rec,
     ));
     prov.allow_dev = k_t_allow_dev_no;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_access_denied), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_access_denied), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
 
     @memset(std.mem.asBytes(&s_mock_otp_rec), k_t_byte_erased);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
 
     prov.allow_dev = k_t_allow_dev_yes;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_load(&prov, k_t_slot_id, &slot));
     try testing.expectEqual(@as(u8, c.k_ra8_dfu_enc_backend_dev_key), slot.backend);
     try testing.expectEqual(k_t_key_id_dev, slot.key_id);
     try testing.expectEqualSlices(u8, &k_valid_scalar_dev, &slot.priv_scalar);

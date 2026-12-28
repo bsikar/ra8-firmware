@@ -19,7 +19,7 @@ const k_app_idx_shram: usize = 4;
 
 fn appResetWorld(dregion: u8) void {
     c.ra8_fake_mmap_reset();
-    var init_regs = std.mem.zeroes(c.r_mpu_regs_t);
+    var init_regs = std.mem.zeroes(c.RMpuRegs);
     init_regs.TYPE = @as(u32, dregion) << 8;
     c.ra8_mpu_regs().* = init_regs;
 }
@@ -33,7 +33,7 @@ fn appMapIsCanonical() bool {
     if (count != k_app_region_count) {
         return false;
     }
-    const shram = &map[k_app_idx_shram];
+    const shram = &map.?[k_app_idx_shram];
     if (shram.base != k_app_shram_base) {
         return false;
     }
@@ -53,7 +53,7 @@ test "mpu_boot_map_hal: apply_boot_map installs the map + enables MPU" {
     try std.testing.expectEqual(true, c.ra8_mpu_is_enabled());
     try std.testing.expectEqual(true, appMapIsCanonical());
 
-    const s: c.r_mpu_regs_t = c.ra8_mpu_regs().*;
+    const s: c.RMpuRegs = c.ra8_mpu_regs().*;
     try std.testing.expectEqual(k_app_mpu_mair0, s.MAIR0);
     try std.testing.expectEqual(@as(u32, 0), s.MAIR1);
     const expected_ctrl: u32 = @as(u32, @intCast(c.k_ra8_mpu_ctrl_enable)) |

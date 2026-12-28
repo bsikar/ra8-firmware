@@ -34,7 +34,7 @@ var s_event: EventRecord = .{};
 
 fn internalEventCb(
     ctx: ?*anyopaque,
-    base: [*c]const u8,
+    base: ?[*]const u8,
     event_id: i32,
     data: ?*const anyopaque,
     data_len: usize,
@@ -76,8 +76,8 @@ fn internalLogDeinit() void {
     c.ra8_log_set_byte_sink(null, null);
 }
 
-const CtxBufferRowFn = *const fn (?*anyopaque, [*c]u8, u16) callconv(.c) c_int;
-const SdioRowFn = *const fn (?*anyopaque, u32, [*c]u8, u16, bool) callconv(.c) c_int;
+const CtxBufferRowFn = *const fn (?*anyopaque, ?[*]u8, u16) callconv(.c) c_int;
+const SdioRowFn = *const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) c_int;
 
 fn internalDriveCtxBufferRow(row: CtxBufferRowFn) !void {
     var ctx: u8 = 0;
@@ -105,7 +105,7 @@ fn internalDriveSdioRow(row: SdioRowFn) !void {
 test "osi completeness scan" {
     internalLogInit();
     defer internalLogDeinit();
-    var table = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var table = std.mem.zeroes(c.HostedOsiFuncs);
 
     try std.testing.expect(!c.priv_ra8_esp_hosted_osi_is_complete(null));
     try std.testing.expect(!c.priv_ra8_esp_hosted_osi_is_complete(&table));
@@ -126,7 +126,7 @@ test "osi completeness scan" {
 test "osi absent binder" {
     internalLogInit();
     defer internalLogDeinit();
-    var table = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var table = std.mem.zeroes(c.HostedOsiFuncs);
 
     c.priv_ra8_esp_hosted_osi_bind_absent(null);
     c.priv_ra8_esp_hosted_osi_bind_absent(&table);
@@ -164,7 +164,7 @@ test "osi absent binder" {
 test "osi absent sdio rows" {
     internalLogInit();
     defer internalLogDeinit();
-    var table = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var table = std.mem.zeroes(c.HostedOsiFuncs);
     var ctx: u8 = 0;
 
     c.priv_ra8_esp_hosted_osi_bind_absent(&table);
@@ -190,7 +190,7 @@ test "osi absent sdio rows" {
 test "osi absent half-duplex spi rows" {
     internalLogInit();
     defer internalLogDeinit();
-    var table = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var table = std.mem.zeroes(c.HostedOsiFuncs);
     var word: u32 = 0;
     var buf: [k_t_osi_payload_bytes]u8 = @splat(0);
 
@@ -222,7 +222,7 @@ test "osi absent half-duplex spi rows" {
 test "osi absent uart rows" {
     internalLogInit();
     defer internalLogDeinit();
-    var table = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var table = std.mem.zeroes(c.HostedOsiFuncs);
     var ctx: u8 = 0;
 
     c.priv_ra8_esp_hosted_osi_bind_absent(&table);
@@ -306,7 +306,7 @@ test "osi event dispatch" {
 test "osi full binder and non-slice rows" {
     internalLogInit();
     defer internalLogDeinit();
-    var table = std.mem.zeroes(c.hosted_osi_funcs_t);
+    var table = std.mem.zeroes(c.HostedOsiFuncs);
     var app_state: u8 = 0;
     var payload: [k_t_osi_payload_bytes]u8 = @splat(0);
 

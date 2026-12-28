@@ -36,7 +36,7 @@ const k_lpm_ulpt_test_loco_stop_bm: u8 = 0x01;
 
 var s_lpm_ulpt_cb_calls: u32 = 0;
 
-fn makeDefaultCfg() c.ra8_lpm_config_t {
+fn makeDefaultCfg() c.Ra8LpmConfig {
     return .{
         .io_port_keep = true,
         .opa_bus_keep = true,
@@ -166,7 +166,7 @@ test "lpm arm_dpsier all four banks" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_lpm_arm_dpsier(@as(c.ra8_lpm_dpsier_idx_t, 5), 0x01),
+        c.ra8_lpm_arm_dpsier(@as(c.Ra8LpmDpsierIdx, 5), 0x01),
     );
 }
 
@@ -182,7 +182,7 @@ test "lpm clear_dpsifr" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_clear_dpsifr(c.k_ra8_lpm_dpsier_idx_3));
     try std.testing.expectEqual(@as(u8, 0), c.ra8_lpm_sysc_reg8(c.k_ra8_lpm_dpsifr3_off).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lpm_clear_dpsifr(@as(c.ra8_lpm_dpsier_idx_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lpm_clear_dpsifr(@as(c.Ra8LpmDpsierIdx, 9)));
 }
 
 test "lpm set_dpsiegr" {
@@ -199,7 +199,7 @@ test "lpm set_dpsiegr" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_lpm_set_dpsiegr(@as(c.ra8_lpm_dpsier_idx_t, 4), 0xFF),
+        c.ra8_lpm_set_dpsiegr(@as(c.Ra8LpmDpsierIdx, 4), 0xFF),
     );
 }
 
@@ -228,7 +228,7 @@ test "lpm snooze_set_end_sources" {
 test "lpm set_ram_retention" {
     c.ra8_fake_mmap_reset();
 
-    var cfg: c.ra8_lpm_ram_retention_t = .{
+    var cfg: c.Ra8LpmRamRetention = .{
         .pdramscr0_bits = @as(u16, c.k_ra8_lpm_pdramscr0_all_keep),
         .cpu0_tcm_keep = true,
         .cpu1_tcm_keep = false,
@@ -264,7 +264,7 @@ test "lpm set_ldo_standby" {
 
     c.ra8_lpm_sysc_reg8(c.k_ra8_lpm_opccr_off).* = 0;
 
-    const cfg: c.ra8_lpm_ldo_cfg_t = .{
+    const cfg: c.Ra8LpmLdoCfg = .{
         .pll1 = c.k_ra8_lpm_ldo_retained,
         .pll2 = c.k_ra8_lpm_ldo_disabled,
         .hoco = c.k_ra8_lpm_ldo_retained,
@@ -293,7 +293,7 @@ test "lpm set_clock_stop / get_clock_stop" {
     c.ra8_fake_mmap_reset();
 
     var v = false;
-    const clocks = [_]c.ra8_lpm_clock_t{
+    const clocks = [_]c.Ra8LpmClock{
         c.k_ra8_lpm_clock_moco,
         c.k_ra8_lpm_clock_hoco,
         c.k_ra8_lpm_clock_loco,
@@ -415,7 +415,7 @@ test "lpm enter sleep bad mode" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_lpm_enter_sleep(@as(c.ra8_sleep_mode_t, k_ra8_lpm_test_bad_mode_value)),
+        c.ra8_lpm_enter_sleep(@as(c.Ra8SleepMode, k_ra8_lpm_test_bad_mode_value)),
     );
     try std.testing.expectEqual(@as(u8, 0), c.ra8_lpm_sysc_reg8(c.k_ra8_lpm_lpscr_off).*);
 }

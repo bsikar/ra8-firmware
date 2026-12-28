@@ -21,9 +21,9 @@ const k_test_paud_ctl_iface_out: u8 = 0x21;
 const s_desc_blob = [k_test_paud_desc_len]u8{ 0x09, 0x04, 0x00, 0x00 };
 
 var s_cb_calls: i32 = 0;
-var s_cb_return: c.ra8_err_t = c.k_ra8_ok;
+var s_cb_return: c.Ra8Err = c.k_ra8_ok;
 
-fn paudCovCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn paudCovCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = setup;
     s_cb_calls += 1;
@@ -84,7 +84,7 @@ test "ra8_usb_paud_handle_setup stalls EP0 when the callback rejects" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_attach_setup_handler(paudCovCb, null));
 
     s_cb_return = c.k_ra8_err_not_supported;
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_test_paud_ctl_iface_out;
     setup.b_request = @intCast(c.k_ra8_paud_req_set_cur);
     setup.w_value = 0;

@@ -29,7 +29,7 @@ fn fillPattern(buf: []u8) void {
 }
 
 fn stageRxFrame(
-    reg: [*c]volatile c.r_canfd_t,
+    reg: ?*volatile c.RCanfd,
     id: u32,
     ptr: u32,
     fdsts: u32,
@@ -50,7 +50,7 @@ test "receive: RFEMP set returns no_data without a pop" {
     const reg = c.ra8_canfd(k_rx_ch0);
     reg.?.*.CFDRFSTS[0] = c.k_ra8_rfsts_bit_empty;
 
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_canfd_receive(k_rx_ch0, &out));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFPCTR[0]);
 }
@@ -71,7 +71,7 @@ test "receive: 64-byte extended FD frame decodes + acks" {
         &data,
     );
 
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_receive(k_rx_ch0, &out));
 
     try std.testing.expectEqual(@as(u8, 1), out.is_extended);
@@ -105,7 +105,7 @@ test "receive: standard classic frame on channel 1" {
 
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFSTS[0] & c.k_ra8_rfsts_bit_empty);
 
-    var out: c.ra8_canfd_frame_t = .{};
+    var out: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_receive(k_rx_ch1, &out));
 
     try std.testing.expectEqual(k_rx_std_id, out.id);

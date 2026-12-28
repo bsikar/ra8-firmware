@@ -11,7 +11,7 @@ const k_t_vccsel_over: u8 = 0x07;
 const k_t_ocp_over: u8 = 0x55;
 const k_t_mode_over: u8 = 0xAA;
 
-fn makeCfgDcdc() hal_vreg.ra8_vreg_cfg_t {
+fn makeCfgDcdc() hal_vreg.Ra8VregCfg {
     return .{
         .mode = hal_vreg.k_ra8_vreg_mode_dcdc,
         .vccsel = c.k_ra8_vreg_vccsel_3v0_to_3v6,
@@ -22,13 +22,13 @@ fn makeCfgDcdc() hal_vreg.ra8_vreg_cfg_t {
     };
 }
 
-fn makeCfgDcdcFast() hal_vreg.ra8_vreg_cfg_t {
+fn makeCfgDcdcFast() hal_vreg.Ra8VregCfg {
     var cfg = makeCfgDcdc();
     cfg.fast_startup = true;
     return cfg;
 }
 
-fn makeCfgLdo() hal_vreg.ra8_vreg_cfg_t {
+fn makeCfgLdo() hal_vreg.Ra8VregCfg {
     return .{
         .mode = hal_vreg.k_ra8_vreg_mode_ldo,
         .vccsel = c.k_ra8_vreg_vccsel_2v7_to_3v0,
@@ -221,7 +221,7 @@ test "vreg get_status decoded" {
     const cfg = makeCfgDcdc();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_init(&cfg));
 
-    var st = std.mem.zeroes(hal_vreg.ra8_vreg_status_t);
+    var st = std.mem.zeroes(hal_vreg.Ra8VregStatus);
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_get_status(&st));
     try std.testing.expectEqual(hal_vreg.k_ra8_vreg_mode_dcdc, st.mode);
     try std.testing.expectEqual(c.k_ra8_vreg_vccsel_3v0_to_3v6, st.vccsel_dec);
@@ -240,7 +240,7 @@ test "vreg get_status decoded (LDO + LV)" {
     const cfg = makeCfgLdo();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_init(&cfg));
 
-    var st = std.mem.zeroes(hal_vreg.ra8_vreg_status_t);
+    var st = std.mem.zeroes(hal_vreg.Ra8VregStatus);
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_get_status(&st));
     try std.testing.expectEqual(hal_vreg.k_ra8_vreg_mode_ldo, st.mode);
     try std.testing.expectEqual(hal_vreg.k_ra8_vreg_lv_p0, st.lv_profile);
@@ -362,7 +362,7 @@ test "vreg MC/DC: set_mode + get_status 2-cond decisions" {
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_set_mode(hal_vreg.k_ra8_vreg_mode_dcdc));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vreg.ra8_vreg_set_mode(99));
 
-    var out = std.mem.zeroes(hal_vreg.ra8_vreg_status_t);
+    var out = std.mem.zeroes(hal_vreg.Ra8VregStatus);
     c.ra8_vreg_dcdcctl().* = 0;
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_get_status(&out));
     try std.testing.expect(!out.dcdc_ready);

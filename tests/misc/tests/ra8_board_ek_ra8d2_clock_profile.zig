@@ -6,17 +6,17 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 
-fn chipIndexOf(kind: c.fw_clock_module_kind_t, index: u8) !u8 {
-    var chip = std.mem.zeroes(c.fw_clock_module_t);
-    const module: c.fw_clock_module_t = .{ .kind = kind, .index = index };
+fn chipIndexOf(kind: c.FwClockModuleKind, index: u8) !u8 {
+    var chip = std.mem.zeroes(c.FwClockModule);
+    const module: c.FwClockModule = .{ .kind = kind, .index = index };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_to_chip(module, &chip));
     try std.testing.expectEqual(kind, chip.kind);
     return chip.index;
 }
 
-fn assertUnwired(kind: c.fw_clock_module_kind_t, index: u8) !void {
-    var chip = std.mem.zeroes(c.fw_clock_module_t);
-    const module: c.fw_clock_module_t = .{ .kind = kind, .index = index };
+fn assertUnwired(kind: c.FwClockModuleKind, index: u8) !void {
+    var chip = std.mem.zeroes(c.FwClockModule);
+    const module: c.FwClockModule = .{ .kind = kind, .index = index };
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_board_clock_profile_to_chip(module, &chip));
 }
 
@@ -75,12 +75,12 @@ test "board clock profile: unwired kinds are refused" {
 test "board clock profile: count agrees with translation" {
     var k: u32 = 0;
     while (k < c.K_FW_CLOCK_MODULE_KIND_COUNT) : (k += 1) {
-        const kind: c.fw_clock_module_kind_t = @intCast(k);
+        const kind: c.FwClockModuleKind = @intCast(k);
         const count = c.ra8_board_clock_profile_count(kind);
         var i: u8 = 0;
         while (i < count) : (i += 1) {
-            var chip = std.mem.zeroes(c.fw_clock_module_t);
-            const module: c.fw_clock_module_t = .{ .kind = kind, .index = i };
+            var chip = std.mem.zeroes(c.FwClockModule);
+            const module: c.FwClockModule = .{ .kind = kind, .index = i };
             try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_to_chip(module, &chip));
         }
         try assertUnwired(kind, count);
@@ -98,36 +98,35 @@ test "board clock profile: kind bounds" {
 }
 
 test "board clock profile: null output is refused" {
-    const module: c.fw_clock_module_t = .{ .kind = c.k_fw_clock_module_uart, .index = 0 };
+    const module: c.FwClockModule = .{ .kind = c.k_fw_clock_module_uart, .index = 0 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_clock_profile_to_chip(module, null));
 }
 
 test "board clock profile: bind" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_clock_profile_bind(null));
-    var clk = std.mem.zeroes(c.fw_clock_t);
+    var clk = std.mem.zeroes(c.FwClock);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_bind(&clk));
     var present: bool = false;
-    const console: c.fw_clock_module_t = .{ .kind = c.k_fw_clock_module_uart, .index = 3 };
+    const console: c.FwClockModule = .{ .kind = c.k_fw_clock_module_uart, .index = 3 };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_has_module(&clk, console, &present));
     try std.testing.expect(present);
-    const can0: c.fw_clock_module_t = .{ .kind = c.k_fw_clock_module_can, .index = 0 };
+    const can0: c.FwClockModule = .{ .kind = c.k_fw_clock_module_can, .index = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_has_module(&clk, can0, &present));
     try std.testing.expect(!present);
 }
 
 test "board clock profile: shared handle matches a hand-bound one" {
-    var mine = std.mem.zeroes(c.fw_clock_t);
+    var mine = std.mem.zeroes(c.FwClock);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_bind(&mine));
 
     const shared = c.ra8_board_clock();
-    try std.testing.expect(shared != null);
     try std.testing.expect(shared.*.bound);
     try std.testing.expectEqual(mine.iface, shared.*.iface);
     try std.testing.expectEqual(mine.ctx, shared.*.ctx);
 
     var present: bool = false;
     var present_2: bool = false;
-    const mikrobus: c.fw_clock_module_t = .{ .kind = c.k_fw_clock_module_uart, .index = 2 };
+    const mikrobus: c.FwClockModule = .{ .kind = c.k_fw_clock_module_uart, .index = 2 };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_has_module(&mine, mikrobus, &present));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_has_module(shared, mikrobus, &present_2));
     try std.testing.expect(present);
@@ -137,12 +136,11 @@ test "board clock profile: shared handle matches a hand-bound one" {
 test "board clock profile: acquisition is idempotent" {
     const first = c.ra8_board_clock();
     const second = c.ra8_board_clock();
-    try std.testing.expect(first != null);
     try std.testing.expectEqual(first, second);
     try std.testing.expect(first.*.bound);
 
     var present: bool = false;
-    const core: c.fw_clock_module_t = .{ .kind = c.k_fw_clock_module_core, .index = 0 };
+    const core: c.FwClockModule = .{ .kind = c.k_fw_clock_module_core, .index = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_has_module(second, core, &present));
     try std.testing.expect(present);
 }

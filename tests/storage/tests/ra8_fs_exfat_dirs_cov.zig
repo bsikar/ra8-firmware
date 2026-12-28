@@ -24,19 +24,19 @@ const k_dcov_path_cap: usize = 160;
 const k_dcov_rd_sweep: u32 = 8;
 const k_dcov_wr_at_mark: i32 = 8;
 
-fn mountFixture() !?*c.ra8_fs_mount_t {
-    var h: ?*c.ra8_fs_mount_t = null;
+fn mountFixture() !?*c.Ra8FsMount {
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_exfat, h.?.type);
     return h;
 }
 
-fn writeSmall(h: ?*c.ra8_fs_mount_t, path: [*c]const u8) !void {
+fn writeSmall(h: ?*c.Ra8FsMount, path: ?[*:0]const u8) !void {
     const buf: [k_dcov_payload]u8 = @splat(k_dcov_seed);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, path, &buf, buf.len));
 }
 
-fn buildTwoClusterDir(h: *const c.ra8_fs_mount_t, tail_type: u8) !void {
+fn buildTwoClusterDir(h: *const c.Ra8FsMount, tail_type: u8) !void {
     const cbytes: u32 = h.sectors_per_cluster * @as(u32, mut_util.k_mut_block_size);
     const len: u32 = cbytes * k_dcov_two;
     const buf = try std.testing.allocator.alloc(u8, len);
@@ -102,8 +102,8 @@ test "exfat dirs cov: a file is not a directory, and depth is bounded" {
     const h = try mountFixture();
 
     try writeSmall(h, "/PLAIN.BIN");
-    var mctx = std.mem.zeroes(mut_util.mut_list_ctx_t);
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var mctx = std.mem.zeroes(mut_util.MutListCtx);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, "/PLAIN.BIN/CHILD"));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rmdir(h, "/PLAIN.BIN/CHILD"));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_listdir(h, "/PLAIN.BIN", mut_util.internal_count_cb, &mctx));
@@ -161,7 +161,7 @@ test "exfat dirs cov: rename refuses the volume root" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rename(h, "/", "/B.BIN"));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_unlink(h, "/"));
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/A.BIN", &st));
 
     dir_util.internal_exfat_verify(h, "rename_refusals");
@@ -173,7 +173,7 @@ test "exfat dirs cov: a failed mkdir leaks no cluster" {
     mut_util.internal_build_exfat_volume();
     const h = try mountFixture();
     const before = mut_util.internal_alloc_bitmap_used(h);
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
 
     mut_util.s_mut_wr_fail_in = k_dcov_wr_zero;
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mkdir(h, "/EARLY"));
@@ -221,7 +221,7 @@ test "exfat dirs cov: a directory grows past one cluster via mkdir" {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, @ptrCast(path.ptr)));
     }
 
-    var counted = std.mem.zeroes(mut_util.mut_list_ctx_t);
+    var counted = std.mem.zeroes(mut_util.MutListCtx);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/FULL", mut_util.internal_count_cb, &counted));
     try std.testing.expectEqual(total, counted.count);
 
@@ -238,7 +238,7 @@ test "exfat dirs cov: a contiguous run walks into its second cluster" {
     try buildTwoClusterDir(h.?, @intCast(dir_util.k_chk_type_eod));
     try std.testing.expectEqual(baseline + k_dcov_two, mut_util.internal_alloc_bitmap_used(h));
 
-    var counted = std.mem.zeroes(mut_util.mut_list_ctx_t);
+    var counted = std.mem.zeroes(mut_util.MutListCtx);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/BIG", mut_util.internal_count_cb, &counted));
     try std.testing.expectEqual(k_dcov_none, counted.count);
 
@@ -257,7 +257,7 @@ test "exfat dirs cov: a run that ends without a marker is empty" {
 
     try buildTwoClusterDir(h.?, k_dcov_remnant);
 
-    var counted = std.mem.zeroes(mut_util.mut_list_ctx_t);
+    var counted = std.mem.zeroes(mut_util.MutListCtx);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/BIG", mut_util.internal_count_cb, &counted));
     try std.testing.expectEqual(k_dcov_none, counted.count);
 
@@ -276,15 +276,15 @@ test "exfat dirs cov: trailing and doubled slashes resolve" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
     try writeSmall(h, "/D/F.BIN");
 
-    var plain = std.mem.zeroes(list_util.name_ctx_t);
-    var slash = std.mem.zeroes(list_util.name_ctx_t);
+    var plain = std.mem.zeroes(list_util.NameCtx);
+    var slash = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dcov_one, list_util.internal_list_names(h, "/D", &plain));
     try std.testing.expectEqual(k_dcov_one, list_util.internal_list_names(h, "/D/", &slash));
     try std.testing.expectEqualStrings(std.mem.sliceTo(&plain.names[0], 0), std.mem.sliceTo(&slash.names[0], 0));
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, "/D/"));
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "//D//F.BIN", &st));
     try std.testing.expect(!st.is_directory);
 
@@ -298,9 +298,9 @@ test "exfat dirs cov: resolution edges" {
     const h = try mountFixture();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(h, "/", c.k_ra8_fs_mode_read, &f));
-    var mctx = std.mem.zeroes(mut_util.mut_list_ctx_t);
+    var mctx = std.mem.zeroes(mut_util.MutListCtx);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_listdir(h, "/NOPE/SUB", mut_util.internal_count_cb, &mctx));
 
     var over: [k_dcov_path_cap]u8 = @splat(0);
@@ -326,7 +326,7 @@ test "exfat dirs cov: a read fault during rmdir costs nothing" {
         try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_rmdir(h, "/D"));
         mut_util.s_mut_rd_fail_in = mut_util.k_mut_fault_never;
 
-        var st = std.mem.zeroes(c.ra8_fs_stat_t);
+        var st = std.mem.zeroes(c.Ra8FsStat);
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/D", &st));
         try std.testing.expect(st.is_directory);
         try std.testing.expectEqual(before, mut_util.internal_alloc_bitmap_used(h));
@@ -347,7 +347,7 @@ test "exfat dirs cov: a write fault during rmdir frees nothing" {
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_rmdir(h, "/D"));
     mut_util.s_mut_wr_fail_in = mut_util.k_mut_fault_never;
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/D", &st));
     try std.testing.expect(st.is_directory);
     try std.testing.expectEqual(before, mut_util.internal_alloc_bitmap_used(h));
@@ -366,7 +366,7 @@ test "exfat dirs cov: mkdir allocation failures" {
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mkdir(h, "/MARK"));
     mut_util.s_mut_wr_fail_in = mut_util.k_mut_fault_never;
     try std.testing.expectEqual(before, mut_util.internal_alloc_bitmap_used(h));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/MARK", &st));
     dir_util.internal_exfat_verify(h, "mkdir_bitmap_mark_failure");
 

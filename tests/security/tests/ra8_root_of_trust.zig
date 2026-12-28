@@ -46,11 +46,11 @@ fn writeU32Le(buf: []u8, off: usize, val: u32) void {
     buf[off + 3] = @truncate((val >> k_t_le32_hi_shift) & k_t_byte_mask);
 }
 
-fn buildSignedTrailer(body: []const u8, out: *c.ra8_rot_trailer_t) !void {
+fn buildSignedTrailer(body: []const u8, out: *c.Ra8RotTrailer) !void {
     ensurePsaInit();
     var digest: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
     var dlen: usize = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_hash_compute(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_hash_compute(
         c.k_ra8_psa_alg_sha_256,
         body.ptr,
         body.len,
@@ -59,16 +59,16 @@ fn buildSignedTrailer(body: []const u8, out: *c.ra8_rot_trailer_t) !void {
         &dlen,
     ));
 
-    var rootkey: [*c]const u8 = null;
+    var rootkey: ?[*]const u8 = null;
     var rootlen: u32 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_root_public_key(&rootkey, &rootlen));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_root_public_key(&rootkey, &rootlen));
 
-    var sattr = std.mem.zeroes(c.fw_psa_key_attr_t);
+    var sattr = std.mem.zeroes(c.FwPsaKeyAttr);
     sattr.type = c.k_ra8_psa_key_type_ecc_p256_priv;
     sattr.alg = c.k_ra8_psa_alg_ecdsa_sha_256;
     sattr.usage = c.k_ra8_psa_usage_sign;
-    var signer: c.fw_psa_key_t = null;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_key_import(&signer, &sattr, rootkey, rootlen));
+    var signer: c.FwPsaKey = null;
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_key_import(&signer, &sattr, rootkey, rootlen));
 
     var sig: [c.k_ra8_rot_sig_bytes]u8 = @splat(0);
     var siglen: usize = 0;
@@ -80,7 +80,7 @@ fn buildSignedTrailer(body: []const u8, out: *c.ra8_rot_trailer_t) !void {
 
     var signed_material: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
     var bound_len: usize = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_hash_compute(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_hash_compute(
         c.k_ra8_psa_alg_sha_256,
         &combined,
         combined.len,
@@ -88,7 +88,7 @@ fn buildSignedTrailer(body: []const u8, out: *c.ra8_rot_trailer_t) !void {
         signed_material.len,
         &bound_len,
     ));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_sign_hash(
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_sign_hash(
         signer,
         c.k_ra8_psa_alg_ecdsa_sha_256,
         &signed_material,
@@ -99,7 +99,7 @@ fn buildSignedTrailer(body: []const u8, out: *c.ra8_rot_trailer_t) !void {
     ));
     _ = c.fw_psa_key_destroy(signer);
 
-    out.* = std.mem.zeroes(c.ra8_rot_trailer_t);
+    out.* = std.mem.zeroes(c.Ra8RotTrailer);
     out.magic = @intCast(c.k_ra8_rot_trailer_magic);
     out.version = @intCast(c.k_ra8_rot_version);
     out.img_version = k_test_rot_img_ver;
@@ -118,141 +118,141 @@ fn fillBody(body: []u8) void {
 test "ra8_rot: valid signature -> launch allowed" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var trailer: c.ra8_rot_trailer_t = undefined;
+    var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: invalid signature -> denied" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var trailer: c.ra8_rot_trailer_t = undefined;
+    var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
     trailer.sig[0] ^= k_t_byte_mask;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_crc_mismatch), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: forged img_version -> denied" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var trailer: c.ra8_rot_trailer_t = undefined;
+    var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
     trailer.img_version +%= 1;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_crc_mismatch), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: tampered body (hash mismatch) -> denied" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var trailer: c.ra8_rot_trailer_t = undefined;
+    var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
     body[0] ^= k_t_tamper_mask;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_checksum_mismatch), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: missing trailer / body -> denied" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var trailer: c.ra8_rot_trailer_t = undefined;
+    var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_rot_verify_image(&body, k_test_rot_body_len, null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_rot_verify_image(null, k_test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_verify_image(&body, k_test_rot_body_len, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_verify_image(null, k_test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: trailer magic/version (MC/DC)" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var good: c.ra8_rot_trailer_t = undefined;
+    var good: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &good);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &good));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &good));
 
     var bad_magic = good;
     bad_magic.magic = k_test_rot_bad_magic;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &bad_magic));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &bad_magic));
 
     var bad_ver = good;
     bad_ver.version = k_test_rot_bad_ver;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &bad_ver));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &bad_ver));
 }
 
 test "ra8_rot: body_len sanity/cross-check (MC/DC)" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var good: c.ra8_rot_trailer_t = undefined;
+    var good: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &good);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &good));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &good));
 
     var zero = good;
     zero.body_len = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, 0, &zero));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, 0, &zero));
 
     var toobig = good;
     toobig.body_len = @as(u32, c.k_ra8_rot_body_max) + 1;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, @as(u32, c.k_ra8_rot_body_max) + 1, &toobig));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, @as(u32, c.k_ra8_rot_body_max) + 1, &toobig));
 
     var mismatch = good;
     mismatch.body_len = k_test_rot_body_len / 2;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &mismatch));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &mismatch));
 }
 
 test "ra8_rot: sig_len sanity (MC/DC)" {
     var body: [k_test_rot_body_len]u8 = undefined;
     fillBody(&body);
-    var good: c.ra8_rot_trailer_t = undefined;
+    var good: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &good);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &good));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &good));
 
     var zero = good;
     zero.sig_len = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &zero));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &zero));
 
     var toobig = good;
     toobig.sig_len = k_test_rot_siglen_hi;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &toobig));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, k_test_rot_body_len, &toobig));
 }
 
 test "ra8_rot: trailer_after + root_public_key accessors" {
     ensurePsaInit();
-    var image: [k_test_rot_body_len + @sizeOf(c.ra8_rot_trailer_t)]u8 align(@alignOf(c.ra8_rot_trailer_t)) =
+    var image: [k_test_rot_body_len + @sizeOf(c.Ra8RotTrailer)]u8 align(@alignOf(c.Ra8RotTrailer)) =
         @splat(0);
 
     const at = c.ra8_rot_trailer_after(&image, k_test_rot_body_len);
     try testing.expectEqual(@intFromPtr(&image) + k_test_rot_body_len, @intFromPtr(at));
 
-    try testing.expectEqual(@as(?*const c.ra8_rot_trailer_t, null), c.ra8_rot_trailer_after(null, k_test_rot_body_len));
-    try testing.expectEqual(@as(?*const c.ra8_rot_trailer_t, null), c.ra8_rot_trailer_after(&image, 0));
-    try testing.expectEqual(@as(?*const c.ra8_rot_trailer_t, null), c.ra8_rot_trailer_after(&image, @as(u32, c.k_ra8_rot_body_max) + 1));
+    try testing.expectEqual(@as(?*const c.Ra8RotTrailer, null), c.ra8_rot_trailer_after(null, k_test_rot_body_len));
+    try testing.expectEqual(@as(?*const c.Ra8RotTrailer, null), c.ra8_rot_trailer_after(&image, 0));
+    try testing.expectEqual(@as(?*const c.Ra8RotTrailer, null), c.ra8_rot_trailer_after(&image, @as(u32, c.k_ra8_rot_body_max) + 1));
 
-    var key: [*c]const u8 = null;
+    var key: ?[*]const u8 = null;
     var len: u32 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_root_public_key(&key, &len));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_root_public_key(&key, &len));
     try testing.expect(key != null);
     try testing.expectEqual(@as(u32, c.k_ra8_rot_pubkey_bytes), len);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_rot_root_public_key(null, &len));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_rot_root_public_key(&key, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_root_public_key(null, &len));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_root_public_key(&key, null));
 }
 
 test "ra8_rot: body_len-from-header path (genuine / tampered / lied len)" {
-    var img: [k_test_ns_body_len + @sizeOf(c.ra8_rot_trailer_t)]u8 align(@alignOf(c.ra8_rot_trailer_t)) =
+    var img: [k_test_ns_body_len + @sizeOf(c.Ra8RotTrailer)]u8 align(@alignOf(c.Ra8RotTrailer)) =
         @splat(0);
     fillBody(img[0..k_test_ns_body_len]);
     writeU32Le(&img, k_test_ns_hdr_off, k_test_ns_magic);
     writeU32Le(&img, k_test_ns_hdr_off + 4, k_test_ns_body_len);
 
-    const trailer_ptr: *c.ra8_rot_trailer_t = @ptrCast(@alignCast(&img[k_test_ns_body_len]));
+    const trailer_ptr: *c.Ra8RotTrailer = @ptrCast(@alignCast(&img[k_test_ns_body_len]));
     try buildSignedTrailer(img[0..k_test_ns_body_len], trailer_ptr);
 
     const len = readU32Le(&img, k_test_ns_hdr_off + 4);
     try testing.expectEqual(k_test_ns_body_len, len);
     const trailer = c.ra8_rot_trailer_after(&img, len);
     try testing.expectEqual(@intFromPtr(&img[k_test_ns_body_len]), @intFromPtr(trailer));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_verify_image(&img, len, trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&img, len, trailer));
 
     img[k_test_ns_tamper_off] ^= k_t_tamper_mask;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_checksum_mismatch), c.ra8_rot_verify_image(&img, len, trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_rot_verify_image(&img, len, trailer));
     img[k_test_ns_tamper_off] ^= k_t_tamper_mask;
 
     const wrong = c.ra8_rot_trailer_after(&img, k_test_ns_lied_len);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&img, k_test_ns_lied_len, wrong));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&img, k_test_ns_lied_len, wrong));
 }

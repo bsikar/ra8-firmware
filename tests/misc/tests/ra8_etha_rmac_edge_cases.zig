@@ -22,7 +22,7 @@ fn internalDefaultEthaCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
     };
 }
 
-fn internalDefaultRmacCfg() c.ra8_rmac_config_t {
+fn internalDefaultRmacCfg() c.Ra8RmacConfig {
     return .{
         .rx_filter = soc.rmac.k_ra8_rmac_mrafc_unicast_match,
         .err_irq_enable = 0,
@@ -68,7 +68,7 @@ test "rmac auto_neg_wait timeout leaves status registers consistent" {
     internalPrep();
     const cfg = internalDefaultRmacCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(soc.rmac.k_ra8_rmac_port_0, &cfg));
-    var lk: c.ra8_rmac_phy_link_t = .{
+    var lk: c.Ra8RmacPhyLink = .{
         .up = true,
         .speed = c.k_ra8_rmac_phy_speed_100_fd,
     };

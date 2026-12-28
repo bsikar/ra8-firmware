@@ -46,12 +46,12 @@ const s_sample_desc = [_]u8{
 
 var s_setup_cb_calls: i32 = 0;
 var s_setup_cb_last_breq: u8 = 0;
-var s_setup_cb_return_code: c.ra8_err_t = c.k_ra8_ok;
+var s_setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
 
-fn testSetupCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_setup_cb_calls += 1;
-    s_setup_cb_last_breq = setup.*.b_request;
+    s_setup_cb_last_breq = setup.?.*.b_request;
     return s_setup_cb_return_code;
 }
 
@@ -68,7 +68,7 @@ test "ra8_usb_paud_init seeds 48 kHz / stereo / 16-bit" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_init(c.k_ra8_usb_speed_fs));
 
-    var fmt = std.mem.zeroes(c.ra8_usb_paud_format_t);
+    var fmt = std.mem.zeroes(c.Ra8UsbPaudFormat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_get_format(&fmt));
     try std.testing.expectEqual(@as(u32, 48000), fmt.sample_rate_hz);
     try std.testing.expectEqual(@as(u8, 2), fmt.channels);
@@ -97,9 +97,9 @@ test "PAUD API rejects calls before init" {
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
-    var fmt = std.mem.zeroes(c.ra8_usb_paud_format_t);
+    var fmt = std.mem.zeroes(c.Ra8UsbPaudFormat);
     var vol: i16 = 0;
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_paud_close());
     try std.testing.expectEqual(
@@ -120,7 +120,7 @@ test "ra8_usb_paud_set_format validates triplet" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_init(c.k_ra8_usb_speed_fs));
 
-    var bad = c.ra8_usb_paud_format_t{
+    var bad = c.Ra8UsbPaudFormat{
         .sample_rate_hz = 0,
         .channels = 2,
         .bytes_per_sample = 2,
@@ -138,14 +138,14 @@ test "ra8_usb_paud_set_format validates triplet" {
     bad.bytes_per_sample = k_t_bytes_per_sample_bad;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_paud_set_format(bad));
 
-    const good = c.ra8_usb_paud_format_t{
+    const good = c.Ra8UsbPaudFormat{
         .sample_rate_hz = k_t_rate_high,
         .channels = 1,
         .bytes_per_sample = 3,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_set_format(good));
 
-    var out = std.mem.zeroes(c.ra8_usb_paud_format_t);
+    var out = std.mem.zeroes(c.Ra8UsbPaudFormat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_get_format(&out));
     try std.testing.expectEqual(@as(u32, 96000), out.sample_rate_hz);
     try std.testing.expectEqual(@as(u8, 1), out.channels);
@@ -167,7 +167,7 @@ test "ra8_usb_paud_handle_setup dispatches SET_CUR to callback" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_attach_setup_handler(testSetupCb, null));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_class_out;
     setup.b_request = @intCast(c.k_ra8_paud_req_set_cur);
     setup.w_value = @as(u16, @intCast(c.k_ra8_paud_ctl_volume)) << 8;
@@ -188,7 +188,7 @@ test "ra8_usb_paud_handle_setup rejects non-class / unknown / NULL" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_std_in;
     setup.b_request = 0x06;
     setup.w_value = 0;
@@ -232,7 +232,7 @@ fn paudMcdcSendFrame(buf: [*]u8) !void {
 }
 
 fn paudMcdcSetFormat() !void {
-    var fmt = c.ra8_usb_paud_format_t{
+    var fmt = c.Ra8UsbPaudFormat{
         .sample_rate_hz = k_t_rate_supported,
         .channels = 2,
         .bytes_per_sample = 2,
@@ -251,7 +251,7 @@ fn paudMcdcSetFormat() !void {
 
 fn paudMcdcSetupEnvelope() !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_attach_setup_handler(testSetupCb, null));
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_test_paud_iface_in;
     setup.b_request = @intCast(c.k_ra8_paud_req_set_cur);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_handle_setup(&setup));
@@ -266,7 +266,7 @@ fn paudMcdcSetupEnvelope() !void {
 }
 
 fn paudMcdcSetupRequests() !void {
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_test_paud_iface_in;
     const requests = [_]u8{
         @intCast(c.k_ra8_paud_req_set_cur),

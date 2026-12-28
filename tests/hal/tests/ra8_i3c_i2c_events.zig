@@ -9,7 +9,7 @@ const c = @import("hal_part1_api");
 const k_ra8_i3c_i2c_test_target: u8 = 0x50;
 const k_ra8_i3c_i2c_test_ch_oor: u8 = 1;
 
-const s_iic_b_cfg: c.ra8_i3c_i2c_cfg_t = .{
+const s_iic_b_cfg: c.Ra8I3cI2cCfg = .{
     .bus_hz = @intCast(c.k_ra8_i3c_i2c_speed_fast),
     .pclka_hz = 60_000_000,
 };

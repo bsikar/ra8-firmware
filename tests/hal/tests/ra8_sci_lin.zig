@@ -52,7 +52,7 @@ const k_lin_csum_empty: u8 = 0xFF;
 const s_csum_data_a = [_]u8{ 0x55, 0x93, 0xE5 };
 const s_csum_data_b = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
 
-const k_lin_cfg: c.ra8_sci_lin_cfg_t = .{
+const k_lin_cfg: c.Ra8SciLinCfg = .{
     .uart = .{
         .baud = 19200,
         .data_bits = c.k_ra8_sci_data_8,
@@ -65,7 +65,7 @@ const k_lin_cfg: c.ra8_sci_lin_cfg_t = .{
     .break_field_len = k_lin_test_break_len,
 };
 
-const k_lin_cfg_responder: c.ra8_sci_lin_cfg_t = .{
+const k_lin_cfg_responder: c.Ra8SciLinCfg = .{
     .uart = .{
         .baud = 19200,
         .data_bits = c.k_ra8_sci_data_8,
@@ -90,18 +90,18 @@ test "ra8_sci_lin_init: Simple-LIN register image" {
     const reg = c.ra8_sci(k_lin_test_channel);
     try std.testing.expect(reg != null);
 
-    const mod = (reg.*.CCR3 & @as(u32, c.k_ra8_sci_ccr3_mask_mod)) >> @intCast(c.k_ra8_sci_ccr3_shift_mod);
+    const mod = (reg.?.*.CCR3 & @as(u32, c.k_ra8_sci_ccr3_mask_mod)) >> @intCast(c.k_ra8_sci_ccr3_shift_mod);
     try std.testing.expectEqual(@as(u32, c.k_ra8_sci_ccr3_mod_simple_lin), mod);
-    try std.testing.expect((reg.*.CCR3 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr3_bit_lsbf))) != 0);
-    try std.testing.expect((reg.*.CCR3 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr3_bit_bpen))) != 0);
+    try std.testing.expect((reg.?.*.CCR3 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr3_bit_lsbf))) != 0);
+    try std.testing.expect((reg.?.*.CCR3 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr3_bit_bpen))) != 0);
 
-    try std.testing.expect((reg.*.XCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr0_bit_bfe))) != 0);
+    try std.testing.expect((reg.?.*.XCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr0_bit_bfe))) != 0);
     try std.testing.expectEqual(
         k_lin_test_tcss_div16,
-        reg.*.XCR0 & (@as(u32, c.k_ra8_sci_xcr0_tcss_div64) << @intCast(c.k_ra8_sci_xcr0_shift_tcss)),
+        reg.?.*.XCR0 & (@as(u32, c.k_ra8_sci_xcr0_tcss_div64) << @intCast(c.k_ra8_sci_xcr0_shift_tcss)),
     );
-    try std.testing.expectEqual(k_lin_test_xcr2_image, reg.*.XCR2);
-    try std.testing.expectEqual(k_lin_test_ccr0_te_re, reg.*.CCR0);
+    try std.testing.expectEqual(k_lin_test_xcr2_image, reg.?.*.XCR2);
+    try std.testing.expectEqual(k_lin_test_ccr0_te_re, reg.?.*.CCR0);
 }
 
 test "ra8_sci_lin_init: validation guards" {
@@ -114,15 +114,15 @@ test "ra8_sci_lin_init: validation guards" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_lin_init(k_lin_test_channel, &bad_break));
 
     var bad_clk_lo = k_lin_cfg;
-    bad_clk_lo.timer_clk = @as(c.ra8_sci_lin_timer_clk_t, k_lin_test_bad_clk_lo);
+    bad_clk_lo.timer_clk = @as(c.Ra8SciLinTimerClk, k_lin_test_bad_clk_lo);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_lin_init(k_lin_test_channel, &bad_clk_lo));
 
     var bad_clk_hi = k_lin_cfg;
-    bad_clk_hi.timer_clk = @as(c.ra8_sci_lin_timer_clk_t, k_lin_test_bad_clk_hi);
+    bad_clk_hi.timer_clk = @as(c.Ra8SciLinTimerClk, k_lin_test_bad_clk_hi);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_lin_init(k_lin_test_channel, &bad_clk_hi));
 
     var bad_role = k_lin_cfg;
-    bad_role.role = @as(c.ra8_sci_lin_role_t, k_lin_test_bad_role);
+    bad_role.role = @as(c.Ra8SciLinRole, k_lin_test_bad_role);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_lin_init(k_lin_test_channel, &bad_role));
 }
 
@@ -132,13 +132,13 @@ test "ra8_sci_lin_init: responder register image" {
     const reg = c.ra8_sci(k_lin_test_channel);
     try std.testing.expect(reg != null);
 
-    const mod = (reg.*.CCR3 & @as(u32, c.k_ra8_sci_ccr3_mask_mod)) >> @intCast(c.k_ra8_sci_ccr3_shift_mod);
+    const mod = (reg.?.*.CCR3 & @as(u32, c.k_ra8_sci_ccr3_mask_mod)) >> @intCast(c.k_ra8_sci_ccr3_shift_mod);
     try std.testing.expectEqual(@as(u32, c.k_ra8_sci_ccr3_mod_simple_lin), mod);
-    try std.testing.expect((reg.*.XCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr0_bit_bfe))) != 0);
+    try std.testing.expect((reg.?.*.XCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr0_bit_bfe))) != 0);
 
-    try std.testing.expectEqual(k_lin_test_xcr1_responder, reg.*.XCR1);
-    try std.testing.expect((reg.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_sdst))) != 0);
-    try std.testing.expect((reg.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_bmen))) != 0);
+    try std.testing.expectEqual(k_lin_test_xcr1_responder, reg.?.*.XCR1);
+    try std.testing.expect((reg.?.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_sdst))) != 0);
+    try std.testing.expect((reg.?.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_bmen))) != 0);
 }
 
 test "ra8_sci_lin_send_break: XCR1.TCST trigger" {
@@ -146,7 +146,7 @@ test "ra8_sci_lin_send_break: XCR1.TCST trigger" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_init(k_lin_test_channel, &k_lin_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_send_break(k_lin_test_channel));
     const reg = c.ra8_sci(k_lin_test_channel);
-    try std.testing.expect((reg.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_tcst))) != 0);
+    try std.testing.expect((reg.?.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_tcst))) != 0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sci_lin_send_break(k_lin_test_channel_bad));
 }
 
@@ -154,11 +154,11 @@ test "ra8_sci_lin_send_header: break + sync + PID" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_init(k_lin_test_channel, &k_lin_cfg));
     const reg = c.ra8_sci(k_lin_test_channel);
-    reg.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
+    reg.?.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_send_header(k_lin_test_channel, k_lin_id_3d));
-    try std.testing.expect((reg.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_tcst))) != 0);
-    try std.testing.expectEqual(@as(u32, k_lin_pid_3d), reg.*.TDR & @as(u32, c.k_ra8_sci_tdr_mask_data8));
+    try std.testing.expect((reg.?.*.XCR1 & (@as(u32, 1) << @intCast(c.k_ra8_sci_xcr1_bit_tcst))) != 0);
+    try std.testing.expectEqual(@as(u32, k_lin_pid_3d), reg.?.*.TDR & @as(u32, c.k_ra8_sci_tdr_mask_data8));
 }
 
 test "ra8_sci_lin_send_header: guards + timeout" {
@@ -167,7 +167,7 @@ test "ra8_sci_lin_send_header: guards + timeout" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sci_lin_send_header(k_lin_test_channel_bad, k_lin_id_00));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_lin_send_header(k_lin_test_channel, k_lin_id_bad));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).*.CSR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).?.*.CSR));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sci_lin_send_header(k_lin_test_channel, k_lin_id_00));
 }
 
@@ -177,11 +177,11 @@ test "ra8_sci_lin_break_detected: XSR0.BFDF read" {
     const reg = c.ra8_sci(k_lin_test_channel);
 
     var detected: bool = true;
-    reg.*.XSR0 = 0;
+    reg.?.*.XSR0 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_break_detected(k_lin_test_channel, &detected));
     try std.testing.expect(!detected);
 
-    reg.*.XSR0 = @as(u32, 1) << @intCast(c.k_ra8_sci_xsr0_bit_bfdf);
+    reg.?.*.XSR0 = @as(u32, 1) << @intCast(c.k_ra8_sci_xsr0_bit_bfdf);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_break_detected(k_lin_test_channel, &detected));
     try std.testing.expect(detected);
 
@@ -194,10 +194,10 @@ test "ra8_sci_lin_wait_break: poll XSR0.BFDF" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_init(k_lin_test_channel, &k_lin_cfg_responder));
     const reg = c.ra8_sci(k_lin_test_channel);
 
-    reg.*.XSR0 = @as(u32, 1) << @intCast(c.k_ra8_sci_xsr0_bit_bfdf);
+    reg.?.*.XSR0 = @as(u32, 1) << @intCast(c.k_ra8_sci_xsr0_bit_bfdf);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_wait_break(k_lin_test_channel));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).*.XSR0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).?.*.XSR0));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sci_lin_wait_break(k_lin_test_channel));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sci_lin_wait_break(k_lin_test_channel_bad));
 }
@@ -207,9 +207,9 @@ test "ra8_sci_lin_clear_status: XFCLR clear-all" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_init(k_lin_test_channel, &k_lin_cfg_responder));
     const reg = c.ra8_sci(k_lin_test_channel);
 
-    reg.*.XFCLR = 0;
+    reg.?.*.XFCLR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_clear_status(k_lin_test_channel));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sci_xfclr_default), reg.*.XFCLR);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_sci_xfclr_default), reg.?.*.XFCLR);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sci_lin_clear_status(k_lin_test_channel_bad));
 }
 
@@ -265,7 +265,7 @@ test "ra8_sci_lin_checksum: validation guards" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_sci_lin_checksum(@as(c.ra8_sci_lin_checksum_mode_t, k_lin_test_bad_clk_hi), k_lin_csum_pid, &s_csum_data_a, s_csum_data_a.len, &cs),
+        c.ra8_sci_lin_checksum(@as(c.Ra8SciLinChecksumMode, k_lin_test_bad_clk_hi), k_lin_csum_pid, &s_csum_data_a, s_csum_data_a.len, &cs),
     );
 }
 
@@ -293,12 +293,12 @@ test "ra8_sci_lin_send_response: data + checksum" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_init(k_lin_test_channel, &k_lin_cfg));
     const reg = c.ra8_sci(k_lin_test_channel);
 
-    reg.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
+    reg.?.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_sci_lin_send_response(k_lin_test_channel, c.k_ra8_sci_lin_checksum_classic, k_lin_csum_pid, &s_csum_data_b, k_lin_resp_len),
     );
-    try std.testing.expectEqual(@as(u32, k_lin_csum_classic_b), reg.*.TDR & @as(u32, c.k_ra8_sci_tdr_mask_data8));
+    try std.testing.expectEqual(@as(u32, k_lin_csum_classic_b), reg.?.*.TDR & @as(u32, c.k_ra8_sci_tdr_mask_data8));
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -317,7 +317,7 @@ test "ra8_sci_lin_send_response: data + checksum" {
         c.ra8_sci_lin_send_response(k_lin_test_channel, c.k_ra8_sci_lin_checksum_classic, k_lin_csum_pid, null, k_lin_resp_len),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).*.CSR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).?.*.CSR));
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_sci_lin_send_response(k_lin_test_channel, c.k_ra8_sci_lin_checksum_classic, k_lin_csum_pid, &s_csum_data_b, k_lin_resp_len),
@@ -329,8 +329,8 @@ test "ra8_sci_lin_read_response: data + checksum" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_init(k_lin_test_channel, &k_lin_cfg_responder));
     const reg = c.ra8_sci(k_lin_test_channel);
 
-    reg.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_rdrf);
-    reg.*.RDR = k_lin_resp_rx_byte;
+    reg.?.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_rdrf);
+    reg.?.*.RDR = k_lin_resp_rx_byte;
     var data: [k_lin_resp_len]u8 = @splat(0);
     var checksum: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_lin_read_response(k_lin_test_channel, &data, k_lin_resp_len, &checksum));
@@ -345,7 +345,7 @@ test "ra8_sci_lin_read_response: data + checksum" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_lin_read_response(k_lin_test_channel, &data, k_lin_resp_bad_len0, &checksum));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_lin_read_response(k_lin_test_channel, &data, k_lin_resp_bad_len9, &checksum));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).*.CSR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(k_lin_test_channel).?.*.CSR));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sci_lin_read_response(k_lin_test_channel, &data, k_lin_resp_len, &checksum));
 }
 
@@ -371,6 +371,6 @@ test "ra8_sci_lin_check_response: verify checksum" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_sci_lin_check_response(@as(c.ra8_sci_lin_checksum_mode_t, k_lin_test_bad_clk_hi), k_lin_csum_pid, &s_csum_data_b, k_lin_resp_len, k_lin_csum_classic_b, &valid),
+        c.ra8_sci_lin_check_response(@as(c.Ra8SciLinChecksumMode, k_lin_test_bad_clk_hi), k_lin_csum_pid, &s_csum_data_b, k_lin_resp_len, k_lin_csum_classic_b, &valid),
     );
 }

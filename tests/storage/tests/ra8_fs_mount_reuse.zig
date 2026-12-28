@@ -4,12 +4,12 @@ const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const k_reuse_blocks: u64 = 131072;
 
-fn formatAndMount(fs_type: c.ra8_fs_type_t, label: [*:0]const u8) !*c.ra8_fs_mount_t {
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+fn formatAndMount(fs_type: c.Ra8FsType, label: [*:0]const u8) !*c.Ra8FsMount {
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = fs_type;
     opts.label = label;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     try std.testing.expect(h != null);
     try std.testing.expectEqual(fs_type, h.?.type);

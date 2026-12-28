@@ -18,12 +18,12 @@ const k_ra8_tsn_test_raw_at_n40: u16 = 1500;
 const k_ra8_tsn_test_raw_above_12b: u16 = 0xF000;
 
 fn injectCalWords(hi_code: u32, lo_code: u32) void {
-    const cal: *volatile c.r_tsn_cal_regs_t = @ptrFromInt(c.k_ra8_tsn_cal_base_addr);
+    const cal: *volatile c.RTsnCalRegs = @ptrFromInt(c.k_ra8_tsn_cal_base_addr);
     cal.TSCDR = hi_code;
     cal.TSCDR2 = lo_code;
 }
 
-fn makeCfg() c.ra8_tsn_config_t {
+fn makeCfg() c.Ra8TsnConfig {
     return .{
         .high_ref_degc = c.k_ra8_tsn_cal_temp_high_125,
         .low_ref_degc = c.k_ra8_tsn_cal_temp_low_n40,
@@ -38,7 +38,7 @@ test "tsn init happy" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
 
-    const reg: *volatile c.r_tsn_ctrl_regs_t = @ptrCast(c.ra8_tsn());
+    const reg: *volatile c.RTsnCtrlRegs = @ptrCast(c.ra8_tsn());
     // Both TSEN (bit 7) and TSOE (bit 4) must be set after init (HUM Ch 55.2.1 p 3498).
     try std.testing.expectEqual(@as(u8, 0x80), c.k_ra8_tscr_mask_tsen);
     try std.testing.expectEqual(@as(u8, 0x10), c.k_ra8_tscr_mask_tsoe);

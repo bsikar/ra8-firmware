@@ -25,12 +25,12 @@ fn stubRx(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     s_rx_last = @as(i32, byte);
 }
 
-fn stubTx(ctx: ?*anyopaque, byte: [*c]u8) callconv(.c) bool {
+fn stubTx(ctx: ?*anyopaque, byte: ?*u8) callconv(.c) bool {
     _ = ctx;
     if (s_tx_seq_idx >= s_tx_payload.len) {
         return false;
     }
-    byte.* = s_tx_payload[s_tx_seq_idx];
+    byte.?.* = s_tx_payload[s_tx_seq_idx];
     s_tx_seq_idx += 1;
     s_tx_count += 1;
     return true;
@@ -46,7 +46,7 @@ fn prep() void {
     s_tx_seq_idx = 0;
 }
 
-const k_cfg: c.ra8_sci_cfg_t = .{
+const k_cfg: c.Ra8SciCfg = .{
     .baud = 115200,
     .data_bits = c.k_ra8_sci_data_8,
     .parity = c.k_ra8_sci_parity_none,
@@ -57,7 +57,7 @@ const k_cfg: c.ra8_sci_cfg_t = .{
 test "ra8_sci_init: CCR0 enables TE + RE" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(0, &k_cfg));
-    const ccr0 = c.ra8_sci(0).*.CCR0;
+    const ccr0 = c.ra8_sci(0).?.*.CCR0;
     try std.testing.expect((ccr0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_te))) != 0);
     try std.testing.expect((ccr0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_re))) != 0);
 }
@@ -73,13 +73,13 @@ test "ra8_sci polling tx/rx round trip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(1, &k_cfg));
 
     const reg = c.ra8_sci(1);
-    reg.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
+    reg.?.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_putc_polling(1, 0x5A));
-    try std.testing.expectEqual(@as(u32, 0x5A), reg.*.TDR & 0xFF);
+    try std.testing.expectEqual(@as(u32, 0x5A), reg.?.*.TDR & 0xFF);
 
-    reg.*.CSR = reg.*.CSR | (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_rdrf));
-    reg.*.RDR = k_t_rdr_byte_a;
+    reg.?.*.CSR = reg.?.*.CSR | (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_rdrf));
+    reg.?.*.RDR = k_t_rdr_byte_a;
     var got: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_getc_polling(1, &got));
     try std.testing.expectEqual(@as(u8, 0xA5), got);
@@ -89,8 +89,8 @@ test "ra8_sci polling tx timeout" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(0, &k_cfg));
 
-    c.ra8_sci(0).*.CSR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(0).*.CSR));
+    c.ra8_sci(0).?.*.CSR = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(0).?.*.CSR));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sci_putc_polling(0, 0x00));
 }
 
@@ -107,10 +107,10 @@ test "ra8_sci_attach_rx_handler sets CCR0.RIE" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_attach_rx_handler(2, stubRx, null));
     const reg = c.ra8_sci(2);
-    try std.testing.expect((reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie))) != 0);
+    try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie))) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_attach_rx_handler(2, null, null));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie)));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie)));
 }
 
 test "ra8_sci_attach_tx_handler sets CCR0.TIE" {
@@ -118,7 +118,7 @@ test "ra8_sci_attach_tx_handler sets CCR0.TIE" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(3, &k_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_attach_tx_handler(3, stubTx, null));
     const reg = c.ra8_sci(3);
-    try std.testing.expect((reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie))) != 0);
+    try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie))) != 0);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_attach_tx_handler(99, stubTx, null));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_attach_rx_handler(99, stubRx, null));
@@ -129,7 +129,7 @@ test "ra8_sci_dispatch_rxi: calls handler with RDR byte" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(4, &k_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_attach_rx_handler(4, stubRx, null));
 
-    c.ra8_sci(4).*.RDR = k_t_rdr_byte_b;
+    c.ra8_sci(4).?.*.RDR = k_t_rdr_byte_b;
     c.ra8_sci_dispatch_rxi(4);
     try std.testing.expectEqual(@as(i32, 1), s_rx_count);
     try std.testing.expectEqual(@as(i32, 0x77), s_rx_last);
@@ -148,7 +148,7 @@ test "ra8_sci_dispatch_txi: advances TX handler until end" {
         c.ra8_sci_dispatch_txi(k_t_channel);
     }
     c.ra8_sci_dispatch_txi(k_t_channel);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)));
     try std.testing.expectEqual(@as(i32, @intCast(s_tx_payload.len)), s_tx_count);
 
     c.ra8_sci_dispatch_txi(k_t_channel_bad);
@@ -159,7 +159,7 @@ test "ra8_sci_get_errors + clear_errors" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(6, &k_cfg));
 
     const reg = c.ra8_sci(6);
-    reg.*.CSR = (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_orer)) |
+    reg.?.*.CSR = (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_orer)) |
         (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_fer)) |
         (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_per));
 
@@ -171,7 +171,7 @@ test "ra8_sci_get_errors + clear_errors" {
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_clear_errors(6));
-    reg.*.CSR = 0;
+    reg.?.*.CSR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_get_errors(6, &mask));
     try std.testing.expectEqual(@as(u8, c.k_ra8_sci_err_none), mask);
 
@@ -184,9 +184,9 @@ test "ra8_sci_set_baud: BRR recomputed" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(7, &k_cfg));
 
-    const ccr2_before = c.ra8_sci(7).*.CCR2;
+    const ccr2_before = c.ra8_sci(7).?.*.CCR2;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_set_baud(7, 9600, 60000000));
-    const ccr2_after = c.ra8_sci(7).*.CCR2;
+    const ccr2_after = c.ra8_sci(7).?.*.CCR2;
     try std.testing.expect(ccr2_after != ccr2_before);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_set_baud(7, 0, 60000000));
@@ -224,7 +224,7 @@ test "ra8_sci_deinit releases MSTP" {
 test "ra8_sci_init: all cfg variants reach BRR/CCR3 branches" {
     prep();
 
-    const cfg_a: c.ra8_sci_cfg_t = .{
+    const cfg_a: c.Ra8SciCfg = .{
         .baud = 9600,
         .data_bits = c.k_ra8_sci_data_7,
         .parity = c.k_ra8_sci_parity_odd,
@@ -233,7 +233,7 @@ test "ra8_sci_init: all cfg variants reach BRR/CCR3 branches" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(0, &cfg_a));
 
-    const cfg_b: c.ra8_sci_cfg_t = .{
+    const cfg_b: c.Ra8SciCfg = .{
         .baud = 115200,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_even,
@@ -242,7 +242,7 @@ test "ra8_sci_init: all cfg variants reach BRR/CCR3 branches" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(1, &cfg_b));
 
-    const cfg_c: c.ra8_sci_cfg_t = .{
+    const cfg_c: c.Ra8SciCfg = .{
         .baud = 0,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -251,7 +251,7 @@ test "ra8_sci_init: all cfg variants reach BRR/CCR3 branches" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(2, &cfg_c));
 
-    const cfg_d: c.ra8_sci_cfg_t = .{
+    const cfg_d: c.Ra8SciCfg = .{
         .baud = 0xFFFFFFFF,
         .data_bits = c.k_ra8_sci_data_8,
         .parity = c.k_ra8_sci_parity_none,
@@ -269,8 +269,8 @@ test "ra8_sci_getc_polling: null + bad channel" {
     var got: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_getc_polling(99, &got));
 
-    c.ra8_sci(0).*.CSR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(0).*.CSR));
+    c.ra8_sci(0).?.*.CSR = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_sci(0).?.*.CSR));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sci_getc_polling(0, &got));
 }
 
@@ -283,9 +283,9 @@ test "ra8_sci_dispatch_txi: no-handler clears TIE" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(0, &k_cfg));
     const reg = c.ra8_sci(0);
-    reg.*.CCR0 = reg.*.CCR0 | (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie));
+    reg.?.*.CCR0 = reg.?.*.CCR0 | (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie));
     c.ra8_sci_dispatch_txi(0);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie)));
 }
 
 test "ra8_sci_dispatch_rxi: no-handler is no-op" {
@@ -298,10 +298,10 @@ test "ra8_sci_dispatch_eri clears CSR flags" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(0, &k_cfg));
     const reg = c.ra8_sci(0);
-    reg.*.CSR = reg.*.CSR | (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_orer));
+    reg.?.*.CSR = reg.?.*.CSR | (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_orer));
 
     c.ra8_sci_dispatch_eri(0);
-    reg.*.CSR = 0;
+    reg.?.*.CSR = 0;
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_get_errors(0, &mask));
     try std.testing.expectEqual(@as(u8, c.k_ra8_sci_err_none), mask);

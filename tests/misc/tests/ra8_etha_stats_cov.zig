@@ -23,7 +23,7 @@ fn internalOpenFixture() !void {
         .eaeie2_mask = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &ecfg));
-    const rcfg: c.ra8_rmac_config_t = .{
+    const rcfg: c.Ra8RmacConfig = .{
         .rx_filter = soc.rmac.k_ra8_rmac_mrafc_unicast_match,
         .err_irq_enable = 0,
         .mon0_irq_enable = 0,
@@ -42,7 +42,7 @@ fn internalOpenFixture() !void {
 test "etha_open: EAMS pre-seeded -> PHY seq covered, auto_neg times out" {
     try internalOpenFixture();
 
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     const phy: hal.etha.PhyOpen = .{
         .phy_addr = 1,
         .advertise = @intCast(c.k_ra8_rmac_phy_advert_100_fd),
@@ -58,7 +58,7 @@ test "etha_open: EAMS pre-seeded -> PHY seq covered, auto_neg times out" {
 }
 
 test "etha_open: each PHY step MDIO error leg is surfaced" {
-    var lk = std.mem.zeroes(c.ra8_rmac_phy_link_t);
+    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
     const phy: hal.etha.PhyOpen = .{
         .phy_addr = 1,
         .advertise = @intCast(c.k_ra8_rmac_phy_advert_100_fd),

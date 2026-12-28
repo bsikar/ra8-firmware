@@ -17,7 +17,7 @@ fn prep() void {
     _ = c.ra8_lvd_attach_channel_handler(c.k_ra8_lvd_ch2, null, null);
 }
 
-fn makeCfg() c.ra8_lvd_cfg_t {
+fn makeCfg() c.Ra8LvdCfg {
     return .{
         .threshold = c.k_ra8_lvd_pvdlvl_2_85v,
         .edge = c.k_ra8_lvd_edge_fall,

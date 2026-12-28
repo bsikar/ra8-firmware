@@ -14,10 +14,10 @@ const common = @import("host_common_api");
 const support = @import("support_api");
 const soc = @import("ra8_regs");
 
-pub const max_align_t = u128;
+pub const MaxAlign = u128;
 
 // ---- Re-exports from host_common_api --------------------------------------
-pub const ra8_err_t = common.ra8_err_t;
+pub const Ra8Err = common.Ra8Err;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -48,29 +48,29 @@ pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
 pub const ra8_mstp = common.ra8_mstp;
 pub const ra8_mstp_init = common.ra8_mstp_init;
-pub const ra8_log_byte_sink_fn_t = common.ra8_log_byte_sink_fn_t;
+pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
 // ---- Re-exports from support_api (fw_if_fs & fw_if_fs_ra8_vfs) -----
 pub const k_fw_fs_path_cap = support.k_fw_fs_path_cap;
-pub const fw_fs_node_type_t = support.fw_fs_node_type_t;
+pub const FwFsNodeType = support.FwFsNodeType;
 pub const k_fw_fs_node_none = support.k_fw_fs_node_none;
 pub const k_fw_fs_node_file = support.k_fw_fs_node_file;
 pub const k_fw_fs_node_directory = support.k_fw_fs_node_directory;
 pub const k_fw_fs_node_symlink = support.k_fw_fs_node_symlink;
 pub const k_fw_fs_node_other = support.k_fw_fs_node_other;
 
-pub const fw_fs_open_mode_t = support.fw_fs_open_mode_t;
+pub const FwFsOpenMode = support.FwFsOpenMode;
 pub const k_fw_fs_open_read = support.k_fw_fs_open_read;
 pub const k_fw_fs_open_write_truncate = support.k_fw_fs_open_write_truncate;
 pub const k_fw_fs_open_append = support.k_fw_fs_open_append;
 pub const k_fw_fs_open_create_new = support.k_fw_fs_open_create_new;
 
-pub const fw_fs_transaction_policy_t = support.fw_fs_transaction_policy_t;
+pub const FwFsTransactionPolicy = support.FwFsTransactionPolicy;
 pub const k_fw_fs_txn_create_new = support.k_fw_fs_txn_create_new;
 pub const k_fw_fs_txn_replace_atomic = support.k_fw_fs_txn_replace_atomic;
 
-pub const fw_fs_capability_t = support.fw_fs_capability_t;
+pub const FwFsCapability = support.FwFsCapability;
 pub const k_fw_fs_cap_namespace = support.k_fw_fs_cap_namespace;
 pub const k_fw_fs_cap_stream = support.k_fw_fs_cap_stream;
 pub const k_fw_fs_cap_space_query = support.k_fw_fs_cap_space_query;
@@ -88,27 +88,27 @@ pub const k_fw_fs_cap_case_sensitive = support.k_fw_fs_cap_case_sensitive;
 pub const k_fw_fs_cap_removable_media = support.k_fw_fs_cap_removable_media;
 pub const k_fw_fs_cap_thread_safe = support.k_fw_fs_cap_thread_safe;
 
-pub const fw_fs_caps_t = support.fw_fs_caps_t;
-pub const fw_fs_datetime_t = support.fw_fs_datetime_t;
-pub const fw_fs_timestamp_t = support.fw_fs_timestamp_t;
-pub const fw_fs_stat_t = support.fw_fs_stat_t;
-pub const fw_fs_dirent_t = support.fw_fs_dirent_t;
-pub const fw_fs_dirent_value_t = support.fw_fs_dirent_value_t;
-pub const fw_fs_space_t = support.fw_fs_space_t;
-pub const fw_fs_list_fn_t = support.fw_fs_list_fn_t;
-pub const fw_fs_validate_fn_t = support.fw_fs_validate_fn_t;
-pub const fw_fs_namespace_iface_t = support.fw_fs_namespace_iface_t;
-pub const fw_fs_stream_iface_t = support.fw_fs_stream_iface_t;
-pub const fw_fs_transaction_iface_t = support.fw_fs_transaction_iface_t;
-pub const fw_fs_namespace_t = support.fw_fs_namespace_t;
-pub const fw_fs_stream_port_t = support.fw_fs_stream_port_t;
-pub const fw_fs_transaction_port_t = support.fw_fs_transaction_port_t;
-pub const fw_fs_t = support.fw_fs_t;
-pub const fw_fs_file_t = support.fw_fs_file_t;
-pub const fw_fs_dir_t = support.fw_fs_dir_t;
-pub const fw_fs_transaction_t = support.fw_fs_transaction_t;
-pub const fw_fs_ra8_vfs_cfg_t = support.fw_fs_ra8_vfs_cfg_t;
-pub const fw_fs_ra8_vfs_state_t = support.fw_fs_ra8_vfs_state_t;
+pub const FwFsCaps = support.FwFsCaps;
+pub const FwFsDatetime = support.FwFsDatetime;
+pub const FwFsTimestamp = support.FwFsTimestamp;
+pub const FwFsStat = support.FwFsStat;
+pub const FwFsDirent = support.FwFsDirent;
+pub const FwFsDirentValue = support.FwFsDirentValue;
+pub const FwFsSpace = support.FwFsSpace;
+pub const FwFsListFn = support.FwFsListFn;
+pub const FwFsValidateFn = support.FwFsValidateFn;
+pub const FwFsNamespaceIface = support.FwFsNamespaceIface;
+pub const FwFsStreamIface = support.FwFsStreamIface;
+pub const FwFsTransactionIface = support.FwFsTransactionIface;
+pub const FwFsNamespace = support.FwFsNamespace;
+pub const FwFsStreamPort = support.FwFsStreamPort;
+pub const FwFsTransactionPort = support.FwFsTransactionPort;
+pub const FwFs = support.FwFs;
+pub const FwFsFile = support.FwFsFile;
+pub const FwFsDir = support.FwFsDir;
+pub const FwFsTransaction = support.FwFsTransaction;
+pub const FwFsRa8VfsCfg = support.FwFsRa8VfsCfg;
+pub const FwFsRa8VfsState = support.FwFsRa8VfsState;
 
 pub const fw_fs_bind = support.fw_fs_bind;
 pub const fw_fs_get_caps = support.fw_fs_get_caps;
@@ -139,37 +139,37 @@ pub const fw_fs_transaction_abort = support.fw_fs_transaction_abort;
 pub const fw_fs_ra8_vfs_init = support.fw_fs_ra8_vfs_init;
 
 // ---- fw_fs & ra8_io_blockdev & ra8_io_vfs ----------------------------------
-pub const ra8_fs_mode_t = u8;
-pub const k_ra8_fs_mode_read: ra8_fs_mode_t = 0;
-pub const k_ra8_fs_mode_write: ra8_fs_mode_t = 1;
-pub const k_ra8_fs_mode_append: ra8_fs_mode_t = 2;
+pub const Ra8FsMode = u8;
+pub const k_ra8_fs_mode_read: Ra8FsMode = 0;
+pub const k_ra8_fs_mode_write: Ra8FsMode = 1;
+pub const k_ra8_fs_mode_append: Ra8FsMode = 2;
 
-pub const ra8_fs_attr_t = u8;
-pub const k_ra8_fs_attr_read_only: ra8_fs_attr_t = 0x01;
-pub const k_ra8_fs_attr_hidden: ra8_fs_attr_t = 0x02;
-pub const k_ra8_fs_attr_system: ra8_fs_attr_t = 0x04;
-pub const k_ra8_fs_attr_volume_id: ra8_fs_attr_t = 0x08;
-pub const k_ra8_fs_attr_directory: ra8_fs_attr_t = 0x10;
-pub const k_ra8_fs_attr_archive: ra8_fs_attr_t = 0x20;
+pub const Ra8FsAttr = u8;
+pub const k_ra8_fs_attr_read_only: Ra8FsAttr = 0x01;
+pub const k_ra8_fs_attr_hidden: Ra8FsAttr = 0x02;
+pub const k_ra8_fs_attr_system: Ra8FsAttr = 0x04;
+pub const k_ra8_fs_attr_volume_id: Ra8FsAttr = 0x08;
+pub const k_ra8_fs_attr_directory: Ra8FsAttr = 0x10;
+pub const k_ra8_fs_attr_archive: Ra8FsAttr = 0x20;
 
-pub const ra8_fs_type_t = support.ra8_fs_type_t;
-pub const k_ra8_fs_type_unknown: ra8_fs_type_t = 0;
-pub const k_ra8_fs_type_fat12: ra8_fs_type_t = 12;
-pub const k_ra8_fs_type_fat16: ra8_fs_type_t = 16;
-pub const k_ra8_fs_type_fat32: ra8_fs_type_t = 32;
-pub const k_ra8_fs_type_exfat: ra8_fs_type_t = 64;
+pub const Ra8FsType = support.Ra8FsType;
+pub const k_ra8_fs_type_unknown: Ra8FsType = 0;
+pub const k_ra8_fs_type_fat12: Ra8FsType = 12;
+pub const k_ra8_fs_type_fat16: Ra8FsType = 16;
+pub const k_ra8_fs_type_fat32: Ra8FsType = 32;
+pub const k_ra8_fs_type_exfat: Ra8FsType = 64;
 
-pub const ra8_fs_backend_t = support.ra8_fs_backend_t;
-pub const ra8_fs_mount_t = support.ra8_fs_mount_t;
+pub const Ra8FsBackend = support.Ra8FsBackend;
+pub const Ra8FsMount = support.Ra8FsMount;
 
-pub const ra8_fs_format_opts_t = extern struct {
-    type: ra8_fs_type_t = 0,
-    label: [*c]const u8 = null,
+pub const Ra8FsFormatOpts = extern struct {
+    type: Ra8FsType = 0,
+    label: ?[*:0]const u8 = null,
     sectors_per_cluster: u8 = 0,
 };
 
-pub const ra8_fs_file_t = extern struct {
-    mount: [*c]ra8_fs_mount_t = null,
+pub const Ra8FsFile = extern struct {
+    mount: ?*Ra8FsMount = null,
     first_cluster: u32 = 0,
     cur_cluster: u32 = 0,
     walk_cache_idx: u32 = 0,
@@ -184,13 +184,13 @@ pub const ra8_fs_file_t = extern struct {
     entry_set_count: u32 = 0,
     alloc_clusters: u32 = 0,
     tail_cluster: u32 = 0,
-    mode: ra8_fs_mode_t = 0,
+    mode: Ra8FsMode = 0,
     in_use: u8 = 0,
     no_fat_chain: u8 = 0,
     dirty: u8 = 0,
 };
 
-pub const ra8_fs_datetime_t = extern struct {
+pub const Ra8FsDatetime = extern struct {
     year: u16 = 0,
     utc_offset_min: i16 = 0,
     month: u8 = 0,
@@ -201,105 +201,105 @@ pub const ra8_fs_datetime_t = extern struct {
     centisecond: u8 = 0,
 };
 
-pub const ra8_fs_timestamp_t = extern struct {
-    value: ra8_fs_datetime_t = .{},
+pub const Ra8FsTimestamp = extern struct {
+    value: Ra8FsDatetime = .{},
     valid: bool = false,
     utc_offset_valid: bool = false,
 };
 
-pub const ra8_fs_stat_t = extern struct {
+pub const Ra8FsStat = extern struct {
     size_bytes: u64 = 0,
     first_cluster: u32 = 0,
-    created: ra8_fs_timestamp_t = .{},
-    modified: ra8_fs_timestamp_t = .{},
-    accessed: ra8_fs_timestamp_t = .{},
+    created: Ra8FsTimestamp = .{},
+    modified: Ra8FsTimestamp = .{},
+    accessed: Ra8FsTimestamp = .{},
     attr: u8 = 0,
     is_directory: bool = false,
 };
 
-pub const ra8_fs_listdir_cb_t = ?*const fn ([*c]const u8, u8, u64, ?*anyopaque) callconv(.c) void;
+pub const Ra8FsListdirCb = ?*const fn (?[*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void;
 
-pub extern fn ra8_fs_format(backend: ?*const ra8_fs_backend_t, opts: ?*const ra8_fs_format_opts_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_mount(backend: ?*const ra8_fs_backend_t, out_mount: ?*?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_unmount(mount: ?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_open(mount: ?*ra8_fs_mount_t, path: [*c]const u8, mode: ra8_fs_mode_t, out_file: ?*?*ra8_fs_file_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_close(file: ?*ra8_fs_file_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_stat(mount: ?*ra8_fs_mount_t, path: [*c]const u8, out: ?*ra8_fs_stat_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_listdir(mount: ?*ra8_fs_mount_t, path: [*c]const u8, cb: ra8_fs_listdir_cb_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_write_file(mount: ?*ra8_fs_mount_t, path: [*c]const u8, data: ?*const anyopaque, bytes: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_rename(mount: ?*ra8_fs_mount_t, old_path: [*c]const u8, new_path: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_unlink(mount: ?*ra8_fs_mount_t, path: [*c]const u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_fs_format(backend: ?*const Ra8FsBackend, opts: ?*const Ra8FsFormatOpts) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_mount(backend: ?*const Ra8FsBackend, out_mount: ?*?*Ra8FsMount) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_unmount(mount: ?*Ra8FsMount) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_open(mount: ?*Ra8FsMount, path: ?[*:0]const u8, mode: Ra8FsMode, out_file: ?*?*Ra8FsFile) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_read(file: ?*Ra8FsFile, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_close(file: ?*Ra8FsFile) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_stat(mount: ?*Ra8FsMount, path: ?[*:0]const u8, out: ?*Ra8FsStat) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_listdir(mount: ?*Ra8FsMount, path: ?[*:0]const u8, cb: Ra8FsListdirCb, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_write_file(mount: ?*Ra8FsMount, path: ?[*:0]const u8, data: ?*const anyopaque, bytes: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_rename(mount: ?*Ra8FsMount, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Ra8Err;
+pub extern fn ra8_fs_unlink(mount: ?*Ra8FsMount, path: ?[*:0]const u8) callconv(.c) Ra8Err;
 
 pub const k_ra8_io_block_size_bytes: u16 = 512;
-pub const ra8_io_blockdev_iface_t = opaque {};
-pub const ra8_io_blockdev_t = extern struct {
-    iface: ?*const ra8_io_blockdev_iface_t = null,
+pub const Ra8IoBlockdevIface = opaque {};
+pub const Ra8IoBlockdev = extern struct {
+    iface: ?*const Ra8IoBlockdevIface = null,
     ctx: ?*anyopaque = null,
 };
-pub const ra8_io_blockdev_ram_state_t = extern struct {
-    storage: [*c]u8 = null,
+pub const Ra8IoBlockdevRamState = extern struct {
+    storage: ?[*]u8 = null,
     block_count: u32 = 0,
     read_only: bool = false,
 };
 
-pub extern fn ra8_io_blockdev_ram_init(bd: ?*ra8_io_blockdev_t, state: ?*ra8_io_blockdev_ram_state_t, storage: [*c]u8, block_count: u32, read_only: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_blockdev_as_fs_backend(bd: ?*const ra8_io_blockdev_t, out: ?*ra8_fs_backend_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_vfs_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_io_vfs_mount(name: [*c]const u8, mount: ?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_vfs_unmount(name: [*c]const u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_blockdev_ram_init(bd: ?*Ra8IoBlockdev, state: ?*Ra8IoBlockdevRamState, storage: ?[*]u8, block_count: u32, read_only: bool) callconv(.c) Ra8Err;
+pub extern fn ra8_io_blockdev_as_fs_backend(bd: ?*const Ra8IoBlockdev, out: ?*Ra8FsBackend) callconv(.c) Ra8Err;
+pub extern fn ra8_io_vfs_init() callconv(.c) Ra8Err;
+pub extern fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*Ra8FsMount) callconv(.c) Ra8Err;
+pub extern fn ra8_io_vfs_unmount(name: ?[*:0]const u8) callconv(.c) Ra8Err;
 
 // ---- PSA Crypto (implemented by fw_tls_crypto) -----------------------------
-pub const psa_status_t = i32;
-pub const psa_key_id_t = u32;
-pub const psa_key_type_t = u16;
-pub const psa_algorithm_t = u32;
-pub const psa_key_usage_t = u32;
+pub const PsaStatus = i32;
+pub const PsaKeyId = u32;
+pub const PsaKeyType = u16;
+pub const PsaAlgorithm = u32;
+pub const PsaKeyUsage = u32;
 
-pub const psa_key_policy_t = extern struct {
+pub const PsaKeyPolicy = extern struct {
     usage: u32 = 0,
     alg: u32 = 0,
     alg2: u32 = 0,
 };
 
-pub const psa_key_attributes_t = extern struct {
+pub const PsaKeyAttributes = extern struct {
     type: u16 = 0,
     bits: u16 = 0,
     lifetime: u32 = 0,
-    policy: psa_key_policy_t = .{},
+    policy: PsaKeyPolicy = .{},
     id: u32 = 0,
 };
 
-pub const PSA_SUCCESS: psa_status_t = 0;
-pub const PSA_ERROR_INVALID_SIGNATURE: psa_status_t = -149;
+pub const PSA_SUCCESS: PsaStatus = 0;
+pub const PSA_ERROR_INVALID_SIGNATURE: PsaStatus = -149;
 
-pub const PSA_KEY_TYPE_AES: psa_key_type_t = 0x2400;
+pub const PSA_KEY_TYPE_AES: PsaKeyType = 0x2400;
 pub const PSA_ECC_FAMILY_SECP_R1: u16 = 0x0012;
-pub fn PSA_KEY_TYPE_ECC_PUBLIC_KEY(curve: u16) psa_key_type_t {
+pub fn PSA_KEY_TYPE_ECC_PUBLIC_KEY(curve: u16) PsaKeyType {
     return 0x4100 | curve;
 }
 
-pub const PSA_ALG_SHA_256: psa_algorithm_t = 0x02000009;
-pub const PSA_ALG_GCM: psa_algorithm_t = 0x05500200;
-pub fn PSA_ALG_ECDSA(hash: psa_algorithm_t) psa_algorithm_t {
+pub const PSA_ALG_SHA_256: PsaAlgorithm = 0x02000009;
+pub const PSA_ALG_GCM: PsaAlgorithm = 0x05500200;
+pub fn PSA_ALG_ECDSA(hash: PsaAlgorithm) PsaAlgorithm {
     return 0x06000600 | (hash & 0xff);
 }
 
-pub const PSA_KEY_USAGE_ENCRYPT: psa_key_usage_t = 0x00000100;
-pub const PSA_KEY_USAGE_DECRYPT: psa_key_usage_t = 0x00000200;
-pub const PSA_KEY_USAGE_VERIFY_HASH: psa_key_usage_t = 0x00002000;
+pub const PSA_KEY_USAGE_ENCRYPT: PsaKeyUsage = 0x00000100;
+pub const PSA_KEY_USAGE_DECRYPT: PsaKeyUsage = 0x00000200;
+pub const PSA_KEY_USAGE_VERIFY_HASH: PsaKeyUsage = 0x00002000;
 
-pub extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
-pub extern fn fw_tls_key_attributes_init() callconv(.c) psa_key_attributes_t;
-pub extern fn fw_tls_set_key_type(attributes: *psa_key_attributes_t, key_type: psa_key_type_t) callconv(.c) void;
-pub extern fn fw_tls_set_key_algorithm(attributes: *psa_key_attributes_t, alg: psa_algorithm_t) callconv(.c) void;
-pub extern fn fw_tls_set_key_usage_flags(attributes: *psa_key_attributes_t, usage_flags: psa_key_usage_t) callconv(.c) void;
-pub extern fn fw_tls_key_import(attributes: *const psa_key_attributes_t, data: [*]const u8, data_length: usize, key: *psa_key_id_t) callconv(.c) psa_status_t;
-pub extern fn fw_tls_key_destroy(key: psa_key_id_t) callconv(.c) psa_status_t;
-pub extern fn fw_tls_hash_compute(alg: psa_algorithm_t, input: [*]const u8, input_length: usize, hash: [*]u8, hash_size: usize, hash_length: *usize) callconv(.c) psa_status_t;
-pub extern fn fw_tls_verify_hash(key: psa_key_id_t, alg: psa_algorithm_t, hash: [*]const u8, hash_length: usize, signature: [*]const u8, signature_length: usize) callconv(.c) psa_status_t;
-pub extern fn fw_tls_aead_encrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, plaintext: [*]const u8, plaintext_length: usize, ciphertext: [*]u8, ciphertext_size: usize, ciphertext_length: *usize) callconv(.c) psa_status_t;
-pub extern fn fw_tls_aead_decrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, ciphertext: [*]const u8, ciphertext_length: usize, plaintext: [*]u8, plaintext_size: usize, plaintext_length: *usize) callconv(.c) psa_status_t;
+pub extern fn fw_tls_crypto_init() callconv(.c) PsaStatus;
+pub extern fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes;
+pub extern fn fw_tls_set_key_type(attributes: *PsaKeyAttributes, key_type: PsaKeyType) callconv(.c) void;
+pub extern fn fw_tls_set_key_algorithm(attributes: *PsaKeyAttributes, alg: PsaAlgorithm) callconv(.c) void;
+pub extern fn fw_tls_set_key_usage_flags(attributes: *PsaKeyAttributes, usage_flags: PsaKeyUsage) callconv(.c) void;
+pub extern fn fw_tls_key_import(attributes: *const PsaKeyAttributes, data: [*]const u8, data_length: usize, key: *PsaKeyId) callconv(.c) PsaStatus;
+pub extern fn fw_tls_key_destroy(key: PsaKeyId) callconv(.c) PsaStatus;
+pub extern fn fw_tls_hash_compute(alg: PsaAlgorithm, input: [*]const u8, input_length: usize, hash: [*]u8, hash_size: usize, hash_length: *usize) callconv(.c) PsaStatus;
+pub extern fn fw_tls_verify_hash(key: PsaKeyId, alg: PsaAlgorithm, hash: [*]const u8, hash_length: usize, signature: [*]const u8, signature_length: usize) callconv(.c) PsaStatus;
+pub extern fn fw_tls_aead_encrypt(key: PsaKeyId, alg: PsaAlgorithm, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, plaintext: [*]const u8, plaintext_length: usize, ciphertext: [*]u8, ciphertext_size: usize, ciphertext_length: *usize) callconv(.c) PsaStatus;
+pub extern fn fw_tls_aead_decrypt(key: PsaKeyId, alg: PsaAlgorithm, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, ciphertext: [*]const u8, ciphertext_length: usize, plaintext: [*]u8, plaintext_size: usize, plaintext_length: *usize) callconv(.c) PsaStatus;
 
 // ---- NPU registers (ra8_regs.npu) & HAL/loader/blob -------------------------
 pub const k_ra8_mem_mram_base: u32 = 0x0200_0000;
@@ -318,7 +318,7 @@ pub const k_ra8_npu_off_qsize = soc.npu.k_ra8_npu_off_qsize;
 pub const k_ra8_npu_off_prot = soc.npu.k_ra8_npu_off_prot;
 pub const k_ra8_npu_off_config = soc.npu.k_ra8_npu_off_config;
 pub const k_ra8_npu_off_basep0_lo = soc.npu.k_ra8_npu_off_basep0_lo;
-pub const ra8_npu_region_idx_t = soc.npu.ra8_npu_region_idx_t;
+pub const Ra8NpuRegionIdx = soc.npu.ra8_npu_region_idx_t;
 pub const k_ra8_npu_region_0 = soc.npu.k_ra8_npu_region_0;
 pub const k_ra8_npu_region_1 = soc.npu.k_ra8_npu_region_1;
 pub const k_ra8_npu_region_2 = soc.npu.k_ra8_npu_region_2;
@@ -336,14 +336,14 @@ pub const k_ra8_npu_status_cmd_end_bit = soc.npu.k_ra8_npu_status_cmd_end_bit;
 pub const k_ra8_npu_status_ecc_fault_bit = soc.npu.k_ra8_npu_status_ecc_fault_bit;
 pub const ra8_npu_reg = soc.npu.ra8_npu_reg;
 
-pub const ra8_npu_job_t = extern struct {
+pub const Ra8NpuJob = extern struct {
     cmd_stream: ?*const anyopaque = null,
     cmd_stream_bytes: u32 = 0,
     region_count: u8 = 0,
     region_base: [k_ra8_npu_region_count]u64 = @splat(0),
 };
 
-pub const ra8_npu_status_t = extern struct {
+pub const Ra8NpuStatus = extern struct {
     raw: u32 = 0,
     running: bool = false,
     irq_raised: bool = false,
@@ -351,22 +351,22 @@ pub const ra8_npu_status_t = extern struct {
     fault: bool = false,
 };
 
-pub extern fn ra8_npu_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_reset() callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_read_id(out_id: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_read_config(out_config: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_read_prot(out_prot: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_read_qread(out_qread: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_submit(job: ?*const ra8_npu_job_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_run() callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_poll(out_done: ?*bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_wait() callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_read_status(out: ?*ra8_npu_status_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_clear_irq() callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_irq_arm() callconv(.c) ra8_err_t;
+pub extern fn ra8_npu_init() callconv(.c) Ra8Err;
+pub extern fn ra8_npu_deinit() callconv(.c) Ra8Err;
+pub extern fn ra8_npu_reset() callconv(.c) Ra8Err;
+pub extern fn ra8_npu_read_id(out_id: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_read_config(out_config: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_read_prot(out_prot: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_read_qread(out_qread: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_submit(job: ?*const Ra8NpuJob) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_run() callconv(.c) Ra8Err;
+pub extern fn ra8_npu_poll(out_done: ?*bool) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_wait() callconv(.c) Ra8Err;
+pub extern fn ra8_npu_read_status(out: ?*Ra8NpuStatus) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_clear_irq() callconv(.c) Ra8Err;
+pub extern fn ra8_npu_irq_arm() callconv(.c) Ra8Err;
 pub extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
-pub extern fn ra8_npu_wait_irq() callconv(.c) ra8_err_t;
+pub extern fn ra8_npu_wait_irq() callconv(.c) Ra8Err;
 
 pub const k_ra8_npu_fake_magic: u32 = 0x5E55_0000;
 pub const k_ra8_npu_fake_magic_mask: u32 = 0xFFFF_0000;
@@ -395,12 +395,12 @@ pub const k_ra8_npu_blob_word_accel: u32 = 6;
 pub const k_ra8_npu_blob_word_checksum: u32 = 7;
 pub const k_ra8_npu_blob_header_words: u32 = 8;
 
-pub const ra8_npu_blob_rdesc_t = u32;
-pub const k_ra8_npu_blob_rdesc_role: ra8_npu_blob_rdesc_t = 0;
-pub const k_ra8_npu_blob_rdesc_flags: ra8_npu_blob_rdesc_t = 1;
-pub const k_ra8_npu_blob_rdesc_size: ra8_npu_blob_rdesc_t = 2;
-pub const k_ra8_npu_blob_rdesc_data_offset: ra8_npu_blob_rdesc_t = 3;
-pub const k_ra8_npu_blob_region_words: ra8_npu_blob_rdesc_t = 4;
+pub const Ra8NpuBlobRdesc = u32;
+pub const k_ra8_npu_blob_rdesc_role: Ra8NpuBlobRdesc = 0;
+pub const k_ra8_npu_blob_rdesc_flags: Ra8NpuBlobRdesc = 1;
+pub const k_ra8_npu_blob_rdesc_size: Ra8NpuBlobRdesc = 2;
+pub const k_ra8_npu_blob_rdesc_data_offset: Ra8NpuBlobRdesc = 3;
+pub const k_ra8_npu_blob_region_words: Ra8NpuBlobRdesc = 4;
 
 pub const k_ra8_npu_blob_header_bytes: u32 = 32;
 pub const k_ra8_npu_blob_region_desc_bytes: u32 = 16;
@@ -419,10 +419,10 @@ pub const k_ra8_npu_blob_accel_ethos_u55_256: u32 = 256;
 pub const k_ra8_npu_blob_fnv_offset: u32 = 0x811C_9DC5;
 pub const k_ra8_npu_blob_fnv_prime: u32 = 0x0100_0193;
 
-pub fn ra8_npu_blob_read_word(buf: [*c]const u8, byte_off: u32) u32 {
+pub fn ra8_npu_blob_read_word(buf: ?[*]const u8, byte_off: u32) u32 {
     var value: u32 = 0;
     for (0..4) |i| {
-        value |= @as(u32, buf[byte_off + @as(u32, @intCast(i))]) << @intCast(i * 8);
+        value |= @as(u32, buf.?[byte_off + @as(u32, @intCast(i))]) << @intCast(i * 8);
     }
     return value;
 }
@@ -432,33 +432,33 @@ pub const k_ra8_npu_xip_ospi_cs0_min: u32 = 0x8000_0000;
 pub const k_ra8_npu_xip_ospi_cs1_min: u32 = 0x9000_0000;
 pub const k_ra8_npu_xip_ospi_cs_size: u32 = 0x1000_0000;
 
-pub const ra8_npu_arena_t = extern struct {
-    base: [*c]u8 = null,
+pub const Ra8NpuArena = extern struct {
+    base: ?[*]u8 = null,
     bytes: u32 = 0,
 };
 
-pub const ra8_npu_flash_window_t = extern struct {
+pub const Ra8NpuFlashWindow = extern struct {
     mapped_base: ?*const anyopaque = null,
     xip_base: u32 = 0,
     window_bytes: u32 = 0,
 };
 
-pub const ra8_npu_model_entry_t = extern struct {
+pub const Ra8NpuModelEntry = extern struct {
     blob: ?*const anyopaque = null,
     blob_bytes: u32 = 0,
     xip_addr: u32 = 0,
 };
 
-pub const ra8_npu_model_table_t = extern struct {
-    models: [*c]const ra8_npu_model_entry_t = null,
+pub const Ra8NpuModelTable = extern struct {
+    models: ?[*]const Ra8NpuModelEntry = null,
     count: u32 = 0,
 };
 
-pub extern fn ra8_npu_load(blob: ?*const anyopaque, blob_bytes: u32, arena: ?*const ra8_npu_arena_t, out_job: ?*ra8_npu_job_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_arena_bytes(blob: ?*const anyopaque, blob_bytes: u32, out_bytes: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_model_from_flash(window: ?*const ra8_npu_flash_window_t, xip_offset: u32, blob_bytes: u32, out_entry: ?*ra8_npu_model_entry_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_shared_arena_bytes(table: ?*const ra8_npu_model_table_t, out_bytes: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_npu_table_load(table: ?*const ra8_npu_model_table_t, model_index: u32, shared_arena: ?*const ra8_npu_arena_t, out_job: ?*ra8_npu_job_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_npu_load(blob: ?*const anyopaque, blob_bytes: u32, arena: ?*const Ra8NpuArena, out_job: ?*Ra8NpuJob) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_arena_bytes(blob: ?*const anyopaque, blob_bytes: u32, out_bytes: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_model_from_flash(window: ?*const Ra8NpuFlashWindow, xip_offset: u32, blob_bytes: u32, out_entry: ?*Ra8NpuModelEntry) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_shared_arena_bytes(table: ?*const Ra8NpuModelTable, out_bytes: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_npu_table_load(table: ?*const Ra8NpuModelTable, model_index: u32, shared_arena: ?*const Ra8NpuArena, out_job: ?*Ra8NpuJob) callconv(.c) Ra8Err;
 
 const s_ra8_npu_model_addk_fake_data align(4) = [_]u8{
     0x4E, 0x50, 0x55, 0x31, 0x01, 0x00, 0x00, 0x00, 0xE4, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,
@@ -478,7 +478,7 @@ const s_ra8_npu_model_addk_fake_data align(4) = [_]u8{
     0xA7, 0xAE, 0xB5, 0xBC,
 };
 
-pub fn ra8_npu_model_addk_fake_blob() [*c]const u8 {
+pub fn ra8_npu_model_addk_fake_blob() ?[*]const u8 {
     return &s_ra8_npu_model_addk_fake_data;
 }
 
@@ -538,8 +538,8 @@ pub const LX_NOR_FLASH = extern struct {
 };
 
 pub extern fn fw_wl_nor_initialize() callconv(.c) UINT;
-pub extern fn fw_wl_nor_format(nor_flash: ?*LX_NOR_FLASH, name: [*c]u8, driver_init: ?LxInitFn, extended_info: ?*anyopaque) callconv(.c) UINT;
-pub extern fn fw_wl_nor_open(nor_flash: ?*LX_NOR_FLASH, name: [*c]u8, driver_init: ?LxInitFn) callconv(.c) UINT;
+pub extern fn fw_wl_nor_format(nor_flash: ?*LX_NOR_FLASH, name: ?[*:0]u8, driver_init: ?LxInitFn, extended_info: ?*anyopaque) callconv(.c) UINT;
+pub extern fn fw_wl_nor_open(nor_flash: ?*LX_NOR_FLASH, name: ?[*:0]u8, driver_init: ?LxInitFn) callconv(.c) UINT;
 pub extern fn fw_wl_nor_close(nor_flash: ?*LX_NOR_FLASH) callconv(.c) UINT;
 
 pub const lx_nor_flash_initialize = fw_wl_nor_initialize;
@@ -547,7 +547,7 @@ pub const lx_nor_flash_format = fw_wl_nor_format;
 pub const lx_nor_flash_open = fw_wl_nor_open;
 pub const lx_nor_flash_close = fw_wl_nor_close;
 
-pub extern fn lx_fs_backend_bind(nor_flash: ?*LX_NOR_FLASH, out: ?*ra8_fs_backend_t) callconv(.c) ra8_err_t;
+pub extern fn lx_fs_backend_bind(nor_flash: ?*LX_NOR_FLASH, out: ?*Ra8FsBackend) callconv(.c) Ra8Err;
 pub extern fn lx_nor_fake_ram_init(nor_flash: ?*LX_NOR_FLASH) callconv(.c) UINT;
 pub extern fn lx_nor_fake_ram_wipe() callconv(.c) void;
 pub extern fn lx_nor_fake_ram_fail_writes(count: UINT) callconv(.c) void;
@@ -566,7 +566,7 @@ pub const k_ra8_cs_format_version: u32 = 1;
 pub const k_ra8_cs_dirty: u32 = 0;
 pub const k_ra8_cs_clean: u32 = 1;
 
-pub const fw_cache_store_entry_t = extern struct {
+pub const FwCacheStoreEntry = extern struct {
     key: u32 = 0,
     start_sector: u32 = 0,
     byte_len: u32 = 0,
@@ -575,10 +575,10 @@ pub const fw_cache_store_entry_t = extern struct {
     reserved: u8 = 0,
 };
 
-pub const fw_cache_store_t = extern struct {
+pub const FwCacheStore = extern struct {
     flash: ?*LX_NOR_FLASH = null,
-    index: [*c]fw_cache_store_entry_t = null,
-    staging: [*c]u8 = null,
+    index: ?[*]FwCacheStoreEntry = null,
+    staging: ?[*]u8 = null,
     index_cap: u16 = 0,
     checkpoint_dirs: u16 = 0,
     logical_sectors: u32 = 0,
@@ -591,19 +591,19 @@ pub const fw_cache_store_t = extern struct {
     inited: bool = false,
 };
 
-pub const fw_cache_store_reader_t = extern struct {
-    store: ?*const fw_cache_store_t = null,
+pub const FwCacheStoreReader = extern struct {
+    store: ?*const FwCacheStore = null,
     data_start: u32 = 0,
     data_sectors: u32 = 0,
     byte_len: u32 = 0,
 };
 
-pub const fw_cache_store_cfg_t = extern struct {
+pub const FwCacheStoreCfg = extern struct {
     nor_flash: ?*LX_NOR_FLASH = null,
     nor_driver_init: fw_cache_store_nor_init_fn = null,
-    name: [*c]const u8 = null,
-    index: [*c]fw_cache_store_entry_t = null,
-    staging: [*c]u8 = null,
+    name: ?[*:0]const u8 = null,
+    index: ?[*]FwCacheStoreEntry = null,
+    staging: ?[*]u8 = null,
     staging_bytes: u32 = 0,
     logical_sectors: u32 = 0,
     index_cap: u16 = 0,
@@ -611,7 +611,7 @@ pub const fw_cache_store_cfg_t = extern struct {
     format: bool = false,
 };
 
-pub const ra8_cs_super_t = extern struct {
+pub const Ra8CsSuper = extern struct {
     magic: u32 = 0,
     version: u32 = 0,
     seq: u32 = 0,
@@ -625,7 +625,7 @@ pub const ra8_cs_super_t = extern struct {
     crc: u32 = 0,
 };
 
-pub const ra8_cs_entry_hdr_t = extern struct {
+pub const Ra8CsEntryHdr = extern struct {
     magic: u32 = 0,
     seq: u32 = 0,
     key: u32 = 0,
@@ -636,39 +636,39 @@ pub const ra8_cs_entry_hdr_t = extern struct {
     hdr_crc: u32 = 0,
 };
 
-pub extern fn fw_cache_store_init(store: ?*fw_cache_store_t, cfg: ?*const fw_cache_store_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn fw_cache_store_put(store: ?*fw_cache_store_t, key: u32, data: [*c]const u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_cache_store_get(store: ?*const fw_cache_store_t, key: u32, out_reader: ?*fw_cache_store_reader_t) callconv(.c) ra8_err_t;
-pub extern fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_cache_store_evict(store: ?*fw_cache_store_t, key: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_cache_store_pin(store: ?*fw_cache_store_t, key: u32, pin: bool) callconv(.c) ra8_err_t;
-pub extern fn fw_cache_store_sync(store: ?*fw_cache_store_t) callconv(.c) ra8_err_t;
-pub extern fn fw_cache_store_close(store: ?*fw_cache_store_t) callconv(.c) ra8_err_t;
+pub extern fn fw_cache_store_init(store: ?*FwCacheStore, cfg: ?*const FwCacheStoreCfg) callconv(.c) Ra8Err;
+pub extern fn fw_cache_store_put(store: ?*FwCacheStore, key: u32, data: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn fw_cache_store_get(store: ?*const FwCacheStore, key: u32, out_reader: ?*FwCacheStoreReader) callconv(.c) Ra8Err;
+pub extern fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) Ra8Err;
+pub extern fn fw_cache_store_evict(store: ?*FwCacheStore, key: u32) callconv(.c) Ra8Err;
+pub extern fn fw_cache_store_pin(store: ?*FwCacheStore, key: u32, pin: bool) callconv(.c) Ra8Err;
+pub extern fn fw_cache_store_sync(store: ?*FwCacheStore) callconv(.c) Ra8Err;
+pub extern fn fw_cache_store_close(store: ?*FwCacheStore) callconv(.c) Ra8Err;
 
-pub extern fn priv_cache_store_crc32(data: [*c]const u8, len: u32) callconv(.c) u32;
-pub extern fn priv_cache_store_sector_read(store: ?*const fw_cache_store_t, sector: u32, out512: [*c]u8) callconv(.c) ra8_err_t;
-pub extern fn priv_cache_store_sector_write(store: ?*fw_cache_store_t, sector: u32, in512: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn priv_cache_store_sector_release(store: ?*fw_cache_store_t, sector: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_cache_store_index_find(store: ?*const fw_cache_store_t, key: u32) callconv(.c) i32;
-pub extern fn priv_cache_store_index_add(store: ?*fw_cache_store_t, key: u32, start_sector: u32, sector_count: u16, byte_len: u32, pinned: bool) callconv(.c) i32;
+pub extern fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) callconv(.c) u32;
+pub extern fn priv_cache_store_sector_read(store: ?*const FwCacheStore, sector: u32, out512: ?[*]u8) callconv(.c) Ra8Err;
+pub extern fn priv_cache_store_sector_write(store: ?*FwCacheStore, sector: u32, in512: ?[*]const u8) callconv(.c) Ra8Err;
+pub extern fn priv_cache_store_sector_release(store: ?*FwCacheStore, sector: u32) callconv(.c) Ra8Err;
+pub extern fn priv_cache_store_index_find(store: ?*const FwCacheStore, key: u32) callconv(.c) i32;
+pub extern fn priv_cache_store_index_add(store: ?*FwCacheStore, key: u32, start_sector: u32, sector_count: u16, byte_len: u32, pinned: bool) callconv(.c) i32;
 
-pub const ra8_vsource_read_fn = ?*const fn (?*anyopaque, u64, [*c]u8, u32) callconv(.c) ra8_err_t;
-pub const ra8_vsource_obj_t = extern struct {
+pub const ra8_vsource_read_fn = ?*const fn (?*anyopaque, u64, ?[*]u8, u32) callconv(.c) Ra8Err;
+pub const Ra8VsourceObj = extern struct {
     read: ra8_vsource_read_fn = null,
     ctx: ?*anyopaque = null,
-    xip: [*c]const u8 = null,
+    xip: ?[*]const u8 = null,
     base: u64 = 0,
     size: u64 = 0,
 };
-pub const ra8_vsource_t = extern struct {
-    objs: [*c]ra8_vsource_obj_t = null,
+pub const Ra8Vsource = extern struct {
+    objs: ?*Ra8VsourceObj = null,
     cap: u32 = 0,
     count: u32 = 0,
 };
 
-pub extern fn ra8_vsource_init(vs: ?*ra8_vsource_t, objs: [*c]ra8_vsource_obj_t, cap: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_vsource_add_paged(vs: ?*ra8_vsource_t, read: ra8_vsource_read_fn, ctx: ?*anyopaque, base: u64, size: u64, out_id: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: [*c]u8, frame_bytes: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_vsource_init(vs: ?*Ra8Vsource, objs: ?[*]Ra8VsourceObj, cap: u32) callconv(.c) Ra8Err;
+pub extern fn ra8_vsource_add_paged(vs: ?*Ra8Vsource, read: ra8_vsource_read_fn, ctx: ?*anyopaque, base: u64, size: u64, out_id: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: ?[*]u8, frame_bytes: u32) callconv(.c) Ra8Err;
 
 // Cache-store test fixture constants (from ra8_cache_store_fixture.h)
 pub const k_cs_seed_roundtrip: u8 = 7;
@@ -732,7 +732,7 @@ pub const k_ra8_test_file_invalid: u32 = 1;
 pub const k_ra8_test_file_capacity: u32 = 2;
 pub const k_ra8_test_file_error: u32 = 3;
 
-pub const ra8_test_file_result_t = struct {
+pub const Ra8TestFileResult = struct {
     status: u32 = k_ra8_test_file_invalid,
     required: usize = 0,
     supplied: usize = 0,
@@ -746,21 +746,22 @@ pub fn internal_test_file_read(
     destination_capacity: usize,
     staging: ?[*]u8,
     staging_capacity: usize,
-) ra8_test_file_result_t {
+) Ra8TestFileResult {
     const supplied = @min(destination_capacity, staging_capacity);
-    var res: ra8_test_file_result_t = .{ .supplied = supplied };
-    const fd = std.c.open(path, .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true, .NONBLOCK = true }, @as(std.c.mode_t, 0));
-    if (fd < 0) {
+    var res: Ra8TestFileResult = .{ .supplied = supplied };
+    const open_rc = std.os.linux.open(path, .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true, .NONBLOCK = true }, 0);
+    if (std.os.linux.errno(open_rc) != .SUCCESS) {
         res.status = k_ra8_test_file_error;
         return res;
     }
-    defer _ = std.c.close(fd);
-    const end_off = std.c.lseek(fd, 0, std.c.SEEK.END);
-    if (end_off < 0) {
+    const fd: std.posix.fd_t = @intCast(open_rc);
+    defer _ = std.os.linux.close(fd);
+    const lseek_rc = std.os.linux.lseek(fd, 0, std.posix.SEEK.END);
+    if (std.os.linux.errno(@as(usize, @truncate(lseek_rc))) != .SUCCESS) {
         res.status = k_ra8_test_file_error;
         return res;
     }
-    const size: usize = @intCast(end_off);
+    const size: usize = @intCast(lseek_rc);
     res.required = size;
     if (size > supplied) {
         res.status = k_ra8_test_file_capacity;
@@ -774,12 +775,12 @@ pub fn internal_test_file_read(
     const stg = staging orelse return res;
     var off: usize = 0;
     while (off < size) {
-        const n = std.c.pread(fd, stg + off, size - off, @intCast(off));
-        if (n <= 0) {
+        const pread_rc = std.os.linux.pread(fd, stg + off, size - off, @intCast(off));
+        if (std.os.linux.errno(pread_rc) != .SUCCESS or pread_rc == 0) {
             res.status = k_ra8_test_file_error;
             return res;
         }
-        off += @intCast(n);
+        off += pread_rc;
     }
     @memcpy(dst[0..size], stg[0..size]);
     res.transferred = size;

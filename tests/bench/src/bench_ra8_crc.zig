@@ -19,7 +19,7 @@ fn fillBuf() void {
     }
 }
 
-fn runOne(output: *c.ra8_test_output_t, errors: *c.ra8_test_output_t, name: [*:0]const u8, len: u32) void {
+fn runOne(output: *c.Ra8TestOutput, errors: *c.Ra8TestOutput, name: []const u8, len: u32) void {
     var crc: u32 = 0;
     var iters: u64 = c.k_ra8_bench_min_iters;
     var ns: u64 = 0;
@@ -41,10 +41,10 @@ fn runOne(output: *c.ra8_test_output_t, errors: *c.ra8_test_output_t, name: [*:0
 }
 
 pub fn main() u8 {
-    var output: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
-    var output_state: c.ra8_test_output_fd_t = std.mem.zeroes(c.ra8_test_output_fd_t);
-    var errors: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
-    var error_state: c.ra8_test_output_fd_t = std.mem.zeroes(c.ra8_test_output_fd_t);
+    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
+    var output_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
+    var errors: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
+    var error_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
     if (!c.internal_test_output_fd_init(&output, &output_state, c.STDOUT_FILENO) or
         !c.internal_test_output_fd_init(&errors, &error_state, c.STDERR_FILENO))
     {

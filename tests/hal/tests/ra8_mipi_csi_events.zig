@@ -45,7 +45,7 @@ var s_gst_calls: u32 = 0;
 var s_gst_last_mask: u32 = 0;
 
 var s_err_calls: u32 = 0;
-var s_err_last: c.ra8_mipi_csi_error_report_t = .{};
+var s_err_last: c.Ra8MipiCsiErrorReport = .{};
 var s_err_last_ctx: ?*anyopaque = null;
 
 fn stubEventCb(ctx: ?*anyopaque, rxst: u32) callconv(.c) void {
@@ -83,11 +83,11 @@ fn stubGstCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     s_gst_last_mask = mask;
 }
 
-fn stubErrCb(ctx: ?*anyopaque, report: [*c]const c.ra8_mipi_csi_error_report_t) callconv(.c) void {
+fn stubErrCb(ctx: ?*anyopaque, report: ?*const c.Ra8MipiCsiErrorReport) callconv(.c) void {
     s_err_calls += 1;
     s_err_last_ctx = ctx;
     if (report != null) {
-        s_err_last = report.*;
+        s_err_last = report.?.*;
     }
 }
 
@@ -110,7 +110,7 @@ fn prep() void {
     s_err_last_ctx = null;
 }
 
-fn makeCfg() c.ra8_mipi_csi_config_t {
+fn makeCfg() c.Ra8MipiCsiConfig {
     return .{
         .lanes = c.k_ra8_mipi_csi_lanes_2,
         .generic_rule = true,
@@ -284,7 +284,7 @@ test "mipi_csi read short packet" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
 
-    var pkt: c.ra8_mipi_csi_short_packet_t = .{};
+    var pkt: c.Ra8MipiCsiShortPacket = .{};
     try std.testing.expectEqual(c.k_ra8_err_empty, c.ra8_mipi_csi_read_short_packet(&pkt));
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsst).* =

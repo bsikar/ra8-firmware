@@ -50,7 +50,7 @@ test "dmac start null cfg" {
 test "dmac start bad channel" {
     c.ra8_fake_mmap_reset();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -64,7 +64,7 @@ test "dmac start bad channel" {
 test "dmac start happy both inc" {
     c.ra8_fake_mmap_reset();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -85,7 +85,7 @@ test "dmac start happy both inc" {
 test "dmac start no src inc" {
     c.ra8_fake_mmap_reset();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -99,7 +99,7 @@ test "dmac start no src inc" {
 test "dmac start no dst inc" {
     c.ra8_fake_mmap_reset();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -113,7 +113,7 @@ test "dmac start no dst inc" {
 test "dmac start neither inc" {
     c.ra8_fake_mmap_reset();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -141,7 +141,7 @@ test "dmac stop bad channel" {
 test "dmac start_repeat sets MD=01b" {
     internalPrepDmacExt();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -166,7 +166,7 @@ test "dmac start_repeat null cfg" {
 test "dmac start_block sets MD=10b and DMCRB" {
     internalPrepDmacExt();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -187,7 +187,7 @@ test "dmac start_block sets MD=10b and DMCRB" {
 
 test "dmac start_block rejects block_count=0" {
     internalPrepDmacExt();
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,
@@ -199,7 +199,7 @@ test "dmac start_block rejects block_count=0" {
 test "dmac set_address_mode writes SM/DM" {
     internalPrepDmacExt();
 
-    const cfg: c.ra8_dmac_config_t = .{
+    const cfg: c.Ra8DmacConfig = .{
         .src = k_ra8_dmac_test_src,
         .dst = k_ra8_dmac_test_dst,
         .count = k_ra8_dmac_test_count,

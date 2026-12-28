@@ -31,7 +31,7 @@ test "board_touch_open: null descriptor rejected" {
 
 test "board_touch_open: contact cap above the controller capacity rejected" {
     resetState();
-    const cfg: c.ra8_board_touch_cfg_t = .{
+    const cfg: c.Ra8BoardTouchCfg = .{
         .max_points = k_bt_points_over_cap,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };
@@ -42,7 +42,7 @@ test "board_touch_open: I3C bring-up failure propagated" {
     resetState();
     try publishClocks();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRB));
-    const cfg: c.ra8_board_touch_cfg_t = .{
+    const cfg: c.Ra8BoardTouchCfg = .{
         .max_points = k_bt_points_single,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };
@@ -52,7 +52,7 @@ test "board_touch_open: I3C bring-up failure propagated" {
 test "board_touch_open: both contact-cap arms reach the driver" {
     resetState();
     try publishClocks();
-    const board_default: c.ra8_board_touch_cfg_t = .{
+    const board_default: c.Ra8BoardTouchCfg = .{
         .max_points = 0,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };
@@ -60,7 +60,7 @@ test "board_touch_open: both contact-cap arms reach the driver" {
 
     resetState();
     try publishClocks();
-    const explicit_cap: c.ra8_board_touch_cfg_t = .{
+    const explicit_cap: c.Ra8BoardTouchCfg = .{
         .max_points = k_bt_points_single,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };

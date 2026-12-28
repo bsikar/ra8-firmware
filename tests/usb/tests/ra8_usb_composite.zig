@@ -39,67 +39,67 @@ var s_cdc_state: TestClassState = .{};
 var s_hid_state: TestClassState = .{};
 var s_msc_state: TestClassState = .{};
 
-fn cdcInit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn cdcInit(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_cdc_state.init_calls += 1;
     return c.k_ra8_ok;
 }
 
-fn cdcSetup(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn cdcSetup(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_cdc_state.setup_calls += 1;
-    s_cdc_state.last_w_index = setup.*.w_index;
-    s_cdc_state.last_b_request = setup.*.b_request;
+    s_cdc_state.last_w_index = setup.?.*.w_index;
+    s_cdc_state.last_b_request = setup.?.*.b_request;
     return c.k_ra8_ok;
 }
 
-fn cdcClose(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn cdcClose(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_cdc_state.close_calls += 1;
     return c.k_ra8_ok;
 }
 
-fn hidInit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn hidInit(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_hid_state.init_calls += 1;
     return c.k_ra8_ok;
 }
 
-fn hidSetup(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn hidSetup(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_hid_state.setup_calls += 1;
-    s_hid_state.last_w_index = setup.*.w_index;
-    s_hid_state.last_b_request = setup.*.b_request;
+    s_hid_state.last_w_index = setup.?.*.w_index;
+    s_hid_state.last_b_request = setup.?.*.b_request;
     return c.k_ra8_ok;
 }
 
-fn hidClose(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn hidClose(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_hid_state.close_calls += 1;
     return c.k_ra8_ok;
 }
 
-fn mscInit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mscInit(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_msc_state.init_calls += 1;
     return c.k_ra8_ok;
 }
 
-fn mscSetup(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn mscSetup(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_msc_state.setup_calls += 1;
-    s_msc_state.last_w_index = setup.*.w_index;
-    s_msc_state.last_b_request = setup.*.b_request;
+    s_msc_state.last_w_index = setup.?.*.w_index;
+    s_msc_state.last_b_request = setup.?.*.b_request;
     return c.k_ra8_ok;
 }
 
-fn mscClose(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mscClose(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_msc_state.close_calls += 1;
     return c.k_ra8_ok;
 }
 
-const s_cdc_layer: usb_ext.ra8_usb_composite_class_t = .{
+const s_cdc_layer: usb_ext.Ra8UsbCompositeClass = .{
     .interface_number_first = k_test_comp_cdc_first,
     .interface_number_count = k_test_comp_cdc_count,
     .init = cdcInit,
@@ -108,7 +108,7 @@ const s_cdc_layer: usb_ext.ra8_usb_composite_class_t = .{
     .ctx = null,
 };
 
-const s_hid_layer: usb_ext.ra8_usb_composite_class_t = .{
+const s_hid_layer: usb_ext.Ra8UsbCompositeClass = .{
     .interface_number_first = k_test_comp_hid_first,
     .interface_number_count = k_test_comp_hid_count,
     .init = hidInit,
@@ -117,7 +117,7 @@ const s_hid_layer: usb_ext.ra8_usb_composite_class_t = .{
     .ctx = null,
 };
 
-const s_msc_layer: usb_ext.ra8_usb_composite_class_t = .{
+const s_msc_layer: usb_ext.Ra8UsbCompositeClass = .{
     .interface_number_first = k_test_comp_msc_first,
     .interface_number_count = k_test_comp_msc_count,
     .init = mscInit,
@@ -182,7 +182,7 @@ test "ra8_usb_composite_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_composite_init(@as(c.ra8_usb_speed_t, 9)),
+        usb_ext.ra8_usb_composite_init(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -196,8 +196,8 @@ test "register_class / set_descriptors / step / dispatch reject pre-init" {
 
     var count: u8 = 0;
     var who: u8 = 0;
-    var setup: c.ra8_usb_setup_t = .{};
-    var p: [*c]const u8 = null;
+    var setup: c.Ra8UsbSetup = .{};
+    var p: ?[*]const u8 = null;
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_composite_register_class(&s_cdc_layer));
     try std.testing.expectEqual(
@@ -296,16 +296,16 @@ test "set_descriptors caches IAD-bearing config descriptor pointers" {
         usb_ext.ra8_usb_composite_set_descriptors(&s_test_device_desc, &s_test_config_desc),
     );
 
-    var dev: [*c]const u8 = null;
-    var cfg: [*c]const u8 = null;
+    var dev: ?[*]const u8 = null;
+    var cfg: ?[*]const u8 = null;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_composite_get_device_descriptor(&dev));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_composite_get_config_descriptor(&cfg));
-    try std.testing.expect(dev == @as([*c]const u8, &s_test_device_desc));
-    try std.testing.expect(cfg == @as([*c]const u8, &s_test_config_desc));
+    try std.testing.expect(dev == @as(?[*]const u8, &s_test_device_desc));
+    try std.testing.expect(cfg == @as(?[*]const u8, &s_test_config_desc));
 
-    try std.testing.expectEqual(@as(u8, usb_ext.k_ra8_usb_composite_class_misc), dev[4]);
-    try std.testing.expectEqual(@as(u8, usb_ext.k_ra8_usb_composite_subclass_common), dev[5]);
-    try std.testing.expectEqual(@as(u8, usb_ext.k_ra8_usb_composite_protocol_iad), dev[6]);
+    try std.testing.expectEqual(@as(u8, usb_ext.k_ra8_usb_composite_class_misc), dev.?[4]);
+    try std.testing.expectEqual(@as(u8, usb_ext.k_ra8_usb_composite_subclass_common), dev.?[5]);
+    try std.testing.expectEqual(@as(u8, usb_ext.k_ra8_usb_composite_protocol_iad), dev.?[6]);
 }
 
 test "set_descriptors rejects NULL pointers" {
@@ -328,7 +328,7 @@ test "dispatch_setup routes class request by wIndex to owning class" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_composite_register_class(&s_hid_layer));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_composite_register_class(&s_msc_layer));
 
-    var setup: c.ra8_usb_setup_t = .{
+    var setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_test_comp_bm_class_to_if,
         .b_request = k_t_breq_set_idle,
         .w_value = 0,
@@ -369,7 +369,7 @@ test "dispatch_setup answers standard SET_ADDRESS without firing any class" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_composite_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_composite_register_class(&s_cdc_layer));
 
-    var setup: c.ra8_usb_setup_t = .{
+    var setup: c.Ra8UsbSetup = .{
         .bm_request_type = k_test_comp_bm_std_to_dev,
         .b_request = k_test_comp_std_set_address,
         .w_value = k_t_wvalue_probe,
@@ -392,7 +392,7 @@ test "dispatch_setup rejects NULL arguments" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_composite_init(c.k_ra8_usb_speed_fs));
 
-    var setup: c.ra8_usb_setup_t = .{};
+    var setup: c.Ra8UsbSetup = .{};
     var handler: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_composite_dispatch_setup(null, &handler));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_composite_dispatch_setup(&setup, null));
@@ -438,7 +438,7 @@ test "composite MC/DC: init speed / class-callback OR chain" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_composite_init(@as(c.ra8_usb_speed_t, 9)),
+        usb_ext.ra8_usb_composite_init(@as(c.Ra8UsbSpeed, 9)),
     );
 
     prep();

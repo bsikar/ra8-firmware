@@ -19,7 +19,7 @@ fn stubWdtCb(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
 
 test "ra8_wdt_init returns ok" {
     c.ra8_fake_mmap_reset();
-    const cfg: c.ra8_wdt_cfg_t = .{
+    const cfg: c.Ra8WdtCfg = .{
         .timeout = c.k_ra8_wdt_timeout_16384,
         .clock_div = c.k_ra8_wdt_clkdiv_8192,
         .window_start = c.k_ra8_wdt_window_start_100,

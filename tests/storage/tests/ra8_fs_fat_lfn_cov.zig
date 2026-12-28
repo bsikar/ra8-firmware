@@ -63,63 +63,63 @@ const InjectDisk = struct {
 var s_disk: MemDisk = .{};
 var s_inject: InjectDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_lcov_blk_sz);
     const len: usize = @intCast(count * k_lcov_blk_sz);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_lcov_blk_sz);
     const len: usize = @intCast(count * k_lcov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_lcov_blk_sz;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_lcov_blk_sz;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
     .ctx = &s_disk,
 };
 
-fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (d.reads_left == 0) return c.k_ra8_err_hw_error;
     if (d.reads_left != k_lcov_reads_inf) d.reads_left -= 1;
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_lcov_blk_sz);
     const len: usize = @intCast(count * k_lcov_blk_sz);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (d.writes_fail != 0) return c.k_ra8_err_hw_error;
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_lcov_blk_sz);
     const len: usize = @intCast(count * k_lcov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn injCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_lcov_blk_sz;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_lcov_blk_sz;
     return c.k_ra8_ok;
 }
 
@@ -216,7 +216,7 @@ fn buildVolAllDeleted() !void {
     }
 }
 
-fn swapToInject(h: *c.ra8_fs_mount_t, reads_left: u32, writes_fail: u8) void {
+fn swapToInject(h: *c.Ra8FsMount, reads_left: u32, writes_fail: u8) void {
     s_inject = .{
         .bytes = s_disk.bytes,
         .block_count = s_disk.block_count,
@@ -230,17 +230,17 @@ fn swapToInject(h: *c.ra8_fs_mount_t, reads_left: u32, writes_fail: u8) void {
     h.backend.ctx = &s_inject;
 }
 
-fn createFilesIn(h: *c.ra8_fs_mount_t, dir_path: []const u8, count: u32) !void {
+fn createFilesIn(h: *c.Ra8FsMount, dir_path: []const u8, count: u32) !void {
     var i: u32 = 0;
     while (i < count) : (i += 1) {
-        var name_buf: [32]u8 = @splat(0);
+        var name_buf: [32:0]u8 = @splat(0);
         const name = if (std.mem.eql(u8, dir_path, "/"))
             try std.fmt.bufPrint(&name_buf, "/F{d:0>2}.TXT", .{i})
         else
             try std.fmt.bufPrint(&name_buf, "{s}/G{d:0>2}.TXT", .{ dir_path, i });
         name_buf[name.len] = 0;
-        var f: ?*c.ra8_fs_file_t = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_write, &f));
+        var f: ?*c.Ra8FsFile = null;
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, &name_buf, c.k_ra8_fs_mode_write, &f));
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     }
 }
@@ -248,9 +248,9 @@ fn createFilesIn(h: *c.ra8_fs_mount_t, dir_path: []const u8, count: u32) !void {
 test "fw_fs LFN cov: checksum mismatch" {
     defer freeVol();
     try buildVolLfnBadCsum();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "mybook.epub", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -258,10 +258,10 @@ test "fw_fs LFN cov: checksum mismatch" {
 test "fw_fs LFN cov: leading-slash strip" {
     defer freeVol();
     try buildVolLfnGood();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
-    var root_loc: c.dir_loc_t = .{ .is_root = 1, .cluster = 0 };
+    var root_loc: c.DirLoc = .{ .is_root = 1, .cluster = 0 };
     var lba: u64 = 0;
     var off: u32 = 0;
     var ent: [c.k_ra8_fs_dir_entry_bytes]u8 = @splat(0);
@@ -272,9 +272,9 @@ test "fw_fs LFN cov: leading-slash strip" {
 test "fw_fs LFN cov: scan_continue + eod" {
     defer freeVol();
     try buildVolAllDeleted();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "mybook.epub", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -282,12 +282,12 @@ test "fw_fs LFN cov: scan_continue + eod" {
 test "fw_fs LFN cov: priv_read_sector fail in find_long" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     const saved = h.?.backend;
     swapToInject(h.?, 0, 0);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_open(h, "mybook.epub", c.k_ra8_fs_mode_read, &f));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -296,7 +296,7 @@ test "fw_fs LFN cov: priv_read_sector fail in find_long" {
 test "fw_fs LFN cov: walk_next fail in find_long" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SUB"));
     try createFilesIn(h.?, "/SUB", k_lcov_files_per_sub);
@@ -306,7 +306,7 @@ test "fw_fs LFN cov: walk_next fail in find_long" {
 
     const saved = h.?.backend;
     swapToInject(h.?, 2, 0);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_open(h, "/SUB/mybook.epub", c.k_ra8_fs_mode_read, &f));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -315,11 +315,11 @@ test "fw_fs LFN cov: walk_next fail in find_long" {
 test "fw_fs LFN cov: priv_read_sector fail in find_free_run" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
-    var root_loc: c.dir_loc_t = .{ .is_root = 1, .cluster = 0 };
-    var slot: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var root_loc: c.DirLoc = .{ .is_root = 1, .cluster = 0 };
+    var slot: c.DirSlot = std.mem.zeroes(c.DirSlot);
     const saved = h.?.backend;
     swapToInject(h.?, 0, 0);
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.priv_dir_find_free_run(h, &root_loc, 1, &slot));
@@ -330,7 +330,7 @@ test "fw_fs LFN cov: priv_read_sector fail in find_free_run" {
 test "fw_fs LFN cov: walk_next fail in find_free_run" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SUB"));
     try createFilesIn(h.?, "/SUB", k_lcov_files_per_sub);
@@ -338,8 +338,8 @@ test "fw_fs LFN cov: walk_next fail in find_free_run" {
     h = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
-    var subdir_loc: c.dir_loc_t = .{ .is_root = 0, .cluster = 2 };
-    var slot: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var subdir_loc: c.DirLoc = .{ .is_root = 0, .cluster = 2 };
+    var slot: c.DirSlot = std.mem.zeroes(c.DirSlot);
     const saved = h.?.backend;
     swapToInject(h.?, 1, 0);
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.priv_dir_find_free_run(h, &subdir_loc, 1, &slot));
@@ -350,12 +350,12 @@ test "fw_fs LFN cov: walk_next fail in find_free_run" {
 test "fw_fs LFN cov: root dir full -> no_mem" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try createFilesIn(h.?, "/", 16);
 
-    var root_loc: c.dir_loc_t = .{ .is_root = 1, .cluster = 0 };
-    var slot: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);
+    var root_loc: c.DirLoc = .{ .is_root = 1, .cluster = 0 };
+    var slot: c.DirSlot = std.mem.zeroes(c.DirSlot);
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.priv_dir_find_free_run(h, &root_loc, 1, &slot));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -363,7 +363,7 @@ test "fw_fs LFN cov: root dir full -> no_mem" {
 test "fw_fs LFN cov: priv_fat_get fail in free_chain" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     const saved = h.?.backend;
@@ -376,7 +376,7 @@ test "fw_fs LFN cov: priv_fat_get fail in free_chain" {
 test "fw_fs LFN cov: priv_fat_set fail in free_chain" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     const saved = h.?.backend;
@@ -389,7 +389,7 @@ test "fw_fs LFN cov: priv_fat_set fail in free_chain" {
 test "fw_fs LFN cov: cyclic FAT guard -> protocol_error" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     const disk = s_disk.bytes.?;

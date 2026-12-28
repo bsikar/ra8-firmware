@@ -14,7 +14,7 @@ const k_iic_b_edge_byte_b: u8 = 0x5A;
 const k_iic_b_edge_byte_c: u8 = 0x33;
 const k_iic_b_edge_long_len: u32 = 1_000_000;
 
-const s_iic_b_edge_cfg: c.ra8_i3c_i2c_cfg_t = .{
+const s_iic_b_edge_cfg: c.Ra8I3cI2cCfg = .{
     .bus_hz = @intCast(c.k_ra8_i3c_i2c_speed_fast),
     .pclka_hz = 60_000_000,
 };

@@ -35,62 +35,62 @@ const InjectDisk = struct {
 var s_disk: MemDisk = .{};
 var s_inject: InjectDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_ncov_blk_sz);
     const len: usize = @intCast(count * k_ncov_blk_sz);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_ncov_blk_sz);
     const len: usize = @intCast(count * k_ncov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_ncov_blk_sz;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_ncov_blk_sz;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
     .ctx = &s_disk,
 };
 
-fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (d.reads_left == 0) return c.k_ra8_err_hw_error;
     if (d.reads_left != k_ncov_reads_inf) d.reads_left -= 1;
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_ncov_blk_sz);
     const len: usize = @intCast(count * k_ncov_blk_sz);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_ncov_blk_sz);
     const len: usize = @intCast(count * k_ncov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn injCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_ncov_blk_sz;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_ncov_blk_sz;
     return c.k_ra8_ok;
 }
 
@@ -125,7 +125,7 @@ fn buildFat16Vol() !void {
     bpb[@intCast(c.k_bpb_off_signature_hi)] = @intCast(c.k_bpb_sig_hi);
 }
 
-fn swapToInject(h: *c.ra8_fs_mount_t, reads_left: u32) void {
+fn swapToInject(h: *c.Ra8FsMount, reads_left: u32) void {
     s_inject = .{
         .bytes = s_disk.bytes,
         .block_count = s_disk.block_count,
@@ -138,13 +138,13 @@ fn swapToInject(h: *c.ra8_fs_mount_t, reads_left: u32) void {
     h.backend.ctx = &s_inject;
 }
 
-fn createFilesInSub(h: *c.ra8_fs_mount_t, count: u32) !void {
+fn createFilesInSub(h: *c.Ra8FsMount, count: u32) !void {
     var i: u32 = 0;
     while (i < count) : (i += 1) {
-        var buf: [32]u8 = @splat(0);
+        var buf: [32:0]u8 = @splat(0);
         const s = try std.fmt.bufPrint(&buf, "/SUB/G{d:0>2}.TXT", .{i});
         buf[s.len] = 0;
-        var f: ?*c.ra8_fs_file_t = null;
+        var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, &buf, c.k_ra8_fs_mode_write, &f));
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     }
@@ -188,8 +188,8 @@ test "priv_83_to_str: extension trailing-space break" {
 }
 
 test "priv_dir_walk_next_sector: fixed-root EOD" {
-    var m: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
-    var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
+    var m: c.Ra8FsMount = std.mem.zeroes(c.Ra8FsMount);
+    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
     var eod: u8 = 0;
     w.is_root_fixed = 1;
     w.fixed_remaining = 1;
@@ -199,8 +199,8 @@ test "priv_dir_walk_next_sector: fixed-root EOD" {
 }
 
 test "priv_dir_walk_next_sector: fixed-root advance" {
-    var m: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
-    var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
+    var m: c.Ra8FsMount = std.mem.zeroes(c.Ra8FsMount);
+    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
     var eod: u8 = 0;
     w.is_root_fixed = 1;
     w.fixed_remaining = 3;
@@ -214,9 +214,9 @@ test "priv_dir_walk_next_sector: fixed-root advance" {
 }
 
 test "priv_dir_walk_next_sector: within-cluster else" {
-    var m: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
+    var m: c.Ra8FsMount = std.mem.zeroes(c.Ra8FsMount);
     m.sectors_per_cluster = 2;
-    var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
+    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
     var eod: u8 = 0;
     w.is_root_fixed = 0;
     w.sector_in_cluster = 0;
@@ -232,11 +232,11 @@ test "priv_dir_walk_next_sector: within-cluster else" {
 test "priv_dir_find: cluster-chain EOC -> not_found" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SUB"));
     try createFilesInSub(h.?, k_ncov_files_per_sub);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "/SUB/NOTHERE.TXT", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -244,13 +244,13 @@ test "priv_dir_find: cluster-chain EOC -> not_found" {
 test "priv_dir_walk_next_sector: FAT read failure" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SUB"));
     try createFilesInSub(h.?, k_ncov_files_per_sub);
     const saved = h.?.backend;
     swapToInject(h.?, 2);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_open(h, "/SUB/NOTHERE.TXT", c.k_ra8_fs_mode_read, &f));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -261,11 +261,11 @@ test "priv_dir_walk_next_sector: cycle guard" {
     try buildFat16Vol();
     s_disk.bytes.?[k_ncov_fat1_byte_off + 4] = 0x03;
     s_disk.bytes.?[k_ncov_fat1_byte_off + k_ncov_fat16_ent2_hi] = 0x00;
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const saved_coc = h.?.count_of_clusters;
     h.?.count_of_clusters = 0;
-    var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
+    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
     w.is_root_fixed = 0;
     w.cluster = 2;
     w.sector_in_cluster = 0;
@@ -279,11 +279,11 @@ test "priv_dir_walk_next_sector: cycle guard" {
 test "priv_dir_find: initial read failure" {
     defer freeVol();
     try buildFat16Vol();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const saved = h.?.backend;
     swapToInject(h.?, 0);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_open(h, "/ANYFILE.TXT", c.k_ra8_fs_mode_read, &f));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));

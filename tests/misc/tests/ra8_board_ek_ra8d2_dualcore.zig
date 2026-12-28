@@ -19,7 +19,7 @@ test "board_shared_ram: null descriptor rejected" {
 }
 
 test "board_shared_ram: publishes the CPU0/CPU1 window" {
-    var win: c.ra8_board_shared_ram_t = .{
+    var win: c.Ra8BoardSharedRam = .{
         .base = null,
         .size_bytes = k_bd_poison_size,
     };

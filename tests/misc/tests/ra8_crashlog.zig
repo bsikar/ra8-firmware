@@ -16,9 +16,9 @@ const TrapPayload = extern struct {
     rec: fw_core.crashlog.Record = std.mem.zeroes(fw_core.crashlog.Record),
 };
 
-var s_trap_pipe_write_fd: c_int = -1;
+var s_trap_pipe_write_fd: std.posix.fd_t = -1;
 
-export fn ra8_fatal_error(tag: [*c]const u8, message: [*c]const u8, err: u32) callconv(.c) noreturn {
+export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
     _ = tag;
     _ = message;
     _ = err;
@@ -30,13 +30,13 @@ export fn ra8_fatal_error(tag: [*c]const u8, message: [*c]const u8, err: u32) ca
         const bytes = std.mem.asBytes(&payload);
         var sent: usize = 0;
         while (sent < bytes.len) {
-            const n = std.c.write(s_trap_pipe_write_fd, bytes.ptr + sent, bytes.len - sent);
-            if (n <= 0) break;
-            sent += @intCast(n);
+            const rc = std.os.linux.write(s_trap_pipe_write_fd, bytes.ptr + sent, bytes.len - sent);
+            if (std.os.linux.errno(rc) != .SUCCESS or rc == 0) break;
+            sent += rc;
         }
-        _ = std.c.close(s_trap_pipe_write_fd);
+        _ = std.os.linux.close(s_trap_pipe_write_fd);
     }
-    std.c._exit(0);
+    std.os.linux.exit_group(0);
 }
 
 fn internalMakeSynth(exc: u32, pc: u32) fw_core.crashlog.ExceptionLast {
@@ -159,44 +159,46 @@ test "ra8_crashlog_is_valid MC/DC (magic && crc)" {
 }
 
 test "ra8_exception_report persists through the installed hook" {
-    var fds: [2]c_int = .{ -1, -1 };
-    try std.testing.expectEqual(@as(c_int, 0), std.c.pipe(&fds));
+    var fds: [2]std.posix.fd_t = .{ -1, -1 };
+    try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(std.os.linux.pipe(&fds)));
 
-    const pid = std.c.fork();
-    try std.testing.expect(pid >= 0);
+    const fork_rc = std.os.linux.fork();
+    try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(fork_rc));
+    const pid: std.os.linux.pid_t = @intCast(fork_rc);
 
     if (pid == 0) {
-        _ = std.c.close(fds[0]);
+        _ = std.os.linux.close(fds[0]);
         s_trap_pipe_write_fd = fds[1];
 
         c.ra8_fake_mmap_reset();
         fw_core.crashlog.testWipe();
         fw_core.crashlog.install();
 
-        const frame: c.ra8_exception_frame_t = .{
+        const frame: c.Ra8ExceptionFrame = .{
             .pc = 0x0200BEEF,
             .lr = 0x0200BEE0,
         };
         c.ra8_exception_report(&frame, 3);
     }
 
-    _ = std.c.close(fds[1]);
+    _ = std.os.linux.close(fds[1]);
     var payload: TrapPayload = .{};
     const dst = std.mem.asBytes(&payload);
     var got: usize = 0;
     while (got < dst.len) {
-        const n = std.c.read(fds[0], dst.ptr + got, dst.len - got);
-        if (n <= 0) break;
-        got += @intCast(n);
+        const rc = std.os.linux.read(fds[0], dst.ptr + got, dst.len - got);
+        if (std.os.linux.errno(rc) != .SUCCESS or rc == 0) break;
+        got += rc;
     }
-    _ = std.c.close(fds[0]);
+    _ = std.os.linux.close(fds[0]);
 
-    var status: c_int = 0;
-    const waited = std.c.waitpid(pid, &status, 0);
-    try std.testing.expectEqual(pid, waited);
+    var status: i32 = 0;
+    const wait_rc = std.os.linux.waitpid(pid, &status, 0);
+    try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(wait_rc));
+    try std.testing.expectEqual(pid, @as(std.os.linux.pid_t, @intCast(wait_rc)));
     const raw_status: u32 = @bitCast(status);
-    try std.testing.expect(std.c.W.IFEXITED(raw_status));
-    try std.testing.expectEqual(@as(u8, 0), std.c.W.EXITSTATUS(raw_status));
+    try std.testing.expect(std.posix.W.IFEXITED(raw_status));
+    try std.testing.expectEqual(@as(u8, 0), std.posix.W.EXITSTATUS(raw_status));
 
     try std.testing.expectEqual(dst.len, got);
     try std.testing.expectEqual(@as(u8, 1), payload.peek_ok);

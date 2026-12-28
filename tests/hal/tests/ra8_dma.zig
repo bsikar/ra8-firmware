@@ -47,7 +47,7 @@ test "ra8_dma_request: first allocation gets channel 0" {
     const src = [_]u8{ 0x11, 0x22, 0x33, 0x44 };
     var dst: [4]u8 = @splat(0);
 
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&src),
         .dst_addr = @intFromPtr(&dst),
         .count = 4,
@@ -72,7 +72,7 @@ test "ra8_dma_request: zero count rejected" {
     try resetState();
 
     var buf: [4]u8 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 0,
@@ -89,7 +89,7 @@ test "ra8_dma_request: null pointers rejected" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dma_request(null, &ch));
 
     var buf: [4]u8 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,
@@ -102,7 +102,7 @@ test "ra8_dma_release: channel returns to free pool" {
     try resetState();
 
     var buf: [8]u8 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 4,
@@ -129,7 +129,7 @@ test "ra8_dma_request: no-mem when all channels busy" {
     try resetState();
 
     var buf: [4]u8 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,
@@ -150,7 +150,7 @@ test "ra8_fake_dma_memcpy: byte transfer" {
 
     const src = [_]u8{ 0x10, 0x20, 0x30, 0x40, 0x50, 0x60 };
     var dst: [6]u8 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&src),
         .dst_addr = @intFromPtr(&dst),
         .count = 6,
@@ -171,7 +171,7 @@ test "ra8_fake_dma_memcpy: word transfer" {
 
     const src = [_]u32{ 0xDEADBEEF, 0xCAFEBABE, 0x12345678 };
     var dst: [3]u32 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&src),
         .dst_addr = @intFromPtr(&dst),
         .count = 3,
@@ -193,7 +193,7 @@ test "ra8_fake_dma_complete: callback invoked with ctx" {
 
     var ctx_val: i32 = k_dma_ctx_token;
     var buf: [4]u8 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,
@@ -215,7 +215,7 @@ test "ra8_dma_request: not-initialized rejected" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_deinit());
 
     var buf: [4]u8 = @splat(0);
-    const req: c.ra8_dma_request_t = .{
+    const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,

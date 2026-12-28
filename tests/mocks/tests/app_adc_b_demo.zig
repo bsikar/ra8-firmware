@@ -14,7 +14,7 @@ fn resetWorld() void {
     c.ra8_fake_mmap_reset();
 }
 
-fn makeCfg() c.ra8_adc_cfg_t {
+fn makeCfg() c.Ra8AdcCfg {
     return .{
         .resolution = c.k_ra8_adc_res_12bit,
         .trigger = c.k_ra8_adc_trig_software,

@@ -51,28 +51,28 @@ fn sdcardSrvRespond(reg: anytype, cmd: u32) void {
     switch (cmd) {
         // CMD8 R7: echoes the low 12 bits of the argument.
         8 => {
-            reg.*.SD_RSP10 = k_ra8_sdcard_test_cmd8_echo;
-            reg.*.SD_RSP32 = 0;
-            reg.*.SD_RSP54 = 0;
-            reg.*.SD_RSP76 = 0;
+            reg.?.*.SD_RSP10 = k_ra8_sdcard_test_cmd8_echo;
+            reg.?.*.SD_RSP32 = 0;
+            reg.?.*.SD_RSP54 = 0;
+            reg.?.*.SD_RSP76 = 0;
         },
         // ACMD41 R3: OCR with busy-done + CCS bits set.
-        k_t_acmd41_op_cond => reg.*.SD_RSP10 = k_ra8_sdcard_test_ocr_ready,
+        k_t_acmd41_op_cond => reg.?.*.SD_RSP10 = k_ra8_sdcard_test_ocr_ready,
         // CMD3 R6: RCA in upper 16 bits.
-        3 => reg.*.SD_RSP10 = k_ra8_sdcard_test_rca << 16,
+        3 => reg.?.*.SD_RSP10 = k_ra8_sdcard_test_rca << 16,
         // CMD9 R2: 128-bit CSD; rsp[3][31:30] is CSD_STRUCTURE.
         k_t_cmd9_send_csd => {
-            reg.*.SD_RSP10 = k_ra8_sdcard_test_csd_w0;
-            reg.*.SD_RSP32 = k_ra8_sdcard_test_csd_w1;
-            reg.*.SD_RSP54 = k_ra8_sdcard_test_csd_w2;
-            reg.*.SD_RSP76 = k_ra8_sdcard_test_csd_w3;
+            reg.?.*.SD_RSP10 = k_ra8_sdcard_test_csd_w0;
+            reg.?.*.SD_RSP32 = k_ra8_sdcard_test_csd_w1;
+            reg.?.*.SD_RSP54 = k_ra8_sdcard_test_csd_w2;
+            reg.?.*.SD_RSP76 = k_ra8_sdcard_test_csd_w3;
         },
         // ACMD6 SET_BUS_WIDTH R1: clean (no error bits).
-        6 => reg.*.SD_RSP10 = 0,
+        6 => reg.?.*.SD_RSP10 = 0,
         // CMD55 APP_CMD R1: echo APP_CMD unless a test forces a decline.
-        k_t_cmd55_app => reg.*.SD_RSP10 = if (s_decline_4bit) 0 else c.k_ra8_sdhi_r1_app_cmd_mask,
+        k_t_cmd55_app => reg.?.*.SD_RSP10 = if (s_decline_4bit) 0 else c.k_ra8_sdhi_r1_app_cmd_mask,
         // CMD0/2/7 and block CMD17/24: response content unused.
-        else => reg.*.SD_RSP10 = 0,
+        else => reg.?.*.SD_RSP10 = 0,
     }
 }
 
@@ -80,12 +80,12 @@ fn sdcardSrvRespond(reg: anytype, cmd: u32) void {
 fn sdcardHook() callconv(.c) void {
     const reg = c.ra8_sdhi(s_srv_inst);
     if (reg == null) return;
-    reg.*.SD_INFO2 = reg.*.SD_INFO2 | k_sdcard_srv_brebwe;
-    const cmd: u32 = reg.*.SD_CMD;
+    reg.?.*.SD_INFO2 = reg.?.*.SD_INFO2 | k_sdcard_srv_brebwe;
+    const cmd: u32 = reg.?.*.SD_CMD;
     if (cmd <= k_sdcard_srv_cmd_max) {
         sdcardSrvRespond(reg, cmd);
-        reg.*.SD_INFO1 = reg.*.SD_INFO1 | k_sdcard_srv_rspend;
-        reg.*.SD_CMD = k_sdcard_srv_cmd_done;
+        reg.?.*.SD_INFO1 = reg.?.*.SD_INFO1 | k_sdcard_srv_rspend;
+        reg.?.*.SD_CMD = k_sdcard_srv_cmd_done;
     }
 }
 
@@ -110,7 +110,7 @@ fn prep() void {
     _ = c.ra8_sdcard_deinit();
 }
 
-fn defaultCfg() c.ra8_sdcard_cfg_t {
+fn defaultCfg() c.Ra8SdcardCfg {
     return .{ .instance = k_ra8_sdcard_test_inst };
 }
 
@@ -137,7 +137,7 @@ test "sdcard init: full SD init sequence succeeds" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdcard_get_capacity(&blocks));
     try std.testing.expectEqual(k_ra8_sdcard_test_expected_blocks, blocks);
 
-    var card_type: c.ra8_sdcard_card_type_t = c.k_ra8_sdcard_type_unknown;
+    var card_type: c.Ra8SdcardCardType = c.k_ra8_sdcard_type_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdcard_get_type(&card_type));
     try std.testing.expect(card_type == c.k_ra8_sdcard_type_sdhc or card_type == c.k_ra8_sdcard_type_sdxc);
 
@@ -156,7 +156,7 @@ test "sdcard init: double init returns invalid_state" {
 
 test "sdcard init: bad instance" {
     prep();
-    const cfg: c.ra8_sdcard_cfg_t = .{ .instance = k_ra8_sdcard_test_bad_inst };
+    const cfg: c.Ra8SdcardCfg = .{ .instance = k_ra8_sdcard_test_bad_inst };
     // SDHI init rejects out-of-range instances with k_ra8_err_null_ptr.
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sdcard_init(&cfg));
 }
@@ -177,7 +177,7 @@ test "sdcard read/write before init rejected" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdcard_read_blocks(0, &buf, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdcard_write_blocks(0, &buf, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdcard_get_capacity(&blocks));
-    var card_type: c.ra8_sdcard_card_type_t = c.k_ra8_sdcard_type_unknown;
+    var card_type: c.Ra8SdcardCardType = c.k_ra8_sdcard_type_unknown;
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdcard_get_type(&card_type));
 }
 
@@ -235,7 +235,7 @@ test "sdcard read/write past capacity rejected" {
 test "sdcard init: 4-bit config knob widens host via ACMD6" {
     prep();
     sdcardHookArm(k_ra8_sdcard_test_inst);
-    const cfg: c.ra8_sdcard_cfg_t = .{
+    const cfg: c.Ra8SdcardCfg = .{
         .instance = k_ra8_sdcard_test_inst,
         .bus_width = c.k_ra8_sdhi_bus_width_4bit,
     };
@@ -245,7 +245,7 @@ test "sdcard init: 4-bit config knob widens host via ACMD6" {
     // Host SD_OPTION switched to the 4-bit encoding.
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_sdhi_option_bus_4bit),
-        c.ra8_sdhi(k_ra8_sdcard_test_inst).*.SD_OPTION,
+        c.ra8_sdhi(k_ra8_sdcard_test_inst).?.*.SD_OPTION,
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdcard_deinit());
 }
@@ -254,7 +254,7 @@ test "sdcard init: declined 4-bit falls back to 1-bit, init ok" {
     prep();
     s_decline_4bit = true;
     sdcardHookArm(k_ra8_sdcard_test_inst);
-    const cfg: c.ra8_sdcard_cfg_t = .{
+    const cfg: c.Ra8SdcardCfg = .{
         .instance = k_ra8_sdcard_test_inst,
         .bus_width = c.k_ra8_sdhi_bus_width_4bit,
     };
@@ -265,7 +265,7 @@ test "sdcard init: declined 4-bit falls back to 1-bit, init ok" {
     // Host left at the 1-bit default (SD_OPTION unchanged).
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_sdhi_option_bus_1bit),
-        c.ra8_sdhi(k_ra8_sdcard_test_inst).*.SD_OPTION,
+        c.ra8_sdhi(k_ra8_sdcard_test_inst).?.*.SD_OPTION,
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdcard_deinit());
 }

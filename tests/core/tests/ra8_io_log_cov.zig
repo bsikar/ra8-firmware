@@ -15,11 +15,11 @@ test "attach rejects invalid" {
     c.ra8_log_set_byte_sink(internalDiscardLogByte, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_io_log_attach(null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_log_attach(null));
 
-    var unbound: c.ra8_io_stream_t = .{}; // iface == null: never bound to a sink.
+    var unbound: c.Ra8IoStream = .{}; // iface == null: never bound to a sink.
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_not_initialized),
+        @as(c.Ra8Err, c.k_ra8_err_not_initialized),
         c.ra8_io_log_attach(&unbound),
     );
 }
@@ -29,20 +29,20 @@ test "attach emit detach" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     var buf: [k_t_log_cap]u8 = @splat(0);
-    var st: c.ra8_io_stream_ram_state_t = .{};
-    var s: c.ra8_io_stream_t = .{};
+    var st: c.Ra8IoStreamRamState = .{};
+    var s: c.Ra8IoStream = .{};
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_ok),
+        @as(c.Ra8Err, c.k_ra8_ok),
         c.ra8_io_stream_ram_init(&s, &st, &buf, k_t_log_cap - 1),
     );
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_log_attach(&s));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_log_attach(&s));
     c.ra8_log_init();
     c.ra8_log_error("IOL", "line");
     c.ra8_io_log_detach();
 
     var used: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_stream_ram_used(&st, &used));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_used(&st, &used));
     try std.testing.expect(used > 0);
     const slice = buf[0..used];
     try std.testing.expect(std.mem.indexOf(u8, slice, "IOL") != null);

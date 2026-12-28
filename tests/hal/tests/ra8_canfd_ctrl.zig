@@ -231,7 +231,7 @@ test "canfd set_bitrate MC/DC: data_bitrate!=0 && data>nominal" {
 test "canfd validate_frame MC/DC: is_brs && !is_fd" {
     c.ra8_fake_mmap_reset();
 
-    var f1: c.ra8_canfd_frame_t = .{};
+    var f1: c.Ra8CanfdFrame = .{};
     f1.id = k_ra8_test_std_id;
     f1.dlc = 4;
     f1.is_extended = 0;
@@ -239,7 +239,7 @@ test "canfd validate_frame MC/DC: is_brs && !is_fd" {
     f1.is_brs = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(k_ra8_canfd_test_channel_0, &f1));
 
-    var f2: c.ra8_canfd_frame_t = .{};
+    var f2: c.Ra8CanfdFrame = .{};
     f2.id = k_ra8_test_std_id;
     f2.dlc = 4;
     f2.is_extended = 0;
@@ -247,7 +247,7 @@ test "canfd validate_frame MC/DC: is_brs && !is_fd" {
     f2.is_brs = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(k_ra8_canfd_test_channel_0, &f2));
 
-    var f3: c.ra8_canfd_frame_t = .{};
+    var f3: c.Ra8CanfdFrame = .{};
     f3.is_brs = 1;
     f3.is_fd = 0;
     try std.testing.expectEqual(
@@ -287,7 +287,7 @@ test "canfd set_test_mode happy + validation" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_test_mode(k_ra8_canfd_test_channel_0, @as(c.ra8_ctms_mode_t, 4)),
+        c.ra8_canfd_set_test_mode(k_ra8_canfd_test_channel_0, @as(c.Ra8CtmsMode, 4)),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,

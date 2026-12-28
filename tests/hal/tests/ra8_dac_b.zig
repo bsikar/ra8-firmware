@@ -96,7 +96,7 @@ test "dac_b write bad channel" {
 test "dac_b init configured: both channels, vref low (OFSSEL=1)" {
     prepW42();
 
-    const cfg: c.ra8_dac_b_cfg_t = .{
+    const cfg: c.Ra8DacBCfg = .{
         .vref = c.k_ra8_dac_b_vref_low,
         .data_format = c.k_ra8_dac_b_format_left,
         .internal_output_enabled = true,
@@ -121,7 +121,7 @@ test "dac_b init configured: both channels, vref low (OFSSEL=1)" {
 test "dac_b init both channels disabled, external output" {
     prepW42();
 
-    const cfg: c.ra8_dac_b_cfg_t = .{
+    const cfg: c.Ra8DacBCfg = .{
         .vref = c.k_ra8_dac_b_vref_normal,
         .data_format = c.k_ra8_dac_b_format_right,
         .internal_output_enabled = false,
@@ -146,7 +146,7 @@ test "dac_b init null" {
 test "dac_b deinit" {
     prepW42();
 
-    const cfg: c.ra8_dac_b_cfg_t = .{
+    const cfg: c.Ra8DacBCfg = .{
         .vref = c.k_ra8_dac_b_vref_normal,
         .data_format = c.k_ra8_dac_b_format_right,
         .internal_output_enabled = true,

@@ -24,14 +24,14 @@ const k_t_payload_base: u8 = 0xA0;
 var s_cb_count: u32 = 0;
 var s_cb_last_mask: u32 = 0;
 var s_cb_last_ctx: ?*anyopaque = null;
-var s_cb_last_event: c.ra8_mipi_dsi_event_t = c.k_ra8_mipi_dsi_event_phy;
+var s_cb_last_event: c.Ra8MipiDsiEvent = c.k_ra8_mipi_dsi_event_phy;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg() c.ra8_mipi_dsi_config_t {
+fn makeCfg() c.Ra8MipiDsiConfig {
     return .{
         .lane_count = c.k_ra8_mipi_dsi_lanes_2,
         .clock_mode = c.k_ra8_mipi_dsi_clock_continuous,
@@ -59,13 +59,13 @@ fn makeCfg() c.ra8_mipi_dsi_config_t {
     };
 }
 
-fn makeCfgNonContinuous() c.ra8_mipi_dsi_config_t {
+fn makeCfgNonContinuous() c.Ra8MipiDsiConfig {
     var cfg = makeCfg();
     cfg.clock_mode = c.k_ra8_mipi_dsi_clock_non_continuous;
     return cfg;
 }
 
-fn stubDsiCb(ctx: ?*anyopaque, event: c.ra8_mipi_dsi_event_t, status_mask: u32) callconv(.c) void {
+fn stubDsiCb(ctx: ?*anyopaque, event: c.Ra8MipiDsiEvent, status_mask: u32) callconv(.c) void {
     s_cb_count += 1;
     s_cb_last_event = event;
     s_cb_last_mask = status_mask;
@@ -104,10 +104,10 @@ test "mipi_dsi init bad lane count" {
     prep();
 
     var cfg = makeCfg();
-    cfg.lane_count = @as(c.ra8_mipi_dsi_lane_count_t, 0);
+    cfg.lane_count = @as(c.Ra8MipiDsiLaneCount, 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_init(&cfg));
 
-    cfg.lane_count = @as(c.ra8_mipi_dsi_lane_count_t, k_t_lane_count_over);
+    cfg.lane_count = @as(c.Ra8MipiDsiLaneCount, k_t_lane_count_over);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_init(&cfg));
 }
 
@@ -226,7 +226,7 @@ test "mipi_dsi send short packet bad vc" {
         c.k_ra8_err_invalid_arg,
         c.ra8_mipi_dsi_send_short_packet(
             c.k_ra8_mipi_dsi_dt_gen_short_write_0,
-            @as(c.ra8_mipi_dsi_vc_t, k_test_bad_vc),
+            @as(c.Ra8MipiDsiVc, k_test_bad_vc),
             k_test_param0,
             k_test_param1,
         ),
@@ -352,7 +352,7 @@ test "mipi_dsi send command aux op (skew cal)" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
 
-    const cmd: c.ra8_mipi_dsi_command_t = .{
+    const cmd: c.Ra8MipiDsiCommand = .{
         .cmd_id = c.k_ra8_mipi_dsi_dt_gen_short_write_0,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
         .bta = c.k_ra8_mipi_dsi_bta_none,

@@ -15,9 +15,9 @@ const k_test_msc_max_packet: u16 = 64;
 const k_test_msc_block_size: u32 = 512;
 const k_test_msc_block_count: u32 = 8;
 
-const k_test_msc_pin_vbus: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_7);
-const k_test_msc_pin_dp: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
-const k_test_msc_pin_dm: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
+const k_test_msc_pin_vbus: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_7);
+const k_test_msc_pin_dp: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
+const k_test_msc_pin_dm: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
 
 var s_test_msc_ramdisk: [k_test_msc_block_count * k_test_msc_block_size]u8 = @splat(0);
 
@@ -87,7 +87,7 @@ test "usb_msc_device: SCSI WRITE last block fits" {
 // MC/DC: Failure-side vector for `ra8_pfs_route_peripheral != ok`.
 test "usb_msc_device: PFS rejects out-of-range port" {
     resetWorld();
-    const bad_pin: c.ra8_port_pin_t = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
+    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
     try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, c.k_ra8_psel_usb_fs, "test.bad") != c.k_ra8_ok);
 }
 

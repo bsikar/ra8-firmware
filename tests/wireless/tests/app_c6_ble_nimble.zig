@@ -28,7 +28,7 @@ const k_le_sub_conn_comp: u8 = 0x01;
 const k_conn_handle: u16 = 0x0001;
 const k_pump_budget: u32 = 64;
 
-const TransferFn = ?*const fn (?*anyopaque, [*c]const u8, [*c]u8, u16) callconv(.c) c.ra8_err_t;
+const TransferFn = ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) c.Ra8Err;
 
 const TestC6Responder = struct {
     base_transfer: TransferFn = null,
@@ -50,7 +50,7 @@ var s_evt_n: u8 = 0;
 const k_c6_bd_addr = [6]u8{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC };
 const k_star_hci0_addr = [6]u8{ 0x8C, 0x04, 0x4D, 0x67, 0xCF, 0x2C };
 
-fn errCode(val: anytype) c.ra8_err_t {
+fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
 }
 
@@ -116,11 +116,11 @@ fn handleHciCmd(opcode: u16, hci_tx: [*]const u8) void {
 
 fn modelTransfer(
     ctx: ?*anyopaque,
-    tx: [*c]const u8,
-    rx: [*c]u8,
+    tx: ?[*]const u8,
+    rx: ?[*]u8,
     len: u16,
-) callconv(.c) c.ra8_err_t {
-    const model = &c6m.ra8_c6_model()[0];
+) callconv(.c) c.Ra8Err {
+    const model = c6m.ra8_c6_model();
     model.hci_tx_len = 0;
     model.hci_tx_pkt_type = 0;
 
@@ -179,13 +179,13 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     s_evt_log = @splat(0);
     s_evt_n = 0;
 
-    var transport = std.mem.zeroes(c.fw_c6link_transport_t);
+    var transport = std.mem.zeroes(c.FwC6linkTransport);
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
     s_rsp = .{ .base_transfer = transport.transfer };
     transport.transfer = modelTransfer;
 
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.FwC6link);
     const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
@@ -309,12 +309,12 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(null));
     try std.testing.expect(!ble_nimble.c6_ble_nimble_stack_init(null));
 
-    var transport = std.mem.zeroes(c.fw_c6link_transport_t);
+    var transport = std.mem.zeroes(c.FwC6linkTransport);
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
     c6m.ra8_c6_model().*.handshake = false;
 
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.FwC6link);
     const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
@@ -324,7 +324,7 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(&lcfg));
 
     // Unbound state after reset refuses ra8_ble operations cleanly.
-    const bcfg = c.ra8_ble_config_t{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    const bcfg = c.Ra8BleConfig{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_open(&bcfg));
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ra8_ble_dispatch());
     var cap_len: u16 = 99;

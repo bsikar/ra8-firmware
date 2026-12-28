@@ -19,8 +19,8 @@ fn resetWorld() void {
     fw_core.pin_validator.reset();
 }
 
-fn makeCfg() c.ra8_i2c_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_i2c_cfg_t);
+fn makeCfg() c.Ra8I2cCfg {
+    var cfg = std.mem.zeroes(c.Ra8I2cCfg);
     cfg.bus_hz = k_test_i2c_app_bus_hz;
     cfg.pclkb_hz = k_test_i2c_app_pclkb_hz;
     return cfg;

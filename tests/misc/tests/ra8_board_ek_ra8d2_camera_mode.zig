@@ -17,7 +17,7 @@ test "camera mode: null out rejected" {
 }
 
 test "camera mode: unknown mode rejected" {
-    var cfg = std.mem.zeroes(c.ra8_board_camera_ceu_config_t);
+    var cfg = std.mem.zeroes(c.Ra8BoardCameraCeuConfig);
     cfg.frame_bytes_max = 0xDEAD;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -31,7 +31,7 @@ test "camera mode: unknown mode rejected" {
 }
 
 test "camera mode: zero capacity rejected" {
-    var cfg = std.mem.zeroes(c.ra8_board_camera_ceu_config_t);
+    var cfg = std.mem.zeroes(c.Ra8BoardCameraCeuConfig);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
         c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_jpeg, 0, &cfg),
@@ -43,7 +43,7 @@ test "camera mode: zero capacity rejected" {
 }
 
 test "camera mode: short packed buffer rejected" {
-    var cfg = std.mem.zeroes(c.ra8_board_camera_ceu_config_t);
+    var cfg = std.mem.zeroes(c.Ra8BoardCameraCeuConfig);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
         c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, k_camera_uyvy_bytes - 1, &cfg),
@@ -55,7 +55,7 @@ test "camera mode: short packed buffer rejected" {
 }
 
 test "camera mode: packed UYVY descriptor" {
-    var cfg = std.mem.zeroes(c.ra8_board_camera_ceu_config_t);
+    var cfg = std.mem.zeroes(c.Ra8BoardCameraCeuConfig);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, k_camera_uyvy_bytes, &cfg),
@@ -91,7 +91,7 @@ test "camera mode: packed UYVY descriptor" {
 }
 
 test "camera mode: sensor JPEG descriptor" {
-    var cfg = std.mem.zeroes(c.ra8_board_camera_ceu_config_t);
+    var cfg = std.mem.zeroes(c.Ra8BoardCameraCeuConfig);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_jpeg, k_camera_jpeg_bytes, &cfg),
@@ -110,8 +110,8 @@ test "camera mode: sensor JPEG descriptor" {
 }
 
 test "camera mode: shared sensor timing" {
-    var packed_cfg = std.mem.zeroes(c.ra8_board_camera_ceu_config_t);
-    var gated_cfg = std.mem.zeroes(c.ra8_board_camera_ceu_config_t);
+    var packed_cfg = std.mem.zeroes(c.Ra8BoardCameraCeuConfig);
+    var gated_cfg = std.mem.zeroes(c.Ra8BoardCameraCeuConfig);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, k_camera_uyvy_bytes, &packed_cfg),

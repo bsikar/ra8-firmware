@@ -55,10 +55,10 @@ const k_t_parity_even: u8 = 2;
 const k_t_data_bits_8: u8 = 8;
 const k_t_echo_payload_len: u16 = 8;
 
-const k_test_cdc_pin_vbus: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_4) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_7);
-const k_test_cdc_pin_vbusen: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_5) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_0);
-const k_test_cdc_pin_dp: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_14);
-const k_test_cdc_pin_dm: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_15);
+const k_test_cdc_pin_vbus: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_7);
+const k_test_cdc_pin_vbusen: c.Ra8PortPin = (@as(u16, c.k_ra8_port_5) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_0);
+const k_test_cdc_pin_dp: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_14);
+const k_test_cdc_pin_dm: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_15);
 
 fn internalResetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -67,8 +67,8 @@ fn internalResetWorld() void {
     _ = c.ra8_usb_cdc_deinit();
 }
 
-fn internalMakeSetup(bm: u8, req: u8, wval: u16, wlen: u16) c.ra8_usb_setup_t {
-    var s: c.ra8_usb_setup_t = .{};
+fn internalMakeSetup(bm: u8, req: u8, wval: u16, wlen: u16) c.Ra8UsbSetup {
+    var s: c.Ra8UsbSetup = .{};
     s.bm_request_type = bm;
     s.b_request = req;
     s.w_value = wval;
@@ -187,7 +187,7 @@ test "usb_cdc_echo ch9: clamp_len + encode_line_coding MC/DC" {
     try std.testing.expectEqual(k_t_wlen_probe, ch9.cdc_ch9_clamp_len(k_t_expect_cfg_len, k_t_wlen_probe));
     try std.testing.expectEqual(k_t_wlen_exact, ch9.cdc_ch9_clamp_len(k_t_wlen_exact, k_t_wlen_exact));
 
-    const coding: c.ra8_usb_cdc_line_coding_t = .{
+    const coding: c.Ra8UsbCdcLineCoding = .{
         .dte_rate = k_t_baud_115200,
         .char_format = k_t_stop_bits_2,
         .parity_type = k_t_parity_even,
@@ -214,7 +214,7 @@ test "usb_cdc_echo: PFS routes VBUS/VBUSEN/D+/D- and rejects bad port" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_cdc_pin_vbusen, c.k_ra8_psel_usb_fs, "test.vbusen"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_cdc_pin_dp, c.k_ra8_psel_usb_fs, "test.dp"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_cdc_pin_dm, c.k_ra8_psel_usb_fs, "test.dm"));
-    const bad_pin: c.ra8_port_pin_t = (k_t_bad_port << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_0);
+    const bad_pin: c.Ra8PortPin = (k_t_bad_port << k_t_pin_port_shift) | @as(u16, c.k_ra8_pin_0);
     try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, c.k_ra8_psel_usb_fs, "test.bad") != c.k_ra8_ok);
 }
 
@@ -241,7 +241,7 @@ test "usb_cdc_echo: native ra8_usb_cdc bring-up + class + echo guards" {
     try std.testing.expect(dtr);
     try std.testing.expect(rts);
 
-    var coding: c.ra8_usb_cdc_line_coding_t = .{};
+    var coding: c.Ra8UsbCdcLineCoding = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
     try std.testing.expectEqual(k_t_baud_default, coding.dte_rate);
     var wire: [ch9.k_cdc_ch9_line_coding_bytes]u8 = @splat(0);

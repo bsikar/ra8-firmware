@@ -20,28 +20,28 @@ const k_growth_seed_b: u8 = 0x27;
 const k_growth_path_cap: usize = 40;
 const k_growth_room_margin: u32 = 32;
 
-fn mountFixture() !?*c.ra8_fs_mount_t {
-    var h: ?*c.ra8_fs_mount_t = null;
+fn mountFixture() !?*c.Ra8FsMount {
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_exfat, h.?.type);
     return h;
 }
 
-fn clusterBytes(h: *const c.ra8_fs_mount_t) u32 {
+fn clusterBytes(h: *const c.Ra8FsMount) u32 {
     return h.sectors_per_cluster * @as(u32, mut_util.k_mut_block_size);
 }
 
-fn filesPerCluster(h: *const c.ra8_fs_mount_t) u32 {
+fn filesPerCluster(h: *const c.Ra8FsMount) u32 {
     return dir_util.internal_entries_per_cluster(h) / k_growth_entries_per_file;
 }
 
-fn makeEmptyFile(h: ?*c.ra8_fs_mount_t, path: [*c]const u8) !void {
-    var f: ?*c.ra8_fs_file_t = null;
+fn makeEmptyFile(h: ?*c.Ra8FsMount, path: ?[*:0]const u8) !void {
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn fillDir(h: ?*c.ra8_fs_mount_t, dir: []const u8, first: u32, count: u32) !void {
+fn fillDir(h: ?*c.Ra8FsMount, dir: []const u8, first: u32, count: u32) !void {
     for (0..count) |i| {
         var path_buf: [k_growth_path_cap]u8 = undefined;
         const path = try std.fmt.bufPrint(&path_buf, "{s}/F{d:0>5}\x00", .{ dir, first + @as(u32, @intCast(i)) });
@@ -49,7 +49,7 @@ fn fillDir(h: ?*c.ra8_fs_mount_t, dir: []const u8, first: u32, count: u32) !void
     }
 }
 
-fn drainDir(h: ?*c.ra8_fs_mount_t, dir: []const u8, first: u32, count: u32) !void {
+fn drainDir(h: ?*c.Ra8FsMount, dir: []const u8, first: u32, count: u32) !void {
     for (0..count) |i| {
         var path_buf: [k_growth_path_cap]u8 = undefined;
         const path = try std.fmt.bufPrint(&path_buf, "{s}/F{d:0>5}\x00", .{ dir, first + @as(u32, @intCast(i)) });
@@ -57,14 +57,14 @@ fn drainDir(h: ?*c.ra8_fs_mount_t, dir: []const u8, first: u32, count: u32) !voi
     }
 }
 
-fn consumeClusters(h: ?*c.ra8_fs_mount_t, path: [*c]const u8, clusters: u32) !void {
+fn consumeClusters(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, clusters: u32) !void {
     const cbytes = clusterBytes(h.?);
     const buf = try std.testing.allocator.alloc(u8, cbytes);
     defer std.testing.allocator.free(buf);
     for (buf, 0..) |*b, i| {
         b.* = @truncate((i * k_growth_seed_b) + k_growth_seed_b);
     }
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_write, &f));
     for (0..clusters) |_| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, buf.ptr, cbytes));
@@ -78,12 +78,12 @@ fn fillPattern(buf: []u8, seed: u8) void {
     }
 }
 
-fn firstDirFlags(h: *const c.ra8_fs_mount_t) u8 {
+fn firstDirFlags(h: *const c.Ra8FsMount) u8 {
     const strm_off = mut_util.internal_root_byte(h, @intCast(mut_util.k_mut_root_strm0_idx));
     return mut_util.s_disk.bytes[strm_off + @as(u32, mut_util.k_mut_strm_off_flags)];
 }
 
-fn firstDirDatalen(h: *const c.ra8_fs_mount_t) u32 {
+fn firstDirDatalen(h: *const c.Ra8FsMount) u32 {
     const strm_off = mut_util.internal_root_byte(h, @intCast(mut_util.k_mut_root_strm0_idx));
     return mut_util.internal_disk_get_u32le(strm_off + @as(u32, mut_util.k_mut_strm_off_dlen));
 }
@@ -108,12 +108,12 @@ test "exfat grow: a directory grows past its first cluster" {
     const total = (fpc * k_growth_span_clusters) + k_growth_extra_files;
     try fillDir(h, "/BIG", fpc + 1, total - (fpc + 1));
 
-    var ctx = std.mem.zeroes(list_util.name_ctx_t);
+    var ctx = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(total, list_util.internal_list_names(h, "/BIG", &ctx));
     const expect_clusters = (total + fpc - 1) / fpc;
     try std.testing.expectEqual(baseline + expect_clusters, mut_util.internal_alloc_bitmap_used(h));
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/BIG/F00000", &st));
     try std.testing.expect(!st.is_directory);
     try std.testing.expectEqual(@as(u64, 0), st.size_bytes);
@@ -139,7 +139,7 @@ test "exfat grow: growth spans an allocation-bitmap sector boundary" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
     const nfiles = fpc * k_growth_span_clusters;
     try fillDir(h, "/D", 0, nfiles);
-    var ctx = std.mem.zeroes(list_util.name_ctx_t);
+    var ctx = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(nfiles, list_util.internal_list_names(h, "/D", &ctx));
     dir_util.internal_exfat_verify(h, "grow_bitmap_boundary_built");
 
@@ -174,10 +174,10 @@ test "exfat grow: a blocked adjacent cluster converts the run to a chain" {
     try std.testing.expect((firstDirFlags(h.?) & @as(u8, @intCast(mut_util.k_mut_no_fat_bit))) == 0);
     try std.testing.expectEqual(cbytes * 3, firstDirDatalen(h.?));
 
-    var ctx = std.mem.zeroes(list_util.name_ctx_t);
+    var ctx = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(nfiles, list_util.internal_list_names(h, "/D", &ctx));
 
-    var bf: ?*c.ra8_fs_file_t = null;
+    var bf: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "/BLK.BIN", c.k_ra8_fs_mode_read, &bf));
     var got: [k_growth_blk_payload]u8 = @splat(0);
     var n: u32 = 0;
@@ -213,7 +213,7 @@ test "exfat grow: rmdir of a grown contiguous directory frees every cluster" {
     try drainDir(h, "/M", 0, nfiles);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, "/M"));
     try std.testing.expectEqual(baseline, mut_util.internal_alloc_bitmap_used(h));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/M", &st));
 
     dir_util.internal_exfat_verify(h, "grow_multicluster_after_rmdir");
@@ -230,7 +230,7 @@ test "exfat grow: a full volume leaves a full directory unable to grow" {
     try fillDir(h, "/D", 0, fpc);
     mut_util.internal_alloc_bitmap_fill(h);
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_fs_open(h, "/D/OVERFLOW", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_fs_mkdir(h, "/D/SUBDIR"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));

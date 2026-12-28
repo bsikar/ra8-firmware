@@ -23,7 +23,7 @@ fn internalPrep() void {
 }
 
 fn internalBringUpSpiB() !void {
-    const cfg: c.ra8_spi_cfg_t = .{
+    const cfg: c.Ra8SpiCfg = .{
         .baud_hz = k_test_baud_hz,
         .pclka_hz = k_test_pclk_hz,
         .mode = c.k_ra8_spi_mode_0,
@@ -34,7 +34,7 @@ fn internalBringUpSpiB() !void {
 }
 
 fn internalBringUpSciSpi() !void {
-    const cfg: c.ra8_sci_spi_cfg_t = .{
+    const cfg: c.Ra8SciSpiCfg = .{
         .baud_hz = k_test_baud_hz,
         .pclk_hz = k_test_pclk_hz,
         .mode = c.k_ra8_spi_mode_0,
@@ -51,7 +51,7 @@ test "ra8_io_spi_bus: NULL handle + never-bound handle rejected" {
     internalPrep();
 
     var rx: u8 = 0;
-    var ops: c.ra8_spi_bus_ops_t = .{};
+    var ops: c.Ra8SpiBusOps = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_xfer8(null, k_test_tx_byte, &rx));
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -63,7 +63,7 @@ test "ra8_io_spi_bus: NULL handle + never-bound handle rejected" {
     );
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_as_ops(null, &ops));
 
-    const unbound: c.ra8_io_spi_bus_t = .{};
+    const unbound: c.Ra8IoSpiBus = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_io_spi_bus_xfer8(&unbound, k_test_tx_byte, &rx));
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
@@ -79,7 +79,7 @@ test "ra8_io_spi_bus: NULL handle + never-bound handle rejected" {
 test "ra8_io_spi_bus: binder NULL / channel-range rejection" {
     internalPrep();
 
-    var bus: c.ra8_io_spi_bus_t = .{};
+    var bus: c.Ra8IoSpiBus = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_spi_b(null, k_test_spi_b_ch));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_sci_spi(null, k_test_sci_ch));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch_oor));
@@ -96,7 +96,7 @@ test "ra8_io_spi_bus: SPI_B xfer8 / write_read / set_clock forward" {
     internalPrep();
     try internalBringUpSpiB();
 
-    var bus: c.ra8_io_spi_bus_t = .{};
+    var bus: c.Ra8IoSpiBus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
 
     var rx: u8 = 0;
@@ -130,7 +130,7 @@ test "ra8_io_spi_bus: SCI xfer8 / write_read / set_clock forward" {
     internalPrep();
     try internalBringUpSciSpi();
 
-    var bus: c.ra8_io_spi_bus_t = .{};
+    var bus: c.Ra8IoSpiBus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch));
 
     const reg = soc.sci.ra8_sci(k_test_sci_ch).?;
@@ -165,7 +165,7 @@ test "ra8_io_spi_bus: SCI backend rejects non-8-bit widths" {
     internalPrep();
     try internalBringUpSciSpi();
 
-    var bus: c.ra8_io_spi_bus_t = .{};
+    var bus: c.Ra8IoSpiBus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch));
 
     var buf: [k_test_multi_len]u8 = @splat(0);
@@ -187,10 +187,10 @@ test "ra8_io_spi_bus_as_ops: seam trampoline forwards + guards" {
     internalPrep();
     try internalBringUpSpiB();
 
-    var bus: c.ra8_io_spi_bus_t = .{};
+    var bus: c.Ra8IoSpiBus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
 
-    var ops: c.ra8_spi_bus_ops_t = .{};
+    var ops: c.Ra8SpiBusOps = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_as_ops(&bus, null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_as_ops(&bus, &ops));
     try std.testing.expect(ops.xfer8 != null);

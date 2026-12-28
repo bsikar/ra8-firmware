@@ -30,8 +30,8 @@ const k_t_overlong_path = "sixteencharname0:/X";
 const MockMount = struct {
     mounted: bool = false,
     unmounts: u32 = 0,
-    unmount_status: c.ra8_err_t = c.k_ra8_ok,
-    dir_open_status: c.ra8_err_t = c.k_ra8_ok,
+    unmount_status: c.Ra8Err = c.k_ra8_ok,
+    dir_open_status: c.Ra8Err = c.k_ra8_ok,
 };
 
 const MockStream = struct {
@@ -47,19 +47,19 @@ var s_mock_disk: [k_t_mock_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
 var s_mock: MockMount = .{};
 var s_mock_stream: MockStream = .{};
 var s_foreign_storage: [k_t_foreign_words]u64 = @splat(0);
-var s_bstate: c.ra8_io_blockdev_ram_state_t = .{};
-var s_bd: c.ra8_io_blockdev_t = .{};
-var s_be: c.ra8_fs_backend_t = .{};
-var s_mnt: [*c]c.ra8_fs_mount_t = null;
+var s_bstate: c.Ra8IoBlockdevRamState = .{};
+var s_bd: c.Ra8IoBlockdev = .{};
+var s_be: c.Ra8FsBackend = .{};
+var s_mnt: ?*c.Ra8FsMount = null;
 
-fn setupVolume() [*c]c.ra8_fs_mount_t {
+fn setupVolume() ?*c.Ra8FsMount {
     if (s_mnt != null) {
         _ = c.ra8_fs_unmount(s_mnt);
         s_mnt = null;
     }
     _ = c.ra8_io_blockdev_ram_init(&s_bd, &s_bstate, &s_disk, k_t_disk_blocks, false);
     _ = c.ra8_io_blockdev_as_fs_backend(&s_bd, &s_be);
-    var opts: c.ra8_fs_format_opts_t = .{};
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "VFS";
     _ = c.ra8_fs_format(&s_be, &opts);
@@ -73,7 +73,7 @@ fn setupVolume() [*c]c.ra8_fs_mount_t {
     return s_mnt;
 }
 
-fn countCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = name;
     _ = attr;
     _ = size;
@@ -81,38 +81,38 @@ fn countCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.
     n.* += 1;
 }
 
-fn mockProbe(backend: [*c]const c.ra8_fs_backend_t) callconv(.c) bool {
-    if (backend == null or backend.*.read_block == null) return false;
+fn mockProbe(backend: ?*const c.Ra8FsBackend) callconv(.c) bool {
+    if (backend == null or backend.?.*.read_block == null) return false;
     var block: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
-    if (backend.*.read_block.?(backend.*.ctx, 0, 1, &block) != c.k_ra8_ok) return false;
+    if (backend.?.*.read_block.?(backend.?.*.ctx, 0, 1, &block) != c.k_ra8_ok) return false;
     return block[k_t_marker_index] == k_t_mock_magic;
 }
 
-fn mockMount(backend: [*c]const c.ra8_fs_backend_t, out_mount: [*c]?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mockMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv(.c) c.Ra8Err {
     if (!mockProbe(backend)) return c.k_ra8_err_not_found;
     if (s_mock.mounted) return c.k_ra8_err_busy;
     s_mock.mounted = true;
-    out_mount.* = &s_mock;
+    out_mount.?.* = &s_mock;
     return c.k_ra8_ok;
 }
 
-fn mockUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mockUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &s_mock)) return c.k_ra8_err_invalid_arg;
     s_mock.mounted = false;
     s_mock.unmounts += 1;
     return s_mock.unmount_status;
 }
 
-fn mockOpen(mount_ctx: ?*anyopaque, path: [*c]const u8, mode: c.ra8_fs_mode_t, out_file: [*c]?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mockOpen(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) callconv(.c) c.Ra8Err {
     _ = path;
     s_mock_stream.opens += 1;
     if (mount_ctx != @as(?*anyopaque, &s_mock)) return c.k_ra8_err_invalid_state;
     if (mode != c.k_ra8_fs_mode_read) return c.k_ra8_err_not_supported;
-    out_file.* = &s_mock_stream;
+    out_file.?.* = &s_mock_stream;
     return c.k_ra8_ok;
 }
 
-fn mockWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) callconv(.c) c.ra8_err_t {
+fn mockWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) callconv(.c) c.Ra8Err {
     _ = buf;
     _ = bytes;
     if (file_ctx != @as(?*anyopaque, &s_mock_stream)) return c.k_ra8_err_invalid_arg;
@@ -120,64 +120,64 @@ fn mockWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) callconv
     return c.k_ra8_ok;
 }
 
-fn mockClose(file_ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mockClose(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &s_mock_stream)) return c.k_ra8_err_invalid_arg;
     s_mock_stream.closes += 1;
     return c.k_ra8_ok;
 }
 
-fn mockRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: [*c]u32) callconv(.c) c.ra8_err_t {
+fn mockRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) c.Ra8Err {
     _ = buf;
     _ = bytes;
     if (file_ctx != @as(?*anyopaque, &s_mock_stream)) return c.k_ra8_err_invalid_arg;
-    out_read.* = 0;
+    out_read.?.* = 0;
     return c.k_ra8_ok;
 }
 
-fn mockSeek(file_ctx: ?*anyopaque, offset: u64) callconv(.c) c.ra8_err_t {
+fn mockSeek(file_ctx: ?*anyopaque, offset: u64) callconv(.c) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &s_mock_stream)) return c.k_ra8_err_invalid_arg;
     s_mock_stream.offset = offset;
     return c.k_ra8_ok;
 }
 
-fn mockTell(file_ctx: ?*const anyopaque, out_offset: [*c]u64) callconv(.c) c.ra8_err_t {
+fn mockTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) callconv(.c) c.Ra8Err {
     if (file_ctx != @as(?*const anyopaque, &s_mock_stream)) return c.k_ra8_err_invalid_arg;
-    out_offset.* = s_mock_stream.offset;
+    out_offset.?.* = s_mock_stream.offset;
     return c.k_ra8_ok;
 }
 
-fn mockSize(file_ctx: ?*const anyopaque, out_bytes: [*c]u64) callconv(.c) c.ra8_err_t {
+fn mockSize(file_ctx: ?*const anyopaque, out_bytes: ?*u64) callconv(.c) c.Ra8Err {
     if (file_ctx != @as(?*const anyopaque, &s_mock_stream)) return c.k_ra8_err_invalid_arg;
-    out_bytes.* = 0;
+    out_bytes.?.* = 0;
     return c.k_ra8_ok;
 }
 
-fn mockSync(file_ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mockSync(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &s_mock_stream)) return c.k_ra8_err_invalid_arg;
     s_mock_stream.syncs += 1;
     return c.k_ra8_ok;
 }
 
-fn mockStat(mount_ctx: ?*anyopaque, path: [*c]const u8, out: [*c]c.ra8_fs_stat_t) callconv(.c) c.ra8_err_t {
+fn mockStat(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, out: ?*c.Ra8FsStat) callconv(.c) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &s_mock)) return c.k_ra8_err_invalid_state;
-    out.* = .{};
-    if (std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) {
-        out.*.attr = c.k_ra8_fs_attr_directory;
-        out.*.is_directory = true;
+    out.?.* = .{};
+    if (std.mem.eql(u8, std.mem.sliceTo(path.?, 0), "/")) {
+        out.?.*.attr = c.k_ra8_fs_attr_directory;
+        out.?.*.is_directory = true;
         return c.k_ra8_ok;
     }
     return c.k_ra8_err_not_found;
 }
 
-fn mockListdir(mount_ctx: ?*anyopaque, path: [*c]const u8, cb: c.ra8_fs_listdir_cb_t, cb_ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mockListdir(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, cb: c.Ra8FsListdirCb, cb_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = cb;
     _ = cb_ctx;
     if (mount_ctx != @as(?*anyopaque, &s_mock)) return c.k_ra8_err_invalid_state;
-    if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) return c.k_ra8_err_not_found;
+    if (!std.mem.eql(u8, std.mem.sliceTo(path.?, 0), "/")) return c.k_ra8_err_not_found;
     return c.k_ra8_ok;
 }
 
-fn mockDirOpen(mount_ctx: ?*anyopaque, path: [*c]const u8, dir_state: ?*anyopaque, state_bytes: u32) callconv(.c) c.ra8_err_t {
+fn mockDirOpen(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) callconv(.c) c.Ra8Err {
     _ = path;
     if (mount_ctx != @as(?*anyopaque, &s_mock)) return c.k_ra8_err_invalid_state;
     if (state_bytes < k_t_mock_cursor_bytes) return c.k_ra8_err_invalid_size;
@@ -186,21 +186,21 @@ fn mockDirOpen(mount_ctx: ?*anyopaque, path: [*c]const u8, dir_state: ?*anyopaqu
     return s_mock.dir_open_status;
 }
 
-fn mockDirNext(dir_state: ?*anyopaque, out: [*c]c.ra8_fs_dirent_t, out_entry: [*c]bool) callconv(.c) c.ra8_err_t {
+fn mockDirNext(dir_state: ?*anyopaque, out: ?*c.Ra8FsDirent, out_entry: ?*bool) callconv(.c) c.Ra8Err {
     if (dir_state == null) return c.k_ra8_err_null_ptr;
-    out.* = .{};
-    out_entry.* = false;
+    out.?.* = .{};
+    out_entry.?.* = false;
     return c.k_ra8_ok;
 }
 
-fn mockDirClose(dir_state: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn mockDirClose(dir_state: ?*anyopaque) callconv(.c) c.Ra8Err {
     if (dir_state == null) return c.k_ra8_err_null_ptr;
     const dst: [*]u8 = @ptrCast(dir_state);
     @memset(dst[0..k_t_mock_cursor_bytes], 0);
     return c.k_ra8_ok;
 }
 
-const s_mock_ops: c.ra8_io_fsfmt_ops_t = .{
+const s_mock_ops: c.Ra8IoFsfmtOps = .{
     .probe = mockProbe,
     .mount = mockMount,
     .unmount = mockUnmount,
@@ -224,7 +224,7 @@ const s_mock_ops: c.ra8_io_fsfmt_ops_t = .{
     .free_space = null,
 };
 
-const s_mock_format: c.ra8_io_fsfmt_t = .{
+const s_mock_format: c.Ra8IoFsfmt = .{
     .name = "mockfs",
     .caps = .{
         .directory_workspace_bytes = k_t_mock_cursor_bytes,
@@ -239,9 +239,9 @@ const s_mock_format: c.ra8_io_fsfmt_t = .{
 };
 
 fn mountMock(
-    state: *c.ra8_io_blockdev_ram_state_t,
-    blockdev: *c.ra8_io_blockdev_t,
-    backend: *c.ra8_fs_backend_t,
+    state: *c.Ra8IoBlockdevRamState,
+    blockdev: *c.Ra8IoBlockdev,
+    backend: *c.Ra8FsBackend,
 ) !void {
     _ = c.ra8_io_vfs_init();
     s_mock = .{};
@@ -258,7 +258,7 @@ fn mountMock(
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount_auto("mock", backend));
 }
 
-fn expectForeignFacadeRejected(foreign: ?*c.ra8_io_vfs_file_t) !void {
+fn expectForeignFacadeRejected(foreign: ?*c.Ra8IoVfsFile) !void {
     var byte: u8 = 0;
     var got: u32 = 0;
     var value: u64 = 0;
@@ -291,7 +291,7 @@ test "vfs open/read" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount("sd", setupVolume()));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_vfs_open("sd:/HELLO.BIN", c.k_ra8_fs_mode_read, null));
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_vfs_open("noprefix", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_io_vfs_open("nope:/X", c.k_ra8_fs_mode_read, &f));
 
@@ -310,7 +310,7 @@ test "vfs stat" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount("sd", m));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(m, "/BOOKS"));
 
-    var st: c.ra8_io_vfs_stat_t = .{};
+    var st: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("sd:/HELLO.BIN", &st));
     try std.testing.expect(st.exists);
     try std.testing.expectEqual(@as(u64, k_t_payload), st.size_bytes);
@@ -321,14 +321,14 @@ test "vfs stat" {
     try std.testing.expect(st.accessed.valid);
     try std.testing.expectEqual(@as(u16, 1980), st.created.value.year);
 
-    var dir: c.ra8_io_vfs_stat_t = .{};
+    var dir: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("sd:/BOOKS", &dir));
     try std.testing.expect(dir.exists);
     try std.testing.expect(dir.is_directory);
     try std.testing.expect((dir.attr & c.k_ra8_fs_attr_directory) != 0);
     try std.testing.expectEqual(@as(u64, 0), dir.size_bytes);
 
-    var root: c.ra8_io_vfs_stat_t = .{};
+    var root: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("sd:/", &root));
     try std.testing.expect(root.exists);
     try std.testing.expect(root.is_directory);
@@ -336,7 +336,7 @@ test "vfs stat" {
     try std.testing.expect(!root.modified.valid);
     try std.testing.expect(!root.accessed.valid);
 
-    var miss: c.ra8_io_vfs_stat_t = .{};
+    var miss: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("sd:/GONE.BIN", &miss));
     try std.testing.expect(!miss.exists);
 }
@@ -347,12 +347,12 @@ test "vfs rename/unlink" {
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_vfs_rename("sd:/HELLO.BIN", "ram:/BYE.BIN"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_rename("sd:/HELLO.BIN", "sd:/BYE.BIN"));
-    var st: c.ra8_io_vfs_stat_t = .{};
+    var st: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("sd:/BYE.BIN", &st));
     try std.testing.expect(st.exists);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_unlink("sd:/BYE.BIN"));
-    var gone: c.ra8_io_vfs_stat_t = .{};
+    var gone: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("sd:/BYE.BIN", &gone));
     try std.testing.expect(!gone.exists);
 }
@@ -373,7 +373,7 @@ test "vfs listdir/mkdir/unmount" {
     try std.testing.expectEqual(@as(u32, 0), m);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_unmount("sd"));
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_io_vfs_open("sd:/HELLO.BIN", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_open("ospi:/HELLO.BIN", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
@@ -389,7 +389,7 @@ test "vfs rmdir" {
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_io_vfs_rmdir("nope:/SUB"));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mkdir("sd:/SUB"));
-    var f: [*c]c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_open("sd:/SUB/IN.BIN", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_err_not_empty, c.ra8_io_vfs_rmdir("sd:/SUB"));
@@ -406,23 +406,23 @@ test "vfs name and path bounds" {
 
     try std.testing.expectEqual(k_t_long_name_len, k_t_long_name.len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount(k_t_long_name, m));
-    var st: c.ra8_io_vfs_stat_t = .{};
+    var st: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("longmountname12:/HELLO.BIN", &st));
     try std.testing.expect(st.exists);
     try std.testing.expectEqual(@as(u64, k_t_payload), st.size_bytes);
 
-    var overlong: c.ra8_io_vfs_stat_t = .{ .exists = true };
+    var overlong: c.Ra8IoVfsStat = .{ .exists = true };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_vfs_stat(k_t_overlong_path, &overlong));
     try std.testing.expect(!overlong.exists);
 }
 
 test "vfs mock stream capability guards" {
-    var state: c.ra8_io_blockdev_ram_state_t = .{};
-    var blockdev: c.ra8_io_blockdev_t = .{};
-    var backend: c.ra8_fs_backend_t = .{};
+    var state: c.Ra8IoBlockdevRamState = .{};
+    var blockdev: c.Ra8IoBlockdev = .{};
+    var backend: c.Ra8FsBackend = .{};
     try mountMock(&state, &blockdev, &backend);
 
-    var file: ?*c.ra8_io_vfs_file_t = null;
+    var file: ?*c.Ra8IoVfsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_vfs_file_open("mock:/F", k_t_bad_mode, &file));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_file_open("mock:/F", c.k_ra8_fs_mode_write, &file));
     try std.testing.expectEqual(@as(u32, 0), s_mock_stream.opens);
@@ -440,17 +440,17 @@ test "vfs mock stream capability guards" {
 }
 
 test "vfs facade table exhaustion" {
-    var state: c.ra8_io_blockdev_ram_state_t = .{};
-    var blockdev: c.ra8_io_blockdev_t = .{};
-    var backend: c.ra8_fs_backend_t = .{};
+    var state: c.Ra8IoBlockdevRamState = .{};
+    var blockdev: c.Ra8IoBlockdev = .{};
+    var backend: c.Ra8FsBackend = .{};
     try mountMock(&state, &blockdev, &backend);
 
-    var files: [c.k_ra8_io_vfs_max_files]?*c.ra8_io_vfs_file_t = @splat(null);
+    var files: [c.k_ra8_io_vfs_max_files]?*c.Ra8IoVfsFile = @splat(null);
     for (0..c.k_ra8_io_vfs_max_files) |i| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_file_open("mock:/F", c.k_ra8_fs_mode_read, &files[i]));
     }
     try std.testing.expectEqual(@as(u32, c.k_ra8_io_vfs_max_files), s_mock_stream.opens);
-    var overflow: ?*c.ra8_io_vfs_file_t = null;
+    var overflow: ?*c.Ra8IoVfsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_io_vfs_file_open("mock:/F", c.k_ra8_fs_mode_read, &overflow));
     try std.testing.expect(overflow == null);
     try std.testing.expectEqual(@as(u32, c.k_ra8_io_vfs_max_files), s_mock_stream.opens);
@@ -464,9 +464,9 @@ test "vfs facade table exhaustion" {
 }
 
 test "vfs mock namespace guards" {
-    var state: c.ra8_io_blockdev_ram_state_t = .{};
-    var blockdev: c.ra8_io_blockdev_t = .{};
-    var backend: c.ra8_fs_backend_t = .{};
+    var state: c.Ra8IoBlockdevRamState = .{};
+    var blockdev: c.Ra8IoBlockdev = .{};
+    var backend: c.Ra8FsBackend = .{};
     try mountMock(&state, &blockdev, &backend);
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_unlink("mock:/F"));
@@ -474,23 +474,23 @@ test "vfs mock namespace guards" {
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_mkdir("mock:/D"));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_rmdir("mock:/D"));
 
-    var caps: c.ra8_io_fsfmt_caps_t = .{ .supports_dir_cursor = true };
+    var caps: c.Ra8IoFsfmtCaps = .{ .supports_dir_cursor = true };
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_io_vfs_get_caps("absent", &caps));
     try std.testing.expect(caps.supports_dir_cursor);
-    var space: c.ra8_fs_space_t = .{};
+    var space: c.Ra8FsSpace = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_io_vfs_free_space("absent", &space));
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_io_vfs_rename("absent:/A", "absent:/B"));
 }
 
 test "vfs mock cursor guards" {
-    var state: c.ra8_io_blockdev_ram_state_t = .{};
-    var blockdev: c.ra8_io_blockdev_t = .{};
-    var backend: c.ra8_fs_backend_t = .{};
+    var state: c.Ra8IoBlockdevRamState = .{};
+    var blockdev: c.Ra8IoBlockdev = .{};
+    var backend: c.Ra8FsBackend = .{};
     try mountMock(&state, &blockdev, &backend);
 
     var words: [k_t_mock_ws_words]u64 = @splat(0);
     const workspace: [*]u8 = @ptrCast(&words);
-    var directory: c.ra8_io_vfs_dir_t = .{};
+    var directory: c.Ra8IoVfsDir = .{};
     var bytes: u32 = 0;
     var align_val: u8 = 0;
     var max_open: u16 = 0;
@@ -513,7 +513,7 @@ test "vfs mock cursor guards" {
 
     s_mock.dir_open_status = c.k_ra8_ok;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_dir_open("mock:/", &directory, workspace, ws_bytes));
-    var entry: c.ra8_fs_dirent_t = .{};
+    var entry: c.Ra8FsDirent = .{};
     var present: bool = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_dir_next(&directory, &entry, &present));
     try std.testing.expect(!present);
@@ -522,9 +522,9 @@ test "vfs mock cursor guards" {
 }
 
 test "vfs probing mount table limits" {
-    var state: c.ra8_io_blockdev_ram_state_t = .{};
-    var blockdev: c.ra8_io_blockdev_t = .{};
-    var backend: c.ra8_fs_backend_t = .{};
+    var state: c.Ra8IoBlockdevRamState = .{};
+    var blockdev: c.Ra8IoBlockdev = .{};
+    var backend: c.Ra8FsBackend = .{};
     try mountMock(&state, &blockdev, &backend);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_vfs_mount_auto("a/b", &backend));

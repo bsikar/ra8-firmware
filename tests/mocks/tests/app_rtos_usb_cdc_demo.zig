@@ -13,9 +13,9 @@ const k_test_ucdc_max_packet: u16 = 64;
 const k_test_ucdc_echo_payload: u16 = 8;
 
 var s_ucdc_event_mask: u16 = 0;
-var s_ucdc_event_speed: c.ra8_usb_speed_t = c.k_ra8_usb_speed_fs;
+var s_ucdc_event_speed: c.Ra8UsbSpeed = c.k_ra8_usb_speed_fs;
 
-fn internalTestUcdcEventCb(ctx: ?*anyopaque, speed: c.ra8_usb_speed_t, event_mask: u16) callconv(.c) void {
+fn internalTestUcdcEventCb(ctx: ?*anyopaque, speed: c.Ra8UsbSpeed, event_mask: u16) callconv(.c) void {
     _ = ctx;
     s_ucdc_event_speed = speed;
     s_ucdc_event_mask |= event_mask;
@@ -33,7 +33,7 @@ fn internalResetWorld() void {
 test "usbx_cdc_demo: pal_init full-speed" {
     internalResetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_attached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_attached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_detached, state);
 }
@@ -47,7 +47,7 @@ test "usbx_cdc_demo: init + set_event_handler + attach" {
         c.ra8_usb_pal_set_event_handler(internalTestUcdcEventCb, @ptrFromInt(0xCDCA)),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_detached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_detached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_attached, state);
 }
@@ -107,7 +107,7 @@ test "usbx_cdc_demo: attach(false) returns to detached" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(false));
-    var state: c.ra8_usb_pal_state_t = c.k_ra8_usb_pal_state_attached;
+    var state: c.Ra8UsbPalState = c.k_ra8_usb_pal_state_attached;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_get_state(&state));
     try std.testing.expectEqual(c.k_ra8_usb_pal_state_detached, state);
 }

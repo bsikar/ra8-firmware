@@ -16,8 +16,8 @@ fn resetWorld() void {
     c.ra8_fake_mmap_reset();
 }
 
-fn makeCfg() c.ra8_i3c_peripheral_cfg_t {
-    var cfg = std.mem.zeroes(c.ra8_i3c_peripheral_cfg_t);
+fn makeCfg() c.Ra8I3cPeripheralCfg {
+    var cfg = std.mem.zeroes(c.Ra8I3cPeripheralCfg);
     cfg.peripheral_addr_7b = k_test_iic_peripheral_addr_7b;
     cfg.general_call = 0;
     return cfg;

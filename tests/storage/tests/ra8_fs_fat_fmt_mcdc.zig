@@ -44,7 +44,7 @@ fn seedValidBpb() void {
     scratchPut16(@intCast(c.k_bpb_off_fat_sz_16), 1);
 }
 
-fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) c.ra8_err_t {
+fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) c.Ra8Err {
     _ = lba;
     _ = count;
     const clr: *ClrCtx = @ptrCast(@alignCast(ctx.?));
@@ -52,7 +52,7 @@ fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) c.ra8_err_t {
     return if (clr.erase_ok) c.k_ra8_ok else c.k_ra8_err_out_of_range;
 }
 
-fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = lba;
     _ = count;
     _ = buf;
@@ -61,32 +61,32 @@ fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(
     return c.k_ra8_ok;
 }
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_disk_block_size);
     const len: usize = @intCast(count * k_disk_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_disk_block_size);
     const len: usize = @intCast(count * k_disk_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_disk_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_disk_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
@@ -110,7 +110,7 @@ fn allocCard(blocks: u32) !void {
 }
 
 test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
-    var m: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
+    var m: c.Ra8FsMount = std.mem.zeroes(c.Ra8FsMount);
     m.bytes_per_sector = @intCast(c.k_ra8_fs_sector_min);
 
     seedValidBpb();
@@ -138,7 +138,7 @@ test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
 }
 
 test "fw_fs MC/DC: priv_fmt_choose_geometry sweep exhaustion" {
-    var g: c.ra8_fs_fmt_geom_t = std.mem.zeroes(c.ra8_fs_fmt_geom_t);
+    var g: c.Ra8FsFmtGeom = std.mem.zeroes(c.Ra8FsFmtGeom);
     g.type = c.k_ra8_fs_type_fat16;
     g.total_sectors = k_tiny_total_sectors;
     g.reserved_sectors = k_tiny_overhead_secs;
@@ -150,7 +150,7 @@ test "fw_fs MC/DC: priv_fmt_choose_geometry sweep exhaustion" {
 
 test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     var clr: ClrCtx = .{};
-    var b: c.ra8_fs_backend_t = std.mem.zeroes(c.ra8_fs_backend_t);
+    var b: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
     b.write_block = clrWrite;
     b.ctx = &clr;
 
@@ -184,13 +184,13 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
 
 test "fw_fs MC/DC: priv_fmt_label_field copy/pad" {
     defer freeVolume();
-    var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
 
     try allocCard(k_disk_blocks_fat16);
     opts.label = "AB";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat16, h.?.type);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));

@@ -16,7 +16,7 @@ const k_ra8_lvd_test_pvdsar_bad: u32 = 0x4;
 
 var s_cb_count: u32 = 0;
 var s_chan_cb_count: u32 = 0;
-var s_cb_last_ch: c.ra8_lvd_channel_t = c.k_ra8_lvd_ch1;
+var s_cb_last_ch: c.Ra8LvdChannel = c.k_ra8_lvd_ch1;
 var s_cb_last_ctx: ?*anyopaque = null;
 
 fn internalPrep() void {
@@ -30,7 +30,7 @@ fn internalPrep() void {
     _ = c.ra8_lvd_attach_channel_handler(c.k_ra8_lvd_ch2, null, null);
 }
 
-fn internalMakeCfg() c.ra8_lvd_cfg_t {
+fn internalMakeCfg() c.Ra8LvdCfg {
     return .{
         .threshold = c.k_ra8_lvd_pvdlvl_2_85v,
         .edge = c.k_ra8_lvd_edge_fall,
@@ -45,13 +45,13 @@ fn internalMakeCfg() c.ra8_lvd_cfg_t {
     };
 }
 
-fn internalStubCb(ctx: ?*anyopaque, ch: c.ra8_lvd_channel_t) callconv(.c) void {
+fn internalStubCb(ctx: ?*anyopaque, ch: c.Ra8LvdChannel) callconv(.c) void {
     s_cb_count += 1;
     s_cb_last_ch = ch;
     s_cb_last_ctx = ctx;
 }
 
-fn internalStubChanCb(ctx: ?*anyopaque, ch: c.ra8_lvd_channel_t) callconv(.c) void {
+fn internalStubChanCb(ctx: ?*anyopaque, ch: c.Ra8LvdChannel) callconv(.c) void {
     s_chan_cb_count += 1;
     s_cb_last_ch = ch;
     s_cb_last_ctx = ctx;
@@ -64,7 +64,7 @@ test "lvd set_filter exercises every FSAMP value" {
     cfg.filter_en = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
-    const divs = [_]c.ra8_lvd_loco_div_t{
+    const divs = [_]c.Ra8LvdLocoDiv{
         c.k_ra8_lvd_loco_div_2,
         c.k_ra8_lvd_loco_div_4,
         c.k_ra8_lvd_loco_div_8,
@@ -165,7 +165,7 @@ test "lvd status read + clear" {
 
     soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_sr_off).* = soc.lvd.k_ra8_lvd_sr_mask_det | soc.lvd.k_ra8_lvd_sr_mask_mon;
 
-    var st: c.ra8_lvd_status_t = .{ .crossed = false, .above = false };
+    var st: c.Ra8LvdStatus = .{ .crossed = false, .above = false };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_get_status(c.k_ra8_lvd_ch1, &st));
     try std.testing.expect(st.crossed);
     try std.testing.expect(st.above);

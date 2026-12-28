@@ -7,8 +7,8 @@ const std = @import("std");
 const c = @import("special_host_api");
 
 var s_staging: [c.k_t_sector_bytes]u8 = @splat(0);
-var s_index: [c.k_t_index_cap]c.fw_cache_store_entry_t =
-    @splat(std.mem.zeroes(c.fw_cache_store_entry_t));
+var s_index: [c.k_t_index_cap]c.FwCacheStoreEntry =
+    @splat(std.mem.zeroes(c.FwCacheStoreEntry));
 var s_flash_pool: [c.k_t_flash_pool]c.LX_NOR_FLASH =
     @splat(std.mem.zeroes(c.LX_NOR_FLASH));
 var s_flash_next: u32 = 0;
@@ -22,7 +22,7 @@ fn internalNextFlash() !*c.LX_NOR_FLASH {
     return f;
 }
 
-fn internalCfg(f: *c.LX_NOR_FLASH, format: bool) c.fw_cache_store_cfg_t {
+fn internalCfg(f: *c.LX_NOR_FLASH, format: bool) c.FwCacheStoreCfg {
     return .{
         .nor_flash = f,
         .nor_driver_init = c.lx_nor_fake_ram_init,
@@ -48,8 +48,8 @@ fn internalHostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = byte;
 }
 
-fn internalPlantSuper(st: *c.fw_cache_store_t, magic: u32, good_crc: bool) !void {
-    var sb: c.ra8_cs_super_t = .{
+fn internalPlantSuper(st: *c.FwCacheStore, magic: u32, good_crc: bool) !void {
+    var sb: c.Ra8CsSuper = .{
         .magic = magic,
         .version = c.k_ra8_cs_format_version,
         .seq = st.next_seq,
@@ -63,22 +63,22 @@ fn internalPlantSuper(st: *c.fw_cache_store_t, magic: u32, good_crc: bool) !void
         .crc = 0,
     };
     sb.crc = if (good_crc)
-        c.priv_cache_store_crc32(@ptrCast(&sb), @sizeOf(c.ra8_cs_super_t) - @sizeOf(@TypeOf(sb.crc)))
+        c.priv_cache_store_crc32(@ptrCast(&sb), @sizeOf(c.Ra8CsSuper) - @sizeOf(@TypeOf(sb.crc)))
     else
         c.k_cs_super_crc_corrupt;
     var buf: [c.k_t_sector_bytes]u8 = @splat(0);
-    @memcpy(buf[0..@sizeOf(c.ra8_cs_super_t)], std.mem.asBytes(&sb));
+    @memcpy(buf[0..@sizeOf(c.Ra8CsSuper)], std.mem.asBytes(&sb));
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_cache_store_sector_write(st, 0, &buf));
 }
 
 fn internalPlantHdr(
-    st: *c.fw_cache_store_t,
+    st: *c.FwCacheStore,
     at_sector: u32,
     self_field: u32,
     count: u16,
     good_crc: bool,
 ) !void {
-    var h: c.ra8_cs_entry_hdr_t = .{
+    var h: c.Ra8CsEntryHdr = .{
         .magic = c.k_ra8_cs_entry_magic,
         .seq = 1,
         .key = c.k_cs_plant_key_base + at_sector,
@@ -89,11 +89,11 @@ fn internalPlantHdr(
         .hdr_crc = 0,
     };
     h.hdr_crc = if (good_crc)
-        c.priv_cache_store_crc32(@ptrCast(&h), @sizeOf(c.ra8_cs_entry_hdr_t) - @sizeOf(@TypeOf(h.hdr_crc)))
+        c.priv_cache_store_crc32(@ptrCast(&h), @sizeOf(c.Ra8CsEntryHdr) - @sizeOf(@TypeOf(h.hdr_crc)))
     else
         c.k_cs_hdr_crc_corrupt;
     var buf: [c.k_t_sector_bytes]u8 = @splat(0);
-    @memcpy(buf[0..@sizeOf(c.ra8_cs_entry_hdr_t)], std.mem.asBytes(&h));
+    @memcpy(buf[0..@sizeOf(c.Ra8CsEntryHdr)], std.mem.asBytes(&h));
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_cache_store_sector_write(st, at_sector, &buf));
 }
 
@@ -102,7 +102,7 @@ test "fw_cache_store put/get roundtrip" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -110,7 +110,7 @@ test "fw_cache_store put/get roundtrip" {
     internalFill(&data, c.k_cs_seed_roundtrip);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.k_t_key_a, &data, data.len));
 
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st, c.k_t_key_a, &rd));
     try std.testing.expectEqual(@as(u32, 1500), rd.byte_len);
 
@@ -131,18 +131,18 @@ test "fw_cache_store vsource integration" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
     var data: [c.k_cs_bytes_three_sector]u8 = undefined;
     internalFill(&data, c.k_cs_seed_vsource);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.k_t_key_a, &data, data.len));
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st, c.k_t_key_a, &rd));
 
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var objs: [1]c.ra8_vsource_obj_t = .{std.mem.zeroes(c.ra8_vsource_obj_t)};
+    var vs = std.mem.zeroes(c.Ra8Vsource);
+    var objs: [1]c.Ra8VsourceObj = .{std.mem.zeroes(c.Ra8VsourceObj)};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &objs, 1));
     var id: u32 = 0;
     try std.testing.expectEqual(
@@ -168,11 +168,11 @@ test "fw_cache_store put edge cases" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st, c.k_t_key_a, &rd));
 
     var data: [c.k_cs_bytes_two_sector]u8 = undefined;
@@ -191,7 +191,7 @@ test "fw_cache_store evict + reuse" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -205,7 +205,7 @@ test "fw_cache_store evict + reuse" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st, c.k_t_key_a));
     try std.testing.expectEqual(@as(u32, 0), st.live_sectors);
 
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st, c.k_t_key_a, &rd));
     // Sectors reclaimed: a fresh put of the same size fits again.
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.k_t_key_a, &data, data.len));
@@ -218,7 +218,7 @@ test "fw_cache_store pin blocks evict" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -238,7 +238,7 @@ test "fw_cache_store recovery: clean checkpoint" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -252,11 +252,11 @@ test "fw_cache_store recovery: clean checkpoint" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
 
     // Reboot: fresh control block over the same (persisted) backing.
-    var st2 = std.mem.zeroes(c.fw_cache_store_t);
+    var st2 = std.mem.zeroes(c.FwCacheStore);
     const cfg2 = internalCfg(try internalNextFlash(), false);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
 
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.k_t_key_a, &rd));
     var out: [c.k_cs_bytes_entry_a]u8 = undefined;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_read(&rd, 0, &out, out.len));
@@ -274,7 +274,7 @@ test "fw_cache_store checkpoint seq monotonic across mount" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -294,7 +294,7 @@ test "fw_cache_store checkpoint seq monotonic across mount" {
     try std.testing.expect(st.checkpoint_seq != st.next_seq);
 
     // Reboot: the counter resumes from flash rather than restarting at zero.
-    var st2 = std.mem.zeroes(c.fw_cache_store_t);
+    var st2 = std.mem.zeroes(c.FwCacheStore);
     const cfg2 = internalCfg(try internalNextFlash(), false);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
     try std.testing.expect(st2.checkpoint_seq >= at_reboot);
@@ -312,16 +312,16 @@ test "fw_cache_store checkpoint seq replay and corrupt" {
 
     // Unclean mount: the put marked the store dirty, which stamped a super.
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.k_t_key_a, &a, a.len));
     const at_crash = st.checkpoint_seq;
     try std.testing.expect(at_crash > 0);
 
-    var st2 = std.mem.zeroes(c.fw_cache_store_t);
+    var st2 = std.mem.zeroes(c.FwCacheStore);
     const cfg2 = internalCfg(try internalNextFlash(), false);
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
     try std.testing.expect(st2.checkpoint_seq >= at_crash);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.k_t_key_a, &rd));
@@ -329,14 +329,14 @@ test "fw_cache_store checkpoint seq replay and corrupt" {
 
     // Unparseable super: nothing on media is worth continuing, so start over.
     c.lx_nor_fake_ram_wipe();
-    var st3 = std.mem.zeroes(c.fw_cache_store_t);
+    var st3 = std.mem.zeroes(c.FwCacheStore);
     const cfg3 = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st3, &cfg3));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st3, c.k_t_key_a, &a, a.len));
     try std.testing.expect(st3.checkpoint_seq > 0);
     try internalPlantSuper(&st3, c.k_cs_super_magic_corrupt, true);
 
-    var st4 = std.mem.zeroes(c.fw_cache_store_t);
+    var st4 = std.mem.zeroes(c.FwCacheStore);
     const cfg4 = internalCfg(try internalNextFlash(), false);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st4, &cfg4));
     try std.testing.expectEqual(@as(u32, 0), st4.checkpoint_seq);
@@ -349,7 +349,7 @@ test "fw_cache_store recovery: crash replay" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -366,17 +366,17 @@ test "fw_cache_store recovery: crash replay" {
     const sb = c.priv_cache_store_index_find(&st, c.k_t_key_b);
     try std.testing.expect(sb >= 0);
     const sb_idx: usize = @intCast(sb);
-    const torn_header = st.index[sb_idx].start_sector + st.index[sb_idx].sector_count;
+    const torn_header = st.index.?[sb_idx].start_sector + st.index.?[sb_idx].sector_count;
     var garbage: [c.k_t_sector_bytes]u8 = undefined;
     internalFill(&garbage, c.k_cs_seed_torn_tail);
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_cache_store_sector_write(&st, torn_header + 1, &garbage));
 
     // Crash: no close. Reopen a fresh control block over the same backing.
-    var st2 = std.mem.zeroes(c.fw_cache_store_t);
+    var st2 = std.mem.zeroes(c.FwCacheStore);
     const cfg2 = internalCfg(try internalNextFlash(), false);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
 
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.k_t_key_a, &rd));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.k_t_key_b, &rd));
     // The torn tail is not indexed: only A + B are live.
@@ -400,7 +400,7 @@ test "fw_cache_store helper guards" {
     try std.testing.expectEqual(@as(u32, 0), c.priv_cache_store_crc32(&buf, 0));
     try std.testing.expect(c.priv_cache_store_crc32(&buf, 8) != 0);
 
-    var empty = std.mem.zeroes(c.fw_cache_store_t);
+    var empty = std.mem.zeroes(c.FwCacheStore);
     try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_find(null, 0));
     try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_find(&empty, 0));
     try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_add(null, 0, 0, 1, 0, false));
@@ -417,7 +417,7 @@ test "fw_cache_store init validation" {
     c.ra8_log_set_byte_sink(internalHostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const base = internalCfg(try internalNextFlash(), true);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_init(null, &base));
@@ -449,7 +449,7 @@ test "fw_cache_store init validation" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_cache_store_init(&st, &cfg));
 
     // Uninitialised-store guards.
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     var d: [4]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_cache_store_put(&st, 1, &d, 4));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_cache_store_get(&st, 1, &rd));
@@ -464,7 +464,7 @@ test "fw_cache_store limits + sync" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -484,7 +484,7 @@ test "fw_cache_store limits + sync" {
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st, key));
     }
     internalFill(&s_big, 4);
-    var rc: c.ra8_err_t = c.k_ra8_ok;
+    var rc: c.Ra8Err = c.k_ra8_ok;
     var n: u32 = 0;
     for (0..c.k_cs_budget_put_attempts) |i| {
         const key: u32 = @as(u32, c.k_cs_key_budget_base) + @as(u32, @intCast(i));
@@ -504,7 +504,7 @@ test "fw_cache_store evict then crash" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 
@@ -517,10 +517,10 @@ test "fw_cache_store evict then crash" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st, c.k_t_key_a));
 
     // Crash (no close): released sectors must not resurrect on replay.
-    var st2 = std.mem.zeroes(c.fw_cache_store_t);
+    var st2 = std.mem.zeroes(c.FwCacheStore);
     const cfg2 = internalCfg(try internalNextFlash(), false);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st2, c.k_t_key_a, &rd));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.k_t_key_b, &rd));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
@@ -532,7 +532,7 @@ test "fw_cache_store corrupt super replays" {
 
     for (0..2) |variant| {
         c.lx_nor_fake_ram_wipe();
-        var st = std.mem.zeroes(c.fw_cache_store_t);
+        var st = std.mem.zeroes(c.FwCacheStore);
         const cfg = internalCfg(try internalNextFlash(), true);
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
         var a: [c.k_cs_bytes_two_sector]u8 = undefined;
@@ -545,10 +545,10 @@ test "fw_cache_store corrupt super replays" {
             try internalPlantSuper(&st, c.k_cs_super_magic_corrupt, true);
         }
 
-        var st2 = std.mem.zeroes(c.fw_cache_store_t);
+        var st2 = std.mem.zeroes(c.FwCacheStore);
         const cfg2 = internalCfg(try internalNextFlash(), false);
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
-        var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+        var rd = std.mem.zeroes(c.FwCacheStoreReader);
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.k_t_key_a, &rd));
         try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
     }
@@ -559,7 +559,7 @@ test "fw_cache_store scan rejects bad headers" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
     var a: [c.k_cs_bytes_two_sector]u8 = undefined;
@@ -578,10 +578,10 @@ test "fw_cache_store scan rejects bad headers" {
     try internalPlantHdr(&st, c.k_cs_plant_sector_bad_crc, c.k_cs_plant_sector_bad_crc, 2, false);
 
     // Crash: leave st open (unclosed) and reopen a fresh block over the media.
-    var st2 = std.mem.zeroes(c.fw_cache_store_t);
+    var st2 = std.mem.zeroes(c.FwCacheStore);
     const cfg2 = internalCfg(try internalNextFlash(), false);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
-    var rd = std.mem.zeroes(c.fw_cache_store_reader_t);
+    var rd = std.mem.zeroes(c.FwCacheStoreReader);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.k_t_key_a, &rd));
     // None of the planted junk became a real entry.
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st2, 0xDEAD0014, &rd));
@@ -593,7 +593,7 @@ test "fw_cache_store write fault propagates" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     c.lx_nor_fake_ram_wipe();
-    var st = std.mem.zeroes(c.fw_cache_store_t);
+    var st = std.mem.zeroes(c.FwCacheStore);
     const cfg = internalCfg(try internalNextFlash(), true);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
 

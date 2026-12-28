@@ -11,7 +11,7 @@ const k_ipc_sem_test_idx_a: u8 = 5;
 const k_ipc_sem_test_idx_b: u8 = 7;
 
 var s_sem_hook_polls: u32 = 0;
-var s_sem_hook_target: [*c]volatile u32 = null;
+var s_sem_hook_target: ?*volatile u32 = null;
 var s_sem_hook_release_at: u32 = 0;
 
 fn prep() void {
@@ -28,7 +28,7 @@ fn hookReleaseSemAtNthPoll() callconv(.c) void {
         return;
     }
     if (s_sem_hook_polls >= s_sem_hook_release_at) {
-        s_sem_hook_target.* = 0;
+        s_sem_hook_target.?.* = 0;
     }
 }
 

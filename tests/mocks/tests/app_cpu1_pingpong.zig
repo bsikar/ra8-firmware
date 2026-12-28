@@ -111,13 +111,13 @@ test "cpu1_pingpong: send/recv ping-pong round trip" {
         c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, k_test_ppong_pair_zero, &ch_recv_cpu0),
     );
 
-    const cfg_send: c.ra8_ipc_config_t = .{
+    const cfg_send: c.Ra8IpcConfig = .{
         .channel = ch_send_cpu0,
         .reset_fifo = true,
         .clear_status = true,
         .event_mask = c.k_ra8_ipc_event_msg_ready,
     };
-    const cfg_recv: c.ra8_ipc_config_t = .{
+    const cfg_recv: c.Ra8IpcConfig = .{
         .channel = ch_recv_cpu0,
         .reset_fifo = true,
         .clear_status = true,

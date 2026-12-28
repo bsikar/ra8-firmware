@@ -82,7 +82,7 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
     resetWorld();
     const sar_expected: u32 = @truncate(@intFromPtr(&s_src));
     const dar_expected: u32 = @truncate(@intFromPtr(&s_dst));
-    var ti = std.mem.zeroes(c.r_dtc_xfer_info_t);
+    var ti = std.mem.zeroes(c.RDtcXferInfo);
     ti.MR = buildMr();
     ti.SAR = sar_expected;
     ti.DAR = dar_expected;
@@ -98,12 +98,12 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
 test "dtc_transfer_demo: vector table holds a 4-byte TI pointer" {
     resetWorld();
     var s_vt: [16]u32 align(16) = @splat(0);
-    var s_ti: c.r_dtc_xfer_info_t align(16) = std.mem.zeroes(c.r_dtc_xfer_info_t);
+    var s_ti: c.RDtcXferInfo align(16) = std.mem.zeroes(c.RDtcXferInfo);
     const slot: usize = 5;
     const vt_expected: u32 = @truncate(@intFromPtr(&s_ti));
     s_vt[slot] = vt_expected;
 
-    try std.testing.expectEqual(@as(usize, 16), @sizeOf(c.r_dtc_xfer_info_t));
+    try std.testing.expectEqual(@as(usize, 16), @sizeOf(c.RDtcXferInfo));
     try std.testing.expectEqual(@as(usize, 4), @sizeOf(u32));
     try std.testing.expectEqual(vt_expected, s_vt[slot]);
     try std.testing.expectEqual(@as(u32, 0), s_vt[slot] & 0xF);

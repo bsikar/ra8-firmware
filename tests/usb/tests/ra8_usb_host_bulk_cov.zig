@@ -44,7 +44,7 @@ fn pipeBit(pipe_num: u8) u16 {
     return @as(u16, 1) << @intCast(pipe_num);
 }
 
-fn thbSetup(speed: c.ra8_usb_speed_t, pipe: u8, dev: u8, ep: u8, mps: u16) c.ra8_err_t {
+fn thbSetup(speed: c.Ra8UsbSpeed, pipe: u8, dev: u8, ep: u8, mps: u16) c.Ra8Err {
     return c.ra8_usb_host_pipe_setup(speed, pipe, dev, ep, false, mps);
 }
 

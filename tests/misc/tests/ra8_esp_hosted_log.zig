@@ -86,7 +86,7 @@ fn internalAssertDebugLine(tag: []const u8, msg: []const u8) !void {
     }
 }
 
-fn internalVwrite(level: c_int, tag: [*c]const u8, fmt: [*c]const u8, ...) callconv(.c) void {
+fn internalVwrite(level: c_int, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void {
     var ap = @cVaStart();
     defer @cVaEnd(&ap);
     c.priv_ra8_esp_hosted_log_vwrite(
@@ -155,7 +155,7 @@ test "log level mapping" {
         @as(c_int, c.ESP_LOG_INFO),
         "H_t",
         "link %s",
-        @as([*c]const u8, "up"),
+        @as(?[*]const u8, "up"),
     );
     try internalAssertInfoLine("H_t", "link up");
 
@@ -204,7 +204,7 @@ test "log vwrite direct" {
         "H_v",
         "n=%d s=%s",
         k_t_log_vwrite_int,
-        @as([*c]const u8, "ok"),
+        @as(?[*]const u8, "ok"),
     );
     try internalAssertLine("H_v", "WARN", "n=5 s=ok");
 

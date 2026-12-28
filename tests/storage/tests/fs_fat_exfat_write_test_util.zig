@@ -35,19 +35,19 @@ pub fn forC(comptime C: type) type {
         pub const k_wc_wr_at_w1: i32 = 0;
         pub const k_wc_wr_at_w3: i32 = 2;
 
-        pub const wc_disk_t = extern struct {
-            bytes: [*c]u8 = null,
+        pub const WcDisk = struct {
+            bytes: []u8 = &.{},
             block_count: u32 = 0,
         };
 
-        pub var s_disk: wc_disk_t = .{};
+        pub var s_disk: WcDisk = .{};
         pub var s_rd_remaining: i32 = k_wc_rd_never;
         pub var s_wr_remaining: i32 = k_wc_wr_never;
 
-        pub fn internal_wc_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
+        pub fn internal_wc_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
             if (s_rd_remaining == 0) return C.k_ra8_err_out_of_range;
             if (s_rd_remaining > 0) s_rd_remaining -= 1;
-            const d: *const wc_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
             const n: usize = @as(usize, count) * k_wc_block_size;
             const off: usize = @as(usize, @intCast(lba)) * k_wc_block_size;
@@ -55,10 +55,10 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_wc_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
+        pub fn internal_wc_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             if (s_wr_remaining == 0) return C.k_ra8_err_out_of_range;
             if (s_wr_remaining > 0) s_wr_remaining -= 1;
-            const d: *wc_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *WcDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
             const n: usize = @as(usize, count) * k_wc_block_size;
             const off: usize = @as(usize, @intCast(lba)) * k_wc_block_size;
@@ -66,14 +66,14 @@ pub fn forC(comptime C: type) type {
             return C.k_ra8_ok;
         }
 
-        pub fn internal_wc_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
-            const d: *const wc_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+        pub fn internal_wc_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+            const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = k_wc_block_size;
             return C.k_ra8_ok;
         }
 
-        pub const s_ctrl_backend: C.ra8_fs_backend_t = .{
+        pub const s_ctrl_backend: C.Ra8FsBackend = .{
             .read_block = @ptrCast(&internal_wc_read),
             .write_block = @ptrCast(&internal_wc_write),
             .get_capacity = @ptrCast(&internal_wc_capacity),
@@ -81,9 +81,9 @@ pub fn forC(comptime C: type) type {
         };
 
         pub fn internal_free_volume() void {
-            if (s_disk.bytes != null) {
-                std.c.free(s_disk.bytes);
-                s_disk.bytes = null;
+            if (s_disk.bytes.len > 0) {
+                std.testing.allocator.free(s_disk.bytes);
+                s_disk.bytes = &.{};
             }
         }
 
@@ -92,22 +92,22 @@ pub fn forC(comptime C: type) type {
             s_rd_remaining = k_wc_rd_never;
             s_wr_remaining = k_wc_wr_never;
             const total: usize = @as(usize, k_wc_blocks_exfat) * k_wc_block_size;
-            s_disk.bytes = @ptrCast(std.c.malloc(total) orelse @panic("malloc failed"));
+            s_disk.bytes = std.testing.allocator.alloc(u8, total) catch @panic("alloc failed");
             s_disk.block_count = k_wc_blocks_exfat;
             @memset(s_disk.bytes[0..total], @intCast(k_wc_fill_byte));
-            var opts: C.ra8_fs_format_opts_t = .{};
+            var opts: C.Ra8FsFormatOpts = .{};
             opts.type = C.k_ra8_fs_type_exfat;
             if (C.ra8_fs_format(&s_ctrl_backend, &opts) != C.k_ra8_ok) @panic("format failed");
         }
 
-        pub fn internal_root_entry_off(h_in: ?*const C.ra8_fs_mount_t, idx: u32) u32 {
+        pub fn internal_root_entry_off(h_in: ?*const C.Ra8FsMount, idx: u32) u32 {
             const h = h_in.?;
             const root_lba: u32 = @as(u32, @intCast(h.partition_base_lba + h.first_data_lba)) +
                 @as(u32, @intCast(@as(u64, h.root_cluster - 2) * h.sectors_per_cluster));
             return (root_lba * k_wc_block_size) + (idx * k_wc_entry_bytes);
         }
 
-        pub fn internal_fat_entry_off(h_in: ?*const C.ra8_fs_mount_t, clus: u32) u32 {
+        pub fn internal_fat_entry_off(h_in: ?*const C.Ra8FsMount, clus: u32) u32 {
             const h = h_in.?;
             return @as(u32, @intCast((h.partition_base_lba + h.first_fat_lba) * k_wc_block_size)) +
                 @as(u32, @intCast(@as(u64, clus) * 4));
@@ -120,7 +120,7 @@ pub fn forC(comptime C: type) type {
             s_disk.bytes[off + 3] = @intCast((val >> @intCast(k_wc_shift_byte24)) & k_wc_mask_byte);
         }
 
-        pub fn internal_patch_root_full(h: ?*const C.ra8_fs_mount_t, start: u32) void {
+        pub fn internal_patch_root_full(h: ?*const C.Ra8FsMount, start: u32) void {
             var i: u32 = start;
             while (i < k_wc_per_cluster) : (i += 1) {
                 s_disk.bytes[internal_root_entry_off(h, i)] = @intCast(k_wc_entry_inuse);

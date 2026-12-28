@@ -22,21 +22,21 @@ fn expectHmac(key: []const u8, data: []const u8, expect_hex: []const u8) !void {
     var expect: [c.k_ra8_rsip_sha256_digest_bytes]u8 = undefined;
     _ = try std.fmt.hexToBytes(&expect, expect_hex);
 
-    var ctx = std.mem.zeroes(c.ra8_rsip_hmac_sha256_ctx_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_init(&ctx, key.ptr, @intCast(key.len)));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_update(&ctx, data.ptr, @intCast(data.len)));
+    var ctx = std.mem.zeroes(c.Ra8RsipHmacSha256Ctx);
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_init(&ctx, key.ptr, @intCast(key.len)));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_update(&ctx, data.ptr, @intCast(data.len)));
     var mac: [c.k_ra8_rsip_sha256_digest_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_final(&ctx, &mac));
+    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_final(&ctx, &mac));
     try testing.expectEqualSlices(u8, &expect, &mac);
 }
 
 fn hmacKatInit() !void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    const cfg = c.ra8_rsip_config_t{ .run_bist = false };
+    const cfg = c.Ra8RsipConfig{ .run_bist = false };
     const init_err = c.ra8_rsip_init(&cfg);
     if (init_err != c.k_ra8_ok) {
-        try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_exists), init_err);
+        try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_exists), init_err);
     }
 }
 

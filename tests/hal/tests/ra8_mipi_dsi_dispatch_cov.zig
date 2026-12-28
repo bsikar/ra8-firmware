@@ -23,10 +23,10 @@ const k_cov_all_isr: u32 = @as(u32, c.k_ra8_mipi_dsi_isr_sq0) |
 const k_cov_expected_fanout: u32 = 6;
 
 var s_cov_cb_count: u32 = 0;
-var s_cov_cb_last_event: c.ra8_mipi_dsi_event_t = c.k_ra8_mipi_dsi_event_phy;
+var s_cov_cb_last_event: c.Ra8MipiDsiEvent = c.k_ra8_mipi_dsi_event_phy;
 var s_cov_cb_last_mask: u32 = 0;
 
-fn stubCovCb(ctx: ?*anyopaque, event: c.ra8_mipi_dsi_event_t, status_mask: u32) callconv(.c) void {
+fn stubCovCb(ctx: ?*anyopaque, event: c.Ra8MipiDsiEvent, status_mask: u32) callconv(.c) void {
     _ = ctx;
     s_cov_cb_count += 1;
     s_cov_cb_last_event = event;
@@ -41,7 +41,7 @@ fn prep() void {
     s_cov_cb_last_mask = 0;
 }
 
-fn makeVideoCfgAllNoLp() c.ra8_mipi_dsi_video_cfg_t {
+fn makeVideoCfgAllNoLp() c.Ra8MipiDsiVideoCfg {
     return .{
         .pixel_format = c.k_ra8_mipi_dsi_dt_pixel_rgb888,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,
@@ -94,7 +94,7 @@ test "mipi_dsi cov rx_result slots 1/2/3" {
     prep();
 
     const reg = c.ra8_mipi_dsi();
-    var r: c.ra8_mipi_dsi_rx_result_t = .{};
+    var r: c.Ra8MipiDsiRxResult = .{};
 
     reg.*.RXRSSR = c.k_ra8_mipi_dsi_rxrssr_slt1vld;
     reg.*.RXRSS1R = k_cov_slot1_data0 | (k_cov_slot1_data1 << 8) |

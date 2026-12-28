@@ -26,9 +26,9 @@ const k_test_small_cap: u32 = 4;
 const k_test_tiny_cap: u32 = 2;
 const k_test_partial_read: u32 = 100;
 
-const s_test_error: c.ra8_err_t = c.k_ra8_err_hw_error;
+const s_test_error: c.Ra8Err = c.k_ra8_err_hw_error;
 
-fn cbReadOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn cbReadOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = lba;
     _ = block_count;
@@ -36,23 +36,7 @@ fn cbReadOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]u8) callconv(
     return c.k_ra8_ok;
 }
 
-fn cbReadErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
-    _ = ctx;
-    _ = lba;
-    _ = block_count;
-    _ = buf;
-    return c.k_ra8_err_hw_error;
-}
-
-fn cbWriteOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
-    _ = ctx;
-    _ = lba;
-    _ = block_count;
-    _ = buf;
-    return c.k_ra8_ok;
-}
-
-fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn cbReadErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = lba;
     _ = block_count;
@@ -60,35 +44,51 @@ fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*c]const u8) c
     return c.k_ra8_err_hw_error;
 }
 
-fn cbCapNormal(ctx: ?*anyopaque, block_count: [*c]u32, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn cbWriteOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = ctx;
-    block_count.* = k_test_block_count;
-    block_size.* = k_test_block_size;
+    _ = lba;
+    _ = block_count;
+    _ = buf;
     return c.k_ra8_ok;
 }
 
-fn cbCapErr(ctx: ?*anyopaque, block_count: [*c]u32, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = ctx;
-    block_count.* = 0;
-    block_size.* = 0;
+    _ = lba;
+    _ = block_count;
+    _ = buf;
     return c.k_ra8_err_hw_error;
 }
 
-fn cbCapBsZero(ctx: ?*anyopaque, block_count: [*c]u32, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn cbCapNormal(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    block_count.* = k_test_block_count;
-    block_size.* = 0;
+    block_count.?.* = k_test_block_count;
+    block_size.?.* = k_test_block_size;
     return c.k_ra8_ok;
 }
 
-fn cbCapCountZero(ctx: ?*anyopaque, block_count: [*c]u32, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn cbCapErr(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    block_count.* = 0;
-    block_size.* = k_test_block_size;
+    block_count.?.* = 0;
+    block_size.?.* = 0;
+    return c.k_ra8_err_hw_error;
+}
+
+fn cbCapBsZero(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
+    _ = ctx;
+    block_count.?.* = k_test_block_count;
+    block_size.?.* = 0;
     return c.k_ra8_ok;
 }
 
-fn cbInqOk(ctx: ?*anyopaque, vendor8: [*c]u8, product16: [*c]u8, revision4: [*c]u8) callconv(.c) c.ra8_err_t {
+fn cbCapCountZero(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
+    _ = ctx;
+    block_count.?.* = 0;
+    block_size.?.* = k_test_block_size;
+    return c.k_ra8_ok;
+}
+
+fn cbInqOk(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = vendor8;
     _ = product16;
@@ -96,7 +96,7 @@ fn cbInqOk(ctx: ?*anyopaque, vendor8: [*c]u8, product16: [*c]u8, revision4: [*c]
     return c.k_ra8_ok;
 }
 
-fn cbInqErr(ctx: ?*anyopaque, vendor8: [*c]u8, product16: [*c]u8, revision4: [*c]u8) callconv(.c) c.ra8_err_t {
+fn cbInqErr(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = vendor8;
     _ = product16;
@@ -104,7 +104,7 @@ fn cbInqErr(ctx: ?*anyopaque, vendor8: [*c]u8, product16: [*c]u8, revision4: [*c
     return c.k_ra8_err_hw_error;
 }
 
-const s_ok_storage = c.ra8_usb_pmsc_storage_t{
+const s_ok_storage = c.Ra8UsbPmscStorage{
     .read_block = cbReadOk,
     .write_block = cbWriteOk,
     .get_capacity = cbCapNormal,
@@ -112,7 +112,7 @@ const s_ok_storage = c.ra8_usb_pmsc_storage_t{
     .ctx = null,
 };
 
-fn setupWith(storage: *const c.ra8_usb_pmsc_storage_t) !void {
+fn setupWith(storage: *const c.Ra8UsbPmscStorage) !void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     _ = c.ra8_usb_pmsc_close();

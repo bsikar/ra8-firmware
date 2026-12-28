@@ -25,22 +25,22 @@ fn fill(buf: []u8, seed: u8) void {
     }
 }
 
-fn mountFixture() !?*c.ra8_fs_mount_t {
-    var h: ?*c.ra8_fs_mount_t = null;
+fn mountFixture() !?*c.Ra8FsMount {
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_exfat, h.?.type);
     return h;
 }
 
-fn writeSeeded(h: ?*c.ra8_fs_mount_t, path: [*c]const u8, len: u32, seed: u8) !void {
+fn writeSeeded(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, len: u32, seed: u8) !void {
     const buf = try std.testing.allocator.alloc(u8, len);
     defer std.testing.allocator.free(buf);
     fill(buf, seed);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, path, buf.ptr, len));
 }
 
-fn expectSeeded(h: ?*c.ra8_fs_mount_t, path: [*c]const u8, len: u32, seed: u8) !void {
-    var f: ?*c.ra8_fs_file_t = null;
+fn expectSeeded(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, len: u32, seed: u8) !void {
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_read, &f));
     var sz: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &sz));
@@ -63,17 +63,17 @@ test "exfat dirs: mkdir creates a listable directory" {
     const h = try mountFixture();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/LOGS"));
-    var ctx = std.mem.zeroes(list_util.name_ctx_t);
+    var ctx = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/", &ctx));
     try std.testing.expectEqualStrings("LOGS", std.mem.sliceTo(&ctx.names[0], 0));
     try std.testing.expectEqual(@as(u8, @intCast(k_dirs_one)), list_util.internal_has_dir(&ctx, "LOGS"));
     try std.testing.expectEqual(k_dirs_dir_size, ctx.sizes[0]);
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/LOGS", &st));
     try std.testing.expect(st.is_directory);
 
-    var inner = std.mem.zeroes(list_util.name_ctx_t);
+    var inner = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_none, list_util.internal_list_names(h, "/LOGS", &inner));
 
     dir_util.internal_exfat_verify(h, "mkdir_lists_as_a_directory");
@@ -88,17 +88,17 @@ test "exfat dirs: file created inside a directory round-trips" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/LOGS"));
     try writeSeeded(h, "/LOGS/A.TXT", k_dirs_payload, k_dirs_seed_a);
 
-    var root = std.mem.zeroes(list_util.name_ctx_t);
+    var root = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/", &root));
     try std.testing.expectEqualStrings("LOGS", std.mem.sliceTo(&root.names[0], 0));
 
-    var inner = std.mem.zeroes(list_util.name_ctx_t);
+    var inner = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/LOGS", &inner));
     try std.testing.expectEqualStrings("A.TXT", std.mem.sliceTo(&inner.names[0], 0));
     try std.testing.expectEqual(@as(u64, k_dirs_payload), inner.sizes[0]);
 
     try expectSeeded(h, "/LOGS/A.TXT", k_dirs_payload, k_dirs_seed_a);
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/LOGS/A.TXT", &st));
     try std.testing.expect(!st.is_directory);
     try std.testing.expectEqual(@as(u64, k_dirs_payload), st.size_bytes);
@@ -118,7 +118,7 @@ test "exfat dirs: three-level nesting resolves both ways" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/A/B/C"));
     try writeSeeded(h, "/A/B/C/DEEP.TXT", k_dirs_payload, k_dirs_seed_b);
 
-    var lvl = std.mem.zeroes(list_util.name_ctx_t);
+    var lvl = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/A", &lvl));
     try std.testing.expectEqual(@as(u8, @intCast(k_dirs_one)), list_util.internal_has_dir(&lvl, "B"));
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/A/B", &lvl));
@@ -135,9 +135,9 @@ test "exfat dirs: three-level nesting resolves both ways" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, "/A/B"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, "/A"));
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/A", &st));
-    var root = std.mem.zeroes(list_util.name_ctx_t);
+    var root = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_none, list_util.internal_list_names(h, "/", &root));
     try std.testing.expectEqual(baseline, mut_util.internal_alloc_bitmap_used(h));
 
@@ -157,7 +157,7 @@ test "exfat dirs: rmdir of an empty directory frees its cluster" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, "/TMP"));
     try std.testing.expectEqual(baseline, mut_util.internal_alloc_bitmap_used(h));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/TMP", &st));
 
     dir_util.internal_exfat_verify(h, "rmdir_empty_after");
@@ -176,7 +176,7 @@ test "exfat dirs: rmdir of a populated directory refuses and costs nothing" {
     try std.testing.expectEqual(c.k_ra8_err_not_empty, c.ra8_fs_rmdir(h, "/DATA"));
     try std.testing.expectEqual(before, mut_util.internal_alloc_bitmap_used(h));
     try expectSeeded(h, "/DATA/F.BIN", k_dirs_payload, k_dirs_seed_a);
-    var inner = std.mem.zeroes(list_util.name_ctx_t);
+    var inner = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/DATA", &inner));
 
     dir_util.internal_exfat_verify(h, "rmdir_non_empty_refused");
@@ -192,7 +192,7 @@ test "exfat dirs: a directory of retired entries is empty" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SCRATCH"));
     try writeSeeded(h, "/SCRATCH/ONE.BIN", k_dirs_payload, k_dirs_seed_a);
     try writeSeeded(h, "/SCRATCH/TWO.BIN", k_dirs_payload, k_dirs_seed_b);
-    var inner = std.mem.zeroes(list_util.name_ctx_t);
+    var inner = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_two, list_util.internal_list_names(h, "/SCRATCH", &inner));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "/SCRATCH/ONE.BIN"));
@@ -243,7 +243,7 @@ test "exfat dirs: unlink refuses a directory, rmdir refuses a file" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rmdir(h, "/PLAIN.BIN"));
     try std.testing.expectEqual(before, mut_util.internal_alloc_bitmap_used(h));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(h, "/KEEP", c.k_ra8_fs_mode_read, &f));
     try expectSeeded(h, "/KEEP/CHILD.BIN", k_dirs_payload, k_dirs_seed_a);
 
@@ -263,11 +263,11 @@ test "exfat dirs: one name, two directories, two files" {
 
     try expectSeeded(h, "/LEFT/SAME.BIN", k_dirs_payload, k_dirs_seed_a);
     try expectSeeded(h, "/RIGHT/SAME.BIN", k_dirs_payload, k_dirs_seed_b);
-    var root = std.mem.zeroes(list_util.name_ctx_t);
+    var root = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_two, list_util.internal_list_names(h, "/", &root));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "/LEFT/SAME.BIN"));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/LEFT/SAME.BIN", &st));
     try expectSeeded(h, "/RIGHT/SAME.BIN", k_dirs_payload, k_dirs_seed_b);
 
@@ -288,7 +288,7 @@ test "exfat dirs: a 40-character directory name round-trips" {
     _ = try std.fmt.bufPrint(&path, "/{s}\x00", .{name[0..k_dirs_long_chars]});
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, @ptrCast(&path)));
-    var root = std.mem.zeroes(list_util.name_ctx_t);
+    var root = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/", &root));
     try std.testing.expectEqualStrings(name[0..k_dirs_long_chars], std.mem.sliceTo(&root.names[0], 0));
     try std.testing.expectEqual(@as(u8, @intCast(k_dirs_one)), list_util.internal_has_dir(&root, @ptrCast(&name)));
@@ -313,7 +313,7 @@ test "exfat dirs: repeated write_file inside a directory replaces" {
     try writeSeeded(h, "/CACHE/E.BIN", k_dirs_payload, k_dirs_seed_b);
     try std.testing.expectEqual(after_first, mut_util.internal_alloc_bitmap_used(h));
 
-    var inner = std.mem.zeroes(list_util.name_ctx_t);
+    var inner = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/CACHE", &inner));
     try expectSeeded(h, "/CACHE/E.BIN", k_dirs_payload, k_dirs_seed_b);
 
@@ -331,13 +331,13 @@ test "exfat dirs: rename inside a directory, never across one" {
     try writeSeeded(h, "/SRC/OLD.BIN", k_dirs_payload, k_dirs_seed_a);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(h, "/SRC/OLD.BIN", "/SRC/NEW.BIN"));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/SRC/OLD.BIN", &st));
     try expectSeeded(h, "/SRC/NEW.BIN", k_dirs_payload, k_dirs_seed_a);
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_fs_rename(h, "/SRC/NEW.BIN", "/DST/NEW.BIN"));
     try expectSeeded(h, "/SRC/NEW.BIN", k_dirs_payload, k_dirs_seed_a);
-    var dst = std.mem.zeroes(list_util.name_ctx_t);
+    var dst = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_none, list_util.internal_list_names(h, "/DST", &dst));
 
     dir_util.internal_exfat_verify(h, "rename_within_a_subdirectory");

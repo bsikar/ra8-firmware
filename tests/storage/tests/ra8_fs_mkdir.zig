@@ -30,34 +30,34 @@ const MemDisk = struct {
 
 var s_disk: MemDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
     const bytes = d.bytes orelse return c.k_ra8_err_null_ptr;
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const len: usize = @as(usize, count) * k_disk_block_size;
-    @memcpy(buf[0..len], bytes[off .. off + len]);
+    @memcpy(buf.?[0..len], bytes[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
     const bytes = d.bytes orelse return c.k_ra8_err_null_ptr;
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const len: usize = @as(usize, count) * k_disk_block_size;
-    @memcpy(bytes[off .. off + len], buf[0..len]);
+    @memcpy(bytes[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    block_count.* = d.block_count;
-    block_size.* = k_disk_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_disk_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend = c.ra8_fs_backend_t{
+const s_backend = c.Ra8FsBackend{
     .read_block = memRead,
     .write_block = memWrite,
     .erase_blocks = null,
@@ -104,7 +104,7 @@ const ScanCtx = struct {
     found_attr: u8 = 0,
 };
 
-fn scanCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn scanCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = size;
     const sc: *ScanCtx = @ptrCast(@alignCast(ctx orelse return));
     sc.count += 1;
@@ -125,7 +125,7 @@ fn fill(buf: []u8, seed: u32) void {
 test "mkdir basic + root listing" {
     try buildFat16Volume();
     defer freeVolume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -142,7 +142,7 @@ test "mkdir basic + root listing" {
 test "file inside a subdirectory" {
     try buildFat16Volume();
     defer freeVolume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -152,7 +152,7 @@ test "file inside a subdirectory" {
     fill(&data, k_mkdir_seed_small);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "/BOOKS/A.TXT", &data, data.len));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/BOOKS/A.TXT", c.k_ra8_fs_mode_read, &f));
     var got: [k_mkdir_bytes_small]u8 = @splat(0);
     var got_len: u32 = 0;
@@ -169,7 +169,7 @@ test "file inside a subdirectory" {
 test "nested directories two levels deep" {
     try buildFat16Volume();
     defer freeVolume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -180,7 +180,7 @@ test "nested directories two levels deep" {
     fill(&data, k_mkdir_seed_medium);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "/BOOKS/SCIFI/X.TXT", &data, data.len));
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/BOOKS/SCIFI/X.TXT", c.k_ra8_fs_mode_read, &f));
     var got: [k_mkdir_bytes_tiny]u8 = @splat(0);
     var got_len: u32 = 0;
@@ -193,7 +193,7 @@ test "nested directories two levels deep" {
 test "mkdir error paths" {
     try buildFat16Volume();
     defer freeVolume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -210,7 +210,7 @@ test "mkdir error paths" {
 test "rename + unlink inside a subdirectory" {
     try buildFat16Volume();
     defer freeVolume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
@@ -221,7 +221,7 @@ test "rename + unlink inside a subdirectory" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "/BOOKS/A.TXT", &data, data.len));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(mount, "/BOOKS/A.TXT", "/BOOKS/B.TXT"));
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/BOOKS/B.TXT", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(mount, "/BOOKS/A.TXT", c.k_ra8_fs_mode_read, &f));

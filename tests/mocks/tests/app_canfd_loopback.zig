@@ -70,7 +70,7 @@ test "canfd_loopback: TX + RX poll round-trip" {
             k_test_canfd_app_bitrate,
         ),
     );
-    var tx: c.ra8_canfd_frame_t = .{
+    var tx: c.Ra8CanfdFrame = .{
         .id = k_test_canfd_app_id,
         .dlc = k_test_canfd_app_dlc,
         .is_extended = 0,
@@ -81,7 +81,7 @@ test "canfd_loopback: TX + RX poll round-trip" {
     @memcpy(tx.data[0..payload.len], &payload);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(k_test_canfd_app_channel, &tx));
-    var rx: c.ra8_canfd_frame_t = .{};
+    var rx: c.Ra8CanfdFrame = .{};
     const r = c.ra8_canfd_receive(k_test_canfd_app_channel, &rx);
     try std.testing.expect(r == c.k_ra8_ok or r == c.k_ra8_err_no_data);
 }

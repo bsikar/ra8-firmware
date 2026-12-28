@@ -37,7 +37,7 @@ fn modemSignalValid(rssi: u32) bool {
     return (rssi != k_t_csq_unknown) and (rssi >= k_t_csq_min_bars);
 }
 
-fn modemStepPassed(is_cme_probe: bool, err: c.ra8_err_t) bool {
+fn modemStepPassed(is_cme_probe: bool, err: c.Ra8Err) bool {
     return (is_cme_probe and (err == c.k_ra8_err_hw_error)) or
         ((!is_cme_probe) and (err == c.k_ra8_ok));
 }
@@ -46,73 +46,52 @@ fn modemRunOk(sim_ready: bool, signal_ok: bool, registered: bool, attached: bool
     return sim_ready and signal_ok and registered and attached and cme_ok;
 }
 
-fn modemParseFirstUint(line: [*c]const u8, out: ?*u32) bool {
-    if (line == null or out == null) {
-        return false;
-    }
-    var i: u32 = 0;
-    while (i < k_t_scan_max and line[i] != 0 and line[i] != ':') {
-        i += 1;
-    }
-    if (i >= k_t_scan_max or line[i] != ':') {
-        return false;
-    }
+fn modemParseFirstUint(line_opt: ?[]const u8, out: ?*u32) bool {
+    const line = line_opt orelse return false;
+    const dst = out orelse return false;
+    const limit = @min(line.len, k_t_scan_max);
+    var i: usize = 0;
+    while (i < limit and line[i] != ':') : (i += 1) {}
+    if (i >= limit or line[i] != ':') return false;
     i += 1;
-    while (i < k_t_scan_max and line[i] == ' ') {
-        i += 1;
-    }
-    if (i >= k_t_scan_max or line[i] < '0' or line[i] > '9') {
-        return false;
-    }
+    while (i < limit and line[i] == ' ') : (i += 1) {}
+    if (i >= limit or line[i] < '0' or line[i] > '9') return false;
     var v: u32 = 0;
-    while (i < k_t_scan_max and line[i] >= '0' and line[i] <= '9') {
+    while (i < limit and line[i] >= '0' and line[i] <= '9') : (i += 1) {
         v = (v * k_t_dec_base) + (line[i] - '0');
-        i += 1;
     }
-    out.?.* = v;
+    dst.* = v;
     return true;
 }
 
-fn modemParseLastUint(line: [*c]const u8, out: ?*u32) bool {
-    if (line == null or out == null) {
-        return false;
-    }
+fn modemParseLastUint(line_opt: ?[]const u8, out: ?*u32) bool {
+    const line = line_opt orelse return false;
+    const dst = out orelse return false;
+    const limit = @min(line.len, k_t_scan_max);
     var found = false;
     var v: u32 = 0;
-    var i: u32 = 0;
-    while (i < k_t_scan_max and line[i] != 0) {
+    var i: usize = 0;
+    while (i < limit) {
         if (line[i] >= '0' and line[i] <= '9') {
             v = 0;
-            while (i < k_t_scan_max and line[i] >= '0' and line[i] <= '9') {
+            while (i < limit and line[i] >= '0' and line[i] <= '9') : (i += 1) {
                 v = (v * k_t_dec_base) + (line[i] - '0');
-                i += 1;
             }
             found = true;
         } else {
             i += 1;
         }
     }
-    if (found) {
-        out.?.* = v;
-    }
+    if (found) dst.* = v;
     return found;
 }
 
-fn modemLineContains(line: [*c]const u8, needle: [*c]const u8) bool {
-    if (line == null or needle == null) {
-        return false;
-    }
-    var i: u32 = 0;
-    while (i < k_t_scan_max and line[i] != 0) : (i += 1) {
-        var j: u32 = 0;
-        while (j < k_t_scan_max and needle[j] != 0 and line[i + j] == needle[j]) {
-            j += 1;
-        }
-        if (needle[j] == 0) {
-            return true;
-        }
-    }
-    return false;
+fn modemLineContains(line_opt: ?[]const u8, needle_opt: ?[]const u8) bool {
+    const line = line_opt orelse return false;
+    const needle = needle_opt orelse return false;
+    const hay = line[0..@min(line.len, k_t_scan_max)];
+    const ndl = needle[0..@min(needle.len, k_t_scan_max)];
+    return std.mem.indexOf(u8, hay, ndl) != null;
 }
 
 // MC/DC: Decision `(stat == 1) || (stat == 5)` (2 conditions, OR, N+1 = 3 vectors).
@@ -249,7 +228,7 @@ fn modemAnswer() void {
     s_io.cmd_len = 0;
 }
 
-fn tTx(ctx: ?*anyopaque, byte: u8) callconv(.c) c.ra8_err_t {
+fn tTx(ctx: ?*anyopaque, byte: u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     if (byte == '\r') {
         modemAnswer();
@@ -262,13 +241,13 @@ fn tTx(ctx: ?*anyopaque, byte: u8) callconv(.c) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-fn tRx(ctx: ?*anyopaque, out: [*c]u8) callconv(.c) c.ra8_err_t {
+fn tRx(ctx: ?*anyopaque, out: ?*u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     const f = &s_io.modem_to_mcu;
     if (f.head >= f.tail) {
         return c.k_ra8_err_no_data;
     }
-    out.* = f.buf[f.head];
+    out.?.* = f.buf[f.head];
     f.head += 1;
     return c.k_ra8_ok;
 }
@@ -286,13 +265,13 @@ fn tNowAdvancing(ctx: ?*anyopaque) callconv(.c) u32 {
     return s_fake_ms;
 }
 
-fn tTxSilent(ctx: ?*anyopaque, byte: u8) callconv(.c) c.ra8_err_t {
+fn tTxSilent(ctx: ?*anyopaque, byte: u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = byte;
     return c.k_ra8_ok;
 }
 
-fn tRxEmpty(ctx: ?*anyopaque, out: [*c]u8) callconv(.c) c.ra8_err_t {
+fn tRxEmpty(ctx: ?*anyopaque, out: ?*u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = out;
     return c.k_ra8_err_no_data;
@@ -301,10 +280,10 @@ fn tRxEmpty(ctx: ?*anyopaque, out: [*c]u8) callconv(.c) c.ra8_err_t {
 var s_e2e_creg_stat: u8 = 0;
 var s_e2e_creg_seen: bool = false;
 
-fn tOnCreg(line: [*c]const u8, ctx: ?*anyopaque) callconv(.c) void {
+fn tOnCreg(line: ?[*:0]const u8, ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
     var stat: u32 = 0;
-    if (modemParseLastUint(line, &stat)) {
+    if (modemParseLastUint(if (line) |l| std.mem.span(l) else null, &stat)) {
         s_e2e_creg_stat = @truncate(stat);
         s_e2e_creg_seen = true;
     }
@@ -317,12 +296,12 @@ test "modem_at_demo: end-to-end PASS" {
     s_e2e_creg_stat = 0;
     s_e2e_creg_seen = false;
 
-    var cfg = std.mem.zeroes(c.fw_modem_at_cfg_t);
+    var cfg = std.mem.zeroes(c.FwModemAtCfg);
     cfg.io.tx_byte = tTx;
     cfg.io.rx_byte = tRx;
     cfg.io.now_ms = tNow;
     cfg.io.ctx = null;
-    cfg.line_buf = &s_e2e_line[0];
+    cfg.line_buf = @ptrCast(&s_e2e_line);
     cfg.line_buf_len = s_e2e_line.len;
     cfg.default_timeout_ms = 2000;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
@@ -338,17 +317,17 @@ test "modem_at_demo: end-to-end PASS" {
     var cap: [k_modem_capture_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_modem_at_send_cmd_capture("AT+CPIN?", &cap[0], cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CPIN?", &cap, cap.len, 0),
     );
-    const sim_ready = modemLineContains(&cap[0], "READY");
+    const sim_ready = modemLineContains(std.mem.sliceTo(&cap, 0), "READY");
     try std.testing.expect(sim_ready);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_modem_at_send_cmd_capture("AT+CSQ", &cap[0], cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CSQ", &cap, cap.len, 0),
     );
     var rssi: u32 = k_t_csq_unknown;
-    try std.testing.expect(modemParseFirstUint(&cap[0], &rssi));
+    try std.testing.expect(modemParseFirstUint(std.mem.sliceTo(&cap, 0), &rssi));
     try std.testing.expectEqual(@as(u32, 17), rssi);
     const signal_ok = modemSignalValid(rssi);
     try std.testing.expect(signal_ok);
@@ -363,10 +342,10 @@ test "modem_at_demo: end-to-end PASS" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_modem_at_send_cmd_capture("AT+CGATT?", &cap[0], cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CGATT?", &cap, cap.len, 0),
     );
     var flag: u32 = k_t_cgatt_detached;
-    try std.testing.expect(modemParseFirstUint(&cap[0], &flag));
+    try std.testing.expect(modemParseFirstUint(std.mem.sliceTo(&cap, 0), &flag));
     const attached = flag == k_t_cgatt_attached;
     try std.testing.expect(attached);
 
@@ -381,12 +360,12 @@ test "modem_at_demo: end-to-end PASS" {
 test "modem_at_demo: no-modem timeout" {
     s_fake_ms = 0;
 
-    var cfg = std.mem.zeroes(c.fw_modem_at_cfg_t);
+    var cfg = std.mem.zeroes(c.FwModemAtCfg);
     cfg.io.tx_byte = tTxSilent;
     cfg.io.rx_byte = tRxEmpty;
     cfg.io.now_ms = tNowAdvancing;
     cfg.io.ctx = null;
-    cfg.line_buf = &s_e2e_line[0];
+    cfg.line_buf = @ptrCast(&s_e2e_line);
     cfg.line_buf_len = s_e2e_line.len;
     cfg.default_timeout_ms = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));

@@ -71,7 +71,7 @@ test "ra8_rtc_get rejects NULL" {
 
 test "ra8_rtc_set rejects year < 2000" {
     c.ra8_fake_mmap_reset();
-    const dt: hal_rtc.ra8_rtc_datetime_t = .{
+    const dt: hal_rtc.Ra8RtcDatetime = .{
         .year = 1999,
         .month = 1,
         .day = 1,
@@ -87,7 +87,7 @@ test "ra8_rtc_set then ra8_rtc_get round-trips" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
 
-    const in: hal_rtc.ra8_rtc_datetime_t = .{
+    const in: hal_rtc.Ra8RtcDatetime = .{
         .year = k_test_rtc_year,
         .month = 4,
         .day = 12,
@@ -98,7 +98,7 @@ test "ra8_rtc_set then ra8_rtc_get round-trips" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_set(&in));
 
-    var out: hal_rtc.ra8_rtc_datetime_t = std.mem.zeroes(hal_rtc.ra8_rtc_datetime_t);
+    var out: hal_rtc.Ra8RtcDatetime = std.mem.zeroes(hal_rtc.Ra8RtcDatetime);
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_get(&out));
 
     try std.testing.expectEqual(in.year, out.year);
@@ -114,7 +114,7 @@ test "ra8_rtc BCD 59 max" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
 
-    const in: hal_rtc.ra8_rtc_datetime_t = .{
+    const in: hal_rtc.Ra8RtcDatetime = .{
         .year = 2099,
         .month = 12,
         .day = 31,
@@ -125,7 +125,7 @@ test "ra8_rtc BCD 59 max" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_set(&in));
 
-    var out: hal_rtc.ra8_rtc_datetime_t = std.mem.zeroes(hal_rtc.ra8_rtc_datetime_t);
+    var out: hal_rtc.Ra8RtcDatetime = std.mem.zeroes(hal_rtc.Ra8RtcDatetime);
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_get(&out));
     try std.testing.expectEqual(@as(u8, 59), out.second);
     try std.testing.expectEqual(@as(u8, 59), out.minute);
@@ -138,7 +138,7 @@ test "ra8_rtc BCD 0 minimum" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
 
-    const in: hal_rtc.ra8_rtc_datetime_t = .{
+    const in: hal_rtc.Ra8RtcDatetime = .{
         .year = 2000,
         .month = 1,
         .day = 1,
@@ -149,7 +149,7 @@ test "ra8_rtc BCD 0 minimum" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_set(&in));
 
-    var out: hal_rtc.ra8_rtc_datetime_t = std.mem.zeroes(hal_rtc.ra8_rtc_datetime_t);
+    var out: hal_rtc.Ra8RtcDatetime = std.mem.zeroes(hal_rtc.Ra8RtcDatetime);
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_get(&out));
     try std.testing.expectEqual(@as(u8, 0), out.second);
     try std.testing.expectEqual(@as(u8, 0), out.minute);
@@ -210,7 +210,7 @@ test "rtc power transition" {
 test "mcdc rtc_set_alarm range guard" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
-    var a: hal_rtc.ra8_rtc_datetime_t = .{
+    var a: hal_rtc.Ra8RtcDatetime = .{
         .year = k_t_year_valid,
         .month = 1,
         .day = 1,
@@ -250,5 +250,5 @@ test "ra8_rtc_clock_init loco" {
 
 test "ra8_rtc_clock_init rejects bad src" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_rtc.ra8_rtc_clock_init(@as(hal_rtc.ra8_rtc_clk_src_t, 2)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_rtc.ra8_rtc_clock_init(@as(hal_rtc.Ra8RtcClkSrc, 2)));
 }

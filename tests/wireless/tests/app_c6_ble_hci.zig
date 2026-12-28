@@ -18,7 +18,7 @@ const k_test_hci_cmd_disallowed: u8 = 0x0C;
 const k_test_h4_pkt_cmd: u8 = 0x01;
 const k_test_h4_pkt_evt: u8 = 0x04;
 
-const TransferFn = ?*const fn (?*anyopaque, [*c]const u8, [*c]u8, u16) callconv(.c) c.ra8_err_t;
+const TransferFn = ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) c.Ra8Err;
 
 const TestHciScript = struct {
     base_transfer: TransferFn = null,
@@ -36,7 +36,7 @@ var s_script: TestHciScript = .{};
 var s_arena: [k_test_arena_bytes]u8 align(16) = @splat(0);
 const k_expected_bd_addr = [6]u8{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 };
 
-fn errCode(val: anytype) c.ra8_err_t {
+fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
 }
 
@@ -61,11 +61,11 @@ fn emitCmdComplete(opcode: u16) void {
 
 fn interceptTransfer(
     ctx: ?*anyopaque,
-    tx: [*c]const u8,
-    rx: [*c]u8,
+    tx: ?[*]const u8,
+    rx: ?[*]u8,
     len: u16,
-) callconv(.c) c.ra8_err_t {
-    const model = &c6m.ra8_c6_model()[0];
+) callconv(.c) c.Ra8Err {
+    const model = c6m.ra8_c6_model();
     model.hci_tx_len = 0;
 
     const err = s_script.base_transfer.?(ctx, tx, rx, len);
@@ -96,8 +96,8 @@ fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
     s_script.wait_calls += 1;
 }
 
-fn makeCfg(link: *c.fw_c6link_t) ble_hci.c6_ble_run_cfg_t {
-    var transport = std.mem.zeroes(c.fw_c6link_transport_t);
+fn makeCfg(link: *c.FwC6link) ble_hci.c6_ble_run_cfg_t {
+    var transport = std.mem.zeroes(c.FwC6linkTransport);
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
 
@@ -119,7 +119,7 @@ fn makeCfg(link: *c.fw_c6link_t) ble_hci.c6_ble_run_cfg_t {
 }
 
 test "c6_ble_hci happy path sends HCI sequence and enables adv" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.FwC6link);
     const cfg = makeCfg(&link);
     var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
 
@@ -154,7 +154,7 @@ test "c6_ble_hci happy path sends HCI sequence and enables adv" {
 }
 
 test "c6_ble_hci stops cleanly on non-zero HCI Command Complete status" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.FwC6link);
     const cfg = makeCfg(&link);
     var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
 
@@ -174,7 +174,7 @@ test "c6_ble_hci stops cleanly on non-zero HCI Command Complete status" {
 }
 
 test "c6_ble_hci reports timeout when HCI Command Complete never arrives" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.FwC6link);
     const cfg = makeCfg(&link);
     var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
 
@@ -196,7 +196,7 @@ test "c6_ble_hci rejects null arguments and mute link" {
     try std.testing.expect(!ble_hci.c6_ble_hci_run(null, &res));
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), res.open_err);
 
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.FwC6link);
     var bad_cfg = makeCfg(&link);
     bad_cfg.arena = null;
     try std.testing.expect(!ble_hci.c6_ble_hci_run(&bad_cfg, &res));

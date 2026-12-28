@@ -28,12 +28,12 @@ const s_sample_dev_id = [_]u8{
 
 var s_setup_cb_calls: i32 = 0;
 var s_setup_cb_last_breq: u8 = 0;
-var s_setup_cb_return_code: c.ra8_err_t = c.k_ra8_ok;
+var s_setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
 
-fn testSetupCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     s_setup_cb_calls += 1;
-    s_setup_cb_last_breq = setup.*.b_request;
+    s_setup_cb_last_breq = setup.?.*.b_request;
     return s_setup_cb_return_code;
 }
 
@@ -74,7 +74,7 @@ test "PPRN API rejects calls before init" {
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
     var status: u8 = 0;
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_close());
     try std.testing.expectEqual(
@@ -157,7 +157,7 @@ test "ra8_usb_pprn_handle_setup dispatches GET_DEVICE_ID / SOFT_RESET to callbac
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_device_id);
     setup.w_value = 0;
@@ -183,7 +183,7 @@ test "ra8_usb_pprn_handle_setup rejects non-class / unknown / NULL" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_std_in;
     setup.b_request = 0x06;
     setup.w_value = 0;
@@ -216,7 +216,7 @@ test "pprn MC/DC: init / send envelope / handle_setup decisions" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(&buf, 1024));
 
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_device_id);
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));

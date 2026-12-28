@@ -19,7 +19,7 @@ test "arena carve / align / remaining" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.fw_arena_t);
+    var a = std.mem.zeroes(c.FwArena);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
     var rem: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &rem));
@@ -49,7 +49,7 @@ test "arena validation" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.fw_arena_t);
+    var a = std.mem.zeroes(c.FwArena);
     var ptr: ?*anyopaque = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_init(null, &s_region, k_t_region_bytes));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_init(&a, null, k_t_region_bytes));
@@ -70,14 +70,14 @@ test "arena carve_all fills a workspace" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.fw_arena_t);
+    var a = std.mem.zeroes(c.FwArena);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
 
     var records: ?*anyopaque = null;
     var tile: ?*anyopaque = null;
     var scratch: ?*anyopaque = null;
     var trailer: ?*anyopaque = null;
-    const slots = [_]c.fw_arena_slot_t{
+    const slots = [_]c.FwArenaSlot{
         .{ .bytes = 100, .@"align" = 4, .out_ptr = &records },
         .{ .bytes = 200, .@"align" = 32, .out_ptr = &tile },
         .{ .bytes = 64, .@"align" = 8, .out_ptr = &scratch },
@@ -101,14 +101,14 @@ test "arena carve_all is all-or-nothing" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.fw_arena_t);
+    var a = std.mem.zeroes(c.FwArena);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
     var before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &before));
 
     var first: ?*anyopaque = null;
     var second: ?*anyopaque = null;
-    const too_big = [_]c.fw_arena_slot_t{
+    const too_big = [_]c.FwArenaSlot{
         .{ .bytes = 64, .@"align" = 8, .out_ptr = &first },
         .{ .bytes = k_t_region_bytes, .@"align" = 8, .out_ptr = &second },
     };
@@ -116,7 +116,7 @@ test "arena carve_all is all-or-nothing" {
     try std.testing.expect(first == null);
     try std.testing.expect(second == null);
 
-    const bad_align = [_]c.fw_arena_slot_t{
+    const bad_align = [_]c.FwArenaSlot{
         .{ .bytes = 64, .@"align" = 8, .out_ptr = &first },
         .{ .bytes = 64, .@"align" = 6, .out_ptr = &second },
     };
@@ -126,12 +126,12 @@ test "arena carve_all is all-or-nothing" {
     );
     try std.testing.expect(first == null);
 
-    const no_sink = [_]c.fw_arena_slot_t{
+    const no_sink = [_]c.FwArenaSlot{
         .{ .bytes = 64, .@"align" = 8, .out_ptr = null },
     };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_carve_all(&a, &no_sink, no_sink.len));
 
-    const zero_bytes = [_]c.fw_arena_slot_t{
+    const zero_bytes = [_]c.FwArenaSlot{
         .{ .bytes = 0, .@"align" = 8, .out_ptr = &first },
     };
     try std.testing.expectEqual(
@@ -139,7 +139,7 @@ test "arena carve_all is all-or-nothing" {
         c.fw_arena_carve_all(&a, &zero_bytes, zero_bytes.len),
     );
 
-    const one = [_]c.fw_arena_slot_t{
+    const one = [_]c.FwArenaSlot{
         .{ .bytes = 8, .@"align" = 8, .out_ptr = &first },
     };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_carve_all(null, &one, one.len));
@@ -159,7 +159,7 @@ test "arena high water across reset" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.fw_arena_t);
+    var a = std.mem.zeroes(c.FwArena);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
     var peak: u32 = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_high_water(&a, &peak));
@@ -191,7 +191,7 @@ test "arena carve_remaining takes the tail" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     var region: [256]u8 align(16) = @splat(0);
-    var a = std.mem.zeroes(c.fw_arena_t);
+    var a = std.mem.zeroes(c.FwArena);
     var tail: ?*anyopaque = null;
     var bytes: u32 = 0;
     var remaining: u32 = 1;

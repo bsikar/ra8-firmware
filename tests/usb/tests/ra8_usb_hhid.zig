@@ -16,7 +16,7 @@ const k_test_hhid_max_steps: u8 = 16;
 const k_test_hhid_ctx_token: usize = 0xFEEDFACE;
 
 var s_attach_count: u32 = 0;
-var s_attach_last_device: usb_ext.ra8_usb_hhid_device_t = .{};
+var s_attach_last_device: usb_ext.Ra8UsbHhidDevice = .{};
 var s_attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
@@ -28,10 +28,10 @@ fn prep() void {
     s_attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: [*c]const usb_ext.ra8_usb_hhid_device_t) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHhidDevice) callconv(.c) void {
     s_attach_count += 1;
     s_attach_last_ctx = ctx;
-    s_attach_last_device = device.*;
+    s_attach_last_device = device.?.*;
 }
 
 fn walkToAttach() !void {
@@ -47,7 +47,7 @@ fn walkToAttach() !void {
     try std.testing.expectEqual(@as(u32, 1), s_attach_count);
 }
 
-fn mirrorHhidReportTypeOk(t: usb_ext.ra8_usb_hhid_report_type_t) i32 {
+fn mirrorHhidReportTypeOk(t: usb_ext.Ra8UsbHhidReportType) i32 {
     return if ((t == usb_ext.k_ra8_hhid_report_type_input) or
         (t == usb_ext.k_ra8_hhid_report_type_output) or
         (t == usb_ext.k_ra8_hhid_report_type_feature)) 1 else 0;
@@ -71,7 +71,7 @@ test "ra8_usb_hhid_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_hhid_init(@as(c.ra8_usb_speed_t, 9)),
+        usb_ext.ra8_usb_hhid_init(@as(c.Ra8UsbSpeed, 9)),
     );
 }
 
@@ -177,15 +177,15 @@ test "get_report / set_report reject bogus report_type; set_protocol rejects bog
     var got: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_hhid_get_report(@as(usb_ext.ra8_usb_hhid_report_type_t, 9), 0, &buf, buf.len, &got),
+        usb_ext.ra8_usb_hhid_get_report(@as(usb_ext.Ra8UsbHhidReportType, 9), 0, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_hhid_set_report(@as(usb_ext.ra8_usb_hhid_report_type_t, 9), 0, &buf, buf.len),
+        usb_ext.ra8_usb_hhid_set_report(@as(usb_ext.Ra8UsbHhidReportType, 9), 0, &buf, buf.len),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_hhid_set_protocol(@as(usb_ext.ra8_usb_hhid_protocol_select_t, 9)),
+        usb_ext.ra8_usb_hhid_set_protocol(@as(usb_ext.Ra8UsbHhidProtocolSelect, 9)),
     );
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_hhid_get_input_report(&buf, 0, &got));
     try std.testing.expectEqual(
@@ -320,7 +320,7 @@ test "hhid MC/DC: init / set_report / set_protocol / report_type_ok" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_hhid_init(@as(c.ra8_usb_speed_t, 9)),
+        usb_ext.ra8_usb_hhid_init(@as(c.Ra8UsbSpeed, 9)),
     );
 
     prep();
@@ -343,7 +343,7 @@ test "hhid MC/DC: init / set_report / set_protocol / report_type_ok" {
     try std.testing.expect(c_v2 != c.k_ra8_err_invalid_arg);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_hhid_set_protocol(@as(usb_ext.ra8_usb_hhid_protocol_select_t, 99)),
+        usb_ext.ra8_usb_hhid_set_protocol(@as(usb_ext.Ra8UsbHhidProtocolSelect, 99)),
     );
 
     const d_in = usb_ext.ra8_usb_hhid_set_report(usb_ext.k_ra8_hhid_report_type_input, 0, &buf, 4);
@@ -354,7 +354,7 @@ test "hhid MC/DC: init / set_report / set_protocol / report_type_ok" {
     try std.testing.expect(d_feat != c.k_ra8_err_invalid_arg);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_hhid_set_report(@as(usb_ext.ra8_usb_hhid_report_type_t, 0x77), 0, &buf, 4),
+        usb_ext.ra8_usb_hhid_set_report(@as(usb_ext.Ra8UsbHhidReportType, 0x77), 0, &buf, 4),
     );
 }
 
@@ -362,5 +362,5 @@ test "hhid MC/DC: 3-cond report_type_ok OR (lines 625-626)" {
     try std.testing.expectEqual(@as(i32, 1), mirrorHhidReportTypeOk(usb_ext.k_ra8_hhid_report_type_input));
     try std.testing.expectEqual(@as(i32, 1), mirrorHhidReportTypeOk(usb_ext.k_ra8_hhid_report_type_output));
     try std.testing.expectEqual(@as(i32, 1), mirrorHhidReportTypeOk(usb_ext.k_ra8_hhid_report_type_feature));
-    try std.testing.expectEqual(@as(i32, 0), mirrorHhidReportTypeOk(@as(usb_ext.ra8_usb_hhid_report_type_t, 0x77)));
+    try std.testing.expectEqual(@as(i32, 0), mirrorHhidReportTypeOk(@as(usb_ext.Ra8UsbHhidReportType, 0x77)));
 }

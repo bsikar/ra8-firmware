@@ -94,32 +94,32 @@ fn allocVolume(blocks: u32) !void {
     s_disk.block_count = blocks;
 }
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_block_size);
     const len: usize = @intCast(count * k_block_size);
-    @memcpy(buf[0..len], d.bytes.?[off .. off + len]);
+    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
     const off: usize = @intCast(lba * k_block_size);
     const len: usize = @intCast(count * k_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf[0..len]);
+    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.* = d.block_count;
-    block_size.* = k_block_size;
+    block_count.?.* = d.block_count;
+    block_size.?.* = k_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.ra8_fs_backend_t = .{
+const s_backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
@@ -173,12 +173,12 @@ fn buildFat32Volume() !void {
     writeFat32EntryRaw(2, k_fat32_eoc);
 }
 
-fn listCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn listCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = attr;
     const lc: *ListCtx = @ptrCast(@alignCast(ctx.?));
     lc.count += 1;
     lc.total_size += size;
-    const span = std.mem.span(name);
+    const span = std.mem.span(name.?);
     const n = @min(span.len, lc.last_name.len - 1);
     @memset(&lc.last_name, 0);
     @memcpy(lc.last_name[0..n], span[0..n]);
@@ -194,7 +194,7 @@ fn fillShortEntry(ent: []u8, raw11: []const u8, attr: u8, size: u32) void {
 test "fw_fs FAT12: long chain hits 12-bit get/set and straddle" {
     defer freeVolume();
     try buildFat12Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat12, h.?.type);
 
@@ -208,7 +208,7 @@ test "fw_fs FAT12: long chain hits 12-bit get/set and straddle" {
     }
     @memset(rd, 0);
 
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "CHAIN.BIN", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, wr.ptr, len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
@@ -226,7 +226,7 @@ test "fw_fs FAT32: write/read preserves high reserved FAT nibble" {
     defer freeVolume();
     try buildFat32Volume();
     writeFat32EntryRaw(3, k_fat32_reserved_bits_set);
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat32, h.?.type);
 
@@ -234,7 +234,7 @@ test "fw_fs FAT32: write/read preserves high reserved FAT nibble" {
     for (&payload, 0..) |*slot, i| {
         slot.* = @truncate(k_var_payload_base + (i & k_var_payload_wrap));
     }
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "F32.BIN", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, payload.len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
@@ -256,11 +256,11 @@ test "fw_fs FAT32: write/read preserves high reserved FAT nibble" {
 test "fw_fs FAT16: short-name packing boundaries" {
     defer freeVolume();
     try buildFat16Volume();
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
 
     for ([_][*:0]const u8{ "/ABCDEFGH.TXT", "NOEXT", "ABCDEFGHI.TXT", "A.TOOL" }) |nm| {
-        var f: ?*c.ra8_fs_file_t = null;
+        var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, nm, c.k_ra8_fs_mode_write, &f));
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     }
@@ -277,7 +277,7 @@ test "fw_fs FAT32: root walker skips deleted/LFN and follows chain" {
     writeFat32EntryRaw(2, 4);
     writeFat32EntryRaw(4, k_fat32_eoc);
 
-    var h: ?*c.ra8_fs_mount_t = null;
+    var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
     const root0_off: usize = @intCast(h.?.first_data_lba * k_block_size);
     const root0 = s_disk.bytes.?[root0_off .. root0_off + k_block_size];

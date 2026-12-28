@@ -12,46 +12,46 @@ const k_dim_max: u32 = 4096;
 
 const SniffSpy = struct {
     calls: u32 = 0,
-    seen: c.fw_imgdec_format_t = c.k_ra8_imgdec_format_none,
+    seen: c.FwImgdecFormat = c.k_ra8_imgdec_format_none,
     caps_fmt: u32 = 0,
 };
 
-fn spyCaps(ctx: ?*anyopaque, out: [*c]c.fw_imgdec_caps_t) callconv(.c) c.ra8_err_t {
+fn spyCaps(ctx: ?*anyopaque, out: ?*c.FwImgdecCaps) callconv(.c) c.Ra8Err {
     const spy: *const SniffSpy = @ptrCast(@alignCast(ctx.?));
-    out.*.formats = spy.caps_fmt;
-    out.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
-    out.*.scratch_bytes = 0;
-    out.*.scratch_align = 0;
-    out.*.dim_max = k_dim_max;
-    out.*.streams = false;
+    out.?.*.formats = spy.caps_fmt;
+    out.?.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
+    out.?.*.scratch_bytes = 0;
+    out.?.*.scratch_align = 0;
+    out.?.*.dim_max = k_dim_max;
+    out.?.*.streams = false;
     return c.k_ra8_ok;
 }
 
 fn spyDecode(
     ctx: ?*anyopaque,
-    req: [*c]const c.fw_imgdec_req_t,
-    out: [*c]c.fw_imgdec_image_t,
-) callconv(.c) c.ra8_err_t {
+    req: ?*const c.FwImgdecReq,
+    out: ?*c.FwImgdecImage,
+) callconv(.c) c.Ra8Err {
     const spy: *SniffSpy = @ptrCast(@alignCast(ctx.?));
     spy.calls += 1;
-    spy.seen = req.*.format;
+    spy.seen = req.?.*.format;
 
-    out.*.width_px = 1;
-    out.*.height_px = 1;
-    out.*.stride = c.fw_imgdec_pixel_bytes(req.*.want);
-    out.*.used_bytes = out.*.stride;
-    out.*.format = req.*.format;
-    out.*.pixel = req.*.want;
-    out.*.had_alpha = false;
+    out.?.*.width_px = 1;
+    out.?.*.height_px = 1;
+    out.?.*.stride = c.fw_imgdec_pixel_bytes(req.?.*.want);
+    out.?.*.used_bytes = out.?.*.stride;
+    out.?.*.format = req.?.*.format;
+    out.?.*.pixel = req.?.*.want;
+    out.?.*.had_alpha = false;
     return c.k_ra8_ok;
 }
 
-const k_spy_iface: c.fw_imgdec_iface_t = .{
+const k_spy_iface: c.FwImgdecIface = .{
     .get_caps = spyCaps,
     .decode = spyDecode,
 };
 
-fn makeReq(bytes: [*]const u8, count: u32, dst: [*]u8) c.fw_imgdec_req_t {
+fn makeReq(bytes: [*]const u8, count: u32, dst: [*]u8) c.FwImgdecReq {
     return .{
         .bytes = bytes,
         .byte_count = count,
@@ -68,7 +68,7 @@ test "sniff png and jpeg" {
     const png = [_]u8{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
     const jpeg = [_]u8{ 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10 };
 
-    var got: c.fw_imgdec_format_t = c.k_ra8_imgdec_format_none;
+    var got: c.FwImgdecFormat = c.k_ra8_imgdec_format_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_sniff(&png, png.len, &got));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_png, got);
 
@@ -85,7 +85,7 @@ test "sniff webp needs both fourccs" {
     @memcpy(buf[4..8], "\x20\x00\x00\x00");
     @memcpy(buf[8..12], "WEBP");
 
-    var got: c.fw_imgdec_format_t = c.k_ra8_imgdec_format_none;
+    var got: c.FwImgdecFormat = c.k_ra8_imgdec_format_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_sniff(&buf, buf.len, &got));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, got);
 
@@ -103,7 +103,7 @@ test "sniff gif and bmp" {
     const gif_bad = [_]u8{ 'G', 'I', 'F', '9', '9', 'z', 0x00 };
     const bmp = [_]u8{ 'B', 'M', 0x36, 0x00 };
 
-    var got: c.fw_imgdec_format_t = c.k_ra8_imgdec_format_none;
+    var got: c.FwImgdecFormat = c.k_ra8_imgdec_format_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_sniff(&gif87, gif87.len, &got));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_gif, got);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_sniff(&gif89, gif89.len, &got));
@@ -116,7 +116,7 @@ test "sniff gif and bmp" {
 
 test "sniff refusals" {
     const bytes = [_]u8{ 0x00, 0x01, 0x02, 0x03 };
-    var got: c.fw_imgdec_format_t = c.k_ra8_imgdec_format_png;
+    var got: c.FwImgdecFormat = c.k_ra8_imgdec_format_png;
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_imgdec_sniff(null, 4, &got));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_none, got);
@@ -137,13 +137,13 @@ test "fabric resolves an unstated format" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_png,
     };
-    const dec: c.fw_imgdec_t = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
 
     const png = [_]u8{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
     var dst: [k_dst_bytes]u8 = @splat(0);
 
     const req = makeReq(&png, png.len, &dst);
-    var out: c.fw_imgdec_image_t = .{};
+    var out: c.FwImgdecImage = .{};
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
@@ -157,13 +157,13 @@ test "fabric gates a sniffed format" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_webp,
     };
-    const dec: c.fw_imgdec_t = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
 
     const png = [_]u8{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
     var dst: [k_dst_bytes]u8 = @splat(0);
 
     const req = makeReq(&png, png.len, &dst);
-    var out: c.fw_imgdec_image_t = .{};
+    var out: c.FwImgdecImage = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
@@ -176,13 +176,13 @@ test "fabric refuses unrecognised bytes" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_mask,
     };
-    const dec: c.fw_imgdec_t = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
 
     const junk = [_]u8{ 0x12, 0x34, 0x56, 0x78 };
     var dst: [k_dst_bytes]u8 = @splat(0);
 
     const req = makeReq(&junk, junk.len, &dst);
-    var out: c.fw_imgdec_image_t = .{};
+    var out: c.FwImgdecImage = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
@@ -194,14 +194,14 @@ test "a declared format is taken as given" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_tga,
     };
-    const dec: c.fw_imgdec_t = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
 
     const tga = [_]u8{ 0x00, 0x00, 0x02, 0x00, 0x00, 0x00 };
     var dst: [k_dst_bytes]u8 = @splat(0);
 
     var req = makeReq(&tga, tga.len, &dst);
     req.format = c.k_ra8_imgdec_format_tga;
-    var out: c.fw_imgdec_image_t = .{};
+    var out: c.FwImgdecImage = .{};
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
@@ -215,7 +215,7 @@ test "sniff reads no more than its published window" {
     @memcpy(buf[0..4], "RIFF");
     @memcpy(buf[8..12], "WEBP");
 
-    var got: c.fw_imgdec_format_t = c.k_ra8_imgdec_format_none;
+    var got: c.FwImgdecFormat = c.k_ra8_imgdec_format_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_sniff(&buf, c.k_ra8_imgdec_sniff_bytes, &got));
     try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, got);
 }

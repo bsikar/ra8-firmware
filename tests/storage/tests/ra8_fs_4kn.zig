@@ -28,40 +28,40 @@ const k_fkn_bps_too_big: u32 = 8192;
 const k_fkn_bps_not_pow2: u32 = 768;
 
 const FknDisk = struct {
-    bytes: [*c]u8 = null,
+    bytes: []u8 = &.{},
     block_count: u64 = 0,
     bps: u32 = 0,
 };
 
 var s_disk: FknDisk = .{};
 
-fn fknRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn fknRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *FknDisk = @ptrCast(@alignCast(ctx));
-    if (d.bytes == null) return c.k_ra8_err_out_of_range;
+    if (d.bytes.len == 0) return c.k_ra8_err_out_of_range;
     if (lba >= d.block_count or count > d.block_count - lba) return c.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * d.bps;
     const len: usize = @as(usize, count) * d.bps;
-    @memcpy(buf[0..len], d.bytes[off..][0..len]);
+    @memcpy(buf.?[0..len], d.bytes[off..][0..len]);
     return c.k_ra8_ok;
 }
 
-fn fknWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn fknWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *FknDisk = @ptrCast(@alignCast(ctx));
     if (lba >= d.block_count or count > d.block_count - lba) return c.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * d.bps;
     const len: usize = @as(usize, count) * d.bps;
-    @memcpy(d.bytes[off..][0..len], buf[0..len]);
+    @memcpy(d.bytes[off..][0..len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
-fn fknCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn fknCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *const FknDisk = @ptrCast(@alignCast(ctx));
-    block_count.* = d.block_count;
-    block_size.* = d.bps;
+    block_count.?.* = d.block_count;
+    block_size.?.* = d.bps;
     return c.k_ra8_ok;
 }
 
-const s_backend = c.ra8_fs_backend_t{
+const s_backend = c.Ra8FsBackend{
     .read_block = fknRead,
     .write_block = fknWrite,
     .get_capacity = fknCapacity,
@@ -71,30 +71,30 @@ const s_backend = c.ra8_fs_backend_t{
 
 fn fknAlloc(blocks: u64, bps: u32) !void {
     fknFree();
-    s_disk.bytes = @ptrCast(c.calloc(@intCast(blocks), bps));
+    const total: usize = @as(usize, @intCast(blocks)) * bps;
+    s_disk.bytes = try std.testing.allocator.alloc(u8, total);
+    @memset(s_disk.bytes, 0);
     s_disk.block_count = blocks;
     s_disk.bps = bps;
-    try std.testing.expect(s_disk.bytes != null);
 }
 
 fn fknFree() void {
-    if (s_disk.bytes != null) {
-        c.free(s_disk.bytes);
-        s_disk.bytes = null;
+    if (s_disk.bytes.len > 0) {
+        std.testing.allocator.free(s_disk.bytes);
+        s_disk.bytes = &.{};
     }
 }
 
 fn fknDumpImage(tag: []const u8) void {
-    const dir_ptr = c.getenv("RA8_EXFAT_DUMP_DIR") orelse return;
-    if (s_disk.bytes == null) return;
-    const dir = std.mem.span(dir_ptr);
+    const dir = std.testing.environ.getPosix("RA8_EXFAT_DUMP_DIR") orelse return;
+    if (s_disk.bytes.len == 0) return;
     var path_buf: [k_fkn_dump_path_cap]u8 = undefined;
-    const path = std.fmt.bufPrint(&path_buf, "{s}/{s}.img\x00", .{ dir, tag }) catch return;
-    const fp = c.fopen(@ptrCast(path.ptr), "wb");
-    if (fp == null) return;
-    defer _ = c.fclose(fp);
+    const path = std.fmt.bufPrint(&path_buf, "{s}/{s}.img", .{ dir, tag }) catch return;
     const total: usize = @as(usize, @intCast(s_disk.block_count)) * s_disk.bps;
-    _ = c.fwrite(s_disk.bytes, 1, total, fp);
+    std.Io.Dir.cwd().writeFile(std.testing.io, .{
+        .sub_path = path,
+        .data = s_disk.bytes[0..total],
+    }) catch {};
 }
 
 fn fknPattern(buf: []u8, seed: u8) void {
@@ -106,14 +106,14 @@ fn fknPattern(buf: []u8, seed: u8) void {
 var s_tx_buf: [k_fkn_payload]u8 = undefined;
 var s_rx_buf: [k_fkn_payload]u8 = undefined;
 
-fn fknFileRoundtrip(m: ?*c.ra8_fs_mount_t) !void {
+fn fknFileRoundtrip(m: ?*c.Ra8FsMount) !void {
     fknPattern(&s_tx_buf, k_fkn_seed);
-    var f: ?*c.ra8_fs_file_t = null;
+    var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(m, "FOURKN.BIN", c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &s_tx_buf, k_fkn_payload));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(m, "FOURKN.BIN", &st));
     try std.testing.expectEqual(@as(u64, k_fkn_payload), st.size_bytes);
 
@@ -143,7 +143,7 @@ fn fknFileRoundtrip(m: ?*c.ra8_fs_mount_t) !void {
 test "4Kn: FAT16 format + mount + file round-trip at 4096-byte sectors" {
     defer fknFree();
     try fknAlloc(k_fkn_blocks_fat16, k_fkn_bps);
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "FOURKN16";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
@@ -152,7 +152,7 @@ test "4Kn: FAT16 format + mount + file round-trip at 4096-byte sectors" {
         (@as(u16, s_disk.bytes[k_fkn_off_bps + 1]) << 8);
     try std.testing.expectEqual(@as(u16, k_fkn_bps), bpb_bps);
 
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &m));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat16, m.?.type);
     try std.testing.expectEqual(k_fkn_bps, m.?.bytes_per_sector);
@@ -163,17 +163,17 @@ test "4Kn: FAT16 format + mount + file round-trip at 4096-byte sectors" {
 test "4Kn: FAT32 format + mount + file round-trip at 4096-byte sectors" {
     defer fknFree();
     try fknAlloc(k_fkn_blocks_fat32, k_fkn_bps);
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat32;
     opts.label = "FOURKN32";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
 
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &m));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat32, m.?.type);
     try std.testing.expectEqual(k_fkn_bps, m.?.bytes_per_sector);
     try fknFileRoundtrip(m);
-    var sp = std.mem.zeroes(c.ra8_fs_space_t);
+    var sp = std.mem.zeroes(c.Ra8FsSpace);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_free_space(m, &sp));
     try std.testing.expect(sp.free_bytes > 0);
     try std.testing.expectEqual(sp.total_clusters, sp.free_clusters + sp.used_clusters);
@@ -186,7 +186,7 @@ var s_chk_bitmap: [k_fkn_blocks_exfat / 8]u8 = @splat(0);
 test "4Kn: exFAT format + mount + dirs + check at 4096-byte sectors" {
     defer fknFree();
     try fknAlloc(k_fkn_blocks_exfat, k_fkn_bps);
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_exfat;
     opts.label = "FOURKNXF";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
@@ -194,7 +194,7 @@ test "4Kn: exFAT format + mount + dirs + check at 4096-byte sectors" {
     const shift = s_disk.bytes[(@as(usize, k_fkn_part_lba_4kn) * k_fkn_bps) + k_fkn_off_shift];
     try std.testing.expectEqual(k_fkn_shift_4kn, shift);
 
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &m));
     try std.testing.expectEqual(c.k_ra8_fs_type_exfat, m.?.type);
     try std.testing.expectEqual(k_fkn_bps, m.?.bytes_per_sector);
@@ -205,12 +205,12 @@ test "4Kn: exFAT format + mount + dirs + check at 4096-byte sectors" {
     try fknFileRoundtrip(m);
     fknPattern(&s_nested, k_fkn_seed);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(m, "/books/scifi/a.txt", &s_nested, k_fkn_trunc_down));
-    var st = std.mem.zeroes(c.ra8_fs_stat_t);
+    var st = std.mem.zeroes(c.Ra8FsStat);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(m, "/books/scifi/a.txt", &st));
     try std.testing.expectEqual(@as(u64, k_fkn_trunc_down), st.size_bytes);
 
     s_chk_bitmap = @splat(0);
-    var rep = std.mem.zeroes(c.ra8_fs_check_report_t);
+    var rep = std.mem.zeroes(c.Ra8FsCheckReport);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check(m, &s_chk_bitmap, s_chk_bitmap.len, &rep));
     try std.testing.expectEqual(@as(u32, 0), rep.faults_total);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(m));
@@ -220,13 +220,13 @@ test "4Kn: exFAT format + mount + dirs + check at 4096-byte sectors" {
 test "4Kn: sector-size mismatch between image and device is refused" {
     defer fknFree();
     try fknAlloc(k_fkn_blocks_512, k_fkn_bps_512);
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
+    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat16;
     opts.label = "FIVE12";
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
     s_disk.block_count = k_fkn_blocks_512 / (k_fkn_bps / k_fkn_bps_512);
     s_disk.bps = k_fkn_bps;
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount(&s_backend, &m));
     fknFree();
 
@@ -243,9 +243,9 @@ test "4Kn: sector-size mismatch between image and device is refused" {
 }
 
 test "4Kn MC/DC: backend block sizes outside 512..4096 are refused" {
-    s_disk.bytes = null;
+    s_disk.bytes = &.{};
     s_disk.block_count = k_fkn_blocks_512;
-    var m: ?*c.ra8_fs_mount_t = null;
+    var m: ?*c.Ra8FsMount = null;
     s_disk.bps = k_fkn_bps_too_small;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mount(&s_backend, &m));
     s_disk.bps = k_fkn_bps_too_big;

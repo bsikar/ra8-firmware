@@ -18,7 +18,7 @@ const k_test_pprn_mstp_saturate: u16 = 255;
 
 var s_cb_calls: i32 = 0;
 
-fn testFailCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c) c.ra8_err_t {
+fn testFailCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = setup;
     s_cb_calls += 1;
@@ -75,7 +75,7 @@ test "ra8_usb_pprn_handle_setup STALLs the control endpoint on callback error" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_attach_setup_handler(testFailCb, null));
 
-    var setup = std.mem.zeroes(c.ra8_usb_setup_t);
+    var setup = std.mem.zeroes(c.Ra8UsbSetup);
     setup.bm_request_type = k_test_pprn_iface_in;
     setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_device_id);
     setup.w_value = 0;

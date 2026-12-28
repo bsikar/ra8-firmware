@@ -55,7 +55,7 @@ test "ra8_dfu: program round-trip + verify" {
     const mut: [*]u8 = @ptrFromInt(c.k_ra8_dfu_slot_b_base);
     try std.testing.expectEqualSlices(u8, &img, mut[0..k_test_img_len]);
 
-    var h = std.mem.zeroes(c.ra8_dfu_img_hdr_t);
+    var h = std.mem.zeroes(c.Ra8DfuImgHdr);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_read_header(c.k_ra8_dfu_slot_b, &h));
     try std.testing.expectEqual(@as(u32, c.k_ra8_dfu_hdr_magic), h.magic);
     try std.testing.expectEqual(k_test_seq, h.seq);
@@ -141,23 +141,23 @@ test "ra8_dfu: slot_valid length-bound (MC/DC)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_commit(c.k_ra8_dfu_slot_a, k_test_img_len, k_test_seq));
     try std.testing.expect(c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_a));
 
-    var hdr = std.mem.zeroes(c.ra8_dfu_img_hdr_t);
+    var hdr = std.mem.zeroes(c.Ra8DfuImgHdr);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_read_header(c.k_ra8_dfu_slot_a, &hdr));
     const hdr_dst: [*]u8 = @ptrFromInt(base + @as(usize, c.k_ra8_dfu_hdr_offset));
 
     var h0 = hdr;
     h0.img_len = 0;
-    @memcpy(hdr_dst[0..@sizeOf(c.ra8_dfu_img_hdr_t)], std.mem.asBytes(&h0));
+    @memcpy(hdr_dst[0..@sizeOf(c.Ra8DfuImgHdr)], std.mem.asBytes(&h0));
     try std.testing.expect(!c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_a));
 
     var hbig = hdr;
     hbig.img_len = c.k_ra8_dfu_img_max + c.k_ra8_dfu_page_size;
-    @memcpy(hdr_dst[0..@sizeOf(c.ra8_dfu_img_hdr_t)], std.mem.asBytes(&hbig));
+    @memcpy(hdr_dst[0..@sizeOf(c.Ra8DfuImgHdr)], std.mem.asBytes(&hbig));
     try std.testing.expect(!c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_a));
 
     var hunal = hdr;
     hunal.img_len = c.k_ra8_dfu_page_size + 1;
-    @memcpy(hdr_dst[0..@sizeOf(c.ra8_dfu_img_hdr_t)], std.mem.asBytes(&hunal));
+    @memcpy(hdr_dst[0..@sizeOf(c.Ra8DfuImgHdr)], std.mem.asBytes(&hunal));
     try std.testing.expect(!c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_a));
 }
 
@@ -169,29 +169,29 @@ const TestDfuBundleCtx = struct {
     floor_commits: u32 = 0,
 };
 
-fn testDfuShaInit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn testDfuShaInit(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     const bctx: *TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     bctx.acc = 0x811C9DC5;
     bctx.len = 0;
     return c.k_ra8_ok;
 }
 
-fn testDfuShaUpdate(ctx: ?*anyopaque, data: [*c]const u8, len: u32) callconv(.c) c.ra8_err_t {
+fn testDfuShaUpdate(ctx: ?*anyopaque, data: ?[*]const u8, len: u32) callconv(.c) c.Ra8Err {
     const bctx: *TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     for (0..len) |i| {
-        bctx.acc ^= data[i];
+        bctx.acc ^= data.?[i];
         bctx.acc *%= 0x01000193;
         bctx.len += 1;
     }
     return c.k_ra8_ok;
 }
 
-fn testDfuShaFinal(ctx: ?*anyopaque, out32: [*c]u8) callconv(.c) c.ra8_err_t {
+fn testDfuShaFinal(ctx: ?*anyopaque, out32: ?[*]u8) callconv(.c) c.Ra8Err {
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     var i: u32 = 0;
     while (i < ra8_upd_pl.sha256_bytes) : (i += 1) {
         const shift: u5 = @intCast((i % 4) * 8);
-        out32[i] = @truncate((bctx.acc >> shift) ^ (bctx.len + i));
+        out32.?[i] = @truncate((bctx.acc >> shift) ^ (bctx.len + i));
     }
     return c.k_ra8_ok;
 }
@@ -199,10 +199,10 @@ fn testDfuShaFinal(ctx: ?*anyopaque, out32: [*c]u8) callconv(.c) c.ra8_err_t {
 fn testDfuEcdsa(
     ctx: ?*anyopaque,
     pubkey: u32,
-    digest32: [*c]const u8,
-    sig: [*c]const u8,
+    digest32: ?[*]const u8,
+    sig: ?[*]const u8,
     sig_len: u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     _ = digest32;
     _ = sig;
@@ -212,13 +212,13 @@ fn testDfuEcdsa(
     return c.k_ra8_ok;
 }
 
-fn testDfuReadFloor(ctx: ?*anyopaque, out_floor: [*c]u32) callconv(.c) c.ra8_err_t {
+fn testDfuReadFloor(ctx: ?*anyopaque, out_floor: ?*u32) callconv(.c) c.Ra8Err {
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
-    out_floor[0] = bctx.floor;
+    out_floor.?.* = bctx.floor;
     return c.k_ra8_ok;
 }
 
-fn testDfuCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) c.ra8_err_t {
+fn testDfuCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) c.Ra8Err {
     const bctx: *TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     if (new_floor > bctx.floor) {
         bctx.floor = new_floor;
@@ -283,14 +283,14 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
         c.ra8_dfu_program_image(c.k_ra8_dfu_slot_b, 0, &container, 64),
     );
 
-    const crypto: c.ra8_dfu_bundle_crypto_t = .{
+    const crypto: c.Ra8DfuBundleCrypto = .{
         .sha256_init = testDfuShaInit,
         .sha256_update = testDfuShaUpdate,
         .sha256_final = testDfuShaFinal,
         .ecdsa_verify = testDfuEcdsa,
         .ctx = &bctx,
     };
-    const rb: c.ra8_dfu_bundle_rollback_t = .{
+    const rb: c.Ra8DfuBundleRollback = .{
         .read_floor = testDfuReadFloor,
         .commit_floor = testDfuCommitFloor,
         .ctx = &bctx,
