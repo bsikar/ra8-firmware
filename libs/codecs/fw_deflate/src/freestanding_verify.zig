@@ -1,21 +1,21 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Freestanding compilation probe exporting minimal C-ABI wrappers that force
-//! full codegen of every `fw_deflate` module (CRC32, Adler32, Inflater,
-//! Deflater, Zlib/Gzip, ZipReader, ZipWriter) for `thumb-freestanding-eabi`.
+//! Freestanding ARM Cortex-M85 compilation probe forcing full codegen of every
+//! `fw_deflate` module (CRC32, Adler32, Inflater, Deflater, Zlib/Gzip,
+//! ZipReader, ZipWriter) for `thumb-freestanding-eabihf` with zero libc/OS deps.
 
 const zd = @import("root.zig");
 
-export fn ra8_zd_probe_crc32(ptr: [*]const u8, len: usize) u32 {
+fn probeCrc32(ptr: [*]const u8, len: usize) u32 {
     return zd.crc32Checksum(ptr[0..len]);
 }
 
-export fn ra8_zd_probe_adler32(ptr: [*]const u8, len: usize) u32 {
+fn probeAdler32(ptr: [*]const u8, len: usize) u32 {
     return zd.adler32Checksum(ptr[0..len]);
 }
 
-export fn ra8_zd_probe_inflate(
+fn probeInflate(
     inflater: *zd.Inflater,
     src: [*]const u8,
     src_len: usize,
@@ -28,7 +28,7 @@ export fn ra8_zd_probe_inflate(
     return 0;
 }
 
-export fn ra8_zd_probe_deflate(
+fn probeDeflate(
     deflater: *zd.Deflater,
     src: [*]const u8,
     src_len: usize,
@@ -41,7 +41,7 @@ export fn ra8_zd_probe_deflate(
     return 0;
 }
 
-export fn ra8_zd_probe_zlib_gzip(
+fn probeZlibGzip(
     deflater: *zd.Deflater,
     inflater: *zd.Inflater,
     src: [*]const u8,
@@ -58,7 +58,7 @@ export fn ra8_zd_probe_zlib_gzip(
     return 0;
 }
 
-export fn ra8_zd_probe_zip_roundtrip(
+fn probeZipRoundtrip(
     deflater: *zd.Deflater,
     inflater: *zd.Inflater,
     buf: [*]u8,
@@ -77,4 +77,31 @@ export fn ra8_zd_probe_zip_roundtrip(
     const entry = (reader.findEntry("a.txt", scratch[256..384]) catch return -5) orelse return -6;
     _ = reader.extractToSlice(&entry, scratch[512..768], scratch[384..512], inflater) catch return -7;
     return 0;
+}
+
+/// Permanent bare-metal linker `_start` entry point for Cortex-M85 freestanding
+/// codegen verification (`zig build freestanding-check`).
+fn probeEntry(
+    deflater: *zd.Deflater,
+    inflater: *zd.Inflater,
+    src: [*]const u8,
+    src_len: usize,
+    tmp: [*]u8,
+    tmp_len: usize,
+    dst: [*]u8,
+    dst_len: usize,
+    scratch: [*]u8,
+    scratch_len: usize,
+) callconv(.c) u32 {
+    var written: usize = 0;
+    var acc: u32 = probeCrc32(src, src_len) ^ probeAdler32(src, src_len);
+    acc ^= @bitCast(probeDeflate(deflater, src, src_len, tmp, tmp_len, &written));
+    acc ^= @bitCast(probeInflate(inflater, tmp, written, dst, dst_len, &written));
+    acc ^= @bitCast(probeZlibGzip(deflater, inflater, src, src_len, tmp, tmp_len, dst, dst_len));
+    acc ^= @bitCast(probeZipRoundtrip(deflater, inflater, dst, dst_len, scratch, scratch_len));
+    return acc ^ @as(u32, @truncate(written));
+}
+
+comptime {
+    @export(&probeEntry, .{ .name = "_start" });
 }

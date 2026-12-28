@@ -35,15 +35,14 @@ pub const MpuError = enum(u16) {
 
 const tag: [:0]const u8 = "MPU";
 
-const logEmitError = @import("fw_core").log.emitError;
-const hal_abi = hal.abi;
+const compat = @import("compat_exports.zig");
 
-const hwDsb = hal_abi.ra8_hw_dsb;
-const hwIsb = hal_abi.ra8_hw_isb;
+pub const setErrorLogHook = compat.setErrorLogHook;
+pub const setBarrierHooks = compat.setBarrierHooks;
 
 inline fn dsb() void {
     if (build_config.off_target) {
-        hwDsb();
+        compat.offTargetDsb();
     } else {
         asm volatile ("dsb sy" ::: .{ .memory = true });
     }
@@ -51,7 +50,7 @@ inline fn dsb() void {
 
 inline fn isb() void {
     if (build_config.off_target) {
-        hwIsb();
+        compat.offTargetIsb();
     } else {
         asm volatile ("isb sy" ::: .{ .memory = true });
     }
@@ -294,7 +293,7 @@ const fake = if (builtin.is_test) struct {
 } else struct {};
 
 fn hwLogError(msg: [:0]const u8) void {
-    logEmitError(tag.ptr, msg.ptr);
+    compat.emitError(tag.ptr, msg.ptr);
 }
 
 fn hwDsbFn() void {
@@ -327,26 +326,26 @@ pub fn testShcsr() *volatile u32 {
 }
 
 // =========================================================================
-// Thin C-ABI compatibility shims (kept for examples/* & tests/* callers)
+// Pure-Zig MPU entry points (C-ABI archive exports isolated in compat_exports.zig)
 // =========================================================================
 
-pub export fn ra8_mpu_configure(cfg: ?*const Config) callconv(.c) u16 {
+pub fn configure(cfg: ?*const Config) u16 {
     return @backingInt(activeDriver().configure(cfg));
 }
 
-pub export fn ra8_mpu_enable() callconv(.c) u16 {
+pub fn enable() u16 {
     return @backingInt(activeDriver().enable());
 }
 
-pub export fn ra8_mpu_disable() callconv(.c) u16 {
+pub fn disable() u16 {
     return @backingInt(activeDriver().disable());
 }
 
-pub export fn ra8_mpu_set_region(region: u8, region_cfg: ?*const Region) callconv(.c) u16 {
+pub fn setRegion(region: u8, region_cfg: ?*const Region) u16 {
     return @backingInt(activeDriver().setRegion(region, region_cfg));
 }
 
-pub export fn ra8_mpu_boot_map(out_count: ?*u8) callconv(.c) ?[*]const Region {
+pub fn bootMap(out_count: ?*u8) ?[*]const Region {
     const count = out_count orelse return null;
     count.* = implementation.boot_region_count;
     return &implementation.boot_regions;
@@ -357,7 +356,7 @@ pub export fn ra8_mpu_boot_map(out_count: ?*u8) callconv(.c) ?[*]const Region {
 /// Freestanding builds perform literal volatile MMIO reads/writes with zero
 /// `.data` / `.bss` writes and no logging, so reset code can call it before
 /// `.data` initialization.
-pub export fn ra8_mpu_apply_boot_map() callconv(.c) u16 {
+pub fn applyBootMap() u16 {
     if (comptime builtin.os.tag == .freestanding) {
         const mpu: *volatile Regs = @ptrFromInt(core_base_addr);
         const implemented = implementation.dregionOf(mpu.TYPE);
@@ -386,8 +385,22 @@ pub export fn ra8_mpu_apply_boot_map() callconv(.c) u16 {
     return @backingInt(activeDriver().applyBootMap());
 }
 
-pub export fn ra8_mpu_is_enabled() callconv(.c) u8 {
+pub fn isEnabled() u8 {
     return if (activeDriver().isEnabled()) 1 else 0;
+}
+
+pub const ra8_mpu_configure = configure;
+pub const ra8_mpu_enable = enable;
+pub const ra8_mpu_disable = disable;
+pub const ra8_mpu_set_region = setRegion;
+pub const ra8_mpu_boot_map = bootMap;
+pub const ra8_mpu_apply_boot_map = applyBootMap;
+pub const ra8_mpu_is_enabled = isEnabled;
+
+comptime {
+    if (!builtin.is_test) {
+        _ = compat.Export(@This());
+    }
 }
 
 test "Driver injects SparseBank via MmioBus without global state" {

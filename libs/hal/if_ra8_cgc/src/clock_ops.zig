@@ -192,11 +192,11 @@ const iface: Iface = .{
     .has_module = &hasModule,
 };
 
-pub export fn fw_clock_ra8_iface() callconv(.c) *const Iface {
+pub fn ifacePtr() *const Iface {
     return &iface;
 }
 
-pub export fn fw_clock_ra8_bind(clk: ?*Handle) callconv(.c) ErrCode {
+pub fn bind(clk: ?*Handle) ErrCode {
     return fw_clock.bind(clk, &iface, null);
 }
 

@@ -22,27 +22,12 @@ const ok = impl.err.ok;
 
 const log_stub = @import("abi_log_stub.zig");
 
-comptime {
-    _ = @import("abi_log_stub.zig");
-}
-
 fn loggedMessage() []const u8 {
     return log_stub.message();
 }
 
 fn loggedTag() []const u8 {
     return log_stub.tag();
-}
-
-/// `fw_ct_equal` from fw_core: the real archive supplies it on target, so the
-/// test binary stands in a straightforward full-length compare.
-export fn fw_ct_equal(a: *const anyopaque, b: *const anyopaque, len: usize) bool {
-    const lhs: [*]const u8 = @ptrCast(a);
-    const rhs: [*]const u8 = @ptrCast(b);
-    var same: u8 = 0;
-    var i: usize = 0;
-    while (i < len) : (i += 1) same |= lhs[i] ^ rhs[i];
-    return same == 0;
 }
 
 // Fake backends
@@ -240,6 +225,7 @@ fn reset() void {
     abi.setResetHook(testResetHook);
     model = .{};
     reset_hook_calls = 0;
+    abi.setErrorLogHook(&log_stub.emitError);
     log_stub.reset();
 }
 
@@ -391,7 +377,7 @@ test "check_for_update refuses a non-idle state" {
 
 // Progress fan-out
 
-test "priv_ota_set_state latches the state and fans the snapshot out" {
+test "setState latches the state and fans the snapshot out" {
     reset();
     try initModule();
     abi.setState(impl.state.verifying, impl.err.crc_mismatch);

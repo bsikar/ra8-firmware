@@ -148,7 +148,7 @@ test "fwapp Cortex-M85 PMSAv8 MPU builder enforces 32B alignment, non-overlap, a
     try testing.expectEqual(os.MpuRegionKind.rodata_ro, r_ro.kind);
     try testing.expectEqual(@as(u32, 1), r_ro.rbar() & 1); // XN = 1
 
-    // Region 2: Stack guard (priv_ro_only, XN=1) and Region 3: RAM RW (all_rw, XN=1).
+    // Region 2: Stack guard (privileged_ro_only, XN=1) and Region 3: RAM RW (all_rw, XN=1).
     const r_guard = plan.slice()[2];
     const r_ram = plan.slice()[3];
     try testing.expectEqual(os.MpuRegionKind.stack_guard, r_guard.kind);

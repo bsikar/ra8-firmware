@@ -20,7 +20,9 @@ const ota_pl = @import("ota_pipeline.zig");
 pub const parse = @import("ota_parse.zig");
 pub const internal = impl;
 
-const emitError = @import("fw_core").log.emitError;
+const compat = @import("compat_exports.zig");
+pub const setErrorLogHook = compat.setErrorLogHook;
+const emitError = compat.emitError;
 const tag = "fw_ota";
 
 fn refuseNull(message: [:0]const u8) u16 {

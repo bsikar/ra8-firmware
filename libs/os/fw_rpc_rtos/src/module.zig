@@ -17,7 +17,7 @@ pub const Dispatcher = *const fn (
     param_1: tx.Ulong,
     param_2: tx.Ulong,
     param_3: tx.Ulong,
-) callconv(.c) tx.Ulong;
+) tx.Ulong;
 
 pub const Request = struct {
     pub const queue_info_get: tx.Ulong = 38;
@@ -82,7 +82,7 @@ fn mapSvcStatus(rc: i32) tx.Ulong {
 /// queues with fixed `msg_bytes` messages.
 pub fn moduleDispatcher(comptime msg_bytes: u32) Dispatcher {
     const S = struct {
-        fn dispatch(request: tx.Ulong, p1: tx.Ulong, p2: tx.Ulong, p3: tx.Ulong) callconv(.c) tx.Ulong {
+        fn dispatch(request: tx.Ulong, p1: tx.Ulong, p2: tx.Ulong, p3: tx.Ulong) tx.Ulong {
             const qid: u32 = if (p1 > 0) std.math.cast(u32, p1 - 1) orelse return 0xFF else return 0xFF;
             switch (request) {
                 Request.queue_send => {
@@ -131,12 +131,12 @@ fn word(pointer: anytype) tx.Ulong {
     return @intCast(@intFromPtr(pointer));
 }
 
-fn send(handle: tx.Handle, source: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Uint {
+fn send(handle: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
     const ref = from(handle);
     return @truncate(ref.dispatcher(Request.queue_send, word(ref.queue), word(source), wait));
 }
 
-fn receive(handle: tx.Handle, destination: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Uint {
+fn receive(handle: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
     const ref = from(handle);
     return @truncate(ref.dispatcher(Request.queue_receive, word(ref.queue), word(destination), wait));
 }
@@ -149,7 +149,7 @@ fn infoGet(
     first_suspended: ?*?*anyopaque,
     suspended_count: ?*tx.Ulong,
     next_queue: ?*?*anyopaque,
-) callconv(.c) tx.Uint {
+) tx.Uint {
     const ref = from(handle);
     var extra: [Extra.words]tx.Ulong = undefined;
     extra[Extra.enqueued] = word(enqueued);

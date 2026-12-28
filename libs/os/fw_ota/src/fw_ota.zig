@@ -39,6 +39,7 @@ pub const runStep = ota.runStep;
 pub const runFullUpdate = ota.runFullUpdate;
 pub const setState = ota.setState;
 pub const setResetHook = ota.setResetHook;
+pub const setErrorLogHook = ota.setErrorLogHook;
 pub const stateView = ota.stateView;
 pub const stateMut = ota.stateMut;
 pub const pipelineState = ota.pipelineState;

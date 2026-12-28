@@ -37,8 +37,6 @@ const OtaBundleEnv = struct {
 var s_env: OtaBundleEnv = .{};
 var s_reset_calls: u32 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-
 fn testResetHook() void {
     s_reset_calls += 1;
 }

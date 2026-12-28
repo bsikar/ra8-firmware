@@ -16,7 +16,7 @@ pub const abi = @import("types.zig");
 const Status = abi.Status;
 const Word = abi.Word;
 
-pub const RequestFn = *const fn (request: u32, p1: Word, p2: Word, p3: Word) callconv(.c) u32;
+pub const RequestFn = *const fn (request: u32, p1: Word, p2: Word, p3: Word) u32;
 
 const AppRequestFrame = extern struct {
     request: u32 = 0,
@@ -27,7 +27,7 @@ const AppRequestFrame = extern struct {
 
 const is_armv8m_target = builtin.target.cpu.arch == .thumb and builtin.target.os.tag == .freestanding;
 
-fn moduleAppRequest(request: u32, p1: Word, p2: Word, p3: Word) callconv(.c) u32 {
+fn moduleAppRequest(request: u32, p1: Word, p2: Word, p3: Word) u32 {
     if (comptime is_armv8m_target) {
         const frame = AppRequestFrame{
             .request = request,

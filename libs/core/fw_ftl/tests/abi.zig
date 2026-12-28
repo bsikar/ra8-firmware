@@ -18,13 +18,14 @@ var log_count: usize = 0;
 var last_tag: []const u8 = "";
 var last_message: []const u8 = "";
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
+fn recordLog(tag: [*:0]const u8, message: [*:0]const u8) void {
     log_count += 1;
     last_tag = std.mem.span(tag);
     last_message = std.mem.span(message);
 }
 
 fn resetLog() void {
+    abi.setErrorLogHook(&recordLog);
     log_count = 0;
     last_tag = "";
     last_message = "";

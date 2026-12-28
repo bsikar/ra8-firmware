@@ -50,7 +50,7 @@ const SimEnv = struct {
         return @ptrCast(@alignCast(ctx_opt.?));
     }
 
-    fn hookNvLoad(ctx_opt: ?*anyopaque, out_state: *rec.NvState) callconv(.c) u16 {
+    fn hookNvLoad(ctx_opt: ?*anyopaque, out_state: *rec.NvState) u16 {
         const self = fromCtx(ctx_opt);
         if (self.fault == .nv_load_hw_fail) {
             self.fault = .none;
@@ -68,7 +68,7 @@ const SimEnv = struct {
         return Err.ok.raw();
     }
 
-    fn hookNvSave(ctx_opt: ?*anyopaque, state: *const rec.NvState) callconv(.c) u16 {
+    fn hookNvSave(ctx_opt: ?*anyopaque, state: *const rec.NvState) u16 {
         const self = fromCtx(ctx_opt);
         self.save_calls_this_boot += 1;
         if (self.fault == .pre_apply_nv_save_cut and state.overall_state == @backingInt(rec.OverallState.pending_retry)) {
@@ -85,7 +85,7 @@ const SimEnv = struct {
         return Err.ok.raw();
     }
 
-    fn hookQuery(ctx_opt: ?*anyopaque, target_raw: u32, out_ver: *u32, out_proto_opt: ?*u32) callconv(.c) u16 {
+    fn hookQuery(ctx_opt: ?*anyopaque, target_raw: u32, out_ver: *u32, out_proto_opt: ?*u32) u16 {
         const self = fromCtx(ctx_opt);
         if (target_raw == @backingInt(bundle.Target.esp32_c6)) {
             if (self.fault == .query_fail_c6) {
@@ -104,7 +104,7 @@ const SimEnv = struct {
         return Err.not_found.raw();
     }
 
-    fn hookApply(ctx_opt: ?*anyopaque, desc: *const bundle.ImageDesc) callconv(.c) u16 {
+    fn hookApply(ctx_opt: ?*anyopaque, desc: *const bundle.ImageDesc) u16 {
         const self = fromCtx(ctx_opt);
         if (desc.target == @backingInt(bundle.Target.esp32_c6)) {
             self.c6_applies += 1;
@@ -138,7 +138,7 @@ const SimEnv = struct {
         return Err.invalid_arg.raw();
     }
 
-    fn hookBackoff(ctx_opt: ?*anyopaque, target_raw: u32, attempt: u8, delay_ms: u32) callconv(.c) u16 {
+    fn hookBackoff(ctx_opt: ?*anyopaque, target_raw: u32, attempt: u8, delay_ms: u32) u16 {
         _ = target_raw;
         _ = attempt;
         const self = fromCtx(ctx_opt);
@@ -153,7 +153,7 @@ const SimEnv = struct {
         return Err.ok.raw();
     }
 
-    fn hookSafeState(ctx_opt: ?*anyopaque, target_raw: u32, state: *const rec.NvState) callconv(.c) void {
+    fn hookSafeState(ctx_opt: ?*anyopaque, target_raw: u32, state: *const rec.NvState) void {
         _ = state;
         const self = fromCtx(ctx_opt);
         self.safe_calls += 1;

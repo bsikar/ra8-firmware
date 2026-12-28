@@ -449,21 +449,21 @@ const CReconcileCtx = struct {
     c6_stuck: bool = false,
 };
 
-fn cRecNvLoad(ctx: ?*anyopaque, out_state: *rec_mod.NvState) callconv(.c) u16 {
+fn cRecNvLoad(ctx: ?*anyopaque, out_state: *rec_mod.NvState) u16 {
     const r: *CReconcileCtx = @ptrCast(@alignCast(ctx.?));
     if (!r.has_nv) return err_mod.Err.not_found.raw();
     out_state.* = r.nv;
     return err_mod.Err.ok.raw();
 }
 
-fn cRecNvSave(ctx: ?*anyopaque, state: *const rec_mod.NvState) callconv(.c) u16 {
+fn cRecNvSave(ctx: ?*anyopaque, state: *const rec_mod.NvState) u16 {
     const r: *CReconcileCtx = @ptrCast(@alignCast(ctx.?));
     r.nv = state.*;
     r.has_nv = true;
     return err_mod.Err.ok.raw();
 }
 
-fn cRecQuery(ctx: ?*anyopaque, target: u32, out_ver: *u32, out_proto: ?*u32) callconv(.c) u16 {
+fn cRecQuery(ctx: ?*anyopaque, target: u32, out_ver: *u32, out_proto: ?*u32) u16 {
     const r: *CReconcileCtx = @ptrCast(@alignCast(ctx.?));
     if (out_proto) |ptr| ptr.* = 4;
     if (target == @backingInt(bundle_mod.Target.esp32_c6)) {
@@ -477,7 +477,7 @@ fn cRecQuery(ctx: ?*anyopaque, target: u32, out_ver: *u32, out_proto: ?*u32) cal
     return err_mod.Err.not_found.raw();
 }
 
-fn cRecApply(ctx: ?*anyopaque, desc: *const bundle_mod.ImageDesc) callconv(.c) u16 {
+fn cRecApply(ctx: ?*anyopaque, desc: *const bundle_mod.ImageDesc) u16 {
     const r: *CReconcileCtx = @ptrCast(@alignCast(ctx.?));
     const d = desc;
     if (d.target == @backingInt(bundle_mod.Target.esp32_c6)) {
@@ -498,13 +498,13 @@ fn cRecApply(ctx: ?*anyopaque, desc: *const bundle_mod.ImageDesc) callconv(.c) u
     return err_mod.Err.invalid_arg.raw();
 }
 
-fn cRecDelay(ctx: ?*anyopaque, _: u32, _: u8, delay_ms: u32) callconv(.c) u16 {
+fn cRecDelay(ctx: ?*anyopaque, _: u32, _: u8, delay_ms: u32) u16 {
     const r: *CReconcileCtx = @ptrCast(@alignCast(ctx.?));
     r.last_delay = delay_ms;
     return err_mod.Err.ok.raw();
 }
 
-fn cRecSafe(ctx: ?*anyopaque, _: u32, _: ?*const rec_mod.NvState) callconv(.c) void {
+fn cRecSafe(ctx: ?*anyopaque, _: u32, _: ?*const rec_mod.NvState) void {
     const r: *CReconcileCtx = @ptrCast(@alignCast(ctx.?));
     r.safe_calls += 1;
 }

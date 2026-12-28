@@ -8,7 +8,9 @@ const impl = @import("internal/root.zig");
 
 pub const internal = impl;
 
-const emitError = @import("fw_core").log.emitError;
+const compat = @import("compat_exports.zig");
+pub const setErrorLogHook = compat.setErrorLogHook;
+const emitError = compat.emitError;
 const tag = "fw_ota";
 
 fn refuseNull(message: [:0]const u8) u16 {

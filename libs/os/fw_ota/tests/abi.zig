@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Zig-native tests for the `fw_ota` parsing cluster: the
-//! guard order inside `priv_ota_validate_cfg`, the exact log line each refusal
+//! guard order inside `validateCfg`, the exact log line each refusal
 //! emits, and the end-to-end manifest decode.
 
 const std = @import("std");
@@ -11,11 +11,8 @@ const impl = abi.internal;
 
 const log_stub = @import("abi_log_stub.zig");
 
-comptime {
-    _ = @import("abi_log_stub.zig");
-}
-
 fn resetLog() void {
+    abi.setErrorLogHook(&log_stub.emitError);
     log_stub.reset();
 }
 
@@ -178,7 +175,7 @@ test "an empty manifest URL is the last gate and answers invalid_arg silently" {
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
 }
 
-test "priv_ota_json_u32 is reachable through the membrane" {
+test "jsonU32 is reachable through the membrane" {
     var v: u32 = 0;
     try std.testing.expectEqual(ok, abi.jsonU32("{\"size\": 65536}", "\"size\"", &v));
     try std.testing.expectEqual(@as(u32, 65536), v);

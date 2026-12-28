@@ -42,7 +42,9 @@ pub const AppError = enum(u16) {
 /// Component tag for diagnostic error logs.
 const tag = "fw_app";
 
-const ra8_log_emit_error = @import("fw_core").log.emitError;
+const compat = @import("compat_exports.zig");
+pub const setErrorLogHook = compat.setErrorLogHook;
+const ra8_log_emit_error = compat.emitError;
 
 fn rejectNull(message: [:0]const u8) u16 {
     ra8_log_emit_error(tag, message.ptr);
@@ -493,8 +495,9 @@ comptime {
 pub const ed25519_backend = @import("internal/ed25519_backend.zig");
 
 comptime {
-    // Pull the backend into the archive C links (its `export` symbols).
+    // Pull the isolated `.fwapp`/`.rmod` Ed25519 verify export into the archive.
     _ = ed25519_backend;
+    _ = &ed25519_backend.ra8_appimg_ed25519_verify;
 }
 
 /// Map a format refusal onto the `ra8_err_t` the implementation returned for it.
