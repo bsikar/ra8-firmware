@@ -77,7 +77,7 @@ pub fn fw_c6link_capture_bind(
     sink: CaptureSink,
     sink_ctx: ?*anyopaque,
     out: ?*c.Transport,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const state = cap orelse return Err.null_ptr;
     const wrapped = inner orelse return Err.null_ptr;
     const bound = out orelse return Err.null_ptr;

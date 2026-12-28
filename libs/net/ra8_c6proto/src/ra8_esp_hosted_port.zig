@@ -12,7 +12,7 @@ var port_ready: bool = false;
 
 pub fn portCfgCheck(
     cfg_opt: ?*const abi.Ra8EspHostedPortCfg,
-) callconv(.c) abi.Ra8Err {
+) abi.Ra8Err {
     const cfg = cfg_opt orelse {
         abi.ra8_log_emit_error(esp_hosted_tag, "cfg");
         return abi.null_ptr;
@@ -34,7 +34,7 @@ pub fn portPinsCheckValues(
     chip_select: u16,
     handshake: u16,
     data_ready: u16,
-) callconv(.c) abi.Ra8Err {
+) abi.Ra8Err {
     if (chip_select == handshake or chip_select == data_ready or handshake == data_ready) {
         return abi.invalid_arg;
     }
@@ -44,7 +44,7 @@ pub fn portPinsCheckValues(
     return abi.ok;
 }
 
-pub fn portPinsCheck() callconv(.c) abi.Ra8Err {
+pub fn portPinsCheck() abi.Ra8Err {
     return portPinsCheckValues(
         abi.ra8_esp_hosted_pin_chip_select,
         abi.ra8_esp_hosted_pin_handshake,
@@ -80,7 +80,7 @@ fn configureSideband() abi.Ra8Err {
 pub fn portFirstError(
     first: abi.Ra8Err,
     next: abi.Ra8Err,
-) callconv(.c) abi.Ra8Err {
+) abi.Ra8Err {
     return if (first == abi.ok and next != abi.ok) next else first;
 }
 
@@ -105,7 +105,7 @@ fn bringUp(cfg: *const abi.Ra8EspHostedPortCfg) abi.Ra8Err {
     return err;
 }
 
-pub fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) callconv(.c) abi.Ra8Err {
+pub fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) abi.Ra8Err {
     const cfg_err = portCfgCheck(cfg_opt);
     if (cfg_err != abi.ok) return cfg_err;
     const cfg = cfg_opt.?;
@@ -134,16 +134,16 @@ pub fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) callco
     return abi.ok;
 }
 
-pub fn ra8_esp_hosted_port_deinit() callconv(.c) abi.Ra8Err {
+pub fn ra8_esp_hosted_port_deinit() abi.Ra8Err {
     if (!port_ready) return abi.not_initialized;
     return unwind();
 }
 
-pub fn ra8_esp_hosted_port_is_ready() callconv(.c) bool {
+pub fn ra8_esp_hosted_port_is_ready() bool {
     return port_ready;
 }
 
-pub fn ra8_esp_hosted_port_rx_pending() callconv(.c) bool {
+pub fn ra8_esp_hosted_port_rx_pending() bool {
     if (!port_ready) return false;
     const funcs = abi.g_h.funcs orelse return false;
     const read_gpio = funcs._h_read_gpio orelse return false;
@@ -151,9 +151,3 @@ pub fn ra8_esp_hosted_port_rx_pending() callconv(.c) bool {
     const level: i32 = read_gpio(sidebandPort(dr), sidebandPin(dr));
     return level == abi.H_DR_VAL_ACTIVE;
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_port_cfg_check = portCfgCheck;
-pub const priv_ra8_esp_hosted_port_first_error = portFirstError;
-pub const priv_ra8_esp_hosted_port_pins_check = portPinsCheck;
-pub const priv_ra8_esp_hosted_port_pins_check_values = portPinsCheckValues;

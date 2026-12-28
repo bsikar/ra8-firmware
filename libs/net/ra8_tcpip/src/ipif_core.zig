@@ -87,7 +87,7 @@ fn createPoolAndIp(ipif: *nt.Ra8Ipif, cfg: *const nt.Ra8IpifCfg) bool {
     return true;
 }
 
-pub fn ra8_ipif_up(ipif_opt: ?*nt.Ra8Ipif, cfg_opt: ?*const nt.Ra8IpifCfg) callconv(.c) u16 {
+pub fn ra8_ipif_up(ipif_opt: ?*nt.Ra8Ipif, cfg_opt: ?*const nt.Ra8IpifCfg) u16 {
     const ipif = ipif_opt orelse return fw_core.err.null_ptr;
     const cfg = cfg_opt orelse return fw_core.err.null_ptr;
     if (ipif.up) return fw_core.err.invalid_state;
@@ -114,7 +114,7 @@ pub fn ra8_ipif_up(ipif_opt: ?*nt.Ra8Ipif, cfg_opt: ?*const nt.Ra8IpifCfg) callc
     return fw_core.err.ok;
 }
 
-pub fn ra8_ipif_dhcp(ipif_opt: ?*nt.Ra8Ipif, out_opt: ?*fw_wifi.Lease) callconv(.c) u16 {
+pub fn ra8_ipif_dhcp(ipif_opt: ?*nt.Ra8Ipif, out_opt: ?*fw_wifi.Lease) u16 {
     const ipif = ipif_opt orelse return fw_core.err.null_ptr;
     const out = out_opt orelse return fw_core.err.null_ptr;
     out.* = .{};
@@ -157,7 +157,7 @@ pub fn ra8_ipif_dhcp(ipif_opt: ?*nt.Ra8Ipif, out_opt: ?*fw_wifi.Lease) callconv(
     return fw_core.err.ok;
 }
 
-pub fn ra8_ipif_down(ipif_opt: ?*nt.Ra8Ipif) callconv(.c) u16 {
+pub fn ra8_ipif_down(ipif_opt: ?*nt.Ra8Ipif) u16 {
     const ipif = ipif_opt orelse return fw_core.err.null_ptr;
     var refused = false;
     if (ipif.dhcp_started) {

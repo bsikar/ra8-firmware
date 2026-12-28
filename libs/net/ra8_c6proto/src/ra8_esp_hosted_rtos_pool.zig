@@ -58,7 +58,7 @@ var queue_mem: [queue_pool_bytes]u8 align(align_max) = @splat(0);
 var tx_name_esph_buf: [8:0]tx.CHAR = "esph_buf".*;
 var tx_name_esph_q: [6:0]tx.CHAR = "esph_q".*;
 
-pub fn rtosPoolInit() callconv(.c) abi.Ra8Err {
+pub fn rtosPoolInit() abi.Ra8Err {
     if (pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool already initialised");
         return abi.invalid_state;
@@ -88,7 +88,7 @@ pub fn rtosPoolInit() callconv(.c) abi.Ra8Err {
     return abi.ok;
 }
 
-pub fn rtosPoolDeinit() callconv(.c) abi.Ra8Err {
+pub fn rtosPoolDeinit() abi.Ra8Err {
     if (!pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool not initialised");
         return abi.not_initialized;
@@ -109,7 +109,7 @@ pub fn rtosPoolDeinit() callconv(.c) abi.Ra8Err {
 pub fn rtosPoolStats(
     out_available: ?*u32,
     out_fragments: ?*u32,
-) callconv(.c) void {
+) void {
     var available: tx.ULONG = 0;
     var fragments: tx.ULONG = 0;
     if (pool_state.ready) {
@@ -119,7 +119,7 @@ pub fn rtosPoolStats(
     if (out_fragments) |ptr| ptr.* = @intCast(fragments);
 }
 
-pub fn rtosAlloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
+pub fn rtosAlloc(size: usize, align_val: usize) ?*anyopaque {
     if (!pool_state.ready) return null;
     if (size == 0 or size > alloc_max) return null;
     if (align_val == 0 or align_val > align_max or (align_val & (align_val - 1)) != 0) return null;
@@ -141,7 +141,7 @@ pub fn rtosAlloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
     return @ptrFromInt(aligned);
 }
 
-pub fn rtosRelease(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
+pub fn rtosRelease(ptr_opt: ?*anyopaque) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "release of a null pointer");
         return abi.null_ptr;
@@ -168,7 +168,7 @@ pub fn rtosRelease(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
 pub fn rtosBlockSize(
     ptr_opt: ?*const anyopaque,
     out_size_opt: ?*usize,
-) callconv(.c) abi.Ra8Err {
+) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "block_size of a null pointer");
         return abi.null_ptr;
@@ -187,7 +187,7 @@ pub fn rtosBlockSize(
     return abi.ok;
 }
 
-pub fn rtosQueueWords(item_bytes: u32) callconv(.c) u32 {
+pub fn rtosQueueWords(item_bytes: u32) u32 {
     if (item_bytes == 0 or item_bytes > queue_words_max * queue_word_bytes) return 0;
     return (item_bytes + (queue_word_bytes - 1)) / queue_word_bytes;
 }
@@ -332,7 +332,7 @@ fn hDestroyQueue(queue_handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-pub fn rtosBindPool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn rtosBindPool(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "vtable is NULL");
         return abi.null_ptr;
@@ -354,13 +354,6 @@ pub fn rtosBindPool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     return abi.ok;
 }
 
-const test_stubs = if (@import("builtin").is_test) struct {
-    pub fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-} else struct {};
-comptime {
-    _ = test_stubs;
-}
-
 test "adversarial rtos_pool: queue_words resists u32 overflow and block_size rejects sub-header pointers" {
     try std.testing.expectEqual(@as(u32, 0), rtosQueueWords(0));
     try std.testing.expectEqual(@as(u32, 1), rtosQueueWords(1));
@@ -376,11 +369,3 @@ test "adversarial rtos_pool: queue_words resists u32 overflow and block_size rej
     );
     try std.testing.expectEqual(@as(usize, 999), sz);
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_rtos_alloc = rtosAlloc;
-pub const priv_ra8_esp_hosted_rtos_bind_pool = rtosBindPool;
-pub const priv_ra8_esp_hosted_rtos_block_size = rtosBlockSize;
-pub const priv_ra8_esp_hosted_rtos_pool_stats = rtosPoolStats;
-pub const priv_ra8_esp_hosted_rtos_queue_words = rtosQueueWords;
-pub const priv_ra8_esp_hosted_rtos_release = rtosRelease;

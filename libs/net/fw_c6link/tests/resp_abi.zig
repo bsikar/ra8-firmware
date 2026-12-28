@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_resp`: the fault slot it leaves behind and the RA8 error each
+//! `respAbi`: the fault slot it leaves behind and the RA8 error each
 //! ESP wire status becomes.
 
 const std = @import("std");

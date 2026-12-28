@@ -53,7 +53,7 @@ fn resetStaleController(handle: *c.Link) c.Ra8Err {
 
 /// `fw_c6link_bt_stop`: disable and deinitialise the co-processor's Bluetooth
 /// controller. Deinit still runs when disable fails; disable's error wins.
-pub fn fw_c6link_bt_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_bt_stop(link: ?*c.Link) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     const disabled = featureControl(handle, .bt_disable);
     const deinited = featureControl(handle, .bt_deinit);
@@ -62,7 +62,7 @@ pub fn fw_c6link_bt_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
 
 /// `fw_c6link_bt_start`: initialise and enable the co-processor's Bluetooth
 /// controller. Retries once after reset if the co-processor reports stale state.
-pub fn fw_c6link_bt_start(link: ?*c.Link) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_bt_start(link: ?*c.Link) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     var inited = featureControl(handle, .bt_init);
     if (inited == Err.invalid_state) {

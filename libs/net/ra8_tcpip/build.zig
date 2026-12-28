@@ -18,14 +18,14 @@ const Modules = struct {
     ra8_net_pal: *std.Build.Module,
 };
 
-fn buildModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.OptimizeMode, public: bool) Modules {
+fn buildModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.OptimizeMode, public: bool, pal_hooks_only: bool) Modules {
     const fw_core = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const fw_wifi = b.dependency("fw_wifi", .{ .target = target, .optimize = optimize }).module("fw_wifi");
     const fw_c6link = b.dependency("fw_c6link", .{ .target = target, .optimize = optimize }).module("fw_c6link");
     const c6proto_dep = b.dependency("ra8_c6proto", .{ .target = target, .optimize = optimize });
     const ra8_hal = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const ra8_io = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
-    const ra8_net_pal = b.dependency("ra8_net_pal", .{ .target = target, .optimize = optimize }).module("ra8_net_pal");
+    const ra8_net_pal = b.dependency("ra8_net_pal", .{ .target = target, .optimize = optimize, .hooks_only = pal_hooks_only }).module("ra8_net_pal");
 
     const stack = b.createModule(.{
         .root_source_file = b.path("src/stack_root.zig"),
@@ -87,7 +87,7 @@ fn addFreestandingChecks(b: *std.Build) void {
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
-    const mods = buildModules(b, cm85_target, .ReleaseSmall, false);
+    const mods = buildModules(b, cm85_target, .ReleaseSmall, false, false);
     const check_step = b.step(
         "check-freestanding",
         "Verify freestanding Cortex-M85 compilation of ra8_tcpip stack, runtime, and drivers",
@@ -103,7 +103,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
 
-    const mods = buildModules(b, target, optimize, true);
+    const mods = buildModules(b, target, optimize, true, false);
 
     addFreestandingChecks(b);
     const test_step = b.step("test", "Run Zig ra8_tcpip unit, virtual-net, netx-compat, and fuzz tests");
@@ -129,6 +129,7 @@ pub fn build(b: *std.Build) void {
     }
 
     if (!is_freestanding) {
+        const test_mods = buildModules(b, target, optimize, false, true);
         const net_sock_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/host/net_sock.zig"),
             .target = target,
@@ -145,8 +146,8 @@ pub fn build(b: *std.Build) void {
         });
         netif_test_mod.addImport("fw_core", mods.fw_core);
         netif_test_mod.addImport("ra8_io", mods.ra8_io);
-        netif_test_mod.addImport("ra8_net_pal", mods.ra8_net_pal);
-        netif_test_mod.addImport("net_types", mods.nt);
+        netif_test_mod.addImport("ra8_net_pal", test_mods.ra8_net_pal);
+        netif_test_mod.addImport("net_types", test_mods.nt);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = netif_test_mod })).step);
 
         const drv_test_mod = b.createModule(.{

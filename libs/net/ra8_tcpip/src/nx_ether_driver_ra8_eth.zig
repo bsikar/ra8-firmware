@@ -4,6 +4,7 @@
 //! NetX Duo network driver bridging onto the RA8 `ra8_eth` frame API.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const fw_core = @import("fw_core");
 const ra8_hal = @import("ra8_hal");
 const nt = @import("net_types.zig");
@@ -16,6 +17,59 @@ const worker_priority: nt.UINT = 4;
 const worker_period_ticks: nt.ULONG = 1;
 const link_poll_period_ticks: u32 = 25;
 const max_rx_drain_burst: usize = 64;
+
+/// Pure-Zig DI seam for `ra8_eth` HAL calls, enabling isolated host unit tests
+/// without link-time `export fn ra8_eth_*` symbol overrides.
+pub const EthOps = struct {
+    open: ?*const fn (*const ra8_hal.eth.Cfg) u16 = null,
+    close: ?*const fn () u16 = null,
+    write: ?*const fn ([*]const u8, u32) u16 = null,
+    read: ?*const fn ([*]u8, u32, *u32) u16 = null,
+    link_status: ?*const fn (*ra8_hal.eth.Link) u16 = null,
+};
+
+var eth_ops: EthOps = .{};
+
+pub fn setEthOps(next: EthOps) void {
+    eth_ops = next;
+}
+
+pub fn resetEthOps() void {
+    eth_ops = .{};
+}
+
+fn callEthOpen(cfg: *const ra8_hal.eth.Cfg) u16 {
+    if (eth_ops.open) |f| return f(cfg);
+    if (comptime builtin.is_test) return fw_core.err.ok;
+    return callEthOpen(cfg);
+}
+
+fn callEthClose() u16 {
+    if (eth_ops.close) |f| return f();
+    if (comptime builtin.is_test) return fw_core.err.ok;
+    return callEthClose();
+}
+
+fn callEthWrite(buf: [*]const u8, len: u32) u16 {
+    if (eth_ops.write) |f| return f(buf, len);
+    if (comptime builtin.is_test) return fw_core.err.ok;
+    return callEthWrite(buf, len);
+}
+
+fn callEthRead(buf: [*]u8, max_len: u32, got: *u32) u16 {
+    if (eth_ops.read) |f| return f(buf, max_len, got);
+    if (comptime builtin.is_test) {
+        got.* = 0;
+        return fw_core.err.no_data;
+    }
+    return callEthRead(buf, max_len, got);
+}
+
+fn callEthLinkStatus(link: *ra8_hal.eth.Link) u16 {
+    if (eth_ops.link_status) |f| return f(link);
+    if (comptime builtin.is_test) return fw_core.err.ok;
+    return callEthLinkStatus(link);
+}
 
 pub const NxEtherDiag = extern struct {
     dispatch_total: u32 = 0,
@@ -84,7 +138,7 @@ fn sendGuardBlocked(has_pkt: bool, is_open: bool, link_up: bool, mtx_made: bool)
     return !has_pkt or !is_open or !link_up or !mtx_made;
 }
 
-pub fn nx_ether_driver_ra8_eth_set_mac(mac: ?[*]const u8) callconv(.c) void {
+pub fn nx_ether_driver_ra8_eth_set_mac(mac: ?[*]const u8) void {
     const src = mac orelse return;
     @memcpy(&local_mac, src[0..common.mac_len]);
     local_mac_user_set = true;
@@ -98,7 +152,7 @@ fn popRxPacket(pool: *nt.NxPacketPool, align_prepend: bool) PopRxResult {
     defer _ = nt._tx_mutex_put(&rx_mtx);
     if (!@atomicLoad(bool, &ra8_eth_open, .acquire)) return .empty;
     var got: u32 = 0;
-    if (ra8_hal.abi.ra8_eth_read(&rx_staging, rx_staging.len, &got) != fw_core.err.ok or got == 0 or got > rx_staging.len) {
+    if (callEthRead(&rx_staging, rx_staging.len, &got) != fw_core.err.ok or got == 0 or got > rx_staging.len) {
         return .empty;
     }
     var pkt_opt: ?*nt.NxPacket = null;
@@ -139,7 +193,7 @@ fn drainRxRing(ip: *nt.NxIp, iface: ?*nt.NxInterface, align_prepend: bool, count
 fn pollLinkSync() void {
     if ((rx_link_poll_cnt % link_poll_period_ticks) == 0) {
         var link: ra8_hal.eth.Link = .{};
-        if (ra8_hal.abi.ra8_eth_link_status(&link) == fw_core.err.ok and link.link_up != 0) {
+        if (callEthLinkStatus(&link) == fw_core.err.ok and link.link_up != 0) {
             rx_link_synced = true;
         }
     }
@@ -200,7 +254,7 @@ fn handleInit(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
-    const err = ra8_hal.abi.ra8_eth_open(&cfg);
+    const err = callEthOpen(&cfg);
     diag_state.init_ra8_eth_open_err = @intCast(err);
     if (err != fw_core.err.ok) {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
@@ -226,7 +280,7 @@ fn handleUninit(req: *nt.NxIpDriver) void {
             _ = nt._tx_mutex_get(&tx_mtx, nt.TX_WAIT_FOREVER);
             _ = nt._tx_mutex_put(&tx_mtx);
         }
-        _ = ra8_hal.abi.ra8_eth_close();
+        _ = callEthClose();
     }
     rx_link_synced = false;
     rx_link_poll_cnt = 0;
@@ -254,7 +308,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
         common.writeEthHeader(&tx_staging, req, &local_mac);
         if (common.packetToBuffer(pkt, tx_staging[common.hdr_bytes..])) |body_len| {
             const len = common.padRunt(&tx_staging, body_len + common.hdr_bytes);
-            err = ra8_hal.abi.ra8_eth_write(&tx_staging, len);
+            err = callEthWrite(&tx_staging, len);
             ok = true;
         }
     }
@@ -286,7 +340,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
         return;
     }
     var link: ra8_hal.eth.Link = .{};
-    if (ra8_hal.abi.ra8_eth_link_status(&link) != fw_core.err.ok) {
+    if (callEthLinkStatus(&link) != fw_core.err.ok) {
         ret.* = nt.NX_FALSE;
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;

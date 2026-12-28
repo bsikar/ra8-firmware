@@ -37,23 +37,23 @@ fn resetMocks() void {
     mock_mbuf = .{ .om_data = &mock_mbuf_storage, .om_len = 0 };
 }
 
-fn mockAllocEvt(_: i32) callconv(.c) ?*anyopaque {
+fn mockAllocEvt(_: i32) ?*anyopaque {
     return &mock_hs_evt_buf;
 }
-fn mockFree(_: ?*anyopaque) callconv(.c) void {}
-fn mockToHsEvt(_: ?*anyopaque) callconv(.c) i32 {
+fn mockFree(_: ?*anyopaque) void {}
+fn mockToHsEvt(_: ?*anyopaque) i32 {
     mock_hs_evt_called += 1;
     return 0;
 }
-fn mockAllocAclFromLl() callconv(.c) ?*abi.OsMbuf {
+fn mockAllocAclFromLl() ?*abi.OsMbuf {
     mock_mbuf = .{ .om_data = &mock_mbuf_storage, .om_len = 0 };
     return &mock_mbuf;
 }
-fn mockToHsAcl(_: ?*abi.OsMbuf) callconv(.c) i32 {
+fn mockToHsAcl(_: ?*abi.OsMbuf) i32 {
     mock_hs_acl_called += 1;
     return 0;
 }
-fn mockMbufAppend(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) callconv(.c) i32 {
+fn mockMbufAppend(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) i32 {
     const om = om_opt orelse return -1;
     const data = data_opt orelse return if (len == 0) 0 else -1;
     if (@as(usize, om.om_len) + @as(usize, len) > mock_mbuf_storage.len) return -1;
@@ -62,7 +62,7 @@ fn mockMbufAppend(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) c
     om.om_len += len;
     return 0;
 }
-fn mockMbufCopydata(om_opt: ?*const abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) callconv(.c) i32 {
+fn mockMbufCopydata(om_opt: ?*const abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) i32 {
     const om = om_opt orelse return -1;
     const dst = dst_opt orelse return -1;
     if (off < 0 or len < 0) return -1;
@@ -73,33 +73,33 @@ fn mockMbufCopydata(om_opt: ?*const abi.OsMbuf, off: i32, len: i32, dst_opt: ?*a
     @memcpy(out[0..ulen], mock_mbuf_storage[uoff .. uoff + ulen]);
     return 0;
 }
-fn mockMbufLen(om_opt: ?*const abi.OsMbuf) callconv(.c) u16 {
+fn mockMbufLen(om_opt: ?*const abi.OsMbuf) u16 {
     const om = om_opt orelse return 0;
     return om.om_len;
 }
-fn mockMbufFreeChain(_: ?*abi.OsMbuf) callconv(.c) i32 {
+fn mockMbufFreeChain(_: ?*abi.OsMbuf) i32 {
     return 0;
 }
-fn mockAttachEvent(fn_ptr: ?hci_ra8.EventFn, ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockAttachEvent(fn_ptr: ?hci_ra8.EventFn, ctx: ?*anyopaque) u16 {
     mock_evt_cb = fn_ptr;
     mock_evt_ctx = ctx;
     return abi.ok;
 }
-fn mockAttachAcl(fn_ptr: ?hci_ra8.AclFn, ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockAttachAcl(fn_ptr: ?hci_ra8.AclFn, ctx: ?*anyopaque) u16 {
     mock_acl_cb = fn_ptr;
     mock_acl_ctx = ctx;
     return abi.ok;
 }
-fn mockDispatch() callconv(.c) u16 {
+fn mockDispatch() u16 {
     mock_dispatch_calls += 1;
     return abi.ok;
 }
-fn mockSendCmd(opcode: u16, _: ?[*]const u8, params_len: u8) callconv(.c) u16 {
+fn mockSendCmd(opcode: u16, _: ?[*]const u8, params_len: u8) u16 {
     mock_sent_opcode = opcode;
     mock_sent_cmd_len = params_len;
     return abi.ok;
 }
-fn mockSendAcl(handle: u16, _: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn mockSendAcl(handle: u16, _: ?[*]const u8, len: u16) u16 {
     mock_sent_acl_handle = handle;
     mock_sent_acl_len = len;
     return abi.ok;

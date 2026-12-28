@@ -55,57 +55,38 @@ const Mock = struct {
     }
 };
 
-export fn _txe_mutex_create(m: ?*nt.TxMutex, _: ?[*:0]nt.CHAR, inherit: nt.UINT, _: nt.UINT) callconv(.c) nt.UINT {
+fn mockTxeMutexCreate(m: ?*nt.TxMutex, _: ?[*:0]nt.CHAR, inherit: nt.UINT, _: nt.UINT) nt.UINT {
     Mock.mtx_create_calls += 1;
     if (inherit == nt.TX_INHERIT) Mock.mtx_create_inherit_ok += 1;
     if (m) |mp| mp.tx_mutex_id = 0x4D55_5445;
     return nt.TX_SUCCESS;
 }
-export fn _tx_mutex_create(m: *anyopaque, _: [*]u8, inherit: u32) callconv(.c) u32 {
-    _ = m;
+fn mockTxMutexCreate(_: ?*nt.TxMutex, _: ?[*:0]nt.CHAR, inherit: nt.UINT) nt.UINT {
     if (inherit == nt.TX_INHERIT) Mock.mtx_create_inherit_ok += 1;
     Mock.mtx_create_calls += 1;
     return nt.TX_SUCCESS;
 }
-export fn _tx_mutex_delete(_: *anyopaque) callconv(.c) u32 {
-    return nt.TX_SUCCESS;
-}
-export fn _tx_mutex_get(_: ?*nt.TxMutex, _: nt.ULONG) callconv(.c) nt.UINT {
+fn mockTxMutexGet(_: ?*nt.TxMutex, _: nt.ULONG) nt.UINT {
     Mock.active_mutexes += 1;
     return nt.TX_SUCCESS;
 }
-export fn _tx_mutex_put(_: ?*nt.TxMutex) callconv(.c) nt.UINT {
+fn mockTxMutexPut(_: ?*nt.TxMutex) nt.UINT {
     Mock.active_mutexes -= 1;
     return nt.TX_SUCCESS;
 }
-export fn _tx_thread_create(_: *anyopaque, _: [*]u8, _: *const fn (usize) callconv(.c) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) callconv(.c) u32 {
-    return nt.TX_SUCCESS;
-}
-export fn _txe_thread_create(_: ?*nt.TxThread, _: ?[*:0]nt.CHAR, _: *const fn (nt.ULONG) callconv(.c) void, _: nt.ULONG, _: ?*anyopaque, _: nt.ULONG, _: nt.UINT, _: nt.UINT, _: nt.ULONG, _: nt.UINT, _: nt.UINT) callconv(.c) nt.UINT {
-    return nt.TX_SUCCESS;
-}
-export fn _tx_thread_terminate(_: *anyopaque) callconv(.c) u32 {
-    return nt.TX_SUCCESS;
-}
-export fn _tx_thread_delete(_: *anyopaque) callconv(.c) u32 {
-    return nt.TX_SUCCESS;
-}
-export fn _tx_thread_sleep(_: nt.ULONG) callconv(.c) nt.UINT {
-    return nt.TX_SUCCESS;
-}
-export fn ra8_eth_open(_: *const ra8_hal.eth.Cfg) callconv(.c) u16 {
+fn mockEthOpen(_: *const ra8_hal.eth.Cfg) u16 {
     return fw_core.err.ok;
 }
-export fn ra8_eth_close() callconv(.c) u16 {
+fn mockEthClose() u16 {
     Mock.close_calls += 1;
     return fw_core.err.ok;
 }
-export fn ra8_eth_write(_: [*]const u8, _: u32) callconv(.c) u16 {
+fn mockEthWrite(_: [*]const u8, _: u32) u16 {
     Mock.tx_write_calls += 1;
     Mock.tx_write_locked = (Mock.active_mutexes == 1);
     return fw_core.err.ok;
 }
-export fn ra8_eth_read(buf: [*]u8, max_len: u32, got: *u32) callconv(.c) u16 {
+fn mockEthRead(buf: [*]u8, max_len: u32, got: *u32) u16 {
     Mock.rx_read_calls += 1;
     Mock.rx_read_locked = (Mock.active_mutexes == 1);
     if (!Mock.rx_pending or max_len < Mock.rx_frame.len) {
@@ -117,15 +98,38 @@ export fn ra8_eth_read(buf: [*]u8, max_len: u32, got: *u32) callconv(.c) u16 {
     got.* = Mock.rx_frame.len;
     return fw_core.err.ok;
 }
-export fn ra8_eth_link_status(out: *ra8_hal.eth.Link) callconv(.c) u16 {
+fn mockEthLinkStatus(out: *ra8_hal.eth.Link) u16 {
     out.link_up = 1;
     return fw_core.err.ok;
+}
+
+fn installMocks() void {
+    Mock.reset();
+    nt.tx.setOps(.{
+        .txe_mutex_create = mockTxeMutexCreate,
+        .mutex_create = mockTxMutexCreate,
+        .mutex_get = mockTxMutexGet,
+        .mutex_put = mockTxMutexPut,
+    });
+    drv.setEthOps(.{
+        .open = mockEthOpen,
+        .close = mockEthClose,
+        .write = mockEthWrite,
+        .read = mockEthRead,
+        .link_status = mockEthLinkStatus,
+    });
+}
+
+fn clearMocks() void {
+    drv.resetEthOps();
+    nt.tx.resetOps();
 }
 
 var s_pool_mem: [16 * 2048]u8 align(8) = @splat(0);
 
 test "ra8_eth driver locks staging buffers with TX_INHERIT and sets MTU=1500" {
-    Mock.reset();
+    installMocks();
+    defer clearMocks();
     var pool: nt.NxPacketPool = .{};
     var ip: nt.NxIp = .{};
     var ip_stack: [4096]u8 align(8) = @splat(0);

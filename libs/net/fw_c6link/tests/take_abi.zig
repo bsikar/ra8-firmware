@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_take_resp` over native `c6proto.schema.RpcMessage`.
+//! `takeResp` over native `c6proto.schema.RpcMessage`.
 
 const std = @import("std");
 const c6proto = @import("c6proto");
@@ -56,7 +56,7 @@ test "zero verdict clears fault and returns ok" {
     try std.testing.expectEqual(@as(i32, 0), link.fault.resp);
 }
 
-test "priv_c6link_take_resp rejects null ctx or null msg without trapping" {
+test "takeResp rejects null ctx or null msg without trapping" {
     var link: c.Link = .{};
     const msg = schema.RpcMessage.initResp(1, .{ .wifi_stop = .{ .resp = 0 } });
     var take = c.TakeCtx{ .link = &link, .out = null, .rpc_id = 1 };

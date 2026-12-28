@@ -42,13 +42,13 @@ var rx_thread_made: bool = false;
 var s_mutex_name = [_]u8{ 'c', '6', '_', 'w', 'i', 'r', 'e', 0 };
 var s_rx_name = [_]u8{ 'c', '6', '_', 'n', 'x', '_', 'r', 'x', 0 };
 
-pub fn nx_ether_driver_c6_set_mac(mac: ?[*]const u8) callconv(.c) void {
+pub fn nx_ether_driver_c6_set_mac(mac: ?[*]const u8) void {
     const src = mac orelse return;
     @memcpy(&s_local_mac, src[0..common.mac_len]);
     mac_user_set = true;
 }
 
-pub fn nx_ether_driver_c6_bind(link: ?*fw_c6link.Link) callconv(.c) void {
+pub fn nx_ether_driver_c6_bind(link: ?*fw_c6link.Link) void {
     const l = link orelse return;
     s_c6_link = l;
     if (!c6_mtx_made) {

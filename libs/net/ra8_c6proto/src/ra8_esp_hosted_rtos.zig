@@ -73,7 +73,7 @@ fn irqRestore(primask: u32) void {
 var rtos_state: RtosState = .{};
 var thread_stacks: [max_threads][thread_stack_bytes]u8 = @splat(@splat(0));
 
-pub fn rtosSlotTake(used_opt: ?[*]bool, count: u32) callconv(.c) u32 {
+pub fn rtosSlotTake(used_opt: ?[*]bool, count: u32) u32 {
     const used = used_opt orelse return count;
     return abi.rtosSlotTake(used[0..count]);
 }
@@ -84,7 +84,7 @@ pub fn rtosSlotIndex(
     stride: usize,
     count: u32,
     used_opt: ?[*]const bool,
-) callconv(.c) u32 {
+) u32 {
     const base = base_opt orelse return count;
     const used = used_opt orelse return count;
     return abi.rtosSlotIndex(handle_opt, base, stride, used[0..count]);
@@ -122,11 +122,11 @@ fn spinUs(usec: u32) void {
     }
 }
 
-pub fn rtosMsToTicks(timeout_ms: i32) callconv(.c) u32 {
+pub fn rtosMsToTicks(timeout_ms: i32) u32 {
     return abi.rtosMsToTicks(timeout_ms);
 }
 
-pub fn rtosUsSpinIters(cpu_hz: u32, usec: u32) callconv(.c) u32 {
+pub fn rtosUsSpinIters(cpu_hz: u32, usec: u32) u32 {
     if (cpu_hz == 0 or usec == 0) return 0;
     const cycles_per_us: u64 = cpu_hz / hz_per_mhz;
     const iters: u64 = (cycles_per_us * @as(u64, usec)) / spin_cycles_per_iter;
@@ -305,11 +305,11 @@ fn hGetTimeMs() callconv(.c) u64 {
     return (rtos_state.tick_epoch +% @as(u64, now)) *% @as(u64, ms_per_tick);
 }
 
-pub fn rtosIsReady() callconv(.c) bool {
+pub fn rtosIsReady() bool {
     return rtos_state.ready;
 }
 
-pub fn rtosInit() callconv(.c) abi.Ra8Err {
+pub fn rtosInit() abi.Ra8Err {
     if (rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate already initialised");
         return abi.invalid_state;
@@ -337,7 +337,7 @@ pub fn rtosInit() callconv(.c) abi.Ra8Err {
     return abi.ok;
 }
 
-pub fn rtosDeinit() callconv(.c) abi.Ra8Err {
+pub fn rtosDeinit() abi.Ra8Err {
     if (!rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate not initialised");
         return abi.not_initialized;
@@ -363,7 +363,7 @@ pub fn rtosDeinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub fn rtosBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn rtosBind(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(rtos_tag, "vtable is NULL");
         return abi.null_ptr;
@@ -380,13 +380,3 @@ pub fn rtosBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     out._h_get_time_ms = hGetTimeMs;
     return abi.ok;
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_rtos_bind = rtosBind;
-pub const priv_ra8_esp_hosted_rtos_deinit = rtosDeinit;
-pub const priv_ra8_esp_hosted_rtos_init = rtosInit;
-pub const priv_ra8_esp_hosted_rtos_is_ready = rtosIsReady;
-pub const priv_ra8_esp_hosted_rtos_ms_to_ticks = rtosMsToTicks;
-pub const priv_ra8_esp_hosted_rtos_slot_index = rtosSlotIndex;
-pub const priv_ra8_esp_hosted_rtos_slot_take = rtosSlotTake;
-pub const priv_ra8_esp_hosted_rtos_us_spin_iters = rtosUsSpinIters;

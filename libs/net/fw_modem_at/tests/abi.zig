@@ -14,12 +14,11 @@ const abi = @import("abi");
 var log_count: u32 = 0;
 var last_message: [64]u8 = @splat(0);
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
+fn testLogError(tag: [:0]const u8, message: [:0]const u8) void {
     _ = tag;
     log_count += 1;
-    const msg = std.mem.sliceTo(message, 0);
-    const n = @min(msg.len, last_message.len - 1);
-    @memcpy(last_message[0..n], msg[0..n]);
+    const n = @min(message.len, last_message.len - 1);
+    @memcpy(last_message[0..n], message[0..n]);
     last_message[n] = 0;
 }
 
@@ -71,6 +70,7 @@ fn nowMs(ctx: ?*anyopaque) u32 {
 var line_buf: [64]u8 = @splat(0);
 
 fn freshCfg() abi.Cfg {
+    abi.setLogErrorHook(testLogError);
     return .{
         .io = .{ .tx_byte = &txByte, .rx_byte = &rxByte, .now_ms = &nowMs, .ctx = null },
         .line_buf = &line_buf,
@@ -79,6 +79,7 @@ fn freshCfg() abi.Cfg {
 }
 
 fn setup(script: []const u8) void {
+    abi.setLogErrorHook(testLogError);
     abi.testResetModule();
     log_count = 0;
     last_message[0] = 0;
@@ -117,6 +118,7 @@ fn urcLast() []const u8 {
 // -- init guards ----------------------------------------------------------
 
 test "init rejects a NULL cfg" {
+    abi.setLogErrorHook(testLogError);
     abi.testResetModule();
     log_count = 0;
     try std.testing.expectEqual(@as(u16, 0x504), abi.init(null));

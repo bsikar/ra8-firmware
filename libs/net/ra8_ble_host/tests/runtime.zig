@@ -8,13 +8,13 @@ const npl = ble.npl;
 
 var s_tx_cmds: u32 = 0;
 
-fn mockLlInit() callconv(.c) void {}
-fn mockToLlCmd(buf: ?*anyopaque) callconv(.c) i32 {
+fn mockLlInit() void {}
+fn mockToLlCmd(buf: ?*anyopaque) i32 {
     if (buf) |b| compat.ble_transport_free(b);
     s_tx_cmds += 1;
     return 0;
 }
-fn mockToLlAcl(om: ?*compat.abi.OsMbuf) callconv(.c) i32 {
+fn mockToLlAcl(om: ?*compat.abi.OsMbuf) i32 {
     _ = compat.os_mbuf_free_chain(om);
     return 0;
 }

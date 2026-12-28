@@ -41,7 +41,7 @@ pub fn fw_c6link_set_hci_rx(
     link: ?*c.Link,
     cb: c.RxCb,
     ctx: ?*anyopaque,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
     handle.hci_rx_cb = cb;
@@ -58,7 +58,7 @@ pub fn fw_c6link_hci_send(
     link: ?*c.Link,
     h4_pkt: ?[*]const u8,
     len: u16,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bytes = h4_pkt orelse return Err.null_ptr;
     const verdict = admitted(handle, bytes[0..len]);

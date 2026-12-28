@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for the poll pump: `priv_c6link_pump`, which
+//! C ABI for the poll pump: `pumpAbi`, which
 //! `fw_c6link` uses internally for SPI pumping.
 //!
 //! `Link` comes from the pure-Zig `c6link_h` ABI module, so the
@@ -79,7 +79,7 @@ const LinkPort = struct {
     }
 };
 
-/// `priv_c6link_pump`: clock up to `max_transactions` transactions.
+/// `pumpAbi`: clock up to `max_transactions` transactions.
 ///
 /// Publishes `stats` on the handle for the dispatcher while the run lasts and
 /// clears it after. Returns `k_ra8_err_spi_error` when the transport faults and
@@ -106,7 +106,7 @@ pub fn pumpAbi(
     link: ?*c.Link,
     max_transactions: u16,
     stats: ?*c.Stats,
-) callconv(.c) u16 {
+) u16 {
     const handle = link orelse return Err.null_ptr;
     const counters = stats orelse return Err.null_ptr;
     return runPump(handle, max_transactions, counters);

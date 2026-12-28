@@ -55,11 +55,4 @@ comptime {
     _ = capture;
 }
 
-const builtin = @import("builtin");
-
-pub fn exportIoBridge() void {
-    if (!builtin.is_test) {
-        @export(&eth.fw_c6link_eth_send, .{ .name = "fw_c6link_eth_send" });
-        @export(&ready.fw_c6link_poll, .{ .name = "fw_c6link_poll" });
-    }
-}
+pub const exportIoBridge = @import("compat_exports.zig").exportIoBridge;

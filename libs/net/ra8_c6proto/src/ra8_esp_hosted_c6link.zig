@@ -53,7 +53,7 @@ fn c6linkDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     _ = msleep(ms);
 }
 
-pub fn ra8_esp_hosted_c6link_bind(out_opt: ?*abi.FwC6linkTransport) callconv(.c) abi.Ra8Err {
+pub fn ra8_esp_hosted_c6link_bind(out_opt: ?*abi.FwC6linkTransport) abi.Ra8Err {
     const out = out_opt orelse return abi.null_ptr;
     out.* = .{};
     if (!abi.ra8_esp_hosted_port_is_ready()) return abi.not_initialized;

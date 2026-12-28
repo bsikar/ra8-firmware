@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_rpc_consume` decodes real TLV + protobuf bytes via `codec_rpc`.
+//! `rpcConsume` decodes real TLV + protobuf bytes via `codec_rpc`.
 
 const std = @import("std");
 const c6proto = @import("c6proto");

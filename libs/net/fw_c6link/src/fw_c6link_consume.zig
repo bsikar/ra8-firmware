@@ -63,8 +63,8 @@ pub fn consume(link: *c.Link, payload: []const u8) bool {
     return route(link, &msg);
 }
 
-/// `priv_c6link_rpc_consume`: C ABI wrapper over `consume`.
-pub fn rpcConsume(link: ?*c.Link, payload: ?[*]const u8, len: u16) callconv(.c) bool {
+/// `rpcConsume`: C ABI wrapper over `consume`.
+pub fn rpcConsume(link: ?*c.Link, payload: ?[*]const u8, len: u16) bool {
     const handle = link orelse return false;
     const bytes = payload orelse return false;
     return consume(handle, bytes[0..len]);

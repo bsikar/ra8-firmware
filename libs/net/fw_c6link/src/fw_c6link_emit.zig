@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for the event fan-out: `priv_c6link_emit`, which every decoded
+//! C ABI for the event fan-out: `emitAbi`, which every decoded
 //! announcement from the co-processor passes through on its way to the
 //! application's event callback.
 
@@ -10,7 +10,7 @@ const header = @import("c6link_c.zig");
 /// The public `fw_c6link` type view, re-exported for the host test.
 const c = header.c;
 
-/// `priv_c6link_emit`: record and deliver one announcement.
+/// `emitAbi`: record and deliver one announcement.
 ///
 /// A boot announcement marks the handle as having seen the co-processor
 /// start, the running pump (if any) counts it, then the callback (if any)
@@ -22,7 +22,7 @@ pub fn emit(link: *c.Link, event: *const c.Event) void {
     if (link.event_cb) |deliver| deliver(link.cb_ctx, event);
 }
 
-pub fn emitAbi(link: ?*c.Link, ev: ?*const c.Event) callconv(.c) void {
+pub fn emitAbi(link: ?*c.Link, ev: ?*const c.Event) void {
     const handle = link orelse return;
     const event = ev orelse return;
     emit(handle, event);

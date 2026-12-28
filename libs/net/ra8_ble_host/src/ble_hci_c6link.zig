@@ -3,7 +3,9 @@
 //!
 //! Binds ra8_ble's HCI ring onto fw_c6link's ESP32-C6 SPI HCI stream.
 
+const std = @import("std");
 const builtin = @import("builtin");
+const compat = @import("compat_exports.zig");
 const fw_core = @import("fw_core");
 const fw_c6link = @import("fw_c6link");
 const ra8_c6proto = @import("ra8_c6proto");
@@ -23,71 +25,66 @@ pub const BleTransport = extern struct {
     ctx: ?*anyopaque,
 };
 
-extern fn ra8_ble_rx_push(h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16;
-extern fn ra8_ble_bind_transport(transport: *const BleTransport) callconv(.c) u16;
-extern fn ra8_ble_unbind_transport() callconv(.c) u16;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-
 pub const LinkOps = struct {
-    is_open: *const fn (*const anyopaque) callconv(.c) bool = defaultIsOpen,
-    bt_start: *const fn (*anyopaque) callconv(.c) u16 = defaultBtStart,
-    bt_stop: *const fn (*anyopaque) callconv(.c) u16 = defaultBtStop,
-    set_hci_rx: *const fn (*anyopaque, ?HciRxFn, ?*anyopaque) callconv(.c) u16 = defaultSetHciRx,
-    hci_send: *const fn (*anyopaque, ?[*]const u8, u16) callconv(.c) u16 = defaultHciSend,
-    poll: *const fn (*anyopaque, u16, ?*C6LinkStats) callconv(.c) u16 = defaultPoll,
+    is_open: *const fn (*const anyopaque) bool = defaultIsOpen,
+    bt_start: *const fn (*anyopaque) u16 = defaultBtStart,
+    bt_stop: *const fn (*anyopaque) u16 = defaultBtStop,
+    set_hci_rx: *const fn (*anyopaque, ?HciRxFn, ?*anyopaque) u16 = defaultSetHciRx,
+    hci_send: *const fn (*anyopaque, ?[*]const u8, u16) u16 = defaultHciSend,
+    poll: *const fn (*anyopaque, u16, ?*C6LinkStats) u16 = defaultPoll,
 };
 
 pub const HalOps = struct {
-    rx_push: *const fn (?[*]const u8, u16) callconv(.c) u16 = defaultRxPush,
-    bind_transport: *const fn (*const BleTransport) callconv(.c) u16 = defaultBindTransport,
-    unbind_transport: *const fn () callconv(.c) u16 = defaultUnbindTransport,
-    log_error_val: *const fn ([*:0]const u8, [*:0]const u8, u32) callconv(.c) void = defaultLogErrorVal,
+    rx_push: *const fn (?[*]const u8, u16) u16 = defaultRxPush,
+    bind_transport: *const fn (*const BleTransport) u16 = defaultBindTransport,
+    unbind_transport: *const fn () u16 = defaultUnbindTransport,
+    log_error_val: *const fn ([*:0]const u8, [*:0]const u8, u32) void = defaultLogErrorVal,
 };
 
-fn defaultIsOpen(link: *const anyopaque) callconv(.c) bool {
+fn defaultIsOpen(link: *const anyopaque) bool {
     return fw_c6link.abi.fw_c6link_is_open(@ptrCast(@alignCast(link)));
 }
 
-fn defaultBtStart(link: *anyopaque) callconv(.c) u16 {
+fn defaultBtStart(link: *anyopaque) u16 {
     return fw_c6link.abi.fw_c6link_bt_start(@ptrCast(@alignCast(link)));
 }
 
-fn defaultBtStop(link: *anyopaque) callconv(.c) u16 {
+fn defaultBtStop(link: *anyopaque) u16 {
     return fw_c6link.abi.fw_c6link_bt_stop(@ptrCast(@alignCast(link)));
 }
 
-fn defaultSetHciRx(link: *anyopaque, cb: ?HciRxFn, ctx: ?*anyopaque) callconv(.c) u16 {
+fn defaultSetHciRx(link: *anyopaque, cb: ?HciRxFn, ctx: ?*anyopaque) u16 {
     return fw_c6link.abi.fw_c6link_set_hci_rx(@ptrCast(@alignCast(link)), cb, ctx);
 }
 
-fn defaultHciSend(link: *anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn defaultHciSend(link: *anyopaque, h4_pkt: ?[*]const u8, len: u16) u16 {
     return fw_c6link.abi.fw_c6link_hci_send(@ptrCast(@alignCast(link)), h4_pkt, len);
 }
 
-fn defaultPoll(link: *anyopaque, max_transactions: u16, stats: ?*C6LinkStats) callconv(.c) u16 {
+fn defaultPoll(link: *anyopaque, max_transactions: u16, stats: ?*C6LinkStats) u16 {
     return fw_c6link.abi.fw_c6link_poll(@ptrCast(@alignCast(link)), max_transactions, stats);
 }
 
 const ble_opts = @import("ble_host_options");
 
-fn defaultRxPush(h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn defaultRxPush(h4_pkt: ?[*]const u8, len: u16) u16 {
     if (comptime !ble_opts.link_hal_externs) return ok;
-    return ra8_ble_rx_push(h4_pkt, len);
+    return compat.bleRxPush(h4_pkt, len);
 }
 
-fn defaultBindTransport(transport: *const BleTransport) callconv(.c) u16 {
+fn defaultBindTransport(transport: *const BleTransport) u16 {
     if (comptime !ble_opts.link_hal_externs) return ok;
-    return ra8_ble_bind_transport(transport);
+    return compat.bleBindTransport(transport);
 }
 
-fn defaultUnbindTransport() callconv(.c) u16 {
+fn defaultUnbindTransport() u16 {
     if (comptime !ble_opts.link_hal_externs) return ok;
-    return ra8_ble_unbind_transport();
+    return compat.bleUnbindTransport();
 }
 
-fn defaultLogErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void {
+fn defaultLogErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
     if (comptime !ble_opts.link_hal_externs) return;
-    ra8_log_emit_error_val(tag, message, value);
+    fw_core.log.emitErrorVal(std.mem.sliceTo(tag, 0), std.mem.sliceTo(message, 0), value);
 }
 
 var link_ops: LinkOps = .{};

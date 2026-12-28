@@ -258,9 +258,9 @@ test "RA8FW-1749: Full BLE Host sync, GATT discovery, LESC pairing, and encrypte
     try periph.db.initStandardServices("EK-RA8D2-C6", 91);
 
     // Interleave realistic ESP32-C6 boot/idle/Wi-Fi/bad-checksum SPI frames alongside BLE HCI traffic!
-    var priv_frame: SpiFrameBuf = @splat(0);
-    _ = br_p.c6_side.prepareCapsInitTx(&priv_frame, .{ .host_capabilities = 0x05 }).?;
-    try br_p.enqueueRawMisoFrame(priv_frame);
+    var init_frame: SpiFrameBuf = @splat(0);
+    _ = br_p.c6_side.prepareCapsInitTx(&init_frame, .{ .host_capabilities = 0x05 }).?;
+    try br_p.enqueueRawMisoFrame(init_frame);
 
     var idle_frame: SpiFrameBuf = @splat(0);
     br_p.c6_side.prepareFillerTx(&idle_frame);

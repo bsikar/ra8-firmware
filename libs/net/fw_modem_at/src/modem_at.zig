@@ -20,7 +20,21 @@ pub const Err = struct {
 };
 
 const tag: [:0]const u8 = "MODEM_AT";
-const logError = fw_core.log.emitError;
+pub const LogErrorFn = *const fn ([:0]const u8, [:0]const u8) void;
+var log_error_hook: ?LogErrorFn = null;
+
+pub fn setLogErrorHook(hook: ?LogErrorFn) void {
+    log_error_hook = hook;
+}
+
+fn logError(log_tag: [:0]const u8, message: [:0]const u8) void {
+    if (log_error_hook) |cb| {
+        cb(log_tag, message);
+        return;
+    }
+    if (comptime builtin.is_test) return;
+    fw_core.log.emitError(log_tag, message);
+}
 
 /// Unsolicited result code handler callback.
 pub const UrcFn = *const fn (line: [:0]const u8, ctx: ?*anyopaque) void;

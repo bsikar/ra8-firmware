@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for `priv_c6link_bare_req`: issue one of the five empty-body Wi-Fi
+//! C ABI for `bareReqAbi`: issue one of the five empty-body Wi-Fi
 //! requests through `c6proto.{schema,codec_rpc}`.
 
 const c6proto = @import("c6proto");
@@ -25,7 +25,7 @@ fn cmdFor(req_id: u32) ?schema.CtrlCmd {
     };
 }
 
-/// `priv_c6link_bare_req`: send the empty-body request `req_id` and return
+/// `bareReqAbi`: send the empty-body request `req_id` and return
 /// the co-processor's verdict.
 /// Send the empty-body request `req_id` directly without crossing the C ABI.
 pub fn bareReq(handle: *c.Link, req_id: u32) c.Ra8Err {
@@ -37,7 +37,7 @@ pub fn bareReq(handle: *c.Link, req_id: u32) c.Ra8Err {
     return rpc_call.call(handle, &req, @fromBackingInt(resp_id), take_mod.takeResp, &take);
 }
 
-pub fn bareReqAbi(link: ?*c.Link, req_id: u32) callconv(.c) c.Ra8Err {
+pub fn bareReqAbi(link: ?*c.Link, req_id: u32) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     return bareReq(handle, req_id);
 }

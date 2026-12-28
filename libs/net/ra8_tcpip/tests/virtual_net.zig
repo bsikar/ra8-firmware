@@ -296,14 +296,14 @@ test "PalAdapter bridges ra8_net_pal C ABI contract cleanly" {
         var stored_len: u16 = 0;
         var stored_frame: [net.types.ethernet_frame_max]u8 = @splat(0);
 
-        fn sendFrame(frame: [*]const u8, len: u16) callconv(.c) u16 {
+        fn sendFrame(frame: [*]const u8, len: u16) u16 {
             if (len == 0 or len > net.types.ethernet_frame_max) return net.pal_adapter.pal_err_invalid_arg;
             @memcpy(stored_frame[0..len], frame[0..len]);
             stored_len = len;
             return net.pal_adapter.pal_err_ok;
         }
 
-        fn recvFrame(out_buf: [*]u8, inout_len: *u16) callconv(.c) u16 {
+        fn recvFrame(out_buf: [*]u8, inout_len: *u16) u16 {
             if (inout_len.* < net.types.ethernet_frame_max) return net.pal_adapter.pal_err_invalid_arg;
             if (stored_len == 0) return net.pal_adapter.pal_err_no_data;
             @memcpy(out_buf[0..stored_len], stored_frame[0..stored_len]);
@@ -312,12 +312,12 @@ test "PalAdapter bridges ra8_net_pal C ABI contract cleanly" {
             return net.pal_adapter.pal_err_ok;
         }
 
-        fn linkStatus(out_state: *net.pal_adapter.PalLinkState) callconv(.c) u16 {
+        fn linkStatus(out_state: *net.pal_adapter.PalLinkState) u16 {
             out_state.* = link;
             return net.pal_adapter.pal_err_ok;
         }
 
-        fn getMac(out_mac: *net.types.MacAddr) callconv(.c) u16 {
+        fn getMac(out_mac: *net.types.MacAddr) u16 {
             out_mac.* = mac;
             return net.pal_adapter.pal_err_ok;
         }

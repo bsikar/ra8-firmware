@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig `ra8_net_pal` implementation over `ra8_eth` with a minimal 3-symbol
-//! archive bridge (`ra8_net_pal_send_frame`, `ra8_net_pal_recv_frame`,
-//! `ra8_net_pal_state`) for untouched `ra8_io.a` / `ra8_nsc.a` consumers.
+//! Pure-Zig `ra8_net_pal` implementation over `ra8_eth` with injectable
+//! `Hooks` DI seam (zero internal `extern fn`s).
 
 const std = @import("std");
 const builtin = @import("builtin");
 const build_config = @import("build_config");
+const compat = @import("compat_exports.zig");
 
 pub const implementation = @import("internal/root.zig");
 
@@ -27,18 +27,92 @@ pub const NetPalError = enum(u16) {
 const tag: [:0]const u8 = "NET_PAL";
 const fw_core_log = @import("fw_core").log;
 const ra8_hal = @import("ra8_hal");
-const logError = fw_core_log.emitError;
-const logErrorVal = fw_core_log.emitErrorVal;
-const logInfo = fw_core_log.emitInfo;
+const hooks_only = @hasDecl(build_config, "hooks_only") and build_config.hooks_only;
 
 /// Stack-facing event callback.
 pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) void;
 
-const EthLink = ra8_hal.eth.Link;
-const ra8_eth_init = ra8_hal.abi.ra8_eth_init;
-const ra8_eth_deinit = ra8_hal.abi.ra8_eth_deinit;
-const ra8_eth_attach_handler = ra8_hal.abi.ra8_eth_attach_handler;
-const ra8_eth_link_status = ra8_hal.abi.ra8_eth_link_status;
+pub const EthLink = ra8_hal.eth.Link;
+pub const EthHandler = ?*const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+
+/// Pure-Zig DI hooks replacing link-time `ra8_eth_*` / `ra8_log_*` interposition.
+pub const Hooks = struct {
+    eth_init: ?*const fn () u16 = null,
+    eth_deinit: ?*const fn () u16 = null,
+    eth_attach_handler: ?*const fn (EthHandler, ?*anyopaque) void = null,
+    eth_link_status: ?*const fn (*EthLink) u16 = null,
+    log_error: ?*const fn ([:0]const u8, [:0]const u8) void = null,
+    log_error_val: ?*const fn ([:0]const u8, [:0]const u8, u32) void = null,
+    log_info: ?*const fn ([:0]const u8, [:0]const u8) void = null,
+};
+
+var active_hooks: Hooks = .{};
+
+pub fn setHooks(next: Hooks) void {
+    active_hooks = next;
+}
+
+pub fn getHooks() Hooks {
+    return active_hooks;
+}
+
+pub fn resetHooks() void {
+    active_hooks = .{};
+}
+
+fn callEthInit() u16 {
+    if (active_hooks.eth_init) |f| return f();
+    if (comptime hooks_only) return ok;
+    return ra8_hal.abi.ra8_eth_init();
+}
+
+fn callEthDeinit() u16 {
+    if (active_hooks.eth_deinit) |f| return f();
+    if (comptime hooks_only) return ok;
+    return ra8_hal.abi.ra8_eth_deinit();
+}
+
+fn callEthAttachHandler(handler: EthHandler, ctx: ?*anyopaque) void {
+    if (active_hooks.eth_attach_handler) |f| {
+        f(handler, ctx);
+        return;
+    }
+    if (comptime hooks_only) return;
+    ra8_hal.abi.ra8_eth_attach_handler(handler, ctx);
+}
+
+fn callEthLinkStatus(out_link: *EthLink) u16 {
+    if (active_hooks.eth_link_status) |f| return f(out_link);
+    if (comptime hooks_only) return ok;
+    return ra8_hal.abi.ra8_eth_link_status(out_link);
+}
+
+fn logError(log_tag: [:0]const u8, message: [:0]const u8) void {
+    if (active_hooks.log_error) |f| {
+        f(log_tag, message);
+        return;
+    }
+    if (comptime hooks_only) return;
+    fw_core_log.emitError(log_tag, message);
+}
+
+fn logErrorVal(log_tag: [:0]const u8, message: [:0]const u8, value: u32) void {
+    if (active_hooks.log_error_val) |f| {
+        f(log_tag, message, value);
+        return;
+    }
+    if (comptime hooks_only) return;
+    fw_core_log.emitErrorVal(log_tag, message, value);
+}
+
+fn logInfo(log_tag: [:0]const u8, message: [:0]const u8) void {
+    if (active_hooks.log_info) |f| {
+        f(log_tag, message);
+        return;
+    }
+    if (comptime hooks_only) return;
+    fw_core_log.emitInfo(log_tag, message);
+}
 
 /// Singleton PAL state: one ESWM block per chip.
 pub const State = struct {
@@ -51,11 +125,9 @@ pub const State = struct {
 };
 
 pub var local_state: State = .{};
-const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
-extern fn ra8_net_pal_state() callconv(.c) *State;
 
 fn getState() *State {
-    if (comptime use_archive_state) return ra8_net_pal_state();
+    if (comptime compat.use_archive_state) return compat.archiveState();
     return &local_state;
 }
 
@@ -93,7 +165,7 @@ fn raise(st: *State, event_mask: u32) void {
 
 fn refreshLink(st: *State) u32 {
     var link: EthLink = .{};
-    if (ra8_eth_link_status(&link) != ok) {
+    if (callEthLinkStatus(&link) != ok) {
         return implementation.event_none;
     }
     const observed: LinkState = if (link.link_up != 0) .up else .down;
@@ -124,7 +196,7 @@ fn ethEvent(ctx: ?*anyopaque, status_mask: u32) callconv(.c) void {
 
 /// Bring up the PAL singleton over `ra8_eth`.
 pub fn init(mac: ?*const Mac) u16 {
-    const eth_err = ra8_eth_init();
+    const eth_err = callEthInit();
     if (eth_err != ok) {
         logErrorVal(tag, "ra8_eth_init failed", @as(u32, eth_err));
         return @backingInt(NetPalError.hw_init_failed);
@@ -144,7 +216,7 @@ pub fn init(mac: ?*const Mac) u16 {
     st.initialized = true;
     irqRestore(saved);
 
-    ra8_eth_attach_handler(ethEvent, null);
+    callEthAttachHandler(ethEvent, null);
     logInfo(tag, "PAL ready");
     return ok;
 }
@@ -155,8 +227,8 @@ pub fn deinit() u16 {
     if (!st.initialized) {
         return @backingInt(NetPalError.invalid_state);
     }
-    ra8_eth_attach_handler(null, null);
-    const err = ra8_eth_deinit();
+    callEthAttachHandler(null, null);
+    const err = callEthDeinit();
     const saved = irqSave();
     st.initialized = false;
     st.event_fn = null;
@@ -260,29 +332,8 @@ pub fn setEventHandler(handler: ?EventFn, ctx: ?*anyopaque) u16 {
     return ok;
 }
 
-// Archive-owner bridge symbols for untouched `ra8_io.a` / `ra8_nsc.a`.
-fn bridgeSendFrame(frame: ?[*]const u8, len: u16) callconv(.c) u16 {
-    return sendFrame(frame, len);
-}
-
-fn bridgeRecvFrame(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
-    return recvFrame(out_buf, inout_len);
-}
-
-fn bridgeState() callconv(.c) *State {
-    return &local_state;
-}
-
 comptime {
-    if (!builtin.is_test) {
-        if (use_archive_state) {
-            @export(&bridgeState, .{ .name = "ra8_net_pal_state", .linkage = .weak });
-        } else {
-            @export(&bridgeSendFrame, .{ .name = "ra8_net_pal_send_frame" });
-            @export(&bridgeRecvFrame, .{ .name = "ra8_net_pal_recv_frame" });
-            @export(&bridgeState, .{ .name = "ra8_net_pal_state" });
-        }
-    }
+    compat.registerExports();
     std.debug.assert(@sizeOf(Mac) == implementation.mac_addr_len);
     std.debug.assert(@sizeOf(LinkState) == 1);
     std.debug.assert(@offsetOf(EthLink, "link_up") == 0);

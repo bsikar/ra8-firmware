@@ -99,7 +99,7 @@ pub fn rpcCall(
     resp_id: u32,
     take: c.TakeFn,
     take_ctx: ?*anyopaque,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const req: *schema.RpcMessage = @ptrCast(@alignCast(req_v orelse return Err.null_ptr));
     return call(handle, req, @fromBackingInt(resp_id), take, take_ctx);

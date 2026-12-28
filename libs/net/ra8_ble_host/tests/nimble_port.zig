@@ -42,31 +42,31 @@ fn resetMocks() void {
     mock_poll_rx_frame = null;
 }
 
-fn mockIsOpen(_: *const anyopaque) callconv(.c) bool {
+fn mockIsOpen(_: *const anyopaque) bool {
     return mock_c6_open;
 }
-fn mockBtStart(_: *anyopaque) callconv(.c) u16 {
+fn mockBtStart(_: *anyopaque) u16 {
     mock_bt_started = true;
     return c6link.ok;
 }
-fn mockBtStop(_: *anyopaque) callconv(.c) u16 {
+fn mockBtStop(_: *anyopaque) u16 {
     mock_bt_stop_calls += 1;
     mock_bt_started = false;
     return c6link.ok;
 }
-fn mockSetHciRx(_: *anyopaque, cb: ?c6link.HciRxFn, ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockSetHciRx(_: *anyopaque, cb: ?c6link.HciRxFn, ctx: ?*anyopaque) u16 {
     mock_rx_cb = cb;
     mock_rx_ctx = ctx;
     return c6link.ok;
 }
-fn mockHciSend(_: *anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn mockHciSend(_: *anyopaque, h4_pkt: ?[*]const u8, len: u16) u16 {
     const pkt = h4_pkt orelse return c6link.null_ptr;
     const n: usize = @min(len, mock_sent_buf.len);
     @memcpy(mock_sent_buf[0..n], pkt[0..n]);
     mock_sent_len = len;
     return c6link.ok;
 }
-fn mockPoll(_: *anyopaque, _: u16, stats: ?*c6link.C6LinkStats) callconv(.c) u16 {
+fn mockPoll(_: *anyopaque, _: u16, stats: ?*c6link.C6LinkStats) u16 {
     if (stats) |s| s.events += 1;
     if (mock_poll_rx_frame) |frame| {
         if (mock_rx_cb) |cb| {
@@ -75,22 +75,22 @@ fn mockPoll(_: *anyopaque, _: u16, stats: ?*c6link.C6LinkStats) callconv(.c) u16
     }
     return mock_poll_err;
 }
-fn mockBindTransport(transport: *const c6link.BleTransport) callconv(.c) u16 {
+fn mockBindTransport(transport: *const c6link.BleTransport) u16 {
     mock_transport = transport.*;
     return c6link.ok;
 }
-fn mockUnbindTransport() callconv(.c) u16 {
+fn mockUnbindTransport() u16 {
     mock_transport = null;
     return c6link.ok;
 }
-fn mockRxPush(h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn mockRxPush(h4_pkt: ?[*]const u8, len: u16) u16 {
     const pkt = h4_pkt orelse return c6link.null_ptr;
     const n: usize = @min(len, mock_pushed_buf.len);
     @memcpy(mock_pushed_buf[0..n], pkt[0..n]);
     mock_pushed_len = len;
     return c6link.ok;
 }
-fn mockLogErrVal(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
+fn mockLogErrVal(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
 
 test "nimble_port_alloc aligns, coalesces, and preserves bytes across realloc" {
     npl.setOps(.{

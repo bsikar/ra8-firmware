@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_copy_str` and `priv_c6link_copy_mac` through their C ABI.
+//! `copyStr` and `copyMac` through their C ABI.
 
 const std = @import("std");
 const field_abi = @import("field_abi");

@@ -23,10 +23,10 @@ pub const pal_err_no_data: u16 = 0x10A;
 
 /// Function-pointer table matching the `ra8_net_pal` ABI.
 pub const PalOps = struct {
-    send_frame: *const fn (frame: [*]const u8, len: u16) callconv(.c) u16,
-    recv_frame: *const fn (out_buf: [*]u8, inout_len: *u16) callconv(.c) u16,
-    link_status: *const fn (out_state: *PalLinkState) callconv(.c) u16,
-    get_mac_addr: *const fn (out_mac: *types.MacAddr) callconv(.c) u16,
+    send_frame: *const fn (frame: [*]const u8, len: u16) u16,
+    recv_frame: *const fn (out_buf: [*]u8, inout_len: *u16) u16,
+    link_status: *const fn (out_state: *PalLinkState) u16,
+    get_mac_addr: *const fn (out_mac: *types.MacAddr) u16,
 };
 
 /// `LinkDevice` implementation backed by `ra8_net_pal` C ABI operations.

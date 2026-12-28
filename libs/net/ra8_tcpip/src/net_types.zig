@@ -4,7 +4,7 @@
 //! ABI-compatible NetX Duo control-block layouts, constants, shared ThreadX
 //! bindings (re-exported from `tx_types`), and pure-Zig runtime/driver facade.
 
-const tx = @import("tx_types");
+pub const tx = @import("tx_types");
 const fw_wifi = @import("fw_wifi");
 
 pub const net_pool = @import("net_pool.zig");
@@ -177,9 +177,9 @@ pub const _tx_mutex_put = tx._tx_mutex_put;
 pub const _tx_initialize_kernel_enter = tx._tx_initialize_kernel_enter;
 
 pub const NxNetifBackendOps = extern struct {
-    open: ?*const fn (?[*]const u8) callconv(.c) u16 = null,
-    close: ?*const fn () callconv(.c) void = null,
-    link_up: ?*const fn () callconv(.c) bool = null,
+    open: ?*const fn (?[*]const u8) u16 = null,
+    close: ?*const fn () void = null,
+    link_up: ?*const fn () bool = null,
     mtu: u16 = 0,
 };
 
@@ -224,13 +224,13 @@ pub const Ra8IpifWifi = extern struct {
 
 /// Optional test hooks allowing isolated driver unit tests without C symbol overrides.
 pub const Hooks = struct {
-    packet_allocate: ?*const fn (?*NxPacketPool, ?*?*NxPacket, u32, usize) callconv(.c) u32 = null,
-    packet_data_append: ?*const fn (?*NxPacket, ?*anyopaque, usize, ?*NxPacketPool, usize) callconv(.c) u32 = null,
-    packet_release: ?*const fn (?*NxPacket) callconv(.c) u32 = null,
-    packet_transmit_release: ?*const fn (?*NxPacket) callconv(.c) u32 = null,
-    ip_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) callconv(.c) void = null,
-    arp_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) callconv(.c) void = null,
-    rarp_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) callconv(.c) void = null,
+    packet_allocate: ?*const fn (?*NxPacketPool, ?*?*NxPacket, u32, usize) u32 = null,
+    packet_data_append: ?*const fn (?*NxPacket, ?*anyopaque, usize, ?*NxPacketPool, usize) u32 = null,
+    packet_release: ?*const fn (?*NxPacket) u32 = null,
+    packet_transmit_release: ?*const fn (?*NxPacket) u32 = null,
+    ip_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) void = null,
+    arp_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) void = null,
+    rarp_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) void = null,
 };
 
 var active_hooks: Hooks = .{};
@@ -247,7 +247,7 @@ pub fn ipCreatedCount() ULONG {
     return net_ip.ip_created_count;
 }
 
-// Pure-Zig runtime bindings (zero `extern fn nx_*`)
+// Pure-Zig runtime bindings
 pub const nx_system_initialize = net_ip.nx_system_initialize;
 pub const _nx_system_initialize = net_ip._nx_system_initialize;
 pub const _nx_packet_pool_create = net_pool._nx_packet_pool_create;
@@ -260,7 +260,7 @@ pub fn nx_packet_allocate(
     packet_ptr: ?*?*NxPacket,
     packet_type: u32,
     wait_option: usize,
-) callconv(.c) u32 {
+) u32 {
     if (active_hooks.packet_allocate) |f| return f(pool_ptr, packet_ptr, packet_type, wait_option);
     return net_pool.nx_packet_allocate(pool_ptr, packet_ptr, packet_type, wait_option);
 }
@@ -273,7 +273,7 @@ pub fn nx_packet_data_append(
     data_size: usize,
     pool_ptr: ?*NxPacketPool,
     wait_option: usize,
-) callconv(.c) u32 {
+) u32 {
     if (active_hooks.packet_data_append) |f| return f(packet_ptr, data_start, data_size, pool_ptr, wait_option);
     return net_pool.nx_packet_data_append(packet_ptr, data_start, data_size, pool_ptr, wait_option);
 }
@@ -283,14 +283,14 @@ pub const nx_packet_data_extract_offset = net_pool.nx_packet_data_extract_offset
 pub const nx_packet_data_retrieve = net_pool.nx_packet_data_retrieve;
 pub const nx_packet_length_get = net_pool.nx_packet_length_get;
 
-pub fn nx_packet_release(packet_ptr: ?*NxPacket) callconv(.c) u32 {
+pub fn nx_packet_release(packet_ptr: ?*NxPacket) u32 {
     if (active_hooks.packet_release) |f| return f(packet_ptr);
     return net_pool.nx_packet_release(packet_ptr);
 }
 
 pub const _nxe_packet_release = net_pool._nxe_packet_release;
 
-pub fn nx_packet_transmit_release(packet_ptr: ?*NxPacket) callconv(.c) u32 {
+pub fn nx_packet_transmit_release(packet_ptr: ?*NxPacket) u32 {
     if (active_hooks.packet_transmit_release) |f| return f(packet_ptr);
     return net_pool.nx_packet_transmit_release(packet_ptr);
 }
@@ -326,17 +326,17 @@ pub const nx_dhcp_stop = net_ip.nx_dhcp_stop;
 pub const nx_dhcp_delete = net_ip.nx_dhcp_delete;
 pub const nx_dhcp_server_address_get = net_ip.nx_dhcp_server_address_get;
 
-pub fn _nx_ip_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) callconv(.c) void {
+pub fn _nx_ip_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) void {
     if (active_hooks.ip_deferred_receive) |f| return f(ip_ptr, packet_ptr);
     net_ip._nx_ip_packet_deferred_receive(ip_ptr, packet_ptr);
 }
 
-pub fn _nx_arp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) callconv(.c) void {
+pub fn _nx_arp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) void {
     if (active_hooks.arp_deferred_receive) |f| return f(ip_ptr, packet_ptr);
     net_ip._nx_arp_packet_deferred_receive(ip_ptr, packet_ptr);
 }
 
-pub fn _nx_rarp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) callconv(.c) void {
+pub fn _nx_rarp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) void {
     if (active_hooks.rarp_deferred_receive) |f| return f(ip_ptr, packet_ptr);
     net_ip._nx_rarp_packet_deferred_receive(ip_ptr, packet_ptr);
 }
@@ -369,7 +369,7 @@ pub const nx_tcp_socket_peer_info_get = net_sock.nx_tcp_socket_peer_info_get;
 pub const _nxe_tcp_socket_peer_info_get = net_sock._nxe_tcp_socket_peer_info_get;
 
 pub const nx_ether_driver_c6 = driver_c6.nx_ether_driver_c6;
-pub fn nx_ether_driver_c6_bind(link: ?*anyopaque) callconv(.c) void {
+pub fn nx_ether_driver_c6_bind(link: ?*anyopaque) void {
     driver_c6.nx_ether_driver_c6_bind(@ptrCast(@alignCast(link)));
 }
 pub const nx_ether_driver_c6_set_mac = driver_c6.nx_ether_driver_c6_set_mac;
@@ -385,10 +385,10 @@ pub const nx_ether_driver_netif_c6_ops = glue_c6.nx_ether_driver_netif_c6_ops;
 pub const nx_ether_driver_netif_net_pal_ops = glue_net_pal.nx_ether_driver_netif_net_pal_ops;
 
 pub const ra8_ipif_up = ipif.ra8_ipif_up;
-pub fn ra8_ipif_dhcp(ipif_ptr: ?*Ra8Ipif, out: ?*anyopaque) callconv(.c) u16 {
+pub fn ra8_ipif_dhcp(ipif_ptr: ?*Ra8Ipif, out: ?*anyopaque) u16 {
     return ipif.ra8_ipif_dhcp(ipif_ptr, @ptrCast(@alignCast(out)));
 }
 pub const ra8_ipif_down = ipif.ra8_ipif_down;
-pub fn ra8_ipif_wifi_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const fw_wifi.Mac, out_opt: ?*fw_wifi.Lease) callconv(.c) u16 {
+pub fn ra8_ipif_wifi_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const fw_wifi.Mac, out_opt: ?*fw_wifi.Lease) u16 {
     return ipif_wifi.ra8_ipif_wifi_bind(ip_ctx, mac_opt, out_opt);
 }

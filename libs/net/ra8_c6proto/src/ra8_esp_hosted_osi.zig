@@ -22,7 +22,7 @@ comptime {
 pub fn ra8_esp_hosted_port_set_event_cb(
     cb: abi.Ra8EspHostedEventCb,
     ctx: ?*anyopaque,
-) callconv(.c) abi.Ra8Err {
+) abi.Ra8Err {
     if (cb == null and ctx != null) return abi.invalid_arg;
     event_cb = cb;
     event_ctx = ctx;
@@ -34,7 +34,7 @@ pub fn osiDispatchEvent(
     event_id: i32,
     data: ?*const anyopaque,
     data_len: usize,
-) callconv(.c) i32 {
+) i32 {
     const cb = event_cb orelse return abi.RET_FAIL;
     if (data == null and data_len != 0) return abi.RET_INVALID;
     cb(event_ctx, base_opt orelse "", event_id, data, data_len);
@@ -117,7 +117,7 @@ fn hStartHostPowerSave(power_save_type: u32) callconv(.c) i32 {
     return abi.RET_FAIL;
 }
 
-pub fn osiIsComplete(table_opt: ?*const abi.HostedOsiFuncs) callconv(.c) bool {
+pub fn osiIsComplete(table_opt: ?*const abi.HostedOsiFuncs) bool {
     const table = table_opt orelse return false;
     inline for (@typeInfo(abi.HostedOsiFuncs).@"struct".field_names) |fname| {
         if (@field(table.*, fname) == null) return false;
@@ -125,7 +125,7 @@ pub fn osiIsComplete(table_opt: ?*const abi.HostedOsiFuncs) callconv(.c) bool {
     return true;
 }
 
-pub fn osiBindAll(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn osiBindAll(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(osi_tag, "vtable");
         return abi.null_ptr;
@@ -161,7 +161,7 @@ fn gpioPinFromCode(pin_opt: ?u16) abi.GpioPin {
     };
 }
 
-pub fn esp_hosted_get_default_spi_config() callconv(.c) abi.EspHostedSpiConfig {
+pub fn esp_hosted_get_default_spi_config() abi.EspHostedSpiConfig {
     var cfg = abi.EspHostedSpiConfig{};
     cfg.pin_mosi = gpioPinFromCode(abi.ra8_esp_hosted_pin_copi);
     cfg.pin_miso = gpioPinFromCode(abi.ra8_esp_hosted_pin_cipo);
@@ -177,8 +177,3 @@ pub fn esp_hosted_get_default_spi_config() callconv(.c) abi.EspHostedSpiConfig {
     cfg.clk_mhz = abi.H_SPI_FD_CLK_MHZ;
     return cfg;
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_osi_bind_all = osiBindAll;
-pub const priv_ra8_esp_hosted_osi_dispatch_event = osiDispatchEvent;
-pub const priv_ra8_esp_hosted_osi_is_complete = osiIsComplete;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for the decode arena: the four `priv_c6link_arena_*` symbols that
+//! C ABI for the decode arena: the four `arena*` symbols that
 //! `fw_c6link` uses for RPC scratch allocation.
 //!
 //! Only the arena's four fields of `Link` are touched. They sit after
@@ -38,26 +38,26 @@ fn state(ctx: ?*anyopaque) ?*arena.Arena {
     return &link.arena;
 }
 
-/// `priv_c6link_arena_alloc`: the allocator's `alloc` row.
+/// `arenaAlloc`: the allocator's `alloc` row.
 pub fn arenaAlloc(ctx: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
     const a = state(ctx) orelse return null;
     return @ptrCast(a.alloc(size));
 }
 
-/// `priv_c6link_arena_free`: the allocator's `free` row.
+/// `arenaFree`: the allocator's `free` row.
 pub fn arenaFree(ctx: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void {
     const a = state(ctx) orelse return;
     a.free(pointer);
 }
 
-/// `priv_c6link_arena_reset`: empty the link's arena; null is ignored.
-pub fn arenaReset(link: ?*anyopaque) callconv(.c) void {
+/// `arenaReset`: empty the link's arena; null is ignored.
+pub fn arenaReset(link: ?*anyopaque) void {
     const a = state(link) orelse return;
     a.reset();
 }
 
-/// `priv_c6link_arena_bind`: point an allocator descriptor at the link's arena.
-pub fn arenaBind(out: ?*Allocator, link: ?*anyopaque) callconv(.c) void {
+/// `arenaBind`: point an allocator descriptor at the link's arena.
+pub fn arenaBind(out: ?*Allocator, link: ?*anyopaque) void {
     const o = out orelse return;
     if (link == null) return;
     o.* = .{
