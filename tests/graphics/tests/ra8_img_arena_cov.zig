@@ -4,8 +4,10 @@
 //! Coverage tests for `fw_imgdec.scratch` bump allocation and realloc paths.
 
 const std = @import("std");
-const c = @import("graphics_api");
-const scratch = c.imgdec.scratch;
+const fw_imgdec = @import("fw_imgdec");
+const scratch = fw_imgdec.scratch;
+
+const scratch_align: usize = 16;
 
 const fill_stale: u8 = 0xAB;
 const stale_bytes: usize = 16;
@@ -14,7 +16,7 @@ const arena_bytes_small: usize = 64;
 
 test "fw_imgdec.scratch.alloc: partial-capacity OOM" {
     var buf: [32]u8 = @splat(0);
-    var arena = c.FwImgdecScratch{ .base = &buf, .cap = buf.len };
+    var arena = fw_imgdec.Scratch{ .base = &buf, .cap = buf.len };
 
     const first = scratch.alloc(&arena, 16);
     try std.testing.expect(first != null);
@@ -33,7 +35,7 @@ test "fw_imgdec.scratch.alloc: partial-capacity OOM" {
 
 test "fw_imgdec.scratch.realloc: non-null ptr, success + copy > 0" {
     var buf: [arena_bytes_large]u8 = @splat(0);
-    var arena = c.FwImgdecScratch{ .base = &buf, .cap = buf.len };
+    var arena = fw_imgdec.Scratch{ .base = &buf, .cap = buf.len };
 
     const old_blk = scratch.alloc(&arena, 16);
     try std.testing.expect(old_blk != null);
@@ -56,7 +58,7 @@ test "fw_imgdec.scratch.realloc: non-null ptr, success + copy > 0" {
 
 test "fw_imgdec.scratch.realloc: non-null ptr, fresh-alloc fails" {
     var buf: [32]u8 = @splat(0);
-    var arena = c.FwImgdecScratch{ .base = &buf, .cap = buf.len };
+    var arena = fw_imgdec.Scratch{ .base = &buf, .cap = buf.len };
 
     const p = scratch.alloc(&arena, 16);
     try std.testing.expect(p != null);
@@ -73,11 +75,11 @@ test "fw_imgdec.scratch.realloc: non-null ptr, fresh-alloc fails" {
 
 test "fw_imgdec.scratch.realloc: oldsz=0 skips memcpy" {
     var buf: [arena_bytes_small]u8 = @splat(0);
-    var arena = c.FwImgdecScratch{ .base = &buf, .cap = buf.len };
+    var arena = fw_imgdec.Scratch{ .base = &buf, .cap = buf.len };
 
     const one_blk = scratch.alloc(&arena, 1);
     try std.testing.expect(one_blk != null);
-    try std.testing.expectEqual(@as(usize, c.ra8_imgdec_scratch_align), arena.offset);
+    try std.testing.expectEqual(@as(usize, scratch_align), arena.offset);
     try std.testing.expectEqual(@as(usize, 1), arena.live);
 
     const fresh = scratch.realloc(&arena, one_blk, 0, 16);
@@ -91,7 +93,7 @@ test "fw_imgdec.scratch.realloc: oldsz=0 skips memcpy" {
 
 test "fw_imgdec.scratch.realloc: shrink (oldsz > newsz -> copy = newsz)" {
     var buf: [arena_bytes_large]u8 = @splat(0);
-    var arena = c.FwImgdecScratch{ .base = &buf, .cap = buf.len };
+    var arena = fw_imgdec.Scratch{ .base = &buf, .cap = buf.len };
 
     const old_blk = scratch.alloc(&arena, 32);
     try std.testing.expect(old_blk != null);

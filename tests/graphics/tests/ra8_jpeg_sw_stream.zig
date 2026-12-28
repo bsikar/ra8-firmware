@@ -4,7 +4,12 @@
 //! Host unit tests.
 
 const std = @import("std");
-const c = @import("graphics_api");
+const fw_core = @import("fw_core");
+const fw_jpeg = @import("fw_jpeg");
+const fw_err = fw_core.err;
+const jpeg_quality_default: u8 = 75;
+const jpeg_quality_max: u8 = 100;
+const jpeg_stream_mcu_rows_max: u8 = 16;
 
 const jpeg_quant_entries: usize = 64;
 const jpeg_quant_all_ones: u8 = 1;
@@ -40,12 +45,12 @@ const TSink = struct {
     h: u16 = 0,
     ch: u8 = 0,
     next_y: u32 = 0,
-    abort_at: c.Ra8Err = 0,
+    abort_at: fw_err.Err = 0,
     abort_y: u16 = 0,
     failed: bool = false,
 };
 
-fn internalTPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) c.Ra8Err {
+fn internalTPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) fw_err.Err {
     const p: *TSrc = @ptrCast(@alignCast(ctx.?));
     const left: usize = @as(usize, src_len) - p.pos;
     var take: usize = @min(cap, left);
@@ -55,7 +60,7 @@ fn internalTPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) c.Ra8Err
     @memcpy(buf[0..take], src[p.pos..][0..take]);
     p.pos += take;
     got.* = take;
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalTGeom(
@@ -66,15 +71,15 @@ fn internalTGeom(
     stripe_rows: u16,
     out_stripe: *?[*]u8,
     out_stripe_cap: *u32,
-) c.Ra8Err {
+) fw_err.Err {
     const s: *TSink = @ptrCast(@alignCast(ctx.?));
-    if (s.w != width or s.h != height or s.ch != channels or stripe_rows > c.ra8_jpeg_sw_stream_mcu_rows_max) {
+    if (s.w != width or s.h != height or s.ch != channels or stripe_rows > jpeg_stream_mcu_rows_max) {
         s.failed = true;
-        return c.invalid_arg;
+        return fw_err.invalid_arg;
     }
     out_stripe.* = &stripe;
     out_stripe_cap.* = @intCast(stripe.len);
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalTGeomAbort(
@@ -85,7 +90,7 @@ fn internalTGeomAbort(
     stripe_rows: u16,
     out_stripe: *?[*]u8,
     out_stripe_cap: *u32,
-) c.Ra8Err {
+) fw_err.Err {
     _ = ctx;
     _ = width;
     _ = height;
@@ -93,7 +98,7 @@ fn internalTGeomAbort(
     _ = stripe_rows;
     _ = out_stripe;
     _ = out_stripe_cap;
-    return c.no_mem;
+    return fw_err.no_mem;
 }
 
 fn internalTGeomTiny(
@@ -104,7 +109,7 @@ fn internalTGeomTiny(
     stripe_rows: u16,
     out_stripe: *?[*]u8,
     out_stripe_cap: *u32,
-) c.Ra8Err {
+) fw_err.Err {
     _ = ctx;
     _ = width;
     _ = height;
@@ -112,7 +117,7 @@ fn internalTGeomTiny(
     _ = stripe_rows;
     out_stripe.* = &stripe;
     out_stripe_cap.* = 8;
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalTRows(
@@ -122,20 +127,20 @@ fn internalTRows(
     y0: u16,
     nrows: u16,
     channels: u8,
-) c.Ra8Err {
+) fw_err.Err {
     const s: *TSink = @ptrCast(@alignCast(ctx.?));
     if (s.w != width or s.ch != channels or s.next_y != y0 or nrows < 1) {
         s.failed = true;
-        return c.invalid_arg;
+        return fw_err.invalid_arg;
     }
-    if (s.abort_at != c.ok and y0 >= s.abort_y) {
+    if (s.abort_at != fw_err.ok and y0 >= s.abort_y) {
         return s.abort_at;
     }
     const dst_off: usize = @as(usize, y0) * width * channels;
     const nbytes: usize = @as(usize, nrows) * width * channels;
     @memcpy(test_got[dst_off..][0..nbytes], px[0..nbytes]);
     s.next_y += nrows;
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalEncodePattern(w: u32, h: u32, quality: u8) !void {
@@ -149,18 +154,18 @@ fn internalEncodePattern(w: u32, h: u32, quality: u8) !void {
         }
     }
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_encode(&rgb, @intCast(w), @intCast(h), quality, &src, src.len, &src_len),
+        fw_err.ok,
+        fw_jpeg.encodeCode(&rgb, @intCast(w), @intCast(h), quality, &src, src.len, &src_len),
     );
 }
 
-fn internalStreamDecode(w: u32, h: u32, chunk: usize, sink: *TSink) c.Ra8Err {
+fn internalStreamDecode(w: u32, h: u32, chunk: usize, sink: *TSink) fw_err.Err {
     var pull_src: TSrc = .{ .pos = 0, .chunk = chunk };
     sink.w = @intCast(w);
     sink.h = @intCast(h);
     sink.ch = 3;
     sink.next_y = 0;
-    return c.fw_jpeg_sw_decode_stripes(
+    return fw_jpeg.decodeStripesCode(
         internalTPull,
         &pull_src,
         &win,
@@ -172,12 +177,12 @@ fn internalStreamDecode(w: u32, h: u32, chunk: usize, sink: *TSink) c.Ra8Err {
 }
 
 test "jpeg stream: stripes == whole decode (odd dims + dribble)" {
-    try internalEncodePattern(t_w, t_h, c.ra8_jpeg_sw_quality_default);
+    try internalEncodePattern(t_w, t_h, jpeg_quality_default);
     var rw: u16 = 0;
     var rh: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_decode(&src, src_len, &ref, ref.len, &rw, &rh),
+        fw_err.ok,
+        fw_jpeg.decodeCode(&src, src_len, &ref, ref.len, &rw, &rh),
     );
     try std.testing.expectEqual(@as(u16, t_w), rw);
     try std.testing.expectEqual(@as(u16, t_h), rh);
@@ -187,7 +192,7 @@ test "jpeg stream: stripes == whole decode (odd dims + dribble)" {
     for (chunks) |chunk| {
         var sink: TSink = .{};
         @memset(test_got[0..frame_bytes], 0);
-        try std.testing.expectEqual(c.ok, internalStreamDecode(t_w, t_h, chunk, &sink));
+        try std.testing.expectEqual(fw_err.ok, internalStreamDecode(t_w, t_h, chunk, &sink));
         try std.testing.expect(!sink.failed);
         try std.testing.expectEqual(t_h, sink.next_y);
         try std.testing.expectEqualSlices(u8, ref[0..frame_bytes], test_got[0..frame_bytes]);
@@ -195,51 +200,51 @@ test "jpeg stream: stripes == whole decode (odd dims + dribble)" {
 }
 
 test "jpeg stream: window slides on a source larger than the window" {
-    try internalEncodePattern(t_big_w, t_big_h, c.ra8_jpeg_sw_quality_max);
+    try internalEncodePattern(t_big_w, t_big_h, jpeg_quality_max);
     try std.testing.expect(src_len > t_win_cap);
     var rw: u16 = 0;
     var rh: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_decode(&src, src_len, &ref, ref.len, &rw, &rh),
+        fw_err.ok,
+        fw_jpeg.decodeCode(&src, src_len, &ref, ref.len, &rw, &rh),
     );
     const frame_bytes: usize = t_big_w * t_big_h * 3;
     var sink: TSink = .{};
     @memset(test_got[0..frame_bytes], 0);
-    try std.testing.expectEqual(c.ok, internalStreamDecode(t_big_w, t_big_h, 4096, &sink));
+    try std.testing.expectEqual(fw_err.ok, internalStreamDecode(t_big_w, t_big_h, 4096, &sink));
     try std.testing.expect(!sink.failed);
     try std.testing.expectEqualSlices(u8, ref[0..frame_bytes], test_got[0..frame_bytes]);
 }
 
 test "jpeg stream: null and sizing guards" {
-    try internalEncodePattern(t_w, t_h, c.ra8_jpeg_sw_quality_default);
+    try internalEncodePattern(t_w, t_h, jpeg_quality_default);
     var sink: TSink = .{};
     var pull_src: TSrc = .{};
 
     try std.testing.expectEqual(
-        c.null_ptr,
-        c.fw_jpeg_sw_decode_stripes(null, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
+        fw_err.null_ptr,
+        fw_jpeg.decodeStripesCode(null, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
-        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, null, t_win_cap, internalTGeom, internalTRows, &sink),
+        fw_err.null_ptr,
+        fw_jpeg.decodeStripesCode(internalTPull, &pull_src, null, t_win_cap, internalTGeom, internalTRows, &sink),
     );
     try std.testing.expectEqual(
-        c.invalid_size,
-        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &win, 1024, internalTGeom, internalTRows, &sink),
+        fw_err.invalid_size,
+        fw_jpeg.decodeStripesCode(internalTPull, &pull_src, &win, 1024, internalTGeom, internalTRows, &sink),
     );
 }
 
 test "jpeg stream: malformed bitstreams fail closed" {
-    try internalEncodePattern(t_w, t_h, c.ra8_jpeg_sw_quality_default);
+    try internalEncodePattern(t_w, t_h, jpeg_quality_default);
     const full_len = src_len;
     var sink: TSink = .{ .w = t_w, .h = t_h, .ch = 3 };
     var pull_src: TSrc = .{};
 
     src[0] = 0x00;
     try std.testing.expectEqual(
-        c.protocol_error,
-        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
+        fw_err.protocol_error,
+        fw_jpeg.decodeStripesCode(internalTPull, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
     );
     src[0] = jpeg_marker_prefix;
 
@@ -248,39 +253,39 @@ test "jpeg stream: malformed bitstreams fail closed" {
     src[3] = jpeg_marker_eoi;
     pull_src = .{};
     try std.testing.expectEqual(
-        c.protocol_error,
-        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
+        fw_err.protocol_error,
+        fw_jpeg.decodeStripesCode(internalTPull, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
     );
 
-    try internalEncodePattern(t_w, t_h, c.ra8_jpeg_sw_quality_default);
+    try internalEncodePattern(t_w, t_h, jpeg_quality_default);
     src_len = (full_len * 3) / jpeg_pattern_x_mul;
     sink = .{};
-    try std.testing.expectEqual(c.protocol_error, internalStreamDecode(t_w, t_h, 0, &sink));
+    try std.testing.expectEqual(fw_err.protocol_error, internalStreamDecode(t_w, t_h, 0, &sink));
 }
 
 test "jpeg stream: geometry hook refusals" {
-    try internalEncodePattern(t_w, t_h, c.ra8_jpeg_sw_quality_default);
+    try internalEncodePattern(t_w, t_h, jpeg_quality_default);
     var sink: TSink = .{};
     var pull_src: TSrc = .{};
 
     try std.testing.expectEqual(
-        c.no_mem,
-        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &win, t_win_cap, internalTGeomAbort, internalTRows, &sink),
+        fw_err.no_mem,
+        fw_jpeg.decodeStripesCode(internalTPull, &pull_src, &win, t_win_cap, internalTGeomAbort, internalTRows, &sink),
     );
 
     pull_src = .{};
     try std.testing.expectEqual(
-        c.invalid_size,
-        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &win, t_win_cap, internalTGeomTiny, internalTRows, &sink),
+        fw_err.invalid_size,
+        fw_jpeg.decodeStripesCode(internalTPull, &pull_src, &win, t_win_cap, internalTGeomTiny, internalTRows, &sink),
     );
 }
 
 test "jpeg stream: sink abort propagates verbatim" {
-    try internalEncodePattern(t_w, t_h, c.ra8_jpeg_sw_quality_default);
-    var sink: TSink = .{ .abort_at = c.busy, .abort_y = 32 };
+    try internalEncodePattern(t_w, t_h, jpeg_quality_default);
+    var sink: TSink = .{ .abort_at = fw_err.busy, .abort_y = 32 };
     const err = internalStreamDecode(t_w, t_h, 0, &sink);
     try std.testing.expect(!sink.failed);
-    try std.testing.expectEqual(c.busy, err);
+    try std.testing.expectEqual(fw_err.busy, err);
 }
 
 const jpeg_gray_hdr = [_]u8{
@@ -311,8 +316,8 @@ test "jpeg stream: grayscale stripes (1 channel)" {
     var pull_src: TSrc = .{};
     var sink: TSink = .{ .w = 8, .h = 8, .ch = 1 };
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
+        fw_err.ok,
+        fw_jpeg.decodeStripesCode(internalTPull, &pull_src, &win, t_win_cap, internalTGeom, internalTRows, &sink),
     );
     try std.testing.expect(!sink.failed);
     try std.testing.expectEqual(@as(u32, 8), sink.next_y);
@@ -320,8 +325,8 @@ test "jpeg stream: grayscale stripes (1 channel)" {
     var rw: u16 = 0;
     var rh: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_decode(&src, src_len, &ref, ref.len, &rw, &rh),
+        fw_err.ok,
+        fw_jpeg.decodeCode(&src, src_len, &ref, ref.len, &rw, &rh),
     );
     for (0..jpeg_chunk_bytes) |i| {
         try std.testing.expectEqual(ref[i * 3], test_got[i]);
