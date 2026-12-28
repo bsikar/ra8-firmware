@@ -1,10 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Microbenchmark: software JPEG baseline decode (`fw_jpeg_sw_decode`).
+//! Microbenchmark: software JPEG baseline decode (`fw_jpeg.decode`).
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_core = @import("fw_core");
+const fw_jpeg = @import("fw_jpeg");
+const bench = @import("bench_output.zig");
 
 const bench_jpeg_w: u16 = 64;
 const bench_jpeg_h: u16 = 64;
@@ -28,58 +30,57 @@ fn fillGradient() void {
 }
 
 pub fn main() u8 {
-    var output: c.Ra8TestOutput = .{};
-    var output_state: c.Ra8TestOutputFd = .{};
-    var errors: c.Ra8TestOutput = .{};
-    var error_state: c.Ra8TestOutputFd = .{};
-    if (!c.internal_test_output_fd_init(&output, &output_state, c.STDOUT_FILENO) or
-        !c.internal_test_output_fd_init(&errors, &error_state, c.STDERR_FILENO))
+    var output: bench.Output = .{};
+    var output_state: bench.OutputFd = .{};
+    var errors: bench.Output = .{};
+    var error_state: bench.OutputFd = .{};
+    if (!bench.fdInit(&output, &output_state, bench.stdout_fd) or
+        !bench.fdInit(&errors, &error_state, bench.stderr_fd))
     {
         return 1;
     }
-    _ = c.internal_bench_print_header(&output, "bench_ra8_jpeg_sw");
+    _ = bench.printHeader(&output, "bench_ra8_jpeg_sw");
     fillGradient();
 
     var produced: u32 = 0;
-    const e = c.fw_jpeg_sw_encode(
+    const e = fw_jpeg.encode(
         &rgb_in,
         bench_jpeg_w,
         bench_jpeg_h,
         bench_jpeg_quality,
         &jpeg,
-        bench_jpeg_buf_cap,
         &produced,
     );
-    if (e != c.ok or produced == 0) {
-        _ = c.internal_test_output_text(&errors, "jpeg encode failed (");
-        _ = c.internal_test_output_i64(&errors, @intCast(e));
-        _ = c.internal_test_output_text(&errors, ")\n");
+    if (e != fw_core.err.ok or produced == 0) {
+        _ = bench.writeText(&errors, "jpeg encode failed (");
+        _ = bench.writeI64(&errors, @intCast(e));
+        _ = bench.writeText(&errors, ")\n");
         return 1;
     }
-    _ = c.internal_test_output_text(&output, "# encoded ");
-    _ = c.internal_test_output_u64(&output, bench_jpeg_w);
-    _ = c.internal_test_output_text(&output, "x");
-    _ = c.internal_test_output_u64(&output, bench_jpeg_h);
-    _ = c.internal_test_output_text(&output, " JPEG @ q=");
-    _ = c.internal_test_output_u64(&output, bench_jpeg_quality);
-    _ = c.internal_test_output_text(&output, " -> ");
-    _ = c.internal_test_output_u64(&output, produced);
-    _ = c.internal_test_output_text(&output, " bytes\n");
+    _ = bench.writeText(&output, "# encoded ");
+    _ = bench.writeU64(&output, bench_jpeg_w);
+    _ = bench.writeText(&output, "x");
+    _ = bench.writeU64(&output, bench_jpeg_h);
+    _ = bench.writeText(&output, " JPEG @ q=");
+    _ = bench.writeU64(&output, bench_jpeg_quality);
+    _ = bench.writeText(&output, " -> ");
+    _ = bench.writeU64(&output, produced);
+    _ = bench.writeText(&output, " bytes\n");
 
     var dw: u16 = 0;
     var dh: u16 = 0;
-    var iters: u64 = c.ra8_bench_min_iters;
+    var iters: u64 = bench.min_iters;
     var ns: u64 = 0;
-    while (iters <= c.ra8_bench_max_iters) : (iters *= 2) {
-        const t0 = c.internal_bench_now_ns();
+    while (iters <= bench.max_iters) : (iters *= 2) {
+        const t0 = bench.nowNs();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
-            _ = c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, bench_jpeg_rgb_bytes, &dw, &dh);
+            _ = fw_jpeg.decode(jpeg[0..produced], &rgb_out, &dw, &dh);
         }
-        const t1 = c.internal_bench_now_ns();
+        const t1 = bench.nowNs();
         ns = t1 -% t0;
-        if ((ns / c.ra8_bench_ns_per_us) >= c.ra8_bench_min_us) break;
+        if ((ns / bench.ns_per_us) >= bench.min_us) break;
     }
-    _ = c.internal_bench_report(&output, "jpeg_decode_64x64_q75", iters, ns, produced);
+    _ = bench.report(&output, "jpeg_decode_64x64_q75", iters, ns, produced);
     return 0;
 }

@@ -4,7 +4,9 @@
 //! Microbenchmark: CRC-32 (IEEE 802.3) over 1 KiB / 16 KiB / 1 MiB.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_core = @import("fw_core");
+const hal = @import("ra8_hal");
+const bench = @import("bench_output.zig");
 
 const crc_impossible_result: u32 = 0xDEADBEEF;
 const bench_crc_1k: u32 = 1024;
@@ -19,41 +21,41 @@ fn fillBuf() void {
     }
 }
 
-fn runOne(output: *c.Ra8TestOutput, errors: *c.Ra8TestOutput, name: []const u8, len: u32) void {
+fn runOne(output: *bench.Output, errors: *bench.Output, name: []const u8, len: u32) void {
     var crc: u32 = 0;
-    var iters: u64 = c.ra8_bench_min_iters;
+    var iters: u64 = bench.min_iters;
     var ns: u64 = 0;
-    while (iters <= c.ra8_bench_max_iters) : (iters *= 2) {
-        const t0 = c.internal_bench_now_ns();
+    while (iters <= bench.max_iters) : (iters *= 2) {
+        const t0 = bench.nowNs();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
-            c.ra8_crc_reset();
-            _ = c.ra8_crc_compute(&buf, len, &crc);
+            hal.direct.ra8_crc_reset();
+            _ = hal.direct.ra8_crc_compute(&buf, len, &crc);
         }
-        const t1 = c.internal_bench_now_ns();
+        const t1 = bench.nowNs();
         ns = t1 -% t0;
-        if ((ns / c.ra8_bench_ns_per_us) >= c.ra8_bench_min_us) break;
+        if ((ns / bench.ns_per_us) >= bench.min_us) break;
     }
-    _ = c.internal_bench_report(output, name, iters, ns, len);
+    _ = bench.report(output, name, iters, ns, len);
     if (crc == crc_impossible_result) {
-        _ = c.internal_test_output_text(errors, "unreachable\n");
+        _ = bench.writeText(errors, "unreachable\n");
     }
 }
 
 pub fn main() u8 {
-    var output: c.Ra8TestOutput = .{};
-    var output_state: c.Ra8TestOutputFd = .{};
-    var errors: c.Ra8TestOutput = .{};
-    var error_state: c.Ra8TestOutputFd = .{};
-    if (!c.internal_test_output_fd_init(&output, &output_state, c.STDOUT_FILENO) or
-        !c.internal_test_output_fd_init(&errors, &error_state, c.STDERR_FILENO))
+    var output: bench.Output = .{};
+    var output_state: bench.OutputFd = .{};
+    var errors: bench.Output = .{};
+    var error_state: bench.OutputFd = .{};
+    if (!bench.fdInit(&output, &output_state, bench.stdout_fd) or
+        !bench.fdInit(&errors, &error_state, bench.stderr_fd))
     {
         return 1;
     }
-    _ = c.internal_bench_print_header(&output, "bench_ra8_crc");
+    _ = bench.printHeader(&output, "bench_ra8_crc");
     fillBuf();
-    if (c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3) != c.ok) {
-        _ = c.internal_test_output_text(&errors, "ra8_crc_init failed\n");
+    if (hal.direct.ra8_crc_init(hal.regs.crc.ra8_crc_poly_32_ieee802_3) != fw_core.err.ok) {
+        _ = bench.writeText(&errors, "ra8_crc_init failed\n");
         return 1;
     }
     runOne(&output, &errors, "crc32_1KiB", bench_crc_1k);

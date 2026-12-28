@@ -4,7 +4,9 @@
 //! Fuzz tests for `fuzz_ra8_usb_pal`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_core = @import("fw_core");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
 const fuzz_common = @import("fuzz_common.zig");
 
 const min_input: usize = 5;
@@ -19,10 +21,10 @@ var initialized: bool = false;
 var recv_buf: [recv_cap]u8 = undefined;
 
 fn fuzzPalSetup() bool {
-    _ = c.ra8_mstp_init();
-    _ = c.ra8_usb_pal_deinit();
-    if (c.ra8_usb_pal_init(c.ra8_usb_speed_fs) != c.ok) return false;
-    if (c.ra8_usb_pal_attach(true) != c.ok) return false;
+    _ = hal.abi.ra8_mstp_init();
+    _ = usb_pal.abi.ra8_usb_pal_deinit();
+    if (usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs) != fw_core.err.ok) return false;
+    if (usb_pal.abi.ra8_usb_pal_attach(1) != fw_core.err.ok) return false;
     return true;
 }
 
@@ -37,20 +39,20 @@ fn fuzzOne(data: []const u8) void {
     const raw_desc = data[0];
     const ep_addr = raw_desc & ep_addr_mask;
     const dir_bit = raw_desc & ep_dir_bit;
-    const dir: c.Ra8UsbPalEpDir = if (dir_bit != 0)
-        c.ra8_usb_pal_ep_dir_in
+    const dir: u8 = if (dir_bit != 0)
+        usb_pal.ep_dir_in
     else
-        c.ra8_usb_pal_ep_dir_out;
-    const ep_type: c.Ra8UsbPalEpType = @intCast(data[1] % ep_type_mod);
+        usb_pal.ep_dir_out;
+    const ep_type: u8 = @intCast(data[1] % ep_type_mod);
     const max_packet: u16 = @as(u16, data[2]) | (@as(u16, data[3]) << 8);
 
-    _ = c.ra8_usb_pal_ep_open(ep_addr, dir, ep_type, max_packet);
+    _ = usb_pal.abi.ra8_usb_pal_ep_open(ep_addr, dir, ep_type, max_packet);
 
     const payload = data[hdr_bytes..];
-    _ = c.ra8_usb_pal_ep_send(ep_addr, payload.ptr, @intCast(payload.len));
+    _ = usb_pal.abi.ra8_usb_pal_ep_send(ep_addr, payload.ptr, @intCast(payload.len));
 
     var cap: u16 = @intCast(recv_buf.len);
-    _ = c.ra8_usb_pal_ep_recv(ep_addr, &recv_buf, &cap);
+    _ = usb_pal.abi.ra8_usb_pal_ep_recv(ep_addr, &recv_buf, &cap);
 }
 
 const seed_short = [_]u8{ 0x01, 0x02 };

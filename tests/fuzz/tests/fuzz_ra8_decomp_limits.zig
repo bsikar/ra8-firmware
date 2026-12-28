@@ -4,8 +4,11 @@
 //! Fuzz tests for `fuzz_ra8_decomp_limits`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_core = @import("fw_core");
 const fuzz_common = @import("fuzz_common.zig");
+
+const decomp = fw_core.decomp;
+const err = fw_core.err;
 
 const input_cap: usize = 256;
 
@@ -25,7 +28,7 @@ fn fuzzOne(data: []const u8) !void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > input_cap) return;
 
-    var lim: c.Ra8DecompLimits = .{};
+    var lim: decomp.Limits = .{};
     lim.max_output_bytes = fzU64(data, 0);
     lim.max_ratio = @truncate(fzU64(data, 1));
     lim.ratio_grace_bytes = @truncate(fzU64(data, 2));
@@ -36,19 +39,19 @@ fn fuzzOne(data: []const u8) !void {
     const comp = fzU64(data, 6);
     const outb = fzU64(data, 7);
 
-    var b: c.Ra8DecompBudget = .{};
-    if (c.ra8_decomp_budget_init(&b, &lim) != c.ok) {
-        try std.testing.expectEqual(c.ok, c.ra8_decomp_budget_init(&b, null));
+    var b: decomp.Budget = .{};
+    if (decomp.budgetInit(&b, &lim) != err.ok) {
+        try std.testing.expectEqual(err.ok, decomp.budgetInit(&b, null));
     }
-    _ = c.ra8_decomp_check_declared(&b.limits, comp, outb);
-    _ = c.ra8_decomp_budget_charge_output(&b, comp, outb);
-    _ = c.ra8_decomp_budget_charge_output(&b, comp, outb);
-    _ = c.ra8_decomp_budget_charge_entry(&b);
-    _ = c.ra8_decomp_budget_charge_iter(&b);
-    if (c.ra8_decomp_budget_enter(&b) == c.ok) {
-        c.ra8_decomp_budget_leave(&b);
-    }
-    c.ra8_decomp_budget_leave(&b);
+    _ = decomp.checkDeclaredCode(&b.limits, comp, outb);
+    _ = decomp.budgetChargeOutput(&b, comp, outb);
+    _ = decomp.budgetChargeOutput(&b, comp, outb);
+    _ = decomp.budgetChargeEntry(&b);
+    _ = decomp.budgetChargeIter(&b);
+    if (b.enter()) |_| {
+        b.leave();
+    } else |_| {}
+    b.leave();
 }
 
 const seed_zeros: [64]u8 = @splat(0);

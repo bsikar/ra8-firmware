@@ -4,19 +4,36 @@
 //! Fuzz tests for `fuzz_ra8_etha`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 2048;
+const eff_mac_bytes: usize = 6;
+const eff_hdr_bytes: usize = 14;
+const eff_etype_off_high: usize = 12;
+const eff_etype_off_low: usize = 13;
+
+fn parseEthHeader(
+    frame: []const u8,
+    out_dst: *[eff_mac_bytes]u8,
+    out_src: *[eff_mac_bytes]u8,
+    out_etype: *u16,
+) bool {
+    if (frame.len < eff_hdr_bytes) return false;
+    @memcpy(out_dst, frame[0..eff_mac_bytes]);
+    @memcpy(out_src, frame[eff_mac_bytes .. eff_mac_bytes * 2]);
+    out_etype.* = (@as(u16, frame[eff_etype_off_high]) << 8) |
+        @as(u16, frame[eff_etype_off_low]);
+    return true;
+}
 
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    var dst: [c.eff_mac_bytes]u8 = @splat(0);
-    var src: [c.eff_mac_bytes]u8 = @splat(0);
+    var dst: [eff_mac_bytes]u8 = @splat(0);
+    var src: [eff_mac_bytes]u8 = @splat(0);
     var etype: u16 = 0;
-    _ = c.eff_parse_eth_header(data.ptr, @intCast(data.len), &dst, &src, &etype);
+    _ = parseEthHeader(data, &dst, &src, &etype);
 }
 
 const seed_short = [_]u8{ 0x01, 0x02, 0x03 };

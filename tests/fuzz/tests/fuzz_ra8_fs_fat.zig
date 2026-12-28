@@ -4,53 +4,45 @@
 //! Fuzz tests for `fuzz_ra8_fs_fat`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fs = @import("fw_fs");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 65536;
 const sector_bytes: u32 = 512;
 const block_count: u64 = 1024;
 
-var blob: []const u8 = &.{};
+const FuzzFatDisk = struct {
+    blob: []const u8,
 
-fn fuzzFatReadBlock(_: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
-    if (buf == null) return c.null_ptr;
-    const denom: usize = if (blob.len > 0) blob.len else 1;
-    var s: u32 = 0;
-    while (s < count) : (s += 1) {
-        var i: u32 = 0;
-        while (i < sector_bytes) : (i += 1) {
-            const off = (((@as(usize, @intCast(lba + s))) * sector_bytes) + i) % denom;
-            buf.?[(s * sector_bytes) + i] = if (blob.len > 0) blob[off] else 0;
+    pub fn readBlocks(self: *@This(), lba: u64, count: u32, dst: []u8) fs.Error!void {
+        const denom: usize = if (self.blob.len > 0) self.blob.len else 1;
+        var s: u32 = 0;
+        while (s < count) : (s += 1) {
+            var i: u32 = 0;
+            while (i < sector_bytes) : (i += 1) {
+                const off = (((@as(usize, @intCast(lba + s))) * sector_bytes) + i) % denom;
+                dst[(s * sector_bytes) + i] = if (self.blob.len > 0) self.blob[off] else 0;
+            }
         }
     }
-    return c.ok;
-}
 
-fn fuzzFatWriteBlock(_: ?*anyopaque, _: u64, _: u32, _: ?[*]const u8) callconv(.c) c.Ra8Err {
-    return c.ok;
-}
+    pub fn writeBlocks(_: *@This(), _: u64, _: u32, _: []const u8) fs.Error!void {}
 
-fn fuzzFatGetCapacity(_: ?*anyopaque, out_count: ?*u64, out_size: ?*u32) callconv(.c) c.Ra8Err {
-    if (out_count) |ptr| ptr.* = block_count;
-    if (out_size) |ptr| ptr.* = sector_bytes;
-    return c.ok;
-}
+    pub fn getGeometry(_: *@This()) fs.Error!fs.BlockDevice.Geometry {
+        return .{ .block_count = block_count, .block_size = sector_bytes };
+    }
+};
 
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    blob = data;
-    var backend: c.Ra8FsBackend = .{
-        .read_block = fuzzFatReadBlock,
-        .write_block = fuzzFatWriteBlock,
-        .get_capacity = fuzzFatGetCapacity,
-        .ctx = null,
-    };
-    var mount: ?*c.Ra8FsMount = null;
-    if (c.ra8_fs_mount(&backend, &mount) == c.ok and mount != null) {
-        _ = c.ra8_fs_unmount(mount);
+    var disk: FuzzFatDisk = .{ .blob = data };
+    const bd = fs.BlockDevice.init(&disk);
+    const backend = bd.asBackend();
+    var mount: ?*fs.Mount = null;
+    if (fs.mount(&backend, &mount) == 0 and mount != null) {
+        _ = fs.unmount(mount.?);
     }
 }
 
