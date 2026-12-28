@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/dtc_transfer_demo/src/main`.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const soc = @import("ra8_regs");
 
 const t_dtc_words: usize = 256;
 const t_dtc_byte_sh: u5 = 8;
@@ -82,7 +82,7 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
     resetWorld();
     const sar_expected: u32 = @truncate(@intFromPtr(&src));
     const dar_expected: u32 = @truncate(@intFromPtr(&dst));
-    var ti: c.RDtcXferInfo = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
+    var ti: soc.dtc.RDtcXferInfo = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
     ti.MR = buildMr();
     ti.SAR = sar_expected;
     ti.DAR = dar_expected;
@@ -98,12 +98,12 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
 test "dtc_transfer_demo: vector table holds a 4-byte TI pointer" {
     resetWorld();
     var vt: [16]u32 align(16) = @splat(0);
-    var state_ti: c.RDtcXferInfo align(16) = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
+    var state_ti: soc.dtc.RDtcXferInfo align(16) = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
     const slot: usize = 5;
     const vt_expected: u32 = @truncate(@intFromPtr(&state_ti));
     vt[slot] = vt_expected;
 
-    try std.testing.expectEqual(@as(usize, 16), @sizeOf(c.RDtcXferInfo));
+    try std.testing.expectEqual(@as(usize, 16), @sizeOf(soc.dtc.RDtcXferInfo));
     try std.testing.expectEqual(@as(usize, 4), @sizeOf(u32));
     try std.testing.expectEqual(vt_expected, vt[slot]);
     try std.testing.expectEqual(@as(u32, 0), vt[slot] & 0xF);
@@ -112,13 +112,13 @@ test "dtc_transfer_demo: vector table holds a 4-byte TI pointer" {
 test "dtc_transfer_demo: arm sets DTCE, keeps IELS, clears IR" {
     resetWorld();
     const fresh: u32 = t_dtc_iels_sample;
-    const armed: u32 = fresh | @as(u32, c.ra8_ielsr_dtce_mask);
-    try std.testing.expectEqual(t_dtc_iels_sample, armed & @as(u32, c.ra8_ielsr_iels_mask));
-    try std.testing.expect((armed & @as(u32, c.ra8_ielsr_dtce_mask)) != 0);
+    const armed: u32 = fresh | @as(u32, soc.icu.ra8_ielsr_dtce_mask);
+    try std.testing.expectEqual(t_dtc_iels_sample, armed & @as(u32, soc.icu.ra8_ielsr_iels_mask));
+    try std.testing.expect((armed & @as(u32, soc.icu.ra8_ielsr_dtce_mask)) != 0);
 
-    const completed: u32 = t_dtc_iels_sample | @as(u32, c.ra8_ielsr_ir_mask);
-    const rewritten: u32 = completed | @as(u32, c.ra8_ielsr_dtce_mask);
-    try std.testing.expect((rewritten & @as(u32, c.ra8_ielsr_ir_mask)) != 0);
-    try std.testing.expect((rewritten & @as(u32, c.ra8_ielsr_dtce_mask)) != 0);
-    try std.testing.expectEqual(t_dtc_iels_sample, rewritten & @as(u32, c.ra8_ielsr_iels_mask));
+    const completed: u32 = t_dtc_iels_sample | @as(u32, soc.icu.ra8_ielsr_ir_mask);
+    const rewritten: u32 = completed | @as(u32, soc.icu.ra8_ielsr_dtce_mask);
+    try std.testing.expect((rewritten & @as(u32, soc.icu.ra8_ielsr_ir_mask)) != 0);
+    try std.testing.expect((rewritten & @as(u32, soc.icu.ra8_ielsr_dtce_mask)) != 0);
+    try std.testing.expectEqual(t_dtc_iels_sample, rewritten & @as(u32, soc.icu.ra8_ielsr_iels_mask));
 }

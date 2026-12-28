@@ -5,7 +5,9 @@
 //! Exercises the `cache_hal_enable_demo` boot sequence and cacheable-SRAM round-trip.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
 const hal = @import("ra8_hal");
 
 const a_ccr: usize = 0xE000ED14;
@@ -35,7 +37,7 @@ fn ccsidrOneSetOneWay() u32 {
 }
 
 test "cache_hal_enable_demo: boot HAL sequence enables I+D cache" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(a_ccsidr).* = ccsidrOneSetOneWay();
     reg(a_ccr).* = 0;
     reg(a_iciallu).* = a_sentinel;
@@ -51,7 +53,7 @@ test "cache_hal_enable_demo: boot HAL sequence enables I+D cache" {
 }
 
 test "cache_hal_enable_demo: cacheable-SRAM round-trip matches" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(a_ctr).* = a_dmin_for_32 << a_ctr_dmin_shift;
     reg(a_dccimvac).* = a_sentinel;
 
@@ -61,7 +63,7 @@ test "cache_hal_enable_demo: cacheable-SRAM round-trip matches" {
     }
 
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(&buf, @intCast(buf.len)),
     );
     try std.testing.expect(reg(a_dccimvac).* != a_sentinel);

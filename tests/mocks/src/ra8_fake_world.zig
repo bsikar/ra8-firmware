@@ -3,26 +3,37 @@
 
 //! Host-side TrustZone partition mock.
 
-const c = @import("mocks_src_api");
+const err = @import("fw_core").err;
+
+pub const Err = err.Err;
+pub const max_regions: usize = 16;
+pub const ra8_fake_world_max_regions: u8 = max_regions;
+
+pub const WorldAttr = u8;
+pub const Ra8FakeWorldAttr = WorldAttr;
+pub const attr_secure: WorldAttr = 0;
+pub const attr_ns: WorldAttr = 1;
+pub const ra8_fake_world_attr_secure: WorldAttr = attr_secure;
+pub const ra8_fake_world_attr_ns: WorldAttr = attr_ns;
 
 const Region = struct {
     start: usize = 0,
     end: usize = 0,
-    attr: c.Ra8FakeWorldAttr = c.ra8_fake_world_attr_secure,
+    attr: WorldAttr = attr_secure,
     in_use: bool = false,
 };
 
-var s_regions: [c.ra8_fake_world_max_regions]Region = @splat(.{});
+var s_regions: [max_regions]Region = @splat(.{});
 
-export fn ra8_fake_world_reset() callconv(.c) void {
+pub fn reset() void {
     for (&s_regions) |*r| {
         r.* = .{};
     }
 }
 
-fn internalMark(ptr: ?*const anyopaque, len: u32, attr: c.Ra8FakeWorldAttr) c.Ra8Err {
+fn internalMark(ptr: ?*const anyopaque, len: u32, attr: WorldAttr) Err {
     if (len == 0) {
-        return c.invalid_arg;
+        return err.invalid_arg;
     }
     const base = if (ptr) |p| @intFromPtr(p) else 0;
     for (&s_regions) |*r| {
@@ -31,21 +42,21 @@ fn internalMark(ptr: ?*const anyopaque, len: u32, attr: c.Ra8FakeWorldAttr) c.Ra
             r.end = base +% @as(usize, len);
             r.attr = attr;
             r.in_use = true;
-            return c.ok;
+            return err.ok;
         }
     }
-    return c.no_mem;
+    return err.no_mem;
 }
 
-export fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) c.Ra8Err {
-    return internalMark(ptr, len, c.ra8_fake_world_attr_ns);
+pub fn markNs(ptr: ?*const anyopaque, len: u32) Err {
+    return internalMark(ptr, len, attr_ns);
 }
 
-export fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) c.Ra8Err {
-    return internalMark(ptr, len, c.ra8_fake_world_attr_secure);
+pub fn markS(ptr: ?*const anyopaque, len: u32) Err {
+    return internalMark(ptr, len, attr_secure);
 }
 
-export fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callconv(.c) bool {
+pub fn checkNsRange(ptr: ?*const anyopaque, len: u32) bool {
     if (len == 0) {
         return false;
     }
@@ -56,12 +67,17 @@ export fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callco
     for (&s_regions) |*r| {
         if (!r.in_use) continue;
         const overlaps = (r.start < want_end) and (r.end > want_start);
-        if (overlaps and (r.attr == c.ra8_fake_world_attr_secure)) {
+        if (overlaps and (r.attr == attr_secure)) {
             return false;
         }
-        if ((r.attr == c.ra8_fake_world_attr_ns) and (r.start <= want_start) and (r.end >= want_end)) {
+        if ((r.attr == attr_ns) and (r.start <= want_start) and (r.end >= want_end)) {
             ns_covered = true;
         }
     }
     return ns_covered;
 }
+
+pub const ra8_fake_world_reset = reset;
+pub const ra8_fake_world_mark_ns = markNs;
+pub const ra8_fake_world_mark_s = markS;
+pub const ra8_fake_world_check_ns_range = checkNsRange;

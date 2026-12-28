@@ -6,27 +6,31 @@
 //! the demo uses to approximate input capture.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const defs = @import("mock_test_defs.zig");
 
 const test_gpt_capture_period: u32 = 0xFFFF_FFFF;
 const test_gpt_capture_channel: u8 = 0;
 const test_gpt_capture_bad_chan: u8 = 99;
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 }
 
 /// Mirror of the app's edge detector.
-fn edgeDetect(prev: *c.Ra8BoardSwState, now: c.Ra8BoardSwState) bool {
-    const fell = (prev.* == c.ra8_board_sw_released) and (now == c.ra8_board_sw_pressed);
+fn edgeDetect(prev: *defs.Ra8BoardSwState, now: defs.Ra8BoardSwState) bool {
+    const fell = (prev.* == defs.ra8_board_sw_released) and (now == defs.ra8_board_sw_pressed);
     prev.* = now;
     return fell;
 }
 
-fn makeCaptureCfg() c.Ra8GptCfg {
-    var cfg: c.Ra8GptCfg = .{};
-    cfg.mode = c.ra8_gpt_mode_saw_pwm;
-    cfg.prescaler = c.ra8_gpt_ps_div_64;
+fn makeCaptureCfg() defs.Ra8GptCfg {
+    var cfg: defs.Ra8GptCfg = .{ .mode = 0, .prescaler = 0, .period = 0, .duty_a = 0, .duty_b = 0, .auto_start = false };
+    cfg.mode = defs.ra8_gpt_mode_saw_pwm;
+    cfg.prescaler = defs.ra8_gpt_ps_div_64;
     cfg.period = test_gpt_capture_period;
     cfg.duty_a = 0;
     cfg.duty_b = 0;
@@ -42,34 +46,34 @@ fn makeCaptureCfg() c.Ra8GptCfg {
 //  - V3: prev=released, now=released -> false (varies now).
 test "gpt_capture: falling edge V1 (released->pressed)" {
     resetWorld();
-    var prev: c.Ra8BoardSwState = c.ra8_board_sw_released;
-    try std.testing.expect(edgeDetect(&prev, c.ra8_board_sw_pressed));
+    var prev: defs.Ra8BoardSwState = defs.ra8_board_sw_released;
+    try std.testing.expect(edgeDetect(&prev, defs.ra8_board_sw_pressed));
 }
 
 // MC/DC vector V2 (prev=pressed, now=pressed -> false).
 test "gpt_capture: falling edge V2 (pressed->pressed = false)" {
     resetWorld();
-    var prev: c.Ra8BoardSwState = c.ra8_board_sw_pressed;
-    try std.testing.expect(!edgeDetect(&prev, c.ra8_board_sw_pressed));
+    var prev: defs.Ra8BoardSwState = defs.ra8_board_sw_pressed;
+    try std.testing.expect(!edgeDetect(&prev, defs.ra8_board_sw_pressed));
 }
 
 // MC/DC vector V3 (prev=released, now=released -> false).
 test "gpt_capture: falling edge V3 (released->released = false)" {
     resetWorld();
-    var prev: c.Ra8BoardSwState = c.ra8_board_sw_released;
-    try std.testing.expect(!edgeDetect(&prev, c.ra8_board_sw_released));
+    var prev: defs.Ra8BoardSwState = defs.ra8_board_sw_released;
+    try std.testing.expect(!edgeDetect(&prev, defs.ra8_board_sw_released));
 }
 
 // MC/DC: Decision `ra8_gpt_init(...) != ok` ok vector.
 test "gpt_capture: ra8_gpt_init free-run config ok" {
     resetWorld();
     const cfg = makeCaptureCfg();
-    try std.testing.expectEqual(c.ok, c.ra8_gpt_init(test_gpt_capture_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_gpt_init(test_gpt_capture_channel, &cfg));
 }
 
 // MC/DC: Decision `ra8_gpt_init(bad_channel) != ok` failure vector.
 test "gpt_capture: ra8_gpt_init rejects bad channel" {
     resetWorld();
     const cfg = makeCaptureCfg();
-    try std.testing.expect(c.ra8_gpt_init(test_gpt_capture_bad_chan, &cfg) != c.ok);
+    try std.testing.expect(hal.abi.ra8_gpt_init(test_gpt_capture_bad_chan, &cfg) != err.ok);
 }

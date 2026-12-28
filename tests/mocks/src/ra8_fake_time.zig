@@ -3,17 +3,20 @@
 
 //! Host-test deterministic time source implementation.
 
-const c = @import("mocks_src_api");
+const fw_core = @import("fw_core");
 
 const fake_time_cpu_hz: u32 = 1_000_000;
 
-export fn ra8_fake_time_reset() callconv(.c) void {
-    _ = c.ra8_time_init(fake_time_cpu_hz);
+pub fn reset() void {
+    _ = fw_core.time.init(fake_time_cpu_hz);
 }
 
-export fn ra8_fake_time_advance_ms(n: u32) callconv(.c) void {
+pub fn advanceMs(n: u32) void {
     var i: u32 = 0;
     while (i < n) : (i += 1) {
-        c.ra8_time_on_tick();
+        fw_core.time.onTick();
     }
 }
+
+pub const ra8_fake_time_reset = reset;
+pub const ra8_fake_time_advance_ms = advanceMs;

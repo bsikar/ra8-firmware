@@ -5,7 +5,9 @@
 //! Mirrors `examples/ek_ra8d2/agt_periodic/src/main` bring-up flow.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
 const hal = @import("ra8_hal");
 
 const test_agt_app_reload: u16 = 0x7FFF;
@@ -13,7 +15,7 @@ const test_agt_app_bad_chan: u8 = 16;
 const test_agt_app_channel: u8 = 0;
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 }
 
 // Golden bring-up: arm + read status + stop.
@@ -21,19 +23,19 @@ fn resetWorld() void {
 test "agt_periodic: arm + status + stop" {
     resetWorld();
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         hal.sys.agt.ra8_agt_start_free_run(test_agt_app_channel, test_agt_app_reload),
     );
     var status: u8 = 0;
-    try std.testing.expectEqual(c.ok, hal.sys.agt.ra8_agt_get_status(test_agt_app_channel, &status));
-    try std.testing.expectEqual(c.ok, hal.sys.agt.ra8_agt_stop(test_agt_app_channel));
+    try std.testing.expectEqual(err.ok, hal.sys.agt.ra8_agt_get_status(test_agt_app_channel, &status));
+    try std.testing.expectEqual(err.ok, hal.sys.agt.ra8_agt_stop(test_agt_app_channel));
 }
 
 // Bad channel rejected.
 // MC/DC: `channel < k_ra8_agt_max_channel` (1 condition x 2 vectors -- in-range + OOR).
 test "agt_periodic: bad channel rejected" {
     resetWorld();
-    try std.testing.expect(hal.sys.agt.ra8_agt_start_free_run(test_agt_app_bad_chan, 0) != c.ok);
+    try std.testing.expect(hal.sys.agt.ra8_agt_start_free_run(test_agt_app_bad_chan, 0) != err.ok);
 }
 
 // NULL status out rejected by `ra8_agt_get_status`.
@@ -41,8 +43,8 @@ test "agt_periodic: bad channel rejected" {
 test "agt_periodic: status NULL rejected" {
     resetWorld();
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         hal.sys.agt.ra8_agt_start_free_run(test_agt_app_channel, test_agt_app_reload),
     );
-    try std.testing.expect(hal.sys.agt.ra8_agt_get_status(test_agt_app_channel, null) != c.ok);
+    try std.testing.expect(hal.sys.agt.ra8_agt_get_status(test_agt_app_channel, null) != err.ok);
 }

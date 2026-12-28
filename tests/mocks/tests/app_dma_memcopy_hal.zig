@@ -5,7 +5,12 @@
 //! Mirrors `examples/ek_ra8d2/dma_memcopy_hal/src/main` bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
+const defs = @import("mock_test_defs.zig");
 
 const t_hal_words: usize = 256;
 const t_hal_channel: u8 = 0;
@@ -16,7 +21,7 @@ var state_src: [t_hal_words]u32 = @splat(0);
 var state_dst: [t_hal_words]u32 = @splat(0);
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     @memset(&state_src, 0);
     @memset(&state_dst, 0);
 }
@@ -64,51 +69,51 @@ test "dma_memcopy_hal: start_block + software_trigger + wait_idle" {
     fillBuffers();
     const exp_src: u32 = @truncate(@intFromPtr(&state_src));
     const exp_dst: u32 = @truncate(@intFromPtr(&state_dst));
-    const cfg: c.Ra8DmacConfig = .{
+    const cfg: defs.Ra8DmacConfig = .{
         .src = exp_src,
         .dst = exp_dst,
         .count = @intCast(t_hal_words),
         .block_count = 1,
-        .width = c.ra8_dmac_width_word,
+        .width = defs.ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(c.ok, c.ra8_dmac_start_block(t_hal_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_start_block(t_hal_channel, &cfg));
 
-    const reg = c.ra8_dmac(t_hal_channel);
+    const reg = soc.dmac.ra8_dmac(t_hal_channel);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(exp_src, reg.?.DMSAR);
     try std.testing.expectEqual(exp_dst, reg.?.DMDAR);
     try std.testing.expectEqual(@as(u32, t_hal_words), reg.?.DMCRA & 0xFFFF);
 
-    try std.testing.expectEqual(c.ok, c.ra8_dmac_software_trigger(t_hal_channel));
-    try std.testing.expect((reg.?.DMREQ & @as(u8, @intCast(c.ra8_dmreq_swreq_mask))) != 0);
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_software_trigger(t_hal_channel));
+    try std.testing.expect((reg.?.DMREQ & @as(u8, @intCast(soc.dmac.ra8_dmreq_swreq_mask))) != 0);
 
-    try std.testing.expectEqual(c.ok, c.ra8_dmac_wait_idle(t_hal_channel, t_hal_poll_limit));
-    try std.testing.expectEqual(c.ok, c.ra8_dmac_stop(t_hal_channel));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_wait_idle(t_hal_channel, t_hal_poll_limit));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_stop(t_hal_channel));
 }
 
 test "dma_memcopy_hal: wait_idle times out on stuck ACT" {
     resetWorld();
-    const reg = c.ra8_dmac(t_hal_channel);
+    const reg = soc.dmac.ra8_dmac(t_hal_channel);
     try std.testing.expect(reg != null);
-    reg.?.DMSTS = @intCast(c.ra8_dmsts_act_mask);
+    reg.?.DMSTS = @intCast(soc.dmac.ra8_dmsts_act_mask);
     try std.testing.expectEqual(
-        c.hw_timeout,
-        c.ra8_dmac_wait_idle(t_hal_channel, t_hal_poll_limit),
+        err.hw_timeout,
+        hal.abi.ra8_dmac_wait_idle(t_hal_channel, t_hal_poll_limit),
     );
 }
 
 test "dma_memcopy_hal: bad channel rejected" {
     resetWorld();
-    const cfg: c.Ra8DmacConfig = .{
+    const cfg: defs.Ra8DmacConfig = .{
         .src = 0,
         .dst = 0,
         .count = 1,
         .block_count = 1,
-        .width = c.ra8_dmac_width_word,
+        .width = defs.ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expect(c.ra8_dmac_start_block(9, &cfg) != c.ok);
+    try std.testing.expect(hal.abi.ra8_dmac_start_block(9, &cfg) != err.ok);
 }

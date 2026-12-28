@@ -3,16 +3,24 @@
 
 //! Host-test DMA transfer fake implementation.
 
-const c = @import("mocks_src_api");
+const err = @import("fw_core").err;
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
 
-fn internalSizeBytes(width: c.Ra8DmacWidth) u8 {
-    if (width == c.ra8_dmac_width_byte) return 1;
-    if (width == c.ra8_dmac_width_half) return 2;
+pub const Err = err.Err;
+pub const channel_count: u8 = 8;
+
+const dmac_width_byte: u8 = 0;
+const dmac_width_half: u8 = 1;
+
+fn internalSizeBytes(width: u8) u8 {
+    if (width == dmac_width_byte) return 1;
+    if (width == dmac_width_half) return 2;
     return 4;
 }
 
-export fn ra8_fake_dma_memcpy(channel: u8) callconv(.c) c.Ra8Err {
-    const req = c.ra8_dma_fake_peek_request(channel) orelse return c.invalid_arg;
+pub fn memcpy(channel: u8) Err {
+    const req = hal.abi.ra8_dma_fake_peek_request(channel) orelse return err.invalid_arg;
 
     const bpe = internalSizeBytes(req.*.width);
     var src_ptr: usize = @intCast(req.*.src_addr);
@@ -37,17 +45,20 @@ export fn ra8_fake_dma_memcpy(channel: u8) callconv(.c) c.Ra8Err {
         if (req.*.dst_inc) dst_ptr +%= bpe;
     }
 
-    if (c.ra8_dmac(channel)) |reg| {
-        const vreg: *volatile c.RDmacChannelRegs = @volatileCast(reg);
+    if (soc.dmac.ra8_dmac(channel)) |reg| {
+        const vreg: *volatile soc.dmac.RDmacChannelRegs = @volatileCast(reg);
         vreg.DMCRA = 0;
     }
-    return c.ok;
+    return err.ok;
 }
 
-export fn ra8_fake_dma_complete(channel: u8) callconv(.c) c.Ra8Err {
-    if (channel >= c.ra8_dma_channel_count) {
-        return c.invalid_arg;
+pub fn complete(channel: u8) Err {
+    if (channel >= channel_count) {
+        return err.invalid_arg;
     }
-    c.ra8_dma_dispatch_complete(channel);
-    return c.ok;
+    hal.abi.ra8_dma_dispatch_complete(channel);
+    return err.ok;
 }
+
+pub const ra8_fake_dma_memcpy = memcpy;
+pub const ra8_fake_dma_complete = complete;

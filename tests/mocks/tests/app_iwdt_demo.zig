@@ -5,7 +5,10 @@
 //! Mirrors examples/ek_ra8d2/iwdt_demo/src/main bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
 
 const test_iwdt_window_low: u16 = 0x0400;
 const test_iwdt_window_high: u16 = 0x0C00;
@@ -14,7 +17,7 @@ const test_iwdt_inside: u16 = 0x0800;
 const test_iwdt_above: u16 = 0x1000;
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 }
 
 fn inWindow(counter: u16) bool {
@@ -24,18 +27,18 @@ fn inWindow(counter: u16) bool {
 // Golden bring-up: init + counter read + refresh + status clear.
 test "iwdt_demo: init + counter + refresh + clear" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_iwdt_init());
+    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_init());
     var counter: u16 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_iwdt_get_counter(&counter));
-    c.ra8_iwdt_refresh_deferred();
-    try std.testing.expectEqual(c.ok, c.ra8_iwdt_clear_status());
+    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_get_counter(&counter));
+    hal.direct.ra8_iwdt_refresh_deferred();
+    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_clear_status());
 }
 
 // NULL counter pointer rejected by `ra8_iwdt_get_counter`.
 test "iwdt_demo: NULL counter pointer rejected" {
     resetWorld();
-    _ = c.ra8_iwdt_init();
-    try std.testing.expect(c.ra8_iwdt_get_counter(null) != c.ok);
+    _ = hal.direct.ra8_iwdt_init();
+    try std.testing.expect(hal.direct.ra8_iwdt_get_counter(null) != err.ok);
 }
 
 // Window-membership predicate -- MC/DC for `counter >= window_low && counter <= window_high`.

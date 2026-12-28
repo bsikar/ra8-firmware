@@ -2,8 +2,21 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host-side programmable MMIO fault seam.
+//!
+//! Pure-Zig configuration functions (`reset`, `failWait`, `satisfyAfter`,
+//! `failNthWait`, `setPollHook`, `setWaitHook`) are called directly via
+//! `@import("ra8_test_mocks")`.
+//!
+//! W5C boundary: the four `export fn ra8_fake_mmio_{wait_eval,poll,
+//! read_to_set32,write1_clear32}` entry points remain exported until
+//! `libs/hal/ra8_hal/src/{hal_common.zig,direct/ipc_sem_ring.zig}` drop their
+//! hosted `extern fn` seams.
 
-const c = @import("mocks_src_api");
+const err = @import("fw_core").err;
+
+pub const Err = err.Err;
+pub const max_faults: usize = 8;
+pub const ra8_fake_mmio_max_faults: u8 = max_faults;
 
 const Mode = enum(u8) {
     none = 0,
@@ -19,10 +32,10 @@ const Fault = struct {
     mode: Mode = .none,
 };
 
-pub const PollHook = ?*const fn () callconv(.c) void;
-pub const WaitHook = ?*const fn (?*const volatile anyopaque, u32) callconv(.c) void;
+pub const PollHook = ?*const fn () void;
+pub const WaitHook = ?*const fn (?*const volatile anyopaque, u32) void;
 
-var s_faults: [c.ra8_fake_mmio_max_faults]Fault = @splat(.{});
+var s_faults: [max_faults]Fault = @splat(.{});
 var s_poll_hook: PollHook = null;
 var s_wait_hook: WaitHook = null;
 
@@ -34,8 +47,8 @@ fn internalFind(addr: usize) ?*Fault {
     return null;
 }
 
-fn internalArm(reg: ?*const volatile anyopaque, mode: Mode, arg: u32) c.Ra8Err {
-    const p = reg orelse return c.null_ptr;
+fn internalArm(reg: ?*const volatile anyopaque, mode: Mode, arg: u32) Err {
+    const p = reg orelse return err.null_ptr;
     const addr = @intFromPtr(p);
     var slot = internalFind(addr);
     if (slot == null) {
@@ -46,15 +59,15 @@ fn internalArm(reg: ?*const volatile anyopaque, mode: Mode, arg: u32) c.Ra8Err {
             }
         }
     }
-    const target = slot orelse return c.no_mem;
+    const target = slot orelse return err.no_mem;
     target.addr = addr;
     target.mode = mode;
     target.arg = arg;
     target.wait_seen = 0;
-    return c.ok;
+    return err.ok;
 }
 
-export fn ra8_fake_mmio_reset() callconv(.c) void {
+pub fn reset() void {
     for (&s_faults) |*slot| {
         slot.* = .{};
     }
@@ -62,15 +75,15 @@ export fn ra8_fake_mmio_reset() callconv(.c) void {
     s_wait_hook = null;
 }
 
-export fn ra8_fake_mmio_fail_wait(reg: ?*const volatile anyopaque) callconv(.c) c.Ra8Err {
+pub fn failWait(reg: ?*const volatile anyopaque) Err {
     return internalArm(reg, .fail, 0);
 }
 
-export fn ra8_fake_mmio_satisfy_after(reg: ?*const volatile anyopaque, n: u32) callconv(.c) c.Ra8Err {
+pub fn satisfyAfter(reg: ?*const volatile anyopaque, n: u32) Err {
     return internalArm(reg, .satisfy_after, n);
 }
 
-export fn ra8_fake_mmio_fail_nth_wait(reg: ?*const volatile anyopaque, n: u32) callconv(.c) c.Ra8Err {
+pub fn failNthWait(reg: ?*const volatile anyopaque, n: u32) Err {
     return internalArm(reg, .fail_nth, n);
 }
 
@@ -87,15 +100,23 @@ fn internalArmedEval(slot: *Fault, iter: u32) bool {
     }
 }
 
-export fn ra8_fake_mmio_set_poll_hook(hook: PollHook) callconv(.c) void {
+pub fn setPollHook(hook: PollHook) void {
     s_poll_hook = hook;
 }
 
-export fn ra8_fake_mmio_set_wait_hook(hook: WaitHook) callconv(.c) void {
+pub fn setWaitHook(hook: WaitHook) void {
     s_wait_hook = hook;
 }
 
-export fn ra8_fake_mmio_wait_eval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) callconv(.c) bool {
+pub const ra8_fake_mmio_reset = reset;
+pub const ra8_fake_mmio_fail_wait = failWait;
+pub const ra8_fake_mmio_satisfy_after = satisfyAfter;
+pub const ra8_fake_mmio_fail_nth_wait = failNthWait;
+pub const ra8_fake_mmio_set_poll_hook = setPollHook;
+pub const ra8_fake_mmio_set_wait_hook = setWaitHook;
+
+// W5C boundary: externally linked by `libs/hal/ra8_hal/src/hal_common.zig`.
+pub export fn ra8_fake_mmio_wait_eval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) callconv(.c) bool {
     if (s_wait_hook) |hook| {
         hook(reg, iter);
     }
@@ -107,7 +128,8 @@ export fn ra8_fake_mmio_wait_eval(reg: ?*const volatile anyopaque, iter: u32, re
     return internalArmedEval(slot, iter);
 }
 
-export fn ra8_fake_mmio_poll(reg: ?*const volatile anyopaque, iter: u32, flag_set: bool) callconv(.c) bool {
+// W5C boundary: externally linked by `libs/hal/ra8_hal/src/hal_common.zig`.
+pub export fn ra8_fake_mmio_poll(reg: ?*const volatile anyopaque, iter: u32, flag_set: bool) callconv(.c) bool {
     if (s_poll_hook) |hook| {
         hook();
     }
@@ -116,7 +138,8 @@ export fn ra8_fake_mmio_poll(reg: ?*const volatile anyopaque, iter: u32, flag_se
     return internalArmedEval(slot, iter);
 }
 
-export fn ra8_fake_mmio_read_to_set32(reg: ?*volatile u32, set_mask: u32) callconv(.c) u32 {
+// W5C boundary: externally linked by `libs/hal/ra8_hal/src/direct/ipc_sem_ring.zig`.
+pub export fn ra8_fake_mmio_read_to_set32(reg: ?*volatile u32, set_mask: u32) callconv(.c) u32 {
     const r = reg orelse return 0;
     if (s_poll_hook) |hook| {
         hook();
@@ -126,7 +149,8 @@ export fn ra8_fake_mmio_read_to_set32(reg: ?*volatile u32, set_mask: u32) callco
     return prev;
 }
 
-export fn ra8_fake_mmio_write1_clear32(reg: ?*volatile u32, w1c_mask: u32, value: u32) callconv(.c) void {
+// W5C boundary: externally linked by `libs/hal/ra8_hal/src/direct/ipc_sem_ring.zig`.
+pub export fn ra8_fake_mmio_write1_clear32(reg: ?*volatile u32, w1c_mask: u32, value: u32) callconv(.c) void {
     const r = reg orelse return;
     const prev = r.*;
     r.* = (prev & ~(value & w1c_mask)) | (value & ~w1c_mask);

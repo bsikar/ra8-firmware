@@ -5,7 +5,12 @@
 //! Host twin of examples/ek_ra8d2/hw_pending/mpu_boot_map_hal/src/main.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const soc = @import("ra8_regs");
+const ra8_mpu = @import("ra8_mpu");
+const defs = @import("mock_test_defs.zig");
 
 const app_mpu_dregion: u8 = 8;
 const app_mpu_few: u8 = 4;
@@ -18,15 +23,15 @@ const app_region_count: u8 = 5;
 const app_idx_shram: usize = 4;
 
 fn appResetWorld(dregion: u8) void {
-    c.ra8_fake_mmap_reset();
-    var init_regs: c.RMpuRegs = .{ .TYPE = 0, .CTRL = 0, .RNR = 0, .RBAR = 0, .RLAR = 0, .RBAR_A1 = 0, .RLAR_A1 = 0, .RBAR_A2 = 0, .RLAR_A2 = 0, .RBAR_A3 = 0, .RLAR_A3 = 0, .reserved0 = 0, .MAIR0 = 0, .MAIR1 = 0 };
+    mocks.ra8_fake_mmap_reset();
+    var init_regs: soc.mpu.RMpuRegs = .{ .TYPE = 0, .CTRL = 0, .RNR = 0, .RBAR = 0, .RLAR = 0, .RBAR_A1 = 0, .RLAR_A1 = 0, .RBAR_A2 = 0, .RLAR_A2 = 0, .RBAR_A3 = 0, .RLAR_A3 = 0, .reserved0 = 0, .MAIR0 = 0, .MAIR1 = 0 };
     init_regs.TYPE = @as(u32, dregion) << 8;
-    c.ra8_mpu_regs().* = init_regs;
+    soc.mpu.ra8_mpu_regs().* = init_regs;
 }
 
 fn appMapIsCanonical() bool {
     var count: u8 = 0;
-    const map = c.ra8_mpu_boot_map(&count);
+    const map = ra8_mpu.abi.ra8_mpu_boot_map(&count);
     if (map == null) {
         return false;
     }
@@ -40,7 +45,7 @@ fn appMapIsCanonical() bool {
     if (shram.size != app_shram_size) {
         return false;
     }
-    if (shram.attr_idx != c.ra8_mpu_attr_idx_1) {
+    if (shram.attr_idx != defs.ra8_mpu_attr_idx_1) {
         return false;
     }
     return true;
@@ -49,15 +54,15 @@ fn appMapIsCanonical() bool {
 test "mpu_boot_map_hal: apply_boot_map installs the map + enables MPU" {
     appResetWorld(app_mpu_dregion);
 
-    try std.testing.expectEqual(c.ok, c.ra8_mpu_apply_boot_map());
-    try std.testing.expectEqual(true, c.ra8_mpu_is_enabled());
+    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_apply_boot_map());
+    try std.testing.expectEqual(true, (ra8_mpu.abi.ra8_mpu_is_enabled() != 0));
     try std.testing.expectEqual(true, appMapIsCanonical());
 
-    const s: c.RMpuRegs = c.ra8_mpu_regs().*;
+    const s: soc.mpu.RMpuRegs = soc.mpu.ra8_mpu_regs().*;
     try std.testing.expectEqual(app_mpu_mair0, s.MAIR0);
     try std.testing.expectEqual(@as(u32, 0), s.MAIR1);
-    const expected_ctrl: u32 = @as(u32, @intCast(c.ra8_mpu_ctrl_enable)) |
-        @as(u32, @intCast(c.ra8_mpu_ctrl_privdefena));
+    const expected_ctrl: u32 = @as(u32, @intCast(soc.mpu.ra8_mpu_ctrl_enable)) |
+        @as(u32, @intCast(soc.mpu.ra8_mpu_ctrl_privdefena));
     try std.testing.expectEqual(expected_ctrl, s.CTRL);
 
     try std.testing.expectEqual(@as(u32, app_region_count - 1), s.RNR);
@@ -67,11 +72,11 @@ test "mpu_boot_map_hal: apply_boot_map installs the map + enables MPU" {
 
 test "mpu_boot_map_hal: step-1 verdict is FAIL when MPU never enabled" {
     appResetWorld(app_mpu_dregion);
-    try std.testing.expectEqual(false, c.ra8_mpu_is_enabled());
+    try std.testing.expectEqual(false, (ra8_mpu.abi.ra8_mpu_is_enabled() != 0));
 }
 
 test "mpu_boot_map_hal: apply fails + MPU stays off on too few regions" {
     appResetWorld(app_mpu_few);
-    try std.testing.expectEqual(c.invalid_arg, c.ra8_mpu_apply_boot_map());
-    try std.testing.expectEqual(false, c.ra8_mpu_is_enabled());
+    try std.testing.expectEqual(err.invalid_arg, ra8_mpu.abi.ra8_mpu_apply_boot_map());
+    try std.testing.expectEqual(false, (ra8_mpu.abi.ra8_mpu_is_enabled() != 0));
 }

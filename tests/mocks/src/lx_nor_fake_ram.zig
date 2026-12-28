@@ -2,6 +2,10 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! RAM-backed LevelX NOR driver for host tests.
+//!
+//! W5C boundary: the four internal driver callbacks (`internalRead`,
+//! `internalWrite`, `internalBlockErase`, `internalBlockErasedVerify`) keep
+//! `callconv(.c)` to match `lx_abi_types.LX_NOR_FLASH` callback pointer types.
 
 const lx = @import("lx_abi_types");
 
@@ -65,7 +69,7 @@ fn internalBlockErasedVerify(block: lx.ULONG) callconv(.c) lx.UINT {
     return lx.lx_success;
 }
 
-export fn lx_nor_fake_ram_init(nor_flash: ?*lx.LX_NOR_FLASH) callconv(.c) lx.UINT {
+pub fn init(nor_flash: ?*lx.LX_NOR_FLASH) lx.UINT {
     const nf = nor_flash orelse return lx.lx_error;
     nf.lx_nor_flash_base_address = &s_fake_backing;
     nf.lx_nor_flash_total_blocks = total_blocks;
@@ -78,13 +82,17 @@ export fn lx_nor_fake_ram_init(nor_flash: ?*lx.LX_NOR_FLASH) callconv(.c) lx.UIN
     return lx.lx_success;
 }
 
-export fn lx_nor_fake_ram_wipe() callconv(.c) void {
+pub fn wipe() void {
     s_fake_fail_writes = 0;
     for (&s_fake_backing) |*w| {
         w.* = erased_word;
     }
 }
 
-export fn lx_nor_fake_ram_fail_writes(count: lx.UINT) callconv(.c) void {
+pub fn failWrites(count: lx.UINT) void {
     s_fake_fail_writes = count;
 }
+
+pub const lx_nor_fake_ram_init = init;
+pub const lx_nor_fake_ram_wipe = wipe;
+pub const lx_nor_fake_ram_fail_writes = failWrites;

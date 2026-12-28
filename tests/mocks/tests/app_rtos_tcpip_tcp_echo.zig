@@ -4,7 +4,12 @@
 //! Integration test: ra8_eth NIC bring-up under the NetX-Duo demo.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
+const fw_err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
+const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
+const board = @import("ra8_board_ek_ra8d2");
+const defs = @import("mock_test_defs.zig");
 const fw_core = @import("fw_core");
 
 const sys_oscsf_all_ready: u8 = 0xFF;
@@ -22,17 +27,17 @@ fn testNetxEthEventCb(ctx: ?*anyopaque, event_mask: u32) callconv(.c) void {
 }
 
 fn resetWorld() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = c.ra8_eth_close();
-    _ = c.ra8_eth_deinit();
+    _ = hal.abi.ra8_eth_close();
+    _ = hal.abi.ra8_eth_deinit();
     last_eth_event_mask = 0;
     last_eth_event_ctx = null;
-    c.ra8_sys_oscsf().* = sys_oscsf_all_ready;
+    soc.system.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
-fn makeNetxCfg() c.Ra8EthCfg {
-    var cfg: c.Ra8EthCfg = .{};
+fn makeNetxCfg() defs.Ra8EthCfg {
+    var cfg: defs.Ra8EthCfg = .{};
     @memcpy(&cfg.mac_address, &test_netx_mac);
     cfg.channel = 0;
     cfg.num_tx_descriptors = 0;
@@ -43,53 +48,53 @@ fn makeNetxCfg() c.Ra8EthCfg {
 
 test "netx_tcp_echo: cgc_init + board_ethernet_init" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
-    try std.testing.expectEqual(c.ok, c.ra8_board_ethernet_init());
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(fw_err.ok, board.abi.ra8_board_ethernet_init());
 }
 
 // MC/DC: Compound decision `cfg == NULL || channel out of range` (all-valid vector).
 test "netx_tcp_echo: ra8_eth_open at NetX MAC" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
     const cfg = makeNetxCfg();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 }
 
 test "netx_tcp_echo: attach event handler" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
     const cfg = makeNetxCfg();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 
-    c.ra8_eth_attach_handler(testNetxEthEventCb, @ptrFromInt(eth_handler_ctx_token));
+    hal.abi.ra8_eth_attach_handler(testNetxEthEventCb, @ptrFromInt(eth_handler_ctx_token));
 }
 
 // MC/DC: Decision `out_stats == NULL` (non-NULL vector).
 test "netx_tcp_echo: get_stats returns ok" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
     const cfg = makeNetxCfg();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 
-    var stats: c.Ra8EthStats = .{};
-    const err = c.ra8_eth_get_stats(&stats);
-    try std.testing.expect(err == c.ok or err == c.not_initialized);
+    var stats: defs.Ra8EthStats = .{};
+    const err = hal.abi.ra8_eth_get_stats(&stats);
+    try std.testing.expect(err == fw_err.ok or err == fw_err.not_initialized);
 }
 
 // MC/DC: Compound decision `out_mask == NULL` / `mask == 0` (non-NULL / non-zero vector).
 test "netx_tcp_echo: status get + clear" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
     const cfg = makeNetxCfg();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 
     var mask: u32 = event_mask_all;
-    try std.testing.expectEqual(c.ok, c.ra8_eth_get_status(&mask));
-    try std.testing.expectEqual(c.ok, c.ra8_eth_clear_status(mask));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_get_status(&mask));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_clear_status(mask));
 }
 
 test "netx_tcp_echo: attach with NULL fn detaches" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.ra8_eth_init());
-    c.ra8_eth_attach_handler(null, null);
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
+    hal.abi.ra8_eth_attach_handler(null, null);
 }

@@ -5,7 +5,9 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/rng_demo/src/main.
 
 const std = @import("std");
-const c = @import("mocks_part2_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const fw_crypto = @import("fw_crypto");
 
 const hex_digit_span: u8 = 10;
 const t_rng_bytes_per_line: u8 = 32;
@@ -21,15 +23,15 @@ fn bannerNibble(nibble: u8) u8 {
 }
 
 fn resetWorld() void {
-    _ = c.fw_crypto_deinit();
+    _ = fw_crypto.abi.fw_crypto_deinit();
 }
 
 test "rng_demo: init + random(32) ok" {
     _ = t_rng_nibble_shift;
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.fw_crypto_init());
+    try std.testing.expectEqual(err.ok, fw_crypto.abi.fw_crypto_init());
     var buf: [t_rng_bytes_per_line]u8 = @splat(0);
-    try std.testing.expectEqual(c.ok, c.fw_crypto_random(@ptrCast(&buf[0]), buf.len));
+    try std.testing.expectEqual(err.ok, fw_crypto.abi.fw_crypto_random(@ptrCast(&buf[0]), buf.len));
     var accum: u8 = 0;
     for (buf) |b| {
         accum |= b;
@@ -41,25 +43,25 @@ test "rng_demo: random before init rejected" {
     resetWorld();
     var buf: [t_rng_bytes_per_line]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.not_initialized,
-        c.fw_crypto_random(@ptrCast(&buf[0]), buf.len),
+        err.not_initialized,
+        fw_crypto.abi.fw_crypto_random(@ptrCast(&buf[0]), buf.len),
     );
 }
 
 test "rng_demo: NULL out rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.fw_crypto_init());
+    try std.testing.expectEqual(err.ok, fw_crypto.abi.fw_crypto_init());
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.fw_crypto_random(null, t_rng_bytes_per_line),
+        err.invalid_arg,
+        fw_crypto.abi.fw_crypto_random(null, t_rng_bytes_per_line),
     );
 }
 
 test "rng_demo: zero len rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.ok, c.fw_crypto_init());
+    try std.testing.expectEqual(err.ok, fw_crypto.abi.fw_crypto_init());
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(c.invalid_size, c.fw_crypto_random(@ptrCast(&buf[0]), 0));
+    try std.testing.expectEqual(err.invalid_size, fw_crypto.abi.fw_crypto_random(@ptrCast(&buf[0]), 0));
 }
 
 test "rng_demo: nibble_to_hex digit + alpha branches" {

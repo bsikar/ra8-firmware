@@ -3,17 +3,23 @@
 
 //! Host-test interrupt-injection shim implementation.
 
-const c = @import("mocks_src_api");
+const err = @import("fw_core").err;
+const hal = @import("ra8_hal");
 
-export fn ra8_fake_irq_fire(event: c.Ra8ElcEvent) callconv(.c) c.Ra8Err {
-    var slot: u16 = @intCast(c.ra8_isr_slot_none);
-    const err = c.ra8_isr_lookup_slot(event, &slot);
-    if (err != c.ok) {
-        return err;
+pub const Err = err.Err;
+pub const isr_slot_none: u16 = 0xFFFF;
+
+pub fn fire(event: u16) Err {
+    var slot: u16 = isr_slot_none;
+    const rc = hal.abi.ra8_isr_lookup_slot(event, &slot);
+    if (rc != err.ok) {
+        return rc;
     }
-    if (slot == @as(u16, @intCast(c.ra8_isr_slot_none))) {
-        return c.not_found;
+    if (slot == isr_slot_none) {
+        return err.not_found;
     }
-    c.ra8_isr_dispatch(slot);
-    return c.ok;
+    hal.abi.ra8_isr_dispatch(slot);
+    return err.ok;
 }
+
+pub const ra8_fake_irq_fire = fire;

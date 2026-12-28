@@ -2,17 +2,95 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Modelled ESP32-C6 co-processor behind `fw_c6link`, using native
-//! `ra8_c6proto.{schema,codec_rpc}` (zero protobuf-c dependency).
+//! `fw_c6link.proto.{schema,codec_rpc,spi_frame}` (zero C-ABI exports/externs).
+//!
+//! W5C boundary: the three `fw_c6link.Transport` callbacks (`internalTransfer`,
+//! `internalHandshake`, `internalDelay`) keep `callconv(.c)` until
+//! `libs/net/fw_c6link/src/internal/c6link_types.zig` drops `callconv(.c)` on
+//! `Transport` function pointers.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
-const c = @import("mocks_src_api");
-const c6m = @import("c6_model_api").forC(c);
+const err = @import("fw_core").err;
+const fw_c6link = @import("fw_c6link");
 
-const schema = ra8_c6proto.schema;
-const codec_rpc = ra8_c6proto.codec_rpc;
+const schema = fw_c6link.proto.schema;
+const codec_rpc = fw_c6link.proto.codec_rpc;
+const spi_frame = fw_c6link.proto.spi_frame;
+const wire = fw_c6link.lib.wire;
 
-var s_c6: c6m.Ra8C6Model = .{};
+pub const c6m_queue: u32 = 10;
+pub const c6m_seen: u32 = 16;
+pub const c6m_fw_major: u32 = 2;
+pub const c6m_fw_minor: u32 = 12;
+pub const c6m_fw_patch: u32 = 11;
+pub const c6m_chip_id: u32 = 0x0D;
+pub const c6m_channel: u32 = 6;
+pub const c6m_reason: u32 = 15;
+pub const c6m_rssi_mag: u32 = 55;
+pub const c6m_eth_len: u32 = 64;
+pub const c6m_wifi_ev: u32 = 2;
+pub const c6m_bssid_first: u32 = 2;
+pub const c6m_mac_first: u32 = 9;
+pub const c6m_eth_first: u32 = 0x80;
+pub const c6m_caps_bytes: u32 = 17;
+pub const c6m_scan_count: u32 = 2;
+pub const c6m_scan_alt_ch: u32 = 11;
+pub const c6m_scan_alt_rssi: u32 = 62;
+pub const c6m_scan_wpa2: u32 = 3;
+pub const c6m_scan_alt_first: u32 = 3;
+pub const c6m_hci_cap: u32 = 264;
+
+pub const c6m_esp_fail: i32 = -1;
+pub const c6m_esp_invalid_state: i32 = 0x103;
+
+const frame_bytes: u16 = fw_c6link.types.ra8_c6link_frame_bytes;
+const header_bytes: u16 = fw_c6link.types.ra8_c6link_header_bytes;
+const max_payload: u16 = fw_c6link.types.ra8_c6link_max_payload;
+const ssid_max: usize = 32;
+const pass_max: usize = 64;
+
+const esp_sta_if: u8 = 1;
+const esp_serial_if: u8 = 3;
+const esp_hci_if: u8 = 4;
+const esp_priv_if: u8 = 5;
+
+pub const Ra8C6Model = extern struct {
+    handshake: bool = false,
+    fail_transfer: bool = false,
+    fail_req: u32 = 0,
+    wrong_uid: bool = false,
+    wrong_id: bool = false,
+    mute: bool = false,
+    silent_boot: bool = false,
+    silent_scan: bool = false,
+    scan_empty: bool = false,
+    hs_quiet_polls: u16 = 0,
+    transfers: u16 = 0,
+    delays: u32 = 0,
+    last_delay_ms: u16 = 0,
+    seen: [c6m_seen]u32 = @splat(0),
+    seen_n: u8 = 0,
+    bt_already_inited: bool = false,
+    bt_inited: bool = false,
+    bt_enabled: bool = false,
+    ssid: [ssid_max + 1]u8 = @splat(0),
+    ssid_len: u8 = 0,
+    pass: [pass_max + 1]u8 = @splat(0),
+    pass_len: u8 = 0,
+    caps_seen: bool = false,
+    caps: [c6m_caps_bytes]u8 = @splat(0),
+    caps_len: u8 = 0,
+    eth_tx_len: u16 = 0,
+    eth_tx: [c6m_eth_len]u8 = @splat(0),
+    hci_tx_len: u16 = 0,
+    hci_tx_pkt_type: u8 = 0,
+    hci_tx: [c6m_hci_cap]u8 = @splat(0),
+    queue: [c6m_queue][frame_bytes]u8 = @splat(@splat(0)),
+    head: u8 = 0,
+    tail: u8 = 0,
+};
+
+var s_c6: Ra8C6Model = .{};
 
 fn assertCond(ok: bool, msg: []const u8) void {
     if (!ok) {
@@ -21,46 +99,46 @@ fn assertCond(ok: bool, msg: []const u8) void {
     }
 }
 
-export fn ra8_c6_model() callconv(.c) *c6m.Ra8C6Model {
+pub fn model() *Ra8C6Model {
     return &s_c6;
 }
 
-export fn ra8_c6_model_reset() callconv(.c) void {
+pub fn reset() void {
     s_c6 = .{};
     s_c6.handshake = true;
 }
 
-export fn ra8_c6_model_slot() callconv(.c) ?[*]u8 {
+pub fn slot() ?[*]u8 {
     if (s_c6.head > 0 and s_c6.head == s_c6.tail) {
         s_c6.head = 0;
         s_c6.tail = 0;
-    } else if (s_c6.head > 0 and s_c6.tail >= c6m.c6m_queue) {
+    } else if (s_c6.head > 0 and s_c6.tail >= c6m_queue) {
         const rem: u8 = s_c6.tail - s_c6.head;
-        const bytes: usize = @as(usize, rem) * @as(usize, c.ra8_c6link_frame_bytes);
+        const bytes: usize = @as(usize, rem) * @as(usize, frame_bytes);
         const dst: [*]u8 = @ptrCast(&s_c6.queue[0]);
         const src: [*]const u8 = @ptrCast(&s_c6.queue[s_c6.head]);
         std.mem.copyForwards(u8, dst[0..bytes], src[0..bytes]);
         s_c6.head = 0;
         s_c6.tail = rem;
     }
-    if (s_c6.tail >= c6m.c6m_queue) return null;
-    const slot: [*]u8 = &s_c6.queue[s_c6.tail];
+    if (s_c6.tail >= c6m_queue) return null;
+    const out: [*]u8 = &s_c6.queue[s_c6.tail];
     s_c6.tail += 1;
-    @memset(slot[0..c.ra8_c6link_frame_bytes], 0);
-    return slot;
+    @memset(out[0..frame_bytes], 0);
+    return out;
 }
 
 fn internalEmit(msg: *const schema.RpcMessage) void {
-    const slot = ra8_c6_model_slot() orelse return;
-    const payload: [*]u8 = slot + c.ra8_c6link_header_bytes;
+    const out_slot = slot() orelse return;
+    const payload: [*]u8 = out_slot + header_bytes;
     const packed_len = codec_rpc.encodedRpcSize(msg) catch {
         assertCond(false, "encodedRpcSize");
         unreachable;
     };
     var body_at: u16 = 0;
     assertCond(
-        c.priv_c6link_tlv_open(payload, c.ra8_c6link_max_payload, @intCast(packed_len), &body_at) == c.ok,
-        "priv_c6link_tlv_open",
+        wire.tlvOpen(payload, max_payload, @intCast(packed_len), &body_at) == err.ok,
+        "tlvOpen",
     );
     const out = (payload + body_at)[0..packed_len];
     const enc = codec_rpc.encodeRpc(msg, out) catch {
@@ -68,7 +146,7 @@ fn internalEmit(msg: *const schema.RpcMessage) void {
         unreachable;
     };
     assertCond(enc.len == packed_len, "encodeRpc len");
-    c.priv_c6link_frame_seal(slot, c.ESP_SERIAL_IF, 0, @intCast(@as(u32, body_at) + @as(u32, @intCast(packed_len))));
+    wire.frameSeal(out_slot, esp_serial_if, 0, @intCast(@as(u32, body_at) + @as(u32, @intCast(packed_len))));
 }
 
 fn makeBssid(first: u8) schema.BoundedBytes(6) {
@@ -79,108 +157,108 @@ fn makeBssid(first: u8) schema.BoundedBytes(6) {
 
 fn makeMacDesc() schema.BoundedBytes(18) {
     var octets: [6]u8 = undefined;
-    for (0..6) |i| octets[i] = @intCast(c6m.c6m_mac_first - i);
+    for (0..6) |i| octets[i] = @intCast(c6m_mac_first - i);
     return schema.BoundedBytes(18).fromSlice(&octets) catch unreachable;
 }
 
 fn makeApRecord0() schema.WifiApRecord {
     var rec: schema.WifiApRecord = .{
-        .primary = c6m.c6m_channel,
-        .rssi = -@as(i32, @intCast(c6m.c6m_rssi_mag)),
-        .authmode = @intCast(c6m.c6m_scan_wpa2),
+        .primary = c6m_channel,
+        .rssi = -@as(i32, @intCast(c6m_rssi_mag)),
+        .authmode = @intCast(c6m_scan_wpa2),
     };
     rec.ssid.copyFrom("benc") catch unreachable;
     var mac: [6]u8 = undefined;
-    for (0..6) |i| mac[i] = @intCast(c6m.c6m_mac_first - i);
+    for (0..6) |i| mac[i] = @intCast(c6m_mac_first - i);
     rec.bssid.copyFrom(&mac) catch unreachable;
     return rec;
 }
 
 fn makeApRecord1() schema.WifiApRecord {
     var rec: schema.WifiApRecord = .{
-        .primary = c6m.c6m_scan_alt_ch,
-        .rssi = -@as(i32, @intCast(c6m.c6m_scan_alt_rssi)),
+        .primary = c6m_scan_alt_ch,
+        .rssi = -@as(i32, @intCast(c6m_scan_alt_rssi)),
         .authmode = 0,
     };
     rec.ssid.copyFrom("ra8b") catch unreachable;
-    rec.bssid = makeBssid(c6m.c6m_scan_alt_first);
+    rec.bssid = makeBssid(c6m_scan_alt_first);
     return rec;
 }
 
-export fn ra8_c6_model_emit_boot() callconv(.c) void {
+pub fn emitBoot() void {
     const msg = schema.RpcMessage.initEvent(0, .{ .esp_init = .{} });
     internalEmit(&msg);
 }
 
-export fn ra8_c6_model_emit_connected() callconv(.c) void {
+pub fn emitConnected() void {
     var inner: schema.WifiEventStaConnected = .{
-        .bssid = makeBssid(c6m.c6m_bssid_first),
-        .channel = c6m.c6m_channel,
+        .bssid = makeBssid(c6m_bssid_first),
+        .channel = c6m_channel,
     };
     inner.ssid.copyFrom("benc") catch unreachable;
     const msg = schema.RpcMessage.initEvent(0, .{ .sta_connected = .{ .sta_connected = inner } });
     internalEmit(&msg);
 }
 
-export fn ra8_c6_model_emit_wifi_event() callconv(.c) void {
+pub fn emitWifiEvent() void {
     const msg = schema.RpcMessage.initEvent(0, .{ .wifi_event_no_args = .{
-        .event_id = @intCast(c6m.c6m_wifi_ev),
+        .event_id = @intCast(c6m_wifi_ev),
     } });
     internalEmit(&msg);
 }
 
-export fn ra8_c6_model_emit_disconnected() callconv(.c) void {
+pub fn emitDisconnected() void {
     var inner: schema.WifiEventStaDisconnected = .{
-        .bssid = makeBssid(c6m.c6m_bssid_first),
-        .reason = c6m.c6m_reason,
-        .rssi = -@as(i32, @intCast(c6m.c6m_rssi_mag)),
+        .bssid = makeBssid(c6m_bssid_first),
+        .reason = c6m_reason,
+        .rssi = -@as(i32, @intCast(c6m_rssi_mag)),
     };
     inner.ssid.copyFrom("benc") catch unreachable;
     const msg = schema.RpcMessage.initEvent(0, .{ .sta_disconnected = .{ .sta_disconnected = inner } });
     internalEmit(&msg);
 }
 
-export fn ra8_c6_model_emit_scan_done(count: u32) callconv(.c) void {
+pub fn emitScanDone(count: u32) void {
     const msg = schema.RpcMessage.initEvent(0, .{ .sta_scan_done = .{
         .scan_done = .{ .status = 0, .number = count, .scan_id = 1 },
     } });
     internalEmit(&msg);
 }
 
-export fn ra8_c6_model_emit_eth() callconv(.c) void {
-    const slot = ra8_c6_model_slot() orelse return;
-    for (0..c6m.c6m_eth_len) |i| {
-        slot[c.ra8_c6link_header_bytes + i] = @intCast(c6m.c6m_eth_first + i);
+pub fn emitEth() void {
+    const out_slot = slot() orelse return;
+    for (0..c6m_eth_len) |i| {
+        out_slot[header_bytes + i] = @intCast(c6m_eth_first + i);
     }
-    c.priv_c6link_frame_seal(slot, c.ESP_STA_IF, 0, c6m.c6m_eth_len);
+    wire.frameSeal(out_slot, esp_sta_if, 0, c6m_eth_len);
 }
 
-export fn ra8_c6_model_emit_hci(h4_pkt: ?[*]const u8, len: u16) callconv(.c) void {
+pub fn emitHci(h4_pkt: ?[*]const u8, len: u16) void {
     const pkt = h4_pkt orelse return;
-    if (len == 0 or len > c.ra8_c6link_max_payload) return;
-    const slot = ra8_c6_model_slot() orelse return;
-    @memcpy((slot + c.ra8_c6link_header_bytes)[0..len], pkt[0..len]);
-    c.priv_c6link_frame_seal(slot, c.ESP_HCI_IF, 0, len);
+    if (len == 0 or len > max_payload) return;
+    const out_slot = slot() orelse return;
+    @memcpy((out_slot + header_bytes)[0..len], pkt[0..len]);
+    wire.frameSeal(out_slot, esp_hci_if, 0, len);
 }
 
-export fn ra8_c6_model_emit_hollow_events() callconv(.c) void {
+pub fn emitHollowEvents() void {
     const first = schema.RpcMessage.initEvent(0, .{ .sta_connected = .{} });
     internalEmit(&first);
     const second = schema.RpcMessage.initEvent(0, .{ .sta_disconnected = .{} });
     internalEmit(&second);
 }
 
-export fn ra8_c6_model_emit_unmodelled_event() callconv(.c) void {
+pub fn emitUnmodelledEvent() void {
     const msg = schema.RpcMessage.initEvent(0, .{ .heartbeat = .{} });
     internalEmit(&msg);
 }
 
-export fn ra8_c6_model_emit_inbound_request() callconv(.c) void {
+pub fn emitInboundRequest() void {
     const msg = schema.RpcMessage.initCmd(1, .get_coprocessor_fw_version);
     internalEmit(&msg);
 }
 
-export fn ra8_c6_model_emit_stray() callconv(.c) void {
+pub fn emitStray() void {
     const msg = schema.RpcMessage.initResp(1, .{ .get_coprocessor_fw_version = .{} });
     internalEmit(&msg);
 }
@@ -221,9 +299,9 @@ fn internalBtFeature(command: schema.RpcFeatureCommand) i32 {
                 s_c6.bt_already_inited = false;
                 s_c6.bt_inited = true;
                 s_c6.bt_enabled = true;
-                break :blk c6m.c6m_esp_invalid_state;
+                break :blk c6m_esp_invalid_state;
             }
-            if (s_c6.bt_inited) break :blk c6m.c6m_esp_invalid_state;
+            if (s_c6.bt_inited) break :blk c6m_esp_invalid_state;
             s_c6.bt_inited = true;
             s_c6.bt_enabled = false;
             break :blk 0;
@@ -241,7 +319,7 @@ fn internalBtFeature(command: schema.RpcFeatureCommand) i32 {
             s_c6.bt_enabled = false;
             break :blk 0;
         },
-        else => c6m.c6m_esp_fail,
+        else => c6m_esp_fail,
     };
 }
 
@@ -250,10 +328,10 @@ fn buildResponse(req: *const schema.RpcMessage, resp: i32) ?schema.CtrlResp {
         .req_get_coprocessor_fw_version => blk: {
             var fw: schema.CtrlResp = .{ .get_coprocessor_fw_version = .{
                 .resp = resp,
-                .major1 = c6m.c6m_fw_major,
-                .minor1 = c6m.c6m_fw_minor,
-                .patch1 = c6m.c6m_fw_patch,
-                .chip_id = c6m.c6m_chip_id,
+                .major1 = c6m_fw_major,
+                .minor1 = c6m_fw_minor,
+                .patch1 = c6m_fw_patch,
+                .chip_id = c6m_chip_id,
             } };
             fw.get_coprocessor_fw_version.idf_target.copyFrom("esp32c6") catch unreachable;
             break :blk fw;
@@ -271,7 +349,7 @@ fn buildResponse(req: *const schema.RpcMessage, resp: i32) ?schema.CtrlResp {
         .req_wifi_scan_start => .{ .wifi_scan_start = .{ .resp = resp } },
         .req_wifi_scan_get_ap_num => .{ .wifi_scan_get_ap_num = .{
             .resp = resp,
-            .number = if (s_c6.scan_empty) 0 else @intCast(c6m.c6m_scan_count),
+            .number = if (s_c6.scan_empty) 0 else @intCast(c6m_scan_count),
         } },
         .req_wifi_scan_get_ap_records => blk: {
             const asked: i32 = switch (req.payload) {
@@ -281,7 +359,7 @@ fn buildResponse(req: *const schema.RpcMessage, resp: i32) ?schema.CtrlResp {
                 },
                 else => 0,
             };
-            const avail: usize = if (s_c6.scan_empty) 0 else c6m.c6m_scan_count;
+            const avail: usize = if (s_c6.scan_empty) 0 else c6m_scan_count;
             const give: usize = if (asked > 0 and @as(usize, @intCast(asked)) < avail) @intCast(asked) else avail;
             var body: schema.CtrlResp = .{ .wifi_scan_get_ap_records = .{
                 .resp = resp,
@@ -306,12 +384,12 @@ fn buildResponse(req: *const schema.RpcMessage, resp: i32) ?schema.CtrlResp {
                             verdict = if (fc.feature == .bluetooth)
                                 internalBtFeature(fc.command)
                             else
-                                c6m.c6m_esp_fail;
+                                c6m_esp_fail;
                         }
                     },
-                    else => verdict = c6m.c6m_esp_fail,
+                    else => verdict = c6m_esp_fail,
                 },
-                else => verdict = c6m.c6m_esp_fail,
+                else => verdict = c6m_esp_fail,
             }
             break :blk .{ .feature_control = .{
                 .resp = verdict,
@@ -326,13 +404,13 @@ fn buildResponse(req: *const schema.RpcMessage, resp: i32) ?schema.CtrlResp {
 
 fn internalAnswer(req: *const schema.RpcMessage) void {
     const req_id: u32 = @backingInt(req.msg_id);
-    if (s_c6.seen_n < c6m.c6m_seen) {
+    if (s_c6.seen_n < c6m_seen) {
         s_c6.seen[s_c6.seen_n] = req_id;
         s_c6.seen_n += 1;
     }
     if (s_c6.mute or !s_c6.caps_seen) return;
 
-    const resp: i32 = if (s_c6.fail_req == req_id) c6m.c6m_esp_fail else 0;
+    const resp: i32 = if (s_c6.fail_req == req_id) c6m_esp_fail else 0;
     if (req.msg_id == .req_wifi_set_config) internalTakeConfig(req);
 
     const payload = buildResponse(req, resp) orelse return;
@@ -342,7 +420,7 @@ fn internalAnswer(req: *const schema.RpcMessage) void {
     internalEmit(&out);
 
     if (req.msg_id == .req_wifi_scan_start and resp == 0 and !s_c6.wrong_id and !s_c6.wrong_uid and !s_c6.silent_scan) {
-        ra8_c6_model_emit_scan_done(if (s_c6.scan_empty) 0 else c6m.c6m_scan_count);
+        emitScanDone(if (s_c6.scan_empty) 0 else c6m_scan_count);
     }
 }
 
@@ -365,13 +443,9 @@ const PayloadHeader = struct {
 };
 
 fn internalVerifyFraming(tx: [*]const u8, hdr: PayloadHeader) void {
-    var copy: [c.ra8_c6link_frame_bytes]u8 = undefined;
-    @memcpy(&copy, tx[0..copy.len]);
-    copy[6] = 0;
-    copy[7] = 0;
-    const total_len: u16 = @intCast(hdr.offset + hdr.len);
-    assertCond(hdr.checksum == c.compute_checksum(&copy, total_len), "checksum");
-    assertCond(c.ra8_c6link_header_bytes == hdr.offset, "header_bytes == offset");
+    const total_len: usize = @as(usize, hdr.offset) + @as(usize, hdr.len);
+    assertCond(hdr.checksum == spi_frame.checksumAsZeroed(tx[0..frame_bytes], total_len), "checksum");
+    assertCond(header_bytes == hdr.offset, "header_bytes == offset");
 }
 
 fn internalObserve(tx: [*]const u8) void {
@@ -379,32 +453,32 @@ fn internalObserve(tx: [*]const u8) void {
     if (hdr.len == 0) return;
     internalVerifyFraming(tx, hdr);
 
-    if (hdr.if_type == c.ESP_STA_IF) {
+    if (hdr.if_type == esp_sta_if) {
         s_c6.eth_tx_len = hdr.len;
-        const take: usize = @min(hdr.len, c6m.c6m_eth_len);
+        const take: usize = @min(hdr.len, c6m_eth_len);
         @memcpy(s_c6.eth_tx[0..take], (tx + hdr.offset)[0..take]);
         return;
     }
-    if (hdr.if_type == c.ESP_HCI_IF) {
+    if (hdr.if_type == esp_hci_if) {
         s_c6.hci_tx_len = hdr.len;
         s_c6.hci_tx_pkt_type = hdr.hci_pkt_type;
-        const take: usize = @min(hdr.len, c6m.c6m_hci_cap);
+        const take: usize = @min(hdr.len, c6m_hci_cap);
         @memcpy(s_c6.hci_tx[0..take], (tx + hdr.offset)[0..take]);
         return;
     }
-    if (hdr.if_type == c.ESP_PRIV_IF) {
+    if (hdr.if_type == esp_priv_if) {
         s_c6.caps_seen = true;
-        const take: usize = @min(hdr.len, c6m.c6m_caps_bytes);
+        const take: usize = @min(hdr.len, c6m_caps_bytes);
         @memcpy(s_c6.caps[0..take], (tx + hdr.offset)[0..take]);
         s_c6.caps_len = @intCast(take);
-        if (!s_c6.silent_boot) ra8_c6_model_emit_boot();
+        if (!s_c6.silent_boot) emitBoot();
         return;
     }
-    if (hdr.if_type != c.ESP_SERIAL_IF) return;
+    if (hdr.if_type != esp_serial_if) return;
 
     var proto_len: u16 = 0;
-    const proto = c.priv_c6link_tlv_body(tx + hdr.offset, hdr.len, &proto_len);
-    assertCond(proto != null, "priv_c6link_tlv_body");
+    const proto = wire.tlvBody(tx + hdr.offset, hdr.len, &proto_len);
+    assertCond(proto != null, "tlvBody");
     const req = codec_rpc.decodeRpc(proto.?[0..proto_len]) catch {
         assertCond(false, "decodeRpc");
         unreachable;
@@ -413,10 +487,10 @@ fn internalObserve(tx: [*]const u8) void {
     internalAnswer(&req);
 }
 
-fn internalTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
+fn internalTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) err.Err {
     _ = ctx;
-    assertCond(len == c.ra8_c6link_frame_bytes, "frame_bytes == len");
-    if (s_c6.fail_transfer) return c.spi_error;
+    assertCond(len == frame_bytes, "frame_bytes == len");
+    if (s_c6.fail_transfer) return err.spi_error;
     s_c6.transfers += 1;
     if (s_c6.head < s_c6.tail) {
         @memcpy(rx.?[0..len], s_c6.queue[s_c6.head][0..len]);
@@ -426,10 +500,10 @@ fn internalTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) ca
             s_c6.tail = 0;
         }
     } else {
-        c.priv_c6link_frame_filler(rx);
+        wire.frameFiller(rx);
     }
     internalObserve(tx.?);
-    return c.ok;
+    return err.ok;
 }
 
 fn internalHandshake(ctx: ?*anyopaque) callconv(.c) bool {
@@ -447,10 +521,26 @@ fn internalDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     s_c6.last_delay_ms = ms;
 }
 
-export fn ra8_c6_model_bind(out: ?*c.FwC6linkTransport) callconv(.c) void {
+pub fn bind(out: ?*fw_c6link.Transport) void {
     const t = out orelse return;
     t.transfer = &internalTransfer;
     t.handshake_active = &internalHandshake;
     t.delay_ms = &internalDelay;
     t.ctx = &s_c6;
 }
+
+pub const ra8_c6_model = model;
+pub const ra8_c6_model_reset = reset;
+pub const ra8_c6_model_bind = bind;
+pub const ra8_c6_model_slot = slot;
+pub const ra8_c6_model_emit_boot = emitBoot;
+pub const ra8_c6_model_emit_connected = emitConnected;
+pub const ra8_c6_model_emit_wifi_event = emitWifiEvent;
+pub const ra8_c6_model_emit_disconnected = emitDisconnected;
+pub const ra8_c6_model_emit_scan_done = emitScanDone;
+pub const ra8_c6_model_emit_eth = emitEth;
+pub const ra8_c6_model_emit_hci = emitHci;
+pub const ra8_c6_model_emit_hollow_events = emitHollowEvents;
+pub const ra8_c6_model_emit_unmodelled_event = emitUnmodelledEvent;
+pub const ra8_c6_model_emit_inbound_request = emitInboundRequest;
+pub const ra8_c6_model_emit_stray = emitStray;
