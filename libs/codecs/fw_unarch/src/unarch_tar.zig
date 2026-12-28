@@ -59,8 +59,7 @@ pub const UnarchTarEntry = extern struct {
 
 /// tar_meta_t: overrides accumulated over one member's pax / GNU prelude.
 const Meta = struct {
-    name_buf: ?[*]u8 = null,
-    name_cap: u16 = 0,
+    name_buf: []u8 = &.{},
     name_len: u16 = 0,
     have_path: bool = false,
     size_ovr: u64 = 0,
@@ -123,8 +122,8 @@ fn internal_meta_consume(t: *UnarchTar, type_tag: u8, doff: u64, dsize: u64, met
         return fields.priv_unarch_tar_pax_parse(
             &s_tar_meta_scratch,
             dlen,
-            meta.name_buf,
-            meta.name_cap,
+            if (meta.name_buf.len > 0) meta.name_buf.ptr else null,
+            @intCast(meta.name_buf.len),
             &meta.name_len,
             &meta.have_path,
             &meta.size_ovr,
@@ -138,9 +137,9 @@ fn internal_meta_consume(t: *UnarchTar, type_tag: u8, doff: u64, dsize: u64, met
             break;
         }
     }
-    const want = @min(nlen, @as(usize, meta.name_cap));
+    const want = @min(nlen, meta.name_buf.len);
     if (want > 0) {
-        @memcpy(meta.name_buf.?[0..want], s_tar_meta_scratch[0..want]);
+        @memcpy(meta.name_buf[0..want], s_tar_meta_scratch[0..want]);
     }
     meta.name_len = @intCast(want);
     meta.have_path = true;
@@ -165,20 +164,20 @@ fn internal_ustar_name(block: *const [k_unarch_tar_block]u8, meta: *Meta) void {
     const p_len = internal_field_length(block, fields.k_ra8_tar_off_prefix, fields.k_ra8_tar_len_prefix);
     var used: usize = 0;
     if (p_len > 0) {
-        const pw = @min(p_len, @as(usize, meta.name_cap));
+        const pw = @min(p_len, meta.name_buf.len);
         if (pw > 0) {
-            @memcpy(meta.name_buf.?[0..pw], block[fields.k_ra8_tar_off_prefix..][0..pw]);
+            @memcpy(meta.name_buf[0..pw], block[fields.k_ra8_tar_off_prefix..][0..pw]);
         }
         used = pw;
-        if (used < meta.name_cap) {
-            meta.name_buf.?[used] = '/';
+        if (used < meta.name_buf.len) {
+            meta.name_buf[used] = '/';
             used += 1;
         }
     }
-    const room = @as(usize, meta.name_cap) - used;
+    const room = meta.name_buf.len - used;
     const nw = @min(n_len, room);
     if (nw > 0) {
-        @memcpy(meta.name_buf.?[used..][0..nw], block[fields.k_ra8_tar_off_name..][0..nw]);
+        @memcpy(meta.name_buf[used..][0..nw], block[fields.k_ra8_tar_off_name..][0..nw]);
     }
     meta.name_len = @intCast(used + nw);
 }
@@ -257,7 +256,7 @@ fn internal_finish_member(
 // ---- The public ABI ------------------------------------
 
 /// unarch_tar_probe: whether `len` bytes at `block` look like a tar header.
-pub export fn unarch_tar_probe(block: ?[*]const u8, len: usize) callconv(.c) bool {
+pub fn unarch_tar_probe(block: ?[*]const u8, len: usize) bool {
     if (block == null) {
         return false;
     }
@@ -273,13 +272,13 @@ pub export fn unarch_tar_probe(block: ?[*]const u8, len: usize) callconv(.c) boo
 /// unarch_tar_open: bind a backing to a walker and probe its first block.
 /// The policy is validated and the walk's budget initialised here; the
 /// budget then accumulates across every unarch_tar_next call.
-pub export fn unarch_tar_open(
+pub fn unarch_tar_open(
     t: ?*UnarchTar,
     read: ?unarch_read_fn,
     ctx: ?*anyopaque,
     size: u64,
     limits: ?*const Limits,
-) callconv(.c) u16 {
+) u16 {
     if (t == null) {
         return k_ra8_err_null_ptr;
     }
@@ -315,13 +314,13 @@ pub export fn unarch_tar_open(
 /// entry per returned member, so the whole enumeration is policy-bounded.
 /// All offset arithmetic is overflow-checked: a hostile size field cannot
 /// wrap the walk backwards.
-pub export fn unarch_tar_next(
+pub fn unarch_tar_next(
     t: ?*UnarchTar,
     off: u64,
     name_buf: ?[*]u8,
     name_cap: u16,
     out: ?*UnarchTarEntry,
-) callconv(.c) u16 {
+) u16 {
     if (t == null or out == null) {
         return k_ra8_err_null_ptr;
     }
@@ -333,7 +332,7 @@ pub export fn unarch_tar_next(
     if (name_cap > 0 and name_buf == null) {
         return k_ra8_err_null_ptr;
     }
-    var meta = Meta{ .name_buf = name_buf, .name_cap = name_cap };
+    var meta = Meta{ .name_buf = if (name_cap > 0) name_buf.?[0..name_cap] else &.{} };
     var cur = off;
     var m: u32 = 0;
     while (m <= k_unarch_tar_meta_max) : (m += 1) {
@@ -389,13 +388,13 @@ pub export fn unarch_tar_next(
 /// (data area outside the archive), a too-small buffer, or a truncated
 /// backing is rejected fail-closed; an empty member reads as ok with zero
 /// bytes.
-pub export fn unarch_tar_read(
+pub fn unarch_tar_read(
     t: ?*const UnarchTar,
     ent: ?*const UnarchTarEntry,
     buf: ?*anyopaque,
     cap: usize,
     got: ?*usize,
-) callconv(.c) u16 {
+) u16 {
     if (t == null or ent == null or buf == null or got == null) {
         return k_ra8_err_null_ptr;
     }

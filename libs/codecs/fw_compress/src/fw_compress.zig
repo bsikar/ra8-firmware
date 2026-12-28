@@ -7,7 +7,7 @@ const impl = @import("compress.zig");
 
 const Ra8Err = impl.Ra8Err;
 
-pub export fn fw_compress_scratch_size() callconv(.c) u32 {
+pub fn fw_compress_scratch_size() u32 {
     return impl.fw_compress_scratch_size();
 }
 
@@ -23,7 +23,7 @@ pub export fn fw_compress(
     return impl.fw_compress(src, src_len, out, out_cap, scratch, scratch_len, out_len);
 }
 
-pub export fn fw_compress_zlib(
+pub fn fw_compress_zlib(
     src: ?[*]const u8,
     src_len: u32,
     out: ?[*]u8,
@@ -31,7 +31,7 @@ pub export fn fw_compress_zlib(
     scratch: ?*anyopaque,
     scratch_len: u32,
     out_len: ?*u32,
-) callconv(.c) Ra8Err {
+) Ra8Err {
     return impl.fw_compress_zlib(src, src_len, out, out_cap, scratch, scratch_len, out_len);
 }
 

@@ -58,16 +58,11 @@ comptime {
     if (@as(u64, max_dim) * @as(u64, max_dim) * @as(u64, bytes_per_px) > std.math.maxInt(u32)) {
         @compileError("fw_webp_imgdec: a dim_max surface must not overflow a 32-bit byte count");
     }
-    // The facade takes its lengths as usize but converts the stride to c_int,
+    // The facade takes its lengths as usize and bounds the stride to i32,
     // so a request this adapter accepts must be expressible there.
     if (@sizeOf(usize) < @sizeOf(u32)) {
         @compileError("fw_webp_imgdec: a request length must fit a usize");
     }
-}
-
-/// Read one little-endian 32-bit word out of the container.
-fn le32(p: [*]const u8) u32 {
-    return @as(u32, p[0]) | (@as(u32, p[1]) << 8) | (@as(u32, p[2]) << 16) | (@as(u32, p[3]) << 24);
 }
 
 /// Verify the container and read its declared geometry, in one pass. Both
@@ -121,17 +116,17 @@ fn dstOk(req: *const Req, rows: u32, packed_row: u32, out_span: *u32, out_used: 
 /// extended file (VP8X) sets the ALPH feature flag, a lossless file (VP8L)
 /// sets alpha_is_used in its packed word, and a plain lossy `VP8 ` stream has
 /// no alpha at all.
-fn hadAlpha(bytes: [*]const u8, count: u32) bool {
-    if (count < body_ofs) {
+fn hadAlpha(bytes: []const u8) bool {
+    if (bytes.len < body_ofs) {
         return false;
     }
-    const t = bytes + @as(usize, chunk_ofs);
+    const t = bytes[chunk_ofs..][0..4];
     if (t[0] == 'V' and t[1] == 'P' and t[2] == '8') {
-        if (t[3] == 'X' and count >= vp8x_min) {
-            return (bytes[@as(usize, vp8x_flag_ofs)] & alpha_bit) != 0;
+        if (t[3] == 'X' and bytes.len >= vp8x_min) {
+            return (bytes[vp8x_flag_ofs] & alpha_bit) != 0;
         }
-        if (t[3] == 'L' and count >= vp8l_min and bytes[@as(usize, body_ofs)] == l8_sig) {
-            const word = le32(bytes + @as(usize, body_ofs) + 1);
+        if (t[3] == 'L' and bytes.len >= vp8l_min and bytes[body_ofs] == l8_sig) {
+            const word = std.mem.readInt(u32, bytes[body_ofs + 1 ..][0..4], .little);
             return ((word >> l8_shift) & 1) != 0;
         }
     }
@@ -211,7 +206,7 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u
         .used_bytes = used,
         .format = req.format,
         .pixel = req.want,
-        .had_alpha = hadAlpha(req.bytes.?, req.byte_count),
+        .had_alpha = hadAlpha(req.bytes.?[0..req.byte_count]),
     };
     return ok;
 }

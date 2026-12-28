@@ -6,8 +6,6 @@ const imgdec = @import("codec");
 const abi = @import("fw_imgdec_codec_abi");
 const fixtures = @import("fixtures.zig");
 
-extern fn fw_imgdec_bind(out: ?*abi.Handle, scratch: ?*abi.Scratch) callconv(.c) u16;
-
 test "fw_imgdec_bind caps, sniffed PNG/JPEG decode, high-water, and error mapping" {
     var backing: [128 * 1024]u8 align(16) = undefined;
     var c_scratch = abi.Scratch{
@@ -17,13 +15,13 @@ test "fw_imgdec_bind caps, sniffed PNG/JPEG decode, high-water, and error mappin
     var handle: abi.Handle = .{};
 
     // Null / invalid bind checks
-    try std.testing.expectEqual(abi.Err.null_ptr, fw_imgdec_bind(null, &c_scratch));
-    try std.testing.expectEqual(abi.Err.null_ptr, fw_imgdec_bind(&handle, null));
+    try std.testing.expectEqual(abi.Err.null_ptr, abi.fw_imgdec_bind(null, &c_scratch));
+    try std.testing.expectEqual(abi.Err.null_ptr, abi.fw_imgdec_bind(&handle, null));
     var empty_scratch: abi.Scratch = .{};
-    try std.testing.expectEqual(abi.Err.invalid_arg, fw_imgdec_bind(&handle, &empty_scratch));
+    try std.testing.expectEqual(abi.Err.invalid_arg, abi.fw_imgdec_bind(&handle, &empty_scratch));
 
     // Valid bind
-    try std.testing.expectEqual(abi.Err.ok, fw_imgdec_bind(&handle, &c_scratch));
+    try std.testing.expectEqual(abi.Err.ok, abi.fw_imgdec_bind(&handle, &c_scratch));
     try std.testing.expect(handle.iface != null);
     try std.testing.expect(handle.ctx != null);
 

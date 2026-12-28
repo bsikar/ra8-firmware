@@ -70,10 +70,9 @@ comptime {
 }
 
 const CompressCtx = struct {
-    out: [*]u8,
-    cap: u32,
+    out: []u8,
     len: u32,
-    overflow: u8,
+    overflow: bool,
 };
 
 fn internal_compress_put(buf: ?*const anyopaque, len: i32, user: ?*anyopaque) callconv(.c) i32 {
@@ -81,8 +80,8 @@ fn internal_compress_put(buf: ?*const anyopaque, len: i32, user: ?*anyopaque) ca
     if (len == 0) return 1;
     const c: *CompressCtx = @ptrCast(@alignCast(user.?));
     const n: u32 = @intCast(len);
-    if (n > c.cap - c.len) {
-        c.overflow = 1;
+    if (n > c.out.len - c.len) {
+        c.overflow = true;
         return 0;
     }
     const src: [*]const u8 = @ptrCast(buf.?);
@@ -109,16 +108,15 @@ fn internal_compress_validate(
 fn internal_compress_drive(
     d: *tdefl_compressor,
     ctx: *CompressCtx,
-    src: [*]const u8,
-    src_len: u32,
+    src: []const u8,
     flags: i32,
     out_len: *u32,
 ) Ra8Err {
     if (fw_deflate_init(d, internal_compress_put, ctx, flags) != TDEFL_STATUS_OKAY) {
         return k_ra8_fail;
     }
-    const st = fw_deflate_buffer(d, @ptrCast(src), src_len, TDEFL_FINISH);
-    if (ctx.overflow != 0) {
+    const st = fw_deflate_buffer(d, @ptrCast(src.ptr), src.len, TDEFL_FINISH);
+    if (ctx.overflow) {
         return k_ra8_err_no_mem;
     }
     if (st != TDEFL_STATUS_DONE) {
@@ -128,7 +126,7 @@ fn internal_compress_drive(
     return k_ra8_ok;
 }
 
-pub fn fw_compress_scratch_size() callconv(.c) u32 {
+pub fn fw_compress_scratch_size() u32 {
     return k_ra8_compress_scratch_bytes;
 }
 
@@ -140,14 +138,14 @@ pub fn fw_compress(
     scratch: ?*anyopaque,
     scratch_len: u32,
     out_len: ?*u32,
-) callconv(.c) Ra8Err {
+) Ra8Err {
     const vr = internal_compress_validate(src, out, scratch, scratch_len, out_len);
     if (vr != k_ra8_ok) {
         return vr;
     }
-    var ctx = CompressCtx{ .out = out.?, .cap = out_cap, .len = 0, .overflow = 0 };
+    var ctx = CompressCtx{ .out = out.?[0..out_cap], .len = 0, .overflow = false };
     const d: *tdefl_compressor = @ptrCast(@alignCast(scratch.?));
-    return internal_compress_drive(d, &ctx, src.?, src_len, TDEFL_DEFAULT_MAX_PROBES, out_len.?);
+    return internal_compress_drive(d, &ctx, src.?[0..src_len], TDEFL_DEFAULT_MAX_PROBES, out_len.?);
 }
 
 pub fn fw_compress_zlib(
@@ -158,15 +156,15 @@ pub fn fw_compress_zlib(
     scratch: ?*anyopaque,
     scratch_len: u32,
     out_len: ?*u32,
-) callconv(.c) Ra8Err {
+) Ra8Err {
     const vr = internal_compress_validate(src, out, scratch, scratch_len, out_len);
     if (vr != k_ra8_ok) {
         return vr;
     }
-    var ctx = CompressCtx{ .out = out.?, .cap = out_cap, .len = 0, .overflow = 0 };
+    var ctx = CompressCtx{ .out = out.?[0..out_cap], .len = 0, .overflow = false };
     const d: *tdefl_compressor = @ptrCast(@alignCast(scratch.?));
     const flags: i32 = TDEFL_DEFAULT_MAX_PROBES | TDEFL_WRITE_ZLIB_HEADER;
-    return internal_compress_drive(d, &ctx, src.?, src_len, flags, out_len.?);
+    return internal_compress_drive(d, &ctx, src.?[0..src_len], flags, out_len.?);
 }
 
 pub fn ra8_decompress(
@@ -206,14 +204,14 @@ test "fw_compress validates nulls and scratch size floor" {
 test "fw_compress internal_compress_put guards negative, zero, and overflow writes" {
     const testing = std.testing;
     var out: [4]u8 = @splat(0);
-    var ctx: CompressCtx = .{ .out = &out, .cap = out.len, .len = 0, .overflow = 0 };
+    var ctx: CompressCtx = .{ .out = &out, .len = 0, .overflow = false };
     try testing.expectEqual(@as(i32, 0), internal_compress_put(null, -1, &ctx));
     try testing.expectEqual(@as(i32, 1), internal_compress_put(null, 0, &ctx));
     const chunk = [_]u8{ 'A', 'B', 'C' };
     try testing.expectEqual(@as(i32, 1), internal_compress_put(&chunk, 3, &ctx));
     try testing.expectEqual(@as(u32, 3), ctx.len);
     try testing.expectEqual(@as(i32, 0), internal_compress_put(&chunk, 2, &ctx));
-    try testing.expectEqual(@as(u8, 1), ctx.overflow);
+    try testing.expect(ctx.overflow);
 }
 
 test "fw_compress and ra8_decompress roundtrip payload and report output overflow" {

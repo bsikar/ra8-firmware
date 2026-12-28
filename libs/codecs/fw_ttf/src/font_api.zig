@@ -139,12 +139,6 @@ fn toFont(cf: *const CompactFont) ?ttf.Font {
     };
 }
 
-pub fn fw_ttf_get_number_of_fonts(data: ?[*]const u8) callconv(.c) i32 {
-    const ptr = data orelse return 0;
-    const count = ttf.sfnt.getNumberOfFontsHeader(ptr[0..12]);
-    return std.math.cast(i32, count) orelse 0;
-}
-
 export fn fw_ttf_get_font_offset(data: ?[*]const u8, index: i32) callconv(.c) i32 {
     const ptr = data orelse return -1;
     if (index < 0) return -1;
@@ -232,57 +226,14 @@ export fn fw_ttf_scale_for_pixel_height(info: ?*const anyopaque, pixels: f32) ca
     return pixels / @as(f32, @floatFromInt(span));
 }
 
-pub fn fw_ttf_scale_for_em_to_pixels(info: ?*const anyopaque, pixels: f32) callconv(.c) f32 {
-    const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return 0.0));
-    if (cf.magic != k_valid_magic or cf.units_per_em == 0) return 0.0;
-    return pixels / @as(f32, @floatFromInt(cf.units_per_em));
-}
-
-export fn fw_ttf_get_font_vmetrics(
-    info: ?*const anyopaque,
-    ascent: ?*i32,
-    descent: ?*i32,
-    line_gap: ?*i32,
-) callconv(.c) void {
-    const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return));
-    if (cf.magic != k_valid_magic) return;
-    if (ascent) |a| a.* = cf.ascent;
-    if (descent) |d| d.* = cf.descent;
-    if (line_gap) |lg| lg.* = cf.line_gap;
-}
-
-export fn fw_ttf_find_glyph_index(info: ?*const anyopaque, unicode_codepoint: i32) callconv(.c) i32 {
+fn findGlyphIndex(info: ?*const anyopaque, unicode_codepoint: i32) i32 {
     if (unicode_codepoint < 0 or unicode_codepoint > 0x10_FFFF) return 0;
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return 0));
     const font = toFont(cf) orelse return 0;
     return @intCast(font.findGlyphIndex(@intCast(unicode_codepoint)));
 }
 
-export fn fw_ttf_get_glyph_hmetrics(
-    info: ?*const anyopaque,
-    glyph_index: i32,
-    advance_width: ?*i32,
-    left_side_bearing: ?*i32,
-) callconv(.c) void {
-    const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return));
-    const font = toFont(cf) orelse return;
-    const gid: u16 = if (glyph_index >= 0 and glyph_index <= std.math.maxInt(u16)) @intCast(glyph_index) else 0;
-    const hm = font.glyphHMetrics(gid);
-    if (advance_width) |a| a.* = hm.advance_width;
-    if (left_side_bearing) |l| l.* = hm.left_side_bearing;
-}
-
-export fn fw_ttf_get_codepoint_hmetrics(
-    info: ?*const anyopaque,
-    codepoint: i32,
-    advance_width: ?*i32,
-    left_side_bearing: ?*i32,
-) callconv(.c) void {
-    const gid = fw_ttf_find_glyph_index(info, codepoint);
-    fw_ttf_get_glyph_hmetrics(info, gid, advance_width, left_side_bearing);
-}
-
-export fn fw_ttf_get_glyph_bitmap_box(
+fn getGlyphBitmapBox(
     info: ?*const anyopaque,
     glyph: i32,
     scale_x: f32,
@@ -291,7 +242,7 @@ export fn fw_ttf_get_glyph_bitmap_box(
     iy0: ?*i32,
     ix1: ?*i32,
     iy1: ?*i32,
-) callconv(.c) void {
+) void {
     if (ix0) |p| p.* = 0;
     if (iy0) |p| p.* = 0;
     if (ix1) |p| p.* = 0;
@@ -316,47 +267,39 @@ export fn fw_ttf_get_codepoint_bitmap_box(
     ix1: ?*i32,
     iy1: ?*i32,
 ) callconv(.c) void {
-    const gid = fw_ttf_find_glyph_index(info, codepoint);
-    fw_ttf_get_glyph_bitmap_box(info, gid, scale_x, scale_y, ix0, iy0, ix1, iy1);
+    const gid = findGlyphIndex(info, codepoint);
+    getGlyphBitmapBox(info, gid, scale_x, scale_y, ix0, iy0, ix1, iy1);
 }
 
-export fn fw_ttf_make_glyph_bitmap(
+fn makeGlyphBitmap(
     info: ?*const anyopaque,
-    output: ?[*]u8,
-    out_w: i32,
-    out_h: i32,
-    out_stride: i32,
+    out: []u8,
+    w: u32,
+    h: u32,
+    stride: usize,
     scale_x: f32,
     scale_y: f32,
-    glyph: i32,
-) callconv(.c) void {
-    const out = output orelse return;
-    if (out_w <= 0 or out_h <= 0 or out_stride < out_w or glyph < 0 or glyph > std.math.maxInt(u16)) return;
-    const w: u32 = @intCast(out_w);
-    const h: u32 = @intCast(out_h);
-    const stride: usize = @intCast(out_stride);
-    const out_bytes = std.math.mul(usize, h, stride) catch return;
-    @memset(out[0..out_bytes], 0);
+    glyph: u16,
+) void {
+    @memset(out, 0);
 
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return));
     const font = toFont(cf) orelse return;
 
     const scratch_caps = [_]usize{ k_scratch_bytes, 16 * 1024, 8 * 1024 };
-    var s_ptr: ?[*]u8 = null;
-    var s_len: usize = 0;
+    var s_buf: ?[]u8 = null;
     for (scratch_caps) |cand| {
         if (ArenaHooks.alloc(cand)) |p| {
-            s_ptr = p;
-            s_len = cand;
+            s_buf = p[0..cand];
             break;
         }
     }
-    const buf = s_ptr orelse return;
-    defer ArenaHooks.free(buf);
+    const buf = s_buf orelse return;
+    defer ArenaHooks.free(buf.ptr);
 
-    var scratch = ttf.Scratch.init(buf[0..s_len]);
-    font.makeGlyphBitmap(@intCast(glyph), scale_x, scale_y, out[0..out_bytes], w, h, stride, &scratch) catch {
-        @memset(out[0..out_bytes], 0);
+    var scratch = ttf.Scratch.init(buf);
+    font.makeGlyphBitmap(glyph, scale_x, scale_y, out, w, h, stride, &scratch) catch {
+        @memset(out, 0);
     };
 }
 
@@ -370,41 +313,12 @@ export fn fw_ttf_make_codepoint_bitmap(
     scale_y: f32,
     codepoint: i32,
 ) callconv(.c) void {
-    const gid = fw_ttf_find_glyph_index(info, codepoint);
-    fw_ttf_make_glyph_bitmap(info, output, out_w, out_h, out_stride, scale_x, scale_y, gid);
-}
-
-pub fn fw_ttf_get_codepoint_bitmap(
-    info: ?*const anyopaque,
-    scale_x: f32,
-    scale_y: f32,
-    codepoint: i32,
-    width: ?*i32,
-    height: ?*i32,
-    xoff: ?*i32,
-    yoff: ?*i32,
-) callconv(.c) ?[*]u8 {
-    if (width) |p| p.* = 0;
-    if (height) |p| p.* = 0;
-    if (xoff) |p| p.* = 0;
-    if (yoff) |p| p.* = 0;
-    var ix0: i32 = 0;
-    var iy0: i32 = 0;
-    var ix1: i32 = 0;
-    var iy1: i32 = 0;
-    fw_ttf_get_codepoint_bitmap_box(info, codepoint, scale_x, scale_y, &ix0, &iy0, &ix1, &iy1);
-    const bw_i64 = @as(i64, ix1) - @as(i64, ix0);
-    const bh_i64 = @as(i64, iy1) - @as(i64, iy0);
-    if (bw_i64 <= 0 or bh_i64 <= 0) return null;
-    const bw = std.math.cast(i32, bw_i64) orelse return null;
-    const bh = std.math.cast(i32, bh_i64) orelse return null;
-    const sz = std.math.mul(usize, @intCast(bw), @intCast(bh)) catch return null;
-    if (sz > 16 * 1024 * 1024) return null;
-    const bmp = ArenaHooks.alloc(sz) orelse return null;
-    fw_ttf_make_codepoint_bitmap(info, bmp, bw, bh, bw, scale_x, scale_y, codepoint);
-    if (width) |p| p.* = bw;
-    if (height) |p| p.* = bh;
-    if (xoff) |p| p.* = ix0;
-    if (yoff) |p| p.* = iy0;
-    return bmp;
+    const out = output orelse return;
+    const gid = findGlyphIndex(info, codepoint);
+    if (out_w <= 0 or out_h <= 0 or out_stride < out_w or gid < 0 or gid > std.math.maxInt(u16)) return;
+    const w: u32 = @intCast(out_w);
+    const h: u32 = @intCast(out_h);
+    const stride: usize = @intCast(out_stride);
+    const out_bytes = std.math.mul(usize, h, stride) catch return;
+    makeGlyphBitmap(info, out[0..out_bytes], w, h, stride, scale_x, scale_y, @intCast(gid));
 }

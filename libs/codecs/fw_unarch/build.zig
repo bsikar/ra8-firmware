@@ -171,11 +171,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const xz_fixture_obj = b.addObject(.{
-        .name = "unarch_xz_fixture",
-        .root_module = xz_fixture_mod,
-    });
-    xz_test.root_module.addObject(xz_fixture_obj);
+    xz_test_module_sut.addImport("unarch_xz_fixture", xz_fixture_mod);
     xz_test.root_module.link_libc = true;
 
     const run_xz_test = b.addRunArtifact(xz_test);
