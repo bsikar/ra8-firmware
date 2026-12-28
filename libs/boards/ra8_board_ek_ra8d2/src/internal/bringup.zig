@@ -6,10 +6,16 @@
 //! console and LEDs, with interrupts unmasked last so nothing dispatches into
 //! a half-initialised driver.
 
+const builtin = @import("builtin");
 const hal = @import("hal.zig");
+const hooks = @import("hooks.zig");
 const vocab = @import("vocab.zig");
 
 pub const Err = vocab.Err;
+pub const BoardHooks = hooks.BoardHooks;
+pub const ClockRates = hooks.ClockRates;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 
 /// LED bits a caller may name.
 pub const Leds = struct {
@@ -34,13 +40,58 @@ pub const Rates = extern struct {
     pclka_hz: u32,
 };
 
+fn callClocksInit(h: BoardHooks, out_rates: *ClockRates) u16 {
+    if (h.bringup_clocks_init) |cb| return cb(out_rates);
+    if (comptime builtin.is_test) return Err.not_supported;
+    return hal.ra8_board_clocks_init(out_rates);
+}
+
+fn callMstpInit(h: BoardHooks) u16 {
+    if (h.bringup_mstp_init) |cb| return cb();
+    if (comptime builtin.is_test) return Err.not_supported;
+    return hal.ra8_mstp_init();
+}
+
+fn callGetClockHz(h: BoardHooks, id: u32, out_hz: *u32) u16 {
+    if (h.bringup_get_clock_hz) |cb| return cb(id, out_hz);
+    if (comptime builtin.is_test) return Err.not_supported;
+    return hal.ra8_cgc_get_clock_hz(id, out_hz);
+}
+
+fn callTimeInit(h: BoardHooks, cpuclk0_hz: u32) u16 {
+    if (h.bringup_time_init) |cb| return cb(cpuclk0_hz);
+    if (comptime builtin.is_test) return Err.not_supported;
+    return hal.ra8_time_init(cpuclk0_hz);
+}
+
+fn callUartConsoleInit(h: BoardHooks, baud: u32) u16 {
+    if (h.bringup_uart_console_init) |cb| return cb(baud);
+    if (comptime builtin.is_test) return Err.not_supported;
+    return hal.ra8_board_uart_console_init(baud);
+}
+
+fn callLedInit(h: BoardHooks, led: u8) u16 {
+    if (h.bringup_led_init) |cb| return cb(led);
+    if (comptime builtin.is_test) return Err.not_supported;
+    return hal.ra8_board_led_init(led);
+}
+
+fn callIsrGlobalsEnable(h: BoardHooks) void {
+    if (h.bringup_isr_globals_enable) |cb| {
+        cb();
+        return;
+    }
+    if (comptime builtin.is_test) return;
+    hal.ra8_isr_globals_enable();
+}
+
 /// Bring up each named LED in id order, so a contested pin reports the same
 /// LED whichever other bits the caller set.
-fn initLeds(leds_mask: u32) u16 {
+fn initLeds(h: BoardHooks, leds_mask: u32) u16 {
     var led: u32 = 0;
     while (led < Leds.count) : (led += 1) {
         if ((leds_mask & (@as(u32, 1) << @intCast(led))) == 0) continue;
-        const err = hal.ra8_board_led_init(@intCast(led));
+        const err = callLedInit(h, @intCast(led));
         if (err != Err.ok) return err;
     }
     return Err.ok;
@@ -51,49 +102,55 @@ fn initLeds(leds_mask: u32) u16 {
 /// Reads both rates back from the clock generator rather than restating the
 /// board constants, so what the caller receives is what the timebase and the
 /// console divisor were actually computed against.
-fn substrate(out: *Rates) u16 {
-    var board_rates: hal.ClockRates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
-    var err = hal.ra8_board_clocks_init(&board_rates);
+fn substrate(h: BoardHooks, out: *Rates) u16 {
+    var board_rates: ClockRates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
+    var err = callClocksInit(h, &board_rates);
     if (err != Err.ok) return err;
 
-    err = hal.ra8_mstp_init();
+    err = callMstpInit(h);
     if (err != Err.ok) return err;
 
     var cpuclk0_hz: u32 = 0;
-    err = hal.ra8_cgc_get_clock_hz(vocab.ClockId.cpuclk0, &cpuclk0_hz);
+    err = callGetClockHz(h, vocab.ClockId.cpuclk0, &cpuclk0_hz);
     if (err != Err.ok) return err;
 
     var pclka_hz: u32 = 0;
-    err = hal.ra8_cgc_get_clock_hz(vocab.ClockId.pclka, &pclka_hz);
+    err = callGetClockHz(h, vocab.ClockId.pclka, &pclka_hz);
     if (err != Err.ok) return err;
 
-    err = hal.ra8_time_init(cpuclk0_hz);
+    err = callTimeInit(h, cpuclk0_hz);
     if (err != Err.ok) return err;
 
     out.* = .{ .cpuclk0_hz = cpuclk0_hz, .pclka_hz = pclka_hz };
     return Err.ok;
 }
 
-/// Run the whole prologue. @p out is written only on success.
-pub fn run(cfg: ?*const Cfg, out: ?*Rates) u16 {
-    const want = cfg orelse return Err.null_ptr;
-    const dst = out orelse return Err.null_ptr;
-    if ((want.leds_mask & ~Leds.all) != 0) return Err.invalid_arg;
+/// Run the board bringup prologue using explicit `BoardHooks`.
+pub fn runWithHooks(h: BoardHooks, cfg: ?*const Cfg, out: ?*Rates) u16 {
+    const config = cfg orelse return Err.invalid_arg;
+    if ((config.leds_mask & ~Leds.all) != 0) return Err.invalid_arg;
 
     var rates: Rates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
-    var err = substrate(&rates);
+    var err = substrate(h, &rates);
     if (err != Err.ok) return err;
 
-    if (want.console_baud != 0) {
-        err = hal.ra8_board_uart_console_init(want.console_baud);
+    if (config.console_baud != 0) {
+        err = callUartConsoleInit(h, config.console_baud);
         if (err != Err.ok) return err;
     }
 
-    err = initLeds(want.leds_mask);
+    err = initLeds(h, config.leds_mask);
     if (err != Err.ok) return err;
 
-    if (want.enable_interrupts) hal.ra8_isr_globals_enable();
+    if (config.enable_interrupts) {
+        callIsrGlobalsEnable(h);
+    }
 
-    dst.* = rates;
+    if (out) |dst| dst.* = rates;
     return Err.ok;
+}
+
+/// Run the board bringup prologue using the active `BoardHooks` table.
+pub fn run(cfg: ?*const Cfg, out: ?*Rates) u16 {
+    return runWithHooks(hooks.get(), cfg, out);
 }

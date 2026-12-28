@@ -8,6 +8,8 @@
 pub const board = @import("board.zig");
 pub const board_gpt = @import("board_gpt.zig");
 pub const board_mipi_panel = @import("board_mipi_panel.zig");
+pub const hooks = @import("internal/hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
 
 comptime {
     _ = board;

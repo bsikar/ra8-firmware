@@ -80,7 +80,7 @@ test "RA8P1 board workloads module publishes reconciled geometry constants" {
 }
 
 test "Shared RA8 system_init removes stale cacheless M33 claim and cites HUM geometry" {
-    const sys_init = try readLocal("../../../libs/ra8_hal/src/boot/system_init.zig");
+    const sys_init = try readLocal("../../../libs/hal/ra8_hal/src/boot/system_init.zig");
     defer std.testing.allocator.free(sys_init);
 
     try std.testing.expect(std.mem.indexOf(u8, sys_init, "M33 is cacheless") == null);

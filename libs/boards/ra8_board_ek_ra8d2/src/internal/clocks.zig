@@ -9,7 +9,7 @@
 const hal = @import("hal.zig");
 const vocab = @import("vocab.zig");
 
-/// The rates the standard EK-RA8D2 tree settles on, from `ra8_time_constants.h`.
+/// The rates the standard EK-RA8D2 tree settles on, for the standard EK-RA8D2 clock tree.
 pub const Rates = struct {
     /// CPUCLK0 = PLL1P/1.
     pub const cpuclk0_hz: u32 = 1_000_000_000;

@@ -174,7 +174,7 @@ test "capability grant isolation prevents W^X, Secure escape, and confused-deput
     try std.testing.expectEqual(@as(u32, 3), table.encoded_count);
 
     // Add valid RO shared buffer in NS SRAM.
-    const g_ro = try table.addGrant(.{
+    const ro_grant = try table.addGrant(.{
         .base = 0x3211_0000,
         .size = 0x1000,
         .access = .read_only,
@@ -225,7 +225,7 @@ test "capability grant isolation prevents W^X, Secure escape, and confused-deput
     );
 
     // Revoking RO grant removes access immediately.
-    try table.revokeGrant(g_ro, &TestGrantTable.default_reserved);
+    try table.revokeGrant(ro_grant, &TestGrantTable.default_reserved);
     try std.testing.expectEqual(@as(u32, 3), table.encoded_count);
     try std.testing.expectError(
         grant.GrantError.PointerOutOfBounds,

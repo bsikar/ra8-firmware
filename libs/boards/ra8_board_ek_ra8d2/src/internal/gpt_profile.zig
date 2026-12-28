@@ -28,7 +28,7 @@ const not_found: ErrCode = @intCast(vocab.Err.not_found);
 
 /// One PWM output: its GPT channel, the pin carrying GTIOCnA, and the
 /// pin-validator owner name. Pins are `RA8_PIN(port, pin)`, port in the high
-/// byte, from ra8_board_ek_ra8d2_connectors.h.
+/// byte, matching the EK-RA8D2 connector mapping.
 const PwmRow = struct { chip: u8, pin: u16, owner: [:0]const u8 };
 
 pub const pwm_rows = [_]PwmRow{

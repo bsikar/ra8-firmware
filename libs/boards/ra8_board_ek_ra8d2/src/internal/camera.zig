@@ -6,6 +6,7 @@
 //! sensor driver talks over.
 
 const hal = @import("hal.zig");
+const hooks = @import("hooks.zig");
 const io_expander = @import("io_expander.zig");
 const pins = @import("camera_pins.zig");
 const vocab = @import("vocab.zig");
@@ -13,6 +14,9 @@ const vocab = @import("vocab.zig");
 const Err = vocab.Err;
 
 pub const I2cBusOps = hal.I2cBusOps;
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 
 pub const Sccb = struct {
     /// RIIC1 serves J35 SCCB.
@@ -79,8 +83,8 @@ pub fn delayMs(ctx: ?*anyopaque, milliseconds: u32) void {
 /// refusal here rather than a link failure over a facility it never asked
 /// for. Same shape `console_stream.zig` uses for its UART sink.
 pub fn i2cOps(out: *I2cBusOps) u16 {
-    const bind = hal.ra8_io_i2c_bus_bind_riic orelse return Err.not_supported;
-    const as_ops = hal.ra8_io_i2c_bus_as_ops orelse return Err.not_supported;
+    const bind = hal.resolveI2cBindRiic() orelse return Err.not_supported;
+    const as_ops = hal.resolveI2cAsOps() orelse return Err.not_supported;
 
     const bind_err = bind(&camera_bus, Sccb.i2c_channel);
     if (bind_err != Err.ok) return bind_err;

@@ -265,6 +265,12 @@ pub fn build(b: *std.Build) void {
             .root = "tests/console_stream.zig",
             .needs_config = false,
         },
+        .{
+            .name = "hooks",
+            .source = "src/internal/hooks.zig",
+            .root = null,
+            .needs_config = false,
+        },
     };
     for (suites) |suite| {
         const under_test = b.createModule(.{
@@ -286,4 +292,13 @@ pub fn build(b: *std.Build) void {
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
+
+    const facade_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/ra8_board_ek_ra8d2.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(facade_tests).step);
 }

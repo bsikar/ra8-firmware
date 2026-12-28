@@ -20,7 +20,7 @@ pub const v_active: u16 = 854;
 pub const line_rate_mbps: u16 = 480;
 
 /// PCLKA the PHY PLL assumes (the CGC reset default) and the PLL's integer
-/// multiplier; `k_panel_pclka_mhz` / `k_panel_pll_nmul` in the internal header.
+/// multiplier; `panel_pclka_mhz` / `panel_pll_nmul` in the board surface.
 pub const pclka_mhz: u8 = 60;
 pub const pll_nmul: u16 = 48;
 

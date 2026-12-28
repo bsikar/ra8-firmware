@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The seam between this board layer and everything it calls: the HAL, the
-//! chip clock binding, the io-stream sink, and the board's own remaining C
-//! translation units. Declared in one place so a host suite can stand a fake
-//! behind any of them by defining the symbol.
+//! The seam between this board layer and the HAL, chip clock binding, and
+//! optional `ra8_io` services (routed through `BoardHooks` with thin weak
+//! compat fallbacks).
 
+const hooks = @import("hooks.zig");
 const stream = @import("stream.zig");
 const clock = @import("clock_types.zig");
 const fw_core = @import("fw_core");
@@ -23,10 +23,7 @@ const if_cgc_abi = @import("if_ra8_cgc").abi;
 pub const ErrCode = u16;
 
 /// `ra8_board_clock_rates_t`.
-pub const ClockRates = extern struct {
-    cpuclk0_hz: u32,
-    pclka_hz: u32,
-};
+pub const ClockRates = hooks.ClockRates;
 
 /// `ra8_sci_cfg_t`. The three mode fields are `enum : uint8_t` in the header.
 pub const SciCfg = extern struct {
@@ -147,31 +144,13 @@ pub fn ra8_rmac_init(port: u8, cfg: *const RmacConfig) ErrCode {
 pub const ra8_rmac_mdio_c22_read = hal_abi.ra8_rmac_mdio_c22_read;
 pub const ra8_rmac_mdio_c22_write = hal_abi.ra8_rmac_mdio_c22_write;
 
-/// `uart_console.zig` defines this; same extern seam, same reason, so the
-/// `console_stream.zig` suite can answer it without an SCI behind it.
-pub extern fn priv_ra8_board_uart_console_is_up() bool;
+/// `ra8_io_stream_uart_init` signature, resolved via `BoardHooks` with a thin
+/// weak compat fallback when `ra8_io` is linked by an external caller.
+pub const UartStreamInit = hooks.UartStreamInit;
 
-/// `ra8_io_stream_uart_init`, the one symbol in this seam that an app may
-/// legitimately not link.
-///
-/// The C build dropped `..._console_stream.c` from the board glob unless the
-/// app named `ra8_io` in LIBS, because the sink lives in that library. A Zig
-/// static archive is a single compilation unit, so there is no per-file gate
-/// left to apply: the console code is in the archive whether the app asked for
-/// it or not. Declaring the sink weak keeps the link honest instead -- an app
-/// without `ra8_io` resolves it to null and `console_stream.bind` refuses,
-/// rather than failing to link over a facility it never asked for. Same shape
-/// `src/boot/vector_table.c` already uses for the optional anti-rollback hook.
-pub const UartStreamInit = fn (
-    s: *stream.IoStream,
-    state: *stream.UartState,
-    channel: u8,
-) callconv(.c) ErrCode;
-
-pub const ra8_io_stream_uart_init: ?*const UartStreamInit = @extern(
-    ?*const UartStreamInit,
-    .{ .name = "ra8_io_stream_uart_init", .linkage = .weak },
-);
+pub fn resolveUartStreamInit() ?*const UartStreamInit {
+    return hooks.resolveUartStreamInit();
+}
 
 pub fn fw_clock_bind(clk: *clock.FwClock, iface: *const clock.FwClockIface, ctx: ?*anyopaque) ErrCode {
     return fw_if_abi.fw_clock_bind(clk, iface, ctx);
@@ -206,57 +185,19 @@ pub fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const GptPwmPinCfg)
 }
 pub const ra8_delay_ms = fw_core.time.delayMs;
 
-/// `ra8_i2c_bus_ops_t`, the Ring-3 facade the sensor driver is handed.
-pub const I2cBusOps = extern struct {
-    write: ?*const fn (
-        ctx: ?*anyopaque,
-        addr: u8,
-        data: [*]const u8,
-        len: u32,
-        send_stop: bool,
-    ) callconv(.c) ErrCode,
-    read: ?*const fn (ctx: ?*anyopaque, addr: u8, data: [*]u8, len: u32) callconv(.c) ErrCode,
-    transfer: ?*const fn (
-        ctx: ?*anyopaque,
-        addr: u8,
-        wr: [*]const u8,
-        wr_len: u32,
-        rd: [*]u8,
-        rd_len: u32,
-    ) callconv(.c) ErrCode,
-    ctx: ?*anyopaque,
-};
+/// Ring-3 I2C bus facade and handle types shared with `BoardHooks`.
+pub const I2cBusOps = hooks.I2cBusOps;
+pub const IoI2cBus = hooks.IoI2cBus;
+pub const IoI2cBindRiic = hooks.IoI2cBindRiic;
+pub const IoI2cAsOps = hooks.IoI2cAsOps;
 
-/// `ra8_io_i2c_bus_t`. Both members are private to `ra8_io`; this side only
-/// ever hands the address back, never reads through it.
-pub const IoI2cBus = extern struct {
-    iface: ?*const anyopaque,
-    ctx: ?*anyopaque,
-};
+pub fn resolveI2cBindRiic() ?*const IoI2cBindRiic {
+    return hooks.resolveI2cBindRiic();
+}
 
-/// The two `ra8_io` entry points the camera adapter needs, both weak.
-///
-/// The C build dropped `..._camera.c` from the board glob unless the app
-/// named `ra8_io`, `ra8_io_bus` or `fw_camera` in LIBS, because the bus
-/// backend lives there. A Zig static archive is a single compilation unit, so
-/// that per-file gate has nowhere left to attach: the camera code is in the
-/// archive whether the app asked for it or not. Declaring both sinks weak
-/// keeps the link honest instead. An app without `ra8_io` resolves them to
-/// null and `camera.i2cOps` refuses, rather than failing to link over a
-/// facility it never asked for. Same treatment `ra8_io_stream_uart_init` got
-/// above.
-pub const IoI2cBindRiic = fn (bus: *IoI2cBus, channel: u8) callconv(.c) ErrCode;
-pub const IoI2cAsOps = fn (bus: *const IoI2cBus, out: *I2cBusOps) callconv(.c) ErrCode;
-
-pub const ra8_io_i2c_bus_bind_riic: ?*const IoI2cBindRiic = @extern(
-    ?*const IoI2cBindRiic,
-    .{ .name = "ra8_io_i2c_bus_bind_riic", .linkage = .weak },
-);
-
-pub const ra8_io_i2c_bus_as_ops: ?*const IoI2cAsOps = @extern(
-    ?*const IoI2cAsOps,
-    .{ .name = "ra8_io_i2c_bus_as_ops", .linkage = .weak },
-);
+pub fn resolveI2cAsOps() ?*const IoI2cAsOps {
+    return hooks.resolveI2cAsOps();
+}
 
 /// `ra8_i3c_cfg_t`. The bit-rate divider is solved inside `ra8_i3c` against
 /// the `pclka_hz` handed in, which is why this side reads the live clock.
@@ -281,16 +222,12 @@ pub fn ra8_touch_open(cfg: *const TouchCfg) ErrCode {
     return hal_abi.ra8_touch_open(cfg);
 }
 
-/// The third `ra8_io` sink, weak for the same reason as the two above: the C
-/// build dropped `..._touch.c` from the board glob unless the app named
-/// `ra8_io` or `ra8_io_bus` in LIBS, and a Zig archive has nowhere to hang
-/// that per-file gate.
-pub const IoI2cBindI3cCompat = fn (bus: *IoI2cBus, channel: u8) callconv(.c) ErrCode;
+/// I3C-compat I2C bus binder resolved via `BoardHooks` (with weak `ra8_io` fallback).
+pub const IoI2cBindI3cCompat = hooks.IoI2cBindI3cCompat;
 
-pub const ra8_io_i2c_bus_bind_i3c: ?*const IoI2cBindI3cCompat = @extern(
-    ?*const IoI2cBindI3cCompat,
-    .{ .name = "ra8_io_i2c_bus_bind_i3c", .linkage = .weak },
-);
+pub fn resolveI2cBindI3c() ?*const IoI2cBindI3cCompat {
+    return hooks.resolveI2cBindI3c();
+}
 
 /// `ra8_pdm_channel_cfg_t`. Mirrored field for field because the board's host
 /// suite reads the coefficients back off the config it is handed.

@@ -6,9 +6,13 @@
 //! bus to the touch driver.
 
 const hal = @import("hal.zig");
+const hooks = @import("hooks.zig");
 const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const Touch = vocab.Touch;
 
 /// What an application asks for. The board supplies everything else.
@@ -51,8 +55,8 @@ fn busInit() u16 {
 /// Both halves live in `ra8_io`, which an app is free not to link, so both
 /// are weak and an app without them gets a refusal instead of a link failure.
 fn bindBus(out: *hal.I2cBusOps) u16 {
-    const bind = hal.ra8_io_i2c_bus_bind_i3c orelse return Err.not_supported;
-    const as_ops = hal.ra8_io_i2c_bus_as_ops orelse return Err.not_supported;
+    const bind = hal.resolveI2cBindI3c() orelse return Err.not_supported;
+    const as_ops = hal.resolveI2cAsOps() orelse return Err.not_supported;
 
     const bind_err = bind(&touch_bus, Touch.i3c_channel);
     if (bind_err != Err.ok) return bind_err;

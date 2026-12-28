@@ -15,6 +15,7 @@ const tcb_mod = @import("tcb.zig");
 const timer_mod = @import("timer.zig");
 const sched_mod = @import("scheduler.zig");
 const mpu = @import("mpu.zig");
+const hooks = @import("hooks.zig");
 
 /// True when compiling for freestanding Armv8-M Thumb (Cortex-M85 / Cortex-M33).
 pub const is_armv8m_target: bool = cfg_mod.is_armv8m_target;
@@ -219,6 +220,7 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
             }
             _ = k.commitSwitch();
             if (switch_notify_hook) |hook| hook(k.current_tid);
+            hooks.notifyThreadSwitch(k.current_tid);
             const next_ctx = &k.tcbs[k.current_tid].arch;
             if (comptime is_armv8m_target) {
                 if ((entry_lr & 1) == 0 and next_ctx.sp != 0) {
@@ -256,14 +258,8 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
         /// Called from `SysTick_Handler`: advances `ra8_time` (if linked),
         /// runs any USB IRQ re-enable hook (if linked), and ticks the RTOS kernel.
         pub fn systickHandler() callconv(.c) void {
-            if (comptime is_armv8m_target) {
-                if (@extern(?*const fn () callconv(.c) void, .{ .name = "ra8_time_on_tick", .linkage = .weak })) |tick_fn| {
-                    tick_fn();
-                }
-                if (@extern(?*const fn () callconv(.c) void, .{ .name = "ux_dcd_ra8_usb_irq_reenable", .linkage = .weak })) |usb_fn| {
-                    usb_fn();
-                }
-            }
+            hooks.invokeTick();
+            hooks.invokeUsbIrqReenable();
             if (active_kernel) |k| {
                 if (k.started) k.tick();
             }

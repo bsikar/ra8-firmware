@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ABI surface of the RA8P1 board-support layer: the exact symbols
-//! `ra8_board_ra8p1.h` declares, forwarding to the Zig policy modules and to
+//! the RA8P1 board ABI declares, forwarding to the Zig policy modules and to
 //! the HAL.
 //!
 //! RA8P1 deliberately exports the same substitutable BSP names as EK-RA8D2, so
@@ -21,6 +21,7 @@
 const options = @import("build_config");
 
 const console_mod = @import("internal/console.zig");
+const hooks = @import("internal/hooks.zig");
 const identity = @import("internal/identity.zig");
 const pins = @import("internal/pins.zig");
 const sci_hal = @import("internal/sci_hal.zig");
@@ -32,26 +33,36 @@ const Level = vocab.Level;
 const Pull = vocab.Pull;
 
 const hal_abi = @import("ra8_hal").abi;
-const ra8_gpio_output_init = hal_abi.ra8_gpio_output_init;
-const ra8_gpio_input_init = hal_abi.ra8_gpio_input_init;
-const ra8_gpio_write = hal_abi.ra8_gpio_write;
+const IcuIrqCfg = hooks.IcuIrqCfg;
+
+fn ra8_gpio_output_init(pin: u16, init_level: u8) ErrCode {
+    if (hooks.get().gpio_output_init) |cb| return cb(pin, init_level);
+    return hal_abi.ra8_gpio_output_init(pin, init_level);
+}
+fn ra8_gpio_input_init(pin: u16, pull: u8) ErrCode {
+    if (hooks.get().gpio_input_init) |cb| return cb(pin, pull);
+    return hal_abi.ra8_gpio_input_init(pin, pull);
+}
+fn ra8_gpio_write(pin: u16, level: u8) ErrCode {
+    if (hooks.get().gpio_write) |cb| return cb(pin, level);
+    return hal_abi.ra8_gpio_write(pin, level);
+}
 fn ra8_gpio_read(pin: u16, out_level: *u8) ErrCode {
+    if (hooks.get().gpio_read) |cb| return cb(pin, out_level);
     return hal_abi.ra8_gpio_read(pin, out_level);
 }
-const ra8_gpio_toggle = hal_abi.ra8_gpio_toggle;
+fn ra8_gpio_toggle(pin: u16) ErrCode {
+    if (hooks.get().gpio_toggle) |cb| return cb(pin);
+    return hal_abi.ra8_gpio_toggle(pin);
+}
 fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
+    if (hooks.get().icu_configure_irq_pin) |cb| return cb(irq_num, cfg);
     return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg);
 }
-fn ra8_isr_register(event: u16, handler: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
+fn ra8_isr_register(event: u16, handler: hooks.IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
+    if (hooks.get().isr_register) |cb| return cb(event, handler, ctx, priority, out_slot);
     return hal_abi.ra8_isr_register(event, handler, ctx, priority, out_slot);
 }
-
-/// `ra8_icu_irq_cfg_t` (libs/hal/ra8_hal/inc/ra8_icu.h).
-const IcuIrqCfg = extern struct {
-    sense: u8,
-    filter_div: u8,
-    filter_en: bool,
-};
 
 /// ICU encodings the switch IRQ uses: falling edge, filter sampled at PCLKB.
 const IcuMode = struct {
@@ -59,7 +70,7 @@ const IcuMode = struct {
     const fclksel_pclkb: u8 = 0;
 };
 
-/// `k_ra8_isr_prio_default` (libs/hal/ra8_hal/inc/ra8_isr.h).
+/// Default ISR priority matching the RA8 ISR HAL.
 const isr_prio_default: u8 = 8;
 
 /// `ra8_board_info_t`.
@@ -96,6 +107,8 @@ comptime {
         .{ "board_uart_console_write", &consoleWrite },
         .{ "board_uart_console_read", &consoleRead },
         .{ "board_uart_console_flush", &consoleFlush },
+        .{ "board_set_hooks", &setHooksAbi },
+        .{ "board_get_hooks", &getHooksAbi },
     };
     for (entries) |entry| {
         @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
@@ -204,4 +217,17 @@ fn consoleRead(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ErrCode {
 
 fn consoleFlush() callconv(.c) ErrCode {
     return console.flush();
+}
+
+fn setHooksAbi(next: ?*const hooks.BoardHooks) callconv(.c) void {
+    if (next) |ptr| {
+        hooks.set(ptr.*);
+    } else {
+        hooks.reset();
+    }
+}
+
+fn getHooksAbi(out: ?*hooks.BoardHooks) callconv(.c) void {
+    const dst = out orelse return;
+    dst.* = hooks.get();
 }

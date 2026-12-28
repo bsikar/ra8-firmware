@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The ABI of the board GPT profile: the six names
-//! `inc/ra8_board_ek_ra8d2_gpt_profile.h` declares, unchanged. Apart from
+//! the EK-RA8D2 GPT profile ABI declares, unchanged. Apart from
 //! `ra8_board_ek_ra8d2.zig` only to keep both files short.
 
 const gpt_profile = @import("internal/gpt_profile.zig");

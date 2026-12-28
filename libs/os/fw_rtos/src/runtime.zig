@@ -287,32 +287,48 @@ pub const ChunkHdr = extern struct {
 pub const chunk_magic: usize = 0x5A42_5954;
 pub const min_chunk_split: usize = @sizeOf(ChunkHdr) + 16;
 
-pub var s_kernel: Kernel = undefined;
-pub var s_kernel_inited: bool = false;
-pub var s_unused_mem: [64]u8 align(8) = @splat(0);
+pub var kernel: Kernel = undefined;
+pub var kernel_inited: bool = false;
+pub var unused_mem: [64]u8 align(8) = @splat(0);
 
-pub var s_tx_by_tid: [compat_cfg.max_threads]?*TxThread = @splat(null);
-pub var s_wait_head_by_tid: [compat_cfg.max_threads]cfg_mod.ThreadId = @splat(cfg_mod.invalid_tid);
+pub var tx_by_tid: [compat_cfg.max_threads]?*TxThread = @splat(null);
+pub var wait_head_by_tid: [compat_cfg.max_threads]cfg_mod.ThreadId = @splat(cfg_mod.invalid_tid);
 
-pub var s_mutex_objs: [compat_cfg.max_mutexes]rtos.Mutex(compat_cfg) = undefined;
-pub var s_mutex_used: [compat_cfg.max_mutexes]bool = @splat(false);
+pub var mutex_objs: [compat_cfg.max_mutexes]rtos.Mutex(compat_cfg) = undefined;
+pub var mutex_used: [compat_cfg.max_mutexes]bool = @splat(false);
 
-pub var s_sem_objs: [max_sems]Sem = undefined;
-pub var s_sem_used: [max_sems]bool = @splat(false);
+pub var sem_objs: [max_sems]Sem = undefined;
+pub var sem_used: [max_sems]bool = @splat(false);
 
-pub var s_flag_objs: [max_flags]EvFlags = undefined;
-pub var s_flag_used: [max_flags]bool = @splat(false);
+pub var flag_objs: [max_flags]EvFlags = undefined;
+pub var flag_used: [max_flags]bool = @splat(false);
 
-pub var s_queue_objs: [max_queues]QueueSlot = @splat(.{});
-pub var s_timer_objs: [max_timers]TimerSlot = @splat(.{});
+pub var queue_objs: [max_queues]QueueSlot = @splat(.{});
+pub var timer_objs: [max_timers]TimerSlot = @splat(.{});
 
 pub export var _tx_thread_current_ptr: ?*TxThread = null;
 pub export var _tx_thread_preempt_disable: UINT = 0;
 pub export var _tx_thread_system_state: ULONG = 0;
 pub export var _tx_timer_system_clock: ULONG = 0;
 pub export var _tx_timer_thread: TxThread = .{};
+/// Idiomatic Zig SysTick readiness flag; updated via `setSystickReady`.
+pub var systick_ready: bool = false;
+/// Thin C-ABI compat mirrors for `build/middleware.zig`, `fw_core` weak tick
+/// hooks, and `tz_nsc_cgc_usb` until `@fw-final-integrator` removes them.
 pub export var g_ra8_rtos_systick_ready: u32 = 0;
 pub export var g_ra8_threadx_systick_ready: u32 = 0;
+
+pub fn isSystickReady() bool {
+    return systick_ready;
+}
+
+pub fn setSystickReady(ready: bool) void {
+    systick_ready = ready;
+    const raw: u32 = @intFromBool(ready);
+    g_ra8_rtos_systick_ready = raw;
+    g_ra8_threadx_systick_ready = raw;
+    rtos.hooks.notifySystickReady(ready);
+}
 
 comptime {
     if (is_arm) {
@@ -322,35 +338,34 @@ comptime {
 }
 
 pub fn ensureInit() void {
-    if (s_kernel_inited) return;
-    s_kernel.initInPlace();
-    Port.bind(&s_kernel);
-    FwOs.bind(&s_kernel);
+    if (kernel_inited) return;
+    kernel.initInPlace();
+    Port.bind(&kernel);
+    FwOs.bind(&kernel);
     Port.switch_notify_hook = &onThreadSwitch;
-    s_kernel_inited = true;
+    kernel_inited = true;
 }
 
 pub fn resetForTest() void {
-    s_kernel_inited = false;
-    s_tx_by_tid = @splat(null);
-    s_wait_head_by_tid = @splat(cfg_mod.invalid_tid);
-    s_mutex_used = @splat(false);
-    s_sem_used = @splat(false);
-    s_flag_used = @splat(false);
-    s_queue_objs = @splat(.{});
-    s_timer_objs = @splat(.{});
+    kernel_inited = false;
+    tx_by_tid = @splat(null);
+    wait_head_by_tid = @splat(cfg_mod.invalid_tid);
+    mutex_used = @splat(false);
+    sem_used = @splat(false);
+    flag_used = @splat(false);
+    queue_objs = @splat(.{});
+    timer_objs = @splat(.{});
     _tx_thread_current_ptr = null;
     _tx_thread_preempt_disable = 0;
     _tx_thread_system_state = 0;
-    g_ra8_rtos_systick_ready = 0;
-    g_ra8_threadx_systick_ready = 0;
+    setSystickReady(false);
     _tx_timer_system_clock = 0;
     ensureInit();
 }
 
 pub fn onThreadSwitch(new_tid: cfg_mod.ThreadId) void {
     if (new_tid < compat_cfg.max_threads) {
-        const tp = s_tx_by_tid[new_tid];
+        const tp = tx_by_tid[new_tid];
         _tx_thread_current_ptr = tp;
         if (tp) |t| t.tx_thread_run_count +%= 1;
     } else {
@@ -379,20 +394,14 @@ fn txThreadTrampoline(arg_word: usize) void {
 }
 
 fn readCpuClkHz() u32 {
-    if (comptime is_arm) {
-        if (@extern(?*const fn (u8, *u32) callconv(.c) u16, .{ .name = "ra8_cgc_get_clock_hz", .linkage = .weak })) |get_clk| {
-            var hz: u32 = 0;
-            if (get_clk(0, &hz) == 0 and hz != 0) return hz;
-        }
-    }
-    return 1_000_000_000;
+    return rtos.hooks.resolveCpuClkHz();
 }
 
-pub fn _tx_thread_interrupt_disable() callconv(.c) UINT {
+pub fn _tx_thread_interrupt_disable() UINT {
     return @intCast(cfg_mod.enterCritical());
 }
 
-pub fn _tx_thread_interrupt_restore(prev: UINT) callconv(.c) void {
+pub fn _tx_thread_interrupt_restore(prev: UINT) void {
     cfg_mod.exitCritical(@intCast(prev));
 }
 
@@ -410,15 +419,12 @@ pub export fn _tx_initialize_kernel_enter() callconv(.c) void {
     _tx_thread_system_state = 1;
     if (comptime is_arm) {
         Port.initLowLevel(readCpuClkHz(), compat_cfg.tick_hz) catch while (true) asm volatile ("wfi");
-        if (@extern(?*const fn (?*anyopaque) callconv(.c) void, .{ .name = "tx_application_define", .linkage = .weak })) |app_def| {
-            app_def(&s_unused_mem);
-        }
     }
+    rtos.hooks.invokeAppDefine(&unused_mem);
     _tx_thread_system_state = 0;
-    g_ra8_rtos_systick_ready = 1;
-    g_ra8_threadx_systick_ready = 1;
-    _ = s_kernel.start() catch {};
-    onThreadSwitch(s_kernel.current_tid);
+    setSystickReady(true);
+    _ = kernel.start() catch {};
+    onThreadSwitch(kernel.current_tid);
     if (comptime is_arm) {
         Port.startFirstThread();
     }
@@ -430,7 +436,7 @@ fn advanceTimers() void {
     var due_n: usize = 0;
 
     const irq = cfg_mod.enterCritical();
-    for (&s_timer_objs) |*slot| {
+    for (&timer_objs) |*slot| {
         if (!slot.in_use or !slot.active) continue;
         if (slot.remaining > 0) slot.remaining -= 1;
         if (slot.remaining == 0) {
@@ -456,30 +462,30 @@ fn advanceTimers() void {
 }
 
 pub export fn _tx_timer_interrupt() callconv(.c) void {
-    if (!s_kernel_inited) return;
+    if (!kernel_inited) return;
     _tx_timer_system_clock +%= 1;
     advanceTimers();
-    if (s_kernel.started) s_kernel.tick();
+    if (kernel.started) kernel.tick();
 }
 
 pub export fn ra8_rtos_timer_tick() callconv(.c) void {
     _tx_timer_interrupt();
 }
 
-pub fn _tx_thread_get_system_state() callconv(.c) ULONG {
+pub fn _tx_thread_get_system_state() ULONG {
     return _tx_thread_system_state;
 }
 
 pub export fn _tx_time_get() callconv(.c) ULONG {
-    if (!s_kernel_inited) return 0;
-    return @truncate(s_kernel.ticks);
+    if (!kernel_inited) return 0;
+    return @truncate(kernel.ticks);
 }
 
-pub fn _tx_time_set(new_time: ULONG) callconv(.c) void {
+pub fn _tx_time_set(new_time: ULONG) void {
     ensureInit();
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
-    s_kernel.ticks = @intCast(new_time);
+    kernel.ticks = @intCast(new_time);
     _tx_timer_system_clock = new_time;
 }
 
@@ -522,7 +528,7 @@ pub export fn _tx_thread_create(
     tp.ra8_magic = RA8_MAGIC;
 
     const stack_bytes: [*]u8 = @ptrCast(st_ptr);
-    const tid = s_kernel.createThread(.{
+    const tid = kernel.createThread(.{
         .name = if (name_ptr) |np| std.mem.span(np) else "tx",
         .entry = &txThreadTrampoline,
         .arg = @intFromPtr(tp),
@@ -540,9 +546,9 @@ pub export fn _tx_thread_create(
     };
 
     tp.ra8_tid = tid;
-    s_tx_by_tid[tid] = tp;
+    tx_by_tid[tid] = tp;
     if (auto_start == TX_AUTO_START) {
-        _ = s_kernel.resumeThread(tid) catch {};
+        _ = kernel.resumeThread(tid) catch {};
     }
     return TX_SUCCESS;
 }
@@ -568,12 +574,12 @@ pub export fn _tx_thread_terminate(thread_opt: ?*TxThread) callconv(.c) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
-    s_kernel.terminateThread(tid) catch return TX_THREAD_ERROR;
+    kernel.terminateThread(tid) catch return TX_THREAD_ERROR;
     tp.tx_thread_state = TX_TERMINATED;
     return TX_SUCCESS;
 }
 
-pub fn _txe_thread_terminate(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_terminate(thread_opt: ?*TxThread) UINT {
     return _tx_thread_terminate(thread_opt);
 }
 
@@ -582,42 +588,42 @@ pub export fn _tx_thread_delete(thread_opt: ?*TxThread) callconv(.c) UINT {
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
     if (tid < compat_cfg.max_threads) {
-        if (s_kernel.tcbs[tid].state != .terminated) {
-            s_kernel.terminateThread(tid) catch {};
+        if (kernel.tcbs[tid].state != .terminated) {
+            kernel.terminateThread(tid) catch {};
         }
-        s_tx_by_tid[tid] = null;
+        tx_by_tid[tid] = null;
     }
     tp.tx_thread_id = 0;
     tp.ra8_magic = 0;
     return TX_SUCCESS;
 }
 
-pub fn _txe_thread_delete(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_delete(thread_opt: ?*TxThread) UINT {
     return _tx_thread_delete(thread_opt);
 }
 
 pub export fn _tx_thread_identify() callconv(.c) ?*TxThread {
-    if (!s_kernel_inited or !s_kernel.started) return null;
-    const tid = s_kernel.currentThread() orelse return null;
-    return s_tx_by_tid[tid];
+    if (!kernel_inited or !kernel.started) return null;
+    const tid = kernel.currentThread() orelse return null;
+    return tx_by_tid[tid];
 }
 
 pub export fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT {
-    if (!s_kernel_inited or !s_kernel.started) return TX_CALLER_ERROR;
+    if (!kernel_inited or !kernel.started) return TX_CALLER_ERROR;
     const ticks: u32 = @intCast(@min(timer_ticks, std.math.maxInt(u32)));
-    s_kernel.sleep(ticks) catch return TX_CALLER_ERROR;
+    kernel.sleep(ticks) catch return TX_CALLER_ERROR;
     return TX_SUCCESS;
 }
 
 pub export fn _tx_thread_relinquish() callconv(.c) void {
-    if (!s_kernel_inited or !s_kernel.started) return;
-    s_kernel.yield() catch {};
+    if (!kernel_inited or !kernel.started) return;
+    kernel.yield() catch {};
 }
 
-pub fn _tx_thread_resume(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_resume(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
-    s_kernel.resumeThread(@intCast(tp.ra8_tid)) catch return TX_RESUME_ERROR;
+    kernel.resumeThread(@intCast(tp.ra8_tid)) catch return TX_RESUME_ERROR;
     tp.tx_thread_state = TX_READY;
     return TX_SUCCESS;
 }
@@ -626,47 +632,47 @@ pub export fn _txe_thread_resume(thread_opt: ?*TxThread) callconv(.c) UINT {
     return _tx_thread_resume(thread_opt);
 }
 
-pub fn _tx_thread_suspend(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_suspend(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
     const prev_state = tp.tx_thread_state;
     tp.tx_thread_state = TX_SUSPENDED;
-    s_kernel.suspendThread(@intCast(tp.ra8_tid)) catch {
+    kernel.suspendThread(@intCast(tp.ra8_tid)) catch {
         tp.tx_thread_state = prev_state;
         return TX_SUSPEND_ERROR;
     };
     return TX_SUCCESS;
 }
 
-pub fn _txe_thread_suspend(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_suspend(thread_opt: ?*TxThread) UINT {
     return _tx_thread_suspend(thread_opt);
 }
 
-pub fn _tx_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority_opt: ?*UINT) callconv(.c) UINT {
+pub fn _tx_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority_opt: ?*UINT) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC) return TX_THREAD_ERROR;
     if (old_priority_opt) |out| out.* = tp.tx_thread_priority;
-    s_kernel.setPriority(@intCast(tp.ra8_tid), clampPriority(new_priority)) catch return TX_PRIORITY_ERROR;
+    kernel.setPriority(@intCast(tp.ra8_tid), clampPriority(new_priority)) catch return TX_PRIORITY_ERROR;
     tp.tx_thread_priority = new_priority;
     return TX_SUCCESS;
 }
 
-pub fn _txe_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority_opt: ?*UINT) callconv(.c) UINT {
+pub fn _txe_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority_opt: ?*UINT) UINT {
     return _tx_thread_priority_change(thread_opt, new_priority, old_priority_opt);
 }
 
-pub fn _tx_thread_preemption_change(thread_opt: ?*TxThread, new_threshold: UINT, old_threshold_opt: ?*UINT) callconv(.c) UINT {
+pub fn _tx_thread_preemption_change(thread_opt: ?*TxThread, new_threshold: UINT, old_threshold_opt: ?*UINT) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (old_threshold_opt) |out| out.* = tp.tx_thread_preempt_threshold;
     tp.tx_thread_preempt_threshold = new_threshold;
     return TX_SUCCESS;
 }
 
-pub fn _txe_thread_preemption_change(thread_opt: ?*TxThread, new_threshold: UINT, old_threshold_opt: ?*UINT) callconv(.c) UINT {
+pub fn _txe_thread_preemption_change(thread_opt: ?*TxThread, new_threshold: UINT, old_threshold_opt: ?*UINT) UINT {
     return _tx_thread_preemption_change(thread_opt, new_threshold, old_threshold_opt);
 }
 
-pub fn _tx_thread_time_slice_change(thread_opt: ?*TxThread, new_slice: ULONG, old_slice_opt: ?*ULONG) callconv(.c) UINT {
+pub fn _tx_thread_time_slice_change(thread_opt: ?*TxThread, new_slice: ULONG, old_slice_opt: ?*ULONG) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
     const irq = cfg_mod.enterCritical();
@@ -677,8 +683,8 @@ pub fn _tx_thread_time_slice_change(thread_opt: ?*TxThread, new_slice: ULONG, ol
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
     if (tid < compat_cfg.max_threads) {
         const clamped: u32 = @intCast(@min(new_slice, std.math.maxInt(u32)));
-        s_kernel.tcbs[tid].time_slice_ticks = clamped;
-        s_kernel.tcbs[tid].slice_remaining = clamped;
+        kernel.tcbs[tid].time_slice_ticks = clamped;
+        kernel.tcbs[tid].slice_remaining = clamped;
     }
     return TX_SUCCESS;
 }
@@ -693,7 +699,7 @@ pub fn _tx_thread_info_get(
     time_slice: ?*ULONG,
     next_thread: ?*?*TxThread,
     next_suspended_thread: ?*?*TxThread,
-) callconv(.c) UINT {
+) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC) return TX_THREAD_ERROR;
     if (name) |p| p.* = tp.tx_thread_name;
@@ -717,20 +723,20 @@ pub fn _txe_thread_info_get(
     time_slice: ?*ULONG,
     next_thread: ?*?*TxThread,
     next_suspended_thread: ?*?*TxThread,
-) callconv(.c) UINT {
+) UINT {
     return _tx_thread_info_get(thread_opt, name, state, run_count, priority, preempt_threshold, time_slice, next_thread, next_suspended_thread);
 }
 
-pub fn _tx_thread_reset(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_reset(thread_opt: ?*TxThread) UINT {
     _ = thread_opt;
     return TX_SUCCESS;
 }
 
-pub fn _txe_thread_reset(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_reset(thread_opt: ?*TxThread) UINT {
     return _tx_thread_reset(thread_opt);
 }
 
-pub fn _tx_thread_wait_abort(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_wait_abort(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC) return TX_THREAD_ERROR;
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
@@ -743,18 +749,18 @@ pub fn _tx_thread_wait_abort(thread_opt: ?*TxThread) callconv(.c) UINT {
         _ = cfg_mod.enterCritical();
     }
     if (tid < compat_cfg.max_threads) {
-        s_kernel.abortWait(tid) catch {
-            s_kernel.wakeSpecificFrom(&s_wait_head_by_tid[tid], tid, .aborted);
+        kernel.abortWait(tid) catch {
+            kernel.wakeSpecificFrom(&wait_head_by_tid[tid], tid, .aborted);
         };
     }
     return TX_SUCCESS;
 }
 
-pub fn _txe_thread_wait_abort(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_wait_abort(thread_opt: ?*TxThread) UINT {
     return _tx_thread_wait_abort(thread_opt);
 }
 
-pub fn _tx_thread_system_suspend(thread_opt: ?*TxThread) callconv(.c) void {
+pub fn _tx_thread_system_suspend(thread_opt: ?*TxThread) void {
     const tp = thread_opt orelse return;
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
     const irq = cfg_mod.enterCritical();
@@ -774,13 +780,13 @@ pub fn _tx_thread_system_suspend(thread_opt: ?*TxThread) callconv(.c) void {
     }
     tp.ra8_suspend_seq +%= 1;
     const seq = tp.ra8_suspend_seq;
-    s_wait_head_by_tid[tid] = cfg_mod.invalid_tid;
-    s_kernel.blockCurrentOn(.blocked_event_flags, &s_wait_head_by_tid[tid], ticks) catch {
+    wait_head_by_tid[tid] = cfg_mod.invalid_tid;
+    kernel.blockCurrentOn(.blocked_event_flags, &wait_head_by_tid[tid], ticks) catch {
         cfg_mod.exitCritical(irq);
         return;
     };
     cfg_mod.exitCritical(irq);
-    const wr = s_kernel.tcbs[tid].wait_result;
+    const wr = kernel.tcbs[tid].wait_result;
     if (wr == .timed_out or wr == .aborted) {
         if (tp.tx_thread_suspend_cleanup) |cleanup| {
             cleanup(tp, seq);
@@ -788,7 +794,7 @@ pub fn _tx_thread_system_suspend(thread_opt: ?*TxThread) callconv(.c) void {
     }
 }
 
-pub fn _tx_thread_system_resume(thread_opt: ?*TxThread) callconv(.c) void {
+pub fn _tx_thread_system_resume(thread_opt: ?*TxThread) void {
     const tp = thread_opt orelse return;
     const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
     const irq = cfg_mod.enterCritical();
@@ -796,17 +802,17 @@ pub fn _tx_thread_system_resume(thread_opt: ?*TxThread) callconv(.c) void {
     tp.tx_thread_suspending = 0;
     tp.tx_thread_state = TX_READY;
     if (tid < compat_cfg.max_threads) {
-        if (s_kernel.tcbs[tid].state == .suspended) {
-            s_kernel.resumeThread(tid) catch {};
+        if (kernel.tcbs[tid].state == .suspended) {
+            kernel.resumeThread(tid) catch {};
         } else {
-            s_kernel.wakeSpecificFrom(&s_wait_head_by_tid[tid], tid, .ok);
+            kernel.wakeSpecificFrom(&wait_head_by_tid[tid], tid, .ok);
         }
     }
 }
 
-pub fn _tx_thread_system_preempt_check() callconv(.c) void {}
+pub fn _tx_thread_system_preempt_check() void {}
 
-pub fn _tx_thread_timeout(_: ULONG) callconv(.c) void {}
+pub fn _tx_thread_timeout(_: ULONG) void {}
 
 const sync_impl = @import("runtime_sync.zig");
 const pool_impl = @import("runtime_pool.zig");
@@ -925,28 +931,28 @@ const unit_tests = struct {
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_queue_delete(&q));
     }
 
-    var g_timer_hits: u32 = 0;
+    var timer_hits: u32 = 0;
     fn onTestTimer(arg: tx.ULONG) callconv(.c) void {
-        g_timer_hits += @intCast(arg);
+        timer_hits += @intCast(arg);
     }
 
     test "rtos_runtime timers periodic and deactivate" {
         tx.resetForTest();
-        g_timer_hits = 0;
+        timer_hits = 0;
         var t: tx.TxTimer = .{};
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._txe_timer_create(&t, null, &onTestTimer, 2, 3, 2, tx.TX_AUTO_ACTIVATE, @sizeOf(tx.TxTimer)));
         tx._tx_timer_interrupt();
         tx._tx_timer_interrupt();
-        try std.testing.expectEqual(@as(u32, 0), g_timer_hits);
+        try std.testing.expectEqual(@as(u32, 0), timer_hits);
         tx._tx_timer_interrupt();
-        try std.testing.expectEqual(@as(u32, 2), g_timer_hits);
+        try std.testing.expectEqual(@as(u32, 2), timer_hits);
         tx._tx_timer_interrupt();
         tx._tx_timer_interrupt();
-        try std.testing.expectEqual(@as(u32, 4), g_timer_hits);
+        try std.testing.expectEqual(@as(u32, 4), timer_hits);
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_timer_deactivate(&t));
         tx._tx_timer_interrupt();
         tx._tx_timer_interrupt();
-        try std.testing.expectEqual(@as(u32, 4), g_timer_hits);
+        try std.testing.expectEqual(@as(u32, 4), timer_hits);
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_timer_delete(&t));
     }
 
@@ -990,8 +996,8 @@ const unit_tests = struct {
             tx.TX_SUCCESS,
             tx._tx_thread_create(&th, null, &dummyEntry, 0, &stack, stack.len, 10, 10, 4, tx.TX_AUTO_START),
         );
-        _ = try tx.s_kernel.start();
-        tx.onThreadSwitch(tx.s_kernel.current_tid);
+        _ = try tx.kernel.start();
+        tx.onThreadSwitch(tx.kernel.current_tid);
 
         // Busy mutex delete must fail with TX_DELETE_ERROR rather than leaking kernel slot.
         var m: tx.TxMutex = .{};
@@ -1005,7 +1011,7 @@ const unit_tests = struct {
         var old_slice: tx.ULONG = 0;
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_thread_time_slice_change(&th, 9, &old_slice));
         try std.testing.expectEqual(@as(tx.ULONG, 4), old_slice);
-        try std.testing.expectEqual(@as(u32, 9), tx.s_kernel.tcbs[@intCast(th.ra8_tid)].time_slice_ticks);
+        try std.testing.expectEqual(@as(u32, 9), tx.kernel.tcbs[@intCast(th.ra8_tid)].time_slice_ticks);
 
         // Unaligned byte release must return TX_PTR_ERROR without alignment panic.
         var raw_bytes: [64]u8 align(16) = @splat(0);
@@ -1033,5 +1039,55 @@ const unit_tests = struct {
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_event_flags_get(&ev, ~@as(tx.ULONG, 0), tx.TX_AND_CLEAR, &got_flags, tx.TX_NO_WAIT));
         try std.testing.expectEqual(@as(tx.ULONG, 0xFFFF_FFFF), got_flags);
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_event_flags_delete(&ev));
+    }
+
+    test "rtos_runtime dispatches RtosHooks and tracks systick_ready bool" {
+        const Probe = struct {
+            var app_defined: bool = false;
+            var ready_events: u32 = 0;
+            var tick_events: u32 = 0;
+            var usb_events: u32 = 0;
+            fn onApp(_: *anyopaque) void {
+                app_defined = true;
+            }
+            fn onReady(ready: bool) void {
+                if (ready) ready_events += 1;
+            }
+            fn onTick() void {
+                tick_events += 1;
+            }
+            fn onUsb() void {
+                usb_events += 1;
+            }
+            fn readClk() u32 {
+                return 240_000_000;
+            }
+        };
+
+        tx.resetForTest();
+        rtos.hooks.reset();
+        defer rtos.hooks.reset();
+
+        try std.testing.expect(!tx.isSystickReady());
+        try std.testing.expectEqual(@as(u32, 0), tx.g_ra8_rtos_systick_ready);
+
+        rtos.hooks.set(.{
+            .on_app_define = &Probe.onApp,
+            .on_systick_ready = &Probe.onReady,
+            .on_tick = &Probe.onTick,
+            .on_usb_irq_reenable = &Probe.onUsb,
+            .read_cpu_clk_hz = &Probe.readClk,
+        });
+
+        try std.testing.expectEqual(@as(u32, 240_000_000), rtos.hooks.resolveCpuClkHz());
+        tx._tx_initialize_kernel_enter();
+        try std.testing.expect(Probe.app_defined);
+        try std.testing.expect(tx.isSystickReady());
+        try std.testing.expectEqual(@as(u32, 1), tx.g_ra8_rtos_systick_ready);
+        try std.testing.expectEqual(@as(u32, 1), Probe.ready_events);
+
+        tx.Port.systickHandler();
+        try std.testing.expectEqual(@as(u32, 1), Probe.tick_events);
+        try std.testing.expectEqual(@as(u32, 1), Probe.usb_events);
     }
 };

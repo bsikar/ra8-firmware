@@ -24,13 +24,13 @@ const ArmKernel = rtos.Kernel(arm_cfg);
 const ArmPort = rtos.Armv8mPort(arm_cfg);
 const ArmModules = rtos.ModuleManager(arm_cfg);
 
-var g_kernel: ArmKernel = undefined;
-var g_stack_a: [512]u8 align(8) = undefined;
-var g_modules: ArmModules = undefined;
+var kernel: ArmKernel = undefined;
+var stack_a: [512]u8 align(8) = undefined;
+var modules: ArmModules = undefined;
 
 fn workerA(_: usize) void {
     while (true) {
-        g_kernel.yield() catch {};
+        kernel.yield() catch {};
     }
 }
 
@@ -40,20 +40,20 @@ comptime {
 }
 
 export fn fw_rtos_arm_boot_check() callconv(.c) noreturn {
-    g_kernel = ArmKernel.init();
-    g_modules = ArmModules.init(&g_kernel, rtos.TzBoundary.ekRa8d2Canonical());
-    rtos.ModulePortBinding(arm_cfg).bind(&g_modules);
+    kernel = ArmKernel.init();
+    modules = ArmModules.init(&kernel, rtos.TzBoundary.ekRa8d2Canonical());
+    rtos.ModulePortBinding(arm_cfg).bind(&modules);
 
-    _ = g_kernel.createThread(.{
+    _ = kernel.createThread(.{
         .name = "worker_a",
         .entry = &workerA,
         .priority = rtos.config.prio_normal,
         .time_slice_ticks = 10,
-        .stack = &g_stack_a,
+        .stack = &stack_a,
         .use_fp = true,
     }) catch {};
 
-    _ = g_kernel.start() catch {};
+    _ = kernel.start() catch {};
     rtos.arch_armv8m.initLowLevel(1_000_000_000, 1000) catch {};
     ArmPort.startFirstThread();
 }
