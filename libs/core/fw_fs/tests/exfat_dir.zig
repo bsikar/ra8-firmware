@@ -12,44 +12,44 @@ const fs = @import("fw_fs");
 const c = fs.c;
 const dir_abi = fs.exfat_dir;
 
-const ok: u16 = c.k_ra8_ok;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_not_found: u16 = c.k_ra8_err_not_found;
-const err_no_mem: u16 = c.k_ra8_err_no_mem;
-const err_io: u16 = c.k_ra8_err_not_supported; // k_ra8_err_io no longer exists post-port; knob-injection tests need rework regardless
-const err_exists: u16 = c.k_ra8_err_exists;
-const err_not_empty: u16 = c.k_ra8_err_not_empty;
-const err_protocol: u16 = c.k_ra8_err_protocol_error;
+const ok: u16 = c.ra8_ok;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_no_mem: u16 = c.ra8_err_no_mem;
+const err_io: u16 = c.ra8_err_not_supported; // ra8_err_io no longer exists post-port; knob-injection tests need rework regardless
+const err_exists: u16 = c.ra8_err_exists;
+const err_not_empty: u16 = c.ra8_err_not_empty;
+const err_protocol: u16 = c.ra8_err_protocol_error;
 
-const entry_bytes: usize = @intCast(c.k_exfat_entry_bytes);
-const name_cap: u32 = @intCast(c.k_exfat_name_cap);
-const set_max: u32 = @intCast(c.k_exfat_set_max_entries);
-const name_per_entry: u32 = @intCast(c.k_exfat_name_per_entry);
-const max_set_bytes: u32 = @intCast(c.k_exfat_max_set_bytes);
-const sector_max: usize = @intCast(c.k_ra8_fs_sector_max);
+const entry_bytes: usize = @intCast(c.exfat_entry_bytes);
+const name_cap: u32 = @intCast(c.exfat_name_cap);
+const set_max: u32 = @intCast(c.exfat_set_max_entries);
+const name_per_entry: u32 = @intCast(c.exfat_name_per_entry);
+const max_set_bytes: u32 = @intCast(c.exfat_max_set_bytes);
+const sector_max: usize = @intCast(c.ra8_fs_sector_max);
 
-const entry_file: u8 = @intCast(c.k_exfat_entry_file);
-const entry_stream: u8 = @intCast(c.k_exfat_entry_stream);
-const entry_eod: u8 = @intCast(c.k_exfat_entry_eod);
-const inuse_bit: u8 = @intCast(c.k_exfat_inuse_bit);
-const attr_directory: u8 = @intCast(c.k_exfat_attr_directory);
+const entry_file: u8 = @intCast(c.exfat_entry_file);
+const entry_stream: u8 = @intCast(c.exfat_entry_stream);
+const entry_eod: u8 = @intCast(c.exfat_entry_eod);
+const inuse_bit: u8 = @intCast(c.exfat_inuse_bit);
+const attr_directory: u8 = @intCast(c.exfat_attr_directory);
 
-const off_file_attr: usize = @intCast(c.k_exfat_off_file_attr);
-const off_file_secnt: usize = @intCast(c.k_exfat_off_file_secnt);
-const off_file_csum: usize = @intCast(c.k_exfat_off_file_csum);
-const strm_off_flags: usize = @intCast(c.k_exfat_strm_off_flags);
-const strm_off_nlen: usize = @intCast(c.k_exfat_strm_off_nlen);
-const off_strm_hash: usize = @intCast(c.k_exfat_off_strm_hash);
-const off_strm_valid: usize = @intCast(c.k_exfat_off_strm_valid);
-const strm_off_clus: usize = @intCast(c.k_exfat_strm_off_clus);
-const strm_off_dlen: usize = @intCast(c.k_exfat_strm_off_dlen);
-const name_off: usize = @intCast(c.k_exfat_name_off);
-const first_data: u32 = @intCast(c.k_cluster_first_data);
+const off_file_attr: usize = @intCast(c.exfat_off_file_attr);
+const off_file_secnt: usize = @intCast(c.exfat_off_file_secnt);
+const off_file_csum: usize = @intCast(c.exfat_off_file_csum);
+const strm_off_flags: usize = @intCast(c.exfat_strm_off_flags);
+const strm_off_nlen: usize = @intCast(c.exfat_strm_off_nlen);
+const off_strm_hash: usize = @intCast(c.exfat_off_strm_hash);
+const off_strm_valid: usize = @intCast(c.exfat_off_strm_valid);
+const strm_off_clus: usize = @intCast(c.exfat_strm_off_clus);
+const strm_off_dlen: usize = @intCast(c.exfat_strm_off_dlen);
+const name_off: usize = @intCast(c.exfat_name_off);
+const first_data: u32 = @intCast(c.cluster_first_data);
 
 const entry_name: u8 = 0xC1;
-const entry_bitmap: u8 = @intCast(c.k_exfat_entry_bitmap);
-const secflag_alloc: u8 = @intCast(c.k_exfat_secflag_alloc);
-const err_not_supported: u16 = c.k_ra8_err_not_supported;
+const entry_bitmap: u8 = @intCast(c.exfat_entry_bitmap);
+const secflag_alloc: u8 = @intCast(c.exfat_secflag_alloc);
+const err_not_supported: u16 = c.ra8_err_not_supported;
 const bps: u32 = 512;
 const spc: u32 = 1; // one sector per cluster: cluster N maps to one LBA
 const root_cluster: u32 = 2;
@@ -87,7 +87,7 @@ fn laySet(clus: u32, slot: usize, name: []const u8, attr: u8, first: u32, live: 
     buf[base + off_file_attr] = attr;
     const s = base + entry_bytes;
     buf[s] = entry_stream;
-    buf[s + strm_off_flags] = @intCast(c.k_exfat_secflag_no_fat);
+    buf[s + strm_off_flags] = @intCast(c.exfat_secflag_no_fat);
     buf[s + strm_off_nlen] = @intCast(name.len);
     wr32(buf[s..], strm_off_clus, first);
     wr32(buf[s..], strm_off_dlen, 0);
@@ -150,7 +150,7 @@ fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) ca
 }
 
 fn mkMount() c.FsMount {
-    var m: c.FsMount = std.mem.zeroes(c.FsMount);
+    var m: c.FsMount = .{};
     m.count_of_clusters = 64;
     m.bytes_per_sector = bps;
     m.sectors_per_cluster = spc;
@@ -243,7 +243,7 @@ test "resolve_parent walks components and hands back parent plus leaf" {
     addSlot(5, "b", attr_directory, 6, true);
     var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_parent(&m0, "/a/b/leaf.txt", &parent, &leaf));
+    try std.testing.expectEqual(ok, dir_abi.exfat_resolve_parent(&m0, "/a/b/leaf.txt", &parent, &leaf));
     try std.testing.expectEqual(@as(u32, 6), parent.cluster);
     try std.testing.expectEqualStrings("leaf.txt", std.mem.span(@as([*:0]const u8, @ptrCast(leaf))));
 }
@@ -253,21 +253,21 @@ test "resolve_parent refuses a file as an intermediate component" {
     addSlot(root_cluster, "f", 0x20, 5, true);
     var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_resolve_parent(&m0, "/f/x", &parent, &leaf));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_resolve_parent(&m0, "/f/x", &parent, &leaf));
 }
 
 test "resolve_parent reports a missing component and a too-deep path" {
     resetFs();
     var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
-    try std.testing.expectEqual(err_not_found, dir_abi.priv_exfat_resolve_parent(&m0, "/nope/x", &parent, &leaf));
+    try std.testing.expectEqual(err_not_found, dir_abi.exfat_resolve_parent(&m0, "/nope/x", &parent, &leaf));
     // Too deep: one component past the path-depth cap. The chain is laid
     // out in full so the walk fails on depth, not on a missing entry.
     laySet(root_cluster, 0, "a", attr_directory, 5, true);
     var cl: u32 = 5;
     while (cl < 5 + 32) : (cl += 1) laySet(cl, 0, "a", attr_directory, cl + 1, true);
     const deep = "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a" ++ "/a";
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_resolve_parent(&m0, deep, &parent, &leaf));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_resolve_parent(&m0, deep, &parent, &leaf));
 }
 
 test "resolve_dir answers the root, a nested dir, and a trailing slash" {
@@ -275,11 +275,11 @@ test "resolve_dir answers the root, a nested dir, and a trailing slash" {
     stdImage(5);
     addSlot(root_cluster, "a", attr_directory, 5, true);
     var out: c.ExfatDir = undefined;
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_dir(&m0, "/", &out));
+    try std.testing.expectEqual(ok, dir_abi.exfat_resolve_dir(&m0, "/", &out));
     try std.testing.expectEqual(root_cluster, out.cluster);
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_dir(&m0, "/a", &out));
+    try std.testing.expectEqual(ok, dir_abi.exfat_resolve_dir(&m0, "/a", &out));
     try std.testing.expectEqual(@as(u32, 5), out.cluster);
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_dir(&m0, "/a/", &out));
+    try std.testing.expectEqual(ok, dir_abi.exfat_resolve_dir(&m0, "/a/", &out));
     try std.testing.expectEqual(@as(u32, 5), out.cluster);
 }
 
@@ -290,9 +290,9 @@ test "lookup resolves and finds, but the root is not an entry set" {
     addSlot(5, "one", 0x20, 7, true);
     var strm: [entry_bytes]u8 = undefined;
     var attr: u8 = 0;
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_lookup(&m0, "/a/one", &strm, &attr));
+    try std.testing.expectEqual(ok, dir_abi.exfat_lookup(&m0, "/a/one", &strm, &attr));
     try std.testing.expectEqual(@as(u32, 7), rd32(&strm, strm_off_clus));
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_lookup(&m0, "/", &strm, &attr));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_lookup(&m0, "/", &strm, &attr));
 }
 
 test "enter rejects a name over the unit cap through the no_mem path" {
@@ -306,13 +306,13 @@ test "enter rejects a name over the unit cap through the no_mem path" {
     };
     var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_resolve_parent(&m0, path, &parent, &leaf));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_resolve_parent(&m0, path, &parent, &leaf));
 }
 
 test "zero_cluster zeroes every sector of the cluster" {
     resetFs();
     const lba = data_start_lba + @as(u64, 9 - first_data) * spc;
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_zero_cluster(&m0, 9));
+    try std.testing.expectEqual(ok, dir_abi.exfat_zero_cluster(&m0, 9));
     try std.testing.expectEqual(@as(u8, 0), disk[@intCast(lba)][0]);
     try std.testing.expectEqual(@as(u8, 0), disk[@intCast(lba + 1)][sector_max - 1]);
 }
@@ -323,7 +323,7 @@ test "seal_cluster rewrites EOD markers as deleted File entries" {
     disk[@intCast(lba)][0] = entry_eod;
     disk[@intCast(lba)][32] = entry_eod;
     disk[@intCast(lba)][64] = entry_file | inuse_bit; // live entry: untouched
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_seal_cluster(&m0, 9));
+    try std.testing.expectEqual(ok, dir_abi.exfat_seal_cluster(&m0, 9));
     try std.testing.expectEqual(entry_file & ~inuse_bit, disk[@intCast(lba)][0]);
     try std.testing.expectEqual(entry_file & ~inuse_bit, disk[@intCast(lba)][32]);
     try std.testing.expectEqual(entry_file | inuse_bit, disk[@intCast(lba)][64]);
@@ -332,7 +332,7 @@ test "seal_cluster rewrites EOD markers as deleted File entries" {
 test "mkdir links a directory set with the cluster, allocation length and checksum" {
     resetFs();
     layBitmapRoot(3, 8);
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_mkdir(&m0, "/newdir"));
+    try std.testing.expectEqual(ok, dir_abi.exfat_mkdir(&m0, "/newdir"));
     // The parent's free run starts past the $Bitmap entry: slot 1, not 0.
     const root_lba = clusLba(root_cluster);
     try std.testing.expectEqual(entry_file | inuse_bit, disk[root_lba][1 * entry_bytes]);
@@ -347,7 +347,7 @@ test "mkdir links a directory set with the cluster, allocation length and checks
 test "mkdir set bytes: attribute, secondary count, name units, checksum" {
     resetFs();
     layBitmapRoot(3, 8);
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_mkdir(&m0, "/sub"));
+    try std.testing.expectEqual(ok, dir_abi.exfat_mkdir(&m0, "/sub"));
     const set = disk[clusLba(root_cluster)][1 * entry_bytes ..][0 .. 3 * entry_bytes];
     try std.testing.expectEqual(entry_file | inuse_bit, set[0]);
     try std.testing.expectEqual(@as(u8, 2), set[off_file_secnt]); // File + Stream + 1 Name
@@ -371,13 +371,13 @@ test "mkdir set bytes: attribute, secondary count, name units, checksum" {
     const expect_csum = std.mem.readInt(u16, set[off_file_csum..][0..2], .little);
     probe[off_file_csum] = 0;
     probe[off_file_csum + 1] = 0;
-    try std.testing.expectEqual(expect_csum, fs.exfat_write.priv_exfat_set_checksum(&probe, probe.len));
+    try std.testing.expectEqual(expect_csum, fs.exfat_write.exfat_set_checksum(&probe, probe.len));
 }
 
 test "mkdir refuses the root, an over-long name, and an existing name" {
     resetFs();
     addSlot(root_cluster, "dup", 0x20, 7, true);
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_mkdir(&m0, "/"));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_mkdir(&m0, "/"));
     const long_name: [65]u8 = @splat('y');
     var path_buf: [80]u8 = undefined;
     const path = blk: {
@@ -385,15 +385,15 @@ test "mkdir refuses the root, an over-long name, and an existing name" {
         path_buf[pl.len] = 0;
         break :blk path_buf[0..pl.len :0];
     };
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_mkdir(&m0, path));
-    try std.testing.expectEqual(err_exists, dir_abi.priv_exfat_mkdir(&m0, "/dup"));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_mkdir(&m0, path));
+    try std.testing.expectEqual(err_exists, dir_abi.exfat_mkdir(&m0, "/dup"));
 }
 
 test "mkdir rolls the allocated cluster back when the set write fails" {
     resetFs();
     layBitmapRoot(3, 8);
     fail_write_lba = clusLba(root_cluster); // the parent slot write is the one that fails
-    try std.testing.expectEqual(err_not_supported, dir_abi.priv_exfat_mkdir(&m0, "/late"));
+    try std.testing.expectEqual(err_not_supported, dir_abi.exfat_mkdir(&m0, "/late"));
     // The cluster came back: the bitmap holds only the root and $Bitmap bits.
     try std.testing.expectEqual(@as(u8, 0b0000_0011), disk[clusLba(3)][0]);
     // And the parent holds nothing new.
@@ -406,7 +406,7 @@ test "rmdir retires the set and frees the cluster of an empty directory" {
     layDir(5, 0, "empty", 6, true);
     layBitmapRoot(3, 8);
     disk[clusLba(3)][0] |= 0x10; // cluster 6 starts allocated
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_rmdir(&m0, "/a/empty"));
+    try std.testing.expectEqual(ok, dir_abi.exfat_rmdir(&m0, "/a/empty"));
     // The victim's set is retired in place: the in-use bit goes off every entry.
     const victim_lba = clusLba(5);
     try std.testing.expectEqual(entry_file & ~inuse_bit, disk[victim_lba][0]);
@@ -425,7 +425,7 @@ test "rmdir refuses a directory that still holds a live entry" {
     addSlot(root_cluster, "a", attr_directory, 5, true);
     addSlot(5, "full", attr_directory, 7, true);
     addSlot(7, "keep.txt", 0x20, 12, true);
-    try std.testing.expectEqual(err_not_empty, dir_abi.priv_exfat_rmdir(&m0, "/a/full"));
+    try std.testing.expectEqual(err_not_empty, dir_abi.exfat_rmdir(&m0, "/a/full"));
     try std.testing.expectEqual(@as(u32, 0), drop_count);
     try std.testing.expectEqual(@as(u32, 0), free_count);
 }
@@ -437,7 +437,7 @@ test "rmdir discounts deleted remnants and stops at the run's end" {
     addSlot(8, "gone.txt", 0x20, 12, false); // a deleted remnant in the victim
     layBitmapRoot(3, 8);
     disk[clusLba(3)][0] |= 0x40; // cluster 8 starts allocated
-    try std.testing.expectEqual(ok, dir_abi.priv_exfat_rmdir(&m0, "/a/tidy"));
+    try std.testing.expectEqual(ok, dir_abi.exfat_rmdir(&m0, "/a/tidy"));
     try std.testing.expectEqual(entry_file & ~inuse_bit, disk[clusLba(5)][0]);
     try std.testing.expectEqual(@as(u8, 0b0000_0011), disk[clusLba(3)][0]);
 }
@@ -447,11 +447,11 @@ test "rmdir refuses the root, a file, and propagates lookup failures" {
     addSlot(root_cluster, "f.txt", 0x20, 12, true);
     layBitmapRoot(3, 8);
     disk[clusLba(3)][1] |= 0x04; // cluster 12 (bit index 10) starts allocated
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_rmdir(&m0, "/"));
-    try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_rmdir(&m0, "/f.txt"));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_rmdir(&m0, "/"));
+    try std.testing.expectEqual(err_invalid_arg, dir_abi.exfat_rmdir(&m0, "/f.txt"));
     // A backend failure inside the lookup propagates: the root's sector won't read.
     fail_read_lba = clusLba(root_cluster);
-    try std.testing.expectEqual(err_not_supported, dir_abi.priv_exfat_rmdir(&m0, "/gone"));
+    try std.testing.expectEqual(err_not_supported, dir_abi.exfat_rmdir(&m0, "/gone"));
     fail_read_lba = no_lba;
     // Nothing was freed or dropped: the file's bit still set, the set still live.
     try std.testing.expectEqual(@as(u8, 0x04), disk[clusLba(3)][1]);

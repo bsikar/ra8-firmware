@@ -57,13 +57,13 @@ const fake_ops = Iface{ .fill = fakeFill, .ready = fakeReady };
 
 fn bound() Rng {
     fake = .{};
-    var rng = std.mem.zeroes(Rng);
+    var rng: Rng = .{};
     std.debug.assert(abi.fw_rng_bind(&rng, &fake_ops, &fake) == ok);
     return rng;
 }
 
 test "bind rejects a null handle, a null ops struct or an incomplete ops struct" {
-    var rng = std.mem.zeroes(Rng);
+    var rng: Rng = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_rng_bind(null, &fake_ops, null));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_rng_bind(&rng, null, null));
     try std.testing.expect(!rng.bound);
@@ -76,7 +76,7 @@ test "bind rejects a null handle, a null ops struct or an incomplete ops struct"
 }
 
 test "an unbound handle refuses bytes and ready" {
-    const rng = std.mem.zeroes(Rng);
+    const rng: Rng = .{};
     var byte: u8 = 0;
     try std.testing.expectEqual(
         err_not_initialized,

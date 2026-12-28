@@ -58,7 +58,7 @@ pub const Cfg = extern struct {
 /// `cfg` and `protected_cap` has to be exactly the width C gives it.
 pub const State = extern struct {
     cfg: Cfg = .{},
-    kc: keycache.State = std.mem.zeroes(keycache.State),
+    kc: keycache.State = keycache.State{},
     protected_cap: u32 = 0,
 };
 
@@ -118,7 +118,7 @@ pub fn Vmem(comptime KC: type) type {
         pub fn init(self: *State, cfg: *const Cfg) Err {
             self.* = .{ .cfg = cfg.* };
 
-            var engine = std.mem.zeroes(keycache.Cfg);
+            var engine: keycache.Cfg = .{};
             engine.cell_mem = cfg.frame_mem;
             engine.cell_bytes = cfg.frame_bytes;
             engine.cell_count = cfg.frame_count;
@@ -149,7 +149,7 @@ pub fn Vmem(comptime KC: type) type {
             const base = frameBase(self, offset) orelse return .invalid_state;
             const key: Key = .{ .object_id = object_id, .offset = base };
 
-            var view = std.mem.zeroes(keycache.View);
+            var view: keycache.View = .{};
             const err = KC.get(&self.kc, &key, &view);
             if (err != .ok) return err;
 
@@ -239,7 +239,7 @@ const unit_tests = struct {
         var puts: u32 = 0;
 
         fn reset() void {
-            cfg = std.mem.zeroes(vmem.keycache.Cfg);
+            cfg = .{};
             key = .{};
             key_raw = @splat(0);
             released = null;
@@ -258,7 +258,7 @@ const unit_tests = struct {
         pub fn init(state: *vmem.keycache.State, cfg: *const vmem.keycache.Cfg) Err {
             Seen.cfg = cfg.*;
             if (Seen.init_err != .ok) return Seen.init_err;
-            state.* = std.mem.zeroes(vmem.keycache.State);
+            state.* = .{};
             state.cfg = cfg.*;
             state.sets.protected_cap = Seen.protected_cap;
             return .ok;

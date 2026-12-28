@@ -1,4 +1,4 @@
-//! ra8_path.h at the C boundary: the untrusted-name policy driven through the
+//! Portable path policy ABI boundary: the untrusted-name policy driven through the
 //! exported shapes, so null pointers, byte capacities and the `bool*`
 //! out-parameters stay pinned host-side. Needs no filesystem backend.
 

@@ -5,17 +5,17 @@
 //! peripheral (SPI0, SPI1) behind the ra8_io SPI bus vtable. Each trampoline
 //! forwards to the unmodified ra8_spi_* driver with the channel carried in
 //! ctx. Iface mirrors
-//! struct ra8_io_spi_bus_iface (src/ra8_io_spi_bus_internal.h); the Zig front
+//! struct ra8_io_spi_bus_iface (src/ra8_io_spi_bus_internal); the Zig front
 //! end (ra8_io_spi_bus.zig, RA8FW-707) dispatches through it.
 
 const tag = "ra8_io_spi_bus_spi_b";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_spi_regs.h: k_ra8_spi_b_channel_count (SPI0 + SPI1).
+/// ra8_spi_regs: ra8_spi_b_channel_count (SPI0 + SPI1).
 pub const channel_count: u8 = 2;
 
 const types = @import("ra8_io_types.zig").spi;

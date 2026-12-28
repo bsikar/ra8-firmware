@@ -7,28 +7,28 @@
 //! an arbitrary cluster).
 //! (RA8FW-1113); the C file keeps the name-lookup bodies.
 
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
-const ok: u16 = c.k_ra8_ok;
-const err_protocol: u16 = c.k_ra8_err_protocol_error;
-const entry_bytes: u32 = c.k_ra8_fs_dir_entry_bytes;
+const ok: u16 = c.ra8_ok;
+const err_protocol: u16 = c.ra8_err_protocol_error;
+const entry_bytes: u32 = c.ra8_fs_dir_entry_bytes;
 
 /// Point the walk at the volume root: a FAT32 root is a cluster chain from
 /// `root_cluster`; the FAT12/16 root lives in the fixed region at
 /// `first_root_lba` sized `root_entries` entries.
-pub fn internal_dir_walk_init_root(m: *const c.FsMount, w: *c.DirWalk) callconv(.c) void {
-    if (m.type == c.k_ra8_fs_type_fat32) {
-        w.is_root_fixed = 0;
+pub fn dir_walk_init_root(m: *const c.FsMount, w: *c.DirWalk) void {
+    if (m.type == c.ra8_fs_type_fat32) {
+        w.is_root_fixed = false;
         w.fixed_remaining = 0;
         w.cluster = m.root_cluster;
         w.sector_in_cluster = 0;
-        w.cur_lba = fs_fat_entry.priv_cluster_to_lba(m, w.cluster);
+        w.cur_lba = fs_fat_entry.cluster_to_lba(m, w.cluster);
     } else {
-        const bps: u32 = fs_prim.priv_bps(m);
+        const bps: u32 = fs_prim.bps(m);
         const root_dir_sectors = (@as(u32, m.root_entries) * entry_bytes + (bps - 1)) / bps;
-        w.is_root_fixed = 1;
+        w.is_root_fixed = true;
         w.fixed_remaining = root_dir_sectors;
         w.cluster = 0;
         w.sector_in_cluster = 0;
@@ -40,16 +40,16 @@ pub fn internal_dir_walk_init_root(m: *const c.FsMount, w: *c.DirWalk) callconv(
 
 /// Point the walk at the directory `loc` names: the volume root, or the
 /// subdirectory whose first cluster is `loc.cluster`.
-pub fn priv_dir_walk_init_loc(m: *const c.FsMount, loc: *const c.DirLoc, w: *c.DirWalk) callconv(.c) void {
+pub fn dir_walk_init_loc(m: *const c.FsMount, loc: *const c.DirLoc, w: *c.DirWalk) void {
     if (loc.is_root != 0) {
-        internal_dir_walk_init_root(m, w);
+        dir_walk_init_root(m, w);
         return;
     }
-    w.is_root_fixed = 0;
+    w.is_root_fixed = false;
     w.fixed_remaining = 0;
     w.cluster = loc.cluster;
     w.sector_in_cluster = 0;
-    w.cur_lba = fs_fat_entry.priv_cluster_to_lba(m, loc.cluster);
+    w.cur_lba = fs_fat_entry.cluster_to_lba(m, loc.cluster);
     w.entry_idx = 0;
     w.cluster_hops = 0;
 }
@@ -59,9 +59,9 @@ pub fn priv_dir_walk_init_loc(m: *const c.FsMount, loc: *const c.DirLoc, w: *c.D
 /// through the sectors inside the cluster, then follows the FAT when the
 /// cluster is consumed, reporting the end when the chain reaches EOC and a
 /// protocol error when it cycles past `count_of_clusters` hops.
-pub export fn priv_dir_walk_next_sector(m: *const c.FsMount, w: *c.DirWalk, out_eod: *u8) callconv(.c) u16 {
+pub fn dir_walk_next_sector(m: *const c.FsMount, w: *c.DirWalk, out_eod: *u8) u16 {
     out_eod.* = 0;
-    if (w.is_root_fixed != 0) {
+    if (w.is_root_fixed) {
         if (w.fixed_remaining <= 1) {
             out_eod.* = 1;
             return ok;
@@ -74,9 +74,9 @@ pub export fn priv_dir_walk_next_sector(m: *const c.FsMount, w: *c.DirWalk, out_
     w.sector_in_cluster += 1;
     if (w.sector_in_cluster >= @as(u32, m.sectors_per_cluster)) {
         var next: u32 = 0;
-        const err = fs_fat_entry.priv_fat_get(m, w.cluster, &next);
+        const err = fs_fat_entry.fat_get(m, w.cluster, &next);
         if (err != ok) return err;
-        if (fs_prim.priv_is_eoc(m, next) != 0) {
+        if (fs_prim.is_eoc(m, next)) {
             out_eod.* = 1;
             return ok;
         }
@@ -88,7 +88,7 @@ pub export fn priv_dir_walk_next_sector(m: *const c.FsMount, w: *c.DirWalk, out_
         }
         w.cluster = next;
         w.sector_in_cluster = 0;
-        w.cur_lba = fs_fat_entry.priv_cluster_to_lba(m, w.cluster);
+        w.cur_lba = fs_fat_entry.cluster_to_lba(m, w.cluster);
     } else {
         w.cur_lba += 1;
     }

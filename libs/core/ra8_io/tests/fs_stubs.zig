@@ -4,7 +4,7 @@
 //! The fw_fs facade the format registry (ra8_io_fsfmt.zig) forwards to.
 //! Every ra8_io test root links the whole archive, so each one pulls these in
 //! with `comptime { _ = @import("fs_stubs.zig"); }`. By default every call
-//! fails with k_ra8_err_not_supported and probe detects nothing; the knobs
+//! fails with ra8_err_not_supported and probe detects nothing; the knobs
 //! below let the registry test drive probe and the directory walk.
 
 const io = @import("ra8_io");

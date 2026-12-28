@@ -48,7 +48,7 @@ fn ramErase(_: ?*anyopaque, _: u32, _: u32) callconv(.c) u16 {
     return if (fail) err_io else 0;
 }
 fn ramCaps(_: ?*const anyopaque, out: ?*cache.Caps) callconv(.c) u16 {
-    out.?.* = std.mem.zeroes(cache.Caps);
+    out.?.* = cache.Caps{};
     out.?.block_count = blocks;
     out.?.logical_block_bytes = 512;
     return 0;

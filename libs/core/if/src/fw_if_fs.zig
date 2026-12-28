@@ -16,22 +16,22 @@
 const std = @import("std");
 pub const core = @import("fw_if_api").err;
 
-/// The untrusted-name policy (`ra8_path.h`), imported so its three exports
+/// The untrusted-name policy (`ra8_path`), imported so its three exports
 /// land in the same archive the C build already links for `fw_fs_*`.
 pub const path_policy = @import("ra8_path.zig");
 
-/// The clock-intent facade (`fw_if_clock.h`), imported for the same reason:
+/// The clock-intent facade (`fw_if_clock`), imported for the same reason:
 /// its six `fw_clock_*` exports belong in this archive. `libs/core/if/src` holds
 /// no C the build compiles, so before RA8FW-362 nothing in the tree defined them
 /// at all and every image calling `fw_clock_bind` linked short.
 pub const clock_facade = @import("fw_if_clock.zig");
 
-/// The counter-intent facade (`fw_if_timer.h`): its nine `fw_timer_*`
-/// exports replace `src/fw_if_timer.c` in this archive.
+/// The counter-intent facade (`fw_if_timer`): its nine `fw_timer_*`
+/// exports live in this archive.
 pub const timer_facade = @import("fw_if_timer.zig");
 
-/// The PWM-intent facade (`fw_if_pwm.h`): its eight `fw_pwm_*` exports
-/// replace `src/fw_if_pwm.c` in this archive.
+/// The PWM-intent facade (`fw_if_pwm`): its eight `fw_pwm_*` exports
+/// replace `fw_if_pwm` in this archive.
 pub const pwm_facade = @import("fw_if_pwm.zig");
 
 pub const rng_facade = @import("fw_if_rng.zig");
@@ -50,7 +50,7 @@ comptime {
     // The declaration above is not enough on its own. Zig analyses lazily, and
     // nothing references `path_policy` by name, so the file was never analysed
     // and none of its three exports reached the archive. C calls them by name
-    // from `ra8_path.h`, so the archive built clean and the failure only
+    // from `ra8_path`, so the archive built clean and the failure only
     // showed at the final link.
     //
     // Unconditional, unlike the backend membranes elsewhere: this file drives
@@ -70,7 +70,7 @@ comptime {
 
 const Err = core.Err;
 
-// The three private backend vtables (fw_if_fs_backend.h).
+// The three private backend vtables (filesystem backend vtables).
 
 /// struct fw_fs_namespace_iface.
 pub const NamespaceIface = extern struct {
@@ -130,7 +130,7 @@ pub const TransactionIface = extern struct {
     abort: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Err = null,
 };
 
-// Caller-owned facades and handles (fw_if_fs_types.h).
+// Caller-owned facades and handles (filesystem handle types).
 
 /// fw_fs_namespace_t.
 pub const Namespace = extern struct {
@@ -293,7 +293,7 @@ fn resolvePath(caps: *const core.Caps, path: ?[*:0]const u8, out: *[*:0]const u8
 
 // Binding and capabilities.
 
-pub export fn fw_fs_path_validate(caps: ?*const core.Caps, path: ?[*:0]const u8) callconv(.c) Err {
+pub export fn fw_fs_path_validate(caps: ?*const core.Caps, path: ?[*:0]const u8) Err {
     const limits = caps orelse return core.err_null_ptr;
     const bytes = path orelse return core.err_null_ptr;
     return core.pathValidate(limits, bytes);
@@ -306,7 +306,7 @@ pub export fn fw_fs_bind(
     transaction_iface: ?*const TransactionIface,
     ctx: ?*anyopaque,
     caps: ?*const core.Caps,
-) callconv(.c) Err {
+) Err {
     const target = out orelse return core.err_null_ptr;
     const names = namespace_iface orelse return core.err_null_ptr;
     const streams = stream_iface orelse return core.err_null_ptr;
@@ -383,7 +383,7 @@ fn transactionPresence(table: *const TransactionIface) core.TransactionPresence 
     };
 }
 
-pub export fn fw_fs_get_caps(fs: ?*const Fs, out: ?*core.Caps) callconv(.c) Err {
+pub export fn fw_fs_get_caps(fs: ?*const Fs, out: ?*core.Caps) Err {
     const bound = fs orelse return core.err_null_ptr;
     const target = out orelse return core.err_null_ptr;
     if (bound.names.iface == null) return core.err_not_initialized;
@@ -397,7 +397,7 @@ pub export fn fw_fs_stat(
     names: ?*const Namespace,
     path: ?[*:0]const u8,
     out: ?*core.Stat,
-) callconv(.c) Err {
+) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
@@ -426,7 +426,7 @@ pub export fn fw_fs_listdir(
     callback_ctx: ?*anyopaque,
     out_count: ?*u32,
     out_complete: ?*u8,
-) callconv(.c) Err {
+) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
@@ -464,21 +464,21 @@ fn nameOp(bn: BoundNames, path: ?[*:0]const u8, operation: NameOp) Err {
     return call(bn.bound.ctx, p);
 }
 
-pub export fn fw_fs_mkdir(names: ?*const Namespace, path: ?[*:0]const u8) callconv(.c) Err {
+pub export fn fw_fs_mkdir(names: ?*const Namespace, path: ?[*:0]const u8) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
     return nameOp(bn, path, bn.iface.mkdir);
 }
 
-pub export fn fw_fs_unlink(names: ?*const Namespace, path: ?[*:0]const u8) callconv(.c) Err {
+pub export fn fw_fs_unlink(names: ?*const Namespace, path: ?[*:0]const u8) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
     return nameOp(bn, path, bn.iface.unlink);
 }
 
-pub export fn fw_fs_rmdir(names: ?*const Namespace, path: ?[*:0]const u8) callconv(.c) Err {
+pub export fn fw_fs_rmdir(names: ?*const Namespace, path: ?[*:0]const u8) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
@@ -490,7 +490,7 @@ pub export fn fw_fs_rename(
     old_path: ?[*:0]const u8,
     new_path: ?[*:0]const u8,
     replace: u8,
-) callconv(.c) Err {
+) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
@@ -508,7 +508,7 @@ pub export fn fw_fs_rename(
     return call(bn.bound.ctx, old_p, new_p, replace_existing);
 }
 
-pub export fn fw_fs_space(names: ?*const Namespace, out: ?*core.Space) callconv(.c) Err {
+pub export fn fw_fs_space(names: ?*const Namespace, out: ?*core.Space) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
@@ -533,7 +533,7 @@ pub export fn fw_fs_dir_open(
     directory: ?*Dir,
     workspace: ?*anyopaque,
     workspace_size: u32,
-) callconv(.c) Err {
+) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
@@ -569,7 +569,7 @@ pub export fn fw_fs_dir_next(
     directory: ?*Dir,
     out: ?*core.DirentValue,
     out_entry: ?*u8,
-) callconv(.c) Err {
+) Err {
     var bd: BoundDir = undefined;
     const valid = resolveDir(directory, &bd);
     if (valid != core.ok) return valid;
@@ -592,7 +592,7 @@ pub export fn fw_fs_dir_next(
     return core.ok;
 }
 
-pub export fn fw_fs_dir_close(directory: ?*Dir) callconv(.c) Err {
+pub export fn fw_fs_dir_close(directory: ?*Dir) Err {
     var bd: BoundDir = undefined;
     const valid = resolveDir(directory, &bd);
     if (valid != core.ok) return valid;
@@ -614,7 +614,7 @@ pub export fn fw_fs_open(
     file: ?*File,
     workspace: ?*anyopaque,
     workspace_size: u32,
-) callconv(.c) Err {
+) Err {
     const port = streams orelse return core.err_null_ptr;
     const handle = file orelse return core.err_null_ptr;
     const table = port.iface orelse return core.err_not_initialized;
@@ -650,7 +650,7 @@ pub export fn fw_fs_read(
     dst: ?[*]u8,
     cap: u32,
     out_read: ?*u32,
-) callconv(.c) Err {
+) Err {
     var bf: BoundFile = undefined;
     const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
@@ -672,7 +672,7 @@ pub export fn fw_fs_write(
     source: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
-) callconv(.c) Err {
+) Err {
     var bf: BoundFile = undefined;
     const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
@@ -689,7 +689,7 @@ pub export fn fw_fs_write(
     return result;
 }
 
-pub export fn fw_fs_seek(file: ?*File, absolute_offset: u64) callconv(.c) Err {
+pub export fn fw_fs_seek(file: ?*File, absolute_offset: u64) Err {
     var bf: BoundFile = undefined;
     const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
@@ -697,7 +697,7 @@ pub export fn fw_fs_seek(file: ?*File, absolute_offset: u64) callconv(.c) Err {
     return call(bf.handle.ctx, bf.handle.state, absolute_offset);
 }
 
-pub export fn fw_fs_tell(file: ?*File, out_offset: ?*u64) callconv(.c) Err {
+pub export fn fw_fs_tell(file: ?*File, out_offset: ?*u64) Err {
     var bf: BoundFile = undefined;
     const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
@@ -707,7 +707,7 @@ pub export fn fw_fs_tell(file: ?*File, out_offset: ?*u64) callconv(.c) Err {
     return call(bf.handle.ctx, bf.handle.state, target);
 }
 
-pub export fn fw_fs_file_size(file: ?*File, out_size: ?*u64) callconv(.c) Err {
+pub export fn fw_fs_file_size(file: ?*File, out_size: ?*u64) Err {
     var bf: BoundFile = undefined;
     const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
@@ -717,7 +717,7 @@ pub export fn fw_fs_file_size(file: ?*File, out_size: ?*u64) callconv(.c) Err {
     return call(bf.handle.ctx, bf.handle.state, target);
 }
 
-pub export fn fw_fs_sync(file: ?*File) callconv(.c) Err {
+pub export fn fw_fs_sync(file: ?*File) Err {
     var bf: BoundFile = undefined;
     const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
@@ -725,7 +725,7 @@ pub export fn fw_fs_sync(file: ?*File) callconv(.c) Err {
     return call(bf.handle.ctx, bf.handle.state);
 }
 
-pub export fn fw_fs_close(file: ?*File) callconv(.c) Err {
+pub export fn fw_fs_close(file: ?*File) Err {
     var bf: BoundFile = undefined;
     const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
@@ -747,7 +747,7 @@ pub export fn fw_fs_transaction_begin(
     transaction: ?*Transaction,
     workspace: ?*anyopaque,
     workspace_size: u32,
-) callconv(.c) Err {
+) Err {
     const bound = port orelse return core.err_null_ptr;
     const handle = transaction orelse return core.err_null_ptr;
 
@@ -791,7 +791,7 @@ pub export fn fw_fs_transaction_write(
     source: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
-) callconv(.c) Err {
+) Err {
     var bt: BoundTransaction = undefined;
     const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
@@ -812,7 +812,7 @@ pub export fn fw_fs_transaction_write(
 pub export fn fw_fs_transaction_seek(
     transaction: ?*Transaction,
     absolute_offset: u64,
-) callconv(.c) Err {
+) Err {
     var bt: BoundTransaction = undefined;
     const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
@@ -825,7 +825,7 @@ pub export fn fw_fs_transaction_validate(
     transaction: ?*Transaction,
     validator: ValidateFn,
     validator_ctx: ?*anyopaque,
-) callconv(.c) Err {
+) Err {
     var bt: BoundTransaction = undefined;
     const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
@@ -841,7 +841,7 @@ pub export fn fw_fs_transaction_validate(
 pub export fn fw_fs_transaction_commit(
     transaction: ?*Transaction,
     out_published: ?*u8,
-) callconv(.c) Err {
+) Err {
     var bt: BoundTransaction = undefined;
     const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
@@ -861,7 +861,7 @@ pub export fn fw_fs_transaction_commit(
     return result;
 }
 
-pub export fn fw_fs_transaction_abort(transaction: ?*Transaction) callconv(.c) Err {
+pub export fn fw_fs_transaction_abort(transaction: ?*Transaction) Err {
     var bt: BoundTransaction = undefined;
     const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;

@@ -11,7 +11,7 @@ const io_blockdev = @import("ra8_io_blockdev.zig");
 
 const tag = "ra8_io_blockdev_cache";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok = sdhi.ok;
 pub const err_null_ptr = sdhi.err_null_ptr;
 pub const err_invalid_size: u16 = 0x105;

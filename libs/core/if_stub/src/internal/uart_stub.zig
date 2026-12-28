@@ -19,23 +19,23 @@
 //! never changes.
 //!
 //! The enums are spelled numerically
-//! the smoke translation unit pins them against `fw_if_uart.h` itself, which
+//! the smoke translation unit pins them against `fw_if_uart` itself, which
 //! is what keeps the two transcriptions from drifting apart.
 
 /// `fw_uart_data_bits_t` values the profile names.
-pub const data_bits_none: u8 = 0; // k_fw_uart_data_bits_none
-pub const data_bits_7: u8 = 1; // k_fw_uart_data_bits_7
-pub const data_bits_8: u8 = 2; // k_fw_uart_data_bits_8
+pub const data_bits_none: u8 = 0; // fw_uart_data_bits_none
+pub const data_bits_7: u8 = 1; // fw_uart_data_bits_7
+pub const data_bits_8: u8 = 2; // fw_uart_data_bits_8
 
 /// `fw_uart_parity_t` values the profile names.
-pub const parity_none: u8 = 0; // k_fw_uart_parity_none
-pub const parity_even: u8 = 1; // k_fw_uart_parity_even
-pub const parity_odd: u8 = 2; // k_fw_uart_parity_odd
+pub const parity_none: u8 = 0; // fw_uart_parity_none
+pub const parity_even: u8 = 1; // fw_uart_parity_even
+pub const parity_odd: u8 = 2; // fw_uart_parity_odd
 
 /// `fw_uart_stop_bits_t` values the profile names.
-pub const stop_bits_none: u8 = 0; // k_fw_uart_stop_bits_none
-pub const stop_bits_one: u8 = 1; // k_fw_uart_stop_bits_one
-pub const stop_bits_two: u8 = 2; // k_fw_uart_stop_bits_two
+pub const stop_bits_none: u8 = 0; // fw_uart_stop_bits_none
+pub const stop_bits_one: u8 = 1; // fw_uart_stop_bits_one
+pub const stop_bits_two: u8 = 2; // fw_uart_stop_bits_two
 
 /// How many lines the stub board carries: 0 console, 1 modem, dense.
 pub const uart_count: usize = 2;

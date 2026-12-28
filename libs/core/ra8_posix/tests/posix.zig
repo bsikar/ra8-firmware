@@ -27,10 +27,10 @@ export fn ra8_io_stream_bind(
     stream: ?*t.IoStream,
     iface: ?*const t.IoStreamIface,
     ctx: ?*anyopaque,
-) callconv(.c) t.Ra8Err {
-    if (stream == null or iface == null or ctx == null) return t.k_ra8_err_null_ptr;
-    if (iface.?.write == null) return t.k_ra8_err_invalid_arg;
-    return t.k_ra8_ok;
+) t.Ra8Err {
+    if (stream == null or iface == null or ctx == null) return t.ra8_err_null_ptr;
+    if (iface.?.write == null) return t.ra8_err_invalid_arg;
+    return t.ra8_ok;
 }
 
 const FakeWriter = struct {
@@ -86,26 +86,26 @@ test "io stream write loop retries EINTR and rejects impossible progress" {
         fakeWrite,
         &ctx,
     );
-    try std.testing.expectEqual(t.k_ra8_ok, rc);
+    try std.testing.expectEqual(t.ra8_ok, rc);
     try std.testing.expectEqual(@as(u32, payload.len), written);
     try std.testing.expectEqual(@as(u32, 3), ctx.calls);
 
     ctx = .{ .mode = .eintr_forever };
     try std.testing.expectEqual(
-        t.k_ra8_err_retry_limit,
+        t.ra8_err_retry_limit,
         priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
     try std.testing.expectEqual(@as(u32, 0), written);
 
     ctx = .{ .mode = .over_report };
     try std.testing.expectEqual(
-        t.k_ra8_err_protocol_error,
+        t.ra8_err_protocol_error,
         priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
 
     ctx = .{ .mode = .zero_ok };
     try std.testing.expectEqual(
-        t.k_ra8_err_protocol_error,
+        t.ra8_err_protocol_error,
         priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
 }
@@ -114,45 +114,45 @@ test "io stream init rejects null arguments and negative fd" {
     var stream: t.IoStream = .{ .iface = null, .ctx = null };
     var state: t.IoStreamPosixState = .{};
     try std.testing.expectEqual(
-        t.k_ra8_err_null_ptr,
+        t.ra8_err_null_ptr,
         posix.abi.ra8_io_stream_posix_init(null, &state, 1),
     );
     try std.testing.expectEqual(
-        t.k_ra8_err_null_ptr,
+        t.ra8_err_null_ptr,
         posix.abi.ra8_io_stream_posix_init(&stream, null, 1),
     );
     try std.testing.expectEqual(
-        t.k_ra8_err_invalid_arg,
+        t.ra8_err_invalid_arg,
         posix.abi.ra8_io_stream_posix_init(&stream, &state, -1),
     );
     try std.testing.expectEqual(
-        t.k_ra8_ok,
+        t.ra8_ok,
         posix.abi.ra8_io_stream_posix_init(&stream, &state, 1),
     );
 }
 
 test "root alias classification matches exact Darwin tuples only" {
-    var alias: t.PosixRootAlias = t.k_posix_root_alias_var;
+    var alias: t.PosixRootAlias = t.posix_root_alias_var;
     const tmp_target = "private/tmp";
     try std.testing.expectEqual(
-        t.k_ra8_ok,
+        t.ra8_ok,
         priv_fs_posix_root_alias_classify("tmp", tmp_target.ptr, tmp_target.len, &alias),
     );
-    try std.testing.expectEqual(t.k_posix_root_alias_tmp, alias);
+    try std.testing.expectEqual(t.posix_root_alias_tmp, alias);
 
     const var_target = "private/var";
     try std.testing.expectEqual(
-        t.k_ra8_ok,
+        t.ra8_ok,
         priv_fs_posix_root_alias_classify("var", var_target.ptr, var_target.len, &alias),
     );
-    try std.testing.expectEqual(t.k_posix_root_alias_var, alias);
+    try std.testing.expectEqual(t.posix_root_alias_var, alias);
 
     const other = "other/tmp";
     try std.testing.expectEqual(
-        t.k_ra8_err_access_denied,
+        t.ra8_err_access_denied,
         priv_fs_posix_root_alias_classify("tmp", other.ptr, other.len, &alias),
     );
-    try std.testing.expectEqual(t.k_posix_root_alias_none, alias);
+    try std.testing.expectEqual(t.posix_root_alias_none, alias);
 }
 
 test "fs posix init deinit and host open argument validation" {
@@ -166,10 +166,10 @@ test "fs posix init deinit and host open argument validation" {
         .root_path = root_ptr,
         .removable_media = false,
     };
-    try std.testing.expectEqual(t.k_ra8_ok, posix.abi.fw_fs_posix_init(&fs, &state, &cfg));
+    try std.testing.expectEqual(t.ra8_ok, posix.abi.fw_fs_posix_init(&fs, &state, &cfg));
     try std.testing.expect(state.root_fd >= 0);
-    try std.testing.expectEqual(t.k_ra8_ok, posix.abi.fw_fs_posix_deinit(&state));
+    try std.testing.expectEqual(t.ra8_ok, posix.abi.fw_fs_posix_deinit(&state));
     try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
 
-    try std.testing.expectEqual(t.k_ra8_err_null_ptr, posix.abi.ra8_host_open(null, null));
+    try std.testing.expectEqual(t.ra8_err_null_ptr, posix.abi.ra8_host_open(null, null));
 }

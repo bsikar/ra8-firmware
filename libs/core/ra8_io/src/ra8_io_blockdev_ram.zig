@@ -5,14 +5,14 @@
 //! as a block device. Read, write and erase are bounds-checked memcpy and
 //! memset over 512-byte blocks; a read-only device rejects write and erase.
 //! There is no write buffering, so sync stays null. Replaces
-//! ra8_io_blockdev_ram.c, which is deleted.
+//! ra8_io_blockdev_ram, which is deleted.
 const std = @import("std");
 
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_ram";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok = sdhi.ok;
 pub const err_invalid_size: u16 = 0x105;
 pub const err_not_supported: u16 = 0x107;

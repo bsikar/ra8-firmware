@@ -4,16 +4,16 @@
 //! ABI of the ra8_io netif front end (RA8FW-318):
 //! validate the handle, then dispatch through the bound backend vtable.
 //! The vtable shape is the one the backend units pin against
-//! src/ra8_io_netif_internal.h.
+//! src/ra8_io_netif_internal.
 
 const tag = "ra8_io_netif";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_null_ptr: u16 = 0x504;
 pub const err_not_initialized: u16 = 0x10F;
 
-/// The bound backend vtable (ra8_io_netif_internal.h); both rows mandatory
+/// The bound backend vtable (ra8_io_netif_internal); both rows mandatory
 /// by contract, NULL-checked only for a malformed backend.
 pub const Iface = extern struct {
     send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16,

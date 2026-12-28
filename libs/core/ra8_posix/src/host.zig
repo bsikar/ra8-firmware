@@ -9,10 +9,10 @@ const t = @import("posix_types.zig");
 pub export fn ra8_host_open(
     host_opt: ?*t.Host,
     cfg_opt: ?*const t.HostCfg,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return impl.open(host_opt, cfg_opt);
 }
 
-pub export fn ra8_host_close(host_opt: ?*t.Host) callconv(.c) t.Ra8Err {
+pub export fn ra8_host_close(host_opt: ?*t.Host) t.Ra8Err {
     return impl.close(host_opt);
 }

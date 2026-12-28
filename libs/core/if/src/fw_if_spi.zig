@@ -1,4 +1,4 @@
-//! ABI layer for `fw_if_spi.h`: delegates to `fw_if_api.spi`.
+//! Compatibility ABI wrapper for `fw_spi`: delegates to `fw_if_api.spi`.
 
 const api = @import("fw_if_api");
 const impl = api.spi;

@@ -14,15 +14,15 @@ const data_lba: u64 = 0;
 const eoc: u32 = 0x0FFFFFF8;
 const disk_sectors: usize = 256;
 
-const ok: u16 = c.k_ra8_ok;
-const err_not_supported: u16 = c.k_ra8_err_not_supported;
-const err_not_found: u16 = c.k_ra8_err_not_found;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_no_mem: u16 = c.k_ra8_err_no_mem;
+const ok: u16 = c.ra8_ok;
+const err_not_supported: u16 = c.ra8_err_not_supported;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_no_mem: u16 = c.ra8_err_no_mem;
 
 // fakes
 
-var g_fs_scratch: [c.k_ra8_fs_sector_max]u8 = @splat(0);
+var fs_scratch: [c.ra8_fs_sector_max]u8 = @splat(0);
 
 var disk: [disk_sectors][bps]u8 = @splat(@splat(0));
 var read_calls: u32 = 0;
@@ -37,7 +37,7 @@ var lookup_strm: [32]u8 = @splat(0);
 var lookup_attr: u8 = 0;
 
 fn reset() void {
-    al.priv_fat_cache_reset();
+    al.fat_cache_reset();
     for (&disk) |*s| s.* = @splat(0);
     for (&fat) |*f| f.* = 0;
     read_err = 0;
@@ -50,9 +50,9 @@ fn reset() void {
     write_err = 0;
     read_calls = 0;
     write_calls = 0;
-    @memset(&g_fs_scratch, 0);
+    @memset(&fs_scratch, 0);
 }
-var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
+var sec_buf: *[c.ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 
 fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = .{ ctx, count };
@@ -68,8 +68,8 @@ var resolve_err: u16 = 0;
 // helpers
 
 fn mount() c.FsMount {
-    var m = std.mem.zeroes(c.FsMount);
-    m.type = c.k_ra8_fs_type_exfat;
+    var m: c.FsMount = .{};
+    m.type = c.ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
     m.backend.write_block = write_block_backend;
@@ -107,8 +107,8 @@ fn nameEntry(sector: *[bps]u8, idx: usize, name: []const u8) void {
     for (name, 0..) |ch, i| sector[base + 2 + i * 2] = ch;
 }
 
-fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+fn needleFor(comptime name: []const u8) [c.exfat_name_cap]u16 {
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     for (name, 0..) |ch, i| units[i] = ch;
     return units;
 }
@@ -118,7 +118,7 @@ fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
 // here): the shared root pulls every abi module into every test root.
 var walk_sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 
-fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8 {
+fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
     _ = path;
     _ = out11;
     return 0;
@@ -136,8 +136,8 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
 // alloc tests
 
 fn mkFat32() c.FsMount {
-    var m = std.mem.zeroes(c.FsMount);
-    m.type = c.k_ra8_fs_type_fat32;
+    var m: c.FsMount = .{};
+    m.type = c.ra8_fs_type_fat32;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
     m.backend.write_block = write_block_backend;
@@ -162,28 +162,28 @@ fn put32(sector: *[bps]u8, off: usize, v: u32) void {
 test "bind seeds the allocator state and rebind resets it" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u32, 2), al.priv_alloc_hint_get(&m));
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(&m));
-    al.priv_alloc_hint_set(&m, 50);
-    try std.testing.expectEqual(@as(u32, 50), al.priv_alloc_hint_get(&m));
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u32, 2), al.priv_alloc_hint_get(&m));
+    defer _ = al.alloc_state_release(&m);
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u32, 2), al.alloc_hint_get(&m));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(&m));
+    al.alloc_hint_set(&m, 50);
+    try std.testing.expectEqual(@as(u32, 50), al.alloc_hint_get(&m));
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u32, 2), al.alloc_hint_get(&m));
 }
 
 test "an unbound mount falls back to the defaults" {
     reset();
     var m = mkFat32();
-    al.priv_alloc_hint_set(&m, 9);
-    try std.testing.expectEqual(@as(u32, 2), al.priv_alloc_hint_get(&m));
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(&m));
-    al.priv_free_count_took(&m, 1);
-    al.priv_free_count_gave(&m, 1);
-    al.priv_alloc_hint_lower(&m, 1);
-    try std.testing.expectEqual(@as(u32, 2), al.priv_alloc_hint_get(&m));
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_flush(&m));
+    al.alloc_hint_set(&m, 9);
+    try std.testing.expectEqual(@as(u32, 2), al.alloc_hint_get(&m));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(&m));
+    al.free_count_took(&m, 1);
+    al.free_count_gave(&m, 1);
+    al.alloc_hint_lower(&m, 1);
+    try std.testing.expectEqual(@as(u32, 2), al.alloc_hint_get(&m));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_flush(&m));
 }
 
 test "bind reuses a freed slot and a third mount finds none" {
@@ -191,55 +191,55 @@ test "bind reuses a freed slot and a third mount finds none" {
     var m1 = mkFat32();
     var m2 = mkFat32();
     var m3 = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m1);
-    defer _ = al.priv_alloc_state_release(&m2);
-    defer _ = al.priv_alloc_state_release(&m3);
-    al.priv_alloc_state_bind(&m1);
-    al.priv_alloc_state_bind(&m2);
-    al.priv_alloc_hint_set(&m1, 10);
-    al.priv_alloc_hint_set(&m2, 20);
-    _ = al.priv_alloc_state_release(&m1);
+    defer _ = al.alloc_state_release(&m1);
+    defer _ = al.alloc_state_release(&m2);
+    defer _ = al.alloc_state_release(&m3);
+    al.alloc_state_bind(&m1);
+    al.alloc_state_bind(&m2);
+    al.alloc_hint_set(&m1, 10);
+    al.alloc_hint_set(&m2, 20);
+    _ = al.alloc_state_release(&m1);
     var m4 = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m4);
-    al.priv_alloc_state_bind(&m4);
-    al.priv_alloc_hint_set(&m4, 77);
-    try std.testing.expectEqual(@as(u32, 77), al.priv_alloc_hint_get(&m4));
-    try std.testing.expectEqual(@as(u32, 20), al.priv_alloc_hint_get(&m2));
+    defer _ = al.alloc_state_release(&m4);
+    al.alloc_state_bind(&m4);
+    al.alloc_hint_set(&m4, 77);
+    try std.testing.expectEqual(@as(u32, 77), al.alloc_hint_get(&m4));
+    try std.testing.expectEqual(@as(u32, 20), al.alloc_hint_get(&m2));
     // No free slot left: binding a fifth mount is a silent no-op.
     var m5 = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m5);
-    al.priv_alloc_state_bind(&m5);
-    al.priv_alloc_hint_set(&m5, 9);
-    try std.testing.expectEqual(@as(u32, 2), al.priv_alloc_hint_get(&m5));
+    defer _ = al.alloc_state_release(&m5);
+    al.alloc_state_bind(&m5);
+    al.alloc_hint_set(&m5, 9);
+    try std.testing.expectEqual(@as(u32, 2), al.alloc_hint_get(&m5));
 }
 
 test "the FAT sector cache serves the first copy and misses mirrors" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
-    al.priv_alloc_state_bind(&m);
+    defer _ = al.alloc_state_release(&m);
+    al.alloc_state_bind(&m);
     @memset(&disk[105], 0xAA);
     var buf: [bps]u8 = @splat(0);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fat_sector_read(&m, 105, &buf));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fat_sector_read(&m, 105, &buf));
     try std.testing.expectEqual(@as(u8, 0xAA), buf[0]);
     try std.testing.expectEqual(@as(u32, 1), read_calls);
-    _ = al.priv_fat_sector_read(&m, 105, &buf);
+    _ = al.fat_sector_read(&m, 105, &buf);
     try std.testing.expectEqual(@as(u32, 1), read_calls);
     // Beyond the first FAT copy: every read goes to the backend.
-    _ = al.priv_fat_sector_read(&m, 120, &buf);
+    _ = al.fat_sector_read(&m, 120, &buf);
     try std.testing.expectEqual(@as(u32, 2), read_calls);
-    _ = al.priv_fat_sector_read(&m, 120, &buf);
+    _ = al.fat_sector_read(&m, 120, &buf);
     try std.testing.expectEqual(@as(u32, 3), read_calls);
     // Below the first FAT copy: the unsigned wrap rejects it too.
-    _ = al.priv_fat_sector_read(&m, 50, &buf);
+    _ = al.fat_sector_read(&m, 50, &buf);
     try std.testing.expectEqual(@as(u32, 4), read_calls);
     // A mirror-write notice for a non-cacheable sector leaves the cache alone.
     @memset(&buf, 0xBB);
-    al.priv_fat_sector_wrote(&m, &buf, 120);
+    al.fat_sector_wrote(&m, &buf, 120);
     try std.testing.expectEqual(@as(u32, 4), read_calls);
     // A mirror-write notice inside the first copy updates the cache.
-    al.priv_fat_sector_wrote(&m, &buf, 101);
-    _ = al.priv_fat_sector_read(&m, 101, &buf);
+    al.fat_sector_wrote(&m, &buf, 101);
+    _ = al.fat_sector_read(&m, 101, &buf);
     try std.testing.expectEqual(@as(u8, 0xBB), buf[0]);
     try std.testing.expectEqual(@as(u32, 4), read_calls);
 }
@@ -248,19 +248,19 @@ test "release clears the cache only for the releasing mount" {
     reset();
     var m1 = mkFat32();
     var m2 = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m1);
-    defer _ = al.priv_alloc_state_release(&m2);
-    al.priv_alloc_state_bind(&m1);
-    al.priv_alloc_state_bind(&m2);
+    defer _ = al.alloc_state_release(&m1);
+    defer _ = al.alloc_state_release(&m2);
+    al.alloc_state_bind(&m1);
+    al.alloc_state_bind(&m2);
     var buf: [bps]u8 = @splat(0);
-    _ = al.priv_fat_sector_read(&m1, 100, &buf);
+    _ = al.fat_sector_read(&m1, 100, &buf);
     try std.testing.expectEqual(@as(u32, 1), read_calls);
     // Releasing a mount that does not own the cache keeps it warm.
-    _ = al.priv_alloc_state_release(&m2);
-    _ = al.priv_fat_sector_read(&m1, 100, &buf);
+    _ = al.alloc_state_release(&m2);
+    _ = al.fat_sector_read(&m1, 100, &buf);
     try std.testing.expectEqual(@as(u32, 1), read_calls);
-    _ = al.priv_alloc_state_release(&m1);
-    _ = al.priv_fat_sector_read(&m1, 100, &buf);
+    _ = al.alloc_state_release(&m1);
+    _ = al.fat_sector_read(&m1, 100, &buf);
     try std.testing.expectEqual(@as(u32, 2), read_calls);
 }
 
@@ -276,148 +276,148 @@ test "the exFAT bitmap LBA is cached per bound slot" {
     disk[21][0] = 0x81;
     wr32(&disk[21], 0x14, 3);
     wr32(&disk[21], 0x18, 1024);
-    defer _ = al.priv_alloc_state_release(&m);
-    defer _ = al.priv_alloc_state_release(&m2);
-    al.priv_alloc_state_bind(&m);
+    defer _ = al.alloc_state_release(&m);
+    defer _ = al.alloc_state_release(&m2);
+    al.alloc_state_bind(&m);
     var lba: u64 = 0;
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_exfat_bitmap_lba(&m, &lba));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.exfat_bitmap_lba(&m, &lba));
     try std.testing.expectEqual(@as(u64, 21), lba);
     // A bound mount answers the repeat call from its cached LBA.
     var again: u64 = 0;
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_exfat_bitmap_lba(&m, &again));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.exfat_bitmap_lba(&m, &again));
     try std.testing.expectEqual(lba, again);
     // An unbound mount has no cache to consult; it rescans the root.
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_exfat_bitmap_lba(&m2, &lba));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.exfat_bitmap_lba(&m2, &lba));
     try std.testing.expectEqual(@as(u64, 21), lba);
     // Release drops the cache with the slot; a rebind recomputes the same LBA.
-    _ = al.priv_alloc_state_release(&m);
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_exfat_bitmap_lba(&m, &lba));
+    _ = al.alloc_state_release(&m);
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.exfat_bitmap_lba(&m, &lba));
     try std.testing.expectEqual(@as(u64, 21), lba);
 }
 
 test "free counts clamp and the dirty flag follows" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
-    al.priv_alloc_state_bind(&m);
+    defer _ = al.alloc_state_release(&m);
+    al.alloc_state_bind(&m);
     // Unknown stays unknown; the take still marks the state dirty.
-    al.priv_free_count_took(&m, 1);
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(&m));
-    al.priv_free_count_cache(&m, 200);
-    try std.testing.expectEqual(@as(u32, 100), al.priv_free_count_peek(&m));
-    al.priv_free_count_took(&m, 30);
-    try std.testing.expectEqual(@as(u32, 70), al.priv_free_count_peek(&m));
-    al.priv_free_count_took(&m, 100);
-    try std.testing.expectEqual(@as(u32, 0), al.priv_free_count_peek(&m));
-    al.priv_free_count_gave(&m, 25);
-    try std.testing.expectEqual(@as(u32, 25), al.priv_free_count_peek(&m));
-    al.priv_free_count_gave(&m, 500);
-    try std.testing.expectEqual(@as(u32, 100), al.priv_free_count_peek(&m));
+    al.free_count_took(&m, 1);
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(&m));
+    al.free_count_cache(&m, 200);
+    try std.testing.expectEqual(@as(u32, 100), al.free_count_peek(&m));
+    al.free_count_took(&m, 30);
+    try std.testing.expectEqual(@as(u32, 70), al.free_count_peek(&m));
+    al.free_count_took(&m, 100);
+    try std.testing.expectEqual(@as(u32, 0), al.free_count_peek(&m));
+    al.free_count_gave(&m, 25);
+    try std.testing.expectEqual(@as(u32, 25), al.free_count_peek(&m));
+    al.free_count_gave(&m, 500);
+    try std.testing.expectEqual(@as(u32, 100), al.free_count_peek(&m));
 }
 
 test "fsinfo seeds the hint and free count from a valid sector" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
+    defer _ = al.alloc_state_release(&m);
     put16(&disk[0], 48, 1);
     put32(&disk[1], 0, 0x41615252);
     put32(&disk[1], 484, 0x61417272);
     put32(&disk[1], 508, 0xAA550000);
     put32(&disk[1], 488, 60);
     put32(&disk[1], 492, 40);
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
-    try std.testing.expectEqual(@as(u32, 60), al.priv_free_count_peek(&m));
-    try std.testing.expectEqual(@as(u32, 40), al.priv_alloc_hint_get(&m));
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
+    try std.testing.expectEqual(@as(u32, 60), al.free_count_peek(&m));
+    try std.testing.expectEqual(@as(u32, 40), al.alloc_hint_get(&m));
 }
 
 test "fsinfo seed ignores an out-of-band hint or count" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
+    defer _ = al.alloc_state_release(&m);
     put16(&disk[0], 48, 1);
     put32(&disk[1], 0, 0x41615252);
     put32(&disk[1], 484, 0x61417272);
     put32(&disk[1], 508, 0xAA550000);
     put32(&disk[1], 488, 200);
     put32(&disk[1], 492, 500);
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(&m));
-    try std.testing.expectEqual(@as(u32, 2), al.priv_alloc_hint_get(&m));
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(&m));
+    try std.testing.expectEqual(@as(u32, 2), al.alloc_hint_get(&m));
 }
 
 test "fsinfo seed skips a non-FAT32 mount without reading" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
-    m.type = c.k_ra8_fs_type_fat16;
-    al.priv_alloc_state_bind(&m);
+    defer _ = al.alloc_state_release(&m);
+    m.type = c.ra8_fs_type_fat16;
+    al.alloc_state_bind(&m);
     put16(&disk[0], 48, 1);
     put32(&disk[1], 0, 0x41615252);
     put32(&disk[1], 484, 0x61417272);
     put32(&disk[1], 508, 0xAA550000);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
     try std.testing.expectEqual(@as(u32, 0), read_calls);
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(&m));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(&m));
 }
 
 test "fsinfo seed skips bad signatures and an out-of-reserved sector" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
+    defer _ = al.alloc_state_release(&m);
     // Sector pointer inside the reserved region but with wrong signatures.
     put16(&disk[0], 48, 1);
     put32(&disk[1], 0, 0xDEAD_BEEF);
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(&m));
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(&m));
     // A declared sector at or past the reserved region is treated as absent.
     reset();
     put16(&disk[0], 48, 10);
     put32(&disk[1], 0, 0x41615252);
     put32(&disk[1], 484, 0x61417272);
     put32(&disk[1], 508, 0xAA550000);
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(&m));
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(&m));
     // An absent pointer reads only the boot sector.
     reset();
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
     try std.testing.expectEqual(@as(u32, 1), read_calls);
 }
 
 test "flush writes the counts back and clears the dirty flag" {
     reset();
     var m = mkFat32();
-    defer _ = al.priv_alloc_state_release(&m);
+    defer _ = al.alloc_state_release(&m);
     put16(&disk[0], 48, 1);
     put32(&disk[1], 0, 0x41615252);
     put32(&disk[1], 484, 0x61417272);
     put32(&disk[1], 508, 0xAA550000);
     put32(&disk[1], 488, 60);
     put32(&disk[1], 492, 40);
-    al.priv_alloc_state_bind(&m);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_seed(&m));
+    al.alloc_state_bind(&m);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_seed(&m));
     // Not dirty yet: a flush is a no-op.
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_flush(&m));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_flush(&m));
     try std.testing.expectEqual(@as(u32, 0), write_calls);
-    al.priv_free_count_took(&m, 10);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_flush(&m));
+    al.free_count_took(&m, 10);
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_flush(&m));
     try std.testing.expectEqual(@as(u32, 1), write_calls);
     try std.testing.expectEqual(@as(u32, 50), std.mem.readInt(u32, disk[1][488..][0..4], .little));
     try std.testing.expectEqual(@as(u32, 40), std.mem.readInt(u32, disk[1][492..][0..4], .little));
     // The write cleared the flag: the next flush stays quiet.
-    try std.testing.expectEqual(@as(u16, c.k_ra8_ok), al.priv_fsinfo_flush(&m));
+    try std.testing.expectEqual(@as(u16, c.ra8_ok), al.fsinfo_flush(&m));
     try std.testing.expectEqual(@as(u32, 1), write_calls);
 }
 
 // ---- stand-ins for the five C helpers the open/close port (RA8FW-1092) added;
 // the open/create path is not exercised here, so they only satisfy the linker
 
-fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) callconv(.c) u16 {
+fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) u16 {
     _ = m;
     _ = loc;
     _ = leaf;
@@ -425,7 +425,7 @@ fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const 
     return 0;
 }
 
-fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
+fn dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) u16 {
     _ = m;
     _ = plan;
     _ = tmpl;
@@ -434,7 +434,7 @@ fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const
     return 0;
 }
 
-fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
+fn lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';

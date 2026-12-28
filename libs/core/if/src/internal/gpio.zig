@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_gpio.h`: the `fw_gpio` facade exported to C.
+//! Pure-Zig interface facade for `fw_gpio`: the `fw_gpio` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_gpio_iface_t`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Pin numbers are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
-//! `k_ra8_err_not_found` for a pin it does not carry. Direction is the one
+//! `err_not_found` for a pin it does not carry. Direction is the one
 //! thing the membrane refuses on its own account: a zeroed `fw_gpio_pin_cfg_t`
 //! is the shape a caller gets by forgetting to fill one in, and answering it
 //! would hide that mistake. The pull's `none` is a real answer and passes.
@@ -35,8 +35,8 @@ pub const Pull = struct {
 
 /// `fw_gpio_pin_cfg_t`: direction and pull for one pin.
 pub const PinCfg = extern struct {
-    direction: u8,
-    pull: u8,
+    direction: u8 = 0,
+    pull: u8 = 0,
 };
 
 /// `fw_gpio_iface_t`: the narrow ops struct a chip-and-board binding fills.
@@ -48,9 +48,9 @@ pub const Iface = extern struct {
 
 /// `fw_gpio_t`: the caller-owned binding handle.
 pub const Gpio = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    bound: bool = false,
 };
 
 // The header pins both enumerations and the handle's flag to plain C uint8_t
@@ -61,7 +61,7 @@ comptime {
 }
 
 /// Whether a configuration names a direction this contract enumerates and a
-/// pull it accepts. `k_fw_gpio_direction_none` is rejected along with anything
+/// pull it accepts. `direction_none` is rejected along with anything
 /// past the last enumerator; the pull's `none` is a real answer.
 fn cfgValid(cfg: PinCfg) bool {
     const direction_ok = cfg.direction != Direction.none and cfg.direction < Direction.count;

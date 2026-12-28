@@ -72,20 +72,20 @@ const fake_ops = Iface{
 
 fn bound() Clock {
     fake = .{};
-    var clk = std.mem.zeroes(Clock);
+    var clk: Clock = .{};
     std.debug.assert(abi.fw_clock_bind(&clk, &fake_ops, &fake) == ok);
     return clk;
 }
 
 test "bind rejects a null handle or a null ops struct" {
-    var clk = std.mem.zeroes(Clock);
+    var clk: Clock = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_clock_bind(null, &fake_ops, null));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_clock_bind(&clk, null, null));
     try std.testing.expect(!clk.bound);
 }
 
 test "bind rejects a malformed binding: a NULL op is not a declined capability" {
-    var clk = std.mem.zeroes(Clock);
+    var clk: Clock = .{};
     inline for (.{ "rate_for", "set_gate", "has_module" }) |field| {
         var ops = fake_ops;
         @field(ops, field) = null;
@@ -95,7 +95,7 @@ test "bind rejects a malformed binding: a NULL op is not a declined capability" 
 }
 
 test "an unbound handle is not-initialized, not a jump through a null pointer" {
-    var clk = std.mem.zeroes(Clock);
+    var clk: Clock = .{};
     var hz: u32 = 7;
     try std.testing.expectEqual(err_not_initialized, abi.fw_clock_rate_for(&clk, uart0, &hz));
     try std.testing.expectEqual(@as(u32, 0), hz);

@@ -1,488 +1,589 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone `fs_h` constant and struct definitions for syntax checking.
+//! Consolidated `fw_fs` types, enums, and constants.
 
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_err_no_mem: u16 = 258;
-pub const k_ra8_err_invalid_arg: u16 = 259;
-pub const k_ra8_err_invalid_state: u16 = 260;
-pub const k_ra8_err_invalid_size: u16 = 261;
-pub const k_ra8_err_not_found: u16 = 262;
-pub const k_ra8_err_not_supported: u16 = 263;
-pub const k_ra8_err_busy: u16 = 265;
-pub const k_ra8_err_exists: u16 = 268;
-pub const k_ra8_err_not_empty: u16 = 273;
-pub const k_ra8_err_access_denied: u16 = 274;
-pub const k_ra8_err_out_of_range: u16 = 520;
-pub const k_ra8_err_protocol_error: u16 = 1030;
-pub const k_ra8_err_validation_failed: u16 = 1281;
-pub const k_ra8_err_null_ptr: u16 = 1284;
+pub const ra8_ok: u16 = 0;
+pub const ra8_err_no_mem: u16 = 258;
+pub const ra8_err_invalid_arg: u16 = 259;
+pub const ra8_err_invalid_state: u16 = 260;
+pub const ra8_err_invalid_size: u16 = 261;
+pub const ra8_err_not_found: u16 = 262;
+pub const ra8_err_not_supported: u16 = 263;
+pub const ra8_err_busy: u16 = 265;
+pub const ra8_err_exists: u16 = 268;
+pub const ra8_err_not_empty: u16 = 273;
+pub const ra8_err_access_denied: u16 = 274;
+pub const ra8_err_out_of_range: u16 = 520;
+pub const ra8_err_protocol_error: u16 = 1030;
+pub const ra8_err_validation_failed: u16 = 1281;
+pub const ra8_err_null_ptr: u16 = 1284;
 pub const Ra8ErrCode = u16;
 pub const Ra8Err = Ra8ErrCode;
-pub const k_ra8_fs_max_files: u8 = 4;
-pub const k_ra8_fs_max_mounts: u8 = 2;
-pub const k_ra8_fs_short_name_len: u8 = 12;
-pub const k_ra8_fs_sector_min: u16 = 512;
-pub const k_ra8_fs_sector_max: u16 = 4096;
-pub const k_ra8_fs_dir_entry_bytes: u16 = 32;
-pub const k_ra8_fs_dir_state_bytes: u16 = 640;
-pub const k_ra8_fs_fat_max_file_bytes: u32 = 4294967295;
-pub const k_ra8_fs_mode_read: u8 = 0;
-pub const k_ra8_fs_mode_write: u8 = 1;
-pub const k_ra8_fs_mode_append: u8 = 2;
-pub const FsMode = u8;
-pub const k_ra8_fs_attr_read_only: u8 = 1;
-pub const k_ra8_fs_attr_volume_id: u8 = 8;
-pub const k_ra8_fs_attr_directory: u8 = 16;
-pub const k_ra8_fs_attr_archive: u8 = 32;
-pub const k_ra8_fs_attr_lfn: u8 = 15;
-pub const k_ra8_fs_type_unknown: u8 = 0;
-pub const k_ra8_fs_type_fat12: u8 = 12;
-pub const k_ra8_fs_type_fat16: u8 = 16;
-pub const k_ra8_fs_type_fat32: u8 = 32;
-pub const k_ra8_fs_type_exfat: u8 = 64;
-pub const FsType = u8;
+pub const ra8_fs_max_files: u8 = 4;
+pub const ra8_fs_max_mounts: u8 = 2;
+pub const ra8_fs_short_name_len: u8 = 12;
+pub const ra8_fs_sector_min: u16 = 512;
+pub const ra8_fs_sector_max: u16 = 4096;
+pub const ra8_fs_dir_entry_bytes: u16 = 32;
+pub const ra8_fs_dir_state_bytes: u16 = 640;
+pub const ra8_fs_fat_max_file_bytes: u32 = 4294967295;
+pub const FsMode = enum(u8) {
+    read = 0,
+    write = 1,
+    append = 2,
+    _,
+};
+pub const ra8_fs_mode_read: FsMode = .read;
+pub const ra8_fs_mode_write: FsMode = .write;
+pub const ra8_fs_mode_append: FsMode = .append;
+pub const ra8_fs_attr_read_only: u8 = 1;
+pub const ra8_fs_attr_volume_id: u8 = 8;
+pub const ra8_fs_attr_directory: u8 = 16;
+pub const ra8_fs_attr_archive: u8 = 32;
+pub const ra8_fs_attr_lfn: u8 = 15;
+pub const FsType = enum(u8) {
+    unknown = 0,
+    fat12 = 12,
+    fat16 = 16,
+    fat32 = 32,
+    exfat = 64,
+    _,
+};
+pub const ra8_fs_type_unknown: FsType = .unknown;
+pub const ra8_fs_type_fat12: FsType = .fat12;
+pub const ra8_fs_type_fat16: FsType = .fat16;
+pub const ra8_fs_type_fat32: FsType = .fat32;
+pub const ra8_fs_type_exfat: FsType = .exfat;
 pub const FsFormatOpts = extern struct {
-    type: FsType,
-    label: ?[*:0]const u8,
-    sectors_per_cluster: u8,
+    type: FsType = .unknown,
+    label: ?[*:0]const u8 = null,
+    sectors_per_cluster: u8 = 0,
 };
 pub const FsDirent = extern struct {
-    name: [742]u8,
-    size_bytes: u64,
-    attr: u8,
+    name: [742]u8 = @splat(0),
+    size_bytes: u64 = 0,
+    attr: u8 = 0,
 };
 pub const FsDateTime = extern struct {
-    year: u16,
-    utc_offset_min: i16,
-    month: u8,
-    day: u8,
-    hour: u8,
-    minute: u8,
-    second: u8,
-    centisecond: u8,
+    year: u16 = 0,
+    utc_offset_min: i16 = 0,
+    month: u8 = 0,
+    day: u8 = 0,
+    hour: u8 = 0,
+    minute: u8 = 0,
+    second: u8 = 0,
+    centisecond: u8 = 0,
 };
 pub const FsTimestamp = extern struct {
-    value: FsDateTime,
-    valid: bool,
-    utc_offset_valid: bool,
+    value: FsDateTime = .{},
+    valid: bool = false,
+    utc_offset_valid: bool = false,
 };
 pub const FsStat = extern struct {
-    size_bytes: u64,
-    first_cluster: u32,
-    created: FsTimestamp,
-    modified: FsTimestamp,
-    accessed: FsTimestamp,
-    attr: u8,
-    is_directory: bool,
+    size_bytes: u64 = 0,
+    first_cluster: u32 = 0,
+    created: FsTimestamp = .{},
+    modified: FsTimestamp = .{},
+    accessed: FsTimestamp = .{},
+    attr: u8 = 0,
+    is_directory: bool = false,
 };
 pub const FsListDirCb = ?*const fn (name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void;
-pub const k_ra8_fs_partition_auto: u8 = 255;
-pub const k_fs_free_unknown: u32 = 4294967295;
-pub const k_fs_alloc_slots: u32 = 2;
-pub const k_fs_fsinfo_absent: u32 = 0;
-pub const k_fs_cache_empty: u64 = ~@as(u64, 0);
-pub const k_fs_bitmap_unknown: u64 = ~@as(u64, 0);
-pub const k_bpb_off_bytes_per_sec: u16 = 11;
-pub const k_bpb_off_sec_per_clus: u16 = 13;
-pub const k_bpb_off_rsvd_sec_cnt: u16 = 14;
-pub const k_bpb_off_num_fats: u16 = 16;
-pub const k_bpb_off_root_ent_cnt: u16 = 17;
-pub const k_bpb_off_tot_sec_16: u16 = 19;
-pub const k_bpb_off_fat_sz_16: u16 = 22;
-pub const k_bpb_off_tot_sec_32: u16 = 32;
-pub const k_bpb_off_fat_sz_32: u16 = 36;
-pub const k_bpb_off_root_clus: u16 = 44;
-pub const k_bpb_off_signature_lo: u16 = 510;
-pub const k_bpb_off_signature_hi: u16 = 511;
-pub const k_dir_off_name: u8 = 0;
-pub const k_dir_off_attr: u8 = 11;
-pub const k_dir_off_ntres: u8 = 12;
-pub const k_dir_off_fst_clus_hi: u8 = 20;
-pub const k_dir_off_fst_clus_lo: u8 = 26;
-pub const k_dir_off_file_size: u8 = 28;
-pub const k_dir_name_field_len: u8 = 11;
-pub const k_ntres_base_lower: u8 = 8;
-pub const k_ntres_ext_lower: u8 = 16;
-pub const k_dir_marker_free_perm: u8 = 0;
-pub const k_dir_marker_free_used: u8 = 229;
-pub const k_dir_marker_kanji_e5: u8 = 5;
-pub const k_dir_marker_dot: u8 = 46;
-pub const k_bpb_sig_lo: u8 = 85;
-pub const k_bpb_sig_hi: u8 = 170;
-pub const k_mbr_off_part0_type: u16 = 450;
-pub const k_mbr_off_part0_lba: u16 = 454;
-pub const k_mbr_part_entry_stride: u16 = 16;
-pub const k_mbr_part_entry_count: u16 = 4;
-pub const k_gpt_part_type_protective: u16 = 238;
-pub const k_gpt_header_lba: u16 = 1;
-pub const k_gpt_off_entry_lba: u16 = 72;
-pub const k_gpt_off_entry_count: u16 = 80;
-pub const k_gpt_off_entry_size: u16 = 84;
-pub const k_gpt_entry_bytes: u16 = 128;
-pub const k_gpt_entry_scan_max: u16 = 128;
-pub const k_gpt_entry_off_first_lba: u16 = 32;
-pub const k_gpt_guid_len: u16 = 16;
-pub const k_exfat_off_fsname: u16 = 3;
-pub const k_exfat_off_fat_lba: u16 = 80;
-pub const k_exfat_off_fat_len: u16 = 84;
-pub const k_exfat_off_heap_lba: u16 = 88;
-pub const k_exfat_off_clus_count: u16 = 92;
-pub const k_exfat_off_root_clus: u16 = 96;
-pub const k_exfat_off_bps_shift: u16 = 108;
-pub const k_exfat_off_spc_shift: u16 = 109;
-pub const k_exfat_off_num_fats: u16 = 110;
-pub const k_exfat_strm_off_flags: u16 = 1;
-pub const k_exfat_strm_off_nlen: u16 = 3;
-pub const k_exfat_strm_off_clus: u16 = 20;
-pub const k_exfat_strm_off_dlen: u16 = 24;
-pub const k_exfat_name_off: u16 = 2;
-pub const k_exfat_upc_off_csum: u16 = 4;
-pub const k_exfat_entry_eod: u32 = 0;
-pub const k_exfat_entry_bitmap: u32 = 129;
-pub const k_exfat_entry_file: u32 = 133;
-pub const k_exfat_entry_stream: u32 = 192;
-pub const k_exfat_entry_name: u32 = 193;
-pub const k_exfat_secflag_no_fat: u32 = 2;
-pub const k_exfat_secflag_poss: u32 = 1;
-pub const k_exfat_secflag_alloc: u32 = 3;
-pub const k_exfat_attr_read_only: u32 = 1;
-pub const k_exfat_attr_directory: u32 = 16;
-pub const k_exfat_attr_archive: u32 = 32;
-pub const k_exfat_fsname_len: u32 = 8;
-pub const k_exfat_name_per_entry: u32 = 15;
-pub const k_exfat_entry_bytes: u32 = 32;
-pub const k_exfat_bps_shift_min: u32 = 9;
-pub const k_exfat_bps_shift_max: u32 = 12;
-pub const k_exfat_scan_limit: u32 = 65536;
-pub const k_exfat_name_cap: u32 = 64;
-pub const k_exfat_name_u8_cap: u32 = 193;
-pub const k_exfat_upc_words: u32 = 2918;
-pub const k_exfat_upc_run_tag: u32 = 65535;
-pub const k_exfat_csum_hi_bit: u32 = 32768;
-pub const k_exfat_off_file_secnt: u32 = 1;
-pub const k_exfat_off_file_csum: u32 = 2;
-pub const k_exfat_off_file_attr: u32 = 4;
-pub const k_exfat_off_strm_hash: u32 = 4;
-pub const k_exfat_off_strm_valid: u32 = 8;
-pub const k_exfat_bit_mask: u32 = 7;
-pub const k_exfat_bit_shift: u32 = 3;
-pub const k_exfat_inuse_bit: u32 = 128;
-pub const k_exfat_max_set_bytes: u32 = 224;
-pub const k_exfat_path_depth: u32 = 32;
-pub const k_exfat_dir_grow_max: u32 = 2;
-pub const k_exfat_foff_jump: u16 = 0;
-pub const k_exfat_foff_part_off: u16 = 64;
-pub const k_exfat_foff_vol_len: u16 = 72;
-pub const k_exfat_foff_serial: u16 = 100;
-pub const k_exfat_foff_fs_rev: u16 = 104;
-pub const k_exfat_foff_drive: u16 = 111;
-pub const k_exfat_foff_percent: u16 = 112;
-pub const k_exfat_foff_ext_sig: u16 = 508;
-pub const k_exfat_foff_boot_sig: u16 = 510;
-pub const k_exfat_de_second: u16 = 32;
-pub const k_exfat_de_third: u16 = 64;
-pub const k_exfat_de_first_clus: u16 = 20;
-pub const k_exfat_de_data_len: u16 = 24;
-pub const k_exfat_de_upc_csum: u16 = 4;
-pub const k_exfat_de_lbl_cnt: u16 = 1;
-pub const k_exfat_de_lbl_name: u16 = 2;
-pub const k_exfat_entry_upcase: u32 = 130;
-pub const k_exfat_entry_label: u32 = 131;
-pub const k_exfat_fmt_jump0: u32 = 235;
-pub const k_exfat_fmt_jump1: u32 = 118;
-pub const k_exfat_fmt_jump2: u32 = 144;
-pub const k_exfat_fmt_fs_rev: u32 = 256;
-pub const k_exfat_fmt_drive: u32 = 128;
-pub const k_exfat_fmt_percent: u32 = 0;
-pub const k_exfat_fmt_boot_sig: u32 = 43605;
-pub const k_exfat_fmt_ext_sig: u32 = 2857697280;
-pub const k_exfat_fmt_fat_media: u32 = 4294967288;
-pub const k_exfat_fmt_fat_eoc: u32 = 4294967295;
-pub const k_exfat_fmt_first_clus: u32 = 2;
-pub const k_exfat_fmt_num_fats: u32 = 1;
-pub const k_exfat_fmt_boot_secs: u32 = 24;
-pub const k_exfat_fmt_backup_lba: u32 = 12;
-pub const k_exfat_fmt_ext_first: u32 = 1;
-pub const k_exfat_fmt_ext_count: u32 = 8;
-pub const k_exfat_fmt_oem_lba: u32 = 9;
-pub const k_exfat_fmt_resv_lba: u32 = 10;
-pub const k_exfat_fmt_csum_lba: u32 = 11;
-pub const k_exfat_fmt_csum_skip0: u32 = 106;
-pub const k_exfat_fmt_csum_skip2: u32 = 112;
-pub const k_exfat_fmt_csum_hibit: u32 = 2147483648;
-pub const k_exfat_fmt_min_sectors: u32 = 65536;
-pub const k_exfat_fmt_thr_256m: u32 = 524288;
-pub const k_exfat_fmt_thr_32g: u32 = 67108864;
-pub const k_exfat_fmt_thr_256g: u32 = 536870912;
-pub const k_exfat_fmt_clus_4k: u32 = 12;
-pub const k_exfat_fmt_clus_32k: u32 = 15;
-pub const k_exfat_fmt_clus_128k: u32 = 17;
-pub const k_exfat_fmt_clus_256k: u32 = 18;
-pub const k_exfat_fmt_geom_iters: u32 = 4;
-pub const k_exfat_fmt_upc_std_bytes: u32 = 5836;
-pub const k_exfat_fmt_part_align: u32 = 1048576;
-pub const k_exfat_fmt_serial: u32 = 1386800250;
-pub const k_exfat_fmt_label_max: u32 = 11;
-pub const k_exfat_fmt_byte_bits: u32 = 8;
-pub const k_exfat_fmt_byte_full: u32 = 255;
-pub const k_mbr_fmt_disk_sig_off: u32 = 440;
-pub const k_mbr_fmt_part0_off: u32 = 446;
-pub const k_mbr_fmt_pe_boot: u32 = 0;
-pub const k_mbr_fmt_pe_chs_start: u32 = 1;
-pub const k_mbr_fmt_pe_type: u32 = 4;
-pub const k_mbr_fmt_pe_chs_end: u32 = 5;
-pub const k_mbr_fmt_pe_lba: u32 = 8;
-pub const k_mbr_fmt_pe_nsect: u32 = 12;
-pub const k_mbr_fmt_boot_none: u32 = 0;
-pub const k_mbr_fmt_type_exfat: u32 = 7;
-pub const k_mbr_fmt_chs_heads: u32 = 255;
-pub const k_mbr_fmt_chs_spt: u32 = 63;
-pub const k_mbr_fmt_chs_max: u32 = 16450560;
-pub const k_mbr_fmt_chs_ovf_h: u32 = 254;
-pub const k_mbr_fmt_chs_ovf_m: u32 = 255;
-pub const k_mbr_fmt_chs_ovf_l: u32 = 255;
-pub const k_mbr_fmt_chs_sec_mask: u32 = 63;
-pub const k_mbr_fmt_chs_cyl_hi_mask: u32 = 768;
-pub const k_mbr_fmt_chs_cyl_hi_shift: u32 = 2;
-pub const k_mbr_fmt_disk_sig_base: u32 = 439041101;
-pub const k_cluster_first_data: u32 = 2;
-pub const k_cluster_eoc_min_fat12: u32 = 4088;
-pub const k_cluster_eoc_min_fat16: u32 = 65528;
-pub const k_cluster_eoc_min_fat32: u32 = 268435448;
-pub const k_cluster_mask_fat32: u32 = 268435455;
-pub const k_cluster_eoc_min_exfat: u32 = 4294967288;
-pub const k_cluster_eoc_write_fat12: u32 = 4095;
-pub const k_cluster_eoc_write_fat16: u32 = 65535;
-pub const k_cluster_eoc_write_fat32: u32 = 268435455;
-pub const k_cluster_eoc_write_exfat: u32 = 4294967295;
-pub const k_cluster_free: u32 = 0;
-pub const k_cluster_count_fat12_max: u32 = 4085;
-pub const k_cluster_count_fat16_max: u32 = 65525;
-pub const k_fat12_value_mask: u32 = 4095;
-pub const k_fat12_low_nibble_mask: u32 = 15;
-pub const k_fat12_high_nibble_mask: u32 = 61440;
-pub const k_fmt_off_jmp0: u16 = 0;
-pub const k_fmt_off_jmp1: u16 = 1;
-pub const k_fmt_off_jmp2: u16 = 2;
-pub const k_fmt_off_oem: u16 = 3;
-pub const k_fmt_off_media: u16 = 21;
-pub const k_fmt_off_sec_per_trk: u16 = 24;
-pub const k_fmt_off_num_heads: u16 = 26;
-pub const k_fmt_off_f16_drvnum: u16 = 36;
-pub const k_fmt_off_f16_bootsig: u16 = 38;
-pub const k_fmt_off_f16_volid: u16 = 39;
-pub const k_fmt_off_f16_label: u16 = 43;
-pub const k_fmt_off_f16_fstype: u16 = 54;
-pub const k_fmt_off_f32_fsinfo: u16 = 48;
-pub const k_fmt_off_f32_bkboot: u16 = 50;
-pub const k_fmt_off_f32_drvnum: u16 = 64;
-pub const k_fmt_off_f32_bootsig: u16 = 66;
-pub const k_fmt_off_f32_volid: u16 = 67;
-pub const k_fmt_off_f32_label: u16 = 71;
-pub const k_fmt_off_f32_fstype: u16 = 82;
-pub const k_fmt_fsi_off_lead: u16 = 0;
-pub const k_fmt_fsi_off_struct: u16 = 484;
-pub const k_fmt_fsi_off_free: u16 = 488;
-pub const k_fmt_fsi_off_nxtfree: u16 = 492;
-pub const k_fmt_fsi_off_trail: u16 = 508;
-pub const k_fmt_jmp_byte0: u32 = 235;
-pub const k_fmt_jmp_byte1: u32 = 88;
-pub const k_fmt_jmp_byte2: u32 = 144;
-pub const k_fmt_media_fixed: u32 = 248;
-pub const k_fmt_drvnum_hd: u32 = 128;
-pub const k_fmt_ext_bootsig: u32 = 41;
-pub const k_fmt_sec_per_trk: u32 = 63;
-pub const k_fmt_num_heads: u32 = 255;
-pub const k_fmt_num_fats: u32 = 2;
-pub const k_fmt_root_ents_f16: u32 = 512;
-pub const k_fmt_resv_f16: u32 = 1;
-pub const k_fmt_resv_f32: u32 = 32;
-pub const k_fmt_root_clus_f32: u32 = 2;
-pub const k_fmt_fsinfo_sector: u32 = 1;
-pub const k_fmt_bkboot_sector: u32 = 6;
-pub const k_fmt_volid_base: u32 = 1386795520;
-pub const k_fmt_fsi_lead_sig: u32 = 1096897106;
-pub const k_fmt_fsi_struct_sig: u32 = 1631679090;
-pub const k_fmt_fsi_trail_sig: u32 = 2857697280;
-pub const k_fmt_label_len: u32 = 11;
-pub const k_fmt_spc_max: u32 = 64;
-pub const k_fmt_fat32_entry_bytes: u32 = 4;
-pub const k_fmt_fat16_entry_bytes: u32 = 2;
-pub const k_fmt_fat32_clus_cap: u32 = 268435440;
-pub const k_fmt_fsi_unknown: u32 = 4294967295;
-pub const k_fmt_fat32_nxt_free: u32 = 3;
-pub const k_fmt_f32_thr_260m: u32 = 532480;
-pub const k_fmt_f32_thr_8g: u32 = 16777216;
-pub const k_fmt_f32_thr_16g: u32 = 33554432;
-pub const k_fmt_f32_thr_32g: u32 = 67108864;
-pub const k_fmt_f32_clus_512b: u32 = 9;
-pub const k_fmt_f32_clus_4k: u32 = 12;
-pub const k_fmt_f32_clus_8k: u32 = 13;
-pub const k_fmt_f32_clus_16k: u32 = 14;
-pub const k_fmt_f32_clus_32k: u32 = 15;
-pub const k_byte_mask: u16 = 255;
-pub const k_word_mask: u16 = 65535;
-pub const k_max_8_3_name: u16 = 11;
-pub const k_filename_base_len: u16 = 8;
-pub const k_filename_ext_len: u16 = 3;
+pub const ra8_fs_partition_auto: u8 = 255;
+pub const fs_free_unknown: u32 = 4294967295;
+pub const fs_alloc_slots: u32 = 2;
+pub const fs_fsinfo_absent: u32 = 0;
+pub const fs_cache_empty: u64 = ~@as(u64, 0);
+pub const fs_bitmap_unknown: u64 = ~@as(u64, 0);
+pub const bpb_off_bytes_per_sec: u16 = 11;
+pub const bpb_off_sec_per_clus: u16 = 13;
+pub const bpb_off_rsvd_sec_cnt: u16 = 14;
+pub const bpb_off_num_fats: u16 = 16;
+pub const bpb_off_root_ent_cnt: u16 = 17;
+pub const bpb_off_tot_sec_16: u16 = 19;
+pub const bpb_off_fat_sz_16: u16 = 22;
+pub const bpb_off_tot_sec_32: u16 = 32;
+pub const bpb_off_fat_sz_32: u16 = 36;
+pub const bpb_off_root_clus: u16 = 44;
+pub const bpb_off_signature_lo: u16 = 510;
+pub const bpb_off_signature_hi: u16 = 511;
+pub const dir_off_name: u8 = 0;
+pub const dir_off_attr: u8 = 11;
+pub const dir_off_ntres: u8 = 12;
+pub const dir_off_fst_clus_hi: u8 = 20;
+pub const dir_off_fst_clus_lo: u8 = 26;
+pub const dir_off_file_size: u8 = 28;
+pub const dir_name_field_len: u8 = 11;
+pub const ntres_base_lower: u8 = 8;
+pub const ntres_ext_lower: u8 = 16;
+pub const dir_marker_free_perm: u8 = 0;
+pub const dir_marker_free_used: u8 = 229;
+pub const dir_marker_kanji_e5: u8 = 5;
+pub const dir_marker_dot: u8 = 46;
+pub const bpb_sig_lo: u8 = 85;
+pub const bpb_sig_hi: u8 = 170;
+pub const mbr_off_part0_type: u16 = 450;
+pub const mbr_off_part0_lba: u16 = 454;
+pub const mbr_part_entry_stride: u16 = 16;
+pub const mbr_part_entry_count: u16 = 4;
+pub const gpt_part_type_protective: u16 = 238;
+pub const gpt_header_lba: u16 = 1;
+pub const gpt_off_entry_lba: u16 = 72;
+pub const gpt_off_entry_count: u16 = 80;
+pub const gpt_off_entry_size: u16 = 84;
+pub const gpt_entry_bytes: u16 = 128;
+pub const gpt_entry_scan_max: u16 = 128;
+pub const gpt_entry_off_first_lba: u16 = 32;
+pub const gpt_guid_len: u16 = 16;
+pub const exfat_off_fsname: u16 = 3;
+pub const exfat_off_fat_lba: u16 = 80;
+pub const exfat_off_fat_len: u16 = 84;
+pub const exfat_off_heap_lba: u16 = 88;
+pub const exfat_off_clus_count: u16 = 92;
+pub const exfat_off_root_clus: u16 = 96;
+pub const exfat_off_bps_shift: u16 = 108;
+pub const exfat_off_spc_shift: u16 = 109;
+pub const exfat_off_num_fats: u16 = 110;
+pub const exfat_strm_off_flags: u16 = 1;
+pub const exfat_strm_off_nlen: u16 = 3;
+pub const exfat_strm_off_clus: u16 = 20;
+pub const exfat_strm_off_dlen: u16 = 24;
+pub const exfat_name_off: u16 = 2;
+pub const exfat_upc_off_csum: u16 = 4;
+pub const exfat_entry_eod: u32 = 0;
+pub const exfat_entry_bitmap: u32 = 129;
+pub const exfat_entry_file: u32 = 133;
+pub const exfat_entry_stream: u32 = 192;
+pub const exfat_entry_name: u32 = 193;
+pub const exfat_secflag_no_fat: u32 = 2;
+pub const exfat_secflag_poss: u32 = 1;
+pub const exfat_secflag_alloc: u32 = 3;
+pub const exfat_attr_read_only: u32 = 1;
+pub const exfat_attr_directory: u32 = 16;
+pub const exfat_attr_archive: u32 = 32;
+pub const exfat_fsname_len: u32 = 8;
+pub const exfat_name_per_entry: u32 = 15;
+pub const exfat_entry_bytes: u32 = 32;
+pub const exfat_bps_shift_min: u32 = 9;
+pub const exfat_bps_shift_max: u32 = 12;
+pub const exfat_scan_limit: u32 = 65536;
+pub const exfat_name_cap: u32 = 64;
+pub const exfat_name_u8_cap: u32 = 193;
+pub const exfat_upc_words: u32 = 2918;
+pub const exfat_upc_run_tag: u32 = 65535;
+pub const exfat_csum_hi_bit: u32 = 32768;
+pub const exfat_off_file_secnt: u32 = 1;
+pub const exfat_off_file_csum: u32 = 2;
+pub const exfat_off_file_attr: u32 = 4;
+pub const exfat_off_strm_hash: u32 = 4;
+pub const exfat_off_strm_valid: u32 = 8;
+pub const exfat_bit_mask: u32 = 7;
+pub const exfat_bit_shift: u32 = 3;
+pub const exfat_inuse_bit: u32 = 128;
+pub const exfat_max_set_bytes: u32 = 224;
+pub const exfat_path_depth: u32 = 32;
+pub const exfat_dir_grow_max: u32 = 2;
+pub const exfat_foff_jump: u16 = 0;
+pub const exfat_foff_part_off: u16 = 64;
+pub const exfat_foff_vol_len: u16 = 72;
+pub const exfat_foff_serial: u16 = 100;
+pub const exfat_foff_fs_rev: u16 = 104;
+pub const exfat_foff_drive: u16 = 111;
+pub const exfat_foff_percent: u16 = 112;
+pub const exfat_foff_ext_sig: u16 = 508;
+pub const exfat_foff_boot_sig: u16 = 510;
+pub const exfat_de_second: u16 = 32;
+pub const exfat_de_third: u16 = 64;
+pub const exfat_de_first_clus: u16 = 20;
+pub const exfat_de_data_len: u16 = 24;
+pub const exfat_de_upc_csum: u16 = 4;
+pub const exfat_de_lbl_cnt: u16 = 1;
+pub const exfat_de_lbl_name: u16 = 2;
+pub const exfat_entry_upcase: u32 = 130;
+pub const exfat_entry_label: u32 = 131;
+pub const exfat_fmt_jump0: u32 = 235;
+pub const exfat_fmt_jump1: u32 = 118;
+pub const exfat_fmt_jump2: u32 = 144;
+pub const exfat_fmt_fs_rev: u32 = 256;
+pub const exfat_fmt_drive: u32 = 128;
+pub const exfat_fmt_percent: u32 = 0;
+pub const exfat_fmt_boot_sig: u32 = 43605;
+pub const exfat_fmt_ext_sig: u32 = 2857697280;
+pub const exfat_fmt_fat_media: u32 = 4294967288;
+pub const exfat_fmt_fat_eoc: u32 = 4294967295;
+pub const exfat_fmt_first_clus: u32 = 2;
+pub const exfat_fmt_num_fats: u32 = 1;
+pub const exfat_fmt_boot_secs: u32 = 24;
+pub const exfat_fmt_backup_lba: u32 = 12;
+pub const exfat_fmt_ext_first: u32 = 1;
+pub const exfat_fmt_ext_count: u32 = 8;
+pub const exfat_fmt_oem_lba: u32 = 9;
+pub const exfat_fmt_resv_lba: u32 = 10;
+pub const exfat_fmt_csum_lba: u32 = 11;
+pub const exfat_fmt_csum_skip0: u32 = 106;
+pub const exfat_fmt_csum_skip2: u32 = 112;
+pub const exfat_fmt_csum_hibit: u32 = 2147483648;
+pub const exfat_fmt_min_sectors: u32 = 65536;
+pub const exfat_fmt_thr_256m: u32 = 524288;
+pub const exfat_fmt_thr_32g: u32 = 67108864;
+pub const exfat_fmt_thr_256g: u32 = 536870912;
+pub const exfat_fmt_clus_4k: u32 = 12;
+pub const exfat_fmt_clus_32k: u32 = 15;
+pub const exfat_fmt_clus_128k: u32 = 17;
+pub const exfat_fmt_clus_256k: u32 = 18;
+pub const exfat_fmt_geom_iters: u32 = 4;
+pub const exfat_fmt_upc_std_bytes: u32 = 5836;
+pub const exfat_fmt_part_align: u32 = 1048576;
+pub const exfat_fmt_serial: u32 = 1386800250;
+pub const exfat_fmt_label_max: u32 = 11;
+pub const exfat_fmt_byte_bits: u32 = 8;
+pub const exfat_fmt_byte_full: u32 = 255;
+pub const mbr_fmt_disk_sig_off: u32 = 440;
+pub const mbr_fmt_part0_off: u32 = 446;
+pub const mbr_fmt_pe_boot: u32 = 0;
+pub const mbr_fmt_pe_chs_start: u32 = 1;
+pub const mbr_fmt_pe_type: u32 = 4;
+pub const mbr_fmt_pe_chs_end: u32 = 5;
+pub const mbr_fmt_pe_lba: u32 = 8;
+pub const mbr_fmt_pe_nsect: u32 = 12;
+pub const mbr_fmt_boot_none: u32 = 0;
+pub const mbr_fmt_type_exfat: u32 = 7;
+pub const mbr_fmt_chs_heads: u32 = 255;
+pub const mbr_fmt_chs_spt: u32 = 63;
+pub const mbr_fmt_chs_max: u32 = 16450560;
+pub const mbr_fmt_chs_ovf_h: u32 = 254;
+pub const mbr_fmt_chs_ovf_m: u32 = 255;
+pub const mbr_fmt_chs_ovf_l: u32 = 255;
+pub const mbr_fmt_chs_sec_mask: u32 = 63;
+pub const mbr_fmt_chs_cyl_hi_mask: u32 = 768;
+pub const mbr_fmt_chs_cyl_hi_shift: u32 = 2;
+pub const mbr_fmt_disk_sig_base: u32 = 439041101;
+pub const cluster_first_data: u32 = 2;
+pub const cluster_eoc_min_fat12: u32 = 4088;
+pub const cluster_eoc_min_fat16: u32 = 65528;
+pub const cluster_eoc_min_fat32: u32 = 268435448;
+pub const cluster_mask_fat32: u32 = 268435455;
+pub const cluster_eoc_min_exfat: u32 = 4294967288;
+pub const cluster_eoc_write_fat12: u32 = 4095;
+pub const cluster_eoc_write_fat16: u32 = 65535;
+pub const cluster_eoc_write_fat32: u32 = 268435455;
+pub const cluster_eoc_write_exfat: u32 = 4294967295;
+pub const cluster_free: u32 = 0;
+pub const cluster_count_fat12_max: u32 = 4085;
+pub const cluster_count_fat16_max: u32 = 65525;
+pub const fat12_value_mask: u32 = 4095;
+pub const fat12_low_nibble_mask: u32 = 15;
+pub const fat12_high_nibble_mask: u32 = 61440;
+pub const fmt_off_jmp0: u16 = 0;
+pub const fmt_off_jmp1: u16 = 1;
+pub const fmt_off_jmp2: u16 = 2;
+pub const fmt_off_oem: u16 = 3;
+pub const fmt_off_media: u16 = 21;
+pub const fmt_off_sec_per_trk: u16 = 24;
+pub const fmt_off_num_heads: u16 = 26;
+pub const fmt_off_f16_drvnum: u16 = 36;
+pub const fmt_off_f16_bootsig: u16 = 38;
+pub const fmt_off_f16_volid: u16 = 39;
+pub const fmt_off_f16_label: u16 = 43;
+pub const fmt_off_f16_fstype: u16 = 54;
+pub const fmt_off_f32_fsinfo: u16 = 48;
+pub const fmt_off_f32_bkboot: u16 = 50;
+pub const fmt_off_f32_drvnum: u16 = 64;
+pub const fmt_off_f32_bootsig: u16 = 66;
+pub const fmt_off_f32_volid: u16 = 67;
+pub const fmt_off_f32_label: u16 = 71;
+pub const fmt_off_f32_fstype: u16 = 82;
+pub const fmt_fsi_off_lead: u16 = 0;
+pub const fmt_fsi_off_struct: u16 = 484;
+pub const fmt_fsi_off_free: u16 = 488;
+pub const fmt_fsi_off_nxtfree: u16 = 492;
+pub const fmt_fsi_off_trail: u16 = 508;
+pub const fmt_jmp_byte0: u32 = 235;
+pub const fmt_jmp_byte1: u32 = 88;
+pub const fmt_jmp_byte2: u32 = 144;
+pub const fmt_media_fixed: u32 = 248;
+pub const fmt_drvnum_hd: u32 = 128;
+pub const fmt_ext_bootsig: u32 = 41;
+pub const fmt_sec_per_trk: u32 = 63;
+pub const fmt_num_heads: u32 = 255;
+pub const fmt_num_fats: u32 = 2;
+pub const fmt_root_ents_f16: u32 = 512;
+pub const fmt_resv_f16: u32 = 1;
+pub const fmt_resv_f32: u32 = 32;
+pub const fmt_root_clus_f32: u32 = 2;
+pub const fmt_fsinfo_sector: u32 = 1;
+pub const fmt_bkboot_sector: u32 = 6;
+pub const fmt_volid_base: u32 = 1386795520;
+pub const fmt_fsi_lead_sig: u32 = 1096897106;
+pub const fmt_fsi_struct_sig: u32 = 1631679090;
+pub const fmt_fsi_trail_sig: u32 = 2857697280;
+pub const fmt_label_len: u32 = 11;
+pub const fmt_spc_max: u32 = 64;
+pub const fmt_fat32_entry_bytes: u32 = 4;
+pub const fmt_fat16_entry_bytes: u32 = 2;
+pub const fmt_fat32_clus_cap: u32 = 268435440;
+pub const fmt_fsi_unknown: u32 = 4294967295;
+pub const fmt_fat32_nxt_free: u32 = 3;
+pub const fmt_f32_thr_260m: u32 = 532480;
+pub const fmt_f32_thr_8g: u32 = 16777216;
+pub const fmt_f32_thr_16g: u32 = 33554432;
+pub const fmt_f32_thr_32g: u32 = 67108864;
+pub const fmt_f32_clus_512b: u32 = 9;
+pub const fmt_f32_clus_4k: u32 = 12;
+pub const fmt_f32_clus_8k: u32 = 13;
+pub const fmt_f32_clus_16k: u32 = 14;
+pub const fmt_f32_clus_32k: u32 = 15;
+pub const byte_mask: u16 = 255;
+pub const word_mask: u16 = 65535;
+pub const max_8_3_name: u16 = 11;
+pub const filename_base_len: u16 = 8;
+pub const filename_ext_len: u16 = 3;
 pub const DirWalk = extern struct {
-    is_root_fixed: u8,
-    fixed_remaining: u32,
-    cluster: u32,
-    sector_in_cluster: u32,
-    cur_lba: u64,
-    entry_idx: u32,
-    cluster_hops: u32,
+    is_root_fixed: bool = false,
+    fixed_remaining: u32 = 0,
+    cluster: u32 = 0,
+    sector_in_cluster: u32 = 0,
+    cur_lba: u64 = 0,
+    entry_idx: u32 = 0,
+    cluster_hops: u32 = 0,
 };
 pub const DirLoc = extern struct {
-    is_root: u8,
-    cluster: u32,
+    is_root: u8 = 0,
+    cluster: u32 = 0,
 };
-pub const k_lfn_off_seq: u32 = 0;
-pub const k_lfn_off_checksum: u32 = 13;
-pub const k_lfn_seq_order_mask: u32 = 31;
-pub const k_lfn_seq_last: u32 = 64;
-pub const k_lfn_chars_per_ent: u32 = 13;
-pub const k_lfn_max_entries: u32 = 19;
-pub const k_lfn_utf8_cap: u32 = 742;
-pub const k_lfn_unicode_pad: u32 = 65535;
-pub const k_lfn_write_max: u32 = 247;
-pub const k_lfn_erase_max: u32 = 20;
-pub const k_lfn_alias_tail_max: u32 = 999999;
-pub const k_name_kind_invalid: u8 = 0;
-pub const k_name_kind_short: u8 = 1;
-pub const k_name_kind_long: u8 = 2;
+pub const lfn_off_seq: u32 = 0;
+pub const lfn_off_checksum: u32 = 13;
+pub const lfn_seq_order_mask: u32 = 31;
+pub const lfn_seq_last: u32 = 64;
+pub const lfn_chars_per_ent: u32 = 13;
+pub const lfn_max_entries: u32 = 19;
+pub const lfn_utf8_cap: u32 = 742;
+pub const lfn_unicode_pad: u32 = 65535;
+pub const lfn_write_max: u32 = 247;
+pub const lfn_erase_max: u32 = 20;
+pub const lfn_alias_tail_max: u32 = 999999;
+pub const name_kind_invalid: u8 = 0;
+pub const name_kind_short: u8 = 1;
+pub const name_kind_long: u8 = 2;
 pub const FsNameKind = u8;
-pub const DirPos = extern struct {
-    lba: u64,
-    off: u32,
+pub const DirPos = struct {
+    lba: u64 = 0,
+    off: u32 = 0,
 };
 pub const DirSlot = extern struct {
-    w: DirWalk,
-    ent: u32,
+    w: DirWalk = .{},
+    ent: u32 = 0,
 };
-pub const DirTarget = extern struct {
-    parent: DirLoc,
-    lba: u64,
-    off: u32,
-    entry: [32]u8,
+pub const DirTarget = struct {
+    parent: DirLoc = .{},
+    lba: u64 = 0,
+    off: u32 = 0,
+    entry: [32]u8 = @splat(0),
 };
-pub const DirInsert = extern struct {
-    start: DirSlot,
-    units: [247]u16,
-    nunits: u32,
-    name83: [11]u8,
-    ntres: u8,
-    lfn_entries: u8,
+pub const DirInsert = struct {
+    start: DirSlot = .{},
+    units: [247]u16 = @splat(0),
+    nunits: u32 = 0,
+    name83: [11]u8 = @splat(0),
+    ntres: u8 = 0,
+    lfn_entries: u8 = 0,
 };
 pub const ExfatCursor = extern struct {
-    cluster: u32,
-    entry_in_cluster: u32,
-    scanned: u32,
-    contig_end: u32,
+    cluster: u32 = 0,
+    entry_in_cluster: u32 = 0,
+    scanned: u32 = 0,
+    contig_end: u32 = 0,
 };
-pub const k_exfat_set_max_entries: u32 = 19;
-pub const k_exfat_set_writable: u32 = 7;
-pub const k_exfat_set_min_entries: u32 = 3;
-pub const ExfatSetPos = extern struct {
-    cluster: u32,
-    index: u32,
+pub const exfat_set_max_entries: u32 = 19;
+pub const exfat_set_writable: u32 = 7;
+pub const exfat_set_min_entries: u32 = 3;
+pub const ExfatSetPos = struct {
+    cluster: u32 = 0,
+    index: u32 = 0,
 };
-pub const k_dir_off_crt_time_tenth: u8 = 13;
-pub const k_dir_off_crt_time: u8 = 14;
-pub const k_dir_off_crt_date: u8 = 16;
-pub const k_dir_off_lst_acc_date: u8 = 18;
-pub const k_dir_off_wrt_time: u8 = 22;
-pub const k_dir_off_wrt_date: u8 = 24;
-pub const k_exfat_off_file_ctime: u8 = 8;
-pub const k_exfat_off_file_mtime: u8 = 12;
-pub const k_exfat_off_file_atime: u8 = 16;
-pub const k_exfat_off_file_c10ms: u8 = 20;
-pub const k_exfat_off_file_m10ms: u8 = 21;
-pub const k_exfat_off_file_cutc: u8 = 22;
-pub const k_exfat_off_file_mutc: u8 = 23;
-pub const k_exfat_off_file_autc: u8 = 24;
-pub const k_fs_time_epoch_year: u32 = 1980;
-pub const k_fs_time_year_max: u32 = 2107;
-pub const k_fs_time_month_min: u32 = 1;
-pub const k_fs_time_month_max: u32 = 12;
-pub const k_fs_time_day_min: u32 = 1;
-pub const k_fs_time_day_max: u32 = 31;
-pub const k_fs_time_hour_max: u32 = 23;
-pub const k_fs_time_minute_max: u32 = 59;
-pub const k_fs_time_second_max: u32 = 59;
-pub const k_fs_time_centi_max: u32 = 99;
-pub const k_fs_date_shift_year: u32 = 9;
-pub const k_fs_date_shift_month: u32 = 5;
-pub const k_fs_time_shift_hour: u32 = 11;
-pub const k_fs_time_shift_minute: u32 = 5;
-pub const k_fs_time_second_div: u32 = 2;
-pub const k_fs_xf_shift_date: u32 = 16;
-pub const k_fs_xf_shift_month: u32 = 5;
-pub const k_fs_xf_shift_year: u32 = 9;
-pub const k_fs_centi_per_second: u32 = 100;
-pub const k_fs_utc_step_min: u32 = 15;
-pub const k_fs_utc_valid_bit: u32 = 128;
-pub const k_fs_utc_field_mask: u32 = 127;
-pub const k_fs_utc_unknown: u32 = 0;
-pub const k_fs_utc_span_min: i16 = -720;
-pub const k_fs_utc_span_max: i16 = 840;
-pub const k_utf_byte_mask: u32 = 255;
-pub const k_utf_byte_shift: u32 = 8;
+pub const dir_off_crt_time_tenth: u8 = 13;
+pub const dir_off_crt_time: u8 = 14;
+pub const dir_off_crt_date: u8 = 16;
+pub const dir_off_lst_acc_date: u8 = 18;
+pub const dir_off_wrt_time: u8 = 22;
+pub const dir_off_wrt_date: u8 = 24;
+pub const exfat_off_file_ctime: u8 = 8;
+pub const exfat_off_file_mtime: u8 = 12;
+pub const exfat_off_file_atime: u8 = 16;
+pub const exfat_off_file_c10ms: u8 = 20;
+pub const exfat_off_file_m10ms: u8 = 21;
+pub const exfat_off_file_cutc: u8 = 22;
+pub const exfat_off_file_mutc: u8 = 23;
+pub const exfat_off_file_autc: u8 = 24;
+pub const fs_time_epoch_year: u32 = 1980;
+pub const fs_time_year_max: u32 = 2107;
+pub const fs_time_month_min: u32 = 1;
+pub const fs_time_month_max: u32 = 12;
+pub const fs_time_day_min: u32 = 1;
+pub const fs_time_day_max: u32 = 31;
+pub const fs_time_hour_max: u32 = 23;
+pub const fs_time_minute_max: u32 = 59;
+pub const fs_time_second_max: u32 = 59;
+pub const fs_time_centi_max: u32 = 99;
+pub const fs_date_shift_year: u32 = 9;
+pub const fs_date_shift_month: u32 = 5;
+pub const fs_time_shift_hour: u32 = 11;
+pub const fs_time_shift_minute: u32 = 5;
+pub const fs_time_second_div: u32 = 2;
+pub const fs_xf_shift_date: u32 = 16;
+pub const fs_xf_shift_month: u32 = 5;
+pub const fs_xf_shift_year: u32 = 9;
+pub const fs_centi_per_second: u32 = 100;
+pub const fs_utc_step_min: u32 = 15;
+pub const fs_utc_valid_bit: u32 = 128;
+pub const fs_utc_field_mask: u32 = 127;
+pub const fs_utc_unknown: u32 = 0;
+pub const fs_utc_span_min: i16 = -720;
+pub const fs_utc_span_max: i16 = 840;
+pub const utf_byte_mask: u32 = 255;
+pub const utf_byte_shift: u32 = 8;
 pub const FsSpace = extern struct {
-    total_bytes: u64,
-    free_bytes: u64,
-    used_bytes: u64,
-    bytes_per_cluster: u32,
-    total_clusters: u32,
-    free_clusters: u32,
-    used_clusters: u32,
+    total_bytes: u64 = 0,
+    free_bytes: u64 = 0,
+    used_bytes: u64 = 0,
+    bytes_per_cluster: u32 = 0,
+    total_clusters: u32 = 0,
+    free_clusters: u32 = 0,
+    used_clusters: u32 = 0,
 };
-pub const k_ra8_fs_attr_settable: u8 = 39;
-pub const k_ra8_fs_check_unknown: u32 = 4294967295;
-pub const k_ra8_fs_check_fault_bad_fat_value: u8 = 1;
-pub const k_ra8_fs_check_fault_crosslink: u8 = 2;
-pub const k_ra8_fs_check_fault_lost_cluster: u8 = 3;
-pub const k_ra8_fs_check_fault_bad_chain: u8 = 4;
-pub const k_ra8_fs_check_fault_bad_dir_entry: u8 = 5;
-pub const k_ra8_fs_check_fault_bad_set_checksum: u8 = 6;
-pub const k_ra8_fs_check_fault_bad_name_hash: u8 = 7;
-pub const k_ra8_fs_check_fault_bitmap_ref_unset: u8 = 8;
-pub const k_ra8_fs_check_fault_free_count_bad: u8 = 9;
-pub const k_ra8_fs_check_fault_scan_truncated: u8 = 10;
+pub const ra8_fs_attr_settable: u8 = 39;
+pub const ra8_fs_check_unknown: u32 = 4294967295;
+pub const ra8_fs_check_fault_bad_fat_value: u8 = 1;
+pub const ra8_fs_check_fault_crosslink: u8 = 2;
+pub const ra8_fs_check_fault_lost_cluster: u8 = 3;
+pub const ra8_fs_check_fault_bad_chain: u8 = 4;
+pub const ra8_fs_check_fault_bad_dir_entry: u8 = 5;
+pub const ra8_fs_check_fault_bad_set_checksum: u8 = 6;
+pub const ra8_fs_check_fault_bad_name_hash: u8 = 7;
+pub const ra8_fs_check_fault_bitmap_ref_unset: u8 = 8;
+pub const ra8_fs_check_fault_free_count_bad: u8 = 9;
+pub const ra8_fs_check_fault_scan_truncated: u8 = 10;
 pub const FsCheckFaultKind = u8;
 pub const FsCheckFault = extern struct {
-    kind: FsCheckFaultKind,
-    cluster: u32,
-    lba: u64,
-    entry_off: u32,
+    kind: FsCheckFaultKind = 0,
+    cluster: u32 = 0,
+    lba: u64 = 0,
+    entry_off: u32 = 0,
 };
 pub const FsCheckReport = extern struct {
-    type: FsType,
-    referenced_scan: bool,
-    clusters_total: u32,
-    clusters_free: u32,
-    clusters_used: u32,
-    clusters_bad: u32,
-    clusters_lost: u32,
-    chains_crosslinked: u32,
-    bitmap_mismatches: u32,
-    entries_bad: u32,
-    dirs_visited: u32,
-    files_visited: u32,
-    faults_total: u32,
-    first_fault: FsCheckFault,
+    type: FsType = .unknown,
+    referenced_scan: bool = false,
+    clusters_total: u32 = 0,
+    clusters_free: u32 = 0,
+    clusters_used: u32 = 0,
+    clusters_bad: u32 = 0,
+    clusters_lost: u32 = 0,
+    chains_crosslinked: u32 = 0,
+    bitmap_mismatches: u32 = 0,
+    entries_bad: u32 = 0,
+    dirs_visited: u32 = 0,
+    files_visited: u32 = 0,
+    faults_total: u32 = 0,
+    first_fault: FsCheckFault = .{},
 };
-pub const k_ra8_fs_check_max_dirs: u16 = 128;
-pub const FatDirStack = extern struct {
-    items: [128]DirLoc,
-    top: u32,
-    truncated: u8,
+pub const ra8_fs_check_max_dirs: u16 = 128;
+pub const FatDirStack = struct {
+    items: [128]DirLoc = @splat(.{}),
+    top: u32 = 0,
+    truncated: bool = false,
 };
 
-pub const k_ra8_err_hw_error: u16 = 0x204;
-pub const k_ra8_fs_attr_hidden: u8 = 0x02;
-pub const k_ra8_fs_attr_system: u8 = 0x04;
-pub const k_fs_time_epoch_fat_date: u16 = 0x0021;
+pub const ra8_err_hw_error: u16 = 0x204;
+pub const ra8_fs_attr_hidden: u8 = 0x02;
+pub const ra8_fs_attr_system: u8 = 0x04;
+pub const fs_time_epoch_fat_date: u16 = 0x0021;
+
+pub const FsBackend = extern struct {
+    read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) Ra8Err = null,
+    write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) Ra8Err = null,
+    get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) Ra8Err = null,
+    erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) Ra8Err = null,
+    ctx: ?*anyopaque = null,
+};
+pub const FsMount = extern struct {
+    backend: FsBackend = .{},
+    type: FsType = .unknown,
+    bytes_per_sector: u32 = 0,
+    sectors_per_cluster: u32 = 0,
+    reserved_sectors: u32 = 0,
+    num_fats: u32 = 0,
+    root_entries: u32 = 0,
+    total_sectors: u64 = 0,
+    fat_size_sectors: u32 = 0,
+    root_cluster: u32 = 0,
+    first_fat_lba: u64 = 0,
+    first_root_lba: u64 = 0,
+    first_data_lba: u64 = 0,
+    count_of_clusters: u32 = 0,
+    partition_base_lba: u64 = 0,
+    in_use: u8 = 0,
+    exfat_upcase_ok: u8 = 0,
+};
+pub const FsDir = extern struct {
+    state: [640]u8 align(8) = @splat(0),
+    is_open: bool = false,
+};
+pub const FsFile = extern struct {
+    mount: ?*FsMount = null,
+    first_cluster: u32 = 0,
+    cur_cluster: u32 = 0,
+    walk_cache_idx: u32 = 0,
+    walk_cache_cluster: u32 = 0,
+    size_bytes: u64 = 0,
+    offset: u64 = 0,
+    dir_entry_lba: u64 = 0,
+    dir_entry_idx: u32 = 0,
+    valid_bytes: u64 = 0,
+    entry_set_cluster: u32 = 0,
+    entry_set_index: u32 = 0,
+    entry_set_count: u32 = 0,
+    alloc_clusters: u32 = 0,
+    tail_cluster: u32 = 0,
+    mode: FsMode = .read,
+    in_use: u8 = 0,
+    no_fat_chain: u8 = 0,
+    dirty: bool = false,
+};
+pub const FsClock = extern struct {
+    now: ?*const fn (ctx: ?*anyopaque, out: *FsDateTime) callconv(.c) Ra8Err = null,
+    ctx: ?*anyopaque = null,
+};
+pub const LfnState = extern struct {
+    units: [247]u16 = @splat(0),
+    checksum: u8 = 0,
+    have: u8 = 0,
+};
+pub const ExfatDir = struct {
+    cluster: u32 = 0,
+    contig_end: u32 = 0,
+    self_cluster: u32 = 0,
+    self_index: u32 = 0,
+};
+pub const ExfatDirStack = struct {
+    items: ?[*]ExfatDir = null,
+    top: u32 = 0,
+    truncated: bool = false,
+};
+pub const FsFmtGeom = extern struct {
+    type: FsType = .unknown,
+    total_sectors: u64 = 0,
+    bytes_per_sector: u32 = 0,
+    sectors_per_cluster: u32 = 0,
+    reserved_sectors: u32 = 0,
+    fat_size_sectors: u32 = 0,
+    root_entries: u32 = 0,
+    root_sectors: u32 = 0,
+    count_of_clusters: u32 = 0,
+};
+pub const FsCheckCtx = struct {
+    m: ?*FsMount = null,
+    rep: ?*FsCheckReport = null,
+    bitmap: ?[*]u8 = null,
+    bitmap_bits: u32 = 0,
+};

@@ -19,18 +19,18 @@
 //! never changes.
 //!
 //! The enums are spelled numerically
-//! the smoke translation unit pins them against `fw_if_gpio.h` itself, which
+//! the smoke translation unit pins them against `fw_if_gpio` itself, which
 //! is what keeps the two transcriptions from drifting apart.
 
 /// `fw_gpio_direction_t` values the profile names.
-pub const direction_none: u8 = 0; // k_fw_gpio_direction_none
-pub const direction_input: u8 = 1; // k_fw_gpio_direction_input
-pub const direction_output: u8 = 2; // k_fw_gpio_direction_output
+pub const direction_none: u8 = 0; // fw_gpio_direction_none
+pub const direction_input: u8 = 1; // fw_gpio_direction_input
+pub const direction_output: u8 = 2; // fw_gpio_direction_output
 
 /// `fw_gpio_pull_t` values the profile names.
-pub const pull_none: u8 = 0; // k_fw_gpio_pull_none
-pub const pull_up: u8 = 1; // k_fw_gpio_pull_up
-pub const pull_down: u8 = 2; // k_fw_gpio_pull_down
+pub const pull_none: u8 = 0; // fw_gpio_pull_none
+pub const pull_up: u8 = 1; // fw_gpio_pull_up
+pub const pull_down: u8 = 2; // fw_gpio_pull_down
 
 /// How many pins the stub board carries: 0 through 3, dense numbering.
 pub const pin_count: usize = 4;

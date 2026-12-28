@@ -14,7 +14,7 @@
 const fw_uart = @import("fw_if_api").uart;
 const stub = @import("uart_stub");
 
-/// `ra8_err.h` codes these ops can return.
+/// `ra8_err` codes these ops can return.
 pub const Err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;

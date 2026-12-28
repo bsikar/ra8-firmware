@@ -9,7 +9,7 @@ const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok = sdhi.ok;
 pub const err_not_supported: u16 = 0x107;
 pub const err_not_initialized: u16 = 0x10F;
@@ -20,7 +20,7 @@ pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
 pub const Device = sdhi.Device;
 
-/// Mirror of ra8_fs_backend_t (ra8_fs_types.h).
+/// Mirror of ra8_fs_backend_t (ra8_fs_types).
 pub const FsBackend = extern struct {
     read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) u16,
     write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) u16,

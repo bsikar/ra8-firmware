@@ -1,4 +1,4 @@
-//! ABI layer for `fw_if_gpio.h`: delegates to `fw_if_api.gpio`.
+//! Compatibility ABI wrapper for `fw_gpio`: delegates to `fw_if_api.gpio`.
 
 const api = @import("fw_if_api");
 const impl = api.gpio;

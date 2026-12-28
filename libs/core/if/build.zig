@@ -262,6 +262,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/facade.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
     const seams_tests = b.addTest(.{ .root_module = seams_test_module });
     const run_seams_tests = b.addRunArtifact(seams_tests);

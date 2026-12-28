@@ -12,14 +12,14 @@ const blockdev = @import("ra8_io_blockdev.zig");
 
 const tag = "ra8_io_blockdev_vsource";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok = blockdev.ok;
 pub const err_out_of_range: u16 = 0x208;
 pub const err_null_ptr = blockdev.err_null_ptr;
 
 pub const Device = blockdev.Device;
 
-/// Mirror of k_ra8_io_block_size_bytes (ra8_io_blockdev.h).
+/// Mirror of ra8_io_block_size_bytes (ra8_io_blockdev).
 pub const block_bytes: usize = 512;
 
 /// Mirror of ra8_io_blockdev_vsource_ctx_t: the bound device plus the

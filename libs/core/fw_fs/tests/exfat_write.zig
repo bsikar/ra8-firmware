@@ -22,15 +22,15 @@ const data_lba: u64 = 1000;
 const eoc: u32 = 0x0FFFFFF8;
 const disk_sectors: usize = 8;
 
-const ok: u16 = c.k_ra8_ok;
-const err_not_supported: u16 = c.k_ra8_err_not_supported;
-const err_not_found: u16 = c.k_ra8_err_not_found;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_no_mem: u16 = c.k_ra8_err_no_mem;
+const ok: u16 = c.ra8_ok;
+const err_not_supported: u16 = c.ra8_err_not_supported;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_no_mem: u16 = c.ra8_err_no_mem;
 
 // fakes
 
-var g_fs_scratch: [c.k_ra8_fs_sector_max]u8 = @splat(0);
+var fs_scratch: [c.ra8_fs_sector_max]u8 = @splat(0);
 
 var disk: [disk_sectors][bps]u8 = @splat(@splat(0));
 var read_err: u16 = 0;
@@ -53,9 +53,9 @@ fn reset() void {
     lookup_strm = @splat(0);
     lookup_attr = 0;
     grow_calls = 0;
-    @memset(&g_fs_scratch, 0);
+    @memset(&fs_scratch, 0);
 }
-var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
+var sec_buf: *[c.ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 
 /// The fake FAT: a small array served as raw 4-byte-entry sectors, indexed
 /// `fat[cluster - 2]` so entry 0 is the first data cluster, matching how the
@@ -99,8 +99,8 @@ var resolve_err: u16 = 0;
 // helpers
 
 fn mount() c.FsMount {
-    var m = std.mem.zeroes(c.FsMount);
-    m.type = c.k_ra8_fs_type_exfat;
+    var m: c.FsMount = .{};
+    m.type = c.ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
     m.backend.write_block = write_block_backend;
@@ -109,7 +109,7 @@ fn mount() c.FsMount {
     m.first_fat_lba = fat_lba;
     m.fat_size_sectors = fat_secs;
     m.num_fats = 1;
-    al.priv_fat_cache_reset();
+    al.fat_cache_reset();
     m.root_cluster = 2;
     return m;
 }
@@ -142,25 +142,25 @@ fn nameEntry(sector: *[bps]u8, idx: usize, name: []const u8) void {
     for (name, 0..) |ch, i| sector[base + 2 + i * 2] = ch;
 }
 
-fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+fn needleFor(comptime name: []const u8) [c.exfat_name_cap]u16 {
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     for (name, 0..) |ch, i| units[i] = ch;
     return units;
 }
 
 test "the shared string helpers survived the port" {
     reset();
-    try std.testing.expectEqual(@as(u32, 9), ex.priv_strlen("notes.txt"));
-    try std.testing.expectEqual(@as(u32, 0), ex.priv_strlen(""));
-    try std.testing.expectEqual(@as(u8, 'C'), ex.priv_ascii_upper('c'));
-    try std.testing.expectEqual(@as(u8, '3'), ex.priv_ascii_upper('3'));
+    try std.testing.expectEqual(@as(u32, 9), ex.strlen("notes.txt"));
+    try std.testing.expectEqual(@as(u32, 0), ex.strlen(""));
+    try std.testing.expectEqual(@as(u8, 'C'), ex.ascii_upper('c'));
+    try std.testing.expectEqual(@as(u8, '3'), ex.ascii_upper('3'));
 }
 
 // Link stubs for the other root units this binary analyzes (never exercised
 // here): the shared root pulls every abi module into every test root.
 var walk_sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 
-fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8 {
+fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
     _ = path;
     _ = out11;
     return 0;
@@ -191,19 +191,19 @@ fn foldRef(cs: u16, b: u8) u16 {
 test "name hash folds the upcased name one byte at a time" {
     reset();
     const upper = needleFor("ABC");
-    try std.testing.expectEqual(@as(u16, 0xC82B), exw.priv_exfat_name_hash(&upper, 3));
+    try std.testing.expectEqual(@as(u16, 0xC82B), exw.exfat_name_hash(&upper, 3));
     const lower = needleFor("abc");
-    try std.testing.expectEqual(@as(u16, 0xC82B), exw.priv_exfat_name_hash(&lower, 3));
+    try std.testing.expectEqual(@as(u16, 0xC82B), exw.exfat_name_hash(&lower, 3));
 }
 
 test "set checksum skips its own two bytes" {
     reset();
     var set: [32]u8 = undefined;
     for (&set, 0..) |*b, i| b.* = @truncate(i * 7 + 1);
-    const cs1 = exw.priv_exfat_set_checksum(&set, 32);
+    const cs1 = exw.exfat_set_checksum(&set, 32);
     set[2] = 0xA5;
     set[3] = 0x5A;
-    try std.testing.expectEqual(cs1, exw.priv_exfat_set_checksum(&set, 32));
+    try std.testing.expectEqual(cs1, exw.exfat_set_checksum(&set, 32));
     var ref: u16 = 0;
     for (0..32) |i| {
         if (i == 2 or i == 3) continue;
@@ -222,7 +222,7 @@ test "find_bitmap locates the bitmap entry in the root" {
     wr32(&disk[0], 32 + 0x18, 1024);
     var clus: u32 = 0;
     var len: u32 = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_find_bitmap(&m, &clus, &len));
+    try std.testing.expectEqual(ok, exw.exfat_find_bitmap(&m, &clus, &len));
     try std.testing.expectEqual(@as(u32, 5), clus);
     try std.testing.expectEqual(@as(u32, 1024), len);
 }
@@ -233,7 +233,7 @@ test "find_bitmap reports not_found at end-of-directory" {
     m.count_of_clusters = 64;
     var clus: u32 = 0;
     var len: u32 = 0;
-    try std.testing.expectEqual(err_not_found, exw.priv_exfat_find_bitmap(&m, &clus, &len));
+    try std.testing.expectEqual(err_not_found, exw.exfat_find_bitmap(&m, &clus, &len));
 }
 
 test "find_bitmap propagates a backend read failure" {
@@ -243,7 +243,7 @@ test "find_bitmap propagates a backend read failure" {
     read_err = 0x1010;
     var clus: u32 = 0;
     var len: u32 = 0;
-    try std.testing.expectEqual(@as(u16, 0x1010), exw.priv_exfat_find_bitmap(&m, &clus, &len));
+    try std.testing.expectEqual(@as(u16, 0x1010), exw.exfat_find_bitmap(&m, &clus, &len));
 }
 
 test "bmp switch keeps one sector resident and writes the old one back" {
@@ -252,12 +252,12 @@ test "bmp switch keeps one sector resident and writes the old one back" {
     m.count_of_clusters = 64;
     var loaded: u64 = std.math.maxInt(u64);
     disk[3][5] = 0x33;
-    try std.testing.expectEqual(ok, exw.priv_exfat_bmp_switch(&m, data_lba + 3, &loaded, sec_buf));
+    try std.testing.expectEqual(ok, exw.exfat_bmp_switch(&m, data_lba + 3, &loaded, sec_buf));
     try std.testing.expectEqual(data_lba + 3, loaded);
     try std.testing.expectEqual(@as(u8, 0x33), sec_buf[5]);
-    try std.testing.expectEqual(ok, exw.priv_exfat_bmp_switch(&m, data_lba + 3, &loaded, sec_buf));
+    try std.testing.expectEqual(ok, exw.exfat_bmp_switch(&m, data_lba + 3, &loaded, sec_buf));
     sec_buf[5] = 0x44;
-    try std.testing.expectEqual(ok, exw.priv_exfat_bmp_switch(&m, data_lba + 4, &loaded, sec_buf));
+    try std.testing.expectEqual(ok, exw.exfat_bmp_switch(&m, data_lba + 4, &loaded, sec_buf));
     try std.testing.expectEqual(@as(u8, 0x44), disk[3][5]);
     try std.testing.expectEqual(disk[4][5], sec_buf[5]);
 }
@@ -266,7 +266,7 @@ test "bitmap mark sets bits across bytes and flushes" {
     reset();
     var m = mount();
     m.count_of_clusters = 64;
-    try std.testing.expectEqual(ok, exw.priv_exfat_bitmap_mark(&m, data_lba + 3, 2, 10));
+    try std.testing.expectEqual(ok, exw.exfat_bitmap_mark(&m, data_lba + 3, 2, 10));
     try std.testing.expectEqual(@as(u8, 0xFF), disk[3][0]);
     try std.testing.expectEqual(@as(u8, 0x03), disk[3][1]);
 }
@@ -276,7 +276,7 @@ test "bitmap mark propagates a backend read failure" {
     var m = mount();
     m.count_of_clusters = 64;
     read_err = 0x1011;
-    try std.testing.expectEqual(@as(u16, 0x1011), exw.priv_exfat_bitmap_mark(&m, data_lba + 3, 2, 4));
+    try std.testing.expectEqual(@as(u16, 0x1011), exw.exfat_bitmap_mark(&m, data_lba + 3, 2, 4));
 }
 
 test "bitmap test reads one bit as free or busy" {
@@ -285,9 +285,9 @@ test "bitmap test reads one bit as free or busy" {
     m.count_of_clusters = 64;
     disk[3][0] = 0x01;
     var free: u8 = 9;
-    try std.testing.expectEqual(ok, exw.priv_exfat_bitmap_test(&m, data_lba + 3, 2, &free));
+    try std.testing.expectEqual(ok, exw.exfat_bitmap_test(&m, data_lba + 3, 2, &free));
     try std.testing.expectEqual(@as(u8, 0), free);
-    try std.testing.expectEqual(ok, exw.priv_exfat_bitmap_test(&m, data_lba + 3, 3, &free));
+    try std.testing.expectEqual(ok, exw.exfat_bitmap_test(&m, data_lba + 3, 3, &free));
     try std.testing.expectEqual(@as(u8, 1), free);
 }
 
@@ -297,10 +297,10 @@ test "bitmap scan starts at the hint and falls back to a full rescan" {
     m.count_of_clusters = 64;
     disk[3][0] = 0xFF;
     var clus: u32 = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_bitmap_scan(&m, data_lba + 3, 2, &clus));
+    try std.testing.expectEqual(ok, exw.exfat_bitmap_scan(&m, data_lba + 3, 2, &clus));
     try std.testing.expectEqual(@as(u32, 10), clus);
     disk[3][0] = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_bitmap_scan(&m, data_lba + 3, 2, &clus));
+    try std.testing.expectEqual(ok, exw.exfat_bitmap_scan(&m, data_lba + 3, 2, &clus));
     try std.testing.expectEqual(@as(u32, 2), clus);
 }
 
@@ -311,12 +311,12 @@ test "find_dir_space finds a run inside the current cluster" {
     disk[0][0] = 0x85;
     disk[0][32] = 0xC0;
     disk[0][64] = 0x86;
-    var dir = std.mem.zeroes(c.ExfatDir);
+    var dir: c.ExfatDir = .{};
     dir.cluster = 2;
     dir.contig_end = 2;
     var clus: u32 = 0;
     var idx: u32 = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_find_dir_space(&m, &dir, 4, &clus, &idx));
+    try std.testing.expectEqual(ok, exw.exfat_find_dir_space(&m, &dir, 4, &clus, &idx));
     try std.testing.expectEqual(@as(u32, 2), clus);
     try std.testing.expectEqual(@as(u32, 3), idx);
 }
@@ -326,9 +326,9 @@ test "find_dir_space finds a run inside the current cluster" {
 /// root run and mark the dir's own clusters used, so the append picks a free
 /// one instead of find_bitmap's walk stepping into a zeroed FAT chain.
 fn layBitmapEntry(used_bytes: u8) void {
-    disk[0][15 * 32] = @intCast(c.k_exfat_entry_bitmap);
-    std.mem.writeInt(u32, disk[0][15 * 32 + @as(usize, @intCast(c.k_exfat_strm_off_clus)) ..][0..4], 4, .little);
-    std.mem.writeInt(u32, disk[0][15 * 32 + @as(usize, @intCast(c.k_exfat_strm_off_dlen)) ..][0..4], 8, .little);
+    disk[0][15 * 32] = @intCast(c.exfat_entry_bitmap);
+    std.mem.writeInt(u32, disk[0][15 * 32 + @as(usize, @intCast(c.exfat_strm_off_clus)) ..][0..4], 4, .little);
+    std.mem.writeInt(u32, disk[0][15 * 32 + @as(usize, @intCast(c.exfat_strm_off_dlen)) ..][0..4], 8, .little);
     for (0..8) |i| disk[2][i] = used_bytes;
 }
 
@@ -338,12 +338,12 @@ test "find_dir_space grows the directory when the current run is full" {
     m.count_of_clusters = 64;
     for (0..16) |i| disk[0][i * 32] = 0x85;
     layBitmapEntry(0x01); // cluster 2 in use; the append picks 3
-    var dir = std.mem.zeroes(c.ExfatDir);
+    var dir: c.ExfatDir = .{};
     dir.cluster = 2;
     dir.contig_end = 3; // exclusive: the dir owns clusters 2..2
     var clus: u32 = 0;
     var idx: u32 = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_find_dir_space(&m, &dir, 3, &clus, &idx));
+    try std.testing.expectEqual(ok, exw.exfat_find_dir_space(&m, &dir, 3, &clus, &idx));
     try std.testing.expectEqual(@as(u32, 3), clus);
     try std.testing.expectEqual(@as(u32, 0), idx);
     // the real grow_dir runs now, so the knob-injection grow counter is dead
@@ -358,12 +358,12 @@ test "find_dir_space stops after its one-grow budget" {
         disk[1][i * 32] = 0x85;
     }
     layBitmapEntry(0xFF); // every cluster used: the volume, not the dir, is out
-    var dir = std.mem.zeroes(c.ExfatDir);
+    var dir: c.ExfatDir = .{};
     dir.cluster = 2;
     dir.contig_end = 4;
     var clus: u32 = 0;
     var idx: u32 = 0;
-    try std.testing.expectEqual(err_no_mem, exw.priv_exfat_find_dir_space(&m, &dir, 3, &clus, &idx));
+    try std.testing.expectEqual(err_no_mem, exw.exfat_find_dir_space(&m, &dir, 3, &clus, &idx));
     // the real grow_dir runs now, so the knob-injection grow counter is dead
 }
 
@@ -372,15 +372,15 @@ test "link builds the set and writes it into directory space" {
     var m = mount();
     m.count_of_clusters = 64;
     disk[0][0] = 0x85;
-    var dir = std.mem.zeroes(c.ExfatDir);
+    var dir: c.ExfatDir = .{};
     dir.cluster = 2;
     dir.contig_end = 2;
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     const name = "hi.txt";
     for (name, 0..) |ch, i| units[i] = ch;
-    var head: c.ExfatSetPos = std.mem.zeroes(c.ExfatSetPos);
+    var head: c.ExfatSetPos = .{};
     var count: u32 = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_link(&m, &dir, &units, 6, &head, &count));
+    try std.testing.expectEqual(ok, exw.exfat_link(&m, &dir, &units, 6, &head, &count));
     try std.testing.expectEqual(@as(u32, 2), head.cluster);
     try std.testing.expectEqual(@as(u32, 1), head.index);
     try std.testing.expectEqual(@as(u32, 3), count);
@@ -408,15 +408,15 @@ test "link writes every name unit and pads the rest" {
     reset();
     var m = mount();
     m.count_of_clusters = 64;
-    var dir = std.mem.zeroes(c.ExfatDir);
+    var dir: c.ExfatDir = .{};
     dir.cluster = 2;
     dir.contig_end = 2;
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     const name = "abcdefghijklmnopqrst";
     for (name, 0..) |ch, i| units[i] = ch;
-    var head: c.ExfatSetPos = std.mem.zeroes(c.ExfatSetPos);
+    var head: c.ExfatSetPos = .{};
     var count: u32 = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_link(&m, &dir, &units, 20, &head, &count));
+    try std.testing.expectEqual(ok, exw.exfat_link(&m, &dir, &units, 20, &head, &count));
     try std.testing.expectEqual(@as(u32, 4), count);
     try std.testing.expectEqual(@as(u8, 3), disk[0][1]);
     try std.testing.expectEqual(@as(u8, 'o'), disk[0][64 + 2 + 14 * 2]);
@@ -432,7 +432,7 @@ test "write_dir_set continues across the sector boundary" {
     m.count_of_clusters = 64;
     var set: [96]u8 = undefined;
     for (&set, 0..) |*b, i| b.* = @truncate(i + 1);
-    try std.testing.expectEqual(ok, exw.priv_exfat_write_dir_set(&m, 2, 14, &set, 96));
+    try std.testing.expectEqual(ok, exw.exfat_write_dir_set(&m, 2, 14, &set, 96));
     try std.testing.expectEqual(@as(u8, 1), disk[0][448]);
     try std.testing.expectEqual(@as(u8, 49), disk[0][496]);
     try std.testing.expectEqual(@as(u8, 65), disk[1][0]);
@@ -445,15 +445,15 @@ test "link grows the directory when its run is full" {
     m.count_of_clusters = 64;
     for (0..16) |i| disk[0][i * 32] = 0x85;
     layBitmapEntry(0x01); // cluster 2 in use; the append picks 3
-    var dir = std.mem.zeroes(c.ExfatDir);
+    var dir: c.ExfatDir = .{};
     dir.cluster = 2;
     dir.contig_end = 3; // exclusive: the dir owns clusters 2..2
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     const name = "notes.txt";
     for (name, 0..) |ch, i| units[i] = ch;
-    var head: c.ExfatSetPos = std.mem.zeroes(c.ExfatSetPos);
+    var head: c.ExfatSetPos = .{};
     var count: u32 = 0;
-    try std.testing.expectEqual(ok, exw.priv_exfat_link(&m, &dir, &units, 9, &head, &count));
+    try std.testing.expectEqual(ok, exw.exfat_link(&m, &dir, &units, 9, &head, &count));
     try std.testing.expectEqual(@as(u32, 3), head.cluster);
     try std.testing.expectEqual(@as(u32, 0), head.index);
     try std.testing.expectEqual(@as(u32, 3), count);
@@ -466,7 +466,7 @@ test "link grows the directory when its run is full" {
 // ---- stand-ins for the five C helpers the open/close port (RA8FW-1092) added;
 // the open/create path is not exercised here, so they only satisfy the linker
 
-fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) callconv(.c) u16 {
+fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) u16 {
     _ = m;
     _ = loc;
     _ = leaf;
@@ -474,7 +474,7 @@ fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const 
     return 0;
 }
 
-fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
+fn dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) u16 {
     _ = m;
     _ = plan;
     _ = tmpl;
@@ -483,7 +483,7 @@ fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const
     return 0;
 }
 
-fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
+fn lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';
@@ -506,9 +506,9 @@ comptime {
 
 test "exfat_write & exfat_mutate null, zero-count, tiny-bps, and oversized-name guards" {
     reset();
-    var m = std.mem.zeroes(c.FsMount);
+    var m: c.FsMount = .{};
     m.in_use = 1;
-    m.type = c.k_ra8_fs_type_exfat;
+    m.type = c.ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.sectors_per_cluster = spc;
     m.count_of_clusters = 8;
@@ -520,27 +520,27 @@ test "exfat_write & exfat_mutate null, zero-count, tiny-bps, and oversized-name 
     const name_ok = [_]u16{'A'};
 
     // Null output/mount pointers return err_null_ptr rather than trapping.
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_bitmap(&m, null, &len));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_bitmap(&m, &clus, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_bitmap_scan(null, data_lba, 1, &clus));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_bitmap_scan(&m, data_lba, 1, null));
-    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_bitmap_scan(&m, data_lba, 0, &clus));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_bitmap_test(&m, data_lba, 2, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_dir_space(null, &dir, 3, &clus, &idx));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_dir_space(&m, null, 3, &clus, &idx));
-    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_find_dir_space(&m, &dir, 0, &clus, &idx));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_find_bitmap(&m, null, &len));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_find_bitmap(&m, &clus, null));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_bitmap_scan(null, data_lba, 1, &clus));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_bitmap_scan(&m, data_lba, 1, null));
+    try std.testing.expectEqual(err_invalid_arg, exw.exfat_bitmap_scan(&m, data_lba, 0, &clus));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_bitmap_test(&m, data_lba, 2, null));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_find_dir_space(null, &dir, 3, &clus, &idx));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_find_dir_space(&m, null, 3, &clus, &idx));
+    try std.testing.expectEqual(err_invalid_arg, exw.exfat_find_dir_space(&m, &dir, 0, &clus, &idx));
 
     // Empty or >255 UTF-16 name rejected before stack buildSet overflow.
-    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_link(&m, &dir, &name_ok, 0, &head, &len));
-    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_link(&m, &dir, &name_ok, 256, &head, &len));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_link(&m, &dir, &name_ok, 1, null, &len));
+    try std.testing.expectEqual(err_invalid_arg, exw.exfat_link(&m, &dir, &name_ok, 0, &head, &len));
+    try std.testing.expectEqual(err_invalid_arg, exw.exfat_link(&m, &dir, &name_ok, 256, &head, &len));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, exw.exfat_link(&m, &dir, &name_ok, 1, null, &len));
 
-    // Zero BPS refused safely in priv_exfat_write_dir_set.
+    // Zero BPS refused safely in exfat_write_dir_set.
     var dummy_set: [32]u8 = @splat(0);
     m.bytes_per_sector = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, exw.priv_exfat_write_dir_set(&m, 2, 0, &dummy_set, 32));
+    try std.testing.expectEqual(c.ra8_err_invalid_state, exw.exfat_write_dir_set(&m, 2, 0, &dummy_set, 32));
 
-    // priv_exfat_listdir rejects null callback instead of trapping.
+    // exfat_listdir rejects null callback instead of trapping.
     m.bytes_per_sector = bps;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.exfat_mutate.priv_exfat_listdir(&m, &dir, null, null));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, fs.exfat_mutate.exfat_listdir(&m, &dir, null, null));
 }

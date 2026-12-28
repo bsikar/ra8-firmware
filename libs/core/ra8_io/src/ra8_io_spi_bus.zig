@@ -3,8 +3,8 @@
 //!
 //! ABI of the ra8_io SPI bus front end (RA8FW-707):
 //! validate the bus, then dispatch through the bound backend vtable. Replaces
-//! ra8_io_spi_bus.c, which is deleted. The vtable shape is the one the spi_b
-//! unit pins against src/ra8_io_spi_bus_internal.h.
+//! ra8_io_spi_bus, which is deleted. The vtable shape is the one the spi_b
+//! unit pins against src/ra8_io_spi_bus_internal.
 
 const spib = @import("ra8_io_types.zig").spi;
 
@@ -13,7 +13,7 @@ pub const Bus = spib.Bus;
 
 const tag = "ra8_io_spi_bus";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;

@@ -5,7 +5,7 @@
 //! (RA8FW-736): named mounts (native fw_fs or a probed format), the
 //! generic open-file facade, capability and free-space queries, and the
 //! name/path resolvers the namespace unit reaches as externs. Replaces
-//! ra8_io_vfs.c, which is deleted. Formats come from the registry in
+//! ra8_io_vfs, which is deleted. Formats come from the registry in
 //! ra8_io_fsfmt.zig.
 
 const ns = @import("ra8_io_vfs_namespace.zig");
@@ -25,10 +25,10 @@ const err_not_found = ns.err_not_found;
 const err_not_supported = ns.err_not_supported;
 const err_busy = ns.err_busy;
 const err_null_ptr = ns.err_null_ptr;
-/// k_ra8_err_exists (ra8_err.h).
+/// ra8_err_exists (ra8_err).
 pub const err_exists: u16 = 0x10C;
 
-/// k_ra8_io_vfs_max_mounts / k_ra8_io_vfs_max_files / k_ra8_io_vfs_name_max.
+/// ra8_io_vfs_max_mounts / ra8_io_vfs_max_files / ra8_io_vfs_name_max.
 pub const max_mounts: usize = 4;
 pub const max_files: usize = 4;
 pub const name_max: usize = ns.name_max;
@@ -39,7 +39,7 @@ pub const fs_type_fat16: u8 = 16;
 pub const fs_type_fat32: u8 = 32;
 pub const fs_type_exfat: u8 = 64;
 
-/// ra8_fs_mode_t (ra8_fs_types.h).
+/// ra8_fs_mode_t (ra8_fs_types).
 pub const mode_read: u8 = 0;
 pub const mode_write: u8 = 1;
 pub const mode_append: u8 = 2;
@@ -107,7 +107,7 @@ fn fmtOf(slot: *const Slot) *const Format {
     return slot.format.?;
 }
 
-pub fn priv_ra8_io_vfs_streq(a: [*:0]const u8, b: [*:0]const u8) bool {
+pub fn vfsStreq(a: [*:0]const u8, b: [*:0]const u8) bool {
     for (0..name_max) |i| {
         if (a[i] != b[i]) return false;
         if (a[i] == 0) return true;
@@ -135,10 +135,10 @@ fn copyName(dst: *[name_max]u8, src: [*:0]const u8) void {
     dst[i] = 0;
 }
 
-pub fn priv_ra8_io_vfs_find(name: [*:0]const u8, out_index: ?*u8) ?*Slot {
+pub fn vfsFind(name: [*:0]const u8, out_index: ?*u8) ?*Slot {
     for (&table, 0..) |*slot, i| {
         if (!slot.in_use) continue;
-        if (priv_ra8_io_vfs_streq(@ptrCast(&slot.name), name)) {
+        if (vfsStreq(@ptrCast(&slot.name), name)) {
             if (out_index) |o| o.* = @intCast(i);
             return slot;
         }
@@ -151,7 +151,7 @@ fn freeMount() ?*Slot {
     return null;
 }
 
-pub fn priv_ra8_io_vfs_split(path: [*:0]const u8, out_name: [*]u8, out_sub: *?[*:0]const u8) u16 {
+pub fn vfsSplit(path: [*:0]const u8, out_name: [*]u8, out_sub: *?[*:0]const u8) u16 {
     var i: usize = 0;
     while (i < name_max) : (i += 1) {
         const c = path[i];
@@ -165,11 +165,11 @@ pub fn priv_ra8_io_vfs_split(path: [*:0]const u8, out_name: [*]u8, out_sub: *?[*
     return ok;
 }
 
-pub fn priv_ra8_io_vfs_resolve(path: [*:0]const u8, out_slot: *?*Slot, out_index: ?*u8, out_sub: *?[*:0]const u8) u16 {
+pub fn vfsResolve(path: [*:0]const u8, out_slot: *?*Slot, out_index: ?*u8, out_sub: *?[*:0]const u8) u16 {
     var name: [name_max]u8 = undefined;
-    const e = priv_ra8_io_vfs_split(path, &name, out_sub);
+    const e = vfsSplit(path, &name, out_sub);
     if (e != ok) return e;
-    out_slot.* = priv_ra8_io_vfs_find(@ptrCast(&name), out_index) orelse return err_not_found;
+    out_slot.* = vfsFind(@ptrCast(&name), out_index) orelse return err_not_found;
     return ok;
 }
 
@@ -249,7 +249,7 @@ pub export fn ra8_io_vfs_init() u16 {
 /// The checks mount and mount_auto share: a valid, unused name and a free slot.
 fn claim(name: [*:0]const u8, out: **Slot) u16 {
     if (!nameOk(name)) return err_invalid_arg;
-    if (priv_ra8_io_vfs_find(name, null) != null) return err_exists;
+    if (vfsFind(name, null) != null) return err_exists;
     out.* = freeMount() orelse return err_no_mem;
     return ok;
 }
@@ -286,7 +286,7 @@ pub export fn ra8_io_vfs_mount_auto(name: ?[*:0]const u8, backend: ?*const anyop
 pub export fn ra8_io_vfs_unmount(name: ?[*:0]const u8) u16 {
     const n = name orelse return nullPtr("name must not be nullptr");
     var index: u8 = 0;
-    const slot = priv_ra8_io_vfs_find(n, &index) orelse return err_not_found;
+    const slot = vfsFind(n, &index) orelse return err_not_found;
     for (&files) |*f| if (f.in_use and f.mount_index == index) return err_busy;
     var e: u16 = ok;
     if (slot.owned) e = op(UnmountFn, slot.format.?.ops.unmount).?(slot.mount_ctx);
@@ -298,7 +298,7 @@ pub export fn ra8_io_vfs_unmount(name: ?[*:0]const u8) u16 {
 fn openTarget(path: [*:0]const u8, index: ?*u8, out_slot: **Slot, out_sub: *[*:0]const u8) u16 {
     var slot: ?*Slot = null;
     var sub: ?[*:0]const u8 = null;
-    const rc = priv_ra8_io_vfs_resolve(path, &slot, index, &sub);
+    const rc = vfsResolve(path, &slot, index, &sub);
     if (rc != ok) return logged(rc, "resolve");
     out_slot.* = slot.?;
     out_sub.* = sub.?;
@@ -417,7 +417,7 @@ pub export fn ra8_io_vfs_file_sync(file: ?*File) u16 {
 pub export fn ra8_io_vfs_get_caps(name: ?[*:0]const u8, out: ?*Caps) u16 {
     const n = name orelse return nullPtr("name must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
-    const slot = priv_ra8_io_vfs_find(n, null) orelse return err_not_found;
+    const slot = vfsFind(n, null) orelse return err_not_found;
     o.* = slot.format.?.caps;
     return ok;
 }
@@ -425,7 +425,7 @@ pub export fn ra8_io_vfs_get_caps(name: ?[*:0]const u8, out: ?*Caps) u16 {
 pub export fn ra8_io_vfs_free_space(name: ?[*:0]const u8, out: ?*anyopaque) u16 {
     const n = name orelse return nullPtr("name must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
-    const slot = priv_ra8_io_vfs_find(n, null) orelse return err_not_found;
+    const slot = vfsFind(n, null) orelse return err_not_found;
     if (!slot.format.?.caps.supports_free_space) return err_not_supported;
     const f = op(SpaceFn, slot.format.?.ops.free_space) orelse return err_not_supported;
     return f(slot.mount_ctx, o);

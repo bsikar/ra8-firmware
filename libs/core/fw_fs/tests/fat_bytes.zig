@@ -6,8 +6,8 @@ const fs = @import("fw_fs");
 
 test "public sector role accessors match the exposed arena pointers" {
     const ab = fs.fat_bytes;
-    const w = ab.priv_sec_walk();
-    const io = ab.priv_sec_io();
+    const w = ab.sec_walk();
+    const io = ab.sec_io();
     try std.testing.expectEqual(@as([*]u8, ab.walk_sector), w);
     try std.testing.expectEqual(@as([*]u8, ab.io_sector), io);
     try std.testing.expect(ab.fat_sector != ab.fat2_sector);

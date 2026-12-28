@@ -4,7 +4,7 @@
 //! Exported ABI of `ra8_io_stream` and ra8_io_stream_bind from
 //! `ra8_io` (RA8FW-725): validates the handle, forwards
 //! through the bound sink vtable, and renders the no-varargs formatted
-//! helpers into small stack buffers. Replaces ra8_io_stream.c, which is
+//! helpers into small stack buffers. Replaces ra8_io_stream, which is
 //! deleted.
 
 const Stream = @import("ra8_io_log.zig").Stream;
@@ -12,7 +12,7 @@ const Iface = @import("ra8_io_stream_ram.zig").Iface;
 
 const tag = "ra8_io_stream";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_invalid_size: u16 = 0x105;

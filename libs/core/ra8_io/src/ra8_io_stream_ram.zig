@@ -3,7 +3,7 @@
 //!
 //! Exported ABI of `ra8_io_stream_ram` (RA8FW-698): a stream backend that
 //! captures written bytes into a caller-owned buffer. Replaces
-//! ra8_io_stream_ram.c, which is deleted. The vtable is bound through
+//! ra8_io_stream_ram, which is deleted. The vtable is bound through
 //! ra8_io_stream_bind in ra8_io_stream.zig.
 
 const io_stream = @import("ra8_io_stream.zig");
@@ -12,7 +12,7 @@ const Stream = @import("ra8_io_log.zig").Stream;
 
 const tag = "ra8_io_stream_ram";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_no_mem: u16 = 0x102;
 pub const err_invalid_size: u16 = 0x105;

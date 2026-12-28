@@ -8,41 +8,41 @@
 //! and one FAT sector cache is shared by every mount, because the adapter is
 //! single-threaded by contract and a second buffer would cost 512 bytes of
 //! `.bss` to serve a case that cannot arise. The scan itself stays in
-//! sibling Zig modules, called via direct Zig module imports.
+//! sibling modules, called via direct Zig module imports.
 //!
 //! Bounded loops: the only loops are over the two allocator slots.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_exfat_write = @import("ra8_fs_exfat_write.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
 const Mount = c.FsMount;
-pub const ok: u16 = c.k_ra8_ok;
+pub const ok: u16 = c.ra8_ok;
 
-const first_data: u32 = @intCast(c.k_cluster_first_data);
-const free_unknown: u32 = @intCast(c.k_fs_free_unknown);
-const fsinfo_absent: u32 = @intCast(c.k_fs_fsinfo_absent);
-const cache_empty: u64 = @intCast(c.k_fs_cache_empty);
-const bitmap_unknown: u64 = @intCast(c.k_fs_bitmap_unknown);
-const alloc_slots: usize = @intCast(c.k_fs_alloc_slots);
-const sector_max: usize = @intCast(c.k_ra8_fs_sector_max);
+const first_data: u32 = @intCast(c.cluster_first_data);
+const free_unknown: u32 = @intCast(c.fs_free_unknown);
+const fsinfo_absent: u32 = @intCast(c.fs_fsinfo_absent);
+const cache_empty: u64 = @intCast(c.fs_cache_empty);
+const bitmap_unknown: u64 = @intCast(c.fs_bitmap_unknown);
+const alloc_slots: usize = @intCast(c.fs_alloc_slots);
+const sector_max: usize = @intCast(c.ra8_fs_sector_max);
 
 comptime {
-    std.debug.assert(alloc_slots == @as(usize, @intCast(c.k_ra8_fs_max_mounts)));
+    std.debug.assert(alloc_slots == @as(usize, @intCast(c.ra8_fs_max_mounts)));
 }
 
-const off_f32_fsinfo: usize = @intCast(c.k_fmt_off_f32_fsinfo);
-const fsi_off_lead: usize = @intCast(c.k_fmt_fsi_off_lead);
-const fsi_off_struct: usize = @intCast(c.k_fmt_fsi_off_struct);
-const fsi_off_trail: usize = @intCast(c.k_fmt_fsi_off_trail);
-const fsi_off_free: usize = @intCast(c.k_fmt_fsi_off_free);
-const fsi_off_nxtfree: usize = @intCast(c.k_fmt_fsi_off_nxtfree);
-const fsi_lead_sig: u32 = @intCast(c.k_fmt_fsi_lead_sig);
-const fsi_struct_sig: u32 = @intCast(c.k_fmt_fsi_struct_sig);
-const fsi_trail_sig: u32 = @intCast(c.k_fmt_fsi_trail_sig);
+const off_f32_fsinfo: usize = @intCast(c.fmt_off_f32_fsinfo);
+const fsi_off_lead: usize = @intCast(c.fmt_fsi_off_lead);
+const fsi_off_struct: usize = @intCast(c.fmt_fsi_off_struct);
+const fsi_off_trail: usize = @intCast(c.fmt_fsi_off_trail);
+const fsi_off_free: usize = @intCast(c.fmt_fsi_off_free);
+const fsi_off_nxtfree: usize = @intCast(c.fmt_fsi_off_nxtfree);
+const fsi_lead_sig: u32 = @intCast(c.fmt_fsi_lead_sig);
+const fsi_struct_sig: u32 = @intCast(c.fmt_fsi_struct_sig);
+const fsi_trail_sig: u32 = @intCast(c.fmt_fsi_trail_sig);
 
 /// One mounted volume's answer to "where is the free space". `owner == null`
 /// exactly when the slot is free.
@@ -52,24 +52,24 @@ const State = struct {
     free_count: u32 = 0,
     fsinfo_lba: u32 = 0,
     bitmap_lba: u64 = 0,
-    dirty: u8 = 0,
+    dirty: bool = false,
 };
 
-var s_alloc: [alloc_slots]State = .{ .{}, .{} };
-var s_fat_cache: [sector_max]u8 = @splat(0);
-var s_fat_cache_lba: u64 = cache_empty;
-var s_fat_cache_owner: ?*const Mount = null;
+var alloc_states: [alloc_slots]State = .{ .{}, .{} };
+var fat_cache: [sector_max]u8 = @splat(0);
+var fat_cache_lba: u64 = cache_empty;
+var fat_cache_owner: ?*const Mount = null;
 
 /// Find the allocator state slot bound to `m`; null means unbound.
 fn stateFor(m: ?*const Mount) ?*State {
     var i: usize = 0;
     while (i < alloc_slots) : (i += 1) {
-        if (s_alloc[i].owner == m) return &s_alloc[i];
+        if (alloc_states[i].owner == m) return &alloc_states[i];
     }
     return null;
 }
 
-pub export fn priv_alloc_state_bind(m: ?*const Mount) callconv(.c) void {
+pub fn alloc_state_bind(m: ?*const Mount) void {
     var st = stateFor(m);
     if (st == null) {
         st = stateFor(null);
@@ -83,23 +83,23 @@ pub export fn priv_alloc_state_bind(m: ?*const Mount) callconv(.c) void {
         .free_count = free_unknown,
         .fsinfo_lba = fsinfo_absent,
         .bitmap_lba = bitmap_unknown,
-        .dirty = 0,
+        .dirty = false,
     };
 }
 
 /// Test support and mount teardown: return every slot to unowned, so a
 /// fresh bind never inherits a previous owner's hint, free count or bitmap
-/// cache. Mirrors `priv_fat_cache_reset`, for the same reason: the state is
+/// cache. Mirrors `fat_cache_reset`, for the same reason: the state is
 /// keyed by mount pointer, and a recycled mount address must not read the
 /// previous owner's answer.
-pub fn priv_alloc_state_reset() callconv(.c) void {
-    if (!@import("builtin").is_test) @compileError("priv_alloc_state_reset is test-only");
-    for (&s_alloc) |*st| {
+pub fn alloc_state_reset() void {
+    if (!@import("builtin").is_test) @compileError("alloc_state_reset is test-only");
+    for (&alloc_states) |*st| {
         st.* = .{};
     }
 }
 
-pub export fn priv_exfat_bitmap_lba(m: ?*const Mount, out_lba: *u64) callconv(.c) u16 {
+pub fn exfat_bitmap_lba(m: ?*const Mount, out_lba: *u64) u16 {
     // Nested rather than joined, as in the C: a mount with no bound slot is
     // not a mount with a cold cache, and no input can produce the first.
     const st = stateFor(m);
@@ -111,12 +111,12 @@ pub export fn priv_exfat_bitmap_lba(m: ?*const Mount, out_lba: *u64) callconv(.c
     }
     var clus: u32 = 0;
     var len: u32 = 0;
-    const e = fs_exfat_write.priv_exfat_find_bitmap(m, &clus, &len);
+    const e = fs_exfat_write.exfat_find_bitmap(m, &clus, &len);
     if (e != ok) {
         return e;
     }
-    if (clus < first_data or (clus - first_data) >= m.?.count_of_clusters) return c.k_ra8_err_protocol_error;
-    const lba = fs_fat_entry.priv_cluster_to_lba(m.?, clus);
+    if (clus < first_data or (clus - first_data) >= m.?.count_of_clusters) return c.ra8_err_protocol_error;
+    const lba = fs_fat_entry.cluster_to_lba(m.?, clus);
     if (st != null) {
         st.?.bitmap_lba = lba;
     }
@@ -124,14 +124,14 @@ pub export fn priv_exfat_bitmap_lba(m: ?*const Mount, out_lba: *u64) callconv(.c
     return ok;
 }
 
-pub export fn priv_alloc_state_release(m: ?*const Mount) callconv(.c) void {
+pub fn alloc_state_release(m: ?*const Mount) void {
     const st = stateFor(m);
     if (st != null) {
         st.?.* = .{};
     }
-    if (s_fat_cache_owner == m) {
-        s_fat_cache_lba = cache_empty;
-        s_fat_cache_owner = null;
+    if (fat_cache_owner == m) {
+        fat_cache_lba = cache_empty;
+        fat_cache_owner = null;
     }
 }
 
@@ -142,43 +142,43 @@ fn lbaIsCacheable(m: *const Mount, lba: u64) bool {
     return (lba -% m.first_fat_lba) < m.fat_size_sectors;
 }
 
-pub fn priv_fat_sector_read(m: ?*const Mount, lba: u64, buf: [*]u8) callconv(.c) u16 {
+pub fn fat_sector_read(m: ?*const Mount, lba: u64, buf: [*]u8) u16 {
     if (!lbaIsCacheable(m.?, lba)) {
-        return fs_prim.priv_read_sector(m.?, lba, buf);
+        return fs_prim.read_sector(m.?, lba, buf);
     }
-    if ((s_fat_cache_owner == m) and (s_fat_cache_lba == lba)) {
-        fs_prim.priv_byte_copy(buf, &s_fat_cache, @intCast(fs_prim.priv_bps(m.?)));
+    if ((fat_cache_owner == m) and (fat_cache_lba == lba)) {
+        fs_prim.byte_copy(buf, &fat_cache, @intCast(fs_prim.bps(m.?)));
         return ok;
     }
-    const err = fs_prim.priv_read_sector(m.?, lba, buf);
+    const err = fs_prim.read_sector(m.?, lba, buf);
     if (err != ok) {
         return err;
     }
-    fs_prim.priv_byte_copy(&s_fat_cache, buf, @intCast(fs_prim.priv_bps(m.?)));
-    s_fat_cache_lba = lba;
-    s_fat_cache_owner = m;
+    fs_prim.byte_copy(&fat_cache, buf, @intCast(fs_prim.bps(m.?)));
+    fat_cache_lba = lba;
+    fat_cache_owner = m;
     return ok;
 }
 
-pub fn priv_fat_sector_wrote(m: ?*const Mount, buf: [*]const u8, lba: u64) callconv(.c) void {
+pub fn fat_sector_wrote(m: ?*const Mount, buf: [*]const u8, lba: u64) void {
     if (!lbaIsCacheable(m.?, lba)) {
         return;
     }
-    fs_prim.priv_byte_copy(&s_fat_cache, buf, @intCast(fs_prim.priv_bps(m.?)));
-    s_fat_cache_lba = lba;
-    s_fat_cache_owner = m;
+    fs_prim.byte_copy(&fat_cache, buf, @intCast(fs_prim.bps(m.?)));
+    fat_cache_lba = lba;
+    fat_cache_owner = m;
 }
 
 /// Drop the shared FAT sector cache. Test support and mount teardown: the
 /// cache is keyed by mount pointer, so a recycled mount address must not
 /// inherit the previous owner's sectors.
-pub fn priv_fat_cache_reset() callconv(.c) void {
-    if (!@import("builtin").is_test) @compileError("priv_fat_cache_reset is test-only");
-    s_fat_cache_lba = cache_empty;
-    s_fat_cache_owner = null;
+pub fn fat_cache_reset() void {
+    if (!@import("builtin").is_test) @compileError("fat_cache_reset is test-only");
+    fat_cache_lba = cache_empty;
+    fat_cache_owner = null;
 }
 
-pub export fn priv_alloc_hint_get(m: ?*const Mount) callconv(.c) u32 {
+pub fn alloc_hint_get(m: ?*const Mount) u32 {
     const st = stateFor(m);
     if (st == null) {
         return first_data;
@@ -186,7 +186,7 @@ pub export fn priv_alloc_hint_get(m: ?*const Mount) callconv(.c) u32 {
     return st.?.next_free;
 }
 
-pub export fn priv_alloc_hint_set(m: ?*const Mount, cluster: u32) callconv(.c) void {
+pub fn alloc_hint_set(m: ?*const Mount, cluster: u32) void {
     const st = stateFor(m);
     if (st == null) {
         return;
@@ -194,7 +194,7 @@ pub export fn priv_alloc_hint_set(m: ?*const Mount, cluster: u32) callconv(.c) v
     st.?.next_free = cluster;
 }
 
-pub export fn priv_alloc_hint_lower(m: ?*const Mount, cluster: u32) callconv(.c) void {
+pub fn alloc_hint_lower(m: ?*const Mount, cluster: u32) void {
     const st = stateFor(m);
     if (st == null) {
         return;
@@ -204,24 +204,24 @@ pub export fn priv_alloc_hint_lower(m: ?*const Mount, cluster: u32) callconv(.c)
     }
 }
 
-pub export fn priv_free_count_took(m: ?*const Mount, n: u32) callconv(.c) void {
+pub fn free_count_took(m: ?*const Mount, n: u32) void {
     const st = stateFor(m);
     if (st == null) {
         return;
     }
-    st.?.dirty = 1;
+    st.?.dirty = true;
     if (st.?.free_count == free_unknown) {
         return;
     }
     st.?.free_count = st.?.free_count -| n;
 }
 
-pub export fn priv_free_count_gave(m: ?*const Mount, n: u32) callconv(.c) void {
+pub fn free_count_gave(m: ?*const Mount, n: u32) void {
     const st = stateFor(m);
     if (st == null) {
         return;
     }
-    st.?.dirty = 1;
+    st.?.dirty = true;
     if (st.?.free_count == free_unknown) {
         return;
     }
@@ -229,7 +229,7 @@ pub export fn priv_free_count_gave(m: ?*const Mount, n: u32) callconv(.c) void {
     st.?.free_count = if (raised > m.?.count_of_clusters) m.?.count_of_clusters else raised;
 }
 
-pub fn priv_free_count_peek(m: ?*const Mount) callconv(.c) u32 {
+pub fn free_count_peek(m: ?*const Mount) u32 {
     const st = stateFor(m);
     if (st == null) {
         return free_unknown;
@@ -237,7 +237,7 @@ pub fn priv_free_count_peek(m: ?*const Mount) callconv(.c) u32 {
     return st.?.free_count;
 }
 
-pub fn priv_free_count_cache(m: ?*const Mount, n: u32) callconv(.c) void {
+pub fn free_count_cache(m: ?*const Mount, n: u32) void {
     const st = stateFor(m);
     if (st == null) {
         return;
@@ -260,8 +260,8 @@ fn wr32(p: []u8, off: usize, v: u32) void {
 /// Report the FSInfo sector number this volume declares, or absent. The
 /// declared sector must lie inside the volume's own reserved region.
 fn fsinfoLocate(m: *const Mount, out_lba: *u32) u16 {
-    const boot = fs_fat_bytes.priv_sec_walk();
-    const err = fs_prim.priv_read_sector(m, 0, boot);
+    const boot = fs_fat_bytes.sec_walk();
+    const err = fs_prim.read_sector(m, 0, boot);
     if (err != ok) {
         return err;
     }
@@ -289,12 +289,12 @@ fn fsinfoSignaturesOk(sec: []const u8) bool {
     return rd32(sec, fsi_off_trail) == fsi_trail_sig;
 }
 
-pub export fn priv_fsinfo_seed(m: ?*const Mount) callconv(.c) u16 {
+pub fn fsinfo_seed(m: ?*const Mount) u16 {
     const st = stateFor(m);
     if (st == null) {
         return ok;
     }
-    if (m.?.type != c.k_ra8_fs_type_fat32) {
+    if (m.?.type != c.ra8_fs_type_fat32) {
         return ok;
     }
     var lba: u32 = fsinfo_absent;
@@ -305,8 +305,8 @@ pub export fn priv_fsinfo_seed(m: ?*const Mount) callconv(.c) u16 {
     if (lba == fsinfo_absent) {
         return ok;
     }
-    const sec = fs_fat_bytes.priv_sec_walk();
-    err = fs_prim.priv_read_sector(m.?, lba, sec);
+    const sec = fs_fat_bytes.sec_walk();
+    err = fs_prim.read_sector(m.?, lba, sec);
     if (err != ok) {
         return err;
     }
@@ -327,7 +327,7 @@ pub export fn priv_fsinfo_seed(m: ?*const Mount) callconv(.c) u16 {
     return ok;
 }
 
-pub export fn priv_fsinfo_flush(m: ?*const Mount) callconv(.c) u16 {
+pub fn fsinfo_flush(m: ?*const Mount) u16 {
     const st = stateFor(m);
     if (st == null) {
         return ok;
@@ -335,30 +335,30 @@ pub export fn priv_fsinfo_flush(m: ?*const Mount) callconv(.c) u16 {
     if (st.?.fsinfo_lba == fsinfo_absent) {
         return ok;
     }
-    if (st.?.dirty == 0) {
+    if (!st.?.dirty) {
         return ok;
     }
-    const sec = fs_fat_bytes.priv_sec_walk();
-    var err = fs_prim.priv_read_sector(m.?, st.?.fsinfo_lba, sec);
+    const sec = fs_fat_bytes.sec_walk();
+    var err = fs_prim.read_sector(m.?, st.?.fsinfo_lba, sec);
     if (err != ok) {
         return err;
     }
     wr32(sec[0..sector_max], fsi_off_free, st.?.free_count);
     wr32(sec[0..sector_max], fsi_off_nxtfree, st.?.next_free);
-    err = fs_prim.priv_write_sector(m.?, st.?.fsinfo_lba, sec);
+    err = fs_prim.write_sector(m.?, st.?.fsinfo_lba, sec);
     if (err != ok) {
         return err;
     }
-    st.?.dirty = 0;
+    st.?.dirty = false;
     return ok;
 }
 
-test "priv_alloc_state_reset clears all cached allocator slots" {
+test "alloc_state_reset clears all cached allocator slots" {
     const std_test = @import("std");
-    s_alloc[0].next_free = 42;
-    s_alloc[0].dirty = 1;
-    priv_alloc_state_reset();
-    try std_test.testing.expect(s_alloc[0].owner == null);
-    try std_test.testing.expectEqual(@as(u32, 0), s_alloc[0].next_free);
-    try std_test.testing.expectEqual(@as(u8, 0), s_alloc[0].dirty);
+    alloc_states[0].next_free = 42;
+    alloc_states[0].dirty = true;
+    alloc_state_reset();
+    try std_test.testing.expect(alloc_states[0].owner == null);
+    try std_test.testing.expectEqual(@as(u32, 0), alloc_states[0].next_free);
+    try std_test.testing.expect(!alloc_states[0].dirty);
 }

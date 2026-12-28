@@ -13,15 +13,15 @@ const c = fs.c;
 const al = fs.alloc;
 
 const bps: u32 = 512;
-const ok: u16 = c.k_ra8_ok;
-const not_found: u16 = c.k_ra8_err_not_found;
-const no_mem: u16 = c.k_ra8_err_no_mem;
-const invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const access_denied: u16 = c.k_ra8_err_access_denied;
-const protocol_error: u16 = c.k_ra8_err_protocol_error;
-const first_data: u32 = @intCast(c.k_cluster_first_data);
-const entry_bytes: usize = @intCast(c.k_exfat_entry_bytes);
-const set_max_entries: usize = @intCast(c.k_exfat_set_max_entries);
+const ok: u16 = c.ra8_ok;
+const not_found: u16 = c.ra8_err_not_found;
+const no_mem: u16 = c.ra8_err_no_mem;
+const invalid_arg: u16 = c.ra8_err_invalid_arg;
+const access_denied: u16 = c.ra8_err_access_denied;
+const protocol_error: u16 = c.ra8_err_protocol_error;
+const first_data: u32 = @intCast(c.cluster_first_data);
+const entry_bytes: usize = @intCast(c.exfat_entry_bytes);
+const set_max_entries: usize = @intCast(c.exfat_set_max_entries);
 
 const bmp_lba: u64 = 1002;
 const dir_cluster: u32 = 7;
@@ -29,7 +29,7 @@ const eoc_test: u32 = 0xFFFF_FFFF;
 
 // fakes
 
-var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
+var sec_buf: *[c.ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 var bmp_store: [4][bps]u8 = @splat(@splat(0));
 var bmp_err: u16 = 0;
 var bmp_calls: u32 = 0;
@@ -61,7 +61,7 @@ fn reset() void {
     root_tree = false;
     last_writes = @splat(@splat(0));
     fat_tbl = @splat(0);
-    al.priv_fat_cache_reset();
+    al.fat_cache_reset();
 }
 
 const first_fat_lba: u64 = 900;
@@ -74,12 +74,12 @@ fn layDirSet(buf: *[bps]u8, slot: usize, name: []const u16, clus: u32) void {
     const base = slot * entry_bytes;
     buf[base] = 0x85; // File entry, directory, in use
     buf[base + 1] = 2; // SecondaryCount
-    wr32(buf[base..], @intCast(c.k_exfat_off_file_attr), @intCast(c.k_exfat_attr_directory));
-    buf[base + entry_bytes] = @intCast(c.k_exfat_entry_stream);
-    buf[base + entry_bytes + @as(usize, @intCast(c.k_exfat_strm_off_flags))] = @intCast(c.k_exfat_secflag_no_fat);
-    buf[base + entry_bytes + @as(usize, @intCast(c.k_exfat_strm_off_nlen))] = @intCast(name.len);
-    wr32(buf[base + entry_bytes ..], @intCast(c.k_exfat_strm_off_clus), clus);
-    buf[base + 2 * entry_bytes] = @intCast(c.k_exfat_entry_name);
+    wr32(buf[base..], @intCast(c.exfat_off_file_attr), @intCast(c.exfat_attr_directory));
+    buf[base + entry_bytes] = @intCast(c.exfat_entry_stream);
+    buf[base + entry_bytes + @as(usize, @intCast(c.exfat_strm_off_flags))] = @intCast(c.exfat_secflag_no_fat);
+    buf[base + entry_bytes + @as(usize, @intCast(c.exfat_strm_off_nlen))] = @intCast(name.len);
+    wr32(buf[base + entry_bytes ..], @intCast(c.exfat_strm_off_clus), clus);
+    buf[base + 2 * entry_bytes] = @intCast(c.exfat_entry_name);
     for (name, 0..) |u, i| wr16(buf[base + 2 * entry_bytes ..], 2 + i * 2, u);
     for (name.len..15) |i| wr16(buf[base + 2 * entry_bytes ..], 2 + i * 2, 0xFFFF);
 }
@@ -91,8 +91,8 @@ fn fillScript(lba: u64, buf: *[bps]u8) void {
         // find_bitmap looks for. Cluster N maps to LBA N here, so first
         // cluster bmp_lba lands the bitmap at bmp_lba.
         buf[0] = 0x81; // allocation bitmap
-        wr32(buf, @intCast(c.k_exfat_strm_off_clus), @intCast(bmp_lba));
-        wr32(buf, @intCast(c.k_exfat_strm_off_dlen), 1024);
+        wr32(buf, @intCast(c.exfat_strm_off_clus), @intCast(bmp_lba));
+        wr32(buf, @intCast(c.exfat_strm_off_dlen), 1024);
         return;
     }
     if (root_tree and lba == 0) {
@@ -105,8 +105,8 @@ fn fillScript(lba: u64, buf: *[bps]u8) void {
         layDirSet(buf, 0, &dn_dir, dir_cluster);
         layDirSet(buf, 3, &dn_d, 8);
         buf[6 * entry_bytes] = 0x81; // $Bitmap
-        wr32(buf[6 * entry_bytes ..], @intCast(c.k_exfat_strm_off_clus), @intCast(bmp_lba));
-        wr32(buf[6 * entry_bytes ..], @intCast(c.k_exfat_strm_off_dlen), 1024);
+        wr32(buf[6 * entry_bytes ..], @intCast(c.exfat_strm_off_clus), @intCast(bmp_lba));
+        wr32(buf[6 * entry_bytes ..], @intCast(c.exfat_strm_off_dlen), 1024);
         return;
     }
     var i: usize = 0;
@@ -155,9 +155,9 @@ fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) ca
 }
 
 fn mkMount() c.FsMount {
-    var m: c.FsMount = std.mem.zeroes(c.FsMount);
+    var m: c.FsMount = .{};
     m.count_of_clusters = 1024;
-    // priv_bps reads this: it was the only unset field the volume math
+    // bps reads this: it was the only unset field the volume math
     // divides by, and zero here caused 32 division-by-zero crashes.
     m.bytes_per_sector = bps;
     m.sectors_per_cluster = 1;
@@ -193,7 +193,7 @@ fn wr64(p: []u8, at: usize, v: u64) void {
 
 fn mkFile(secnt: u8, attr: u8) [entry_bytes]u8 {
     var e: [entry_bytes]u8 = @splat(0);
-    e[0] = @intCast(c.k_exfat_entry_file);
+    e[0] = @intCast(c.exfat_entry_file);
     e[1] = secnt;
     e[4] = attr;
     return e;
@@ -201,17 +201,17 @@ fn mkFile(secnt: u8, attr: u8) [entry_bytes]u8 {
 
 fn mkStream(nlen: u8, first: u32, size: u64, nofat: bool) [entry_bytes]u8 {
     var e: [entry_bytes]u8 = @splat(0);
-    e[0] = @intCast(c.k_exfat_entry_stream);
-    e[@intCast(c.k_exfat_strm_off_flags)] = if (nofat) @intCast(c.k_exfat_secflag_no_fat) else 0;
-    e[@intCast(c.k_exfat_strm_off_nlen)] = nlen;
-    wr32(&e, @intCast(c.k_exfat_strm_off_clus), first);
-    wr64(&e, @intCast(c.k_exfat_strm_off_dlen), size);
+    e[0] = @intCast(c.exfat_entry_stream);
+    e[@intCast(c.exfat_strm_off_flags)] = if (nofat) @intCast(c.exfat_secflag_no_fat) else 0;
+    e[@intCast(c.exfat_strm_off_nlen)] = nlen;
+    wr32(&e, @intCast(c.exfat_strm_off_clus), first);
+    wr64(&e, @intCast(c.exfat_strm_off_dlen), size);
     return e;
 }
 
 fn mkName(units: []const u16) [entry_bytes]u8 {
     var e: [entry_bytes]u8 = @splat(0);
-    e[0] = @intCast(c.k_exfat_entry_name);
+    e[0] = @intCast(c.exfat_entry_name);
     for (units, 0..) |u, i| {
         wr16(&e, 2 + i * 2, u);
     }
@@ -230,7 +230,7 @@ fn mkUnits(name: []const u8) [16]u16 {
 // tests
 
 fn dirDummy() c.ExfatDir {
-    var d: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
+    var d: c.ExfatDir = .{};
     d.cluster = dir_cluster;
     return d;
 }
@@ -239,8 +239,8 @@ test "bitmap clear clears bits across bytes and lowers the hint per cluster" {
     reset();
     @memset(&bmp_store[0], 0xFF);
     var m = mkMount();
-    al.priv_alloc_state_bind(&m);
-    const e = mu.priv_exfat_bitmap_clear(&m, bmp_lba, first_data, 9);
+    al.alloc_state_bind(&m);
+    const e = mu.exfat_bitmap_clear(&m, bmp_lba, first_data, 9);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 1), write_count);
     try std.testing.expectEqual(bmp_lba, last_write_lba);
@@ -248,16 +248,16 @@ test "bitmap clear clears bits across bytes and lowers the hint per cluster" {
     try std.testing.expectEqual(@as(u8, 0xFE), bmp_store[0][1]);
     // The real hint only lowers below its seed, so nine lowerings of the
     // nine cleared clusters leave it pinned at first_data.
-    try std.testing.expectEqual(first_data, al.priv_alloc_hint_get(&m));
+    try std.testing.expectEqual(first_data, al.alloc_hint_get(&m));
 }
 
 test "bitmap clear propagates the backend error" {
     reset();
     @memset(&bmp_store[0], 0xFF);
     var m = mkMount();
-    bmp_err = c.k_ra8_err_not_supported; // k_ra8_err_io gone post-port
-    const e = mu.priv_exfat_bitmap_clear(&m, bmp_lba, first_data, 1);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, e);
+    bmp_err = c.ra8_err_not_supported; // ra8_err_io gone post-port
+    const e = mu.exfat_bitmap_clear(&m, bmp_lba, first_data, 1);
+    try std.testing.expectEqual(c.ra8_err_not_supported, e);
     try std.testing.expectEqual(@as(u32, 0), write_count);
 }
 
@@ -269,13 +269,13 @@ test "take set consumes secondaries, records positions and matches" {
     script_len = 2;
     script_start = 2;
     var cur: c.ExfatCursor = .{ .cluster = dir_cluster, .entry_in_cluster = 2, .scanned = 0, .contig_end = 0 };
-    var pos: [set_max_entries]c.ExfatSetPos = std.mem.zeroes([set_max_entries]c.ExfatSetPos);
+    var pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
     var strm_copy: [entry_bytes]u8 = @splat(0);
     var matched: u8 = 0;
-    const e = mu.internal_exfat_take_set(&m0, &cur, &units, 2, 2, &pos, &strm_copy, &matched);
+    const e = mu.exfat_take_set(&m0, &cur, &units, 2, 2, &pos, &strm_copy, &matched);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u8, 1), matched);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_exfat_entry_stream)), strm_copy[0]);
+    try std.testing.expectEqual(@as(u8, @intCast(c.exfat_entry_stream)), strm_copy[0]);
     try std.testing.expectEqual(dir_cluster, pos[1].cluster);
     try std.testing.expectEqual(@as(u32, 2), pos[1].index);
     try std.testing.expectEqual(dir_cluster, pos[2].cluster);
@@ -290,10 +290,10 @@ test "take set reports a name-length mismatch without stopping" {
     script_len = 2;
     script_start = 2;
     var cur: c.ExfatCursor = .{ .cluster = dir_cluster, .entry_in_cluster = 2, .scanned = 0, .contig_end = 0 };
-    var pos: [set_max_entries]c.ExfatSetPos = std.mem.zeroes([set_max_entries]c.ExfatSetPos);
+    var pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
     var strm_copy: [entry_bytes]u8 = @splat(0);
     var matched: u8 = 1;
-    const e = mu.internal_exfat_take_set(&m0, &cur, &units, 2, 2, &pos, &strm_copy, &matched);
+    const e = mu.exfat_take_set(&m0, &cur, &units, 2, 2, &pos, &strm_copy, &matched);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u8, 0), matched);
     // the cursor still consumed both secondaries
@@ -303,7 +303,7 @@ test "take set reports a name-length mismatch without stopping" {
 test "try set rejects oversized sets and reports not-found on mismatch" {
     reset();
     const units = mkUnits("AB");
-    var pos: [set_max_entries]c.ExfatSetPos = std.mem.zeroes([set_max_entries]c.ExfatSetPos);
+    var pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
     var count: u32 = 0;
     var file_copy: [entry_bytes]u8 = @splat(0);
     var strm_copy: [entry_bytes]u8 = @splat(0);
@@ -314,7 +314,7 @@ test "try set rejects oversized sets and reports not-found on mismatch" {
     script[2] = mkName(units[0..2]);
     script_len = 3;
     var cur: c.ExfatCursor = .{ .cluster = dir_cluster, .entry_in_cluster = 0, .scanned = 0, .contig_end = 0 };
-    var e = mu.internal_exfat_try_set(&m0, &cur, pos[0], &file_big, &units, 2, &pos, 2, &count, &file_copy, &strm_copy);
+    var e = mu.exfat_try_set(&m0, &cur, pos[0], &file_big, &units, 2, &pos, 2, &count, &file_copy, &strm_copy);
     try std.testing.expectEqual(no_mem, e);
 
     reset();
@@ -326,17 +326,17 @@ test "try set rejects oversized sets and reports not-found on mismatch" {
     script[2] = mkName(units[0..2]);
     script_len = 3;
     cur = .{ .cluster = dir_cluster, .entry_in_cluster = 0, .scanned = 0, .contig_end = 0 };
-    e = mu.internal_exfat_try_set(&m0, &cur, pos[0], &file_big, &units, 2, &pos, 4, &count, &file_copy, &strm_copy);
+    e = mu.exfat_try_set(&m0, &cur, pos[0], &file_big, &units, 2, &pos, 4, &count, &file_copy, &strm_copy);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 4), count); // 1 + SecondaryCount(3)
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_exfat_entry_file)), file_copy[0]);
+    try std.testing.expectEqual(@as(u8, @intCast(c.exfat_entry_file)), file_copy[0]);
 
     reset();
     script[0] = mkStream(5, 11, 512, false);
     script[1] = mkName(units[0..2]);
     script_len = 2;
     cur = .{ .cluster = dir_cluster, .entry_in_cluster = 0, .scanned = 0, .contig_end = 0 };
-    e = mu.internal_exfat_try_set(&m0, &cur, pos[0], &file_big, &units, 2, &pos, 4, &count, &file_copy, &strm_copy);
+    e = mu.exfat_try_set(&m0, &cur, pos[0], &file_big, &units, 2, &pos, 4, &count, &file_copy, &strm_copy);
     try std.testing.expectEqual(not_found, e);
 }
 
@@ -350,19 +350,19 @@ test "find set skips non-file entries and locates a matching set" {
     script_len = 4;
     var m = mkMount();
     const dir = dirDummy();
-    var pos: [set_max_entries]c.ExfatSetPos = std.mem.zeroes([set_max_entries]c.ExfatSetPos);
+    var pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
     var count: u32 = 0;
     var file_copy: [entry_bytes]u8 = @splat(0);
     var strm_copy: [entry_bytes]u8 = @splat(0);
-    const e = mu.priv_exfat_find_set(&m, &dir, "AB", &pos, set_max_entries, &count, &file_copy, &strm_copy);
+    const e = mu.exfat_find_set(&m, &dir, "AB", &pos, set_max_entries, &count, &file_copy, &strm_copy);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 3), count);
     try std.testing.expectEqual(dir_cluster, pos[0].cluster);
     try std.testing.expectEqual(@as(u32, 1), pos[0].index);
     try std.testing.expectEqual(@as(u32, 2), pos[1].index);
     try std.testing.expectEqual(@as(u32, 3), pos[2].index);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_exfat_entry_file)), file_copy[0]);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_exfat_entry_stream)), strm_copy[0]);
+    try std.testing.expectEqual(@as(u8, @intCast(c.exfat_entry_file)), file_copy[0]);
+    try std.testing.expectEqual(@as(u8, @intCast(c.exfat_entry_stream)), strm_copy[0]);
 }
 
 test "find set handles a leading slash and stops at end-of-directory" {
@@ -374,18 +374,18 @@ test "find set handles a leading slash and stops at end-of-directory" {
     script_len = 3;
     var m = mkMount();
     const dir = dirDummy();
-    var pos: [set_max_entries]c.ExfatSetPos = std.mem.zeroes([set_max_entries]c.ExfatSetPos);
+    var pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
     var count: u32 = 0;
     var file_copy: [entry_bytes]u8 = @splat(0);
     var strm_copy: [entry_bytes]u8 = @splat(0);
-    const e = mu.priv_exfat_find_set(&m, &dir, "/AB", &pos, set_max_entries, &count, &file_copy, &strm_copy);
+    const e = mu.exfat_find_set(&m, &dir, "/AB", &pos, set_max_entries, &count, &file_copy, &strm_copy);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 3), count);
 
     reset();
     script[0] = mkName(units[0..2]);
     script_len = 1;
-    const e2 = mu.priv_exfat_find_set(&m, &dir, "AB", &pos, set_max_entries, &count, &file_copy, &strm_copy);
+    const e2 = mu.exfat_find_set(&m, &dir, "AB", &pos, set_max_entries, &count, &file_copy, &strm_copy);
     try std.testing.expectEqual(not_found, e2);
 }
 
@@ -395,7 +395,7 @@ test "put entry rewrites the recorded position" {
     var where: c.ExfatSetPos = .{ .cluster = 9, .index = 4 };
     var entry: [entry_bytes]u8 = @splat(0);
     entry[0] = 0x05;
-    const e = mu.internal_exfat_put_entry(&m, &where, &entry);
+    const e = mu.exfat_put_entry(&m, &where, &entry);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 1), write_count);
     try std.testing.expectEqual(@as(u64, 9), last_write_lba); // cluster 9 -> LBA 9
@@ -405,15 +405,15 @@ test "put entry rewrites the recorded position" {
 test "free clusters clears a contiguous run sized from the 64-bit length" {
     reset();
     var m = mkMount();
-    al.priv_alloc_state_bind(&m);
+    al.alloc_state_bind(&m);
     @memset(&bmp_store[0], 0xFF); // the on-disk bitmap: clusters 0..15 used
     const strm = mkStream(2, 5, 1024, true);
-    const e = mu.priv_exfat_free_clusters(&m, &strm);
+    const e = mu.exfat_free_clusters(&m, &strm);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 1), write_count);
     // clusters 5 and 6 -> indices 3 and 4 -> byte 0 bits 3 and 4
     try std.testing.expectEqual(@as(u8, 0xE7), bmp_store[0][0]);
-    try std.testing.expectEqual(first_data, al.priv_alloc_hint_get(&m));
+    try std.testing.expectEqual(first_data, al.alloc_hint_get(&m));
 }
 
 test "free clusters walks a FAT chain to end-of-chain" {
@@ -423,7 +423,7 @@ test "free clusters walks a FAT chain to end-of-chain" {
     const strm = mkStream(2, 5, 1024, false);
     fat_tbl[5 - first_data] = 6;
     fat_tbl[6 - first_data] = eoc_test;
-    const e = mu.priv_exfat_free_clusters(&m, &strm);
+    const e = mu.exfat_free_clusters(&m, &strm);
     try std.testing.expectEqual(ok, e);
     // one write per bitmap_clear call: the chain frees clusters 5 and 6 in
     // two clears, so two sectors hit the backend.
@@ -437,7 +437,7 @@ test "free clusters reports a chain that never ends" {
     const strm = mkStream(2, 5, 1024, false);
     fat_tbl[5 - first_data] = 6;
     fat_tbl[6 - first_data] = 7;
-    const e = mu.priv_exfat_free_clusters(&m, &strm);
+    const e = mu.exfat_free_clusters(&m, &strm);
     try std.testing.expectEqual(protocol_error, e);
 }
 
@@ -445,9 +445,9 @@ test "free clusters ignores a tiny first cluster and a zero length" {
     reset();
     var m = mkMount();
     const tiny = mkStream(2, 1, 512, true);
-    try std.testing.expectEqual(ok, mu.priv_exfat_free_clusters(&m, &tiny));
+    try std.testing.expectEqual(ok, mu.exfat_free_clusters(&m, &tiny));
     const empty = mkStream(2, 5, 0, true);
-    try std.testing.expectEqual(ok, mu.priv_exfat_free_clusters(&m, &empty));
+    try std.testing.expectEqual(ok, mu.exfat_free_clusters(&m, &empty));
     try std.testing.expectEqual(@as(u32, 0), bmp_lba_calls);
     try std.testing.expectEqual(@as(u32, 0), write_count);
 }
@@ -460,7 +460,7 @@ test "drop set clears the in-use bit at each recorded position" {
     script[0] = mkFile(2, 0);
     script[1] = mkStream(2, 11, 512, false);
     script_len = 2;
-    const e = mu.priv_exfat_drop_set(&m, &pos, 2);
+    const e = mu.exfat_drop_set(&m, &pos, 2);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 2), write_count);
     try std.testing.expectEqual(@as(u64, 9), last_write_lba);
@@ -472,20 +472,20 @@ test "unlink at refuses directories and read-only files" {
     reset();
     var m = mkMount();
     const dir = dirDummy();
-    script[0] = mkFile(2, @intCast(c.k_exfat_attr_directory));
+    script[0] = mkFile(2, @intCast(c.exfat_attr_directory));
     script[1] = mkStream(2, 11, 512, false);
     script[2] = mkName(mkUnits("AB")[0..2]);
     script_len = 3;
-    const e = mu.priv_exfat_unlink_at(&m, &dir, "AB");
+    const e = mu.exfat_unlink_at(&m, &dir, "AB");
     try std.testing.expectEqual(invalid_arg, e);
     try std.testing.expectEqual(@as(u32, 0), write_count);
 
     reset();
-    script[0] = mkFile(2, @intCast(c.k_exfat_attr_read_only));
+    script[0] = mkFile(2, @intCast(c.exfat_attr_read_only));
     script[1] = mkStream(2, 11, 512, false);
     script[2] = mkName(mkUnits("AB")[0..2]);
     script_len = 3;
-    const e2 = mu.priv_exfat_unlink_at(&m, &dir, "AB");
+    const e2 = mu.exfat_unlink_at(&m, &dir, "AB");
     try std.testing.expectEqual(access_denied, e2);
 }
 
@@ -500,7 +500,7 @@ test "unlink at drops the set and frees the clusters" {
     script[1] = mkStream(2, 5, 1024, true);
     script[2] = mkName(units[0..2]);
     script_len = 3;
-    const e = mu.priv_exfat_unlink_at(&m, &dir, "AB");
+    const e = mu.exfat_unlink_at(&m, &dir, "AB");
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 4), write_count); // 3 set drops + the bitmap
     try std.testing.expectEqual(@as(u8, 0xE7), bmp_store[0][0]);
@@ -509,7 +509,7 @@ test "unlink at drops the set and frees the clusters" {
 test "unlink refuses an empty leaf and unlinks a file by path" {
     reset();
     var m = mkMount();
-    const e = mu.priv_exfat_unlink(&m, "/");
+    const e = mu.exfat_unlink(&m, "/");
     try std.testing.expectEqual(invalid_arg, e);
 
     reset();
@@ -519,34 +519,34 @@ test "unlink refuses an empty leaf and unlinks a file by path" {
     script[1] = mkStream(2, 5, 1024, true);
     script[2] = mkName(units[0..2]);
     script_len = 3;
-    const e2 = mu.priv_exfat_unlink(&m, "/dir/AB");
+    const e2 = mu.exfat_unlink(&m, "/dir/AB");
     try std.testing.expectEqual(ok, e2);
     try std.testing.expectEqual(@as(u32, 4), write_count); // 3 set drops + the bitmap
 }
 
 // m0 seeds through mkMount: a zeroed mount had bytes_per_sector 0, and the
-// rename/list paths that walk directories with it divided by it in priv_fat_get.
+// rename/list paths that walk directories with it divided by it in fat_get.
 var m0: c.FsMount = mkMount();
 
 // rename / listdir state
 
-const exists: u16 = c.k_ra8_err_exists;
-const not_supported: u16 = c.k_ra8_err_not_supported;
-const invalid_size: u16 = c.k_ra8_err_invalid_size;
+const exists: u16 = c.ra8_err_exists;
+const not_supported: u16 = c.ra8_err_not_supported;
+const invalid_size: u16 = c.ra8_err_invalid_size;
 
-const entry_file_b: u8 = @intCast(c.k_exfat_entry_file);
-const entry_stream_b: u8 = @intCast(c.k_exfat_entry_stream);
-const entry_name_b: u8 = @intCast(c.k_exfat_entry_name);
-const entry_eod_b: u8 = @intCast(c.k_exfat_entry_eod);
-const inuse: u8 = @intCast(c.k_exfat_inuse_bit);
-const name_u8_cap: usize = @intCast(c.k_exfat_name_u8_cap);
-const scan_limit: u32 = @intCast(c.k_exfat_scan_limit);
-const off_file_attr_i: usize = @intCast(c.k_exfat_off_file_attr);
-const strm_nlen_i: usize = @intCast(c.k_exfat_strm_off_nlen);
-const strm_dlen_i: usize = @intCast(c.k_exfat_strm_off_dlen);
-const name_off_i: usize = @intCast(c.k_exfat_name_off);
-const file_csum_i: usize = @intCast(c.k_exfat_off_file_csum);
-const strm_hash_i: usize = @intCast(c.k_exfat_off_strm_hash);
+const entry_file_b: u8 = @intCast(c.exfat_entry_file);
+const entry_stream_b: u8 = @intCast(c.exfat_entry_stream);
+const entry_name_b: u8 = @intCast(c.exfat_entry_name);
+const entry_eod_b: u8 = @intCast(c.exfat_entry_eod);
+const inuse: u8 = @intCast(c.exfat_inuse_bit);
+const name_u8_cap: usize = @intCast(c.exfat_name_u8_cap);
+const scan_limit: u32 = @intCast(c.exfat_scan_limit);
+const off_file_attr_i: usize = @intCast(c.exfat_off_file_attr);
+const strm_nlen_i: usize = @intCast(c.exfat_strm_off_nlen);
+const strm_dlen_i: usize = @intCast(c.exfat_strm_off_dlen);
+const name_off_i: usize = @intCast(c.exfat_name_off);
+const file_csum_i: usize = @intCast(c.exfat_off_file_csum);
+const strm_hash_i: usize = @intCast(c.exfat_off_strm_hash);
 
 var find_err: u16 = not_found;
 var space_err: u16 = 0;
@@ -604,8 +604,8 @@ test "build rename set keeps every non-name field and pads to entry boundaries" 
     var strm_e = mkStream(2, 11, 512, false);
     strm_e[2] = 7; // stale SecondaryCount is overwritten
     const units = mkUnits("XY");
-    var set: [c.k_exfat_max_set_bytes]u8 = @splat(0);
-    const n = mu.internal_exfat_build_rename_set(&set, &file_e, &strm_e, &units, 2);
+    var set: [c.exfat_max_set_bytes]u8 = @splat(0);
+    const n = mu.exfat_build_rename_set(&set, &file_e, &strm_e, &units, 2);
     try std.testing.expectEqual(@as(u32, 96), n);
     try std.testing.expectEqual(@as(u8, 2), set[1]); // SecondaryCount = 1 + 1 name entry
     try std.testing.expectEqual(file_e[12], set[12]);
@@ -613,8 +613,8 @@ test "build rename set keeps every non-name field and pads to entry boundaries" 
     // LastAccessed is stamped for real: no clock bound in tests, so the
     // epoch reading (1980-01-01 00:00:00, 0x210000) is what lands, with
     // OffsetValid clear.
-    try std.testing.expectEqual(@as(u32, 0x210000), rd32v(&set, @intCast(c.k_exfat_off_file_atime)));
-    try std.testing.expectEqual(@as(u8, 0), set[@intCast(c.k_exfat_off_file_autc)]);
+    try std.testing.expectEqual(@as(u32, 0x210000), rd32v(&set, @intCast(c.exfat_off_file_atime)));
+    try std.testing.expectEqual(@as(u8, 0), set[@intCast(c.exfat_off_file_autc)]);
     try std.testing.expectEqual(@as(u16, 0xD11F), rd16v(&set, file_csum_i)); // real set checksum over the whole set (epoch access stamp included)
     try std.testing.expectEqual(@as(u8, 2), set[entry_bytes + strm_nlen_i]);
     try std.testing.expectEqual(@as(u16, 0x8037), rd16v(&set, entry_bytes + strm_hash_i)); // real rotate-add hash of "XY"
@@ -632,8 +632,8 @@ test "build rename set grows a second name entry with zero padding" {
     var file_e = mkFile(2, 0x20);
     var strm_e = mkStream(2, 11, 512, false);
     const units = mkUnits19("ABCDEFGHIJKLMNOPQRS"); // 19 units
-    var set: [c.k_exfat_max_set_bytes]u8 = @splat(0);
-    const n = mu.internal_exfat_build_rename_set(&set, &file_e, &strm_e, &units, 19);
+    var set: [c.exfat_max_set_bytes]u8 = @splat(0);
+    const n = mu.exfat_build_rename_set(&set, &file_e, &strm_e, &units, 19);
     try std.testing.expectEqual(@as(u32, 128), n);
     try std.testing.expectEqual(@as(u8, 3), set[1]); // SecondaryCount = 1 + 2
     try std.testing.expectEqual(@as(u8, 19), set[entry_bytes + strm_nlen_i]);
@@ -648,10 +648,10 @@ test "build rename set grows a second name entry with zero padding" {
 test "rename prepare resolves a shared parent and both leaves" {
     reset();
     root_tree = true;
-    var parent: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
+    var parent: c.ExfatDir = .{};
     var ol: ?[*:0]const u8 = null;
     var nl: ?[*:0]const u8 = null;
-    const e = mu.internal_exfat_rename_prepare(&m0, "/d/AB", "/d/XY", &parent, &ol, &nl);
+    const e = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/XY", &parent, &ol, &nl);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqualStrings("AB", std.mem.sliceTo(ol.?, 0));
     try std.testing.expectEqualStrings("XY", std.mem.sliceTo(nl.?, 0));
@@ -660,13 +660,13 @@ test "rename prepare resolves a shared parent and both leaves" {
 test "rename prepare refuses different parents and empty leaves" {
     reset();
     root_tree = true;
-    var parent: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
+    var parent: c.ExfatDir = .{};
     var ol: ?[*:0]const u8 = null;
     var nl: ?[*:0]const u8 = null;
-    const e = mu.internal_exfat_rename_prepare(&m0, "/d/AB", "/dir/XY", &parent, &ol, &nl);
+    const e = mu.exfat_rename_prepare(&m0, "/d/AB", "/dir/XY", &parent, &ol, &nl);
     try std.testing.expectEqual(not_supported, e);
 
-    const e2 = mu.internal_exfat_rename_prepare(&m0, "/d/AB", "/d/", &parent, &ol, &nl);
+    const e2 = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/", &parent, &ol, &nl);
     try std.testing.expectEqual(invalid_arg, e2);
 }
 
@@ -683,7 +683,7 @@ test "place rename rewrites every slot when the entry count is unchanged" {
     set[32] = entry_stream_b;
     set[64] = entry_name_b;
     const dir = dirDummy();
-    const e = mu.internal_exfat_place_rename(&m0, &dir, &pos, 3, &set, 96);
+    const e = mu.exfat_place_rename(&m0, &dir, &pos, 3, &set, 96);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 3), write_count); // dir cluster -> LBA 7
     try std.testing.expectEqual(@as(u64, dir_cluster), last_write_lba);
@@ -710,7 +710,7 @@ test "place rename relocates a longer set, then retires the old one" {
     var set: [128]u8 = @splat(0);
     set[0] = 0x99;
     const dir = dirDummy();
-    const e = mu.internal_exfat_place_rename(&m0, &dir, &pos, 3, &set, 128);
+    const e = mu.exfat_place_rename(&m0, &dir, &pos, 3, &set, 128);
     try std.testing.expectEqual(ok, e);
     // The real allocator finds the first free run: the old set sits at
     // slots 0-2 of the dir cluster, so four free slots start at index 3 of
@@ -730,7 +730,7 @@ test "place rename propagates the free-slot failure" {
     reset();
     // The dir read itself fails, so the free-slot scan dies before it can
     // look: the real place_rename reports that error untouched.
-    script_err = c.k_ra8_err_not_supported;
+    script_err = c.ra8_err_not_supported;
     var pos: [3]c.ExfatSetPos = undefined;
     // The old set lives in the dir cluster the new scan runs against, so the
     // retire writes and the fresh set land on the same cluster.
@@ -739,8 +739,8 @@ test "place rename propagates the free-slot failure" {
     pos[2] = .{ .cluster = dir_cluster, .index = 2 };
     var set: [128]u8 = @splat(0);
     const dir = dirDummy();
-    const e = mu.internal_exfat_place_rename(&m0, &dir, &pos, 3, &set, 128);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, e);
+    const e = mu.exfat_place_rename(&m0, &dir, &pos, 3, &set, 128);
+    try std.testing.expectEqual(c.ra8_err_not_supported, e);
     try std.testing.expectEqual(@as(u32, 0), write_count);
 }
 
@@ -756,7 +756,7 @@ test "rename refuses an existing new name before anything is written" {
     script[4] = mkStream(2, 6, 512, false);
     script[5] = mkName(mkUnits("XY")[0..2]);
     script_len = 6;
-    const e = mu.priv_exfat_rename(&m0, "/d/AB", "/d/XY");
+    const e = mu.exfat_rename(&m0, "/d/AB", "/d/XY");
     try std.testing.expectEqual(exists, e);
     try std.testing.expectEqual(@as(u32, 0), write_count);
 }
@@ -764,7 +764,7 @@ test "rename refuses an existing new name before anything is written" {
 test "rename refuses different parents" {
     reset();
     root_tree = true;
-    const e = mu.priv_exfat_rename(&m0, "/d/AB", "/dir/XY");
+    const e = mu.exfat_rename(&m0, "/d/AB", "/dir/XY");
     try std.testing.expectEqual(not_supported, e);
     try std.testing.expectEqual(@as(u32, 0), write_count);
 }
@@ -773,11 +773,11 @@ test "rename honors the read-only attribute" {
     reset();
     root_tree = true;
     const units = mkUnits("AB");
-    script[0] = mkFile(2, @intCast(c.k_exfat_attr_read_only));
+    script[0] = mkFile(2, @intCast(c.exfat_attr_read_only));
     script[1] = mkStream(2, 5, 1024, false);
     script[2] = mkName(units[0..2]);
     script_len = 3;
-    const e = mu.priv_exfat_rename(&m0, "/d/AB", "/d/XY");
+    const e = mu.exfat_rename(&m0, "/d/AB", "/d/XY");
     try std.testing.expectEqual(access_denied, e);
     try std.testing.expectEqual(@as(u32, 0), write_count);
 }
@@ -790,7 +790,7 @@ test "rename rebuilds the set and places it when the count is unchanged" {
     script[1] = mkStream(2, 5, 1024, false);
     script[2] = mkName(units[0..2]);
     script_len = 3;
-    const e = mu.priv_exfat_rename(&m0, "/d/AB", "/d/XY");
+    const e = mu.exfat_rename(&m0, "/d/AB", "/d/XY");
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u32, 3), write_count);
     // The count-unchanged path rewrites IN PLACE: the set stays in use, so
@@ -802,7 +802,7 @@ test "rename rebuilds the set and places it when the count is unchanged" {
     try std.testing.expectEqual(@as(u8, 'X'), last_writes[2][2 * entry_bytes + name_off_i]);
     try std.testing.expectEqual(@as(u8, 'Y'), last_writes[2][2 * entry_bytes + name_off_i + 2]);
     try std.testing.expectEqual(@as(u16, 0x8037), rd16v(&last_writes[1], entry_bytes + strm_hash_i));
-    try std.testing.expectEqual(@as(u32, 0x210000), rd32v(&last_writes[0], @intCast(c.k_exfat_off_file_atime)));
+    try std.testing.expectEqual(@as(u32, 0x210000), rd32v(&last_writes[0], @intCast(c.exfat_off_file_atime)));
     try std.testing.expectEqual(@as(u16, 0x51D2), rd16v(&last_writes[0], file_csum_i));
 }
 
@@ -817,7 +817,7 @@ test "gather name consumes secondaries and converts the units once" {
     script_start = 2;
     var cur = freshCursor(2);
     var name: [name_u8_cap]u8 = @splat(0);
-    const e = mu.internal_exfat_gather_name(&m0, &cur, 3, 2, &name, @intCast(name_u8_cap));
+    const e = mu.exfat_gather_name(&m0, &cur, 3, 2, &name, @intCast(name_u8_cap));
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u8, 'A'), name[0]);
     try std.testing.expectEqual(@as(u8, 'B'), name[1]);
@@ -835,7 +835,7 @@ test "gather name yields nothing for units no UTF-8 string encodes" {
     script_len = 1;
     var cur = freshCursor(0);
     var name: [name_u8_cap]u8 = @splat(0);
-    var e = mu.internal_exfat_gather_name(&m0, &cur, 2, 1, &name, @intCast(name_u8_cap));
+    var e = mu.exfat_gather_name(&m0, &cur, 2, 1, &name, @intCast(name_u8_cap));
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u8, 0), name[0]);
 
@@ -847,7 +847,7 @@ test "gather name yields nothing for units no UTF-8 string encodes" {
     script_len = 1;
     cur = freshCursor(0);
     name = @splat(0);
-    e = mu.internal_exfat_gather_name(&m0, &cur, 2, 1, &name, @intCast(name_u8_cap));
+    e = mu.exfat_gather_name(&m0, &cur, 2, 1, &name, @intCast(name_u8_cap));
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(u8, 0xC3), name[0]);
     try std.testing.expectEqual(@as(u8, 0xA9), name[1]);
@@ -856,28 +856,28 @@ test "gather name yields nothing for units no UTF-8 string encodes" {
 
 test "gather name propagates a backend failure mid-set" {
     reset();
-    script_err = c.k_ra8_err_not_supported;
+    script_err = c.ra8_err_not_supported;
     var cur = freshCursor(0);
     var name: [name_u8_cap]u8 = @splat(0);
-    const e = mu.internal_exfat_gather_name(&m0, &cur, 3, 2, &name, @intCast(name_u8_cap));
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, e);
+    const e = mu.exfat_gather_name(&m0, &cur, 3, 2, &name, @intCast(name_u8_cap));
+    try std.testing.expectEqual(c.ra8_err_not_supported, e);
 }
 
 test "list emit reports a directory with zero size and a file with its bytes" {
     reset();
     const units = mkUnits("HI");
-    var file_e = mkFile(2, @intCast(c.k_exfat_attr_directory));
+    var file_e = mkFile(2, @intCast(c.exfat_attr_directory));
     script[0] = mkStream(2, 5, 4096, true); // a directory's allocation, not a size
     script[1] = mkName(units[0..2]);
     script_len = 2;
     var cur = freshCursor(0);
-    var out: c.FsDirent = std.mem.zeroes(c.FsDirent);
+    var out: c.FsDirent = .{};
     var present = false;
-    const e = mu.internal_exfat_list_emit(&m0, &cur, &file_e, &out, &present);
+    const e = mu.exfat_list_emit(&m0, &cur, &file_e, &out, &present);
     try std.testing.expectEqual(ok, e);
     try std.testing.expect(present);
     try std.testing.expectEqual(@as(u64, 0), out.size_bytes);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_exfat_attr_directory)), out.attr);
+    try std.testing.expectEqual(@as(u8, @intCast(c.exfat_attr_directory)), out.attr);
     try std.testing.expectEqualStrings("HI", std.mem.sliceTo(&out.name, 0));
 
     reset();
@@ -886,9 +886,9 @@ test "list emit reports a directory with zero size and a file with its bytes" {
     script[1] = mkName(units[0..2]);
     script_len = 2;
     cur = freshCursor(0);
-    out = std.mem.zeroes(c.FsDirent);
+    out = .{};
     present = false;
-    const e2 = mu.internal_exfat_list_emit(&m0, &cur, &file_e, &out, &present);
+    const e2 = mu.exfat_list_emit(&m0, &cur, &file_e, &out, &present);
     try std.testing.expectEqual(ok, e2);
     try std.testing.expect(present);
     try std.testing.expectEqual(@as(u64, 1234), out.size_bytes);
@@ -900,9 +900,9 @@ test "list emit skips a non-stream secondary and an unconvertible name" {
     script[0] = mkGarbage(0x55); // not a Stream entry
     script_len = 1;
     var cur = freshCursor(0);
-    var out: c.FsDirent = std.mem.zeroes(c.FsDirent);
+    var out: c.FsDirent = .{};
     var present = false;
-    const e = mu.internal_exfat_list_emit(&m0, &cur, &file_e, &out, &present);
+    const e = mu.exfat_list_emit(&m0, &cur, &file_e, &out, &present);
     try std.testing.expectEqual(ok, e);
     try std.testing.expect(!present);
 
@@ -914,9 +914,9 @@ test "list emit skips a non-stream secondary and an unconvertible name" {
     script_len = 2;
     file_e = mkFile(2, 0x20);
     cur = freshCursor(0);
-    out = std.mem.zeroes(c.FsDirent);
+    out = .{};
     present = false;
-    const e2 = mu.internal_exfat_list_emit(&m0, &cur, &file_e, &out, &present);
+    const e2 = mu.exfat_list_emit(&m0, &cur, &file_e, &out, &present);
     try std.testing.expectEqual(ok, e2);
     try std.testing.expect(!present);
 }
@@ -931,17 +931,17 @@ test "dir next skips junk, emits a set and ends at EOD" {
     script[4] = mkGarbage(entry_eod_b);
     script_len = 5;
     var cur = freshCursor(0);
-    var out: c.FsDirent = std.mem.zeroes(c.FsDirent);
+    var out: c.FsDirent = .{};
     var present = false;
-    const e = mu.priv_exfat_dir_next(&m0, &cur, &out, &present);
+    const e = mu.exfat_dir_next(&m0, &cur, &out, &present);
     try std.testing.expectEqual(ok, e);
     try std.testing.expect(present);
     try std.testing.expectEqualStrings("AB", std.mem.sliceTo(&out.name, 0));
     try std.testing.expectEqual(@as(u64, 1234), out.size_bytes);
 
-    var out2: c.FsDirent = std.mem.zeroes(c.FsDirent);
+    var out2: c.FsDirent = .{};
     var present2 = false;
-    const e2 = mu.priv_exfat_dir_next(&m0, &cur, &out2, &present2);
+    const e2 = mu.exfat_dir_next(&m0, &cur, &out2, &present2);
     try std.testing.expectEqual(ok, e2);
     try std.testing.expect(!present2);
 }
@@ -949,9 +949,9 @@ test "dir next skips junk, emits a set and ends at EOD" {
 test "dir next reports a clean end when the backend runs dry" {
     reset();
     var cur = freshCursor(0);
-    var out: c.FsDirent = std.mem.zeroes(c.FsDirent);
+    var out: c.FsDirent = .{};
     var present = true;
-    const e = mu.priv_exfat_dir_next(&m0, &cur, &out, &present);
+    const e = mu.exfat_dir_next(&m0, &cur, &out, &present);
     try std.testing.expectEqual(ok, e);
     try std.testing.expect(!present);
 }
@@ -960,9 +960,9 @@ test "dir next reports invalid size past the scan limit" {
     reset();
     var cur = freshCursor(0);
     cur.scanned = scan_limit;
-    var out: c.FsDirent = std.mem.zeroes(c.FsDirent);
+    var out: c.FsDirent = .{};
     var present = false;
-    const e = mu.priv_exfat_dir_next(&m0, &cur, &out, &present);
+    const e = mu.exfat_dir_next(&m0, &cur, &out, &present);
     try std.testing.expectEqual(invalid_size, e);
 }
 
@@ -973,14 +973,14 @@ test "listdir walks a whole directory through the callback" {
     script[0] = mkFile(2, 0x20);
     script[1] = mkStream(2, 5, 100, false);
     script[2] = mkName(units_ab[0..2]);
-    script[3] = mkFile(2, @intCast(c.k_exfat_attr_directory));
+    script[3] = mkFile(2, @intCast(c.exfat_attr_directory));
     script[4] = mkStream(2, 6, 4096, true);
     script[5] = mkName(units_cd[0..2]);
     script[6] = mkGarbage(entry_eod_b);
     script_len = 7;
     cb_n = 0;
     const dir = dirDummy();
-    const e = mu.priv_exfat_listdir(&m0, &dir, listCb, null);
+    const e = mu.exfat_listdir(&m0, &dir, listCb, null);
     try std.testing.expectEqual(ok, e);
     try std.testing.expectEqual(@as(usize, 2), cb_n);
     try std.testing.expectEqualStrings("AB", std.mem.sliceTo(&cb_names[0], 0));

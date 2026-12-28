@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ra8_fs_set_lock and the priv_lock_acquire/release forwarders (RA8FW-724).
+//! ra8_fs_set_lock and the lock_acquire/release forwarders (RA8FW-724).
 
 const std = @import("std");
 const fs = @import("fw_fs");
@@ -39,8 +39,8 @@ fn binding() lock.Lock {
 
 test "acquire and release are no-ops with no lock installed" {
     try reset();
-    lock.priv_lock_acquire();
-    lock.priv_lock_release();
+    lock.lock_acquire();
+    lock.lock_release();
     try std.testing.expectEqual(@as(u32, 0), acquires + releases);
 }
 
@@ -48,10 +48,10 @@ test "an installed lock forwards both calls with its ctx" {
     try reset();
     const b = binding();
     try std.testing.expectEqual(lock.ok, lock.ra8_fs_set_lock(&b));
-    lock.priv_lock_acquire();
+    lock.lock_acquire();
     try std.testing.expectEqual(@as(u32, 1), acquires);
     try std.testing.expectEqual(@as(?*anyopaque, &cookie), last_ctx);
-    lock.priv_lock_release();
+    lock.lock_release();
     try std.testing.expectEqual(@as(u32, 1), releases);
 }
 
@@ -60,7 +60,7 @@ test "the binding is copied, so the caller's struct need not outlive the call" {
     var b = binding();
     try std.testing.expectEqual(lock.ok, lock.ra8_fs_set_lock(&b));
     b.acquire = null;
-    lock.priv_lock_acquire();
+    lock.lock_acquire();
     try std.testing.expectEqual(@as(u32, 1), acquires);
 }
 
@@ -74,7 +74,7 @@ test "a null acquire or release is rejected and keeps the previous lock" {
     bad = binding();
     bad.release = null;
     try std.testing.expectEqual(lock.err_invalid_arg, lock.ra8_fs_set_lock(&bad));
-    lock.priv_lock_acquire();
+    lock.lock_acquire();
     try std.testing.expectEqual(@as(u32, 1), acquires);
 }
 
@@ -83,7 +83,7 @@ test "a null binding uninstalls the lock" {
     const b = binding();
     try std.testing.expectEqual(lock.ok, lock.ra8_fs_set_lock(&b));
     try std.testing.expectEqual(lock.ok, lock.ra8_fs_set_lock(null));
-    lock.priv_lock_acquire();
-    lock.priv_lock_release();
+    lock.lock_acquire();
+    lock.lock_release();
     try std.testing.expectEqual(@as(u32, 0), acquires + releases);
 }

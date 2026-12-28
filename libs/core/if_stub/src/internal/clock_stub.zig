@@ -3,10 +3,10 @@
 //!
 //! Host-only stub clock profile with fixed synthetic rates.
 
-/// Numeric `fw_clock_module_kind_t` values (pinned against `fw_if_clock.h`).
-pub const core_kind: u8 = 1; // k_fw_clock_module_core
-pub const uart_kind: u8 = 2; // k_fw_clock_module_uart
-pub const spi_kind: u8 = 3; // k_fw_clock_module_spi
+/// Numeric `fw_clock_module_kind_t` values (pinned against `fw_if_clock`).
+pub const core_kind: u8 = 1; // fw_clock_module_core
+pub const uart_kind: u8 = 2; // fw_clock_module_uart
+pub const spi_kind: u8 = 3; // fw_clock_module_spi
 
 pub const Entry = struct {
     kind: u8,

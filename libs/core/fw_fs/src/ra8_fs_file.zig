@@ -10,13 +10,13 @@
 //! other ports lean on live here too: the first-cluster reader, the
 //! cluster/size writer, and the attribute-bit setter.
 //!
-//! Path resolution stays in C (sibling Zig modules) for now; the directory
+//! Path resolution stays in C (sibling modules) for now; the directory
 //! finders, the insert planner, the stamp helpers and the exFAT open/flush
 //! paths stay in C or in their own ports, called via direct Zig module imports. This
 //! unit owns the handle lifecycle and the lock brackets.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_dir_write = @import("ra8_fs_dir_write.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
@@ -35,37 +35,37 @@ pub const File = c.FsFile;
 const DirLoc = c.DirLoc;
 const DirInsert = c.DirInsert;
 const Mode = c.FsMode;
-const ok: u16 = c.k_ra8_ok;
-const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
-const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
-const err_not_found: u16 = c.k_ra8_err_not_found;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_no_mem: u16 = c.k_ra8_err_no_mem;
-const err_access_denied: u16 = c.k_ra8_err_access_denied;
+const ok: u16 = c.ra8_ok;
+const err_null_ptr: u16 = c.ra8_err_null_ptr;
+const err_invalid_state: u16 = c.ra8_err_invalid_state;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_no_mem: u16 = c.ra8_err_no_mem;
+const err_access_denied: u16 = c.ra8_err_access_denied;
 
-const entry_bytes: usize = @intCast(c.k_ra8_fs_dir_entry_bytes);
-const off_attr: usize = @intCast(c.k_dir_off_attr);
-const off_fst_clus_hi: usize = @intCast(c.k_dir_off_fst_clus_hi);
-const off_fst_clus_lo: usize = @intCast(c.k_dir_off_fst_clus_lo);
-const off_file_size: usize = @intCast(c.k_dir_off_file_size);
-const first_data: u32 = @intCast(c.k_cluster_first_data);
-const attr_directory: u8 = @intCast(c.k_ra8_fs_attr_directory);
-const attr_read_only: u8 = @intCast(c.k_ra8_fs_attr_read_only);
-const attr_archive: u8 = @intCast(c.k_ra8_fs_attr_archive);
-const mode_read = c.k_ra8_fs_mode_read;
-const mode_write = c.k_ra8_fs_mode_write;
-const mode_append = c.k_ra8_fs_mode_append;
+const entry_bytes: usize = @intCast(c.ra8_fs_dir_entry_bytes);
+const off_attr: usize = @intCast(c.dir_off_attr);
+const off_fst_clus_hi: usize = @intCast(c.dir_off_fst_clus_hi);
+const off_fst_clus_lo: usize = @intCast(c.dir_off_fst_clus_lo);
+const off_file_size: usize = @intCast(c.dir_off_file_size);
+const first_data: u32 = @intCast(c.cluster_first_data);
+const attr_directory: u8 = @intCast(c.ra8_fs_attr_directory);
+const attr_read_only: u8 = @intCast(c.ra8_fs_attr_read_only);
+const attr_archive: u8 = @intCast(c.ra8_fs_attr_archive);
+const mode_read = c.ra8_fs_mode_read;
+const mode_write = c.ra8_fs_mode_write;
+const mode_append = c.ra8_fs_mode_append;
 
 /// First data cluster of the entry: `DIR_FstClusHI:DIR_FstClusLO`, little
 /// endian each half, high half shifted over the low.
-pub fn priv_entry_first_cluster(entry: [*]const u8) callconv(.c) u32 {
+pub fn entry_first_cluster(entry: [*]const u8) u32 {
     const hi: u32 = std.mem.readInt(u16, entry[off_fst_clus_hi..][0..2], .little);
     const lo: u32 = std.mem.readInt(u16, entry[off_fst_clus_lo..][0..2], .little);
     return (hi << 16) | lo;
 }
 
 /// Point the entry at `cluster` and give it `size` bytes, in one write.
-pub fn priv_entry_set_cluster_size(entry: [*]u8, cluster: u32, size: u32) callconv(.c) void {
+pub fn entry_set_cluster_size(entry: [*]u8, cluster: u32, size: u32) void {
     std.mem.writeInt(u16, entry[off_fst_clus_hi..][0..2], @intCast(cluster >> 16), .little);
     std.mem.writeInt(u16, entry[off_fst_clus_lo..][0..2], @intCast(cluster & 0xFFFF), .little);
     std.mem.writeInt(u32, entry[off_file_size..][0..4], size, .little);
@@ -73,7 +73,7 @@ pub fn priv_entry_set_cluster_size(entry: [*]u8, cluster: u32, size: u32) callco
 
 /// Apply an attribute-bit mask to the entry: set what `set_mask` names, clear
 /// what `clear_mask` names, leave the rest alone.
-pub fn priv_fat_entry_apply_attr(entry: [*]u8, set_mask: u8, clear_mask: u8) callconv(.c) void {
+pub fn fat_entry_apply_attr(entry: [*]u8, set_mask: u8, clear_mask: u8) void {
     entry[off_attr] = (entry[off_attr] & ~clear_mask) | set_mask;
 }
 
@@ -82,7 +82,7 @@ pub fn priv_fat_entry_apply_attr(entry: [*]u8, set_mask: u8, clear_mask: u8) cal
 /// entry with cluster=0 and size=0.
 fn truncate_existing(handle: *const Mount, f: *File, lba: u64, off: u32) u16 {
     if (f.first_cluster >= first_data) {
-        const ferr = fs_free_chain.priv_free_chain(handle, f.first_cluster);
+        const ferr = fs_free_chain.free_chain(handle, f.first_cluster);
         if (ferr != ok) {
             return ferr;
         }
@@ -93,21 +93,21 @@ fn truncate_existing(handle: *const Mount, f: *File, lba: u64, off: u32) u16 {
     f.walk_cache_cluster = 0; // < 2: no read cache for a fresh file
     f.size_bytes = 0;
     f.offset = 0;
-    const buf = fs_fat_bytes.priv_sec_walk();
-    const err = fs_prim.priv_read_sector(handle, lba, buf);
+    const buf = fs_fat_bytes.sec_walk();
+    const err = fs_prim.read_sector(handle, lba, buf);
     if (err != ok) {
         return err;
     }
-    priv_entry_set_cluster_size(buf + off, 0, 0);
+    entry_set_cluster_size(buf + off, 0, 0);
     // Truncation IS a content change -- the file went from N bytes to zero -- so
     // the modification time has to move even if the caller never writes a byte
     // afterwards. Without this, `open(write)` + `close()` left a PC-authored
     // mtime describing contents that no longer exist.
-    fs_time.priv_fat_entry_stamp_write(buf + off);
+    fs_time.fat_entry_stamp_write(buf + off);
     // A content change also sets the archive attribute, the FAT/exFAT
     // convention a backup tool clears and the OS re-sets on every modification.
-    priv_fat_entry_apply_attr(buf + off, attr_archive, 0);
-    return fs_prim.priv_write_sector(handle, lba, buf);
+    fat_entry_apply_attr(buf + off, attr_archive, 0);
+    return fs_prim.write_sector(handle, lba, buf);
 }
 
 /// Populate a fresh file handle from an existing on-disk dir entry: allocates
@@ -133,9 +133,9 @@ fn open_existing(handle: *Mount, entry: [*]const u8, lba: u64, off: u32, mode: M
     if (mode != mode_read and (entry[off_attr] & attr_read_only) != 0) {
         return err_access_denied;
     }
-    const f = fs_fat_state.priv_alloc_file_slot() orelse return err_no_mem;
+    const f = fs_fat_state.alloc_file_slot() orelse return err_no_mem;
     f.mount = handle;
-    f.first_cluster = priv_entry_first_cluster(entry);
+    f.first_cluster = entry_first_cluster(entry);
     f.cur_cluster = f.first_cluster;
     f.walk_cache_idx = 0; // read accelerator seeded at the chain head
     f.walk_cache_cluster = f.first_cluster;
@@ -144,12 +144,12 @@ fn open_existing(handle: *Mount, entry: [*]const u8, lba: u64, off: u32, mode: M
     f.dir_entry_idx = off;
     f.mode = mode;
     f.no_fat_chain = 0;
-    f.dirty = 0;
+    f.dirty = false;
     f.in_use = 1;
     if (mode == mode_write) {
         const err = truncate_existing(handle, f, lba, off);
         if (err != ok) {
-            f.dirty = 0;
+            f.dirty = false;
             f.in_use = 0;
             f.mount = null;
             return err;
@@ -178,7 +178,7 @@ fn init_new_file(f: *File, handle: *Mount, mode: Mode, free_lba: u64, free_off: 
     f.dir_entry_idx = free_off;
     f.mode = mode;
     f.no_fat_chain = 0;
-    f.dirty = 0;
+    f.dirty = false;
     f.in_use = 1;
 }
 
@@ -188,24 +188,24 @@ fn init_new_file(f: *File, handle: *Mount, mode: Mode, free_lba: u64, free_off: 
 /// the empty-file state. The reservation runs before anything is written, so
 /// a directory with no room leaves the volume untouched.
 fn create_new(handle: *const Mount, parent: *const DirLoc, leaf: [*:0]const u8, mode: Mode, out_file: *?*File) u16 {
-    var plan = std.mem.zeroes(DirInsert);
-    var err = fs_dir_write.priv_dir_reserve(handle, parent, leaf, &plan);
+    var plan: DirInsert = .{};
+    var err = fs_dir_write.dir_reserve(handle, parent, leaf, &plan);
     if (err != ok) {
         return err;
     }
-    const f = fs_fat_state.priv_alloc_file_slot() orelse return err_no_mem;
+    const f = fs_fat_state.alloc_file_slot() orelse return err_no_mem;
     var tmpl: [entry_bytes]u8 = @splat(0);
     tmpl[off_attr] = attr_archive;
-    priv_entry_set_cluster_size(&tmpl, 0, 0);
+    entry_set_cluster_size(&tmpl, 0, 0);
     // The template is zero-filled above, and a zero FAT date is not a date:
     // month and day are both 1-based, so 0x0000 claims month 0 of day 0 and
     // every host decodes it differently. Stamped here rather than inside
-    // `priv_dir_commit()` because that same commit re-files an EXISTING entry
+    // `dir_commit()` because that same commit re-files an EXISTING entry
     // for `rename`, which must keep the creation date it already has.
-    fs_time.priv_fat_entry_stamp_create(&tmpl);
+    fs_time.fat_entry_stamp_create(&tmpl);
     var lba: u64 = 0;
     var off: u32 = 0;
-    err = fs_dir_write.priv_dir_commit(handle, &plan, &tmpl, &lba, &off);
+    err = fs_dir_write.dir_commit(handle, &plan, &tmpl, &lba, &off);
     if (err != ok) {
         return err;
     }
@@ -217,26 +217,26 @@ fn create_new(handle: *const Mount, parent: *const DirLoc, leaf: [*:0]const u8, 
 /// Open path, under the caller's lock: dispatch to exFAT when the volume is
 /// one, otherwise resolve the parent and either open the existing entry or
 /// create a new file (write/append modes only).
-pub fn priv_open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) callconv(.c) u16 {
+pub fn open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     const out = out_file orelse return err_null_ptr;
     if (m.in_use == 0) {
         return err_invalid_state;
     }
-    if (m.type == c.k_ra8_fs_type_exfat) {
-        return fs_exfat_read.priv_exfat_open(m, p, mode, out);
+    if (m.type == c.ra8_fs_type_exfat) {
+        return fs_exfat_read.exfat_open(m, p, mode, out);
     }
-    var parent = std.mem.zeroes(DirLoc);
+    var parent: DirLoc = .{};
     var leaf: [*:0]const u8 = undefined;
-    const rerr = fs_resolve.priv_resolve_parent(m, p, &parent, &leaf);
+    const rerr = fs_resolve.resolve_parent(m, p, &parent, &leaf);
     if (rerr != ok) {
         return rerr;
     }
     var lba: u64 = 0;
     var off: u32 = 0;
     var entry: [entry_bytes]u8 = @splat(0);
-    const err = fs_lfn_find.priv_dir_lookup_any(m, &parent, leaf, &lba, &off, &entry);
+    const err = fs_lfn_find.dir_lookup_any(m, &parent, leaf, &lba, &off, &entry);
     if (err == ok) {
         return open_existing(m, &entry, lba, off, mode, out);
     }
@@ -246,7 +246,7 @@ pub fn priv_open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_f
     if (mode == mode_read) {
         return err_not_found;
     }
-    // Creation no longer needs an 8.3-representable name: `priv_dir_reserve()`
+    // Creation no longer needs an 8.3-representable name: `dir_reserve()`
     // generates the alias and reserves the chain's slots.
     return create_new(m, &parent, leaf, mode, out);
 }
@@ -263,54 +263,54 @@ fn close_stamp(file: *File) u16 {
     // exFAT keeps its metadata in a checksummed entry set, not one 32-byte
     // directory entry, so the close flush is the same commit every write
     // already performs -- stamp, patch, checksum, write.
-    if (m.type == c.k_ra8_fs_type_exfat) {
-        return fs_exfat_stream.priv_exfat_flush_set(file);
+    if (m.type == c.ra8_fs_type_exfat) {
+        return fs_exfat_stream.exfat_flush_set(file);
     }
-    const sec = fs_fat_bytes.priv_sec_walk();
-    var err = fs_prim.priv_read_sector(m, file.dir_entry_lba, sec);
+    const sec = fs_fat_bytes.sec_walk();
+    var err = fs_prim.read_sector(m, file.dir_entry_lba, sec);
     if (err != ok) {
         return err;
     }
-    fs_time.priv_fat_entry_stamp_write(sec + file.dir_entry_idx);
-    err = fs_prim.priv_write_sector(m, file.dir_entry_lba, sec);
+    fs_time.fat_entry_stamp_write(sec + file.dir_entry_idx);
+    err = fs_prim.write_sector(m, file.dir_entry_lba, sec);
     if (err != ok) {
         return err;
     }
-    return fs_alloc.priv_fsinfo_flush(m);
+    return fs_alloc.fsinfo_flush(m);
 }
 
 /// Close path, under the caller's lock: stamps and flushes a dirty handle,
 /// then frees the slot. Never touches the volume through a handle that is
 /// already closed or whose mount has gone: the dir-entry LBA would be read
 /// against a mount slot that now describes some other card.
-pub fn priv_close_locked(file: ?*File) callconv(.c) u16 {
+pub fn close_locked(file: ?*File) u16 {
     const f = file orelse return err_null_ptr;
     var err = ok;
-    if (f.dirty != 0 and f.in_use != 0) {
+    if (f.dirty and f.in_use != 0) {
         if (f.mount) |m| {
             if (m.in_use != 0) {
                 err = close_stamp(f);
             }
         }
     }
-    f.dirty = 0;
+    f.dirty = false;
     f.in_use = 0;
     f.mount = null;
     return err;
 }
 
 /// Public entry point: open with the lock brackets.
-pub export fn ra8_fs_open(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = priv_open_locked(handle, path, mode, out_file);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_open(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) u16 {
+    fs_lock.lock_acquire();
+    const err = open_locked(handle, path, mode, out_file);
+    fs_lock.lock_release();
     return err;
 }
 
 /// Public entry point: close with the lock brackets.
-pub export fn ra8_fs_close(file: ?*File) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = priv_close_locked(file);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_close(file: ?*File) u16 {
+    fs_lock.lock_acquire();
+    const err = close_locked(file);
+    fs_lock.lock_release();
     return err;
 }

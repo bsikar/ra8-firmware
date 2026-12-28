@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Untrusted-name policy: the pure string decisions behind `ra8_path.h`.
+//! Untrusted-name policy: the pure string decisions for portable path validation.
 //!
 //! Everything here works on slices of caller storage. No filesystem call, no
 //! allocation, no symlink resolution, no global state, so the host tests can
@@ -11,7 +11,7 @@
 const std = @import("std");
 
 /// What the policy can refuse. The ABI file maps each one onto its
-/// `ra8_err.h` code; nothing in here knows those numbers.
+/// interface error code; nothing in here knows those numbers.
 pub const Fault = error{
     /// `cap` was below `Policy.segment_cap_min`.
     CapTooSmall,
@@ -26,7 +26,7 @@ pub const Fault = error{
 
 /// Hard bounds and the alphabet the policy enforces.
 pub const Policy = struct {
-    /// k_ra8_path_segment_cap_min: one character plus its NUL.
+    /// Minimum segment buffer capacity (one character plus NUL): one character plus its NUL.
     pub const segment_cap_min: usize = 2;
     /// Name substituted when a candidate sanitises to nothing usable.
     pub const fallback: []const u8 = "item";
@@ -50,7 +50,7 @@ pub const Policy = struct {
 /// candidate survived untouched and untruncated.
 pub const Segment = struct {
     len: usize,
-    verbatim: bool,
+    verbatim: bool = false,
 };
 
 fn lowerAscii(c: u8) u8 {

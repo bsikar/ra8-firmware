@@ -1,13 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The vocabulary of the Zig side of `fw_mem`: the error codes `ra8_err.h`
-//! publishes and the limits `ra8_slab.h` publishes. Named once here so the
+//! The vocabulary of the Zig side of `fw_mem`: the error codes and slab allocator limits. Named once here so the
 //! membrane and the implementation cannot drift apart from the headers.
 
 const std = @import("std");
 
-/// `ra8_err_t` as `ra8_err.h` spells it: `enum : uint16_t`.
+/// Wire/ABI status code (`u16`).
 pub const Err = enum(u16) {
     ok = 0,
     no_mem = 0x102,
@@ -17,7 +16,7 @@ pub const Err = enum(u16) {
     not_supported = 0x107,
     out_of_range = 0x208,
     null_ptr = 0x504,
-    /// `ra8_err.h` publishes more codes than this library raises, and the page
+    /// Other modules publish additional codes than this library raises, and the page
     /// cache hands its own back through `fw_vmem_get`. They pass through
     /// untouched rather than being collapsed into one of the names above.
     _,
@@ -34,12 +33,56 @@ pub const Err = enum(u16) {
 };
 
 /// `ra8_slab_const_t`.
+pub const Error = error{
+    NoMem,
+    InvalidArg,
+    InvalidState,
+    InvalidSize,
+    NotFound,
+    NotSupported,
+    Busy,
+    OutOfRange,
+    NullPtr,
+    Unknown,
+};
+
+pub fn toError(e: Err) Error!void {
+    return switch (e) {
+        .ok => {},
+        .no_mem => error.NoMem,
+        .invalid_arg => error.InvalidArg,
+        .invalid_state => error.InvalidState,
+        .invalid_size => error.InvalidSize,
+        .not_found => error.NotFound,
+        .not_supported => error.NotSupported,
+        .busy => error.Busy,
+        .out_of_range => error.OutOfRange,
+        .null_ptr => error.NullPtr,
+        else => error.Unknown,
+    };
+}
+
+pub fn fromError(err: Error) Err {
+    return switch (err) {
+        error.NoMem => .no_mem,
+        error.InvalidArg => .invalid_arg,
+        error.InvalidState => .invalid_state,
+        error.InvalidSize => .invalid_size,
+        error.NotFound => .not_found,
+        error.NotSupported => .not_supported,
+        error.Busy => .busy,
+        error.OutOfRange => .out_of_range,
+        error.NullPtr => .null_ptr,
+        error.Unknown => .invalid_state,
+    };
+}
+
 pub const SlabLimits = struct {
-    /// `k_ra8_slab_nil`: freelist terminator.
+    /// `SlabLimits.nil`: freelist terminator.
     pub const nil: u32 = 0xFFFF_FFFF;
-    /// `k_ra8_slab_min_cell_bytes`: a cell must hold one index.
+    /// `SlabLimits.min_cell_bytes`: a cell must hold one index.
     pub const min_cell_bytes: u32 = 4;
-    /// `k_ra8_slab_align_bytes`: required cell-size and buffer alignment.
+    /// `SlabLimits.align_bytes`: required cell-size and buffer alignment.
     pub const align_bytes: u32 = 4;
 };
 

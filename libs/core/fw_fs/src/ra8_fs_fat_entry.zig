@@ -4,7 +4,7 @@
 //! FAT entry access: read or write one FAT entry for any of the four flavours,
 //! plus the cluster-to-LBA mapping.
 //!
-//! Port of the FAT entry layer of sibling Zig modules, which this slice empties and
+//! Pure-Zig FAT/exFAT implementation.
 //! removes. MS FAT spec v1.03, Dec 6 2000; NASA Rules 2/3/5/7: one static
 //! scratch sector (two when a FAT12 entry straddles a sector boundary), zero
 //! malloc, every loop bounded by the mount geometry.
@@ -14,32 +14,32 @@
 //! uses. The two scratch sectors below carry the old arena roles locally.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const prim = @import("ra8_fs_fat_prim.zig");
 const core = @import("ra8_fs_fat_core.zig");
 /// Scratch sectors, the same fixed-role discipline the C arena uses: one
 /// buffer for the entry sector, a second when a FAT12 entry straddles two
 /// sectors. Static because 4 KiB frames do not belong on firmware stacks.
-var scratch_sector = std.mem.zeroes([c.k_ra8_fs_sector_max]u8);
-var scratch_sector2 = std.mem.zeroes([c.k_ra8_fs_sector_max]u8);
+var scratch_sector: [c.ra8_fs_sector_max]u8 = @splat(0);
+var scratch_sector2: [c.ra8_fs_sector_max]u8 = @splat(0);
 
 const alloc = @import("ra8_fs_alloc.zig");
 
 const Mount = c.FsMount;
-pub const ok: u16 = c.k_ra8_ok;
-const first_data: u32 = c.k_cluster_first_data;
-const fat12_value_mask: u16 = c.k_fat12_value_mask;
-const fat12_low_nibble_mask: u16 = c.k_fat12_low_nibble_mask;
-const fat12_high_nibble_mask: u16 = c.k_fat12_high_nibble_mask;
-const fat32_mask: u32 = c.k_cluster_mask_fat32;
-const word_mask: u16 = c.k_word_mask;
+pub const ok: u16 = c.ra8_ok;
+const first_data: u32 = c.cluster_first_data;
+const fat12_value_mask: u16 = c.fat12_value_mask;
+const fat12_low_nibble_mask: u16 = c.fat12_low_nibble_mask;
+const fat12_high_nibble_mask: u16 = c.fat12_high_nibble_mask;
+const fat32_mask: u32 = c.cluster_mask_fat32;
+const word_mask: u16 = c.word_mask;
 
 fn fatSectorRead(m: *const Mount, lba: u64, buf: [*]u8) u16 {
-    return alloc.priv_fat_sector_read(@ptrCast(m), lba, @ptrCast(buf));
+    return alloc.fat_sector_read(@ptrCast(m), lba, @ptrCast(buf));
 }
 
 fn fatSectorWrote(m: *const Mount, buf: [*]const u8, lba: u64) void {
-    alloc.priv_fat_sector_wrote(@ptrCast(m), @ptrCast(buf), lba);
+    alloc.fat_sector_wrote(@ptrCast(m), @ptrCast(buf), lba);
 }
 
 /// Byte offset of a cluster's FAT entry inside the FAT region. exFAT and FAT32
@@ -47,10 +47,10 @@ fn fatSectorWrote(m: *const Mount, buf: [*]const u8, lba: u64) void {
 /// product exceeds 32 bits, which is why this returns 64 bits.
 fn fatEntryOffset(m: *const Mount, cluster: u32) u64 {
     const clus: u64 = cluster;
-    if (m.*.type == c.k_ra8_fs_type_fat12) {
+    if (m.*.type == c.ra8_fs_type_fat12) {
         return clus + clus / 2;
     }
-    if (m.*.type == c.k_ra8_fs_type_fat16) {
+    if (m.*.type == c.ra8_fs_type_fat16) {
         return clus * 2;
     }
     return clus * 4;
@@ -61,14 +61,14 @@ fn fatEntryOffset(m: *const Mount, cluster: u32) u64 {
 /// sector; FAT32's top four bits are reserved and masked off, while exFAT
 /// entries are full 32-bit values, because masking there would fold the
 /// end-of-chain marker 0xFFFFFFFF down to 0x0FFFFFFF.
-pub export fn priv_fat_get(m: *const Mount, cluster: u32, out_value: *u32) callconv(.c) u16 {
-    const bps64: u64 = prim.priv_bps(m);
-    if (bps64 == 0 or cluster < c.k_cluster_first_data or (cluster - c.k_cluster_first_data) >= m.*.count_of_clusters) {
-        return c.k_ra8_err_protocol_error;
+pub fn fat_get(m: *const Mount, cluster: u32, out_value: *u32) u16 {
+    const bps64: u64 = prim.bps(m);
+    if (bps64 == 0 or cluster < c.cluster_first_data or (cluster - c.cluster_first_data) >= m.*.count_of_clusters) {
+        return c.ra8_err_protocol_error;
     }
     const fat_offset = fatEntryOffset(m, cluster);
     const sec_rel = fat_offset / bps64;
-    if (sec_rel >= m.*.fat_size_sectors) return c.k_ra8_err_protocol_error;
+    if (sec_rel >= m.*.fat_size_sectors) return c.ra8_err_protocol_error;
     const sec_num: u64 = m.*.first_fat_lba + sec_rel;
     const sec_off: u32 = @intCast(fat_offset % bps64);
 
@@ -79,13 +79,13 @@ pub export fn priv_fat_get(m: *const Mount, cluster: u32, out_value: *u32) callc
     }
 
     var v: u32 = 0;
-    if (m.*.type == c.k_ra8_fs_type_fat12) {
+    if (m.*.type == c.ra8_fs_type_fat12) {
         const b0: u8 = buf[sec_off];
         var b1: u8 = 0;
         if (sec_off + 1 < bps64) {
             b1 = buf[sec_off + 1];
         } else {
-            if (sec_rel + 1 >= m.*.fat_size_sectors) return c.k_ra8_err_protocol_error;
+            if (sec_rel + 1 >= m.*.fat_size_sectors) return c.ra8_err_protocol_error;
             const buf2: [*]u8 = &scratch_sector2;
             const err2 = fatSectorRead(m, sec_num + 1, buf2);
             if (err2 != ok) {
@@ -99,12 +99,12 @@ pub export fn priv_fat_get(m: *const Mount, cluster: u32, out_value: *u32) callc
         } else {
             v = @as(u32, raw) & fat12_value_mask;
         }
-    } else if (m.*.type == c.k_ra8_fs_type_fat16) {
-        v = prim.priv_rd16(buf + sec_off);
-    } else if (m.*.type == c.k_ra8_fs_type_exfat) {
-        v = prim.priv_rd32(buf + sec_off);
+    } else if (m.*.type == c.ra8_fs_type_fat16) {
+        v = prim.rd16(buf + sec_off);
+    } else if (m.*.type == c.ra8_fs_type_exfat) {
+        v = prim.rd32(buf + sec_off);
     } else {
-        v = prim.priv_rd32(buf + sec_off) & fat32_mask;
+        v = prim.rd32(buf + sec_off) & fat32_mask;
     }
 
     out_value.* = v;
@@ -115,7 +115,7 @@ pub export fn priv_fat_get(m: *const Mount, cluster: u32, out_value: *u32) callc
 /// entry straddles, and refresh the cache so a later read of either is served
 /// from memory rather than the device.
 fn fat12Store(m: *const Mount, buf: [*]u8, buf2: [*]u8, sec_num: u64, straddle: bool) u16 {
-    var err = prim.priv_write_sector(m, sec_num, buf);
+    var err = prim.write_sector(m, sec_num, buf);
     if (err != ok) {
         return err;
     }
@@ -123,7 +123,7 @@ fn fat12Store(m: *const Mount, buf: [*]u8, buf2: [*]u8, sec_num: u64, straddle: 
     if (!straddle) {
         return ok;
     }
-    err = prim.priv_write_sector(m, sec_num + 1, buf2);
+    err = prim.write_sector(m, sec_num + 1, buf2);
     if (err != ok) {
         return err;
     }
@@ -133,7 +133,7 @@ fn fat12Store(m: *const Mount, buf: [*]u8, buf2: [*]u8, sec_num: u64, straddle: 
 
 /// Write a FAT12 entry, handling sector-straddling 12-bit packing.
 fn fat12SetOne(m: *const Mount, sec_num: u64, sec_off: u32, cluster: u32, value: u32) u16 {
-    const bps = prim.priv_bps(m);
+    const bps = prim.bps(m);
     const buf: [*]u8 = &scratch_sector;
     const buf2: [*]u8 = &scratch_sector2;
     var straddle = false;
@@ -175,8 +175,8 @@ fn fat16SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
     if (err != ok) {
         return err;
     }
-    prim.priv_wr16(buf + sec_off, @truncate(value & word_mask));
-    const werr = prim.priv_write_sector(m, sec_num, buf);
+    prim.wr16(buf + sec_off, @truncate(value & word_mask));
+    const werr = prim.write_sector(m, sec_num, buf);
     if (werr != ok) {
         return werr;
     }
@@ -191,9 +191,9 @@ fn fat32SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
     if (err != ok) {
         return err;
     }
-    const prev = prim.priv_rd32(buf + sec_off) & ~fat32_mask;
-    core.priv_wr32(buf + sec_off, (value & fat32_mask) | prev);
-    const werr = prim.priv_write_sector(m, sec_num, buf);
+    const prev = prim.rd32(buf + sec_off) & ~fat32_mask;
+    core.wr32(buf + sec_off, (value & fat32_mask) | prev);
+    const werr = prim.write_sector(m, sec_num, buf);
     if (werr != ok) {
         return werr;
     }
@@ -211,8 +211,8 @@ fn exfatFatSetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
     if (err != ok) {
         return err;
     }
-    core.priv_wr32(buf + sec_off, value);
-    const werr = prim.priv_write_sector(m, sec_num, buf);
+    core.wr32(buf + sec_off, value);
+    const werr = prim.write_sector(m, sec_num, buf);
     if (werr != ok) {
         return werr;
     }
@@ -221,24 +221,24 @@ fn exfatFatSetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
 }
 
 /// Write one FAT entry into every FAT copy on the volume.
-pub export fn priv_fat_set(m: *const Mount, cluster: u32, value: u32) callconv(.c) u16 {
-    const bps64: u64 = prim.priv_bps(m);
-    if (bps64 == 0 or cluster < c.k_cluster_first_data or (cluster - c.k_cluster_first_data) >= m.*.count_of_clusters) {
-        return c.k_ra8_err_protocol_error;
+pub fn fat_set(m: *const Mount, cluster: u32, value: u32) u16 {
+    const bps64: u64 = prim.bps(m);
+    if (bps64 == 0 or cluster < c.cluster_first_data or (cluster - c.cluster_first_data) >= m.*.count_of_clusters) {
+        return c.ra8_err_protocol_error;
     }
     const fat_offset = fatEntryOffset(m, cluster);
     const sec_rel = fat_offset / bps64;
-    if (sec_rel >= m.*.fat_size_sectors) return c.k_ra8_err_protocol_error;
+    if (sec_rel >= m.*.fat_size_sectors) return c.ra8_err_protocol_error;
     var i: u32 = 0;
     while (i < m.*.num_fats) : (i += 1) {
         const fat_base: u64 = m.*.first_fat_lba + @as(u64, i) * m.*.fat_size_sectors;
         const sec_num: u64 = fat_base + sec_rel;
         const sec_off: u32 = @intCast(fat_offset % bps64);
-        const err = if (m.*.type == c.k_ra8_fs_type_fat12)
+        const err = if (m.*.type == c.ra8_fs_type_fat12)
             fat12SetOne(m, sec_num, sec_off, cluster, value)
-        else if (m.*.type == c.k_ra8_fs_type_fat16)
+        else if (m.*.type == c.ra8_fs_type_fat16)
             fat16SetOne(m, sec_num, sec_off, value)
-        else if (m.*.type == c.k_ra8_fs_type_exfat)
+        else if (m.*.type == c.ra8_fs_type_exfat)
             exfatFatSetOne(m, sec_num, sec_off, value)
         else
             fat32SetOne(m, sec_num, sec_off, value);
@@ -250,8 +250,8 @@ pub export fn priv_fat_set(m: *const Mount, cluster: u32, value: u32) callconv(.
 }
 
 /// LBA of the first sector of a cluster. Cluster numbering starts at
-/// `k_cluster_first_data` (= 2), so cluster 2 is the first data sector.
-pub fn priv_cluster_to_lba(m: *const Mount, cluster: u32) callconv(.c) u64 {
+/// `cluster_first_data` (= 2), so cluster 2 is the first data sector.
+pub fn cluster_to_lba(m: *const Mount, cluster: u32) u64 {
     // The C computes this in uint64 and wraps: cluster < 2 wraps the
     // subtraction and a huge product wraps the multiply. Match it.
     return m.*.first_data_lba +% ((@as(u64, cluster) -% first_data) *% m.*.sectors_per_cluster);

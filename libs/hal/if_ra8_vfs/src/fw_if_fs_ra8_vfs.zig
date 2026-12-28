@@ -191,7 +191,7 @@ inline fn pathB(state: *State) [*:0]const u8 {
     return @ptrCast(&state.path_b);
 }
 
-fn internalStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) callconv(.c) u16 {
+fn vfsStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) callconv(.c) u16 {
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
     if (built != core.ok) return built;
@@ -214,7 +214,7 @@ fn dirCursor(directory_state: ?*anyopaque) *core.DirectoryState {
     return @ptrFromInt(core.dirCursorBase(@intFromPtr(directory_state)));
 }
 
-fn internalDirOpen(
+fn vfsDirOpen(
     ctx: ?*anyopaque,
     path: [*:0]const u8,
     directory_state: ?*anyopaque,
@@ -243,7 +243,7 @@ fn internalDirOpen(
     );
 }
 
-fn internalDirNext(
+fn vfsDirNext(
     ctx: ?*anyopaque,
     directory_state: ?*anyopaque,
     out: *core.DirentValue,
@@ -252,7 +252,7 @@ fn internalDirNext(
     _ = ctx;
     if (directory_state == null) return core.err_null_ptr;
     const directory = dirCursor(directory_state);
-    var native: core.NativeDirent = std.mem.zeroes(core.NativeDirent);
+    var native: core.NativeDirent = core.NativeDirent{};
     const err = ra8_io_vfs_dir_next(&directory.native, &native, out_entry);
     if (err != core.ok) return err;
     if (!out_entry.*) return err;
@@ -269,7 +269,7 @@ fn internalDirNext(
     return core.ok;
 }
 
-fn internalDirClose(ctx: ?*anyopaque, directory_state: ?*anyopaque) callconv(.c) u16 {
+fn vfsDirClose(ctx: ?*anyopaque, directory_state: ?*anyopaque) callconv(.c) u16 {
     _ = ctx;
     if (directory_state == null) return core.err_null_ptr;
     const directory = dirCursor(directory_state);
@@ -281,7 +281,7 @@ fn internalListEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque)
     bridge.entry(name, attr, size);
 }
 
-fn internalListdir(
+fn vfsListdir(
     ctx: ?*anyopaque,
     path: [*:0]const u8,
     max_entries: u32,
@@ -315,19 +315,19 @@ fn pathOp(
     return operation(pathA(state));
 }
 
-fn internalMkdir(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
+fn vfsMkdir(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_mkdir);
 }
 
-fn internalUnlink(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
+fn vfsUnlink(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_unlink);
 }
 
-fn internalRmdir(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
+fn vfsRmdir(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_rmdir);
 }
 
-fn internalRename(
+fn vfsRename(
     ctx: ?*anyopaque,
     old_path: [*:0]const u8,
     new_path: [*:0]const u8,
@@ -342,7 +342,7 @@ fn internalRename(
     return ra8_io_vfs_rename(pathA(state), pathB(state));
 }
 
-fn internalSpace(ctx: ?*anyopaque, out: *core.Space) callconv(.c) u16 {
+fn vfsSpace(ctx: ?*anyopaque, out: *core.Space) callconv(.c) u16 {
     const state = adapter(ctx);
     var native: core.NativeSpace = .{};
     const result = ra8_io_vfs_free_space(@ptrCast(&state.mount_name), &native);
@@ -355,7 +355,7 @@ fn internalSpace(ctx: ?*anyopaque, out: *core.Space) callconv(.c) u16 {
 
 // Stream operations.
 
-fn internalOpen(
+fn vfsOpen(
     ctx: ?*anyopaque,
     path: [*:0]const u8,
     mode: u8,
@@ -385,7 +385,7 @@ fn internalOpen(
     return ra8_io_vfs_open(pathA(state), native_mode, &file.native);
 }
 
-fn internalRead(
+fn vfsRead(
     ctx: ?*anyopaque,
     file_state: ?*anyopaque,
     dst: [*]u8,
@@ -397,7 +397,7 @@ fn internalRead(
     return ra8_fs_read(file.native, dst, cap, out_read);
 }
 
-fn internalWrite(
+fn vfsWrite(
     ctx: ?*anyopaque,
     file_state: ?*anyopaque,
     src: [*]const u8,
@@ -411,25 +411,25 @@ fn internalWrite(
     return result;
 }
 
-fn internalSeek(ctx: ?*anyopaque, file_state: ?*anyopaque, offset: u64) callconv(.c) u16 {
+fn vfsSeek(ctx: ?*anyopaque, file_state: ?*anyopaque, offset: u64) callconv(.c) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     return ra8_fs_seek(file.native, offset);
 }
 
-fn internalTell(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: *u64) callconv(.c) u16 {
+fn vfsTell(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: *u64) callconv(.c) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     return ra8_fs_tell(file.native, out_offset);
 }
 
-fn internalSize(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: *u64) callconv(.c) u16 {
+fn vfsSize(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: *u64) callconv(.c) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     return ra8_fs_size(file.native, out_size);
 }
 
-fn internalClose(ctx: ?*anyopaque, file_state: ?*anyopaque) callconv(.c) u16 {
+fn vfsClose(ctx: ?*anyopaque, file_state: ?*anyopaque) callconv(.c) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     const result = ra8_fs_close(file.native);
@@ -447,10 +447,10 @@ fn stageOpen(state: *State, txn: *core.TransactionState) u16 {
         const named = core.stagePath(&txn.destination, state.transaction_id, &txn.stage);
         if (named != core.ok) return named;
         var stage_stat: core.Stat = .{};
-        const stated = internalStat(state, @ptrCast(&txn.stage), &stage_stat);
+        const stated = vfsStat(state, @ptrCast(&txn.stage), &stage_stat);
         if (stated != core.ok) return stated;
         if (stage_stat.exists) continue;
-        const opened = internalOpen(
+        const opened = vfsOpen(
             state,
             @ptrCast(&txn.stage),
             core.open_write_truncate,
@@ -467,7 +467,7 @@ fn stageOpen(state: *State, txn: *core.TransactionState) u16 {
     return core.err_no_mem;
 }
 
-fn internalTxnBegin(
+fn vfsTxnBegin(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     state_bytes: u32,
@@ -478,7 +478,7 @@ fn internalTxnBegin(
     if (policy != core.txn_create_new) return core.err_not_supported;
     const state = adapter(ctx);
     var destination_stat: core.Stat = .{};
-    const stated = internalStat(state, destination, &destination_stat);
+    const stated = vfsStat(state, destination, &destination_stat);
     if (stated != core.ok) return stated;
     if (destination_stat.exists) return core.err_exists;
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
@@ -489,7 +489,7 @@ fn internalTxnBegin(
     return stageOpen(state, txn);
 }
 
-fn internalTxnWrite(
+fn vfsTxnWrite(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     src: [*]const u8,
@@ -498,10 +498,10 @@ fn internalTxnWrite(
 ) callconv(.c) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (!txn.writer_open) return core.err_invalid_state;
-    return internalWrite(ctx, &txn.file_state, src, length, out_written);
+    return vfsWrite(ctx, &txn.file_state, src, length, out_written);
 }
 
-fn internalTxnSeek(
+fn vfsTxnSeek(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     offset: u64,
@@ -509,13 +509,13 @@ fn internalTxnSeek(
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (!txn.writer_open) return core.err_invalid_state;
     var size: u64 = 0;
-    const sized = internalSize(ctx, &txn.file_state, &size);
+    const sized = vfsSize(ctx, &txn.file_state, &size);
     if (sized != core.ok) return sized;
     if (offset > size) return core.err_invalid_size;
-    return internalSeek(ctx, &txn.file_state, offset);
+    return vfsSeek(ctx, &txn.file_state, offset);
 }
 
-fn internalTxnValidate(
+fn vfsTxnValidate(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     validator: ValidateFn,
@@ -523,10 +523,10 @@ fn internalTxnValidate(
 ) callconv(.c) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (!txn.writer_open) return core.err_invalid_state;
-    const closed = internalClose(ctx, &txn.file_state);
+    const closed = vfsClose(ctx, &txn.file_state);
     txn.writer_open = false;
     if (closed != core.ok) return closed;
-    const opened = internalOpen(
+    const opened = vfsOpen(
         ctx,
         @ptrCast(&txn.stage),
         core.open_read,
@@ -535,7 +535,7 @@ fn internalTxnValidate(
     );
     if (opened != core.ok) return opened;
     var staged = File{
-        .iface = &s_stream_iface,
+        .iface = &vfs_stream_iface,
         .ctx = ctx,
         .state = &txn.file_state,
         .state_bytes = @sizeOf(core.FileState),
@@ -547,14 +547,14 @@ fn internalTxnValidate(
     return shut;
 }
 
-fn internalTxnCommit(
+fn vfsTxnCommit(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     out_published: *bool,
 ) callconv(.c) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (txn.writer_open or !txn.stage_exists) return core.err_invalid_state;
-    const renamed = internalRename(ctx, @ptrCast(&txn.stage), @ptrCast(&txn.destination), false);
+    const renamed = vfsRename(ctx, @ptrCast(&txn.stage), @ptrCast(&txn.destination), false);
     if (renamed == core.ok) {
         txn.stage_exists = false;
         out_published.* = true;
@@ -562,15 +562,15 @@ fn internalTxnCommit(
     return renamed;
 }
 
-fn internalTxnAbort(ctx: ?*anyopaque, transaction_state: ?*anyopaque) callconv(.c) u16 {
+fn vfsTxnAbort(ctx: ?*anyopaque, transaction_state: ?*anyopaque) callconv(.c) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     var first: u16 = core.ok;
     if (txn.writer_open) {
-        first = internalClose(ctx, &txn.file_state);
+        first = vfsClose(ctx, &txn.file_state);
         txn.writer_open = false;
     }
     if (txn.stage_exists) {
-        const removed = internalUnlink(ctx, @ptrCast(&txn.stage));
+        const removed = vfsUnlink(ctx, @ptrCast(&txn.stage));
         if (first == core.ok) first = removed;
         if (removed == core.ok) txn.stage_exists = false;
     }
@@ -579,37 +579,37 @@ fn internalTxnAbort(ctx: ?*anyopaque, transaction_state: ?*anyopaque) callconv(.
 
 // The three immutable vtables.
 
-const s_namespace_iface = NamespaceIface{
-    .stat = &internalStat,
-    .listdir = &internalListdir,
-    .dir_open = &internalDirOpen,
-    .dir_next = &internalDirNext,
-    .dir_close = &internalDirClose,
-    .mkdir = &internalMkdir,
-    .unlink = &internalUnlink,
-    .rmdir = &internalRmdir,
-    .rename = &internalRename,
-    .space = &internalSpace,
+const vfs_namespace_iface = NamespaceIface{
+    .stat = &vfsStat,
+    .listdir = &vfsListdir,
+    .dir_open = &vfsDirOpen,
+    .dir_next = &vfsDirNext,
+    .dir_close = &vfsDirClose,
+    .mkdir = &vfsMkdir,
+    .unlink = &vfsUnlink,
+    .rmdir = &vfsRmdir,
+    .rename = &vfsRename,
+    .space = &vfsSpace,
 };
 
-const s_stream_iface = StreamIface{
-    .open = &internalOpen,
-    .read = &internalRead,
-    .write = &internalWrite,
-    .seek = &internalSeek,
-    .tell = &internalTell,
-    .size = &internalSize,
+const vfs_stream_iface = StreamIface{
+    .open = &vfsOpen,
+    .read = &vfsRead,
+    .write = &vfsWrite,
+    .seek = &vfsSeek,
+    .tell = &vfsTell,
+    .size = &vfsSize,
     .sync = null,
-    .close = &internalClose,
+    .close = &vfsClose,
 };
 
-const s_transaction_iface = TransactionIface{
-    .begin = &internalTxnBegin,
-    .write = &internalTxnWrite,
-    .seek = &internalTxnSeek,
-    .validate = &internalTxnValidate,
-    .commit = &internalTxnCommit,
-    .abort = &internalTxnAbort,
+const vfs_transaction_iface = TransactionIface{
+    .begin = &vfsTxnBegin,
+    .write = &vfsTxnWrite,
+    .seek = &vfsTxnSeek,
+    .validate = &vfsTxnValidate,
+    .commit = &vfsTxnCommit,
+    .abort = &vfsTxnAbort,
 };
 
 // Binding.
@@ -642,7 +642,7 @@ pub export fn fw_fs_ra8_vfs_init(
     out: ?*Fs,
     state_arg: ?*State,
     cfg_arg: ?*const Config,
-) callconv(.c) u16 {
+) u16 {
     if (out == null) return core.err_null_ptr;
     if (state_arg == null) return core.err_null_ptr;
     if (cfg_arg == null) return core.err_null_ptr;
@@ -671,9 +671,9 @@ pub export fn fw_fs_ra8_vfs_init(
     );
     return fw_fs_bind(
         out.?,
-        &s_namespace_iface,
-        &s_stream_iface,
-        &s_transaction_iface,
+        &vfs_namespace_iface,
+        &vfs_stream_iface,
+        &vfs_transaction_iface,
         state,
         &caps,
     );
@@ -697,3 +697,129 @@ comptime {
     std.debug.assert(@offsetOf(State, "directory_workspace_bytes") ==
         @offsetOf(State, "mount") + ptr);
 }
+
+const if_api = @import("fw_if_api");
+pub const ZigVfs = if_api.Vfs;
+pub const ZigError = if_api.Error;
+
+/// Native Zig vtable `Vfs` DI seam adapter over an initialized `State`
+/// (`[]const u8` paths, `!T` error unions).
+pub const ZigVfsAdapter = struct {
+    state: *State,
+
+    pub fn asVfs(self: *ZigVfsAdapter) ZigVfs {
+        return ZigVfs.init(self);
+    }
+
+    fn pathZ(buf: *[core.path_cap]u8, path: []const u8) ZigError![*:0]const u8 {
+        if (path.len >= core.path_cap) return error.InvalidSize;
+        if (std.mem.indexOfScalar(u8, path, 0) != null) return error.InvalidArg;
+        @memcpy(buf[0..path.len], path);
+        buf[path.len] = 0;
+        return buf[0..path.len :0].ptr;
+    }
+
+    pub fn stat(self: *ZigVfsAdapter, path: []const u8) ZigError!core.Stat {
+        var buf: [core.path_cap]u8 = undefined;
+        const p = try pathZ(&buf, path);
+        var out: core.Stat = .{};
+        try if_api.err_mod.fromCode(vfsStat(self.state, p, &out));
+        return out;
+    }
+
+    pub fn open(
+        self: *ZigVfsAdapter,
+        path: []const u8,
+        mode: if_api.vfs.OpenMode,
+        workspace: []u8,
+    ) ZigError!if_api.vfs.FileHandle {
+        if (workspace.len > std.math.maxInt(u32)) return error.InvalidSize;
+        var buf: [core.path_cap]u8 = undefined;
+        const p = try pathZ(&buf, path);
+        try if_api.err_mod.fromCode(vfsOpen(
+            self.state,
+            p,
+            @backingInt(mode),
+            if (workspace.len > 0) @ptrCast(workspace.ptr) else null,
+            @intCast(workspace.len),
+        ));
+        const HandleBridge = struct {
+            fn readFn(ctx: *anyopaque, dst: []u8) ZigError!usize {
+                if (dst.len > std.math.maxInt(u32)) return error.InvalidSize;
+                var got: u32 = 0;
+                try if_api.err_mod.fromCode(vfsRead(null, ctx, dst.ptr, @intCast(dst.len), &got));
+                return got;
+            }
+            fn writeFn(ctx: *anyopaque, src: []const u8) ZigError!usize {
+                if (src.len > std.math.maxInt(u32)) return error.InvalidSize;
+                var wrote: u32 = 0;
+                try if_api.err_mod.fromCode(vfsWrite(null, ctx, src.ptr, @intCast(src.len), &wrote));
+                return wrote;
+            }
+            fn seekFn(ctx: *anyopaque, offset: u64) ZigError!void {
+                return if_api.err_mod.fromCode(vfsSeek(null, ctx, offset));
+            }
+            fn tellFn(ctx: *anyopaque) ZigError!u64 {
+                var pos: u64 = 0;
+                try if_api.err_mod.fromCode(vfsTell(null, ctx, &pos));
+                return pos;
+            }
+            fn sizeFn(ctx: *anyopaque) ZigError!u64 {
+                var sz: u64 = 0;
+                try if_api.err_mod.fromCode(vfsSize(null, ctx, &sz));
+                return sz;
+            }
+            fn syncFn(_: *anyopaque) ZigError!void {
+                return;
+            }
+            fn closeFn(ctx: *anyopaque) ZigError!void {
+                return if_api.err_mod.fromCode(vfsClose(null, ctx));
+            }
+            const vtable: if_api.vfs.FileHandle.VTable = .{
+                .read = readFn,
+                .write = writeFn,
+                .seek = seekFn,
+                .tell = tellFn,
+                .size = sizeFn,
+                .sync = syncFn,
+                .close = closeFn,
+            };
+        };
+        return .{
+            .ptr = @ptrCast(workspace.ptr),
+            .vtable = &HandleBridge.vtable,
+        };
+    }
+
+    pub fn mkdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
+        var buf: [core.path_cap]u8 = undefined;
+        const p = try pathZ(&buf, path);
+        return if_api.err_mod.fromCode(vfsMkdir(self.state, p));
+    }
+
+    pub fn unlink(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
+        var buf: [core.path_cap]u8 = undefined;
+        const p = try pathZ(&buf, path);
+        return if_api.err_mod.fromCode(vfsUnlink(self.state, p));
+    }
+
+    pub fn rmdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
+        var buf: [core.path_cap]u8 = undefined;
+        const p = try pathZ(&buf, path);
+        return if_api.err_mod.fromCode(vfsRmdir(self.state, p));
+    }
+
+    pub fn rename(self: *ZigVfsAdapter, old_path: []const u8, new_path: []const u8, replace: bool) ZigError!void {
+        var old_buf: [core.path_cap]u8 = undefined;
+        var new_buf: [core.path_cap]u8 = undefined;
+        const op = try pathZ(&old_buf, old_path);
+        const np = try pathZ(&new_buf, new_path);
+        return if_api.err_mod.fromCode(vfsRename(self.state, op, np, replace));
+    }
+
+    pub fn space(self: *ZigVfsAdapter) ZigError!core.Space {
+        var sp: core.Space = .{};
+        try if_api.err_mod.fromCode(vfsSpace(self.state, &sp));
+        return sp;
+    }
+};

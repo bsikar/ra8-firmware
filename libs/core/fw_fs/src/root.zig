@@ -4,7 +4,8 @@
 //! Root of the `fw_fs` archive: pure-Zig filesystem modules with direct
 //! sibling imports and public `ra8_fs_*` ABI exports.
 
-pub const c = @import("fs_api.zig");
+pub const c = @import("standalone_fs_types.zig");
+const compat_exports = @import("compat_exports.zig");
 pub const lock = @import("ra8_fs_lock.zig");
 pub const exfat_label = @import("ra8_fs_exfat_label.zig");
 pub const attr = @import("ra8_fs_attr.zig");
@@ -48,6 +49,7 @@ pub const fat_bytes = @import("ra8_fs_fat_bytes.zig");
 pub const fat_mount = @import("ra8_fs_fat_mount.zig");
 
 comptime {
+    _ = compat_exports;
     _ = lock;
     _ = exfat_label;
     _ = attr;

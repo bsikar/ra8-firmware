@@ -21,11 +21,11 @@ const data_lba: u64 = 1000;
 const eoc: u32 = 0xFFFFFFF8;
 const disk_sectors: usize = 8;
 
-const ok: u16 = c.k_ra8_ok;
-const err_not_supported: u16 = c.k_ra8_err_not_supported;
-const err_not_found: u16 = c.k_ra8_err_not_found;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_no_mem: u16 = c.k_ra8_err_no_mem;
+const ok: u16 = c.ra8_ok;
+const err_not_supported: u16 = c.ra8_err_not_supported;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_no_mem: u16 = c.ra8_err_no_mem;
 
 // fakes
 
@@ -48,9 +48,9 @@ fn reset() void {
     lookup_err = 0;
     lookup_strm = @splat(0);
     lookup_attr = 0;
-    @memset(&fs.fat_state.g_fs_scratch, 0);
+    @memset(&fs.fat_state.fs_scratch, 0);
 }
-var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
+var sec_buf: *[c.ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 
 /// The fake FAT: a small array served as raw 4-byte-entry sectors, indexed
 /// `fat[cluster - 2]` so entry 0 is the first data cluster, matching how the
@@ -96,8 +96,8 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callco
 // helpers
 
 fn mount() c.FsMount {
-    var m = std.mem.zeroes(c.FsMount);
-    m.type = c.k_ra8_fs_type_exfat;
+    var m: c.FsMount = .{};
+    m.type = c.ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
     m.backend.write_block = write_block_backend;
@@ -107,7 +107,7 @@ fn mount() c.FsMount {
     m.fat_size_sectors = fat_secs;
     m.num_fats = 1;
     m.count_of_clusters = 16;
-    al.priv_fat_cache_reset();
+    al.fat_cache_reset();
     m.root_cluster = 2;
     return m;
 }
@@ -151,11 +151,11 @@ fn stageSet(sector: *[bps]u8, idx: usize, name: []const u8, attr: u8, first: u32
     sector[base + 1] = 2;
     sector[base + 3 + 32] = @intCast(name.len);
     sector[base + 4] = attr;
-    _ = fs.exfat_write.priv_exfat_set_checksum(@ptrCast(&sector[base]), 96);
+    _ = fs.exfat_write.exfat_set_checksum(@ptrCast(&sector[base]), 96);
 }
 
-fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+fn needleFor(comptime name: []const u8) [c.exfat_name_cap]u16 {
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     for (name, 0..) |ch, i| units[i] = ch;
     return units;
 }
@@ -175,10 +175,10 @@ test "parse_volume reads the exFAT VBR into the mount" {
     wr32(&vbr, 0x5C, 1234); // cluster count
     wr32(&vbr, 0x60, 2); // root cluster
     wr64(&vbr, 72, 9999); // volume length
-    @memcpy(fs.fat_state.g_fs_scratch[0..bps], &vbr);
+    @memcpy(fs.fat_state.fs_scratch[0..bps], &vbr);
     var m = mount();
-    try std.testing.expectEqual(ok, ex.priv_parse_volume(&m));
-    try std.testing.expectEqual(c.k_ra8_fs_type_exfat, m.type);
+    try std.testing.expectEqual(ok, ex.parse_volume(&m));
+    try std.testing.expectEqual(c.ra8_fs_type_exfat, m.type);
     try std.testing.expectEqual(@as(u32, 1), m.sectors_per_cluster);
     try std.testing.expectEqual(@as(u32, 1), m.num_fats);
     try std.testing.expectEqual(@as(u32, 32), m.fat_size_sectors);
@@ -192,24 +192,24 @@ test "parse_volume reads the exFAT VBR into the mount" {
 
 test "parse_volume falls back to the BPB when the signature is not exFAT" {
     reset();
-    fs.fat_state.g_fs_scratch[0] = 0xEB;
-    fs.fat_state.g_fs_scratch[1] = 0x3C;
-    fs.fat_state.g_fs_scratch[2] = 0x90;
-    @memcpy(fs.fat_state.g_fs_scratch[3..11], "MSDOS5.0");
-    fs.fat_state.g_fs_scratch[0x0B] = 0x00; // 512-byte sectors
-    fs.fat_state.g_fs_scratch[0x0C] = 0x02;
-    fs.fat_state.g_fs_scratch[0x0D] = 1; // one sector per cluster
-    fs.fat_state.g_fs_scratch[0x0E] = 1; // reserved sectors
-    fs.fat_state.g_fs_scratch[0x10] = 2; // two FATs
-    fs.fat_state.g_fs_scratch[0x13] = 0x00; // 4096 total sectors
-    fs.fat_state.g_fs_scratch[0x14] = 0x10;
-    fs.fat_state.g_fs_scratch[0x15] = 0xF8; // media descriptor
-    fs.fat_state.g_fs_scratch[0x16] = 8; // sectors per FAT
-    @memcpy(fs.fat_state.g_fs_scratch[0x36..0x3E], "FAT16   ");
-    fs.fat_state.g_fs_scratch[510] = 0x55;
-    fs.fat_state.g_fs_scratch[511] = 0xAA;
+    fs.fat_state.fs_scratch[0] = 0xEB;
+    fs.fat_state.fs_scratch[1] = 0x3C;
+    fs.fat_state.fs_scratch[2] = 0x90;
+    @memcpy(fs.fat_state.fs_scratch[3..11], "MSDOS5.0");
+    fs.fat_state.fs_scratch[0x0B] = 0x00; // 512-byte sectors
+    fs.fat_state.fs_scratch[0x0C] = 0x02;
+    fs.fat_state.fs_scratch[0x0D] = 1; // one sector per cluster
+    fs.fat_state.fs_scratch[0x0E] = 1; // reserved sectors
+    fs.fat_state.fs_scratch[0x10] = 2; // two FATs
+    fs.fat_state.fs_scratch[0x13] = 0x00; // 4096 total sectors
+    fs.fat_state.fs_scratch[0x14] = 0x10;
+    fs.fat_state.fs_scratch[0x15] = 0xF8; // media descriptor
+    fs.fat_state.fs_scratch[0x16] = 8; // sectors per FAT
+    @memcpy(fs.fat_state.fs_scratch[0x36..0x3E], "FAT16   ");
+    fs.fat_state.fs_scratch[510] = 0x55;
+    fs.fat_state.fs_scratch[511] = 0xAA;
     var m = mount();
-    try std.testing.expectEqual(ok, ex.priv_parse_volume(&m));
+    try std.testing.expectEqual(ok, ex.parse_volume(&m));
 }
 
 test "the shift guard rejects a volume sized for another medium" {
@@ -217,22 +217,22 @@ test "the shift guard rejects a volume sized for another medium" {
     var vbr: [bps]u8 = @splat(0);
     @memcpy(vbr[3..11], "EXFAT   ");
     vbr[0x6C] = 12; // 4096-byte sectors on a 512-byte medium
-    @memcpy(fs.fat_state.g_fs_scratch[0..bps], &vbr);
+    @memcpy(fs.fat_state.fs_scratch[0..bps], &vbr);
     var m = mount();
-    try std.testing.expectEqual(err_not_supported, ex.priv_parse_volume(&m));
+    try std.testing.expectEqual(err_not_supported, ex.parse_volume(&m));
 
     vbr[0x6C] = 8; // below the 512-byte floor
-    @memcpy(fs.fat_state.g_fs_scratch[0..bps], &vbr);
-    try std.testing.expectEqual(err_not_supported, ex.priv_parse_volume(&m));
+    @memcpy(fs.fat_state.fs_scratch[0..bps], &vbr);
+    try std.testing.expectEqual(err_not_supported, ex.parse_volume(&m));
 }
 
 test "the up-case walk marks a table this build embeds" {
     reset();
     var m = mount();
     disk[0][0] = 0x82;
-    wr32(&disk[0], 4, upcase.priv_exfat_upcase_checksum());
+    wr32(&disk[0], 4, upcase.exfat_upcase_checksum());
     disk[0][32] = 0; // end-of-directory
-    ex.priv_exfat_upcase_verify(&m);
+    ex.exfat_upcase_verify(&m);
     try std.testing.expectEqual(@as(u8, 1), m.exfat_upcase_ok);
 
     disk[0] = @splat(0);
@@ -240,7 +240,7 @@ test "the up-case walk marks a table this build embeds" {
     wr32(&disk[0], 4, 0xDEADBEEF);
     disk[0][32] = 0;
     m.exfat_upcase_ok = 1; // proven wrong again by the walk
-    ex.priv_exfat_upcase_verify(&m);
+    ex.exfat_upcase_verify(&m);
     try std.testing.expectEqual(@as(u8, 0), m.exfat_upcase_ok);
 }
 
@@ -248,11 +248,11 @@ test "the up-case walk ends at end-of-directory without a table" {
     reset();
     var m = mount();
     disk[0][0] = 0;
-    ex.priv_exfat_upcase_verify(&m);
+    ex.exfat_upcase_verify(&m);
     try std.testing.expectEqual(@as(u8, 0), m.exfat_upcase_ok);
 
     read_err = 0x202;
-    ex.priv_exfat_upcase_verify(&m);
+    ex.exfat_upcase_verify(&m);
     try std.testing.expectEqual(@as(u8, 0), m.exfat_upcase_ok);
 }
 
@@ -260,7 +260,7 @@ test "dir_root seeds the root cursor at the root cluster" {
     reset();
     var m = mount();
     var out: c.ExfatDir = undefined;
-    ex.priv_exfat_dir_root(&m, &out);
+    ex.exfat_dir_root(&m, &out);
     try std.testing.expectEqual(@as(u32, 2), out.cluster);
     try std.testing.expectEqual(@as(u32, 0), out.contig_end);
     try std.testing.expectEqual(@as(u32, 0), out.self_cluster);
@@ -275,12 +275,12 @@ test "dir_from_set reads a no-fat-chain run from the stream entry" {
     strm[1] = 0x02; // NoFatChain
     wr32(&strm, 0x14, 7);
     wr64(&strm, 0x18, 1000); // two clusters of 512 bytes
-    ex.priv_exfat_dir_from_set(&m, &strm, &out);
+    ex.exfat_dir_from_set(&m, &strm, &out);
     try std.testing.expectEqual(@as(u32, 7), out.cluster);
     try std.testing.expectEqual(@as(u32, 9), out.contig_end);
 
     strm[1] = 0; // FAT-chained: the extent is unbounded
-    ex.priv_exfat_dir_from_set(&m, &strm, &out);
+    ex.exfat_dir_from_set(&m, &strm, &out);
     try std.testing.expectEqual(@as(u32, 0), out.contig_end);
 }
 
@@ -288,19 +288,19 @@ test "step_cluster walks a contiguous run and stops at its end" {
     reset();
     var m = mount();
     var next: u32 = 0;
-    try std.testing.expectEqual(ok, ex.priv_exfat_step_cluster(&m, 7, 9, &next));
+    try std.testing.expectEqual(ok, ex.exfat_step_cluster(&m, 7, 9, &next));
     try std.testing.expectEqual(@as(u32, 8), next);
-    try std.testing.expectEqual(err_not_found, ex.priv_exfat_step_cluster(&m, 8, 9, &next));
+    try std.testing.expectEqual(err_not_found, ex.exfat_step_cluster(&m, 8, 9, &next));
 
     fat[0] = 3; // cluster 2 -> 3 through the FAT
-    try std.testing.expectEqual(ok, ex.priv_exfat_step_cluster(&m, 2, 0, &next));
+    try std.testing.expectEqual(ok, ex.exfat_step_cluster(&m, 2, 0, &next));
     try std.testing.expectEqual(@as(u32, 3), next);
     fat[0] = eoc;
-    al.priv_fat_cache_reset(); // the real entry layer caches the FAT sector
-    try std.testing.expectEqual(err_not_found, ex.priv_exfat_step_cluster(&m, 2, 0, &next));
+    al.fat_cache_reset(); // the real entry layer caches the FAT sector
+    try std.testing.expectEqual(err_not_found, ex.exfat_step_cluster(&m, 2, 0, &next));
     fat_read_err = 0x303;
-    al.priv_fat_cache_reset();
-    try std.testing.expectEqual(@as(u16, 0x303), ex.priv_exfat_step_cluster(&m, 2, 0, &next));
+    al.fat_cache_reset();
+    try std.testing.expectEqual(@as(u16, 0x303), ex.exfat_step_cluster(&m, 2, 0, &next));
 }
 
 test "next_entry walks entries and crosses a cluster boundary" {
@@ -310,25 +310,25 @@ test "next_entry walks entries and crosses a cluster boundary" {
     for (0..per_cluster) |i| disk[0][i * 32] = @intCast(i);
     disk[1][0] = 0xAA; // first entry of cluster 3
 
-    var cur: c.ExfatCursor = std.mem.zeroes(c.ExfatCursor);
+    var cur: c.ExfatCursor = .{};
     cur.cluster = 2;
     var e: [32]u8 = undefined;
     for (0..per_cluster) |i| {
-        try std.testing.expectEqual(ok, ex.priv_exfat_next_entry(&m, &cur, &e));
+        try std.testing.expectEqual(ok, ex.exfat_next_entry(&m, &cur, &e));
         try std.testing.expectEqual(@as(u8, @intCast(i)), e[0]);
     }
     // The step is lazy: the post-increment ends the cluster full, and the
     // crossing happens at the top of the next call.
     try std.testing.expectEqual(@as(u32, per_cluster), cur.entry_in_cluster);
     try std.testing.expectEqual(@as(u32, 2), cur.cluster);
-    try std.testing.expectEqual(ok, ex.priv_exfat_next_entry(&m, &cur, &e));
+    try std.testing.expectEqual(ok, ex.exfat_next_entry(&m, &cur, &e));
     try std.testing.expectEqual(@as(u8, 0xAA), e[0]);
     try std.testing.expectEqual(@as(u32, 1), cur.entry_in_cluster);
     try std.testing.expectEqual(@as(u32, 3), cur.cluster);
     try std.testing.expectEqual(@as(u32, per_cluster + 1), cur.scanned);
 
     read_err = 0x202;
-    try std.testing.expectEqual(@as(u16, 0x202), ex.priv_exfat_next_entry(&m, &cur, &e));
+    try std.testing.expectEqual(@as(u16, 0x202), ex.exfat_next_entry(&m, &cur, &e));
 }
 
 test "name matching folds the needle and the on-disk name the same way" {
@@ -343,10 +343,10 @@ test "name matching folds the needle and the on-disk name the same way" {
     const dir: c.ExfatDir = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
     var strm: [32]u8 = @splat(0);
     var attr: u8 = 0;
-    try std.testing.expectEqual(ok, ex.priv_exfat_find(&m, &dir, "/notes.txt", &strm, &attr));
+    try std.testing.expectEqual(ok, ex.exfat_find(&m, &dir, "/notes.txt", &strm, &attr));
     try std.testing.expectEqual(@as(u8, 0x20), attr);
-    try std.testing.expectEqual(@as(u32, 5), fs.prim.priv_rd32(strm[0x14..].ptr));
-    try std.testing.expectEqual(@as(u64, 777), fs.prim.priv_rd64(strm[0x18..].ptr));
+    try std.testing.expectEqual(@as(u32, 5), fs.prim.rd32(strm[0x14..].ptr));
+    try std.testing.expectEqual(@as(u64, 777), fs.prim.rd64(strm[0x18..].ptr));
 }
 
 test "a set naming another entry is skipped and the scan continues" {
@@ -365,7 +365,7 @@ test "a set naming another entry is skipped and the scan continues" {
     const dir: c.ExfatDir = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
     var strm: [32]u8 = @splat(0);
     var attr: u8 = 0;
-    try std.testing.expectEqual(ok, ex.priv_exfat_find(&m, &dir, "notes.txt", &strm, &attr));
+    try std.testing.expectEqual(ok, ex.exfat_find(&m, &dir, "notes.txt", &strm, &attr));
     try std.testing.expectEqual(@as(u8, 0x20), attr);
 }
 
@@ -376,12 +376,12 @@ test "find reports not_found at end-of-directory and on backend errors" {
     const dir: c.ExfatDir = .{ .cluster = 2, .contig_end = 0, .self_cluster = 0, .self_index = 0 };
     var strm: [32]u8 = @splat(0);
     var attr: u8 = 0;
-    try std.testing.expectEqual(err_not_found, ex.priv_exfat_find(&m, &dir, "x", &strm, &attr));
+    try std.testing.expectEqual(err_not_found, ex.exfat_find(&m, &dir, "x", &strm, &attr));
 
     disk[0][0] = 0x85;
     disk[0][32] = 0;
     read_err = 0x202;
-    try std.testing.expectEqual(@as(u16, 0x202), ex.priv_exfat_find(&m, &dir, "x", &strm, &attr));
+    try std.testing.expectEqual(@as(u16, 0x202), ex.exfat_find(&m, &dir, "x", &strm, &attr));
 }
 
 test "a needle past the name cap reads as absent" {
@@ -393,23 +393,23 @@ test "a needle past the name cap reads as absent" {
     var long_buf: [66]u8 = @splat('a');
     long_buf[65] = 0;
     const long = long_buf[0..65 :0];
-    try std.testing.expectEqual(err_not_found, ex.priv_exfat_find(&m, &dir, long ++ "\x00", &strm, &attr));
+    try std.testing.expectEqual(err_not_found, ex.exfat_find(&m, &dir, long ++ "\x00", &strm, &attr));
 
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     var n: u32 = 0;
-    try std.testing.expectEqual(@as(u16, 0xBEEF), ex.priv_exfat_needle_units(&m, long ++ "\x00", &units, &n, 0xBEEF));
+    try std.testing.expectEqual(@as(u16, 0xBEEF), ex.exfat_needle_units(&m, long ++ "\x00", &units, &n, 0xBEEF));
 }
 
 test "name_to_units refuses a non-ASCII name without a verified table" {
     reset();
     var m = mount();
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     var n: u32 = 0;
-    try std.testing.expectEqual(err_not_supported, ex.priv_exfat_name_to_units(&m, "h\u{e9}llo\x00", &units, &n));
+    try std.testing.expectEqual(err_not_supported, ex.exfat_name_to_units(&m, "h\u{e9}llo\x00", &units, &n));
     try std.testing.expectEqual(@as(u32, 0), n);
 
     m.exfat_upcase_ok = 1;
-    try std.testing.expectEqual(ok, ex.priv_exfat_name_to_units(&m, "h\u{e9}llo\x00", &units, &n));
+    try std.testing.expectEqual(ok, ex.exfat_name_to_units(&m, "h\u{e9}llo\x00", &units, &n));
     try std.testing.expectEqual(@as(u32, 5), n);
 }
 
@@ -420,17 +420,17 @@ test "name_chunk_eq agrees with units past the needle end" {
     nm[2] = 'A';
     nm[4] = 'B';
     nm[6] = 'C';
-    try std.testing.expectEqual(@as(u8, 1), ex.priv_exfat_name_chunk_eq(&nm, &needle, 0, 2));
-    try std.testing.expectEqual(@as(u8, 1), ex.priv_exfat_name_chunk_eq(&nm, &needle, 2, 2)); // padding agrees
-    try std.testing.expectEqual(@as(u8, 0), ex.priv_exfat_name_chunk_eq(&nm, &needle, 1, 2)); // B vs A mismatches
+    try std.testing.expectEqual(@as(u8, 1), ex.exfat_name_chunk_eq(&nm, &needle, 0, 2));
+    try std.testing.expectEqual(@as(u8, 1), ex.exfat_name_chunk_eq(&nm, &needle, 2, 2)); // padding agrees
+    try std.testing.expectEqual(@as(u8, 0), ex.exfat_name_chunk_eq(&nm, &needle, 1, 2)); // B vs A mismatches
 }
 
 test "the read open rejects a directory" {
     reset();
     var m = mount();
-    stageSet(&disk[0], 0, "d", @intCast(c.k_exfat_attr_directory), 3, 512, 512, 0x02);
+    stageSet(&disk[0], 0, "d", @intCast(c.exfat_attr_directory), 3, 512, 512, 0x02);
     var out: ?*ex.File = null;
-    try std.testing.expectEqual(err_invalid_arg, ex.priv_exfat_open(&m, "/d", c.k_ra8_fs_mode_read, &out));
+    try std.testing.expectEqual(err_invalid_arg, ex.exfat_open(&m, "/d", c.ra8_fs_mode_read, &out));
 }
 
 test "the read open seeds the handle from the stream entry" {
@@ -438,7 +438,7 @@ test "the read open seeds the handle from the stream entry" {
     var m = mount();
     stageSet(&disk[0], 0, "notes.txt", 0x20, 5, 777, 700, 0x02);
     var out: ?*ex.File = null;
-    try std.testing.expectEqual(ok, ex.priv_exfat_open(&m, "/notes.txt", c.k_ra8_fs_mode_read, &out));
+    try std.testing.expectEqual(ok, ex.exfat_open(&m, "/notes.txt", c.ra8_fs_mode_read, &out));
     const f = out.?;
     try std.testing.expectEqual(@as(u32, 5), f.first_cluster);
     try std.testing.expectEqual(@as(u32, 5), f.cur_cluster);
@@ -446,13 +446,13 @@ test "the read open seeds the handle from the stream entry" {
     try std.testing.expectEqual(@as(u64, 700), f.valid_bytes);
     try std.testing.expectEqual(@as(u8, 1), f.no_fat_chain);
     try std.testing.expectEqual(@as(u8, 1), f.in_use);
-    try std.testing.expectEqual(@as(u8, 0), f.dirty);
+    try std.testing.expect(!f.dirty);
     try std.testing.expectEqual(@as(u64, 0), f.offset);
-    try std.testing.expectEqual(c.k_ra8_fs_mode_read, f.mode);
+    try std.testing.expectEqual(c.ra8_fs_mode_read, f.mode);
 
     st.filesFill(); // no slot free
     var out2: ?*ex.File = null;
-    try std.testing.expectEqual(err_no_mem, ex.priv_exfat_open(&m, "/notes.txt", c.k_ra8_fs_mode_read, &out2));
+    try std.testing.expectEqual(err_no_mem, ex.exfat_open(&m, "/notes.txt", c.ra8_fs_mode_read, &out2));
 }
 
 test "the read open propagates lookup failures" {
@@ -460,7 +460,7 @@ test "the read open propagates lookup failures" {
     var m = mount();
     lookup_err = err_not_found;
     var out: ?*ex.File = null;
-    try std.testing.expectEqual(err_not_found, ex.priv_exfat_open(&m, "/gone.txt", c.k_ra8_fs_mode_read, &out));
+    try std.testing.expectEqual(err_not_found, ex.exfat_open(&m, "/gone.txt", c.ra8_fs_mode_read, &out));
 }
 
 test "open routes writing modes to the openw path" {
@@ -471,29 +471,29 @@ test "open routes writing modes to the openw path" {
     disk[0][0] = 0x81;
     wr32(&disk[0], 0x14, 2);
     disk[0][32] = 0x82;
-    wr32(&disk[0], 32 + 4, upcase.priv_exfat_upcase_checksum());
+    wr32(&disk[0], 32 + 4, upcase.exfat_upcase_checksum());
     stageSet(&disk[0], 1, "notes.txt", 0x20, 5, 777, 777, 0x02);
     m.count_of_clusters = 16;
     var out: ?*ex.File = null;
-    try std.testing.expectEqual(ok, ex.priv_exfat_open(&m, "/notes.txt", c.k_ra8_fs_mode_write, &out));
+    try std.testing.expectEqual(ok, ex.exfat_open(&m, "/notes.txt", c.ra8_fs_mode_write, &out));
     try std.testing.expectEqual(@as(u32, 0), out.?.first_cluster);
     try std.testing.expectEqual(@as(u64, 0), @as(u64, out.?.size_bytes));
-    try std.testing.expectEqual(c.k_ra8_fs_mode_write, out.?.mode);
+    try std.testing.expectEqual(c.ra8_fs_mode_write, out.?.mode);
 }
 
 test "the shared string helpers survived the port" {
     reset();
-    try std.testing.expectEqual(@as(u32, 9), ex.priv_strlen("notes.txt"));
-    try std.testing.expectEqual(@as(u32, 0), ex.priv_strlen(""));
-    try std.testing.expectEqual(@as(u8, 'C'), ex.priv_ascii_upper('c'));
-    try std.testing.expectEqual(@as(u8, '3'), ex.priv_ascii_upper('3'));
+    try std.testing.expectEqual(@as(u32, 9), ex.strlen("notes.txt"));
+    try std.testing.expectEqual(@as(u32, 0), ex.strlen(""));
+    try std.testing.expectEqual(@as(u8, 'C'), ex.ascii_upper('c'));
+    try std.testing.expectEqual(@as(u8, '3'), ex.ascii_upper('3'));
 }
 
 // Link stubs for the other root units this binary analyzes (never exercised
 // here): the shared root pulls every abi module into every test root.
 var walk_sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 
-fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8 {
+fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
     _ = path;
     _ = out11;
     return 0;
@@ -512,7 +512,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
 // the open/create path is not exercised here, so they only satisfy the linker
 var resolve_err: u16 = 0;
 
-fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) callconv(.c) u16 {
+fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) u16 {
     _ = m;
     _ = loc;
     _ = leaf;
@@ -520,7 +520,7 @@ fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const 
     return 0;
 }
 
-fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
+fn dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) u16 {
     _ = m;
     _ = plan;
     _ = tmpl;
@@ -529,7 +529,7 @@ fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const
     return 0;
 }
 
-fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
+fn lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';

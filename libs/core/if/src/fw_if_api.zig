@@ -5,6 +5,10 @@
 //! and shared filesystem ABI types without exporting ABI symbols.
 
 pub const err = @import("internal/root.zig");
+pub const err_mod = @import("error.zig");
+pub const Error = err_mod.Error;
+pub const vfs = @import("vfs.zig");
+pub const Vfs = vfs.Vfs;
 pub const path = @import("internal/path.zig");
 pub const clock = @import("internal/clock.zig");
 pub const dma = @import("internal/dma.zig");

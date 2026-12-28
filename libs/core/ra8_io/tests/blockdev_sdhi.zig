@@ -135,7 +135,7 @@ test "caps report the card capacity as 512-byte, zero-erase, writable media" {
 test "caps pass a capacity failure through and reject a null out" {
     reset();
     const vt = try bound();
-    var caps: sdhi.Caps = std.mem.zeroes(sdhi.Caps);
+    var caps: sdhi.Caps = sdhi.Caps{};
     io_status = err_io;
     try std.testing.expectEqual(err_io, vt.get_caps.?(null, &caps));
     try std.testing.expectEqual(@as(u32, 0), caps.block_count);

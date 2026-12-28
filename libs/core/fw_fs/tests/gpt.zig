@@ -11,7 +11,7 @@ const gpt = fs.gpt;
 const fake = @import("fs_walker_fake.zig");
 
 fn header(entry_lba: u64, count: u32, size: u32) void {
-    fake.reset(fs.c.k_ra8_fs_type_fat32);
+    fake.reset(fs.c.ra8_fs_type_fat32);
     const h = &fake.disk[0];
     @memcpy(h[0..8], gpt.signature);
     std.mem.writeInt(u64, h[0x48..][0..8], entry_lba, .little);
@@ -30,13 +30,13 @@ const other_guid: [16]u8 = @splat(0x11);
 
 fn volume() struct { u16, u64 } {
     var base: u64 = 0;
-    const err = gpt.priv_gpt_locate_volume(fake.mount(), &base);
+    const err = gpt.gpt_locate_volume(fake.mount(), &base);
     return .{ err, base };
 }
 
 fn partition(index: u8) struct { u16, u64 } {
     var base: u64 = 0;
-    const err = gpt.priv_gpt_locate_partition(fake.mount(), index, &base);
+    const err = gpt.gpt_locate_partition(fake.mount(), index, &base);
     return .{ err, base };
 }
 

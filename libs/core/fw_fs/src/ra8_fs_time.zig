@@ -4,59 +4,59 @@
 //! The wall-clock seam and the packing of a reading into on-disk fields: the
 //! clamp policy, the FAT and exFAT packers, the installed-clock state behind
 //! them, and the entry stampers the create/write/rename paths call. Ported
-//! whole from sibling Zig modules (RA8FW-1120); the C file is deleted.
+//! whole from sibling modules (RA8FW-1120);
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
-const ok: u16 = c.k_ra8_ok;
-const err_invalid: u16 = c.k_ra8_err_invalid_arg;
+const ok: u16 = c.ra8_ok;
+const err_invalid: u16 = c.ra8_err_invalid_arg;
 
-// On-disk layout constants (ra8_fs_fat_time_internal.h).
-const epoch_year: u32 = @intCast(c.k_fs_time_epoch_year);
-const year_max: u32 = @intCast(c.k_fs_time_year_max);
-const month_min: u32 = @intCast(c.k_fs_time_month_min);
-const month_max: u32 = @intCast(c.k_fs_time_month_max);
-const day_min: u32 = @intCast(c.k_fs_time_day_min);
-const day_max: u32 = @intCast(c.k_fs_time_day_max);
-const hour_max: u32 = @intCast(c.k_fs_time_hour_max);
-const minute_max: u32 = @intCast(c.k_fs_time_minute_max);
-const second_max: u32 = @intCast(c.k_fs_time_second_max);
-const centi_max: u32 = @intCast(c.k_fs_time_centi_max);
-const second_div: u32 = @intCast(c.k_fs_time_second_div);
-const centi_per_second: u32 = @intCast(c.k_fs_centi_per_second);
+// On-disk layout constants (ra8_fs_fat_time_internal).
+const epoch_year: u32 = @intCast(c.fs_time_epoch_year);
+const year_max: u32 = @intCast(c.fs_time_year_max);
+const month_min: u32 = @intCast(c.fs_time_month_min);
+const month_max: u32 = @intCast(c.fs_time_month_max);
+const day_min: u32 = @intCast(c.fs_time_day_min);
+const day_max: u32 = @intCast(c.fs_time_day_max);
+const hour_max: u32 = @intCast(c.fs_time_hour_max);
+const minute_max: u32 = @intCast(c.fs_time_minute_max);
+const second_max: u32 = @intCast(c.fs_time_second_max);
+const centi_max: u32 = @intCast(c.fs_time_centi_max);
+const second_div: u32 = @intCast(c.fs_time_second_div);
+const centi_per_second: u32 = @intCast(c.fs_centi_per_second);
 
-const utc_span_min: i16 = @intCast(c.k_fs_utc_span_min);
-const utc_span_max: i16 = @intCast(c.k_fs_utc_span_max);
-const utc_step_min: i32 = @intCast(c.k_fs_utc_step_min);
-const utc_unknown: u8 = @intCast(c.k_fs_utc_unknown);
-const utc_valid_bit: u32 = @intCast(c.k_fs_utc_valid_bit);
-const utc_field_mask: u32 = @intCast(c.k_fs_utc_field_mask);
+const utc_span_min: i16 = @intCast(c.fs_utc_span_min);
+const utc_span_max: i16 = @intCast(c.fs_utc_span_max);
+const utc_step_min: i32 = @intCast(c.fs_utc_step_min);
+const utc_unknown: u8 = @intCast(c.fs_utc_unknown);
+const utc_valid_bit: u32 = @intCast(c.fs_utc_valid_bit);
+const utc_field_mask: u32 = @intCast(c.fs_utc_field_mask);
 
-const date_shift_year: u5 = @intCast(c.k_fs_date_shift_year);
-const date_shift_month: u5 = @intCast(c.k_fs_date_shift_month);
-const time_shift_hour: u5 = @intCast(c.k_fs_time_shift_hour);
-const time_shift_minute: u5 = @intCast(c.k_fs_time_shift_minute);
-const xf_shift_date: u5 = @intCast(c.k_fs_xf_shift_date);
-const xf_shift_month: u5 = @intCast(c.k_fs_xf_shift_month);
-const xf_shift_year: u5 = @intCast(c.k_fs_xf_shift_year);
+const date_shift_year: u5 = @intCast(c.fs_date_shift_year);
+const date_shift_month: u5 = @intCast(c.fs_date_shift_month);
+const time_shift_hour: u5 = @intCast(c.fs_time_shift_hour);
+const time_shift_minute: u5 = @intCast(c.fs_time_shift_minute);
+const xf_shift_date: u5 = @intCast(c.fs_xf_shift_date);
+const xf_shift_month: u5 = @intCast(c.fs_xf_shift_month);
+const xf_shift_year: u5 = @intCast(c.fs_xf_shift_year);
 
-const off_crt_time_tenth: usize = @intCast(c.k_dir_off_crt_time_tenth);
-const off_crt_time: usize = @intCast(c.k_dir_off_crt_time);
-const off_crt_date: usize = @intCast(c.k_dir_off_crt_date);
-const off_lst_acc_date: usize = @intCast(c.k_dir_off_lst_acc_date);
-const off_wrt_time: usize = @intCast(c.k_dir_off_wrt_time);
-const off_wrt_date: usize = @intCast(c.k_dir_off_wrt_date);
-const off_file_ctime: usize = @intCast(c.k_exfat_off_file_ctime);
-const off_file_mtime: usize = @intCast(c.k_exfat_off_file_mtime);
-const off_file_atime: usize = @intCast(c.k_exfat_off_file_atime);
-const off_file_c10ms: usize = @intCast(c.k_exfat_off_file_c10ms);
-const off_file_m10ms: usize = @intCast(c.k_exfat_off_file_m10ms);
-const off_file_cutc: usize = @intCast(c.k_exfat_off_file_cutc);
-const off_file_mutc: usize = @intCast(c.k_exfat_off_file_mutc);
-const off_file_autc: usize = @intCast(c.k_exfat_off_file_autc);
+const off_crt_time_tenth: usize = @intCast(c.dir_off_crt_time_tenth);
+const off_crt_time: usize = @intCast(c.dir_off_crt_time);
+const off_crt_date: usize = @intCast(c.dir_off_crt_date);
+const off_lst_acc_date: usize = @intCast(c.dir_off_lst_acc_date);
+const off_wrt_time: usize = @intCast(c.dir_off_wrt_time);
+const off_wrt_date: usize = @intCast(c.dir_off_wrt_date);
+const off_file_ctime: usize = @intCast(c.exfat_off_file_ctime);
+const off_file_mtime: usize = @intCast(c.exfat_off_file_mtime);
+const off_file_atime: usize = @intCast(c.exfat_off_file_atime);
+const off_file_c10ms: usize = @intCast(c.exfat_off_file_c10ms);
+const off_file_m10ms: usize = @intCast(c.exfat_off_file_m10ms);
+const off_file_cutc: usize = @intCast(c.exfat_off_file_cutc);
+const off_file_mutc: usize = @intCast(c.exfat_off_file_mutc);
+const off_file_autc: usize = @intCast(c.exfat_off_file_autc);
 
 /// One reading already packed into the two 16-bit FAT words plus tenths.
 /// Every entry stamping call produces one, so a file's create, write and
@@ -77,10 +77,10 @@ pub const ExfatStamp = struct {
 
 // The installed calendar binding, copied from the caller's struct so a
 // binding built as a compound literal or on the installing function's stack
-// stays valid. `s_clock_bound` is kept separate so "no clock" is one
+// stays valid. `clock_bound` is kept separate so "no clock" is one
 // predictable branch rather than a null test on a function pointer.
-var s_clock: c.FsClock = std.mem.zeroes(c.FsClock);
-var s_clock_bound: bool = false;
+var active_clock: c.FsClock = .{};
+var clock_bound: bool = false;
 
 /// Clamp `v` into the closed range [lo, hi]. The whole clamping policy in one
 /// place: a clock that returns nonsense degrades the stamp, it does not fail
@@ -115,15 +115,15 @@ pub fn clamp_datetime(t: *c.FsDateTime) void {
 /// Returns whether the fields came from a real clock; the caller must not
 /// attach a UTC offset to an epoch placeholder.
 pub fn now_or_epoch(out: *c.FsDateTime) bool {
-    out.* = std.mem.zeroes(c.FsDateTime);
+    out.* = .{};
     out.year = @intCast(epoch_year);
     out.month = @intCast(month_min);
     out.day = @intCast(day_min);
     var real = false;
-    if (s_clock_bound) {
-        if (s_clock.now) |now_fn| {
-            var got: c.FsDateTime = std.mem.zeroes(c.FsDateTime);
-            if (now_fn(s_clock.ctx, &got) == c.k_ra8_ok) {
+    if (clock_bound) {
+        if (active_clock.now) |now_fn| {
+            var got: c.FsDateTime = .{};
+            if (now_fn(active_clock.ctx, &got) == c.ra8_ok) {
                 out.* = got;
                 real = true;
             }
@@ -182,7 +182,7 @@ pub fn fat_pack(t: *const c.FsDateTime, out: *FatStamp) void {
 /// has no offset field, so a real reading and the epoch placeholder pack
 /// identically.
 pub fn fat_stamp_now(out: *FatStamp) void {
-    var t: c.FsDateTime = std.mem.zeroes(c.FsDateTime);
+    var t: c.FsDateTime = .{};
     _ = now_or_epoch(&t);
     fat_pack(&t, out);
 }
@@ -211,46 +211,46 @@ pub fn exfat_pack(t: *const c.FsDateTime, real: bool, out: *ExfatStamp) void {
 /// forwarding whether the reading is real so the epoch placeholder never
 /// carries a fabricated UtcOffset.
 pub fn exfat_stamp_now(out: *ExfatStamp) void {
-    var t: c.FsDateTime = std.mem.zeroes(c.FsDateTime);
+    var t: c.FsDateTime = .{};
     const real = now_or_epoch(&t);
     exfat_pack(&t, real, out);
 }
 
 /// Stamp a fresh FAT directory entry's create, write, and access fields.
-pub fn priv_fat_entry_stamp_create(entry: [*]u8) callconv(.c) void {
+pub fn fat_entry_stamp_create(entry: [*]u8) void {
     var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
     fat_stamp_now(&s);
     entry[off_crt_time_tenth] = s.tenth;
-    fs_prim.priv_wr16(entry + off_crt_time, s.time);
-    fs_prim.priv_wr16(entry + off_crt_date, s.date);
-    fs_prim.priv_wr16(entry + off_lst_acc_date, s.date);
-    fs_prim.priv_wr16(entry + off_wrt_time, s.time);
-    fs_prim.priv_wr16(entry + off_wrt_date, s.date);
+    fs_prim.wr16(entry + off_crt_time, s.time);
+    fs_prim.wr16(entry + off_crt_date, s.date);
+    fs_prim.wr16(entry + off_lst_acc_date, s.date);
+    fs_prim.wr16(entry + off_wrt_time, s.time);
+    fs_prim.wr16(entry + off_wrt_date, s.date);
 }
 
 /// Stamp a FAT entry's write and access fields.
-pub fn priv_fat_entry_stamp_write(entry: [*]u8) callconv(.c) void {
+pub fn fat_entry_stamp_write(entry: [*]u8) void {
     var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
     fat_stamp_now(&s);
-    fs_prim.priv_wr16(entry + off_wrt_time, s.time);
-    fs_prim.priv_wr16(entry + off_wrt_date, s.date);
-    fs_prim.priv_wr16(entry + off_lst_acc_date, s.date);
+    fs_prim.wr16(entry + off_wrt_time, s.time);
+    fs_prim.wr16(entry + off_wrt_date, s.date);
+    fs_prim.wr16(entry + off_lst_acc_date, s.date);
 }
 
 /// Stamp a FAT entry's access field.
-pub fn priv_fat_entry_stamp_access(entry: [*]u8) callconv(.c) void {
+pub fn fat_entry_stamp_access(entry: [*]u8) void {
     var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
     fat_stamp_now(&s);
-    fs_prim.priv_wr16(entry + off_lst_acc_date, s.date);
+    fs_prim.wr16(entry + off_lst_acc_date, s.date);
 }
 
 /// Stamp a fresh exFAT file entry's create, write, and access stamps.
-pub fn priv_exfat_file_stamp_create(file_entry: [*]u8) callconv(.c) void {
+pub fn exfat_file_stamp_create(file_entry: [*]u8) void {
     var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
     exfat_stamp_now(&s);
-    fs_fat_core.priv_wr32(file_entry + off_file_ctime, s.stamp);
-    fs_fat_core.priv_wr32(file_entry + off_file_mtime, s.stamp);
-    fs_fat_core.priv_wr32(file_entry + off_file_atime, s.stamp);
+    fs_fat_core.wr32(file_entry + off_file_ctime, s.stamp);
+    fs_fat_core.wr32(file_entry + off_file_mtime, s.stamp);
+    fs_fat_core.wr32(file_entry + off_file_atime, s.stamp);
     file_entry[off_file_c10ms] = s.inc10;
     file_entry[off_file_m10ms] = s.inc10;
     file_entry[off_file_cutc] = s.utc;
@@ -259,73 +259,73 @@ pub fn priv_exfat_file_stamp_create(file_entry: [*]u8) callconv(.c) void {
 }
 
 /// Stamp an exFAT file entry's write and access stamps.
-pub fn priv_exfat_file_stamp_write(file_entry: [*]u8) callconv(.c) void {
+pub fn exfat_file_stamp_write(file_entry: [*]u8) void {
     var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
     exfat_stamp_now(&s);
-    fs_fat_core.priv_wr32(file_entry + off_file_mtime, s.stamp);
-    fs_fat_core.priv_wr32(file_entry + off_file_atime, s.stamp);
+    fs_fat_core.wr32(file_entry + off_file_mtime, s.stamp);
+    fs_fat_core.wr32(file_entry + off_file_atime, s.stamp);
     file_entry[off_file_m10ms] = s.inc10;
     file_entry[off_file_mutc] = s.utc;
     file_entry[off_file_autc] = s.utc;
 }
 
 /// Stamp an exFAT file entry's access stamp.
-pub fn priv_exfat_file_stamp_access(file_entry: [*]u8) callconv(.c) void {
+pub fn exfat_file_stamp_access(file_entry: [*]u8) void {
     var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
     exfat_stamp_now(&s);
-    fs_fat_core.priv_wr32(file_entry + off_file_atime, s.stamp);
+    fs_fat_core.wr32(file_entry + off_file_atime, s.stamp);
     file_entry[off_file_autc] = s.utc;
 }
 
 /// Stamp a FAT entry's individual times from caller-chosen readings; a null
 /// reading leaves that field untouched. Each reading is clamped first.
-pub fn priv_fat_entry_set_times(
+pub fn fat_entry_set_times(
     entry: [*]u8,
     create: ?*const c.FsDateTime,
     modify: ?*const c.FsDateTime,
     access: ?*const c.FsDateTime,
-) callconv(.c) void {
+) void {
     if (create) |cr| {
         var t: c.FsDateTime = cr.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
         entry[off_crt_time_tenth] = s.tenth;
-        fs_prim.priv_wr16(entry + off_crt_time, s.time);
-        fs_prim.priv_wr16(entry + off_crt_date, s.date);
+        fs_prim.wr16(entry + off_crt_time, s.time);
+        fs_prim.wr16(entry + off_crt_date, s.date);
     }
     if (modify) |mo| {
         var t: c.FsDateTime = mo.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
-        fs_prim.priv_wr16(entry + off_wrt_time, s.time);
-        fs_prim.priv_wr16(entry + off_wrt_date, s.date);
+        fs_prim.wr16(entry + off_wrt_time, s.time);
+        fs_prim.wr16(entry + off_wrt_date, s.date);
     }
     if (access) |ac| {
         var t: c.FsDateTime = ac.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
-        fs_prim.priv_wr16(entry + off_lst_acc_date, s.date);
+        fs_prim.wr16(entry + off_lst_acc_date, s.date);
     }
 }
 
 /// Stamp an exFAT file entry's individual times from caller-chosen readings;
 /// a null reading leaves that stamp untouched. Each reading is clamped first,
 /// and every reading is a real instant, so its UtcOffset is honoured.
-pub fn priv_exfat_file_set_times(
+pub fn exfat_file_set_times(
     file_entry: [*]u8,
     create: ?*const c.FsDateTime,
     modify: ?*const c.FsDateTime,
     access: ?*const c.FsDateTime,
-) callconv(.c) void {
+) void {
     if (create) |cr| {
         var t: c.FsDateTime = cr.*;
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
-        fs_fat_core.priv_wr32(file_entry + off_file_ctime, s.stamp);
+        fs_fat_core.wr32(file_entry + off_file_ctime, s.stamp);
         file_entry[off_file_c10ms] = s.inc10;
         file_entry[off_file_cutc] = s.utc;
     }
@@ -334,7 +334,7 @@ pub fn priv_exfat_file_set_times(
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
-        fs_fat_core.priv_wr32(file_entry + off_file_mtime, s.stamp);
+        fs_fat_core.wr32(file_entry + off_file_mtime, s.stamp);
         file_entry[off_file_m10ms] = s.inc10;
         file_entry[off_file_mutc] = s.utc;
     }
@@ -343,7 +343,7 @@ pub fn priv_exfat_file_set_times(
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
-        fs_fat_core.priv_wr32(file_entry + off_file_atime, s.stamp);
+        fs_fat_core.wr32(file_entry + off_file_atime, s.stamp);
         file_entry[off_file_autc] = s.utc;
     }
 }
@@ -351,16 +351,16 @@ pub fn priv_exfat_file_set_times(
 /// Install (or remove) the calendar source used to stamp files. The binding
 /// is copied; a null pointer goes back to the epoch default, and a non-null
 /// binding whose `now` is null is rejected without touching the installed one.
-pub export fn ra8_fs_set_clock(clock: ?*const c.FsClock) callconv(.c) u16 {
+pub export fn ra8_fs_set_clock(clock: ?*const c.FsClock) u16 {
     const clk = clock orelse {
-        s_clock_bound = false;
-        s_clock = std.mem.zeroes(c.FsClock);
+        clock_bound = false;
+        active_clock = .{};
         return ok;
     };
     if (clk.now == null) {
         return err_invalid;
     }
-    s_clock = clk.*;
-    s_clock_bound = true;
+    active_clock = clk.*;
+    clock_bound = true;
     return ok;
 }

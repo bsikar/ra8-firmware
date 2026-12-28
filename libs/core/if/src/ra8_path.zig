@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `ra8_path.h`: the untrusted-name policy exported to C.
+//! Compatibility ABI wrapper for `ra8_path`: the untrusted-name policy exported to C.
 //!
 //! This file owns exactly what the pure core in `internal/path.zig` refuses
 //! to know about: NUL-terminated pointers that may be null, caller capacities
@@ -15,13 +15,13 @@ const policy = api.path;
 
 const Err = core.Err;
 
-/// k_ra8_path_limits_t.
+/// Path length limit constants.
 pub const Limits = struct {
     pub const segment_cap_min: u16 = policy.Policy.segment_cap_min;
     pub const path_cap: u16 = core.path_cap;
 };
 
-// ra8_path.h's two limits and the C `bool` the out-parameters point at,
+// Path length limits and output booleans at the compatibility boundary,
 // pinned here because this file is what the policy checks them against.
 comptime {
     std.debug.assert(Limits.segment_cap_min == 2);
@@ -42,7 +42,7 @@ fn inSlice(value: ?[*:0]const u8) ?[]const u8 {
     return std.mem.span(base);
 }
 
-/// The one place the policy's refusals become `ra8_err.h` codes.
+/// The one place the policy's refusals become interface error codes.
 fn code(fault: policy.Fault) Err {
     return switch (fault) {
         error.CapTooSmall => core.err_invalid_size,
@@ -56,7 +56,7 @@ pub export fn ra8_path_sanitize_segment(
     out: ?[*]u8,
     cap: usize,
     out_verbatim: ?*u8,
-) callconv(.c) Err {
+) Err {
     const buffer = outSlice(out, cap) orelse return core.err_null_ptr;
 
     const segment = policy.sanitizeSegment(inSlice(raw), buffer) catch |fault|
@@ -72,7 +72,7 @@ pub export fn ra8_path_join_under(
     seg: ?[*:0]const u8,
     out: ?[*]u8,
     cap: usize,
-) callconv(.c) Err {
+) Err {
     const buffer = outSlice(out, cap) orelse return core.err_null_ptr;
     if (cap == 0) return core.err_invalid_size;
     buffer[0] = 0;
@@ -90,7 +90,7 @@ pub export fn ra8_path_contained(
     parent: ?[*:0]const u8,
     candidate: ?[*:0]const u8,
     out_contained: ?*u8,
-) callconv(.c) Err {
+) Err {
     const parent_value = inSlice(parent) orelse return core.err_null_ptr;
     const candidate_value = inSlice(candidate) orelse return core.err_null_ptr;
     const slot = out_contained orelse return core.err_null_ptr;

@@ -8,8 +8,8 @@ const fs = @import("fw_fs");
 const ut = fs.utime;
 const fake = @import("fs_walker_fake.zig");
 
-const fat32: u8 = fs.c.k_ra8_fs_type_fat32;
-const exfat: u8 = fs.c.k_ra8_fs_type_exfat;
+const fat32 = fs.c.FsType.fat32;
+const exfat = fs.c.FsType.exfat;
 
 /// Stage a real File+Stream+Name set for `name` in root slots 2..4, with the
 /// real set checksum stamped over the three entries.
@@ -27,7 +27,7 @@ fn stageSet(name: []const u8, file_attr: u8, first: u32, dlen: u64) void {
     for (name, 0..) |ch, i| fake.dir[4][2 + i * 2] = ch;
     fake.dir[4][2 + name.len * 2] = 0xFF;
     fake.dir[4][3 + name.len * 2] = 0xFF;
-    _ = fs.exfat_write.priv_exfat_set_checksum(@ptrCast(&fake.dir[2]), 96);
+    _ = fs.exfat_write.exfat_set_checksum(@ptrCast(&fake.dir[2]), 96);
 }
 
 fn foldRef(cs: u16, b: u8) u16 {
@@ -36,7 +36,7 @@ fn foldRef(cs: u16, b: u8) u16 {
 }
 
 fn when(minute: u8) ut.DateTime {
-    var t = std.mem.zeroes(ut.DateTime);
+    var t: ut.DateTime = .{};
     t.year = 2026;
     t.month = 10;
     t.day = 5;
@@ -64,7 +64,7 @@ test "FAT stamps the 8.3 entry in its sector and passes the stamps through" {
     // component, so both the "DIR" parent and the "A.TXT" leaf live in it
     // DIR re-points at the root cluster so both component reads land on
     // the one served buffer (walk_lba), as the comment below documents.
-    fake.lay83(0, "DIR\x20\x20\x20\x20\x20\x20\x20\x20", @intCast(fs.c.k_ra8_fs_attr_directory), fake.mount_store.root_cluster);
+    fake.lay83(0, "DIR\x20\x20\x20\x20\x20\x20\x20\x20", @intCast(fs.c.ra8_fs_attr_directory), fake.mount_store.root_cluster);
     fake.lay83(1, "A\x20\x20\x20\x20\x20\x20\x20TXT", 0, 0);
     const cr = when(3);
     const md = when(42);
@@ -106,7 +106,7 @@ test "exFAT stamps the File entry and refreshes the checksum" {
     var probe: [96]u8 = undefined;
     @memcpy(&probe, @as([*]const u8, @ptrCast(&fake.dir[2]))[0..96]);
     std.mem.writeInt(u16, probe[ut.off_csum..][0..2], 0, .little);
-    const csum = fs.exfat_write.priv_exfat_set_checksum(@ptrCast(&probe), 96);
+    const csum = fs.exfat_write.exfat_set_checksum(@ptrCast(&probe), 96);
     try std.testing.expectEqual(csum, std.mem.readInt(u16, fake.dir[2][ut.off_csum..][0..2], .little));
     try std.testing.expectEqual(@as(u8, 0xC0), fake.dir[3][0]);
 }

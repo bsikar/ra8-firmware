@@ -8,24 +8,24 @@
 //! little-endian UTF-16 words, where 0xFFFF followed by a count means that
 //! many identity mappings. The formatter writes it to new volumes byte for
 //! byte, and mount compares a volume's TableChecksum against the checksum of
-//! this copy. The rotate-add checksum itself stays in C (`priv_exfat_csum32`).
+//! this copy. The rotate-add checksum itself stays in C (`exfat_csum32`).
 //!
 //! Bounded loops: the fold walks at most `words` table words; the writer runs
 //! `ceil(table_bytes / bps)` sectors of `bps` bytes.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_exfat_fmt = @import("ra8_fs_exfat_fmt.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
 
-pub const ok: u16 = c.k_ra8_ok;
+pub const ok: u16 = c.ra8_ok;
 
-pub const table_bytes: u32 = @intCast(c.k_exfat_fmt_upc_std_bytes);
-const words: u32 = @intCast(c.k_exfat_upc_words);
-const run_tag: u16 = @intCast(c.k_exfat_upc_run_tag);
+pub const table_bytes: u32 = @intCast(c.exfat_fmt_upc_std_bytes);
+const words: u32 = @intCast(c.exfat_upc_words);
+const run_tag: u16 = @intCast(c.exfat_upc_run_tag);
 
 comptime {
-    if (words * 2 != table_bytes) @compileError("k_exfat_upc_words must be half of k_exfat_fmt_upc_std_bytes");
+    if (words * 2 != table_bytes) @compileError("exfat_upc_words must be half of exfat_fmt_upc_std_bytes");
 }
 
 pub const table = [_]u8{
@@ -397,7 +397,7 @@ pub const table = [_]u8{
 };
 
 comptime {
-    if (table.len != table_bytes) @compileError("up-case table length must be k_exfat_fmt_upc_std_bytes");
+    if (table.len != table_bytes) @compileError("up-case table length must be exfat_fmt_upc_std_bytes");
 }
 
 fn word(w: u32) u16 {
@@ -405,7 +405,7 @@ fn word(w: u32) u16 {
 }
 
 /// Upper-case form of one UTF-16 unit; identity for units the table leaves alone.
-pub export fn priv_exfat_upcase_unit(unit: u16) callconv(.c) u16 {
+pub fn exfat_upcase_unit(unit: u16) u16 {
     if (unit <= 0x7F) return std.ascii.toUpper(@intCast(unit));
     var idx: u32 = 0;
     var w: u32 = 0;
@@ -427,26 +427,26 @@ pub export fn priv_exfat_upcase_unit(unit: u16) callconv(.c) u16 {
 }
 
 /// Checksum of the canonical table, as the formatter records it.
-pub export fn priv_exfat_upcase_checksum() callconv(.c) u32 {
-    return fs_exfat_fmt.priv_exfat_csum32(0, &table, table_bytes);
+pub fn exfat_upcase_checksum() u32 {
+    return fs_exfat_fmt.exfat_csum32(0, &table, table_bytes);
 }
 
 /// Writes the table to `abs_lba..`, zero-padding the last sector, and returns
 /// its checksum in `out_csum`. Stops at the first failed sector write.
-pub fn priv_exfat_write_upcase(backend: *const c.FsBackend, abs_lba: u64, bps: u32, out_csum: *u32) callconv(.c) u16 {
-    const write_block = backend.write_block orelse return c.k_ra8_err_null_ptr;
-    if (bps == 0 or bps > fs_fat_state.g_fs_scratch.len) return c.k_ra8_err_invalid_arg;
-    const scratch: [*]u8 = &fs_fat_state.g_fs_scratch;
+pub fn exfat_write_upcase(backend: *const c.FsBackend, abs_lba: u64, bps: u32, out_csum: *u32) u16 {
+    const write_block = backend.write_block orelse return c.ra8_err_null_ptr;
+    if (bps == 0 or bps > fs_fat_state.fs_scratch.len) return c.ra8_err_invalid_arg;
+    const scratch: [*]u8 = &fs_fat_state.fs_scratch;
     const secs = (table_bytes - 1) / bps + 1;
     var cs: u32 = 0;
     var off: u32 = 0;
     var s: u32 = 0;
     while (s < secs) : (s += 1) {
-        const lba = std.math.add(u64, abs_lba, s) catch return c.k_ra8_err_invalid_arg;
+        const lba = std.math.add(u64, abs_lba, s) catch return c.ra8_err_invalid_arg;
         @memset(scratch[0..bps], 0);
         const n = @min(table_bytes - off, bps);
         @memcpy(scratch[0..n], table[off..][0..n]);
-        cs = fs_exfat_fmt.priv_exfat_csum32(cs, scratch, n);
+        cs = fs_exfat_fmt.exfat_csum32(cs, scratch, n);
         const err = write_block(backend.ctx, lba, 1, scratch);
         if (err != ok) return err;
         off += n;

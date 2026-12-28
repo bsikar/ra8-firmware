@@ -215,7 +215,7 @@ const unit_tests = struct {
     }
 
     test "init binds from the cache config" {
-        var cfg = std.mem.zeroes(Cfg);
+        var cfg: Cfg = .{};
         cfg.frame_bytes = frame_bytes;
         var vm = Vmem{ .cfg = cfg };
 
@@ -228,7 +228,7 @@ const unit_tests = struct {
     }
 
     test "init rejects a zero size and a zero frame" {
-        var cfg = std.mem.zeroes(Cfg);
+        var cfg: Cfg = .{};
         cfg.frame_bytes = frame_bytes;
         var vm = Vmem{ .cfg = cfg };
 
@@ -236,7 +236,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(Err.invalid_size, vmem_stream.init(&stream, &vm, object_id, 0));
         try std.testing.expectEqual(@as(u32, 0), stream.frame_bytes);
 
-        var zero = Vmem{ .cfg = std.mem.zeroes(Cfg) };
+        var zero = Vmem{ .cfg = Cfg{} };
         try std.testing.expectEqual(
             Err.invalid_size,
             vmem_stream.init(&stream, &zero, object_id, object_bytes),
