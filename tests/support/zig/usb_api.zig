@@ -12,6 +12,7 @@ const soc = @import("ra8_regs");
 const fw_crypto = @import("fw_crypto");
 const ra8_dfu = @import("ra8_dfu");
 const ra8_rot = @import("ra8_rot");
+const usb_pal = @import("ra8_usb_pal");
 
 // ---- Re-exports from host_common_api ------------------------------------
 pub const Ra8Err = common.Ra8Err;
@@ -530,7 +531,9 @@ pub const Ra8UsbPalEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv
 
 pub const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
 pub const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
-pub const ra8_usb_pal_attach = usb_pal.abi.ra8_usb_pal_attach;
+pub inline fn ra8_usb_pal_attach(attached: bool) Ra8Err {
+    return usb_pal.abi.ra8_usb_pal_attach(@intFromBool(attached));
+}
 pub const ra8_usb_pal_get_state = usb_pal.abi.ra8_usb_pal_get_state;
 pub const ra8_usb_pal_ep_open = usb_pal.abi.ra8_usb_pal_ep_open;
 pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;

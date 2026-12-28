@@ -3,8 +3,8 @@
 # Copyright (c) 2026 Brighton Sikarskie
 """Multi-arch portability audit and CI gate (RA8FW-1827).
 
-Audits hardware-neutral firmware packages (``libs/fw_*``), neutral interface
-layers (``libs/core/if``, ``libs/core/if_stub``), and non-Renesas reference boards
+Audits hardware-neutral firmware packages (``libs/fw_*``), the neutral interface
+layer (``libs/core/if``), and non-Renesas reference boards
 (``libs/board_*``) for hidden Renesas/RA8 dependencies, C interop leaks, and
 hardcoded RA8 silicon/board constants.
 
@@ -271,7 +271,7 @@ def discover_portable_packages(repo_root: Path) -> tuple[list[Path], list[Path]]
         name = entry.name
         if name.startswith(("fw_board_", "board_")):
             boards.append(entry)
-        elif name.startswith("fw_") or name in ("if", "if_stub"):
+        elif name.startswith("fw_") or name == "if":
             portable.append(entry)
     return (portable, boards)
 
@@ -556,7 +556,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(
             f"check_portability_gate.py: scanned {len(portable)} portable libs "
-            f"(libs/fw_*, libs/core/if, libs/core/if_stub) + {len(boards)} non-Renesas board(s) "
+            f"(libs/fw_*, libs/core/if) + {len(boards)} non-Renesas board(s) "
             f"[{', '.join(boards) if boards else 'none'}]"
         )
         print(

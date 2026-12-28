@@ -29,18 +29,18 @@ const MemDisk = struct {
 var disk: MemDisk = .{};
 
 fn scratchPut16(off: usize, v: u16) void {
-    c.g_fs_scratch[off] = @intCast(v & fmt_byte_mask);
-    c.g_fs_scratch[off + 1] = @intCast((v >> 8) & fmt_byte_mask);
+    c.fs_scratch[off] = @intCast(v & fmt_byte_mask);
+    c.fs_scratch[off + 1] = @intCast((v >> 8) & fmt_byte_mask);
 }
 
 fn seedValidBpb() void {
-    @memset(&c.g_fs_scratch, 0);
-    c.g_fs_scratch[@intCast(c.k_bpb_off_signature_lo)] = @intCast(c.k_bpb_sig_lo);
-    c.g_fs_scratch[@intCast(c.k_bpb_off_signature_hi)] = @intCast(c.k_bpb_sig_hi);
+    @memset(&c.fs_scratch, 0);
+    c.fs_scratch[@intCast(c.k_bpb_off_signature_lo)] = @intCast(c.k_bpb_sig_lo);
+    c.fs_scratch[@intCast(c.k_bpb_off_signature_hi)] = @intCast(c.k_bpb_sig_hi);
     scratchPut16(@intCast(c.k_bpb_off_bytes_per_sec), @intCast(c.k_ra8_fs_sector_min));
-    c.g_fs_scratch[@intCast(c.k_bpb_off_sec_per_clus)] = 1;
+    c.fs_scratch[@intCast(c.k_bpb_off_sec_per_clus)] = 1;
     scratchPut16(@intCast(c.k_bpb_off_rsvd_sec_cnt), 1);
-    c.g_fs_scratch[@intCast(c.k_bpb_off_num_fats)] = 2;
+    c.fs_scratch[@intCast(c.k_bpb_off_num_fats)] = 2;
     scratchPut16(@intCast(c.k_bpb_off_fat_sz_16), 1);
 }
 
@@ -117,11 +117,11 @@ test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_parse_bpb_into_mount(&m));
 
     seedValidBpb();
-    c.g_fs_scratch[@intCast(c.k_bpb_off_signature_lo)] = 0x00;
+    c.fs_scratch[@intCast(c.k_bpb_off_signature_lo)] = 0x00;
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 
     seedValidBpb();
-    c.g_fs_scratch[@intCast(c.k_bpb_off_signature_hi)] = 0x00;
+    c.fs_scratch[@intCast(c.k_bpb_off_signature_hi)] = 0x00;
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 
     seedValidBpb();
@@ -129,11 +129,11 @@ test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 
     seedValidBpb();
-    c.g_fs_scratch[@intCast(c.k_bpb_off_sec_per_clus)] = 0;
+    c.fs_scratch[@intCast(c.k_bpb_off_sec_per_clus)] = 0;
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 
     seedValidBpb();
-    c.g_fs_scratch[@intCast(c.k_bpb_off_num_fats)] = 0;
+    c.fs_scratch[@intCast(c.k_bpb_off_num_fats)] = 0;
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 }
 

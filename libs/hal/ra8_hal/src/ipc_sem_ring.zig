@@ -90,3 +90,23 @@ export fn ra8_ipc_attach_nmi_handler(func: ?ipc.NmiFn, ctx: ?*anyopaque) u16 {
 export fn ra8_ipc_dispatch_nmi(unit: u8) void {
     ipc.dispatchNmi(Hw{}, &nmi_slot, unit);
 }
+
+export fn ra8_ipc_ring_init(ring: ?*ipc.Ring) u16 {
+    return ipc.ringInit(Hw{}, ring);
+}
+
+export fn ra8_ipc_ring_produce(ring: ?*ipc.Ring, payload: u32) u16 {
+    return ipc.ringProduce(Hw{}, ring, payload);
+}
+
+export fn ra8_ipc_ring_consume(ring: ?*ipc.Ring, out_payload: ?*u32) u16 {
+    return ipc.ringConsume(Hw{}, ring, out_payload);
+}
+
+export fn ra8_ipc_ring_is_empty(ring: ?*const ipc.Ring, out_empty: ?*bool) u16 {
+    return ipc.ringIsEmpty(Hw{}, ring, out_empty);
+}
+
+export fn ra8_ipc_ring_is_full(ring: ?*const ipc.Ring, out_full: ?*bool) u16 {
+    return ipc.ringIsFull(Hw{}, ring, out_full);
+}

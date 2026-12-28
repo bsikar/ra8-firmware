@@ -55,7 +55,7 @@ All neutral interfaces and chip/host adapters are implemented in pure Zig (0
 
 | Interface | Neutral package (`libs/core/if/src/`) | Chip / board / host adapters |
 | --- | --- | --- |
-| OSAL (`fw_os`) | `fw_os.zig` | `libs/os/fw_rtos/`, host stubs (`libs/core/if_stub/`) |
+| OSAL (`fw_os`) | `fw_os.zig` | `libs/os/fw_rtos/`, host POSIX runtime |
 | Clock / CGC | `internal/clock.zig`, `fw_if_clock.zig` | `libs/hal/if_ra8_cgc/` |
 | DMA | `internal/dma.zig`, `fw_if_dma.zig` | _none (unwired adapter retired)_ |
 | Filesystem / VFS | `fw_if_fs.zig`, `internal/path.zig` | `libs/hal/if_ra8_vfs/`, `libs/core/ra8_posix/` |
@@ -86,7 +86,7 @@ zero C sources:
 Two scripts enforce portability across the repository:
 
 1. **`scripts/checks/check_portability_gate.py`** (RA8FW-1827):
-   - Scans all portable packages (`libs/fw_*`, `libs/core/if`, `libs/core/if_stub`) and
+   - Scans all portable packages (`libs/fw_*`, `libs/core/if`) and
      non-Renesas boards (`libs/board_*`) for Renesas/RA8 package dependencies,
      `@import("ra8_*")`, C interop (`@import("c")`, `@cImport`), and hardcoded
      RA8 silicon/board addresses in production `src/`.
@@ -113,7 +113,7 @@ A port is complete when:
 1. Its neutral Zig module exists under `libs/core/if/src/` and depends only on
    `libs/core/fw_core/` (or is standalone freestanding Zig).
 2. At least one chip adapter (`libs/if_ra8_*`, `libs/board_*`) and/or host
-   adapter (`libs/core/ra8_posix/`, `libs/core/if_stub/`) implements it.
+   adapter (`libs/core/ra8_posix/`) implements it.
 3. Heterogeneous backends expose `_get_caps()`.
 4. Board packages (`libs/ra8_board_*`, `libs/board_*`) own pin maps, clock
    profiles, memory maps, and backend wiring.

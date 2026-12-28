@@ -13,12 +13,11 @@
 //! time exactly as the shipped build substitutes this file.
 //!
 //! LevelX is reached through its public `lx_nor_flash_*` API, but those names
-//! wrap the LevelX NOR flash operations via `ra8_wear_level_nor`.
-//! implementation symbols the macros expand to.
+//! wrap the LevelX NOR flash operations via the injected `fw_wl_nor` module.
 
 const builtin = @import("builtin");
 const std = @import("std");
-const wl_nor = @import("ra8_wear_level_nor");
+const wl_nor = @import("fw_wl_nor");
 const abi = @import("fw_cache_store.zig");
 
 /// Pure logic shared with the runtime half (CRC-32, record layouts, flags).

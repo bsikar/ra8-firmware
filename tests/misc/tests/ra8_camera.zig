@@ -121,7 +121,7 @@ fn rgbFrame(pixels: [*]const u8) cam.Frame {
     };
 }
 
-fn jpegCfg(workspace: ?[*]u8, capacity: u32) c.FwCameraCodecJpegSwCfg {
+fn jpegCfg(workspace: ?[*]u8, capacity: u32) cam.JpegSwCfg {
     return .{
         .rgb_workspace = workspace,
         .rgb_workspace_capacity = capacity,
@@ -397,7 +397,7 @@ test "camera software JPEG backend" {
     const input = rgbFrame(&rgb);
     const output: cam.Buffer = .{ .data = &jpeg, .capacity = jpeg.len };
     var codec: cam.Codec = .{};
-    var state: c.FwCameraCodecJpegSwState = .{};
+    var state: cam.JpegSwState = .{};
     const cfg = jpegCfg(&workspace, workspace.len);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_jpeg_sw_init(&codec, &state, &cfg));
     var encoded: cam.Frame = .{};
@@ -418,7 +418,7 @@ test "camera software JPEG backend" {
 
 test "camera software JPEG guards" {
     var codec: cam.Codec = .{};
-    var state: c.FwCameraCodecJpegSwState = .{};
+    var state: cam.JpegSwState = .{};
     var workspace: [t_output_rgb_bytes]u8 = @splat(0);
     var cfg = jpegCfg(&workspace, workspace.len);
 
@@ -473,7 +473,7 @@ test "camera software JPEG encode guards" {
     const input = rgbFrame(&rgb);
     const output: cam.Buffer = .{ .data = &jpeg, .capacity = jpeg.len };
     var codec: cam.Codec = .{};
-    var state: c.FwCameraCodecJpegSwState = .{};
+    var state: cam.JpegSwState = .{};
     const cfg = jpegCfg(&workspace, workspace.len);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_jpeg_sw_init(&codec, &state, &cfg));
 
@@ -511,7 +511,7 @@ test "camera software JPEG colour clamp" {
     };
     const output: cam.Buffer = .{ .data = &jpeg, .capacity = jpeg.len };
     var codec: cam.Codec = .{};
-    var state: c.FwCameraCodecJpegSwState = .{};
+    var state: cam.JpegSwState = .{};
     const cfg = jpegCfg(&workspace, workspace.len);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_codec_jpeg_sw_init(&codec, &state, &cfg));
 

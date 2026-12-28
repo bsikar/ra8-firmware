@@ -319,6 +319,7 @@ fn wireStorageSpecialSuites(
             .target = ctx.target,
             .optimize = ctx.host_optimize,
         });
+        demo_zig_mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         mod.addImport("cache_store_demo", demo_zig_mod);
         const exe = b.addTest(.{ .name = "test_cache_store_demo", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);

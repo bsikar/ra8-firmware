@@ -255,7 +255,7 @@ test "scratch is a published budget the fabric enforces" {
     req = internalMakeReq(&big);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(u32, 1), spy.decode_calls);
-    try std.testing.expect(spy.last_req.arena == &big);
+    try std.testing.expect(spy.last_req.arena == @as(?*anyopaque, @ptrCast(&big)));
 }
 
 test "a backend that advertises nonsense is refused" {

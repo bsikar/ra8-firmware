@@ -8,6 +8,8 @@
 const std = @import("std");
 const common = @import("host_common_api");
 const soc = @import("ra8_regs");
+const fw_ftl = @import("fw_ftl");
+const ra8_sdmmc_spi = @import("ra8_sdmmc_spi");
 
 // ---- C ABI alignment helpers -----------------------------------------------
 
@@ -538,7 +540,7 @@ pub const Ra8FsFmtGeom = extern struct {
     count_of_clusters: u32 = 0,
 };
 
-pub extern var g_fs_scratch: [k_ra8_fs_sector_max]u8;
+pub extern var fs_scratch: [k_ra8_fs_sector_max]u8;
 
 pub extern fn priv_rd16(p: ?[*]const u8) callconv(.c) u16;
 pub extern fn priv_wr16(p: ?[*]u8, v: u16) callconv(.c) void;

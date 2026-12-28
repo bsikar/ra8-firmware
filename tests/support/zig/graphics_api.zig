@@ -14,6 +14,7 @@ const fw_gfx = @import("fw_gfx");
 const fw_imgdec = @import("fw_imgdec");
 const fw_webp = @import("fw_webp");
 const fw_jpeg = @import("fw_jpeg");
+const ra8_display_pal = @import("ra8_display_pal");
 
 // ---- C standard limits -----------------------------------------------------
 pub const INT_MAX: c_int = std.math.maxInt(c_int);
@@ -436,8 +437,22 @@ pub const DisplayFbCfg = extern struct {
     pixfmt: DisplayPixfmt = 0,
 };
 
-pub const k_display_backend_eink_it8951 = ra8_display_pal.backend_eink_it8951;
-pub const k_display_backend_lcd_ra8_glcdc = ra8_display_pal.backend_lcd_ra8_glcdc;
+pub const k_display_backend_eink_it8951: DisplayBackendIface = .{
+    .init = @ptrCast(ra8_display_pal.backend_eink_it8951.init),
+    .get_caps = @ptrCast(ra8_display_pal.backend_eink_it8951.get_caps),
+    .get_framebuffer = @ptrCast(ra8_display_pal.backend_eink_it8951.get_framebuffer),
+    .flush = @ptrCast(ra8_display_pal.backend_eink_it8951.flush),
+    .clear = @ptrCast(ra8_display_pal.backend_eink_it8951.clear),
+    .deinit = @ptrCast(ra8_display_pal.backend_eink_it8951.deinit),
+};
+pub const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface = .{
+    .init = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.init),
+    .get_caps = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_caps),
+    .get_framebuffer = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_framebuffer),
+    .flush = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.flush),
+    .clear = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.clear),
+    .deinit = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.deinit),
+};
 
 pub fn display_init(cfg: ?*const DisplayCfg, out_handle: ?*?*DisplayHandle) Ra8Err {
     return ra8_display_pal.display_init(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out_handle)));
@@ -463,7 +478,7 @@ pub fn display_full_rect(d: ?*const DisplayHandle) DisplayRect {
 }
 pub const ra8_display_pal_eink_luma_from_rgb565 = ra8_display_pal.ra8_display_pal_eink_luma_from_rgb565;
 pub fn display_pal_bind_glcdc(out_handle: ?*?*DisplayHandle, fb: ?*const anyopaque, timing: ?*const anyopaque) Ra8Err {
-    return ra8_display_pal.display_pal_bind_glcdc(@ptrCast(@alignCast(out_handle)), fb, timing);
+    return ra8_display_pal.display_pal_bind_glcdc(@ptrCast(@alignCast(out_handle)), @ptrCast(@alignCast(fb)), @ptrCast(@alignCast(timing)));
 }
 
 pub const DisplayPolicyKind = u8;

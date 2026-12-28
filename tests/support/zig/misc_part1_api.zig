@@ -17,6 +17,7 @@ const fw_jpeg = @import("fw_jpeg");
 const support = @import("support_api");
 const soc = @import("ra8_regs");
 const ra8_dfu = @import("ra8_dfu");
+const fw_ov5640 = @import("fw_ov5640");
 
 // ============================================================================
 // Re-exports from host_common_api

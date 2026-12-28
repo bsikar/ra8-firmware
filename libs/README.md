@@ -2,8 +2,8 @@
 
 First-party pure-Zig libraries, one directory per package (`build.zig` +
 `build.zig.zon` + `src/`). Per [`ADR-0027`](../docs/adr/0027-portable-libraries-fw-prefix.md),
-chip-agnostic portable libraries use the `fw_` prefix (with `libs/core/if` and
-`libs/core/if_stub` as neutral interface seams), and Renesas RA8-coupled libraries
+chip-agnostic portable libraries use the `fw_` prefix (with `libs/core/if` as
+the neutral interface seam), and Renesas RA8-coupled libraries
 use `ra8_` or `if_ra8_`. `ls libs/` is the registry; this file summarizes
 layering, subsystem maps, and the enforced portability table.
 
@@ -57,7 +57,7 @@ Pure-Zig package coupling maps under `docs/diagrams/`:
 ## Portability
 
 Classes reflect actual import edges (`portable` imports only `fw_core`,
-`if`/`if_stub`, and other portable packages; `port-through-interface` uses an
+`if`, and other portable packages; `port-through-interface` uses an
 adapter seam; `RA8-only` binds HAL, NSC, board, MPU, or TrustZone directly).
 `just checks::portability` (`python3 tools/check_portability.py`) parses this
 table as the single source of truth, checks two-tier `fw_*`/`ra8_*` naming and
@@ -114,7 +114,6 @@ portable libraries for `riscv32-freestanding-none` and
 | `fw_ov5640` | portable | fw_core and `if`'s I2C bus_ops seam |
 | `if_ra8_cgc` | RA8-only | the per-chip clock interface implementation; imports ra8_hal |
 | `if_ra8_gpt` | RA8-only | the per-chip timer/pwm implementation; programs GPT registers directly, no HAL dep |
-| `if_stub` | portable | the slice-5 proof binding: stub `fw_if_*` implementations for the proof target; imports `if` only |
 | `ra8_board_ek_ra8d2` | RA8-only | board pinout over ra8_hal drivers |
 | `ra8_board_ra8p1` | RA8-only | board pinout over ra8_hal, ra8_mpu, the cache controller |
 | `ra8_dfu` | RA8-only | ra8_usb device driver from ra8_hal |

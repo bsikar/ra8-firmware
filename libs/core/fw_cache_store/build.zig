@@ -13,7 +13,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
-    // Standalone tests inject `cache_fake.norOps()`; workspace builds bind the real `ra8_wear_level_nor` module.
+    // Standalone tests inject `cache_fake.norOps()`; workspace builds bind the NOR wear-level backend module.
     const stub_wf = b.addWriteFiles();
     const stub_src = stub_wf.add("wl_nor_stub.zig",
         \\pub fn fw_wl_nor_initialize() u32 { return 1; }
@@ -34,7 +34,7 @@ pub fn build(b: *std.Build) void {
     const root_mod = b.addModule("fw_cache_store", .{
         .imports = &.{
             .{ .name = "fw_core", .module = core_mod },
-            .{ .name = "ra8_wear_level_nor", .module = wl_nor_stub },
+            .{ .name = "fw_wl_nor", .module = wl_nor_stub },
         },
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -49,7 +49,7 @@ pub fn build(b: *std.Build) void {
     const abi_module = b.createModule(.{
         .imports = &.{
             .{ .name = "fw_core", .module = core_mod },
-            .{ .name = "ra8_wear_level_nor", .module = wl_nor_stub },
+            .{ .name = "fw_wl_nor", .module = wl_nor_stub },
         },
         .root_source_file = b.path("src/fw_cache_store.zig"),
         .target = target,
@@ -58,7 +58,7 @@ pub fn build(b: *std.Build) void {
     const mount_module = b.createModule(.{
         .imports = &.{
             .{ .name = "fw_core", .module = core_mod },
-            .{ .name = "ra8_wear_level_nor", .module = wl_nor_stub },
+            .{ .name = "fw_wl_nor", .module = wl_nor_stub },
         },
         .root_source_file = b.path("src/mount.zig"),
         .target = target,

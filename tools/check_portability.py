@@ -7,7 +7,7 @@ Enforces the two-tier classification published in libs/README.md:
 
   1. Naming & inventory check.
      - Every `portable` library MUST use the `fw_*` prefix (except the
-       neutral interface seams `if` and `if_stub`).
+       neutral interface seam `if`).
      - Every `RA8-only` or `port-through-interface` library MUST keep its
        `ra8_*` or `if_ra8_*` name.
      - Every non-third-party directory under `libs/` and `apps/shared_libs/`
@@ -16,7 +16,7 @@ Enforces the two-tier classification published in libs/README.md:
      - Forbids coexisting `ra8_<x>`/`ra8_zig_<x>` and `fw_<x>` directories,
        shim headers (`ra8_<x>.h` forwarding to `fw_<x>`), or alias Zig exports.
   3. Import-edge check. Every `portable` library may import/include only
-     other `portable` libraries, `if`/`if_stub`, and the standard library;
+     other `portable` libraries, `if`, and the standard library;
      any reference to an `RA8-only`, `port-through-interface`, `ra8_*`,
      `if_ra8_*`, or vendor SDK (FSP, BSP, CMSIS) module/header fails.
   4. Syntax & cross-target compile check (`zig ast-check` + host/riscv32/thumbv7em
@@ -63,7 +63,7 @@ TARGETS = {
 }
 _FINDINGS_PREVIEW_LIMIT = 80
 _MAX_SHIM_HEADER_LINES = 25
-PORTABLE_NAME_EXCEPTIONS = {"if", "if_stub"}
+PORTABLE_NAME_EXCEPTIONS = {"if"}
 # ARMv8-M SCS/MPU/ITM/SAU PPB MMIO (0xE000_E010..0xE000_EF34) and libs/core/fw_arch_armv8m
 # architectural primitives permitted only for the core architecture/RTOS packages below.
 PORTABLE_ARCH_MMIO_LIBS = {"fw_rtos", "fw_core", "fw_rpc", "fw_arch_armv8m", "fw_board_rp2350"}

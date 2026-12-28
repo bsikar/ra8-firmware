@@ -97,9 +97,9 @@ pub fn wireMiscSpecs(
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const fw_camera_mod = workspace.dependency(b, "fw_camera", .{}).module("fw_camera");
-    const fw_ov5640_mod = workspace.dependency(b, "fw_ov5640", .{}).module("fw_ov5640");
-    const fw_camera_io_mod = workspace.dependency(b, "fw_camera_io", .{}).module("fw_camera_io");
+    const fw_camera_mod = workspace.dependency(b, "fw_camera", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_camera");
+    const fw_ov5640_mod = workspace.dependency(b, "fw_ov5640", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ov5640");
+    const fw_camera_io_mod = workspace.dependency(b, "fw_camera_io", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_camera_io");
 
     const host_common_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),

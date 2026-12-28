@@ -4,6 +4,7 @@
 //! Public Zig module root for `ra8_devcfg` (zero `export fn` / `extern fn` emissions).
 
 pub const core = @import("internal/root.zig");
+pub const constants = core;
 pub const devcfg = @import("devcfg.zig");
 pub const store_mram = @import("store_extra_mram.zig");
 

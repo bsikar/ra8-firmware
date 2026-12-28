@@ -17,6 +17,8 @@ pub const common = @import("hal_mocks_api");
 pub const soc = @import("ra8_regs");
 const fw_modem_at = @import("fw_modem_at");
 const fw_crypto = @import("fw_crypto");
+const fw_power_profile = @import("fw_power_profile");
+const fw_touch_cal = @import("fw_touch_cal");
 
 // ============================================================================
 // Re-exports from hal_mocks_api
@@ -1720,7 +1722,9 @@ pub const Ra8UsbPalEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv
 
 pub const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
 pub const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
-pub const ra8_usb_pal_attach = usb_pal.abi.ra8_usb_pal_attach;
+pub inline fn ra8_usb_pal_attach(attached: bool) Ra8Err {
+    return usb_pal.abi.ra8_usb_pal_attach(@intFromBool(attached));
+}
 pub const ra8_usb_pal_get_state = usb_pal.abi.ra8_usb_pal_get_state;
 pub const ra8_usb_pal_ep_open = usb_pal.abi.ra8_usb_pal_ep_open;
 pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;

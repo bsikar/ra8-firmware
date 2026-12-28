@@ -3,10 +3,11 @@
 //!
 //! Freestanding runtime ABI exports for target firmware images (no libc).
 //!
-//! Compiler-required builtins (`memset`, `memcpy`, `memmove`, `memcmp`, and
-//! on ARM targets `__errno` plus all `__aeabi_*` helpers) are ALWAYS exported.
+//! Compiler-required builtins (`memset`, `memcpy`, `memmove`, `memcmp`,
+//! `strlen`, and on ARM targets `__errno` plus all `__aeabi_*` helpers) are
+//! ALWAYS exported (LLVM lowers `std.mem.span` and byte scans to `strlen`).
 //!
-//! Extra C stdlib exports (`memchr`, `strlen`, `strnlen`, `strcmp`, `strncmp`,
+//! Extra C stdlib exports (`memchr`, `strnlen`, `strcmp`, `strncmp`,
 //! `strchr`, `strrchr`, `strstr`, `strcpy`, `strncpy`, `abs`, `srand`, `rand`)
 //! have zero firmware callers and are pruned from freestanding target builds;
 //! they are emitted ONLY when `-Dabi-prefix` is non-empty (e.g. `ra8_`) for
@@ -176,6 +177,7 @@ const compiler_required_surface = .{
     .{ "memcpy", &memcpy },
     .{ "memmove", &memmove },
     .{ "memcmp", &memcmp },
+    .{ "strlen", &strlen },
 };
 
 /// COMPAT(@fw-final-integrator): extra C stdlib exports pruned on freestanding
@@ -183,7 +185,6 @@ const compiler_required_surface = .{
 /// consumed by `tests/core/tests/ra8_freestanding.zig` and `ra8_rand_stub.zig`.
 const host_test_compat_surface = .{
     .{ "memchr", &memchr },
-    .{ "strlen", &strlen },
     .{ "strnlen", &strnlen },
     .{ "strcmp", &strcmp },
     .{ "strncmp", &strncmp },

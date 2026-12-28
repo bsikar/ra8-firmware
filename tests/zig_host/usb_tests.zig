@@ -114,6 +114,19 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             });
             zig_mod.addImport("usb_api", usb_api_mod);
             ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
+            if (std.mem.eql(u8, imp.name, "usb_role_flip")) {
+                const dcd_wf = b.addWriteFiles();
+                const dcd_shim = dcd_wf.add("ux_dcd_ra8_usb_mock_shim.zig",
+                    \\pub extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
+                    \\pub extern fn ux_dcd_ra8_usb_uninitialize() callconv(.c) u16;
+                    \\
+                );
+                zig_mod.addImport("ux_dcd_ra8_usb", b.createModule(.{
+                    .root_source_file = dcd_shim,
+                    .target = ctx.target,
+                    .optimize = ctx.host_optimize,
+                }));
+            }
             test_mod.addImport(imp.name, zig_mod);
         }
 

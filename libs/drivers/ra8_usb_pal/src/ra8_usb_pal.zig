@@ -77,7 +77,7 @@ pub const abi = struct {
     pub fn ra8_usb_pal_get_state(out_state: ?*u8) Err {
         return pal.ra8_usb_pal_get_state(out_state);
     }
-    pub fn ra8_usb_pal_set_event_handler(cb: ?pal.EventFn, ctx: ?*anyopaque) Err {
+    pub fn ra8_usb_pal_set_event_handler(cb: ?pal.PalEventFn, ctx: ?*anyopaque) Err {
         return pal.ra8_usb_pal_set_event_handler(cb, ctx);
     }
     pub fn ra8_usb_device_compose(cfg: ?*const anyopaque, fw: ?*anyopaque) Err {

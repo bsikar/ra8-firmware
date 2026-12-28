@@ -12,6 +12,8 @@
 //! `sdmmc_state.transport`, so a suite that swaps the transport
 //! between calls sees the swap immediately, exactly as under the C.
 
+const builtin = @import("builtin");
+const build_config = @import("build_config");
 const std = @import("std");
 pub const core = @import("internal/root.zig");
 
@@ -50,6 +52,13 @@ fn logError(message: [:0]const u8, code: u16) void {
 
 /// The module's one external definition of the shared driver state.
 pub var sdmmc_state: State = .{};
+const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
+extern fn ra8_sdmmc_spi_state() callconv(.c) *State;
+
+fn getState() *State {
+    if (comptime use_archive_state) return ra8_sdmmc_spi_state();
+    return &sdmmc_state;
+}
 
 // CRC helpers (public API, exported for unit-test coverage)
 
@@ -66,13 +75,13 @@ pub fn ra8_sdmmc_spi_crc16(data: ?[*]const u8, len: u32) u16 {
 // Low-level byte exchange
 
 fn xfer(tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
-    const f = sdmmc_state.transport.xfer orelse return core.err.null_ptr;
-    return f(sdmmc_state.transport.ctx, tx, rx, len);
+    const f = getState().transport.xfer orelse return core.err.null_ptr;
+    return f(getState().transport.ctx, tx, rx, len);
 }
 
 fn chipSelect(asserted: bool) u16 {
-    const f = sdmmc_state.transport.cs orelse return core.err.null_ptr;
-    return f(sdmmc_state.transport.ctx, asserted);
+    const f = getState().transport.cs orelse return core.err.null_ptr;
+    return f(getState().transport.ctx, asserted);
 }
 
 fn xferOne(tx: u8, rx: ?*u8) u16 {
@@ -385,8 +394,8 @@ pub fn sdmmc_run_init_sequence() u16 {
         logError("CMD16 SET_BLOCKLEN", rc);
         return rc;
     }
-    sdmmc_state.card_type = @backingInt(core.classifyCard(is_v2, is_hc));
-    sdmmc_state.capacity_blocks = blocks;
+    getState().card_type = @backingInt(core.classifyCard(is_v2, is_hc));
+    getState().capacity_blocks = blocks;
     return core.err.ok;
 }
 
@@ -512,24 +521,24 @@ pub fn ra8_sdmmc_spi_transport_sci(
 /// Adopt the transport, clear the probe results and drop the bus to the
 /// mandatory init clock. A second init without a deinit is refused.
 fn prepareInit(transport: *const Transport) u16 {
-    if (sdmmc_state.initialized) {
+    if (getState().initialized) {
         ra8_log_emit_error(tag, "already initialized");
         return core.err.invalid_state;
     }
-    sdmmc_state.transport = transport.*;
-    sdmmc_state.card_type = @backingInt(CardType.unknown);
-    sdmmc_state.capacity_blocks = 0;
-    const f = sdmmc_state.transport.set_clock orelse return core.err.null_ptr;
-    return f(sdmmc_state.transport.ctx, core.clock_init_hz);
+    getState().transport = transport.*;
+    getState().card_type = @backingInt(CardType.unknown);
+    getState().capacity_blocks = 0;
+    const f = getState().transport.set_clock orelse return core.err.null_ptr;
+    return f(getState().transport.ctx, core.clock_init_hz);
 }
 
 /// Bump the bus to the data clock and only then publish the handle as
 /// initialised: a failed retune leaves the driver closed.
 fn finalizeInit() u16 {
-    const f = sdmmc_state.transport.set_clock orelse return core.err.null_ptr;
-    const code = f(sdmmc_state.transport.ctx, core.clock_data_hz);
+    const f = getState().transport.set_clock orelse return core.err.null_ptr;
+    const code = f(getState().transport.ctx, core.clock_data_hz);
     if (code != core.err.ok) return code;
-    sdmmc_state.initialized = true;
+    getState().initialized = true;
     return core.err.ok;
 }
 
@@ -558,16 +567,16 @@ pub fn ra8_sdmmc_spi_init(transport: ?*const Transport) u16 {
 }
 
 pub fn ra8_sdmmc_spi_deinit() u16 {
-    sdmmc_state.initialized = false;
-    sdmmc_state.card_type = @backingInt(CardType.unknown);
-    sdmmc_state.capacity_blocks = 0;
+    getState().initialized = false;
+    getState().card_type = @backingInt(CardType.unknown);
+    getState().capacity_blocks = 0;
     return core.err.ok;
 }
 
 // Shared command / data helpers
 
 fn lbaArg(lba: u32) u32 {
-    return core.lbaToArg(sdmmc_state.card_type, lba);
+    return core.lbaToArg(getState().card_type, lba);
 }
 
 /// One command inside its own CS frame that must answer a clean R1.
@@ -647,8 +656,8 @@ pub fn ra8_sdmmc_spi_read_block(lba: u32, buf: ?[*]u8) u16 {
         ra8_log_emit_error(tag, "buf is null");
         return core.err.null_ptr;
     };
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
-    if (!core.singleBlockInRange(sdmmc_state.capacity_blocks, lba)) {
+    if (!getState().initialized) return core.err.invalid_state;
+    if (!core.singleBlockInRange(getState().capacity_blocks, lba)) {
         return core.err.out_of_range;
     }
     const code = csAssert();
@@ -688,14 +697,14 @@ fn readMultiStop() u16 {
     return waitNotBusy();
 }
 
-pub export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) u16 {
+pub fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) u16 {
     const dst = buf orelse {
         ra8_log_emit_error(tag, "buf is null");
         return core.err.null_ptr;
     };
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
+    if (!getState().initialized) return core.err.invalid_state;
     if (count == 0) return core.err.ok;
-    if (!core.multiBlockInRange(sdmmc_state.capacity_blocks, lba, count)) {
+    if (!core.multiBlockInRange(getState().capacity_blocks, lba, count)) {
         return core.err.out_of_range;
     }
     if (count == 1) return ra8_sdmmc_spi_read_block(lba, dst);
@@ -732,9 +741,9 @@ fn writeDataBlock(buf: *const [core.block_size]u8, start_token: u8) u16 {
     code = xferOne(start_token, null);
     if (code != core.err.ok) return code;
 
-    const f = sdmmc_state.transport.xfer;
+    const f = getState().transport.xfer;
     code = if (f) |xf|
-        xf(sdmmc_state.transport.ctx, buf, null, core.block_size)
+        xf(getState().transport.ctx, buf, null, core.block_size)
     else
         core.err.null_ptr;
     if (code != core.err.ok) {
@@ -769,8 +778,8 @@ pub fn ra8_sdmmc_spi_write_block(lba: u32, buf: ?[*]const u8) u16 {
         ra8_log_emit_error(tag, "buf is null");
         return core.err.null_ptr;
     };
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
-    if (!core.singleBlockInRange(sdmmc_state.capacity_blocks, lba)) {
+    if (!getState().initialized) return core.err.invalid_state;
+    if (!core.singleBlockInRange(getState().capacity_blocks, lba)) {
         return core.err.out_of_range;
     }
     var code = csAssert();
@@ -820,14 +829,14 @@ fn writeMultiStream(buf: []const u8, count: u32) u16 {
     return waitNotBusy();
 }
 
-pub export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) u16 {
+pub fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) u16 {
     const src = buf orelse {
         ra8_log_emit_error(tag, "buf is null");
         return core.err.null_ptr;
     };
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
+    if (!getState().initialized) return core.err.invalid_state;
     if (count == 0) return core.err.ok;
-    if (!core.multiBlockInRange(sdmmc_state.capacity_blocks, lba, count)) {
+    if (!core.multiBlockInRange(getState().capacity_blocks, lba, count)) {
         return core.err.out_of_range;
     }
     if (count == 1) return ra8_sdmmc_spi_write_block(lba, src);
@@ -854,10 +863,10 @@ pub export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32
 
 // Erase and queries
 
-pub export fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) callconv(.c) u16 {
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
+pub fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) callconv(.c) u16 {
+    if (!getState().initialized) return core.err.invalid_state;
     if (count == 0) return core.err.invalid_arg;
-    if (!core.multiBlockInRange(sdmmc_state.capacity_blocks, lba, count)) {
+    if (!core.multiBlockInRange(getState().capacity_blocks, lba, count)) {
         return core.err.out_of_range;
     }
     // Probe: erase only the FIRST block and read it back. The SD post-erase
@@ -882,13 +891,13 @@ pub export fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) callconv(.c) u16 
     return core.err.ok;
 }
 
-pub export fn ra8_sdmmc_spi_get_capacity(out_blocks: ?*u32) callconv(.c) u16 {
+pub fn ra8_sdmmc_spi_get_capacity(out_blocks: ?*u32) callconv(.c) u16 {
     const out = out_blocks orelse {
         ra8_log_emit_error(tag, "out_blocks is null");
         return core.err.null_ptr;
     };
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
-    out.* = sdmmc_state.capacity_blocks;
+    if (!getState().initialized) return core.err.invalid_state;
+    out.* = getState().capacity_blocks;
     return core.err.ok;
 }
 
@@ -897,8 +906,8 @@ pub fn ra8_sdmmc_spi_get_card_type(out_type: ?*u8) u16 {
         ra8_log_emit_error(tag, "out_type is null");
         return core.err.null_ptr;
     };
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
-    out.* = sdmmc_state.card_type;
+    if (!getState().initialized) return core.err.invalid_state;
+    out.* = getState().card_type;
     return core.err.ok;
 }
 
@@ -928,8 +937,8 @@ fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callco
     _ = ctx;
     const count_out = block_count orelse return core.err.null_ptr;
     const size_out = block_size orelse return core.err.null_ptr;
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
-    count_out.* = sdmmc_state.capacity_blocks;
+    if (!getState().initialized) return core.err.invalid_state;
+    count_out.* = getState().capacity_blocks;
     size_out.* = core.block_size;
     return core.err.ok;
 }
@@ -939,13 +948,27 @@ pub fn ra8_sdmmc_spi_bind_fs_backend(out_backend: ?*FsBackend) u16 {
         ra8_log_emit_error(tag, "out_backend is null");
         return core.err.null_ptr;
     };
-    if (!sdmmc_state.initialized) return core.err.invalid_state;
+    if (!getState().initialized) return core.err.invalid_state;
     out.read_block = &fsReadBlock;
     out.write_block = &fsWriteBlock;
     out.get_capacity = &fsGetCapacity;
     out.erase_blocks = &fsEraseBlock;
     out.ctx = null;
     return core.err.ok;
+}
+
+fn bridgeState() callconv(.c) *State {
+    return &sdmmc_state;
+}
+
+comptime {
+    if (!use_archive_state and !builtin.is_test) {
+        @export(&ra8_sdmmc_spi_read_blocks, .{ .name = "ra8_sdmmc_spi_read_blocks" });
+        @export(&ra8_sdmmc_spi_write_blocks, .{ .name = "ra8_sdmmc_spi_write_blocks" });
+        @export(&ra8_sdmmc_spi_erase_blocks, .{ .name = "ra8_sdmmc_spi_erase_blocks" });
+        @export(&ra8_sdmmc_spi_get_capacity, .{ .name = "ra8_sdmmc_spi_get_capacity" });
+        @export(&bridgeState, .{ .name = "ra8_sdmmc_spi_state" });
+    }
 }
 
 test "sdmmc_validate_transport keeps null_ptr before invalid_arg order" {

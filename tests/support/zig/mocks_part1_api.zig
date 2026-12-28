@@ -12,6 +12,7 @@
 const common = @import("hal_mocks_api");
 const fw_crypto = @import("fw_crypto");
 const soc = @import("ra8_regs");
+const ra8_display_pal = @import("ra8_display_pal");
 
 // ---- Re-exports from hal_mocks_api -------------------------------
 pub const Ra8Err = common.Ra8Err;
@@ -489,7 +490,14 @@ pub const DisplayCfg = extern struct {
     panel_timing: ?*const anyopaque = null,
 };
 
-pub const k_display_backend_lcd_ra8_glcdc = ra8_display_pal.backend_lcd_ra8_glcdc;
+pub const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface = .{
+    .init = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.init),
+    .get_caps = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_caps),
+    .get_framebuffer = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_framebuffer),
+    .flush = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.flush),
+    .clear = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.clear),
+    .deinit = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.deinit),
+};
 
 pub fn display_init(cfg: ?*const DisplayCfg, out_handle: ?*?*DisplayHandle) Ra8Err {
     return ra8_display_pal.display_init(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out_handle)));

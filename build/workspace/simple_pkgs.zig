@@ -118,7 +118,7 @@ const simple_table = [_]SimpleSpec{
         .mod_target_bound = true,
         .mod_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
-            .{ .dep = "ra8_wear_level", .mod = "ra8_wear_level_nor" },
+            .{ .dep = "ra8_wear_level", .mod = "ra8_wear_level_nor", .as = "fw_wl_nor" },
         },
         .lib_uses_mod = true,
     },
@@ -291,7 +291,12 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
-        .lib_uses_mod = true,
+        .lib_src = "src/usb_pal.zig",
+        .lib_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+        },
+        .shared_archive_state = true,
     },
     .{
         .name = "ra8_net_pal",
@@ -318,7 +323,12 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
-        .lib_uses_mod = true,
+        .lib_src = "src/sdmmc_spi.zig",
+        .lib_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+        },
+        .shared_archive_state = true,
     },
     .{
         .name = "ra8_sdfont",
@@ -383,6 +393,7 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
                     mod_opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
                 }
                 if (s.shared_archive_state) {
+                    mod_opts.addOption([]const u8, "pkg", s.name);
                     mod_opts.addOption(bool, "use_archive_state", true);
                 }
                 primary_mod.addOptions("build_config", mod_opts);
@@ -413,6 +424,7 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
                         opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
                     }
                     if (s.shared_archive_state) {
+                        opts.addOption([]const u8, "pkg", s.name);
                         opts.addOption(bool, "use_archive_state", false);
                     }
                     m.addOptions("build_config", opts);

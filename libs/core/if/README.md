@@ -1,8 +1,8 @@
 # libs/core/if -- Hardware-Neutral Interface Seams
 
 Hardware-neutral port contracts that portable `libs/fw_*` packages depend on so
-chip-specific (`libs/if_ra8_*`, `libs/core/ra8_io/`) and host (`libs/core/ra8_posix/`,
-`libs/core/if_stub/`) adapters remain interchangeable. See
+chip-specific (`libs/if_ra8_*`, `libs/core/ra8_io/`) and host (`libs/core/ra8_posix/`)
+adapters remain interchangeable. See
 [`libs/README.md`](../README.md) and [`docs/PORTS.md`](../../docs/PORTS.md) for
 the full port catalog and build/test conventions.
 

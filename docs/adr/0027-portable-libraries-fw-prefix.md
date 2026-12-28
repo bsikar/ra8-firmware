@@ -16,8 +16,8 @@ explicit package boundaries across 97 first-party libraries (80 under `libs/`,
   per-chip interface implementations, `ra8_display_pal`, `ra8_usb_pal`,
   `ra8_dfu`, `ra8_dfu_device`, `ra8_io`) depend directly on Renesas RA8 MMIO,
   TrustZone/CMSE, or physical board pinouts.
-- **74 chip-agnostic portable libraries** (including `libs/core/if` and
-  `libs/core/if_stub`, 6 `port-through-interface` libraries `fw_audio`,
+- **73 chip-agnostic portable libraries** (including `libs/core/if`,
+  6 `port-through-interface` libraries `fw_audio`,
   `fw_camera`, `fw_camera_io`, `fw_ftl`, `fw_lsm6dso`, `fw_ov5640` pending
   the `libs/core/if` seam move, and the pure-Zig SOUP replacements) have no inherent
   silicon coupling, yet many carry misleading `ra8_` or redundant `ra8_zig_`
@@ -34,7 +34,7 @@ Archived `ADR-0018` (`RA8FW-618` slice 4) evaluated three options:
 1. **Adopt Option 2 (`fw_` uniform prefix):** All 74 portable libraries adopt
    the uniform `fw_` prefix for directories, `build.zig.zon` package names,
    Zig module names, and public symbol prefixes (dropping `ra8_` and redundant
-   `ra8_zig_`), except `libs/core/if` and `libs/core/if_stub` which remain as-is and
+   `ra8_zig_`), except `libs/core/if` which remains as-is and
    already establish chip-neutral `fw_if_*` / `fw_os` naming.
 2. **Reserve `ra8_*` / `if_ra8_*` for RA8-coupled code:** Only the 23
    RA8-coupled libraries retain `ra8_*` or `if_ra8_*`. Implementations for
@@ -59,7 +59,7 @@ Archived `ADR-0018` (`RA8FW-618` slice 4) evaluated three options:
 ## Consequences
 
 - Every directory, package name, `@import(...)`, and symbol prefix states its
-  portability tier honestly: `fw_*` (plus `if`/`if_stub`) is chip-agnostic,
+  portability tier honestly: `fw_*` (plus `if`) is chip-agnostic,
   `ra8_*` / `if_ra8_*` is Renesas RA8-specific.
 - Refusing compatibility aliases keeps one canonical symbol and import name
   per library and avoids dual maintenance during `RA8FW-301`.

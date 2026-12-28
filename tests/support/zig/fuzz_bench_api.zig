@@ -497,7 +497,9 @@ pub const k_ra8_usb_pal_ep_type_intr: Ra8UsbPalEpType = 3;
 
 pub const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
 pub const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
-pub const ra8_usb_pal_attach = usb_pal.abi.ra8_usb_pal_attach;
+pub inline fn ra8_usb_pal_attach(attached: bool) Ra8Err {
+    return usb_pal.abi.ra8_usb_pal_attach(@intFromBool(attached));
+}
 pub const ra8_usb_pal_ep_open = usb_pal.abi.ra8_usb_pal_ep_open;
 pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;
 pub const ra8_usb_pal_ep_recv = usb_pal.abi.ra8_usb_pal_ep_recv;

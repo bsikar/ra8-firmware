@@ -14,6 +14,9 @@ const common = @import("host_common_api");
 const support = @import("support_api");
 const soc = @import("ra8_regs");
 const fw_tls = @import("fw_tls");
+const wl_nor = @import("ra8_wear_level_nor");
+const lx_fs = @import("ra8_lx_fs_backend");
+const fw_cache_store = @import("fw_cache_store");
 
 pub const MaxAlign = u128;
 
@@ -570,6 +573,10 @@ pub fn fw_wl_nor_sector_write(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, 
 pub fn fw_wl_nor_sector_release(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG) UINT {
     return wl_nor.fw_wl_nor_sector_release(@ptrCast(@alignCast(nor_flash)), logical_sector);
 }
+pub const lx_nor_flash_initialize = fw_wl_nor_initialize;
+pub const lx_nor_flash_format = fw_wl_nor_format;
+pub const lx_nor_flash_open = fw_wl_nor_open;
+pub const lx_nor_flash_close = fw_wl_nor_close;
 pub fn lx_fs_backend_bind(nor_flash: ?*LX_NOR_FLASH, out: ?*Ra8FsBackend) Ra8Err {
     return lx_fs.lx_fs_backend_bind(@ptrCast(@alignCast(nor_flash)), @ptrCast(@alignCast(out)));
 }
@@ -670,7 +677,9 @@ pub fn fw_cache_store_put(store: ?*FwCacheStore, key: u32, data: ?[*]const u8, l
 pub fn fw_cache_store_get(store: ?*const FwCacheStore, key: u32, out_reader: ?*FwCacheStoreReader) Ra8Err {
     return fw_cache_store.fw_cache_store_get(@ptrCast(@alignCast(store)), key, @ptrCast(@alignCast(out_reader)));
 }
-pub const fw_cache_store_read = fw_cache_store.fw_cache_store_read;
+pub fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, dst: ?[*]u8, len: u32) callconv(.c) Ra8Err {
+    return fw_cache_store.fw_cache_store_read(ctx, offset, dst, len);
+}
 pub fn fw_cache_store_evict(store: ?*FwCacheStore, key: u32) Ra8Err {
     return fw_cache_store.fw_cache_store_evict(@ptrCast(@alignCast(store)), key);
 }

@@ -5,6 +5,8 @@
 //! symbol and keeps the Ring-3 `ra8_usb` driver and the
 //! logger as link-time seams so host suites substitute their own.
 
+const builtin = @import("builtin");
+const build_config = @import("build_config");
 const std = @import("std");
 const core = @import("internal/root.zig");
 
@@ -58,8 +60,16 @@ const State = struct {
     table: core.Table = .{},
 };
 
-var s_state: State = .{};
-const is_thumb = (@import("builtin").cpu.arch == .thumb);
+var local_state: State = .{};
+const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
+extern fn ra8_usb_pal_state() callconv(.c) *State;
+
+fn getState() *State {
+    if (comptime use_archive_state) return ra8_usb_pal_state();
+    return &local_state;
+}
+
+const is_thumb = (builtin.cpu.arch == .thumb);
 
 fn irqSave() u32 {
     if (comptime is_thumb) {
@@ -112,13 +122,13 @@ fn priv_usb_pal_translate_event(intsts0: u16) callconv(.c) u16 {
 fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void {
     _ = ctx;
     const saved = irqSave();
-    if (!s_state.initialized or speed != s_state.speed) {
+    if (!getState().initialized or speed != getState().speed) {
         irqRestore(saved);
         return;
     }
     const pal_mask = core.translateEvent(status_mask);
-    const handler = s_state.event_fn;
-    const handler_ctx = s_state.event_ctx;
+    const handler = getState().event_fn;
+    const handler_ctx = getState().event_ctx;
     irqRestore(saved);
     if (core.shouldDispatchEvent(
         @as(?*const anyopaque, @ptrCast(handler)),
@@ -131,7 +141,7 @@ fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) 
 
 // Lifecycle
 
-pub export fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
+pub fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
     if (!core.speedValid(speed)) return err_invalid_arg;
 
     const usb_err = ra8_usb_device_init(speed);
@@ -141,12 +151,12 @@ pub export fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
     }
 
     const saved = irqSave();
-    s_state.speed = speed;
-    s_state.state = .detached;
-    s_state.event_fn = null;
-    s_state.event_ctx = null;
-    s_state.table.resetAll();
-    s_state.initialized = true;
+    getState().speed = speed;
+    getState().state = .detached;
+    getState().event_fn = null;
+    getState().event_ctx = null;
+    getState().table.resetAll();
+    getState().initialized = true;
     irqRestore(saved);
 
     ra8_usb_attach_handler(speed, internalUsbEvent, null);
@@ -156,55 +166,55 @@ pub export fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
 }
 
 pub fn ra8_usb_pal_deinit() u16 {
-    if (!s_state.initialized) return err_invalid_state;
+    if (!getState().initialized) return err_invalid_state;
 
-    _ = ra8_usb_device_attach(s_state.speed, false);
-    ra8_usb_attach_handler(s_state.speed, null, null);
-    const err = ra8_usb_device_deinit(s_state.speed);
+    _ = ra8_usb_device_attach(getState().speed, false);
+    ra8_usb_attach_handler(getState().speed, null, null);
+    const err = ra8_usb_device_deinit(getState().speed);
 
     const saved = irqSave();
-    s_state.initialized = false;
-    s_state.event_fn = null;
-    s_state.event_ctx = null;
-    s_state.state = .detached;
-    s_state.table.resetAll();
+    getState().initialized = false;
+    getState().event_fn = null;
+    getState().event_ctx = null;
+    getState().state = .detached;
+    getState().table.resetAll();
     irqRestore(saved);
     return err;
 }
 
 // Match the unchanged C23 bool parameter with its one-byte ABI representation.
 pub fn ra8_usb_pal_attach(attached: u8) u16 {
-    if (!s_state.initialized) return err_invalid_state;
+    if (!getState().initialized) return err_invalid_state;
 
     // `ra8_usb_device_attach` rejects only an invalid controller selector, and
     // a successful init stored a validated one.
-    _ = ra8_usb_device_attach(s_state.speed, attached != 0);
-    s_state.state = if (attached != 0) .attached else .detached;
+    _ = ra8_usb_device_attach(getState().speed, attached != 0);
+    getState().state = if (attached != 0) .attached else .detached;
     return err_ok;
 }
 
 pub fn ra8_usb_pal_get_state(out_state: ?*u8) u16 {
     if (rejectNull(out_state, "get_state: out_state")) return err_null_ptr;
-    if (!s_state.initialized) return err_invalid_state;
-    out_state.?.* = @backingInt(s_state.state);
+    if (!getState().initialized) return err_invalid_state;
+    out_state.?.* = @backingInt(getState().state);
     return err_ok;
 }
 
 // Endpoints
 
-pub export fn ra8_usb_pal_ep_open(
+pub fn ra8_usb_pal_ep_open(
     ep_addr_in: u8,
     dir: u8,
     ep_type: u8,
     max_packet: u16,
 ) callconv(.c) u16 {
     const ep_addr = core.maskEpAddr(ep_addr_in);
-    if (!s_state.initialized) return err_invalid_state;
+    if (!getState().initialized) return err_invalid_state;
     if (core.epOutOfRange(ep_addr, core.ep_max)) return err_invalid_arg;
     if (!core.dirValid(dir)) return err_invalid_arg;
     if (!core.typeAndPacketValid(ep_type, max_packet)) return err_invalid_arg;
 
-    s_state.table.at(ep_addr).open(
+    getState().table.at(ep_addr).open(
         @fromBackingInt(@intCast(dir)),
         @fromBackingInt(@intCast(ep_type)),
         max_packet,
@@ -212,15 +222,15 @@ pub export fn ra8_usb_pal_ep_open(
     return err_ok;
 }
 
-pub export fn ra8_usb_pal_ep_send(ep_addr_in: u8, data: ?[*]const u8, len: u16) callconv(.c) u16 {
+pub fn ra8_usb_pal_ep_send(ep_addr_in: u8, data: ?[*]const u8, len: u16) callconv(.c) u16 {
     const ep_addr = core.maskEpAddr(ep_addr_in);
-    if (!s_state.initialized) return err_invalid_state;
+    if (!getState().initialized) return err_invalid_state;
     if (core.epOutOfRange(ep_addr, core.ep_max)) return err_invalid_arg;
     if ((len > core.xfer_max) or (data == null and len != 0)) {
         return if (data == null) err_null_ptr else err_invalid_arg;
     }
 
-    const slot = s_state.table.at(ep_addr);
+    const slot = getState().table.at(ep_addr);
     if (!slot.opened) return err_invalid_state;
     if (len > slot.max_packet) return err_invalid_arg;
     if (slot.isFull()) return err_no_mem;
@@ -229,9 +239,9 @@ pub export fn ra8_usb_pal_ep_send(ep_addr_in: u8, data: ?[*]const u8, len: u16) 
     slot.push(payload) catch return err_no_mem;
 
     const saved = irqSave();
-    const cb = s_state.event_fn;
-    const cb_ctx = s_state.event_ctx;
-    const cb_speed = s_state.speed;
+    const cb = getState().event_fn;
+    const cb_ctx = getState().event_ctx;
+    const cb_speed = getState().speed;
     irqRestore(saved);
     if (cb) |callback| {
         callback(cb_ctx, cb_speed, core.event_ep_in);
@@ -239,7 +249,7 @@ pub export fn ra8_usb_pal_ep_send(ep_addr_in: u8, data: ?[*]const u8, len: u16) 
     return err_ok;
 }
 
-pub export fn ra8_usb_pal_ep_recv(
+pub fn ra8_usb_pal_ep_recv(
     ep_addr_in: u8,
     out_buf: ?[*]u8,
     inout_len: ?*u16,
@@ -248,13 +258,13 @@ pub export fn ra8_usb_pal_ep_recv(
     if (rejectNull(inout_len, "ep_recv: inout_len")) return err_null_ptr;
 
     const ep_addr = core.maskEpAddr(ep_addr_in);
-    if (!s_state.initialized) return err_invalid_state;
+    if (!getState().initialized) return err_invalid_state;
     if (core.epOutOfRange(ep_addr, core.ep_max)) return err_invalid_arg;
 
     const capacity = inout_len.?.*;
     if (capacity == 0) return err_invalid_arg;
 
-    const slot = s_state.table.at(ep_addr);
+    const slot = getState().table.at(ep_addr);
     if (!slot.opened) return err_invalid_state;
     if (slot.isEmpty()) return err_no_data;
 
@@ -269,9 +279,9 @@ pub fn ra8_usb_pal_set_event_handler(
 ) u16 {
     const saved = irqSave();
     defer irqRestore(saved);
-    if (!s_state.initialized) return err_invalid_state;
-    s_state.event_fn = handler;
-    s_state.event_ctx = ctx;
+    if (!getState().initialized) return err_invalid_state;
+    getState().event_fn = handler;
+    getState().event_ctx = ctx;
     return err_ok;
 }
 
@@ -279,17 +289,31 @@ pub fn ra8_usb_pal_set_event_handler(
 
 pub fn testResetState() void {
     if (!@import("builtin").is_test) @compileError("test-only");
-    s_state = .{};
+    getState().* = .{};
 }
 
 pub fn testState() *State {
     if (!@import("builtin").is_test) @compileError("test-only");
-    return &s_state;
+    return getState();
 }
 
 pub fn testUsbEventHandler() UsbEventFn {
     if (!@import("builtin").is_test) @compileError("test-only");
     return internalUsbEvent;
+}
+
+fn bridgeState() callconv(.c) *State {
+    return &local_state;
+}
+
+comptime {
+    if (!use_archive_state and !builtin.is_test) {
+        @export(&ra8_usb_pal_init, .{ .name = "ra8_usb_pal_init" });
+        @export(&ra8_usb_pal_ep_open, .{ .name = "ra8_usb_pal_ep_open" });
+        @export(&ra8_usb_pal_ep_send, .{ .name = "ra8_usb_pal_ep_send" });
+        @export(&ra8_usb_pal_ep_recv, .{ .name = "ra8_usb_pal_ep_recv" });
+        @export(&bridgeState, .{ .name = "ra8_usb_pal_state" });
+    }
 }
 
 test "priv_usb_pal_should_dispatch_event covers all three MC/DC vectors" {
