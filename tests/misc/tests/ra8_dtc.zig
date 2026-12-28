@@ -51,7 +51,7 @@ const dtc_mr_normal_half_both_inc: u32 = 0x18080000;
 
 var dtc_src_buf: [4]u32 = @splat(0);
 var dtc_dst_buf: [4]u32 = @splat(0);
-var dtc_vectors: hal.dtc.VectorTable = std.mem.zeroes(hal.dtc.VectorTable);
+var dtc_vectors: hal.dtc.VectorTable = .{ .entry = @splat(0) };
 
 fn dtcRegs() *volatile soc.dtc.r_dtc_regs_t {
     return @ptrCast(soc.dtc.ra8_dtc());
@@ -170,7 +170,7 @@ test "dtc power transition" {
 test "dtc describe guards" {
     prep();
 
-    var ti = std.mem.zeroes(hal.dtc.TiSlot);
+    var ti: hal.dtc.TiSlot = .{ .ti = .{ .mr = 0, .sar = 0, .dar = 0, .crb = 0, .cra = 0 } };
     const cfg = baseCfg();
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.dtc.ra8_dtc_describe(null, &ti));
@@ -204,7 +204,7 @@ test "dtc describe guards" {
 test "dtc describe counts" {
     prep();
 
-    var ti = std.mem.zeroes(hal.dtc.TiSlot);
+    var ti: hal.dtc.TiSlot = .{ .ti = .{ .mr = 0, .sar = 0, .dar = 0, .crb = 0, .cra = 0 } };
 
     const normal = baseCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.dtc.ra8_dtc_describe(&normal, &ti));
@@ -264,7 +264,7 @@ test "dtc describe counts" {
 test "dtc describe MR encoding" {
     prep();
 
-    var ti = std.mem.zeroes(hal.dtc.TiSlot);
+    var ti: hal.dtc.TiSlot = .{ .ti = .{ .mr = 0, .sar = 0, .dar = 0, .crb = 0, .cra = 0 } };
 
     var block = baseCfg();
     block.mode = hal.dtc.mode_block;
@@ -296,7 +296,7 @@ test "dtc bind_activation guards" {
     prep();
     _ = hal.dtc.ra8_dtc_deinit();
 
-    var ti = std.mem.zeroes(hal.dtc.TiSlot);
+    var ti: hal.dtc.TiSlot = .{ .ti = .{ .mr = 0, .sar = 0, .dar = 0, .crb = 0, .cra = 0 } };
     const cfg = baseCfg();
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.dtc.ra8_dtc_bind_activation(0, null, &ti));

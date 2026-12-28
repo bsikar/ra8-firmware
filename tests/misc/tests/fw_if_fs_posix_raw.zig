@@ -61,7 +61,7 @@ const PosixFixture = struct {
 };
 
 const ListCapture = struct {
-    names: [test_capture_entries][c.k_posix_component_cap:0]u8 = @splat(@splat(0)),
+    names: [test_capture_entries][c.posix_component_cap:0]u8 = @splat(@splat(0)),
     types: [test_capture_entries]c.FwFsNodeType = @splat(c.k_fw_fs_node_none),
     sizes: [test_capture_entries]u64 = @splat(0),
     count: u32 = 0,
@@ -102,7 +102,7 @@ fn recordAlign(bytes: u16) u16 {
 fn recordAppend(buffer: *[test_record_bytes]u8, cursor: *u16, name: []const u8) !void {
     const unaligned: u16 = @intCast(test_name_offset + name.len + 1);
     const record_bytes = recordAlign(unaligned);
-    try std.testing.expect(name.len < c.k_posix_component_cap);
+    try std.testing.expect(name.len < c.posix_component_cap);
     try std.testing.expect(@as(u32, cursor.*) + @as(u32, record_bytes) <= test_record_bytes);
 
     const start: usize = cursor.*;
@@ -194,7 +194,7 @@ fn captureHelper(
         return c.k_ra8_err_null_ptr;
     }
     const capture: *ListCapture = @ptrCast(@alignCast(ctx.?));
-    if (capture.count >= test_capture_entries or entry.?.*.name_bytes >= c.k_posix_component_cap) {
+    if (capture.count >= test_capture_entries or entry.?.*.name_bytes >= c.posix_component_cap) {
         return c.k_ra8_err_invalid_size;
     }
     const index: usize = capture.count;
@@ -779,7 +779,7 @@ fn wrapCase10() !void {
 
     close_failure_fd = before_first;
     var alias_fd: c_int = -1;
-    const status = c.priv_fs_posix_root_alias_open(fixture.state.root_fd, c.k_posix_root_alias_tmp, &alias_fd);
+    const status = c.priv_fs_posix_root_alias_open(fixture.state.root_fd, c.posix_root_alias_tmp, &alias_fd);
     const fault_selection = close_failure_fd;
     const after_first = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     const after_second = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);

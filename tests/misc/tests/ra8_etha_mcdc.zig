@@ -197,7 +197,7 @@ test "etha configure_cut_through + cbs MC/DC" {
 
     var en: u8 = 0;
     var gop: u8 = 0;
-    var oprm = std.mem.zeroes(hal.etha.CbsParam);
+    var oprm: hal.etha.CbsParam = .{ .increment = 0, .upper_lim = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_cbs_state(soc.etha.k_ra8_etha_port_0, 0, &en, &gop, &oprm));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.etha.ra8_etha_get_cbs_state(99, 0, &en, &gop, &oprm));
     try std.testing.expectEqual(

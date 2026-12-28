@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const sys_oscsf_all_ready: u8 = 0xFF;
@@ -30,14 +31,14 @@ test "rtos_wear_level_demo: pre-kernel CGC + SysTick" {
 test "rtos_wear_level_demo: console init at 115200" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(test_lx_baud));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_uart_console_init(test_lx_baud));
 }
 
 // MC/DC: Decision `ra8_board_uart_console_write != k_ra8_ok` (ok-loop vector).
 test "rtos_wear_level_demo: console heartbeat N iterations" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(test_lx_baud));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_uart_console_init(test_lx_baud));
     const heartbeat = "[lx] cycle\r\n";
     const sci_reg = c.ra8_sci(@intCast(c.k_ra8_board_uart_console_sci_channel));
     var i: u8 = 0;
@@ -45,7 +46,7 @@ test "rtos_wear_level_demo: console heartbeat N iterations" {
         sci_reg.?.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.ra8_board_uart_console_write(heartbeat.ptr, heartbeat.len),
+            board.abi.ra8_board_uart_console_write(heartbeat.ptr, heartbeat.len),
         );
     }
 }
@@ -54,7 +55,7 @@ test "rtos_wear_level_demo: console heartbeat N iterations" {
 test "rtos_wear_level_demo: console init rejects baud=0" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expect(c.ra8_board_uart_console_init(0) != c.k_ra8_ok);
+    try std.testing.expect(board.abi.ra8_board_uart_console_init(0) != c.k_ra8_ok);
 }
 
 // MC/DC: Decision `initialized == false` / wait timeout in console_write.
@@ -65,10 +66,10 @@ test "rtos_wear_level_demo: console write before init rejected" {
         c.k_ra8_ok,
         c.ra8_fake_mmio_fail_wait(&c.ra8_sci(@intCast(c.k_ra8_board_uart_console_sci_channel)).?.CSR),
     );
-    try std.testing.expect(c.ra8_board_uart_console_write(s.ptr, s.len) != c.k_ra8_ok);
+    try std.testing.expect(board.abi.ra8_board_uart_console_write(s.ptr, s.len) != c.k_ra8_ok);
 }
 
 test "rtos_wear_level_demo: console flush before init returns cleanly" {
     resetWorld();
-    _ = c.ra8_board_uart_console_flush();
+    _ = board.abi.ra8_board_uart_console_flush();
 }

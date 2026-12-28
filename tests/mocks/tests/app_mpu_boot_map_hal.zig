@@ -19,7 +19,7 @@ const app_idx_shram: usize = 4;
 
 fn appResetWorld(dregion: u8) void {
     c.ra8_fake_mmap_reset();
-    var init_regs = std.mem.zeroes(c.RMpuRegs);
+    var init_regs: c.RMpuRegs = .{ .TYPE = 0, .CTRL = 0, .RNR = 0, .RBAR = 0, .RLAR = 0, .RBAR_A1 = 0, .RLAR_A1 = 0, .RBAR_A2 = 0, .RLAR_A2 = 0, .RBAR_A3 = 0, .RLAR_A3 = 0, .reserved0 = 0, .MAIR0 = 0, .MAIR1 = 0 };
     init_regs.TYPE = @as(u32, dregion) << 8;
     c.ra8_mpu_regs().* = init_regs;
 }

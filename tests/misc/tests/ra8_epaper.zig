@@ -30,7 +30,7 @@ const epaper_bytes_4bpp_8x8: usize = 32;
 const epaper_bytes_8bpp_8x8: usize = 64;
 
 var state_bus: c.Ra8IoSpiBus = .{};
-var bus_ops: c.Ra8SpiBusOps = std.mem.zeroes(c.Ra8SpiBusOps);
+var bus_ops: c.Ra8SpiBusOps = .{};
 
 fn pinPort(pin: soc.common.ra8_port_pin_t) soc.common.ra8_port_t {
     return @intCast((pin >> 8) & 0xFF);
@@ -305,18 +305,18 @@ test "epaper MC/DC: 1bpp 32px X/width alignment" {
 }
 
 test "epaper: waveform modes are LUT-derived, not hardcoded" {
-    var wf = std.mem.zeroes(hal.epaper.Waveform);
+    var wf: hal.epaper.Waveform = .{ .init = 0, .du = 0, .gc16 = 0, .a2 = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_waveform_cfg_for_lut("M641", &wf));
     try std.testing.expectEqual(@as(u8, 0), wf.init);
     try std.testing.expectEqual(@as(u8, 1), wf.du);
     try std.testing.expectEqual(@as(u8, 2), wf.gc16);
     try std.testing.expectEqual(@as(u8, 4), wf.a2);
 
-    wf = std.mem.zeroes(hal.epaper.Waveform);
+    wf = .{ .init = 0, .du = 0, .gc16 = 0, .a2 = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_waveform_cfg_for_lut("M641_TFAB1234", &wf));
     try std.testing.expectEqual(@as(u8, 4), wf.a2);
 
-    wf = std.mem.zeroes(hal.epaper.Waveform);
+    wf = .{ .init = 0, .du = 0, .gc16 = 0, .a2 = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_waveform_cfg_for_lut("M841", &wf));
     try std.testing.expectEqual(@as(u8, 6), wf.a2);
 
@@ -327,7 +327,7 @@ test "epaper: waveform modes are LUT-derived, not hardcoded" {
 test "epaper: init rejects an unset waveform map" {
     try prep();
     var cfg = makeCfg();
-    cfg.waveform = std.mem.zeroes(hal.epaper.Waveform);
+    cfg.waveform = .{ .init = 0, .du = 0, .gc16 = 0, .a2 = 0 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_init(&cfg));
 
     cfg = makeCfg();

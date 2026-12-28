@@ -40,7 +40,7 @@ const ListCtx = struct {
 var disk: [@as(usize, test_disk_blocks) * @as(usize, c.k_ra8_io_block_size_bytes)]u8 = @splat(0);
 var ram_state: c.Ra8IoBlockdevRamState = .{};
 var blockdev: c.Ra8IoBlockdev = .{};
-var backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
+var backend: c.Ra8FsBackend = .{};
 var state_mount: ?*c.Ra8FsMount = null;
 
 fn expectFile(fs: *const c.FwFs, path: [:0]const u8, expected: []const u8) !void {

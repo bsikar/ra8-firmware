@@ -28,7 +28,7 @@ test "flash config_set_write validation" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = @intCast(soc.flash.k_ra8_mstatr_mask_mrdy);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_flash_config_set_write(@intCast(c.k_test_addr_extra_in), &buf),
+        c.ra8_flash_config_set_write(@intCast(c.test_addr_extra_in), &buf),
     );
 }
 
@@ -62,20 +62,20 @@ test "flash extra_mram_write validation" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_flash_extra_mram_write(@intCast(c.k_test_addr_extra_in), null, 4),
+        c.ra8_flash_extra_mram_write(@intCast(c.test_addr_extra_in), null, 4),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_extra_mram_write(@intCast(c.k_test_addr_extra_in), &buf, 0),
+        c.ra8_flash_extra_mram_write(@intCast(c.test_addr_extra_in), &buf, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_extra_mram_write(@intCast(c.k_test_addr_extra_in), &buf, 33),
+        c.ra8_flash_extra_mram_write(@intCast(c.test_addr_extra_in), &buf, 33),
     );
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_extra_mram_write(0x00000000, &buf, 4));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_extra_mram_write(@intCast(c.k_test_addr_extra_bad), &buf, 4),
+        c.ra8_flash_extra_mram_write(@intCast(c.test_addr_extra_bad), &buf, 4),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,

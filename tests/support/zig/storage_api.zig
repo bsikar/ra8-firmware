@@ -98,9 +98,8 @@ pub const k_ra8_mstp_sdhi1 = common.k_ra8_mstp_sdhi1;
 pub const k_ra8_mstp_usbfs = common.k_ra8_mstp_usbfs;
 pub const k_ra8_mstp_usbhs = common.k_ra8_mstp_usbhs;
 
-// Exact C ABI from libs/core/fw_core/inc/ra8_log.h (per-byte sink: (void* ctx, uint8_t byte)).
-pub const Ra8LogByteSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
-pub extern fn ra8_log_set_byte_sink(sink: Ra8LogByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
+pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
+pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
 // ---- SoC registers, constants, and inline accessors (`ra8_regs`) ------------
 pub const Ra8Port = soc.common.ra8_port_t;
@@ -198,7 +197,7 @@ pub inline fn ra8_sram_bank_data_ptr(bank: u8) [*]volatile u64 {
 }
 pub const ra8_sram_bank_size_bytes = soc.sram.ra8_sram_bank_size_bytes;
 
-// ---- fw_fs public API (`fw_fs.h`, `ra8_fs_types.h`, `ra8_fs_seams.h`, `ra8_fs_meta.h`, `ra8_fs_check.h`) ----
+// ---- fw_fs public API ---------------------------------------------------
 pub const Ra8FsLimits = u8;
 pub const k_ra8_fs_max_files: Ra8FsLimits = 4;
 pub const k_ra8_fs_max_mounts: Ra8FsLimits = 2;
@@ -399,7 +398,6 @@ pub const Ra8FsCheckReport = extern struct {
 };
 
 pub extern fn ra8_fs_format(backend: ?*const Ra8FsBackend, opts: ?*const Ra8FsFormatOpts) callconv(.c) Ra8Err;
-pub extern fn ra8_fs_probe(backend: ?*const Ra8FsBackend, out_type: ?*Ra8FsType) callconv(.c) Ra8Err;
 pub extern fn ra8_fs_mount(backend: ?*const Ra8FsBackend, out_handle: ?*?*Ra8FsMount) callconv(.c) Ra8Err;
 pub extern fn ra8_fs_mount_partition(backend: ?*const Ra8FsBackend, index: u8, out_handle: ?*?*Ra8FsMount) callconv(.c) Ra8Err;
 pub extern fn ra8_fs_unmount(handle: ?*Ra8FsMount) callconv(.c) Ra8Err;
@@ -430,70 +428,70 @@ pub extern fn ra8_fs_truncate(file: ?*Ra8FsFile, new_size: u64) callconv(.c) Ra8
 pub extern fn ra8_fs_set_attr(handle: ?*const Ra8FsMount, path: ?[*:0]const u8, set_mask: u8, clear_mask: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_fs_check(handle: ?*Ra8FsMount, bitmap: ?[*]u8, bitmap_bytes: u32, report: ?*Ra8FsCheckReport) callconv(.c) Ra8Err;
 
-// ---- fw_fs internal symbols (`ra8_fs_fat_internal.h`) ----------------------
+// ---- fw_fs internal constants & structs ---------------------------------
 pub const Ra8FsBpbOff = u16;
-pub const k_bpb_off_bytes_per_sec: Ra8FsBpbOff = 11;
-pub const k_bpb_off_sec_per_clus: Ra8FsBpbOff = 13;
-pub const k_bpb_off_rsvd_sec_cnt: Ra8FsBpbOff = 14;
-pub const k_bpb_off_num_fats: Ra8FsBpbOff = 16;
-pub const k_bpb_off_root_ent_cnt: Ra8FsBpbOff = 17;
-pub const k_bpb_off_tot_sec_16: Ra8FsBpbOff = 19;
-pub const k_bpb_off_fat_sz_16: Ra8FsBpbOff = 22;
-pub const k_bpb_off_tot_sec_32: Ra8FsBpbOff = 32;
-pub const k_bpb_off_fat_sz_32: Ra8FsBpbOff = 36;
-pub const k_bpb_off_root_clus: Ra8FsBpbOff = 44;
-pub const k_bpb_off_signature_lo: Ra8FsBpbOff = 510;
-pub const k_bpb_off_signature_hi: Ra8FsBpbOff = 511;
+pub const bpb_off_bytes_per_sec: Ra8FsBpbOff = 11;
+pub const bpb_off_sec_per_clus: Ra8FsBpbOff = 13;
+pub const bpb_off_rsvd_sec_cnt: Ra8FsBpbOff = 14;
+pub const bpb_off_num_fats: Ra8FsBpbOff = 16;
+pub const bpb_off_root_ent_cnt: Ra8FsBpbOff = 17;
+pub const bpb_off_tot_sec_16: Ra8FsBpbOff = 19;
+pub const bpb_off_fat_sz_16: Ra8FsBpbOff = 22;
+pub const bpb_off_tot_sec_32: Ra8FsBpbOff = 32;
+pub const bpb_off_fat_sz_32: Ra8FsBpbOff = 36;
+pub const bpb_off_root_clus: Ra8FsBpbOff = 44;
+pub const bpb_off_signature_lo: Ra8FsBpbOff = 510;
+pub const bpb_off_signature_hi: Ra8FsBpbOff = 511;
 
 pub const Ra8FsDirOff = u8;
-pub const k_dir_off_name: Ra8FsDirOff = 0;
-pub const k_dir_off_attr: Ra8FsDirOff = 11;
-pub const k_dir_off_ntres: Ra8FsDirOff = 12;
-pub const k_dir_off_fst_clus_hi: Ra8FsDirOff = 20;
-pub const k_dir_off_fst_clus_lo: Ra8FsDirOff = 26;
-pub const k_dir_off_file_size: Ra8FsDirOff = 28;
-pub const k_dir_name_field_len: Ra8FsDirOff = 11;
+pub const dir_off_name: Ra8FsDirOff = 0;
+pub const dir_off_attr: Ra8FsDirOff = 11;
+pub const dir_off_ntres: Ra8FsDirOff = 12;
+pub const dir_off_fst_clus_hi: Ra8FsDirOff = 20;
+pub const dir_off_fst_clus_lo: Ra8FsDirOff = 26;
+pub const dir_off_file_size: Ra8FsDirOff = 28;
+pub const dir_name_field_len: Ra8FsDirOff = 11;
 
 pub const Ra8FsDirMarker = u8;
-pub const k_dir_marker_free_perm: Ra8FsDirMarker = 0x00;
-pub const k_dir_marker_free_used: Ra8FsDirMarker = 0xE5;
-pub const k_dir_marker_kanji_e5: Ra8FsDirMarker = 0x05;
-pub const k_dir_marker_dot: Ra8FsDirMarker = 0x2E;
+pub const dir_marker_free_perm: Ra8FsDirMarker = 0x00;
+pub const dir_marker_free_used: Ra8FsDirMarker = 0xE5;
+pub const dir_marker_kanji_e5: Ra8FsDirMarker = 0x05;
+pub const dir_marker_dot: Ra8FsDirMarker = 0x2E;
 
 pub const Ra8FsSig = u8;
-pub const k_bpb_sig_lo: Ra8FsSig = 0x55;
-pub const k_bpb_sig_hi: Ra8FsSig = 0xAA;
+pub const bpb_sig_lo: Ra8FsSig = 0x55;
+pub const bpb_sig_hi: Ra8FsSig = 0xAA;
 
 pub const Ra8FsExfatOff = u16;
-pub const k_exfat_strm_off_clus: Ra8FsExfatOff = 0x14;
-pub const k_exfat_strm_off_dlen: Ra8FsExfatOff = 0x18;
-pub const k_exfat_name_off: Ra8FsExfatOff = 2;
+pub const exfat_strm_off_clus: Ra8FsExfatOff = 0x14;
+pub const exfat_strm_off_dlen: Ra8FsExfatOff = 0x18;
+pub const exfat_name_off: Ra8FsExfatOff = 2;
 
 pub const Ra8FsExfatVal = u32;
-pub const k_exfat_entry_bytes: Ra8FsExfatVal = 32;
-pub const k_exfat_scan_limit: Ra8FsExfatVal = 65536;
+pub const exfat_entry_bytes: Ra8FsExfatVal = 32;
+pub const exfat_scan_limit: Ra8FsExfatVal = 65536;
 
 pub const Ra8FsCluster = u32;
-pub const k_cluster_first_data: Ra8FsCluster = 2;
+pub const cluster_first_data: Ra8FsCluster = 2;
 
 pub const Ra8FsMisc = u16;
-pub const k_max_8_3_name: Ra8FsMisc = 11;
-pub const k_filename_base_len: Ra8FsMisc = 8;
+pub const max_8_3_name: Ra8FsMisc = 11;
+pub const filename_base_len: Ra8FsMisc = 8;
 
 pub const Ra8FsLfn = u32;
-pub const k_lfn_off_seq: Ra8FsLfn = 0;
-pub const k_lfn_off_type: Ra8FsLfn = 12;
-pub const k_lfn_off_checksum: Ra8FsLfn = 13;
-pub const k_lfn_off_clus_lo: Ra8FsLfn = 26;
-pub const k_lfn_seq_last: Ra8FsLfn = 0x40;
-pub const k_lfn_utf8_cap: Ra8FsLfn = 742;
-pub const k_sfn_csum_high_bit: Ra8FsLfn = 0x80;
-pub const k_lfn_write_max: Ra8FsLfn = 247;
+pub const lfn_off_seq: Ra8FsLfn = 0;
+pub const lfn_off_type: Ra8FsLfn = 12;
+pub const lfn_off_checksum: Ra8FsLfn = 13;
+pub const lfn_off_clus_lo: Ra8FsLfn = 26;
+pub const lfn_seq_last: Ra8FsLfn = 0x40;
+pub const lfn_utf8_cap: Ra8FsLfn = 742;
+pub const sfn_csum_high_bit: Ra8FsLfn = 0x80;
+pub const lfn_write_max: Ra8FsLfn = 247;
 
 pub const Ra8FsNameKind = u8;
-pub const k_name_kind_invalid: Ra8FsNameKind = 0;
-pub const k_name_kind_short: Ra8FsNameKind = 1;
-pub const k_name_kind_long: Ra8FsNameKind = 2;
+pub const name_kind_invalid: Ra8FsNameKind = 0;
+pub const name_kind_short: Ra8FsNameKind = 1;
+pub const name_kind_long: Ra8FsNameKind = 2;
 
 pub const DirWalk = extern struct {
     is_root_fixed: u8 = 0,
@@ -516,7 +514,7 @@ pub const DirSlot = extern struct {
 };
 
 pub const LfnState = extern struct {
-    units: [k_lfn_write_max]u16 = @splat(0),
+    units: [lfn_write_max]u16 = @splat(0),
     checksum: u8 = 0,
     have: u8 = 0,
 };
@@ -541,52 +539,6 @@ pub const Ra8FsFmtGeom = extern struct {
 };
 
 pub extern var fs_scratch: [k_ra8_fs_sector_max]u8;
-
-pub extern fn priv_rd16(p: ?[*]const u8) callconv(.c) u16;
-pub extern fn priv_wr16(p: ?[*]u8, v: u16) callconv(.c) void;
-pub extern fn priv_wr32(p: ?[*]u8, v: u32) callconv(.c) void;
-pub extern fn priv_wr64(p: ?[*]u8, v: u64) callconv(.c) void;
-pub extern fn priv_83_to_str(in11: ?[*]const u8, ntres: u8, out13: ?[*]u8) callconv(.c) void;
-pub extern fn priv_ascii_upper(ch: u8) callconv(.c) u8;
-pub extern fn priv_to_upper(ch: u8) callconv(.c) u8;
-pub extern fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8;
-pub extern fn priv_parse_bpb_into_mount(m: ?*Ra8FsMount) callconv(.c) Ra8Err;
-pub extern fn priv_dir_find_long(m: ?*const Ra8FsMount, loc: ?*const DirLoc, want: ?[*:0]const u8, out_lba: ?*u64, out_entry_off: ?*u32, out_entry: ?[*]u8) callconv(.c) Ra8Err;
-pub extern fn priv_dir_walk_next_sector(m: ?*const Ra8FsMount, w: ?*DirWalk, out_eod: ?*u8) callconv(.c) Ra8Err;
-pub extern fn priv_dir_find_free_run(m: ?*const Ra8FsMount, loc: ?*const DirLoc, need: u32, out: ?*DirSlot) callconv(.c) Ra8Err;
-pub extern fn priv_fat_get(m: ?*const Ra8FsMount, cluster: u32, out_value: ?*u32) callconv(.c) Ra8Err;
-pub extern fn priv_fat_set(m: ?*const Ra8FsMount, cluster: u32, value: u32) callconv(.c) Ra8Err;
-pub extern fn priv_free_chain(m: ?*const Ra8FsMount, start: u32) callconv(.c) Ra8Err;
-pub extern fn priv_fmt_choose_geometry(g: ?*Ra8FsFmtGeom, spc_hint: u32) callconv(.c) Ra8Err;
-pub extern fn priv_fmt_clear_region(backend: ?*const Ra8FsBackend, lba: u64, count: u64, bps: u32) callconv(.c) Ra8Err;
-pub extern fn priv_lfn_add(s: ?*LfnState, ent: ?[*]const u8) callconv(.c) void;
-pub extern fn priv_lfn_units_for(s: ?*const LfnState, name83: ?[*]const u8, out_units: ?*u32) callconv(.c) ?[*]const u16;
-pub extern fn priv_lfn_reset(s: ?*LfnState) callconv(.c) void;
-pub extern fn priv_name_classify(leaf: ?[*:0]const u8, out_units: ?[*]u16, out_nunits: ?*u32, out83: ?[*]u8, out_ntres: ?*u8) callconv(.c) Ra8FsNameKind;
-pub extern fn priv_lfn_alias_basis(leaf: ?[*]const u16, n: u32, tail: u32, out11: ?[*]u8) callconv(.c) void;
-pub extern fn priv_sfn_checksum(name83: ?[*]const u8) callconv(.c) u8;
-pub extern fn priv_lfn_fill_slot(ent: ?[*]u8, name: ?[*]const u16, nlen: u32, order: u32, is_last: u8, csum: u8) callconv(.c) void;
-pub extern fn priv_alloc_state_bind(m: ?*const Ra8FsMount) callconv(.c) void;
-pub extern fn priv_alloc_state_release(m: ?*const Ra8FsMount) callconv(.c) void;
-pub extern fn priv_alloc_hint_get(m: ?*const Ra8FsMount) callconv(.c) u32;
-pub extern fn priv_alloc_hint_set(m: ?*const Ra8FsMount, cluster: u32) callconv(.c) void;
-pub extern fn priv_alloc_hint_lower(m: ?*const Ra8FsMount, cluster: u32) callconv(.c) void;
-pub extern fn priv_free_count_took(m: ?*const Ra8FsMount, n: u32) callconv(.c) void;
-pub extern fn priv_free_count_gave(m: ?*const Ra8FsMount, n: u32) callconv(.c) void;
-pub extern fn priv_fsinfo_seed(m: ?*const Ra8FsMount) callconv(.c) Ra8Err;
-pub extern fn priv_fsinfo_flush(m: ?*const Ra8FsMount) callconv(.c) Ra8Err;
-pub extern fn priv_exfat_bitmap_lba(m: ?*const Ra8FsMount, out_lba: ?*u64) callconv(.c) Ra8Err;
-pub extern fn priv_exfat_bmp_switch(m: ?*const Ra8FsMount, lba: u64, loaded: ?*u64, sec: ?[*]u8) callconv(.c) Ra8Err;
-pub extern fn priv_exfat_dir_next(m: ?*const Ra8FsMount, cur: ?*ExfatCursor, out: ?*Ra8FsDirent, out_entry: ?*bool) callconv(.c) Ra8Err;
-pub extern fn priv_exfat_free_clusters(m: ?*const Ra8FsMount, strm: ?[*]const u8) callconv(.c) Ra8Err;
-pub extern fn priv_exfat_name_chunk_eq(entry: ?[*]const u8, name: ?[*]const u16, pos: u32, nlen: u32) callconv(.c) u8;
-pub extern fn priv_exfat_next_entry(m: ?*const Ra8FsMount, cur: ?*ExfatCursor, out: ?[*]u8) callconv(.c) Ra8Err;
-pub extern fn priv_exfat_upcase_unit(unit: u16) callconv(.c) u16;
-pub extern fn priv_exfat_upcase_checksum() callconv(.c) u32;
-pub extern fn priv_utf8_to_utf16(in: ?[*:0]const u8, out: ?[*]u16, cap: u32, out_units: ?*u32) callconv(.c) Ra8Err;
-pub extern fn priv_utf16_to_utf8(in: ?[*]const u16, units: u32, out: ?[*]u8, cap: u32) callconv(.c) Ra8Err;
-pub extern fn priv_utf16_ieq(a: ?[*]const u16, an: u32, b: ?[*]const u16, bn: u32) callconv(.c) u8;
-pub extern fn priv_utf16_all_ascii(in: ?[*]const u16, units: u32) callconv(.c) u8;
 
 // ---- ra8_io blockdev / fsfmt / vfs -----------------------------------------
 pub const Ra8IoBlockSize = u16;
@@ -814,7 +766,7 @@ pub extern fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) callconv(.c) Ra8Err;
 pub extern fn ra8_io_vfs_rmdir(path: ?[*:0]const u8) callconv(.c) Ra8Err;
 pub extern fn ra8_io_vfs_init_slot_test(slot: ?*VfsSlot) callconv(.c) Ra8Err;
 
-// ---- fw_ftl (`fw_ftl.h`) ---------------------------------------------------
+// ---- fw_ftl -------------------------------------------------------------
 pub const FwFtlConst = u16;
 pub const k_ra8_ftl_unmapped: FwFtlConst = 0xFFFF;
 pub const k_ra8_ftl_max_pblocks: FwFtlConst = 0xFFFE;
@@ -878,7 +830,7 @@ pub fn fw_ftl_unmount(ftl: ?*FwFtl) Ra8Err {
     return fw_ftl.fw_ftl_unmount(@ptrCast(@alignCast(ftl)));
 }
 
-// ---- Storage HAL drivers (`ra8_sdcard.h`, `ra8_sdhi.h`, `ra8_sdmmc_spi.h`, `ra8_sdramc.h`, `ra8_sram.h`, `ra8_usb_hmsc.h`, `ra8_xspi.h`) ----
+// ---- Storage HAL drivers (sdcard, sdhi, sdmmc_spi, sdramc, sram, usb_hmsc, xspi) ----
 pub const Ra8SdhiBusWidth = u8;
 pub const k_ra8_sdhi_bus_width_unset: Ra8SdhiBusWidth = 0;
 pub const k_ra8_sdhi_bus_width_1bit: Ra8SdhiBusWidth = 1;
@@ -1050,7 +1002,7 @@ pub extern fn ra8_usb_hmsc_close() callconv(.c) Ra8Err;
 
 pub extern fn ra8_xspi_init(instance: u8, mode: Ra8XspiLioMode) callconv(.c) Ra8Err;
 
-// ---- fw_mem (`ra8_vsource.h`) ----------------------------------------------
+// ---- fw_mem (vsource) ------------------------------------------------------
 pub const ra8_vsource_read_fn = ?*const fn (?*anyopaque, u64, ?[*]u8, u32) callconv(.c) Ra8Err;
 
 pub const Ra8VsourceObj = extern struct {
@@ -1071,7 +1023,7 @@ pub extern fn ra8_vsource_init(vs: ?*Ra8Vsource, objs: ?[*]Ra8VsourceObj, cap: u
 pub extern fn ra8_vsource_add_paged(vs: ?*Ra8Vsource, read: ra8_vsource_read_fn, ctx: ?*anyopaque, base: u64, size: u64, out_id: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: ?[*]u8, frame_bytes: u32) callconv(.c) Ra8Err;
 
-// ---- Test file & output pure-Zig helpers (`ra8_test_file*.h`, `ra8_test_output.h`) ----
+// ---- Test file & output pure-Zig helpers -----------------------------------
 pub const Ra8TestFileStatus = u8;
 pub const k_ra8_test_file_ok: Ra8TestFileStatus = 0;
 pub const k_ra8_test_file_invalid: Ra8TestFileStatus = 1;

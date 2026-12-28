@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 
 const as_expect_hint: u32 = 2;
 const as_push_hint: u32 = 4096;
@@ -15,17 +16,17 @@ test "fs alloc: an unbound mount gets the pre-allocation-hint behaviour" {
     var orphan: c.Ra8FsMount = .{};
     orphan.count_of_clusters = as_clusters;
 
-    try std.testing.expectEqual(as_expect_hint, c.priv_alloc_hint_get(&orphan));
-    c.priv_alloc_hint_set(&orphan, as_push_hint);
-    try std.testing.expectEqual(as_expect_hint, c.priv_alloc_hint_get(&orphan));
-    c.priv_alloc_hint_lower(&orphan, as_push_low);
-    try std.testing.expectEqual(as_expect_hint, c.priv_alloc_hint_get(&orphan));
+    try std.testing.expectEqual(as_expect_hint, fs_int.allocHintGet(&orphan));
+    fs_int.allocHintSet(&orphan, as_push_hint);
+    try std.testing.expectEqual(as_expect_hint, fs_int.allocHintGet(&orphan));
+    fs_int.allocHintLower(&orphan, as_push_low);
+    try std.testing.expectEqual(as_expect_hint, fs_int.allocHintGet(&orphan));
 
-    c.priv_free_count_took(&orphan, 1);
-    c.priv_free_count_gave(&orphan, 1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_fsinfo_seed(&orphan));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_fsinfo_flush(&orphan));
+    fs_int.freeCountTook(&orphan, 1);
+    fs_int.freeCountGave(&orphan, 1);
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.fsinfoSeed(&orphan));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.fsinfoFlush(&orphan));
 
-    c.priv_alloc_state_release(&orphan);
-    try std.testing.expectEqual(as_expect_hint, c.priv_alloc_hint_get(&orphan));
+    fs_int.allocStateRelease(&orphan);
+    try std.testing.expectEqual(as_expect_hint, fs_int.allocHintGet(&orphan));
 }

@@ -30,7 +30,7 @@ const E2eListing = struct {
 };
 
 var nor_flash: c.LX_NOR_FLASH = .{};
-var backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
+var backend: c.Ra8FsBackend = .{};
 var state_mount: ?*c.Ra8FsMount = null;
 var book: [e2e_book_bytes]u8 = @splat(0);
 var stage: [e2e_stage_bytes]u8 = @splat(0);

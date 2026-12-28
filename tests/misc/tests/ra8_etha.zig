@@ -98,7 +98,7 @@ test "etha status read + clear" {
     reg.*.EAEIS1 = etha_stamp_eaeis1;
     reg.*.EAEIS2 = etha_stamp_eaeis2;
 
-    var snap = std.mem.zeroes(hal.etha.Status);
+    var snap: hal.etha.Status = .{ .ops = 0, .eaeis0 = 0, .eaeis1 = 0, .eaeis2 = 0, .tas_cycle = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_status(soc.etha.k_ra8_etha_port_1, &snap));
     try std.testing.expectEqual(soc.etha.k_ra8_etha_ops_operation, snap.ops);
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), snap.eaeis0);
@@ -390,7 +390,7 @@ test "etha cbs configure + state" {
     reg.*.EACOULM[2] = etha_stamp_eacoulm;
     var en: u8 = 0;
     var gs: u8 = 0;
-    var op = std.mem.zeroes(hal.etha.CbsParam);
+    var op: hal.etha.CbsParam = .{ .increment = 0, .upper_lim = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_cbs_state(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_2, &en, &gs, &op));
     try std.testing.expectEqual(@as(u8, 1), en);
     try std.testing.expectEqual(@as(u8, 1), gs);
@@ -412,7 +412,7 @@ test "etha read + clear stats" {
     reg.*.EADQOECN = etha_stamp_eadqoecn;
     reg.*.EADQSECN = etha_stamp_eadqsecn;
 
-    var st = std.mem.zeroes(hal.etha.Stats);
+    var st: hal.etha.Stats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_read_stats(soc.etha.k_ra8_etha_port_0, &st));
     try std.testing.expectEqual(@as(u16, 0x10), st.switch_min_frame_err);
     try std.testing.expectEqual(@as(u16, 0x20), st.tag_filter_err);

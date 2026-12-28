@@ -104,7 +104,7 @@ test "dtc_isr_arm_demo: match + untouched helpers cover both branches" {
 
 test "dtc_isr_arm_demo: TI mode word == 0xA8080000" {
     resetWorld();
-    var ti = std.mem.zeroes(c.RDtcXferInfo);
+    var ti: c.RDtcXferInfo = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
     ti.MR = buildMr();
     ti.CRB = 0x0001;
     ti.CRA = 0x0000;

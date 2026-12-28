@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const sys_oscsf_all_ready: u8 = 0xFF;
@@ -72,8 +73,8 @@ test "canfd_demo: receive on empty FIFO returns no-data" {
 
 test "canfd_demo: LED2 init + toggle (RX visual beacon)" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led2));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led2));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led2));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led2));
 }
 
 // MC/DC: Decision `channel >= ra8_canfd_channel_count` (bad channel vector).

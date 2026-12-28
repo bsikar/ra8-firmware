@@ -2,39 +2,39 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: modem_at_demo decision logic + real fw_modem_at run.
-//! Mirrors examples/ek_ra8d2/modem_at_demo/src/main.c.
+//! Host mock tests mirroring `examples/ek_ra8d2/modem_at_demo`..
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_modem_val_multi_digit: u32 = 123;
-const k_modem_val_single_digit: u32 = 7;
-const k_modem_line_cap: usize = 128;
-const k_modem_capture_cap: usize = 64;
+const modem_val_multi_digit: u32 = 123;
+const modem_val_single_digit: u32 = 7;
+const modem_line_cap: usize = 128;
+const modem_capture_cap: usize = 64;
 
-const k_t_csq_min_bars: u32 = 5;
-const k_t_csq_max: u32 = 31;
-const k_t_csq_unknown: u32 = 99;
+const t_csq_min_bars: u32 = 5;
+const t_csq_max: u32 = 31;
+const t_csq_unknown: u32 = 99;
 
-const k_t_creg_not_registered: u32 = 0;
-const k_t_creg_home: u32 = 1;
-const k_t_creg_searching: u32 = 2;
-const k_t_creg_denied: u32 = 3;
-const k_t_creg_unknown: u32 = 4;
-const k_t_creg_roaming: u32 = 5;
+const t_creg_not_registered: u32 = 0;
+const t_creg_home: u32 = 1;
+const t_creg_searching: u32 = 2;
+const t_creg_denied: u32 = 3;
+const t_creg_unknown: u32 = 4;
+const t_creg_roaming: u32 = 5;
 
-const k_t_cgatt_detached: u32 = 0;
-const k_t_cgatt_attached: u32 = 1;
+const t_cgatt_detached: u32 = 0;
+const t_cgatt_attached: u32 = 1;
 
-const k_t_scan_max: u32 = 64;
-const k_t_dec_base: u32 = 10;
+const t_scan_max: u32 = 64;
+const t_dec_base: u32 = 10;
 
 fn modemCregRegistered(stat: u32) bool {
-    return (stat == k_t_creg_home) or (stat == k_t_creg_roaming);
+    return (stat == t_creg_home) or (stat == t_creg_roaming);
 }
 
 fn modemSignalValid(rssi: u32) bool {
-    return (rssi != k_t_csq_unknown) and (rssi >= k_t_csq_min_bars);
+    return (rssi != t_csq_unknown) and (rssi >= t_csq_min_bars);
 }
 
 fn modemStepPassed(is_cme_probe: bool, err: c.Ra8Err) bool {
@@ -49,7 +49,7 @@ fn modemRunOk(sim_ready: bool, signal_ok: bool, registered: bool, attached: bool
 fn modemParseFirstUint(line_opt: ?[]const u8, out: ?*u32) bool {
     const line = line_opt orelse return false;
     const dst = out orelse return false;
-    const limit = @min(line.len, k_t_scan_max);
+    const limit = @min(line.len, t_scan_max);
     var i: usize = 0;
     while (i < limit and line[i] != ':') : (i += 1) {}
     if (i >= limit or line[i] != ':') return false;
@@ -58,7 +58,7 @@ fn modemParseFirstUint(line_opt: ?[]const u8, out: ?*u32) bool {
     if (i >= limit or line[i] < '0' or line[i] > '9') return false;
     var v: u32 = 0;
     while (i < limit and line[i] >= '0' and line[i] <= '9') : (i += 1) {
-        v = (v * k_t_dec_base) + (line[i] - '0');
+        v = (v * t_dec_base) + (line[i] - '0');
     }
     dst.* = v;
     return true;
@@ -67,7 +67,7 @@ fn modemParseFirstUint(line_opt: ?[]const u8, out: ?*u32) bool {
 fn modemParseLastUint(line_opt: ?[]const u8, out: ?*u32) bool {
     const line = line_opt orelse return false;
     const dst = out orelse return false;
-    const limit = @min(line.len, k_t_scan_max);
+    const limit = @min(line.len, t_scan_max);
     var found = false;
     var v: u32 = 0;
     var i: usize = 0;
@@ -75,7 +75,7 @@ fn modemParseLastUint(line_opt: ?[]const u8, out: ?*u32) bool {
         if (line[i] >= '0' and line[i] <= '9') {
             v = 0;
             while (i < limit and line[i] >= '0' and line[i] <= '9') : (i += 1) {
-                v = (v * k_t_dec_base) + (line[i] - '0');
+                v = (v * t_dec_base) + (line[i] - '0');
             }
             found = true;
         } else {
@@ -89,28 +89,28 @@ fn modemParseLastUint(line_opt: ?[]const u8, out: ?*u32) bool {
 fn modemLineContains(line_opt: ?[]const u8, needle_opt: ?[]const u8) bool {
     const line = line_opt orelse return false;
     const needle = needle_opt orelse return false;
-    const hay = line[0..@min(line.len, k_t_scan_max)];
-    const ndl = needle[0..@min(needle.len, k_t_scan_max)];
+    const hay = line[0..@min(line.len, t_scan_max)];
+    const ndl = needle[0..@min(needle.len, t_scan_max)];
     return std.mem.indexOf(u8, hay, ndl) != null;
 }
 
 // MC/DC: Decision `(stat == 1) || (stat == 5)` (2 conditions, OR, N+1 = 3 vectors).
 test "modem_at_demo: creg registered MC/DC" {
-    _ = k_t_csq_max;
-    try std.testing.expect(!modemCregRegistered(k_t_creg_not_registered));
-    try std.testing.expect(modemCregRegistered(k_t_creg_home));
-    try std.testing.expect(modemCregRegistered(k_t_creg_roaming));
-    try std.testing.expect(!modemCregRegistered(k_t_creg_searching));
-    try std.testing.expect(!modemCregRegistered(k_t_creg_denied));
-    try std.testing.expect(!modemCregRegistered(k_t_creg_unknown));
+    _ = t_csq_max;
+    try std.testing.expect(!modemCregRegistered(t_creg_not_registered));
+    try std.testing.expect(modemCregRegistered(t_creg_home));
+    try std.testing.expect(modemCregRegistered(t_creg_roaming));
+    try std.testing.expect(!modemCregRegistered(t_creg_searching));
+    try std.testing.expect(!modemCregRegistered(t_creg_denied));
+    try std.testing.expect(!modemCregRegistered(t_creg_unknown));
 }
 
 // MC/DC: Decision `(rssi != 99) && (rssi >= 5)` (2 conditions, AND, N+1 = 3 vectors).
 test "modem_at_demo: signal valid MC/DC" {
     try std.testing.expect(modemSignalValid(17));
-    try std.testing.expect(!modemSignalValid(k_t_csq_unknown));
+    try std.testing.expect(!modemSignalValid(t_csq_unknown));
     try std.testing.expect(!modemSignalValid(2));
-    try std.testing.expect(modemSignalValid(k_t_csq_min_bars));
+    try std.testing.expect(modemSignalValid(t_csq_min_bars));
 }
 
 // MC/DC: Decision `(P && (err==hw_error)) || (!P && (err==ok))` (4 vectors).
@@ -133,7 +133,7 @@ test "modem_at_demo: run verdict MC/DC" {
 }
 
 test "modem_at_demo: parse first uint" {
-    var v: u32 = k_modem_val_multi_digit;
+    var v: u32 = modem_val_multi_digit;
     try std.testing.expect(modemParseFirstUint("+CSQ: 17,99", &v));
     try std.testing.expectEqual(@as(u32, 17), v);
     try std.testing.expect(modemParseFirstUint("+CGATT: 1", &v));
@@ -147,7 +147,7 @@ test "modem_at_demo: parse first uint" {
 }
 
 test "modem_at_demo: parse last uint" {
-    var v: u32 = k_modem_val_single_digit;
+    var v: u32 = modem_val_single_digit;
     try std.testing.expect(modemParseLastUint("+CREG: 1", &v));
     try std.testing.expectEqual(@as(u32, 1), v);
     try std.testing.expect(modemParseLastUint("+CREG: 1,5", &v));
@@ -168,29 +168,29 @@ test "modem_at_demo: line contains" {
     try std.testing.expect(!modemLineContains("READY", null));
 }
 
-const k_t_fifo_cap: usize = 1024;
-const k_t_cmd_cap: usize = 64;
+const t_fifo_cap: usize = 1024;
+const t_cmd_cap: usize = 64;
 
 const TFifoState = struct {
-    buf: [k_t_fifo_cap]u8 = @splat(0),
+    buf: [t_fifo_cap]u8 = @splat(0),
     head: u16 = 0,
     tail: u16 = 0,
 };
 
 const TModemIo = struct {
     modem_to_mcu: TFifoState = .{},
-    cmd: [k_t_cmd_cap]u8 = @splat(0),
+    cmd: [t_cmd_cap]u8 = @splat(0),
     cmd_len: u16 = 0,
 };
 
-var s_io: TModemIo = .{};
+var mock_io: TModemIo = .{};
 
 const TReply = struct {
     cmd: []const u8,
     resp: []const u8,
 };
 
-const k_t_script = [_]TReply{
+const t_script = [_]TReply{
     .{ .cmd = "AT", .resp = "\r\nOK\r\n" },
     .{ .cmd = "ATE0", .resp = "\r\nOK\r\n" },
     .{ .cmd = "AT+CMEE=1", .resp = "\r\nOK\r\n" },
@@ -200,10 +200,10 @@ const k_t_script = [_]TReply{
     .{ .cmd = "AT+CREG?", .resp = "\r\n+CREG: 1,1\r\n\r\nOK\r\n" },
     .{ .cmd = "AT+CGATT?", .resp = "\r\n+CGATT: 1\r\n\r\nOK\r\n" },
 };
-const k_t_cme_error = "\r\n+CME ERROR: 4\r\n";
+const t_cme_error = "\r\n+CME ERROR: 4\r\n";
 
 fn fifoPush(f: *TFifoState, b: u8) void {
-    if (f.tail < k_t_fifo_cap) {
+    if (f.tail < t_fifo_cap) {
         f.buf[f.tail] = b;
         f.tail += 1;
     }
@@ -216,16 +216,16 @@ fn fifoPushStr(f: *TFifoState, s: []const u8) void {
 }
 
 fn modemAnswer() void {
-    const cmd = s_io.cmd[0..s_io.cmd_len];
-    for (k_t_script) |entry| {
+    const cmd = mock_io.cmd[0..mock_io.cmd_len];
+    for (t_script) |entry| {
         if (std.mem.eql(u8, cmd, entry.cmd)) {
-            fifoPushStr(&s_io.modem_to_mcu, entry.resp);
-            s_io.cmd_len = 0;
+            fifoPushStr(&mock_io.modem_to_mcu, entry.resp);
+            mock_io.cmd_len = 0;
             return;
         }
     }
-    fifoPushStr(&s_io.modem_to_mcu, k_t_cme_error);
-    s_io.cmd_len = 0;
+    fifoPushStr(&mock_io.modem_to_mcu, t_cme_error);
+    mock_io.cmd_len = 0;
 }
 
 fn tTx(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
@@ -233,9 +233,9 @@ fn tTx(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
     if (byte == '\r') {
         modemAnswer();
     } else if (byte != '\n') {
-        if (s_io.cmd_len < k_t_cmd_cap - 1) {
-            s_io.cmd[s_io.cmd_len] = byte;
-            s_io.cmd_len += 1;
+        if (mock_io.cmd_len < t_cmd_cap - 1) {
+            mock_io.cmd[mock_io.cmd_len] = byte;
+            mock_io.cmd_len += 1;
         }
     }
     return c.k_ra8_ok;
@@ -243,7 +243,7 @@ fn tTx(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
 
 fn tRx(ctx: ?*anyopaque, out: *u8) c.Ra8Err {
     _ = ctx;
-    const f = &s_io.modem_to_mcu;
+    const f = &mock_io.modem_to_mcu;
     if (f.head >= f.tail) {
         return c.k_ra8_err_no_data;
     }
@@ -257,12 +257,12 @@ fn tNow(ctx: ?*anyopaque) u32 {
     return 0;
 }
 
-var s_fake_ms: u32 = 0;
+var fake_ms: u32 = 0;
 
 fn tNowAdvancing(ctx: ?*anyopaque) u32 {
     _ = ctx;
-    s_fake_ms += 1;
-    return s_fake_ms;
+    fake_ms += 1;
+    return fake_ms;
 }
 
 fn tTxSilent(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
@@ -277,31 +277,31 @@ fn tRxEmpty(ctx: ?*anyopaque, out: *u8) c.Ra8Err {
     return c.k_ra8_err_no_data;
 }
 
-var s_e2e_creg_stat: u8 = 0;
-var s_e2e_creg_seen: bool = false;
+var e2e_creg_stat: u8 = 0;
+var e2e_creg_seen: bool = false;
 
 fn tOnCreg(line: [:0]const u8, ctx: ?*anyopaque) void {
     _ = ctx;
     var stat: u32 = 0;
     if (modemParseLastUint(line, &stat)) {
-        s_e2e_creg_stat = @truncate(stat);
-        s_e2e_creg_seen = true;
+        e2e_creg_stat = @truncate(stat);
+        e2e_creg_seen = true;
     }
 }
 
-var s_e2e_line: [k_modem_line_cap]u8 = @splat(0);
+var e2e_line: [modem_line_cap]u8 = @splat(0);
 
 test "modem_at_demo: end-to-end PASS" {
-    s_io = .{};
-    s_e2e_creg_stat = 0;
-    s_e2e_creg_seen = false;
+    mock_io = .{};
+    e2e_creg_stat = 0;
+    e2e_creg_seen = false;
 
     var cfg: c.FwModemAtCfg = .{};
     cfg.io.tx_byte = tTx;
     cfg.io.rx_byte = tRx;
     cfg.io.now_ms = tNow;
     cfg.io.ctx = null;
-    cfg.line_buf = &s_e2e_line;
+    cfg.line_buf = &e2e_line;
     cfg.default_timeout_ms = 2000;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
     try std.testing.expectEqual(
@@ -313,7 +313,7 @@ test "modem_at_demo: end-to-end PASS" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("ATE0", null, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CMEE=1", null, 0));
 
-    var cap: [k_modem_capture_cap]u8 = @splat(0);
+    var cap: [modem_capture_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_modem_at_send_cmd_capture("AT+CPIN?", &cap, 0),
@@ -325,7 +325,7 @@ test "modem_at_demo: end-to-end PASS" {
         c.k_ra8_ok,
         c.fw_modem_at_send_cmd_capture("AT+CSQ", &cap, 0),
     );
-    var rssi: u32 = k_t_csq_unknown;
+    var rssi: u32 = t_csq_unknown;
     try std.testing.expect(modemParseFirstUint(std.mem.sliceTo(&cap, 0), &rssi));
     try std.testing.expectEqual(@as(u32, 17), rssi);
     const signal_ok = modemSignalValid(rssi);
@@ -333,19 +333,19 @@ test "modem_at_demo: end-to-end PASS" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CREG=1", null, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_poll());
-    try std.testing.expect(s_e2e_creg_seen);
-    try std.testing.expectEqual(@as(u8, @intCast(k_t_creg_home)), s_e2e_creg_stat);
+    try std.testing.expect(e2e_creg_seen);
+    try std.testing.expectEqual(@as(u8, @intCast(t_creg_home)), e2e_creg_stat);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CREG?", null, 0));
-    const registered = s_e2e_creg_seen and modemCregRegistered(s_e2e_creg_stat);
+    const registered = e2e_creg_seen and modemCregRegistered(e2e_creg_stat);
     try std.testing.expect(registered);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_modem_at_send_cmd_capture("AT+CGATT?", &cap, 0),
     );
-    var flag: u32 = k_t_cgatt_detached;
+    var flag: u32 = t_cgatt_detached;
     try std.testing.expect(modemParseFirstUint(std.mem.sliceTo(&cap, 0), &flag));
-    const attached = flag == k_t_cgatt_attached;
+    const attached = flag == t_cgatt_attached;
     try std.testing.expect(attached);
 
     const cme_err = c.fw_modem_at_send_cmd("AT+NOSUCHCMD", null, 0);
@@ -357,14 +357,14 @@ test "modem_at_demo: end-to-end PASS" {
 }
 
 test "modem_at_demo: no-modem timeout" {
-    s_fake_ms = 0;
+    fake_ms = 0;
 
     var cfg: c.FwModemAtCfg = .{};
     cfg.io.tx_byte = tTxSilent;
     cfg.io.rx_byte = tRxEmpty;
     cfg.io.now_ms = tNowAdvancing;
     cfg.io.ctx = null;
-    cfg.line_buf = &s_e2e_line;
+    cfg.line_buf = &e2e_line;
     cfg.default_timeout_ms = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
     const err = c.fw_modem_at_send_cmd("AT", null, 1);

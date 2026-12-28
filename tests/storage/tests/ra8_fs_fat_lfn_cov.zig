@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 
 const sfn_name_bytes: usize = 11;
 const lcov_files_per_sub: u32 = 14;
@@ -152,23 +153,23 @@ fn buildFat16Vol() !void {
     state_disk.bytes = bpb;
     state_disk.block_count = lcov_blocks;
 
-    put16(bpb, @intCast(c.k_bpb_off_bytes_per_sec), @intCast(lcov_blk_sz));
-    bpb[@intCast(c.k_bpb_off_sec_per_clus)] = 1;
-    put16(bpb, @intCast(c.k_bpb_off_rsvd_sec_cnt), @intCast(lcov_fat1_lba));
+    put16(bpb, @intCast(c.bpb_off_bytes_per_sec), @intCast(lcov_blk_sz));
+    bpb[@intCast(c.bpb_off_sec_per_clus)] = 1;
+    put16(bpb, @intCast(c.bpb_off_rsvd_sec_cnt), @intCast(lcov_fat1_lba));
     bpb[16] = lcov_num_fats;
-    put16(bpb, @intCast(c.k_bpb_off_root_ent_cnt), 16);
-    put16(bpb, @intCast(c.k_bpb_off_tot_sec_16), @intCast(lcov_blocks));
-    put16(bpb, @intCast(c.k_bpb_off_fat_sz_16), @intCast(lcov_fat_sz));
-    bpb[@intCast(c.k_bpb_off_signature_lo)] = @intCast(c.k_bpb_sig_lo);
-    bpb[@intCast(c.k_bpb_off_signature_hi)] = @intCast(c.k_bpb_sig_hi);
+    put16(bpb, @intCast(c.bpb_off_root_ent_cnt), 16);
+    put16(bpb, @intCast(c.bpb_off_tot_sec_16), @intCast(lcov_blocks));
+    put16(bpb, @intCast(c.bpb_off_fat_sz_16), @intCast(lcov_fat_sz));
+    bpb[@intCast(c.bpb_off_signature_lo)] = @intCast(c.bpb_sig_lo);
+    bpb[@intCast(c.bpb_off_signature_hi)] = @intCast(c.bpb_sig_hi);
 }
 
 fn stampLfnEntry(slot: []u8, csum: u8) void {
     slot[0] = lfn_ord_last;
-    slot[@intCast(c.k_dir_off_attr)] = lfn_attr_magic;
-    slot[@intCast(c.k_lfn_off_type)] = 0x00;
-    slot[@intCast(c.k_lfn_off_checksum)] = csum;
-    put16(slot, @intCast(c.k_dir_off_fst_clus_lo), 0);
+    slot[@intCast(c.dir_off_attr)] = lfn_attr_magic;
+    slot[@intCast(c.lfn_off_type)] = 0x00;
+    slot[@intCast(c.lfn_off_checksum)] = csum;
+    put16(slot, @intCast(c.dir_off_fst_clus_lo), 0);
 
     const lname = "mybook.epub";
     for (lfn_char_off, 0..) |off, i| {
@@ -189,9 +190,9 @@ fn buildVolLfnGood() !void {
     stampLfnEntry(root[0..32], sfnChecksum(&alias83));
     const sfn = root[32..64];
     @memcpy(sfn[0..sfn_name_bytes], &alias83);
-    sfn[@intCast(c.k_dir_off_attr)] = attr_archive;
-    put16(sfn, @intCast(c.k_dir_off_fst_clus_lo), 0);
-    put16(sfn, @intCast(c.k_dir_off_fst_clus_hi), 0);
+    sfn[@intCast(c.dir_off_attr)] = attr_archive;
+    put16(sfn, @intCast(c.dir_off_fst_clus_lo), 0);
+    put16(sfn, @intCast(c.dir_off_fst_clus_hi), 0);
 }
 
 fn buildVolLfnBadCsum() !void {
@@ -202,9 +203,9 @@ fn buildVolLfnBadCsum() !void {
     stampLfnEntry(root[0..32], bad_csum);
     const sfn = root[32..64];
     @memcpy(sfn[0..sfn_name_bytes], &alias83);
-    sfn[@intCast(c.k_dir_off_attr)] = attr_archive;
-    put16(sfn, @intCast(c.k_dir_off_fst_clus_lo), 0);
-    put16(sfn, @intCast(c.k_dir_off_fst_clus_hi), 0);
+    sfn[@intCast(c.dir_off_attr)] = attr_archive;
+    put16(sfn, @intCast(c.dir_off_fst_clus_lo), 0);
+    put16(sfn, @intCast(c.dir_off_fst_clus_hi), 0);
 }
 
 fn buildVolAllDeleted() !void {
@@ -265,7 +266,7 @@ test "fw_fs LFN cov: leading-slash strip" {
     var lba: u64 = 0;
     var off: u32 = 0;
     var ent: [c.k_ra8_fs_dir_entry_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_dir_find_long(h, &root_loc, "/mybook.epub", &lba, &off, &ent));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirFindLong(h, &root_loc, "/mybook.epub", &lba, &off, &ent));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
@@ -279,7 +280,7 @@ test "fw_fs LFN cov: scan_continue + eod" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "fw_fs LFN cov: priv_read_sector fail in find_long" {
+test "fw_fs LFN cov: read_sector fail in find_long" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
@@ -312,7 +313,7 @@ test "fw_fs LFN cov: walk_next fail in find_long" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "fw_fs LFN cov: priv_read_sector fail in find_free_run" {
+test "fw_fs LFN cov: read_sector fail in find_free_run" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
@@ -322,7 +323,7 @@ test "fw_fs LFN cov: priv_read_sector fail in find_free_run" {
     var slot: c.DirSlot = .{};
     const saved = h.?.backend;
     swapToInject(h.?, 0, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.priv_dir_find_free_run(h, &root_loc, 1, &slot));
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, fs_int.dirFindFreeRun(h, &root_loc, 1, &slot));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -342,7 +343,7 @@ test "fw_fs LFN cov: walk_next fail in find_free_run" {
     var slot: c.DirSlot = .{};
     const saved = h.?.backend;
     swapToInject(h.?, 1, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.priv_dir_find_free_run(h, &subdir_loc, 1, &slot));
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, fs_int.dirFindFreeRun(h, &subdir_loc, 1, &slot));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -356,11 +357,11 @@ test "fw_fs LFN cov: root dir full -> no_mem" {
 
     var root_loc: c.DirLoc = .{ .is_root = 1, .cluster = 0 };
     var slot: c.DirSlot = .{};
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.priv_dir_find_free_run(h, &root_loc, 1, &slot));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, fs_int.dirFindFreeRun(h, &root_loc, 1, &slot));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "fw_fs LFN cov: priv_fat_get fail in free_chain" {
+test "fw_fs LFN cov: fat_get fail in free_chain" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
@@ -368,12 +369,12 @@ test "fw_fs LFN cov: priv_fat_get fail in free_chain" {
 
     const saved = h.?.backend;
     swapToInject(h.?, 0, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.priv_free_chain(h, 2));
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, fs_int.freeChain(h, 2));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "fw_fs LFN cov: priv_fat_set fail in free_chain" {
+test "fw_fs LFN cov: fat_set fail in free_chain" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
@@ -381,7 +382,7 @@ test "fw_fs LFN cov: priv_fat_set fail in free_chain" {
 
     const saved = h.?.backend;
     swapToInject(h.?, lcov_reads_inf, 1);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.priv_free_chain(h, 2));
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, fs_int.freeChain(h, 2));
     h.?.backend = saved;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -403,6 +404,6 @@ test "fw_fs LFN cov: cyclic FAT guard -> protocol_error" {
     disk[lcov_fat1_off + lcov_fat_cl5lo + lcov_fat_hi] = 0;
 
     h.?.count_of_clusters = lcov_cy_cnt;
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.priv_free_chain(h, lcov_cy_a));
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, fs_int.freeChain(h, lcov_cy_a));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }

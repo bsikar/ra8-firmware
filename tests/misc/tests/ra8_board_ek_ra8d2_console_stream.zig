@@ -29,7 +29,7 @@ fn resetState() void {
 fn bringConsoleUp() !void {
     soc.system.ra8_sys_oscsf().* = cs_oscsf_all_ready;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(cs_console_baud));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_uart_console_init(cs_console_baud));
 }
 
 test "board_console_stream: null handle rejected" {

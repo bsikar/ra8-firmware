@@ -233,7 +233,7 @@ test "dotf select_region unstaged slot" {
 test "dotf get_active_region round-trip" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, hal.dotf.ra8_dotf_init());
-    var out = std.mem.zeroes(hal.dotf.Region);
+    var out: hal.dotf.Region = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.dotf.ra8_dotf_get_active_region(dotf_test_ch0, &out));
 
     const r = makeRegion(dotf_test_ch0, dotf_test_slot1);
@@ -264,7 +264,7 @@ test "dotf multi-region staging on one channel" {
     }
 
     try std.testing.expectEqual(c.k_ra8_ok, hal.dotf.ra8_dotf_select_region(dotf_test_ch0, dotf_test_slot2));
-    var out = std.mem.zeroes(hal.dotf.Region);
+    var out: hal.dotf.Region = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.dotf.ra8_dotf_get_active_region(dotf_test_ch0, &out));
     try std.testing.expectEqual(dotf_test_slot2, out.region_id);
 

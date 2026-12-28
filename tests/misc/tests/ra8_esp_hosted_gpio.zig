@@ -132,7 +132,7 @@ fn getLevel(pin: c.Ra8PortPin) !u8 {
 }
 
 fn boundVtable() !c.HostedOsiFuncs {
-    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
+    var funcs: c.HostedOsiFuncs = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
     return funcs;
 }
@@ -198,7 +198,7 @@ test "esp_hosted gpio: bind populates the eight GPIO rows" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_gpio_bind(null));
 
-    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
+    var funcs: c.HostedOsiFuncs = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
     try std.testing.expect(funcs._h_config_gpio != null);
     try std.testing.expect(funcs._h_config_gpio_as_interrupt != null);

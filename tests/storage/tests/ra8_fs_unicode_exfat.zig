@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 const ux_util = @import("fs_unicode_exfat_test_util.zig").forC(c);
 
@@ -216,12 +217,12 @@ test "exfat unicode: the fold agrees with the volume's own table" {
     var stored_csum: u32 = 0;
     try loadVolumeUpcase(h, &stored_csum);
     try std.testing.expectEqual(@as(u32, ux_util.ux_upcase_csum), stored_csum);
-    try std.testing.expectEqual(@as(u32, ux_util.ux_upcase_csum), c.priv_exfat_upcase_checksum());
+    try std.testing.expectEqual(@as(u32, ux_util.ux_upcase_csum), fs_int.exfatUpcaseChecksum());
     try std.testing.expectEqual(@as(u8, 1), h.?.exfat_upcase_ok);
 
     var mismatches: u32 = 0;
     for (0..ux_util.ux_bmp_units) |u| {
-        if (c.priv_exfat_upcase_unit(@intCast(u)) != volume_upcase[u]) {
+        if (fs_int.exfatUpcaseUnit(@intCast(u)) != volume_upcase[u]) {
             mismatches += 1;
         }
     }

@@ -30,38 +30,38 @@ test "sw_pin rejects null out_pin (line 155)" {
 
 test "sw_init propagates error for invalid sw id (line 169)" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_sw_init(99));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_sw_init(99));
 }
 
 test "glcdc_init rgb666 routes pins (lines 576-578)" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb666));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb666));
 }
 
 test "glcdc_init rgb565 routes pins (lines 580-582)" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb565));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb565));
 }
 
 test "glcdc_init second call returns conflict (line 593)" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb666));
-    const err = c.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb666);
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb666));
+    const err = board.abi.ra8_board_glcdc_init(c.k_ra8_board_glcdc_fmt_rgb666);
     try std.testing.expect(err != c.k_ra8_ok);
 }
 
 test "lcd_panel_power_on second call returns conflict (line 629)" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_lcd_panel_power_on());
-    const err = c.ra8_board_lcd_panel_power_on();
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_lcd_panel_power_on());
+    const err = board.abi.ra8_board_lcd_panel_power_on();
     try std.testing.expect(err != c.k_ra8_ok);
 }
 
 test "backlight_set drives BLEN high then low" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_lcd_panel_power_on());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_set(true));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_set(false));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_lcd_panel_power_on());
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_backlight_set(true));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_backlight_set(false));
 }
 
 test "xspi_pins_init second call fails at gpio step (line 714)" {
@@ -125,7 +125,7 @@ test "pdm_mic_route routes P812/P502 and reports conflicts" {
 
 test "pdm_mic_get_config returns per-microphone edge policy" {
     resetState();
-    var cfg = std.mem.zeroes(board.pdm.MicConfig);
+    var cfg: board.pdm.MicConfig = .{ .pdm = .{ .sinc_order = 0, .clock_div = 0, .sinc_dec = 0, .sinc_range = 0, .data_shift = 0, .edge = 0, .hpf_shift = 0, .cf_shift = 0, .lpf_shift = 0, .rx_threshold = 0, .hpf_s0 = 0, .hpf_k1 = 0, .hpf_h = @splat(0), .comp_h = @splat(0), .lpf_h0 = 0, .lpf_h1 = @splat(0) }, .sample_rate_hz = 0, .channel = 0, .valid_bits = 0 };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.pdm.micGetConfig(board.pdm.mic1, null));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -156,17 +156,17 @@ test "backlight caps, standalone init, and brightness bounds" {
     resetState();
 
     var caps: c.Ra8BoardBacklightCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_backlight_caps(null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_caps(&caps));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.abi.ra8_board_backlight_caps(null));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_backlight_caps(&caps));
     try std.testing.expectEqual(@as(u8, 0), caps.min_pct);
     try std.testing.expectEqual(@as(u8, 100), caps.max_pct);
     try std.testing.expect(!caps.supports_pwm);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_init(false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_set_brightness(100));
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_board_backlight_set_brightness(1));
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_board_backlight_set_brightness(50));
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_board_backlight_set_brightness(99));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_backlight_set_brightness(101));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_set_brightness(0));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_backlight_init(false));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_backlight_set_brightness(100));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, board.abi.ra8_board_backlight_set_brightness(1));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, board.abi.ra8_board_backlight_set_brightness(50));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, board.abi.ra8_board_backlight_set_brightness(99));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_backlight_set_brightness(101));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_backlight_set_brightness(0));
 }

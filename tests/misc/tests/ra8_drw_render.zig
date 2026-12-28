@@ -320,7 +320,7 @@ test "drw run_dlist alignment + happy" {
 }
 
 fn buildClearFill(buf: [*]u32, cap: u32) !u32 {
-    var dl = std.mem.zeroes(hal.drw.Dlist);
+    var dl: hal.drw.Dlist = .{ .buf = null, .cap_words = 0, .count = 0, .overflow = false, .terminated = false };
     try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, buf, cap));
     const clear: c.Ra8DrwRect = .{
         .x = 0,
@@ -388,7 +388,7 @@ test "drw dlist begin/add rejects" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
 
     var buf: [drw_dl_cap]u32 = @splat(0);
-    var dl = std.mem.zeroes(hal.drw.Dlist);
+    var dl: hal.drw.Dlist = .{ .buf = null, .cap_words = 0, .count = 0, .overflow = false, .terminated = false };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_begin(null, &buf, drw_dl_cap));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_begin(&dl, null, drw_dl_cap));
     const dlist_begin_unaligned: *const fn (?*hal.drw.Dlist, ?*align(1) u32, u32) callconv(.c) c.Ra8Err =
@@ -434,7 +434,7 @@ test "drw dlist overflow" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
 
     var tiny: [drw_dl_tiny_cap]u32 = @splat(0);
-    var dl = std.mem.zeroes(hal.drw.Dlist);
+    var dl: hal.drw.Dlist = .{ .buf = null, .cap_words = 0, .count = 0, .overflow = false, .terminated = false };
     try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, &tiny, drw_dl_tiny_cap));
     const box: c.Ra8DrwRect = .{
         .x = drw_dl_box_xy,
@@ -449,7 +449,7 @@ test "drw dlist overflow" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_end(&dl));
 
     var exact: [drw_dl_fill_cap]u32 = @splat(0);
-    var dl2 = std.mem.zeroes(hal.drw.Dlist);
+    var dl2: hal.drw.Dlist = .{ .buf = null, .cap_words = 0, .count = 0, .overflow = false, .terminated = false };
     try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl2, &exact, drw_dl_fill_cap));
     try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_add_fill(&dl2, &box));
     try std.testing.expectEqual(c.k_ra8_err_no_mem, hal.drw.ra8_drw_dlist_end(&dl2));

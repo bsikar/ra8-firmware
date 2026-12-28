@@ -96,7 +96,7 @@ test "ra8_fs_fat_file cov: free_chain write error propagates through truncate" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs_fat_file cov: directory read error inside priv_truncate_existing" {
+test "ra8_fs_fat_file cov: directory read error inside truncate_existing" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
@@ -116,7 +116,7 @@ test "ra8_fs_fat_file cov: directory read error inside priv_truncate_existing" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs_fat_file cov: read error in priv_write_new_dir_entry" {
+test "ra8_fs_fat_file cov: read error in write_new_dir_entry" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;

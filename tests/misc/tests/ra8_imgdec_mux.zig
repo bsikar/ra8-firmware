@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_imgdec_mux.c`.
+//! Unit tests for `fw_imgdec` backend multiplexer.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 const imgdec = @import("fw_imgdec");
 
-const k_dst_bytes: usize = 64;
-const k_src_bytes: u32 = 16;
-const k_fake_dim: u32 = 4096;
-const k_fake_w: u32 = 2;
-const k_fake_h: u32 = 1;
+const dst_bytes: usize = 64;
+const src_bytes: u32 = 16;
+const fake_dim: u32 = 4096;
+const fake_w: u32 = 2;
+const fake_h: u32 = 1;
 
 const FakeBackend = struct {
     formats: u32 = 0,
@@ -27,7 +27,7 @@ fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) c.Ra8Err {
     out.*.pixels = be.pixels;
     out.*.scratch_bytes = be.scratch;
     out.*.scratch_align = 0;
-    out.*.dim_max = k_fake_dim;
+    out.*.dim_max = fake_dim;
     out.*.streams = false;
     return c.k_ra8_ok;
 }
@@ -41,17 +41,17 @@ fn internalFakeDecode(
     be.decode_calls += 1;
     be.seen = req.*.format;
 
-    out.*.width_px = k_fake_w;
-    out.*.height_px = k_fake_h;
-    out.*.stride = k_fake_w * imgdec.c_abi.fw_imgdec_pixel_bytes(req.*.want);
-    out.*.used_bytes = out.*.stride * k_fake_h;
+    out.*.width_px = fake_w;
+    out.*.height_px = fake_h;
+    out.*.stride = fake_w * imgdec.c_abi.fw_imgdec_pixel_bytes(req.*.want);
+    out.*.used_bytes = out.*.stride * fake_h;
     out.*.format = req.*.format;
     out.*.pixel = req.*.want;
     out.*.had_alpha = false;
     return c.k_ra8_ok;
 }
 
-const s_fake_iface: imgdec.Iface = .{
+const fake_iface: imgdec.Iface = .{
     .get_caps = internalFakeCaps,
     .decode = internalFakeDecode,
 };
@@ -62,24 +62,24 @@ fn internalBrokenCaps(ctx: ?*anyopaque, out: *imgdec.Caps) c.Ra8Err {
     out.*.pixels = imgdec.Pixel.rgba8888;
     out.*.scratch_bytes = 0;
     out.*.scratch_align = 0;
-    out.*.dim_max = k_fake_dim;
+    out.*.dim_max = fake_dim;
     out.*.streams = false;
     return c.k_ra8_ok;
 }
 
-const s_broken_iface: imgdec.Iface = .{
+const broken_iface: imgdec.Iface = .{
     .get_caps = internalBrokenCaps,
     .decode = internalFakeDecode,
 };
 
-var g_dst: [k_dst_bytes]u8 = @splat(0);
+var dst_buf: [dst_bytes]u8 = @splat(0);
 
-const s_png = [k_src_bytes]u8{
+const png_src = [src_bytes]u8{
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
     0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
 };
 
-const s_junk = [k_src_bytes]u8{
+const junk_src = [src_bytes]u8{
     0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
     0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00,
 };
@@ -89,13 +89,13 @@ fn internalReq(
     format: u32,
     want: u32,
 ) imgdec.Req {
-    @memset(&g_dst, 0);
+    @memset(&dst_buf, 0);
     return .{
         .bytes = bytes,
-        .byte_count = k_src_bytes,
+        .byte_count = src_bytes,
         .arena = null,
-        .dst = &g_dst,
-        .dst_bytes = @intCast(g_dst.len),
+        .dst = &dst_buf,
+        .dst_bytes = @intCast(dst_buf.len),
         .dst_stride = 0,
         .format = format,
         .want = want,
@@ -120,7 +120,7 @@ test "an empty mux is uninitialised, not a set that supports nothing" {
     );
     try std.testing.expectEqual(@as(u32, imgdec.Format.none), formats);
 
-    const req = internalReq(&s_png, imgdec.Format.none, imgdec.Pixel.rgba8888);
+    const req = internalReq(&png_src, imgdec.Format.none, imgdec.Pixel.rgba8888);
     var img: imgdec.Image = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
 }
@@ -136,7 +136,7 @@ test "a member is checked when it is added, not at the first decode" {
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, imgdec.c_abi.fw_imgdec_mux_add(&mux, &unbound));
 
     var broken_ctx: FakeBackend = .{};
-    const broken: imgdec.Handle = .{ .iface = &s_broken_iface, .ctx = &broken_ctx };
+    const broken: imgdec.Handle = .{ .iface = &broken_iface, .ctx = &broken_ctx };
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, imgdec.c_abi.fw_imgdec_mux_add(&mux, &broken));
 
     var formats: u32 = 0;
@@ -154,7 +154,7 @@ test "the member set is bounded and a full mux refuses rather than drops" {
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
     };
-    const dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &be };
+    const dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &be };
 
     for (0..imgdec.mux_max) |_| {
         try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(&mux, &dec));
@@ -172,8 +172,8 @@ test "the openable set is unioned per layout, never across layouts" {
         .pixels = imgdec.Pixel.grey8,
     };
 
-    const webp_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &webp };
-    const gif_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &gif };
+    const webp_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &webp };
+    const gif_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &gif };
 
     var mux: imgdec.Mux = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&mux));
@@ -220,8 +220,8 @@ test "overlap is resolved by the order members were added" {
         .pixels = imgdec.Pixel.rgba8888,
     };
 
-    const first_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &first };
-    const second_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &second };
+    const first_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &first };
+    const second_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &second };
 
     var mux: imgdec.Mux = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&mux));
@@ -255,15 +255,15 @@ test "an unstated container is sniffed once, then routed" {
         .pixels = imgdec.Pixel.rgba8888,
     };
 
-    const png_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &png };
-    const webp_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &webp };
+    const png_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &png };
+    const webp_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &webp };
 
     var mux: imgdec.Mux = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&mux));
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(&mux, &webp_dec));
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(&mux, &png_dec));
 
-    const req = internalReq(&s_png, imgdec.Format.none, imgdec.Pixel.rgba8888);
+    const req = internalReq(&png_src, imgdec.Format.none, imgdec.Pixel.rgba8888);
     var img: imgdec.Image = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
 
@@ -279,22 +279,22 @@ test "nothing is dispatched when no member can serve the pair" {
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
     };
-    const png_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &png };
+    const png_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &png };
 
     var mux: imgdec.Mux = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&mux));
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(&mux, &png_dec));
 
-    var req = internalReq(&s_png, imgdec.Format.bmp, imgdec.Pixel.rgba8888);
+    var req = internalReq(&png_src, imgdec.Format.bmp, imgdec.Pixel.rgba8888);
     var img: imgdec.Image = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_supported, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
     try std.testing.expectEqual(@as(u32, 0), png.decode_calls);
 
-    req = internalReq(&s_png, imgdec.Format.png, imgdec.Pixel.grey8);
+    req = internalReq(&png_src, imgdec.Format.png, imgdec.Pixel.grey8);
     try std.testing.expectEqual(c.k_ra8_err_not_supported, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
     try std.testing.expectEqual(@as(u32, 0), png.decode_calls);
 
-    req = internalReq(&s_junk, imgdec.Format.none, imgdec.Pixel.rgba8888);
+    req = internalReq(&junk_src, imgdec.Format.none, imgdec.Pixel.rgba8888);
     try std.testing.expectEqual(c.k_ra8_err_not_supported, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
     try std.testing.expectEqual(@as(u32, 0), png.decode_calls);
 }
@@ -304,7 +304,7 @@ test "a query naming more than one bit is refused, outputs cleared" {
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
     };
-    const png_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &png };
+    const png_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &png };
 
     var mux: imgdec.Mux = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&mux));
@@ -354,14 +354,14 @@ test "a malformed decode is refused before any member is chosen" {
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
     };
-    const png_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &png };
+    const png_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &png };
 
     var mux: imgdec.Mux = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&mux));
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(&mux, &png_dec));
 
     var img: imgdec.Image = .{};
-    var req = internalReq(&s_png, imgdec.Format.png, imgdec.Pixel.rgba8888);
+    var req = internalReq(&png_src, imgdec.Format.png, imgdec.Pixel.rgba8888);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_decode(&mux, null, &img));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, null));
@@ -369,15 +369,15 @@ test "a malformed decode is refused before any member is chosen" {
     req.bytes = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
 
-    req = internalReq(&s_png, imgdec.Format.png, imgdec.Pixel.rgba8888);
+    req = internalReq(&png_src, imgdec.Format.png, imgdec.Pixel.rgba8888);
     req.dst = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
 
-    req = internalReq(&s_png, imgdec.Format.png, imgdec.Pixel.rgba8888);
+    req = internalReq(&png_src, imgdec.Format.png, imgdec.Pixel.rgba8888);
     req.byte_count = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
 
-    req = internalReq(&s_png, imgdec.Format.png, imgdec.Pixel.rgba8888);
+    req = internalReq(&png_src, imgdec.Format.png, imgdec.Pixel.rgba8888);
     req.want = imgdec.Pixel.none;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
 
@@ -390,7 +390,7 @@ test "routing does not bypass the chosen member's own gate" {
         .pixels = imgdec.Pixel.rgba8888,
         .scratch = 128,
     };
-    const hungry_dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = &hungry };
+    const hungry_dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = &hungry };
 
     var mux: imgdec.Mux = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&mux));
@@ -403,7 +403,7 @@ test "routing does not bypass the chosen member's own gate" {
     );
     try std.testing.expect(routed != null);
 
-    const req = internalReq(&s_png, imgdec.Format.none, imgdec.Pixel.rgba8888);
+    const req = internalReq(&png_src, imgdec.Format.none, imgdec.Pixel.rgba8888);
     var img: imgdec.Image = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, imgdec.c_abi.fw_imgdec_mux_decode(&mux, &req, &img));
     try std.testing.expectEqual(@as(u32, 0), hungry.decode_calls);

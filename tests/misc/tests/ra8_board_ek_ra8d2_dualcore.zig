@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
+const board = @import("ra8_board_ek_ra8d2");
 
 const bd_shared_base: usize = 0x22100000;
 const bd_shared_size: u32 = 0x90000;
@@ -15,7 +16,7 @@ const bd_image_size: u32 = 0x40000;
 const bd_poison_size: u32 = 0xDEAD;
 
 test "board_shared_ram: null descriptor rejected" {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_shared_ram(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.abi.ra8_board_shared_ram(null));
 }
 
 test "board_shared_ram: publishes the CPU0/CPU1 window" {
@@ -23,7 +24,7 @@ test "board_shared_ram: publishes the CPU0/CPU1 window" {
         .base = null,
         .size_bytes = bd_poison_size,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_shared_ram(&win));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_shared_ram(&win));
     try std.testing.expectEqual(bd_shared_base, @intFromPtr(win.base));
     try std.testing.expectEqual(bd_shared_size, win.size_bytes);
     try std.testing.expectEqual(bd_cpu1_sram, @intFromPtr(win.base) + win.size_bytes);

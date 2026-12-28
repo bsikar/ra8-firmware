@@ -65,7 +65,7 @@ fn makeValidState(
     tx_chain: []GwcaExtDesc,
     tx_pool: []u8,
 ) hal.eth_gwca.DefaultState {
-    var st = std.mem.zeroes(hal.eth_gwca.DefaultState);
+    var st: hal.eth_gwca.DefaultState = .{};
     st.linkfix_table = @ptrCast(linkfix.ptr);
     st.linkfix_count = 8;
     st.rx_chain = @ptrCast(rx_chain.ptr);
@@ -88,7 +88,7 @@ test "default_send guards + rearm" {
     var state_tx_pool: [gwca_tx_pool_bytes]u8 = @splat(0);
     const frame: [gwca_frame_bytes]u8 = @splat(0);
 
-    var st = std.mem.zeroes(hal.eth_gwca.DefaultState);
+    var st: hal.eth_gwca.DefaultState = .{};
     st.tx_chain = @ptrCast(&state_tx_chain);
     st.tx_depth = 2;
     st.tx_pool = &state_tx_pool;
@@ -114,7 +114,7 @@ test "default_send reload failure" {
     const frame: [gwca_frame_bytes]u8 = @splat(0);
 
     state_tx_chain[1].base.setDt(soc.ether.k_ra8_gwdcc_dt_link);
-    var st = std.mem.zeroes(hal.eth_gwca.DefaultState);
+    var st: hal.eth_gwca.DefaultState = .{};
     st.tx_chain = @ptrCast(&state_tx_chain);
     st.tx_depth = 2;
     st.tx_pool = &state_tx_pool;
@@ -132,7 +132,7 @@ test "default_recv rearm disabled" {
     var out: [gwca_out_bytes]u8 = @splat(0);
     var got_len: u32 = 0;
 
-    var st = std.mem.zeroes(hal.eth_gwca.DefaultState);
+    var st: hal.eth_gwca.DefaultState = .{};
     st.rx_chain = @ptrCast(&state_rx_chain);
     st.rx_depth = 4;
     st.rx_pool = &state_rx_pool;
@@ -154,7 +154,7 @@ test "rx_frame drain reject" {
     var out: [gwca_out_bytes]u8 = @splat(0);
     var got_len: u32 = 0;
 
-    var st = std.mem.zeroes(hal.eth_gwca.DefaultState);
+    var st: hal.eth_gwca.DefaultState = .{};
     st.rx_chain = @ptrCast(&state_rx_chain);
     st.rx_depth = 4;
     st.rx_pool = &state_rx_pool;

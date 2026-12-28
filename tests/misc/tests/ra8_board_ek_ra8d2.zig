@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
@@ -22,7 +23,7 @@ fn dummySwIrqCb(ctx: ?*anyopaque) callconv(.c) void {
 
 test "board_get_info populates strings" {
     var info: c.Ra8BoardInfo = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_get_info(&info));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_get_info(&info));
     try std.testing.expect(info.name != null);
     try std.testing.expect(info.doc_rev != null);
     try std.testing.expect(info.mcu != null);
@@ -32,7 +33,7 @@ test "board_get_info populates strings" {
 }
 
 test "board_get_info rejects NULL" {
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_get_info(null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_get_info(null));
 }
 
 test "led pins match UM Table 24" {
@@ -77,7 +78,7 @@ test "sw pins match UM Table 25" {
 test "sw_attach_irq rejects NULL callback" {
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_board_sw_attach_irq(c.k_ra8_board_sw1, null, null),
+        board.abi.ra8_board_sw_attach_irq(c.k_ra8_board_sw1, null, null),
     );
 }
 
@@ -156,7 +157,7 @@ test "glcdc pin tables non-empty + sized correctly" {
 }
 
 test "glcdc_init rejects bogus format" {
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_glcdc_init(0xFF));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_glcdc_init(0xFF));
 }
 
 test "camera pins match UM Table 35" {
@@ -210,12 +211,12 @@ test "uart console pins match UM Table 13" {
 }
 
 test "uart_console_init rejects baud == 0" {
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_uart_console_init(0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_uart_console_init(0));
 }
 
 test "uart_console_write validates args + state" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_write(null, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_uart_console_write(null, 4));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_uart_console_write(null, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_uart_console_write(null, 4));
 }
 
 test "uart_console_read validates args + state" {
@@ -223,15 +224,15 @@ test "uart_console_read validates args + state" {
     var out_len: usize = board_poison_len;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_board_uart_console_read(&buf, buf.len, null),
+        board.abi.ra8_board_uart_console_read(&buf, buf.len, null),
     );
     out_len = board_poison_len;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_read(null, 0, &out_len));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_uart_console_read(null, 0, &out_len));
     try std.testing.expectEqual(@as(usize, 0), out_len);
     out_len = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_board_uart_console_read(null, buf.len, &out_len),
+        board.abi.ra8_board_uart_console_read(null, buf.len, &out_len),
     );
 }
 
@@ -262,18 +263,18 @@ test "ethernet ETHA/RMAC port + PHY addr defaults" {
 
 test "board_led_funcs forward to hal or return error" {
     resetBoardHalState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_on(c.k_ra8_board_led1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_led_on(99));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_off(c.k_ra8_board_led1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_led_off(99));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_led_toggle(99));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_on(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_led_on(99));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_off(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_led_off(99));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_led_toggle(99));
 }
 
 test "board_sw_funcs forward to hal or return error" {
     resetBoardHalState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_init(c.k_ra8_board_sw1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_sw_init(c.k_ra8_board_sw1));
     var sw_val: c.Ra8BoardSwState = c.k_ra8_board_sw_released;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_read(c.k_ra8_board_sw1, &sw_val));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_sw_read(99, &sw_val));
@@ -281,11 +282,11 @@ test "board_sw_funcs forward to hal or return error" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_board_sw_attach_irq(c.k_ra8_board_sw1, dummySwIrqCb, null),
+        board.abi.ra8_board_sw_attach_irq(c.k_ra8_board_sw1, dummySwIrqCb, null),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_board_sw_attach_irq(99, dummySwIrqCb, null),
+        board.abi.ra8_board_sw_attach_irq(99, dummySwIrqCb, null),
     );
 }
 
@@ -327,7 +328,7 @@ test "board_io_expander_set_usbhs_device_mode forwards to hal" {
 
 test "board_uart_console_flush forwards to hal" {
     resetBoardHalState();
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_board_uart_console_flush());
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, board.abi.ra8_board_uart_console_flush());
 }
 
 test "board_ethernet_init forwards to hal" {

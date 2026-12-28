@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const test_uart_baud: u32 = 115200;
@@ -57,7 +58,7 @@ test "uart_hello: write+toggle loop" {
         .pclk_hz = test_uart_pclk_hz,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(test_uart_sci_channel, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
 
     const sci_reg = c.ra8_sci(test_uart_sci_channel);
     var i: u8 = 0;
@@ -67,7 +68,7 @@ test "uart_hello: write+toggle loop" {
             c.k_ra8_ok,
             c.ra8_sci_write_polling(test_uart_sci_channel, test_uart_greeting.ptr, test_uart_greeting.len),
         );
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led1));
+        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led1));
     }
 }
 

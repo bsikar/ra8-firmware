@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const sys_oscsf_all_ready: u8 = 0xFF;
@@ -39,7 +40,7 @@ test "lcd_demo: CGC + SysTick + LED1 init" {
     var hz: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_get_clock_hz(c.k_ra8_clock_id_cpuclk0, &hz));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(hz));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
 }
 
 // Layer-1 + Layer-2 + blend + start sequence on the GLCDC.
@@ -70,10 +71,10 @@ test "lcd_demo: GLCDC two-layer bring-up + start" {
 // Per-frame redraw loop: LED1 toggles N times without error.
 test "lcd_demo: per-frame LED1 toggle loop" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
     var i: u8 = 0;
     while (i < test_lcd_redraw_n) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led1));
+        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led1));
     }
 }
 
@@ -103,6 +104,6 @@ test "lcd_demo: led_toggle rejects invalid id" {
     resetWorld();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_board_led_toggle(@as(c.Ra8BoardLedId, c.k_ra8_board_led_count)),
+        board.abi.ra8_board_led_toggle(@as(c.Ra8BoardLedId, c.k_ra8_board_led_count)),
     );
 }

@@ -26,6 +26,30 @@ var cb_last_is_2bit: bool = false;
 var cb_last_addr: u16 = 0;
 var cb_last_ctx: ?*anyopaque = null;
 
+fn zeroCneccStatus() hal.cnecc.Status {
+    return .{
+        .raw_ctl = 0,
+        .raw_tmc = 0,
+        .reserved0 = 0,
+        .one_bit_count = 0,
+        .two_bit_count = 0,
+        .overflow_count = 0,
+        .last_addr = 0,
+        .err_present = false,
+        .err_1bit = false,
+        .err_2bit = false,
+        .overflow = false,
+        .addr_is_1bit = false,
+        .addr_is_2bit = false,
+        .judgment_active = false,
+        .correct_enabled = false,
+        .irq1_enabled = false,
+        .irq2_enabled = false,
+        .test_mode = false,
+        .reserved1 = false,
+    };
+}
+
 fn stubCneccCb(ctx: ?*anyopaque, instance: u8, is_2bit: bool, err_addr: u16) callconv(.c) void {
     cb_count += 1;
     cb_last_instance = instance;
@@ -104,8 +128,8 @@ test "cnecc dispatch invokes callback" {
     try std.testing.expectEqual(ra8_cnecc_test_addr_b, cb_last_addr);
     try std.testing.expectEqual(expected_ctx, cb_last_ctx);
 
-    var s0 = std.mem.zeroes(hal.cnecc.Status);
-    var s1 = std.mem.zeroes(hal.cnecc.Status);
+    var s0 = zeroCneccStatus();
+    var s1 = zeroCneccStatus();
     try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, &s0));
     try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_last, &s1));
     try std.testing.expectEqual(@as(u32, 1), s0.one_bit_count);

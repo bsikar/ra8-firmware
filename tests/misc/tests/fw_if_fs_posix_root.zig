@@ -305,10 +305,10 @@ fn checkZeroStateFailure(root: [*:0]const u8) !void {
 }
 
 fn checkRootBounds() !void {
-    var overlong_component: [c.k_posix_component_cap + 1:0]u8 = @splat(0);
+    var overlong_component: [c.posix_component_cap + 1:0]u8 = @splat(0);
     var overlong_path: [c.k_fw_fs_path_cap + 1:0]u8 = @splat(0);
-    @memset(overlong_component[0..c.k_posix_component_cap], 'a');
-    overlong_component[c.k_posix_component_cap] = 0;
+    @memset(overlong_component[0..c.posix_component_cap], 'a');
+    overlong_component[c.posix_component_cap] = 0;
     @memset(overlong_path[0..c.k_fw_fs_path_cap], '/');
     overlong_path[c.k_fw_fs_path_cap] = 0;
 

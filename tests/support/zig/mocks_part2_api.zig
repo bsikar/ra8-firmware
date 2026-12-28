@@ -1269,11 +1269,6 @@ pub const k_ra8_board_led_count: Ra8BoardLedId = 3;
 pub const Ra8BoardUartSciChannel = u8;
 pub const k_ra8_board_uart_console_sci_channel: Ra8BoardUartSciChannel = 8;
 
-pub extern fn ra8_board_led_init(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_toggle(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) Ra8Err;
-pub extern fn ra8_board_uart_console_flush() callconv(.c) Ra8Err;
 pub extern fn ra8_board_ethernet_init() callconv(.c) Ra8Err;
 
 pub const Ra8Psel = u8;

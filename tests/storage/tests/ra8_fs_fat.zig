@@ -337,7 +337,7 @@ test "fw_fs MC/DC: unlink (handle||path) NULL pair" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_fs_unlink(h, null));
 }
 
-test "fw_fs MC/DC: priv_to_upper (c>='a' && c<='z')" {
+test "fw_fs MC/DC: to_upper (c>='a' && c<='z')" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
@@ -370,7 +370,7 @@ test "fw_fs MC/DC: pack_base (*p!=0 && *p!='.')" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_fs_open(h, "", c.k_ra8_fs_mode_write, &f));
 }
 
-test "fw_fs MC/DC: priv_path_to_83 NULL pair (deactivated C2)" {
+test "fw_fs MC/DC: path_to_83 NULL pair (deactivated C2)" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;

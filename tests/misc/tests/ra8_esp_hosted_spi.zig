@@ -153,7 +153,7 @@ const mock_bus: c.Ra8IoSpiBus = .{
 };
 
 fn boundVtable() !c.HostedOsiFuncs {
-    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
+    var funcs: c.HostedOsiFuncs = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
     return funcs;
 }
@@ -189,7 +189,7 @@ test "esp_hosted spi: bind populates the three transport rows" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_spi_bind(null));
 
-    var funcs = std.mem.zeroes(c.HostedOsiFuncs);
+    var funcs: c.HostedOsiFuncs = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
     try std.testing.expect(funcs._h_bus_init != null);
     try std.testing.expect(funcs._h_bus_deinit != null);

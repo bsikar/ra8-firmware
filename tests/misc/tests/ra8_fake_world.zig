@@ -9,7 +9,7 @@ const c = @import("misc_part2_api");
 const t_buf_cap: usize = 256;
 
 var ns_buf: [t_buf_cap]u8 = @splat(0);
-var s_buf: [t_buf_cap]u8 = @splat(0);
+var world_buf: [t_buf_cap]u8 = @splat(0);
 
 test "ra8_fake_world: empty world rejects every check" {
     c.ra8_fake_world_reset();
@@ -34,7 +34,7 @@ test "ra8_fake_world: Secure overlap blocks the query" {
 test "ra8_fake_world: unrelated Secure region does not block" {
     c.ra8_fake_world_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_world_mark_ns(&ns_buf, @intCast(ns_buf.len)));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_world_mark_s(&s_buf, @intCast(s_buf.len)));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_world_mark_s(&world_buf, @intCast(world_buf.len)));
     try std.testing.expect(c.ra8_fake_world_check_ns_range(&ns_buf, 64));
 }
 

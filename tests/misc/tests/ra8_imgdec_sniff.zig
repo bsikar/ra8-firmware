@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_imgdec_sniff.c`.
+//! Unit tests for `fw_imgdec` format sniffing.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 
-const k_fixture_bytes: usize = 32;
-const k_dst_bytes: u32 = 64;
-const k_dim_max: u32 = 4096;
+const fixture_bytes: usize = 32;
+const dst_bytes: u32 = 64;
+const dim_max: u32 = 4096;
 
 const SniffSpy = struct {
     calls: u32 = 0,
@@ -22,7 +22,7 @@ fn spyCaps(ctx: ?*anyopaque, out: *c.FwImgdecCaps) c.Ra8Err {
     out.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
     out.*.scratch_bytes = 0;
     out.*.scratch_align = 0;
-    out.*.dim_max = k_dim_max;
+    out.*.dim_max = dim_max;
     out.*.streams = false;
     return c.k_ra8_ok;
 }
@@ -46,7 +46,7 @@ fn spyDecode(
     return c.k_ra8_ok;
 }
 
-const k_spy_iface: c.FwImgdecIface = .{
+const spy_iface: c.FwImgdecIface = .{
     .get_caps = spyCaps,
     .decode = spyDecode,
 };
@@ -57,7 +57,7 @@ fn makeReq(bytes: [*]const u8, count: u32, dst: [*]u8) c.FwImgdecReq {
         .byte_count = count,
         .arena = null,
         .dst = dst,
-        .dst_bytes = k_dst_bytes,
+        .dst_bytes = dst_bytes,
         .dst_stride = 0,
         .format = c.k_ra8_imgdec_format_none,
         .want = c.k_ra8_imgdec_pixel_rgba8888,
@@ -80,7 +80,7 @@ test "sniff png and jpeg" {
 }
 
 test "sniff webp needs both fourccs" {
-    var buf: [k_fixture_bytes]u8 = @splat(0);
+    var buf: [fixture_bytes]u8 = @splat(0);
     @memcpy(buf[0..4], "RIFF");
     @memcpy(buf[4..8], "\x20\x00\x00\x00");
     @memcpy(buf[8..12], "WEBP");
@@ -137,10 +137,10 @@ test "fabric resolves an unstated format" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_png,
     };
-    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &spy_iface, .ctx = &spy };
 
     const png = [_]u8{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
-    var dst: [k_dst_bytes]u8 = @splat(0);
+    var dst: [dst_bytes]u8 = @splat(0);
 
     const req = makeReq(&png, png.len, &dst);
     var out: c.FwImgdecImage = .{};
@@ -157,10 +157,10 @@ test "fabric gates a sniffed format" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_webp,
     };
-    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &spy_iface, .ctx = &spy };
 
     const png = [_]u8{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
-    var dst: [k_dst_bytes]u8 = @splat(0);
+    var dst: [dst_bytes]u8 = @splat(0);
 
     const req = makeReq(&png, png.len, &dst);
     var out: c.FwImgdecImage = .{};
@@ -176,10 +176,10 @@ test "fabric refuses unrecognised bytes" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_mask,
     };
-    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &spy_iface, .ctx = &spy };
 
     const junk = [_]u8{ 0x12, 0x34, 0x56, 0x78 };
-    var dst: [k_dst_bytes]u8 = @splat(0);
+    var dst: [dst_bytes]u8 = @splat(0);
 
     const req = makeReq(&junk, junk.len, &dst);
     var out: c.FwImgdecImage = .{};
@@ -194,10 +194,10 @@ test "a declared format is taken as given" {
         .seen = c.k_ra8_imgdec_format_none,
         .caps_fmt = c.k_ra8_imgdec_format_tga,
     };
-    const dec: c.FwImgdec = .{ .iface = &k_spy_iface, .ctx = &spy };
+    const dec: c.FwImgdec = .{ .iface = &spy_iface, .ctx = &spy };
 
     const tga = [_]u8{ 0x00, 0x00, 0x02, 0x00, 0x00, 0x00 };
-    var dst: [k_dst_bytes]u8 = @splat(0);
+    var dst: [dst_bytes]u8 = @splat(0);
 
     var req = makeReq(&tga, tga.len, &dst);
     req.format = c.k_ra8_imgdec_format_tga;

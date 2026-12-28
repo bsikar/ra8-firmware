@@ -31,7 +31,7 @@ fn bindBus(out: *c.Ra8I2cBusOps) !void {
 
 fn makeCfg(pec_enabled: bool) !c.Ra8SmbusCfg {
     var cfg: c.Ra8SmbusCfg = .{
-        .bus = std.mem.zeroes(c.Ra8I2cBusOps),
+        .bus = .{},
         .pec_enabled = pec_enabled,
     };
     try bindBus(&cfg.bus);

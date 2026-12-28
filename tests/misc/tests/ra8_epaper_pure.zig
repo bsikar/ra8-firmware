@@ -66,7 +66,7 @@ test "epaper: GET_DEV_INFO decode layout + guards" {
     try std.testing.expectEqualStrings("M641", std.mem.sliceTo(&info.lut_version, 0));
     try std.testing.expectEqualStrings("", std.mem.sliceTo(&info.fw_version, 0));
 
-    var wf = std.mem.zeroes(hal.epaper.Waveform);
+    var wf: hal.epaper.Waveform = .{ .init = 0, .du = 0, .gc16 = 0, .a2 = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_waveform_cfg_for_lut(@ptrCast(&info.lut_version), &wf));
     try std.testing.expectEqual(test_a2_m641, wf.a2);
 }

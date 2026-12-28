@@ -160,7 +160,7 @@ test "ra8_fs_fat_file cov: subdir entry has cluster 0" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), c.ra8_fs_open(h, "/CORR/FILE.TXT", c.k_ra8_fs_mode_read, &f));
 }
 
-test "ra8_fs_fat_file cov: path depth exceeds k_path_max_depth" {
+test "ra8_fs_fat_file cov: path depth exceeds path_max_depth" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;

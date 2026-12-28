@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const c = @import("core_if_api");
+const fw_core = @import("fw_core");
 
 const log_val_small_signed: i32 = 42;
 const log_val_single_digit: u32 = 7;
@@ -235,7 +236,7 @@ test "ra8_log drops byte when STIM0 is zero for the full poll" {
 test "ra8_err_to_str covers every enum value" {
     c.ra8_fake_mmap_reset();
     for (all_err_codes) |entry| {
-        const actual_ptr = c.ra8_err_to_str(entry.code);
+        const actual_ptr = fw_core.errToStr(entry.code);
         const actual = std.mem.sliceTo(actual_ptr, 0);
         try std.testing.expectEqualStrings(entry.text, actual);
     }
@@ -243,7 +244,7 @@ test "ra8_err_to_str covers every enum value" {
 
 test "ra8_err_to_str returns 'unknown' for out-of-enum value" {
     c.ra8_fake_mmap_reset();
-    const ptr = c.ra8_err_to_str(@as(c.Ra8Err, log_err_code_unknown));
+    const ptr = fw_core.errToStr(@as(c.Ra8Err, log_err_code_unknown));
     const s = std.mem.sliceTo(ptr, 0);
     try std.testing.expectEqualStrings("unknown", s);
 }

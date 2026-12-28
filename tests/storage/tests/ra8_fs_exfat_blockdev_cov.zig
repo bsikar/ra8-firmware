@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 
 const bcov_retired_type: u8 = 0x05;
@@ -40,7 +41,7 @@ test "exfat blockdev cov: label scan reaches its bound" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
     const cluster_bytes: u32 = h.?.sectors_per_cluster * @as(u32, mut_util.mut_block_size);
-    const clusters: u32 = (@as(u32, c.k_exfat_scan_limit) * @as(u32, c.k_exfat_entry_bytes)) / cluster_bytes;
+    const clusters: u32 = (@as(u32, c.exfat_scan_limit) * @as(u32, c.exfat_entry_bytes)) / cluster_bytes;
     const saved_root = h.?.root_cluster;
     try makeRetiredChain(h.?, bcov_fake_root, clusters);
     h.?.root_cluster = bcov_fake_root;
@@ -56,7 +57,7 @@ test "exfat blockdev cov: find-set rejects a no-EOD bounded directory" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
     const cluster_bytes: u32 = h.?.sectors_per_cluster * @as(u32, mut_util.mut_block_size);
-    const clusters: u32 = (@as(u32, c.k_exfat_scan_limit) * @as(u32, c.k_exfat_entry_bytes)) / cluster_bytes;
+    const clusters: u32 = (@as(u32, c.exfat_scan_limit) * @as(u32, c.exfat_entry_bytes)) / cluster_bytes;
     const saved_root = h.?.root_cluster;
     try makeRetiredChain(h.?, bcov_fake_root, clusters);
     h.?.root_cluster = bcov_fake_root;
@@ -71,12 +72,12 @@ test "exfat blockdev cov: empty directory reaches its scan bound" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
     const before = mut_util.allocBitmapUsed(h);
-    const bytes: u32 = @as(u32, c.k_exfat_scan_limit) * @as(u32, c.k_exfat_entry_bytes);
+    const bytes: u32 = @as(u32, c.exfat_scan_limit) * @as(u32, c.exfat_entry_bytes);
     const image = try std.testing.allocator.alloc(u8, bytes);
     defer std.testing.allocator.free(image);
     @memset(image, 0);
     var off: u32 = 0;
-    while (off < bytes) : (off += @intCast(c.k_exfat_entry_bytes)) {
+    while (off < bytes) : (off += @intCast(c.exfat_entry_bytes)) {
         image[off] = bcov_retired_type;
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "/BOUND", image.ptr, bytes));
@@ -94,23 +95,23 @@ test "exfat blockdev cov: free-cluster read errors propagate" {
     mut_util.buildExfatVolume();
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
-    var stream: [c.k_exfat_entry_bytes]u8 = @splat(0);
-    c.priv_wr32(@ptrCast(&stream[c.k_exfat_strm_off_clus]), bcov_far_cluster);
-    c.priv_wr64(@ptrCast(&stream[c.k_exfat_strm_off_dlen]), 1);
-    c.priv_alloc_state_release(h);
-    c.priv_alloc_state_bind(h);
+    var stream: [c.exfat_entry_bytes]u8 = @splat(0);
+    fs_int.wr32(@ptrCast(&stream[c.exfat_strm_off_clus]), bcov_far_cluster);
+    fs_int.wr64(@ptrCast(&stream[c.exfat_strm_off_dlen]), 1);
+    fs_int.allocStateRelease(h);
+    fs_int.allocStateBind(h);
     mut_util.mut_rd_fail_in = 0;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.priv_exfat_free_clusters(h, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, fs_int.exfatFreeClusters(h, &stream));
     mut_util.mut_rd_fail_in = mut_util.mut_fault_never;
 
     var bitmap_lba: u64 = 0;
     var ignored: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_exfat_bitmap_lba(h, &bitmap_lba));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_fat_get(h, h.?.root_cluster, &ignored));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.exfatBitmapLba(h, &bitmap_lba));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.fatGet(h, h.?.root_cluster, &ignored));
     try std.testing.expect((mut_util.fatByte(h, h.?.root_cluster) / @as(u32, mut_util.mut_block_size)) !=
         (mut_util.fatByte(h, bcov_far_cluster) / @as(u32, mut_util.mut_block_size)));
     mut_util.mut_rd_fail_in = 1;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.priv_exfat_free_clusters(h, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, fs_int.exfatFreeClusters(h, &stream));
     mut_util.mut_rd_fail_in = mut_util.mut_fault_never;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -177,7 +178,7 @@ test "exfat blockdev cov: list emission propagates entry read errors" {
     var entry: c.Ra8FsDirent = .{};
     var present: bool = false;
     mut_util.mut_rd_fail_in = 1;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.priv_exfat_dir_next(h, &cur, &entry, &present));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, fs_int.exfatDirNext(h, &cur, &entry, &present));
 
     cur = .{
         .cluster = h.?.root_cluster,
@@ -186,7 +187,7 @@ test "exfat blockdev cov: list emission propagates entry read errors" {
         .contig_end = 0,
     };
     mut_util.mut_rd_fail_in = 2;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.priv_exfat_dir_next(h, &cur, &entry, &present));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, fs_int.exfatDirNext(h, &cur, &entry, &present));
 
     mut_util.mut_rd_fail_in = mut_util.mut_fault_never;
     cur = .{
@@ -195,7 +196,7 @@ test "exfat blockdev cov: list emission propagates entry read errors" {
         .scanned = 0,
         .contig_end = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_exfat_dir_next(h, &cur, &entry, &present));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.exfatDirNext(h, &cur, &entry, &present));
     try std.testing.expect(present);
     try std.testing.expectEqualStrings("A.TXT", std.mem.sliceTo(&entry.name, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));

@@ -238,7 +238,7 @@ pub extern "c" fn mkdtemp(template: ?[*:0]u8) callconv(.c) ?[*:0]u8;
 pub extern "c" fn chdir(path: ?[*:0]const u8) callconv(.c) c_int;
 pub extern "c" fn fchdir(fd: c_int) callconv(.c) c_int;
 
-// fw_if_fs*.h / fw_fs.h / ra8_io_*.h
+// fw_if_fs* / fw_fs / ra8_io_*
 // ============================================================================
 pub const k_fw_fs_path_cap = support.k_fw_fs_path_cap;
 
@@ -345,7 +345,7 @@ pub const fw_fs_transaction_commit = support.fw_fs_transaction_commit;
 pub const fw_fs_transaction_abort = support.fw_fs_transaction_abort;
 pub const fw_fs_bind = support.fw_fs_bind;
 
-// ---- fw_if_fs_posix.h / fw_if_fs_posix_internal.h --------------------------
+// ---- fw_if_fs_posix / fw_if_fs_posix_internal --------------------------
 pub const FwFsPosixCfg = extern struct {
     root_path: ?[*:0]const u8 = null,
     removable_media: bool = false,
@@ -359,12 +359,12 @@ pub const FwFsPosixState = extern struct {
     initialized: bool = false,
 };
 
-pub const k_posix_component_cap: u16 = 256;
+pub const posix_component_cap: u16 = 256;
 
 pub const PosixRootAlias = u8;
-pub const k_posix_root_alias_none: PosixRootAlias = 0;
-pub const k_posix_root_alias_tmp: PosixRootAlias = 1;
-pub const k_posix_root_alias_var: PosixRootAlias = 2;
+pub const posix_root_alias_none: PosixRootAlias = 0;
+pub const posix_root_alias_tmp: PosixRootAlias = 1;
+pub const posix_root_alias_var: PosixRootAlias = 2;
 
 pub const FwFsPosixTestDirReadFn = ?*const fn (?*anyopaque, c_int, ?[*]u8, u32, ?*c_int) callconv(.c) i64;
 
@@ -376,7 +376,7 @@ pub extern fn priv_fs_posix_close_fd_preserve(fd: ?*c_int, primary: Ra8Err) call
 pub extern fn priv_fs_posix_root_alias_classify(component: ?[*:0]const u8, target: ?[*]const u8, target_bytes: usize, out_alias: ?*PosixRootAlias) callconv(.c) Ra8Err;
 pub extern fn priv_fs_posix_root_alias_open(root_fd: c_int, alias: PosixRootAlias, out_fd: ?*c_int) callconv(.c) Ra8Err;
 
-// ---- fw_fs.h / ra8_io_blockdev*.h / ra8_io_vfs.h / fw_if_fs_ra8_vfs.h ------
+// ---- fw_fs / ra8_io_blockdev* / ra8_io_vfs / fw_if_fs_ra8_vfs ------
 pub const k_ra8_io_block_size_bytes: u16 = 512;
 pub const k_ra8_io_vfs_name_max = support.k_ra8_io_vfs_name_max;
 pub const k_fw_fs_ra8_vfs_full_path_cap = support.k_fw_fs_ra8_vfs_full_path_cap;
@@ -438,12 +438,12 @@ pub const fw_fs_ra8_vfs_init = support.fw_fs_ra8_vfs_init;
 pub extern fn ra8_io_stream_puts(s: ?*Ra8IoStream, str: ?[*]const u8) callconv(.c) Ra8Err;
 pub extern fn ra8_io_stream_ram_init(s: ?*Ra8IoStream, state: ?*Ra8IoStreamRamState, buf: ?[*]u8, cap: u32) callconv(.c) Ra8Err;
 
-// ---- fw_if_fs_contract_test.h / fw_if_fs_cursor_test.h ---------------------
+// ---- fw_if_fs contract / cursor test helpers -------------------------------
 pub extern fn ra8_test_fw_if_fs_check_contract_guards(fs: ?*const FwFs) callconv(.c) void;
 pub extern fn ra8_test_fw_if_fs_vfs_init_guards(mount: ?*Ra8FsMount) callconv(.c) void;
 pub extern fn fw_if_fs_test_directory_cursors(fs: ?*const FwFs) callconv(.c) void;
 
-// fw_os.h / fw_os_host_test.h
+// fw_os / fw_os_host_test
 pub const K_FW_OS_THREAD_STORAGE_WORDS: usize = 32;
 pub const K_FW_OS_MUTEX_STORAGE_WORDS: usize = 16;
 pub const K_FW_OS_SEM_STORAGE_WORDS: usize = 16;
@@ -614,7 +614,7 @@ pub const k_ra8_clock_id_mriclk: Ra8ClockId = 9;
 pub extern fn ra8_cgc_init() callconv(.c) Ra8Err;
 pub extern fn ra8_cgc_get_clock_hz(id: Ra8ClockId, out_hz: ?*u32) callconv(.c) Ra8Err;
 
-// ---- ra8_bit_constants.h ---------------------------------------------------
+// ---- ra8_bit_constants ---------------------------------------------------
 pub const k_ra8_bit_0: u8 = 0;
 pub const k_ra8_bit_7: u8 = 7;
 pub const k_ra8_bit_15: u8 = 15;
@@ -629,7 +629,7 @@ pub const k_ra8_bits_per_u16: u8 = 16;
 pub const k_ra8_bits_per_u32: u8 = 32;
 pub const k_ra8_bits_per_u64: u8 = 64;
 
-// ---- ra8_isr.h / ra8_fake_irq.h / ra8_exception.h --------------------------
+// ---- ra8_isr / ra8_fake_irq / ra8_exception --------------------------
 pub const k_ra8_isr_slot_count: u16 = 96;
 pub const k_ra8_isr_prio_max: u8 = 15;
 pub const k_ra8_isr_prio_default: u8 = 8;
@@ -866,22 +866,9 @@ pub const Ra8BoardTouchCfg = extern struct {
     irq_pin: u8 = 0,
 };
 
-pub extern fn ra8_board_get_info(out: ?*Ra8BoardInfo) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_init(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_on(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_off(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_toggle(led: Ra8BoardLedId) callconv(.c) Ra8Err;
 pub extern fn ra8_board_led_pin(led: Ra8BoardLedId, out_pin: ?*Ra8PortPin) callconv(.c) Ra8Err;
-pub extern fn ra8_board_sw_init(sw: Ra8BoardSwId) callconv(.c) Ra8Err;
 pub extern fn ra8_board_sw_read(sw: Ra8BoardSwId, out_pressed: ?*Ra8BoardSwState) callconv(.c) Ra8Err;
-pub extern fn ra8_board_sw_attach_irq(sw: Ra8BoardSwId, cb: Ra8BoardSwIrqCb, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_board_sw_pin(sw: Ra8BoardSwId, out_pin: ?*Ra8PortPin) callconv(.c) Ra8Err;
-pub extern fn ra8_board_glcdc_init(fmt: Ra8BoardGlcdcFmt) callconv(.c) Ra8Err;
-pub extern fn ra8_board_lcd_panel_power_on() callconv(.c) Ra8Err;
-pub extern fn ra8_board_backlight_set(on: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_board_backlight_init(initial_on: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_board_backlight_caps(out_caps: ?*Ra8BoardBacklightCaps) callconv(.c) Ra8Err;
-pub extern fn ra8_board_backlight_set_brightness(percent: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_board_audio_init(sample_rate_hz: u32, bit_depth: u8, channels: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_board_audio_play_sample_block(buf: ?[*]const i16, len: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_board_arduino_pin_init(pin: Ra8BoardArduinoPin, mode: Ra8BoardArduinoMode) callconv(.c) Ra8Err;
@@ -890,19 +877,12 @@ pub extern fn ra8_board_arduino_gpio_read(pin: Ra8BoardArduinoPin, out_level: ?*
 pub extern fn ra8_board_sdhi_pins_init() callconv(.c) Ra8Err;
 pub extern fn ra8_board_xspi_pins_init() callconv(.c) Ra8Err;
 pub extern fn ra8_board_mipi_dsi_init() callconv(.c) Ra8Err;
-pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) Ra8Err;
-pub extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) Ra8Err;
-pub extern fn ra8_board_uart_console_flush() callconv(.c) Ra8Err;
 pub extern fn ra8_board_ethernet_init() callconv(.c) Ra8Err;
-pub extern fn ra8_board_clocks_init(out_rates: ?*Ra8BoardClockRates) callconv(.c) Ra8Err;
 pub extern fn ra8_board_io_expander_apply_sw4(output_byte: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_board_io_expander_set_usbhs_device_mode() callconv(.c) Ra8Err;
 pub extern fn ra8_board_usbhs_device_init() callconv(.c) Ra8Err;
 pub extern fn ra8_board_usbhs_host_init() callconv(.c) Ra8Err;
 pub extern fn ra8_board_usb_port_init(port: Ra8BoardUsbPort, role: Ra8BoardUsbRole) callconv(.c) Ra8Err;
-pub extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) Ra8Err;
-pub extern fn ra8_board_shared_ram(out: ?*Ra8BoardSharedRam) callconv(.c) Ra8Err;
 pub extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_board_camera_select_parallel() callconv(.c) Ra8Err;
 pub extern fn ra8_board_camera_route_parallel_pins() callconv(.c) Ra8Err;
@@ -910,10 +890,9 @@ pub extern fn ra8_board_camera_reset() callconv(.c) Ra8Err;
 pub extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void;
 pub extern fn ra8_board_camera_i2c_ops(out: ?*Ra8I2cBusOps) callconv(.c) Ra8Err;
 pub extern fn ra8_board_camera_get_ceu_config(mode: Ra8BoardCameraMode, frame_bytes_max: u32, out_config: ?*Ra8BoardCameraCeuConfig) callconv(.c) Ra8Err;
-pub extern fn ra8_board_touch_open(cfg: ?*const Ra8BoardTouchCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_touch_close() callconv(.c) Ra8Err;
 
-// ---- fw_if_clock.h / ra8_board_ek_ra8d2_clock_profile.h --------------------
+// ---- fw_if_clock / ra8_board_ek_ra8d2_clock_profile --------------------
 pub const FwClockModuleKind = u8;
 pub const k_fw_clock_module_none: FwClockModuleKind = 0;
 pub const k_fw_clock_module_core: FwClockModuleKind = 1;
@@ -960,7 +939,7 @@ pub extern fn ra8_board_clock_profile_count(kind: FwClockModuleKind) callconv(.c
 pub extern fn ra8_board_clock_profile_bind(clk: ?*FwClock) callconv(.c) Ra8Err;
 pub extern fn ra8_board_clock() callconv(.c) *const FwClock;
 
-// ---- fw_if_pwm.h / fw_if_timer.h -------------------------------------------
+// ---- fw_if_pwm / fw_if_timer -----------------------------------------------
 pub const FwPwmDuty = u32;
 pub const FwPwmPolarity = u8;
 pub const k_fw_pwm_pol_none: FwPwmPolarity = 0;
@@ -1042,7 +1021,7 @@ pub extern fn fw_timer_open(tmr: ?*const FwTimer, ch: FwTimerCh, mode: FwTimerMo
 pub extern fn fw_timer_close(tmr: ?*const FwTimer, ch: FwTimerCh) callconv(.c) Ra8Err;
 pub extern fn fw_timer_start(tmr: ?*const FwTimer, ch: FwTimerCh) callconv(.c) Ra8Err;
 
-// ---- fw_ov5640.h -----------------------------------------------------------
+// ---- fw_ov5640 -----------------------------------------------------------
 pub const Ra8I2cBusOps = extern struct {
     write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) Ra8Err = null,
     read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) Ra8Err = null,
@@ -1081,7 +1060,7 @@ pub fn fw_ov5640_write_reg(dev: ?*FwOv5640, reg: u16, value: u8) Ra8Err {
     return fw_ov5640.writeReg(@ptrCast(@alignCast(dev)), reg, value);
 }
 
-// ---- ra8_pdm.h -------------------------------------------------------------
+// ---- ra8_pdm -------------------------------------------------------------
 pub const k_ra8_pdm_ch0: u8 = 0;
 pub const k_ra8_pdm_ch1: u8 = 1;
 pub const k_ra8_pdm_ch2: u8 = 2;
@@ -1113,7 +1092,7 @@ pub extern fn ra8_pdm_deinit() callconv(.c) Ra8Err;
 pub extern fn ra8_pdm_configure(ch: u8, cfg: ?*const Ra8PdmChannelCfg) callconv(.c) Ra8Err;
 
 // HAL Peripherals: ADC, ACMPHS, SRAM, BLE, CRC, Dual-Core, I2C, Arena, GFX, JPEG
-// ---- ra8_adc.h -------------------------------------------------------------
+// ---- ra8_adc -------------------------------------------------------------
 pub const Ra8AdcTriggerSrc = u8;
 pub const k_ra8_adc_trig_src_software: Ra8AdcTriggerSrc = 0;
 pub const k_ra8_adc_trig_src_elc: Ra8AdcTriggerSrc = 1;
@@ -1137,7 +1116,7 @@ pub extern fn ra8_adc_init() callconv(.c) Ra8Err;
 pub extern fn ra8_adc_read_channel(channel: u8, out_raw: ?*u16) callconv(.c) Ra8Err;
 pub extern fn ra8_adc_configure_scan_group(group: u8, cfg: ?*const Ra8AdcScanGroupCfg) callconv(.c) Ra8Err;
 
-// ---- ra8_acmphs.h ----------------------------------------------------------
+// ---- ra8_acmphs ----------------------------------------------------------
 pub const Ra8AcmphsEdge = u8;
 pub const k_ra8_acmphs_edge_none: Ra8AcmphsEdge = 0;
 pub const k_ra8_acmphs_edge_rise: Ra8AcmphsEdge = 1;
@@ -1167,7 +1146,7 @@ pub extern fn ra8_acmphs_enter_stop(channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_acmphs_exit_stop(channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_acmphs_dispatch(channel: u8) callconv(.c) void;
 
-// ---- ra8_sram.h ------------------------------------------------------------
+// ---- ra8_sram ------------------------------------------------------------
 pub const k_ra8_sram_bank_count: usize = soc.sram.k_ra8_sram_bank_count;
 
 pub const Ra8SramEccMode = u8;
@@ -1220,7 +1199,7 @@ pub extern fn ra8_sram_get_status(out: ?*Ra8SramStatus) callconv(.c) Ra8Err;
 pub extern fn ra8_sram_clear_status(esr_mask: u16) callconv(.c) Ra8Err;
 pub extern fn ra8_sram_self_test(bank: u8, probe_offset: u32, inject_two_bit: bool, out_caught: ?*bool) callconv(.c) Ra8Err;
 
-// ---- ra8_ble.h -------------------------------------------------------------
+// ---- ra8_ble -------------------------------------------------------------
 pub const k_ra8_ble_addr_bytes: usize = 6;
 pub const k_ra8_ble_adv_data_max: u16 = 31;
 
@@ -1253,7 +1232,7 @@ pub extern fn ra8_ble_set_advertising_data(data: ?[*]const u8, len: u8) callconv
 pub extern fn ra8_ble_set_advertising_enable(enable: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_ble_scan_start(active: u8, interval: u16, window: u16) callconv(.c) Ra8Err;
 
-// ---- ra8_crc.h -------------------------------------------------------------
+// ---- ra8_crc -------------------------------------------------------------
 pub extern fn ra8_crc_init(poly: soc.crc.ra8_crc_poly_t) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_compute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_reset() callconv(.c) void;
@@ -1263,13 +1242,13 @@ pub extern fn ra8_crc_get_status(out_poly: ?*u8) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_enter_stop() callconv(.c) Ra8Err;
 pub extern fn ra8_crc_exit_stop() callconv(.c) Ra8Err;
 
-// ---- ra8_dual_core.h -------------------------------------------------------
+// ---- ra8_dual_core -------------------------------------------------------
 pub extern fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_cpu1_halt() callconv(.c) Ra8Err;
 pub extern fn ra8_cpu1_is_running() callconv(.c) bool;
 pub extern fn ra8_dual_core_test_actcsr_key() callconv(.c) ?*const volatile anyopaque;
 
-// ---- ra8_i2c.h / ra8_i2c_internal.h ----------------------------------------
+// ---- ra8_i2c / ra8_i2c_internal ----------------------------------------
 pub const Ra8I2cSpeed = u32;
 pub const k_ra8_i2c_speed_standard: Ra8I2cSpeed = 100000;
 pub const k_ra8_i2c_speed_fast: Ra8I2cSpeed = 400000;
@@ -1299,7 +1278,7 @@ pub extern fn ra8_i2c_peripheral_init(channel: u8, cfg: ?*const Ra8I2cPeripheral
 pub extern fn ra8_i2c_peripheral_deinit(channel: u8) callconv(.c) Ra8Err;
 pub extern fn priv_ra8_i2c_internal_target_drain_rx(reg: ?*volatile soc.i2c.r_i2c_regs_t, buf: ?[*]u8, capacity: u32, out_count: ?*u32) callconv(.c) Ra8Err;
 
-// ---- fw_arena.h / fw_gfx.h / fw_jpeg_sw.h ----------------------------------
+// ---- fw_arena / fw_gfx / fw_jpeg_sw ----------------------------------
 pub const k_ra8_arena_slot_cap: u32 = 16;
 
 pub const FwArena = extern struct {
@@ -1543,7 +1522,7 @@ pub extern fn ra8_ceu_set_dma_buffer(buf: ?[*]u8, len: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_ceu_capture_start(num_frames: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_ceu_capture_stop() callconv(.c) Ra8Err;
 
-// ---- ra8_drw.h -------------------------------------------------------------
+// ---- ra8_drw -------------------------------------------------------------
 pub const Ra8DrwConfig = extern struct {
     framebuffer_addr: usize = 0,
     pitch_px: u16 = 0,
@@ -1651,7 +1630,7 @@ pub extern fn ra8_drw_perf_read(id: soc.drw.ra8_drw_perfcounter_id_t, out: ?*u32
 pub extern fn ra8_drw_perf_reset(id: soc.drw.ra8_drw_perfcounter_id_t) callconv(.c) Ra8Err;
 
 // DFU, Decompression Limits, Comic, EPUB, and Miniz
-// ---- ra8_dfu.h -------------------------------------------------------------
+// ---- ra8_dfu -------------------------------------------------------------
 pub const k_ra8_dfu_slot_a_base: u32 = 0x02020000;
 pub const k_ra8_dfu_slot_b_base: u32 = 0x0208F000;
 pub const k_ra8_dfu_page_size: u32 = 0x00000020;
@@ -1773,44 +1752,6 @@ pub fn priv_dfu_boot_state_corrupt_copy(copy_idx: u8, raw32: [*]const u8) Ra8Err
     return ra8_dfu.abi.priv_dfu_boot_state_corrupt_copy(copy_idx, @ptrCast(raw32));
 }
 pub const priv_dfu_boot_state_reset_store = ra8_dfu.abi.priv_dfu_boot_state_reset_store;
-
-// ---- ra8_decomp_limits.h ---------------------------------------------------
-pub const k_ra8_decomp_def_output_bytes: u64 = 64 * 1024 * 1024;
-pub const k_ra8_decomp_def_max_ratio: u64 = 1024;
-pub const k_ra8_decomp_def_ratio_grace: u64 = 64 * 1024;
-pub const k_ra8_decomp_def_max_entries: u64 = 4096;
-pub const k_ra8_decomp_def_max_iters: u64 = 1048576;
-pub const k_ra8_decomp_def_max_depth: u64 = 2;
-
-pub const Ra8DecompLimits = extern struct {
-    max_output_bytes: u64 = 0,
-    max_ratio: u32 = 0,
-    ratio_grace_bytes: u32 = 0,
-    max_entries: u32 = 0,
-    max_iterations: u32 = 0,
-    max_depth: u8 = 0,
-};
-
-pub const Ra8DecompBudget = extern struct {
-    limits: Ra8DecompLimits = .{},
-    out_bytes: u64 = 0,
-    in_bytes: u64 = 0,
-    entries: u32 = 0,
-    iters: u32 = 0,
-    depth: u8 = 0,
-};
-
-pub const ra8_decomp_read_fn = ?*const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize;
-
-pub extern fn ra8_decomp_limits_default() callconv(.c) Ra8DecompLimits;
-pub extern fn ra8_decomp_budget_init(b: ?*Ra8DecompBudget, limits: ?*const Ra8DecompLimits) callconv(.c) Ra8Err;
-pub extern fn ra8_decomp_budget_charge_output(b: ?*Ra8DecompBudget, in_total: u64, out_delta: u64) callconv(.c) Ra8Err;
-pub extern fn ra8_decomp_budget_charge_entry(b: ?*Ra8DecompBudget) callconv(.c) Ra8Err;
-pub extern fn ra8_decomp_budget_charge_iter(b: ?*Ra8DecompBudget) callconv(.c) Ra8Err;
-pub extern fn ra8_decomp_budget_enter(b: ?*Ra8DecompBudget) callconv(.c) Ra8Err;
-pub extern fn ra8_decomp_budget_leave(b: ?*Ra8DecompBudget) callconv(.c) void;
-pub extern fn ra8_decomp_check_declared(limits: ?*const Ra8DecompLimits, comp_size: u64, out_size: u64) callconv(.c) Ra8Err;
-pub extern fn ra8_decomp_zip_entry_preflight(read_fn: ra8_decomp_read_fn, ctx: ?*anyopaque, archive_size: u64) callconv(.c) Ra8Err;
 
 // ABI layout assertions
 comptime {

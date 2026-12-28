@@ -314,7 +314,7 @@ test "bkup security apply/get" {
     try std.testing.expectEqual(@as(u16, 0), soc.bkup.ra8_bkup_vbrpabars().*);
     try std.testing.expectEqual(ra8_bkup_test_saba_max_ok, soc.bkup.ra8_bkup_vbrpabarns().*);
 
-    var out = std.mem.zeroes(hal.bkup.SecurityConfig);
+    var out: hal.bkup.SecurityConfig = .{ .bbfsar = 0, .saba = 0, .pabas = 0, .pabans = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, hal.bkup.ra8_bkup_security_get(&out));
     try std.testing.expectEqual(in.bbfsar, out.bbfsar);
     try std.testing.expectEqual(in.saba, out.saba);

@@ -1,9 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host-test compatibility surface for Flash (`ra8_flash*.h`,
-//! `flash_test_util.h`), Host (`ra8_host.h`), Arena (`fw_arena.h`), and
-//! Imgdec (`fw_imgdec*.h`) tests in `tests/misc/tests/`.
+//! Pure-Zig host-test compatibility surface for Flash, Host, Arena (`fw_mem`),
+//! and Imgdec (`fw_imgdec`) tests in `tests/misc/tests/`.
 
 const std = @import("std");
 const common = @import("host_common_api");
@@ -39,7 +38,7 @@ pub const ra8_fake_mmio_satisfy_after = common.ra8_fake_mmio_satisfy_after;
 pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
-// ---- Flash (`ra8_flash_types.h`, `ra8_flash_core.h`, `ra8_flash_fsp.h`) ----
+// ---- Flash (ra8_hal flash) -----------------------------------------------
 pub const Ra8FlashWorld = u8;
 pub const k_ra8_flash_world_ns: Ra8FlashWorld = 0;
 pub const k_ra8_flash_world_s: Ra8FlashWorld = 1;
@@ -154,41 +153,67 @@ pub extern fn ra8_flash_resume() callconv(.c) Ra8Err;
 pub extern fn ra8_flash_lock_set(addr: usize, lock_bits: u16) callconv(.c) Ra8Err;
 pub extern fn ra8_flash_set_window(low: usize, high: usize) callconv(.c) Ra8Err;
 
-// ---- Flash test fixture (`flash_test_util.h`) ------------------------------
+// ---- Flash test fixture constants ----------------------------------------
 pub const Ra8FlashTestConst = u32;
-pub const k_test_mrcfreq_mhz: Ra8FlashTestConst = 200;
-pub const k_test_mrefreq_mhz: Ra8FlashTestConst = 100;
-pub const k_test_bad_freq: Ra8FlashTestConst = 0xFFFF;
-pub const k_test_bad_efreq: Ra8FlashTestConst = 0x0200;
+pub const test_mrcfreq_mhz: Ra8FlashTestConst = 200;
+pub const test_mrefreq_mhz: Ra8FlashTestConst = 100;
+pub const test_bad_freq: Ra8FlashTestConst = 0xFFFF;
+pub const test_bad_efreq: Ra8FlashTestConst = 0x0200;
 
 pub const Ra8FlashTestAddr = u32;
-pub const k_test_addr_below_mram: Ra8FlashTestAddr = 0x01FFFFF0;
-pub const k_test_addr_in_mram: Ra8FlashTestAddr = 0x02000020;
-pub const k_test_addr_misaligned: Ra8FlashTestAddr = 0x02000005;
-pub const k_test_addr_above_mram: Ra8FlashTestAddr = 0x02100000;
-pub const k_test_addr_extra_in: Ra8FlashTestAddr = 0x02C9F040;
-pub const k_test_addr_extra_bad: Ra8FlashTestAddr = 0x03100000;
+pub const test_addr_below_mram: Ra8FlashTestAddr = 0x01FFFFF0;
+pub const test_addr_in_mram: Ra8FlashTestAddr = 0x02000020;
+pub const test_addr_misaligned: Ra8FlashTestAddr = 0x02000005;
+pub const test_addr_above_mram: Ra8FlashTestAddr = 0x02100000;
+pub const test_addr_extra_in: Ra8FlashTestAddr = 0x02C9F040;
+pub const test_addr_extra_bad: Ra8FlashTestAddr = 0x03100000;
 
 pub fn make_cfg() Ra8FlashCfg {
     return .{
-        .mrcfreq_mhz = @intCast(k_test_mrcfreq_mhz),
-        .mrefreq_mhz = @intCast(k_test_mrefreq_mhz),
+        .mrcfreq_mhz = @intCast(test_mrcfreq_mhz),
+        .mrefreq_mhz = @intCast(test_mrefreq_mhz),
         .prefetch_en = true,
         .ecc_encoder_enable = true,
         .ecc_decoder_enable = true,
     };
 }
 
-// ---- Arena (`fw_arena.h`) --------------------------------------------------
+// ---- Arena (fw_mem.arena) ------------------------------------------------
 pub const FwArena = fw_mem.arena.Arena;
 
-pub extern fn fw_arena_init(arena: ?*FwArena, base: ?*anyopaque, size: u32) callconv(.c) Ra8Err;
-pub extern fn fw_arena_carve(arena: ?*FwArena, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) callconv(.c) Ra8Err;
-pub extern fn fw_arena_remaining(arena: ?*const FwArena, out_remaining: ?*u32) callconv(.c) Ra8Err;
-pub extern fn fw_arena_high_water(arena: ?*const FwArena, out_high_water: ?*u32) callconv(.c) Ra8Err;
-pub extern fn fw_arena_reset(arena: ?*FwArena) callconv(.c) Ra8Err;
+pub fn fw_arena_init(arena: ?*FwArena, base: ?*anyopaque, size: u32) Ra8Err {
+    const self = arena orelse return k_ra8_err_null_ptr;
+    const region = base orelse return k_ra8_err_null_ptr;
+    return fw_mem.arena.init(self, @ptrCast(region), size).code();
+}
 
-// ---- Host composition root (`ra8_host.h`, `fw_if_fs_types.h`) --------------
+pub fn fw_arena_carve(arena: ?*FwArena, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) Ra8Err {
+    const self = arena orelse return k_ra8_err_null_ptr;
+    const dst = out_ptr orelse return k_ra8_err_null_ptr;
+    return fw_mem.arena.carve(self, bytes, alignment, dst).code();
+}
+
+pub fn fw_arena_remaining(arena: ?*const FwArena, out_remaining: ?*u32) Ra8Err {
+    const self = arena orelse return k_ra8_err_null_ptr;
+    const dst = out_remaining orelse return k_ra8_err_null_ptr;
+    dst.* = fw_mem.arena.remaining(self);
+    return k_ra8_ok;
+}
+
+pub fn fw_arena_high_water(arena: ?*const FwArena, out_high_water: ?*u32) Ra8Err {
+    const self = arena orelse return k_ra8_err_null_ptr;
+    const dst = out_high_water orelse return k_ra8_err_null_ptr;
+    dst.* = fw_mem.arena.highWater(self);
+    return k_ra8_ok;
+}
+
+pub fn fw_arena_reset(arena: ?*FwArena) Ra8Err {
+    const self = arena orelse return k_ra8_err_null_ptr;
+    fw_mem.arena.reset(self);
+    return k_ra8_ok;
+}
+
+// ---- Host composition root (ra8_posix / fw_fs) ---------------------------
 pub const FwFsCaps = extern struct {
     max_file_bytes: u64 = 0,
     flags: u32 = 0,
@@ -270,7 +295,7 @@ pub const Ra8Host = extern struct {
 pub extern fn ra8_host_open(host: ?*Ra8Host, cfg: ?*const Ra8HostCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_host_close(host: ?*Ra8Host) callconv(.c) Ra8Err;
 
-// ---- Imgdec (`fw_imgdec.h`, `fw_imgdec_backend.h`, `fw_imgdec_name.h`, `fw_imgdec_scratch.h`)
+// ---- Imgdec (fw_imgdec) --------------------------------------------------
 pub const FwImgdecFormat = u32;
 pub const k_ra8_imgdec_format_none: FwImgdecFormat = fw_imgdec.Format.none;
 pub const k_ra8_imgdec_format_jpeg: FwImgdecFormat = fw_imgdec.Format.jpeg;

@@ -24,7 +24,7 @@ fn chkFat32FaultMount() !?*c.Ra8FsMount {
 
 test "ra8_fs_check bounds FAT and exFAT directory worklists" {
     var report: c.Ra8FsCheckReport = .{};
-    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    var ctx: fs.check.CheckCtx = .{};
     ctx.rep = @ptrCast(&report);
 
     fs.check.ra8_fs_check_test_fat_push_overflow(&ctx, @intCast(chk_util.chk_overflow_clus), false);
@@ -104,7 +104,7 @@ test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
     var visited: [1]u8 = @splat(0);
     var r: c.Ra8FsCheckReport = .{};
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    var ctx: fs.check.CheckCtx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -118,7 +118,7 @@ test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -148,7 +148,7 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     var visited: [1]u8 = @splat(0);
     var r: c.Ra8FsCheckReport = .{};
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    var ctx: fs.check.CheckCtx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -162,7 +162,7 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -177,7 +177,7 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -199,7 +199,7 @@ test "ra8_fs_check exFAT chained-file walk propagates a FAT read failure" {
     var visited: [1]u8 = @splat(0);
     var report: c.Ra8FsCheckReport = .{};
     report.clusters_total = @intCast(chk_util.chk_bound_clusters);
-    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    var ctx: fs.check.CheckCtx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&report);
     ctx.bitmap = &visited;
@@ -217,7 +217,7 @@ test "ra8_fs_check exFAT contiguous run rejects an exact-bound overrun" {
     var visited: [1]u8 = @splat(0);
     var r: c.Ra8FsCheckReport = .{};
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    var ctx: fs.check.CheckCtx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -229,7 +229,7 @@ test "ra8_fs_check exFAT contiguous run rejects an exact-bound overrun" {
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -241,7 +241,7 @@ test "ra8_fs_check exFAT contiguous run rejects an exact-bound overrun" {
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -271,7 +271,7 @@ test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
     var visited: [1]u8 = @splat(0);
     var r: c.Ra8FsCheckReport = .{};
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    var ctx: fs.check.CheckCtx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
@@ -285,7 +285,7 @@ test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx = .{};
     ctx.m = @ptrCast(h);
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;

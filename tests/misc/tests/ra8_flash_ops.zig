@@ -146,12 +146,12 @@ test "flash set_window paths" {
 test "flash erase validation" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_flash_deinit();
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_flash_erase(c.k_test_addr_in_mram, 1));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_flash_erase(c.test_addr_in_mram, 1));
     const cfg = c.make_cfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_erase(c.k_test_addr_in_mram, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_erase(c.k_test_addr_misaligned, 1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_erase(c.k_test_addr_below_mram, 1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_erase(c.test_addr_in_mram, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_erase(c.test_addr_misaligned, 1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_erase(c.test_addr_below_mram, 1));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_flash_erase(soc.flash.k_ra8_flash_code_start + soc.flash.k_ra8_flash_code_size, 1),
@@ -169,10 +169,10 @@ test "flash write validation" {
     const cfg = c.make_cfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
     const buf: [64]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_flash_write(c.k_test_addr_in_mram, null, 32));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(c.k_test_addr_in_mram, &buf, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(c.k_test_addr_in_mram, &buf, 33));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(c.k_test_addr_misaligned, &buf, 32));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_flash_write(c.test_addr_in_mram, null, 32));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(c.test_addr_in_mram, &buf, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(c.test_addr_in_mram, &buf, 33));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(c.test_addr_misaligned, &buf, 32));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_flash_write(soc.flash.k_ra8_flash_code_start + soc.flash.k_ra8_flash_code_size, &buf, 32),
@@ -195,17 +195,17 @@ test "flash blank_check paths" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_blank_check(soc.flash.k_ra8_flash_code_start, 0, &blank));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_blank_check(0x10000000, 4, &blank));
 
-    const ofs_ptr: [*]volatile u8 = @ptrFromInt(c.k_test_addr_extra_in);
+    const ofs_ptr: [*]volatile u8 = @ptrFromInt(c.test_addr_extra_in);
     for (0..16) |i| {
         ofs_ptr[i] = flash_ops_lit_xff;
     }
     blank = false;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(c.k_test_addr_extra_in, 16, &blank));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(c.test_addr_extra_in, 16, &blank));
     try std.testing.expect(blank);
 
     ofs_ptr[8] = 0x00;
     blank = true;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(c.k_test_addr_extra_in, 16, &blank));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(c.test_addr_extra_in, 16, &blank));
     try std.testing.expect(!blank);
 }
 
