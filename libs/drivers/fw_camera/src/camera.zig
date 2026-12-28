@@ -45,12 +45,12 @@ comptime {
     std.debug.assert(@sizeOf(Codec) == ptr_bytes * 2);
 }
 
-pub export fn fw_camera_frame_validate(frame: ?*const Frame) callconv(.c) u16 {
+pub fn fw_camera_frame_validate(frame: ?*const Frame) u16 {
     const view = frame orelse return err.null_ptr;
     return frameErr(core.validateFrame(view.*));
 }
 
-pub export fn fw_camera_source_get_info(source: ?*Source, out_info: ?*Info) callconv(.c) u16 {
+pub fn fw_camera_source_get_info(source: ?*Source, out_info: ?*Info) u16 {
     const info = out_info orelse return err.null_ptr;
     info.* = .{};
     const handle = sourceHandleErr(source);
@@ -61,11 +61,11 @@ pub export fn fw_camera_source_get_info(source: ?*Source, out_info: ?*Info) call
     return bound.iface.?.get_info.?(bound.ctx, info);
 }
 
-pub export fn fw_camera_source_capture(
+pub fn fw_camera_source_capture(
     source: ?*Source,
     buffer: ?*const Buffer,
     out_frame: ?*Frame,
-) callconv(.c) u16 {
+) u16 {
     const span = buffer orelse return err.null_ptr;
     const out = out_frame orelse return err.null_ptr;
     out.* = .{};
@@ -103,7 +103,7 @@ pub export fn fw_camera_source_capture(
 /// Release a bound source and unbind the handle. A backend that supplies no
 /// stop row reports not-initialized, so a handle is never reported released
 /// when nothing was released; on any backend error the handle is left bound.
-pub export fn fw_camera_source_stop(source: ?*Source) callconv(.c) u16 {
+pub fn fw_camera_source_stop(source: ?*Source) u16 {
     const handle = sourceStopErr(source);
     if (handle != err.ok) {
         return handle;
@@ -116,12 +116,12 @@ pub export fn fw_camera_source_stop(source: ?*Source) callconv(.c) u16 {
     return released;
 }
 
-pub export fn fw_camera_codec_encode(
+pub fn fw_camera_codec_encode(
     codec: ?*Codec,
     input: ?*const Frame,
     output_buffer: ?*const Buffer,
     out_frame: ?*Frame,
-) callconv(.c) u16 {
+) u16 {
     const bound = codec orelse return err.null_ptr;
     const source_frame = input orelse return err.null_ptr;
     const output = output_buffer orelse return err.null_ptr;

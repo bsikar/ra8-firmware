@@ -7,7 +7,7 @@
 
 const std = @import("std");
 
-/// `ra8_err_t` (see `ra8_err.h`).
+/// `ra8_err_t` (see `fw_core.err`).
 pub const Err = u16;
 
 pub const ok: Err = 0;
@@ -214,7 +214,7 @@ pub fn blockOffset(i: u32) usize {
 }
 
 // Checkpoint: the canonical persistent metadata format
-// (`src/fw_ftl_checkpoint.c`). Everything below is pure arithmetic over
+// (checkpoint arithmetic). Everything below is pure arithmetic over
 // caller-owned storage: the wire codec, CRC-32/ISO-HDLC, the bounded scratch
 // window validator, and the encode/commit passes. Pointer nullability, the
 // aliasing addresses and the log lines stay in the exported API.

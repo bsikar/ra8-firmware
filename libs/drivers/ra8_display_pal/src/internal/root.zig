@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure decision logic for the backend-agnostic half of the display PAL: the
-//! dispatcher's handle judgement (`ra8_display_pal.c`) and the page-turn
-//! refresh cadence (`ra8_display_pal_policy.c`). Nothing here touches MMIO,
+//! dispatcher's handle judgement (`display_pal.zig`) and the page-turn
+//! refresh cadence (`policy.zig`). Nothing here touches MMIO,
 //! the heap or a backend; every value type mirrors the C ABI exactly so the
 //! membrane in `../ra8_display_pal_abi.zig` only has to dispatch.
 

@@ -13,10 +13,12 @@
 //! time exactly as the shipped build substitutes this file.
 //!
 //! LevelX is reached through its public `lx_nor_flash_*` API, but those names
-//! are macros in `lx_api.h`, so the externs below name the `_lx_*`
+//! wrap the LevelX NOR flash operations via `ra8_wear_level_nor`.
 //! implementation symbols the macros expand to.
 
+const builtin = @import("builtin");
 const std = @import("std");
+const wl_nor = @import("ra8_wear_level_nor");
 const abi = @import("fw_cache_store.zig");
 
 /// Pure logic shared with the runtime half (CRC-32, record layouts, flags).
@@ -128,21 +130,55 @@ comptime {
     std.debug.assert(@offsetOf(Config, "format") == 5 * word + 11);
 }
 
-extern fn fw_wl_nor_initialize() u32;
-extern fn fw_wl_nor_format(
-    flash: ?*anyopaque,
-    name: ?[*:0]u8,
-    driver_init: ?NorInitFn,
-    driver_info: ?*anyopaque,
-) u32;
-extern fn fw_wl_nor_open(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn) u32;
-extern fn fw_wl_nor_sector_read(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32;
-extern fn fw_wl_nor_sector_write(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32;
-extern fn fw_wl_nor_sector_release(flash: ?*anyopaque, sector: c_ulong) u32;
+pub const NorOps = struct {
+    initialize: *const fn () u32 = defaultNorInitialize,
+    format: *const fn (?*anyopaque, ?[*:0]u8, ?NorInitFn, ?*anyopaque) u32 = defaultNorFormat,
+    open: *const fn (?*anyopaque, ?[*:0]u8, ?NorInitFn) u32 = defaultNorOpen,
+    close: *const fn (?*anyopaque) u32 = defaultNorClose,
+    sector_read: *const fn (?*anyopaque, c_ulong, ?*anyopaque) u32 = defaultNorSectorRead,
+    sector_write: *const fn (?*anyopaque, c_ulong, ?*anyopaque) u32 = defaultNorSectorWrite,
+    sector_release: *const fn (?*anyopaque, c_ulong) u32 = defaultNorSectorRelease,
+};
+
+fn defaultNorInitialize() u32 {
+    return wl_nor.fw_wl_nor_initialize();
+}
+fn defaultNorFormat(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn, info: ?*anyopaque) u32 {
+    return wl_nor.fw_wl_nor_format(@ptrCast(@alignCast(flash)), name, @ptrCast(driver_init), info);
+}
+fn defaultNorOpen(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn) u32 {
+    return wl_nor.fw_wl_nor_open(@ptrCast(@alignCast(flash)), name, @ptrCast(driver_init));
+}
+fn defaultNorClose(flash: ?*anyopaque) u32 {
+    return wl_nor.fw_wl_nor_close(@ptrCast(@alignCast(flash)));
+}
+fn defaultNorSectorRead(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32 {
+    return wl_nor.fw_wl_nor_sector_read(@ptrCast(@alignCast(flash)), sector, buffer);
+}
+fn defaultNorSectorWrite(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32 {
+    return wl_nor.fw_wl_nor_sector_write(@ptrCast(@alignCast(flash)), sector, buffer);
+}
+fn defaultNorSectorRelease(flash: ?*anyopaque, sector: c_ulong) u32 {
+    return wl_nor.fw_wl_nor_sector_release(@ptrCast(@alignCast(flash)), sector);
+}
+
+var nor_ops: NorOps = .{};
+
+pub fn setNorOps(ops: NorOps) void {
+    nor_ops = ops;
+}
+
+pub fn norClose(flash: ?*anyopaque) u32 {
+    return nor_ops.close(flash);
+}
 
 const log = @import("fw_core").log;
-const ra8_log_emit_error = log.emitError;
-const ra8_log_emit_error_val = log.emitErrorVal;
+fn ra8_log_emit_error(tag_: [*:0]const u8, msg_: [*:0]const u8) void {
+    if (!builtin.is_test) log.emitError(tag_, msg_);
+}
+fn ra8_log_emit_error_val(tag_: [*:0]const u8, msg_: [*:0]const u8, val_: u32) void {
+    if (!builtin.is_test) log.emitErrorVal(tag_, msg_, val_);
+}
 
 const tag: [*:0]const u8 = "fw_cache_store";
 
@@ -167,28 +203,28 @@ fn propagate(code: RawErr, message: [*:0]const u8) ?RawErr {
 // Shared low-level helpers (the seam the runtime half links against)
 
 /// CRC-32 over `data`; 0 for a null pointer or an empty span.
-pub export fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) u32 {
+pub fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) u32 {
     const base = data orelse return 0;
     if (len == 0) return 0;
     return implementation.crc32(base[0..len]);
 }
 
 /// Read one logical sector into `out512`.
-pub export fn priv_cache_store_sector_read(
+pub fn priv_cache_store_sector_read(
     store_arg: ?*const Store,
     sector: u32,
     out512: ?[*]u8,
 ) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const out = out512 orelse return reject("out512", abi.err_null_ptr);
-    const rc = fw_wl_nor_sector_read(store.flash, sector, @ptrCast(out));
+    const rc = nor_ops.sector_read(store.flash, sector, @ptrCast(out));
     if (rc == lx_success) return abi.ok;
     if (rc == lx_sector_not_found) return abi.err_not_found;
     return abi.err_hw_init_failed;
 }
 
 /// Write one logical sector from `in512`.
-pub export fn priv_cache_store_sector_write(
+pub fn priv_cache_store_sector_write(
     store_arg: ?*Store,
     sector: u32,
     in512: ?[*]const u8,
@@ -196,7 +232,7 @@ pub export fn priv_cache_store_sector_write(
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const in = in512 orelse return reject("in512", abi.err_null_ptr);
     // LevelX writes take a mutable buffer pointer but do not modify it.
-    const rc = fw_wl_nor_sector_write(store.flash, sector, @ptrCast(@constCast(in)));
+    const rc = nor_ops.sector_write(store.flash, sector, @ptrCast(@constCast(in)));
     if (rc != lx_success) return abi.err_hw_init_failed;
     return abi.ok;
 }
@@ -204,16 +240,16 @@ pub export fn priv_cache_store_sector_write(
 /// Release one logical sector back to LevelX.
 /// The `flash` guard here has no counterpart in read/write; that asymmetry is
 /// the C's and the MC/DC vectors depend on it.
-pub export fn priv_cache_store_sector_release(store_arg: ?*Store, sector: u32) RawErr {
+pub fn priv_cache_store_sector_release(store_arg: ?*Store, sector: u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const flash = store.flash orelse return reject("flash", abi.err_null_ptr);
-    const rc = fw_wl_nor_sector_release(flash, sector);
+    const rc = nor_ops.sector_release(flash, sector);
     if (rc != lx_success) return abi.err_hw_init_failed;
     return abi.ok;
 }
 
 /// Slot holding `key`, or -1 when absent.
-pub export fn priv_cache_store_index_find(store_arg: ?*const Store, key: u32) i32 {
+pub fn priv_cache_store_index_find(store_arg: ?*const Store, key: u32) i32 {
     const store = store_arg orelse return -1;
     const base = store.index orelse return -1;
     const slot = implementation.findKey(base[0..store.index_cap], key) orelse return -1;
@@ -221,7 +257,7 @@ pub export fn priv_cache_store_index_find(store_arg: ?*const Store, key: u32) i3
 }
 
 /// Claim the first free index slot, or -1 when the index is full.
-pub export fn priv_cache_store_index_add(
+pub fn priv_cache_store_index_add(
     store_arg: ?*Store,
     key: u32,
     start_sector: u32,
@@ -253,7 +289,7 @@ pub export fn priv_cache_store_index_add(
 // Superblock
 
 /// Stamp sector 0 with the current geometry and the `clean` marker.
-pub export fn priv_cache_store_super_write(store_arg: ?*Store, clean: u32) RawErr {
+pub fn priv_cache_store_super_write(store_arg: ?*Store, clean: u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const staging = store.staging orelse return reject("staging", abi.err_null_ptr);
     // One superblock write, one step of the checkpoint counter. It is stamped
@@ -343,7 +379,7 @@ fn dirPackSector(store: *Store, slot: *u16, sector: *[sector_bytes]u8) u32 {
 }
 
 /// Write the whole checkpoint directory and report the entry count.
-pub export fn priv_cache_store_dir_save(store_arg: ?*Store, out_entry_count: ?*u32) RawErr {
+pub fn priv_cache_store_dir_save(store_arg: ?*Store, out_entry_count: ?*u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const out = out_entry_count orelse return reject("out_entry_count", abi.err_null_ptr);
     var count: u32 = 0;
@@ -500,18 +536,18 @@ pub fn geometry(store: *Store, cfg: *const Config) RawErr {
 /// request, open (`internal_open_levelx`).
 fn openLevelx(store: *Store, cfg: *const Config) RawErr {
     if (!lx_system_inited) {
-        _ = fw_wl_nor_initialize();
+        _ = nor_ops.initialize();
         lx_system_inited = true;
     }
     // LevelX takes a mutable CHAR* name but never writes it.
     const default_name: [*:0]const u8 = "ra8_cache";
     const name: ?[*:0]u8 = @constCast(cfg.name orelse default_name);
     if (cfg.format) {
-        if (fw_wl_nor_format(store.flash, name, cfg.nor_driver_init, null) != lx_success) {
+        if (nor_ops.format(store.flash, name, cfg.nor_driver_init, null) != lx_success) {
             return abi.err_hw_init_failed;
         }
     }
-    if (fw_wl_nor_open(store.flash, name, cfg.nor_driver_init) != lx_success) {
+    if (nor_ops.open(store.flash, name, cfg.nor_driver_init) != lx_success) {
         return abi.err_hw_init_failed;
     }
     // Stamp an empty clean superblock at format time so a fresh mount loads the
@@ -573,7 +609,7 @@ fn bringup(store: *Store, cfg: *const Config) RawErr {
 }
 
 /// Mount the cache store over an injected LevelX NOR partition.
-pub export fn fw_cache_store_init(store_arg: ?*Store, cfg_arg: ?*const Config) RawErr {
+pub fn fw_cache_store_init(store_arg: ?*Store, cfg_arg: ?*const Config) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     if (propagate(validateCfg(cfg_arg), "cfg")) |code| return code;
     const cfg = cfg_arg.?;

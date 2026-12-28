@@ -37,9 +37,14 @@ pub const universal_firmware_modules = [_]ModuleBinding{
     sameMod("ra8_usb_pal"),
     sameMod("ra8_usb_core"),
     .{ .import_name = "usb_types", .pkg_name = "ra8_usb_core", .module_name = "usb_types" },
+    .{ .import_name = "ra8_usb_core_runtime", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_core_runtime" },
+    .{ .import_name = "ux_dcd_ra8_usb", .pkg_name = "ra8_usb_core", .module_name = "ux_dcd_ra8_usb" },
     sameMod("ra8_tcpip"),
     .{ .import_name = "net_types", .pkg_name = "ra8_tcpip", .module_name = "net_types" },
     sameMod("ra8_wear_level"),
+    .{ .import_name = "ra8_wear_level_nor", .pkg_name = "ra8_wear_level", .module_name = "ra8_wear_level_nor" },
+    .{ .import_name = "ra8_lx_fs_backend", .pkg_name = "ra8_wear_level", .module_name = "ra8_lx_fs_backend" },
+    .{ .import_name = "ra8_lx_xspi", .pkg_name = "ra8_wear_level", .module_name = "ra8_lx_xspi" },
     sameMod("ra8_devcfg"),
     sameMod("ra8_rot"),
     sameMod("ra8_mpu"),
@@ -143,6 +148,9 @@ fn addExampleHelpersImport(
         sameMod("ra8_display_pal"),
         sameMod("ra8_usb_pal"),
         sameMod("ra8_sdmmc_spi"),
+        .{ .import_name = "usb_types", .pkg_name = "ra8_usb_core", .module_name = "usb_types" },
+        .{ .import_name = "ra8_usb_core_runtime", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_core_runtime" },
+        .{ .import_name = "ux_dcd_ra8_usb", .pkg_name = "ra8_usb_core", .module_name = "ux_dcd_ra8_usb" },
     };
     for (deps) |binding| {
         helpers_mod.addImport(binding.import_name, workspace.dependency(b, binding.pkg_name, dep_args).module(binding.module_name));

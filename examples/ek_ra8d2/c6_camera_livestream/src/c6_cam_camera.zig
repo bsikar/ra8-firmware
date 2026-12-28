@@ -10,6 +10,8 @@
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ov5640 = @import("fw_ov5640");
+const camera = @import("fw_camera");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_null_ptr: u16 = 0x504;
@@ -191,11 +193,7 @@ fn cameraDelayMs(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void {
     board.camera.delayMs(ctx, milliseconds);
 }
 
-extern fn fw_ov5640_bind_i2c(dev: *Ra8Ov5640, ctx: *Ra8Ov5640I2cCtx, ops: *const Ra8I2cBusOps, delay_ms: ?DelayFn) callconv(.c) u16;
-extern fn fw_camera_source_capture(source: *Ra8CameraSource, buffer: *const Ra8CameraBuffer, out_frame: *Ra8CameraFrame) callconv(.c) u16;
 extern fn fw_camera_source_ceu_get_last_events(state: *const Ra8CameraSourceCeuState, out_events: *u32) callconv(.c) u16;
-extern fn fw_camera_codec_jpeg_sw_init(codec: *Ra8CameraCodec, state: *Ra8CameraCodecJpegSwState, cfg: *const Ra8CameraCodecJpegSwCfg) callconv(.c) u16;
-extern fn fw_camera_codec_encode(codec: *Ra8CameraCodec, input: *const Ra8CameraFrame, output: *const Ra8CameraBuffer, out_frame: *Ra8CameraFrame) callconv(.c) u16;
 extern fn c6_cam_puts(text: [*:0]const u8) callconv(.c) void;
 extern fn c6_cam_put_u32(value: u32) callconv(.c) void;
 
@@ -214,7 +212,7 @@ fn bindSensor() u16 {
     var ops: Ra8I2cBusOps = .{};
     const ops_err = board.camera.i2cOps(&ops);
     if (ops_err != k_ra8_ok) return ops_err;
-    return fw_ov5640_bind_i2c(&s_camera_sensor, &s_c6_cam_sensor_i2c, &ops, cameraDelayMs);
+    return ov5640.bindI2c(@ptrCast(&s_camera_sensor), @ptrCast(&s_c6_cam_sensor_i2c), @ptrCast(&ops), cameraDelayMs);
 }
 
 fn sourceConfig() Ra8CameraSourceCeuCfg {
@@ -288,7 +286,7 @@ pub export fn c6_cam_camera_init() callconv(.c) u16 {
         .output_height = k_sw_cam_stream_height,
         .quality = k_sw_cam_jpeg_quality,
     };
-    return fw_camera_codec_jpeg_sw_init(&s_codec, &s_codec_state, &codec_cfg);
+    return camera.fw_camera_codec_jpeg_sw_init(@ptrCast(&s_codec), @ptrCast(&s_codec_state), @ptrCast(&codec_cfg));
 }
 
 pub export fn c6_cam_camera_capture_jpeg(
@@ -312,7 +310,7 @@ pub export fn c6_cam_camera_capture_jpeg(
         .capacity = s_capture.len,
     };
     var captured: Ra8CameraFrame = .{};
-    var err = fw_camera_source_capture(&s_source, &capture_buffer, &captured);
+    var err = camera.fw_camera_source_capture(@ptrCast(&s_source), @ptrCast(&capture_buffer), @ptrCast(&captured));
     const capture_end = core.time.ms();
     timing.capture_ms = capture_end -% capture_start;
     if (err != k_ra8_ok) return err;
@@ -322,7 +320,7 @@ pub export fn c6_cam_camera_capture_jpeg(
         .capacity = s_jpeg.len,
     };
     var encoded: Ra8CameraFrame = .{};
-    err = fw_camera_codec_encode(&s_codec, &captured, &encoded_buffer, &encoded);
+    err = camera.fw_camera_codec_encode(@ptrCast(&s_codec), @ptrCast(&captured), @ptrCast(&encoded_buffer), @ptrCast(&encoded));
     timing.encode_ms = core.time.ms() -% capture_end;
     if (err != k_ra8_ok) return err;
 

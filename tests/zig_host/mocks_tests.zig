@@ -4,6 +4,7 @@
 //! Native Zig mock/app-integration test suites ported from `tests/mocks/src/test_*.c`.
 
 const std = @import("std");
+const workspace = @import("../../build/workspace/all.zig");
 const repo = @import("repo.zig");
 const mocks_tests_part2 = @import("mocks_tests_part2.zig");
 const mocks_support = @import("mocks_support.zig");
@@ -241,6 +242,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     });
     mocks_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     mocks_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    mocks_p1_api_mod.addImport("ra8_display_pal", workspace.dependency(b, "ra8_display_pal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_display_pal"));
 
     const mocks_p2_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_part2_api.zig"),
@@ -249,6 +251,9 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     });
     mocks_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     mocks_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    mocks_p2_api_mod.addImport("fw_power_profile", workspace.dependency(b, "fw_power_profile", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_power_profile"));
+    mocks_p2_api_mod.addImport("fw_touch_cal", workspace.dependency(b, "fw_touch_cal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_touch_cal"));
+    mocks_p2_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

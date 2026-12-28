@@ -251,7 +251,7 @@ fn lcdDeinit(ctx: ?*anyopaque) callconv(.c) u16 {
 }
 
 /// The vtable a caller binds by address through `display_cfg_t.iface`.
-pub export const k_display_backend_lcd_ra8_glcdc: pal.BackendIface = .{
+pub const backend_lcd_ra8_glcdc: pal.BackendIface = .{
     .init = &lcdInit,
     .get_caps = &lcdGetCaps,
     .get_framebuffer = &lcdGetFramebuffer,
@@ -263,18 +263,18 @@ pub export const k_display_backend_lcd_ra8_glcdc: pal.BackendIface = .{
 /// The typed counterpart to filling a `display_cfg_t` by hand: the caller
 /// supplies only what it owns, so a GLCDC bind cannot be handed an e-ink panel
 /// descriptor through an untyped pointer.
-pub export fn display_pal_bind_glcdc(
+pub fn display_pal_bind_glcdc(
     out: ?*?*pal.Handle,
     fb: ?*const FbCfg,
     timing: ?*const GlcdcTiming,
-) callconv(.c) u16 {
+) u16 {
     const destination = out orelse return nullPtr("out must not be nullptr");
     const framebuffer = fb orelse return nullPtr("fb must not be nullptr");
     if (framebuffer.pixels == null) return nullPtr("fb->pixels must not be nullptr");
     const panel_timing = timing orelse return nullPtr("timing must not be nullptr");
 
     const cfg: pal.Config = .{
-        .iface = &k_display_backend_lcd_ra8_glcdc,
+        .iface = &backend_lcd_ra8_glcdc,
         .framebuffer = framebuffer.pixels,
         .framebuffer_bytes = framebuffer.bytes,
         .width_px = framebuffer.width_px,

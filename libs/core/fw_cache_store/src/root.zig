@@ -1,14 +1,37 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Archive root for `fw_cache_store`. The library is two halves that meet at
-//! the `priv_cache_store_*` symbols: the runtime path in
-//! `fw_cache_store.zig` declares them `extern`, the mount path in
-//! `mount.zig` exports them. Both have to reach the archive, and an exported
-//! function is only emitted when its file is part of the compilation, hence
-//! this root.
+//! Public Zig root module for `fw_cache_store` (zero `export fn` / `extern fn` emissions).
 
-comptime {
-    _ = @import("fw_cache_store.zig");
-    _ = @import("mount.zig");
-}
+pub const implementation = @import("internal/root.zig");
+pub const store = @import("fw_cache_store.zig");
+pub const mount = @import("mount.zig");
+
+pub const Entry = store.Entry;
+pub const EntryHeader = store.EntryHeader;
+pub const Store = store.Store;
+pub const Reader = store.Reader;
+pub const Config = mount.Config;
+pub const Super = mount.Super;
+pub const DirEntry = mount.DirEntry;
+pub const NorInitFn = mount.NorInitFn;
+pub const NorOps = mount.NorOps;
+pub const MountOps = store.MountOps;
+
+pub const fw_cache_store_init = mount.fw_cache_store_init;
+pub const fw_cache_store_put = store.fw_cache_store_put;
+pub const fw_cache_store_get = store.fw_cache_store_get;
+pub const fw_cache_store_read = store.fw_cache_store_read;
+pub const fw_cache_store_evict = store.fw_cache_store_evict;
+pub const fw_cache_store_pin = store.fw_cache_store_pin;
+pub const fw_cache_store_sync = store.fw_cache_store_sync;
+pub const fw_cache_store_close = store.fw_cache_store_close;
+
+pub const priv_cache_store_crc32 = mount.priv_cache_store_crc32;
+pub const priv_cache_store_sector_read = mount.priv_cache_store_sector_read;
+pub const priv_cache_store_sector_write = mount.priv_cache_store_sector_write;
+pub const priv_cache_store_sector_release = mount.priv_cache_store_sector_release;
+pub const priv_cache_store_index_find = mount.priv_cache_store_index_find;
+pub const priv_cache_store_index_add = mount.priv_cache_store_index_add;
+pub const priv_cache_store_super_write = mount.priv_cache_store_super_write;
+pub const priv_cache_store_dir_save = mount.priv_cache_store_dir_save;

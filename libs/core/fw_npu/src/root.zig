@@ -14,3 +14,8 @@ pub const mmio = @import("mmio.zig");
 pub const quant = @import("quant.zig");
 pub const ops = @import("ops.zig");
 pub const runner = @import("runner.zig");
+
+/// Returns whether the Ethos-U55 NPU backend is available on this target.
+pub fn ethosuAvailable(has_hardware_npu: bool) bool {
+    return has_hardware_npu;
+}

@@ -3,7 +3,7 @@
 //!
 //! Stand-in for `ra8_log_emit_error` in the ABI tests: counts the calls and
 //! keeps the last message pointer for the tests to read back. Ported from
-//! abi_fixture.c (RA8FW-631).
+//! the standalone LSM6DSO test fixture (RA8FW-631).
 
 var log_count: u32 = 0;
 var log_last: [*:0]const u8 = "";

@@ -240,7 +240,7 @@ fn readJpegStatus(device: *Device, raw: *core.JpegStatusRaw) u16 {
 }
 
 /// `fw_ov5640_init`: bind a transport without touching the sensor.
-pub fn fw_ov5640_init(dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
+pub fn fw_ov5640_init(dev: ?*Device, bus: ?*const Bus) u16 {
     const device = dev orelse return logNull("init");
     const source = bus orelse return logNull("init");
     if (source.read_reg == null) return logNull("init");
@@ -255,7 +255,7 @@ pub fn fw_ov5640_init(dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
 }
 
 /// `fw_ov5640_read_reg`: one SCCB read at the selected address.
-pub export fn fw_ov5640_read_reg(dev: ?*Device, reg: u16, out_value: ?*u8) callconv(.c) u16 {
+pub fn fw_ov5640_read_reg(dev: ?*Device, reg: u16, out_value: ?*u8) u16 {
     const device = dev orelse return logNull("read");
     const out = out_value orelse return logNull("read");
     if (!device.initialized) {
@@ -265,7 +265,7 @@ pub export fn fw_ov5640_read_reg(dev: ?*Device, reg: u16, out_value: ?*u8) callc
 }
 
 /// `fw_ov5640_write_reg`: one SCCB write at the selected address.
-pub export fn fw_ov5640_write_reg(dev: ?*Device, reg: u16, value: u8) callconv(.c) u16 {
+pub fn fw_ov5640_write_reg(dev: ?*Device, reg: u16, value: u8) u16 {
     const device = dev orelse return logNull("write");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);
@@ -328,7 +328,7 @@ pub export fn fw_ov5640_configure(dev: ?*Device, mode: u8) callconv(.c) u16 {
 }
 
 /// `fw_ov5640_set_jpeg_quantization_scale`: program CTRL07 bits [5:0].
-pub fn fw_ov5640_set_jpeg_quantization_scale(dev: ?*Device, quant_scale: u8) callconv(.c) u16 {
+pub fn fw_ov5640_set_jpeg_quantization_scale(dev: ?*Device, quant_scale: u8) u16 {
     const device = dev orelse return logNull("jpeg_quality");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);
@@ -340,7 +340,7 @@ pub fn fw_ov5640_set_jpeg_quantization_scale(dev: ?*Device, quant_scale: u8) cal
 }
 
 /// `fw_ov5640_jpeg_status_get`: snapshot the JPEG pipeline registers.
-pub export fn fw_ov5640_jpeg_status_get(dev: ?*Device, out_status: ?*JpegStatus) callconv(.c) u16 {
+pub fn fw_ov5640_jpeg_status_get(dev: ?*Device, out_status: ?*JpegStatus) u16 {
     const device = dev orelse return logNull("jpeg_status");
     const destination = out_status orelse return logNull("jpeg_status");
     // The C zeroes the snapshot before the state guard runs.
@@ -358,7 +358,7 @@ pub export fn fw_ov5640_jpeg_status_get(dev: ?*Device, out_status: ?*JpegStatus)
 }
 
 /// `fw_ov5640_stream_set`: enter software standby or resume streaming.
-pub export fn fw_ov5640_stream_set(dev: ?*Device, enabled: u8) callconv(.c) u16 {
+pub fn fw_ov5640_stream_set(dev: ?*Device, enabled: u8) u16 {
     // The C rejected a null device here with a bare comparison, emitting no
     // log line, unlike every other entry point. Kept verbatim.
     const device = dev orelse return @backingInt(Ov5640Error.null_ptr);

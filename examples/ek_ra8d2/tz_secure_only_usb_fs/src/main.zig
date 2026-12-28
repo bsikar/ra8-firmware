@@ -4,6 +4,8 @@
 //! Secure-world-only fw_rtos + ra8_usb_core CDC ACM echo for EK-RA8D2 (USB-FS).
 
 const core = @import("fw_core");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
@@ -155,11 +157,14 @@ const k_demo_thread_stack: u32 = 8192;
 const k_demo_usbx_pool_bytes: u32 = 32768;
 const k_demo_idle_ticks: u32 = 1;
 
-extern var _ux_system_slave: ?[*]u8;
-extern fn ux_device_port_stack_ops() callconv(.c) ?*const anyopaque;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-extern fn ux_dcd_ra8_usb_auto_echo_enable(out_pipe: u8, in_pipe: u8) callconv(.c) void;
-extern fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32;
+fn ux_device_port_stack_ops() ?*const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+}
+const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
+const ux_dcd_ra8_usb_auto_echo_enable = ux_dcd.ux_dcd_ra8_usb_auto_echo_enable;
+fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(command)));
+}
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
@@ -226,9 +231,8 @@ const k_demo_usb_cdc = Ra8UsbDescCdcAcm{
 };
 
 fn pinConfiguredState() void {
-    if (_ux_system_slave) |slave| {
-        const state_ptr: *volatile u32 = @ptrCast(@alignCast(&slave[32]));
-        state_ptr.* = UX_DEVICE_CONFIGURED;
+    if (usb_rt.system.slave()) |slave| {
+        slave.ux_system_slave_device.ux_slave_device_state = UX_DEVICE_CONFIGURED;
     }
 }
 

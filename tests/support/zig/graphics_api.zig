@@ -435,23 +435,35 @@ pub const DisplayFbCfg = extern struct {
     pixfmt: DisplayPixfmt = 0,
 };
 
-pub extern const k_display_backend_eink_it8951: DisplayBackendIface;
-pub extern const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface;
+pub const k_display_backend_eink_it8951 = ra8_display_pal.backend_eink_it8951;
+pub const k_display_backend_lcd_ra8_glcdc = ra8_display_pal.backend_lcd_ra8_glcdc;
 
-pub extern fn display_init(cfg: ?*const DisplayCfg, out_handle: ?*?*DisplayHandle) callconv(.c) Ra8Err;
-pub extern fn display_get_caps(d: ?*const DisplayHandle, out: ?*DisplayCaps) callconv(.c) Ra8Err;
-pub extern fn display_get_framebuffer(d: ?*const DisplayHandle, out: ?*DisplayFb) callconv(.c) Ra8Err;
-pub extern fn display_flush(d: ?*const DisplayHandle, rect: DisplayRect, hint: DisplayRefreshHint) callconv(.c) Ra8Err;
-pub extern fn display_clear(d: ?*const DisplayHandle, color: u32) callconv(.c) Ra8Err;
-pub extern fn display_deinit(d: ?*const DisplayHandle) callconv(.c) Ra8Err;
-pub extern fn display_full_rect(d: ?*const DisplayHandle) callconv(.c) DisplayRect;
-
-pub extern fn ra8_display_pal_eink_luma_from_rgb565(px: u16) callconv(.c) u8;
-pub extern fn display_pal_bind_glcdc(
-    out: ?*?*DisplayHandle,
-    fb: ?*const DisplayFbCfg,
-    timing: ?*const Ra8GlcdcTiming,
-) callconv(.c) Ra8Err;
+pub fn display_init(cfg: ?*const DisplayCfg, out_handle: ?*?*DisplayHandle) Ra8Err {
+    return ra8_display_pal.display_init(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out_handle)));
+}
+pub fn display_get_caps(d: ?*const DisplayHandle, out: ?*DisplayCaps) Ra8Err {
+    return ra8_display_pal.display_get_caps(@ptrCast(@alignCast(d)), @ptrCast(@alignCast(out)));
+}
+pub fn display_get_framebuffer(d: ?*const DisplayHandle, out: ?*DisplayFb) Ra8Err {
+    return ra8_display_pal.display_get_framebuffer(@ptrCast(@alignCast(d)), @ptrCast(@alignCast(out)));
+}
+pub fn display_flush(d: ?*const DisplayHandle, rect: DisplayRect, hint: DisplayRefreshHint) Ra8Err {
+    return ra8_display_pal.display_flush(@ptrCast(@alignCast(d)), @as(*const ra8_display_pal.Rect, @ptrCast(&rect)).*, hint);
+}
+pub fn display_clear(d: ?*const DisplayHandle, color: u32) Ra8Err {
+    return ra8_display_pal.display_clear(@ptrCast(@alignCast(d)), color);
+}
+pub fn display_deinit(d: ?*const DisplayHandle) Ra8Err {
+    return ra8_display_pal.display_deinit(@ptrCast(@alignCast(d)));
+}
+pub fn display_full_rect(d: ?*const DisplayHandle) DisplayRect {
+    const r = ra8_display_pal.display_full_rect(@ptrCast(@alignCast(d)));
+    return @as(*const DisplayRect, @ptrCast(&r)).*;
+}
+pub const ra8_display_pal_eink_luma_from_rgb565 = ra8_display_pal.ra8_display_pal_eink_luma_from_rgb565;
+pub fn display_pal_bind_glcdc(out_handle: ?*?*DisplayHandle, fb: ?*const anyopaque, timing: ?*const anyopaque) Ra8Err {
+    return ra8_display_pal.display_pal_bind_glcdc(@ptrCast(@alignCast(out_handle)), fb, timing);
+}
 
 pub const DisplayPolicyKind = u8;
 pub const k_display_policy_fast_only: DisplayPolicyKind = 0;
@@ -474,8 +486,12 @@ pub const DisplayPolicyDecision = extern struct {
     full_update: bool = false,
 };
 
-pub extern fn display_policy_init(p: ?*DisplayPolicy, kind: DisplayPolicyKind, clean_every: u16) callconv(.c) Ra8Err;
-pub extern fn display_policy_decide(p: ?*DisplayPolicy, event: DisplayTurnEvent, out: ?*DisplayPolicyDecision) callconv(.c) Ra8Err;
+pub fn display_policy_init(p: ?*DisplayPolicy, kind: DisplayPolicyKind, clean_every: u16) Ra8Err {
+    return ra8_display_pal.display_policy_init(@ptrCast(@alignCast(p)), kind, clean_every);
+}
+pub fn display_policy_decide(p: ?*DisplayPolicy, event: DisplayTurnEvent, out: ?*DisplayPolicyDecision) Ra8Err {
+    return ra8_display_pal.display_policy_decide(@ptrCast(@alignCast(p)), event, @ptrCast(@alignCast(out)));
+}
 
 // ---- fw_gfx (`fw_gfx.h`, `fw_gfx_tone.h`, `fw_gfx_dither.h`) ---------------
 pub const FwGfxFormat = u8;

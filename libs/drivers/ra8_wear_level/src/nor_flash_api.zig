@@ -7,21 +7,21 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const lx = @import("ra8_wear_level");
-const abi_types = @import("lx_abi_types.zig");
+const abi_types = @import("ra8_wear_level").lx_abi_types;
 
 const ULONG = abi_types.ULONG;
 const UINT = abi_types.UINT;
 
-const k_lx_success = abi_types.k_lx_success;
-const k_lx_error = abi_types.k_lx_error;
-const k_lx_no_memory = abi_types.k_lx_no_memory;
-const k_lx_sector_not_found = abi_types.k_lx_sector_not_found;
+const lx_success = abi_types.lx_success;
+const lx_error = abi_types.lx_error;
+const lx_no_memory = abi_types.lx_no_memory;
+const lx_sector_not_found = abi_types.lx_sector_not_found;
 
-const k_lx_state_opened: ULONG = 0x4C58_4E4F;
-const k_sector_bytes: u16 = 512;
-const k_max_blocks: usize = 128;
-const k_cache_entries: usize = 128;
-const k_max_slots: usize = if (builtin.target.os.tag == .freestanding) 2 else 64;
+const lx_state_opened: ULONG = 0x4C58_4E4F;
+const sector_bytes: u16 = 512;
+const max_blocks: usize = 128;
+const cache_entries: usize = 128;
+const max_slots: usize = if (builtin.target.os.tag == .freestanding) 2 else 64;
 
 pub const ReadFn = abi_types.ReadFn;
 pub const WriteFn = abi_types.WriteFn;
@@ -32,18 +32,18 @@ const Slot = struct {
     in_use: bool = false,
     owner: ?*LX_NOR_FLASH = null,
     store: lx.NorStore = undefined,
-    sector_cache: [k_cache_entries]lx.SectorCacheEntry = undefined,
-    erase_counts: [k_max_blocks]u32 = undefined,
-    block_meta: [k_max_blocks]lx.NorBlockMeta = undefined,
-    block_usages: [k_max_blocks]lx.BlockUsage = undefined,
-    bbt_storage: [lx.BadBlockTable.requiredBytes(k_max_blocks)]u8 = undefined,
-    sector_scratch: [k_sector_bytes]u8 = undefined,
+    sector_cache: [cache_entries]lx.SectorCacheEntry = undefined,
+    erase_counts: [max_blocks]u32 = undefined,
+    block_meta: [max_blocks]lx.NorBlockMeta = undefined,
+    block_usages: [max_blocks]lx.BlockUsage = undefined,
+    bbt_storage: [lx.BadBlockTable.requiredBytes(max_blocks)]u8 = undefined,
+    sector_scratch: [sector_bytes]u8 = undefined,
 };
 
-var s_slots: [k_max_slots]Slot = @splat(.{});
+var slots: [max_slots]Slot = @splat(.{});
 
 fn findSlot(nf: *LX_NOR_FLASH) ?*Slot {
-    for (&s_slots) |*slot| {
+    for (&slots) |*slot| {
         if (slot.in_use and slot.owner == nf) return slot;
     }
     return null;
@@ -51,7 +51,7 @@ fn findSlot(nf: *LX_NOR_FLASH) ?*Slot {
 
 fn allocSlot(nf: *LX_NOR_FLASH) ?*Slot {
     if (findSlot(nf)) |existing| return existing;
-    for (&s_slots) |*slot| {
+    for (&slots) |*slot| {
         if (!slot.in_use) {
             slot.in_use = true;
             slot.owner = nf;
@@ -84,7 +84,7 @@ fn drvRead(ctx: ?*anyopaque, byte_offset: u64, dst: []u8) lx.Error!void {
         const rem_words = (dst.len - pos + in_w + wsz - 1) / wsz;
         const chunk_words: usize = @min(rem_words, word_buf.len);
         const faddr = wordAddr(nf, w_idx) orelse return lx.Error.DriverError;
-        if (read_fn(faddr, &word_buf[0], @intCast(chunk_words)) != k_lx_success) {
+        if (read_fn(faddr, &word_buf[0], @intCast(chunk_words)) != lx_success) {
             return lx.Error.DriverError;
         }
         const raw: [*]const u8 = @ptrCast(&word_buf[0]);
@@ -111,13 +111,13 @@ fn drvProgram(ctx: ?*anyopaque, byte_offset: u64, src: []const u8) lx.Error!void
         const take = @min(src.len - pos, chunk_words * wsz - in_w);
         const faddr = wordAddr(nf, w_idx) orelse return lx.Error.DriverError;
         if (in_w != 0 or take != chunk_words * wsz) {
-            if (read_fn(faddr, &word_buf[0], @intCast(chunk_words)) != k_lx_success) {
+            if (read_fn(faddr, &word_buf[0], @intCast(chunk_words)) != lx_success) {
                 return lx.Error.DriverError;
             }
         }
         const raw: [*]u8 = @ptrCast(&word_buf[0]);
         @memcpy(raw[in_w .. in_w + take], src[pos .. pos + take]);
-        if (write_fn(faddr, &word_buf[0], @intCast(chunk_words)) != k_lx_success) {
+        if (write_fn(faddr, &word_buf[0], @intCast(chunk_words)) != lx_success) {
             return lx.Error.DriverError;
         }
         pos += take;
@@ -127,18 +127,18 @@ fn drvProgram(ctx: ?*anyopaque, byte_offset: u64, src: []const u8) lx.Error!void
 fn drvErase(ctx: ?*anyopaque, block: u32) lx.Error!void {
     const nf: *LX_NOR_FLASH = @ptrCast(@alignCast(ctx orelse return lx.Error.DriverError));
     const erase_fn = nf.lx_nor_flash_driver_block_erase orelse return lx.Error.DriverError;
-    if (erase_fn(@intCast(block), 1) != k_lx_success) return lx.Error.DriverError;
+    if (erase_fn(@intCast(block), 1) != lx_success) return lx.Error.DriverError;
 }
 
 fn drvVerifyErased(ctx: ?*anyopaque, block: u32) lx.Error!bool {
     const nf: *LX_NOR_FLASH = @ptrCast(@alignCast(ctx orelse return lx.Error.DriverError));
     const verify_fn = nf.lx_nor_flash_driver_block_erased_verify orelse return true;
-    return verify_fn(@intCast(block)) == k_lx_success;
+    return verify_fn(@intCast(block)) == lx_success;
 }
 
 fn initStore(nf: *LX_NOR_FLASH, init_fn: InitFn) ?*Slot {
-    if (init_fn(nf) != k_lx_success) return null;
-    if (nf.lx_nor_flash_total_blocks == 0 or nf.lx_nor_flash_total_blocks > k_max_blocks) return null;
+    if (init_fn(nf) != lx_success) return null;
+    if (nf.lx_nor_flash_total_blocks == 0 or nf.lx_nor_flash_total_blocks > max_blocks) return null;
     const total_blocks: u32 = @intCast(nf.lx_nor_flash_total_blocks);
     const block_size_u64 = @as(u64, nf.lx_nor_flash_words_per_block) * @sizeOf(ULONG);
     if (block_size_u64 == 0 or block_size_u64 > std.math.maxInt(u32)) return null;
@@ -146,7 +146,7 @@ fn initStore(nf: *LX_NOR_FLASH, init_fn: InitFn) ?*Slot {
 
     const slot = allocSlot(nf) orelse return null;
     const bufs: lx.NorBuffers = .{
-        .sector_cache = slot.sector_cache[0..k_cache_entries],
+        .sector_cache = slot.sector_cache[0..cache_entries],
         .erase_counts = slot.erase_counts[0..total_blocks],
         .block_meta = slot.block_meta[0..total_blocks],
         .block_usages = slot.block_usages[0..total_blocks],
@@ -163,7 +163,7 @@ fn initStore(nf: *LX_NOR_FLASH, init_fn: InitFn) ?*Slot {
     const zcfg: lx.NorConfig = .{
         .total_blocks = total_blocks,
         .block_size = block_size,
-        .sector_size = k_sector_bytes,
+        .sector_size = sector_bytes,
         .spare_blocks = 1,
         .logical_sectors = 0,
         .max_wear_delta = 16,
@@ -185,7 +185,7 @@ fn syncStats(nf: *LX_NOR_FLASH, store: *const lx.NorStore) void {
     nf.lx_nor_flash_physical_sectors_per_block = ppb;
     const total_phys_u64 = @as(u64, total_blocks) *| @as(u64, ppb);
     nf.lx_nor_flash_total_physical_sectors = @intCast(@min(total_phys_u64, std.math.maxInt(ULONG)));
-    nf.lx_nor_flash_words_per_sector = k_sector_bytes / @sizeOf(ULONG);
+    nf.lx_nor_flash_words_per_sector = sector_bytes / @sizeOf(ULONG);
     nf.lx_nor_flash_mapped_physical_sectors = @intCast(st.mapped_sectors);
     nf.lx_nor_flash_free_physical_sectors = @intCast(st.usable_sectors -| st.mapped_sectors);
     nf.lx_nor_flash_minimum_erase_count = st.min_erase_count;
@@ -197,102 +197,102 @@ fn syncStats(nf: *LX_NOR_FLASH, store: *const lx.NorStore) void {
 
 fn mapErr(err: lx.Error) UINT {
     return switch (err) {
-        lx.Error.SectorNotFound => k_lx_sector_not_found,
-        lx.Error.NoFreeSpace => k_lx_no_memory,
-        else => k_lx_error,
+        lx.Error.SectorNotFound => lx_sector_not_found,
+        lx.Error.NoFreeSpace => lx_no_memory,
+        else => lx_error,
     };
 }
 
-export fn fw_wl_nor_initialize() callconv(.c) UINT {
-    return k_lx_success;
+pub fn fw_wl_nor_initialize() UINT {
+    return lx_success;
 }
 
-export fn fw_wl_nor_format(
+pub fn fw_wl_nor_format(
     nor_flash_opt: ?*LX_NOR_FLASH,
     name: ?[*:0]u8,
     driver_init_opt: ?InitFn,
     extended_info: ?*anyopaque,
-) callconv(.c) UINT {
+) UINT {
     _ = name;
     _ = extended_info;
-    const nf = nor_flash_opt orelse return k_lx_error;
-    const init_fn = driver_init_opt orelse return k_lx_error;
-    const slot = initStore(nf, init_fn) orelse return k_lx_error;
+    const nf = nor_flash_opt orelse return lx_error;
+    const init_fn = driver_init_opt orelse return lx_error;
+    const slot = initStore(nf, init_fn) orelse return lx_error;
     slot.store.format() catch |err| {
         slot.in_use = false;
         slot.owner = null;
         return mapErr(err);
     };
-    nf.lx_nor_flash_state = k_lx_state_opened;
+    nf.lx_nor_flash_state = lx_state_opened;
     syncStats(nf, &slot.store);
-    return k_lx_success;
+    return lx_success;
 }
 
-export fn fw_wl_nor_open(
+pub fn fw_wl_nor_open(
     nor_flash_opt: ?*LX_NOR_FLASH,
     name: ?[*:0]u8,
     driver_init_opt: ?InitFn,
-) callconv(.c) UINT {
+) UINT {
     _ = name;
-    const nf = nor_flash_opt orelse return k_lx_error;
-    const init_fn = driver_init_opt orelse return k_lx_error;
-    const slot = initStore(nf, init_fn) orelse return k_lx_error;
+    const nf = nor_flash_opt orelse return lx_error;
+    const init_fn = driver_init_opt orelse return lx_error;
+    const slot = initStore(nf, init_fn) orelse return lx_error;
     slot.store.open() catch |err| {
         slot.in_use = false;
         slot.owner = null;
         return mapErr(err);
     };
-    nf.lx_nor_flash_state = k_lx_state_opened;
+    nf.lx_nor_flash_state = lx_state_opened;
     syncStats(nf, &slot.store);
-    return k_lx_success;
+    return lx_success;
 }
 
-export fn fw_wl_nor_close(nor_flash_opt: ?*LX_NOR_FLASH) callconv(.c) UINT {
-    const nf = nor_flash_opt orelse return k_lx_error;
-    const slot = findSlot(nf) orelse return k_lx_error;
+pub fn fw_wl_nor_close(nor_flash_opt: ?*LX_NOR_FLASH) UINT {
+    const nf = nor_flash_opt orelse return lx_error;
+    const slot = findSlot(nf) orelse return lx_error;
     slot.store.close();
     slot.in_use = false;
     slot.owner = null;
     nf.lx_nor_flash_state = 0;
-    return k_lx_success;
+    return lx_success;
 }
 
-export fn fw_wl_nor_sector_read(
+pub fn fw_wl_nor_sector_read(
     nor_flash_opt: ?*LX_NOR_FLASH,
     logical_sector: ULONG,
     buffer_opt: ?*anyopaque,
-) callconv(.c) UINT {
-    const nf = nor_flash_opt orelse return k_lx_error;
-    const buf: [*]u8 = @ptrCast(buffer_opt orelse return k_lx_error);
-    const slot = findSlot(nf) orelse return k_lx_error;
-    const lba = std.math.cast(u32, logical_sector) orelse return k_lx_error;
-    slot.store.readSector(lba, buf[0..k_sector_bytes]) catch |err| return mapErr(err);
+) UINT {
+    const nf = nor_flash_opt orelse return lx_error;
+    const buf: [*]u8 = @ptrCast(buffer_opt orelse return lx_error);
+    const slot = findSlot(nf) orelse return lx_error;
+    const lba = std.math.cast(u32, logical_sector) orelse return lx_error;
+    slot.store.readSector(lba, buf[0..sector_bytes]) catch |err| return mapErr(err);
     syncStats(nf, &slot.store);
-    return k_lx_success;
+    return lx_success;
 }
 
-export fn fw_wl_nor_sector_write(
+pub fn fw_wl_nor_sector_write(
     nor_flash_opt: ?*LX_NOR_FLASH,
     logical_sector: ULONG,
     buffer_opt: ?*anyopaque,
-) callconv(.c) UINT {
-    const nf = nor_flash_opt orelse return k_lx_error;
-    const buf: [*]const u8 = @ptrCast(buffer_opt orelse return k_lx_error);
-    const slot = findSlot(nf) orelse return k_lx_error;
-    const lba = std.math.cast(u32, logical_sector) orelse return k_lx_error;
-    slot.store.writeSector(lba, buf[0..k_sector_bytes]) catch |err| return mapErr(err);
+) UINT {
+    const nf = nor_flash_opt orelse return lx_error;
+    const buf: [*]const u8 = @ptrCast(buffer_opt orelse return lx_error);
+    const slot = findSlot(nf) orelse return lx_error;
+    const lba = std.math.cast(u32, logical_sector) orelse return lx_error;
+    slot.store.writeSector(lba, buf[0..sector_bytes]) catch |err| return mapErr(err);
     syncStats(nf, &slot.store);
-    return k_lx_success;
+    return lx_success;
 }
 
-export fn fw_wl_nor_sector_release(
+pub fn fw_wl_nor_sector_release(
     nor_flash_opt: ?*LX_NOR_FLASH,
     logical_sector: ULONG,
-) callconv(.c) UINT {
-    const nf = nor_flash_opt orelse return k_lx_error;
-    const slot = findSlot(nf) orelse return k_lx_error;
-    const lba = std.math.cast(u32, logical_sector) orelse return k_lx_error;
+) UINT {
+    const nf = nor_flash_opt orelse return lx_error;
+    const slot = findSlot(nf) orelse return lx_error;
+    const lba = std.math.cast(u32, logical_sector) orelse return lx_error;
     slot.store.releaseSector(lba) catch |err| return mapErr(err);
     syncStats(nf, &slot.store);
-    return k_lx_success;
+    return lx_success;
 }

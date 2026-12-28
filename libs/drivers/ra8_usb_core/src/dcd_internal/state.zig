@@ -16,79 +16,78 @@ pub const options = @import("usb_dcd_options");
 pub const is_freestanding = builtin.os.tag == .freestanding;
 pub const is_thumb = builtin.cpu.arch == .thumb;
 
-pub const k_ra8_usb_dcd_controller_id: u8 = 99;
-pub const k_ra8_usb_dcd_isr_prio: u8 = 8;
-pub const k_nvic_iser_base: usize = 0xE000E100;
-pub const k_nvic_icer_base: usize = 0xE000E180;
-pub const k_nvic_ispr_base: usize = 0xE000E200;
-pub const k_nvic_irqs_per_reg: u32 = 32;
-pub const k_nvic_reg_stride: usize = 4;
-pub const k_dcd_dwt_cyccnt_addr: usize = 0xE0001004;
+pub const ra8_usb_dcd_controller_id: u8 = 99;
+pub const ra8_usb_dcd_isr_prio: u8 = 8;
+pub const nvic_iser_base: usize = 0xE000E100;
+pub const nvic_icer_base: usize = 0xE000E180;
+pub const nvic_ispr_base: usize = 0xE000E200;
+pub const nvic_irqs_per_reg: u32 = 32;
+pub const nvic_reg_stride: usize = 4;
+pub const dcd_dwt_cyccnt_addr: usize = 0xE0001004;
 
-pub const k_ux_dcd_ra8_usb_max_pipes: usize = 10;
-pub const k_ux_dcd_ra8_usb_state_uninit: u8 = 0;
-pub const k_ux_dcd_ra8_usb_state_ready: u8 = 1;
-pub const k_ux_dcd_ra8_usb_state_active: u8 = 2;
+pub const ux_dcd_ra8_usb_max_pipes: usize = 10;
+pub const ux_dcd_ra8_usb_state_uninit: u8 = 0;
+pub const ux_dcd_ra8_usb_state_ready: u8 = 1;
+pub const ux_dcd_ra8_usb_state_active: u8 = 2;
 
-pub const k_ra8_int0_dvsq_shift: u4 = 4;
-pub const k_ra8_usb_orphan_bytes: u16 = 64;
-pub const k_ux_dcd_ra8_usb_auto_echo_max: usize = 512;
-pub const k_ra8_usb_storm_mask_run: u32 = 8;
-pub const k_ra8_usb_setup_dir_mask: u8 = 0x80;
-pub const k_ra8_usb_breq_set_address: u8 = 0x05;
-pub const k_ra8_usb_dcp_brdy_bit: u16 = 0x0001;
-pub const k_ra8_usb_usbreq_breq_mask: u16 = 0xFF00;
-pub const k_ra8_usb_usbreq_bmrt_mask: u16 = 0x00FF;
-pub const k_ra8_usb_usbreq_set_addr: u16 = 0x0500;
-pub const k_ra8_usb_fp_shift_usbleng: u6 = 48;
-pub const k_ra8_usb_u16_unset: u16 = 0xFFFF;
-pub const k_ra8_usb_dcd_rhst_hist_n: usize = 16;
-pub const k_ra8_usb_dcd_intsts0_hist_n: usize = 8;
-pub const k_ra8_usb_rhst_fs: u8 = 2;
-pub const k_ra8_usb_rhst_hs: u8 = 3;
-pub const k_ra8_dcpctr_mask_sqmon: u16 = 1 << 6;
+pub const ra8_int0_dvsq_shift: u4 = 4;
+pub const ra8_usb_orphan_bytes: u16 = 64;
+pub const ux_dcd_ra8_usb_auto_echo_max: usize = 512;
+pub const ra8_usb_storm_mask_run: u32 = 8;
+pub const ra8_usb_setup_dir_mask: u8 = 0x80;
+pub const ra8_usb_breq_set_address: u8 = 0x05;
+pub const ra8_usb_dcp_brdy_bit: u16 = 0x0001;
+pub const ra8_usb_usbreq_breq_mask: u16 = 0xFF00;
+pub const ra8_usb_usbreq_bmrt_mask: u16 = 0x00FF;
+pub const ra8_usb_usbreq_set_addr: u16 = 0x0500;
+pub const ra8_usb_fp_shift_usbleng: u6 = 48;
+pub const ra8_usb_dcd_rhst_hist_n: usize = 16;
+pub const ra8_usb_dcd_intsts0_hist_n: usize = 8;
+pub const ra8_usb_rhst_fs: u8 = 2;
+pub const ra8_usb_rhst_hs: u8 = 3;
+pub const ra8_dcpctr_mask_sqmon: u16 = 1 << 6;
 
-pub const k_dcd_trace_entries: usize = 64;
-pub const k_dcd_trace_kind_out: u8 = 1;
-pub const k_dcd_trace_kind_in: u8 = 2;
-pub const k_dcd_trace_kind_setup: u8 = 3;
-pub const k_dcd_trace_kind_shift: u5 = 24;
-pub const k_dcd_trace_code_shift: u5 = 16;
-pub const k_dcd_trace_no_code: u8 = 0xFF;
-pub const k_dcd_trace_cbw_len: u16 = 31;
-pub const k_dcd_trace_cbw_op_off: usize = 15;
-pub const k_dcd_trace_byte_shift: u4 = 8;
-pub const k_dcd_trace_op_read10: u8 = 0x28;
-pub const k_dcd_trace_op_write10: u8 = 0x2A;
-pub const k_dcd_trace_cdb_lba_hi: usize = 4;
-pub const k_dcd_trace_cdb_lba_lo: usize = 5;
-pub const k_dcd_trace_kind_ocap: u8 = 5;
-pub const k_dcd_trace_kind_ouse: u8 = 6;
-pub const k_dcd_trace_kind_ccpl: u8 = 7;
-pub const k_dcd_trace_kind_dvst: u8 = 9;
-pub const k_dcd_trace_nibble: u16 = 0x0F;
-pub const k_dcd_trace_nib_shift: u3 = 4;
-pub const k_dcd_out_drain_max: u32 = 4;
+pub const dcd_trace_entries: usize = 64;
+pub const dcd_trace_kind_out: u8 = 1;
+pub const dcd_trace_kind_in: u8 = 2;
+pub const dcd_trace_kind_setup: u8 = 3;
+pub const dcd_trace_kind_shift: u5 = 24;
+pub const dcd_trace_code_shift: u5 = 16;
+pub const dcd_trace_no_code: u8 = 0xFF;
+pub const dcd_trace_cbw_len: u16 = 31;
+pub const dcd_trace_cbw_op_off: usize = 15;
+pub const dcd_trace_byte_shift: u4 = 8;
+pub const dcd_trace_op_read10: u8 = 0x28;
+pub const dcd_trace_op_write10: u8 = 0x2A;
+pub const dcd_trace_cdb_lba_hi: usize = 4;
+pub const dcd_trace_cdb_lba_lo: usize = 5;
+pub const dcd_trace_kind_ocap: u8 = 5;
+pub const dcd_trace_kind_ouse: u8 = 6;
+pub const dcd_trace_kind_ccpl: u8 = 7;
+pub const dcd_trace_kind_dvst: u8 = 9;
+pub const dcd_trace_nibble: u16 = 0x0F;
+pub const dcd_trace_nib_shift: u3 = 4;
+pub const dcd_out_drain_max: u32 = 4;
 
-pub const k_setup_idx_bmrt: usize = 0;
-pub const k_setup_idx_brq: usize = 1;
-pub const k_setup_idx_val_lo: usize = 2;
-pub const k_setup_idx_val_hi: usize = 3;
-pub const k_setup_idx_idx_lo: usize = 4;
-pub const k_setup_idx_idx_hi: usize = 5;
-pub const k_setup_idx_len_lo: usize = 6;
-pub const k_setup_idx_len_hi: usize = 7;
-pub const k_setup_byte_shift: u4 = 8;
-pub const k_setup_byte_mask: u16 = 0xFF;
+pub const setup_idx_bmrt: usize = 0;
+pub const setup_idx_brq: usize = 1;
+pub const setup_idx_val_lo: usize = 2;
+pub const setup_idx_val_hi: usize = 3;
+pub const setup_idx_idx_lo: usize = 4;
+pub const setup_idx_idx_hi: usize = 5;
+pub const setup_idx_len_lo: usize = 6;
+pub const setup_idx_len_hi: usize = 7;
+pub const setup_byte_shift: u4 = 8;
+pub const setup_byte_mask: u16 = 0xFF;
 
-pub const k_ra8_usb_ep_addr_dir_in_bit: u8 = 0x80;
-pub const k_ra8_usb_ep_addr_num_mask: u8 = 0x0F;
-pub const k_ra8_usb_dvsq_field_mask: u16 = 0x07;
-pub const k_ra8_usb_state_unknown: u8 = 0xFF;
-pub const k_ra8_usb_skip_usbreq_unchanged: u32 = 0x40;
-pub const k_ra8_usb_skip_process_ok: u32 = 0x80;
+pub const ra8_usb_ep_addr_dir_in_bit: u8 = 0x80;
+pub const ra8_usb_ep_addr_num_mask: u8 = 0x0F;
+pub const ra8_usb_dvsq_field_mask: u16 = 0x07;
+pub const ra8_usb_state_unknown: u8 = 0xFF;
+pub const ra8_usb_skip_usbreq_unchanged: u32 = 0x40;
+pub const ra8_usb_skip_process_ok: u32 = 0x80;
 
-pub const s_tag = "ux_dcd_ra8_usb";
+pub const tag = "ux_dcd_ra8_usb";
 
 pub const DcdPipeSlot = extern struct {
     xfer: ?*ux.UxSlaveTransfer = null,
@@ -98,10 +97,10 @@ pub const DcdPipeSlot = extern struct {
 };
 
 pub const DcdState = extern struct {
-    state: u8 = k_ux_dcd_ra8_usb_state_uninit,
+    state: u8 = ux_dcd_ra8_usb_state_uninit,
     speed: u8 = ra8_hal.usb.speed_fs,
     owner: ?*ux.UxSlaveDcd = null,
-    pipes: [k_ux_dcd_ra8_usb_max_pipes]DcdPipeSlot = @splat(.{}),
+    pipes: [ux_dcd_ra8_usb_max_pipes]DcdPipeSlot = @splat(.{}),
 };
 
 pub const DcdDiag = extern struct {
@@ -128,89 +127,89 @@ pub const DcdDiag = extern struct {
 
 // Exported bridge singleton and JLink diagnostic state
 
-pub export var g_syscfg_after_dcd_init: u16 = 0;
-pub export var g_lpsts_after_dcd_init: u16 = 0;
+pub var syscfg_after_dcd_init: u16 = 0;
+pub var lpsts_after_dcd_init: u16 = 0;
 
-pub export var g_dcd: DcdState = .{};
-pub export var g_diag: DcdDiag = .{};
+pub var dcd: DcdState = .{};
+pub var diag: DcdDiag = .{};
 
-pub export var g_dcd_auto_echo_enable: u32 = 0;
-pub export var g_dcd_auto_echo_out_pipe: u8 = 0;
-pub export var g_dcd_auto_echo_in_pipe: u8 = 0;
-pub export var g_isr_spurious_run: u32 = 0;
+pub var dcd_auto_echo_enable: bool = false;
+pub var dcd_auto_echo_out_pipe: u8 = 0;
+pub var dcd_auto_echo_in_pipe: u8 = 0;
+pub var isr_spurious_run: u32 = 0;
 
-pub export var g_orphan_buf: [k_ra8_usb_orphan_bytes]u8 = @splat(0);
-pub export var g_orphan_len: u16 = 0;
-pub export var g_orphan_pipe: u8 = 0;
+pub var orphan_buf: [ra8_usb_orphan_bytes]u8 = @splat(0);
+pub var orphan_len: u16 = 0;
+pub var orphan_pipe: u8 = 0;
 
-pub export var g_isr_invocations: u32 = 0;
-pub export var g_isr_intsts0_or: u16 = 0;
-pub export var g_isr_dvst_count: u32 = 0;
-pub export var g_isr_ctrt_count: u32 = 0;
-pub export var g_isr_valid_count: u32 = 0;
-pub export var g_isr_brdy_count: u32 = 0;
-pub export var g_isr_bemp_count: u32 = 0;
-pub export var g_isr_nrdy_count: u32 = 0;
-pub export var g_isr_sofr_count: u32 = 0;
-pub export var g_dcd_irq_spurious_mask_count: u32 = 0;
+pub var isr_invocations: u32 = 0;
+pub var isr_intsts0_or: u16 = 0;
+pub var isr_dvst_count: u32 = 0;
+pub var isr_ctrt_count: u32 = 0;
+pub var isr_valid_count: u32 = 0;
+pub var isr_brdy_count: u32 = 0;
+pub var isr_bemp_count: u32 = 0;
+pub var isr_nrdy_count: u32 = 0;
+pub var isr_sofr_count: u32 = 0;
+pub var dcd_irq_spurious_mask_count: u32 = 0;
 
-pub export var g_setup_dispatch_count: u32 = 0;
-pub export var g_setup_packet_buffer: [8]u8 = @splat(0);
-pub export var g_setup_packet_count: u32 = 0;
-pub export var g_dispatch_skip_reason: u32 = 0;
-pub export var g_ctrl_out_pending: bool = false;
-pub export var g_ctrl_out_tr: ?*ux.UxSlaveTransfer = null;
-pub export var g_ctrl_out_wlen: u16 = 0;
-pub export var g_ctrl_out_rx: u32 = 0;
-pub export var g_ctrl_out_done: u32 = 0;
-pub export var g_last_dispatched_setup_fp: u64 = 0;
-pub export var g_dispatched_fp_ring: [4]u64 = @splat(0);
-pub export var g_dispatched_fp_ring_idx: u8 = 0;
-pub export var g_state_at_dispatch: u8 = 0;
+pub var setup_dispatch_count: u32 = 0;
+pub var setup_packet_buffer: [8]u8 = @splat(0);
+pub var setup_packet_count: u32 = 0;
+pub var dispatch_skip_reason: u32 = 0;
+pub var ctrl_out_pending: bool = false;
+pub var ctrl_out_tr: ?*ux.UxSlaveTransfer = null;
+pub var ctrl_out_wlen: u16 = 0;
+pub var ctrl_out_rx: u32 = 0;
+pub var ctrl_out_done: bool = false;
+pub var last_dispatched_setup_fp: u64 = 0;
+pub var dispatched_fp_ring: [4]u64 = @splat(0);
+pub var dispatched_fp_ring_idx: u8 = 0;
+pub var state_at_dispatch: u8 = 0;
 
-pub export var g_busreset_rearm_count: u32 = 0;
-pub export var g_dcpctr_after_rearm: u16 = 0;
-pub export var g_intenb0_after_rearm: u16 = 0;
-pub export var g_cfifosel_after_rearm: u16 = 0;
-pub export var g_dcpctr_pre_rearm: u16 = 0;
-pub export var g_setup_token_observed: u32 = 0;
-pub export var g_dispatch_attempts: u32 = 0;
-pub export var g_intsts0_at_sqmon_edge: u16 = 0;
-pub export var g_intsts0_observed_or_recent: u16 = 0;
-pub export var g_dcpctr_bit_map_observed: u16 = 0;
-pub export var g_usbreq_first_nonzero: u16 = 0;
-pub export var g_unconditional_dispatch_count: u32 = 0;
-pub export var g_last_dispatched_usbreq: u16 = 0;
+pub var busreset_rearm_count: u32 = 0;
+pub var dcpctr_after_rearm: u16 = 0;
+pub var intenb0_after_rearm: u16 = 0;
+pub var cfifosel_after_rearm: u16 = 0;
+pub var dcpctr_pre_rearm: u16 = 0;
+pub var setup_token_observed: u32 = 0;
+pub var dispatch_attempts: u32 = 0;
+pub var intsts0_at_sqmon_edge: u16 = 0;
+pub var intsts0_observed_or_recent: u16 = 0;
+pub var dcpctr_bit_map_observed: u16 = 0;
+pub var usbreq_first_nonzero: u16 = 0;
+pub var unconditional_dispatch_count: u32 = 0;
+pub var last_dispatched_usbreq: u16 = 0;
 
-pub export var g_dvst_irq_count: u32 = 0;
-pub export var g_dvstctr0_at_first_dvst: u16 = k_ra8_usb_u16_unset;
-pub export var g_rhst_history: [k_ra8_usb_dcd_rhst_hist_n]u8 = @splat(0);
-pub export var g_rhst_history_count: u32 = 0;
-pub export var g_dvstctr0_history: [k_ra8_usb_dcd_rhst_hist_n]u16 = @splat(0);
-pub export var g_dvstctr0_history_count: u32 = 0;
-pub export var g_intsts1_history: [k_ra8_usb_dcd_rhst_hist_n]u16 = @splat(0);
-pub export var g_dvst_state_history: [k_ra8_usb_dcd_rhst_hist_n]u8 = @splat(0);
-pub export var g_dvst_state_history_count: u32 = 0;
+pub var dvst_irq_count: u32 = 0;
+pub var dvstctr0_at_first_dvst: ?u16 = null;
+pub var rhst_history: [ra8_usb_dcd_rhst_hist_n]u8 = @splat(0);
+pub var rhst_history_count: u32 = 0;
+pub var dvstctr0_history: [ra8_usb_dcd_rhst_hist_n]u16 = @splat(0);
+pub var dvstctr0_history_count: u32 = 0;
+pub var intsts1_history: [ra8_usb_dcd_rhst_hist_n]u16 = @splat(0);
+pub var dvst_state_history: [ra8_usb_dcd_rhst_hist_n]u8 = @splat(0);
+pub var dvst_state_history_count: u32 = 0;
 
-pub export var g_ctrt_irq_count: u32 = 0;
-pub export var g_intsts0_last_dispatch: u16 = 0;
-pub export var g_intsts0_valid_count: u32 = 0;
-pub export var g_intsts0_ctrt_count: u32 = 0;
-pub export var g_intsts0_snapshot: [k_ra8_usb_dcd_intsts0_hist_n]u16 = @splat(0);
-pub export var g_intsts0_snapshot_count: u32 = 0;
-pub export var g_ctsq_history: [k_ra8_usb_dcd_intsts0_hist_n]u8 = @splat(0);
-pub export var g_intsts0_observed_or: u16 = 0;
-pub export var g_dvsq_history: [k_ra8_usb_dcd_intsts0_hist_n]u8 = @splat(0);
-pub export var g_dcd_auto_echo_drain_ok: u32 = 0;
-pub export var g_dcd_auto_echo_drain_skip: u32 = 0;
-pub export var g_dcd_auto_echo_tx_ok: u32 = 0;
-pub export var g_dcd_auto_echo_tx_err: u32 = 0;
-pub export var g_dcd_auto_echo_last_len: u16 = 0;
+pub var ctrt_irq_count: u32 = 0;
+pub var intsts0_last_dispatch: u16 = 0;
+pub var intsts0_valid_count: u32 = 0;
+pub var intsts0_ctrt_count: u32 = 0;
+pub var intsts0_snapshot: [ra8_usb_dcd_intsts0_hist_n]u16 = @splat(0);
+pub var intsts0_snapshot_count: u32 = 0;
+pub var ctsq_history: [ra8_usb_dcd_intsts0_hist_n]u8 = @splat(0);
+pub var intsts0_observed_or: u16 = 0;
+pub var dvsq_history: [ra8_usb_dcd_intsts0_hist_n]u8 = @splat(0);
+pub var dcd_auto_echo_drain_ok: u32 = 0;
+pub var dcd_auto_echo_drain_skip: u32 = 0;
+pub var dcd_auto_echo_tx_ok: u32 = 0;
+pub var dcd_auto_echo_tx_err: u32 = 0;
+pub var dcd_auto_echo_last_len: u16 = 0;
 
-pub var s_usb_irq_slot: u16 = 0;
-var s_trace: [k_dcd_trace_entries]u32 = @splat(0);
-var s_trace_ts: [k_dcd_trace_entries]u32 = @splat(0);
-var s_trace_seq: u32 = 0;
+pub var usb_irq_slot: u16 = 0;
+var trace_buf: [dcd_trace_entries]u32 = @splat(0);
+var trace_ts: [dcd_trace_entries]u32 = @splat(0);
+var trace_seq: u32 = 0;
 
 // Host-test mock registers & NVIC state (dead-stripped on freestanding ARM).
 pub var host_regs_fs: soc.usb.r_usb_regs_t = std.mem.zeroes(soc.usb.r_usb_regs_t);
@@ -267,17 +266,17 @@ pub inline fn readLpsts() u16 {
 
 pub inline fn readDwtCyccnt() u32 {
     if (comptime is_freestanding) {
-        return @as(*const volatile u32, @ptrFromInt(k_dcd_dwt_cyccnt_addr)).*;
+        return @as(*const volatile u32, @ptrFromInt(dcd_dwt_cyccnt_addr)).*;
     }
     return host_dwt_cyccnt;
 }
 
 pub inline fn nvicSetEnabled(slot: u16, enabled: bool) void {
     if (comptime is_freestanding) {
-        const word: usize = @as(usize, slot) / k_nvic_irqs_per_reg;
-        const bit: u32 = @as(u32, 1) << @as(u5, @intCast(@as(u32, slot) % k_nvic_irqs_per_reg));
-        const base = if (enabled) k_nvic_iser_base else k_nvic_icer_base;
-        @as(*volatile u32, @ptrFromInt(base + word * k_nvic_reg_stride)).* = bit;
+        const word: usize = @as(usize, slot) / nvic_irqs_per_reg;
+        const bit: u32 = @as(u32, 1) << @as(u5, @intCast(@as(u32, slot) % nvic_irqs_per_reg));
+        const base = if (enabled) nvic_iser_base else nvic_icer_base;
+        @as(*volatile u32, @ptrFromInt(base + word * nvic_reg_stride)).* = bit;
         return;
     }
     host_nvic_enabled = enabled;
@@ -285,9 +284,9 @@ pub inline fn nvicSetEnabled(slot: u16, enabled: bool) void {
 
 pub inline fn nvicPend(slot: u16) void {
     if (comptime is_freestanding) {
-        const word: usize = @as(usize, slot) / k_nvic_irqs_per_reg;
-        const bit: u32 = @as(u32, 1) << @as(u5, @intCast(@as(u32, slot) % k_nvic_irqs_per_reg));
-        @as(*volatile u32, @ptrFromInt(k_nvic_ispr_base + word * k_nvic_reg_stride)).* = bit;
+        const word: usize = @as(usize, slot) / nvic_irqs_per_reg;
+        const bit: u32 = @as(u32, 1) << @as(u5, @intCast(@as(u32, slot) % nvic_irqs_per_reg));
+        @as(*volatile u32, @ptrFromInt(nvic_ispr_base + word * nvic_reg_stride)).* = bit;
         return;
     }
     host_nvic_pend_count += 1;
@@ -295,115 +294,125 @@ pub inline fn nvicPend(slot: u16) void {
 
 /// Append one packed event into the JLink-readable event trace ring.
 pub fn traceEvent(kind: u8, code: u8, length: u16) void {
-    const seq = volRead(u32, &s_trace_seq);
-    const slot: usize = @intCast(seq % k_dcd_trace_entries);
-    const packed_word: u32 = (@as(u32, kind) << k_dcd_trace_kind_shift) |
-        (@as(u32, code) << k_dcd_trace_code_shift) |
+    const seq = volRead(u32, &trace_seq);
+    const slot: usize = @intCast(seq % dcd_trace_entries);
+    const packed_word: u32 = (@as(u32, kind) << dcd_trace_kind_shift) |
+        (@as(u32, code) << dcd_trace_code_shift) |
         @as(u32, length);
-    volWrite(u32, &s_trace[slot], packed_word);
-    volWrite(u32, &s_trace_ts[slot], readDwtCyccnt());
-    volWrite(u32, &s_trace_seq, seq +% 1);
+    volWrite(u32, &trace_buf[slot], packed_word);
+    volWrite(u32, &trace_ts[slot], readDwtCyccnt());
+    volWrite(u32, &trace_seq, seq +% 1);
 }
 
 pub fn traceLen() u32 {
-    return volRead(u32, &s_trace_seq);
+    return volRead(u32, &trace_seq);
 }
 
 pub fn traceAt(slot: usize) u32 {
-    return volRead(u32, &s_trace[slot]);
+    return volRead(u32, &trace_buf[slot]);
 }
 
 /// Map a USB endpoint address (0..9, bit 7 = direction) to our pipe index.
 pub fn epToPipe(ep_addr: u8) u8 {
-    const ep: u8 = ep_addr & k_ra8_usb_ep_addr_num_mask;
+    const ep: u8 = ep_addr & ra8_usb_ep_addr_num_mask;
     if (ep == 0) return 0;
-    if (ep < k_ux_dcd_ra8_usb_max_pipes) return ep;
-    return k_ux_dcd_ra8_usb_max_pipes;
+    if (ep < ux_dcd_ra8_usb_max_pipes) return ep;
+    return ux_dcd_ra8_usb_max_pipes;
 }
 
 pub fn logInfo(message: [:0]const u8) void {
     if (comptime options.log_info) {
-        fw_core.log.emitInfo(s_tag, message);
+        fw_core.log.emitInfo(tag, message);
     }
 }
 
 fn exportDcdAndSetup() void {
-    _ = &g_syscfg_after_dcd_init;
-    _ = &g_lpsts_after_dcd_init;
-    _ = &g_dcd;
-    _ = &g_diag;
-    _ = &g_dcd_auto_echo_enable;
-    _ = &g_dcd_auto_echo_out_pipe;
-    _ = &g_dcd_auto_echo_in_pipe;
-    _ = &g_isr_spurious_run;
-    _ = &g_orphan_buf;
-    _ = &g_orphan_len;
-    _ = &g_orphan_pipe;
-    _ = &g_isr_invocations;
-    _ = &g_isr_intsts0_or;
-    _ = &g_isr_dvst_count;
-    _ = &g_isr_ctrt_count;
-    _ = &g_isr_valid_count;
-    _ = &g_isr_brdy_count;
-    _ = &g_isr_bemp_count;
-    _ = &g_isr_nrdy_count;
-    _ = &g_isr_sofr_count;
-    _ = &g_dcd_irq_spurious_mask_count;
-    _ = &g_setup_dispatch_count;
-    _ = &g_setup_packet_buffer;
-    _ = &g_setup_packet_count;
-    _ = &g_dispatch_skip_reason;
-    _ = &g_ctrl_out_pending;
-    _ = &g_ctrl_out_tr;
-    _ = &g_ctrl_out_wlen;
-    _ = &g_ctrl_out_rx;
-    _ = &g_ctrl_out_done;
-    _ = &g_last_dispatched_setup_fp;
-    _ = &g_dispatched_fp_ring;
-    _ = &g_dispatched_fp_ring_idx;
-    _ = &g_state_at_dispatch;
-    _ = &g_busreset_rearm_count;
-    _ = &g_dcpctr_after_rearm;
-    _ = &g_intenb0_after_rearm;
-    _ = &g_cfifosel_after_rearm;
-    _ = &g_dcpctr_pre_rearm;
-    _ = &g_setup_token_observed;
-    _ = &g_dispatch_attempts;
-    _ = &g_intsts0_at_sqmon_edge;
-    _ = &g_intsts0_observed_or_recent;
-    _ = &g_dcpctr_bit_map_observed;
-    _ = &g_usbreq_first_nonzero;
-    _ = &g_unconditional_dispatch_count;
+    _ = &syscfg_after_dcd_init;
+    _ = &lpsts_after_dcd_init;
+    _ = &dcd;
+    _ = &diag;
+    _ = &dcd_auto_echo_enable;
+    _ = &dcd_auto_echo_out_pipe;
+    _ = &dcd_auto_echo_in_pipe;
+    _ = &isr_spurious_run;
+    _ = &orphan_buf;
+    _ = &orphan_len;
+    _ = &orphan_pipe;
+    _ = &isr_invocations;
+    _ = &isr_intsts0_or;
+    _ = &isr_dvst_count;
+    _ = &isr_ctrt_count;
+    _ = &isr_valid_count;
+    _ = &isr_brdy_count;
+    _ = &isr_bemp_count;
+    _ = &isr_nrdy_count;
+    _ = &isr_sofr_count;
+    _ = &dcd_irq_spurious_mask_count;
+    _ = &setup_dispatch_count;
+    _ = &setup_packet_buffer;
+    _ = &setup_packet_count;
+    _ = &dispatch_skip_reason;
+    _ = &ctrl_out_pending;
+    _ = &ctrl_out_tr;
+    _ = &ctrl_out_wlen;
+    _ = &ctrl_out_rx;
+    _ = &ctrl_out_done;
+    _ = &last_dispatched_setup_fp;
+    _ = &dispatched_fp_ring;
+    _ = &dispatched_fp_ring_idx;
+    _ = &state_at_dispatch;
+    _ = &busreset_rearm_count;
+    _ = &dcpctr_after_rearm;
+    _ = &intenb0_after_rearm;
+    _ = &cfifosel_after_rearm;
+    _ = &dcpctr_pre_rearm;
+    _ = &setup_token_observed;
+    _ = &dispatch_attempts;
+    _ = &intsts0_at_sqmon_edge;
+    _ = &intsts0_observed_or_recent;
+    _ = &dcpctr_bit_map_observed;
+    _ = &usbreq_first_nonzero;
+    _ = &unconditional_dispatch_count;
 }
 
 fn exportHistoryAndEcho() void {
-    _ = &g_last_dispatched_usbreq;
-    _ = &g_dvst_irq_count;
-    _ = &g_dvstctr0_at_first_dvst;
-    _ = &g_rhst_history;
-    _ = &g_rhst_history_count;
-    _ = &g_dvstctr0_history;
-    _ = &g_dvstctr0_history_count;
-    _ = &g_intsts1_history;
-    _ = &g_dvst_state_history;
-    _ = &g_dvst_state_history_count;
-    _ = &g_ctrt_irq_count;
-    _ = &g_intsts0_last_dispatch;
-    _ = &g_intsts0_valid_count;
-    _ = &g_intsts0_ctrt_count;
-    _ = &g_intsts0_snapshot;
-    _ = &g_intsts0_snapshot_count;
-    _ = &g_ctsq_history;
-    _ = &g_intsts0_observed_or;
-    _ = &g_dvsq_history;
-    _ = &g_dcd_auto_echo_drain_ok;
-    _ = &g_dcd_auto_echo_drain_skip;
-    _ = &g_dcd_auto_echo_tx_ok;
-    _ = &g_dcd_auto_echo_tx_err;
-    _ = &g_dcd_auto_echo_last_len;
+    _ = &last_dispatched_usbreq;
+    _ = &dvst_irq_count;
+    _ = &dvstctr0_at_first_dvst;
+    _ = &rhst_history;
+    _ = &rhst_history_count;
+    _ = &dvstctr0_history;
+    _ = &dvstctr0_history_count;
+    _ = &intsts1_history;
+    _ = &dvst_state_history;
+    _ = &dvst_state_history_count;
+    _ = &ctrt_irq_count;
+    _ = &intsts0_last_dispatch;
+    _ = &intsts0_valid_count;
+    _ = &intsts0_ctrt_count;
+    _ = &intsts0_snapshot;
+    _ = &intsts0_snapshot_count;
+    _ = &ctsq_history;
+    _ = &intsts0_observed_or;
+    _ = &dvsq_history;
+    _ = &dcd_auto_echo_drain_ok;
+    _ = &dcd_auto_echo_drain_skip;
+    _ = &dcd_auto_echo_tx_ok;
+    _ = &dcd_auto_echo_tx_err;
+    _ = &dcd_auto_echo_last_len;
 }
 
 pub fn exportAll() void {
     exportDcdAndSetup();
     exportHistoryAndEcho();
+}
+
+/// Return pointer to the DCD bridge state.
+pub fn dcdState() *DcdState {
+    return &dcd;
+}
+
+/// Return pointer to the DCD diagnostic counters.
+pub fn diagState() *DcdDiag {
+    return &diag;
 }

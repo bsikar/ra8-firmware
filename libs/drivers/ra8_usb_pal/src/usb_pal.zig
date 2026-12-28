@@ -88,7 +88,7 @@ fn rejectNull(ptr: ?*const anyopaque, message: [:0]const u8) bool {
     return false;
 }
 
-// Promoted predicates (ra8_usb_pal_internal.h)
+// Promoted predicates (internal ring/state predicates)
 
 // C23 bool is one byte; use u8 at the exported boundary and return only 0/1.
 fn priv_usb_pal_should_dispatch_event(
@@ -155,7 +155,7 @@ pub export fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
     return err_ok;
 }
 
-pub export fn ra8_usb_pal_deinit() callconv(.c) u16 {
+pub fn ra8_usb_pal_deinit() u16 {
     if (!s_state.initialized) return err_invalid_state;
 
     _ = ra8_usb_device_attach(s_state.speed, false);
@@ -173,7 +173,7 @@ pub export fn ra8_usb_pal_deinit() callconv(.c) u16 {
 }
 
 // Match the unchanged C23 bool parameter with its one-byte ABI representation.
-pub export fn ra8_usb_pal_attach(attached: u8) callconv(.c) u16 {
+pub fn ra8_usb_pal_attach(attached: u8) u16 {
     if (!s_state.initialized) return err_invalid_state;
 
     // `ra8_usb_device_attach` rejects only an invalid controller selector, and
@@ -183,7 +183,7 @@ pub export fn ra8_usb_pal_attach(attached: u8) callconv(.c) u16 {
     return err_ok;
 }
 
-pub export fn ra8_usb_pal_get_state(out_state: ?*u8) callconv(.c) u16 {
+pub fn ra8_usb_pal_get_state(out_state: ?*u8) u16 {
     if (rejectNull(out_state, "get_state: out_state")) return err_null_ptr;
     if (!s_state.initialized) return err_invalid_state;
     out_state.?.* = @backingInt(s_state.state);
@@ -263,10 +263,10 @@ pub export fn ra8_usb_pal_ep_recv(
     return err_ok;
 }
 
-pub export fn ra8_usb_pal_set_event_handler(
+pub fn ra8_usb_pal_set_event_handler(
     handler: ?PalEventFn,
     ctx: ?*anyopaque,
-) callconv(.c) u16 {
+) u16 {
     const saved = irqSave();
     defer irqRestore(saved);
     if (!s_state.initialized) return err_invalid_state;

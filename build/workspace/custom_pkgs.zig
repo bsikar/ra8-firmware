@@ -498,28 +498,14 @@ fn buildFwCamera(pb: *ws.PkgBuilder) void {
         .root_source_file = pb.path("src/fw_camera.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
+        .imports = &.{
+            .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+            .{ .name = "fw_jpeg", .module = pb.depMod("fw_jpeg", "fw_jpeg") },
+            .{ .name = "fw_ov5640", .module = pb.depMod("fw_ov5640", "fw_ov5640") },
+        },
     });
     _ = pb.addModule("camera_abi_types", .{ .root_source_file = pb.path("src/abi_types.zig") });
-    const cam_imports = [_]Import{
-        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
-        .{ .name = "fw_jpeg", .module = pb.depMod("fw_jpeg", "fw_jpeg") },
-        .{ .name = "fw_ov5640", .module = pb.depMod("fw_ov5640", "fw_ov5640") },
-        .{ .name = "fw_camera", .module = cam_mod },
-    };
-    const root_mod = pb.b.createModule(.{ .target = pb.target, .optimize = pb.optimize, .pic = true });
-    const lib = pb.staticLib("fw_camera", root_mod, .{});
-    for ([_][]const u8{
-        "src/camera.zig",
-        "src/source_memory.zig",
-        "src/codec_passthrough.zig",
-        "src/codec_jpeg_sw.zig",
-    }) |src| {
-        const obj = pb.b.addObject(.{
-            .name = std.fs.path.stem(src),
-            .root_module = pb.mod(src, &cam_imports, true),
-        });
-        lib.root_module.addObject(obj);
-    }
+    _ = pb.staticLib("fw_camera", cam_mod, .{});
 }
 
 fn buildFwEpdCal(pb: *ws.PkgBuilder) void {
@@ -527,10 +513,14 @@ fn buildFwEpdCal(pb: *ws.PkgBuilder) void {
     const cfg = pb.b.addOptions();
     cfg.addOption(?u16, "bench_vcom_mv", pb.opts.bench_vcom_mv);
     cfg.addOption(bool, "production_build", pb.opts.production_build orelse false);
-    _ = pb.addModule("fw_epd_cal", .{ .root_source_file = pb.path("src/internal/root.zig") });
-    const lib_mod = pb.mod("src/fw_epd_cal.zig", &.{.{ .name = "fw_core", .module = core_mod }}, true);
-    lib_mod.addOptions("build_config", cfg);
-    _ = pb.staticLib("fw_epd_cal", lib_mod, .{});
+    const epd_mod = pb.addModule("fw_epd_cal", .{
+        .root_source_file = pb.path("src/fw_epd_cal.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+    });
+    epd_mod.addOptions("build_config", cfg);
+    _ = pb.staticLib("fw_epd_cal", epd_mod, .{});
 }
 
 const jpeg_internal = [_]DagEntry{

@@ -288,7 +288,7 @@ test "NOR runtime bad-block retirement and SoftwareEcc correction/detection" {
     const entry = h.cache[0];
     try std.testing.expect(entry.valid and entry.present);
     const data_region = @as(usize, h.store.slots_per_block) * 512;
-    const data_off: usize = @as(usize, entry.block) * 4096 + (4096 - data_region) + @as(usize, entry.slot) * 512;
+    const data_off: usize = @as(usize, entry.block) * 4096 + (4096 - data_region) + @as(usize, entry.slot.?) * 512;
     h.sim_flash.flipBit(data_off + 123, 5);
 
     // Read must transparently correct the 1-bit flip via SoftwareEcc!

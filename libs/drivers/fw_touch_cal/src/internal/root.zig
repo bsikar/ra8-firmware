@@ -22,7 +22,7 @@ pub const max_targets: u8 = 5;
 /// Serialised blob size in bytes (`k_ra8_touch_cal_blob_size`).
 pub const blob_size: usize = 36;
 /// On-storage format version (`k_ra8_touch_cal_storage_version`).
-const storage_version: u8 = 1;
+pub const storage_version: u8 = 1;
 /// Affine coefficients in a matrix, and floats in the serialised blob.
 const n_coeffs: usize = 6;
 

@@ -6,6 +6,7 @@
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const npu = @import("fw_npu");
 
 const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_isr_prio_default: u8 = 8;
@@ -50,7 +51,6 @@ const Ra8NpuJob = extern struct {
     region_base: [k_ra8_npu_region_count]u64 = @splat(0),
 };
 
-extern fn fw_npu_ethosu_available(has_hardware_npu: bool) callconv(.c) i32;
 extern fn ra8_npu_irq_arm() callconv(.c) u16;
 extern fn ra8_npu_wait_irq() callconv(.c) u16;
 extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
@@ -169,7 +169,7 @@ fn emit(id: u32, tflm_ok: bool, run_ok: bool, check: u32, pass: bool) void {
 
 fn execute(out_id: *u32, out_tflm: *bool, out_check: *u32) bool {
     out_id.* = 0;
-    out_tflm.* = (fw_npu_ethosu_available(true) == 1);
+    out_tflm.* = npu.ethosuAvailable(true);
     out_check.* = 0;
     if (hal.abi.ra8_npu_init() != k_ra8_ok) return false;
     _ = hal.abi.ra8_npu_read_id(out_id);

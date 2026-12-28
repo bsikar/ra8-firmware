@@ -122,14 +122,12 @@ pub const cross_apps = [_]CrossApp{
         .ns = .{
             .name = "tz_nsc_cgc_usb_ns",
             .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
-            .zig_sources = &.{"libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig"},
             .defines = &.{
                 "-DRA8_TRUSTZONE_ENABLE",
                 "-DRA8_PERIPH_NS_ALIAS",
                 "-DRA8_USB_POLLED_ONLY",
             },
             .zig_archives = &.{
-                .{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_runtime" },
                 .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
                 .{ .dep = "ra8_hal", .artifact = "ra8_hal", .periph_ns_alias = true },
             },

@@ -9,30 +9,28 @@ const fw_fs = @import("fw_fs");
 const backend = @import("lx_fs_backend");
 const lx_types = backend.lx_types;
 
-var stub_read_rc: lx_types.UINT = lx_types.k_lx_success;
-var stub_write_rc: lx_types.UINT = lx_types.k_lx_success;
+var stub_read_rc: lx_types.UINT = lx_types.lx_success;
+var stub_write_rc: lx_types.UINT = lx_types.lx_success;
 var stub_sector_data: [512]u8 = @splat(0);
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-
-export fn fw_wl_nor_sector_read(
+fn stubSectorRead(
     _: ?*lx_types.LX_NOR_FLASH,
     _: lx_types.ULONG,
     buffer: [*]lx_types.ULONG,
-) callconv(.c) lx_types.UINT {
-    if (stub_read_rc == lx_types.k_lx_success) {
+) lx_types.UINT {
+    if (stub_read_rc == lx_types.lx_success) {
         const dst: [*]u8 = @ptrCast(buffer);
         @memcpy(dst[0..512], &stub_sector_data);
     }
     return stub_read_rc;
 }
 
-export fn fw_wl_nor_sector_write(
+fn stubSectorWrite(
     _: ?*lx_types.LX_NOR_FLASH,
     _: lx_types.ULONG,
     buffer: [*]lx_types.ULONG,
-) callconv(.c) lx_types.UINT {
-    if (stub_write_rc == lx_types.k_lx_success) {
+) lx_types.UINT {
+    if (stub_write_rc == lx_types.lx_success) {
         const src: [*]const u8 = @ptrCast(buffer);
         @memcpy(&stub_sector_data, src[0..512]);
     }
@@ -40,6 +38,7 @@ export fn fw_wl_nor_sector_write(
 }
 
 test "lx_fs_backend_bind validates pointers and geometry" {
+    backend.setSectorHooks(.{ .read = stubSectorRead, .write = stubSectorWrite });
     var flash: lx_types.LX_NOR_FLASH = .{};
     var be: fw_fs.Backend = .{};
 
@@ -60,6 +59,7 @@ test "lx_fs_backend_bind validates pointers and geometry" {
 }
 
 test "lx_fs_backend read/write handles unmapped, valid, and out-of-range sectors" {
+    backend.setSectorHooks(.{ .read = stubSectorRead, .write = stubSectorWrite });
     var flash: lx_types.LX_NOR_FLASH = .{};
     flash.lx_nor_flash_total_blocks = 4;
     flash.lx_nor_flash_physical_sectors_per_block = 3;
@@ -67,15 +67,16 @@ test "lx_fs_backend read/write handles unmapped, valid, and out-of-range sectors
     try std.testing.expectEqual(fw_core.err.k_ra8_ok, backend.lx_fs_backend_bind(&flash, &be));
 
     var buf: [512]u8 = @splat(0x11);
-    stub_read_rc = lx_types.k_lx_sector_not_found;
+    stub_read_rc = lx_types.lx_sector_not_found;
     try std.testing.expectEqual(fw_core.err.k_ra8_ok, be.read_block.?(be.ctx, 0, 1, &buf));
     try std.testing.expectEqual(@as(u8, 0xFF), buf[0]);
     try std.testing.expectEqual(@as(u8, 0xFF), buf[511]);
 
     var src: [512]u8 = @splat(0xA5);
-    stub_write_rc = lx_types.k_lx_success;
+    stub_write_rc = lx_types.lx_success;
     try std.testing.expectEqual(fw_core.err.k_ra8_ok, be.write_block.?(be.ctx, 1, 1, &src));
-    stub_read_rc = lx_types.k_lx_success;
+    backend.setSectorHooks(.{ .read = stubSectorRead, .write = stubSectorWrite });
+    stub_read_rc = lx_types.lx_success;
     try std.testing.expectEqual(fw_core.err.k_ra8_ok, be.read_block.?(be.ctx, 1, 1, &buf));
     try std.testing.expectEqual(@as(u8, 0xA5), buf[0]);
 

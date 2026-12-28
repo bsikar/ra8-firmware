@@ -16,7 +16,7 @@ const err_not_initialized: u16 = 0x10F;
 const err_nack: u16 = 0x407;
 const err_null_ptr: u16 = 0x504;
 
-// Log sink: the real build links libs/core/fw_core/src/ra8_log.c; here the test
+// Log sink: the real build links libs/core/fw_core; here the test
 // binary substitutes its own recorder at the same link-time seam.
 
 const log_fixture = @import("abi_fixture.zig");
@@ -46,7 +46,7 @@ const Mock = struct {
 
 var mock: Mock = .{};
 
-fn mockRead(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c) u16 {
+fn mockRead(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) u16 {
     _ = ctx;
     mock.reads += 1;
     mock.last_read_reg = reg;
@@ -62,7 +62,7 @@ fn mockRead(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c) u16 {
     return ok;
 }
 
-fn mockWrite(ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) callconv(.c) u16 {
+fn mockWrite(ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) u16 {
     _ = ctx;
     mock.writes += 1;
     mock.last_write_reg = reg;

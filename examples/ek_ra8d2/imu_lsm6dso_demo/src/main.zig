@@ -7,6 +7,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
+const lsm6dso = @import("fw_lsm6dso");
 
 const k_imu_decimal_base: u32 = 10;
 const k_imu_demo_baud: u32 = 115200;
@@ -49,39 +50,10 @@ const I2cBusOps = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-const Lsm6dsoI2cCtx = extern struct {
-    bus: I2cBusOps = .{},
-    target_7b: u8 = 0,
-};
-
-const Lsm6dsoBus = extern struct {
-    read_regs: ?*const anyopaque = null,
-    write_regs: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
-
-const Lsm6dso = extern struct {
-    bus: Lsm6dsoBus = .{},
-    accel_fs_code: u8 = 0,
-    gyro_fs_code: u8 = 0,
-    odr_code: u8 = 0,
-    initialized: bool = false,
-};
-
-const Lsm6dsoXyz = extern struct {
-    x: i16 = 0,
-    y: i16 = 0,
-    z: i16 = 0,
-};
-
-extern fn fw_lsm6dso_bind_i2c(out_dev: *Lsm6dso, out_ctx: *Lsm6dsoI2cCtx, ops: *const I2cBusOps, target_7b: u8) callconv(.c) u16;
-extern fn fw_lsm6dso_who_am_i(dev: *Lsm6dso, out_id: *u8) callconv(.c) u16;
-extern fn fw_lsm6dso_set_accel_range(dev: *Lsm6dso, fs: u8) callconv(.c) u16;
-extern fn fw_lsm6dso_set_gyro_range(dev: *Lsm6dso, fs: u8) callconv(.c) u16;
-extern fn fw_lsm6dso_set_odr(dev: *Lsm6dso, odr: u8) callconv(.c) u16;
-extern fn fw_lsm6dso_read_accel(dev: *Lsm6dso, out: *Lsm6dsoXyz) callconv(.c) u16;
-extern fn fw_lsm6dso_read_gyro(dev: *Lsm6dso, out: *Lsm6dsoXyz) callconv(.c) u16;
-extern fn fw_lsm6dso_read_temp(dev: *Lsm6dso, out_centi_c: *i32) callconv(.c) u16;
+const Lsm6dsoI2cCtx = lsm6dso.I2cCtx;
+const Lsm6dsoBus = lsm6dso.Bus;
+const Lsm6dso = lsm6dso.Device;
+const Lsm6dsoXyz = lsm6dso.Xyz;
 
 const k_banner_ok = "lsm6dso: who_am_i=0x6c\r\n";
 const k_banner_bad = "lsm6dso: who_am_i mismatch\r\n";
@@ -161,7 +133,7 @@ fn imuDemoSetupOrHalt() void {
 
 fn imuDemoCheckWhoAmI(dev: *Lsm6dso) void {
     var who: u8 = 0;
-    if (fw_lsm6dso_who_am_i(dev, &who) != k_ra8_ok) {
+    if (lsm6dso.whoAmI(dev, &who) != k_ra8_ok) {
         imuDemoTx(k_banner_nak);
         _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
@@ -175,15 +147,15 @@ fn imuDemoCheckWhoAmI(dev: *Lsm6dso) void {
 }
 
 fn imuDemoConfigure(dev: *Lsm6dso) void {
-    if (fw_lsm6dso_set_accel_range(dev, k_lsm6dso_xl_fs_2g) != k_ra8_ok) {
+    if (lsm6dso.setAccelRange(dev, k_lsm6dso_xl_fs_2g) != k_ra8_ok) {
         _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
-    if (fw_lsm6dso_set_gyro_range(dev, k_lsm6dso_g_fs_250dps) != k_ra8_ok) {
+    if (lsm6dso.setGyroRange(dev, k_lsm6dso_g_fs_250dps) != k_ra8_ok) {
         _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
-    if (fw_lsm6dso_set_odr(dev, k_lsm6dso_odr_104hz) != k_ra8_ok) {
+    if (lsm6dso.setOdr(dev, k_lsm6dso_odr_104hz) != k_ra8_ok) {
         _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
@@ -193,9 +165,9 @@ fn imuDemoSampleAndEmit(dev: *Lsm6dso) void {
     var a = Lsm6dsoXyz{};
     var g = Lsm6dsoXyz{};
     var tcenti: i32 = 0;
-    const ra = fw_lsm6dso_read_accel(dev, &a);
-    const rg = fw_lsm6dso_read_gyro(dev, &g);
-    const rt = fw_lsm6dso_read_temp(dev, &tcenti);
+    const ra = lsm6dso.readAccel(dev, &a);
+    const rg = lsm6dso.readGyro(dev, &g);
+    const rt = lsm6dso.readTemp(dev, &tcenti);
     if (ra != k_ra8_ok or rg != k_ra8_ok or rt != k_ra8_ok) {
         imuDemoTx(k_banner_err);
         _ = board.leds.on(k_ra8_board_led2);
@@ -225,7 +197,7 @@ pub fn main() void {
     }
 
     var dev = Lsm6dso{};
-    if (fw_lsm6dso_bind_i2c(&dev, &s_imu_ctx, &bus_ops, k_lsm6dso_i2c_addr_sa0_high) != k_ra8_ok) {
+    if (lsm6dso.bindI2c(&dev, &s_imu_ctx, @ptrCast(&bus_ops), k_lsm6dso_i2c_addr_sa0_high) != k_ra8_ok) {
         imuDemoTx(k_banner_err);
         _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();

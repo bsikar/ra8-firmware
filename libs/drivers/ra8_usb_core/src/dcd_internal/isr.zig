@@ -13,25 +13,25 @@ pub const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
 
 fn isrBumpCounts(intsts0: u16) void {
     if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_dvst))) != 0) {
-        state.volInc(u32, &state.g_isr_dvst_count);
+        state.volInc(u32, &state.isr_dvst_count);
     }
     if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_ctrt))) != 0) {
-        state.volInc(u32, &state.g_isr_ctrt_count);
+        state.volInc(u32, &state.isr_ctrt_count);
     }
     if ((intsts0 & soc.usb.k_ra8_intsts0_mask_valid) != 0) {
-        state.volInc(u32, &state.g_isr_valid_count);
+        state.volInc(u32, &state.isr_valid_count);
     }
     if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_brdy))) != 0) {
-        state.volInc(u32, &state.g_isr_brdy_count);
+        state.volInc(u32, &state.isr_brdy_count);
     }
     if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_bemp))) != 0) {
-        state.volInc(u32, &state.g_isr_bemp_count);
+        state.volInc(u32, &state.isr_bemp_count);
     }
     if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_nrdy))) != 0) {
-        state.volInc(u32, &state.g_isr_nrdy_count);
+        state.volInc(u32, &state.isr_nrdy_count);
     }
     if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_sofr))) != 0) {
-        state.volInc(u32, &state.g_isr_sofr_count);
+        state.volInc(u32, &state.isr_sofr_count);
     }
 }
 
@@ -47,21 +47,21 @@ fn eventMask() u16 {
 
 pub fn usbfsIsr(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
-    state.volInc(u32, &state.g_isr_invocations);
+    state.volInc(u32, &state.isr_invocations);
 
     const intsts0 = ra8_hal.abi.ra8_usb_intsts0_snapshot(ra8_hal.usb.speed_fs);
     const event_msk = eventMask();
 
-    state.volOr(u16, &state.g_isr_intsts0_or, intsts0);
+    state.volOr(u16, &state.isr_intsts0_or, intsts0);
 
     if ((intsts0 & event_msk) == 0) {
-        state.volInc(u32, &state.g_isr_spurious_run);
-        if (state.volRead(u32, &state.g_isr_spurious_run) >= state.k_ra8_usb_storm_mask_run) {
-            state.nvicSetEnabled(state.s_usb_irq_slot, false);
-            state.volInc(u32, &state.g_dcd_irq_spurious_mask_count);
+        state.volInc(u32, &state.isr_spurious_run);
+        if (state.volRead(u32, &state.isr_spurious_run) >= state.ra8_usb_storm_mask_run) {
+            state.nvicSetEnabled(state.usb_irq_slot, false);
+            state.volInc(u32, &state.dcd_irq_spurious_mask_count);
         }
     } else {
-        state.volWrite(u32, &state.g_isr_spurious_run, 0);
+        state.volWrite(u32, &state.isr_spurious_run, 0);
     }
 
     isrBumpCounts(intsts0);
@@ -82,27 +82,27 @@ fn ackSpurious(speed: u8, intsts0: u16) void {
             reg.INTSTS1 = ~int1_mask;
         }
     }
-    state.volInc(u32, &state.g_dcd_irq_spurious_mask_count);
+    state.volInc(u32, &state.dcd_irq_spurious_mask_count);
 }
 
 pub fn usbhsIsr(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
-    state.volInc(u32, &state.g_isr_invocations);
+    state.volInc(u32, &state.isr_invocations);
 
     const intsts0 = ra8_hal.abi.ra8_usb_intsts0_snapshot(ra8_hal.usb.speed_hs);
     const event_msk = eventMask();
 
-    state.volOr(u16, &state.g_isr_intsts0_or, intsts0);
+    state.volOr(u16, &state.isr_intsts0_or, intsts0);
 
     if ((intsts0 & event_msk) == 0) {
         ackSpurious(ra8_hal.usb.speed_hs, intsts0);
-        state.volInc(u32, &state.g_isr_spurious_run);
-        if (state.volRead(u32, &state.g_isr_spurious_run) >= state.k_ra8_usb_storm_mask_run) {
-            state.nvicSetEnabled(state.s_usb_irq_slot, false);
+        state.volInc(u32, &state.isr_spurious_run);
+        if (state.volRead(u32, &state.isr_spurious_run) >= state.ra8_usb_storm_mask_run) {
+            state.nvicSetEnabled(state.usb_irq_slot, false);
         }
         return;
     }
-    state.volWrite(u32, &state.g_isr_spurious_run, 0);
+    state.volWrite(u32, &state.isr_spurious_run, 0);
 
     isrBumpCounts(intsts0);
     ra8_hal.abi.ra8_usb_dispatch(ra8_hal.usb.speed_hs);

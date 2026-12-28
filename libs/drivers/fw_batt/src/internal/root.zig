@@ -36,9 +36,9 @@ pub const Nag = enum(u8) {
 /// Caller-owned nag state carried across steps (`fw_batt_monitor_t`).
 ///
 /// A flag is true only between its band's nag and its re-arm.
-pub const Monitor = extern struct {
-    low_raised: bool,
-    critical_raised: bool,
+pub const Monitor = struct {
+    low_raised: bool = false,
+    critical_raised: bool = false,
 
     /// Reset to the un-nagged, fully-armed state.
     pub fn reset(self: *Monitor) void {
@@ -59,7 +59,7 @@ fn clampSoc(soc_pct: u8) u8 {
 /// past the band's margin.
 ///
 /// This is the `charging || (soc > rearm)` decision the MC/DC vectors in
-/// `tests/misc/src/test_ra8_batt.c` pin, kept as one named predicate so both
+/// `tests/misc/tests/ra8_batt.zig` pin, kept as one named predicate so both
 /// bands share exactly one implementation.
 fn rearms(charging: bool, soc: u8, rearm_above_pct: u8) bool {
     return charging or (soc > rearm_above_pct);

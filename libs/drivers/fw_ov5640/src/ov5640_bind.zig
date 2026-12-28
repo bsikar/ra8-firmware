@@ -7,9 +7,9 @@
 //! house I2C seam `ra8_i2c_bus_ops_t`.
 //!
 //! Kept out of `ov5640.zig` deliberately, exactly as the C kept it out
-//! of `fw_ov5640.c`: that membrane is the pure register-level driver and names
+//! of `ov5640.zig`: that membrane is the pure register-level driver and names
 //! no bus abstraction. This file is the one place that does, so the split stays
-//! readable in the link map. Same shape as `fw_lsm6dso_bind.c`, the sibling
+//! readable in the link map. Same shape as `lsm6dso_bind.zig`, the sibling
 //! binder.
 
 const std = @import("std");
@@ -98,12 +98,12 @@ fn writeTrampoline(ctx: ?*anyopaque, address: u8, reg: u16, value: u8) callconv(
 /// callback included. The delay stays a separate callback because the seam is
 /// transfer-only by design and the sensor's reset and mode-switch waits are
 /// real.
-pub export fn fw_ov5640_bind_i2c(
+pub fn fw_ov5640_bind_i2c(
     out_dev: ?*driver.Device,
     out_ctx: ?*I2cCtx,
     ops: ?*const BusOps,
     delay_ms: ?driver.DelayFn,
-) callconv(.c) u16 {
+) u16 {
     const device = out_dev orelse return logNull("bind_i2c: out_dev");
     const binding = out_ctx orelse return logNull("bind_i2c: out_ctx");
     const seam = ops orelse return logNull("bind_i2c: ops");

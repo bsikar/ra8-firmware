@@ -4,6 +4,7 @@ const board = @import("ra8_board");
 const core = @import("fw_core");
 const io = @import("ra8_io");
 const hal = @import("ra8_hal");
+const touch_cal = @import("fw_touch_cal");
 
 const k_uart_chan: u8 = 8;
 const k_console_baud: u32 = 115200;
@@ -26,24 +27,14 @@ const k_true_bias_y: f32 = -16.0;
 const k_coeff_tol: f32 = 1.0e-3;
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_arg: u16 = 259;
-const k_ra8_touch_cal_blob_size: usize = 36;
-const k_ra8_touch_cal_storage_version: u8 = 1;
 
 const Ra8Err = u16;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const Ra8IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const FwTouchCalPoint = extern struct { x: i32 = 0, y: i32 = 0 };
-const FwTouchCalMatrix = extern struct { a: f32 = 0, b: f32 = 0, c: f32 = 0, d: f32 = 0, e: f32 = 0, f: f32 = 0 };
-const FwTouchCalRunCfg = extern struct {
-    screen_width: u16 = 0,
-    screen_height: u16 = 0,
-    inset_px: u16 = 0,
-    draw_target: ?*const fn (?*anyopaque, FwTouchCalPoint) callconv(.c) Ra8Err = null,
-    draw_ctx: ?*anyopaque = null,
-    read_raw: ?*const fn (?*anyopaque, *FwTouchCalPoint) callconv(.c) Ra8Err = null,
-    read_ctx: ?*anyopaque = null,
-};
+const FwTouchCalPoint = touch_cal.Point;
+const FwTouchCalMatrix = touch_cal.Matrix;
+const FwTouchCalRunCfg = touch_cal.RunConfig;
 const TcPanel = struct { last_target: FwTouchCalPoint = .{}, draws: i32 = 0, reads: i32 = 0, ordered: bool = true };
 
 const ra8_log_init = core.log.init;
@@ -60,10 +51,6 @@ inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
     return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str.ptr);
 }
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
-extern fn fw_touch_cal_run(cfg: *const FwTouchCalRunCfg, out_matrix: *FwTouchCalMatrix) callconv(.c) Ra8Err;
-extern fn fw_touch_cal_apply(raw: FwTouchCalPoint, matrix: *const FwTouchCalMatrix, screen_width: u16, screen_height: u16, out_screen: *FwTouchCalPoint) callconv(.c) Ra8Err;
-extern fn fw_touch_cal_save(matrix: *const FwTouchCalMatrix, dst: [*]u8, dst_size: usize) callconv(.c) Ra8Err;
-extern fn fw_touch_cal_load(src: [*]const u8, src_size: usize, out_matrix: *FwTouchCalMatrix) callconv(.c) Ra8Err;
 
 var s_panel: TcPanel = .{};
 var s_uart: Ra8IoStream = .{};
@@ -77,14 +64,14 @@ fn near(got: f32, want: f32) bool {
     return (if (diff < 0.0) -diff else diff) <= k_coeff_tol;
 }
 
-fn drawTarget(ctx: ?*anyopaque, target: FwTouchCalPoint) callconv(.c) Ra8Err {
+fn drawTarget(ctx: ?*anyopaque, target: FwTouchCalPoint) Ra8Err {
     const panel: *TcPanel = @ptrCast(@alignCast(ctx orelse return k_ra8_err_invalid_arg));
     panel.last_target = target;
     panel.draws += 1;
     return k_ra8_ok;
 }
 
-fn readRaw(ctx: ?*anyopaque, out_raw: *FwTouchCalPoint) callconv(.c) Ra8Err {
+fn readRaw(ctx: ?*anyopaque, out_raw: *FwTouchCalPoint) Ra8Err {
     const panel: *TcPanel = @ptrCast(@alignCast(ctx orelse return k_ra8_err_invalid_arg));
     if (panel.draws != panel.reads + 1) panel.ordered = false;
     out_raw.x = (panel.last_target.x + k_raw_off_x) * k_raw_gain;
@@ -95,7 +82,7 @@ fn readRaw(ctx: ?*anyopaque, out_raw: *FwTouchCalPoint) callconv(.c) Ra8Err {
 
 fn runAndSolve(out_mtx: *FwTouchCalMatrix) Ra8Err {
     const cfg = FwTouchCalRunCfg{ .screen_width = k_screen_w, .screen_height = k_screen_h, .inset_px = k_inset_px, .draw_target = drawTarget, .draw_ctx = &s_panel, .read_raw = readRaw, .read_ctx = &s_panel };
-    const err = fw_touch_cal_run(&cfg, out_mtx);
+    const err = touch_cal.run(&cfg, out_mtx);
     if (err != k_ra8_ok) return err;
     const swept = s_panel.draws == k_targets and s_panel.reads == k_targets and s_panel.ordered;
     const fitted = near(out_mtx.a, k_true_gain) and near(out_mtx.b, k_true_skew) and
@@ -107,18 +94,18 @@ fn runAndSolve(out_mtx: *FwTouchCalMatrix) Ra8Err {
 fn applyProbe(mtx: *const FwTouchCalMatrix) Ra8Err {
     const raw = FwTouchCalPoint{ .x = k_probe_raw_x, .y = k_probe_raw_y };
     var pixel = FwTouchCalPoint{};
-    const err = fw_touch_cal_apply(raw, mtx, k_screen_w, k_screen_h, &pixel);
+    const err = touch_cal.apply(raw, mtx, k_screen_w, k_screen_h, &pixel);
     if (err != k_ra8_ok) return err;
     return if (@abs(pixel.x - k_probe_pixel_x) <= k_probe_tol_px and @abs(pixel.y - k_probe_pixel_y) <= k_probe_tol_px) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn blobRoundTrip(mtx: *const FwTouchCalMatrix) Ra8Err {
-    var blob: [k_ra8_touch_cal_blob_size]u8 = @splat(0);
-    var err = fw_touch_cal_save(mtx, &blob, blob.len);
+    var blob: [touch_cal.blob_size]u8 = @splat(0);
+    var err = touch_cal.save(mtx, &blob, blob.len);
     if (err != k_ra8_ok) return err;
-    if (blob[0] != 'T' or blob[1] != 'C' or blob[2] != 'A' or blob[3] != 'L' or blob[4] != k_ra8_touch_cal_storage_version) return k_ra8_err_invalid_arg;
+    if (blob[0] != 'T' or blob[1] != 'C' or blob[2] != 'A' or blob[3] != 'L' or blob[4] != touch_cal.storage_version) return k_ra8_err_invalid_arg;
     var back = FwTouchCalMatrix{};
-    err = fw_touch_cal_load(&blob, blob.len, &back);
+    err = touch_cal.load(&blob, blob.len, &back);
     if (err != k_ra8_ok) return err;
     const same = near(back.a, mtx.a) and near(back.b, mtx.b) and near(back.c, mtx.c) and
         near(back.d, mtx.d) and near(back.e, mtx.e) and near(back.f, mtx.f);

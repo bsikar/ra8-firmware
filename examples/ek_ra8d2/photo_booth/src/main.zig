@@ -7,6 +7,9 @@
 
 const std = @import("std");
 const fw_gfx = @import("fw_gfx");
+const display_pal = @import("ra8_display_pal");
+const camera = @import("fw_camera");
+const ov5640 = @import("fw_ov5640");
 const effects = @import("effects.zig");
 const booth = @import("booth_state.zig");
 
@@ -135,7 +138,7 @@ const DisplayCfg = extern struct {
 const GfxSurface = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u16 = 0, stride_bytes: u32 = 0, fmt: u8 = 0 };
 const GfxFont = extern struct { glyph_data: ?[*]const u8 = null, glyph_width: u8 = 0, glyph_height: u8 = 0, bytes_per_glyph: u8 = 0, first_codepoint: u8 = 0, last_codepoint: u8 = 0 };
 
-extern const k_display_backend_lcd_ra8_glcdc: u8;
+const k_display_backend_lcd_ra8_glcdc = display_pal.backend_lcd_ra8_glcdc;
 extern const fw_gfx_font_8x16: GfxFont;
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
@@ -156,16 +159,7 @@ extern fn ra8_board_camera_i2c_ops(out: *I2cBusOps) callconv(.c) u16;
 extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u16;
 extern fn ra8_pin_validator_release(pin: u16) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn fw_ov5640_bind_i2c(dev: *Ov5640Dev, ctx: *Ov5640I2cCtx, ops: *const I2cBusOps, delay_fn: *const fn (?*anyopaque, u32) callconv(.c) void) callconv(.c) u16;
-extern fn fw_ov5640_probe(dev: *Ov5640Dev, out_id: *u16) callconv(.c) u16;
-extern fn fw_ov5640_configure(dev: *Ov5640Dev, mode: u8) callconv(.c) u16;
 extern fn fw_camera_source_ceu_init(src: *CamSource, st: *CamCeuState, cfg: *const CamCeuCfg) callconv(.c) u16;
-extern fn fw_camera_source_capture(src: *CamSource, buf: *const CamBuffer, out: *CamFrame) callconv(.c) u16;
-extern fn fw_camera_codec_jpeg_sw_init(codec: *CamCodec, st: *JpegSwState, cfg: *const JpegSwCfg) callconv(.c) u16;
-extern fn fw_camera_codec_encode(codec: *CamCodec, frame: *const CamFrame, out_buf: *const CamBuffer, out_frame: *CamFrame) callconv(.c) u16;
-extern fn display_init(cfg: *const DisplayCfg, out: *?*DisplayHandle) callconv(.c) u16;
-extern fn display_get_framebuffer(d: *const DisplayHandle, out: *DisplayFb) callconv(.c) u16;
-extern fn display_flush(d: *const DisplayHandle, rect: DisplayRect, hint: u8) callconv(.c) u16;
 
 var s_fb_pixels: [@as(usize, k_disp_w) * @as(usize, k_disp_h)]u16 align(64) linksection(".sdram_data") = undefined;
 var s_cam_raw: [effects.k_uyvy_frame_bytes]u8 align(32) linksection(".sdram_data") = undefined;
@@ -202,9 +196,9 @@ fn initPanel() bool {
         .pixfmt = k_disp_pixfmt_rgb565,
         .panel_timing = &s_panel_timing,
     };
-    if (display_init(&cfg, &s_display) != k_ra8_ok) return false;
+    if (display_pal.abi.display_init(@ptrCast(@alignCast(&cfg)), @ptrCast(&s_display)) != k_ra8_ok) return false;
     const disp = s_display orelse return false;
-    if (display_get_framebuffer(disp, &s_fb) != k_ra8_ok) return false;
+    if (display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(disp)), @ptrCast(@alignCast(&s_fb))) != k_ra8_ok) return false;
     const surf: GfxSurface = .{ .pixels = s_fb.pixels, .w = s_fb.width_px, .h = s_fb.height_px, .stride_bytes = s_fb.stride_bytes, .fmt = k_gfx_fmt_rgb565 };
     return fw_gfx.abi.fw_gfx_init_surface(&surf) == k_ra8_ok;
 }
@@ -217,7 +211,7 @@ fn initJpegCodec() void {
         .output_height = k_jpeg_h,
         .quality = k_jpeg_quality,
     };
-    s_jpeg_ready = fw_camera_codec_jpeg_sw_init(&s_jpeg_codec, &s_jpeg_state, &jcfg) == k_ra8_ok;
+    s_jpeg_ready = camera.fw_camera_codec_jpeg_sw_init(@ptrCast(&s_jpeg_codec), @ptrCast(&s_jpeg_state), @ptrCast(&jcfg)) == k_ra8_ok;
     if (!s_jpeg_ready) puts("photo_booth: jpeg codec init failed\r\n");
 }
 
@@ -245,10 +239,10 @@ fn probeCamera() bool {
     if (ra8_board_camera_reset() != k_ra8_ok) return false;
     var ops = I2cBusOps{};
     if (ra8_board_camera_i2c_ops(&ops) != k_ra8_ok) return false;
-    if (fw_ov5640_bind_i2c(&s_sensor, &s_i2c_ctx, &ops, ra8_board_camera_delay_ms) != k_ra8_ok) return false;
+    if (ov5640.bindI2c(@ptrCast(&s_sensor), @ptrCast(&s_i2c_ctx), @ptrCast(&ops), ra8_board_camera_delay_ms) != k_ra8_ok) return false;
     var chip: u16 = 0;
-    if (fw_ov5640_probe(&s_sensor, &chip) != k_ra8_ok) return false;
-    if (fw_ov5640_configure(&s_sensor, k_ra8_ov5640_mode_vga_uyvy) != k_ra8_ok) return false;
+    if (ov5640.probe(@ptrCast(&s_sensor), &chip) != k_ra8_ok) return false;
+    if (ov5640.configure(@ptrCast(&s_sensor), k_ra8_ov5640_mode_vga_uyvy) != k_ra8_ok) return false;
     releasePins(&k_ceu_pins);
     const routed = ra8_board_camera_route_parallel_pins() == k_ra8_ok;
     const ceu_cfg: CamCeuCfg = .{
@@ -287,7 +281,7 @@ fn acquireHardwareFrame() u16 {
     if (err == k_ra8_ok) {
         const buf = CamBuffer{ .data = &s_cam_raw, .capacity = s_cam_raw.len };
         var frame = CamFrame{};
-        err = fw_camera_source_capture(&s_cam_src, &buf, &frame);
+        err = camera.fw_camera_source_capture(@ptrCast(&s_cam_src), @ptrCast(&buf), @ptrCast(&frame));
     }
     releasePins(&k_glcdc_rgb565_out_pins);
     _ = ra8_board_glcdc_init(2);
@@ -360,7 +354,7 @@ fn encodeCurrentFrame() u32 {
     };
     const out_buf: CamBuffer = .{ .data = &s_jpeg_out, .capacity = k_jpeg_out_cap };
     var encoded = CamFrame{};
-    if (fw_camera_codec_encode(&s_jpeg_codec, &frame, &out_buf, &encoded) != k_ra8_ok) return 0;
+    if (camera.fw_camera_codec_encode(@ptrCast(&s_jpeg_codec), @ptrCast(&frame), @ptrCast(&out_buf), @ptrCast(&encoded)) != k_ra8_ok) return 0;
     return encoded.bytes;
 }
 
@@ -378,7 +372,7 @@ fn renderUi() void {
 
     if (s_display) |d| {
         const rect: DisplayRect = .{ .x = 0, .y = 0, .w = k_disp_w, .h = k_disp_h };
-        _ = display_flush(d, rect, k_refresh_fast);
+        _ = display_pal.abi.display_flush(@ptrCast(@alignCast(d)), .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = rect.h }, k_refresh_fast);
     }
 }
 

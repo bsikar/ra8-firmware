@@ -238,7 +238,7 @@ fn sensorBind() u16 {
     var ops = Ra8I2cBusOps{};
     const err = board.camera.i2cOps(&ops);
     if (err != k_ra8_ok) return err;
-    return fw_ov5640_bind_i2c(&s_camera_sensor, &s_cam_sensor_i2c, &ops, cameraDelayMs);
+    return ov5640.bindI2c(@ptrCast(&s_camera_sensor), @ptrCast(&s_cam_sensor_i2c), @ptrCast(&ops), cameraDelayMs);
 }
 
 fn captureSourceBind() u16 {

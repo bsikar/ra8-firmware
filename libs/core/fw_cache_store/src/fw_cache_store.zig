@@ -13,12 +13,14 @@
 //! LevelX except `lx_nor_flash_close` on the close path, which is what keeps
 //! the runtime path testable over a RAM medium.
 //!
-//! Guard order is part of the contract. `tests/misc/src/test_ra8_cache_store.c`
+//! Guard order is part of the contract. `tests/special/tests/ra8_cache_store.zig`
 //! tells `null_ptr` from `not_initialized` and `invalid_size` from `exists` by
 //! which check fires first, so the checks below run in exactly the order the C
 //! wrote them.
 
+const builtin = @import("builtin");
 const std = @import("std");
+const mount_impl = @import("mount.zig");
 const implementation = @import("internal/root.zig");
 
 /// One in-RAM index slot (`fw_cache_store_entry_t`).
@@ -95,29 +97,31 @@ comptime {
 }
 
 // `mount.zig` owns these; they are the only way this file reaches the medium.
-extern fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) u32;
-extern fn priv_cache_store_sector_read(store: ?*const Store, sector: u32, out512: ?[*]u8) RawErr;
-extern fn priv_cache_store_sector_write(store: ?*Store, sector: u32, in512: ?[*]const u8) RawErr;
-extern fn priv_cache_store_sector_release(store: ?*Store, sector: u32) RawErr;
-extern fn priv_cache_store_index_find(store: ?*const Store, key: u32) i32;
-extern fn priv_cache_store_index_add(
-    store: ?*Store,
-    key: u32,
-    start_sector: u32,
-    sector_count: u16,
-    byte_len: u32,
-    pinned: bool,
-) i32;
-extern fn priv_cache_store_super_write(store: ?*Store, clean: u32) RawErr;
-extern fn priv_cache_store_dir_save(store: ?*Store, out_entry_count: ?*u32) RawErr;
+pub const MountOps = struct {
+    crc32: *const fn (?[*]const u8, u32) u32 = mount_impl.priv_cache_store_crc32,
+    sector_read: *const fn (?*const Store, u32, ?[*]u8) RawErr = mount_impl.priv_cache_store_sector_read,
+    sector_write: *const fn (?*Store, u32, ?[*]const u8) RawErr = mount_impl.priv_cache_store_sector_write,
+    sector_release: *const fn (?*Store, u32) RawErr = mount_impl.priv_cache_store_sector_release,
+    index_find: *const fn (?*const Store, u32) i32 = mount_impl.priv_cache_store_index_find,
+    index_add: *const fn (?*Store, u32, u32, u16, u32, bool) i32 = mount_impl.priv_cache_store_index_add,
+    super_write: *const fn (?*Store, u32) RawErr = mount_impl.priv_cache_store_super_write,
+    dir_save: *const fn (?*Store, ?*u32) RawErr = mount_impl.priv_cache_store_dir_save,
+    nor_close: *const fn (?*anyopaque) u32 = mount_impl.norClose,
+};
 
-// `lx_api.h` maps the public `lx_nor_flash_close()` name onto this symbol, so
-// the Zig side has to name the implementation rather than the macro.
-extern fn fw_wl_nor_close(flash: ?*anyopaque) u32;
+var mount_ops: MountOps = .{};
+
+pub fn setMountOps(ops: MountOps) void {
+    mount_ops = ops;
+}
 
 const log = @import("fw_core").log;
-const ra8_log_emit_error = log.emitError;
-const ra8_log_emit_error_val = log.emitErrorVal;
+fn ra8_log_emit_error(tag_: [*:0]const u8, msg_: [*:0]const u8) void {
+    if (!builtin.is_test) log.emitError(tag_, msg_);
+}
+fn ra8_log_emit_error_val(tag_: [*:0]const u8, msg_: [*:0]const u8, val_: u32) void {
+    if (!builtin.is_test) log.emitErrorVal(tag_, msg_, val_);
+}
 
 const tag: [*:0]const u8 = "fw_cache_store";
 
@@ -153,7 +157,7 @@ fn putCheck(store_arg: ?*const Store, key: u32, data: ?[*]const u8, len: u32, ou
     if (data == null) return reject("data", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     if (len == 0) return err_invalid_size;
-    if (priv_cache_store_index_find(store, key) >= 0) return err_exists;
+    if (mount_ops.index_find(store, key) >= 0) return err_exists;
     if (indexUsed(store) >= store.index_cap) return err_no_mem;
     const count = implementation.runLength(len) orelse return err_invalid_size;
     if (@as(u64, store.live_sectors) + count > store.data_capacity) return err_no_mem;
@@ -165,7 +169,7 @@ fn putCheck(store_arg: ?*const Store, key: u32, data: ?[*]const u8, len: u32, ou
 /// (`internal_mark_dirty`).
 fn markDirty(store: *Store) RawErr {
     if (store.flash_state == @as(u8, @intCast(clean_dirty))) return ok;
-    if (propagate(priv_cache_store_super_write(store, clean_dirty), "mark dirty")) |code| return code;
+    if (propagate(mount_ops.super_write(store, clean_dirty), "mark dirty")) |code| return code;
     store.flash_state = @intCast(clean_dirty);
     return ok;
 }
@@ -174,8 +178,8 @@ fn markDirty(store: *Store) RawErr {
 fn checkpoint(store: *Store) RawErr {
     if (propagate(markDirty(store), "pre-dirty")) |code| return code;
     var count: u32 = 0;
-    if (propagate(priv_cache_store_dir_save(store, &count), "dir save")) |code| return code;
-    if (propagate(priv_cache_store_super_write(store, clean_clean), "clean super")) |code| return code;
+    if (propagate(mount_ops.dir_save(store, &count), "dir save")) |code| return code;
+    if (propagate(mount_ops.super_write(store, clean_clean), "clean super")) |code| return code;
     store.flash_state = @intCast(clean_clean);
     return ok;
 }
@@ -216,7 +220,7 @@ fn writeEntry(
         @memset(staging[0..sector_bytes], 0);
         @memcpy(staging[0..chunk], data[offset..][0..chunk]);
         if (propagate(
-            priv_cache_store_sector_write(store, start + 1 + @as(u32, sector), staging),
+            mount_ops.sector_write(store, start + 1 + @as(u32, sector), staging),
             "payload",
         )) |code| return code;
         offset += chunk;
@@ -230,13 +234,13 @@ fn writeEntry(
         .sector_count = count,
         .flags = 0,
     };
-    header.hdr_crc = priv_cache_store_crc32(
+    header.hdr_crc = mount_ops.crc32(
         @ptrCast(&header),
         implementation.header_crc_span,
     );
     @memset(staging[0..sector_bytes], 0);
     @memcpy(staging[0..@sizeOf(EntryHeader)], std.mem.asBytes(&header));
-    return priv_cache_store_sector_write(store, start, staging);
+    return mount_ops.sector_write(store, start, staging);
 }
 
 /// Copy the payload slice at `byte_pos`, bounded by its sector
@@ -250,7 +254,7 @@ fn readAt(
 ) RawErr {
     const staging = store.staging orelse return reject("staging", err_null_ptr);
     const slice = implementation.sliceAt(data_start, byte_pos, @intCast(dst.len));
-    if (propagate(priv_cache_store_sector_read(store, slice.sector, staging), "read")) |code| {
+    if (propagate(mount_ops.sector_read(store, slice.sector, staging), "read")) |code| {
         return code;
     }
     @memcpy(dst[0..slice.chunk], staging[slice.offset..][0..slice.chunk]);
@@ -289,7 +293,7 @@ fn releaseRun(store: *Store, start: u32, count: u16) RawErr {
     var sector: u16 = 0;
     while (sector < count) : (sector += 1) {
         if (propagate(
-            priv_cache_store_sector_release(store, start + @as(u32, sector)),
+            mount_ops.sector_release(store, start + @as(u32, sector)),
             "release",
         )) |code| return code;
     }
@@ -297,7 +301,7 @@ fn releaseRun(store: *Store, start: u32, count: u16) RawErr {
 }
 
 /// Append one write-once entry under `key`.
-pub export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, len: u32) RawErr {
+pub fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, len: u32) RawErr {
     var count: u32 = 0;
     if (propagate(putCheck(store_arg, key, data, len, &count), "check")) |code| return code;
     const store = store_arg.?;
@@ -309,7 +313,7 @@ pub export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u
         writeEntry(store, start, store.next_seq, key, payload[0..len], @intCast(count)),
         "write",
     )) |code| return code;
-    if (priv_cache_store_index_add(store, key, start, @intCast(count), len, false) < 0) {
+    if (mount_ops.index_add(store, key, start, @intCast(count), len, false) < 0) {
         return err_no_mem;
     }
     store.live_sectors += count;
@@ -318,11 +322,11 @@ pub export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u
 }
 
 /// Open a streaming reader over the entry under `key`.
-pub export fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader: ?*Reader) RawErr {
+pub fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader: ?*Reader) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     const reader = out_reader orelse return reject("out_reader", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
-    const slot = priv_cache_store_index_find(store, key);
+    const slot = mount_ops.index_find(store, key);
     if (slot < 0) return err_not_found;
     const entry = (store.index.?)[@intCast(slot)];
     if (entry.sector_count < 2) return err_out_of_range;
@@ -337,7 +341,7 @@ pub export fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader:
 }
 
 /// `ra8_vsource` read seam over a reader (`fw_cache_store_read`).
-pub export fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) RawErr {
+pub fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) RawErr {
     const raw_ctx = ctx orelse return reject("ctx", err_null_ptr);
     const dst = buf orelse return reject("buf", err_null_ptr);
     const reader: *const Reader = @ptrCast(@alignCast(raw_ctx));
@@ -352,10 +356,10 @@ pub export fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, le
 }
 
 /// Drop an entry and reclaim its sectors; no write-back ever happens.
-pub export fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
+pub fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
-    const slot = priv_cache_store_index_find(store, key);
+    const slot = mount_ops.index_find(store, key);
     if (slot < 0) return err_not_found;
     const entry = &(store.index.?)[@intCast(slot)];
     if (implementation.isPinned(entry.*)) return err_busy;
@@ -369,10 +373,10 @@ pub export fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
 }
 
 /// Set or clear the never-evict marker on an entry.
-pub export fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr {
+pub fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
-    const slot = priv_cache_store_index_find(store, key);
+    const slot = mount_ops.index_find(store, key);
     if (slot < 0) return err_not_found;
     if (propagate(markDirty(store), "dirty")) |code| return code;
     const entry = &(store.index.?)[@intCast(slot)];
@@ -385,18 +389,18 @@ pub export fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr
 }
 
 /// Checkpoint the directory and stamp a clean superblock.
-pub export fn fw_cache_store_sync(store_arg: ?*Store) RawErr {
+pub fn fw_cache_store_sync(store_arg: ?*Store) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     return checkpoint(store);
 }
 
 /// Checkpoint, close the LevelX partition and mark the handle uninitialised.
-pub export fn fw_cache_store_close(store_arg: ?*Store) RawErr {
+pub fn fw_cache_store_close(store_arg: ?*Store) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     if (propagate(checkpoint(store), "checkpoint")) |code| return code;
-    _ = fw_wl_nor_close(store.flash);
+    _ = mount_ops.nor_close(store.flash);
     store.inited = false;
     return ok;
 }

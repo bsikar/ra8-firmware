@@ -1,4 +1,5 @@
 const std = @import("std");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const core = @import("fw_core");
 const if_api = @import("fw_if_api");
 const board = @import("ra8_board");
@@ -199,7 +200,7 @@ extern fn _txe_thread_create(
     auto_start: u32,
     tcb_bytes: u32,
 ) callconv(.c) u32;
-extern fn ux_dcd_ra8_usb_irq_reenable() void;
+const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 extern fn fw_tls_mem_init(buf: [*]u8, len: usize) void;
 extern fn ra8_rot_root_public_key(out_bytes: *[*]const u8, out_len: *u32) Ra8Err;
 extern fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool;

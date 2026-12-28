@@ -41,7 +41,7 @@ const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_info = log.emitInfo;
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
-/// `k_ra8_err_null_ptr`.
+/// `null_ptr`.
 fn nullPtr(which_tag: [:0]const u8, message: [:0]const u8) u16 {
     ra8_log_emit_error(which_tag.ptr, message.ptr);
     return implementation.err_null_ptr;
@@ -108,7 +108,7 @@ fn validateHandle(d: ?*const Handle) u16 {
     return implementation.err_ok;
 }
 
-pub export fn display_init(cfg: ?*const Config, out_handle: ?*?*Handle) callconv(.c) u16 {
+pub fn display_init(cfg: ?*const Config, out_handle: ?*?*Handle) u16 {
     const config = cfg orelse return nullPtr(tag, "cfg must not be nullptr");
     const out = out_handle orelse return nullPtr(tag, "out_handle must not be nullptr");
     const iface = config.iface orelse return nullPtr(tag, "cfg->iface must not be nullptr");
@@ -138,7 +138,7 @@ pub export fn display_init(cfg: ?*const Config, out_handle: ?*?*Handle) callconv
     return implementation.err_ok;
 }
 
-pub export fn display_get_caps(d: ?*const Handle, out: ?*Caps) callconv(.c) u16 {
+pub fn display_get_caps(d: ?*const Handle, out: ?*Caps) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
     const destination = out orelse return nullPtr(tag, "out must not be nullptr");
@@ -147,7 +147,7 @@ pub export fn display_get_caps(d: ?*const Handle, out: ?*Caps) callconv(.c) u16 
     return fn_ptr(s_handle.ctx, destination);
 }
 
-pub export fn display_get_framebuffer(d: ?*const Handle, out: ?*Fb) callconv(.c) u16 {
+pub fn display_get_framebuffer(d: ?*const Handle, out: ?*Fb) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
     const destination = out orelse return nullPtr(tag, "out must not be nullptr");
@@ -156,7 +156,7 @@ pub export fn display_get_framebuffer(d: ?*const Handle, out: ?*Fb) callconv(.c)
     return fn_ptr(s_handle.ctx, destination);
 }
 
-pub export fn display_flush(d: ?*const Handle, rect: Rect, hint: u8) callconv(.c) u16 {
+pub fn display_flush(d: ?*const Handle, rect: Rect, hint: u8) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
     const iface = s_handle.iface orelse return implementation.err_null_ptr;
@@ -164,7 +164,7 @@ pub export fn display_flush(d: ?*const Handle, rect: Rect, hint: u8) callconv(.c
     return fn_ptr(s_handle.ctx, rect, hint);
 }
 
-pub export fn display_clear(d: ?*const Handle, color: u32) callconv(.c) u16 {
+pub fn display_clear(d: ?*const Handle, color: u32) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
     const iface = s_handle.iface orelse return implementation.err_null_ptr;
@@ -172,7 +172,7 @@ pub export fn display_clear(d: ?*const Handle, color: u32) callconv(.c) u16 {
     return fn_ptr(s_handle.ctx, color);
 }
 
-pub export fn display_deinit(d: ?*const Handle) callconv(.c) u16 {
+pub fn display_deinit(d: ?*const Handle) u16 {
     const v = validateHandle(d);
     if (v != implementation.err_ok) return v;
     const err = if (s_handle.iface) |iface| if (iface.deinit) |fn_ptr| fn_ptr(s_handle.ctx) else implementation.err_null_ptr else implementation.err_null_ptr;
@@ -185,7 +185,7 @@ pub export fn display_deinit(d: ?*const Handle) callconv(.c) u16 {
     return err;
 }
 
-pub export fn display_full_rect(d: ?*const Handle) callconv(.c) Rect {
+pub fn display_full_rect(d: ?*const Handle) Rect {
     if (validateHandle(d) != implementation.err_ok) return Rect.empty;
     var caps: Caps = .{};
     const iface = s_handle.iface orelse return Rect.empty;
@@ -194,7 +194,7 @@ pub export fn display_full_rect(d: ?*const Handle) callconv(.c) Rect {
     return implementation.rectFromCaps(caps);
 }
 
-pub export fn display_policy_init(p: ?*Policy, kind: u8, clean_every: u16) callconv(.c) u16 {
+pub fn display_policy_init(p: ?*Policy, kind: u8, clean_every: u16) u16 {
     const policy = p orelse return nullPtr(tag_policy, "init: null policy");
     if (!implementation.policyKindInRange(kind)) {
         ra8_log_emit_error(tag_policy, "init: kind out of range");
@@ -206,7 +206,7 @@ pub export fn display_policy_init(p: ?*Policy, kind: u8, clean_every: u16) callc
     return implementation.err_ok;
 }
 
-pub export fn display_policy_decide(p: ?*Policy, event: u8, out: ?*Decision) callconv(.c) u16 {
+pub fn display_policy_decide(p: ?*Policy, event: u8, out: ?*Decision) u16 {
     const policy = p orelse return nullPtr(tag_policy, "decide: null policy");
     const destination = out orelse return nullPtr(tag_policy, "decide: null out");
     if (!implementation.turnEventInRange(event)) {

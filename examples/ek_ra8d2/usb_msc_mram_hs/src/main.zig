@@ -4,6 +4,8 @@
 //! fw_rtos + ra8_usb_core Mass-Storage view of the onboard MRAM (USB-HS).
 
 const core = @import("fw_core");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
@@ -176,11 +178,14 @@ const k_scsi_ascq_none: u32 = 0x00;
 const k_demo_thread_stack: u32 = 4096;
 const k_demo_usbx_pool_bytes: u32 = 32768;
 
-extern var _ux_system_slave: ?[*]u8;
 extern fn _tx_timer_interrupt() callconv(.c) void;
-extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
-extern fn ux_device_port_stack_ops_with_dcd() callconv(.c) ?*const anyopaque;
-extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
+const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
+fn ux_device_port_stack_ops_with_dcd() ?*const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops_with_dcd());
+}
+fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
+}
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_resume(thread_ptr: *TxThread) callconv(.c) u32;
@@ -423,12 +428,13 @@ fn demoWorker(arg: u32) callconv(.c) void {
     if (demoUsbOpen() != k_ra8_ok) return;
     if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_hs, true) != k_ra8_ok) return;
     while (true) {
-        if (_ux_system_slave) |slave| {
-            @as(*volatile u32, &s_dbg_dev_state).* = readU32(slave, 32);
-            @as(*volatile u32, &s_dbg_ux_speed).* = readU32(slave, 344);
-            @as(*volatile u32, &s_dbg_framework).* = readU32(slave, 224);
-            @as(*volatile u32, &s_dbg_fw_len).* = readU32(slave, 228);
-            const cls_ptr_val = readU32(slave, 276);
+        if (usb_rt.system.slave()) |slave| {
+            const slave_bytes: [*]const u8 = @ptrCast(slave);
+            @as(*volatile u32, &s_dbg_dev_state).* = readU32(slave_bytes, 32);
+            @as(*volatile u32, &s_dbg_ux_speed).* = readU32(slave_bytes, 344);
+            @as(*volatile u32, &s_dbg_framework).* = readU32(slave_bytes, 224);
+            @as(*volatile u32, &s_dbg_fw_len).* = readU32(slave_bytes, 228);
+            const cls_ptr_val = readU32(slave_bytes, 276);
             if (cls_ptr_val != 0) {
                 const cls: [*]u8 = @ptrFromInt(cls_ptr_val);
                 @as(*volatile u32, &s_dbg_class_inst).* = readU32(cls, 72);

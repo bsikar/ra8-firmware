@@ -1,4 +1,6 @@
 const core = @import("fw_core");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 const usb_types = @import("usb_types");
@@ -148,7 +150,6 @@ extern var s_ns_host_stack: [k_ns_host_stack_bytes]u8;
 extern var s_ns_host_thread_name: [11:0]u8;
 extern fn ns_host_worker(arg: u32) callconv(.c) void;
 
-extern var _ux_system_slave: ?[*]u8;
 extern fn _tx_time_get() callconv(.c) u32;
 inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
@@ -166,10 +167,14 @@ inline fn _txe_thread_create(
     return net_types._txe_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
 }
 
-extern fn ux_device_port_stack_ops() callconv(.c) *const anyopaque;
-extern fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32;
-extern fn ux_dcd_ra8_usb_auto_echo_enable(out_pipe: u8, in_pipe: u8) callconv(.c) void;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
+fn ux_device_port_stack_ops() *const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+}
+fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(command)));
+}
+const ux_dcd_ra8_usb_auto_echo_enable = ux_dcd.ux_dcd_ra8_usb_auto_echo_enable;
+const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
 
 pub export var g_tz_usb_state: u32 = 0;
 pub export var g_tz_usb_configured: u32 = 0;
@@ -257,10 +262,8 @@ fn nsUsbBuildFrameworks() u16 {
 
 fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
     s_ns_cdc_acm = cdc_instance;
-    const slave_opt: *const ?[*]u8 = &_ux_system_slave;
-    if (slave_opt.*) |slave| {
-        const state_p: *volatile u32 = @ptrCast(@alignCast(slave + k_ux_sys_slave_device_offset));
-        state_p.* = k_ux_device_configured;
+    if (usb_rt.system.slave()) |slave| {
+        slave.ux_system_slave_device.ux_slave_device_state = k_ux_device_configured;
     }
     ux_dcd_ra8_usb_auto_echo_enable(k_ns_usb_echo_out_pipe, k_ns_usb_echo_in_pipe);
     const cfg_p: *volatile u32 = &g_tz_usb_configured;

@@ -78,6 +78,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     usb_api_mod.addImport("host_common_api", host_hal_mocks_mod);
     usb_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
     usb_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    usb_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

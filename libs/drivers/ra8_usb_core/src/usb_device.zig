@@ -6,27 +6,27 @@
 //! activation/teardown, and endpoint transfer forwarding via `UX_SLAVE_DCD`.
 
 const std = @import("std");
-const k_req_get_status: u8 = 0;
-const k_req_clear_feature: u8 = 1;
-const k_req_set_feature: u8 = 3;
-const k_req_set_address: u8 = 5;
-const k_req_get_descriptor: u8 = 6;
-const k_req_get_configuration: u8 = 8;
-const k_req_set_configuration: u8 = 9;
-const k_req_get_interface: u8 = 10;
-const k_req_set_interface: u8 = 11;
+const req_get_status: u8 = 0;
+const req_clear_feature: u8 = 1;
+const req_set_feature: u8 = 3;
+const req_set_address: u8 = 5;
+const req_get_descriptor: u8 = 6;
+const req_get_configuration: u8 = 8;
+const req_set_configuration: u8 = 9;
+const req_get_interface: u8 = 10;
+const req_set_interface: u8 = 11;
 const t = @import("usb_types");
 const sys = @import("usb_system.zig");
 
-const k_desc_device: u8 = 0x01;
-const k_desc_config: u8 = 0x02;
-const k_desc_string: u8 = 0x03;
-const k_desc_interface: u8 = 0x04;
-const k_desc_endpoint: u8 = 0x05;
-const k_desc_qualifier: u8 = 0x06;
-const k_desc_other_speed: u8 = 0x07;
+const desc_device: u8 = 0x01;
+const desc_config: u8 = 0x02;
+const desc_string: u8 = 0x03;
+const desc_interface: u8 = 0x04;
+const desc_endpoint: u8 = 0x05;
+const desc_qualifier: u8 = 0x06;
+const desc_other_speed: u8 = 0x07;
 
-var s_sem_name = "ux_ep_sem".*;
+var sem_name = "ux_ep_sem".*;
 
 fn le16(p: []const u8) u16 {
     return std.mem.readInt(u16, p[0..2], .little);
@@ -59,7 +59,7 @@ fn findDescriptor(fw: []const u8, desc_type: u8, want_index: u8) ?[]const u8 {
         if (len < 2 or len > fw.len - pos) break;
         const kind = fw[pos + 1];
         if (kind == desc_type) {
-            if (desc_type == k_desc_config or desc_type == k_desc_other_speed) {
+            if (desc_type == desc_config or desc_type == desc_other_speed) {
                 if (fw.len - pos < 4) break;
                 const total = @as(usize, le16(fw[pos + 2 ..]));
                 if (total < 4) break;
@@ -82,7 +82,7 @@ fn findConfigByValue(fw: []const u8, cfg_val: u8) ?[]const u8 {
     while (fw.len - pos >= 2) {
         const len = fw[pos];
         if (len < 2 or len > fw.len - pos) break;
-        if (fw[pos + 1] == k_desc_config and pos + 6 <= fw.len) {
+        if (fw[pos + 1] == desc_config and pos + 6 <= fw.len) {
             const raw_total = @as(usize, le16(fw[pos + 2 ..]));
             if (raw_total < 4) break;
             const total = @min(raw_total, fw.len - pos);
@@ -92,7 +92,7 @@ fn findConfigByValue(fw: []const u8, cfg_val: u8) ?[]const u8 {
         }
         pos += len;
     }
-    return findDescriptor(fw, k_desc_config, 0);
+    return findDescriptor(fw, desc_config, 0);
 }
 
 fn buildStringDescriptor(slave: *t.UxSystemSlave, str_index: u8, out: []u8) ?usize {
@@ -100,7 +100,7 @@ fn buildStringDescriptor(slave: *t.UxSystemSlave, str_index: u8, out: []u8) ?usi
         const lang = slave.ux_system_slave_language_id_framework orelse return null;
         if (slave.ux_system_slave_language_id_framework_length < 2 or out.len < 4) return null;
         out[0] = 4;
-        out[1] = k_desc_string;
+        out[1] = desc_string;
         out[2] = lang[0];
         out[3] = lang[1];
         return 4;
@@ -116,7 +116,7 @@ fn buildStringDescriptor(slave: *t.UxSystemSlave, str_index: u8, out: []u8) ?usi
             const desc_len: usize = @min(2 + text_len * 2, @min(out.len, 254) & ~@as(usize, 1));
             if (desc_len < 2) return null;
             out[0] = @truncate(desc_len);
-            out[1] = k_desc_string;
+            out[1] = desc_string;
             var j: usize = 0;
             while (2 + j * 2 + 1 < desc_len and j < text_len) : (j += 1) {
                 out[2 + j * 2] = fw[pos + 4 + j];
@@ -194,13 +194,13 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
         const len = cfg_slice[pos];
         if (len < 2 or len > cfg_slice.len - pos) break;
         const kind = cfg_slice[pos + 1];
-        if (kind == k_desc_interface and len >= 9 and cfg_slice[pos + 3] == 0 and iface_idx < sys.k_max_ifaces) {
-            const iface = &sys.s_ifaces[iface_idx];
+        if (kind == desc_interface and len >= 9 and cfg_slice[pos + 3] == 0 and iface_idx < sys.max_ifaces) {
+            const iface = &sys.ifaces[iface_idx];
             iface.* = .{};
             iface.ux_slave_interface_status = 1;
             iface.ux_slave_interface_descriptor = .{
                 .bLength = cfg_slice[pos],
-                .bDescriptorType = k_desc_interface,
+                .bDescriptorType = desc_interface,
                 .bInterfaceNumber = cfg_slice[pos + 2],
                 .bAlternateSetting = cfg_slice[pos + 3],
                 .bNumEndpoints = cfg_slice[pos + 4],
@@ -218,13 +218,13 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
             cur_iface = iface;
             prev_ep = null;
             iface_idx += 1;
-        } else if (kind == k_desc_endpoint and len >= 7 and ep_idx < sys.k_max_endpoints) {
+        } else if (kind == desc_endpoint and len >= 7 and ep_idx < sys.max_endpoints) {
             if (cur_iface) |iface| {
-                const ep = &sys.s_endpoints[ep_idx];
+                const ep = &sys.endpoints[ep_idx];
                 ep.* = .{};
                 ep.ux_slave_endpoint_descriptor = .{
                     .bLength = cfg_slice[pos],
-                    .bDescriptorType = k_desc_endpoint,
+                    .bDescriptorType = desc_endpoint,
                     .bEndpointAddress = cfg_slice[pos + 2],
                     .bmAttributes = cfg_slice[pos + 3],
                     .wMaxPacketSize = le16(cfg_slice[pos + 4 ..]),
@@ -233,7 +233,7 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
                 ep.ux_slave_endpoint_interface = iface;
                 ep.ux_slave_endpoint_device = dev;
                 ep.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_endpoint = ep;
-                _ = t._tx_semaphore_create(&ep.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_semaphore, &s_sem_name, 0);
+                _ = t._tx_semaphore_create(&ep.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_semaphore, &sem_name, 0);
                 if (dcd.ux_slave_dcd_function) |dcd_fn| {
                     _ = dcd_fn(dcd, t.UX_DCD_CREATE_ENDPOINT, ep);
                 }
@@ -304,8 +304,8 @@ fn dispatchClassSetup(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, iface_hin
 }
 
 pub fn replyEp0In(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, bytes: []const u8, w_length: u16) u32 {
-    const n: usize = @min(bytes.len, @min(@as(usize, w_length), sys.k_ep0_buf_bytes));
-    const dst = tr.ux_slave_transfer_request_data_pointer orelse &sys.s_ep0_buf;
+    const n: usize = @min(bytes.len, @min(@as(usize, w_length), sys.ep0_buf_bytes));
+    const dst = tr.ux_slave_transfer_request_data_pointer orelse &sys.ep0_buf;
     if (n > 0) @memcpy(dst[0..n], bytes[0..n]);
     tr.ux_slave_transfer_request_in_transfer_length = @intCast(n);
     tr.ux_slave_transfer_request_requested_length = @intCast(n);
@@ -326,7 +326,7 @@ pub export fn _ux_device_stack_initialize(
     lang_len: usize,
     change_fn: ?*const fn (usize) callconv(.c) u32,
 ) callconv(.c) u32 {
-    const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+    const slave = sys.system_slave orelse return t.UX_ERROR;
     slave.ux_system_slave_device_framework_high_speed = hs_fw;
     slave.ux_system_slave_device_framework_length_high_speed = hs_len;
     slave.ux_system_slave_device_framework_full_speed = fs_fw;
@@ -355,7 +355,7 @@ pub export fn _ux_device_stack_class_register(
     interface_number: usize,
     parameter: ?*anyopaque,
 ) callconv(.c) u32 {
-    const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+    const slave = sys.system_slave orelse return t.UX_ERROR;
     const name = class_name orelse return t.UX_ERROR;
     const entry = class_entry_function orelse return t.UX_ERROR;
     const arr = slave.ux_system_slave_class_array orelse return t.UX_ERROR;
@@ -384,8 +384,8 @@ pub export fn _ux_device_stack_class_register(
     return t.UX_ERROR;
 }
 
-pub export fn _ux_device_stack_disconnect() callconv(.c) u32 {
-    const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+pub fn _ux_device_stack_disconnect() callconv(.c) u32 {
+    const slave = sys.system_slave orelse return t.UX_ERROR;
     teardownConfiguration(slave);
     slave.ux_system_slave_device.ux_slave_device_state = t.UX_DEVICE_ATTACHED;
     if (slave.ux_system_slave_change_function) |chg| {
@@ -396,7 +396,7 @@ pub export fn _ux_device_stack_disconnect() callconv(.c) u32 {
 
 pub fn endpointStall(endpoint: ?*t.UxSlaveEndpoint) u32 {
     const ep = endpoint orelse return t.UX_ERROR;
-    const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+    const slave = sys.system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;
     const dcd_fn = dcd.ux_slave_dcd_function orelse return t.UX_ERROR;
     return dcd_fn(dcd, t.UX_DCD_STALL_ENDPOINT, ep);
@@ -408,7 +408,7 @@ pub fn transferRequest(
     host_length: usize,
 ) u32 {
     const tr = transfer_request orelse return t.UX_ERROR;
-    const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+    const slave = sys.system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;
     const dcd_fn = dcd.ux_slave_dcd_function orelse return t.UX_ERROR;
 
@@ -420,11 +420,11 @@ pub fn transferRequest(
     return dcd_fn(dcd, t.UX_DCD_TRANSFER_REQUEST, tr);
 }
 
-pub export fn _ux_device_stack_control_request_process(
+pub fn _ux_device_stack_control_request_process(
     transfer_request: ?*t.UxSlaveTransfer,
 ) callconv(.c) u32 {
     const tr = transfer_request orelse return t.UX_ERROR;
-    const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+    const slave = sys.system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;
     const setup = &tr.ux_slave_transfer_request_setup;
     const bm_req = setup[0];
@@ -440,16 +440,16 @@ pub export fn _ux_device_stack_control_request_process(
     }
 
     switch (b_req) {
-        k_req_get_descriptor => {
+        req_get_descriptor => {
             const desc_type: u8 = @truncate(w_val >> 8);
             const desc_idx: u8 = @truncate(w_val);
-            if (desc_type == k_desc_string) {
+            if (desc_type == desc_string) {
                 var str_buf: [256]u8 = @splat(0);
                 if (buildStringDescriptor(slave, desc_idx, &str_buf)) |slen| {
                     return replyEp0In(slave, tr, str_buf[0..slen], w_len);
                 }
-            } else if (desc_type == k_desc_device or desc_type == k_desc_config or
-                desc_type == k_desc_qualifier or desc_type == k_desc_other_speed)
+            } else if (desc_type == desc_device or desc_type == desc_config or
+                desc_type == desc_qualifier or desc_type == desc_other_speed)
             {
                 if (activeFramework(slave)) |fw| {
                     if (findDescriptor(fw, desc_type, desc_idx)) |slice| {
@@ -461,7 +461,7 @@ pub export fn _ux_device_stack_control_request_process(
                 if (rc == t.UX_SUCCESS) return rc;
             }
         },
-        k_req_set_address => {
+        req_set_address => {
             dcd.ux_slave_dcd_device_address = w_val;
             if (dcd.ux_slave_dcd_function) |dcd_fn| {
                 _ = dcd_fn(dcd, t.UX_DCD_SET_DEVICE_ADDRESS, @ptrFromInt(@as(usize, w_val)));
@@ -471,7 +471,7 @@ pub export fn _ux_device_stack_control_request_process(
             }
             return t.UX_SUCCESS;
         },
-        k_req_set_configuration => {
+        req_set_configuration => {
             const cfg_val: u8 = @truncate(w_val);
             if (cfg_val == 0) {
                 teardownConfiguration(slave);
@@ -480,20 +480,20 @@ pub export fn _ux_device_stack_control_request_process(
             }
             return activateConfiguration(slave, cfg_val);
         },
-        k_req_get_configuration => {
+        req_get_configuration => {
             const cfg_byte = [_]u8{@truncate(slave.ux_system_slave_device.ux_slave_device_configuration_selected)};
             return replyEp0In(slave, tr, &cfg_byte, w_len);
         },
-        k_req_get_interface => {
+        req_get_interface => {
             const zero = [_]u8{0};
             return replyEp0In(slave, tr, &zero, w_len);
         },
-        k_req_set_interface => return t.UX_SUCCESS,
-        k_req_get_status => {
+        req_set_interface => return t.UX_SUCCESS,
+        req_get_status => {
             const st = [_]u8{ 0, 0 };
             return replyEp0In(slave, tr, &st, w_len);
         },
-        k_req_clear_feature, k_req_set_feature => return t.UX_SUCCESS,
+        req_clear_feature, req_set_feature => return t.UX_SUCCESS,
         else => {},
     }
     _ = endpointStall(&slave.ux_system_slave_device.ux_slave_device_control_endpoint);

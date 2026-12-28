@@ -13,7 +13,7 @@ const core = abi.core;
 const err = abi.err;
 
 /// `fw_jpeg_sw_encode`, resolved from `libs/codecs/fw_jpeg` at link time. Left as an
-/// extern so the host suites keep substituting exactly what they do under C.
+/// extern so the host suites keep substituting exactly what they do in host tests.
 const fw_jpeg_sw_encode = @import("fw_jpeg").abi.swEncode;
 
 /// `fw_camera_codec_jpeg_sw_cfg_t`.
@@ -123,11 +123,11 @@ pub fn cfgErr(fault: core.JpegCfgFault) u16 {
     };
 }
 
-pub export fn fw_camera_codec_jpeg_sw_init(
+pub fn fw_camera_codec_jpeg_sw_init(
     codec: ?*abi.Codec,
     state: ?*State,
     cfg: ?*const Cfg,
-) callconv(.c) u16 {
+) u16 {
     const handle = codec orelse return err.null_ptr;
     const backend = state orelse return err.null_ptr;
     const config = cfg orelse return err.null_ptr;

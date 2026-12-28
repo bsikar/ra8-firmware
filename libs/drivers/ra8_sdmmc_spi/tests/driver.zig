@@ -39,9 +39,9 @@ const pins: abi.SciPins = .{ .sck = 0x0102, .cipo = 0x0103, .copi = 0x0104, .cs 
 /// `card_type`, so setting them directly keeps each test to one subject.
 fn openWith(card: *Card, card_type: abi.CardType, capacity: u32) void {
     bind(card);
-    abi.g_sdmmc_spi_state.card_type = @backingInt(card_type);
-    abi.g_sdmmc_spi_state.capacity_blocks = capacity;
-    abi.g_sdmmc_spi_state.initialized = true;
+    abi.sdmmc_state.card_type = @backingInt(card_type);
+    abi.sdmmc_state.capacity_blocks = capacity;
+    abi.sdmmc_state.initialized = true;
 }
 
 test "the factory routes all three signal pins then claims CS high" {
@@ -159,11 +159,11 @@ test "init runs the identification sequence between the two clock changes" {
     defer card.deinit();
     card.respond = true;
     bind(&card);
-    const transport = abi.g_sdmmc_spi_state.transport;
+    const transport = abi.sdmmc_state.transport;
 
-    abi.g_sdmmc_spi_state = .{};
+    abi.sdmmc_state = .{};
     try testing.expectEqual(err_ok, abi.ra8_sdmmc_spi_init(&transport));
-    try testing.expect(abi.g_sdmmc_spi_state.initialized);
+    try testing.expect(abi.sdmmc_state.initialized);
 
     // First the 400 kHz floor, last the 25 MHz data clock.
     try testing.expect(card.clock_log.items.len >= 2);
@@ -179,16 +179,16 @@ test "init refuses a second open and a transport with a missing callback" {
     defer card.deinit();
     card.respond = true;
     bind(&card);
-    const transport = abi.g_sdmmc_spi_state.transport;
+    const transport = abi.sdmmc_state.transport;
 
     try testing.expectEqual(err_null_ptr, abi.ra8_sdmmc_spi_init(null));
     var holed = transport;
     holed.xfer = null;
     try testing.expectEqual(err_invalid_arg, abi.ra8_sdmmc_spi_init(&holed));
 
-    abi.g_sdmmc_spi_state = .{};
-    abi.g_sdmmc_spi_state.transport = transport;
-    abi.g_sdmmc_spi_state.initialized = true;
+    abi.sdmmc_state = .{};
+    abi.sdmmc_state.transport = transport;
+    abi.sdmmc_state.initialized = true;
     try testing.expectEqual(err_invalid_state, abi.ra8_sdmmc_spi_init(&transport));
 }
 
@@ -197,11 +197,11 @@ test "deinit closes the handle and clears the probe results" {
     defer card.deinit();
     openWith(&card, .sdhc, 1024);
     try testing.expectEqual(err_ok, abi.ra8_sdmmc_spi_deinit());
-    try testing.expect(!abi.g_sdmmc_spi_state.initialized);
-    try testing.expectEqual(@as(u32, 0), abi.g_sdmmc_spi_state.capacity_blocks);
+    try testing.expect(!abi.sdmmc_state.initialized);
+    try testing.expectEqual(@as(u32, 0), abi.sdmmc_state.capacity_blocks);
     try testing.expectEqual(
         @backingInt(abi.CardType.unknown),
-        abi.g_sdmmc_spi_state.card_type,
+        abi.sdmmc_state.card_type,
     );
 }
 
@@ -220,7 +220,7 @@ test "the queries publish capacity and card type only while open" {
     try testing.expectEqual(err_null_ptr, abi.ra8_sdmmc_spi_get_capacity(null));
     try testing.expectEqual(err_null_ptr, abi.ra8_sdmmc_spi_get_card_type(null));
 
-    abi.g_sdmmc_spi_state.initialized = false;
+    abi.sdmmc_state.initialized = false;
     try testing.expectEqual(err_invalid_state, abi.ra8_sdmmc_spi_get_capacity(&blocks));
     try testing.expectEqual(err_invalid_state, abi.ra8_sdmmc_spi_get_card_type(&kind));
 }
@@ -262,7 +262,7 @@ test "read_block guards the buffer, the handle and the card bounds" {
 
     try testing.expectEqual(err_null_ptr, abi.ra8_sdmmc_spi_read_block(0, null));
     try testing.expectEqual(err_out_of_range, abi.ra8_sdmmc_spi_read_block(8, &block));
-    abi.g_sdmmc_spi_state.initialized = false;
+    abi.sdmmc_state.initialized = false;
     try testing.expectEqual(err_invalid_state, abi.ra8_sdmmc_spi_read_block(0, &block));
 }
 
@@ -392,7 +392,7 @@ test "write_block guards the buffer, the handle and the card bounds" {
     openWith(&card, .sdhc, 8);
     try testing.expectEqual(err_null_ptr, abi.ra8_sdmmc_spi_write_block(0, null));
     try testing.expectEqual(err_out_of_range, abi.ra8_sdmmc_spi_write_block(8, &payload));
-    abi.g_sdmmc_spi_state.initialized = false;
+    abi.sdmmc_state.initialized = false;
     try testing.expectEqual(err_invalid_state, abi.ra8_sdmmc_spi_write_block(0, &payload));
 }
 
@@ -492,7 +492,7 @@ test "erase_blocks guards the handle, a zero count and the card bounds" {
     openWith(&card, .sdhc, 8);
     try testing.expectEqual(err_invalid_arg, abi.ra8_sdmmc_spi_erase_blocks(0, 0));
     try testing.expectEqual(err_out_of_range, abi.ra8_sdmmc_spi_erase_blocks(7, 2));
-    abi.g_sdmmc_spi_state.initialized = false;
+    abi.sdmmc_state.initialized = false;
     try testing.expectEqual(err_invalid_state, abi.ra8_sdmmc_spi_erase_blocks(0, 1));
 }
 
@@ -510,7 +510,7 @@ test "bind_fs_backend fills every operation and a null cookie" {
     try testing.expect(backend.ctx == null);
 
     try testing.expectEqual(err_null_ptr, abi.ra8_sdmmc_spi_bind_fs_backend(null));
-    abi.g_sdmmc_spi_state.initialized = false;
+    abi.sdmmc_state.initialized = false;
     try testing.expectEqual(err_invalid_state, abi.ra8_sdmmc_spi_bind_fs_backend(&backend));
 }
 

@@ -857,12 +857,24 @@ pub const FwFtlCfg = extern struct {
     reserved_tail_blocks: u32 = 0,
 };
 
-pub extern fn fw_ftl_init(bd: ?*FwFtl, raw: ?*const Ra8IoBlockdev, map: ?[*]u16, logical_blocks: u32, pblocks: ?[*]FwFtlPblock, physical_blocks: u32, scratch: ?[*]u8) callconv(.c) Ra8Err;
-pub extern fn fw_ftl_as_blockdev(ftl: ?*FwFtl, out: ?*Ra8IoBlockdev) callconv(.c) Ra8Err;
-pub extern fn fw_ftl_phys_of(ftl: ?*const FwFtl, lbn: u32, phys_out: ?*u16) callconv(.c) Ra8Err;
-pub extern fn fw_ftl_mount(ftl: ?*FwFtl, cfg: ?*const FwFtlCfg, state_out: ?*FwFtlMountState) callconv(.c) Ra8Err;
-pub extern fn fw_ftl_sync(ftl: ?*FwFtl) callconv(.c) Ra8Err;
-pub extern fn fw_ftl_unmount(ftl: ?*FwFtl) callconv(.c) Ra8Err;
+pub fn fw_ftl_init(bd: ?*FwFtl, raw: ?*const Ra8IoBlockdev, map: ?[*]u16, logical_blocks: u32, pblocks: ?[*]FwFtlPblock, physical_blocks: u32, scratch: ?[*]u8) Ra8Err {
+    return fw_ftl.fw_ftl_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(raw)), map, logical_blocks, @ptrCast(@alignCast(pblocks)), physical_blocks, scratch);
+}
+pub fn fw_ftl_as_blockdev(ftl: ?*FwFtl, out: ?*Ra8IoBlockdev) Ra8Err {
+    return fw_ftl.fw_ftl_as_blockdev(@ptrCast(@alignCast(ftl)), @ptrCast(@alignCast(out)));
+}
+pub fn fw_ftl_phys_of(ftl: ?*const FwFtl, lbn: u32, phys_out: ?*u16) Ra8Err {
+    return fw_ftl.fw_ftl_phys_of(@ptrCast(@alignCast(ftl)), lbn, phys_out);
+}
+pub fn fw_ftl_mount(ftl: ?*FwFtl, cfg: ?*const FwFtlCfg, state_out: ?*FwFtlMountState) Ra8Err {
+    return fw_ftl.fw_ftl_mount(@ptrCast(@alignCast(ftl)), @ptrCast(@alignCast(cfg)), state_out);
+}
+pub fn fw_ftl_sync(ftl: ?*FwFtl) Ra8Err {
+    return fw_ftl.fw_ftl_sync(@ptrCast(@alignCast(ftl)));
+}
+pub fn fw_ftl_unmount(ftl: ?*FwFtl) Ra8Err {
+    return fw_ftl.fw_ftl_unmount(@ptrCast(@alignCast(ftl)));
+}
 
 // ---- Storage HAL drivers (`ra8_sdcard.h`, `ra8_sdhi.h`, `ra8_sdmmc_spi.h`, `ra8_sdramc.h`, `ra8_sram.h`, `ra8_usb_hmsc.h`, `ra8_xspi.h`) ----
 pub const Ra8SdhiBusWidth = u8;
@@ -922,19 +934,25 @@ pub const Ra8SdmmcSpiSciPins = extern struct {
     cs: Ra8PortPin = 0,
 };
 
-pub extern fn ra8_sdmmc_spi_transport_sci(sci_channel: u8, pclk_hz: u32, pins: ?*const Ra8SdmmcSpiSciPins, out: ?*Ra8SdmmcSpiTransport) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_init(transport: ?*const Ra8SdmmcSpiTransport) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_read_block(lba: u32, buf: ?[*]u8) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_write_block(lba: u32, buf: ?[*]const u8) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_get_capacity(out_blocks: ?*u32) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_get_card_type(out_type: ?*Ra8SdmmcSpiCardType) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_bind_fs_backend(out_backend: ?*Ra8FsBackend) callconv(.c) Ra8Err;
-pub extern fn ra8_sdmmc_spi_crc7(data: ?[*]const u8, len: u32) callconv(.c) u8;
-pub extern fn ra8_sdmmc_spi_crc16(data: ?[*]const u8, len: u32) callconv(.c) u16;
+pub fn ra8_sdmmc_spi_transport_sci(sci_channel: u8, pclk_hz: u32, pins: ?*const Ra8SdmmcSpiSciPins, out: ?*Ra8SdmmcSpiTransport) Ra8Err {
+    return ra8_sdmmc_spi.transportSci(sci_channel, pclk_hz, @ptrCast(@alignCast(pins)), @ptrCast(@alignCast(out)));
+}
+pub fn ra8_sdmmc_spi_init(transport: ?*const Ra8SdmmcSpiTransport) Ra8Err {
+    return ra8_sdmmc_spi.init(@ptrCast(@alignCast(transport)));
+}
+pub const ra8_sdmmc_spi_deinit = ra8_sdmmc_spi.deinit;
+pub const ra8_sdmmc_spi_read_block = ra8_sdmmc_spi.readBlock;
+pub const ra8_sdmmc_spi_read_blocks = ra8_sdmmc_spi.readBlocks;
+pub const ra8_sdmmc_spi_write_block = ra8_sdmmc_spi.writeBlock;
+pub const ra8_sdmmc_spi_write_blocks = ra8_sdmmc_spi.writeBlocks;
+pub const ra8_sdmmc_spi_erase_blocks = ra8_sdmmc_spi.eraseBlocks;
+pub const ra8_sdmmc_spi_get_capacity = ra8_sdmmc_spi.getCapacity;
+pub const ra8_sdmmc_spi_get_card_type = ra8_sdmmc_spi.getCardType;
+pub fn ra8_sdmmc_spi_bind_fs_backend(out_backend: ?*Ra8FsBackend) Ra8Err {
+    return ra8_sdmmc_spi.bindFsBackend(@ptrCast(@alignCast(out_backend)));
+}
+pub const ra8_sdmmc_spi_crc7 = ra8_sdmmc_spi.crc7;
+pub const ra8_sdmmc_spi_crc16 = ra8_sdmmc_spi.crc16;
 
 pub extern fn ra8_sdramc_init() callconv(.c) Ra8Err;
 pub extern fn ra8_sdramc_deinit() callconv(.c) Ra8Err;

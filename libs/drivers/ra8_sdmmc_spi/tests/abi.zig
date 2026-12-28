@@ -44,14 +44,14 @@ test "run_init_sequence identifies an SDHC card and publishes its capacity" {
     defer card.deinit();
     bindResponder(&card);
 
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     try testing.expectEqual(
         @as(u8, @backingInt(abi.CardType.sdhc)),
-        abi.g_sdmmc_spi_state.card_type,
+        abi.sdmmc_state.card_type,
     );
-    try testing.expectEqual(@as(u32, 7680 * 1024), abi.g_sdmmc_spi_state.capacity_blocks);
+    try testing.expectEqual(@as(u32, 7680 * 1024), abi.sdmmc_state.capacity_blocks);
     // The sequence never publishes initialized itself; the I/O half does.
-    try testing.expect(!abi.g_sdmmc_spi_state.initialized);
+    try testing.expect(!abi.sdmmc_state.initialized);
     // ACMD41 for a v2 card carries the HCS bit.
     try testing.expectEqual(@as(u32, 0x4000_0000), card.last_acmd41_arg);
 }
@@ -61,7 +61,7 @@ test "run_init_sequence wakes the card, opens with CMD0 and ends with CS release
     defer card.deinit();
     bindResponder(&card);
 
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     // The wake sequence is a CS release followed by ten idle bytes, so the
     // first command byte on the bus is CMD0 at index 11.
     try testing.expect(!card.cs_log.items[0]);
@@ -75,7 +75,7 @@ test "a card whose CMD0 answer is not idle-state is retried then refused" {
     card.cmd0_r1 = 0x05;
     bindResponder(&card);
 
-    try testing.expectEqual(err_protocol_error, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_protocol_error, abi.sdmmc_run_init_sequence());
     // Four recovery attempts, each moving CS more than once.
     try testing.expect(card.cs_calls > 8);
 }
@@ -85,7 +85,7 @@ test "a card that never answers R1 at all times out" {
     defer card.deinit();
     card.answers_r1 = false;
     bindResponder(&card);
-    try testing.expectEqual(err_hw_timeout, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_hw_timeout, abi.sdmmc_run_init_sequence());
 }
 
 test "run_init_sequence answers protocol_error on a mismatched CMD8 echo" {
@@ -93,7 +93,7 @@ test "run_init_sequence answers protocol_error on a mismatched CMD8 echo" {
     defer card.deinit();
     card.cmd8_echo = 0x0000_01AB;
     bindResponder(&card);
-    try testing.expectEqual(err_protocol_error, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_protocol_error, abi.sdmmc_run_init_sequence());
 }
 
 test "a v1 card that rejects CMD8 skips the OCR read and drops the HCS bit" {
@@ -102,11 +102,11 @@ test "a v1 card that rejects CMD8 skips the OCR read and drops the HCS bit" {
     card.cmd8_r1 = 0x05; // illegal command: this is a v1.x card
     bindResponder(&card);
 
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     try testing.expectEqual(@as(u32, 0), card.last_acmd41_arg);
     try testing.expectEqual(
         @as(u8, @backingInt(abi.CardType.sdv1)),
-        abi.g_sdmmc_spi_state.card_type,
+        abi.sdmmc_state.card_type,
     );
 }
 
@@ -116,10 +116,10 @@ test "a v2 card with CCS clear classifies as standard capacity" {
     card.ocr = 0x8000_0000; // busy bit only, no CCS
     bindResponder(&card);
 
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     try testing.expectEqual(
         @as(u8, @backingInt(abi.CardType.sdv2)),
-        abi.g_sdmmc_spi_state.card_type,
+        abi.sdmmc_state.card_type,
     );
 }
 
@@ -129,7 +129,7 @@ test "ACMD41 is retried until the idle bit clears" {
     card.acmd41_ready_on = 5;
     bindResponder(&card);
 
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     try testing.expectEqual(@as(u32, 5), card.acmd41_calls);
 }
 
@@ -139,7 +139,7 @@ test "a card that stays busy through the ACMD41 budget fails init" {
     card.acmd41_ready_on = 0; // never ready
     bindResponder(&card);
 
-    try testing.expectEqual(err_hw_init_failed, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_hw_init_failed, abi.sdmmc_run_init_sequence());
     try testing.expectEqual(@as(u32, 1000), card.acmd41_calls);
 }
 
@@ -149,8 +149,8 @@ test "run_init_sequence rejects a CSD that decodes to zero blocks" {
     card.csd = @splat(0);
     bindResponder(&card);
 
-    try testing.expectEqual(err_protocol_error, abi.priv_sdmmc_spi_run_init_sequence());
-    try testing.expectEqual(@as(u32, 0), abi.g_sdmmc_spi_state.capacity_blocks);
+    try testing.expectEqual(err_protocol_error, abi.sdmmc_run_init_sequence());
+    try testing.expectEqual(@as(u32, 0), abi.sdmmc_state.capacity_blocks);
 }
 
 test "a non-zero CMD9 response byte is a protocol error, not a capacity" {
@@ -158,7 +158,7 @@ test "a non-zero CMD9 response byte is a protocol error, not a capacity" {
     defer card.deinit();
     card.cmd9_r1 = 0x04;
     bindResponder(&card);
-    try testing.expectEqual(err_protocol_error, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_protocol_error, abi.sdmmc_run_init_sequence());
 }
 
 test "a non-zero CMD16 response byte refuses the card after CSD decoding" {
@@ -166,9 +166,9 @@ test "a non-zero CMD16 response byte refuses the card after CSD decoding" {
     defer card.deinit();
     card.cmd16_r1 = 0x40;
     bindResponder(&card);
-    try testing.expectEqual(err_protocol_error, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_protocol_error, abi.sdmmc_run_init_sequence());
     // The capacity is only published once SET_BLOCKLEN succeeds.
-    try testing.expectEqual(@as(u32, 0), abi.g_sdmmc_spi_state.capacity_blocks);
+    try testing.expectEqual(@as(u32, 0), abi.sdmmc_state.capacity_blocks);
 }
 
 test "a CSD v1 card publishes the mult/blocklen capacity" {
@@ -185,8 +185,8 @@ test "a CSD v1 card publishes the mult/blocklen capacity" {
     card.csd = csd;
     bindResponder(&card);
 
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
-    try testing.expect(abi.g_sdmmc_spi_state.capacity_blocks > 0);
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
+    try testing.expect(abi.sdmmc_state.capacity_blocks > 0);
 }
 
 test "the R3/R7 tail falls back to byte-at-a-time when the bulk read fails" {
@@ -195,10 +195,10 @@ test "the R3/R7 tail falls back to byte-at-a-time when the bulk read fails" {
     card.fail_bulk_reads = true; // every tx == null transfer is refused
     bindResponder(&card);
 
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     try testing.expectEqual(
         @as(u8, @backingInt(abi.CardType.sdhc)),
-        abi.g_sdmmc_spi_state.card_type,
+        abi.sdmmc_state.card_type,
     );
 }
 
@@ -206,14 +206,14 @@ test "the state object survives a rebind with a fresh transport" {
     var first = Card.init(testing.allocator);
     defer first.deinit();
     bindResponder(&first);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     const first_bytes = first.bytes_clocked;
     try testing.expect(first_bytes > 0);
 
     var second = Card.init(testing.allocator);
     defer second.deinit();
     bindResponder(&second);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expectEqual(err_ok, abi.sdmmc_run_init_sequence());
     try testing.expect(second.bytes_clocked > 0);
     try testing.expectEqual(first_bytes, first.bytes_clocked);
 }
@@ -227,7 +227,7 @@ test "only CMD9 and CMD16 failures log, and they log under the SDSPI tag" {
     first.answers_r1 = false;
     first.respond = true;
     bind(&first);
-    _ = abi.priv_sdmmc_spi_run_init_sequence();
+    _ = abi.sdmmc_run_init_sequence();
     try testing.expectEqual(@as(u32, 0), fake.log_lines);
 
     // A CSD that decodes to zero blocks logs the message then the code.
@@ -236,7 +236,7 @@ test "only CMD9 and CMD16 failures log, and they log under the SDSPI tag" {
     second.csd = @splat(0);
     second.respond = true;
     bind(&second);
-    _ = abi.priv_sdmmc_spi_run_init_sequence();
+    _ = abi.sdmmc_run_init_sequence();
     try testing.expectEqual(@as(u32, 2), fake.log_lines);
     try testing.expectEqualStrings("SDSPI", std.mem.span(fake.last_tag));
     try testing.expectEqual(@as(u32, err_protocol_error), fake.last_value);
@@ -248,7 +248,7 @@ test "only CMD9 and CMD16 failures log, and they log under the SDSPI tag" {
     third.respond = true;
     bind(&third);
     fake.log_lines = 0;
-    _ = abi.priv_sdmmc_spi_run_init_sequence();
+    _ = abi.sdmmc_run_init_sequence();
     try testing.expectEqual(@as(u32, 2), fake.log_lines);
     try testing.expectEqualStrings("SDSPI", std.mem.span(fake.last_tag));
 }

@@ -40,11 +40,6 @@ pub const usbx: Middleware = .{
     .name = "usbx",
     .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .requires = &.{"fw_rtos"},
-    .zig_archives = &.{.{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_runtime" }},
-    .app_sources = &.{
-        "libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig",
-        "libs/drivers/ra8_usb_core/src/ux_device_class_storage_inquiry.zig",
-    },
 };
 
 pub const levelx_standalone: Middleware = .{

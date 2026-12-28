@@ -172,7 +172,7 @@ pub const UxSlaveTransfer = extern struct {
     ux_slave_transfer_request_completion_code: usize = 0,
     ux_slave_transfer_request_phase: usize = 0,
     ux_slave_transfer_request_completion_function: ?*const fn (?*UxSlaveTransfer) callconv(.c) void = null,
-    ux_slave_transfer_request_semaphore: TxSemaphore = std.mem.zeroes(TxSemaphore),
+    ux_slave_transfer_request_semaphore: TxSemaphore = @splat(0),
     ux_slave_transfer_request_timeout: usize = 0,
     ux_slave_transfer_request_force_zlp: usize = 0,
     ux_slave_transfer_request_setup: [8]u8 = @splat(0),
@@ -212,7 +212,7 @@ pub const UxSlaveClass = extern struct {
     ux_slave_class_entry_function: ?ClassEntryFn = null,
     ux_slave_class_instance: ?*anyopaque = null,
     ux_slave_class_client: ?*anyopaque = null,
-    ux_slave_class_thread: TxThread = std.mem.zeroes(TxThread),
+    ux_slave_class_thread: TxThread = @splat(0),
     ux_slave_class_thread_stack: ?*anyopaque = null,
     ux_slave_class_interface_parameter: ?*anyopaque = null,
     ux_slave_class_interface_number: usize = 0,
@@ -435,35 +435,3 @@ pub fn parseDescriptor(raw: []const u8, structure: []const u8, dst: []u8) u32 {
     }
     return UX_SUCCESS;
 }
-
-pub extern var _ux_system_slave: ?*UxSystemSlave;
-
-pub extern fn _ux_system_initialize(
-    regular_memory_pool_start: ?*anyopaque,
-    regular_memory_size: usize,
-    cache_safe_memory_pool_start: ?*anyopaque,
-    cache_safe_memory_size: usize,
-) callconv(.c) u32;
-pub extern fn _ux_utility_error_callback_register(
-    error_callback: ?*const fn (u32, u32, u32) callconv(.c) void,
-) callconv(.c) void;
-pub extern fn _ux_device_stack_initialize(
-    hs_fw: ?[*]u8,
-    hs_len: usize,
-    fs_fw: ?[*]u8,
-    fs_len: usize,
-    str_fw: ?[*]u8,
-    str_len: usize,
-    lang_fw: ?[*]u8,
-    lang_len: usize,
-    change_fn: ?*const fn (usize) callconv(.c) u32,
-) callconv(.c) u32;
-pub extern fn _ux_device_stack_class_register(
-    class_name: ?[*:0]u8,
-    class_entry_function: ?ClassEntryFn,
-    configuration_number: usize,
-    interface_number: usize,
-    parameter: ?*anyopaque,
-) callconv(.c) u32;
-pub extern fn _ux_device_stack_disconnect() callconv(.c) u32;
-pub extern fn _ux_device_stack_control_request_process(transfer_request: ?*UxSlaveTransfer) callconv(.c) u32;

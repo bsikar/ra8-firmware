@@ -76,7 +76,18 @@ fn lessThanString(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.order(u8, a, b) == .lt;
 }
 
-fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.LazyPath {
+fn hasDefineFlag(flags: []const []const u8, name: []const u8) bool {
+    for (flags) |flag| {
+        if (!std.mem.startsWith(u8, flag, "-D")) continue;
+        const body = flag[2..];
+        const eq = std.mem.indexOfScalar(u8, body, '=');
+        const key = if (eq) |i| body[0..i] else body;
+        if (std.mem.eql(u8, key, name)) return true;
+    }
+    return false;
+}
+
+fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8, define_flags: []const []const u8) std.Build.LazyPath {
     const target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
     const module = b.createModule(.{
         .root_source_file = b.path(rel_path),
@@ -84,6 +95,34 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
         .optimize = ctx.zig_optimize,
         .unwind_tables = .none,
     });
+    const polled_only = hasDefineFlag(define_flags, "RA8_USB_POLLED_ONLY");
+    const ns_alias = hasDefineFlag(define_flags, "RA8_PERIPH_NS_ALIAS");
+    const log_info = hasDefineFlag(define_flags, "RA8_LOG_INFO");
+    if (polled_only or ns_alias or log_info) {
+        const dep_args: workspace.Options = .{ .target = target, .optimize = ctx.zig_optimize };
+        const usb_dep = workspace.dependency(b, "ra8_usb_core", dep_args);
+        const hal_dep = workspace.dependency(b, "ra8_hal", dep_args);
+        const dcd_opts = b.addOptions();
+        dcd_opts.addOption(bool, "polled_only", polled_only);
+        dcd_opts.addOption(bool, "ns_alias", ns_alias);
+        dcd_opts.addOption(bool, "log_info", log_info);
+        const dcd_mod = b.createModule(.{
+            .root_source_file = b.path("libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig"),
+            .target = target,
+            .optimize = ctx.zig_optimize,
+            .unwind_tables = .none,
+            .imports = &.{
+                .{ .name = "fw_core", .module = workspace.dependency(b, "fw_core", dep_args).module("fw_core") },
+                .{ .name = "ra8_hal", .module = hal_dep.module("ra8_hal") },
+                .{ .name = "ra8_regs", .module = hal_dep.module("ra8_regs") },
+                .{ .name = "ra8_usb_pal", .module = workspace.dependency(b, "ra8_usb_pal", dep_args).module("ra8_usb_pal") },
+                .{ .name = "usb_types", .module = usb_dep.module("usb_types") },
+                .{ .name = "ra8_usb_core_runtime", .module = usb_dep.module("ra8_usb_core_runtime") },
+                .{ .name = "usb_dcd_options", .module = dcd_opts.createModule() },
+            },
+        });
+        module.addImport("ux_dcd_ra8_usb", dcd_mod);
+    }
     cross_image_zig.addFirmwareImports(
         b,
         module,
@@ -152,7 +191,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (image.app_sources) |rel| {
         const full = b.pathJoin(&.{ ctx.app_dir, rel });
-        objects.append(b.allocator, zigAppObject(b, ctx, full)) catch @panic("OOM");
+        objects.append(b.allocator, zigAppObject(b, ctx, full, define_flags)) catch @panic("OOM");
     }
     objects.append(b.allocator, rotHeaderObject(b, ctx)) catch @panic("OOM");
     for (image.zig_sources) |source| {

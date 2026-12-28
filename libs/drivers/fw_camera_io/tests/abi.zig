@@ -28,12 +28,12 @@ const Seam = struct {
 
 var seam: Seam = .{};
 
-export fn fw_camera_codec_encode(
+fn fakeCodecEncode(
     codec: ?*anyopaque,
     input: ?*const Frame,
     output_buffer: ?*const Buffer,
     out_frame: ?*Frame,
-) callconv(.c) u16 {
+) u16 {
     _ = codec;
     _ = input;
     _ = output_buffer;
@@ -63,6 +63,7 @@ const sink_stream: bridge.Stream = .{ .iface = &sink_iface, .ctx = &sink_handle 
 const sink: *const bridge.Stream = &sink_stream;
 
 fn call(out_written: ?*u32) u16 {
+    bridge.setEncodeHook(fakeCodecEncode);
     return bridge.fw_camera_codec_encode_to_stream(null, null, null, sink, out_written);
 }
 

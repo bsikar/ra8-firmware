@@ -35,15 +35,15 @@ const build_config = @import("build_config");
 pub const store_base: u32 = 0x020F_F000;
 /// Size of the reserved Code-MRAM devcfg region (4 KiB).
 pub const region_size: u32 = 0x0000_1000;
-/// Copy 0 offset inside the devcfg region (`k_ra8_devcfg_copy0_off`).
+/// Copy 0 offset inside the devcfg region .
 pub const copy0_off: u32 = 0x0000_0040;
-/// Copy 1 offset inside the devcfg region (`k_ra8_devcfg_copy1_off`).
+/// Copy 1 offset inside the devcfg region .
 pub const copy1_off: u32 = 0x0000_0100;
-/// Reserved slot pitch per copy (`k_ra8_devcfg_slot_bytes`).
+/// Reserved slot pitch per copy .
 pub const slot_bytes: u32 = 192;
-/// Code-MRAM program page (`k_ra8_devcfg_page_bytes`).
+/// Code-MRAM program page .
 pub const page_bytes: u32 = 32;
-/// One past the last devcfg region byte (`k_ra8_devcfg_xm_span`): copy 1 plus
+/// One past the last devcfg region byte : copy 1 plus
 /// one reserved slot. Both the RAM shadow size and the bounds guard derive
 /// from it, so the two cannot disagree about the region extent.
 pub const span: u32 = copy1_off + slot_bytes;
@@ -191,6 +191,6 @@ fn write(offset: u32, src: ?[*]const u8, len: u32) callconv(.c) abi.RawErr {
 /// `ra8_devcfg_default_store`.
 const default_store: abi.Store = .{ .read = &read, .write = &write };
 
-pub export fn ra8_devcfg_default_store() callconv(.c) *const abi.Store {
+pub fn ra8_devcfg_default_store() *const abi.Store {
     return &default_store;
 }

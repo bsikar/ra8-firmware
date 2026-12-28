@@ -34,7 +34,7 @@ fn encode(
 /// Stateless passthrough codec vtable.
 pub const iface: abi.CodecIface = .{ .encode = encode };
 
-pub export fn fw_camera_codec_passthrough_init(codec: ?*abi.Codec) callconv(.c) u16 {
+pub fn fw_camera_codec_passthrough_init(codec: ?*abi.Codec) u16 {
     const handle = codec orelse return err.null_ptr;
     handle.iface = &iface;
     handle.ctx = null;

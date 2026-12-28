@@ -12,6 +12,8 @@ const io = @import("ra8_io");
 const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
 const sdmmc = @import("ra8_sdmmc_spi");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 
 pub const k_ra8_ok: u32 = 0;
 pub const k_ra8_err_invalid_arg: u32 = 259;
@@ -263,7 +265,6 @@ pub const SdmmcSpiTransport = extern struct {
     ctx: ?*const anyopaque = null,
 };
 
-pub extern var _ux_system_slave: ?*align(4) anyopaque;
 pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
@@ -294,11 +295,17 @@ pub extern fn ra8_usb_host_bulk_in(speed: u8, pipe_num: u8, buf: [*]u8, max_len:
 pub const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
 pub const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
 pub const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
-pub extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-pub extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
-pub extern fn ux_device_port_stack_ops() *const anyopaque;
-pub extern fn _ux_device_class_hid_entry(cmd: ?*anyopaque) callconv(.c) u32;
-pub extern fn _ux_device_class_hid_event_set(hid: ?*anyopaque, ev: *HidEvent) callconv(.c) u32;
+pub const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
+pub const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
+pub inline fn ux_device_port_stack_ops() *const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+}
+pub inline fn _ux_device_class_hid_entry(cmd: ?*anyopaque) u32 {
+    return usb_rt.cdc_hid._ux_device_class_hid_entry(@ptrCast(@alignCast(cmd)));
+}
+pub inline fn _ux_device_class_hid_event_set(hid: ?*anyopaque, ev: *HidEvent) u32 {
+    return usb_rt.cdc_hid._ux_device_class_hid_event_set(@ptrCast(@alignCast(hid)), @ptrCast(@alignCast(ev)));
+}
 pub extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 pub extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
 pub extern fn _tx_timer_interrupt() callconv(.c) void;
@@ -324,24 +331,36 @@ pub inline fn ra8_fs_mount(backend: *const FsBackend, out_mount: *?*FsMountHeade
     return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_mount)));
 }
 pub const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-pub extern fn ux_device_port_stack_ops_with_dcd() *const anyopaque;
-pub extern fn _ux_device_class_storage_entry(cmd: ?*anyopaque) callconv(.c) u32;
+pub inline fn ux_device_port_stack_ops_with_dcd() *const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops_with_dcd());
+}
+pub inline fn _ux_device_class_storage_entry(cmd: ?*anyopaque) u32 {
+    return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(cmd)));
+}
 pub fn storageClassEntry(cmd: ?*anyopaque) callconv(.c) u32 {
     return _ux_device_class_storage_entry(cmd);
 }
 pub extern fn ra8_usb_host_bulk_out(speed: u8, pipe_num: u8, buf: [*]const u8, len: u16) callconv(.c) u16;
-pub extern fn _ux_device_class_cdc_acm_entry(cmd: ?*anyopaque) callconv(.c) u32;
-pub extern fn _ux_device_class_cdc_acm_read(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) callconv(.c) u32;
-pub extern fn _ux_device_class_cdc_acm_write(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) callconv(.c) u32;
+pub inline fn _ux_device_class_cdc_acm_entry(cmd: ?*anyopaque) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(cmd)));
+}
+pub inline fn _ux_device_class_cdc_acm_read(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_read(@ptrCast(@alignCast(cdc)), buf, req_len, actual);
+}
+pub inline fn _ux_device_class_cdc_acm_write(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_write(@ptrCast(@alignCast(cdc)), buf, req_len, actual);
+}
 pub fn cdcClassEntry(cmd: ?*anyopaque) callconv(.c) u32 {
     return _ux_device_class_cdc_acm_entry(cmd);
 }
 pub fn markDeviceConfigured() void {
-    if (_ux_system_slave) |slave| {
-        @as(*volatile u32, @ptrFromInt(@intFromPtr(slave) + 32)).* = k_ux_device_configured;
+    if (usb_rt.system.slave()) |slave| {
+        slave.ux_system_slave_device.ux_slave_device_state = k_ux_device_configured;
     }
 }
-pub extern fn _ux_device_class_dfu_entry(cmd: ?*anyopaque) callconv(.c) u32;
+pub inline fn _ux_device_class_dfu_entry(cmd: ?*anyopaque) u32 {
+    return usb_rt.dfu._ux_device_class_dfu_entry(@ptrCast(@alignCast(cmd)));
+}
 pub fn dfuClassEntry(cmd: ?*anyopaque) callconv(.c) u32 {
     return _ux_device_class_dfu_entry(cmd);
 }
@@ -361,8 +380,8 @@ pub inline fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u16 {
 pub const ra8_sci_spi_set_clock = hal.abi.ra8_sci_spi_set_clock;
 pub const ra8_sci_spi_xfer = hal.abi.ra8_sci_spi_xfer;
 pub const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
-pub extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) callconv(.c) u16;
-pub extern fn ra8_sdmmc_spi_read_block(lba: u32, buf: [*]u8) callconv(.c) u16;
+pub const ra8_sdmmc_spi_get_capacity = sdmmc.abi.ra8_sdmmc_spi_get_capacity;
+pub const ra8_sdmmc_spi_read_block = sdmmc.abi.ra8_sdmmc_spi_read_block;
 pub extern fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) callconv(.c) u16;
 pub const ra8_board_io_expander_set_octospi_active = board.io_expander.setOctospiActive;
 pub const ra8_board_xspi_pins_init = board.pins.xspiInit;

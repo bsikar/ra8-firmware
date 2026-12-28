@@ -142,8 +142,8 @@ fn buildTflmInterpreterFixture(backing: []u8, with_reshape: bool) []const u8 {
 }
 
 test "parity: mirrors test_ra8_tflm_interpreter.cc (conv, re-invoke, conv+reshape, arena, op refusal)" {
-    const k_input = [_]i8{ 1, 2, 3, 4, 5, 6, -7, 8 };
-    const k_expect = [_]i8{ 9, -4, 15, 0, 21, 4, 13, -34 };
+    const sample_input = [_]i8{ 1, 2, 3, 4, 5, 6, -7, 8 };
+    const expected_output = [_]i8{ 9, -4, 15, 0, 21, 4, 13, -34 };
 
     var model_buf: [4096]u8 = undefined;
     var arena: [512]u8 align(16) = undefined;
@@ -152,10 +152,10 @@ test "parity: mirrors test_ra8_tflm_interpreter.cc (conv, re-invoke, conv+reshap
     const conv_raw = buildTflmInterpreterFixture(&model_buf, false);
     var interp = try runner.Interpreter.init(conv_raw, &arena, .{});
     const in0 = try interp.inputBytes(0);
-    for (k_input, 0..) |v, i| in0[i] = @bitCast(v);
+    for (sample_input, 0..) |v, i| in0[i] = @bitCast(v);
     try interp.invoke(null);
     const out0 = try interp.outputBytes(0);
-    for (k_expect, 0..) |exp, i| try std.testing.expectEqual(exp, @as(i8, @bitCast(out0[i])));
+    for (expected_output, 0..) |exp, i| try std.testing.expectEqual(exp, @as(i8, @bitCast(out0[i])));
 
     // 2. Second invoke recomputes on mutated input (all zeros -> bias {4, -5} repeated)
     @memset(in0, 0);
@@ -170,10 +170,10 @@ test "parity: mirrors test_ra8_tflm_interpreter.cc (conv, re-invoke, conv+reshap
     const rs_raw = buildTflmInterpreterFixture(&model_buf2, true);
     var interp2 = try runner.Interpreter.init(rs_raw, &arena, .{});
     const in2 = try interp2.inputBytes(0);
-    for (k_input, 0..) |v, i| in2[i] = @bitCast(v);
+    for (sample_input, 0..) |v, i| in2[i] = @bitCast(v);
     try interp2.invoke(null);
     const out2 = try interp2.outputBytes(0);
-    for (k_expect, 0..) |exp, i| try std.testing.expectEqual(exp, @as(i8, @bitCast(out2[i])));
+    for (expected_output, 0..) |exp, i| try std.testing.expectEqual(exp, @as(i8, @bitCast(out2[i])));
 
     // 4. Undersized arena refused
     var tiny_arena: [8]u8 align(16) = undefined;

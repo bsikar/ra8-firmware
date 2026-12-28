@@ -31,6 +31,9 @@ fn addPureZigImports(
     const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
 
     if (std.mem.endsWith(u8, source, "lx_fs_backend.zig")) {
+        const wl_dep = workspace.dependency(b, "ra8_wear_level", dep_args);
+        module.addImport("ra8_wear_level", wl_dep.module("ra8_wear_level"));
+        module.addImport("ra8_wear_level_nor", wl_dep.module("ra8_wear_level_nor"));
         module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
         module.addImport("fw_fs", workspace.dependency(b, "fw_fs", dep_args).module("fw_fs"));
         return;

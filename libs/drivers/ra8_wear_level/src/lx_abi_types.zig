@@ -9,14 +9,14 @@ const builtin = @import("builtin");
 pub const ULONG = usize;
 pub const UINT = u32;
 
-pub const k_lx_false: UINT = 0;
-pub const k_lx_true: UINT = 1;
-pub const k_lx_success: UINT = 0;
-pub const k_lx_error: UINT = 1;
-pub const k_lx_no_memory: UINT = 2;
-pub const k_lx_sector_not_found: UINT = 3;
-pub const k_lx_all_ones: ULONG = 0xFFFF_FFFF;
-pub const k_lx_nor_sector_size: usize = 512 / @sizeOf(ULONG);
+pub const lx_false: UINT = 0;
+pub const lx_true: UINT = 1;
+pub const lx_success: UINT = 0;
+pub const lx_error: UINT = 1;
+pub const lx_no_memory: UINT = 2;
+pub const lx_sector_not_found: UINT = 3;
+pub const lx_all_ones: ULONG = 0xFFFF_FFFF;
+pub const lx_nor_sector_size: usize = 512 / @sizeOf(ULONG);
 
 pub const ReadFn = *const fn (?*ULONG, ?*ULONG, ULONG) callconv(.c) UINT;
 pub const WriteFn = *const fn (?*ULONG, ?*ULONG, ULONG) callconv(.c) UINT;
@@ -75,14 +75,11 @@ comptime {
     }
 }
 
-pub extern fn fw_wl_nor_sector_read(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: [*]ULONG) callconv(.c) UINT;
-pub extern fn fw_wl_nor_sector_write(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: [*]ULONG) callconv(.c) UINT;
-
 test "lx_abi_types constants and LX_NOR_FLASH defaults match LevelX ABI" {
     const testing = @import("std").testing;
-    try testing.expectEqual(@as(UINT, 0), k_lx_success);
-    try testing.expectEqual(@as(UINT, 1), k_lx_error);
-    try testing.expectEqual(@as(usize, 512 / @sizeOf(ULONG)), k_lx_nor_sector_size);
+    try testing.expectEqual(@as(UINT, 0), lx_success);
+    try testing.expectEqual(@as(UINT, 1), lx_error);
+    try testing.expectEqual(@as(usize, 512 / @sizeOf(ULONG)), lx_nor_sector_size);
     const f: LX_NOR_FLASH = .{};
     try testing.expectEqual(@as(ULONG, 0), f.lx_nor_flash_state);
     try testing.expectEqual(@as(?[*]ULONG, null), f.lx_nor_flash_base_address);

@@ -19,24 +19,17 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/abi_types.zig"),
     });
 
-    _ = b.addModule("fw_audio", .{
-        .root_source_file = b.path("src/internal/root.zig"),
-    });
-
-    const library_module = b.createModule(.{
+    const root_mod = b.addModule("fw_audio", .{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-
     const library = b.addLibrary(.{
         .name = "fw_audio",
         .linkage = .static,
-        .root_module = library_module,
+        .root_module = root_mod,
     });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
     b.installArtifact(library);

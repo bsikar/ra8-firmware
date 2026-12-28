@@ -4,6 +4,7 @@
 //! USB runtime role-flip self-loop application.
 
 const steps = @import("usb_role_flip_steps.zig");
+const usb_rt = @import("ra8_usb_core_runtime");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -150,8 +151,8 @@ const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
-const _ux_system_initialize = usb_types._ux_system_initialize;
-const _ux_device_stack_initialize = usb_types._ux_device_stack_initialize;
+const _ux_system_initialize = usb_rt.system._ux_system_initialize;
+const _ux_device_stack_initialize = usb_rt.device._ux_device_stack_initialize;
 
 var s_usbx_pool: [32768]u8 = @splat(0);
 var s_device_framework: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);

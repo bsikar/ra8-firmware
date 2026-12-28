@@ -88,7 +88,6 @@ inline fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u32 {
 const ra8_sci_spi_set_clock = hal.abi.ra8_sci_spi_set_clock;
 const ra8_sci_spi_xfer = hal.abi.ra8_sci_spi_xfer;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
-extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) callconv(.c) u16;
 const ra8_sdmmc_spi_bind_fs_backend = sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend;
 inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u32 {
     return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
@@ -209,7 +208,7 @@ pub fn main() void {
     }
     print(k_msg_init_ok);
     var cap_blocks: u32 = 0;
-    _ = ra8_sdmmc_spi_get_capacity(&cap_blocks);
+    _ = sdmmc.getCapacity(&cap_blocks);
     print(k_msg_card_pre);
     printU32(cap_blocks / k_sd_demo_blocks_per_mib);
     print(k_msg_mb_suf);

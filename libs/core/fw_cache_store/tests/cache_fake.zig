@@ -47,7 +47,20 @@ pub fn For(comptime mount: type) type {
         pub var initialize_calls: u32 = 0;
         pub var driver_init_calls: u32 = 0;
 
+        pub fn norOps() mount.NorOps {
+            return .{
+                .initialize = Exports.mockNorInitialize,
+                .format = Exports.mockNorFormat,
+                .open = Exports.mockNorOpen,
+                .close = Exports.mockNorClose,
+                .sector_read = Exports.mockNorSectorRead,
+                .sector_write = Exports.mockNorSectorWrite,
+                .sector_release = Exports.mockNorSectorRelease,
+            };
+        }
+
         pub fn resetMedium() void {
+            mount.setNorOps(norOps());
             for (&present) |*slot| slot.* = false;
             for (&medium) |*sector| @memset(sector, 0);
             forced_read_rc = 0;
@@ -61,12 +74,12 @@ pub fn For(comptime mount: type) type {
         pub var log_lines: u32 = 0;
 
         pub const Exports = struct {
-            export fn fw_wl_nor_initialize() u32 {
+            pub fn mockNorInitialize() u32 {
                 initialize_calls += 1;
                 return 0;
             }
 
-            export fn fw_wl_nor_format(
+            pub fn mockNorFormat(
                 flash: ?*anyopaque,
                 name: ?[*:0]u8,
                 driver_init: ?mount.NorInitFn,
@@ -81,7 +94,7 @@ pub fn For(comptime mount: type) type {
                 return 0;
             }
 
-            export fn fw_wl_nor_open(
+            pub fn mockNorOpen(
                 flash: ?*anyopaque,
                 name: ?[*:0]u8,
                 driver_init: ?mount.NorInitFn,
@@ -92,7 +105,7 @@ pub fn For(comptime mount: type) type {
                 return forced_open_rc;
             }
 
-            export fn fw_wl_nor_sector_read(
+            pub fn mockNorSectorRead(
                 flash: ?*anyopaque,
                 sector: c_ulong,
                 buffer: ?*anyopaque,
@@ -107,7 +120,7 @@ pub fn For(comptime mount: type) type {
                 return 0;
             }
 
-            export fn fw_wl_nor_sector_write(
+            pub fn mockNorSectorWrite(
                 flash: ?*anyopaque,
                 sector: c_ulong,
                 buffer: ?*anyopaque,
@@ -122,7 +135,7 @@ pub fn For(comptime mount: type) type {
                 return 0;
             }
 
-            export fn fw_wl_nor_sector_release(flash: ?*anyopaque, sector: c_ulong) u32 {
+            pub fn mockNorSectorRelease(flash: ?*anyopaque, sector: c_ulong) u32 {
                 _ = flash;
                 if (forced_release_rc != 0) return forced_release_rc;
                 const index: usize = @intCast(sector);
@@ -133,22 +146,9 @@ pub fn For(comptime mount: type) type {
 
             // The runtime half is compiled into this test binary through `mount.zig`'s
             // import of it, so its own externs need somewhere to land.
-            export fn fw_wl_nor_close(flash: ?*anyopaque) u32 {
+            pub fn mockNorClose(flash: ?*anyopaque) u32 {
                 _ = flash;
                 return 0;
-            }
-
-            export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
-                _ = tag;
-                _ = message;
-                log_lines += 1;
-            }
-
-            export fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-                _ = tag;
-                _ = message;
-                _ = value;
-                log_lines += 1;
             }
         };
 

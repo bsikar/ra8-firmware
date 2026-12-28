@@ -189,3 +189,4 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(?u32, null), lx.wear.selectStaticWearCandidate(&table, &ecs, &usages, 30, null));
     }
 };
+pub const lx_abi_types = @import("lx_abi_types.zig");

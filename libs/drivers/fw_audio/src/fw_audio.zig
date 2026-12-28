@@ -3,7 +3,7 @@
 //!
 //! exported API for the transport-neutral audio facade. Exports the five
 //! `ra8_audio_*` symbols behind the exported ABI, mirrors the
-//! private backend vtable from `src/fw_audio_internal.h` (which stays: the
+//! private backend vtable for the Zig audio backends (the
 //! host suite includes it to build its own fake backend), and translates the
 //! pure policy in `internal/root.zig` into `ra8_err_t` values.
 

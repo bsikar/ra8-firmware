@@ -9,6 +9,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
 const display_pal = @import("ra8_display_pal");
+const epd_cal = @import("fw_epd_cal");
 
 pub const panic = std.debug.no_panic;
 
@@ -144,37 +145,13 @@ const DisplayCfg = extern struct {
     panel_timing: ?*const anyopaque = null,
 };
 
-const Ra8EpdCalLimitsMv = extern struct {
-    min_mv: u16 = 0,
-    max_mv: u16 = 0,
-};
+const Ra8EpdCalLimitsMv = epd_cal.Limits;
+const Ra8EpdCalPanelOps = epd_cal.PanelOps;
+const Ra8EpdCalStore = epd_cal.Store;
+const Ra8EpdCalCfg = epd_cal.Config;
+const Ra8EpdCalResult = epd_cal.Result;
 
-const Ra8EpdCalPanelOps = extern struct {
-    get: ?*const fn (?*anyopaque, *u16) callconv(.c) i32 = null,
-    set: ?*const fn (?*anyopaque, u16) callconv(.c) i32 = null,
-    ctx: ?*anyopaque = null,
-};
-
-const Ra8EpdCalStore = extern struct {
-    read: ?*const fn (?*anyopaque, [*]u8, usize) callconv(.c) i32 = null,
-    write: ?*const fn (?*anyopaque, [*]const u8, usize) callconv(.c) i32 = null,
-    ctx: ?*anyopaque = null,
-};
-
-const Ra8EpdCalCfg = extern struct {
-    limits: Ra8EpdCalLimitsMv = .{},
-    panel: Ra8EpdCalPanelOps = .{},
-    store: Ra8EpdCalStore = .{},
-    provisioned_mv: u16 = 0,
-    has_provisioned: bool = false,
-};
-
-const Ra8EpdCalResult = extern struct {
-    vcom_mv: u16 = 0,
-    source: u8 = 0,
-};
-
-extern const k_display_backend_eink_it8951: u8;
+const k_display_backend_eink_it8951 = display_pal.backend_eink_it8951;
 
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) i32 {
     return @intCast(board.bringup.run(@ptrCast(cfg), @ptrCast(out)));
@@ -212,8 +189,6 @@ inline fn ra8_epaper_get_vcom(out_mv: *u16) i32 {
 inline fn ra8_epaper_set_vcom(mv: u16) i32 {
     return @intCast(hal.epaper.ra8_epaper_set_vcom(mv));
 }
-extern fn fw_epd_cal_resolve(cfg: *const Ra8EpdCalCfg, out_result: *Ra8EpdCalResult) u16;
-extern fn fw_epd_cal_apply(cfg: *const Ra8EpdCalCfg, result: *const Ra8EpdCalResult) u16;
 inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) i32 {
     return @intCast(display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(out_handle)));
 }
@@ -237,7 +212,7 @@ inline fn display_deinit(d: *const anyopaque) i32 {
 var s_framebuffer: [@as(usize, k_ep_panel_w) * @as(usize, k_ep_panel_h)]u16 align(64) = undefined;
 var s_spi_bus: Ra8IoSpiBus = .{};
 var s_epaper_cfg: Ra8EpaperCfg = .{};
-var s_display: ?*anyopaque = null;
+var s_display: ?*display_pal.Handle = null;
 var s_caps: DisplayCaps = .{};
 var s_fb: DisplayFb = .{};
 
@@ -339,14 +314,14 @@ fn epBringupPanelBus(pclka_hz: u32) void {
     }
 }
 
-fn epVcomGet(ctx: ?*anyopaque, out_mv: *u16) callconv(.c) i32 {
+fn epVcomGet(ctx: ?*anyopaque, out_mv: *u16) u16 {
     _ = ctx;
-    return ra8_epaper_get_vcom(out_mv);
+    return hal.epaper.ra8_epaper_get_vcom(out_mv);
 }
 
-fn epVcomSet(ctx: ?*anyopaque, mv: u16) callconv(.c) i32 {
+fn epVcomSet(ctx: ?*anyopaque, mv: u16) u16 {
     _ = ctx;
-    return ra8_epaper_set_vcom(mv);
+    return hal.epaper.ra8_epaper_set_vcom(mv);
 }
 
 fn epCalibrateVcom() bool {
@@ -358,10 +333,10 @@ fn epCalibrateVcom() bool {
         .has_provisioned = false,
     };
     var cal = Ra8EpdCalResult{};
-    if (fw_epd_cal_resolve(&cal_cfg, &cal) != k_ra8_ok) {
+    if (epd_cal.resolve(&cal_cfg, &cal) != k_ra8_ok) {
         return false;
     }
-    return fw_epd_cal_apply(&cal_cfg, &cal) == k_ra8_ok;
+    return epd_cal.apply(&cal_cfg, &cal) == k_ra8_ok;
 }
 
 fn epPaintChecker() void {
@@ -428,23 +403,23 @@ fn epReportInit() void {
     epEmit(line[0..pos]);
 }
 
-fn epRunRefreshCycle(disp: *const anyopaque, full_err: *i32, part_err: *i32) void {
+fn epRunRefreshCycle(disp: *const display_pal.Handle, full_err: *i32, part_err: *i32) void {
     epPaintChecker();
     const t0_full = ra8_now_ms();
-    full_err.* = display_flush(disp, display_full_rect(disp), k_display_refresh_quality);
+    full_err.* = display_pal.abi.display_flush(@ptrCast(@alignCast(disp)), display_pal.abi.display_full_rect(disp), k_display_refresh_quality);
     epReportStage("full-refresh", ra8_now_ms() - t0_full, @as(u32, k_ep_panel_w) * @as(u32, k_ep_panel_h));
 
     part_err.* = k_ra8_err_invalid_arg;
     if (epRegionFits(k_ep_box_x, k_ep_box_y, k_ep_box_w, k_ep_box_h, k_ep_panel_w, k_ep_panel_h)) {
         epPaintRegionBlack();
-        const box = DisplayRect{
+        const box = display_pal.Rect{
             .x = k_ep_box_x,
             .y = k_ep_box_y,
             .w = k_ep_box_w,
             .h = k_ep_box_h,
         };
         const t0_part = ra8_now_ms();
-        part_err.* = display_flush(disp, box, k_display_refresh_fast);
+        part_err.* = display_pal.abi.display_flush(@ptrCast(@alignCast(disp)), box, k_display_refresh_fast);
         epReportStage("partial-refresh", ra8_now_ms() - t0_part, @as(u32, k_ep_box_w) * @as(u32, k_ep_box_h));
     }
 }
@@ -466,14 +441,14 @@ pub fn main() void {
         .panel_timing = &s_epaper_cfg,
     };
 
-    const init_err = display_init(&cfg, &s_display);
+    const init_err = display_pal.abi.display_init(@ptrCast(@alignCast(&cfg)), &s_display);
     const disp = s_display orelse {
         epEmit(k_ep_msg_fail);
         epPanicHalt();
     };
     if (init_err != k_ra8_ok or
-        display_get_caps(disp, &s_caps) != k_ra8_ok or
-        display_get_framebuffer(disp, &s_fb) != k_ra8_ok)
+        display_pal.abi.display_get_caps(disp, @ptrCast(@alignCast(&s_caps))) != k_ra8_ok or
+        display_pal.abi.display_get_framebuffer(disp, @ptrCast(@alignCast(&s_fb))) != k_ra8_ok)
     {
         epEmit(k_ep_msg_fail);
         epPanicHalt();
@@ -489,7 +464,7 @@ pub fn main() void {
     var part_err: i32 = k_ra8_err_invalid_arg;
     epRunRefreshCycle(disp, &full_err, &part_err);
 
-    _ = display_deinit(disp);
+    _ = display_pal.abi.display_deinit(disp);
 
     if (!epFlushOk(init_err, full_err, part_err)) {
         epEmit(k_ep_msg_fail);

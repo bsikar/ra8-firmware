@@ -1,51 +1,47 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Typed Zig module facade for `ra8_display_pal` (zero `export fn` emissions).
+//! Public Zig module root for `ra8_display_pal` (zero `export fn` / `extern fn` emissions).
 
-pub const internal = @import("internal/root.zig");
-pub const backlight = @import("internal/backlight.zig");
-pub const Rect = internal.Rect;
-pub const Caps = internal.Caps;
-pub const Fb = internal.Fb;
-pub const Policy = internal.Policy;
-pub const Decision = internal.Decision;
-pub const CfgView = internal.CfgView;
-pub const BacklightPolicy = backlight.BacklightPolicy;
-pub const BacklightPolicyCfg = backlight.BacklightPolicyCfg;
-pub const BacklightPolicyDecision = backlight.BacklightPolicyDecision;
+pub const core = @import("internal/root.zig");
+pub const pal = @import("ra8_display_pal.zig");
+pub const lcd = @import("ra8_display_pal_lcd.zig");
+pub const eink = @import("ra8_display_pal_eink.zig");
+pub const backlight = @import("ra8_display_pal_backlight.zig");
 
-pub const BackendIface = extern struct {
-    init: ?*const fn (cfg: ?*const Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 = null,
-    get_caps: ?*const fn (ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 = null,
-    get_framebuffer: ?*const fn (ctx: ?*anyopaque, out: ?*Fb) callconv(.c) u16 = null,
-    flush: ?*const fn (ctx: ?*anyopaque, rect: Rect, hint: u8) callconv(.c) u16 = null,
-    clear: ?*const fn (ctx: ?*anyopaque, color: u32) callconv(.c) u16 = null,
-    deinit: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
-};
+pub const Rect = core.Rect;
+pub const Caps = core.Caps;
+pub const Fb = core.Fb;
+pub const Policy = core.Policy;
+pub const Decision = core.Decision;
+pub const BackendIface = pal.BackendIface;
+pub const Config = pal.Config;
+pub const Handle = pal.Handle;
+pub const backend_lcd_ra8_glcdc = lcd.backend_lcd_ra8_glcdc;
+pub const backend_eink_it8951 = eink.backend_eink_it8951;
 
-pub const Config = extern struct {
-    iface: ?*const BackendIface = null,
-    framebuffer: ?*anyopaque = null,
-    framebuffer_bytes: u32 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    pixfmt: u8 = 0,
-    panel_timing: ?*const anyopaque = null,
-};
-
-pub const Handle = extern struct {
-    iface: ?*const BackendIface = null,
-    ctx: ?*anyopaque = null,
-};
+pub const display_init = pal.display_init;
+pub const display_get_caps = pal.display_get_caps;
+pub const display_get_framebuffer = pal.display_get_framebuffer;
+pub const display_flush = pal.display_flush;
+pub const display_clear = pal.display_clear;
+pub const display_deinit = pal.display_deinit;
+pub const display_full_rect = pal.display_full_rect;
+pub const display_policy_init = pal.display_policy_init;
+pub const display_policy_decide = pal.display_policy_decide;
+pub const display_pal_bind_glcdc = lcd.display_pal_bind_glcdc;
+pub const ra8_display_pal_eink_luma_from_rgb565 = eink.ra8_display_pal_eink_luma_from_rgb565;
 
 pub const abi = struct {
-    pub extern fn display_init(cfg: ?*const Config, out_handle: ?*?*Handle) callconv(.c) u16;
-    pub extern fn display_get_caps(d: ?*const Handle, out: ?*Caps) callconv(.c) u16;
-    pub extern fn display_get_framebuffer(d: ?*const Handle, out: ?*Fb) callconv(.c) u16;
-    pub extern fn display_flush(d: ?*const Handle, rect: Rect, hint: u8) callconv(.c) u16;
-    pub extern fn display_clear(d: ?*const Handle, color: u32) callconv(.c) u16;
-    pub extern fn display_deinit(d: ?*const Handle) callconv(.c) u16;
-    pub extern fn display_full_rect(d: ?*const Handle) callconv(.c) Rect;
-    pub extern fn display_pal_bind_glcdc(out: ?*?*Handle, fb: ?*const anyopaque, timing: ?*const anyopaque) callconv(.c) u16;
+    pub const display_init = pal.display_init;
+    pub const display_get_caps = pal.display_get_caps;
+    pub const display_get_framebuffer = pal.display_get_framebuffer;
+    pub const display_flush = pal.display_flush;
+    pub const display_clear = pal.display_clear;
+    pub const display_deinit = pal.display_deinit;
+    pub const display_full_rect = pal.display_full_rect;
+    pub const display_policy_init = pal.display_policy_init;
+    pub const display_policy_decide = pal.display_policy_decide;
+    pub const display_pal_bind_glcdc = lcd.display_pal_bind_glcdc;
+    pub const ra8_display_pal_eink_luma_from_rgb565 = eink.ra8_display_pal_eink_luma_from_rgb565;
 };

@@ -98,6 +98,7 @@ pub fn wireMiscSpecs(
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const fw_camera_mod = workspace.dependency(b, "fw_camera", .{}).module("fw_camera");
+    const fw_ov5640_mod = workspace.dependency(b, "fw_ov5640", .{}).module("fw_ov5640");
     const fw_camera_io_mod = workspace.dependency(b, "fw_camera_io", .{}).module("fw_camera_io");
 
     const host_common_api_mod = b.createModule(.{
@@ -113,6 +114,7 @@ pub fn wireMiscSpecs(
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
+    misc_part1_api_mod.addImport("fw_ov5640", fw_ov5640_mod);
     const support_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/support_api.zig"),
         .target = ctx.target,

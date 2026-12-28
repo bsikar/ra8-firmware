@@ -3,6 +3,9 @@
 const std = @import("std");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const wl_nor = @import("ra8_wear_level_nor");
+const lx_fs = @import("ra8_lx_fs_backend");
+const lx_xspi = @import("ra8_lx_xspi");
 const fs = @import("fw_fs");
 
 const k_ra8_ok: u16 = 0;
@@ -74,12 +77,24 @@ inline fn ra8_fs_listdir(handle: ?*anyopaque, path: [*:0]const u8, cb: *const fn
 }
 const ra8_fs_unlink = fs.abi.ra8_fs_unlink;
 extern fn ra8_fs_stat(handle: ?*anyopaque, path: [*:0]const u8, out: *FsStat) callconv(.c) u16;
-extern fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) callconv(.c) u16;
-extern fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32;
-extern fn fw_wl_nor_initialize() callconv(.c) u32;
-extern fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) callconv(.c) u32;
-extern fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) callconv(.c) u32;
-extern fn fw_wl_nor_close(nor_flash: *LxNorFlash) callconv(.c) u32;
+inline fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) u16 {
+    return lx_fs.lx_fs_backend_bind(@ptrCast(nor_flash), @ptrCast(out));
+}
+fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32 {
+    return lx_xspi.lx_nor_driver_ra8_xspi_initialize(@ptrCast(nor_flash));
+}
+inline fn fw_wl_nor_initialize() u32 {
+    return wl_nor.fw_wl_nor_initialize();
+}
+inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) u32 {
+    return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(init_fn), info);
+}
+inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) u32 {
+    return wl_nor.fw_wl_nor_open(@ptrCast(nor_flash), name, @ptrCast(init_fn));
+}
+inline fn fw_wl_nor_close(nor_flash: *LxNorFlash) u32 {
+    return wl_nor.fw_wl_nor_close(@ptrCast(nor_flash));
+}
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _txe_mutex_create(mutex_ptr: *TxMutex, name_ptr: [*:0]u8, inherit: u32, cb_size: u32) callconv(.c) u32;
 extern fn _txe_mutex_get(mutex_ptr: *TxMutex, wait_option: u32) callconv(.c) u32;

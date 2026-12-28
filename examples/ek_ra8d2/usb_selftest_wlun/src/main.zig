@@ -1,4 +1,6 @@
 const core = @import("fw_core");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
@@ -194,7 +196,7 @@ comptime {
 }
 
 extern fn _tx_timer_interrupt() callconv(.c) void;
-extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
+const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
     name_ptr: [*:0]u8,
@@ -211,9 +213,13 @@ inline fn _txe_thread_create(
     return net_types._txe_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
 }
 
-extern fn ux_device_port_stack_ops() callconv(.c) *const anyopaque;
-extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
+fn ux_device_port_stack_ops() *const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+}
+fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
+}
+const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
 
 var s_tx_kernel_up: bool = false;
 var s_device_thread: [k_tx_thread_size]u8 align(4) = @splat(0);

@@ -84,7 +84,7 @@ pub const NorConfig = struct {
 pub const SectorCacheEntry = struct {
     logical_sector: u32 = 0,
     block: u32 = invalid_block,
-    slot: u16 = invalid_slot,
+    slot: ?u16 = null,
     valid: bool = false,
     present: bool = false,
 };
@@ -364,7 +364,7 @@ pub const NorStore = struct {
         if (lba >= self.usable_sectors) return Error.OutOfRange;
 
         const old_loc = (try self.lookupSlot(lba)) orelse {
-            self.cacheSet(lba, invalid_block, invalid_slot, false);
+            self.cacheSet(lba, invalid_block, null, false);
             return;
         };
 
@@ -375,7 +375,7 @@ pub const NorStore = struct {
         try self.obsoleteSlot(tomb_loc.block, tomb_loc.slot);
 
         self.mapped_sectors -|= 1;
-        self.cacheSet(lba, invalid_block, invalid_slot, false);
+        self.cacheSet(lba, invalid_block, null, false);
     }
 
     /// Return current wear-leveling and capacity telemetry.
@@ -547,7 +547,7 @@ pub const NorStore = struct {
         for (self.sector_cache) |*entry| entry.* = .{};
     }
 
-    fn cacheSet(self: *NorStore, lba: u32, block: u32, slot: u16, present: bool) void {
+    fn cacheSet(self: *NorStore, lba: u32, block: u32, slot: ?u16, present: bool) void {
         const idx: usize = if (self.full_map_mode)
             lba
         else
@@ -569,20 +569,20 @@ pub const NorStore = struct {
         const entry = self.sector_cache[idx];
         if (entry.valid and entry.logical_sector == lba) {
             if (!entry.present) return null;
-            return .{ .block = entry.block, .slot = entry.slot, .seq = 0, .is_tombstone = false };
+            if (entry.slot) |s| return .{ .block = entry.block, .slot = s, .seq = 0, .is_tombstone = false };
         }
         if (self.full_map_mode) return null;
 
         const found = try self.scanFlashForLba(lba);
         if (found) |loc| {
             if (loc.is_tombstone) {
-                self.cacheSet(lba, invalid_block, invalid_slot, false);
+                self.cacheSet(lba, invalid_block, null, false);
                 return null;
             }
             self.cacheSet(lba, loc.block, loc.slot, true);
             return loc;
         }
-        self.cacheSet(lba, invalid_block, invalid_slot, false);
+        self.cacheSet(lba, invalid_block, null, false);
         return null;
     }
 

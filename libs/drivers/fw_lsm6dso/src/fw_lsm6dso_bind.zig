@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for `fw_lsm6dso_bind_i2c`: the one adapter that used to
+//! public Zig API for `fw_lsm6dso_bind_i2c`: the one adapter that used to
 //! live in every consuming app, translating between the part's register-level
 //! transport interface (`fw_lsm6dso_bus_t`, kept because the part also runs
 //! on SPI) and the house I2C seam `ra8_i2c_bus_ops_t`.
 //!
 //! Kept out of `fw_lsm6dso.zig` deliberately, exactly as the C kept it
-//! out of `fw_lsm6dso.c`: that membrane is the pure register-level driver and
+//! out of `fw_lsm6dso.zig`: that membrane is the pure register-level driver and
 //! names no bus abstraction. This file is the one place that does, so the
 //! split stays readable in the link map. Sibling of the OV5640 binder.
 
@@ -27,7 +27,7 @@ const ok: u16 = @backingInt(BindError.ok);
 const invalid_arg: u16 = @backingInt(BindError.invalid_arg);
 const null_ptr: u16 = @backingInt(BindError.null_ptr);
 
-/// Component tag on this file's log lines, matching the C `s_lsm6dso_bind_tag`.
+/// Component tag on this file's log lines, matching the C log tag.
 const tag = "lsm6dso_bind";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
@@ -71,7 +71,7 @@ fn logNull(message: [:0]const u8) u16 {
 /// write-RESTART-read, which is exactly the seam's `transfer` shape, so this
 /// is a forward with no framing of its own. The part auto-increments
 /// (DS12140 sec 6.1.2).
-fn readTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c) u16 {
+fn readTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) u16 {
     const raw_ctx = ctx orelse return logNull("i2c_read: ctx");
     if (len > 0 and buf == null) return null_ptr;
     const binding: *const I2cCtx = @ptrCast(@alignCast(raw_ctx));
@@ -83,7 +83,7 @@ fn readTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c)
 
 /// Write `len` bytes starting at `reg` through the bound seam, staged as one
 /// `[reg][payload]` frame terminated with STOP.
-fn writeTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) callconv(.c) u16 {
+fn writeTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) u16 {
     const raw_ctx = ctx orelse return logNull("i2c_write: ctx");
     if (!framing.payloadFits(len)) return invalid_arg;
     const payload: []const u8 = if (len > 0) blk: {
@@ -106,12 +106,12 @@ fn writeTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) callc
 /// `fw_lsm6dso_bind_i2c`: fill the binding state from the house seam, build
 /// the driver's register-level bus over it, and initialise in one call. A
 /// refused init leaves no half-bound state behind.
-pub export fn fw_lsm6dso_bind_i2c(
+pub fn fw_lsm6dso_bind_i2c(
     out_dev: ?*driver.Device,
     out_ctx: ?*I2cCtx,
     ops: ?*const BusOps,
     target_7b: u8,
-) callconv(.c) u16 {
+) u16 {
     const device = out_dev orelse return logNull("bind_i2c: out_dev");
     const binding = out_ctx orelse return logNull("bind_i2c: out_ctx");
     const seam = ops orelse return logNull("bind_i2c: ops");

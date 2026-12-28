@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
-    // The C wrote this as `#ifdef RA8_OFF_TARGET`, set only by the host unit
+    // The C wrote this as `off-target flag`, set only by the host unit
     // build. A freestanding target is silicon by definition, so derive the
     // default and let an explicit -Doff-target override it.
     const off_target = b.option(
@@ -37,30 +37,16 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
     build_options.addOption(bool, "enable_test_hooks", enable_test_hooks);
 
-    _ = b.addModule("ra8_devcfg", .{
+    const root_mod = b.addModule("ra8_devcfg", .{
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "ra8_hal", .module = hal_mod },
+        },
         .root_source_file = b.path("src/ra8_devcfg.zig"),
         .target = target,
         .optimize = optimize,
     });
-
-    const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/devcfg.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    library_module.addOptions("build_config", build_options);
-
-    const library = b.addLibrary(.{
-        .name = "ra8_devcfg",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
+    root_mod.addOptions("build_config", build_options);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),

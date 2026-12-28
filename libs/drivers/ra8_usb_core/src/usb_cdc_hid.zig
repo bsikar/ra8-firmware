@@ -8,7 +8,7 @@ const t = @import("usb_types");
 const dev = @import("usb_device.zig");
 const sys = @import("usb_system.zig");
 
-const k_max_pkt: usize = 64;
+const max_pkt: usize = 64;
 
 const CdcInstance = struct {
     in_use: bool = false,
@@ -28,12 +28,12 @@ const HidInstance = struct {
     in_buf: [64]u8 = @splat(0),
 };
 
-var s_cdc: CdcInstance = .{};
-var s_hid: HidInstance = .{};
+var cdc_state: CdcInstance = .{};
+var hid_state: HidInstance = .{};
 
 pub fn resetState() void {
-    s_cdc = .{};
-    s_hid = .{};
+    cdc_state = .{};
+    hid_state = .{};
 }
 
 fn findEndpoints(
@@ -62,19 +62,19 @@ fn findEndpoints(
     }
 }
 
-pub export fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
+pub fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {
-            s_cdc = .{ .in_use = true };
+            cdc_state = .{ .in_use = true };
             if (cmd.ux_slave_class_command_parameter) |p| {
                 const param: *const t.UxSlaveClassCdcAcmParameter = @ptrCast(@alignCast(p));
-                s_cdc.param = param.*;
+                cdc_state.param = param.*;
             }
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_UNINITIALIZE => {
-            s_cdc = .{};
+            cdc_state = .{};
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_ACTIVATE => {
@@ -83,33 +83,33 @@ pub export fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) c
                 var in_ep: ?*t.UxSlaveEndpoint = null;
                 var out_ep: ?*t.UxSlaveEndpoint = null;
                 findEndpoints(iface, &in_ep, &out_ep, 2); // Bulk
-                if (in_ep != null) s_cdc.ep_in = in_ep;
-                if (out_ep != null) s_cdc.ep_out = out_ep;
-                iface.ux_slave_interface_class_instance = &s_cdc;
+                if (in_ep != null) cdc_state.ep_in = in_ep;
+                if (out_ep != null) cdc_state.ep_out = out_ep;
+                iface.ux_slave_interface_class_instance = &cdc_state;
                 if (iface.ux_slave_interface_descriptor.bInterfaceClass != 0x02) {
                     // Data interface (class 0x0A): trigger activate once bulk EPs bind.
-                    if (s_cdc.param.ux_slave_class_cdc_acm_instance_activate) |act| {
-                        act(&s_cdc);
+                    if (cdc_state.param.ux_slave_class_cdc_acm_instance_activate) |act| {
+                        act(&cdc_state);
                     }
                 } else if (in_ep != null and out_ep != null) {
-                    if (s_cdc.param.ux_slave_class_cdc_acm_instance_activate) |act| {
-                        act(&s_cdc);
+                    if (cdc_state.param.ux_slave_class_cdc_acm_instance_activate) |act| {
+                        act(&cdc_state);
                     }
                 }
             }
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_DEACTIVATE => {
-            if (s_cdc.param.ux_slave_class_cdc_acm_instance_deactivate) |deact| {
-                deact(&s_cdc);
+            if (cdc_state.param.ux_slave_class_cdc_acm_instance_deactivate) |deact| {
+                deact(&cdc_state);
             }
-            s_cdc.ep_in = null;
-            s_cdc.ep_out = null;
+            cdc_state.ep_in = null;
+            cdc_state.ep_out = null;
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_REQUEST => {
             const tr: *t.UxSlaveTransfer = @ptrCast(@alignCast(cmd.ux_slave_class_command_parameter orelse return t.UX_ERROR));
-            const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+            const slave = sys.system_slave orelse return t.UX_ERROR;
             const setup = &tr.ux_slave_transfer_request_setup;
             const b_req = setup[1];
             const w_val = @as(u16, setup[2]) | (@as(u16, setup[3]) << 8);
@@ -117,18 +117,18 @@ pub export fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) c
             switch (b_req) {
                 0x20 => { // SET_LINE_CODING
                     if (tr.ux_slave_transfer_request_data_pointer) |dp| {
-                        const n = @min(@as(usize, tr.ux_slave_transfer_request_actual_length), s_cdc.line_coding.len);
-                        @memcpy(s_cdc.line_coding[0..n], dp[0..n]);
+                        const n = @min(@as(usize, tr.ux_slave_transfer_request_actual_length), cdc_state.line_coding.len);
+                        @memcpy(cdc_state.line_coding[0..n], dp[0..n]);
                     }
-                    if (s_cdc.param.ux_slave_class_cdc_acm_parameter_change) |chg| chg(&s_cdc);
+                    if (cdc_state.param.ux_slave_class_cdc_acm_parameter_change) |chg| chg(&cdc_state);
                     return t.UX_SUCCESS;
                 },
                 0x21 => { // GET_LINE_CODING
-                    return dev.replyEp0In(slave, tr, &s_cdc.line_coding, w_len);
+                    return dev.replyEp0In(slave, tr, &cdc_state.line_coding, w_len);
                 },
                 0x22 => { // SET_CONTROL_LINE_STATE
-                    s_cdc.dtr_rts = w_val;
-                    if (s_cdc.param.ux_slave_class_cdc_acm_parameter_change) |chg| chg(&s_cdc);
+                    cdc_state.dtr_rts = w_val;
+                    if (cdc_state.param.ux_slave_class_cdc_acm_parameter_change) |chg| chg(&cdc_state);
                     return t.UX_SUCCESS;
                 },
                 0x23 => return t.UX_SUCCESS, // SEND_BREAK
@@ -139,12 +139,12 @@ pub export fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) c
     }
 }
 
-pub export fn _ux_device_class_cdc_acm_read(
+pub fn _ux_device_class_cdc_acm_read(
     cdc_acm: ?*CdcInstance,
     buffer: ?[*]u8,
     requested_length: usize,
     actual_length: ?*usize,
-) callconv(.c) u32 {
+) u32 {
     if (actual_length) |out| out.* = 0;
     const inst = cdc_acm orelse return t.UX_ERROR;
     if (requested_length > 0 and buffer == null) return t.UX_ERROR;
@@ -153,17 +153,17 @@ pub export fn _ux_device_class_cdc_acm_read(
     tr.ux_slave_transfer_request_data_pointer = buffer;
     tr.ux_slave_transfer_request_current_data_pointer = buffer;
     tr.ux_slave_transfer_request_timeout = t.UX_WAIT_FOREVER;
-    const rc = dev.transferRequest(tr, k_max_pkt, requested_length);
+    const rc = dev.transferRequest(tr, max_pkt, requested_length);
     if (actual_length) |out| out.* = tr.ux_slave_transfer_request_actual_length;
     return rc;
 }
 
-pub export fn _ux_device_class_cdc_acm_write(
+pub fn _ux_device_class_cdc_acm_write(
     cdc_acm: ?*CdcInstance,
     buffer: ?[*]u8,
     requested_length: usize,
     actual_length: ?*usize,
-) callconv(.c) u32 {
+) u32 {
     if (actual_length) |out| out.* = 0;
     const inst = cdc_acm orelse return t.UX_ERROR;
     if (requested_length > 0 and buffer == null) return t.UX_ERROR;
@@ -177,65 +177,65 @@ pub export fn _ux_device_class_cdc_acm_write(
     return rc;
 }
 
-pub export fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
+pub fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {
-            s_hid = .{ .in_use = true };
+            hid_state = .{ .in_use = true };
             if (cmd.ux_slave_class_command_parameter) |p| {
                 const param: *const t.UxSlaveClassHidParameter = @ptrCast(@alignCast(p));
-                s_hid.param = param.*;
+                hid_state.param = param.*;
             }
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_UNINITIALIZE => {
-            s_hid = .{};
+            hid_state = .{};
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_ACTIVATE => {
             if (cmd.ux_slave_class_command_interface) |ip| {
                 const iface: *t.UxSlaveInterface = @ptrCast(@alignCast(ip));
                 var out_ep: ?*t.UxSlaveEndpoint = null;
-                findEndpoints(iface, &s_hid.ep_in, &out_ep, 3); // Interrupt
-                iface.ux_slave_interface_class_instance = &s_hid;
+                findEndpoints(iface, &hid_state.ep_in, &out_ep, 3); // Interrupt
+                iface.ux_slave_interface_class_instance = &hid_state;
             }
-            if (s_hid.param.ux_slave_class_hid_instance_activate) |act| act(&s_hid);
+            if (hid_state.param.ux_slave_class_hid_instance_activate) |act| act(&hid_state);
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_DEACTIVATE => {
-            if (s_hid.param.ux_slave_class_hid_instance_deactivate) |deact| deact(&s_hid);
-            s_hid.ep_in = null;
+            if (hid_state.param.ux_slave_class_hid_instance_deactivate) |deact| deact(&hid_state);
+            hid_state.ep_in = null;
             return t.UX_SUCCESS;
         },
         t.UX_SLAVE_CLASS_COMMAND_REQUEST => {
             const tr: *t.UxSlaveTransfer = @ptrCast(@alignCast(cmd.ux_slave_class_command_parameter orelse return t.UX_ERROR));
-            const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+            const slave = sys.system_slave orelse return t.UX_ERROR;
             const setup = &tr.ux_slave_transfer_request_setup;
             const b_req = setup[1];
             const w_val = @as(u16, setup[2]) | (@as(u16, setup[3]) << 8);
             const w_len = @as(u16, setup[6]) | (@as(u16, setup[7]) << 8);
             if (b_req == 0x06 and (w_val >> 8) == 0x22) { // GET_DESCRIPTOR(HID_REPORT)
-                const addr = s_hid.param.ux_device_class_hid_parameter_report_address orelse return t.UX_ERROR;
-                const len: usize = @intCast(s_hid.param.ux_device_class_hid_parameter_report_length);
+                const addr = hid_state.param.ux_device_class_hid_parameter_report_address orelse return t.UX_ERROR;
+                const len: usize = @intCast(hid_state.param.ux_device_class_hid_parameter_report_length);
                 return dev.replyEp0In(slave, tr, addr[0..len], w_len);
             }
             switch (b_req) {
                 0x01 => { // GET_REPORT
-                    if (s_hid.param.ux_device_class_hid_parameter_get_callback) |cb| {
+                    if (hid_state.param.ux_device_class_hid_parameter_get_callback) |cb| {
                         var ev: t.UxSlaveClassHidEvent = .{
                             .ux_device_class_hid_event_report_id = @truncate(w_val),
                             .ux_device_class_hid_event_report_type = w_val >> 8,
                         };
-                        if (cb(&s_hid, &ev) != t.UX_SUCCESS) return t.UX_ERROR;
+                        if (cb(&hid_state, &ev) != t.UX_SUCCESS) return t.UX_ERROR;
                         const n = @min(@as(usize, ev.ux_device_class_hid_event_length), ev.ux_device_class_hid_event_buffer.len);
                         return dev.replyEp0In(slave, tr, ev.ux_device_class_hid_event_buffer[0..n], w_len);
                     }
                     return t.UX_ERROR;
                 },
-                0x02 => return dev.replyEp0In(slave, tr, &[_]u8{s_hid.idle_rate}, w_len),
-                0x03 => return dev.replyEp0In(slave, tr, &[_]u8{s_hid.protocol}, w_len),
+                0x02 => return dev.replyEp0In(slave, tr, &[_]u8{hid_state.idle_rate}, w_len),
+                0x03 => return dev.replyEp0In(slave, tr, &[_]u8{hid_state.protocol}, w_len),
                 0x09 => { // SET_REPORT
-                    if (s_hid.param.ux_device_class_hid_parameter_callback) |cb| {
+                    if (hid_state.param.ux_device_class_hid_parameter_callback) |cb| {
                         var ev: t.UxSlaveClassHidEvent = .{
                             .ux_device_class_hid_event_report_id = @truncate(w_val),
                             .ux_device_class_hid_event_report_type = w_val >> 8,
@@ -246,16 +246,16 @@ pub export fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callc
                             @memcpy(ev.ux_device_class_hid_event_buffer[0..n], dp[0..n]);
                             ev.ux_device_class_hid_event_length = @intCast(n);
                         }
-                        return cb(&s_hid, &ev);
+                        return cb(&hid_state, &ev);
                     }
                     return t.UX_SUCCESS;
                 },
                 0x0A => {
-                    s_hid.idle_rate = @truncate(w_val >> 8);
+                    hid_state.idle_rate = @truncate(w_val >> 8);
                     return t.UX_SUCCESS;
                 },
                 0x0B => {
-                    s_hid.protocol = @truncate(w_val);
+                    hid_state.protocol = @truncate(w_val);
                     return t.UX_SUCCESS;
                 },
                 else => return t.UX_ERROR,
@@ -265,10 +265,10 @@ pub export fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callc
     }
 }
 
-pub export fn _ux_device_class_hid_event_set(
+pub fn _ux_device_class_hid_event_set(
     hid: ?*HidInstance,
     hid_event: ?*const t.UxSlaveClassHidEvent,
-) callconv(.c) u32 {
+) u32 {
     const inst = hid orelse return t.UX_ERROR;
     const ev = hid_event orelse return t.UX_ERROR;
     const ep = inst.ep_in orelse return t.UX_ERROR;
