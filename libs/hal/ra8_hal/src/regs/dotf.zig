@@ -65,6 +65,3 @@ pub inline fn ra8_dotf_regs(channel: u8) ?*volatile Ra8DotfRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(@as(u16, k_ra8_dotf_channel_count)))) return null;
     return @ptrFromInt((@as(usize, k_ra8_dotf0_base_addr + (channel) * @as(usize, @intCast(k_ra8_dotf_stride)))));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_dotf_regs_t = Ra8DotfRegs;

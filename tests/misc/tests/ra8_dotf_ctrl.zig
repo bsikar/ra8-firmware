@@ -43,7 +43,7 @@ fn stubDotfCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
     cb_last_ch = ch;
 }
 
-fn dotfRegs(channel: u8) ?*volatile soc.dotf.ra8_dotf_regs_t {
+fn dotfRegs(channel: u8) ?*volatile soc.dotf.Ra8DotfRegs {
     const p = soc.dotf.ra8_dotf_regs(channel);
     if (p == null) return null;
     return @ptrCast(p);

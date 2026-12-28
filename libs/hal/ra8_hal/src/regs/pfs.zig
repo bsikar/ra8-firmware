@@ -83,6 +83,3 @@ pub inline fn ra8_pfs_pwpr_lock() void {
     pwprs.* = 0;
     pwprs.* = @as(u8, 1) << @intCast(k_ra8_pwpr_bit_b0wi);
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_pfs_dscr_t = Ra8PfsDscr;

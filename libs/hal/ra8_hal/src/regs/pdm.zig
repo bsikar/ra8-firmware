@@ -114,6 +114,3 @@ pub inline fn ra8_pdm() *volatile RPdmRegs {
 pub inline fn ra8_pdm_ch(ch: u8) *volatile RPdmChRegs {
     return &ra8_pdm().CH[ch];
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_pdm_regs_t = RPdmRegs;

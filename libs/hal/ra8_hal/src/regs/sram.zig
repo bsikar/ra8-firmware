@@ -195,7 +195,3 @@ pub inline fn ra8_sram_bank_size_bytes(bank: u8) u32 {
 pub inline fn ra8_sram_bank_ecc_size_bytes(bank: u8) u32 {
     return if (bank == 3) k_ra8_sram_ecc_bank3_sz else k_ra8_sram_ecc_bank012_sz;
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_sram_cpscu_regs_t = RSramCpscuRegs;
-pub const r_sram_regs_t = RSramRegs;

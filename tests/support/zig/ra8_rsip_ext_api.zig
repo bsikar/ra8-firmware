@@ -4,9 +4,9 @@
 //! Pure-Zig C ABI bindings for RSIP key injection and protected-mode ops (`libra8_hal.a`).
 
 pub fn forC(comptime C: type) type {
-    const RsaSize = if (@hasDecl(C, "ra8_rsip_rsa_size_t")) C.Ra8RsipRsaSize else u32;
-    const Curve = if (@hasDecl(C, "ra8_rsip_curve_t")) C.Ra8RsipCurve else u32;
-    const AesMode = if (@hasDecl(C, "ra8_rsip_aes_mode_t")) C.Ra8RsipAesMode else u32;
+    const RsaSize = if (@hasDecl(C, "Ra8RsipRsaSize")) C.Ra8RsipRsaSize else u32;
+    const Curve = if (@hasDecl(C, "Ra8RsipCurve")) C.Ra8RsipCurve else u32;
+    const AesMode = if (@hasDecl(C, "Ra8RsipAesMode")) C.Ra8RsipAesMode else u32;
     return struct {
         pub const Ra8RsipWrappedKeyConst = u32;
         pub const k_ra8_rsip_wrapped_type_bytes: Ra8RsipWrappedKeyConst = 4;

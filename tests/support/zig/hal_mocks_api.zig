@@ -100,7 +100,7 @@ pub extern fn ra8_fake_mmio_write1_clear32(reg: ?*volatile u32, w1c_mask: u32, v
 pub const ra8_fake_time_reset = common.ra8_fake_time_reset;
 pub const ra8_fake_time_advance_ms = common.ra8_fake_time_advance_ms;
 
-pub const Ra8ElcEvent = soc.elc.ra8_elc_event_t;
+pub const Ra8ElcEvent = soc.elc.Ra8ElcEvent;
 pub extern fn ra8_fake_irq_fire(event: Ra8ElcEvent) callconv(.c) Ra8Err;
 
 pub const Ra8FakeWorldLimits = common.Ra8FakeWorldLimits;
@@ -187,7 +187,7 @@ pub extern fn ra8_now_ms() callconv(.c) u32;
 pub extern fn ra8_sleep_ms(ms: u32) callconv(.c) void;
 
 // ---- ra8_mstp.h ------------------------------------------------------------
-pub const Ra8Mstp = soc.mstp.ra8_mstp_t;
+pub const Ra8Mstp = soc.mstp.Ra8Mstp;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_mstp_enable = common.ra8_mstp_enable;
 pub const ra8_mstp_disable = common.ra8_mstp_disable;

@@ -135,7 +135,7 @@ pub const k_ra8_vreg_mask_lvo1e = soc.vreg.k_ra8_vreg_mask_lvo1e;
 pub const k_ra8_vreg_mask_ocpen = soc.vreg.k_ra8_vreg_mask_ocpen;
 pub const k_ra8_vreg_mask_pd = soc.vreg.k_ra8_vreg_mask_pd;
 pub const k_ra8_vreg_mask_stopza = soc.vreg.k_ra8_vreg_mask_stopza;
-pub const Ra8VregVccsel = soc.vreg.ra8_vreg_vccsel_t;
+pub const Ra8VregVccsel = soc.vreg.Ra8VregVccsel;
 pub const k_ra8_vreg_vccsel_2v4_to_2v7 = soc.vreg.k_ra8_vreg_vccsel_2v4_to_2v7;
 pub const k_ra8_vreg_vccsel_2v7_to_3v0 = soc.vreg.k_ra8_vreg_vccsel_2v7_to_3v0;
 pub const k_ra8_vreg_vccsel_3v0_to_3v6 = soc.vreg.k_ra8_vreg_vccsel_3v0_to_3v6;
@@ -439,7 +439,7 @@ pub const k_fw_clock_module_crypto: FwClockModuleKind = 16;
 pub const k_fw_clock_module_rtc: FwClockModuleKind = 17;
 pub const k_fw_clock_module_watchdog: FwClockModuleKind = 18;
 pub const k_fw_clock_module_memory: FwClockModuleKind = 19;
-pub const K_FW_CLOCK_MODULE_KIND_COUNT: u32 = 20;
+pub const fw_clock_module_kind_count: u32 = 20;
 
 pub const FwClockModule = extern struct {
     kind: FwClockModuleKind = 0,
@@ -475,7 +475,7 @@ pub extern fn fw_clock_ra8_iface() callconv(.c) *const FwClockIface;
 pub extern fn fw_clock_ra8_bind(clk: ?*FwClock) callconv(.c) Ra8Err;
 
 pub const FwPwmDuty = u32;
-pub const K_FW_PWM_DUTY_FULL: u32 = 65536;
+pub const fw_pwm_duty_full: u32 = 65536;
 pub const FwPwmPolarity = u8;
 pub const k_fw_pwm_pol_none: FwPwmPolarity = 0;
 pub const k_fw_pwm_pol_active_high: FwPwmPolarity = 1;

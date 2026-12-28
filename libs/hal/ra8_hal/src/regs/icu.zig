@@ -97,7 +97,3 @@ pub const Ra8IelsrMask = u32;
 pub const k_ra8_ielsr_iels_mask: Ra8IelsrMask = 0x000003FF;
 pub const k_ra8_ielsr_ir_mask: Ra8IelsrMask = 0x00010000;
 pub const k_ra8_ielsr_dtce_mask: Ra8IelsrMask = 0x01000000;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_icu_fclksel_t = Ra8IcuFclksel;
-pub const ra8_icu_irqmd_t = Ra8IcuIrqmd;

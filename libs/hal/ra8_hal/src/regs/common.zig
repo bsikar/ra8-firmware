@@ -67,9 +67,3 @@ pub const k_ra8_drive_low: Ra8PinDrive = 0;
 pub const k_ra8_drive_medium: Ra8PinDrive = 1;
 pub const k_ra8_drive_high: Ra8PinDrive = 2;
 pub const k_ra8_drive_highest: Ra8PinDrive = 3;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_level_t = Ra8Level;
-pub const ra8_pin_t = Ra8Pin;
-pub const ra8_port_pin_t = Ra8PortPin;
-pub const ra8_port_t = Ra8Port;

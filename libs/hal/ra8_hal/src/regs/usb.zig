@@ -286,6 +286,3 @@ pub const k_ra8_pipectr_bsts: Ra8UsbPipectrBit = 0x8000;
 // Non-Secure IDAU bit[28] alias bases (when targeting NS TrustZone world).
 pub const k_ra8_usb_fs0_ns_base_addr: usize = 0x50250000;
 pub const k_ra8_usb_hs0_ns_base_addr: usize = 0x50351000;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_usb_regs_t = RUsbRegs;

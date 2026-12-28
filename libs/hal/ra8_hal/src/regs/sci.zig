@@ -243,6 +243,3 @@ pub const k_ra8_sci_ffclr_default: Ra8SciFfclrDefault = 0x00000001;
 pub const Ra8SciDataMask = u32;
 pub const k_ra8_sci_rdr_mask_data8: Ra8SciDataMask = 0xFF;
 pub const k_ra8_sci_tdr_mask_data8: Ra8SciDataMask = 0xFF;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_sci_regs_t = RSciRegs;

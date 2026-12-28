@@ -47,7 +47,3 @@ pub const Ra8TsnAdcConst = i32;
 pub const k_ra8_tsn_adc_avcc_uv: Ra8TsnAdcConst = 3300000;
 pub const k_ra8_tsn_adc_full_scale: Ra8TsnAdcConst = 4096;
 pub const k_ra8_tsn_uv_per_mv: Ra8TsnAdcConst = 1000;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_tsn_cal_regs_t = RTsnCalRegs;
-pub const r_tsn_ctrl_regs_t = RTsnCtrlRegs;

@@ -162,6 +162,3 @@ pub inline fn ra8_i2c_regs(channel: u8) ?*volatile RI2cRegs {
     const base: usize = @as(usize, k_ra8_i2c0_base_addr) + (@as(usize, channel) * @as(usize, k_ra8_i2c_channel_stride));
     return @ptrFromInt(@as(usize, @intCast(base)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_i2c_regs_t = RI2cRegs;

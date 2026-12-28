@@ -102,8 +102,3 @@ pub const k_ra8_mstp_gpt0: Ra8Mstp = ((@as(u16, @intCast(k_ra8_mstp_reg_e)) << 8
 
 // Non-Secure IDAU bit[28] alias bases (when targeting NS TrustZone world).
 pub const k_ra8_mstp_ns_base_addr: usize = 0x50203000;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_mstp_regs_t = RMstpRegs;
-pub const ra8_mstp_reg_t = Ra8MstpReg;
-pub const ra8_mstp_t = Ra8Mstp;

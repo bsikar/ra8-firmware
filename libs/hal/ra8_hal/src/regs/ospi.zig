@@ -188,7 +188,3 @@ pub const k_ra8_xspi_comstt_bit_ecs_cs0: Ra8XspiComsttBit = 16;
 pub const k_ra8_xspi_comstt_bit_int_cs0: Ra8XspiComsttBit = 17;
 pub const k_ra8_xspi_comstt_bit_ecs_cs1: Ra8XspiComsttBit = 20;
 pub const k_ra8_xspi_comstt_bit_int_cs1: Ra8XspiComsttBit = 21;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_xspi_regs_t = RXspiRegs;
-pub const ra8_xspi_lio_mode_t = Ra8XspiLioMode;

@@ -27,7 +27,7 @@ pub const Ra8DmaRequest = common.Ra8DmaRequest;
 pub const ra8_dma_fake_peek_request = common.ra8_dma_fake_peek_request;
 pub const ra8_dma_dispatch_complete = common.ra8_dma_dispatch_complete;
 
-pub const RDmacChannelRegs = soc.dmac.r_dmac_channel_regs_t;
+pub const RDmacChannelRegs = soc.dmac.RDmacChannelRegs;
 pub const ra8_dmac = soc.dmac.ra8_dmac;
 
 pub const Ra8ElcEvent = common.Ra8ElcEvent;
@@ -49,7 +49,7 @@ pub const k_ra8_fake_world_attr_ns = common.k_ra8_fake_world_attr_ns;
 pub const k_ra8_fake_xspi_flash_bytes = common.k_ra8_fake_xspi_flash_bytes;
 pub const k_ra8_fake_xspi_flash_status_idle = common.k_ra8_fake_xspi_flash_status_idle;
 
-pub const RXspiRegs = soc.ospi.r_xspi_regs_t;
+pub const RXspiRegs = soc.ospi.RXspiRegs;
 pub const ra8_xspi = soc.ospi.ra8_xspi;
 pub const k_ra8_xspi_instance_count = soc.ospi.k_ra8_xspi_instance_count;
 pub const k_ra8_xspi_cdctl0_mask_trreq = soc.ospi.k_ra8_xspi_cdctl0_mask_trreq;

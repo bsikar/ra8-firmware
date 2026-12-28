@@ -283,8 +283,8 @@ fn resetDcdGlobals() void {
     state.isr_invocations = 0;
     state.isr_spurious_run = 0;
     state.dcd_irq_spurious_mask_count = 0;
-    state.host_regs_fs = std.mem.zeroes(soc.usb.r_usb_regs_t);
-    state.host_regs_hs = std.mem.zeroes(soc.usb.r_usb_regs_t);
+    state.host_regs_fs = std.mem.zeroes(soc.usb.RUsbRegs);
+    state.host_regs_hs = std.mem.zeroes(soc.usb.RUsbRegs);
     state.host_lpsts = 0x4000;
     state.host_nvic_enabled = false;
     state.host_nvic_pend_count = 0;

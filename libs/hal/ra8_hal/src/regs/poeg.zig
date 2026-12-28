@@ -20,6 +20,3 @@ pub inline fn ra8_poeg(group: u8) ?*volatile RPoegRegs {
     if (@as(u32, @intCast(@as(u16, group))) >= @as(u32, @intCast(k_ra8_poeg_group_count))) return null;
     return @ptrFromInt((@as(usize, k_ra8_poeg0_base_addr + (group) * @as(usize, @intCast(k_ra8_poeg_group_stride)))));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_poeg_regs_t = RPoegRegs;

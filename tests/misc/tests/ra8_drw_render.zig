@@ -43,7 +43,7 @@ const drw_dl_cap: usize = 32;
 const drw_dl_tiny_cap: usize = 8;
 const drw_dl_fill_cap: usize = 9;
 
-fn reg32(off: soc.drw.ra8_drw_off_t) *volatile u32 {
+fn reg32(off: soc.drw.Ra8DrwOff) *volatile u32 {
     return @ptrCast(soc.drw.ra8_drw_reg32(off));
 }
 
@@ -527,11 +527,11 @@ test "drw perf arm/read/reset" {
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), reg32(soc.drw.k_ra8_drw_off_perfcount2).*);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_perf_read(soc.drw.k_ra8_drw_perfctr_1, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_read(@as(soc.drw.ra8_drw_perfcounter_id_t, 42), &count));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_reset(@as(soc.drw.ra8_drw_perfcounter_id_t, 42)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_read(@as(soc.drw.Ra8DrwPerfcounterId, 42), &count));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_reset(@as(soc.drw.Ra8DrwPerfcounterId, 42)));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_drw_perf_arm(@as(soc.drw.ra8_drw_perftrigger_t, 0xBAD), soc.drw.k_ra8_drw_perfev_disabled),
+        c.ra8_drw_perf_arm(@as(soc.drw.Ra8DrwPerftrigger, 0xBAD), soc.drw.k_ra8_drw_perfev_disabled),
     );
 }
 
@@ -551,8 +551,8 @@ test "drw MC/DC: cache_flush + perf_arm 2-cond decisions" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_cache_flush(false, false));
 
-    const in_range: soc.drw.ra8_drw_perftrigger_t = @intCast(0);
-    const out_range: soc.drw.ra8_drw_perftrigger_t = @intCast(0xBAD);
+    const in_range: soc.drw.Ra8DrwPerftrigger = @intCast(0);
+    const out_range: soc.drw.Ra8DrwPerftrigger = @intCast(0xBAD);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_perf_arm(in_range, in_range));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_arm(out_range, in_range));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_arm(in_range, out_range));

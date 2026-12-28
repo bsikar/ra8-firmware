@@ -97,7 +97,7 @@ test "duty while stopped lands in GTCCRA and its buffer; full never matches" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_set_duty(&pwm, outOf(k_test_ch), k_test_half));
     try std.testing.expectEqual(k_test_half_cmp, reg.*.GTCCR[k_test_ccr_a]);
     try std.testing.expectEqual(k_test_half_cmp, reg.*.GTCCR[k_test_ccr_c]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_set_duty(&pwm, outOf(k_test_ch), c.K_FW_PWM_DUTY_FULL));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_set_duty(&pwm, outOf(k_test_ch), c.fw_pwm_duty_full));
     try std.testing.expectEqual(k_test_full_cmp, reg.*.GTCCR[k_test_ccr_a]);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(&pwm, outOf(k_test_ch)));
 }

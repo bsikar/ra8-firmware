@@ -22,7 +22,7 @@ const ra8_drw_test_pattern: u8 = 0xA5;
 const ra8_drw_test_perf_budget: u32 = 256;
 const ra8_drw_test_global_alpha: u8 = 0x80;
 
-fn reg32(off: soc.drw.ra8_drw_off_t) *volatile u32 {
+fn reg32(off: soc.drw.Ra8DrwOff) *volatile u32 {
     return @ptrCast(soc.drw.ra8_drw_reg32(off));
 }
 

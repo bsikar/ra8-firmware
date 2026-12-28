@@ -319,14 +319,14 @@ pub const ThermalTelemetry = struct {
 
     pub fn hottestZone(self: *const ThermalTelemetry) struct { zone: ThermalZone, temp_mc: i32 } {
         var best_z: ThermalZone = .soc_die;
-        var best_t: i32 = std.math.minInt(i32);
+        var best_temp: i32 = std.math.minInt(i32);
         for (&self.zones, 0..) |*z, idx| {
-            if (z.count > 0 and z.latest_mc > best_t) {
-                best_t = z.latest_mc;
+            if (z.count > 0 and z.latest_mc > best_temp) {
+                best_temp = z.latest_mc;
                 best_z = @fromBackingInt(@intCast(idx));
             }
         }
-        return .{ .zone = best_z, .temp_mc = best_t };
+        return .{ .zone = best_z, .temp_mc = best_temp };
     }
 };
 

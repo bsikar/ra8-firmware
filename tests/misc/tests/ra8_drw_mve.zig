@@ -18,7 +18,7 @@ const t_fill_col: u32 = 0xFF112233;
 const t_budget: u32 = 64;
 const t_max_test_px: usize = 80;
 
-fn reg32(off: soc.drw.ra8_drw_off_t) *volatile u32 {
+fn reg32(off: soc.drw.Ra8DrwOff) *volatile u32 {
     return @ptrCast(soc.drw.ra8_drw_reg32(off));
 }
 

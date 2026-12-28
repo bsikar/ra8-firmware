@@ -57,6 +57,3 @@ pub const RDocRegs = extern struct {
 pub inline fn ra8_doc() *volatile RDocRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_doc_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_doc_regs_t = RDocRegs;

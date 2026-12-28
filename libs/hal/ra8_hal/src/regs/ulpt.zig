@@ -38,6 +38,3 @@ pub inline fn ra8_ulpt(channel: u8) ?*volatile RUlptRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(k_ra8_ulpt_channel_count))) return null;
     return @ptrFromInt((@as(usize, k_ra8_ulpt0_base_addr + (channel) * @as(usize, @intCast(k_ra8_ulpt_channel_stride)))));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_ulpt_regs_t = RUlptRegs;

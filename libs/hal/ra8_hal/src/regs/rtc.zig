@@ -88,6 +88,3 @@ pub const k_ra8_rcr2_bit_cntmd: Ra8Rcr2Bit = 7;
 pub const Ra8Rcr4Bit = u8;
 pub const k_ra8_rcr4_bit_rcksel: Ra8Rcr4Bit = 0;
 pub const k_ra8_rcr4_bit_ropsel: Ra8Rcr4Bit = 7;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_rtc_regs_t = RRtcRegs;

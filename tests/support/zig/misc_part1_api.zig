@@ -444,11 +444,11 @@ pub extern fn ra8_test_fw_if_fs_vfs_init_guards(mount: ?*Ra8FsMount) callconv(.c
 pub extern fn fw_if_fs_test_directory_cursors(fs: ?*const FwFs) callconv(.c) void;
 
 // fw_os.h / fw_os_host_test.h
-pub const K_FW_OS_THREAD_STORAGE_WORDS: usize = 32;
-pub const K_FW_OS_MUTEX_STORAGE_WORDS: usize = 16;
-pub const K_FW_OS_SEM_STORAGE_WORDS: usize = 16;
-pub const K_FW_OS_WAIT_FOREVER: u32 = std.math.maxInt(u32);
-pub const K_FW_OS_NO_WAIT: u32 = 0;
+pub const fw_os_thread_storage_words: usize = 32;
+pub const fw_os_mutex_storage_words: usize = 16;
+pub const fw_os_sem_storage_words: usize = 16;
+pub const fw_os_wait_forever: u32 = std.math.maxInt(u32);
+pub const fw_os_no_wait: u32 = 0;
 
 pub const FwOsPriority = u8;
 pub const k_fw_os_priority_idle: FwOsPriority = 0;
@@ -457,15 +457,15 @@ pub const k_fw_os_priority_normal: FwOsPriority = 2;
 pub const k_fw_os_priority_high: FwOsPriority = 3;
 
 pub const FwOsThread = extern struct {
-    storage: [K_FW_OS_THREAD_STORAGE_WORDS]u64 = @splat(0),
+    storage: [fw_os_thread_storage_words]u64 = @splat(0),
 };
 
 pub const FwOsMutex = extern struct {
-    storage: [K_FW_OS_MUTEX_STORAGE_WORDS]u64 = @splat(0),
+    storage: [fw_os_mutex_storage_words]u64 = @splat(0),
 };
 
 pub const FwOsSem = extern struct {
-    storage: [K_FW_OS_SEM_STORAGE_WORDS]u64 = @splat(0),
+    storage: [fw_os_sem_storage_words]u64 = @splat(0),
 };
 
 pub const FwOsIrqKey = u32;
@@ -637,10 +637,10 @@ pub const k_ra8_isr_slot_none: u16 = 0xFFFF;
 pub const Ra8IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
 
 pub extern fn ra8_isr_init() callconv(.c) Ra8Err;
-pub extern fn ra8_isr_register(event: soc.elc.ra8_elc_event_t, handler: Ra8IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) callconv(.c) Ra8Err;
-pub extern fn ra8_isr_unregister(event: soc.elc.ra8_elc_event_t) callconv(.c) Ra8Err;
-pub extern fn ra8_isr_lookup_slot(event: soc.elc.ra8_elc_event_t, out_slot: ?*u16) callconv(.c) Ra8Err;
-pub extern fn ra8_fake_irq_fire(event: soc.elc.ra8_elc_event_t) callconv(.c) Ra8Err;
+pub extern fn ra8_isr_register(event: soc.elc.Ra8ElcEvent, handler: Ra8IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_isr_unregister(event: soc.elc.Ra8ElcEvent) callconv(.c) Ra8Err;
+pub extern fn ra8_isr_lookup_slot(event: soc.elc.Ra8ElcEvent, out_slot: ?*u16) callconv(.c) Ra8Err;
+pub extern fn ra8_fake_irq_fire(event: soc.elc.Ra8ElcEvent) callconv(.c) Ra8Err;
 
 pub const Ra8ExceptionFrame = extern struct {
     r0: u32 = 0,
@@ -935,7 +935,7 @@ pub const k_fw_clock_module_crypto: FwClockModuleKind = 16;
 pub const k_fw_clock_module_rtc: FwClockModuleKind = 17;
 pub const k_fw_clock_module_watchdog: FwClockModuleKind = 18;
 pub const k_fw_clock_module_memory: FwClockModuleKind = 19;
-pub const K_FW_CLOCK_MODULE_KIND_COUNT: u32 = 20;
+pub const fw_clock_module_kind_count: u32 = 20;
 
 pub const FwClockModule = extern struct {
     kind: FwClockModuleKind = 0,
@@ -1254,11 +1254,11 @@ pub extern fn ra8_ble_set_advertising_enable(enable: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_ble_scan_start(active: u8, interval: u16, window: u16) callconv(.c) Ra8Err;
 
 // ---- ra8_crc.h -------------------------------------------------------------
-pub extern fn ra8_crc_init(poly: soc.crc.ra8_crc_poly_t) callconv(.c) Ra8Err;
+pub extern fn ra8_crc_init(poly: soc.crc.Ra8CrcPoly) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_compute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_reset() callconv(.c) void;
 pub extern fn ra8_crc_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_crc_set_poly(poly: soc.crc.ra8_crc_poly_t) callconv(.c) Ra8Err;
+pub extern fn ra8_crc_set_poly(poly: soc.crc.Ra8CrcPoly) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_get_status(out_poly: ?*u8) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_enter_stop() callconv(.c) Ra8Err;
 pub extern fn ra8_crc_exit_stop() callconv(.c) Ra8Err;
@@ -1297,7 +1297,7 @@ pub extern fn ra8_i2c_init(channel: u8, cfg: ?*const Ra8I2cCfg) callconv(.c) Ra8
 pub extern fn ra8_i2c_write(channel: u8, peripheral_7b: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) Ra8Err;
 pub extern fn ra8_i2c_peripheral_init(channel: u8, cfg: ?*const Ra8I2cPeripheralCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_i2c_peripheral_deinit(channel: u8) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_i2c_internal_target_drain_rx(reg: ?*volatile soc.i2c.r_i2c_regs_t, buf: ?[*]u8, capacity: u32, out_count: ?*u32) callconv(.c) Ra8Err;
+pub extern fn priv_ra8_i2c_internal_target_drain_rx(reg: ?*volatile soc.i2c.RI2cRegs, buf: ?[*]u8, capacity: u32, out_count: ?*u32) callconv(.c) Ra8Err;
 
 // ---- fw_arena.h / fw_gfx.h / fw_jpeg_sw.h ----------------------------------
 pub const k_ra8_arena_slot_cap: u32 = 16;
@@ -1547,7 +1547,7 @@ pub extern fn ra8_ceu_capture_stop() callconv(.c) Ra8Err;
 pub const Ra8DrwConfig = extern struct {
     framebuffer_addr: usize = 0,
     pitch_px: u16 = 0,
-    format: soc.drw.ra8_drw_writeformat_t = 0,
+    format: soc.drw.Ra8DrwWriteformat = 0,
     enable_caches: bool = false,
     enable_buffered_writes: bool = false,
 };
@@ -1579,7 +1579,7 @@ pub const Ra8DrwTexture = extern struct {
     pitch_px: u16 = 0,
     u_mask: u16 = 0,
     v_mask: u32 = 0,
-    format: soc.drw.ra8_drw_readformat_t = 0,
+    format: soc.drw.Ra8DrwReadformat = 0,
     clamp_x: bool = false,
     clamp_y: bool = false,
     filter_x: bool = false,
@@ -1589,7 +1589,7 @@ pub const Ra8DrwTexture = extern struct {
     enable_color_key: bool = false,
     color_key_rgb: u32 = 0,
     enable_rle: bool = false,
-    rle_pixel_width: soc.drw.ra8_drw_rlepixel_t = 0,
+    rle_pixel_width: soc.drw.Ra8DrwRlepixel = 0,
     clut_offset: u8 = 0,
 };
 
@@ -1646,9 +1646,9 @@ pub extern fn ra8_drw_blit_textured_rect(rect: ?*const Ra8DrwRect) callconv(.c) 
 pub extern fn ra8_drw_draw_line(line: ?*const Ra8DrwLine) callconv(.c) Ra8Err;
 pub extern fn ra8_drw_draw_triangle(tri: ?*const Ra8DrwTriangle) callconv(.c) Ra8Err;
 pub extern fn ra8_drw_run_dlist(dlist_addr: ?[*]const u32) callconv(.c) Ra8Err;
-pub extern fn ra8_drw_perf_arm(event_ctr1: soc.drw.ra8_drw_perftrigger_t, event_ctr2: soc.drw.ra8_drw_perftrigger_t) callconv(.c) Ra8Err;
-pub extern fn ra8_drw_perf_read(id: soc.drw.ra8_drw_perfcounter_id_t, out: ?*u32) callconv(.c) Ra8Err;
-pub extern fn ra8_drw_perf_reset(id: soc.drw.ra8_drw_perfcounter_id_t) callconv(.c) Ra8Err;
+pub extern fn ra8_drw_perf_arm(event_ctr1: soc.drw.Ra8DrwPerftrigger, event_ctr2: soc.drw.Ra8DrwPerftrigger) callconv(.c) Ra8Err;
+pub extern fn ra8_drw_perf_read(id: soc.drw.Ra8DrwPerfcounterId, out: ?*u32) callconv(.c) Ra8Err;
+pub extern fn ra8_drw_perf_reset(id: soc.drw.Ra8DrwPerfcounterId) callconv(.c) Ra8Err;
 
 // DFU, Decompression Limits, Comic, EPUB, and Miniz
 // ---- ra8_dfu.h -------------------------------------------------------------

@@ -114,12 +114,12 @@ pub const s_ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
 };
 
 // ---- SoC DRW registers & HAL (`ra8_regs.drw`, `ra8_drw.h`) ------------------
-pub const Ra8DrwOff = soc.drw.ra8_drw_off_t;
+pub const Ra8DrwOff = soc.drw.Ra8DrwOff;
 pub const k_ra8_drw_off_color1 = soc.drw.k_ra8_drw_off_color1;
 pub const k_ra8_drw_off_lustart = soc.drw.k_ra8_drw_off_lustart;
 pub const k_ra8_drw_off_lvstarti = soc.drw.k_ra8_drw_off_lvstarti;
 pub const k_ra8_drw_off_lvyaddi = soc.drw.k_ra8_drw_off_lvyaddi;
-pub const Ra8DrwWriteformat = soc.drw.ra8_drw_writeformat_t;
+pub const Ra8DrwWriteformat = soc.drw.Ra8DrwWriteformat;
 pub const k_ra8_drw_writefmt_rgb565 = soc.drw.k_ra8_drw_writefmt_rgb565;
 pub const ra8_drw_reg32 = soc.drw.ra8_drw_reg32;
 
@@ -143,7 +143,7 @@ pub extern fn ra8_drw_init(cfg: ?*const Ra8DrwConfig) callconv(.c) Ra8Err;
 pub extern fn ra8_drw_fill_rect(rect: ?*const Ra8DrwRect) callconv(.c) Ra8Err;
 
 // ---- SoC SPI registers, HAL, and IO bus (`ra8_regs.spi`, `ra8_spi.h`) -------
-pub const RSpiRegs = soc.spi.r_spi_regs_t;
+pub const RSpiRegs = soc.spi.RSpiRegs;
 pub const k_ra8_spsr_mask_sprf = soc.spi.k_ra8_spsr_mask_sprf;
 pub const k_ra8_spsr_mask_sptef = soc.spi.k_ra8_spsr_mask_sptef;
 
@@ -181,7 +181,7 @@ pub const Ra8IoSpiBus = extern struct {
 pub extern fn ra8_io_spi_bus_as_ops(bus: ?*const Ra8IoSpiBus, out: ?*Ra8SpiBusOps) callconv(.c) Ra8Err;
 
 // ---- SoC I3C-I2C registers, HAL, IO bus, and Touch (`ra8_touch.h`) ---------
-pub const RI3cI2cRegs = soc.i3c_i2c.r_i3c_i2c_regs_t;
+pub const RI3cI2cRegs = soc.i3c_i2c.RI3cI2cRegs;
 pub const k_ra8_i3c_i2c_msk_bcst_bfref = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
 pub const k_ra8_i3c_i2c_msk_ntst_rdbff0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
 pub const k_ra8_i3c_i2c_msk_ntst_tdbef0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0;

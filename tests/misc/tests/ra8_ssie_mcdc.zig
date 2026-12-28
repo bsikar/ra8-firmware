@@ -16,7 +16,7 @@ const ssie_mcdc_dir_bad: c.Ra8SsieDir = 5;
 var txbuf: [4]u32 = @splat(0);
 var rxbuf: [4]u32 = @splat(0);
 
-fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
+fn ssieRegs(ch: u8) *volatile soc.ssie.RSsieRegs {
     return @ptrCast(soc.ssie.ra8_ssie(ch).?);
 }
 

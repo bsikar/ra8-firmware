@@ -14,7 +14,7 @@ const cov_cmd: u8 = 0x10;
 
 var state_bus: c.Ra8IoI2cBus = .{};
 
-fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.r_i3c_i2c_regs_t {
+fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.RI3cI2cRegs {
     return @ptrCast(soc.i3c_i2c.i3c_i2c_regs(ch).?);
 }
 

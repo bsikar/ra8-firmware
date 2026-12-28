@@ -332,18 +332,18 @@ pub const k_ra8_core_scb_ns_base_addr = common.k_ra8_core_scb_ns_base_addr;
 // Re-exports from ra8_regs (register structs, bit masks, accessors)
 
 // ---- soc.cgc ---------------------------------------------------------------
-pub const Ra8Plodiv = soc.cgc.ra8_plodiv_t;
+pub const Ra8Plodiv = soc.cgc.Ra8Plodiv;
 pub const k_ra8_plodiv_div4 = soc.cgc.k_ra8_plodiv_div4;
 
 // ---- soc.ipc ---------------------------------------------------------------
-pub const Ra8IpcCoreId = soc.ipc.ra8_ipc_core_id_t;
+pub const Ra8IpcCoreId = soc.ipc.Ra8IpcCoreId;
 pub const k_ra8_ipc_core_cpu0 = soc.ipc.k_ra8_ipc_core_cpu0;
 
 // ---- soc.lpm ---------------------------------------------------------------
-pub const Ra8LpmDcssmode = soc.lpm.ra8_lpm_dcssmode_t;
-pub const Ra8LpmSscr1Ss2lp = soc.lpm.ra8_lpm_sscr1_ss2lp_t;
-pub const Ra8LpmDpsierIdx = soc.lpm.ra8_lpm_dpsier_idx_t;
-pub const Ra8SleepMode = soc.lpm.ra8_sleep_mode_t;
+pub const Ra8LpmDcssmode = soc.lpm.Ra8LpmDcssmode;
+pub const Ra8LpmSscr1Ss2lp = soc.lpm.Ra8LpmSscr1Ss2lp;
+pub const Ra8LpmDpsierIdx = soc.lpm.Ra8LpmDpsierIdx;
+pub const Ra8SleepMode = soc.lpm.Ra8SleepMode;
 pub const k_ra8_lpm_dcssmode_128us = soc.lpm.k_ra8_lpm_dcssmode_128us;
 pub const k_ra8_lpm_dpsier2_drtcaie_mask = soc.lpm.k_ra8_lpm_dpsier2_drtcaie_mask;
 pub const k_ra8_lpm_dpsier2_off = soc.lpm.k_ra8_lpm_dpsier2_off;
@@ -382,13 +382,13 @@ pub const k_ra8_prcr_lock_all = soc.system.k_ra8_prcr_lock_all;
 pub const ra8_sys_oscsf = soc.system.ra8_sys_oscsf;
 
 // ---- soc.mpu ---------------------------------------------------------------
-pub const RMpuRegs = soc.mpu.r_mpu_regs_t;
+pub const RMpuRegs = soc.mpu.RMpuRegs;
 pub const ra8_mpu_regs = soc.mpu.ra8_mpu_regs;
 pub const k_ra8_mpu_ctrl_enable = soc.mpu.k_ra8_mpu_ctrl_enable;
 pub const k_ra8_mpu_ctrl_privdefena = soc.mpu.k_ra8_mpu_ctrl_privdefena;
 
 // ---- soc.ospi / soc.rtc / soc.sci / soc.spi / soc.ssie / soc.usb -----------
-pub const Ra8XspiLioMode = soc.ospi.ra8_xspi_lio_mode_t;
+pub const Ra8XspiLioMode = soc.ospi.Ra8XspiLioMode;
 pub const k_ra8_xspi_lio_1s1s1s = soc.ospi.k_ra8_xspi_lio_1s1s1s;
 pub const ra8_rtc = soc.rtc.ra8_rtc;
 pub const k_ra8_sci_csr_bit_tdre = soc.sci.k_ra8_sci_csr_bit_tdre;

@@ -341,7 +341,3 @@ pub const k_ra8_canfd_tdc_offset_max: Ra8CanfdTdcLimits = 127;
 
 pub const Ra8FdstsMask = u32;
 pub const k_ra8_fdsts_mask_tdcr: Ra8FdstsMask = 0xFF;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_canfd_t = RCanfd;
-pub const ra8_ctms_mode_t = Ra8CtmsMode;

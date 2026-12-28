@@ -106,7 +106,3 @@ pub inline fn ra8_wdt_refresh_instance(which: Ra8WdtInstance) void {
     w.WDTRR = k_ra8_wdt_refresh_a;
     w.WDTRR = k_ra8_wdt_refresh_b;
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_wdt_regs_t = RWdtRegs;
-pub const ra8_wdt_instance_t = Ra8WdtInstance;

@@ -45,6 +45,3 @@ pub const k_ra8_elc_event_pdm_dat0: Ra8ElcEvent = 0x0BF;
 pub const k_ra8_elc_event_pdm_dat1: Ra8ElcEvent = 0x0C0;
 pub const k_ra8_elc_event_pdm_dat2: Ra8ElcEvent = 0x0C1;
 pub const k_ra8_elc_event_usbhs_int_resume: Ra8ElcEvent = 0x2C3;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_elc_event_t = Ra8ElcEvent;

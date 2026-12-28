@@ -63,6 +63,3 @@ pub const k_ra8_npu_event_irq: Ra8NpuEvent = 0x067;
 pub inline fn ra8_npu_reg(byte_off: u32) *volatile u32 {
     return @ptrFromInt(@as(usize, (k_ra8_npu_base_addr + byte_off)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_npu_region_idx_t = Ra8NpuRegionIdx;

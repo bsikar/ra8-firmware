@@ -18,7 +18,7 @@ const ra8_crc_test_len: u32 = 4;
 
 const payload = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
 
-fn computeWithPreseededResult(poly: soc.crc.ra8_crc_poly_t, preset: u32) !u32 {
+fn computeWithPreseededResult(poly: soc.crc.Ra8CrcPoly, preset: u32) !u32 {
     _ = c.ra8_crc_init(poly);
     const reg = soc.crc.ra8_crc();
     reg.*.dor.CRCDOR = preset;

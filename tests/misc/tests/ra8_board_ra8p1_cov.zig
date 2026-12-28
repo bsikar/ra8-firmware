@@ -41,7 +41,7 @@ const Ra8p1Mock = struct {
     last_pull: c.Ra8PinPull = 0,
     icu_irq: u8 = 0,
     icu_cfg: c.Ra8IcuIrqCfg = .{},
-    isr_event: soc.elc.ra8_elc_event_t = 0,
+    isr_event: soc.elc.Ra8ElcEvent = 0,
     isr_handler: c.Ra8IsrHandler = null,
     isr_ctx: ?*anyopaque = null,
     isr_priority: u8 = 0,
@@ -115,7 +115,7 @@ export fn __wrap_ra8_icu_configure_irq_pin(irq_num: u8, cfg: ?*const c.Ra8IcuIrq
 }
 
 export fn __wrap_ra8_isr_register(
-    event: soc.elc.ra8_elc_event_t,
+    event: soc.elc.Ra8ElcEvent,
     handler: c.Ra8IsrHandler,
     ctx: ?*anyopaque,
     priority: u8,

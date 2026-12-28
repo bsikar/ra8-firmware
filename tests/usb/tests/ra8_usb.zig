@@ -59,20 +59,20 @@ fn prepCb() void {
     usb_cb_last_mask = 0;
 }
 
-fn usbCfifoh(reg: ?*volatile soc.usb.r_usb_regs_t) *volatile u16 {
+fn usbCfifoh(reg: ?*volatile soc.usb.RUsbRegs) *volatile u16 {
     return @ptrFromInt(@intFromPtr(&reg.?.*.CFIFO) + 2);
 }
 
-fn usbCfifohh(reg: ?*volatile soc.usb.r_usb_regs_t) *volatile u8 {
+fn usbCfifohh(reg: ?*volatile soc.usb.RUsbRegs) *volatile u8 {
     return @ptrFromInt(@intFromPtr(&reg.?.*.CFIFO) + 3);
 }
 
-fn usbCfifo32(reg: ?*volatile soc.usb.r_usb_regs_t) *volatile u32 {
+fn usbCfifo32(reg: ?*volatile soc.usb.RUsbRegs) *volatile u32 {
     return @ptrFromInt(@intFromPtr(&reg.?.*.CFIFO));
 }
 
 fn assertHsTailRead(
-    hreg: ?*volatile soc.usb.r_usb_regs_t,
+    hreg: ?*volatile soc.usb.RUsbRegs,
     pipe_bit: u16,
     word: u32,
     tail: u16,

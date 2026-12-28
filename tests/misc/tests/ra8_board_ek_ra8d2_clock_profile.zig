@@ -74,7 +74,7 @@ test "board clock profile: unwired kinds are refused" {
 
 test "board clock profile: count agrees with translation" {
     var k: u32 = 0;
-    while (k < c.K_FW_CLOCK_MODULE_KIND_COUNT) : (k += 1) {
+    while (k < c.fw_clock_module_kind_count) : (k += 1) {
         const kind: c.FwClockModuleKind = @intCast(k);
         const count = c.ra8_board_clock_profile_count(kind);
         var i: u8 = 0;
@@ -90,10 +90,10 @@ test "board clock profile: count agrees with translation" {
 test "board clock profile: kind bounds" {
     try assertUnwired(c.k_fw_clock_module_none, 0);
     try std.testing.expectEqual(@as(u8, 0), c.ra8_board_clock_profile_count(c.k_fw_clock_module_none));
-    try assertUnwired(c.K_FW_CLOCK_MODULE_KIND_COUNT, 0);
+    try assertUnwired(c.fw_clock_module_kind_count, 0);
     try std.testing.expectEqual(
         @as(u8, 0),
-        c.ra8_board_clock_profile_count(c.K_FW_CLOCK_MODULE_KIND_COUNT),
+        c.ra8_board_clock_profile_count(c.fw_clock_module_kind_count),
     );
 }
 

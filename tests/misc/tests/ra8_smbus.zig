@@ -23,7 +23,7 @@ var alert_addr: u8 = 0;
 var alert_stat: u8 = 0;
 var alert_ctx: ?*anyopaque = null;
 
-fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.r_i3c_i2c_regs_t {
+fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.RI3cI2cRegs {
     return @ptrCast(soc.i3c_i2c.i3c_i2c_regs(ch).?);
 }
 

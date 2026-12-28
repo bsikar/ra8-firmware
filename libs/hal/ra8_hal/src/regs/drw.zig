@@ -286,11 +286,3 @@ pub const k_ra8_drw_colorize_copy_color2: Ra8DrwColorizeCopy = 0xFFFFFFFF;
 pub inline fn ra8_drw_reg32(off: Ra8DrwOff) *volatile u32 {
     return @ptrFromInt(@as(usize, (k_ra8_drw_base_addr + @as(u16, off))));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_drw_off_t = Ra8DrwOff;
-pub const ra8_drw_perfcounter_id_t = Ra8DrwPerfcounterId;
-pub const ra8_drw_perftrigger_t = Ra8DrwPerftrigger;
-pub const ra8_drw_readformat_t = Ra8DrwReadformat;
-pub const ra8_drw_rlepixel_t = Ra8DrwRlepixel;
-pub const ra8_drw_writeformat_t = Ra8DrwWriteformat;

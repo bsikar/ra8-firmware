@@ -307,6 +307,3 @@ pub inline fn ra8_mipi_csi_vc_off(base: Ra8MipiCsiOff, vc: u8) Ra8MipiCsiOff {
 pub inline fn ra8_mipi_csi_dl_off(base: Ra8MipiCsiOff, lane: u8) Ra8MipiCsiOff {
     return @intCast(@as(u16, @intCast(base)) + (@as(u16, lane) * @as(u16, @intCast(k_ra8_mipi_csi_dl_stride))));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_mipi_csi_vlsien_t = Ra8MipiCsiVlsien;

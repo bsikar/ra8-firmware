@@ -46,13 +46,13 @@ test "fw_os mutex: lock, contention, ownership" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
 
     var raw: c.FwOsMutex = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_mutex_lock(&raw, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_mutex_lock(&raw, c.fw_os_no_wait));
     try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_os_mutex_unlock(&mutex));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_WAIT_FOREVER));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_wait_forever));
 
-    try std.testing.expectEqual(c.k_ra8_err_would_block, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_err_would_block, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
     try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_mutex_lock(&mutex, test_sleep_ms));
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_WAIT_FOREVER));
+    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_mutex_lock(&mutex, c.fw_os_wait_forever));
 
     try std.testing.expectEqual(c.k_ra8_err_busy, c.fw_os_mutex_deinit(&mutex));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_unlock(&mutex));
@@ -63,8 +63,8 @@ test "fw_os mutex: recursive depth" {
     var mutex: c.FwOsMutex = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, true));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_NO_WAIT));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_unlock(&mutex));
     try std.testing.expectEqual(c.k_ra8_err_busy, c.fw_os_mutex_deinit(&mutex));
@@ -76,21 +76,21 @@ test "fw_os mutex: recursive depth" {
 
 test "fw_os semaphore: counts and empty waits" {
     var sem: c.FwOsSem = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_sem_take(null, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_sem_take(null, c.fw_os_no_wait));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_init(&sem, test_sem_initial));
 
     var raw: c.FwOsSem = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_sem_take(&raw, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_sem_take(&raw, c.fw_os_no_wait));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.K_FW_OS_NO_WAIT));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.K_FW_OS_WAIT_FOREVER));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_wait_forever));
 
-    try std.testing.expectEqual(c.k_ra8_err_would_block, c.fw_os_sem_take(&sem, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_err_would_block, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
     try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_sem_take(&sem, test_sleep_ms));
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_sem_take(&sem, c.K_FW_OS_WAIT_FOREVER));
+    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_sem_take(&sem, c.fw_os_wait_forever));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_give(&sem));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_deinit(&sem));
 }
 
@@ -262,13 +262,13 @@ test "fw_os host: a forced failure hits only the call it names" {
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_unlock(&mutex));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_init(&sem, 1));
     try std.testing.expect(c.fw_os_host_test_failure_armed());
 
-    try std.testing.expectEqual(c.k_ra8_err_rtos_semaphore, c.fw_os_sem_take(&sem, c.K_FW_OS_NO_WAIT));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.K_FW_OS_NO_WAIT));
+    try std.testing.expectEqual(c.k_ra8_err_rtos_semaphore, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_deinit(&sem));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_deinit(&mutex));

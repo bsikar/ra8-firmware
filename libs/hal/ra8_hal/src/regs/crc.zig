@@ -40,6 +40,3 @@ pub const RCrcRegs = extern struct {
 pub inline fn ra8_crc() *volatile RCrcRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_crc_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_crc_poly_t = Ra8CrcPoly;

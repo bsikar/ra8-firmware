@@ -49,6 +49,3 @@ pub inline fn ra8_acmphs(channel: u8) ?*volatile RAcmphsRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(k_ra8_acmphs_channel_count))) return null;
     return @ptrFromInt((@as(usize, k_ra8_acmphs0_base_addr + (channel) * @as(usize, @intCast(k_ra8_acmphs_channel_stride)))));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_acmphs_regs_t = RAcmphsRegs;
