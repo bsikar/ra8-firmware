@@ -7,7 +7,7 @@ const c = @import("security_api");
 
 test "rsip sha256_update data span (MC/DC)" {
     const data: u8 = 0;
-    var ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var ctx: c.Ra8RsipSha256Ctx = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&ctx));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&ctx, @ptrCast(&data), 1));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&ctx, null, 0));
@@ -17,9 +17,9 @@ test "rsip sha256_update data span (MC/DC)" {
 test "rsip sha256_update length overflow (MC/DC)" {
     const max_bytes: u64 = std.math.maxInt(u64) / 8;
     const data: u8 = 0;
-    var below = std.mem.zeroes(c.Ra8RsipSha256Ctx);
-    var at = std.mem.zeroes(c.Ra8RsipSha256Ctx);
-    var above = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var below: c.Ra8RsipSha256Ctx = .{};
+    var at: c.Ra8RsipSha256Ctx = .{};
+    var above: c.Ra8RsipSha256Ctx = .{};
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&below));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&at));
@@ -36,8 +36,8 @@ test "rsip sha256_update length overflow (MC/DC)" {
 
 test "rsip sha256_update partial block loop (MC/DC)" {
     const data: u8 = 0;
-    var empty = std.mem.zeroes(c.Ra8RsipSha256Ctx);
-    var partial = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var empty: c.Ra8RsipSha256Ctx = .{};
+    var partial: c.Ra8RsipSha256Ctx = .{};
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&empty));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&partial));

@@ -8,9 +8,9 @@
 const std = @import("std");
 const c = @import("net_api");
 
-const k_l3_mtu_bytes: u16 = 1500;
-const k_test_l3_dst_ip: u32 = 0xC0A80100; // 192.168.1.0 in net order.
-const k_test_l3_mask: u32 = 0xFFFFFF00;
+const l3_mtu_bytes: u16 = 1500;
+const test_l3_dst_ip: u32 = 0xC0A80100; // 192.168.1.0 in net order.
+const test_l3_mask: u32 = 0xFFFFFF00;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -24,9 +24,9 @@ test "open rejects NULL cfg" {
 
 test "open rejects zero port_count or mtu_bytes" {
     prep();
-    var cfg = std.mem.zeroes(c.Ra8Layer3SwitchCfg);
+    var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 0;
-    cfg.mtu_bytes = k_l3_mtu_bytes;
+    cfg.mtu_bytes = l3_mtu_bytes;
     cfg.promiscuous = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_layer3_switch_open(&cfg));
 
@@ -37,7 +37,7 @@ test "open rejects zero port_count or mtu_bytes" {
 
 test "open / close lifecycle" {
     prep();
-    var cfg = std.mem.zeroes(c.Ra8Layer3SwitchCfg);
+    var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 4;
     cfg.mtu_bytes = 1500;
     cfg.promiscuous = 0;
@@ -49,14 +49,14 @@ test "open / close lifecycle" {
 
 test "route_add validates and refuses on placeholder" {
     prep();
-    var route = std.mem.zeroes(c.Ra8Layer3SwitchRoute);
-    route.dst_ip = k_test_l3_dst_ip;
-    route.mask = k_test_l3_mask;
+    var route: c.Ra8Layer3SwitchRoute = .{};
+    route.dst_ip = test_l3_dst_ip;
+    route.mask = test_l3_mask;
     route.egress_port = 1;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_layer3_switch_route_add(null));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_layer3_switch_route_add(&route));
 
-    var cfg = std.mem.zeroes(c.Ra8Layer3SwitchCfg);
+    var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 4;
     cfg.mtu_bytes = 1500;
     cfg.promiscuous = 0;
@@ -68,16 +68,16 @@ test "route_delete state-checked" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        c.ra8_layer3_switch_route_delete(k_test_l3_dst_ip, k_test_l3_mask),
+        c.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
     );
-    var cfg = std.mem.zeroes(c.Ra8Layer3SwitchCfg);
+    var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 4;
     cfg.mtu_bytes = 1500;
     cfg.promiscuous = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_layer3_switch_open(&cfg));
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.ra8_layer3_switch_route_delete(k_test_l3_dst_ip, k_test_l3_mask),
+        c.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
     );
 }
 
@@ -88,7 +88,7 @@ test "status_get null + reflects state" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_layer3_switch_status_get(null, &pr));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_layer3_switch_status_get(&op, null));
 
-    var cfg = std.mem.zeroes(c.Ra8Layer3SwitchCfg);
+    var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 2;
     cfg.mtu_bytes = 9000;
     cfg.promiscuous = 1;

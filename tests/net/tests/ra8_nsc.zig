@@ -8,10 +8,10 @@ const std = @import("std");
 const c = @import("net_api");
 const ra8_io = @import("ra8_io");
 
-const k_t_buf_cap: usize = 64;
-const k_t_mask_unset: u32 = 0xDEAD;
+const t_buf_cap: usize = 64;
+const t_mask_unset: u32 = 0xDEAD;
 
-const s_test_mac: c.Ra8NetPalMac = .{
+const test_mac: c.Ra8NetPalMac = .{
     .bytes = .{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 },
 };
 
@@ -27,7 +27,7 @@ test "ra8_nsc_xspi_read: arg validation + model-flash forward" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
 
-    var buf: [k_t_buf_cap]u8 = @splat(0);
+    var buf: [t_buf_cap]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_xspi_read(0, null, 64));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_nsc_xspi_read(0, &buf, 0));
     try std.testing.expectEqual(
@@ -43,16 +43,16 @@ test "ra8_nsc_xspi_status: forwards to ra8_xspi" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
 
-    var mask: u32 = k_t_mask_unset;
+    var mask: u32 = t_mask_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_xspi_status(0, &mask));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_xspi_status(0, null));
 }
 
 test "ra8_nsc_eth_send: arg validation" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&s_test_mac));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&test_mac));
 
-    const frame: [k_t_buf_cap]u8 = @splat(0);
+    const frame: [t_buf_cap]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_eth_send(null, 64));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_nsc_eth_send(&frame, 0));
     try std.testing.expectEqual(
@@ -65,7 +65,7 @@ test "ra8_nsc_eth_send: arg validation" {
 
 test "ra8_nsc_eth_recv: arg validation" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&s_test_mac));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&test_mac));
 
     var buf: [c.k_ra8_nsc_eth_frame_max]u8 = @splat(0);
     var len: u16 = @intCast(c.k_ra8_nsc_eth_frame_max);
@@ -82,15 +82,15 @@ test "ra8_nsc_eth_recv: arg validation" {
 
 test "ra8_nsc_eth: bound seam forwards through ra8_io_netif" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&s_test_mac));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&test_mac));
 
-    var netif = std.mem.zeroes(c.Ra8IoNetif);
+    var netif: c.Ra8IoNetif = .{};
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.netif_net_pal.ra8_io_netif_bind_net_pal(@ptrCast(&netif)));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_eth_bind(&netif));
 
-    var frame: [k_t_buf_cap]u8 = @splat(0);
+    var frame: [t_buf_cap]u8 = @splat(0);
     frame[0] = 0x5A;
-    frame[k_t_buf_cap - 1] = 0xA5;
+    frame[t_buf_cap - 1] = 0xA5;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_eth_send(&frame, @intCast(frame.len)));
 
     var buf: [c.k_ra8_nsc_eth_frame_max]u8 = @splat(0);
@@ -98,7 +98,7 @@ test "ra8_nsc_eth: bound seam forwards through ra8_io_netif" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_eth_recv(&buf, &len));
     try std.testing.expectEqual(@as(u16, @intCast(frame.len)), len);
     try std.testing.expectEqual(@as(u8, 0x5A), buf[0]);
-    try std.testing.expectEqual(@as(u8, 0xA5), buf[k_t_buf_cap - 1]);
+    try std.testing.expectEqual(@as(u8, 0xA5), buf[t_buf_cap - 1]);
 
     len = @intCast(c.k_ra8_nsc_eth_frame_max);
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_nsc_eth_recv(&buf, &len));
@@ -139,7 +139,7 @@ test "ra8_nsc_periph_init: idempotent" {
 test "ra8_nsc panel backlight and switch veneers" {
     prep();
 
-    var caps = std.mem.zeroes(c.Ra8NscBacklightCaps);
+    var caps: c.Ra8NscBacklightCaps = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_backlight_get_caps(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_backlight_get_caps(&caps));
     try std.testing.expectEqual(@as(u8, 0), caps.min_pct);
@@ -166,7 +166,7 @@ test "ra8_nsc panel backlight and switch veneers" {
 
     // Touch veneers
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_board_touch_open(null));
-    var pts: [1]c.Ra8NscTouchPoint = .{std.mem.zeroes(c.Ra8NscTouchPoint)};
+    var pts: [1]c.Ra8NscTouchPoint = .{c.Ra8NscTouchPoint{}};
     var got_pts: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_touch_read(null, 1, &got_pts));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_touch_read(&pts, 1, null));

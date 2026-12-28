@@ -11,7 +11,7 @@ const jpeg_huff_symbol: u8 = 0x42;
 test "jpeg_sw_cov br_fill: empty buffer sets had_eoi" {
     c.ra8_fake_mmap_reset();
     var br: c.FwJpegBitreader = .{};
-    const r = c.priv_jpeg_sw_br_get_bits(&br, 8);
+    const r = c.jpeg_sw_br_get_bits(&br, 8);
     try std.testing.expectEqual(@as(i32, -1), r);
     try std.testing.expectEqual(@as(u8, 1), br.had_eoi);
 }
@@ -23,7 +23,7 @@ test "jpeg_sw_cov br_fill: 0xFF at end-of-stream sets had_eoi" {
         .buf = &buf,
         .len = buf.len,
     };
-    const r = c.priv_jpeg_sw_br_get_bits(&br, 1);
+    const r = c.jpeg_sw_br_get_bits(&br, 1);
     try std.testing.expectEqual(@as(i32, -1), r);
     try std.testing.expectEqual(@as(u8, 1), br.had_eoi);
 }
@@ -35,7 +35,7 @@ test "jpeg_sw_cov br_get_bits: refill branch succeeds (line 161)" {
         .buf = &buf,
         .len = buf.len,
     };
-    const r = c.priv_jpeg_sw_br_get_bits(&br, 4);
+    const r = c.jpeg_sw_br_get_bits(&br, 4);
     try std.testing.expectEqual(@as(i32, 0), r);
 }
 
@@ -43,7 +43,7 @@ test "jpeg_sw_cov htab_decode: empty stream -> return -1 (line 264)" {
     c.ra8_fake_mmap_reset();
     const h: c.FwJpegHtab = .{};
     var br: c.FwJpegBitreader = .{};
-    const r = c.priv_jpeg_sw_htab_decode(&br, &h);
+    const r = c.jpeg_sw_htab_decode(&br, &h);
     try std.testing.expectEqual(@as(i32, -1), r);
 }
 
@@ -52,7 +52,7 @@ test "jpeg_sw_cov htab_decode: j >= total -> return -1 (line 276)" {
     var h: c.FwJpegHtab = .{};
     h.bits[0] = 1;
     h.vals[0] = jpeg_huff_symbol;
-    c.priv_jpeg_sw_htab_build(&h);
+    c.jpeg_sw_htab_build(&h);
     h.total = 0;
 
     const buf = [_]u8{0};
@@ -60,35 +60,35 @@ test "jpeg_sw_cov htab_decode: j >= total -> return -1 (line 276)" {
         .buf = &buf,
         .len = buf.len,
     };
-    const r = c.priv_jpeg_sw_htab_decode(&br, &h);
+    const r = c.jpeg_sw_htab_decode(&br, &h);
     try std.testing.expectEqual(@as(i32, -1), r);
 }
 
 test "jpeg_sw_cov htab_decode: loop stream underflow (line 282)" {
     c.ra8_fake_mmap_reset();
     var h: c.FwJpegHtab = .{};
-    c.priv_jpeg_sw_htab_build(&h);
+    c.jpeg_sw_htab_build(&h);
 
     const buf = [_]u8{0x80};
     var br: c.FwJpegBitreader = .{
         .buf = &buf,
         .len = buf.len,
     };
-    const r = c.priv_jpeg_sw_htab_decode(&br, &h);
+    const r = c.jpeg_sw_htab_decode(&br, &h);
     try std.testing.expectEqual(@as(i32, -1), r);
 }
 
 test "jpeg_sw_cov htab_decode: table miss after 16 iters (line 286)" {
     c.ra8_fake_mmap_reset();
     var h: c.FwJpegHtab = .{};
-    c.priv_jpeg_sw_htab_build(&h);
+    c.jpeg_sw_htab_build(&h);
 
     const buf = [_]u8{ 0x00, 0x00, 0x00 };
     var br: c.FwJpegBitreader = .{
         .buf = &buf,
         .len = buf.len,
     };
-    const r = c.priv_jpeg_sw_htab_decode(&br, &h);
+    const r = c.jpeg_sw_htab_decode(&br, &h);
     try std.testing.expectEqual(@as(i32, -1), r);
 }
 

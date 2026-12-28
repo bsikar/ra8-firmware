@@ -13,8 +13,8 @@ fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    var dst: [c.k_eff_mac_bytes]u8 = @splat(0);
-    var src: [c.k_eff_mac_bytes]u8 = @splat(0);
+    var dst: [c.eff_mac_bytes]u8 = @splat(0);
+    var src: [c.eff_mac_bytes]u8 = @splat(0);
     var etype: u16 = 0;
     _ = c.eff_parse_eth_header(data.ptr, @intCast(data.len), &dst, &src, &etype);
 }

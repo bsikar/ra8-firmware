@@ -6,23 +6,23 @@
 const std = @import("std");
 const c = @import("wireless_api");
 
-const k_sem_pump_limit: u32 = 64;
-const k_max_callouts: usize = 32;
-const k_sem_max: u16 = 0xFFFF;
+const sem_pump_limit: u32 = 64;
+const max_callouts: usize = 32;
+const sem_max: u16 = 0xFFFF;
 
-var s_now_ticks: c.BleNplTime = 0;
-var s_crit_nesting: u32 = 0;
-var s_pump_cb: c.NimbleNplHostPumpFn = null;
-var s_pump_ctx: ?*anyopaque = null;
-var s_callouts: [k_max_callouts]?*c.struct_ble_npl_callout = @splat(null);
-var s_callout_count: usize = 0;
+var now_ticks: c.BleNplTime = 0;
+var crit_nesting: u32 = 0;
+var test_pump_cb: c.NimbleNplHostPumpFn = null;
+var pump_ctx: ?*anyopaque = null;
+var callouts: [max_callouts]?*c.struct_ble_npl_callout = @splat(null);
+var callout_count: usize = 0;
 
 pub export fn nimble_npl_host_set_pump(
     pump_cb: c.NimbleNplHostPumpFn,
     ctx: ?*anyopaque,
 ) callconv(.c) void {
-    s_pump_cb = pump_cb;
-    s_pump_ctx = ctx;
+    test_pump_cb = pump_cb;
+    pump_ctx = ctx;
 }
 
 fn hostEventqInit(evq: ?*anyopaque) callconv(.c) void {
@@ -45,12 +45,12 @@ fn hostEventRun(ev: ?*anyopaque) callconv(.c) void {
 }
 
 pub export fn nimble_npl_host_reset() callconv(.c) void {
-    s_now_ticks = 0;
-    s_crit_nesting = 0;
-    s_pump_cb = null;
-    s_pump_ctx = null;
-    s_callout_count = 0;
-    s_callouts = @splat(null);
+    now_ticks = 0;
+    crit_nesting = 0;
+    test_pump_cb = null;
+    pump_ctx = null;
+    callout_count = 0;
+    callouts = @splat(null);
     c.ble_npl_set_ops(.{
         .eventq_init = hostEventqInit,
         .eventq_put = hostEventqPut,
@@ -65,11 +65,11 @@ pub export fn nimble_npl_host_reset() callconv(.c) void {
 }
 
 pub export fn nimble_npl_host_tick(delta_ms: u32) callconv(.c) void {
-    s_now_ticks +%= @as(c.BleNplTime, delta_ms);
-    for (s_callouts[0..s_callout_count]) |maybe_co| {
+    now_ticks +%= @as(c.BleNplTime, delta_ms);
+    for (callouts[0..callout_count]) |maybe_co| {
         const co = maybe_co orelse continue;
         if (!co.active) continue;
-        const delta: c.BleNplStime = @bitCast(s_now_ticks -% co.ticks);
+        const delta: c.BleNplStime = @bitCast(now_ticks -% co.ticks);
         if (delta >= 0) {
             co.active = false;
             if (co.evq) |evq| {
@@ -94,7 +94,7 @@ pub export fn ble_npl_get_current_task_id() callconv(.c) ?*anyopaque {
 
 pub export fn ble_npl_eventq_init(evq: ?*c.struct_ble_npl_eventq) callconv(.c) void {
     const q = evq orelse return;
-    q.* = std.mem.zeroes(c.struct_ble_npl_eventq);
+    q.* = c.struct_ble_npl_eventq{};
 }
 
 pub export fn ble_npl_eventq_get(
@@ -103,14 +103,14 @@ pub export fn ble_npl_eventq_get(
 ) callconv(.c) ?*c.struct_ble_npl_event {
     const q = evq orelse return null;
     if (q.count == 0 and tmo != 0) {
-        if (s_pump_cb) |pump| {
-            pump(s_pump_ctx);
+        if (test_pump_cb) |pump| {
+            pump(pump_ctx);
         }
     }
     if (q.count == 0) {
         return null;
     }
-    const cap: usize = @intCast(c.k_nimble_host_evq_cap);
+    const cap: usize = @intCast(c.nimble_host_evq_cap);
     const ev = q.ring[q.head];
     q.ring[q.head] = null;
     q.head = @intCast((@as(usize, q.head) + 1) % cap);
@@ -128,7 +128,7 @@ pub export fn ble_npl_eventq_put(
     const q = evq orelse return;
     const e = ev orelse return;
     if (e.queued != 0) return;
-    const cap: usize = @intCast(c.k_nimble_host_evq_cap);
+    const cap: usize = @intCast(c.nimble_host_evq_cap);
     if (q.count >= cap) return;
     q.ring[q.tail] = e;
     q.tail = @intCast((@as(usize, q.tail) + 1) % cap);
@@ -161,7 +161,7 @@ pub export fn ble_npl_event_init(
     arg: ?*anyopaque,
 ) callconv(.c) void {
     const e = ev orelse return;
-    e.* = std.mem.zeroes(c.struct_ble_npl_event);
+    e.* = c.struct_ble_npl_event{};
     e.@"fn" = fn_cb;
     e.arg = arg;
 }
@@ -235,10 +235,10 @@ pub export fn ble_npl_sem_pend(
 ) callconv(.c) c.BleNplError {
     const s = sem orelse return c.BLE_NPL_INVALID_PARAM;
     if (s.count == 0 and timeout > 0) {
-        if (s_pump_cb) |pump| {
+        if (test_pump_cb) |pump| {
             var i: u32 = 0;
-            while (i < k_sem_pump_limit and s.count == 0) : (i += 1) {
-                pump(s_pump_ctx);
+            while (i < sem_pump_limit and s.count == 0) : (i += 1) {
+                pump(pump_ctx);
             }
         }
     }
@@ -251,7 +251,7 @@ pub export fn ble_npl_sem_pend(
 
 pub export fn ble_npl_sem_release(sem: ?*c.struct_ble_npl_sem) callconv(.c) c.BleNplError {
     const s = sem orelse return c.BLE_NPL_INVALID_PARAM;
-    if (s.count < k_sem_max) {
+    if (s.count < sem_max) {
         s.count += 1;
     }
     return c.BLE_NPL_OK;
@@ -269,21 +269,21 @@ pub export fn ble_npl_callout_init(
     ev_arg: ?*anyopaque,
 ) callconv(.c) void {
     const callout = co orelse return;
-    callout.* = std.mem.zeroes(c.struct_ble_npl_callout);
+    callout.* = c.struct_ble_npl_callout{};
     callout.evq = evq;
     callout.ev.@"fn" = ev_cb;
     callout.ev.arg = ev_arg;
 
     var seen = false;
-    for (s_callouts[0..s_callout_count]) |entry| {
+    for (callouts[0..callout_count]) |entry| {
         if (entry == callout) {
             seen = true;
             break;
         }
     }
-    if (!seen and s_callout_count < k_max_callouts) {
-        s_callouts[s_callout_count] = callout;
-        s_callout_count += 1;
+    if (!seen and callout_count < max_callouts) {
+        callouts[callout_count] = callout;
+        callout_count += 1;
     }
 }
 
@@ -292,7 +292,7 @@ pub export fn ble_npl_callout_reset(
     ticks: c.BleNplTime,
 ) callconv(.c) c.BleNplError {
     const callout = co orelse return c.BLE_NPL_INVALID_PARAM;
-    callout.ticks = s_now_ticks +% ticks;
+    callout.ticks = now_ticks +% ticks;
     callout.active = true;
     return c.BLE_NPL_OK;
 }
@@ -330,7 +330,7 @@ pub export fn ble_npl_callout_set_arg(
 }
 
 pub export fn ble_npl_time_get() callconv(.c) c.BleNplTime {
-    return s_now_ticks;
+    return now_ticks;
 }
 
 pub export fn ble_npl_time_ms_to_ticks(
@@ -364,15 +364,15 @@ pub export fn ble_npl_time_delay(ticks: c.BleNplTime) callconv(.c) void {
 }
 
 pub export fn ble_npl_hw_enter_critical() callconv(.c) u32 {
-    const prev = s_crit_nesting;
-    s_crit_nesting += 1;
+    const prev = crit_nesting;
+    crit_nesting += 1;
     return prev;
 }
 
 pub export fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
-    s_crit_nesting = ctx;
+    crit_nesting = ctx;
 }
 
 pub export fn ble_npl_hw_is_in_critical() callconv(.c) bool {
-    return s_crit_nesting > 0;
+    return crit_nesting > 0;
 }

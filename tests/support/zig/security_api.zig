@@ -90,12 +90,12 @@ pub const ra8_mstp_disable = common.ra8_mstp_disable;
 pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
 pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
-// ---- Logging (`libs/core/fw_core/inc/ra8_log.h` + `log_abi.zig`) ----------------
+// ---- Logging (`fw_core.log` + `log_abi.zig`) ----------------
 // Note: `ra8_log_byte_sink_fn_t` is per-byte `(void* ctx, uint8_t byte)`.
 pub const Ra8LogByteSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
-pub extern fn ra8_log_set_byte_sink(sink: Ra8LogByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
+pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
-// ---- Port / pin constants (`soc.common` / `ra8_port_constants.h`) ----------
+// ---- Port / pin constants (`soc.common` / `ra8_port_constants`) ----------
 pub const Ra8Port = soc.common.Ra8Port;
 pub const k_ra8_port_count = soc.common.k_ra8_port_count;
 pub const k_ra8_port_max = soc.common.k_ra8_port_max;
@@ -108,7 +108,7 @@ pub const k_ra8_pin_led1 = soc.common.k_ra8_pin_led1;
 pub const k_ra8_pin_led2 = soc.common.k_ra8_pin_led2;
 pub const k_ra8_pin_led3 = soc.common.k_ra8_pin_led3;
 
-// ---- DLM registers (`soc.dlm` / `ra8_dlm_regs.h`) --------------------------
+// ---- DLM registers (`soc.dlm` / `ra8_dlm_regs`) --------------------------
 pub const Ra8DlmRegAddr = soc.dlm.Ra8DlmRegAddr;
 pub const k_ra8_pscu_base_addr = soc.dlm.k_ra8_pscu_base_addr;
 pub const k_ra8_pscu_ns_base_addr = soc.dlm.k_ra8_pscu_ns_base_addr;
@@ -141,7 +141,7 @@ pub const k_ra8_alctrl_al0 = soc.dlm.k_ra8_alctrl_al0;
 pub const k_ra8_alctrl_al1 = soc.dlm.k_ra8_alctrl_al1;
 pub const k_ra8_alctrl_al2 = soc.dlm.k_ra8_alctrl_al2;
 
-// ---- Board memmap & target model (`ra8_board_memmap.h`, `ra8_target_model.h`)
+// ---- Board memmap & target model (`ra8_board_memmap`, `ra8_target_model`)
 pub const Ra8BoardMemmapBase = usize;
 pub const k_ra8_board_mram_base: Ra8BoardMemmapBase = 0x02000000;
 pub const k_ra8_board_ofs_cfg_base: Ra8BoardMemmapBase = 0x02C9F000;
@@ -164,7 +164,7 @@ pub const k_ra8_board_ns_sram_size: Ra8BoardMemmapSize = 0x000A0000;
 pub const k_ra8_periph_bus_base_addr: usize = 0x40000000;
 pub const k_ra8_periph_bus_ns_base_addr: usize = 0x50000000;
 
-// ---- SAU (`soc.sau` + `ra8_sau.h`) -----------------------------------------
+// ---- SAU (`soc.sau` + `ra8_sau`) -----------------------------------------
 pub const RSauRegs = soc.sau.RSauRegs;
 pub const k_ra8_sau_ctrl_enable = soc.sau.k_ra8_sau_ctrl_enable;
 pub const k_ra8_sau_ctrl_allns = soc.sau.k_ra8_sau_ctrl_allns;
@@ -173,9 +173,8 @@ pub const k_ra8_sau_rlar_nsc = soc.sau.k_ra8_sau_rlar_nsc;
 pub const ra8_sau_regs = soc.sau.ra8_sau_regs;
 
 pub extern fn ra8_sau_is_enabled() callconv(.c) bool;
-pub extern fn ra8_sau_region_count() callconv(.c) u8;
 
-// ---- TrustZone IPC attribution & secure boot (`ra8_tz_ipc_attr.h`, `ra8_tz_secure_boot.h`)
+// ---- TrustZone IPC attribution & secure boot (`ra8_tz_ipc_attr`, `ra8_tz_secure_boot`)
 pub const Ra8TzIpcWorld = u8;
 pub const k_ra8_tz_ipc_world_secure: Ra8TzIpcWorld = 0;
 pub const k_ra8_tz_ipc_world_non_secure: Ra8TzIpcWorld = 1;
@@ -254,7 +253,7 @@ pub fn ra8_tz_secure_boot_get_step() Ra8TzSecureBootStep {
 }
 pub const ra8_tz_secure_boot_host_blxns_target = ra8_tz.abi.ra8_tz_secure_boot_host_blxns_target;
 
-// ---- fw_secure_app (`key_vault.h`, `ota_commit.h`, internal headers) -------
+// ---- fw_secure_app (`key_vault`, `ota_commit`, internal headers) -------
 pub const FwKeyVaultLimits = u16;
 pub const k_ra8_key_vault_slots: FwKeyVaultLimits = 8;
 pub const k_ra8_key_vault_key_bytes: FwKeyVaultLimits = 32;
@@ -280,29 +279,29 @@ pub const fw_ota_commit_set_bank_config = fw_secure_app.abi.fw_ota_commit_set_ba
 pub const fw_ota_commit_get_bank_config = fw_secure_app.abi.fw_ota_commit_get_bank_config;
 
 pub const k_ra8_secure_trng_max_bytes: u16 = 256;
-pub const priv_ra8_secure_trng_reset = fw_secure_app.abi.trngReset;
-pub const priv_ra8_secure_trng_read = fw_secure_app.abi.trngRead;
+pub const ra8_secure_trng_reset = fw_secure_app.abi.trngReset;
+pub const ra8_secure_trng_read = fw_secure_app.abi.trngRead;
 
 pub const k_ra8_key_import_blob_bytes: u16 = 48;
 pub const k_ra8_key_import_mac_bytes: u16 = 16;
 pub const k_ra8_key_import_key_bytes: u16 = 32;
 pub const k_ra8_key_import_handle_zero: u16 = 0;
-pub const priv_ra8_key_import_reset = fw_secure_app.abi.keyImportReset;
-pub const priv_ra8_key_import_seal = fw_secure_app.abi.keyImportSeal;
-pub const priv_ra8_key_import_resolve = fw_secure_app.abi.keyImportResolve;
-pub const priv_ra8_key_import_build_blob = fw_secure_app.abi.keyImportBuildBlob;
+pub const ra8_key_import_reset = fw_secure_app.abi.keyImportReset;
+pub const ra8_key_import_seal = fw_secure_app.abi.keyImportSeal;
+pub const ra8_key_import_resolve = fw_secure_app.abi.keyImportResolve;
+pub const ra8_key_import_build_blob = fw_secure_app.abi.keyImportBuildBlob;
 
 pub const k_ra8_sec_cmac_tag_bytes: u16 = 16;
 pub const k_ra8_sec_cmac_key_128: u16 = 16;
 pub const k_ra8_sec_cmac_key_256: u16 = 32;
 pub const k_ra8_sec_cmac_max_msg_bytes: u16 = 256;
-pub const priv_ra8_sec_cmac_compute = fw_secure_app.abi.cmacCompute;
-pub const priv_ra8_sec_cmac_verify = fw_secure_app.abi.cmacVerify;
+pub const ra8_sec_cmac_compute = fw_secure_app.abi.cmacCompute;
+pub const ra8_sec_cmac_verify = fw_secure_app.abi.cmacVerify;
 
-// ---- NSC (`ra8_nsc.h`) -----------------------------------------------------
+// ---- NSC (`ra8_nsc`) -----------------------------------------------------
 pub extern fn ra8_nsc_key_vault_challenge(slot: u16, ns_chal: ?[*]const u8, ns_digest: ?[*]u8) callconv(.c) Ra8Err;
 
-// ---- Keycache (`fw_keycache.h`) --------------------------------------------
+// ---- Keycache (`fw_keycache`) --------------------------------------------
 pub const FwKeycacheEvict = u8;
 pub const k_ra8_keycache_evict_lru: FwKeycacheEvict = 0;
 pub const k_ra8_keycache_evict_slru: FwKeycacheEvict = 1;
@@ -358,7 +357,6 @@ pub const FwKeycacheView = extern struct {
 
 pub extern fn fw_keycache_init(kc: ?*FwKeycache, cfg: ?*const FwKeycacheCfg) callconv(.c) Ra8Err;
 pub extern fn fw_keycache_get(kc: ?*FwKeycache, key: ?*const anyopaque, out_view: ?*FwKeycacheView) callconv(.c) Ra8Err;
-pub extern fn fw_keycache_prefetch(kc: ?*FwKeycache, key: ?*const anyopaque) callconv(.c) Ra8Err;
 pub extern fn fw_keycache_put(kc: ?*FwKeycache, data: ?[*]const u8) callconv(.c) Ra8Err;
 pub extern fn fw_keycache_stats(
     kc: ?*const FwKeycache,
@@ -367,7 +365,7 @@ pub extern fn fw_keycache_stats(
     out_evictions: ?*u32,
 ) callconv(.c) Ra8Err;
 
-// ---- Keyboard & UI rect (`fw_ui.h`, `fw_keyboard.h`) -----------------------
+// ---- Keyboard & UI rect (`fw_ui`, `fw_keyboard`) -----------------------
 pub const FwUiRect = extern struct {
     x: i32 = 0,
     y: i32 = 0,
@@ -496,7 +494,7 @@ pub fn ra8_kbd_apply(t: ?*Ra8KbdText, kb: ?*Ra8KbdLayout, key_idx: u8) Ra8Err {
     return k_ra8_ok;
 }
 
-// ---- PSA Crypto (`fw_crypto.h`) ----------------------------------------
+// ---- PSA Crypto (`fw_crypto`) ----------------------------------------
 pub const FwPsaLimits = u8;
 pub const k_ra8_psa_max_keys: FwPsaLimits = 16;
 pub const k_ra8_psa_max_key_bytes: FwPsaLimits = 96;
@@ -602,7 +600,7 @@ pub fn fw_psa_aead_decrypt(
 }
 pub const fw_crypto_random = fw_crypto.abi.fw_crypto_random;
 
-// ---- Root of Trust (`ra8_rot.h`) -------------------------------------------
+// ---- Root of Trust (`ra8_rot`) -------------------------------------------
 pub const Ra8RotSize = u8;
 pub const k_ra8_rot_digest_bytes: Ra8RotSize = 32;
 pub const k_ra8_rot_sig_bytes: Ra8RotSize = 64;
@@ -638,7 +636,7 @@ pub fn ra8_rot_trailer_image_version(trailer: ?*const Ra8RotTrailer) u32 {
 }
 pub const ra8_rot_root_public_key = ra8_rot.abi.ra8_rot_root_public_key;
 
-// ---- DFU encrypted key & decrypt (`ra8_dfu_enc_key.h`, `ra8_dfu_decrypt.h`)
+// ---- DFU encrypted key & decrypt (`ra8_dfu_enc_key`, `ra8_dfu_decrypt`)
 pub const Ra8DfuEncKeySize = u8;
 pub const k_ra8_dfu_enc_privkey_bytes: Ra8DfuEncKeySize = 32;
 pub const k_ra8_dfu_enc_pubkey_bytes: Ra8DfuEncKeySize = 65;
@@ -816,7 +814,7 @@ pub fn ra8_dfu_decrypt_copy_and_verify(
 }
 pub const ra8_dfu_decrypt_zeroize = ra8_rot.abi.ra8_dfu_decrypt_zeroize;
 
-// ---- RSIP registers & constants (`soc.rsip` / `ra8_rsip_regs.h`) -----------
+// ---- RSIP registers & constants (`soc.rsip` / `ra8_rsip_regs`) -----------
 pub const ra8_rsip_reg32 = soc.rsip.fields.ra8_rsip_reg32;
 pub const k_ra8_rsip_base_addr = soc.rsip.offsets.k_ra8_rsip_base_addr;
 
@@ -958,7 +956,7 @@ pub const k_ra8_rsip_tamper_src_volt = soc.rsip.fields.k_ra8_rsip_tamper_src_vol
 pub const k_ra8_rsip_dotf_on = soc.rsip.fields.k_ra8_rsip_dotf_on;
 pub const k_ra8_rsip_sha256_digest_bytes = soc.rsip.fields.k_ra8_rsip_sha256_digest_bytes;
 
-// ---- RSIP HAL (`ra8_rsip_core.h`, `ra8_rsip_keys.h`, `ra8_rsip_mgmt.h`) ----
+// ---- RSIP HAL (`ra8_rsip_core`, `ra8_rsip_keys`, `ra8_rsip_mgmt`) ----
 pub const Ra8RsipConfig = extern struct {
     run_bist: bool = false,
 };

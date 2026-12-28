@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/security/src/test_secure_app_ota_commit.c`.
+//! Host unit tests.
 //! Verifies OTA bank commit shadow state, bank-config masking, and MC/DC target validation.
 
 const std = @import("std");
 const c = @import("security_api");
 
-const k_test_ota_bank_invalid: u8 = 99;
-const k_test_ota_raw_full: u32 = 0xFFFFFFFF;
-const k_test_ota_raw_partial: u32 = 0x12345003;
+const test_ota_bank_invalid: u8 = 99;
+const test_ota_raw_full: u32 = 0xFFFFFFFF;
+const test_ota_raw_partial: u32 = 0x12345003;
 
 test "ota_commit: reset drops pending swap" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_reset());
@@ -40,14 +40,14 @@ test "ota_commit: pending null pointer rejected" {
 test "ota_commit: bank-config write masked to allowed bits" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_reset());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_set_bank_config(k_test_ota_raw_full));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_set_bank_config(test_ota_raw_full));
     var value: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_get_bank_config(&value));
     try std.testing.expectEqual(c.k_ra8_ota_bank_config_allowed, value);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_set_bank_config(k_test_ota_raw_partial));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_set_bank_config(test_ota_raw_partial));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_get_bank_config(&value));
-    try std.testing.expectEqual(k_test_ota_raw_partial & c.k_ra8_ota_bank_config_allowed, value);
+    try std.testing.expectEqual(test_ota_raw_partial & c.k_ra8_ota_bank_config_allowed, value);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ota_commit_get_bank_config(null));
 }
@@ -66,5 +66,5 @@ test "ota_commit MC/DC: target != A && target != B" {
     try std.testing.expectEqual(c.k_ra8_ota_bank_b, target);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_commit_reset());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_ota_commit_swap_bank(k_test_ota_bank_invalid));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_ota_commit_swap_bank(test_ota_bank_invalid));
 }

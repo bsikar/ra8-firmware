@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig host-test compatibility surface for `tests/usb/**`.
-//! Replaces `translate_c` over `ra8_usb*.h`, `ra8_usb_pal.h`, `ra8_dfu.h`,
-//! `ra8_rot.h`, and `fw_crypto.h` with verified C-ABI bindings backed by
+//! Replaces `translate_c` over `ra8_usb*`, `ra8_usb_pal`, `ra8_dfu`,
+//! `ra8_rot`, and `fw_crypto` with verified C-ABI bindings backed by
 //! `host_common_api`, `ra8_regs`, and `ra8_hal`.
 
 const common = @import("host_common_api");
@@ -79,7 +79,7 @@ pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
 pub const usb_regs = soc.usb;
 
-// ---- ra8_usb_device.h / ra8_usb.h ------------------------------------------
+// ---- ra8_usb_device / ra8_usb ------------------------------------------
 pub const Ra8UsbSpeed = u8;
 pub const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
 pub const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
@@ -103,29 +103,17 @@ pub const k_ra8_usb_ep_type_iso: Ra8UsbEpType = 2;
 pub const Ra8UsbSetup = ra8_hal.usb.Setup;
 pub const Ra8UsbEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv(.c) void;
 
-pub extern fn ra8_usb_device_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_device_deinit(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_device_attach(speed: Ra8UsbSpeed, attached: bool) callconv(.c) Ra8Err;
+pub const ra8_usb_device_init = ra8_hal.usb.device.init;
+pub const ra8_usb_device_deinit = ra8_hal.usb.device.deinit;
+pub const ra8_usb_device_attach = ra8_hal.usb.device.attach;
 pub extern fn ra8_usb_get_status(speed: Ra8UsbSpeed, out_mask: ?*u16) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_clear_status(speed: Ra8UsbSpeed, mask: u16) callconv(.c) Ra8Err;
+pub const ra8_usb_clear_status = ra8_hal.abi.ra8_usb_clear_status;
 pub extern fn ra8_usb_get_device_state(speed: Ra8UsbSpeed, out_state: ?*Ra8UsbDevState) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_set_address(speed: Ra8UsbSpeed, address: u8) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_device_busreset_rearm(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_configure_endpoint(
-    speed: Ra8UsbSpeed,
-    pipe_num: u8,
-    ep_addr: u8,
-    dir: Ra8UsbEpDir,
-    ep_type: Ra8UsbEpType,
-    max_packet: u16,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_stall_endpoint(speed: Ra8UsbSpeed, pipe_num: u8) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_queue_in(
-    speed: Ra8UsbSpeed,
-    pipe_num: u8,
-    data: ?[*]const u8,
-    len: u16,
-) callconv(.c) Ra8Err;
+pub const ra8_usb_device_busreset_rearm = ra8_hal.abi.ra8_usb_device_busreset_rearm;
+pub const ra8_usb_configure_endpoint = ra8_hal.abi.ra8_usb_configure_endpoint;
+pub const ra8_usb_stall_endpoint = ra8_hal.abi.ra8_usb_stall_endpoint;
+pub const ra8_usb_queue_in = ra8_hal.abi.ra8_usb_queue_in;
 pub extern fn ra8_usb_queue_out(
     speed: Ra8UsbSpeed,
     pipe_num: u8,
@@ -133,8 +121,8 @@ pub extern fn ra8_usb_queue_out(
     inout_len: ?*u16,
     rearm: bool,
 ) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_rearm_out_pipe(speed: Ra8UsbSpeed, pipe_num: u8) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_park_out_pipe(speed: Ra8UsbSpeed, pipe_num: u8) callconv(.c) Ra8Err;
+pub const ra8_usb_rearm_out_pipe = ra8_hal.abi.ra8_usb_rearm_out_pipe;
+pub const ra8_usb_park_out_pipe = ra8_hal.abi.ra8_usb_park_out_pipe;
 pub extern fn ra8_usb_read_setup_if_valid(
     speed: Ra8UsbSpeed,
     out_setup: ?*Ra8UsbSetup,
@@ -143,48 +131,30 @@ pub extern fn ra8_usb_read_setup_unconditional(
     speed: Ra8UsbSpeed,
     out_setup: ?*Ra8UsbSetup,
 ) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_control_response(speed: Ra8UsbSpeed, accept: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_dcp_in_data(
-    speed: Ra8UsbSpeed,
-    data: ?[*]const u8,
-    len: u16,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_dcp_out_arm(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
+pub const ra8_usb_control_response = ra8_hal.abi.ra8_usb_control_response;
+pub const ra8_usb_dcp_in_data = ra8_hal.abi.ra8_usb_dcp_in_data;
+pub const ra8_usb_dcp_out_arm = ra8_hal.abi.ra8_usb_dcp_out_arm;
 pub extern fn ra8_usb_dcp_out_read(
     speed: Ra8UsbSpeed,
     buf: ?[*]u8,
     cap: u16,
     out_rx: ?*u16,
 ) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_attach_handler(
-    speed: Ra8UsbSpeed,
-    fn_ptr: Ra8UsbEventFn,
-    ctx: ?*anyopaque,
-) callconv(.c) void;
-pub extern fn ra8_usb_dispatch(speed: Ra8UsbSpeed) callconv(.c) void;
-pub extern fn ra8_usb_intsts0_snapshot(speed: Ra8UsbSpeed) callconv(.c) u16;
+pub fn ra8_usb_attach_handler(speed: Ra8UsbSpeed, fn_cb: Ra8UsbEventFn, ctx: ?*anyopaque) void {
+    ra8_hal.abi.ra8_usb_attach_handler(speed, @ptrCast(fn_cb), ctx);
+}
+pub const ra8_usb_dispatch = ra8_hal.abi.ra8_usb_dispatch;
 pub extern fn ra8_usb_enter_stop(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_exit_stop(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
 
-// ---- ra8_usb_host.h --------------------------------------------------------
-pub extern fn ra8_usb_host_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_host_deinit(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_host_bus_reset(speed: Ra8UsbSpeed, assert_reset: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_host_set_uact(speed: Ra8UsbSpeed, enable: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_host_setup_request(
-    speed: Ra8UsbSpeed,
-    setup: ?*const Ra8UsbSetup,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_host_control_xfer(
-    speed: Ra8UsbSpeed,
-    setup: ?*const Ra8UsbSetup,
-    data: ?[*]u8,
-    data_len: u16,
-    out_received: ?*u16,
-) callconv(.c) Ra8Err;
+// ---- ra8_usb_host --------------------------------------------------------
+pub const ra8_usb_host_deinit = ra8_hal.abi.ra8_usb_host_deinit;
+pub fn ra8_usb_host_control_xfer(speed: Ra8UsbSpeed, setup: ?*const Ra8UsbSetup, data: ?[*]u8, data_len: u16, out_received: ?*u16) Ra8Err {
+    return ra8_hal.abi.ra8_usb_host_control_xfer(speed, @ptrCast(setup), data, data_len, out_received);
+}
 pub extern fn ra8_usb_host_ctrl_stage() callconv(.c) u8;
-pub extern fn ra8_usb_host_line_state(speed: Ra8UsbSpeed) callconv(.c) u16;
-pub extern fn ra8_usb_host_set_target(speed: Ra8UsbSpeed, dev_addr: u8) callconv(.c) Ra8Err;
+pub const ra8_usb_host_line_state = ra8_hal.abi.ra8_usb_host_line_state;
+pub const ra8_usb_host_set_target = ra8_hal.abi.ra8_usb_host_set_target;
 pub extern fn ra8_usb_host_pipe_setup(
     speed: Ra8UsbSpeed,
     pipe_num: u8,
@@ -207,7 +177,7 @@ pub extern fn ra8_usb_host_bulk_in(
     out_received: ?*u16,
 ) callconv(.c) Ra8Err;
 
-// ---- ra8_usb_cdc.h ---------------------------------------------------------
+// ---- ra8_usb_cdc ---------------------------------------------------------
 pub const Ra8UsbCdcPipe = u8;
 pub const k_ra8_cdc_pipe_bulk_in: Ra8UsbCdcPipe = 1;
 pub const k_ra8_cdc_pipe_bulk_out: Ra8UsbCdcPipe = 2;
@@ -239,16 +209,16 @@ pub const Ra8UsbCdcLineCoding = extern struct {
     data_bits: u8 = 0,
 };
 
-pub extern fn ra8_usb_cdc_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_cdc_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) Ra8Err;
+pub const ra8_usb_cdc_init = ra8_hal.usb.cdc.init;
+pub const ra8_usb_cdc_deinit = ra8_hal.usb.cdc.deinit;
+pub const ra8_usb_cdc_attach = ra8_hal.usb.cdc.attach;
 pub extern fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_cdc_handle_setup(setup: ?*const Ra8UsbSetup) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_cdc_get_line_coding(out: ?*Ra8UsbCdcLineCoding) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) callconv(.c) Ra8Err;
 
-// ---- ra8_usb_hmsc.h --------------------------------------------------------
+// ---- ra8_usb_hmsc --------------------------------------------------------
 pub const Ra8UsbHmscPipe = u8;
 pub const k_ra8_hmsc_pipe_bulk_in: Ra8UsbHmscPipe = 3;
 pub const k_ra8_hmsc_pipe_bulk_out: Ra8UsbHmscPipe = 4;
@@ -343,7 +313,7 @@ pub extern fn ra8_usb_hmsc_decode_csw(
     out_status: ?*Ra8UsbHmscCswStatus,
 ) callconv(.c) Ra8Err;
 
-// ---- ra8_usb_paud.h --------------------------------------------------------
+// ---- ra8_usb_paud --------------------------------------------------------
 pub const Ra8UsbPaudPipe = u8;
 pub const k_ra8_paud_pipe_iso_in: Ra8UsbPaudPipe = 1;
 pub const k_ra8_paud_pipe_iso_out: Ra8UsbPaudPipe = 2;
@@ -406,7 +376,7 @@ pub extern fn ra8_usb_paud_attach_setup_handler(
 ) callconv(.c) Ra8Err;
 pub extern fn ra8_usb_paud_handle_setup(setup: ?*const Ra8UsbSetup) callconv(.c) Ra8Err;
 
-// ---- ra8_usb_pmsc.h --------------------------------------------------------
+// ---- ra8_usb_pmsc --------------------------------------------------------
 pub const Ra8UsbPmscPipe = u8;
 pub const k_ra8_pmsc_pipe_bulk_in: Ra8UsbPmscPipe = 3;
 pub const k_ra8_pmsc_pipe_bulk_out: Ra8UsbPmscPipe = 4;
@@ -487,7 +457,7 @@ pub extern fn ra8_usb_pmsc_build_csw(
     out_csw: ?[*]u8,
 ) callconv(.c) Ra8Err;
 
-// ---- ra8_usb_pal.h ---------------------------------------------------------
+// ---- ra8_usb_pal ---------------------------------------------------------
 pub const Ra8UsbPalLimits = u16;
 pub const k_ra8_usb_pal_ep_max: Ra8UsbPalLimits = 10;
 pub const k_ra8_usb_pal_ep0_max_packet: Ra8UsbPalLimits = 64;
@@ -540,7 +510,7 @@ pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;
 pub const ra8_usb_pal_ep_recv = usb_pal.abi.ra8_usb_pal_ep_recv;
 pub const ra8_usb_pal_set_event_handler = usb_pal.abi.ra8_usb_pal_set_event_handler;
 
-// ---- ra8_dfu.h -------------------------------------------------------------
+// ---- ra8_dfu -------------------------------------------------------------
 pub const Ra8DfuLayout = u32;
 pub const k_ra8_dfu_mram_base: Ra8DfuLayout = 0x02000000;
 pub const k_ra8_dfu_mram_size: Ra8DfuLayout = 0x00100000;
@@ -573,7 +543,7 @@ pub fn ra8_dfu_program_verify(slot: Ra8DfuSlot) Ra8Err {
     return ra8_dfu.abi.ra8_dfu_program_verify(@fromBackingInt(slot));
 }
 
-// ---- ra8_rot.h -------------------------------------------------------------
+// ---- ra8_rot -------------------------------------------------------------
 pub const Ra8RotSize = u8;
 pub const k_ra8_rot_digest_bytes: Ra8RotSize = 32;
 pub const k_ra8_rot_sig_bytes: Ra8RotSize = 64;
@@ -612,7 +582,7 @@ pub fn ra8_rot_trailer_image_version(trailer: ?*const Ra8RotTrailer) u32 {
 }
 pub const ra8_rot_root_public_key = ra8_rot.abi.ra8_rot_root_public_key;
 
-// ---- fw_crypto.h -------------------------------------------------------
+// ---- fw_crypto -------------------------------------------------------
 pub const FwPsaLimits = u8;
 pub const k_ra8_psa_max_keys: FwPsaLimits = 16;
 pub const k_ra8_psa_max_key_bytes: FwPsaLimits = 96;

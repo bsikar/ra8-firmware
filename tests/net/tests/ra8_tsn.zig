@@ -6,8 +6,8 @@
 const std = @import("std");
 const c = @import("net_api");
 
-const k_t_high_ref_valid: i16 = 80;
-const k_t_high_ref_over: i16 = 200;
+const t_high_ref_valid: i16 = 80;
+const t_high_ref_over: i16 = 200;
 
 const k_ra8_tsn_test_stab_us: u16 = 30;
 const k_ra8_tsn_test_stab_below: u16 = 5;
@@ -70,7 +70,7 @@ test "tsn init bad high ref" {
     _ = c.ra8_mstp_init();
 
     var cfg = makeCfg();
-    cfg.high_ref_degc = @intCast(k_t_high_ref_valid);
+    cfg.high_ref_degc = @intCast(t_high_ref_valid);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
 }
 
@@ -206,14 +206,14 @@ test "tsn MC/DC: validate_cfg high/low ref decisions" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_deinit());
 
-    cfg.high_ref_degc = @intCast(k_t_high_ref_over);
+    cfg.high_ref_degc = @intCast(t_high_ref_over);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
 
     cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_deinit());
 
-    cfg.high_ref_degc = @intCast(k_t_high_ref_over);
+    cfg.high_ref_degc = @intCast(t_high_ref_over);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
 
     cfg = makeCfg();

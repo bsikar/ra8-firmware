@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_modem_at.c`.
+//! Host unit tests.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
@@ -11,36 +11,36 @@ const default_timeout_ms: u8 = 50;
 const line_buf_len: usize = 256;
 const max_input: usize = 4096;
 
-var s_rx_data: []const u8 = &.{};
-var s_rx_pos: usize = 0;
-var s_now_ms: u32 = 0;
-var s_line_buf: [line_buf_len]u8 = undefined;
+var rx_data: []const u8 = &.{};
+var rx_pos: usize = 0;
+var test_now_ms: u32 = 0;
+var test_line_buf: [line_buf_len]u8 = undefined;
 
 fn fuzzTx(_: ?*anyopaque, _: u8) c.Ra8Err {
     return c.k_ra8_ok;
 }
 
 fn fuzzRx(_: ?*anyopaque, out: *u8) c.Ra8Err {
-    if (s_rx_pos >= s_rx_data.len) {
+    if (rx_pos >= rx_data.len) {
         return c.k_ra8_err_no_data;
     }
-    out.* = s_rx_data[s_rx_pos];
-    s_rx_pos += 1;
+    out.* = rx_data[rx_pos];
+    rx_pos += 1;
     return c.k_ra8_ok;
 }
 
 fn fuzzNow(_: ?*anyopaque) u32 {
-    s_now_ms += 1;
-    return s_now_ms;
+    test_now_ms += 1;
+    return test_now_ms;
 }
 
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    s_rx_data = data;
-    s_rx_pos = 0;
-    s_now_ms = 0;
+    rx_data = data;
+    rx_pos = 0;
+    test_now_ms = 0;
 
     var cfg: c.FwModemAtCfg = .{
         .io = .{
@@ -49,7 +49,7 @@ fn fuzzOne(data: []const u8) void {
             .now_ms = fuzzNow,
             .ctx = null,
         },
-        .line_buf = &s_line_buf,
+        .line_buf = &test_line_buf,
         .default_timeout_ms = default_timeout_ms,
     };
     if (c.fw_modem_at_init(&cfg) != c.k_ra8_ok) return;

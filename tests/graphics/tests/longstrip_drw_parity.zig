@@ -7,22 +7,22 @@ const std = @import("std");
 const c = @import("graphics_api");
 const hal = @import("ra8_hal");
 
-const p_fb_addr: usize = c.k_ra8_board_sdram_base;
-const p_tex_addr: u32 = @intCast(c.k_ra8_board_sdram_base + 0x100000);
-const p_width: u32 = 32;
-const p_height: u32 = 96;
-const p_band_h: u32 = 32;
-const p_bands: u32 = 3;
-const p_view_w: u16 = 32;
-const p_view_h: u16 = 48;
-const p_bpp: u32 = 3;
-const p_hdr_size: u32 = 32;
-const p_ftr_size: u32 = 16;
-const p_idx_size: u32 = 8;
-const p_atlas: usize = 32768;
-const p_cells: u32 = 2;
-const p_buckets: u32 = 4;
-const p_budget: u32 = 64;
+const parity_fb_addr: usize = c.k_ra8_board_sdram_base;
+const parity_tex_addr: u32 = @intCast(c.k_ra8_board_sdram_base + 0x100000);
+const parity_width: u32 = 32;
+const parity_height: u32 = 96;
+const parity_band_h: u32 = 32;
+const parity_bands: u32 = 3;
+const parity_view_w: u16 = 32;
+const parity_view_h: u16 = 48;
+const parity_bpp: u32 = 3;
+const parity_hdr_size: u32 = 32;
+const parity_ftr_size: u32 = 16;
+const parity_idx_size: u32 = 8;
+const parity_atlas: usize = 32768;
+const parity_cells: u32 = 2;
+const parity_buckets: u32 = 4;
+const parity_budget: u32 = 64;
 
 const ParityCtx = struct {
     sw_fb: [*]u16,
@@ -37,15 +37,15 @@ const ParityCtx = struct {
     scroll_y: i32 = 0,
 };
 
-var atlas: [p_atlas]u8 = @splat(0);
-var cells: [p_cells * p_width * p_band_h * p_bpp]u8 = @splat(0);
-var state_keys: [p_cells]c.Ra8TileKey = @splat(.{});
-var state_dims: [p_cells]c.Ra8TileDims = @splat(.{});
-var state_meta: [p_cells]c.FwKeycacheCell = @splat(.{});
-var state_buckets: [p_buckets]i32 = @splat(0);
-var state_sw_fb: [@as(usize, p_view_w) * @as(usize, p_view_h)]u16 = @splat(0);
-var stage: [@as(usize, p_view_w) * @as(usize, p_view_h)]u16 = @splat(0);
-var hw_mirror: [@as(usize, p_view_w) * @as(usize, p_view_h)]u16 = @splat(0);
+var atlas: [parity_atlas]u8 = @splat(0);
+var cells: [parity_cells * parity_width * parity_band_h * parity_bpp]u8 = @splat(0);
+var state_keys: [parity_cells]c.Ra8TileKey = @splat(.{});
+var state_dims: [parity_cells]c.Ra8TileDims = @splat(.{});
+var state_meta: [parity_cells]c.FwKeycacheCell = @splat(.{});
+var state_buckets: [parity_buckets]i32 = @splat(0);
+var state_sw_fb: [@as(usize, parity_view_w) * @as(usize, parity_view_h)]u16 = @splat(0);
+var stage: [@as(usize, parity_view_w) * @as(usize, parity_view_h)]u16 = @splat(0);
+var hw_mirror: [@as(usize, parity_view_w) * @as(usize, parity_view_h)]u16 = @splat(0);
 
 fn putU16(p: []u8, v: u16) void {
     p[0] = @truncate(v & 0xFF);
@@ -60,25 +60,25 @@ fn putU32(p: []u8, v: u32) void {
 }
 
 fn buildRgb888Atlas() u32 {
-    @memset(atlas[0..p_hdr_size], 0);
+    @memset(atlas[0..parity_hdr_size], 0);
     @memcpy(atlas[0..4], "JOF1");
-    putU16(atlas[4..], @intCast(p_width));
-    putU16(atlas[6..], @intCast(p_height));
-    putU16(atlas[8..], @intCast(p_width));
-    putU16(atlas[10..], @intCast(p_band_h));
-    atlas[12] = @intCast(p_bpp);
-    atlas[13] = @intCast(c.k_jof_codec_raw);
-    putU32(atlas[16..], p_bands);
+    putU16(atlas[4..], @intCast(parity_width));
+    putU16(atlas[6..], @intCast(parity_height));
+    putU16(atlas[8..], @intCast(parity_width));
+    putU16(atlas[10..], @intCast(parity_band_h));
+    atlas[12] = @intCast(parity_bpp);
+    atlas[13] = @intCast(c.jof_codec_raw);
+    putU32(atlas[16..], parity_bands);
 
-    var off: u32 = p_hdr_size;
-    var offs: [p_bands]u32 = @splat(0);
-    var lens: [p_bands]u32 = @splat(0);
-    for (0..p_bands) |b| {
+    var off: u32 = parity_hdr_size;
+    var offs: [parity_bands]u32 = @splat(0);
+    var lens: [parity_bands]u32 = @splat(0);
+    for (0..parity_bands) |b| {
         offs[b] = off;
-        lens[b] = p_width * p_band_h * p_bpp;
-        for (0..p_band_h) |r| {
-            for (0..p_width) |col| {
-                const cy: u32 = @intCast((b * p_band_h) + r);
+        lens[b] = parity_width * parity_band_h * parity_bpp;
+        for (0..parity_band_h) |r| {
+            for (0..parity_width) |col| {
+                const cy: u32 = @intCast((b * parity_band_h) + r);
                 atlas[off] = @truncate((cy * 3) + @as(u32, @intCast(col)));
                 off += 1;
                 atlas[off] = @truncate(cy * 5);
@@ -89,14 +89,14 @@ fn buildRgb888Atlas() u32 {
         }
     }
     const idx_off = off;
-    for (0..p_bands) |b| {
+    for (0..parity_bands) |b| {
         putU32(atlas[off..], offs[b]);
         putU32(atlas[off + 4 ..], lens[b]);
-        off += p_idx_size;
+        off += parity_idx_size;
     }
-    const total = off + p_ftr_size;
+    const total = off + parity_ftr_size;
     putU32(atlas[off..], idx_off);
-    putU32(atlas[off + 4 ..], p_bands);
+    putU32(atlas[off + 4 ..], parity_bands);
     putU32(atlas[off + 8 ..], total);
     @memcpy(atlas[off + 12 .. off + 16], "JOFE");
     return total;
@@ -125,10 +125,10 @@ fn hwBlitAdapter(
         .view_h = view_h,
         .stage_565 = ctx.stage_565,
         .stage_cap_px = ctx.stage_cap_px,
-        .stage_tex_addr = p_tex_addr,
+        .stage_tex_addr = parity_tex_addr,
         .fb_ptr = null,
         .fb_pitch_px = ctx.pitch,
-        .poll_budget = p_budget,
+        .poll_budget = parity_budget,
     };
     const rc = hal.drw.ra8_drw_mve_blit_band(&job);
     if (rc != c.k_ra8_ok) return rc;
@@ -179,19 +179,19 @@ fn openParityStrip(
     dctx: *c.LongstripDecodeCtx,
 ) !void {
     const total = buildRgb888Atlas();
-    store.* = .{ .buf = &atlas, .cap = p_atlas, .len = total };
+    store.* = .{ .buf = &atlas, .cap = parity_atlas, .len = total };
     dctx.* = .{ .pread = c.jof_memstore_pread, .pread_ctx = store };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.jof_parse(c.jof_memstore_pread, store, total, &dctx.info));
 
     const ccfg = c.FwTileCacheCfg{
         .cell_mem = &cells,
-        .cell_bytes = p_width * p_band_h * p_bpp,
-        .cell_count = p_cells,
+        .cell_bytes = parity_width * parity_band_h * parity_bpp,
+        .cell_count = parity_cells,
         .meta = &state_meta,
         .keys = &state_keys,
         .dims = &state_dims,
         .buckets = &state_buckets,
-        .bucket_count = p_buckets,
+        .bucket_count = parity_buckets,
         .decode = c.longstrip_tile_decode,
         .decode_ctx = dctx,
     };
@@ -203,8 +203,8 @@ fn openParityStrip(
         .atlas_size = total,
         .cache = cache,
         .image_id = 7,
-        .viewport_w = p_view_w,
-        .viewport_h = p_view_h,
+        .viewport_w = parity_view_w,
+        .viewport_h = parity_view_h,
         .blit = c.longstrip_target_blit,
         .blit_ctx = tgt,
     };
@@ -215,8 +215,8 @@ test "longstrip_drw_parity: SW vs DRW+MVE bit-exact across scroll" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     const dcfg = c.Ra8DrwConfig{
-        .framebuffer_addr = p_fb_addr,
-        .pitch_px = p_view_w,
+        .framebuffer_addr = parity_fb_addr,
+        .pitch_px = parity_view_w,
         .format = c.k_ra8_drw_writefmt_rgb565,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_drw_init(&dcfg));
@@ -224,16 +224,16 @@ test "longstrip_drw_parity: SW vs DRW+MVE bit-exact across scroll" {
     var pctx = ParityCtx{
         .sw_fb = &state_sw_fb,
         .stage_565 = &stage,
-        .stage_cap_px = @as(u32, p_view_w) * @as(u32, p_view_h),
-        .pitch = p_view_w,
-        .view_w = p_view_w,
-        .view_h = p_view_h,
+        .stage_cap_px = @as(u32, parity_view_w) * @as(u32, parity_view_h),
+        .pitch = parity_view_w,
+        .view_w = parity_view_w,
+        .view_h = parity_view_h,
     };
     var tgt = c.LongstripTarget{
         .fb565 = &state_sw_fb,
-        .fb_pitch_px = p_view_w,
-        .view_w = p_view_w,
-        .view_h = p_view_h,
+        .fb_pitch_px = parity_view_w,
+        .view_w = parity_view_w,
+        .view_h = parity_view_h,
         .hw = .{
             .blit_band = hwBlitAdapter,
             .fill_rect = hwFillAdapter,

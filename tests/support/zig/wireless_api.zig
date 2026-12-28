@@ -37,7 +37,7 @@ pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 
-// ---- Net PAL (`ra8_net_pal.h`) ---------------------------------------------
+// ---- Net PAL (`ra8_net_pal`) ---------------------------------------------
 pub const k_ra8_net_pal_mac_addr_len: u16 = 6;
 pub const k_ra8_net_pal_mtu: u16 = 1500;
 pub const k_ra8_net_pal_frame_max: u16 = 1518;
@@ -67,7 +67,7 @@ pub fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) Ra8Err {
     return ra8_net_pal.recvFrame(out_buf, inout_len);
 }
 
-// ---- TLS (`fw_tls.h`) ------------------------------------------------------
+// ---- TLS (`fw_tls`) ------------------------------------------------------
 pub const k_ra8_tls_max_sessions: u8 = 4;
 pub const k_ra8_tls_cipher_name_cap: u8 = 48;
 pub const k_ra8_tls_ipv4_hdr_bytes: u16 = 20;
@@ -238,16 +238,7 @@ pub const Rpc = extern struct {
     } = .{ .raw = null },
 };
 
-pub extern fn rpc__init(message: ?*Rpc) callconv(.c) void;
-pub extern fn rpc__event__espinit__init(message: ?*RpcEventESPInit) callconv(.c) void;
-pub extern fn rpc__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: ?[*]const u8) callconv(.c) ?*Rpc;
-pub extern fn rpc__free_unpacked(message: ?*Rpc, allocator: ?*ProtobufCAllocator) callconv(.c) void;
-pub extern fn rpc__req__get_mode__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: ?[*]const u8) callconv(.c) ?*RpcReqGetMode;
-pub extern fn rpc__req__get_mode__free_unpacked(message: ?*RpcReqGetMode, allocator: ?*ProtobufCAllocator) callconv(.c) void;
-pub extern fn rpc__event__sta_itwt_suspend__unpack(allocator: ?*ProtobufCAllocator, len: usize, data: ?[*]const u8) callconv(.c) ?*RpcEventStaItwtSuspend;
-pub extern fn rpc__event__sta_itwt_suspend__free_unpacked(message: ?*RpcEventStaItwtSuspend, allocator: ?*ProtobufCAllocator) callconv(.c) void;
-
-// ---- fw_c6link (`fw_c6link.h`, `fw_c6link_wifi.h`, `fw_c6link_internal.h`) --
+// ---- fw_c6link (`fw_c6link`, `fw_c6link_wifi`, `fw_c6link_internal`) --
 pub const k_ra8_c6link_frame_bytes: u16 = 1600;
 pub const k_ra8_c6link_header_bytes: u16 = 12;
 pub const k_ra8_c6link_max_payload: u16 = 1588;
@@ -477,52 +468,52 @@ pub fn fw_c6link_wifi_ap_info(link: ?*FwC6link, out: ?*FwC6linkApInfo) Ra8Err {
 pub fn fw_c6link_wifi_scan(link: ?*FwC6link, out: ?[*]FwC6linkApInfo, max: u16, count: ?*u16) Ra8Err {
     return fw_c6link.abi.fw_c6link_wifi_scan(link, @ptrCast(out), max, count);
 }
-pub const priv_c6link_arena_alloc = fw_c6link.abi.priv_c6link_arena_alloc;
-pub const priv_c6link_arena_free = fw_c6link.abi.priv_c6link_arena_free;
-pub fn priv_c6link_arena_reset(link: ?*FwC6link) void {
+pub const c6link_arena_alloc = fw_c6link.abi.priv_c6link_arena_alloc;
+pub const c6link_arena_free = fw_c6link.abi.priv_c6link_arena_free;
+pub fn c6link_arena_reset(link: ?*FwC6link) void {
     fw_c6link.abi.priv_c6link_arena_reset(link);
 }
-pub fn priv_c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*FwC6link) void {
+pub fn c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*FwC6link) void {
     fw_c6link.abi.priv_c6link_arena_bind(out, link);
 }
-pub const priv_c6link_frame_filler = fw_c6link.abi.priv_c6link_frame_filler;
-pub const priv_c6link_frame_seal = fw_c6link.abi.priv_c6link_frame_seal;
-pub fn priv_c6link_frame_classify(rx: ?[*]u8, view: ?*FwC6linkRxView) FwC6linkFrameClass {
+pub const c6link_frame_filler = fw_c6link.abi.priv_c6link_frame_filler;
+pub const c6link_frame_seal = fw_c6link.abi.priv_c6link_frame_seal;
+pub fn c6link_frame_classify(rx: ?[*]u8, view: ?*FwC6linkRxView) FwC6linkFrameClass {
     return fw_c6link.abi.priv_c6link_frame_classify(rx, view);
 }
-pub const priv_c6link_caps = fw_c6link.abi.priv_c6link_caps;
-pub const priv_c6link_tlv_open = fw_c6link.abi.priv_c6link_tlv_open;
-pub const priv_c6link_tlv_body = fw_c6link.abi.priv_c6link_tlv_body;
-pub const priv_c6link_take_resp = fw_c6link.abi.priv_c6link_take_resp;
-pub fn priv_c6link_bare_req(link: ?*FwC6link, req_id: u32) Ra8Err {
+pub const c6link_caps = fw_c6link.abi.priv_c6link_caps;
+pub const c6link_tlv_open = fw_c6link.abi.priv_c6link_tlv_open;
+pub const c6link_tlv_body = fw_c6link.abi.priv_c6link_tlv_body;
+pub const c6link_take_resp = fw_c6link.abi.priv_c6link_take_resp;
+pub fn c6link_bare_req(link: ?*FwC6link, req_id: u32) Ra8Err {
     return fw_c6link.abi.priv_c6link_bare_req(link, req_id);
 }
-pub fn priv_c6link_rpc_call(link: ?*FwC6link, req: ?*anyopaque, resp_id: u32, take: FwC6linkTakeFn, take_ctx: ?*anyopaque) Ra8Err {
+pub fn c6link_rpc_call(link: ?*FwC6link, req: ?*anyopaque, resp_id: u32, take: FwC6linkTakeFn, take_ctx: ?*anyopaque) Ra8Err {
     return fw_c6link.abi.priv_c6link_rpc_call(link, req, resp_id, @ptrCast(take), take_ctx);
 }
-pub fn priv_c6link_rpc_consume(link: ?*FwC6link, payload: ?[*]const u8, len: u16) bool {
+pub fn c6link_rpc_consume(link: ?*FwC6link, payload: ?[*]const u8, len: u16) bool {
     return fw_c6link.abi.priv_c6link_rpc_consume(link, payload, len);
 }
-pub fn priv_c6link_resp(link: ?*FwC6link, rpc_id: u32, resp: i32) Ra8Err {
+pub fn c6link_resp(link: ?*FwC6link, rpc_id: u32, resp: i32) Ra8Err {
     return fw_c6link.abi.priv_c6link_resp(link, rpc_id, resp);
 }
-pub fn priv_c6link_pump(link: ?*FwC6link, max_transactions: u16, stats: ?*FwC6linkStats) Ra8Err {
+pub fn c6link_pump(link: ?*FwC6link, max_transactions: u16, stats: ?*FwC6linkStats) Ra8Err {
     return fw_c6link.abi.priv_c6link_pump(link, max_transactions, stats);
 }
-pub fn priv_c6link_dispatch(link: ?*FwC6link, view: ?*const FwC6linkRxView) bool {
+pub fn c6link_dispatch(link: ?*FwC6link, view: ?*const FwC6linkRxView) bool {
     return fw_c6link.abi.priv_c6link_dispatch(link, view);
 }
-pub fn priv_c6link_emit(link: ?*FwC6link, ev: ?*const FwC6linkEvent) void {
+pub fn c6link_emit(link: ?*FwC6link, ev: ?*const FwC6linkEvent) void {
     fw_c6link.abi.priv_c6link_emit(link, ev);
 }
-pub fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) u8 {
+pub fn c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) u8 {
     return fw_c6link.abi.priv_c6link_copy_str(dst, cap, src);
 }
-pub fn priv_c6link_copy_mac(dst: ?*FwC6linkMac, src: ?*const ProtobufCBinaryData) bool {
+pub fn c6link_copy_mac(dst: ?*FwC6linkMac, src: ?*const ProtobufCBinaryData) bool {
     return fw_c6link.abi.priv_c6link_copy_mac(dst, src);
 }
 
-// ---- fw_wifi (`fw_wifi.h`, `fw_wifi_backend.h`, `fw_wifi_c6link.h`) --------
+// ---- fw_wifi (`fw_wifi`, `fw_wifi_backend`, `fw_wifi_c6link`) --------
 pub const k_ra8_wifi_mac_bytes: u8 = 6;
 pub const k_ra8_wifi_ssid_max: u8 = 32;
 pub const k_ra8_wifi_join_polls: u16 = 200;
@@ -655,7 +646,7 @@ pub fn fw_wifi_scan(wifi: ?*FwWifi, out: ?[*]FwWifiAp, max: u16, count: ?*u16) R
     return fw_wifi.abi.fw_wifi_scan(wifi, @ptrCast(out), max, count);
 }
 
-// ---- BLE & NimBLE (`ra8_ble.h`, `ble_hci_*.h`, `nimble_npl*.h`) ------------
+// ---- BLE & NimBLE (`ra8_ble`, `ble_hci_*`, `nimble_npl*`) ------------
 pub const Ra8BleConfig = extern struct {
     use_external_osc: u8 = 0,
     deep_sleep_enable: u8 = 0,
@@ -685,7 +676,7 @@ pub const ble_npl_set_ops = ra8_ble_host.npl.setOps;
 
 pub const BleNplTime = u32;
 pub const BleNplStime = i32;
-pub const k_nimble_host_evq_cap: u16 = 64;
+pub const nimble_host_evq_cap: u16 = 64;
 
 pub const BleNplError = c_uint;
 pub const BLE_NPL_OK: BleNplError = 0;
@@ -701,7 +692,7 @@ pub const struct_ble_npl_event = extern struct {
 };
 
 pub const struct_ble_npl_eventq = extern struct {
-    ring: [k_nimble_host_evq_cap]?*struct_ble_npl_event = @splat(null),
+    ring: [nimble_host_evq_cap]?*struct_ble_npl_event = @splat(null),
     head: u16 = 0,
     tail: u16 = 0,
     count: u16 = 0,
@@ -724,8 +715,6 @@ pub const struct_ble_npl_sem = extern struct {
 
 pub const NimbleNplHostPumpFn = ?*const fn (?*anyopaque) callconv(.c) void;
 
-pub extern fn nimble_npl_host_set_pump(pump_cb: NimbleNplHostPumpFn, ctx: ?*anyopaque) callconv(.c) void;
-pub extern fn nimble_npl_host_reset() callconv(.c) void;
 pub fn ble_npl_eventq_get(evq: ?*struct_ble_npl_eventq, tmo: BleNplTime) ?*struct_ble_npl_event {
     return @ptrCast(@alignCast(ra8_ble_host.npl.eventqGet(@ptrCast(evq), tmo)));
 }

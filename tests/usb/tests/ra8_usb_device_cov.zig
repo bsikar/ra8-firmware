@@ -18,7 +18,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-test "ra8_usb_device_attach rejects a speed priv_pick cannot map" {
+test "ra8_usb_device_attach rejects an unmapped speed" {
     prep();
 
     try std.testing.expectEqual(

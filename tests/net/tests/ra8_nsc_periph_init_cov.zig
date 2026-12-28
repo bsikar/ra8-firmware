@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage-focused unit tests for libs/security/ra8_nsc/src/ra8_nsc_periph_init.c.
+//! Coverage-focused unit tests for libs/security/ra8_nsc/src/ra8_nsc_periph_init.zig.
 //! Link-wrapped fault tests + ordered s_initialized latch MC/DC vectors.
 
 const std = @import("std");
@@ -14,28 +14,28 @@ const DepFault = enum(u8) {
     dma,
 };
 
-var s_dep_fault: DepFault = .none;
+var dep_fault: DepFault = .none;
 
 extern "c" fn __real_ra8_pwr_init() c.Ra8Err;
 extern "c" fn __real_ra8_isr_init() c.Ra8Err;
 extern "c" fn __real_ra8_dma_init() c.Ra8Err;
 
 export fn __wrap_ra8_pwr_init() callconv(.c) c.Ra8Err {
-    return if (s_dep_fault == .pwr) c.k_ra8_err_hw_timeout else __real_ra8_pwr_init();
+    return if (dep_fault == .pwr) c.k_ra8_err_hw_timeout else __real_ra8_pwr_init();
 }
 
 export fn __wrap_ra8_isr_init() callconv(.c) c.Ra8Err {
-    return if (s_dep_fault == .isr) c.k_ra8_err_hw_timeout else __real_ra8_isr_init();
+    return if (dep_fault == .isr) c.k_ra8_err_hw_timeout else __real_ra8_isr_init();
 }
 
 export fn __wrap_ra8_dma_init() callconv(.c) c.Ra8Err {
-    return if (s_dep_fault == .dma) c.k_ra8_err_hw_timeout else __real_ra8_dma_init();
+    return if (dep_fault == .dma) c.k_ra8_err_hw_timeout else __real_ra8_dma_init();
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    s_dep_fault = .none;
+    dep_fault = .none;
 }
 
 fn testMstpFaultFirstCall() !void {
@@ -49,9 +49,9 @@ fn testDepFaults() !void {
     const faults = [_]DepFault{ .pwr, .isr, .dma };
     for (faults) |fault| {
         prep();
-        s_dep_fault = fault;
+        dep_fault = fault;
         try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_nsc_periph_init());
-        s_dep_fault = .none;
+        dep_fault = .none;
     }
 }
 

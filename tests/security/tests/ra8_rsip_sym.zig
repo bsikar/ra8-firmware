@@ -5,14 +5,14 @@ const std = @import("std");
 const testing = std.testing;
 const c = @import("security_api");
 
-const k_t_sha512_len: usize = 64;
-const k_t_shake_short: usize = 20;
-const k_t_aead_iv_len: usize = 12;
-const k_t_ct_too_small: usize = 5;
-const k_t_data_out0: u32 = 0xDEADBEEF;
-const k_t_data_out1: u32 = 0x11223344;
-const k_t_data_out2: u32 = 0x55667788;
-const k_t_data_out3: u32 = 0x99AABBCC;
+const t_sha512_len: usize = 64;
+const t_shake_short: usize = 20;
+const t_aead_iv_len: usize = 12;
+const t_ct_too_small: usize = 5;
+const t_data_out0: u32 = 0xDEADBEEF;
+const t_data_out1: u32 = 0x11223344;
+const t_data_out2: u32 = 0x55667788;
+const t_data_out3: u32 = 0x99AABBCC;
 
 fn internalPrep() void {
     c.ra8_fake_mmap_reset();
@@ -35,7 +35,7 @@ fn internalCipherVec(key: *const c.Ra8RsipKeyHandle, mode: c.Ra8RsipAesMode, iv:
 test "rsip aes128 install plain" {
     try internalPrepRunning();
     const key = [16]u8{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF };
-    var out = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var out: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &out));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_aes128), out.alg);
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_handle_words_aes128), out.body_words);
@@ -47,7 +47,7 @@ test "rsip aes192/256 install plain" {
     try internalPrepRunning();
     const k192: [24]u8 = @splat(0);
     const k256: [32]u8 = @splat(0);
-    var out = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var out: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes192_install_plain(&k192, &out));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_aes192), out.alg);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes256_install_plain(&k256, &out));
@@ -57,7 +57,7 @@ test "rsip aes192/256 install plain" {
 test "rsip chacha20 + hmac install plain" {
     try internalPrepRunning();
     const key: [32]u8 = @splat(0);
-    var out = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var out: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_chacha20_install_plain(&key, &out));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_chacha20), out.alg);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_hmac_sha256, &key, key.len, &out));
@@ -70,7 +70,7 @@ test "rsip oem install" {
     try internalPrepRunning();
     const iv: [16]u8 = @splat(0);
     const blob: [32]u8 = @splat(0);
-    var out = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var out: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_oem_install(c.k_ra8_rsip_oem_cmd_aes256, &iv, &blob, blob.len, &out));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_aes256), out.alg);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_oem_install(c.k_ra8_rsip_oem_cmd_invalid, &iv, &blob, blob.len, &out));
@@ -81,13 +81,13 @@ test "rsip oem install" {
 test "rsip aes128 ecb cipher" {
     try internalPrepRunning();
     const key: [16]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &handle));
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out0).* = k_t_data_out0;
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out1).* = k_t_data_out1;
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out2).* = k_t_data_out2;
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out3).* = k_t_data_out3;
+    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out0).* = t_data_out0;
+    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out1).* = t_data_out1;
+    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out2).* = t_data_out2;
+    c.ra8_rsip_reg32(c.k_ra8_rsip_off_data_out3).* = t_data_out3;
 
     const pt: [16]u8 = @splat(0);
     var ct: [16]u8 = @splat(0);
@@ -102,7 +102,7 @@ test "rsip aes128 ecb cipher" {
 test "rsip aes cipher DONE timeout" {
     try internalPrepRunning();
     const key: [16]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &handle));
 
     const isr = c.ra8_rsip_reg32(c.k_ra8_rsip_off_isr);
@@ -116,27 +116,27 @@ test "rsip aes cipher DONE timeout" {
 test "rsip aes128 ctr cipher" {
     try internalPrepRunning();
     const key: [16]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &handle));
 
     const pt = [5]u8{ 'h', 'e', 'l', 'l', 'o' };
     const iv: [16]u8 = @splat(0);
-    var ct: [k_t_ct_too_small]u8 = @splat(0);
+    var ct: [t_ct_too_small]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes_cipher(&handle, c.k_ra8_rsip_aes_mode_ctr, c.k_ra8_rsip_dir_encrypt, &iv, &pt, &ct, pt.len));
 }
 
 test "rsip aes gcm" {
     try internalPrepRunning();
     const key: [16]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &handle));
 
-    const iv: [k_t_aead_iv_len]u8 = @splat(0);
+    const iv: [t_aead_iv_len]u8 = @splat(0);
     const aad = [8]u8{ 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' };
     const pt: [16]u8 = @splat(0);
     var ct: [16]u8 = @splat(0);
     var tag: [16]u8 = @splat(0);
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_sym_iv3).* = k_t_data_out3;
+    c.ra8_rsip_reg32(c.k_ra8_rsip_off_sym_iv3).* = t_data_out3;
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes_gcm(&handle, c.k_ra8_rsip_dir_encrypt, &iv, &aad, aad.len, &pt, &ct, pt.len, &tag));
     try testing.expectEqual(@as(u32, 0), c.ra8_rsip_reg32(c.k_ra8_rsip_off_sym_iv3).*);
 
@@ -147,7 +147,7 @@ test "rsip aes gcm" {
 test "rsip aes ccm" {
     try internalPrepRunning();
     const key: [16]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &handle));
 
     const iv: [12]u8 = @splat(0);
@@ -160,7 +160,7 @@ test "rsip aes ccm" {
 test "rsip chacha20 stream" {
     try internalPrepRunning();
     const key: [32]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_chacha20_install_plain(&key, &handle));
 
     const nonce: [12]u8 = @splat(0);
@@ -176,7 +176,7 @@ test "rsip chacha20 stream" {
 test "rsip chacha20-poly1305 + poly1305" {
     try internalPrepRunning();
     const key: [32]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_chacha20_install_plain(&key, &handle));
 
     const nonce: [12]u8 = @splat(0);
@@ -195,9 +195,9 @@ test "rsip chacha20-poly1305 + poly1305" {
 test "rsip hash family" {
     try internalPrepRunning();
     const msg = [3]u8{ 'a', 'b', 'c' };
-    var d_512: [k_t_sha512_len]u8 = @splat(0);
+    var d_512: [t_sha512_len]u8 = @splat(0);
     var d_3_256: [32]u8 = @splat(0);
-    var d_shake: [k_t_shake_short]u8 = @splat(0);
+    var d_shake: [t_shake_short]u8 = @splat(0);
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hash(c.k_ra8_rsip_hash_sha512, &msg, msg.len, &d_512, d_512.len));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hash(c.k_ra8_rsip_hash_sha3_256, &msg, msg.len, &d_3_256, d_3_256.len));
@@ -218,7 +218,7 @@ test "rsip hash done timeout" {
 test "rsip hmac" {
     try internalPrepRunning();
     const key: [32]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_hmac_sha256, &key, key.len, &handle));
 
     const msg = [5]u8{ 'h', 'e', 'l', 'l', 'o' };
@@ -234,7 +234,7 @@ test "rsip hmac" {
 
 test "rsip aes_cipher MC/DC: mode==GCM || mode==CCM" {
     try internalPrepRunning();
-    var key = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var key: c.Ra8RsipKeyHandle = .{};
     key.alg = @intCast(c.k_ra8_rsip_sym_alg_aes128);
     key.body_words = 4;
     const in: [16]u8 = @splat(0);
@@ -259,7 +259,7 @@ test "rsip poly1305 MC/DC: msg==null && msg_len!=0" {
 test "rsip hash_validate MC/DC: shake bypass + short digest" {
     try internalPrepRunning();
     const msg: [8]u8 = @splat(0);
-    var d_full: [k_t_sha512_len]u8 = @splat(0);
+    var d_full: [t_sha512_len]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hash(c.k_ra8_rsip_hash_sha256, &msg, msg.len, &d_full, 32));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hash(c.k_ra8_rsip_hash_shake128, &msg, msg.len, &d_full, 16));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hash(c.k_ra8_rsip_hash_shake256, &msg, msg.len, &d_full, 16));
@@ -278,7 +278,7 @@ test "rsip hash_validate MC/DC: msg==NULL && msg_len!=0" {
 test "rsip aead_pull_tag MC/DC: aad!=NULL && aad_len>0" {
     try internalPrepRunning();
     const kbytes: [16]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&kbytes, &handle));
 
     const pt: [16]u8 = @splat(0);
@@ -295,7 +295,7 @@ test "rsip aead_pull_tag MC/DC: aad!=NULL && aad_len>0" {
 test "rsip aes_cipher MC/DC: (ECB||CBC||CMAC) && len%16!=0" {
     try internalPrepRunning();
     const kbytes: [16]u8 = @splat(0);
-    var handle = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var handle: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&kbytes, &handle));
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), internalCipherVec(&handle, c.k_ra8_rsip_aes_mode_ecb, null, 5));

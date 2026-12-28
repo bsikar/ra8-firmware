@@ -6,15 +6,15 @@
 const std = @import("std");
 const c = @import("fuzz_bench_api");
 
-const k_crc_impossible_result: u32 = 0xDEADBEEF;
-const k_bench_crc_1k: u32 = 1024;
-const k_bench_crc_16k: u32 = 16 * 1024;
-const k_bench_crc_1m: u32 = 1024 * 1024;
+const crc_impossible_result: u32 = 0xDEADBEEF;
+const bench_crc_1k: u32 = 1024;
+const bench_crc_16k: u32 = 16 * 1024;
+const bench_crc_1m: u32 = 1024 * 1024;
 
-var s_buf: [k_bench_crc_1m]u8 = @splat(0);
+var buf: [bench_crc_1m]u8 = @splat(0);
 
 fn fillBuf() void {
-    for (&s_buf, 0..) |*slot, i| {
+    for (&buf, 0..) |*slot, i| {
         slot.* = @truncate(i);
     }
 }
@@ -28,23 +28,23 @@ fn runOne(output: *c.Ra8TestOutput, errors: *c.Ra8TestOutput, name: []const u8, 
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
             c.ra8_crc_reset();
-            _ = c.ra8_crc_compute(&s_buf, len, &crc);
+            _ = c.ra8_crc_compute(&buf, len, &crc);
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;
         if ((ns / c.k_ra8_bench_ns_per_us) >= c.k_ra8_bench_min_us) break;
     }
     _ = c.internal_bench_report(output, name, iters, ns, len);
-    if (crc == k_crc_impossible_result) {
+    if (crc == crc_impossible_result) {
         _ = c.internal_test_output_text(errors, "unreachable\n");
     }
 }
 
 pub fn main() u8 {
-    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
-    var output_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
-    var errors: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
-    var error_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
+    var output: c.Ra8TestOutput = .{};
+    var output_state: c.Ra8TestOutputFd = .{};
+    var errors: c.Ra8TestOutput = .{};
+    var error_state: c.Ra8TestOutputFd = .{};
     if (!c.internal_test_output_fd_init(&output, &output_state, c.STDOUT_FILENO) or
         !c.internal_test_output_fd_init(&errors, &error_state, c.STDERR_FILENO))
     {
@@ -56,8 +56,8 @@ pub fn main() u8 {
         _ = c.internal_test_output_text(&errors, "ra8_crc_init failed\n");
         return 1;
     }
-    runOne(&output, &errors, "crc32_1KiB", k_bench_crc_1k);
-    runOne(&output, &errors, "crc32_16KiB", k_bench_crc_16k);
-    runOne(&output, &errors, "crc32_1MiB", k_bench_crc_1m);
+    runOne(&output, &errors, "crc32_1KiB", bench_crc_1k);
+    runOne(&output, &errors, "crc32_16KiB", bench_crc_16k);
+    runOne(&output, &errors, "crc32_1MiB", bench_crc_1m);
     return 0;
 }

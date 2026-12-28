@@ -5,13 +5,13 @@ const std = @import("std");
 const testing = std.testing;
 const c = @import("security_api");
 
-const k_t_hmac_block_len: usize = 64;
-const k_t_hmac_ipad_byte: u8 = 0x36;
-const k_t_hmac_opad_byte: u8 = 0x5C;
-const k_t_key_short_len: usize = 20;
-const k_t_key_long_len: usize = 131;
-const k_t_key_short_byte: u8 = 0x0B;
-const k_t_key_long_byte: u8 = 0xAA;
+const t_hmac_block_len: usize = 64;
+const t_hmac_ipad_byte: u8 = 0x36;
+const t_hmac_opad_byte: u8 = 0x5C;
+const t_key_short_len: usize = 20;
+const t_key_long_len: usize = 131;
+const t_key_short_byte: u8 = 0x0B;
+const t_key_long_byte: u8 = 0xAA;
 
 const k_ra8_rsip_test_trng_bytes: u32 = 32;
 const k_ra8_rsip_test_msg_bytes: u32 = 8;
@@ -21,20 +21,20 @@ const k_ra8_rsip_test_bist_polls: u32 = 3;
 const k_ra8_rsip_test_kat_chunk: usize = 1000;
 const k_ra8_rsip_test_kat_repeats: usize = 1000;
 
-var s_test_isr_count: u32 = 0;
-var s_test_isr_last: u32 = 0;
+var test_isr_count: u32 = 0;
+var test_isr_last: u32 = 0;
 
 fn internalStubRsipCb(_: ?*anyopaque, isr: u32) callconv(.c) void {
-    s_test_isr_count +%= 1;
-    s_test_isr_last = isr;
+    test_isr_count +%= 1;
+    test_isr_last = isr;
 }
 
 fn internalPrep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     _ = c.ra8_mstp_init();
-    s_test_isr_count = 0;
-    s_test_isr_last = 0;
+    test_isr_count = 0;
+    test_isr_last = 0;
 }
 
 fn internalPrepRunning() !void {
@@ -43,8 +43,8 @@ fn internalPrepRunning() !void {
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_init(&cfg));
 }
 
-fn internalHmacRefPrepareKey(key: []const u8, prepared: *[k_t_hmac_block_len]u8) !void {
-    var prep_ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+fn internalHmacRefPrepareKey(key: []const u8, prepared: *[t_hmac_block_len]u8) !void {
+    var prep_ctx: c.Ra8RsipSha256Ctx = .{};
     var prep_h: [32]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&prep_ctx));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&prep_ctx, key.ptr, @intCast(key.len)));
@@ -52,21 +52,21 @@ fn internalHmacRefPrepareKey(key: []const u8, prepared: *[k_t_hmac_block_len]u8)
     @memcpy(prepared[0..32], &prep_h);
 }
 
-fn internalHmacRefCompute(prepared: *const [k_t_hmac_block_len]u8, data: []const u8, expect: *[32]u8) !void {
-    var ipad: [k_t_hmac_block_len]u8 = undefined;
-    var opad: [k_t_hmac_block_len]u8 = undefined;
-    for (0..k_t_hmac_block_len) |i| {
-        ipad[i] = prepared[i] ^ k_t_hmac_ipad_byte;
-        opad[i] = prepared[i] ^ k_t_hmac_opad_byte;
+fn internalHmacRefCompute(prepared: *const [t_hmac_block_len]u8, data: []const u8, expect: *[32]u8) !void {
+    var ipad: [t_hmac_block_len]u8 = undefined;
+    var opad: [t_hmac_block_len]u8 = undefined;
+    for (0..t_hmac_block_len) |i| {
+        ipad[i] = prepared[i] ^ t_hmac_ipad_byte;
+        opad[i] = prepared[i] ^ t_hmac_opad_byte;
     }
     var inner: [32]u8 = @splat(0);
-    var inner_ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var inner_ctx: c.Ra8RsipSha256Ctx = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&inner_ctx));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&inner_ctx, &ipad, 64));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&inner_ctx, data.ptr, @intCast(data.len)));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_final(&inner_ctx, &inner));
 
-    var outer_ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var outer_ctx: c.Ra8RsipSha256Ctx = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&outer_ctx));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&outer_ctx, &opad, 64));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&outer_ctx, &inner, 32));
@@ -191,18 +191,18 @@ test "rsip attach dispatch" {
 
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_isr).* = @intCast(c.k_ra8_rsip_mask_isr_rnd);
     c.ra8_rsip_dispatch();
-    try testing.expectEqual(@as(u32, 1), s_test_isr_count);
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_mask_isr_rnd), s_test_isr_last);
+    try testing.expectEqual(@as(u32, 1), test_isr_count);
+    try testing.expectEqual(@as(u32, c.k_ra8_rsip_mask_isr_rnd), test_isr_last);
 
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_mask_isr_rnd), c.ra8_rsip_reg32(c.k_ra8_rsip_off_isr).*);
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_isr).* = 0;
     c.ra8_rsip_dispatch();
-    try testing.expectEqual(@as(u32, 1), s_test_isr_count);
+    try testing.expectEqual(@as(u32, 1), test_isr_count);
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_attach_handler(null, null));
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_isr).* = @intCast(c.k_ra8_rsip_mask_isr_done);
     c.ra8_rsip_dispatch();
-    try testing.expectEqual(@as(u32, 1), s_test_isr_count);
+    try testing.expectEqual(@as(u32, 1), test_isr_count);
 }
 
 test "rsip power transition" {
@@ -226,7 +226,7 @@ test "rsip exit stop bist timeout" {
 
 test "rsip sha256 incremental empty" {
     try internalPrepRunning();
-    var ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var ctx: c.Ra8RsipSha256Ctx = .{};
     var digest: [32]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&ctx));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_final(&ctx, &digest));
@@ -240,7 +240,7 @@ test "rsip sha256 incremental empty" {
 
 test "rsip sha256 incremental abc split" {
     try internalPrepRunning();
-    var ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var ctx: c.Ra8RsipSha256Ctx = .{};
     var digest: [32]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&ctx));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&ctx, "ab", 2));
@@ -260,7 +260,7 @@ test "rsip sha256 incremental million-a" {
         0xF1, 0x80, 0x9A, 0x48, 0xA4, 0x97, 0x20, 0x0E, 0x04, 0x6D, 0x39, 0xCC, 0xC7, 0x11, 0x2C, 0xD0,
     };
     const input: [k_ra8_rsip_test_kat_chunk]u8 = @splat('a');
-    var ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var ctx: c.Ra8RsipSha256Ctx = .{};
     var digest: [local_expected.len]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&ctx));
     for (0..k_ra8_rsip_test_kat_repeats) |_| {
@@ -272,7 +272,7 @@ test "rsip sha256 incremental million-a" {
 
 test "rsip sha256 incremental arg check" {
     try internalPrepRunning();
-    var ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var ctx: c.Ra8RsipSha256Ctx = .{};
     var digest: [32]u8 = @splat(0);
     const data: [4]u8 = @splat(0);
 
@@ -295,9 +295,9 @@ test "rsip sha256 incremental arg check" {
 
 test "rsip hmac sha256 incremental rfc4231 case 1" {
     try internalPrepRunning();
-    const key: [k_t_key_short_len]u8 = @splat(k_t_key_short_byte);
+    const key: [t_key_short_len]u8 = @splat(t_key_short_byte);
     const data = [8]u8{ 'H', 'i', ' ', 'T', 'h', 'e', 'r', 'e' };
-    var ctx = std.mem.zeroes(c.Ra8RsipHmacSha256Ctx);
+    var ctx: c.Ra8RsipHmacSha256Ctx = .{};
     var mac: [32]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_init(&ctx, &key, key.len));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_update(&ctx, &data, data.len));
@@ -311,15 +311,15 @@ test "rsip hmac sha256 incremental rfc4231 case 1" {
 
 test "rsip hmac sha256 incremental oversized key" {
     try internalPrepRunning();
-    const key: [k_t_key_long_len]u8 = @splat(k_t_key_long_byte);
+    const key: [t_key_long_len]u8 = @splat(t_key_long_byte);
     const data = [4]u8{ 'T', 'e', 's', 't' };
 
-    var prepared: [k_t_hmac_block_len]u8 = @splat(0);
+    var prepared: [t_hmac_block_len]u8 = @splat(0);
     try internalHmacRefPrepareKey(&key, &prepared);
     var expect: [32]u8 = @splat(0);
     try internalHmacRefCompute(&prepared, &data, &expect);
 
-    var ctx = std.mem.zeroes(c.Ra8RsipHmacSha256Ctx);
+    var ctx: c.Ra8RsipHmacSha256Ctx = .{};
     var mac: [32]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_init(&ctx, &key, key.len));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_update(&ctx, &data, data.len));
@@ -329,7 +329,7 @@ test "rsip hmac sha256 incremental oversized key" {
 
 test "rsip hmac sha256 incremental arg check" {
     try internalPrepRunning();
-    var ctx = std.mem.zeroes(c.Ra8RsipHmacSha256Ctx);
+    var ctx: c.Ra8RsipHmacSha256Ctx = .{};
     const key: [16]u8 = @splat(0);
     const data: [4]u8 = @splat(0);
     var mac: [32]u8 = @splat(0);
@@ -361,7 +361,7 @@ test "rsip sha256 abc known-answer" {
 
 test "rsip sha256_update MC/DC: data==null && len!=0" {
     try internalPrepRunning();
-    var ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
+    var ctx: c.Ra8RsipSha256Ctx = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_init(&ctx));
     const buf: [8]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_sha256_update(&ctx, &buf, 8));
@@ -371,12 +371,12 @@ test "rsip sha256_update MC/DC: data==null && len!=0" {
 
 test "rsip hmac_sha256_init MC/DC: key==null && key_len!=0" {
     try internalPrepRunning();
-    var ctx = std.mem.zeroes(c.Ra8RsipHmacSha256Ctx);
+    var ctx: c.Ra8RsipHmacSha256Ctx = .{};
     const key = [4]u8{ 0x11, 0x22, 0x33, 0x44 };
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_init(&ctx, &key, 4));
-    var ctx2 = std.mem.zeroes(c.Ra8RsipHmacSha256Ctx);
+    var ctx2: c.Ra8RsipHmacSha256Ctx = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_sha256_init(&ctx2, null, 0));
-    var ctx3 = std.mem.zeroes(c.Ra8RsipHmacSha256Ctx);
+    var ctx3: c.Ra8RsipHmacSha256Ctx = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_hmac_sha256_init(&ctx3, null, 4));
 }
 

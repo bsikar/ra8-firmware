@@ -44,7 +44,7 @@ fn fuzzC6Reset() void {
 fn fuzzC6Wrap(body: []const u8) u16 {
     if (body.len > std.math.maxInt(u16)) return 0;
     var at: u16 = 0;
-    if (c.priv_c6link_tlv_open(&frame, @intCast(frame.len), @intCast(body.len), &at) != c.k_ra8_ok) {
+    if (c.c6link_tlv_open(&frame, @intCast(frame.len), @intCast(body.len), &at) != c.k_ra8_ok) {
         return 0;
     }
     if (@as(usize, at) + body.len > frame.len) return 0;
@@ -81,7 +81,7 @@ fn fuzzOne(data: []const u8) !void {
     if (len > 0) {
         @memcpy(payload[0..len], source[0..len]);
     }
-    _ = c.priv_c6link_rpc_consume(&link, payload.ptr, len);
+    _ = c.c6link_rpc_consume(&link, payload.ptr, len);
 
     try std.testing.expectEqual(@as(u32, 0), link.arena_used);
     try std.testing.expectEqual(@as(u32, 0), link.arena_last);

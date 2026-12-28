@@ -8,96 +8,96 @@
 const std = @import("std");
 const c = @import("net_api");
 
-const k_rmac_cfg_err_irq_enable: u32 = 0xCAFEBABE;
-const k_rmac_cfg_mon0_irq_enable: u32 = 0x00001FFF;
-const k_rmac_cfg_mon1_irq_enable: u32 = 0x0000000F;
-const k_rmac_cfg_mon2_irq_enable: u32 = 0x00000007;
-const k_rmac_stamp_meis: u32 = 0xC0FFEE00;
-const k_rmac_stamp_mmis0: u32 = 0x00001234;
-const k_rmac_stamp_mmis1: u32 = 0x0000000F;
-const k_rmac_stamp_mmis2: u32 = 0x00000005;
-const k_rmac_stamp_mapftct: u32 = 0x11;
-const k_rmac_stamp_mpfrct: u32 = 0x12;
-const k_rmac_stamp_mfcict: u32 = 0x13;
-const k_rmac_stamp_meeect: u32 = 0x14;
-const k_rmac_stamp_mmpcftct: u32 = 0x21;
-const k_rmac_stamp_mapcftct: u32 = 0x30;
-const k_rmac_stamp_mapcftct2: u32 = 0x31;
-const k_rmac_lit_x40: u32 = 0x40;
-const k_rmac_stamp_mrovfc: u32 = 0x50;
-const k_rmac_stamp_mrhcrcec: u32 = 0x51;
-const k_rmac_stamp_mrgfce: u32 = 0x52;
-const k_rmac_stamp_mrgfcp: u32 = 0x53;
-const k_rmac_stamp_mrbfc: u32 = 0x54;
-const k_rmac_stamp_mrmfc: u32 = 0x55;
-const k_rmac_stamp_mrufc: u32 = 0x56;
-const k_rmac_stamp_mrpefc: u32 = 0x57;
-const k_rmac_stamp_mrnefc: u32 = 0x58;
-const k_rmac_stamp_mrfmefc: u32 = 0x59;
-const k_rmac_stamp_mrffmefc: u32 = 0x5A;
-const k_rmac_stamp_mrcfcefc: u32 = 0x5B;
-const k_rmac_stamp_mrfcefc: u32 = 0x5C;
-const k_rmac_stamp_mrrcfefc: u32 = 0x5D;
-const k_rmac_stamp_mrfc: u32 = 0x5E;
-const k_rmac_stamp_mrguefc: u32 = 0x5F;
-const k_rmac_stamp_mrbuefc: u32 = 0x60;
-const k_rmac_stamp_mrgoefc: u32 = 0x61;
-const k_rmac_stamp_mrboefc: u32 = 0x62;
-const k_rmac_stamp_mrxbceu: u32 = 0x63;
-const k_rmac_stamp_mrxbcel: u32 = 0x64;
-const k_rmac_stamp_mrxbcpu: u32 = 0x65;
-const k_rmac_stamp_mrxbcpl: u32 = 0x66;
-const k_rmac_stamp_mtgfce: u32 = 0x70;
-const k_rmac_stamp_mtgfcp: u32 = 0x71;
-const k_rmac_stamp_mtbfc: u32 = 0x72;
-const k_rmac_stamp_mtmfc: u32 = 0x73;
-const k_rmac_stamp_mtufc: u32 = 0x74;
-const k_rmac_stamp_mtefc: u32 = 0x75;
-const k_rmac_stamp_mtxbceu: u32 = 0x76;
-const k_rmac_stamp_mtxbcel: u32 = 0x77;
-const k_rmac_stamp_mtxbcpu: u32 = 0x78;
-const k_rmac_stamp_mtxbcpl: u32 = 0x79;
-const k_rmac_stamp_meis2: u32 = 0x12345678;
-const k_rmac_stamp_mmis02: u32 = 0x00000F00;
-const k_rmac_stamp_mmis12: u32 = 0x0000000A;
-const k_rmac_stamp_meis3: u32 = 0x11111111;
+const rmac_cfg_err_irq_enable: u32 = 0xCAFEBABE;
+const rmac_cfg_mon0_irq_enable: u32 = 0x00001FFF;
+const rmac_cfg_mon1_irq_enable: u32 = 0x0000000F;
+const rmac_cfg_mon2_irq_enable: u32 = 0x00000007;
+const rmac_stamp_meis: u32 = 0xC0FFEE00;
+const rmac_stamp_mmis0: u32 = 0x00001234;
+const rmac_stamp_mmis1: u32 = 0x0000000F;
+const rmac_stamp_mmis2: u32 = 0x00000005;
+const rmac_stamp_mapftct: u32 = 0x11;
+const rmac_stamp_mpfrct: u32 = 0x12;
+const rmac_stamp_mfcict: u32 = 0x13;
+const rmac_stamp_meeect: u32 = 0x14;
+const rmac_stamp_mmpcftct: u32 = 0x21;
+const rmac_stamp_mapcftct: u32 = 0x30;
+const rmac_stamp_mapcftct2: u32 = 0x31;
+const rmac_lit_x40: u32 = 0x40;
+const rmac_stamp_mrovfc: u32 = 0x50;
+const rmac_stamp_mrhcrcec: u32 = 0x51;
+const rmac_stamp_mrgfce: u32 = 0x52;
+const rmac_stamp_mrgfcp: u32 = 0x53;
+const rmac_stamp_mrbfc: u32 = 0x54;
+const rmac_stamp_mrmfc: u32 = 0x55;
+const rmac_stamp_mrufc: u32 = 0x56;
+const rmac_stamp_mrpefc: u32 = 0x57;
+const rmac_stamp_mrnefc: u32 = 0x58;
+const rmac_stamp_mrfmefc: u32 = 0x59;
+const rmac_stamp_mrffmefc: u32 = 0x5A;
+const rmac_stamp_mrcfcefc: u32 = 0x5B;
+const rmac_stamp_mrfcefc: u32 = 0x5C;
+const rmac_stamp_mrrcfefc: u32 = 0x5D;
+const rmac_stamp_mrfc: u32 = 0x5E;
+const rmac_stamp_mrguefc: u32 = 0x5F;
+const rmac_stamp_mrbuefc: u32 = 0x60;
+const rmac_stamp_mrgoefc: u32 = 0x61;
+const rmac_stamp_mrboefc: u32 = 0x62;
+const rmac_stamp_mrxbceu: u32 = 0x63;
+const rmac_stamp_mrxbcel: u32 = 0x64;
+const rmac_stamp_mrxbcpu: u32 = 0x65;
+const rmac_stamp_mrxbcpl: u32 = 0x66;
+const rmac_stamp_mtgfce: u32 = 0x70;
+const rmac_stamp_mtgfcp: u32 = 0x71;
+const rmac_stamp_mtbfc: u32 = 0x72;
+const rmac_stamp_mtmfc: u32 = 0x73;
+const rmac_stamp_mtufc: u32 = 0x74;
+const rmac_stamp_mtefc: u32 = 0x75;
+const rmac_stamp_mtxbceu: u32 = 0x76;
+const rmac_stamp_mtxbcel: u32 = 0x77;
+const rmac_stamp_mtxbcpu: u32 = 0x78;
+const rmac_stamp_mtxbcpl: u32 = 0x79;
+const rmac_stamp_meis2: u32 = 0x12345678;
+const rmac_stamp_mmis02: u32 = 0x00000F00;
+const rmac_stamp_mmis12: u32 = 0x0000000A;
+const rmac_stamp_meis3: u32 = 0x11111111;
 
-var s_cb_count: u32 = 0;
-var s_cb_last_err: u32 = 0;
-var s_cb_last_m0: u32 = 0;
-var s_cb_last_m1: u32 = 0;
-var s_cb_last_m2: u32 = 0;
-var s_cb_last_port: c.Ra8RmacPort = c.k_ra8_rmac_port_0;
+var cb_count: u32 = 0;
+var cb_last_err: u32 = 0;
+var cb_last_m0: u32 = 0;
+var cb_last_m1: u32 = 0;
+var cb_last_m2: u32 = 0;
+var cb_last_port: c.Ra8RmacPort = c.k_ra8_rmac_port_0;
 
 fn stubCb(ctx: ?*anyopaque, port: c.Ra8RmacPort, err: u32, m0: u32, m1: u32, m2: u32) callconv(.c) void {
     _ = ctx;
-    s_cb_count += 1;
-    s_cb_last_err = err;
-    s_cb_last_m0 = m0;
-    s_cb_last_m1 = m1;
-    s_cb_last_m2 = m2;
-    s_cb_last_port = port;
+    cb_count += 1;
+    cb_last_err = err;
+    cb_last_m0 = m0;
+    cb_last_m1 = m1;
+    cb_last_m2 = m2;
+    cb_last_port = port;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     _ = c.ra8_mstp_init();
-    s_cb_count = 0;
-    s_cb_last_err = 0;
-    s_cb_last_m0 = 0;
-    s_cb_last_m1 = 0;
-    s_cb_last_m2 = 0;
-    s_cb_last_port = c.k_ra8_rmac_port_0;
+    cb_count = 0;
+    cb_last_err = 0;
+    cb_last_m0 = 0;
+    cb_last_m1 = 0;
+    cb_last_m2 = 0;
+    cb_last_port = c.k_ra8_rmac_port_0;
 }
 
 fn defaultCfg() c.Ra8RmacConfig {
-    var cfg = std.mem.zeroes(c.Ra8RmacConfig);
+    var cfg: c.Ra8RmacConfig = .{};
     cfg.rx_filter = c.k_ra8_rmac_mrafc_unicast_match;
-    cfg.err_irq_enable = k_rmac_cfg_err_irq_enable;
-    cfg.mon0_irq_enable = k_rmac_cfg_mon0_irq_enable;
-    cfg.mon1_irq_enable = k_rmac_cfg_mon1_irq_enable;
-    cfg.mon2_irq_enable = k_rmac_cfg_mon2_irq_enable;
+    cfg.err_irq_enable = rmac_cfg_err_irq_enable;
+    cfg.mon0_irq_enable = rmac_cfg_mon0_irq_enable;
+    cfg.mon1_irq_enable = rmac_cfg_mon1_irq_enable;
+    cfg.mon2_irq_enable = rmac_cfg_mon2_irq_enable;
     cfg.phy_interface = c.k_ra8_rmac_pis_gmii;
     cfg.link_speed = c.k_ra8_rmac_lsc_1000mbit;
     cfg.duplex = c.k_ra8_rmac_duplex_full;
@@ -106,54 +106,54 @@ fn defaultCfg() c.Ra8RmacConfig {
 
 fn stampRxCounters(reg: *volatile c.RRmacRegs) void {
     reg.MMPFTCT = 0x10;
-    reg.MAPFTCT = k_rmac_stamp_mapftct;
-    reg.MPFRCT = k_rmac_stamp_mpfrct;
-    reg.MFCICT = k_rmac_stamp_mfcict;
-    reg.MEEECT = k_rmac_stamp_meeect;
+    reg.MAPFTCT = rmac_stamp_mapftct;
+    reg.MPFRCT = rmac_stamp_mpfrct;
+    reg.MFCICT = rmac_stamp_mfcict;
+    reg.MEEECT = rmac_stamp_meeect;
     reg.MMPCFTCT[0] = 0x20;
-    reg.MMPCFTCT[1] = k_rmac_stamp_mmpcftct;
-    reg.MAPCFTCT[0] = k_rmac_stamp_mapcftct;
-    reg.MAPCFTCT[1] = k_rmac_stamp_mapcftct2;
+    reg.MMPCFTCT[1] = rmac_stamp_mmpcftct;
+    reg.MAPCFTCT[0] = rmac_stamp_mapcftct;
+    reg.MAPCFTCT[1] = rmac_stamp_mapcftct2;
     var i: usize = 0;
     while (i < c.k_ra8_rmac_pfc_rx_count) : (i += 1) {
-        reg.MPCFRCT[i] = k_rmac_lit_x40 + @as(u32, @intCast(i));
+        reg.MPCFRCT[i] = rmac_lit_x40 + @as(u32, @intCast(i));
     }
-    reg.MROVFC = k_rmac_stamp_mrovfc;
-    reg.MRHCRCEC = k_rmac_stamp_mrhcrcec;
-    reg.MRGFCE = k_rmac_stamp_mrgfce;
-    reg.MRGFCP = k_rmac_stamp_mrgfcp;
-    reg.MRBFC = k_rmac_stamp_mrbfc;
-    reg.MRMFC = k_rmac_stamp_mrmfc;
-    reg.MRUFC = k_rmac_stamp_mrufc;
-    reg.MRPEFC = k_rmac_stamp_mrpefc;
-    reg.MRNEFC = k_rmac_stamp_mrnefc;
-    reg.MRFMEFC = k_rmac_stamp_mrfmefc;
-    reg.MRFFMEFC = k_rmac_stamp_mrffmefc;
-    reg.MRCFCEFC = k_rmac_stamp_mrcfcefc;
-    reg.MRFCEFC = k_rmac_stamp_mrfcefc;
-    reg.MRRCFEFC = k_rmac_stamp_mrrcfefc;
-    reg.MRFC = k_rmac_stamp_mrfc;
-    reg.MRGUEFC = k_rmac_stamp_mrguefc;
-    reg.MRBUEFC = k_rmac_stamp_mrbuefc;
-    reg.MRGOEFC = k_rmac_stamp_mrgoefc;
-    reg.MRBOEFC = k_rmac_stamp_mrboefc;
-    reg.MRXBCEU = k_rmac_stamp_mrxbceu;
-    reg.MRXBCEL = k_rmac_stamp_mrxbcel;
-    reg.MRXBCPU = k_rmac_stamp_mrxbcpu;
-    reg.MRXBCPL = k_rmac_stamp_mrxbcpl;
+    reg.MROVFC = rmac_stamp_mrovfc;
+    reg.MRHCRCEC = rmac_stamp_mrhcrcec;
+    reg.MRGFCE = rmac_stamp_mrgfce;
+    reg.MRGFCP = rmac_stamp_mrgfcp;
+    reg.MRBFC = rmac_stamp_mrbfc;
+    reg.MRMFC = rmac_stamp_mrmfc;
+    reg.MRUFC = rmac_stamp_mrufc;
+    reg.MRPEFC = rmac_stamp_mrpefc;
+    reg.MRNEFC = rmac_stamp_mrnefc;
+    reg.MRFMEFC = rmac_stamp_mrfmefc;
+    reg.MRFFMEFC = rmac_stamp_mrffmefc;
+    reg.MRCFCEFC = rmac_stamp_mrcfcefc;
+    reg.MRFCEFC = rmac_stamp_mrfcefc;
+    reg.MRRCFEFC = rmac_stamp_mrrcfefc;
+    reg.MRFC = rmac_stamp_mrfc;
+    reg.MRGUEFC = rmac_stamp_mrguefc;
+    reg.MRBUEFC = rmac_stamp_mrbuefc;
+    reg.MRGOEFC = rmac_stamp_mrgoefc;
+    reg.MRBOEFC = rmac_stamp_mrboefc;
+    reg.MRXBCEU = rmac_stamp_mrxbceu;
+    reg.MRXBCEL = rmac_stamp_mrxbcel;
+    reg.MRXBCPU = rmac_stamp_mrxbcpu;
+    reg.MRXBCPL = rmac_stamp_mrxbcpl;
 }
 
 fn stampTxCounters(reg: *volatile c.RRmacRegs) void {
-    reg.MTGFCE = k_rmac_stamp_mtgfce;
-    reg.MTGFCP = k_rmac_stamp_mtgfcp;
-    reg.MTBFC = k_rmac_stamp_mtbfc;
-    reg.MTMFC = k_rmac_stamp_mtmfc;
-    reg.MTUFC = k_rmac_stamp_mtufc;
-    reg.MTEFC = k_rmac_stamp_mtefc;
-    reg.MTXBCEU = k_rmac_stamp_mtxbceu;
-    reg.MTXBCEL = k_rmac_stamp_mtxbcel;
-    reg.MTXBCPU = k_rmac_stamp_mtxbcpu;
-    reg.MTXBCPL = k_rmac_stamp_mtxbcpl;
+    reg.MTGFCE = rmac_stamp_mtgfce;
+    reg.MTGFCP = rmac_stamp_mtgfcp;
+    reg.MTBFC = rmac_stamp_mtbfc;
+    reg.MTMFC = rmac_stamp_mtmfc;
+    reg.MTUFC = rmac_stamp_mtufc;
+    reg.MTEFC = rmac_stamp_mtefc;
+    reg.MTXBCEU = rmac_stamp_mtxbceu;
+    reg.MTXBCEL = rmac_stamp_mtxbcel;
+    reg.MTXBCPU = rmac_stamp_mtxbcpu;
+    reg.MTXBCPL = rmac_stamp_mtxbcpl;
 }
 
 fn stampStatsCounters(reg: *volatile c.RRmacRegs) void {
@@ -242,13 +242,13 @@ test "rmac status read + clear" {
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
-    rmac0.MEIS = k_rmac_stamp_meis;
-    rmac0.MMIS0 = k_rmac_stamp_mmis0;
-    rmac0.MMIS1 = k_rmac_stamp_mmis1;
-    rmac0.MMIS2 = k_rmac_stamp_mmis2;
+    rmac0.MEIS = rmac_stamp_meis;
+    rmac0.MMIS0 = rmac_stamp_mmis0;
+    rmac0.MMIS1 = rmac_stamp_mmis1;
+    rmac0.MMIS2 = rmac_stamp_mmis2;
     rmac0.MPIM = c.k_ra8_rmac_mpim_pls;
 
-    var snap = std.mem.zeroes(c.Ra8RmacStatus);
+    var snap: c.Ra8RmacStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_get_status(c.k_ra8_rmac_port_0, &snap));
     try std.testing.expectEqual(@as(u32, 0xC0FFEE00), snap.err_status);
     try std.testing.expectEqual(@as(u32, 0x00001234), snap.mon_status[0]);
@@ -422,7 +422,7 @@ test "rmac read stats" {
     const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     stampStatsCounters(rmac0);
 
-    var s = std.mem.zeroes(c.Ra8RmacStats);
+    var s: c.Ra8RmacStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_read_stats(c.k_ra8_rmac_port_0, &s));
     try std.testing.expectEqual(@as(u32, 0x10), s.pause_tx_manual);
     try std.testing.expectEqual(@as(u32, 0x14), s.eee_count);
@@ -447,27 +447,27 @@ test "rmac attach + dispatch" {
     );
 
     const rmac1: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_1));
-    rmac1.MEIS = k_rmac_stamp_meis2;
-    rmac1.MMIS0 = k_rmac_stamp_mmis02;
-    rmac1.MMIS1 = k_rmac_stamp_mmis12;
+    rmac1.MEIS = rmac_stamp_meis2;
+    rmac1.MMIS0 = rmac_stamp_mmis02;
+    rmac1.MMIS1 = rmac_stamp_mmis12;
     rmac1.MMIS2 = 0x00000003;
 
     c.ra8_rmac_dispatch(c.k_ra8_rmac_port_1);
-    try std.testing.expectEqual(@as(u32, 1), s_cb_count);
-    try std.testing.expectEqual(@as(u32, 0x12345678), s_cb_last_err);
-    try std.testing.expectEqual(@as(u32, 0x00000F00), s_cb_last_m0);
-    try std.testing.expectEqual(@as(u32, 0x0000000A), s_cb_last_m1);
-    try std.testing.expectEqual(@as(u32, 0x00000003), s_cb_last_m2);
-    try std.testing.expectEqual(c.k_ra8_rmac_port_1, s_cb_last_port);
+    try std.testing.expectEqual(@as(u32, 1), cb_count);
+    try std.testing.expectEqual(@as(u32, 0x12345678), cb_last_err);
+    try std.testing.expectEqual(@as(u32, 0x00000F00), cb_last_m0);
+    try std.testing.expectEqual(@as(u32, 0x0000000A), cb_last_m1);
+    try std.testing.expectEqual(@as(u32, 0x00000003), cb_last_m2);
+    try std.testing.expectEqual(c.k_ra8_rmac_port_1, cb_last_port);
 
     try std.testing.expectEqual(@as(u32, 0), rmac1.MEIS);
     try std.testing.expectEqual(@as(u32, 0), rmac1.MMIS0);
 
     // Detach
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_attach_handler(c.k_ra8_rmac_port_1, null, null));
-    rmac1.MEIS = k_rmac_stamp_meis3;
+    rmac1.MEIS = rmac_stamp_meis3;
     c.ra8_rmac_dispatch(c.k_ra8_rmac_port_1);
-    try std.testing.expectEqual(@as(u32, 1), s_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), cb_count);
 
     // Bad port
     c.ra8_rmac_dispatch(c.k_ra8_rmac_port_count);
