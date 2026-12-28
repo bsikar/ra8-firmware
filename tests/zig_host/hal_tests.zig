@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig `hal` test suites ported from C (`RA8FW-1568`, part 1).
+//! Native Zig `hal` test suites (part 1).
 
 const std = @import("std");
 const repo = @import("repo.zig");
@@ -155,11 +155,11 @@ pub fn wireSpecList(
 
     _ = prefix;
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.host_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
     const hal_p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/hal_part1_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     hal_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     hal_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -167,7 +167,7 @@ pub fn wireSpecList(
     const hal_p2_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/hal_part2_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     hal_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     hal_p2_api_mod.addImport("hal_part1_api", hal_p1_api_mod);
@@ -176,7 +176,7 @@ pub fn wireSpecList(
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
 
     var count: usize = 0;
@@ -187,7 +187,7 @@ pub fn wireSpecList(
         const test_mod = b.createModule(.{
             .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });

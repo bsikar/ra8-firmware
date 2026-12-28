@@ -33,7 +33,6 @@ pub const Plan = struct {
 
 pub const RepoGraph = struct {
     modules: [][]const u8,
-    header_to_modules: std.StringHashMap(std.ArrayList([]const u8)),
     module_rdeps: std.StringHashMap(std.ArrayList([]const u8)),
     source_to_tests: std.StringHashMap(std.ArrayList([]const u8)),
     module_to_tests: std.StringHashMap(std.ArrayList([]const u8)),
@@ -135,32 +134,6 @@ fn addMapListItem(
         gop.value_ptr.* = .empty;
     }
     try appendUnique(allocator, gop.value_ptr, val);
-}
-
-/// Extract `#include "foo.h"` or `#include <foo.h>` header basenames from C/C++ source.
-pub fn parseIncludeBasenames(allocator: std.mem.Allocator, text: []const u8) ![][]const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    errdefer out.deinit(allocator);
-
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |raw_line| {
-        const line = std.mem.trimStart(u8, raw_line, " \t");
-        if (!std.mem.startsWith(u8, line, "#")) continue;
-        const after_hash = std.mem.trimStart(u8, line[1..], " \t");
-        if (!std.mem.startsWith(u8, after_hash, "include")) continue;
-        const after_inc = std.mem.trimStart(u8, after_hash["include".len..], " \t");
-        if (after_inc.len < 3) continue;
-        const close_ch: u8 = switch (after_inc[0]) {
-            '"' => '"',
-            '<' => '>',
-            else => continue,
-        };
-        const end = std.mem.indexOfScalarPos(u8, after_inc, 1, close_ch) orelse continue;
-        const inc_path = after_inc[1..end];
-        const base = std.fs.path.basename(inc_path);
-        if (base.len > 0) try appendUnique(allocator, &out, base);
-    }
-    return out.toOwnedSlice(allocator);
 }
 
 /// Extract module names from `@import("mod_name")` calls in Zig source.
@@ -298,7 +271,6 @@ pub fn buildRepoGraph(
     io: std.Io,
 ) !RepoGraph {
     var mods_list: std.ArrayList([]const u8) = .empty;
-    var header_to_modules = std.StringHashMap(std.ArrayList([]const u8)).init(arena);
     var module_rdeps = std.StringHashMap(std.ArrayList([]const u8)).init(arena);
     var source_to_tests = std.StringHashMap(std.ArrayList([]const u8)).init(arena);
     var module_to_tests = std.StringHashMap(std.ArrayList([]const u8)).init(arena);
@@ -330,17 +302,6 @@ pub fn buildRepoGraph(
     const modules = try mods_list.toOwnedSlice(arena);
 
     for (modules) |mod| {
-        for ([_][]const u8{ "inc", "src" }) |sub| {
-            const sub_rel = try std.fmt.allocPrint(arena, "{s}/{s}", .{ mod, sub });
-            var hdrs: std.ArrayList([]const u8) = .empty;
-            try collectFilesWithExt(arena, repo_root, io, sub_rel, &.{".h"}, false, &hdrs);
-            for (hdrs.items) |hpath| {
-                try addMapListItem(arena, &header_to_modules, std.fs.path.basename(hpath), mod);
-            }
-        }
-    }
-
-    for (modules) |mod| {
         const bzig_rel = try std.fmt.allocPrint(arena, "{s}/build.zig", .{mod});
         if (repo_root.openFile(io, bzig_rel, .{})) |f| {
             f.close(io);
@@ -362,21 +323,6 @@ pub fn buildRepoGraph(
                 const dst = findModuleByName(imp_name, modules) orelse continue;
                 if (!std.mem.eql(u8, dst, mod)) {
                     try addMapListItem(arena, &module_rdeps, dst, mod);
-                }
-            }
-        }
-
-        var srcs: std.ArrayList([]const u8) = .empty;
-        try collectFilesWithExt(arena, repo_root, io, mod, &.{ ".h", ".c", ".cpp", ".cc" }, true, &srcs);
-        for (srcs.items) |srel| {
-            const bytes = repo_root.readFileAlloc(io, srel, arena, .limited(512 * 1024)) catch continue;
-            const incs = try parseIncludeBasenames(arena, bytes);
-            for (incs) |hdr| {
-                const owners = header_to_modules.get(hdr) orelse continue;
-                for (owners.items) |dst| {
-                    if (!std.mem.eql(u8, dst, mod)) {
-                        try addMapListItem(arena, &module_rdeps, dst, mod);
-                    }
                 }
             }
         }
@@ -416,33 +362,8 @@ pub fn buildRepoGraph(
         }
     }
 
-    // Index legacy unit test and fuzz sources -> test target names and modules.
-    var test_srcs: std.ArrayList([]const u8) = .empty;
-    try collectFilesWithExt(arena, repo_root, io, "tests", &.{ ".c", ".cpp", ".cc" }, false, &test_srcs);
-    for (modules) |mod| {
-        const mod_tests_rel = try std.fmt.allocPrint(arena, "{s}/tests/src", .{mod});
-        try collectFilesWithExt(arena, repo_root, io, mod_tests_rel, &.{ ".c", ".cpp", ".cc" }, false, &test_srcs);
-    }
-
-    for (test_srcs.items) |trel| {
-        const base = std.fs.path.basename(trel);
-        if (!std.mem.startsWith(u8, base, "test_") and !std.mem.startsWith(u8, base, "fuzz_")) continue;
-        const stem = std.fs.path.stem(base);
-        try addMapListItem(arena, &source_to_tests, trel, stem);
-
-        const bytes = repo_root.readFileAlloc(io, trel, arena, .limited(512 * 1024)) catch continue;
-        const incs = try parseIncludeBasenames(arena, bytes);
-        for (incs) |hdr| {
-            const owners = header_to_modules.get(hdr) orelse continue;
-            for (owners.items) |mod| {
-                try addMapListItem(arena, &module_to_tests, mod, stem);
-            }
-        }
-    }
-
     return .{
         .modules = modules,
-        .header_to_modules = header_to_modules,
         .module_rdeps = module_rdeps,
         .source_to_tests = source_to_tests,
         .module_to_tests = module_to_tests,
@@ -638,7 +559,7 @@ test "docs-only changes yield skip plan and core/build edits yield full plan" {
     try std.testing.expect(full_plan.run_host_tests);
 }
 
-test "scoped plan follows module header dependencies and transitive reverse closure" {
+test "scoped plan follows zon dependencies and transitive reverse closure" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -646,21 +567,18 @@ test "scoped plan follows module header dependencies and transitive reverse clos
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    try tmp.dir.createDirPath(std.testing.io, "libs/leaf_a/inc");
     try tmp.dir.createDirPath(std.testing.io, "libs/leaf_a/src");
-    try tmp.dir.createDirPath(std.testing.io, "libs/mid_b/inc");
     try tmp.dir.createDirPath(std.testing.io, "libs/mid_b/src");
-    try tmp.dir.createDirPath(std.testing.io, "tests/misc/src");
+    try tmp.dir.createDirPath(std.testing.io, "tests/misc/tests");
 
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/leaf_a/inc/leaf_a.h", .data = "#pragma once\n" });
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/leaf_a/src/leaf_a.c", .data = "#include \"leaf_a.h\"\n" });
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/mid_b/inc/mid_b.h", .data = "#pragma once\n" });
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/mid_b/src/mid_b.c", .data = "#include \"mid_b.h\"\n#include \"leaf_a.h\"\n" });
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "tests/misc/src/test_mid_b.c", .data = "#include \"mid_b.h\"\n" });
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "tests/misc/src/test_other.c", .data = "#include <stdio.h>\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/leaf_a/src/leaf_a.zig", .data = "pub const a = 1;\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/mid_b/build.zig.zon", .data = ".{ .dependencies = .{ .leaf_a = .{ .path = \"../leaf_a\" } } }\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/mid_b/src/mid_b.zig", .data = "const leaf_a = @import(\"leaf_a\");\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "tests/misc/tests/test_mid_b.zig", .data = "const mid_b = @import(\"mid_b\");\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "tests/misc/tests/test_other.zig", .data = "const std = @import(\"std\");\n" });
 
     const graph = try buildRepoGraph(a, tmp.dir, std.testing.io);
-    const plan = try planAffected(a, &graph, &.{"libs/leaf_a/src/leaf_a.c"});
+    const plan = try planAffected(a, &graph, &.{"libs/leaf_a/src/leaf_a.zig"});
     try std.testing.expectEqual(Mode.scoped, plan.mode);
     try std.testing.expect(plan.run_host_tests);
     try std.testing.expectEqual(@as(usize, 2), plan.affected_modules.len);

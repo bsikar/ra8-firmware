@@ -409,7 +409,7 @@ fn cmdValidate(
         return 2;
     }
     const zsrc = try rv.fs_util.readFileAllocZ(arena, io, args[0]);
-    var diag: std.zon.parse.Diagnostics = undefined;
+    var diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     const m = rv.schema.parseVerifyZon(gpa, arena, zsrc, &diag) catch |e| {
         try err.print("FAIL validate {s}: {s}\n", .{ args[0], @errorName(e) });
         try err.flush();

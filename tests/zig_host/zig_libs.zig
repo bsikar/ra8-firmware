@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Migrated first-party Zig library archives for the host C unit test build.
+//! First-party Zig library archives for the host unit test build.
 //!
 //! Instantiates every Zig library dependency once via `workspace.dependency(b, ...)` and
-//! builds the vendored protobuf-c / esp-hosted RPC codec soup required by
-//! `fw_c6link`. Mirrors `tests/cmake/zig_libraries.cmake` and
-//! `tests/cmake/zig_link_order.cmake`.
+//! links the workspace archive set required by the host test suites.
 
 const std = @import("std");
 const workspace = @import("../../build/workspace/all.zig");

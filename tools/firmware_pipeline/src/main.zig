@@ -4,16 +4,10 @@
 //! Pure Zig entry point for the firmware pipeline.
 
 const std = @import("std");
-const c = @import("abi_types");
+const abi = @import("abi_types");
+const adapter = @import("adapter");
 const io = @import("io");
 const io_types = io.types;
-
-extern fn firmware_pipeline_analyze(
-    config: ?*const c.Config,
-    data: ?[*]const u8,
-    size: usize,
-    out_result: ?*c.Result,
-) callconv(.c) c.Status;
 
 fn fail(message: []const u8) u8 {
     std.debug.print("firmware_pipeline: {s}\n", .{message});
@@ -27,23 +21,23 @@ pub fn main(init: std.process.Init) u8 {
         return 2;
     }
 
-    const ops = io.priv_firmware_pipeline_host_io();
+    const ops = io.hostIo();
     var image: io_types.Image = .{};
-    if (io.priv_firmware_pipeline_read_image(ops, arguments[1], &image) != io_types.k_firmware_pipeline_io_ok) {
+    if (io.readImage(ops, arguments[1], &image) != .ok) {
         return fail("cannot read bounded input");
     }
-    defer io.priv_firmware_pipeline_release_image(ops, &image);
+    defer io.releaseImage(ops, &image);
 
-    const config = c.Config{
-        .abi_version = c.k_firmware_pipeline_abi_version,
+    const config: abi.Config = .{
+        .abi_version = abi.abi_version,
         .reserved0 = 0,
     };
     var placeholder: u8 = 0;
     const data: [*]const u8 = image.bytes orelse @ptrCast(&placeholder);
-    var result = std.mem.zeroes(c.Result);
-    const status = firmware_pipeline_analyze(&config, data, image.size, &result);
-    if (status != c.k_firmware_pipeline_ok) {
-        return fail(if (status == c.k_firmware_pipeline_empty_image)
+    var result: abi.Result = .{};
+    const status = adapter.analyze(&config, data, image.size, &result);
+    if (status != .ok) {
+        return fail(if (status == .empty_image)
             "empty image rejected"
         else
             "analysis failed");

@@ -35,7 +35,7 @@ const forwards = [_]Forward{
     .{ .step = "select-affected", .root_step = "host-select-affected", .description = "Print JSON affected-test selection plan for -Dchanged=..." },
     .{ .step = "list", .root_step = "host-list", .description = "Print selected host unit test names" },
     .{ .step = "mocks-support", .root_step = "host-mocks-support", .description = "Build and install Zig mock/support archives and fake_mmap objects" },
-    .{ .step = "check-core-hal", .root_step = "host-check-core-hal", .description = "Build ra8_fake_mmap.o and all migrated Zig archives" },
+    .{ .step = "check-core-hal", .root_step = "host-check-core-hal", .description = "Build ra8_fake_mmap.o and all Zig archives" },
     .{ .step = "epub-probe", .root_step = "epub-probe", .description = "Build the host EPUB probe diagnostic tool" },
 };
 

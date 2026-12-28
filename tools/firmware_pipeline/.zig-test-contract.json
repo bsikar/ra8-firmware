@@ -8,7 +8,6 @@
   "covered_sources": [
     "src/abi_types.zig",
     "src/adapter.zig",
-    "src/c_support_root.zig",
     "src/firmware_pipeline_cli.zig",
     "src/firmware_pipeline_io.zig",
     "src/io_types.zig",
@@ -30,9 +29,14 @@
       "--dep",
       "abi_types",
       "--dep",
+      "adapter",
+      "--dep",
       "io",
       "-Mroot=src/main.zig",
       "-Mabi_types=src/abi_types.zig",
+      "--dep",
+      "abi_types",
+      "-Madapter=src/adapter.zig",
       "-Mio=src/firmware_pipeline_io.zig",
       "-fno-emit-bin"
     ]

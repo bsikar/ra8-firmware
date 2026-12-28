@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig mock/app-integration test suites ported from `tests/mocks/src/test_*.c`.
+//! Native Zig mock and app-integration test suites.
 
 const std = @import("std");
 const repo = @import("repo.zig");
@@ -233,11 +233,11 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.host_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
     const mocks_p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_part1_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     mocks_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     mocks_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -245,7 +245,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     const mocks_p2_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_part2_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     mocks_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     mocks_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -253,7 +253,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
 
     var count: usize = 0;
@@ -265,7 +265,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         const test_mod = b.createModule(.{
             .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });
@@ -279,7 +279,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
             const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, zi.root_source),
                 .target = ctx.target,
-                .optimize = ctx.c_optimize,
+                .optimize = ctx.host_optimize,
                 .link_libc = true,
                 .sanitize_c = .off,
             });

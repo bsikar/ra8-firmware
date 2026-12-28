@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig `hal` test suites ported from C (`RA8FW-1568`, part 2).
+//! Native Zig `hal` test suites (part 2).
 
 const std = @import("std");
 const hal_tests = @import("hal_tests.zig");

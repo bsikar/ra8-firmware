@@ -10,10 +10,10 @@ const fw_fs = @import("fw_fs");
 
 const err = fw_core.err;
 
-const k_host_path_cap: usize = 4096;
-const k_host_name_cap: usize = 256;
-const k_host_stream_chunk: usize = 16 * 1024;
-const k_host_temp_attempts: u32 = 128;
+const host_path_cap: usize = 4096;
+const host_name_cap: usize = 256;
+const host_stream_chunk: usize = 16 * 1024;
+const host_temp_attempts: u32 = 128;
 
 pub const Disk = struct {
     io: ?std.Io = null,
@@ -25,9 +25,9 @@ pub const Disk = struct {
 
 pub const Host = struct {
     io: ?std.Io = null,
-    final_name: [k_host_name_cap]u8 = @splat(0),
+    final_name: [host_name_cap]u8 = @splat(0),
     final_len: usize = 0,
-    temp_name: [k_host_name_cap]u8 = @splat(0),
+    temp_name: [host_name_cap]u8 = @splat(0),
     temp_len: usize = 0,
     directory: ?std.Io.Dir = null,
     image: ?std.Io.File = null,
@@ -45,12 +45,12 @@ pub const Host = struct {
 };
 
 const HostInputIdentity = struct {
-    inode: std.Io.File.INode,
-    nlink: std.Io.File.NLink,
-    size: u64,
-    permissions: std.Io.File.Permissions,
-    mtime: std.Io.Timestamp,
-    ctime: std.Io.Timestamp,
+    inode: std.Io.File.INode = 0,
+    nlink: std.Io.File.NLink = 0,
+    size: u64 = 0,
+    permissions: std.Io.File.Permissions = .default_file,
+    mtime: std.Io.Timestamp = .zero,
+    ctime: std.Io.Timestamp = .zero,
 };
 
 pub fn diag(io: std.Io, text: []const u8) void {
@@ -135,11 +135,11 @@ const SplitPath = struct {
 };
 
 fn splitOutput(path: []const u8) ?SplitPath {
-    if (path.len == 0 or path.len >= k_host_path_cap) return null;
+    if (path.len == 0 or path.len >= host_path_cap) return null;
     const slash_idx = std.mem.lastIndexOfScalar(u8, path, '/');
     const parent_slice: []const u8 = if (slash_idx) |idx| (if (idx == 0) "/" else path[0..idx]) else ".";
     const leaf_slice: []const u8 = if (slash_idx) |idx| path[idx + 1 ..] else path;
-    if (leaf_slice.len == 0 or leaf_slice.len >= k_host_name_cap or parent_slice.len >= k_host_path_cap) return null;
+    if (leaf_slice.len == 0 or leaf_slice.len >= host_name_cap or parent_slice.len >= host_path_cap) return null;
     if (std.mem.eql(u8, leaf_slice, ".") or std.mem.eql(u8, leaf_slice, "..")) return null;
     return .{ .parent = parent_slice, .leaf = leaf_slice };
 }
@@ -166,7 +166,7 @@ pub fn begin(io: std.Io, final_path: []const u8, block_count: u64, block_size: u
     var nonce: u64 = 0;
     io.random(std.mem.asBytes(&nonce));
     var attempt: u32 = 0;
-    while (attempt < k_host_temp_attempts) : (attempt += 1) {
+    while (attempt < host_temp_attempts) : (attempt += 1) {
         const written = std.fmt.bufPrint(&host.temp_name, ".mkfontimg.tmp.{x}.{d}", .{ nonce, attempt }) catch break;
         host.temp_len = written.len;
         const created = dir.createFile(io, written, .{
@@ -237,7 +237,7 @@ fn identityEqual(a: *const HostInputIdentity, b: *const HostInputIdentity) bool 
 }
 
 fn inputSame(io: std.Io, expected: *const HostInputIdentity, file: std.Io.File) bool {
-    var observed: HostInputIdentity = undefined;
+    var observed: HostInputIdentity = .{};
     var kind: std.Io.File.Kind = .unknown;
     return statFile(io, file, &observed, &kind) and kind == .file and identityEqual(expected, &observed);
 }
@@ -278,7 +278,7 @@ fn writeToCard(
         return false;
     };
 
-    var chunk: [k_host_stream_chunk]u8 = undefined;
+    var chunk: [host_stream_chunk]u8 = undefined;
     var offset: u64 = 0;
     var ok = true;
     while (ok and offset < identity.size) {
@@ -303,7 +303,7 @@ fn verifyCard(
     max_bytes: u64,
     identity: *const HostInputIdentity,
 ) bool {
-    var again: HostInputIdentity = undefined;
+    var again: HostInputIdentity = .{};
     const input_file = inputOpen(io, input_path, min_bytes, max_bytes, &again) orelse return false;
     if (!identityEqual(identity, &again)) {
         input_file.close(io);
@@ -327,8 +327,8 @@ fn verifyCard(
 }
 
 fn verifyCardBytes(io: std.Io, input_file: std.Io.File, card: *fw_fs.File, identity: *const HostInputIdentity) bool {
-    var source: [k_host_stream_chunk]u8 = undefined;
-    var copied: [k_host_stream_chunk]u8 = undefined;
+    var source: [host_stream_chunk]u8 = undefined;
+    var copied: [host_stream_chunk]u8 = undefined;
     var offset: u64 = 0;
     var ok = true;
     while (ok and offset < identity.size) {
@@ -354,7 +354,7 @@ pub fn copy(
     out_bytes: *u64,
 ) bool {
     const io = host.io orelse return false;
-    var identity: HostInputIdentity = undefined;
+    var identity: HostInputIdentity = .{};
     if (!writeToCard(io, mount, input_path, card_name, min_bytes, max_bytes, &identity)) return false;
     var ok = verifyCard(io, mount, input_path, card_name, min_bytes, max_bytes, &identity);
     if (host.disk.io_failed) ok = false;

@@ -103,7 +103,7 @@ pub fn wireMiscSpecs(
     const host_common_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
     host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -111,12 +111,12 @@ pub fn wireMiscSpecs(
     const misc_part1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_part1_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     const support_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/support_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     support_api_mod.addImport("host_common_api", host_common_api_mod);
     misc_part1_api_mod.addImport("host_common_api", host_common_api_mod);
@@ -126,7 +126,7 @@ pub fn wireMiscSpecs(
     const misc_ra8p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_ra8p1_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     misc_ra8p1_api_mod.addImport("host_common_api", host_common_api_mod);
     misc_ra8p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -138,7 +138,7 @@ pub fn wireMiscSpecs(
         const mod = b.createModule(.{
             .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });
@@ -170,7 +170,6 @@ pub fn wireMiscSpecs(
             link_cmd.addArtifactArg(test_obj);
             link_cmd.addArtifactArg(ctx.bundle.fake_mmap_obj);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--start-group");
-            if (ctx.bundle.lib) |lib| link_cmd.addArtifactArg(lib);
             link_cmd.addArtifactArg(if (spec.is_posix_raw) ctx.bundle.zig_archives.ra8_posix_test else ctx.bundle.zig_archives.ra8_posix);
             link_cmd.addArtifactArg(ctx.bundle.mocks_lib);
             if (spec.needs_ra8p1_prefixed) link_cmd.addArtifactArg(ctx.bundle.zig_archives.board_ra8p1_prefixed);

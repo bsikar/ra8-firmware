@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig `storage` test suites ported from C (`RA8FW-1567`, part 2).
+//! Native Zig `storage` test suites (part 2).
 
 const std = @import("std");
 const storage_tests = @import("storage_tests.zig");

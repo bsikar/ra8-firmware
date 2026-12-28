@@ -195,7 +195,7 @@ fn arm64Binary(allocator: std.mem.Allocator, builder: *Builder) ![]const u8 {
 }
 
 test "a native arm64 macOS image reads back as arm64, macOS, and libSystem-linked" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try arm64Binary(std.testing.allocator, &builder);
     defer builder.deinit();
 
@@ -361,7 +361,7 @@ test "a truncated sizeofcmds region is rejected before any command is read" {
 }
 
 test "a linker-signed arm64 image reports its identifier, flags, and coverage" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{});
     defer builder.deinit();
 
@@ -377,7 +377,7 @@ test "a linker-signed arm64 image reports its identifier, flags, and coverage" {
 }
 
 test "the command and the blob agree on where the signature lives" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{});
     defer builder.deinit();
 
@@ -391,7 +391,7 @@ test "the command and the blob agree on where the signature lives" {
 }
 
 test "an unsigned image is reported as missing a signature, not as unreadable" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try arm64Binary(std.testing.allocator, &builder);
     defer builder.deinit();
 
@@ -404,7 +404,7 @@ test "an unsigned image is reported as missing a signature, not as unreadable" {
 }
 
 test "a signature that stops short of its own blob is not covering the image" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     // Something was inserted after the link: the signature covers 64 bytes
     // fewer than the image in front of it.
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{ .code_limit_delta = @as(u32, 0) -% 64 });
@@ -416,7 +416,7 @@ test "a signature that stops short of its own blob is not covering the image" {
 }
 
 test "a signature claiming more bytes than precede it is not covering the image either" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{ .code_limit_delta = 128 });
     defer builder.deinit();
 
@@ -425,7 +425,7 @@ test "a signature claiming more bytes than precede it is not covering the image 
 }
 
 test "an identity-signed image is neither ad-hoc nor linker-signed" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{ .flags = 0 });
     defer builder.deinit();
 
@@ -438,7 +438,7 @@ test "an identity-signed image is neither ad-hoc nor linker-signed" {
 }
 
 test "a blob that is not an embedded signature is named as such" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{ .super_magic = 0xfade0b01 });
     defer builder.deinit();
 
@@ -446,7 +446,7 @@ test "a blob that is not an embedded signature is named as such" {
 }
 
 test "an embedded signature with no code directory slot is distinct from a malformed one" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     // A requirements slot in place of the code directory: the super-blob is
     // well formed, it simply says nothing about what range is covered.
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{ .slot_type = 2 });
@@ -456,7 +456,7 @@ test "an embedded signature with no code directory slot is distinct from a malfo
 }
 
 test "a code directory with the wrong magic is malformed" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{ .directory_magic = 0xfade0c01 });
     defer builder.deinit();
 
@@ -464,7 +464,7 @@ test "a code directory with the wrong magic is malformed" {
 }
 
 test "a signature command pointing past the end of the file is out of bounds" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{});
     defer builder.deinit();
 
@@ -501,7 +501,7 @@ test "a truncated load command is still rejected before any signature reading" {
 }
 
 test "an overflowing code-directory slot offset is malformed instead of panicking" {
-    var builder: Builder = undefined;
+    var builder: Builder = .{ .allocator = std.testing.allocator };
     const bytes = try signedArm64Binary(std.testing.allocator, &builder, .{});
     defer builder.deinit();
 

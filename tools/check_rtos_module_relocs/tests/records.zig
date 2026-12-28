@@ -21,20 +21,20 @@ fn read(spec: fixture.Spec, image: *fixture.Image) !Records {
 }
 
 test "a module with no table symbols has no records" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const table = try read(.{}, &image);
     try testing.expectEqual(@as(usize, 0), table.count());
     try testing.expect(!table.has(Address.data));
 }
 
 test "a table that is there and empty has no records either" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const table = try read(.{ .records = &.{} }, &image);
     try testing.expectEqual(@as(usize, 0), table.count());
 }
 
 test "the records are the words between the two symbols, in order" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const table = try read(.{ .records = &.{ 0x10000020, 0x10000024, 0x1000001c } }, &image);
     try testing.expectEqual(@as(usize, 3), table.count());
     try testing.expectEqual(@as(u32, 0x10000020), table.at(0));
@@ -43,7 +43,7 @@ test "the records are the words between the two symbols, in order" {
 }
 
 test "an address is covered only when a record names exactly it" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const table = try read(.{ .records = &.{ 0x10000020, 0x10000024 } }, &image);
     try testing.expect(table.has(0x10000020));
     try testing.expect(table.has(0x10000024));
@@ -54,7 +54,7 @@ test "an address is covered only when a record names exactly it" {
 }
 
 test "a table with a start and no end is refused, not read as empty" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const spec: fixture.Spec = .{ .records = &.{0x10000020}, .without_records_end = true };
     try testing.expectError(error.BadRecords, read(spec, &image));
 }

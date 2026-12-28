@@ -236,10 +236,10 @@ fn runSinglePass(
     if (harness.state.board.desc().primary().security) {
         harness.state.memory.security = &harness.state.cpu.banked;
     }
-    var data_gate: @TypeOf(harness.state.cpu.bus.gate.?.*) = undefined;
+    var data_gate: ?@TypeOf(harness.state.cpu.bus.gate.?.*) = null;
     if (harness.state.cpu.attribution) |attr| {
         data_gate = .{ .source = attr, .current = &harness.state.cpu.banked.current };
-        harness.state.cpu.bus.gate = &data_gate;
+        harness.state.cpu.bus.gate = &data_gate.?;
     }
     harness.state.memory.scs.cut = &harness.state.edge.cut;
     harness.state.cpu.cut = &harness.state.edge.cut;
@@ -548,10 +548,10 @@ fn runFaultFanOut(
     if (harness.state.board.desc().primary().security) {
         harness.state.memory.security = &harness.state.cpu.banked;
     }
-    var data_gate: @TypeOf(harness.state.cpu.bus.gate.?.*) = undefined;
+    var data_gate: ?@TypeOf(harness.state.cpu.bus.gate.?.*) = null;
     if (harness.state.cpu.attribution) |attr| {
         data_gate = .{ .source = attr, .current = &harness.state.cpu.banked.current };
-        harness.state.cpu.bus.gate = &data_gate;
+        harness.state.cpu.bus.gate = &data_gate.?;
     }
     harness.state.memory.scs.cut = &harness.state.edge.cut;
     harness.state.cpu.cut = &harness.state.edge.cut;

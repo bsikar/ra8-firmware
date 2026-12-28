@@ -89,13 +89,10 @@ pub fn digestEntries(ctx: *Context, entries_in: []const GitEntry, strip: []const
             std.fs.path.basename(e.path);
 
         const target = try fs_util.joinRel(ctx.alloc, ctx.root, e.path);
-        var payload: []const u8 = undefined;
-        if (std.mem.eql(u8, e.mode, git_mode_symlink)) {
+        const payload: []const u8 = if (std.mem.eql(u8, e.mode, git_mode_symlink)) blk: {
             const n = try std.Io.Dir.cwd().readLink(ctx.io, target, &link_buf);
-            payload = link_buf[0..n];
-        } else {
-            payload = try fs_util.readFileAlloc(ctx.alloc, ctx.io, target, 64 * 1024 * 1024);
-        }
+            break :blk link_buf[0..n];
+        } else try fs_util.readFileAlloc(ctx.alloc, ctx.io, target, 64 * 1024 * 1024);
         const header = try std.fmt.allocPrint(ctx.alloc, "{s} {d} {s} {d}\n", .{ e.mode, inner.len, inner, payload.len });
         hasher.update(header);
         hasher.update(payload);

@@ -366,7 +366,7 @@ pub fn convertLegacyToManifest(
     const mode = try parseMode(legacy.mode);
     const emu_parsed = try parseLegacyEmuArgs(alloc, legacy.emu_args);
 
-    var lane_id: []const u8 = undefined;
+    var lane_id: []const u8 = "";
     var sw4_profile: ?[]const u8 = null;
 
     if (lanes_cfg.findLaneForRelDir(rel_dir)) |lane| {
@@ -543,7 +543,7 @@ pub fn runConvertAll(
             continue;
         };
 
-        var app_diag: std.zon.parse.Diagnostics = undefined;
+        var app_diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
         const app_meta = app_zon.loadAppMeta(gpa, arena, io, dir_abs, dir_base, &app_diag) catch |e| {
             summary.failed += 1;
             try errs.append(arena, try std.fmt.allocPrint(arena, "{s}: parse app.zon failed: {s}", .{ rel_dir, @errorName(e) }));
@@ -560,7 +560,7 @@ pub fn runConvertAll(
         const zon_z = try arena.allocSentinel(u8, zon_bytes.len, 0);
         @memcpy(zon_z[0..zon_bytes.len], zon_bytes);
 
-        var vdiag: std.zon.parse.Diagnostics = undefined;
+        var vdiag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
         _ = schema.parseVerifyZon(gpa, arena, zon_z, &vdiag) catch |e| {
             summary.failed += 1;
             try errs.append(arena, try std.fmt.allocPrint(arena, "{s}: generated verify.zon failed round-trip parse: {s}", .{ rel_dir, @errorName(e) }));

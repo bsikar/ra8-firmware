@@ -105,9 +105,16 @@ pub const Iterator = struct {
 
 test "check isData filters allocatable non-executable non-GOT sections" {
     const testing = std.testing;
-    var base_sec = std.mem.zeroes(elf32.Section);
-    base_sec.name = ".data";
-    base_sec.flags = elf.SHF_ALLOC | elf.SHF_WRITE;
+    const base_sec: elf32.Section = .{
+        .name = ".data",
+        .kind = 0,
+        .flags = elf.SHF_ALLOC | elf.SHF_WRITE,
+        .address = 0,
+        .bytes = &.{},
+        .link = 0,
+        .info = 0,
+        .entry_bytes = 0,
+    };
     try testing.expect(isData(base_sec));
     var text_sec = base_sec;
     text_sec.flags |= elf.SHF_EXECINSTR;

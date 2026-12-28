@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig `usb` test suites ported from C (`RA8FW-1570`, pure-Zig compat `RA8FW-1852`).
+//! Native Zig `usb` test suites.
 
 const std = @import("std");
 const repo = @import("repo.zig");
@@ -65,7 +65,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     const host_hal_mocks_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     host_hal_mocks_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
     host_hal_mocks_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -73,7 +73,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     const usb_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/usb_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     usb_api_mod.addImport("host_common_api", host_hal_mocks_mod);
     usb_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
@@ -82,7 +82,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
 
     var count: usize = 0;
@@ -92,7 +92,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         const test_mod = b.createModule(.{
             .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });
@@ -103,7 +103,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, imp.path),
                 .target = ctx.target,
-                .optimize = ctx.c_optimize,
+                .optimize = ctx.host_optimize,
                 .link_libc = true,
                 .sanitize_c = .off,
             });
