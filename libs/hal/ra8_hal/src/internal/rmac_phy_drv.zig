@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Callback-driven Clause 22 PHY driver logic (RA8FW-765), moved out of
-//! ra8_rmac_phy.c. `io` is any value with read(reg, *u16) u16 and
+//! ra8_rmac_phy. `io` is any value with read(reg, *u16) u16 and
 //! write(reg, u16) u16 that already carries the PHY address.
 //! IEEE 802.3 Clause 22: BMCR 0, BMSR 1, ANAR 4, ANLPAR 5, 1000T ctrl 9,
 //! 1000T status 10.

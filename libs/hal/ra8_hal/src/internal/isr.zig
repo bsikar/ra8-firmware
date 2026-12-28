@@ -13,7 +13,6 @@ pub const err_not_found: u16 = 0x106;
 pub const err_exists: u16 = 0x10C;
 
 pub const slot_count: u16 = 96;
-const slot_none: u16 = 0xFFFF;
 pub const prio_max: u8 = 15;
 
 pub const iels_mask: u32 = 0x0000_03FF;
@@ -42,26 +41,25 @@ pub fn init(pool: *Pool, hw: anytype) void {
     }
 }
 
-pub fn findEvent(pool: *const Pool, event: u16) u16 {
+pub fn findEvent(pool: *const Pool, event: u16) ?u16 {
     for (pool, 0..) |s, i| {
         if (s.in_use and s.event == event) return @intCast(i);
     }
-    return slot_none;
+    return null;
 }
 
-fn findFree(pool: *const Pool) u16 {
+fn findFree(pool: *const Pool) ?u16 {
     for (pool, 0..) |s, i| {
         if (!s.in_use) return @intCast(i);
     }
-    return slot_none;
+    return null;
 }
 
 /// Caller has already rejected a null handler.
 pub fn register(pool: *Pool, hw: anytype, event: u16, handler: Handler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16 {
     if (priority > prio_max) return err_invalid_arg;
-    if (findEvent(pool, event) != slot_none) return err_exists;
-    const slot = findFree(pool);
-    if (slot == slot_none) return err_no_mem;
+    if (findEvent(pool, event) != null) return err_exists;
+    const slot = findFree(pool) orelse return err_no_mem;
     pool[slot] = .{ .handler = handler, .ctx = ctx, .event = event, .priority = priority, .in_use = true };
     hw.ielsrWrite(slot, @as(u32, event) & iels_mask);
     hw.nvicClearPending(slot);
@@ -72,8 +70,7 @@ pub fn register(pool: *Pool, hw: anytype, event: u16, handler: Handler, ctx: ?*a
 }
 
 pub fn unregister(pool: *Pool, hw: anytype, event: u16) u16 {
-    const slot = findEvent(pool, event);
-    if (slot == slot_none) return err_not_found;
+    const slot = findEvent(pool, event) orelse return err_not_found;
     hw.nvicDisable(slot);
     const HwT = if (@typeInfo(@TypeOf(hw)) == .pointer) @typeInfo(@TypeOf(hw)).pointer.child else @TypeOf(hw);
     if (@hasDecl(HwT, "dsbIsb")) hw.dsbIsb();
@@ -93,8 +90,7 @@ pub fn dispatch(pool: *const Pool, hw: anytype, slot: u16) void {
 
 pub fn setPriority(pool: *Pool, hw: anytype, event: u16, priority: u8) u16 {
     if (priority > prio_max) return err_invalid_arg;
-    const slot = findEvent(pool, event);
-    if (slot == slot_none) return err_not_found;
+    const slot = findEvent(pool, event) orelse return err_not_found;
     pool[slot].priority = priority;
     hw.nvicSetPriority(slot, priority);
     return ok;
@@ -185,7 +181,7 @@ test "register binds the first free slot in hardware order" {
     try std.testing.expect(f.enabled[0]);
     try std.testing.expectEqualSlices(Op, &.{ .ielsr, .clear, .prio, .enable }, f.log[0..4]);
     try std.testing.expectEqual(isr.ok, isr.register(&pool, &f, 0x20, testHandler, null, 0, null));
-    try std.testing.expectEqual(@as(u16, 1), isr.findEvent(&pool, 0x20));
+    try std.testing.expectEqual(@as(?u16, 1), isr.findEvent(&pool, 0x20));
 }
 
 test "register rejects bad priority, duplicates and exhaustion" {
@@ -212,7 +208,7 @@ test "unregister frees the slot and quiesces it" {
     try std.testing.expect(!pool[0].in_use);
     try std.testing.expectEqual(@as(u32, 0), f.ielsr[0]);
     try std.testing.expectEqual(isr.err_not_found, isr.unregister(&pool, &f, 9));
-    try std.testing.expectEqual(isr.slot_none, isr.findEvent(&pool, 9));
+    try std.testing.expectEqual(@as(?u16, null), isr.findEvent(&pool, 9));
 }
 
 test "dispatch clears IR then calls the testHandler with its context" {

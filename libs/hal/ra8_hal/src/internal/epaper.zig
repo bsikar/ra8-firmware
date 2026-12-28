@@ -4,15 +4,16 @@
 //! IT8951 I80-over-SPI e-paper controller logic (INV-VCOM-1, busy/LUT polls).
 //! Parameterized over `hw`; HAL export exports live in `epaper.zig`.
 
+const mmio_bus = @import("mmio_bus.zig");
 const common = struct {
-    pub const k_ra8_ok: u16 = 0;
-    pub const k_ra8_err_invalid_arg: u16 = 0x103;
-    pub const k_ra8_err_invalid_state: u16 = 0x104;
-    pub const k_ra8_err_invalid_size: u16 = 0x105;
-    pub const k_ra8_err_not_supported: u16 = 0x107;
-    pub const k_ra8_err_hw_timeout: u16 = 0x203;
-    pub const k_ra8_err_validation_failed: u16 = 0x501;
-    pub const k_ra8_err_null_ptr: u16 = 0x504;
+    pub const ok: u16 = 0;
+    pub const err_invalid_arg: u16 = 0x103;
+    pub const err_invalid_state: u16 = 0x104;
+    pub const err_invalid_size: u16 = 0x105;
+    pub const err_not_supported: u16 = 0x107;
+    pub const err_hw_timeout: u16 = 0x203;
+    pub const err_validation_failed: u16 = 0x501;
+    pub const err_null_ptr: u16 = 0x504;
 };
 pub const geom = @import("epaper_geom.zig");
 pub const devinfo = @import("epaper_devinfo.zig");
@@ -41,7 +42,6 @@ pub const reg_lutafsr: u16 = 0x1224;
 pub const busy_poll_max: u32 = 200_000;
 pub const lut_poll_max: u32 = 200_000;
 pub const reset_pulse_ms: u32 = 10;
-pub const status_unset: u16 = 0xFFFF;
 pub const dummy_tx: u8 = 0xFF;
 pub const white_pad: u16 = 0x00FF;
 
@@ -70,7 +70,7 @@ fn send16(hw: anytype, p: *const Panel, word: u16) u16 {
     const hi: u8 = @truncate(word >> 8);
     const lo: u8 = @truncate(word);
     const err = hw.xfer8(p.cfg.bus, hi, null);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return hw.xfer8(p.cfg.bus, lo, null);
 }
 
@@ -78,70 +78,70 @@ fn recv16(hw: anytype, p: *const Panel, out_word: *u16) u16 {
     var hi: u8 = 0;
     var lo: u8 = 0;
     var err = hw.xfer8(p.cfg.bus, dummy_tx, &hi);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = hw.xfer8(p.cfg.bus, dummy_tx, &lo);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     out_word.* = (@as(u16, hi) << 8) | lo;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 fn waitReady(hw: anytype, p: *const Panel) u16 {
     var i: u32 = 0;
     while (i < busy_poll_max) : (i += 1) {
         var level: u8 = 0;
-        const ready = (hw.gpioRead(p.cfg.busy_pin, &level) == common.k_ra8_ok) and (level == 1);
-        if (hw.pollBusy(p.cfg.busy_pin, i, ready)) return common.k_ra8_ok;
+        const ready = (hw.gpioRead(p.cfg.busy_pin, &level) == common.ok) and (level == 1);
+        if (hw.pollBusy(p.cfg.busy_pin, i, ready)) return common.ok;
     }
     hw.logErr("HRDY poll timeout");
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 fn writeCmd(hw: anytype, p: *const Panel, cmd: u16) u16 {
     var err = waitReady(hw, p);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = send16(hw, p, preamble_cmd);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = waitReady(hw, p);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return send16(hw, p, cmd);
 }
 
 fn writeData16(hw: anytype, p: *const Panel, word: u16) u16 {
     var err = waitReady(hw, p);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = send16(hw, p, preamble_wr);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = waitReady(hw, p);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return send16(hw, p, word);
 }
 
 fn readData16(hw: anytype, p: *const Panel, out_word: *u16) u16 {
     var err = waitReady(hw, p);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = send16(hw, p, preamble_rd);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = waitReady(hw, p);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     var dummy: u16 = 0;
     err = recv16(hw, p, &dummy);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return recv16(hw, p, out_word);
 }
 
 fn regWrite(hw: anytype, p: *const Panel, reg: u16, value: u16) u16 {
     var err = writeCmd(hw, p, cmd_reg_wr);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, reg);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return writeData16(hw, p, value);
 }
 
 fn regRead(hw: anytype, p: *const Panel, reg: u16, value: *u16) u16 {
     var err = writeCmd(hw, p, cmd_reg_rd);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, reg);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return readData16(hw, p, value);
 }
 
@@ -157,13 +157,13 @@ fn pulseReset(hw: anytype, pin: u16) void {
 fn readDevInfo(hw: anytype, p: *const Panel, out: *devinfo.DevInfo) u16 {
     var words: [devinfo.word_count]u16 = @splat(0);
     var err = writeCmd(hw, p, cmd_get_dev_info);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     for (&words) |*w| {
         err = readData16(hw, p, w);
-        if (err != common.k_ra8_ok) return err;
+        if (err != common.ok) return err;
     }
     out.* = devinfo.decode(&words);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 fn wirePf(pf: u8) u16 {
@@ -177,13 +177,13 @@ fn wirePf(pf: u8) u16 {
 fn sendLoadArgs(hw: anytype, p: *const Panel, area: *const geom.Area, pf: u8, endian: u8) u16 {
     const arg0: u16 = (@as(u16, endian) << 8) | (wirePf(pf) << 4);
     var err = writeData16(hw, p, arg0);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, area.x);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, area.y);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, area.width);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return writeData16(hw, p, area.height);
 }
 
@@ -192,13 +192,13 @@ fn streamPixels(hw: anytype, p: *const Panel, buf: []const u8) u16 {
     while (i + 1 < buf.len) : (i += 2) {
         const word: u16 = (@as(u16, buf[i]) << 8) | buf[i + 1];
         const err = writeData16(hw, p, word);
-        if (err != common.k_ra8_ok) return err;
+        if (err != common.ok) return err;
     }
     if ((buf.len & 1) != 0) {
         const word: u16 = (@as(u16, buf[buf.len - 1]) << 8) | white_pad;
         return writeData16(hw, p, word);
     }
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 fn resolveWaveform(p: *const Panel, waveform: u8) ?u16 {
@@ -214,154 +214,156 @@ fn resolveWaveform(p: *const Panel, waveform: u8) ?u16 {
 fn waitLutIdle(hw: anytype, p: *const Panel) u16 {
     var i: u32 = 0;
     while (i < lut_poll_max) : (i += 1) {
-        var status: u16 = status_unset;
-        const err = regRead(hw, p, reg_lutafsr, &status);
-        if (err != common.k_ra8_ok) return err;
-        if (hw.pollLut(p.cfg.bus.ctx, i, status == 0)) return common.k_ra8_ok;
+        var status: ?u16 = null;
+        var raw_status: u16 = 0;
+        const err = regRead(hw, p, reg_lutafsr, &raw_status);
+        if (err != common.ok) return err;
+        status = raw_status;
+        if (hw.pollLut(p.cfg.bus.ctx, i, status.? == 0)) return common.ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 pub fn init(hw: anytype, p: *Panel, cfg_opt: ?*const geom.Cfg) u16 {
     const cfg = cfg_opt orelse {
         hw.logErr("epaper_init: cfg null");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     if (p.state != .uninit) {
         hw.logErr("epaper_init: already initialized");
-        return common.k_ra8_err_invalid_state;
+        return common.err_invalid_state;
     }
     geom.validateCfg(cfg) catch {
         hw.logErr("epaper_init: cfg field out of range");
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     };
     p.cfg = cfg.*;
     p.vcom_verified = false;
     p.vcom_mv = 0;
     pulseReset(hw, p.cfg.reset_pin);
     var err = waitReady(hw, p);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeCmd(hw, p, cmd_sys_run);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = readDevInfo(hw, p, &p.info);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     if (p.info.panel_width != cfg.panel_width or p.info.panel_height != cfg.panel_height) {
         hw.logWarn("epaper_init: GET_DEV_INFO geometry differs from cfg");
     }
     p.state = .ready;
     hw.logInfo("epaper_init ok");
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn getDevInfo(hw: anytype, p: *const Panel, out_opt: ?*devinfo.DevInfo) u16 {
     const out = out_opt orelse {
         hw.logErr("dev_info: out null");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (p.state != .ready) return common.k_ra8_err_invalid_state;
+    if (p.state != .ready) return common.err_invalid_state;
     out.* = p.info;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn getVcom(hw: anytype, p: *const Panel, out_opt: ?*u16) u16 {
     const out = out_opt orelse {
         hw.logErr("get_vcom: out null");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (p.state != .ready) return common.k_ra8_err_invalid_state;
+    if (p.state != .ready) return common.err_invalid_state;
     var err = writeCmd(hw, p, cmd_vcom);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, vcom_get);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return readData16(hw, p, out);
 }
 
 pub fn setVcom(hw: anytype, p: *Panel, mv: u16) u16 {
-    if (p.state != .ready) return common.k_ra8_err_invalid_state;
+    if (p.state != .ready) return common.err_invalid_state;
     if (mv == 0) {
         hw.logErr("set_vcom: refusing a zero VCOM");
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
     p.vcom_verified = false;
     p.vcom_mv = 0;
     var err = writeCmd(hw, p, cmd_vcom);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, vcom_set);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, mv);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     var readback: u16 = 0;
     err = getVcom(hw, p, &readback);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     if (readback != mv) {
         hw.logErr("set_vcom: readback mismatch -- panel stays dark");
-        return common.k_ra8_err_validation_failed;
+        return common.err_validation_failed;
     }
     p.vcom_mv = mv;
     p.vcom_verified = true;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn loadImage(hw: anytype, p: *const Panel, area_opt: ?*const geom.Area, buf_opt: ?[*]const u8, buf_len: usize, pf: u8, endian: u8) u16 {
     const area = area_opt orelse {
         hw.logErr("load_image: area null");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     const buf = buf_opt orelse {
         hw.logErr("load_image: buf null");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (p.state != .ready) return common.k_ra8_err_invalid_state;
-    const expect = geom.imageBytes(area.*, pf) catch return common.k_ra8_err_invalid_size;
-    if (buf_len != expect) return common.k_ra8_err_invalid_size;
+    if (p.state != .ready) return common.err_invalid_state;
+    const expect = geom.imageBytes(area.*, pf) catch return common.err_invalid_size;
+    if (buf_len != expect) return common.err_invalid_size;
     if (!geom.isAligned(area.*, pf)) {
         hw.logErr("load_image: 1bpp area violates 32px X/width alignment");
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
     var err = regWrite(hw, p, reg_lisar_lo, 0);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = regWrite(hw, p, reg_lisar_hi, 0);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeCmd(hw, p, cmd_ld_img_area);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = sendLoadArgs(hw, p, area, pf, endian);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = streamPixels(hw, p, buf[0..buf_len]);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return writeCmd(hw, p, cmd_ld_img_end);
 }
 
 pub fn displayArea(hw: anytype, p: *const Panel, area_opt: ?*const geom.Area, waveform: u8) u16 {
     const area = area_opt orelse {
         hw.logErr("display_area: area null");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (p.state != .ready) return common.k_ra8_err_invalid_state;
+    if (p.state != .ready) return common.err_invalid_state;
     if (!p.vcom_verified) {
         hw.logErr("display_area: no verified VCOM -- refusing (INV-VCOM-1)");
-        return common.k_ra8_err_validation_failed;
+        return common.err_validation_failed;
     }
     const wf_mode = resolveWaveform(p, waveform) orelse {
         hw.logErr("display_area: unknown waveform selector");
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     };
     var err = writeCmd(hw, p, cmd_dpy_area);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, area.x);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, area.y);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, area.width);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, area.height);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     err = writeData16(hw, p, wf_mode);
-    if (err != common.k_ra8_ok) return err;
+    if (err != common.ok) return err;
     return waitLutIdle(hw, p);
 }
 
 pub fn sleep(hw: anytype, p: *Panel) u16 {
-    if (p.state != .ready) return common.k_ra8_err_invalid_state;
+    if (p.state != .ready) return common.err_invalid_state;
     const err = writeCmd(hw, p, cmd_sleep);
     p.state = .uninit;
     p.vcom_verified = false;
@@ -411,8 +413,8 @@ const MockHw = struct {
     pub fn pollLut(self: *MockHw, _: ?*anyopaque, _: u32, _: bool) bool {
         return !self.lut_fail;
     }
-    pub fn logInfo(_: *MockHw, _: [:0]const u8) void {}
-    pub fn logWarn(_: *MockHw, _: [:0]const u8) void {}
+    pub const logInfo = mmio_bus.NoopOps.logInfo;
+    pub const logWarn = mmio_bus.NoopOps.logWarn;
     pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 

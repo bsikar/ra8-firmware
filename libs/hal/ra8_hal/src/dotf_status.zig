@@ -24,27 +24,22 @@ const Reg = struct {
     }
 };
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 fn reg(channel: u8) Reg {
     return .{ .p = @ptrFromInt(st.reg00(channel)) };
 }
 
 export fn ra8_dotf_run_self_test(channel: u8, out_status: ?*u32) u16 {
-    const out = out_status orelse return nullPtr("out_status must not be nullptr");
-    if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
+    const out = out_status orelse return common.nullPtr(tag, "out_status must not be nullptr");
+    if (!power.channelInRange(channel)) return common.err_invalid_arg;
     const r = reg(channel);
     const res = st.selfTest(r, r);
     out.* = res.status;
-    return if (res.done) common.k_ra8_ok else common.k_ra8_err_hw_timeout;
+    return if (res.done) common.ok else common.err_hw_timeout;
 }
 
 export fn ra8_dotf_get_status(channel: u8, out_mask: ?*u32) u16 {
-    const out = out_mask orelse return nullPtr("out_mask must not be nullptr");
-    if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
+    const out = out_mask orelse return common.nullPtr(tag, "out_mask must not be nullptr");
+    if (!power.channelInRange(channel)) return common.err_invalid_arg;
     out.* = reg(channel).read();
-    return common.k_ra8_ok;
+    return common.ok;
 }

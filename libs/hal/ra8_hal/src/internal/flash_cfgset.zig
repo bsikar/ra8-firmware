@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Start-up area and configuration-set words moved out of
-//! ra8_flash_config.c (RA8FW-808), plus the extra-MRAM write / erase
+//! ra8_flash_config (RA8FW-808), plus the extra-MRAM write / erase
 //! bounds and packing (RA8FW-810). HUM Ch 7 p 278, Ch 59.7.4.5 / 59.7.4.8.
 
 pub const mram_base: usize = 0x4013C000;

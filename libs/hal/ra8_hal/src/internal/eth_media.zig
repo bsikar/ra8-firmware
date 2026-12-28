@@ -6,7 +6,7 @@
 //! [Ring 2 / HAL] {World: S}
 //!
 //! The media half of the Ethernet HAL, kept apart from the frame-level NIC
-//! API in ra8_eth.c. Choosing how a port talks to its PHY, and taking that
+//! API in ra8_eth. Choosing how a port talks to its PHY, and taking that
 //! port's interface block out of reset, happens once during bring-up and has
 //! nothing in common with opening a NIC or moving frames.
 //!

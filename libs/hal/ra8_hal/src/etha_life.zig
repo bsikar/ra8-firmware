@@ -23,9 +23,9 @@ const Slot = extern struct { cb: ?*const anyopaque = null, ctx: ?*anyopaque = nu
 
 /// Per-port handler and counter slots; etha_stats and etha_irq
 /// reach them by this name.
-export var s_etha_slots: [port_bases.len]Slot = .{ .{}, .{} };
+export var ra8_etha_slots: [port_bases.len]Slot = .{ .{}, .{} };
 /// Last EAMS.OPS seen by the mode poll, per port. Bench-only (JLink memprobe).
-export var g_ra8_etha_diag_last_eams: [port_bases.len]u32 = .{ 0, 0 };
+export var ra8_etha_diag_last_eams: [port_bases.len]u32 = .{ 0, 0 };
 
 comptime {
     if (@sizeOf(life.Config) != 16) @compileError("ra8_etha_config_t is 16 bytes");
@@ -35,17 +35,7 @@ comptime {
     if (@offsetOf(Slot, "stats") != 2 * @sizeOf(usize)) @compileError("ra8_etha_slot_t layout");
 }
 
-const Mmio = struct {
-    base: usize,
-    pub fn read32(self: Mmio, off: usize) u32 {
-        const p: *volatile u32 = @ptrFromInt(self.base + off);
-        return p.*;
-    }
-    pub fn write32(self: Mmio, off: usize, v: u32) void {
-        const p: *volatile u32 = @ptrFromInt(self.base + off);
-        p.* = v;
-    }
-};
+const Mmio = common.OffsetMmio;
 
 fn fail(code: u16, msg: [:0]const u8) u16 {
     common.logError(tag, msg);
@@ -61,49 +51,49 @@ fn portOk(p: u8) bool {
 }
 
 export fn ra8_etha_init(p: u8, cfg: ?*const life.Config) u16 {
-    const c = cfg orelse return fail(common.k_ra8_err_null_ptr, "etha_init: cfg must not be nullptr");
-    if (!portOk(p)) return fail(common.k_ra8_err_invalid_arg, "etha_init: port out of range");
+    const c = cfg orelse return fail(common.err_null_ptr, "etha_init: cfg must not be nullptr");
+    if (!portOk(p)) return fail(common.err_invalid_arg, "etha_init: port out of range");
     const err = common.ra8_mstp_enable(mstp_eswm);
-    if (err != common.k_ra8_ok) {
+    if (err != common.ok) {
         common.logError(tag, "etha_init: mstp enable");
         common.logErrorVal(tag, "Error", err);
         return err;
     }
     life.init(regs(p), c);
-    s_etha_slots[p] = .{};
+    ra8_etha_slots[p] = .{};
     common.logInfo(tag, "etha_init");
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_etha_deinit(p: u8) u16 {
-    if (!portOk(p)) return fail(common.k_ra8_err_invalid_arg, "etha_deinit: port out of range");
+    if (!portOk(p)) return fail(common.err_invalid_arg, "etha_deinit: port out of range");
     life.deinit(regs(p));
-    s_etha_slots[p] = .{};
-    return common.k_ra8_ok;
+    ra8_etha_slots[p] = .{};
+    return common.ok;
 }
 
 export fn ra8_etha_enter_stop(p: u8) u16 {
-    if (!portOk(p)) return fail(common.k_ra8_err_invalid_arg, "etha_enter_stop: port out of range");
+    if (!portOk(p)) return fail(common.err_invalid_arg, "etha_enter_stop: port out of range");
     regs(p).write32(life.off_eamc, life.opc_disable);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_etha_exit_stop(p: u8) u16 {
-    if (!portOk(p)) return fail(common.k_ra8_err_invalid_arg, "etha_exit_stop: port out of range");
+    if (!portOk(p)) return fail(common.err_invalid_arg, "etha_exit_stop: port out of range");
     regs(p).write32(life.off_eamc, life.opc_operation);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_etha_reset(p: u8) u16 {
-    if (!portOk(p)) return fail(common.k_ra8_err_invalid_arg, "etha_reset: port out of range");
+    if (!portOk(p)) return fail(common.err_invalid_arg, "etha_reset: port out of range");
     life.reset(regs(p));
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_etha_set_mode(p: u8, mode: u8) u16 {
-    if (!portOk(p) or mode > life.mask_opc) return fail(common.k_ra8_err_invalid_arg, "etha_set_mode: bad arg");
+    if (!portOk(p) or mode > life.mask_opc) return fail(common.err_invalid_arg, "etha_set_mode: bad arg");
     regs(p).write32(life.off_eamc, mode & life.mask_opc);
-    if (!life.waits(mode)) return common.k_ra8_ok;
+    if (!life.waits(mode)) return common.ok;
     return waitMode(p, mode & life.mask_ops);
 }
 
@@ -114,10 +104,10 @@ fn waitMode(p: u8, target: u32) u16 {
         var i: u32 = 0;
         while (i < wait_inner) : (i += 1) {
             const ops = eams.* & life.mask_ops;
-            g_ra8_etha_diag_last_eams[p & 1] = ops;
+            ra8_etha_diag_last_eams[p & 1] = ops;
             const cond = ops == target;
-            if (common.waitEval(eams, i, cond)) return common.k_ra8_ok;
+            if (common.waitEval(eams, i, cond)) return common.ok;
         }
     }
-    return fail(common.k_ra8_err_hw_timeout, "etha_set_mode: EAMS.OPS never reached requested mode");
+    return fail(common.err_hw_timeout, "etha_set_mode: EAMS.OPS never reached requested mode");
 }

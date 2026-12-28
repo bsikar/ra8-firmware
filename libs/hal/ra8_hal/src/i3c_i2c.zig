@@ -9,34 +9,20 @@ const i2c = @import("internal/i3c_i2c.zig");
 
 const tag = "IIC_B";
 
-export var s_iic_b_state: [i2c.channel_count]i2c.State = @splat(.{});
+export var ra8_iic_b_state: [i2c.channel_count]i2c.State = @splat(.{});
 
 const Hw = struct {
-    pub fn read32(_: Hw, addr: usize) u32 {
-        return @as(*const volatile u32, @ptrFromInt(addr)).*;
-    }
-    pub fn write32(_: Hw, addr: usize, val: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = val;
-    }
+    pub const read32 = common.AbsMmio.read32;
+    pub const write32 = common.AbsMmio.write32;
     pub fn poll(_: Hw, addr: usize, iter: u32, flag_set: bool) bool {
         if (!common.hosted) return flag_set;
         return common.mmioPoll(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, flag_set);
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 export fn priv_i3c_i2c_len_buf_invalid(len: u32, buf: ?*const anyopaque) bool {
@@ -48,11 +34,11 @@ export fn priv_i3c_i2c_should_dispatch(mask: u8, cb: ?*const anyopaque) bool {
 }
 
 export fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const i2c.Cfg) u16 {
-    return i2c.init(Hw{}, &s_iic_b_state, channel, cfg);
+    return i2c.init(Hw{}, &ra8_iic_b_state, channel, cfg);
 }
 
 export fn ra8_i3c_i2c_deinit(channel: u8) u16 {
-    return i2c.deinit(Hw{}, &s_iic_b_state, channel);
+    return i2c.deinit(Hw{}, &ra8_iic_b_state, channel);
 }
 
 export fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
@@ -60,13 +46,13 @@ export fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
 }
 
 export fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) u16 {
-    return i2c.write(Hw{}, &s_iic_b_state, channel, target_7b, data, len, restart);
+    return i2c.write(Hw{}, &ra8_iic_b_state, channel, target_7b, data, len, restart);
 }
 
 export fn ra8_i3c_i2c_read(channel: u8, target_7b: u8, buf: ?[*]u8, len: u32, restart: bool) u16 {
-    return i2c.read(Hw{}, &s_iic_b_state, channel, target_7b, buf, len, restart);
+    return i2c.read(Hw{}, &ra8_iic_b_state, channel, target_7b, buf, len, restart);
 }
 
 export fn ra8_i3c_i2c_transfer(channel: u8, target_7b: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) u16 {
-    return i2c.transfer(Hw{}, &s_iic_b_state, channel, target_7b, tx, tx_len, rx, rx_len);
+    return i2c.transfer(Hw{}, &ra8_iic_b_state, channel, target_7b, tx, tx_len, rx, rx_len);
 }

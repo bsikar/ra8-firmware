@@ -34,49 +34,27 @@ pub fn init(cfg: *const Config) u16 {
     return ra8_lpm_init(cfg);
 }
 
-pub fn deinit() u16 {
-    return ra8_lpm_deinit();
-}
+pub const deinit = ra8_lpm_deinit;
 
-pub fn prcrUnlock() u16 {
-    return ra8_lpm_prcr_unlock();
-}
+pub const prcrUnlock = ra8_lpm_prcr_unlock;
 
-pub fn prcrRelock() u16 {
-    return ra8_lpm_prcr_relock();
-}
+pub const prcrRelock = ra8_lpm_prcr_relock;
 
-pub fn setWakeupSources(wupen0: u32, wupen1: u32) u16 {
-    return ra8_lpm_set_wakeup_sources(wupen0, wupen1);
-}
+pub const setWakeupSources = ra8_lpm_set_wakeup_sources;
 
-pub fn armWupen0Bits(bits: u32) u16 {
-    return ra8_lpm_arm_wupen0_bits(bits);
-}
+pub const armWupen0Bits = ra8_lpm_arm_wupen0_bits;
 
-pub fn clearWupen0Bits(bits: u32) u16 {
-    return ra8_lpm_clear_wupen0_bits(bits);
-}
+pub const clearWupen0Bits = ra8_lpm_clear_wupen0_bits;
 
-pub fn armWupen1Bits(bits: u32) u16 {
-    return ra8_lpm_arm_wupen1_bits(bits);
-}
+pub const armWupen1Bits = ra8_lpm_arm_wupen1_bits;
 
-pub fn clearWupen1Bits(bits: u32) u16 {
-    return ra8_lpm_clear_wupen1_bits(bits);
-}
+pub const clearWupen1Bits = ra8_lpm_clear_wupen1_bits;
 
-pub fn armDpsier(idx: u8, value: u8) u16 {
-    return ra8_lpm_arm_dpsier(idx, value);
-}
+pub const armDpsier = ra8_lpm_arm_dpsier;
 
-pub fn clearDpsifr(idx: u8) u16 {
-    return ra8_lpm_clear_dpsifr(idx);
-}
+pub const clearDpsifr = ra8_lpm_clear_dpsifr;
 
-pub fn setDpsiegr(idx: u8, value: u8) u16 {
-    return ra8_lpm_set_dpsiegr(idx, value);
-}
+pub const setDpsiegr = ra8_lpm_set_dpsiegr;
 
 pub fn setRamRetention(cfg: *const RamRetention) u16 {
     return ra8_lpm_set_ram_retention(cfg);
@@ -86,9 +64,7 @@ pub fn setLdoStandby(cfg: *const LdoCfg) u16 {
     return ra8_lpm_set_ldo_standby(cfg);
 }
 
-pub fn setClockStop(clock: u8, stop: bool) u16 {
-    return ra8_lpm_set_clock_stop(clock, stop);
-}
+pub const setClockStop = ra8_lpm_set_clock_stop;
 
 pub fn getClockStop(clock: u8, stop: *bool) u16 {
     return ra8_lpm_get_clock_stop(clock, stop);
@@ -98,17 +74,11 @@ pub fn getOpccr(opccr: *u8) u16 {
     return ra8_lpm_get_opccr(opccr);
 }
 
-pub fn waitForOpccr(poll_limit: u32) u16 {
-    return ra8_lpm_wait_for_opccr(poll_limit);
-}
+pub const waitForOpccr = ra8_lpm_wait_for_opccr;
 
-pub fn enterSleep(mode: u8) u16 {
-    return ra8_lpm_enter_sleep(mode);
-}
+pub const enterSleep = ra8_lpm_enter_sleep;
 
-pub fn enterDeepStandby() u16 {
-    return ra8_lpm_enter_deep_standby();
-}
+pub const enterDeepStandby = ra8_lpm_enter_deep_standby;
 
 test "lpm facade exposes sleep and wakeup wrappers" {
     const std = @import("std");

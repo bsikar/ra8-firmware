@@ -9,7 +9,7 @@ const lvd_events = @import("internal/lvd_events.zig");
 
 const tag = "LVD";
 
-extern const g_lvd_map: [4]lvd_events.Map;
+extern const ra8_lvd_map: [4]lvd_events.Map;
 const lvd_internal = @import("internal/lvd.zig");
 const LvdHw = struct {
     pub fn read8(_: @This(), a: usize) u8 {
@@ -19,48 +19,40 @@ const LvdHw = struct {
         @as(*volatile u8, @ptrFromInt(a)).* = v;
     }
 };
-fn priv_ra8_lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16 {
+fn lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16 {
     out_idx.* = lvd_internal.channelIdx(channel) orelse return lvd_internal.codes.invalid_arg;
     return lvd_internal.codes.ok;
 }
-fn priv_ra8_lvd_internal_cr0_rmw(map: *const lvd_events.Map, clear_mask: u8, set_bits: u8) void {
+fn lvd_internal_cr0_rmw(map: *const lvd_events.Map, clear_mask: u8, set_bits: u8) void {
     lvd_internal.cr0Rmw(LvdHw{}, map.*, clear_mask, set_bits);
 }
-fn priv_ra8_lvd_internal_validate_div(div: u8) u16 {
+fn lvd_internal_validate_div(div: u8) u16 {
     return if (lvd_internal.divOk(div)) lvd_internal.codes.ok else lvd_internal.codes.invalid_arg;
 }
-fn priv_ra8_lvd_internal_read_ri(map: *const lvd_events.Map) u8 {
+fn lvd_internal_read_ri(map: *const lvd_events.Map) u8 {
     return LvdHw.read8(.{}, map.cr0) & lvd_internal.cr0.ri;
 }
 
 const Lvd = struct {
-    pub fn read8(_: Lvd, addr: usize) u8 {
-        return @as(*volatile u8, @ptrFromInt(addr)).*;
-    }
-    pub fn write8(_: Lvd, addr: usize, value: u8) void {
-        @as(*volatile u8, @ptrFromInt(addr)).* = value;
-    }
+    pub const read8 = common.AbsMmio.read8;
+    pub const write8 = common.AbsMmio.write8;
     pub fn channelToIdx(_: Lvd, channel: u8, idx: *u8) u16 {
-        return priv_ra8_lvd_internal_channel_to_idx(channel, idx);
+        return lvd_internal_channel_to_idx(channel, idx);
     }
     pub fn map(_: Lvd, idx: u8) lvd_events.Map {
-        return g_lvd_map[idx];
+        return ra8_lvd_map[idx];
     }
     pub fn cr0Rmw(_: Lvd, m: *const lvd_events.Map, clear_mask: u8, set_bits: u8) void {
-        priv_ra8_lvd_internal_cr0_rmw(m, clear_mask, set_bits);
+        lvd_internal_cr0_rmw(m, clear_mask, set_bits);
     }
     pub fn validateDiv(_: Lvd, div: u8) u16 {
-        return priv_ra8_lvd_internal_validate_div(div);
+        return lvd_internal_validate_div(div);
     }
     pub fn readRi(_: Lvd, m: *const lvd_events.Map) u8 {
-        return priv_ra8_lvd_internal_read_ri(m);
+        return lvd_internal_read_ri(m);
     }
-    pub fn errVal(_: Lvd, msg: [:0]const u8, value: u16) void {
-        common.logErrorVal(tag, msg, value);
-    }
-    pub fn err(_: Lvd, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const errVal = common.Log(tag).errVal;
+    pub const err = common.Log(tag).err;
 };
 
 export fn ra8_lvd_enable_irq(channel: u8) u16 {

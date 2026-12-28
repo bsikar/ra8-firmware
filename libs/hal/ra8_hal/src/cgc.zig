@@ -59,15 +59,9 @@ const Ops = struct {
     pub fn sramWaitState(_: Ops, iclk_hz: u32, iclk_max_hz: u32) u16 {
         return ra8_sram_set_wait_state_for_clock(iclk_hz, iclk_max_hz);
     }
-    pub fn info(_: Ops, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_cgc_init() u16 {

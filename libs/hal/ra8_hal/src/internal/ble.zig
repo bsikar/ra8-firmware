@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! BLE HCI transport framing (RA8FW-759), moved out of ra8_ble.c: the TX
+//! BLE HCI transport framing (RA8FW-759), moved out of ra8_ble: the TX
 //! capture, the RX inject cursor, command and ACL framing, the
 //! LE_Set_Scan_Parameters packet and the RX dispatch loop. Packet layout is
 //! Bluetooth Core v5.4 Vol 4 Part A section 2 (UART transport indicators).

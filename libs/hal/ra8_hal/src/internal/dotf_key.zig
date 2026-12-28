@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! DOTF key and IV staging and key rotation (RA8FW-840, was part of
-//! ra8_dotf.c). Pure over a ChanState and a register sink with writeReg00 and
+//! ra8_dotf). Pure over a ChanState and a register sink with writeReg00 and
 //! writeReg03; the exports are in src/dotf_key.zig.
 
 const state = @import("dotf_state.zig");
@@ -29,7 +29,7 @@ fn validHandle(h: *const state.KeyHandle) bool {
     return h.valid != 0 and ctrl.validKeySize(h.size);
 }
 
-/// REG03 is the AES staging window (HUM 45.3 p 3049). FSP's r_ospi_b.c
+/// REG03 is the AES staging window (HUM 45.3 p 3049). FSP's r_ospi_b
 /// feeds it big-endian, so each word is byte-swapped.
 pub fn stageKey(regs: anytype, h: *const state.KeyHandle) void {
     for (h.words[0..keyWords(h.size)]) |w| regs.writeReg03(@byteSwap(w));

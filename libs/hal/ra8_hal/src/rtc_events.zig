@@ -8,7 +8,7 @@ const common = @import("hal_common.zig");
 const ev = @import("internal/rtc_events.zig");
 
 const tag = "RTC";
-/// `k_ra8_rtc_base_addr` (ra8_rtc_regs.h); RCR1 +0x22, RCR2 +0x24.
+/// `k_ra8_rtc_base_addr`; RCR1 +0x22, RCR2 +0x24.
 const rtc_base: usize = 0x40202000;
 
 var handler: ev.Handler = .{};
@@ -23,31 +23,31 @@ fn rcr2() *volatile u8 {
 
 export fn ra8_rtc_deinit() u16 {
     ev.deinit(rcr1(), rcr2(), &handler);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_rtc_set_irq_enable(mask: u8) u16 {
     ev.setIrqEnable(rcr1(), mask);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_rtc_get_status(out_mask: ?*u8) u16 {
     const out = out_mask orelse {
         common.logError(tag, "out_mask must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     out.* = ev.status(rcr1());
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_rtc_clear_status(mask: u8) u16 {
     ev.clearStatus(rcr1(), mask);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_rtc_attach_handler(func: ?ev.EventFn, ctx: ?*anyopaque) u16 {
     handler = .{ .func = func, .ctx = ctx };
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_rtc_dispatch() void {

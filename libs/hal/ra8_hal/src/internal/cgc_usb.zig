@@ -5,6 +5,7 @@
 //! Pure: R_SYSTEM + MSTPCRB register access and OSCSF wait/log calls are
 //! injected through `regs` and `ops`.
 
+const mmio_bus = @import("mmio_bus.zig");
 const prcr = @import("prcr.zig");
 
 pub const system_base: usize = 0x4001_E000;
@@ -290,10 +291,10 @@ const FakeOps = struct {
         }
         return cgc_usb.ok;
     }
-    pub fn info(_: *FakeOps, _: [:0]const u8) void {}
-    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub const info = mmio_bus.NoopOps.info;
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
 };
 
 test "pll2Enable validates arguments and honors idempotency" {

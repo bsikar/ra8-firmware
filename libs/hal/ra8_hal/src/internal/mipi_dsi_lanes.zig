@@ -3,7 +3,7 @@
 //!
 //! MIPI DSI-2 lane and clock controls (RA8FW-643): soft reset, HS clock
 //! start/stop, ULPS enter/exit and the bounded poll helper, ported from
-//! ra8_mipi_dsi.c. Registers go through a `dsi` ops value (offsets from
+//! ra8_mipi_dsi. Registers go through a `dsi` ops value (offsets from
 //! the DSI base) and the lane-state flags through `Flags`, so host tests
 //! can use a fake register file.
 

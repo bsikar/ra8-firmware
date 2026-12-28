@@ -20,21 +20,15 @@ pub const csi = struct {
     extern fn ra8_mipi_csi_get_module_info(out: ?*CsiModuleInfo) callconv(.c) u16;
     extern fn ra8_mipi_csi_set_virtual_channels(vc_mask: u16) callconv(.c) u16;
 
-    pub fn setDataTypeFilter(low_mask: u32, high_mask: u32) u16 {
-        return ra8_mipi_csi_set_data_type_filter(low_mask, high_mask);
-    }
+    pub const setDataTypeFilter = ra8_mipi_csi_set_data_type_filter;
 
     pub fn getStatus(out_mask: *u32) u16 {
         return ra8_mipi_csi_get_status(out_mask);
     }
 
-    pub fn clearStatus(mask: u32) u16 {
-        return ra8_mipi_csi_clear_status(mask);
-    }
+    pub const clearStatus = ra8_mipi_csi_clear_status;
 
-    pub fn setRxIrqEnable(mask: u32) u16 {
-        return ra8_mipi_csi_set_rx_irq_enable(mask);
-    }
+    pub const setRxIrqEnable = ra8_mipi_csi_set_rx_irq_enable;
 
     pub fn getModuleIrqStatus(out_mask: *u32) u16 {
         return ra8_mipi_csi_get_module_irq_status(out_mask);
@@ -44,9 +38,7 @@ pub const csi = struct {
         return ra8_mipi_csi_get_module_info(out);
     }
 
-    pub fn setVirtualChannels(vc_mask: u16) u16 {
-        return ra8_mipi_csi_set_virtual_channels(vc_mask);
-    }
+    pub const setVirtualChannels = ra8_mipi_csi_set_virtual_channels;
 };
 
 pub const dsi = struct {
@@ -68,25 +60,15 @@ pub const dsi = struct {
         return ra8_mipi_dsi_init(cfg);
     }
 
-    pub fn deinit() u16 {
-        return ra8_mipi_dsi_deinit();
-    }
+    pub const deinit = ra8_mipi_dsi_deinit;
 
-    pub fn softReset() u16 {
-        return ra8_mipi_dsi_soft_reset();
-    }
+    pub const softReset = ra8_mipi_dsi_soft_reset;
 
-    pub fn hsClockStart() u16 {
-        return ra8_mipi_dsi_hs_clock_start();
-    }
+    pub const hsClockStart = ra8_mipi_dsi_hs_clock_start;
 
-    pub fn hsClockStop() u16 {
-        return ra8_mipi_dsi_hs_clock_stop();
-    }
+    pub const hsClockStop = ra8_mipi_dsi_hs_clock_stop;
 
-    pub fn sendShortPacket(cmd_id: u8, vc: u8, param0: u8, param1: u8) u16 {
-        return ra8_mipi_dsi_send_short_packet(cmd_id, vc, param0, param1);
-    }
+    pub const sendShortPacket = ra8_mipi_dsi_send_short_packet;
 
     pub fn sendLongPacket(cmd_id: u8, vc: u8, data: []const u8, low_power: bool) u16 {
         return ra8_mipi_dsi_send_long_packet(cmd_id, vc, data.ptr, @intCast(data.len), low_power);
@@ -96,25 +78,17 @@ pub const dsi = struct {
         return ra8_mipi_dsi_read_packet(cmd_id, vc, param0, param1, rx.ptr, @intCast(rx.len));
     }
 
-    pub fn enterUlps() u16 {
-        return ra8_mipi_dsi_enter_ulps();
-    }
+    pub const enterUlps = ra8_mipi_dsi_enter_ulps;
 
-    pub fn exitUlps() u16 {
-        return ra8_mipi_dsi_exit_ulps();
-    }
+    pub const exitUlps = ra8_mipi_dsi_exit_ulps;
 
     pub fn getStatus(out_mask: *u32) u16 {
         return ra8_mipi_dsi_get_status(out_mask);
     }
 
-    pub fn clearStatus(mask: u32) u16 {
-        return ra8_mipi_dsi_clear_status(mask);
-    }
+    pub const clearStatus = ra8_mipi_dsi_clear_status;
 
-    pub fn videoStop() u16 {
-        return ra8_mipi_dsi_video_stop();
-    }
+    pub const videoStop = ra8_mipi_dsi_video_stop;
 };
 
 pub const phy = struct {
@@ -133,41 +107,25 @@ pub const phy = struct {
         return ra8_mipi_phy_init(cfg);
     }
 
-    pub fn deinit() u16 {
-        return ra8_mipi_phy_deinit();
-    }
+    pub const deinit = ra8_mipi_phy_deinit;
 
-    pub fn reset() u16 {
-        return ra8_mipi_phy_reset();
-    }
+    pub const reset = ra8_mipi_phy_reset;
 
     pub fn getStatus(out_mask: *u32) u16 {
         return ra8_mipi_phy_get_status(out_mask);
     }
 
-    pub fn isLdoStable() bool {
-        return ra8_mipi_phy_is_ldo_stable();
-    }
+    pub const isLdoStable = ra8_mipi_phy_is_ldo_stable;
 
-    pub fn isPllLocked() bool {
-        return ra8_mipi_phy_is_pll_locked();
-    }
+    pub const isPllLocked = ra8_mipi_phy_is_pll_locked;
 
-    pub fn waitReady() u16 {
-        return ra8_mipi_phy_wait_ready();
-    }
+    pub const waitReady = ra8_mipi_phy_wait_ready;
 
-    pub fn setLaneCount(count: u8) u16 {
-        return ra8_mipi_phy_set_lane_count(count);
-    }
+    pub const setLaneCount = ra8_mipi_phy_set_lane_count;
 
-    pub fn getLaneCount() u8 {
-        return ra8_mipi_phy_get_lane_count();
-    }
+    pub const getLaneCount = ra8_mipi_phy_get_lane_count;
 
-    pub fn getState() u8 {
-        return ra8_mipi_phy_get_state();
-    }
+    pub const getState = ra8_mipi_phy_get_state;
 };
 
 test "mipi facade exposes csi, dsi, and phy namespaces" {

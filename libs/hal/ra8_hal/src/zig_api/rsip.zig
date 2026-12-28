@@ -35,17 +35,13 @@ pub fn init(cfg: *const Config) u16 {
     return ra8_rsip_init(cfg);
 }
 
-pub fn deinit() u16 {
-    return ra8_rsip_deinit();
-}
+pub const deinit = ra8_rsip_deinit;
 
 pub fn getStatus(out: *u32) u16 {
     return ra8_rsip_get_status(out);
 }
 
-pub fn clearStatus(mask: u32) u16 {
-    return ra8_rsip_clear_status(mask);
-}
+pub const clearStatus = ra8_rsip_clear_status;
 
 pub fn trngRead(buf: []u8) u16 {
     return ra8_rsip_trng_read(buf.ptr, @intCast(buf.len));
@@ -87,17 +83,11 @@ pub fn hmac(key: *const Handle, msg: []const u8, mac: []u8) u16 {
     return ra8_rsip_hmac(key, msg.ptr, @intCast(msg.len), mac.ptr, @intCast(mac.len));
 }
 
-pub fn enterStop() u16 {
-    return ra8_rsip_enter_stop();
-}
+pub const enterStop = ra8_rsip_enter_stop;
 
-pub fn exitStop() u16 {
-    return ra8_rsip_exit_stop();
-}
+pub const exitStop = ra8_rsip_exit_stop;
 
-pub fn getBackend(op: u8) u8 {
-    return ra8_rsip_get_backend(op);
-}
+pub const getBackend = ra8_rsip_get_backend;
 
 pub fn backendName(backend: u8) [:0]const u8 {
     return ra8_rsip_backend_name(backend);
@@ -107,9 +97,7 @@ pub fn oemBlVersionGet(out: *u32) u16 {
     return ra8_rsip_oem_bl_version_get(out);
 }
 
-pub fn oemBlVersionIncrement() u16 {
-    return ra8_rsip_oem_bl_version_increment();
-}
+pub const oemBlVersionIncrement = ra8_rsip_oem_bl_version_increment;
 
 test "rsip facade exposes crypto wrappers" {
     const std = @import("std");

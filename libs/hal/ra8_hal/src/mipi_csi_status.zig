@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the lane / VC / PM / short-packet / stop functions declared in
-//! ra8_mipi_csi_api.h and ra8_mipi_csi_isr.h (RA8FW-632), replacing the tail
-//! of ra8_mipi_csi.c.
+//! ra8_mipi_csi_api and ra8_mipi_csi_isr (RA8FW-632), replacing the tail
+//! of ra8_mipi_csi.
 
 const common = @import("hal_common.zig");
 const st = @import("internal/mipi_csi_status.zig");
@@ -13,17 +13,7 @@ const base_addr: usize = 0x40347000;
 /// `Ra8Mstp` k_ra8_mstp_mipi_csi: (k_ra8_mstp_reg_c << 8) | 17.
 const mstp_mipi_csi: u16 = (2 << 8) | 17;
 
-const Csi = struct {
-    pub fn read32(_: Csi, off: u16) u32 {
-        return @as(*volatile u32, @ptrFromInt(base_addr + off)).*;
-    }
-    pub fn write32(_: Csi, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
-    }
-    pub fn err(_: Csi, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-};
+const Csi = common.BaseOps(tag, base_addr);
 
 const csi = Csi{};
 
@@ -57,12 +47,12 @@ export fn ra8_mipi_csi_pm_get_status(out_mask: ?*u32) u16 {
 
 export fn ra8_mipi_csi_pm_clear_status(mask: u32) u16 {
     csi.write32(st.off_pmsc, mask & st.pm_all);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_mipi_csi_pm_set_irq_enable(mask: u32) u16 {
     csi.write32(st.off_pmie, mask & st.pm_all);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_mipi_csi_short_packet_configure(threshold: u8, store_enable: bool) u16 {
@@ -71,7 +61,7 @@ export fn ra8_mipi_csi_short_packet_configure(threshold: u8, store_enable: bool)
 
 export fn ra8_mipi_csi_short_packet_set_irq_enable(mask: u32) u16 {
     csi.write32(st.off_gsie, mask & st.gsie_all);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_mipi_csi_short_packet_get_status(out_mask: ?*u32) u16 {
@@ -80,7 +70,7 @@ export fn ra8_mipi_csi_short_packet_get_status(out_mask: ?*u32) u16 {
 
 export fn ra8_mipi_csi_short_packet_clear_status(mask: u32) u16 {
     csi.write32(st.off_gssc, mask & st.gssc_govc);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_mipi_csi_read_short_packet(out: ?*st.ShortPacket) u16 {
@@ -93,7 +83,7 @@ export fn ra8_mipi_csi_short_packet_clear_fifo() u16 {
 
 export fn ra8_mipi_csi_short_packet_re_enable_store() u16 {
     csi.write32(st.off_gsiu, st.gsiu_gfen);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_mipi_csi_enter_stop() u16 {

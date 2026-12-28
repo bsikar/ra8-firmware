@@ -7,7 +7,7 @@
 //! pins down) is reachable from a host test without an MPU in sight.
 //!
 //! Field positions follow the Arm Cortex-M85 TRM "MPU register summary"; the
-//! `ra8_mpu_regs.h` constants are mirrored here rather than imported so the
+//! `ra8_mpu_regs` constants are mirrored here rather than imported so the
 //! encoders stay independent of the MMIO layer.
 
 const std = @import("std");

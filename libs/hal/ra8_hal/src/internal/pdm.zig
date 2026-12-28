@@ -3,8 +3,9 @@
 //!
 //! PDM-IF digital microphone driver (RA8FW-595). Pure: `regs` reads and
 //! writes 32-bit registers at an offset from the PDM base, `c` reaches the
-//! module stop, ISR and log services. Offsets follow ra8_pdm_regs.h.
+//! module stop, ISR and log services. Offsets follow ra8_pdm_regs.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_exists: u16 = 0x10C;
@@ -52,22 +53,22 @@ fn chOff(ch: u8, off: usize) usize {
 
 /// `ra8_pdm_channel_cfg_t`.
 pub const Config = extern struct {
-    sinc_order: u8,
-    clock_div: u8,
-    sinc_dec: u8,
-    sinc_range: u8,
-    data_shift: u8,
-    edge: u8,
-    hpf_shift: u8,
-    cf_shift: u8,
-    lpf_shift: u8,
-    rx_threshold: u8,
-    hpf_s0: u16,
-    hpf_k1: u16,
-    hpf_h: [2]u16,
-    comp_h: [11]u16,
-    lpf_h0: u16,
-    lpf_h1: [20]u16,
+    sinc_order: u8 = 0,
+    clock_div: u8 = 0,
+    sinc_dec: u8 = 0,
+    sinc_range: u8 = 0,
+    data_shift: u8 = 0,
+    edge: u8 = 0,
+    hpf_shift: u8 = 0,
+    cf_shift: u8 = 0,
+    lpf_shift: u8 = 0,
+    rx_threshold: u8 = 0,
+    hpf_s0: u16 = 0,
+    hpf_k1: u16 = 0,
+    hpf_h: [2]u16 = @splat(0),
+    comp_h: [11]u16 = @splat(0),
+    lpf_h0: u16 = 0,
+    lpf_h1: [20]u16 = @splat(0),
 };
 
 /// `ra8_pdm_data_callback_t`.
@@ -282,9 +283,7 @@ const Svc = struct {
         std.debug.assert(id == pdm.mstp_pdmif);
         return self.mstp_err;
     }
-    pub fn mstpDisable(_: *Svc, _: u16) u16 {
-        return 0;
-    }
+    pub const mstpDisable = mmio_bus.NoopOps.mstpDisable;
     pub fn isrRegister(self: *Svc, event: u16, ch: u8, _: u8) u16 {
         self.registered = event;
         self.reg_ch = ch;
@@ -294,7 +293,7 @@ const Svc = struct {
         self.unregistered = event;
         return 0;
     }
-    pub fn info(_: *Svc, _: [:0]const u8) void {}
+    pub const info = mmio_bus.NoopOps.info;
     pub fn err(self: *Svc, msg: [:0]const u8) void {
         self.last_err = msg;
     }
@@ -305,7 +304,7 @@ const Svc = struct {
 };
 
 fn testCfg() pdm.Config {
-    var k = std.mem.zeroes(pdm.Config);
+    var k: pdm.Config = .{};
     k.sinc_order = 0xF;
     k.edge = 3;
     k.hpf_shift = 1;

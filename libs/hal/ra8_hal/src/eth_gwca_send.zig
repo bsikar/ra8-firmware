@@ -47,13 +47,8 @@ const Hw = struct {
         const cond = q.getDt(&d.base) != t.dt_fsingle;
         return common.waitEval(d, iter, cond);
     }
-    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
-        common.logError(tag, msg);
-        return q.null_ptr;
-    }
-    pub fn logError(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const nullPtr = common.Log(tag).nullPtr;
+    pub const logError = common.Log(tag).logError;
 };
 
 export fn ra8_eth_gwca_default_send(state: ?*recv.DefaultState, frame: ?[*]const u8, len: u32) u16 {

@@ -33,27 +33,15 @@ pub extern var g_usb_pmsc_state: PmscState;
 
 pub extern fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) callconv(.c) void;
 const pmsc_scsi_unit = @import("../usb_pmsc_scsi.zig");
-pub fn priv_zero_bytes(dst: [*]u8, len: u32) callconv(.c) void {
+pub fn priv_zero_bytes(dst: [*]u8, len: u32) void {
     @memset(dst[0..len], 0);
 }
-pub fn priv_handle_inquiry(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
-    return pmsc_scsi_unit.priv_handle_inquiry(buf, capacity, out_len);
-}
-pub fn priv_handle_read_capacity(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
-    return pmsc_scsi_unit.priv_handle_read_capacity(buf, capacity, out_len);
-}
-pub fn priv_handle_request_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
-    return pmsc_scsi_unit.priv_handle_request_sense(buf, capacity, out_len);
-}
-pub fn priv_handle_mode_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
-    return pmsc_scsi_unit.priv_handle_mode_sense(buf, capacity, out_len);
-}
-pub fn priv_handle_read10(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
-    return pmsc_scsi_unit.priv_handle_read10(buf, capacity, out_len);
-}
-pub fn priv_handle_write10(buf: ?[*]const u8, out_len: *u32) callconv(.c) u16 {
-    return pmsc_scsi_unit.priv_handle_write10(buf, out_len);
-}
+pub const priv_handle_inquiry = pmsc_scsi_unit.priv_handle_inquiry;
+pub const priv_handle_read_capacity = pmsc_scsi_unit.priv_handle_read_capacity;
+pub const priv_handle_request_sense = pmsc_scsi_unit.priv_handle_request_sense;
+pub const priv_handle_mode_sense = pmsc_scsi_unit.priv_handle_mode_sense;
+pub const priv_handle_read10 = pmsc_scsi_unit.priv_handle_read10;
+pub const priv_handle_write10 = pmsc_scsi_unit.priv_handle_write10;
 
 pub const speed_fs: u8 = 0;
 pub const speed_hs: u8 = 1;
@@ -81,17 +69,11 @@ pub const cdc = struct {
     extern fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16;
     extern fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) callconv(.c) u16;
 
-    pub fn init(speed: u8) u16 {
-        return ra8_usb_cdc_init(speed);
-    }
+    pub const init = ra8_usb_cdc_init;
 
-    pub fn deinit() u16 {
-        return ra8_usb_cdc_deinit();
-    }
+    pub const deinit = ra8_usb_cdc_deinit;
 
-    pub fn attach(attached: bool) u16 {
-        return ra8_usb_cdc_attach(attached);
-    }
+    pub const attach = ra8_usb_cdc_attach;
 
     pub fn send(data: []const u8) u16 {
         return ra8_usb_cdc_send(data.ptr, @intCast(data.len));
@@ -112,17 +94,11 @@ pub const device = struct {
     extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
     extern fn ra8_usb_get_status(speed: u8, out_mask: ?*u16) callconv(.c) u16;
 
-    pub fn init(speed: u8) u16 {
-        return ra8_usb_device_init(speed);
-    }
+    pub const init = ra8_usb_device_init;
 
-    pub fn deinit(speed: u8) u16 {
-        return ra8_usb_device_deinit(speed);
-    }
+    pub const deinit = ra8_usb_device_deinit;
 
-    pub fn attach(speed: u8, attached: bool) u16 {
-        return ra8_usb_device_attach(speed, attached);
-    }
+    pub const attach = ra8_usb_device_attach;
 
     pub fn getStatus(speed: u8, out_mask: *u16) u16 {
         return ra8_usb_get_status(speed, out_mask);
@@ -135,17 +111,11 @@ pub const composite = struct {
     extern fn ra8_usb_composite_step() callconv(.c) u16;
     extern fn ra8_usb_composite_get_class_count(out_count: ?*u8) callconv(.c) u16;
 
-    pub fn init(speed: u8) u16 {
-        return ra8_usb_composite_init(speed);
-    }
+    pub const init = ra8_usb_composite_init;
 
-    pub fn close() u16 {
-        return ra8_usb_composite_close();
-    }
+    pub const close = ra8_usb_composite_close;
 
-    pub fn step() u16 {
-        return ra8_usb_composite_step();
-    }
+    pub const step = ra8_usb_composite_step;
 
     pub fn getClassCount(out_count: *u8) u16 {
         return ra8_usb_composite_get_class_count(out_count);

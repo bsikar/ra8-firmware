@@ -58,21 +58,13 @@ const Hw = struct {
         }
         return false;
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
     pub fn regs(_: Hw, instance: u8) Regs {
         return .{ .base = ev.instanceBase(instance) orelse 0 };
     }
-    pub fn info(_: Hw, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
     pub fn fail(_: Hw, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);
@@ -86,10 +78,10 @@ export fn ra8_xspi_init(instance: u8, mode: u32) u16 {
 export fn ra8_xspi_direct_command(instance: u8, cmd_buf: ?[*]const u8, len: u8) u16 {
     const buf = cmd_buf orelse {
         common.logError(tag, "cmd_buf must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (len > ini.cmd_max_bytes) return common.k_ra8_err_invalid_size;
-    const b = ev.instanceBase(instance) orelse return common.k_ra8_err_out_of_range;
+    if (len > ini.cmd_max_bytes) return common.err_invalid_size;
+    const b = ev.instanceBase(instance) orelse return common.err_out_of_range;
     ini.packCommand(Regs{ .base = b }, buf[0..len]);
     return 0;
 }
@@ -97,7 +89,7 @@ export fn ra8_xspi_direct_command(instance: u8, cmd_buf: ?[*]const u8, len: u8) 
 export fn ra8_xspi_deinit(instance: u8) u16 {
     const b = ev.instanceBase(instance) orelse {
         common.logError(tag, "instance out of range");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     ini.deinit(Regs{ .base = b });
     s_xspi_state[instance] = .{};

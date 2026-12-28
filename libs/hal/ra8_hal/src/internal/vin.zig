@@ -3,6 +3,7 @@
 //!
 //! Pure VIN video input logic (HUM Ch 67) paired with vin.zig.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 pub const invalid_state: u16 = 0x104;
@@ -529,16 +530,12 @@ const FakeHw = struct {
     pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool {
         return cond;
     }
-    pub fn mstpEnable(_: *FakeHw, _: u16) u16 {
-        return vin.ok;
-    }
-    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
-        return vin.ok;
-    }
-    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
-    pub fn info(_: *FakeHw, _: [:0]const u8) void {}
-    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub const mstpEnable = mmio_bus.NoopOps.mstpEnable;
+    pub const mstpDisable = mmio_bus.NoopOps.mstpDisable;
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
+    pub const info = mmio_bus.NoopOps.info;
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
 };
 
 test "vin Config/ModuleStatus layouts, init, arm/disarm, window, csc/uds" {

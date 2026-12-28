@@ -36,17 +36,11 @@ pub fn init(cfg: *const Config) u16 {
     return ra8_ipc_init(cfg);
 }
 
-pub fn deinit(channel: u8) u16 {
-    return ra8_ipc_deinit(channel);
-}
+pub const deinit = ra8_ipc_deinit;
 
-pub fn resetFifo(channel: u8) u16 {
-    return ra8_ipc_reset_fifo(channel);
-}
+pub const resetFifo = ra8_ipc_reset_fifo;
 
-pub fn setEventMask(channel: u8, mask: u32) u16 {
-    return ra8_ipc_set_event_mask(channel, mask);
-}
+pub const setEventMask = ra8_ipc_set_event_mask;
 
 pub fn channelForSend(core: u8, pair: u8, out_channel: *u8) u16 {
     return ra8_ipc_channel_for_send(core, pair, out_channel);
@@ -56,21 +50,13 @@ pub fn channelForRecv(core: u8, pair: u8, out_channel: *u8) u16 {
     return ra8_ipc_channel_for_recv(core, pair, out_channel);
 }
 
-pub fn sendEvent(channel: u8, event_id: u8) u16 {
-    return ra8_ipc_send_event(channel, event_id);
-}
+pub const sendEvent = ra8_ipc_send_event;
 
-pub fn clearEvent(channel: u8, event_id: u8) u16 {
-    return ra8_ipc_clear_event(channel, event_id);
-}
+pub const clearEvent = ra8_ipc_clear_event;
 
-pub fn sendMessage(channel: u8, message: u32) u16 {
-    return ra8_ipc_send_message(channel, message);
-}
+pub const sendMessage = ra8_ipc_send_message;
 
-pub fn sendMessageRetry(channel: u8, message: u32, max_retries: u16) u16 {
-    return ra8_ipc_send_message_retry(channel, message, max_retries);
-}
+pub const sendMessageRetry = ra8_ipc_send_message_retry;
 
 pub fn sendBurst(channel: u8, data: []const u32, out_written: *u32) u16 {
     return ra8_ipc_send_burst(channel, data.ptr, @intCast(data.len), out_written);
@@ -92,13 +78,9 @@ pub fn getStatus(channel: u8, out_sta: *u32) u16 {
     return ra8_ipc_get_status(channel, out_sta);
 }
 
-pub fn clearStatus(channel: u8, mask: u32) u16 {
-    return ra8_ipc_clear_status(channel, mask);
-}
+pub const clearStatus = ra8_ipc_clear_status;
 
-pub fn clearErrors(channel: u8) u16 {
-    return ra8_ipc_clear_errors(channel);
-}
+pub const clearErrors = ra8_ipc_clear_errors;
 
 pub fn canSend(channel: u8, out_can_send: *bool) u16 {
     return ra8_ipc_can_send(channel, out_can_send);
@@ -112,17 +94,11 @@ pub fn getAttribution(channel: u8, out_attr: *Attr) u16 {
     return ra8_ipc_get_attribution(channel, out_attr);
 }
 
-pub fn installIsr(unit: u8, priority: u8) u16 {
-    return ra8_ipc_install_isr(unit, priority);
-}
+pub const installIsr = ra8_ipc_install_isr;
 
-pub fn uninstallIsr(unit: u8) u16 {
-    return ra8_ipc_uninstall_isr(unit);
-}
+pub const uninstallIsr = ra8_ipc_uninstall_isr;
 
-pub fn semTryTake(sem_id: u8) u16 {
-    return ra8_ipc_sem_try_take(sem_id);
-}
+pub const semTryTake = ra8_ipc_sem_try_take;
 
 test "ipc facade exposes channel and message wrappers" {
     const std = @import("std");

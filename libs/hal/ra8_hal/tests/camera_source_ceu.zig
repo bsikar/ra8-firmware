@@ -244,7 +244,7 @@ test "capture: a completed capture publishes a frame aliasing the caller's buffe
     var state = bareState(128, policy.capture_format.image_capture, 4);
     const buffer: source.Buffer = .{ .data = &capture_storage, .capacity = 512 };
     var frame: source.Frame = .{};
-    try std.testing.expectEqual(err.ok, source.priv_cam_ceu_capture(&state, &buffer, &frame));
+    try std.testing.expectEqual(err.ok, source.ra8_hal_cam_ceu_capture(&state, &buffer, &frame));
     try std.testing.expectEqual(@intFromPtr(&capture_storage), @intFromPtr(frame.data.?));
     try std.testing.expectEqual(@as(u32, 128), frame.bytes);
     try std.testing.expectEqual(@as(u32, 32), frame.stride_bytes);
@@ -261,7 +261,7 @@ test "capture: a capture that produced nothing cannot be published" {
     var state = bareState(0, policy.capture_format.image_capture, 4);
     const buffer: source.Buffer = .{ .data = &capture_storage, .capacity = 512 };
     var frame: source.Frame = .{};
-    try std.testing.expectEqual(err.invalid_size, source.priv_cam_ceu_capture(&state, &buffer, &frame));
+    try std.testing.expectEqual(err.invalid_size, source.ra8_hal_cam_ceu_capture(&state, &buffer, &frame));
     try std.testing.expect(frame.data == null);
 }
 
@@ -273,7 +273,7 @@ test "capture: a data-enable capture larger than the storage is refused" {
     var state = bareState(128, policy.capture_format.data_enable, 4);
     const buffer: source.Buffer = .{ .data = &capture_storage, .capacity = 512 };
     var frame: source.Frame = .{};
-    try std.testing.expectEqual(err.invalid_size, source.priv_cam_ceu_capture(&state, &buffer, &frame));
+    try std.testing.expectEqual(err.invalid_size, source.ra8_hal_cam_ceu_capture(&state, &buffer, &frame));
     try std.testing.expect(frame.data == null);
 }
 
@@ -286,9 +286,9 @@ test "capture: entry guards reject short storage and a misaligned address" {
     var state = bareState(128, policy.capture_format.image_capture, 4);
     const short: source.Buffer = .{ .data = &capture_storage, .capacity = 64 };
     var frame: source.Frame = .{};
-    try std.testing.expectEqual(err.invalid_size, source.priv_cam_ceu_capture(&state, &short, &frame));
+    try std.testing.expectEqual(err.invalid_size, source.ra8_hal_cam_ceu_capture(&state, &short, &frame));
     const misaligned: source.Buffer = .{ .data = @ptrCast(capture_storage[1..]), .capacity = 512 };
-    try std.testing.expectEqual(err.invalid_arg, source.priv_cam_ceu_capture(&state, &misaligned, &frame));
+    try std.testing.expectEqual(err.invalid_arg, source.ra8_hal_cam_ceu_capture(&state, &misaligned, &frame));
     try std.testing.expectEqual(@as(u32, 0), model.arms);
 }
 
@@ -298,17 +298,17 @@ test "capture: cache and arming failures are forwarded untouched" {
     var state = bareState(128, policy.capture_format.image_capture, 4);
     const buffer: source.Buffer = .{ .data = &capture_storage, .capacity = 512 };
     var frame: source.Frame = .{};
-    try std.testing.expectEqual(hw_unmapped, source.priv_cam_ceu_capture(&state, &buffer, &frame));
+    try std.testing.expectEqual(hw_unmapped, source.ra8_hal_cam_ceu_capture(&state, &buffer, &frame));
     try std.testing.expectEqual(@as(u32, 0), model.arms);
 
     model.reset();
     model.arm_err = hw_error;
-    try std.testing.expectEqual(hw_error, source.priv_cam_ceu_capture(&state, &buffer, &frame));
+    try std.testing.expectEqual(hw_error, source.ra8_hal_cam_ceu_capture(&state, &buffer, &frame));
 
     model.reset();
     model.stage(policy.events.cpe);
     model.invalidate_err = hw_unmapped;
-    try std.testing.expectEqual(hw_unmapped, source.priv_cam_ceu_capture(&state, &buffer, &frame));
+    try std.testing.expectEqual(hw_unmapped, source.ra8_hal_cam_ceu_capture(&state, &buffer, &frame));
 }
 
 test "capture: an uninitialized or absent backend is not initialized" {
@@ -316,9 +316,9 @@ test "capture: an uninitialized or absent backend is not initialized" {
     var closed: source.State = .{};
     const buffer: source.Buffer = .{ .data = &capture_storage, .capacity = 512 };
     var frame: source.Frame = .{};
-    try std.testing.expectEqual(err.not_initialized, source.priv_cam_ceu_capture(&closed, &buffer, &frame));
-    try std.testing.expectEqual(err.not_initialized, source.priv_cam_ceu_capture(null, &buffer, &frame));
-    try std.testing.expectEqual(err.null_ptr, source.priv_cam_ceu_capture(&closed, null, &frame));
+    try std.testing.expectEqual(err.not_initialized, source.ra8_hal_cam_ceu_capture(&closed, &buffer, &frame));
+    try std.testing.expectEqual(err.not_initialized, source.ra8_hal_cam_ceu_capture(null, &buffer, &frame));
+    try std.testing.expectEqual(err.null_ptr, source.ra8_hal_cam_ceu_capture(&closed, null, &frame));
 }
 
 test "validateCfg: every bound rejection in the order the backend applies them" {

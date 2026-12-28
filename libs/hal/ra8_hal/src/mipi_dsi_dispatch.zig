@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_mipi_dsi_attach_handler and the MIPI DSI dispatch ISRs
-//! (ra8_mipi_dsi_api.h), RA8FW-658, replacing that block of
-//! ra8_mipi_dsi_dispatch.c. The callback and pending-RX globals stay in
+//!, RA8FW-658, replacing that block of
+//! ra8_mipi_dsi_dispatch. The callback and pending-RX globals stay in
 //! mipi_dsi_lifecycle.zig (RA8FW-645), where init/deinit reset them.
 
 const common = @import("hal_common.zig");
@@ -15,25 +15,19 @@ const base_addr: usize = 0x40346000;
 /// `ra8_mipi_dsi_event_fn_t`; the event enum is 1 byte under -fshort-enums.
 const EventFn = *const fn (ctx: ?*anyopaque, event: u8, mask: u32) callconv(.c) void;
 
-extern var s_mipi_dsi_event_fn: ?*const anyopaque;
-extern var s_mipi_dsi_event_ctx: ?*anyopaque;
-extern var s_mipi_dsi_pending_rx_buffer: ?[*]u8;
-extern var s_mipi_dsi_pending_rx_len: u16;
+extern var ra8_mipi_dsi_event_fn: ?*const anyopaque;
+extern var ra8_mipi_dsi_event_ctx: ?*anyopaque;
+extern var ra8_mipi_dsi_pending_rx_buffer: ?[*]u8;
+extern var ra8_mipi_dsi_pending_rx_len: u16;
 
 const Dsi = struct {
-    pub fn read32(_: Dsi, off: u16) u32 {
-        return @as(*volatile u32, @ptrFromInt(base_addr + off)).*;
-    }
-    pub fn write32(_: Dsi, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
-    }
-    pub fn err(_: Dsi, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const read32 = common.FixedMmio(base_addr).read32;
+    pub const write32 = common.FixedMmio(base_addr).write32;
+    pub const err = common.Log(tag).err;
     /// internal_ra8_mipi_dsi_call_user: snapshot fn and ctx, call if set.
     pub fn notify(_: Dsi, event: u8, mask: u32) void {
-        const raw = @atomicLoad(?*const anyopaque, &s_mipi_dsi_event_fn, .monotonic);
-        const ctx = s_mipi_dsi_event_ctx;
+        const raw = @atomicLoad(?*const anyopaque, &ra8_mipi_dsi_event_fn, .monotonic);
+        const ctx = ra8_mipi_dsi_event_ctx;
         if (raw) |p| {
             const f: EventFn = @ptrCast(@alignCast(p));
             f(ctx, event, mask);
@@ -44,12 +38,12 @@ const Dsi = struct {
 const dsi = Dsi{};
 
 fn pending() dp.PendingRx {
-    return .{ .buffer = &s_mipi_dsi_pending_rx_buffer, .len = &s_mipi_dsi_pending_rx_len };
+    return .{ .buffer = &ra8_mipi_dsi_pending_rx_buffer, .len = &ra8_mipi_dsi_pending_rx_len };
 }
 
 export fn ra8_mipi_dsi_attach_handler(f: ?*const anyopaque, ctx: ?*anyopaque) u16 {
-    s_mipi_dsi_event_fn = f;
-    s_mipi_dsi_event_ctx = ctx;
+    ra8_mipi_dsi_event_fn = f;
+    ra8_mipi_dsi_event_ctx = ctx;
     return 0;
 }
 

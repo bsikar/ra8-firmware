@@ -7,10 +7,10 @@
 
 const common = @import("hal_common.zig");
 const elc = @import("internal/elc.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_invalid_arg = common.err_invalid_arg;
+const val_err_out_of_range = common.err_out_of_range;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 const ra8_log_emit_error_val = common.logErrorVal;
@@ -25,14 +25,14 @@ const window: elc.Window = .{ .base = elc.base };
 export fn ra8_elc_init() u16 {
     ra8_log_emit_info(tag, "ra8_elc_init");
     const err = common.ra8_mstp_enable(mstp_elc);
-    if (err != k_ra8_ok) {
+    if (err != val_ok) {
         ra8_log_emit_error(tag, "elc_init: mstp enable");
         ra8_log_emit_error_val(tag, "Error", err);
         return err;
     }
     elc.clearRoutes(window);
     elc.setEnabled(window, true);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_elc_deinit(void)`.
@@ -43,28 +43,28 @@ export fn ra8_elc_deinit() u16 {
 
 /// `ra8_err_t ra8_elc_link(uint8_t elsr_index, Ra8ElcEvent event)`.
 export fn ra8_elc_link(elsr_index: u8, event: u16) u16 {
-    elc.link(window, elsr_index, event) catch return k_ra8_err_out_of_range;
-    return k_ra8_ok;
+    elc.link(window, elsr_index, event) catch return val_err_out_of_range;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_elc_unlink(uint8_t elsr_index)`.
 export fn ra8_elc_unlink(elsr_index: u8) u16 {
-    elc.unlink(window, elsr_index) catch return k_ra8_err_out_of_range;
-    return k_ra8_ok;
+    elc.unlink(window, elsr_index) catch return val_err_out_of_range;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_elc_software_trigger(uint8_t event_index)`.
 export fn ra8_elc_software_trigger(event_index: u8) u16 {
-    elc.trigger(window, event_index) catch return k_ra8_err_invalid_arg;
-    return k_ra8_ok;
+    elc.trigger(window, event_index) catch return val_err_invalid_arg;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_elc_is_enabled(bool* out_enabled)`.
 export fn ra8_elc_is_enabled(out_enabled: ?*bool) u16 {
     const out = out_enabled orelse {
         ra8_log_emit_error(tag, "is_enabled out");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     out.* = elc.isEnabled(window);
-    return k_ra8_ok;
+    return val_ok;
 }

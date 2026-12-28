@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! WDT OFSm read-only decode (RA8FW-888, was part of ra8_wdt.c). In
+//! WDT OFSm read-only decode (RA8FW-888, was part of ra8_wdt). In
 //! auto-start mode the seven WDT fields come from OFS0 (WDT0) or from
 //! OFS3 / OFS3_SEC picked field by field by OFS3_SEL (WDT1). HUM Ch 7.2.1,
 //! 7.2.6, 7.2.7 and Ch 27.3.8 Table 27.5. Exports live in

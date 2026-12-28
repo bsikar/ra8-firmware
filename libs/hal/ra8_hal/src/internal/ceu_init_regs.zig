@@ -24,47 +24,47 @@ pub const fmt_data_enable: u8 = 2;
 /// `k_ra8_ceu_capture_continuous`.
 pub const capture_continuous: u8 = 1;
 
-pub const ByteSwap = extern struct { swap_8_bit: bool, swap_16_bit: bool, swap_32_bit: bool };
-pub const Edge = extern struct { data: u8, hsync: u8, vsync: u8, field: u8 };
+pub const ByteSwap = extern struct { swap_8_bit: bool = false, swap_16_bit: bool = false, swap_32_bit: bool = false };
+pub const Edge = extern struct { data: u8 = 0, hsync: u8 = 0, vsync: u8 = 0, field: u8 = 0 };
 pub const Scale = extern struct {
-    h_mantissa: u16,
-    h_fraction: u16,
-    v_mantissa: u16,
-    v_fraction: u16,
-    h_output_clip: u16,
-    v_output_clip: u16,
+    h_mantissa: u16 = 0,
+    h_fraction: u16 = 0,
+    v_mantissa: u16 = 0,
+    v_fraction: u16 = 0,
+    h_output_clip: u16 = 0,
+    v_output_clip: u16 = 0,
 };
 
 /// `ra8_ceu_config_t`; the enum fields are `enum : uint8_t`.
 pub const Config = extern struct {
-    width_px: u16,
-    height_px: u16,
-    x_start_px: u16,
-    y_start_px: u16,
-    x_capture_px: u16,
-    y_capture_lines: u16,
-    dst_stride: u16,
-    frame_drop: u8,
-    bytes_per_pixel: u8,
-    interrupts: u32,
-    capture_format: u8,
-    capture_mode: u8,
-    data_bus: u8,
-    hsync_polarity: u8,
-    vsync_polarity: u8,
-    field_polarity: u8,
-    input_order: u8,
-    output_format: u8,
-    burst_mode: u8,
-    first_field: u8,
-    edge: Edge,
-    byte_swap: ByteSwap,
-    scale: Scale,
-    interlace: bool,
-    one_field_only: bool,
-    bundle_write: bool,
-    low_pass_filter: bool,
-    image_area_size: u32,
+    width_px: u16 = 0,
+    height_px: u16 = 0,
+    x_start_px: u16 = 0,
+    y_start_px: u16 = 0,
+    x_capture_px: u16 = 0,
+    y_capture_lines: u16 = 0,
+    dst_stride: u16 = 0,
+    frame_drop: u8 = 0,
+    bytes_per_pixel: u8 = 0,
+    interrupts: u32 = 0,
+    capture_format: u8 = 0,
+    capture_mode: u8 = 0,
+    data_bus: u8 = 0,
+    hsync_polarity: u8 = 0,
+    vsync_polarity: u8 = 0,
+    field_polarity: u8 = 0,
+    input_order: u8 = 0,
+    output_format: u8 = 0,
+    burst_mode: u8 = 0,
+    first_field: u8 = 0,
+    edge: Edge = .{},
+    byte_swap: ByteSwap = .{},
+    scale: Scale = .{},
+    interlace: bool = false,
+    one_field_only: bool = false,
+    bundle_write: bool = false,
+    low_pass_filter: bool = false,
+    image_area_size: u32 = 0,
 };
 
 fn sh(v: anytype, comptime n: u5) u32 {

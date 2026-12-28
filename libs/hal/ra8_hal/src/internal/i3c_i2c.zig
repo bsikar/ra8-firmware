@@ -3,6 +3,7 @@
 //!
 //! Pure I3C-in-I2C-mode controller logic (HUM Ch 40) paired with i3c_i2c.zig.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 pub const busy: u16 = 0x109;
@@ -341,12 +342,10 @@ const FakeHw = struct {
     pub fn mstpEnable(self: *FakeHw, _: u16) u16 {
         return if (self.mstp_fail) i2c.busy else i2c.ok;
     }
-    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
-        return i2c.ok;
-    }
-    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
-    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub const mstpDisable = mmio_bus.NoopOps.mstpDisable;
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
 };
 
 test "i3c_i2c helpers, init, write/read/transfer" {

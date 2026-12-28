@@ -12,7 +12,7 @@ pub const not_supported: u16 = 0x107;
 pub const timeout: u16 = 0x108;
 pub const null_ptr: u16 = 0x504;
 
-/// `ra8_dual_core_field_t` (ra8_dual_core.h).
+/// `ra8_dual_core_field_t`.
 const waitcr_cpuwait: u8 = 1 << 0;
 const actcsr_actreq: u16 = 1 << 0;
 const actcsr_act: u16 = 1 << 7;

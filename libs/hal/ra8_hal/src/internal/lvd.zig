@@ -3,7 +3,7 @@
 //!
 //! PVD channel logic (RA8FW-797). PVD1/2 are the m
 //! channels (IRQ/NMI capable), PVD4/5 the n channels (reset only). Addresses
-//! are absolute, from ra8_lvd_regs.h (HUM Ch 8.2).
+//! are absolute, from ra8_lvd_regs (HUM Ch 8.2).
 
 const ev = @import("lvd_events.zig");
 

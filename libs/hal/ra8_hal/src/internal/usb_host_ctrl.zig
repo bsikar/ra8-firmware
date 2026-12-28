@@ -4,6 +4,7 @@
 //! Synchronous polled host control-transfer engine (SETUP + DATA + STATUS)
 //! and non-blocking DCP OUT arm/read.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_busy: u16 = 0x109;
@@ -400,7 +401,7 @@ const FakeOps = struct {
         self.pushed += n;
         return if (self.frdy_ok) hc.ok else hc.err_hw_timeout;
     }
-    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
+    pub const err = mmio_bus.NoopOps.err;
 };
 
 test "programDevadd, dcpOutArm, dcpOutRead" {

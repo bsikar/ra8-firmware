@@ -5,13 +5,13 @@
 //! TX message buffer 0, poll-receive from RX FIFO 0, and the TEC/REC error
 //! counters. Pure: one channel's registers come in through a `regs` value
 //! with read8/write8/read32/write32 at an offset from the channel base.
-//! HUM Ch 41 p 2754..2810; FSP r_canfd.c ~668..724.
+//! HUM Ch 41 p 2754..2810; FSP r_canfd ~668..724.
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 pub const no_data: u16 = 0x10A;
 
-/// Offsets from the channel base (offsetof against ra8_canfd_regs.h).
+/// Offsets from the channel base (offsetof against ra8_canfd_regs).
 pub const off_sts: usize = 0x008;
 const off_rfsts0: usize = 0x044;
 const off_rfpctr0: usize = 0x04C;

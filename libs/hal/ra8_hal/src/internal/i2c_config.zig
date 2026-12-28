@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RIIC bring-up plane (RA8FW-702), moved out of ra8_i2c_config.c: the
+//! RIIC bring-up plane (RA8FW-702), moved out of ra8_i2c_config: the
 //! HUM Ch 39.3.2 "Initial Settings" register sequence (p 2395) and the
 //! channel to MSTP gate map. Mirrors the static-inline `ra8_i2c_regs`
 //! channel table from `ra8_i2c` registers.

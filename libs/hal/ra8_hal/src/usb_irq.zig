@@ -9,10 +9,10 @@ const irq = @import("internal/usb_irq.zig");
 
 const tag = "USB";
 
-const priv_pick = @import("usb_core.zig").priv_pick;
-const priv_usbhs_phy_bringup = @import("usb_phy.zig").priv_usbhs_phy_bringup;
+const do_pick = @import("usb_core.zig").priv_pick;
+const usbhs_phy_bringup = @import("usb_phy.zig").priv_usbhs_phy_bringup;
 
-var s_handlers: irq.HandlerTable = .{};
+var handlers: irq.HandlerTable = .{};
 
 const Reg = struct {
     ptr: *volatile anyopaque,
@@ -31,35 +31,25 @@ const Reg = struct {
 
 const Ops = struct {
     pub fn pick(_: Ops, speed: u8) ?Reg {
-        const ptr = priv_pick(speed) orelse return null;
+        const ptr = do_pick(speed) orelse return null;
         return .{ .ptr = ptr };
     }
-    pub fn mstpEnable(_: Ops, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Ops, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn usbhsPhyBringup(_: Ops, reg: Reg) u16 {
-        return priv_usbhs_phy_bringup(reg.ptr);
+        return usbhs_phy_bringup(reg.ptr);
     }
-    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?irq.EventFn, ctx: ?*anyopaque) void {
-    irq.attachHandler(&s_handlers, speed, fn_ptr, ctx);
+    irq.attachHandler(&handlers, speed, fn_ptr, ctx);
 }
 
 export fn ra8_usb_dispatch(speed: u8) void {
-    irq.dispatch(Ops{}, &s_handlers, speed);
+    irq.dispatch(Ops{}, &handlers, speed);
 }
 
 export fn ra8_usb_intsts0_snapshot(speed: u8) u16 {

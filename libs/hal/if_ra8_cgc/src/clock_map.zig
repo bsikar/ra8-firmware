@@ -14,7 +14,7 @@ const map = @import("clock_map");
 /// `ra8_err_t`, which is `enum : uint16_t`, so every C return of it is 16 bits.
 pub const ErrCode = u16;
 
-/// `ra8_err.h` codes this membrane can return.
+/// `ra8_err` codes this membrane can return.
 pub const Err = struct {
     pub const ok: ErrCode = 0;
     pub const invalid_arg: ErrCode = 0x103;

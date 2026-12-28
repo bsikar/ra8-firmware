@@ -20,29 +20,24 @@ const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) callconv(.c) void;
 var handler: ?EventFn = null;
 var handler_ctx: ?*anyopaque = null;
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 /// `ra8_err_t ra8_cac_init(uint16_t upper, uint16_t lower)`.
 export fn ra8_cac_init(upper: u16, lower: u16) u16 {
     const err = common.ra8_mstp_enable(mstp_cac);
-    if (err != common.k_ra8_ok) {
+    if (err != common.ok) {
         common.logError(tag, "cac_init: mstp enable");
         common.logErrorVal(tag, "Error", err);
         return err;
     }
     block.configure(upper, lower);
     common.logInfo(tag, "cac_init");
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_cac_measure(uint16_t* out_count)`.
 export fn ra8_cac_measure(out_count: ?*u16) u16 {
-    const out = out_count orelse return nullPtr("out_count must not be nullptr");
-    out.* = block.measure() catch return common.k_ra8_err_hw_timeout;
-    return common.k_ra8_ok;
+    const out = out_count orelse return common.nullPtr(tag, "out_count must not be nullptr");
+    out.* = block.measure() catch return common.err_hw_timeout;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_cac_deinit(void)`.
@@ -55,22 +50,22 @@ export fn ra8_cac_deinit() u16 {
 
 /// `ra8_err_t ra8_cac_get_status(uint8_t* out_mask)`.
 export fn ra8_cac_get_status(out_mask: ?*u8) u16 {
-    const out = out_mask orelse return nullPtr("out_mask must not be nullptr");
+    const out = out_mask orelse return common.nullPtr(tag, "out_mask must not be nullptr");
     out.* = block.status();
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_cac_clear_status(uint8_t mask)`.
 export fn ra8_cac_clear_status(mask: u8) u16 {
     block.clear(mask);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_cac_attach_handler(ra8_cac_event_fn_t fn, void* ctx)`.
 export fn ra8_cac_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
     handler = func;
     handler_ctx = ctx;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `void ra8_cac_dispatch(void)`: acknowledge, then call the handler.

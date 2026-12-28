@@ -13,27 +13,27 @@ const Regs = @import("dotf_regs.zig").Regs;
 
 const tag = "DOTF";
 
-extern var s_dotf_state: [power.channel_count]state.ChanState;
+extern var ra8_dotf_state: [power.channel_count]state.ChanState;
 
 pub fn ra8_dotf_enable(channel: u8) u16 {
-    if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
-    ctrl.enable(&s_dotf_state[channel], Regs.of(channel));
+    if (!power.channelInRange(channel)) return common.err_invalid_arg;
+    ctrl.enable(&ra8_dotf_state[channel], Regs.of(channel));
     common.logInfoVal(tag, "enable channel", channel);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn ra8_dotf_disable(channel: u8) u16 {
-    if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
-    ctrl.disable(&s_dotf_state[channel], Regs.of(channel));
-    return common.k_ra8_ok;
+    if (!power.channelInRange(channel)) return common.err_invalid_arg;
+    ctrl.disable(&ra8_dotf_state[channel], Regs.of(channel));
+    return common.ok;
 }
 
 pub fn ra8_dotf_set_sca_level(channel: u8, level: u8) u16 {
-    if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
-    return ctrl.setSca(&s_dotf_state[channel], Regs.of(channel), level);
+    if (!power.channelInRange(channel)) return common.err_invalid_arg;
+    return ctrl.setSca(&ra8_dotf_state[channel], Regs.of(channel), level);
 }
 
 pub fn ra8_dotf_set_key_size(channel: u8, size: u32) u16 {
-    if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
-    return ctrl.setKeySize(&s_dotf_state[channel], Regs.of(channel), size);
+    if (!power.channelInRange(channel)) return common.err_invalid_arg;
+    return ctrl.setKeySize(&ra8_dotf_state[channel], Regs.of(channel), size);
 }

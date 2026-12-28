@@ -2,9 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_mipi_dsi_init / deinit / enter_stop / exit_stop
-//! (RA8FW-645). With this the last of ra8_mipi_dsi.c is in Zig and the C
+//! (RA8FW-645). With this the last of ra8_mipi_dsi is in Zig and the C
 //! file is gone. The event callback and pending-RX globals are defined
-//! here and declared extern in ra8_mipi_dsi_internal.h for the dispatcher.
+//! here and declared extern in ra8_mipi_dsi_internal for the dispatcher.
 
 const common = @import("hal_common.zig");
 const lc = @import("internal/mipi_dsi_lifecycle.zig");
@@ -14,33 +14,27 @@ const base_addr: usize = 0x40346000;
 /// `Ra8Mstp` k_ra8_mstp_mipi_dsi: (k_ra8_mstp_reg_c << 8) | 10.
 const mstp_mipi_dsi: u16 = (2 << 8) | 10;
 
-export var s_mipi_dsi_event_fn: ?*const anyopaque = null;
-export var s_mipi_dsi_event_ctx: ?*anyopaque = null;
-export var s_mipi_dsi_pending_rx_buffer: ?[*]u8 = null;
-export var s_mipi_dsi_pending_rx_len: u16 = 0;
-var s_initialized: bool = false;
+export var ra8_mipi_dsi_event_fn: ?*const anyopaque = null;
+export var ra8_mipi_dsi_event_ctx: ?*anyopaque = null;
+export var ra8_mipi_dsi_pending_rx_buffer: ?[*]u8 = null;
+export var ra8_mipi_dsi_pending_rx_len: u16 = 0;
+var mod_initialized: bool = false;
 
 /// Defined in mipi_dsi_lanes.zig (RA8FW-643).
-extern var s_mipi_dsi_continuous_clock: bool;
-extern var s_mipi_dsi_clock_lanes_in_ulps: bool;
-extern var s_mipi_dsi_data_lanes_in_ulps: bool;
+extern var ra8_mipi_dsi_continuous_clock: bool;
+extern var ra8_mipi_dsi_clock_lanes_in_ulps: bool;
+extern var ra8_mipi_dsi_data_lanes_in_ulps: bool;
 
 const Dsi = struct {
-    pub fn write32(_: Dsi, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
-    }
+    pub const write32 = common.FixedMmio(base_addr).write32;
     /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Dsi, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const err = common.Log(tag).err;
     /// Same two log lines RA8_RETURN_ON_ERROR emits.
     pub fn errVal(_: Dsi, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);
     }
-    pub fn info(_: Dsi, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
     pub fn mstpEnable(_: Dsi) u16 {
         return common.ra8_mstp_enable(mstp_mipi_dsi);
     }
@@ -51,14 +45,14 @@ const Dsi = struct {
 
 fn state() lc.State {
     return .{
-        .initialized = &s_initialized,
-        .continuous_clock = &s_mipi_dsi_continuous_clock,
-        .clock_ulps = &s_mipi_dsi_clock_lanes_in_ulps,
-        .data_ulps = &s_mipi_dsi_data_lanes_in_ulps,
-        .event_fn = &s_mipi_dsi_event_fn,
-        .event_ctx = &s_mipi_dsi_event_ctx,
-        .rx_buffer = &s_mipi_dsi_pending_rx_buffer,
-        .rx_len = &s_mipi_dsi_pending_rx_len,
+        .initialized = &mod_initialized,
+        .continuous_clock = &ra8_mipi_dsi_continuous_clock,
+        .clock_ulps = &ra8_mipi_dsi_clock_lanes_in_ulps,
+        .data_ulps = &ra8_mipi_dsi_data_lanes_in_ulps,
+        .event_fn = &ra8_mipi_dsi_event_fn,
+        .event_ctx = &ra8_mipi_dsi_event_ctx,
+        .rx_buffer = &ra8_mipi_dsi_pending_rx_buffer,
+        .rx_len = &ra8_mipi_dsi_pending_rx_len,
     };
 }
 

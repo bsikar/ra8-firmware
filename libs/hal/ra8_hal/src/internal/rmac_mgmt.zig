@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RMAC IRQ status read/clear and statistics snapshot (RA8FW-748), ported
-//! from ra8_rmac_mgmt.c. Registers come in through an `mmio` value with
+//! from ra8_rmac_mgmt. Registers come in through an `mmio` value with
 //! read32/write32 so host tests can use a plain buffer. HUM Ch 33.4.
 
 pub const codes = struct {

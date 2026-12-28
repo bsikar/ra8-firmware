@@ -6,6 +6,7 @@
 //! sequences and state machine; hardware MMIO, power/clock gates, and logging
 //! are injected through `regs` and `ops` for host unit testing.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const secure_base: usize = 0x4044_4000;
 
 pub const off_control: usize = 0x000;
@@ -578,15 +579,7 @@ pub const State = struct {
 const std = @import("std");
 const drw = @This();
 
-const FakeRegs = struct {
-    mem: [0x110 / 4]u32 = @splat(0),
-    pub fn read32(self: *const FakeRegs, off: usize) u32 {
-        return self.mem[off / 4];
-    }
-    pub fn write32(self: *FakeRegs, off: usize, value: u32) void {
-        self.mem[off / 4] = value;
-    }
-};
+const FakeRegs = mmio_bus.WordBank(0x110 / 4);
 
 const FakeOps = struct {
     pd_rc: u16 = drw.ok,

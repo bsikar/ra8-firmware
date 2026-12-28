@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! USB device composite multiplexer (RA8FW-773), ported from
-//! ra8_usb_composite.c: interface ownership, class validation and
+//! ra8_usb_composite: interface ownership, class validation and
 //! collision checks, SETUP routing by bmRequestType, and the starter
 //! step machine. The HAL export is in usb_composite.zig.
 

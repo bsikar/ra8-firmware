@@ -29,13 +29,8 @@ const Hw = struct {
     pub fn dcacheInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
         return hw_cache.dcacheInvalidateByAddr(addr, size);
     }
-    pub fn dsb(_: Hw) void {
-        common.dsb();
-    }
-    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
-        common.logError(tag, msg);
-        return q.null_ptr;
-    }
+    pub const dsb = common.Ops("").dsb;
+    pub const nullPtr = common.Log(tag).nullPtr;
 };
 
 export fn ra8_eth_gwca_default_recv(state: ?*r.DefaultState, out_frame: ?[*]u8, out_capacity: u32, out_len: ?*u32) u16 {

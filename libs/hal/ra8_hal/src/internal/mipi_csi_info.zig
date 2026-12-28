@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI CSI-2 receive-status and module-info accessors (RA8FW-636), ported
-//! from ra8_mipi_csi.c. Registers are reached through a `csi` ops value
+//! from ra8_mipi_csi. Registers are reached through a `csi` ops value
 //! (offsets from the CSI base) so host tests can use a fake register file.
 
 pub const ok: u16 = 0;
@@ -20,7 +20,7 @@ pub const mcg_sdln_shift: u5 = 8;
 pub const mcg_gsnm: u32 = 0x00FF_0000;
 pub const mcg_gsnm_shift: u5 = 16;
 
-/// Mirrors ra8_mipi_csi_module_info_t (ra8_mipi_csi_types.h).
+/// Mirrors ra8_mipi_csi_module_info_t.
 pub const ModuleInfo = extern struct {
     version: u8,
     lanes_max: u8,

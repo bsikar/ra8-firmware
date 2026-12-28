@@ -3,8 +3,8 @@
 //!
 //! HAL exports for ra8_mipi_dsi_soft_reset, hs_clock_start/stop, ulps_enter/exit
 //! and priv_ra8_mipi_dsi_internal_wait_eq (RA8FW-643), replacing that part
-//! of ra8_mipi_dsi.c. The three lane-state flags are defined here and
-//! declared extern in ra8_mipi_dsi_internal.h; init/deinit in
+//! of ra8_mipi_dsi. The three lane-state flags are defined here and
+//! declared extern in ra8_mipi_dsi_internal; init/deinit in
 //! mipi_dsi_lifecycle.zig (RA8FW-645) set them.
 
 const common = @import("hal_common.zig");
@@ -13,17 +13,13 @@ const ln = @import("internal/mipi_dsi_lanes.zig");
 const tag = "MIPI_DSI";
 const base_addr: usize = 0x40346000;
 
-export var s_mipi_dsi_continuous_clock: bool = false;
-export var s_mipi_dsi_clock_lanes_in_ulps: bool = false;
-export var s_mipi_dsi_data_lanes_in_ulps: bool = false;
+export var ra8_mipi_dsi_continuous_clock: bool = false;
+export var ra8_mipi_dsi_clock_lanes_in_ulps: bool = false;
+export var ra8_mipi_dsi_data_lanes_in_ulps: bool = false;
 
 const Dsi = struct {
-    pub fn read32(_: Dsi, off: u16) u32 {
-        return @as(*volatile u32, @ptrFromInt(base_addr + off)).*;
-    }
-    pub fn write32(_: Dsi, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
-    }
+    pub const read32 = common.FixedMmio(base_addr).read32;
+    pub const write32 = common.FixedMmio(base_addr).write32;
     pub fn errMsg(_: Dsi, msg: [:0]const u8) void {
         common.logError(tag, msg);
     }
@@ -38,9 +34,9 @@ const PtrReader = struct {
 
 fn flags() ln.Flags {
     return .{
-        .continuous_clock = &s_mipi_dsi_continuous_clock,
-        .clock_ulps = &s_mipi_dsi_clock_lanes_in_ulps,
-        .data_ulps = &s_mipi_dsi_data_lanes_in_ulps,
+        .continuous_clock = &ra8_mipi_dsi_continuous_clock,
+        .clock_ulps = &ra8_mipi_dsi_clock_lanes_in_ulps,
+        .data_ulps = &ra8_mipi_dsi_data_lanes_in_ulps,
     };
 }
 

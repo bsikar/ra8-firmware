@@ -2,32 +2,33 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA default receive and RX queue re-arm (RA8FW-857, was part of
-//! ra8_eth_gwca_default.c). Exports live in src/eth_gwca_recv.zig.
+//! ra8_eth_gwca_default). Exports live in src/eth_gwca_recv.zig.
 //! `hw` supplies rxFrame(...), reloadQueue(qi) and nullPtr(msg).
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const q = @import("eth_gwca_queue.zig");
 
 /// `k_ra8_gwdcc_dt_lempty` (queue disabled) and `k_ra8_gwdcc_dt_link`.
 pub const dt_lempty: u8 = 12;
 pub const dt_link: u8 = 14;
 
-/// Mirror of `ra8_eth_gwca_default_state_t` (ra8_eth_gwca.h).
+/// Mirror of `ra8_eth_gwca_default_state_t`.
 pub const DefaultState = extern struct {
-    linkfix_table: ?[*]volatile q.Desc,
-    linkfix_count: u32,
-    rx_chain: ?[*]volatile q.Desc,
-    rx_depth: u32,
-    rx_pool: ?[*]u8,
-    rx_slot_bytes: u32,
-    rx_queue_index: u32,
-    rx_head: u32,
-    tx_chain: ?[*]volatile q.ExtDesc,
-    tx_depth: u32,
-    tx_pool: ?[*]u8,
-    tx_slot_bytes: u32,
-    tx_queue_index: u32,
-    tx_tail: u32,
-    mac_port: u8,
+    linkfix_table: ?[*]volatile q.Desc = null,
+    linkfix_count: u32 = 0,
+    rx_chain: ?[*]volatile q.Desc = null,
+    rx_depth: u32 = 0,
+    rx_pool: ?[*]u8 = null,
+    rx_slot_bytes: u32 = 0,
+    rx_queue_index: u32 = 0,
+    rx_head: u32 = 0,
+    tx_chain: ?[*]volatile q.ExtDesc = null,
+    tx_depth: u32 = 0,
+    tx_pool: ?[*]u8 = null,
+    tx_slot_bytes: u32 = 0,
+    tx_queue_index: u32 = 0,
+    tx_tail: u32 = 0,
+    mac_port: u8 = 0,
 };
 
 comptime {
@@ -88,14 +89,12 @@ const Hw = struct {
     pub fn dcacheClean(self: Hw, _: ?*const anyopaque, _: u32) u16 {
         return self.clean_err;
     }
-    pub fn dsb(_: Hw) void {}
+    pub const dsb = mmio_bus.NoopOps.dsb;
     pub fn reloadQueue(self: Hw, qi: u32) u16 {
         self.reloaded.* = qi;
         return self.reload_err;
     }
-    pub fn nullPtr(_: Hw, _: [:0]const u8) u16 {
-        return q.null_ptr;
-    }
+    pub const nullPtr = mmio_bus.NoopOps.nullPtr;
 };
 
 /// Descriptor pointers are 40-bit, so the ring is a file-scope global
@@ -109,7 +108,7 @@ fn freshRing() ![]q.Desc {
 }
 
 fn testState(chain: []q.Desc) r.DefaultState {
-    var s = std.mem.zeroes(r.DefaultState);
+    var s: r.DefaultState = .{};
     s.rx_chain = chain.ptr;
     s.rx_depth = @intCast(chain.len);
     s.rx_queue_index = 3;

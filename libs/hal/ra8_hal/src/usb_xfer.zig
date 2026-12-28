@@ -10,33 +10,33 @@ const xfer = @import("internal/usb_xfer.zig");
 const tag = "USB";
 
 const usb_core = @import("usb_core.zig");
-const priv_pick = usb_core.priv_pick;
-const priv_select_cfifo = usb_core.priv_select_cfifo;
-const priv_wait_frdy = usb_core.priv_wait_frdy;
-const priv_fifo_write = usb_core.priv_fifo_write;
-const priv_fifo_read = usb_core.priv_fifo_read;
-const priv_dcp_push_chunk = usb_core.priv_dcp_push_chunk;
-const priv_pipe_pid = usb_core.priv_pipe_pid;
-const priv_dcp_pid = usb_core.priv_dcp_pid;
+const do_pick = usb_core.priv_pick;
+const select_cfifo = usb_core.priv_select_cfifo;
+const wait_frdy = usb_core.priv_wait_frdy;
+const fifo_write = usb_core.priv_fifo_write;
+const fifo_read = usb_core.priv_fifo_read;
+const dcp_push_chunk = usb_core.priv_dcp_push_chunk;
+const pipe_pid = usb_core.priv_pipe_pid;
+const dcp_pid = usb_core.priv_dcp_pid;
 
-export var g_dcp_push_count: u32 = 0;
-export var g_dcp_dcpctr_pre_push: u16 = 0;
-export var g_dcp_dcpctr_post_push: u16 = 0;
-export var g_dcp_cfifoctr_pre: u16 = 0;
-export var g_dcp_cfifoctr_post: u16 = 0;
-export var g_dcp_last_len: u16 = 0;
+export var ra8_dcp_push_count: u32 = 0;
+export var ra8_dcp_dcpctr_pre_push: u16 = 0;
+export var ra8_dcp_dcpctr_post_push: u16 = 0;
+export var ra8_dcp_cfifoctr_pre: u16 = 0;
+export var ra8_dcp_cfifoctr_post: u16 = 0;
+export var ra8_dcp_last_len: u16 = 0;
 export var g_dcp_last_err: u8 = 0;
 
-var s_probes: xfer.DcpProbes = .{};
+var probes: xfer.DcpProbes = .{};
 
 fn syncOutProbes() void {
-    @as(*volatile u32, @ptrCast(&g_dcp_push_count)).* = s_probes.push_count;
-    @as(*volatile u16, @ptrCast(&g_dcp_dcpctr_pre_push)).* = s_probes.dcpctr_pre_push;
-    @as(*volatile u16, @ptrCast(&g_dcp_dcpctr_post_push)).* = s_probes.dcpctr_post_push;
-    @as(*volatile u16, @ptrCast(&g_dcp_cfifoctr_pre)).* = s_probes.cfifoctr_pre;
-    @as(*volatile u16, @ptrCast(&g_dcp_cfifoctr_post)).* = s_probes.cfifoctr_post;
-    @as(*volatile u16, @ptrCast(&g_dcp_last_len)).* = s_probes.last_len;
-    @as(*volatile u8, @ptrCast(&g_dcp_last_err)).* = s_probes.last_err;
+    @as(*volatile u32, @ptrCast(&ra8_dcp_push_count)).* = probes.push_count;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_pre_push)).* = probes.dcpctr_pre_push;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_post_push)).* = probes.dcpctr_post_push;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_pre)).* = probes.cfifoctr_pre;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_post)).* = probes.cfifoctr_post;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_last_len)).* = probes.last_len;
+    @as(*volatile u8, @ptrCast(&g_dcp_last_err)).* = probes.last_err;
 }
 
 const Reg = struct {
@@ -56,36 +56,32 @@ const Reg = struct {
 
 const Ops = struct {
     pub fn pick(_: Ops, speed: u8) ?Reg {
-        const ptr = priv_pick(speed) orelse return null;
+        const ptr = do_pick(speed) orelse return null;
         return .{ .ptr = ptr };
     }
     pub fn selectCfifo(_: Ops, reg: Reg, pipe_num: u16, is_in_dir: bool) void {
-        priv_select_cfifo(reg.ptr, pipe_num, is_in_dir);
+        select_cfifo(reg.ptr, pipe_num, is_in_dir);
     }
     pub fn waitFrdy(_: Ops, reg: Reg) u16 {
-        return priv_wait_frdy(reg.ptr);
+        return wait_frdy(reg.ptr);
     }
     pub fn fifoWrite(_: Ops, reg: Reg, data: ?[*]const u8, len: u16) void {
-        priv_fifo_write(reg.ptr, data, len);
+        fifo_write(reg.ptr, data, len);
     }
     pub fn fifoRead(_: Ops, reg: Reg, data: [*]u8, len: u16) void {
-        priv_fifo_read(reg.ptr, data, len);
+        fifo_read(reg.ptr, data, len);
     }
     pub fn dcpPushChunk(_: Ops, reg: Reg, p: ?[*]const u8, n: u16) u16 {
-        return priv_dcp_push_chunk(reg.ptr, p, n);
+        return dcp_push_chunk(reg.ptr, p, n);
     }
     pub fn pipePid(_: Ops, reg: Reg, pipe_num: u8, pid: u16) void {
-        priv_pipe_pid(reg.ptr, pipe_num, pid);
+        pipe_pid(reg.ptr, pipe_num, pid);
     }
     pub fn dcpPid(_: Ops, reg: Reg, pid: u16) void {
-        priv_dcp_pid(reg.ptr, pid);
+        dcp_pid(reg.ptr, pid);
     }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_usb_queue_in(speed: u8, pipe_num: u8, data: ?[*]const u8, len: u16) u16 {
@@ -93,8 +89,8 @@ export fn ra8_usb_queue_in(speed: u8, pipe_num: u8, data: ?[*]const u8, len: u16
 }
 
 export fn ra8_usb_dcp_in_data(speed: u8, data: ?[*]const u8, len: u16) u16 {
-    s_probes.last_err = g_dcp_last_err;
-    const r = xfer.dcpInData(Ops{}, speed, data, len, &s_probes);
+    probes.last_err = g_dcp_last_err;
+    const r = xfer.dcpInData(Ops{}, speed, data, len, &probes);
     syncOutProbes();
     return r;
 }

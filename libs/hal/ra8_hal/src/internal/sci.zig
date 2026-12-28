@@ -3,6 +3,7 @@
 //!
 //! Pure SCI_B controller logic (HUM Ch 38) paired with sci.zig.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const sd = @import("sci_dma_isr.zig");
 
 pub const ok: u16 = 0;
@@ -307,9 +308,9 @@ const FakeHw = struct {
     pub fn ccr3(_: *FakeHw, _: *const anyopaque) u32 {
         return 0x2222;
     }
-    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
-    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
 };
 
 test "sci init sets CCR bank and polling/async states" {

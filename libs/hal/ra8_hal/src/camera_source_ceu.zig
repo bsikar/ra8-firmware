@@ -7,7 +7,7 @@
 //!
 //! Two host suites reach the poll loop and the capture entry directly, so both
 //! are exported under the `priv_cam_ceu_` prefix and declared in
-//! `src/fw_camera_source_ceu_private.h`; nothing else here is visible outside
+//! `fw_camera_source_ceu_private`; nothing else here is visible outside
 //! the archive.
 
 const std = @import("std");
@@ -245,7 +245,7 @@ pub export fn fw_camera_source_ceu_get_last_events(
 
 /// White-box seam: the bounded completion poll, for the host suites that drive
 /// it against the fake CEU register window. Declared in
-/// `src/fw_camera_source_ceu_private.h`.
+/// `fw_camera_source_ceu_private`.
 pub export fn priv_cam_ceu_wait_for_frame(state: ?*State, out_bytes: ?*u32) callconv(.c) u16 {
     const backend = state orelse return err.not_initialized;
     const bytes = out_bytes orelse return err.null_ptr;
@@ -253,8 +253,8 @@ pub export fn priv_cam_ceu_wait_for_frame(state: ?*State, out_bytes: ?*u32) call
 }
 
 /// White-box seam: the capture entry, bypassing the facade's own guards.
-/// Declared in `src/fw_camera_source_ceu_private.h`.
-pub export fn priv_cam_ceu_capture(
+/// Declared in `fw_camera_source_ceu_private`.
+pub export fn ra8_hal_cam_ceu_capture(
     state: ?*State,
     buffer: ?*const core.Buffer,
     out_frame: ?*core.Frame,

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! WDT event subscriber table (RA8FW-890, was part of ra8_wdt.c). Slot 0
+//! WDT event subscriber table (RA8FW-890, was part of ra8_wdt). Slot 0
 //! belongs to the legacy attach API; subscribe hands out slots 1..5.
 //! Exports live in src/wdt_subs.zig.
 

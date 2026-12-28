@@ -12,29 +12,25 @@ const sd = @import("internal/sci_dma_isr.zig");
 const tag = "SCI";
 const freestanding = builtin.os.tag == .freestanding;
 
-export var s_sci_state: [sci.channel_count]sd.State = @splat(.{});
+export var ra8_sci_state: [sci.channel_count]sd.State = @splat(.{});
 
 const sci_cfg_mod = @import("internal/sci_cfg.zig");
 const sci_ctl_mod = @import("internal/sci_ctl.zig");
-const priv_ra8_sci_brr = sci_cfg_mod.brr;
-fn priv_ra8_sci_ccr1(c: *const anyopaque) u32 {
+const sci_brr = sci_cfg_mod.brr;
+fn sci_ccr1(c: *const anyopaque) u32 {
     return sci_cfg_mod.ccr1(@as(*const sci_cfg_mod.Cfg, @ptrCast(@alignCast(c))).*);
 }
-fn priv_ra8_sci_ccr2(c: *const anyopaque) u32 {
+fn sci_ccr2(c: *const anyopaque) u32 {
     return sci_cfg_mod.ccr2(@as(*const sci_cfg_mod.Cfg, @ptrCast(@alignCast(c))).*);
 }
-fn priv_ra8_sci_ccr3(c: *const anyopaque) u32 {
+fn sci_ccr3(c: *const anyopaque) u32 {
     return sci_cfg_mod.ccr3(@as(*const sci_cfg_mod.Cfg, @ptrCast(@alignCast(c))).*);
 }
-const priv_ra8_sci_mstp_id = sci_ctl_mod.mstpId;
+const sci_mstp_id = sci_ctl_mod.mstpId;
 
 const Hw = struct {
-    pub fn read32(_: Hw, addr: usize) u32 {
-        return @as(*const volatile u32, @ptrFromInt(addr)).*;
-    }
-    pub fn write32(_: Hw, addr: usize, val: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = val;
-    }
+    pub const read32 = common.AbsMmio.read32;
+    pub const write32 = common.AbsMmio.write32;
     pub fn waitEval(_: Hw, addr: usize, iter: u32, cond: bool) bool {
         return common.waitEval(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, cond);
     }
@@ -54,40 +50,34 @@ const Hw = struct {
             : .{ .memory = true });
     }
     pub fn mstpEnable(_: Hw, channel: u8) u16 {
-        return common.ra8_mstp_enable(priv_ra8_sci_mstp_id(channel));
+        return common.ra8_mstp_enable(sci_mstp_id(channel));
     }
     pub fn mstpDisable(_: Hw, channel: u8) u16 {
-        return common.ra8_mstp_disable(priv_ra8_sci_mstp_id(channel));
+        return common.ra8_mstp_disable(sci_mstp_id(channel));
     }
     pub fn brr(_: Hw, pclk_hz: u32, baud: u32) u8 {
-        return priv_ra8_sci_brr(pclk_hz, baud);
+        return sci_brr(pclk_hz, baud);
     }
     pub fn ccr1(_: Hw, cfg: *const anyopaque) u32 {
-        return priv_ra8_sci_ccr1(cfg);
+        return sci_ccr1(cfg);
     }
     pub fn ccr2(_: Hw, cfg: *const anyopaque) u32 {
-        return priv_ra8_sci_ccr2(cfg);
+        return sci_ccr2(cfg);
     }
     pub fn ccr3(_: Hw, cfg: *const anyopaque) u32 {
-        return priv_ra8_sci_ccr3(cfg);
+        return sci_ccr3(cfg);
     }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 export fn ra8_sci_init(channel: u8, cfg: ?*const anyopaque) u16 {
-    return sci.init(Hw{}, &s_sci_state, channel, cfg);
+    return sci.init(Hw{}, &ra8_sci_state, channel, cfg);
 }
 
 export fn ra8_sci_deinit(channel: u8) u16 {
-    return sci.deinit(Hw{}, &s_sci_state, channel);
+    return sci.deinit(Hw{}, &ra8_sci_state, channel);
 }
 
 export fn ra8_sci_putc_polling(channel: u8, byte: u8) u16 {
@@ -111,19 +101,19 @@ export fn ra8_sci_set_baud(channel: u8, baud: u32, pclk_hz: u32) u16 {
 }
 
 export fn ra8_sci_write(channel: u8, data: ?[*]const u8, len: u32) u16 {
-    return sci.writeAsync(Hw{}, &s_sci_state, channel, data, len);
+    return sci.writeAsync(Hw{}, &ra8_sci_state, channel, data, len);
 }
 
 export fn ra8_sci_read(channel: u8, buf: ?[*]u8, len: u32) u16 {
-    return sci.readAsync(Hw{}, &s_sci_state, channel, buf, len);
+    return sci.readAsync(Hw{}, &ra8_sci_state, channel, buf, len);
 }
 
 export fn ra8_sci_abort(channel: u8, direction: u8) u16 {
-    return sci.abort(Hw{}, &s_sci_state, channel, direction);
+    return sci.abort(Hw{}, &ra8_sci_state, channel, direction);
 }
 
 export fn ra8_sci_read_stop(channel: u8, remaining: ?*u32) u16 {
-    return sci.readStop(Hw{}, &s_sci_state, channel, remaining);
+    return sci.readStop(Hw{}, &ra8_sci_state, channel, remaining);
 }
 
 export fn ra8_sci_receive_suspend(channel: u8) u16 {

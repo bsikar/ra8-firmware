@@ -9,18 +9,13 @@ const alias = @import("internal/periph_alias.zig");
 const sdhi = @import("internal/sdhi.zig");
 
 const tag: [:0]const u8 = "SDHI";
-const ok = common.k_ra8_ok;
+const ok = common.ok;
 const hosted = common.hosted;
 
 const EventFn = *const fn (ctx: ?*anyopaque, instance: u8, status_mask: u32) callconv(.c) void;
 
 var event_fn: ?EventFn = null;
 var event_ctx: ?*anyopaque = null;
-
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
 
 fn logErr(err: u16, msg: [:0]const u8) u16 {
     common.logError(tag, msg);
@@ -47,7 +42,7 @@ fn sendDataCmd(reg: *volatile sdhi.Regs, cmd: u32, arg: u32) u16 {
     reg.SD_ARG = arg;
     reg.SD_CMD = cmd;
     if (!pollBit(&reg.SD_INFO1, sdhi.info1_rspend_mask, sdhi.cmd_spin)) {
-        return common.k_ra8_err_hw_timeout;
+        return common.err_hw_timeout;
     }
     reg.SD_INFO1 = reg.SD_INFO1 & ~sdhi.info1_rspend_mask;
     return ok;
@@ -74,8 +69,8 @@ fn finishXfer(reg: *volatile sdhi.Regs, block_count: u32) u16 {
 }
 
 export fn ra8_sdhi_init(instance: u8) u16 {
-    const reg = regPtr(instance) orelse return nullPtr("instance out of range");
-    const mstp_id = sdhi.mstpId(instance) orelse return common.k_ra8_err_invalid_arg;
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
+    const mstp_id = sdhi.mstpId(instance) orelse return common.err_invalid_arg;
     const mst_err = common.ra8_mstp_enable(mstp_id);
     if (mst_err != ok) return logErr(mst_err, "sdhi_init: mstp enable");
 
@@ -97,8 +92,8 @@ export fn ra8_sdhi_init(instance: u8) u16 {
 }
 
 export fn ra8_sdhi_deinit(instance: u8) u16 {
-    const reg = regPtr(instance) orelse return nullPtr("instance out of range");
-    const mstp_id = sdhi.mstpId(instance) orelse return common.k_ra8_err_invalid_arg;
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
+    const mstp_id = sdhi.mstpId(instance) orelse return common.err_invalid_arg;
 
     reg.SOFT_RST = sdhi.soft_rst_assert;
     reg.SD_INFO1 = 0;
@@ -110,12 +105,12 @@ export fn ra8_sdhi_deinit(instance: u8) u16 {
 }
 
 export fn ra8_sdhi_send_command(instance: u8, cmd: u32, arg: u32, out_rsp_opt: ?[*]u32) u16 {
-    const reg = regPtr(instance) orelse return nullPtr("instance out of range");
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
     reg.SD_ARG = arg;
     reg.SD_CMD = cmd;
 
     if (!pollBit(&reg.SD_INFO1, sdhi.info1_rspend_mask, sdhi.cmd_spin)) {
-        return common.k_ra8_err_hw_timeout;
+        return common.err_hw_timeout;
     }
     if (out_rsp_opt) |out_rsp| {
         out_rsp[0] = reg.SD_RSP10;
@@ -128,20 +123,20 @@ export fn ra8_sdhi_send_command(instance: u8, cmd: u32, arg: u32, out_rsp_opt: ?
 }
 
 export fn ra8_sdhi_set_clock(instance: u8, divider: u32) u16 {
-    const reg = regPtr(instance) orelse return nullPtr("instance out of range");
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
     reg.SD_CLK_CTRL = sdhi.clockControlWord(reg.SD_CLK_CTRL, divider);
     return ok;
 }
 
 export fn ra8_sdhi_set_bus_width(instance: u8, width: u8) u16 {
-    const reg = regPtr(instance) orelse return nullPtr("set_bus_width: instance out of range");
-    const word = sdhi.busWidthOption(reg.SD_OPTION, width) orelse return common.k_ra8_err_invalid_arg;
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "set_bus_width: instance out of range");
+    const word = sdhi.busWidthOption(reg.SD_OPTION, width) orelse return common.err_invalid_arg;
     reg.SD_OPTION = word;
     return ok;
 }
 
 export fn ra8_sdhi_set_bus_width_4bit(instance: u8, rca: u16) u16 {
-    if (regPtr(instance) == null) return nullPtr("set_bus_width_4bit: instance out of range");
+    if (regPtr(instance) == null) return common.nullPtr(tag, "set_bus_width_4bit: instance out of range");
 
     var rsp: [4]u32 = @splat(0);
     const cmd55_arg = @as(u32, rca) << sdhi.rca_arg_shift;
@@ -154,33 +149,33 @@ export fn ra8_sdhi_set_bus_width_4bit(instance: u8, rca: u16) u16 {
     const acmd6_rsp = rsp[0];
 
     if (!sdhi.acmd6Accepted(cmd55_rsp, acmd6_rsp)) {
-        return common.k_ra8_err_not_supported;
+        return common.err_not_supported;
     }
     return ra8_sdhi_set_bus_width(instance, sdhi.bus_width_4bit);
 }
 
 export fn ra8_sdhi_set_bus_width_8bit(instance: u8) u16 {
-    if (regPtr(instance) == null) return nullPtr("set_bus_width_8bit: instance out of range");
+    if (regPtr(instance) == null) return common.nullPtr(tag, "set_bus_width_8bit: instance out of range");
 
     var rsp: [4]u32 = @splat(0);
     const e6 = ra8_sdhi_send_command(instance, sdhi.cmd_emmc_switch, sdhi.cmd6_arg_8bit, &rsp);
     if (e6 != ok) return logErr(e6, "switch8: CMD6 timeout");
 
     if ((rsp[0] & sdhi.r1_error_mask) != 0) {
-        return common.k_ra8_err_not_supported;
+        return common.err_not_supported;
     }
     return ra8_sdhi_set_bus_width(instance, sdhi.bus_width_8bit);
 }
 
 export fn ra8_sdhi_get_status(instance: u8, out_mask_opt: ?*u32) u16 {
-    const out_mask = out_mask_opt orelse return nullPtr("out_mask must not be nullptr");
-    const reg = regPtr(instance) orelse return nullPtr("instance out of range");
+    const out_mask = out_mask_opt orelse return common.nullPtr(tag, "out_mask must not be nullptr");
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
     out_mask.* = reg.SD_INFO1;
     return ok;
 }
 
 export fn ra8_sdhi_clear_status(instance: u8, mask: u32) u16 {
-    const reg = regPtr(instance) orelse return nullPtr("instance out of range");
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
     reg.SD_INFO1 = reg.SD_INFO1 & ~mask;
     return ok;
 }
@@ -201,19 +196,19 @@ export fn ra8_sdhi_dispatch(instance: u8) void {
 }
 
 export fn ra8_sdhi_enter_stop(instance: u8) u16 {
-    const mstp_id = sdhi.mstpId(instance) orelse return common.k_ra8_err_invalid_arg;
+    const mstp_id = sdhi.mstpId(instance) orelse return common.err_invalid_arg;
     return common.ra8_mstp_disable(mstp_id);
 }
 
 export fn ra8_sdhi_exit_stop(instance: u8) u16 {
-    const mstp_id = sdhi.mstpId(instance) orelse return common.k_ra8_err_invalid_arg;
+    const mstp_id = sdhi.mstpId(instance) orelse return common.err_invalid_arg;
     return common.ra8_mstp_enable(mstp_id);
 }
 
 export fn ra8_sdhi_read_block(instance: u8, lba: u32, buf_opt: ?[*]u8, block_count: u32) u16 {
-    const buf = buf_opt orelse return nullPtr("read_block: buf must not be nullptr");
-    const total_words = sdhi.transferWords(block_count) orelse return common.k_ra8_err_invalid_arg;
-    const reg = regPtr(instance) orelse return nullPtr("read_block: instance out of range");
+    const buf = buf_opt orelse return common.nullPtr(tag, "read_block: buf must not be nullptr");
+    const total_words = sdhi.transferWords(block_count) orelse return common.err_invalid_arg;
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "read_block: instance out of range");
 
     setupXfer(reg, block_count);
     const cmd = if (block_count > 1) sdhi.cmd_read_multi_block else sdhi.cmd_read_single_block;
@@ -222,7 +217,7 @@ export fn ra8_sdhi_read_block(instance: u8, lba: u32, buf_opt: ?[*]u8, block_cou
     var w: u32 = 0;
     while (w < total_words) : (w += 1) {
         if (!pollBit(&reg.SD_INFO2, sdhi.info2_bre_mask, sdhi.fifo_spin)) {
-            return logErr(common.k_ra8_err_hw_timeout, "read_block: BRE timeout");
+            return logErr(common.err_hw_timeout, "read_block: BRE timeout");
         }
         const off = @as(usize, w) * sdhi.fifo_word_bytes;
         sdhi.unpackFifoWord(reg.SD_BUF0, @ptrCast(buf + off));
@@ -231,9 +226,9 @@ export fn ra8_sdhi_read_block(instance: u8, lba: u32, buf_opt: ?[*]u8, block_cou
 }
 
 export fn ra8_sdhi_write_block(instance: u8, lba: u32, buf_opt: ?[*]const u8, block_count: u32) u16 {
-    const buf = buf_opt orelse return nullPtr("write_block: buf must not be nullptr");
-    const total_words = sdhi.transferWords(block_count) orelse return common.k_ra8_err_invalid_arg;
-    const reg = regPtr(instance) orelse return nullPtr("write_block: instance out of range");
+    const buf = buf_opt orelse return common.nullPtr(tag, "write_block: buf must not be nullptr");
+    const total_words = sdhi.transferWords(block_count) orelse return common.err_invalid_arg;
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "write_block: instance out of range");
 
     setupXfer(reg, block_count);
     const cmd = if (block_count > 1) sdhi.cmd_write_multi_block else sdhi.cmd_write_single_block;
@@ -242,7 +237,7 @@ export fn ra8_sdhi_write_block(instance: u8, lba: u32, buf_opt: ?[*]const u8, bl
     var w: u32 = 0;
     while (w < total_words) : (w += 1) {
         if (!pollBit(&reg.SD_INFO2, sdhi.info2_bwe_mask, sdhi.fifo_spin)) {
-            return logErr(common.k_ra8_err_hw_timeout, "write_block: BWE timeout");
+            return logErr(common.err_hw_timeout, "write_block: BWE timeout");
         }
         const off = @as(usize, w) * sdhi.fifo_word_bytes;
         reg.SD_BUF0 = sdhi.packFifoWord(@ptrCast(buf + off));
@@ -251,7 +246,7 @@ export fn ra8_sdhi_write_block(instance: u8, lba: u32, buf_opt: ?[*]const u8, bl
 }
 
 export fn ra8_sdhi_attach_dma(instance: u8, enable: u8) u16 {
-    const reg = regPtr(instance) orelse return nullPtr("attach_dma: instance out of range");
+    const reg = regPtr(instance) orelse return common.nullPtr(tag, "attach_dma: instance out of range");
     if (enable != 0) {
         reg.SD_INFO2_MASK |= sdhi.info2_brem_bwem;
         reg.SD_DMAEN = sdhi.dmaen_set;

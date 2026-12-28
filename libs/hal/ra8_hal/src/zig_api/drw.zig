@@ -32,7 +32,7 @@ pub const BandBlit = extern struct {
 };
 pub const Dlist = draw_mod.Dlist;
 
-pub fn priv_program_rect_bbox(rect: ?*const anyopaque) callconv(.c) void {
+pub fn priv_program_rect_bbox(rect: ?*const anyopaque) void {
     const Mmio = struct {
         pub fn write(_: @This(), off: usize, v: u32) void {
             @as(*volatile u32, @ptrFromInt(drw_mod.drw_base + off)).* = v;
@@ -41,17 +41,13 @@ pub fn priv_program_rect_bbox(rect: ?*const anyopaque) callconv(.c) void {
     const r = rect orelse return;
     drw_mod.programRectBbox(Mmio{}, @ptrCast(@alignCast(r)));
 }
-pub extern fn priv_ra8_drw_internal_rect_origin(rect: ?*const anyopaque) callconv(.c) u32;
-pub extern fn priv_ra8_drw_internal_texpitch_px() callconv(.c) u32;
+pub extern fn ra8_drw_rect_origin(rect: ?*const anyopaque) callconv(.c) u32;
+pub extern fn ra8_drw_texpitch_px() callconv(.c) u32;
 pub extern fn priv_ra8_drw_internal_rect_off_surface(rect: ?*const anyopaque) callconv(.c) bool;
-pub fn priv_ra8_drw_internal_rect_below_min(min_dim: u16, width: u16, height: u16) callconv(.c) bool {
-    return drw_mod.rectBelowMin(min_dim, width, height);
-}
-pub fn priv_ra8_drw_internal_rect_above_max(max_w: u16, max_h: u16, width: u16, height: u16) callconv(.c) bool {
-    return drw_mod.rectAboveMax(max_w, max_h, width, height);
-}
-pub extern fn priv_ra8_drw_internal_origin() callconv(.c) u32;
-pub extern fn priv_ra8_drw_internal_color1_write(argb8888: u32) callconv(.c) void;
+pub const priv_ra8_drw_internal_rect_below_min = drw_mod.rectBelowMin;
+pub const priv_ra8_drw_internal_rect_above_max = drw_mod.rectAboveMax;
+pub extern fn ra8_drw_origin() callconv(.c) u32;
+pub extern fn ra8_drw_color1_write(argb8888: u32) callconv(.c) void;
 
 pub extern fn ra8_drw_dlist_begin(dl: ?*Dlist, buf: ?[*]align(1) u32, cap_words: u32) callconv(.c) u16;
 pub extern fn ra8_drw_dlist_add_fill(dl: ?*Dlist, rect: ?*const anyopaque) callconv(.c) u16;

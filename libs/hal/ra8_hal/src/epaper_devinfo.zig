@@ -7,9 +7,9 @@
 
 const common = @import("hal_common.zig");
 const devinfo = @import("internal/epaper_devinfo.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_invalid_arg = common.err_invalid_arg;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_error = common.logError;
 
 const tag = "EPAPER";
@@ -19,16 +19,16 @@ const tag = "EPAPER";
 pub fn ra8_epaper_decode_dev_info(words: ?[*]const u16, count: usize, out_info: ?*devinfo.DevInfo) u16 {
     const src = words orelse {
         ra8_log_emit_error(tag, "decode_dev_info: words null");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     const out = out_info orelse {
         ra8_log_emit_error(tag, "decode_dev_info: out null");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     if (count < devinfo.word_count) {
         ra8_log_emit_error(tag, "decode_dev_info: short response");
-        return k_ra8_err_invalid_arg;
+        return val_err_invalid_arg;
     }
     out.* = devinfo.decode(src[0..devinfo.word_count]);
-    return k_ra8_ok;
+    return val_ok;
 }

@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! SPI_B init-time register packing (RA8FW-898, was part of ra8_spi_b.c).
+//! SPI_B init-time register packing (RA8FW-898, was part of ra8_spi_b).
 //! HUM Ch 43.2.3 "SPCR" p 2884, 43.2.4 "SPCR2" p 2889, 43.2.6 "SPCMDm" p 2893.
 //! Exports live in src/spi_b_setup.zig.
 
-/// Mirrors `ra8_spi_cfg_t` in ra8_spi.h field for field.
+/// Mirrors `ra8_spi_cfg_t` in ra8_spi field for field.
 pub const Cfg = extern struct {
     baud_hz: u32,
     pclka_hz: u32,

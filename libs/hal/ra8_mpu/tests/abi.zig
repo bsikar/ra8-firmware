@@ -4,7 +4,7 @@
 //! Tests for the exported C ABI. These drive the same symbols the C suite
 //! links against, over the module-local register block a test build
 //! addresses in place of the MPU MMIO window, and mirror every MC/DC vector
-//! set `tests/misc/src/test_ra8_mpu.c` pins down.
+//! set `test_ra8_mpu` pins down.
 
 const std = @import("std");
 const abi = @import("abi");
@@ -25,7 +25,7 @@ const ctrl_hfnmiena: u32 = 1 << 1;
 const ctrl_privdefena: u32 = 1 << 2;
 
 // The library logs through the same symbol the real build resolves against
-// libs/core/fw_core/src/ra8_log.c; counting it here is the link-time
+// libs/core/fw_core/ra8_log; counting it here is the link-time
 // substitution the C host build already performs.
 var log_calls: usize = 0;
 var last_tag: [*:0]const u8 = "";
@@ -52,7 +52,7 @@ export fn ra8_hw_isb() void {
 
 fn setup(dregion: u8) void {
     const mpu = abi.testRegs();
-    mpu.* = std.mem.zeroes(@TypeOf(mpu.*));
+    mpu.* = .{};
     mpu.TYPE = @as(u32, dregion) << 8;
     abi.testShcsr().* = 0;
     log_calls = 0;

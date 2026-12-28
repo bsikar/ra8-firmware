@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the MIPI DSI-2 command / ULPS / link-status convenience
-//! surface (ra8_mipi_dsi_api.h), RA8FW-689. Replaces the last block of
-//! ra8_mipi_dsi_dispatch.c, which is deleted. The packet senders, ULPS
+//! surface, RA8FW-689. Replaces the last block of
+//! ra8_mipi_dsi_dispatch, which is deleted. The packet senders, ULPS
 //! entry/exit and link-status getter are the existing Zig exports.
 
 const common = @import("hal_common.zig");
@@ -19,21 +19,13 @@ extern fn ra8_mipi_dsi_ulps_exit(lanes: u8) u16;
 const dsi_base_addr: usize = 0x40346000;
 
 const DsiHw = struct {
-    pub fn read32(_: DsiHw, off: u16) u32 {
-        return @as(*volatile u32, @ptrFromInt(dsi_base_addr + off)).*;
-    }
-    pub fn write32(_: DsiHw, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(dsi_base_addr + off)).* = value;
-    }
-    pub fn err(_: DsiHw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const read32 = common.FixedMmio(dsi_base_addr).read32;
+    pub const write32 = common.FixedMmio(dsi_base_addr).write32;
+    pub const err = common.Log(tag).err;
     pub fn errMsg(_: DsiHw, msg: [:0]const u8) void {
         common.logError(tag, msg);
     }
-    pub fn errVal(_: DsiHw, msg: [:0]const u8, value: u16) void {
-        common.logErrorVal(tag, msg, value);
-    }
+    pub const errVal = common.Log(tag).errVal;
     pub fn setPendingRx(_: DsiHw, _: [*]u8, _: u16) void {}
 };
 
@@ -45,9 +37,7 @@ const Tx = struct {
         return dsi_cmd.sendLongPacket(DsiHw{}, dt, vc, data, len, low_power);
     }
     /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Tx, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const err = common.Log(tag).err;
 };
 
 const tx = Tx{};

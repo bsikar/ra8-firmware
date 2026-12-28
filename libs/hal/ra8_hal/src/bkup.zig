@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_bkup.h's core functions (RA8FW-601). The register
+//! HAL exports for ra8_bkup's core functions (RA8FW-601). The register
 //! sequences are in internal/bkup.zig. This unit also owns the backup
 //! domain's shared state, exported as C symbols because bkup_tamper.zig
 //! is a separate root module: s_bkup_initialized and
@@ -16,51 +16,39 @@ const vbae_settle_iters: u32 = 1000;
 
 pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) callconv(.c) void;
 
-export var s_bkup_initialized: bool = false;
-var s_bkup_fn: ?EventFn = null;
-var s_bkup_ctx: ?*anyopaque = null;
+export var ra8_bkup_initialized: bool = false;
+var bkup_fn: ?EventFn = null;
+var bkup_ctx: ?*anyopaque = null;
 
 const Mmio = struct {
     fn ptr(comptime T: type, off: usize) *volatile T {
         return @ptrFromInt(bkup.base + off);
     }
-    pub fn read8(_: Mmio, off: usize) u8 {
-        return ptr(u8, off).*;
-    }
-    pub fn write8(_: Mmio, off: usize, value: u8) void {
-        ptr(u8, off).* = value;
-    }
-    pub fn read32(_: Mmio, off: usize) u32 {
-        return ptr(u32, off).*;
-    }
-    pub fn write32(_: Mmio, off: usize, value: u32) void {
-        ptr(u32, off).* = value;
-    }
+    pub const read8 = common.FixedMmio(bkup.base).read8;
+    pub const write8 = common.FixedMmio(bkup.base).write8;
+    pub const read32 = common.FixedMmio(bkup.base).read32;
+    pub const write32 = common.FixedMmio(bkup.base).write32;
     pub fn prcr(_: Mmio, value: u16) void {
         ptr(u16, bkup.off_prcr).* = value;
     }
 };
 
 const C = struct {
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const err = common.Log(tag).err;
     pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);
     }
-    pub fn info(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
     pub fn settle(_: C) void {
         var i: u32 = 0;
         while (i < vbae_settle_iters) : (i += 1) asm volatile ("nop");
     }
     pub fn setInitialized(_: C, value: bool) void {
-        s_bkup_initialized = value;
+        ra8_bkup_initialized = value;
     }
     pub fn isInitialized(_: C) bool {
-        return s_bkup_initialized;
+        return ra8_bkup_initialized;
     }
     pub fn dispatch(_: C, flags: u8) void {
         ra8_bkup_dispatch(flags);
@@ -110,13 +98,13 @@ export fn ra8_bkup_get_voltage_monitor_enabled(enabled_out: ?*bool) u16 {
     return bkup.getVoltageMonitor(Mmio{}, C{}, enabled_out);
 }
 export fn ra8_bkup_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
-    s_bkup_fn = func;
-    s_bkup_ctx = ctx;
+    bkup_fn = func;
+    bkup_ctx = ctx;
     return bkup.ok;
 }
 export fn ra8_bkup_isr_handle() u16 {
     return bkup.isrHandle(Mmio{}, C{});
 }
 export fn ra8_bkup_dispatch(tamper_flags: u8) void {
-    if (s_bkup_fn) |func| func(s_bkup_ctx, tamper_flags);
+    if (bkup_fn) |func| func(bkup_ctx, tamper_flags);
 }

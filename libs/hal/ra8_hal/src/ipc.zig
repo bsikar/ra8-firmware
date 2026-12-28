@@ -14,30 +14,22 @@ const tag = "IPC";
 const is_cpu1 = builtin.os.tag == .freestanding and std.mem.eql(u8, builtin.cpu.model.name, "cortex_m33");
 const use_ns_alias = is_cpu1 or options.periph_ns_alias;
 
-var s_state: ipc.DispatcherState = .{};
+var state: ipc.DispatcherState = .{};
 
 const IsrHandler = *const fn (ctx: ?*anyopaque) callconv(.c) void;
 extern fn ra8_isr_register(event: u16, handler: ?IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16;
 extern fn ra8_isr_unregister(event: u16) u16;
 
 const Hw = struct {
-    pub fn read32(_: Hw, addr: usize) u32 {
-        return @as(*const volatile u32, @ptrFromInt(addr)).*;
-    }
-    pub fn write32(_: Hw, addr: usize, val: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = val;
-    }
+    pub const read32 = common.AbsMmio.read32;
+    pub const write32 = common.AbsMmio.write32;
     pub fn barrier(_: Hw) void {
         if (comptime (builtin.cpu.arch.isArm())) {
             asm volatile ("dmb 0xF" ::: .{ .memory = true });
         }
     }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
+    pub const err = common.Log(tag).err;
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 fn internalIpcIsr(ctx: ?*anyopaque) callconv(.c) void {
@@ -49,11 +41,11 @@ fn internalIpcIsr(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 export fn ra8_ipc_init(cfg: ?*const ipc.Config) u16 {
-    return ipc.init(Hw{}, &s_state, cfg, use_ns_alias);
+    return ipc.init(Hw{}, &state, cfg, use_ns_alias);
 }
 
 export fn ra8_ipc_deinit(channel: u8) u16 {
-    return ipc.deinit(Hw{}, &s_state, channel, use_ns_alias);
+    return ipc.deinit(Hw{}, &state, channel, use_ns_alias);
 }
 
 export fn ra8_ipc_reset_fifo(channel: u8) u16 {
@@ -61,7 +53,7 @@ export fn ra8_ipc_reset_fifo(channel: u8) u16 {
 }
 
 export fn ra8_ipc_set_event_mask(channel: u8, mask: u32) u16 {
-    return ipc.setEventMask(&s_state, channel, mask);
+    return ipc.setEventMask(&state, channel, mask);
 }
 
 export fn ra8_ipc_channel_for_send(core: u8, pair: u8, out_channel: ?*u8) u16 {
@@ -143,8 +135,8 @@ export fn ra8_ipc_can_access(channel: u8, required: ?*const ipc.Attr, out_can_ac
 export fn ra8_ipc_attach_handler(func: ?ipc.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    s_state.callback = func;
-    s_state.context = ctx;
+    state.callback = func;
+    state.context = ctx;
     return ipc.ok;
 }
 
@@ -152,29 +144,29 @@ export fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, func: ?ipc.Irq
     if (channel >= ipc.channel_count or event_id >= ipc.irq_event_count) return ipc.invalid_arg;
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    s_state.channels[channel].per_event[event_id] = .{ .func = func, .ctx = ctx };
+    state.channels[channel].per_event[event_id] = .{ .func = func, .ctx = ctx };
     return ipc.ok;
 }
 
 export fn ra8_ipc_dispatch(channel: u8) void {
-    ipc.dispatch(Hw{}, &s_state, channel, use_ns_alias);
+    ipc.dispatch(Hw{}, &state, channel, use_ns_alias);
 }
 
 export fn ra8_ipc_install_isr(unit: u8, priority: u8) u16 {
     if (unit >= ipc.nmi_unit_count) return ipc.invalid_arg;
-    if (s_state.isr_installed[unit]) return ipc.exists;
+    if (state.isr_installed[unit]) return ipc.exists;
     const ev = ipc.unitToElcEvent(unit);
     const err = ra8_isr_register(ev, internalIpcIsr, @ptrFromInt(@as(usize, unit)), priority, null);
     if (err != ipc.ok) return err;
-    s_state.isr_installed[unit] = true;
+    state.isr_installed[unit] = true;
     return ipc.ok;
 }
 
 export fn ra8_ipc_uninstall_isr(unit: u8) u16 {
     if (unit >= ipc.nmi_unit_count) return ipc.invalid_arg;
-    if (!s_state.isr_installed[unit]) return ipc.not_found;
+    if (!state.isr_installed[unit]) return ipc.not_found;
     const err = ra8_isr_unregister(ipc.unitToElcEvent(unit));
     if (err != ipc.ok) return err;
-    s_state.isr_installed[unit] = false;
+    state.isr_installed[unit] = false;
     return ipc.ok;
 }

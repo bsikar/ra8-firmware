@@ -25,7 +25,7 @@ var ready: bool = false;
 /// `struct ethosu_driver* ethosu_reserve_driver(void)`.
 pub export fn ethosu_reserve_driver() ?*shim.Driver {
     if (!ready) {
-        if (ra8_npu_init() != common.k_ra8_ok) {
+        if (ra8_npu_init() != common.ok) {
             common.logError(tag, "reserve: npu_init failed");
             return null;
         }
@@ -60,9 +60,9 @@ pub export fn ethosu_invoke_v3(
         return ret_err;
     };
     const job = shim.buildJob(args);
-    if (ra8_npu_submit(&job) != common.k_ra8_ok) return fail("invoke: submit");
-    if (ra8_npu_run() != common.k_ra8_ok) return fail("invoke: run");
-    if (ra8_npu_wait() != common.k_ra8_ok) return fail("invoke: wait");
+    if (ra8_npu_submit(&job) != common.ok) return fail("invoke: submit");
+    if (ra8_npu_run() != common.ok) return fail("invoke: run");
+    if (ra8_npu_wait() != common.ok) return fail("invoke: wait");
     return ret_ok;
 }
 

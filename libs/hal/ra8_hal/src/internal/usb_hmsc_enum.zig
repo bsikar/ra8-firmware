@@ -3,6 +3,7 @@
 //!
 //! USB host Mass Storage Class polled enumeration ladder.
 
+const mmio_bus = @import("mmio_bus.zig");
 const hc = @import("usb_host_ctrl.zig");
 const hmsc = @import("usb_hmsc.zig");
 
@@ -318,7 +319,7 @@ const FakeOps = struct {
         self.pipe_calls += 1;
         return if (self.pipe_calls == self.pipe_fail_at) 0x204 else 0;
     }
-    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub const errVal = mmio_bus.NoopOps.errVal;
 };
 
 test "enumerate handles uninitialized guard, config/pipe failures, and full success" {

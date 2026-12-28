@@ -19,8 +19,8 @@ const off_ckcr: usize = 0x076;
 const chmdc_reset: u32 = 1;
 
 const canfd_mode = @import("canfd_mode.zig");
-const priv_ra8_canfd_internal_open_channel = canfd_mode.priv_ra8_canfd_internal_open_channel;
-const priv_ra8_canfd_internal_set_channel_mode = canfd_mode.priv_ra8_canfd_internal_set_channel_mode;
+const canfd_internal_open_channel = canfd_mode.priv_ra8_canfd_internal_open_channel;
+const canfd_internal_set_channel_mode = canfd_mode.priv_ra8_canfd_internal_set_channel_mode;
 
 /// Static C flag `s_canfd_clock_inited`: the clock block runs once per boot.
 var clock_inited: bool = false;
@@ -52,9 +52,7 @@ const Hw = struct {
         }
         return false;
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
     /// Bounded, silent: the C loop just stops polling on expiry.
     pub fn waitGramInit(_: Hw, channel: u8) void {
         const gsts: *volatile u32 = @ptrFromInt(tdc.channel_bases[channel] + ini.off_gsts);
@@ -64,20 +62,14 @@ const Hw = struct {
         }
     }
     pub fn openChannel(_: Hw, channel: u8) u16 {
-        return priv_ra8_canfd_internal_open_channel(chan(channel));
+        return canfd_internal_open_channel(chan(channel));
     }
     pub fn channelReset(_: Hw, channel: u8) u16 {
-        return priv_ra8_canfd_internal_set_channel_mode(chan(channel), chmdc_reset);
+        return canfd_internal_set_channel_mode(chan(channel), chmdc_reset);
     }
-    pub fn info(_: Hw, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
     pub fn fail(_: Hw, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);

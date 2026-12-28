@@ -50,12 +50,8 @@ const C = struct {
     pub fn enable(_: C, ch: u8) u16 {
         return ra8_dotf_enable(ch);
     }
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", err);
@@ -65,7 +61,7 @@ const C = struct {
 pub fn ra8_dotf_open(cfg: ?*const power.OpenCfg) u16 {
     const c = cfg orelse {
         common.logError(tag, "cfg must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     return power.open(C{}, c);
 }

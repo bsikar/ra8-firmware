@@ -3,7 +3,7 @@
 //!
 //! MIPI CSI-2 lane, virtual-channel, power-management and generic
 //! short-packet status/control (RA8FW-632), ported from the tail of
-//! ra8_mipi_csi.c. Registers are reached through a `csi` ops value
+//! ra8_mipi_csi. Registers are reached through a `csi` ops value
 //! (offsets from the CSI base) so host tests can use a fake register file.
 
 pub const ok: u16 = 0;
@@ -46,7 +46,7 @@ pub const gsiu_gfclr: u32 = 0x0000_0100;
 pub const gsiu_gfen: u32 = 0x0001_0000;
 const gfclr_spin_max: u16 = 1024;
 
-/// Mirrors ra8_mipi_csi_short_packet_t (ra8_mipi_csi_types.h).
+/// Mirrors ra8_mipi_csi_short_packet_t.
 pub const ShortPacket = extern struct {
     payload: u16,
     data_type: u8,

@@ -35,7 +35,7 @@ fn regs(instance: u8) ?Regs {
 
 fn badInstance() u16 {
     common.logError(tag, "instance out of range");
-    return common.k_ra8_err_null_ptr;
+    return common.err_null_ptr;
 }
 
 export fn ra8_xspi_xip_enter(instance: u8, enter_code: u8, exit_code: u8) u16 {
@@ -52,7 +52,7 @@ export fn ra8_xspi_xip_exit(instance: u8) u16 {
 
 export fn ra8_xspi_set_xip_mode(instance: u8, enable: bool, read_cmd: u8, addr_bytes: u8) u16 {
     const r = regs(instance) orelse return badInstance();
-    xip.setMode(r, enable, read_cmd, addr_bytes) catch return common.k_ra8_err_invalid_arg;
+    xip.setMode(r, enable, read_cmd, addr_bytes) catch return common.err_invalid_arg;
     return 0;
 }
 
@@ -64,6 +64,6 @@ export fn ra8_xspi_set_dtr_mode(instance: u8, enable: bool) u16 {
 
 export fn ra8_xspi_calibrate_dqs(instance: u8) u16 {
     const r = regs(instance) orelse return badInstance();
-    xip.calibrate(r) catch return common.k_ra8_err_hw_timeout;
+    xip.calibrate(r) catch return common.err_hw_timeout;
     return 0;
 }

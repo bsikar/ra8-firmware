@@ -15,7 +15,7 @@ const off_rdr: usize = 0x00;
 const off_tdr: usize = 0x04;
 const off_ccr0: usize = 0x08;
 
-extern var s_sci_state: [@as(usize, sd.channel_max) + 1]sd.State;
+extern var ra8_sci_state: [@as(usize, sd.channel_max) + 1]sd.State;
 extern fn ra8_dma_request(req: *const sd.DmaRequest, out_channel: *u8) u16;
 extern fn ra8_sci_clear_errors(channel: u8) u16;
 
@@ -49,35 +49,30 @@ fn mmio(channel: u8) Mmio {
     return .{ .base = sci0_base + @as(usize, channel) * channel_stride };
 }
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 export fn ra8_sci_write_dma(channel: u8, data: ?[*]const u8, len: u16, done: ?sd.DoneFn, ctx: ?*anyopaque, out: ?*u8) u16 {
-    const src = data orelse return nullPtr("write_dma: data");
-    const o = out orelse return nullPtr("write_dma: out_dma_channel");
-    if (!sd.argsOk(channel, len)) return common.k_ra8_err_invalid_arg;
+    const src = data orelse return common.nullPtr(tag, "write_dma: data");
+    const o = out orelse return common.nullPtr(tag, "write_dma: out_dma_channel");
+    if (!sd.argsOk(channel, len)) return common.err_invalid_arg;
     const req = sd.makeRequest(@intFromPtr(src), mmio(channel).base + off_tdr, len, true, false, done, ctx);
     return ra8_dma_request(&req, o);
 }
 
 export fn ra8_sci_read_dma(channel: u8, out_buf: ?[*]u8, len: u16, done: ?sd.DoneFn, ctx: ?*anyopaque, out: ?*u8) u16 {
-    const dst = out_buf orelse return nullPtr("read_dma: out_buf");
-    const o = out orelse return nullPtr("read_dma: out_dma_channel");
-    if (!sd.argsOk(channel, len)) return common.k_ra8_err_invalid_arg;
+    const dst = out_buf orelse return common.nullPtr(tag, "read_dma: out_buf");
+    const o = out orelse return common.nullPtr(tag, "read_dma: out_dma_channel");
+    if (!sd.argsOk(channel, len)) return common.err_invalid_arg;
     const req = sd.makeRequest(mmio(channel).base + off_rdr, @intFromPtr(dst), len, false, true, done, ctx);
     return ra8_dma_request(&req, o);
 }
 
 export fn ra8_sci_dispatch_txi(channel: u8) void {
     if (channel > sd.channel_max) return;
-    sd.dispatchTxi(mmio(channel), &s_sci_state[channel]);
+    sd.dispatchTxi(mmio(channel), &ra8_sci_state[channel]);
 }
 
 export fn ra8_sci_dispatch_rxi(channel: u8) void {
     if (channel > sd.channel_max) return;
-    sd.dispatchRxi(mmio(channel), &s_sci_state[channel]);
+    sd.dispatchRxi(mmio(channel), &ra8_sci_state[channel]);
 }
 
 export fn ra8_sci_dispatch_eri(channel: u8) void {

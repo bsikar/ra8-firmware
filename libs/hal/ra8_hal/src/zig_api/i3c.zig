@@ -34,33 +34,21 @@ extern fn ra8_i3c_i2c_deinit(channel: u8) callconv(.c) u16;
 extern fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) u16;
 extern fn ra8_i3c_i2c_read(channel: u8, target_7b: u8, buf: ?[*]u8, len: u32, restart: bool) callconv(.c) u16;
 
-pub fn init(channel: u8, cfg: ?*const anyopaque) u16 {
-    return ra8_i3c_init(channel, cfg);
-}
+pub const init = ra8_i3c_init;
 
-pub fn deinit(channel: u8) u16 {
-    return ra8_i3c_deinit(channel);
-}
+pub const deinit = ra8_i3c_deinit;
 
-pub fn busEnable(enable: bool) u16 {
-    return ra8_i3c_bus_enable(enable);
-}
+pub const busEnable = ra8_i3c_bus_enable;
 
-pub fn setAddress(addr: u32) u16 {
-    return ra8_i3c_set_address(addr);
-}
+pub const setAddress = ra8_i3c_set_address;
 
-pub fn setClock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
-    return ra8_i3c_set_clock(channel, bus_hz, pclka_hz);
-}
+pub const setClock = ra8_i3c_set_clock;
 
 pub fn getStatus(out_mask: *u32) u16 {
     return ra8_i3c_get_status(out_mask);
 }
 
-pub fn clearStatus(mask: u32) u16 {
-    return ra8_i3c_clear_status(mask);
-}
+pub const clearStatus = ra8_i3c_clear_status;
 
 pub fn write(channel: u8, addr: u8, data: []const u8, restart: bool) u16 {
     return ra8_i3c_write(channel, addr, data.ptr, @intCast(data.len), restart);
@@ -90,9 +78,7 @@ pub fn recvCcc(ccc: u8, target_addr: u8, buf: []u8, got_len: *u8) u16 {
     return ra8_i3c_recv_ccc(ccc, target_addr, buf.ptr, @intCast(buf.len), got_len);
 }
 
-pub fn ibiEnable(target_addr: u8) u16 {
-    return ra8_i3c_ibi_enable(target_addr);
-}
+pub const ibiEnable = ra8_i3c_ibi_enable;
 
 pub fn ibiRead(out_ibi: *Ibi) u16 {
     return ra8_i3c_ibi_read(out_ibi);
@@ -102,9 +88,7 @@ pub fn i2cInit(channel: u8, cfg: *const I2cCfg) u16 {
     return ra8_i3c_i2c_init(channel, cfg);
 }
 
-pub fn i2cDeinit(channel: u8) u16 {
-    return ra8_i3c_i2c_deinit(channel);
-}
+pub const i2cDeinit = ra8_i3c_i2c_deinit;
 
 pub fn i2cWrite(channel: u8, target_7b: u8, data: []const u8, restart: bool) u16 {
     return ra8_i3c_i2c_write(channel, target_7b, data.ptr, @intCast(data.len), restart);

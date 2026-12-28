@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI CSI-2 receiver lifecycle (RA8FW-641): init, deinit, reset and
-//! start/stop receive, the last part of ra8_mipi_csi.c. Registers, module
+//! start/stop receive, the last part of ra8_mipi_csi. Registers, module
 //! stop, logging and handler detach go through a `csi` ops value so host
 //! tests can use a fake register file.
 
@@ -59,30 +59,30 @@ const reset_spin_max: u16 = 1024;
 /// Mirrors `ra8_mipi_csi_config_t`; enums are
 /// carried as their u8 storage so out-of-range values reach validation.
 pub const Config = extern struct {
-    lanes: u8,
-    generic_rule: bool,
-    eccv13: bool,
-    lfsren: bool,
-    zlmd: bool,
-    edmd: bool,
-    rvmd: bool,
-    frrclk: u16,
-    frrskw: u16,
-    epd_enable: bool,
-    epd_option_2: bool,
-    epd_long_spacer: u16,
-    epd_short_spacer: u16,
-    vlsien: u8,
-    eotp_enable: bool,
-    dt_low_mask: u32,
-    dt_high_mask: u32,
-    rx_irq_mask: u32,
-    dl_irq_mask: [2]u32,
-    vc_irq_mask: [16]u32,
-    pm_irq_mask: u32,
-    short_irq_mask: u32,
-    short_threshold: u8,
-    short_store_enable: bool,
+    lanes: u8 = 0,
+    generic_rule: bool = false,
+    eccv13: bool = false,
+    lfsren: bool = false,
+    zlmd: bool = false,
+    edmd: bool = false,
+    rvmd: bool = false,
+    frrclk: u16 = 0,
+    frrskw: u16 = 0,
+    epd_enable: bool = false,
+    epd_option_2: bool = false,
+    epd_long_spacer: u16 = 0,
+    epd_short_spacer: u16 = 0,
+    vlsien: u8 = 0,
+    eotp_enable: bool = false,
+    dt_low_mask: u32 = 0,
+    dt_high_mask: u32 = 0,
+    rx_irq_mask: u32 = 0,
+    dl_irq_mask: [2]u32 = @splat(0),
+    vc_irq_mask: [16]u32 = @splat(0),
+    pm_irq_mask: u32 = 0,
+    short_irq_mask: u32 = 0,
+    short_threshold: u8 = 0,
+    short_store_enable: bool = false,
 };
 
 comptime {
@@ -259,7 +259,7 @@ const Fake = struct {
 };
 
 fn goodCfg() lc.Config {
-    var c = std.mem.zeroes(lc.Config);
+    var c: lc.Config = .{};
     c.lanes = 2;
     c.generic_rule = true;
     c.eccv13 = true;

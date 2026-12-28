@@ -8,7 +8,7 @@ const ev = @import("internal/lvd_events.zig");
 
 const tag = "LVD";
 
-extern const g_lvd_map: [ev.map_count]ev.Map;
+extern const ra8_lvd_map: [ev.map_count]ev.Map;
 const lvd_internal = @import("internal/lvd.zig");
 const LvdHw = struct {
     pub fn read8(_: @This(), a: usize) u8 {
@@ -18,36 +18,28 @@ const LvdHw = struct {
         @as(*volatile u8, @ptrFromInt(a)).* = v;
     }
 };
-fn priv_ra8_lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16 {
+fn lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16 {
     out_idx.* = lvd_internal.channelIdx(channel) orelse return lvd_internal.codes.invalid_arg;
     return lvd_internal.codes.ok;
 }
-fn priv_ra8_lvd_internal_cr0_rmw(map: *const ev.Map, clear_mask: u8, set_bits: u8) void {
+fn lvd_internal_cr0_rmw(map: *const ev.Map, clear_mask: u8, set_bits: u8) void {
     lvd_internal.cr0Rmw(LvdHw{}, map.*, clear_mask, set_bits);
 }
 
 const Lvd = struct {
-    pub fn read8(_: Lvd, addr: usize) u8 {
-        return @as(*volatile u8, @ptrFromInt(addr)).*;
-    }
-    pub fn write8(_: Lvd, addr: usize, value: u8) void {
-        @as(*volatile u8, @ptrFromInt(addr)).* = value;
-    }
-    pub fn write32(_: Lvd, addr: usize, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = value;
-    }
+    pub const read8 = common.AbsMmio.read8;
+    pub const write8 = common.AbsMmio.write8;
+    pub const write32 = common.AbsMmio.write32;
     pub fn channelToIdx(_: Lvd, channel: u8, idx: *u8) u16 {
-        return priv_ra8_lvd_internal_channel_to_idx(channel, idx);
+        return lvd_internal_channel_to_idx(channel, idx);
     }
     pub fn map(_: Lvd, idx: u8) ev.Map {
-        return g_lvd_map[idx];
+        return ra8_lvd_map[idx];
     }
     pub fn cr0Rmw(_: Lvd, m: *const ev.Map, clear_mask: u8, set_bits: u8) void {
-        priv_ra8_lvd_internal_cr0_rmw(m, clear_mask, set_bits);
+        lvd_internal_cr0_rmw(m, clear_mask, set_bits);
     }
-    pub fn errVal(_: Lvd, msg: [:0]const u8, value: u16) void {
-        common.logErrorVal(tag, msg, value);
-    }
+    pub const errVal = common.Log(tag).errVal;
 };
 
 var state: ev.State = .{};

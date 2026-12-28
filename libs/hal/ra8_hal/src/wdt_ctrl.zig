@@ -3,7 +3,7 @@
 //!
 //! HAL exports for ra8_wdt_init, ra8_wdt_refresh_deferred, ra8_wdt_refresh_for,
 //! the status calls and ra8_wdt_get_counter (RA8FW-891, the last of
-//! ra8_wdt.c). Same check order, log text and error codes as the C.
+//! ra8_wdt). Same check order, log text and error codes as the C.
 //! HUM Ch 27.2.1 "WDTRR" p 1257, Ch 27.2.3 "WDTSR" pp 1260-1261.
 
 const builtin = @import("builtin");
@@ -44,18 +44,18 @@ const wdt1: Regs = .{ .base = 0x4020_2700 };
 
 fn nullOut(message: [:0]const u8) u16 {
     common.logError(tag, message);
-    return common.k_ra8_err_null_ptr;
+    return common.err_null_ptr;
 }
 
 export fn ra8_wdt_init(cfg_ptr: ?*const ctrl.Cfg) u16 {
     const cfg = (cfg_ptr orelse return nullOut("cfg must not be nullptr")).*;
-    if (!ctrl.valid(cfg)) return common.k_ra8_err_invalid_arg;
+    if (!ctrl.valid(cfg)) return common.err_invalid_arg;
     wdt0.wdtcr().* = ctrl.packWdtcr(cfg);
     wdt0.wdtrcr().* = ctrl.rcr(cfg);
     wdt0.wdtcstpr().* = ctrl.cstpr(cfg);
     wdt0.refresh();
     common.logInfo(tag, "wdt_init armed");
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_wdt_refresh_deferred() void {
@@ -63,41 +63,41 @@ export fn ra8_wdt_refresh_deferred() void {
 }
 
 export fn ra8_wdt_refresh_for(which: u8) u16 {
-    if (which >= instance_count) return common.k_ra8_err_invalid_arg;
+    if (which >= instance_count) return common.err_invalid_arg;
     (if (which == 1) wdt1 else wdt0).refresh();
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_wdt_get_status(out_mask: ?*u16) u16 {
     const out = out_mask orelse return nullOut("out_mask must not be nullptr");
     out.* = wdt0.wdtsr().* & ctrl.status_all;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// UNDFF / REFEF are write-0-to-clear; the other bits are written back.
 export fn ra8_wdt_clear_status() u16 {
     const sr = wdt0.wdtsr();
     sr.* = sr.* & ~ctrl.status_all;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_wdt_clear_status_blocking(mask: u16) u16 {
-    if (!ctrl.clearMaskValid(mask)) return common.k_ra8_err_invalid_arg;
-    if (mask == 0) return common.k_ra8_ok;
+    if (!ctrl.clearMaskValid(mask)) return common.err_invalid_arg;
+    if (mask == 0) return common.ok;
     const sr = wdt0.wdtsr();
     var poll: u32 = 0;
     while (poll < clear_max_polls) : (poll += 1) {
         sr.* = sr.* & ~mask;
         const cond = sr.* & mask == 0;
         const cleared = common.mmioPoll(sr, poll, cond);
-        if (cleared) return common.k_ra8_ok;
+        if (cleared) return common.ok;
     }
     common.logError(tag, "wdt_clear_status_blocking timed out");
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 export fn ra8_wdt_get_counter(out_count: ?*u16) u16 {
     const out = out_count orelse return nullOut("out_count must not be nullptr");
     out.* = wdt0.wdtsr().* & ctrl.counter_mask;
-    return common.k_ra8_ok;
+    return common.ok;
 }

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the USB device composite multiplexer (RA8FW-773), which
-//! replaces ra8_usb_composite.c. Same symbols, guard order, error codes
+//! replaces ra8_usb_composite. Same symbols, guard order, error codes
 //! and log strings. Logic is in internal/usb_composite.zig.
 
 const common = @import("hal_common.zig");

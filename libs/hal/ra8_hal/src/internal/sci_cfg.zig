@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! SCI_B async-UART config encoders (RA8FW-905, was part of ra8_sci.c).
+//! SCI_B async-UART config encoders (RA8FW-905, was part of ra8_sci).
 //! HUM Ch 38.2.6 "CCR1" p 2185, 38.2.7 "CCR2" p 2189 Table 38.7,
 //! 38.2.8 "CCR3" p 2203.
 

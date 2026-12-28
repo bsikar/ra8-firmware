@@ -9,7 +9,7 @@ const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const s = @import("internal/rtc_stop.zig");
 
-/// `k_ra8_rtc_base_addr` (ra8_rtc_regs.h); RCR2 +0x24.
+/// `k_ra8_rtc_base_addr`; RCR2 +0x24.
 const rcr2_addr: usize = 0x40202000 + 0x24;
 
 const Hw = struct {
@@ -24,10 +24,10 @@ fn rcr2() *volatile u8 {
 
 export fn ra8_rtc_enter_stop() u16 {
     s.enterStop(Hw{}, rcr2());
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_rtc_exit_stop() u16 {
     s.exitStop(Hw{}, rcr2());
-    return common.k_ra8_ok;
+    return common.ok;
 }

@@ -29,63 +29,63 @@ fn waitSpsr(channel: u8, mask: u32) u16 {
     var i: u32 = 0;
     while (i < poll_limit) : (i += 1) {
         const cond = (reg.* & mask) != 0;
-        if (common.waitEval(reg, i, cond)) return common.k_ra8_ok;
+        if (common.waitEval(reg, i, cond)) return common.ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 /// One full-duplex frame: SPTEF, SPDR out, clear, SPRF, SPDR in, clear.
 fn frame(channel: u8, out: u32) struct { rc: u16, in: u32 } {
     var rc = waitSpsr(channel, spsr_sptef);
-    if (rc != common.k_ra8_ok) return .{ .rc = rc, .in = 0 };
+    if (rc != common.ok) return .{ .rc = rc, .in = 0 };
     at(channel, .spdr).* = out;
     at(channel, .spsrc).* = spsr_sptef;
     rc = waitSpsr(channel, spsr_sprf);
-    if (rc != common.k_ra8_ok) return .{ .rc = rc, .in = 0 };
+    if (rc != common.ok) return .{ .rc = rc, .in = 0 };
     const in = at(channel, .spdr).*;
     at(channel, .spsrc).* = spsr_sprf;
-    return .{ .rc = common.k_ra8_ok, .in = in };
+    return .{ .rc = common.ok, .in = in };
 }
 
 export fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
     if (channel >= channel_count) {
         common.logError(tag, "channel out of range");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     }
     const r = frame(channel, tx);
-    if (r.rc != common.k_ra8_ok) return r.rc;
+    if (r.rc != common.ok) return r.rc;
     if (rx) |p| p.* = @truncate(r.in);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 fn xferCommon(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32, width: u8) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
-    if (xfer.unitBytes(width) == null) return common.k_ra8_err_invalid_arg;
-    if (len == 0) return common.k_ra8_ok;
-    if (tx == null and rx == null) return common.k_ra8_err_null_ptr;
+    if (channel >= channel_count) return common.err_invalid_arg;
+    if (xfer.unitBytes(width) == null) return common.err_invalid_arg;
+    if (len == 0) return common.ok;
+    if (tx == null and rx == null) return common.err_null_ptr;
     const spcmd0 = at(channel, .spcmd0);
     spcmd0.* = xfer.withWidth(spcmd0.*, width);
     var i: u32 = 0;
     while (i < len) : (i += 1) {
         const out = if (tx) |t| xfer.load(t, i, width) else xfer.dummy(width);
         const r = frame(channel, out);
-        if (r.rc != common.k_ra8_ok) return r.rc;
+        if (r.rc != common.ok) return r.rc;
         if (rx) |p| xfer.store(p, i, width, r.in);
     }
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_spi_write(channel: u8, tx: ?[*]const u8, len: u32, width: u8) u16 {
-    if (tx == null and len > 0) return common.k_ra8_err_null_ptr;
+    if (tx == null and len > 0) return common.err_null_ptr;
     return xferCommon(channel, tx, null, len, width);
 }
 
 export fn ra8_spi_read(channel: u8, rx: ?[*]u8, len: u32, width: u8) u16 {
-    if (rx == null and len > 0) return common.k_ra8_err_null_ptr;
+    if (rx == null and len > 0) return common.err_null_ptr;
     return xferCommon(channel, null, rx, len, width);
 }
 
 export fn ra8_spi_write_read(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32, width: u8) u16 {
-    if (len > 0 and (tx == null or rx == null)) return common.k_ra8_err_null_ptr;
+    if (len > 0 and (tx == null or rx == null)) return common.err_null_ptr;
     return xferCommon(channel, tx, rx, len, width);
 }

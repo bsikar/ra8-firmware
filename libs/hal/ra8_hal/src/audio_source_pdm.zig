@@ -6,7 +6,7 @@
 //! state stay with the caller.
 //!
 //! The PDM HAL and the millisecond clock stay `extern`, so the host fixture
-//! in `tests/hal/src/test_ra8_pdm.c` substitutes them at link time exactly as
+//! in `test_ra8_pdm` substitutes them at link time exactly as
 //! it did for the C implementation.
 
 const std = @import("std");

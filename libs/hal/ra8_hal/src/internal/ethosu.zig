@@ -8,7 +8,7 @@
 /// `k_ra8_npu_region_count`: BASEPn region pairs in one job.
 pub const max_regions: usize = 8;
 
-/// Mirror of `ra8_npu_job_t` (ra8_npu.h).
+/// Mirror of `ra8_npu_job_t`.
 pub const Job = extern struct {
     cmd_stream: ?*const anyopaque = null,
     cmd_stream_bytes: u32 = 0,

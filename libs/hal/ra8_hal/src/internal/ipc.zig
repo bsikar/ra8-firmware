@@ -4,6 +4,7 @@
 //! Pure IPC message FIFO, IRQ event, attribution, and ISR logic (HUM Ch 3)
 //! paired with ipc.zig.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 pub const busy: u16 = 0x109;
@@ -405,8 +406,8 @@ const FakeHw = struct {
         self.regs[rel / ipc.channel_stride][(rel % ipc.channel_stride) / 4] = val;
     }
     pub fn barrier(_: *FakeHw) void {}
-    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
-    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub const err = mmio_bus.NoopOps.err;
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
 };
 
 test "ipc Config layout, channel routing, NS alias, messaging, attribution" {

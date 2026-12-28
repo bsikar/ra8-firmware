@@ -15,7 +15,7 @@ const rtc_base: usize = 0x40202000;
 const sys_base: usize = 0x4001E000;
 
 const rtc_stop_mod = @import("internal/rtc_stop.zig");
-fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void {
+fn rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void {
     const WaitHw = struct {
         pub fn read(_: @This(), reg_ptr: *volatile u8) u8 {
             return reg_ptr.*;
@@ -30,7 +30,7 @@ extern fn ra8_delay_ms(ms: u32) void;
 
 const Hw = struct {
     pub fn wait(_: Hw, reg: *volatile u8, mask: u8, expect: u8) void {
-        priv_ra8_rtc_internal_wait_bit(reg, mask, expect);
+        rtc_internal_wait_bit(reg, mask, expect);
     }
     pub fn delay(_: Hw, ms: u32) void {
         ra8_delay_ms(ms);
@@ -43,15 +43,9 @@ const Hw = struct {
         const cond = (reg.* & stop_mask) == 0;
         return common.waitEval(reg, 0, cond);
     }
-    pub fn info(_: Hw, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
 };
 
 fn view() r.View {

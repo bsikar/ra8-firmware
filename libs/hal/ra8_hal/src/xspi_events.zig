@@ -23,31 +23,26 @@ const Regs = struct {
     }
 };
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 fn regs(instance: u8) ?Regs {
     const b = ev.instanceBase(instance) orelse return null;
     return .{ .base = b };
 }
 
 export fn ra8_xspi_get_status(instance: u8, out_mask: ?*u32) u16 {
-    const out = out_mask orelse return nullPtr("out_mask must not be nullptr");
-    const r = regs(instance) orelse return nullPtr("instance out of range");
+    const out = out_mask orelse return common.nullPtr(tag, "out_mask must not be nullptr");
+    const r = regs(instance) orelse return common.nullPtr(tag, "instance out of range");
     out.* = r.read(ev.off_comstt);
     return 0;
 }
 
 export fn ra8_xspi_clear_status(instance: u8, mask: u32) u16 {
-    const r = regs(instance) orelse return nullPtr("instance out of range");
+    const r = regs(instance) orelse return common.nullPtr(tag, "instance out of range");
     r.write(ev.off_intc, mask);
     return 0;
 }
 
 export fn ra8_xspi_attach_handler(instance: u8, func: ?ev.EventFn, ctx: ?*anyopaque) u16 {
-    if (!ev.inRange(instance)) return common.k_ra8_err_invalid_arg;
+    if (!ev.inRange(instance)) return common.err_invalid_arg;
     ev.attach(&s_xspi_state[instance], func, ctx);
     return 0;
 }
@@ -58,11 +53,11 @@ export fn ra8_xspi_dispatch(instance: u8) void {
 }
 
 export fn ra8_xspi_enter_stop(instance: u8) u16 {
-    if (!ev.inRange(instance)) return common.k_ra8_err_invalid_arg;
+    if (!ev.inRange(instance)) return common.err_invalid_arg;
     return common.ra8_mstp_disable(ev.mstp_ids[instance]);
 }
 
 export fn ra8_xspi_exit_stop(instance: u8) u16 {
-    if (!ev.inRange(instance)) return common.k_ra8_err_invalid_arg;
+    if (!ev.inRange(instance)) return common.err_invalid_arg;
     return common.ra8_mstp_enable(ev.mstp_ids[instance]);
 }

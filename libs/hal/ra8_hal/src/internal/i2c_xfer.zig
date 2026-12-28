@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RIIC controller transfers (RA8FW-887, the rest of ra8_i2c.c): polled
+//! RIIC controller transfers (RA8FW-887, the rest of ra8_i2c): polled
 //! write with an optional held bus, polled read with the WAIT / NACK /
 //! STOP end-of-frame sequence, and the address probe. Built on
 //! i2c_bus.zig; exports live in src/i2c_xfer.zig. HUM Ch 39.3.

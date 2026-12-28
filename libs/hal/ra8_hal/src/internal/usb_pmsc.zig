@@ -153,7 +153,7 @@ pub fn attach(st: *State, storage: *const Storage) void {
 
 /// The state after a successful ra8_usb_device_init on `speed`.
 pub fn resetForInit(st: *State, speed: u8) void {
-    st.* = std.mem.zeroes(State);
+    st.* = .{};
     st.speed = speed;
     st.bot_state = state_idle;
     st.initialized = true;
@@ -212,7 +212,7 @@ fn makeCbw(tag: u32, len: u32, dir_in: bool, cdb: []const u8) [31]u8 {
 }
 
 fn testReady(dev: *Dev) pmsc.State {
-    var st = std.mem.zeroes(pmsc.State);
+    var st: pmsc.State = .{};
     pmsc.resetForInit(&st, pmsc.speed_hs);
     const s = dev.storage();
     pmsc.attach(&st, &s);
@@ -220,7 +220,7 @@ fn testReady(dev: *Dev) pmsc.State {
 }
 
 test "uninitialized or unattached state is rejected" {
-    var st = std.mem.zeroes(pmsc.State);
+    var st: pmsc.State = .{};
     const b = makeCbw(1, 0, false, &.{0x00});
     try std.testing.expectEqual(pmsc.err_invalid_state, pmsc.feedCbw(&st, &b));
     try std.testing.expectEqual(pmsc.err_invalid_state, pmsc.step(&st));
@@ -231,7 +231,7 @@ test "uninitialized or unattached state is rejected" {
 }
 
 test "resetForInit clears everything but speed and flags" {
-    var st = std.mem.zeroes(pmsc.State);
+    var st: pmsc.State = .{};
     st.cbw_tag = 9;
     st.storage_attached = true;
     st.cbw_cdb[3] = 7;

@@ -3,7 +3,7 @@
 //!
 //! Global maskable-IRQ gate for ra8_isr (RA8FW-706). `Hw` supplies the
 //! PRIMASK clear/set pair: inline cpsie/cpsid on target, the host stubs in
-//! tests/mocks/src/ra8_host_asm_stub.c otherwise.
+//! ra8_host_asm_stub otherwise.
 
 /// Clear PRIMASK so maskable IRQs may dispatch.
 pub fn enable(comptime Hw: type) void {

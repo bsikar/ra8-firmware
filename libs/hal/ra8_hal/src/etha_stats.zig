@@ -16,29 +16,17 @@ const Slot = extern struct { cb: ?*const anyopaque, ctx: ?*anyopaque, stats: st.
 /// `ra8_etha_ring_cfg_t`.
 const RingCfg = extern struct { num_tx: u16, num_rx: u16, buffer_size: u16 };
 
-extern var s_etha_slots: [port_bases.len]Slot;
+extern var ra8_etha_slots: [port_bases.len]Slot;
 
 comptime {
     if (@sizeOf(st.Stats) != 28) @compileError("ra8_etha_port_stats_t is 28 bytes");
     if (@offsetOf(st.PhyOpen, "timeout_ms") != 4) @compileError("phy_open.timeout_ms sits at +4");
 }
 
-const Mmio = struct {
-    base: usize,
-    pub fn read32(self: Mmio, off: usize) u32 {
-        const p: *volatile u32 = @ptrFromInt(self.base + off);
-        return p.*;
-    }
-    pub fn write32(self: Mmio, off: usize, v: u32) void {
-        const p: *volatile u32 = @ptrFromInt(self.base + off);
-        p.* = v;
-    }
-};
+const Mmio = common.OffsetMmio;
 
 const C = struct {
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const logError = common.Log(tag).logError;
     pub fn phyReset(_: C, port: u8, addr: u8) u16 {
         return hw_phy.reset(port, addr);
     }
@@ -59,37 +47,32 @@ fn portOk(p: u8, msg: [:0]const u8) bool {
     return false;
 }
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 export fn ra8_etha_descriptor_ring_init(p: u8, tx: u16, rx: u16, buf: u16) u16 {
     if (!portOk(p, "etha_descriptor_ring_init: channel out of range")) return st.invalid_arg;
-    return st.ringInit(&s_etha_slots[p].stats, Mmio{ .base = port_bases[p] }, C{}, tx, rx, buf);
+    return st.ringInit(&ra8_etha_slots[p].stats, Mmio{ .base = port_bases[p] }, C{}, tx, rx, buf);
 }
 
 export fn ra8_etha_descriptor_ring_init_cfg(p: u8, cfg: ?*const RingCfg) u16 {
-    const c = cfg orelse return nullPtr("etha_descriptor_ring_init_cfg: cfg null");
+    const c = cfg orelse return common.nullPtr(tag, "etha_descriptor_ring_init_cfg: cfg null");
     return ra8_etha_descriptor_ring_init(p, c.num_tx, c.num_rx, c.buffer_size);
 }
 
 export fn ra8_etha_get_stats(p: u8, out: ?*st.Stats) u16 {
-    const o = out orelse return nullPtr("etha_get_stats: out_stats null");
+    const o = out orelse return common.nullPtr(tag, "etha_get_stats: out_stats null");
     if (!portOk(p, "etha_get_stats: channel out of range")) return st.invalid_arg;
-    o.* = s_etha_slots[p].stats;
-    return common.k_ra8_ok;
+    o.* = ra8_etha_slots[p].stats;
+    return common.ok;
 }
 
 export fn ra8_etha_account_traffic(p: u8, tx_ok: u32, tx_err: u32, rx_ok: u32, rx_err: u32, rx_drop: u32) u16 {
     if (!portOk(p, "etha_account_traffic: channel out of range")) return st.invalid_arg;
-    st.account(&s_etha_slots[p].stats, tx_ok, tx_err, rx_ok, rx_err, rx_drop);
-    return common.k_ra8_ok;
+    st.account(&ra8_etha_slots[p].stats, tx_ok, tx_err, rx_ok, rx_err, rx_drop);
+    return common.ok;
 }
 
 export fn ra8_etha_open(p: u8, phy: ?*const st.PhyOpen, out_link: ?*anyopaque) u16 {
-    const ph = phy orelse return nullPtr("etha_open: phy null");
-    const out = out_link orelse return nullPtr("etha_open: out_link null");
+    const ph = phy orelse return common.nullPtr(tag, "etha_open: phy null");
+    const out = out_link orelse return common.nullPtr(tag, "etha_open: out_link null");
     if (!portOk(p, "etha_open: channel out of range")) return st.invalid_arg;
     return st.open(Mmio{ .base = port_bases[p] }, C{}, p, ph, out);
 }

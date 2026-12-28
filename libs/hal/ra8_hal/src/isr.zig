@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the ra8_isr.h allocator (RA8FW-760). Logic
+//! HAL exports for the ra8_isr allocator (RA8FW-760). Logic
 //! is in internal/isr.zig. The fixed NVIC and ICU addresses match the C; on
 //! the host, ra8_fake_mmap backs both windows.
 
@@ -58,13 +58,13 @@ export fn ra8_isr_init() u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
     isr.init(&pool, Hw{});
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_isr_register(event: u16, handler: ?isr.Handler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16 {
     const h = handler orelse {
         common.logError(tag, "handler must not be NULL");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     const irq = common.irqSave();
     const err = isr.register(&pool, Hw{}, event, h, ctx, priority, out_slot);
@@ -90,10 +90,10 @@ export fn ra8_isr_set_priority(event: u16, priority: u8) u16 {
 export fn ra8_isr_lookup_slot(event: u16, out_slot: ?*u16) u16 {
     const o = out_slot orelse {
         common.logError(tag, "out_slot must not be NULL");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    o.* = isr.findEvent(&pool, event);
-    return common.k_ra8_ok;
+    o.* = isr.findEvent(&pool, event) orelse 0xFFFF;
+    return common.ok;
 }
 
 export fn ra8_isr_set_dtc(slot: u16, enable: bool) u16 {

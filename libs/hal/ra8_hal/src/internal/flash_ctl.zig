@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! MRAM control words moved out of ra8_flash_config.c (RA8FW-806):
+//! MRAM control words moved out of ra8_flash_config (RA8FW-806):
 //! W-HUK zeroize, MSAR, ECC encoder/decoder, error address reads and the
 //! update transfer, the MSUINITR kick and the clock-frequency notices
 //! (RA8FW-807). HUM Ch 59.

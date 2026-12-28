@@ -9,7 +9,7 @@ const dmac = @import("internal/dmac.zig");
 const dma = @import("internal/dma.zig");
 
 const tag = "DMAC";
-/// `k_ra8_dmac0_base_addr` and `k_ra8_dma_base_addr` (ra8_dmac_regs.h).
+/// `k_ra8_dmac0_base_addr` and `k_ra8_dma_base_addr`.
 const dmac0_base: usize = 0x4000A000;
 const channel_stride: usize = 0x40;
 const dma_shared_base: usize = 0x4000A800;
@@ -24,23 +24,14 @@ const Hw = struct {
     pub fn dmast(_: Hw) *volatile u8 {
         return @ptrFromInt(dma_shared_base);
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
-        common.logError(tag, msg);
-        return dmac.null_ptr;
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const nullPtr = common.Log(tag).nullPtr;
     pub fn fail(_: Hw, msg: [:0]const u8, err: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", err);
     }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 export fn priv_ra8_dmac_internal_mode_disables_dts(normal_val: u32, repeat_block_val: u32, mode: u32) bool {

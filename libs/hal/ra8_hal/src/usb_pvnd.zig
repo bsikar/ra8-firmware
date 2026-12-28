@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the USB device vendor class (RA8FW-582). The single class
-//! state lives here; the ra8_usb_* primitives stay in ra8_usb_device.c.
+//! state lives here; the ra8_usb_* primitives stay in ra8_usb_device.
 
 const common = @import("hal_common.zig");
 const pvnd = @import("internal/usb_pvnd.zig");
@@ -42,15 +42,9 @@ const C = struct {
     pub fn controlResponse(_: C, speed: u8, accept: bool) u16 {
         return ra8_usb_control_response(speed, accept);
     }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn logErrorVal(_: C, msg: [:0]const u8, v: u16) void {
-        common.logErrorVal(tag, msg, v);
-    }
-    pub fn logInfoVal(_: C, msg: [:0]const u8, v: u8) void {
-        common.logInfoVal(tag, msg, v);
-    }
+    pub const logError = common.Log(tag).logError;
+    pub const logErrorVal = common.Log(tag).logErrorVal;
+    pub const logInfoVal = common.Log(tag).logInfoVal;
 };
 
 export fn ra8_usb_pvnd_init(speed: u8) u16 {

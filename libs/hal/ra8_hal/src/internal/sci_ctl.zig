@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SCI_B error status, CCR0 interrupt-enable toggles and MSTP ids
-//! (RA8FW-906, was part of ra8_sci.c). HUM Ch 38.2.5 "CCR0" p 2182,
+//! (RA8FW-906, was part of ra8_sci). HUM Ch 38.2.5 "CCR0" p 2182,
 //! 38.2.17 "CSR" p 2225, 38.2.24 "CFCLR" p 2238, Ch 11.2.7 "MSTPCRB".
 
 pub const channel_max: u8 = 9;

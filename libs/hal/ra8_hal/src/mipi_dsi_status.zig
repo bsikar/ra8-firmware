@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the MIPI DSI-2 status / IRQ-enable surface (ra8_mipi_dsi_api.h),
-//! RA8FW-648, replacing that block of ra8_mipi_dsi_dispatch.c. Layouts of
+//! HAL exports for the MIPI DSI-2 status / IRQ-enable surface,
+//! RA8FW-648, replacing that block of ra8_mipi_dsi_dispatch. Layouts of
 //! the out structs are asserted against the C sizes at comptime.
 
 const std = @import("std");
@@ -20,18 +20,7 @@ comptime {
     std.debug.assert(@offsetOf(st.RxResult, "long_packet") == 4);
 }
 
-const Dsi = struct {
-    pub fn read32(_: Dsi, off: u16) u32 {
-        return @as(*volatile u32, @ptrFromInt(base_addr + off)).*;
-    }
-    pub fn write32(_: Dsi, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
-    }
-    /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Dsi, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-};
+const Dsi = common.BaseOps(tag, base_addr);
 
 const dsi = Dsi{};
 

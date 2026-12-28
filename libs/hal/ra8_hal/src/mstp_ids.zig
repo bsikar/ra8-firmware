@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the packed MSTP id decoders (RA8FW-704), moved out of
-//! ra8_mstp.c. Prototypes stay in `ra8_mstp` registers.
+//! ra8_mstp. Prototypes stay in `ra8_mstp` registers.
 
 const ids = @import("internal/mstp_ids.zig");
 

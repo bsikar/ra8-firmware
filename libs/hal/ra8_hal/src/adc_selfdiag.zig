@@ -10,18 +10,9 @@ const ad = @import("internal/adc_selfdiag.zig");
 const tag = "ADC";
 
 const Hw = struct {
-    fn ptr(off: usize) *volatile u32 {
-        return @ptrFromInt(ad.base + off);
-    }
-    pub fn read32(_: Hw, off: usize) u32 {
-        return ptr(off).*;
-    }
-    pub fn write32(_: Hw, off: usize, value: u32) void {
-        ptr(off).* = value;
-    }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const read32 = common.FixedMmio(ad.base).read32;
+    pub const write32 = common.FixedMmio(ad.base).write32;
+    pub const err = common.Log(tag).err;
     pub fn errVal(_: Hw, code: u16) void {
         common.logErrorVal(tag, "Error", code);
     }

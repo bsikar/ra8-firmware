@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! GT911 touch logic (RA8FW-790), from ra8_touch.c: register pointer
+//! GT911 touch logic (RA8FW-790), from ra8_touch: register pointer
 //! packing, point decode, cfg checks and the frame read order. Generic
 //! over a bus with read(reg, buf) u16 and writeByte(reg, value) u16.
 

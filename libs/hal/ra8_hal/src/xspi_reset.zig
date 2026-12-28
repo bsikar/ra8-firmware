@@ -26,10 +26,10 @@ const XspiCmdRegs = struct {
         return common.mmioPoll(self.ptr(xspi_cmd_mod.off_ints), iter, cond);
     }
 };
-fn priv_ra8_xspi_kick_command(reg: *volatile anyopaque) u16 {
+fn xspi_kick_command(reg: *volatile anyopaque) u16 {
     return xspi_cmd_mod.kick(XspiCmdRegs{ .base = @intFromPtr(reg) });
 }
-fn priv_ra8_xspi_issue_simple_opcode(reg: *volatile anyopaque, opcode: u8) u16 {
+fn xspi_issue_simple_opcode(reg: *volatile anyopaque, opcode: u8) u16 {
     return xspi_cmd_mod.issue(XspiCmdRegs{ .base = @intFromPtr(reg) }, opcode, 0);
 }
 
@@ -40,18 +40,18 @@ const Ops = struct {
         @as(*volatile u32, @ptrFromInt(self.base + off)).* = v;
     }
     pub fn kick(self: Ops) u16 {
-        return priv_ra8_xspi_kick_command(@ptrFromInt(self.base));
+        return xspi_kick_command(@ptrFromInt(self.base));
     }
 };
 
 fn badInstance() u16 {
     common.logError(tag, "instance out of range");
-    return common.k_ra8_err_null_ptr;
+    return common.err_null_ptr;
 }
 
 fn simple(instance: u8, opcode: u8) u16 {
     const b = ev.instanceBase(instance) orelse return badInstance();
-    return priv_ra8_xspi_issue_simple_opcode(@ptrFromInt(b), opcode);
+    return xspi_issue_simple_opcode(@ptrFromInt(b), opcode);
 }
 
 export fn ra8_xspi_suspend(instance: u8) u16 {
@@ -64,5 +64,5 @@ export fn ra8_xspi_resume(instance: u8) u16 {
 
 export fn ra8_xspi_software_reset(instance: u8, cmd_bytes: u8) u16 {
     const b = ev.instanceBase(instance) orelse return badInstance();
-    return rst.reset(Ops{ .base = b }, cmd_bytes) catch common.k_ra8_err_invalid_arg;
+    return rst.reset(Ops{ .base = b }, cmd_bytes) catch common.err_invalid_arg;
 }

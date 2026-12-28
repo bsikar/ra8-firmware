@@ -4,6 +4,7 @@
 //! `.npub` Vela blob loader over `ra8_npu` (RA8P1).
 //! Pure: parses caller-provided `.npub` buffers and outputs `NpuJob`.
 
+const mmio_bus = @import("mmio_bus.zig");
 const npu = @import("npu.zig");
 const NpuJob = npu.NpuJob;
 
@@ -392,7 +393,7 @@ const std = @import("std");
 const l = @This();
 
 const Ops = struct {
-    pub fn err(_: Ops, _: [:0]const u8) void {}
+    pub const err = mmio_bus.NoopOps.err;
 };
 
 fn writeWord(buf: []u8, word_idx: u32, val: u32) void {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_dual_core.h (RA8FW-766); replaces ra8_dual_core.c. Logic
+//! HAL exports for ra8_dual_core (RA8FW-766); replaces ra8_dual_core. Logic
 //! lives in internal/dual_core.zig. Host builds run on the off-target fake
 //! registers and export ra8_dual_core_test_actcsr_key so the C suites can
 //! inject a stuck ACT through the fake-MMIO wait seam. Freestanding builds
@@ -60,9 +60,7 @@ const Hw = struct {
     pub fn actPoll(_: Hw, iter: u32, cond: bool) bool {
         return common.waitEval(&fake.actcsr, iter, cond);
     }
-    pub fn logError(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const logError = common.Log(tag).logError;
 };
 
 export fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) u16 {

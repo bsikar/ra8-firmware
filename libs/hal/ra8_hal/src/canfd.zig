@@ -6,17 +6,17 @@
 
 const common = @import("hal_common.zig");
 const canfd_tdc = @import("internal/canfd_tdc.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_invalid_arg = common.err_invalid_arg;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 
 /// `Ra8ChmdcMode`.
-const k_ra8_chmdc_operation: u32 = 0;
-const k_ra8_chmdc_reset: u32 = 1;
+const chmdc_operation: u32 = 0;
+const chmdc_reset: u32 = 1;
 
-const priv_ra8_canfd_internal_set_channel_mode = @import("canfd_mode.zig").priv_ra8_canfd_internal_set_channel_mode;
+const canfd_internal_set_channel_mode = @import("canfd_mode.zig").priv_ra8_canfd_internal_set_channel_mode;
 
 const canfd_tag = "CANFD";
 
@@ -26,26 +26,26 @@ const canfd_tag = "CANFD";
 export fn ra8_canfd_set_tdc(channel: u8, cfg: ?*const canfd_tdc.Cfg) u16 {
     const config = cfg orelse {
         ra8_log_emit_error(canfd_tag, "cfg must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     const base = canfd_tdc.validate(channel, config) catch |err| switch (err) {
         error.NullCfg => {
             ra8_log_emit_error(canfd_tag, "cfg must not be nullptr");
-            return k_ra8_err_null_ptr;
+            return val_err_null_ptr;
         },
         error.ChannelOutOfRange => {
             ra8_log_emit_error(canfd_tag, "channel out of range");
-            return k_ra8_err_null_ptr;
+            return val_err_null_ptr;
         },
-        error.OffsetTooLarge => return k_ra8_err_invalid_arg,
+        error.OffsetTooLarge => return val_err_invalid_arg,
     };
     const reg: *volatile anyopaque = @ptrFromInt(base);
-    const reset_err = priv_ra8_canfd_internal_set_channel_mode(reg, k_ra8_chmdc_reset);
-    if (reset_err != k_ra8_ok) return reset_err;
+    const reset_err = canfd_internal_set_channel_mode(reg, chmdc_reset);
+    if (reset_err != val_ok) return reset_err;
     const fdcfg: *volatile u32 = @ptrFromInt(base + canfd_tdc.off_fdcfg);
     fdcfg.* = canfd_tdc.fdcfgValue(fdcfg.*, config.*);
-    const op_err = priv_ra8_canfd_internal_set_channel_mode(reg, k_ra8_chmdc_operation);
-    if (op_err != k_ra8_ok) return op_err;
+    const op_err = canfd_internal_set_channel_mode(reg, chmdc_operation);
+    if (op_err != val_ok) return op_err;
     ra8_log_emit_info(canfd_tag, "tdc configured");
-    return k_ra8_ok;
+    return val_ok;
 }

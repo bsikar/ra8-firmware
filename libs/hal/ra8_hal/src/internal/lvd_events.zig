@@ -30,7 +30,7 @@ pub const filter_extra: u32 = 3;
 pub const us_per_sec: u32 = 1_000_000;
 pub const loco_hz_default: u32 = 32768;
 
-/// Mirrors ra8_lvd_channel_map_t (ra8_lvd_internal.h).
+/// Mirrors ra8_lvd_channel_map_t.
 pub const Map = extern struct {
     cmpcr: usize,
     cr0: usize,

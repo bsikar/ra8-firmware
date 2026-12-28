@@ -3,6 +3,7 @@
 //!
 //! Pure SSIE audio serial interface logic (HUM Ch 43) paired with ssie.zig.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 pub const busy: u16 = 0x109;
@@ -450,18 +451,14 @@ const FakeHw = struct {
     pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool {
         return cond;
     }
-    pub fn mstpEnable(_: *FakeHw, _: u16) u16 {
-        return ssie.ok;
-    }
-    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
-        return ssie.ok;
-    }
+    pub const mstpEnable = mmio_bus.NoopOps.mstpEnable;
+    pub const mstpDisable = mmio_bus.NoopOps.mstpDisable;
     pub fn detachDma(_: *FakeHw, _: u8) u16 {
         return ssie.ok;
     }
-    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
-    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
 };
 
 test "ssie Cfg/Status layout, init, start/stop, buffer I/O, dispatch" {

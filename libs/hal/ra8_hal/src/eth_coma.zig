@@ -7,9 +7,9 @@
 
 const common = @import("hal_common.zig");
 const coma = @import("internal/eth_coma.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_hw_timeout = common.err_hw_timeout;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 const ra8_log_emit_error_val = common.logErrorVal;
@@ -34,14 +34,14 @@ var handler_ctx: ?*anyopaque = null;
 /// `ra8_err_t ra8_eth_coma_init(void)`.
 export fn ra8_eth_coma_init() u16 {
     const err = common.ra8_mstp_enable(mstp_eswm);
-    if (err != k_ra8_ok) {
+    if (err != val_ok) {
         ra8_log_emit_error(tag, "coma_init: mstp enable");
         ra8_log_emit_error_val(tag, "Error", err);
         return err;
     }
     coma.reset(window);
     ra8_log_emit_info(tag, "coma_init");
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_coma_deinit(void)`.
@@ -56,33 +56,33 @@ export fn ra8_eth_coma_deinit() u16 {
 export fn ra8_eth_coma_bringup() u16 {
     coma.bringupEval(window, HostEval{}) catch {
         ra8_log_emit_error(tag, "coma_bringup: CABPIRM.BPR timeout");
-        return k_ra8_err_hw_timeout;
+        return val_err_hw_timeout;
     };
     ra8_log_emit_info(tag, "coma_bringup");
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_coma_get_status(uint32_t* out_mask)`.
 export fn ra8_eth_coma_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
         ra8_log_emit_error(tag, "out_mask must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     out.* = coma.status(window);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_coma_clear_status(uint32_t mask)`.
 export fn ra8_eth_coma_clear_status(mask: u32) u16 {
     coma.clearStatus(window, mask);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_coma_attach_handler(ra8_eth_coma_event_fn_t fn, void* ctx)`.
 export fn ra8_eth_coma_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
     handler_fn = func;
     handler_ctx = ctx;
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `void ra8_eth_coma_dispatch(void)`: ISR-safe; latches the handler before

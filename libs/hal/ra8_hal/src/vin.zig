@@ -8,36 +8,20 @@ const common = @import("hal_common.zig");
 const vin = @import("internal/vin.zig");
 
 const tag = "VIN";
-var s_state: vin.State = .{};
+var state: vin.State = .{};
 
 const Hw = struct {
-    pub fn read32(_: Hw, off: usize) u32 {
-        return @as(*const volatile u32, @ptrFromInt(vin.base_addr + off)).*;
-    }
-    pub fn write32(_: Hw, off: usize, val: u32) void {
-        @as(*volatile u32, @ptrFromInt(vin.base_addr + off)).* = val;
-    }
+    pub const read32 = common.FixedMmio(vin.base_addr).read32;
+    pub const write32 = common.FixedMmio(vin.base_addr).write32;
     pub fn waitEval(_: Hw, off: usize, iter: u32, cond: bool) bool {
         return common.waitEval(@as(*const volatile anyopaque, @ptrFromInt(vin.base_addr + off)), iter, cond);
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
-    pub fn info(_: Hw, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 export fn ra8_vin_init(cfg: ?*const vin.Config) u16 {
@@ -45,7 +29,7 @@ export fn ra8_vin_init(cfg: ?*const vin.Config) u16 {
 }
 
 export fn ra8_vin_deinit() u16 {
-    return vin.deinit(Hw{}, &s_state);
+    return vin.deinit(Hw{}, &state);
 }
 
 export fn ra8_vin_reset() u16 {
@@ -179,13 +163,13 @@ export fn ra8_vin_set_scanline_compare(line: u16) u16 {
 }
 
 export fn ra8_vin_attach_handler(func: ?vin.EventFn, ctx: ?*anyopaque) u16 {
-    s_state.ev_fn = func;
-    s_state.ev_ctx = ctx;
+    state.ev_fn = func;
+    state.ev_ctx = ctx;
     return vin.ok;
 }
 
 export fn ra8_vin_dispatch() void {
-    vin.dispatch(Hw{}, &s_state);
+    vin.dispatch(Hw{}, &state);
 }
 
 export fn ra8_vin_enter_stop() u16 {
@@ -199,7 +183,7 @@ export fn ra8_vin_exit_stop() u16 {
 }
 
 export fn ra8_vin_capture_start(buf: ?*anyopaque, w: u16, h: u16, format: u8) u16 {
-    return vin.captureStart(Hw{}, &s_state, buf, w, h, format);
+    return vin.captureStart(Hw{}, &state, buf, w, h, format);
 }
 
 export fn ra8_vin_capture_stop() u16 {
@@ -211,7 +195,7 @@ export fn ra8_vin_set_window(x: u16, y: u16, w: u16, h: u16) u16 {
 }
 
 export fn ra8_vin_attach_frame_handler(func: ?vin.FrameFn, ctx: ?*anyopaque) u16 {
-    s_state.frame_fn = func;
-    s_state.frame_ctx = ctx;
+    state.frame_fn = func;
+    state.frame_ctx = ctx;
     return vin.ok;
 }

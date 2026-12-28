@@ -17,12 +17,12 @@ extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: ?*u32) u16;
 export fn ra8_pwr_init() u16 {
     common.logInfo(tag, "ra8_pwr_init");
     const err = ra8_mstp_init();
-    if (err != common.k_ra8_ok) {
+    if (err != common.ok) {
         common.logErrorVal(tag, "mstp init failed", err);
         return err;
     }
     block.clearAll();
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_pwr_module_request(Ra8Mstp id)`.
@@ -39,31 +39,31 @@ export fn ra8_pwr_module_release(id: u16) u16 {
 export fn ra8_pwr_set_wake_source(source: u16) u16 {
     const w = pwr.Wake.decode(source) orelse {
         common.logErrorVal(tag, "set_wake: invalid source", source);
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     };
     block.enable(w);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_pwr_clear_wake_source(ra8_pwr_wake_t source)`.
 export fn ra8_pwr_clear_wake_source(source: u16) u16 {
     const w = pwr.Wake.decode(source) orelse {
         common.logErrorVal(tag, "clear_wake: invalid source", source);
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     };
     block.disable(w);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_pwr_wake_source_is_enabled(ra8_pwr_wake_t, bool*)`.
 export fn ra8_pwr_wake_source_is_enabled(source: u16, out_enabled: ?*bool) u16 {
     const out = out_enabled orelse {
         common.logError(tag, "wake_source_is_enabled: out_enabled");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    const w = pwr.Wake.decode(source) orelse return common.k_ra8_err_invalid_arg;
+    const w = pwr.Wake.decode(source) orelse return common.err_invalid_arg;
     out.* = block.isEnabled(w);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `void ra8_pwr_enter_sleep(void)`.
@@ -75,10 +75,10 @@ export fn ra8_pwr_enter_sleep() void {
 export fn ra8_pwr_enter_software_standby() u16 {
     if (!block.anyArmed()) {
         common.logError(tag, "software_standby with no wake source armed");
-        return common.k_ra8_err_invalid_state;
+        return common.err_invalid_state;
     }
     pwr.waitForInterrupt();
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_pwr_get_clock_hz(ra8_clock_id_t id, uint32_t* out_hz)`.

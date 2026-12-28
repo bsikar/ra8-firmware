@@ -44,9 +44,7 @@ const Ops = struct {
     pub fn delayMs(_: Ops, ms: u32) void {
         ra8_delay_ms(ms);
     }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const err = common.Log(tag).err;
 };
 
 pub fn priv_usbhs_phy_bringup(reg: *volatile anyopaque) u16 {

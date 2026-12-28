@@ -3,8 +3,8 @@
 //!
 //! USB host bulk pipe helpers (RA8FW-753).
 //! Registers are reached by RUsbRegs offset from the base `ops.pick`
-//! returns; the shared FIFO/PID/pipe helpers stay in ra8_usb.c and
-//! ra8_usb_host_ctrl.c and come in through `ops`. HUM chapter 31.
+//! returns; the shared FIFO/PID/pipe helpers stay in ra8_usb and
+//! ra8_usb_host_ctrl and come in through `ops`. HUM chapter 31.
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -13,7 +13,7 @@ pub const hw_timeout: u16 = 0x203;
 pub const hw_error: u16 = 0x204;
 pub const null_ptr: u16 = 0x504;
 
-/// RUsbRegs field offsets (ra8_usb_regs.h); every field is u16.
+/// RUsbRegs field offsets; every field is u16.
 pub const off = struct {
     pub const syssts0: usize = 0x04;
     pub const cfifoctr: usize = 0x22;

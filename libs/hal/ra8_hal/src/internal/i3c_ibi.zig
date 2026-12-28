@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! I3C HDR mode, IBI enable/read and target-mode open (RA8FW-826, the last
-//! of ra8_i3c.c). Pure over a `regs` value; the exports live in
+//! of ra8_i3c). Pure over a `regs` value; the exports live in
 //! src/i3c_ibi.zig.
 
 const ccc = @import("i3c_ccc.zig");

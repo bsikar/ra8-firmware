@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RSIP-E50D device-security path (lifecycle / debug / tamper / DPA arm),
-//! RA8FW-1064; replaces ra8_rsip_devsec.c. Fail-closed by contract: the
+//! RA8FW-1064; replaces ra8_rsip_devsec. Fail-closed by contract: the
 //! "RSIP security-state" registers below are not documented RA8D2 registers
 //! (HUM Ch 51 "Security Features" is a prose feature index and HUM Ch 52
 //! "Renesas Secure IP (RSIP-E50D)" has no register map; the real lifecycle /

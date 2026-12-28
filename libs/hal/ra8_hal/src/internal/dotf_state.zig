@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! DOTF per-channel software state (RA8FW-835, was part of ra8_dotf.c). The
+//! DOTF per-channel software state (RA8FW-835, was part of ra8_dotf). The
 //! layout matches the old ra8_dotf_chan_state_t (the C tests still see it
 //! only through the API); the table is exported from src/dotf_state.zig.
 

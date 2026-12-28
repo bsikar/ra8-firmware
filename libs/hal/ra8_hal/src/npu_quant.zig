@@ -7,9 +7,9 @@
 
 const common = @import("hal_common.zig");
 const npu_quant = @import("internal/npu_quant.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_invalid_arg = common.err_invalid_arg;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_error = common.logError;
 
 const tag = "NPUQ";
@@ -17,30 +17,30 @@ const tag = "NPUQ";
 fn quantizeAbi(comptime T: type, comptime name: []const u8, in: ?[*]const f32, out: ?[*]T, count: usize, scale: f32, zero_point: i32) u16 {
     const src = in orelse {
         ra8_log_emit_error(tag, name ++ ": in must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     const dst = out orelse {
         ra8_log_emit_error(tag, name ++ ": out must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     npu_quant.quantize(T, src[0..count], dst[0..count], scale, zero_point) catch {
         ra8_log_emit_error(tag, name ++ ": scale must be > 0");
-        return k_ra8_err_invalid_arg;
+        return val_err_invalid_arg;
     };
-    return k_ra8_ok;
+    return val_ok;
 }
 
 fn dequantizeAbi(comptime T: type, comptime name: []const u8, in: ?[*]const T, out: ?[*]f32, count: usize, scale: f32, zero_point: i32) u16 {
     const src = in orelse {
         ra8_log_emit_error(tag, name ++ ": in must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     const dst = out orelse {
         ra8_log_emit_error(tag, name ++ ": out must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     npu_quant.dequantize(T, src[0..count], dst[0..count], scale, zero_point);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_npu_quantize_i8(const float*, int8_t*, size_t, float, int32_t)`.

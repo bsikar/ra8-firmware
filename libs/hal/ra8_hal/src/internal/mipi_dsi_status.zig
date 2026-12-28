@@ -4,7 +4,7 @@
 //! MIPI DSI-2 status and IRQ-enable surface (RA8FW-648): ISR/LINKSR reads,
 //! status clears, ack/error report, receive-result slots, payload read,
 //! tearing-effect events and per-source interrupt enables, ported from
-//! ra8_mipi_dsi_dispatch.c. Registers and logging go through a `dsi` ops
+//! ra8_mipi_dsi_dispatch. Registers and logging go through a `dsi` ops
 //! value (offsets from the DSI base) so host tests can use a fake.
 
 pub const ok: u16 = 0;

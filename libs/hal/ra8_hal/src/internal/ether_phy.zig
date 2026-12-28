@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Clause-22 Ethernet PHY over a pluggable MDIO bus. Port of
-//! ra8_ether_phy.c (RA8FW-558). Every operation returns a raw ra8_err_t
+//! ra8_ether_phy (RA8FW-558). Every operation returns a raw ra8_err_t
 //! so an io callback's own error passes straight through, as in the C.
 
 const std = @import("std");

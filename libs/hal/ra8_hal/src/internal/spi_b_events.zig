@@ -2,15 +2,15 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SPI_B per-channel state and the SPEI report rule (RA8FW-894, was part of
-//! ra8_spi_b.c). Exports live in src/spi_b_events.zig.
+//! ra8_spi_b). Exports live in src/spi_b_events.zig.
 
 pub const CompleteFn = *const fn (ctx: ?*anyopaque, err_mask: u8) callconv(.c) void;
 
 /// Per-channel handler state; C never sees its layout.
 pub const State = extern struct {
-    cb: ?CompleteFn,
-    ctx: ?*anyopaque,
-    initialized: bool,
+    cb: ?CompleteFn = null,
+    ctx: ?*anyopaque = null,
+    initialized: bool = false,
 };
 
 /// SPEI reports only a non-zero error set, and only to an attached handler.

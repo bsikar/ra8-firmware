@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the nine ra8_poeg_* functions in ra8_poeg.h (RA8FW-598). The
+//! HAL exports for the nine ra8_poeg_* functions in ra8_poeg (RA8FW-598). The
 //! register sequences are in internal/poeg.zig; the per-group handler table
 //! is this file's state, as the C static was.
 
@@ -10,7 +10,7 @@ const poeg = @import("internal/poeg.zig");
 
 const tag = "POEG";
 
-var s_slots: [poeg.group_count]poeg.Slot = @splat(.{});
+var slots: [poeg.group_count]poeg.Slot = @splat(.{});
 
 const Mmio = struct {
     fn reg(group: u8) *volatile u32 {
@@ -25,18 +25,10 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
     pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);
@@ -48,7 +40,7 @@ export fn ra8_poeg_init(group: u8, cfg: ?*const poeg.Cfg) u16 {
 }
 
 export fn ra8_poeg_deinit(group: u8) u16 {
-    return poeg.deinit(Mmio{}, C{}, &s_slots, group);
+    return poeg.deinit(Mmio{}, C{}, &slots, group);
 }
 
 export fn ra8_poeg_trigger_stop(group: u8) u16 {
@@ -66,7 +58,7 @@ export fn ra8_poeg_clear_status(group: u8, mask: u32) u16 {
 export fn ra8_poeg_attach_handler(group: u8, handler: poeg.Handler, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return poeg.attachHandler(&s_slots, group, handler, ctx);
+    return poeg.attachHandler(&slots, group, handler, ctx);
 }
 
 export fn ra8_poeg_enter_stop(group: u8) u16 {
@@ -78,5 +70,5 @@ export fn ra8_poeg_exit_stop(group: u8) u16 {
 }
 
 export fn ra8_poeg_dispatch(group: u8) void {
-    poeg.dispatch(Mmio{}, &s_slots, group);
+    poeg.dispatch(Mmio{}, &slots, group);
 }

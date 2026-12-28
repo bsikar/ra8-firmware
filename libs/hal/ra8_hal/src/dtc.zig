@@ -16,7 +16,7 @@ extern fn ra8_isr_set_dtc(slot: u16, enable: bool) u16;
 const TiSlot = extern struct { ti: dtc.Ti align(dtc.ti_align) };
 
 comptime {
-    // The static_asserts from ra8_dtc.c (HUM Figure 18.4, Ch 18.3.1, 18.2.2).
+    // The static_asserts from ra8_dtc (HUM Figure 18.4, Ch 18.3.1, 18.2.2).
     if (@sizeOf(dtc.Ti) != dtc.ti_size) @compileError("TI block must be 16 bytes");
     if (@alignOf(TiSlot) != dtc.ti_align) @compileError("TI block must be 16-byte aligned");
     if (@offsetOf(dtc.Ti, "cra") != 0x0E) @compileError("CRA must sit at +0x0E");
@@ -24,47 +24,20 @@ comptime {
 
 var state: dtc.State = .{};
 
-const Mmio = struct {
-    fn ptr(comptime T: type, off: usize) *volatile T {
-        return @ptrFromInt(dtc.base_addr + off);
-    }
-    pub fn read16(_: Mmio, off: usize) u16 {
-        return ptr(u16, off).*;
-    }
-    pub fn write8(_: Mmio, off: usize, v: u8) void {
-        ptr(u8, off).* = v;
-    }
-    pub fn write16(_: Mmio, off: usize, v: u16) void {
-        ptr(u16, off).* = v;
-    }
-    pub fn write32(_: Mmio, off: usize, v: u32) void {
-        ptr(u32, off).* = v;
-    }
-};
+const Mmio = common.FixedMmio(dtc.base_addr);
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn cacheClean(_: C, addr: *const anyopaque, size: u32) u16 {
         return ra8_cache_dcache_clean_by_addr(addr, size);
     }
     pub fn isrSetDtc(_: C, slot: u16, enable: bool) u16 {
         return ra8_isr_set_dtc(slot, enable);
     }
-    pub fn nullPtr(_: C, msg: [:0]const u8) u16 {
-        common.logError(tag, msg);
-        return common.k_ra8_err_null_ptr;
-    }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn logInfo(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const nullPtr = common.Log(tag).nullPtr;
+    pub const logError = common.Log(tag).logError;
+    pub const logInfo = common.Log(tag).logInfo;
     pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", err);
@@ -94,7 +67,7 @@ export fn ra8_dtc_reconfigure(base: ?*anyopaque) u16 {
 export fn ra8_dtc_get_status(out: ?*u16) u16 {
     const o = out orelse return C.nullPtr(C{}, "out_mask must not be nullptr");
     o.* = dtc.status(Mmio{});
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_dtc_clear_status(mask: u16) u16 {

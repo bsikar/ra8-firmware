@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RTC init, count-source start and clock init (RA8FW-855; ra8_rtc.c
+//! RTC init, count-source start and clock init (RA8FW-855; ra8_rtc
 //! is gone). Exports live in src/rtc_init.zig. `hw` supplies
 //! wait(reg, mask, expect), delay(ms), prcr(value), running(reg, mask),
 //! info(msg), infoVal(msg, value) and err(msg). HUM Ch 26 and Ch 9.

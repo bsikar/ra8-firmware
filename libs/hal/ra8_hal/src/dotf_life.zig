@@ -16,21 +16,17 @@ const tag = "DOTF";
 const off_convareast: usize = 0x0;
 const off_convaread: usize = 0x4;
 
-extern var s_dotf_state: [power.channel_count]state.ChanState;
-extern var s_dotf_fn: ?handler.EventFn;
-extern var s_dotf_ctx: ?*anyopaque;
+extern var ra8_dotf_state: [power.channel_count]state.ChanState;
+extern var ra8_dotf_fn: ?handler.EventFn;
+extern var ra8_dotf_ctx: ?*anyopaque;
 
 fn word(addr: usize) *volatile u32 {
     return @ptrFromInt(addr);
 }
 
 const Hw = struct {
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn channelReset(_: Hw, ch: u8) void {
         const base = status.base + @as(usize, ch) * status.stride;
         word(base + off_convareast).* = 0;
@@ -41,19 +37,17 @@ const Hw = struct {
         word(status.reg00(ch)).* = state.reg00_disable;
     }
     pub fn stateReset(_: Hw, ch: u8) void {
-        state.reset(&s_dotf_state[ch]);
+        state.reset(&ra8_dotf_state[ch]);
     }
     pub fn clearHandler(_: Hw) void {
-        s_dotf_fn = null;
-        s_dotf_ctx = null;
+        ra8_dotf_fn = null;
+        ra8_dotf_ctx = null;
     }
     pub fn fail(_: Hw, msg: [:0]const u8, err: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", err);
     }
-    pub fn info(_: Hw, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
 };
 
 export fn ra8_dotf_init() u16 {
@@ -62,5 +56,5 @@ export fn ra8_dotf_init() u16 {
 
 export fn ra8_dotf_deinit() u16 {
     life.deinit(Hw{});
-    return common.k_ra8_ok;
+    return common.ok;
 }

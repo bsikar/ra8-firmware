@@ -10,8 +10,8 @@
 //!
 //! Where the rows come from: a row exists only where the tree already
 //! establishes the pairing (UART/SPI/I2C/CAN/SD host read PCLKA, the camera
-//! reads PCLKD, the core is CPUCLK0 and memory is FCLK per `ra8_cgc.h`).
-//! Gate-only rows take their module-stop bit from `ra8_mstp_regs.h`; their
+//! reads PCLKD, the core is CPUCLK0 and memory is FCLK per `ra8_cgc`).
+//! Gate-only rows take their module-stop bit from `ra8_mstp_regs`; their
 //! feed domain is not established anywhere in the tree, so they have none
 //! here. Timer, PWM, DMA, USB, RTC and watchdog are deliberately absent: no
 //! flat instance index addresses their module-stop bits correctly.

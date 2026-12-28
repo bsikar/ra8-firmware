@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RIIC controller bus primitives (RA8FW-886, was part of ra8_i2c.c):
+//! RIIC controller bus primitives (RA8FW-886, was part of ra8_i2c):
 //! ICSR2 flag waits, status mapping and clear, START / repeated START,
 //! STOP, NACK, the BBSY busy gate and the address byte. Used by
 //! i2c_xfer.zig. HUM Ch 39.

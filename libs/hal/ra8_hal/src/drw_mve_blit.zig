@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_drw_mve_blit.c (RA8FW-1525): clipped MVE-staged DRW band blitter.
+//! HAL exports for ra8_drw_mve_blit (RA8FW-1525): clipped MVE-staged DRW band blitter.
 
 const common = @import("hal_common.zig");
 const hw_cache = @import("hw_cache.zig");
@@ -46,9 +46,7 @@ const C = struct {
             }
         }{}, conv);
     }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const logError = common.Log(tag).logError;
 };
 
 export fn ra8_drw_mve_blit_band(blit: ?*const blit_mod.BandBlit) u16 {

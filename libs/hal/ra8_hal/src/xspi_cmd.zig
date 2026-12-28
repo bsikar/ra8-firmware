@@ -4,7 +4,7 @@
 //! HAL exports for the XSPI manual-command core, ra8_xspi_flash_read_status and
 //! ra8_xspi_flash_read_id (RA8FW-869). Logic lives in internal/xspi_cmd.zig.
 //! The priv_ exports keep their C names and prototypes in
-//! ra8_xspi_internal.h; xspi_reset.zig calls them through C externs.
+//! ra8_xspi_internal; xspi_reset.zig calls them through C externs.
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
@@ -44,17 +44,17 @@ fn instanceRegs(instance: u8) ?Regs {
 export fn ra8_xspi_flash_read_status(instance: u8, out_status: ?*u8) u16 {
     const out = out_status orelse {
         common.logError(tag, "out_status must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    const regs = instanceRegs(instance) orelse return common.k_ra8_err_null_ptr;
+    const regs = instanceRegs(instance) orelse return common.err_null_ptr;
     return cmd.readStatus(regs, out);
 }
 
 export fn ra8_xspi_flash_read_id(instance: u8, out_id: ?*u32) u16 {
     const out = out_id orelse {
         common.logError(tag, "out_id must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    const regs = instanceRegs(instance) orelse return common.k_ra8_err_null_ptr;
+    const regs = instanceRegs(instance) orelse return common.err_null_ptr;
     return cmd.readId(regs, out);
 }

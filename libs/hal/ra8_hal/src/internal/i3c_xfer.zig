@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! I3C private write and read in native mode (RA8FW-823, was part of
-//! ra8_i3c.c). Pure over a `regs` value; the exports live in
+//! ra8_i3c). Pure over a `regs` value; the exports live in
 //! src/i3c_xfer.zig.
 
 const ccc = @import("i3c_ccc.zig");

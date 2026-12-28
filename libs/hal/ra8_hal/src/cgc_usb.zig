@@ -24,29 +24,21 @@ const CgcOscsfRegs = struct {
         return common.waitEval(sysPtr(u8, off), iter, cond);
     }
 };
-fn priv_ra8_cgc_wait_oscsf_set(bit: u8) u16 {
+fn cgc_wait_oscsf_set(bit: u8) u16 {
     return cgc_mod.waitOscsf(CgcOscsfRegs{}, bit, true);
 }
-fn priv_ra8_cgc_wait_oscsf_clear(bit: u8) u16 {
+fn cgc_wait_oscsf_clear(bit: u8) u16 {
     return cgc_mod.waitOscsf(CgcOscsfRegs{}, bit, false);
 }
 
-var s_usb60ckcr_probe: u8 = 0;
-var s_pll2_status_probe: u8 = 0;
+var usb60ckcr_probe: u8 = 0;
+var pll2_status_probe: u8 = 0;
 
 const Mmio = struct {
-    pub fn read8(_: Mmio, off: usize) u8 {
-        return @as(*volatile u8, @ptrFromInt(cgc_usb.system_base + off)).*;
-    }
-    pub fn write8(_: Mmio, off: usize, val: u8) void {
-        @as(*volatile u8, @ptrFromInt(cgc_usb.system_base + off)).* = val;
-    }
-    pub fn write16(_: Mmio, off: usize, val: u16) void {
-        @as(*volatile u16, @ptrFromInt(cgc_usb.system_base + off)).* = val;
-    }
-    pub fn write32(_: Mmio, off: usize, val: u32) void {
-        @as(*volatile u32, @ptrFromInt(cgc_usb.system_base + off)).* = val;
-    }
+    pub const read8 = common.FixedMmio(cgc_usb.system_base).read8;
+    pub const write8 = common.FixedMmio(cgc_usb.system_base).write8;
+    pub const write16 = common.FixedMmio(cgc_usb.system_base).write16;
+    pub const write32 = common.FixedMmio(cgc_usb.system_base).write32;
     pub fn eval8(_: Mmio, off: usize, iter: u32, cond: bool) bool {
         const reg: *const volatile u8 = @ptrFromInt(cgc_usb.system_base + off);
         return common.waitEval(reg, iter, cond);
@@ -60,23 +52,15 @@ const Mmio = struct {
 
 const Ops = struct {
     pub fn waitOscsfSet(_: Ops, bit: u8) u16 {
-        return priv_ra8_cgc_wait_oscsf_set(bit);
+        return cgc_wait_oscsf_set(bit);
     }
     pub fn waitOscsfClear(_: Ops, bit: u8) u16 {
-        return priv_ra8_cgc_wait_oscsf_clear(bit);
+        return cgc_wait_oscsf_clear(bit);
     }
-    pub fn info(_: Ops, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) u16 {
@@ -91,7 +75,7 @@ export fn ra8_cgc_usbhs_pll_enable() u16 {
     return cgc_usb.usbhsPllEnable(
         Mmio{},
         Ops{},
-        @ptrCast(&s_usb60ckcr_probe),
-        @ptrCast(&s_pll2_status_probe),
+        @ptrCast(&usb60ckcr_probe),
+        @ptrCast(&pll2_status_probe),
     );
 }

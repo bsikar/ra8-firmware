@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Simple LIN on SCI (RA8FW-754), the logic half of ra8_sci_lin.h: PID
+//! Simple LIN on SCI (RA8FW-754), the logic half of ra8_sci_lin: PID
 //! parity, the classic and enhanced checksums, header and response checks,
 //! cfg validation and the mode programming sequence. Register access goes
 //! through a `hw` value so tests can record it (HUM 38.2.14 to 38.2.28).

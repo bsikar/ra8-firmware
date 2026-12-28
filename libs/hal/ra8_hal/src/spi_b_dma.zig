@@ -28,12 +28,8 @@ const Hw = struct {
     pub fn dmaRequest(_: Hw, req: *const dma.Request, out_channel: *u8) u16 {
         return ra8_dma_request(req, out_channel);
     }
-    pub fn logError(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn logErrorVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const logError = common.Log(tag).logError;
+    pub const logErrorVal = common.Log(tag).logErrorVal;
 };
 
 fn rxComplete(ctx: ?*anyopaque) callconv(.c) void {
@@ -49,13 +45,13 @@ export fn ra8_spi_read_dma(channel: u8, out_buf: ?[*]u8, len: u16, on_complete: 
     if (!dma.argsOk(channel, len)) {
         if (out_buf == null) {
             common.logError(tag, "spi_read_dma: out_buf");
-            return common.k_ra8_err_null_ptr;
+            return common.err_null_ptr;
         }
         if (out_dma_channel == null) {
             common.logError(tag, "spi_read_dma: out_dma_channel");
-            return common.k_ra8_err_null_ptr;
+            return common.err_null_ptr;
         }
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
     return dma.readDma(Hw{}, &rx_ctx[channel], channel, out_buf, len, on_complete, ctx, rxComplete, out_dma_channel);
 }

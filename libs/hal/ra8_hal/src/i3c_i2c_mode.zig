@@ -17,7 +17,7 @@ comptime {
     if (@sizeOf(PeripheralCfg) != 2) @compileError("peripheral cfg is 2 bytes");
 }
 
-extern var s_i3c_chan: [1]Chan;
+extern var ra8_i3c_chan: [1]Chan;
 extern fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16;
 extern fn ra8_i3c_i2c_scan(channel: u8, addr: u8, out_acked: ?*bool) u16;
 extern fn ra8_i3c_i2c_get_errors(channel: u8, out_mask: ?*u8) u16;
@@ -25,7 +25,7 @@ extern fn ra8_i3c_i2c_clear_errors(channel: u8) u16;
 extern fn ra8_i3c_i2c_abort(channel: u8) u16;
 
 fn guard(channel: u8) ?u16 {
-    return compat.guard(&s_i3c_chan, channel);
+    return compat.guard(&ra8_i3c_chan, channel);
 }
 
 export fn ra8_i3c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
@@ -58,12 +58,12 @@ export fn ra8_i3c_abort(channel: u8) u16 {
 export fn ra8_i3c_peripheral_open(channel: u8, cfg: ?*const PeripheralCfg) u16 {
     const c = cfg orelse {
         common.logError(tag, "peripheral_open: cfg");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (channel >= s_i3c_chan.len) return common.k_ra8_err_invalid_arg;
+    if (channel >= ra8_i3c_chan.len) return common.err_invalid_arg;
     const bcfg = PeripheralCfg{ .peripheral_addr_7b = c.peripheral_addr_7b, .general_call = c.general_call };
     const rc = hw_periph.open(channel, @ptrCast(&bcfg));
-    if (rc == common.k_ra8_ok) s_i3c_chan[channel] = .{ .initialized = true, .mode = compat.mode_i2c };
+    if (rc == common.ok) ra8_i3c_chan[channel] = .{ .initialized = true, .mode = compat.mode_i2c };
     return rc;
 }
 

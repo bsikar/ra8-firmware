@@ -19,27 +19,22 @@ fn chan(channel: u8) ?*volatile ev.Chan {
     return @ptrFromInt(tdc.channel_bases[channel]);
 }
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 export fn ra8_canfd_get_status(channel: u8, out_mask: ?*u32) u16 {
-    const out = out_mask orelse return nullPtr("out_mask must not be nullptr");
-    const c = chan(channel) orelse return nullPtr("channel out of range");
+    const out = out_mask orelse return common.nullPtr(tag, "out_mask must not be nullptr");
+    const c = chan(channel) orelse return common.nullPtr(tag, "channel out of range");
     out.* = ev.status(c);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_canfd_clear_status(channel: u8, mask: u32) u16 {
-    const c = chan(channel) orelse return nullPtr("channel out of range");
+    const c = chan(channel) orelse return common.nullPtr(tag, "channel out of range");
     ev.clear(c, mask);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_canfd_attach_handler(func: ?ev.EventFn, ctx: ?*anyopaque) u16 {
     handler = .{ .func = func, .ctx = ctx };
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_canfd_dispatch(channel: u8) void {

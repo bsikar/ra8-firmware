@@ -6,14 +6,14 @@
 
 const common = @import("hal_common.zig");
 const fg = @import("internal/fuelgauge.zig");
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_error = common.logError;
 
 const tag = "FUELGAUGE";
 
 fn nullPtr(msg: [:0]const u8) u16 {
     ra8_log_emit_error(tag, msg);
-    return k_ra8_err_null_ptr;
+    return val_err_null_ptr;
 }
 
 /// `ra8_err_t ra8_fuelgauge_open(ra8_fuelgauge_t* fg, const ra8_fuelgauge_cfg_t* cfg)`.

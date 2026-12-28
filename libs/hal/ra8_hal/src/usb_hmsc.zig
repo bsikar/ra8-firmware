@@ -31,15 +31,9 @@ const Ops = struct {
     pub fn bulkIn(_: Ops, speed: u8, pipe: u8, buf: ?[*]u8, max_len: u16, out_rx: ?*u16) u16 {
         return hw_bulk.bulkIn(speed, pipe, buf, max_len, out_rx);
     }
-    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_usb_hmsc_build_cbw(

@@ -8,7 +8,7 @@ const common = @import("hal_common.zig");
 const sd = @import("internal/sdcard.zig");
 
 const tag = "SDCARD";
-const ok = common.k_ra8_ok;
+const ok = common.ok;
 const bus_width_4bit: u8 = 4;
 
 /// ra8_sdcard_cfg_t.
@@ -42,11 +42,6 @@ fn logFailed(err: u16, msg: [:0]const u8) bool {
     common.logError(tag, msg);
     common.logErrorVal(tag, "Error", err);
     return true;
-}
-
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
 }
 
 const Host = struct {
@@ -91,8 +86,8 @@ fn negotiateWidth(instance: u8, width: u8, rca: u16) void {
 }
 
 export fn ra8_sdcard_init(cfg: ?*const Cfg) u16 {
-    const c = cfg orelse return nullPtr("cfg");
-    if (state.initialized) return common.k_ra8_err_invalid_state;
+    const c = cfg orelse return common.nullPtr(tag, "cfg");
+    if (state.initialized) return common.err_invalid_state;
     var on = Online{};
     const on_err = cardOnline(c.instance, &on);
     if (on_err != ok) return on_err;
@@ -111,36 +106,36 @@ export fn ra8_sdcard_init(cfg: ?*const Cfg) u16 {
 }
 
 fn checkRange(lba: u32, count: u32) u16 {
-    if (count == 0) return common.k_ra8_err_invalid_arg;
-    if (!state.initialized) return common.k_ra8_err_invalid_state;
-    if (!sd.rangeValid(lba, count, state.capacity_blocks)) return common.k_ra8_err_out_of_range;
+    if (count == 0) return common.err_invalid_arg;
+    if (!state.initialized) return common.err_invalid_state;
+    if (!sd.rangeValid(lba, count, state.capacity_blocks)) return common.err_out_of_range;
     return ok;
 }
 
 export fn ra8_sdcard_read_blocks(lba: u32, buf: ?[*]u8, count: u32) u16 {
-    const b = buf orelse return nullPtr("buf");
+    const b = buf orelse return common.nullPtr(tag, "buf");
     const err = checkRange(lba, count);
     if (err != ok) return err;
     return ra8_sdhi_read_block(state.instance, sd.cardAddress(state.kind, lba), b, count);
 }
 
 export fn ra8_sdcard_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) u16 {
-    const b = buf orelse return nullPtr("buf");
+    const b = buf orelse return common.nullPtr(tag, "buf");
     const err = checkRange(lba, count);
     if (err != ok) return err;
     return ra8_sdhi_write_block(state.instance, sd.cardAddress(state.kind, lba), b, count);
 }
 
 export fn ra8_sdcard_get_capacity(out_blocks: ?*u32) u16 {
-    const out = out_blocks orelse return nullPtr("out_blocks");
-    if (!state.initialized) return common.k_ra8_err_invalid_state;
+    const out = out_blocks orelse return common.nullPtr(tag, "out_blocks");
+    if (!state.initialized) return common.err_invalid_state;
     out.* = state.capacity_blocks;
     return ok;
 }
 
 export fn ra8_sdcard_get_type(out_type: ?*u8) u16 {
-    const out = out_type orelse return nullPtr("out_type");
-    if (!state.initialized) return common.k_ra8_err_invalid_state;
+    const out = out_type orelse return common.nullPtr(tag, "out_type");
+    if (!state.initialized) return common.err_invalid_state;
     out.* = state.kind;
     return ok;
 }
@@ -151,6 +146,6 @@ export fn ra8_sdcard_deinit() u16 {
     if (!state.initialized) return ok;
     const inst = state.instance;
     state = .{};
-    if (ra8_sdhi_deinit(inst) != ok) return common.k_ra8_err_invalid_state;
+    if (ra8_sdhi_deinit(inst) != ok) return common.err_invalid_state;
     return ok;
 }

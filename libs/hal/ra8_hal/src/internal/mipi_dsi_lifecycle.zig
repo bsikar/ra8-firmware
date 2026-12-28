@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI DSI-2 host lifecycle (RA8FW-645): init, deinit and module-stop
-//! entry/exit, the last part of ra8_mipi_dsi.c. Registers, module stop and
+//! entry/exit, the last part of ra8_mipi_dsi. Registers, module stop and
 //! logging go through a `dsi` ops value so host tests can use a fake
 //! register file; driver state goes through `State` pointers.
 
@@ -98,7 +98,7 @@ comptime {
     if (@offsetOf(Config, "timeouts") != 16) @compileError("timeouts offset");
 }
 
-/// Driver state shared with ra8_mipi_dsi_dispatch.c and the lane controls.
+/// Driver state shared with ra8_mipi_dsi_dispatch and the lane controls.
 pub const State = struct {
     initialized: *bool,
     continuous_clock: *bool,

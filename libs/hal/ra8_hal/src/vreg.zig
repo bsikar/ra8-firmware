@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the internal voltage regulator (RA8FW-788), which replaces
-//! ra8_vreg.c. Same 17 symbols, register write order, error codes and
+//! ra8_vreg. Same 17 symbols, register write order, error codes and
 //! log strings. Logic is in internal/vreg.zig.
 
 const common = @import("hal_common.zig");

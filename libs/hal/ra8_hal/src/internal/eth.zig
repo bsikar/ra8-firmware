@@ -44,8 +44,8 @@ pub const step_fail_1: u32 = 0x11;
 pub const step_fail_3: u32 = 0x13;
 pub const step_fail_4: u32 = 0x14;
 
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_err_invalid_arg: u16 = 0x103;
+pub const ok: u16 = 0;
+pub const err_invalid_arg: u16 = 0x103;
 
 /// Mirrors `REswmRegs`.
 pub const EswmRegs = extern struct {

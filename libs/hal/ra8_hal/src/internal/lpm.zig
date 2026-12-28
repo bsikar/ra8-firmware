@@ -3,7 +3,7 @@
 //!
 //! Low-power mode logic (RA8FW-792). Addresses are
 //! absolute so one Hw reaches SYSC, the ICU WUPEN pair and SCB SCR. Offsets
-//! and bits follow ra8_lpm_regs.h (HUM Ch 9.2, 11.2 and 14.2).
+//! and bits follow ra8_lpm_regs (HUM Ch 9.2, 11.2 and 14.2).
 
 pub const codes = struct {
     pub const ok: u16 = 0;

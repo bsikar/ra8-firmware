@@ -4,18 +4,18 @@
 //! HAL exports for the battery-backup security attribution
 //! (internal/bkup_security.zig, RA8FW-555). Built as its own object in
 //! libra8_hal.a (RA8FW-542). Log lines match the deleted
-//! ra8_bkup_security.c, including RA8_RETURN_ON_ERROR's message-then-
+//! ra8_bkup_security, including RA8_RETURN_ON_ERROR's message-then-
 //! "Error" pair.
 
 const common = @import("hal_common.zig");
 const sec = @import("internal/bkup_security.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_invalid_arg = common.err_invalid_arg;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_error = common.logError;
 const ra8_log_emit_error_val = common.logErrorVal;
 
-/// `g_bkup_tag` (src/ra8_bkup.c).
+/// `g_bkup_tag`.
 const tag = "BKUP";
 const null_msg = "security cfg must not be nullptr";
 
@@ -26,7 +26,7 @@ fn block() sec.Block {
 /// `RA8_RETURN_ON_ERROR` with invalid_arg.
 fn logReturn(msg: [:0]const u8) void {
     ra8_log_emit_error(tag, msg);
-    ra8_log_emit_error_val(tag, "Error", k_ra8_err_invalid_arg);
+    ra8_log_emit_error_val(tag, "Error", val_err_invalid_arg);
 }
 
 /// The inner per-boundary line the C validator logged, if any.
@@ -43,22 +43,22 @@ fn innerMessage(err: sec.Error) ?[:0]const u8 {
 pub fn ra8_bkup_security_apply(cfg: ?*const sec.Config) u16 {
     const c = cfg orelse {
         ra8_log_emit_error(tag, null_msg);
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     sec.apply(block(), c.*) catch |err| {
         if (innerMessage(err)) |msg| logReturn(msg);
         logReturn("security_apply: cfg bad");
-        return k_ra8_err_invalid_arg;
+        return val_err_invalid_arg;
     };
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_bkup_security_get(ra8_bkup_security_config_t* cfg)`.
 pub fn ra8_bkup_security_get(cfg: ?*sec.Config) u16 {
     const c = cfg orelse {
         ra8_log_emit_error(tag, null_msg);
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     c.* = sec.get(block());
-    return k_ra8_ok;
+    return val_ok;
 }

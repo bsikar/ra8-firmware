@@ -32,14 +32,7 @@ var state: [gpt.channel_count]State = @splat(.{});
 var phase = ThreePhase{};
 var clock_on = false;
 
-const Hw = struct {
-    pub fn read32(_: Hw, a: usize) u32 {
-        return @as(*volatile u32, @ptrFromInt(a)).*;
-    }
-    pub fn write32(_: Hw, a: usize, v: u32) void {
-        @as(*volatile u32, @ptrFromInt(a)).* = v;
-    }
-};
+const Hw = common.AbsMmio;
 
 const hw = Hw{};
 
