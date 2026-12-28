@@ -93,8 +93,8 @@ const ra8_sdmmc_spi_bind_fs_backend = sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend;
 inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u32 {
     return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
 }
-inline fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u32 {
-    return fs.abi.ra8_fs_open(handle, path, mode, @ptrCast(@alignCast(out_file)));
+inline fn ra8_fs_open(handle: ?*anyopaque, path: [:0]const u8, mode: u8, out_file: *?*anyopaque) u32 {
+    return fs.abi.ra8_fs_open(handle, path.ptr, mode, @ptrCast(@alignCast(out_file)));
 }
 inline fn ra8_fs_close(file: ?*anyopaque) u32 {
     return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);

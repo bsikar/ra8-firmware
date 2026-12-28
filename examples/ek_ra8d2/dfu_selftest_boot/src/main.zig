@@ -5,7 +5,7 @@ const rot = @import("ra8_rot");
 const dfu = @import("ra8_dfu");
 const usb_pal = @import("ra8_usb_pal");
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_err_hw_timeout: Ra8Err = 0x0203;
 const k_ra8_err_crc_mismatch: Ra8Err = 0x0405;
@@ -302,12 +302,6 @@ fn dfu_print(text: []const u8) Ra8Err {
     return board.console.write(text[0..len]);
 }
 
-fn dfu_print_cstr(text: [*:0]const u8) Ra8Err {
-    var len: usize = 0;
-    while (len < k_dfu_print_cap and text[len] != 0) : (len += 1) {}
-    return board.console.write(text[0..len]);
-}
-
 fn dfu_print_hex(value: u32, digits: u8) Ra8Err {
     var out: [k_dfu_hex_chars_u32]u8 = @splat(0);
     const width: u8 = if (digits > k_dfu_hex_chars_u32) k_dfu_hex_chars_u32 else digits;
@@ -319,10 +313,10 @@ fn dfu_print_hex(value: u32, digits: u8) Ra8Err {
     return board.console.write(out[0..width]);
 }
 
-fn dfu_print_fail(what: [*:0]const u8, err: Ra8Err) Ra8Err {
+fn dfu_print_fail(what: []const u8, err: Ra8Err) Ra8Err {
     var e = dfu_print("ra8d2 dfu: FAIL ");
     if (e != k_ra8_ok) return e;
-    e = dfu_print_cstr(what);
+    e = dfu_print(what);
     if (e != k_ra8_ok) return e;
     e = dfu_print(" err=0x");
     if (e != k_ra8_ok) return e;

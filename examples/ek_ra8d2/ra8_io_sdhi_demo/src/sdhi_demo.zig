@@ -65,17 +65,17 @@ inline fn ra8_io_blockdev_sdhi_init(bd: ?*Blockdev) i32 {
 inline fn ra8_io_blockdev_as_fs_backend(bd: ?*const Blockdev, out: ?*FsBackend) i32 {
     return @intCast(io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(bd), out));
 }
-inline fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*anyopaque) i32 {
-    return @intCast(io.abi.ra8_io_vfs_mount(name, mount));
+inline fn ra8_io_vfs_mount(name: [:0]const u8, mount: ?*anyopaque) i32 {
+    return @intCast(io.abi.ra8_io_vfs_mount(name.ptr, mount));
 }
-inline fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) i32 {
-    return @intCast(io.abi.ra8_io_vfs_listdir(path, @ptrCast(cb), ctx));
+inline fn ra8_io_vfs_listdir(path: [:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) i32 {
+    return @intCast(io.abi.ra8_io_vfs_listdir(path.ptr, @ptrCast(cb), ctx));
 }
-inline fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) i32 {
-    return @intCast(io.abi.ra8_io_vfs_mkdir(path));
+inline fn ra8_io_vfs_mkdir(path: [:0]const u8) i32 {
+    return @intCast(io.abi.ra8_io_vfs_mkdir(path.ptr));
 }
-inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) i32 {
-    return @intCast(io.abi.ra8_io_vfs_open(path, mode, out_file));
+inline fn ra8_io_vfs_open(path: [:0]const u8, mode: u8, out_file: ?*?*anyopaque) i32 {
+    return @intCast(io.abi.ra8_io_vfs_open(path.ptr, mode, out_file));
 }
 inline fn ra8_fs_format(backend: ?*const FsBackend, opts: ?*const FormatOpts) u16 {
     return fs.abi.ra8_fs_format(@ptrCast(backend), @ptrCast(opts));
@@ -141,7 +141,7 @@ fn listdirEntryCb(
     // Skip FAT volume-label metadata entries (ATTR_VOLUME_ID = 0x08).
     if ((attr & fs_attr_volume_id) != 0) return;
     const entry_name = name orelse return;
-    const name_slice = std.mem.span(entry_name);
+    const name_slice = std.mem.sliceTo(entry_name, 0);
     var dec_buf: [20]u8 = undefined;
     const size_slice = formatU64(&dec_buf, size);
 
@@ -209,13 +209,13 @@ fn listRootDir() u16 {
     return if (rc == 0) ok else ioErr(rc);
 }
 
-fn ensureDir(path: [*:0]const u8) u16 {
+fn ensureDir(path: [:0]const u8) u16 {
     const rc = ra8_io_vfs_mkdir(path);
     if (rc == 0 or rc == err_exists) return ok;
     return ioErr(rc);
 }
 
-fn writePayload(path: [*:0]const u8) u16 {
+fn writePayload(path: [:0]const u8) u16 {
     var wf: ?*anyopaque = null;
     const open_rc = ra8_io_vfs_open(path, fs_mode_write, &wf);
     if (open_rc != 0) return ioErr(open_rc);
@@ -225,7 +225,7 @@ fn writePayload(path: [*:0]const u8) u16 {
     return if (w_err != ok) w_err else c_err;
 }
 
-fn readAndVerify(path: [*:0]const u8) u16 {
+fn readAndVerify(path: [:0]const u8) u16 {
     var rf: ?*anyopaque = null;
     const open_rc = ra8_io_vfs_open(path, fs_mode_read, &rf);
     if (open_rc != 0) return ioErr(open_rc);

@@ -171,12 +171,12 @@ fn modemParseLastUint(line: [*]const u8, out: *u32) bool {
     return found;
 }
 
-fn modemLineContains(line: [*]const u8, needle: [*:0]const u8) bool {
+fn modemLineContains(line: [*]const u8, needle: []const u8) bool {
     var i: usize = 0;
     while (i < k_modem_scan_max and line[i] != 0) : (i += 1) {
         var j: usize = 0;
-        while (j < k_modem_scan_max and needle[j] != 0 and line[i + j] == needle[j]) : (j += 1) {}
-        if (needle[j] == 0) return true;
+        while (j < needle.len and j < k_modem_scan_max and line[i + j] == needle[j]) : (j += 1) {}
+        if (j == needle.len) return true;
     }
     return false;
 }
@@ -297,12 +297,12 @@ fn modemBind(line_buf: [*]u8, line_buf_len: u16) u16 {
     return fw_modem_at_register_unsolicited_handler("+CREG:", modemOnCregUrc, null);
 }
 
-fn modemCmdOk(cmd: [*:0]const u8) u16 {
-    return fw_modem_at_send_cmd(cmd, null, k_modem_cmd_timeout_ms);
+fn modemCmdOk(cmd: [:0]const u8) u16 {
+    return fw_modem_at_send_cmd(cmd.ptr, null, k_modem_cmd_timeout_ms);
 }
 
-fn modemQuery(cmd: [*:0]const u8, buf: [*]u8, cap: usize) u16 {
-    return fw_modem_at_send_cmd_capture(cmd, buf, cap, k_modem_cmd_timeout_ms);
+fn modemQuery(cmd: [:0]const u8, buf: [*]u8, cap: usize) u16 {
+    return fw_modem_at_send_cmd_capture(cmd.ptr, buf, cap, k_modem_cmd_timeout_ms);
 }
 
 fn modemFail(step: []const u8) noreturn {

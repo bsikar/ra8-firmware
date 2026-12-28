@@ -395,7 +395,7 @@ test "rsip backend selection" {
     try testing.expectEqual(@as(c.Ra8RsipBackend, c.k_ra8_rsip_backend_unsupported), c.ra8_rsip_get_backend(c.k_ra8_rsip_op_aes));
     try testing.expectEqual(@as(c.Ra8RsipBackend, c.k_ra8_rsip_backend_unsupported), c.ra8_rsip_get_backend(c.k_ra8_rsip_op_ecdsa));
 
-    try testing.expectEqualStrings("software", std.mem.span(c.ra8_rsip_backend_name(c.k_ra8_rsip_backend_software)));
-    try testing.expectEqualStrings("hardware", std.mem.span(c.ra8_rsip_backend_name(c.k_ra8_rsip_backend_hardware)));
-    try testing.expectEqualStrings("unsupported", std.mem.span(c.ra8_rsip_backend_name(c.k_ra8_rsip_backend_unsupported)));
+    try testing.expectEqualStrings("software", std.mem.sliceTo(c.ra8_rsip_backend_name(c.k_ra8_rsip_backend_software), 0));
+    try testing.expectEqualStrings("hardware", std.mem.sliceTo(c.ra8_rsip_backend_name(c.k_ra8_rsip_backend_hardware), 0));
+    try testing.expectEqualStrings("unsupported", std.mem.sliceTo(c.ra8_rsip_backend_name(c.k_ra8_rsip_backend_unsupported), 0));
 }

@@ -12,7 +12,7 @@ const erased_word: lx.ULONG = ~@as(lx.ULONG, 0);
 
 var s_fake_backing: [total_words]lx.ULONG = @splat(0);
 var s_fake_sector_buf: [lx.k_lx_nor_sector_size]lx.ULONG = @splat(0);
-var s_fake_fail_writes: c_uint = 0;
+var s_fake_fail_writes: u32 = 0;
 
 fn internalRead(flash_address: ?*lx.ULONG, destination: ?*lx.ULONG, words: lx.ULONG) callconv(.c) lx.UINT {
     const src_ptr: [*]lx.ULONG = @ptrCast(flash_address orelse return lx.k_lx_error);
@@ -65,7 +65,7 @@ fn internalBlockErasedVerify(block: lx.ULONG) callconv(.c) lx.UINT {
     return lx.k_lx_success;
 }
 
-export fn lx_nor_fake_ram_init(nor_flash: ?*lx.LX_NOR_FLASH) callconv(.c) c_uint {
+export fn lx_nor_fake_ram_init(nor_flash: ?*lx.LX_NOR_FLASH) callconv(.c) lx.UINT {
     const nf = nor_flash orelse return lx.k_lx_error;
     nf.lx_nor_flash_base_address = &s_fake_backing;
     nf.lx_nor_flash_total_blocks = total_blocks;
@@ -85,6 +85,6 @@ export fn lx_nor_fake_ram_wipe() callconv(.c) void {
     }
 }
 
-export fn lx_nor_fake_ram_fail_writes(count: c_uint) callconv(.c) void {
+export fn lx_nor_fake_ram_fail_writes(count: lx.UINT) callconv(.c) void {
     s_fake_fail_writes = count;
 }

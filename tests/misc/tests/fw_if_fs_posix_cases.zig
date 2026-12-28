@@ -147,7 +147,7 @@ const s_posix_symlink_vectors = [_]PosixSymlinkVector{
 
 fn formatPath(out: *[k_posix_test_path_bytes:0]u8, root: [*:0]const u8, suffix: []const u8) !void {
     const slice = std.fmt.bufPrint(out[0 .. k_posix_test_path_bytes - 1], "{s}/{s}", .{
-        std.mem.span(root),
+        std.mem.sliceTo(root, 0),
         suffix,
     }) catch return error.PathTooLong;
     out[slice.len] = 0;

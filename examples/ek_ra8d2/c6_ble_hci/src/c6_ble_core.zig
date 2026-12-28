@@ -253,6 +253,3 @@ pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResul
     }
     return out.passed;
 }
-
-pub const c6_ble_result_t = C6BleResult;
-pub const c6_ble_run_cfg_t = C6BleRunCfg;

@@ -164,12 +164,12 @@ fn printLease(lease: *const core.Ra8WifiLease) void {
 
 fn report(res: *const core.WifiHalResult, joined: bool) bool {
     console.wifi_hal_puts("wifi_hal: init=");
-    console.wifi_hal_puts(core_fw.errToStr(res.init_err));
+    console.wifi_hal_puts(core_fw.err.toStr(res.init_err));
     console.wifi_hal_puts("\r\n");
     if (!res.init_ok) return false;
     if (!res.associated) {
         console.wifi_hal_puts("wifi_hal: FAIL association did not complete connect=");
-        console.wifi_hal_puts(core_fw.errToStr(res.connect_err));
+        console.wifi_hal_puts(core_fw.err.toStr(res.connect_err));
         console.wifi_hal_puts("\r\n");
         return false;
     }
@@ -180,7 +180,7 @@ fn report(res: *const core.WifiHalResult, joined: bool) bool {
     console.wifi_hal_puts("\r\n");
     if (!res.ip_bound) {
         console.wifi_hal_puts("wifi_hal: FAIL dhcp did not bind err=");
-        console.wifi_hal_puts(core_fw.errToStr(res.ip_err));
+        console.wifi_hal_puts(core_fw.err.toStr(res.ip_err));
         console.wifi_hal_puts("\r\n");
         return false;
     }
@@ -207,7 +207,7 @@ fn scanAndLog() void {
     const made = makeCfg(&cfg);
     if (made != k_ra8_ok) {
         console.wifi_hal_puts("wifi_scan: FAIL transport setup err=");
-        console.wifi_hal_puts(core_fw.errToStr(made));
+        console.wifi_hal_puts(core_fw.err.toStr(made));
         console.wifi_hal_puts("\r\n");
         return;
     }
@@ -220,9 +220,9 @@ fn scanAndLog() void {
     var res = core.WifiHalScanResult{};
     if (!core.wifi_hal_scan_run(&scfg, &res)) {
         console.wifi_hal_puts("wifi_scan: FAIL init=");
-        console.wifi_hal_puts(core_fw.errToStr(res.init_err));
+        console.wifi_hal_puts(core_fw.err.toStr(res.init_err));
         console.wifi_hal_puts(" scan=");
-        console.wifi_hal_puts(core_fw.errToStr(res.scan_err));
+        console.wifi_hal_puts(core_fw.err.toStr(res.scan_err));
         console.wifi_hal_puts("\r\n");
         return;
     }
@@ -247,7 +247,7 @@ fn wifiHalRun(credentials: *const Ra8NetCredentials) bool {
     const made = makeCfg(&cfg);
     if (made != k_ra8_ok) {
         console.wifi_hal_puts("wifi_hal: FAIL transport setup err=");
-        console.wifi_hal_puts(core_fw.errToStr(made));
+        console.wifi_hal_puts(core_fw.err.toStr(made));
         console.wifi_hal_puts("\r\n");
         return false;
     }
@@ -266,7 +266,7 @@ fn wifiHalRun(credentials: *const Ra8NetCredentials) bool {
 fn workerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     console.wifi_hal_puts("wifi_hal: port_init=");
-    console.wifi_hal_puts(core_fw.errToStr(s_init_err));
+    console.wifi_hal_puts(core_fw.err.toStr(s_init_err));
     console.wifi_hal_puts("\r\n");
     if (s_init_err != k_ra8_ok) {
         console.wifi_hal_puts("wifi_hal: FAIL port init failed -- no transaction attempted\r\n");
@@ -279,7 +279,7 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
     const provisioned = ra8_net_provision_receive(&s_provision_uart, k_ra8_net_provision_timeout_ms, &credentials);
     if (provisioned != k_ra8_ok) {
         console.wifi_hal_puts("wifi_hal: FAIL runtime provisioning err=");
-        console.wifi_hal_puts(core_fw.errToStr(provisioned));
+        console.wifi_hal_puts(core_fw.err.toStr(provisioned));
         console.wifi_hal_puts("\r\n");
         ra8_net_provision_clear(&credentials);
         console.wifi_hal_puts(&core.k_wifi_hal_fail_line);

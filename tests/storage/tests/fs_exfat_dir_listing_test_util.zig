@@ -21,7 +21,7 @@ pub fn forC(comptime C: type) type {
         pub fn internal_name_cb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
             const listing: *NameCtx = @ptrCast(@alignCast(ctx orelse return));
             if (listing.count < k_exfat_listing_cap) {
-                const src = std.mem.span(name orelse return);
+                const src = std.mem.sliceTo(name orelse return, 0);
                 const copy_len = @min(src.len, k_exfat_listing_name_cap - 1);
                 @memcpy(listing.names[listing.count][0..copy_len], src[0..copy_len]);
                 listing.names[listing.count][copy_len] = 0;
@@ -31,27 +31,25 @@ pub fn forC(comptime C: type) type {
             listing.count += 1;
         }
 
-        pub fn internal_list_names(h: ?*C.Ra8FsMount, path: [*:0]const u8, out: *NameCtx) u32 {
+        pub fn internal_list_names(h: ?*C.Ra8FsMount, path: [:0]const u8, out: *NameCtx) u32 {
             out.* = .{};
-            if (C.ra8_fs_listdir(h, path, @ptrCast(&internal_name_cb), out) != C.k_ra8_ok) @panic("listdir failed");
+            if (C.ra8_fs_listdir(h, path.ptr, @ptrCast(&internal_name_cb), out) != C.k_ra8_ok) @panic("listdir failed");
             return out.count;
         }
 
-        pub fn internal_has_dir(ctx: *const NameCtx, name: [*:0]const u8) u8 {
-            const want = std.mem.span(name);
+        pub fn internal_has_dir(ctx: *const NameCtx, name: []const u8) u8 {
             var i: u32 = 0;
             while (i < ctx.count) : (i += 1) {
-                if (!std.mem.eql(u8, std.mem.sliceTo(&ctx.names[i], 0), want)) continue;
+                if (!std.mem.eql(u8, std.mem.sliceTo(&ctx.names[i], 0), name)) continue;
                 return if ((ctx.attrs[i] & k_exfat_listing_attr_directory) != 0) 1 else 0;
             }
             return 0;
         }
 
-        pub fn internal_has_file(ctx: *const NameCtx, name: [*:0]const u8) u8 {
-            const want = std.mem.span(name);
+        pub fn internal_has_file(ctx: *const NameCtx, name: []const u8) u8 {
             var i: u32 = 0;
             while (i < ctx.count) : (i += 1) {
-                if (!std.mem.eql(u8, std.mem.sliceTo(&ctx.names[i], 0), want)) continue;
+                if (!std.mem.eql(u8, std.mem.sliceTo(&ctx.names[i], 0), name)) continue;
                 return if ((ctx.attrs[i] & k_exfat_listing_attr_directory) == 0) 1 else 0;
             }
             return 0;

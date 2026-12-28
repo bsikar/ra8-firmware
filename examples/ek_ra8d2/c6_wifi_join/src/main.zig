@@ -207,9 +207,9 @@ fn c6JoinReportFault(what: [:0]const u8, err: u16) void {
     var fault = Ra8C6linkFault{};
     _ = fw_c6link_last_fault(&s_link, &fault);
     con.c6_join_puts("c6_join: FAIL ");
-    con.c6_join_puts(what.ptr);
+    con.c6_join_puts(what);
     con.c6_join_puts(" err=");
-    con.c6_join_puts(core.errToStr(err));
+    con.c6_join_puts(core.err.toStr(err));
     con.c6_join_puts("\r\n");
 }
 
@@ -228,7 +228,7 @@ fn c6JoinOpenLink() u16 {
 fn c6JoinPhaseReady(out: *Ra8C6linkFwVersion) bool {
     const opened = c6JoinOpenLink();
     con.c6_join_puts("c6_join: link_open=");
-    con.c6_join_puts(core.errToStr(opened));
+    con.c6_join_puts(core.err.toStr(opened));
     con.c6_join_puts("\r\n");
     if (opened != k_ra8_ok) return false;
 
@@ -303,7 +303,7 @@ fn c6JoinPhaseIp(mac: *const con.Ra8C6linkMac) bool {
     const up = net.c6_join_net_up(&s_link, mac, &lease);
     if (up != k_ra8_ok) {
         con.c6_join_puts("c6_join: FAIL dhcp did not bind err=");
-        con.c6_join_puts(core.errToStr(up));
+        con.c6_join_puts(core.err.toStr(up));
         con.c6_join_puts("\r\n");
         return false;
     }
@@ -332,7 +332,7 @@ fn c6JoinHeartbeat(passed: bool) noreturn {
 fn c6JoinWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_join_puts("c6_join: port_init=");
-    con.c6_join_puts(core.errToStr(s_init_err));
+    con.c6_join_puts(core.err.toStr(s_init_err));
     con.c6_join_puts("\r\n");
     if (s_init_err != k_ra8_ok) {
         con.c6_join_puts("c6_join: FAIL port init failed -- no transaction attempted\r\n");
@@ -344,7 +344,7 @@ fn c6JoinWorkerEntry(thread_input: u32) callconv(.c) void {
     const provisioned = ra8_net_provision_receive(&s_provision_uart, k_ra8_net_provision_timeout_ms, &credentials);
     if (provisioned != k_ra8_ok) {
         con.c6_join_puts("c6_join: FAIL runtime provisioning err=");
-        con.c6_join_puts(core.errToStr(provisioned));
+        con.c6_join_puts(core.err.toStr(provisioned));
         con.c6_join_puts("\r\n");
         ra8_net_provision_clear(&credentials);
         c6JoinHeartbeat(false);

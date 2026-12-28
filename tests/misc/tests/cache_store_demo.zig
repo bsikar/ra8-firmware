@@ -19,7 +19,7 @@ var s_index: [k_t_demo_index_cap]c.FwCacheStoreEntry =
 var s_staging: [k_t_demo_staging_bytes]u8 = @splat(0);
 var s_scratch: [k_t_demo_scratch_bytes]u8 = @splat(0);
 
-fn tDemoCfg() demo.cache_store_demo_cfg_t {
+fn tDemoCfg() demo.CacheStoreDemoCfg {
     return .{
         .nor_flash = @ptrCast(&s_flash),
         .nor_driver_init = &demo.lx.lx_nor_ram_init,
@@ -44,7 +44,7 @@ test "cache_store demo end to end" {
 
     demo.lx.lx_nor_ram_wipe();
     const cfg = tDemoCfg();
-    var res = std.mem.zeroes(demo.cache_store_demo_result_t);
+    var res = std.mem.zeroes(demo.CacheStoreDemoResult);
     try std.testing.expectEqual(c.k_ra8_ok, demo.cache_store_demo_run(&cfg, &res));
     try std.testing.expectEqual(demo.k_cache_store_demo_ok, res.status);
     try std.testing.expectEqual(demo.k_cache_store_demo_stage_persisted, res.last_stage);
@@ -60,7 +60,7 @@ test "cache_store demo re-runnable" {
 
     demo.lx.lx_nor_ram_wipe();
     const cfg = tDemoCfg();
-    var res = std.mem.zeroes(demo.cache_store_demo_result_t);
+    var res = std.mem.zeroes(demo.CacheStoreDemoResult);
     try std.testing.expectEqual(c.k_ra8_ok, demo.cache_store_demo_run(&cfg, &res));
     try std.testing.expectEqual(demo.k_cache_store_demo_ok, res.status);
     try std.testing.expectEqual(k_t_demo_survivors, res.survivors);
@@ -71,7 +71,7 @@ test "cache_store demo arg guards" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     const cfg = tDemoCfg();
-    var res = std.mem.zeroes(demo.cache_store_demo_result_t);
+    var res = std.mem.zeroes(demo.CacheStoreDemoResult);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, demo.cache_store_demo_run(null, &res));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, demo.cache_store_demo_run(&cfg, null));
 }

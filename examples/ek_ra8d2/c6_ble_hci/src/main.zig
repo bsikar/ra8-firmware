@@ -124,7 +124,7 @@ fn reportResult(res: *const core.C6BleResult) void {
     }
     const fail_err = if (!res.link_opened) res.open_err else if (!res.ready_ok) res.ready_err else res.cmd_err;
     console.c6_ble_puts("c6_ble: FAIL err=");
-    console.c6_ble_puts(core_fw.errToStr(fail_err));
+    console.c6_ble_puts(core_fw.err.toStr(fail_err));
     console.c6_ble_puts(" hci_status=0x");
     console.c6_ble_put_hex(res.hci_status, 2);
     console.c6_ble_puts("\r\n");
@@ -133,7 +133,7 @@ fn reportResult(res: *const core.C6BleResult) void {
 fn workerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     console.c6_ble_puts("c6_ble: port_init=");
-    console.c6_ble_puts(core_fw.errToStr(s_init_err));
+    console.c6_ble_puts(core_fw.err.toStr(s_init_err));
     console.c6_ble_puts("\r\n");
     if (s_init_err != k_ra8_ok) {
         console.c6_ble_puts("c6_ble: FAIL port init failed -- no HCI frame sent\r\n");
@@ -152,7 +152,7 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
     const bound = ra8_esp_hosted_c6link_bind(&rcfg.transport);
     if (bound != k_ra8_ok) {
         console.c6_ble_puts("c6_ble: FAIL transport bind err=");
-        console.c6_ble_puts(core_fw.errToStr(bound));
+        console.c6_ble_puts(core_fw.err.toStr(bound));
         console.c6_ble_puts("\r\n");
         heartbeat(false);
         return;

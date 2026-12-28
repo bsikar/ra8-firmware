@@ -1,4 +1,4 @@
-const Ulong = c_ulong;
+const Ulong = usize;
 
 const k_lx_success: u32 = 0;
 const k_lx_error: u32 = 1;

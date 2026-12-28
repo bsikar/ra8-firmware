@@ -96,7 +96,7 @@ fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
     s_script.wait_calls += 1;
 }
 
-fn makeCfg(link: *c.FwC6link) ble_hci.c6_ble_run_cfg_t {
+fn makeCfg(link: *c.FwC6link) ble_hci.C6BleRunCfg {
     var transport = std.mem.zeroes(c.FwC6linkTransport);
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
@@ -121,7 +121,7 @@ fn makeCfg(link: *c.FwC6link) ble_hci.c6_ble_run_cfg_t {
 test "c6_ble_hci happy path sends HCI sequence and enables adv" {
     var link = std.mem.zeroes(c.FwC6link);
     const cfg = makeCfg(&link);
-    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
+    var res = std.mem.zeroes(ble_hci.C6BleResult);
 
     try std.testing.expect(ble_hci.c6_ble_hci_run(&cfg, &res));
     try std.testing.expect(res.link_opened);
@@ -156,7 +156,7 @@ test "c6_ble_hci happy path sends HCI sequence and enables adv" {
 test "c6_ble_hci stops cleanly on non-zero HCI Command Complete status" {
     var link = std.mem.zeroes(c.FwC6link);
     const cfg = makeCfg(&link);
-    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
+    var res = std.mem.zeroes(ble_hci.C6BleResult);
 
     s_script.fail_opcode = @intCast(ble_hci.k_c6_ble_op_le_adv_data);
     s_script.fail_status = k_test_hci_cmd_disallowed;
@@ -176,7 +176,7 @@ test "c6_ble_hci stops cleanly on non-zero HCI Command Complete status" {
 test "c6_ble_hci reports timeout when HCI Command Complete never arrives" {
     var link = std.mem.zeroes(c.FwC6link);
     const cfg = makeCfg(&link);
-    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
+    var res = std.mem.zeroes(ble_hci.C6BleResult);
 
     s_script.drop_opcode = @intCast(ble_hci.k_c6_ble_op_reset);
 
@@ -192,7 +192,7 @@ test "c6_ble_hci reports timeout when HCI Command Complete never arrives" {
 test "c6_ble_hci rejects null arguments and mute link" {
     try std.testing.expect(!ble_hci.c6_ble_hci_run(null, null));
 
-    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
+    var res = std.mem.zeroes(ble_hci.C6BleResult);
     try std.testing.expect(!ble_hci.c6_ble_hci_run(null, &res));
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), res.open_err);
 

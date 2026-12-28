@@ -8,7 +8,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-pub const Ra8Err = core.ra8_err_t;
+pub const Ra8Err = core.err.Err;
 pub const ULONG = usize;
 pub const UINT = u32;
 pub const CHAR = u8;

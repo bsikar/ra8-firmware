@@ -103,9 +103,9 @@ fn freeClusters(h: *c.Ra8FsMount) !u32 {
     return sp.free_clusters;
 }
 
-fn writeFile(h: *c.Ra8FsMount, name: ?[*:0]const u8, len: u32) !void {
+fn writeFile(h: *c.Ra8FsMount, name: [:0]const u8, len: u32) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_write, &f));
     var buf: [k_ftr_block_size]u8 = @splat(0);
     var done: u32 = 0;
     while (done < len) {
@@ -119,9 +119,9 @@ fn writeFile(h: *c.Ra8FsMount, name: ?[*:0]const u8, len: u32) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn expectPatternThenZero(h: *c.Ra8FsMount, name: ?[*:0]const u8, total: u32, pat_end: u32) !void {
+fn expectPatternThenZero(h: *c.Ra8FsMount, name: [:0]const u8, total: u32, pat_end: u32) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_read, &f));
     var size: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &size));
     try std.testing.expectEqual(@as(u64, total), size);
@@ -142,9 +142,9 @@ fn expectPatternThenZero(h: *c.Ra8FsMount, name: ?[*:0]const u8, total: u32, pat
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn truncateNamed(h: *c.Ra8FsMount, name: ?[*:0]const u8, size: u32) !void {
+fn truncateNamed(h: *c.Ra8FsMount, name: [:0]const u8, size: u32) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_append, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_truncate(f, size));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }

@@ -203,8 +203,8 @@ inline fn ra8_io_spi_bus_bind_spi_b(bus: *Ra8IoSpiBus, channel: u8) i32 {
 inline fn ra8_io_spi_bus_as_ops(bus: *const Ra8IoSpiBus, out: *Ra8SpiBusOps) i32 {
     return @intCast(io.abi.ra8_io_spi_bus_as_ops(bus, out));
 }
-inline fn ra8_epaper_waveform_cfg_for_lut(lut: [*:0]const u8, out_cfg: *Ra8EpaperWaveformCfg) i32 {
-    return @intCast(hal.epaper.ra8_epaper_waveform_cfg_for_lut(lut, @ptrCast(out_cfg)));
+inline fn ra8_epaper_waveform_cfg_for_lut(lut: [:0]const u8, out_cfg: *Ra8EpaperWaveformCfg) i32 {
+    return @intCast(hal.epaper.ra8_epaper_waveform_cfg_for_lut(lut.ptr, @ptrCast(out_cfg)));
 }
 inline fn ra8_epaper_get_vcom(out_mv: *u16) i32 {
     return @intCast(hal.epaper.ra8_epaper_get_vcom(out_mv));

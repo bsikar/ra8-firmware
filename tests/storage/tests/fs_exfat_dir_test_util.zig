@@ -60,12 +60,11 @@ pub fn forC(comptime C: type) type {
             return hi +% (cs >> 1) +% @as(u16, b);
         }
 
-        pub fn internal_chk_fail(chk: *ExfatChk, msg: [*:0]const u8) void {
+        pub fn internal_chk_fail(chk: *ExfatChk, msg: []const u8) void {
             if (chk.ok == 0) return;
             chk.ok = 0;
-            const src = std.mem.span(msg);
-            const copy_len = @min(src.len, chk.msg.len - 1);
-            @memcpy(chk.msg[0..copy_len], src[0..copy_len]);
+            const copy_len = @min(msg.len, chk.msg.len - 1);
+            @memcpy(chk.msg[0..copy_len], msg[0..copy_len]);
             chk.msg[copy_len] = 0;
         }
 

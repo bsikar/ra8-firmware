@@ -43,8 +43,8 @@ const k_ra8_board_sw1: u8 = 0;
 const k_ra8_board_sw2: u8 = 1;
 
 const WaContent = struct {
-    title: [*:0]const u8 = "",
-    lines: []const [*:0]const u8 = &.{},
+    title: [:0]const u8 = "",
+    lines: []const [:0]const u8 = &.{},
     bg: u32 = 0,
 };
 
@@ -73,20 +73,20 @@ var s_display: ?*anyopaque = null;
 var s_was_sw1: bool = false;
 var s_was_sw2: bool = false;
 
-const k_lib_lines = [_][*:0]const u8{
+const k_lib_lines = [_][:0]const u8{
     "The Time Machine        H. G. Wells",
     "Frankenstein            M. Shelley",
     "Pride and Prejudice     J. Austen",
     "Open with SW2; browse with SW1/SW2.",
 };
-const k_rdr_lines = [_][*:0]const u8{
+const k_rdr_lines = [_][:0]const u8{
     "Chapter 1",
     "The Time Traveller (for so it will be",
     "convenient to speak of him) was",
     "expounding a recondite matter to us.",
     "                              page 1/214",
 };
-const k_set_lines = [_][*:0]const u8{
+const k_set_lines = [_][:0]const u8{
     "Refresh cadence   fast (A2)",
     "Margins           normal",
     "Font              8x16 mono",
@@ -162,10 +162,10 @@ fn contentRender(w_opt: ?*abi.Widget) callconv(.c) void {
     _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, c.bg, true);
     const tx = w.rect.x + k_pad;
     var ty = w.rect.y + k_pad;
-    _ = abi.fw_gfx_text_out(tx, ty, c.title, &abi.fw_gfx_font_8x16, k_col_text, c.bg);
+    _ = abi.fw_gfx_text_out(tx, ty, c.title.ptr, &abi.fw_gfx_font_8x16, k_col_text, c.bg);
     ty += k_line_h + k_line_h;
     for (c.lines) |line| {
-        _ = abi.fw_gfx_text_out(tx, ty, line, &abi.fw_gfx_font_8x16, k_col_dim, c.bg);
+        _ = abi.fw_gfx_text_out(tx, ty, line.ptr, &abi.fw_gfx_font_8x16, k_col_dim, c.bg);
         ty += k_line_h;
     }
 }
@@ -267,7 +267,7 @@ const k_app_vt: abi.AppVtable = .{
     .on_leave = appLeave,
 };
 
-fn stateInit(st: *WaAppState, title: [*:0]const u8, lines: []const [*:0]const u8, bg: u32) void {
+fn stateInit(st: *WaAppState, title: [:0]const u8, lines: []const [:0]const u8, bg: u32) void {
     st.content = .{ .title = title, .lines = lines, .bg = bg };
     st.enters = 0;
     st.leaves = 0;

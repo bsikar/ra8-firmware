@@ -35,11 +35,9 @@ const k_c6_fwver_ascii_low: u8 = 0x20;
 const k_c6_fwver_ascii_high: u8 = 0x7E;
 const k_c6_fwver_ascii_sub: u8 = '.';
 
-pub fn c6_fwver_puts(text: ?[*:0]const u8) callconv(.c) void {
-    const ptr = text orelse return;
-    var len: usize = 0;
-    while (len < k_c6_fwver_str_max and ptr[len] != 0) : (len += 1) {}
-    _ = board.console.write(ptr[0..len]);
+pub fn c6_fwver_puts(text: []const u8) void {
+    const len = @min(text.len, k_c6_fwver_str_max);
+    _ = board.console.write(text[0..len]);
 }
 
 pub fn c6_fwver_put_u32(value: u32) callconv(.c) void {
@@ -108,11 +106,10 @@ pub fn c6_fwver_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_fwver_puts("\r\n");
 }
 
-pub fn c6_fwver_print_pump(label: ?[*:0]const u8, stats: ?*const C6FwverPumpStats) callconv(.c) void {
-    const lbl = label orelse return;
+pub fn c6_fwver_print_pump(label: []const u8, stats: ?*const C6FwverPumpStats) void {
     const st = stats orelse return;
     c6_fwver_puts("c6_fwver: pump ");
-    c6_fwver_puts(lbl);
+    c6_fwver_puts(label);
     c6_fwver_puts(" xfers=");
     c6_fwver_put_u32(st.transfers);
     c6_fwver_puts(" frames=");

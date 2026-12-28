@@ -56,8 +56,8 @@ inline fn ra8_board_console_stream(out: *Ra8IoStream) Ra8Err {
 inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
     return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [*:0]const u8) Ra8Err {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str);
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str.ptr);
 }
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
 extern fn fw_touch_cal_run(cfg: *const FwTouchCalRunCfg, out_matrix: *FwTouchCalMatrix) callconv(.c) Ra8Err;
@@ -68,7 +68,7 @@ extern fn fw_touch_cal_load(src: [*]const u8, src_size: usize, out_matrix: *FwTo
 var s_panel: TcPanel = .{};
 var s_uart: Ra8IoStream = .{};
 
-fn printStr(text: [*:0]const u8) void {
+fn printStr(text: [:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, text);
 }
 

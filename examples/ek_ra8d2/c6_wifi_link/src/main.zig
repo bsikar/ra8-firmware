@@ -194,9 +194,9 @@ fn c6WifiReportFault(what: [:0]const u8, err: u16) void {
     var fault = Ra8C6linkFault{};
     _ = fw_c6link_last_fault(&s_c6_wifi_link, &fault);
     con.c6_wifi_puts("c6_wifi: ");
-    con.c6_wifi_puts(what.ptr);
+    con.c6_wifi_puts(what);
     con.c6_wifi_puts(" failed err=");
-    con.c6_wifi_puts(core.errToStr(err));
+    con.c6_wifi_puts(core.err.toStr(err));
     con.c6_wifi_puts(" rpc_id=");
     con.c6_wifi_put_u32(fault.rpc_id);
     con.c6_wifi_puts(" coprocessor_resp=");
@@ -294,10 +294,8 @@ fn c6WifiPhaseStation() bool {
 
 fn c6WifiCaptureSink(ctx: ?*anyopaque, text: [*]const u8, len: u16) callconv(.c) void {
     _ = ctx;
-    var piece: [k_c6_wifi_capture_piece + 1]u8 = @splat(0);
     const n = @min(@as(usize, len), k_c6_wifi_capture_piece);
-    for (0..n) |i| piece[i] = text[i];
-    con.c6_wifi_puts(@ptrCast(&piece));
+    con.c6_wifi_puts(text[0..n]);
 }
 
 fn c6WifiOpenLink() u16 {
@@ -330,7 +328,7 @@ fn c6WifiHeartbeat(passed: bool) noreturn {
 fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
     const opened = c6WifiOpenLink();
     con.c6_wifi_puts("c6_wifi: link_open=");
-    con.c6_wifi_puts(core.errToStr(opened));
+    con.c6_wifi_puts(core.err.toStr(opened));
     con.c6_wifi_puts("\r\n");
     if (opened != k_ra8_ok) {
         con.c6_wifi_puts("c6_wifi: FAIL could not open the link\r\n");
@@ -338,7 +336,7 @@ fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
     }
     const ready = fw_c6link_await_ready(&s_c6_wifi_link, k_ra8_c6link_announce_transfers, out);
     con.c6_wifi_puts("c6_wifi: await_ready=");
-    con.c6_wifi_puts(core.errToStr(ready));
+    con.c6_wifi_puts(core.err.toStr(ready));
     con.c6_wifi_puts("\r\n");
     if (ready != k_ra8_ok) {
         c6WifiReportFault("await_ready", ready);
@@ -351,7 +349,7 @@ fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
 fn c6WifiWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_wifi_puts("c6_wifi: port_init=");
-    con.c6_wifi_puts(core.errToStr(s_c6_wifi_init_err));
+    con.c6_wifi_puts(core.err.toStr(s_c6_wifi_init_err));
     con.c6_wifi_puts("\r\n");
     if (s_c6_wifi_init_err != k_ra8_ok) {
         con.c6_wifi_puts("c6_wifi: FAIL port init failed -- no transaction attempted\r\n");

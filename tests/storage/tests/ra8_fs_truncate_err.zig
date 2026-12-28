@@ -99,9 +99,9 @@ fn cbytesOf(h: ?*const c.Ra8FsMount) u32 {
     return h.?.*.sectors_per_cluster * k_ter_block_size;
 }
 
-fn seedFile(h: ?*c.Ra8FsMount, name: [*:0]const u8, len: u32) !void {
+fn seedFile(h: ?*c.Ra8FsMount, name: [:0]const u8, len: u32) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_write, &f));
     var buf: [k_ter_block_size]u8 = @splat(k_ter_seed);
     var done: u32 = 0;
     while (done < len) {
@@ -112,9 +112,9 @@ fn seedFile(h: ?*c.Ra8FsMount, name: [*:0]const u8, len: u32) !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn armAndTruncate(h: ?*c.Ra8FsMount, name: [*:0]const u8, new_size: u32, read_at: u32, write_at: u32) void {
+fn armAndTruncate(h: ?*c.Ra8FsMount, name: [:0]const u8, new_size: u32, read_at: u32, write_at: u32) void {
     var f: ?*c.Ra8FsFile = null;
-    if (c.ra8_fs_open(h, name, c.k_ra8_fs_mode_append, &f) != c.k_ra8_ok) {
+    if (c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_append, &f) != c.k_ra8_ok) {
         return;
     }
     s_disk.reads = 0;

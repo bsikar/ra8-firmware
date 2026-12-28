@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const board = @import("ra8_board");
+const fw_audio = @import("fw_audio");
 
 pub const panic = std.debug.no_panic;
 
@@ -30,30 +31,9 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-const AudioBuffer = extern struct {
-    data: ?*anyopaque,
-    capacity: u32,
-};
-
-const AudioFrame = extern struct {
-    data: ?*const anyopaque,
-    bytes: u32,
-    sample_count: u32,
-    sample_rate_hz: u32,
-    timestamp_ms: u32,
-    channels: u8,
-    valid_bits: u8,
-    format: u8,
-};
-
-const AudioSourceInfo = extern struct {
-    frame_bytes: u32 = 0,
-    samples_per_frame: u32 = 0,
-    sample_rate_hz: u32 = 0,
-    channels: u8 = 0,
-    valid_bits: u8 = 0,
-    format: u8 = 0,
-};
+const AudioBuffer = fw_audio.Buffer;
+const AudioFrame = fw_audio.Frame;
+const AudioSourceInfo = fw_audio.Info;
 
 const AudioSource = extern struct {
     iface: ?*const anyopaque = null,
@@ -64,7 +44,6 @@ const AudioSourceMemoryState = extern struct {
     frame: AudioFrame = std.mem.zeroes(AudioFrame),
 };
 
-extern fn fw_audio_frame_validate(frame: ?*const AudioFrame) callconv(.c) u16;
 extern fn fw_audio_source_memory_init(
     source: *AudioSource,
     state: *AudioSourceMemoryState,
@@ -128,7 +107,7 @@ fn runAudioBench(cpu_hz: u32) bool {
         .valid_bits = k_valid_bits,
         .format = k_pcm_s16le,
     };
-    if (fw_audio_frame_validate(&seed_frame) != k_ra8_ok) return false;
+    if (fw_audio.validateFrame(&seed_frame) != .ok) return false;
 
     var src: AudioSource = .{};
     if (fw_audio_source_memory_init(&src, &s_mem_state, &seed_frame) != k_ra8_ok) return false;
@@ -147,7 +126,7 @@ fn runAudioBench(cpu_hz: u32) bool {
     while (iter < k_iters) : (iter += 1) {
         var frame: AudioFrame = std.mem.zeroes(AudioFrame);
         if (fw_audio_source_capture(&src, &dst_buf, &frame) != k_ra8_ok) return false;
-        if (fw_audio_frame_validate(&frame) != k_ra8_ok) return false;
+        if (fw_audio.validateFrame(&frame) != .ok) return false;
         if (frame.bytes != k_frame_bytes) return false;
         acc += s_dst_pcm[iter & (k_pcm_words - 1)];
     }

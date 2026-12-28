@@ -15,11 +15,9 @@ const k_c6_ble_hex_digits: usize = 8;
 const k_c6_ble_text_max: usize = 32;
 const k_ra8_ble_addr_bytes: usize = 6;
 
-pub fn c6_ble_puts(text: ?[*:0]const u8) callconv(.c) void {
-    const t = text orelse return;
-    var len: usize = 0;
-    while (len < k_c6_ble_str_max and t[len] != 0) : (len += 1) {}
-    _ = board.console.write(t[0..len]);
+pub fn c6_ble_puts(text: []const u8) void {
+    const len = @min(text.len, k_c6_ble_str_max);
+    _ = board.console.write(text[0..len]);
 }
 
 pub fn c6_ble_put_u32(value: u32) callconv(.c) void {

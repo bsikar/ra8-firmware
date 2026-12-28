@@ -10,6 +10,9 @@
 const std = @import("std");
 const common = @import("host_common_api");
 const soc = @import("ra8_regs");
+const fw_gfx = @import("fw_gfx");
+const fw_imgdec = @import("fw_imgdec");
+const fw_webp = @import("fw_webp");
 
 // ---- C standard limits -----------------------------------------------------
 pub const INT_MAX: c_int = std.math.maxInt(c_int);
@@ -488,12 +491,24 @@ pub const FwGfxSurface = extern struct {
     fmt: FwGfxFormat = 0,
 };
 
-pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_init_surface(s: ?*const FwGfxSurface) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_deinit() callconv(.c) Ra8Err;
-pub extern fn fw_gfx_clear(color: u32) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) Ra8Err;
+pub fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) Ra8Err {
+    return fw_gfx.abi.fw_gfx_init(fb, width, height, format);
+}
+pub fn fw_gfx_init_surface(s: ?*const FwGfxSurface) Ra8Err {
+    return fw_gfx.abi.fw_gfx_init_surface(if (s) |ptr| @ptrCast(ptr) else null);
+}
+pub fn fw_gfx_deinit() Ra8Err {
+    return fw_gfx.abi.fw_gfx_deinit();
+}
+pub fn fw_gfx_clear(color: u32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_clear(color);
+}
+pub fn fw_gfx_pixel(x: i32, y: i32, color: u32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_pixel(x, y, color);
+}
+pub fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) Ra8Err {
+    return fw_gfx.abi.fw_gfx_rect(x, y, w, h, color, filled);
+}
 
 pub inline fn display_bind_gfx(fb: ?*const DisplayFb) Ra8Err {
     if (fb == null or fb.?.pixels == null) {
@@ -529,7 +544,9 @@ pub const FwGfxToneMap = extern struct {
 
 pub extern const k_ra8_gfx_tone_lut_nominal: FwGfxToneLut;
 pub extern fn fw_gfx_tone_lut_validate(lut: ?*const FwGfxToneLut) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_tone_prepare(lut: ?*const FwGfxToneLut, out: ?*FwGfxToneMap) callconv(.c) Ra8Err;
+pub fn fw_gfx_tone_prepare(lut: ?*const FwGfxToneLut, out: ?*FwGfxToneMap) Ra8Err {
+    return fw_gfx.abi.fw_gfx_tone_prepare(if (lut) |ptr| @ptrCast(ptr) else null, if (out) |ptr| @ptrCast(ptr) else null);
+}
 pub extern fn fw_gfx_tone_quantise(map: ?*const FwGfxToneMap, gray8: u8, thr: u8) callconv(.c) u8;
 
 pub const FwGfxDitherConst = u8;
@@ -560,14 +577,16 @@ pub extern fn fw_gfx_dither_gray8_to_gray4_tone(
     out_size: ?*u32,
 ) callconv(.c) Ra8Err;
 pub extern fn fw_gfx_blit_gray8_dither(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_blit_gray8_dither_tone(
+pub fn fw_gfx_blit_gray8_dither_tone(
     map: ?*const FwGfxToneMap,
     src: ?[*]const u8,
     w: i32,
     h: i32,
     dst_x: i32,
     dst_y: i32,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_gfx.abi.fw_gfx_blit_gray8_dither_tone(if (map) |ptr| @ptrCast(ptr) else null, src, w, h, dst_x, dst_y);
+}
 
 // ---- fw_mem (`fw_arena.h`, `fw_keycache.h`, `fw_tile_cache.h`, `fw_glyph_atlas.h`)
 pub const FwArena = extern struct {
@@ -976,24 +995,49 @@ pub const FwImgdecScratch = extern struct {
     high_water: usize = 0,
 };
 
-pub extern fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_supports(
+pub fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse return k_ra8_err_null_ptr;
+    return fw_imgdec.fabric.fetchCaps(@ptrCast(handle), @ptrCast(slot));
+}
+pub fn fw_imgdec_supports(
     dec: ?*const FwImgdec,
     format: FwImgdecFormat,
     pixel: FwImgdecPixel,
     out_ok: ?*bool,
-) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_decode(
+) Ra8Err {
+    const slot = out_ok orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse {
+        slot.* = false;
+        return k_ra8_err_null_ptr;
+    };
+    return fw_imgdec.fabric.supports(@ptrCast(handle), format, pixel, slot);
+}
+pub fn fw_imgdec_decode(
     dec: ?*const FwImgdec,
     req: ?*const FwImgdecReq,
     out: ?*FwImgdecImage,
-) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_probe(
+) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse return k_ra8_err_null_ptr;
+    const request = req orelse {
+        slot.* = .{};
+        return k_ra8_err_null_ptr;
+    };
+    return fw_imgdec.fabric.decode(@ptrCast(handle), @ptrCast(request), @ptrCast(slot), fw_imgdec.arena_ops);
+}
+pub fn fw_imgdec_probe(
     dec: ?*const FwImgdec,
     bytes: ?[*]const u8,
     byte_count: u32,
     out: ?*FwImgdecGeom,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse return k_ra8_err_null_ptr;
+    const raw = bytes orelse return k_ra8_err_null_ptr;
+    slot.* = .{};
+    return fw_imgdec.fabric.probe(@ptrCast(handle), raw[0..byte_count], @ptrCast(slot));
+}
 
 // ---- fw_jpeg (`fw_jpeg_sw.h`, `fw_jpeg_sw_internal.h`, `fw_jpeg_imgdec.h`) -
 pub const FwJpegSwQuality = u8;
@@ -1071,14 +1115,29 @@ pub extern fn priv_jpeg_sw_htab_decode(br: ?*FwJpegBitreader, h: ?*const FwJpegH
 pub const k_ra8_webp_max_dim: u32 = 8192;
 pub const Ra8WebpArena = FwImgdecScratch;
 
-pub extern fn ra8_webp_arena_bind(arena: ?*Ra8WebpArena) callconv(.c) void;
-pub extern fn ra8_webp_arena_unbind() callconv(.c) void;
-pub extern fn ra8_webp_arena_malloc(n: usize) callconv(.c) ?*anyopaque;
-pub extern fn ra8_webp_arena_calloc(nmemb: usize, size: usize) callconv(.c) ?*anyopaque;
-pub extern fn ra8_webp_arena_free(p: ?*anyopaque) callconv(.c) void;
+pub fn ra8_webp_arena_bind(arena: ?*Ra8WebpArena) void {
+    fw_webp.arenaBind(if (arena) |a| @ptrCast(a) else null);
+}
+pub fn ra8_webp_arena_unbind() void {
+    fw_webp.arenaUnbind();
+}
+pub fn ra8_webp_arena_malloc(n: usize) ?*anyopaque {
+    return fw_webp.arenaMalloc(n);
+}
+pub fn ra8_webp_arena_calloc(nmemb: usize, size: usize) ?*anyopaque {
+    return fw_webp.arenaCalloc(nmemb, size);
+}
+pub fn ra8_webp_arena_free(p: ?*anyopaque) void {
+    fw_webp.arenaFree(p);
+}
 
-pub extern fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, out_h: ?*u32) callconv(.c) Ra8Err;
-pub extern fn fw_webp_decode_rgba(
+pub fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, out_h: ?*u32) Ra8Err {
+    const raw = data orelse return k_ra8_err_null_ptr;
+    const w = out_w orelse return k_ra8_err_null_ptr;
+    const h = out_h orelse return k_ra8_err_null_ptr;
+    return fw_webp.getInfo(raw[0..size], w, h);
+}
+pub fn fw_webp_decode_rgba(
     data: ?[*]const u8,
     size: usize,
     arena: ?*Ra8WebpArena,
@@ -1087,8 +1146,26 @@ pub extern fn fw_webp_decode_rgba(
     out_capacity: usize,
     out_w: ?*u32,
     out_h: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn fw_webp_imgdec_bind(out: ?*FwImgdec, scratch: ?*Ra8WebpArena) callconv(.c) Ra8Err;
+) Ra8Err {
+    const raw = data orelse return k_ra8_err_null_ptr;
+    const scratch = arena orelse return k_ra8_err_null_ptr;
+    const dst = out_rgba orelse return k_ra8_err_null_ptr;
+    var w_tmp: u32 = 0;
+    var h_tmp: u32 = 0;
+    return fw_webp.decodeRgba(
+        raw[0..size],
+        @ptrCast(scratch),
+        dst[0..out_capacity],
+        out_stride,
+        out_w orelse &w_tmp,
+        out_h orelse &h_tmp,
+    );
+}
+pub fn fw_webp_imgdec_bind(out: ?*FwImgdec, scratch: ?*Ra8WebpArena) Ra8Err {
+    const dst = out orelse return k_ra8_err_null_ptr;
+    const arena = scratch orelse return k_ra8_err_null_ptr;
+    return fw_webp.imgdecBind(@ptrCast(dst), @ptrCast(arena));
+}
 
 // ---- fw_reflow image arena & imgdec (`ra8_img_arena.h`, `ra8_img_imgdec.h`)
 pub const Ra8ImgArena = FwImgdecScratch;

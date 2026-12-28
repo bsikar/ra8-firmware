@@ -8,6 +8,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
+const fw_batt = @import("fw_batt");
 
 pub const panic = std.debug.no_panic;
 
@@ -16,10 +17,6 @@ const k_ra8_err_hw_init_failed: u16 = 0x201;
 const k_ra8_psel_iic: u8 = 0x07;
 const k_ra8_i3c_mode_i2c: u8 = 1;
 const k_ra8_fuelgauge_default_addr_7b: u8 = 0x36;
-
-const k_ra8_batt_nag_none: u8 = 0;
-const k_ra8_batt_nag_low: u8 = 1;
-const k_ra8_batt_nag_critical: u8 = 2;
 
 const k_uart_baud: u32 = 115_200;
 const k_bus_hz: u32 = 100_000;
@@ -71,15 +68,8 @@ const Fuelgauge = extern struct {
     opened: bool = false,
 };
 
-const BattMonitor = extern struct {
-    low_raised: bool = false,
-    critical_raised: bool = false,
-};
-
 extern fn ra8_fuelgauge_open(fg: *Fuelgauge, cfg: *const FuelgaugeCfg) u16;
 extern fn ra8_fuelgauge_read(fg: *Fuelgauge, out: *FuelgaugeState) u16;
-extern fn fw_batt_monitor_init(mon: *BattMonitor) u16;
-extern fn fw_batt_update(mon: *BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) u16;
 
 var s_bus: I2cBus = .{};
 var s_fg: Fuelgauge = .{};
@@ -139,13 +129,11 @@ fn printUint(value_in: u32) void {
     }
 }
 
-fn printNag(nag: u8, soc: u8) void {
-    if (nag == k_ra8_batt_nag_low) {
-        printSlice("battery: NAG LOW soc=");
-    } else if (nag == k_ra8_batt_nag_critical) {
-        printSlice("battery: NAG CRITICAL soc=");
-    } else {
-        return;
+fn printNag(nag: fw_batt.Nag, soc: u8) void {
+    switch (nag) {
+        .low => printSlice("battery: NAG LOW soc="),
+        .critical => printSlice("battery: NAG CRITICAL soc="),
+        .none => return,
     }
     printUint(soc);
     printSlice("%\r\n");
@@ -216,10 +204,8 @@ pub fn main() void {
         panicHalt("battery: NAK (no fuel gauge)\r\n");
     }
 
-    var nag_mon = BattMonitor{};
-    if (fw_batt_monitor_init(&nag_mon) != k_ra8_ok) {
-        panicHalt("battery-monitor: FAIL init\r\n");
-    }
+    var nag_mon: fw_batt.Monitor = .{ .low_raised = false, .critical_raised = false };
+    nag_mon.reset();
 
     while (true) {
         var soc: u8 = 0;
@@ -234,11 +220,9 @@ pub fn main() void {
         printSlice(if (chg != 0) "Y" else "N");
         printSlice(" PASS\r\n");
 
-        var nag: u8 = k_ra8_batt_nag_none;
-        if (fw_batt_update(&nag_mon, soc, chg != 0, &nag) == k_ra8_ok) {
-            @as(*volatile u32, &g_bat_nag).* = nag;
-            printNag(nag, soc);
-        }
+        const nag = fw_batt.step(&nag_mon, soc, chg != 0);
+        @as(*volatile u32, &g_bat_nag).* = @backingInt(nag);
+        printNag(nag, soc);
 
         const hb = @as(*volatile u32, &g_bat_heartbeat);
         hb.* = hb.* + 1;

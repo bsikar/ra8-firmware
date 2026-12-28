@@ -233,37 +233,31 @@ pub fn forC(comptime C: type) type {
             h.backend.ctx = &s_wcount;
         }
 
-        pub fn internal_create_empty_files(h_in: ?*C.Ra8FsMount, dir_path: [*:0]const u8, count: u32) void {
+        pub fn internal_create_empty_files(h_in: ?*C.Ra8FsMount, dir_path: []const u8, count: u32) void {
             const h = h_in.?;
-            const dp = std.mem.span(dir_path);
             var i: u32 = 0;
             while (i < count) : (i += 1) {
                 var buf: [32]u8 = undefined;
-                const name = if (std.mem.eql(u8, dp, "/"))
-                    std.fmt.bufPrint(buf[0 .. buf.len - 1], "/F{d:0>2}.TXT", .{i}) catch unreachable
+                const name = if (std.mem.eql(u8, dir_path, "/"))
+                    std.mem.printSentinel(&buf, "/F{d:0>2}.TXT", .{i}, 0) catch unreachable
                 else
-                    std.fmt.bufPrint(buf[0 .. buf.len - 1], "{s}/G{d:0>2}.TXT", .{ dp, i }) catch unreachable;
-                buf[name.len] = 0;
-                const name_ptr: [*:0]const u8 = @ptrCast(&buf);
+                    std.mem.printSentinel(&buf, "{s}/G{d:0>2}.TXT", .{ dir_path, i }, 0) catch unreachable;
                 var f: ?*C.Ra8FsFile = null;
-                if (C.ra8_fs_open(h, name_ptr, C.k_ra8_fs_mode_write, &f) != C.k_ra8_ok) @panic("create open failed");
+                if (C.ra8_fs_open(h, name.ptr, C.k_ra8_fs_mode_write, &f) != C.k_ra8_ok) @panic("create open failed");
                 if (C.ra8_fs_close(f) != C.k_ra8_ok) @panic("create close failed");
             }
         }
 
-        pub fn internal_unlink_empty_files(h_in: ?*C.Ra8FsMount, dir_path: [*:0]const u8, count: u32) void {
+        pub fn internal_unlink_empty_files(h_in: ?*C.Ra8FsMount, dir_path: []const u8, count: u32) void {
             const h = h_in.?;
-            const dp = std.mem.span(dir_path);
             var i: u32 = 0;
             while (i < count) : (i += 1) {
                 var buf: [32]u8 = undefined;
-                const name = if (std.mem.eql(u8, dp, "/"))
-                    std.fmt.bufPrint(buf[0 .. buf.len - 1], "/F{d:0>2}.TXT", .{i}) catch unreachable
+                const name = if (std.mem.eql(u8, dir_path, "/"))
+                    std.mem.printSentinel(&buf, "/F{d:0>2}.TXT", .{i}, 0) catch unreachable
                 else
-                    std.fmt.bufPrint(buf[0 .. buf.len - 1], "{s}/G{d:0>2}.TXT", .{ dp, i }) catch unreachable;
-                buf[name.len] = 0;
-                const name_ptr: [*:0]const u8 = @ptrCast(&buf);
-                if (C.ra8_fs_unlink(h, name_ptr) != C.k_ra8_ok) @panic("unlink failed");
+                    std.mem.printSentinel(&buf, "{s}/G{d:0>2}.TXT", .{ dir_path, i }, 0) catch unreachable;
+                if (C.ra8_fs_unlink(h, name.ptr) != C.k_ra8_ok) @panic("unlink failed");
             }
         }
     };

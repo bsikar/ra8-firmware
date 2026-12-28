@@ -41,11 +41,9 @@ const k_c6_wifi_ascii_low: u8 = 0x20;
 const k_c6_wifi_ascii_high: u8 = 0x7E;
 const k_c6_wifi_ascii_sub: u8 = '.';
 
-pub fn c6_wifi_puts(text: ?[*:0]const u8) callconv(.c) void {
-    const ptr = text orelse return;
-    var len: usize = 0;
-    while (len < k_c6_wifi_str_max and ptr[len] != 0) : (len += 1) {}
-    _ = board.console.write(ptr[0..len]);
+pub fn c6_wifi_puts(text: []const u8) void {
+    const len = @min(text.len, k_c6_wifi_str_max);
+    _ = board.console.write(text[0..len]);
 }
 
 pub fn c6_wifi_put_u32(value: u32) callconv(.c) void {
@@ -122,11 +120,10 @@ pub fn c6_wifi_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_wifi_puts("\r\n");
 }
 
-pub fn c6_wifi_print_stats(label: ?[*:0]const u8, stats: ?*const Ra8C6linkStats) callconv(.c) void {
-    const lbl = label orelse return;
+pub fn c6_wifi_print_stats(label: []const u8, stats: ?*const Ra8C6linkStats) void {
     const st = stats orelse return;
     c6_wifi_puts("c6_wifi: poll ");
-    c6_wifi_puts(lbl);
+    c6_wifi_puts(label);
     c6_wifi_puts(" xfers=");
     c6_wifi_put_u32(st.transfers);
     c6_wifi_puts(" data=");

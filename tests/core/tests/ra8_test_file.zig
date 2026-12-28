@@ -273,8 +273,8 @@ fn mockOps(mock: *MockFile) c.Ra8TestFileOps {
 }
 
 fn joinPath(output: []u8, directory: ?[*:0]const u8, leaf: ?[*:0]const u8) bool {
-    const dir_slice = std.mem.span(@as([*:0]const u8, @ptrCast(directory)));
-    const leaf_slice = std.mem.span(@as([*:0]const u8, @ptrCast(leaf)));
+    const dir_slice = std.mem.sliceTo(directory.?, 0);
+    const leaf_slice = std.mem.sliceTo(leaf.?, 0);
     if (dir_slice.len + 1 + leaf_slice.len + 1 > output.len) return false;
     @memcpy(output[0..dir_slice.len], dir_slice);
     output[dir_slice.len] = '/';

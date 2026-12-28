@@ -8,7 +8,7 @@ const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
 // ---- fw_core.err -----------------------------------------------------------
-pub const Ra8Err = fw_core.err.ra8_err_t;
+pub const Ra8Err = fw_core.err.Err;
 pub const k_ra8_ok = fw_core.err.k_ra8_ok;
 pub const k_ra8_fail = fw_core.err.k_ra8_fail;
 pub const k_ra8_err_no_mem = fw_core.err.k_ra8_err_no_mem;

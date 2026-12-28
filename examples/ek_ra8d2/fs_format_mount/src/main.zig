@@ -181,12 +181,12 @@ fn payloadsMatch() bool {
     return true;
 }
 
-fn createAndVerify(mount: *FsMount, path: [*:0]const u8) u16 {
+fn createAndVerify(mount: *FsMount, path: [:0]const u8) u16 {
     var err = fs.abi.ra8_fs_write_file(mount, path, &s_payload, k_fs_fmt_payload_bytes);
     if (err != k_ra8_ok) return err;
 
     var f: ?*FsFile = null;
-    err = fs.abi.ra8_fs_open(mount, path, k_ra8_fs_mode_read, &f);
+    err = fs.abi.ra8_fs_open(mount, path.ptr, k_ra8_fs_mode_read, &f);
     if (err != k_ra8_ok) return err;
     const fh = f orelse return k_ra8_err_invalid_state;
 
@@ -200,8 +200,8 @@ fn createAndVerify(mount: *FsMount, path: [*:0]const u8) u16 {
     return k_ra8_ok;
 }
 
-fn renameAndVerify(mount: *FsMount, from: [*:0]const u8, to: [*:0]const u8) u16 {
-    var err = fs.abi.ra8_fs_rename(mount, from, to);
+fn renameAndVerify(mount: *FsMount, from: [:0]const u8, to: [:0]const u8) u16 {
+    var err = fs.abi.ra8_fs_rename(mount, from.ptr, to.ptr);
     if (err != k_ra8_ok) return err;
 
     var gone: ?*FsFile = null;

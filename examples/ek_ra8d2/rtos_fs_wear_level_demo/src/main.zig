@@ -56,8 +56,8 @@ inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 
     return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
 }
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-inline fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
-    return fs.abi.ra8_fs_open(handle, path, mode, @ptrCast(@alignCast(out_file)));
+inline fn ra8_fs_open(handle: ?*anyopaque, path: [:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
+    return fs.abi.ra8_fs_open(handle, path.ptr, mode, @ptrCast(@alignCast(out_file)));
 }
 inline fn ra8_fs_close(file: ?*anyopaque) u16 {
     return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
@@ -79,7 +79,7 @@ extern fn _txe_mutex_put(mutex_ptr: *TxMutex) callconv(.c) u32;
 extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;
 
 const s_test_msg = "Hello from wear-leveled FAT!";
-const s_file_path: [*:0]const u8 = "/levelx_test.txt";
+const s_file_path: [:0]const u8 = "/levelx_test.txt";
 
 var s_nor_flash: LxNorFlash = .{};
 var s_fs_backend: FsBackend = .{};

@@ -45,8 +45,8 @@ fn internalEventCb(
     s_event.data = data;
     s_event.data_len = data_len;
     s_event.base[0] = 0;
-    if (base != null) {
-        const src = std.mem.span(@as([*:0]const u8, @ptrCast(base)));
+    if (base) |b| {
+        const src = std.mem.sliceTo(b, 0);
         const n = @min(src.len, k_t_osi_base_cap - 1);
         @memcpy(s_event.base[0..n], src[0..n]);
         s_event.base[n] = 0;
@@ -58,8 +58,7 @@ fn internalEventReset() void {
 }
 
 fn internalEventBase() []const u8 {
-    const base_z: [*:0]const u8 = @ptrCast(&s_event.base);
-    return std.mem.span(base_z);
+    return std.mem.sliceTo(&s_event.base, 0);
 }
 
 fn internalLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {

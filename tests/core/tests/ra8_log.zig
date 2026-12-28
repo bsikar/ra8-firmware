@@ -236,7 +236,7 @@ test "ra8_err_to_str covers every enum value" {
     c.ra8_fake_mmap_reset();
     for (s_all_err_codes) |entry| {
         const actual_ptr = c.ra8_err_to_str(entry.code);
-        const actual = std.mem.span(@as([*:0]const u8, @ptrCast(actual_ptr)));
+        const actual = std.mem.sliceTo(actual_ptr, 0);
         try std.testing.expectEqualStrings(entry.text, actual);
     }
 }
@@ -244,7 +244,7 @@ test "ra8_err_to_str covers every enum value" {
 test "ra8_err_to_str returns 'unknown' for out-of-enum value" {
     c.ra8_fake_mmap_reset();
     const s_ptr = c.ra8_err_to_str(@as(c.Ra8Err, k_log_err_code_unknown));
-    const s = std.mem.span(@as([*:0]const u8, @ptrCast(s_ptr)));
+    const s = std.mem.sliceTo(s_ptr, 0);
     try std.testing.expectEqualStrings("unknown", s);
 }
 

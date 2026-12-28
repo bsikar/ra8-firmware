@@ -110,7 +110,7 @@ fn c6HostedClassify(rc: i32, calc: u16) Verdict {
     return .pass;
 }
 
-fn verdictText(v: Verdict) [*:0]const u8 {
+fn verdictText(v: Verdict) []const u8 {
     return switch (v) {
         .pass => "link up",
         .idle => "link up -- co-processor returned its idle filler frame",

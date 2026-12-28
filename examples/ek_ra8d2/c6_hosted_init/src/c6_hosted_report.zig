@@ -3,6 +3,7 @@
 //!
 //! Banner, resolved pin map, side-band sampler, and event counter for c6_hosted_init.
 
+const std = @import("std");
 const con = @import("c6_hosted_console.zig");
 
 const k_c6_hosted_sck_hz: u32 = 5_000_000;
@@ -42,7 +43,7 @@ fn readGpioVtable(port: ?*anyopaque, pin: u32) i32 {
     return @intCast(f(port, pin));
 }
 
-fn c6HostedPrintRoute(label: [*:0]const u8, pin: u16) void {
+fn c6HostedPrintRoute(label: []const u8, pin: u16) void {
     const irq = ra8_esp_hosted_pin_irq_num(pin);
     con.c6_hosted_puts("c6_hosted_init: ");
     con.c6_hosted_print_pin(label, pin);
@@ -57,7 +58,7 @@ fn c6HostedPrintRoute(label: [*:0]const u8, pin: u16) void {
     con.c6_hosted_puts("\r\n");
 }
 
-fn c6HostedReadSideband(label: [*:0]const u8, gpio_port: ?*anyopaque, gpio_pin: i32, active: i32) void {
+fn c6HostedReadSideband(label: []const u8, gpio_port: ?*anyopaque, gpio_pin: i32, active: i32) void {
     con.c6_hosted_puts("c6_hosted_init: sideband ");
     con.c6_hosted_puts(label);
     if (gpio_pin < 0) {
@@ -119,7 +120,7 @@ pub fn c6_hosted_on_event(
     _ = data;
     @as(*volatile u32, &s_c6_hosted_events).* +%= 1;
     con.c6_hosted_puts("c6_hosted_init: event base=");
-    con.c6_hosted_puts(base orelse "(null)");
+    con.c6_hosted_puts(if (base) |b| std.mem.sliceTo(b, 0) else "(null)");
     con.c6_hosted_puts(" id=");
     con.c6_hosted_put_i32(event_id);
     con.c6_hosted_puts(" len=");

@@ -18,7 +18,7 @@ const k_ra8_i3c_mode_i2c: u8 = 1;
 const k_pin_scl: u16 = 1292;
 const k_pin_sda: u16 = 1291;
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
 const Ra8I3cCfg = extern struct { mode: u8 = 0, bus_hz: u32 = 0, pclka_hz: u32 = 0 };

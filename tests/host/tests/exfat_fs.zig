@@ -52,7 +52,7 @@ fn onEntry(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv
     _ = attr;
     _ = size;
     _ = ctx;
-    const slice = std.mem.span(name.?);
+    const slice = std.mem.sliceTo(name.?, 0);
     if (std.mem.eql(u8, slice, "HELLO.TXT")) {
         s_found_hello = true;
     }
@@ -77,8 +77,8 @@ fn namePresent(mnt: *c.Ra8FsMount, name: []const u8) bool {
     return std.mem.indexOf(u8, s_names[0..s_names_len], needle_buf[0 .. name.len + 1]) != null;
 }
 
-fn loadFixtureFromPath(path: [*:0]const u8) ![]u8 {
-    const probe = c.internal_test_file_read(path, null, 0, null, 0);
+fn loadFixtureFromPath(path: [:0]const u8) ![]u8 {
+    const probe = c.internal_test_file_read(path.ptr, null, 0, null, 0);
     if (probe.status != c.k_ra8_test_file_capacity or probe.required == 0) {
         return error.FixtureLoadFailed;
     }
@@ -87,7 +87,7 @@ fn loadFixtureFromPath(path: [*:0]const u8) ![]u8 {
     const staging = try std.testing.allocator.alloc(u8, probe.required);
     defer std.testing.allocator.free(staging);
 
-    const result = c.internal_test_file_read(path, img.ptr, img.len, staging.ptr, staging.len);
+    const result = c.internal_test_file_read(path.ptr, img.ptr, img.len, staging.ptr, staging.len);
     if (result.status != c.k_ra8_test_file_ok) {
         return error.FixtureShortRead;
     }
@@ -98,7 +98,7 @@ fn loadFixtureFromPath(path: [*:0]const u8) ![]u8 {
 
 fn loadFixture() ![]u8 {
     if (std.testing.environ.getPosix("RA8_EXFAT_FIXTURE")) |env_path| {
-        return loadFixtureFromPath(env_path.ptr);
+        return loadFixtureFromPath(env_path);
     }
     if (@hasDecl(c, "RA8_EXFAT_FIXTURE")) {
         return loadFixtureFromPath(c.RA8_EXFAT_FIXTURE);

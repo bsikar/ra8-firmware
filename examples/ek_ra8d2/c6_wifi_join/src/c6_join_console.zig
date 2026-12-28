@@ -25,11 +25,9 @@ pub const k_c6_join_hex_byte: u8 = 2;
 const k_c6_join_ip_shifts = [4]u5{ 24, 16, 8, 0 };
 const k_c6_join_ip_mask: u32 = 0xFF;
 
-pub fn c6_join_puts(text: ?[*:0]const u8) callconv(.c) void {
-    const ptr = text orelse return;
-    var len: usize = 0;
-    while (len < k_c6_join_str_max and ptr[len] != 0) : (len += 1) {}
-    _ = board.console.write(ptr[0..len]);
+pub fn c6_join_puts(text: []const u8) void {
+    const len = @min(text.len, k_c6_join_str_max);
+    _ = board.console.write(text[0..len]);
 }
 
 pub fn c6_join_put_u32(value: u32) callconv(.c) void {

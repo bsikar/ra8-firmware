@@ -331,24 +331,133 @@ pub const FwImgdecName = extern struct {
     mime: ?[*:0]const u8 = null,
 };
 
-pub extern fn fw_imgdec_pixel_bytes(pixel: FwImgdecPixel) callconv(.c) u32;
-pub extern fn fw_imgdec_sniff(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecFormat) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_supports(dec: ?*const FwImgdec, format: FwImgdecFormat, pixel: FwImgdecPixel, out_ok: ?*bool) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_decode(dec: ?*const FwImgdec, req: ?*const FwImgdecReq, out: ?*FwImgdecImage) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_dims(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_probe(dec: ?*const FwImgdec, bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_name(format: FwImgdecFormat, out: ?*FwImgdecName) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_identify(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecName) callconv(.c) Ra8Err;
+pub fn fw_imgdec_pixel_bytes(pixel: FwImgdecPixel) u32 {
+    return fw_imgdec.pixelBytes(pixel);
+}
 
-pub extern fn fw_imgdec_scratch_init(scratch: ?*FwImgdecScratch, base: ?*anyopaque, cap: usize) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_scratch_reset(scratch: ?*FwImgdecScratch) callconv(.c) void;
-pub extern fn fw_imgdec_scratch_alloc(scratch: ?*FwImgdecScratch, bytes: usize) callconv(.c) ?*anyopaque;
-pub extern fn fw_imgdec_scratch_calloc(scratch: ?*FwImgdecScratch, count: usize, size: usize) callconv(.c) ?*anyopaque;
-pub extern fn fw_imgdec_scratch_realloc(scratch: ?*FwImgdecScratch, ptr: ?*anyopaque, old_bytes: usize, new_bytes: usize) callconv(.c) ?*anyopaque;
-pub extern fn fw_imgdec_scratch_free(scratch: ?*FwImgdecScratch, ptr: ?*anyopaque) callconv(.c) void;
-pub extern fn fw_imgdec_scratch_carve(scratch: ?*FwImgdecScratch, arena: ?*FwArena, bytes: u32, alignment: u32) callconv(.c) Ra8Err;
-pub extern fn fw_imgdec_scratch_high_water(scratch: ?*const FwImgdecScratch) callconv(.c) usize;
+pub fn fw_imgdec_sniff(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecFormat) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    slot.* = k_ra8_imgdec_format_none;
+    const raw = bytes orelse return k_ra8_err_null_ptr;
+    slot.* = fw_imgdec.sniffBytes(raw[0..byte_count]) catch |fault| {
+        slot.* = k_ra8_imgdec_format_none;
+        return fw_imgdec.vocab.faultCode(fault);
+    };
+    return k_ra8_ok;
+}
+
+pub fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse return k_ra8_err_null_ptr;
+    return fw_imgdec.fabric.fetchCaps(@ptrCast(handle), @ptrCast(slot));
+}
+
+pub fn fw_imgdec_supports(dec: ?*const FwImgdec, format: FwImgdecFormat, pixel: FwImgdecPixel, out_ok: ?*bool) Ra8Err {
+    const slot = out_ok orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse {
+        slot.* = false;
+        return k_ra8_err_null_ptr;
+    };
+    return fw_imgdec.fabric.supports(@ptrCast(handle), format, pixel, slot);
+}
+
+pub fn fw_imgdec_decode(dec: ?*const FwImgdec, req: ?*const FwImgdecReq, out: ?*FwImgdecImage) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse return k_ra8_err_null_ptr;
+    const request = req orelse {
+        slot.* = .{};
+        return k_ra8_err_null_ptr;
+    };
+    return fw_imgdec.fabric.decode(@ptrCast(handle), @ptrCast(request), @ptrCast(slot), fw_imgdec.arena_ops);
+}
+
+pub fn fw_imgdec_dims(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    slot.* = .{};
+    const raw = bytes orelse return k_ra8_err_null_ptr;
+    const geom = fw_imgdec.probeDims(raw[0..byte_count]) catch |fault| {
+        slot.* = .{};
+        return fw_imgdec.vocab.faultCode(fault);
+    };
+    slot.* = geom;
+    return k_ra8_ok;
+}
+
+pub fn fw_imgdec_probe(dec: ?*const FwImgdec, bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    const handle = dec orelse return k_ra8_err_null_ptr;
+    const raw = bytes orelse return k_ra8_err_null_ptr;
+    slot.* = .{};
+    return fw_imgdec.fabric.probe(@ptrCast(handle), raw[0..byte_count], @ptrCast(slot));
+}
+
+pub fn fw_imgdec_name(format: FwImgdecFormat, out: ?*FwImgdecName) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    slot.* = .{};
+    const row = fw_imgdec.name.name(format) catch |fault| return fw_imgdec.vocab.faultCode(fault);
+    const abi_name = fw_imgdec.name.toAbi(row);
+    slot.* = .{ .format = abi_name.format, .ext = abi_name.ext, .mime = abi_name.mime };
+    return k_ra8_ok;
+}
+
+pub fn fw_imgdec_identify(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecName) Ra8Err {
+    const slot = out orelse return k_ra8_err_null_ptr;
+    slot.* = .{};
+    const raw = bytes orelse return k_ra8_err_null_ptr;
+    const row = fw_imgdec.name.identify(raw[0..byte_count]) catch |fault| return fw_imgdec.vocab.faultCode(fault);
+    const abi_name = fw_imgdec.name.toAbi(row);
+    slot.* = .{ .format = abi_name.format, .ext = abi_name.ext, .mime = abi_name.mime };
+    return k_ra8_ok;
+}
+
+pub fn fw_imgdec_scratch_init(scratch: ?*FwImgdecScratch, base: ?*anyopaque, cap: usize) Ra8Err {
+    const slot = scratch orelse return k_ra8_err_invalid_arg;
+    if (base == null) {
+        slot.* = .{};
+        return k_ra8_err_invalid_arg;
+    }
+    const raw: [*]u8 = @ptrCast(base.?);
+    return fw_imgdec.scratch.init(slot, raw[0..cap]);
+}
+
+pub fn fw_imgdec_scratch_reset(scratch: ?*FwImgdecScratch) void {
+    const slot = scratch orelse return;
+    fw_imgdec.scratch.reset(slot);
+}
+
+pub fn fw_imgdec_scratch_alloc(scratch: ?*FwImgdecScratch, bytes: usize) ?*anyopaque {
+    const slot = scratch orelse return null;
+    return @ptrCast(fw_imgdec.scratch.alloc(slot, bytes));
+}
+
+pub fn fw_imgdec_scratch_calloc(scratch: ?*FwImgdecScratch, count: usize, size: usize) ?*anyopaque {
+    const slot = scratch orelse return null;
+    return @ptrCast(fw_imgdec.scratch.calloc(slot, count, size));
+}
+
+pub fn fw_imgdec_scratch_realloc(scratch: ?*FwImgdecScratch, ptr: ?*anyopaque, old_bytes: usize, new_bytes: usize) ?*anyopaque {
+    const slot = scratch orelse return null;
+    const old_ptr: ?[*]u8 = if (ptr) |raw| @ptrCast(raw) else null;
+    return @ptrCast(fw_imgdec.scratch.realloc(slot, old_ptr, old_bytes, new_bytes));
+}
+
+pub fn fw_imgdec_scratch_free(scratch: ?*FwImgdecScratch, ptr: ?*anyopaque) void {
+    const slot = scratch orelse return;
+    const block: ?[*]u8 = if (ptr) |raw| @ptrCast(raw) else null;
+    fw_imgdec.scratch.free(slot, block);
+}
+
+pub fn fw_imgdec_scratch_carve(scratch: ?*FwImgdecScratch, arena: ?*FwArena, bytes: u32, alignment: u32) Ra8Err {
+    const slot = scratch orelse return k_ra8_err_invalid_arg;
+    slot.* = .{};
+    const arena_handle = arena orelse return k_ra8_err_invalid_arg;
+    return fw_imgdec.scratchCarve(slot, arena_handle, bytes, alignment);
+}
+
+pub fn fw_imgdec_scratch_high_water(scratch: ?*const FwImgdecScratch) usize {
+    const slot = scratch orelse return 0;
+    return fw_imgdec.scratch.highWater(slot);
+}
 
 comptime {
     std.debug.assert(@sizeOf(Ra8FlashCfg) == 6 and @alignOf(Ra8FlashCfg) == 2);
