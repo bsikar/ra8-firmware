@@ -19,7 +19,7 @@ const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
 
-/// Sizing constants, mirroring `src/sec_cmac_internal.h`.
+/// AES-CMAC sizing constants.
 pub const Limits = struct {
     /// Tag length: one AES block.
     pub const tag_bytes: usize = aes.Dim.block_bytes;
@@ -372,7 +372,7 @@ const unit_tests = struct {
         try std.testing.expectEqualSlices(u8, &cmac.tag(&key_128, message[0..40]), &out);
     }
 
-    test "the limits match the C header" {
+    test "AES-CMAC limits" {
         try std.testing.expectEqual(@as(usize, 16), cmac.Limits.tag_bytes);
         try std.testing.expectEqual(@as(usize, 16), cmac.Limits.key_128);
         try std.testing.expectEqual(@as(usize, 32), cmac.Limits.key_256);

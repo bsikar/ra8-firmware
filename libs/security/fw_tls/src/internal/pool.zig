@@ -9,7 +9,7 @@
 const std = @import("std");
 
 fn blankSlot(comptime Slot: type) Slot {
-    return if (@hasDecl(Slot, "initBlank")) Slot.initBlank() else std.mem.zeroes(Slot);
+    return if (@hasDecl(Slot, "initBlank")) Slot.initBlank() else @as(Slot, .{});
 }
 
 pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
@@ -84,7 +84,7 @@ pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
 
 /// Two words wide, so an offset can be correctly aligned and still not
 /// land on a slot boundary.
-const Payload = struct { value: u32, spare: u32 };
+const Payload = struct { value: u32 = 0, spare: u32 = 0 };
 const Four = Pool(Payload, 4);
 
 test "acquire hands out every slot once, then reports exhaustion" {

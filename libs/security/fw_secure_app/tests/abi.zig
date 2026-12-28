@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The C membrane screens some arguments before the vault sees them, so the
+//! The entry-point guard screens some arguments before the vault sees them, so the
 //! order of those screens is part of what a caller observes. `build.zig` links
 //! this root against an archive built for each side of the fail-closed split,
 //! and `vault` is the same source under the same options, so `vault.enabled`
@@ -10,9 +10,10 @@
 //! pointers.
 
 const std = @import("std");
-const vault = @import("vault");
+const sa = @import("fw_secure_app");
+const vault = sa.vault;
 
-extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) u16;
+const fw_key_vault_set_mac_key = sa.abi.fw_key_vault_set_mac_key;
 
 const key: [vault.Limits.mac_key_256]u8 = @splat(0x5A);
 

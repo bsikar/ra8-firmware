@@ -36,7 +36,6 @@ pub const EspEventBase = ?[*:0]const u8;
 
 pub const k_ra8_port_max: u16 = 14;
 pub const k_ra8_pin_max: u16 = 15;
-pub const k_ra8_pin_none: u16 = 0xFFFF;
 pub const k_ra8_level_low: Level = 0;
 pub const k_ra8_level_high: Level = 1;
 pub const k_ra8_pull_none: PinPull = 0;
@@ -64,7 +63,7 @@ pub const k_ra8_esp_hosted_pin_cipo: u16 = k_ra8_board_pmod1_spi_cipo;
 pub const k_ra8_esp_hosted_pin_sck: u16 = k_ra8_board_pmod1_spi_sck;
 pub const k_ra8_esp_hosted_pin_handshake: u16 = k_ra8_board_pmod1_irq;
 pub const k_ra8_esp_hosted_pin_data_ready: u16 = k_ra8_board_pmod1_reset;
-pub const k_ra8_esp_hosted_pin_reset: u16 = k_ra8_pin_none;
+pub const k_ra8_esp_hosted_pin_reset: ?u16 = null;
 pub const k_ra8_esp_hosted_irq_none: u8 = 0xFF;
 
 pub const k_ra8_c6link_frame_bytes: usize = 1600;
@@ -299,8 +298,8 @@ pub const HostedConfig = extern struct {
     funcs: ?*HostedOsiFuncs = null,
 };
 
-pub extern var g_hosted_osi_funcs: HostedOsiFuncs;
-pub extern var g_h: HostedConfig;
+pub var g_hosted_osi_funcs: HostedOsiFuncs = .{};
+pub var g_h: HostedConfig = .{ .funcs = &g_hosted_osi_funcs };
 pub extern const g_ra8_gpio_pin_interface: Ra8PinInterface;
 
 pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
@@ -334,7 +333,7 @@ pub extern fn ra8_reset_get_cause(out_cause: *ResetCause) callconv(.c) Ra8Err;
 pub extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
 pub extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) Ra8Err;
 
-pub extern fn ra8_esp_hosted_port_is_ready() callconv(.c) bool;
+pub const ra8_esp_hosted_port_is_ready = @import("ra8_esp_hosted_port.zig").ra8_esp_hosted_port_is_ready;
 const irq_kmod_sideband: u8 = 11;
 const irq_kmod_cs: u8 = 14;
 const irq_map = [_]struct { pin: u16, irq: u8 }{
@@ -351,35 +350,30 @@ pub fn pinIrqNum(pin: PortPin) u8 {
     }
     return k_ra8_esp_hosted_irq_none;
 }
-pub extern fn ra8_esp_hosted_log_write(level: i32, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void;
-pub extern fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void;
+pub const ra8_esp_hosted_log_write = @import("ra8_esp_hosted_log.zig").ra8_esp_hosted_log_write;
+pub const ra8_esp_hosted_mem_dump = @import("ra8_esp_hosted_log.zig").ra8_esp_hosted_mem_dump;
 
-pub extern fn priv_ra8_esp_hosted_log_vwrite(level: i32, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ap: va.CValistParam) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_gpio_pin_interface() callconv(.c) *const Ra8PinInterface;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_register(
-    pin: PortPin,
-    sense: u8,
-    handler: ?*const fn (?*anyopaque) callconv(.c) void,
-    arg: ?*anyopaque,
-) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_unregister(pin: PortPin) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_gpio_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_spi_open(sci_channel: u8, pclk_hz: u32, sck_hz: u32) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_spi_close() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_spi_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_osi_bind_all(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_osi_bind_absent(out: ?*HostedOsiFuncs) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_rtos_init() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_bind_pool(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_bind_sync(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_pool_stats(out_available: ?*u32, out_fragments: ?*u32) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) Ra8Err;
+pub const priv_ra8_esp_hosted_log_vwrite = @import("ra8_esp_hosted_log.zig").priv_ra8_esp_hosted_log_vwrite;
+pub const priv_ra8_esp_hosted_gpio_pin_interface = @import("ra8_esp_hosted_gpio.zig").priv_ra8_esp_hosted_gpio_pin_interface;
+pub const priv_ra8_esp_hosted_gpio_edge_register = @import("ra8_esp_hosted_gpio_edge.zig").priv_ra8_esp_hosted_gpio_edge_register;
+pub const priv_ra8_esp_hosted_gpio_edge_unregister = @import("ra8_esp_hosted_gpio_edge.zig").priv_ra8_esp_hosted_gpio_edge_unregister;
+pub const priv_ra8_esp_hosted_gpio_set_edge_poll_ms = @import("ra8_esp_hosted_gpio_edge.zig").priv_ra8_esp_hosted_gpio_set_edge_poll_ms;
+pub const priv_ra8_esp_hosted_gpio_bind = @import("ra8_esp_hosted_gpio.zig").priv_ra8_esp_hosted_gpio_bind;
+pub const priv_ra8_esp_hosted_spi_open = @import("ra8_esp_hosted_spi.zig").priv_ra8_esp_hosted_spi_open;
+pub const priv_ra8_esp_hosted_spi_close = @import("ra8_esp_hosted_spi.zig").priv_ra8_esp_hosted_spi_close;
+pub const priv_ra8_esp_hosted_spi_bind = @import("ra8_esp_hosted_spi.zig").priv_ra8_esp_hosted_spi_bind;
+pub const priv_ra8_esp_hosted_osi_bind_all = @import("ra8_esp_hosted_osi.zig").priv_ra8_esp_hosted_osi_bind_all;
+pub const priv_ra8_esp_hosted_osi_bind_absent = @import("ra8_esp_hosted_osi_absent.zig").priv_ra8_esp_hosted_osi_bind_absent;
+pub const priv_ra8_esp_hosted_rtos_init = @import("ra8_esp_hosted_rtos.zig").priv_ra8_esp_hosted_rtos_init;
+pub const priv_ra8_esp_hosted_rtos_deinit = @import("ra8_esp_hosted_rtos.zig").priv_ra8_esp_hosted_rtos_deinit;
+pub const priv_ra8_esp_hosted_rtos_bind = @import("ra8_esp_hosted_rtos.zig").priv_ra8_esp_hosted_rtos_bind;
+pub const priv_ra8_esp_hosted_rtos_bind_pool = @import("ra8_esp_hosted_rtos_pool.zig").priv_ra8_esp_hosted_rtos_bind_pool;
+pub const priv_ra8_esp_hosted_rtos_bind_sync = @import("ra8_esp_hosted_rtos_sync.zig").priv_ra8_esp_hosted_rtos_bind_sync;
+pub const priv_ra8_esp_hosted_rtos_pool_init = @import("ra8_esp_hosted_rtos_pool.zig").priv_ra8_esp_hosted_rtos_pool_init;
+pub const priv_ra8_esp_hosted_rtos_pool_deinit = @import("ra8_esp_hosted_rtos_pool.zig").priv_ra8_esp_hosted_rtos_pool_deinit;
+pub const priv_ra8_esp_hosted_rtos_pool_stats = @import("ra8_esp_hosted_rtos_pool.zig").priv_ra8_esp_hosted_rtos_pool_stats;
+pub const priv_ra8_esp_hosted_rtos_sync_init = @import("ra8_esp_hosted_rtos_sync.zig").priv_ra8_esp_hosted_rtos_sync_init;
+pub const priv_ra8_esp_hosted_rtos_sync_deinit = @import("ra8_esp_hosted_rtos_sync.zig").priv_ra8_esp_hosted_rtos_sync_deinit;
 const is_thumb = (@import("builtin").cpu.arch == .thumb);
 const rtos_tx_no_wait: u32 = 0;
 const rtos_tx_wait_forever: u32 = 0xFFFF_FFFF;

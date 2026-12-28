@@ -8,6 +8,7 @@
         .fw_core = .{ .path = "../../core/fw_core" },
         .fw_wifi = .{ .path = "../fw_wifi" },
         .fw_c6link = .{ .path = "../fw_c6link" },
+        .ra8_c6proto = .{ .path = "../ra8_c6proto" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
         .ra8_io = .{ .path = "../../core/ra8_io" },
         .ra8_net_pal = .{ .path = "../ra8_net_pal" },

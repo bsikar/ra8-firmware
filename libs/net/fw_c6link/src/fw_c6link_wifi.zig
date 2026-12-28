@@ -42,7 +42,7 @@ fn guardCode(err: error{ Null, Closed }) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_stop`: stop the station, then deinit the Wi-Fi driver.
-pub export fn fw_c6link_wifi_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_wifi_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     const stopped = bare_mod.bareReq(handle, Id.stop);
     const deinit = bare_mod.bareReq(handle, Id.deinit);
@@ -50,7 +50,7 @@ pub export fn fw_c6link_wifi_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_leave`: disconnect from the current access point.
-pub export fn fw_c6link_wifi_leave(link: ?*c.Link) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_wifi_leave(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     return bare_mod.bareReq(handle, Id.disconnect);
 }
@@ -92,7 +92,7 @@ fn doMode(handle: *c.Link) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_start`: initialise Wi-Fi, select station mode, then start.
-pub export fn fw_c6link_wifi_start(link: ?*c.Link) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_wifi_start(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     const inited = doInit(handle);
     if (inited != Err.ok) return inited;

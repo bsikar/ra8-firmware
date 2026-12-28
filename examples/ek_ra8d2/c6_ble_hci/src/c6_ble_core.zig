@@ -3,6 +3,8 @@
 //!
 //! Hardware-free BLE HCI bring-up orchestration over ble_hci_c6link.
 
+const c6link = @import("fw_c6link");
+const ble = @import("ra8_ble_host");
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 271;
 const k_ra8_err_protocol_error: u16 = 1030;
@@ -94,9 +96,15 @@ const C6BleEvtWait = struct {
     ret_params: [k_c6_ble_evt_cap_bytes]u8 = @splat(0),
 };
 
-extern fn fw_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
-extern fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) callconv(.c) u16;
-extern fn fw_c6link_close(link: *anyopaque) callconv(.c) u16;
+fn fw_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) u16 {
+    return c6link.abi.fw_c6link_open(link, cfg);
+}
+fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) u16 {
+    return c6link.abi.fw_c6link_await_ready(link, max_transfers, out_fw);
+}
+fn fw_c6link_close(link: *anyopaque) u16 {
+    return c6link.abi.fw_c6link_close(link);
+}
 extern fn ra8_ble_open(cfg: *const Ra8BleConfig) callconv(.c) u16;
 extern fn ra8_ble_close() callconv(.c) u16;
 extern fn ra8_ble_attach_event_handler(cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u16;
@@ -104,8 +112,8 @@ extern fn ra8_ble_dispatch() callconv(.c) u16;
 extern fn ra8_ble_hci_send_command(opcode: u16, params: ?[*]const u8, params_len: u8) callconv(.c) u16;
 extern fn ra8_ble_set_advertising_data(data: [*]const u8, len: u8) callconv(.c) u16;
 extern fn ra8_ble_set_advertising_enable(enable: u8) callconv(.c) u16;
-extern fn ble_hci_c6link_init(link: *anyopaque) callconv(.c) u16;
-extern fn ble_hci_c6link_deinit() callconv(.c) u16;
+const ble_hci_c6link_init = ble.hci_c6link.ble_hci_c6link_init;
+const ble_hci_c6link_deinit = ble.hci_c6link.ble_hci_c6link_deinit;
 
 fn onHciEvent(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, params_len: u8) callconv(.c) void {
     const wait: *C6BleEvtWait = @ptrCast(@alignCast(ctx orelse return));

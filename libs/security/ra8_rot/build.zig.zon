@@ -7,6 +7,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .fw_crypto = .{ .path = "../fw_crypto" },
+        .fw_tls = .{ .path = "../fw_tls" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
         .fw_core = .{ .path = "../../core/fw_core" },
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },

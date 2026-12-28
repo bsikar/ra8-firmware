@@ -5,7 +5,6 @@
 //! during isolated production-source checks (`check_zig.py`). Real library
 //! pure-Zig `c6link_rpc_h` ABI module used by `fw_c6link`.
 
-const std = @import("std");
 const c6 = @import("c6link_h");
 
 pub const Ra8Err = c6.Ra8Err;
@@ -122,9 +121,9 @@ pub const ProtobufCMessage = extern struct {
 };
 
 pub const StaCfg = extern struct {
-    ssid: [33]u8 = std.mem.zeroes([33]u8),
-    pass: [65]u8 = std.mem.zeroes([65]u8),
-    bssid: Mac = std.mem.zeroes(Mac),
+    ssid: [33]u8 = @splat(0),
+    pass: [65]u8 = @splat(0),
+    bssid: Mac = .{},
     ssid_len: u8 = 0,
     pass_len: u8 = 0,
     channel: u8 = 0,
@@ -132,8 +131,8 @@ pub const StaCfg = extern struct {
 };
 
 pub const ApInfo = extern struct {
-    bssid: Mac = std.mem.zeroes(Mac),
-    ssid: [33]u8 = std.mem.zeroes([33]u8),
+    bssid: Mac = .{},
+    ssid: [33]u8 = @splat(0),
     ssid_len: u8 = 0,
     channel: u8 = 0,
     rssi: i8 = 0,
@@ -147,9 +146,9 @@ pub const TakeCtx = extern struct {
 };
 
 pub const WifiApRecord = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    bssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
-    ssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    base: ProtobufCMessage = .{},
+    bssid: ProtobufCBinaryData = .{},
+    ssid: ProtobufCBinaryData = .{},
     primary: u32 = 0,
     second: i32 = 0,
     rssi: i32 = 0,
@@ -166,26 +165,26 @@ pub const WifiApRecord = extern struct {
 };
 
 pub const WifiEventStaConnected = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    ssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    base: ProtobufCMessage = .{},
+    ssid: ProtobufCBinaryData = .{},
     ssid_len: u32 = 0,
-    bssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    bssid: ProtobufCBinaryData = .{},
     channel: u32 = 0,
     authmode: i32 = 0,
     aid: i32 = 0,
 };
 
 pub const WifiEventStaDisconnected = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    ssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    base: ProtobufCMessage = .{},
+    ssid: ProtobufCBinaryData = .{},
     ssid_len: u32 = 0,
-    bssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    bssid: ProtobufCBinaryData = .{},
     reason: u32 = 0,
     rssi: i32 = 0,
 };
 
 pub const WifiInitConfig = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     static_rx_buf_num: i32 = 0,
     dynamic_rx_buf_num: i32 = 0,
     tx_buf_type: i32 = 0,
@@ -213,25 +212,25 @@ pub const WifiInitConfig = extern struct {
 };
 
 pub const WifiPmfConfig = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     capable: protobuf_c_boolean = 0,
     required: protobuf_c_boolean = 0,
 };
 
 pub const WifiScanThreshold = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     rssi: i32 = 0,
     authmode: i32 = 0,
     rssi_5g_adjustment: u32 = 0,
 };
 
 pub const WifiStaConfig = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    ssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
-    password: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    base: ProtobufCMessage = .{},
+    ssid: ProtobufCBinaryData = .{},
+    password: ProtobufCBinaryData = .{},
     scan_method: i32 = 0,
     bssid_set: protobuf_c_boolean = 0,
-    bssid: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    bssid: ProtobufCBinaryData = .{},
     channel: u32 = 0,
     listen_interval: u32 = 0,
     sort_method: i32 = 0,
@@ -241,7 +240,7 @@ pub const WifiStaConfig = extern struct {
     sae_pwe_h2e: i32 = 0,
     failure_retry_cnt: u32 = 0,
     he_bitmask: u32 = 0,
-    sae_h2e_identifier: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    sae_h2e_identifier: ProtobufCBinaryData = .{},
     sae_pk_mode: u32 = 0,
 };
 
@@ -251,75 +250,75 @@ pub const WifiConfigPayload = extern union {
 };
 
 pub const WifiConfig = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     u_case: u32 = 0,
-    unnamed_0: WifiConfigPayload = std.mem.zeroes(WifiConfigPayload),
+    unnamed_0: WifiConfigPayload = .{},
 };
 
 pub const RpcReqGetCoprocessorFwVersion = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqGetMacAddress = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     mode: i32 = 0,
 };
 pub const RpcReqSetMode = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     mode: i32 = 0,
 };
 pub const RpcReqWifiConnect = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqWifiDeinit = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqWifiDisconnect = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqWifiInit = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     cfg: ?*WifiInitConfig = null,
 };
 pub const RpcReqWifiScanGetApNum = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqWifiScanGetApRecords = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     number: i32 = 0,
 };
 pub const RpcReqWifiScanStart = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     config: ?*anyopaque = null,
     block: protobuf_c_boolean = 0,
     config_set: i32 = 0,
 };
 pub const RpcReqWifiSetConfig = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     iface: i32 = 0,
     cfg: ?*WifiConfig = null,
 };
 pub const RpcReqWifiStaGetApInfo = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqWifiStart = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqWifiStop = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
 };
 pub const RpcReqFeatureControl = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     feature: RpcFeature = 0,
     command: RpcFeatureCommand = 0,
     option: RpcFeatureOption = 0,
 };
 
 pub const RpcRespStatus = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
 };
 pub const RpcRespFeatureControl = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     feature: RpcFeature = 0,
     command: RpcFeatureCommand = 0,
@@ -327,7 +326,7 @@ pub const RpcRespFeatureControl = extern struct {
 };
 
 pub const RpcRespGetCoprocessorFwVersion = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     major1: u32 = 0,
     minor1: u32 = 0,
@@ -336,20 +335,20 @@ pub const RpcRespGetCoprocessorFwVersion = extern struct {
     prerelease: i32 = 0,
     build: i32 = 0,
     chip_id: u32 = 0,
-    idf_target: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    idf_target: ProtobufCBinaryData = .{},
 };
 pub const RpcRespGetMacAddress = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    mac: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    base: ProtobufCMessage = .{},
+    mac: ProtobufCBinaryData = .{},
     resp: i32 = 0,
 };
 pub const RpcRespWifiScanGetApNum = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     number: i32 = 0,
 };
 pub const RpcRespWifiScanGetApRecords = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     number: i32 = 0,
     n_ap_records: usize = 0,
@@ -357,33 +356,33 @@ pub const RpcRespWifiScanGetApRecords = extern struct {
 };
 pub const RpcRespWifiScanStart = RpcRespStatus;
 pub const RpcRespWifiStaGetApInfo = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     ap_record: ?*WifiApRecord = null,
 };
 
 pub const RpcEventESPInit = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    init_data: ProtobufCBinaryData = std.mem.zeroes(ProtobufCBinaryData),
+    base: ProtobufCMessage = .{},
+    init_data: ProtobufCBinaryData = .{},
     cp_reset_reason: u32 = 0,
 };
 pub const RpcEventWifiEventNoArgs = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     event_id: i32 = 0,
 };
 pub const RpcEventStaScanDone = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     scan_done: ?*anyopaque = null,
 };
 pub const RpcEventStaConnected = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     sta_connected: ?*WifiEventStaConnected = null,
 };
 pub const RpcEventStaDisconnected = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     resp: i32 = 0,
     sta_disconnected: ?*WifiEventStaDisconnected = null,
 };
@@ -427,12 +426,12 @@ pub const RpcPayload = extern union {
 };
 
 pub const Rpc = extern struct {
-    base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
+    base: ProtobufCMessage = .{},
     msg_type: u32 = 0,
     msg_id: u32 = 0,
     uid: u32 = 0,
     payload_case: u32 = 0,
-    unnamed_0: RpcPayload = std.mem.zeroes(RpcPayload),
+    unnamed_0: RpcPayload = .{},
 };
 
 pub const EventKind = c6.EventKind;

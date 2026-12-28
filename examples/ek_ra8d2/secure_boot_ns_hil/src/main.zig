@@ -8,6 +8,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const crypto = @import("fw_crypto");
 const tz_sb = @import("ra8_tz_secure_boot");
+const tls = @import("fw_tls");
 const psa_verify_rng = @import("psa_verify_rng.zig");
 comptime {
     _ = psa_verify_rng;
@@ -27,7 +28,10 @@ const k_sbns_step_armed: u32 = 2;
 const k_sbns_step_denied: u32 = 3;
 const k_sbns_step_psa_fail: u32 = 9;
 
-extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
+fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
+    tls.crypto_api.setExternalRandom(psa_verify_rng.fw_tls_external_get_random);
+    tls.crypto_api.fw_tls_mem_init(buf, len);
+}
 
 pub export var g_sbns_step: u32 = k_sbns_step_idle;
 pub export var g_sbns_denied: u32 = 0;

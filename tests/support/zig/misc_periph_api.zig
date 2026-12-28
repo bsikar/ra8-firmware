@@ -7,7 +7,9 @@
 //! `ra8_i2c` (RIIC peripheral), `ra8_i3c`, `ra8_spi`, `ra8_sci_spi`,
 //! `ra8_smbus`, `ra8_ssie`, and `ra8_ulpt`.
 
+const std = @import("std");
 const common = @import("host_common_api");
+const fw_net_policy = @import("fw_net_policy");
 
 // ---- Error codes & host fake seams (re-exported from host_common_api) -----
 pub const Ra8Err = common.Ra8Err;
@@ -362,23 +364,50 @@ pub extern fn ra8_lvd_attach_handler(fn_ptr: Ra8LvdEventFn, ctx: ?*anyopaque) ca
 pub extern fn ra8_lvd_attach_channel_handler(channel: Ra8LvdChannel, fn_ptr: Ra8LvdEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_lvd_dispatch(channel: Ra8LvdChannel) callconv(.c) void;
 
-// ---- URL guard (libs/net/fw_net_policy/inc/fw_net_urlguard.h) ------------------
+// ---- URL guard (fw_net_policy) --------------------------------------------------
 pub const FwNetUrlguardLimits = u16;
-pub const k_ra8_net_urlguard_host_cap: FwNetUrlguardLimits = 262;
+pub const k_ra8_net_urlguard_host_cap: FwNetUrlguardLimits = fw_net_policy.limits.host_cap;
 
 pub const Ra8NetAddrClass = u8;
-pub const k_ra8_net_addr_public: Ra8NetAddrClass = 0;
-pub const k_ra8_net_addr_loopback: Ra8NetAddrClass = 1;
-pub const k_ra8_net_addr_private: Ra8NetAddrClass = 2;
-pub const k_ra8_net_addr_linklocal: Ra8NetAddrClass = 3;
-pub const k_ra8_net_addr_unknown: Ra8NetAddrClass = 4;
+pub const k_ra8_net_addr_public: Ra8NetAddrClass = @backingInt(fw_net_policy.AddrClass.public);
+pub const k_ra8_net_addr_loopback: Ra8NetAddrClass = @backingInt(fw_net_policy.AddrClass.loopback);
+pub const k_ra8_net_addr_private: Ra8NetAddrClass = @backingInt(fw_net_policy.AddrClass.private);
+pub const k_ra8_net_addr_linklocal: Ra8NetAddrClass = @backingInt(fw_net_policy.AddrClass.linklocal);
+pub const k_ra8_net_addr_unknown: Ra8NetAddrClass = @backingInt(fw_net_policy.AddrClass.unknown);
 
-pub extern fn fw_net_urlguard_scheme_allowed(url: ?[*:0]const u8) callconv(.c) bool;
-pub extern fn fw_net_urlguard_classify_ip(ip: ?[*:0]const u8) callconv(.c) Ra8NetAddrClass;
-pub extern fn fw_net_urlguard_addr_fetchable(cls: Ra8NetAddrClass, allow_private: bool) callconv(.c) bool;
-pub extern fn fw_net_urlguard_size_exceeds(have: u64, add: u64, cap: u64) callconv(.c) bool;
-pub extern fn fw_net_urlguard_host(url: ?[*:0]const u8, out: ?[*]u8, cap: usize) callconv(.c) Ra8Err;
-pub extern fn fw_net_urlguard_path(url: ?[*:0]const u8, out: ?[*]u8, cap: usize) callconv(.c) Ra8Err;
+pub fn fw_net_urlguard_scheme_allowed(url: ?[*:0]const u8) bool {
+    const text = url orelse return false;
+    return fw_net_policy.schemeAllowed(std.mem.span(text));
+}
+
+pub fn fw_net_urlguard_classify_ip(ip: ?[*:0]const u8) Ra8NetAddrClass {
+    const text = ip orelse return k_ra8_net_addr_unknown;
+    return @backingInt(fw_net_policy.classifyIp(std.mem.span(text)));
+}
+
+pub fn fw_net_urlguard_addr_fetchable(cls: Ra8NetAddrClass, allow_private: bool) bool {
+    return fw_net_policy.addrFetchableRaw(cls, allow_private);
+}
+
+pub fn fw_net_urlguard_size_exceeds(have: u64, add: u64, cap: u64) bool {
+    return fw_net_policy.sizeExceeds(have, add, cap);
+}
+
+pub fn fw_net_urlguard_host(url: ?[*:0]const u8, out: ?[*]u8, cap: usize) Ra8Err {
+    const buffer = out orelse return fw_net_policy.err.invalid_arg;
+    if (cap == 0) return fw_net_policy.err.invalid_arg;
+    buffer[0] = 0;
+    const text = url orelse return fw_net_policy.err.invalid_arg;
+    return fw_net_policy.copyHost(std.mem.span(text), buffer[0..cap]);
+}
+
+pub fn fw_net_urlguard_path(url: ?[*:0]const u8, out: ?[*]u8, cap: usize) Ra8Err {
+    const buffer = out orelse return fw_net_policy.err.invalid_arg;
+    if (cap == 0) return fw_net_policy.err.invalid_arg;
+    buffer[0] = 0;
+    const text = url orelse return fw_net_policy.err.invalid_arg;
+    return fw_net_policy.copyPath(std.mem.span(text), buffer[0..cap]);
+}
 
 // ---- NPU quantisation (libs/hal/ra8_hal/inc/ra8_npu_quant.h) -------------------
 pub const Ra8NpuQuantRange = i32;

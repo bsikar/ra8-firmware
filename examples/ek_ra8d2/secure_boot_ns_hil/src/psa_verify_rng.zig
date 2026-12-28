@@ -5,12 +5,12 @@
 
 const PSA_ERROR_INSUFFICIENT_ENTROPY: i32 = -148;
 
-pub export fn fw_tls_external_get_random(
+pub fn fw_tls_external_get_random(
     _: ?*anyopaque,
     _: ?[*]u8,
     _: usize,
     output_length: ?*usize,
-) callconv(.c) i32 {
+) i32 {
     if (output_length) |len| len.* = 0;
     return PSA_ERROR_INSUFFICIENT_ENTROPY;
 }

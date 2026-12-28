@@ -4,6 +4,7 @@
 //! NetX Duo DHCP provider the fw_wifi facade calls for an address.
 
 const core = @import("wifi_hal_core.zig");
+const nt = @import("net_types");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_null_ptr: u16 = 1284;
@@ -39,8 +40,12 @@ const Ra8IpifWifi = extern struct {
     link: ?*anyopaque = null,
 };
 
-extern fn ra8_ipif_down(ipif: *anyopaque) callconv(.c) u16;
-extern fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const core.Ra8WifiMac, out: *core.Ra8WifiLease) callconv(.c) u16;
+fn ra8_ipif_down(ipif: *anyopaque) u16 {
+    return nt.ra8_ipif_down(@ptrCast(@alignCast(ipif)));
+}
+fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const core.Ra8WifiMac, out: *core.Ra8WifiLease) callconv(.c) u16 {
+    return nt.ra8_ipif_wifi_bind(ip_ctx, @ptrCast(@alignCast(mac)), @ptrCast(@alignCast(out)));
+}
 
 var s_pool_mem: [k_wifi_hal_pool_bytes]u8 align(4) = @splat(0);
 var s_ip_stack: [k_wifi_hal_ip_stack]u8 align(8) = @splat(0);

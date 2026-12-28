@@ -4,7 +4,7 @@
 //! Archive root for the root of trust: the image verifier and the
 //! anti-rollback counter behind it.
 //!
-//! `ra8_rot.c` compiled to an empty translation unit unless the app defined
+//! The legacy RoT unit was empty unless the app defined
 //! `RA8_ENABLE_ROOT_OF_TRUST`, which is how an app that links `ra8_dfu`
 //! without `fw_crypto` still linked. A prebuilt archive cannot see an
 //! app's compile definitions, so the equivalent here is a separate artifact:

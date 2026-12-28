@@ -3,8 +3,7 @@
 //!
 //! Static SRAM heap allocator for NimBLE GATT/ATT tables (ra8_ble_host).
 
-pub extern fn ble_npl_hw_enter_critical() callconv(.c) u32;
-pub extern fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void;
+const npl = @import("nimble_npl_threadx.zig");
 
 pub const pool_bytes: u32 = 8192;
 pub const align_bytes: u32 = 8;
@@ -140,21 +139,21 @@ pub const Heap = struct {
 
 var s_heap: Heap = .{};
 
-pub export fn nimble_port_malloc(size: usize) ?*anyopaque {
+pub fn nimble_port_malloc(size: usize) ?*anyopaque {
     const need = Heap.alignSize(size);
-    const crit = ble_npl_hw_enter_critical();
-    defer ble_npl_hw_exit_critical(crit);
+    const crit = npl.enterCritical();
+    defer npl.exitCritical(crit);
     return s_heap.mallocLocked(need);
 }
 
-pub export fn nimble_port_free(ptr: ?*anyopaque) void {
+pub fn nimble_port_free(ptr: ?*anyopaque) void {
     if (ptr == null) return;
-    const crit = ble_npl_hw_enter_critical();
-    defer ble_npl_hw_exit_critical(crit);
+    const crit = npl.enterCritical();
+    defer npl.exitCritical(crit);
     s_heap.freeLocked(ptr);
 }
 
-pub export fn nimble_port_realloc(ptr: ?*anyopaque, size: usize) ?*anyopaque {
+pub fn nimble_port_realloc(ptr: ?*anyopaque, size: usize) ?*anyopaque {
     if (ptr == null) return nimble_port_malloc(size);
     if (size == 0) {
         nimble_port_free(ptr);
@@ -162,7 +161,7 @@ pub export fn nimble_port_realloc(ptr: ?*anyopaque, size: usize) ?*anyopaque {
     }
     const need = Heap.alignSize(size);
     if (need == 0) return null;
-    const crit = ble_npl_hw_enter_critical();
-    defer ble_npl_hw_exit_critical(crit);
+    const crit = npl.enterCritical();
+    defer npl.exitCritical(crit);
     return s_heap.reallocLocked(ptr, size);
 }

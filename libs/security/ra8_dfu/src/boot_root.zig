@@ -6,8 +6,7 @@
 //! `root.zig` carries every membrane and is what an ARM app links: there the
 //! host driver's `ra8_usb_host_*` seam is resolved by `ra8_hal`. Off target
 //! that seam has no implementation, so the host suites
-//! (`tests/misc/src/test_ra8_dfu_boot.c`, `test_ra8_dfu_launch.c` and
-//! `test_ra8_dfu_program.c`) link this root instead: the boot, launch and
+//! (the DFU boot/launch/program host tests) import this root instead: the boot, launch and
 //! program exports, whose only externs the host HAL already provides.
 
 pub const program = @import("program");

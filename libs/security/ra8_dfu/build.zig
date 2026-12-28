@@ -191,6 +191,12 @@ pub fn build(b: *std.Build) void {
 
     // The boot logic on its own, for links that cannot resolve the host
     // driver's `ra8_usb_host_*` seam. See src/boot_root.zig.
+    dfu_facade.addImport("dfu_boot", boot_abi_module);
+    dfu_facade.addImport("dfu_host", abi_module);
+    dfu_facade.addImport("launch", launch_abi_module);
+    dfu_facade.addImport("program", program_abi_module);
+    dfu_facade.addImport("boot_state", boot_state_abi_module);
+
     const boot_root_module = b.createModule(.{
         .root_source_file = b.path("src/boot_root.zig"),
         .target = target,

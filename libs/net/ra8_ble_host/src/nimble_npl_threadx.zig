@@ -3,9 +3,10 @@
 //!
 //! NimBLE Native Porting Layer (NPL) mapping onto `fw_rtos` (`_tx_*` ABI).
 
+const builtin = @import("builtin");
 const std = @import("std");
 const abi = @import("nimble_abi_types.zig");
-const tx = @import("tx_types.zig");
+const tx = @import("tx_types");
 
 var s_critical_nesting: u32 = 0;
 
@@ -97,7 +98,7 @@ pub fn ble_npl_sem_get_count(sem_opt: ?*abi.BleNplSem) callconv(.c) u16 {
 }
 
 /// Initialise an NPL event.
-pub export fn ble_npl_event_init(
+pub fn ble_npl_event_init(
     ev_opt: ?*abi.BleNplEvent,
     fn_cb: ?abi.BleNplEventFn,
     arg: ?*anyopaque,
@@ -107,7 +108,7 @@ pub export fn ble_npl_event_init(
 }
 
 /// Initialise an NPL event queue backed by `TX_QUEUE`.
-pub export fn ble_npl_eventq_init(evq_opt: ?*abi.BleNplEventq) callconv(.c) void {
+pub fn ble_npl_eventq_init(evq_opt: ?*abi.BleNplEventq) callconv(.c) void {
     const evq = evq_opt orelse return;
     evq.* = .{};
     _ = tx._tx_queue_create(
@@ -120,7 +121,7 @@ pub export fn ble_npl_eventq_init(evq_opt: ?*abi.BleNplEventq) callconv(.c) void
 }
 
 /// Wait for and pop an event from an NPL event queue.
-pub export fn ble_npl_eventq_get(
+pub fn ble_npl_eventq_get(
     evq_opt: ?*abi.BleNplEventq,
     tmo: abi.BleNplTime,
 ) callconv(.c) ?*abi.BleNplEvent {
@@ -139,7 +140,7 @@ pub export fn ble_npl_eventq_get(
 }
 
 /// Post an event into an NPL event queue (idempotent while queued).
-pub export fn ble_npl_eventq_put(
+pub fn ble_npl_eventq_put(
     evq_opt: ?*abi.BleNplEventq,
     ev_opt: ?*abi.BleNplEvent,
 ) callconv(.c) void {
@@ -184,7 +185,7 @@ pub fn ble_npl_eventq_remove(
 }
 
 /// Invoke an NPL event callback.
-pub export fn ble_npl_event_run(ev_opt: ?*abi.BleNplEvent) callconv(.c) void {
+pub fn ble_npl_event_run(ev_opt: ?*abi.BleNplEvent) callconv(.c) void {
     const ev = ev_opt orelse return;
     const cb = ev.@"fn" orelse return;
     cb(ev);
@@ -209,7 +210,7 @@ pub fn ble_npl_event_set_arg(ev_opt: ?*abi.BleNplEvent, arg: ?*anyopaque) callco
 }
 
 /// Return true when an event queue is empty.
-pub export fn ble_npl_eventq_is_empty(evq_opt: ?*abi.BleNplEventq) callconv(.c) bool {
+pub fn ble_npl_eventq_is_empty(evq_opt: ?*abi.BleNplEventq) callconv(.c) bool {
     const evq = evq_opt orelse return true;
     var enqueued: tx.ULONG = 0;
     if (tx._tx_queue_info_get(&evq.q, null, &enqueued, null, null, null, null) != tx.TX_SUCCESS) {
@@ -310,7 +311,7 @@ pub fn ble_npl_callout_set_arg(co_opt: ?*abi.BleNplCallout, arg: ?*anyopaque) ca
 }
 
 /// Read the `fw_rtos` tick counter.
-pub export fn ble_npl_time_get() callconv(.c) abi.BleNplTime {
+pub fn ble_npl_time_get() callconv(.c) abi.BleNplTime {
     return @intCast(tx._tx_time_get());
 }
 
@@ -344,7 +345,7 @@ pub fn ble_npl_time_delay(ticks: abi.BleNplTime) callconv(.c) void {
 }
 
 /// Enter a critical section and return the previous `fw_rtos` interrupt posture.
-pub export fn ble_npl_hw_enter_critical() callconv(.c) u32 {
+pub fn ble_npl_hw_enter_critical() callconv(.c) u32 {
     const prev = tx._tx_thread_interrupt_control(tx.TX_INT_DISABLE);
     const ptr = criticalNestingPtr();
     ptr.* = ptr.* +% 1;
@@ -352,7 +353,7 @@ pub export fn ble_npl_hw_enter_critical() callconv(.c) u32 {
 }
 
 /// Exit a critical section, restoring `ctx`.
-pub export fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
+pub fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
     const ptr = criticalNestingPtr();
     const cur = ptr.*;
     if (cur > 0) {
@@ -364,4 +365,82 @@ pub export fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
 /// Return true if currently inside an NPL critical section.
 pub fn ble_npl_hw_is_in_critical() callconv(.c) bool {
     return criticalNestingPtr().* > 0;
+}
+
+/// Pluggable NPL backend ops for host tests (`nimble_npl_host`) and unit tests.
+/// On freestanding targets, defaults to the `fw_rtos` (`_tx_*`) implementations above.
+pub const Ops = struct {
+    eventq_init: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    eventq_put: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void = null,
+    eventq_get: ?*const fn (?*anyopaque, u32) callconv(.c) ?*anyopaque = null,
+    eventq_is_empty: ?*const fn (?*anyopaque) callconv(.c) bool = null,
+    event_init: ?*const fn (?*anyopaque, ?*const anyopaque, ?*anyopaque) callconv(.c) void = null,
+    event_run: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    time_get: ?*const fn () callconv(.c) u32 = null,
+    hw_enter_critical: ?*const fn () callconv(.c) u32 = null,
+    hw_exit_critical: ?*const fn (u32) callconv(.c) void = null,
+};
+
+const is_freestanding = builtin.os.tag == .freestanding;
+
+var active_ops: Ops = .{};
+
+pub fn setOps(ops: Ops) void {
+    active_ops = ops;
+}
+
+pub fn resetOps() void {
+    active_ops = .{};
+}
+
+pub fn eventqInit(evq: ?*anyopaque) void {
+    if (active_ops.eventq_init) |f| return f(evq);
+    if (comptime is_freestanding) ble_npl_eventq_init(@ptrCast(@alignCast(evq)));
+}
+
+pub fn eventqPut(evq: ?*anyopaque, ev: ?*anyopaque) void {
+    if (active_ops.eventq_put) |f| return f(evq, ev);
+    if (comptime is_freestanding) ble_npl_eventq_put(@ptrCast(@alignCast(evq)), @ptrCast(@alignCast(ev)));
+}
+
+pub fn eventqGet(evq: ?*anyopaque, tmo: u32) ?*anyopaque {
+    if (active_ops.eventq_get) |f| return f(evq, tmo);
+    if (comptime is_freestanding) return @ptrCast(ble_npl_eventq_get(@ptrCast(@alignCast(evq)), tmo));
+    return null;
+}
+
+pub fn eventqIsEmpty(evq: ?*anyopaque) bool {
+    if (active_ops.eventq_is_empty) |f| return f(evq);
+    if (comptime is_freestanding) return ble_npl_eventq_is_empty(@ptrCast(@alignCast(evq)));
+    return true;
+}
+
+pub fn eventInit(ev: ?*anyopaque, fn_cb: ?*const anyopaque, arg: ?*anyopaque) void {
+    if (active_ops.event_init) |f| return f(ev, fn_cb, arg);
+    if (comptime is_freestanding) {
+        const cb: ?abi.BleNplEventFn = if (fn_cb) |p| @ptrCast(@alignCast(p)) else null;
+        ble_npl_event_init(@ptrCast(@alignCast(ev)), cb, arg);
+    }
+}
+
+pub fn eventRun(ev: ?*anyopaque) void {
+    if (active_ops.event_run) |f| return f(ev);
+    if (comptime is_freestanding) ble_npl_event_run(@ptrCast(@alignCast(ev)));
+}
+
+pub fn timeGet() u32 {
+    if (active_ops.time_get) |f| return f();
+    if (comptime is_freestanding) return ble_npl_time_get();
+    return 0;
+}
+
+pub fn enterCritical() u32 {
+    if (active_ops.hw_enter_critical) |f| return f();
+    if (comptime is_freestanding) return ble_npl_hw_enter_critical();
+    return 0;
+}
+
+pub fn exitCritical(ctx: u32) void {
+    if (active_ops.hw_exit_critical) |f| return f(ctx);
+    if (comptime is_freestanding) ble_npl_hw_exit_critical(ctx);
 }

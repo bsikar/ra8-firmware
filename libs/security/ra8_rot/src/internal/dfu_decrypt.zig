@@ -19,7 +19,7 @@ const builtin = @import("builtin");
 const std = @import("std");
 const enc_key = @import("enc_key");
 
-/// Fixed byte lengths matching `ra8_dfu_enc_size_t` in `ra8_dfu_decrypt.h`.
+/// Fixed byte lengths matching `ra8_dfu_enc_size_t` in `ra8_rot`.
 pub const Size = struct {
     pub const privkey_bytes: u32 = 32;
     pub const pubkey_bytes: u32 = 65;
@@ -39,8 +39,8 @@ pub const Size = struct {
     pub const rot_trailer_bytes: u32 = 116;
 };
 
-/// Wire-format constants matching `ra8_dfu_enc_const_t`, `ra8_rot.h`, and
-/// `ra8_dfu.h`.
+/// Wire-format constants matching `ra8_dfu_enc_const_t`, `ra8_rot`, and
+/// `ra8_dfu`.
 pub const Format = struct {
     pub const envelope_magic: u32 = 0x5238_454E; // "R8EN"
     pub const envelope_version: u32 = 1;

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for the decode arena: the four `priv_c6link_arena_*` symbols that
-//! `src/fw_c6link_internal.h` declares and the Zig RPC layer calls.
+//! `fw_c6link` uses for RPC scratch allocation.
 //!
 //! Only the arena's four fields of `Link` are touched. They sit after
 //! seven pointer-sized fields (the four-pointer transport, the event and rx
@@ -39,25 +39,25 @@ fn state(ctx: ?*anyopaque) ?*arena.Arena {
 }
 
 /// `priv_c6link_arena_alloc`: the allocator's `alloc` row.
-pub export fn priv_c6link_arena_alloc(ctx: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
+pub fn priv_c6link_arena_alloc(ctx: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
     const a = state(ctx) orelse return null;
     return @ptrCast(a.alloc(size));
 }
 
 /// `priv_c6link_arena_free`: the allocator's `free` row.
-pub export fn priv_c6link_arena_free(ctx: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void {
+pub fn priv_c6link_arena_free(ctx: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void {
     const a = state(ctx) orelse return;
     a.free(pointer);
 }
 
 /// `priv_c6link_arena_reset`: empty the link's arena; null is ignored.
-pub export fn priv_c6link_arena_reset(link: ?*anyopaque) callconv(.c) void {
+pub fn priv_c6link_arena_reset(link: ?*anyopaque) callconv(.c) void {
     const a = state(link) orelse return;
     a.reset();
 }
 
 /// `priv_c6link_arena_bind`: point an allocator descriptor at the link's arena.
-pub export fn priv_c6link_arena_bind(out: ?*Allocator, link: ?*anyopaque) callconv(.c) void {
+pub fn priv_c6link_arena_bind(out: ?*Allocator, link: ?*anyopaque) callconv(.c) void {
     const o = out orelse return;
     if (link == null) return;
     o.* = .{

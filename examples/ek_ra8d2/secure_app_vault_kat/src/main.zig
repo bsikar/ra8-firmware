@@ -53,16 +53,16 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 const ra8_delay_ms = core.time.delayMs;
-extern fn fw_key_vault_init() callconv(.c) Ra8Err;
-extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) Ra8Err;
+const fw_key_vault_init = secure_app.abi.fw_key_vault_init;
+const fw_key_vault_store = secure_app.abi.fw_key_vault_store;
 const fw_key_vault_sha256_xor_challenge = secure_app.abi.fw_key_vault_sha256_xor_challenge;
-extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) Ra8Err;
-extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) Ra8Err;
-extern fn fw_ota_commit_reset() callconv(.c) Ra8Err;
+const fw_key_vault_set_mac_key = secure_app.abi.fw_key_vault_set_mac_key;
+const fw_key_vault_load_mac_key = secure_app.abi.fw_key_vault_load_mac_key;
+const fw_ota_commit_reset = secure_app.abi.fw_ota_commit_reset;
 const fw_ota_commit_swap_bank = secure_app.abi.fw_ota_commit_swap_bank;
-extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) Ra8Err;
+const fw_ota_commit_pending = secure_app.abi.fw_ota_commit_pending;
 const fw_ota_commit_set_bank_config = secure_app.abi.fw_ota_commit_set_bank_config;
-extern fn fw_ota_commit_get_bank_config(out_value: ?*u32) callconv(.c) Ra8Err;
+const fw_ota_commit_get_bank_config = secure_app.abi.fw_ota_commit_get_bank_config;
 
 const k_kat_key = [k_ra8_key_vault_key_bytes]u8{
     0xA5, 0xA4, 0xA7, 0xA6, 0xA1, 0xA0, 0xA3, 0xA2, 0xAD, 0xAC, 0xAF,

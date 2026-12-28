@@ -26,7 +26,7 @@ comptime {
 }
 
 /// `priv_c6link_tlv_open`: open an envelope for a `proto_len`-byte body.
-pub export fn priv_c6link_tlv_open(
+pub fn priv_c6link_tlv_open(
     out: ?[*]u8,
     cap: u16,
     proto_len: u16,
@@ -42,7 +42,7 @@ pub export fn priv_c6link_tlv_open(
 }
 
 /// `priv_c6link_tlv_body`: find the protobuf body inside a received envelope.
-pub export fn priv_c6link_tlv_body(
+pub fn priv_c6link_tlv_body(
     payload: ?[*]const u8,
     len: u16,
     proto_len: ?*u16,
@@ -71,13 +71,13 @@ const RxView = extern struct {
 };
 
 /// `priv_c6link_frame_filler`: write the idle filler transaction.
-pub export fn priv_c6link_frame_filler(tx: ?[*]u8) callconv(.c) void {
+pub fn priv_c6link_frame_filler(tx: ?[*]u8) callconv(.c) void {
     const buf = tx orelse return;
     frame.filler(buf[0..frame.Frame.bytes]);
 }
 
 /// `priv_c6link_frame_seal`: header a transaction whose payload is staged.
-pub export fn priv_c6link_frame_seal(
+pub fn priv_c6link_frame_seal(
     tx: ?[*]u8,
     if_type: u8,
     if_num: u8,
@@ -88,7 +88,7 @@ pub export fn priv_c6link_frame_seal(
 }
 
 /// `priv_c6link_frame_classify`: decide what a received transaction is.
-pub export fn priv_c6link_frame_classify(rx: ?[*]const u8, view: ?*RxView) callconv(.c) u8 {
+pub fn priv_c6link_frame_classify(rx: ?[*]const u8, view: ?*RxView) callconv(.c) u8 {
     const buf = rx orelse return Class.malformed;
     const out = view orelse return Class.malformed;
 
@@ -109,7 +109,7 @@ pub export fn priv_c6link_frame_classify(rx: ?[*]const u8, view: ?*RxView) callc
 }
 
 /// `priv_c6link_caps`: build the host-capabilities announcement.
-pub export fn priv_c6link_caps(out: ?[*]u8, cap: u8) callconv(.c) u8 {
+pub fn priv_c6link_caps(out: ?[*]u8, cap: u8) callconv(.c) u8 {
     const buf = out orelse return 0;
     return caps.write(buf[0..cap]) orelse 0;
 }

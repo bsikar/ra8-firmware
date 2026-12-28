@@ -40,7 +40,7 @@ const Err = struct {
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;
 
-/// Mirrors `ra8_dfu_enc_key_provider_t` in `ra8_dfu_enc_key.h`.
+/// Mirrors `ra8_dfu_enc_key_provider_t` in `ra8_rot`.
 pub const Provider = extern struct {
     read_rsip: ?*const fn (slot_id: u32, out_slot: ?*enc.Slot) callconv(.c) u16,
     read_otp: ?*const fn (out_record: ?*enc.Record) callconv(.c) u16,
@@ -152,7 +152,7 @@ fn validateRsipSlot(slot: *const enc.Slot, allow_dev: bool) u16 {
 
 // exports --
 
-export fn ra8_dfu_enc_key_validate_scalar(scalar32: ?[*]const u8) u16 {
+pub fn ra8_dfu_enc_key_validate_scalar(scalar32: ?[*]const u8) u16 {
     const ptr = scalar32 orelse {
         ra8_log_emit_error(tag, "enc_key: scalar32 is NULL");
         return Err.null_ptr;
@@ -164,7 +164,7 @@ export fn ra8_dfu_enc_key_validate_scalar(scalar32: ?[*]const u8) u16 {
     return Err.ok;
 }
 
-export fn ra8_dfu_enc_key_record_validate(record: ?*const enc.Record) u16 {
+pub fn ra8_dfu_enc_key_record_validate(record: ?*const enc.Record) u16 {
     const rec = record orelse {
         ra8_log_emit_error(tag, "enc_key: record is NULL");
         return Err.null_ptr;
@@ -172,7 +172,7 @@ export fn ra8_dfu_enc_key_record_validate(record: ?*const enc.Record) u16 {
     return mapRecordVerdict(enc.validateRecord(rec));
 }
 
-export fn ra8_dfu_enc_key_record_seal(
+pub fn ra8_dfu_enc_key_record_seal(
     key_id: u32,
     flags: u32,
     priv_scalar32: ?[*]const u8,
@@ -203,7 +203,7 @@ export fn ra8_dfu_enc_key_record_seal(
     return Err.ok;
 }
 
-pub export fn ra8_dfu_enc_key_load(
+pub fn ra8_dfu_enc_key_load(
     provider: ?*const Provider,
     slot_id: u32,
     out_slot: ?*enc.Slot,
@@ -288,21 +288,21 @@ pub export fn ra8_dfu_enc_key_load(
     return Err.not_found;
 }
 
-pub export fn ra8_dfu_enc_key_zeroize(slot: ?*enc.Slot) void {
+pub fn ra8_dfu_enc_key_zeroize(slot: ?*enc.Slot) void {
     const s = slot orelse return;
     zeroizeSlot(s);
 }
 
-export fn ra8_dfu_enc_key_record_zeroize(record: ?*enc.Record) void {
+pub fn ra8_dfu_enc_key_record_zeroize(record: ?*enc.Record) void {
     const r = record orelse return;
     zeroizeRecord(r);
 }
 
-pub export fn ra8_dfu_enc_key_default_provider() *const Provider {
+pub fn ra8_dfu_enc_key_default_provider() *const Provider {
     return &default_provider;
 }
 
-export fn ra8_dfu_enc_key_provision_otp(record: ?*const enc.Record) u16 {
+pub fn ra8_dfu_enc_key_provision_otp(record: ?*const enc.Record) u16 {
     const rec = record orelse {
         ra8_log_emit_error(tag, "enc_key: provision record is NULL");
         return Err.null_ptr;
@@ -351,14 +351,8 @@ export fn ra8_dfu_enc_key_provision_otp(record: ?*const enc.Record) u16 {
     return Err.ok;
 }
 
-fn ra8_dfu_enc_key_reset_host_otp() callconv(.c) void {
+pub fn ra8_dfu_enc_key_reset_host_otp() void {
     if (off_target) {
         @memset(&host_otp_shadow, enc.Format.blank_byte);
-    }
-}
-
-comptime {
-    if (off_target) {
-        @export(&ra8_dfu_enc_key_reset_host_otp, .{ .name = "ra8_dfu_enc_key_reset_host_otp" });
     }
 }

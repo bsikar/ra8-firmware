@@ -5,10 +5,9 @@
 
 const fw_core = @import("fw_core");
 const fw_c6link = @import("fw_c6link");
-const nt = @import("net_types");
-const common = @import("nx_ether_common");
-
-extern fn ra8_esp_hosted_port_rx_pending() callconv(.c) bool;
+const ra8_c6proto = @import("ra8_c6proto");
+const nt = @import("net_types.zig");
+const common = @import("nx_ether_common.zig");
 
 const k_mtu: nt.ULONG = 1500;
 const k_worker_stack_bytes: usize = 4096;
@@ -27,11 +26,11 @@ const NxC6Diag = struct {
 var s_nx_c6_diag: NxC6Diag = .{};
 var s_c6_link: ?*fw_c6link.Link = null;
 var s_c6_mtx: nt.TxMutex = .{};
-var s_c6_mtx_made: u8 = 0;
-var s_open: u8 = 0;
-var s_link_up: u8 = 0;
+var c6_mtx_made: bool = false;
+var is_open: bool = false;
+var is_link_up: bool = false;
 var s_local_mac: [common.mac_len]u8 = @splat(0);
-var s_mac_user_set: u8 = 0;
+var mac_user_set: bool = false;
 var s_tx_staging: [common.max_frame]u8 = @splat(0);
 var s_rx_staging: [common.max_frame]u8 = @splat(0);
 
@@ -39,34 +38,34 @@ var s_rx_ip: ?*nt.NxIp = null;
 var s_rx_iface: ?*nt.NxInterface = null;
 var s_rx_thread: nt.TxThread = .{};
 var s_rx_thread_stack: [k_worker_stack_bytes]u8 align(8) = @splat(0);
-var s_rx_thread_made: u8 = 0;
+var rx_thread_made: bool = false;
 var s_mutex_name = [_]u8{ 'c', '6', '_', 'w', 'i', 'r', 'e', 0 };
 var s_rx_name = [_]u8{ 'c', '6', '_', 'n', 'x', '_', 'r', 'x', 0 };
 
-pub export fn nx_ether_driver_c6_set_mac(mac: ?[*]const u8) callconv(.c) void {
+pub fn nx_ether_driver_c6_set_mac(mac: ?[*]const u8) callconv(.c) void {
     const src = mac orelse return;
     @memcpy(&s_local_mac, src[0..common.mac_len]);
-    s_mac_user_set = 1;
+    mac_user_set = true;
 }
 
-pub export fn nx_ether_driver_c6_bind(link: ?*fw_c6link.Link) callconv(.c) void {
+pub fn nx_ether_driver_c6_bind(link: ?*fw_c6link.Link) callconv(.c) void {
     const l = link orelse return;
     s_c6_link = l;
-    if (s_c6_mtx_made == 0) {
+    if (!c6_mtx_made) {
         if (nt._txe_mutex_create(&s_c6_mtx, @ptrCast(&s_mutex_name), nt.TX_INHERIT, @intCast(@sizeOf(nt.TxMutex))) == nt.TX_SUCCESS) {
-            s_c6_mtx_made = 1;
+            c6_mtx_made = true;
         }
     }
 }
 
 fn rxAcceptable(frame: []const u8) bool {
     if (s_rx_ip == null) return false;
-    if (s_open == 0) return false;
+    if (!is_open) return false;
     if (frame.len < common.hdr_bytes or frame.len > common.max_frame) return false;
     return true;
 }
 
-pub export fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
+pub fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
     const frame_ptr = frame orelse {
         s_nx_c6_diag.rx_drop += 1;
         return;
@@ -122,10 +121,10 @@ pub export fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u1
 fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
     while (true) {
         var pumpable = true;
-        if (s_open == 0) pumpable = false;
+        if (!is_open) pumpable = false;
         if (s_c6_link == null) pumpable = false;
-        if (s_c6_mtx_made == 0) pumpable = false;
-        if (pumpable) pumpable = ra8_esp_hosted_port_rx_pending();
+        if (!c6_mtx_made) pumpable = false;
+        if (pumpable) pumpable = ra8_c6proto.esp_port.port.ra8_esp_hosted_port_rx_pending();
         if (pumpable) {
             _ = nt._tx_mutex_get(&s_c6_mtx, nt.TX_WAIT_FOREVER);
             _ = fw_c6link.abi.fw_c6link_poll(s_c6_link, k_poll_transactions, null);
@@ -137,7 +136,7 @@ fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
 }
 
 fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
-    if (s_rx_thread_made != 0) return;
+    if (rx_thread_made) return;
     s_rx_ip = ip;
     s_rx_iface = iface;
     const t = common.txThreadCreate(
@@ -153,7 +152,7 @@ fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
         nt.TX_AUTO_START,
     );
     if (t == nt.TX_SUCCESS) {
-        s_rx_thread_made = 1;
+        rx_thread_made = true;
     }
 }
 
@@ -166,13 +165,13 @@ fn handleInit(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
-    if (s_mac_user_set == 0) {
+    if (!mac_user_set) {
         common.unpackMac(iface, &s_local_mac);
     }
     common.stampMac(iface, &s_local_mac);
     iface.nx_interface_ip_mtu_size = k_mtu;
     iface.nx_interface_address_mapping_needed = nt.NX_TRUE;
-    s_open = 1;
+    is_open = true;
     spawnRxWorker(req.nx_ip_driver_ptr, iface);
     req.nx_ip_driver_status = nt.NX_SUCCESS;
 }
@@ -180,9 +179,9 @@ fn handleInit(req: *nt.NxIpDriver) void {
 fn sendBlocked(pkt: ?*nt.NxPacket) bool {
     var blocked = false;
     if (pkt == null) blocked = true;
-    if (s_open == 0) blocked = true;
-    if (s_link_up == 0) blocked = true;
-    if (s_c6_mtx_made == 0) blocked = true;
+    if (!is_open) blocked = true;
+    if (!is_link_up) blocked = true;
+    if (!c6_mtx_made) blocked = true;
     return blocked;
 }
 
@@ -226,16 +225,16 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
-    ret.* = if (s_link_up != 0) nt.NX_TRUE else nt.NX_FALSE;
+    ret.* = if (is_link_up) nt.NX_TRUE else nt.NX_FALSE;
     req.nx_ip_driver_status = nt.NX_SUCCESS;
 }
 
-pub export fn nx_ether_driver_c6(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
+pub fn nx_ether_driver_c6(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
     const req = driver_req orelse return;
     switch (req.nx_ip_driver_command) {
         nt.NX_LINK_INITIALIZE => handleInit(req),
-        nt.NX_LINK_ENABLE => common.setLinkState(req, &s_link_up, 1),
-        nt.NX_LINK_DISABLE => common.setLinkState(req, &s_link_up, 0),
+        nt.NX_LINK_ENABLE => common.setLinkState(req, &is_link_up, true),
+        nt.NX_LINK_DISABLE => common.setLinkState(req, &is_link_up, false),
         nt.NX_LINK_PACKET_SEND,
         nt.NX_LINK_PACKET_BROADCAST,
         nt.NX_LINK_ARP_SEND,
@@ -244,7 +243,7 @@ pub export fn nx_ether_driver_c6(driver_req: ?*nt.NxIpDriver) callconv(.c) void 
         => handleSend(req),
         nt.NX_LINK_GET_STATUS => handleGetStatus(req),
         nt.NX_LINK_UNINITIALIZE => {
-            s_open = 0;
+            is_open = false;
             req.nx_ip_driver_status = nt.NX_SUCCESS;
         },
         nt.NX_LINK_MULTICAST_JOIN,

@@ -2,9 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C membrane for the copy-to-run hand-off that performs NO authentication:
-//! `ra8_dfu_launch_unverified` in `ra8_dfu.h`.
+//! `ra8_dfu_launch_unverified` in `ra8_dfu`.
 //!
-//! `ra8_dfu_launch.c` carried both the authenticating and the plain hand-off
+//! The legacy launch implementation carried both the authenticating and the plain hand-off
 //! in one translation unit and chose between them with
 //! `RA8_ENABLE_ROOT_OF_TRUST` at compile time. A prebuilt archive cannot see
 //! an app's compile definitions, and two archives cannot both export
@@ -30,7 +30,7 @@ fn barrier() void {
     asm volatile ("dsb 0xF\n isb 0xF\n" ::: .{ .memory = true });
 }
 
-export fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void {
+pub fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void {
     if (!launch.mayCopy(src, img_len, entry)) return;
     if (src != image.layout.run_base) {
         const run_start: u64 = image.layout.run_base;

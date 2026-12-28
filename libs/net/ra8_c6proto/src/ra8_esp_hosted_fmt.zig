@@ -4,10 +4,10 @@
 //! C ABI exports for the bounded freestanding printf-subset formatter.
 
 const std = @import("std");
-const abi = @import("esp_hosted_types");
+const abi = @import("esp_hosted_types.zig");
 const core = @import("esp_hosted_fmt_core.zig");
 
-pub export fn priv_ra8_esp_hosted_fmt_utoa(
+pub fn priv_ra8_esp_hosted_fmt_utoa(
     buf_opt: ?[*]u8,
     value: u64,
     base: u8,
@@ -17,7 +17,7 @@ pub export fn priv_ra8_esp_hosted_fmt_utoa(
     return core.utoa(buf[0 .. abi.k_ra8_esp_hosted_fmt_digits_max + 1], value, base, upper);
 }
 
-pub export fn priv_ra8_esp_hosted_fmt_parse(
+pub fn priv_ra8_esp_hosted_fmt_parse(
     after_percent_opt: ?[*:0]const u8,
     out_opt: ?*abi.FmtSpec,
 ) callconv(.c) bool {
@@ -26,7 +26,7 @@ pub export fn priv_ra8_esp_hosted_fmt_parse(
     return core.parseSpec(std.mem.sliceTo(text, 0), out);
 }
 
-pub export fn priv_ra8_esp_hosted_fmt_vformat(
+pub fn priv_ra8_esp_hosted_fmt_vformat(
     out_opt: ?[*]u8,
     cap: u32,
     fmt_opt: ?[*:0]const u8,

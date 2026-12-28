@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Secure-only symmetric key store: eight 256-bit slots plus the separate
-//! key-authentication key (KAK) that `key_import.c` uses to key its CMAC.
+//! key-authentication key (KAK) that `key_import.zig` uses to key its CMAC.
 //!
 //! Two behaviours are load-bearing and
 //! are preserved exactly:
@@ -16,9 +16,9 @@
 //! hardened storage backend is not wired yet. That switch is a comptime
 //! constant inside this one module, not a second file.
 //!
-//! The C hand-rolled a single-block SHA-256 here. This port calls
+//! Calls
 //! `std.crypto.hash.sha2.Sha256` instead: the two agree byte-for-byte (the
-//! known-answer vectors in `tests/vault.zig` were taken from the C and
+//! known-answer vectors were
 //! independently confirmed), and dropping ~200 lines of open-coded schedule and
 //! compression removes a hand-rolled crypto primitive from the tree.
 
@@ -31,7 +31,6 @@ const Err = vocab.Err;
 
 /// Whether this image carries the vault body at all.
 ///
-/// The C spelled this `#if defined(RA8_INSECURE_STUB_CRYPTO) || defined(RA8_OFF_TARGET)`.
 pub const enabled = build_config.off_target or build_config.insecure_stub_crypto;
 
 /// Sizing constants for the vault.
@@ -54,19 +53,29 @@ pub const Limits = struct {
 
 const Key = [Limits.key_bytes]u8;
 
-var slots: [Limits.slots]Key = @splat(@splat(0));
+pub const State = struct {
+    slots: [Limits.slots]Key = @splat(@splat(0)),
+    /// The KAK lives in its own store, deliberately not in `slots`: nothing an NS
+    /// caller can reach through the import path may overwrite or read it.
+    mac_key: [Limits.mac_key_bytes]u8 = @splat(0),
+    mac_key_len: u16 = 0,
+};
 
-/// The KAK lives in its own store, deliberately not in `slots`: nothing an NS
-/// caller can reach through the import path may overwrite or read it.
-var mac_key: [Limits.mac_key_bytes]u8 = @splat(0);
-var mac_key_len: u16 = 0;
+pub var local_state: State = .{};
+const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
+extern fn fw_secure_app_vault_state() callconv(.c) *State;
+
+fn state() *State {
+    if (comptime use_archive_state) return fw_secure_app_vault_state();
+    return &local_state;
+}
 
 /// Zero every slot and drop the provisioned KAK.
 pub fn init() Err {
     if (!enabled) return .not_supported;
-    for (&slots) |*s| std.crypto.secureZero(u8, s);
-    std.crypto.secureZero(u8, &mac_key);
-    mac_key_len = 0;
+    for (&state().slots) |*s| std.crypto.secureZero(u8, s);
+    std.crypto.secureZero(u8, &state().mac_key);
+    state().mac_key_len = 0;
     return .ok;
 }
 
@@ -74,7 +83,7 @@ pub fn init() Err {
 pub fn store(slot: u16, key: *const Key) Err {
     if (!enabled) return .not_supported;
     if (slot >= Limits.slots) return .invalid_arg;
-    slots[slot] = key.*;
+    state().slots[slot] = key.*;
     return .ok;
 }
 
@@ -92,7 +101,7 @@ pub fn sha256XorChallenge(
 
     var scratch: Key = undefined;
     defer std.crypto.secureZero(u8, &scratch);
-    for (&scratch, slots[slot], challenge) |*dst, key_byte, chal_byte| {
+    for (&scratch, state().slots[slot], challenge) |*dst, key_byte, chal_byte| {
         dst.* = key_byte ^ chal_byte;
     }
     var hasher = std.crypto.hash.sha2.Sha256.init(.{});
@@ -107,9 +116,9 @@ pub fn setMacKey(key: []const u8) Err {
     if (!enabled) return .not_supported;
     if (key.len != Limits.mac_key_128 and key.len != Limits.mac_key_256) return .invalid_arg;
     const len: u16 = @intCast(key.len);
-    std.crypto.secureZero(u8, &mac_key);
-    @memcpy(mac_key[0..key.len], key);
-    mac_key_len = len;
+    std.crypto.secureZero(u8, &state().mac_key);
+    @memcpy(state().mac_key[0..key.len], key);
+    state().mac_key_len = len;
     return .ok;
 }
 
@@ -119,10 +128,10 @@ pub fn setMacKey(key: []const u8) Err {
 /// copy after use; no veneer exposes this to NS.
 pub fn loadMacKey(out: []u8, out_len: *u16) Err {
     if (!enabled) return .not_supported;
-    if (mac_key_len == 0) return .not_found;
-    if (out.len < mac_key_len) return .invalid_size;
-    @memcpy(out[0..mac_key_len], mac_key[0..mac_key_len]);
-    out_len.* = mac_key_len;
+    if (state().mac_key_len == 0) return .not_found;
+    if (out.len < state().mac_key_len) return .invalid_size;
+    @memcpy(out[0..state().mac_key_len], state().mac_key[0..state().mac_key_len]);
+    out_len.* = state().mac_key_len;
     return .ok;
 }
 
@@ -149,7 +158,7 @@ const unit_tests = struct {
         return out;
     }
 
-    test "known-answer vectors carried over from the C implementation" {
+    test "known-answer vectors for vault challenge" {
         var ascending: [32]u8 = undefined;
         for (&ascending, 0..) |*b, i| b.* = @intCast(i);
         var strided: [32]u8 = undefined;

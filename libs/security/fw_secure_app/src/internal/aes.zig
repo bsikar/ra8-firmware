@@ -3,7 +3,7 @@
 //!
 //! AES-128 / AES-256 block encryption, FIPS 197, and nothing else.
 //!
-//! This is the compact reference shape the C carried: one 256-byte S-box and
+//! Compact reference AES: one 256-byte S-box and
 //! the round transforms computed on the fly, rather than the four 1 KiB
 //! T-tables a speed-first implementation uses. The secure-side archive is
 //! linked into every app, so the .rodata footprint matters more here than

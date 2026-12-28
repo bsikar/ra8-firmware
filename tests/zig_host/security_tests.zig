@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const special_tests = @import("special_tests.zig");
 
 const SecurityTestSpec = struct {
@@ -67,6 +68,10 @@ fn createCompatModule(b: *std.Build, ctx: special_tests.SpecialContext) *std.Bui
     compat_mod.addImport("host_common_api", host_common_mod);
     compat_mod.addImport("ra8_regs", ra8_regs_mod);
     compat_mod.addImport("fw_keyboard", ctx.bundle.zig_archives.fw_keyboard_mod);
+    compat_mod.addImport("fw_secure_app", workspace.dependency(b, "fw_secure_app", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_secure_app"));
+    compat_mod.addImport("fw_crypto", workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto"));
+    compat_mod.addImport("ra8_rot", workspace.dependency(b, "ra8_rot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_rot"));
+    compat_mod.addImport("ra8_tz_secure_boot", workspace.dependency(b, "ra8_tz_secure_boot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_tz_secure_boot"));
     return compat_mod;
 }
 

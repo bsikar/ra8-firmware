@@ -3,6 +3,7 @@
 //!
 //! The example's join+DHCP journey, hardware-free so it is host-testable.
 
+const fw_wifi = @import("fw_wifi");
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 271;
 const k_ra8_wifi_link_down: u8 = 0;
@@ -99,16 +100,36 @@ pub const WifiHalScanCfg = extern struct {
     max_aps: u16 = 0,
 };
 
-extern fn fw_wifi_init(wifi: *Ra8Wifi, cfg: *const Ra8WifiCfg) callconv(.c) u16;
-extern fn fw_wifi_deinit(wifi: *Ra8Wifi) callconv(.c) u16;
-extern fn fw_wifi_connect(wifi: *Ra8Wifi, ssid: [*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16;
-extern fn fw_wifi_disconnect(wifi: *Ra8Wifi) callconv(.c) u16;
-extern fn fw_wifi_wait_ip(wifi: *Ra8Wifi, out_lease: *Ra8WifiLease) callconv(.c) u16;
-extern fn fw_wifi_status(wifi: *Ra8Wifi, out: *Ra8WifiStatus) callconv(.c) u16;
-extern fn fw_wifi_poll(wifi: *Ra8Wifi, out_link: *u8) callconv(.c) u16;
-extern fn fw_wifi_get_mac(wifi: *Ra8Wifi, out_mac: *Ra8WifiMac) callconv(.c) u16;
-extern fn fw_wifi_get_ap(wifi: *Ra8Wifi, out_ap: *Ra8WifiAp) callconv(.c) u16;
-extern fn fw_wifi_scan(wifi: *Ra8Wifi, out_aps: [*]Ra8WifiAp, max_aps: u16, out_count: *u16) callconv(.c) u16;
+fn fw_wifi_init(wifi: *Ra8Wifi, cfg: *const Ra8WifiCfg) u16 {
+    return fw_wifi.abi.fw_wifi_init(wifi, cfg);
+}
+fn fw_wifi_deinit(wifi: *Ra8Wifi) u16 {
+    return fw_wifi.abi.fw_wifi_deinit(wifi);
+}
+fn fw_wifi_connect(wifi: *Ra8Wifi, ssid: [*:0]const u8, psk: ?[*:0]const u8) u16 {
+    return fw_wifi.abi.fw_wifi_connect(wifi, ssid, psk);
+}
+fn fw_wifi_disconnect(wifi: *Ra8Wifi) u16 {
+    return fw_wifi.abi.fw_wifi_disconnect(wifi);
+}
+fn fw_wifi_wait_ip(wifi: *Ra8Wifi, out_lease: *Ra8WifiLease) u16 {
+    return fw_wifi.abi.fw_wifi_wait_ip(wifi, out_lease);
+}
+fn fw_wifi_status(wifi: *Ra8Wifi, out: *Ra8WifiStatus) u16 {
+    return fw_wifi.abi.fw_wifi_status(wifi, out);
+}
+fn fw_wifi_poll(wifi: *Ra8Wifi, out_link: *u8) u16 {
+    return fw_wifi.abi.fw_wifi_poll(wifi, out_link);
+}
+fn fw_wifi_get_mac(wifi: *Ra8Wifi, out_mac: *Ra8WifiMac) u16 {
+    return fw_wifi.abi.fw_wifi_get_mac(wifi, out_mac);
+}
+fn fw_wifi_get_ap(wifi: *Ra8Wifi, out_ap: *Ra8WifiAp) u16 {
+    return fw_wifi.abi.fw_wifi_get_ap(wifi, out_ap);
+}
+fn fw_wifi_scan(wifi: *Ra8Wifi, out_aps: [*]Ra8WifiAp, max_aps: u16, out_count: *u16) u16 {
+    return fw_wifi.abi.fw_wifi_scan(wifi, @ptrCast(out_aps), max_aps, out_count);
+}
 
 fn wifiHalSettle(wifi: *Ra8Wifi, budget: u32) bool {
     var st = Ra8WifiStatus{};

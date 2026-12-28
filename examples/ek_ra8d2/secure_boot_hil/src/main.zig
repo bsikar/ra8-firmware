@@ -7,6 +7,7 @@ const hal = @import("ra8_hal");
 const if_api = @import("fw_if_api");
 const core = @import("fw_core");
 const crypto = @import("fw_crypto");
+const tls = @import("fw_tls");
 
 comptime {
     _ = psa_kat;
@@ -51,7 +52,10 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_flash_init = hal.abi.ra8_flash_init;
-extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
+fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
+    tls.crypto_api.setExternalRandom(psa_kat.fw_tls_external_get_random);
+    tls.crypto_api.fw_tls_mem_init(buf, len);
+}
 const fw_crypto_init = crypto.abi.fw_crypto_init;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 extern fn ra8_dfu_launch(src: usize, img_len: u32, entry: u32) callconv(.c) void;

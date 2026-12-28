@@ -8,6 +8,7 @@ const builtin = @import("builtin");
 const std = @import("std");
 const zclient = @import("core/client.zig");
 const zcrypto = @import("core/crypto.zig");
+const crypto_api = @import("core/crypto_api.zig");
 const zx509 = @import("core/x509.zig");
 const zverify = @import("core/x509_verify.zig");
 const cfg = @import("cfg.zig");
@@ -15,13 +16,6 @@ const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
 const Session = cfg.Session;
-
-extern fn fw_tls_external_get_random(
-    ctx: ?*anyopaque,
-    output: ?[*]u8,
-    output_size: usize,
-    output_length: ?*usize,
-) callconv(.c) i32;
 
 /// Pure-Zig TLS 1.3 crypto provider backed by `std.crypto` primitives and
 /// hardware TRNG on freestanding targets (`std.crypto.random` on host targets).
@@ -34,8 +28,7 @@ pub const TlsProvider = struct {
 
     pub fn fillRandom(_: *TlsProvider, out: []u8) zcrypto.CryptoError!void {
         if (builtin.os.tag == .freestanding) {
-            var got: usize = 0;
-            if (fw_tls_external_get_random(null, out.ptr, out.len, &got) != 0 or got != out.len) {
+            if (crypto_api.fillRandomBytes(out) != crypto_api.k_psa_success) {
                 return zcrypto.CryptoError.EntropyUnavailable;
             }
             return;

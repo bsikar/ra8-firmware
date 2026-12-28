@@ -27,7 +27,7 @@ pub const Bank = enum(u8) {
     a = 0,
     b = 1,
 
-    /// The C took a raw `uint8_t` across the ABI and validated it here.
+    /// Decode a raw bank selector value.
     pub fn fromRaw(raw: u8) ?Bank {
         return switch (raw) {
             0 => .a,
@@ -44,15 +44,27 @@ pub const Mask = struct {
     pub const allowed: u32 = 0x0000_0003;
 };
 
-var pending: bool = false;
-var pending_target: Bank = .a;
-var bank_config: u32 = 0;
+pub const State = struct {
+    pending: bool = false,
+    pending_target: Bank = .a,
+    bank_config: u32 = 0,
+};
+
+pub var local_state: State = .{};
+const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
+extern fn fw_secure_app_ota_state() callconv(.c) *State;
+
+fn state() *State {
+    if (comptime use_archive_state) return fw_secure_app_ota_state();
+    return &local_state;
+}
 
 /// Drop any pending commit and zero the bank-config shadow.
 pub fn reset() Err {
-    pending = false;
-    pending_target = .a;
-    bank_config = 0;
+    const st = state();
+    st.pending = false;
+    st.pending_target = .a;
+    st.bank_config = 0;
     return .ok;
 }
 
@@ -61,21 +73,23 @@ pub fn reset() Err {
 /// Fail-closed on silicon: nothing is armed and nothing is written.
 pub fn swapBank(raw_target: u8) Err {
     const target = Bank.fromRaw(raw_target) orelse return .invalid_arg;
-    if (pending) return .invalid_state;
+    const st = state();
+    if (st.pending) return .invalid_state;
     if (!shadowed) {
         // Hardware OFS3/BTFLG boot-bank option-byte write is bench-gated
         // (brick-risky); fail closed until validated on silicon.
         return .not_supported;
     }
-    pending_target = target;
-    pending = true;
+    st.pending_target = target;
+    st.pending = true;
     return .ok;
 }
 
 /// Read back the pending swap target.
 pub fn pendingTarget(out_target: *Bank) Err {
-    if (!pending) return .no_data;
-    out_target.* = pending_target;
+    const st = state();
+    if (!st.pending) return .no_data;
+    out_target.* = st.pending_target;
     return .ok;
 }
 
@@ -89,13 +103,13 @@ pub fn setBankConfig(raw_value: u32) Err {
         // (brick-risky); fail closed until validated on silicon.
         return .not_supported;
     }
-    bank_config = masked;
+    state().bank_config = masked;
     return .ok;
 }
 
 /// Read back the bank-config shadow.
 pub fn bankConfig() u32 {
-    return bank_config;
+    return state().bank_config;
 }
 
 test {

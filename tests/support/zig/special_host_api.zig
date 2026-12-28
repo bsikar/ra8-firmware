@@ -13,6 +13,7 @@ const std = @import("std");
 const common = @import("host_common_api");
 const support = @import("support_api");
 const soc = @import("ra8_regs");
+const fw_tls = @import("fw_tls");
 
 pub const MaxAlign = u128;
 
@@ -289,17 +290,28 @@ pub const PSA_KEY_USAGE_ENCRYPT: PsaKeyUsage = 0x00000100;
 pub const PSA_KEY_USAGE_DECRYPT: PsaKeyUsage = 0x00000200;
 pub const PSA_KEY_USAGE_VERIFY_HASH: PsaKeyUsage = 0x00002000;
 
-pub extern fn fw_tls_crypto_init() callconv(.c) PsaStatus;
-pub extern fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes;
-pub extern fn fw_tls_set_key_type(attributes: *PsaKeyAttributes, key_type: PsaKeyType) callconv(.c) void;
-pub extern fn fw_tls_set_key_algorithm(attributes: *PsaKeyAttributes, alg: PsaAlgorithm) callconv(.c) void;
-pub extern fn fw_tls_set_key_usage_flags(attributes: *PsaKeyAttributes, usage_flags: PsaKeyUsage) callconv(.c) void;
-pub extern fn fw_tls_key_import(attributes: *const PsaKeyAttributes, data: [*]const u8, data_length: usize, key: *PsaKeyId) callconv(.c) PsaStatus;
-pub extern fn fw_tls_key_destroy(key: PsaKeyId) callconv(.c) PsaStatus;
-pub extern fn fw_tls_hash_compute(alg: PsaAlgorithm, input: [*]const u8, input_length: usize, hash: [*]u8, hash_size: usize, hash_length: *usize) callconv(.c) PsaStatus;
-pub extern fn fw_tls_verify_hash(key: PsaKeyId, alg: PsaAlgorithm, hash: [*]const u8, hash_length: usize, signature: [*]const u8, signature_length: usize) callconv(.c) PsaStatus;
-pub extern fn fw_tls_aead_encrypt(key: PsaKeyId, alg: PsaAlgorithm, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, plaintext: [*]const u8, plaintext_length: usize, ciphertext: [*]u8, ciphertext_size: usize, ciphertext_length: *usize) callconv(.c) PsaStatus;
-pub extern fn fw_tls_aead_decrypt(key: PsaKeyId, alg: PsaAlgorithm, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, ciphertext: [*]const u8, ciphertext_length: usize, plaintext: [*]u8, plaintext_size: usize, plaintext_length: *usize) callconv(.c) PsaStatus;
+pub const fw_tls_crypto_init = fw_tls.crypto_api.fw_tls_crypto_init;
+pub fn fw_tls_key_attributes_init() PsaKeyAttributes {
+    const a = fw_tls.crypto_api.fw_tls_key_attributes_init();
+    return @import("std").mem.bytesToValue(PsaKeyAttributes, @import("std").mem.asBytes(&a));
+}
+pub fn fw_tls_set_key_type(attributes: *PsaKeyAttributes, key_type: PsaKeyType) void {
+    fw_tls.crypto_api.fw_tls_set_key_type(@ptrCast(@alignCast(attributes)), key_type);
+}
+pub fn fw_tls_set_key_algorithm(attributes: *PsaKeyAttributes, alg: PsaAlgorithm) void {
+    fw_tls.crypto_api.fw_tls_set_key_algorithm(@ptrCast(@alignCast(attributes)), alg);
+}
+pub fn fw_tls_set_key_usage_flags(attributes: *PsaKeyAttributes, usage_flags: PsaKeyUsage) void {
+    fw_tls.crypto_api.fw_tls_set_key_usage_flags(@ptrCast(@alignCast(attributes)), usage_flags);
+}
+pub fn fw_tls_key_import(attributes: *const PsaKeyAttributes, data: [*]const u8, data_length: usize, key: *PsaKeyId) PsaStatus {
+    return fw_tls.crypto_api.fw_tls_key_import(@ptrCast(@alignCast(attributes)), data, data_length, key);
+}
+pub const fw_tls_key_destroy = fw_tls.crypto_api.fw_tls_key_destroy;
+pub const fw_tls_hash_compute = fw_tls.crypto_api.fw_tls_hash_compute;
+pub const fw_tls_verify_hash = fw_tls.crypto_api.fw_tls_verify_hash;
+pub const fw_tls_aead_encrypt = fw_tls.crypto_api.fw_tls_aead_encrypt;
+pub const fw_tls_aead_decrypt = fw_tls.crypto_api.fw_tls_aead_decrypt;
 
 // ---- NPU registers (ra8_regs.npu) & HAL/loader/blob -------------------------
 pub const k_ra8_mem_mram_base: u32 = 0x0200_0000;

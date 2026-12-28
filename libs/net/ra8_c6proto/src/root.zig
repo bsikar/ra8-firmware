@@ -16,6 +16,8 @@ pub const codec_event = c6proto.codec_event;
 pub const codec_rpc = c6proto.codec_rpc;
 pub const transport = c6proto.transport;
 pub const rpc_types = @import("rpc_types");
+pub const tx_types = @import("tx_types");
+pub const esp_port = @import("esp_hosted_root.zig");
 
 // Top-level convenience re-exports
 pub const Frame = c6proto.Frame;

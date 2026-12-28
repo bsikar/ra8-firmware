@@ -12,13 +12,13 @@ const Limits = vocab.Limits;
 
 /// One pool slot, backing exactly one `fw_psa_key_t`.
 pub const Slot = extern struct {
-    in_use: bool,
-    attr: vocab.KeyAttr,
-    key_len: usize,
-    key: [Limits.max_key_bytes]u8,
+    in_use: bool = false,
+    attr: vocab.KeyAttr = .{},
+    key_len: usize = 0,
+    key: [Limits.max_key_bytes]u8 = @splat(0),
     /// Underlying PSA key identifier. Unused by the off-target backend, which
     /// keeps its key material in `key` instead.
-    psa_id: u32,
+    psa_id: u32 = 0,
 
     pub fn material(self: *const Slot) []const u8 {
         return self.key[0..@min(self.key_len, self.key.len)];
@@ -34,7 +34,7 @@ pub const Slot = extern struct {
 
 /// Fixed-size pool of `Limits.max_keys` slots plus the one-shot init flag.
 pub const Pool = struct {
-    slots: [Limits.max_keys]Slot = std.mem.zeroes([Limits.max_keys]Slot),
+    slots: [Limits.max_keys]Slot = @splat(.{}),
     initialized: bool = false,
 
     /// First free slot, or null when the pool is full.
@@ -197,7 +197,7 @@ test "releaseAll runs the callback once per live slot then clears it" {
 }
 
 test "clearing a slot securely zeroizes key bytes and psa_id" {
-    var slot: Slot = std.mem.zeroes(Slot);
+    var slot: Slot = @as(Slot, .{});
     slot.in_use = true;
     slot.psa_id = 42;
     slot.key_len = 32;

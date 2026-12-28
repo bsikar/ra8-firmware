@@ -3,7 +3,7 @@
 //!
 //! `fw_c6link` transport binding onto the esp-hosted `g_h.funcs` vtable.
 
-const abi = @import("esp_hosted_types");
+const abi = @import("esp_hosted_types.zig");
 
 var c6link_tx: [abi.k_ra8_c6link_frame_bytes]u8 align(abi.k_ra8_c6link_dma_align) =
     @splat(0);
@@ -53,7 +53,7 @@ fn c6linkDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     _ = msleep(ms);
 }
 
-pub export fn ra8_esp_hosted_c6link_bind(out_opt: ?*abi.FwC6linkTransport) callconv(.c) abi.Ra8Err {
+pub fn ra8_esp_hosted_c6link_bind(out_opt: ?*abi.FwC6linkTransport) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse return abi.k_ra8_err_null_ptr;
     out.* = .{};
     if (!abi.ra8_esp_hosted_port_is_ready()) return abi.k_ra8_err_not_initialized;

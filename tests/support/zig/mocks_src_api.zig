@@ -6,6 +6,7 @@
 
 const builtin = @import("builtin");
 const common = @import("hal_mocks_api");
+const fw_c6link = @import("fw_c6link");
 const soc = @import("ra8_regs");
 const rpc_types = @import("rpc_types");
 
@@ -228,11 +229,13 @@ pub inline fn compute_checksum(buf: [*]const u8, len: u16) u16 {
     return checksum;
 }
 
-pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) Ra8Err;
-pub extern fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) callconv(.c) ?[*]const u8;
-pub extern fn priv_c6link_frame_filler(tx: ?[*]u8) callconv(.c) void;
-pub extern fn priv_c6link_frame_seal(tx: ?[*]u8, if_type: u8, if_num: u8, len: u16) callconv(.c) void;
-pub extern fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) callconv(.c) u8;
+pub const priv_c6link_tlv_open = fw_c6link.abi.priv_c6link_tlv_open;
+pub const priv_c6link_tlv_body = fw_c6link.abi.priv_c6link_tlv_body;
+pub const priv_c6link_frame_filler = fw_c6link.abi.priv_c6link_frame_filler;
+pub const priv_c6link_frame_seal = fw_c6link.abi.priv_c6link_frame_seal;
+pub fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) u8 {
+    return fw_c6link.abi.priv_c6link_copy_str(dst, cap, src);
+}
 
 pub extern fn rpc__init(m: ?*Rpc) callconv(.c) void;
 pub extern fn rpc__get_packed_size(m: ?*const Rpc) callconv(.c) usize;

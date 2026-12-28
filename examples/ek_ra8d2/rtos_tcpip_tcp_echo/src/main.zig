@@ -2,6 +2,7 @@
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const nt = @import("net_types");
 
 const k_ra8_ok: u16 = 0;
 
@@ -58,28 +59,64 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-extern fn nx_ether_driver_ra8_eth(driver_req: ?*anyopaque) callconv(.c) void;
-extern fn nx_ether_driver_ra8_eth_set_mac(mac: [*]const u8) callconv(.c) void;
+fn nx_ether_driver_ra8_eth(driver_req: ?*anyopaque) callconv(.c) void {
+    nt.nx_ether_driver_ra8_eth(@ptrCast(@alignCast(driver_req)));
+}
+const nx_ether_driver_ra8_eth_set_mac = nt.nx_ether_driver_ra8_eth_set_mac;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;
-extern fn _nx_system_initialize() callconv(.c) void;
-extern fn _nxe_packet_pool_create(pool: *NxPacketPool, name: [*:0]u8, payload_sz: u32, mem: ?*anyopaque, mem_sz: u32, cb_sz: u32) callconv(.c) u32;
-extern fn _nxe_ip_create(ip: *NxIp, name: [*:0]u8, addr: u32, mask: u32, pool: *NxPacketPool, drv: *const fn (?*anyopaque) callconv(.c) void, mem: ?*anyopaque, mem_sz: u32, pri: u32, cb_sz: u32) callconv(.c) u32;
-extern fn _nxe_ip_interface_physical_address_set(ip: *NxIp, iface_idx: u32, msw: u32, lsw: u32, update: u32) callconv(.c) u32;
-extern fn _nxe_arp_enable(ip: *NxIp, cache: ?*anyopaque, cache_sz: u32) callconv(.c) u32;
-extern fn _nxe_tcp_enable(ip: *NxIp) callconv(.c) u32;
-extern fn _nxe_icmp_enable(ip: *NxIp) callconv(.c) u32;
-extern fn _nxe_ip_fragment_enable(ip: *NxIp) callconv(.c) u32;
-extern fn _nxe_tcp_socket_create(ip: *NxIp, sock: *NxTcpSocket, name: [*:0]u8, tos: u32, frag: u32, ttl: u32, win: u32, urg_cb: ?*const anyopaque, disc_cb: ?*const anyopaque, cb_sz: u32) callconv(.c) u32;
-extern fn _nxe_tcp_server_socket_listen(ip: *NxIp, port: u32, sock: *NxTcpSocket, backlog: u32, cb: ?*const anyopaque) callconv(.c) u32;
-extern fn _nxe_tcp_server_socket_accept(sock: *NxTcpSocket, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_tcp_server_socket_unaccept(sock: *NxTcpSocket) callconv(.c) u32;
-extern fn _nxe_tcp_server_socket_relisten(ip: *NxIp, port: u32, sock: *NxTcpSocket) callconv(.c) u32;
-extern fn _nxe_tcp_socket_receive(sock: *NxTcpSocket, pkt: *?*NxPacket, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_tcp_socket_send(sock: *NxTcpSocket, pkt: *?*NxPacket, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_tcp_socket_disconnect(sock: *NxTcpSocket, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_tcp_socket_peer_info_get(sock: *NxTcpSocket, ip: *u32, port: *u32) callconv(.c) u32;
-extern fn _nxe_packet_release(pkt: *?*NxPacket) callconv(.c) u32;
+const _nx_system_initialize = nt._nx_system_initialize;
+inline fn _nxe_packet_pool_create(pool: *NxPacketPool, name: [*:0]u8, payload_sz: u32, mem: ?*anyopaque, mem_sz: u32, cb_sz: u32) u32 {
+    return nt._nxe_packet_pool_create(@ptrCast(pool), name, payload_sz, mem, mem_sz, cb_sz);
+}
+inline fn _nxe_ip_create(ip: *NxIp, name: [*:0]u8, addr: u32, mask: u32, pool: *NxPacketPool, drv: *const fn (?*anyopaque) callconv(.c) void, mem: ?*anyopaque, mem_sz: u32, pri: u32, cb_sz: u32) u32 {
+    return nt._nxe_ip_create(@ptrCast(ip), name, addr, mask, @ptrCast(pool), @ptrCast(drv), mem, mem_sz, pri, cb_sz);
+}
+inline fn _nxe_ip_interface_physical_address_set(ip: *NxIp, iface_idx: u32, msw: u32, lsw: u32, update: u32) u32 {
+    return nt._nxe_ip_interface_physical_address_set(@ptrCast(ip), iface_idx, msw, lsw, update);
+}
+inline fn _nxe_arp_enable(ip: *NxIp, cache: ?*anyopaque, cache_sz: u32) u32 {
+    return nt._nxe_arp_enable(@ptrCast(ip), cache, cache_sz);
+}
+inline fn _nxe_tcp_enable(ip: *NxIp) u32 {
+    return nt._nxe_tcp_enable(@ptrCast(ip));
+}
+inline fn _nxe_icmp_enable(ip: *NxIp) u32 {
+    return nt._nxe_icmp_enable(@ptrCast(ip));
+}
+inline fn _nxe_ip_fragment_enable(ip: *NxIp) u32 {
+    return nt._nxe_ip_fragment_enable(@ptrCast(ip));
+}
+inline fn _nxe_tcp_socket_create(ip: *NxIp, sock: *NxTcpSocket, name: [*:0]u8, tos: u32, frag: u32, ttl: u32, win: u32, urg_cb: ?*const anyopaque, disc_cb: ?*const anyopaque, cb_sz: u32) u32 {
+    return nt._nxe_tcp_socket_create(@ptrCast(ip), @ptrCast(sock), name, tos, frag, ttl, win, urg_cb, disc_cb, cb_sz);
+}
+inline fn _nxe_tcp_server_socket_listen(ip: *NxIp, port: u32, sock: *NxTcpSocket, backlog: u32, cb: ?*const anyopaque) u32 {
+    return nt._nxe_tcp_server_socket_listen(@ptrCast(ip), port, @ptrCast(sock), backlog, cb);
+}
+inline fn _nxe_tcp_server_socket_accept(sock: *NxTcpSocket, wait_opt: u32) u32 {
+    return nt._nxe_tcp_server_socket_accept(@ptrCast(sock), wait_opt);
+}
+inline fn _nxe_tcp_server_socket_unaccept(sock: *NxTcpSocket) u32 {
+    return nt._nxe_tcp_server_socket_unaccept(@ptrCast(sock));
+}
+inline fn _nxe_tcp_server_socket_relisten(ip: *NxIp, port: u32, sock: *NxTcpSocket) u32 {
+    return nt._nxe_tcp_server_socket_relisten(@ptrCast(ip), port, @ptrCast(sock));
+}
+inline fn _nxe_tcp_socket_receive(sock: *NxTcpSocket, pkt: *?*NxPacket, wait_opt: u32) u32 {
+    return nt._nxe_tcp_socket_receive(@ptrCast(sock), @ptrCast(pkt), wait_opt);
+}
+inline fn _nxe_tcp_socket_send(sock: *NxTcpSocket, pkt: *?*NxPacket, wait_opt: u32) u32 {
+    return nt._nxe_tcp_socket_send(@ptrCast(sock), @ptrCast(pkt), wait_opt);
+}
+inline fn _nxe_tcp_socket_disconnect(sock: *NxTcpSocket, wait_opt: u32) u32 {
+    return nt._nxe_tcp_socket_disconnect(@ptrCast(sock), wait_opt);
+}
+inline fn _nxe_tcp_socket_peer_info_get(sock: *NxTcpSocket, ip: *u32, port: *u32) u32 {
+    return nt._nxe_tcp_socket_peer_info_get(@ptrCast(sock), @ptrCast(ip), @ptrCast(port));
+}
+inline fn _nxe_packet_release(pkt: *?*NxPacket) u32 {
+    return nt._nxe_packet_release(@ptrCast(pkt));
+}
 
 const k_demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 };
 const k_demo_ip = [4]u8{ 192, 168, 1, 42 };

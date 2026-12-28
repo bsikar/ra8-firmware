@@ -9,13 +9,13 @@ const std = @import("std");
 const line = @import("internal/capture_line.zig");
 const Err = @import("abi_err.zig");
 
-/// The public `fw_c6link.h` view (`c6link_h`, from build.zig).
+/// The public `fw_c6link` type module (`c6link_h`).
 pub const c = @import("c6link_h");
 
 pub const CaptureSink = ?*const fn (ctx: ?*anyopaque, text: ?[*]const u8, len: u16) callconv(.c) void;
 
 pub const Capture = extern struct {
-    inner: c.Transport = std.mem.zeroes(c.Transport),
+    inner: c.Transport = .{},
     sink: CaptureSink = null,
     sink_ctx: ?*anyopaque = null,
     seq: u32 = 0,
@@ -71,7 +71,7 @@ fn delayMs(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
 }
 
 /// `fw_c6link_capture_bind`: wrap `inner` and fill `out` with the capture rows.
-pub export fn fw_c6link_capture_bind(
+pub fn fw_c6link_capture_bind(
     cap: ?*Capture,
     inner: ?*const c.Transport,
     sink: CaptureSink,

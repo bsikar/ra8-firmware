@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C-ABI compatibility exports for PSA Crypto 1.x, Mbed TLS AES-CTR / zeroize /
-//! buffer-alloc, and `p256-m` ECDH backed by `fw_tls.crypto`.
+//! Pure-Zig PSA Crypto 1.x, AES-CTR / zeroize / buffer-alloc, and P-256 ECDH
+//! operations backed by `fw_tls.crypto`.
 
 const std = @import("std");
 const builtin = @import("builtin");
-const zcrypto = @import("fw_tls").crypto;
+const zcrypto = @import("crypto.zig");
 const aes_compact = @import("aes_compact.zig");
 const sha256_compact = @import("sha256_compact.zig");
 const p256_compact = @import("p256_compact.zig");
@@ -63,7 +63,7 @@ comptime {
     if (@sizeOf(MbedtlsAesContext) != 256) @compileError("MbedtlsAesContext size mismatch");
 }
 
-const k_max_key_slots: usize = 32;
+const max_key_slots: usize = 32;
 const KeySlot = struct {
     in_use: bool = false,
     key_type: PsaKeyType = 0,
@@ -82,105 +82,91 @@ const KeySlot = struct {
     }
 };
 
-var s_psa_inited: bool = false;
-var s_key_slots: [k_max_key_slots]KeySlot = @splat(.{});
-var s_prov: zcrypto.SoftwareProvider = .{};
-var s_fallback_rng: zcrypto.DeterministicRng = zcrypto.DeterministicRng.init(@splat(0x5A));
+var psa_inited: bool = false;
+var key_slots: [max_key_slots]KeySlot = @splat(.{});
+var software_provider: zcrypto.SoftwareProvider = .{};
+var fallback_rng: zcrypto.DeterministicRng = zcrypto.DeterministicRng.init(@splat(0x5A));
 
-extern fn fw_tls_external_get_random(
+pub const ExternalRandomFn = *const fn (
     context: ?*anyopaque,
     output: ?[*]u8,
     output_size: usize,
     output_length: ?*usize,
-) callconv(.c) PsaStatus;
+) PsaStatus;
 
-fn defaultExternalGetRandom(
-    _: ?*anyopaque,
-    output_opt: ?[*]u8,
-    output_size: usize,
-    output_len_opt: ?*usize,
-) callconv(.c) PsaStatus {
-    const out_len = output_len_opt orelse return k_psa_error_invalid_argument;
-    if (output_size == 0) {
-        out_len.* = 0;
+var external_random_hook: ?ExternalRandomFn = null;
+
+pub fn setExternalRandom(hook: ?ExternalRandomFn) void {
+    external_random_hook = hook;
+}
+
+pub fn fillRandomBytes(out: []u8) PsaStatus {
+    if (out.len == 0) return k_psa_success;
+    if (external_random_hook) |hook| {
+        var got: usize = 0;
+        const st = hook(null, out.ptr, out.len, &got);
+        if (st != k_psa_success) return st;
+        if (got != out.len) return k_psa_error_hardware_failure;
         return k_psa_success;
     }
-    const out = output_opt orelse return k_psa_error_invalid_argument;
     if (comptime builtin.os.tag != .freestanding) {
-        s_fallback_rng.fill(out[0..output_size]);
-        out_len.* = output_size;
+        fallback_rng.fill(out);
         return k_psa_success;
     }
     return k_psa_error_hardware_failure;
 }
 
-comptime {
-    @export(&defaultExternalGetRandom, .{
-        .name = "fw_tls_external_get_random",
-        .linkage = .weak,
-    });
-}
-
-pub fn fillRandomBytes(out: []u8) PsaStatus {
-    if (out.len == 0) return k_psa_success;
-    var got: usize = 0;
-    const st = fw_tls_external_get_random(null, out.ptr, out.len, &got);
-    if (st != k_psa_success) return st;
-    if (got != out.len) return k_psa_error_hardware_failure;
-    return k_psa_success;
-}
-
 fn findSlot(id: PsaKeyId) ?*KeySlot {
-    if (id == 0 or id > k_max_key_slots) return null;
-    const slot = &s_key_slots[id - 1];
+    if (id == 0 or id > max_key_slots) return null;
+    const slot = &key_slots[id - 1];
     return if (slot.in_use) slot else null;
 }
 
-pub export fn fw_tls_crypto_init() callconv(.c) PsaStatus {
-    s_psa_inited = true;
+pub fn fw_tls_crypto_init() PsaStatus {
+    psa_inited = true;
     return k_psa_success;
 }
 
-pub export fn fw_tls_crypto_deinit() callconv(.c) void {
-    for (&s_key_slots) |*slot| {
+pub fn fw_tls_crypto_deinit() void {
+    for (&key_slots) |*slot| {
         if (slot.in_use) slot.wipe();
     }
-    s_psa_inited = false;
+    psa_inited = false;
 }
 
-pub export fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes {
+pub fn fw_tls_key_attributes_init() PsaKeyAttributes {
     return .{};
 }
 
-pub export fn fw_tls_set_key_type(attr_opt: ?*PsaKeyAttributes, key_type: PsaKeyType) callconv(.c) void {
+pub fn fw_tls_set_key_type(attr_opt: ?*PsaKeyAttributes, key_type: PsaKeyType) void {
     if (attr_opt) |a| a.type = key_type;
 }
 
-pub export fn fw_tls_set_key_algorithm(attr_opt: ?*PsaKeyAttributes, alg: PsaAlgorithm) callconv(.c) void {
+pub fn fw_tls_set_key_algorithm(attr_opt: ?*PsaKeyAttributes, alg: PsaAlgorithm) void {
     if (attr_opt) |a| a.policy.alg = alg;
 }
 
-pub export fn fw_tls_set_key_usage_flags(attr_opt: ?*PsaKeyAttributes, usage_flags: PsaKeyUsage) callconv(.c) void {
+pub fn fw_tls_set_key_usage_flags(attr_opt: ?*PsaKeyAttributes, usage_flags: PsaKeyUsage) void {
     if (attr_opt) |a| a.policy.usage = usage_flags;
 }
 
-pub export fn fw_tls_set_key_bits(attr_opt: ?*PsaKeyAttributes, bits: usize) callconv(.c) void {
+pub fn fw_tls_set_key_bits(attr_opt: ?*PsaKeyAttributes, bits: usize) void {
     if (attr_opt) |a| a.bits = @intCast(@min(bits, std.math.maxInt(u16)));
 }
 
-pub export fn fw_tls_key_import(
+pub fn fw_tls_key_import(
     attr_opt: ?*const PsaKeyAttributes,
     data_opt: ?[*]const u8,
     data_len: usize,
     out_id_opt: ?*PsaKeyId,
-) callconv(.c) PsaStatus {
-    if (!s_psa_inited) return k_psa_error_generic;
+) PsaStatus {
+    if (!psa_inited) return k_psa_error_generic;
     const attr = attr_opt orelse return k_psa_error_invalid_argument;
     const data = data_opt orelse return k_psa_error_invalid_argument;
     const out_id = out_id_opt orelse return k_psa_error_invalid_argument;
     if (data_len == 0 or data_len > 96) return k_psa_error_invalid_argument;
 
-    for (&s_key_slots, 0..) |*slot, idx| {
+    for (&key_slots, 0..) |*slot, idx| {
         if (slot.in_use) continue;
         slot.in_use = true;
         slot.key_type = attr.type;
@@ -194,21 +180,21 @@ pub export fn fw_tls_key_import(
     return k_psa_error_insufficient_memory;
 }
 
-pub export fn fw_tls_key_destroy(key: PsaKeyId) callconv(.c) PsaStatus {
+pub fn fw_tls_key_destroy(key: PsaKeyId) PsaStatus {
     if (key == 0) return k_psa_success;
     const slot = findSlot(key) orelse return k_psa_error_invalid_argument;
     slot.wipe();
     return k_psa_success;
 }
 
-pub export fn fw_tls_hash_compute(
+pub fn fw_tls_hash_compute(
     alg: PsaAlgorithm,
     input_opt: ?[*]const u8,
     input_len: usize,
     hash_opt: ?[*]u8,
     hash_size: usize,
     hash_len_opt: ?*usize,
-) callconv(.c) PsaStatus {
+) PsaStatus {
     if (alg != k_psa_alg_sha256) return k_psa_error_not_supported;
     const out = hash_opt orelse return k_psa_error_invalid_argument;
     const out_len = hash_len_opt orelse return k_psa_error_invalid_argument;
@@ -219,7 +205,7 @@ pub export fn fw_tls_hash_compute(
     return k_psa_success;
 }
 
-pub export fn fw_tls_sign_hash(
+pub fn fw_tls_sign_hash(
     key: PsaKeyId,
     alg: PsaAlgorithm,
     hash_opt: ?[*]const u8,
@@ -227,8 +213,8 @@ pub export fn fw_tls_sign_hash(
     sig_opt: ?[*]u8,
     sig_size: usize,
     sig_len_opt: ?*usize,
-) callconv(.c) PsaStatus {
-    if (!s_psa_inited) return k_psa_error_generic;
+) PsaStatus {
+    if (!psa_inited) return k_psa_error_generic;
     if (alg != k_psa_alg_ecdsa_sha256) return k_psa_error_not_supported;
     const slot = findSlot(key) orelse return k_psa_error_invalid_argument;
     if (slot.key_type != k_psa_key_type_ecc_priv_r1 or slot.len != 32) return k_psa_error_invalid_argument;
@@ -237,21 +223,21 @@ pub export fn fw_tls_sign_hash(
     const sig_len = sig_len_opt orelse return k_psa_error_invalid_argument;
     if (hash_len != 32 or sig_size < 64) return k_psa_error_invalid_argument;
     var raw_sig: [64]u8 = undefined;
-    s_prov.ecdsaP256SignPrehashed(slot.data[0..32].*, h[0..32].*, &raw_sig) catch return k_psa_error_hardware_failure;
+    software_provider.ecdsaP256SignPrehashed(slot.data[0..32].*, h[0..32].*, &raw_sig) catch return k_psa_error_hardware_failure;
     @memcpy(sig[0..64], &raw_sig);
     sig_len.* = 64;
     return k_psa_success;
 }
 
-pub export fn fw_tls_verify_hash(
+pub fn fw_tls_verify_hash(
     key: PsaKeyId,
     alg: PsaAlgorithm,
     hash_opt: ?[*]const u8,
     hash_len: usize,
     sig_opt: ?[*]const u8,
     sig_len: usize,
-) callconv(.c) PsaStatus {
-    if (!s_psa_inited) return k_psa_error_generic;
+) PsaStatus {
+    if (!psa_inited) return k_psa_error_generic;
     if (alg != k_psa_alg_ecdsa_sha256) return k_psa_error_not_supported;
     const slot = findSlot(key) orelse return k_psa_error_invalid_argument;
     if (slot.key_type != k_psa_key_type_ecc_pub_r1) return k_psa_error_invalid_argument;
@@ -266,7 +252,7 @@ pub export fn fw_tls_verify_hash(
     return k_psa_success;
 }
 
-pub export fn fw_tls_aead_encrypt(
+pub fn fw_tls_aead_encrypt(
     key: PsaKeyId,
     alg: PsaAlgorithm,
     nonce_opt: ?[*]const u8,
@@ -278,8 +264,8 @@ pub export fn fw_tls_aead_encrypt(
     ct_opt: ?[*]u8,
     ct_size: usize,
     ct_len_opt: ?*usize,
-) callconv(.c) PsaStatus {
-    if (!s_psa_inited) return k_psa_error_generic;
+) PsaStatus {
+    if (!psa_inited) return k_psa_error_generic;
     if (alg != k_psa_alg_gcm) return k_psa_error_not_supported;
     const slot = findSlot(key) orelse return k_psa_error_invalid_argument;
     if (slot.key_type != k_psa_key_type_aes) return k_psa_error_invalid_argument;
@@ -292,13 +278,13 @@ pub export fn fw_tls_aead_encrypt(
 
     var tag: [16]u8 = undefined;
     const aead_alg: zcrypto.AeadAlg = if (slot.len == 16) .aes_128_gcm else if (slot.len == 32) .aes_256_gcm else return k_psa_error_invalid_argument;
-    zcrypto.aeadEncrypt(&s_prov, aead_alg, slot.data[0..slot.len], nonce[0..12].*, aad, pt, ct[0..pt_len], &tag) catch return k_psa_error_hardware_failure;
+    zcrypto.aeadEncrypt(&software_provider, aead_alg, slot.data[0..slot.len], nonce[0..12].*, aad, pt, ct[0..pt_len], &tag) catch return k_psa_error_hardware_failure;
     @memcpy(ct[pt_len .. pt_len + 16], &tag);
     ct_len.* = pt_len + 16;
     return k_psa_success;
 }
 
-pub export fn fw_tls_aead_decrypt(
+pub fn fw_tls_aead_decrypt(
     key: PsaKeyId,
     alg: PsaAlgorithm,
     nonce_opt: ?[*]const u8,
@@ -310,8 +296,8 @@ pub export fn fw_tls_aead_decrypt(
     pt_opt: ?[*]u8,
     pt_size: usize,
     pt_len_opt: ?*usize,
-) callconv(.c) PsaStatus {
-    if (!s_psa_inited) return k_psa_error_generic;
+) PsaStatus {
+    if (!psa_inited) return k_psa_error_generic;
     if (alg != k_psa_alg_gcm) return k_psa_error_not_supported;
     const slot = findSlot(key) orelse return k_psa_error_invalid_argument;
     if (slot.key_type != k_psa_key_type_aes) return k_psa_error_invalid_argument;
@@ -326,7 +312,7 @@ pub export fn fw_tls_aead_decrypt(
 
     const aead_alg: zcrypto.AeadAlg = if (slot.len == 16) .aes_128_gcm else if (slot.len == 32) .aes_256_gcm else return k_psa_error_invalid_argument;
     const tag: [16]u8 = ct[payload_len..ct_len][0..16].*;
-    zcrypto.aeadDecrypt(&s_prov, aead_alg, slot.data[0..slot.len], nonce[0..12].*, aad, ct[0..payload_len], tag, pt) catch |err| switch (err) {
+    zcrypto.aeadDecrypt(&software_provider, aead_alg, slot.data[0..slot.len], nonce[0..12].*, aad, ct[0..payload_len], tag, pt) catch |err| switch (err) {
         zcrypto.CryptoError.AuthenticationFailed => return k_psa_error_invalid_signature,
         else => return k_psa_error_hardware_failure,
     };
@@ -334,36 +320,36 @@ pub export fn fw_tls_aead_decrypt(
     return k_psa_success;
 }
 
-pub export fn fw_tls_random(out_opt: ?[*]u8, out_size: usize) callconv(.c) PsaStatus {
-    if (!s_psa_inited) return k_psa_error_generic;
+pub fn fw_tls_random(out_opt: ?[*]u8, out_size: usize) PsaStatus {
+    if (!psa_inited) return k_psa_error_generic;
     if (out_size == 0) return k_psa_success;
     const out = out_opt orelse return k_psa_error_invalid_argument;
     return fillRandomBytes(out[0..out_size]);
 }
 
-pub export fn fw_tls_zeroize(buf_opt: ?*anyopaque, len: usize) callconv(.c) void {
+pub fn fw_tls_zeroize(buf_opt: ?*anyopaque, len: usize) void {
     if (len == 0) return;
     const p: [*]u8 = @ptrCast(buf_opt orelse return);
     zcrypto.secureZero(p[0..len]);
 }
 
-pub export fn fw_tls_mem_init(buf: ?[*]u8, len: usize) callconv(.c) void {
+pub fn fw_tls_mem_init(buf: ?[*]u8, len: usize) void {
     _ = buf;
     _ = len;
 }
 
-pub export fn fw_tls_aes_init(ctx_opt: ?*MbedtlsAesContext) callconv(.c) void {
+pub fn fw_tls_aes_init(ctx_opt: ?*MbedtlsAesContext) void {
     const ctx = ctx_opt orelse return;
     ctx.* = .{};
 }
 
-pub export fn fw_tls_aes_free(ctx_opt: ?*MbedtlsAesContext) callconv(.c) void {
+pub fn fw_tls_aes_free(ctx_opt: ?*MbedtlsAesContext) void {
     const ctx = ctx_opt orelse return;
     zcrypto.secureZero(&ctx.key);
     ctx.bits = 0;
 }
 
-pub export fn fw_tls_aes_setkey_enc(ctx_opt: ?*MbedtlsAesContext, key_opt: ?[*]const u8, keybits: u32) callconv(.c) i32 {
+pub fn fw_tls_aes_setkey_enc(ctx_opt: ?*MbedtlsAesContext, key_opt: ?[*]const u8, keybits: u32) i32 {
     const ctx = ctx_opt orelse return -1;
     const key = key_opt orelse return -1;
     if (keybits != 128 and keybits != 192 and keybits != 256) return -1;
@@ -379,7 +365,7 @@ fn aesEncryptBlock(ctx: *const MbedtlsAesContext, in_blk: *const [16]u8, out_blk
     aes_compact.encryptBlock(ctx.key[0..kbytes], in_blk, out_blk);
 }
 
-pub export fn fw_tls_aes_crypt_ctr(
+pub fn fw_tls_aes_crypt_ctr(
     ctx_opt: ?*MbedtlsAesContext,
     length: usize,
     nc_off_opt: ?*usize,
@@ -387,7 +373,7 @@ pub export fn fw_tls_aes_crypt_ctr(
     stream_block_opt: ?*[16]u8,
     input_opt: ?[*]const u8,
     output_opt: ?[*]u8,
-) callconv(.c) i32 {
+) i32 {
     const ctx = ctx_opt orelse return -1;
     const nc_off = nc_off_opt orelse return -1;
     const nonce_counter = nonce_counter_opt orelse return -1;
@@ -416,11 +402,11 @@ pub export fn fw_tls_aes_crypt_ctr(
     return 0;
 }
 
-pub export fn fw_tls_p256_ecdh_shared(
+pub fn fw_tls_p256_ecdh_shared(
     shared_opt: ?[*]u8,
     priv_opt: ?[*]const u8,
     pub64_opt: ?[*]const u8,
-) callconv(.c) i32 {
+) i32 {
     const shared = shared_opt orelse return k_p256_invalid_pubkey;
     const priv = priv_opt orelse return k_p256_invalid_privkey;
     const pub64 = pub64_opt orelse return k_p256_invalid_pubkey;
@@ -436,3 +422,22 @@ test {
     _ = aes_compact;
     _ = p256_compact;
 }
+
+// Direct PSA constant aliases for `fw_crypto` (`psa_map`).
+pub const Status = PsaStatus;
+pub const KeyId = PsaKeyId;
+pub const success = k_psa_success;
+pub const error_invalid_signature = k_psa_error_invalid_signature;
+pub const key_type_raw_data = k_psa_key_type_raw;
+pub const key_type_aes = k_psa_key_type_aes;
+pub const key_type_hmac = k_psa_key_type_hmac;
+pub const key_type_ecc_p256_key_pair = k_psa_key_type_ecc_priv_r1;
+pub const key_type_ecc_p256_public_key = k_psa_key_type_ecc_pub_r1;
+pub const alg_sha_256 = k_psa_alg_sha256;
+pub const alg_gcm = k_psa_alg_gcm;
+pub const alg_ecdsa_sha_256 = k_psa_alg_ecdsa_sha256;
+pub const usage_sign_hash: PsaKeyUsage = 0x0000_0400;
+pub const usage_verify_hash: PsaKeyUsage = 0x0000_0800;
+pub const usage_encrypt: PsaKeyUsage = 0x0000_0100;
+pub const usage_decrypt: PsaKeyUsage = 0x0000_0200;
+pub const usage_derive: PsaKeyUsage = 0x0000_4000;

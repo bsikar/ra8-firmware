@@ -14,7 +14,7 @@ const vocab = @import("vocab.zig");
 const Err = vocab.Err;
 const Limits = vocab.Limits;
 
-/// The C chose its crypto with `#ifdef RA8_OFF_TARGET`; this is the same
+/// Comptime backend selection:
 /// switch. Only the taken arm is analysed, so a host build never reaches the
 /// pure-Zig PSA Crypto backend (`backend_psa.zig`).
 const backend = if (build_config.off_target)
@@ -283,7 +283,7 @@ test "destroy rejects null and a slot-shaped address outside the pool" {
     try std.testing.expectEqual(invalid_arg, keyDestroy(null));
     // A well-formed slot that simply is not one of ours, which is what the
     // security suite hands in when it casts a stack address to the handle.
-    var stray: Slot = std.mem.zeroes(Slot);
+    var stray: Slot = @as(Slot, .{});
     stray.in_use = true;
     try std.testing.expectEqual(invalid_arg, keyDestroy(&stray));
 }

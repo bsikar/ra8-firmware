@@ -42,5 +42,5 @@ test "levelx and netxduo require fw_rtos and export their pure-Zig port shims" {
 
     const nx = mw.find("netxduo") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqualStrings("fw_rtos", nx.requires[0]);
-    try std.testing.expectEqualStrings("libs/net/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig", nx.app_sources[0]);
+    try std.testing.expectEqual(@as(usize, 0), nx.app_sources.len);
 }

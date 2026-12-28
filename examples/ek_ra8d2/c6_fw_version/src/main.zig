@@ -7,6 +7,7 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const c6proto = @import("ra8_c6proto");
 const con = @import("c6_fwver_console.zig");
 const lnk = @import("c6_fwver_link.zig");
 const prv = @import("c6_fwver_priv.zig");
@@ -45,8 +46,10 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
-extern fn ra8_esp_hosted_mem_dump(label: [*:0]const u8) callconv(.c) void;
+fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
+    return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
+}
+const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(

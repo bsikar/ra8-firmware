@@ -10,6 +10,7 @@
 //! `libs/*/inc/*.h` and the production Zig `export fn` implementations.
 
 const common = @import("hal_mocks_api");
+const fw_crypto = @import("fw_crypto");
 const soc = @import("ra8_regs");
 
 // ---- Re-exports from hal_mocks_api -------------------------------
@@ -254,16 +255,20 @@ pub const FwPsaKeyAttr = extern struct {
     usage: FwPsaKeyUsage = 0,
 };
 
-pub extern fn fw_crypto_init() callconv(.c) Ra8Err;
-pub extern fn fw_crypto_deinit() callconv(.c) Ra8Err;
-pub extern fn fw_psa_key_import(
+pub const fw_crypto_init = fw_crypto.abi.fw_crypto_init;
+pub const fw_crypto_deinit = fw_crypto.abi.fw_crypto_deinit;
+pub fn fw_psa_key_import(
     out_handle: ?*FwPsaKey,
     attr: ?*const FwPsaKeyAttr,
     data: ?[*]const u8,
     data_len: usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_key_destroy(handle: FwPsaKey) callconv(.c) Ra8Err;
-pub extern fn fw_psa_aead_encrypt(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_key_import(@ptrCast(@alignCast(out_handle)), @ptrCast(@alignCast(attr)), data, data_len);
+}
+pub fn fw_psa_key_destroy(handle: FwPsaKey) Ra8Err {
+    return fw_crypto.abi.fw_psa_key_destroy(@ptrCast(@alignCast(handle)));
+}
+pub fn fw_psa_aead_encrypt(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     nonce: ?[*]const u8,
@@ -275,8 +280,10 @@ pub extern fn fw_psa_aead_encrypt(
     out: ?[*]u8,
     out_cap: usize,
     out_len: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_aead_decrypt(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_aead_encrypt(@ptrCast(@alignCast(handle)), alg, nonce, nonce_len, aad, aad_len, plain, plain_len, out, out_cap, out_len);
+}
+pub fn fw_psa_aead_decrypt(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     nonce: ?[*]const u8,
@@ -288,7 +295,9 @@ pub extern fn fw_psa_aead_decrypt(
     out: ?[*]u8,
     out_cap: usize,
     out_len: ?*usize,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_aead_decrypt(@ptrCast(@alignCast(handle)), alg, nonce, nonce_len, aad, aad_len, cipher, cipher_len, out, out_cap, out_len);
+}
 
 // ---- ra8_acmphs.h ----------------------------------------------------------
 pub const Ra8AcmphsEdge = u8;

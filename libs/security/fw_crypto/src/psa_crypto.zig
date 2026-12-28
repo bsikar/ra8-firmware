@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported entry points for `fw_crypto` over the Zig implementation
+//! Pure-Zig entry points for `fw_crypto` over the Zig implementation
 //! behind it. This is the only file that speaks in raw pointers: it turns
 //! each `(ptr, len)` pair into a slice, preserves the "null out the output
 //! first" ordering, and hands the rest to `internal/facade.zig`.
@@ -44,15 +44,15 @@ fn spanMut(ptr: ?[*]u8, len: usize) []u8 {
     return base[0..len];
 }
 
-export fn fw_crypto_init() u16 {
+pub fn fw_crypto_init() u16 {
     return facade.init();
 }
 
-export fn fw_crypto_deinit() u16 {
+pub fn fw_crypto_deinit() u16 {
     return facade.deinit();
 }
 
-export fn fw_psa_key_import(
+pub fn fw_psa_key_import(
     out_handle: ?*?*Slot,
     attr: ?*const vocab.KeyAttr,
     data: ?[*]const u8,
@@ -70,11 +70,11 @@ export fn fw_psa_key_import(
     return Err.ok;
 }
 
-export fn fw_psa_key_destroy(handle: ?*Slot) u16 {
+pub fn fw_psa_key_destroy(handle: ?*Slot) u16 {
     return facade.keyDestroy(handle);
 }
 
-export fn fw_psa_hash_compute(
+pub fn fw_psa_hash_compute(
     alg: vocab.Alg,
     input: ?[*]const u8,
     input_len: usize,
@@ -95,7 +95,7 @@ export fn fw_psa_hash_compute(
     );
 }
 
-export fn fw_psa_sign_hash(
+pub fn fw_psa_sign_hash(
     handle: ?*Slot,
     alg: vocab.Alg,
     hash: ?[*]const u8,
@@ -111,7 +111,7 @@ export fn fw_psa_sign_hash(
     return facade.signHash(handle, alg, hash_ptr[0..hash_len], sig_ptr[0..sig_cap], written);
 }
 
-export fn fw_psa_verify_hash(
+pub fn fw_psa_verify_hash(
     handle: ?*Slot,
     alg: vocab.Alg,
     hash: ?[*]const u8,
@@ -124,7 +124,7 @@ export fn fw_psa_verify_hash(
     return facade.verifyHash(handle, alg, hash_ptr[0..hash_len], sig_ptr[0..sig_len]);
 }
 
-export fn fw_psa_aead_encrypt(
+pub fn fw_psa_aead_encrypt(
     handle: ?*Slot,
     alg: vocab.Alg,
     nonce: ?[*]const u8,
@@ -156,7 +156,7 @@ export fn fw_psa_aead_encrypt(
     );
 }
 
-export fn fw_psa_aead_decrypt(
+pub fn fw_psa_aead_decrypt(
     handle: ?*Slot,
     alg: vocab.Alg,
     nonce: ?[*]const u8,
@@ -187,12 +187,12 @@ export fn fw_psa_aead_decrypt(
     );
 }
 
-export fn fw_crypto_random(out: ?[*]u8, out_len: usize) u16 {
+pub fn fw_crypto_random(out: ?[*]u8, out_len: usize) u16 {
     const out_ptr = out orelse return Err.invalid_arg;
     return facade.random(out_ptr[0..out_len]);
 }
 
-/// Still published because `fw_crypto_internal.h` declares it for the
+/// Still published as an internal helper for
 /// off-target build and the security suite compiles against that header.
 pub fn fw_psa_fake_sha256_oneshot(
     input: ?[*]const u8,

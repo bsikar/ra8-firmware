@@ -11,6 +11,9 @@ const std = @import("std");
 const usb_pal = @import("ra8_usb_pal");
 const common = @import("host_common_api");
 const fw_jpeg = @import("fw_jpeg");
+const fw_modem_at = @import("fw_modem_at");
+const fw_tls = @import("fw_tls");
+const fw_c6link = @import("fw_c6link");
 
 // ---- Re-exports from host_common_api --------------------------------------
 pub const Ra8Err = common.Ra8Err;
@@ -461,27 +464,21 @@ pub fn fw_jpeg_sw_encode(rgb_buf: ?[*]const u8, width: u16, height: u16, quality
     return fw_jpeg.encodeCode(rgb_buf, width, height, quality, out_buf, out_buf_len, out_len);
 }
 
-// ---- libs/net/fw_modem_at/inc/fw_modem_at.h ------------------------------------
-pub const FwModemAtIo = extern struct {
-    tx_byte: ?*const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) Ra8Err = null,
-    rx_byte: ?*const fn (ctx: ?*anyopaque, out_byte: ?*u8) callconv(.c) Ra8Err = null,
-    now_ms: ?*const fn (ctx: ?*anyopaque) callconv(.c) u32 = null,
-    ctx: ?*anyopaque = null,
-};
+// ---- fw_modem_at (native Zig module) --------------------------------------------
+pub const FwModemAtIo = fw_modem_at.Io;
+pub const FwModemAtCfg = fw_modem_at.Cfg;
 
-pub const FwModemAtCfg = extern struct {
-    io: FwModemAtIo = .{},
-    line_buf: ?[*]u8 = null,
-    line_buf_len: u16 = 0,
-    default_timeout_ms: u16 = 0,
-};
+pub fn fw_modem_at_init(cfg: ?*const FwModemAtCfg) Ra8Err {
+    return fw_modem_at.init(cfg);
+}
 
-pub extern fn fw_modem_at_init(cfg: ?*const FwModemAtCfg) callconv(.c) Ra8Err;
-pub extern fn fw_modem_at_send_cmd(
-    cmd: ?[*:0]const u8,
-    expected_response: ?[*:0]const u8,
+pub fn fw_modem_at_send_cmd(
+    cmd: ?[]const u8,
+    expected_response: ?[]const u8,
     timeout_ms: u16,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_modem_at.sendCmd(cmd, expected_response, timeout_ms);
+}
 
 // ---- libs/hal/ra8_hal/inc/ra8_usb_device.h & libs/drivers/ra8_usb_pal/inc/ra8_usb_pal.h
 pub const Ra8UsbSpeed = u8;
@@ -543,25 +540,35 @@ pub const FwTlsSessionCfg = extern struct {
 pub const fw_tls_session_handle = opaque {};
 pub const FwTlsSession = ?*fw_tls_session_handle;
 
-pub extern fn fw_tls_global_init() callconv(.c) Ra8Err;
-pub extern fn fw_tls_session_open(
+pub const fw_tls_global_init = fw_tls.abi.fw_tls_global_init;
+pub fn fw_tls_session_open(
     out_session: ?*FwTlsSession,
     cfg: ?*const FwTlsSessionCfg,
-) callconv(.c) Ra8Err;
-pub extern fn fw_tls_session_close(session: FwTlsSession) callconv(.c) Ra8Err;
-pub extern fn fw_tls_handshake(session: FwTlsSession) callconv(.c) Ra8Err;
-pub extern fn fw_tls_send(
+) Ra8Err {
+    return fw_tls.abi.fw_tls_session_open(@ptrCast(@alignCast(out_session)), @ptrCast(@alignCast(cfg)));
+}
+pub fn fw_tls_session_close(session: FwTlsSession) Ra8Err {
+    return fw_tls.abi.fw_tls_session_close(@ptrCast(@alignCast(session)));
+}
+pub fn fw_tls_handshake(session: FwTlsSession) Ra8Err {
+    return fw_tls.abi.fw_tls_handshake(@ptrCast(@alignCast(session)));
+}
+pub fn fw_tls_send(
     session: FwTlsSession,
     buf: ?[*]const u8,
     len: usize,
     out_sent: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_tls_recv(
+) Ra8Err {
+    return fw_tls.abi.fw_tls_send(@ptrCast(@alignCast(session)), buf, len, out_sent);
+}
+pub fn fw_tls_recv(
     session: FwTlsSession,
     buf: ?[*]u8,
     len: usize,
     out_received: ?*usize,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_tls.abi.fw_tls_recv(@ptrCast(@alignCast(session)), buf, len, out_received);
+}
 
 // ---- libs/hal/ra8_hal/inc/ra8_canfd.h ------------------------------------------
 pub const k_ra8_canfd_data_bytes_max: u8 = 64;
@@ -820,14 +827,11 @@ pub const Rpc = extern struct {
     payload: ?*anyopaque = null,
 };
 
-pub extern fn priv_c6link_tlv_open(
-    out: ?[*]u8,
-    cap: u16,
-    proto_len: u16,
-    body_at: ?*u16,
-) callconv(.c) Ra8Err;
-pub extern fn priv_c6link_rpc_consume(
+pub const priv_c6link_tlv_open = fw_c6link.abi.priv_c6link_tlv_open;
+pub fn priv_c6link_rpc_consume(
     link: ?*FwC6link,
     payload: ?[*]const u8,
     len: u16,
-) callconv(.c) bool;
+) bool {
+    return fw_c6link.abi.priv_c6link_rpc_consume(link, payload, len);
+}

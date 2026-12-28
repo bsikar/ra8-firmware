@@ -4,11 +4,10 @@
 //! ABI membrane tests: the caller-owned layouts, every guard in its C order
 //! with the message it emits, the full command cycle over a scripted FIFO
 //! transport, URC dispatch and registration, the capture path and the
-//! test-access helpers the C MC/DC suites link against.
+//! pure-Zig modem_at API and helpers.
 
 const std = @import("std");
 const abi = @import("abi");
-const test_helpers = @import("test_helpers");
 
 // -- log sink -------------------------------------------------------------
 
@@ -43,7 +42,7 @@ const Fifo = struct {
 
 var fifo: Fifo = .{};
 
-fn txByte(ctx: ?*anyopaque, byte: u8) callconv(.c) u16 {
+fn txByte(ctx: ?*anyopaque, byte: u8) u16 {
     _ = ctx;
     if (fifo.tx_fail_at) |at| {
         if (fifo.tx_len == at) return fifo.tx_fail_code;
@@ -55,7 +54,7 @@ fn txByte(ctx: ?*anyopaque, byte: u8) callconv(.c) u16 {
     return 0;
 }
 
-fn rxByte(ctx: ?*anyopaque, out_byte: *u8) callconv(.c) u16 {
+fn rxByte(ctx: ?*anyopaque, out_byte: *u8) u16 {
     _ = ctx;
     fifo.now += fifo.tick_per_rx;
     if (fifo.rx_pos >= fifo.rx.len) return 0x10A; // k_ra8_err_no_data
@@ -64,7 +63,7 @@ fn rxByte(ctx: ?*anyopaque, out_byte: *u8) callconv(.c) u16 {
     return 0;
 }
 
-fn nowMs(ctx: ?*anyopaque) callconv(.c) u32 {
+fn nowMs(ctx: ?*anyopaque) u32 {
     _ = ctx;
     return fifo.now;
 }
@@ -75,7 +74,6 @@ fn freshCfg() abi.Cfg {
     return .{
         .io = .{ .tx_byte = &txByte, .rx_byte = &rxByte, .now_ms = &nowMs, .ctx = null },
         .line_buf = &line_buf,
-        .line_buf_len = line_buf.len,
         .default_timeout_ms = 0,
     };
 }
@@ -88,7 +86,7 @@ fn setup(script: []const u8) void {
     urc_last[0] = 0;
     fifo = .{ .rx = script, .tick_per_rx = 1 };
     var cfg = freshCfg();
-    std.debug.assert(abi.fw_modem_at_init(&cfg) == 0);
+    std.debug.assert(abi.init(&cfg) == 0);
 }
 
 fn txSlice() []const u8 {
@@ -101,7 +99,7 @@ var urc_calls: u32 = 0;
 var urc_last: [64]u8 = @splat(0);
 var urc_ctx_seen: ?*anyopaque = null;
 
-fn urcHandler(line: [*:0]const u8, ctx: ?*anyopaque) callconv(.c) void {
+fn urcHandler(line: [:0]const u8, ctx: ?*anyopaque) void {
     urc_calls += 1;
     urc_ctx_seen = ctx;
     const msg = std.mem.sliceTo(line, 0);
@@ -116,21 +114,12 @@ fn urcLast() []const u8 {
 
 // -- layouts --------------------------------------------------------------
 
-test "io and cfg match the caller-owned C layouts" {
-    const ptr = @sizeOf(usize);
-    try std.testing.expectEqual(ptr * 4, @sizeOf(abi.Io));
-    try std.testing.expectEqual(ptr * 6, @sizeOf(abi.Cfg));
-    try std.testing.expectEqual(ptr * 4, @offsetOf(abi.Cfg, "line_buf"));
-    try std.testing.expectEqual(ptr * 5, @offsetOf(abi.Cfg, "line_buf_len"));
-    try std.testing.expectEqual(ptr * 5 + 2, @offsetOf(abi.Cfg, "default_timeout_ms"));
-}
-
 // -- init guards ----------------------------------------------------------
 
 test "init rejects a NULL cfg" {
     abi.testResetModule();
     log_count = 0;
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_init(null));
+    try std.testing.expectEqual(@as(u16, 0x504), abi.init(null));
     try std.testing.expectEqual(@as(u32, 1), log_count);
     try std.testing.expectEqualStrings("cfg", lastMessage());
 }
@@ -141,42 +130,42 @@ test "init checks line_buf then the three io hooks then the size" {
 
     cfg.line_buf = null;
     log_count = 0;
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_init(&cfg));
-    try std.testing.expectEqualStrings("cfg->line_buf", lastMessage());
+    try std.testing.expectEqual(@as(u16, 0x504), abi.init(&cfg));
+    try std.testing.expectEqualStrings("cfg.line_buf", lastMessage());
 
     cfg = freshCfg();
     cfg.io.tx_byte = null;
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_init(&cfg));
-    try std.testing.expectEqualStrings("cfg->io.tx_byte", lastMessage());
+    try std.testing.expectEqual(@as(u16, 0x504), abi.init(&cfg));
+    try std.testing.expectEqualStrings("cfg.io.tx_byte", lastMessage());
 
     cfg = freshCfg();
     cfg.io.rx_byte = null;
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_init(&cfg));
-    try std.testing.expectEqualStrings("cfg->io.rx_byte", lastMessage());
+    try std.testing.expectEqual(@as(u16, 0x504), abi.init(&cfg));
+    try std.testing.expectEqualStrings("cfg.io.rx_byte", lastMessage());
 
     cfg = freshCfg();
     cfg.io.now_ms = null;
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_init(&cfg));
-    try std.testing.expectEqualStrings("cfg->io.now_ms", lastMessage());
+    try std.testing.expectEqual(@as(u16, 0x504), abi.init(&cfg));
+    try std.testing.expectEqualStrings("cfg.io.now_ms", lastMessage());
 
     cfg = freshCfg();
-    cfg.line_buf_len = 15;
-    try std.testing.expectEqual(@as(u16, 0x105), abi.fw_modem_at_init(&cfg));
+    cfg.line_buf = line_buf[0..15];
+    try std.testing.expectEqual(@as(u16, 0x105), abi.init(&cfg));
     try std.testing.expectEqualStrings("line_buf too small", lastMessage());
 }
 
 test "init accepts the minimum buffer length and clears the URC table" {
     abi.testResetModule();
     var cfg = freshCfg();
-    cfg.line_buf_len = 16;
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_init(&cfg));
+    cfg.line_buf = line_buf[0..16];
+    try std.testing.expectEqual(@as(u16, 0), abi.init(&cfg));
     try std.testing.expectEqual(
         @as(u16, 0),
-        abi.fw_modem_at_register_unsolicited_handler("+CMTI:", &urcHandler, null),
+        abi.registerUnsolicitedHandler("+CMTI:", &urcHandler, null),
     );
     try std.testing.expectEqual(@as(u8, 1), abi.testState().urcs.used());
     cfg = freshCfg();
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_init(&cfg));
+    try std.testing.expectEqual(@as(u16, 0), abi.init(&cfg));
     try std.testing.expectEqual(@as(u8, 0), abi.testState().urcs.used());
 }
 
@@ -185,13 +174,13 @@ test "init accepts the minimum buffer length and clears the URC table" {
 test "every entry point answers not_initialized before its NULL guard" {
     abi.testResetModule();
     log_count = 0;
-    try std.testing.expectEqual(@as(u16, 0x10F), abi.fw_modem_at_send_cmd(null, null, 0));
-    try std.testing.expectEqual(@as(u16, 0x10F), abi.fw_modem_at_send_cmd_capture(null, null, 0, 0));
+    try std.testing.expectEqual(@as(u16, 0x10F), abi.sendCmd(null, null, 0));
+    try std.testing.expectEqual(@as(u16, 0x10F), abi.sendCmdCapture(null, null, 0));
     try std.testing.expectEqual(
         @as(u16, 0x10F),
-        abi.fw_modem_at_register_unsolicited_handler(null, null, null),
+        abi.registerUnsolicitedHandler(null, null, null),
     );
-    try std.testing.expectEqual(@as(u16, 0x10F), abi.fw_modem_at_poll());
+    try std.testing.expectEqual(@as(u16, 0x10F), abi.poll());
     try std.testing.expectEqual(@as(u32, 0), log_count);
 }
 
@@ -199,35 +188,35 @@ test "every entry point answers not_initialized before its NULL guard" {
 
 test "send_cmd transmits the command and a trailing CR" {
     setup("AT\r\nOK\r\n");
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_send_cmd("AT", null, 100));
+    try std.testing.expectEqual(@as(u16, 0), abi.sendCmd("AT", null, 100));
     try std.testing.expectEqualStrings("AT\r", txSlice());
 }
 
 test "send_cmd rejects a NULL command after init" {
     setup("");
     log_count = 0;
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_send_cmd(null, null, 10));
+    try std.testing.expectEqual(@as(u16, 0x504), abi.sendCmd(null, null, 10));
     try std.testing.expectEqualStrings("cmd", lastMessage());
 }
 
 test "send_cmd returns the transport code when a byte fails to go out" {
     setup("OK\r\n");
     fifo.tx_fail_at = 1;
-    try std.testing.expectEqual(@as(u16, 0x407), abi.fw_modem_at_send_cmd("AT", null, 100));
+    try std.testing.expectEqual(@as(u16, 0x407), abi.sendCmd("AT", null, 100));
 }
 
 test "send_cmd maps ERROR and the CME and CMS variants to hw_error" {
     const cases = [_][]const u8{ "AT\r\nERROR\r\n", "AT\r\n+CME ERROR: 10\r\n", "AT\r\n+CMS ERROR: 321\r\n", "AT\r\nBUSY\r\n", "AT\r\nNO CARRIER\r\n" };
     for (cases) |script| {
         setup(script);
-        try std.testing.expectEqual(@as(u16, 0x204), abi.fw_modem_at_send_cmd("AT", null, 200));
+        try std.testing.expectEqual(@as(u16, 0x204), abi.sendCmd("AT", null, 200));
         try std.testing.expectEqual(@as(u8, 3), @backingInt(abi.testState().state));
     }
 }
 
 test "send_cmd times out when no final result code arrives" {
     setup("AT\r\n+CSQ: 20,99\r\n");
-    try std.testing.expectEqual(@as(u16, 0x203), abi.fw_modem_at_send_cmd("AT", null, 5));
+    try std.testing.expectEqual(@as(u16, 0x203), abi.sendCmd("AT", null, 5));
     try std.testing.expectEqual(@as(u8, 0), @backingInt(abi.testState().state));
     try std.testing.expectEqual(@as(u16, 0), abi.testState().accum.len);
 }
@@ -235,23 +224,23 @@ test "send_cmd times out when no final result code arrives" {
 test "send_cmd waiting on a prefix fails when OK arrives without it" {
     setup("AT+CSQ\r\nOK\r\n");
     log_count = 0;
-    try std.testing.expectEqual(@as(u16, 0x204), abi.fw_modem_at_send_cmd("AT+CSQ", "+CSQ:", 200));
+    try std.testing.expectEqual(@as(u16, 0x204), abi.sendCmd("AT+CSQ", "+CSQ:", 200));
     try std.testing.expectEqualStrings("OK without expected prefix", lastMessage());
 }
 
 test "send_cmd waiting on a prefix succeeds when the prefix precedes OK" {
     setup("AT+CSQ\r\n+CSQ: 20,99\r\nOK\r\n");
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_send_cmd("AT+CSQ", "+CSQ:", 200));
+    try std.testing.expectEqual(@as(u16, 0), abi.sendCmd("AT+CSQ", "+CSQ:", 200));
 }
 
 test "send_cmd tolerates a modem with echo disabled" {
     setup("+CSQ: 20,99\r\nOK\r\n");
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_send_cmd("AT+CSQ", "+CSQ:", 200));
+    try std.testing.expectEqual(@as(u16, 0), abi.sendCmd("AT+CSQ", "+CSQ:", 200));
 }
 
 test "send_cmd with an empty expected prefix only needs OK" {
     setup("AT\r\nOK\r\n");
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_send_cmd("AT", "", 200));
+    try std.testing.expectEqual(@as(u16, 0), abi.sendCmd("AT", "", 200));
 }
 
 test "send_cmd uses the configured default timeout when the caller passes zero" {
@@ -259,8 +248,8 @@ test "send_cmd uses the configured default timeout when the caller passes zero" 
     fifo = .{ .rx = "", .tick_per_rx = 1 };
     var cfg = freshCfg();
     cfg.default_timeout_ms = 7;
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_init(&cfg));
-    try std.testing.expectEqual(@as(u16, 0x203), abi.fw_modem_at_send_cmd("AT", null, 0));
+    try std.testing.expectEqual(@as(u16, 0), abi.init(&cfg));
+    try std.testing.expectEqual(@as(u16, 0x203), abi.sendCmd("AT", null, 0));
     try std.testing.expect(fifo.now >= 7);
     try std.testing.expect(fifo.now < 1000);
 }
@@ -272,7 +261,7 @@ test "send_cmd_capture collects payload lines newline separated" {
     var out: [64]u8 = @splat(0xAA);
     try std.testing.expectEqual(
         @as(u16, 0),
-        abi.fw_modem_at_send_cmd_capture("AT+CGMR", &out, out.len, 200),
+        abi.sendCmdCapture("AT+CGMR", &out, 200),
     );
     try std.testing.expectEqualStrings("line one\nline two", std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&out)), 0));
 }
@@ -281,18 +270,18 @@ test "send_cmd_capture guards cmd then out_buf then buf_len" {
     setup("OK\r\n");
     var out: [8]u8 = @splat(0);
     log_count = 0;
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_send_cmd_capture(null, &out, out.len, 10));
+    try std.testing.expectEqual(@as(u16, 0x504), abi.sendCmdCapture(null, &out, 10));
     try std.testing.expectEqualStrings("cmd", lastMessage());
-    try std.testing.expectEqual(@as(u16, 0x504), abi.fw_modem_at_send_cmd_capture("AT", null, 8, 10));
+    try std.testing.expectEqual(@as(u16, 0x504), abi.sendCmdCapture("AT", null, 10));
     try std.testing.expectEqualStrings("out_buf", lastMessage());
-    try std.testing.expectEqual(@as(u16, 0x105), abi.fw_modem_at_send_cmd_capture("AT", &out, 0, 10));
+    try std.testing.expectEqual(@as(u16, 0x105), abi.sendCmdCapture("AT", out[0..0], 10));
 }
 
 test "send_cmd_capture empties the caller buffer before transmitting" {
     setup("");
     var out = [_]u8{ 'j', 'u', 'n', 'k', 0 };
     fifo.tx_fail_at = 0;
-    try std.testing.expectEqual(@as(u16, 0x407), abi.fw_modem_at_send_cmd_capture("AT", &out, out.len, 10));
+    try std.testing.expectEqual(@as(u16, 0x407), abi.sendCmdCapture("AT", &out, 10));
     try std.testing.expectEqual(@as(u8, 0), out[0]);
 }
 
@@ -301,7 +290,7 @@ test "send_cmd_capture truncates silently and stays NUL terminated" {
     var out: [5]u8 = @splat(0xAA);
     try std.testing.expectEqual(
         @as(u16, 0),
-        abi.fw_modem_at_send_cmd_capture("AT", &out, out.len, 200),
+        abi.sendCmdCapture("AT", &out, 200),
     );
     try std.testing.expectEqualStrings("abcd", std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&out)), 0));
 }
@@ -313,25 +302,25 @@ test "register guards prefix then fn then the length window" {
     log_count = 0;
     try std.testing.expectEqual(
         @as(u16, 0x504),
-        abi.fw_modem_at_register_unsolicited_handler(null, &urcHandler, null),
+        abi.registerUnsolicitedHandler(null, &urcHandler, null),
     );
     try std.testing.expectEqualStrings("prefix", lastMessage());
     try std.testing.expectEqual(
         @as(u16, 0x504),
-        abi.fw_modem_at_register_unsolicited_handler("+CMTI:", null, null),
+        abi.registerUnsolicitedHandler("+CMTI:", null, null),
     );
     try std.testing.expectEqualStrings("fn", lastMessage());
     try std.testing.expectEqual(
         @as(u16, 0x105),
-        abi.fw_modem_at_register_unsolicited_handler("", &urcHandler, null),
+        abi.registerUnsolicitedHandler("", &urcHandler, null),
     );
     try std.testing.expectEqual(
         @as(u16, 0x105),
-        abi.fw_modem_at_register_unsolicited_handler("0123456789ABCDEF", &urcHandler, null),
+        abi.registerUnsolicitedHandler("0123456789ABCDEF", &urcHandler, null),
     );
     try std.testing.expectEqual(
         @as(u16, 0),
-        abi.fw_modem_at_register_unsolicited_handler("0123456789ABCDE", &urcHandler, null),
+        abi.registerUnsolicitedHandler("0123456789ABCDE", &urcHandler, null),
     );
 }
 
@@ -341,11 +330,11 @@ test "register replaces a duplicate prefix instead of taking a slot" {
     var ctx_b: u8 = 2;
     try std.testing.expectEqual(
         @as(u16, 0),
-        abi.fw_modem_at_register_unsolicited_handler("+CMTI:", &urcHandler, &ctx_a),
+        abi.registerUnsolicitedHandler("+CMTI:", &urcHandler, &ctx_a),
     );
     try std.testing.expectEqual(
         @as(u16, 0),
-        abi.fw_modem_at_register_unsolicited_handler("+CMTI:", &urcHandler, &ctx_b),
+        abi.registerUnsolicitedHandler("+CMTI:", &urcHandler, &ctx_b),
     );
     try std.testing.expectEqual(@as(u8, 1), abi.testState().urcs.used());
 }
@@ -357,12 +346,12 @@ test "register reports no_mem once all eight slots are taken" {
         const prefix = [_:0]u8{ '+', 'A' + i, ':' };
         try std.testing.expectEqual(
             @as(u16, 0),
-            abi.fw_modem_at_register_unsolicited_handler(&prefix, &urcHandler, null),
+            abi.registerUnsolicitedHandler(&prefix, &urcHandler, null),
         );
     }
     try std.testing.expectEqual(
         @as(u16, 0x102),
-        abi.fw_modem_at_register_unsolicited_handler("+ZZ:", &urcHandler, null),
+        abi.registerUnsolicitedHandler("+ZZ:", &urcHandler, null),
     );
 }
 
@@ -371,9 +360,9 @@ test "a URC arriving mid command is dispatched and does not end the wait" {
     var ctx: u8 = 42;
     try std.testing.expectEqual(
         @as(u16, 0),
-        abi.fw_modem_at_register_unsolicited_handler("+CMTI:", &urcHandler, &ctx),
+        abi.registerUnsolicitedHandler("+CMTI:", &urcHandler, &ctx),
     );
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_send_cmd("AT", null, 200));
+    try std.testing.expectEqual(@as(u16, 0), abi.sendCmd("AT", null, 200));
     try std.testing.expectEqual(@as(u32, 1), urc_calls);
     try std.testing.expectEqualStrings("+CMTI: \"SM\",3", urcLast());
     try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&ctx)), urc_ctx_seen);
@@ -381,80 +370,76 @@ test "a URC arriving mid command is dispatched and does not end the wait" {
 
 test "the expected prefix wins over a registered handler for the same line" {
     setup("AT+CSQ\r\n+CSQ: 20,99\r\nOK\r\n");
-    _ = abi.fw_modem_at_register_unsolicited_handler("+CSQ:", &urcHandler, null);
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_send_cmd("AT+CSQ", "+CSQ:", 200));
+    _ = abi.registerUnsolicitedHandler("+CSQ:", &urcHandler, null);
+    try std.testing.expectEqual(@as(u16, 0), abi.sendCmd("AT+CSQ", "+CSQ:", 200));
     try std.testing.expectEqual(@as(u32, 0), urc_calls);
 }
 
 test "poll drains the FIFO and dispatches URC handlers" {
     setup("+CREG: 1\r\n+CMTI: \"SM\",1\r\n");
-    _ = abi.fw_modem_at_register_unsolicited_handler("+CREG:", &urcHandler, null);
-    _ = abi.fw_modem_at_register_unsolicited_handler("+CMTI:", &urcHandler, null);
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_poll());
+    _ = abi.registerUnsolicitedHandler("+CREG:", &urcHandler, null);
+    _ = abi.registerUnsolicitedHandler("+CMTI:", &urcHandler, null);
+    try std.testing.expectEqual(@as(u16, 0), abi.poll());
     try std.testing.expectEqual(@as(u32, 2), urc_calls);
     try std.testing.expectEqualStrings("+CMTI: \"SM\",1", urcLast());
 }
 
 test "poll leaves a partial line in the accumulator for the next pass" {
     setup("+CREG");
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_poll());
+    try std.testing.expectEqual(@as(u16, 0), abi.poll());
     try std.testing.expectEqual(@as(u16, 5), abi.testState().accum.len);
     try std.testing.expectEqual(@as(u32, 0), urc_calls);
 }
 
-// -- test-access helpers -------------------------------------------------
+// -- core helper unit tests (pure Zig) -----------------------------------
 
-test "priv_modem string helpers are exported with the C contract" {
-    try std.testing.expectEqual(@as(u16, 5), abi.priv_modem_str_len("+CSQ:"));
-    try std.testing.expectEqual(@as(u8, 1), abi.priv_modem_starts_with("+CSQ: 1", "+CSQ:"));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_starts_with("+CREG: 1", "+CSQ:"));
-    try std.testing.expectEqual(@as(u8, 1), abi.priv_modem_str_eq("OK", "OK"));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_str_eq("OK", "OKAY"));
+test "modem string helpers match contract" {
+    try std.testing.expectEqual(@as(u16, 5), abi.core.strLen("+CSQ:"));
+    try std.testing.expect(abi.core.startsWith("+CSQ: 1", "+CSQ:"));
+    try std.testing.expect(!abi.core.startsWith("+CREG: 1", "+CSQ:"));
+    try std.testing.expect(abi.core.strEq("OK", "OK"));
+    try std.testing.expect(!abi.core.strEq("OK", "OKAY"));
 }
 
-test "priv_modem_classify returns every kind through the exported symbol" {
+test "classify returns every kind directly" {
     setup("");
-    _ = abi.fw_modem_at_register_unsolicited_handler("+CMTI:", &urcHandler, null);
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_classify("", null, null));
-    try std.testing.expectEqual(@as(u8, 1), abi.priv_modem_classify("AT", "AT", null));
-    try std.testing.expectEqual(@as(u8, 3), abi.priv_modem_classify("OK", null, null));
-    try std.testing.expectEqual(@as(u8, 4), abi.priv_modem_classify("ERROR", null, null));
-    try std.testing.expectEqual(@as(u8, 2), abi.priv_modem_classify("+CMTI: 1", null, null));
-    try std.testing.expectEqual(@as(u8, 5), abi.priv_modem_classify("+CSQ: 20", null, null));
-    try std.testing.expectEqual(@as(u8, 5), abi.priv_modem_classify("+CMTI: 1", null, "+CMTI:"));
+    _ = abi.registerUnsolicitedHandler("+CMTI:", &urcHandler, null);
+    try std.testing.expectEqual(abi.core.LineKind.empty, abi.classify("", null, null));
+    try std.testing.expectEqual(abi.core.LineKind.echo, abi.classify("AT", "AT", null));
+    try std.testing.expectEqual(abi.core.LineKind.final_ok, abi.classify("OK", null, null));
+    try std.testing.expectEqual(abi.core.LineKind.final_err, abi.classify("ERROR", null, null));
+    try std.testing.expectEqual(abi.core.LineKind.urc, abi.classify("+CMTI: 1", null, null));
+    try std.testing.expectEqual(abi.core.LineKind.payload, abi.classify("+CSQ: 20", null, null));
+    try std.testing.expectEqual(abi.core.LineKind.payload, abi.classify("+CMTI: 1", null, "+CMTI:"));
 }
 
-test "priv_modem_classify short-circuits the echo AND on a NULL echo" {
+test "classify short-circuits echo when null" {
     setup("");
-    try std.testing.expectEqual(@as(u8, 5), abi.priv_modem_classify("AT", null, null));
-    try std.testing.expectEqual(@as(u8, 5), abi.priv_modem_classify("AT", "ATZ", null));
+    try std.testing.expectEqual(abi.core.LineKind.payload, abi.classify("AT", null, null));
+    try std.testing.expectEqual(abi.core.LineKind.payload, abi.classify("AT", "ATZ", null));
 }
 
-test "the promoted AND-decisions are exported and pure" {
+test "core helper predicates are pure" {
     var byte: u8 = 0;
-    try std.testing.expectEqual(@as(u8, 1), abi.priv_modem_reset_line_should_clear(&byte, 16));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_reset_line_should_clear(null, 16));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_reset_line_should_clear(&byte, 0));
-    try std.testing.expectEqual(@as(u8, 1), abi.priv_modem_payload_prefix_matches("+CSQ: 1", "+CSQ:"));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_payload_prefix_matches("+CSQ: 1", ""));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_payload_prefix_matches("+CSQ: 1", null));
-    try std.testing.expectEqual(@as(u8, 1), abi.priv_modem_capture_should_clear(&byte, 1));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_capture_should_clear(&byte, 0));
-    try std.testing.expectEqual(@as(u8, 0), abi.priv_modem_capture_should_clear(null, 1));
+    try std.testing.expect(abi.core.resetLineShouldClear(&byte, 16));
+    try std.testing.expect(!abi.core.resetLineShouldClear(null, 16));
+    try std.testing.expect(!abi.core.resetLineShouldClear(&byte, 0));
+    try std.testing.expect(abi.core.payloadPrefixMatches("+CSQ: 1", "+CSQ:"));
+    try std.testing.expect(!abi.core.payloadPrefixMatches("+CSQ: 1", ""));
+    try std.testing.expect(!abi.core.payloadPrefixMatches("+CSQ: 1", null));
+    try std.testing.expect(abi.core.captureShouldClear(&byte, 1));
+    try std.testing.expect(!abi.core.captureShouldClear(&byte, 0));
+    try std.testing.expect(!abi.core.captureShouldClear(null, 1));
 }
 
-test "priv_modem_capture_line appends through the exported symbol" {
+test "captureLine appends directly" {
     var out: [16]u8 = @splat(0);
     var used: usize = 0;
-    abi.priv_modem_capture_line("one", &out, out.len, &used);
-    abi.priv_modem_capture_line("two", &out, out.len, &used);
+    abi.core.captureLine("one", &out, &used);
+    abi.core.captureLine("two", &out, &used);
     try std.testing.expectEqualStrings("one\ntwo", out[0..used]);
-    abi.priv_modem_capture_line("x", null, 0, &used);
+    abi.core.captureLine("x", null, &used);
     try std.testing.expectEqual(@as(usize, 7), used);
-}
-
-test "test-only C helper adapter forwards into the ABI module" {
-    try std.testing.expectEqual(@as(u16, 3), test_helpers.priv_modem_str_len("OK!"));
 }
 
 // -- accumulator behaviour through the public API ------------------------
@@ -464,7 +449,7 @@ test "an overlong modem line is split rather than overflowing the buffer" {
     log_count = 0;
     fifo = .{ .rx = "AT\r\n0123456789abcdefOK\r\n", .tick_per_rx = 0 };
     var cfg = freshCfg();
-    cfg.line_buf_len = 16;
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_init(&cfg));
-    try std.testing.expectEqual(@as(u16, 0), abi.fw_modem_at_send_cmd("AT", null, 50));
+    cfg.line_buf = line_buf[0..16];
+    try std.testing.expectEqual(@as(u16, 0), abi.init(&cfg));
+    try std.testing.expectEqual(@as(u16, 0), abi.sendCmd("AT", null, 50));
 }

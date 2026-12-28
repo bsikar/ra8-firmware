@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The caller-facing records of `fw_tls.h`, laid out as the C lays them out.
+//! The caller-facing records of `fw_tls`.
 //! The facade reads these; only `tls_api.zig` ever receives one from
 //! outside the archive.
 

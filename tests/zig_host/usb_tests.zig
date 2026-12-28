@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -79,6 +80,9 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     usb_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
     usb_api_mod.addImport("ra8_regs", ra8_regs_mod);
     usb_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
+    usb_api_mod.addImport("fw_crypto", workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto"));
+    usb_api_mod.addImport("ra8_dfu", workspace.dependency(b, "ra8_dfu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_dfu"));
+    usb_api_mod.addImport("ra8_rot", workspace.dependency(b, "ra8_rot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_rot"));
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

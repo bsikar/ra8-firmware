@@ -40,11 +40,11 @@ fn takeAp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_ap_info`: read back the associated access point.
-pub export fn fw_c6link_wifi_ap_info(link: ?*c.Link, out: ?*c.ApInfo) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_wifi_ap_info(link: ?*c.Link, out: ?*c.ApInfo) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
-    dst.* = std.mem.zeroes(c.ApInfo);
+    dst.* = .{};
 
     var req = schema.RpcMessage.initCmd(0, .wifi_sta_get_ap_info);
     var take = c.TakeCtx{ .link = handle, .out = dst, .rpc_id = Id.request };

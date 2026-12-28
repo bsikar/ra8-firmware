@@ -333,7 +333,7 @@ test "the verify result is clean on the loopback path" {
 test "a stack pointer is never mistaken for a session" {
     cold();
     _ = globalInit();
-    var forged: Slot = std.mem.zeroes(Slot);
+    var forged: Slot = @as(Slot, .{});
     try std.testing.expectEqual(Status.invalid_arg, handshake(&forged));
     try std.testing.expectEqual(Status.invalid_arg, sessionClose(&forged));
 }

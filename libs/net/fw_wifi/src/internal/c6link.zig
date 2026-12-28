@@ -17,7 +17,7 @@ const std = @import("std");
 /// file rather than importing `internal/root.zig` as a second module.
 pub const core = @import("root.zig");
 
-/// Geometry and budgets this backend reads from `fw_c6link.h`.
+/// Geometry and budgets this backend reads from `fw_c6link`.
 pub const c6 = struct {
     /// `k_ra8_c6link_mac_bytes`, and the facade's own MAC width.
     pub const mac_bytes: usize = 6;

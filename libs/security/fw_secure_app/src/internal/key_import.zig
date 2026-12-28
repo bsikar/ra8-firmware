@@ -33,7 +33,7 @@ const Err = vocab.Err;
 /// provisions the KAK is already holding this module.
 pub const vault = @import("vault.zig");
 
-/// The blob layout, mirroring `src/key_import_internal.h`.
+/// Sealed key-import blob layout constants.
 pub const Blob = struct {
     /// 32 key bytes plus a 16-byte tag.
     pub const bytes: u16 = 48;

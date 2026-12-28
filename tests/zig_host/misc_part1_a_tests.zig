@@ -121,11 +121,13 @@ pub fn wireMiscSpecs(
         .optimize = ctx.c_optimize,
     });
     support_api_mod.addImport("host_common_api", host_common_api_mod);
+    support_api_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link"));
     misc_part1_api_mod.addImport("host_common_api", host_common_api_mod);
     misc_part1_api_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
     misc_part1_api_mod.addImport("support_api", support_api_mod);
     misc_part1_api_mod.addImport("ra8_regs", ra8_regs_mod);
     misc_part1_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+    misc_part1_api_mod.addImport("ra8_dfu", workspace.dependency(b, "ra8_dfu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_dfu"));
 
     const misc_ra8p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_ra8p1_api.zig"),

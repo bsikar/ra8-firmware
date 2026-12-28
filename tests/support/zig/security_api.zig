@@ -7,6 +7,10 @@
 
 const common = @import("host_common_api");
 const soc = @import("ra8_regs");
+const fw_secure_app = @import("fw_secure_app");
+const fw_crypto = @import("fw_crypto");
+const ra8_rot = @import("ra8_rot");
+const ra8_tz = @import("ra8_tz_secure_boot");
 
 // ---- fw_core.err (via host_common_api) ----------------------------------
 pub const Ra8Err = common.Ra8Err;
@@ -200,13 +204,19 @@ pub const Ra8TzIpcAttribution = extern struct {
     target: [k_ra8_tz_ipc_target_count]Ra8TzIpcTargetAttr = @splat(.{}),
 };
 
-pub extern fn ra8_tz_ipc_attribution_encode(
+pub fn ra8_tz_ipc_attribution_encode(
     cfg: ?*const Ra8TzIpcAttribution,
     out_ipcsar: ?*u32,
     out_ipcpar: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: ?*Ra8TzIpcAttribution) callconv(.c) Ra8Err;
-pub extern fn ra8_tz_secure_boot_security_init_map(cfg: ?*const Ra8TzIpcAttribution) callconv(.c) Ra8Err;
+) Ra8Err {
+    return ra8_tz.abi.ra8_tz_ipc_attribution_encode(@ptrCast(@alignCast(cfg)), out_ipcsar, out_ipcpar);
+}
+pub fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: ?*Ra8TzIpcAttribution) Ra8Err {
+    return ra8_tz.abi.ra8_tz_ipc_attribution_cpu1_pingpong(@ptrCast(@alignCast(out_cfg)));
+}
+pub fn ra8_tz_secure_boot_security_init_map(cfg: ?*const Ra8TzIpcAttribution) Ra8Err {
+    return ra8_tz.abi.ra8_tz_secure_boot_security_init_map(@ptrCast(@alignCast(cfg)));
+}
 
 pub const Ra8TzSauRegion = u8;
 pub const k_ra8_tz_sau_region_code_nsc: Ra8TzSauRegion = 0;
@@ -233,14 +243,16 @@ pub const Ra8NsRotHeader = extern struct {
     body_len: u32 = 0,
 };
 
-pub extern fn ra8_tz_ns_signed_body_len(ns_vector_table: ?[*]const u32) callconv(.c) u32;
-pub extern fn ra8_tz_secure_boot_sau_init() callconv(.c) Ra8Err;
-pub extern fn ra8_tz_secure_boot_security_init(ipcsar_value: u32, ipcpar_value: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) callconv(.c) Ra8Err;
-pub extern fn ra8_tz_secure_boot_run(ipcsar_value: u32, ipcpar_value: u32, ns_vector_table: ?[*]const u32) callconv(.c) Ra8Err;
-pub extern fn ra8_tz_secure_boot_host_reset() callconv(.c) void;
-pub extern fn ra8_tz_secure_boot_get_step() callconv(.c) Ra8TzSecureBootStep;
-pub extern fn ra8_tz_secure_boot_host_blxns_target() callconv(.c) u32;
+pub const ra8_tz_ns_signed_body_len = ra8_tz.abi.ra8_tz_ns_signed_body_len;
+pub const ra8_tz_secure_boot_sau_init = ra8_tz.abi.ra8_tz_secure_boot_sau_init;
+pub const ra8_tz_secure_boot_security_init = ra8_tz.abi.ra8_tz_secure_boot_security_init;
+pub const ra8_tz_secure_boot_jump_ns = ra8_tz.abi.ra8_tz_secure_boot_jump_ns;
+pub const ra8_tz_secure_boot_run = ra8_tz.abi.ra8_tz_secure_boot_run;
+pub const ra8_tz_secure_boot_host_reset = ra8_tz.abi.ra8_tz_secure_boot_host_reset;
+pub fn ra8_tz_secure_boot_get_step() Ra8TzSecureBootStep {
+    return ra8_tz.abi.ra8_tz_secure_boot_get_step();
+}
+pub const ra8_tz_secure_boot_host_blxns_target = ra8_tz.abi.ra8_tz_secure_boot_host_blxns_target;
 
 // ---- fw_secure_app (`key_vault.h`, `ota_commit.h`, internal headers) -------
 pub const FwKeyVaultLimits = u16;
@@ -250,55 +262,42 @@ pub const k_ra8_key_vault_chal_bytes: FwKeyVaultLimits = 32;
 pub const k_ra8_key_vault_digest_bytes: FwKeyVaultLimits = 32;
 pub const k_ra8_key_vault_mac_key_bytes: FwKeyVaultLimits = 32;
 
-pub extern fn fw_key_vault_init() callconv(.c) Ra8Err;
-pub extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) Ra8Err;
-pub extern fn fw_key_vault_sha256_xor_challenge(slot: u16, challenge: ?[*]const u8, out: ?[*]u8) callconv(.c) Ra8Err;
-pub extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) Ra8Err;
-pub extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: ?*u16) callconv(.c) Ra8Err;
+pub const fw_key_vault_init = fw_secure_app.abi.fw_key_vault_init;
+pub const fw_key_vault_store = fw_secure_app.abi.fw_key_vault_store;
+pub const fw_key_vault_sha256_xor_challenge = fw_secure_app.abi.fw_key_vault_sha256_xor_challenge;
+pub const fw_key_vault_set_mac_key = fw_secure_app.abi.fw_key_vault_set_mac_key;
+pub const fw_key_vault_load_mac_key = fw_secure_app.abi.fw_key_vault_load_mac_key;
 
 pub const FwOtaBank = u8;
 pub const k_ra8_ota_bank_a: FwOtaBank = 0;
 pub const k_ra8_ota_bank_b: FwOtaBank = 1;
 pub const k_ra8_ota_bank_config_allowed: u32 = 0x00000003;
 
-pub extern fn fw_ota_commit_reset() callconv(.c) Ra8Err;
-pub extern fn fw_ota_commit_swap_bank(target: FwOtaBank) callconv(.c) Ra8Err;
-pub extern fn fw_ota_commit_pending(out_target: ?*FwOtaBank) callconv(.c) Ra8Err;
-pub extern fn fw_ota_commit_set_bank_config(raw_value: u32) callconv(.c) Ra8Err;
-pub extern fn fw_ota_commit_get_bank_config(out_value: ?*u32) callconv(.c) Ra8Err;
+pub const fw_ota_commit_reset = fw_secure_app.abi.fw_ota_commit_reset;
+pub const fw_ota_commit_swap_bank = fw_secure_app.abi.fw_ota_commit_swap_bank;
+pub const fw_ota_commit_pending = fw_secure_app.abi.fw_ota_commit_pending;
+pub const fw_ota_commit_set_bank_config = fw_secure_app.abi.fw_ota_commit_set_bank_config;
+pub const fw_ota_commit_get_bank_config = fw_secure_app.abi.fw_ota_commit_get_bank_config;
 
 pub const k_ra8_secure_trng_max_bytes: u16 = 256;
-pub extern fn priv_ra8_secure_trng_reset() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_secure_trng_read(out: ?[*]u8, len: u32) callconv(.c) Ra8Err;
+pub const priv_ra8_secure_trng_reset = fw_secure_app.abi.trngReset;
+pub const priv_ra8_secure_trng_read = fw_secure_app.abi.trngRead;
 
 pub const k_ra8_key_import_blob_bytes: u16 = 48;
 pub const k_ra8_key_import_mac_bytes: u16 = 16;
 pub const k_ra8_key_import_key_bytes: u16 = 32;
 pub const k_ra8_key_import_handle_zero: u16 = 0;
-pub extern fn priv_ra8_key_import_reset() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_key_import_seal(blob: ?[*]const u8, blob_len: u32, out_handle: ?*u32) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_key_import_resolve(handle: u32, out_slot: ?*u16) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_key_import_build_blob(material: ?[*]const u8, out_blob: ?[*]u8) callconv(.c) Ra8Err;
+pub const priv_ra8_key_import_reset = fw_secure_app.abi.keyImportReset;
+pub const priv_ra8_key_import_seal = fw_secure_app.abi.keyImportSeal;
+pub const priv_ra8_key_import_resolve = fw_secure_app.abi.keyImportResolve;
+pub const priv_ra8_key_import_build_blob = fw_secure_app.abi.keyImportBuildBlob;
 
 pub const k_ra8_sec_cmac_tag_bytes: u16 = 16;
 pub const k_ra8_sec_cmac_key_128: u16 = 16;
 pub const k_ra8_sec_cmac_key_256: u16 = 32;
 pub const k_ra8_sec_cmac_max_msg_bytes: u16 = 256;
-pub extern fn priv_ra8_sec_cmac_compute(
-    key: ?[*]const u8,
-    key_len: u16,
-    msg: ?[*]const u8,
-    msg_len: u32,
-    out_mac: ?[*]u8,
-) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_sec_cmac_verify(
-    key: ?[*]const u8,
-    key_len: u16,
-    msg: ?[*]const u8,
-    msg_len: u32,
-    mac: ?[*]const u8,
-    mac_len: u16,
-) callconv(.c) Ra8Err;
+pub const priv_ra8_sec_cmac_compute = fw_secure_app.abi.cmacCompute;
+pub const priv_ra8_sec_cmac_verify = fw_secure_app.abi.cmacVerify;
 
 // ---- NSC (`ra8_nsc.h`) -----------------------------------------------------
 pub extern fn ra8_nsc_key_vault_challenge(slot: u16, ns_chal: ?[*]const u8, ns_digest: ?[*]u8) callconv(.c) Ra8Err;
@@ -536,24 +535,21 @@ pub const FwPsaKeyAttr = extern struct {
     usage: FwPsaKeyUsage = 0,
 };
 
-pub extern fn fw_crypto_init() callconv(.c) Ra8Err;
-pub extern fn fw_crypto_deinit() callconv(.c) Ra8Err;
-pub extern fn fw_psa_key_import(
+pub const fw_crypto_init = fw_crypto.abi.fw_crypto_init;
+pub const fw_crypto_deinit = fw_crypto.abi.fw_crypto_deinit;
+pub fn fw_psa_key_import(
     out_handle: ?*FwPsaKey,
     attr: ?*const FwPsaKeyAttr,
     data: ?[*]const u8,
     data_len: usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_key_destroy(handle: FwPsaKey) callconv(.c) Ra8Err;
-pub extern fn fw_psa_hash_compute(
-    alg: FwPsaAlg,
-    input: ?[*]const u8,
-    input_len: usize,
-    out: ?[*]u8,
-    out_cap: usize,
-    out_len: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_sign_hash(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_key_import(@ptrCast(@alignCast(out_handle)), @ptrCast(@alignCast(attr)), data, data_len);
+}
+pub fn fw_psa_key_destroy(handle: FwPsaKey) Ra8Err {
+    return fw_crypto.abi.fw_psa_key_destroy(handle);
+}
+pub const fw_psa_hash_compute = fw_crypto.abi.fw_psa_hash_compute;
+pub fn fw_psa_sign_hash(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     hash: ?[*]const u8,
@@ -561,16 +557,20 @@ pub extern fn fw_psa_sign_hash(
     sig: ?[*]u8,
     sig_cap: usize,
     sig_len: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_verify_hash(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_sign_hash(handle, alg, hash, hash_len, sig, sig_cap, sig_len);
+}
+pub fn fw_psa_verify_hash(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     hash: ?[*]const u8,
     hash_len: usize,
     sig: ?[*]const u8,
     sig_len: usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_aead_encrypt(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_verify_hash(handle, alg, hash, hash_len, sig, sig_len);
+}
+pub fn fw_psa_aead_encrypt(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     nonce: ?[*]const u8,
@@ -582,8 +582,10 @@ pub extern fn fw_psa_aead_encrypt(
     out: ?[*]u8,
     out_cap: usize,
     out_len: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_aead_decrypt(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_aead_encrypt(handle, alg, nonce, nonce_len, aad, aad_len, plain, plain_len, out, out_cap, out_len);
+}
+pub fn fw_psa_aead_decrypt(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     nonce: ?[*]const u8,
@@ -595,8 +597,10 @@ pub extern fn fw_psa_aead_decrypt(
     out: ?[*]u8,
     out_cap: usize,
     out_len: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_crypto_random(out: ?[*]u8, out_len: usize) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_aead_decrypt(handle, alg, nonce, nonce_len, aad, aad_len, cipher, cipher_len, out, out_cap, out_len);
+}
+pub const fw_crypto_random = fw_crypto.abi.fw_crypto_random;
 
 // ---- Root of Trust (`ra8_rot.h`) -------------------------------------------
 pub const Ra8RotSize = u8;
@@ -619,14 +623,20 @@ pub const Ra8RotTrailer = extern struct {
     sig: [k_ra8_rot_sig_bytes]u8 = @splat(0),
 };
 
-pub extern fn ra8_rot_verify_image(
+pub fn ra8_rot_verify_image(
     body: ?[*]const u8,
     body_len: u32,
     trailer: ?*const Ra8RotTrailer,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32) callconv(.c) ?*const Ra8RotTrailer;
-pub extern fn ra8_rot_trailer_image_version(trailer: ?*const Ra8RotTrailer) callconv(.c) u32;
-pub extern fn ra8_rot_root_public_key(out_key: ?*?[*]const u8, out_len: ?*u32) callconv(.c) Ra8Err;
+) Ra8Err {
+    return ra8_rot.abi.ra8_rot_verify_image(body, body_len, @ptrCast(trailer));
+}
+pub fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32) ?*const Ra8RotTrailer {
+    return @ptrCast(@alignCast(ra8_rot.abi.ra8_rot_trailer_after(image_base, body_len)));
+}
+pub fn ra8_rot_trailer_image_version(trailer: ?*const Ra8RotTrailer) u32 {
+    return ra8_rot.abi.ra8_rot_trailer_image_version(@ptrCast(trailer));
+}
+pub const ra8_rot_root_public_key = ra8_rot.abi.ra8_rot_root_public_key;
 
 // ---- DFU encrypted key & decrypt (`ra8_dfu_enc_key.h`, `ra8_dfu_decrypt.h`)
 pub const Ra8DfuEncKeySize = u8;
@@ -690,25 +700,39 @@ pub const Ra8DfuEncKeyProvider = extern struct {
     reserved2: u8 = 0,
 };
 
-pub extern fn ra8_dfu_enc_key_validate_scalar(scalar32: ?[*]const u8) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_enc_key_record_validate(record: ?*const Ra8DfuEncKeyRecord) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_enc_key_record_seal(
+pub const ra8_dfu_enc_key_validate_scalar = ra8_rot.abi.ra8_dfu_enc_key_validate_scalar;
+pub fn ra8_dfu_enc_key_record_validate(record: ?*const Ra8DfuEncKeyRecord) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_enc_key_record_validate(@ptrCast(@alignCast(record)));
+}
+pub fn ra8_dfu_enc_key_record_seal(
     key_id: u32,
     flags: u32,
     priv_scalar32: ?[*]const u8,
     pub_fingerprint12: ?[*]const u8,
     out_record: ?*Ra8DfuEncKeyRecord,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_enc_key_load(
+) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_enc_key_record_seal(key_id, flags, priv_scalar32, pub_fingerprint12, @ptrCast(@alignCast(out_record)));
+}
+pub fn ra8_dfu_enc_key_load(
     provider: ?*const Ra8DfuEncKeyProvider,
-    slot_id: u32,
+    key_id: u32,
     out_slot: ?*Ra8DfuEncKeySlot,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_enc_key_zeroize(slot: ?*Ra8DfuEncKeySlot) callconv(.c) void;
-pub extern fn ra8_dfu_enc_key_record_zeroize(record: ?*Ra8DfuEncKeyRecord) callconv(.c) void;
-pub extern fn ra8_dfu_enc_key_default_provider() callconv(.c) *const Ra8DfuEncKeyProvider;
-pub extern fn ra8_dfu_enc_key_provision_otp(record: ?*const Ra8DfuEncKeyRecord) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_enc_key_reset_host_otp() callconv(.c) void;
+) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_enc_key_load(@ptrCast(provider), key_id, @ptrCast(out_slot));
+}
+pub fn ra8_dfu_enc_key_zeroize(slot: ?*Ra8DfuEncKeySlot) void {
+    ra8_rot.abi.ra8_dfu_enc_key_zeroize(@ptrCast(slot));
+}
+pub fn ra8_dfu_enc_key_record_zeroize(record: ?*Ra8DfuEncKeyRecord) void {
+    ra8_rot.abi.ra8_dfu_enc_key_record_zeroize(@ptrCast(@alignCast(record)));
+}
+pub fn ra8_dfu_enc_key_default_provider() *const Ra8DfuEncKeyProvider {
+    return @ptrCast(@alignCast(ra8_rot.abi.ra8_dfu_enc_key_default_provider()));
+}
+pub fn ra8_dfu_enc_key_provision_otp(record: ?*const Ra8DfuEncKeyRecord) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_enc_key_provision_otp(@ptrCast(@alignCast(record)));
+}
+pub const ra8_dfu_enc_key_reset_host_otp = ra8_rot.abi.ra8_dfu_enc_key_reset_host_otp;
 
 pub const Ra8DfuEncSize = u8;
 pub const k_ra8_dfu_enc_reserved_bytes: Ra8DfuEncSize = 3;
@@ -755,28 +779,42 @@ pub const Ra8DfuDecryptCrypto = extern struct {
     sha256: Ra8DfuDecryptSha256Fn = null,
 };
 
-pub extern fn ra8_dfu_enc_envelope_validate(env: ?*const Ra8DfuEncEnvelope, expected_body_len: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_enc_classify_image(slot_base: ?*const anyopaque, body_len: u32) callconv(.c) Ra8DfuEncImageKind;
-pub extern fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32) callconv(.c) ?*const Ra8DfuEncEnvelope;
-pub extern fn ra8_dfu_enc_rot_trailer_after(slot_base: ?*const anyopaque, body_len: u32) callconv(.c) ?*const Ra8RotTrailer;
-pub extern fn ra8_dfu_decrypt_set_crypto(crypto: ?*const Ra8DfuDecryptCrypto) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_decrypt_set_key_provider(provider: ?*const Ra8DfuEncKeyProvider) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_decrypt_body_with_key(
+pub fn ra8_dfu_enc_envelope_validate(env: ?*const Ra8DfuEncEnvelope, expected_body_len: u32) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_enc_envelope_validate(@ptrCast(@alignCast(env)), expected_body_len);
+}
+pub const ra8_dfu_enc_classify_image = ra8_rot.abi.ra8_dfu_enc_classify_image;
+pub fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32) ?*const Ra8DfuEncEnvelope {
+    return @ptrCast(@alignCast(ra8_rot.abi.ra8_dfu_enc_envelope_after(slot_base, body_len)));
+}
+pub fn ra8_dfu_enc_rot_trailer_after(slot_base: ?*const anyopaque, body_len: u32) ?*const Ra8RotTrailer {
+    return @ptrCast(@alignCast(ra8_rot.abi.ra8_dfu_enc_rot_trailer_after(slot_base, body_len)));
+}
+pub fn ra8_dfu_decrypt_set_crypto(crypto: ?*const Ra8DfuDecryptCrypto) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_decrypt_set_crypto(@ptrCast(@alignCast(crypto)));
+}
+pub fn ra8_dfu_decrypt_set_key_provider(provider: ?*const Ra8DfuEncKeyProvider) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_decrypt_set_key_provider(@ptrCast(@alignCast(provider)));
+}
+pub fn ra8_dfu_decrypt_body_with_key(
     ciphertext: ?[*]const u8,
     body_len: u32,
     envelope: ?*const Ra8DfuEncEnvelope,
     device_priv_scalar32: ?[*]const u8,
     out_plaintext: ?[*]u8,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_decrypt_copy_and_verify(
+) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_decrypt_body_with_key(ciphertext, body_len, @ptrCast(@alignCast(envelope)), device_priv_scalar32, out_plaintext);
+}
+pub fn ra8_dfu_decrypt_copy_and_verify(
     slot_base: ?*const anyopaque,
     body_len: u32,
     run_dst: ?[*]u8,
     run_dst_cap: u32,
     key_provider: ?*const Ra8DfuEncKeyProvider,
     out_img_version: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_decrypt_zeroize(buf: ?[*]u8, len: u32) callconv(.c) void;
+) Ra8Err {
+    return ra8_rot.abi.ra8_dfu_decrypt_copy_and_verify(slot_base, body_len, run_dst, run_dst_cap, @ptrCast(key_provider), out_img_version);
+}
+pub const ra8_dfu_decrypt_zeroize = ra8_rot.abi.ra8_dfu_decrypt_zeroize;
 
 // ---- RSIP registers & constants (`soc.rsip` / `ra8_rsip_regs.h`) -----------
 pub const ra8_rsip_reg32 = soc.rsip.fields.ra8_rsip_reg32;

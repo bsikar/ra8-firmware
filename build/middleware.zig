@@ -65,7 +65,6 @@ pub const netxduo: Middleware = .{
     .requires = &.{"fw_rtos"},
     .link_objects = true,
     .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_runtime" }},
-    .app_sources = &.{"libs/net/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"},
 };
 
 pub const mbedtls: Middleware = .{
@@ -90,10 +89,7 @@ pub const nimble: Middleware = .{
     .public_defines = &.{"-DRA8_TARGET_BUILD"},
     .requires = &.{"fw_rtos"},
     .zig_archives = &.{.{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_runtime" }},
-    .zig_sources = &.{
-        .{ .path = "libs/net/ra8_ble_host/src/ble_hci_ra8_ble.zig", .cpu = &std.Target.arm.cpu.cortex_m85 },
-        .{ .path = "libs/net/ra8_ble_host/src/nimble_npl_threadx.zig", .cpu = &std.Target.arm.cpu.cortex_m85 },
-    },
+    .zig_sources = &.{},
     .link_objects = true,
 };
 

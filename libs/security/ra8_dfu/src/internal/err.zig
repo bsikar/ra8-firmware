@@ -17,7 +17,7 @@ pub const Err = enum(u16) {
     out_of_range = 0x208,
     crc_mismatch = 0x405,
     null_ptr = 0x504,
-    /// `ra8_err.h` and the HAL publish codes outside the subset above. Keeping
+    /// `fw_core.err` and the HAL publish codes outside the subset above. Keeping
     /// `Err` non-exhaustive lets unknown codes pass through untouched without
     /// panicking on conversion.
     _,

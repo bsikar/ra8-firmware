@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const con = @import("c6_hosted_console.zig");
+const c6proto = @import("ra8_c6proto");
 
 const k_c6_hosted_sck_hz: u32 = 5_000_000;
 const k_c6_hosted_edge_poll_ms: u32 = 2;
@@ -32,8 +33,8 @@ const HostedConfig = extern struct {
     funcs: [*]const u8,
 };
 
-extern var g_h: HostedConfig;
-extern fn ra8_esp_hosted_pin_irq_num(pin: u16) callconv(.c) u8;
+const g_h: *HostedConfig = @ptrCast(@alignCast(&c6proto.esp_port.types.g_h));
+const ra8_esp_hosted_pin_irq_num = c6proto.esp_port.pins.ra8_esp_hosted_pin_irq_num;
 
 var s_c6_hosted_events: u32 = 0;
 

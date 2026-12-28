@@ -3,6 +3,8 @@ const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
+const dfu = @import("ra8_dfu");
+const dfu_dev = @import("ra8_dfu_device");
 
 const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
@@ -106,20 +108,12 @@ extern fn _txe_thread_create(
     tcb_bytes: u32,
 ) callconv(.c) u32;
 const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
-extern fn ra8_dfu_device_set_target(slot: Ra8DfuSlot) void;
-extern fn ra8_dfu_device_start(
-    speed: Ra8UsbSpeed,
-    pool: [*]u8,
-    pool_bytes: u32,
-    dev_fw: [*]const u8,
-    dev_fw_len: u32,
-    str_fw: [*]const u8,
-    str_fw_len: u32,
-    lang_fw: [*]const u8,
-    lang_fw_len: u32,
-) Ra8Err;
-extern fn ra8_dfu_device_worker_step() Ra8Err;
-extern fn ra8_dfu_host_run(host_speed: Ra8UsbSpeed, img: [*]const u8, img_len: u32, out: *Ra8DfuHostResult) Ra8Err;
+const ra8_dfu_device_set_target = dfu_dev.setTarget;
+const ra8_dfu_device_start = dfu_dev.start;
+const ra8_dfu_device_worker_step = dfu_dev.workerStep;
+fn ra8_dfu_host_run(host_speed: Ra8UsbSpeed, img: [*]const u8, img_len: u32, out: *Ra8DfuHostResult) Ra8Err {
+    return dfu.abi.ra8_dfu_host_run(@fromBackingInt(host_speed), img, img_len, @ptrCast(@alignCast(out)));
+}
 
 const k_dfu_thread_stack: u32 = 4096;
 const k_dfu_host_stack: u32 = 8192;

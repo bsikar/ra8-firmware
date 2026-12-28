@@ -31,7 +31,7 @@ pub const TrialState = struct {
     confirmed: bool,
 };
 
-/// Complete trial-aware reset boot plan (`ra8_dfu_boot_plan_t` in `ra8_dfu.h`).
+/// Complete trial-aware reset boot plan (`ra8_dfu_boot_plan_t` in `ra8_dfu`).
 pub const BootPlan = struct {
     action: Action,
     is_trial: bool,

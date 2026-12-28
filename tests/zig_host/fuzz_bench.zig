@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 pub const bench_targets = [_]struct {
@@ -44,6 +45,9 @@ fn createFuzzBenchCompatModule(
     compat_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
     compat_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
     compat_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+    compat_mod.addImport("fw_modem_at", workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at"));
+    compat_mod.addImport("fw_tls", workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls"));
+    compat_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link"));
     return compat_mod;
 }
 

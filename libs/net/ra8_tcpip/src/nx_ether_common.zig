@@ -5,7 +5,7 @@
 //! deferred-receive dispatch helpers backed by native `net_types`.
 
 const std = @import("std");
-const nt = @import("net_types");
+const nt = @import("net_types.zig");
 
 pub const max_frame: u16 = 1514;
 pub const min_frame: u16 = 60;
@@ -159,10 +159,10 @@ pub fn txThreadCreate(
     );
 }
 
-pub fn setLinkState(req: *nt.NxIpDriver, state: *u8, link_up: u8) void {
+pub fn setLinkState(req: *nt.NxIpDriver, state: *bool, link_up: bool) void {
     state.* = link_up;
     req.nx_ip_driver_status = nt.NX_SUCCESS;
     if (req.nx_ip_driver_interface) |iface| {
-        iface.nx_interface_link_up = if (link_up != 0) nt.NX_TRUE else nt.NX_FALSE;
+        iface.nx_interface_link_up = if (link_up) nt.NX_TRUE else nt.NX_FALSE;
     }
 }

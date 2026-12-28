@@ -19,7 +19,7 @@ pub const Err = enum(u16) {
     no_data = 0x10A,
     null_ptr = 0x504,
 
-    /// The wire value, for an `export fn` that has to hand back a bare `u16`.
+    /// Numeric error code value.
     pub fn code(self: Err) u16 {
         return @backingInt(self);
     }
@@ -33,7 +33,7 @@ const unit_tests = struct {
     const std = @import("std");
     const vocab = @import("vocab.zig");
 
-    test "error codes match ra8_err.h" {
+    test "error codes match house error table" {
         try std.testing.expectEqual(@as(u16, 0), vocab.Err.ok.code());
         try std.testing.expectEqual(@as(u16, 0x103), vocab.Err.invalid_arg.code());
         try std.testing.expectEqual(@as(u16, 0x104), vocab.Err.invalid_state.code());

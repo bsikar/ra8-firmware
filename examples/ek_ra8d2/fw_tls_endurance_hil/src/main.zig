@@ -49,46 +49,40 @@ const PsaKeyAttributes = extern struct {
     id: u32 = 0,
 };
 
-extern fn fw_tls_crypto_init() callconv(.c) i32;
-extern fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes;
-extern fn fw_tls_set_key_usage_flags(attr: *PsaKeyAttributes, usage: u32) callconv(.c) void;
-extern fn fw_tls_set_key_algorithm(attr: *PsaKeyAttributes, alg: u32) callconv(.c) void;
-extern fn fw_tls_set_key_type(attr: *PsaKeyAttributes, key_type: u16) callconv(.c) void;
-extern fn fw_tls_set_key_bits(attr: *PsaKeyAttributes, bits: usize) callconv(.c) void;
-extern fn fw_tls_key_import(attr: *const PsaKeyAttributes, data: [*]const u8, len: usize, key: *u32) callconv(.c) i32;
-extern fn fw_tls_key_destroy(key: u32) callconv(.c) i32;
-extern fn fw_tls_hash_compute(alg: u32, input: [*]const u8, input_len: usize, hash: [*]u8, hash_size: usize, hash_len: *usize) callconv(.c) i32;
-extern fn fw_tls_aead_encrypt(
-    key: u32,
-    alg: u32,
-    nonce: [*]const u8,
-    nonce_len: usize,
-    aad: [*]const u8,
-    aad_len: usize,
-    pt: [*]const u8,
-    pt_len: usize,
-    ct: [*]u8,
-    ct_size: usize,
-    ct_len: *usize,
-) callconv(.c) i32;
-extern fn fw_tls_aead_decrypt(
-    key: u32,
-    alg: u32,
-    nonce: [*]const u8,
-    nonce_len: usize,
-    aad: [*]const u8,
-    aad_len: usize,
-    ct: [*]const u8,
-    ct_len: usize,
-    pt: [*]u8,
-    pt_size: usize,
-    pt_len: *usize,
-) callconv(.c) i32;
-
-extern fn fw_tls_aes_init(ctx: *MbedtlsAesContext) callconv(.c) void;
-extern fn fw_tls_aes_free(ctx: *MbedtlsAesContext) callconv(.c) void;
-extern fn fw_tls_aes_setkey_enc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) callconv(.c) i32;
-extern fn fw_tls_aes_crypt_ctr(
+const fw_tls_crypto_init = tls.crypto_api.fw_tls_crypto_init;
+fn fw_tls_key_attributes_init() PsaKeyAttributes {
+    const a = tls.crypto_api.fw_tls_key_attributes_init();
+    return std.mem.bytesToValue(PsaKeyAttributes, std.mem.asBytes(&a));
+}
+fn fw_tls_set_key_usage_flags(attr: *PsaKeyAttributes, usage: u32) void {
+    tls.crypto_api.fw_tls_set_key_usage_flags(@ptrCast(@alignCast(attr)), usage);
+}
+fn fw_tls_set_key_algorithm(attr: *PsaKeyAttributes, alg: u32) void {
+    tls.crypto_api.fw_tls_set_key_algorithm(@ptrCast(@alignCast(attr)), alg);
+}
+fn fw_tls_set_key_type(attr: *PsaKeyAttributes, key_type: u16) void {
+    tls.crypto_api.fw_tls_set_key_type(@ptrCast(@alignCast(attr)), key_type);
+}
+fn fw_tls_set_key_bits(attr: *PsaKeyAttributes, bits: usize) void {
+    tls.crypto_api.fw_tls_set_key_bits(@ptrCast(@alignCast(attr)), bits);
+}
+fn fw_tls_key_import(attr: *const PsaKeyAttributes, data: [*]const u8, len: usize, key: *u32) i32 {
+    return tls.crypto_api.fw_tls_key_import(@ptrCast(@alignCast(attr)), data, len, key);
+}
+const fw_tls_key_destroy = tls.crypto_api.fw_tls_key_destroy;
+const fw_tls_hash_compute = tls.crypto_api.fw_tls_hash_compute;
+const fw_tls_aead_encrypt = tls.crypto_api.fw_tls_aead_encrypt;
+const fw_tls_aead_decrypt = tls.crypto_api.fw_tls_aead_decrypt;
+fn fw_tls_aes_init(ctx: *MbedtlsAesContext) void {
+    tls.crypto_api.fw_tls_aes_init(@ptrCast(@alignCast(ctx)));
+}
+fn fw_tls_aes_free(ctx: *MbedtlsAesContext) void {
+    tls.crypto_api.fw_tls_aes_free(@ptrCast(@alignCast(ctx)));
+}
+fn fw_tls_aes_setkey_enc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) i32 {
+    return tls.crypto_api.fw_tls_aes_setkey_enc(@ptrCast(@alignCast(ctx)), key, keybits);
+}
+fn fw_tls_aes_crypt_ctr(
     ctx: *MbedtlsAesContext,
     length: usize,
     nc_off: *usize,
@@ -96,7 +90,9 @@ extern fn fw_tls_aes_crypt_ctr(
     stream_block: *[16]u8,
     input: [*]const u8,
     output: [*]u8,
-) callconv(.c) i32;
+) i32 {
+    return tls.crypto_api.fw_tls_aes_crypt_ctr(@ptrCast(@alignCast(ctx)), length, nc_off, nonce_counter, stream_block, input, output);
+}
 
 fn emit(s: []const u8) void {
     _ = board.console.write(s);

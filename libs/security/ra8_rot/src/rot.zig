@@ -28,7 +28,7 @@ const Err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// PSA vocabulary, as `fw_crypto.h` numbers it.
+/// PSA vocabulary, as `fw_crypto` numbers it.
 const Psa = struct {
     pub const alg_sha_256: u8 = 1;
     pub const alg_ecdsa_sha_256: u8 = 3;
@@ -122,7 +122,7 @@ fn verifySignature(material: []const u8, sig: []const u8) u16 {
     return status;
 }
 
-pub export fn ra8_rot_verify_image(
+pub fn ra8_rot_verify_image(
     body: ?[*]const u8,
     body_len: u32,
     trailer: ?*const rot.Trailer,
@@ -191,7 +191,7 @@ pub export fn ra8_rot_verify_image(
     return Err.ok;
 }
 
-pub export fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32) ?*const rot.Trailer {
+pub fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32) ?*const rot.Trailer {
     const base = image_base orelse return null;
     const offset = rot.trailerOffset(body_len) orelse return null;
     const addr = std.math.add(usize, @intFromPtr(base), offset) catch return null;
@@ -202,12 +202,12 @@ pub export fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32
 /// The version an authenticated trailer records, for the anti-rollback gate.
 /// The trailer's layout stays inside this library: callers across an archive
 /// boundary hold it as an opaque pointer.
-pub export fn ra8_rot_trailer_image_version(trailer: ?*const rot.Trailer) u32 {
+pub fn ra8_rot_trailer_image_version(trailer: ?*const rot.Trailer) u32 {
     const record = trailer orelse return 0;
     return record.img_version;
 }
 
-pub export fn ra8_rot_root_public_key(out_key: ?*?[*]const u8, out_len: ?*u32) u16 {
+pub fn ra8_rot_root_public_key(out_key: ?*?[*]const u8, out_len: ?*u32) u16 {
     const key_out = out_key orelse {
         ra8_log_emit_error(tag, "rot: out_key is NULL");
         return Err.null_ptr;

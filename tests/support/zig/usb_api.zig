@@ -9,6 +9,9 @@
 const common = @import("host_common_api");
 const ra8_hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
+const fw_crypto = @import("fw_crypto");
+const ra8_dfu = @import("ra8_dfu");
+const ra8_rot = @import("ra8_rot");
 
 // ---- Re-exports from host_common_api ------------------------------------
 pub const Ra8Err = common.Ra8Err;
@@ -554,23 +557,18 @@ pub const k_ra8_dfu_slot_a: Ra8DfuSlot = 0;
 pub const k_ra8_dfu_slot_b: Ra8DfuSlot = 1;
 pub const k_ra8_dfu_slot_none: Ra8DfuSlot = 2;
 
-pub extern fn ra8_dfu_slot_base(slot: Ra8DfuSlot) callconv(.c) usize;
-pub extern fn ra8_dfu_other_slot(slot: Ra8DfuSlot) callconv(.c) Ra8DfuSlot;
-pub extern fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) callconv(.c) bool;
-pub extern fn ra8_dfu_slot_seq(slot: Ra8DfuSlot, out_seq: ?*u32) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_prepare(inactive: Ra8DfuSlot) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_image(
-    inactive: Ra8DfuSlot,
-    img_offset: u32,
-    data: ?[*]const u8,
-    len: u32,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_commit(
-    inactive: Ra8DfuSlot,
-    img_len: u32,
-    seq: u32,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_verify(slot: Ra8DfuSlot) callconv(.c) Ra8Err;
+pub const ra8_dfu_slot_base = ra8_dfu.abi.ra8_dfu_slot_base;
+pub const ra8_dfu_other_slot = ra8_dfu.abi.ra8_dfu_other_slot;
+pub fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool {
+    return ra8_dfu.abi.ra8_dfu_slot_valid(@fromBackingInt(slot));
+}
+pub const ra8_dfu_slot_seq = ra8_dfu.abi.ra8_dfu_slot_seq;
+pub const ra8_dfu_program_prepare = ra8_dfu.abi.ra8_dfu_program_prepare;
+pub const ra8_dfu_program_image = ra8_dfu.abi.ra8_dfu_program_image;
+pub const ra8_dfu_program_commit = ra8_dfu.abi.ra8_dfu_program_commit;
+pub fn ra8_dfu_program_verify(slot: Ra8DfuSlot) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_program_verify(@fromBackingInt(slot));
+}
 
 // ---- ra8_rot.h -------------------------------------------------------------
 pub const Ra8RotSize = u8;
@@ -593,20 +591,23 @@ pub const Ra8RotTrailer = extern struct {
     sig: [k_ra8_rot_sig_bytes]u8 = @splat(0),
 };
 
-pub extern fn ra8_rot_verify_image(
+pub fn ra8_rot_verify_image(
     body: ?[*]const u8,
     body_len: u32,
     trailer: ?*const Ra8RotTrailer,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_rot_trailer_after(
+) Ra8Err {
+    return ra8_rot.abi.ra8_rot_verify_image(body, body_len, @ptrCast(trailer));
+}
+pub fn ra8_rot_trailer_after(
     image_base: ?*const anyopaque,
     body_len: u32,
-) callconv(.c) ?*const Ra8RotTrailer;
-pub extern fn ra8_rot_trailer_image_version(trailer: ?*const Ra8RotTrailer) callconv(.c) u32;
-pub extern fn ra8_rot_root_public_key(
-    out_key: ?*?[*]const u8,
-    out_len: ?*u32,
-) callconv(.c) Ra8Err;
+) ?*const Ra8RotTrailer {
+    return @ptrCast(@alignCast(ra8_rot.abi.ra8_rot_trailer_after(image_base, body_len)));
+}
+pub fn ra8_rot_trailer_image_version(trailer: ?*const Ra8RotTrailer) u32 {
+    return ra8_rot.abi.ra8_rot_trailer_image_version(@ptrCast(trailer));
+}
+pub const ra8_rot_root_public_key = ra8_rot.abi.ra8_rot_root_public_key;
 
 // ---- fw_crypto.h -------------------------------------------------------
 pub const FwPsaLimits = u8;
@@ -647,24 +648,21 @@ pub const FwPsaKeyAttr = extern struct {
     usage: FwPsaKeyUsage align(4) = 0,
 };
 
-pub extern fn fw_crypto_init() callconv(.c) Ra8Err;
-pub extern fn fw_crypto_deinit() callconv(.c) Ra8Err;
-pub extern fn fw_psa_key_import(
+pub const fw_crypto_init = fw_crypto.abi.fw_crypto_init;
+pub const fw_crypto_deinit = fw_crypto.abi.fw_crypto_deinit;
+pub fn fw_psa_key_import(
     out_handle: ?*FwPsaKey,
     attr: ?*const FwPsaKeyAttr,
     data: ?[*]const u8,
     data_len: usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_key_destroy(handle: FwPsaKey) callconv(.c) Ra8Err;
-pub extern fn fw_psa_hash_compute(
-    alg: FwPsaAlg,
-    input: ?[*]const u8,
-    input_len: usize,
-    out: ?[*]u8,
-    out_cap: usize,
-    out_len: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_sign_hash(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_key_import(@ptrCast(@alignCast(out_handle)), @ptrCast(@alignCast(attr)), data, data_len);
+}
+pub fn fw_psa_key_destroy(handle: FwPsaKey) Ra8Err {
+    return fw_crypto.abi.fw_psa_key_destroy(@ptrCast(@alignCast(handle)));
+}
+pub const fw_psa_hash_compute = fw_crypto.abi.fw_psa_hash_compute;
+pub fn fw_psa_sign_hash(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     hash: ?[*]const u8,
@@ -672,15 +670,19 @@ pub extern fn fw_psa_sign_hash(
     sig: ?[*]u8,
     sig_cap: usize,
     sig_len: ?*usize,
-) callconv(.c) Ra8Err;
-pub extern fn fw_psa_verify_hash(
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_sign_hash(@ptrCast(@alignCast(handle)), alg, hash, hash_len, sig, sig_cap, sig_len);
+}
+pub fn fw_psa_verify_hash(
     handle: FwPsaKey,
     alg: FwPsaAlg,
     hash: ?[*]const u8,
     hash_len: usize,
     sig: ?[*]const u8,
     sig_len: usize,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_crypto.abi.fw_psa_verify_hash(@ptrCast(@alignCast(handle)), alg, hash, hash_len, sig, sig_len);
+}
 
 // ---- ABI layout guards -----------------------------------------------------
 comptime {

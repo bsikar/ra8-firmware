@@ -10,6 +10,7 @@
 //! `ra8_tz_*`, `ra8_usb_hcdc*`, `ra8_wdt*`, `ra8_xspi*`).
 
 const common = @import("hal_mocks_api");
+const ra8_tz = @import("ra8_tz_secure_boot");
 const hal_part1_api = @import("hal_part1_api");
 const soc = @import("ra8_regs");
 
@@ -1414,14 +1415,20 @@ pub const Ra8TzPartition = extern struct {
     sau_all_ns: bool = false,
 };
 
-pub extern fn ra8_tz_partition_validate(partition: ?*const Ra8TzPartition) callconv(.c) Ra8Err;
-pub extern fn ra8_tz_partition_apply(partition: ?*const Ra8TzPartition) callconv(.c) Ra8Err;
-pub extern fn ra8_tz_partition_board_map() callconv(.c) *const Ra8TzPartition;
+pub fn ra8_tz_partition_validate(partition: ?*const Ra8TzPartition) Ra8Err {
+    return ra8_tz.abi.ra8_tz_partition_validate(@ptrCast(@alignCast(partition)));
+}
+pub fn ra8_tz_partition_apply(partition: ?*const Ra8TzPartition) Ra8Err {
+    return ra8_tz.abi.ra8_tz_partition_apply(@ptrCast(@alignCast(partition)));
+}
+pub fn ra8_tz_partition_board_map() *const Ra8TzPartition {
+    return @ptrCast(@alignCast(ra8_tz.abi.ra8_tz_partition_board_map()));
+}
 
 pub const Ra8TzPsarLimits = u32;
 pub const k_ra8_tz_psar_readback_spins: Ra8TzPsarLimits = 1000;
 
-pub extern fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: ?*u32) callconv(.c) Ra8Err;
+pub const ra8_tz_psar_set_ns = ra8_tz.abi.ra8_tz_psar_set_ns;
 
 // ---- ra8_usb_device.h, ra8_usb_host.h, ra8_usb_hcdc.h ----------------------
 pub const Ra8UsbSpeed = u8;

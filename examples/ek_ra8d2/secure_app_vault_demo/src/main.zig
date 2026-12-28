@@ -54,16 +54,16 @@ inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
     return io.abi.ra8_io_stream_puts(@ptrCast(s), str.ptr);
 }
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
-extern fn fw_key_vault_init() callconv(.c) Ra8Err;
-extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) Ra8Err;
+const fw_key_vault_init = sec_app.abi.fw_key_vault_init;
+const fw_key_vault_store = sec_app.abi.fw_key_vault_store;
 const fw_key_vault_sha256_xor_challenge = sec_app.abi.fw_key_vault_sha256_xor_challenge;
-extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) Ra8Err;
-extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) Ra8Err;
-extern fn fw_ota_commit_reset() callconv(.c) Ra8Err;
+const fw_key_vault_set_mac_key = sec_app.abi.fw_key_vault_set_mac_key;
+const fw_key_vault_load_mac_key = sec_app.abi.fw_key_vault_load_mac_key;
+const fw_ota_commit_reset = sec_app.abi.fw_ota_commit_reset;
 const fw_ota_commit_swap_bank = sec_app.abi.fw_ota_commit_swap_bank;
-extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) Ra8Err;
+const fw_ota_commit_pending = sec_app.abi.fw_ota_commit_pending;
 const fw_ota_commit_set_bank_config = sec_app.abi.fw_ota_commit_set_bank_config;
-extern fn fw_ota_commit_get_bank_config(out_value: *u32) callconv(.c) Ra8Err;
+const fw_ota_commit_get_bank_config = sec_app.abi.fw_ota_commit_get_bank_config;
 
 var s_uart: Ra8IoStream = .{};
 

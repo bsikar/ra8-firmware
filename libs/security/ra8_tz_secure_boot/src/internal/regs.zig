@@ -48,7 +48,7 @@ pub const Psar = struct {
 /// `ra8_err_t` is `enum : uint16_t`.
 pub const ErrCode = u16;
 
-/// Error codes shared with `ra8_err.h`, as the C ABI spells them.
+/// Error codes shared with `fw_core.err`.
 pub const Err = struct {
     pub const ok: ErrCode = 0;
     pub const invalid_arg: ErrCode = 0x103;

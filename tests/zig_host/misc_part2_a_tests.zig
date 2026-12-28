@@ -89,6 +89,7 @@ pub fn wireMiscSpecs(
     });
     esp_api_mod.addImport("host_common_api", host_common_api_mod);
     esp_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
+    esp_api_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
 
     const eth_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_eth_api.zig"),
@@ -114,6 +115,7 @@ pub fn wireMiscSpecs(
         .optimize = ctx.c_optimize,
     });
     periph_api_mod.addImport("host_common_api", host_common_api_mod);
+    periph_api_mod.addImport("fw_net_policy", workspace.dependency(b, "fw_net_policy", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_net_policy"));
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

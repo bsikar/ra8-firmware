@@ -9,8 +9,6 @@ const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
 const nt = @import("net_types");
 
-extern var _nx_ip_created_count: nt.ULONG;
-
 var g_pass: i32 = 0;
 var g_fail: i32 = 0;
 
@@ -34,7 +32,7 @@ fn check(idx: u32, cond: bool, what: []const u8) void {
 fn dn(tag: []const u8, ipif: *nt.Ra8Ipif) void {
     _ = nt._tx_thread_sleep(10);
     const e = nt.ra8_ipif_down(ipif);
-    std.debug.print("  down {s} -> 0x{x}, ip_created_count={d}\n", .{ tag, @as(u32, e), _nx_ip_created_count });
+    std.debug.print("  down {s} -> 0x{x}, ip_created_count={d}\n", .{ tag, @as(u32, e), nt.ipCreatedCount() });
 }
 
 fn fakeDriver(req_opt: ?*nt.NxIpDriver) callconv(.c) void {

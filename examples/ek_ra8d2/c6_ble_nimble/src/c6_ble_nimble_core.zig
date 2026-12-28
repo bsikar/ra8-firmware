@@ -3,6 +3,8 @@
 //!
 //! Hardware-free Apache NimBLE GAP/GATT peripheral core over ble_hci_c6link.
 
+const c6link = @import("fw_c6link");
+const ble = @import("ra8_ble_host");
 const is_64 = @sizeOf(usize) == 8;
 
 const k_ra8_ok: u16 = 0;
@@ -146,33 +148,43 @@ comptime {
     if (@sizeOf(BleGapEvent) != (if (is_64) 56 else 52)) @compileError("BleGapEvent size");
 }
 
-extern var ble_hs_cfg: [if (is_64) 88 else 44]u8 align(@alignOf(usize));
+const ble_hs_cfg = &ble.runtime.ble_hs_cfg;
 
-extern fn fw_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
-extern fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) callconv(.c) u16;
+fn fw_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) u16 {
+    return c6link.abi.fw_c6link_open(link, cfg);
+}
+fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) u16 {
+    return c6link.abi.fw_c6link_await_ready(link, max_transfers, out_fw);
+}
 extern fn ra8_ble_open(cfg: *const Ra8BleConfig) callconv(.c) u16;
 extern fn ra8_ble_close() callconv(.c) u16;
-extern fn ble_hci_c6link_init(link: *anyopaque) callconv(.c) u16;
-extern fn ble_hci_c6link_deinit() callconv(.c) u16;
-extern fn ble_hci_ra8_ble_init() callconv(.c) u16;
-extern fn ble_hci_ra8_ble_deinit() callconv(.c) u16;
+const ble_hci_c6link_init = ble.hci_c6link.ble_hci_c6link_init;
+const ble_hci_c6link_deinit = ble.hci_c6link.ble_hci_c6link_deinit;
+const ble_hci_ra8_ble_init = ble.hci_ra8_ble.ble_hci_ra8_ble_init;
+const ble_hci_ra8_ble_deinit = ble.hci_ra8_ble.ble_hci_ra8_ble_deinit;
 
-extern fn ble_gap_adv_set_fields(adv_fields: *const BleHsAdvFields) callconv(.c) i32;
-extern fn ble_gap_adv_start(own_addr_type: u8, direct_addr: ?*const anyopaque, duration_ms: i32, adv_params: *const BleGapAdvParams, cb: ?*const fn (*BleGapEvent, ?*anyopaque) callconv(.c) i32, cb_arg: ?*anyopaque) callconv(.c) i32;
-extern fn ble_gap_conn_find(handle: u16, out_desc: *BleGapConnDesc) callconv(.c) i32;
-extern fn ble_hs_util_ensure_addr(prefer_random: i32) callconv(.c) i32;
-extern fn ble_hs_id_infer_auto(privacy: i32, out_addr_type: *u8) callconv(.c) i32;
-extern fn ble_hs_id_copy_addr(addr_type: u8, out_id_addr: [*]u8, out_is_nrpa: ?*i32) callconv(.c) i32;
-extern fn nimble_port_init() callconv(.c) void;
-extern fn ble_svc_gap_init() callconv(.c) void;
-extern fn ble_svc_gatt_init() callconv(.c) void;
-extern fn ble_svc_bas_init() callconv(.c) void;
-extern fn ble_svc_gap_device_name_set(name: [*:0]const u8) callconv(.c) i32;
-extern fn ble_svc_bas_battery_level_set(level: u8) callconv(.c) i32;
-extern fn ble_store_config_read(_: i32, _: ?*const anyopaque, _: ?*anyopaque) callconv(.c) i32;
-extern fn ble_store_config_write(_: i32, _: ?*const anyopaque) callconv(.c) i32;
-extern fn ble_store_config_delete(_: i32, _: ?*const anyopaque) callconv(.c) i32;
-extern fn ble_store_util_status_rr(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) i32;
+fn ble_gap_adv_set_fields(adv_fields: *const BleHsAdvFields) i32 {
+    return ble.runtime.ble_gap_adv_set_fields(@ptrCast(adv_fields));
+}
+fn ble_gap_adv_start(own_addr_type: u8, direct_addr: ?*const anyopaque, duration_ms: i32, adv_params: *const BleGapAdvParams, cb: ?*const fn (*BleGapEvent, ?*anyopaque) callconv(.c) i32, cb_arg: ?*anyopaque) i32 {
+    return ble.runtime.ble_gap_adv_start(own_addr_type, direct_addr, duration_ms, @ptrCast(@alignCast(adv_params)), @ptrCast(cb), cb_arg);
+}
+fn ble_gap_conn_find(handle: u16, out_desc: *BleGapConnDesc) i32 {
+    return ble.runtime.ble_gap_conn_find(handle, @ptrCast(@alignCast(out_desc)));
+}
+const ble_hs_util_ensure_addr = ble.runtime.ble_hs_util_ensure_addr;
+const ble_hs_id_infer_auto = ble.runtime.ble_hs_id_infer_auto;
+const ble_hs_id_copy_addr = ble.runtime.ble_hs_id_copy_addr;
+const nimble_port_init = ble.runtime.nimble_port_init;
+const ble_svc_gap_init = ble.runtime.ble_svc_gap_init;
+const ble_svc_gatt_init = ble.runtime.ble_svc_gatt_init;
+const ble_svc_bas_init = ble.runtime.ble_svc_bas_init;
+const ble_svc_gap_device_name_set = ble.runtime.ble_svc_gap_device_name_set;
+const ble_svc_bas_battery_level_set = ble.runtime.ble_svc_bas_battery_level_set;
+const ble_store_config_read = ble.runtime.ble_store_config_read;
+const ble_store_config_write = ble.runtime.ble_store_config_write;
+const ble_store_config_delete = ble.runtime.ble_store_config_delete;
+const ble_store_util_status_rr = ble.runtime.ble_store_util_status_rr;
 
 var s_state = C6BleNimbleState{};
 var s_notify_cb: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) callconv(.c) void = null;
@@ -374,12 +386,12 @@ pub export fn c6_ble_nimble_stack_init(cfg_opt: ?*const C6BleNimbleAppCfg) callc
     s_state.battery_level = cfg.initial_battery_pct;
     setDeviceName(cfg.device_name);
 
-    writeFieldPtr(&ble_hs_cfg, if (is_64) 24 else 12, @intFromPtr(&onReset));
-    writeFieldPtr(&ble_hs_cfg, if (is_64) 32 else 16, @intFromPtr(&onSync));
-    writeFieldPtr(&ble_hs_cfg, if (is_64) 48 else 24, @intFromPtr(&ble_store_config_read));
-    writeFieldPtr(&ble_hs_cfg, if (is_64) 56 else 28, @intFromPtr(&ble_store_config_write));
-    writeFieldPtr(&ble_hs_cfg, if (is_64) 64 else 32, @intFromPtr(&ble_store_config_delete));
-    writeFieldPtr(&ble_hs_cfg, if (is_64) 72 else 36, @intFromPtr(&ble_store_util_status_rr));
+    writeFieldPtr(ble_hs_cfg, if (is_64) 24 else 12, @intFromPtr(&onReset));
+    writeFieldPtr(ble_hs_cfg, if (is_64) 32 else 16, @intFromPtr(&onSync));
+    writeFieldPtr(ble_hs_cfg, if (is_64) 48 else 24, @intFromPtr(&ble_store_config_read));
+    writeFieldPtr(ble_hs_cfg, if (is_64) 56 else 28, @intFromPtr(&ble_store_config_write));
+    writeFieldPtr(ble_hs_cfg, if (is_64) 64 else 32, @intFromPtr(&ble_store_config_delete));
+    writeFieldPtr(ble_hs_cfg, if (is_64) 72 else 36, @intFromPtr(&ble_store_util_status_rr));
 
     nimble_port_init();
     ble_svc_gap_init();

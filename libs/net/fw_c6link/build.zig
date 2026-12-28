@@ -35,17 +35,20 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    _ = b.addModule("fw_c6link", .{
-        .root_source_file = b.path("src/fw_c6link.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const headers = buildHeaders(b, target, optimize);
     const c6proto_mod = b.addModule("c6proto", .{
         .root_source_file = b.path("src/proto/root.zig"),
         .target = target,
         .optimize = optimize,
     });
+    const fw_c6link_mod = b.addModule("fw_c6link", .{
+        .root_source_file = b.path("src/fw_c6link.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    addHeaders(fw_c6link_mod, headers);
+    addVendorHeaders(fw_c6link_mod, headers);
+    fw_c6link_mod.addImport("c6proto", c6proto_mod);
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/fw_c6link_lib.zig"),
@@ -55,17 +58,6 @@ pub fn build(b: *std.Build) void {
     addHeaders(library_module, headers);
     addVendorHeaders(library_module, headers);
     library_module.addImport("c6proto", c6proto_mod);
-
-    const library = b.addLibrary(.{
-        .name = "fw_c6link",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),

@@ -7,6 +7,9 @@
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const c6proto = @import("ra8_c6proto");
+const c6link = @import("fw_c6link");
+const nt = @import("net_types");
 
 pub const Ra8Err = core.err.Err;
 pub const ULONG = usize;
@@ -406,30 +409,48 @@ pub const Ra8EspHostedPortCfg = extern struct {
     sci_channel: u8 = 0,
 };
 
-pub extern fn ra8_esp_hosted_port_init(cfg: ?*const Ra8EspHostedPortCfg) callconv(.c) Ra8Err;
-pub extern fn ra8_esp_hosted_c6link_bind(out: ?*FwC6linkTransport) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_open(link: ?*FwC6link, cfg: ?*const FwC6linkCfg) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_await_ready(
+pub fn ra8_esp_hosted_port_init(cfg: ?*const Ra8EspHostedPortCfg) Ra8Err {
+    return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
+}
+pub fn ra8_esp_hosted_c6link_bind(out: ?*FwC6linkTransport) Ra8Err {
+    return c6proto.esp_port.c6link.ra8_esp_hosted_c6link_bind(@ptrCast(@alignCast(out)));
+}
+pub fn fw_c6link_open(link: ?*FwC6link, cfg: ?*const FwC6linkCfg) Ra8Err {
+    return c6link.abi.fw_c6link_open(link, cfg);
+}
+pub fn fw_c6link_await_ready(
     link: ?*FwC6link,
     max_transactions: u16,
     out: ?*FwC6linkFwVersion,
-) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_poll(
+) Ra8Err {
+    return c6link.abi.fw_c6link_await_ready(link, max_transactions, out);
+}
+pub fn fw_c6link_poll(
     link: ?*FwC6link,
     max_transactions: u16,
     stats: ?*FwC6linkStats,
-) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_wifi_start(link: ?*FwC6link) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_wifi_mac(link: ?*FwC6link, out: ?*FwC6linkMac) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_sta_cfg_set(
+) Ra8Err {
+    return c6link.abi.fw_c6link_poll(link, max_transactions, stats);
+}
+pub fn fw_c6link_wifi_start(link: ?*FwC6link) Ra8Err {
+    return c6link.abi.fw_c6link_wifi_start(link);
+}
+pub fn fw_c6link_wifi_mac(link: ?*FwC6link, out: ?*FwC6linkMac) Ra8Err {
+    return c6link.abi.fw_c6link_wifi_mac(link, out);
+}
+pub fn fw_c6link_sta_cfg_set(
     cfg: ?*FwC6linkStaCfg,
     ssid: ?[*:0]const u8,
     pass: ?[*:0]const u8,
-) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_wifi_join(
+) Ra8Err {
+    return c6link.abi.fw_c6link_sta_cfg_set(cfg, ssid, pass);
+}
+pub fn fw_c6link_wifi_join(
     link: ?*FwC6link,
     cfg: ?*const FwC6linkStaCfg,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return c6link.abi.fw_c6link_wifi_join(link, cfg);
+}
 
 // Wi-Fi, NetX Duo, and IP interface bring-up (`ra8_ipif`)
 
@@ -560,37 +581,51 @@ pub const Ra8IpifWifi = extern struct {
     link: ?*FwC6link = null,
 };
 
-pub extern fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
-pub extern fn ra8_ipif_down(ipif: ?*Ra8Ipif) callconv(.c) Ra8Err;
-pub extern fn ra8_ipif_wifi_bind(
+pub const nx_ether_driver_c6_rx = nt.nx_ether_driver_c6_rx;
+pub fn ra8_ipif_down(ipif: ?*Ra8Ipif) Ra8Err {
+    return nt.ra8_ipif_down(@ptrCast(@alignCast(ipif)));
+}
+pub fn ra8_ipif_wifi_bind(
     ip_ctx: ?*anyopaque,
     mac: ?*const FwWifiMac,
     out: ?*FwWifiLease,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return nt.ra8_ipif_wifi_bind(ip_ctx, @ptrCast(@alignCast(mac)), @ptrCast(@alignCast(out)));
+}
 
-pub extern fn nx_packet_allocate(
+pub fn nx_packet_allocate(
     pool_ptr: ?*NX_PACKET_POOL,
     packet_ptr: ?*?*NX_PACKET,
     packet_type: UINT,
     wait_option: ULONG,
-) callconv(.c) UINT;
-pub extern fn nx_packet_data_append(
+) UINT {
+    return nt.nx_packet_allocate(@ptrCast(@alignCast(pool_ptr)), @ptrCast(@alignCast(packet_ptr)), packet_type, wait_option);
+}
+pub fn nx_packet_data_append(
     packet_ptr: ?*NX_PACKET,
     data_start: ?*const anyopaque,
     data_size: ULONG,
     pool_ptr: ?*NX_PACKET_POOL,
     wait_option: ULONG,
-) callconv(.c) UINT;
-pub extern fn nx_packet_data_extract_offset(
+) UINT {
+    return nt.nx_packet_data_append(@ptrCast(@alignCast(packet_ptr)), data_start, data_size, @ptrCast(@alignCast(pool_ptr)), wait_option);
+}
+pub fn nx_packet_data_extract_offset(
     packet_ptr: ?*NX_PACKET,
     offset: ULONG,
     buffer_start: ?*anyopaque,
     buffer_length: ULONG,
     bytes_copied: ?*ULONG,
-) callconv(.c) UINT;
-pub extern fn nx_packet_length_get(packet_ptr: ?*NX_PACKET, length: ?*ULONG) callconv(.c) UINT;
-pub extern fn _nxe_packet_release(packet_ptr: ?*?*NX_PACKET) callconv(.c) UINT;
-pub extern fn _nx_tcp_socket_create(
+) UINT {
+    return nt.nx_packet_data_extract_offset(@ptrCast(@alignCast(packet_ptr)), offset, buffer_start, buffer_length, @ptrCast(@alignCast(bytes_copied)));
+}
+pub fn nx_packet_length_get(packet_ptr: ?*NX_PACKET, length: ?*ULONG) UINT {
+    return nt.nx_packet_length_get(@ptrCast(@alignCast(packet_ptr)), @ptrCast(@alignCast(length)));
+}
+pub fn _nxe_packet_release(packet_ptr: ?*?*NX_PACKET) UINT {
+    return nt._nxe_packet_release(@ptrCast(@alignCast(packet_ptr)));
+}
+pub fn _nx_tcp_socket_create(
     ip_ptr: ?*NX_IP,
     socket_ptr: ?*NX_TCP_SOCKET,
     name: ?[*:0]CHAR,
@@ -600,33 +635,49 @@ pub extern fn _nx_tcp_socket_create(
     window_size: ULONG,
     tcp_urgent_data_callback: ?*const fn (?*NX_TCP_SOCKET) callconv(.c) void,
     tcp_disconnect_callback: ?*const fn (?*NX_TCP_SOCKET) callconv(.c) void,
-) callconv(.c) UINT;
+) UINT {
+    return nt._nx_tcp_socket_create(@ptrCast(@alignCast(ip_ptr)), @ptrCast(@alignCast(socket_ptr)), name, type_of_service, fragment, time_to_live, window_size, @ptrCast(tcp_urgent_data_callback), @ptrCast(tcp_disconnect_callback));
+}
 pub const nx_tcp_socket_create = _nx_tcp_socket_create;
-pub extern fn nx_tcp_server_socket_listen(
+pub fn nx_tcp_server_socket_listen(
     ip_ptr: ?*NX_IP,
     port: UINT,
     socket_ptr: ?*NX_TCP_SOCKET,
     listen_queue_size: UINT,
     tcp_listen_callback: ?*const fn (?*NX_TCP_SOCKET, UINT) callconv(.c) void,
-) callconv(.c) UINT;
-pub extern fn nx_tcp_server_socket_accept(socket_ptr: ?*NX_TCP_SOCKET, wait_option: ULONG) callconv(.c) UINT;
-pub extern fn nx_tcp_server_socket_unaccept(socket_ptr: ?*NX_TCP_SOCKET) callconv(.c) UINT;
-pub extern fn nx_tcp_server_socket_relisten(
+) UINT {
+    return nt.nx_tcp_server_socket_listen(@ptrCast(@alignCast(ip_ptr)), port, @ptrCast(@alignCast(socket_ptr)), listen_queue_size, @ptrCast(tcp_listen_callback));
+}
+pub fn nx_tcp_server_socket_accept(socket_ptr: ?*NX_TCP_SOCKET, wait_option: ULONG) UINT {
+    return nt.nx_tcp_server_socket_accept(@ptrCast(@alignCast(socket_ptr)), wait_option);
+}
+pub fn nx_tcp_server_socket_unaccept(socket_ptr: ?*NX_TCP_SOCKET) UINT {
+    return nt.nx_tcp_server_socket_unaccept(@ptrCast(@alignCast(socket_ptr)));
+}
+pub fn nx_tcp_server_socket_relisten(
     ip_ptr: ?*NX_IP,
     port: UINT,
     socket_ptr: ?*NX_TCP_SOCKET,
-) callconv(.c) UINT;
-pub extern fn _nxe_tcp_socket_send(
+) UINT {
+    return nt.nx_tcp_server_socket_relisten(@ptrCast(@alignCast(ip_ptr)), port, @ptrCast(@alignCast(socket_ptr)));
+}
+pub fn _nxe_tcp_socket_send(
     socket_ptr: ?*NX_TCP_SOCKET,
     packet_ptr: ?*?*NX_PACKET,
     wait_option: ULONG,
-) callconv(.c) UINT;
-pub extern fn nx_tcp_socket_receive(
+) UINT {
+    return nt._nxe_tcp_socket_send(@ptrCast(@alignCast(socket_ptr)), @ptrCast(@alignCast(packet_ptr)), wait_option);
+}
+pub fn nx_tcp_socket_receive(
     socket_ptr: ?*NX_TCP_SOCKET,
     packet_ptr: ?*?*NX_PACKET,
     wait_option: ULONG,
-) callconv(.c) UINT;
-pub extern fn nx_tcp_socket_disconnect(socket_ptr: ?*NX_TCP_SOCKET, wait_option: ULONG) callconv(.c) UINT;
+) UINT {
+    return nt.nx_tcp_socket_receive(@ptrCast(@alignCast(socket_ptr)), @ptrCast(@alignCast(packet_ptr)), wait_option);
+}
+pub fn nx_tcp_socket_disconnect(socket_ptr: ?*NX_TCP_SOCKET, wait_option: ULONG) UINT {
+    return nt.nx_tcp_socket_disconnect(@ptrCast(@alignCast(socket_ptr)), wait_option);
+}
 
 comptime {
     if (@sizeOf(usize) == 4) {

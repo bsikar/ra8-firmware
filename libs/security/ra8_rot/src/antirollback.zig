@@ -147,14 +147,14 @@ fn verifyWithPolicy(store: ?*const Store, image_version: u32, commit_floor: bool
     return ar.Err.ok;
 }
 
-pub export fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) u16 {
+pub fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) u16 {
     return verifyWithPolicy(store, image_version, true);
 }
 
-pub export fn ra8_rot_antirollback_verify_no_commit(store: ?*const Store, image_version: u32) u16 {
+pub fn ra8_rot_antirollback_verify_no_commit(store: ?*const Store, image_version: u32) u16 {
     return verifyWithPolicy(store, image_version, false);
 }
 
-pub export fn ra8_rot_antirollback_default_store() *const Store {
+pub fn ra8_rot_antirollback_default_store() *const Store {
     return &default_store;
 }

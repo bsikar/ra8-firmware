@@ -3,6 +3,7 @@
 //!
 //! Root of the static library: every C ABI file `fw_c6link` ships.
 
+pub const arena = @import("fw_c6link_arena.zig");
 pub const wire = @import("fw_c6link_wire.zig");
 pub const pump = @import("fw_c6link_pump.zig");
 pub const dispatch = @import("fw_c6link_dispatch.zig");
@@ -52,4 +53,13 @@ comptime {
     _ = sta;
     _ = scan;
     _ = capture;
+}
+
+const builtin = @import("builtin");
+
+pub fn exportIoBridge() void {
+    if (!builtin.is_test) {
+        @export(&eth.fw_c6link_eth_send, .{ .name = "fw_c6link_eth_send" });
+        @export(&ready.fw_c6link_poll, .{ .name = "fw_c6link_poll" });
+    }
 }

@@ -7,17 +7,19 @@ const hal = @import("ra8_hal");
 const crypto = @import("fw_crypto");
 const rot = @import("ra8_rot");
 const dfu = @import("ra8_dfu");
+const dfu_dev = @import("ra8_dfu_device");
+const tls = @import("fw_tls");
 const usb_pal = @import("ra8_usb_pal");
 
 const decrypt = @import("dfu_decrypt_crypto.zig");
 const psa_rng = @import("psa_verify_rng.zig");
 
-export fn fw_tls_external_get_random(
+fn fw_tls_external_get_random(
     context: ?*anyopaque,
     output: ?[*]u8,
     output_size: usize,
     output_length: ?*usize,
-) callconv(.c) i32 {
+) i32 {
     return psa_rng.fw_tls_external_get_random(context, output, output_size, output_length);
 }
 
@@ -201,24 +203,41 @@ extern fn _txe_thread_create(
     tcb_bytes: u32,
 ) callconv(.c) u32;
 const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
-extern fn fw_tls_mem_init(buf: [*]u8, len: usize) void;
-extern fn ra8_rot_root_public_key(out_bytes: *[*]const u8, out_len: *u32) Ra8Err;
-extern fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool;
-extern fn ra8_dfu_read_header(slot: Ra8DfuSlot, out_hdr: *Ra8DfuImgHdr) Ra8Err;
+fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
+    tls.crypto_api.setExternalRandom(fw_tls_external_get_random);
+    tls.crypto_api.fw_tls_mem_init(buf, len);
+}
+fn ra8_rot_root_public_key(out_bytes: *[*]const u8, out_len: *u32) Ra8Err {
+    return rot.abi.ra8_rot_root_public_key(@ptrCast(out_bytes), out_len);
+}
+fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool {
+    return dfu.abi.ra8_dfu_slot_valid(@fromBackingInt(slot));
+}
+fn ra8_dfu_read_header(slot: Ra8DfuSlot, out_hdr: *Ra8DfuImgHdr) Ra8Err {
+    return dfu.abi.ra8_dfu_read_header(@fromBackingInt(slot), @ptrCast(@alignCast(out_hdr)));
+}
 extern fn ra8_dfu_launch(base: usize, img_len: u32, entry: u32) void;
 extern fn ra8_dfu_launch_trial(base: usize, img_len: u32, entry: u32) void;
-extern fn ra8_dfu_boot_state_read(out_state: *Ra8DfuBootState) Ra8Err;
-extern fn ra8_dfu_boot_state_write(slot: Ra8DfuSlot, tries_left: u8, confirmed: bool, slot_seq: u32) Ra8Err;
-extern fn ra8_dfu_boot_decide_trial(trig: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32, boot_state: ?*const Ra8DfuBootState, out_plan: *Ra8DfuBootPlan) Ra8Err;
-extern fn ra8_dfu_set_bundle_hooks(crypto_hooks: *const Ra8DfuBundleCrypto, pubkey_handle: u32, rollback: *const Ra8DfuBundleRollback) Ra8Err;
-extern fn ra8_dfu_device_set_target(slot: Ra8DfuSlot) void;
-extern fn ra8_dfu_device_start(speed: u8, pool: [*]u8, pool_bytes: u32, dev_fw: [*]const u8, dev_fw_len: u32, str_fw: [*]const u8, str_fw_len: u32, lang_fw: [*]const u8, lang_fw_len: u32) Ra8Err;
-extern fn ra8_dfu_device_worker_step() Ra8Err;
-extern fn ra8_dfu_device_manifested() bool;
-extern fn ra8_dfu_device_block_writes() u32;
-extern fn ra8_dfu_device_image_len() u32;
-extern fn ra8_dfu_device_committed() bool;
-extern fn ra8_dfu_device_last_error() Ra8Err;
+fn ra8_dfu_boot_state_read(out_state: *Ra8DfuBootState) Ra8Err {
+    return dfu.abi.ra8_dfu_boot_state_read(@ptrCast(@alignCast(out_state)));
+}
+fn ra8_dfu_boot_state_write(slot: Ra8DfuSlot, tries_left: u8, confirmed: bool, slot_seq: u32) Ra8Err {
+    return dfu.abi.ra8_dfu_boot_state_write(slot, tries_left, confirmed, slot_seq);
+}
+fn ra8_dfu_boot_decide_trial(trig: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32, boot_state: ?*const Ra8DfuBootState, out_plan: *Ra8DfuBootPlan) Ra8Err {
+    return dfu.abi.ra8_dfu_boot_decide_trial(trig, a_valid, a_seq, b_valid, b_seq, @ptrCast(@alignCast(boot_state)), @ptrCast(@alignCast(out_plan)));
+}
+fn ra8_dfu_set_bundle_hooks(crypto_hooks: *const Ra8DfuBundleCrypto, pubkey_handle: u32, rollback: *const Ra8DfuBundleRollback) Ra8Err {
+    return dfu.abi.ra8_dfu_set_bundle_hooks(@ptrCast(@alignCast(crypto_hooks)), pubkey_handle, @ptrCast(@alignCast(rollback)));
+}
+const ra8_dfu_device_set_target = dfu_dev.setTarget;
+const ra8_dfu_device_start = dfu_dev.start;
+const ra8_dfu_device_worker_step = dfu_dev.workerStep;
+const ra8_dfu_device_manifested = dfu_dev.manifested;
+const ra8_dfu_device_block_writes = dfu_dev.blockWrites;
+const ra8_dfu_device_image_len = dfu_dev.imageLen;
+const ra8_dfu_device_committed = dfu_dev.committed;
+const ra8_dfu_device_last_error = dfu_dev.lastError;
 
 var g_dfu_trigger: u32 linksection(".noinit") = undefined;
 var s_tx_kernel_up: bool = false;

@@ -12,16 +12,20 @@ const k_shim_top_shift: u5 = 24;
 
 var s_rng_state: u32 = k_shim_seed;
 
-pub export fn fw_tls_external_get_random(
+pub fn fw_tls_external_get_random(
     _: ?*anyopaque,
-    output: [*]u8,
+    output: ?[*]u8,
     output_size: usize,
-    output_length: *usize,
-) callconv(.c) i32 {
-    for (0..output_size) |i| {
-        s_rng_state = s_rng_state *% k_shim_lcg_mul +% k_shim_lcg_add;
-        output[i] = @truncate(s_rng_state >> k_shim_top_shift);
+    output_length: ?*usize,
+) i32 {
+    if (output) |buf| {
+        for (0..output_size) |i| {
+            s_rng_state = s_rng_state *% k_shim_lcg_mul +% k_shim_lcg_add;
+            buf[i] = @truncate(s_rng_state >> k_shim_top_shift);
+        }
     }
-    output_length.* = output_size;
+    if (output_length) |out_len| {
+        out_len.* = output_size;
+    }
     return k_psa_success;
 }

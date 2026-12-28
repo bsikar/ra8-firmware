@@ -4,7 +4,7 @@
 //! Runtime-filtered log bridge from esp-hosted onto `fw_core` `ra8_log`.
 
 const std = @import("std");
-const abi = @import("esp_hosted_types");
+const abi = @import("esp_hosted_types.zig");
 const fmt_core = @import("esp_hosted_fmt_core.zig");
 
 const line_max: usize = 160;
@@ -35,11 +35,11 @@ fn emitLine(level: i32, tag: [*:0]const u8, line: [*:0]const u8) void {
     }
 }
 
-pub export fn priv_ra8_esp_hosted_log_accepts(level: i32) callconv(.c) bool {
+pub fn priv_ra8_esp_hosted_log_accepts(level: i32) callconv(.c) bool {
     return (level > abi.ESP_LOG_NONE) and (level <= log_level);
 }
 
-pub export fn priv_ra8_esp_hosted_log_vwrite(
+pub fn priv_ra8_esp_hosted_log_vwrite(
     level: i32,
     tag: ?[*:0]const u8,
     fmt_opt: ?[*:0]const u8,
@@ -53,7 +53,7 @@ pub export fn priv_ra8_esp_hosted_log_vwrite(
     emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
-pub export fn ra8_esp_hosted_log_write(
+pub fn ra8_esp_hosted_log_write(
     level: i32,
     tag: ?[*:0]const u8,
     fmt: ?[*:0]const u8,
@@ -64,7 +64,7 @@ pub export fn ra8_esp_hosted_log_write(
     priv_ra8_esp_hosted_log_vwrite(level, tag, fmt, abi.va.fromLocal(&ap));
 }
 
-pub export fn ra8_esp_hosted_log_hexdump(
+pub fn ra8_esp_hosted_log_hexdump(
     level: i32,
     tag: ?[*:0]const u8,
     buf_opt: ?*const anyopaque,
@@ -101,16 +101,16 @@ pub export fn ra8_esp_hosted_log_hexdump(
     emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
-pub export fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: i32) callconv(.c) void {
+pub fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: i32) callconv(.c) void {
     _ = tag;
     log_level = @max(abi.ESP_LOG_NONE, @min(abi.ESP_LOG_VERBOSE, level));
 }
 
-pub export fn priv_ra8_esp_hosted_log_level_get() callconv(.c) i32 {
+pub fn priv_ra8_esp_hosted_log_level_get() callconv(.c) i32 {
     return log_level;
 }
 
-pub export fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
+pub fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
     var available: u32 = 0;
     var fragments: u32 = 0;
     abi.priv_ra8_esp_hosted_rtos_pool_stats(&available, &fragments);
@@ -124,7 +124,7 @@ pub export fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
     );
 }
 
-pub export fn ra8_esp_hosted_alloc_failed(func: ?[*:0]const u8, bytes: usize) callconv(.c) void {
+pub fn ra8_esp_hosted_alloc_failed(func: ?[*:0]const u8, bytes: usize) callconv(.c) void {
     ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         default_tag.ptr,

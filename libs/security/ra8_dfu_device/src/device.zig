@@ -19,7 +19,7 @@ const device = @import("device");
 const err_invalid_state: u16 = 0x104;
 const err_null_ptr: u16 = 0x504;
 
-/// Class registration arguments, in the order the C passed them.
+/// Class registration arguments, for USBX DFU device registration.
 const reg_interface: usize = 1;
 const reg_config: usize = 0;
 
@@ -48,7 +48,7 @@ const Mram = struct {
         return ra8_dfu_program_commit(@backingInt(target), img_len, seq);
     }
 
-    /// Zero when the other slot has no valid header, as the C did.
+    /// Zero when the other slot has no valid header, when no valid header is present.
     pub fn otherSeq(_: Mram, target: device.Slot) u32 {
         var seq: u32 = 0;
         _ = ra8_dfu_slot_seq(ra8_dfu_other_slot(@backingInt(target)), &seq);
@@ -120,11 +120,11 @@ fn registerClass(framework: []u8) u32 {
     return usbx._ux_device_stack_class_register(&class_name, usbx._ux_device_class_dfu_entry, reg_interface, reg_config, &parameter);
 }
 
-export fn ra8_dfu_device_set_target(target: u8) void {
+pub fn ra8_dfu_device_set_target(target: u8) void {
     state.setTarget(target);
 }
 
-export fn ra8_dfu_device_start(
+pub fn ra8_dfu_device_start(
     speed: u8,
     pool: ?*anyopaque,
     pool_bytes: u32,
@@ -153,27 +153,27 @@ export fn ra8_dfu_device_start(
     return ra8_usb_device_attach(speed, true);
 }
 
-export fn ra8_dfu_device_worker_step() u16 {
+pub fn ra8_dfu_device_worker_step() u16 {
     return state.workerStep(Mram{});
 }
 
-export fn ra8_dfu_device_image_len() u32 {
+pub fn ra8_dfu_device_image_len() u32 {
     return state.img_len;
 }
 
-export fn ra8_dfu_device_block_writes() u32 {
+pub fn ra8_dfu_device_block_writes() u32 {
     return state.writes;
 }
 
-export fn ra8_dfu_device_manifested() bool {
+pub fn ra8_dfu_device_manifested() bool {
     return state.manifest;
 }
 
-export fn ra8_dfu_device_last_error() u16 {
+pub fn ra8_dfu_device_last_error() u16 {
     return state.prog_err;
 }
 
-export fn ra8_dfu_device_committed() bool {
+pub fn ra8_dfu_device_committed() bool {
     return state.committed;
 }
 

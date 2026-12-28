@@ -10,7 +10,7 @@
 
 const std = @import("std");
 
-/// Fixed byte lengths matching `ra8_dfu_enc_key_size_t` in `ra8_dfu_enc_key.h`.
+/// Fixed byte lengths matching `ra8_dfu_enc_key_size_t` in `ra8_rot`.
 pub const Size = struct {
     pub const privkey_bytes: u32 = 32;
     pub const pubkey_bytes: u32 = 65;

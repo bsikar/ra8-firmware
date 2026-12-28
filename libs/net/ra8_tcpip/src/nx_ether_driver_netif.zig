@@ -6,8 +6,8 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const ra8_io = @import("ra8_io");
-const nt = @import("net_types");
-const common = @import("nx_ether_common");
+const nt = @import("net_types.zig");
+const common = @import("nx_ether_common.zig");
 
 const k_worker_stack_bytes: usize = 4096;
 const k_worker_priority: nt.UINT = 4;
@@ -15,16 +15,16 @@ const k_worker_period_ticks: nt.ULONG = 1;
 
 var s_netif: ?*const ra8_io.Netif = null;
 var s_ops: ?*const nt.NxNetifBackendOps = null;
-var s_open: u8 = 0;
-var s_link_up: u8 = 0;
+var is_open: bool = false;
+var is_link_up: bool = false;
 var s_local_mac: [common.mac_len]u8 = @splat(0);
-var s_local_mac_user_set: u8 = 0;
+var local_mac_user_set: bool = false;
 
 var s_rx_thread: nt.TxThread = .{};
 var s_rx_thread_stack: [k_worker_stack_bytes]u8 align(8) = @splat(0);
 var s_netif_ip: ?*nt.NxIp = null;
 var s_netif_iface: ?*nt.NxInterface = null;
-var s_rx_thread_made: u8 = 0;
+var rx_thread_made: bool = false;
 var s_thread_name = [_]u8{ 'r', 'a', '8', '_', 'n', 'e', 't', 'i', 'f', '_', 'r', 'x', 0 };
 var s_rx_frame: [common.max_frame]u8 = @splat(0);
 var s_tx_staging: [common.max_frame]u8 = @splat(0);
@@ -64,7 +64,7 @@ fn rxDrain() void {
 
 fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
     while (true) {
-        if (s_netif_ip != null and s_open != 0) {
+        if (s_netif_ip != null and is_open) {
             rxDrain();
         }
         _ = nt._tx_thread_sleep(k_worker_period_ticks);
@@ -72,7 +72,7 @@ fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
 }
 
 fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
-    if (s_rx_thread_made != 0) return;
+    if (rx_thread_made) return;
     s_netif_ip = ip;
     s_netif_iface = iface;
     const t = common.txThreadCreate(
@@ -88,14 +88,14 @@ fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
         nt.TX_AUTO_START,
     );
     if (t == nt.TX_SUCCESS) {
-        s_rx_thread_made = 1;
+        rx_thread_made = true;
     }
 }
 
 pub fn nx_ether_driver_netif_set_mac(mac: ?[*]const u8) callconv(.c) void {
     const src = mac orelse return;
     @memcpy(&s_local_mac, src[0..common.mac_len]);
-    s_local_mac_user_set = 1;
+    local_mac_user_set = true;
 }
 
 fn handleInit(req: *nt.NxIpDriver) void {
@@ -111,7 +111,7 @@ fn handleInit(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
-    if (s_local_mac_user_set == 0) {
+    if (!local_mac_user_set) {
         common.unpackMac(iface, &s_local_mac);
     }
     common.stampMac(iface, &s_local_mac);
@@ -123,7 +123,7 @@ fn handleInit(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
-    s_open = 1;
+    is_open = true;
     iface.nx_interface_ip_mtu_size = ops.mtu;
     iface.nx_interface_address_mapping_needed = nt.NX_TRUE;
     spawnRxWorker(req.nx_ip_driver_ptr, iface);
@@ -131,15 +131,15 @@ fn handleInit(req: *nt.NxIpDriver) void {
 }
 
 fn handleUninit(req: *nt.NxIpDriver) void {
-    if (s_open != 0) {
+    if (is_open) {
         if (s_ops) |ops| {
             if (ops.close) |close_fn| {
                 close_fn();
             }
         }
     }
-    s_open = 0;
-    s_link_up = 0;
+    is_open = false;
+    is_link_up = false;
     req.nx_ip_driver_status = nt.NX_SUCCESS;
 }
 
@@ -148,7 +148,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
-    if (s_open == 0 or s_link_up == 0) {
+    if (!is_open or !is_link_up) {
         common.packetTransmitRelease(pkt);
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
@@ -166,7 +166,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
 }
 
 fn handleDeferredRx(req: *nt.NxIpDriver) void {
-    if (req.nx_ip_driver_ptr == null or s_open == 0) {
+    if (req.nx_ip_driver_ptr == null or !is_open) {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
@@ -180,7 +180,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
-    if (s_open == 0) {
+    if (!is_open) {
         ret.* = nt.NX_FALSE;
         req.nx_ip_driver_status = nt.NX_SUCCESS;
         return;
@@ -189,10 +189,10 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
         if (ops.link_up) |link_up_fn| {
             ret.* = if (link_up_fn()) nt.NX_TRUE else nt.NX_FALSE;
         } else {
-            ret.* = if (s_link_up != 0) nt.NX_TRUE else nt.NX_FALSE;
+            ret.* = if (is_link_up) nt.NX_TRUE else nt.NX_FALSE;
         }
     } else {
-        ret.* = if (s_link_up != 0) nt.NX_TRUE else nt.NX_FALSE;
+        ret.* = if (is_link_up) nt.NX_TRUE else nt.NX_FALSE;
     }
     req.nx_ip_driver_status = nt.NX_SUCCESS;
 }
@@ -202,7 +202,7 @@ pub fn nx_ether_driver_netif_bind(
     ops: ?*const nt.NxNetifBackendOps,
 ) callconv(.c) u16 {
     if (netif == null or ops == null) return fw_core.err.k_ra8_err_null_ptr;
-    if (s_open != 0) return fw_core.err.k_ra8_err_busy;
+    if (is_open) return fw_core.err.k_ra8_err_busy;
     s_netif = netif;
     s_ops = ops;
     return fw_core.err.k_ra8_ok;
@@ -212,8 +212,8 @@ pub fn nx_ether_driver_netif(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
     const req = driver_req orelse return;
     switch (req.nx_ip_driver_command) {
         nt.NX_LINK_INITIALIZE => handleInit(req),
-        nt.NX_LINK_ENABLE => common.setLinkState(req, &s_link_up, 1),
-        nt.NX_LINK_DISABLE => common.setLinkState(req, &s_link_up, 0),
+        nt.NX_LINK_ENABLE => common.setLinkState(req, &is_link_up, true),
+        nt.NX_LINK_DISABLE => common.setLinkState(req, &is_link_up, false),
         nt.NX_LINK_PACKET_SEND,
         nt.NX_LINK_PACKET_BROADCAST,
         nt.NX_LINK_ARP_SEND,

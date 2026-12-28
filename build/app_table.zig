@@ -593,13 +593,6 @@ pub const cross_apps = [_]CrossApp{
         .uses = &.{ "fw_rtos", "netxduo", "esp_hosted" },
         .threadx_heap = "SDRAM",
         .zig_main = "src/main.zig",
-        .local = .{
-            .extra_sources = &.{
-                "libs/net/ra8_tcpip/src/nx_ether_driver_c6.zig",
-                "libs/net/ra8_tcpip/src/ra8_ipif.zig",
-                "libs/net/ra8_tcpip/src/ra8_ipif_wifi.zig",
-            },
-        },
     },
     .{
         .name = "c6_ble_nimble",

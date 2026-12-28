@@ -3,7 +3,7 @@
 //!
 //! The words this facade speaks: the `ra8_err_t` subset it returns, the
 //! static pool bounds, the network constants behind the MSS clamp, and the
-//! peer-verification policy `fw_tls.h` publishes. Nothing here knows what
+//! peer-verification policy `fw_tls` publishes. Nothing here knows what
 //! Mbed TLS is.
 
 /// `ra8_err_t` values this library can return.

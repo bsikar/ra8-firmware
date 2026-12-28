@@ -4,8 +4,8 @@
 //! Thread, sleep, timer, extended clock, and fixed-table orchestration for esp-hosted.
 
 const std = @import("std");
-const abi = @import("esp_hosted_types");
-const tx = @import("esp_hosted_tx");
+const abi = @import("esp_hosted_types.zig");
+const tx = @import("esp_hosted_tx.zig");
 
 const rtos_tag: [:0]const u8 = "ESPH_RTOS";
 const ms_per_tick: u32 = 1;
@@ -73,12 +73,12 @@ fn irqRestore(primask: u32) void {
 var rtos_state: RtosState = .{};
 var thread_stacks: [max_threads][thread_stack_bytes]u8 = @splat(@splat(0));
 
-pub export fn priv_ra8_esp_hosted_rtos_slot_take(used_opt: ?[*]bool, count: u32) callconv(.c) u32 {
+pub fn priv_ra8_esp_hosted_rtos_slot_take(used_opt: ?[*]bool, count: u32) callconv(.c) u32 {
     const used = used_opt orelse return count;
     return abi.rtosSlotTake(used[0..count]);
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_slot_index(
+pub fn priv_ra8_esp_hosted_rtos_slot_index(
     handle_opt: ?*const anyopaque,
     base_opt: ?*const anyopaque,
     stride: usize,
@@ -122,11 +122,11 @@ fn spinUs(usec: u32) void {
     }
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c) u32 {
+pub fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c) u32 {
     return abi.rtosMsToTicks(timeout_ms);
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_us_spin_iters(cpu_hz: u32, usec: u32) callconv(.c) u32 {
+pub fn priv_ra8_esp_hosted_rtos_us_spin_iters(cpu_hz: u32, usec: u32) callconv(.c) u32 {
     if (cpu_hz == 0 or usec == 0) return 0;
     const cycles_per_us: u64 = cpu_hz / hz_per_mhz;
     const iters: u64 = (cycles_per_us * @as(u64, usec)) / spin_cycles_per_iter;
@@ -305,11 +305,11 @@ fn hGetTimeMs() callconv(.c) u64 {
     return (rtos_state.tick_epoch +% @as(u64, now)) *% @as(u64, ms_per_tick);
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_is_ready() callconv(.c) bool {
+pub fn priv_ra8_esp_hosted_rtos_is_ready() callconv(.c) bool {
     return rtos_state.ready;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.Ra8Err {
     if (rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate already initialised");
         return abi.k_ra8_err_invalid_state;
@@ -337,7 +337,7 @@ pub export fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.Ra8Err {
     if (!rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate not initialised");
         return abi.k_ra8_err_not_initialized;
@@ -363,7 +363,7 @@ pub export fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(rtos_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;

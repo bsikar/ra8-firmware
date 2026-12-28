@@ -79,6 +79,7 @@ pub fn createSpecialHostApiModule(b: *std.Build, ctx: SpecialContext) *std.Build
         .optimize = ctx.c_optimize,
     });
     support_mod.addImport("host_common_api", host_common_mod);
+    support_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link"));
 
     const compat_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/special_host_api.zig"),
@@ -93,6 +94,7 @@ pub fn createSpecialHostApiModule(b: *std.Build, ctx: SpecialContext) *std.Build
     compat_mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
     compat_mod.addImport("support_api", support_mod);
     compat_mod.addImport("ra8_regs", ra8_regs_mod);
+    compat_mod.addImport("fw_tls", workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls"));
     return compat_mod;
 }
 

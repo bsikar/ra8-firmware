@@ -394,15 +394,12 @@ fn buildFwApp(pb: *ws.PkgBuilder) void {
 fn buildFwModemAt(pb: *ws.PkgBuilder) void {
     const core_mod = pb.depMod("fw_core", "fw_core");
     const test_helpers = pb.opts.test_helpers orelse false;
-    const opts = pb.b.addOptions();
-    opts.addOption(bool, "test_helpers", test_helpers);
     const lib_mod = pb.addModule("fw_modem_at", .{
         .root_source_file = pb.path("src/modem_at.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
     });
-    lib_mod.addOptions("build_options", opts);
     _ = pb.staticLib(if (test_helpers) "fw_modem_at_test_helpers" else "fw_modem_at", lib_mod, .{});
 }
 
@@ -430,17 +427,18 @@ fn buildFwTls(pb: *ws.PkgBuilder) void {
     const core_mod = pb.depMod("fw_core", "fw_core");
     const opts = pb.b.addOptions();
     opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
+    opts.addOption([]const u8, "pkg_id", "fw_tls");
     const tls_mod = pb.addModule("fw_tls", .{
         .root_source_file = pb.path("src/tls.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
         .pic = true,
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
     });
-    const lib_mod = pb.mod("src/root.zig", &.{.{ .name = "fw_core", .module = core_mod }}, true);
-    lib_mod.addOptions("build_config", opts);
-    _ = pb.staticLib("fw_tls", lib_mod, .{});
+    tls_mod.addOptions("build_config", opts);
+    _ = pb.staticLib("fw_tls", tls_mod, .{});
 
-    const crypto_api = pb.mod("src/internal/core/crypto_api.zig", &.{.{ .name = "fw_tls", .module = tls_mod }}, true);
+    const crypto_api = pb.mod("src/internal/core/crypto_api.zig", &.{}, true);
     _ = pb.staticLib("fw_tls_crypto", crypto_api, .{ .sections = true });
 }
 
@@ -473,11 +471,6 @@ fn buildFwUpdate(pb: *ws.PkgBuilder) void {
 }
 
 fn buildFwC6link(pb: *ws.PkgBuilder) void {
-    _ = pb.addModule("fw_c6link", .{
-        .root_source_file = pb.path("src/fw_c6link.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
     const public_h = pb.mod("src/internal/c6link_types.zig", &.{}, null);
     const rpc_h = pb.mod("src/internal/c6link_rpc_types.zig", &.{.{ .name = "c6link_h", .module = public_h }}, null);
     const c6proto = pb.addModule("c6proto", .{
@@ -485,7 +478,17 @@ fn buildFwC6link(pb: *ws.PkgBuilder) void {
         .target = pb.target,
         .optimize = pb.optimize,
     });
-    const lib_mod = pb.mod("src/fw_c6link_lib.zig", &.{
+    _ = pb.addModule("fw_c6link", .{
+        .root_source_file = pb.path("src/fw_c6link.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .imports = &.{
+            .{ .name = "c6link_h", .module = public_h },
+            .{ .name = "c6link_rpc_h", .module = rpc_h },
+            .{ .name = "c6proto", .module = c6proto },
+        },
+    });
+    const lib_mod = pb.mod("src/fw_c6link_archive.zig", &.{
         .{ .name = "c6link_h", .module = public_h },
         .{ .name = "c6link_rpc_h", .module = rpc_h },
         .{ .name = "c6proto", .module = c6proto },
@@ -641,22 +644,19 @@ fn buildFwWidget(pb: *ws.PkgBuilder) void {
 }
 
 fn buildFwWifi(pb: *ws.PkgBuilder) void {
-    _ = pb.addModule("fw_wifi", .{
+    const core_mod = pb.depMod("fw_core", "fw_core");
+    const c6_mod = pb.depMod("fw_c6link", "fw_c6link");
+    const wifi_mod = pb.addModule("fw_wifi", .{
         .root_source_file = pb.path("src/fw_wifi.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-    });
-    const core_mod = pb.depMod("fw_core", "fw_core");
-    const c6_mod = pb.depMod("fw_c6link", "fw_c6link");
-    const lib = pb.staticLib("fw_wifi", pb.mod("src/wifi.zig", &.{.{ .name = "fw_core", .module = core_mod }}, true), .{});
-    const backend = pb.b.addObject(.{
-        .name = "fw_wifi_c6link",
-        .root_module = pb.mod("src/wifi_c6link.zig", &.{
+        .pic = true,
+        .imports = &.{
             .{ .name = "fw_core", .module = core_mod },
             .{ .name = "fw_c6link", .module = c6_mod },
-        }, true),
+        },
     });
-    lib.root_module.addObject(backend);
+    _ = pb.staticLib("fw_wifi", wifi_mod, .{});
 }
 
 fn buildRa8Posix(pb: *ws.PkgBuilder) void {

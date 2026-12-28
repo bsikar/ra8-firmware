@@ -3,6 +3,7 @@
 //!
 //! NetX Duo bring-up: packet pool, IP, DHCP client, and ICMP reachability check.
 
+const nt = @import("net_types");
 const con = @import("c6_join_console.zig");
 
 pub const C6JoinLease = extern struct {
@@ -65,17 +66,25 @@ const k_c6_join_ping_wait_ms: u32 = 2000;
 const k_c6_join_ping_gap_ms: u32 = 250;
 const k_ra8_ipif_ip_offset: usize = 60;
 
-extern fn ra8_ipif_down(ipif: *anyopaque) callconv(.c) u16;
-extern fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const Ra8WifiMac, out: *Ra8WifiLease) callconv(.c) u16;
-extern fn _nxe_icmp_ping(
+fn ra8_ipif_down(ipif: *anyopaque) u16 {
+    return nt.ra8_ipif_down(@ptrCast(@alignCast(ipif)));
+}
+fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const Ra8WifiMac, out: *Ra8WifiLease) u16 {
+    return nt.ra8_ipif_wifi_bind(ip_ctx, @ptrCast(@alignCast(mac)), @ptrCast(@alignCast(out)));
+}
+fn _nxe_icmp_ping(
     ip_ptr: *anyopaque,
     ip_address: u32,
     data: [*]u8,
     data_size: u32,
     response_ptr: *?*anyopaque,
     wait_option: u32,
-) callconv(.c) u32;
-extern fn _nxe_packet_release(packet_ptr: *anyopaque) callconv(.c) u32;
+) u32 {
+    return nt._nxe_icmp_ping(@ptrCast(@alignCast(ip_ptr)), ip_address, data, data_size, @ptrCast(@alignCast(response_ptr)), wait_option);
+}
+fn _nxe_packet_release(packet_ptr: *anyopaque) u32 {
+    return nt._nxe_packet_release(@ptrCast(@alignCast(packet_ptr)));
+}
 extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
 
 var s_pool_mem: [k_c6_join_pool_bytes]u8 align(4) = @splat(0);

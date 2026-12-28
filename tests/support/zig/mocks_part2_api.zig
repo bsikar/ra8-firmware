@@ -15,6 +15,8 @@ const std = @import("std");
 const usb_pal = @import("ra8_usb_pal");
 pub const common = @import("hal_mocks_api");
 pub const soc = @import("ra8_regs");
+const fw_modem_at = @import("fw_modem_at");
+const fw_crypto = @import("fw_crypto");
 
 // ============================================================================
 // Re-exports from hal_mocks_api
@@ -841,27 +843,29 @@ pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, 
 
 // fw_modem_at / fw_ota / fw_power_profile / fw_crypto / fw_touch_cal / fw_wifi
 
-pub const FwModemAtIo = extern struct {
-    tx_byte: ?*const fn (?*anyopaque, u8) callconv(.c) Ra8Err = null,
-    rx_byte: ?*const fn (?*anyopaque, ?*u8) callconv(.c) Ra8Err = null,
-    now_ms: ?*const fn (?*anyopaque) callconv(.c) u32 = null,
-    ctx: ?*anyopaque = null,
-};
+pub const FwModemAtIo = fw_modem_at.Io;
+pub const FwModemAtCfg = fw_modem_at.Cfg;
+pub const FwModemAtUrcFn = ?fw_modem_at.UrcFn;
 
-pub const FwModemAtCfg = extern struct {
-    io: FwModemAtIo = .{},
-    line_buf: ?[*]u8 = null,
-    line_buf_len: u16 = 0,
-    default_timeout_ms: u16 = 0,
-};
+pub fn fw_modem_at_init(cfg: ?*const FwModemAtCfg) Ra8Err {
+    return fw_modem_at.init(cfg);
+}
 
-pub const FwModemAtUrcFn = ?*const fn (?[*:0]const u8, ?*anyopaque) callconv(.c) void;
+pub fn fw_modem_at_send_cmd(cmd: ?[]const u8, expected_response: ?[]const u8, timeout_ms: u16) Ra8Err {
+    return fw_modem_at.sendCmd(cmd, expected_response, timeout_ms);
+}
 
-pub extern fn fw_modem_at_init(cfg: ?*const FwModemAtCfg) callconv(.c) Ra8Err;
-pub extern fn fw_modem_at_send_cmd(cmd: ?[*:0]const u8, expected_response: ?[*:0]const u8, timeout_ms: u16) callconv(.c) Ra8Err;
-pub extern fn fw_modem_at_send_cmd_capture(cmd: ?[*:0]const u8, out_buf: ?[*]u8, buf_len: usize, timeout_ms: u16) callconv(.c) Ra8Err;
-pub extern fn fw_modem_at_register_unsolicited_handler(prefix: ?[*:0]const u8, fn_ptr: FwModemAtUrcFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
-pub extern fn fw_modem_at_poll() callconv(.c) Ra8Err;
+pub fn fw_modem_at_send_cmd_capture(cmd: ?[]const u8, out_buf: ?[]u8, timeout_ms: u16) Ra8Err {
+    return fw_modem_at.sendCmdCapture(cmd, out_buf, timeout_ms);
+}
+
+pub fn fw_modem_at_register_unsolicited_handler(prefix: ?[]const u8, fn_ptr: FwModemAtUrcFn, ctx: ?*anyopaque) Ra8Err {
+    return fw_modem_at.registerUnsolicitedHandler(prefix, fn_ptr, ctx);
+}
+
+pub fn fw_modem_at_poll() Ra8Err {
+    return fw_modem_at.poll();
+}
 
 pub const FwOtaConstants = u32;
 pub const k_ra8_ota_sha256_bytes: FwOtaConstants = 32;
@@ -1021,9 +1025,9 @@ pub const fw_power_profile_mark_enter = fw_power_profile.markEnter;
 pub const fw_power_profile_mark_exit = fw_power_profile.markExit;
 pub const fw_power_profile_get_stats = fw_power_profile.getStats;
 
-pub extern fn fw_crypto_init() callconv(.c) Ra8Err;
-pub extern fn fw_crypto_deinit() callconv(.c) Ra8Err;
-pub extern fn fw_crypto_random(out: ?[*]u8, out_len: usize) callconv(.c) Ra8Err;
+pub const fw_crypto_init = fw_crypto.abi.fw_crypto_init;
+pub const fw_crypto_deinit = fw_crypto.abi.fw_crypto_deinit;
+pub const fw_crypto_random = fw_crypto.abi.fw_crypto_random;
 
 pub const FwTouchCalLimits = u8;
 pub const k_ra8_touch_cal_blob_size: FwTouchCalLimits = 36;

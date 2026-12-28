@@ -3,6 +3,8 @@
 
 //! Single-core TrustZone bring-up for a RAM-resident NS image.
 
+const tz = @import("ra8_tz_secure_boot");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_sau_attr_ns: u8 = 0;
 
@@ -34,7 +36,9 @@ const Ra8TzPartition = extern struct {
     sau_all_ns: bool,
 };
 
-extern fn ra8_tz_partition_apply(partition: *const Ra8TzPartition) callconv(.c) u16;
+fn ra8_tz_partition_apply(partition: *const Ra8TzPartition) u16 {
+    return tz.abi.ra8_tz_partition_apply(@ptrCast(@alignCast(partition)));
+}
 
 const k_regions = [3]Ra8SauRegion{
     .{ .base = k_tz_ns_code_base, .size = k_tz_ns_code_size, .attr = k_ra8_sau_attr_ns },
