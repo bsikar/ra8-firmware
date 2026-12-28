@@ -30,7 +30,7 @@ const Word = abi.Word;
 /// offsetof(TXM_MODULE_INSTANCE, txm_module_instance_data_start) and
 /// `..._data_end`, measured with an offset probe compiled from the
 /// cortex_m33 module port headers -- the M85 manager builds from that port
-/// -- with the build's own defines and `tx_user.h`. Both sit before the
+/// -- with the build's own ThreadX module-port defines. Both sit before the
 /// port extension, so no build define moves them. The ranges pair with the
 /// manager-side constants mod_manager_m85 reads off a run (RA8FW-825).
 /// The screen fixture: a 64x64 ARGB8888 region, the module's own.

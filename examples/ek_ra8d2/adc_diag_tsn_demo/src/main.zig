@@ -17,13 +17,13 @@ const k_ra8_adc_chan_int_ref_volt: u8 = 0x65;
 const k_ra8_tsn_cal_temp_high_125: i16 = 125;
 const k_ra8_tsn_cal_temp_low_n40: i16 = -40;
 
-const k_baud: u32 = 115_200;
-const k_period_ms: u32 = 500;
-const k_num_modes: usize = 3;
-const k_radix: u32 = 10;
-const k_dec_max: usize = 10;
-const k_stab_us: u16 = 30;
-const k_modes = [k_num_modes]u8{ 1, 2, 3 };
+const baud: u32 = 115_200;
+const period_ms: u32 = 500;
+const num_modes: usize = 3;
+const radix: u32 = 10;
+const dec_max: usize = 10;
+const stab_us_val: u16 = 30;
+const modes = [num_modes]u8{ 1, 2, 3 };
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
@@ -50,17 +50,17 @@ fn writeSlice(data: []const u8) void {
     _ = board.console.write(data);
 }
 
-fn u32ToDec(buf: *[k_dec_max]u8, val: u32) usize {
+fn u32ToDec(buf: *[dec_max]u8, val: u32) usize {
     if (val == 0) {
         buf[0] = '0';
         return 1;
     }
-    var tmp: [k_dec_max]u8 = undefined;
+    var tmp: [dec_max]u8 = undefined;
     var n: usize = 0;
     var v = val;
     while (v != 0) : (n += 1) {
-        tmp[n] = @as(u8, '0') + @as(u8, @intCast(v % k_radix));
-        v /= k_radix;
+        tmp[n] = @as(u8, '0') + @as(u8, @intCast(v % radix));
+        v /= radix;
     }
     for (0..n) |i| {
         buf[i] = tmp[n - 1 - i];
@@ -69,7 +69,7 @@ fn u32ToDec(buf: *[k_dec_max]u8, val: u32) usize {
 }
 
 fn writeU32(val: u32) void {
-    var buf: [k_dec_max]u8 = undefined;
+    var buf: [dec_max]u8 = undefined;
     const n = u32ToDec(&buf, val);
     writeSlice(buf[0..n]);
 }
@@ -94,7 +94,7 @@ fn emitMode(mode_num: u8, code: u16, pass: bool) void {
 
 fn runCycle() bool {
     var healthy = true;
-    for (k_modes, 0..) |mode, i| {
+    for (modes, 0..) |mode, i| {
         var code: u16 = 0;
         var pass = false;
         const err = ra8_adc_self_diagnose(mode, &code, &pass);
@@ -129,7 +129,7 @@ fn runCycle() bool {
 
 fn setupOrHalt() void {
     const cfg = BringupCfg{
-        .console_baud = k_baud,
+        .console_baud = baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var out = BringupOut{};
@@ -150,7 +150,7 @@ fn armAdcAndTsn() u16 {
     const cfg = TsnConfig{
         .high_ref_degc = k_ra8_tsn_cal_temp_high_125,
         .low_ref_degc = k_ra8_tsn_cal_temp_low_n40,
-        .stab_us = k_stab_us,
+        .stab_us = stab_us_val,
     };
     return ra8_tsn_init(&cfg);
 }
@@ -169,7 +169,7 @@ pub fn main() void {
         if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) {
             break;
         }
-        core.time.delayMs(k_period_ms);
+        core.time.delayMs(period_ms);
     }
     panicHalt();
 }

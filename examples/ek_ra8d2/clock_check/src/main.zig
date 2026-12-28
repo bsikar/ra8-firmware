@@ -3,15 +3,15 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const if_api = @import("fw_if_api");
 
-const k_fw_clock_module_core: u8 = 1;
-const k_clock_check_half_period_ms: u32 = 500;
+const fw_clock_module_core: u8 = 1;
+const clock_check_half_period_ms: u32 = 500;
 
 const ExpectedClock = struct {
     id: u8,
     expected_hz: u32,
 };
 
-const k_expected = [_]ExpectedClock{
+const expected = [_]ExpectedClock{
     .{ .id = 0, .expected_hz = 1_000_000_000 },
     .{ .id = 1, .expected_hz = 250_000_000 },
     .{ .id = 2, .expected_hz = 250_000_000 },
@@ -52,7 +52,7 @@ fn pinsToggleAll() u16 {
 }
 
 fn verifyAll() bool {
-    for (k_expected) |item| {
+    for (expected) |item| {
         var hz: u32 = 0;
         if (hal.abi.ra8_cgc_get_clock_hz(item.id, &hz) != core.err.ok) return false;
         if (hz != item.expected_hz) return false;
@@ -63,7 +63,7 @@ fn verifyAll() bool {
 pub fn main() void {
     if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
     var cpuclk0_hz: u32 = 0;
-    const clk_core: if_api.clock.Module = .{ .kind = k_fw_clock_module_core, .index = 0 };
+    const clk_core: if_api.clock.Module = .{ .kind = fw_clock_module_core, .index = 0 };
     if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), clk_core, &cpuclk0_hz) != core.err.ok) panicHalt();
     if (core.time.init(cpuclk0_hz) != core.err.ok) panicHalt();
     if (pinsInit() != core.err.ok) panicHalt();
@@ -81,7 +81,7 @@ pub fn main() void {
         } else {
             mismatch_p.* += 1;
         }
-        core.time.delayMs(k_clock_check_half_period_ms);
+        core.time.delayMs(clock_check_half_period_ms);
     }
     panicHalt();
 }

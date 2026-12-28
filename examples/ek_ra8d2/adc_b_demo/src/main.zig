@@ -5,18 +5,18 @@ const hal = @import("ra8_hal");
 const k_ra8_adc_res_12bit: u8 = 2;
 const k_ra8_adc_trig_software: u8 = 0;
 
-const k_adc_b_demo_baud: u32 = 115200;
-const k_adc_b_demo_period_ms: u32 = 500;
-const k_adc_b_demo_vref_mv: u32 = 3300;
-const k_adc_b_demo_full_scale: u32 = 4095;
-const k_adc_b_demo_channel: u8 = 0;
-const k_adc_b_demo_dec_digits: usize = 5;
-const k_adc_b_demo_line_max: usize = 32;
-const k_adc_b_demo_radix: u16 = 10;
+const adc_b_demo_baud: u32 = 115200;
+const adc_b_demo_period_ms: u32 = 500;
+const adc_b_demo_vref_mv: u32 = 3300;
+const adc_b_demo_full_scale: u32 = 4095;
+const adc_b_demo_channel: u8 = 0;
+const adc_b_demo_dec_digits: usize = 5;
+const adc_b_demo_line_max: usize = 32;
+const adc_b_demo_radix: u16 = 10;
 
-const s_log_prefix = "adc: raw=";
-const s_mv_sep = " mv=";
-const s_pass_msg = "adc: read PASS\r\n";
+const log_prefix = "adc: raw=";
+const mv_sep = " mv=";
+const pass_msg = "adc: read PASS\r\n";
 
 const AdcCfg = extern struct {
     resolution: u8,
@@ -32,12 +32,12 @@ fn u16ToDec(buf: []u8, val: u16) usize {
         buf[0] = '0';
         return 1;
     }
-    var tmp: [k_adc_b_demo_dec_digits]u8 = undefined;
+    var tmp: [adc_b_demo_dec_digits]u8 = undefined;
     var n: usize = 0;
     var v: u16 = val;
     while (v != 0) {
-        tmp[n] = @intCast('0' + (v % k_adc_b_demo_radix));
-        v /= k_adc_b_demo_radix;
+        tmp[n] = @intCast('0' + (v % adc_b_demo_radix));
+        v /= adc_b_demo_radix;
         n += 1;
     }
     var i: usize = 0;
@@ -55,7 +55,7 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() void {
     const bringup_cfg: board.bringup.Cfg = .{
-        .console_baud = k_adc_b_demo_baud,
+        .console_baud = adc_b_demo_baud,
         .leds_mask = board.bringup.Leds.led1,
     };
     var bringup_out: board.bringup.Rates = .{};
@@ -79,16 +79,16 @@ pub fn main() void {
 
     while (true) {
         var raw: u16 = 0;
-        if (hal.abi.ra8_adc_read_channel(k_adc_b_demo_channel, &raw) != core.err.ok) break;
-        const mv: u16 = @intCast((@as(u32, raw) * k_adc_b_demo_vref_mv) / k_adc_b_demo_full_scale);
+        if (hal.abi.ra8_adc_read_channel(adc_b_demo_channel, &raw) != core.err.ok) break;
+        const mv: u16 = @intCast((@as(u32, raw) * adc_b_demo_vref_mv) / adc_b_demo_full_scale);
 
-        var line: [k_adc_b_demo_line_max]u8 = undefined;
+        var line: [adc_b_demo_line_max]u8 = undefined;
         var pos: usize = 0;
-        @memcpy(line[pos..][0..s_log_prefix.len], s_log_prefix);
-        pos += s_log_prefix.len;
+        @memcpy(line[pos..][0..log_prefix.len], log_prefix);
+        pos += log_prefix.len;
         pos += u16ToDec(line[pos..], raw);
-        @memcpy(line[pos..][0..s_mv_sep.len], s_mv_sep);
-        pos += s_mv_sep.len;
+        @memcpy(line[pos..][0..mv_sep.len], mv_sep);
+        pos += mv_sep.len;
         pos += u16ToDec(line[pos..], mv);
         line[pos] = '\r';
         pos += 1;
@@ -96,9 +96,9 @@ pub fn main() void {
         pos += 1;
 
         _ = board.console.write(line[0..pos]);
-        _ = board.console.write(s_pass_msg);
+        _ = board.console.write(pass_msg);
         if (board.leds.toggle(board.leds.led1) != core.err.ok) break;
-        core.time.delayMs(k_adc_b_demo_period_ms);
+        core.time.delayMs(adc_b_demo_period_ms);
     }
     panicHalt();
 }

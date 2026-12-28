@@ -1,14 +1,14 @@
 //! Native SDHI raw block round-trip smoke demo.
 
-const k_uart_baud: u32 = 115200;
-const k_instance: u8 = 1;
-const k_block_bytes: usize = 512;
-const k_test_lba: u32 = 64;
-const k_block_count: u32 = 1;
-const k_prng_seed: u32 = 0xC0FFEE11;
-const k_prng_mul: u32 = 1664525;
-const k_prng_add: u32 = 1013904223;
-const k_prng_byte_shift: u5 = 16;
+const uart_baud: u32 = 115200;
+const instance_val: u8 = 1;
+const block_bytes: usize = 512;
+const test_lba: u32 = 64;
+const block_count: u32 = 1;
+const prng_seed: u32 = 0xC0FFEE11;
+const prng_mul: u32 = 1664525;
+const prng_add: u32 = 1013904223;
+const prng_byte_shift: u5 = 16;
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_out_of_range: u16 = 520;
 const k_ra8_err_checksum_mismatch: u16 = 1282;
@@ -42,8 +42,8 @@ inline fn ra8_board_uart_console_flush() Ra8Err {
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_log_init = core.log.init;
 
-var s_payload: [k_block_bytes]u8 = @splat(0);
-var s_readback: [k_block_bytes]u8 = @splat(0);
+var payload: [block_bytes]u8 = @splat(0);
+var readback: [block_bytes]u8 = @splat(0);
 
 fn puts(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -54,10 +54,10 @@ fn panicHalt() noreturn {
 }
 
 fn fillPayload() void {
-    var state: u32 = k_prng_seed;
-    for (&s_payload) |*b| {
-        state = state *% k_prng_mul +% k_prng_add;
-        b.* = @truncate(state >> k_prng_byte_shift);
+    var state: u32 = prng_seed;
+    for (&payload) |*b| {
+        state = state *% prng_mul +% prng_add;
+        b.* = @truncate(state >> prng_byte_shift);
     }
 }
 
@@ -65,27 +65,27 @@ fn roundtrip() Ra8Err {
     var blocks: u32 = 0;
     var err = ra8_sdcard_get_capacity(&blocks);
     if (err != k_ra8_ok) return err;
-    if (blocks <= k_test_lba) return k_ra8_err_out_of_range;
-    err = ra8_sdcard_write_blocks(k_test_lba, &s_payload, k_block_count);
+    if (blocks <= test_lba) return k_ra8_err_out_of_range;
+    err = ra8_sdcard_write_blocks(test_lba, &payload, block_count);
     if (err != k_ra8_ok) return err;
-    @memset(&s_readback, 0);
-    err = ra8_sdcard_read_blocks(k_test_lba, &s_readback, k_block_count);
+    @memset(&readback, 0);
+    err = ra8_sdcard_read_blocks(test_lba, &readback, block_count);
     if (err != k_ra8_ok) return err;
-    for (s_payload, s_readback) |a, b| {
+    for (payload, readback) |a, b| {
         if (a != b) return k_ra8_err_checksum_mismatch;
     }
     return k_ra8_ok;
 }
 
 pub fn main() void {
-    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_uart_baud };
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = uart_baud };
     var bout = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
     if (ra8_board_sdhi_pins_init() != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
     ra8_log_init();
     puts("ra8_sdhi_card_demo: boot\r\n");
-    const cfg = Ra8SdcardCfg{ .instance = k_instance, .bus_width = k_ra8_sdhi_bus_width_4bit };
+    const cfg = Ra8SdcardCfg{ .instance = instance_val, .bus_width = k_ra8_sdhi_bus_width_4bit };
     if (ra8_sdcard_init(&cfg) != k_ra8_ok) {
         puts("ra8_sdhi_card_demo: FAIL init\r\n");
         panicHalt();

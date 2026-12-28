@@ -43,7 +43,7 @@ pub const Arena = extern struct {
 const ok: u16 = core.err.ok;
 const k_ra8_npu_event_irq: u16 = 0x067;
 const k_ra8_isr_prio_default: u8 = 8;
-const k_sckdivcr2_addr: usize = 0x4001_E024;
+const sckdivcr2_addr: usize = 0x4001_E024;
 
 extern fn ra8_cgc_npuclk_init() callconv(.c) u16;
 extern fn ra8_npu_arena_bytes(blob_ptr: *const anyopaque, blob_bytes: u32, out: *u32) callconv(.c) u16;
@@ -98,7 +98,7 @@ pub fn matches(output: []const u8) bool {
 
 fn runModel() bool {
     if (ra8_cgc_npuclk_init() != ok) return false;
-    const sckdivcr2 = @as(*const volatile u16, @ptrFromInt(k_sckdivcr2_addr)).*;
+    const sckdivcr2 = @as(*const volatile u16, @ptrFromInt(sckdivcr2_addr)).*;
     if (((sckdivcr2 >> 8) & 0xF) != 0x1) return false;
     if (hal.isr.init() != ok) return false;
     if (hal.abi.ra8_npu_init() != ok) return false;

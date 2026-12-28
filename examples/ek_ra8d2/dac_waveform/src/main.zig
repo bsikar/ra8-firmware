@@ -7,10 +7,10 @@ const k_ra8_err_hw_error: u16 = 0x204;
 const k_ra8_dac_b_vref_normal: u8 = 0;
 const k_ra8_dac_b_format_right: u8 = 0;
 
-const k_dac_demo_channel: u8 = 0;
-const k_dac_demo_steps: u16 = 64;
-const k_dac_demo_step_ms: u32 = 1;
-const k_dac_demo_max_code: u16 = 4095;
+const dac_demo_channel: u8 = 0;
+const dac_demo_steps: u16 = 64;
+const dac_demo_step_ms: u32 = 1;
+const dac_demo_max_code: u16 = 4095;
 
 const Ra8DacBCfg = extern struct {
     vref: u8,
@@ -45,18 +45,18 @@ fn setupOrHalt() void {
 }
 
 fn oneTrianglePeriod() u16 {
-    const step: u16 = k_dac_demo_max_code / k_dac_demo_steps;
+    const step: u16 = dac_demo_max_code / dac_demo_steps;
     var i: u16 = 0;
-    while (i < k_dac_demo_steps) : (i += 1) {
+    while (i < dac_demo_steps) : (i += 1) {
         const code: u16 = i * step;
-        if (hal.abi.ra8_dac_b_write(k_dac_demo_channel, code) != k_ra8_ok) return k_ra8_err_hw_error;
-        core.time.delayMs(k_dac_demo_step_ms);
+        if (hal.abi.ra8_dac_b_write(dac_demo_channel, code) != k_ra8_ok) return k_ra8_err_hw_error;
+        core.time.delayMs(dac_demo_step_ms);
     }
-    i = k_dac_demo_steps;
+    i = dac_demo_steps;
     while (i > 0) : (i -= 1) {
         const code: u16 = (i - 1) * step;
-        if (hal.abi.ra8_dac_b_write(k_dac_demo_channel, code) != k_ra8_ok) return k_ra8_err_hw_error;
-        core.time.delayMs(k_dac_demo_step_ms);
+        if (hal.abi.ra8_dac_b_write(dac_demo_channel, code) != k_ra8_ok) return k_ra8_err_hw_error;
+        core.time.delayMs(dac_demo_step_ms);
     }
     return k_ra8_ok;
 }

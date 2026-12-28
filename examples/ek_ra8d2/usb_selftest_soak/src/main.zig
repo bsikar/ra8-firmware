@@ -4,18 +4,18 @@ const abi = @import("example_helpers").usb_api;
 const dev = @import("usb_selftest_device.zig");
 const host = @import("usb_selftest_host.zig");
 
-var s_tx_kernel_up: bool = false;
-var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [abi.k_thread_stack]u8 align(8) = @splat(0);
-var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [abi.k_host_stack]u8 align(8) = @splat(0);
+var tx_kernel_up: bool = false;
+var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var device_stack: [abi.k_thread_stack]u8 align(8) = @splat(0);
+var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var host_stack: [abi.k_host_stack]u8 align(8) = @splat(0);
 
-var s_dev_name = "selftest_device".*;
-var s_host_name = "selftest_host".*;
+var dev_name = "selftest_device".*;
+var host_name = "selftest_host".*;
 
 export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
-    if (@as(*volatile bool, &s_tx_kernel_up).*) {
+    if (@as(*volatile bool, &tx_kernel_up).*) {
         abi._tx_timer_interrupt();
         abi.ux_dcd_ra8_usb_irq_reenable();
     }
@@ -31,9 +31,9 @@ fn selftestHostWorker(_: u32) callconv(.c) void {
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
-    @as(*volatile bool, &s_tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, dev.selftestDeviceWorker, 0, &s_device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, selftestHostWorker, 0, &s_host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    @as(*volatile bool, &tx_kernel_up).* = true;
+    _ = abi._txe_thread_create(&device_thread, &dev_name, dev.selftestDeviceWorker, 0, &device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, &host_name, selftestHostWorker, 0, &host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {

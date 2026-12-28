@@ -93,10 +93,10 @@ inline fn ra8_fs_close(file: ?*anyopaque) u16 {
     return fs.abi.ra8_fs_close(@ptrCast(@alignCast(file)));
 }
 
-var s_payload: [payload_bytes]u8 = undefined;
-var s_readback: [payload_bytes]u8 = undefined;
-var s_bd: Blockdev = .{};
-var s_be: FsBackend = .{};
+var payload: [payload_bytes]u8 = undefined;
+var readback: [payload_bytes]u8 = undefined;
+var bd_state: Blockdev = .{};
+var be: FsBackend = .{};
 
 fn ioErr(rc: i32) u16 {
     if (rc < 0 or rc > 0xFFFF) return err_fail;
@@ -125,7 +125,7 @@ fn formatU64(buf: *[20]u8, value: u64) []const u8 {
 
 fn fillPayload() void {
     var state: u32 = prng_seed;
-    for (&s_payload) |*slot| {
+    for (&payload) |*slot| {
         state = (state *% prng_mul) +% prng_add;
         slot.* = @truncate(state >> prng_byte_shift);
     }
@@ -178,25 +178,25 @@ fn mountOrFormatViaIo() u16 {
     var rc = ra8_io_vfs_init();
     if (rc != 0) return ioErr(rc);
 
-    rc = ra8_io_blockdev_sdhi_init(&s_bd);
+    rc = ra8_io_blockdev_sdhi_init(&bd_state);
     if (rc != 0) return ioErr(rc);
 
-    rc = ra8_io_blockdev_as_fs_backend(&s_bd, &s_be);
+    rc = ra8_io_blockdev_as_fs_backend(&bd_state, &be);
     if (rc != 0) return ioErr(rc);
 
     var mnt: ?*anyopaque = null;
-    var fs_err = ra8_fs_mount(&s_be, &mnt);
+    var fs_err = ra8_fs_mount(&be, &mnt);
     if (fs_err != ok or mnt == null) {
         const opts = FormatOpts{
             .type = fs_type_fat16,
             .label = "RAIOSD",
             .sectors_per_cluster = 0,
         };
-        fs_err = ra8_fs_format(&s_be, &opts);
+        fs_err = ra8_fs_format(&be, &opts);
         if (fs_err != ok) return fs_err;
 
         mnt = null;
-        fs_err = ra8_fs_mount(&s_be, &mnt);
+        fs_err = ra8_fs_mount(&be, &mnt);
         if (fs_err != ok) return fs_err;
     }
 
@@ -220,7 +220,7 @@ fn writePayload(path: [:0]const u8) u16 {
     const open_rc = ra8_io_vfs_open(path, fs_mode_write, &wf);
     if (open_rc != 0) return ioErr(open_rc);
 
-    const w_err = ra8_fs_write(wf, &s_payload, payload_bytes);
+    const w_err = ra8_fs_write(wf, &payload, payload_bytes);
     const c_err = ra8_fs_close(wf);
     return if (w_err != ok) w_err else c_err;
 }
@@ -230,14 +230,14 @@ fn readAndVerify(path: [:0]const u8) u16 {
     const open_rc = ra8_io_vfs_open(path, fs_mode_read, &rf);
     if (open_rc != 0) return ioErr(open_rc);
 
-    @memset(&s_readback, 0);
+    @memset(&readback, 0);
     var got: u32 = 0;
-    const r_err = ra8_fs_read(rf, &s_readback, payload_bytes, &got);
+    const r_err = ra8_fs_read(rf, &readback, payload_bytes, &got);
     const c_err = ra8_fs_close(rf);
     if (r_err != ok) return r_err;
     if (c_err != ok) return c_err;
     if (got != payload_bytes) return err_invalid_size;
-    if (!std.mem.eql(u8, &s_payload, &s_readback)) return err_checksum_mismatch;
+    if (!std.mem.eql(u8, &payload, &readback)) return err_checksum_mismatch;
     return ok;
 }
 

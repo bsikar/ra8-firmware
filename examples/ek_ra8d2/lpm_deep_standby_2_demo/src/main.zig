@@ -17,14 +17,14 @@ const k_ra8_lpm_wupen0_rtcalm: u32 = 16777216;
 const k_ra8_rtc_irq_alarm: u8 = 0x01;
 const k_ra8_sleep_mode_deep_standby: u8 = 9;
 
-const k_baud: u32 = 115200;
-const k_alarm_offset_s: u16 = 5;
-const k_seed_year: u16 = 2026;
-const k_seed_month: u8 = 1;
-const k_seed_day: u8 = 1;
-const k_secs_per_min: u16 = 60;
-const k_mins_per_hour: u16 = 60;
-const k_hours_per_day: u16 = 24;
+const baud: u32 = 115200;
+const alarm_offset_s: u16 = 5;
+const seed_year: u16 = 2026;
+const seed_month: u8 = 1;
+const seed_day: u8 = 1;
+const secs_per_min: u16 = 60;
+const mins_per_hour: u16 = 60;
+const hours_per_day: u16 = 24;
 
 const Ra8RtcDatetime = extern struct {
     year: u16 = 0,
@@ -36,7 +36,7 @@ const Ra8RtcDatetime = extern struct {
     second: u8 = 0,
 };
 
-const s_boot_msg = "lpm_dpsby2: boot\r\n";
+const boot_msg = "lpm_dpsby2: boot\r\n";
 
 fn panicHalt() noreturn {
     while (true) {
@@ -45,14 +45,14 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bcfg: board.bringup.Cfg = .{ .console_baud = k_baud };
+    const bcfg: board.bringup.Cfg = .{ .console_baud = baud };
     var bout: board.bringup.Rates = .{};
     if (board.bringup.run(&bcfg, &bout) != k_ra8_ok) panicHalt();
     if (hal.abi.ra8_rtc_init() != k_ra8_ok) panicHalt();
     const seed: Ra8RtcDatetime = .{
-        .year = k_seed_year,
-        .month = k_seed_month,
-        .day = k_seed_day,
+        .year = seed_year,
+        .month = seed_month,
+        .day = seed_day,
     };
     if (hal.abi.ra8_rtc_set(&seed) != k_ra8_ok) panicHalt();
     const lpm_cfg: hal.lpm.Config = .{
@@ -70,14 +70,14 @@ fn setupOrHalt() void {
 
 fn addOffset(now: *const Ra8RtcDatetime) Ra8RtcDatetime {
     var out = now.*;
-    const s: u16 = @as(u16, now.second) + k_alarm_offset_s;
-    out.second = @intCast(s % k_secs_per_min);
-    const carm: u16 = s / k_secs_per_min;
+    const s: u16 = @as(u16, now.second) + alarm_offset_s;
+    out.second = @intCast(s % secs_per_min);
+    const carm: u16 = s / secs_per_min;
     const m: u16 = @as(u16, now.minute) + carm;
-    out.minute = @intCast(m % k_mins_per_hour);
-    const carh: u16 = m / k_mins_per_hour;
+    out.minute = @intCast(m % mins_per_hour);
+    const carh: u16 = m / mins_per_hour;
     const h: u16 = @as(u16, now.hour) + carh;
-    out.hour = @intCast(h % k_hours_per_day);
+    out.hour = @intCast(h % hours_per_day);
     return out;
 }
 
@@ -95,7 +95,7 @@ fn armWake(now: *const Ra8RtcDatetime) Ra8Err {
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    _ = board.console.write(s_boot_msg);
+    _ = board.console.write(boot_msg);
 
     while (true) {
         var now: Ra8RtcDatetime = .{};

@@ -10,11 +10,11 @@ const hal = @import("ra8_hal");
 const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 
-const k_gpt_irq_demo_period: u32 = 0x0000FFFF;
-const k_gpt_irq_demo_loop_ms: u32 = 100;
-const k_gpt_irq_demo_priority: u8 = 3;
-const k_gpt_irq_demo_channel: u8 = 0;
-const k_gpt_irq_demo_ovf_event: u16 = 0x0C1;
+const gpt_irq_demo_period: u32 = 0x0000FFFF;
+const gpt_irq_demo_loop_ms: u32 = 100;
+const gpt_irq_demo_priority: u8 = 3;
+const gpt_irq_demo_channel: u8 = 0;
+const gpt_irq_demo_ovf_event: u16 = 0x0C1;
 
 extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) Ra8Err;
 
@@ -41,19 +41,19 @@ fn setupOrHalt() void {
 fn arm() Ra8Err {
     var err = hal.isr.init();
     if (err != k_ra8_ok) return err;
-    err = hal.isr.register(k_gpt_irq_demo_ovf_event, &gptIrqIsr, null, k_gpt_irq_demo_priority, null);
+    err = hal.isr.register(gpt_irq_demo_ovf_event, &gptIrqIsr, null, gpt_irq_demo_priority, null);
     if (err != k_ra8_ok) return err;
     const cfg: hal.gpt.Cfg = .{
         .mode = hal.gpt.Mode.saw_pwm,
         .prescaler = hal.gpt.Prescaler.div_1,
-        .period = k_gpt_irq_demo_period,
+        .period = gpt_irq_demo_period,
         .duty_a = 0,
         .duty_b = 0,
         .auto_start = false,
     };
-    err = hal.abi.ra8_gpt_init(k_gpt_irq_demo_channel, &cfg);
+    err = hal.abi.ra8_gpt_init(gpt_irq_demo_channel, &cfg);
     if (err != k_ra8_ok) return err;
-    return ra8_gpt_start_free_run(k_gpt_irq_demo_channel, k_gpt_irq_demo_period);
+    return ra8_gpt_start_free_run(gpt_irq_demo_channel, gpt_irq_demo_period);
 }
 
 pub fn main() void {
@@ -61,6 +61,6 @@ pub fn main() void {
     if (arm() != k_ra8_ok) panicHalt();
     hal.isr.enableGlobals();
     while (true) {
-        core.time.delayMs(k_gpt_irq_demo_loop_ms);
+        core.time.delayMs(gpt_irq_demo_loop_ms);
     }
 }

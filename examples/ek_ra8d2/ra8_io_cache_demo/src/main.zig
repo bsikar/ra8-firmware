@@ -13,12 +13,12 @@ const k_ra8_fs_mode_read: u8 = 0;
 const k_ra8_fs_type_fat12: u8 = 12;
 const k_ra8_io_block_size_bytes: usize = 512;
 
-const k_demo_uart_baud: u32 = 115200;
-const k_demo_disk_blocks: u32 = 512;
-const k_demo_cache_slots: u32 = 32;
-const k_demo_payload: usize = 128;
-const k_demo_reads: u32 = 8;
-const k_demo_seed_mul: u32 = 7;
+const demo_uart_baud: u32 = 115200;
+const demo_disk_blocks: u32 = 512;
+const demo_cache_slots: u32 = 32;
+const demo_payload: usize = 128;
+const demo_reads: u32 = 8;
+const demo_seed_mul: u32 = 7;
 
 const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -111,46 +111,46 @@ inline fn ra8_fs_close(f: ?*anyopaque) u32 {
     return fs.abi.ra8_fs_close(if (f) |p| @ptrCast(@alignCast(p)) else null);
 }
 
-const s_tag = "ra8_io_cache_demo";
+const tag = "ra8_io_cache_demo";
 
-var s_disk: [k_demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_under = Ra8IoBlockdev{};
-var s_ustate = Ra8IoBlockdevRamState{};
-var s_cached = Ra8IoBlockdev{};
-var s_cstate = Ra8IoBlockdevCacheState{};
-var s_cache_data: [k_demo_cache_slots * k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_cache_slots: [k_demo_cache_slots]Ra8IoBlockdevCacheSlot = @splat(Ra8IoBlockdevCacheSlot{});
-var s_be = Ra8FsBackend{};
-var s_uart = Ra8IoStream{};
+var disk: [demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var under_state = Ra8IoBlockdev{};
+var ustate = Ra8IoBlockdevRamState{};
+var cached = Ra8IoBlockdev{};
+var cstate = Ra8IoBlockdevCacheState{};
+var cache_data: [demo_cache_slots * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var cache_slots: [demo_cache_slots]Ra8IoBlockdevCacheSlot = @splat(Ra8IoBlockdevCacheSlot{});
+var be_state = Ra8FsBackend{};
+var uart = Ra8IoStream{};
 
 fn checkErr(e: u32, msg: [:0]const u8) u32 {
-    if (e != k_ra8_ok) ra8_log_emit_error_val(s_tag, msg.ptr, e);
+    if (e != k_ra8_ok) ra8_log_emit_error_val(tag, msg.ptr, e);
     return e;
 }
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, msg);
+    _ = ra8_io_stream_puts(&uart, msg);
 }
 
 fn setupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_demo_uart_baud };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = demo_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok or ra8_board_console_stream(&s_uart) != k_ra8_ok) {
+    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok or ra8_board_console_stream(&uart) != k_ra8_ok) {
         while (true) {}
     }
 }
 
 fn demoMount(out_mnt: *?*anyopaque) u32 {
-    var e = checkErr(ra8_io_blockdev_ram_init(&s_under, &s_ustate, &s_disk, k_demo_disk_blocks, false), "blockdev init");
+    var e = checkErr(ra8_io_blockdev_ram_init(&under_state, &ustate, &disk, demo_disk_blocks, false), "blockdev init");
     if (e != k_ra8_ok) return e;
-    e = checkErr(ra8_io_blockdev_cache_init(&s_cached, &s_cstate, &s_under, &s_cache_data, &s_cache_slots, k_demo_cache_slots), "cache init");
+    e = checkErr(ra8_io_blockdev_cache_init(&cached, &cstate, &under_state, &cache_data, &cache_slots, demo_cache_slots), "cache init");
     if (e != k_ra8_ok) return e;
-    e = checkErr(ra8_io_blockdev_as_fs_backend(&s_cached, &s_be), "fs bridge");
+    e = checkErr(ra8_io_blockdev_as_fs_backend(&cached, &be_state), "fs bridge");
     if (e != k_ra8_ok) return e;
     const opts = Ra8FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "RAIO" };
-    e = checkErr(ra8_fs_format(&s_be, &opts), "format");
+    e = checkErr(ra8_fs_format(&be_state, &opts), "format");
     if (e != k_ra8_ok) return e;
-    e = checkErr(ra8_fs_mount(&s_be, out_mnt), "mount");
+    e = checkErr(ra8_fs_mount(&be_state, out_mnt), "mount");
     if (e != k_ra8_ok) return e;
     return checkErr(ra8_io_vfs_mount("ram", out_mnt.*), "vfs mount");
 }
@@ -159,14 +159,14 @@ fn readOnce(expect: [*]const u8) u32 {
     var f: ?*anyopaque = null;
     const e = checkErr(ra8_io_vfs_open("ram:/HELLO.TXT", k_ra8_fs_mode_read, &f), "open");
     if (e != k_ra8_ok) return e;
-    var got: [k_demo_payload]u8 = @splat(0);
+    var got: [demo_payload]u8 = @splat(0);
     var got_len: u32 = 0;
-    const read_err = checkErr(ra8_fs_read(f, &got, k_demo_payload, &got_len), "read");
+    const read_err = checkErr(ra8_fs_read(f, &got, demo_payload, &got_len), "read");
     const close_err = checkErr(ra8_fs_close(f), "close");
     if (read_err != k_ra8_ok) return read_err;
     if (close_err != k_ra8_ok) return close_err;
-    if (got_len != k_demo_payload) return k_ra8_err_invalid_size;
-    if (!std.mem.eql(u8, &got, expect[0..k_demo_payload])) return k_ra8_err_checksum_mismatch;
+    if (got_len != demo_payload) return k_ra8_err_invalid_size;
+    if (!std.mem.eql(u8, &got, expect[0..demo_payload])) return k_ra8_err_checksum_mismatch;
     return k_ra8_ok;
 }
 
@@ -175,20 +175,20 @@ fn demoRun(out_hits: *u32, out_misses: *u32) u32 {
     var e = checkErr(demoMount(&mnt), "mount stage");
     if (e != k_ra8_ok) return e;
 
-    var data: [k_demo_payload]u8 = undefined;
-    for (0..k_demo_payload) |i| {
-        data[i] = @truncate(i * k_demo_seed_mul + 1);
+    var data: [demo_payload]u8 = undefined;
+    for (0..demo_payload) |i| {
+        data[i] = @truncate(i * demo_seed_mul + 1);
     }
-    e = checkErr(ra8_fs_write_file(mnt, "HELLO.TXT", &data, k_demo_payload), "write");
+    e = checkErr(ra8_fs_write_file(mnt, "HELLO.TXT", &data, demo_payload), "write");
     if (e != k_ra8_ok) return e;
 
     var pass: u32 = 0;
-    while (pass < k_demo_reads) : (pass += 1) {
+    while (pass < demo_reads) : (pass += 1) {
         e = checkErr(readOnce(&data), "reread");
         if (e != k_ra8_ok) return e;
     }
 
-    e = checkErr(ra8_io_blockdev_cache_stats(&s_cstate, out_hits, out_misses), "stats");
+    e = checkErr(ra8_io_blockdev_cache_stats(&cstate, out_hits, out_misses), "stats");
     if (e != k_ra8_ok) return e;
     if (out_hits.* == 0) return k_ra8_err_checksum_mismatch;
     return k_ra8_ok;
@@ -197,16 +197,16 @@ fn demoRun(out_hits: *u32, out_misses: *u32) u32 {
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_log_attach(&s_uart);
+    _ = ra8_io_log_attach(&uart);
     demoPrint("ra8_io_cache_demo: boot\r\n");
 
     var hits: u32 = 0;
     var misses: u32 = 0;
     if (demoRun(&hits, &misses) == k_ra8_ok) {
         demoPrint("ra8_io_cache_demo: re-read x8 hits=");
-        _ = ra8_io_stream_put_u32(&s_uart, hits);
+        _ = ra8_io_stream_put_u32(&uart, hits);
         demoPrint(" misses=");
-        _ = ra8_io_stream_put_u32(&s_uart, misses);
+        _ = ra8_io_stream_put_u32(&uart, misses);
         demoPrint(" ram:/HELLO.TXT PASS\r\n");
     } else {
         demoPrint("ra8_io_cache_demo: FAIL\r\n");

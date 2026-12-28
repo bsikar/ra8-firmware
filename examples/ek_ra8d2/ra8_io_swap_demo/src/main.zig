@@ -1,18 +1,18 @@
 //! Drop-in block-device swap (RAM + xSPI), VFS streaming, and retargeted stdio demo.
 
-const k_uart_chan: u8 = 8;
-const k_uart_baud: u32 = 115200;
-const k_pin_shift: u4 = 8;
-const k_ram_blocks: u32 = 256;
-const k_block_bytes: usize = 512;
-const k_xspi_inst: u8 = 0;
-const k_xspi_base: u32 = 0;
-const k_xspi_blocks: u32 = 512;
-const k_payload_len: u32 = 96;
-const k_log_cap: u32 = 512;
-const k_pat_mul: u32 = 7;
-const k_pat_add: u32 = 3;
-const k_pat_xor: u32 = 0x5A;
+const uart_chan: u8 = 8;
+const uart_baud: u32 = 115200;
+const pin_shift: u4 = 8;
+const ram_blocks: u32 = 256;
+const block_bytes: usize = 512;
+const xspi_inst: u8 = 0;
+const xspi_base: u32 = 0;
+const xspi_blocks: u32 = 512;
+const payload_len: u32 = 96;
+const log_cap: u32 = 512;
+const pat_mul: u32 = 7;
+const pat_add: u32 = 3;
+const pat_xor: u32 = 0x5A;
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_size: u16 = 261;
@@ -26,7 +26,7 @@ const k_ra8_port_13: u16 = 13;
 const k_ra8_pin_2: u16 = 2;
 const k_ra8_pin_3: u16 = 3;
 const k_ra8_psel_sci_async: u8 = 0x04;
-const k_fw_clock_module_uart: u8 = 2;
+const fw_clock_module_uart: u8 = 2;
 const k_ra8_board_clock_uart_console: u8 = 3;
 const k_ra8_sci_data_8: u8 = 8;
 const k_ra8_sci_parity_none: u8 = 0;
@@ -126,57 +126,57 @@ inline fn ra8_fs_close(file: *Ra8FsFile) Ra8Err {
     return fs.abi.ra8_fs_close(@ptrCast(@alignCast(file)));
 }
 
-const s_swap_txd: Ra8PortPin = (k_ra8_port_13 << k_pin_shift) | k_ra8_pin_2;
-const s_swap_rxd: Ra8PortPin = (k_ra8_port_13 << k_pin_shift) | k_ra8_pin_3;
-var s_ram_disk: [k_ram_blocks * k_block_bytes]u8 = @splat(0);
-var s_ram_bd: Ra8IoBlockdev = .{};
-var s_ram_state: [12]u8 align(4) = @splat(0);
-var s_xspi_bd: Ra8IoBlockdev = .{};
-var s_xspi_state: [16]u8 align(4) = @splat(0);
-var s_be: Ra8FsBackend = .{};
-var s_uart: Ra8IoStream = .{};
-var s_uart_state: [4]u8 align(4) = @splat(0);
-var s_ram_log: Ra8IoStream = .{};
-var s_ram_log_state: Ra8IoStreamRamState = .{};
-var s_ram_log_buf: [k_log_cap]u8 = @splat(0);
-var s_payload: [k_payload_len]u8 = @splat(0);
-var s_readback: [k_payload_len]u8 = @splat(0);
+const swap_txd: Ra8PortPin = (k_ra8_port_13 << pin_shift) | k_ra8_pin_2;
+const swap_rxd: Ra8PortPin = (k_ra8_port_13 << pin_shift) | k_ra8_pin_3;
+var ram_disk: [ram_blocks * block_bytes]u8 = @splat(0);
+var ram_bd: Ra8IoBlockdev = .{};
+var ram_state: [12]u8 align(4) = @splat(0);
+var xspi_bd: Ra8IoBlockdev = .{};
+var xspi_state: [16]u8 align(4) = @splat(0);
+var be: Ra8FsBackend = .{};
+var uart: Ra8IoStream = .{};
+var uart_state: [4]u8 align(4) = @splat(0);
+var ram_log: Ra8IoStream = .{};
+var ram_log_state: Ra8IoStreamRamState = .{};
+var ram_log_buf: [log_cap]u8 = @splat(0);
+var payload: [payload_len]u8 = @splat(0);
+var readback: [payload_len]u8 = @splat(0);
 
 fn uartPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, msg);
+    _ = ra8_io_stream_puts(&uart, msg);
 }
 
 fn fillPattern(len: u32) void {
     var i: u32 = 0;
-    while (i < len) : (i += 1) s_payload[i] = @truncate(((i * k_pat_mul) + k_pat_add) ^ k_pat_xor);
+    while (i < len) : (i += 1) payload[i] = @truncate(((i * pat_mul) + pat_add) ^ pat_xor);
 }
 
 fn vfsWrite(path: [:0]const u8, len: u32) Ra8Err {
-    if (len > k_payload_len) return k_ra8_err_invalid_size;
+    if (len > payload_len) return k_ra8_err_invalid_size;
     var wf: ?*Ra8FsFile = null;
     const oe = ra8_io_vfs_open(path, k_ra8_fs_mode_write, &wf);
     if (oe != k_ra8_ok) return oe;
     const f = wf orelse return k_ra8_err_null_ptr;
-    const werr = ra8_fs_write(f, &s_payload, len);
+    const werr = ra8_fs_write(f, &payload, len);
     const cerr = ra8_fs_close(f);
     if (cerr != k_ra8_ok) return cerr;
     return werr;
 }
 
 fn vfsReadVerify(path: [:0]const u8, len: u32) Ra8Err {
-    if (len > k_payload_len) return k_ra8_err_invalid_size;
+    if (len > payload_len) return k_ra8_err_invalid_size;
     var rf: ?*Ra8FsFile = null;
     const oe = ra8_io_vfs_open(path, k_ra8_fs_mode_read, &rf);
     if (oe != k_ra8_ok) return oe;
     const f = rf orelse return k_ra8_err_null_ptr;
-    @memset(&s_readback, 0);
+    @memset(&readback, 0);
     var got: u32 = 0;
-    const rerr = ra8_fs_read(f, &s_readback, len, &got);
+    const rerr = ra8_fs_read(f, &readback, len, &got);
     const cerr = ra8_fs_close(f);
     if (cerr != k_ra8_ok) return cerr;
     if (rerr != k_ra8_ok) return rerr;
     if (got != len) return k_ra8_err_checksum_mismatch;
-    for (s_payload[0..len], s_readback[0..len]) |a, b| {
+    for (payload[0..len], readback[0..len]) |a, b| {
         if (a != b) return k_ra8_err_checksum_mismatch;
     }
     return k_ra8_ok;
@@ -187,13 +187,13 @@ fn swapRunOne(b: *const SwapBackend, len: u32, log: *Ra8IoStream) Ra8Err {
     _ = ra8_io_stream_puts(log, b.name);
     _ = ra8_io_stream_puts(log, "]: mount ");
     _ = ra8_io_stream_puts(log, b.label);
-    var e = ra8_io_blockdev_as_fs_backend(b.bd, &s_be);
+    var e = ra8_io_blockdev_as_fs_backend(b.bd, &be);
     if (e != k_ra8_ok) return e;
     const opts = Ra8FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = b.label.ptr };
-    e = ra8_fs_format(&s_be, &opts);
+    e = ra8_fs_format(&be, &opts);
     if (e != k_ra8_ok) return e;
     var mnt: ?*Ra8FsMount = null;
-    e = ra8_fs_mount(&s_be, &mnt);
+    e = ra8_fs_mount(&be, &mnt);
     if (e != k_ra8_ok) return e;
     const mount_handle = mnt orelse return k_ra8_err_null_ptr;
     e = ra8_io_vfs_mount(b.name.ptr, mount_handle);
@@ -215,18 +215,18 @@ fn swapRunOne(b: *const SwapBackend, len: u32, log: *Ra8IoStream) Ra8Err {
 
 fn swapRunAll(out_failed: *?[:0]const u8) Ra8Err {
     out_failed.* = null;
-    var e = ra8_io_blockdev_ram_init(&s_ram_bd, &s_ram_state, &s_ram_disk, k_ram_blocks, false);
+    var e = ra8_io_blockdev_ram_init(&ram_bd, &ram_state, &ram_disk, ram_blocks, false);
     if (e != k_ra8_ok) return e;
-    e = ra8_xspi_init(k_xspi_inst, k_ra8_xspi_lio_1s1s1s);
+    e = ra8_xspi_init(xspi_inst, k_ra8_xspi_lio_1s1s1s);
     if (e != k_ra8_ok) return e;
-    e = ra8_io_blockdev_xspi_init(&s_xspi_bd, &s_xspi_state, k_xspi_inst, k_xspi_base, k_xspi_blocks, false);
+    e = ra8_io_blockdev_xspi_init(&xspi_bd, &xspi_state, xspi_inst, xspi_base, xspi_blocks, false);
     if (e != k_ra8_ok) return e;
     const table = [2]SwapBackend{
-        .{ .bd = &s_ram_bd, .name = "ram", .label = "RAIORAM", .file = "ram:/DATA.BIN" },
-        .{ .bd = &s_xspi_bd, .name = "xs", .label = "RAIOXS", .file = "xs:/DATA.BIN" },
+        .{ .bd = &ram_bd, .name = "ram", .label = "RAIORAM", .file = "ram:/DATA.BIN" },
+        .{ .bd = &xspi_bd, .name = "xs", .label = "RAIOXS", .file = "xs:/DATA.BIN" },
     };
     for (&table) |*row| {
-        const res = swapRunOne(row, k_payload_len, &s_ram_log);
+        const res = swapRunOne(row, payload_len, &ram_log);
         if (res != k_ra8_ok) {
             out_failed.* = row.name;
             return res;
@@ -237,10 +237,10 @@ fn swapRunAll(out_failed: *?[:0]const u8) Ra8Err {
 
 fn replayCapture(out_used: *u32) Ra8Err {
     var used: u32 = 0;
-    var e = ra8_io_stream_ram_used(&s_ram_log_state, &used);
+    var e = ra8_io_stream_ram_used(&ram_log_state, &used);
     if (e != k_ra8_ok) return e;
     uartPrint("ra8_io_swap_demo: --- ram-captured stdio ---\r\n");
-    e = ra8_io_stream_write(&s_uart, &s_ram_log_buf, used, null);
+    e = ra8_io_stream_write(&uart, &ram_log_buf, used, null);
     if (e != k_ra8_ok) return e;
     uartPrint("ra8_io_swap_demo: --- end capture ---\r\n");
     out_used.* = used;
@@ -251,25 +251,25 @@ fn setupOrHalt() void {
     var pclka_hz: u32 = 0;
     const bcfg = Ra8BoardBringupCfg{};
     var bout = Ra8BoardBringupOut{};
-    const clk_sci = FwClockModule{ .kind = k_fw_clock_module_uart, .index = k_ra8_board_clock_uart_console };
+    const clk_sci = FwClockModule{ .kind = fw_clock_module_uart, .index = k_ra8_board_clock_uart_console };
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok or
         fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != k_ra8_ok or
-        ra8_pfs_route_peripheral(s_swap_txd, k_ra8_psel_sci_async, "swap.txd") != k_ra8_ok or
-        ra8_pfs_route_peripheral(s_swap_rxd, k_ra8_psel_sci_async, "swap.rxd") != k_ra8_ok)
+        ra8_pfs_route_peripheral(swap_txd, k_ra8_psel_sci_async, "swap.txd") != k_ra8_ok or
+        ra8_pfs_route_peripheral(swap_rxd, k_ra8_psel_sci_async, "swap.rxd") != k_ra8_ok)
     {
         while (true) {}
     }
-    const scfg = Ra8SciCfg{ .baud = k_uart_baud, .data_bits = k_ra8_sci_data_8, .parity = k_ra8_sci_parity_none, .stop_bits = k_ra8_sci_stop_1, .pclk_hz = pclka_hz };
-    if (ra8_sci_init(k_uart_chan, &scfg) != k_ra8_ok) while (true) {};
+    const scfg = Ra8SciCfg{ .baud = uart_baud, .data_bits = k_ra8_sci_data_8, .parity = k_ra8_sci_parity_none, .stop_bits = k_ra8_sci_stop_1, .pclk_hz = pclka_hz };
+    if (ra8_sci_init(uart_chan, &scfg) != k_ra8_ok) while (true) {};
 }
 
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_stream_uart_init(&s_uart, &s_uart_state, k_uart_chan);
-    _ = ra8_io_log_attach(&s_uart);
+    _ = ra8_io_stream_uart_init(&uart, &uart_state, uart_chan);
+    _ = ra8_io_log_attach(&uart);
     uartPrint("ra8_io_swap_demo: boot\r\n");
-    _ = ra8_io_stream_ram_init(&s_ram_log, &s_ram_log_state, &s_ram_log_buf, k_log_cap);
+    _ = ra8_io_stream_ram_init(&ram_log, &ram_log_state, &ram_log_buf, log_cap);
     var failed: ?[:0]const u8 = null;
     const swap_e = swapRunAll(&failed);
     var captured: u32 = 0;
@@ -285,11 +285,11 @@ pub fn main() void {
     }
     if (rep_e == k_ra8_ok and captured > 0) {
         uartPrint("ra8_io_swap_demo: ram-stream capture ");
-        _ = ra8_io_stream_put_u32(&s_uart, captured);
+        _ = ra8_io_stream_put_u32(&uart, captured);
         uartPrint(" bytes PASS\r\n");
     } else {
         uartPrint("ra8_io_swap_demo: ram-stream capture FAIL\r\n");
     }
-    _ = ra8_sci_flush(k_uart_chan);
+    _ = ra8_sci_flush(uart_chan);
     while (true) {}
 }

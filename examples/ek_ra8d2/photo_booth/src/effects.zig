@@ -48,7 +48,7 @@ pub const Rgb = struct {
     b: u8,
 };
 
-const k_bayer4 = [4][4]i16{
+const bayer4 = [4][4]i16{
     .{ -8, 4, -5, 7 },
     .{ 8, -4, 11, -1 },
     .{ -6, 6, -7, 5 },
@@ -97,7 +97,7 @@ pub fn applyPixelEffect(rgb: Rgb, effect: Effect, x: u16, y: u16, w: u16, h: u16
         .invert => .{ .r = 255 - rgb.r, .g = 255 - rgb.g, .b = 255 - rgb.b },
         .posterize => .{ .r = rgb.r & 0xC0, .g = rgb.g & 0xC0, .b = rgb.b & 0xC0 },
         .bayer_dither => blk: {
-            const delta: i32 = k_bayer4[y & 3][x & 3] * 2;
+            const delta: i32 = bayer4[y & 3][x & 3] * 2;
             break :blk .{
                 .r = clampU8(@as(i32, rgb.r) + delta),
                 .g = clampU8(@as(i32, rgb.g) + delta),

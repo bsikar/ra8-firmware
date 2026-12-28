@@ -65,14 +65,14 @@ comptime {
 
 extern fn fpctx_switch(expected: *const [register_count]u32, observed: *[register_count]u32, control: *u32) callconv(.c) void;
 
-var s_kernel: Kernel = undefined;
+var kernel: Kernel = undefined;
 var stack_a: [thread_stack_bytes]u8 align(8) = undefined;
 var stack_b: [thread_stack_bytes]u8 align(8) = undefined;
 var completion_mask: u32 = 0;
 var final_printed: u32 = 0;
 
 export fn ra8_rtos_yield() callconv(.c) void {
-    s_kernel.yield() catch {};
+    kernel.yield() catch {};
 }
 
 fn say(line: []const u8) void {
@@ -127,7 +127,7 @@ fn worker(thread: u8, seed: u32, completion_bit: u32) noreturn {
 
     var wait_count: u32 = 0;
     while (volatileLoad(&completion_mask) != completion_all and wait_count < completion_waits) : (wait_count += 1) {
-        s_kernel.yield() catch {};
+        kernel.yield() catch {};
     }
     if (volatileLoad(&completion_mask) != completion_all) peerTimeout(thread);
 
@@ -158,17 +158,17 @@ pub fn main() void {
     }
 
     say("fpctx: start\r\n");
-    s_kernel.initInPlace();
-    Port.bind(&s_kernel);
+    kernel.initInPlace();
+    Port.bind(&kernel);
     Port.initLowLevel(1_000_000_000, rtos_cfg.tick_hz) catch park();
-    _ = s_kernel.createThread(.{ .name = "fpctx_a", .entry = &threadA, .priority = thread_priority, .stack = &stack_a, .use_fp = true }) catch {
+    _ = kernel.createThread(.{ .name = "fpctx_a", .entry = &threadA, .priority = thread_priority, .stack = &stack_a, .use_fp = true }) catch {
         say("fpctx: FAIL create A\r\n");
         park();
     };
-    _ = s_kernel.createThread(.{ .name = "fpctx_b", .entry = &threadB, .priority = thread_priority, .stack = &stack_b, .use_fp = true }) catch {
+    _ = kernel.createThread(.{ .name = "fpctx_b", .entry = &threadB, .priority = thread_priority, .stack = &stack_b, .use_fp = true }) catch {
         say("fpctx: FAIL create B\r\n");
         park();
     };
-    _ = s_kernel.start() catch park();
+    _ = kernel.start() catch park();
     Port.startFirstThread();
 }

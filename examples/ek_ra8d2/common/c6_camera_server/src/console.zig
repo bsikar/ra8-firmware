@@ -3,13 +3,13 @@
 //!
 //! Heap-free console formatting helpers for `c6_camera_server`.
 
+const std = @import("std");
+
 pub const console_text_max: usize = 512;
 pub const decimal_digits_max: usize = 10;
 
 pub fn boundedLen(text: [*:0]const u8) usize {
-    var len: usize = 0;
-    while (len < console_text_max and text[len] != 0) : (len += 1) {}
-    return len;
+    return std.mem.sliceTo(text[0..console_text_max], 0).len;
 }
 
 pub fn formatU32(value_in: u32, out: *[decimal_digits_max]u8) []const u8 {

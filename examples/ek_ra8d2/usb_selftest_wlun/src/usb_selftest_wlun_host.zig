@@ -10,23 +10,23 @@ const k_ra8_err_invalid_size: u16 = 0x105;
 const k_ra8_usb_speed_hs: u8 = 1;
 const k_ra8_board_led2: u8 = 1;
 
-const k_wlun_boot_wait_ticks: u32 = 500;
-const k_wlun_retry_ticks: u32 = 3000;
-const k_wlun_idle_ticks: u32 = 50;
-const k_wlun_hex_chars_u16: u8 = 4;
+const wlun_boot_wait_ticks: u32 = 500;
+const wlun_retry_ticks: u32 = 3000;
+const wlun_idle_ticks: u32 = 50;
+const wlun_hex_chars_u16: u8 = 4;
 
-const k_wlun_count: u32 = 1;
-const k_wlun_sectors: u32 = 64;
-const k_wlun_block_size: u32 = 512;
-const k_wlun_burst_blocks: u32 = 8;
-const k_wlun_burst_bytes: u32 = 4096;
-const k_wlun_no_mismatch: u32 = 0xFFFFFFFF;
-const k_wlun_mismatch_lun_shift: u5 = 24;
+const wlun_count: u32 = 1;
+const wlun_sectors: u32 = 64;
+const wlun_block_size: u32 = 512;
+const wlun_burst_blocks: u32 = 8;
+const wlun_burst_bytes: u32 = 4096;
+const wlun_no_mismatch: u32 = 0xFFFFFFFF;
+const wlun_mismatch_lun_shift: u5 = 24;
 
-const k_wlun_phase_init: u32 = 1;
-const k_wlun_phase_enum: u32 = 2;
-const k_wlun_phase_verify: u32 = 3;
-const k_wlun_phase_pass: u32 = 4;
+const wlun_phase_init: u32 = 1;
+const wlun_phase_enum: u32 = 2;
+const wlun_phase_verify: u32 = 3;
+const wlun_phase_pass: u32 = 4;
 
 const Ra8UsbHmscDevice = extern struct {
     device_address: u8 = 0,
@@ -56,12 +56,12 @@ extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, block_count: u16, buf: [*]u8) c
 export var s_dbg_phase: u32 = 0;
 export var s_dbg_luns_ok: u32 = 0;
 export var s_dbg_max_lun: u32 = 0;
-export var s_dbg_mismatch: u32 = k_wlun_no_mismatch;
+export var s_dbg_mismatch: u32 = wlun_no_mismatch;
 export var s_dbg_pass_count: u32 = 0;
 
-var s_wbuf: [k_wlun_burst_bytes]u8 = @splat(0);
-var s_burst: [k_wlun_burst_bytes]u8 = @splat(0);
-var s_expect: [k_wlun_block_size]u8 = @splat(0);
+var wbuf: [wlun_burst_bytes]u8 = @splat(0);
+var burst: [wlun_burst_bytes]u8 = @splat(0);
+var expect: [wlun_block_size]u8 = @splat(0);
 
 fn setVolatile(ptr: *u32, val: u32) void {
     const vp: *volatile u32 = ptr;
@@ -70,12 +70,12 @@ fn setVolatile(ptr: *u32, val: u32) void {
 
 fn wlunWriteDisk(lun: u32) u16 {
     var blk: u32 = 0;
-    while (blk < k_wlun_sectors) : (blk += k_wlun_burst_blocks) {
+    while (blk < wlun_sectors) : (blk += wlun_burst_blocks) {
         var s: u32 = 0;
-        while (s < k_wlun_burst_blocks) : (s += 1) {
-            console.wlun_pattern_fill(lun, blk + s, @ptrCast(&s_wbuf[s * k_wlun_block_size]));
+        while (s < wlun_burst_blocks) : (s += 1) {
+            console.wlun_pattern_fill(lun, blk + s, @ptrCast(&wbuf[s * wlun_block_size]));
         }
-        const err = ra8_usb_hmsc_write10(@intCast(lun), blk, @intCast(k_wlun_burst_blocks), &s_wbuf);
+        const err = ra8_usb_hmsc_write10(@intCast(lun), blk, @intCast(wlun_burst_blocks), &wbuf);
         if (err != k_ra8_ok) {
             _ = console.wlun_print_fail("WRITE(10)", err);
             return err;
@@ -92,25 +92,25 @@ fn wlunVerifyOne(lun: u32) u16 {
         _ = console.wlun_print_fail("read_capacity", err);
         return err;
     }
-    if (block_count != k_wlun_sectors) {
+    if (block_count != wlun_sectors) {
         _ = console.wlun_print_fail("capacity mismatch", k_ra8_err_invalid_size);
         return k_ra8_err_invalid_size;
     }
     var blk: u32 = 0;
-    while (blk < k_wlun_sectors) : (blk += k_wlun_burst_blocks) {
-        err = ra8_usb_hmsc_read10(@intCast(lun), blk, @intCast(k_wlun_burst_blocks), &s_burst);
+    while (blk < wlun_sectors) : (blk += wlun_burst_blocks) {
+        err = ra8_usb_hmsc_read10(@intCast(lun), blk, @intCast(wlun_burst_blocks), &burst);
         if (err != k_ra8_ok) {
             _ = console.wlun_print_fail("READ(10)", err);
             return err;
         }
         var s: u32 = 0;
-        while (s < k_wlun_burst_blocks) : (s += 1) {
-            console.wlun_pattern_fill(lun, blk + s, &s_expect);
-            const boff = s * k_wlun_block_size;
+        while (s < wlun_burst_blocks) : (s += 1) {
+            console.wlun_pattern_fill(lun, blk + s, &expect);
+            const boff = s * wlun_block_size;
             var j: u32 = 0;
-            while (j < k_wlun_block_size) : (j += 1) {
-                if (s_burst[boff + j] != s_expect[j]) {
-                    setVolatile(&s_dbg_mismatch, (lun << k_wlun_mismatch_lun_shift) | (blk + s));
+            while (j < wlun_block_size) : (j += 1) {
+                if (burst[boff + j] != expect[j]) {
+                    setVolatile(&s_dbg_mismatch, (lun << wlun_mismatch_lun_shift) | (blk + s));
                     _ = console.wlun_print_fail("LUN data mismatch", k_ra8_err_invalid_state);
                     return k_ra8_err_invalid_state;
                 }
@@ -129,7 +129,7 @@ fn wlunPrintLunOk(lun: u32) u16 {
 }
 
 fn wlunHostEnumerate(device: *Ra8UsbHmscDevice) u16 {
-    setVolatile(&s_dbg_phase, k_wlun_phase_enum);
+    setVolatile(&s_dbg_phase, wlun_phase_enum);
     var err = ra8_usb_hmsc_enumerate(device);
     if (err != k_ra8_ok) {
         _ = console.wlun_print_fail("enumerate", err);
@@ -140,7 +140,7 @@ fn wlunHostEnumerate(device: *Ra8UsbHmscDevice) u16 {
     setVolatile(&s_dbg_max_lun, max_lun_val);
     err = console.wlun_print("ra8d2 wlun: enumerated pid=0x");
     if (err != k_ra8_ok) return err;
-    err = console.wlun_print_hex(device.product_id, k_wlun_hex_chars_u16);
+    err = console.wlun_print_hex(device.product_id, wlun_hex_chars_u16);
     if (err != k_ra8_ok) return err;
     err = console.wlun_print(", GET_MAX_LUN=");
     if (err != k_ra8_ok) return err;
@@ -150,7 +150,7 @@ fn wlunHostEnumerate(device: *Ra8UsbHmscDevice) u16 {
 }
 
 fn wlunHostPass() u16 {
-    setVolatile(&s_dbg_phase, k_wlun_phase_init);
+    setVolatile(&s_dbg_phase, wlun_phase_init);
     var err = console.wlun_print("ra8d2 wlun: host up on USB-HS, probing the loop...\r\n");
     if (err != k_ra8_ok) return err;
     err = ra8_usb_hmsc_init(k_ra8_usb_speed_hs);
@@ -163,10 +163,10 @@ fn wlunHostPass() u16 {
     err = wlunHostEnumerate(&device);
     if (err != k_ra8_ok) return err;
 
-    setVolatile(&s_dbg_phase, k_wlun_phase_verify);
+    setVolatile(&s_dbg_phase, wlun_phase_verify);
     setVolatile(&s_dbg_luns_ok, 0);
     var lun: u32 = 0;
-    while (lun < k_wlun_count) : (lun += 1) {
+    while (lun < wlun_count) : (lun += 1) {
         err = wlunWriteDisk(lun);
         if (err != k_ra8_ok) {
             _ = ra8_usb_hmsc_close();
@@ -183,7 +183,7 @@ fn wlunHostPass() u16 {
         if (err != k_ra8_ok) return err;
     }
 
-    setVolatile(&s_dbg_phase, k_wlun_phase_pass);
+    setVolatile(&s_dbg_phase, wlun_phase_pass);
     const pp: *volatile u32 = &s_dbg_pass_count;
     pp.* += 1;
     err = console.wlun_print("ra8d2 wlun: USB SELFTEST WRITABLE-LUN PASS\r\n");
@@ -194,14 +194,14 @@ fn wlunHostPass() u16 {
 
 pub fn wlun_host_worker(arg: u32) callconv(.c) void {
     _ = arg;
-    _ = usb_types._tx_thread_sleep(k_wlun_boot_wait_ticks);
+    _ = usb_types._tx_thread_sleep(wlun_boot_wait_ticks);
     while (true) {
         if (wlunHostPass() == k_ra8_ok) {
             break;
         }
-        _ = usb_types._tx_thread_sleep(k_wlun_retry_ticks);
+        _ = usb_types._tx_thread_sleep(wlun_retry_ticks);
     }
     while (true) {
-        _ = usb_types._tx_thread_sleep(k_wlun_idle_ticks);
+        _ = usb_types._tx_thread_sleep(wlun_idle_ticks);
     }
 }

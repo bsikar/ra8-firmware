@@ -11,9 +11,9 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_supported: u16 = 263;
 const k_ra8_err_null_ptr: u16 = 1284;
 
-const k_demo_console_baud: u32 = 115200;
-const k_demo_poll_budget: u32 = 200000;
-const k_demo_bulk_cap: usize = 64;
+const demo_console_baud: u32 = 115200;
+const demo_poll_budget: u32 = 200000;
+const demo_bulk_cap: usize = 64;
 
 const k_ra8_usb_speed_fs: u8 = 0;
 const k_ra8_usb_dev_state_default: u8 = 1;
@@ -21,25 +21,25 @@ const k_ra8_usb_dev_state_configured: u8 = 3;
 const k_ra8_board_usb_port_fs: u8 = 0;
 const k_ra8_board_usb_role_device: u8 = 0;
 
-const k_demo_int_brdy: u16 = 1 << 8;
-const k_demo_int_ctrt: u16 = 1 << 11;
-const k_demo_int_dvst: u16 = 1 << 12;
+const demo_int_brdy: u16 = 1 << 8;
+const demo_int_ctrt: u16 = 1 << 11;
+const demo_int_dvst: u16 = 1 << 12;
 
-const k_pv_bm_type_mask: u8 = 0x60;
-const k_pv_bm_type_standard: u8 = 0x00;
-const k_pv_bm_type_class: u8 = 0x20;
-const k_pv_bm_type_vendor: u8 = 0x40;
+const pv_bm_type_mask: u8 = 0x60;
+const pv_bm_type_standard: u8 = 0x00;
+const pv_bm_type_class: u8 = 0x20;
+const pv_bm_type_vendor: u8 = 0x40;
 
-const k_pv_std_set_address: u8 = 0x05;
-const k_pv_std_get_descriptor: u8 = 0x06;
-const k_pv_std_set_configuration: u8 = 0x09;
+const pv_std_set_address: u8 = 0x05;
+const pv_std_get_descriptor: u8 = 0x06;
+const pv_std_set_configuration: u8 = 0x09;
 
-const k_pv_dt_device: u8 = 0x01;
-const k_pv_dt_config: u8 = 0x02;
-const k_pv_dt_string: u8 = 0x03;
+const pv_dt_device: u8 = 0x01;
+const pv_dt_config: u8 = 0x02;
+const pv_dt_string: u8 = 0x03;
 
-const k_pv_pprn_get_device_id: u8 = 0x00;
-const k_pv_pprn_get_port_status: u8 = 0x01;
+const pv_pprn_get_device_id: u8 = 0x00;
+const pv_pprn_get_port_status: u8 = 0x01;
 
 const PvAction = enum(u8) {
     stall = 0,
@@ -107,13 +107,13 @@ const ra8_usb_control_response = hal.abi.ra8_usb_control_response;
 extern fn ra8_usb_get_device_state(speed: u8, out_state: *u8) callconv(.c) u16;
 const ra8_usb_device_busreset_rearm = hal.abi.ra8_usb_device_busreset_rearm;
 
-const k_pv_device_desc = [_]u8{
+const pv_device_desc = [_]u8{
     0x12, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x40,
     0x09, 0x12, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00,
     0x00, 0x01,
 };
 
-const k_pv_config_desc = [_]u8{
+const pv_config_desc = [_]u8{
     0x09, 0x02, 0x37, 0x00, 0x02, 0x01, 0x00, 0x80, 0x32,
     0x09, 0x04, 0x00, 0x00, 0x02, 0x07, 0x01, 0x02, 0x00,
     0x07, 0x05, 0x01, 0x02, 0x40, 0x00, 0x00, 0x07, 0x05,
@@ -123,16 +123,16 @@ const k_pv_config_desc = [_]u8{
     0x00,
 };
 
-const k_pv_string0_desc = [_]u8{ 0x04, 0x03, 0x09, 0x04 };
+const pv_string0_desc = [_]u8{ 0x04, 0x03, 0x09, 0x04 };
 
-const s_device_id = [_]u8{
+const device_id_state = [_]u8{
     0x00, 0x31, 'M', 'F', 'G', ':', 'R', 'e', 'n', 'e', 's', 'a', 's', ';',
     'M',  'D',  'L', ':', 'E', 'K', '-', 'R', 'A', '8', 'D', '2', ';', 'C',
     'M',  'D',  ':', 'R', 'A', 'W', ';', 'C', 'L', 'S', ':', 'P', 'R', 'I',
     'N',  'T',  'E', 'R', ';', 'D', 'E', 'S', 'C', ':', 'R', 'A', '8',
 };
 
-var s_configured: bool = false;
+var configured: bool = false;
 pub export var g_usb_print_jobs: u32 = 0;
 pub export var g_usb_vendor_loops: u32 = 0;
 
@@ -141,30 +141,30 @@ fn pvClampLen(available: u16, requested: u16) u16 {
 }
 
 fn pvRouteSetup(setup: *const Ra8UsbSetup) PvAction {
-    const req_type = setup.bm_request_type & k_pv_bm_type_mask;
+    const req_type = setup.bm_request_type & pv_bm_type_mask;
     return switch (req_type) {
-        k_pv_bm_type_standard => switch (setup.b_request) {
-            k_pv_std_get_descriptor => switch (@as(u8, @truncate(setup.w_value >> 8))) {
-                k_pv_dt_device => .get_device_desc,
-                k_pv_dt_config => .get_config_desc,
-                k_pv_dt_string => .get_string_desc,
+        pv_bm_type_standard => switch (setup.b_request) {
+            pv_std_get_descriptor => switch (@as(u8, @truncate(setup.w_value >> 8))) {
+                pv_dt_device => .get_device_desc,
+                pv_dt_config => .get_config_desc,
+                pv_dt_string => .get_string_desc,
                 else => .stall,
             },
-            k_pv_std_set_address => .set_address,
-            k_pv_std_set_configuration => .set_configuration,
+            pv_std_set_address => .set_address,
+            pv_std_set_configuration => .set_configuration,
             else => .stall,
         },
-        k_pv_bm_type_class => .printer_class,
-        k_pv_bm_type_vendor => .vendor_class,
+        pv_bm_type_class => .printer_class,
+        pv_bm_type_vendor => .vendor_class,
         else => .stall,
     };
 }
 
 fn pvDescriptor(action: PvAction) ?[]const u8 {
     return switch (action) {
-        .get_device_desc => &k_pv_device_desc,
-        .get_config_desc => &k_pv_config_desc,
-        .get_string_desc => &k_pv_string0_desc,
+        .get_device_desc => &pv_device_desc,
+        .get_config_desc => &pv_config_desc,
+        .get_string_desc => &pv_string0_desc,
         else => null,
     };
 }
@@ -176,15 +176,15 @@ fn demoPuts(s: []const u8) void {
 fn demoPrinterSetup(ctx: ?*anyopaque, setup_opt: ?*const Ra8UsbSetup) callconv(.c) u16 {
     _ = ctx;
     const setup = setup_opt orelse return k_ra8_err_null_ptr;
-    if (setup.b_request == k_pv_pprn_get_port_status) {
+    if (setup.b_request == pv_pprn_get_port_status) {
         var status: u8 = 0;
         const st_err = ra8_usb_pprn_get_port_status(&status);
         if (st_err != k_ra8_ok) return st_err;
         return ra8_usb_dcp_in_data(k_ra8_usb_speed_fs, @ptrCast(&status), 1);
     }
-    if (setup.b_request == k_pv_pprn_get_device_id) {
-        const want = pvClampLen(@intCast(s_device_id.len), setup.w_length);
-        return ra8_usb_dcp_in_data(k_ra8_usb_speed_fs, &s_device_id, want);
+    if (setup.b_request == pv_pprn_get_device_id) {
+        const want = pvClampLen(@intCast(device_id_state.len), setup.w_length);
+        return ra8_usb_dcp_in_data(k_ra8_usb_speed_fs, &device_id_state, want);
     }
     return k_ra8_ok;
 }
@@ -224,14 +224,14 @@ fn demoHandleDvst() void {
     if (ra8_usb_get_device_state(k_ra8_usb_speed_fs, &state) != k_ra8_ok) return;
     if (state == k_ra8_usb_dev_state_default) {
         _ = ra8_usb_device_busreset_rearm(k_ra8_usb_speed_fs);
-    } else if (state == k_ra8_usb_dev_state_configured and !@as(*const volatile bool, &s_configured).*) {
-        @as(*volatile bool, &s_configured).* = true;
+    } else if (state == k_ra8_usb_dev_state_configured and !@as(*const volatile bool, &configured).*) {
+        @as(*volatile bool, &configured).* = true;
         demoPuts("USB PRINTER+VENDOR CONFIGURED\r\n");
     }
 }
 
 fn demoDrainPrintJob() void {
-    var job: [k_demo_bulk_cap]u8 = @splat(0);
+    var job: [demo_bulk_cap]u8 = @splat(0);
     var got: u16 = 0;
     if (ra8_usb_pprn_recv(&job, job.len, &got) == k_ra8_ok and got > 0) {
         _ = ra8_board_uart_console_write(&job, got);
@@ -240,7 +240,7 @@ fn demoDrainPrintJob() void {
 }
 
 fn demoDrainVendor() void {
-    var pkt: [k_demo_bulk_cap]u8 = @splat(0);
+    var pkt: [demo_bulk_cap]u8 = @splat(0);
     var got: u16 = 0;
     if (ra8_usb_pvnd_recv(&pkt, pkt.len, &got) == k_ra8_ok and got > 0) {
         _ = ra8_usb_pvnd_send(&pkt, got);
@@ -251,8 +251,8 @@ fn demoDrainVendor() void {
 fn demoPollOnce() void {
     var sts: u16 = 0;
     if (ra8_usb_get_status(k_ra8_usb_speed_fs, &sts) != k_ra8_ok) return;
-    if ((sts & k_demo_int_ctrt) != 0) {
-        _ = ra8_usb_clear_status(k_ra8_usb_speed_fs, k_demo_int_ctrt);
+    if ((sts & demo_int_ctrt) != 0) {
+        _ = ra8_usb_clear_status(k_ra8_usb_speed_fs, demo_int_ctrt);
         var setup = Ra8UsbSetup{};
         if (ra8_usb_read_setup_if_valid(k_ra8_usb_speed_fs, &setup) == k_ra8_ok) {
             demoDispatchSetup(&setup);
@@ -260,12 +260,12 @@ fn demoPollOnce() void {
             _ = ra8_usb_control_response(k_ra8_usb_speed_fs, true);
         }
     }
-    if ((sts & k_demo_int_dvst) != 0) {
-        _ = ra8_usb_clear_status(k_ra8_usb_speed_fs, k_demo_int_dvst);
+    if ((sts & demo_int_dvst) != 0) {
+        _ = ra8_usb_clear_status(k_ra8_usb_speed_fs, demo_int_dvst);
         demoHandleDvst();
     }
-    if ((sts & k_demo_int_brdy) != 0) {
-        _ = ra8_usb_clear_status(k_ra8_usb_speed_fs, k_demo_int_brdy);
+    if ((sts & demo_int_brdy) != 0) {
+        _ = ra8_usb_clear_status(k_ra8_usb_speed_fs, demo_int_brdy);
         demoDrainPrintJob();
         demoDrainVendor();
     }
@@ -282,7 +282,7 @@ fn demoUsbBringup() u16 {
     const cfg_desc = pvDescriptor(.get_config_desc) orelse return k_ra8_err_not_supported;
     var err = ra8_usb_pprn_init(k_ra8_usb_speed_fs);
     if (err != k_ra8_ok) return err;
-    err = ra8_usb_pprn_set_descriptors(cfg_desc.ptr, @intCast(cfg_desc.len), &s_device_id, @intCast(s_device_id.len));
+    err = ra8_usb_pprn_set_descriptors(cfg_desc.ptr, @intCast(cfg_desc.len), &device_id_state, @intCast(device_id_state.len));
     if (err != k_ra8_ok) return err;
     err = ra8_usb_pvnd_init(k_ra8_usb_speed_fs);
     if (err != k_ra8_ok) return err;
@@ -296,7 +296,7 @@ fn demoUsbBringup() u16 {
 }
 
 pub fn main() void {
-    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_demo_console_baud };
+    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = demo_console_baud };
     var bringup_out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
     if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) demoPanicHalt();
@@ -304,7 +304,7 @@ pub fn main() void {
     ra8_isr_globals_enable();
     if (demoUsbBringup() != k_ra8_ok) demoPanicHalt();
     demoPuts("USB PRINTER+VENDOR READY\r\n");
-    for (0..k_demo_poll_budget) |_| {
+    for (0..demo_poll_budget) |_| {
         demoPollOnce();
     }
     while (true) {

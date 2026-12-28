@@ -3,7 +3,6 @@
 //!
 //! NetX DHCP and single-connection HTTP camera server over ESP32-C6.
 
-const std = @import("std");
 const c = @import("c6_api.zig");
 const console = @import("console_uart.zig");
 const http = @import("http");
@@ -17,27 +16,27 @@ comptime {
     }
 }
 
-var s_pool_mem: [c.k_c6_cam_net_pool_bytes]u8 align(4) = @splat(0);
-var s_ip_stack: [c.k_c6_cam_net_ip_stack]u8 align(8) = @splat(0);
-var s_arp_cache: [c.k_c6_cam_net_arp_bytes]u8 align(4) = @splat(0);
-var s_http_socket: c.NX_TCP_SOCKET = std.mem.zeroes(c.NX_TCP_SOCKET);
-var s_socket_name = "c6_cam_http".*;
+var pool_mem_state: [c.k_c6_cam_net_pool_bytes]u8 align(4) = @splat(0);
+var ip_stack_state: [c.k_c6_cam_net_ip_stack]u8 align(8) = @splat(0);
+var arp_cache_state: [c.k_c6_cam_net_arp_bytes]u8 align(4) = @splat(0);
+var http_socket: c.NX_TCP_SOCKET = .{};
+var socket_name = "c6_cam_http".*;
 
-var s_ipif: c.Ra8Ipif = std.mem.zeroes(c.Ra8Ipif);
-var s_bind: c.Ra8IpifWifi = std.mem.zeroes(c.Ra8IpifWifi);
+var ipif_state: c.Ra8Ipif = .{};
+var bind: c.Ra8IpifWifi = .{};
 
-const k_c6_cam_ipif_cfg: c.Ra8IpifCfg = blk: {
-    var cfg = std.mem.zeroes(c.Ra8IpifCfg);
+const c6_cam_ipif_cfg: c.Ra8IpifCfg = blk: {
+    var cfg: c.Ra8IpifCfg = .{};
     cfg.name = "c6_cam";
     cfg.driver = null;
-    cfg.pool_mem = &s_pool_mem;
-    cfg.pool_bytes = s_pool_mem.len;
+    cfg.pool_mem = &pool_mem_state;
+    cfg.pool_bytes = pool_mem_state.len;
     cfg.pkt_payload = c.k_c6_cam_net_pkt_payload;
-    cfg.ip_stack = &s_ip_stack;
-    cfg.ip_stack_bytes = s_ip_stack.len;
+    cfg.ip_stack = &ip_stack_state;
+    cfg.ip_stack_bytes = ip_stack_state.len;
     cfg.ip_prio = c.k_c6_cam_net_ip_prio;
-    cfg.arp_cache = &s_arp_cache;
-    cfg.arp_bytes = s_arp_cache.len;
+    cfg.arp_cache = &arp_cache_state;
+    cfg.arp_bytes = arp_cache_state.len;
     cfg.enable_tcp = true;
     cfg.dhcp_wait_ms = c.k_c6_cam_dhcp_wait_ms;
     break :blk cfg;
@@ -51,21 +50,21 @@ pub export fn c6_cam_net_up(
     const link = link_opt orelse return c.k_ra8_err_null_ptr;
     const mac = mac_opt orelse return c.k_ra8_err_null_ptr;
     const out = out_opt orelse return c.k_ra8_err_null_ptr;
-    out.* = std.mem.zeroes(c.C6CamLease);
+    out.* = .{};
 
-    _ = c.ra8_ipif_down(&s_ipif);
+    _ = c.ra8_ipif_down(&ipif_state);
 
-    s_bind = .{
-        .ipif = &s_ipif,
-        .cfg = &k_c6_cam_ipif_cfg,
+    bind = .{
+        .ipif = &ipif_state,
+        .cfg = &c6_cam_ipif_cfg,
         .link = link,
     };
 
-    var station = std.mem.zeroes(c.FwWifiMac);
+    var station: c.FwWifiMac = .{};
     @memcpy(&station.octet, &mac.octet);
 
-    var lease = std.mem.zeroes(c.FwWifiLease);
-    const err = c.ra8_ipif_wifi_bind(&s_bind, &station, &lease);
+    var lease: c.FwWifiLease = .{};
+    const err = c.ra8_ipif_wifi_bind(&bind, &station, &lease);
     if (err != c.k_ra8_ok) return err;
 
     out.ip = lease.ip;
@@ -82,21 +81,21 @@ fn httpSend(data: []const u8) c.UINT {
         const remaining = data.len - cursor;
         const chunk: u32 = @min(remaining, @as(usize, c.k_c6_cam_http_chunk));
         var packet: ?*c.NX_PACKET = null;
-        var status = c.nx_packet_allocate(&s_ipif.pool, &packet, c.NX_TCP_PACKET, c.NX_WAIT_FOREVER);
+        var status = c.nx_packet_allocate(&ipif_state.pool, &packet, c.NX_TCP_PACKET, c.NX_WAIT_FOREVER);
         if (status != c.NX_SUCCESS) return status;
 
         status = c.nx_packet_data_append(
             packet,
             @ptrFromInt(@intFromPtr(data.ptr) + cursor),
             chunk,
-            &s_ipif.pool,
+            &ipif_state.pool,
             c.NX_WAIT_FOREVER,
         );
         if (status != c.NX_SUCCESS) {
             _ = c._nxe_packet_release(&packet);
             return status;
         }
-        status = c._nxe_tcp_socket_send(&s_http_socket, &packet, c.NX_WAIT_FOREVER);
+        status = c._nxe_tcp_socket_send(&http_socket, &packet, c.NX_WAIT_FOREVER);
         if (status != c.NX_SUCCESS) {
             _ = c._nxe_packet_release(&packet);
             return status;
@@ -139,7 +138,7 @@ fn httpStream() c.UINT {
     while (frame_index < c.k_c6_cam_stream_frames and status == c.NX_SUCCESS) : (frame_index += 1) {
         var jpeg_ptr: ?[*]const u8 = null;
         var jpeg_bytes: u32 = 0;
-        var timing = std.mem.zeroes(c.C6CamFrameTiming);
+        var timing: c.C6CamFrameTiming = .{};
         const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
         if (err != c.k_ra8_ok) {
             c.c6_cam_camera_report_last_error();
@@ -165,7 +164,7 @@ fn httpStream() c.UINT {
 fn httpFrame() void {
     var jpeg_ptr: ?[*]const u8 = null;
     var jpeg_bytes: u32 = 0;
-    var timing = std.mem.zeroes(c.C6CamFrameTiming);
+    var timing: c.C6CamFrameTiming = .{};
     const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
     if (err == c.k_ra8_ok) {
         const jpeg_slice = if (jpeg_ptr) |p| p[0..jpeg_bytes] else &[_]u8{};
@@ -219,7 +218,7 @@ fn httpDispatch(request: []const u8) void {
 
 fn httpHandle() void {
     var packet: ?*c.NX_PACKET = null;
-    if (c.nx_tcp_socket_receive(&s_http_socket, &packet, c.NX_WAIT_FOREVER) != c.NX_SUCCESS or packet == null) {
+    if (c.nx_tcp_socket_receive(&http_socket, &packet, c.NX_WAIT_FOREVER) != c.NX_SUCCESS or packet == null) {
         return;
     }
     var packet_bytes: c.ULONG = 0;
@@ -239,9 +238,9 @@ fn httpHandle() void {
 
 pub export fn c6_cam_http_serve() callconv(.c) noreturn {
     var status = c.nx_tcp_socket_create(
-        &s_ipif.ip,
-        &s_http_socket,
-        &s_socket_name,
+        &ipif_state.ip,
+        &http_socket,
+        &socket_name,
         c.NX_IP_NORMAL,
         c.NX_FRAGMENT_OKAY,
         c.NX_IP_TIME_TO_LIVE,
@@ -251,9 +250,9 @@ pub export fn c6_cam_http_serve() callconv(.c) noreturn {
     );
     if (status == c.NX_SUCCESS) {
         status = c.nx_tcp_server_socket_listen(
-            &s_ipif.ip,
+            &ipif_state.ip,
             c.k_c6_cam_http_port,
-            &s_http_socket,
+            &http_socket,
             c.k_c6_cam_listen_backlog,
             null,
         );
@@ -266,11 +265,11 @@ pub export fn c6_cam_http_serve() callconv(.c) noreturn {
     }
     console.puts("c6_cam: PASS HTTP camera server listening\r\n");
     while (true) {
-        if (c.nx_tcp_server_socket_accept(&s_http_socket, c.NX_WAIT_FOREVER) == c.NX_SUCCESS) {
+        if (c.nx_tcp_server_socket_accept(&http_socket, c.NX_WAIT_FOREVER) == c.NX_SUCCESS) {
             httpHandle();
-            _ = c.nx_tcp_socket_disconnect(&s_http_socket, c.NX_WAIT_FOREVER);
-            _ = c.nx_tcp_server_socket_unaccept(&s_http_socket);
+            _ = c.nx_tcp_socket_disconnect(&http_socket, c.NX_WAIT_FOREVER);
+            _ = c.nx_tcp_server_socket_unaccept(&http_socket);
         }
-        _ = c.nx_tcp_server_socket_relisten(&s_ipif.ip, c.k_c6_cam_http_port, &s_http_socket);
+        _ = c.nx_tcp_server_socket_relisten(&ipif_state.ip, c.k_c6_cam_http_port, &http_socket);
     }
 }

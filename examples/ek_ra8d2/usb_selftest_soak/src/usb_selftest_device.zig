@@ -2,17 +2,17 @@
 
 const abi = @import("example_helpers").usb_api;
 
-var s_usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
-var s_msc_vendor_id = "RA8D2   ".*;
-var s_msc_product_id = "SELFTEST MRAM RO".*;
-var s_msc_product_rev = "0001".*;
-const s_fat_oem_name = "RA8D2FW ".*;
-const s_fat_volume_label = "RA8D2 MRAM ".*;
-const s_fat_fs_type = "FAT16   ".*;
-const s_fat_file_name = "MRAM    BIN".*;
-var s_dbg_read_calls: u32 = 0;
+var usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
+var msc_vendor_id = "RA8D2   ".*;
+var msc_product_id = "SELFTEST MRAM RO".*;
+var msc_product_rev = "0001".*;
+const fat_oem_name = "RA8D2FW ".*;
+const fat_volume_label = "RA8D2 MRAM ".*;
+const fat_fs_type = "FAT16   ".*;
+const fat_file_name = "MRAM    BIN".*;
+var dbg_read_calls: u32 = 0;
 
-const k_usb_dev: abi.DescDevice = .{
+const usb_dev: abi.DescDevice = .{
     .vid = 0x1209,
     .pid = 0x000E,
     .bcd_device = 0x0100,
@@ -22,13 +22,13 @@ const k_usb_dev: abi.DescDevice = .{
     .langid = abi.k_ra8_usb_desc_langid_en_us,
     .max_power_ma = 100,
 };
-const k_usb_msc_fs: abi.DescMsc = .{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 64, .high_speed = false };
-var s_device_framework_fs: [256]u8 = @splat(0);
-var s_device_framework_len: u32 = 0;
-var s_string_framework: [256]u8 = @splat(0);
-var s_string_framework_len: u32 = 0;
-var s_language_id_framework: [4]u8 = @splat(0);
-var s_language_id_framework_len: u32 = 0;
+const usb_msc_fs: abi.DescMsc = .{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 64, .high_speed = false };
+var device_framework_fs: [256]u8 = @splat(0);
+var device_framework_len: u32 = 0;
+var string_framework: [256]u8 = @splat(0);
+var string_framework_len: u32 = 0;
+var language_id_framework: [4]u8 = @splat(0);
+var language_id_framework_len: u32 = 0;
 
 fn put16(dst: []u8, value: u16) void {
     dst[0] = @truncate(value);
@@ -44,7 +44,7 @@ fn fatFillBoot(out: []u8) void {
     out[0] = 0xEB;
     out[1] = 0x3C;
     out[2] = 0x90;
-    @memcpy(out[3..11], &s_fat_oem_name);
+    @memcpy(out[3..11], &fat_oem_name);
     put16(out[11..13], abi.k_block_size);
     out[13] = 1;
     put16(out[14..16], abi.k_fat_reserved_sectors);
@@ -58,8 +58,8 @@ fn fatFillBoot(out: []u8) void {
     out[36] = 0x80;
     out[38] = 0x29;
     put32(out[39..43], 0x52A8D20A);
-    @memcpy(out[43..54], &s_fat_volume_label);
-    @memcpy(out[54..62], &s_fat_fs_type);
+    @memcpy(out[43..54], &fat_volume_label);
+    @memcpy(out[54..62], &fat_fs_type);
     out[510] = 0x55;
     out[511] = 0xAA;
 }
@@ -84,9 +84,9 @@ fn fatFillFat(fat_sector: u32, out: []u8) void {
 
 fn fatFillRoot(root_sector: u32, out: []u8) void {
     if (root_sector != 0) return;
-    @memcpy(out[0..11], &s_fat_volume_label);
+    @memcpy(out[0..11], &fat_volume_label);
     out[11] = 0x08;
-    @memcpy(out[32..43], &s_fat_file_name);
+    @memcpy(out[32..43], &fat_file_name);
     out[32 + 11] = 0x01;
     put16(out[32 + 26 ..][0..2], @truncate(abi.k_fat_first_cluster));
     put32(out[32 + 28 ..][0..4], abi.k_mram_bytes);
@@ -115,7 +115,7 @@ fn fatFillSector(lba: u32, out: []u8) void {
 }
 
 fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
-    @as(*volatile u32, &s_dbg_read_calls).* += 1;
+    @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > abi.k_fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.k_ux_error;
@@ -140,21 +140,21 @@ fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u3
 }
 
 fn buildFrameworks() u32 {
-    const fs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = k_usb_msc_fs } }};
-    const cfg: abi.UsbDeviceCfg = .{ .desc = &k_usb_dev, .classes = &fs, .class_count = 1 };
+    const fs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = usb_msc_fs } }};
+    const cfg: abi.UsbDeviceCfg = .{ .desc = &usb_dev, .classes = &fs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
     };
     const err = abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != abi.k_ra8_ok) return err;
-    s_device_framework_len = fw.device_len;
-    s_string_framework_len = fw.strings_len;
-    s_language_id_framework_len = fw.langid_len;
+    device_framework_len = fw.device_len;
+    string_framework_len = fw.strings_len;
+    language_id_framework_len = fw.langid_len;
     return abi.k_ra8_ok;
 }
 
@@ -163,9 +163,9 @@ fn usbOpen() u32 {
     if (built != abi.k_ra8_ok) return built;
     var msc_params: abi.StorageParam = .{
         .number_lun = 1,
-        .vendor_id = &s_msc_vendor_id,
-        .product_id = &s_msc_product_id,
-        .product_rev = &s_msc_product_rev,
+        .vendor_id = &msc_vendor_id,
+        .product_id = &msc_product_id,
+        .product_rev = &msc_product_rev,
     };
     msc_params.lun[0] = .{
         .last_lba = abi.k_fat_total_sectors - 1,
@@ -178,22 +178,22 @@ fn usbOpen() u32 {
         .media_status = mscStatus,
     };
     var fw: abi.UsbFrameworks = .{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .device_len = s_device_framework_len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .strings_len = s_string_framework_len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
-        .langid_len = s_language_id_framework_len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .device_len = device_framework_len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .strings_len = string_framework_len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
+        .langid_len = language_id_framework_len,
     };
     const cfg: abi.DeviceOpenCfg = .{
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = abi.k_usbx_pool_bytes,
-        .pool = &s_usbx_pool,
+        .pool = &usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops_with_dcd(),
         .class_driver = &abi.k_msc_driver,

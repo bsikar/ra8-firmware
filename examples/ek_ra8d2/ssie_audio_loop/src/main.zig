@@ -11,10 +11,10 @@ const k_ra8_ssie_swl_32: u8 = 3;
 const k_ra8_ssie_bclk_div_32: u8 = 5;
 const k_ra8_ssie_dir_tx_rx: u8 = 3;
 
-const k_ssie_loop_baud: u32 = 115200;
-const k_ssie_loop_channel: u8 = 0;
-const k_ssie_loop_tx_threshold: u8 = 4;
-const k_ssie_loop_rx_threshold: u8 = 4;
+const ssie_loop_baud: u32 = 115200;
+const ssie_loop_channel: u8 = 0;
+const ssie_loop_tx_threshold: u8 = 4;
+const ssie_loop_rx_threshold: u8 = 4;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
@@ -54,8 +54,8 @@ extern fn ra8_ssie_stop(channel: u8) callconv(.c) u16;
 extern fn ra8_ssie_deinit(channel: u8) callconv(.c) u16;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
-const s_log_msg = "ssie: loop ok\r\n";
-const s_pattern = [16]u32{
+const log_msg = "ssie: loop ok\r\n";
+const pattern = [16]u32{
     0x00000000, 0x30FB0000, 0x5A820000, 0x76410000,
     0x7FFF0000, 0x76410000, 0x5A820000, 0x30FB0000,
     0x00000000, 0xCF050000, 0xA57E0000, 0x89BF0000,
@@ -69,7 +69,7 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg = BringupCfg{ .console_baud = k_ssie_loop_baud };
+    const cfg = BringupCfg{ .console_baud = ssie_loop_baud };
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
 }
@@ -90,15 +90,15 @@ fn runLoop() u16 {
         .lr_continue = false,
         .bck_idle_stop = false,
         .enable_aucke = true,
-        .tx_threshold = k_ssie_loop_tx_threshold,
-        .rx_threshold = k_ssie_loop_rx_threshold,
+        .tx_threshold = ssie_loop_tx_threshold,
+        .rx_threshold = ssie_loop_rx_threshold,
     };
-    var err = ra8_ssie_init(k_ssie_loop_channel, &cfg);
+    var err = ra8_ssie_init(ssie_loop_channel, &cfg);
     if (err != k_ra8_ok) return err;
-    err = ra8_ssie_start(k_ssie_loop_channel, k_ra8_ssie_dir_tx_rx);
+    err = ra8_ssie_start(ssie_loop_channel, k_ra8_ssie_dir_tx_rx);
     if (err != k_ra8_ok) return err;
-    for (s_pattern) |sample| {
-        err = ra8_ssie_write_sample(k_ssie_loop_channel, sample);
+    for (pattern) |sample| {
+        err = ra8_ssie_write_sample(ssie_loop_channel, sample);
         if (err != k_ra8_ok) return err;
     }
     return k_ra8_ok;
@@ -108,9 +108,9 @@ pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     if (runLoop() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_write(s_log_msg.ptr, s_log_msg.len) != k_ra8_ok) panicHalt();
-    _ = ra8_ssie_stop(k_ssie_loop_channel);
-    _ = ra8_ssie_deinit(k_ssie_loop_channel);
+    if (ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != k_ra8_ok) panicHalt();
+    _ = ra8_ssie_stop(ssie_loop_channel);
+    _ = ra8_ssie_deinit(ssie_loop_channel);
     while (true) {
         asm volatile ("wfi");
     }

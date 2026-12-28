@@ -1,6 +1,6 @@
-const k_bg_sram_base: usize = 0x22100000;
-const k_bg_m33_signature: u32 = 0x33330033;
-const k_bg_target_count: u32 = 1000;
+const bg_sram_base: usize = 0x22100000;
+const bg_m33_signature: u32 = 0x33330033;
+const bg_target_count: u32 = 1000;
 
 const DualcoreBg = extern struct {
     counter: u32,
@@ -16,16 +16,16 @@ extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
 fn dualcore_bg() *volatile DualcoreBg {
-    return @ptrFromInt(k_bg_sram_base);
+    return @ptrFromInt(bg_sram_base);
 }
 
 fn cpu1_main() noreturn {
     const bg = dualcore_bg();
-    bg.m33_sig = k_bg_m33_signature;
+    bg.m33_sig = bg_m33_signature;
     asm volatile ("dsb" ::: .{ .memory = true });
 
     var i: u32 = 0;
-    while (i < k_bg_target_count) : (i += 1) {
+    while (i < bg_target_count) : (i += 1) {
         bg.counter = bg.counter +% 1;
     }
 

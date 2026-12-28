@@ -2,8 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_blink_cpu_hz_at_reset: u32 = 8_400_000;
-const k_blink_half_period_ms: u32 = 500;
+const blink_cpu_hz_at_reset: u32 = 8_400_000;
+const blink_half_period_ms: u32 = 500;
 
 pub export var g_blink_hal_tick: u32 = 0;
 
@@ -32,7 +32,7 @@ fn pinsToggleAll() u16 {
 }
 
 pub fn main() void {
-    if (core.time.init(k_blink_cpu_hz_at_reset) != core.err.ok) panicHalt();
+    if (core.time.init(blink_cpu_hz_at_reset) != core.err.ok) panicHalt();
     if (pinsInit() != core.err.ok) panicHalt();
     hal.isr.enableGlobals();
 
@@ -40,7 +40,7 @@ pub fn main() void {
     while (true) {
         if (pinsToggleAll() != core.err.ok) break;
         tick.* += 1;
-        core.time.delayMs(k_blink_half_period_ms);
+        core.time.delayMs(blink_half_period_ms);
     }
     panicHalt();
 }

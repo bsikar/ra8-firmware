@@ -10,14 +10,14 @@ const core = @import("fw_core");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_rtc_clk_loco: u8 = 1;
-const k_rtc_demo_baud: u32 = 115200;
-const k_rtc_demo_poll_ms: u32 = 100;
-const k_rtc_demo_advance_secs: u32 = 10;
-const k_rtc_demo_ms_per_sec: u32 = 1000;
-const k_rtc_demo_alarm_offset_s: u16 = 5;
-const k_rtc_demo_secs_per_min: u16 = 60;
-const k_rtc_demo_mins_per_hour: u16 = 60;
-const k_rtc_demo_hours_per_day: u16 = 24;
+const rtc_demo_baud: u32 = 115200;
+const rtc_demo_poll_ms: u32 = 100;
+const rtc_demo_advance_secs: u32 = 10;
+const rtc_demo_ms_per_sec: u32 = 1000;
+const rtc_demo_alarm_offset_s: u16 = 5;
+const rtc_demo_secs_per_min: u16 = 60;
+const rtc_demo_mins_per_hour: u16 = 60;
+const rtc_demo_hours_per_day: u16 = 24;
 const k_ra8_rtc_irq_alarm: u8 = 1;
 const k_ra8_rtc_irq_periodic: u8 = 4;
 
@@ -42,15 +42,15 @@ const ra8_rtc_set_irq_enable = hal.abi.ra8_rtc_set_irq_enable;
 extern fn ra8_rtc_get_status(out_mask: *u8) callconv(.c) u16;
 extern fn ra8_rtc_clear_status(mask: u8) callconv(.c) u16;
 
-const s_rtc_demo_boot_msg = "rtc_per: boot\r\n";
-const s_rtc_demo_log_msg = "rtc_per: tick\r\n";
+const rtc_demo_boot_msg = "rtc_per: boot\r\n";
+const rtc_demo_log_msg = "rtc_per: tick\r\n";
 
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
 }
 
 fn setupOrHalt() void {
-    const cfg: Ra8BoardBringupCfg = .{ .console_baud = k_rtc_demo_baud };
+    const cfg: Ra8BoardBringupCfg = .{ .console_baud = rtc_demo_baud };
     var out: Ra8BoardBringupOut = .{};
     if (ra8_board_bringup(&cfg, &out) != 0) panicHalt();
     if (ra8_rtc_clock_init(k_ra8_rtc_clk_loco) != k_ra8_ok) panicHalt();
@@ -61,14 +61,14 @@ fn setupOrHalt() void {
 
 fn armAlarm(now: *const Ra8RtcDatetime) u16 {
     var a = now.*;
-    const s = @as(u16, a.second) + k_rtc_demo_alarm_offset_s;
-    a.second = @intCast(s % k_rtc_demo_secs_per_min);
-    const add_min = s / k_rtc_demo_secs_per_min;
+    const s = @as(u16, a.second) + rtc_demo_alarm_offset_s;
+    a.second = @intCast(s % rtc_demo_secs_per_min);
+    const add_min = s / rtc_demo_secs_per_min;
     const m = @as(u16, a.minute) + add_min;
-    a.minute = @intCast(m % k_rtc_demo_mins_per_hour);
-    const add_hr = m / k_rtc_demo_mins_per_hour;
+    a.minute = @intCast(m % rtc_demo_mins_per_hour);
+    const add_hr = m / rtc_demo_mins_per_hour;
     const h = @as(u16, a.hour) + add_hr;
-    a.hour = @intCast(h % k_rtc_demo_hours_per_day);
+    a.hour = @intCast(h % rtc_demo_hours_per_day);
     const err = ra8_rtc_set_alarm(&a);
     if (err != k_ra8_ok) return err;
     return ra8_rtc_set_irq_enable(k_ra8_rtc_irq_alarm | k_ra8_rtc_irq_periodic);
@@ -77,7 +77,7 @@ fn armAlarm(now: *const Ra8RtcDatetime) u16 {
 pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
-    _ = ra8_board_uart_console_write(s_rtc_demo_boot_msg, s_rtc_demo_boot_msg.len);
+    _ = ra8_board_uart_console_write(rtc_demo_boot_msg, rtc_demo_boot_msg.len);
 
     const any_mask: u8 = k_ra8_rtc_irq_alarm | k_ra8_rtc_irq_periodic;
     while (true) {
@@ -86,13 +86,13 @@ pub fn main() void {
         if (armAlarm(&now) != k_ra8_ok) break;
         var status: u8 = 0;
         while (true) {
-            ra8_delay_ms(k_rtc_demo_poll_ms);
+            ra8_delay_ms(rtc_demo_poll_ms);
             if (ra8_rtc_get_status(&status) != k_ra8_ok) panicHalt();
             if ((status & any_mask) != 0) break;
         }
-        _ = ra8_board_uart_console_write(s_rtc_demo_log_msg, s_rtc_demo_log_msg.len);
+        _ = ra8_board_uart_console_write(rtc_demo_log_msg, rtc_demo_log_msg.len);
         if (ra8_rtc_clear_status(any_mask) != k_ra8_ok) break;
-        ra8_delay_ms(k_rtc_demo_advance_secs * k_rtc_demo_ms_per_sec);
+        ra8_delay_ms(rtc_demo_advance_secs * rtc_demo_ms_per_sec);
     }
     panicHalt();
 }

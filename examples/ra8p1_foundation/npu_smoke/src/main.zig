@@ -19,24 +19,24 @@ const k_ra8_npu_fake_word_count: usize = 3;
 const k_ra8_npu_fake_word_const: usize = 4;
 const k_ra8_npu_fake_word_num: usize = 5;
 
-const k_npu_smoke_baud: u32 = 115200;
-const k_npu_smoke_arena_bytes: usize = 64;
-const k_npu_smoke_hex_digits: usize = 8;
-const k_npu_smoke_hex_shift: u5 = 4;
-const k_npu_smoke_hex_mask: u32 = 0x0F;
+const npu_smoke_baud: u32 = 115200;
+const npu_smoke_arena_bytes: usize = 64;
+const npu_smoke_hex_digits: usize = 8;
+const npu_smoke_hex_shift: u5 = 4;
+const npu_smoke_hex_mask: u32 = 0x0F;
 
-const k_npu_smoke_region_weights: usize = 0;
-const k_npu_smoke_region_input: usize = 1;
-const k_npu_smoke_region_output: usize = 2;
-const k_npu_smoke_region_used: u8 = 3;
+const npu_smoke_region_weights: usize = 0;
+const npu_smoke_region_input: usize = 1;
+const npu_smoke_region_output: usize = 2;
+const npu_smoke_region_used: u8 = 3;
 
-const k_npu_smoke_addk: u32 = 0x11;
-const k_npu_smoke_seed_mul: u32 = 7;
-const k_npu_smoke_seed_add: u32 = 3;
-const k_npu_smoke_byte_mask: u32 = 0xFF;
+const npu_smoke_addk: u32 = 0x11;
+const npu_smoke_seed_mul: u32 = 7;
+const npu_smoke_seed_add: u32 = 3;
+const npu_smoke_byte_mask: u32 = 0xFF;
 
-const k_npu_smoke_fnv_offset: u32 = 0x811C_9DC5;
-const k_npu_smoke_fnv_prime: u32 = 0x0100_0193;
+const npu_smoke_fnv_offset: u32 = 0x811C_9DC5;
+const npu_smoke_fnv_prime: u32 = 0x0100_0193;
 
 const Ra8NpuJob = extern struct {
     cmd_stream: ?*const anyopaque = null,
@@ -66,10 +66,10 @@ extern fn ethosu_invoke_v3(
 ) callconv(.c) i32;
 extern fn ethosu_release_driver(drv: ?*anyopaque) callconv(.c) void;
 
-var s_npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
-var s_npu_weights: [k_npu_smoke_arena_bytes]u8 = @splat(0);
-var s_npu_input: [k_npu_smoke_arena_bytes]u8 = @splat(0);
-var s_npu_output: [k_npu_smoke_arena_bytes]u8 = @splat(0);
+var npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
+var npu_weights: [npu_smoke_arena_bytes]u8 = @splat(0);
+var npu_input: [npu_smoke_arena_bytes]u8 = @splat(0);
+var npu_output: [npu_smoke_arena_bytes]u8 = @splat(0);
 
 pub export var g_npu_smoke_id: u32 = 0;
 pub export var g_npu_smoke_status: u32 = 0;
@@ -90,34 +90,34 @@ fn parkLoop() noreturn {
 
 fn setupOrHalt() void {
     if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(k_npu_smoke_baud) != k_ra8_ok) panicHalt();
+    if (board.console.init(npu_smoke_baud) != k_ra8_ok) panicHalt();
 }
 
 fn buildStream() void {
-    s_npu_cmd_stream[k_ra8_npu_fake_word_op] = k_ra8_npu_fake_magic | k_ra8_npu_fake_op_addk;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_src] = k_npu_smoke_region_input;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_dst] = k_npu_smoke_region_output;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_count] = k_npu_smoke_arena_bytes;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_const] = k_npu_smoke_addk;
+    npu_cmd_stream[k_ra8_npu_fake_word_op] = k_ra8_npu_fake_magic | k_ra8_npu_fake_op_addk;
+    npu_cmd_stream[k_ra8_npu_fake_word_src] = npu_smoke_region_input;
+    npu_cmd_stream[k_ra8_npu_fake_word_dst] = npu_smoke_region_output;
+    npu_cmd_stream[k_ra8_npu_fake_word_count] = npu_smoke_arena_bytes;
+    npu_cmd_stream[k_ra8_npu_fake_word_const] = npu_smoke_addk;
 }
 
 fn seedArenas() void {
-    for (0..k_npu_smoke_arena_bytes) |i| {
+    for (0..npu_smoke_arena_bytes) |i| {
         const idx_u32: u32 = @intCast(i);
-        s_npu_input[i] = @intCast(((idx_u32 * k_npu_smoke_seed_mul) + k_npu_smoke_seed_add) & k_npu_smoke_byte_mask);
-        s_npu_output[i] = 0;
+        npu_input[i] = @intCast(((idx_u32 * npu_smoke_seed_mul) + npu_smoke_seed_add) & npu_smoke_byte_mask);
+        npu_output[i] = 0;
     }
 }
 
 fn runJob() u16 {
     var job = Ra8NpuJob{
-        .cmd_stream = &s_npu_cmd_stream,
-        .cmd_stream_bytes = @sizeOf(@TypeOf(s_npu_cmd_stream)),
-        .region_count = k_npu_smoke_region_used,
+        .cmd_stream = &npu_cmd_stream,
+        .cmd_stream_bytes = @sizeOf(@TypeOf(npu_cmd_stream)),
+        .region_count = npu_smoke_region_used,
     };
-    job.region_base[k_npu_smoke_region_weights] = @intFromPtr(&s_npu_weights);
-    job.region_base[k_npu_smoke_region_input] = @intFromPtr(&s_npu_input);
-    job.region_base[k_npu_smoke_region_output] = @intFromPtr(&s_npu_output);
+    job.region_base[npu_smoke_region_weights] = @intFromPtr(&npu_weights);
+    job.region_base[npu_smoke_region_input] = @intFromPtr(&npu_input);
+    job.region_base[npu_smoke_region_output] = @intFromPtr(&npu_output);
 
     var err = hal.abi.ra8_npu_submit(&job);
     if (err != k_ra8_ok) return err;
@@ -127,12 +127,12 @@ fn runJob() u16 {
 }
 
 fn verify(out_check: *u32) bool {
-    var check = k_npu_smoke_fnv_offset;
+    var check = npu_smoke_fnv_offset;
     var ok = true;
-    for (0..k_npu_smoke_arena_bytes) |i| {
-        const expected: u8 = @intCast((@as(u32, s_npu_input[i]) + k_npu_smoke_addk) & k_npu_smoke_byte_mask);
-        if (s_npu_output[i] != expected) ok = false;
-        check = (check ^ s_npu_output[i]) *% k_npu_smoke_fnv_prime;
+    for (0..npu_smoke_arena_bytes) |i| {
+        const expected: u8 = @intCast((@as(u32, npu_input[i]) + npu_smoke_addk) & npu_smoke_byte_mask);
+        if (npu_output[i] != expected) ok = false;
+        check = (check ^ npu_output[i]) *% npu_smoke_fnv_prime;
     }
     out_check.* = check;
     return ok;
@@ -143,11 +143,11 @@ fn writeConsole(s: []const u8) void {
 }
 
 fn writeHex32(value: u32) void {
-    const k_hex = "0123456789ABCDEF";
-    var digits: [k_npu_smoke_hex_digits]u8 = @splat(0);
-    for (0..k_npu_smoke_hex_digits) |i| {
-        const shift: u5 = @intCast((k_npu_smoke_hex_digits - 1 - i) * k_npu_smoke_hex_shift);
-        digits[i] = k_hex[(value >> shift) & k_npu_smoke_hex_mask];
+    const hex = "0123456789ABCDEF";
+    var digits: [npu_smoke_hex_digits]u8 = @splat(0);
+    for (0..npu_smoke_hex_digits) |i| {
+        const shift: u5 = @intCast((npu_smoke_hex_digits - 1 - i) * npu_smoke_hex_shift);
+        digits[i] = hex[(value >> shift) & npu_smoke_hex_mask];
     }
     writeConsole(&digits);
 }
@@ -188,17 +188,17 @@ pub fn main() void {
             seedArenas();
             if (ethosu_reserve_driver()) |drv| {
                 const bases = [_]u64{
-                    @intFromPtr(&s_npu_weights),
-                    @intFromPtr(&s_npu_input),
-                    @intFromPtr(&s_npu_output),
+                    @intFromPtr(&npu_weights),
+                    @intFromPtr(&npu_input),
+                    @intFromPtr(&npu_output),
                 };
                 const rc = ethosu_invoke_v3(
                     drv,
-                    &s_npu_cmd_stream,
-                    @sizeOf(@TypeOf(s_npu_cmd_stream)),
+                    &npu_cmd_stream,
+                    @sizeOf(@TypeOf(npu_cmd_stream)),
                     &bases,
                     null,
-                    k_npu_smoke_region_used,
+                    npu_smoke_region_used,
                     null,
                 );
                 ethosu_release_driver(drv);

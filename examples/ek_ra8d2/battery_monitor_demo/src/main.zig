@@ -18,16 +18,16 @@ const k_ra8_psel_iic: u8 = 0x07;
 const k_ra8_i3c_mode_i2c: u8 = 1;
 const k_ra8_fuelgauge_default_addr_7b: u8 = 0x36;
 
-const k_uart_baud: u32 = 115_200;
-const k_bus_hz: u32 = 100_000;
-const k_iic_chan: u8 = 0;
-const k_period_ms: u32 = 1000;
-const k_soc_max: u8 = 100;
-const k_dec_ten: u32 = 10;
-const k_dec_digits: usize = 3;
+const uart_baud: u32 = 115_200;
+const bus_hz_val: u32 = 100_000;
+const iic_chan: u8 = 0;
+const period_ms: u32 = 1000;
+const soc_max: u8 = 100;
+const dec_ten: u32 = 10;
+const dec_digits: usize = 3;
 
-const k_pin_scl: u16 = (5 << 8) | 12;
-const k_pin_sda: u16 = (5 << 8) | 11;
+const pin_scl: u16 = (5 << 8) | 12;
+const pin_sda: u16 = (5 << 8) | 11;
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
@@ -71,8 +71,8 @@ const Fuelgauge = extern struct {
 extern fn ra8_fuelgauge_open(fg: *Fuelgauge, cfg: *const FuelgaugeCfg) u16;
 extern fn ra8_fuelgauge_read(fg: *Fuelgauge, out: *FuelgaugeState) u16;
 
-var s_bus: I2cBus = .{};
-var s_fg: Fuelgauge = .{};
+var bus_state: I2cBus = .{};
+var fg_state: Fuelgauge = .{};
 
 pub export var g_bat_soc: u32 = 0;
 pub export var g_bat_chg: u32 = 0;
@@ -111,17 +111,17 @@ fn panicHalt(msg: []const u8) noreturn {
 }
 
 fn printUint(value_in: u32) void {
-    var buf: [k_dec_digits]u8 = undefined;
+    var buf: [dec_digits]u8 = undefined;
     var n: usize = 0;
     var value = value_in;
     if (value == 0) {
         buf[n] = '0';
         n += 1;
     }
-    while (value > 0 and n < k_dec_digits) {
-        buf[n] = @as(u8, '0') + @as(u8, @intCast(value % k_dec_ten));
+    while (value > 0 and n < dec_digits) {
+        buf[n] = @as(u8, '0') + @as(u8, @intCast(value % dec_ten));
         n += 1;
-        value /= k_dec_ten;
+        value /= dec_ten;
     }
     for (0..n) |i| {
         const ch = buf[n - 1 - i .. n - i];
@@ -140,14 +140,14 @@ fn printNag(nag: fw_batt.Nag, soc: u8) void {
 }
 
 fn pinsInit() u16 {
-    if (hal.abi.ra8_pfs_route_peripheral(k_pin_scl, k_ra8_psel_iic, "battery.scl1") != k_ra8_ok) {
+    if (hal.abi.ra8_pfs_route_peripheral(pin_scl, k_ra8_psel_iic, "battery.scl1") != k_ra8_ok) {
         return k_ra8_err_hw_init_failed;
     }
-    return hal.abi.ra8_pfs_route_peripheral(k_pin_sda, k_ra8_psel_iic, "battery.sda1");
+    return hal.abi.ra8_pfs_route_peripheral(pin_sda, k_ra8_psel_iic, "battery.sda1");
 }
 
 fn setupOrHalt() u32 {
-    const cfg = BringupCfg{ .console_baud = k_uart_baud };
+    const cfg = BringupCfg{ .console_baud = uart_baud };
     var out = BringupOut{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         panicHalt("battery-monitor: FAIL init\r\n");
@@ -160,10 +160,10 @@ fn setupOrHalt() u32 {
 
 fn readOrHalt(out_soc: *u8, out_chg: *u8) void {
     var st = FuelgaugeState{};
-    if (ra8_fuelgauge_read(&s_fg, &st) != k_ra8_ok) {
+    if (ra8_fuelgauge_read(&fg_state, &st) != k_ra8_ok) {
         panicHalt("battery: NAK (no fuel gauge)\r\n");
     }
-    out_soc.* = if (st.soc_pct > k_soc_max) k_soc_max else st.soc_pct;
+    out_soc.* = if (st.soc_pct > soc_max) soc_max else st.soc_pct;
     out_chg.* = if (st.charging) 1 else 0;
 }
 
@@ -182,17 +182,17 @@ pub fn main() void {
 
     const iic_cfg = I3cCfg{
         .mode = k_ra8_i3c_mode_i2c,
-        .bus_hz = k_bus_hz,
+        .bus_hz = bus_hz_val,
         .pclka_hz = pclka_hz,
     };
     var bus_ops = I2cBusOps{};
-    if (hal.abi.ra8_i3c_init(k_iic_chan, &iic_cfg) != k_ra8_ok) {
+    if (hal.abi.ra8_i3c_init(iic_chan, &iic_cfg) != k_ra8_ok) {
         panicHalt("battery: FAIL open\r\n");
     }
-    if (io.abi.ra8_io_i2c_bus_bind_i3c(&s_bus, k_iic_chan) != k_ra8_ok) {
+    if (io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != k_ra8_ok) {
         panicHalt("battery: FAIL open\r\n");
     }
-    if (io.abi.ra8_io_i2c_bus_as_ops(&s_bus, &bus_ops) != k_ra8_ok) {
+    if (io.abi.ra8_io_i2c_bus_as_ops(&bus_state, &bus_ops) != k_ra8_ok) {
         panicHalt("battery: FAIL open\r\n");
     }
 
@@ -200,7 +200,7 @@ pub fn main() void {
         .bus = bus_ops,
         .target_7b = k_ra8_fuelgauge_default_addr_7b,
     };
-    if (ra8_fuelgauge_open(&s_fg, &fg_cfg) != k_ra8_ok) {
+    if (ra8_fuelgauge_open(&fg_state, &fg_cfg) != k_ra8_ok) {
         panicHalt("battery: NAK (no fuel gauge)\r\n");
     }
 
@@ -226,6 +226,6 @@ pub fn main() void {
 
         const hb = @as(*volatile u32, &g_bat_heartbeat);
         hb.* = hb.* + 1;
-        core.time.delayMs(k_period_ms);
+        core.time.delayMs(period_ms);
     }
 }

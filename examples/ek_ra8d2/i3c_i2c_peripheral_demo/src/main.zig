@@ -7,9 +7,9 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_iic_peripheral_period_ms: u32 = 1;
-const k_iic_peripheral_channel: u8 = 0;
-const k_iic_peripheral_addr_7b: u8 = 0x42;
+const iic_peripheral_period_ms: u32 = 1;
+const iic_peripheral_channel: u8 = 0;
+const iic_peripheral_addr_7b: u8 = 0x42;
 
 const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_hw_error: u16 = 516;
@@ -31,43 +31,43 @@ extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: *u8) callconv(.c) u16
 extern fn ra8_i3c_peripheral_receive(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_send(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
 
-fn internalIicPeripheralPanicHalt() noreturn {
+fn iicPeripheralPanicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");
     }
 }
 
-fn internalIicPeripheralSetupOrHalt() void {
+fn iicPeripheralSetupOrHalt() void {
     const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
-        internalIicPeripheralPanicHalt();
+        iicPeripheralPanicHalt();
     }
     const cfg = I3cPeripheralCfg{
-        .peripheral_addr_7b = k_iic_peripheral_addr_7b,
+        .peripheral_addr_7b = iic_peripheral_addr_7b,
         .general_call = 0,
     };
-    if (ra8_i3c_peripheral_open(k_iic_peripheral_channel, &cfg) != k_ra8_ok) {
-        internalIicPeripheralPanicHalt();
+    if (ra8_i3c_peripheral_open(iic_peripheral_channel, &cfg) != k_ra8_ok) {
+        iicPeripheralPanicHalt();
     }
 }
 
-fn internalIicPeripheralService(last_byte: *u8) u16 {
+fn iicPeripheralService(last_byte: *u8) u16 {
     var mask: u8 = 0;
-    if (ra8_i3c_peripheral_status(k_iic_peripheral_channel, &mask) != k_ra8_ok) {
+    if (ra8_i3c_peripheral_status(iic_peripheral_channel, &mask) != k_ra8_ok) {
         return k_ra8_err_hw_error;
     }
     var did_anything = false;
     if ((mask & k_ra8_i3c_peripheral_status_rx_full) != 0) {
         var b: u8 = 0;
-        if (ra8_i3c_peripheral_receive(k_iic_peripheral_channel, (&b)[0..1].ptr, 1) != k_ra8_ok) {
+        if (ra8_i3c_peripheral_receive(iic_peripheral_channel, (&b)[0..1].ptr, 1) != k_ra8_ok) {
             return k_ra8_err_hw_error;
         }
         last_byte.* = b;
         did_anything = true;
     }
     if ((mask & k_ra8_i3c_peripheral_status_tx_empty) != 0) {
-        if (ra8_i3c_peripheral_send(k_iic_peripheral_channel, last_byte[0..1].ptr, 1) != k_ra8_ok) {
+        if (ra8_i3c_peripheral_send(iic_peripheral_channel, last_byte[0..1].ptr, 1) != k_ra8_ok) {
             return k_ra8_err_hw_error;
         }
         did_anything = true;
@@ -79,15 +79,15 @@ fn internalIicPeripheralService(last_byte: *u8) u16 {
 }
 
 pub fn main() void {
-    internalIicPeripheralSetupOrHalt();
+    iicPeripheralSetupOrHalt();
     hal.isr.enableGlobals();
 
     var last_byte: u8 = 0;
     while (true) {
-        if (internalIicPeripheralService(&last_byte) != k_ra8_ok) {
+        if (iicPeripheralService(&last_byte) != k_ra8_ok) {
             break;
         }
-        core.time.delayMs(k_iic_peripheral_period_ms);
+        core.time.delayMs(iic_peripheral_period_ms);
     }
-    internalIicPeripheralPanicHalt();
+    iicPeripheralPanicHalt();
 }

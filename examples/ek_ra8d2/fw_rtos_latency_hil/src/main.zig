@@ -14,8 +14,8 @@ const perf = fw_rtos.perf_harness;
 pub const panic = std.debug.no_panic;
 
 const k_ra8_ok: u16 = 0;
-const k_baud: u32 = 115_200;
-const k_samples: usize = 64;
+const baud: u32 = 115_200;
+const samples: usize = 64;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -67,7 +67,7 @@ fn dwtClock() u64 {
 }
 
 pub fn main() void {
-    const cfg: BringupCfg = .{ .console_baud = k_baud };
+    const cfg: BringupCfg = .{ .console_baud = baud };
     var out: BringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         emit("fw_rtos_latency_hil: FAIL bringup\r\n");
@@ -78,7 +78,7 @@ pub fn main() void {
     emitU64(out.cpuclk0_hz);
     emit("\r\n");
 
-    const rep = perf.runCharacterization(k_samples, &dwtClock, .emulator_dwt_cyccnt) catch {
+    const rep = perf.runCharacterization(samples, &dwtClock, .emulator_dwt_cyccnt) catch {
         emit("fw_rtos_latency_hil: FAIL characterization\r\n");
         while (true) asm volatile ("wfi");
     };

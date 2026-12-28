@@ -5,12 +5,12 @@ const hal = @import("ra8_hal");
 const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 
-const k_dualcore_bg_hil_baud: u32 = 115200;
-const k_bg_sram_base: usize = 0x22100000;
-const k_bg_m33_signature: u32 = 0x33330033;
-const k_bg_target_count: u32 = 1000;
-const k_m85_sig_poll_budget: u32 = 10000000;
-const k_m85_done_poll_budget: u32 = 50000000;
+const dualcore_bg_hil_baud: u32 = 115200;
+const bg_sram_base: usize = 0x22100000;
+const bg_m33_signature: u32 = 0x33330033;
+const bg_target_count: u32 = 1000;
+const m85_sig_poll_budget: u32 = 10000000;
+const m85_done_poll_budget: u32 = 50000000;
 
 const DualcoreBg = extern struct {
     counter: u32,
@@ -21,20 +21,20 @@ const DualcoreBg = extern struct {
 extern var g_ra8_ls_cpu1_mram_start: u32;
 extern var g_ra8_ls_cpu1_stack_top: u32;
 
-const k_dualcore_bg_pass_banner = "dualcore_background_m33: count PASS\r\n";
+const dualcore_bg_pass_banner = "dualcore_background_m33: count PASS\r\n";
 
 fn dualcore_bg() *volatile DualcoreBg {
-    return @ptrFromInt(k_bg_sram_base);
+    return @ptrFromInt(bg_sram_base);
 }
 
 fn dualcore_bg_hil_console_init() bool {
-    const cfg = board.bringup.Cfg{ .console_baud = k_dualcore_bg_hil_baud };
+    const cfg = board.bringup.Cfg{ .console_baud = dualcore_bg_hil_baud };
     var out = board.bringup.Rates{};
     return board.bringup.run(&cfg, &out) == k_ra8_ok;
 }
 
 fn dualcore_bg_hil_emit_pass() void {
-    _ = board.console.write(k_dualcore_bg_pass_banner);
+    _ = board.console.write(dualcore_bg_pass_banner);
     _ = board.console.flush();
 }
 
@@ -47,15 +47,15 @@ fn zero_bg(bg: *volatile DualcoreBg) void {
 
 fn wait_for_m33_sig(bg: *const volatile DualcoreBg) bool {
     var i: u32 = 0;
-    while (i < k_m85_sig_poll_budget) : (i += 1) {
-        if (bg.m33_sig == k_bg_m33_signature) return true;
+    while (i < m85_sig_poll_budget) : (i += 1) {
+        if (bg.m33_sig == bg_m33_signature) return true;
     }
     return false;
 }
 
 fn wait_for_done(bg: *const volatile DualcoreBg) bool {
     var i: u32 = 0;
-    while (i < k_m85_done_poll_budget) : (i += 1) {
+    while (i < m85_done_poll_budget) : (i += 1) {
         if (bg.done == 1) return true;
     }
     return false;
@@ -104,7 +104,7 @@ pub fn main() noreturn {
     const final_count = bg.counter;
     core.log.emitInfoVal("M85", "M33 counted to", final_count);
 
-    if (final_count == k_bg_target_count) {
+    if (final_count == bg_target_count) {
         core.log.emitInfo("M85", "dualcore_background_m33 PASS");
         dualcore_bg_hil_emit_pass();
     } else {

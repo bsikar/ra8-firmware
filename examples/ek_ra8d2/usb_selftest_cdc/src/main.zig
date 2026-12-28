@@ -4,38 +4,38 @@ const abi = @import("example_helpers").usb_api;
 const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_cdc_steps.zig");
 
-const k_dev_step_class: u32 = 2;
-const k_dev_step_dcd: u32 = 3;
-const k_dev_step_attach: u32 = 4;
-const k_dev_step_echo: u32 = 5;
+const dev_step_class: u32 = 2;
+const dev_step_dcd: u32 = 3;
+const dev_step_attach: u32 = 4;
+const dev_step_echo: u32 = 5;
 
-var s_tx_kernel_up: bool = false;
-var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [app_cfg.k_cdc_thread_stack]u8 align(8) = @splat(0);
-var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [app_cfg.k_cdc_host_stack]u8 align(8) = @splat(0);
-var s_usbx_pool: [app_cfg.k_cdc_usbx_pool_bytes]u8 align(8) = @splat(0);
-var s_cdc_acm: ?*anyopaque = null;
-var s_cdc_active_sem: [abi.k_tx_sem_bytes]u8 align(4) = @splat(0);
-var s_echo_buf: [app_cfg.k_cdc_echo_buf]u8 = @splat(0);
+var tx_kernel_up: bool = false;
+var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var device_stack: [app_cfg.cdc_thread_stack]u8 align(8) = @splat(0);
+var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var host_stack: [app_cfg.cdc_host_stack]u8 align(8) = @splat(0);
+var usbx_pool: [app_cfg.cdc_usbx_pool_bytes]u8 align(8) = @splat(0);
+var cdc_acm_state: ?*anyopaque = null;
+var cdc_active_sem: [abi.k_tx_sem_bytes]u8 align(4) = @splat(0);
+var echo_buf: [app_cfg.cdc_echo_buf]u8 = @splat(0);
 
-var s_dbg_dev_echo_calls: u32 = 0;
-var s_dbg_dev_last_len: u32 = 0;
-var s_dbg_dev_step: u32 = 0;
-var s_dbg_dev_err: u32 = 0;
+var dbg_dev_echo_calls: u32 = 0;
+var dbg_dev_last_len: u32 = 0;
+var dbg_dev_step: u32 = 0;
+var dbg_dev_err: u32 = 0;
 
-var s_device_framework_fs: [256]u8 = @splat(0);
-var s_string_framework: [256]u8 = @splat(0);
-var s_language_id_framework: [4]u8 = @splat(0);
-var s_device_framework_len: u32 = 0;
-var s_string_framework_len: u32 = 0;
-var s_language_id_framework_len: u32 = 0;
+var device_framework_fs: [256]u8 = @splat(0);
+var string_framework: [256]u8 = @splat(0);
+var language_id_framework: [4]u8 = @splat(0);
+var device_framework_len: u32 = 0;
+var string_framework_len: u32 = 0;
+var language_id_framework_len: u32 = 0;
 
-var s_sem_name = "cdc_active".*;
-var s_dev_name = "cdc_device".*;
-var s_host_name = "cdc_host".*;
+var sem_name = "cdc_active".*;
+var dev_name = "cdc_device".*;
+var host_name = "cdc_host".*;
 
-const k_usb_dev: abi.DescDevice = .{
+const usb_dev: abi.DescDevice = .{
     .vid = 0x1209,
     .pid = 0x0017,
     .bcd_device = 0x0100,
@@ -46,7 +46,7 @@ const k_usb_dev: abi.DescDevice = .{
     .max_power_ma = 100,
 };
 
-const k_usb_cdc: abi.DescCdcAcm = .{
+const usb_cdc: abi.DescCdcAcm = .{
     .notify_ep = 0x83,
     .notify_bytes = 8,
     .notify_interval_ms = 255,
@@ -57,61 +57,61 @@ const k_usb_cdc: abi.DescCdcAcm = .{
 
 export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
-    if (@as(*volatile bool, &s_tx_kernel_up).*) {
+    if (@as(*volatile bool, &tx_kernel_up).*) {
         abi._tx_timer_interrupt();
         abi.ux_dcd_ra8_usb_irq_reenable();
     }
 }
 
 fn cdcActivate(cdc_instance: ?*anyopaque) callconv(.c) void {
-    @as(*volatile ?*anyopaque, &s_cdc_acm).* = cdc_instance;
+    @as(*volatile ?*anyopaque, &cdc_acm_state).* = cdc_instance;
     abi.markDeviceConfigured();
-    _ = abi._txe_semaphore_put(&s_cdc_active_sem);
+    _ = abi._txe_semaphore_put(&cdc_active_sem);
 }
 
 fn cdcDeactivate(_: ?*anyopaque) callconv(.c) void {
-    @as(*volatile ?*anyopaque, &s_cdc_acm).* = null;
+    @as(*volatile ?*anyopaque, &cdc_acm_state).* = null;
 }
 
 fn buildFrameworks() u32 {
-    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = k_usb_cdc } }};
-    const cfg: abi.UsbDeviceCfg = .{ .desc = &k_usb_dev, .classes = &funcs, .class_count = 1 };
+    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = usb_cdc } }};
+    const cfg: abi.UsbDeviceCfg = .{ .desc = &usb_dev, .classes = &funcs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
     };
     const err = abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != abi.k_ra8_ok) return err;
-    s_device_framework_len = fw.device_len;
-    s_string_framework_len = fw.strings_len;
-    s_language_id_framework_len = fw.langid_len;
+    device_framework_len = fw.device_len;
+    string_framework_len = fw.strings_len;
+    language_id_framework_len = fw.langid_len;
     return abi.k_ra8_ok;
 }
 
 fn usbOpen() u32 {
     if (buildFrameworks() != abi.k_ra8_ok) return abi.k_ra8_err_invalid_arg;
     var fw: abi.UsbFrameworks = .{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .device_len = s_device_framework_len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .strings_len = s_string_framework_len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
-        .langid_len = s_language_id_framework_len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .device_len = device_framework_len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .strings_len = string_framework_len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
+        .langid_len = language_id_framework_len,
     };
     var params: abi.CdcAcmParam = .{ .activate = cdcActivate, .deactivate = cdcDeactivate };
     const cfg: abi.DeviceOpenCfg = .{
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = app_cfg.k_cdc_usbx_pool_bytes,
-        .pool = &s_usbx_pool,
+        .pool_bytes = app_cfg.cdc_usbx_pool_bytes,
+        .pool = &usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops(),
         .class_driver = &abi.k_cdc_driver,
@@ -123,52 +123,52 @@ fn usbOpen() u32 {
 fn echoIter(cdc: ?*anyopaque) void {
     abi.markDeviceConfigured();
     var n: u32 = 0;
-    if (abi._ux_device_class_cdc_acm_read(cdc, &s_echo_buf, s_echo_buf.len, &n) != abi.k_ux_success) {
+    if (abi._ux_device_class_cdc_acm_read(cdc, &echo_buf, echo_buf.len, &n) != abi.k_ux_success) {
         _ = abi._tx_thread_sleep(1);
         return;
     }
     if (n == 0) return;
-    if (abi._ux_device_class_cdc_acm_write(cdc, &s_echo_buf, n, &n) != abi.k_ux_success) return;
-    @as(*volatile u32, &s_dbg_dev_echo_calls).* += 1;
-    @as(*volatile u32, &s_dbg_dev_last_len).* = n;
+    if (abi._ux_device_class_cdc_acm_write(cdc, &echo_buf, n, &n) != abi.k_ux_success) return;
+    @as(*volatile u32, &dbg_dev_echo_calls).* += 1;
+    @as(*volatile u32, &dbg_dev_last_len).* = n;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
 }
 
 fn cdcDeviceWorker(_: u32) callconv(.c) void {
     var e = usbOpen();
     if (e != abi.k_ra8_ok) {
-        @as(*volatile u32, &s_dbg_dev_err).* = e;
+        @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
-    @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_class;
+    @as(*volatile u32, &dbg_dev_step).* = dev_step_class;
     e = abi.ux_dcd_ra8_usb_initialize(abi.k_ra8_usb_speed_fs);
     if (e != abi.k_ra8_ok) {
-        @as(*volatile u32, &s_dbg_dev_err).* = e;
+        @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
-    @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_dcd;
+    @as(*volatile u32, &dbg_dev_step).* = dev_step_dcd;
     e = abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true);
     if (e != abi.k_ra8_ok) {
-        @as(*volatile u32, &s_dbg_dev_err).* = e;
+        @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
-    @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_attach;
+    @as(*volatile u32, &dbg_dev_step).* = dev_step_attach;
     while (true) {
-        const cdc = @as(*volatile ?*anyopaque, &s_cdc_acm).*;
+        const cdc = @as(*volatile ?*anyopaque, &cdc_acm_state).*;
         if (cdc == null) {
-            _ = abi._txe_semaphore_get(&s_cdc_active_sem, abi.k_tx_wait_forever);
+            _ = abi._txe_semaphore_get(&cdc_active_sem, abi.k_tx_wait_forever);
             continue;
         }
-        @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_echo;
+        @as(*volatile u32, &dbg_dev_step).* = dev_step_echo;
         echoIter(cdc);
     }
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
-    @as(*volatile bool, &s_tx_kernel_up).* = true;
-    _ = abi._txe_semaphore_create(&s_cdc_active_sem, &s_sem_name, 0, abi.k_tx_sem_bytes);
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, cdcDeviceWorker, 0, &s_device_stack, app_cfg.k_cdc_thread_stack, app_cfg.k_cdc_dev_priority, app_cfg.k_cdc_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.cdcHostWorker, 0, &s_host_stack, app_cfg.k_cdc_host_stack, app_cfg.k_cdc_host_priority, app_cfg.k_cdc_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    @as(*volatile bool, &tx_kernel_up).* = true;
+    _ = abi._txe_semaphore_create(&cdc_active_sem, &sem_name, 0, abi.k_tx_sem_bytes);
+    _ = abi._txe_thread_create(&device_thread, &dev_name, cdcDeviceWorker, 0, &device_stack, app_cfg.cdc_thread_stack, app_cfg.cdc_dev_priority, app_cfg.cdc_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, &host_name, steps.cdcHostWorker, 0, &host_stack, app_cfg.cdc_host_stack, app_cfg.cdc_host_priority, app_cfg.cdc_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -177,7 +177,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = app_cfg.k_cdc_baud,
+        .console_baud = app_cfg.cdc_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

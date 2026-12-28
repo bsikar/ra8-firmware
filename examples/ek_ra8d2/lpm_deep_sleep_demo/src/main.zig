@@ -10,8 +10,8 @@ const k_ra8_board_bringup_led1: u32 = 1 << 0;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
 const k_ra8_sleep_mode_deep_sleep: u8 = 2;
-const k_lpm_deep_park_blink_ms: u32 = 500;
-const k_lpm_deep_baud: u32 = 115200;
+const lpm_deep_park_blink_ms: u32 = 500;
+const lpm_deep_baud: u32 = 115200;
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
@@ -21,8 +21,8 @@ comptime {
     if (@sizeOf(LpmConfig) != 5) @compileError("LpmConfig size mismatch");
 }
 
-const s_msg_boot = "lpm_deep: boot\r\n";
-const s_msg_woke = "lpm_deep: woke\r\n";
+const msg_boot = "lpm_deep: boot\r\n";
+const msg_woke = "lpm_deep: woke\r\n";
 
 export var g_lpm_deep_pre_count: u32 = 0;
 export var g_lpm_deep_wake_count: u32 = 0;
@@ -34,7 +34,7 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg = BringupCfg{ .console_baud = k_lpm_deep_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .console_baud = lpm_deep_baud, .leds_mask = k_ra8_board_bringup_led1 };
     var out = BringupOut{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
     const lpm_cfg = LpmConfig{ .io_port_keep = false, .opa_bus_keep = true, .sscr_fast_return = false, .dcdc_softstart = k_ra8_lpm_dcssmode_128us, .sscr_low_power = k_ra8_lpm_ss2lp_default };
@@ -47,7 +47,7 @@ fn setupOrHalt() void {
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    _ = board.console.write(s_msg_boot);
+    _ = board.console.write(msg_boot);
     const pre: *volatile u32 = &g_lpm_deep_pre_count;
     pre.* += 1;
     if (hal.abi.ra8_lpm_prcr_unlock() != k_ra8_ok) panicHalt();
@@ -56,9 +56,9 @@ pub fn main() void {
     if (sleep_err != k_ra8_ok) panicHalt();
     const wake: *volatile u32 = &g_lpm_deep_wake_count;
     wake.* += 1;
-    _ = board.console.write(s_msg_woke);
+    _ = board.console.write(msg_woke);
     while (true) {
         _ = board.leds.toggle(k_ra8_board_led1);
-        core.time.delayMs(k_lpm_deep_park_blink_ms);
+        core.time.delayMs(lpm_deep_park_blink_ms);
     }
 }

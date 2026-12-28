@@ -13,15 +13,15 @@ const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_gpt_mode_saw_pwm: u8 = 0;
 const k_ra8_gpt_ps_div_4: u8 = 1;
 
-const k_gpt_duty_advance: u32 = 0x200;
-const k_gpt_3p_demo_period: u32 = 0x0000_FFFF;
-const k_gpt_3p_demo_step_ms: u32 = 20;
-const k_gpt_3p_demo_duty_u: u32 = 0x0000_2000;
-const k_gpt_3p_demo_duty_v: u32 = 0x0000_6000;
-const k_gpt_3p_demo_duty_w: u32 = 0x0000_A000;
-const k_gpt_3p_demo_ch_u: u8 = 0;
-const k_gpt_3p_demo_ch_v: u8 = 1;
-const k_gpt_3p_demo_ch_w: u8 = 2;
+const gpt_duty_advance: u32 = 0x200;
+const gpt_3p_demo_period: u32 = 0x0000_FFFF;
+const gpt_3p_demo_step_ms: u32 = 20;
+const gpt_3p_demo_duty_u: u32 = 0x0000_2000;
+const gpt_3p_demo_duty_v: u32 = 0x0000_6000;
+const gpt_3p_demo_duty_w: u32 = 0x0000_A000;
+const gpt_3p_demo_ch_u: u8 = 0;
+const gpt_3p_demo_ch_v: u8 = 1;
+const gpt_3p_demo_ch_w: u8 = 2;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -55,13 +55,13 @@ fn setupOrHalt() void {
 
 fn arm() u16 {
     const cfg = ThreePhaseCfg{
-        .channels = .{ k_gpt_3p_demo_ch_u, k_gpt_3p_demo_ch_v, k_gpt_3p_demo_ch_w },
+        .channels = .{ gpt_3p_demo_ch_u, gpt_3p_demo_ch_v, gpt_3p_demo_ch_w },
         .mode = k_ra8_gpt_mode_saw_pwm,
         .prescaler = k_ra8_gpt_ps_div_4,
-        .period_counts = k_gpt_3p_demo_period,
-        .initial_duty_u = k_gpt_3p_demo_duty_u,
-        .initial_duty_v = k_gpt_3p_demo_duty_v,
-        .initial_duty_w = k_gpt_3p_demo_duty_w,
+        .period_counts = gpt_3p_demo_period,
+        .initial_duty_u = gpt_3p_demo_duty_u,
+        .initial_duty_v = gpt_3p_demo_duty_v,
+        .initial_duty_w = gpt_3p_demo_duty_w,
     };
     return ra8_gpt_three_phase_open(&cfg);
 }
@@ -74,10 +74,10 @@ pub fn main() void {
 
     var duty_offset: u32 = 0;
     while (true) {
-        const period = k_gpt_3p_demo_period;
-        const u_duty = (k_gpt_3p_demo_duty_u + duty_offset) & period;
-        const v_duty = (k_gpt_3p_demo_duty_v + duty_offset) & period;
-        const w_duty = (k_gpt_3p_demo_duty_w + duty_offset) & period;
+        const period = gpt_3p_demo_period;
+        const u_duty = (gpt_3p_demo_duty_u + duty_offset) & period;
+        const v_duty = (gpt_3p_demo_duty_v + duty_offset) & period;
+        const w_duty = (gpt_3p_demo_duty_w + duty_offset) & period;
         if (ra8_gpt_three_phase_set_duty(u_duty, v_duty, w_duty) == k_ra8_ok) {
             const p: *volatile u32 = &g_gpt_three_phase_match;
             p.* += 1;
@@ -86,7 +86,7 @@ pub fn main() void {
             const mp: *volatile u32 = &g_gpt_three_phase_mismatch;
             mp.* += 1;
         }
-        duty_offset = (duty_offset + k_gpt_duty_advance) & period;
-        core.time.delayMs(k_gpt_3p_demo_step_ms);
+        duty_offset = (duty_offset + gpt_duty_advance) & period;
+        core.time.delayMs(gpt_3p_demo_step_ms);
     }
 }

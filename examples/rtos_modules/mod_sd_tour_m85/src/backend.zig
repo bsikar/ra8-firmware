@@ -70,7 +70,7 @@ extern fn ra8_fs_mkdir(mount: ?*anyopaque, path: [*:0]const u8) u16;
 
 const ok: u16 = 0;
 const mode_read: u32 = 0;
-/// Truncates or creates (libs/core/fw_fs/inc/ra8_fs_types.h).
+/// Truncates or creates (`libs/core/fw_fs`).
 const mode_write: u32 = 1;
 
 /// One console line, the tour's evidence.

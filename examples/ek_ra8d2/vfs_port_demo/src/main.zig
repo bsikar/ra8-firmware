@@ -1,5 +1,6 @@
 //! Portable fw_fs VFS adapter demo over RAM disk + FAT12.
 
+const std = @import("std");
 const board = @import("ra8_board");
 const core = @import("fw_core");
 const io = @import("ra8_io");
@@ -7,29 +8,29 @@ const hal = @import("ra8_hal");
 const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
 
-const k_uart_chan: u8 = 8;
-const k_console_baud: u32 = 115200;
-const k_disk_blocks: u32 = 512;
-const k_block_bytes: usize = 512;
-const k_file_work: usize = 64;
-const k_txn_work: usize = 2048;
-const k_dir_work: usize = 1024;
-const k_list_cap: u32 = 8;
+const uart_chan: u8 = 8;
+const console_baud_val: u32 = 115200;
+const disk_blocks: u32 = 512;
+const block_bytes: usize = 512;
+const file_work: usize = 64;
+const txn_work: usize = 2048;
+const dir_work: usize = 1024;
+const list_cap: u32 = 8;
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_arg: u16 = 259;
 const k_ra8_err_access_denied: u16 = 274;
 const k_ra8_fs_type_fat12: u8 = 12;
-const k_fw_fs_node_file: u8 = 1;
-const k_fw_fs_open_read: u8 = 0;
-const k_fw_fs_open_write_truncate: u8 = 1;
-const k_fw_fs_txn_create_new: u8 = 0;
-const k_fw_fs_cap_namespace: u32 = 1;
-const k_fw_fs_cap_stream: u32 = 2;
-const k_fw_fs_cap_atomic_replace: u32 = 16;
-const k_fw_fs_cap_durable_file_sync: u32 = 256;
-const k_fw_fs_cap_durable_directory_sync: u32 = 512;
-const k_fw_fs_cap_transactions: u32 = 1024;
-const k_fw_fs_cap_symlinks: u32 = 2048;
+const fw_fs_node_file: u8 = 1;
+const fw_fs_open_read: u8 = 0;
+const fw_fs_open_write_truncate: u8 = 1;
+const fw_fs_txn_create_new: u8 = 0;
+const fw_fs_cap_namespace: u32 = 1;
+const fw_fs_cap_stream: u32 = 2;
+const fw_fs_cap_atomic_replace: u32 = 16;
+const fw_fs_cap_durable_file_sync: u32 = 256;
+const fw_fs_cap_durable_directory_sync: u32 = 512;
+const fw_fs_cap_transactions: u32 = 1024;
+const fw_fs_cap_symlinks: u32 = 2048;
 
 const Ra8Err = u16;
 const Ra8FsMount = opaque {};
@@ -115,26 +116,26 @@ extern fn fw_fs_transaction_validate(transaction: *FwFsTransaction, validator: ?
 extern fn fw_fs_transaction_commit(transaction: *FwFsTransaction, out_published: *bool) callconv(.c) Ra8Err;
 extern fn fw_fs_transaction_abort(transaction: *FwFsTransaction) callconv(.c) Ra8Err;
 
-const k_payload = [_]u8{ 0x52, 0x41, 0x38, 0x2D, 0x56, 0x46, 0x53 };
-const k_staged = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };
-const k_dir = "/books";
-const k_file = "/books/a.bin";
-const k_leaf = "a.bin";
-const k_published = "/books/staged.bin";
-const k_escape = "/../escape";
-const k_mount_name = "ram";
+const payload = [_]u8{ 0x52, 0x41, 0x38, 0x2D, 0x56, 0x46, 0x53 };
+const staged_val = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };
+const dir = "/books";
+const file_val = "/books/a.bin";
+const leaf = "a.bin";
+const published_val = "/books/staged.bin";
+const escape = "/../escape";
+const mount_name_val = "ram";
 
-var s_disk: [k_disk_blocks * k_block_bytes]u8 = @splat(0);
-var s_file_work: [k_file_work]u8 align(8) = @splat(0);
-var s_dir_work: [k_dir_work]u8 align(8) = @splat(0);
-var s_txn_work: [k_txn_work]u8 align(8) = @splat(0);
-var s_blockdev: Ra8IoBlockdev = .{};
-var s_ram_state: [12]u8 align(4) = @splat(0);
-var s_backend: Ra8FsBackend = .{};
-var s_mount: ?*Ra8FsMount = null;
-var s_fs: FwFs = .{};
-var s_adapter: FwFsRa8VfsState = .{};
-var s_uart: Ra8IoStream = .{};
+var disk: [disk_blocks * block_bytes]u8 = @splat(0);
+var file_work_state: [file_work]u8 align(8) = @splat(0);
+var dir_work_state: [dir_work]u8 align(8) = @splat(0);
+var txn_work_state: [txn_work]u8 align(8) = @splat(0);
+var blockdev: Ra8IoBlockdev = .{};
+var ram_state: [12]u8 align(4) = @splat(0);
+var backend_state: Ra8FsBackend = .{};
+var mount_state: ?*Ra8FsMount = null;
+var fs_state: FwFs = .{};
+var adapter: FwFsRa8VfsState = .{};
+var uart: Ra8IoStream = .{};
 
 comptime {
     if (@sizeOf(FwFsCaps) != 40 or @sizeOf(FwFsNamespace) != 48 or @sizeOf(FwFs) != 184 or @sizeOf(FwFsStat) != 72 or @sizeOf(FwFsDirentValue) != 528) {
@@ -143,26 +144,26 @@ comptime {
 }
 
 fn printStr(text: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, text);
+    _ = ra8_io_stream_puts(&uart, text);
 }
 
 fn bindVolume() Ra8Err {
-    var err = ra8_io_blockdev_ram_init(&s_blockdev, &s_ram_state, &s_disk, k_disk_blocks, false);
+    var err = ra8_io_blockdev_ram_init(&blockdev, &ram_state, &disk, disk_blocks, false);
     if (err != k_ra8_ok) return err;
-    err = ra8_io_blockdev_as_fs_backend(&s_blockdev, &s_backend);
+    err = ra8_io_blockdev_as_fs_backend(&blockdev, &backend_state);
     if (err != k_ra8_ok) return err;
     const fmt = Ra8FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "PORT" };
-    err = ra8_fs_format(&s_backend, &fmt);
+    err = ra8_fs_format(&backend_state, &fmt);
     if (err != k_ra8_ok) return err;
-    err = ra8_fs_mount(&s_backend, &s_mount);
+    err = ra8_fs_mount(&backend_state, &mount_state);
     if (err != k_ra8_ok) return err;
     err = ra8_io_vfs_init();
     if (err != k_ra8_ok) return err;
-    const m = s_mount orelse return k_ra8_err_invalid_arg;
-    err = ra8_io_vfs_mount(k_mount_name, m);
+    const m = mount_state orelse return k_ra8_err_invalid_arg;
+    err = ra8_io_vfs_mount(mount_name_val, m);
     if (err != k_ra8_ok) return err;
-    const cfg = FwFsRa8VfsCfg{ .mount_name = k_mount_name, .mount = m };
-    return fw_fs_ra8_vfs_init(&s_fs, &s_adapter, &cfg);
+    const cfg = FwFsRa8VfsCfg{ .mount_name = mount_name_val, .mount = m };
+    return fw_fs_ra8_vfs_init(&fs_state, &adapter, &cfg);
 }
 
 fn isAligned(work: [*]const u8, alignment: u8) bool {
@@ -172,67 +173,63 @@ fn isAligned(work: [*]const u8, alignment: u8) bool {
 
 fn checkCaps() Ra8Err {
     var caps = FwFsCaps{};
-    const err = fw_fs_get_caps(&s_fs, &caps);
+    const err = fw_fs_get_caps(&fs_state, &caps);
     if (err != k_ra8_ok) return err;
-    const required = k_fw_fs_cap_namespace | k_fw_fs_cap_stream | k_fw_fs_cap_transactions;
-    const refused = k_fw_fs_cap_durable_file_sync | k_fw_fs_cap_durable_directory_sync | k_fw_fs_cap_atomic_replace | k_fw_fs_cap_symlinks;
+    const required = fw_fs_cap_namespace | fw_fs_cap_stream | fw_fs_cap_transactions;
+    const refused = fw_fs_cap_durable_file_sync | fw_fs_cap_durable_directory_sync | fw_fs_cap_atomic_replace | fw_fs_cap_symlinks;
     const honest = (caps.flags & required) == required and (caps.flags & refused) == 0;
-    const fits = caps.file_workspace_bytes <= k_file_work and caps.transaction_workspace_bytes <= k_txn_work and caps.directory_workspace_bytes <= k_dir_work;
-    const aligned = isAligned(&s_file_work, caps.file_workspace_align) and isAligned(&s_txn_work, caps.transaction_workspace_align) and isAligned(&s_dir_work, caps.directory_workspace_align);
+    const fits = caps.file_workspace_bytes <= file_work and caps.transaction_workspace_bytes <= txn_work and caps.directory_workspace_bytes <= dir_work;
+    const aligned = isAligned(&file_work_state, caps.file_workspace_align) and isAligned(&txn_work_state, caps.transaction_workspace_align) and isAligned(&dir_work_state, caps.directory_workspace_align);
     return if (honest and fits and aligned) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn roundTrip() Ra8Err {
-    @memset(&s_file_work, 0);
-    var err = fw_fs_mkdir(&s_fs.names, k_dir);
+    @memset(&file_work_state, 0);
+    var err = fw_fs_mkdir(&fs_state.names, dir);
     if (err != k_ra8_ok) return err;
     var file = FwFsFile{};
-    err = fw_fs_open(&s_fs.streams, k_file, k_fw_fs_open_write_truncate, &file, &s_file_work, s_file_work.len);
+    err = fw_fs_open(&fs_state.streams, file_val, fw_fs_open_write_truncate, &file, &file_work_state, file_work_state.len);
     if (err != k_ra8_ok) return err;
     var written: u32 = 0;
-    err = fw_fs_write(&file, &k_payload, k_payload.len, &written);
+    err = fw_fs_write(&file, &payload, payload.len, &written);
     const closed = fw_fs_close(&file);
     if (err != k_ra8_ok) return err;
     if (closed != k_ra8_ok) return closed;
-    if (written != k_payload.len) return k_ra8_err_invalid_arg;
+    if (written != payload.len) return k_ra8_err_invalid_arg;
 
-    err = fw_fs_open(&s_fs.streams, k_file, k_fw_fs_open_read, &file, &s_file_work, s_file_work.len);
+    err = fw_fs_open(&fs_state.streams, file_val, fw_fs_open_read, &file, &file_work_state, file_work_state.len);
     if (err != k_ra8_ok) return err;
-    var actual: [k_payload.len]u8 = @splat(0);
+    var actual: [payload.len]u8 = @splat(0);
     var got: u32 = 0;
     err = fw_fs_read(&file, &actual, actual.len, &got);
     const reclosed = fw_fs_close(&file);
     if (err != k_ra8_ok) return err;
     if (reclosed != k_ra8_ok) return reclosed;
-    if (got != k_payload.len) return k_ra8_err_invalid_arg;
-    for (actual, k_payload) |a, b| if (a != b) return k_ra8_err_invalid_arg;
+    if (got != payload.len) return k_ra8_err_invalid_arg;
+    for (actual, payload) |a, b| if (a != b) return k_ra8_err_invalid_arg;
     var stat = FwFsStat{};
-    err = fw_fs_stat(&s_fs.names, k_file, &stat);
+    err = fw_fs_stat(&fs_state.names, file_val, &stat);
     if (err != k_ra8_ok) return err;
-    return if (stat.exists and stat.type == k_fw_fs_node_file and stat.size_bytes == k_payload.len) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (stat.exists and stat.type == fw_fs_node_file and stat.size_bytes == payload.len) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn cstrEq(buf: []const u8, literal: []const u8) bool {
-    var i: usize = 0;
-    while (i < buf.len and buf[i] != 0) : (i += 1) {}
-    if (i != literal.len) return false;
-    for (buf[0..i], literal) |a, b| if (a != b) return false;
-    return true;
+    return std.mem.eql(u8, std.mem.sliceTo(buf, 0), literal);
 }
 
 fn walkDir() Ra8Err {
-    @memset(&s_dir_work, 0);
+    @memset(&dir_work_state, 0);
     var cursor = FwFsDir{};
-    var err = fw_fs_dir_open(&s_fs.names, k_dir, &cursor, &s_dir_work, s_dir_work.len);
+    var err = fw_fs_dir_open(&fs_state.names, dir, &cursor, &dir_work_state, dir_work_state.len);
     if (err != k_ra8_ok) return err;
     var matched: u32 = 0;
     var seen: u32 = 0;
-    while (seen < k_list_cap) : (seen += 1) {
+    while (seen < list_cap) : (seen += 1) {
         var entry = FwFsDirentValue{};
         var present = false;
         err = fw_fs_dir_next(&cursor, &entry, &present);
         if (err != k_ra8_ok or !present) break;
-        if (cstrEq(&entry.name, k_leaf)) matched += 1;
+        if (cstrEq(&entry.name, leaf)) matched += 1;
     }
     const closed = fw_fs_dir_close(&cursor);
     if (err != k_ra8_ok) return err;
@@ -241,23 +238,23 @@ fn walkDir() Ra8Err {
 }
 
 fn validateStage(_: ?*anyopaque, staged: *FwFsFile) callconv(.c) Ra8Err {
-    var actual: [k_staged.len]u8 = @splat(0);
+    var actual: [staged_val.len]u8 = @splat(0);
     var got: u32 = 0;
     const err = fw_fs_read(staged, &actual, actual.len, &got);
     if (err != k_ra8_ok) return err;
-    if (got != k_staged.len) return k_ra8_err_invalid_arg;
-    for (actual, k_staged) |a, b| if (a != b) return k_ra8_err_invalid_arg;
+    if (got != staged_val.len) return k_ra8_err_invalid_arg;
+    for (actual, staged_val) |a, b| if (a != b) return k_ra8_err_invalid_arg;
     return k_ra8_ok;
 }
 
 fn publishStaged() Ra8Err {
-    @memset(&s_txn_work, 0);
+    @memset(&txn_work_state, 0);
     var txn = FwFsTransaction{};
-    var err = fw_fs_transaction_begin(&s_fs.transactions, k_published, k_fw_fs_txn_create_new, &txn, &s_txn_work, s_txn_work.len);
+    var err = fw_fs_transaction_begin(&fs_state.transactions, published_val, fw_fs_txn_create_new, &txn, &txn_work_state, txn_work_state.len);
     if (err != k_ra8_ok) return err;
     var written: u32 = 0;
-    err = fw_fs_transaction_write(&txn, &k_staged, k_staged.len, &written);
-    if (err != k_ra8_ok or written != k_staged.len) {
+    err = fw_fs_transaction_write(&txn, &staged_val, staged_val.len, &written);
+    if (err != k_ra8_ok or written != staged_val.len) {
         _ = fw_fs_transaction_abort(&txn);
         return if (err != k_ra8_ok) err else k_ra8_err_invalid_arg;
     }
@@ -274,31 +271,31 @@ fn publishStaged() Ra8Err {
     }
     if (!published) return k_ra8_err_invalid_arg;
     var again = FwFsTransaction{};
-    if (fw_fs_transaction_begin(&s_fs.transactions, k_published, k_fw_fs_txn_create_new, &again, &s_txn_work, s_txn_work.len) == k_ra8_ok) {
+    if (fw_fs_transaction_begin(&fs_state.transactions, published_val, fw_fs_txn_create_new, &again, &txn_work_state, txn_work_state.len) == k_ra8_ok) {
         _ = fw_fs_transaction_abort(&again);
         return k_ra8_err_invalid_arg;
     }
     var stat = FwFsStat{};
-    err = fw_fs_stat(&s_fs.names, k_published, &stat);
+    err = fw_fs_stat(&fs_state.names, published_val, &stat);
     if (err != k_ra8_ok) return err;
-    return if (stat.exists and stat.size_bytes == k_staged.len) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (stat.exists and stat.size_bytes == staged_val.len) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn checkGuard() Ra8Err {
     var stat = FwFsStat{};
-    return if (fw_fs_stat(&s_fs.names, k_escape, &stat) == k_ra8_err_access_denied) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (fw_fs_stat(&fs_state.names, escape, &stat) == k_ra8_err_access_denied) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn unwind() Ra8Err {
-    var err = fw_fs_unlink(&s_fs.names, k_file);
+    var err = fw_fs_unlink(&fs_state.names, file_val);
     if (err != k_ra8_ok) return err;
-    err = fw_fs_unlink(&s_fs.names, k_published);
+    err = fw_fs_unlink(&fs_state.names, published_val);
     if (err != k_ra8_ok) return err;
-    err = ra8_io_vfs_unmount(k_mount_name);
+    err = ra8_io_vfs_unmount(mount_name_val);
     if (err != k_ra8_ok) return err;
-    const m = s_mount orelse return k_ra8_err_invalid_arg;
+    const m = mount_state orelse return k_ra8_err_invalid_arg;
     err = ra8_fs_unmount(m);
-    s_mount = null;
+    mount_state = null;
     return err;
 }
 
@@ -315,15 +312,15 @@ fn reportVerdict(label: [:0]const u8, err: Ra8Err, pass: *bool) void {
 
 pub fn main() void {
     ra8_log_init();
-    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_console_baud };
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = console_baud_val };
     var bout = Ra8BoardBringupOut{};
     const bringup_err = ra8_board_bringup(&bcfg, &bout);
-    _ = ra8_board_console_stream(&s_uart);
-    _ = ra8_io_log_attach(&s_uart);
+    _ = ra8_board_console_stream(&uart);
+    _ = ra8_io_log_attach(&uart);
     printStr("vfs_port_demo: boot\r\n");
     if (bringup_err != k_ra8_ok) {
         printStr("vfs_port_demo: bringup FAIL\r\n");
-        _ = ra8_sci_flush(k_uart_chan);
+        _ = ra8_sci_flush(uart_chan);
         while (true) {}
     }
     var pass = true;
@@ -338,6 +335,6 @@ pub fn main() void {
         reportVerdict("unwind", unwind(), &pass);
     }
     printStr(if (pass) "vfs_port_demo: ALL PASS\r\n" else "vfs_port_demo: ALL FAIL\r\n");
-    _ = ra8_sci_flush(k_uart_chan);
+    _ = ra8_sci_flush(uart_chan);
     while (true) {}
 }

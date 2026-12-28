@@ -4,9 +4,9 @@
 //! CPU1 (Cortex-M33 secondary core) image: blink LED1 forever.
 //! [Ring 1 / app] {World: NS}
 
-const k_blink_spins: u32 = 3000000;
-const k_port6_base: usize = 0x404000C0;
-const k_pin0_bit: u32 = 0;
+const blink_spins: u32 = 3000000;
+const port6_base: usize = 0x404000C0;
+const pin0_bit: u32 = 0;
 
 extern var g_ra8_ls_cpu1_stack_top: u32;
 extern var g_ra8_ls_cpu1_data_start: u32;
@@ -16,9 +16,9 @@ extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
 inline fn setPort6Pin0Output(high: bool) void {
-    const pcntr1: *volatile u32 = @ptrFromInt(k_port6_base);
-    const dir_bit: u32 = @as(u32, 1) << k_pin0_bit;
-    const out_bit: u32 = @as(u32, 1) << (16 + k_pin0_bit);
+    const pcntr1: *volatile u32 = @ptrFromInt(port6_base);
+    const dir_bit: u32 = @as(u32, 1) << pin0_bit;
+    const out_bit: u32 = @as(u32, 1) << (16 + pin0_bit);
     var v = pcntr1.* | dir_bit;
     if (high) {
         v |= out_bit;
@@ -32,7 +32,7 @@ fn cpu1Main() noreturn {
     var high = false;
     while (true) {
         var d: u32 = 0;
-        while (d < k_blink_spins) : (d += 1) {
+        while (d < blink_spins) : (d += 1) {
             asm volatile ("nop");
         }
         high = !high;

@@ -27,9 +27,9 @@ const k_ra8_lvd_negate_after_voltage: u8 = 0;
 const k_ra8_lvd_hysteresis_lvd: u8 = 0;
 const k_ra8_lvd_loco_div_8: u8 = 2;
 
-const k_lvd_demo_baud: u32 = 115200;
-const k_lvd_demo_period_ms: u32 = 1000;
-const k_lvd_demo_stab_ms: u32 = 1;
+const lvd_demo_baud: u32 = 115200;
+const lvd_demo_period_ms: u32 = 1000;
+const lvd_demo_stab_ms: u32 = 1;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
@@ -65,8 +65,8 @@ pub export var g_lvd_det: u32 = 0;
 pub export var g_lvd_cfg_err: u32 = 0;
 pub export var g_lvd_heartbeat: u32 = 0;
 
-const s_lvd_demo_ok_msg = "lvd: pvd1 thr=2.80V mon=above det=0 ok=Y\r\n";
-const s_lvd_demo_bad_msg = "lvd: pvd1 thr=2.80V mon=below ok=N\r\n";
+const lvd_demo_ok_msg = "lvd: pvd1 thr=2.80V mon=above det=0 ok=Y\r\n";
+const lvd_demo_bad_msg = "lvd: pvd1 thr=2.80V mon=below ok=N\r\n";
 
 fn writeVol(ptr: *u32, val: u32) void {
     @as(*volatile u32, @ptrCast(ptr)).* = val;
@@ -84,7 +84,7 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{
-        .console_baud = k_lvd_demo_baud,
+        .console_baud = lvd_demo_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out: Ra8BoardBringupOut = .{};
@@ -121,13 +121,13 @@ fn clearStartupDet() Ra8Err {
     return err;
 }
 
-fn sample(out_ok: *u8) Ra8Err {
+fn sample(out_ok: *bool) Ra8Err {
     var st: Ra8LvdStatus = .{};
     const err = ra8_lvd_get_status(k_ra8_lvd_ch1, &st);
     if (err != k_ra8_ok) return err;
     writeVol(&g_lvd_mon_above, if (st.above) 1 else 0);
     writeVol(&g_lvd_det, if (st.crossed) 1 else 0);
-    out_ok.* = if (st.above and !st.crossed) 1 else 0;
+    out_ok.* = st.above and !st.crossed;
     return k_ra8_ok;
 }
 
@@ -135,22 +135,22 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     if (configure() != k_ra8_ok) panicHalt();
-    core.time.delayMs(k_lvd_demo_stab_ms);
+    core.time.delayMs(lvd_demo_stab_ms);
     if (clearStartupDet() != k_ra8_ok) panicHalt();
 
     while (true) {
-        var ok: u8 = 0;
+        var ok = false;
         const err = sample(&ok);
-        const good: u32 = if (err == k_ra8_ok and ok != 0) 1 else 0;
-        writeVol(&g_lvd_ok, good);
-        if (good != 0) {
-            _ = board.console.write(s_lvd_demo_ok_msg);
+        const good = err == k_ra8_ok and ok;
+        writeVol(&g_lvd_ok, if (good) 1 else 0);
+        if (good) {
+            _ = board.console.write(lvd_demo_ok_msg);
             _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = board.console.write(s_lvd_demo_bad_msg);
+            _ = board.console.write(lvd_demo_bad_msg);
             _ = board.leds.toggle(k_ra8_board_led2);
         }
         writeVol(&g_lvd_heartbeat, readVol(&g_lvd_heartbeat) + 1);
-        core.time.delayMs(k_lvd_demo_period_ms);
+        core.time.delayMs(lvd_demo_period_ms);
     }
 }

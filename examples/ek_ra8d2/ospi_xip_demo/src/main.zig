@@ -8,30 +8,30 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
 
-const k_baud: u32 = 115200;
+const baud: u32 = 115200;
 const k_ra8_ok_u16: u16 = 0;
 const k_ra8_ok_u32: u32 = 0;
-const k_xspi_inst: u8 = 0;
-const k_xspi_lio_1s1s1s: u16 = 0;
-const k_board_led1: u8 = 0;
-const k_bringup_led1: u32 = 1;
+const xspi_inst: u8 = 0;
+const xspi_lio_1s1s1s: u16 = 0;
+const board_led1: u8 = 0;
+const bringup_led1: u32 = 1;
 
-const k_xip_flash_off: u32 = 0x0020_0000;
-const k_xip_win_base: usize = 0x9000_0000;
-const k_xip_win_size: u32 = 0x0400_0000;
-const k_xip_fn_addr: usize = k_xip_win_base + k_xip_flash_off;
-const k_xip_fn_limit: usize = k_xip_fn_addr + 0x1000;
-const k_mram_base: usize = 0x0200_0000;
-const k_mram_limit: usize = 0x0210_0000;
+const xip_flash_off: u32 = 0x0020_0000;
+const xip_win_base: usize = 0x9000_0000;
+const xip_win_size: u32 = 0x0400_0000;
+const xip_fn_addr: usize = xip_win_base + xip_flash_off;
+const xip_fn_limit: usize = xip_fn_addr + 0x1000;
+const mram_base: usize = 0x0200_0000;
+const mram_limit: usize = 0x0210_0000;
 
-const k_xip_magic: u32 = 0x5849_5031; // "XIP1"
-const k_xip_version: u32 = 1;
-const k_xip_code_words: usize = 12;
-const k_xip_code_bytes: usize = k_xip_code_words * 2;
-const k_xip_image_bytes: usize = k_xip_code_bytes + 16;
+const xip_magic: u32 = 0x5849_5031; // "XIP1"
+const xip_version: u32 = 1;
+const xip_code_words: usize = 12;
+const xip_code_bytes: usize = xip_code_words * 2;
+const xip_image_bytes: usize = xip_code_bytes + 16;
 
-const k_xip_seed: u32 = 0x1357_2468;
-const k_xip_iters: u32 = 64;
+const xip_seed: u32 = 0x1357_2468;
+const xip_iters: u32 = 64;
 
 comptime {
     const Regs = hal.regs.ospi.r_xspi_regs_t;
@@ -41,15 +41,15 @@ comptime {
 }
 
 // CMCFG0CS1: FFMT=0 (Normal), ADDSIZE=2 (3-byte address in bits [3:2]).
-const k_cmcfg0cs1_3byte: u32 = 2 << 2;
+const cmcfg0cs1_3byte: u32 = 2 << 2;
 // CMCFG1CS1: RDCMD[15:8]=0x03 (1S READ), RDLATE[20:16]=0 dummy cycles.
-const k_cmcfg1cs1_read03: u32 = 0x03 << 8;
-const k_bmctl0_read_only: u32 = 0x55;
+const cmcfg1cs1_read03: u32 = 0x03 << 8;
+const bmctl0_read_only: u32 = 0x55;
 
-const k_mpu_region_ospi: u8 = 5;
-const k_mpu_perm_ro: u8 = 1;
-const k_mpu_share_non: u8 = 0;
-const k_mpu_attr_normal_wb: u8 = 0;
+const mpu_region_ospi: u8 = 5;
+const mpu_perm_ro: u8 = 1;
+const mpu_share_non: u8 = 0;
+const mpu_attr_normal_wb: u8 = 0;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -64,7 +64,7 @@ const XipKernelFn = *const fn (seed: u32, iters: u32, out_pc: *u32) callconv(.c)
 //   loop: cmp r1,#0; beq.n done; lsls r3,r0,#3; adds r0,r0,r1;
 //         eors r0,r3; adds r0,#29; subs r1,#1; b.n loop
 //   done: bx lr
-const k_xip_code align(4) = [k_xip_code_words]u16{
+const xip_code align(4) = [xip_code_words]u16{
     0x467B, 0x6013, 0xBF00, 0x2900,
     0xD005, 0x00C3, 0x1840, 0x4058,
     0x301D, 0x3901, 0xE7F7, 0x4770,
@@ -139,24 +139,24 @@ fn expectedResult(seed: u32, iters: u32) u32 {
     return val;
 }
 
-fn buildExpectedImage(out: *[k_xip_image_bytes]u8) void {
+fn buildExpectedImage(out: *[xip_image_bytes]u8) void {
     var i: usize = 0;
-    while (i < k_xip_code_words) : (i += 1) {
-        std.mem.writeInt(u16, out[i * 2 ..][0..2], k_xip_code[i], .little);
+    while (i < xip_code_words) : (i += 1) {
+        std.mem.writeInt(u16, out[i * 2 ..][0..2], xip_code[i], .little);
     }
-    std.mem.writeInt(u32, out[k_xip_code_bytes..][0..4], k_xip_magic, .little);
-    std.mem.writeInt(u32, out[k_xip_code_bytes + 4 ..][0..4], k_xip_version, .little);
-    std.mem.writeInt(u32, out[k_xip_code_bytes + 8 ..][0..4], k_xip_code_bytes, .little);
-    const crc = std.hash.Crc32.hash(out[0 .. k_xip_code_bytes + 12]);
-    std.mem.writeInt(u32, out[k_xip_code_bytes + 12 ..][0..4], crc, .little);
+    std.mem.writeInt(u32, out[xip_code_bytes..][0..4], xip_magic, .little);
+    std.mem.writeInt(u32, out[xip_code_bytes + 4 ..][0..4], xip_version, .little);
+    std.mem.writeInt(u32, out[xip_code_bytes + 8 ..][0..4], xip_code_bytes, .little);
+    const crc = std.hash.Crc32.hash(out[0 .. xip_code_bytes + 12]);
+    std.mem.writeInt(u32, out[xip_code_bytes + 12 ..][0..4], crc, .little);
 }
 
 fn ensureFlashPayload(cold_out: *u32) bool {
-    var expected: [k_xip_image_bytes]u8 = undefined;
-    var flash_buf: [k_xip_image_bytes]u8 = undefined;
+    var expected: [xip_image_bytes]u8 = undefined;
+    var flash_buf: [xip_image_bytes]u8 = undefined;
     buildExpectedImage(&expected);
 
-    const r_err = hal.abi.ra8_xspi_flash_read(k_xspi_inst, k_xip_flash_off, &flash_buf, k_xip_image_bytes);
+    const r_err = hal.abi.ra8_xspi_flash_read(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
     if (r_err != k_ra8_ok_u16) {
         failMsg("flash_read", r_err);
         return false;
@@ -167,17 +167,17 @@ fn ensureFlashPayload(cold_out: *u32) bool {
     }
     cold_out.* = 0;
 
-    const e_err = hal.abi.ra8_xspi_flash_erase_sector(k_xspi_inst, k_xip_flash_off);
+    const e_err = hal.abi.ra8_xspi_flash_erase_sector(xspi_inst, xip_flash_off);
     if (e_err != k_ra8_ok_u16) {
         failMsg("flash_erase", e_err);
         return false;
     }
-    const p_err = hal.abi.ra8_xspi_flash_program(k_xspi_inst, k_xip_flash_off, &expected, k_xip_image_bytes);
+    const p_err = hal.abi.ra8_xspi_flash_program(xspi_inst, xip_flash_off, &expected, xip_image_bytes);
     if (p_err != k_ra8_ok_u16) {
         failMsg("flash_program", p_err);
         return false;
     }
-    const v_err = hal.abi.ra8_xspi_flash_read(k_xspi_inst, k_xip_flash_off, &flash_buf, k_xip_image_bytes);
+    const v_err = hal.abi.ra8_xspi_flash_read(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
     if (v_err != k_ra8_ok_u16 or !std.mem.eql(u8, &flash_buf, &expected)) {
         failMsg("flash_verify", v_err);
         return false;
@@ -192,15 +192,15 @@ fn configureMpuForOspiXip() bool {
         return false;
     }
     const region = MpuRegion{
-        .base = k_xip_win_base,
-        .size = k_xip_win_size,
-        .priv = k_mpu_perm_ro,
-        .unpriv = k_mpu_perm_ro,
+        .base = xip_win_base,
+        .size = xip_win_size,
+        .priv = mpu_perm_ro,
+        .unpriv = mpu_perm_ro,
         .executable = true,
-        .shareable = k_mpu_share_non,
-        .attr_idx = k_mpu_attr_normal_wb,
+        .shareable = mpu_share_non,
+        .attr_idx = mpu_attr_normal_wb,
     };
-    const set_err = mpu.abi.ra8_mpu_set_region(k_mpu_region_ospi, &region);
+    const set_err = mpu.abi.ra8_mpu_set_region(mpu_region_ospi, &region);
     if (set_err != k_ra8_ok_u16) {
         failMsg("mpu_ospi", set_err);
         return false;
@@ -214,24 +214,24 @@ fn configureMpuForOspiXip() bool {
 }
 
 fn enterOspiMemoryMappedRead() bool {
-    const xspi = hal.regs.ospi.ra8_xspi(k_xspi_inst) orelse return false;
+    const xspi = hal.regs.ospi.ra8_xspi(xspi_inst) orelse return false;
 
     xspi.CMCTLCH[0] = 0;
     xspi.CMCTLCH[1] = 0;
-    xspi.CMCFGCS[4] = k_cmcfg0cs1_3byte;
-    xspi.CMCFGCS[5] = k_cmcfg1cs1_read03;
-    xspi.BMCTL0 = k_bmctl0_read_only;
+    xspi.CMCFGCS[4] = cmcfg0cs1_3byte;
+    xspi.CMCFGCS[5] = cmcfg1cs1_read03;
+    xspi.BMCTL0 = bmctl0_read_only;
     _ = xspi.BMCTL0;
     asm volatile ("dsb sy\nisb sy" ::: .{ .memory = true });
 
-    const first_word = @as(*const volatile u32, @ptrFromInt(k_xip_fn_addr)).*;
-    const want_word = @as(u32, k_xip_code[0]) | (@as(u32, k_xip_code[1]) << 16);
+    const first_word = @as(*const volatile u32, @ptrFromInt(xip_fn_addr)).*;
+    const want_word = @as(u32, xip_code[0]) | (@as(u32, xip_code[1]) << 16);
     if (first_word != want_word) {
         failMsg("memmap_word0", first_word);
         return false;
     }
-    const magic_word = @as(*const volatile u32, @ptrFromInt(k_xip_fn_addr + k_xip_code_bytes)).*;
-    if (magic_word != k_xip_magic) {
+    const magic_word = @as(*const volatile u32, @ptrFromInt(xip_fn_addr + xip_code_bytes)).*;
+    if (magic_word != xip_magic) {
         failMsg("memmap_magic", magic_word);
         return false;
     }
@@ -241,35 +241,35 @@ fn enterOspiMemoryMappedRead() bool {
 fn measureKernel(fn_addr: usize, out_pc: *u32, out_cyc: *u32) u32 {
     const f: XipKernelFn = @ptrFromInt(fn_addr | 1);
     ra8_dwt_cyccnt_reset();
-    const res = f(k_xip_seed, k_xip_iters, out_pc);
+    const res = f(xip_seed, xip_iters, out_pc);
     out_cyc.* = ra8_dwt_cyccnt_read();
     return res;
 }
 
 fn runXipChecks(report: *RunReport) bool {
-    const want = expectedResult(k_xip_seed, k_xip_iters);
+    const want = expectedResult(xip_seed, xip_iters);
     var mram_pc: u32 = 0;
     var xip_pc_off: u32 = 0;
     var xip_pc_warm: u32 = 0;
     var xip_pc_on: u32 = 0;
 
     hal.sys.cache.ra8_cache_icache_disable();
-    const mram_res = measureKernel(@intFromPtr(&k_xip_code), &mram_pc, &report.mram_cyc);
-    if (mram_res != want or mram_pc < k_mram_base or mram_pc >= k_mram_limit) {
+    const mram_res = measureKernel(@intFromPtr(&xip_code), &mram_pc, &report.mram_cyc);
+    if (mram_res != want or mram_pc < mram_base or mram_pc >= mram_limit) {
         failMsg("mram_exec", mram_pc);
         return false;
     }
 
-    const xip_res_off = measureKernel(k_xip_fn_addr, &xip_pc_off, &report.xip_off_cyc);
-    if (xip_res_off != want or xip_pc_off < k_xip_fn_addr or xip_pc_off >= k_xip_fn_limit) {
+    const xip_res_off = measureKernel(xip_fn_addr, &xip_pc_off, &report.xip_off_cyc);
+    if (xip_res_off != want or xip_pc_off < xip_fn_addr or xip_pc_off >= xip_fn_limit) {
         failMsg("xip_icache_off", xip_pc_off);
         return false;
     }
 
     hal.sys.cache.ra8_cache_icache_enable();
     var fill_cyc: u32 = 0;
-    const xip_res_warm = measureKernel(k_xip_fn_addr, &xip_pc_warm, &fill_cyc);
-    const xip_res_on = measureKernel(k_xip_fn_addr, &xip_pc_on, &report.xip_on_cyc);
+    const xip_res_warm = measureKernel(xip_fn_addr, &xip_pc_warm, &fill_cyc);
+    const xip_res_on = measureKernel(xip_fn_addr, &xip_pc_on, &report.xip_on_cyc);
     if (xip_res_warm != want or xip_res_on != want or xip_pc_on != xip_pc_off) {
         failMsg("xip_icache_on", xip_pc_on);
         return false;
@@ -279,7 +279,7 @@ fn runXipChecks(report: *RunReport) bool {
 }
 
 fn initBoardAndOspi() bool {
-    const cfg = BringupCfg{ .console_baud = k_baud, .leds_mask = k_bringup_led1 };
+    const cfg = BringupCfg{ .console_baud = baud, .leds_mask = bringup_led1 };
     var rates = BringupOut{};
     if (board.bringup.run(&cfg, &rates) != k_ra8_ok_u32) return false;
     ra8_dwt_cyccnt_enable();
@@ -290,13 +290,13 @@ fn initBoardAndOspi() bool {
         failMsg("xspi_pins", pin_err);
         return false;
     }
-    const init_err = hal.abi.ra8_xspi_init(k_xspi_inst, k_xspi_lio_1s1s1s);
+    const init_err = hal.abi.ra8_xspi_init(xspi_inst, xspi_lio_1s1s1s);
     if (init_err != k_ra8_ok_u16) {
         failMsg("xspi_init", init_err);
         return false;
     }
     var jedec_id: u32 = 0;
-    const id_err = hal.abi.ra8_xspi_flash_read_id(k_xspi_inst, &jedec_id);
+    const id_err = hal.abi.ra8_xspi_flash_read_id(xspi_inst, &jedec_id);
     if (id_err != k_ra8_ok_u16 or jedec_id == 0 or jedec_id == 0x00FF_FFFF) {
         failMsg("jedec_id", jedec_id);
         return false;
@@ -328,6 +328,6 @@ pub fn main() void {
     if (!runXipChecks(&report)) haltForever();
 
     emitPassBanner(&report);
-    _ = board.leds.toggle(k_board_led1);
+    _ = board.leds.toggle(board_led1);
     haltForever();
 }

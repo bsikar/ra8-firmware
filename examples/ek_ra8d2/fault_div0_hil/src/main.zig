@@ -8,11 +8,11 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = 0;
-const k_fd_uart_baud: u32 = 115_200;
-const k_fd_dividend: u32 = 100;
-const k_fd_divisor: u32 = 0;
-const k_fd_scb_ccr_addr: usize = 0xE000_ED14;
-const k_fd_ccr_div_0_trp: u32 = 1 << 4;
+const fd_uart_baud: u32 = 115_200;
+const fd_dividend: u32 = 100;
+const fd_divisor: u32 = 0;
+const fd_scb_ccr_addr: usize = 0xE000_ED14;
+const fd_ccr_div_0_trp: u32 = 1 << 4;
 
 const msg_boot = "fault-div0: boot\r\n";
 const msg_fail = "fault-div0: FAIL init\r\n";
@@ -21,8 +21,8 @@ const msg_unarmed = "fault-div0: FAIL trap not armed\r\n";
 const msg_survived = "fault-div0: survived divide quotient=";
 const msg_emu_tail = " (trap not modelled -- ra8_emulator)\r\n";
 
-var s_fd_dividend: u32 = k_fd_dividend;
-var s_fd_divisor: u32 = k_fd_divisor;
+var fd_dividend_state: u32 = fd_dividend;
+var fd_divisor_state: u32 = fd_divisor;
 
 export var g_fd_quotient: u32 = 0;
 export var g_fd_heartbeat: u32 = 0;
@@ -69,7 +69,7 @@ fn printUint(value_in: u32) void {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .console_baud = k_fd_uart_baud };
+    const bringup_cfg = BringupCfg{ .console_baud = fd_uart_baud };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         panicHalt(msg_fail);
@@ -82,15 +82,15 @@ pub fn main() void {
     core.log.setByteSink(logSink, null);
     printStr(msg_boot);
 
-    const ccr = @as(*const volatile u32, @ptrFromInt(k_fd_scb_ccr_addr)).*;
-    if ((ccr & k_fd_ccr_div_0_trp) == 0) {
+    const ccr = @as(*const volatile u32, @ptrFromInt(fd_scb_ccr_addr)).*;
+    if ((ccr & fd_ccr_div_0_trp) == 0) {
         panicHalt(msg_unarmed);
     }
     printStr(msg_armed);
 
     // Emit raw UDIV so Zig runtime safety checks never mask the hardware fault.
-    const num = @as(*const volatile u32, &s_fd_dividend).*;
-    const den = @as(*const volatile u32, &s_fd_divisor).*;
+    const num = @as(*const volatile u32, &fd_dividend_state).*;
+    const den = @as(*const volatile u32, &fd_divisor_state).*;
     const quotient = asm volatile ("udiv %[q], %[a], %[b]"
         : [q] "=r" (-> u32),
         : [a] "r" (num),

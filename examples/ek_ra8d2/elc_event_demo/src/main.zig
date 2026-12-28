@@ -13,11 +13,11 @@ const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_led2: u8 = 1;
 const k_ra8_elc_event_icu_irq0: u16 = 0x001;
 
-const k_elc_demo_baud: u32 = 115200;
-const k_elc_demo_period_ms: u32 = 1000;
-const k_elc_demo_slot: u8 = 0;
-const k_elc_demo_sw_event_idx: u8 = 0;
-const k_elc_demo_print_buf: usize = 48;
+const elc_demo_baud: u32 = 115200;
+const elc_demo_period_ms: u32 = 1000;
+const elc_demo_slot: u8 = 0;
+const elc_demo_sw_event_idx: u8 = 0;
+const elc_demo_print_buf: usize = 48;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 
@@ -30,11 +30,11 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_elc_demo_baud };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = elc_demo_baud };
     var out = Ra8BoardBringupOut{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
     if (hal.sys.elc.ra8_elc_init() != k_ra8_ok) panicHalt();
-    if (hal.sys.elc.ra8_elc_link(k_elc_demo_slot, k_ra8_elc_event_icu_irq0) != k_ra8_ok) panicHalt();
+    if (hal.sys.elc.ra8_elc_link(elc_demo_slot, k_ra8_elc_event_icu_irq0) != k_ra8_ok) panicHalt();
     if (board.leds.init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
     if (board.leds.init(k_ra8_board_led2) != k_ra8_ok) panicHalt();
 }
@@ -58,7 +58,7 @@ fn uintToDec(buf: [*]u8, val_in: u32) usize {
     return n;
 }
 
-fn formatLine(out: *[k_elc_demo_print_buf]u8, enabled: bool, trig_count: u32) usize {
+fn formatLine(out: *[elc_demo_print_buf]u8, enabled: bool, trig_count: u32) usize {
     const prefix = "elc: en=";
     const mid = " trig=";
     const suffix = "\r\n";
@@ -81,7 +81,7 @@ pub fn main() void {
 
     var trig_count: u32 = 0;
     while (true) {
-        if (hal.sys.elc.ra8_elc_software_trigger(k_elc_demo_sw_event_idx) != k_ra8_ok) {
+        if (hal.sys.elc.ra8_elc_software_trigger(elc_demo_sw_event_idx) != k_ra8_ok) {
             _ = board.leds.on(k_ra8_board_led2);
             const trig_fail = "elc: FAIL trigger\r\n";
             _ = board.console.write(trig_fail);
@@ -94,11 +94,11 @@ pub fn main() void {
             const enabled_fail = "elc: FAIL is_enabled\r\n";
             _ = board.console.write(enabled_fail);
         }
-        var out: [k_elc_demo_print_buf]u8 = @splat(0);
+        var out: [elc_demo_print_buf]u8 = @splat(0);
         const len = formatLine(&out, enabled, trig_count);
         if (board.console.write(out[0..len]) != k_ra8_ok) break;
         if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        core.time.delayMs(k_elc_demo_period_ms);
+        core.time.delayMs(elc_demo_period_ms);
     }
     panicHalt();
 }

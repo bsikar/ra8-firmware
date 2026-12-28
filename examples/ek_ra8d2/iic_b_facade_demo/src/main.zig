@@ -16,22 +16,22 @@ const k_ra8_i3c_mode_i2c: u8 = 1;
 const k_ra8_i3c_peripheral_status_rx_full: u8 = 2;
 const k_ra8_i3c_peripheral_status_tx_empty: u8 = 4;
 
-const k_iic_baud: u32 = 115200;
-const k_iic_bus_hz: u32 = 100000;
-const k_iic_period_ms: u32 = 1000;
-const k_iic_channel: u8 = 0;
-const k_iic_ctrl_addr_7b: u8 = 0x5D;
-const k_iic_periph_addr_7b: u8 = 0x42;
-const k_iic_prod_ptr_hi: u8 = 0x81;
-const k_iic_prod_ptr_lo: u8 = 0x40;
-const k_iic_ptr_len: usize = 2;
-const k_iic_prod_len: usize = 4;
-const k_iic_periph_rounds: u32 = 4;
-const k_iic_periph_poll_max: u32 = 4000;
-const k_iic_nib_shift: u3 = 4;
-const k_iic_nib_mask: u8 = 0x0F;
-const k_iic_dec_ten: u32 = 10;
-const k_iic_dec_digits: usize = 5;
+const iic_baud: u32 = 115200;
+const iic_bus_hz: u32 = 100000;
+const iic_period_ms: u32 = 1000;
+const iic_channel: u8 = 0;
+const iic_ctrl_addr_7b: u8 = 0x5D;
+const iic_periph_addr_7b: u8 = 0x42;
+const iic_prod_ptr_hi: u8 = 0x81;
+const iic_prod_ptr_lo: u8 = 0x40;
+const iic_ptr_len: usize = 2;
+const iic_prod_len: usize = 4;
+const iic_periph_rounds: u32 = 4;
+const iic_periph_poll_max: u32 = 4000;
+const iic_nib_shift: u3 = 4;
+const iic_nib_mask: u8 = 0x0F;
+const iic_dec_ten: u32 = 10;
+const iic_dec_digits: usize = 5;
 
 const CtrlResult = enum(u8) { ok = 0, nak = 1, idle = 2 };
 const SvcResult = enum(u8) { none = 0, rx = 1, tx = 2 };
@@ -53,18 +53,18 @@ extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: *u8) callconv(.c) u16
 extern fn ra8_i3c_peripheral_receive(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_send(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
 
-var s_iic_bus: I2cBus = .{};
+var iic_bus: I2cBus = .{};
 
-const k_msg_boot = "iic_b facade: boot\r\n";
-const k_msg_fail = "iic_b facade: FAIL init\r\n";
-const k_msg_open = "iic_b facade: FAIL open\r\n";
-const k_msg_up = "iic_b facade: up ctrl=";
-const k_msg_id0 = " id0=0x";
-const k_msg_peri = " periph=";
-const k_msg_eol = "\r\n";
-const k_tok_ok = "OK";
-const k_tok_nak = "NAK";
-const k_tok_idle = "IDLE";
+const msg_boot = "iic_b facade: boot\r\n";
+const msg_fail = "iic_b facade: FAIL init\r\n";
+const msg_open = "iic_b facade: FAIL open\r\n";
+const msg_up = "iic_b facade: up ctrl=";
+const msg_id0 = " id0=0x";
+const msg_peri = " periph=";
+const msg_eol = "\r\n";
+const tok_ok = "OK";
+const tok_nak = "NAK";
+const tok_idle = "IDLE";
 
 fn iicPrint(msg: []const u8) void {
     _ = board.console.write(msg);
@@ -79,23 +79,23 @@ fn iicPanicHalt(msg: []const u8) noreturn {
 }
 
 fn iicPrintHexByte(value: u8) void {
-    const k_hex = "0123456789ABCDEF";
-    const pair = [2]u8{ k_hex[(value >> k_iic_nib_shift) & k_iic_nib_mask], k_hex[value & k_iic_nib_mask] };
+    const hex = "0123456789ABCDEF";
+    const pair = [2]u8{ hex[(value >> iic_nib_shift) & iic_nib_mask], hex[value & iic_nib_mask] };
     iicPrint(&pair);
 }
 
 fn iicPrintDec(value_in: u32) void {
     var value = value_in;
-    var buf: [k_iic_dec_digits]u8 = undefined;
+    var buf: [iic_dec_digits]u8 = undefined;
     var n: usize = 0;
     if (value == 0) {
         buf[n] = '0';
         n += 1;
     }
-    while (value > 0 and n < k_iic_dec_digits) {
-        buf[n] = @as(u8, @intCast('0' + (value % k_iic_dec_ten)));
+    while (value > 0 and n < iic_dec_digits) {
+        buf[n] = @as(u8, @intCast('0' + (value % iic_dec_ten)));
         n += 1;
-        value /= k_iic_dec_ten;
+        value /= iic_dec_ten;
     }
     var i: usize = 0;
     while (i < n) : (i += 1) iicPrint(buf[n - 1 - i .. n - i]);
@@ -113,39 +113,39 @@ fn periphActed(mask: u8) bool {
 
 fn servicePeriph(last_byte: *u8, out_svc: *SvcResult) u16 {
     var mask: u8 = 0;
-    if (ra8_i3c_peripheral_status(k_iic_channel, &mask) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_i3c_peripheral_status(iic_channel, &mask) != k_ra8_ok) return k_ra8_err_hw_error;
     out_svc.* = .none;
     if (!periphActed(mask)) return k_ra8_ok;
     if ((mask & k_ra8_i3c_peripheral_status_rx_full) != 0) {
         var b: u8 = 0;
-        if (ra8_i3c_peripheral_receive(k_iic_channel, @ptrCast(&b), 1) != k_ra8_ok) return k_ra8_err_hw_error;
+        if (ra8_i3c_peripheral_receive(iic_channel, @ptrCast(&b), 1) != k_ra8_ok) return k_ra8_err_hw_error;
         last_byte.* = b;
         out_svc.* = .rx;
     }
     if ((mask & k_ra8_i3c_peripheral_status_tx_empty) != 0) {
-        if (ra8_i3c_peripheral_send(k_iic_channel, @ptrCast(last_byte), 1) != k_ra8_ok) return k_ra8_err_hw_error;
+        if (ra8_i3c_peripheral_send(iic_channel, @ptrCast(last_byte), 1) != k_ra8_ok) return k_ra8_err_hw_error;
         out_svc.* = .tx;
     }
     return k_ra8_ok;
 }
 
 fn controllerPhase(out_id0: *u8) CtrlResult {
-    const ptr = [k_iic_ptr_len]u8{ k_iic_prod_ptr_hi, k_iic_prod_ptr_lo };
-    var id: [k_iic_prod_len]u8 = @splat(0);
-    const err = io.abi.ra8_io_i2c_bus_transfer(&s_iic_bus, k_iic_ctrl_addr_7b, &ptr, k_iic_ptr_len, &id, k_iic_prod_len);
+    const ptr = [iic_ptr_len]u8{ iic_prod_ptr_hi, iic_prod_ptr_lo };
+    var id: [iic_prod_len]u8 = @splat(0);
+    const err = io.abi.ra8_io_i2c_bus_transfer(&iic_bus, iic_ctrl_addr_7b, &ptr, iic_ptr_len, &id, iic_prod_len);
     const result = classifyCtrl(err);
     out_id0.* = if (result == .ok) id[0] else 0;
     return result;
 }
 
 fn peripheralPhase() u32 {
-    const cfg = I3cPeripheralCfg{ .peripheral_addr_7b = k_iic_periph_addr_7b, .general_call = 0 };
-    if (ra8_i3c_peripheral_open(k_iic_channel, &cfg) != k_ra8_ok) return 0;
+    const cfg = I3cPeripheralCfg{ .peripheral_addr_7b = iic_periph_addr_7b, .general_call = 0 };
+    if (ra8_i3c_peripheral_open(iic_channel, &cfg) != k_ra8_ok) return 0;
     var last: u8 = 0;
     var have_rx = false;
     var rounds: u32 = 0;
     var i: u32 = 0;
-    while (i < k_iic_periph_poll_max and rounds < k_iic_periph_rounds) : (i += 1) {
+    while (i < iic_periph_poll_max and rounds < iic_periph_rounds) : (i += 1) {
         var svc: SvcResult = .none;
         if (servicePeriph(&last, &svc) != k_ra8_ok) break;
         if (svc == .rx) {
@@ -159,39 +159,39 @@ fn peripheralPhase() u32 {
 }
 
 fn printBanner(result: CtrlResult, id0: u8, rounds: u32) void {
-    iicPrint(k_msg_up);
+    iicPrint(msg_up);
     switch (result) {
-        .ok => iicPrint(k_tok_ok),
-        .nak => iicPrint(k_tok_nak),
-        .idle => iicPrint(k_tok_idle),
+        .ok => iicPrint(tok_ok),
+        .nak => iicPrint(tok_nak),
+        .idle => iicPrint(tok_idle),
     }
-    iicPrint(k_msg_id0);
+    iicPrint(msg_id0);
     iicPrintHexByte(id0);
-    iicPrint(k_msg_peri);
+    iicPrint(msg_peri);
     iicPrintDec(rounds);
-    iicPrint(k_msg_eol);
+    iicPrint(msg_eol);
 }
 
 fn setupOrHalt() u32 {
-    const cfg = BringupCfg{ .console_baud = k_iic_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .console_baud = iic_baud, .leds_mask = k_ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) iicPanicHalt(k_msg_fail);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) iicPanicHalt(msg_fail);
     return out.pclka_hz;
 }
 
 pub fn main() void {
     const pclka_hz = setupOrHalt();
     hal.isr.enableGlobals();
-    iicPrint(k_msg_boot);
-    const iic_cfg = I3cCfg{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = k_iic_bus_hz, .pclka_hz = pclka_hz };
-    if (hal.abi.ra8_i3c_init(k_iic_channel, &iic_cfg) != k_ra8_ok) iicPanicHalt(k_msg_open);
-    if (io.abi.ra8_io_i2c_bus_bind_i3c(&s_iic_bus, k_iic_channel) != k_ra8_ok) iicPanicHalt(k_msg_open);
+    iicPrint(msg_boot);
+    const iic_cfg = I3cCfg{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = iic_bus_hz, .pclka_hz = pclka_hz };
+    if (hal.abi.ra8_i3c_init(iic_channel, &iic_cfg) != k_ra8_ok) iicPanicHalt(msg_open);
+    if (io.abi.ra8_io_i2c_bus_bind_i3c(&iic_bus, iic_channel) != k_ra8_ok) iicPanicHalt(msg_open);
     var id0: u8 = 0;
     const ctrl = controllerPhase(&id0);
     const periph = peripheralPhase();
     while (true) {
         printBanner(ctrl, id0, periph);
         _ = board.leds.toggle(k_ra8_board_led1);
-        core.time.delayMs(k_iic_period_ms);
+        core.time.delayMs(iic_period_ms);
     }
 }

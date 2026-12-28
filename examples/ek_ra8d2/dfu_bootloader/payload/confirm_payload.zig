@@ -16,14 +16,14 @@ const k_ra8_err_validation_failed: u16 = 0x501;
 const k_ra8_dfu_run_base: usize = 0x2202_0000;
 const k_ra8_wdt0: u32 = 0;
 
-const k_confirm_probe_sentinel: usize = 0x2201_0000;
-const k_confirm_probe_counter: usize = 0x2201_0004;
-const k_confirm_probe_err: usize = 0x2201_0008;
+const confirm_probe_sentinel: usize = 0x2201_0000;
+const confirm_probe_counter: usize = 0x2201_0004;
+const confirm_probe_err: usize = 0x2201_0008;
 
-const k_confirm_sentinel_ok: u32 = 0xC0DF_124D;
-const k_confirm_sentinel_fail: u32 = 0xFA11_DEAD;
-const k_confirm_scratch_seed: u32 = 0xA55A_5AA5;
-const k_confirm_stack_align: u32 = 0x7;
+const confirm_sentinel_ok: u32 = 0xC0DF_124D;
+const confirm_sentinel_fail: u32 = 0xFA11_DEAD;
+const confirm_scratch_seed: u32 = 0xA55A_5AA5;
+const confirm_stack_align: u32 = 0x7;
 
 extern var g_ra8_ls_stack_top: u32;
 extern var g_payload_sbss: u32;
@@ -47,13 +47,13 @@ fn payloadSelfTest() bool {
         return false;
     }
     const sp_val: u32 = @truncate(@intFromPtr(&pc_hint));
-    if ((sp_val & k_confirm_stack_align) != 0) {
+    if ((sp_val & confirm_stack_align) != 0) {
         return false;
     }
     var scratch: u32 = undefined;
     const scratch_ptr: *volatile u32 = &scratch;
-    scratch_ptr.* = k_confirm_scratch_seed;
-    if ((scratch_ptr.* ^ k_confirm_scratch_seed) != 0) {
+    scratch_ptr.* = confirm_scratch_seed;
+    if ((scratch_ptr.* ^ confirm_scratch_seed) != 0) {
         return false;
     }
     return true;
@@ -78,14 +78,14 @@ comptime {
 pub export fn payload_reset() callconv(.c) noreturn {
     payloadZeroBss();
 
-    const sentinel: *volatile u32 = @ptrFromInt(k_confirm_probe_sentinel);
-    const counter: *volatile u32 = @ptrFromInt(k_confirm_probe_counter);
-    const err_word: *volatile u32 = @ptrFromInt(k_confirm_probe_err);
+    const sentinel: *volatile u32 = @ptrFromInt(confirm_probe_sentinel);
+    const counter: *volatile u32 = @ptrFromInt(confirm_probe_counter);
+    const err_word: *volatile u32 = @ptrFromInt(confirm_probe_err);
 
     counter.* = 0;
     if (!payloadSelfTest()) {
         err_word.* = k_ra8_err_validation_failed;
-        sentinel.* = k_confirm_sentinel_fail;
+        sentinel.* = confirm_sentinel_fail;
         while (true) {
             asm volatile ("wfi");
         }
@@ -93,7 +93,7 @@ pub export fn payload_reset() callconv(.c) noreturn {
 
     const confirm_err = ra8_dfu_confirm();
     err_word.* = confirm_err;
-    sentinel.* = if (confirm_err == k_ra8_ok) k_confirm_sentinel_ok else k_confirm_sentinel_fail;
+    sentinel.* = if (confirm_err == k_ra8_ok) confirm_sentinel_ok else confirm_sentinel_fail;
 
     // NASA Rule 2 exemption: terminal leaf payload heartbeat loop; refreshes WDT0
     // if trial watchdog was armed by the bootloader before hand-off.

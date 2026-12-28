@@ -6,10 +6,10 @@ const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_dac_b_vref_normal: u8 = 0;
 const k_ra8_dac_b_format_right: u8 = 0;
 
-const k_dac_b_demo_full_scale: u16 = 4095;
-const k_dac_b_demo_step: u16 = 16;
-const k_dac_b_demo_step_ms: u32 = 20;
-const k_dac_b_demo_channel: u8 = 0;
+const dac_b_demo_full_scale: u16 = 4095;
+const dac_b_demo_step: u16 = 16;
+const dac_b_demo_step_ms: u32 = 20;
+const dac_b_demo_channel: u8 = 0;
 
 const Ra8DacBCfg = extern struct {
     vref: u8,
@@ -50,30 +50,30 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     if (arm() != k_ra8_ok) panicHalt();
-    if (ra8_dac_b_set_output_enable(k_dac_b_demo_channel, true) != k_ra8_ok) panicHalt();
+    if (ra8_dac_b_set_output_enable(dac_b_demo_channel, true) != k_ra8_ok) panicHalt();
 
     var code: u16 = 0;
     var up: bool = true;
     const tick: *volatile u32 = &g_dac_b_demo_tick;
     while (true) {
-        if (hal.abi.ra8_dac_b_write(k_dac_b_demo_channel, code) != k_ra8_ok) break;
+        if (hal.abi.ra8_dac_b_write(dac_b_demo_channel, code) != k_ra8_ok) break;
         tick.* += 1;
         if (up) {
-            if (code +% k_dac_b_demo_step >= k_dac_b_demo_full_scale) {
-                code = k_dac_b_demo_full_scale;
+            if (code +% dac_b_demo_step >= dac_b_demo_full_scale) {
+                code = dac_b_demo_full_scale;
                 up = false;
             } else {
-                code +%= k_dac_b_demo_step;
+                code +%= dac_b_demo_step;
             }
         } else {
-            if (code <= k_dac_b_demo_step) {
+            if (code <= dac_b_demo_step) {
                 code = 0;
                 up = true;
             } else {
-                code -= k_dac_b_demo_step;
+                code -= dac_b_demo_step;
             }
         }
-        core.time.delayMs(k_dac_b_demo_step_ms);
+        core.time.delayMs(dac_b_demo_step_ms);
     }
     panicHalt();
 }

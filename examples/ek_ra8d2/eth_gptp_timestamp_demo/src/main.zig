@@ -15,17 +15,17 @@ const k_ra8_board_bringup_led1: u32 = 0x1;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_gptp_timer_0: u8 = 0;
 
-const k_baud: u32 = 115_200;
-const k_period_ms: u32 = 1000;
-const k_window_ms: u32 = 500;
-const k_base_sec: u64 = 1_000_000_000;
-const k_sec_flatten_max: u64 = 18_446_744_073;
-const k_radix: u64 = 10;
-const k_dec_u64_max: usize = 20;
-const k_ns_per_ms: u64 = 1_000_000;
-const k_ns_per_sec: u64 = 1_000_000_000;
-const k_tolerance_pct: u64 = 10;
-const k_pct_full: u64 = 100;
+const baud: u32 = 115_200;
+const period_ms: u32 = 1000;
+const window_ms: u32 = 500;
+const base_sec: u64 = 1_000_000_000;
+const sec_flatten_max: u64 = 18_446_744_073;
+const radix: u64 = 10;
+const dec_u64_max: usize = 20;
+const ns_per_ms: u64 = 1_000_000;
+const ns_per_sec: u64 = 1_000_000_000;
+const tolerance_pct: u64 = 10;
+const pct_full: u64 = 100;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -48,13 +48,13 @@ fn writeU64(val: u64) void {
         writeSlice("0");
         return;
     }
-    var buf: [k_dec_u64_max]u8 = undefined;
-    var tmp: [k_dec_u64_max]u8 = undefined;
+    var buf: [dec_u64_max]u8 = undefined;
+    var tmp: [dec_u64_max]u8 = undefined;
     var n: usize = 0;
     var v = val;
     while (v != 0) : (n += 1) {
-        tmp[n] = @as(u8, '0') + @as(u8, @intCast(v % k_radix));
-        v /= k_radix;
+        tmp[n] = @as(u8, '0') + @as(u8, @intCast(v % radix));
+        v /= radix;
     }
     for (0..n) |i| {
         buf[i] = tmp[n - 1 - i];
@@ -71,8 +71,8 @@ fn logTime(sec: u64, nsec: u32) void {
 }
 
 fn flattenNs(sec: u64, nsec: u32) u64 {
-    if (sec > k_sec_flatten_max) return std.math.maxInt(u64);
-    return (sec * k_ns_per_sec) + nsec;
+    if (sec > sec_flatten_max) return std.math.maxInt(u64);
+    return (sec * ns_per_sec) + nsec;
 }
 
 fn probePresence() bool {
@@ -87,8 +87,8 @@ fn probePresence() bool {
 
 fn advanceOk(advance_ns: u64, elapsed_ms: u32) bool {
     if (elapsed_ms == 0) return false;
-    const expected_ns = @as(u64, elapsed_ms) * k_ns_per_ms;
-    const band_ns = (expected_ns * k_tolerance_pct) / k_pct_full;
+    const expected_ns = @as(u64, elapsed_ms) * ns_per_ms;
+    const band_ns = (expected_ns * tolerance_pct) / pct_full;
     if (advance_ns > expected_ns + band_ns) return false;
     return advance_ns >= expected_ns - band_ns;
 }
@@ -102,7 +102,7 @@ fn measureCycle() bool {
 
     const ms0 = core.time.ms();
     if (hal.eth.gptp.ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec0, &nsec0) != k_ra8_ok) ok = false;
-    core.time.delayMs(k_window_ms);
+    core.time.delayMs(window_ms);
     if (hal.eth.gptp.ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec1, &nsec1) != k_ra8_ok) ok = false;
     const elapsed_ms = core.time.ms() -% ms0;
 
@@ -132,7 +132,7 @@ fn runCycle() bool {
 
 fn setupOrHalt() void {
     const cfg = BringupCfg{
-        .console_baud = k_baud,
+        .console_baud = baud,
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var out = BringupOut{};
@@ -147,7 +147,7 @@ fn armGptp() u16 {
     const cfg = EthGptpCfg{ .clk_hz = eswclk_hz };
     const init_err = hal.eth.gptp.ra8_eth_gptp_init(&cfg);
     if (init_err != k_ra8_ok) return init_err;
-    const off_err = hal.eth.gptp.ra8_eth_gptp_set_offset(k_ra8_gptp_timer_0, k_base_sec, 0);
+    const off_err = hal.eth.gptp.ra8_eth_gptp_set_offset(k_ra8_gptp_timer_0, base_sec, 0);
     if (off_err != k_ra8_ok) return off_err;
     return hal.eth.gptp.ra8_eth_gptp_timer_enable(k_ra8_gptp_timer_0);
 }
@@ -162,7 +162,7 @@ pub fn main() void {
         const healthy = runCycle();
         writeSlice(if (healthy) "gptp: clock PASS\r\n" else "gptp: clock FAIL\r\n");
         if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        core.time.delayMs(k_period_ms);
+        core.time.delayMs(period_ms);
     }
     panicHalt();
 }

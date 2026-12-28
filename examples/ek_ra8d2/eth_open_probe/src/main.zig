@@ -8,17 +8,17 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = 0;
-const k_eop_uart_baud: u32 = 115_200;
-const k_eop_channel: u8 = 1;
-const k_eop_pad_bytes: usize = 393_168;
+const eop_uart_baud: u32 = 115_200;
+const eop_channel: u8 = 1;
+const eop_pad_bytes: usize = 393_168;
 
 comptime {
-    if (k_eop_pad_bytes % 16 != 0) @compileError("pad must be a multiple of 16");
-    if (k_eop_pad_bytes < 16) @compileError("pad must be non-empty");
+    if (eop_pad_bytes % 16 != 0) @compileError("pad must be a multiple of 16");
+    if (eop_pad_bytes < 16) @compileError("pad must be non-empty");
 }
 
 /// Leading `.bss` pad positioning library Ethernet statics in SRAM.
-var s_eop_bss_pad: [k_eop_pad_bytes]u8 linksection(".bss") = undefined;
+var eop_bss_pad: [eop_pad_bytes]u8 linksection(".bss") = undefined;
 
 const msg_boot = "eth-open-probe: boot\r\n";
 const msg_clock = "eth-open-probe: cpuclk0=";
@@ -103,9 +103,9 @@ fn printUint(value_in: u32) void {
 }
 
 fn bssPadAnchor() u32 {
-    const p: *volatile u8 = &s_eop_bss_pad[0];
+    const p: *volatile u8 = &eop_bss_pad[0];
     p.* = 0xA5;
-    return @truncate(@intFromPtr(&s_eop_bss_pad[0]));
+    return @truncate(@intFromPtr(&eop_bss_pad[0]));
 }
 
 fn panicHalt() noreturn {
@@ -115,7 +115,7 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() u32 {
-    const bringup_cfg = BringupCfg{ .console_baud = k_eop_uart_baud };
+    const bringup_cfg = BringupCfg{ .console_baud = eop_uart_baud };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
     return bringup_out.cpuclk0_hz;
@@ -130,7 +130,7 @@ fn runOnce() u16 {
 
     const cfg = EthCfg{
         .mac_address = .{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 },
-        .channel = k_eop_channel,
+        .channel = eop_channel,
         .num_tx_descriptors = 0,
         .num_rx_descriptors = 0,
         .buffer_size = 0,
@@ -140,7 +140,7 @@ fn runOnce() u16 {
     const open_rc = hal.abi.ra8_eth_open(&cfg);
     if (open_rc == k_ra8_ok) {
         var rmac_st: RmacStatus = .{};
-        if (ra8_rmac_get_status(k_eop_channel, &rmac_st) == k_ra8_ok) {
+        if (ra8_rmac_get_status(eop_channel, &rmac_st) == k_ra8_ok) {
             @as(*volatile u32, &g_eop_rmac_err).* = rmac_st.err_status;
         }
         var phy_link: EtherPhyLink = .{};
@@ -165,7 +165,7 @@ pub fn main() void {
     printStr(msg_pad);
     printHex(bssPadAnchor());
     printStr(msg_padlen);
-    printHex(@truncate(k_eop_pad_bytes));
+    printHex(@truncate(eop_pad_bytes));
     printStr(msg_newline);
 
     if (runOnce() != k_ra8_ok) {

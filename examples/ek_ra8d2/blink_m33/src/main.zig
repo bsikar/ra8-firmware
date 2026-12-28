@@ -8,20 +8,20 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_blink_m33_hil_baud: u32 = 115200;
-const s_blink_m33_pass_banner = "blink_m33: m33 released PASS\r\n";
+const blink_m33_hil_baud: u32 = 115200;
+const blink_m33_pass_banner = "blink_m33: m33 released PASS\r\n";
 
 extern var g_ra8_ls_cpu1_mram_start: u32;
 extern var g_ra8_ls_cpu1_stack_top: u32;
 
 fn consoleInit() bool {
-    const cfg: board.bringup.Cfg = .{ .console_baud = k_blink_m33_hil_baud };
+    const cfg: board.bringup.Cfg = .{ .console_baud = blink_m33_hil_baud };
     var out: board.bringup.Rates = .{};
     return board.bringup.run(&cfg, &out) == core.err.ok;
 }
 
 fn emitPass() void {
-    _ = board.console.write(s_blink_m33_pass_banner);
+    _ = board.console.write(blink_m33_pass_banner);
     _ = board.console.flush();
 }
 

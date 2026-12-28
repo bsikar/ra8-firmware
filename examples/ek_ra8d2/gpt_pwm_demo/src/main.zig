@@ -13,10 +13,10 @@ const k_ra8_gpt_mode_saw_pwm: u8 = 0;
 const k_ra8_gpt_ps_div_4: u8 = 1;
 const k_ra8_gpt_ccr_a: u8 = 0;
 
-const k_gpt_pwm_demo_period: u32 = 0x0000_FFFF;
-const k_gpt_pwm_demo_step_ms: u32 = 20;
-const k_gpt_pwm_demo_step_pct: u32 = 1024;
-const k_gpt_pwm_demo_channel: u8 = 0;
+const gpt_pwm_demo_period: u32 = 0x0000_FFFF;
+const gpt_pwm_demo_step_ms: u32 = 20;
+const gpt_pwm_demo_step_pct: u32 = 1024;
+const gpt_pwm_demo_channel: u8 = 0;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -41,12 +41,12 @@ fn arm() u16 {
     const cfg = GptCfg{
         .mode = k_ra8_gpt_mode_saw_pwm,
         .prescaler = k_ra8_gpt_ps_div_4,
-        .period = k_gpt_pwm_demo_period,
+        .period = gpt_pwm_demo_period,
         .duty_a = 0,
         .duty_b = 0,
         .auto_start = true,
     };
-    return hal.abi.ra8_gpt_init(k_gpt_pwm_demo_channel, &cfg);
+    return hal.abi.ra8_gpt_init(gpt_pwm_demo_channel, &cfg);
 }
 
 pub fn main() void {
@@ -61,13 +61,13 @@ pub fn main() void {
     var have_prev = false;
 
     while (true) {
-        if (hal.abi.ra8_gpt_set_duty(k_gpt_pwm_demo_channel, k_ra8_gpt_ccr_a, duty) != k_ra8_ok) {
+        if (hal.abi.ra8_gpt_set_duty(gpt_pwm_demo_channel, k_ra8_gpt_ccr_a, duty) != k_ra8_ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
             break;
         }
         var now_count: u32 = 0;
-        if (hal.abi.ra8_gpt_read(k_gpt_pwm_demo_channel, &now_count) != k_ra8_ok) {
+        if (hal.abi.ra8_gpt_read(gpt_pwm_demo_channel, &now_count) != k_ra8_ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
         } else if (have_prev and (now_count == prev_count)) {
@@ -81,21 +81,21 @@ pub fn main() void {
             have_prev = true;
         }
         if (up) {
-            if (duty + k_gpt_pwm_demo_step_pct >= k_gpt_pwm_demo_period) {
-                duty = k_gpt_pwm_demo_period;
+            if (duty + gpt_pwm_demo_step_pct >= gpt_pwm_demo_period) {
+                duty = gpt_pwm_demo_period;
                 up = false;
             } else {
-                duty += k_gpt_pwm_demo_step_pct;
+                duty += gpt_pwm_demo_step_pct;
             }
         } else {
-            if (duty <= k_gpt_pwm_demo_step_pct) {
+            if (duty <= gpt_pwm_demo_step_pct) {
                 duty = 0;
                 up = true;
             } else {
-                duty -= k_gpt_pwm_demo_step_pct;
+                duty -= gpt_pwm_demo_step_pct;
             }
         }
-        core.time.delayMs(k_gpt_pwm_demo_step_ms);
+        core.time.delayMs(gpt_pwm_demo_step_ms);
     }
     panicHalt();
 }

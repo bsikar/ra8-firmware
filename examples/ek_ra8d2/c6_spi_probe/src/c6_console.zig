@@ -5,42 +5,42 @@
 
 const board = @import("ra8_board");
 
-const k_c6_probe_str_max: usize = 96;
-const k_c6_fmt_dec_radix: u32 = 10;
-const k_c6_fmt_dec_digits: usize = 10;
-const k_c6_fmt_hex_max: u8 = 8;
-const k_c6_fmt_hex_bits: u3 = 4;
-const k_c6_fmt_hex_mask: u32 = 0x0F;
-const k_c6_fmt_hex_alpha: u8 = 10;
+const c6_probe_str_max: usize = 96;
+const c6_fmt_dec_radix: u32 = 10;
+const c6_fmt_dec_digits: usize = 10;
+const c6_fmt_hex_max: u8 = 8;
+const c6_fmt_hex_bits: u3 = 4;
+const c6_fmt_hex_mask: u32 = 0x0F;
+const c6_fmt_hex_alpha: u8 = 10;
 
 pub fn c6_probe_puts(text: []const u8) void {
-    const len = @min(text.len, k_c6_probe_str_max);
+    const len = @min(text.len, c6_probe_str_max);
     _ = board.console.write(text[0..len]);
 }
 
 pub fn c6_probe_put_u32(value: u32) callconv(.c) void {
-    var digits: [k_c6_fmt_dec_digits]u8 = @splat(0);
+    var digits: [c6_fmt_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
     while (true) {
-        digits[count] = '0' + @as(u8, @intCast(rest % k_c6_fmt_dec_radix));
-        rest /= k_c6_fmt_dec_radix;
+        digits[count] = '0' + @as(u8, @intCast(rest % c6_fmt_dec_radix));
+        rest /= c6_fmt_dec_radix;
         count += 1;
-        if (rest == 0 or count >= k_c6_fmt_dec_digits) break;
+        if (rest == 0 or count >= c6_fmt_dec_digits) break;
     }
-    var out: [k_c6_fmt_dec_digits]u8 = @splat(0);
+    var out: [c6_fmt_dec_digits]u8 = @splat(0);
     for (0..count) |i| out[i] = digits[count - 1 - i];
     _ = board.console.write(out[0..count]);
 }
 
 pub fn c6_probe_put_hex(value: u32, digits: u8) callconv(.c) void {
-    if (digits == 0 or digits > k_c6_fmt_hex_max) return;
-    var out: [k_c6_fmt_hex_max]u8 = @splat(0);
+    if (digits == 0 or digits > c6_fmt_hex_max) return;
+    var out: [c6_fmt_hex_max]u8 = @splat(0);
     var i: u8 = 0;
     while (i < digits) : (i += 1) {
-        const shift: u5 = @as(u5, @intCast(digits - 1 - i)) * k_c6_fmt_hex_bits;
-        const nib: u8 = @intCast((value >> shift) & k_c6_fmt_hex_mask);
-        out[i] = if (nib < k_c6_fmt_hex_alpha) '0' + nib else 'a' + (nib - k_c6_fmt_hex_alpha);
+        const shift: u5 = @as(u5, @intCast(digits - 1 - i)) * c6_fmt_hex_bits;
+        const nib: u8 = @intCast((value >> shift) & c6_fmt_hex_mask);
+        out[i] = if (nib < c6_fmt_hex_alpha) '0' + nib else 'a' + (nib - c6_fmt_hex_alpha);
     }
     _ = board.console.write(out[0..digits]);
 }

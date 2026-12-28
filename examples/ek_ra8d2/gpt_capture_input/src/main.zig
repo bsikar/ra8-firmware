@@ -16,9 +16,9 @@ const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_gpt_mode_saw_pwm: u8 = 0;
 const k_ra8_gpt_ps_div_64: u8 = 3;
 
-const k_gpt_capture_period: u32 = 0xFFFF_FFFF;
-const k_gpt_capture_poll_period_ms: u32 = 10;
-const k_gpt_capture_channel: u8 = 0;
+const gpt_capture_period: u32 = 0xFFFF_FFFF;
+const gpt_capture_poll_period_ms: u32 = 10;
+const gpt_capture_channel: u8 = 0;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -41,17 +41,17 @@ fn setupOrHalt() void {
     const cfg = GptCfg{
         .mode = k_ra8_gpt_mode_saw_pwm,
         .prescaler = k_ra8_gpt_ps_div_64,
-        .period = k_gpt_capture_period,
+        .period = gpt_capture_period,
         .duty_a = 0,
         .duty_b = 0,
         .auto_start = true,
     };
-    if (hal.abi.ra8_gpt_init(k_gpt_capture_channel, &cfg) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_gpt_init(gpt_capture_channel, &cfg) != k_ra8_ok) panicHalt();
 }
 
 fn readCounter() u32 {
     var val: u32 = 0;
-    if (hal.abi.ra8_gpt_read(k_gpt_capture_channel, &val) != k_ra8_ok) {
+    if (hal.abi.ra8_gpt_read(gpt_capture_channel, &val) != k_ra8_ok) {
         return 0xFFFF_FFFF;
     }
     return val;
@@ -90,6 +90,6 @@ pub fn main() void {
             prev_count = now_count;
             have_prev = true;
         }
-        core.time.delayMs(k_gpt_capture_poll_period_ms);
+        core.time.delayMs(gpt_capture_poll_period_ms);
     }
 }

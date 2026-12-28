@@ -8,12 +8,12 @@ const k_ra8_err_no_data: u16 = 0x10A;
 const k_ra8_ctms_self_test_1: u8 = 3;
 const k_ra8_canfd0_base_addr: usize = 0x40380000;
 
-const k_canfd_demo_period_ms: u32 = 1000;
-const k_canfd_demo_bitrate: u32 = 500000;
-const k_canfd_demo_id: u32 = 0x123;
-const k_canfd_demo_rx_spin: u32 = 200000;
-const k_canfd_demo_channel: u8 = 0;
-const k_canfd_demo_dlc: u8 = 8;
+const canfd_demo_period_ms: u32 = 1000;
+const canfd_demo_bitrate: u32 = 500000;
+const canfd_demo_id: u32 = 0x123;
+const canfd_demo_rx_spin: u32 = 200000;
+const canfd_demo_channel: u8 = 0;
+const canfd_demo_dlc: u8 = 8;
 
 const Ra8CanfdFrame = extern struct {
     id: u32 = 0,
@@ -47,25 +47,25 @@ fn setupOrHalt() void {
     };
     var bringup_out: board.bringup.Rates = .{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (ra8_canfd_init(k_canfd_demo_channel) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_init(canfd_demo_channel) != k_ra8_ok) panicHalt();
 
     const step_p: *volatile u32 = &g_canfd_init_step;
     step_p.* = 1;
-    if (ra8_canfd_set_bitrate(k_canfd_demo_channel, k_canfd_demo_bitrate, k_canfd_demo_bitrate) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_set_bitrate(canfd_demo_channel, canfd_demo_bitrate, canfd_demo_bitrate) != k_ra8_ok) panicHalt();
     step_p.* = 2;
 
     const ncfg_reg: *const volatile u32 = @ptrFromInt(k_ra8_canfd0_base_addr);
     const ncfg_p: *volatile u32 = &g_canfd_ncfg_after_setbitrate;
     ncfg_p.* = ncfg_reg.*;
 
-    if (ra8_canfd_set_test_mode(k_canfd_demo_channel, k_ra8_ctms_self_test_1) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_set_test_mode(canfd_demo_channel, k_ra8_ctms_self_test_1) != k_ra8_ok) panicHalt();
     step_p.* = 3;
 }
 
 fn oneRoundTrip(seq: u8) u16 {
     var tx: Ra8CanfdFrame = .{
-        .id = k_canfd_demo_id,
-        .dlc = k_canfd_demo_dlc,
+        .id = canfd_demo_id,
+        .dlc = canfd_demo_dlc,
         .is_extended = 0,
         .is_fd = 0,
         .is_brs = 0,
@@ -79,11 +79,11 @@ fn oneRoundTrip(seq: u8) u16 {
     tx.data[6] = 0xAD;
     tx.data[7] = 0xBE;
 
-    if (ra8_canfd_transmit(k_canfd_demo_channel, &tx) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_canfd_transmit(canfd_demo_channel, &tx) != k_ra8_ok) return k_ra8_err_hw_error;
     var rx: Ra8CanfdFrame = .{};
     var i: u32 = 0;
-    while (i < k_canfd_demo_rx_spin) : (i += 1) {
-        if (ra8_canfd_receive(k_canfd_demo_channel, &rx) == k_ra8_ok) return k_ra8_ok;
+    while (i < canfd_demo_rx_spin) : (i += 1) {
+        if (ra8_canfd_receive(canfd_demo_channel, &rx) == k_ra8_ok) return k_ra8_ok;
     }
     return k_ra8_err_no_data;
 }
@@ -104,6 +104,6 @@ pub fn main() void {
             mismatch_p.* += 1;
         }
         seq +%= 1;
-        core.time.delayMs(k_canfd_demo_period_ms);
+        core.time.delayMs(canfd_demo_period_ms);
     }
 }

@@ -15,16 +15,16 @@ const k_ra8_mpu_share_inner: u8 = 3;
 const k_ra8_mpu_attr_idx_0: u8 = 0;
 const k_ra8_mpu_attr_idx_1: u8 = 1;
 
-const k_mpu_thread_stack_bytes: usize = 1024;
-const k_mpu_thread_priority: rtos.Priority = 4;
-const k_mpu_blink_ticks: u32 = 1000;
-const k_mpu_region_mram_base: usize = 0x02000000;
-const k_mpu_region_sram_base: usize = 0x22000000;
-const k_mpu_region_peri_base: usize = 0x40000000;
-const k_mpu_region_mram_size: u32 = 0x00100000;
-const k_mpu_region_sram_size: u32 = 0x00100000;
-const k_mpu_region_peri_size: u32 = 0x10000000;
-const k_mpu_mair0_word: u32 = (@as(u32, 0x04) << 8) | 0xFF;
+const mpu_thread_stack_bytes: usize = 1024;
+const mpu_thread_priority: rtos.Priority = 4;
+const mpu_blink_ticks: u32 = 1000;
+const mpu_region_mram_base: usize = 0x02000000;
+const mpu_region_sram_base: usize = 0x22000000;
+const mpu_region_peri_base: usize = 0x40000000;
+const mpu_region_mram_size: u32 = 0x00100000;
+const mpu_region_sram_size: u32 = 0x00100000;
+const mpu_region_peri_size: u32 = 0x10000000;
+const mpu_mair0_word: u32 = (@as(u32, 0x04) << 8) | 0xFF;
 
 const rtos_cfg = rtos.KernelConfig{
     .max_threads = 4,
@@ -63,16 +63,16 @@ inline fn ra8_mpu_configure(cfg: *const MpuCfg) u16 {
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 
-const s_mpu_regions = [3]MpuRegion{
-    .{ .base = k_mpu_region_mram_base, .size = k_mpu_region_mram_size, .priv = k_ra8_mpu_perm_ro, .unpriv = k_ra8_mpu_perm_ro, .executable = true, .shareable = k_ra8_mpu_share_non, .attr_idx = k_ra8_mpu_attr_idx_0 },
-    .{ .base = k_mpu_region_sram_base, .size = k_mpu_region_sram_size, .priv = k_ra8_mpu_perm_rw, .unpriv = k_ra8_mpu_perm_rw, .executable = false, .shareable = k_ra8_mpu_share_inner, .attr_idx = k_ra8_mpu_attr_idx_0 },
-    .{ .base = k_mpu_region_peri_base, .size = k_mpu_region_peri_size, .priv = k_ra8_mpu_perm_rw, .unpriv = k_ra8_mpu_perm_none, .executable = false, .shareable = k_ra8_mpu_share_outer, .attr_idx = k_ra8_mpu_attr_idx_1 },
+const mpu_regions = [3]MpuRegion{
+    .{ .base = mpu_region_mram_base, .size = mpu_region_mram_size, .priv = k_ra8_mpu_perm_ro, .unpriv = k_ra8_mpu_perm_ro, .executable = true, .shareable = k_ra8_mpu_share_non, .attr_idx = k_ra8_mpu_attr_idx_0 },
+    .{ .base = mpu_region_sram_base, .size = mpu_region_sram_size, .priv = k_ra8_mpu_perm_rw, .unpriv = k_ra8_mpu_perm_rw, .executable = false, .shareable = k_ra8_mpu_share_inner, .attr_idx = k_ra8_mpu_attr_idx_0 },
+    .{ .base = mpu_region_peri_base, .size = mpu_region_peri_size, .priv = k_ra8_mpu_perm_rw, .unpriv = k_ra8_mpu_perm_none, .executable = false, .shareable = k_ra8_mpu_share_outer, .attr_idx = k_ra8_mpu_attr_idx_1 },
 };
 
-const s_mpu_cfg = MpuCfg{ .regions = &s_mpu_regions, .region_count = s_mpu_regions.len, .mair0 = k_mpu_mair0_word, .mair1 = 0, .privdefena = true, .hfnmiena = false };
+const mpu_cfg = MpuCfg{ .regions = &mpu_regions, .region_count = mpu_regions.len, .mair0 = mpu_mair0_word, .mair1 = 0, .privdefena = true, .hfnmiena = false };
 
-var s_kernel: Kernel = undefined;
-var s_thread_stack: [k_mpu_thread_stack_bytes]u8 align(8) = undefined;
+var kernel: Kernel = undefined;
+var thread_stack: [mpu_thread_stack_bytes]u8 align(8) = undefined;
 
 export var g_rtos_mpu_partition_match: u32 = 0;
 
@@ -81,7 +81,7 @@ fn threadEntry(_: usize) void {
     while (true) {
         _ = ra8_board_led_toggle(k_ra8_board_led1);
         match_ptr.* += 1;
-        s_kernel.sleep(k_mpu_blink_ticks) catch {};
+        kernel.sleep(mpu_blink_ticks) catch {};
     }
 }
 
@@ -89,13 +89,13 @@ pub fn main() void {
     const cfg = BringupCfg{};
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");
-    if (ra8_mpu_configure(&s_mpu_cfg) != k_ra8_ok) while (true) asm volatile ("wfi");
+    if (ra8_mpu_configure(&mpu_cfg) != k_ra8_ok) while (true) asm volatile ("wfi");
     if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) while (true) asm volatile ("wfi");
 
-    s_kernel.initInPlace();
-    Port.bind(&s_kernel);
+    kernel.initInPlace();
+    Port.bind(&kernel);
     Port.initLowLevel(out.cpuclk0_hz, rtos_cfg.tick_hz) catch while (true) asm volatile ("wfi");
-    _ = s_kernel.createThread(.{ .name = "mpu_blink", .entry = &threadEntry, .priority = k_mpu_thread_priority, .stack = &s_thread_stack }) catch while (true) asm volatile ("wfi");
-    _ = s_kernel.start() catch while (true) asm volatile ("wfi");
+    _ = kernel.createThread(.{ .name = "mpu_blink", .entry = &threadEntry, .priority = mpu_thread_priority, .stack = &thread_stack }) catch while (true) asm volatile ("wfi");
+    _ = kernel.start() catch while (true) asm volatile ("wfi");
     Port.startFirstThread();
 }
