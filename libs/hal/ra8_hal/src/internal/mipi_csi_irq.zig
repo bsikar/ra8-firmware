@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI CSI-2 interrupt dispatch and VC filtering (RA8FW-627), ported from
-//! ra8_mipi_csi_irq.c. Registers are reached through a `csi` ops value
+//! ra8_mipi_csi_irq. Registers are reached through a `csi` ops value
 //! (offsets from the CSI base) so host tests can use a fake register file.
 
 pub const ok: u16 = 0;

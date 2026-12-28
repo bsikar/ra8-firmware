@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_cache.h (RA8FW-612). Barriers are real on Arm targets
+//! HAL exports for ra8_cache (RA8FW-612). Barriers are real on Arm targets
 //! and no-ops on the host.
 
 const builtin = @import("builtin");
@@ -12,21 +12,15 @@ const tag = "ra8_cache";
 const is_arm = builtin.cpu.arch.isArm();
 
 const Hw = struct {
-    pub fn read32(_: Hw, addr: usize) u32 {
-        return @as(*volatile u32, @ptrFromInt(addr)).*;
-    }
-    pub fn write32(_: Hw, addr: usize, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = value;
-    }
+    pub const read32 = common.AbsMmio.read32;
+    pub const write32 = common.AbsMmio.write32;
     pub fn dsb(_: Hw) void {
         if (comptime is_arm) asm volatile ("dsb 0xF" ::: .{ .memory = true });
     }
     pub fn isb(_: Hw) void {
         if (comptime is_arm) asm volatile ("isb 0xF" ::: .{ .memory = true });
     }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const err = common.Log(tag).err;
 };
 
 fn range(addr: ?*const anyopaque, size: u32, reg: usize) u16 {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_pdg.h (RA8FW-799). The logic is in
+//! HAL exports for ra8_pdg (RA8FW-799). The logic is in
 //! internal/pdg.zig.
 
 const builtin = @import("builtin");
@@ -30,15 +30,8 @@ fn nop() void {
 }
 
 const Hw = struct {
-    fn at(comptime T: type, a: usize) *volatile T {
-        return @ptrFromInt(a);
-    }
-    pub fn read16(_: Hw, a: usize) u16 {
-        return at(u16, a).*;
-    }
-    pub fn write16(_: Hw, a: usize, v: u16) void {
-        at(u16, a).* = v;
-    }
+    pub const read16 = common.AbsMmio.read16;
+    pub const write16 = common.AbsMmio.write16;
     pub fn waitUs(_: Hw, us: u16) void {
         var u: u16 = 0;
         while (u < us) : (u += 1) {

@@ -19,7 +19,7 @@ extern fn ra8_usb_configure_endpoint(speed: u8, pipe: u8, ep: u8, dir: u8, ty: u
 extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
 extern fn ra8_usb_queue_out(speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16;
 
-var s_state: haud.State = .{};
+var state: haud.State = .{};
 
 const Ops = struct {
     pub fn hostInit(_: Ops, speed: u8) u16 {
@@ -49,41 +49,35 @@ const Ops = struct {
     pub fn queueOut(_: Ops, speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16 {
         return ra8_usb_queue_out(speed, pipe, buf, inout_len, rearm);
     }
-    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_usb_haud_init(speed: u8) u16 {
-    return haud.init(Ops{}, &s_state, speed);
+    return haud.init(Ops{}, &state, speed);
 }
 export fn ra8_usb_haud_close() u16 {
-    return haud.close(Ops{}, &s_state);
+    return haud.close(Ops{}, &state);
 }
 export fn ra8_usb_haud_attach_callback(on_attach: ?haud.AttachFn, ctx: ?*anyopaque) u16 {
-    return haud.attachCallback(&s_state, on_attach, ctx);
+    return haud.attachCallback(&state, on_attach, ctx);
 }
 export fn ra8_usb_haud_set_format(channel_count: u8, bits_per_sample: u8, sample_rate_hz: u32) u16 {
-    return haud.setFormat(Ops{}, &s_state, channel_count, bits_per_sample, sample_rate_hz);
+    return haud.setFormat(Ops{}, &state, channel_count, bits_per_sample, sample_rate_hz);
 }
 export fn ra8_usb_haud_set_volume(channel: u8, volume: i16) u16 {
-    return haud.setVolume(Ops{}, &s_state, channel, volume);
+    return haud.setVolume(Ops{}, &state, channel, volume);
 }
 export fn ra8_usb_haud_set_mute(channel: u8, mute: bool) u16 {
-    return haud.setMute(Ops{}, &s_state, channel, mute);
+    return haud.setMute(Ops{}, &state, channel, mute);
 }
 export fn ra8_usb_haud_send_samples(buf: ?[*]const u8, len_bytes: u16) u16 {
-    return haud.sendSamples(Ops{}, &s_state, buf, len_bytes);
+    return haud.sendSamples(Ops{}, &state, buf, len_bytes);
 }
 export fn ra8_usb_haud_recv_samples(buf: ?[*]u8, max_len_bytes: u16, got_len_bytes: ?*u16) u16 {
-    return haud.recvSamples(Ops{}, &s_state, buf, max_len_bytes, got_len_bytes);
+    return haud.recvSamples(Ops{}, &state, buf, max_len_bytes, got_len_bytes);
 }
 export fn ra8_usb_haud_step() u16 {
-    return haud.step(Ops{}, &s_state);
+    return haud.step(Ops{}, &state);
 }

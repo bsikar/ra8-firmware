@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! I3C bus control: dynamic address, BUSE, INST status, stop (RA8FW-818,
-//! was part of ra8_i3c.c). Pure: the I3C block comes in as a `regs` value
+//! was part of ra8_i3c). Pure: the I3C block comes in as a `regs` value
 //! (read32/write32 by offset); the exports live in src/i3c_ctl.zig.
 
 /// R_I3C0 (`k_ra8_i3c0_base_addr`).

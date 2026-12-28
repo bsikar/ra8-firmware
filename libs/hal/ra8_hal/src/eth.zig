@@ -6,8 +6,8 @@
 
 const common = @import("hal_common.zig");
 const eth_media = @import("internal/eth_media.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
+const val_ok = common.ok;
+const val_err_invalid_arg = common.err_invalid_arg;
 const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 
@@ -17,8 +17,8 @@ const eth_tag = "ETH";
 export fn ra8_eth_rgmii_select(port: u8) u16 {
     eth_media.rgmiiSelect(eth_media.hardware(), port) catch {
         ra8_log_emit_error(eth_tag, "Range check failed");
-        return k_ra8_err_invalid_arg;
+        return val_err_invalid_arg;
     };
     ra8_log_emit_info(eth_tag, "rgmii_select");
-    return k_ra8_ok;
+    return val_ok;
 }

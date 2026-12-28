@@ -26,7 +26,7 @@ const rdf_clear: u32 = 0x0001_0000;
 const tde_clear: u32 = 0x0000_0001;
 const dmac_width_word: u8 = 2;
 
-/// `ra8_ssie_runtime_t`, owned by ra8_ssie.c as `g_ssie_runtime`.
+/// `ra8_ssie_runtime_t`, owned by ra8_ssie as `g_ssie_runtime`.
 pub const Runtime = extern struct {
     tx_dma_channel: u8 = dma_ch_unused,
     rx_dma_channel: u8 = dma_ch_unused,

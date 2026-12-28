@@ -30,11 +30,11 @@ pub extern var g_ra8_eth_gwca_pre_step: u32;
 pub extern var g_ra8_eth_gwca_bring_up_step: u32;
 
 const gwca_q_unit = @import("../eth_gwca_queue.zig");
-pub fn priv_ra8_eth_gwca_set_linkfix_entry(entry: ?*volatile anyopaque, chain_head: ?*const anyopaque) callconv(.c) void {
+pub fn priv_ra8_eth_gwca_set_linkfix_entry(entry: ?*volatile anyopaque, chain_head: ?*const anyopaque) void {
     const e = entry orelse return;
     gwca_q_unit.priv_ra8_eth_gwca_set_linkfix_entry(@ptrCast(@alignCast(e)), chain_head);
 }
-pub fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile anyopaque) callconv(.c) ?[*]u8 {
+pub fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile anyopaque) ?[*]u8 {
     const d: ?*const volatile Desc = if (desc) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.priv_ra8_eth_gwca_decode_ptr(d);
 }
@@ -51,33 +51,29 @@ pub extern fn ra8_eth_gwca_set_operation_mode(mode: u32) callconv(.c) u16;
 pub extern fn ra8_eth_gwca_axi_init() callconv(.c) u16;
 pub extern fn ra8_eth_gwca_install_linkfix(table: ?*volatile anyopaque, entry_count: u32) callconv(.c) u16;
 pub extern fn ra8_eth_gwca_bring_up(table: ?*volatile anyopaque, entry_count: u32) callconv(.c) u16;
-pub fn ra8_eth_gwca_configure_queue(table: ?*volatile anyopaque, queue: u32, cfg: ?*const QueueCfg) callconv(.c) u16 {
+pub fn ra8_eth_gwca_configure_queue(table: ?*volatile anyopaque, queue: u32, cfg: ?*const QueueCfg) u16 {
     const t: ?[*]volatile Desc = if (table) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.ra8_eth_gwca_configure_queue(t, queue, cfg);
 }
-pub fn ra8_eth_gwca_reload_queue(queue_index: u32) callconv(.c) u16 {
-    return gwca_q_unit.ra8_eth_gwca_reload_queue(queue_index);
-}
-pub fn ra8_eth_gwca_init_ring(chain: ?*volatile anyopaque, ring_depth: u32, slot_bytes: u32) callconv(.c) u16 {
+pub const ra8_eth_gwca_reload_queue = gwca_q_unit.ra8_eth_gwca_reload_queue;
+pub fn ra8_eth_gwca_init_ring(chain: ?*volatile anyopaque, ring_depth: u32, slot_bytes: u32) u16 {
     const c: ?[*]volatile Desc = if (chain) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.ra8_eth_gwca_init_ring(c, ring_depth, slot_bytes);
 }
-pub fn ra8_eth_gwca_set_descriptor_buffer(desc: ?*volatile anyopaque, buffer: ?*anyopaque) callconv(.c) u16 {
+pub fn ra8_eth_gwca_set_descriptor_buffer(desc: ?*volatile anyopaque, buffer: ?*anyopaque) u16 {
     const d: ?*volatile Desc = if (desc) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.ra8_eth_gwca_set_descriptor_buffer(d, buffer);
 }
-pub fn ra8_eth_gwca_attach_buffers(chain: ?*volatile anyopaque, ring_depth: u32, slot_bytes: u32, pool: ?[*]u8) callconv(.c) u16 {
+pub fn ra8_eth_gwca_attach_buffers(chain: ?*volatile anyopaque, ring_depth: u32, slot_bytes: u32, pool: ?[*]u8) u16 {
     const c: ?[*]volatile Desc = if (chain) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.ra8_eth_gwca_attach_buffers(c, ring_depth, slot_bytes, pool);
 }
-pub fn ra8_eth_gwca_kick_tx(queue: u32) callconv(.c) u16 {
-    return gwca_q_unit.ra8_eth_gwca_kick_tx(queue);
-}
-pub fn ra8_eth_gwca_find_slot(chain: ?*const volatile anyopaque, ring_depth: u32, match_dt: u8, start_idx: u32, out_index: ?*u32) callconv(.c) u16 {
+pub const ra8_eth_gwca_kick_tx = gwca_q_unit.ra8_eth_gwca_kick_tx;
+pub fn ra8_eth_gwca_find_slot(chain: ?*const volatile anyopaque, ring_depth: u32, match_dt: u8, start_idx: u32, out_index: ?*u32) u16 {
     const c: ?[*]const volatile Desc = if (chain) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.ra8_eth_gwca_find_slot(c, ring_depth, match_dt, start_idx, out_index);
 }
-pub fn ra8_eth_gwca_tx_frame(chain: ?*volatile anyopaque, ring_depth: u32, tail_idx: ?*u32, frame: ?[*]const u8, frame_len: u32, slot_bytes: u32) callconv(.c) u16 {
+pub fn ra8_eth_gwca_tx_frame(chain: ?*volatile anyopaque, ring_depth: u32, tail_idx: ?*u32, frame: ?[*]const u8, frame_len: u32, slot_bytes: u32) u16 {
     const c: ?[*]volatile Desc = if (chain) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.ra8_eth_gwca_tx_frame(c, ring_depth, tail_idx, frame, frame_len, slot_bytes);
 }

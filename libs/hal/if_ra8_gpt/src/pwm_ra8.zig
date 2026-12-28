@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_if_pwm_ra8.h`: the RA8 GPT32 binding of the neutral PWM port, on the
+//! The RA8 GPT32 binding of the neutral PWM port, on the
 //! GTIOCnA output of each channel.
 //!
 //! The port's duty is a Q16 ratio of the period; GTCCR wants counts, so the
@@ -16,17 +16,17 @@ const claim = @import("claim");
 const hal = @import("ra8_hal");
 const fw_pwm = @import("fw_if_api").pwm;
 
-/// `fw_pwm_ra8_limits_t`. `period + 1` must fit 32 bits.
+/// Hardware limits for the RA8 GPT32 PWM binding (`period + 1` must fit 32 bits).
 pub const Limits = struct {
     pub const channel_count: u8 = claim.channel_count;
     pub const counter_bits: u8 = 32;
     pub const period_max: u32 = 0xFFFF_FFFE;
 };
 
-/// `K_FW_PWM_DUTY_FULL`: 65536 is exactly 100%.
+/// Full-scale Q16 duty cycle: 65536 is exactly 100%.
 pub const duty_full: u64 = 65536;
 
-/// `fw_pwm_polarity_t`: only active-low changes the pin setup.
+/// Polarity selector: only active-low changes the pin setup.
 const active_low: u8 = 2;
 
 pub const Ch = fw_pwm.Ch;

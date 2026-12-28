@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RTC calendar set/get and the hh:mm:ss alarm (RA8FW-854, was part of
-//! ra8_rtc.c, now deleted). Exports live in src/rtc_calendar.zig. `hw` supplies
+//! ra8_rtc, now deleted). Exports live in src/rtc_calendar.zig. `hw` supplies
 //! wait(reg, mask, expect) and infoVal(msg, value).
 
 pub const ok: u16 = 0;
@@ -31,36 +31,36 @@ pub const Datetime = extern struct {
 
 /// Counter and alarm block, RTC base +0x00..+0x1F (`RRtcRegs`).
 pub const Cal = extern struct {
-    r64cnt: u8,
-    _r0: u8,
-    rseccnt: u8,
-    _r1: u8,
-    rmincnt: u8,
-    _r2: u8,
-    rhrcnt: u8,
-    _r3: u8,
-    rwkcnt: u8,
-    _r4: u8,
-    rdaycnt: u8,
-    _r5: u8,
-    rmoncnt: u8,
-    _r6: u8,
-    ryrcnt: u16,
-    rsecar: u8,
-    _r7: u8,
-    rminar: u8,
-    _r8: u8,
-    rhrar: u8,
-    _r9: u8,
-    rwkar: u8,
-    _ra: u8,
-    rdayar: u8,
-    _rb: u8,
-    rmonar: u8,
-    _rc: u8,
-    ryrar: u16,
-    ryraren: u8,
-    _rd: u8,
+    r64cnt: u8 = 0,
+    _r0: u8 = 0,
+    rseccnt: u8 = 0,
+    _r1: u8 = 0,
+    rmincnt: u8 = 0,
+    _r2: u8 = 0,
+    rhrcnt: u8 = 0,
+    _r3: u8 = 0,
+    rwkcnt: u8 = 0,
+    _r4: u8 = 0,
+    rdaycnt: u8 = 0,
+    _r5: u8 = 0,
+    rmoncnt: u8 = 0,
+    _r6: u8 = 0,
+    ryrcnt: u16 = 0,
+    rsecar: u8 = 0,
+    _r7: u8 = 0,
+    rminar: u8 = 0,
+    _r8: u8 = 0,
+    rhrar: u8 = 0,
+    _r9: u8 = 0,
+    rwkar: u8 = 0,
+    _ra: u8 = 0,
+    rdayar: u8 = 0,
+    _rb: u8 = 0,
+    rmonar: u8 = 0,
+    _rc: u8 = 0,
+    ryrar: u16 = 0,
+    ryraren: u8 = 0,
+    _rd: u8 = 0,
 };
 
 comptime {
@@ -143,7 +143,7 @@ const Hw = struct {
 };
 
 fn zeroCal() test_sut.Cal {
-    return std.mem.zeroes(test_sut.Cal);
+    return .{};
 }
 
 test "BCD round trips 0..99" {

@@ -26,29 +26,29 @@ pub const InquiryFn = *const fn (ctx: ?*anyopaque, vendor8: [*]u8, product16: [*
 
 /// `ra8_usb_pmsc_storage_t`.
 pub const Storage = extern struct {
-    read_block: ?ReadFn,
-    write_block: ?WriteFn,
-    get_capacity: ?CapacityFn,
-    get_inquiry: ?InquiryFn,
-    ctx: ?*anyopaque,
+    read_block: ?ReadFn = null,
+    write_block: ?WriteFn = null,
+    get_capacity: ?CapacityFn = null,
+    get_inquiry: ?InquiryFn = null,
+    ctx: ?*anyopaque = null,
 };
 
 /// `ra8_usb_pmsc_state_data_t`; g_usb_pmsc_state is defined in usb_pmsc.zig.
 /// Callbacks are optional so the global zero-initializes; attach_storage
 /// rejects null ones, so the handlers unwrap them.
 pub const State = extern struct {
-    initialized: bool,
-    storage_attached: bool,
-    speed: u8,
-    bot_state: u8,
-    storage: Storage,
-    cbw_tag: u32,
-    cbw_data_length: u32,
-    cbw_dir_in: bool,
-    cbw_lun: u8,
-    cbw_cdb: [16]u8,
-    cbw_cdb_len: u8,
-    last_data_len: u32,
+    initialized: bool = false,
+    storage_attached: bool = false,
+    speed: u8 = 0,
+    bot_state: u8 = 0,
+    storage: Storage = .{},
+    cbw_tag: u32 = 0,
+    cbw_data_length: u32 = 0,
+    cbw_dir_in: bool = false,
+    cbw_lun: u8 = 0,
+    cbw_cdb: [16]u8 = @splat(0),
+    cbw_cdb_len: u8 = 0,
+    last_data_len: u32 = 0,
 };
 
 /// READ(10)/WRITE(10) LBA (bytes 2..5) and block count (bytes 7..8), big-endian.

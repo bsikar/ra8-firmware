@@ -15,11 +15,11 @@ extern fn ra8_gpio_write(pin: u16, level: u8) u16;
 extern fn ra8_gpio_read(pin: u16, out_level: *u8) u16;
 extern fn ra8_delay_ms(ms: u32) void;
 
-var s_panel: epaper.Panel = .{};
+var panel: epaper.Panel = .{};
 
 const Hw = struct {
     pub fn xfer8(_: Hw, bus: geom.BusOps, tx: u8, rx: ?*u8) u16 {
-        const xfer = bus.xfer8 orelse return common.k_ra8_err_null_ptr;
+        const xfer = bus.xfer8 orelse return common.err_null_ptr;
         return xfer(bus.ctx, tx, rx);
     }
     pub fn gpioWrite(_: Hw, pin: u16, level: u8) void {
@@ -41,45 +41,41 @@ const Hw = struct {
         const key: ?*const volatile anyopaque = @ptrCast(ctx);
         return common.waitEval(key, iter, cond);
     }
-    pub fn logInfo(_: Hw, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn logWarn(_: Hw, msg: [:0]const u8) void {
-        common.logWarn(tag, msg);
-    }
+    pub const logInfo = common.Log(tag).logInfo;
+    pub const logWarn = common.Log(tag).logWarn;
     pub fn logErr(_: Hw, msg: [:0]const u8) void {
         common.logError(tag, msg);
     }
 };
 
 export fn ra8_epaper_init(cfg: ?*const geom.Cfg) u16 {
-    return epaper.init(Hw{}, &s_panel, cfg);
+    return epaper.init(Hw{}, &panel, cfg);
 }
 
 export fn ra8_epaper_dev_info(out_info: ?*devinfo.DevInfo) u16 {
-    return epaper.getDevInfo(Hw{}, &s_panel, out_info);
+    return epaper.getDevInfo(Hw{}, &panel, out_info);
 }
 
 export fn ra8_epaper_get_vcom(out_mv: ?*u16) u16 {
-    return epaper.getVcom(Hw{}, &s_panel, out_mv);
+    return epaper.getVcom(Hw{}, &panel, out_mv);
 }
 
 export fn ra8_epaper_set_vcom(mv: u16) u16 {
-    return epaper.setVcom(Hw{}, &s_panel, mv);
+    return epaper.setVcom(Hw{}, &panel, mv);
 }
 
 export fn ra8_epaper_vcom_verified() bool {
-    return s_panel.vcom_verified;
+    return panel.vcom_verified;
 }
 
 export fn ra8_epaper_load_image(area: ?*const geom.Area, buf: ?[*]const u8, buf_len: usize, pf: u8, endian: u8) u16 {
-    return epaper.loadImage(Hw{}, &s_panel, area, buf, buf_len, pf, endian);
+    return epaper.loadImage(Hw{}, &panel, area, buf, buf_len, pf, endian);
 }
 
 export fn ra8_epaper_display_area(area: ?*const geom.Area, waveform: u8) u16 {
-    return epaper.displayArea(Hw{}, &s_panel, area, waveform);
+    return epaper.displayArea(Hw{}, &panel, area, waveform);
 }
 
 export fn ra8_epaper_sleep() u16 {
-    return epaper.sleep(Hw{}, &s_panel);
+    return epaper.sleep(Hw{}, &panel);
 }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the ten ra8_ulpt_* functions in ra8_ulpt.h (RA8FW-597). The
+//! HAL exports for the ten ra8_ulpt_* functions in ra8_ulpt (RA8FW-597). The
 //! register sequences are in internal/ulpt.zig; the event handler and its
 //! context are this file's state, as the C statics were.
 
@@ -10,8 +10,8 @@ const ulpt = @import("internal/ulpt.zig");
 
 const tag = "ULPT";
 
-var s_fn: ulpt.Handler = null;
-var s_ctx: ?*anyopaque = null;
+var mod_fn: ulpt.Handler = null;
+var mod_ctx: ?*anyopaque = null;
 
 const Mmio = struct {
     fn addr(ch: u8, off: usize) usize {
@@ -33,21 +33,11 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn info(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
     pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);
@@ -79,13 +69,13 @@ export fn ra8_ulpt_get_status(channel: u8, out_mask: ?*u8) u16 {
 }
 
 export fn ra8_ulpt_attach_handler(handler: ulpt.Handler, ctx: ?*anyopaque) u16 {
-    s_fn = handler;
-    s_ctx = ctx;
-    return common.k_ra8_ok;
+    mod_fn = handler;
+    mod_ctx = ctx;
+    return common.ok;
 }
 
 export fn ra8_ulpt_dispatch(channel: u8) void {
-    ulpt.dispatch(s_fn, s_ctx, channel);
+    ulpt.dispatch(mod_fn, mod_ctx, channel);
 }
 
 export fn ra8_ulpt_enter_stop(channel: u8) u16 {

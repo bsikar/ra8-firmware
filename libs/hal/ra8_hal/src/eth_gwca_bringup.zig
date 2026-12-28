@@ -11,7 +11,7 @@ const q = @import("internal/eth_gwca_queue.zig");
 const b = @import("internal/eth_gwca_bringup.zig");
 
 const tag = "ETHGWC";
-/// `k_ra8_gwca0_base_addr` and GWDCBAC0/1 (ra8_ether_regs.h).
+/// `k_ra8_gwca0_base_addr` and GWDCBAC0/1.
 const gwca0_base: usize = 0x403CE000;
 const off_gwdcbac0: usize = 0x0194;
 const off_gwdcbac1: usize = 0x0198;
@@ -25,11 +25,7 @@ fn gwcaReg(off: usize) *volatile u32 {
     return @ptrFromInt(gwca0_base + off);
 }
 
-const Log = struct {
-    pub fn logError(_: Log, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-};
+const Log = common.Log(tag);
 
 const Ops = struct {
     pub fn setMode(_: Ops, mode: u32) u16 {

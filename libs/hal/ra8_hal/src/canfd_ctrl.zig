@@ -11,7 +11,7 @@ const tdc = @import("internal/canfd_tdc.zig");
 
 const tag = "CANFD";
 
-const priv_ra8_canfd_internal_set_channel_mode = @import("canfd_mode.zig").priv_ra8_canfd_internal_set_channel_mode;
+const canfd_internal_set_channel_mode = @import("canfd_mode.zig").priv_ra8_canfd_internal_set_channel_mode;
 
 fn reg32(base: usize, off: usize) *volatile u32 {
     return @ptrFromInt(base + off);
@@ -22,7 +22,7 @@ const Hw = struct {
     base: usize,
 
     pub fn setMode(self: Hw, mode: ctrl.Mode) u16 {
-        return priv_ra8_canfd_internal_set_channel_mode(@ptrFromInt(self.base), @backingInt(mode));
+        return canfd_internal_set_channel_mode(@ptrFromInt(self.base), @backingInt(mode));
     }
     pub fn readCtr(self: Hw) u32 {
         return reg32(self.base, ctrl.off_ctr).*;
@@ -35,24 +35,24 @@ const Hw = struct {
 export fn ra8_canfd_set_test_mode(channel: u8, mode: u32) u16 {
     if (channel >= tdc.channel_bases.len) {
         common.logError(tag, "channel out of range");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     }
     const m: u8 = if (mode > ctrl.ctms_max) ctrl.ctms_max + 1 else @intCast(mode);
-    return ctrl.setTestMode(Hw{ .base = tdc.channel_bases[channel] }, m) catch common.k_ra8_err_invalid_arg;
+    return ctrl.setTestMode(Hw{ .base = tdc.channel_bases[channel] }, m) catch common.err_invalid_arg;
 }
 
 export fn ra8_canfd_set_iso_mode(enable: bool) u16 {
     const cfg = reg32(tdc.channel_bases[0], ctrl.off_gfdcfg);
     cfg.* = ctrl.isoValue(cfg.*, enable);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_canfd_enter_stop(channel: u8) u16 {
-    if (channel >= ctrl.mstp_ids.len) return common.k_ra8_err_invalid_arg;
+    if (channel >= ctrl.mstp_ids.len) return common.err_invalid_arg;
     return common.ra8_mstp_disable(ctrl.mstp_ids[channel]);
 }
 
 export fn ra8_canfd_exit_stop(channel: u8) u16 {
-    if (channel >= ctrl.mstp_ids.len) return common.k_ra8_err_invalid_arg;
+    if (channel >= ctrl.mstp_ids.len) return common.err_invalid_arg;
     return common.ra8_mstp_enable(ctrl.mstp_ids[channel]);
 }

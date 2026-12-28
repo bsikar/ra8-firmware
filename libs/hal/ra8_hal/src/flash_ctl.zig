@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the MRAM control calls moved out of ra8_flash_config.c
+//! HAL exports for the MRAM control calls moved out of ra8_flash_config
 //! (RA8FW-806, RA8FW-807). Register words are in internal/flash_ctl.zig.
 
 const builtin = @import("builtin");
@@ -9,35 +9,16 @@ const common = @import("hal_common.zig");
 const rt = @import("flash_rt.zig");
 const ctl = @import("internal/flash_ctl.zig");
 
-const ok = common.k_ra8_ok;
-const null_ptr = common.k_ra8_err_null_ptr;
+const ok = common.ok;
+const null_ptr = common.err_null_ptr;
 
-const Hw = struct {
-    pub fn read8(_: Hw, a: usize) u8 {
-        return @as(*volatile u8, @ptrFromInt(a)).*;
-    }
-    pub fn read16(_: Hw, a: usize) u16 {
-        return @as(*volatile u16, @ptrFromInt(a)).*;
-    }
-    pub fn read32(_: Hw, a: usize) u32 {
-        return @as(*volatile u32, @ptrFromInt(a)).*;
-    }
-    pub fn write8(_: Hw, a: usize, v: u8) void {
-        @as(*volatile u8, @ptrFromInt(a)).* = v;
-    }
-    pub fn write16(_: Hw, a: usize, v: u16) void {
-        @as(*volatile u16, @ptrFromInt(a)).* = v;
-    }
-    pub fn write32(_: Hw, a: usize, v: u32) void {
-        @as(*volatile u32, @ptrFromInt(a)).* = v;
-    }
-};
+const Hw = common.AbsMmio;
 
 const hw = Hw{};
 
 export fn ra8_flash_zeroize_huk() u16 {
-    if (!rt.ready("zeroize before init")) return common.k_ra8_err_not_initialized;
-    return if (ctl.zeroize(hw, ctl.zeroize_spin)) ok else common.k_ra8_err_hw_timeout;
+    if (!rt.ready("zeroize before init")) return common.err_not_initialized;
+    return if (ctl.zeroize(hw, ctl.zeroize_spin)) ok else common.err_hw_timeout;
 }
 
 export fn ra8_flash_set_security_attribution(new_msar: u16) u16 {
@@ -89,7 +70,7 @@ export fn ra8_flash_get_program_error_addr(out_addr: ?*u32) u16 {
 }
 
 export fn ra8_flash_set_update_transfer(list_select: u8) u16 {
-    if (list_select > ctl.max_list_select) return common.k_ra8_err_invalid_arg;
+    if (list_select > ctl.max_list_select) return common.err_invalid_arg;
     hw.write8(ctl.reg(ctl.off_mctrlsr), list_select & ctl.mctrlsr_list_mask);
     hw.write16(ctl.reg(ctl.off_mctrcntr), ctl.mctrcntr_start);
     return ok;
@@ -124,12 +105,12 @@ export fn ra8_flash_msuinitr_kick() u16 {
         const done = common.waitEval(reg, i, cond);
         if (done) return ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 export fn ra8_flash_update_clock_freq(mrcfreq_mhz: u16, mrefreq_mhz: u8) u16 {
-    if (!ctl.freqOk(mrcfreq_mhz, mrefreq_mhz)) return common.k_ra8_err_invalid_arg;
-    const prefetch_was = rt.g_flash_rt.prefetch_on;
+    if (!ctl.freqOk(mrcfreq_mhz, mrefreq_mhz)) return common.err_invalid_arg;
+    const prefetch_was = rt.ra8_flash_rt.prefetch_on;
     rt.setPrefetch(false);
     hw.write32(ctl.reg(ctl.off_mrcfreq), ctl.mrcfreqWord(mrcfreq_mhz));
     hw.write32(ctl.reg(ctl.off_mrefreq), ctl.mrefreqWord(mrefreq_mhz));

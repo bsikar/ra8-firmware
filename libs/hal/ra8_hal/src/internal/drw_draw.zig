@@ -4,6 +4,7 @@
 //! 2D Drawing Engine (DRW / D/AVE 2D) geometry primitives, display-list
 //! builder/runner, and performance counters (HUM Ch 62).
 
+const mmio_bus = @import("mmio_bus.zig");
 const drw = @import("drw.zig");
 
 pub const ok: u16 = drw.ok;
@@ -377,15 +378,7 @@ pub fn perfReset(regs: anytype, id: u8) u16 {
 const std = @import("std");
 const test_sut = @This();
 
-const FakeRegs = struct {
-    mem: [0x110 / 4]u32 = @splat(0),
-    pub fn read32(self: *const FakeRegs, off: usize) u32 {
-        return self.mem[off / 4];
-    }
-    pub fn write32(self: *FakeRegs, off: usize, value: u32) void {
-        self.mem[off / 4] = value;
-    }
-};
+const FakeRegs = mmio_bus.WordBank(0x110 / 4);
 
 const FakeOps = struct {
     fb_base: u32 = 0x6000_0000,

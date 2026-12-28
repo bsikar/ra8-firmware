@@ -16,8 +16,10 @@ pub const reg_anlpar: u8 = 5;
 const reg_gbsr: u8 = 10;
 pub const bmsr_link_up: u16 = 0x0004;
 pub const bmsr_an_done: u16 = 0x0020;
-/// All-ones MDIO read means no PHY drove the turnaround/data window.
-pub const mdio_invalid: u16 = 0xFFFF;
+/// All-ones MDIO bus-float word (0xFFFF) decoded as `null`.
+fn decodeMdio(raw: u16) ?u16 {
+    return if (raw == 0xFFFF) null else raw;
+}
 pub const bmcr_speed100: u16 = 0x2000;
 pub const bmcr_duplex: u16 = 0x0100;
 
@@ -66,7 +68,9 @@ fn waitForAutoneg(phy: anytype, port: u8) void {
     var i: u32 = 0;
     while (i < an_poll_max_iters) : (i += 1) {
         if (phy.mdioRead(port, reg_bmsr, &bmsr) != ok) break;
-        if (bmsr != mdio_invalid and (bmsr & bmsr_an_done) != 0) break;
+        if (decodeMdio(bmsr)) |v| {
+            if ((v & bmsr_an_done) != 0) break;
+        }
         phy.delayMs(an_poll_period_ms);
     }
     phy.traceBmsr(bmsr);
@@ -98,12 +102,17 @@ fn resync(phy: anytype, port: u8, out: *Link, resynced: *bool) u16 {
     const g_err = phy.mdioRead(port, reg_gbsr, &gbsr);
     if (g_err != ok) return g_err;
     phy.traceAdvert(anlpar, gbsr);
-    if (anlpar == mdio_invalid or gbsr == mdio_invalid) {
+    const valid_anlpar = decodeMdio(anlpar) orelse {
         out.link_up = 0;
         resynced.* = false;
         return ok;
-    }
-    n = pickSpeed(anlpar, gbsr);
+    };
+    const valid_gbsr = decodeMdio(gbsr) orelse {
+        out.link_up = 0;
+        resynced.* = false;
+        return ok;
+    };
+    n = pickSpeed(valid_anlpar, valid_gbsr);
     phy.traceResync(n.speed, n.duplex);
     const m_err = programMpic(phy, port, n);
     if (m_err != ok) return m_err;
@@ -127,19 +136,19 @@ fn readLink(phy: anytype, port: u8, out: *Link, bmcr_out: *u16) u16 {
     if (e != ok) return e;
     e = checked(phy, phy.mdioRead(port, reg_bmsr, &bmsr), "link_status: bmsr read");
     if (e != ok) return e;
-    if (bmsr == mdio_invalid) {
-        out.bmsr = bmsr;
+    const valid_bmsr = decodeMdio(bmsr) orelse {
+        out.bmsr = 0xFFFF;
         out.link_up = 0;
         out.full_duplex = 0;
         out.speed_mbps = 0;
         bmcr_out.* = 0;
         return ok;
-    }
+    };
     var bmcr: u16 = 0;
     e = checked(phy, phy.mdioRead(port, reg_bmcr, &bmcr), "link_status: bmcr read");
     if (e != ok) return e;
-    out.bmsr = bmsr;
-    out.link_up = @intFromBool(bmsr & bmsr_link_up != 0);
+    out.bmsr = valid_bmsr;
+    out.link_up = @intFromBool(valid_bmsr & bmsr_link_up != 0);
     out.full_duplex = @intFromBool(bmcr & bmcr_duplex != 0);
     out.speed_mbps = if (bmcr & bmcr_speed100 != 0) 100 else 10;
     bmcr_out.* = bmcr;
@@ -308,7 +317,7 @@ test "an ANLPAR read failure stops before the MAC is touched" {
 
 test "all-ones BMSR is rejected as floating MDIO instead of resyncing" {
     var f = Fake{};
-    f.regs[el.reg_bmsr] = el.mdio_invalid;
+    f.regs[el.reg_bmsr] = 0xFFFF;
     var r = true;
     try std.testing.expectEqual(el.ok, el.linkStatus(&f, &link, true, 0, &r));
     try std.testing.expectEqual(@as(u8, 0), link.link_up);
@@ -319,7 +328,7 @@ test "all-ones BMSR is rejected as floating MDIO instead of resyncing" {
 test "all-ones ANLPAR or GBSR refuses to program MPIC or latch resync" {
     var f = Fake{};
     f.regs[el.reg_bmsr] = el.bmsr_link_up | el.bmsr_an_done;
-    f.regs[el.reg_anlpar] = el.mdio_invalid;
+    f.regs[el.reg_anlpar] = 0xFFFF;
     var r = false;
     try std.testing.expectEqual(el.ok, el.linkStatus(&f, &link, true, 0, &r));
     try std.testing.expectEqual(@as(u8, 0), link.link_up);

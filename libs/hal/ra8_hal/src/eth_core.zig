@@ -10,7 +10,7 @@ const hw_mode = @import("hw_eth_gwca_mode.zig");
 const eth = @import("internal/eth.zig");
 
 const tag: [:0]const u8 = "ETH";
-const ok = common.k_ra8_ok;
+const ok = common.ok;
 const hosted = common.hosted;
 
 const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
@@ -39,9 +39,9 @@ var tx_pool_storage: if (!hosted) [eth.num_tx_desc * eth.buf_size]u8 else [0]u8 
 
 var gwca_state: eth.GwcaDefaultState = .{};
 
-pub export var s_eth_state: eth.State = .{};
-pub export var g_eth_mac_speed_resynced: bool = false;
-pub export var g_ra8_eth_open_step: u32 = 0;
+pub export var ra8_eth_state: eth.State = .{};
+pub export var ra8_eth_mac_speed_resynced: bool = false;
+pub export var ra8_eth_open_step: u32 = 0;
 
 inline fn eswmReg() *volatile eth.EswmRegs {
     return @ptrFromInt(eth.eswm_base);
@@ -53,11 +53,6 @@ inline fn rxPoolPtr() [*]u8 {
 
 inline fn txPoolPtr() [*]u8 {
     return if (comptime hosted) @ptrFromInt(eth.host_tx_pool_addr) else @ptrCast(&tx_pool_storage);
-}
-
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
 }
 
 fn logErr(err: u16, msg: [:0]const u8) u16 {
@@ -108,9 +103,9 @@ fn populateGwcaState(cfg: *const eth.Cfg) void {
 fn openPrep(cfg: *const eth.Cfg) u16 {
     if (cfg.channel > 1) {
         common.logError(tag, "open: channel out of range");
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
-    if (eth.resolveSizes(cfg) == null) return common.k_ra8_err_invalid_arg;
+    if (eth.resolveSizes(cfg) == null) return common.err_invalid_arg;
     const mst_err = common.ra8_mstp_enable(eth.mstp_eswm);
     if (mst_err != ok) return mst_err;
     return bringUpRmac(cfg);
@@ -120,21 +115,21 @@ fn openGwcaPath() u16 {
     const masks = [3]u8{ eth.fwpbfc_mask, eth.fwpbfc_mask, eth.fwpbfc_mask };
     const fwd_err = ra8_eth_mfwd_set_forwarding_masks(&masks);
     if (fwd_err != ok) {
-        @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_fail_3;
+        @as(*volatile u32, &ra8_eth_open_step).* = eth.step_fail_3;
         return fwd_err;
     }
     const err = ra8_eth_gwca_default_open(&gwca_state);
     if (err != ok) {
-        @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_fail_3;
+        @as(*volatile u32, &ra8_eth_open_step).* = eth.step_fail_3;
         return err;
     }
-    @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_ok_3;
+    @as(*volatile u32, &ra8_eth_open_step).* = eth.step_ok_3;
     const mfwd_err = ra8_eth_mfwd_route_queue(gwca_state.mac_port, @truncate(gwca_state.rx_queue_index));
     if (mfwd_err != ok) {
-        @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_fail_4;
+        @as(*volatile u32, &ra8_eth_open_step).* = eth.step_fail_4;
         return mfwd_err;
     }
-    @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_ok_4;
+    @as(*volatile u32, &ra8_eth_open_step).* = eth.step_ok_4;
     return ok;
 }
 
@@ -160,7 +155,7 @@ export fn ra8_eth_deinit() u16 {
 }
 
 export fn ra8_eth_get_status(out_opt: ?*u32) u16 {
-    const out = out_opt orelse return nullPtr("out_mask must not be nullptr");
+    const out = out_opt orelse return common.nullPtr(tag, "out_mask must not be nullptr");
     out.* = eswmReg().ESWM_STS;
     return ok;
 }
@@ -193,23 +188,23 @@ export fn ra8_eth_enter_stop() u16 {
 }
 
 export fn ra8_eth_open(cfg_opt: ?*const eth.Cfg) u16 {
-    const cfg = cfg_opt orelse return nullPtr("open: cfg must not be nullptr");
-    @as(*volatile u32, &g_ra8_eth_open_step).* = 0;
+    const cfg = cfg_opt orelse return common.nullPtr(tag, "open: cfg must not be nullptr");
+    @as(*volatile u32, &ra8_eth_open_step).* = 0;
     const prep_rc = openPrep(cfg);
     if (prep_rc != ok) {
-        @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_fail_1;
+        @as(*volatile u32, &ra8_eth_open_step).* = eth.step_fail_1;
         return prep_rc;
     }
-    @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_ok_1;
+    @as(*volatile u32, &ra8_eth_open_step).* = eth.step_ok_1;
     populateGwcaState(cfg);
-    @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_ok_2;
+    @as(*volatile u32, &ra8_eth_open_step).* = eth.step_ok_2;
     const bring_up_rc = openGwcaPath();
     if (bring_up_rc != ok) return bring_up_rc;
 
-    g_eth_mac_speed_resynced = false;
-    s_eth_state.opened = 1;
-    s_eth_state.cfg = cfg.*;
-    s_eth_state.stats = .{};
+    ra8_eth_mac_speed_resynced = false;
+    ra8_eth_state.opened = 1;
+    ra8_eth_state.cfg = cfg.*;
+    ra8_eth_state.stats = .{};
     var link: eth.Link = .{};
     _ = ra8_eth_link_status(&link);
     common.logInfo(tag, "eth_open: gwca rings ready");
@@ -217,12 +212,12 @@ export fn ra8_eth_open(cfg_opt: ?*const eth.Cfg) u16 {
 }
 
 export fn ra8_eth_close() u16 {
-    if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
+    if (ra8_eth_state.opened == 0) return common.err_not_initialized;
     const mode_err = hw_mode.setOperationMode(eth.gwmc_opc_disable);
-    const rmac_err = ra8_rmac_deinit(eth.channelToPort(s_eth_state.cfg.channel));
+    const rmac_err = ra8_rmac_deinit(eth.channelToPort(ra8_eth_state.cfg.channel));
     const gwca_err = ra8_eth_gwca_deinit();
-    s_eth_state.opened = 0;
-    g_eth_mac_speed_resynced = false;
+    ra8_eth_state.opened = 0;
+    ra8_eth_mac_speed_resynced = false;
     const mstp_err = common.ra8_mstp_disable(eth.mstp_eswm);
     if (mode_err != ok) return mode_err;
     if (rmac_err != ok) return rmac_err;
@@ -231,49 +226,49 @@ export fn ra8_eth_close() u16 {
 }
 
 export fn ra8_eth_write(buf_opt: ?[*]const u8, len: u32) u16 {
-    const buf = buf_opt orelse return nullPtr("write: buf must not be nullptr");
-    if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
+    const buf = buf_opt orelse return common.nullPtr(tag, "write: buf must not be nullptr");
+    if (ra8_eth_state.opened == 0) return common.err_not_initialized;
     if (len < eth.min_frame or len > eth.max_frame) {
         common.logError(tag, "write: frame length out of range");
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
     const err = ra8_eth_gwca_default_send(&gwca_state, buf, len);
     if (err == ok) {
-        eth.statInc(&s_eth_state.stats.tx_ok);
+        eth.statInc(&ra8_eth_state.stats.tx_ok);
         return ok;
     }
-    eth.statInc(&s_eth_state.stats.tx_err);
+    eth.statInc(&ra8_eth_state.stats.tx_err);
     return err;
 }
 
 export fn ra8_eth_read(buf_opt: ?[*]u8, max_len: u32, got_len_opt: ?*u32) u16 {
-    const buf = buf_opt orelse return nullPtr("read: buf must not be nullptr");
-    const got_len = got_len_opt orelse return nullPtr("read: got_len must not be nullptr");
-    if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
-    if (max_len == 0) return common.k_ra8_err_invalid_arg;
+    const buf = buf_opt orelse return common.nullPtr(tag, "read: buf must not be nullptr");
+    const got_len = got_len_opt orelse return common.nullPtr(tag, "read: got_len must not be nullptr");
+    if (ra8_eth_state.opened == 0) return common.err_not_initialized;
+    if (max_len == 0) return common.err_invalid_arg;
     const err = ra8_eth_gwca_default_recv(&gwca_state, buf, max_len, got_len);
     if (err == ok) {
-        eth.statInc(&s_eth_state.stats.rx_ok);
+        eth.statInc(&ra8_eth_state.stats.rx_ok);
         return ok;
     }
-    eth.statInc(&s_eth_state.stats.rx_err);
-    if (err == common.k_ra8_err_no_data) {
+    eth.statInc(&ra8_eth_state.stats.rx_err);
+    if (err == common.err_no_data) {
         got_len.* = 0;
-        return common.k_ra8_err_no_data;
+        return common.err_no_data;
     }
     return err;
 }
 
 export fn ra8_eth_get_stats(out_opt: ?*eth.Stats) u16 {
-    const out = out_opt orelse return nullPtr("get_stats: out must not be nullptr");
-    if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
-    out.* = s_eth_state.stats;
+    const out = out_opt orelse return common.nullPtr(tag, "get_stats: out must not be nullptr");
+    if (ra8_eth_state.opened == 0) return common.err_not_initialized;
+    out.* = ra8_eth_state.stats;
     return ok;
 }
 
 fn testInjectRx(payload_opt: ?[*]const u8, len: u32) callconv(.c) u16 {
-    const payload = payload_opt orelse return nullPtr("test_inject_rx: payload nullptr");
-    if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
+    const payload = payload_opt orelse return common.nullPtr(tag, "test_inject_rx: payload nullptr");
+    if (ra8_eth_state.opened == 0) return common.err_not_initialized;
     const slot = eth.testRxSlot(gwca_state.rx_head, gwca_state.rx_depth);
     const copy_len = @min(len, eth.buf_size);
     const pool_slot = rxPoolPtr() + @as(usize, slot) * @as(usize, eth.buf_size);

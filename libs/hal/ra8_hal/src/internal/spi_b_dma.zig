@@ -30,7 +30,7 @@ pub const RxCtx = struct {
     last_cache_err: u16 = err_ok,
 };
 
-/// Mirror of ra8_dma_request_t (ra8_dma.h).
+/// Mirror of ra8_dma_request_t.
 pub const Request = extern struct {
     src_addr: usize,
     dst_addr: usize,

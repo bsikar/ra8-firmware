@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ETHA credit-based shaper and error counters (RA8FW-816, was part of
-//! ra8_etha.c). Pure: one port's ETHA block comes in as a `regs` value
+//! ra8_etha). Pure: one port's ETHA block comes in as a `regs` value
 //! (read32/write32 by offset). Port, class and pointer checks stay in
 //! src/etha_cbs.zig.
 

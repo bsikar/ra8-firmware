@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! GPIO pin-level ops (RA8FW-763), moved out of gpio.c: pin decode, the
+//! GPIO pin-level ops (RA8FW-763), moved out of gpio: pin decode, the
 //! PORTn PCNTR window, the PmnPFS address and the PWPR/PWPRS sequence.
 //! HUM Ch 19 (I/O ports) and Ch 20.2 (PmnPFS, PWPR, PWPRS).
 

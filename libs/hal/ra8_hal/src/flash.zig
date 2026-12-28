@@ -2,14 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the core RA8D2 MRAM driver (RA8FW-1529).
-//! Owns g_flash_rt, tag, internal cross-TU helpers (ra8_flash_internal.h),
+//! Owns g_flash_rt, tag, internal cross-TU helpers,
 //! and the SRAM-resident Code-MRAM block programming path.
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const flash = @import("internal/flash.zig");
 
-const ok = common.k_ra8_ok;
+const ok = common.ok;
 const hosted = common.hosted;
 const sram_text = if (builtin.os.tag == .freestanding)
     ".sram_text"
@@ -19,7 +19,7 @@ else
     ".text";
 
 const tag: [:0]const u8 = "FLASH";
-pub export var g_flash_rt: flash.Runtime = .{
+pub export var ra8_flash_rt: flash.Runtime = .{
     .cb = null,
     .user_ctx = null,
     .initialized = false,
@@ -66,7 +66,7 @@ inline fn pollWaitBufferReady(limit: u32) u16 {
     while (i < limit) : (i += 1) {
         if (flash.bufferReady(reg.*)) return ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 inline fn pollWaitCommitDone(limit: u32) u16 {
@@ -75,12 +75,12 @@ inline fn pollWaitCommitDone(limit: u32) u16 {
     while (i < limit) : (i += 1) {
         if (flash.commitDone(reg.*)) return ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 inline fn setPrefetchInline(enable: bool) void {
     mramReg8(flash.off_mrcpfb).* = if (enable) 1 else 0;
-    g_flash_rt.prefetch_on = enable;
+    ra8_flash_rt.prefetch_on = enable;
 }
 
 inline fn setHspModeInline(enable: bool) void {
@@ -92,11 +92,6 @@ inline fn setProgramGateInline(world: u8, enable: bool) void {
     mramReg16(gate.off).* = gate.value;
 }
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 fn pollEntryMask(write_val: u16, mask: u16, expect_set: bool) u16 {
     const entry_reg = mramReg16(flash.off_mentryr);
     entry_reg.* = write_val;
@@ -105,19 +100,19 @@ fn pollEntryMask(write_val: u16, mask: u16, expect_set: bool) u16 {
         const cond = ((entry_reg.* & mask) != 0) == expect_set;
         if (common.mmioPoll(entry_reg, i, cond)) return ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
-fn priv_ra8_flash_internal_wait_mrdy(limit: u32) u16 {
+fn flash_internal_wait_mrdy(limit: u32) u16 {
     const reg = mramReg32(flash.off_mstatr);
     var i: u32 = 0;
     while (i < limit) : (i += 1) {
         if ((reg.* & flash.mstatr_mrdy) != 0) return ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
-export fn priv_ra8_flash_internal_maci_cmd8(byte: u8) void {
+export fn ra8_flash_maci_cmd8(byte: u8) void {
     @as(*volatile u8, @ptrFromInt(flash.mram_cmd_base)).* = byte;
     if (comptime hosted) {
         if (maci_cmd8_len < flash.maci_log_cap) {
@@ -127,7 +122,7 @@ export fn priv_ra8_flash_internal_maci_cmd8(byte: u8) void {
     }
 }
 
-export fn priv_ra8_flash_internal_maci_cmd16(half: u16) void {
+export fn ra8_flash_maci_cmd16(half: u16) void {
     @as(*volatile u16, @ptrFromInt(flash.mram_cmd_base)).* = half;
     if (comptime hosted) {
         if (maci_cmd16_len < flash.maci_log_cap) {
@@ -138,9 +133,9 @@ export fn priv_ra8_flash_internal_maci_cmd16(half: u16) void {
 }
 
 export fn ra8_flash_init(cfg_opt: ?*const flash.Cfg) u16 {
-    const cfg = cfg_opt orelse return nullPtr("cfg must not be nullptr");
+    const cfg = cfg_opt orelse return common.nullPtr(tag, "cfg must not be nullptr");
     if (!flash.validateInitFreq(cfg.mrcfreq_mhz, cfg.mrefreq_mhz)) {
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
     setPrefetchInline(false);
     mramReg32(flash.off_mrcfreq).* = flash.mrcfreqWord(cfg.mrcfreq_mhz);
@@ -154,9 +149,9 @@ export fn ra8_flash_init(cfg_opt: ?*const flash.Cfg) u16 {
     mramReg8(flash.off_mrcps).* = flash.mrcps_errors;
     mramReg8(flash.off_mrcraes).* = 0;
     mramReg8(flash.off_mreraes).* = 0;
-    g_flash_rt.initialized = true;
-    g_flash_rt.cb = null;
-    g_flash_rt.user_ctx = null;
+    ra8_flash_rt.initialized = true;
+    ra8_flash_rt.cb = null;
+    ra8_flash_rt.user_ctx = null;
     common.logInfoVal(tag, "flash_init mrcfreq", @as(u32, cfg.mrcfreq_mhz));
     return ok;
 }
@@ -168,20 +163,20 @@ export fn ra8_flash_deinit() u16 {
     mramReg16(flash.off_mentryr).* = flash.mentryr_read_mode;
     mramReg8(flash.off_mrcps).* = flash.mrcps_errors;
     setPrefetchInline(true);
-    g_flash_rt.initialized = false;
-    g_flash_rt.cb = null;
-    g_flash_rt.user_ctx = null;
+    ra8_flash_rt.initialized = false;
+    ra8_flash_rt.cb = null;
+    ra8_flash_rt.user_ctx = null;
     return ok;
 }
 
 export fn ra8_flash_get_status(out_opt: ?*u8) u16 {
-    const out = out_opt orelse return nullPtr("out_status must not be nullptr");
+    const out = out_opt orelse return common.nullPtr(tag, "out_status must not be nullptr");
     out.* = mramReg8(flash.off_mrcps).*;
     return ok;
 }
 
 export fn ra8_flash_get_extended_status(out_opt: ?*flash.StatusExt) u16 {
-    const out = out_opt orelse return nullPtr("out must not be nullptr");
+    const out = out_opt orelse return common.nullPtr(tag, "out must not be nullptr");
     out.mrcps = mramReg8(flash.off_mrcps).*;
     out.mastat = mramReg8(flash.off_mastat).*;
     out.mrezs = mramReg8(flash.off_mrezs).*;
@@ -191,7 +186,7 @@ export fn ra8_flash_get_extended_status(out_opt: ?*flash.StatusExt) u16 {
 }
 
 export fn ra8_flash_clear_status(mask: u8) u16 {
-    if ((mask & ~flash.mrcps_errors) != 0) return common.k_ra8_err_invalid_arg;
+    if ((mask & ~flash.mrcps_errors) != 0) return common.err_invalid_arg;
     mramReg8(flash.off_mrcps).* = mask;
     return ok;
 }
@@ -208,7 +203,7 @@ fn waitCommitDoneSram(limit: u32) linksection(sram_text) u16 {
 fn programWindowSram(mram_addr: u32, src: []const u8, world: u8) linksection(sram_text) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    const saved_prefetch = g_flash_rt.prefetch_on;
+    const saved_prefetch = ra8_flash_rt.prefetch_on;
 
     setPrefetchInline(false);
     setHspModeInline(true);
@@ -230,20 +225,20 @@ fn programWindowSram(mram_addr: u32, src: []const u8, world: u8) linksection(sra
 }
 
 fn validateWriteBlockSram(mram_addr: u32, len: u32) linksection(sram_text) u16 {
-    if (len == 0 or len > flash.write_size_bytes) return common.k_ra8_err_invalid_arg;
+    if (len == 0 or len > flash.write_size_bytes) return common.err_invalid_arg;
     const end_excl: u64 = @as(u64, mram_addr) + @as(u64, len);
     const code_lo: u64 = flash.code_start;
     const code_hi: u64 = flash.code_start + flash.code_size;
-    if (@as(u64, mram_addr) < code_lo or end_excl > code_hi) return common.k_ra8_err_invalid_arg;
+    if (@as(u64, mram_addr) < code_lo or end_excl > code_hi) return common.err_invalid_arg;
     const page_mask: u64 = flash.write_size_bytes - 1;
     if ((@as(u64, mram_addr) & ~page_mask) != ((end_excl - 1) & ~page_mask)) {
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
-    const win_low = g_flash_rt.win_low;
-    const win_high = g_flash_rt.win_high;
+    const win_low = ra8_flash_rt.win_low;
+    const win_high = ra8_flash_rt.win_high;
     if (!(win_low == 0 and win_high == 0)) {
         if (@as(u64, mram_addr) < @as(u64, win_low) or end_excl > @as(u64, win_high)) {
-            return common.k_ra8_err_out_of_range;
+            return common.err_out_of_range;
         }
     }
     return ok;
@@ -256,7 +251,7 @@ fn logFail(err: u16, msg: [:0]const u8) u16 {
 }
 
 export fn ra8_flash_write_block(mram_addr: u32, src_opt: ?[*]const u8, len: u32, world: u8) linksection(sram_text) u16 {
-    const src = src_opt orelse return nullPtr("src must not be nullptr");
+    const src = src_opt orelse return common.nullPtr(tag, "src must not be nullptr");
     const v_err = validateWriteBlockSram(mram_addr, len);
     if (v_err != ok) return logFail(v_err, "flash_write: validate");
 
@@ -270,19 +265,19 @@ export fn ra8_flash_write_block(mram_addr: u32, src_opt: ?[*]const u8, len: u32,
     if ((status & flash.mrcps_errors) != 0) {
         mramReg8(flash.off_mrcps).* = flash.mrcps_errors;
         common.logErrorVal(tag, "flash_write: hw error", @as(u32, status));
-        return common.k_ra8_err_hw_error;
+        return common.err_hw_error;
     }
     return ok;
 }
 
 export fn ra8_flash_erase_block(mram_addr: u32, world: u8) linksection(sram_text) u16 {
-    if ((mram_addr & (flash.block_size_bytes - 1)) != 0) return common.k_ra8_err_invalid_arg;
+    if ((mram_addr & (flash.block_size_bytes - 1)) != 0) return common.err_invalid_arg;
     const local_ones: [flash.block_size_bytes]u8 = @splat(0xFF);
     return ra8_flash_write_block(mram_addr, &local_ones, flash.block_size_bytes, world);
 }
 
 export fn ra8_flash_block_protect_set(world: u8, lock: bool, permanent: bool) u16 {
-    if (permanent and !lock) return common.k_ra8_err_invalid_arg;
+    if (permanent and !lock) return common.err_invalid_arg;
     const reg = flash.blockProtectReg(world, lock);
     mramReg16(reg.off).* = reg.value;
     if (permanent) {
@@ -300,7 +295,7 @@ export fn ra8_flash_enter_pe_mode() u16 {
 
 export fn ra8_flash_exit_pe_mode() u16 {
     const err = pollEntryMask(flash.mentryr_read_mode, flash.mentryr_pe_mode, false);
-    if (err == ok) setPrefetchInline(g_flash_rt.prefetch_on);
+    if (err == ok) setPrefetchInline(ra8_flash_rt.prefetch_on);
     return err;
 }
 
@@ -313,31 +308,31 @@ export fn ra8_flash_resume() u16 {
 }
 
 export fn ra8_flash_lock_set(addr: usize, lock_bits: u16) u16 {
-    const reg_off = flash.lockSetReg(addr, lock_bits) orelse return common.k_ra8_err_invalid_arg;
+    const reg_off = flash.lockSetReg(addr, lock_bits) orelse return common.err_invalid_arg;
     mramReg16(reg_off).* = lock_bits;
     return ok;
 }
 
 export fn ra8_flash_force_stop() u16 {
-    priv_ra8_flash_internal_maci_cmd8(flash.maci_cmd_forced_stop);
-    const err = priv_ra8_flash_internal_wait_mrdy(flash.maci_spin_limit);
+    ra8_flash_maci_cmd8(flash.maci_cmd_forced_stop);
+    const err = flash_internal_wait_mrdy(flash.maci_spin_limit);
     if (err != ok) return err;
     if ((mramReg8(flash.off_mastat).* & flash.mastat_cmdlk) != 0) {
-        return common.k_ra8_err_hw_error;
+        return common.err_hw_error;
     }
     return ok;
 }
 
 export fn ra8_flash_reset() u16 {
-    if (!g_flash_rt.initialized) {
+    if (!ra8_flash_rt.initialized) {
         common.logError(tag, "flash_reset before init");
-        return common.k_ra8_err_not_initialized;
+        return common.err_not_initialized;
     }
     const err = ra8_flash_enter_pe_mode();
     if (err != ok) return err;
     const stop_err = ra8_flash_force_stop();
-    priv_ra8_flash_internal_maci_cmd8(flash.maci_cmd_status_clear);
-    _ = priv_ra8_flash_internal_wait_mrdy(flash.maci_spin_limit);
+    ra8_flash_maci_cmd8(flash.maci_cmd_status_clear);
+    _ = flash_internal_wait_mrdy(flash.maci_spin_limit);
     const exit_err = ra8_flash_exit_pe_mode();
     if (stop_err != ok) return stop_err;
     return exit_err;

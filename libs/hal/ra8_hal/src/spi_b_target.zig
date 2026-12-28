@@ -22,15 +22,9 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
     pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);

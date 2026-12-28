@@ -19,7 +19,7 @@ extern fn ra8_usb_configure_endpoint(speed: u8, pipe: u8, ep: u8, dir: u8, ty: u
 extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
 extern fn ra8_usb_queue_out(speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16;
 
-var s_state: hcdc.State = .{};
+var state: hcdc.State = .{};
 
 const Ops = struct {
     pub fn hostInit(_: Ops, speed: u8) u16 {
@@ -49,35 +49,29 @@ const Ops = struct {
     pub fn queueOut(_: Ops, speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16 {
         return ra8_usb_queue_out(speed, pipe, buf, inout_len, rearm);
     }
-    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_usb_hcdc_init(speed: u8) u16 {
-    return hcdc.init(Ops{}, &s_state, speed);
+    return hcdc.init(Ops{}, &state, speed);
 }
 export fn ra8_usb_hcdc_close() u16 {
-    return hcdc.close(Ops{}, &s_state);
+    return hcdc.close(Ops{}, &state);
 }
 export fn ra8_usb_hcdc_attach_callback(on_attach: ?hcdc.AttachFn, ctx: ?*anyopaque) u16 {
-    return hcdc.attachCallback(&s_state, on_attach, ctx);
+    return hcdc.attachCallback(&state, on_attach, ctx);
 }
 export fn ra8_usb_hcdc_send(data: ?[*]const u8, len: u16) u16 {
-    return hcdc.send(Ops{}, &s_state, data, len);
+    return hcdc.send(Ops{}, &state, data, len);
 }
 export fn ra8_usb_hcdc_recv(out_buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
-    return hcdc.recv(Ops{}, &s_state, out_buf, max_len, got_len);
+    return hcdc.recv(Ops{}, &state, out_buf, max_len, got_len);
 }
 export fn ra8_usb_hcdc_set_line_coding(baud: u32, parity: u8, stop_bits: u8) u16 {
-    return hcdc.setLineCoding(Ops{}, &s_state, baud, parity, stop_bits);
+    return hcdc.setLineCoding(Ops{}, &state, baud, parity, stop_bits);
 }
 export fn ra8_usb_hcdc_step() u16 {
-    return hcdc.step(Ops{}, &s_state);
+    return hcdc.step(Ops{}, &state);
 }

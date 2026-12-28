@@ -53,9 +53,7 @@ const Hw = struct {
     pub fn dcacheCleanInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
         return hw_cache.dcacheCleanInvalidateByAddr(addr, size);
     }
-    pub fn dsb(_: Hw) void {
-        common.dsb();
-    }
+    pub const dsb = common.Ops("").dsb;
     pub fn setPreStep(_: Hw, v: u32) void {
         const p: *volatile u32 = &g_ra8_eth_gwca_pre_step;
         p.* = v;
@@ -64,10 +62,7 @@ const Hw = struct {
         const p: *volatile u32 = &g_ra8_eth_gwca_open_step;
         p.* = v;
     }
-    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
-        common.logError(tag, msg);
-        return q.null_ptr;
-    }
+    pub const nullPtr = common.Log(tag).nullPtr;
     pub fn fail(_: Hw, msg: [:0]const u8, code: u16) u16 {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);

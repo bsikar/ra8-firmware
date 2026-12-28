@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! DOTF region staging (RA8FW-839, was part of ra8_dotf.c): validate a region
+//! DOTF region staging (RA8FW-839, was part of ra8_dotf): validate a region
 //! against its channel's XSPI window, refuse overlap with the other
 //! channel's live region, arm a slot, and program the active one. Pure over
 //! the state table and a register sink; the exports are in
@@ -68,7 +68,7 @@ pub fn set(states: []state.ChanState, channel: u8, r: *const state.Region) u16 {
 }
 
 /// ra8_dotf_select_region after the channel check. End is written before
-/// start so the end never sits below the start (FSP r_ospi_b.c; HUM
+/// start so the end never sits below the start (FSP r_ospi_b; HUM
 /// 45.3.2 CONVAREAD, 45.3.1 CONVAREAST).
 pub fn select(st: *state.ChanState, region_id: u8, regs: anytype) u16 {
     if (region_id >= state.max_regions) return invalid_arg;

@@ -3,7 +3,7 @@
 //!
 //! HAL exports for I3C init/deinit, attach_handler and dispatch (RA8FW-819).
 //! Defines `s_i3c_chan`, which the other i3c_*.zig units read through
-//! ra8_i3c_internal.h. Register sequences are in internal/i3c_life.zig.
+//! ra8_i3c_internal. Register sequences are in internal/i3c_life.zig.
 
 const common = @import("hal_common.zig");
 const ctl = @import("internal/i3c_ctl.zig");
@@ -27,7 +27,7 @@ const Chan = extern struct { initialized: bool = false, mode: u8 = 0 };
 const EventFn = *const fn (ctx: ?*anyopaque, status: u32) callconv(.c) void;
 
 /// Per-channel mode and init flag; the other I3C units and the C tests read it by this name.
-export var s_i3c_chan: [channel_count]Chan = .{.{}};
+export var ra8_i3c_chan: [channel_count]Chan = .{.{}};
 var handler_fn: ?EventFn = null;
 var handler_ctx: ?*anyopaque = null;
 
@@ -41,44 +41,35 @@ comptime {
     if (@sizeOf(Chan) != 2) @compileError("ra8_i3c_chan_state_t is 2 bytes");
 }
 
-const Mmio = struct {
-    pub fn read32(_: Mmio, off: usize) u32 {
-        const p: *volatile u32 = @ptrFromInt(ctl.base + off);
-        return p.*;
-    }
-    pub fn write32(_: Mmio, off: usize, v: u32) void {
-        const p: *volatile u32 = @ptrFromInt(ctl.base + off);
-        p.* = v;
-    }
-};
+const Mmio = common.FixedMmio(ctl.base);
 
 export fn ra8_i3c_init(channel: u8, cfg: ?*const Cfg) u16 {
     const c = cfg orelse {
         common.logError(tag, "i3c_init: cfg");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
+    if (channel >= channel_count) return common.err_invalid_arg;
     if (c.mode == mode_i2c) {
         const e = ra8_i3c_i2c_init(channel, &.{ .bus_hz = c.bus_hz, .pclka_hz = c.pclka_hz });
-        if (e != common.k_ra8_ok) return e;
+        if (e != common.ok) return e;
     } else {
         const e = common.ra8_mstp_enable(mstp_i3c);
-        if (e != common.k_ra8_ok) {
+        if (e != common.ok) {
             common.logError(tag, "i3c_init: mstp enable");
             common.logErrorVal(tag, "Error", e);
             return e;
         }
         life.nativeInit(Mmio{});
     }
-    s_i3c_chan[channel] = .{ .initialized = true, .mode = c.mode };
+    ra8_i3c_chan[channel] = .{ .initialized = true, .mode = c.mode };
     common.logInfo(tag, "i3c_init");
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_i3c_deinit(channel: u8) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
+    if (channel >= channel_count) return common.err_invalid_arg;
     var err: u16 = undefined;
-    if (s_i3c_chan[channel].mode == mode_i2c) {
+    if (ra8_i3c_chan[channel].mode == mode_i2c) {
         err = ra8_i3c_i2c_deinit(channel);
     } else {
         life.nativeDeinit(Mmio{});
@@ -86,15 +77,15 @@ export fn ra8_i3c_deinit(channel: u8) u16 {
         handler_ctx = null;
         err = common.ra8_mstp_disable(mstp_i3c);
     }
-    s_i3c_chan[channel].initialized = false;
+    ra8_i3c_chan[channel].initialized = false;
     return err;
 }
 
 export fn ra8_i3c_attach_handler(channel: u8, f: ?EventFn, ctx: ?*anyopaque) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
+    if (channel >= channel_count) return common.err_invalid_arg;
     handler_fn = f;
     handler_ctx = ctx;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// ISR-safe: snapshots the handler, then surfaces either the IIC_B error
@@ -104,7 +95,7 @@ export fn ra8_i3c_dispatch(channel: u8) void {
     const f = handler_fn;
     const ctx = handler_ctx;
     var mask: u32 = undefined;
-    if (s_i3c_chan[channel].mode == mode_i2c) {
+    if (ra8_i3c_chan[channel].mode == mode_i2c) {
         var m: u8 = 0;
         _ = ra8_i3c_i2c_get_errors(channel, &m);
         _ = ra8_i3c_i2c_clear_errors(channel);

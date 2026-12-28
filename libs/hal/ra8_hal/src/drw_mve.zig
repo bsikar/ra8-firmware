@@ -1,18 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_drw_mve.c (RA8FW-1525): Helium MVE pixel-format converters.
+//! HAL exports for ra8_drw_mve (RA8FW-1525): Helium MVE pixel-format converters.
 
 const common = @import("hal_common.zig");
 const mve = @import("internal/drw_mve.zig");
 
 const tag = "DRW";
 
-const C = struct {
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-};
+const C = common.Log(tag);
 
 export fn ra8_drw_mve_rgb888_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
     return mve.rgb888ToRgb565(C{}, src, dst, pixel_count);

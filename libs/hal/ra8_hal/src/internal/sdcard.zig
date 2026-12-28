@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! SD card protocol over SDHI (RA8FW-791), from ra8_sdcard.c: CSD decode,
+//! SD card protocol over SDHI (RA8FW-791), from ra8_sdcard: CSD decode,
 //! card classification, addressing, and the identify, ACMD41 and
 //! publish/select command sequences. Generic over a host with
 //! send(cmd, arg, rsp) u16 and failed(err, msg) bool (logs on error).

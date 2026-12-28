@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the SSIE DMA and isochronous FIFO functions in ra8_ssie.h
-//! (RA8FW-605). ra8_ssie.c still owns g_ssie_runtime and the channel
+//! HAL exports for the SSIE DMA and isochronous FIFO functions in ra8_ssie
+//! (RA8FW-605). ra8_ssie still owns g_ssie_runtime and the channel
 //! register lookup; they are reached here as C symbols.
 
 const common = @import("hal_common.zig");
@@ -10,9 +10,9 @@ const s = @import("internal/ssie_stream.zig");
 
 const tag = "SSIE";
 
-extern var g_ssie_runtime: [s.channel_count]s.Runtime;
+extern var ra8_ssie_runtime: [s.channel_count]s.Runtime;
 const ssie_mod = @import("internal/ssie.zig");
-fn priv_ra8_ssie_internal_regs(channel: u8) ?*volatile anyopaque {
+fn ssie_internal_regs(channel: u8) ?*volatile anyopaque {
     if (channel >= ssie_mod.channel_count) return null;
     return @ptrFromInt(ssie_mod.regAddr(channel, 0));
 }
@@ -21,17 +21,13 @@ extern fn ra8_dmac_stop(channel: u8) u16;
 
 const Hw = struct {
     pub fn regs(_: Hw, ch: u8) ?usize {
-        const p = priv_ra8_ssie_internal_regs(ch) orelse return null;
+        const p = ssie_internal_regs(ch) orelse return null;
         return @intFromPtr(p);
     }
-    pub fn read32(_: Hw, addr: usize) u32 {
-        return @as(*volatile u32, @ptrFromInt(addr)).*;
-    }
-    pub fn write32(_: Hw, addr: usize, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = value;
-    }
+    pub const read32 = common.AbsMmio.read32;
+    pub const write32 = common.AbsMmio.write32;
     pub fn runtime(_: Hw, ch: u8) *s.Runtime {
-        return &g_ssie_runtime[ch];
+        return &ra8_ssie_runtime[ch];
     }
     pub fn dmacStart(_: Hw, ch: u8, cfg: *const s.DmacConfig) u16 {
         return ra8_dmac_start(ch, cfg);
@@ -39,12 +35,8 @@ const Hw = struct {
     pub fn dmacStop(_: Hw, ch: u8) u16 {
         return ra8_dmac_stop(ch);
     }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Hw, msg: [:0]const u8, value: u32) void {
-        common.logErrorVal(tag, msg, value);
-    }
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_ssie_attach_dma(channel: u8, dma: ?*const s.DmaCfg) u16 {

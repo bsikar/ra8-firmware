@@ -62,6 +62,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig if_ra8_cgc tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = clock_map })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = map_abi })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = ops_abi })).step);
 
     const library = b.addLibrary(.{
         .name = "if_ra8_cgc",

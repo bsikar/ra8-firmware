@@ -2,8 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RSIP core driver, shared MMIO/FIFO primitives, and FIPS 180-4 SHA-256 /
-//! RFC 2104 HMAC-SHA-256 software backend. Replaces `ra8_rsip.c`.
+//! RFC 2104 HMAC-SHA-256 software backend. Replaces `ra8_rsip`.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_invalid_state: u16 = 0x104;
@@ -631,7 +632,7 @@ const MockHw = struct {
         self.mstp_on = false;
         return 0;
     }
-    pub fn logInfo(_: *MockHw, _: [:0]const u8) void {}
+    pub const logInfo = mmio_bus.NoopOps.logInfo;
     pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
     pub fn logErrVal(_: *MockHw, _: [:0]const u8, _: u16) void {}
 };

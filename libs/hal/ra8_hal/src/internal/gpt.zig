@@ -3,7 +3,7 @@
 //!
 //! General PWM Timer (GPT) logic (RA8FW-801).
 //! HUM Ch 22. Register offsets follow RGptChannelRegs in
-//! ra8_gpt_regs.h. Every write sequence is bracketed by GTWP unlock and
+//! ra8_gpt_regs. Every write sequence is bracketed by GTWP unlock and
 //! lock, in the same order as the C.
 
 pub const codes = struct {

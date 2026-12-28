@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! GWCA RX frame drain (RA8FW-856, was part of ra8_eth_gwca_default.c).
+//! GWCA RX frame drain (RA8FW-856, was part of ra8_eth_gwca_default).
 //! Exports live in src/eth_gwca_rx.zig. `hw` supplies
 //! findSlot(chain, depth, dt, start, out) and nullPtr(msg).
 

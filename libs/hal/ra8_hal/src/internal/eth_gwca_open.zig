@@ -8,6 +8,7 @@
 //! reloadQueue(qi), setPreStep(v), setOpenStep(v), nullPtr(msg) and
 //! fail(msg, code), which logs msg plus error_val "Error" and returns code.
 
+const mmio_bus = @import("mmio_bus.zig");
 const recv = @import("eth_gwca_recv.zig");
 const q = recv.q;
 const DefaultState = recv.DefaultState;
@@ -179,9 +180,7 @@ const Hw = struct {
     pub fn setOpenStep(self: Hw, v: u32) void {
         self.opn.* = v;
     }
-    pub fn nullPtr(_: Hw, _: [:0]const u8) u16 {
-        return q.null_ptr;
-    }
+    pub const nullPtr = mmio_bus.NoopOps.nullPtr;
     pub fn fail(self: Hw, _: [:0]const u8, code: u16) u16 {
         self.log.append(std.testing.allocator, '!') catch unreachable;
         return code;
@@ -202,7 +201,7 @@ fn freshState() !o.DefaultState {
     rx_test = @splat(.{});
     rx_test_pool = @splat(0);
     tx = @splat(.{ .info1_lo = 0xAA, .info1_hi = 0xBB });
-    var s = std.mem.zeroes(o.DefaultState);
+    var s: o.DefaultState = .{};
     s.linkfix_table = &linkfix_test;
     s.linkfix_count = 4;
     s.rx_chain = &rx_test;

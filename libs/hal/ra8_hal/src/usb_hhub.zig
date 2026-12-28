@@ -2,15 +2,15 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the USB host hub class driver (RA8FW-771), which replaces
-//! ra8_usb_hhub.c. Same symbols, guard order, error codes and log strings.
+//! ra8_usb_hhub. Same symbols, guard order, error codes and log strings.
 //! Logic is in internal/usb_hhub.zig.
 
 const common = @import("hal_common.zig");
 const h = @import("internal/usb_hhub.zig");
 
 const tag = "USBHHUB";
-const ok = common.k_ra8_ok;
-const invalid_state = common.k_ra8_err_invalid_state;
+const ok = common.ok;
+const invalid_state = common.err_invalid_state;
 const hw_init_failed: u16 = 0x201;
 
 extern fn ra8_usb_host_init(speed: u8) u16;
@@ -42,12 +42,12 @@ fn ready() ?u16 {
 
 fn portGuard(port: u8) ?u16 {
     if (ready()) |e| return e;
-    if (!state.portOk(port)) return common.k_ra8_err_invalid_arg;
+    if (!state.portOk(port)) return common.err_invalid_arg;
     return null;
 }
 
 export fn ra8_usb_hhub_init(speed: u8) u16 {
-    if (speed != 0 and speed != 1) return common.k_ra8_err_invalid_arg;
+    if (speed != 0 and speed != 1) return common.err_invalid_arg;
     const usb_err = ra8_usb_host_init(speed);
     if (usb_err != ok) {
         common.logErrorVal(tag, "ra8_usb_host_init failed", usb_err);
@@ -80,7 +80,7 @@ export fn ra8_usb_hhub_attach_callback(on_attach: ?h.AttachFn, ctx: ?*anyopaque)
 export fn ra8_usb_hhub_get_port_count(count: ?*u8) u16 {
     const out = count orelse {
         common.logError(tag, "get_port_count: count");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     if (ready()) |e| return e;
     out.* = state.device.port_count;
@@ -90,7 +90,7 @@ export fn ra8_usb_hhub_get_port_count(count: ?*u8) u16 {
 export fn ra8_usb_hhub_get_port_status(port: u8, status: ?*u32) u16 {
     const out = status orelse {
         common.logError(tag, "get_port_status: status");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     if (portGuard(port)) |e| return e;
     out.* = 0;

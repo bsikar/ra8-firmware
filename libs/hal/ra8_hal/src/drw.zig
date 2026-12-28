@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_drw.c (RA8FW-1525): DRW lifecycle, IRQ, cache, surface/blend,
+//! HAL exports for ra8_drw (RA8FW-1525): DRW lifecycle, IRQ, cache, surface/blend,
 //! texture, CLUT, and internal geometry helpers shared with drw_draw.zig.
 
 const options = @import("ra8_hal_options");
@@ -15,51 +15,29 @@ const base: usize = alias.of(drw.secure_base, options.periph_ns_alias);
 
 var state: drw.State = .{};
 
-const Mmio = struct {
-    fn reg(off: usize) *volatile u32 {
-        return @ptrFromInt(base + off);
-    }
-    pub fn read32(_: Mmio, off: usize) u32 {
-        return reg(off).*;
-    }
-    pub fn write32(_: Mmio, off: usize, value: u32) void {
-        reg(off).* = value;
-    }
-};
+const Mmio = common.FixedMmio(base);
 
 const C = struct {
     pub fn lpmGraphicsPowerOn(_: C, timeout_iters: u32) u16 {
         return hw_gfx_pwr.powerOn(timeout_iters);
     }
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn logInfoVal(_: C, msg: [:0]const u8, v: u32) void {
-        common.logInfoVal(tag, msg, v);
-    }
-    pub fn logWarn(_: C, msg: [:0]const u8) void {
-        common.logWarn(tag, msg);
-    }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn logErrorVal(_: C, msg: [:0]const u8, v: u32) void {
-        common.logErrorVal(tag, msg, v);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const logInfoVal = common.Log(tag).logInfoVal;
+    pub const logWarn = common.Log(tag).logWarn;
+    pub const logError = common.Log(tag).logError;
+    pub const logErrorVal = common.Log(tag).logErrorVal;
 };
 
-export fn priv_ra8_drw_internal_texpitch_px() u32 {
+export fn ra8_drw_texpitch_px() u32 {
     return state.texpitch_px;
 }
 
-export fn priv_ra8_drw_internal_origin() u32 {
+export fn ra8_drw_origin() u32 {
     return state.origin;
 }
 
-export fn priv_ra8_drw_internal_rect_origin(rect: *const drw.Rect) u32 {
+export fn ra8_drw_rect_origin(rect: *const drw.Rect) u32 {
     return state.rectOrigin(rect);
 }
 
@@ -67,7 +45,7 @@ export fn priv_ra8_drw_internal_rect_off_surface(rect: *const drw.Rect) bool {
     return state.rectOffSurface(rect);
 }
 
-export fn priv_ra8_drw_internal_color1_write(argb8888: u32) void {
+export fn ra8_drw_color1_write(argb8888: u32) void {
     state.color1Write(Mmio{}, argb8888);
 }
 

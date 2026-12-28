@@ -47,22 +47,16 @@ const Usb = struct {
     pub fn controlResponse(_: Usb, speed: u8, accept: bool) u16 {
         return ra8_usb_control_response(speed, accept);
     }
-    pub fn info(_: Usb, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn err(_: Usb, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Usb, msg: [:0]const u8, value: u32) void {
-        common.logErrorVal(tag, msg, value);
-    }
+    pub const info = common.Log(tag).info;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 var state: cdc.State = .{};
 
 fn fail(msg: [:0]const u8) u16 {
     common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
+    return common.err_null_ptr;
 }
 
 /// Test-only helper exported for host integration tests.
@@ -99,16 +93,16 @@ export fn ra8_usb_cdc_handle_setup(setup: ?*const cdc.Setup) u16 {
 
 export fn ra8_usb_cdc_get_line_coding(out: ?*cdc.LineCoding) u16 {
     const o = out orelse return fail("get_line_coding: out");
-    if (!state.initialized) return common.k_ra8_err_invalid_state;
+    if (!state.initialized) return common.err_invalid_state;
     o.* = state.coding;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) u16 {
     const d = out_dtr orelse return fail("get_line_state: out_dtr");
     const r = out_rts orelse return fail("get_line_state: out_rts");
-    if (!state.initialized) return common.k_ra8_err_invalid_state;
+    if (!state.initialized) return common.err_invalid_state;
     d.* = state.dtr;
     r.* = state.rts;
-    return common.k_ra8_ok;
+    return common.ok;
 }

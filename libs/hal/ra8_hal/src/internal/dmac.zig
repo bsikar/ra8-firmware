@@ -19,7 +19,7 @@ pub const null_ptr: u16 = 0x504;
 pub const channel_count: u8 = 8;
 pub const mstp_dmac0_dtc0: u16 = dma.mstp_dmac0_dtc0;
 
-/// Public enum values from ra8_dmac.h.
+/// Public enum values from ra8_dmac.
 pub const width_word: u8 = 2;
 pub const mode_normal: u8 = 0;
 pub const mode_repeat: u8 = 1;
@@ -29,7 +29,7 @@ const area_dest: u8 = 0;
 const area_src: u8 = 1;
 pub const addr_decrement: u8 = 3;
 
-/// Mirror of `RDmacChannelRegs` (ra8_dmac_regs.h), one 0x40 stride.
+/// Mirror of `RDmacChannelRegs`, one 0x40 stride.
 pub const ChannelRegs = extern struct {
     dmsar: u32 = 0,
     dmdar: u32 = 0,
@@ -66,7 +66,7 @@ comptime {
     if (@offsetOf(ChannelRegs, "dmbwr") != 0x30) @compileError("DMBWR offset");
 }
 
-// Register field encodings (ra8_dmac_regs.h).
+// Register field encodings.
 const dmtmd_sz_pos = 8;
 const dmtmd_dts_pos = 12;
 const dmtmd_md_pos = 14;

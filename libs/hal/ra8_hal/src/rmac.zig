@@ -10,7 +10,7 @@ const common = @import("hal_common.zig");
 const rmac = @import("internal/rmac.zig");
 
 const tag: [:0]const u8 = "RMAC";
-const ok = common.k_ra8_ok;
+const ok = common.ok;
 const is_arm = builtin.cpu.arch.isArm();
 
 const EventFn = *const fn (ctx: ?*anyopaque, port: u8, err_mask: u32, m0: u32, m1: u32, m2: u32) callconv(.c) void;
@@ -30,12 +30,7 @@ inline fn reg32(port: u8, off: usize) *volatile u32 {
 
 fn badArg(msg: [:0]const u8) u16 {
     common.logError(tag, msg);
-    return common.k_ra8_err_invalid_arg;
-}
-
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
+    return common.err_invalid_arg;
 }
 
 fn mdioDrain(port: u8) u16 {
@@ -44,7 +39,7 @@ fn mdioDrain(port: u8) u16 {
     while (i < rmac.mdio_poll_budget) : (i += 1) {
         if (common.waitEval(mpsm, i, (mpsm.* & rmac.mpsm_psme) == 0)) return ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 fn mdioWait(port: u8, mask: u32) u16 {
@@ -56,7 +51,7 @@ fn mdioWait(port: u8, mask: u32) u16 {
             return ok;
         }
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 fn mpsmIssue(port: u8, pda: u8, pra: u8, op: u8, prd: u16, mff: bool) void {
@@ -66,7 +61,7 @@ fn mpsmIssue(port: u8, pda: u8, pra: u8, op: u8, prd: u16, mff: bool) void {
 }
 
 export fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
-    const cfg = cfg_opt orelse return nullPtr("rmac_init: cfg must not be nullptr");
+    const cfg = cfg_opt orelse return common.nullPtr(tag, "rmac_init: cfg must not be nullptr");
     if (!rmac.portOk(port)) return badArg("rmac_init: port out of range");
     if (!rmac.pisOk(cfg.phy_interface)) return badArg("rmac_init: phy_interface out of range");
     if (cfg.link_speed >= rmac.lsc_count) return badArg("rmac_init: link_speed out of range");
@@ -135,7 +130,7 @@ export fn ra8_rmac_exit_stop(port: u8) u16 {
 }
 
 export fn ra8_rmac_set_mac_address(port: u8, mac_opt: ?*const [6]u8) u16 {
-    const mac = mac_opt orelse return nullPtr("set_mac_address: mac must not be nullptr");
+    const mac = mac_opt orelse return common.nullPtr(tag, "set_mac_address: mac must not be nullptr");
     if (!rmac.portOk(port)) return badArg("set_mac_address: port out of range");
     const words = rmac.packMacWords(mac);
     reg32(port, rmac.off_mrmac0).* = words.mrmac0;
@@ -219,7 +214,7 @@ export fn ra8_rmac_set_link(port: u8, iface: u8, speed: u8, duplex: u8) u16 {
 }
 
 export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_opt: ?*u16) u16 {
-    const out = out_opt orelse return nullPtr("mdio_c22_read: out_value must not be nullptr");
+    const out = out_opt orelse return common.nullPtr(tag, "mdio_c22_read: out_value must not be nullptr");
     if (!rmac.portOk(port)) return badArg("mdio_c22_read: port out of range");
     const drain_err = mdioDrain(port);
     if (drain_err != ok) {
@@ -248,7 +243,7 @@ export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u
 }
 
 export fn ra8_rmac_mdio_c45_read(port: u8, phy_addr: u8, dev_addr: u8, reg_addr: u16, out_opt: ?*u16) u16 {
-    const out = out_opt orelse return nullPtr("mdio_c45_read: out_value must not be nullptr");
+    const out = out_opt orelse return common.nullPtr(tag, "mdio_c45_read: out_value must not be nullptr");
     if (!rmac.portOk(port)) return badArg("mdio_c45_read: port out of range");
     var err = mdioDrain(port);
     if (err != ok) {

@@ -17,28 +17,17 @@ extern fn ra8_dmac_stop(channel: u8) u16;
 var state: dma.State = .{};
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn dmacStart(_: C, channel: u8, cfg: *const dma.Config) u16 {
         return ra8_dmac_start(channel, cfg);
     }
     pub fn dmacStop(_: C, channel: u8) u16 {
         return ra8_dmac_stop(channel);
     }
-    pub fn nullPtr(_: C, msg: [:0]const u8) u16 {
-        common.logError(tag, msg);
-        return common.k_ra8_err_null_ptr;
-    }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn logInfo(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const nullPtr = common.Log(tag).nullPtr;
+    pub const logError = common.Log(tag).logError;
+    pub const logInfo = common.Log(tag).logInfo;
     pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
         common.logErrorVal(tag, msg, err);
     }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! GWCA init, deinit and enter_stop (RA8FW-851, the last of ra8_eth_gwca.c).
+//! GWCA init, deinit and enter_stop (RA8FW-851, the last of ra8_eth_gwca).
 //! Exports live in src/eth_gwca_life.zig. `ops` supplies mstpEnable,
 //! mstpDisable, fail(msg, err), info(msg) and clearHandler.
 

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CANFD MRAM ECC logic (RA8FW-793). ECCMB0/1 sit
-//! at 0x4036F200 + 0x100*n; masks follow ra8_cnecc_regs.h (HUM Ch 42.2).
+//! at 0x4036F200 + 0x100*n; masks follow ra8_cnecc_regs (HUM Ch 42.2).
 
 pub const codes = struct {
     pub const ok: u16 = 0;

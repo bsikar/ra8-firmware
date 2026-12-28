@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_lvd_api.h (RA8FW-797). The logic is in
+//! HAL exports for ra8_lvd_api (RA8FW-797). The logic is in
 //! internal/lvd.zig. This file exports g_lvd_map and the priv_ra8_lvd_internal_*
 //! helpers that lvd_runtime.zig and lvd_events.zig link against.
 
@@ -18,14 +18,8 @@ const ok = lvd.codes.ok;
 const stabilize_nops: u32 = 50_000;
 
 const Hw = struct {
-    pub fn read8(_: Hw, a: usize) u8 {
-        const p: *volatile u8 = @ptrFromInt(a);
-        return p.*;
-    }
-    pub fn write8(_: Hw, a: usize, v: u8) void {
-        const p: *volatile u8 = @ptrFromInt(a);
-        p.* = v;
-    }
+    pub const read8 = common.AbsMmio.read8;
+    pub const write8 = common.AbsMmio.write8;
     /// HUM Ch 8.2.4 "PVDmCR0" p 305 & Table 69.118 p 4248: wait td(E-A) after
     /// enabling PVDE before asserting CMPE, without depending on unmasked IRQs.
     pub fn waitStabilize(_: Hw) void {
@@ -41,7 +35,7 @@ const Hw = struct {
 
 const hw = Hw{};
 
-export const g_lvd_map: [4]lvd_events.Map = lvd.map;
+export const ra8_lvd_map: [4]lvd_events.Map = lvd.map;
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
 fn failed(rc: u16, msg: [:0]const u8) bool {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_reset.h (RA8FW-752). The logic is in
+//! HAL exports for ra8_reset (RA8FW-752). The logic is in
 //! internal/reset.zig; this file owns the boot-cause cache and the volatile
 //! access at SYSC 0x4001E000 and SCB AIRCR 0xE000ED0C.
 
@@ -12,29 +12,7 @@ const rs = @import("internal/reset.zig");
 const tag = "RESET";
 const ok = rs.codes.ok;
 
-const Hw = struct {
-    fn reg(comptime T: type, o: usize) *volatile T {
-        return @ptrFromInt(rs.sysc_base + o);
-    }
-    pub fn read8(_: Hw, o: usize) u8 {
-        return reg(u8, o).*;
-    }
-    pub fn write8(_: Hw, o: usize, v: u8) void {
-        reg(u8, o).* = v;
-    }
-    pub fn read16(_: Hw, o: usize) u16 {
-        return reg(u16, o).*;
-    }
-    pub fn write16(_: Hw, o: usize, v: u16) void {
-        reg(u16, o).* = v;
-    }
-    pub fn read32(_: Hw, o: usize) u32 {
-        return reg(u32, o).*;
-    }
-    pub fn write32(_: Hw, o: usize, v: u32) void {
-        reg(u32, o).* = v;
-    }
-};
+const Hw = common.FixedMmio(rs.sysc_base);
 
 var initialized: bool = false;
 var cached_cause: u8 = rs.cause.unknown;

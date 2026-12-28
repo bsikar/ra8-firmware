@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the RMAC Clause 22 PHY helpers (RA8FW-744). The MDIO
-//! primitives stay in ra8_rmac.c; the register snapshots stay in
-//! ra8_rmac_mgmt.c.
+//! primitives stay in ra8_rmac; the register snapshots stay in
+//! ra8_rmac_mgmt.
 
 const common = @import("hal_common.zig");
 const phy = @import("internal/rmac_phy.zig");
@@ -24,9 +24,7 @@ const C = struct {
     pub fn write(_: C, port: u8, addr: u8, reg: u8, value: u16) u16 {
         return ra8_rmac_mdio_c22_write(port, addr, reg, value);
     }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const logError = common.Log(tag).logError;
 };
 
 export fn ra8_rmac_phy_reset(port: u8, phy_addr: u8) u16 {

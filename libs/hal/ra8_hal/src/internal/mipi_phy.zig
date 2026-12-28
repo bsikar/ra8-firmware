@@ -4,15 +4,16 @@
 //! MIPI D-PHY controller logic (HUM Ch 64). Pure state/register orchestration
 //! parameterized over `hw`; HAL export exports live in `mipi_phy.zig`.
 
+const mmio_bus = @import("mmio_bus.zig");
 const common = struct {
-    pub const k_ra8_ok: u16 = 0;
-    pub const k_ra8_err_invalid_arg: u16 = 0x103;
-    pub const k_ra8_err_invalid_state: u16 = 0x104;
-    pub const k_ra8_err_invalid_size: u16 = 0x105;
-    pub const k_ra8_err_not_supported: u16 = 0x107;
-    pub const k_ra8_err_hw_timeout: u16 = 0x203;
-    pub const k_ra8_err_validation_failed: u16 = 0x501;
-    pub const k_ra8_err_null_ptr: u16 = 0x504;
+    pub const ok: u16 = 0;
+    pub const err_invalid_arg: u16 = 0x103;
+    pub const err_invalid_state: u16 = 0x104;
+    pub const err_invalid_size: u16 = 0x105;
+    pub const err_not_supported: u16 = 0x107;
+    pub const err_hw_timeout: u16 = 0x203;
+    pub const err_validation_failed: u16 = 0x501;
+    pub const err_null_ptr: u16 = 0x504;
 };
 pub const timing = @import("mipi_phy_timing.zig");
 
@@ -125,50 +126,50 @@ fn packPlfcr(pll: *const timing.Pll) u32 {
 }
 
 fn validatePll(pll: *const timing.Pll) u16 {
-    if (pll.nmul_int < nmul_min or pll.nmul_int > nmul_max) return common.k_ra8_err_invalid_arg;
-    return common.k_ra8_ok;
+    if (pll.nmul_int < nmul_min or pll.nmul_int > nmul_max) return common.err_invalid_arg;
+    return common.ok;
 }
 
 fn validateInitCfg(cfg_opt: ?*const Config) u16 {
-    const cfg = cfg_opt orelse return common.k_ra8_err_null_ptr;
-    if (cfg.p_timing == null) return common.k_ra8_err_null_ptr;
-    if (cfg.pclka_mhz < pclka_min_mhz or cfg.pclka_mhz > pclka_max_mhz) return common.k_ra8_err_invalid_arg;
+    const cfg = cfg_opt orelse return common.err_null_ptr;
+    if (cfg.p_timing == null) return common.err_null_ptr;
+    if (cfg.pclka_mhz < pclka_min_mhz or cfg.pclka_mhz > pclka_max_mhz) return common.err_invalid_arg;
     if (cfg.line_rate_mbps < timing.line_rate_min_mbps or cfg.line_rate_mbps > timing.line_rate_max_mbps) {
-        return common.k_ra8_err_invalid_arg;
+        return common.err_invalid_arg;
     }
-    if (cfg.escdiv > escdiv_max) return common.k_ra8_err_invalid_arg;
+    if (cfg.escdiv > escdiv_max) return common.err_invalid_arg;
     if (cfg.lane_count != lane_count_1 and cfg.lane_count != lane_count_2) {
         return if (cfg.lane_count == lane_count_3 or cfg.lane_count == lane_count_4)
-            common.k_ra8_err_not_supported
+            common.err_not_supported
         else
-            common.k_ra8_err_invalid_arg;
+            common.err_invalid_arg;
     }
     if (cfg.mode == mode_dsi_host) return validatePll(&cfg.pll);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 fn waitSet(hw: anytype, mask: u32) u16 {
     var i: u32 = 0;
     while (i < spin_budget) : (i += 1) {
-        if ((hw.read32(off_sfr) & mask) == mask) return common.k_ra8_ok;
+        if ((hw.read32(off_sfr) & mask) == mask) return common.ok;
     }
-    return common.k_ra8_err_hw_timeout;
+    return common.err_hw_timeout;
 }
 
 pub fn init(hw: anytype, s: *State, cfg_opt: ?*const Config) u16 {
     const v_err = validateInitCfg(cfg_opt);
-    if (v_err != common.k_ra8_ok) {
+    if (v_err != common.ok) {
         hw.logErr("init: bad cfg", v_err);
         return v_err;
     }
-    const cfg = cfg_opt orelse return common.k_ra8_err_null_ptr;
-    const timing_cfg = cfg.p_timing orelse return common.k_ra8_err_null_ptr;
+    const cfg = cfg_opt orelse return common.err_null_ptr;
+    const timing_cfg = cfg.p_timing orelse return common.err_null_ptr;
     hw.unstopMstp(cfg.mode);
     hw.write32(off_mdc, if (cfg.mode == mode_dsi_host) mdc_hosten else 0);
     hw.write32(off_refcr, (@as(u32, cfg.pclka_mhz) - refcr_rfreq_bias) & refcr_rfreq_mask);
     hw.write32(off_pwrcr, pwrcr_pwrsen);
     const pwr_err = waitSet(hw, sfr_pwrsf);
-    if (pwr_err != common.k_ra8_ok) {
+    if (pwr_err != common.ok) {
         hw.logErr("init: LDO did not stabilise", pwr_err);
         return pwr_err;
     }
@@ -177,7 +178,7 @@ pub fn init(hw: anytype, s: *State, cfg_opt: ?*const Config) u16 {
         hw.write32(off_esccr, @as(u32, cfg.escdiv) & esccr_escdiv_mask);
         hw.write32(off_plocr, 0);
         const m_err = waitSet(hw, sfr_pllsf);
-        if (m_err != common.k_ra8_ok) {
+        if (m_err != common.ok) {
             hw.logErr("init: PLL did not lock", m_err);
             return m_err;
         }
@@ -194,7 +195,7 @@ pub fn init(hw: anytype, s: *State, cfg_opt: ?*const Config) u16 {
     s.eotp = cfg.eotp;
     s.last_sfr = hw.read32(off_sfr);
     hw.logInfo("mipi_phy_init done");
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn deinit(hw: anytype) u16 {
@@ -202,7 +203,7 @@ pub fn deinit(hw: anytype) u16 {
     hw.write32(off_plocr, plocr_pllstp);
     hw.write32(off_pwrcr, 0);
     hw.logInfo("mipi_phy_deinit done");
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn reset(hw: anytype, s: *State) u16 {
@@ -220,7 +221,7 @@ pub fn reset(hw: anytype, s: *State) u16 {
     hw.write32(off_tim5, 0);
     hw.write32(off_tim6, 0);
     s.last_sfr = 0;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn dispatch(hw: anytype, s: *State) void {
@@ -248,10 +249,10 @@ pub fn dispatch(hw: anytype, s: *State) void {
 pub fn setLaneSpeed(hw: anytype, pll_opt: ?*const timing.Pll) u16 {
     const pll = pll_opt orelse {
         hw.logNull("pll must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     const v_err = validatePll(pll);
-    if (v_err != common.k_ra8_ok) {
+    if (v_err != common.ok) {
         hw.logErr("set_lane_speed: pll out of range", v_err);
         return v_err;
     }
@@ -262,30 +263,30 @@ pub fn setLaneSpeed(hw: anytype, pll_opt: ?*const timing.Pll) u16 {
 }
 
 pub fn setLaneCount(s: *State, count: u8) u16 {
-    if (count == lane_count_3 or count == lane_count_4) return common.k_ra8_err_not_supported;
-    if (count != lane_count_1 and count != lane_count_2) return common.k_ra8_err_invalid_arg;
+    if (count == lane_count_3 or count == lane_count_4) return common.err_not_supported;
+    if (count != lane_count_1 and count != lane_count_2) return common.err_invalid_arg;
     s.lane_count = count;
     if (count == lane_count_1) {
         s.lane_enable_mask &= ~@as(u8, 1 << 2);
     } else {
         s.lane_enable_mask |= @as(u8, 1 << 2);
     }
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn setLaneEnable(s: *State, lane: u8, enable: bool) u16 {
-    if (lane == lane_d2 or lane == lane_d3) return common.k_ra8_err_not_supported;
+    if (lane == lane_d2 or lane == lane_d3) return common.err_not_supported;
     const bit: u3 = switch (lane) {
         lane_clk => 0,
         lane_d0 => 1,
         lane_d1 => blk: {
-            if (enable and s.lane_count == lane_count_1) return common.k_ra8_err_invalid_arg;
+            if (enable and s.lane_count == lane_count_1) return common.err_invalid_arg;
             break :blk 2;
         },
-        else => return common.k_ra8_err_invalid_arg,
+        else => return common.err_invalid_arg,
     };
     if (enable) s.lane_enable_mask |= @as(u8, 1) << bit else s.lane_enable_mask &= ~(@as(u8, 1) << bit);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn isLaneEnabled(s: *const State, lane: u8) bool {
@@ -301,11 +302,11 @@ pub fn isLaneEnabled(s: *const State, lane: u8) bool {
 pub fn validatePllBand(hw: anytype, pll_opt: ?*const timing.Pll, mosc_mhz: u8) u16 {
     const pll = pll_opt orelse {
         hw.logNull("validate_pll_band: pll must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (mosc_mhz < mosc_min_mhz or mosc_mhz > mosc_max_mhz) return common.k_ra8_err_invalid_arg;
+    if (mosc_mhz < mosc_min_mhz or mosc_mhz > mosc_max_mhz) return common.err_invalid_arg;
     const n_err = validatePll(pll);
-    if (n_err != common.k_ra8_ok) {
+    if (n_err != common.ok) {
         hw.logErr("validate_pll_band: NMUL out of range", n_err);
         return n_err;
     }
@@ -315,19 +316,19 @@ pub fn validatePllBand(hw: anytype, pll_opt: ?*const timing.Pll, mosc_mhz: u8) u
         1 => .{ .lo = 480, .hi = 1440 },
         2 => .{ .lo = 240, .hi = 750 },
         3 => .{ .lo = 120, .hi = 375 },
-        else => return common.k_ra8_err_invalid_arg,
+        else => return common.err_invalid_arg,
     };
-    return if (f_mhz < bounds.lo or f_mhz > bounds.hi) common.k_ra8_err_invalid_arg else common.k_ra8_ok;
+    return if (f_mhz < bounds.lo or f_mhz > bounds.hi) common.err_invalid_arg else common.ok;
 }
 
 pub fn setPclkaFreq(hw: anytype, mhz: u8) u16 {
-    if (mhz < pclka_min_mhz or mhz > pclka_max_mhz) return common.k_ra8_err_invalid_arg;
+    if (mhz < pclka_min_mhz or mhz > pclka_max_mhz) return common.err_invalid_arg;
     hw.write32(off_refcr, (@as(u32, mhz) - refcr_rfreq_bias) & refcr_rfreq_mask);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn setEscapeDivisor(hw: anytype, escdiv: u8) u16 {
-    if (escdiv > escdiv_max) return common.k_ra8_err_invalid_arg;
+    if (escdiv > escdiv_max) return common.err_invalid_arg;
     hw.write32(off_plocr, plocr_pllstp);
     hw.write32(off_esccr, @as(u32, escdiv) & esccr_escdiv_mask);
     hw.write32(off_plocr, 0);
@@ -365,7 +366,7 @@ const MockHw = struct {
     pub fn unstopMstp(self: *MockHw, mode: u8) void {
         self.unstopped_mode = mode;
     }
-    pub fn logInfo(_: *MockHw, _: [:0]const u8) void {}
+    pub const logInfo = mmio_bus.NoopOps.logInfo;
     pub fn logNull(_: *MockHw, _: [:0]const u8) void {}
     pub fn logErr(_: *MockHw, _: [:0]const u8, _: u16) void {}
 };
@@ -421,7 +422,7 @@ test "lane count and enable state track constraints" {
 test "init rejects null cfg and null timing pointer cleanly" {
     var hw = MockHw{};
     var s = phy.State{};
-    try std.testing.expectEqual(common.k_ra8_err_null_ptr, phy.init(&hw, &s, null));
+    try std.testing.expectEqual(common.err_null_ptr, phy.init(&hw, &s, null));
     const bad_cfg: phy.Config = .{
         .mode = phy.mode_dsi_host,
         .pclka_mhz = 100,
@@ -433,5 +434,5 @@ test "init rejects null cfg and null timing pointer cleanly" {
         .escdiv = 5,
         .p_timing = null,
     };
-    try std.testing.expectEqual(common.k_ra8_err_null_ptr, phy.init(&hw, &s, &bad_cfg));
+    try std.testing.expectEqual(common.err_null_ptr, phy.init(&hw, &s, &bad_cfg));
 }

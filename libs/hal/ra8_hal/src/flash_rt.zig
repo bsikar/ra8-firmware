@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The ra8_flash runtime state owned by ra8_flash.c (ra8_flash_internal.h),
+//! The ra8_flash runtime state owned by ra8_flash,
 //! shared by the flash *_abi.zig units. Declarations only.
 
 const common = @import("hal_common.zig");
@@ -23,12 +23,12 @@ comptime {
     if (@offsetOf(Runtime, "initialized") != 2 * @sizeOf(usize)) @compileError("ra8_flash_runtime_t layout");
 }
 
-pub extern var g_flash_rt: Runtime;
+pub extern var ra8_flash_rt: Runtime;
 pub const tag: [:0]const u8 = "FLASH";
 
 /// RA8_VALIDATE_INIT: false (after logging) when ra8_flash_init has not run.
 pub fn ready(msg: [:0]const u8) bool {
-    if (g_flash_rt.initialized) return true;
+    if (ra8_flash_rt.initialized) return true;
     common.logError(tag, msg);
     return false;
 }
@@ -42,9 +42,9 @@ pub fn present(ptr: ?*const anyopaque, msg: [:0]const u8) bool {
 
 pub fn setPrefetch(enable: bool) void {
     @as(*volatile u8, @ptrFromInt(flash.regAddr(flash.off_mrcpfb))).* = if (enable) 1 else 0;
-    g_flash_rt.prefetch_on = enable;
+    ra8_flash_rt.prefetch_on = enable;
 }
 
 pub fn windowAllows(addr: usize, len: u32) bool {
-    return flash.windowAllows(addr, len, g_flash_rt.win_low, g_flash_rt.win_high);
+    return flash.windowAllows(addr, len, ra8_flash_rt.win_low, ra8_flash_rt.win_high);
 }

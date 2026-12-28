@@ -8,6 +8,7 @@
 //! the captured mask to `dsi.notify`. Registers go through a `dsi` ops value
 //! (offsets from the DSI base) so host tests can use a fake.
 
+const mmio_bus = @import("mmio_bus.zig");
 const st = @import("mipi_dsi_status.zig");
 
 pub const off_rstcr: u16 = 0x110;
@@ -132,7 +133,7 @@ const Fake = struct {
         }
         f.regs[off / 4] = value;
     }
-    pub fn err(_: *Fake, _: [:0]const u8) void {}
+    pub const err = mmio_bus.NoopOps.err;
     pub fn notify(f: *Fake, event: u8, mask: u32) void {
         f.events[f.calls] = event;
         f.calls += 1;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_drw_draw.c (RA8FW-1525): drawing primitives, display list
+//! HAL exports for ra8_drw_draw (RA8FW-1525): drawing primitives, display list
 //! builder/runner, and performance counters.
 
 const options = @import("ra8_hal_options");
@@ -13,49 +13,37 @@ const draw = @import("internal/drw_draw.zig");
 const tag = "DRW";
 const base: usize = alias.of(drw.secure_base, options.periph_ns_alias);
 
-extern fn priv_ra8_drw_internal_texpitch_px() u32;
-extern fn priv_ra8_drw_internal_origin() u32;
-extern fn priv_ra8_drw_internal_rect_origin(rect: *const drw.Rect) u32;
+extern fn ra8_drw_texpitch_px() u32;
+extern fn ra8_drw_origin() u32;
+extern fn ra8_drw_rect_origin(rect: *const drw.Rect) u32;
 extern fn priv_ra8_drw_internal_rect_off_surface(rect: *const drw.Rect) bool;
-extern fn priv_ra8_drw_internal_color1_write(argb8888: u32) void;
-fn priv_program_rect_bbox(rect: *const drw.Rect) void {
+extern fn ra8_drw_color1_write(argb8888: u32) void;
+fn program_rect_bbox(rect: *const drw.Rect) void {
     drw.programRectBbox(Mmio{}, rect);
 }
 
-const Mmio = struct {
-    fn reg(off: usize) *volatile u32 {
-        return @ptrFromInt(base + off);
-    }
-    pub fn read32(_: Mmio, off: usize) u32 {
-        return reg(off).*;
-    }
-    pub fn write32(_: Mmio, off: usize, value: u32) void {
-        reg(off).* = value;
-    }
-};
+const Mmio = common.FixedMmio(base);
 
 const C = struct {
     pub fn texpitchPx(_: C) u32 {
-        return priv_ra8_drw_internal_texpitch_px();
+        return ra8_drw_texpitch_px();
     }
     pub fn origin(_: C) u32 {
-        return priv_ra8_drw_internal_origin();
+        return ra8_drw_origin();
     }
     pub fn rectOrigin(_: C, rect: *const drw.Rect) u32 {
-        return priv_ra8_drw_internal_rect_origin(rect);
+        return ra8_drw_rect_origin(rect);
     }
     pub fn rectOffSurface(_: C, rect: *const drw.Rect) bool {
         return priv_ra8_drw_internal_rect_off_surface(rect);
     }
     pub fn color1Write(_: C, argb8888: u32) void {
-        priv_ra8_drw_internal_color1_write(argb8888);
+        ra8_drw_color1_write(argb8888);
     }
     pub fn programRectBbox(_: C, rect: *const drw.Rect) void {
-        priv_program_rect_bbox(rect);
+        program_rect_bbox(rect);
     }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const logError = common.Log(tag).logError;
 };
 
 export fn ra8_drw_fill_rect(rect: ?*const drw.Rect) u16 {

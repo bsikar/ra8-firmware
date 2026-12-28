@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI DSI-2 command-mode convenience routing (RA8FW-689), formerly the
-//! tail of ra8_mipi_dsi_dispatch.c. HUM Ch 65 "Command-mode packet TX"
+//! tail of ra8_mipi_dsi_dispatch. HUM Ch 65 "Command-mode packet TX"
 //! pp 3839-3934: short writes pack up to two bytes into the packet header,
 //! longer writes stage the payload as a long packet. Every send targets
 //! virtual channel 0. `tx` supplies short(dt, vc, p0, p1), long(dt, vc,

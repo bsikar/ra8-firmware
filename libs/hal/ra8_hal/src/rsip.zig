@@ -2,14 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for RSIP core, SHA-256, HMAC-SHA-256, and shared MMIO helpers
-//! (`ra8_rsip_internal.h`).
+//! (`ra8_rsip_internal`).
 
 const common = @import("hal_common.zig");
 const rsip = @import("internal/rsip.zig");
 
 const tag: [:0]const u8 = "RSIP";
 
-var s_state: rsip.State = .{};
+var state: rsip.State = .{};
 
 const Hw = struct {
     fn reg32(off: u16) *volatile u32 {
@@ -24,15 +24,9 @@ const Hw = struct {
     pub fn pollBit(_: Hw, off: u16, iter: u32, cond: bool) bool {
         return common.waitEval(reg32(off), iter, cond);
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn logInfo(_: Hw, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const logInfo = common.Log(tag).logInfo;
     pub fn logErr(_: Hw, msg: [:0]const u8) void {
         common.logError(tag, msg);
     }
@@ -46,16 +40,16 @@ export fn ra8_rsip_init(cfg: ?*const rsip.Config) u16 {
 }
 
 export fn ra8_rsip_deinit() u16 {
-    return rsip.deinit(Hw{}, &s_state);
+    return rsip.deinit(Hw{}, &state);
 }
 
 export fn ra8_rsip_get_status(out: ?*u32) u16 {
     const p = out orelse {
         common.logError(tag, "out must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     p.* = Hw.read32(Hw{}, rsip.off_status);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_rsip_clear_status(mask: u32) u16 {
@@ -63,13 +57,13 @@ export fn ra8_rsip_clear_status(mask: u32) u16 {
 }
 
 export fn ra8_rsip_attach_handler(fn_cb: ?rsip.EventFn, ctx: ?*anyopaque) u16 {
-    s_state.fn_cb = fn_cb;
-    s_state.ctx = ctx;
-    return common.k_ra8_ok;
+    state.fn_cb = fn_cb;
+    state.ctx = ctx;
+    return common.ok;
 }
 
 export fn ra8_rsip_dispatch() void {
-    rsip.dispatch(Hw{}, &s_state);
+    rsip.dispatch(Hw{}, &state);
 }
 
 export fn ra8_rsip_trng_read(buf: ?[*]u8, len: u32) u16 {

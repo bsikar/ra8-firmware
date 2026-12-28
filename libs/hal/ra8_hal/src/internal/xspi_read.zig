@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! XSPI flash read path (RA8FW-870, was part of ra8_xspi_flash.c): the
+//! XSPI flash read path (RA8FW-870, was part of ra8_xspi_flash): the
 //! 3-byte address bound, the per-chunk CDT/CDA header and the JEDEC 0x03
 //! read. Exports live in src/xspi_read.zig. HUM Ch 44 p 2986.
 

@@ -9,48 +9,34 @@ const ssie = @import("internal/ssie.zig");
 
 const tag = "SSIE";
 
-export var g_ssie_runtime: [ssie.channel_count]ssie.Runtime = .{ .{}, .{} };
+export var ra8_ssie_runtime: [ssie.channel_count]ssie.Runtime = .{ .{}, .{} };
 
-var s_ssie_slot: ssie.EventSlot = .{};
+var ssie_slot: ssie.EventSlot = .{};
 
 extern fn ra8_ssie_detach_dma(channel: u8) u16;
 
 const Hw = struct {
-    pub fn read32(_: Hw, addr: usize) u32 {
-        return @as(*const volatile u32, @ptrFromInt(addr)).*;
-    }
-    pub fn write32(_: Hw, addr: usize, val: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = val;
-    }
+    pub const read32 = common.AbsMmio.read32;
+    pub const write32 = common.AbsMmio.write32;
     pub fn waitEval(_: Hw, addr: usize, iter: u32, cond: bool) bool {
         return common.waitEval(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, cond);
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn detachDma(_: Hw, channel: u8) u16 {
         return ra8_ssie_detach_dma(channel);
     }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 export fn ra8_ssie_init(channel: u8, cfg: ?*const ssie.Cfg) u16 {
-    return ssie.init(Hw{}, &g_ssie_runtime, channel, cfg);
+    return ssie.init(Hw{}, &ra8_ssie_runtime, channel, cfg);
 }
 
 export fn ra8_ssie_deinit(channel: u8) u16 {
-    return ssie.deinit(Hw{}, &g_ssie_runtime, channel);
+    return ssie.deinit(Hw{}, &ra8_ssie_runtime, channel);
 }
 
 export fn ra8_ssie_start(channel: u8, dir: u8) u16 {
@@ -102,12 +88,12 @@ export fn ra8_ssie_set_irq_enable(channel: u8, mask: u32, enable: bool) u16 {
 }
 
 export fn ra8_ssie_attach_handler(func: ?ssie.EventFn, ctx: ?*anyopaque) u16 {
-    s_ssie_slot = .{ .func = func, .ctx = ctx };
+    ssie_slot = .{ .func = func, .ctx = ctx };
     return ssie.ok;
 }
 
 export fn ra8_ssie_dispatch(channel: u8) void {
-    ssie.dispatch(Hw{}, &s_ssie_slot, channel);
+    ssie.dispatch(Hw{}, &ssie_slot, channel);
 }
 
 export fn ra8_ssie_enter_stop(channel: u8) u16 {

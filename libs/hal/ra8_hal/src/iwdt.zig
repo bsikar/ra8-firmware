@@ -6,8 +6,8 @@
 
 const common = @import("hal_common.zig");
 const iwdt = @import("internal/iwdt.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 
@@ -18,7 +18,7 @@ var iwdt_handler: iwdt.Handler = .{};
 /// there is nothing to program.
 export fn ra8_iwdt_init() u16 {
     ra8_log_emit_info(iwdt_tag, "iwdt_init (OFS0 controls period; auto-start only)");
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `void ra8_iwdt_refresh_deferred(void)`.
@@ -30,32 +30,32 @@ export fn ra8_iwdt_refresh_deferred() void {
 export fn ra8_iwdt_get_status(out_mask: ?*u16) u16 {
     const out = out_mask orelse {
         ra8_log_emit_error(iwdt_tag, "out_mask must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     out.* = iwdt.status(iwdt.hardware());
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_iwdt_clear_status(void)`.
 export fn ra8_iwdt_clear_status() u16 {
     iwdt.clearStatus(iwdt.hardware(), iwdt.status_all);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_iwdt_get_counter(uint16_t* out_counter)`.
 export fn ra8_iwdt_get_counter(out_counter: ?*u16) u16 {
     const out = out_counter orelse {
         ra8_log_emit_error(iwdt_tag, "out_counter must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     out.* = iwdt.counter(iwdt.hardware());
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_iwdt_attach_handler(ra8_iwdt_event_fn_t fn, void* ctx)`.
 export fn ra8_iwdt_attach_handler(func: ?iwdt.EventFn, ctx: ?*anyopaque) u16 {
     iwdt_handler = .{ .func = func, .ctx = ctx };
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `void ra8_iwdt_dispatch(void)`: ISR-safe, no logging.

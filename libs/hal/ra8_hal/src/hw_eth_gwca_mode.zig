@@ -16,9 +16,7 @@ const Hw = struct {
     pub fn eval(_: Hw, reg: *volatile u32, iter: u32, cond: bool) bool {
         return common.waitEval(reg, iter, cond);
     }
-    pub fn logError(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const logError = common.Log(tag).logError;
 };
 
 fn gwcaReg(off: usize) *volatile u32 {

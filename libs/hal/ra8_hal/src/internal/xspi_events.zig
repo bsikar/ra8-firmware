@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! XSPI status, event handler, dispatch and module-stop (RA8FW-865, was
-//! part of ra8_xspi.c). Exports live in src/xspi_events.zig.
+//! part of ra8_xspi). Exports live in src/xspi_events.zig.
 //! HUM Ch 44 p 2986.
 
 pub const instance_count: u8 = 2;
@@ -19,7 +19,7 @@ pub const mstp_ids = [_]u16{ (1 << 8) | 16, (1 << 8) | 17 };
 
 pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
 
-/// C `ra8_xspi_state_t` (the C typedef went with ra8_xspi.c, RA8FW-868).
+/// C `ra8_xspi_state_t` (the C typedef went with ra8_xspi, RA8FW-868).
 pub const State = extern struct {
     func: ?EventFn = null,
     ctx: ?*anyopaque = null,

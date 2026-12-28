@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_if_timer_ra8.h`: the RA8 GPT32 binding of the neutral timer port.
+//! The RA8 GPT32 binding of the neutral timer port.
 //!
 //! Every op but `get_caps` refuses a channel this port has not claimed, so a
 //! channel the PWM adapter holds reads `invalid_state` here. Capture is not
@@ -17,14 +17,14 @@ const hal = @import("ra8_hal");
 const fw_timer = @import("fw_if_api").timer;
 const capture = @import("timer_capture.zig");
 
-/// `fw_timer_ra8_limits_t`.
+/// Hardware limits for the RA8 GPT32 timer binding.
 pub const Limits = struct {
     pub const channel_count: u8 = claim.channel_count;
     pub const counter_bits: u8 = 32;
     pub const counter_max: u32 = 0xFFFF_FFFF;
 };
 
-/// `fw_timer_mode_t`: the two modes this binding accepts.
+/// Supported timer modes for this binding.
 const Mode = struct {
     const free_run: u8 = 1;
     const one_shot: u8 = 2;

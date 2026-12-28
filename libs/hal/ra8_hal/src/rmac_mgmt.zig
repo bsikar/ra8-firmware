@@ -10,23 +10,9 @@ const mg = @import("internal/rmac_mgmt.zig");
 const tag = "RMAC";
 const port_bases = [_]usize{ 0x403C_B000, 0x403C_D000 };
 
-const Mmio = struct {
-    base: usize,
-    pub fn read32(self: Mmio, o: usize) u32 {
-        const p: *volatile u32 = @ptrFromInt(self.base + o);
-        return p.*;
-    }
-    pub fn write32(self: Mmio, o: usize, v: u32) void {
-        const p: *volatile u32 = @ptrFromInt(self.base + o);
-        p.* = v;
-    }
-};
+const Mmio = common.OffsetMmio;
 
-const C = struct {
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-};
+const C = common.Log(tag);
 
 fn mmioFor(port: u8) Mmio {
     return .{ .base = port_bases[if (port == 1) 1 else 0] };

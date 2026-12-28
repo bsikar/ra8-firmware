@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_lpm.h (RA8FW-792). The logic is in
+//! HAL exports for ra8_lpm (RA8FW-792). The logic is in
 //! internal/lpm.zig; this file keeps the null checks, the log strings and the
 //! volatile access at SYSC 0x4001E000, ICU 0x4000C000 and SCB SCR 0xE000ED10.
 
@@ -13,29 +13,7 @@ const tag = "LPM";
 const ok = lpm.codes.ok;
 const freestanding = builtin.os.tag == .freestanding;
 
-const Hw = struct {
-    fn reg(comptime T: type, a: usize) *volatile T {
-        return @ptrFromInt(a);
-    }
-    pub fn read8(_: Hw, a: usize) u8 {
-        return reg(u8, a).*;
-    }
-    pub fn write8(_: Hw, a: usize, v: u8) void {
-        reg(u8, a).* = v;
-    }
-    pub fn read16(_: Hw, a: usize) u16 {
-        return reg(u16, a).*;
-    }
-    pub fn write16(_: Hw, a: usize, v: u16) void {
-        reg(u16, a).* = v;
-    }
-    pub fn read32(_: Hw, a: usize) u32 {
-        return reg(u32, a).*;
-    }
-    pub fn write32(_: Hw, a: usize, v: u32) void {
-        reg(u32, a).* = v;
-    }
-};
+const Hw = common.AbsMmio;
 
 const hw = Hw{};
 

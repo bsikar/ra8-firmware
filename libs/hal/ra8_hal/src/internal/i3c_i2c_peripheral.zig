@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! I3C block in legacy-I2C responder mode (HUM Ch 40.2). Port of
-//! ra8_i3c_i2c_peripheral.c (RA8FW-557). Module-stop and logging stay in
+//! ra8_i3c_i2c_peripheral (RA8FW-557). Module-stop and logging stay in
 //! the ABI file; this file only touches the R_I3C registers.
 
 /// R_I3C0 (`k_ra8_i3c_i2c0_base_addr`).

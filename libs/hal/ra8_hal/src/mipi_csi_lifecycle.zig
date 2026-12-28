@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_mipi_csi_init / deinit / reset / start_receive /
-//! stop_receive (ra8_mipi_csi_ctrl.h), RA8FW-641. With this the last of
-//! ra8_mipi_csi.c is in Zig and the C file is gone.
+//! stop_receive, RA8FW-641. With this the last of
+//! ra8_mipi_csi is in Zig and the C file is gone.
 
 const common = @import("hal_common.zig");
 const lc = @import("internal/mipi_csi_lifecycle.zig");
@@ -13,30 +13,20 @@ const base_addr: usize = 0x40347000;
 /// `Ra8Mstp` k_ra8_mstp_mipi_csi: (k_ra8_mstp_reg_c << 8) | 17.
 const mstp_mipi_csi: u16 = (2 << 8) | 17;
 
-extern fn priv_ra8_mipi_csi_detach_all_handlers() void;
+extern fn ra8_mipi_csi_detach_all_handlers() void;
 
 const Csi = struct {
-    pub fn read32(_: Csi, off: u16) u32 {
-        return @as(*volatile u32, @ptrFromInt(base_addr + off)).*;
-    }
-    pub fn write32(_: Csi, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
-    }
+    pub const read32 = common.FixedMmio(base_addr).read32;
+    pub const write32 = common.FixedMmio(base_addr).write32;
     /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Csi, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const err = common.Log(tag).err;
     /// Same two log lines RA8_RETURN_ON_ERROR emits.
     pub fn errVal(_: Csi, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);
     }
-    pub fn info(_: Csi, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: Csi, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
     pub fn mstpEnable(_: Csi) u16 {
         return common.ra8_mstp_enable(mstp_mipi_csi);
     }
@@ -44,7 +34,7 @@ const Csi = struct {
         return common.ra8_mstp_disable(mstp_mipi_csi);
     }
     pub fn detachAll(_: Csi) void {
-        priv_ra8_mipi_csi_detach_all_handlers();
+        ra8_mipi_csi_detach_all_handlers();
     }
 };
 

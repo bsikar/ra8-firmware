@@ -3,6 +3,7 @@
 //!
 //! USB host Mass Storage Class (BBB / SCSI) driver.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_invalid_state: u16 = 0x104;
@@ -371,9 +372,9 @@ const FakeOps = struct {
         if (out_rx_opt) |r| r.* = n;
         return 0;
     }
-    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
 };
 
 fn fillCsw(dst: *[64]u8, tag: u32, status: u8) void {

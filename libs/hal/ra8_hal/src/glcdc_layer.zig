@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the GLCDC layer, blend and CLUT functions in ra8_glcdc.h
+//! HAL exports for the GLCDC layer, blend and CLUT functions in ra8_glcdc
 //! (RA8FW-604). The register sequences are in internal/glcdc_layer.zig.
 
 const common = @import("hal_common.zig");
@@ -9,26 +9,9 @@ const layer = @import("internal/glcdc_layer.zig");
 
 const tag = "GLCDC";
 
-const Mmio = struct {
-    fn reg(off: usize) *volatile u32 {
-        return @ptrFromInt(layer.base + off);
-    }
-    pub fn read32(_: Mmio, off: usize) u32 {
-        return reg(off).*;
-    }
-    pub fn write32(_: Mmio, off: usize, value: u32) void {
-        reg(off).* = value;
-    }
-};
+const Mmio = common.FixedMmio(layer.base);
 
-const C = struct {
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
-};
+const C = common.Log(tag);
 
 export fn ra8_glcdc_set_layer2(cfg: ?*const layer.Layer2Cfg) u16 {
     return layer.setLayer2(Mmio{}, C{}, cfg);

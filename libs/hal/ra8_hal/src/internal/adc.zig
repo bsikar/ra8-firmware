@@ -5,6 +5,7 @@
 //! oversampling control. Pure: ADC_B MMIO comes through `hw`
 //! and MSTP/startup-wait/logging through `ops`.
 
+const mmio_bus = @import("mmio_bus.zig");
 const sd = @import("adc_selfdiag.zig");
 
 pub const ok: u16 = 0;
@@ -418,16 +419,7 @@ pub fn setOversampling(hw: anytype, ops: anytype, channel: u8, mode: u8) u16 {
 const std = @import("std");
 const a = @This();
 
-const Hw = struct {
-    mem: [0x2300 / 4]u32 = @splat(0),
-
-    pub fn read32(self: *Hw, off: usize) u32 {
-        return self.mem[off / 4];
-    }
-    pub fn write32(self: *Hw, off: usize, val: u32) void {
-        self.mem[off / 4] = val;
-    }
-};
+const Hw = mmio_bus.WordBank(0x2300 / 4);
 
 const Ops = struct {
     mstp_id: u16 = 0,
@@ -435,12 +427,10 @@ const Ops = struct {
         self.mstp_id = id;
         return 0;
     }
-    pub fn mstpDisable(_: *Ops, _: u16) u16 {
-        return 0;
-    }
+    pub const mstpDisable = mmio_bus.NoopOps.mstpDisable;
     pub fn startupWait(_: *Ops) void {}
-    pub fn info(_: *Ops, _: [:0]const u8) void {}
-    pub fn err(_: *Ops, _: [:0]const u8) void {}
+    pub const info = mmio_bus.NoopOps.info;
+    pub const err = mmio_bus.NoopOps.err;
     pub fn errCode(_: *Ops, _: [:0]const u8, _: u16) void {}
 };
 

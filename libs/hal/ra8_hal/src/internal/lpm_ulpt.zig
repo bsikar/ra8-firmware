@@ -22,7 +22,6 @@ pub const wupen1_ulpt0u: u32 = 1 << 8;
 const tcstf_mask: u8 = 0x02;
 pub const ulpt0_cr_addr: usize = 0x4022000C;
 const start_poll_max: u32 = 0x40000;
-pub const isr_slot_none: u16 = 0xFFFF;
 pub const isr_prio_max: u8 = 15;
 pub const loco_hz: u64 = 32768;
 pub const ms_per_sec: u64 = 1000;
@@ -47,10 +46,10 @@ pub fn prepare(ops: anytype, prio: u8) u16 {
     err = ops.keepLoco(false);
     if (err != ok) return err;
 
-    var slot: u16 = isr_slot_none;
+    var slot: ?u16 = null;
     err = ops.isrLookup(elc_event_ulpt0_ulpti, &slot);
     if (err != ok) return err;
-    if (slot != isr_slot_none) {
+    if (slot != null) {
         err = ops.isrUnregister(elc_event_ulpt0_ulpti);
         if (err != ok and err != err_not_found) return err;
     }
@@ -121,13 +120,13 @@ pub fn disarm(ops: anytype) u16 {
     const clear_err = ops.clearWupen1(wupen1_ulpt0u);
     if (clear_err != ok and first_err == ok) first_err = clear_err;
 
-    var slot: u16 = isr_slot_none;
+    var slot: ?u16 = null;
     const lookup_err = ops.isrLookup(elc_event_ulpt0_ulpti, &slot);
     if (lookup_err != ok) {
         if (first_err == ok) first_err = lookup_err;
         return first_err;
     }
-    if (slot != isr_slot_none) {
+    if (slot != null) {
         const unreg_err = ops.isrUnregister(elc_event_ulpt0_ulpti);
         if (unreg_err != ok and unreg_err != err_not_found and first_err == ok) {
             first_err = unreg_err;
@@ -160,7 +159,7 @@ const FakeOps = struct {
     n: usize = 0,
     last_step: Step = .ulpt_init,
     stop_calls: u32 = 0,
-    slot_lookup: u16 = lu.isr_slot_none,
+    slot_lookup: ?u16 = null,
     status_val: u8 = lu.tcstf_mask,
     status_after_n: u32 = 0,
     status_reads: u32 = 0,
@@ -197,14 +196,14 @@ const FakeOps = struct {
         if (!stop) self.push(.keep_loco_off);
         return self.fail_keep_loco;
     }
-    pub fn isrLookup(self: *FakeOps, _: u16, out_slot: *u16) u16 {
+    pub fn isrLookup(self: *FakeOps, _: u16, out_slot: *?u16) u16 {
         self.push(.isr_lookup);
         out_slot.* = self.slot_lookup;
         return self.fail_isr_lookup;
     }
     pub fn isrUnregister(self: *FakeOps, _: u16) u16 {
         self.push(.isr_unreg);
-        self.slot_lookup = lu.isr_slot_none;
+        self.slot_lookup = null;
         return self.fail_isr_unreg;
     }
     pub fn isrRegister(self: *FakeOps, _: u16, prio: u8) u16 {
@@ -337,5 +336,5 @@ test "standbyMs converts ms cleanly and disarm stops timer, clears WUPEN1, and r
     try std.testing.expectEqualSlices(Step, &.{
         .ulpt_stop, .clear_wupen1, .isr_lookup, .isr_unreg,
     }, ops.steps[0..ops.n]);
-    try std.testing.expectEqual(lu.isr_slot_none, ops.slot_lookup);
+    try std.testing.expectEqual(@as(?u16, null), ops.slot_lookup);
 }

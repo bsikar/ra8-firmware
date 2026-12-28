@@ -5,7 +5,7 @@
 //! (internal/i3c_i2c_errors.zig), bus probe (internal/i3c_i2c_scan.zig),
 //! abort (internal/i3c_i2c_abort.zig) and interrupt plumbing
 //! (internal/i3c_i2c_irq.zig), RA8FW-693. Check order and log line
-//! match the deleted C in ra8_i3c_i2c_control.c.
+//! match the deleted C in ra8_i3c_i2c_control.
 
 const common = @import("hal_common.zig");
 const p = @import("internal/i3c_i2c_peripheral.zig");
@@ -25,18 +25,18 @@ fn bst(channel: u8) ?*volatile u32 {
 export fn ra8_i3c_i2c_get_errors(channel: u8, out_mask: ?*u8) u16 {
     const out = out_mask orelse {
         common.logError(tag, "iic_b_get_errors: out_mask");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    const reg = bst(channel) orelse return common.k_ra8_err_invalid_arg;
+    const reg = bst(channel) orelse return common.err_invalid_arg;
     out.* = errs.decode(reg.*);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_i3c_i2c_clear_errors(uint8_t)`.
 export fn ra8_i3c_i2c_clear_errors(channel: u8) u16 {
-    const reg = bst(channel) orelse return common.k_ra8_err_invalid_arg;
+    const reg = bst(channel) orelse return common.err_invalid_arg;
     errs.clear(reg);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 const i3c_i2c_mod = @import("internal/i3c_i2c.zig");
@@ -52,34 +52,34 @@ const I3cI2cHw = struct {
         return common.mmioPoll(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, flag_set);
     }
 };
-fn priv_i3c_i2c_start(reg: *anyopaque) void {
+fn i3c_i2c_start(reg: *anyopaque) void {
     i3c_i2c_mod.start(I3cI2cHw{}, @intFromPtr(reg));
 }
-fn priv_i3c_i2c_stop(reg: *anyopaque) void {
+fn i3c_i2c_stop(reg: *anyopaque) void {
     i3c_i2c_mod.stop(I3cI2cHw{}, @intFromPtr(reg));
 }
-fn priv_i3c_i2c_clear_bst(reg: *anyopaque) void {
+fn i3c_i2c_clear_bst(reg: *anyopaque) void {
     i3c_i2c_mod.clearBst(I3cI2cHw{}, @intFromPtr(reg));
 }
-fn priv_i3c_i2c_send_address(reg: *anyopaque, address_byte: u8) u16 {
+fn i3c_i2c_send_address(reg: *anyopaque, address_byte: u8) u16 {
     return i3c_i2c_mod.sendAddress(I3cI2cHw{}, @intFromPtr(reg), address_byte);
 }
 
-/// The C transaction helpers in ra8_i3c_i2c.c, bound to one block.
+/// The C transaction helpers in ra8_i3c_i2c, bound to one block.
 const CBus = struct {
     reg: *anyopaque,
 
     pub fn start(self: CBus) void {
-        priv_i3c_i2c_start(self.reg);
+        i3c_i2c_start(self.reg);
     }
     pub fn stop(self: CBus) void {
-        priv_i3c_i2c_stop(self.reg);
+        i3c_i2c_stop(self.reg);
     }
     pub fn clearBst(self: CBus) void {
-        priv_i3c_i2c_clear_bst(self.reg);
+        i3c_i2c_clear_bst(self.reg);
     }
     pub fn sendAddress(self: CBus, byte: u8) u16 {
-        return priv_i3c_i2c_send_address(self.reg, byte);
+        return i3c_i2c_send_address(self.reg, byte);
     }
 };
 
@@ -87,17 +87,17 @@ const CBus = struct {
 export fn ra8_i3c_i2c_scan(channel: u8, target_7b: u8, out_acked: ?*bool) u16 {
     const block = p.regsFor(channel) orelse {
         common.logError(tag, "iic_b_scan: channel");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     const out = out_acked orelse {
         common.logError(tag, "iic_b_scan: out_acked");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     const bus = CBus{ .reg = @ptrFromInt(block.base) };
     return scan.run(bus, block.reg(p.off_bst), target_7b, out);
 }
 
-/// Layout of `ra8_i3c_i2c_state_t` (ra8_i3c_i2c_internal.h).
+/// Layout of `ra8_i3c_i2c_state_t`.
 /// `ra8_i3c_i2c_complete_fn_t`.
 const CompleteFn = *const fn (ctx: ?*anyopaque, err_mask: u8) callconv(.c) void;
 
@@ -108,25 +108,25 @@ const State = extern struct {
     bus_held: bool,
 };
 
-extern var s_iic_b_state: [p.channel_count]State;
+extern var ra8_iic_b_state: [p.channel_count]State;
 
 /// `ra8_err_t ra8_i3c_i2c_abort(uint8_t)`.
 export fn ra8_i3c_i2c_abort(channel: u8) u16 {
-    if (channel >= p.channel_count) return common.k_ra8_err_invalid_arg;
-    const block = p.regsFor(channel) orelse return common.k_ra8_err_invalid_arg;
+    if (channel >= p.channel_count) return common.err_invalid_arg;
+    const block = p.regsFor(channel) orelse return common.err_invalid_arg;
     const bus = CBus{ .reg = @ptrFromInt(block.base) };
-    abort.run(bus, block.reg(abort.off_bie), block.reg(abort.off_ntie), &s_iic_b_state[channel].bus_held);
-    return common.k_ra8_ok;
+    abort.run(bus, block.reg(abort.off_bie), block.reg(abort.off_ntie), &ra8_iic_b_state[channel].bus_held);
+    return common.ok;
 }
 
 /// `ra8_err_t ra8_i3c_i2c_attach_handler(uint8_t, ra8_i3c_i2c_complete_fn_t, void*)`.
 export fn ra8_i3c_i2c_attach_handler(channel: u8, cb: ?CompleteFn, ctx: ?*anyopaque) u16 {
-    if (channel >= p.channel_count) return common.k_ra8_err_invalid_arg;
-    const block = p.regsFor(channel) orelse return common.k_ra8_err_invalid_arg;
-    s_iic_b_state[channel].cb = cb;
-    s_iic_b_state[channel].ctx = ctx;
+    if (channel >= p.channel_count) return common.err_invalid_arg;
+    const block = p.regsFor(channel) orelse return common.err_invalid_arg;
+    ra8_iic_b_state[channel].cb = cb;
+    ra8_iic_b_state[channel].ctx = ctx;
     irq.setEnables(block.reg(abort.off_bie), block.reg(abort.off_ntie), cb != null);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 /// `void ra8_i3c_i2c_dispatch_eri(uint8_t)`: decode, clear, then notify.
@@ -135,7 +135,7 @@ export fn ra8_i3c_i2c_dispatch_eri(channel: u8) void {
     var mask: u8 = 0;
     _ = ra8_i3c_i2c_get_errors(channel, &mask);
     _ = ra8_i3c_i2c_clear_errors(channel);
-    const state = &s_iic_b_state[channel];
+    const state = &ra8_iic_b_state[channel];
     const cb = state.cb orelse return;
     if (!irq.shouldDispatch(mask, true)) return;
     cb(state.ctx, mask);

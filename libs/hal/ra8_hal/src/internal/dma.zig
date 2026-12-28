@@ -6,6 +6,7 @@
 //! channel table and the initialized flag live in `State`.
 //! HUM Ch 11.2.6 "MSTPCRA": DMAC0 and DTC0 share MSTPA22.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const no_mem: u16 = 0x102;
 pub const invalid_arg: u16 = 0x103;
@@ -23,7 +24,7 @@ pub const width_word: u8 = 2;
 
 pub const CompleteFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
 
-/// Mirror of `ra8_dma_request_t` (ra8_dma.h).
+/// Mirror of `ra8_dma_request_t`.
 pub const Request = extern struct {
     src_addr: usize = 0,
     dst_addr: usize = 0,
@@ -36,7 +37,7 @@ pub const Request = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-/// Mirror of `ra8_dmac_config_t` (ra8_dmac.h).
+/// Mirror of `ra8_dmac_config_t`.
 pub const Config = extern struct {
     src: u32 = 0,
     dst: u32 = 0,
@@ -69,7 +70,7 @@ pub fn validate(req: *const Request) u16 {
     return ok;
 }
 
-/// Only the fields ra8_dma.c packed; mode, block count and repeat area
+/// Only the fields ra8_dma packed; mode, block count and repeat area
 /// stay zero (normal single-shot transfer).
 pub fn pack(req: *const Request) Config {
     return .{
@@ -222,7 +223,7 @@ const Ops = struct {
     pub fn logError(self: *Ops, _: [:0]const u8) void {
         self.errors += 1;
     }
-    pub fn logInfo(_: *Ops, _: [:0]const u8) void {}
+    pub const logInfo = mmio_bus.NoopOps.logInfo;
     pub fn fail(self: *Ops, _: [:0]const u8, err: u16) void {
         self.errors += 1;
         self.fail_err = err;

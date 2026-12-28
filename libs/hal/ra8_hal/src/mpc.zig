@@ -15,7 +15,7 @@ const block = mpc.Block{};
 /// `ra8_err_t ra8_mpc_route_peripheral(Ra8Port, Ra8Pin, ra8_mpc_psel_t)`.
 export fn ra8_mpc_route_peripheral(port: u8, pin: u8, psel: u8) u16 {
     const err = block.routePeripheral(port, pin, psel);
-    if (err == common.k_ra8_ok) common.logInfoVal(tag, "route", psel);
+    if (err == common.ok) common.logInfoVal(tag, "route", psel);
     return err;
 }
 
@@ -48,7 +48,7 @@ export fn ra8_mpc_set_open_drain(port: u8, pin: u8, enable: bool) u16 {
 export fn ra8_mpc_read_pfs(port: u8, pin: u8, out_val: ?*u32) u16 {
     const out = out_val orelse {
         common.logError(tag, "out_val must not be NULL");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     return block.readPfs(port, pin, out);
 }

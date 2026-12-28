@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SDRAM controller bring-up and refresh control for the IS42S32160F on
-//! EK-RA8D2 (RA8FW-608), behind ra8_sdramc.h. `hw` provides
+//! EK-RA8D2 (RA8FW-608), behind ra8_sdramc. `hw` provides
 //! read8/write8/write16/write32(off) on the SDRAMC block, prcr(u16),
 //! sdckocr(u8), route(pin) u16, drive(pin) u16, zeroBss() u16,
 //! err(msg) and info(msg).

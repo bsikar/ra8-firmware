@@ -1,10 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ETHA queue and VLAN configuration (RA8FW-814, was part of ra8_etha.c).
+//! ETHA queue and VLAN configuration (RA8FW-814, was part of ra8_etha).
 //! Pure: one port's ETHA block comes in as a `regs` value (read32/write32 by
 //! offset). Port and pointer checks stay in src/etha_cfg.zig.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const tc_count = 8;
 
 pub const off_eairc: usize = 0x010;
@@ -98,15 +99,7 @@ fn half(t: *const VlanTag) u32 {
 const std = @import("std");
 const cfg = @This();
 
-const Regs = struct {
-    mem: [0x50]u32 = @splat(0),
-    pub fn read32(self: *Regs, off: usize) u32 {
-        return self.mem[off / 4];
-    }
-    pub fn write32(self: *Regs, off: usize, v: u32) void {
-        self.mem[off / 4] = v;
-    }
-};
+const Regs = mmio_bus.WordBank(0x50);
 
 test "queue arbitration rewrites only its own nibble" {
     var r = Regs{};

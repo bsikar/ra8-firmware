@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for XSPI flash page program and sector erase (RA8FW-871).
-//! Logic lives in internal/xspi_program.zig. ra8_xspi_flash.c is gone.
+//! Logic lives in internal/xspi_program.zig. ra8_xspi_flash is gone.
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
@@ -40,14 +40,14 @@ fn instanceRegs(instance: u8) ?Regs {
 export fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) u16 {
     const src = data orelse {
         common.logError(tag, "data must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (len == 0 or len > rd.max_xfer) return common.k_ra8_err_invalid_arg;
-    const regs = instanceRegs(instance) orelse return common.k_ra8_err_null_ptr;
+    if (len == 0 or len > rd.max_xfer) return common.err_invalid_arg;
+    const regs = instanceRegs(instance) orelse return common.err_null_ptr;
     return pg.program(regs, flash_addr, src[0..len]);
 }
 
 export fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) u16 {
-    const regs = instanceRegs(instance) orelse return common.k_ra8_err_null_ptr;
+    const regs = instanceRegs(instance) orelse return common.err_null_ptr;
     return pg.eraseSector(regs, flash_addr);
 }

@@ -87,9 +87,9 @@ pub const mrcbprot_key_ns: u16 = 0x8800;
 pub const mrcbprot_key_s: u16 = 0x4400;
 pub const mrcbprot_secure_bit: usize = 0x0008_0000;
 
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_err_invalid_arg: u16 = 0x103;
-pub const k_ra8_err_out_of_range: u16 = 0x208;
+pub const ok: u16 = 0;
+pub const err_invalid_arg: u16 = 0x103;
+pub const err_out_of_range: u16 = 0x208;
 
 /// Mirrors `ra8_flash_cfg_t`.
 pub const Cfg = extern struct {
@@ -174,19 +174,19 @@ pub fn windowAllows(addr: usize, len: u32, win_low: usize, win_high: usize) bool
 }
 
 fn validateWriteBlock(mram_addr: u32, len: u32, win_low: usize, win_high: usize) u16 {
-    if (len == 0 or len > write_size_bytes) return k_ra8_err_invalid_arg;
+    if (len == 0 or len > write_size_bytes) return err_invalid_arg;
     const end_excl: u64 = @as(u64, mram_addr) + @as(u64, len);
     const code_lo: u64 = code_start;
     const code_hi: u64 = code_start + code_size;
-    if (@as(u64, mram_addr) < code_lo or end_excl > code_hi) return k_ra8_err_invalid_arg;
+    if (@as(u64, mram_addr) < code_lo or end_excl > code_hi) return err_invalid_arg;
     const page_mask: u64 = write_size_bytes - 1;
     if ((@as(u64, mram_addr) & ~page_mask) != ((end_excl - 1) & ~page_mask)) {
-        return k_ra8_err_invalid_arg;
+        return err_invalid_arg;
     }
     if (!windowAllows(@as(usize, mram_addr), len, win_low, win_high)) {
-        return k_ra8_err_out_of_range;
+        return err_out_of_range;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn lockSetReg(addr: usize, lock_bits: u16) ?u16 {
@@ -226,16 +226,16 @@ test "window allows and write block validation" {
     try std.testing.expect(flash.windowAllows(0x0200_0100, 32, 0x0200_0100, 0x0200_0200));
     try std.testing.expect(!flash.windowAllows(0x0200_01F0, 32, 0x0200_0100, 0x0200_0200));
 
-    try std.testing.expectEqual(flash.k_ra8_ok, flash.validateWriteBlock(0x0200_0000, 32, 0, 0));
-    try std.testing.expectEqual(flash.k_ra8_err_invalid_arg, flash.validateWriteBlock(0x0200_0000, 0, 0, 0));
-    try std.testing.expectEqual(flash.k_ra8_err_invalid_arg, flash.validateWriteBlock(0x0200_0010, 32, 0, 0));
-    try std.testing.expectEqual(flash.k_ra8_err_out_of_range, flash.validateWriteBlock(0x0200_0000, 32, 0x0200_1000, 0x0200_2000));
+    try std.testing.expectEqual(flash.ok, flash.validateWriteBlock(0x0200_0000, 32, 0, 0));
+    try std.testing.expectEqual(flash.err_invalid_arg, flash.validateWriteBlock(0x0200_0000, 0, 0, 0));
+    try std.testing.expectEqual(flash.err_invalid_arg, flash.validateWriteBlock(0x0200_0010, 32, 0, 0));
+    try std.testing.expectEqual(flash.err_out_of_range, flash.validateWriteBlock(0x0200_0000, 32, 0x0200_1000, 0x0200_2000));
 }
 
 test "program gate, block protect, lock_set and mrcps helpers" {
-    const s_en = flash.programGateReg(flash.world_s, true);
-    try std.testing.expectEqual(flash.off_mrcpc1, s_en.off);
-    try std.testing.expectEqual(flash.mrcpc1_enable, s_en.value);
+    const en = flash.programGateReg(flash.world_s, true);
+    try std.testing.expectEqual(flash.off_mrcpc1, en.off);
+    try std.testing.expectEqual(flash.mrcpc1_enable, en.value);
 
     const ns_dis = flash.blockProtectReg(flash.world_ns, false);
     try std.testing.expectEqual(flash.off_mrcbprot0, ns_dis.off);

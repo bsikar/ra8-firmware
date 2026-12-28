@@ -32,18 +32,10 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn info(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const info = common.Log(tag).info;
+    pub const infoVal = common.Log(tag).infoVal;
     pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", err);
@@ -61,7 +53,7 @@ export fn ra8_dac_b_write(channel: u8, value: u16) u16 {
 export fn ra8_dac_b_init_configured(cfg: ?*const dac.Cfg) u16 {
     const c = cfg orelse {
         common.logError(tag, "cfg must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     return dac.initConfigured(Mmio{}, C{}, c);
 }
@@ -83,10 +75,10 @@ export fn ra8_dac_b_set_output_enable(channel: u8, enable: bool) u16 {
 export fn ra8_dac_b_get_status(out_mask: ?*u8) u16 {
     const out = out_mask orelse {
         common.logError(tag, "out_mask must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     out.* = dac.status(Mmio{});
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_dac_b_clear_status() u16 {
@@ -96,7 +88,7 @@ export fn ra8_dac_b_clear_status() u16 {
 export fn ra8_dac_b_attach_handler(fn_ptr: ?UpdateFn, ctx: ?*anyopaque) u16 {
     handler = fn_ptr;
     handler_ctx = ctx;
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_dac_b_enter_stop() u16 {

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_spi_init, ra8_spi_deinit and ra8_spi_controller_init
-//! (RA8FW-898, was part of ra8_spi_b.c). HUM Ch 43.2 p 2881-2906,
+//! (RA8FW-898, was part of ra8_spi_b). HUM Ch 43.2 p 2881-2906,
 //! Ch 11.2.7 "MSTPCRB" p 444.
 
 const common = @import("hal_common.zig");
@@ -10,9 +10,9 @@ const clock = @import("internal/spi_b_clock.zig");
 const events = @import("internal/spi_b_events.zig");
 const setup = @import("internal/spi_b_setup.zig");
 
-const priv_ra8_spi_b_spbr = @import("internal/spi_b_clock.zig").spbr;
+const spi_b_spbr = @import("internal/spi_b_clock.zig").spbr;
 /// Owned by src/spi_b_events.zig (RA8FW-894).
-extern var s_spi_state: [channel_count]events.State;
+extern var ra8_spi_state: [channel_count]events.State;
 
 const tag = "SPI_B";
 const channel_count: u8 = 2;
@@ -39,7 +39,7 @@ fn put(channel: u8, r: Reg, value: u32) void {
 /// The SPE=0 program sequence; SPCR2 only honours writes while SPE is clear.
 fn program(channel: u8, cfg: setup.Cfg) void {
     put(channel, .spsrc, setup.spsrc_all);
-    const spbr = priv_ra8_spi_b_spbr(cfg.baud_hz, cfg.pclka_hz);
+    const spbr = spi_b_spbr(cfg.baud_hz, cfg.pclka_hz);
     put(channel, .spcr3, clock.withSpbr(0, spbr));
     put(channel, .spdecr, 0);
     put(channel, .spcr2, setup.spcr2(cfg));
@@ -52,17 +52,17 @@ fn program(channel: u8, cfg: setup.Cfg) void {
 }
 
 fn resetState(channel: u8, initialized: bool) void {
-    s_spi_state[channel] = .{ .cb = null, .ctx = null, .initialized = initialized };
+    ra8_spi_state[channel] = .{ .cb = null, .ctx = null, .initialized = initialized };
 }
 
 export fn ra8_spi_init(channel: u8, cfg: ?*const setup.Cfg) u16 {
     const c = cfg orelse {
         common.logError(tag, "spi_init: cfg");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
+    if (channel >= channel_count) return common.err_invalid_arg;
     const mst = common.ra8_mstp_enable(mstp_ids[channel]);
-    if (mst != common.k_ra8_ok) {
+    if (mst != common.ok) {
         common.logError(tag, "spi_init: mstp");
         common.logErrorVal(tag, "Error", mst);
         return mst;
@@ -72,11 +72,11 @@ export fn ra8_spi_init(channel: u8, cfg: ?*const setup.Cfg) u16 {
     put(channel, .spcr, setup.spcrController());
     resetState(channel, true);
     common.logInfoVal(tag, "spi_init channel", channel);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_spi_deinit(channel: u8) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
+    if (channel >= channel_count) return common.err_invalid_arg;
     put(channel, .spcr, 0);
     resetState(channel, false);
     return common.ra8_mstp_disable(mstp_ids[channel]);
@@ -84,6 +84,6 @@ export fn ra8_spi_deinit(channel: u8) u16 {
 
 /// Out-of-range is null_ptr here, not invalid_arg: the existing test contract.
 export fn ra8_spi_controller_init(channel: u8) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_null_ptr;
+    if (channel >= channel_count) return common.err_null_ptr;
     return ra8_spi_init(channel, &setup.default_cfg);
 }

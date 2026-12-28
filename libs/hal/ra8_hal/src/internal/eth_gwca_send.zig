@@ -2,17 +2,18 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA default send on the extended-descriptor TX ring (RA8FW-858, was part
-//! of ra8_eth_gwca_default.c). Exports live in src/eth_gwca_send.zig.
+//! of ra8_eth_gwca_default). Exports live in src/eth_gwca_send.zig.
 //! `hw` supplies dsb(), reloadQueue(qi), kickTx(qi), txDone(desc, iter),
 //! nullPtr(msg) and logError(msg).
 
+const mmio_bus = @import("mmio_bus.zig");
 const std = @import("std");
 const recv = @import("eth_gwca_recv.zig");
 const q = recv.q;
 const DefaultState = recv.DefaultState;
 const ExtDesc = q.ExtDesc;
 
-/// `k_ra8_gwca_info1_tx_fmt_direct` and the DV field (ra8_ether_regs.h).
+/// `k_ra8_gwca_info1_tx_fmt_direct` and the DV field.
 pub const info1_fmt_direct: u32 = 1 << 2;
 pub const info1_dv_shift: u5 = 16;
 pub const info1_dv_mask: u32 = 0x7F << 16;
@@ -140,9 +141,7 @@ const Hw = struct {
     pub fn txDone(self: Hw, _: *volatile t.ExtDesc, iter: u32) bool {
         return iter >= self.done_at;
     }
-    pub fn nullPtr(_: Hw, _: [:0]const u8) u16 {
-        return q.null_ptr;
-    }
+    pub const nullPtr = mmio_bus.NoopOps.nullPtr;
     pub fn logError(self: Hw, _: [:0]const u8) void {
         self.log.append(std.testing.allocator, 'e') catch unreachable;
     }
@@ -155,7 +154,7 @@ var pool: [64]u8 = undefined;
 fn freshState() !t.DefaultState {
     if (@intFromPtr(&ring) >= (@as(usize, 1) << 40)) return error.SkipZigTest;
     ring = @splat(.{});
-    var s = std.mem.zeroes(t.DefaultState);
+    var s: t.DefaultState = .{};
     s.tx_chain = &ring;
     s.tx_depth = 4;
     s.tx_pool = &pool;

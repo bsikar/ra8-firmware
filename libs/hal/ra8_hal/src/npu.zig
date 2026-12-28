@@ -12,31 +12,13 @@ const tag = "NPU";
 
 var state: npu.State = .{};
 
-const Hw = struct {
-    fn ptr(off: usize) *volatile u32 {
-        return @ptrFromInt(npu.base_addr + off);
-    }
-    pub fn read32(_: Hw, off: usize) u32 {
-        return ptr(off).*;
-    }
-    pub fn write32(_: Hw, off: usize, val: u32) void {
-        ptr(off).* = val;
-    }
-};
+const Hw = common.FixedMmio(npu.base_addr);
 
 const Ops = struct {
-    pub fn mstpEnable(_: Ops, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Ops, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn info(_: Ops, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const info = common.Log(tag).info;
+    pub const err = common.Log(tag).err;
     pub fn errCode(_: Ops, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);

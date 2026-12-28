@@ -12,24 +12,24 @@ const tag = "WDT";
 
 fn nullOut(message: [:0]const u8) u16 {
     common.logError(tag, message);
-    return common.k_ra8_err_null_ptr;
+    return common.err_null_ptr;
 }
 
 export fn ra8_wdt_timeout_cycles_get(sel: u8, out_cycles: ?*u16) u16 {
     const out = out_cycles orelse return nullOut("out_cycles must not be nullptr");
-    out.* = timing.cycles(sel) orelse return common.k_ra8_err_invalid_arg;
-    return common.k_ra8_ok;
+    out.* = timing.cycles(sel) orelse return common.err_invalid_arg;
+    return common.ok;
 }
 
 export fn ra8_wdt_pclkb_divisor(div: u8, out_divisor: ?*u16) u16 {
     const out = out_divisor orelse return nullOut("out_divisor must not be nullptr");
-    out.* = timing.divisor(div) orelse return common.k_ra8_err_invalid_arg;
-    return common.k_ra8_ok;
+    out.* = timing.divisor(div) orelse return common.err_invalid_arg;
+    return common.ok;
 }
 
 /// The timeout is checked before the divisor; the first error wins.
 export fn ra8_wdt_total_pclkb_cycles(sel: u8, div: u8, out_pclkb_cycles: ?*u32) u16 {
     const out = out_pclkb_cycles orelse return nullOut("out_pclkb_cycles must not be nullptr");
-    out.* = timing.total(sel, div) orelse return common.k_ra8_err_invalid_arg;
-    return common.k_ra8_ok;
+    out.* = timing.total(sel, div) orelse return common.err_invalid_arg;
+    return common.ok;
 }

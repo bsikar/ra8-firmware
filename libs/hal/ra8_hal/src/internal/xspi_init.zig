@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! XSPI block clock, ra8_xspi_init, ra8_xspi_direct_command and
-//! ra8_xspi_deinit (RA8FW-868, the last of ra8_xspi.c). Exports live in
+//! ra8_xspi_deinit (RA8FW-868, the last of ra8_xspi). Exports live in
 //! src/xspi_init.zig. HUM Ch 9.2.40 / 9.2.45 (OCTACKDIVCR, OCTACKCR),
 //! Ch 11.2.7 (MSTPCRB), Ch 44 p 2986.
 

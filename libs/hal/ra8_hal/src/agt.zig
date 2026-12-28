@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_agt.h (RA8FW-800). The logic is in
+//! HAL exports for ra8_agt (RA8FW-800). The logic is in
 //! internal/agt.zig.
 
 const common = @import("hal_common.zig");
@@ -14,17 +14,7 @@ var held: [agt.mstp_count]bool = @splat(false);
 var event_fn: ?agt.EventFn = null;
 var event_ctx: ?*anyopaque = null;
 
-const Hw = struct {
-    pub fn read8(_: Hw, a: usize) u8 {
-        return @as(*volatile u8, @ptrFromInt(a)).*;
-    }
-    pub fn write8(_: Hw, a: usize, v: u8) void {
-        @as(*volatile u8, @ptrFromInt(a)).* = v;
-    }
-    pub fn write16(_: Hw, a: usize, v: u16) void {
-        @as(*volatile u16, @ptrFromInt(a)).* = v;
-    }
-};
+const Hw = common.AbsMmio;
 
 const hw = Hw{};
 

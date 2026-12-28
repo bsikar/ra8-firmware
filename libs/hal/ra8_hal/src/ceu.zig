@@ -10,63 +10,49 @@ const ceu_regs = @import("internal/ceu_init_regs.zig");
 const dma = @import("internal/dma.zig");
 
 const tag = "CEU";
-var s_state: ceu.State = .{};
+var state: ceu.State = .{};
 
 extern fn ra8_dmac_start(channel: u8, cfg: *const dma.Config) u16;
 const ceu_init_regs = @import("ceu_init_regs.zig");
-const priv_ra8_ceu_min_stride_bytes = ceu_init_regs.priv_ra8_ceu_min_stride_bytes;
-const priv_ra8_ceu_program_format = ceu_init_regs.priv_ra8_ceu_program_format;
-const priv_ra8_ceu_program_geometry = ceu_init_regs.priv_ra8_ceu_program_geometry;
-const priv_ra8_ceu_program_destination = ceu_init_regs.priv_ra8_ceu_program_destination;
+const ceu_min_stride_bytes = ceu_init_regs.priv_ra8_ceu_min_stride_bytes;
+const ceu_program_format = ceu_init_regs.priv_ra8_ceu_program_format;
+const ceu_program_geometry = ceu_init_regs.priv_ra8_ceu_program_geometry;
+const ceu_program_destination = ceu_init_regs.priv_ra8_ceu_program_destination;
 
 const Hw = struct {
-    pub fn read32(_: Hw, off: usize) u32 {
-        return @as(*const volatile u32, @ptrFromInt(ceu.base_addr + off)).*;
-    }
-    pub fn write32(_: Hw, off: usize, val: u32) void {
-        @as(*volatile u32, @ptrFromInt(ceu.base_addr + off)).* = val;
-    }
+    pub const read32 = common.FixedMmio(ceu.base_addr).read32;
+    pub const write32 = common.FixedMmio(ceu.base_addr).write32;
     pub fn waitEval(_: Hw, off: usize, iter: u32, cond: bool) bool {
         return common.waitEval(@as(*const volatile anyopaque, @ptrFromInt(ceu.base_addr + off)), iter, cond);
     }
-    pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn dmacStart(_: Hw, channel: u8, cfg: *const dma.Config) u16 {
         return ra8_dmac_start(channel, cfg);
     }
     pub fn minStrideBytes(_: Hw, cfg: *const ceu_regs.Config) u32 {
-        return priv_ra8_ceu_min_stride_bytes(cfg);
+        return ceu_min_stride_bytes(cfg);
     }
     pub fn programFormat(_: Hw, cfg: *const ceu_regs.Config) void {
-        priv_ra8_ceu_program_format(cfg);
+        ceu_program_format(cfg);
     }
     pub fn programGeometry(_: Hw, cfg: *const ceu_regs.Config) void {
-        priv_ra8_ceu_program_geometry(cfg);
+        ceu_program_geometry(cfg);
     }
     pub fn programDestination(_: Hw, cfg: *const ceu_regs.Config) void {
-        priv_ra8_ceu_program_destination(cfg);
+        ceu_program_destination(cfg);
     }
-    pub fn err(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
-    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 export fn ra8_ceu_init(cfg: ?*const ceu_regs.Config) u16 {
-    return ceu.init(Hw{}, &s_state, cfg);
+    return ceu.init(Hw{}, &state, cfg);
 }
 
 export fn ra8_ceu_deinit() u16 {
-    return ceu.deinit(Hw{}, &s_state);
+    return ceu.deinit(Hw{}, &state);
 }
 
 export fn ra8_ceu_reset() u16 {
@@ -90,17 +76,17 @@ export fn ra8_ceu_data_size_get(out_bytes: ?*u32) u16 {
 }
 
 export fn ra8_ceu_interrupts_set(mask: u32) u16 {
-    return ceu.interruptsSet(Hw{}, &s_state, mask);
+    return ceu.interruptsSet(Hw{}, &state, mask);
 }
 
 export fn ra8_ceu_attach_handler(func: ?ceu.EventFn, ctx: ?*anyopaque) u16 {
-    s_state.func = func;
-    s_state.ctx = ctx;
+    state.func = func;
+    state.ctx = ctx;
     return ceu.ok;
 }
 
 export fn ra8_ceu_dispatch() void {
-    ceu.dispatch(Hw{}, &s_state);
+    ceu.dispatch(Hw{}, &state);
 }
 
 export fn ra8_ceu_enter_stop() u16 {
@@ -109,11 +95,11 @@ export fn ra8_ceu_enter_stop() u16 {
 }
 
 export fn ra8_ceu_capture_arm(buffer: ?[*]u8) u16 {
-    return ceu.captureArm(Hw{}, &s_state, buffer);
+    return ceu.captureArm(Hw{}, &state, buffer);
 }
 
 export fn ra8_ceu_capture_start_ex(bufs: ?*const ceu.Buffers) u16 {
-    return ceu.captureStartEx(Hw{}, &s_state, bufs);
+    return ceu.captureStartEx(Hw{}, &state, bufs);
 }
 
 export fn ra8_ceu_capture_disarm() u16 {
@@ -167,9 +153,9 @@ export fn ra8_ceu_dma_pump(channel: u8, src: ?[*]const u8, dst: ?[*]u8, bytes: u
 }
 
 export fn ra8_ceu_set_dma_buffer(buf: ?[*]u8, len: u32) u16 {
-    return ceu.setDmaBuffer(Hw{}, &s_state, buf, len);
+    return ceu.setDmaBuffer(Hw{}, &state, buf, len);
 }
 
 export fn ra8_ceu_capture_start(num_frames: u32) u16 {
-    return ceu.captureStart(Hw{}, &s_state, num_frames);
+    return ceu.captureStart(Hw{}, &state, num_frames);
 }

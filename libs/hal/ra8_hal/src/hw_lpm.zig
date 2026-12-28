@@ -11,29 +11,7 @@ const tag = "LPM";
 const ok = lpm.codes.ok;
 const freestanding = builtin.os.tag == .freestanding;
 
-pub const Hw = struct {
-    fn reg(comptime T: type, a: usize) *volatile T {
-        return @ptrFromInt(a);
-    }
-    pub fn read8(_: Hw, a: usize) u8 {
-        return reg(u8, a).*;
-    }
-    pub fn write8(_: Hw, a: usize, v: u8) void {
-        reg(u8, a).* = v;
-    }
-    pub fn read16(_: Hw, a: usize) u16 {
-        return reg(u16, a).*;
-    }
-    pub fn write16(_: Hw, a: usize, v: u16) void {
-        reg(u16, a).* = v;
-    }
-    pub fn read32(_: Hw, a: usize) u32 {
-        return reg(u32, a).*;
-    }
-    pub fn write32(_: Hw, a: usize, v: u32) void {
-        reg(u32, a).* = v;
-    }
-};
+pub const Hw = common.AbsMmio;
 
 pub const hw = Hw{};
 

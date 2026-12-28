@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ULPT0-backed periodic deep idle in `ra8_lpm.h` (RA8FW-249).
+//! HAL exports for ULPT0-backed periodic deep idle in `ra8_lpm` (RA8FW-249).
 //! Compiled as its own archive member (`lpm_ulpt`) so images that do not use
 //! ULPT self-wake never pull ULPT or ISR symbols into their links.
 
@@ -34,14 +34,18 @@ const PrepareOps = struct {
     pub fn keepLoco(_: PrepareOps, stop: bool) u16 {
         return hw_lpm.setClockStop(impl.clock_loco, stop);
     }
-    pub fn isrLookup(_: PrepareOps, event: u16, out_slot: *u16) u16 {
-        return ra8_isr_lookup_slot(event, out_slot);
+    pub fn isrLookup(_: PrepareOps, event: u16, out_slot: *?u16) u16 {
+        var raw: u16 = 0xFFFF;
+        const err = ra8_isr_lookup_slot(event, &raw);
+        if (err != common.ok) return err;
+        out_slot.* = if (raw == 0xFFFF) null else raw;
+        return common.ok;
     }
     pub fn isrUnregister(_: PrepareOps, event: u16) u16 {
         return ra8_isr_unregister(event);
     }
     pub fn isrRegister(self: PrepareOps, event: u16, prio: u8) u16 {
-        var slot: u16 = impl.isr_slot_none;
+        var slot: u16 = 0;
         const active_cb = self.cb orelse defaultWakeIsr;
         return ra8_isr_register(event, active_cb, self.ctx, prio, &slot);
     }
@@ -82,8 +86,12 @@ const DisarmOps = struct {
     pub fn clearWupen1(_: DisarmOps, bits: u32) u16 {
         return hw_lpm.clearWupen1Bits(bits);
     }
-    pub fn isrLookup(_: DisarmOps, event: u16, out_slot: *u16) u16 {
-        return ra8_isr_lookup_slot(event, out_slot);
+    pub fn isrLookup(_: DisarmOps, event: u16, out_slot: *?u16) u16 {
+        var raw: u16 = 0xFFFF;
+        const err = ra8_isr_lookup_slot(event, &raw);
+        if (err != common.ok) return err;
+        out_slot.* = if (raw == 0xFFFF) null else raw;
+        return common.ok;
     }
     pub fn isrUnregister(_: DisarmOps, event: u16) u16 {
         return ra8_isr_unregister(event);

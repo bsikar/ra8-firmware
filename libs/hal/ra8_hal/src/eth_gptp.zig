@@ -14,49 +14,27 @@ const Cfg = extern struct { clk_hz: u32 };
 
 var state: gptp.State = .{};
 
-const Mmio = struct {
-    pub fn read32(_: Mmio, off: usize) u32 {
-        const p: *volatile u32 = @ptrFromInt(gptp.base_addr + off);
-        return p.*;
-    }
-    pub fn write32(_: Mmio, off: usize, v: u32) void {
-        const p: *volatile u32 = @ptrFromInt(gptp.base_addr + off);
-        p.* = v;
-    }
-};
+const Mmio = common.FixedMmio(gptp.base_addr);
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn logInfo(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    pub const logError = common.Log(tag).logError;
+    pub const logInfo = common.Log(tag).logInfo;
     pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", err);
     }
 };
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 export fn ra8_eth_gptp_tiv_from_hz(clk_hz: u32, out: ?*u32) u16 {
-    const o = out orelse return nullPtr("out_tiv must not be nullptr");
+    const o = out orelse return common.nullPtr(tag, "out_tiv must not be nullptr");
     o.* = gptp.tivFromHz(clk_hz) catch |e| return gptp.tivCode(e);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_eth_gptp_init(cfg: ?*const Cfg) u16 {
-    const c = cfg orelse return nullPtr("cfg must not be nullptr");
+    const c = cfg orelse return common.nullPtr(tag, "cfg must not be nullptr");
     return state.init(Mmio{}, C{}, c.clk_hz);
 }
 
@@ -65,7 +43,7 @@ export fn ra8_eth_gptp_deinit() u16 {
 }
 
 export fn ra8_eth_gptp_ip_version(out: ?*u32) u16 {
-    const o = out orelse return nullPtr("out_version must not be nullptr");
+    const o = out orelse return common.nullPtr(tag, "out_version must not be nullptr");
     return state.ipVersion(Mmio{}, C{}, o);
 }
 
@@ -78,7 +56,7 @@ export fn ra8_eth_gptp_timer_disable(timer: u8) u16 {
 }
 
 export fn ra8_eth_gptp_timer_is_enabled(timer: u8, out: ?*bool) u16 {
-    const o = out orelse return nullPtr("out_enabled must not be nullptr");
+    const o = out orelse return common.nullPtr(tag, "out_enabled must not be nullptr");
     return state.isEnabled(Mmio{}, C{}, timer, o);
 }
 
@@ -87,7 +65,7 @@ export fn ra8_eth_gptp_set_increment(timer: u8, tiv: u32) u16 {
 }
 
 export fn ra8_eth_gptp_get_increment(timer: u8, out: ?*u32) u16 {
-    const o = out orelse return nullPtr("out_tiv must not be nullptr");
+    const o = out orelse return common.nullPtr(tag, "out_tiv must not be nullptr");
     return state.getIncrement(Mmio{}, C{}, timer, o);
 }
 
@@ -96,11 +74,11 @@ export fn ra8_eth_gptp_set_offset(timer: u8, sec: u64, nsec: u32) u16 {
 }
 
 export fn ra8_eth_gptp_get_time(timer: u8, out_sec: ?*u64, out_nsec: ?*u32) u16 {
-    const s = out_sec orelse return nullPtr("out_sec must not be nullptr");
-    const n = out_nsec orelse return nullPtr("out_nsec must not be nullptr");
+    const s = out_sec orelse return common.nullPtr(tag, "out_sec must not be nullptr");
+    const n = out_nsec orelse return common.nullPtr(tag, "out_nsec must not be nullptr");
     var t: gptp.Time = undefined;
     const r = state.time(Mmio{}, C{}, timer, &t);
-    if (r == common.k_ra8_ok) {
+    if (r == common.ok) {
         s.* = t.sec;
         n.* = t.nsec;
     }
@@ -108,7 +86,7 @@ export fn ra8_eth_gptp_get_time(timer: u8, out_sec: ?*u64, out_nsec: ?*u32) u16 
 }
 
 export fn ra8_eth_gptp_get_avtp_ns(timer: u8, out: ?*u64) u16 {
-    const o = out orelse return nullPtr("out_ns must not be nullptr");
+    const o = out orelse return common.nullPtr(tag, "out_ns must not be nullptr");
     return state.avtpNs(Mmio{}, C{}, timer, o);
 }
 

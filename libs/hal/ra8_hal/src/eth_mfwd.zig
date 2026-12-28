@@ -7,9 +7,9 @@
 
 const common = @import("hal_common.zig");
 const mfwd = @import("internal/eth_mfwd.zig");
-const k_ra8_ok = common.k_ra8_ok;
-const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+const val_ok = common.ok;
+const val_err_invalid_arg = common.err_invalid_arg;
+const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 const ra8_log_emit_error_val = common.logErrorVal;
@@ -29,14 +29,14 @@ var handler_ctx: ?*anyopaque = null;
 /// `ra8_err_t ra8_eth_mfwd_init(void)`.
 export fn ra8_eth_mfwd_init() u16 {
     const err = common.ra8_mstp_enable(mstp_eswm);
-    if (err != k_ra8_ok) {
+    if (err != val_ok) {
         ra8_log_emit_error(tag, "mfwd_init: mstp enable");
         ra8_log_emit_error_val(tag, "Error", err);
         return err;
     }
     mfwd.reset(window);
     ra8_log_emit_info(tag, "mfwd_init");
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_mfwd_deinit(void)`.
@@ -51,23 +51,23 @@ export fn ra8_eth_mfwd_deinit() u16 {
 export fn ra8_eth_mfwd_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
         ra8_log_emit_error(tag, "out_mask must not be nullptr");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     out.* = mfwd.status(window);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_mfwd_clear_status(uint32_t mask)`.
 export fn ra8_eth_mfwd_clear_status(mask: u32) u16 {
     mfwd.clearStatus(window, mask);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_mfwd_attach_handler(ra8_eth_mfwd_event_fn_t fn, void* ctx)`.
 export fn ra8_eth_mfwd_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
     handler_fn = func;
     handler_ctx = ctx;
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `void ra8_eth_mfwd_dispatch(void)`: ISR-safe; latches the handler, clears
@@ -94,17 +94,17 @@ export fn ra8_eth_mfwd_exit_stop() u16 {
 export fn ra8_eth_mfwd_set_forwarding_masks(port_masks: ?*const [mfwd.port_count]u8) u16 {
     const masks = port_masks orelse {
         ra8_log_emit_error(tag, "set_forwarding_masks: null arg");
-        return k_ra8_err_null_ptr;
+        return val_err_null_ptr;
     };
     mfwd.setForwardingMasks(window, masks);
-    return k_ra8_ok;
+    return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_mfwd_route_queue(uint8_t port, uint8_t queue_index)`.
 export fn ra8_eth_mfwd_route_queue(port: u8, queue_index: u8) u16 {
     mfwd.routeQueue(window, port, queue_index) catch {
         ra8_log_emit_error(tag, "mfwd_route_queue: invalid port or queue");
-        return k_ra8_err_invalid_arg;
+        return val_err_invalid_arg;
     };
-    return k_ra8_ok;
+    return val_ok;
 }

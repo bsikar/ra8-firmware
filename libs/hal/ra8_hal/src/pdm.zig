@@ -16,14 +16,7 @@ extern fn ra8_isr_unregister(event: u16) u16;
 
 var streams: [pdm.ch_count]pdm.Stream = @splat(.{});
 
-const Mmio = struct {
-    pub fn read32(_: Mmio, off: usize) u32 {
-        return @as(*volatile u32, @ptrFromInt(pdm.base + off)).*;
-    }
-    pub fn write32(_: Mmio, off: usize, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(pdm.base + off)).* = value;
-    }
-};
+const Mmio = common.FixedMmio(pdm.base);
 
 fn dataIsr(ctx: ?*anyopaque) callconv(.c) void {
     const ch: u8 = @truncate(@intFromPtr(ctx));
@@ -31,24 +24,16 @@ fn dataIsr(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 const C = struct {
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: C, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn isrRegister(_: C, event: u16, ch: u8, priority: u8) u16 {
         return ra8_isr_register(event, dataIsr, @ptrFromInt(ch), priority, null);
     }
     pub fn isrUnregister(_: C, event: u16) u16 {
         return ra8_isr_unregister(event);
     }
-    pub fn info(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
+    pub const err = common.Log(tag).err;
     pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);

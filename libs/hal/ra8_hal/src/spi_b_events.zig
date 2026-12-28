@@ -2,10 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the SPI_B transfer handler, Stop-mode and ISR dispatch calls,
-//! plus the per-channel state table (RA8FW-894, was part of ra8_spi_b.c).
+//! plus the per-channel state table (RA8FW-894, was part of ra8_spi_b).
 //! HUM Ch 43.2.3 "SPCR" p 2884, Ch 11.2.7 "MSTPCRB" p 444.
 
-const std = @import("std");
 const common = @import("hal_common.zig");
 const clock = @import("internal/spi_b_clock.zig");
 const events = @import("internal/spi_b_events.zig");
@@ -18,28 +17,28 @@ const spsr_off = 0x50;
 const spsrc_off = 0x68;
 
 /// Also written by ra8_spi_init / ra8_spi_deinit (src/spi_b_setup.zig).
-export var s_spi_state: [channel_count]events.State = std.mem.zeroes([channel_count]events.State);
+export var ra8_spi_state: [channel_count]events.State = @splat(.{});
 
 fn reg(channel: u8, off: usize) *volatile u32 {
     return @ptrFromInt(bases[channel] + off);
 }
 
 export fn ra8_spi_attach_transfer_handler(channel: u8, cb: ?events.CompleteFn, ctx: ?*anyopaque) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
-    s_spi_state[channel].cb = cb;
-    s_spi_state[channel].ctx = ctx;
-    return common.k_ra8_ok;
+    if (channel >= channel_count) return common.err_invalid_arg;
+    ra8_spi_state[channel].cb = cb;
+    ra8_spi_state[channel].ctx = ctx;
+    return common.ok;
 }
 
 /// Clear SPE, then gate the module clock.
 export fn ra8_spi_enter_stop(channel: u8) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
+    if (channel >= channel_count) return common.err_invalid_arg;
     reg(channel, spcr_off).* = 0;
     return common.ra8_mstp_disable(mstp_ids[channel]);
 }
 
 export fn ra8_spi_exit_stop(channel: u8) u16 {
-    if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
+    if (channel >= channel_count) return common.err_invalid_arg;
     return common.ra8_mstp_enable(mstp_ids[channel]);
 }
 
@@ -58,5 +57,5 @@ export fn ra8_spi_dispatch_spei(channel: u8) void {
     if (channel >= channel_count) return;
     const mask = clock.errMask(reg(channel, spsr_off).*);
     reg(channel, spsrc_off).* = clock.spsr_errs;
-    events.report(s_spi_state[channel], mask);
+    events.report(ra8_spi_state[channel], mask);
 }

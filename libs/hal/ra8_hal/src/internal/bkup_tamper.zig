@@ -4,7 +4,7 @@
 //! VBATT tamper detection on RTCIC0..2 (HUM Ch 12.3.7.4), RA8FW-599.
 //! Pure register sequences; the HAL exports live in bkup_tamper.zig.
 //! `regs` provides read(off) u8, write(off, u8) and prcr(u16); `c`
-//! provides the log lines and the shared ra8_bkup.c state.
+//! provides the log lines and the shared ra8_bkup state.
 
 pub const base: usize = 0x4001_E000;
 pub const off_prcr: usize = 0x3FA;
@@ -161,7 +161,7 @@ pub fn readInput(regs: anytype, c: anytype, channel: u8, high_out: ?*bool) u16 {
 }
 
 /// `ra8_bkup_set_input_enable`; the protected read-modify-write is
-/// ra8_bkup.c's priv_ra8_bkup_internal_rmw8, reached through `c`.
+/// ra8_bkup's priv_ra8_bkup_internal_rmw8, reached through `c`.
 pub fn setInputEnable(c: anytype, channel: u8, enable: bool) u16 {
     if (channel >= chan_count) return invalid_arg;
     c.rmw(off_vbtictlr, chanMask(0x01, channel), enable, prcr_unlock_lpm);

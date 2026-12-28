@@ -4,6 +4,7 @@
 //! Arm Ethos-U55 NPU command/queue driver foundation (RA8P1).
 //! Pure: APB MMIO, MSTP, WFI, and logging come through `hw` / `ops`.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 pub const invalid_state: u16 = 0x104;
@@ -361,8 +362,8 @@ const Ops = struct {
         self.mstp_id = id;
         return self.mstp_err;
     }
-    pub fn info(_: *Ops, _: [:0]const u8) void {}
-    pub fn err(_: *Ops, _: [:0]const u8) void {}
+    pub const info = mmio_bus.NoopOps.info;
+    pub const err = mmio_bus.NoopOps.err;
     pub fn errCode(_: *Ops, _: [:0]const u8, _: u16) void {}
     pub fn wfi(self: *Ops) void {
         self.wfi_count += 1;

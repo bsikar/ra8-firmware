@@ -4,6 +4,7 @@
 //! USBHS UTMI PHY + USBFS module bring-up and common init defaults
 //!.
 
+const mmio_bus = @import("mmio_bus.zig");
 pub const ok: u16 = 0;
 pub const err_hw_timeout: u16 = 0x203;
 
@@ -174,7 +175,7 @@ const FakeIo = struct {
     pub fn delayMs(self: *FakeIo, ms: u32) void {
         self.delay_ms_calls += ms;
     }
-    pub fn err(_: *FakeIo, _: [:0]const u8) void {}
+    pub const err = mmio_bus.NoopOps.err;
 };
 
 test "usbhsPhyBringup success and lock timeout" {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! WDT control-register logic (RA8FW-891, was the last of ra8_wdt.c):
+//! WDT control-register logic (RA8FW-891, was the last of ra8_wdt):
 //! cfg validation and the WDTCR / WDTRCR / WDTCSTPR values ra8_wdt_init
 //! writes. HUM Ch 27.2.2 "WDTCR" pp 1258-1259, Ch 27.2.4 "WDTRCR" p 1262,
 //! Ch 27.2.5 "WDTCSTPR" p 1262. Exports live in src/wdt_ctrl.zig.

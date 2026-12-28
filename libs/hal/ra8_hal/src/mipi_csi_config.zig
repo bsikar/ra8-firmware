@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the MIPI CSI receiver option setters declared in
-//! ra8_mipi_csi_api.h (RA8FW-634), replacing that part of ra8_mipi_csi.c.
+//! ra8_mipi_csi_api (RA8FW-634), replacing that part of ra8_mipi_csi.
 
 const common = @import("hal_common.zig");
 const cfg = @import("internal/mipi_csi_config.zig");
@@ -11,12 +11,8 @@ const tag = "MIPI_CSI";
 const base_addr: usize = 0x40347000;
 
 const Csi = struct {
-    pub fn read32(_: Csi, off: u16) u32 {
-        return @as(*volatile u32, @ptrFromInt(base_addr + off)).*;
-    }
-    pub fn write32(_: Csi, off: u16, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
-    }
+    pub const read32 = common.FixedMmio(base_addr).read32;
+    pub const write32 = common.FixedMmio(base_addr).write32;
     /// Same two log lines RA8_RETURN_ON_ERROR emits.
     pub fn errVal(_: Csi, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RSIP key injection / wrapped key validation (`ra8_rsip_key_injection.c`).
+//! RSIP key injection / wrapped key validation (`ra8_rsip_key_injection`).
 //! Guarded behind `off_target || insecure_stub_crypto`.
 
 pub const rsip = @import("rsip.zig");

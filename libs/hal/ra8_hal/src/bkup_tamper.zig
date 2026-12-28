@@ -11,9 +11,9 @@ const tamper = @import("internal/bkup_tamper.zig");
 /// Log tag, as `g_bkup_tag` was.
 const tag = "BKUP";
 
-extern var s_bkup_initialized: bool;
+extern var ra8_bkup_initialized: bool;
 const bkup_internal = @import("internal/bkup.zig");
-fn priv_ra8_bkup_internal_rmw8(reg: *volatile u8, mask: u8, enable: bool, unlock_val: u16) void {
+fn bkup_internal_rmw8(reg: *volatile u8, mask: u8, enable: bool, unlock_val: u16) void {
     const BkupMmio = struct {
         fn ptr(comptime T: type, off: usize) *volatile T {
             return @ptrFromInt(bkup_internal.base + off);
@@ -49,21 +49,17 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const err = common.Log(tag).err;
     pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", code);
     }
-    pub fn info(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
     pub fn setInitialized(_: C) void {
-        s_bkup_initialized = true;
+        ra8_bkup_initialized = true;
     }
     pub fn rmw(_: C, off: usize, mask: u8, enable: bool, unlock_val: u16) void {
-        priv_ra8_bkup_internal_rmw8(reg8(off), mask, enable, unlock_val);
+        bkup_internal_rmw8(reg8(off), mask, enable, unlock_val);
     }
 };
 

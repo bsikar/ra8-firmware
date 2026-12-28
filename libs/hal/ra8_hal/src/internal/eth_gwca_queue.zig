@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA per-queue descriptor and ring helpers (RA8FW-749), ported from
-//! ra8_eth_gwca_queue.c. Register access and logging go through an `ops`
+//! ra8_eth_gwca_queue. Register access and logging go through an `ops`
 //! value so host tests run on in-memory registers. HUM chapter 34.
 //! reloadQueue (RA8FW-764) finished the port and the C file is gone.
 
@@ -12,21 +12,21 @@ pub const no_data: u16 = 0x10A;
 pub const null_ptr: u16 = 0x504;
 pub const hw_timeout: u16 = 0x203;
 
-/// `Ra8GwdccDt` values (ra8_ether_regs.h).
+/// `Ra8GwdccDt` values.
 const dt_linkfix: u8 = 0;
 pub const dt_fempty: u8 = 4;
 pub const dt_fsingle: u8 = 8;
 pub const dt_link: u8 = 14;
 
-/// GWDCC fields (ra8_ether_regs.h).
+/// GWDCC fields.
 const gwdcc_ede: u32 = 1 << 8;
 const gwdcc_sl: u32 = 1 << 10;
 const gwdcc_dqt: u32 = 1 << 11;
 pub const gwdcc_dcp_shift: u5 = 16;
 pub const gwdcc_dcp_mask: u32 = 0x7 << 16;
-/// GWDCC.BALR, `k_ra8_gwdcc_balr` (ra8_ether_regs.h).
+/// GWDCC.BALR, `k_ra8_gwdcc_balr`.
 pub const gwdcc_balr: u32 = 1 << 24;
-/// `k_ra8_eth_gwca_balr_spin` (ra8_eth_gwca_internal.h).
+/// `k_ra8_eth_gwca_balr_spin`.
 const balr_spin: u32 = 2_000_000;
 
 pub const max_queues: u32 = 32;
@@ -51,7 +51,7 @@ comptime {
     if (@offsetOf(Desc, "ptr_h") != 3 or @offsetOf(Desc, "ptr_l") != 4) @compileError("Desc layout");
 }
 
-/// Mirror of `ra8_eth_gwca_queue_cfg_t` (ra8_eth_gwca.h).
+/// Mirror of `ra8_eth_gwca_queue_cfg_t`.
 pub const QueueCfg = extern struct {
     priority: u8 = 0,
     is_tx: bool = false,
@@ -254,9 +254,9 @@ const Fake = struct {
 // The descriptor holds a 40-bit pointer (PTR[39:32] + PTR[31:0]), so the
 // buffers and chains these tests point descriptors at live in static storage,
 // which sits below 2^40 on the host, unlike the stack.
-var g_chain: [4]test_sut.Desc = undefined;
-var g_table: [4]test_sut.Desc = undefined;
-var g_pool: [600]u8 = undefined;
+var mod_chain: [4]test_sut.Desc = undefined;
+var mod_table: [4]test_sut.Desc = undefined;
+var mod_pool: [600]u8 = undefined;
 
 fn ptrOf(d: *const test_sut.Desc) usize {
     return (@as(usize, d.ptr_h) << 32) | d.ptr_l;
@@ -278,9 +278,9 @@ test "composeGwdcc packs DQT SL EDE and DCP" {
 
 test "configureQueue writes GWDCC and the LINKFIX entry" {
     var f = Fake{};
-    const table = &g_table;
+    const table = &mod_table;
     table.* = @splat(.{ .b2 = 0xF3 });
-    const chain = &g_chain;
+    const chain = &mod_chain;
     const cfg = test_sut.QueueCfg{ .priority = 3, .is_tx = true, .chain_head = &chain[0] };
     try std.testing.expectEqual(test_sut.ok, test_sut.configureQueue(&f, table, 2, &cfg));
     try std.testing.expectEqual(test_sut.gwdcc_dqt | (3 << 16), f.gwdcc_regs[2]);
@@ -303,7 +303,7 @@ test "configureQueue rejects nulls, priority and queue range" {
 
 test "initRing builds FEMPTY slots and a closing LINK" {
     var f = Fake{};
-    const chain = &g_chain;
+    const chain = &mod_chain;
     chain.* = @splat(.{ .b1 = 0xFF, .b2 = 0xFF, .ptr_l = 9 });
     try std.testing.expectEqual(test_sut.ok, test_sut.initRing(&f, chain, 4, 0x5EE));
     for (chain[0..3]) |*d| {
@@ -327,7 +327,7 @@ test "initRing rejects null, short rings and oversized slots" {
 test "attachBuffers points each data slot at its pool offset" {
     var f = Fake{};
     var chain: [3]test_sut.Desc = @splat(.{});
-    const pool = &g_pool;
+    const pool = &mod_pool;
     try std.testing.expectEqual(test_sut.ok, test_sut.attachBuffers(&f, &chain, 3, 64, pool));
     try std.testing.expectEqual(@intFromPtr(&pool[0]), ptrOf(&chain[0]));
     try std.testing.expectEqual(@intFromPtr(&pool[64]), ptrOf(&chain[1]));
@@ -341,7 +341,7 @@ test "attachBuffers points each data slot at its pool offset" {
 test "setDescriptorBuffer and decodePtr round-trip" {
     var f = Fake{};
     var d = test_sut.Desc{};
-    const buf = &g_pool;
+    const buf = &mod_pool;
     try std.testing.expectEqual(test_sut.ok, test_sut.setDescriptorBuffer(&f, &d, buf));
     try std.testing.expectEqual(@intFromPtr(buf), @intFromPtr(test_sut.decodePtr(&d).?));
     try std.testing.expectEqual(test_sut.null_ptr, test_sut.setDescriptorBuffer(&f, null, buf));
@@ -374,7 +374,7 @@ test "findSlot wraps from start and reports no_data" {
 test "txFrame copies into the next FEMPTY slot and advances tail" {
     var f = Fake{};
     var chain: [3]test_sut.Desc = @splat(.{});
-    const pool = &g_pool;
+    const pool = &mod_pool;
     pool.* = @splat(0);
     try std.testing.expectEqual(test_sut.ok, test_sut.initRing(&f, &chain, 3, 300));
     try std.testing.expectEqual(test_sut.ok, test_sut.attachBuffers(&f, &chain, 3, 300, pool));

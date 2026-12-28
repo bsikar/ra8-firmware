@@ -13,34 +13,34 @@ const tag = "USB";
 const hs_lpsts_addr: usize = alias.of(core.usb_hs_base, options.periph_ns_alias) + core.off_lpsts;
 
 const usb_core = @import("usb_core.zig");
-const priv_pick = usb_core.priv_pick;
+const do_pick = usb_core.priv_pick;
 const usb_phy = @import("usb_phy.zig");
-const priv_usbhs_phy_bringup = usb_phy.priv_usbhs_phy_bringup;
-const priv_usbfs_module_bringup = usb_phy.priv_usbfs_module_bringup;
-const priv_usb_init_common = usb_phy.priv_usb_init_common;
-const priv_select_cfifo = usb_core.priv_select_cfifo;
-const priv_pipe_quiesce = usb_core.priv_pipe_quiesce;
-const priv_pipecfg_word = usb_core.priv_pipecfg_word;
-const priv_pipebuf_word = usb_core.priv_pipebuf_word;
-const priv_pipe_pid = usb_core.priv_pipe_pid;
-const priv_dcp_pid = usb_core.priv_dcp_pid;
+const usbhs_phy_bringup = usb_phy.priv_usbhs_phy_bringup;
+const usbfs_module_bringup = usb_phy.priv_usbfs_module_bringup;
+const usb_init_common = usb_phy.priv_usb_init_common;
+const select_cfifo = usb_core.priv_select_cfifo;
+const pipe_quiesce = usb_core.priv_pipe_quiesce;
+const pipecfg_word = usb_core.priv_pipecfg_word;
+const pipebuf_word = usb_core.priv_pipebuf_word;
+const pipe_pid = usb_core.priv_pipe_pid;
+const dcp_pid = usb_core.priv_dcp_pid;
 
-export var g_syscfg_after_phy_bringup: u16 = 0;
-export var g_lpsts_after_phy_bringup: u16 = 0;
-export var g_syscfg_after_attach: u16 = 0;
-export var g_lpsts_after_attach: u16 = 0;
-export var g_syssts0_after_attach: u16 = 0;
-export var g_syscfg_before_dprpu: u16 = 0;
+export var ra8_syscfg_after_phy_bringup: u16 = 0;
+export var ra8_lpsts_after_phy_bringup: u16 = 0;
+export var ra8_syscfg_after_attach: u16 = 0;
+export var ra8_lpsts_after_attach: u16 = 0;
+export var ra8_syssts0_after_attach: u16 = 0;
+export var ra8_syscfg_before_dprpu: u16 = 0;
 
-var s_probes: dev.Probes = .{};
+var probes: dev.Probes = .{};
 
 fn syncOutProbes() void {
-    @as(*volatile u16, @ptrCast(&g_syscfg_after_phy_bringup)).* = s_probes.syscfg_after_phy_bringup;
-    @as(*volatile u16, @ptrCast(&g_lpsts_after_phy_bringup)).* = s_probes.lpsts_after_phy_bringup;
-    @as(*volatile u16, @ptrCast(&g_syscfg_after_attach)).* = s_probes.syscfg_after_attach;
-    @as(*volatile u16, @ptrCast(&g_lpsts_after_attach)).* = s_probes.lpsts_after_attach;
-    @as(*volatile u16, @ptrCast(&g_syssts0_after_attach)).* = s_probes.syssts0_after_attach;
-    @as(*volatile u16, @ptrCast(&g_syscfg_before_dprpu)).* = s_probes.syscfg_before_dprpu;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_phy_bringup)).* = probes.syscfg_after_phy_bringup;
+    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_phy_bringup)).* = probes.lpsts_after_phy_bringup;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_attach)).* = probes.syscfg_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_attach)).* = probes.lpsts_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_syssts0_after_attach)).* = probes.syssts0_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_before_dprpu)).* = probes.syscfg_before_dprpu;
 }
 
 const Reg = struct {
@@ -60,58 +60,48 @@ const Reg = struct {
 
 const Ops = struct {
     pub fn pick(_: Ops, speed: u8) ?Reg {
-        const ptr = priv_pick(speed) orelse return null;
+        const ptr = do_pick(speed) orelse return null;
         return .{ .ptr = ptr };
     }
-    pub fn mstpEnable(_: Ops, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn mstpDisable(_: Ops, id: u16) u16 {
-        return common.ra8_mstp_disable(id);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn usbhsPhyBringup(_: Ops, reg: Reg) u16 {
-        return priv_usbhs_phy_bringup(reg.ptr);
+        return usbhs_phy_bringup(reg.ptr);
     }
     pub fn usbfsModuleBringup(_: Ops, reg: Reg) u16 {
-        return priv_usbfs_module_bringup(reg.ptr);
+        return usbfs_module_bringup(reg.ptr);
     }
     pub fn usbInitCommon(_: Ops, reg: Reg) void {
-        priv_usb_init_common(reg.ptr);
+        usb_init_common(reg.ptr);
     }
     pub fn readHsLpsts(_: Ops) u16 {
         return @as(*volatile u16, @ptrFromInt(hs_lpsts_addr)).*;
     }
     pub fn selectCfifo(_: Ops, reg: Reg, pipe_num: u16, is_in_dir: bool) void {
-        priv_select_cfifo(reg.ptr, pipe_num, is_in_dir);
+        select_cfifo(reg.ptr, pipe_num, is_in_dir);
     }
     pub fn pipeQuiesce(_: Ops, reg: Reg, pipe_num: u8) void {
-        priv_pipe_quiesce(reg.ptr, pipe_num);
+        pipe_quiesce(reg.ptr, pipe_num);
     }
     pub fn pipecfgWord(_: Ops, ep_addr: u8, dir: u8, ep_type: u8, dblb_in: bool) u16 {
-        return priv_pipecfg_word(ep_addr, dir, ep_type, dblb_in);
+        return pipecfg_word(ep_addr, dir, ep_type, dblb_in);
     }
     pub fn pipebufWord(_: Ops, pipe_num: u8, max_packet: u16) u16 {
-        return priv_pipebuf_word(pipe_num, max_packet);
+        return pipebuf_word(pipe_num, max_packet);
     }
     pub fn pipePid(_: Ops, reg: Reg, pipe_num: u8, pid: u16) void {
-        priv_pipe_pid(reg.ptr, pipe_num, pid);
+        pipe_pid(reg.ptr, pipe_num, pid);
     }
     pub fn dcpPid(_: Ops, reg: Reg, pid: u16) void {
-        priv_dcp_pid(reg.ptr, pid);
+        dcp_pid(reg.ptr, pid);
     }
-    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logInfoVal(tag, msg, val);
-    }
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const infoVal = common.Log(tag).infoVal;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_usb_device_init(speed: u8) u16 {
-    const r = dev.init(Ops{}, speed, &s_probes);
+    const r = dev.init(Ops{}, speed, &probes);
     syncOutProbes();
     return r;
 }
@@ -121,7 +111,7 @@ export fn ra8_usb_device_deinit(speed: u8) u16 {
 }
 
 export fn ra8_usb_device_attach(speed: u8, attached: bool) u16 {
-    const r = dev.attach(Ops{}, speed, attached, &s_probes);
+    const r = dev.attach(Ops{}, speed, attached, &probes);
     syncOutProbes();
     return r;
 }

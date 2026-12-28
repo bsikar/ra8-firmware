@@ -43,9 +43,7 @@ const Ops = struct {
     pub fn hostPipeSetup(_: Ops, speed: u8, pipe: u8, dev_addr: u8, ep_num: u8, d2h: bool, mp: u16) u16 {
         return hw_bulk.pipeSetup(speed, pipe, dev_addr, ep_num, d2h, mp);
     }
-    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
-        common.logErrorVal(tag, msg, val);
-    }
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_usb_hmsc_enumerate(out_device: ?*hmsc.HmscDevice) u16 {

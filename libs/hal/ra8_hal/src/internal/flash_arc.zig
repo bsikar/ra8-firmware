@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Anti-rollback counter (ARC) logic, moved out of ra8_flash_config.c
+//! Anti-rollback counter (ARC) logic, moved out of ra8_flash_config
 //! (RA8FW-802). HUM Ch 59.7.4. SEC and NSEC counts are popcounts of the
 //! OFS words; OEMBL goes through the MACI read so RSIP can intercept it.
 

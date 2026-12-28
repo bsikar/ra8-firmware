@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the ra8_sram.h control calls (RA8FW-798).
+//! HAL exports for the ra8_sram control calls (RA8FW-798).
 //! The logic is in internal/sram.zig. The security setters and handler
 //! table are in sram_security.zig.
 
@@ -16,10 +16,10 @@ const invalid_arg = sram.codes.invalid_arg;
 
 const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callconv(.c) void;
 
-extern var g_sram_on_error: ?ErrFn;
-extern var g_sram_on_error_ctx: ?*anyopaque;
-extern var g_sram_on_error_bank: [sram.bank_count]?ErrFn;
-extern var g_sram_on_error_bank_ctx: [sram.bank_count]?*anyopaque;
+extern var ra8_sram_on_error: ?ErrFn;
+extern var ra8_sram_on_error_ctx: ?*anyopaque;
+extern var ra8_sram_on_error_bank: [sram.bank_count]?ErrFn;
+extern var ra8_sram_on_error_bank_ctx: [sram.bank_count]?*anyopaque;
 
 const scb_ccr_addr: usize = 0xE000_ED14;
 const scb_ccr_dc_bit: u32 = 1 << 16;
@@ -30,27 +30,15 @@ const Hw = struct {
     fn at(comptime T: type, a: usize) *volatile T {
         return @ptrFromInt(a);
     }
-    pub fn read8(_: Hw, a: usize) u8 {
-        return at(u8, a).*;
-    }
-    pub fn read16(_: Hw, a: usize) u16 {
-        return at(u16, a).*;
-    }
-    pub fn read32(_: Hw, a: usize) u32 {
-        return at(u32, a).*;
-    }
+    pub const read8 = common.AbsMmio.read8;
+    pub const read16 = common.AbsMmio.read16;
+    pub const read32 = common.AbsMmio.read32;
     pub fn read64(_: Hw, a: usize) u64 {
         return at(u64, a).*;
     }
-    pub fn write8(_: Hw, a: usize, v: u8) void {
-        at(u8, a).* = v;
-    }
-    pub fn write16(_: Hw, a: usize, v: u16) void {
-        at(u16, a).* = v;
-    }
-    pub fn write32(_: Hw, a: usize, v: u32) void {
-        at(u32, a).* = v;
-    }
+    pub const write8 = common.AbsMmio.write8;
+    pub const write16 = common.AbsMmio.write16;
+    pub const write32 = common.AbsMmio.write32;
     pub fn write64(_: Hw, a: usize, v: u64) void {
         at(u64, a).* = v;
     }
@@ -113,11 +101,11 @@ export fn ra8_sram_init(cfg: ?*const sram.Config) u16 {
 export fn ra8_sram_deinit() u16 {
     const irq = common.irqSave();
     sram.deinitRegs(hw);
-    g_sram_on_error = null;
-    g_sram_on_error_ctx = null;
+    ra8_sram_on_error = null;
+    ra8_sram_on_error_ctx = null;
     for (0..sram.bank_count) |i| {
-        g_sram_on_error_bank[i] = null;
-        g_sram_on_error_bank_ctx[i] = null;
+        ra8_sram_on_error_bank[i] = null;
+        ra8_sram_on_error_bank_ctx[i] = null;
     }
     common.irqRestore(irq);
     for (0..sram.bank_count) |i| _ = common.ra8_mstp_disable(@intCast(i));

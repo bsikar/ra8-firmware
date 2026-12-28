@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for RSIP asym/hash/KV/KW/KDF/DOTF (`ra8_rsip_asym.c` -> Zig).
+//! HAL exports for RSIP asym/hash/KV/KW/KDF/DOTF (`ra8_rsip_asym` -> Zig).
 //! Guarded behind `insecure_stub_crypto || off_target`.
 
 const common = @import("hal_common.zig");

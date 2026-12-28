@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Guard shared by the I3C I2C-mode delegators (RA8FW-824, was part
-//! of ra8_i3c.c). The exports live in src/i3c_i2c_mode.zig.
+//! of ra8_i3c). The exports live in src/i3c_i2c_mode.zig.
 
 pub const mode_i2c: u8 = 1;
 pub const invalid_arg: u16 = 0x103;

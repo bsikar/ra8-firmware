@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Cortex-M85 L1 cache maintenance (RA8FW-612), behind ra8_cache.h.
+//! Cortex-M85 L1 cache maintenance (RA8FW-612), behind ra8_cache.
 //! `hw` provides read32/write32(addr) on the SCB cache registers,
 //! dsb(), isb() and err(msg).
 

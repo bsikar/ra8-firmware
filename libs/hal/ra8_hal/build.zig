@@ -171,6 +171,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "mipi_phy_ops", .source = "src/internal/mipi_phy_ops.zig", .root = null },
         .{ .name = "spi_b_dma", .source = "src/internal/spi_b_dma.zig", .root = null },
         .{ .name = "tsn", .source = "src/internal/tsn.zig", .root = null },
+        .{ .name = "mmio_bus", .source = "src/internal/mmio_bus.zig", .root = null },
         .{ .name = "acmphs", .source = "src/internal/acmphs.zig", .root = null },
         .{ .name = "sci_spi", .source = "src/internal/sci_spi.zig", .root = null },
         .{ .name = "canfd_timing", .source = "src/internal/canfd_timing.zig", .root = null },

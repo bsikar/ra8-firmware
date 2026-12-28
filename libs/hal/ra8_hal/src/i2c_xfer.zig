@@ -3,25 +3,24 @@
 //!
 //! HAL exports for ra8_i2c_write / read / transfer / scan (RA8FW-887). Owns the
 //! per-channel state table and the "I2C" log tag that the config, clock,
-//! status and target units declare extern (src/ra8_i2c_internal.h).
+//! status and target units declare extern.
 //! Logic lives in internal/i2c_xfer.zig.
 
-const std = @import("std");
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const cfg = @import("internal/i2c_config.zig");
 const xfer = @import("internal/i2c_xfer.zig");
 
-/// Mirrors `ra8_i2c_state_t` (src/ra8_i2c_internal.h) field for field.
+/// Mirrors `ra8_i2c_state_t` field for field.
 pub const State = extern struct {
-    initialized: bool,
-    bus_held: bool,
-    peripheral_active: bool,
-    peripheral_handler: ?*const anyopaque,
-    peripheral_ctx: ?*anyopaque,
+    initialized: bool = false,
+    bus_held: bool = false,
+    peripheral_active: bool = false,
+    peripheral_handler: ?*const anyopaque = null,
+    peripheral_ctx: ?*anyopaque = null,
 };
 
-export var s_i2c_state: [cfg.channel_count]State = std.mem.zeroes([cfg.channel_count]State);
+export var ra8_i2c_state: [cfg.channel_count]State = @splat(.{});
 const tag: [:0]const u8 = "I2C";
 
 const Regs = struct {
@@ -48,7 +47,7 @@ fn regs(channel: u8) ?Regs {
 
 fn fail(message: [:0]const u8) u16 {
     common.logError(tag, message);
-    return common.k_ra8_err_null_ptr;
+    return common.err_null_ptr;
 }
 
 export fn priv_ra8_i2c_internal_clk_invalid(bus_hz: u32, pclkb_hz: u32) bool {
@@ -58,33 +57,33 @@ export fn priv_ra8_i2c_internal_clk_invalid(bus_hz: u32, pclkb_hz: u32) bool {
 export fn ra8_i2c_write(channel: u8, addr7: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const r = regs(channel) orelse return fail("i2c_write: channel");
     const d = data orelse return fail("i2c_write: data");
-    return xfer.write(r, &s_i2c_state[channel].bus_held, addr7, d[0..len], send_stop);
+    return xfer.write(r, &ra8_i2c_state[channel].bus_held, addr7, d[0..len], send_stop);
 }
 
 export fn ra8_i2c_read(channel: u8, addr7: u8, data: ?[*]u8, len: u32) u16 {
     const r = regs(channel) orelse return fail("i2c_read: channel");
     const d = data orelse return fail("i2c_read: data");
-    if (len == 0) return common.k_ra8_err_invalid_arg;
-    return xfer.read(r, &s_i2c_state[channel].bus_held, addr7, d[0..len]);
+    if (len == 0) return common.err_invalid_arg;
+    return xfer.read(r, &ra8_i2c_state[channel].bus_held, addr7, d[0..len]);
 }
 
 /// Write (holding the bus when a read follows), then read. Checks do not
 /// log, as before.
 export fn ra8_i2c_transfer(channel: u8, addr7: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
-    if (cfg.regsAddr(channel) == null) return common.k_ra8_err_null_ptr;
-    if (wr_len == 0 and rd_len == 0) return common.k_ra8_err_invalid_arg;
-    if (wr_len != 0 and wr == null) return common.k_ra8_err_null_ptr;
-    if (rd_len != 0 and rd == null) return common.k_ra8_err_null_ptr;
+    if (cfg.regsAddr(channel) == null) return common.err_null_ptr;
+    if (wr_len == 0 and rd_len == 0) return common.err_invalid_arg;
+    if (wr_len != 0 and wr == null) return common.err_null_ptr;
+    if (rd_len != 0 and rd == null) return common.err_null_ptr;
     if (wr_len != 0) {
         const rc = ra8_i2c_write(channel, addr7, wr, wr_len, rd_len == 0);
-        if (rc != common.k_ra8_ok) return rc;
+        if (rc != common.ok) return rc;
     }
     if (rd_len != 0) return ra8_i2c_read(channel, addr7, rd, rd_len);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_i2c_scan(channel: u8, addr7: u8, out_acked: ?*bool) u16 {
     const r = regs(channel) orelse return fail("i2c_scan: channel");
     const acked = out_acked orelse return fail("i2c_scan: out_acked");
-    return xfer.scan(r, &s_i2c_state[channel].bus_held, addr7, acked);
+    return xfer.scan(r, &ra8_i2c_state[channel].bus_held, addr7, acked);
 }

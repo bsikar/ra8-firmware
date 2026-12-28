@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the rest of the GPIO driver (RA8FW-767), which replaces
-//! gpio.c: pin init, peripheral routing, external IRQ attach/detach and
+//! gpio: pin init, peripheral routing, external IRQ attach/detach and
 //! the default pin interface. Pin-level ops are in gpio_pins.zig and
 //! ra8_gpio_release in forwarders.zig. Logic is in internal/gpio_pins.zig.
 
@@ -10,7 +10,7 @@ const common = @import("hal_common.zig");
 const gp = @import("internal/gpio_pins.zig");
 
 const tag = "GPIO";
-const ok = common.k_ra8_ok;
+const ok = common.ok;
 
 const IcuCfg = extern struct { sense: u8, filter_div: u8, filter_en: bool };
 
@@ -31,19 +31,7 @@ extern fn ra8_gpio_release(pin: u16) u16;
 
 const icu_off = IcuCfg{ .sense = 0, .filter_div = 0, .filter_en = false };
 
-const Hw = struct {
-    pub fn write32(_: Hw, addr: usize, value: u32) void {
-        @as(*volatile u32, @ptrFromInt(addr)).* = value;
-    }
-    pub fn write8(_: Hw, addr: usize, value: u8) void {
-        @as(*volatile u8, @ptrFromInt(addr)).* = value;
-    }
-};
-
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
+const Hw = common.AbsMmio;
 
 const Decoded = union(enum) { pin: gp.Pin, err: u16 };
 
@@ -85,7 +73,7 @@ export fn ra8_gpio_input_init(pin: u16, pull: u8) u16 {
 }
 
 export fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: ?[*:0]const u8) u16 {
-    const who = owner orelse return nullPtr("owner must not be nullptr");
+    const who = owner orelse return common.nullPtr(tag, "owner must not be nullptr");
     const d = decode(pin);
     if (d == .err) return d.err;
     const err = ra8_pin_validator_claim(pin, who);
@@ -100,9 +88,9 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: ?[*:0]const u8) u1
 }
 
 export fn ra8_gpio_attach_irq(pin: u16, irq_num: u8, cfg: ?*const IrqCfg, handler: ?Handler, ctx: ?*anyopaque) u16 {
-    const c = cfg orelse return nullPtr("cfg must not be nullptr");
-    const h = handler orelse return nullPtr("handler must not be nullptr");
-    if (irq_num > gp.irq_num_max) return common.k_ra8_err_invalid_arg;
+    const c = cfg orelse return common.nullPtr(tag, "cfg must not be nullptr");
+    const h = handler orelse return common.nullPtr(tag, "handler must not be nullptr");
+    if (irq_num > gp.irq_num_max) return common.err_invalid_arg;
     var err = ra8_gpio_input_init(pin, c.pull);
     if (err != ok) return err;
     const icu = IcuCfg{ .sense = c.sense, .filter_div = c.filter_div, .filter_en = c.filter_en };
@@ -122,7 +110,7 @@ export fn ra8_gpio_attach_irq(pin: u16, irq_num: u8, cfg: ?*const IrqCfg, handle
 }
 
 export fn ra8_gpio_detach_irq(pin: u16, irq_num: u8) u16 {
-    if (irq_num > gp.irq_num_max) return common.k_ra8_err_invalid_arg;
+    if (irq_num > gp.irq_num_max) return common.err_invalid_arg;
     const err = ra8_isr_unregister(gp.irqEvent(irq_num));
     if (err != ok) return err;
     _ = ra8_icu_configure_irq_pin(irq_num, &icu_off);

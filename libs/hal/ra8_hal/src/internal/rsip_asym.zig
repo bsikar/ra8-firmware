@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RSIP hash, HMAC, OTP/OEM BL counter, key vault, key wrap/unwrap, KDF, and DOTF
-//! routing. Replaces `ra8_rsip_asym.c`; guarded behind `off_target || insecure_stub_crypto`.
+//! routing. Replaces `ra8_rsip_asym`; guarded behind `off_target || insecure_stub_crypto`.
 
 pub const rsip = @import("rsip.zig");
 

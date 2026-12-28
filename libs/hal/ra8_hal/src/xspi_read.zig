@@ -32,12 +32,12 @@ const Regs = struct {
 export fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) u16 {
     const out = buf orelse {
         common.logError(tag, "buf must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
-    if (len == 0 or len > rd.max_xfer) return common.k_ra8_err_invalid_arg;
+    if (len == 0 or len > rd.max_xfer) return common.err_invalid_arg;
     const base = ev.instanceBase(instance) orelse {
         common.logError(tag, "instance out of range");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     return rd.read(Regs{ .base = base }, flash_addr, out[0..len]);
 }

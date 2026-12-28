@@ -3,6 +3,7 @@
 //!
 //! USB host HID class driver.
 
+const mmio_bus = @import("mmio_bus.zig");
 const hc = @import("usb_host_ctrl.zig");
 
 pub const ok: u16 = 0;
@@ -383,9 +384,9 @@ const FakeOps = struct {
         inout_len.* = n;
         return 0;
     }
-    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
 };
 
 test "hhid lifecycle, step machine, pipe-failure seam, and transfers" {

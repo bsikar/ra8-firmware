@@ -25,11 +25,7 @@ const Mmio = struct {
     }
 };
 
-const C = struct {
-    pub fn logError(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-};
+const C = common.Log(tag);
 
 fn port(p: u8, msg: [:0]const u8) ?Mmio {
     const base = tas.portBase(p) orelse {
@@ -39,24 +35,19 @@ fn port(p: u8, msg: [:0]const u8) ?Mmio {
     return .{ .base = base };
 }
 
-fn nullPtr(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return common.k_ra8_err_null_ptr;
-}
-
 export fn ra8_etha_tas_ram_reset(p: u8) u16 {
     const r = port(p, "etha_tas_ram_reset: port out of range") orelse return tas.invalid_arg;
     return tas.ramReset(r, C{});
 }
 
 export fn ra8_etha_set_tas_schedule(p: u8, queues: ?*const tas.Queues, igs: u8, cycle_ns: u32, start: u64) u16 {
-    const q = queues orelse return nullPtr("etha_set_tas_schedule: queues null");
+    const q = queues orelse return common.nullPtr(tag, "etha_set_tas_schedule: queues null");
     const r = port(p, "etha_set_tas_schedule: port out of range") orelse return tas.invalid_arg;
     return tas.setSchedule(r, C{}, q, igs, cycle_ns, start);
 }
 
 export fn ra8_etha_read_tas_entry(p: u8, address: u8, out: ?*tas.Entry) u16 {
-    const o = out orelse return nullPtr("etha_read_tas_entry: out null");
+    const o = out orelse return common.nullPtr(tag, "etha_read_tas_entry: out null");
     const r = port(p, "etha_read_tas_entry: port out of range") orelse return tas.invalid_arg;
     return tas.readEntry(r, C{}, address, o);
 }

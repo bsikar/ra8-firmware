@@ -59,6 +59,4 @@ pub const mfwd = struct {
 };
 
 const rmac_phy_drv_mod = @import("../internal/rmac_phy_drv.zig");
-pub fn priv_ra8_rmac_phy_internal_speed_ok(err: u16, reg_value: u16, mask: u16) callconv(.c) bool {
-    return rmac_phy_drv_mod.speedOk(err, reg_value, mask);
-}
+pub const priv_ra8_rmac_phy_internal_speed_ok = rmac_phy_drv_mod.speedOk;

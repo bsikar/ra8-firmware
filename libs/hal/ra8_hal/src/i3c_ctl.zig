@@ -11,40 +11,31 @@ const tag = "I3C";
 /// `Ra8Mstp` k_ra8_mstp_i3c: (k_ra8_mstp_reg_b << 8) | 4.
 const mstp_i3c: u16 = (1 << 8) | 4;
 
-const Mmio = struct {
-    pub fn read32(_: Mmio, off: usize) u32 {
-        const p: *volatile u32 = @ptrFromInt(ctl.base + off);
-        return p.*;
-    }
-    pub fn write32(_: Mmio, off: usize, v: u32) void {
-        const p: *volatile u32 = @ptrFromInt(ctl.base + off);
-        p.* = v;
-    }
-};
+const Mmio = common.FixedMmio(ctl.base);
 
 export fn ra8_i3c_set_address(addr: u32) u16 {
-    const word = ctl.msdvadWord(addr) orelse return common.k_ra8_err_invalid_arg;
+    const word = ctl.msdvadWord(addr) orelse return common.err_invalid_arg;
     (Mmio{}).write32(ctl.off_msdvad, word);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_i3c_bus_enable(enable: bool) u16 {
     ctl.busEnable(Mmio{}, enable);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_i3c_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
         common.logError(tag, "out_mask must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     out.* = (Mmio{}).read32(ctl.off_inst);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_i3c_clear_status(mask: u32) u16 {
     ctl.clearStatus(Mmio{}, mask);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 export fn ra8_i3c_enter_stop() u16 {

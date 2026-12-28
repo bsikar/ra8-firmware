@@ -9,13 +9,14 @@
 //! drive a fake; the ABI keeps one private gate, just as the C kept
 //! `s_refcount` file-static.
 
+const mmio_bus = @import("mmio_bus.zig");
 const std = @import("std");
 
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_err_invalid_arg: u16 = 0x103;
-pub const k_ra8_err_invalid_state: u16 = 0x104;
-pub const k_ra8_err_hw_timeout: u16 = 0x203;
-pub const k_ra8_err_null_ptr: u16 = 0x504;
+pub const ok: u16 = 0;
+pub const err_invalid_arg: u16 = 0x103;
+pub const err_invalid_state: u16 = 0x104;
+pub const err_hw_timeout: u16 = 0x203;
+pub const err_null_ptr: u16 = 0x504;
 
 /// MSTPCRA..MSTPCRE.
 pub const reg_count = 5;
@@ -84,9 +85,9 @@ pub fn waitRegSettle(hw: anytype, reg: u8, expect: u32, care_mask: u32) u16 {
     var iter: u16 = 0;
     while (iter < readback_spin) : (iter += 1) {
         const settled = (hw.read(reg) & care_mask) == (expect & care_mask);
-        if (hw.poll(reg, iter, settled)) return k_ra8_ok;
+        if (hw.poll(reg, iter, settled)) return ok;
     }
-    return k_ra8_err_hw_timeout;
+    return err_hw_timeout;
 }
 
 /// Bounded single-bit read-back (HUM 11.2.6 Note 2): poll until the bit
@@ -95,9 +96,9 @@ fn waitBit(hw: anytype, reg: u8, bit: u8, expected_stopped: bool) u16 {
     var iter: u16 = 0;
     while (iter < readback_spin) : (iter += 1) {
         const settled = (((hw.read(reg) >> @as(u5, @intCast(bit))) & 1) != 0) == expected_stopped;
-        if (hw.poll(reg, iter, settled)) return k_ra8_ok;
+        if (hw.poll(reg, iter, settled)) return ok;
     }
-    return k_ra8_err_hw_timeout;
+    return err_hw_timeout;
 }
 
 /// `ra8_mstp_init`: clear every refcount, stop every module (MSTPCRA keeps
@@ -115,12 +116,12 @@ pub fn init(hw: anytype, gate: *Gate) u16 {
     for (0..reg_count) |r| {
         const reg: u8 = @intCast(r);
         const care = ~nsMask(hw, reg);
-        if (waitRegSettle(hw, reg, init_vals[r], care) != k_ra8_ok) {
+        if (waitRegSettle(hw, reg, init_vals[r], care) != ok) {
             hw.errVal("init read-back failed reg", @as(u32, reg));
-            return k_ra8_err_hw_timeout;
+            return err_hw_timeout;
         }
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 /// `ra8_mstp_enable`: take one reference; on the 0->1 edge clear the MSTPCR
@@ -129,27 +130,27 @@ pub fn init(hw: anytype, gate: *Gate) u16 {
 pub fn enable(hw: anytype, gate: *Gate, id: u16) u16 {
     const d = decode(id) orelse {
         hw.errVal("enable: invalid id", @as(u32, id));
-        return k_ra8_err_invalid_arg;
+        return err_invalid_arg;
     };
     const prev = gate.counts[d.reg][d.bit];
     if (prev == std.math.maxInt(u8)) {
         // Defensive: 255 simultaneous users would mean a bug elsewhere.
         hw.errVal("enable: refcount saturated", @as(u32, id));
-        return k_ra8_err_invalid_state;
+        return err_invalid_state;
     }
     gate.counts[d.reg][d.bit] = prev + 1;
     if (prev != 0) {
         // Already running. Nothing else to do.
-        return k_ra8_ok;
+        return ok;
     }
     const mask = @as(u32, 1) << @as(u5, @intCast(d.bit));
     hw.write(d.reg, hw.read(d.reg) & ~mask);
-    if (waitBit(hw, d.reg, d.bit, false) != k_ra8_ok) {
+    if (waitBit(hw, d.reg, d.bit, false) != ok) {
         gate.counts[d.reg][d.bit] = prev;
         hw.errVal("enable: read-back timeout id", @as(u32, id));
-        return k_ra8_err_hw_timeout;
+        return err_hw_timeout;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 /// `ra8_mstp_disable`: drop one reference; on the 1->0 edge set the MSTPCR
@@ -158,37 +159,37 @@ pub fn enable(hw: anytype, gate: *Gate, id: u16) u16 {
 pub fn disable(hw: anytype, gate: *Gate, id: u16) u16 {
     const d = decode(id) orelse {
         hw.errVal("disable: invalid id", @as(u32, id));
-        return k_ra8_err_invalid_arg;
+        return err_invalid_arg;
     };
     const prev = gate.counts[d.reg][d.bit];
     if (prev == 0) {
         hw.errVal("disable: refcount underflow", @as(u32, id));
-        return k_ra8_err_invalid_state;
+        return err_invalid_state;
     }
     gate.counts[d.reg][d.bit] = prev - 1;
     if (prev != 1) {
         // Other users still active. Leave the bit cleared.
-        return k_ra8_ok;
+        return ok;
     }
     const mask = @as(u32, 1) << @as(u5, @intCast(d.bit));
     hw.write(d.reg, hw.read(d.reg) | mask);
-    if (waitBit(hw, d.reg, d.bit, true) != k_ra8_ok) {
+    if (waitBit(hw, d.reg, d.bit, true) != ok) {
         gate.counts[d.reg][d.bit] = prev;
         hw.errVal("disable: read-back timeout id", @as(u32, id));
-        return k_ra8_err_hw_timeout;
+        return err_hw_timeout;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 /// `ra8_mstp_get_refcount`.
 pub fn refcount(hw: anytype, gate: *const Gate, id: u16, out_ref: ?*u8) u16 {
     const out = out_ref orelse {
         hw.errVal("get_refcount: out_ref", 0);
-        return k_ra8_err_null_ptr;
+        return err_null_ptr;
     };
-    const d = decode(id) orelse return k_ra8_err_invalid_arg;
+    const d = decode(id) orelse return err_invalid_arg;
     out.* = gate.counts[d.reg][d.bit];
-    return k_ra8_ok;
+    return ok;
 }
 
 /// `ra8_mstp_is_stopped`.
@@ -196,11 +197,11 @@ pub fn stopped(hw: anytype, gate: *const Gate, id: u16, out_stopped: ?*bool) u16
     _ = gate;
     const out = out_stopped orelse {
         hw.errVal("is_stopped: out_stopped", 0);
-        return k_ra8_err_null_ptr;
+        return err_null_ptr;
     };
-    const d = decode(id) orelse return k_ra8_err_invalid_arg;
+    const d = decode(id) orelse return err_invalid_arg;
     out.* = ((hw.read(d.reg) >> @as(u5, @intCast(d.bit))) & 1) != 0;
-    return k_ra8_ok;
+    return ok;
 }
 
 const mstp = @This();
@@ -237,8 +238,8 @@ const Fake = struct {
             }
             return cond;
         }
-        pub fn info(_: Hw, _: [:0]const u8) void {}
-        pub fn err(_: Hw, _: [:0]const u8) void {}
+        pub const info = mmio_bus.NoopOps.info;
+        pub const err = mmio_bus.NoopOps.err;
         pub fn errVal(h: Hw, _: [:0]const u8, _: u32) void {
             h.f.errors += 1;
         }
@@ -257,7 +258,7 @@ test "init gates every module and zeroes the refcounts" {
     var f = Fake{};
     var gate = mstp.Gate{};
     gate.counts[2][4] = 9; // stale counts must be cleared
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.init(f.hw(), &gate));
+    try std.testing.expectEqual(mstp.ok, mstp.init(f.hw(), &gate));
     try std.testing.expectEqual(mstp.safe_stopped_a, f.regs[0]);
     for (1..5) |r| try std.testing.expectEqual(mstp.all_stopped, f.regs[r]);
     for (0..5) |r| {
@@ -272,7 +273,7 @@ test "init read-back tolerates Non-secure-owned bits" {
     f.psars[1] = usbfs_bit; // USBFS0 delegated Non-secure
     f.ignore_mask[1] = usbfs_bit; // ...so MSTPB11 ignores the Secure write
     var gate = mstp.Gate{};
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.init(f.hw(), &gate));
+    try std.testing.expectEqual(mstp.ok, mstp.init(f.hw(), &gate));
     // The NS-owned bit stayed 0 (the write was ignored) and did not hold
     // the read-back open.
     try std.testing.expectEqual(@as(u32, 0), f.regs[1] & usbfs_bit);
@@ -280,7 +281,7 @@ test "init read-back tolerates Non-secure-owned bits" {
     // times out on the same fake.
     var strict = Fake{};
     try std.testing.expectEqual(
-        mstp.k_ra8_err_hw_timeout,
+        mstp.err_hw_timeout,
         mstp.waitRegSettle(strict.hw(), 1, mstp.all_stopped, ~@as(u32, 0)),
     );
     // nsMask reads the PSAR for B..E and 0 for A (no PSAR word).
@@ -291,22 +292,22 @@ test "init read-back tolerates Non-secure-owned bits" {
 test "enable and disable only move the register on the count edges" {
     var f = Fake{};
     var gate = mstp.Gate{};
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.enable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.ok, mstp.enable(f.hw(), &gate, usbfs));
     try std.testing.expectEqual(@as(u32, 0), f.regs[1] & usbfs_bit);
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.enable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.ok, mstp.enable(f.hw(), &gate, usbfs));
     try std.testing.expectEqual(@as(u32, 0), f.regs[1] & usbfs_bit);
     var ref: u8 = 0;
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.refcount(f.hw(), &gate, usbfs, &ref));
+    try std.testing.expectEqual(mstp.ok, mstp.refcount(f.hw(), &gate, usbfs, &ref));
     try std.testing.expectEqual(@as(u8, 2), ref);
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.disable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.ok, mstp.disable(f.hw(), &gate, usbfs));
     try std.testing.expectEqual(@as(u32, 0), f.regs[1] & usbfs_bit);
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.disable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.ok, mstp.disable(f.hw(), &gate, usbfs));
     try std.testing.expectEqual(usbfs_bit, f.regs[1] & usbfs_bit);
-    try std.testing.expectEqual(mstp.k_ra8_err_invalid_state, mstp.disable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.err_invalid_state, mstp.disable(f.hw(), &gate, usbfs));
     // Only the 0->1 and 1->0 count edges run the bit-level read-back poll.
     try std.testing.expectEqual(@as(usize, 2), f.polls);
     var stopped_v: bool = false;
-    try std.testing.expectEqual(mstp.k_ra8_ok, mstp.stopped(f.hw(), &gate, usbfs, &stopped_v));
+    try std.testing.expectEqual(mstp.ok, mstp.stopped(f.hw(), &gate, usbfs, &stopped_v));
     try std.testing.expectEqual(true, stopped_v);
 }
 
@@ -314,10 +315,10 @@ test "refcount saturates and underflows" {
     var f = Fake{};
     var gate = mstp.Gate{};
     gate.counts[1][11] = std.math.maxInt(u8);
-    try std.testing.expectEqual(mstp.k_ra8_err_invalid_state, mstp.enable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.err_invalid_state, mstp.enable(f.hw(), &gate, usbfs));
     try std.testing.expectEqual(@as(u8, std.math.maxInt(u8)), gate.counts[1][11]);
     gate.counts[1][11] = 0;
-    try std.testing.expectEqual(mstp.k_ra8_err_invalid_state, mstp.disable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.err_invalid_state, mstp.disable(f.hw(), &gate, usbfs));
     try std.testing.expectEqual(@as(u8, 0), gate.counts[1][11]);
 }
 
@@ -325,7 +326,7 @@ test "read-back timeout rolls the refcount back" {
     var f = Fake{};
     f.stuck_reg = 1;
     var gate = mstp.Gate{};
-    try std.testing.expectEqual(mstp.k_ra8_err_hw_timeout, mstp.enable(f.hw(), &gate, usbfs));
+    try std.testing.expectEqual(mstp.err_hw_timeout, mstp.enable(f.hw(), &gate, usbfs));
     try std.testing.expectEqual(@as(u8, 0), gate.counts[1][11]);
     try std.testing.expectEqual(mstp.readback_spin, f.polls);
 }
@@ -335,14 +336,14 @@ test "invalid ids and null outputs error cleanly" {
     var gate = mstp.Gate{};
     const bad_reg: u16 = 5 << 8;
     const bad_bit: u16 = 32;
-    try std.testing.expectEqual(mstp.k_ra8_err_invalid_arg, mstp.enable(f.hw(), &gate, bad_reg));
-    try std.testing.expectEqual(mstp.k_ra8_err_invalid_arg, mstp.disable(f.hw(), &gate, bad_bit));
+    try std.testing.expectEqual(mstp.err_invalid_arg, mstp.enable(f.hw(), &gate, bad_reg));
+    try std.testing.expectEqual(mstp.err_invalid_arg, mstp.disable(f.hw(), &gate, bad_bit));
     // Null outputs are checked before the id is decoded.
-    try std.testing.expectEqual(mstp.k_ra8_err_null_ptr, mstp.refcount(f.hw(), &gate, usbfs, null));
-    try std.testing.expectEqual(mstp.k_ra8_err_null_ptr, mstp.stopped(f.hw(), &gate, usbfs, null));
+    try std.testing.expectEqual(mstp.err_null_ptr, mstp.refcount(f.hw(), &gate, usbfs, null));
+    try std.testing.expectEqual(mstp.err_null_ptr, mstp.stopped(f.hw(), &gate, usbfs, null));
     var ref: u8 = 0;
-    try std.testing.expectEqual(mstp.k_ra8_err_invalid_arg, mstp.refcount(f.hw(), &gate, bad_reg, &ref));
+    try std.testing.expectEqual(mstp.err_invalid_arg, mstp.refcount(f.hw(), &gate, bad_reg, &ref));
     var stopped_v: bool = false;
-    try std.testing.expectEqual(mstp.k_ra8_err_invalid_arg, mstp.stopped(f.hw(), &gate, bad_reg, &stopped_v));
+    try std.testing.expectEqual(mstp.err_invalid_arg, mstp.stopped(f.hw(), &gate, bad_reg, &stopped_v));
     try std.testing.expect(mstp.decode(bad_bit) == null);
 }

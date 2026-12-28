@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_eth_link_status (RA8FW-617). ra8_eth.c keeps s_eth_state
+//! HAL exports for ra8_eth_link_status (RA8FW-617). ra8_eth keeps s_eth_state
 //! and g_eth_mac_speed_resynced; the five debug globals live here.
 
 const common = @import("hal_common.zig");
@@ -10,19 +10,19 @@ const el = @import("internal/eth_link.zig");
 
 const tag = "ETH";
 
-extern var s_eth_state: eth.State;
-extern var g_eth_mac_speed_resynced: bool;
+extern var ra8_eth_state: eth.State;
+extern var ra8_eth_mac_speed_resynced: bool;
 
 extern fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg: u8, out: *u16) u16;
 extern fn ra8_rmac_set_link(port: u8, pis: u8, speed: u8, duplex: u8) u16;
 extern fn ra8_etha_set_mode(port: u8, mode: u8) u16;
 extern fn ra8_delay_ms(ms: u32) void;
 
-export var g_ra8_eth_phy_bmsr_after_wait: u16 = 0;
-export var g_ra8_eth_anlpar: u16 = 0;
-export var g_ra8_eth_gbsr: u16 = 0;
-export var g_ra8_eth_resync_speed_lsc: u32 = 0;
-export var g_ra8_eth_resync_duplex: u32 = 0;
+export var ra8_eth_phy_bmsr_after_wait: u16 = 0;
+export var ra8_eth_anlpar: u16 = 0;
+export var ra8_eth_gbsr: u16 = 0;
+export var ra8_eth_resync_speed_lsc: u32 = 0;
+export var ra8_eth_resync_duplex: u32 = 0;
 
 fn put(comptime T: type, p: *T, v: T) void {
     @as(*volatile T, p).* = v;
@@ -42,28 +42,22 @@ const Phy = struct {
         ra8_delay_ms(ms);
     }
     pub fn traceBmsr(_: Phy, bmsr: u16) void {
-        put(u16, &g_ra8_eth_phy_bmsr_after_wait, bmsr);
+        put(u16, &ra8_eth_phy_bmsr_after_wait, bmsr);
     }
     pub fn traceAdvert(_: Phy, anlpar: u16, gbsr: u16) void {
-        put(u16, &g_ra8_eth_anlpar, anlpar);
-        put(u16, &g_ra8_eth_gbsr, gbsr);
+        put(u16, &ra8_eth_anlpar, anlpar);
+        put(u16, &ra8_eth_gbsr, gbsr);
     }
     pub fn traceResync(_: Phy, speed: u8, duplex: u8) void {
-        put(u32, &g_ra8_eth_resync_speed_lsc, speed);
-        put(u32, &g_ra8_eth_resync_duplex, duplex);
+        put(u32, &ra8_eth_resync_speed_lsc, speed);
+        put(u32, &ra8_eth_resync_duplex, duplex);
     }
-    pub fn info(_: Phy, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn err(_: Phy, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Phy, msg: [:0]const u8, value: u32) void {
-        common.logErrorVal(tag, msg, value);
-    }
+    pub const info = common.Log(tag).info;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 export fn ra8_eth_link_status(out_status: ?*el.Link) u16 {
-    const opened = s_eth_state.opened != 0;
-    return el.linkStatus(Phy{}, out_status, opened, s_eth_state.cfg.channel, &g_eth_mac_speed_resynced);
+    const opened = ra8_eth_state.opened != 0;
+    return el.linkStatus(Phy{}, out_status, opened, ra8_eth_state.cfg.channel, &ra8_eth_mac_speed_resynced);
 }

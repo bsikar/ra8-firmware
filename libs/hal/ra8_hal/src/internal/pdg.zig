@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! PWM delay generation circuit (PDG) logic (RA8FW-799), ported from
-//! ra8_pdg.c. HUM Ch 23. The register sequences are generic over a Hw
+//! ra8_pdg. HUM Ch 23. The register sequences are generic over a Hw
 //! with read16/write16 plus the two waits, so tests drive a fake.
 
 const std = @import("std");

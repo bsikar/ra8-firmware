@@ -2,14 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_isr_globals_enable/disable (RA8FW-706), moved out of
-//! ra8_isr.c. Prototypes stay in `ra8_isr`.
+//! ra8_isr. Prototypes stay in `ra8_isr`.
 
 const builtin = @import("builtin");
 const gate = @import("internal/isr_globals.zig");
 
 const hosted = builtin.os.tag != .freestanding;
 
-/// Host seam from ra8_hw_intrinsics.h; on target those are static inline.
+/// Host seam from ra8_hw_intrinsics; on target those are static inline.
 extern fn ra8_hw_irq_enable() void;
 extern fn ra8_hw_irq_disable() void;
 

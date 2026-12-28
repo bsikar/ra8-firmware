@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! DOTF REG00 control (RA8FW-840, was part of ra8_dotf.c): assemble the
+//! DOTF REG00 control (RA8FW-840, was part of ra8_dotf): assemble the
 //! mode/key-size/SCA/enable word and arm, disarm or retune a channel. Pure
 //! over a ChanState and a register sink with writeReg00; the exports are in
 //! src/dotf_ctrl.zig. HUM Ch 45.3 "Register Descriptions" p 3049.

@@ -6,6 +6,7 @@
 pub const Err = u16;
 
 pub const regs = @import("ra8_regs");
+pub const mmio = @import("internal/mmio_bus.zig");
 
 pub const dmac = struct {
     const impl = @import("internal/dma.zig");
@@ -106,11 +107,13 @@ pub const pfs = struct {
     };
 };
 
+const eth_api = @import("zig_api/eth.zig");
+
 pub const eth = struct {
-    pub const coma = zig_api.eth.coma;
-    pub const gptp = zig_api.eth.gptp;
-    pub const mfwd = zig_api.eth.mfwd;
-    pub const priv_ra8_rmac_phy_internal_speed_ok = zig_api.eth.priv_ra8_rmac_phy_internal_speed_ok;
+    pub const coma = eth_api.coma;
+    pub const gptp = eth_api.gptp;
+    pub const mfwd = eth_api.mfwd;
+    pub const priv_ra8_rmac_phy_internal_speed_ok = eth_api.priv_ra8_rmac_phy_internal_speed_ok;
     const impl = @import("internal/eth.zig");
     const rmac_impl = @import("internal/rmac.zig");
     const etha_impl = @import("internal/etha_life.zig");
@@ -378,47 +381,32 @@ pub const abi = struct {
     pub extern fn ra8_ssie_write_buffer(channel: u8, data: ?*const anyopaque, len: u16, out_written: *u16) callconv(.c) Err;
 };
 
-const zig_api = @import("zig_api.zig");
-pub const bkup = zig_api.bkup;
-pub const ble = zig_api.ble;
-pub const bscan = zig_api.bscan;
-pub const cac = zig_api.cac;
-pub const cnecc = zig_api.cnecc;
-pub const dotf = zig_api.dotf;
-pub const drw = zig_api.drw;
-pub const dtc = zig_api.dtc;
-pub const epaper = zig_api.epaper;
-pub const eth_gwca = zig_api.eth_gwca;
-pub const etha = zig_api.etha;
-pub const flash = zig_api.flash;
-pub const lvd = zig_api.lvd;
-pub const sys = zig_api.sys;
-pub const usb = zig_api.usb;
-pub const i3c = zig_api.i3c;
-pub const ipc = zig_api.ipc;
-pub const lpm = zig_api.lpm;
-pub const mipi = zig_api.mipi;
-pub const rsip = zig_api.rsip;
+pub const bkup = @import("zig_api/bkup.zig");
+pub const ble = @import("zig_api/ble.zig");
+pub const bscan = @import("zig_api/bscan.zig");
+pub const cac = @import("zig_api/cac.zig");
+pub const cnecc = @import("zig_api/cnecc.zig");
+pub const dotf = @import("zig_api/dotf.zig");
+pub const drw = @import("zig_api/drw.zig");
+pub const dtc = @import("zig_api/dtc.zig");
+pub const epaper = @import("zig_api/epaper.zig");
+pub const eth_gwca = @import("zig_api/eth_gwca.zig");
+pub const etha = @import("zig_api/etha.zig");
+pub const flash = @import("zig_api/flash.zig");
+pub const lvd = @import("zig_api/lvd.zig");
+pub const sys = @import("zig_api/sys.zig");
+pub const usb = @import("zig_api/usb.zig");
+pub const i3c = @import("zig_api/i3c.zig");
+pub const ipc = @import("zig_api/ipc.zig");
+pub const lpm = @import("zig_api/lpm.zig");
+pub const mipi = @import("zig_api/mipi.zig");
+pub const rsip = @import("zig_api/rsip.zig");
 
 pub const isr = struct {
-    pub inline fn init() Err {
-        return abi.ra8_isr_init();
-    }
-    pub inline fn enableGlobals() void {
-        abi.ra8_isr_globals_enable();
-    }
-    pub inline fn disableGlobals() void {
-        abi.ra8_isr_globals_disable();
-    }
-    pub inline fn register(
-        event: u16,
-        handler: ?*const anyopaque,
-        ctx: ?*anyopaque,
-        priority: u8,
-        out_slot: ?*u16,
-    ) Err {
-        return abi.ra8_isr_register(event, handler, ctx, priority, out_slot);
-    }
+    pub const init = abi.ra8_isr_init;
+    pub const enableGlobals = abi.ra8_isr_globals_enable;
+    pub const disableGlobals = abi.ra8_isr_globals_disable;
+    pub const register = abi.ra8_isr_register;
     pub inline fn lookupSlot(event: u16, out_slot: *u16) Err {
         return abi.ra8_isr_lookup_slot(event, out_slot);
     }

@@ -27,12 +27,8 @@ const HocoOps = struct {
     pub fn waitOscsfSet(_: HocoOps, bit: u8) u16 {
         return cgc_mod.waitOscsf(CgcOscsfRegs{}, bit, true);
     }
-    pub fn info(_: HocoOps, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn err(_: HocoOps, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
+    pub const err = common.Log(tag).err;
 };
 
 /// ESWCLK in Hz after the last successful init, 0 before.
@@ -40,15 +36,9 @@ var hz: u32 = 0;
 
 /// R_SYSTEM byte and half-word registers by offset.
 const Mmio = struct {
-    pub fn read8(_: Mmio, off: usize) u8 {
-        return @as(*volatile u8, @ptrFromInt(eswclk.system_base + off)).*;
-    }
-    pub fn write8(_: Mmio, off: usize, value: u8) void {
-        @as(*volatile u8, @ptrFromInt(eswclk.system_base + off)).* = value;
-    }
-    pub fn write16(_: Mmio, off: usize, value: u16) void {
-        @as(*volatile u16, @ptrFromInt(eswclk.system_base + off)).* = value;
-    }
+    pub const read8 = common.FixedMmio(eswclk.system_base).read8;
+    pub const write8 = common.FixedMmio(eswclk.system_base).write8;
+    pub const write16 = common.FixedMmio(eswclk.system_base).write16;
     pub fn eval(_: Mmio, off: usize, iter: u32, cond: bool) bool {
         const reg: *const volatile u8 = @ptrFromInt(eswclk.system_base + off);
         return common.waitEval(reg, iter, cond);
@@ -59,15 +49,9 @@ const C = struct {
     pub fn hoco(_: C) u16 {
         return cgc_usb.ensureHocoRunning(Mmio{}, HocoOps{});
     }
-    pub fn mstpEnable(_: C, id: u16) u16 {
-        return common.ra8_mstp_enable(id);
-    }
-    pub fn info(_: C, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
-    pub fn err(_: C, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const mstpEnable = common.Log(tag).mstpEnable;
+    pub const info = common.Log(tag).info;
+    pub const err = common.Log(tag).err;
 };
 
 export fn ra8_cgc_eswclk_init() u16 {
@@ -75,7 +59,7 @@ export fn ra8_cgc_eswclk_init() u16 {
 }
 
 export fn ra8_cgc_eswclk_hz(out_hz: ?*u32) u16 {
-    const out = out_hz orelse return common.k_ra8_err_null_ptr;
+    const out = out_hz orelse return common.err_null_ptr;
     out.* = hz;
-    return common.k_ra8_ok;
+    return common.ok;
 }

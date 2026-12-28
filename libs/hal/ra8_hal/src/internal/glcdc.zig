@@ -4,15 +4,16 @@
 //! Graphics LCD Controller (GLCDC) core logic (HUM Ch 63), parameterized
 //! over `hw`; HAL export exports live in `glcdc.zig`.
 
+const mmio_bus = @import("mmio_bus.zig");
 const common = struct {
-    pub const k_ra8_ok: u16 = 0;
-    pub const k_ra8_err_invalid_arg: u16 = 0x103;
-    pub const k_ra8_err_invalid_state: u16 = 0x104;
-    pub const k_ra8_err_invalid_size: u16 = 0x105;
-    pub const k_ra8_err_not_supported: u16 = 0x107;
-    pub const k_ra8_err_hw_timeout: u16 = 0x203;
-    pub const k_ra8_err_validation_failed: u16 = 0x501;
-    pub const k_ra8_err_null_ptr: u16 = 0x504;
+    pub const ok: u16 = 0;
+    pub const err_invalid_arg: u16 = 0x103;
+    pub const err_invalid_state: u16 = 0x104;
+    pub const err_invalid_size: u16 = 0x105;
+    pub const err_not_supported: u16 = 0x107;
+    pub const err_hw_timeout: u16 = 0x203;
+    pub const err_validation_failed: u16 = 0x501;
+    pub const err_null_ptr: u16 = 0x504;
 };
 
 pub const base: usize = 0x4034_2000;
@@ -233,11 +234,11 @@ fn programOut(hw: anytype) void {
 pub fn init(hw: anytype, cfg_opt: ?*const Config) u16 {
     const cfg = cfg_opt orelse {
         hw.logErr("cfg must not be nullptr");
-        return common.k_ra8_err_null_ptr;
+        return common.err_null_ptr;
     };
     graphicsPowerOn(hw);
     const mst_err = hw.mstpEnable(mstp_glcdc);
-    if (mst_err != common.k_ra8_ok) {
+    if (mst_err != common.ok) {
         hw.logErrVal("glcdc_init: mstp enable", mst_err);
         return mst_err;
     }
@@ -260,14 +261,14 @@ pub fn init(hw: anytype, cfg_opt: ?*const Config) u16 {
     programGr2(hw, pt);
     programOut(hw);
     hw.logInfoVal("glcdc_init fb", cfg.framebuffer_addr);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn start(hw: anytype, enable: bool) u16 {
     if (!enable) {
         hw.write32(off_bg_en, 1 << 16);
         hw.write32(off_sys_cfg, 0);
-        return common.k_ra8_ok;
+        return common.ok;
     }
     var bg_en = hw.read32(off_bg_en);
     bg_en |= (1 << 8);
@@ -278,7 +279,7 @@ pub fn start(hw: anytype, enable: bool) u16 {
     hw.write32(off_out_vlatch, 1);
     hw.write32(off_gr1_en, 1);
     hw.write32(off_gr2_en, 1);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn setDithering(hw: anytype, mode: u8) u16 {
@@ -286,21 +287,21 @@ pub fn setDithering(hw: anytype, mode: u8) u16 {
         0 => 0,
         1 => 2,
         2 => 3,
-        else => return common.k_ra8_err_invalid_arg,
+        else => return common.err_invalid_arg,
     };
     hw.write32(off_panel_dtha, sel << 8);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn setBrightness(hw: anytype, r: u8, g: u8, b: u8) u16 {
     hw.write32(off_out_bright1, g);
     hw.write32(off_out_bright2, (@as(u32, b) << 16) | r);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn setContrast(hw: anytype, r: u8, g: u8, b: u8) u16 {
     hw.write32(off_out_contrast, (@as(u32, g) << 16) | (@as(u32, b) << 8) | r);
-    return common.k_ra8_ok;
+    return common.ok;
 }
 
 pub fn deinit(hw: anytype, s: *State) u16 {
@@ -368,7 +369,7 @@ const MockHw = struct {
         self.mstp_enabled = false;
         return 0;
     }
-    pub fn logInfoVal(_: *MockHw, _: [:0]const u8, _: u32) void {}
+    pub const logInfoVal = mmio_bus.NoopOps.logInfoVal;
     pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
     pub fn logErrVal(_: *MockHw, _: [:0]const u8, _: u16) void {}
 };

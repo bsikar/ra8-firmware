@@ -3,6 +3,7 @@
 //!
 //! Pure CEU capture controller logic (HUM Ch 60) paired with ceu.zig.
 
+const mmio_bus = @import("mmio_bus.zig");
 const ceu_regs = @import("ceu_init_regs.zig");
 const dma = @import("dma.zig");
 
@@ -396,12 +397,8 @@ const FakeHw = struct {
     pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool {
         return cond;
     }
-    pub fn mstpEnable(_: *FakeHw, _: u16) u16 {
-        return ceu.ok;
-    }
-    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
-        return ceu.ok;
-    }
+    pub const mstpEnable = mmio_bus.NoopOps.mstpEnable;
+    pub const mstpDisable = mmio_bus.NoopOps.mstpDisable;
     pub fn dmacStart(_: *FakeHw, _: u8, _: anytype) u16 {
         return ceu.ok;
     }
@@ -411,15 +408,15 @@ const FakeHw = struct {
     pub fn programFormat(_: *FakeHw, _: *const ceu.Config) void {}
     pub fn programGeometry(_: *FakeHw, _: *const ceu.Config) void {}
     pub fn programDestination(_: *FakeHw, _: *const ceu.Config) void {}
-    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
-    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
 };
 
 test "ceu init, status snapshot, capture arm, plane b mirror, dma buffer" {
     var hw = FakeHw{};
     var st = ceu.State{};
-    var cfg = std.mem.zeroes(ceu.Config);
+    var cfg: ceu.Config = .{};
     cfg.width_px = 320;
     cfg.height_px = 240;
     cfg.interrupts = 0x201;

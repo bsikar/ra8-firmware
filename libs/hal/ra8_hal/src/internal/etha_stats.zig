@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ETHA ring sizing, traffic counters and port open (RA8FW-591, was
-//! ra8_etha_stats.c). Pure: the per-port counters come in as a *Stats, the
+//! ra8_etha_stats). Pure: the per-port counters come in as a *Stats, the
 //! port's ETHA block through a `regs` value (read32/write32 by offset) and
 //! the RMAC PHY steps and logging through an `ops` value.
 

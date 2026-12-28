@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ADC_B self-diagnosis and internal-channel reads (RA8FW-610), behind
-//! ra8_adc.h. `hw` provides read32/write32(off) on the ADC_B block,
+//! ra8_adc. `hw` provides read32/write32(off) on the ADC_B block,
 //! err(msg) and errVal(code).
 
 pub const ok: u16 = 0;

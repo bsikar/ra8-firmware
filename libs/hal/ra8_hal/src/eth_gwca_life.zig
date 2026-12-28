@@ -10,7 +10,7 @@ const events = @import("internal/eth_gwca_events.zig");
 const life = @import("internal/eth_gwca_life.zig");
 
 const tag = "ETHGWC";
-/// `k_ra8_gwca0_base_addr` and `k_ra8_mfwd_base_addr` (ra8_ether_regs.h).
+/// `k_ra8_gwca0_base_addr` and `k_ra8_mfwd_base_addr`.
 const gwca0_base: usize = 0x403CE000;
 const mfwd_base: usize = 0x403C0000;
 /// FWPC10 (GWCA agent), FWPC11 (ETHA0), FWPC12 (ETHA1).
@@ -18,8 +18,8 @@ const off_fwpc = [3]usize{ 0x104, 0x114, 0x124 };
 /// `Ra8Mstp` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
 const mstp_eswm: u16 = (2 << 8) | 30;
 
-extern var s_gwca_fn: ?events.EventFn;
-extern var s_gwca_ctx: ?*anyopaque;
+extern var ra8_gwca_fn: ?events.EventFn;
+extern var ra8_gwca_ctx: ?*anyopaque;
 
 const Ops = struct {
     pub fn mstpEnable(_: Ops) u16 {
@@ -32,12 +32,10 @@ const Ops = struct {
         common.logError(tag, msg);
         common.logErrorVal(tag, "Error", err);
     }
-    pub fn info(_: Ops, msg: [:0]const u8) void {
-        common.logInfo(tag, msg);
-    }
+    pub const info = common.Log(tag).info;
     pub fn clearHandler(_: Ops) void {
-        s_gwca_fn = null;
-        s_gwca_ctx = null;
+        ra8_gwca_fn = null;
+        ra8_gwca_ctx = null;
     }
 };
 

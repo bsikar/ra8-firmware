@@ -9,11 +9,7 @@ const npu = @import("internal/npu.zig");
 
 const tag = "NPU-LOAD";
 
-const Ops = struct {
-    pub fn err(_: Ops, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-};
+const Ops = common.Log(tag);
 
 export fn ra8_npu_load(blob: ?*const anyopaque, blob_bytes: u32, arena: ?*const loader.NpuArena, out_job: ?*npu.NpuJob) u16 {
     return loader.load(Ops{}, blob, blob_bytes, arena, out_job);

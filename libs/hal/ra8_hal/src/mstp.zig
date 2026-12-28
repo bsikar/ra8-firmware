@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_mstp.h (RA8FW-770); replaces ra8_mstp.c. Logic lives in
+//! HAL exports for ra8_mstp (RA8FW-770); replaces ra8_mstp. Logic lives in
 //! internal/mstp.zig over the Hw below. The MSTP block sits at 0x40203000
 //! (Secure alias) or its IDAU bit[28]=1 Non-secure alias when the archive's
 //! `periph_ns_alias` option is set; the PSAR reads stay Secure-only. Hosted
@@ -40,44 +40,38 @@ const Hw = struct {
         if (!hosted) return cond;
         return common.waitEval(regPtr(reg), iter, cond);
     }
-    pub fn info(_: Hw, message: [:0]const u8) void {
-        common.logInfo(tag, message);
-    }
-    pub fn err(_: Hw, message: [:0]const u8) void {
-        common.logError(tag, message);
-    }
-    pub fn errVal(_: Hw, message: [:0]const u8, value: u32) void {
-        common.logErrorVal(tag, message, value);
-    }
+    pub const info = common.Log(tag).info;
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
 };
 
 /// The one private gate, as the C kept `s_refcount` file-static.
-var s_gate: mstp.Gate = .{};
+var mod_gate: mstp.Gate = .{};
 
 export fn ra8_mstp_init() u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return mstp.init(Hw{}, &s_gate);
+    return mstp.init(Hw{}, &mod_gate);
 }
 
 export fn ra8_mstp_enable(id: u16) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return mstp.enable(Hw{}, &s_gate, id);
+    return mstp.enable(Hw{}, &mod_gate, id);
 }
 
 export fn ra8_mstp_disable(id: u16) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return mstp.disable(Hw{}, &s_gate, id);
+    return mstp.disable(Hw{}, &mod_gate, id);
 }
 
 export fn ra8_mstp_get_refcount(id: u16, out_ref: ?*u8) u16 {
-    return mstp.refcount(Hw{}, &s_gate, id, out_ref);
+    return mstp.refcount(Hw{}, &mod_gate, id, out_ref);
 }
 
 export fn ra8_mstp_is_stopped(id: u16, out_stopped: ?*bool) u16 {
-    return mstp.stopped(Hw{}, &s_gate, id, out_stopped);
+    return mstp.stopped(Hw{}, &mod_gate, id, out_stopped);
 }
 
 export fn priv_ra8_mstp_ns_mask_internal(reg: u8) u32 {
@@ -85,9 +79,9 @@ export fn priv_ra8_mstp_ns_mask_internal(reg: u8) u32 {
 }
 
 comptime {
-    if (mstp.k_ra8_ok != common.k_ra8_ok) @compileError("k_ra8_ok mismatch");
-    if (mstp.k_ra8_err_invalid_arg != common.k_ra8_err_invalid_arg) @compileError("k_ra8_err_invalid_arg mismatch");
-    if (mstp.k_ra8_err_invalid_state != common.k_ra8_err_invalid_state) @compileError("k_ra8_err_invalid_state mismatch");
-    if (mstp.k_ra8_err_hw_timeout != common.k_ra8_err_hw_timeout) @compileError("k_ra8_err_hw_timeout mismatch");
-    if (mstp.k_ra8_err_null_ptr != common.k_ra8_err_null_ptr) @compileError("k_ra8_err_null_ptr mismatch");
+    if (mstp.ok != common.ok) @compileError("k_ra8_ok mismatch");
+    if (mstp.err_invalid_arg != common.err_invalid_arg) @compileError("k_ra8_err_invalid_arg mismatch");
+    if (mstp.err_invalid_state != common.err_invalid_state) @compileError("k_ra8_err_invalid_state mismatch");
+    if (mstp.err_hw_timeout != common.err_hw_timeout) @compileError("k_ra8_err_hw_timeout mismatch");
+    if (mstp.err_null_ptr != common.err_null_ptr) @compileError("k_ra8_err_null_ptr mismatch");
 }

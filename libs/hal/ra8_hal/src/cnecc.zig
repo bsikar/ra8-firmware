@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_cnecc.h (RA8FW-793). The logic is in
+//! HAL exports for ra8_cnecc (RA8FW-793). The logic is in
 //! internal/cnecc.zig; this file owns the driver state, the volatile access
 //! at ECCMB0/1 (0x4036F200 + 0x100*n) and the MSTP / ISR externs.
 
@@ -12,23 +12,7 @@ const tag = "CNECC";
 const ok = cn.codes.ok;
 const invalid_arg = cn.codes.invalid_arg;
 
-const Hw = struct {
-    fn reg(comptime T: type, a: usize) *volatile T {
-        return @ptrFromInt(a);
-    }
-    pub fn read16(_: Hw, a: usize) u16 {
-        return reg(u16, a).*;
-    }
-    pub fn write16(_: Hw, a: usize, v: u16) void {
-        reg(u16, a).* = v;
-    }
-    pub fn read32(_: Hw, a: usize) u32 {
-        return reg(u32, a).*;
-    }
-    pub fn write32(_: Hw, a: usize, v: u32) void {
-        reg(u32, a).* = v;
-    }
-};
+const Hw = common.AbsMmio;
 
 const hw = Hw{};
 const IsrFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;

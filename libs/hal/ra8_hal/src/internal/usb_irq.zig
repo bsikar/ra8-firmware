@@ -4,6 +4,7 @@
 //! USB IRQ dispatch, stop-mode helpers, and host-mode controller bring-up
 //!.
 
+const mmio_bus = @import("mmio_bus.zig");
 const core = @import("usb_core.zig");
 
 pub const err_invalid_arg: u16 = 0x103;
@@ -180,15 +181,15 @@ const SetupPacket = extern struct {
 };
 
 const FakeReg = struct {
-    mem: [0x120]u8 = @splat(0),
+    bank: mmio_bus.ByteBank(0x120) = .{},
     pub fn read16(self: *FakeReg, off: usize) u16 {
-        return std.mem.readInt(u16, self.mem[off..][0..2], .little);
+        return self.bank.read16(off);
     }
     pub fn write16(self: *FakeReg, off: usize, val: u16) void {
-        std.mem.writeInt(u16, self.mem[off..][0..2], val, .little);
+        self.bank.write16(off, val);
     }
     pub fn rmw16(self: *FakeReg, off: usize, set_mask: u16, clr_mask: u16) void {
-        self.write16(off, (self.read16(off) & ~clr_mask) | set_mask);
+        self.bank.rmw16(off, clr_mask, set_mask);
     }
 };
 
@@ -212,9 +213,9 @@ const FakeOps = struct {
         r.write16(0x000, 0x0081);
         return 0;
     }
-    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub const infoVal = mmio_bus.NoopOps.infoVal;
+    pub const err = mmio_bus.NoopOps.err;
+    pub const errVal = mmio_bus.NoopOps.errVal;
 };
 
 var cb_calls: u32 = 0;

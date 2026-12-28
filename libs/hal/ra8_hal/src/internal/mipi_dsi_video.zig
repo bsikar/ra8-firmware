@@ -3,7 +3,7 @@
 //!
 //! MIPI DSI-2 video-mode surface (RA8FW-652): video configure / start /
 //! stop and the compact set_video_timing wrapper, ported from
-//! ra8_mipi_dsi_dispatch.c. Registers, logging and the bounded status poll
+//! ra8_mipi_dsi_dispatch. Registers, logging and the bounded status poll
 //! go through a `dsi` ops value (offsets from the DSI base) so host tests
 //! can use a fake.
 

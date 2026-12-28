@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_usb_paud.h (RA8FW-614). The ra8_usb_* device core stays
+//! HAL exports for ra8_usb_paud (RA8FW-614). The ra8_usb_* device core stays
 //! in C; this file binds it as the ops value and keeps the one state.
 
 const common = @import("hal_common.zig");
@@ -39,15 +39,9 @@ const Usb = struct {
     pub fn controlResponse(_: Usb, speed: u8, accept: bool) u16 {
         return ra8_usb_control_response(speed, accept);
     }
-    pub fn err(_: Usb, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
-    pub fn errVal(_: Usb, msg: [:0]const u8, value: u32) void {
-        common.logErrorVal(tag, msg, value);
-    }
-    pub fn infoVal(_: Usb, msg: [:0]const u8, value: u32) void {
-        common.logInfoVal(tag, msg, value);
-    }
+    pub const err = common.Log(tag).err;
+    pub const errVal = common.Log(tag).errVal;
+    pub const infoVal = common.Log(tag).infoVal;
 };
 
 var state: pa.State = .{};

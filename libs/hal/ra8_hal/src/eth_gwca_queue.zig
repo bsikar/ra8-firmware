@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the GWCA queue and ring helpers in ra8_eth_gwca.h (RA8FW-749).
+//! HAL exports for the GWCA queue and ring helpers in ra8_eth_gwca (RA8FW-749).
 //! Logic lives in internal/eth_gwca_queue.zig. ra8_eth_gwca_reload_queue
 //! joined it in RA8FW-764.
 
@@ -10,7 +10,7 @@ const common = @import("hal_common.zig");
 const q = @import("internal/eth_gwca_queue.zig");
 
 const tag = "ETHGWC";
-/// `k_ra8_gwca0_base_addr` and the GWCA offsets (ra8_ether_regs.h).
+/// `k_ra8_gwca0_base_addr` and the GWCA offsets.
 const gwca0_base: usize = 0x403CE000;
 const off_gwtrc0: usize = 0x0200;
 const off_gwtrc1: usize = 0x0204;
@@ -24,17 +24,12 @@ const Hw = struct {
     pub fn gwtrc(_: Hw, idx: u1) *volatile u32 {
         return @ptrFromInt(gwca0_base + if (idx == 0) off_gwtrc0 else off_gwtrc1);
     }
-    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
-        common.logError(tag, msg);
-        return q.null_ptr;
-    }
+    pub const nullPtr = common.Log(tag).nullPtr;
     pub fn balrClear(_: Hw, reg: *volatile u32, iter: u32) bool {
         const cond = (reg.* & q.gwdcc_balr) == 0;
         return common.waitEval(reg, iter, cond);
     }
-    pub fn logError(_: Hw, msg: [:0]const u8) void {
-        common.logError(tag, msg);
-    }
+    pub const logError = common.Log(tag).logError;
 };
 
 pub fn priv_ra8_eth_gwca_set_linkfix_entry(entry: *volatile q.Desc, chain_head: ?*const anyopaque) void {
