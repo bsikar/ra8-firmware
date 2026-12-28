@@ -185,7 +185,7 @@ fn resetState() void {
     @memset(&tx_frame, spi_test_tx_stamp);
     @memset(&rx_frame, 0);
     ep.spi.spiSetPinInterface(&mock_pin_if);
-    ep.spi.spiSetBus(&mock_bus);
+    ep.spi.spiSetBus(@ptrCast(&mock_bus));
 }
 
 test "esp_hosted spi: bind populates the three transport rows" {
@@ -271,7 +271,7 @@ test "esp_hosted spi: no bound bus means refuse, not clock a dead channel" {
 
     try std.testing.expect(f._h_bus_init.?() == null);
 
-    ep.spi.spiSetBus(&mock_bus);
+    ep.spi.spiSetBus(@ptrCast(&mock_bus));
     try std.testing.expect(f._h_bus_init.?() != null);
 }
 

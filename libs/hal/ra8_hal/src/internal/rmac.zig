@@ -75,16 +75,16 @@ pub const mpic_mdio_timing_mask: u32 = (0x7 << 24) | (0x7 << 28);
 
 /// Mirrors `ra8_rmac_config_t`.
 pub const Config = extern struct {
-    rx_filter: u32,
-    err_irq_enable: u32,
-    mon0_irq_enable: u32,
-    mon1_irq_enable: u32,
-    mon2_irq_enable: u32,
-    phy_interface: u8,
-    link_speed: u8,
-    duplex: u8,
-    eswclk_hz: u32,
-    mdc_hz: u32,
+    rx_filter: u32 = 0,
+    err_irq_enable: u32 = 0,
+    mon0_irq_enable: u32 = 0,
+    mon1_irq_enable: u32 = 0,
+    mon2_irq_enable: u32 = 0,
+    phy_interface: u8 = 0,
+    link_speed: u8 = 0,
+    duplex: u8 = 0,
+    eswclk_hz: u32 = 0,
+    mdc_hz: u32 = 0,
 };
 
 comptime {

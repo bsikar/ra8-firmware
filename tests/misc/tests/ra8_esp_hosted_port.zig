@@ -76,7 +76,7 @@ test "esp-hosted shipped pin map" {
     try std.testing.expectEqual(err.ok, ep.port.portPinsCheck());
     try std.testing.expect(!ep.port.ra8_esp_hosted_port_is_ready());
     try std.testing.expect(!ep.port.ra8_esp_hosted_port_rx_pending());
-    try std.testing.expectEqual(@as(i32, esp.ra8_pin_none), ep.types.ra8_esp_hosted_pin_reset);
+    try std.testing.expectEqual(@as(?u16, null), ep.types.ra8_esp_hosted_pin_reset);
 }
 
 test "esp-hosted teardown guard" {

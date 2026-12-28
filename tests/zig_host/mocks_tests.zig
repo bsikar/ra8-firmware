@@ -7,7 +7,6 @@ const std = @import("std");
 const workspace = @import("../../build/workspace/all.zig");
 const repo = @import("repo.zig");
 const mocks_tests_part2 = @import("mocks_tests_part2.zig");
-const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
 
 pub const ZigImportSpec = struct {
@@ -234,40 +233,14 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.host_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
-    const mocks_p1_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/mocks_part1_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    mocks_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     const fw_crypto_mod = workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto");
-    mocks_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    mocks_p1_api_mod.addImport("ra8_display_pal", workspace.dependency(b, "ra8_display_pal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_display_pal"));
-    mocks_p1_api_mod.addImport("fw_crypto", fw_crypto_mod);
-
-    const mocks_p2_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/mocks_part2_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    mocks_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
-    mocks_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    mocks_p2_api_mod.addImport("fw_power_profile", workspace.dependency(b, "fw_power_profile", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_power_profile"));
-    mocks_p2_api_mod.addImport("fw_touch_cal", workspace.dependency(b, "fw_touch_cal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_touch_cal"));
-    mocks_p2_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
-    mocks_p2_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
-    mocks_p2_api_mod.addImport("fw_widget", ctx.bundle.zig_archives.fw_widget_mod);
-    mocks_p2_api_mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app_mod);
-    mocks_p2_api_mod.addImport("fw_ota", ctx.bundle.zig_archives.fw_ota_mod);
-    mocks_p2_api_mod.addImport("fw_modem_at", workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at"));
-    mocks_p2_api_mod.addImport("fw_crypto", fw_crypto_mod);
-
-    const hal_ext_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
+    const ra8_display_pal_mod = workspace.dependency(b, "ra8_display_pal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_display_pal");
+    const fw_power_profile_mod = workspace.dependency(b, "fw_power_profile", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_power_profile");
+    const fw_touch_cal_mod = workspace.dependency(b, "fw_touch_cal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_touch_cal");
+    const fw_modem_at_mod = workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at");
+    const fw_wifi_mod = workspace.dependency(b, "fw_wifi", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_wifi");
+    const ra8_mpu_mod = workspace.dependency(b, "ra8_mpu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_mpu");
+    const fw_arch_armv8m_mod = workspace.dependency(b, "fw_arch_armv8m", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_arch_armv8m");
 
     var count: usize = 0;
 
@@ -282,11 +255,24 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("mocks_part1_api", mocks_p1_api_mod);
-        test_mod.addImport("mocks_part2_api", mocks_p2_api_mod);
         test_mod.addImport("ra8_regs", ra8_regs_mod);
-        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
-        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
+        test_mod.addImport("fw_crypto", fw_crypto_mod);
+        test_mod.addImport("ra8_display_pal", ra8_display_pal_mod);
+        test_mod.addImport("fw_power_profile", fw_power_profile_mod);
+        test_mod.addImport("fw_touch_cal", fw_touch_cal_mod);
+        test_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
+        test_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+        test_mod.addImport("fw_widget", ctx.bundle.zig_archives.fw_widget_mod);
+        test_mod.addImport("fw_box", ctx.bundle.zig_archives.fw_box_mod);
+        test_mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app_mod);
+        test_mod.addImport("fw_ota", ctx.bundle.zig_archives.fw_ota_mod);
+        test_mod.addImport("fw_modem_at", fw_modem_at_mod);
+        test_mod.addImport("fw_wifi", fw_wifi_mod);
+        test_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
+        test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs_mod);
+        test_mod.addImport("ra8_mpu", ra8_mpu_mod);
+        test_mod.addImport("fw_arch_armv8m", fw_arch_armv8m_mod);
 
         for (spec.zig_imports) |zi| {
             const zig_mod = b.createModule(.{

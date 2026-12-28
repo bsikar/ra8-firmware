@@ -12,15 +12,15 @@ const fw_err = fw_core.err;
 
 const RxView = @typeInfo(@typeInfo(@typeInfo(
     @TypeOf(fw_c6link.lib.wire.frameClassify),
-).@"fn".params[1].type.?).optional.child).pointer.child;
+).@"fn".param_types[1].?).optional.child).pointer.child;
 
 const ArenaAllocator = @typeInfo(@typeInfo(@typeInfo(
     @TypeOf(fw_c6link.lib.arena.arenaBind),
-).@"fn".params[0].type.?).optional.child).pointer.child;
+).@"fn".param_types[0].?).optional.child).pointer.child;
 
 const BinaryData = @typeInfo(@typeInfo(@typeInfo(
     @TypeOf(fw_c6link.lib.field.copyStr),
-).@"fn".params[2].type.?).optional.child).pointer.child;
+).@"fn".param_types[2].?).optional.child).pointer.child;
 
 const test_arena_bytes: usize = 2048;
 const payload_len: u16 = 40;

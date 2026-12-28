@@ -76,7 +76,7 @@ test "pins unknown lookups" {
     );
     try std.testing.expectEqual(
         ep.types.ra8_esp_hosted_irq_none,
-        ep.pins.ra8_esp_hosted_pin_irq_num(@intCast(ep.types.ra8_esp_hosted_pin_reset)),
+        ep.pins.ra8_esp_hosted_pin_irq_num(ep.types.ra8_esp_hosted_pin_reset orelse esp.ra8_pin_none),
     );
 }
 
@@ -95,9 +95,9 @@ test "pins map invariants" {
     try expectPinLegal(@intCast(ep.types.ra8_esp_hosted_pin_copi));
     try expectPinLegal(@intCast(ep.types.ra8_esp_hosted_pin_cipo));
     try expectPinLegal(@intCast(ep.types.ra8_esp_hosted_pin_sck));
-    try expectPinLegal(@intCast(ep.types.ra8_esp_hosted_pin_reset));
+    try expectPinLegal(ep.types.ra8_esp_hosted_pin_reset orelse esp.ra8_pin_none);
 
-    try std.testing.expectEqual(@as(i32, esp.ra8_pin_none), ep.types.ra8_esp_hosted_pin_reset);
+    try std.testing.expectEqual(@as(?u16, null), ep.types.ra8_esp_hosted_pin_reset);
 
     try std.testing.expect(@as(u16, @intCast(ep.types.ra8_esp_hosted_pin_copi)) != @as(u16, @intCast(ep.types.ra8_esp_hosted_pin_cipo)));
     try std.testing.expect(@as(u16, @intCast(ep.types.ra8_esp_hosted_pin_copi)) != @as(u16, @intCast(ep.types.ra8_esp_hosted_pin_sck)));

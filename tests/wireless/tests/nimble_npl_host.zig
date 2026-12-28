@@ -369,7 +369,7 @@ pub fn ble_npl_callout_set_arg(
     callout.ev.arg = arg;
 }
 
-pub fn ble_npl_time_get() BleNplTime {
+pub fn ble_npl_time_get() callconv(.c) BleNplTime {
     return now_ticks;
 }
 
@@ -403,13 +403,13 @@ pub fn ble_npl_time_delay(ticks: BleNplTime) void {
     nimble_npl_host_tick(@as(u32, ticks));
 }
 
-pub fn ble_npl_hw_enter_critical() u32 {
+pub fn ble_npl_hw_enter_critical() callconv(.c) u32 {
     const prev = crit_nesting;
     crit_nesting += 1;
     return prev;
 }
 
-pub fn ble_npl_hw_exit_critical(ctx: u32) void {
+pub fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
     crit_nesting = ctx;
 }
 

@@ -28,7 +28,7 @@ fn resetWorld() void {
 
 fn makeCfg() pal.Config {
     return .{
-        .iface = &pal.lcd_backend.backend_lcd_ra8_glcdc,
+        .iface = &pal.backend_lcd_ra8_glcdc,
         .framebuffer = &test_fb,
         .framebuffer_bytes = @intCast(@sizeOf(@TypeOf(test_fb))),
         .width_px = test_app_fb_w,

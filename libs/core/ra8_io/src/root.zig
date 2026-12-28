@@ -20,6 +20,7 @@ pub const spi_bus_sci_spi = @import("ra8_io_spi_bus_sci_spi.zig");
 pub const i2c_bus_riic = @import("ra8_io_i2c_bus_riic.zig");
 pub const i2c_bus_i3c = @import("ra8_io_i2c_bus_i3c.zig");
 pub const i2c_bus = @import("ra8_io_i2c_bus.zig");
+pub const Netif = netif.Bus;
 pub const netif = @import("ra8_io_netif.zig");
 pub const netif_net_pal = @import("ra8_io_netif_net_pal.zig");
 pub const netif_c6link = @import("ra8_io_netif_c6link.zig");
@@ -46,6 +47,8 @@ comptime {
     std.debug.assert(@sizeOf(types.blockdev.Caps) == @sizeOf(fw_if.blockdev.Caps));
     std.debug.assert(@sizeOf(types.i2c.BusOps) == @sizeOf(fw_if.i2c_bus_ops.BusOps));
     std.debug.assert(@sizeOf(types.spi.BusOps) == @sizeOf(fw_if.spi_bus_ops.BusOps));
-    _ = compat.stream_exports;
-    _ = compat.full_exports;
+    if (!@import("builtin").is_test) {
+        _ = compat.stream_exports;
+        _ = compat.full_exports;
+    }
 }

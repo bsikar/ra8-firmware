@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Fuzz harness delegator and native Zig microbenchmark targets (`bench_ra8_*`).
+//! Host fuzzing smoke runners and microbenchmark targets.
 //!
-//! All registered pure-Zig fuzz suites live as native Zig `b.addTest` artifacts in `fuzz_tests.zig`
-//! (run via `zig build test -Dsuite=fuzz` or `zig build fuzz`). The benchmarks
-//! compile `bench/src/*.zig` directly against `CoreHalBundle` and
-//! `fuzz_bench_api.zig`.
+//! Wires pure-Zig bench targets directly onto `bench_output`, `fw_core`,
+//! `ra8_hal`, `fw_gfx`, and `fw_jpeg`.
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../../build/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 pub const bench_targets = [_]struct {
@@ -21,35 +18,6 @@ pub const bench_targets = [_]struct {
     .{ .name = "bench_ra8_jpeg_sw", .src = "bench/src/bench_ra8_jpeg_sw.zig" },
     .{ .name = "bench_ra8_gfx_text", .src = "bench/src/bench_ra8_gfx_text.zig" },
 };
-
-fn createFuzzBenchCompatModule(
-    b: *std.Build,
-    ctx: special.SpecialContext,
-) *std.Build.Module {
-    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const host_common_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const compat_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/fuzz_bench_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-        .link_libc = true,
-    });
-    compat_mod.addImport("host_common_api", host_common_api_mod);
-    compat_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
-    compat_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
-    compat_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
-    compat_mod.addImport("fw_modem_at", workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at"));
-    compat_mod.addImport("fw_tls", workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls"));
-    compat_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link"));
-    return compat_mod;
-}
 
 pub fn wireFuzz(
     b: *std.Build,
@@ -68,7 +36,11 @@ pub fn wireFuzz(
 pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     if (special.matchesAnySuite(ctx, "test_ra8_bench_output", &.{"bench"})) {
-        const compat_mod = createFuzzBenchCompatModule(b, ctx);
+        const bench_output_mod = b.createModule(.{
+            .root_source_file = repo.path(b, "bench/src/bench_output.zig"),
+            .target = ctx.target,
+            .optimize = ctx.host_optimize,
+        });
         const mod = b.createModule(.{
             .root_source_file = repo.path(b, "bench/tests/ra8_bench_output.zig"),
             .target = ctx.target,
@@ -76,7 +48,7 @@ pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("fuzz_bench_api", compat_mod);
+        mod.addImport("bench_output", bench_output_mod);
         const exe = b.addTest(.{ .name = "test_ra8_bench_output", .root_module = mod, .use_llvm = true, .use_lld = true });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -93,7 +65,11 @@ pub fn wireBench(
     bench_step: *std.Build.Step,
 ) void {
     const want_bench_build = std.mem.eql(u8, ctx.suite, "bench");
-    const compat_mod = createFuzzBenchCompatModule(b, ctx);
+    const bench_output_mod = b.createModule(.{
+        .root_source_file = repo.path(b, "bench/src/bench_output.zig"),
+        .target = ctx.target,
+        .optimize = .ReleaseFast,
+    });
     for (bench_targets) |bt| {
         const mod = b.createModule(.{
             .root_source_file = repo.path(b, bt.src),
@@ -102,7 +78,9 @@ pub fn wireBench(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("fuzz_bench_api", compat_mod);
+        mod.addImport("bench_output", bench_output_mod);
+        mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+        mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
         const exe = b.addExecutable(.{
             .name = bt.name,
             .root_module = mod,

@@ -25,7 +25,7 @@ fn nextFlash() !*c.LX_NOR_FLASH {
 fn cfgHelper(f: *c.LX_NOR_FLASH, format: bool) c.FwCacheStoreCfg {
     return .{
         .nor_flash = f,
-        .nor_driver_init = c.lx_nor_fake_ram_init,
+        .nor_driver_init = @ptrCast(&c.lx_nor_fake_ram_init),
         .name = "cs",
         .index = &state_index,
         .staging = &state_staging,

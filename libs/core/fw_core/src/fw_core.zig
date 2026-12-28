@@ -19,6 +19,7 @@ pub const decomp = @import("decomp");
 pub const boot_region = zig_api.boot_region;
 pub const crashlog = zig_api.crashlog;
 pub const error_interface = zig_api.error_interface;
+pub const fatal = zig_api.runtime.fatal;
 pub const infrastructure = zig_api.infrastructure;
 pub const pin_validator = zig_api.pin_validator;
 pub const sbrk = zig_api.sbrk;
@@ -95,6 +96,9 @@ pub const time = struct {
     }
     pub inline fn onTick() void {
         zig_api.runtime.time.onTick();
+    }
+    pub inline fn systickHandler() void {
+        zig_api.runtime.time.systickHandler();
     }
     pub fn compatClock() Clock {
         return Clock.systickCompat();

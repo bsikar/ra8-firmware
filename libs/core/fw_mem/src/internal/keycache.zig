@@ -242,7 +242,8 @@ fn cellIndexOf(self: *State, data: [*]const u8) ?u32 {
 }
 
 /// Release one pin taken by `get`.
-pub fn put(self: *State, data: [*]const u8) Err {
+pub fn put(self: *State, data_opt: ?[*]const u8) Err {
+    const data = data_opt orelse return .null_ptr;
     if (self.cfg.cell_mem == null) return .invalid_state;
     const idx = cellIndexOf(self, data) orelse return .invalid_arg;
     const cell = &self.meta()[idx];
@@ -253,11 +254,12 @@ pub fn put(self: *State, data: [*]const u8) Err {
 
 /// Report the hit / miss / eviction counters. Pure read.
 pub fn stats(
-    self: *const State,
+    self_opt: ?*const State,
     out_hits: ?*u32,
     out_misses: ?*u32,
     out_evictions: ?*u32,
 ) Err {
+    const self = self_opt orelse return .null_ptr;
     if (self.cfg.cell_mem == null) return .invalid_state;
     if (out_hits) |h| h.* = self.hits;
     if (out_misses) |m| m.* = self.misses;

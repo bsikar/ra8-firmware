@@ -38,7 +38,7 @@ pub const null_ptr = err.null_ptr;
 
 // ---- POSIX libc wrappers via std.c (zero extern fn) ------------------------
 pub const Mode = std.c.mode_t;
-pub const struct_stat = std.c.Stat;
+pub const struct_stat = if (std.c.Stat == void) extern struct { st_dev: u64 = 0, st_ino: u64 = 0 } else std.c.Stat;
 pub const O_RDONLY: c_int = 0;
 pub const O_WRONLY: c_int = 1;
 pub const O_CREAT: c_int = if (builtin.os.tag == .macos) 0x0200 else 0x0040;
@@ -50,6 +50,7 @@ pub const AT_REMOVEDIR: c_int = if (builtin.os.tag == .macos) 0x0080 else 0x0200
 pub const EINTR: c_int = 4;
 pub const EIO: c_int = 5;
 pub const EINVAL: c_int = 22;
+pub const RA8_POSIX_CLOSE_WRAP_TEST: c_int = 1;
 
 pub fn open(path: [*:0]const u8, oflag: c_int, mode_opt: anytype) c_int {
     const o: std.c.O = @bitCast(@as(u32, @bitCast(oflag)));
@@ -77,7 +78,7 @@ pub fn close(fd: c_int) c_int {
 }
 
 pub fn write(fd: c_int, buf: *const anyopaque, count: usize) isize {
-    return std.c.write(fd, buf, count);
+    return std.c.write(fd, @ptrCast(buf), count);
 }
 
 pub fn mkdir(path: [*:0]const u8, mode: Mode) c_int {
@@ -109,10 +110,12 @@ pub fn symlinkat(target: [*:0]const u8, newdirfd: c_int, linkpath: [*:0]const u8
 }
 
 pub fn stat(path: [*:0]const u8, buf: *struct_stat) c_int {
+    if (comptime std.c.Stat == void) return -1;
     return std.c.stat(path, buf);
 }
 
 pub fn fstat(fd: c_int, buf: *struct_stat) c_int {
+    if (comptime std.c.Stat == void) return -1;
     return std.c.fstat(fd, buf);
 }
 
@@ -197,14 +200,43 @@ pub const fw_fs_path_validate = fw_if_api.fs.fw_fs_path_validate;
 pub const fw_fs_bind = fw_if_api.fs.fw_fs_bind;
 pub const fw_fs_get_caps = fw_if_api.fs.fw_fs_get_caps;
 pub const fw_fs_stat = fw_if_api.fs.fw_fs_stat;
-pub const fw_fs_listdir = fw_if_api.fs.fw_fs_listdir;
+pub fn fw_fs_listdir(
+    names: anytype,
+    path: anytype,
+    max_entries: u32,
+    cb: anytype,
+    ctx: ?*anyopaque,
+    out_count: ?*u32,
+    out_complete: anytype,
+) Ra8Err {
+    if (@TypeOf(out_complete) == *bool or @TypeOf(out_complete) == ?*bool) {
+        var flag: u8 = 0;
+        const opt: ?*bool = out_complete;
+        const rc = fw_if_api.fs.fw_fs_listdir(names, path, max_entries, cb, ctx, out_count, if (opt != null) &flag else null);
+        if (opt) |dst| dst.* = flag != 0;
+        return rc;
+    }
+    return fw_if_api.fs.fw_fs_listdir(names, path, max_entries, cb, ctx, out_count, out_complete);
+}
 pub const fw_fs_mkdir = fw_if_api.fs.fw_fs_mkdir;
 pub const fw_fs_unlink = fw_if_api.fs.fw_fs_unlink;
 pub const fw_fs_rmdir = fw_if_api.fs.fw_fs_rmdir;
-pub const fw_fs_rename = fw_if_api.fs.fw_fs_rename;
+pub fn fw_fs_rename(names: anytype, old_path: anytype, new_path: anytype, overwrite: anytype) Ra8Err {
+    const flag: u8 = if (@TypeOf(overwrite) == bool) @intFromBool(overwrite) else @intCast(overwrite);
+    return fw_if_api.fs.fw_fs_rename(names, old_path, new_path, flag);
+}
 pub const fw_fs_space = fw_if_api.fs.fw_fs_space;
 pub const fw_fs_dir_open = fw_if_api.fs.fw_fs_dir_open;
-pub const fw_fs_dir_next = fw_if_api.fs.fw_fs_dir_next;
+pub fn fw_fs_dir_next(cursor: ?*FwFsDir, out_entry: ?*FwFsDirentValue, out_present: anytype) Ra8Err {
+    if (@TypeOf(out_present) == *bool or @TypeOf(out_present) == ?*bool) {
+        var flag: u8 = 0;
+        const opt: ?*bool = out_present;
+        const rc = fw_if_api.fs.fw_fs_dir_next(cursor, out_entry, if (opt != null) &flag else null);
+        if (opt) |dst| dst.* = flag != 0;
+        return rc;
+    }
+    return fw_if_api.fs.fw_fs_dir_next(cursor, out_entry, out_present);
+}
 pub const fw_fs_dir_close = fw_if_api.fs.fw_fs_dir_close;
 pub const fw_fs_open = fw_if_api.fs.fw_fs_open;
 pub const fw_fs_read = fw_if_api.fs.fw_fs_read;
@@ -218,10 +250,21 @@ pub const fw_fs_transaction_begin = fw_if_api.fs.fw_fs_transaction_begin;
 pub const fw_fs_transaction_write = fw_if_api.fs.fw_fs_transaction_write;
 pub const fw_fs_transaction_seek = fw_if_api.fs.fw_fs_transaction_seek;
 pub const fw_fs_transaction_validate = fw_if_api.fs.fw_fs_transaction_validate;
-pub const fw_fs_transaction_commit = fw_if_api.fs.fw_fs_transaction_commit;
+pub fn fw_fs_transaction_commit(txn: ?*FwFsTransaction, out_published: anytype) Ra8Err {
+    if (@TypeOf(out_published) == *bool or @TypeOf(out_published) == ?*bool) {
+        var flag: u8 = 0;
+        const opt: ?*bool = out_published;
+        const rc = fw_if_api.fs.fw_fs_transaction_commit(txn, if (opt != null) &flag else null);
+        if (opt) |dst| dst.* = flag != 0;
+        return rc;
+    }
+    return fw_if_api.fs.fw_fs_transaction_commit(txn, out_published);
+}
 pub const fw_fs_transaction_abort = fw_if_api.fs.fw_fs_transaction_abort;
 
-pub const fw_fs_ra8_vfs_init = if_ra8_vfs.fw_fs_ra8_vfs_init;
+pub fn fw_fs_ra8_vfs_init(out: ?*FwFs, state: ?*FwFsRa8VfsState, cfg: ?*const FwFsRa8VfsCfg) Ra8Err {
+    return if_ra8_vfs.fw_fs_ra8_vfs_init(@ptrCast(out), state, cfg);
+}
 pub fn fw_fs_posix_init(out: ?*FwFs, state: ?*FwFsPosixState, cfg: ?*const FwFsPosixCfg) Ra8Err {
     return ra8_posix.abi.fw_fs_posix_init(@ptrCast(out), state, cfg);
 }

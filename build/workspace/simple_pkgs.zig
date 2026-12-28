@@ -213,7 +213,7 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/root.zig",
         .mod_target_bound = true,
         .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
-        .extra_mod = .{ .name = "audio_abi_types", .src = "src/abi_types.zig", .target_bound = false },
+        .extra_mod = .{ .name = "audio_abi_types", .src = "src/abi_types.zig", .target_bound = false, .wire_into_mod = true, .wire_into_lib = true },
         .lib_uses_mod = true,
     },
     .{

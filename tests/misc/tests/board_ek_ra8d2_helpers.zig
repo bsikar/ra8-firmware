@@ -611,44 +611,46 @@ pub const ra8_board_clock_profile_count = board.clock.profileCount;
 pub fn ra8_board_clock_profile_bind(clk: ?*FwClock) Ra8Err {
     return board.clock.profileBind(@ptrCast(clk));
 }
-pub const ra8_board_clock_profile_to_chip = board.clock.profileToChip;
+pub fn ra8_board_clock_profile_to_chip(mod: FwClockModule, out_chip: ?*FwClockModule) Ra8Err {
+    return board.clock.profileToChip(.{ .kind = mod.kind, .index = mod.index }, @ptrCast(out_chip));
+}
 
 // ---- Pure-Zig fw_if_api.{clock,pwm,timer} bindings -------------------------
-pub fn fw_clock_has_module(clk: ?*const FwClock, mod: FwClockModule) bool {
-    return fw_if_api.clock.hasModule(@ptrCast(clk), @bitCast(mod));
+pub fn fw_clock_has_module(clk: anytype, mod: FwClockModule, out_present: ?*bool) Ra8Err {
+    return fw_if_api.clock.hasModule(@ptrCast(clk), .{ .kind = mod.kind, .index = mod.index }, out_present);
 }
 pub fn fw_pwm_get_caps(pwm: ?*const FwPwm, out: ?*FwPwmCaps) Ra8Err {
     return fw_if_api.pwm.getCaps(@ptrCast(pwm), @ptrCast(out));
 }
-pub fn fw_pwm_open(pwm: ?*FwPwm, ch: FwPwmCh, period_ns: u32, duty_ns: u32, polarity: FwPwmPolarity) Ra8Err {
-    return fw_if_api.pwm.open(@ptrCast(pwm), ch, period_ns, duty_ns, polarity);
+pub fn fw_pwm_open(pwm: ?*const FwPwm, ch: FwPwmCh, period: u32, polarity: FwPwmPolarity) Ra8Err {
+    return fw_if_api.pwm.open(@ptrCast(pwm), .{ .index = ch.index }, period, polarity);
 }
-pub fn fw_pwm_close(pwm: ?*FwPwm, ch: FwPwmCh) Ra8Err {
-    return fw_if_api.pwm.close(@ptrCast(pwm), ch);
+pub fn fw_pwm_close(pwm: ?*const FwPwm, ch: FwPwmCh) Ra8Err {
+    return fw_if_api.pwm.close(@ptrCast(pwm), .{ .index = ch.index });
 }
-pub fn fw_pwm_start(pwm: ?*FwPwm, ch: FwPwmCh) Ra8Err {
-    return fw_if_api.pwm.start(@ptrCast(pwm), ch);
+pub fn fw_pwm_start(pwm: ?*const FwPwm, ch: FwPwmCh) Ra8Err {
+    return fw_if_api.pwm.start(@ptrCast(pwm), .{ .index = ch.index });
 }
 pub fn fw_timer_get_caps(tmr: ?*const FwTimer, out: ?*FwTimerCaps) Ra8Err {
     return fw_if_api.timer.getCaps(@ptrCast(tmr), @ptrCast(out));
 }
-pub fn fw_timer_open(tmr: ?*FwTimer, ch: FwTimerCh, mode: FwTimerMode, period_us: u32) Ra8Err {
-    return fw_if_api.timer.open(@ptrCast(tmr), ch, mode, period_us);
+pub fn fw_timer_open(tmr: ?*const FwTimer, ch: FwTimerCh, mode: FwTimerMode, period_us: u32) Ra8Err {
+    return fw_if_api.timer.open(@ptrCast(tmr), .{ .index = ch.index }, mode, period_us);
 }
-pub fn fw_timer_close(tmr: ?*FwTimer, ch: FwTimerCh) Ra8Err {
-    return fw_if_api.timer.close(@ptrCast(tmr), ch);
+pub fn fw_timer_close(tmr: ?*const FwTimer, ch: FwTimerCh) Ra8Err {
+    return fw_if_api.timer.close(@ptrCast(tmr), .{ .index = ch.index });
 }
-pub fn fw_timer_start(tmr: ?*FwTimer, ch: FwTimerCh) Ra8Err {
-    return fw_if_api.timer.start(@ptrCast(tmr), ch);
+pub fn fw_timer_start(tmr: ?*const FwTimer, ch: FwTimerCh) Ra8Err {
+    return fw_if_api.timer.start(@ptrCast(tmr), .{ .index = ch.index });
 }
 
 // ---- Pure-Zig fw_ov5640 bindings -------------------------------------------
 pub fn fw_ov5640_bind_i2c(out_dev: ?*FwOv5640, out_ctx: ?*FwOv5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: FwOv5640DelayFn) Ra8Err {
-    return fw_ov5640.abi.fw_ov5640_bind_i2c(@ptrCast(out_dev), @ptrCast(out_ctx), @ptrCast(ops), delay_ms);
+    return fw_ov5640.bindI2c(@ptrCast(out_dev), @ptrCast(out_ctx), @ptrCast(ops), delay_ms);
 }
 pub fn fw_ov5640_read_reg(dev: ?*FwOv5640, reg: u16, out_value: ?*u8) Ra8Err {
-    return fw_ov5640.abi.fw_ov5640_read_reg(@ptrCast(dev), reg, out_value);
+    return fw_ov5640.readReg(@ptrCast(dev), reg, out_value);
 }
 pub fn fw_ov5640_write_reg(dev: ?*FwOv5640, reg: u16, value: u8) Ra8Err {
-    return fw_ov5640.abi.fw_ov5640_write_reg(@ptrCast(dev), reg, value);
+    return fw_ov5640.writeReg(@ptrCast(dev), reg, value);
 }

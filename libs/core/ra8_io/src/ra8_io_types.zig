@@ -83,8 +83,8 @@ pub const i2c = struct {
     };
 
     pub const Bus = extern struct {
-        iface: ?*const Iface,
-        ctx: ?*anyopaque,
+        iface: ?*const Iface = null,
+        ctx: ?*anyopaque = null,
     };
 
     pub const BusOps = extern struct {
@@ -121,8 +121,8 @@ pub const spi = struct {
     };
 
     pub const Bus = extern struct {
-        iface: ?*const Iface,
-        ctx: ?*anyopaque,
+        iface: ?*const Iface = null,
+        ctx: ?*anyopaque = null,
     };
 
     pub const BusOps = extern struct {

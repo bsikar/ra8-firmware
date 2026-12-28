@@ -9,10 +9,10 @@ const hal = @import("ra8_hal");
 const mocks = @import("ra8_test_mocks");
 
 const Ra8AdcScanGroupCfg = extern struct {
-    channel_mask: u32 = 0,
+    num_channels: u8 = 0,
+    channels: [8]u8 = @splat(0),
     trigger: u8 = 0,
     priority: u8 = 0,
-    continuous: bool = false,
 };
 const ra8_adc_trig_src_software: u8 = 0;
 const ra8_adc_priority_low: u8 = 0;

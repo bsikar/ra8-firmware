@@ -23,7 +23,6 @@
 
 const std = @import("std");
 const ra8_build = @import("../../tools/host_ar/build.zig");
-const workspace = @import("../../build/workspace/all.zig");
 const affected = @import("affected.zig");
 const core_hal = @import("core_hal.zig");
 const core_if_host_tests = @import("core_if_host_tests.zig");
@@ -255,30 +254,17 @@ pub fn add(
         "Build and install Zig mock/support archives and fake_mmap objects",
     );
     const install_mocks = b.addInstallArtifact(bundle.mocks_lib, .{});
-    const install_fw_os = b.addInstallArtifact(bundle.support_fw_os, .{});
-    const install_fw_if_fs = b.addInstallArtifact(bundle.support_fw_if_fs, .{});
-    const install_c6_model = b.addInstallArtifact(bundle.c6_model, .{});
-    const install_c6link_model = b.addInstallArtifact(bundle.support_c6link_model, .{});
     const install_mmap_obj = b.addInstallFile(bundle.fake_mmap_obj.getEmittedBin(), "lib/ra8_fake_mmap.o");
-    const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, bundle.c6proto, true);
+    const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, true);
     const install_mmap_asan_obj = b.addInstallFile(fake_mmap_asan_obj.getEmittedBin(), "lib/ra8_fake_mmap_asan.o");
     mocks_support_step.dependOn(&install_mocks.step);
-    mocks_support_step.dependOn(&install_fw_os.step);
-    mocks_support_step.dependOn(&install_fw_if_fs.step);
-    mocks_support_step.dependOn(&install_c6_model.step);
-    mocks_support_step.dependOn(&install_c6link_model.step);
     mocks_support_step.dependOn(&install_mmap_obj.step);
     mocks_support_step.dependOn(&install_mmap_asan_obj.step);
-    const ra8_wear_level = workspace.dependency(b, "ra8_wear_level", .{ .target = target, .optimize = zig_optimize });
-    const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.c6proto, ra8_wear_level);
-    const install_lx_fake = b.addInstallArtifact(lx_fake, .{});
-    mocks_support_step.dependOn(&install_lx_fake.step);
 
     // Windows loader seam: ra8_fake_mmap.o must keep compiling for a native
     // Windows host (VirtualAlloc window mapping, `.CRT$XCU` constructor).
     const win_target = b.resolveTargetQuery(.{ .cpu_arch = .x86_64, .os_tag = .windows, .abi = .gnu });
-    const win_c6proto = workspace.dependency(b, "ra8_c6proto", .{ .target = win_target, .optimize = zig_optimize });
-    const win_fake_mmap = mocks_support.buildFakeMmapObj(b, win_target, zig_optimize, win_c6proto, false);
+    const win_fake_mmap = mocks_support.buildFakeMmapObj(b, win_target, zig_optimize, false);
     const install_win_mmap = b.addInstallFile(win_fake_mmap.getEmittedBin(), "lib/ra8_fake_mmap_windows.obj");
     b.step(
         "host-fake-mmap-windows",

@@ -51,11 +51,11 @@ fn bringUp(out_fs: *c.FwFs, out_state: *c.FwFsRa8VfsState) !void {
     seedPayloads();
     try std.testing.expectEqual(
         @as(c.UINT, c.LX_SUCCESS),
-        c.lx_nor_flash_format(&nor_flash, @constCast("fake_nor"), c.lx_nor_fake_ram_init, null),
+        c.lx_nor_flash_format(&nor_flash, @constCast("fake_nor"), @ptrCast(&c.lx_nor_fake_ram_init), null),
     );
     try std.testing.expectEqual(
         @as(c.UINT, c.LX_SUCCESS),
-        c.lx_nor_flash_open(&nor_flash, @constCast("fake_nor"), c.lx_nor_fake_ram_init),
+        c.lx_nor_flash_open(&nor_flash, @constCast("fake_nor"), @ptrCast(&c.lx_nor_fake_ram_init)),
     );
     try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &backend));
     const format: c.Ra8FsFormatOpts = .{

@@ -8,7 +8,7 @@
 //! pure policy in `internal/root.zig` into `ra8_err_t` values.
 
 const std = @import("std");
-pub const types = @import("abi_types.zig");
+pub const types = @import("audio_abi_types");
 pub const core = types.core;
 
 pub const Frame = types.Frame;

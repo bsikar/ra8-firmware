@@ -121,7 +121,7 @@ test "board clock profile: shared handle matches a hand-bound one" {
 
     const shared = c.ra8_board_clock();
     try std.testing.expect(shared.*.bound);
-    try std.testing.expectEqual(mine.iface, shared.*.iface);
+    try std.testing.expectEqual(@intFromPtr(mine.iface), @intFromPtr(shared.*.iface));
     try std.testing.expectEqual(mine.ctx, shared.*.ctx);
 
     var present: bool = false;

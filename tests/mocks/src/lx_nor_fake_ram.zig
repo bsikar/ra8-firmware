@@ -7,7 +7,7 @@
 //! `internalWrite`, `internalBlockErase`, `internalBlockErasedVerify`) keep
 //! `callconv(.c)` to match `lx_abi_types.LX_NOR_FLASH` callback pointer types.
 
-const lx = @import("lx_abi_types");
+const lx = @import("ra8_wear_level").lx_abi_types;
 
 const total_blocks: lx.ULONG = 64;
 const words_per_block: lx.ULONG = 1024;

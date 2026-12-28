@@ -185,7 +185,7 @@ test "keycache render failure leaves cell cold" {
 
     var k: Key = .{ .a = 1, .b = 2 };
     var v: kc_mod.View = .{};
-    try std.testing.expectEqual(fw_mem.Err.timeout, kc_mod.get(&kc, std.mem.asBytes(&k), &v));
+    try std.testing.expectEqual(fw_mem.Err.from(fw_err.timeout), kc_mod.get(&kc, std.mem.asBytes(&k), &v));
     var miss: u32 = 0;
     try std.testing.expectEqual(fw_mem.Err.ok, kc_mod.stats(&kc, null, &miss, null));
     try std.testing.expectEqual(@as(u32, 1), miss);

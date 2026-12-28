@@ -10,17 +10,31 @@ const mocks = @import("ra8_test_mocks");
 
 const ra8_sram_ecc_with_chk: u8 = 2;
 const ra8_sram_on_error_interrupt: u8 = 0;
-const ra8_sram_region_128kb: u32 = 128 * 1024;
-const Ra8SramConfig = extern struct {
+const ra8_sram_region_128kb: u8 = 1;
+const Ra8SramBankCfg = extern struct {
     ecc_mode: u8 = 0,
     on_error: u8 = 0,
-    region_size_bytes: u32 = 0,
+    enable_1bit_latch: bool = false,
+    eccrgn: u8 = 0,
+    zero_init: bool = false,
+};
+const Ra8SramSecurityCfg = extern struct {
+    bank_ns: [4]bool = @splat(false),
+    wtsc_ns: bool = false,
+    ecc_region_ns: bool = false,
+    boundary_offset: [4]u32 = @splat(0),
+};
+const Ra8SramConfig = extern struct {
+    banks: [4]Ra8SramBankCfg = @splat(.{}),
+    security: Ra8SramSecurityCfg = .{},
+    apply_security: bool = false,
 };
 const Ra8SramStatus = extern struct {
-    single_bit_errors: u32 = 0,
-    double_bit_errors: u32 = 0,
-    last_error_addr: u32 = 0,
-    ecc_enabled: bool = false,
+    raw_esr: u16 = 0,
+    one_bit_mask: u8 = 0,
+    two_bit_mask: u8 = 0,
+    addr_1bit: [4]usize = @splat(0),
+    addr_2bit: [4]usize = @splat(0),
 };
 const soc = @import("ra8_regs");
 

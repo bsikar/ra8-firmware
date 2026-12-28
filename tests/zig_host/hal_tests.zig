@@ -6,7 +6,6 @@
 const std = @import("std");
 const repo = @import("repo.zig");
 const workspace = @import("../../build/workspace/all.zig");
-const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
 
 pub const SuiteSpec = struct {
@@ -156,30 +155,9 @@ pub fn wireSpecList(
 
     _ = prefix;
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.host_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
-    const hal_p1_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/hal_part1_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    hal_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
-    hal_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const hal_p2_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/hal_part2_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    hal_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
-    hal_p2_api_mod.addImport("hal_part1_api", hal_p1_api_mod);
-    hal_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    hal_p2_api_mod.addImport("ra8_tz_secure_boot", workspace.dependency(b, "ra8_tz_secure_boot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_tz_secure_boot"));
-
-    const hal_ext_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
+    const fw_arch_armv8m_mod = workspace.dependency(b, "fw_arch_armv8m", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_arch_armv8m");
+    const ra8_tz_secure_boot_mod = workspace.dependency(b, "ra8_tz_secure_boot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_tz_secure_boot");
+    const fw_audio_mod = workspace.dependency(b, "fw_audio", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_audio");
 
     var count: usize = 0;
 
@@ -193,10 +171,10 @@ pub fn wireSpecList(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("hal_part1_api", hal_p1_api_mod);
-        test_mod.addImport("hal_part2_api", hal_p2_api_mod);
         test_mod.addImport("ra8_regs", ra8_regs_mod);
-        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
+        test_mod.addImport("fw_arch_armv8m", fw_arch_armv8m_mod);
+        test_mod.addImport("ra8_tz_secure_boot", ra8_tz_secure_boot_mod);
+        test_mod.addImport("fw_audio", fw_audio_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

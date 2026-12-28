@@ -15,12 +15,15 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
-    _ = b.addModule("audio_abi_types", .{
+    const audio_abi_types_mod = b.addModule("audio_abi_types", .{
         .root_source_file = b.path("src/abi_types.zig"),
     });
 
     const root_mod = b.addModule("fw_audio", .{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
+        },
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -46,6 +49,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/source_memory.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "audio_abi_types", .module = audio_abi_types_mod }},
     });
 
     const internal_tests = b.addTest(.{ .root_module = implementation_module });

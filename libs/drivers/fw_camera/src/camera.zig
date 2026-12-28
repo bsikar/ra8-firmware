@@ -6,7 +6,7 @@
 //! translates the pure policy in `internal/root.zig` into `ra8_err_t` values.
 
 const std = @import("std");
-const types = @import("abi_types.zig");
+const types = @import("camera_abi_types");
 
 pub const core = types.core;
 pub const Buffer = types.Buffer;

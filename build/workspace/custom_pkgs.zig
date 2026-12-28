@@ -299,12 +299,13 @@ fn buildFwRtos(pb: *ws.PkgBuilder) void {
 }
 
 fn buildIfRa8Cgc(pb: *ws.PkgBuilder) void {
+    const if_api = pb.depMod("if", "fw_if_api");
     _ = pb.addModule("if_ra8_cgc", .{
         .root_source_file = pb.path("src/if_ra8_cgc.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
+        .imports = &.{.{ .name = "fw_if_api", .module = if_api }},
     });
-    const if_api = pb.depMod("if", "fw_if_api");
     const hal = pb.depMod("ra8_hal", "ra8_hal");
     const clock_map = pb.mod("src/internal/clock_map.zig", &.{}, null);
     const map_abi = pb.mod("src/clock_map.zig", &.{
@@ -325,12 +326,13 @@ fn buildIfRa8Cgc(pb: *ws.PkgBuilder) void {
 }
 
 fn buildIfRa8Gpt(pb: *ws.PkgBuilder) void {
+    const if_api = pb.depMod("if", "fw_if_api");
     _ = pb.addModule("if_ra8_gpt", .{
         .root_source_file = pb.path("src/if_ra8_gpt.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
+        .imports = &.{.{ .name = "fw_if_api", .module = if_api }},
     });
-    const if_api = pb.depMod("if", "fw_if_api");
     const hal = pb.depMod("ra8_hal", "ra8_hal");
     const err = pb.mod("src/err.zig", &.{}, null);
     const claim = pb.mod("src/internal/claim.zig", &.{.{ .name = "err", .module = err }}, null);
@@ -497,6 +499,7 @@ fn buildFwC6link(pb: *ws.PkgBuilder) void {
 }
 
 fn buildFwCamera(pb: *ws.PkgBuilder) void {
+    const camera_abi_types_mod = pb.addModule("camera_abi_types", .{ .root_source_file = pb.path("src/abi_types.zig") });
     const cam_mod = pb.addModule("fw_camera", .{
         .root_source_file = pb.path("src/fw_camera.zig"),
         .target = pb.target,
@@ -505,9 +508,9 @@ fn buildFwCamera(pb: *ws.PkgBuilder) void {
             .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
             .{ .name = "fw_jpeg", .module = pb.depMod("fw_jpeg", "fw_jpeg") },
             .{ .name = "fw_ov5640", .module = pb.depMod("fw_ov5640", "fw_ov5640") },
+            .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
         },
     });
-    _ = pb.addModule("camera_abi_types", .{ .root_source_file = pb.path("src/abi_types.zig") });
     _ = pb.staticLib("fw_camera", cam_mod, .{});
 }
 

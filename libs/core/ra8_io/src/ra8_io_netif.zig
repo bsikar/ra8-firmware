@@ -23,8 +23,8 @@ pub const Iface = extern struct {
 
 /// The caller-allocated handle: a bound vtable plus its backend context.
 pub const Bus = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
 };
 
 comptime {

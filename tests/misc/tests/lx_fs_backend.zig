@@ -29,11 +29,11 @@ fn resetLevelx() !void {
     _ = c.lx_nor_flash_initialize();
     try std.testing.expectEqual(
         @as(c.UINT, c.LX_SUCCESS),
-        c.lx_nor_flash_format(&nor_flash, @constCast("fake_nor"), c.lx_nor_fake_ram_init, null),
+        c.lx_nor_flash_format(&nor_flash, @constCast("fake_nor"), @ptrCast(&c.lx_nor_fake_ram_init), null),
     );
     try std.testing.expectEqual(
         @as(c.UINT, c.LX_SUCCESS),
-        c.lx_nor_flash_open(&nor_flash, @constCast("fake_nor"), c.lx_nor_fake_ram_init),
+        c.lx_nor_flash_open(&nor_flash, @constCast("fake_nor"), @ptrCast(&c.lx_nor_fake_ram_init)),
     );
 }
 
@@ -80,8 +80,9 @@ test "lx_fs_backend: capacity = blocks * (phys_per_block - 1)" {
     try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var block_count: u64 = 0;
     var block_size: u32 = 0;
-    try std.testing.expectEqual(c.null_ptr, be.get_capacity.?(be.ctx, null, &block_size));
-    try std.testing.expectEqual(c.null_ptr, be.get_capacity.?(be.ctx, &block_count, null));
+    const raw_get_cap: *const fn (?*anyopaque, ?*u64, ?*u32) callconv(.c) c.Ra8Err = @ptrCast(be.get_capacity.?);
+    try std.testing.expectEqual(c.null_ptr, raw_get_cap(be.ctx, null, &block_size));
+    try std.testing.expectEqual(c.null_ptr, raw_get_cap(be.ctx, &block_count, null));
     try std.testing.expectEqual(c.ok, be.get_capacity.?(be.ctx, &block_count, &block_size));
     try std.testing.expectEqual(expectedUsableSectors(), block_count);
     try std.testing.expect(block_count > 0);
@@ -125,10 +126,12 @@ test "lx_fs_backend: range guards + injected write fault" {
     var be: c.Ra8FsBackend = .{};
     try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var buf: [lxfsbe_sector_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.null_ptr, be.read_block.?(null, 0, 1, &buf));
-    try std.testing.expectEqual(c.null_ptr, be.read_block.?(be.ctx, 0, 1, null));
-    try std.testing.expectEqual(c.null_ptr, be.write_block.?(null, 0, 1, &buf));
-    try std.testing.expectEqual(c.null_ptr, be.write_block.?(be.ctx, 0, 1, null));
+    const raw_read: *const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) c.Ra8Err = @ptrCast(be.read_block.?);
+    const raw_write: *const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) c.Ra8Err = @ptrCast(be.write_block.?);
+    try std.testing.expectEqual(c.null_ptr, raw_read(null, 0, 1, &buf));
+    try std.testing.expectEqual(c.null_ptr, raw_read(be.ctx, 0, 1, null));
+    try std.testing.expectEqual(c.null_ptr, raw_write(null, 0, 1, &buf));
+    try std.testing.expectEqual(c.null_ptr, raw_write(be.ctx, 0, 1, null));
     try std.testing.expectEqual(
         c.out_of_range,
         be.read_block.?(be.ctx, expectedUsableSectors(), 1, &buf),
@@ -171,7 +174,7 @@ test "lx_fs_backend: full fw_fs FAT roundtrip over LevelX" {
     var off: u32 = 0;
     while (true) {
         var got: u32 = 0;
-        try std.testing.expectEqual(c.ok, c.ra8_fs_read(file, &rd[off], lxfsbe_read_chunk, &got));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_read(file, @ptrCast(&rd[off]), lxfsbe_read_chunk, &got));
         off += got;
         if (got == 0) break;
     }

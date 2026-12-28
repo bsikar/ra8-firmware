@@ -75,33 +75,17 @@ pub const fuzz_specs = [_]FuzzTestSpec{
 
 const SharedMods = struct {
     ra8_regs: *std.Build.Module,
-    fuzz_bench_api: *std.Build.Module,
+    fw_modem_at: *std.Build.Module,
+    fw_tls: *std.Build.Module,
+    fw_c6link: *std.Build.Module,
     fuzz_corpus: *std.Build.Module,
 };
 
 fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods {
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const host_common_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const fuzz_bench_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/fuzz_bench_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-        .link_libc = true,
-    });
-    fuzz_bench_api_mod.addImport("host_common_api", host_common_api_mod);
-    fuzz_bench_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
-    fuzz_bench_api_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
-    fuzz_bench_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
-    fuzz_bench_api_mod.addImport("fw_modem_at", workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at"));
-    fuzz_bench_api_mod.addImport("fw_tls", workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls"));
-    fuzz_bench_api_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link"));
+    const fw_modem_at_mod = workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at");
+    const fw_tls_mod = workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls");
+    const fw_c6link_mod = workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link");
 
     const fuzz_corpus_mod = b.createModule(.{
         .root_source_file = repo.path(b, "fuzz/corpus_seeds.zig"),
@@ -111,7 +95,9 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
 
     return .{
         .ra8_regs = ra8_regs_mod,
-        .fuzz_bench_api = fuzz_bench_api_mod,
+        .fw_modem_at = fw_modem_at_mod,
+        .fw_tls = fw_tls_mod,
+        .fw_c6link = fw_c6link_mod,
         .fuzz_corpus = fuzz_corpus_mod,
     };
 }
@@ -241,8 +227,13 @@ fn wireOneSpec(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    test_mod.addImport("fuzz_bench_api", shared.fuzz_bench_api);
     test_mod.addImport("ra8_regs", shared.ra8_regs);
+    test_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
+    test_mod.addImport("fw_modem_at", shared.fw_modem_at);
+    test_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
+    test_mod.addImport("fw_tls", shared.fw_tls);
+    test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs_mod);
+    test_mod.addImport("fw_c6link", shared.fw_c6link);
 
     const exe = b.addTest(.{
         .name = spec.name,

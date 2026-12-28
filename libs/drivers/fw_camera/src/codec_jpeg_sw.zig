@@ -7,7 +7,7 @@
 //! produced byte count into a generic JPEG frame view.
 
 const std = @import("std");
-pub const abi = @import("abi_types.zig");
+pub const abi = @import("camera_abi_types");
 
 const core = abi.core;
 const err = abi.err;

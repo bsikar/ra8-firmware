@@ -6,7 +6,6 @@
 const std = @import("std");
 const repo = @import("repo.zig");
 const workspace = @import("../../build/workspace/all.zig");
-const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
 
 const MacroDef = struct {
@@ -209,14 +208,9 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.host_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
-    const core_if_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/core_if_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    core_if_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
-    core_if_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    const fw_if_api_mod = workspace.dependency(b, "if", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_if_api");
+    const if_ra8_cgc_mod = workspace.dependency(b, "if_ra8_cgc", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("if_ra8_cgc");
+    const if_ra8_gpt_mod = workspace.dependency(b, "if_ra8_gpt", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("if_ra8_gpt");
     var count: usize = 0;
 
     for (specs) |spec| {
@@ -235,20 +229,24 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .sanitize_c = .off,
         });
         if (std.mem.eql(u8, spec.suite, "host")) {
-            test_mod.addImport("special_host_api", special_tests.createSpecialHostApiModule(b, ctx));
+            test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs_mod);
         } else {
-            test_mod.addImport("core_if_api", core_if_api_mod);
+            if (std.mem.eql(u8, spec.name, "test_ra8_io_stream_posix")) {
+                test_mod.addImport("ra8_posix", ctx.bundle.zig_archives.ra8_posix_mod);
+                test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
+            } else {
+                test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+            }
+            test_mod.addImport("ra8_regs", ra8_regs_mod);
+            test_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
+            test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.board_ra8p1_prefixed.root_module);
+            test_mod.addImport("fw_if_api", fw_if_api_mod);
+            test_mod.addImport("if_ra8_cgc", if_ra8_cgc_mod);
+            test_mod.addImport("if_ra8_gpt", if_ra8_gpt_mod);
+            if (spec.link_mode != .core_hal) {
+                test_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+            }
         }
-        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
-        test_mod.addImport("ra8_regs", ra8_regs_mod);
-        test_mod.addImport("fw_mem", workspace.dependency(b, "fw_mem", .{}).module("fw_mem"));
-        test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.board_ra8p1_prefixed.root_module);
-        const hal_ext_mod = b.createModule(.{
-            .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
-            .target = ctx.target,
-            .optimize = ctx.host_optimize,
-        });
-        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

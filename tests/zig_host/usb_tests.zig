@@ -63,32 +63,9 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const host_hal_mocks_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_hal_mocks_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_hal_mocks_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const usb_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/usb_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    usb_api_mod.addImport("host_common_api", host_hal_mocks_mod);
-    usb_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
-    usb_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    usb_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
-    usb_api_mod.addImport("fw_crypto", workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto"));
-    usb_api_mod.addImport("ra8_dfu", workspace.dependency(b, "ra8_dfu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_dfu"));
-    usb_api_mod.addImport("ra8_rot", workspace.dependency(b, "ra8_rot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_rot"));
-
-    const hal_ext_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
+    const fw_crypto_mod = workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto");
+    const ra8_dfu_mod = workspace.dependency(b, "ra8_dfu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_dfu");
+    const ra8_rot_mod = workspace.dependency(b, "ra8_rot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_rot");
 
     var count: usize = 0;
     for (specs) |spec| {
@@ -101,9 +78,11 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("usb_api", usb_api_mod);
         test_mod.addImport("ra8_regs", ra8_regs_mod);
-        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
+        test_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
+        test_mod.addImport("fw_crypto", fw_crypto_mod);
+        test_mod.addImport("ra8_dfu", ra8_dfu_mod);
+        test_mod.addImport("ra8_rot", ra8_rot_mod);
         for (spec.zig_imports) |imp| {
             const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, imp.path),
@@ -112,20 +91,17 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 .link_libc = true,
                 .sanitize_c = .off,
             });
-            zig_mod.addImport("usb_api", usb_api_mod);
             ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
             if (std.mem.eql(u8, imp.name, "usb_role_flip")) {
-                const dcd_wf = b.addWriteFiles();
-                const dcd_shim = dcd_wf.add("ux_dcd_ra8_usb_mock_shim.zig",
-                    \\pub extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-                    \\pub extern fn ux_dcd_ra8_usb_uninitialize() callconv(.c) u16;
-                    \\
-                );
-                zig_mod.addImport("ux_dcd_ra8_usb", b.createModule(.{
-                    .root_source_file = dcd_shim,
+                const ux_dcd_mock_mod = b.createModule(.{
+                    .root_source_file = repo.path(b, "usb/tests/ux_dcd_ra8_usb_mock.zig"),
                     .target = ctx.target,
                     .optimize = ctx.host_optimize,
-                }));
+                });
+                ux_dcd_mock_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+                ux_dcd_mock_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
+                zig_mod.addImport("ux_dcd_ra8_usb", ux_dcd_mock_mod);
+                test_mod.addImport("ux_dcd_ra8_usb", ux_dcd_mock_mod);
             }
             test_mod.addImport(imp.name, zig_mod);
         }

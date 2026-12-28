@@ -14,11 +14,11 @@ const ra8_level_high: Ra8Level = 1;
 const ra8_acmphs_edge_rise: u8 = 1;
 const ra8_acmphs_edge_fall: u8 = 2;
 const Ra8AcmphsCfg = extern struct {
-    pos_input: u8 = 0,
-    neg_input: u8 = 0,
-    filter: u8 = 0,
+    ivpsel: u8 = 0,
+    ivrefsel: u8 = 0,
     edge: u8 = 0,
-    invert: bool = false,
+    filter_en: bool = false,
+    invert_out: bool = false,
 };
 const soc = @import("ra8_regs");
 

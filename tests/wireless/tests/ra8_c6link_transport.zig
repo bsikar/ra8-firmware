@@ -13,7 +13,7 @@ const fw_err = fw_core.err;
 
 const RxView = @typeInfo(@typeInfo(@typeInfo(
     @TypeOf(fw_c6link.lib.wire.frameClassify),
-).@"fn".params[1].type.?).optional.child).pointer.child;
+).@"fn".param_types[1].?).optional.child).pointer.child;
 
 fn setHciRx(link: ?*fw_c6link.Link, cb: fw_c6link.types.RxCb, ctx: ?*anyopaque) fw_err.Err {
     return fw_c6link.abi.fw_c6link_set_hci_rx(link, @ptrCast(cb), ctx);
@@ -370,8 +370,8 @@ test "c6link facade guard vectors" {
     fw_c6link.lib.emit.emitAbi(c6link_model.link(), null);
     try std.testing.expectEqual(@as(u8, 1), c6link_model.eventCount());
 
-    try std.testing.expect(!fw_c6link.lib.dispatch.dispatchAbi(c6link_model.link(), &view));
-    try std.testing.expect(!fw_c6link.lib.dispatch.dispatchAbi(null, &view));
+    try std.testing.expect(!fw_c6link.lib.dispatch.dispatchAbi(c6link_model.link(), @ptrCast(&view)));
+    try std.testing.expect(!fw_c6link.lib.dispatch.dispatchAbi(null, @ptrCast(&view)));
     try std.testing.expect(!fw_c6link.lib.dispatch.dispatchAbi(c6link_model.link(), null));
 
     try std.testing.expect(!fw_c6link.lib.consume.rpcConsume(c6link_model.link(), &payload, payload.len));

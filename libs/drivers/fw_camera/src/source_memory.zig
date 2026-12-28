@@ -5,7 +5,7 @@
 //! byte-for-byte copy into caller-owned capture storage.
 
 const std = @import("std");
-pub const abi = @import("abi_types.zig");
+pub const abi = @import("camera_abi_types");
 
 const core = abi.core;
 const err = abi.err;

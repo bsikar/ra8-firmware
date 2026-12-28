@@ -65,63 +65,10 @@ pub fn wireMiscSpecs(
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const ra8_io_facade_mod = workspace.dependency(b, "ra8_io", .{}).module("ra8_io");
-
-    const host_common_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const core_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/misc_part2_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    core_api_mod.addImport("host_common_api", host_common_api_mod);
-
-    const esp_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/misc_esp_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    esp_api_mod.addImport("host_common_api", host_common_api_mod);
-    esp_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
-    esp_api_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
-
-    const eth_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/misc_eth_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    eth_api_mod.addImport("host_common_api", host_common_api_mod);
-    eth_api_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const flash_img_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/misc_flash_img_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    flash_img_api_mod.addImport("host_common_api", host_common_api_mod);
-    flash_img_api_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
-    flash_img_api_mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
-    flash_img_api_mod.addImport("ra8_io", ra8_io_facade_mod);
-
-    const periph_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/misc_periph_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    periph_api_mod.addImport("host_common_api", host_common_api_mod);
-    periph_api_mod.addImport("fw_net_policy", workspace.dependency(b, "fw_net_policy", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_net_policy"));
-
-    const hal_ext_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
+    const fw_net_policy_mod = workspace.dependency(b, "fw_net_policy", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_net_policy");
+    const fw_if_api_mod = workspace.dependency(b, "if", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_if_api");
+    const fw_arch_armv8m_mod = workspace.dependency(b, "fw_arch_armv8m", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_arch_armv8m");
+    const ra8_c6proto_mod = ctx.bundle.c6proto.module("ra8_c6proto");
 
     var count: usize = 0;
     for (specs) |spec| {
@@ -134,15 +81,15 @@ pub fn wireMiscSpecs(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("misc_part2_api", core_api_mod);
-        mod.addImport("misc_esp_api", esp_api_mod);
-        mod.addImport("misc_eth_api", eth_api_mod);
-        mod.addImport("misc_flash_img_api", flash_img_api_mod);
-        mod.addImport("misc_periph_api", periph_api_mod);
-        mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
         mod.addImport("ra8_regs", ra8_regs_mod);
         mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
-        mod.addImport("ra8_hal_ext", hal_ext_mod);
+        mod.addImport("ra8_c6proto", ra8_c6proto_mod);
+        mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
+        mod.addImport("fw_net_policy", fw_net_policy_mod);
+        mod.addImport("fw_if_api", fw_if_api_mod);
+        mod.addImport("ra8_posix", ctx.bundle.zig_archives.ra8_posix_mod);
+        mod.addImport("fw_arch_armv8m", fw_arch_armv8m_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

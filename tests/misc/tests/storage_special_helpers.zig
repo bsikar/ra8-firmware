@@ -65,13 +65,35 @@ pub const fw_fs_cap_symlinks = fw_if_api.err.cap_symlinks;
 
 pub const fw_fs_get_caps = fw_if_api.fs.fw_fs_get_caps;
 pub const fw_fs_stat = fw_if_api.fs.fw_fs_stat;
-pub const fw_fs_listdir = fw_if_api.fs.fw_fs_listdir;
+pub fn fw_fs_listdir(
+    names: anytype,
+    path: anytype,
+    max_entries: u32,
+    cb: anytype,
+    ctx: ?*anyopaque,
+    out_count: ?*u32,
+    out_complete: anytype,
+) Ra8Err {
+    if (@TypeOf(out_complete) == *bool or @TypeOf(out_complete) == ?*bool) {
+        var flag: u8 = 0;
+        const opt: ?*bool = out_complete;
+        const rc = fw_if_api.fs.fw_fs_listdir(names, path, max_entries, cb, ctx, out_count, if (opt != null) &flag else null);
+        if (opt) |dst| dst.* = flag != 0;
+        return rc;
+    }
+    return fw_if_api.fs.fw_fs_listdir(names, path, max_entries, cb, ctx, out_count, out_complete);
+}
 pub const fw_fs_mkdir = fw_if_api.fs.fw_fs_mkdir;
 pub const fw_fs_unlink = fw_if_api.fs.fw_fs_unlink;
 pub const fw_fs_rmdir = fw_if_api.fs.fw_fs_rmdir;
 pub const fw_fs_space = fw_if_api.fs.fw_fs_space;
 pub const fw_fs_dir_open = fw_if_api.fs.fw_fs_dir_open;
-pub const fw_fs_dir_next = fw_if_api.fs.fw_fs_dir_next;
+pub fn fw_fs_dir_next(cursor: ?*FwFsDir, out_entry: ?*FwFsDirentValue, out_present: ?*bool) Ra8Err {
+    var flag: u8 = 0;
+    const rc = fw_if_api.fs.fw_fs_dir_next(cursor, out_entry, if (out_present != null) &flag else null);
+    if (out_present) |dst| dst.* = flag != 0;
+    return rc;
+}
 pub const fw_fs_dir_close = fw_if_api.fs.fw_fs_dir_close;
 pub const fw_fs_open = fw_if_api.fs.fw_fs_open;
 pub const fw_fs_read = fw_if_api.fs.fw_fs_read;
@@ -82,9 +104,16 @@ pub const fw_fs_close = fw_if_api.fs.fw_fs_close;
 pub const fw_fs_transaction_begin = fw_if_api.fs.fw_fs_transaction_begin;
 pub const fw_fs_transaction_write = fw_if_api.fs.fw_fs_transaction_write;
 pub const fw_fs_transaction_validate = fw_if_api.fs.fw_fs_transaction_validate;
-pub const fw_fs_transaction_commit = fw_if_api.fs.fw_fs_transaction_commit;
+pub fn fw_fs_transaction_commit(txn: ?*FwFsTransaction, out_published: ?*bool) Ra8Err {
+    var flag: u8 = 0;
+    const rc = fw_if_api.fs.fw_fs_transaction_commit(txn, if (out_published != null) &flag else null);
+    if (out_published) |dst| dst.* = flag != 0;
+    return rc;
+}
 pub const fw_fs_transaction_abort = fw_if_api.fs.fw_fs_transaction_abort;
-pub const fw_fs_ra8_vfs_init = if_ra8_vfs.fw_fs_ra8_vfs_init;
+pub fn fw_fs_ra8_vfs_init(out: ?*FwFs, state: ?*FwFsRa8VfsState, cfg: ?*const FwFsRa8VfsCfg) Ra8Err {
+    return if_ra8_vfs.fw_fs_ra8_vfs_init(@ptrCast(out), state, cfg);
+}
 
 // ---- fw_fs & ra8_io --------------------------------------------------------
 pub const Ra8FsBackend = fw_fs.Backend;
@@ -140,7 +169,9 @@ pub const Ra8CsEntryHdr = fw_cache_store.EntryHeader;
 pub const fw_cache_store_init = fw_cache_store.fw_cache_store_init;
 pub const fw_cache_store_put = fw_cache_store.fw_cache_store_put;
 pub const fw_cache_store_get = fw_cache_store.fw_cache_store_get;
-pub const fw_cache_store_read = fw_cache_store.fw_cache_store_read;
+pub fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, dst: [*]u8, len: u32) callconv(.c) Ra8Err {
+    return fw_cache_store.fw_cache_store_read(ctx, offset, dst, len);
+}
 pub const fw_cache_store_evict = fw_cache_store.fw_cache_store_evict;
 pub const fw_cache_store_pin = fw_cache_store.fw_cache_store_pin;
 pub const fw_cache_store_sync = fw_cache_store.fw_cache_store_sync;
@@ -155,10 +186,10 @@ pub const cacheStoreIndexAdd = fw_cache_store.indexAdd;
 pub const Ra8Vsource = fw_mem.vsource.Registry;
 pub const Ra8VsourceObj = fw_mem.vsource.Obj;
 pub fn ra8_vsource_init(vs: *Ra8Vsource, table: [*]Ra8VsourceObj, cap: u16) Ra8Err {
-    return fw_mem.vsource.init(vs, table, cap).code();
+    return fw_mem.vsource.init(vs, table[0..cap]).code();
 }
-pub fn ra8_vsource_add_paged(vs: *Ra8Vsource, obj_id: u32, size_bytes: u64, reader: *const fw_mem.PagedReader) Ra8Err {
-    return fw_mem.vsource.addPaged(vs, obj_id, size_bytes, reader).code();
+pub fn ra8_vsource_add_paged(vs: *Ra8Vsource, read_fn: fw_mem.vsource.ReadFn, ctx: ?*anyopaque, base: u64, size_bytes: u64, out_id: *u32) Ra8Err {
+    return fw_mem.vsource.addPaged(vs, read_fn, ctx, base, size_bytes, out_id).code();
 }
 pub fn ra8_vsource_loader(ctx: ?*anyopaque, obj_id: u32, page_idx: u32, dst: ?[*]u8, page_bytes: u32) callconv(.c) Ra8Err {
     const vs: *const Ra8Vsource = @ptrCast(@alignCast(ctx orelse return null_ptr));

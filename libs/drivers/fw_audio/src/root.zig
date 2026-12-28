@@ -5,10 +5,10 @@
 //! Preserves the 5 `fw_audio_*` C-ABI symbols needed by untouched `ra8_hal` tests
 //! while exposing the native Zig audio facade and memory source directly.
 
-pub const core = @import("internal/root.zig");
+pub const core = abi_types.core;
 pub const facade = @import("fw_audio.zig");
 pub const source_memory = @import("source_memory.zig");
-pub const abi_types = @import("abi_types.zig");
+pub const abi_types = @import("audio_abi_types");
 
 pub const Frame = core.Frame;
 pub const Info = core.Info;

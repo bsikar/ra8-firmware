@@ -135,7 +135,7 @@ pub fn ra8_dfu_set_bundle_hooks(crypto: ?*const Ra8DfuBundleCrypto, pubkey_handl
     return ra8_dfu.abi.ra8_dfu_set_bundle_hooks(@ptrCast(@alignCast(crypto)), pubkey_handle, @ptrCast(@alignCast(rollback)));
 }
 pub fn testCorruptCopy(copy_idx: u8, raw32: [*]const u8) Ra8Err {
-    return ra8_dfu.boot_state_api.testCorruptCopy(copy_idx, raw32);
+    return ra8_dfu.boot_state_api.testCorruptCopy(copy_idx, @ptrCast(raw32));
 }
 pub const testResetStore = ra8_dfu.boot_state_api.testResetStore;
 

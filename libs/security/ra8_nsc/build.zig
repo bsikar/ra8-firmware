@@ -59,7 +59,13 @@ pub fn build(b: *std.Build) void {
     nsc_opts.addOption(bool, "full_nsc_surface", full_nsc_surface);
     nsc_opts.addOption([]const []const u8, "modules", &all_modules);
 
-    const nsc_module = b.addModule("ra8_nsc", .{
+    _ = b.addModule("ra8_nsc", .{
+        .imports = &.{.{ .name = "fw_core", .module = fw_core_mod }},
+        .root_source_file = b.path("src/ra8_nsc.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const nsc_module = b.createModule(.{
         .imports = nsc_imports,
         .root_source_file = b.path("src/root.zig"),
         .target = target,

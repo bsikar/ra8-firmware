@@ -175,3 +175,4 @@ test "usb facade exposes cdc, device, and composite namespaces" {
     try std.testing.expect(@hasDecl(device, "attach"));
     try std.testing.expect(@hasDecl(composite, "step"));
 }
+pub const PaudFormat = @import("../internal/usb_paud.zig").Format;

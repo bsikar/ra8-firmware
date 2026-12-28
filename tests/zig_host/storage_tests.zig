@@ -46,29 +46,6 @@ const specs = [_]SuiteSpec{
     .{ .name = "test_ra8_fs_fat_file_open_cov", .root_source = "storage/tests/ra8_fs_fat_file_open_cov.zig" },
 };
 
-fn createCompatModule(b: *std.Build, ctx: special.SpecialContext) *std.Build.Module {
-    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const host_common_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_common_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const compat_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/storage_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-        .link_libc = true,
-    });
-    compat_mod.addImport("host_common_api", host_common_mod);
-    compat_mod.addImport("ra8_sdmmc_spi", ctx.bundle.zig_archives.sdmmc_mod);
-    compat_mod.addImport("fw_ftl", workspace.dependency(b, "fw_ftl", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ftl"));
-    compat_mod.addImport("ra8_regs", ra8_regs_mod);
-    return compat_mod;
-}
-
 pub fn wireSpecList(
     b: *std.Build,
     ctx: special.SpecialContext,
@@ -83,7 +60,8 @@ pub fn wireSpecList(
     }
     if (!wanted_any) return 0;
 
-    const compat_mod = createCompatModule(b, ctx);
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
+    const fw_ftl_mod = workspace.dependency(b, "fw_ftl", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ftl");
     var count: usize = 0;
 
     for (list) |spec| {
@@ -96,9 +74,12 @@ pub fn wireSpecList(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("storage_api", compat_mod);
         test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs.root_module);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        test_mod.addImport("ra8_regs", ra8_regs_mod);
+        test_mod.addImport("fw_ftl", fw_ftl_mod);
+        test_mod.addImport("ra8_sdmmc_spi", ctx.bundle.zig_archives.sdmmc_mod);
+        test_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

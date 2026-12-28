@@ -14,8 +14,8 @@ pub const Transport = types.Transport;
 pub const Stats = types.Stats;
 pub const Mac = types.Mac;
 pub const FwVersion = types.FwVersion;
-pub const ApInfo = types.ApInfo;
-pub const StaCfg = types.StaCfg;
+pub const ApInfo = rpc_types.ApInfo;
+pub const StaCfg = rpc_types.StaCfg;
 pub const Event = types.Event;
 pub const Fault = types.Fault;
 

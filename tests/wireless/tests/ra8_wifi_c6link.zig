@@ -14,11 +14,11 @@ const fw_err = fw_core.err;
 
 const FwWifiC6link = @typeInfo(@typeInfo(@typeInfo(
     @TypeOf(fw_wifi.c6link.fw_wifi_c6link_setup),
-).@"fn".params[0].type.?).optional.child).pointer.child;
+).@"fn".param_types[0].?).optional.child).pointer.child;
 
 const FwWifiC6linkCfg = @typeInfo(@typeInfo(@typeInfo(
     @TypeOf(fw_wifi.c6link.fw_wifi_c6link_setup),
-).@"fn".params[1].type.?).optional.child).pointer.child;
+).@"fn".param_types[1].?).optional.child).pointer.child;
 
 const test_arena: usize = 4096;
 const test_ip: u32 = 0xC0A80164; // 192.168.1.100

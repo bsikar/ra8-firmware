@@ -44,11 +44,11 @@ fn fwArenaCarveAll(arena: ?*FwArena, slots: ?[*]const FwArenaSlot, count: u32) e
     const ptr = slots orelse return err.null_ptr;
     return fw_mem.arena.carveAll(self, ptr[0..count]).code();
 }
-fn fwArenaCarveRemaining(arena: ?*FwArena, alignment: u32, min_bytes: u32, out_ptr: ?*?*anyopaque, out_bytes: ?*u32) err.Err {
+fn fwArenaCarveRemaining(arena: ?*FwArena, alignment: u32, out_ptr: ?*?*anyopaque, out_bytes: ?*u32) err.Err {
     const self = arena orelse return err.null_ptr;
     const dst = out_ptr orelse return err.null_ptr;
     const size_dst = out_bytes orelse return err.null_ptr;
-    return fw_mem.arena.carveRemaining(self, alignment, min_bytes, dst, size_dst).code();
+    return fw_mem.arena.carveRemaining(self, alignment, dst, size_dst).code();
 }
 
 const t_region_bytes: u32 = 4096;
@@ -123,10 +123,10 @@ test "arena carve_all fills a workspace" {
     var scratch: ?*anyopaque = null;
     var trailer: ?*anyopaque = null;
     const slots = [_]FwArenaSlot{
-        .{ .bytes = 100, .@"align" = 4, .out_ptr = &records },
-        .{ .bytes = 200, .@"align" = 32, .out_ptr = &tile },
-        .{ .bytes = 64, .@"align" = 8, .out_ptr = &scratch },
-        .{ .bytes = 1, .@"align" = 1, .out_ptr = &trailer },
+        .{ .bytes = 100, .alignment = 4, .out_ptr = &records },
+        .{ .bytes = 200, .alignment = 32, .out_ptr = &tile },
+        .{ .bytes = 64, .alignment = 8, .out_ptr = &scratch },
+        .{ .bytes = 1, .alignment = 1, .out_ptr = &trailer },
     };
     try std.testing.expectEqual(err.ok, fwArenaCarveAll(&a, &slots, slots.len));
 
@@ -154,16 +154,16 @@ test "arena carve_all is all-or-nothing" {
     var first: ?*anyopaque = null;
     var second: ?*anyopaque = null;
     const too_big = [_]FwArenaSlot{
-        .{ .bytes = 64, .@"align" = 8, .out_ptr = &first },
-        .{ .bytes = t_region_bytes, .@"align" = 8, .out_ptr = &second },
+        .{ .bytes = 64, .alignment = 8, .out_ptr = &first },
+        .{ .bytes = t_region_bytes, .alignment = 8, .out_ptr = &second },
     };
     try std.testing.expectEqual(err.no_mem, fwArenaCarveAll(&a, &too_big, too_big.len));
     try std.testing.expect(first == null);
     try std.testing.expect(second == null);
 
     const bad_align = [_]FwArenaSlot{
-        .{ .bytes = 64, .@"align" = 8, .out_ptr = &first },
-        .{ .bytes = 64, .@"align" = 6, .out_ptr = &second },
+        .{ .bytes = 64, .alignment = 8, .out_ptr = &first },
+        .{ .bytes = 64, .alignment = 6, .out_ptr = &second },
     };
     try std.testing.expectEqual(
         err.invalid_arg,
@@ -172,12 +172,12 @@ test "arena carve_all is all-or-nothing" {
     try std.testing.expect(first == null);
 
     const no_sink = [_]FwArenaSlot{
-        .{ .bytes = 64, .@"align" = 8, .out_ptr = null },
+        .{ .bytes = 64, .alignment = 8, .out_ptr = null },
     };
     try std.testing.expectEqual(err.null_ptr, fwArenaCarveAll(&a, &no_sink, no_sink.len));
 
     const zero_bytes = [_]FwArenaSlot{
-        .{ .bytes = 0, .@"align" = 8, .out_ptr = &first },
+        .{ .bytes = 0, .alignment = 8, .out_ptr = &first },
     };
     try std.testing.expectEqual(
         err.invalid_size,
@@ -185,7 +185,7 @@ test "arena carve_all is all-or-nothing" {
     );
 
     const one = [_]FwArenaSlot{
-        .{ .bytes = 8, .@"align" = 8, .out_ptr = &first },
+        .{ .bytes = 8, .alignment = 8, .out_ptr = &first },
     };
     try std.testing.expectEqual(err.null_ptr, fwArenaCarveAll(null, &one, one.len));
     try std.testing.expectEqual(err.null_ptr, fwArenaCarveAll(&a, null, 1));

@@ -51,32 +51,7 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const host_common_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const graphics_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/graphics_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    graphics_api_mod.addImport("host_common_api", host_common_api_mod);
-    graphics_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    graphics_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
-    graphics_api_mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
-    graphics_api_mod.addImport("fw_webp", ctx.bundle.zig_archives.fw_webp_mod);
-    graphics_api_mod.addImport("ra8_display_pal", workspace.dependency(b, "ra8_display_pal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_display_pal"));
-    graphics_api_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
-
-    const hal_ext_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
+    const ra8_display_pal_mod = workspace.dependency(b, "ra8_display_pal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_display_pal");
 
     var count: usize = 0;
 
@@ -90,9 +65,14 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("graphics_api", graphics_api_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
-        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
+        test_mod.addImport("ra8_regs", ra8_regs_mod);
+        test_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+        test_mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
+        test_mod.addImport("fw_webp", ctx.bundle.zig_archives.fw_webp_mod);
+        test_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
+        test_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
+        test_mod.addImport("ra8_display_pal", ra8_display_pal_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

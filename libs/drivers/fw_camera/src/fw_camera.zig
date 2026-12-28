@@ -3,8 +3,8 @@
 //!
 //! Typed Zig module root for `fw_camera` (zero `export fn` emissions).
 
-pub const core = @import("internal/root.zig");
-pub const abi_types = @import("abi_types.zig");
+pub const core = abi_types.core;
+pub const abi_types = @import("camera_abi_types");
 pub const camera = @import("camera.zig");
 pub const source_memory = @import("source_memory.zig");
 pub const codec_passthrough = @import("codec_passthrough.zig");

@@ -12,7 +12,7 @@ const vocab = fw_crypto.vocab;
 
 const DfuDecryptCrypto = @typeInfo(@typeInfo(@typeInfo(
     @TypeOf(ra8_rot.dfu_decrypt_api.ra8_dfu_decrypt_set_crypto),
-).@"fn".params[0].type.?).optional.child).pointer.child;
+).@"fn".param_types[0].?).optional.child).pointer.child;
 
 fn rotTrailerAfter(slot_base: ?*const anyopaque, body_len: u32) ?*const ra8_rot.rot.Trailer {
     return @ptrCast(@alignCast(ra8_rot.dfu_decrypt_api.ra8_dfu_enc_rot_trailer_after(slot_base, body_len)));
@@ -609,7 +609,7 @@ test "ra8_dfu_decrypt: custom crypto vtable override, fault zeroize, and reset t
         fn failAes(_: [*]const u8, _: [*]const u8, _: [*]const u8, _: [*]u8, _: u32) callconv(.c) fw_err.Err {
             return fw_err.hw_error;
         }
-        fn failSha(_: [*]const u8, _: u32, _: [*]u8) callconv(.c) fw_err.Err {
+        fn failSha(_: ?[*]const u8, _: u32, _: [*]u8) callconv(.c) fw_err.Err {
             return fw_err.hw_error;
         }
     };

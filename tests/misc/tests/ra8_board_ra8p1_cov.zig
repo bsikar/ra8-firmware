@@ -9,11 +9,11 @@ const err = fw_core.err;
 const board = @import("ra8_board_ra8p1");
 const soc = @import("ra8_regs");
 
-const IcuIrqCfg = @typeInfo(@typeInfo(@typeInfo(@FieldType(board.BoardHooks, "icu_configure_irq_pin")).optional.child).pointer.child).@"fn".params[1].type.?;
+const IcuIrqCfg = @typeInfo(@typeInfo(@typeInfo(@FieldType(board.BoardHooks, "icu_configure_irq_pin")).optional.child).pointer.child).@"fn".param_types[1].?;
 const IcuIrqCfgVal = @typeInfo(IcuIrqCfg).pointer.child;
-const SciCfgPtr = @typeInfo(@typeInfo(@typeInfo(@FieldType(board.BoardHooks, "sci_init")).optional.child).pointer.child).@"fn".params[1].type.?;
+const SciCfgPtr = @typeInfo(@typeInfo(@typeInfo(@FieldType(board.BoardHooks, "sci_init")).optional.child).pointer.child).@"fn".param_types[1].?;
 const SciCfgVal = @typeInfo(SciCfgPtr).pointer.child;
-const IsrHandler = @typeInfo(@typeInfo(@typeInfo(@FieldType(board.BoardHooks, "isr_register")).optional.child).pointer.child).@"fn".params[1].type.?;
+const IsrHandler = @typeInfo(@typeInfo(@typeInfo(@FieldType(board.BoardHooks, "isr_register")).optional.child).pointer.child).@"fn".param_types[1].?;
 
 const fixture_baud: u32 = 115200;
 const fixture_pclka_hz: u32 = 120000000;

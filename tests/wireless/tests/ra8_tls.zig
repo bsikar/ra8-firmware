@@ -65,8 +65,8 @@ fn loopBioRecv(
     return errCode(fw_err.ok);
 }
 
-fn makeLoopbackCfg() fw_tls.tls.cfg.Session {
-    var cfg: fw_tls.tls.cfg.Session = .{};
+fn makeLoopbackCfg() fw_tls.cfg.Session {
+    var cfg: fw_tls.cfg.Session = .{};
     cfg.transport.send = loopBioSend;
     cfg.transport.recv = loopBioRecv;
     cfg.transport.ctx = &loop;
@@ -94,7 +94,7 @@ test "session_open before global_init returns not_initialized" {
 test "session_open argument validation" {
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_global_init());
 
-    var s: ?*fw_tls.abi.Session = @ptrFromInt(0x1);
+    var s: ?*fw_tls.abi.Session = @ptrFromInt(@alignOf(fw_tls.abi.Session));
     const cfg = makeLoopbackCfg();
 
     try std.testing.expectEqual(errCode(fw_err.invalid_arg), fw_tls.abi.fw_tls_session_open(null, &cfg));
@@ -119,7 +119,7 @@ test "session pool exhaustion returns no_mem" {
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_global_init());
 
     const cfg = makeLoopbackCfg();
-    var sessions: [fw_tls.tls.vocab.Limits.max_sessions]?*fw_tls.abi.Session = @splat(null);
+    var sessions: [fw_tls.vocab.Limits.max_sessions]?*fw_tls.abi.Session = @splat(null);
     for (&sessions) |*slot| {
         try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_session_open(slot, &cfg));
         try std.testing.expect(slot.* != null);
@@ -271,7 +271,7 @@ test "tls MC/DC: handle_valid (session<base || session>=end)" {
     const below: ?*fw_tls.abi.Session = @ptrFromInt(handle_below);
     try std.testing.expectEqual(errCode(fw_err.invalid_arg), fw_tls.abi.fw_tls_session_close(below));
 
-    const above: ?*fw_tls.abi.Session = @ptrFromInt(std.math.maxInt(usize));
+    const above: ?*fw_tls.abi.Session = @ptrFromInt(std.math.maxInt(usize) & ~(@as(usize, @alignOf(fw_tls.abi.Session)) - 1));
     try std.testing.expectEqual(errCode(fw_err.invalid_arg), fw_tls.abi.fw_tls_session_close(above));
 
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_session_close(s));

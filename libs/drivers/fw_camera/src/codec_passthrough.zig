@@ -4,7 +4,7 @@
 //! Zero-copy JPEG passthrough codec: accepts only `k_ra8_camera_format_jpeg`
 //! and aliases the validated input view, never touching the output buffer.
 
-pub const abi = @import("abi_types.zig");
+pub const abi = @import("camera_abi_types");
 
 const core = abi.core;
 const err = abi.err;

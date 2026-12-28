@@ -49,32 +49,6 @@ const standard_specs = [_]SecurityTestSpec{
     .{ .name = "test_ra8_rsip_edge_cases", .root_source = "security/tests/ra8_rsip_edge_cases.zig" },
 };
 
-fn createCompatModule(b: *std.Build, ctx: special_tests.SpecialContext) *std.Build.Module {
-    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const host_common_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_common_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const compat_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/security_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-        .link_libc = true,
-    });
-    compat_mod.addImport("host_common_api", host_common_mod);
-    compat_mod.addImport("ra8_regs", ra8_regs_mod);
-    compat_mod.addImport("fw_keyboard", ctx.bundle.zig_archives.fw_keyboard_mod);
-    compat_mod.addImport("fw_secure_app", workspace.dependency(b, "fw_secure_app", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_secure_app"));
-    compat_mod.addImport("fw_crypto", workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto"));
-    compat_mod.addImport("ra8_rot", workspace.dependency(b, "ra8_rot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_rot"));
-    compat_mod.addImport("ra8_tz_secure_boot", workspace.dependency(b, "ra8_tz_secure_boot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_tz_secure_boot"));
-    return compat_mod;
-}
-
 pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     if (ctx.collect_names != null) {
         for (standard_specs) |spec| {
@@ -92,12 +66,12 @@ pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usiz
     }
     if (!wanted_any) return 0;
 
-    const compat_mod = createCompatModule(b, ctx);
-    const hal_ext_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
+    const fw_secure_app_mod = workspace.dependency(b, "fw_secure_app", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_secure_app");
+    const fw_crypto_mod = workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto");
+    const ra8_rot_mod = workspace.dependency(b, "ra8_rot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_rot");
+    const ra8_tz_secure_boot_mod = workspace.dependency(b, "ra8_tz_secure_boot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_tz_secure_boot");
+    const ra8_nsc_mod = workspace.dependency(b, "ra8_nsc", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_nsc");
     var count: usize = 0;
 
     for (standard_specs) |spec| {
@@ -111,8 +85,14 @@ pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usiz
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("security_api", compat_mod);
-        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
+        test_mod.addImport("ra8_regs", ra8_regs_mod);
+        test_mod.addImport("fw_keyboard", ctx.bundle.zig_archives.fw_keyboard_mod);
+        test_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
+        test_mod.addImport("fw_secure_app", fw_secure_app_mod);
+        test_mod.addImport("fw_crypto", fw_crypto_mod);
+        test_mod.addImport("ra8_rot", ra8_rot_mod);
+        test_mod.addImport("ra8_tz_secure_boot", ra8_tz_secure_boot_mod);
+        test_mod.addImport("ra8_nsc", ra8_nsc_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

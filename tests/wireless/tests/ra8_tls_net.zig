@@ -79,25 +79,25 @@ fn npBioRecv(
     return errCode(fw_err.ok);
 }
 
-fn makeNpCfg() fw_tls.tls.cfg.Session {
-    np_bio = .{ .mtu = @intCast(fw_tls.tls.vocab.Net.mtu_min) };
-    var cfg: fw_tls.tls.cfg.Session = .{};
+fn makeNpCfg() fw_tls.cfg.Session {
+    np_bio = .{ .mtu = @intCast(fw_tls.vocab.Net.mtu_min) };
+    var cfg: fw_tls.cfg.Session = .{};
     cfg.transport.send = npBioSend;
     cfg.transport.recv = npBioRecv;
     cfg.transport.ctx = &np_bio;
     cfg.server_name = "endpoint.test";
-    cfg.verify_mode = @intCast(fw_tls.tls.vocab.VerifyMode.optional);
+    cfg.verify_mode = fw_tls.vocab.VerifyMode.optional;
     return cfg;
 }
 
 test "mss_clamp: 128-byte MTU yields MSS 88" {
     var mss: u16 = u16_unset;
-    try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_mss_clamp(@intCast(fw_tls.tls.vocab.Net.mtu_min), &mss));
+    try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_mss_clamp(@intCast(fw_tls.vocab.Net.mtu_min), &mss));
     try std.testing.expectEqual(@as(u16, 88), mss);
 
     try std.testing.expectEqual(
         errCode(fw_err.invalid_arg),
-        fw_tls.abi.fw_tls_mss_clamp(@intCast(fw_tls.tls.vocab.Net.mtu_min), null),
+        fw_tls.abi.fw_tls_mss_clamp(@intCast(fw_tls.vocab.Net.mtu_min), null),
     );
 
     mss = 0;
@@ -129,7 +129,7 @@ test "get_cipher_suite/get_verify_result report the fake sentinels" {
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_handshake(s));
 
     var id: u16 = u16_unset;
-    var name: [fw_tls.tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
+    var name: [fw_tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_get_cipher_suite(s, &id, &name, name.len));
     try std.testing.expectEqual(@as(u16, 0), id);
     try std.testing.expectEqualStrings("off-target-loopback", std.mem.sliceTo(&name, 0));
@@ -154,7 +154,7 @@ test "get_cipher_suite MC/DC: (out_id||out_name||cap) NULL/zero guard" {
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_session_open(&s, &cfg));
 
     var id: u16 = conn_id_a;
-    var name: [fw_tls.tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
+    var name: [fw_tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_get_cipher_suite(s, &id, &name, name.len));
     try std.testing.expectEqual(
         errCode(fw_err.invalid_arg),
@@ -185,7 +185,7 @@ test "get_cipher_suite MC/DC: bounded name copy truncate vs terminate" {
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_get_cipher_suite(s, &id, &short, short.len));
     try std.testing.expectEqualStrings("off", std.mem.sliceTo(&short, 0));
 
-    var full: [fw_tls.tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
+    var full: [fw_tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_get_cipher_suite(s, &id, &full, full.len));
     try std.testing.expectEqualStrings("off-target-loopback", std.mem.sliceTo(&full, 0));
 
@@ -196,7 +196,7 @@ test "get_cipher_suite MC/DC: bounded name copy truncate vs terminate" {
 
 test "cipher/verify accessors reject uninit + bogus handle" {
     var id: u16 = conn_id_b;
-    var name: [fw_tls.tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
+    var name: [fw_tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
     var flags: u32 = conn_id_b;
 
     try std.testing.expectEqual(
@@ -243,7 +243,7 @@ test "tls handshake + one record over the ra8_net_pal frame ring" {
     try std.testing.expectEqualSlices(u8, &record, got[0..record.len]);
 
     var id: u16 = u16_unset;
-    var name: [fw_tls.tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
+    var name: [fw_tls.vocab.Limits.cipher_name_cap]u8 = @splat(0);
     var flags: u32 = u16_unset;
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_get_cipher_suite(s, &id, &name, name.len));
     try std.testing.expectEqual(errCode(fw_err.ok), fw_tls.abi.fw_tls_get_verify_result(s, &flags));

@@ -4,6 +4,7 @@
 //! Pure-Zig peripheral test types and constants for `tests/misc/tests/ra8_{lvd,smbus,ssie,ulpt,riic,io_*,port_constants,npu_quant}*.zig`.
 
 const err = @import("fw_core").err;
+const ra8_io = @import("ra8_io");
 pub const Ra8Err = err.Err;
 
 // ---- Error codes & host fake seams (re-exported from host_common_api) -----
@@ -162,17 +163,11 @@ pub const Ra8SciSpiCfg = extern struct {
 };
 
 // ---- ra8_io I2C / SPI bus handles (ra8_io_i2c_bus, ra8_io_spi_bus*) ----
-pub const Ra8IoI2cBusIface = opaque {};
-pub const Ra8IoI2cBus = extern struct {
-    iface: ?*const Ra8IoI2cBusIface = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8IoI2cBusIface = ra8_io.i2c_bus_mod.Iface;
+pub const Ra8IoI2cBus = ra8_io.i2c_bus_mod.Bus;
 
-pub const Ra8IoSpiBusIface = opaque {};
-pub const Ra8IoSpiBus = extern struct {
-    iface: ?*const Ra8IoSpiBusIface = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8IoSpiBusIface = ra8_io.spi_bus_mod.Iface;
+pub const Ra8IoSpiBus = ra8_io.spi_bus_mod.Bus;
 
 // ---- SMBus (ra8_smbus) ---------------------------------------------------
 pub const Ra8SmbusLimits = u16;

@@ -48,8 +48,8 @@ pub const bridge = struct {
     pub fn ra8_board_sw_init(sw_id: u8) u16 {
         return sym(fn (u8) callconv(.c) u16, "ra8_board_sw_init")(sw_id);
     }
-    pub fn ra8_board_sw_read(sw_id: u8, out_pressed: *u8) u16 {
-        return sym(fn (u8, *u8) callconv(.c) u16, "ra8_board_sw_read")(sw_id, out_pressed);
+    pub fn ra8_board_sw_read(sw_id: u8, out_pressed: ?*u8) u16 {
+        return sym(fn (u8, ?*u8) callconv(.c) u16, "ra8_board_sw_read")(sw_id, out_pressed);
     }
     pub fn ra8_board_touch_open(cfg: ?*const anyopaque) u16 {
         return sym(fn (?*const anyopaque) callconv(.c) u16, "ra8_board_touch_open")(cfg);
@@ -104,6 +104,9 @@ pub const bridge = struct {
     }
     pub fn ra8_board_get_hooks(out: ?*hooks_mod.BoardHooks) void {
         sym(fn (?*anyopaque) callconv(.c) void, "ra8_board_get_hooks")(out);
+    }
+    pub fn ra8_board_clock_profile_to_chip(module: clock_types.Module, out_chip: ?*clock_types.Module) clock_types.ErrCode {
+        return sym(fn (clock_types.Module, ?*clock_types.Module) callconv(.c) clock_types.ErrCode, "ra8_board_clock_profile_to_chip")(module, out_chip);
     }
     pub fn ra8_board_clock_profile_count(kind: u8) u8 {
         return sym(fn (u8) callconv(.c) u8, "ra8_board_clock_profile_count")(kind);

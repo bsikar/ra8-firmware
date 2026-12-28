@@ -697,6 +697,10 @@ comptime {
     exportCompat(@import("pdg.zig").ra8_pdg_set_delay, "ra8_pdg_set_delay", null);
     // pdm.zig
     exportCompat(@import("pdm.zig").ra8_pdm_configure, "ra8_pdm_configure", null);
+    exportCompat(@import("pdm.zig").ra8_pdm_start, "ra8_pdm_start", null);
+    exportCompat(@import("pdm.zig").ra8_pdm_read_enable, "ra8_pdm_read_enable", null);
+    exportCompat(@import("pdm.zig").ra8_pdm_stop, "ra8_pdm_stop", null);
+    exportCompat(@import("pdm.zig").ra8_pdm_read, "ra8_pdm_read", null);
     exportCompat(@import("pdm.zig").ra8_pdm_deinit, "ra8_pdm_deinit", null);
     exportCompat(@import("pdm.zig").ra8_pdm_init, "ra8_pdm_init", null);
     exportCompat(@import("pdm.zig").ra8_pdm_stream_disable, "ra8_pdm_stream_disable", null);

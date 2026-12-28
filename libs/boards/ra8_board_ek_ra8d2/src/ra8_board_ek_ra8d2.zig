@@ -8,6 +8,7 @@
 
 const bridge = @import("compat_exports.zig").bridge;
 const clock_types = @import("internal/clock_types.zig");
+const glcdc_pins = @import("internal/glcdc_pins.zig");
 const hooks_mod = @import("internal/hooks.zig");
 const gpt_types = @import("internal/gpt_types.zig");
 const pdm_mic = @import("internal/pdm_mic.zig");
@@ -40,6 +41,7 @@ pub const abi = struct {
     pub const ra8_board_shared_ram = bridge.ra8_board_shared_ram;
     pub const ra8_board_set_hooks = bridge.ra8_board_set_hooks;
     pub const ra8_board_get_hooks = bridge.ra8_board_get_hooks;
+    pub const ra8_board_ethernet_init = bridge.ra8_board_ethernet_init;
 };
 
 pub const BoardHooks = hooks_mod.BoardHooks;
@@ -103,6 +105,10 @@ pub const clock = struct {
 
     pub fn init(out_rates: ?*Rates) u16 {
         return abi.ra8_board_clocks_init(out_rates);
+    }
+
+    pub fn profileToChip(module: Module, out_chip: ?*Module) clock_types.ErrCode {
+        return bridge.ra8_board_clock_profile_to_chip(module, out_chip);
     }
 
     pub fn profileCount(kind: u8) u8 {
@@ -300,6 +306,11 @@ pub const switches = struct {
 };
 
 pub const panel = struct {
+    pub const GlcdcPinEntry = glcdc_pins.Entry;
+    pub const glcdc_rgb565_pins: []const glcdc_pins.Entry = &glcdc_pins.rgb565;
+    pub const glcdc_rgb666_pins: []const glcdc_pins.Entry = &glcdc_pins.rgb666;
+    pub const glcdc_rgb888_pins: []const glcdc_pins.Entry = &glcdc_pins.rgb888;
+
     pub fn glcdcInit(fmt: u8) u16 {
         return abi.ra8_board_glcdc_init(fmt);
     }

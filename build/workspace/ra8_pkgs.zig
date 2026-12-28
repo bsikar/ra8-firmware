@@ -366,14 +366,21 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
     opts.addOption(bool, "has_ek_ra8d2_panel", pb.opts.has_ek_ra8d2_panel orelse true);
     opts.addOption(bool, "full_nsc_surface", pb.opts.full_nsc_surface orelse true);
     opts.addOption([]const []const u8, "modules", &nsc_all_modules);
-    const nsc_mod = pb.addModule("ra8_nsc", .{
+    const fw_core_mod = pb.depMod("fw_core", "fw_core");
+    _ = pb.addModule("ra8_nsc", .{
+        .root_source_file = pb.path("src/ra8_nsc.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .imports = &.{.{ .name = "fw_core", .module = fw_core_mod }},
+    });
+    const nsc_lib_mod = pb.b.createModule(.{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
         .pic = if (pb.isFreestanding()) null else true,
         .unwind_tables = freeUnwind(pb),
         .imports = &.{
-            .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+            .{ .name = "fw_core", .module = fw_core_mod },
             .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
             .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
             .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
@@ -381,8 +388,8 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
             .{ .name = "fw_wdt_supervisor", .module = pb.depMod("fw_wdt_supervisor", "fw_wdt_supervisor") },
         },
     });
-    nsc_mod.addOptions("nsc_options", opts);
-    _ = pb.staticLib("ra8_nsc", nsc_mod, .{ .pic = false });
+    nsc_lib_mod.addOptions("nsc_options", opts);
+    _ = pb.staticLib("ra8_nsc", nsc_lib_mod, .{ .pic = false });
 
     const pubkey_prod = pb.opts.production_build orelse false;
     const key_opts = pb.b.addOptions();

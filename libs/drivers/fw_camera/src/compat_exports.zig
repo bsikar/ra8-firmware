@@ -11,7 +11,7 @@
 //! (or inject `CeuHooks`), delete this file and the forwarding aliases in
 //! `src/fw_camera.zig`.
 
-const abi_types = @import("abi_types.zig");
+const abi_types = @import("camera_abi_types");
 const err = abi_types.err;
 
 pub const CeuInitFn = *const fn (

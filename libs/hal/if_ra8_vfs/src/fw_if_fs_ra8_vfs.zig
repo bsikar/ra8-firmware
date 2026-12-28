@@ -109,15 +109,15 @@ pub const Config = extern struct {
 
 /// fw_fs_ra8_vfs_state_t, the caller-owned adapter context.
 pub const State = extern struct {
-    mount_name: [core.io_vfs_name_max]u8,
-    path_a: [core.full_path_cap]u8,
-    path_b: [core.full_path_cap]u8,
-    mount: ?*Mount,
-    directory_workspace_bytes: u32,
-    transaction_id: u32,
-    max_open_directories: u16,
-    directory_workspace_align: u8,
-    removable_media: bool,
+    mount_name: [core.io_vfs_name_max]u8 = @splat(0),
+    path_a: [core.full_path_cap]u8 = @splat(0),
+    path_b: [core.full_path_cap]u8 = @splat(0),
+    mount: ?*Mount = null,
+    directory_workspace_bytes: u32 = 0,
+    transaction_id: u32 = 0,
+    max_open_directories: u16 = 0,
+    directory_workspace_align: u8 = 0,
+    removable_media: bool = false,
 };
 
 // Pure-Zig DI seams below the adapter: default to direct Zig calls into

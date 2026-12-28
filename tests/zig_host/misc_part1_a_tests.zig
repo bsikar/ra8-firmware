@@ -8,28 +8,11 @@ const repo = @import("repo.zig");
 const workspace = @import("../../build/workspace/all.zig");
 const special = @import("special_tests.zig");
 
-pub const ra8p1_wrap_symbols = [_][]const u8{
-    "ra8_cgc_get_clock_hz",
-    "ra8_gpio_output_init",
-    "ra8_gpio_input_init",
-    "ra8_gpio_write",
-    "ra8_gpio_toggle",
-    "ra8_gpio_read",
-    "ra8_icu_configure_irq_pin",
-    "ra8_isr_register",
-    "ra8_pfs_route_peripheral",
-    "ra8_sci_init",
-    "ra8_sci_write_polling",
-    "ra8_sci_getc_polling",
-    "ra8_sci_flush",
-};
-
 pub const MiscSpec = struct {
     name: []const u8,
     root_source: []const u8,
-    needs_ra8p1_prefixed: bool = false,
+    is_ra8p1_board: bool = false,
     is_posix_raw: bool = false,
-    wrap_symbols: []const []const u8 = &.{},
 };
 
 const specs_a = [_]MiscSpec{
@@ -77,8 +60,7 @@ const specs_a = [_]MiscSpec{
     .{
         .name = "test_ra8_board_ra8p1_cov",
         .root_source = "misc/tests/ra8_board_ra8p1_cov.zig",
-        .needs_ra8p1_prefixed = true,
-        .wrap_symbols = &ra8p1_wrap_symbols,
+        .is_ra8p1_board = true,
     },
 };
 
@@ -100,42 +82,11 @@ pub fn wireMiscSpecs(
     const fw_camera_mod = workspace.dependency(b, "fw_camera", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_camera");
     const fw_ov5640_mod = workspace.dependency(b, "fw_ov5640", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ov5640");
     const fw_camera_io_mod = workspace.dependency(b, "fw_camera_io", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_camera_io");
-
-    const host_common_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
-
-    const misc_part1_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/misc_part1_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    misc_part1_api_mod.addImport("fw_ov5640", fw_ov5640_mod);
-    const support_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/support_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    support_api_mod.addImport("host_common_api", host_common_api_mod);
-    support_api_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link"));
-    misc_part1_api_mod.addImport("host_common_api", host_common_api_mod);
-    misc_part1_api_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
-    misc_part1_api_mod.addImport("support_api", support_api_mod);
-    misc_part1_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    misc_part1_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
-    misc_part1_api_mod.addImport("ra8_dfu", workspace.dependency(b, "ra8_dfu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_dfu"));
-
-    const misc_ra8p1_api_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "support/zig/misc_ra8p1_api.zig"),
-        .target = ctx.target,
-        .optimize = ctx.host_optimize,
-    });
-    misc_ra8p1_api_mod.addImport("host_common_api", host_common_api_mod);
-    misc_ra8p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    const fw_if_api_mod = workspace.dependency(b, "if", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_if_api");
+    const if_ra8_vfs_mod = workspace.dependency(b, "if_ra8_vfs", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("if_ra8_vfs");
+    const ra8_dfu_mod = workspace.dependency(b, "ra8_dfu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_dfu");
+    const fw_arch_armv8m_mod = workspace.dependency(b, "fw_arch_armv8m", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_arch_armv8m");
+    const ra8_board_ra8p1_dep = workspace.dependency(b, "ra8_board_ra8p1", .{ .target = ctx.target, .optimize = ctx.zig_optimize });
 
     var count: usize = 0;
     for (specs) |spec| {
@@ -149,38 +100,48 @@ pub fn wireMiscSpecs(
             .sanitize_c = .off,
         });
 
-        mod.addImport("misc_part1_api", misc_part1_api_mod);
-        mod.addImport("misc_ra8p1_api", misc_ra8p1_api_mod);
         mod.addImport("fw_camera", fw_camera_mod);
+        mod.addImport("fw_ov5640", fw_ov5640_mod);
         mod.addImport("fw_camera_io", fw_camera_io_mod);
         mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app.root_module);
         mod.addImport("ra8_devcfg", ctx.bundle.zig_archives.ra8_devcfg.root_module);
         mod.addImport("ra8_rot", ctx.bundle.zig_archives.ra8_rot.root_module);
-        mod.addImport("ra8_dfu_boot", ctx.bundle.zig_archives.ra8_dfu_boot.root_module);
+        mod.addImport("ra8_dfu", ra8_dfu_mod);
         mod.addImport("fw_bundle", ctx.bundle.zig_archives.fw_update_bundle);
         mod.addImport("fw_update_pipeline", ctx.bundle.zig_archives.fw_update_pipeline);
         mod.addImport("ra8_regs", ra8_regs_mod);
+        mod.addImport("fw_if_api", fw_if_api_mod);
+        mod.addImport("if_ra8_vfs", if_ra8_vfs_mod);
+        mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs_mod);
+        mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
+        mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+        mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
+        mod.addImport("ra8_posix", if (spec.is_posix_raw) ctx.bundle.zig_archives.ra8_posix_test_mod else ctx.bundle.zig_archives.ra8_posix_mod);
+        mod.addImport("fw_arch_armv8m", fw_arch_armv8m_mod);
+        mod.addImport("fw_os_host", ctx.bundle.fw_os_host_mod);
+        mod.addImport("fw_if_fs_root", ctx.bundle.fw_if_fs_root_mod);
+        mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
+        if (spec.is_ra8p1_board) {
+            mod.addImport("ra8_board_ra8p1", ra8_board_ra8p1_dep.module("ra8_board_ra8p1"));
+        }
 
-        if (spec.wrap_symbols.len > 0 or (spec.is_posix_raw and ctx.target.result.os.tag == .linux)) {
+        if (spec.is_posix_raw and ctx.target.result.os.tag == .linux) {
+            mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+            mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
+            mod.addImport("ra8_board_ek_ra8d2", ctx.bundle.zig_archives.ra8_board_ek_ra8d2_mod);
+            mod.addImport("ra8_test_mocks", ctx.bundle.ra8_test_mocks_mod);
             const test_obj = b.addObject(.{ .name = b.fmt("{s}_obj", .{spec.name}), .root_module = mod });
             const link_cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "cc" });
-            if (ctx.target.result.os.tag == .linux) {
-                link_cmd.addArgs(&.{ "-no-pie", "-Wl,--image-base=0x70000000" });
-            }
-            for (spec.wrap_symbols) |sym| link_cmd.addArg(b.fmt("-Wl,--wrap={s}", .{sym}));
-            if (spec.is_posix_raw and ctx.target.result.os.tag == .linux) {
-                link_cmd.addArg("-Wl,--wrap=close");
-            }
+            link_cmd.addArgs(&.{ "-no-pie", "-Wl,--image-base=0x70000000", "-Wl,--wrap=close" });
             link_cmd.addArg("-o");
             const out_bin = link_cmd.addOutputFileArg(spec.name);
             link_cmd.addArtifactArg(test_obj);
             link_cmd.addArtifactArg(ctx.bundle.fake_mmap_obj);
-            if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--start-group");
-            link_cmd.addArtifactArg(if (spec.is_posix_raw) ctx.bundle.zig_archives.ra8_posix_test else ctx.bundle.zig_archives.ra8_posix);
+            link_cmd.addArg("-Wl,--start-group");
+            link_cmd.addArtifactArg(ctx.bundle.zig_archives.ra8_posix_test);
             link_cmd.addArtifactArg(ctx.bundle.mocks_lib);
-            if (spec.needs_ra8p1_prefixed) link_cmd.addArtifactArg(ctx.bundle.zig_archives.board_ra8p1_prefixed);
             for (ctx.bundle.zig_archives.standard) |archive| link_cmd.addArtifactArg(archive);
-            if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--end-group");
+            link_cmd.addArg("-Wl,--end-group");
             link_cmd.addArg("-lm");
             ctx.build_step.dependOn(&link_cmd.step);
             const run_cmd = std.Build.Step.Run.create(b, b.fmt("run {s}", .{spec.name}));
@@ -194,12 +155,14 @@ pub fn wireMiscSpecs(
                 .use_lld = true,
             });
             if (std.mem.eql(u8, spec.name, "test_fw_if_fs")) {
-                exe.root_module.linkLibrary(ctx.bundle.support_fw_if_fs);
                 exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_posix);
-            } else if (std.mem.eql(u8, spec.name, "test_fw_os")) {
-                exe.root_module.linkLibrary(ctx.bundle.support_fw_os);
             }
-            ctx.bundle.attach(exe, ctx.target);
+            if (spec.is_ra8p1_board) {
+                exe.root_module.linkLibrary(ra8_board_ra8p1_dep.artifact("ra8_board_ra8p1"));
+                ctx.bundle.attachWithout(exe, ctx.target, "ra8_board_ek_ra8d2");
+            } else {
+                ctx.bundle.attach(exe, ctx.target);
+            }
             if (std.mem.eql(u8, spec.name, "test_ra8_board_ek_ra8d2_camera_seam")) {
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_riic");
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_as_ops");
@@ -207,7 +170,6 @@ pub fn wireMiscSpecs(
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_i3c");
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_as_ops");
             }
-            if (spec.needs_ra8p1_prefixed) exe.root_module.linkLibrary(ctx.bundle.zig_archives.board_ra8p1_prefixed);
             ctx.build_step.dependOn(&exe.step);
             ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
         }
