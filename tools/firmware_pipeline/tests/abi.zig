@@ -9,11 +9,11 @@ const c = adapter.c;
 
 test "firmware_pipeline_analyze ABI contract and unchanged outputs on error" {
     const input = [_]u8{ 0, 0xff, 7 };
-    var config: c.firmware_pipeline_config_t = .{
+    var config: c.Config = .{
         .abi_version = c.k_firmware_pipeline_abi_version,
         .reserved0 = 0,
     };
-    var result: c.firmware_pipeline_result_t = undefined;
+    var result: c.Result = undefined;
     @memset(std.mem.asBytes(&result), 0xa5);
 
     try std.testing.expectEqual(

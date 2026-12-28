@@ -41,8 +41,8 @@ fn buildFat16Bpb(sector: *[k_block_size]u8) void {
     sector[511] = 0xAA;
 }
 
-fn mountImage(image_out: []const u8, h: *host.Host, mount: *?*fw_fs.Mount) bool {
-    if (!host.begin(image_out, k_blocks_fat16, k_block_size, h)) return false;
+fn mountImage(io: std.Io, image_out: []const u8, h: *host.Host, mount: *?*fw_fs.Mount) bool {
+    if (!host.begin(io, image_out, k_blocks_fat16, k_block_size, h)) return false;
     var sector: [k_block_size]u8 = undefined;
     buildFat16Bpb(&sector);
     if (!host.seed(h, &sector)) {
@@ -64,64 +64,65 @@ fn finishImage(h: *host.Host, mount: *fw_fs.Mount) bool {
     return host.commit(h);
 }
 
-fn runBlank(image_out: []const u8) u8 {
+fn runBlank(io: std.Io, image_out: []const u8) u8 {
     var h: host.Host = .{};
     var mount: ?*fw_fs.Mount = null;
-    if (!mountImage(image_out, &h, &mount) or !finishImage(&h, mount.?)) {
-        host.diag("mkfontimg: blank image generation failed; destination preserved\n");
+    if (!mountImage(io, image_out, &h, &mount) or !finishImage(&h, mount.?)) {
+        host.diag(io, "mkfontimg: blank image generation failed; destination preserved\n");
         return 1;
     }
-    host.diag("mkfontimg: wrote ");
-    host.diag(image_out);
-    host.diag(" (blank FAT16, no font)\n");
+    host.diag(io, "mkfontimg: wrote ");
+    host.diag(io, image_out);
+    host.diag(io, " (blank FAT16, no font)\n");
     return 0;
 }
 
-fn runFont(font_in: [:0]const u8, image_out: []const u8, card_name: [:0]const u8) u8 {
+fn runFont(io: std.Io, font_in: []const u8, image_out: []const u8, card_name: [:0]const u8) u8 {
     var h: host.Host = .{};
     var mount: ?*fw_fs.Mount = null;
-    if (!mountImage(image_out, &h, &mount)) {
-        host.diag("mkfontimg: cannot create or mount safe output\n");
+    if (!mountImage(io, image_out, &h, &mount)) {
+        host.diag(io, "mkfontimg: cannot create or mount safe output\n");
         return 1;
     }
     var font_bytes: u64 = 0;
-    if (!host.copy(&h, mount.?, font_in.ptr, card_name.ptr, k_font_min_bytes, k_font_cap, &font_bytes)) {
+    if (!host.copy(&h, mount.?, font_in, card_name, k_font_min_bytes, k_font_cap, &font_bytes)) {
         _ = fw_fs.abi.ra8_fs_unmount(mount.?);
         host.abort(&h);
-        host.diag("mkfontimg: font changed, is invalid, or could not be copied exactly: ");
-        host.diag(font_in);
-        host.diag("\n");
+        host.diag(io, "mkfontimg: font changed, is invalid, or could not be copied exactly: ");
+        host.diag(io, font_in);
+        host.diag(io, "\n");
         return 1;
     }
     if (!finishImage(&h, mount.?)) {
-        host.diag("mkfontimg: publication failed; destination preserved\n");
+        host.diag(io, "mkfontimg: publication failed; destination preserved\n");
         return 1;
     }
-    host.diag("mkfontimg: wrote ");
-    host.diag(image_out);
-    host.diag(" (");
-    host.diag(card_name);
-    host.diag(" = ");
-    host.diagU64(font_bytes);
-    host.diag(" bytes)\n");
+    host.diag(io, "mkfontimg: wrote ");
+    host.diag(io, image_out);
+    host.diag(io, " (");
+    host.diag(io, card_name);
+    host.diag(io, " = ");
+    host.diagU64(io, font_bytes);
+    host.diag(io, " bytes)\n");
     return 0;
 }
 
 pub fn main(init: std.process.Init) !u8 {
+    const io = init.io;
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--blank")) {
         if (args.len != 3) {
-            host.diag("usage: mkfontimg --blank <image-out>\n");
+            host.diag(io, "usage: mkfontimg --blank <image-out>\n");
             return 2;
         }
-        return runBlank(args[2]);
+        return runBlank(io, args[2]);
     }
     if (args.len < 3 or args.len > 4) {
-        host.diag("usage: mkfontimg <font-in> <image-out> [dest-name]\n");
+        host.diag(io, "usage: mkfontimg <font-in> <image-out> [dest-name]\n");
         return 2;
     }
     const card_name: [:0]const u8 = if (args.len == 4) args[3] else "FONT.OTF";
-    return runFont(args[1], args[2], card_name);
+    return runFont(io, args[1], args[2], card_name);
 }
 
 test "mkfontimg buildFat16Bpb encodes canonical FAT16 boot sector fields and 0x55AA signature" {

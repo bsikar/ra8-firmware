@@ -9,11 +9,11 @@ const io = @import("io");
 const io_types = io.types;
 
 extern fn firmware_pipeline_analyze(
-    config: ?*const c.firmware_pipeline_config_t,
+    config: ?*const c.Config,
     data: ?[*]const u8,
     size: usize,
-    out_result: ?*c.firmware_pipeline_result_t,
-) callconv(.c) c.firmware_pipeline_status_t;
+    out_result: ?*c.Result,
+) callconv(.c) c.Status;
 
 fn fail(message: []const u8) u8 {
     std.debug.print("firmware_pipeline: {s}\n", .{message});
@@ -28,19 +28,19 @@ pub fn main(init: std.process.Init) u8 {
     }
 
     const ops = io.priv_firmware_pipeline_host_io();
-    var image: io_types.firmware_pipeline_image_t = .{};
-    if (io.priv_firmware_pipeline_read_image(ops, arguments[1].ptr, &image) != io_types.k_firmware_pipeline_io_ok) {
+    var image: io_types.Image = .{};
+    if (io.priv_firmware_pipeline_read_image(ops, arguments[1], &image) != io_types.k_firmware_pipeline_io_ok) {
         return fail("cannot read bounded input");
     }
     defer io.priv_firmware_pipeline_release_image(ops, &image);
 
-    const config = c.firmware_pipeline_config_t{
+    const config = c.Config{
         .abi_version = c.k_firmware_pipeline_abi_version,
         .reserved0 = 0,
     };
     var placeholder: u8 = 0;
     const data: [*]const u8 = image.bytes orelse @ptrCast(&placeholder);
-    var result = std.mem.zeroes(c.firmware_pipeline_result_t);
+    var result = std.mem.zeroes(c.Result);
     const status = firmware_pipeline_analyze(&config, data, image.size, &result);
     if (status != c.k_firmware_pipeline_ok) {
         return fail(if (status == c.k_firmware_pipeline_empty_image)

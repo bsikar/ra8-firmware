@@ -3,22 +3,22 @@
 //!
 //! Bounded image acquisition types shared between `firmware_pipeline_io` and CLI entry points.
 
-pub const firmware_pipeline_io_status_t = u8;
-pub const k_firmware_pipeline_io_ok: firmware_pipeline_io_status_t = 0;
-pub const k_firmware_pipeline_io_failed: firmware_pipeline_io_status_t = 2;
+pub const IoStatus = u8;
+pub const k_firmware_pipeline_io_ok: IoStatus = 0;
+pub const k_firmware_pipeline_io_failed: IoStatus = 2;
 
-pub const firmware_pipeline_image_t = extern struct {
+pub const Image = struct {
     bytes: ?[*]u8 = null,
     size: usize = 0,
 };
 
-pub const firmware_pipeline_io_ops_t = extern struct {
+pub const IoOps = struct {
     context: ?*anyopaque = null,
-    open: ?*const fn (?*anyopaque, ?[*:0]const u8) callconv(.c) ?*anyopaque = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, i64, i32) callconv(.c) i32 = null,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) i64 = null,
-    allocate: ?*const fn (?*anyopaque, usize) callconv(.c) ?*anyopaque = null,
-    read: ?*const fn (?*anyopaque, ?*anyopaque, usize, ?*anyopaque) callconv(.c) usize = null,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) i32 = null,
-    release: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void = null,
+    open: ?*const fn (?*anyopaque, []const u8) ?*anyopaque = null,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, i64, i32) i32 = null,
+    tell: ?*const fn (?*anyopaque, ?*anyopaque) i64 = null,
+    allocate: ?*const fn (?*anyopaque, usize) ?*anyopaque = null,
+    read: ?*const fn (?*anyopaque, ?*anyopaque, usize, ?*anyopaque) usize = null,
+    close: ?*const fn (?*anyopaque, ?*anyopaque) i32 = null,
+    release: ?*const fn (?*anyopaque, ?*anyopaque) void = null,
 };

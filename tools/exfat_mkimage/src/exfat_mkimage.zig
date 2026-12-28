@@ -3,48 +3,49 @@
 //!
 //! Build an atomic deterministic exFAT showcase image through `fw_fs`.
 
+const builtin = @import("builtin");
 const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_fs = @import("fw_fs");
 
 const err = fw_core.err;
 
-const FormatOpts = extern struct {
-    type: u8,
-    label: ?[*:0]const u8 = null,
-    sectors_per_cluster: u8 = 0,
-};
-
-extern fn ra8_fs_format(backend: *const fw_fs.Backend, opts: *const FormatOpts) callconv(.c) err.ra8_err_t;
-extern fn ra8_fs_mkdir(handle: *fw_fs.Mount, path: [*:0]const u8) callconv(.c) err.ra8_err_t;
-
 const k_mk_block_size: u32 = 512;
 const k_mk_block_count: u32 = 131072;
 const k_mk_payload: u32 = 32;
 const k_mk_alphabet: u32 = 26;
-const k_mk_path_cap: usize = 4096;
 const k_mk_name_cap: usize = 256;
 const k_mk_temp_attempts: u32 = 128;
-const k_mk_create_mode: std.c.mode_t = 0o666;
 
 const MkDisk = struct {
+    io: std.Io,
+    file: std.Io.File,
     block_count: u64,
     block_size: u32,
-    fd: c_int,
     io_failed: bool = false,
 };
 
 const MkOutput = struct {
     final_name: [k_mk_name_cap]u8 = @splat(0),
+    final_len: usize = 0,
     temp_name: [k_mk_name_cap]u8 = @splat(0),
-    directory_fd: c_int = -1,
-    image_fd: c_int = -1,
+    temp_len: usize = 0,
+    directory: ?std.Io.Dir = null,
+    image: ?std.Io.File = null,
     temp_exists: bool = false,
+
+    fn finalName(self: *const MkOutput) []const u8 {
+        return self.final_name[0..self.final_len];
+    }
+
+    fn tempName(self: *const MkOutput) []const u8 {
+        return self.temp_name[0..self.temp_len];
+    }
 };
 
 const MkEntry = struct {
-    path: [*:0]const u8,
-    meaning: [*:0]const u8,
+    path: [:0]const u8,
+    meaning: []const u8,
     is_dir: bool,
 };
 
@@ -58,47 +59,27 @@ const s_entries = [_]MkEntry{
     .{ .path = "/README.txt", .meaning = "plain ASCII control", .is_dir = false },
 };
 
-fn internalLog(fd: c_int, text: []const u8) void {
-    var offset: usize = 0;
-    while (offset < text.len) {
-        const n = std.c.write(fd, text.ptr + offset, text.len - offset);
-        if (n < 0 and std.c._errno().* == @backingInt(std.c.E.INTR)) continue;
-        if (n <= 0) return;
-        offset += @intCast(n);
-    }
+fn internalLog(io: std.Io, file: std.Io.File, text: []const u8) void {
+    file.writeStreamingAll(io, text) catch {};
 }
 
-fn internalLogU64(fd: c_int, value: u64) void {
+fn internalLogU64(io: std.Io, file: std.Io.File, value: u64) void {
     var buf: [32]u8 = undefined;
     const s = std.fmt.bufPrint(&buf, "{d}", .{value}) catch return;
-    internalLog(fd, s);
+    internalLog(io, file, s);
 }
 
-fn preadExact(fd: c_int, offset: u64, bytes: [*]u8, length: usize) bool {
+fn preadExact(io: std.Io, file: std.Io.File, offset: u64, bytes: [*]u8, length: usize) bool {
     const max_i64: u64 = @intCast(std.math.maxInt(i64));
     if (offset > max_i64 or length > (max_i64 - offset)) return false;
-    var done: usize = 0;
-    while (done < length) {
-        const req = @min(length - done, @as(usize, @intCast(std.math.maxInt(isize))));
-        const got = std.c.pread(fd, bytes + done, req, @intCast(offset + done));
-        if (got < 0 and std.c._errno().* == @backingInt(std.c.E.INTR)) continue;
-        if (got <= 0) return false;
-        done += @intCast(got);
-    }
-    return true;
+    const got = file.readPositionalAll(io, bytes[0..length], offset) catch return false;
+    return got == length;
 }
 
-fn pwriteExact(fd: c_int, offset: u64, bytes: [*]const u8, length: usize) bool {
+fn pwriteExact(io: std.Io, file: std.Io.File, offset: u64, bytes: [*]const u8, length: usize) bool {
     const max_i64: u64 = @intCast(std.math.maxInt(i64));
     if (offset > max_i64 or length > (max_i64 - offset)) return false;
-    var done: usize = 0;
-    while (done < length) {
-        const req = @min(length - done, @as(usize, @intCast(std.math.maxInt(isize))));
-        const put = std.c.pwrite(fd, bytes + done, req, @intCast(offset + done));
-        if (put < 0 and std.c._errno().* == @backingInt(std.c.E.INTR)) continue;
-        if (put <= 0) return false;
-        done += @intCast(put);
-    }
+    file.writePositionalAll(io, bytes[0..length], offset) catch return false;
     return true;
 }
 
@@ -117,168 +98,201 @@ fn blockRange(disk: *const MkDisk, lba: u64, count: u32, out_offset: *u64, out_b
     return true;
 }
 
-fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]u8) callconv(.c) err.ra8_err_t {
+fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]u8) callconv(.c) err.Err {
     const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
     if (disk.io_failed) return err.k_ra8_err_out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
     if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
-    if (!preadExact(disk.fd, offset, buffer, bytes)) {
+    if (!preadExact(disk.io, disk.file, offset, buffer, bytes)) {
         disk.io_failed = true;
         return err.k_ra8_fail;
     }
     return err.k_ra8_ok;
 }
 
-fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]const u8) callconv(.c) err.ra8_err_t {
+fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]const u8) callconv(.c) err.Err {
     const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
     if (disk.io_failed) return err.k_ra8_err_out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
     if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
-    if (!pwriteExact(disk.fd, offset, buffer, bytes)) {
+    if (!pwriteExact(disk.io, disk.file, offset, buffer, bytes)) {
         disk.io_failed = true;
         return err.k_ra8_fail;
     }
     return err.k_ra8_ok;
 }
 
-fn diskCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) err.ra8_err_t {
+fn diskCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) err.Err {
     const disk: *const MkDisk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_null_ptr));
     block_count.* = disk.block_count;
     block_size.* = disk.block_size;
     return err.k_ra8_ok;
 }
 
-fn splitOutput(path: []const u8, parent: *[k_mk_path_cap]u8, leaf: *[k_mk_name_cap]u8) bool {
-    if (path.len == 0) return false;
+const SplitPath = struct {
+    parent: []const u8,
+    leaf: []const u8,
+};
+
+fn splitOutput(path: []const u8) ?SplitPath {
+    if (path.len == 0) return null;
     const slash_idx = std.mem.lastIndexOfScalar(u8, path, '/');
     const parent_slice: []const u8 = if (slash_idx) |idx| (if (idx == 0) "/" else path[0..idx]) else ".";
     const leaf_slice: []const u8 = if (slash_idx) |idx| path[idx + 1 ..] else path;
-    if (leaf_slice.len == 0 or leaf_slice.len >= k_mk_name_cap or parent_slice.len >= k_mk_path_cap) return false;
-    if (std.mem.eql(u8, leaf_slice, ".") or std.mem.eql(u8, leaf_slice, "..")) return false;
-    @memcpy(parent[0..parent_slice.len], parent_slice);
-    parent[parent_slice.len] = 0;
-    @memcpy(leaf[0..leaf_slice.len], leaf_slice);
-    leaf[leaf_slice.len] = 0;
-    return true;
+    if (leaf_slice.len == 0 or leaf_slice.len >= k_mk_name_cap) return null;
+    if (std.mem.eql(u8, leaf_slice, ".") or std.mem.eql(u8, leaf_slice, "..")) return null;
+    return .{ .parent = parent_slice, .leaf = leaf_slice };
 }
 
-fn outputBegin(path: []const u8, output: *MkOutput) bool {
+fn outputBegin(io: std.Io, path: []const u8, output: *MkOutput) bool {
     output.* = .{};
-    var parent: [k_mk_path_cap]u8 = @splat(0);
-    if (!splitOutput(path, &parent, &output.final_name)) return false;
+    const parts = splitOutput(path) orelse return false;
+    @memcpy(output.final_name[0..parts.leaf.len], parts.leaf);
+    output.final_len = parts.leaf.len;
 
-    const dir_flags = std.c.O{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true, .NOFOLLOW = true };
-    output.directory_fd = std.c.open(@ptrCast(&parent), dir_flags);
-    if (output.directory_fd < 0) return false;
+    const dir = std.Io.Dir.cwd().openDir(io, parts.parent, .{
+        .iterate = true,
+        .follow_symlinks = false,
+    }) catch return false;
+    output.directory = dir;
 
-    const pid: u64 = @intCast(std.c.getpid());
-    const file_flags = std.c.O{ .ACCMODE = .RDWR, .CREAT = true, .EXCL = true, .CLOEXEC = true, .NOFOLLOW = true };
+    var nonce: u64 = 0;
+    io.random(std.mem.asBytes(&nonce));
     var attempt: u32 = 0;
     while (attempt < k_mk_temp_attempts) : (attempt += 1) {
-        const written = std.fmt.bufPrint(&output.temp_name, ".exfat_mkimage.tmp.{d}.{d}", .{ pid, attempt }) catch break;
-        if (written.len >= k_mk_name_cap) break;
-        output.temp_name[written.len] = 0;
-        output.image_fd = std.c.openat(output.directory_fd, @ptrCast(&output.temp_name), file_flags, k_mk_create_mode);
-        if (output.image_fd >= 0 or std.c._errno().* != @backingInt(std.c.E.EXIST)) break;
+        const written = std.fmt.bufPrint(&output.temp_name, ".exfat_mkimage.tmp.{x}.{d}", .{ nonce, attempt }) catch break;
+        output.temp_len = written.len;
+        const created = dir.createFile(io, written, .{
+            .read = true,
+            .exclusive = true,
+        }) catch |open_err| {
+            if (open_err == error.PathAlreadyExists) continue;
+            break;
+        };
+        output.image = created;
+        output.temp_exists = true;
+        break;
     }
-    if (output.image_fd < 0) {
-        _ = std.c.close(output.directory_fd);
-        output.directory_fd = -1;
+    const img = output.image orelse {
+        outputAbort(io, output);
         return false;
-    }
-    output.temp_exists = true;
+    };
+
     const bytes: u64 = @as(u64, k_mk_block_count) * @as(u64, k_mk_block_size);
-    if (std.c.ftruncate(output.image_fd, @intCast(bytes)) != 0) {
-        _ = std.c.close(output.image_fd);
-        output.image_fd = -1;
-        _ = std.c.unlinkat(output.directory_fd, @ptrCast(&output.temp_name), 0);
-        output.temp_exists = false;
-        _ = std.c.close(output.directory_fd);
-        output.directory_fd = -1;
+    img.setLength(io, bytes) catch {
+        outputAbort(io, output);
         return false;
-    }
+    };
     return true;
 }
 
-fn outputAbort(output: *MkOutput) void {
-    if (output.image_fd >= 0) {
-        _ = std.c.close(output.image_fd);
-        output.image_fd = -1;
+fn outputAbort(io: std.Io, output: *MkOutput) void {
+    if (output.image) |img| {
+        img.close(io);
+        output.image = null;
     }
-    if (output.temp_exists and output.directory_fd >= 0) {
-        _ = std.c.unlinkat(output.directory_fd, @ptrCast(&output.temp_name), 0);
+    if (output.temp_exists) {
+        if (output.directory) |dir| {
+            dir.deleteFile(io, output.tempName()) catch {};
+        }
         output.temp_exists = false;
     }
-    if (output.directory_fd >= 0) {
-        _ = std.c.close(output.directory_fd);
-        output.directory_fd = -1;
+    if (output.directory) |dir| {
+        dir.close(io);
+        output.directory = null;
     }
 }
 
-fn outputCommit(output: *MkOutput) bool {
-    var ok = std.c.fsync(output.image_fd) == 0;
-    if (std.c.close(output.image_fd) != 0) ok = false;
-    output.image_fd = -1;
-    if (ok and std.c.renameat(output.directory_fd, @ptrCast(&output.temp_name), output.directory_fd, @ptrCast(&output.final_name)) == 0) {
-        output.temp_exists = false;
-        if (std.c.fsync(output.directory_fd) != 0) ok = false;
-    } else {
+fn outputCommit(io: std.Io, output: *MkOutput) bool {
+    const img = output.image orelse {
+        outputAbort(io, output);
+        return false;
+    };
+    const dir = output.directory orelse {
+        outputAbort(io, output);
+        return false;
+    };
+    var ok = true;
+    img.sync(io) catch {
         ok = false;
+    };
+    img.close(io);
+    output.image = null;
+
+    if (ok) {
+        dir.rename(output.tempName(), dir, output.finalName(), io) catch {
+            ok = false;
+        };
+    }
+    if (ok) {
+        output.temp_exists = false;
+        if (comptime builtin.os.tag != .windows) {
+            const dir_file: std.Io.File = .{ .handle = dir.handle, .flags = .{ .nonblocking = false } };
+            dir_file.sync(io) catch {
+                ok = false;
+            };
+        }
     }
     if (output.temp_exists) {
-        _ = std.c.unlinkat(output.directory_fd, @ptrCast(&output.temp_name), 0);
+        dir.deleteFile(io, output.tempName()) catch {};
         output.temp_exists = false;
     }
-    if (std.c.close(output.directory_fd) != 0) ok = false;
-    output.directory_fd = -1;
+    dir.close(io);
+    output.directory = null;
     return ok;
 }
 
-fn populate(mount: *fw_fs.Mount) err.ra8_err_t {
+fn populate(io: std.Io, mount: *fw_fs.Mount) err.Err {
+    const stdout = std.Io.File.stdout();
+    const stderr = std.Io.File.stderr();
     var payload: [k_mk_payload]u8 = undefined;
     for (&payload, 0..) |*slot, i| {
         slot.* = @intCast('A' + (i % k_mk_alphabet));
     }
     for (s_entries) |entry| {
         const rc = if (entry.is_dir)
-            ra8_fs_mkdir(mount, entry.path)
+            fw_fs.abi.ra8_fs_mkdir(mount, entry.path.ptr)
         else
-            fw_fs.abi.ra8_fs_write_file(mount, entry.path, &payload, k_mk_payload);
+            fw_fs.abi.ra8_fs_write_file(mount, entry.path.ptr, &payload, k_mk_payload);
         if (rc != err.k_ra8_ok) {
-            internalLog(std.posix.STDERR_FILENO, "exfat_mkimage: cannot create ");
-            internalLog(std.posix.STDERR_FILENO, std.mem.span(entry.meaning));
-            internalLog(std.posix.STDERR_FILENO, " (error ");
-            internalLogU64(std.posix.STDERR_FILENO, @intCast(rc));
-            internalLog(std.posix.STDERR_FILENO, ")\n");
+            internalLog(io, stderr, "exfat_mkimage: cannot create ");
+            internalLog(io, stderr, entry.meaning);
+            internalLog(io, stderr, " (error ");
+            internalLogU64(io, stderr, @intCast(rc));
+            internalLog(io, stderr, ")\n");
             return rc;
         }
-        internalLog(std.posix.STDOUT_FILENO, "  created ");
-        internalLog(std.posix.STDOUT_FILENO, std.mem.span(entry.path));
-        internalLog(std.posix.STDOUT_FILENO, "  ");
-        internalLog(std.posix.STDOUT_FILENO, std.mem.span(entry.meaning));
-        internalLog(std.posix.STDOUT_FILENO, "\n");
+        internalLog(io, stdout, "  created ");
+        internalLog(io, stdout, entry.path);
+        internalLog(io, stdout, "  ");
+        internalLog(io, stdout, entry.meaning);
+        internalLog(io, stdout, "\n");
     }
     return err.k_ra8_ok;
 }
 
 pub fn main(init: std.process.Init) !u8 {
+    const io = init.io;
+    const stdout = std.Io.File.stdout();
+    const stderr = std.Io.File.stderr();
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len > 2) {
-        internalLog(std.posix.STDERR_FILENO, "usage: exfat_mkimage [output.img]\n");
+        internalLog(io, stderr, "usage: exfat_mkimage [output.img]\n");
         return 2;
     }
     const out_path: []const u8 = if (args.len == 2) args[1] else "exfat_showcase.img";
     var output: MkOutput = .{};
-    if (!outputBegin(out_path, &output)) {
-        internalLog(std.posix.STDERR_FILENO, "exfat_mkimage: cannot create safe sibling temporary\n");
+    if (!outputBegin(io, out_path, &output)) {
+        internalLog(io, stderr, "exfat_mkimage: cannot create safe sibling temporary\n");
         return 1;
     }
     var disk = MkDisk{
+        .io = io,
+        .file = output.image.?,
         .block_count = k_mk_block_count,
         .block_size = k_mk_block_size,
-        .fd = output.image_fd,
     };
     const backend = fw_fs.Backend{
         .read_block = diskRead,
@@ -286,31 +300,31 @@ pub fn main(init: std.process.Init) !u8 {
         .get_capacity = diskCapacity,
         .ctx = &disk,
     };
-    const options = FormatOpts{
+    const options = fw_fs.FormatOpts{
         .type = fw_fs.fs_type_exfat,
         .label = "RA8IMAGE",
     };
     var mount: ?*fw_fs.Mount = null;
-    var rc = ra8_fs_format(&backend, &options);
+    var rc = fw_fs.abi.ra8_fs_format(&backend, &options);
     if (rc == err.k_ra8_ok) rc = fw_fs.abi.ra8_fs_mount(&backend, &mount);
-    if (rc == err.k_ra8_ok) rc = populate(mount.?);
+    if (rc == err.k_ra8_ok) rc = populate(io, mount.?);
     if (mount != null and fw_fs.abi.ra8_fs_unmount(mount.?) != err.k_ra8_ok) rc = err.k_ra8_fail;
 
     var ok = (rc == err.k_ra8_ok) and !disk.io_failed;
     if (ok) {
-        ok = outputCommit(&output);
+        ok = outputCommit(io, &output);
     } else {
-        outputAbort(&output);
+        outputAbort(io, &output);
     }
     if (!ok) {
-        internalLog(std.posix.STDERR_FILENO, "exfat_mkimage: generation failed; destination preserved\n");
+        internalLog(io, stderr, "exfat_mkimage: generation failed; destination preserved\n");
         return 1;
     }
-    internalLog(std.posix.STDOUT_FILENO, "wrote ");
-    internalLog(std.posix.STDOUT_FILENO, out_path);
-    internalLog(std.posix.STDOUT_FILENO, " (");
-    internalLogU64(std.posix.STDOUT_FILENO, @as(u64, k_mk_block_count) * @as(u64, k_mk_block_size));
-    internalLog(std.posix.STDOUT_FILENO, " bytes) -- the card exactly as fw_fs left it\n");
+    internalLog(io, stdout, "wrote ");
+    internalLog(io, stdout, out_path);
+    internalLog(io, stdout, " (");
+    internalLogU64(io, stdout, @as(u64, k_mk_block_count) * @as(u64, k_mk_block_size));
+    internalLog(io, stdout, " bytes) -- the card exactly as fw_fs left it\n");
     return 0;
 }
 
@@ -322,12 +336,11 @@ test "exfat_mkimage geometry constants and showcase manifest stay well-formed" {
     var dir_count: usize = 0;
     var file_count: usize = 0;
     for (s_entries) |e| {
-        const p = std.mem.span(e.path);
-        try testing.expect(p.len > 1 and p[0] == '/');
+        try testing.expect(e.path.len > 1 and e.path[0] == '/');
         if (e.is_dir) dir_count += 1 else file_count += 1;
     }
     try testing.expect(dir_count >= 2 and file_count >= 3);
     const out: MkOutput = .{};
-    try testing.expectEqual(@as(c_int, -1), out.directory_fd);
+    try testing.expectEqual(@as(?std.Io.Dir, null), out.directory);
     try testing.expect(!out.temp_exists);
 }

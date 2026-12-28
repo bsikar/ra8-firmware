@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! OS-isolated Supervisor + Persistent `N`-Worker Pool (`ra8_eil --worker`,
-//! RFC 0002 Rev 2 §3.1):
+//! RFC 0002 Rev 2 Section 3.1):
 //! - Spawns `N` persistent child processes via `std.process.spawn` (works on
 //!   Linux, macOS, and Windows; zero multi-threaded `fork()` UB).
 //! - Framed `fw_rpc.frame` pipe IPC (`RunCase`, heartbeat `Progress`, `CaseResult`).
@@ -128,10 +128,7 @@ fn triggerSelftestFault(gpa: std.mem.Allocator, io: std.Io, kind: []const u8) vo
         @panic("ra8_eil intentional selftest worker panic");
     } else if (std.mem.eql(u8, kind, "segv")) {
         if (builtin.os.tag == .linux or builtin.os.tag == .macos) {
-            const c = struct {
-                extern "c" fn raise(sig: c_int) c_int;
-            };
-            _ = c.raise(11); // SIGSEGV
+            std.posix.raise(.SEGV) catch {};
         }
         std.process.abort();
     } else if (std.mem.eql(u8, kind, "oom")) {

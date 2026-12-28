@@ -8,8 +8,8 @@ const adapter = @import("adapter");
 const c = adapter.c;
 const provider = adapter.provider;
 
-fn sentinel() c.firmware_pipeline_result_t {
-    return std.mem.bytesToValue(c.firmware_pipeline_result_t, &(@as([@sizeOf(c.firmware_pipeline_result_t)]u8, @splat(0xa5))));
+fn sentinel() c.Result {
+    return std.mem.bytesToValue(c.Result, &(@as([@sizeOf(c.Result)]u8, @splat(0xa5))));
 }
 
 test "provider rejects empty image" {
@@ -33,7 +33,7 @@ test "provider counts boundary values" {
 
 test "Zig stages publish a combined result" {
     const input = [_]u8{ 0, 0xff, 7 };
-    const config = c.firmware_pipeline_config_t{
+    const config = c.Config{
         .abi_version = c.k_firmware_pipeline_abi_version,
         .reserved0 = 0,
     };
@@ -47,8 +47,8 @@ test "Zig stages publish a combined result" {
 }
 
 fn expectPreserved(
-    expected: c.firmware_pipeline_status_t,
-    config: ?*const c.firmware_pipeline_config_t,
+    expected: c.Status,
+    config: ?*const c.Config,
     data: ?[*]const u8,
     size: usize,
 ) !void {
@@ -60,7 +60,7 @@ fn expectPreserved(
 
 test "each Zig pointer guard independently preserves output" {
     const input = [_]u8{1};
-    const config = c.firmware_pipeline_config_t{
+    const config = c.Config{
         .abi_version = c.k_firmware_pipeline_abi_version,
         .reserved0 = 0,
     };
@@ -75,12 +75,12 @@ test "each Zig pointer guard independently preserves output" {
 
 test "each Zig value guard independently preserves output" {
     const input = [_]u8{1};
-    const invalid_version = c.firmware_pipeline_config_t{ .abi_version = 0, .reserved0 = 0 };
-    const invalid_reserved = c.firmware_pipeline_config_t{
+    const invalid_version = c.Config{ .abi_version = 0, .reserved0 = 0 };
+    const invalid_reserved = c.Config{
         .abi_version = c.k_firmware_pipeline_abi_version,
         .reserved0 = 1,
     };
-    const valid = c.firmware_pipeline_config_t{
+    const valid = c.Config{
         .abi_version = c.k_firmware_pipeline_abi_version,
         .reserved0 = 0,
     };
@@ -91,7 +91,7 @@ test "each Zig value guard independently preserves output" {
 
 test "empty-image failure preserves output" {
     const placeholder = [_]u8{0};
-    const config = c.firmware_pipeline_config_t{
+    const config = c.Config{
         .abi_version = c.k_firmware_pipeline_abi_version,
         .reserved0 = 0,
     };

@@ -17,21 +17,10 @@ pub const default_worker_mem_limit_bytes: u64 = 1024 * 1024 * 1024; // 1 GiB
 pub fn applyWorkerMemoryLimit(limit_bytes: u64) void {
     if (limit_bytes == 0) return;
     if (builtin.os.tag == .linux) {
-        const c = struct {
-            const RLimit = extern struct {
-                cur: u64,
-                max: u64,
-            };
-            const RLIMIT_AS: c_int = 9;
-            extern "c" fn getrlimit(resource: c_int, rlim: *RLimit) c_int;
-            extern "c" fn setrlimit(resource: c_int, rlim: *const RLimit) c_int;
-        };
-        var cur: c.RLimit = .{ .cur = limit_bytes, .max = limit_bytes };
-        if (c.getrlimit(c.RLIMIT_AS, &cur) == 0) {
+        if (std.posix.getrlimit(.AS)) |cur| {
             const bounded = @min(limit_bytes, cur.max);
-            const next: c.RLimit = .{ .cur = bounded, .max = cur.max };
-            _ = c.setrlimit(c.RLIMIT_AS, &next);
-        }
+            std.posix.setrlimit(.AS, .{ .cur = bounded, .max = cur.max }) catch {};
+        } else |_| {}
     }
 }
 
@@ -48,7 +37,7 @@ pub const JobGuard = struct {
             const SIZE_T = usize;
             const JOB_OBJECT_LIMIT_PROCESS_MEMORY: DWORD = 0x00000100;
             const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: DWORD = 0x00002000;
-            const JobObjectExtendedLimitInformation: c_int = 9;
+            const JobObjectExtendedLimitInformation: i32 = 9;
 
             const BasicLimit = extern struct {
                 PerProcessUserTimeLimit: i64 = 0,
@@ -79,7 +68,7 @@ pub const JobGuard = struct {
             };
 
             extern "kernel32" fn CreateJobObjectW(lpJobAttributes: ?*anyopaque, lpName: ?[*:0]const u16) callconv(.winapi) ?HANDLE;
-            extern "kernel32" fn SetInformationJobObject(hJob: HANDLE, infoClass: c_int, lpInfo: *const anyopaque, cbInfo: DWORD) callconv(.winapi) BOOL;
+            extern "kernel32" fn SetInformationJobObject(hJob: HANDLE, infoClass: i32, lpInfo: *const anyopaque, cbInfo: DWORD) callconv(.winapi) BOOL;
             extern "kernel32" fn AssignProcessToJobObject(hJob: HANDLE, hProcess: HANDLE) callconv(.winapi) BOOL;
             extern "kernel32" fn CloseHandle(hObject: HANDLE) callconv(.winapi) BOOL;
         };
@@ -111,16 +100,11 @@ pub const JobGuard = struct {
 /// stderr, wait 250 ms, then force `SIGKILL`.
 pub fn terminateWithStackTrace(pid_or_handle: anytype, io: std.Io) void {
     if (builtin.os.tag == .linux or builtin.os.tag == .macos) {
-        const c = struct {
-            const SIGABRT: c_int = 6;
-            const SIGKILL: c_int = 9;
-            extern "c" fn kill(pid: i32, sig: c_int) c_int;
-        };
-        const pid: i32 = @intCast(pid_or_handle);
+        const pid: std.posix.pid_t = @intCast(pid_or_handle);
         if (pid > 0) {
-            _ = c.kill(pid, c.SIGABRT);
+            std.posix.kill(pid, .ABRT) catch {};
             io.sleep(std.Io.Duration.fromMilliseconds(250), .awake) catch {};
-            _ = c.kill(pid, c.SIGKILL);
+            std.posix.kill(pid, .KILL) catch {};
         }
     } else if (builtin.os.tag == .windows) {
         const win = struct {

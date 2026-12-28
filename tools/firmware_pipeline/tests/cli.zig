@@ -7,40 +7,42 @@ const std = @import("std");
 const cli = @import("cli");
 
 test "firmware_pipeline cli argument policy borrows valid path and rejects invalid" {
-    var path: ?[*:0]const u8 = "sentinel";
-    var app = "firmware_pipeline".*;
-    var image = "image.bin".*;
-    var empty = "".*;
-    var valid = [_]?[*:0]u8{ &app, &image, null };
-    var missing = [_]?[*:0]u8{ &app, null };
-    var blank = [_]?[*:0]u8{ &app, &empty, null };
+    var path: ?[]const u8 = "sentinel";
+    const app: []const u8 = "firmware_pipeline";
+    const image: []const u8 = "image.bin";
+    const empty: []const u8 = "";
+    const valid = [_]?[]const u8{ app, image };
+    const missing = [_]?[]const u8{ app, null };
+    const blank = [_]?[]const u8{ app, empty };
 
     try std.testing.expectEqual(
         cli.k_firmware_pipeline_cli_ok,
-        cli.priv_firmware_pipeline_parse_args(2, &valid, &path),
+        cli.priv_firmware_pipeline_parse_args(&valid, &path),
     );
-    try std.testing.expectEqual(@as(?[*]const u8, &image), @as(?[*]const u8, path));
+    const chosen = path orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(image.ptr, chosen.ptr);
+    try std.testing.expectEqualStrings(image, chosen);
 
     path = "sentinel";
     try std.testing.expectEqual(
         cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(1, &missing, &path),
+        cli.priv_firmware_pipeline_parse_args(missing[0..1], &path),
     );
     try std.testing.expectEqual(
         cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(2, &missing, &path),
+        cli.priv_firmware_pipeline_parse_args(&missing, &path),
     );
     try std.testing.expectEqual(
         cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(2, &blank, &path),
+        cli.priv_firmware_pipeline_parse_args(&blank, &path),
     );
     try std.testing.expectEqual(
         cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(2, null, &path),
+        cli.priv_firmware_pipeline_parse_args(null, &path),
     );
     try std.testing.expectEqual(
         cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(2, &valid, null),
+        cli.priv_firmware_pipeline_parse_args(&valid, null),
     );
     const preserved = path orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(u8, 's'), preserved[0]);
