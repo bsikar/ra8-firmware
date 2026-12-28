@@ -5,7 +5,7 @@
 //!
 //! Owns the CPU-core primitives extracted from `libs/core/fw_core/` (`ra8_scb`,
 //! `ra8_systick`, `ra8_exception`, `ra8_boot_entry`) and the Armv8-M
-//! implementation of the `arch/arch.h` MUST contract.
+//! implementation of the Armv8-M architecture contract.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

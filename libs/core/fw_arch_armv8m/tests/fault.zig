@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Tests for the Armv8-M fault primitives: record layouts pinned by
-//! `ra8_exception.h`, CFSR cause decoding, and the SCB register window.
+//! the exception record ABI, CFSR cause decoding, and the SCB register window.
 
 const std = @import("std");
 const testing = std.testing;
@@ -11,7 +11,7 @@ const decode = @import("fault_decode");
 const record = @import("fault_record");
 const scb = @import("fault_scb");
 
-test "record layouts match the C header" {
+test "record layouts match the fixed-SRAM fault ABI" {
     try testing.expectEqual(@as(usize, 32), @sizeOf(record.Frame));
     try testing.expectEqual(@as(usize, 32), @sizeOf(record.Diagnostics));
     try testing.expectEqual(@as(usize, 0), @offsetOf(record.Last, "magic"));

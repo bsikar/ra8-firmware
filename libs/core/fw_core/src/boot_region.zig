@@ -9,9 +9,8 @@
 //! `invalid_arg` rather than a wild fill. The C reached the first two through
 //! `RA8_CHECK_NULL_PTR`, which is the same log-then-return expanded inline.
 //!
-//! `ra8_boot_test_sdram_window` is exported off target only, exactly as the
-//! C guarded it with `#ifdef RA8_OFF_TARGET`. On an image there is no
-//! stand-in window to hand anyone.
+//! `ra8_boot_test_sdram_window` is exported on host test builds only; on a
+//! freestanding image there is no stand-in window to hand anyone.
 
 const builtin = @import("builtin");
 
@@ -30,6 +29,7 @@ const err = struct {
 
 const tag: [*:0]const u8 = "boot_region";
 
+// COMPAT(@fw-final-integrator): legacy extern sinks for C-ABI compat exports.
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_fatal_error(tag: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn;
 

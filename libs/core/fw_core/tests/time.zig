@@ -62,7 +62,7 @@ test "the cycles-per-millisecond stamp reads back" {
 
 var fake_cycles: u32 = 0;
 
-fn readFake() callconv(.c) u32 {
+fn readFake() u32 {
     const value = fake_cycles;
     fake_cycles +%= 1;
     return value;

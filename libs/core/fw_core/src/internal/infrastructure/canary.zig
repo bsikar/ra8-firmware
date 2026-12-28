@@ -11,8 +11,7 @@
 //! The whole target/host split lives in `region()`. On a host binary there
 //! are no linker symbols and no stack to overflow, so the region is empty,
 //! and seeding an empty region and finding an empty region intact both fall
-//! out on their own. The C carried the same `#ifndef RA8_OFF_TARGET` twice,
-//! once around each loop.
+//! out on their own without any preprocessor gating.
 
 const builtin = @import("builtin");
 
@@ -32,10 +31,10 @@ pub fn region() []u32 {
     if (comptime !on_target) return &.{};
     const start: [*]u32 = @ptrCast(&g_ra8_ls_stack_canary_start);
     const end: [*]u32 = @ptrCast(&g_ra8_ls_stack_canary_end);
-    const s_addr = @intFromPtr(start);
-    const e_addr = @intFromPtr(end);
-    if (e_addr <= s_addr) return &.{};
-    const words = (e_addr - s_addr) / @sizeOf(u32);
+    const start_addr = @intFromPtr(start);
+    const end_addr = @intFromPtr(end);
+    if (end_addr <= start_addr) return &.{};
+    const words = (end_addr - start_addr) / @sizeOf(u32);
     return start[0..words];
 }
 

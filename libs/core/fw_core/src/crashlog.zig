@@ -25,8 +25,7 @@ const on_target = builtin.target.os.tag == .freestanding;
 const storage = if (on_target) struct {
     pub var cell: crashlog.Record linksection(".noinit") = undefined;
 } else struct {
-    pub var cell: crashlog.Record = std.mem.zeroes(crashlog.Record);
-    const std = @import("std");
+    pub var cell: crashlog.Record = .{};
 };
 
 /// Reached only through a volatile pointer: the write order is the integrity

@@ -6,8 +6,12 @@
 //! Composes the Armv8-M CPU-core primitives (`scb_abi`, `systick_abi`,
 //! `exception_abi`) extracted from `libs/core/fw_core/` under RA8FW-300.
 
+pub const scb = @import("scb_unit");
+pub const systick = @import("systick_unit");
+pub const exception = @import("exception_unit");
+
 comptime {
-    _ = @import("scb_unit");
-    _ = @import("systick_unit");
-    _ = @import("exception_unit");
+    _ = scb;
+    _ = systick;
+    _ = exception;
 }

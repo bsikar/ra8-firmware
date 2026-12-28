@@ -38,10 +38,10 @@ pub const limits = struct {
 /// The persisted record. `magic` is outside the CRC so the sentinel and the
 /// checksum stay two independent integrity signals.
 pub const Record = extern struct {
-    magic: u32,
-    crc: u32,
-    boot_loops: u32,
-    fault: record.Last,
+    magic: u32 = 0,
+    crc: u32 = 0,
+    boot_loops: u32 = 0,
+    fault: record.Last = .{},
 };
 
 comptime {

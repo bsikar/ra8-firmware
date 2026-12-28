@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `g_ra8_error_sink_log` in
-//! `libs/core/fw_core/inc/ra8_error_interface.h`.
+//! COMPAT(@fw-final-integrator): C ABI membrane for `g_ra8_error_sink_log`.
+//! New Zig code should inject `fw_core.ErrorSink` / `fw_core.Assert`.
 //!
 //! The production non-fatal sink: a driver reporting a degraded sensor or a
 //! CRC mismatch binds this instead of halting through `ra8_fatal_error`.

@@ -6,7 +6,7 @@
 //! Every raw address the fault path and the trace gate touch lives here, so
 //! the callers above read as a sequence of named register operations. The
 //! host suites reach these same addresses through the fake MMIO map
-//! (`tests/mocks/src/ra8_fake_mmap.c`), which is why the accessors are plain
+//! (`tests/mocks/src/ra8_fake_mmap.zig`), which is why the accessors are plain
 //! volatile loads and stores rather than anything conditional on the target.
 //!
 //! Arm v8-M ARM B3.2 "System Control Block" and the Debug / Security
@@ -43,17 +43,17 @@ pub const bits = struct {
     pub const demcr_trcena: u32 = 1 << 24;
 };
 
-/// The eight fault-status registers, in the order `ra8_scb_fault_status_t`
-/// declares them. Note this is NOT the order the exception record uses.
+/// The eight fault-status registers, in SCB PPB register order.
+/// Note this is NOT the order the exception record uses.
 pub const FaultStatus = extern struct {
-    cfsr: u32,
-    hfsr: u32,
-    dfsr: u32,
-    mmfar: u32,
-    bfar: u32,
-    afsr: u32,
-    sfsr: u32,
-    sfar: u32,
+    cfsr: u32 = 0,
+    hfsr: u32 = 0,
+    dfsr: u32 = 0,
+    mmfar: u32 = 0,
+    bfar: u32 = 0,
+    afsr: u32 = 0,
+    sfsr: u32 = 0,
+    sfar: u32 = 0,
 };
 
 fn at(address: usize) *volatile u32 {

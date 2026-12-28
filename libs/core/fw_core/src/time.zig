@@ -50,11 +50,17 @@ const clock_source = struct {
 
 const tag: [*:0]const u8 = "TIME";
 
+// COMPAT(@fw-final-integrator): legacy weak log and arch externs kept until
+// callers migrate onto `fw_core.Clock` and `fw_core.Logger` DI seams.
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) i32;
 extern fn ra8_dwt_cyccnt_enable() void;
 extern fn ra8_dwt_cyccnt_read() u32;
+
+fn readDwtCycles() u32 {
+    return ra8_dwt_cyccnt_read();
+}
 
 /// Arm the timebase: SysTick at 1 kHz off the CPU clock, and the cycle counter
 /// the masked-interrupt delay falls back on.
@@ -95,7 +101,7 @@ fn timeMs() callconv(.c) u32 {
 }
 
 fn delayMs(ms: u32) callconv(.c) void {
-    delay.wait(&ra8_dwt_cyccnt_read, ms);
+    delay.wait(&readDwtCycles, ms);
 }
 
 fn timeOnTick() callconv(.c) void {
@@ -114,11 +120,9 @@ const weak_surface = .{
     .{ "ra8_time_init", &timeInit },
     .{ "ra8_time_ms", &timeMs },
     .{ "ra8_delay_ms", &delayMs },
-    // The short-form aliases from the deleted libs/hal/ra8_hal/src/timer.c. They
-    // share the default bodies, so an image that overrides ra8_time_ms or
-    // ra8_delay_ms and also calls these must override them too (no image
-    // does today: only tz_nsc_cgc_usb's ns_usb.c overrides, and it never
-    // calls them).
+    // COMPAT(@fw-final-integrator): short-form legacy timer aliases sharing
+    // the default bodies until all callers use `fw_core.Clock`. (`SysTick_Handler`
+    // below is a permanent ARM Cortex-M vector-table entry point.)
     .{ "ra8_now_ms", &timeMs },
     .{ "ra8_sleep_ms", &delayMs },
     .{ "ra8_time_on_tick", &timeOnTick },

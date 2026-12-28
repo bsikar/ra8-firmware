@@ -13,7 +13,7 @@ const cpu = @import("time_cpu");
 const tick = @import("time_tick");
 
 /// A cycle-counter read: DWT_CYCCNT on target, a fake in a test.
-pub const Cycles = *const fn () callconv(.c) u32;
+pub const Cycles = *const fn () u32;
 
 /// Spin until the counter has moved `cycles` on. Subtraction, so one wrap of
 /// the counter mid-wait does not end the wait early.

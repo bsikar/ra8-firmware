@@ -12,7 +12,7 @@ const std = @import("std");
 const policy = @import("decomp_policy");
 const ratio = @import("decomp_ratio");
 
-/// Which bound a charge crossed. Each maps to one `k_ra8_err_decomp_*`.
+/// Which bound a charge crossed. Each maps to one `err.decomp_*` code.
 pub const Breach = error{
     OutputCap,
     Ratio,

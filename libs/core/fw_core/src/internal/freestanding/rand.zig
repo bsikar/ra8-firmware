@@ -23,7 +23,7 @@ pub const xorshift = struct {
 
 /// `RAND_MAX`, pinned rather than read from a libc header.
 ///
-/// The C masked with whichever `RAND_MAX` `<stdlib.h>` happened to define at
+/// Historically masked with whichever `RAND_MAX` a libc header defined at
 /// its compile site. Both toolchains in play say `0x7FFFFFFF`, so pinning it
 /// keeps today's behaviour and stops a host header from quietly setting the
 /// range an image returns.

@@ -1,22 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for the freestanding runtime primitives declared in
-//! `libs/core/fw_core/inc/ra8_freestanding.h`: the subset of libc the firmware
-//! provides for itself because it links no libc at all.
+//! Freestanding runtime ABI exports for target firmware images (no libc).
 //!
-//! The logic lives in the three modules behind this file. This one only puts
-//! the C signatures back on: raw pointers in, raw pointers out, and the exact
-//! return values the C produced.
+//! Compiler-required builtins (`memset`, `memcpy`, `memmove`, `memcmp`, and
+//! on ARM targets `__errno` plus all `__aeabi_*` helpers) are ALWAYS exported.
 //!
-//! The exported names carry a prefix from the build (`-Dabi-prefix`). An
-//! image wants the bare standard names, because the toolchain emits calls to
-//! `memcpy` and `memset` from ordinary struct assignment and array
-//! initialisation and the definitions have to answer to those symbols. A host
-//! test wants `ra8_`-prefixed ones instead, so the suite can exercise these
-//! implementations without colliding with the host's own libc. The C did the
-//! same thing with a block of `#define memset ra8_memset` in the header,
-//! guarded by `RA8_TEST_FREESTANDING`.
+//! Extra C stdlib exports (`memchr`, `strlen`, `strnlen`, `strcmp`, `strncmp`,
+//! `strchr`, `strrchr`, `strstr`, `strcpy`, `strncpy`, `abs`, `srand`, `rand`)
+//! have zero firmware callers and are pruned from freestanding target builds;
+//! they are emitted ONLY when `-Dabi-prefix` is non-empty (e.g. `ra8_`) for
+//! the legacy host suites `tests/core/tests/ra8_freestanding.zig` and
+//! `tests/core/tests/ra8_rand_stub.zig` until final integration.
 
 const builtin = @import("builtin");
 const options = @import("build_options");
@@ -25,7 +20,7 @@ const mem = @import("freestanding_mem");
 const rng = @import("freestanding_rand");
 const str = @import("freestanding_str");
 
-// -- memory ----------------------------------------------------------------
+// -- compiler-required memory builtins -------------------------------------
 
 fn memset(dst: ?*anyopaque, value: c_int, n: usize) callconv(.c) ?*anyopaque {
     const bytes: [*]u8 = @ptrCast(dst orelse return dst);
@@ -58,14 +53,14 @@ fn memcmp(a: ?*const anyopaque, b: ?*const anyopaque, n: usize) callconv(.c) c_i
     return mem.compare(left[0..n], right[0..n]);
 }
 
+// -- COMPAT(@fw-final-integrator): host-prefixed test-only C stdlib exports -
+
 fn memchr(s: ?*const anyopaque, c: c_int, n: usize) callconv(.c) ?*anyopaque {
     const bytes: [*]const u8 = @ptrCast(s orelse return null);
     const target: u8 = @truncate(@as(c_uint, @bitCast(c)));
     const found = mem.indexOf(bytes[0..n], target) orelse return null;
     return @ptrCast(@constCast(bytes + found));
 }
-
-// -- strings ---------------------------------------------------------------
 
 fn strlen(s: [*:0]const u8) callconv(.c) usize {
     return str.length(s);
@@ -111,8 +106,6 @@ fn strncpy(noalias dst: [*]u8, noalias src: [*]const u8, n: usize) callconv(.c) 
     return dst;
 }
 
-// -- runtime odds and ends -------------------------------------------------
-
 fn abs(j: c_int) callconv(.c) c_int {
     return math.absolute(j);
 }
@@ -129,13 +122,7 @@ fn errnoLocation() callconv(.c) *i32 {
     return &math.errno_slot;
 }
 
-// -- ARM EABI memory helpers ----------------------------------------------
-//
-// GCC and LLVM lower some copies and clears on ARM to these run-time ABI
-// entry points (RTABI 4.3.4). Newlib's libc would supply them, but images
-// link no libc, and the Zig archives no longer carry compiler_rt into a
-// cortex-m link (RA8FW-943), so the firmware answers to them here. The
-// aligned variants only promise alignment; plain byte copies satisfy them.
+// -- ARM EABI memory and unwind helpers (strictly preserved) ---------------
 
 fn aeabiMemcpy(noalias dst: ?*anyopaque, noalias src: ?*const anyopaque, n: usize) callconv(.c) void {
     _ = memcpy(dst, src, n);
@@ -154,20 +141,15 @@ fn aeabiMemclr(dst: ?*anyopaque, n: usize) callconv(.c) void {
     _ = memset(dst, 0, n);
 }
 
-/// ARM EHABI's _URC_FAILURE: "unwinding cannot proceed".
+/// ARM EHABI _URC_FAILURE: unwinding cannot proceed.
 const urc_failure: c_int = 9;
 
-/// Zig's cortex-m objects carry .ARM.exidx entries that name the EHABI
-/// personality routines. Nothing in an image unwinds (C has no exceptions
-/// and a Zig panic halts), so the routines only have to exist. Without
-/// these, libgcc's real unwinder would be pulled in, and it wants abort and
-/// __exidx_start, which an image doesn't have. Used to come from the
-/// bundled compiler_rt (RA8FW-943).
+/// Stub EHABI personality routines for `.ARM.exidx` entries on freestanding
+/// Cortex-M images that never unwind.
 fn aeabiUnwindPersonality() callconv(.c) c_int {
     return urc_failure;
 }
 
-/// Every EABI helper name, each variant mapped to its plain form.
 const aeabi_surface = .{
     .{ "__aeabi_memcpy", &aeabiMemcpy },
     .{ "__aeabi_memcpy4", &aeabiMemcpy },
@@ -186,14 +168,20 @@ const aeabi_surface = .{
     .{ "__aeabi_unwind_cpp_pr2", &aeabiUnwindPersonality },
 };
 
-// -- the exported surface --------------------------------------------------
+// -- exported surfaces -----------------------------------------------------
 
-/// Every symbol this archive answers to, in header order.
-const surface = .{
+/// Compiler-required memory builtins exported on every build.
+const compiler_required_surface = .{
     .{ "memset", &memset },
     .{ "memcpy", &memcpy },
     .{ "memmove", &memmove },
     .{ "memcmp", &memcmp },
+};
+
+/// COMPAT(@fw-final-integrator): extra C stdlib exports pruned on freestanding
+/// images and emitted only for prefixed host test builds (`-Dabi-prefix=ra8_`)
+/// consumed by `tests/core/tests/ra8_freestanding.zig` and `ra8_rand_stub.zig`.
+const host_test_compat_surface = .{
     .{ "memchr", &memchr },
     .{ "strlen", &strlen },
     .{ "strnlen", &strnlen },
@@ -210,10 +198,15 @@ const surface = .{
 };
 
 comptime {
-    for (surface) |entry| {
+    for (compiler_required_surface) |entry| {
         @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
     }
-    // Only the ARM EABI's libm asks for this, and only an ARM image links it.
+    if (options.abi_prefix.len > 0) {
+        for (host_test_compat_surface) |entry| {
+            @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
+        }
+    }
+    // Only the ARM EABI's libm asks for __errno, and only an ARM image links it.
     if (builtin.target.cpu.arch.isArm() or builtin.target.cpu.arch.isThumb()) {
         @export(&errnoLocation, .{ .name = options.abi_prefix ++ "__errno", .linkage = .strong });
         for (aeabi_surface) |entry| {

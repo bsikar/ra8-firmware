@@ -15,7 +15,11 @@ const regs = @import("systick_regs");
 const reload_math = @import("systick_reload");
 const scb = @import("scb_unit");
 
-/// `ra8_err_t` values this module returns.
+pub const ReloadError = reload_math.ReloadError;
+pub const reloadFor = reload_math.reloadFor;
+pub const fits = reload_math.fits;
+
+/// Error codes returned by the C ABI compatibility exports.
 const err = struct {
     pub const ok: i32 = 0;
     pub const invalid_arg: i32 = 0x103;
@@ -23,14 +27,16 @@ const err = struct {
     pub const null_ptr: i32 = 0x504;
 };
 
-/// `ra8_systick_clock_source_t` values.
-const clock_source = struct {
+/// SysTick clock source selector values.
+pub const clock_source = struct {
     pub const external: u8 = 0;
     pub const cpu: u8 = 1;
 };
 
 const tag: [*:0]const u8 = "ra8_systick";
 
+// COMPAT(@fw-final-integrator): retained for C-ABI compat exports until
+// callers use native Zig `fw_arch_armv8m.systick` + `fw_core.Logger`.
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
 /// Refuse a reload wider than SYST_RVR rather than truncating it, which would

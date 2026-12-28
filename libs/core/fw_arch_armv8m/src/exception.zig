@@ -18,7 +18,7 @@
 //!      than `ra8_fatal_error`: that path issues `bkpt #0`, which on a board
 //!      with no debugger attached re-enters HardFault and escalates to
 //!      LOCKUP at PC=0xEFFFFFFE. Host builds keep the overridable fatal hook
-//!      so `tests/misc/src/test_ra8_exception.c` can longjmp out.
+//!      so `tests/misc/tests/ra8_exception.zig` can trap/longjmp out.
 //!
 //! Every write to the snapshot goes through a volatile pointer, which is
 //! what stops the compiler folding the invalidate-then-validate window that
@@ -31,23 +31,18 @@ const scb = @import("fault_scb");
 
 const tag: [*:0]const u8 = "EXC";
 
+// COMPAT(@fw-final-integrator): link-time extern sinks retained until fault
+// callers wire `fw_core.Logger` / `fw_core.Assert` directly.
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 extern fn ra8_fatal_error(tag: [*:0]const u8, message: [*:0]const u8, err: u32) callconv(.c) noreturn;
 
 /// The post-decode persistence sink, `ra8_exception_persist_fn`.
-const PersistFn = *const fn (decoded: *const volatile record.Last) callconv(.c) void;
+pub const PersistFn = *const fn (decoded: *const volatile record.Last) callconv(.c) void;
 
 /// The one fixed-SRAM snapshot, at a linker-stable address a debugger reads
 /// by name with zero code running.
-pub export var g_ra8_exception_last: record.Last = .{
-    .magic = 0,
-    .exc_number = 0,
-    .frame = .{ .r0 = 0, .r1 = 0, .r2 = 0, .r3 = 0, .r12 = 0, .lr = 0, .pc = 0, .xpsr = 0 },
-    .diag = .{ .cfsr = 0, .hfsr = 0, .dfsr = 0, .bfar = 0, .mmfar = 0, .afsr = 0, .sfsr = 0, .sfar = 0 },
-    .frame_ptr = 0,
-    .nmisr = 0,
-};
+pub export var g_ra8_exception_last: record.Last = .{};
 
 /// The snapshot as the fault path touches it: every access volatile, so the
 /// write order survives optimisation.
@@ -93,41 +88,62 @@ pub export fn ra8_exception_capture_diagnostics(out: ?*record.Diagnostics) callc
 /// is complete, so a secondary fault in the log backend can no longer lose
 /// the record. On the default ITM backend a fault context drops every byte;
 /// a registered byte sink still emits.
+/// Emit a decoded fault dump through any Zig logger providing `err` and `errVal`
+/// (e.g. `fw_core.Logger` or a comptime test double).
+pub fn logFaultDumpWith(
+    logger: anytype,
+    frame: ?*const record.Frame,
+    exc_number: u32,
+    diag: *const record.Diagnostics,
+    nmisr: u32,
+) void {
+    const tag_slice: []const u8 = "EXC";
+    logger.errVal(tag_slice, "exception", exc_number);
+
+    if (frame) |f| {
+        logger.errVal(tag_slice, "stacked_pc", f.pc);
+        logger.errVal(tag_slice, "lr  ", f.lr);
+        logger.errVal(tag_slice, "xpsr", f.xpsr);
+        logger.errVal(tag_slice, "r0  ", f.r0);
+        logger.errVal(tag_slice, "r1  ", f.r1);
+        logger.errVal(tag_slice, "r2  ", f.r2);
+        logger.errVal(tag_slice, "r3  ", f.r3);
+        logger.errVal(tag_slice, "r12 ", f.r12);
+    }
+
+    logger.errVal(tag_slice, "cfsr ", diag.cfsr);
+    for (decode.causes) |cause| {
+        if (cause.asserted(diag.cfsr)) logger.err(tag_slice, cause.message);
+    }
+    if (decode.mmFaultAddress(diag.cfsr, diag.mmfar)) |address| {
+        logger.errVal(tag_slice, "mm_fault_addr", address);
+    }
+    if (decode.busFaultAddress(diag.cfsr, diag.bfar)) |address| {
+        logger.errVal(tag_slice, "bus_fault_addr", address);
+    }
+    logger.errVal(tag_slice, "hfsr ", diag.hfsr);
+    logger.errVal(tag_slice, "sfsr ", diag.sfsr);
+    logger.errVal(tag_slice, "sfar ", diag.sfar);
+    if (exc_number == record.exc.nmi) {
+        logger.errVal(tag_slice, "nmisr", nmisr);
+    }
+}
+
 fn logFaultDump(
     frame: ?*const record.Frame,
     exc_number: u32,
     diag: *const record.Diagnostics,
     nmisr: u32,
 ) void {
-    ra8_log_emit_error_val(tag, "exception", exc_number);
-
-    if (frame) |f| {
-        ra8_log_emit_error_val(tag, "stacked_pc", f.pc);
-        ra8_log_emit_error_val(tag, "lr  ", f.lr);
-        ra8_log_emit_error_val(tag, "xpsr", f.xpsr);
-        ra8_log_emit_error_val(tag, "r0  ", f.r0);
-        ra8_log_emit_error_val(tag, "r1  ", f.r1);
-        ra8_log_emit_error_val(tag, "r2  ", f.r2);
-        ra8_log_emit_error_val(tag, "r3  ", f.r3);
-        ra8_log_emit_error_val(tag, "r12 ", f.r12);
-    }
-
-    ra8_log_emit_error_val(tag, "cfsr ", diag.cfsr);
-    for (decode.causes) |cause| {
-        if (cause.asserted(diag.cfsr)) ra8_log_emit_error(tag, cause.message.ptr);
-    }
-    if (decode.mmFaultAddress(diag.cfsr, diag.mmfar)) |address| {
-        ra8_log_emit_error_val(tag, "mm_fault_addr", address);
-    }
-    if (decode.busFaultAddress(diag.cfsr, diag.bfar)) |address| {
-        ra8_log_emit_error_val(tag, "bus_fault_addr", address);
-    }
-    ra8_log_emit_error_val(tag, "hfsr ", diag.hfsr);
-    ra8_log_emit_error_val(tag, "sfsr ", diag.sfsr);
-    ra8_log_emit_error_val(tag, "sfar ", diag.sfar);
-    if (exc_number == record.exc.nmi) {
-        ra8_log_emit_error_val(tag, "nmisr", nmisr);
-    }
+    const CompatSink = struct {
+        pub fn err(_: @This(), _: []const u8, message: [:0]const u8) void {
+            ra8_log_emit_error(tag, message.ptr);
+        }
+        pub fn errVal(_: @This(), _: []const u8, message: [:0]const u8, value: u32) void {
+            ra8_log_emit_error_val(tag, message.ptr, value);
+        }
+    };
+    logFaultDumpWith(CompatSink{}, frame, exc_number, diag, nmisr);
 }
 
 /// Step 1: capture EVERYTHING into fixed SRAM before any call that might

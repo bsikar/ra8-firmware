@@ -11,7 +11,7 @@
 //!
 //! The three values below are the whole policy, and they are here rather
 //! than inline in the membrane because the host death test asserts every one
-//! of them by hand (`tests/hal/src/test_ra8_sbrk_trap_cov.c`). A silent edit
+//! of them by hand (`tests/hal/tests/ra8_sbrk_trap_cov.zig`). A silent edit
 //! to the tag or the message would leave that suite asserting against a
 //! string the firmware no longer reports.
 

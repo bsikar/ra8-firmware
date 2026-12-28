@@ -4,7 +4,7 @@
 //! The secure-comparison and scrub contracts.
 //!
 //! What these pin is behaviour, not timing: no host test can prove the
-//! compare is constant-work, and `tests/security/src/test_ra8_secure_cov.c`
+//! compare is constant-work, and `tests/security/tests/ra8_secure_cov.zig`
 //! asserts the same outcomes from the other side of the ABI. The value here
 //! is that a mismatch anywhere in the buffer is still caught, including at
 //! the last byte, which is where an early-out version would still look

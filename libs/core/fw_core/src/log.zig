@@ -14,6 +14,7 @@
 //! DEMCR unlock.
 
 const builtin = @import("builtin");
+const std = @import("std");
 
 const itm = @import("log_itm");
 const line = @import("log_line");
@@ -59,11 +60,9 @@ fn put(byte: u8) void {
     itm.put(byte);
 }
 
-/// Length of a NUL-terminated caller string, as a slice over its bytes.
+/// View a NUL-terminated caller string as a Zig slice.
 fn span(text: [*:0]const u8) []const u8 {
-    var end: usize = 0;
-    while (text[end] != 0) end += 1;
-    return text[0..end];
+    return std.mem.span(text);
 }
 
 fn emit(level_name: []const u8, tag: [*:0]const u8, message: [*:0]const u8) void {
@@ -127,7 +126,9 @@ fn emitDebugVal(tag: [*:0]const u8, message: [*:0]const u8, value: i32) callconv
     emitSigned(level.debug, tag, message, value);
 }
 
-/// Every weakly-exported entry point, paired with the name it takes.
+/// COMPAT(@fw-final-integrator): thin weak C-symbol compat shims retained ONLY
+/// while external libraries and test fixtures interpose or link `ra8_log_emit_*`.
+/// New Zig code should inject `fw_core.Logger` instead.
 const weak_surface = .{
     .{ "ra8_log_emit_error", &emitError },
     .{ "ra8_log_emit_warn", &emitWarn },
