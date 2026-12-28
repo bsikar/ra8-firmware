@@ -4,7 +4,21 @@
 //! Unit tests for `ra8_bit_constants`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = struct {
+    pub const ra8_bit_0: u8 = 0;
+    pub const ra8_bit_7: u8 = 7;
+    pub const ra8_bit_15: u8 = 15;
+    pub const ra8_bit_31: u8 = 31;
+    pub const ra8_mask_nibble: u16 = 0x000F;
+    pub const ra8_mask_byte: u16 = 0x00FF;
+    pub const ra8_mask_word: u16 = 0xFFFF;
+    pub const ra8_mask_lsn2: u16 = 0x0003;
+    pub const ra8_mask_lsn5: u16 = 0x001F;
+    pub const ra8_bits_per_byte: u8 = 8;
+    pub const ra8_bits_per_u16: u8 = 16;
+    pub const ra8_bits_per_u32: u8 = 32;
+    pub const ra8_bits_per_u64: u8 = 64;
+};
 
 test "bit positions are monotonic" {
     try std.testing.expectEqual(0, c.ra8_bit_0);

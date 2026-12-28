@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_appimg`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const err = @import("fw_core").err;
 const fw_app = @import("fw_app");
 
 const appimg_test_code: u32 = 256;
@@ -73,7 +73,7 @@ test "appimg: well-formed header parses" {
     serialise(&src, &bytes);
 
     var out = zeroAppImgHeader();
-    try std.testing.expectEqual(c.ok, fw_app.ra8_appimg_parse(&bytes, bytes.len, &out));
+    try std.testing.expectEqual(err.ok, fw_app.ra8_appimg_parse(&bytes, bytes.len, &out));
     try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.magic), out.magic);
     try std.testing.expectEqual(appimg_test_code, out.code_size);
     try std.testing.expectEqual(appimg_test_data, out.data_size);
@@ -89,7 +89,7 @@ test "appimg: bad identity refused" {
     hdr.magic = 0xDEADBEEF;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 
@@ -97,7 +97,7 @@ test "appimg: bad identity refused" {
     hdr.format_version = @as(u32, fw_app.appimg.Format.version) + 1;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 
@@ -105,7 +105,7 @@ test "appimg: bad identity refused" {
     hdr.abi_major = fw_app.appimg.Format.api_version_current + 1;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.not_supported,
+        err.not_supported,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), out.magic);
@@ -119,7 +119,7 @@ test "appimg: undefined capability bit refused" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 }
@@ -132,7 +132,7 @@ test "appimg: unterminated text field refused" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 
@@ -140,7 +140,7 @@ test "appimg: unterminated text field refused" {
     hdr.app_id[0] = 0;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 }
@@ -153,7 +153,7 @@ test "appimg: bad declared sizes refused" {
     hdr.code_size = 0;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.out_of_range,
+        err.out_of_range,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 
@@ -161,7 +161,7 @@ test "appimg: bad declared sizes refused" {
     hdr.data_size = @as(u32, fw_app.appimg.Format.segment_max) + 1;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.out_of_range,
+        err.out_of_range,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 
@@ -169,7 +169,7 @@ test "appimg: bad declared sizes refused" {
     hdr.stack_size = @as(u32, fw_app.appimg.Format.stack_min) - 1;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.out_of_range,
+        err.out_of_range,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 
@@ -177,7 +177,7 @@ test "appimg: bad declared sizes refused" {
     hdr.entry_offset = hdr.code_size;
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
-        c.out_of_range,
+        err.out_of_range,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
 }
@@ -189,19 +189,19 @@ test "appimg: short file refused" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.invalid_size,
+        err.invalid_size,
         fw_app.ra8_appimg_parse(&bytes, @sizeOf(fw_app.AppImgHeader) - 1, &out),
     );
     try std.testing.expectEqual(
-        c.invalid_size,
+        err.invalid_size,
         fw_app.ra8_appimg_parse(&bytes, @sizeOf(fw_app.AppImgHeader), &out),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_parse(null, bytes.len, &out),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, null),
     );
 }
@@ -211,11 +211,11 @@ test "appimg: spans cover all but the signature" {
     var signed_run: fw_app.AppImgSpan = .{};
     var payload: fw_app.AppImgSpan = .{};
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         fw_app.ra8_appimg_signed_span(&hdr, appimg_test_file, &signed_run),
     );
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         fw_app.ra8_appimg_payload_span(&hdr, appimg_test_file, &payload),
     );
 
@@ -242,7 +242,7 @@ test "appimg: spans refuse bad input" {
     var span: fw_app.AppImgSpan = .{ .offset = 7, .length = 9 };
 
     try std.testing.expectEqual(
-        c.invalid_size,
+        err.invalid_size,
         fw_app.ra8_appimg_signed_span(&hdr, @sizeOf(fw_app.AppImgHeader) - 1, &span),
     );
     try std.testing.expectEqual(@as(u32, 0), span.offset);
@@ -250,17 +250,17 @@ test "appimg: spans refuse bad input" {
 
     span.length = 9;
     try std.testing.expectEqual(
-        c.invalid_size,
+        err.invalid_size,
         fw_app.ra8_appimg_payload_span(&hdr, @sizeOf(fw_app.AppImgHeader), &span),
     );
     try std.testing.expectEqual(@as(u32, 0), span.length);
 
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_signed_span(null, appimg_test_file, &span),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_payload_span(&hdr, appimg_test_file, null),
     );
 }
@@ -270,29 +270,29 @@ test "appimg: capability grant compared" {
     hdr.capabilities = @as(u32, fw_app.appimg.Capability.display) | @as(u32, fw_app.appimg.Capability.storage);
 
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         fw_app.ra8_appimg_capabilities_permitted(&hdr, fw_app.appimg.Capability.known),
     );
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         fw_app.ra8_appimg_capabilities_permitted(&hdr, @intCast(hdr.capabilities)),
     );
     try std.testing.expectEqual(
-        c.access_denied,
+        err.access_denied,
         fw_app.ra8_appimg_capabilities_permitted(&hdr, fw_app.appimg.Capability.display),
     );
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_capabilities_permitted(&hdr, 0x80000000),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_capabilities_permitted(null, fw_app.appimg.Capability.none),
     );
 
     hdr.capabilities = fw_app.appimg.Capability.none;
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         fw_app.ra8_appimg_capabilities_permitted(&hdr, fw_app.appimg.Capability.none),
     );
 }
@@ -304,7 +304,7 @@ test "appimg: legacy format v1 and v2 rejected" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&v1_bytes, v1_bytes.len, &out),
     );
 
@@ -312,7 +312,7 @@ test "appimg: legacy format v1 and v2 rejected" {
     std.mem.writeInt(u32, v2_bytes[0..4], fw_app.appimg.Format.magic, .little);
     std.mem.writeInt(u32, v2_bytes[4..8], 2, .little);
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&v2_bytes, v2_bytes.len, &out),
     );
 }
@@ -332,13 +332,13 @@ test "appimg: format v3 with icon" {
     }
 
     var out = zeroAppImgHeader();
-    try std.testing.expectEqual(c.ok, fw_app.ra8_appimg_parse(&bytes, file_len, &out));
+    try std.testing.expectEqual(err.ok, fw_app.ra8_appimg_parse(&bytes, file_len, &out));
     try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.version), out.format_version);
     try std.testing.expectEqual(hdr.icon_offset, out.icon_offset);
     try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.icon_bytes), out.icon_length);
 
     var icon_span: fw_app.AppImgSpan = .{};
-    try std.testing.expectEqual(c.ok, fw_app.ra8_appimg_icon_span(&out, file_len, &icon_span));
+    try std.testing.expectEqual(err.ok, fw_app.ra8_appimg_icon_span(&out, file_len, &icon_span));
     try std.testing.expectEqual(
         @as(u32, @sizeOf(fw_app.AppImgHeader)) + hdr.icon_offset,
         icon_span.offset,
@@ -348,7 +348,7 @@ test "appimg: format v3 with icon" {
     var got_icon: ?[*]const u8 = null;
     var got_len: usize = 0;
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         fw_app.ra8_appimg_get_icon(&out, &bytes, file_len, &got_icon, &got_len),
     );
     try std.testing.expect(got_icon != null);
@@ -365,20 +365,20 @@ test "appimg: invalid icon rejected" {
     hdr.icon_offset = appimg_test_code + appimg_test_data;
     hdr.icon_length = 32;
     serialise(&hdr, bytes[0..appimg_test_file]);
-    try std.testing.expectEqual(c.out_of_range, fw_app.ra8_appimg_parse(&bytes, file_len, &out));
+    try std.testing.expectEqual(err.out_of_range, fw_app.ra8_appimg_parse(&bytes, file_len, &out));
 
     hdr = goodHeader();
     hdr.icon_offset = appimg_test_code - 8;
     hdr.icon_length = fw_app.appimg.Format.icon_bytes;
     serialise(&hdr, bytes[0..appimg_test_file]);
-    try std.testing.expectEqual(c.out_of_range, fw_app.ra8_appimg_parse(&bytes, file_len, &out));
+    try std.testing.expectEqual(err.out_of_range, fw_app.ra8_appimg_parse(&bytes, file_len, &out));
 
     hdr = goodHeader();
     hdr.icon_offset = 64;
     hdr.icon_length = 0;
     serialise(&hdr, bytes[0..appimg_test_file]);
     try std.testing.expectEqual(
-        c.validation_failed,
+        err.validation_failed,
         fw_app.ra8_appimg_parse(&bytes, file_len, &out),
     );
 
@@ -387,28 +387,28 @@ test "appimg: invalid icon rejected" {
     hdr.icon_length = fw_app.appimg.Format.icon_bytes;
     serialise(&hdr, bytes[0..appimg_test_file]);
     const short_len = @sizeOf(fw_app.AppImgHeader) + hdr.icon_offset + 16;
-    try std.testing.expectEqual(c.invalid_size, fw_app.ra8_appimg_parse(&bytes, short_len, &out));
+    try std.testing.expectEqual(err.invalid_size, fw_app.ra8_appimg_parse(&bytes, short_len, &out));
 
     var span: fw_app.AppImgSpan = .{};
-    try std.testing.expectEqual(c.null_ptr, fw_app.ra8_appimg_icon_span(null, file_len, &span));
-    try std.testing.expectEqual(c.null_ptr, fw_app.ra8_appimg_icon_span(&hdr, file_len, null));
+    try std.testing.expectEqual(err.null_ptr, fw_app.ra8_appimg_icon_span(null, file_len, &span));
+    try std.testing.expectEqual(err.null_ptr, fw_app.ra8_appimg_icon_span(&hdr, file_len, null));
 
     var icon_ptr: ?[*]const u8 = null;
     var icon_len: usize = 0;
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_get_icon(null, &bytes, file_len, &icon_ptr, &icon_len),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_get_icon(&hdr, null, file_len, &icon_ptr, &icon_len),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_get_icon(&hdr, &bytes, file_len, null, &icon_len),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
+        err.null_ptr,
         fw_app.ra8_appimg_get_icon(&hdr, &bytes, file_len, &icon_ptr, null),
     );
 }

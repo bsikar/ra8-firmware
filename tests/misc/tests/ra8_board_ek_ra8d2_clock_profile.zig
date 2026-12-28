@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_board_ek_ra8d2_clock_profile`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("board_ek_ra8d2_helpers.zig");
 
 fn chipIndexOf(kind: c.FwClockModuleKind, index: u8) !u8 {
     var chip: c.FwClockModule = .{};

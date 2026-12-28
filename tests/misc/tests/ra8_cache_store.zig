@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_cache_store`.
 
 const std = @import("std");
-const c = @import("special_host_api");
+const c = @import("storage_special_helpers.zig");
 
 var state_staging: [c.t_sector_bytes]u8 = @splat(0);
 var state_index: [c.t_index_cap]c.FwCacheStoreEntry =
@@ -63,12 +63,12 @@ fn plantSuper(st: *c.FwCacheStore, magic: u32, good_crc: bool) !void {
         .crc = 0,
     };
     sb.crc = if (good_crc)
-        c.priv_cache_store_crc32(@ptrCast(&sb), @sizeOf(c.Ra8CsSuper) - @sizeOf(@TypeOf(sb.crc)))
+        c.cacheStoreCrc32(@ptrCast(&sb), @sizeOf(c.Ra8CsSuper) - @sizeOf(@TypeOf(sb.crc)))
     else
         c.cs_super_crc_corrupt;
     var buf: [c.t_sector_bytes]u8 = @splat(0);
     @memcpy(buf[0..@sizeOf(c.Ra8CsSuper)], std.mem.asBytes(&sb));
-    try std.testing.expectEqual(c.ok, c.priv_cache_store_sector_write(st, 0, &buf));
+    try std.testing.expectEqual(c.ok, c.cacheStoreSectorWrite(st, 0, &buf));
 }
 
 fn plantHdr(
@@ -89,12 +89,12 @@ fn plantHdr(
         .hdr_crc = 0,
     };
     h.hdr_crc = if (good_crc)
-        c.priv_cache_store_crc32(@ptrCast(&h), @sizeOf(c.Ra8CsEntryHdr) - @sizeOf(@TypeOf(h.hdr_crc)))
+        c.cacheStoreCrc32(@ptrCast(&h), @sizeOf(c.Ra8CsEntryHdr) - @sizeOf(@TypeOf(h.hdr_crc)))
     else
         c.cs_hdr_crc_corrupt;
     var buf: [c.t_sector_bytes]u8 = @splat(0);
     @memcpy(buf[0..@sizeOf(c.Ra8CsEntryHdr)], std.mem.asBytes(&h));
-    try std.testing.expectEqual(c.ok, c.priv_cache_store_sector_write(st, at_sector, &buf));
+    try std.testing.expectEqual(c.ok, c.cacheStoreSectorWrite(st, at_sector, &buf));
 }
 
 test "fw_cache_store put/get roundtrip" {
@@ -363,13 +363,13 @@ test "fw_cache_store recovery: crash replay" {
 
     // Simulate a torn put: write a payload sector with NO header in front of it,
     // in the free region past B (header slot left blank).
-    const sb = c.priv_cache_store_index_find(&st, c.t_key_b);
+    const sb = c.cacheStoreIndexFind(&st, c.t_key_b);
     try std.testing.expect(sb >= 0);
     const sb_idx: usize = @intCast(sb);
     const torn_header = st.index.?[sb_idx].start_sector + st.index.?[sb_idx].sector_count;
     var garbage: [c.t_sector_bytes]u8 = undefined;
     fill(&garbage, c.cs_seed_torn_tail);
-    try std.testing.expectEqual(c.ok, c.priv_cache_store_sector_write(&st, torn_header + 1, &garbage));
+    try std.testing.expectEqual(c.ok, c.cacheStoreSectorWrite(&st, torn_header + 1, &garbage));
 
     // Crash: no close. Reopen a fresh control block over the same backing.
     var st2: c.FwCacheStore = .{};
@@ -396,21 +396,21 @@ test "fw_cache_store helper guards" {
 
     var buf: [8]u8 = undefined;
     fill(&buf, 1);
-    try std.testing.expectEqual(@as(u32, 0), c.priv_cache_store_crc32(null, 8));
-    try std.testing.expectEqual(@as(u32, 0), c.priv_cache_store_crc32(&buf, 0));
-    try std.testing.expect(c.priv_cache_store_crc32(&buf, 8) != 0);
+    try std.testing.expectEqual(@as(u32, 0), c.cacheStoreCrc32(null, 8));
+    try std.testing.expectEqual(@as(u32, 0), c.cacheStoreCrc32(&buf, 0));
+    try std.testing.expect(c.cacheStoreCrc32(&buf, 8) != 0);
 
     var empty: c.FwCacheStore = .{};
-    try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_find(null, 0));
-    try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_find(&empty, 0));
-    try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_add(null, 0, 0, 1, 0, false));
-    try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_add(&empty, 0, 0, 1, 0, false));
+    try std.testing.expectEqual(@as(i32, -1), c.cacheStoreIndexFind(null, 0));
+    try std.testing.expectEqual(@as(i32, -1), c.cacheStoreIndexFind(&empty, 0));
+    try std.testing.expectEqual(@as(i32, -1), c.cacheStoreIndexAdd(null, 0, 0, 1, 0, false));
+    try std.testing.expectEqual(@as(i32, -1), c.cacheStoreIndexAdd(&empty, 0, 0, 1, 0, false));
 
     var sect: [c.t_sector_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_read(null, 0, &sect));
-    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_read(&empty, 0, null));
-    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_write(null, 0, &sect));
-    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_release(null, 0));
+    try std.testing.expectEqual(c.null_ptr, c.cacheStoreSectorRead(null, 0, &sect));
+    try std.testing.expectEqual(c.null_ptr, c.cacheStoreSectorRead(&empty, 0, null));
+    try std.testing.expectEqual(c.null_ptr, c.cacheStoreSectorWrite(null, 0, &sect));
+    try std.testing.expectEqual(c.null_ptr, c.cacheStoreSectorRelease(null, 0));
 }
 
 test "fw_cache_store init validation" {

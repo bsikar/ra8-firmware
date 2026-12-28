@@ -4,7 +4,7 @@
 //! Unit tests for `lx_fs_vfs_e2e`.
 
 const std = @import("std");
-const c = @import("special_host_api");
+const c = @import("storage_special_helpers.zig");
 
 const e2e_sector_bytes: u32 = 512;
 const e2e_book_bytes: u32 = 8192;
@@ -235,7 +235,7 @@ test "lx_fs_vfs_e2e: stat, listdir, cursor, space" {
     var stat: c.FwFsStat = .{};
     try std.testing.expectEqual(c.ok, c.fw_fs_stat(&fs.names, "/books/demo.cbz", &stat));
     try std.testing.expect(stat.exists);
-    try std.testing.expectEqual(c.fw_fs_node_file, stat.type);
+    try std.testing.expectEqual(c.fw_fs_node_file, stat.node_type);
     try std.testing.expectEqual(@as(u64, e2e_book_bytes), stat.size_bytes);
 
     var listing: E2eListing = .{};
@@ -271,7 +271,7 @@ test "lx_fs_vfs_e2e: stat, listdir, cursor, space" {
             break;
         }
         if (std.mem.eql(u8, std.mem.sliceTo(&ent.name, 0), "books") and
-            (ent.type == c.fw_fs_node_directory))
+            (ent.node_type == c.fw_fs_node_directory))
         {
             saw_books = true;
         }

@@ -4,7 +4,7 @@
 //! Unit tests for `fw_imgdec` header dimension probing.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const c = @import("imgdec_test_helpers.zig");
 
 const src_bytes: u32 = 32;
 const wide_dim: u32 = 4096;

@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_camera`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("ceu_test_helpers.zig");
 const soc = @import("ra8_regs");
 const cam = @import("fw_camera");
 const cam_io = @import("fw_camera_io");
@@ -346,7 +346,7 @@ test "camera CEU VBP overrides CPE" {
     state.initialized = true;
 
     var captured_bytes: u32 = 0;
-    try std.testing.expectEqual(c.hw_error, cam.priv_cam_ceu_wait_for_frame(&state, &captured_bytes));
+    try std.testing.expectEqual(c.hw_error, cam.ceuWaitForFrame(&state, &captured_bytes));
     try std.testing.expectEqual(@as(u32, 0), captured_bytes);
     try std.testing.expectEqual(events, state.last_events);
 }

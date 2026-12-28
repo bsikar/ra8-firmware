@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_board_ek_ra8d2_io_expander_sw4`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("board_ek_ra8d2_helpers.zig");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 

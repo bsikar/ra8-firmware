@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const c = @import("misc_part1_api");
+const c = @import("fw_if_fs_helpers.zig");
 const root_tests = @import("fw_if_fs_posix_root.zig");
 
 const posix_test_work_bytes: usize = 8192;
@@ -156,7 +156,7 @@ fn formatPath(out: *[posix_test_path_bytes:0]u8, root: [*:0]const u8, suffix: []
 fn checkRootAliasClassifier() !void {
     for (posix_alias_classifier_vectors) |vector| {
         var alias: c.PosixRootAlias = vector.initial_alias;
-        const status = c.priv_fs_posix_root_alias_classify(
+        const status = c.rootAliasClassify(
             vector.component,
             vector.target.ptr,
             vector.target.len,
@@ -168,21 +168,21 @@ fn checkRootAliasClassifier() !void {
 }
 
 fn observeAliasOpen(root_fd: c_int, alias: c.PosixRootAlias) PosixAliasOpenObservation {
-    const before_fd = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const before_fd = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     const before_close: c_int = if (before_fd >= 0) c.close(before_fd) else -1;
     var alias_fd: c_int = -1;
     var observation: PosixAliasOpenObservation = .{
-        .status = c.priv_fs_posix_root_alias_open(root_fd, alias, &alias_fd),
+        .status = c.rootAliasOpen(root_fd, alias, &alias_fd),
         .cleanup = c.ok,
         .before_fd = before_fd,
         .before_close = before_close,
     };
     observation.published = alias_fd >= 0;
     if (alias_fd >= 0) {
-        observation.cleanup = c.priv_fs_posix_close_fd(&alias_fd);
+        observation.cleanup = c.closeFd(&alias_fd);
     }
     observation.final_fd = alias_fd;
-    observation.after_fd = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    observation.after_fd = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     observation.after_close = if (observation.after_fd >= 0) c.close(observation.after_fd) else -1;
     return observation;
 }
@@ -279,7 +279,7 @@ fn observeBind(path: [*:0]const u8) PosixBindObservation {
     if (state.initialized) {
         observation.cleanup = c.fw_fs_posix_deinit(&state);
     } else if (state.root_fd >= 0) {
-        observation.cleanup = c.priv_fs_posix_close_fd(&state.root_fd);
+        observation.cleanup = c.closeFd(&state.root_fd);
     }
     observation.final_initialized = state.initialized;
     observation.final_root_fd = state.root_fd;
@@ -430,7 +430,7 @@ fn checkIntermediateComponents(fs: *const c.FwFs, root: [*:0]const u8) !void {
 
 fn checkStageCollision(fs: *const c.FwFs, state: *c.FwFsPosixState) !void {
     const occupied = [_]u8{ 'b', 'u', 's', 'y' };
-    const fd = c.openat(
+    const fd = c.openat4(
         state.root_fd,
         "TX000101.TMP",
         c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC,
@@ -470,7 +470,7 @@ fn checkSymlinks(fs: *const c.FwFs, root: [*:0]const u8) !void {
 
     var stat: c.FwFsStat = .{};
     try std.testing.expectEqual(c.ok, c.fw_fs_stat(&fs.names, "/link", &stat));
-    try std.testing.expect(stat.exists and stat.type == c.fw_fs_node_symlink);
+    try std.testing.expect(stat.exists and stat.node_type == c.fw_fs_node_symlink);
     try std.testing.expectEqual(c.access_denied, c.fw_fs_stat(&fs.names, "/link/file", &stat));
 
     var work: PosixTestWorkspace = .{ .bytes = @splat(0) };

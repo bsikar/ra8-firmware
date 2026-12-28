@@ -4,7 +4,7 @@
 //! Unit tests for `fw_if_fs_posix_root`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("fw_if_fs_helpers.zig");
 
 const posix_root_test_path_bytes: usize = 512;
 const posix_root_test_file_mode: c.Mode = 0o600;
@@ -46,7 +46,7 @@ const PosixRelativeFixture = struct {
 
 fn probeFd() PosixFdProbe {
     var probe: PosixFdProbe = .{
-        .descriptor = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW),
+        .descriptor = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW),
         .close_result = -1,
     };
     if (probe.descriptor >= 0) {
@@ -70,7 +70,7 @@ fn observeRoot(path: [*:0]const u8) PosixRootObservation {
     if (state.initialized) {
         observation.cleanup = c.fw_fs_posix_deinit(&state);
     } else if (state.root_fd >= 0) {
-        observation.cleanup = c.priv_fs_posix_close_fd(&state.root_fd);
+        observation.cleanup = c.closeFd(&state.root_fd);
     }
     observation.final_initialized = state.initialized;
     observation.final_root_fd = state.root_fd;
@@ -192,7 +192,7 @@ fn checkAbsolutePaths(root: [*:0]const u8) !void {
 fn checkRelativePaths(root: [*:0]const u8) !void {
     var fixture: PosixRelativeFixture = .{};
     const ready = try relativeFixtureCreate(root, &fixture);
-    const cwd_fd = c.open(".", c.O_RDONLY | c.O_DIRECTORY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const cwd_fd = c.open2(".", c.O_RDONLY | c.O_DIRECTORY | c.O_CLOEXEC | c.O_NOFOLLOW);
     const changed: c_int = if (cwd_fd >= 0) c.chdir(root) else -1;
     var dot_result: PosixRootObservation = .{};
     var parent_result: PosixRootObservation = .{};

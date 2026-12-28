@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_board_ek_ra8d2_camera_mode`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("board_ek_ra8d2_helpers.zig");
 
 const camera_uyvy_bytes: u32 = 640 * 480 * 2;
 const camera_jpeg_bytes: u32 = 512 * 1024;

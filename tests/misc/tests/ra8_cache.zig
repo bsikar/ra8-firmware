@@ -4,7 +4,8 @@
 //! Unit tests for `ra8_cache`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const err = @import("fw_core").err;
+const mocks = @import("ra8_test_mocks");
 const hal = @import("ra8_hal");
 
 const t_ccr: usize = 0xE000ED14;
@@ -44,7 +45,7 @@ fn ccsidrOneSetOneWay() u32 {
 }
 
 test "ra8_cache: line size decodes CTR.DminLine" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     try std.testing.expectEqual(t_line_32, hal.sys.cache.ra8_cache_dcache_line_bytes());
     seedLine(t_dmin_for_16);
@@ -52,69 +53,69 @@ test "ra8_cache: line size decodes CTR.DminLine" {
 }
 
 test "ra8_cache: clean of one aligned line hits that line" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     reg(t_dccmvac).* = t_sentinel;
-    try std.testing.expectEqual(c.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32));
+    try std.testing.expectEqual(err.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32));
     try std.testing.expectEqual(t_addr_a, reg(t_dccmvac).*);
 }
 
 test "ra8_cache: clean spanning a line boundary walks both lines" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
-    try std.testing.expectEqual(c.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32 + 1));
+    try std.testing.expectEqual(err.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32 + 1));
     try std.testing.expectEqual(t_addr_a + t_line_32, reg(t_dccmvac).*);
 }
 
 test "ra8_cache: invalidate of an unaligned range covers the head line" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(@ptrFromInt(t_addr_unaligned), t_line_32),
     );
     try std.testing.expectEqual(t_addr_a + t_line_32, reg(t_dcimvac).*);
 }
 
 test "ra8_cache: clean+invalidate writes DCCIMVAC" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     reg(t_dccimvac).* = t_sentinel;
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(@ptrFromInt(t_addr_a), t_line_32),
     );
     try std.testing.expectEqual(t_addr_a, reg(t_dccimvac).*);
 }
 
 test "ra8_cache: NULL address is rejected" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
-    try std.testing.expectEqual(c.null_ptr, hal.sys.cache.ra8_cache_dcache_clean_by_addr(null, t_line_32));
+    try std.testing.expectEqual(err.null_ptr, hal.sys.cache.ra8_cache_dcache_clean_by_addr(null, t_line_32));
 }
 
 test "ra8_cache: zero size is a no-op success" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     reg(t_dccmvac).* = t_sentinel;
-    try std.testing.expectEqual(c.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), 0));
+    try std.testing.expectEqual(err.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), 0));
     try std.testing.expectEqual(t_sentinel, reg(t_dccmvac).*);
 }
 
 test "ra8_cache: invalidate_all guards a degenerate CCSIDR (MC/DC)" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccsidr).* = ccsidrOneSetOneWay();
     reg(t_dcisw).* = t_sentinel;
     hal.sys.cache.ra8_cache_dcache_invalidate_all();
     try std.testing.expect(reg(t_dcisw).* != t_sentinel);
 
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccsidr).* = 0;
     reg(t_dcisw).* = t_sentinel;
     hal.sys.cache.ra8_cache_dcache_invalidate_all();
     try std.testing.expectEqual(t_sentinel, reg(t_dcisw).*);
 
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccsidr).* = std.math.maxInt(u32);
     reg(t_dcisw).* = t_sentinel;
     hal.sys.cache.ra8_cache_dcache_invalidate_all();
@@ -122,14 +123,14 @@ test "ra8_cache: invalidate_all guards a degenerate CCSIDR (MC/DC)" {
 }
 
 test "ra8_cache: icache_invalidate_all writes ICIALLU" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_iciallu).* = t_sentinel;
     hal.sys.cache.ra8_cache_icache_invalidate_all();
     try std.testing.expectEqual(@as(u32, 0), reg(t_iciallu).*);
 }
 
 test "ra8_cache: icache_enable sets CCR.IC and invalidates, preserving CCR" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccr).* = t_ccr_other;
     reg(t_iciallu).* = t_sentinel;
     hal.sys.cache.ra8_cache_icache_enable();
@@ -138,7 +139,7 @@ test "ra8_cache: icache_enable sets CCR.IC and invalidates, preserving CCR" {
 }
 
 test "ra8_cache: icache_disable clears CCR.IC and invalidates" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccr).* = t_ccr_other | t_ccr_ic;
     reg(t_iciallu).* = t_sentinel;
     hal.sys.cache.ra8_cache_icache_disable();
@@ -147,7 +148,7 @@ test "ra8_cache: icache_disable clears CCR.IC and invalidates" {
 }
 
 test "ra8_cache: dcache_enable set/way-invalidates then sets CCR.DC" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccsidr).* = ccsidrOneSetOneWay();
     reg(t_ccr).* = t_ccr_other;
     reg(t_dcisw).* = t_sentinel;
@@ -157,7 +158,7 @@ test "ra8_cache: dcache_enable set/way-invalidates then sets CCR.DC" {
 }
 
 test "ra8_cache: dcache_disable clears CCR.DC and clean-invalidates (DCCISW)" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccsidr).* = ccsidrOneSetOneWay();
     reg(t_ccr).* = t_ccr_other | t_ccr_dc;
     reg(t_dccisw).* = t_sentinel;
@@ -167,7 +168,7 @@ test "ra8_cache: dcache_disable clears CCR.DC and clean-invalidates (DCCISW)" {
 }
 
 test "ra8_cache: cache_enable sets both CCR.IC and CCR.DC" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     reg(t_ccsidr).* = ccsidrOneSetOneWay();
     reg(t_ccr).* = 0;
     hal.sys.cache.ra8_cache_enable();

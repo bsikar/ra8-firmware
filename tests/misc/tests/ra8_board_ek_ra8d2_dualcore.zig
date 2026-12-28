@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_board_ek_ra8d2_dualcore`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("board_ek_ra8d2_helpers.zig");
 const board = @import("ra8_board_ek_ra8d2");
 
 const bd_shared_base: usize = 0x22100000;

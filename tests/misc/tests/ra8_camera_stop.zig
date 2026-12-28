@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_camera_stop`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("ceu_test_helpers.zig");
 const cam = @import("fw_camera");
 
 const stop_width: u16 = 16;

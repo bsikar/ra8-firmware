@@ -4,7 +4,7 @@
 //! Unit tests for `vfs_port_demo_consumer`.
 
 const std = @import("std");
-const c = @import("special_host_api");
+const c = @import("storage_special_helpers.zig");
 
 const consumer_disk_blocks: u32 = 512;
 const consumer_file_work: usize = 64;
@@ -142,7 +142,7 @@ test "vfs_port_demo consumer: write/read round trip byte-exact" {
     var stat: c.FwFsStat = .{};
     try std.testing.expectEqual(c.ok, c.fw_fs_stat(&fs.names, consumer_file.ptr, &stat));
     try std.testing.expect(stat.exists);
-    try std.testing.expectEqual(c.fw_fs_node_file, stat.type);
+    try std.testing.expectEqual(c.fw_fs_node_file, stat.node_type);
     try std.testing.expectEqual(@as(u64, consumer_payload.len), stat.size_bytes);
 }
 

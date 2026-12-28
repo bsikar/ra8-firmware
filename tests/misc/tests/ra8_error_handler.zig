@@ -4,7 +4,9 @@
 //! Unit tests for `ra8_error_handler`.
 
 const std = @import("std");
-const c = @import("misc_part2_api");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
+const mocks = @import("ra8_test_mocks");
 
 const fatal_error_code: u32 = 0xDEADBEEF;
 
@@ -14,8 +16,8 @@ fn expectFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err_code: u32) !v
     const pid: std.os.linux.pid_t = @intCast(fork_rc);
 
     if (pid == 0) {
-        c.ra8_fake_mmap_reset();
-        c.ra8_fatal_error(tag, message, err_code);
+        mocks.ra8_fake_mmap_reset();
+        fw_core.fatal.fatalError(tag, message, err_code);
     }
 
     var status: i32 = 0;
@@ -27,7 +29,7 @@ fn expectFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err_code: u32) !v
 }
 
 test "ra8_fatal_error executes body then traps" {
-    try expectFatalTrap("TEST", "fatal message", @as(u32, c.hw_error));
+    try expectFatalTrap("TEST", "fatal message", @as(u32, err.hw_error));
 }
 
 test "ra8_fatal_error with err=0" {
@@ -39,16 +41,16 @@ test "ra8_fatal_error with large err" {
 }
 
 test "RA8_BOOT_REQUIRE continues on success" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     var eval_count: i32 = 0;
     var reached: bool = false;
 
-    const boot_rc: c.Ra8Err = blk: {
+    const boot_rc: err.Err = blk: {
         eval_count += 1;
-        break :blk c.ok;
+        break :blk err.ok;
     };
-    if (c.ra8_err_is_error(boot_rc)) {
-        c.ra8_fatal_error("BOOT", "healthy_step", @as(u32, boot_rc));
+    if ((boot_rc != err.ok)) {
+        fw_core.fatal.fatalError("BOOT", "healthy_step", @as(u32, boot_rc));
     }
     reached = true;
 
@@ -66,12 +68,12 @@ test "RA8_BOOT_REQUIRE halts on error" {
 
     if (pid == 0) {
         _ = std.os.linux.close(fds[0]);
-        c.ra8_fake_mmap_reset();
+        mocks.ra8_fake_mmap_reset();
 
         var eval_count: i32 = 0;
-        const boot_rc: c.Ra8Err = blk: {
+        const boot_rc: err.Err = blk: {
             eval_count += 1;
-            break :blk c.hw_error;
+            break :blk err.hw_error;
         };
 
         const bytes = std.mem.asBytes(&eval_count);
@@ -83,8 +85,8 @@ test "RA8_BOOT_REQUIRE halts on error" {
         }
         _ = std.os.linux.close(fds[1]);
 
-        if (c.ra8_err_is_error(boot_rc)) {
-            c.ra8_fatal_error("BOOT", "failing_step", @as(u32, boot_rc));
+        if ((boot_rc != err.ok)) {
+            fw_core.fatal.fatalError("BOOT", "failing_step", @as(u32, boot_rc));
         }
         std.os.linux.exit_group(1);
     }

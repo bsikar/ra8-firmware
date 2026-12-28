@@ -4,7 +4,6 @@
 //! Unit tests for `ra8_calloc_guard`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
 
 const mock_pool_capacity: usize = 256;
 const elem_size_small: usize = 4;
@@ -39,7 +38,7 @@ fn guardedCalloc(n: usize, size: usize) ?*anyopaque {
     if (n == 0 or size == 0) {
         return null;
     }
-    if (n > (@as(usize, c.SIZE_MAX) / size)) {
+    if (n > (@as(usize, std.math.maxInt(usize)) / size)) {
         return null;
     }
     const total = n * size;
@@ -82,7 +81,7 @@ test "calloc nominal allocation" {
 
 test "calloc overflow prevention" {
     mockPoolReset();
-    const size_max: usize = c.SIZE_MAX;
+    const size_max: usize = std.math.maxInt(usize);
 
     try std.testing.expect(guardedCalloc(size_max, 2) == null);
     try std.testing.expectEqual(@as(usize, 0), mock_pool.alloc_calls);

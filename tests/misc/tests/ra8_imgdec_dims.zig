@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_imgdec_dims`.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const c = @import("imgdec_test_helpers.zig");
 
 const buf_bytes: usize = 64;
 const png_bytes: u32 = 24;

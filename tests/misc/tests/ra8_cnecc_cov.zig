@@ -4,7 +4,8 @@
 //! Unit tests for `ra8_cnecc_cov`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const err = @import("fw_core").err;
+const mocks = @import("ra8_test_mocks");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
@@ -14,7 +15,7 @@ const ra8_cnecc_cov_addr_a: u16 = 0x11;
 const ra8_cnecc_cov_addr_b: u16 = 0x22;
 const ra8_cnecc_cov_prio: u8 = 5;
 
-const ra8_cnecc_cov_ram_base: u32 = c.ra8_board_sram_base;
+const ra8_cnecc_cov_ram_base: u32 = @as(u32, 0x2200_0000);
 const ra8_cnecc_cov_ram_len: u32 = 16;
 const ra8_cnecc_cov_word0: u32 = 0xDEADBEEF;
 const ra8_cnecc_cov_word1: u32 = 0xCAFEBABE;
@@ -23,9 +24,9 @@ const ra8_cnecc_cov_word3: u32 = 0x9ABCDEF0;
 const ra8_cnecc_cov_ecc_flip: u32 = 0x000000FF;
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
-    _ = c.ra8_isr_init();
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
+    _ = hal.abi.ra8_isr_init();
 }
 
 fn makeDefaultCfg() hal.cnecc.Config {
@@ -51,7 +52,7 @@ fn covSeedSource() void {
 
 test "cnecc open brings up both instances with defaults" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_open());
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_open());
 
     var i: u8 = ra8_cnecc_cov_inst_first;
     while (i <= ra8_cnecc_cov_inst_last) : (i += 1) {
@@ -70,8 +71,8 @@ test "cnecc compute returns a stable CRC over mapped SRAM" {
 
     var ecc_a: u32 = 0;
     var ecc_b: u32 = 0;
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, &ecc_a));
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, &ecc_b));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, &ecc_a));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, &ecc_b));
     try std.testing.expectEqual(ecc_a, ecc_b);
     try std.testing.expect(ecc_a != 0);
 }
@@ -80,10 +81,10 @@ test "cnecc compute rejects null/zero/misaligned/short args" {
     prep();
     var ecc: u32 = 0;
 
-    try std.testing.expectEqual(c.null_ptr, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, null));
-    try std.testing.expectEqual(c.null_ptr, hal.cnecc.ra8_cnecc_compute(0, ra8_cnecc_cov_ram_len, &ecc));
-    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base + 1, ra8_cnecc_cov_ram_len, &ecc));
-    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, 2, &ecc));
+    try std.testing.expectEqual(err.null_ptr, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, null));
+    try std.testing.expectEqual(err.null_ptr, hal.cnecc.ra8_cnecc_compute(0, ra8_cnecc_cov_ram_len, &ecc));
+    try std.testing.expectEqual(err.invalid_arg, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base + 1, ra8_cnecc_cov_ram_len, &ecc));
+    try std.testing.expectEqual(err.invalid_arg, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, 2, &ecc));
 }
 
 test "cnecc verify accepts the computed tag and rejects a flipped one" {
@@ -91,30 +92,30 @@ test "cnecc verify accepts the computed tag and rejects a flipped one" {
     covSeedSource();
 
     var ecc: u32 = 0;
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, &ecc));
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_verify(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, ecc));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_compute(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, &ecc));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_verify(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, ecc));
     try std.testing.expectEqual(
-        c.crc_mismatch,
+        err.crc_mismatch,
         hal.cnecc.ra8_cnecc_verify(ra8_cnecc_cov_ram_base, ra8_cnecc_cov_ram_len, ecc ^ ra8_cnecc_cov_ecc_flip),
     );
 }
 
 test "cnecc verify propagates null, alignment, and length errors" {
     prep();
-    try std.testing.expectEqual(c.null_ptr, hal.cnecc.ra8_cnecc_verify(0, ra8_cnecc_cov_ram_len, 0));
-    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_verify(ra8_cnecc_cov_ram_base + 1, ra8_cnecc_cov_ram_len, 0));
-    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_verify(ra8_cnecc_cov_ram_base, 2, 0));
+    try std.testing.expectEqual(err.null_ptr, hal.cnecc.ra8_cnecc_verify(0, ra8_cnecc_cov_ram_len, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.cnecc.ra8_cnecc_verify(ra8_cnecc_cov_ram_base + 1, ra8_cnecc_cov_ram_len, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.cnecc.ra8_cnecc_verify(ra8_cnecc_cov_ram_base, 2, 0));
 }
 
 test "cnecc exit_standby zeroes an attached BBR counter mirror" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     var mirror0: hal.cnecc.Counters = .{};
     var mirror1: hal.cnecc.Counters = .{};
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_first, &mirror0));
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_last, &mirror1));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_first, &mirror0));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_last, &mirror1));
 
     hal.cnecc.ra8_cnecc_dispatch(ra8_cnecc_cov_inst_first, false, ra8_cnecc_cov_addr_a);
     hal.cnecc.ra8_cnecc_dispatch(ra8_cnecc_cov_inst_first, true, ra8_cnecc_cov_addr_a);
@@ -125,35 +126,35 @@ test "cnecc exit_standby zeroes an attached BBR counter mirror" {
     try std.testing.expectEqual(@as(u32, 1), mirror0.overflow_count);
     try std.testing.expectEqual(@as(u32, 1), mirror1.two_bit_count);
 
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_enter_standby());
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_exit_standby());
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_enter_standby());
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_exit_standby());
 
     try std.testing.expectEqual(@as(u32, 0), mirror0.one_bit_count);
     try std.testing.expectEqual(@as(u32, 0), mirror0.two_bit_count);
     try std.testing.expectEqual(@as(u32, 0), mirror0.overflow_count);
     try std.testing.expectEqual(@as(u32, 0), mirror1.two_bit_count);
 
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_first, null));
-    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_last, null));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_first, null));
+    try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_cov_inst_last, null));
 }
 
 test "cnecc attach_isr rolls back CAN0 when CAN1 registration fails" {
     prep();
 
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_isr_register(soc.elc.ra8_elc_event_can1_mram_eri, covDummyIsr, null, ra8_cnecc_cov_prio, null),
+        err.ok,
+        hal.abi.ra8_isr_register(soc.elc.ra8_elc_event_can1_mram_eri, covDummyIsr, null, ra8_cnecc_cov_prio, null),
     );
 
-    try std.testing.expectEqual(c.exists, hal.cnecc.ra8_cnecc_attach_isr(ra8_cnecc_cov_prio));
+    try std.testing.expectEqual(err.exists, hal.cnecc.ra8_cnecc_attach_isr(ra8_cnecc_cov_prio));
 
-    var slot_can0: u16 = c.ra8_isr_slot_none;
-    try std.testing.expectEqual(c.ok, c.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can0_mram_eri, &slot_can0));
-    try std.testing.expectEqual(c.ra8_isr_slot_none, slot_can0);
+    var slot_can0: u16 = @as(u16, 0xFFFF);
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can0_mram_eri, &slot_can0));
+    try std.testing.expectEqual(@as(u16, 0xFFFF), slot_can0);
 
-    var slot_can1: u16 = c.ra8_isr_slot_none;
-    try std.testing.expectEqual(c.ok, c.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can1_mram_eri, &slot_can1));
-    try std.testing.expect(slot_can1 != c.ra8_isr_slot_none);
+    var slot_can1: u16 = @as(u16, 0xFFFF);
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can1_mram_eri, &slot_can1));
+    try std.testing.expect(slot_can1 != @as(u16, 0xFFFF));
 
-    try std.testing.expectEqual(c.ok, c.ra8_isr_unregister(soc.elc.ra8_elc_event_can1_mram_eri));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_unregister(soc.elc.ra8_elc_event_can1_mram_eri));
 }

@@ -4,7 +4,7 @@
 //! Unit tests for `fw_imgdec` decode dispatch and arena guards.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const c = @import("imgdec_test_helpers.zig");
 
 const Spy = struct {
     caps: c.FwImgdecCaps = .{},

@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_ceu_capture`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("ceu_test_helpers.zig");
 const soc = @import("ra8_regs");
 
 const ceu_out_height: u16 = 240;

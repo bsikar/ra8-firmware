@@ -4,7 +4,7 @@
 //! Unit tests for `fw_imgdec` backend multiplexer.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const c = @import("imgdec_test_helpers.zig");
 const imgdec = @import("fw_imgdec");
 
 const dst_bytes: usize = 64;
