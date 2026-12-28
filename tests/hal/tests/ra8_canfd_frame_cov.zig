@@ -4,8 +4,11 @@
 //! Coverage-gap tests for the receive path of ra8_canfd_frame.
 
 const std = @import("std");
+const fw_core = @import("fw_core");
+const soc = @import("ra8_regs");
+const mocks = @import("ra8_test_mocks");
+const ht = @import("hal_test_types.zig");
 const hal = @import("ra8_hal");
-const c = @import("hal_part1_api");
 
 const byte_mask: u32 = 0xFF;
 
@@ -30,7 +33,7 @@ fn fillPattern(buf: []u8) void {
 }
 
 fn stageRxFrame(
-    reg: ?*volatile c.RCanfd,
+    reg: ?*volatile soc.canfd.RCanfd,
     id: u32,
     ptr: u32,
     fdsts: u32,
@@ -42,38 +45,38 @@ fn stageRxFrame(
     for (data, 0..) |b, idx| {
         reg.?.*.CFDRF[0].DF[idx] = b;
     }
-    reg.?.*.CFDRFSTS[0] &= ~@as(u32, c.ra8_rfsts_bit_empty);
+    reg.?.*.CFDRFSTS[0] &= ~@as(u32, soc.canfd.ra8_rfsts_bit_empty);
 }
 
 test "receive: RFEMP set returns no_data without a pop" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
-    const reg = c.ra8_canfd(rx_ch0);
-    reg.?.*.CFDRFSTS[0] = c.ra8_rfsts_bit_empty;
+    const reg = soc.canfd.ra8_canfd(rx_ch0);
+    reg.?.*.CFDRFSTS[0] = soc.canfd.ra8_rfsts_bit_empty;
 
-    var out: c.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(c.no_data, hal.direct.ra8_canfd_receive(rx_ch0, &out));
+    var out: ht.Ra8CanfdFrame = .{};
+    try std.testing.expectEqual(fw_core.err.no_data, hal.direct.ra8_canfd_receive(rx_ch0, &out));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFPCTR[0]);
 }
 
 test "receive: 64-byte extended FD frame decodes + acks" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
-    var data: [c.ra8_canfd_data_bytes_max]u8 = undefined;
+    var data: [soc.canfd.ra8_canfd_data_bytes_max]u8 = undefined;
     fillPattern(&data);
 
-    const reg = c.ra8_canfd(rx_ch0);
-    reg.?.*.CFDRFSTS[0] = c.ra8_rfsts_bit_empty;
+    const reg = soc.canfd.ra8_canfd(rx_ch0);
+    reg.?.*.CFDRFSTS[0] = soc.canfd.ra8_rfsts_bit_empty;
     stageRxFrame(
         reg,
-        rx_ext_id | c.ra8_canfd_id_ide,
+        rx_ext_id | soc.canfd.ra8_canfd_id_ide,
         rx_ptr_dlc15,
         rx_fdsts_fdbrs,
         &data,
     );
 
-    var out: c.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_canfd_receive(rx_ch0, &out));
+    var out: ht.Ra8CanfdFrame = .{};
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_canfd_receive(rx_ch0, &out));
 
     try std.testing.expectEqual(@as(u8, 1), out.is_extended);
     try std.testing.expectEqual(rx_ext_id, out.id);
@@ -81,21 +84,21 @@ test "receive: 64-byte extended FD frame decodes + acks" {
     try std.testing.expectEqual(@as(u8, 1), out.is_fd);
     try std.testing.expectEqual(@as(u8, 1), out.is_brs);
 
-    for (0..c.ra8_canfd_data_bytes_max) |b| {
+    for (0..soc.canfd.ra8_canfd_data_bytes_max) |b| {
         try std.testing.expectEqual(data[b], out.data[b]);
     }
 
-    try std.testing.expectEqual(@as(u32, c.ra8_rfpctr_value_ack), reg.?.*.CFDRFPCTR[0]);
+    try std.testing.expectEqual(@as(u32, soc.canfd.ra8_rfpctr_value_ack), reg.?.*.CFDRFPCTR[0]);
 }
 
 test "receive: standard classic frame on channel 1" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     var data: [rx_len_short]u8 = undefined;
     fillPattern(&data);
 
-    const reg = c.ra8_canfd(rx_ch1);
-    reg.?.*.CFDRFSTS[0] = c.ra8_rfsts_bit_empty;
+    const reg = soc.canfd.ra8_canfd(rx_ch1);
+    reg.?.*.CFDRFSTS[0] = soc.canfd.ra8_rfsts_bit_empty;
     stageRxFrame(
         reg,
         rx_std_id,
@@ -104,10 +107,10 @@ test "receive: standard classic frame on channel 1" {
         &data,
     );
 
-    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFSTS[0] & c.ra8_rfsts_bit_empty);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFSTS[0] & soc.canfd.ra8_rfsts_bit_empty);
 
-    var out: c.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_canfd_receive(rx_ch1, &out));
+    var out: ht.Ra8CanfdFrame = .{};
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_canfd_receive(rx_ch1, &out));
 
     try std.testing.expectEqual(rx_std_id, out.id);
     try std.testing.expectEqual(@as(u8, 0), out.is_extended);
@@ -117,5 +120,5 @@ test "receive: standard classic frame on channel 1" {
     try std.testing.expectEqual(data[0], out.data[0]);
     try std.testing.expectEqual(data[rx_len_short - 1], out.data[rx_len_short - 1]);
 
-    try std.testing.expectEqual(@as(u32, c.ra8_rfpctr_value_ack), reg.?.*.CFDRFPCTR[0]);
+    try std.testing.expectEqual(@as(u32, soc.canfd.ra8_rfpctr_value_ack), reg.?.*.CFDRFPCTR[0]);
 }

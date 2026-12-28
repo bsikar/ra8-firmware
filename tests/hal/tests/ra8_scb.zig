@@ -4,8 +4,9 @@
 //! Unit tests for the ra8_scb Cortex-M85 System Control Block driver.
 
 const std = @import("std");
-const hal = @import("ra8_hal");
-const c = @import("hal_part2_api");
+const fw_core = @import("fw_core");
+const mocks = @import("ra8_test_mocks");
+const armv8m = @import("fw_arch_armv8m");
 
 const scb_vtor_addr: usize = 0xE000ED08;
 const scb_cfsr_addr: usize = 0xE000ED28;
@@ -36,7 +37,7 @@ fn scbTestReg(addr: usize) *volatile u32 {
 }
 
 test "ra8_scb_read_fault_status maps every register" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     scbTestReg(scb_cfsr_addr).* = plant_cfsr;
     scbTestReg(scb_hfsr_addr).* = plant_hfsr;
@@ -47,8 +48,8 @@ test "ra8_scb_read_fault_status maps every register" {
     scbTestReg(scb_sfsr_addr).* = plant_sfsr;
     scbTestReg(scb_sfar_addr).* = plant_sfar;
 
-    var fs: c.Ra8ScbFaultStatus = .{};
-    try std.testing.expectEqual(c.ok, c.ra8_scb_read_fault_status(&fs));
+    var fs: armv8m.scb.FaultStatus = .{};
+    try std.testing.expectEqual(fw_core.err.ok, @as(fw_core.err.Err, @intCast(armv8m.scb.readFaultStatusCode(&fs))));
 
     try std.testing.expectEqual(plant_cfsr, fs.cfsr);
     try std.testing.expectEqual(plant_hfsr, fs.hfsr);
@@ -61,29 +62,29 @@ test "ra8_scb_read_fault_status maps every register" {
 }
 
 test "ra8_scb_read_fault_status rejects NULL" {
-    c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.null_ptr, c.ra8_scb_read_fault_status(null));
+    mocks.ra8_fake_mmap_reset();
+    try std.testing.expectEqual(fw_core.err.null_ptr, @as(fw_core.err.Err, @intCast(armv8m.scb.readFaultStatusCode(null))));
 }
 
 test "ra8_scb_set_vtor / get_vtor round-trip" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
-    hal.abi.ra8_scb_set_vtor(vtor_base_a);
+    armv8m.scb.setVtor(vtor_base_a);
     try std.testing.expectEqual(@as(u32, @intCast(vtor_base_a)), scbTestReg(scb_vtor_addr).*);
-    try std.testing.expectEqual(vtor_base_a, c.ra8_scb_get_vtor());
+    try std.testing.expectEqual(vtor_base_a, armv8m.scb.getVtor());
 
-    hal.abi.ra8_scb_set_vtor(vtor_base_b);
-    try std.testing.expectEqual(vtor_base_b, c.ra8_scb_get_vtor());
+    armv8m.scb.setVtor(vtor_base_b);
+    try std.testing.expectEqual(vtor_base_b, armv8m.scb.getVtor());
 }
 
 test "ra8_scb_trace_enabled / trace_enable + bit preservation" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     scbTestReg(scb_demcr_addr).* = demcr_other;
-    try std.testing.expect(!c.ra8_scb_trace_enabled());
+    try std.testing.expect(!armv8m.scb.traceEnabled());
 
-    c.ra8_scb_trace_enable();
-    try std.testing.expect(c.ra8_scb_trace_enabled());
+    armv8m.scb.traceEnable();
+    try std.testing.expect(armv8m.scb.traceEnabled());
 
     const demcr = scbTestReg(scb_demcr_addr).*;
     try std.testing.expectEqual(demcr_trcena | demcr_other, demcr);

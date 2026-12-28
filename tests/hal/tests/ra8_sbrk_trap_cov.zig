@@ -5,7 +5,6 @@
 
 const builtin = @import("builtin");
 const std = @import("std");
-const c = @import("hal_part2_api");
 const fw_core = @import("fw_core");
 
 const TrapMode = enum(u8) {
