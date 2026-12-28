@@ -3,34 +3,34 @@
 
 //! A/B OTA orchestration demo: stage -> verify -> commit / rollback over MRAM.
 
-const k_app_uart_baud: u32 = 115200;
-const k_app_image_bytes: usize = 256;
-const k_app_bank_size_bytes: u32 = 4096;
-const k_app_report_delay: u32 = 4000000;
-const k_app_bootsel_magic: u32 = 0xB007A8B1;
-const k_app_demo_pubkey: u32 = 0x0A8D2C0D;
+const app_uart_baud: u32 = 115200;
+const app_image_bytes: usize = 256;
+const app_bank_size_bytes: u32 = 4096;
+const app_report_delay: u32 = 4000000;
+const app_bootsel_magic: u32 = 0xB007A8B1;
+const app_demo_pubkey: u32 = 0x0A8D2C0D;
 
 const k_ra8_flash_code_start: usize = 0x02000000;
 const k_ra8_flash_code_size: usize = 0x00100000;
-const k_app_bank_addr: usize = k_ra8_flash_code_start + 0x00080000;
-const k_app_bootsel_addr: usize = k_ra8_flash_code_start + 0x00082000;
+const app_bank_addr: usize = k_ra8_flash_code_start + 0x00080000;
+const app_bootsel_addr: usize = k_ra8_flash_code_start + 0x00082000;
 
-const k_app_bank_a: u8 = 0;
-const k_app_bank_b: u8 = 1;
-const k_app_mram_block_bytes: u32 = 32;
-const k_app_sig_bytes: usize = 32;
-const k_app_rec_off_magic: usize = 0;
-const k_app_rec_off_bank: usize = 4;
-const k_app_rec_off_seq: usize = 5;
-const k_app_octet_bits: u5 = 8;
+const app_bank_a: u8 = 0;
+const app_bank_b: u8 = 1;
+const app_mram_block_bytes: u32 = 32;
+const app_sig_bytes: usize = 32;
+const app_rec_off_magic: usize = 0;
+const app_rec_off_bank: usize = 4;
+const app_rec_off_seq: usize = 5;
+const app_octet_bits: u5 = 8;
 
-const k_app_mrcfreq_mhz: u16 = 200;
-const k_app_mrefreq_mhz: u8 = 100;
+const app_mrcfreq_mhz: u16 = 200;
+const app_mrefreq_mhz: u8 = 100;
 
-const k_app_img_seed_mul: u32 = 7;
-const k_app_img_seed_add: u32 = 3;
-const k_app_sig_tag_base: u8 = 0xA5;
-const k_app_byte_all_ones: u8 = 0xFF;
+const app_img_seed_mul: u32 = 7;
+const app_img_seed_add: u32 = 3;
+const app_sig_tag_base: u8 = 0xA5;
+const app_byte_all_ones: u8 = 0xFF;
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_hw_error: u16 = 516;
@@ -41,13 +41,13 @@ const k_ra8_ota_state_done: u8 = 5;
 const k_ra8_ota_state_error: u8 = 6;
 
 comptime {
-    if ((k_app_bank_addr % k_app_mram_block_bytes) != 0) @compileError("bank addr alignment");
-    if ((k_app_bootsel_addr % k_app_mram_block_bytes) != 0) @compileError("bootsel addr alignment");
-    if (k_app_bank_addr < k_ra8_flash_code_start) @compileError("bank addr below MRAM");
-    if ((k_app_bootsel_addr + k_app_mram_block_bytes) > (k_ra8_flash_code_start + k_ra8_flash_code_size)) {
+    if ((app_bank_addr % app_mram_block_bytes) != 0) @compileError("bank addr alignment");
+    if ((app_bootsel_addr % app_mram_block_bytes) != 0) @compileError("bootsel addr alignment");
+    if (app_bank_addr < k_ra8_flash_code_start) @compileError("bank addr below MRAM");
+    if ((app_bootsel_addr + app_mram_block_bytes) > (k_ra8_flash_code_start + k_ra8_flash_code_size)) {
         @compileError("bootsel exceeds Code MRAM");
     }
-    if (k_app_bootsel_addr < (k_app_bank_addr + k_app_bank_size_bytes)) {
+    if (app_bootsel_addr < (app_bank_addr + app_bank_size_bytes)) {
         @compileError("bootsel overlaps bank");
     }
 }
@@ -118,12 +118,12 @@ const fw_ota_verify_signature = ota.verifySignature;
 const fw_ota_commit_and_reboot = ota.commitAndReboot;
 const fw_ota_get_state = ota.getState;
 
-var s_net_source: AppNetSource = .{};
-var s_sha_ctx: RsipSha256Ctx = .{};
-var s_bootsel_seq: u32 = 0;
-var s_image_good: [k_app_image_bytes]u8 = @splat(0);
-var s_image_bad: [k_app_image_bytes]u8 = @splat(0);
-var s_image_good_digest: [k_ra8_ota_sha256_bytes]u8 = @splat(0);
+var net_source: AppNetSource = .{};
+var sha_ctx: RsipSha256Ctx = .{};
+var bootsel_seq: u32 = 0;
+var image_good: [app_image_bytes]u8 = @splat(0);
+var image_bad: [app_image_bytes]u8 = @splat(0);
+var image_good_digest: [k_ra8_ota_sha256_bytes]u8 = @splat(0);
 
 fn appPrint(text: []const u8) void {
     if (text.len == 0) return;
@@ -173,7 +173,7 @@ fn appShaFinal(ctx_opt: ?*anyopaque, out: [*]u8) callconv(.c) u16 {
 }
 
 fn appEcdsaVerify(_: ?*anyopaque, pubkey: u32, _: [*]const u8, _: [*]const u8, sig_len: u32) callconv(.c) u16 {
-    if (pubkey != k_app_demo_pubkey or sig_len != k_app_sig_bytes) {
+    if (pubkey != app_demo_pubkey or sig_len != app_sig_bytes) {
         return k_ra8_err_hw_error;
     }
     return k_ra8_ok;
@@ -181,7 +181,7 @@ fn appEcdsaVerify(_: ?*anyopaque, pubkey: u32, _: [*]const u8, _: [*]const u8, s
 
 fn appFlashErase(_: ?*anyopaque, addr: u32, len: u32) callconv(.c) u16 {
     var off: u32 = 0;
-    while (off < len) : (off += k_app_mram_block_bytes) {
+    while (off < len) : (off += app_mram_block_bytes) {
         const e = ra8_flash_erase_block(addr + off, k_ra8_flash_world_s);
         if (e != k_ra8_ok) return e;
     }
@@ -190,8 +190,8 @@ fn appFlashErase(_: ?*anyopaque, addr: u32, len: u32) callconv(.c) u16 {
 
 fn appFlashProgram(_: ?*anyopaque, addr: u32, src: [*]const u8, len: u32) callconv(.c) u16 {
     var off: u32 = 0;
-    while (off < len) : (off += k_app_mram_block_bytes) {
-        const n = @min(len - off, k_app_mram_block_bytes);
+    while (off < len) : (off += app_mram_block_bytes) {
+        const n = @min(len - off, app_mram_block_bytes);
         const e = ra8_flash_write_block(addr + off, src + off, n, k_ra8_flash_world_s);
         if (e != k_ra8_ok) return e;
     }
@@ -205,20 +205,20 @@ fn appFlashReadback(_: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) callconv(.c
 }
 
 fn appWriteBootsel(bank: u8) u16 {
-    var rec: [k_app_mram_block_bytes]u8 = @splat(0);
-    for (0..k_app_rec_off_bank) |i| {
-        const shift: u5 = @intCast(i * k_app_octet_bits);
-        rec[k_app_rec_off_magic + i] = @truncate(k_app_bootsel_magic >> shift);
+    var rec: [app_mram_block_bytes]u8 = @splat(0);
+    for (0..app_rec_off_bank) |i| {
+        const shift: u5 = @intCast(i * app_octet_bits);
+        rec[app_rec_off_magic + i] = @truncate(app_bootsel_magic >> shift);
     }
-    rec[k_app_rec_off_bank] = bank;
-    s_bootsel_seq +%= 1;
-    for (0..k_app_rec_off_bank) |i| {
-        const shift: u5 = @intCast(i * k_app_octet_bits);
-        rec[k_app_rec_off_seq + i] = @truncate(s_bootsel_seq >> shift);
+    rec[app_rec_off_bank] = bank;
+    bootsel_seq +%= 1;
+    for (0..app_rec_off_bank) |i| {
+        const shift: u5 = @intCast(i * app_octet_bits);
+        rec[app_rec_off_seq + i] = @truncate(bootsel_seq >> shift);
     }
-    const e = ra8_flash_erase_block(@intCast(k_app_bootsel_addr), k_ra8_flash_world_s);
+    const e = ra8_flash_erase_block(@intCast(app_bootsel_addr), k_ra8_flash_world_s);
     if (e != k_ra8_ok) return e;
-    return ra8_flash_write_block(@intCast(k_app_bootsel_addr), &rec, rec.len, k_ra8_flash_world_s);
+    return ra8_flash_write_block(@intCast(app_bootsel_addr), &rec, rec.len, k_ra8_flash_world_s);
 }
 
 fn appFlashSetStartup(_: ?*anyopaque, which_bank: u8, _: bool) callconv(.c) u16 {
@@ -226,14 +226,14 @@ fn appFlashSetStartup(_: ?*anyopaque, which_bank: u8, _: bool) callconv(.c) u16 
 }
 
 fn appReadBootsel(out_bank: *u8, out_valid: *bool) u16 {
-    const rec: [*]const u8 = @ptrFromInt(k_app_bootsel_addr);
+    const rec: [*]const u8 = @ptrFromInt(app_bootsel_addr);
     var magic: u32 = 0;
-    for (0..k_app_rec_off_bank) |i| {
-        const shift: u5 = @intCast(i * k_app_octet_bits);
-        magic |= @as(u32, rec[k_app_rec_off_magic + i]) << shift;
+    for (0..app_rec_off_bank) |i| {
+        const shift: u5 = @intCast(i * app_octet_bits);
+        magic |= @as(u32, rec[app_rec_off_magic + i]) << shift;
     }
-    out_valid.* = (magic == k_app_bootsel_magic);
-    out_bank.* = rec[k_app_rec_off_bank];
+    out_valid.* = (magic == app_bootsel_magic);
+    out_bank.* = rec[app_rec_off_bank];
     return k_ra8_ok;
 }
 
@@ -251,28 +251,28 @@ fn appMakeCfg(cfg: *OtaCfg) void {
     cfg.* = .{};
     const url = "local://demo/manifest";
     @memcpy(cfg.manifest_url[0 .. url.len + 1], url[0 .. url.len + 1]);
-    cfg.pubkey_handle = k_app_demo_pubkey;
+    cfg.pubkey_handle = app_demo_pubkey;
     cfg.net = .{
         .open = appNetOpen,
         .read = appNetRead,
         .close = appNetClose,
-        .ctx = &s_net_source,
+        .ctx = &net_source,
     };
     cfg.crypto = .{
         .sha256_init = appShaInit,
         .sha256_update = appShaUpdate,
         .sha256_final = appShaFinal,
         .ecdsa_verify = appEcdsaVerify,
-        .ctx = &s_sha_ctx,
+        .ctx = &sha_ctx,
     };
     cfg.flash = .{
         .erase = appFlashErase,
         .program = appFlashProgram,
         .set_startup = appFlashSetStartup,
         .readback = appFlashReadback,
-        .inactive_bank_addr = @intCast(k_app_bank_addr),
-        .bank_size_bytes = k_app_bank_size_bytes,
-        .inactive_bank_index = k_app_bank_b,
+        .inactive_bank_addr = @intCast(app_bank_addr),
+        .bank_size_bytes = app_bank_size_bytes,
+        .inactive_bank_index = app_bank_b,
         .ctx = null,
     };
 }
@@ -283,18 +283,18 @@ fn appMakeManifest(m: *OtaManifest) void {
     const img_url = "local://demo/app.bin";
     @memcpy(m.version[0 .. ver.len + 1], ver[0 .. ver.len + 1]);
     @memcpy(m.image_url[0 .. img_url.len + 1], img_url[0 .. img_url.len + 1]);
-    m.image_size_bytes = @intCast(k_app_image_bytes);
-    @memcpy(&m.image_sha256, &s_image_good_digest);
-    for (0..k_app_sig_bytes) |i| {
-        m.signature[i] = k_app_sig_tag_base ^ @as(u8, @intCast(i));
+    m.image_size_bytes = @intCast(app_image_bytes);
+    @memcpy(&m.image_sha256, &image_good_digest);
+    for (0..app_sig_bytes) |i| {
+        m.signature[i] = app_sig_tag_base ^ @as(u8, @intCast(i));
     }
-    m.signature_len = @intCast(k_app_sig_bytes);
+    m.signature_len = @intCast(app_sig_bytes);
 }
 
 fn appRunAttempt(source: [*]const u8, m: *const OtaManifest, out_bank: *u8) AppOutcome {
-    out_bank.* = k_app_bank_a;
-    if (appWriteBootsel(k_app_bank_a) != k_ra8_ok) return .indeterminate;
-    s_net_source = .{ .data = source, .len = @intCast(k_app_image_bytes), .pos = 0 };
+    out_bank.* = app_bank_a;
+    if (appWriteBootsel(app_bank_a) != k_ra8_ok) return .indeterminate;
+    net_source = .{ .data = source, .len = @intCast(app_image_bytes), .pos = 0 };
 
     var cfg = OtaCfg{};
     appMakeCfg(&cfg);
@@ -313,27 +313,27 @@ fn appRunAttempt(source: [*]const u8, m: *const OtaManifest, out_bank: *u8) AppO
 }
 
 fn appStageImages() u16 {
-    for (0..k_app_image_bytes) |i| {
-        s_image_good[i] = @truncate((@as(u32, @intCast(i)) *% k_app_img_seed_mul) +% k_app_img_seed_add);
-        s_image_bad[i] = s_image_good[i];
+    for (0..app_image_bytes) |i| {
+        image_good[i] = @truncate((@as(u32, @intCast(i)) *% app_img_seed_mul) +% app_img_seed_add);
+        image_bad[i] = image_good[i];
     }
-    s_image_bad[0] = s_image_good[0] ^ k_app_byte_all_ones;
-    return ra8_rsip_sha256(&s_image_good, @intCast(k_app_image_bytes), &s_image_good_digest);
+    image_bad[0] = image_good[0] ^ app_byte_all_ones;
+    return ra8_rsip_sha256(&image_good, @intCast(app_image_bytes), &image_good_digest);
 }
 
 fn appSetup() u16 {
     if (ra8_cgc_init() != k_ra8_ok) return k_ra8_err_hw_error;
-    if (ra8_board_uart_console_init(k_app_uart_baud) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_board_uart_console_init(app_uart_baud) != k_ra8_ok) return k_ra8_err_hw_error;
     const fcfg = FlashCfg{
-        .mrcfreq_mhz = k_app_mrcfreq_mhz,
-        .mrefreq_mhz = k_app_mrefreq_mhz,
+        .mrcfreq_mhz = app_mrcfreq_mhz,
+        .mrefreq_mhz = app_mrefreq_mhz,
         .prefetch_en = true,
         .ecc_encoder_enable = true,
         .ecc_decoder_enable = true,
     };
     const init_err = ra8_flash_init(&fcfg);
     if (init_err != k_ra8_ok) return init_err;
-    return ra8_flash_set_window(k_app_bank_addr, k_app_bootsel_addr + k_app_mram_block_bytes);
+    return ra8_flash_set_window(app_bank_addr, app_bootsel_addr + app_mram_block_bytes);
 }
 
 fn appPrintBanner(staged: bool, committed: bool, rolled_back: bool) void {
@@ -360,19 +360,19 @@ pub fn main() void {
         var m = OtaManifest{};
         appMakeManifest(&m);
 
-        var bank_after: u8 = k_app_bank_a;
-        const good = appRunAttempt(&s_image_good, &m, &bank_after);
-        committed = (good == .committed) and (bank_after == k_app_bank_b);
+        var bank_after: u8 = app_bank_a;
+        const good = appRunAttempt(&image_good, &m, &bank_after);
+        committed = (good == .committed) and (bank_after == app_bank_b);
 
-        const bad = appRunAttempt(&s_image_bad, &m, &bank_after);
-        rolled_back = (bad == .rolled_back) and (bank_after == k_app_bank_a);
+        const bad = appRunAttempt(&image_bad, &m, &bank_after);
+        rolled_back = (bad == .rolled_back) and (bank_after == app_bank_a);
     }
 
     appPrint("\r\nra8d2 ota_ab_orchestration (A/B stage/verify/commit/rollback)\r\n");
     while (true) {
         appPrintBanner(staged, committed, rolled_back);
         var d: u32 = 0;
-        while (d < k_app_report_delay) : (d += 1) {
+        while (d < app_report_delay) : (d += 1) {
             asm volatile ("" ::: .{ .memory = true });
         }
     }

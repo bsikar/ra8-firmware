@@ -50,8 +50,8 @@ pub const Ra8FsMount = fs.Mount;
 const ListdirCtx = struct {
     want: ?[]const u8 = null,
     avoid: ?[]const u8 = null,
-    found_want: u8 = 0,
-    found_avoid: u8 = 0,
+    found_want: bool = false,
+    found_avoid: bool = false,
     count: u32 = 0,
 };
 
@@ -163,10 +163,10 @@ fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callcon
     }
     _ = print("\n");
     if (c.want) |w| {
-        if (std.mem.eql(u8, name_slice, w)) c.found_want = 1;
+        if (std.mem.eql(u8, name_slice, w)) c.found_want = true;
     }
     if (c.avoid) |a| {
-        if (std.mem.eql(u8, name_slice, a)) c.found_avoid = 1;
+        if (std.mem.eql(u8, name_slice, a)) c.found_avoid = true;
     }
 }
 
@@ -185,11 +185,11 @@ fn stepListdir(mount: *Ra8FsMount, want: ?[]const u8, avoid: ?[]const u8) u16 {
     if (err != k_ra8_ok) return err;
     err = print("\n");
     if (err != k_ra8_ok) return err;
-    if (want != null and ctx.found_want == 0) {
+    if (want != null and !ctx.found_want) {
         _ = printFail("listdir expected-name missing", k_ra8_err_not_found);
         return k_ra8_err_not_found;
     }
-    if (avoid != null and ctx.found_avoid != 0) {
+    if (avoid != null and ctx.found_avoid) {
         _ = printFail("listdir stale-name present", k_ra8_err_exists);
         return k_ra8_err_exists;
     }

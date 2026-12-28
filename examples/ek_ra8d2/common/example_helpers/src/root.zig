@@ -7,6 +7,7 @@
 
 pub const box_ffi = @import("box_ffi.zig");
 pub const box_vectors = @import("box_vectors.zig");
+pub const c6_cam_types = @import("c6_cam_types.zig");
 pub const dualcore_sram = @import("dualcore_sram.zig");
 pub const epub_fixture = @import("epub_fixture.zig");
 pub const font_fixture = @import("font_fixture.zig");

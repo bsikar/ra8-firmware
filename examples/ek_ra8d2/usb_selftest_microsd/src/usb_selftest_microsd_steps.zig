@@ -72,24 +72,24 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > app_cfg.microsd_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.k_ux_error;
+        return abi.ux_error;
     }
     const off = lba * app_cfg.microsd_block_size;
     const bytes = number_blocks * app_cfg.microsd_block_size;
     @memcpy(data_pointer[0..bytes], s_usb_selftest_microsd_sd_snapshot[off..][0..bytes]);
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.k_ux_error;
+    return abi.ux_error;
 }
 
 fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = 0;
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 fn usbOpen() u32 {
@@ -105,9 +105,9 @@ fn usbOpen() u32 {
         msc_params.lun[idx] = .{
             .last_lba = app_cfg.microsd_sectors - 1,
             .block_length = app_cfg.microsd_block_size,
-            .media_type = abi.k_ux_media_fat_disk,
-            .removable_flag = abi.k_ux_media_is_removable,
-            .read_only_flag = abi.k_ux_true,
+            .media_type = abi.ux_media_fat_disk,
+            .removable_flag = abi.ux_media_is_removable,
+            .read_only_flag = abi.ux_true,
             .media_read = mscRead,
             .media_write = mscWrite,
             .media_status = mscStatus,
@@ -132,7 +132,7 @@ fn usbOpen() u32 {
         .pool = &usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops(),
-        .class_driver = &abi.k_msc_driver,
+        .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);

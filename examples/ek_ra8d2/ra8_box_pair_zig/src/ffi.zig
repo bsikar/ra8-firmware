@@ -33,10 +33,8 @@ pub const board = if (builtin.os.tag == .freestanding) struct {
         pclka_hz: u32,
     };
 
-    extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-    extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-    extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-    extern fn ra8_isr_globals_enable() callconv(.c) void;
+    const ra8_board = @import("ra8_board");
+    const ra8_hal = @import("ra8_hal");
     extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
     pub fn bringup(console_baud: u32) u16 {
@@ -49,19 +47,19 @@ pub const board = if (builtin.os.tag == .freestanding) struct {
             .cpuclk0_hz = 0,
             .pclka_hz = 0,
         };
-        return ra8_board_bringup(&cfg, &out);
+        return ra8_board.abi.ra8_board_bringup(&cfg, &out);
     }
 
     pub fn enableGlobalIrqs() void {
-        ra8_isr_globals_enable();
+        ra8_hal.abi.ra8_isr_globals_enable();
     }
 
     pub fn uartWrite(bytes: []const u8) u16 {
-        return ra8_board_uart_console_write(bytes.ptr, bytes.len);
+        return ra8_board.abi.ra8_board_uart_console_write(bytes.ptr, bytes.len);
     }
 
     pub fn ledToggle(led: u8) u16 {
-        return ra8_board_led_toggle(led);
+        return ra8_board.abi.ra8_board_led_toggle(led);
     }
 
     pub fn delayMs(ms: u32) void {

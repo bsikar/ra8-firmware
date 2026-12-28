@@ -18,22 +18,22 @@ const k_ra8_err_invalid_state: u16 = core.err.invalid_state;
 const k_ra8_err_invalid_size: u16 = core.err.invalid_size;
 const k_ra8_err_not_supported: u16 = core.err.not_supported;
 const k_ra8_err_not_initialized: u16 = core.err.not_initialized;
-const k_pcm_s16le: u8 = 0;
+const pcm_s16le: u8 = 0;
 
-const k_uart_chan: u8 = 8;
-const k_console_baud: u32 = 115_200;
-const k_samples: u32 = 64;
-const k_channels: u8 = 2;
-const k_valid_bits: u8 = 16;
-const k_rate_hz: u32 = 16_000;
-const k_timestamp_ms: u32 = 12;
-const k_frame_bytes: u32 = 256;
-const k_pcm_words: usize = 128;
-const k_ramp_step: u32 = 37;
-const k_ramp_mask: u32 = 0x7FFF;
-const k_wipe_byte: u8 = 0xA5;
-const k_bad_bits: u8 = 24;
-const k_short_by: u32 = 1;
+const uart_chan: u8 = 8;
+const console_baud_val: u32 = 115_200;
+const samples: u32 = 64;
+const channels_val: u8 = 2;
+const valid_bits_val: u8 = 16;
+const rate_hz: u32 = 16_000;
+const timestamp_ms_val: u32 = 12;
+const frame_bytes_val: u32 = 256;
+const pcm_words: usize = 128;
+const ramp_step: u32 = 37;
+const ramp_mask: u32 = 0x7FFF;
+const wipe_byte: u8 = 0xA5;
+const bad_bits: u8 = 24;
+const short_by: u32 = 1;
 
 const AudioBuffer = fw_audio.Buffer;
 const AudioFrame = fw_audio.Frame;
@@ -45,7 +45,7 @@ const AudioSource = extern struct {
 };
 
 const AudioSourceMemoryState = extern struct {
-    frame: AudioFrame = std.mem.zeroes(AudioFrame),
+    frame: AudioFrame = .{},
 };
 
 const FrameCb = *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void;
@@ -66,13 +66,13 @@ inline fn fw_audio_source_stop(source: *AudioSource) u16 {
     return fw_audio.sourceStop(@ptrCast(source));
 }
 
-var s_source_pcm: [k_pcm_words]i16 = @splat(0);
-var s_capture: [k_frame_bytes]u8 = @splat(0);
-var s_uart: io.Stream = .{ .iface = null, .ctx = null };
-var s_callback_fired: bool = false;
+var source_pcm: [pcm_words]i16 = @splat(0);
+var capture: [frame_bytes_val]u8 = @splat(0);
+var uart: io.Stream = .{ .iface = null, .ctx = null };
+var callback_fired: bool = false;
 
 fn print(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, text.ptr);
+    _ = io.abi.ra8_io_stream_puts(&uart, text.ptr);
 }
 
 fn fail(what: [:0]const u8) void {
@@ -82,40 +82,40 @@ fn fail(what: [:0]const u8) void {
 }
 
 fn fillSource() void {
-    for (0..k_pcm_words) |i| {
-        const value = (@as(u32, @intCast(i)) * k_ramp_step) & k_ramp_mask;
-        s_source_pcm[i] = @intCast(value);
+    for (0..pcm_words) |i| {
+        const value = (@as(u32, @intCast(i)) * ramp_step) & ramp_mask;
+        source_pcm[i] = @intCast(value);
     }
 }
 
 fn makeFrame() AudioFrame {
     return .{
-        .data = &s_source_pcm,
-        .bytes = k_frame_bytes,
-        .sample_count = k_samples,
-        .sample_rate_hz = k_rate_hz,
-        .timestamp_ms = k_timestamp_ms,
-        .channels = k_channels,
-        .valid_bits = k_valid_bits,
-        .format = k_pcm_s16le,
+        .data = &source_pcm,
+        .bytes = frame_bytes_val,
+        .sample_count = samples,
+        .sample_rate_hz = rate_hz,
+        .timestamp_ms = timestamp_ms_val,
+        .channels = channels_val,
+        .valid_bits = valid_bits_val,
+        .format = pcm_s16le,
     };
 }
 
 fn streamCb(ctx: ?*anyopaque, frame: *const AudioFrame) callconv(.c) void {
     _ = ctx;
     _ = frame;
-    s_callback_fired = true;
+    callback_fired = true;
 }
 
 fn legValidate(frame: *const AudioFrame) u16 {
     if (fw_audio.validateFrame(frame) != .ok) return k_ra8_err_invalid_state;
 
     var short_bytes = frame.*;
-    short_bytes.bytes -= k_short_by;
+    short_bytes.bytes -= short_by;
     if (fw_audio.validateFrame(&short_bytes) != .bytes_mismatch) return k_ra8_err_invalid_state;
 
     var wide_bits = frame.*;
-    wide_bits.valid_bits = k_bad_bits;
+    wide_bits.valid_bits = bad_bits;
     if (fw_audio.validateFrame(&wide_bits) != .valid_bits_too_wide) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
@@ -145,12 +145,12 @@ fn legBind(
 }
 
 fn captureMatchesSource() bool {
-    const src_bytes: [*]const u8 = @ptrCast(&s_source_pcm);
-    return std.mem.eql(u8, &s_capture, src_bytes[0..k_frame_bytes]);
+    const src_bytes: [*]const u8 = @ptrCast(&source_pcm);
+    return std.mem.eql(u8, &capture, src_bytes[0..frame_bytes_val]);
 }
 
 fn legCapture(source: *AudioSource, buffer: *const AudioBuffer, frame: *const AudioFrame) u16 {
-    var got = std.mem.zeroes(AudioFrame);
+    var got: AudioFrame = .{};
     var err = fw_audio_source_capture(source, buffer, &got);
     if (err != k_ra8_ok) return err;
     if (got.data != @as(?*const anyopaque, buffer.data)) return k_ra8_err_invalid_state;
@@ -165,8 +165,8 @@ fn legCapture(source: *AudioSource, buffer: *const AudioBuffer, frame: *const Au
     }
     if (!captureMatchesSource()) return k_ra8_err_invalid_state;
 
-    @memset(&s_capture, k_wipe_byte);
-    var again = std.mem.zeroes(AudioFrame);
+    @memset(&capture, wipe_byte);
+    var again: AudioFrame = .{};
     err = fw_audio_source_capture(source, buffer, &again);
     if (err != k_ra8_ok) return err;
     if (!captureMatchesSource()) return k_ra8_err_invalid_state;
@@ -174,17 +174,17 @@ fn legCapture(source: *AudioSource, buffer: *const AudioBuffer, frame: *const Au
 }
 
 fn legShortBuffer(source: *AudioSource) u16 {
-    @memset(&s_capture, k_wipe_byte);
+    @memset(&capture, wipe_byte);
     const small = AudioBuffer{
-        .data = &s_capture,
-        .capacity = k_frame_bytes - k_short_by,
+        .data = &capture,
+        .capacity = frame_bytes_val - short_by,
     };
-    var got = std.mem.zeroes(AudioFrame);
+    var got: AudioFrame = .{};
     if (fw_audio_source_capture(source, &small, &got) != k_ra8_err_invalid_size) {
         return k_ra8_err_invalid_state;
     }
-    for (s_capture) |b| {
-        if (b != k_wipe_byte) return k_ra8_err_invalid_state;
+    for (capture) |b| {
+        if (b != wipe_byte) return k_ra8_err_invalid_state;
     }
     return k_ra8_ok;
 }
@@ -192,7 +192,7 @@ fn legShortBuffer(source: *AudioSource) u16 {
 fn legNoStream(source: *AudioSource, buffer: *const AudioBuffer) u16 {
     const err = fw_audio_source_stream_start(source, buffer, streamCb, null);
     if (err != k_ra8_err_not_supported) return k_ra8_err_invalid_state;
-    return if (s_callback_fired) k_ra8_err_invalid_state else k_ra8_ok;
+    return if (callback_fired) k_ra8_err_invalid_state else k_ra8_ok;
 }
 
 fn legStop(source: *AudioSource) u16 {
@@ -225,7 +225,7 @@ fn runDemo() u16 {
         return err;
     }
 
-    const buffer = AudioBuffer{ .data = &s_capture, .capacity = info.frame_bytes };
+    const buffer = AudioBuffer{ .data = &capture, .capacity = info.frame_bytes };
     err = legCapture(&source, &buffer, &frame);
     if (err != k_ra8_ok) {
         fail("leg 3/4 capture and replay");
@@ -254,15 +254,15 @@ fn runDemo() u16 {
 
 pub fn main() void {
     core.log.init();
-    const bringup_cfg: board.bringup.Cfg = .{ .console_baud = k_console_baud };
+    const bringup_cfg: board.bringup.Cfg = .{ .console_baud = console_baud_val };
     var bringup_out: board.bringup.Rates = .{};
     const bringup_err = board.bringup.run(&bringup_cfg, &bringup_out);
-    _ = board.console_stream.open(@ptrCast(&s_uart));
-    _ = io.abi.ra8_io_log_attach(&s_uart);
+    _ = board.console_stream.open(@ptrCast(&uart));
+    _ = io.abi.ra8_io_log_attach(&uart);
     print("audio_memory_source_demo: boot\r\n");
     if (bringup_err != k_ra8_ok) {
         print("audio_memory_source_demo: bringup FAIL\r\n");
-        _ = hal.abi.ra8_sci_flush(k_uart_chan);
+        _ = hal.abi.ra8_sci_flush(uart_chan);
         while (true) {}
     }
 
@@ -272,6 +272,6 @@ pub fn main() void {
         print("audio_memory_source_demo: memory source FAIL\r\n");
     }
 
-    _ = hal.abi.ra8_sci_flush(k_uart_chan);
+    _ = hal.abi.ra8_sci_flush(uart_chan);
     while (true) {}
 }

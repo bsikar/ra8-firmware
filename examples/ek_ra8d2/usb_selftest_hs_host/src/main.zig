@@ -4,11 +4,11 @@ const abi = @import("example_helpers").usb_api;
 const steps = @import("usb_selftest_hs_host_steps.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var device_stack: [abi.k_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var host_stack: [abi.k_host_stack]u8 align(8) = @splat(0);
-var usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
+var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var device_stack: [abi.thread_stack_val]u8 align(8) = @splat(0);
+var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var host_stack: [abi.host_stack_val]u8 align(8) = @splat(0);
+var usbx_pool: [abi.usbx_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "SELFTEST MRAM RO".*;
 var msc_product_rev = "0001".*;
@@ -62,14 +62,14 @@ fn fatFillBoot(out: []u8) void {
     out[1] = 0x3C;
     out[2] = 0x90;
     @memcpy(out[3..11], &fat_oem_name);
-    put16(out[11..13], abi.k_block_size);
+    put16(out[11..13], abi.block_size_val);
     out[13] = 1;
-    put16(out[14..16], abi.k_fat_reserved_sectors);
-    out[16] = abi.k_fat_num_fats;
-    put16(out[17..19], abi.k_fat_root_entries);
-    put16(out[19..21], @truncate(abi.k_fat_total_sectors));
+    put16(out[14..16], abi.fat_reserved_sectors_val);
+    out[16] = abi.fat_num_fats_val;
+    put16(out[17..19], abi.fat_root_entries_val);
+    put16(out[19..21], @truncate(abi.fat_total_sectors));
     out[21] = 0xF8;
-    put16(out[22..24], abi.k_fat_fat_sectors);
+    put16(out[22..24], abi.fat_fat_sectors_val);
     put16(out[24..26], 32);
     put16(out[26..28], 16);
     out[36] = 0x80;
@@ -89,9 +89,9 @@ fn fatFillFat(fat_sector: u32, out: []u8) void {
             0xFFF8
         else if (entry == 1)
             0xFFFF
-        else if (entry < abi.k_fat_last_mram_clus)
+        else if (entry < abi.fat_last_mram_clus_val)
             @truncate(entry + 1)
-        else if (entry == abi.k_fat_last_mram_clus)
+        else if (entry == abi.fat_last_mram_clus_val)
             0xFFFF
         else
             0;
@@ -105,8 +105,8 @@ fn fatFillRoot(root_sector: u32, out: []u8) void {
     out[11] = 0x08;
     @memcpy(out[32..43], &fat_file_name);
     out[32 + 11] = 0x01;
-    put16(out[32 + 26 ..][0..2], @truncate(abi.k_fat_first_cluster));
-    put32(out[32 + 28 ..][0..4], abi.k_mram_bytes);
+    put16(out[32 + 26 ..][0..2], @truncate(abi.fat_first_cluster_val));
+    put32(out[32 + 28 ..][0..4], abi.mram_bytes_val);
 }
 
 fn fatFillSector(lba: u32, out: []u8) void {
@@ -115,45 +115,45 @@ fn fatFillSector(lba: u32, out: []u8) void {
         fatFillBoot(out);
         return;
     }
-    if (lba < abi.k_fat_root_lba) {
-        fatFillFat(lba - abi.k_fat_fat_lba, out);
+    if (lba < abi.fat_root_lba_val) {
+        fatFillFat(lba - abi.fat_fat_lba_val, out);
         return;
     }
-    if (lba < abi.k_fat_data_lba) {
-        fatFillRoot(lba - abi.k_fat_root_lba, out);
+    if (lba < abi.fat_data_lba_val) {
+        fatFillRoot(lba - abi.fat_root_lba_val, out);
         return;
     }
-    const cluster = (lba - abi.k_fat_data_lba) + abi.k_fat_first_cluster;
-    if (cluster <= abi.k_fat_last_mram_clus) {
-        const offset = (cluster - abi.k_fat_first_cluster) * abi.k_block_size;
-        const mram: [*]const u8 = @ptrFromInt(abi.k_mram_base_addr + offset);
-        @memcpy(out, mram[0..abi.k_block_size]);
+    const cluster = (lba - abi.fat_data_lba_val) + abi.fat_first_cluster_val;
+    if (cluster <= abi.fat_last_mram_clus_val) {
+        const offset = (cluster - abi.fat_first_cluster_val) * abi.block_size_val;
+        const mram: [*]const u8 = @ptrFromInt(abi.mram_base_addr_val + offset);
+        @memcpy(out, mram[0..abi.block_size_val]);
     }
 }
 
 fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     @as(*volatile u32, &dbg_read_calls).* += 1;
-    if ((lba + number_blocks) > abi.k_fat_total_sectors) {
+    if ((lba + number_blocks) > abi.fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.k_ux_error;
+        return abi.ux_error;
     }
     for (0..number_blocks) |i| {
         const idx: u32 = @intCast(i);
-        fatFillSector(lba + idx, data_pointer[idx * abi.k_block_size ..][0..abi.k_block_size]);
+        fatFillSector(lba + idx, data_pointer[idx * abi.block_size_val ..][0..abi.block_size_val]);
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.k_ux_error;
+    return abi.ux_error;
 }
 
 fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = 0;
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 fn buildFrameworks() u32 {
@@ -185,11 +185,11 @@ fn usbOpen() u32 {
         .product_rev = &msc_product_rev,
     };
     msc_params.lun[0] = .{
-        .last_lba = abi.k_fat_total_sectors - 1,
-        .block_length = abi.k_block_size,
-        .media_type = abi.k_ux_media_fat_disk,
-        .removable_flag = abi.k_ux_media_is_removable,
-        .read_only_flag = abi.k_ux_true,
+        .last_lba = abi.fat_total_sectors - 1,
+        .block_length = abi.block_size_val,
+        .media_type = abi.ux_media_fat_disk,
+        .removable_flag = abi.ux_media_is_removable,
+        .read_only_flag = abi.ux_true,
         .media_read = mscRead,
         .media_write = mscWrite,
         .media_status = mscStatus,
@@ -209,11 +209,11 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_usbx_pool_bytes,
+        .pool_bytes = abi.usbx_pool_bytes,
         .pool = &usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops_with_dcd(),
-        .class_driver = &abi.k_msc_driver,
+        .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
@@ -222,22 +222,22 @@ fn usbOpen() u32 {
 fn selftestDeviceWorker(_: u32) callconv(.c) void {
     if (usbOpen() != abi.k_ra8_ok) return;
     if (abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true) != abi.k_ra8_ok) return;
-    while (true) _ = abi._tx_thread_sleep(abi.k_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(abi.idle_ticks);
 }
 
 fn selftestHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (steps.selftestHostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_retry_ticks);
+        _ = abi._tx_thread_sleep(abi.retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.k_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(abi.idle_ticks);
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&device_thread, &dev_name, selftestDeviceWorker, 0, &device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, selftestHostWorker, 0, &host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&device_thread, &dev_name, selftestDeviceWorker, 0, &device_stack, abi.thread_stack_val, abi.dev_priority, abi.dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, &host_name, selftestHostWorker, 0, &host_stack, abi.host_stack_val, abi.host_priority, abi.host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -246,7 +246,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_baud,
+        .console_baud = abi.baud_val,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

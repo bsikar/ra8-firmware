@@ -17,7 +17,7 @@ const C6FwverRsp = struct {
     minor: u32 = 0,
     patch: u32 = 0,
     chip_id: u32 = 0,
-    target: [con.k_c6_fwver_text_max]u8 = @splat(0),
+    target: [con.c6_fwver_text_max]u8 = @splat(0),
     target_len: u8 = 0,
     seen: bool = false,
 };
@@ -103,7 +103,7 @@ fn takeMsg(msg: *const schema.RpcMessage) bool {
     c6_fwver_rsp.patch = fw.patch1;
     c6_fwver_rsp.chip_id = fw.chip_id;
     const src = fw.idf_target.slice();
-    const take = @min(src.len, con.k_c6_fwver_text_max);
+    const take = @min(src.len, con.c6_fwver_text_max);
     @memcpy(c6_fwver_rsp.target[0..take], src[0..take]);
     c6_fwver_rsp.target_len = @intCast(take);
     c6_fwver_rsp.seen = true;
@@ -170,7 +170,7 @@ pub fn c6_fwver_rpc_report() callconv(.c) bool {
     con.c6_fwver_puts(".");
     con.c6_fwver_put_u32(ESP_HOSTED_VERSION_PATCH_1);
     con.c6_fwver_puts(" (the vendored host driver's own version) chip_id=0x");
-    con.c6_fwver_put_hex(ESP_PRIV_FIRMWARE_CHIP_ESP32C6, con.k_c6_fwver_hex_byte);
+    con.c6_fwver_put_hex(ESP_PRIV_FIRMWARE_CHIP_ESP32C6, con.c6_fwver_hex_byte);
     con.c6_fwver_puts("\r\n");
 
     if (!c6_fwver_rsp.seen) {
@@ -189,7 +189,7 @@ pub fn c6_fwver_rpc_report() callconv(.c) bool {
     con.c6_fwver_puts(".");
     con.c6_fwver_put_u32(c6_fwver_rsp.patch);
     con.c6_fwver_puts(" chip_id=0x");
-    con.c6_fwver_put_hex(c6_fwver_rsp.chip_id, con.k_c6_fwver_hex_byte);
+    con.c6_fwver_put_hex(c6_fwver_rsp.chip_id, con.c6_fwver_hex_byte);
     con.c6_fwver_puts(" idf_target=");
     con.c6_fwver_put_text(&c6_fwver_rsp.target, c6_fwver_rsp.target_len);
     con.c6_fwver_puts("\r\n");

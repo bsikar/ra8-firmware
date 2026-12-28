@@ -5,10 +5,10 @@ const fatdisk = @import("usb_selftest_fs_host_fatdisk.zig");
 const host = @import("usb_selftest_fs_host_host.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var device_stack: [abi.k_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var host_stack: [abi.k_host_stack]u8 align(8) = @splat(0);
+var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var device_stack: [abi.thread_stack_val]u8 align(8) = @splat(0);
+var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var host_stack: [abi.host_stack_val]u8 align(8) = @splat(0);
 
 var dev_name = "selftest_device".*;
 var host_name = "selftest_host".*;
@@ -23,8 +23,8 @@ export fn SysTick_Handler() callconv(.c) void {
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&device_thread, &dev_name, fatdisk.selftestDeviceWorker, 0, &device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, host.selftestHostWorker, 0, &host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&device_thread, &dev_name, fatdisk.selftestDeviceWorker, 0, &device_stack, abi.thread_stack_val, abi.dev_priority, abi.dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, &host_name, host.selftestHostWorker, 0, &host_stack, abi.host_stack_val, abi.host_priority, abi.host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -33,7 +33,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_baud,
+        .console_baud = abi.baud_val,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

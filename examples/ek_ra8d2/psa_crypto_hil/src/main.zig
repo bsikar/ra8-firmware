@@ -15,18 +15,18 @@ const k_ra8_board_bringup_led2: u32 = 0x2;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_led2: u8 = 1;
 
-const k_kat_baud: u32 = 115200;
-const k_kat_period_ms: u32 = 1000;
-const k_kat_heap_bytes: usize = 0x10000;
+const kat_baud: u32 = 115200;
+const kat_period_ms: u32 = 1000;
+const kat_heap_bytes: usize = 0x10000;
 
-const k_sha_len: usize = 32;
-const k_gcm_key: usize = 16;
-const k_gcm_nonce: usize = 12;
-const k_gcm_pt: usize = 64;
-const k_gcm_ct: usize = 80;
-const k_ec_point: usize = 65;
-const k_ec_sig: usize = 64;
-const k_ec_coord: usize = 32;
+const sha_len: usize = 32;
+const gcm_key: usize = 16;
+const gcm_nonce: usize = 12;
+const gcm_pt: usize = 64;
+const gcm_ct: usize = 80;
+const ec_point: usize = 65;
+const ec_sig: usize = 64;
+const ec_coord: usize = 32;
 
 const PSA_SUCCESS: i32 = 0;
 const PSA_ERROR_INVALID_SIGNATURE: i32 = -149;
@@ -71,13 +71,13 @@ const fw_tls_aead_encrypt = tls.crypto_api.fw_tls_aead_encrypt;
 const fw_tls_aead_decrypt = tls.crypto_api.fw_tls_aead_decrypt;
 const fw_tls_verify_hash = tls.crypto_api.fw_tls_verify_hash;
 
-const k_kat_msg_ok = "psa crypto: KAT OK\r\n";
-const k_kat_msg_fail = "psa crypto: KAT FAIL\r\n";
-const k_kat_diag_boot = "psa: boot (console up)\r\n";
-const k_kat_diag_init_fail = "psa: crypto_init FAIL\r\n";
-const k_kat_diag_init_ok = "psa: crypto_init ok\r\n";
+const kat_msg_ok = "psa crypto: KAT OK\r\n";
+const kat_msg_fail = "psa crypto: KAT FAIL\r\n";
+const kat_diag_boot = "psa: boot (console up)\r\n";
+const kat_diag_init_fail = "psa: crypto_init FAIL\r\n";
+const kat_diag_init_ok = "psa: crypto_init ok\r\n";
 
-var s_kat_heap: [k_kat_heap_bytes]u8 = @splat(0);
+var kat_heap: [kat_heap_bytes]u8 = @splat(0);
 
 fn hexNibble(c: u8) u8 {
     if (c >= 'a') return c - 'a' + 10;
@@ -92,22 +92,22 @@ fn unhex(hex: []const u8, out: []u8) void {
 }
 
 fn katSha256() bool {
-    var want: [k_sha_len]u8 = undefined;
+    var want: [sha_len]u8 = undefined;
     unhex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", &want);
-    var got: [k_sha_len]u8 = undefined;
+    var got: [sha_len]u8 = undefined;
     var got_len: usize = 0;
     const st = fw_tls_hash_compute(PSA_ALG_SHA_256, "abc", 3, &got, got.len, &got_len);
-    return st == PSA_SUCCESS and got_len == k_sha_len and std.mem.eql(u8, &got, &want);
+    return st == PSA_SUCCESS and got_len == sha_len and std.mem.eql(u8, &got, &want);
 }
 
 fn katAesGcm() bool {
-    var key: [k_gcm_key]u8 = undefined;
+    var key: [gcm_key]u8 = undefined;
     unhex("feffe9928665731c6d6a8f9467308308", &key);
-    var nonce: [k_gcm_nonce]u8 = undefined;
+    var nonce: [gcm_nonce]u8 = undefined;
     unhex("cafebabefacedbaddecaf888", &nonce);
-    var pt: [k_gcm_pt]u8 = undefined;
+    var pt: [gcm_pt]u8 = undefined;
     unhex("d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b391aafd255", &pt);
-    var want_ct: [k_gcm_ct]u8 = undefined;
+    var want_ct: [gcm_ct]u8 = undefined;
     unhex("42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e091473f59854d5c2af327cd64a62cf35abd2ba6fab4", &want_ct);
 
     var attr = PsaKeyAttributes{
@@ -121,28 +121,28 @@ fn katAesGcm() bool {
     if (fw_tls_key_import(&attr, &key, key.len, &kid) != PSA_SUCCESS) return false;
     defer _ = fw_tls_key_destroy(kid);
 
-    var ct: [k_gcm_ct]u8 = undefined;
+    var ct: [gcm_ct]u8 = undefined;
     var n: usize = 0;
-    if (fw_tls_aead_encrypt(kid, PSA_ALG_GCM, &nonce, k_gcm_nonce, null, 0, &pt, k_gcm_pt, &ct, ct.len, &n) != PSA_SUCCESS) return false;
-    if (n != k_gcm_ct or !std.mem.eql(u8, &ct, &want_ct)) return false;
+    if (fw_tls_aead_encrypt(kid, PSA_ALG_GCM, &nonce, gcm_nonce, null, 0, &pt, gcm_pt, &ct, ct.len, &n) != PSA_SUCCESS) return false;
+    if (n != gcm_ct or !std.mem.eql(u8, &ct, &want_ct)) return false;
 
-    var dec: [k_gcm_pt]u8 = undefined;
+    var dec: [gcm_pt]u8 = undefined;
     var dn: usize = 0;
-    if (fw_tls_aead_decrypt(kid, PSA_ALG_GCM, &nonce, k_gcm_nonce, null, 0, &want_ct, k_gcm_ct, &dec, dec.len, &dn) != PSA_SUCCESS) return false;
-    return dn == k_gcm_pt and std.mem.eql(u8, &dec, &pt);
+    if (fw_tls_aead_decrypt(kid, PSA_ALG_GCM, &nonce, gcm_nonce, null, 0, &want_ct, gcm_ct, &dec, dec.len, &dn) != PSA_SUCCESS) return false;
+    return dn == gcm_pt and std.mem.eql(u8, &dec, &pt);
 }
 
 fn katEcdsaP256() bool {
-    var pub_key: [k_ec_point]u8 = undefined;
+    var pub_key: [ec_point]u8 = undefined;
     pub_key[0] = 0x04;
-    unhex("60FED4BA255A9D31C961EB74C6356D68C049B8923B61FA6CE669622E60F29FB6", pub_key[1..][0..k_ec_coord]);
-    unhex("7903FE1008B8BC99A41AE9E95628BC64F2F1B20C2D7E9F5177A3C294D4462299", pub_key[1 + k_ec_coord ..][0..k_ec_coord]);
+    unhex("60FED4BA255A9D31C961EB74C6356D68C049B8923B61FA6CE669622E60F29FB6", pub_key[1..][0..ec_coord]);
+    unhex("7903FE1008B8BC99A41AE9E95628BC64F2F1B20C2D7E9F5177A3C294D4462299", pub_key[1 + ec_coord ..][0..ec_coord]);
 
-    var sig: [k_ec_sig]u8 = undefined;
-    unhex("EFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716", sig[0..k_ec_coord]);
-    unhex("F7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8", sig[k_ec_coord..][0..k_ec_coord]);
+    var sig: [ec_sig]u8 = undefined;
+    unhex("EFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716", sig[0..ec_coord]);
+    unhex("F7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8", sig[ec_coord..][0..ec_coord]);
 
-    var hash: [k_sha_len]u8 = undefined;
+    var hash: [sha_len]u8 = undefined;
     var hl: usize = 0;
     _ = fw_tls_hash_compute(PSA_ALG_SHA_256, "sample", 6, &hash, hash.len, &hl);
 
@@ -172,18 +172,18 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{
-        .console_baud = k_kat_baud,
+        .console_baud = kat_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
-    _ = board.console.write(k_kat_diag_boot);
-    fw_tls_mem_init(&s_kat_heap, s_kat_heap.len);
+    _ = board.console.write(kat_diag_boot);
+    fw_tls_mem_init(&kat_heap, kat_heap.len);
     if (fw_tls_crypto_init() != PSA_SUCCESS) {
-        _ = board.console.write(k_kat_diag_init_fail);
+        _ = board.console.write(kat_diag_init_fail);
         panicHalt();
     }
-    _ = board.console.write(k_kat_diag_init_ok);
+    _ = board.console.write(kat_diag_init_ok);
 }
 
 pub fn main() void {
@@ -196,12 +196,12 @@ pub fn main() void {
         if (!katAesGcm()) ok = false;
         if (!katEcdsaP256()) ok = false;
         if (ok) {
-            _ = board.console.write(k_kat_msg_ok);
+            _ = board.console.write(kat_msg_ok);
             _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = board.console.write(k_kat_msg_fail);
+            _ = board.console.write(kat_msg_fail);
             _ = board.leds.toggle(k_ra8_board_led2);
         }
-        core.time.delayMs(k_kat_period_ms);
+        core.time.delayMs(kat_period_ms);
     }
 }

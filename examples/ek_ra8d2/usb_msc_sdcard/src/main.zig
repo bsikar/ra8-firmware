@@ -4,6 +4,7 @@
 //! USB MSC device serving the live full-capacity Pmod2 SD card (R/W).
 
 const console = @import("usb_msc_sdcard_console.zig");
+const example_helpers = @import("example_helpers");
 const ux_dcd = @import("ux_dcd_ra8_usb");
 const steps = @import("usb_msc_sdcard_steps.zig");
 const core = @import("fw_core");
@@ -15,16 +16,16 @@ const net_types = @import("net_types");
 
 const k_ra8_ok: u16 = 0;
 
-const k_sdmsc_thread_stack: usize = 4096;
-const k_sdmsc_baud: u32 = 115200;
-const k_sdmsc_sd_spi_channel: u8 = 0;
-const k_sdmsc_dev_priority: u32 = 8;
-const k_sdmsc_blocks_per_mib: u32 = 2048;
+const sdmsc_thread_stack: usize = 4096;
+const sdmsc_baud: u32 = 115200;
+const sdmsc_sd_spi_channel: u8 = 0;
+const sdmsc_dev_priority: u32 = 8;
+const sdmsc_blocks_per_mib: u32 = 2048;
 
 const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_board_bringup_led2: u32 = 2;
 const k_ra8_board_clock_uart_pmod2: i32 = 0;
-const k_fw_clock_module_uart: u8 = 2;
+const fw_clock_module_uart: u8 = 2;
 const k_ra8_board_usb_port_fs: u8 = 0;
 const k_ra8_board_usb_role_device: u8 = 0;
 
@@ -87,7 +88,6 @@ inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_time_on_tick = core.time.onTick;
-extern fn _tx_timer_interrupt() callconv(.c) void;
 const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 const _tx_initialize_kernel_enter = net_types._tx_initialize_kernel_enter;
 inline fn _txe_thread_create(
@@ -108,10 +108,10 @@ inline fn _txe_thread_create(
 
 pub export var s_usb_msc_sdcard_blocks: u32 = 0;
 
-var s_tx_kernel_up: bool = false;
-var s_dbg_sd_err: u32 = 0;
-var s_device_thread: TxThread = .{};
-var s_device_stack: [k_sdmsc_thread_stack]u8 = @splat(0);
+var tx_kernel_up: bool = false;
+var dbg_sd_err: u32 = 0;
+var device_thread: TxThread = .{};
+var device_stack: [sdmsc_thread_stack]u8 = @splat(0);
 
 comptime {
     _ = console;
@@ -120,8 +120,8 @@ comptime {
 
 pub export fn SysTick_Handler() callconv(.c) void {
     ra8_time_on_tick();
-    if (@as(*const volatile bool, &s_tx_kernel_up).*) {
-        _tx_timer_interrupt();
+    if (@as(*const volatile bool, &tx_kernel_up).*) {
+        example_helpers.usb_api._tx_timer_interrupt();
         ux_dcd_ra8_usb_irq_reenable();
     }
 }
@@ -139,7 +139,7 @@ fn sdmscPrintCardBanner(blocks: u32) u16 {
     if (err != k_ra8_ok) return err;
     err = console.sdmsc_print(" blocks (");
     if (err != k_ra8_ok) return err;
-    err = console.sdmsc_print_dec(blocks / k_sdmsc_blocks_per_mib);
+    err = console.sdmsc_print_dec(blocks / sdmsc_blocks_per_mib);
     if (err != k_ra8_ok) return err;
     return console.sdmsc_print(" MiB)\r\n");
 }
@@ -152,33 +152,33 @@ fn sdmscCardUp(pclka_hz: u32) u16 {
         .cs = k_ra8_board_pmod2_spi_cs,
     };
     var transport = Ra8SdmmcSpiTransport{};
-    var err = sdmmc.transportSci(k_sdmsc_sd_spi_channel, pclka_hz, @ptrCast(&pins), @ptrCast(&transport));
+    var err = sdmmc.transportSci(sdmsc_sd_spi_channel, pclka_hz, @ptrCast(&pins), @ptrCast(&transport));
     if (err != k_ra8_ok) {
-        @as(*volatile u32, &s_dbg_sd_err).* = err;
+        @as(*volatile u32, &dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd transport", err);
         return err;
     }
     err = ra8_sdmmc_spi_init(&transport);
     if (err != k_ra8_ok) {
-        @as(*volatile u32, &s_dbg_sd_err).* = err;
+        @as(*volatile u32, &dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd init (card seated?)", err);
         return err;
     }
     var blocks: u32 = 0;
     err = sdmmc.getCapacity(&blocks);
     if (err != k_ra8_ok) {
-        @as(*volatile u32, &s_dbg_sd_err).* = err;
+        @as(*volatile u32, &dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd capacity", err);
         return err;
     }
     @as(*volatile u32, &s_usb_msc_sdcard_blocks).* = blocks;
-    @as(*volatile u32, &s_dbg_sd_err).* = 0;
+    @as(*volatile u32, &dbg_sd_err).* = 0;
     return sdmscPrintCardBanner(blocks);
 }
 
 fn sdmscSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{
-        .console_baud = k_sdmsc_baud,
+        .console_baud = sdmsc_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var bringup_out = Ra8BoardBringupOut{};
@@ -186,7 +186,7 @@ fn sdmscSetupOrHalt() void {
     if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) sdmscPanicHalt();
     var pclka_hz: u32 = 0;
     const clk_sci = FwClockModule{
-        .kind = k_fw_clock_module_uart,
+        .kind = fw_clock_module_uart,
         .index = @intCast(k_ra8_board_clock_uart_pmod2),
     };
     if (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != k_ra8_ok) sdmscPanicHalt();
@@ -198,16 +198,16 @@ fn sdmscSetupOrHalt() void {
 
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
-    @as(*volatile bool, &s_tx_kernel_up).* = true;
+    @as(*volatile bool, &tx_kernel_up).* = true;
     _ = _txe_thread_create(
-        &s_device_thread,
+        &device_thread,
         "sdmsc_device",
         steps.sdmsc_device_worker,
         0,
-        &s_device_stack,
-        k_sdmsc_thread_stack,
-        k_sdmsc_dev_priority,
-        k_sdmsc_dev_priority,
+        &device_stack,
+        sdmsc_thread_stack,
+        sdmsc_dev_priority,
+        sdmsc_dev_priority,
         TX_NO_TIME_SLICE,
         TX_AUTO_START,
         @sizeOf(TxThread),

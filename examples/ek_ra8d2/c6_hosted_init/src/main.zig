@@ -4,6 +4,7 @@
 //! Bring the esp-hosted RA8 port up against the ESP32-C6 over SPI.
 
 const std = @import("std");
+const example_helpers = @import("example_helpers");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -29,13 +30,13 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 259;
 const k_ra8_board_pmod1_sci_channel: u8 = 2;
 
-const k_c6_hosted_uart_baud: u32 = 115200;
-const k_c6_hosted_sck_hz: u32 = 5_000_000;
-const k_c6_hosted_edge_poll_ms: u16 = 2;
-const k_c6_hosted_boot_wait_ms: u32 = 200;
-const k_c6_hosted_heartbeat_ms: u32 = 2000;
-const k_c6_hosted_worker_stack: usize = 4096;
-const k_c6_hosted_worker_prio: u32 = 8;
+const c6_hosted_uart_baud: u32 = 115200;
+const c6_hosted_sck_hz: u32 = 5_000_000;
+const c6_hosted_edge_poll_ms: u16 = 2;
+const c6_hosted_boot_wait_ms: u32 = 200;
+const c6_hosted_heartbeat_ms: u32 = 2000;
+const c6_hosted_worker_stack: usize = 4096;
+const c6_hosted_worker_prio: u32 = 8;
 
 const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
@@ -49,39 +50,24 @@ fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
 }
 const ra8_esp_hosted_port_is_ready = c6proto.esp_port.port.ra8_esp_hosted_port_is_ready;
 const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
-extern fn _txe_thread_create(
-    thread_ptr: *TxThread,
-    name_ptr: [*:0]u8,
-    entry_function: *const fn (u32) callconv(.c) void,
-    entry_input: u32,
-    stack_start: *anyopaque,
-    stack_size: u32,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    auto_start: u32,
-    thread_cb_size: u32,
-) callconv(.c) u32;
 
-var s_c6_hosted_cpuclk_hz: u32 = 0;
-var s_c6_hosted_pclka_hz: u32 = 0;
-var s_c6_hosted_init_err: u16 = k_ra8_err_not_initialized;
-var s_c6_hosted_worker = TxThread{};
-var s_c6_hosted_worker_name = "c6_hosted_init".*;
-var s_c6_hosted_worker_stack: [k_c6_hosted_worker_stack]u8 align(8) = @splat(0);
+var c6_hosted_cpuclk_hz: u32 = 0;
+var c6_hosted_pclka_hz: u32 = 0;
+var c6_hosted_init_err: u16 = k_ra8_err_not_initialized;
+var c6_hosted_worker = TxThread{};
+var c6_hosted_worker_name = "c6_hosted_init".*;
+var c6_hosted_worker_stack_val: [c6_hosted_worker_stack]u8 align(8) = @splat(0);
 
 fn c6HostedPanicHalt() noreturn {
     while (true) asm volatile ("wfi");
 }
 
 fn c6HostedSetupOrHalt() void {
-    const cfg = board.bringup.Cfg{ .console_baud = k_c6_hosted_uart_baud };
+    const cfg = board.bringup.Cfg{ .console_baud = c6_hosted_uart_baud };
     var out = board.bringup.Rates{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) c6HostedPanicHalt();
-    s_c6_hosted_cpuclk_hz = out.cpuclk0_hz;
-    s_c6_hosted_pclka_hz = out.pclka_hz;
+    c6_hosted_cpuclk_hz = out.cpuclk0_hz;
+    c6_hosted_pclka_hz = out.pclka_hz;
 }
 
 fn c6HostedHeartbeat() noreturn {
@@ -98,20 +84,20 @@ fn c6HostedHeartbeat() noreturn {
             con.c6_hosted_puts("c6_hosted_init: port down -- side-band cannot be read\r\n");
         }
         beat +%= 1;
-        _ = _tx_thread_sleep(k_c6_hosted_heartbeat_ms);
+        _ = example_helpers.usb_api._tx_thread_sleep(c6_hosted_heartbeat_ms);
     }
 }
 
 fn c6HostedWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_hosted_puts("c6_hosted_init: port_init=");
-    con.c6_hosted_puts(core.err.toStr(s_c6_hosted_init_err));
+    con.c6_hosted_puts(core.err.toStr(c6_hosted_init_err));
     con.c6_hosted_puts("\r\n");
-    if (s_c6_hosted_init_err != k_ra8_ok) {
+    if (c6_hosted_init_err != k_ra8_ok) {
         con.c6_hosted_puts("c6_hosted_init: FAIL port init failed -- no transaction attempted\r\n");
         c6HostedHeartbeat();
     }
-    core.time.delayMs(k_c6_hosted_boot_wait_ms);
+    core.time.delayMs(c6_hosted_boot_wait_ms);
     rep.c6_hosted_report_sideband();
     frm.c6_hosted_run_transaction();
     ra8_esp_hosted_mem_dump("c6_hosted_init");
@@ -124,21 +110,21 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         con.c6_hosted_puts("c6_hosted_init: event handler registration refused\r\n");
     }
     const cfg = Ra8EspHostedPortCfg{
-        .pclk_hz = s_c6_hosted_pclka_hz,
-        .sck_hz = k_c6_hosted_sck_hz,
-        .edge_poll_ms = k_c6_hosted_edge_poll_ms,
+        .pclk_hz = c6_hosted_pclka_hz,
+        .sck_hz = c6_hosted_sck_hz,
+        .edge_poll_ms = c6_hosted_edge_poll_ms,
         .sci_channel = k_ra8_board_pmod1_sci_channel,
     };
-    s_c6_hosted_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (_txe_thread_create(
-        &s_c6_hosted_worker,
-        &s_c6_hosted_worker_name,
+    c6_hosted_init_err = ra8_esp_hosted_port_init(&cfg);
+    if (example_helpers.usb_api._txe_thread_create(
+        &c6_hosted_worker,
+        &c6_hosted_worker_name,
         c6HostedWorkerEntry,
         0,
-        &s_c6_hosted_worker_stack,
-        s_c6_hosted_worker_stack.len,
-        k_c6_hosted_worker_prio,
-        k_c6_hosted_worker_prio,
+        &c6_hosted_worker_stack_val,
+        c6_hosted_worker_stack_val.len,
+        c6_hosted_worker_prio,
+        c6_hosted_worker_prio,
         TX_NO_TIME_SLICE,
         TX_AUTO_START,
         @sizeOf(TxThread),
@@ -150,9 +136,9 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 pub fn main() void {
     c6HostedSetupOrHalt();
     hal.isr.enableGlobals();
-    rep.c6_hosted_print_banner(s_c6_hosted_cpuclk_hz, s_c6_hosted_pclka_hz);
+    rep.c6_hosted_print_banner(c6_hosted_cpuclk_hz, c6_hosted_pclka_hz);
     rep.c6_hosted_print_pin_map();
     con.c6_hosted_puts("c6_hosted_init: entering ThreadX; port init runs from tx_application_define\r\n");
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
     c6HostedPanicHalt();
 }

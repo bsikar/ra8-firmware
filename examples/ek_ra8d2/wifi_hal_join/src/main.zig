@@ -4,6 +4,7 @@
 //! Wi-Fi join + DHCP demo over ESP32-C6 SPI using the fw_wifi facade.
 
 const core_fw = @import("fw_core");
+const example_helpers = @import("example_helpers");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const c6proto = @import("ra8_c6proto");
@@ -59,16 +60,16 @@ const k_ra8_err_not_initialized: u16 = 271;
 const k_ra8_board_pmod1_sci_channel: u8 = 2;
 const k_ra8_net_provision_timeout_ms: u32 = 30000;
 
-const k_wifi_hal_uart_baud: u32 = 115200;
-const k_wifi_hal_sck_hz: u32 = 5000000;
-const k_wifi_hal_edge_poll_ms: u16 = 2;
-const k_wifi_hal_boot_wait_ms: u32 = 200;
-const k_wifi_hal_heartbeat_ms: u32 = 5000;
-const k_wifi_hal_worker_stack: usize = 8192;
-const k_wifi_hal_worker_prio: u32 = 8;
-const k_wifi_hal_arena_bytes: usize = 4096;
-const k_wifi_hal_scan_max: usize = 8;
-const k_wifi_hal_assoc_polls: u32 = 200;
+const wifi_hal_uart_baud: u32 = 115200;
+const wifi_hal_sck_hz: u32 = 5000000;
+const wifi_hal_edge_poll_ms: u16 = 2;
+const wifi_hal_boot_wait_ms: u32 = 200;
+const wifi_hal_heartbeat_ms: u32 = 5000;
+const wifi_hal_worker_stack: usize = 8192;
+const wifi_hal_worker_prio: u32 = 8;
+const wifi_hal_arena_bytes: usize = 4096;
+const wifi_hal_scan_max: usize = 8;
+const wifi_hal_assoc_polls: u32 = 200;
 
 const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
@@ -95,35 +96,20 @@ fn fw_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, out_wcfg
 extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
 extern fn ra8_net_provision_clear(creds: *Ra8NetCredentials) callconv(.c) void;
 const nx_ether_driver_c6_rx = nt.nx_ether_driver_c6_rx;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
-extern fn _txe_thread_create(
-    thread_ptr: *TxThread,
-    name_ptr: [*:0]u8,
-    entry_function: ?*const fn (u32) callconv(.c) void,
-    entry_input: u32,
-    stack_start: ?*anyopaque,
-    stack_size: u32,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    auto_start: u32,
-    thread_control_block_size: u32,
-) callconv(.c) u32;
 
-var s_cpuclk_hz: u32 = 0;
-var s_pclka_hz: u32 = 0;
-var s_init_err: u16 = k_ra8_err_not_initialized;
-var s_worker = TxThread{};
-var s_worker_name = "wifi_hal_join".*;
-var s_worker_stack: [k_wifi_hal_worker_stack]u8 align(8) = @splat(0);
-var s_arena: [k_wifi_hal_arena_bytes]u8 align(8) = @splat(0);
-var s_link: [3392]u8 align(64) = @splat(0);
-var s_c6: [36]u8 align(4) = @splat(0);
-var s_wifi = core.Ra8Wifi{};
-var s_scan_aps: [k_wifi_hal_scan_max]core.Ra8WifiAp = @splat(.{});
+var cpuclk_hz: u32 = 0;
+var pclka_hz_val: u32 = 0;
+var init_err_val: u16 = k_ra8_err_not_initialized;
+var worker = TxThread{};
+var worker_name = "wifi_hal_join".*;
+var worker_stack: [wifi_hal_worker_stack]u8 align(8) = @splat(0);
+var arena_val: [wifi_hal_arena_bytes]u8 align(8) = @splat(0);
+var link_val: [3392]u8 align(64) = @splat(0);
+var c6: [36]u8 align(4) = @splat(0);
+var wifi_val = core.Ra8Wifi{};
+var scan_aps: [wifi_hal_scan_max]core.Ra8WifiAp = @splat(.{});
 
-const s_provision_uart = Ra8NetProvisionUart{
+const provision_uart = Ra8NetProvisionUart{
     .write = provisionConsoleWrite,
     .read = provisionConsoleRead,
     .wait_ms = provisionDelayMs,
@@ -136,26 +122,26 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = board.bringup.Cfg{ .console_baud = k_wifi_hal_uart_baud };
+    const bringup_cfg = board.bringup.Cfg{ .console_baud = wifi_hal_uart_baud };
     var bringup_out = board.bringup.Rates{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    s_cpuclk_hz = bringup_out.cpuclk0_hz;
-    s_pclka_hz = bringup_out.pclka_hz;
+    cpuclk_hz = bringup_out.cpuclk0_hz;
+    pclka_hz_val = bringup_out.pclka_hz;
 }
 
 fn makeCfg(out: *core.Ra8WifiCfg) u16 {
     var bcfg = Ra8WifiC6linkCfg{
-        .link = &s_link,
-        .arena = &s_arena,
-        .arena_bytes = s_arena.len,
+        .link = &link_val,
+        .arena = &arena_val,
+        .arena_bytes = arena_val.len,
         .rx_cb = &nx_ether_driver_c6_rx,
     };
     const bound = ra8_esp_hosted_c6link_bind(&bcfg.transport);
     if (bound != k_ra8_ok) return bound;
-    const wired = fw_wifi_c6link_setup(&s_c6, &bcfg, out);
+    const wired = fw_wifi_c6link_setup(&c6, &bcfg, out);
     if (wired != k_ra8_ok) return wired;
     out.ip_bind = ip.wifi_hal_ip_bind;
-    out.ip_ctx = &s_link;
+    out.ip_ctx = &link_val;
     return k_ra8_ok;
 }
 
@@ -207,7 +193,7 @@ fn heartbeat(passed: bool) void {
         console.wifi_hal_put_u32(beat);
         console.wifi_hal_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = _tx_thread_sleep(k_wifi_hal_heartbeat_ms);
+        _ = example_helpers.usb_api._tx_thread_sleep(wifi_hal_heartbeat_ms);
     }
 }
 
@@ -222,9 +208,9 @@ fn scanAndLog() void {
     }
     const scfg = core.WifiHalScanCfg{
         .wifi_cfg = &cfg,
-        .wifi = &s_wifi,
-        .out_aps = &s_scan_aps,
-        .max_aps = k_wifi_hal_scan_max,
+        .wifi = &wifi_val,
+        .out_aps = &scan_aps,
+        .max_aps = wifi_hal_scan_max,
     };
     var res = core.WifiHalScanResult{};
     if (!core.wifi_hal_scan_run(&scfg, &res)) {
@@ -238,7 +224,7 @@ fn scanAndLog() void {
     console.wifi_hal_puts("wifi_scan: aps=");
     console.wifi_hal_put_u32(res.count);
     console.wifi_hal_puts("\r\n");
-    for (s_scan_aps[0..res.count]) |ap| {
+    for (scan_aps[0..res.count]) |ap| {
         console.wifi_hal_puts("wifi_scan: ap ssid=");
         console.wifi_hal_put_text(&ap.ssid, ap.ssid_len);
         console.wifi_hal_puts(" channel=");
@@ -262,10 +248,10 @@ fn wifiHalRun(credentials: *const Ra8NetCredentials) bool {
     }
     const rcfg = core.WifiHalRunCfg{
         .wifi_cfg = &cfg,
-        .wifi = &s_wifi,
+        .wifi = &wifi_val,
         .ssid = @ptrCast(&credentials.ssid),
         .psk = if (credentials.psk[0] != 0) @ptrCast(&credentials.psk) else null,
-        .poll_budget = k_wifi_hal_assoc_polls,
+        .poll_budget = wifi_hal_assoc_polls,
     };
     var res = core.WifiHalResult{};
     const joined = core.wifi_hal_join_run(&rcfg, &res);
@@ -275,17 +261,17 @@ fn wifiHalRun(credentials: *const Ra8NetCredentials) bool {
 fn workerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     console.wifi_hal_puts("wifi_hal: port_init=");
-    console.wifi_hal_puts(core_fw.err.toStr(s_init_err));
+    console.wifi_hal_puts(core_fw.err.toStr(init_err_val));
     console.wifi_hal_puts("\r\n");
-    if (s_init_err != k_ra8_ok) {
+    if (init_err_val != k_ra8_ok) {
         console.wifi_hal_puts("wifi_hal: FAIL port init failed -- no transaction attempted\r\n");
         heartbeat(false);
         return;
     }
-    core_fw.time.delayMs(k_wifi_hal_boot_wait_ms);
+    core_fw.time.delayMs(wifi_hal_boot_wait_ms);
     scanAndLog();
     var credentials = Ra8NetCredentials{};
-    const provisioned = ra8_net_provision_receive(&s_provision_uart, k_ra8_net_provision_timeout_ms, &credentials);
+    const provisioned = ra8_net_provision_receive(&provision_uart, k_ra8_net_provision_timeout_ms, &credentials);
     if (provisioned != k_ra8_ok) {
         console.wifi_hal_puts("wifi_hal: FAIL runtime provisioning err=");
         console.wifi_hal_puts(core_fw.err.toStr(provisioned));
@@ -304,13 +290,13 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
-        .pclk_hz = s_pclka_hz,
-        .sck_hz = k_wifi_hal_sck_hz,
-        .edge_poll_ms = k_wifi_hal_edge_poll_ms,
+        .pclk_hz = pclka_hz_val,
+        .sck_hz = wifi_hal_sck_hz,
+        .edge_poll_ms = wifi_hal_edge_poll_ms,
         .sci_channel = k_ra8_board_pmod1_sci_channel,
     };
-    s_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (_txe_thread_create(&s_worker, &s_worker_name, workerEntry, 0, &s_worker_stack, s_worker_stack.len, k_wifi_hal_worker_prio, k_wifi_hal_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    init_err_val = ra8_esp_hosted_port_init(&cfg);
+    if (example_helpers.usb_api._txe_thread_create(&worker, &worker_name, workerEntry, 0, &worker_stack, worker_stack.len, wifi_hal_worker_prio, wifi_hal_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.wifi_hal_puts("wifi_hal: worker thread creation failed\r\n");
     }
 }
@@ -318,7 +304,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    console.wifi_hal_print_banner(s_cpuclk_hz, s_pclka_hz);
+    console.wifi_hal_print_banner(cpuclk_hz, pclka_hz_val);
     console.wifi_hal_puts("wifi_hal: entering ThreadX; port init runs from tx_application_define\r\n");
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
 }

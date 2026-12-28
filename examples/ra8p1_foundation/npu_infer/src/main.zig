@@ -22,27 +22,27 @@ const k_ra8_npu_fake_word_count: usize = 3;
 const k_ra8_npu_fake_word_const: usize = 4;
 const k_ra8_npu_fake_word_num: usize = 5;
 
-const k_npu_infer_baud: u32 = 115200;
-const k_npu_infer_arena_bytes: usize = 32;
-const k_npu_infer_hex_digits: usize = 8;
-const k_npu_infer_hex_shift: u5 = 4;
-const k_npu_infer_hex_mask: u32 = 0x0F;
+const npu_infer_baud: u32 = 115200;
+const npu_infer_arena_bytes: usize = 32;
+const npu_infer_hex_digits: usize = 8;
+const npu_infer_hex_shift: u5 = 4;
+const npu_infer_hex_mask: u32 = 0x0F;
 
-const k_npu_infer_region_weights: usize = 0;
-const k_npu_infer_region_input: usize = 1;
-const k_npu_infer_region_output: usize = 2;
-const k_npu_infer_region_used: u8 = 3;
+const npu_infer_region_weights: usize = 0;
+const npu_infer_region_input: usize = 1;
+const npu_infer_region_output: usize = 2;
+const npu_infer_region_used: u8 = 3;
 
-const k_npu_infer_zero_point: i32 = 4;
-const k_npu_infer_addk: i32 = 0x10;
-const k_npu_infer_seed_mask: i32 = 15;
-const k_npu_infer_byte_mask: i32 = 0xFF;
+const npu_infer_zero_point: i32 = 4;
+const npu_infer_addk: i32 = 0x10;
+const npu_infer_seed_mask: i32 = 15;
+const npu_infer_byte_mask: i32 = 0xFF;
 
-const k_npu_infer_fnv_offset: u32 = 0x811C_9DC5;
-const k_npu_infer_fnv_prime: u32 = 0x0100_0193;
+const npu_infer_fnv_offset: u32 = 0x811C_9DC5;
+const npu_infer_fnv_prime: u32 = 0x0100_0193;
 
-const k_infer_scale: f32 = 0.5;
-const k_infer_deq_tol: f32 = 0.001;
+const infer_scale: f32 = 0.5;
+const infer_deq_tol: f32 = 0.001;
 
 const Ra8NpuJob = extern struct {
     cmd_stream: ?*const anyopaque = null,
@@ -57,12 +57,12 @@ extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
 extern fn ra8_npu_quantize_u8(in_f: [*]const f32, out_u8: [*]u8, count: usize, scale: f32, zp: i32) callconv(.c) u16;
 extern fn ra8_npu_dequantize_u8(in_u8: [*]const u8, out_f: [*]f32, count: usize, scale: f32, zp: i32) callconv(.c) u16;
 
-var s_npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
-var s_npu_weights: [k_npu_infer_arena_bytes]u8 = @splat(0);
-var s_infer_input_f: [k_npu_infer_arena_bytes]f32 = @splat(0);
-var s_npu_input: [k_npu_infer_arena_bytes]u8 = @splat(0);
-var s_npu_output: [k_npu_infer_arena_bytes]u8 = @splat(0);
-var s_infer_output_f: [k_npu_infer_arena_bytes]f32 = @splat(0);
+var npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
+var npu_weights: [npu_infer_arena_bytes]u8 = @splat(0);
+var infer_input_f: [npu_infer_arena_bytes]f32 = @splat(0);
+var npu_input: [npu_infer_arena_bytes]u8 = @splat(0);
+var npu_output: [npu_infer_arena_bytes]u8 = @splat(0);
+var infer_output_f: [npu_infer_arena_bytes]f32 = @splat(0);
 
 pub export var g_npu_infer_pass: u32 = 0;
 
@@ -80,36 +80,36 @@ fn parkLoop() noreturn {
 
 fn setupOrHalt() void {
     if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(k_npu_infer_baud) != k_ra8_ok) panicHalt();
+    if (board.console.init(npu_infer_baud) != k_ra8_ok) panicHalt();
     if (hal.isr.init() != k_ra8_ok) panicHalt();
 }
 
 fn buildStream() void {
-    s_npu_cmd_stream[k_ra8_npu_fake_word_op] = k_ra8_npu_fake_magic | k_ra8_npu_fake_op_addk;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_src] = k_npu_infer_region_input;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_dst] = k_npu_infer_region_output;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_count] = k_npu_infer_arena_bytes;
-    s_npu_cmd_stream[k_ra8_npu_fake_word_const] = @bitCast(k_npu_infer_addk);
+    npu_cmd_stream[k_ra8_npu_fake_word_op] = k_ra8_npu_fake_magic | k_ra8_npu_fake_op_addk;
+    npu_cmd_stream[k_ra8_npu_fake_word_src] = npu_infer_region_input;
+    npu_cmd_stream[k_ra8_npu_fake_word_dst] = npu_infer_region_output;
+    npu_cmd_stream[k_ra8_npu_fake_word_count] = npu_infer_arena_bytes;
+    npu_cmd_stream[k_ra8_npu_fake_word_const] = @bitCast(npu_infer_addk);
 }
 
 fn prepareInput() u16 {
-    for (0..k_npu_infer_arena_bytes) |i| {
+    for (0..npu_infer_arena_bytes) |i| {
         const idx_i32: i32 = @intCast(i);
-        s_infer_input_f[i] = k_infer_scale * @as(f32, @floatFromInt(idx_i32 & k_npu_infer_seed_mask));
-        s_npu_output[i] = 0;
+        infer_input_f[i] = infer_scale * @as(f32, @floatFromInt(idx_i32 & npu_infer_seed_mask));
+        npu_output[i] = 0;
     }
-    return ra8_npu_quantize_u8(&s_infer_input_f, &s_npu_input, k_npu_infer_arena_bytes, k_infer_scale, k_npu_infer_zero_point);
+    return ra8_npu_quantize_u8(&infer_input_f, &npu_input, npu_infer_arena_bytes, infer_scale, npu_infer_zero_point);
 }
 
 fn runJobIrq() u16 {
     var job = Ra8NpuJob{
-        .cmd_stream = &s_npu_cmd_stream,
-        .cmd_stream_bytes = @sizeOf(@TypeOf(s_npu_cmd_stream)),
-        .region_count = k_npu_infer_region_used,
+        .cmd_stream = &npu_cmd_stream,
+        .cmd_stream_bytes = @sizeOf(@TypeOf(npu_cmd_stream)),
+        .region_count = npu_infer_region_used,
     };
-    job.region_base[k_npu_infer_region_weights] = @intFromPtr(&s_npu_weights);
-    job.region_base[k_npu_infer_region_input] = @intFromPtr(&s_npu_input);
-    job.region_base[k_npu_infer_region_output] = @intFromPtr(&s_npu_output);
+    job.region_base[npu_infer_region_weights] = @intFromPtr(&npu_weights);
+    job.region_base[npu_infer_region_input] = @intFromPtr(&npu_input);
+    job.region_base[npu_infer_region_output] = @intFromPtr(&npu_output);
 
     var err = hal.abi.ra8_npu_submit(&job);
     if (err != k_ra8_ok) return err;
@@ -121,18 +121,18 @@ fn runJobIrq() u16 {
 }
 
 fn verify(out_check: *u32) bool {
-    var check = k_npu_infer_fnv_offset;
+    var check = npu_infer_fnv_offset;
     var ok = true;
-    for (0..k_npu_infer_arena_bytes) |i| {
+    for (0..npu_infer_arena_bytes) |i| {
         const idx_i32: i32 = @intCast(i);
-        const expect_q = (idx_i32 & k_npu_infer_seed_mask) + k_npu_infer_zero_point;
-        const expect_out = (expect_q + k_npu_infer_addk) & k_npu_infer_byte_mask;
-        const expect_f = k_infer_scale * @as(f32, @floatFromInt(@as(i32, s_npu_output[i]) - k_npu_infer_zero_point));
-        const diff = @abs(s_infer_output_f[i] - expect_f);
-        if (@as(i32, s_npu_input[i]) != expect_q) ok = false;
-        if (@as(i32, s_npu_output[i]) != expect_out) ok = false;
-        if (diff > k_infer_deq_tol) ok = false;
-        check = (check ^ s_npu_output[i]) *% k_npu_infer_fnv_prime;
+        const expect_q = (idx_i32 & npu_infer_seed_mask) + npu_infer_zero_point;
+        const expect_out = (expect_q + npu_infer_addk) & npu_infer_byte_mask;
+        const expect_f = infer_scale * @as(f32, @floatFromInt(@as(i32, npu_output[i]) - npu_infer_zero_point));
+        const diff = @abs(infer_output_f[i] - expect_f);
+        if (@as(i32, npu_input[i]) != expect_q) ok = false;
+        if (@as(i32, npu_output[i]) != expect_out) ok = false;
+        if (diff > infer_deq_tol) ok = false;
+        check = (check ^ npu_output[i]) *% npu_infer_fnv_prime;
     }
     out_check.* = check;
     return ok;
@@ -143,11 +143,11 @@ fn writeConsole(s: []const u8) void {
 }
 
 fn writeHex32(value: u32) void {
-    const k_hex = "0123456789ABCDEF";
-    var digits: [k_npu_infer_hex_digits]u8 = @splat(0);
-    for (0..k_npu_infer_hex_digits) |i| {
-        const shift: u5 = @intCast((k_npu_infer_hex_digits - 1 - i) * k_npu_infer_hex_shift);
-        digits[i] = k_hex[(value >> shift) & k_npu_infer_hex_mask];
+    const hex = "0123456789ABCDEF";
+    var digits: [npu_infer_hex_digits]u8 = @splat(0);
+    for (0..npu_infer_hex_digits) |i| {
+        const shift: u5 = @intCast((npu_infer_hex_digits - 1 - i) * npu_infer_hex_shift);
+        digits[i] = hex[(value >> shift) & npu_infer_hex_mask];
     }
     writeConsole(&digits);
 }
@@ -180,7 +180,7 @@ fn execute(out_id: *u32, out_tflm: *bool, out_check: *u32) bool {
     buildStream();
     if (prepareInput() != k_ra8_ok) return false;
     if (runJobIrq() != k_ra8_ok) return false;
-    if (ra8_npu_dequantize_u8(&s_npu_output, &s_infer_output_f, k_npu_infer_arena_bytes, k_infer_scale, k_npu_infer_zero_point) != k_ra8_ok) {
+    if (ra8_npu_dequantize_u8(&npu_output, &infer_output_f, npu_infer_arena_bytes, infer_scale, npu_infer_zero_point) != k_ra8_ok) {
         return false;
     }
     return verify(out_check);

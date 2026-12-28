@@ -8,7 +8,7 @@ const console = @import("console_uart.zig");
 const http = @import("http");
 
 comptime {
-    if (c.k_c6_cam_net_pkt_payload < c.k_ra8_ipif_pkt_payload_min) {
+    if (c.c6_cam_net_pkt_payload < c.k_ra8_ipif_pkt_payload_min) {
         @compileError("packet payload too small for Ethernet frame");
     }
     if (c.k_ra8_c6link_mac_bytes != c.k_ra8_wifi_mac_bytes) {
@@ -16,9 +16,9 @@ comptime {
     }
 }
 
-var pool_mem_state: [c.k_c6_cam_net_pool_bytes]u8 align(4) = @splat(0);
-var ip_stack_state: [c.k_c6_cam_net_ip_stack]u8 align(8) = @splat(0);
-var arp_cache_state: [c.k_c6_cam_net_arp_bytes]u8 align(4) = @splat(0);
+var pool_mem_state: [c.c6_cam_net_pool_bytes]u8 align(4) = @splat(0);
+var ip_stack_state: [c.c6_cam_net_ip_stack]u8 align(8) = @splat(0);
+var arp_cache_state: [c.c6_cam_net_arp_bytes]u8 align(4) = @splat(0);
 var http_socket: c.NX_TCP_SOCKET = .{};
 var socket_name = "c6_cam_http".*;
 
@@ -31,14 +31,14 @@ const c6_cam_ipif_cfg: c.Ra8IpifCfg = blk: {
     cfg.driver = null;
     cfg.pool_mem = &pool_mem_state;
     cfg.pool_bytes = pool_mem_state.len;
-    cfg.pkt_payload = c.k_c6_cam_net_pkt_payload;
+    cfg.pkt_payload = c.c6_cam_net_pkt_payload;
     cfg.ip_stack = &ip_stack_state;
     cfg.ip_stack_bytes = ip_stack_state.len;
-    cfg.ip_prio = c.k_c6_cam_net_ip_prio;
+    cfg.ip_prio = c.c6_cam_net_ip_prio;
     cfg.arp_cache = &arp_cache_state;
     cfg.arp_bytes = arp_cache_state.len;
     cfg.enable_tcp = true;
-    cfg.dhcp_wait_ms = c.k_c6_cam_dhcp_wait_ms;
+    cfg.dhcp_wait_ms = c.c6_cam_dhcp_wait_ms;
     break :blk cfg;
 };
 
@@ -79,7 +79,7 @@ fn httpSend(data: []const u8) c.UINT {
     var cursor: usize = 0;
     while (cursor < data.len) {
         const remaining = data.len - cursor;
-        const chunk: u32 = @min(remaining, @as(usize, c.k_c6_cam_http_chunk));
+        const chunk: u32 = @min(remaining, @as(usize, c.c6_cam_http_chunk));
         var packet: ?*c.NX_PACKET = null;
         var status = c.nx_packet_allocate(&ipif_state.pool, &packet, c.NX_TCP_PACKET, c.NX_WAIT_FOREVER);
         if (status != c.NX_SUCCESS) return status;
@@ -135,7 +135,7 @@ fn emitCaptureTiming(prefix: []const u8, jpeg_bytes: u32, timing: c.C6CamFrameTi
 fn httpStream() c.UINT {
     var status = httpSend(http.stream_header);
     var frame_index: u32 = 0;
-    while (frame_index < c.k_c6_cam_stream_frames and status == c.NX_SUCCESS) : (frame_index += 1) {
+    while (frame_index < c.c6_cam_stream_frames and status == c.NX_SUCCESS) : (frame_index += 1) {
         var jpeg_ptr: ?[*]const u8 = null;
         var jpeg_bytes: u32 = 0;
         var timing: c.C6CamFrameTiming = .{};
@@ -224,10 +224,10 @@ fn httpHandle() void {
     var packet_bytes: c.ULONG = 0;
     const len_status = c.nx_packet_length_get(packet, &packet_bytes);
     const req_len: c.ULONG = if (len_status == c.NX_SUCCESS)
-        @min(packet_bytes, @as(c.ULONG, c.k_c6_cam_request_max))
+        @min(packet_bytes, @as(c.ULONG, c.c6_cam_request_max))
     else
         0;
-    var request: [c.k_c6_cam_request_max]u8 = @splat(0);
+    var request: [c.c6_cam_request_max]u8 = @splat(0);
     var copied: c.ULONG = 0;
     const extract_ok = (req_len > 0 and
         c.nx_packet_data_extract_offset(packet, 0, &request, req_len, &copied) == c.NX_SUCCESS);
@@ -244,16 +244,16 @@ pub export fn c6_cam_http_serve() callconv(.c) noreturn {
         c.NX_IP_NORMAL,
         c.NX_FRAGMENT_OKAY,
         c.NX_IP_TIME_TO_LIVE,
-        c.k_c6_cam_tcp_window,
+        c.c6_cam_tcp_window,
         null,
         null,
     );
     if (status == c.NX_SUCCESS) {
         status = c.nx_tcp_server_socket_listen(
             &ipif_state.ip,
-            c.k_c6_cam_http_port,
+            c.c6_cam_http_port,
             &http_socket,
-            c.k_c6_cam_listen_backlog,
+            c.c6_cam_listen_backlog,
             null,
         );
     }
@@ -270,6 +270,6 @@ pub export fn c6_cam_http_serve() callconv(.c) noreturn {
             _ = c.nx_tcp_socket_disconnect(&http_socket, c.NX_WAIT_FOREVER);
             _ = c.nx_tcp_server_socket_unaccept(&http_socket);
         }
-        _ = c.nx_tcp_server_socket_relisten(&ipif_state.ip, c.k_c6_cam_http_port, &http_socket);
+        _ = c.nx_tcp_server_socket_relisten(&ipif_state.ip, c.c6_cam_http_port, &http_socket);
     }
 }

@@ -7,6 +7,9 @@
 //! `mod_fault_m33.fwapp`, RA8FW-837) into RAM with its header checked.
 
 const std = @import("std");
+const fs = @import("fw_fs");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 /// The files the build installs under arm/ (RA8FW-479, RA8FW-837).
 pub const hello_name = "mod_hello_m33.fwapp";
@@ -51,27 +54,16 @@ const SdCfg = extern struct { instance: u8, bus_width: u8 };
 
 pub const Fail = error{ pins, card, mount, open, size, read, header };
 
-extern fn ra8_board_sdhi_pins_init() u16;
-extern fn ra8_sdcard_init(cfg: *const SdCfg) u16;
-extern fn ra8_sdcard_read_blocks(lba: u32, buf: ?[*]u8, count: u32) u16;
-extern fn ra8_sdcard_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) u16;
-extern fn ra8_sdcard_get_capacity(out_blocks: *u32) u16;
-extern fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16;
-extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u32, out_file: *?*anyopaque) u16;
-extern fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) u16;
-extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16;
-extern fn ra8_fs_close(file: ?*anyopaque) u16;
-
 fn readBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     _ = ctx;
     const first = std.math.cast(u32, lba) orelse return err_out_of_range;
-    return ra8_sdcard_read_blocks(first, buf, count);
+    return hal.abi.ra8_sdcard_read_blocks(first, buf, count);
 }
 
 fn writeBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     _ = ctx;
     const first = std.math.cast(u32, lba) orelse return err_out_of_range;
-    return ra8_sdcard_write_blocks(first, buf, count);
+    return hal.abi.ra8_sdcard_write_blocks(first, buf, count);
 }
 
 fn capacity(ctx: ?*anyopaque, out_blocks: ?*u64, out_size: ?*u32) callconv(.c) u16 {
@@ -79,7 +71,7 @@ fn capacity(ctx: ?*anyopaque, out_blocks: ?*u64, out_size: ?*u32) callconv(.c) u
     const blocks_out = out_blocks orelse return err_invalid_arg;
     const size_out = out_size orelse return err_invalid_arg;
     var blocks: u32 = 0;
-    const err = ra8_sdcard_get_capacity(&blocks);
+    const err = hal.abi.ra8_sdcard_get_capacity(&blocks);
     if (err != ok) return err;
     blocks_out.* = blocks;
     size_out.* = block_bytes;
@@ -109,11 +101,11 @@ var mounted: ?*anyopaque = null;
 
 fn openCard() Fail!?*anyopaque {
     if (mounted) |mount| return mount;
-    if (ra8_board_sdhi_pins_init() != ok) return error.pins;
+    if (board.pins.sdhiInit() != ok) return error.pins;
     const cfg = SdCfg{ .instance = sdhi_instance, .bus_width = bus_width_4bit };
-    if (ra8_sdcard_init(&cfg) != ok) return error.card;
+    if (hal.abi.ra8_sdcard_init(&cfg) != ok) return error.card;
     var mount: ?*anyopaque = null;
-    if (ra8_fs_mount(&backend, &mount) != ok) return error.mount;
+    if (fs.abi.ra8_fs_mount(@ptrCast(&backend), @ptrCast(&mount)) != ok) return error.mount;
     mounted = mount;
     return mount;
 }
@@ -172,13 +164,13 @@ fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {
 pub fn readApp(name: [*:0]const u8, buf: []u8) Fail!usize {
     if (openCard()) |mount| {
         var file: ?*anyopaque = null;
-        if (ra8_fs_open(mount, name, mode_read, &file) == ok) {
-            defer _ = ra8_fs_close(file);
+        if (fs.abi.ra8_fs_open(mount, name, @intCast(mode_read), @ptrCast(&file)) == ok) {
+            defer _ = fs.abi.ra8_fs_close(@ptrCast(file));
             var size: u64 = 0;
-            if (ra8_fs_size(file, &size) == ok and size <= buf.len) {
+            if (fs.abi.ra8_fs_size(@ptrCast(file), &size) == ok and size <= buf.len) {
                 if (std.math.cast(u32, size)) |read_len| {
                     var got: u32 = 0;
-                    if (ra8_fs_read(file, buf.ptr, read_len, &got) == ok and got == read_len) {
+                    if (fs.abi.ra8_fs_read(@ptrCast(file), buf.ptr, read_len, &got) == ok and got == read_len) {
                         if (headerOk(buf[0..got])) return got;
                     }
                 }

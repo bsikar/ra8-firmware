@@ -24,14 +24,14 @@ fn fillBoot(out: []u8) void {
     out[1] = 0x3C;
     out[2] = 0x90;
     @memcpy(out[3..11], &fat_oem);
-    put16(out.ptr + 11, @intCast(abi.k_block_size));
+    put16(out.ptr + 11, @intCast(abi.block_size_val));
     out[13] = 1;
-    put16(out.ptr + 14, abi.k_fat_reserved_sectors);
-    out[16] = abi.k_fat_num_fats;
-    put16(out.ptr + 17, abi.k_fat_root_entries);
-    put16(out.ptr + 19, abi.k_fat_total_sectors);
+    put16(out.ptr + 14, abi.fat_reserved_sectors_val);
+    out[16] = abi.fat_num_fats_val;
+    put16(out.ptr + 17, abi.fat_root_entries_val);
+    put16(out.ptr + 19, abi.fat_total_sectors);
     out[21] = 0xF8;
-    put16(out.ptr + 22, abi.k_fat_fat_sectors);
+    put16(out.ptr + 22, abi.fat_fat_sectors_val);
     put16(out.ptr + 24, 32);
     put16(out.ptr + 26, 16);
     out[36] = 0x80;
@@ -47,11 +47,11 @@ fn fillFat(fat_sector: u32, out: []u8) void {
     const first = fat_sector * 256;
     for (0..256) |j| {
         const entry = first + @as(u32, @intCast(j));
-        const val: u16 = if (entry < abi.k_fat_first_cluster)
+        const val: u16 = if (entry < abi.fat_first_cluster_val)
             (if (entry == 0) 0xFFF8 else 0xFFFF)
-        else if (entry < abi.k_fat_last_mram_clus)
+        else if (entry < abi.fat_last_mram_clus_val)
             @intCast(entry + 1)
-        else if (entry == abi.k_fat_last_mram_clus)
+        else if (entry == abi.fat_last_mram_clus_val)
             0xFFFF
         else
             0;
@@ -66,45 +66,45 @@ fn fillRoot(root_sector: u32, out: []u8) void {
     const ent = out[32..];
     @memcpy(ent[0..11], &fat_fil);
     ent[11] = 0x01;
-    put16(ent.ptr + 26, abi.k_fat_first_cluster);
-    put32(ent.ptr + 28, abi.k_mram_bytes);
+    put16(ent.ptr + 26, abi.fat_first_cluster_val);
+    put32(ent.ptr + 28, abi.mram_bytes_val);
 }
 
 fn fillSector(lba: u32, out: []u8) void {
-    @memset(out[0..abi.k_block_size], 0);
+    @memset(out[0..abi.block_size_val], 0);
     if (lba == 0) return fillBoot(out);
-    if (lba < abi.k_fat_root_lba) return fillFat(lba - 1, out);
-    if (lba < abi.k_fat_data_lba) return fillRoot(lba - abi.k_fat_root_lba, out);
-    const cluster = (lba - abi.k_fat_data_lba) + abi.k_fat_first_cluster;
-    if (cluster <= abi.k_fat_last_mram_clus) {
-        const off = (cluster - abi.k_fat_first_cluster) * abi.k_block_size;
-        const mram: [*]const u8 = @ptrFromInt(abi.k_mram_base_addr + off);
-        @memcpy(out[0..abi.k_block_size], mram[0..abi.k_block_size]);
+    if (lba < abi.fat_root_lba_val) return fillFat(lba - 1, out);
+    if (lba < abi.fat_data_lba_val) return fillRoot(lba - abi.fat_root_lba_val, out);
+    const cluster = (lba - abi.fat_data_lba_val) + abi.fat_first_cluster_val;
+    if (cluster <= abi.fat_last_mram_clus_val) {
+        const off = (cluster - abi.fat_first_cluster_val) * abi.block_size_val;
+        const mram: [*]const u8 = @ptrFromInt(abi.mram_base_addr_val + off);
+        @memcpy(out[0..abi.block_size_val], mram[0..abi.block_size_val]);
     }
 }
 
 pub fn mscRead(_: ?*anyopaque, _: u32, data: [*]u8, blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     const calls_ptr: *volatile u32 = &dbg_read_calls;
     calls_ptr.* += 1;
-    if (lba + blocks > abi.k_fat_total_sectors) {
+    if (lba + blocks > abi.fat_total_sectors) {
         media_status.* = 0x05 | (0x21 << 8);
-        return abi.k_ux_error;
+        return abi.ux_error;
     }
     for (0..blocks) |i| {
-        const dst = (data + i * abi.k_block_size)[0..abi.k_block_size];
+        const dst = (data + i * abi.block_size_val)[0..abi.block_size_val];
         fillSector(lba + @as(u32, @intCast(i)), dst);
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 pub fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = 0x07 | (0x27 << 8);
-    return abi.k_ux_error;
+    return abi.ux_error;
 }
 
 pub fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = 0;
-    return abi.k_ux_success;
+    return abi.ux_success;
 }

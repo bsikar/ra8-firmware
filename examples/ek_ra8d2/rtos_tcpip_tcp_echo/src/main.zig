@@ -1,24 +1,25 @@
 //! RTOS + TCP/IP echo demo for EK-RA8D2.
 
 const board = @import("ra8_board");
+const example_helpers = @import("example_helpers");
 const hal = @import("ra8_hal");
 const nt = @import("net_types");
 
 const k_ra8_ok: u16 = 0;
 
-const k_demo_baud: u32 = 115200;
-const k_demo_thread_stack: usize = 8192;
-const k_demo_ip_thread_pri: u32 = 1;
-const k_demo_app_thread_pri: u32 = 8;
-const k_demo_packet_size: u32 = 1568;
-const k_demo_packet_count: u32 = 16;
-const k_demo_pool_bytes: usize = 32768;
-const k_demo_ip_stack: usize = 4096;
-const k_demo_arp_cache: usize = 1024;
-const k_demo_echo_port: u32 = 7;
-const k_demo_recv_window: u32 = 4096;
-const k_demo_socket_ttl: u32 = 64;
-const k_demo_log_buf_bytes: usize = 80;
+const demo_baud: u32 = 115200;
+const demo_thread_stack: usize = 8192;
+const demo_ip_thread_pri: u32 = 1;
+const demo_app_thread_pri: u32 = 8;
+const demo_packet_size: u32 = 1568;
+const demo_packet_count: u32 = 16;
+const demo_pool_bytes: usize = 32768;
+const demo_ip_stack: usize = 4096;
+const demo_arp_cache: usize = 1024;
+const demo_echo_port: u32 = 7;
+const demo_recv_window: u32 = 4096;
+const demo_socket_ttl: u32 = 64;
+const demo_log_buf_bytes: usize = 80;
 
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
@@ -63,8 +64,6 @@ fn nx_ether_driver_ra8_eth(driver_req: ?*anyopaque) callconv(.c) void {
     nt.nx_ether_driver_ra8_eth(@ptrCast(@alignCast(driver_req)));
 }
 const nx_ether_driver_ra8_eth_set_mac = nt.nx_ether_driver_ra8_eth_set_mac;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;
 const _nx_system_initialize = nt._nx_system_initialize;
 inline fn _nxe_packet_pool_create(pool: *NxPacketPool, name: [*:0]u8, payload_sz: u32, mem: ?*anyopaque, mem_sz: u32, cb_sz: u32) u32 {
     return nt._nxe_packet_pool_create(@ptrCast(pool), name, payload_sz, mem, mem_sz, cb_sz);
@@ -118,23 +117,23 @@ inline fn _nxe_packet_release(pkt: *?*NxPacket) u32 {
     return nt._nxe_packet_release(@ptrCast(pkt));
 }
 
-const k_demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 };
-const k_demo_ip = [4]u8{ 192, 168, 1, 42 };
-const k_demo_mask = [4]u8{ 255, 255, 255, 0 };
+const demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 };
+const demo_ip = [4]u8{ 192, 168, 1, 42 };
+const demo_mask = [4]u8{ 255, 255, 255, 0 };
 
-var s_packet_pool: NxPacketPool = .{};
-var s_ip: NxIp = .{};
-var s_echo_socket: NxTcpSocket = .{};
-var s_pool_memory: [k_demo_pool_bytes]u8 = undefined;
-var s_ip_stack: [k_demo_ip_stack / 4]u32 = undefined;
-var s_arp_cache: [k_demo_arp_cache / 4]u32 = undefined;
-var s_demo_thread: TxThread = .{};
-var s_demo_stack: [k_demo_thread_stack]u8 align(8) = undefined;
+var packet_pool: NxPacketPool = .{};
+var ip_val: NxIp = .{};
+var echo_socket: NxTcpSocket = .{};
+var pool_memory: [demo_pool_bytes]u8 = undefined;
+var ip_stack: [demo_ip_stack / 4]u32 = undefined;
+var arp_cache: [demo_arp_cache / 4]u32 = undefined;
+var demo_thread: TxThread = .{};
+var demo_stack: [demo_thread_stack]u8 align(8) = undefined;
 
-var s_pool_name = "ra8_eth_pool".*;
-var s_ip_name = "ra8_eth_ip".*;
-var s_socket_name = "echo7".*;
-var s_thread_name = "netx_echo".*;
+var pool_name = "ra8_eth_pool".*;
+var ip_name = "ra8_eth_ip".*;
+var socket_name = "echo7".*;
+var thread_name = "netx_echo".*;
 
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
@@ -188,7 +187,7 @@ fn packIp(octets: [4]u8) u32 {
 }
 
 fn logEcho(n: u32, peer_ip: u32) void {
-    var buf: [k_demo_log_buf_bytes]u8 = undefined;
+    var buf: [demo_log_buf_bytes]u8 = undefined;
     var pos: usize = 0;
     pos = appendSlice(&buf, pos, "[netx] echoed ");
     if (n == 0) {
@@ -220,59 +219,59 @@ fn logEcho(n: u32, peer_ip: u32) void {
 }
 
 fn netxCreateIp() u32 {
-    var s = _nxe_packet_pool_create(&s_packet_pool, &s_pool_name, k_demo_packet_size, @ptrCast(&s_pool_memory), s_pool_memory.len, @sizeOf(NxPacketPool));
+    var s = _nxe_packet_pool_create(&packet_pool, &pool_name, demo_packet_size, @ptrCast(&pool_memory), pool_memory.len, @sizeOf(NxPacketPool));
     if (s != NX_SUCCESS) return s;
 
-    nx_ether_driver_ra8_eth_set_mac(&k_demo_mac);
-    s = _nxe_ip_create(&s_ip, &s_ip_name, packIp(k_demo_ip), packIp(k_demo_mask), &s_packet_pool, &nx_ether_driver_ra8_eth, @ptrCast(&s_ip_stack), @sizeOf(@TypeOf(s_ip_stack)), k_demo_ip_thread_pri, @sizeOf(NxIp));
+    nx_ether_driver_ra8_eth_set_mac(&demo_mac);
+    s = _nxe_ip_create(&ip_val, &ip_name, packIp(demo_ip), packIp(demo_mask), &packet_pool, &nx_ether_driver_ra8_eth, @ptrCast(&ip_stack), @sizeOf(@TypeOf(ip_stack)), demo_ip_thread_pri, @sizeOf(NxIp));
     if (s != NX_SUCCESS) return s;
 
-    const msw: u32 = (@as(u32, k_demo_mac[0]) << 8) | @as(u32, k_demo_mac[1]);
-    const lsw: u32 = (@as(u32, k_demo_mac[2]) << 24) | (@as(u32, k_demo_mac[3]) << 16) | (@as(u32, k_demo_mac[4]) << 8) | @as(u32, k_demo_mac[5]);
-    _ = _nxe_ip_interface_physical_address_set(&s_ip, 0, msw, lsw, NX_TRUE);
+    const msw: u32 = (@as(u32, demo_mac[0]) << 8) | @as(u32, demo_mac[1]);
+    const lsw: u32 = (@as(u32, demo_mac[2]) << 24) | (@as(u32, demo_mac[3]) << 16) | (@as(u32, demo_mac[4]) << 8) | @as(u32, demo_mac[5]);
+    _ = _nxe_ip_interface_physical_address_set(&ip_val, 0, msw, lsw, NX_TRUE);
     return NX_SUCCESS;
 }
 
 fn netxBringUp() u32 {
     var s = netxCreateIp();
     if (s != NX_SUCCESS) return s;
-    s = _nxe_arp_enable(&s_ip, @ptrCast(&s_arp_cache), @sizeOf(@TypeOf(s_arp_cache)));
+    s = _nxe_arp_enable(&ip_val, @ptrCast(&arp_cache), @sizeOf(@TypeOf(arp_cache)));
     if (s != NX_SUCCESS) return s;
-    s = _nxe_tcp_enable(&s_ip);
+    s = _nxe_tcp_enable(&ip_val);
     if (s != NX_SUCCESS) return s;
-    _ = _nxe_icmp_enable(&s_ip);
-    _ = _nxe_ip_fragment_enable(&s_ip);
-    s = _nxe_tcp_socket_create(&s_ip, &s_echo_socket, &s_socket_name, NX_IP_NORMAL, NX_FRAGMENT_OKAY, k_demo_socket_ttl, k_demo_recv_window, null, null, @sizeOf(NxTcpSocket));
+    _ = _nxe_icmp_enable(&ip_val);
+    _ = _nxe_ip_fragment_enable(&ip_val);
+    s = _nxe_tcp_socket_create(&ip_val, &echo_socket, &socket_name, NX_IP_NORMAL, NX_FRAGMENT_OKAY, demo_socket_ttl, demo_recv_window, null, null, @sizeOf(NxTcpSocket));
     if (s != NX_SUCCESS) return s;
-    return _nxe_tcp_server_socket_listen(&s_ip, k_demo_echo_port, &s_echo_socket, k_demo_packet_count, null);
+    return _nxe_tcp_server_socket_listen(&ip_val, demo_echo_port, &echo_socket, demo_packet_count, null);
 }
 
 fn echoLoop() noreturn {
     while (true) {
-        var s = _nxe_tcp_server_socket_accept(&s_echo_socket, NX_WAIT_FOREVER);
+        var s = _nxe_tcp_server_socket_accept(&echo_socket, NX_WAIT_FOREVER);
         if (s != NX_SUCCESS) {
             demoPrint("[netx] accept failed; relistening\r\n");
-            _ = _nxe_tcp_server_socket_unaccept(&s_echo_socket);
-            _ = _nxe_tcp_server_socket_relisten(&s_ip, k_demo_echo_port, &s_echo_socket);
+            _ = _nxe_tcp_server_socket_unaccept(&echo_socket);
+            _ = _nxe_tcp_server_socket_relisten(&ip_val, demo_echo_port, &echo_socket);
             continue;
         }
         while (true) {
             var rx_pkt: ?*NxPacket = null;
-            s = _nxe_tcp_socket_receive(&s_echo_socket, &rx_pkt, NX_WAIT_FOREVER);
+            s = _nxe_tcp_socket_receive(&echo_socket, &rx_pkt, NX_WAIT_FOREVER);
             if (s != NX_SUCCESS) break;
             const pkt = rx_pkt orelse break;
             var peer_ip: u32 = 0;
             var peer_port: u32 = 0;
-            _ = _nxe_tcp_socket_peer_info_get(&s_echo_socket, &peer_ip, &peer_port);
+            _ = _nxe_tcp_socket_peer_info_get(&echo_socket, &peer_ip, &peer_port);
             const length = pkt.nx_packet_length;
-            if (_nxe_tcp_socket_send(&s_echo_socket, &rx_pkt, NX_WAIT_FOREVER) != NX_SUCCESS) {
+            if (_nxe_tcp_socket_send(&echo_socket, &rx_pkt, NX_WAIT_FOREVER) != NX_SUCCESS) {
                 _ = _nxe_packet_release(&rx_pkt);
             }
             logEcho(length, peer_ip);
         }
-        _ = _nxe_tcp_socket_disconnect(&s_echo_socket, NX_NO_WAIT);
-        _ = _nxe_tcp_server_socket_unaccept(&s_echo_socket);
-        _ = _nxe_tcp_server_socket_relisten(&s_ip, k_demo_echo_port, &s_echo_socket);
+        _ = _nxe_tcp_socket_disconnect(&echo_socket, NX_NO_WAIT);
+        _ = _nxe_tcp_server_socket_unaccept(&echo_socket);
+        _ = _nxe_tcp_server_socket_relisten(&ip_val, demo_echo_port, &echo_socket);
     }
 }
 
@@ -292,16 +291,16 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     _nx_system_initialize();
-    _ = _txe_thread_create(&s_demo_thread, &s_thread_name, &threadEntry, 0, @ptrCast(&s_demo_stack), s_demo_stack.len, k_demo_app_thread_pri, k_demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    _ = example_helpers.usb_api._txe_thread_create(&demo_thread, &thread_name, &threadEntry, 0, @ptrCast(&demo_stack), demo_stack.len, demo_app_thread_pri, demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 pub fn main() void {
-    const cfg = BringupCfg{ .console_baud = k_demo_baud };
+    const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     if (ra8_board_ethernet_init() != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[netx] booting RTOS + TCP/IP...\r\n");
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
     panicHalt();
 }

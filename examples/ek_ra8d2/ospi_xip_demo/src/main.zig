@@ -172,9 +172,9 @@ fn ensureFlashPayload(cold_out: *u32) bool {
         failMsg("flash_erase", e_err);
         return false;
     }
-    const p_err = hal.abi.ra8_xspi_flash_program(xspi_inst, xip_flash_off, &expected, xip_image_bytes);
-    if (p_err != k_ra8_ok_u16) {
-        failMsg("flash_program", p_err);
+    const err = hal.abi.ra8_xspi_flash_program(xspi_inst, xip_flash_off, &expected, xip_image_bytes);
+    if (err != k_ra8_ok_u16) {
+        failMsg("flash_program", err);
         return false;
     }
     const v_err = hal.abi.ra8_xspi_flash_read(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);

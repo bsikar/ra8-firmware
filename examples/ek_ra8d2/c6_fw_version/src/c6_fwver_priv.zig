@@ -22,40 +22,40 @@ const H_TEST_RAW_TP_DIR: u8 = 0;
 const H_WIFI_TX_DATA_THROTTLE_HIGH_THRESHOLD: u8 = 80;
 const H_WIFI_TX_DATA_THROTTLE_LOW_THRESHOLD: u8 = 60;
 
-const priv_evt_type: usize = 0;
-const priv_evt_len: usize = 1;
-const priv_evt_hdr: usize = 2;
-const priv_tlv_tag: usize = 0;
-const priv_tlv_size: usize = 1;
-const priv_tlv_value: usize = 2;
-const priv_tlv_len: u8 = 1;
-const priv_tlv_stride: usize = 3;
-const priv_tag_count: usize = 5;
-const priv_host_cap: u8 = 0;
-const priv_ver_bytes: u8 = 4;
+const evt_type: usize = 0;
+const evt_len: usize = 1;
+const evt_hdr: usize = 2;
+const tlv_tag: usize = 0;
+const tlv_size: usize = 1;
+const tlv_value: usize = 2;
+const tlv_len: u8 = 1;
+const tlv_stride: usize = 3;
+const tag_count: usize = 5;
+const host_cap: u8 = 0;
+const ver_bytes: u8 = 4;
 
 var c6_fwver_priv_version: u32 = 0;
 
 fn putTlv(out: [*]u8, at: usize, tag: u8, value: u8) usize {
-    out[at + priv_tlv_tag] = tag;
-    out[at + priv_tlv_size] = priv_tlv_len;
-    out[at + priv_tlv_value] = value;
-    return at + priv_tlv_stride;
+    out[at + tlv_tag] = tag;
+    out[at + tlv_size] = tlv_len;
+    out[at + tlv_value] = value;
+    return at + tlv_stride;
 }
 
 pub fn c6_fwver_priv_host_caps(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) callconv(.c) u16 {
     const out = out_opt orelse return k_ra8_err_null_ptr;
     const out_len = out_len_opt orelse return k_ra8_err_null_ptr;
-    const tlv_bytes: usize = priv_tag_count * priv_tlv_stride;
-    const total: usize = tlv_bytes + priv_evt_hdr;
+    const tlv_bytes: usize = tag_count * tlv_stride;
+    const total: usize = tlv_bytes + evt_hdr;
     if (cap < total) {
         out_len.* = 0;
         return k_ra8_err_invalid_size;
     }
-    out[priv_evt_type] = ESP_PRIV_EVENT_INIT;
-    out[priv_evt_len] = @intCast(tlv_bytes);
-    var at: usize = priv_evt_hdr;
-    at = putTlv(out, at, HOST_CAPABILITIES, priv_host_cap);
+    out[evt_type] = ESP_PRIV_EVENT_INIT;
+    out[evt_len] = @intCast(tlv_bytes);
+    var at: usize = evt_hdr;
+    at = putTlv(out, at, HOST_CAPABILITIES, host_cap);
     at = putTlv(out, at, RCVD_ESP_FIRMWARE_CHIP_ID, ESP_PRIV_FIRMWARE_CHIP_ESP32C6);
     at = putTlv(out, at, SLV_CONFIG_TEST_RAW_TP, H_TEST_RAW_TP_DIR);
     at = putTlv(out, at, SLV_CONFIG_THROTTLE_HIGH_THRESHOLD, H_WIFI_TX_DATA_THROTTLE_HIGH_THRESHOLD);
@@ -66,8 +66,8 @@ pub fn c6_fwver_priv_host_caps(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) ca
 
 fn decodeTlv(tag: u8, value: [*]const u8, len: u8) void {
     con.c6_fwver_puts("c6_fwver: priv tlv tag=0x");
-    con.c6_fwver_put_hex(tag, con.k_c6_fwver_hex_byte);
-    if (tag == ESP_PRIV_FIRMWARE_VERSION and len == priv_ver_bytes) {
+    con.c6_fwver_put_hex(tag, con.c6_fwver_hex_byte);
+    if (tag == ESP_PRIV_FIRMWARE_VERSION and len == ver_bytes) {
         const v: u32 = @as(u32, value[0]) |
             (@as(u32, value[1]) << 8) |
             (@as(u32, value[2]) << 16) |
@@ -79,9 +79,9 @@ fn decodeTlv(tag: u8, value: [*]const u8, len: u8) void {
         con.c6_fwver_put_u32((v >> 8) & 0xFF);
         con.c6_fwver_puts(".");
         con.c6_fwver_put_u32(v & 0xFF);
-    } else if (len == priv_tlv_len) {
+    } else if (len == tlv_len) {
         con.c6_fwver_puts(" value=0x");
-        con.c6_fwver_put_hex(value[0], con.k_c6_fwver_hex_byte);
+        con.c6_fwver_put_hex(value[0], con.c6_fwver_hex_byte);
     } else {
         con.c6_fwver_puts(" len=");
         con.c6_fwver_put_u32(len);
@@ -92,27 +92,27 @@ fn decodeTlv(tag: u8, value: [*]const u8, len: u8) void {
 pub fn c6_fwver_priv_consume(if_type: u8, if_num: u8, payload_opt: ?[*]const u8, len: u16) callconv(.c) bool {
     _ = if_num;
     const payload = payload_opt orelse return false;
-    if (if_type != ESP_PRIV_IF or len < priv_evt_hdr) return false;
-    const event_type = payload[priv_evt_type];
-    const event_len: u16 = payload[priv_evt_len];
+    if (if_type != ESP_PRIV_IF or len < evt_hdr) return false;
+    const event_type = payload[evt_type];
+    const event_len: u16 = payload[evt_len];
     con.c6_fwver_puts("c6_fwver: priv event type=0x");
-    con.c6_fwver_put_hex(event_type, con.k_c6_fwver_hex_byte);
+    con.c6_fwver_put_hex(event_type, con.c6_fwver_hex_byte);
     con.c6_fwver_puts(" tlv_bytes=");
     con.c6_fwver_put_u32(event_len);
     con.c6_fwver_puts("\r\n");
-    if (event_type != ESP_PRIV_EVENT_INIT or event_len > len - priv_evt_hdr) return false;
+    if (event_type != ESP_PRIV_EVENT_INIT or event_len > len - evt_hdr) return false;
 
-    var at: usize = priv_evt_hdr;
+    var at: usize = evt_hdr;
     var seen: u16 = 0;
     while (seen < event_len) : (seen += 1) {
-        if (at + priv_tlv_value > len) break;
-        const tag = payload[at + priv_tlv_tag];
-        const tag_len = payload[at + priv_tlv_size];
-        const next = at + priv_tlv_value + tag_len;
+        if (at + tlv_value > len) break;
+        const tag = payload[at + tlv_tag];
+        const tag_len = payload[at + tlv_size];
+        const next = at + tlv_value + tag_len;
         if (next > len) break;
-        decodeTlv(tag, payload + at + priv_tlv_value, tag_len);
+        decodeTlv(tag, payload + at + tlv_value, tag_len);
         at = next;
-        if (at >= event_len + priv_evt_hdr) break;
+        if (at >= event_len + evt_hdr) break;
     }
     return false;
 }

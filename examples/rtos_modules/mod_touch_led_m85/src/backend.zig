@@ -7,6 +7,8 @@
 //! plus a 64x64 ARGB8888 region shadow buffer.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
+const board = @import("ra8_board");
 const app_api = @import("app_resident").api;
 
 const abi = app_api.abi;
@@ -41,11 +43,6 @@ const TouchPoint = extern struct {
     pressure: u8 = 0,
 };
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
-extern fn ra8_board_uart_console_flush() u16;
-extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
-extern fn ra8_board_led_off(led: u8) callconv(.c) u16;
-extern fn ra8_touch_read(out_points: [*]TouchPoint, max_count: u8, got_count: *u8) callconv(.c) u16;
 fn noopSleep(_: u32) void {}
 fn zeroTicks() u32 {
     return 0;
@@ -58,8 +55,8 @@ pub fn setOsOps(s: *const fn (u32) void, tf: *const fn () u32) void {
 }
 
 pub fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.abi.ra8_board_uart_console_write(line.ptr, line.len);
+    _ = board.abi.ra8_board_uart_console_flush();
 }
 
 pub fn setManifest(id: []const u8, caps: u32) void {
@@ -159,7 +156,7 @@ fn backendClose(_: *anyopaque, _: *const kernel.Caller, _: u32) Status {
 fn backendTouch(_: *anyopaque, _: *const kernel.Caller, event: *abi.TouchEvent) Status {
     var pts: [1]TouchPoint = .{.{}};
     var got: u8 = 0;
-    if (ra8_touch_read(&pts, 1, &got) != ok) return .io_error;
+    if (hal.abi.ra8_touch_read(&pts, 1, &got) != ok) return .io_error;
     if (got == 0) return .no_event;
     event.* = .{
         .kind = .press,
@@ -176,7 +173,7 @@ fn backendTouch(_: *anyopaque, _: *const kernel.Caller, event: *abi.TouchEvent) 
 fn backendLed(_: *anyopaque, _: *const kernel.Caller, index: u32, on: bool) Status {
     if (index >= led_count) return .bad_argument;
     const led_id: u8 = @intCast(index);
-    const status = if (on) ra8_board_led_on(led_id) else ra8_board_led_off(led_id);
+    const status = if (on) board.abi.ra8_board_led_on(led_id) else board.abi.ra8_board_led_off(led_id);
     if (status != ok) return .io_error;
     var line: [48]u8 = undefined;
     const state = if (on) "ON" else "OFF";

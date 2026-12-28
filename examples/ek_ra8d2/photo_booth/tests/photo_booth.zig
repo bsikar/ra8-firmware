@@ -88,7 +88,7 @@ test "photo mode countdown triggers capture and returns to viewfinder after revi
     try std.testing.expectEqual(booth.RunState.review, st.run_state);
 
     var final_act: booth.TickAction = .none;
-    for (0..booth.k_review_ticks) |_| {
+    for (0..booth.review_ticks) |_| {
         final_act = st.handleInput(.tick);
     }
     try std.testing.expectEqual(booth.TickAction.finish_review, final_act);

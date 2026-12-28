@@ -4,6 +4,7 @@
 //! Secure-world-only fw_rtos + ra8_usb_core CDC ACM echo for EK-RA8D2 (USB-HS).
 
 const core = @import("fw_core");
+const example_helpers = @import("example_helpers");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const steps = @import("tz_secure_only_usb_hs_steps.zig");
@@ -15,8 +16,6 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_board_usbhs_pin_vbus: u16 = 0x0408;
 const k_ra8_psel_usb_hs: u8 = 20;
-
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 
 fn demoPanicHalt() noreturn {
     while (true) {
@@ -39,5 +38,5 @@ pub fn main() void {
     core.log.init();
     core.log.emitInfo("TZSECONLYHS", "tz_secure_only_usb_hs boot, CGC OK, USBHS pin routed");
     hal.isr.enableGlobals();
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
 }

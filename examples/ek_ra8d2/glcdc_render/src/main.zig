@@ -8,17 +8,17 @@ const hal = @import("ra8_hal");
 const display_pal = @import("ra8_display_pal");
 
 const k_ra8_ok: u16 = 0;
-const k_display_pixfmt_rgb565: u8 = 0;
-const k_gh_fb_w: u16 = 512;
-const k_gh_fb_h: u16 = 512;
-const k_gh_x_thickness: i32 = 4;
-const k_gh_color_bg: u16 = 0x001F;
-const k_gh_color_x: u16 = 0xFFE0;
-const k_gh_color_border: u16 = 0xFFFF;
-const k_gh_uart_baud: u32 = 115_200;
-const k_gh_fnv_offset: u32 = 2166136261;
-const k_gh_fnv_prime: u32 = 16777619;
-const k_gh_fb_pixels: usize = @as(usize, k_gh_fb_w) * @as(usize, k_gh_fb_h);
+const display_pixfmt_rgb565: u8 = 0;
+const gh_fb_w: u16 = 512;
+const gh_fb_h: u16 = 512;
+const gh_x_thickness: i32 = 4;
+const gh_color_bg: u16 = 0x001F;
+const gh_color_x: u16 = 0xFFE0;
+const gh_color_border: u16 = 0xFFFF;
+const gh_uart_baud: u32 = 115_200;
+const gh_fnv_offset: u32 = 2166136261;
+const gh_fnv_prime: u32 = 16777619;
+const gh_fb_pixels: usize = @as(usize, gh_fb_w) * @as(usize, gh_fb_h);
 
 const GlcdcTiming = extern struct {
     h_active: u16 = 1024,
@@ -42,11 +42,11 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-const k_display_backend_lcd_ra8_glcdc = display_pal.backend_lcd_ra8_glcdc;
+const display_backend_lcd_ra8_glcdc_val = display_pal.backend_lcd_ra8_glcdc;
 extern fn ra8_glcdc_get_status(out_mask: *u32) u16;
 
-const s_panel_timing = GlcdcTiming{};
-var s_framebuffer: [k_gh_fb_pixels]u16 align(64) = undefined;
+const panel_timing_val = GlcdcTiming{};
+var framebuffer_val: [gh_fb_pixels]u16 align(64) = undefined;
 
 export var g_glcdc_hil_crc: u32 = 0;
 export var g_glcdc_hil_status: u32 = 0;
@@ -99,63 +99,63 @@ fn printUint(value_in: u32) void {
 }
 
 fn renderPattern() void {
-    @memset(&s_framebuffer, k_gh_color_bg);
-    const w: usize = k_gh_fb_w;
-    const h: i32 = k_gh_fb_h;
+    @memset(&framebuffer_val, gh_color_bg);
+    const w: usize = gh_fb_w;
+    const h: i32 = gh_fb_h;
     var x: i32 = 0;
-    while (x < k_gh_fb_w) : (x += 1) {
-        var dy: i32 = -k_gh_x_thickness;
-        while (dy <= k_gh_x_thickness) : (dy += 1) {
+    while (x < gh_fb_w) : (x += 1) {
+        var dy: i32 = -gh_x_thickness;
+        while (dy <= gh_x_thickness) : (dy += 1) {
             const yy_dn = x + dy;
             const yy_up = (h - 1 - x) + dy;
             if (yy_dn >= 0 and yy_dn < h) {
-                s_framebuffer[@as(usize, @intCast(yy_dn)) * w + @as(usize, @intCast(x))] = k_gh_color_x;
+                framebuffer_val[@as(usize, @intCast(yy_dn)) * w + @as(usize, @intCast(x))] = gh_color_x;
             }
             if (yy_up >= 0 and yy_up < h) {
-                s_framebuffer[@as(usize, @intCast(yy_up)) * w + @as(usize, @intCast(x))] = k_gh_color_x;
+                framebuffer_val[@as(usize, @intCast(yy_up)) * w + @as(usize, @intCast(x))] = gh_color_x;
             }
         }
     }
-    const last_row = (@as(usize, k_gh_fb_h) - 1) * w;
+    const last_row = (@as(usize, gh_fb_h) - 1) * w;
     var cx: usize = 0;
     while (cx < w) : (cx += 1) {
-        s_framebuffer[cx] = k_gh_color_border;
-        s_framebuffer[last_row + cx] = k_gh_color_border;
+        framebuffer_val[cx] = gh_color_border;
+        framebuffer_val[last_row + cx] = gh_color_border;
     }
     var cy: usize = 0;
-    while (cy < k_gh_fb_h) : (cy += 1) {
+    while (cy < gh_fb_h) : (cy += 1) {
         const row = cy * w;
-        s_framebuffer[row] = k_gh_color_border;
-        s_framebuffer[row + w - 1] = k_gh_color_border;
+        framebuffer_val[row] = gh_color_border;
+        framebuffer_val[row + w - 1] = gh_color_border;
     }
     asm volatile ("dsb" ::: .{ .memory = true });
 }
 
 fn framebufferHash() u32 {
-    const bytes = @as([*]const u8, @ptrCast(&s_framebuffer))[0 .. k_gh_fb_pixels * 2];
-    var hsh: u32 = k_gh_fnv_offset;
+    const bytes = @as([*]const u8, @ptrCast(&framebuffer_val))[0 .. gh_fb_pixels * 2];
+    var hsh: u32 = gh_fnv_offset;
     for (bytes) |b| {
-        hsh = (hsh ^ b) *% k_gh_fnv_prime;
+        hsh = (hsh ^ b) *% gh_fnv_prime;
     }
     return hsh;
 }
 
 fn glcdcProgrammed() bool {
     const cfg = DisplayCfg{
-        .iface = &k_display_backend_lcd_ra8_glcdc,
-        .framebuffer = @ptrCast(&s_framebuffer),
-        .framebuffer_bytes = k_gh_fb_pixels * 2,
-        .width_px = k_gh_fb_w,
-        .height_px = k_gh_fb_h,
-        .pixfmt = k_display_pixfmt_rgb565,
-        .panel_timing = @ptrCast(&s_panel_timing),
+        .iface = &display_backend_lcd_ra8_glcdc_val,
+        .framebuffer = @ptrCast(&framebuffer_val),
+        .framebuffer_bytes = gh_fb_pixels * 2,
+        .width_px = gh_fb_w,
+        .height_px = gh_fb_h,
+        .pixfmt = display_pixfmt_rgb565,
+        .panel_timing = @ptrCast(&panel_timing_val),
     };
     var d: ?*DisplayHandle = null;
     if (display_pal.abi.display_init(&cfg, &d) != k_ra8_ok) return false;
     const disp = d orelse return false;
     var fb = DisplayFb{};
     if (display_pal.abi.display_get_framebuffer(disp, &fb) != k_ra8_ok) return false;
-    if (fb.pixels != @as(?*anyopaque, @ptrCast(&s_framebuffer))) return false;
+    if (fb.pixels != @as(?*anyopaque, @ptrCast(&framebuffer_val))) return false;
     var status_mask: u32 = 0;
     if (ra8_glcdc_get_status(&status_mask) != k_ra8_ok) return false;
     @as(*volatile u32, &g_glcdc_hil_status).* = status_mask;
@@ -163,7 +163,7 @@ fn glcdcProgrammed() bool {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .console_baud = k_gh_uart_baud };
+    const bringup_cfg = BringupCfg{ .console_baud = gh_uart_baud };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
 }
@@ -183,9 +183,9 @@ pub fn main() void {
     @as(*volatile u32, &g_glcdc_hil_crc).* = crc;
 
     printStr(msg_pre);
-    printUint(k_gh_fb_w);
+    printUint(gh_fb_w);
     printStr(msg_x);
-    printUint(k_gh_fb_h);
+    printUint(gh_fb_h);
     printStr(msg_crc);
     printHex(crc);
     printStr(msg_pass);

@@ -1,23 +1,23 @@
 //! Key-vault + KAK + OTA bank-commit smoke demo.
 
-const k_uart_chan: u8 = 8;
-const k_console_baud: u32 = 115200;
-const k_slot_a: u16 = 0;
-const k_slot_b: u16 = 1;
-const k_slot_bad: u16 = 64;
-const k_kak_short: u16 = 16;
-const k_kak_long: u16 = 32;
-const k_kak_bad_len: u16 = 24;
-const k_cfg_raw: u32 = 0xFFFFFFFF;
-const k_fill_a: u8 = 0xA5;
-const k_fill_b: u8 = 0x5A;
-const k_fill_chal: u8 = 0x11;
-const k_fill_kak: u8 = 0x77;
-const k_fill_kak2: u8 = 0x8E;
-const k_key_bytes: usize = 32;
-const k_chal_bytes: usize = 32;
-const k_digest_bytes: usize = 32;
-const k_mac_key_bytes: usize = 32;
+const uart_chan: u8 = 8;
+const console_baud_val: u32 = 115200;
+const slot_a: u16 = 0;
+const slot_b: u16 = 1;
+const slot_bad: u16 = 64;
+const kak_short_val: u16 = 16;
+const kak_long_val: u16 = 32;
+const kak_bad_len: u16 = 24;
+const cfg_raw: u32 = 0xFFFFFFFF;
+const fill_a: u8 = 0xA5;
+const fill_b: u8 = 0x5A;
+const fill_chal: u8 = 0x11;
+const fill_kak: u8 = 0x77;
+const fill_kak2: u8 = 0x8E;
+const key_bytes: usize = 32;
+const chal_bytes: usize = 32;
+const digest_bytes: usize = 32;
+const mac_key_bytes: usize = 32;
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_arg: u16 = 259;
 const k_ra8_err_invalid_state: u16 = 260;
@@ -65,10 +65,10 @@ const fw_ota_commit_pending = sec_app.abi.fw_ota_commit_pending;
 const fw_ota_commit_set_bank_config = sec_app.abi.fw_ota_commit_set_bank_config;
 const fw_ota_commit_get_bank_config = sec_app.abi.fw_ota_commit_get_bank_config;
 
-var s_uart: Ra8IoStream = .{};
+var uart: Ra8IoStream = .{};
 
 fn printStr(text: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, text);
+    _ = ra8_io_stream_puts(&uart, text);
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -82,74 +82,74 @@ fn vaultEnabled() bool {
 }
 
 fn checkVault() Ra8Err {
-    const key_a: [k_key_bytes]u8 = @splat(k_fill_a);
-    const key_b: [k_key_bytes]u8 = @splat(k_fill_b);
-    const challenge: [k_chal_bytes]u8 = @splat(k_fill_chal);
-    var first: [k_digest_bytes]u8 = @splat(0);
-    var repeat: [k_digest_bytes]u8 = @splat(0);
-    var other: [k_digest_bytes]u8 = @splat(0);
+    const key_a: [key_bytes]u8 = @splat(fill_a);
+    const key_b: [key_bytes]u8 = @splat(fill_b);
+    const challenge: [chal_bytes]u8 = @splat(fill_chal);
+    var first: [digest_bytes]u8 = @splat(0);
+    var repeat: [digest_bytes]u8 = @splat(0);
+    var other: [digest_bytes]u8 = @splat(0);
     var err = fw_key_vault_init();
     if (err == k_ra8_err_not_supported) {
-        const closed = fw_key_vault_store(k_slot_a, &key_a) == k_ra8_err_not_supported and
-            fw_key_vault_sha256_xor_challenge(k_slot_a, &challenge, &first) == k_ra8_err_not_supported;
+        const closed = fw_key_vault_store(slot_a, &key_a) == k_ra8_err_not_supported and
+            fw_key_vault_sha256_xor_challenge(slot_a, &challenge, &first) == k_ra8_err_not_supported;
         return if (closed) k_ra8_ok else k_ra8_err_invalid_arg;
     }
     if (err != k_ra8_ok) return err;
-    err = fw_key_vault_store(k_slot_a, &key_a);
+    err = fw_key_vault_store(slot_a, &key_a);
     if (err != k_ra8_ok) return err;
-    err = fw_key_vault_store(k_slot_b, &key_b);
+    err = fw_key_vault_store(slot_b, &key_b);
     if (err != k_ra8_ok) return err;
-    err = fw_key_vault_sha256_xor_challenge(k_slot_a, &challenge, &first);
+    err = fw_key_vault_sha256_xor_challenge(slot_a, &challenge, &first);
     if (err != k_ra8_ok) return err;
-    err = fw_key_vault_sha256_xor_challenge(k_slot_a, &challenge, &repeat);
+    err = fw_key_vault_sha256_xor_challenge(slot_a, &challenge, &repeat);
     if (err != k_ra8_ok) return err;
-    err = fw_key_vault_sha256_xor_challenge(k_slot_b, &challenge, &other);
+    err = fw_key_vault_sha256_xor_challenge(slot_b, &challenge, &other);
     if (err != k_ra8_ok) return err;
     return if (bytesEqual(&first, &repeat) and !bytesEqual(&first, &other)) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn checkGuards() Ra8Err {
-    const key: [k_key_bytes]u8 = @splat(k_fill_a);
-    const challenge: [k_chal_bytes]u8 = @splat(k_fill_chal);
-    var digest: [k_digest_bytes]u8 = @splat(0);
+    const key: [key_bytes]u8 = @splat(fill_a);
+    const challenge: [chal_bytes]u8 = @splat(fill_chal);
+    var digest: [digest_bytes]u8 = @splat(0);
     const bad_slot = if (vaultEnabled()) k_ra8_err_invalid_arg else k_ra8_err_not_supported;
     const refused =
-        fw_key_vault_store(k_slot_bad, &key) == bad_slot and
-        fw_key_vault_store(k_slot_a, null) == k_ra8_err_null_ptr and
-        fw_key_vault_sha256_xor_challenge(k_slot_bad, &challenge, &digest) == bad_slot and
-        fw_key_vault_sha256_xor_challenge(k_slot_a, null, &digest) == k_ra8_err_null_ptr and
-        fw_key_vault_sha256_xor_challenge(k_slot_a, &challenge, null) == k_ra8_err_null_ptr;
+        fw_key_vault_store(slot_bad, &key) == bad_slot and
+        fw_key_vault_store(slot_a, null) == k_ra8_err_null_ptr and
+        fw_key_vault_sha256_xor_challenge(slot_bad, &challenge, &digest) == bad_slot and
+        fw_key_vault_sha256_xor_challenge(slot_a, null, &digest) == k_ra8_err_null_ptr and
+        fw_key_vault_sha256_xor_challenge(slot_a, &challenge, null) == k_ra8_err_null_ptr;
     return if (refused) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn checkKak() Ra8Err {
-    const kak_short: [k_mac_key_bytes]u8 = @splat(k_fill_kak);
-    const kak_long: [k_mac_key_bytes]u8 = @splat(k_fill_kak2);
-    var out: [k_mac_key_bytes]u8 = @splat(0);
+    const kak_short: [mac_key_bytes]u8 = @splat(fill_kak);
+    const kak_long: [mac_key_bytes]u8 = @splat(fill_kak2);
+    var out: [mac_key_bytes]u8 = @splat(0);
     var out_len: u16 = 0;
     if (!vaultEnabled()) {
         const closed =
-            fw_key_vault_set_mac_key(&kak_short, k_kak_short) == k_ra8_err_not_supported and
-            fw_key_vault_set_mac_key(&kak_long, k_kak_bad_len) == k_ra8_err_not_supported and
-            fw_key_vault_set_mac_key(null, k_kak_long) == k_ra8_err_null_ptr and
+            fw_key_vault_set_mac_key(&kak_short, kak_short_val) == k_ra8_err_not_supported and
+            fw_key_vault_set_mac_key(&kak_long, kak_bad_len) == k_ra8_err_not_supported and
+            fw_key_vault_set_mac_key(null, kak_long_val) == k_ra8_err_null_ptr and
             fw_key_vault_load_mac_key(&out, out.len, &out_len) == k_ra8_err_not_supported and
             fw_key_vault_load_mac_key(null, out.len, &out_len) == k_ra8_err_null_ptr;
         return if (closed) k_ra8_ok else k_ra8_err_invalid_arg;
     }
-    var err = fw_key_vault_set_mac_key(&kak_short, k_kak_short);
+    var err = fw_key_vault_set_mac_key(&kak_short, kak_short_val);
     if (err != k_ra8_ok) return err;
     err = fw_key_vault_load_mac_key(&out, out.len, &out_len);
     if (err != k_ra8_ok) return err;
-    if (out_len != k_kak_short or !bytesEqual(out[0..k_kak_short], kak_short[0..k_kak_short])) return k_ra8_err_invalid_arg;
-    err = fw_key_vault_set_mac_key(&kak_long, k_kak_long);
+    if (out_len != kak_short_val or !bytesEqual(out[0..kak_short_val], kak_short[0..kak_short_val])) return k_ra8_err_invalid_arg;
+    err = fw_key_vault_set_mac_key(&kak_long, kak_long_val);
     if (err != k_ra8_ok) return err;
     err = fw_key_vault_load_mac_key(&out, out.len, &out_len);
     if (err != k_ra8_ok) return err;
-    if (out_len != k_kak_long or !bytesEqual(out[0..k_kak_long], kak_long[0..k_kak_long])) return k_ra8_err_invalid_arg;
+    if (out_len != kak_long_val or !bytesEqual(out[0..kak_long_val], kak_long[0..kak_long_val])) return k_ra8_err_invalid_arg;
     const refused =
-        fw_key_vault_set_mac_key(&kak_long, k_kak_bad_len) == k_ra8_err_invalid_arg and
-        fw_key_vault_set_mac_key(null, k_kak_long) == k_ra8_err_null_ptr and
-        fw_key_vault_load_mac_key(&out, k_kak_short, &out_len) == k_ra8_err_invalid_size and
+        fw_key_vault_set_mac_key(&kak_long, kak_bad_len) == k_ra8_err_invalid_arg and
+        fw_key_vault_set_mac_key(null, kak_long_val) == k_ra8_err_null_ptr and
+        fw_key_vault_load_mac_key(&out, kak_short_val, &out_len) == k_ra8_err_invalid_size and
         fw_key_vault_load_mac_key(null, out.len, &out_len) == k_ra8_err_null_ptr;
     return if (refused) k_ra8_ok else k_ra8_err_invalid_arg;
 }
@@ -166,7 +166,7 @@ fn checkOta() Ra8Err {
     err = fw_ota_commit_pending(&target);
     if (err != k_ra8_ok or target != k_ra8_ota_bank_b) return k_ra8_err_invalid_arg;
     if (fw_ota_commit_swap_bank(k_ra8_ota_bank_a) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
-    const wrote = fw_ota_commit_set_bank_config(k_cfg_raw);
+    const wrote = fw_ota_commit_set_bank_config(cfg_raw);
     if (wrote == k_ra8_err_not_supported) return fw_ota_commit_reset();
     if (wrote != k_ra8_ok) return wrote;
     var read_back: u32 = 0;
@@ -191,15 +191,15 @@ fn reportVerdict(label: [:0]const u8, err: Ra8Err, pass: *bool) void {
 
 pub fn main() void {
     ra8_log_init();
-    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_console_baud };
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = console_baud_val };
     var bout = Ra8BoardBringupOut{};
     const bringup_err = ra8_board_bringup(&bcfg, &bout);
-    _ = ra8_board_console_stream(&s_uart);
-    _ = ra8_io_log_attach(&s_uart);
+    _ = ra8_board_console_stream(&uart);
+    _ = ra8_io_log_attach(&uart);
     printStr("secure_app_vault_demo: boot\r\n");
     if (bringup_err != k_ra8_ok) {
         printStr("secure_app_vault_demo: bringup FAIL\r\n");
-        _ = ra8_sci_flush(k_uart_chan);
+        _ = ra8_sci_flush(uart_chan);
         while (true) {}
     }
     var pass = true;
@@ -208,6 +208,6 @@ pub fn main() void {
     reportVerdict("kak", checkKak(), &pass);
     reportVerdict("ota", checkOta(), &pass);
     printStr(if (pass) "secure_app_vault_demo: ALL PASS\r\n" else "secure_app_vault_demo: ALL FAIL\r\n");
-    _ = ra8_sci_flush(k_uart_chan);
+    _ = ra8_sci_flush(uart_chan);
     while (true) {}
 }

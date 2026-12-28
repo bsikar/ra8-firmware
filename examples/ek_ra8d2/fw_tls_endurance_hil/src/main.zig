@@ -14,8 +14,8 @@ const tls = @import("fw_tls");
 pub const panic = std.debug.no_panic;
 
 const k_ra8_ok: u16 = 0;
-const k_baud: u32 = 115_200;
-const k_sessions: u32 = 1000;
+const baud: u32 = 115_200;
+const sessions: u32 = 1000;
 const PSA_SUCCESS: i32 = 0;
 const PSA_ALG_SHA_256: u32 = 0x0200_0009;
 const PSA_ALG_GCM: u32 = 0x0550_0200;
@@ -23,9 +23,9 @@ const PSA_KEY_TYPE_AES: u16 = 0x2400;
 const PSA_KEY_USAGE_ENCRYPT: u32 = 0x0000_0100;
 const PSA_KEY_USAGE_DECRYPT: u32 = 0x0000_0200;
 
-const k_demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
-const k_dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
-const k_dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
+const demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
+const dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
+const dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -118,9 +118,9 @@ fn emitU32(val_in: u32) void {
 }
 
 fn dwtEnable() void {
-    k_demcr.* |= (1 << 24);
-    k_dwt_cyccnt.* = 0;
-    k_dwt_ctrl.* |= 1;
+    demcr.* |= (1 << 24);
+    dwt_cyccnt.* = 0;
+    dwt_ctrl.* |= 1;
     asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
 }
 
@@ -159,9 +159,9 @@ fn runTlsEndurance(cpu_hz: u32) bool {
     if (fw_tls_aes_setkey_enc(&aes, &key, 128) != 0) return false;
 
     dwtEnable();
-    const t0 = k_dwt_cyccnt.*;
+    const t0 = dwt_cyccnt.*;
     var i: u32 = 0;
-    while (i < k_sessions) : (i += 1) {
+    while (i < sessions) : (i += 1) {
         var nonce: [12]u8 = @splat(0);
         nonce[0] = @truncate(i);
         nonce[1] = @truncate(i >> 8);
@@ -190,7 +190,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
         if (fw_tls_hash_compute(PSA_ALG_SHA_256, rt[0..pt.len].ptr, pt.len, &digest, digest.len, &dlen) != PSA_SUCCESS) return false;
         if (!std.mem.eql(u8, &digest, &digest_ref)) return false;
     }
-    const cyc = k_dwt_cyccnt.* -% t0;
+    const cyc = dwt_cyccnt.* -% t0;
     fw_tls_aes_free(&aes);
     _ = fw_tls_key_destroy(key_id);
     _ = tls.abi.fw_tls_global_deinit();
@@ -198,20 +198,20 @@ fn runTlsEndurance(cpu_hz: u32) bool {
     emit("TLS_METRIC|cpu_hz=");
     emitU32(cpu_hz);
     emit("|sessions=");
-    emitU32(k_sessions);
+    emitU32(sessions);
     emit("|mss=");
     emitU32(mss);
     emit("|cyccnt=");
     emitU32(cyc);
     emit("|cyc_per_session=");
-    emitU32(cyc / k_sessions);
+    emitU32(cyc / sessions);
     emit("\r\n");
     emit("fw_tls_endurance_hil: sessions=1000 PASS\r\n");
     return true;
 }
 
 pub fn main() void {
-    const cfg: BringupCfg = .{ .console_baud = k_baud };
+    const cfg: BringupCfg = .{ .console_baud = baud };
     var out: BringupOut = .{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         emit("fw_tls_endurance_hil: FAIL bringup\r\n");

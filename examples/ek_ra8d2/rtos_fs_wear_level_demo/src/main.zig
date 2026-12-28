@@ -1,6 +1,7 @@
 //! RTOS + fw_fs wear-levelled FAT demo on OSPI for EK-RA8D2.
 
 const board = @import("ra8_board");
+const example_helpers = @import("example_helpers");
 const hal = @import("ra8_hal");
 const wl_nor = @import("ra8_wear_level_nor");
 const lx_fs = @import("ra8_lx_fs_backend");
@@ -17,9 +18,9 @@ const TX_AUTO_START: u32 = 1;
 const TX_NO_INHERIT: u32 = 0;
 const LX_SUCCESS: u32 = 0;
 
-const k_demo_baud: u32 = 115200;
-const k_demo_thread_stack: usize = 8192;
-const k_demo_file_chunk: usize = 64;
+const demo_baud: u32 = 115200;
+const demo_thread_stack: usize = 8192;
+const demo_file_chunk: usize = 64;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
@@ -51,7 +52,6 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
 }
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-extern fn ra8_fs_set_lock(lock: *const FsLock) callconv(.c) u16;
 inline fn ra8_fs_format(backend: *const FsBackend, opts: *const FsFormatOpts) u16 {
     return fs.abi.ra8_fs_format(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(opts)));
 }
@@ -87,24 +87,19 @@ inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const 
 inline fn fw_wl_nor_close(nor_flash: *LxNorFlash) u32 {
     return wl_nor.fw_wl_nor_close(@ptrCast(nor_flash));
 }
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _txe_mutex_create(mutex_ptr: *TxMutex, name_ptr: [*:0]u8, inherit: u32, cb_size: u32) callconv(.c) u32;
-extern fn _txe_mutex_get(mutex_ptr: *TxMutex, wait_option: u32) callconv(.c) u32;
-extern fn _txe_mutex_put(mutex_ptr: *TxMutex) callconv(.c) u32;
-extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;
 
-const s_test_msg = "Hello from wear-leveled FAT!";
-const s_file_path: [:0]const u8 = "/levelx_test.txt";
+const test_msg = "Hello from wear-leveled FAT!";
+const file_path: [:0]const u8 = "/levelx_test.txt";
 
-var s_nor_flash: LxNorFlash = .{};
-var s_fs_backend: FsBackend = .{};
-var s_fs_mount: ?*anyopaque = null;
-var s_fs_mutex: TxMutex = .{};
-var s_demo_thread: TxThread = .{};
-var s_demo_stack: [k_demo_thread_stack]u8 align(8) = undefined;
-var s_lx_flash_name = "ra8_xspi_nor".*;
-var s_thread_name = "fslx_demo".*;
-var s_mutex_name = "fw_fs".*;
+var nor_flash_val: LxNorFlash = .{};
+var fs_backend: FsBackend = .{};
+var fs_mount: ?*anyopaque = null;
+var fs_mutex: TxMutex = .{};
+var demo_thread: TxThread = .{};
+var demo_stack: [demo_thread_stack]u8 align(8) = undefined;
+var lx_flash_name = "ra8_xspi_nor".*;
+var thread_name = "fslx_demo".*;
+var mutex_name = "fw_fs".*;
 
 fn panicHalt() noreturn {
     _ = ra8_board_uart_console_flush();
@@ -118,63 +113,63 @@ fn demoPrint(s: []const u8) void {
 fn fsLockAcquire(ctx: ?*anyopaque) callconv(.c) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
-    _ = _txe_mutex_get(m, TX_WAIT_FOREVER);
+    _ = example_helpers.usb_api._txe_mutex_get(m, TX_WAIT_FOREVER);
 }
 
 fn fsLockRelease(ctx: ?*anyopaque) callconv(.c) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
-    _ = _txe_mutex_put(m);
+    _ = example_helpers.usb_api._txe_mutex_put(m);
 }
 
 fn lxOpenOrPanic() void {
-    if (fw_wl_nor_format(&s_nor_flash, &s_lx_flash_name, &lx_nor_driver_ra8_xspi_initialize, null) != LX_SUCCESS) {
+    if (fw_wl_nor_format(&nor_flash_val, &lx_flash_name, &lx_nor_driver_ra8_xspi_initialize, null) != LX_SUCCESS) {
         demoPrint("[fslx] lx_nor_flash_format failed\r\n");
         panicHalt();
     }
-    if (fw_wl_nor_open(&s_nor_flash, &s_lx_flash_name, &lx_nor_driver_ra8_xspi_initialize) != LX_SUCCESS) {
+    if (fw_wl_nor_open(&nor_flash_val, &lx_flash_name, &lx_nor_driver_ra8_xspi_initialize) != LX_SUCCESS) {
         demoPrint("[fslx] lx_nor_flash_open failed\r\n");
         panicHalt();
     }
 }
 
 fn fsFormatOrPanic() void {
-    if (lx_fs_backend_bind(&s_nor_flash, &s_fs_backend) != k_ra8_ok) {
+    if (lx_fs_backend_bind(&nor_flash_val, &fs_backend) != k_ra8_ok) {
         demoPrint("[fslx] lx_fs_backend_bind failed\r\n");
         panicHalt();
     }
     const opts = FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "FSLX" };
-    if (ra8_fs_format(&s_fs_backend, &opts) != k_ra8_ok) {
+    if (ra8_fs_format(&fs_backend, &opts) != k_ra8_ok) {
         demoPrint("[fslx] ra8_fs_format failed\r\n");
         panicHalt();
     }
-    if (ra8_fs_mount(&s_fs_backend, &s_fs_mount) != k_ra8_ok) {
+    if (ra8_fs_mount(&fs_backend, &fs_mount) != k_ra8_ok) {
         demoPrint("[fslx] ra8_fs_mount failed\r\n");
         panicHalt();
     }
 }
 
 fn writeTestFile() void {
-    if (ra8_fs_write_file(s_fs_mount, s_file_path, s_test_msg.ptr, s_test_msg.len) != k_ra8_ok) {
+    if (ra8_fs_write_file(fs_mount, file_path, test_msg.ptr, test_msg.len) != k_ra8_ok) {
         demoPrint("[fslx] ra8_fs_write_file failed\r\n");
         return;
     }
     demoPrint("[fslx] wrote /levelx_test.txt: ");
-    demoPrint(s_test_msg);
+    demoPrint(test_msg);
     demoPrint("\r\n");
 }
 
 fn readTestFile() void {
     var file: ?*anyopaque = null;
-    if (ra8_fs_open(s_fs_mount, s_file_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
+    if (ra8_fs_open(fs_mount, file_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
         demoPrint("[fslx] ra8_fs_open(read) failed\r\n");
         return;
     }
     demoPrint("[fslx] readback: ");
-    var buf: [k_demo_file_chunk]u8 = undefined;
+    var buf: [demo_file_chunk]u8 = undefined;
     while (true) {
         var got: u32 = 0;
-        if (ra8_fs_read(file, &buf, k_demo_file_chunk, &got) != k_ra8_ok) break;
+        if (ra8_fs_read(file, &buf, demo_file_chunk, &got) != k_ra8_ok) break;
         if (got == 0) break;
         const n: usize = @min(@as(usize, got), buf.len);
         _ = ra8_board_uart_console_write(&buf, n);
@@ -192,26 +187,26 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
     fsFormatOrPanic();
     writeTestFile();
     readTestFile();
-    _ = ra8_fs_unmount(s_fs_mount);
-    _ = fw_wl_nor_close(&s_nor_flash);
+    _ = ra8_fs_unmount(fs_mount);
+    _ = fw_wl_nor_close(&nor_flash_val);
     demoPrint("[fslx] done\r\n");
 }
 
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     _ = fw_wl_nor_initialize();
-    _ = _txe_mutex_create(&s_fs_mutex, &s_mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
-    const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &s_fs_mutex };
-    if (ra8_fs_set_lock(&lock) != k_ra8_ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
-    _ = _txe_thread_create(&s_demo_thread, &s_thread_name, &threadEntry, 0, @ptrCast(&s_demo_stack), s_demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    _ = example_helpers.usb_api._txe_mutex_create(&fs_mutex, &mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
+    const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
+    if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != k_ra8_ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
+    _ = example_helpers.usb_api._txe_thread_create(&demo_thread, &thread_name, &threadEntry, 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 pub fn main() void {
-    const cfg = BringupCfg{ .console_baud = k_demo_baud };
+    const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[fslx] booting RTOS + fw_fs wear-levelling...\r\n");
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
     panicHalt();
 }

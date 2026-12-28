@@ -13,21 +13,21 @@ const k_ra8_wdt_window_end_0: u8 = 3;
 const k_ra8_wdt_on_expiry_nmi: u8 = 0;
 const k_ra8_wdt_sleep_stop_count: u8 = 1;
 
-const k_stack_bytes: u32 = 1024;
-const k_priority: rtos.Priority = 5;
-const k_worker_a_period_ms: u32 = 100;
-const k_worker_b_period_ms: u32 = 250;
-const k_worker_a_deadline_ms: u32 = 500;
-const k_worker_b_deadline_ms: u32 = 750;
-const k_sup_period_ms: u32 = 50;
+const stack_bytes: u32 = 1024;
+const priority_val: rtos.Priority = 5;
+const worker_a_period_ms: u32 = 100;
+const worker_b_period_ms: u32 = 250;
+const worker_a_deadline_ms: u32 = 500;
+const worker_b_deadline_ms: u32 = 750;
+const sup_period_ms: u32 = 50;
 
-const k_step_start: u32 = 0;
-const k_step_wdt_init: u32 = 1;
-const k_step_supervisor_init: u32 = 2;
-const k_step_worker_a_reg: u32 = 3;
-const k_step_worker_b_reg: u32 = 4;
-const k_step_supervisor_started: u32 = 5;
-const k_err_none: u32 = 0xFFFFFFFF;
+const step_start: u32 = 0;
+const step_wdt_init: u32 = 1;
+const step_supervisor_init: u32 = 2;
+const step_worker_a_reg: u32 = 3;
+const step_worker_b_reg: u32 = 4;
+const step_supervisor_started: u32 = 5;
+const err_none: u32 = 0xFFFFFFFF;
 
 const rtos_cfg = rtos.KernelConfig{
     .max_threads = 6,
@@ -62,16 +62,16 @@ inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
 const ra8_wdt_init = hal.abi.ra8_wdt_init;
 const ra8_wdt_refresh_deferred = hal.abi.ra8_wdt_refresh_deferred;
 
-var s_kernel: Kernel = undefined;
-var s_thread_a_stack: [k_stack_bytes]u8 align(8) = undefined;
-var s_thread_b_stack: [k_stack_bytes]u8 align(8) = undefined;
-var s_sup_stack: [k_stack_bytes]u8 align(8) = undefined;
-var s_handle_a: u8 = 0;
-var s_handle_b: u8 = 0;
+var kernel: Kernel = undefined;
+var thread_a_stack: [stack_bytes]u8 align(8) = undefined;
+var thread_b_stack: [stack_bytes]u8 align(8) = undefined;
+var sup_stack: [stack_bytes]u8 align(8) = undefined;
+var handle_a: u8 = 0;
+var handle_b: u8 = 0;
 
 pub export var g_wdt_supervisor_demo_tick: u32 = 0;
-pub export var g_wdt_supervisor_demo_step: u32 = k_step_start;
-pub export var g_wdt_supervisor_demo_last_err: u32 = k_err_none;
+pub export var g_wdt_supervisor_demo_step: u32 = step_start;
+pub export var g_wdt_supervisor_demo_last_err: u32 = err_none;
 
 fn halt() noreturn {
     while (true) asm volatile ("wfi");
@@ -86,65 +86,65 @@ fn bringUp() void {
         .on_expiry = k_ra8_wdt_on_expiry_nmi,
         .stop_in_sleep = k_ra8_wdt_sleep_stop_count,
     };
-    const p_err: *volatile u32 = &g_wdt_supervisor_demo_last_err;
-    const p_step: *volatile u32 = &g_wdt_supervisor_demo_step;
+    const err_val: *volatile u32 = &g_wdt_supervisor_demo_last_err;
+    const step: *volatile u32 = &g_wdt_supervisor_demo_step;
 
     const err = ra8_wdt_init(&wdt_cfg);
-    p_err.* = err;
+    err_val.* = err;
     if (err != k_ra8_ok) halt();
-    p_step.* = k_step_wdt_init;
+    step.* = step_wdt_init;
 
     const sup_cfg: wdt_sup.Cfg = .{
-        .stack = &s_sup_stack,
-        .priority = k_priority + 1,
-        .refresh_period_ms = k_sup_period_ms,
+        .stack = &sup_stack,
+        .priority = priority_val + 1,
+        .refresh_period_ms = sup_period_ms,
         .refresh = refreshWdt,
     };
     wdt_sup.init(sup_cfg) catch {
-        p_err.* = 1;
+        err_val.* = 1;
         halt();
     };
-    p_err.* = k_ra8_ok;
-    p_step.* = k_step_supervisor_init;
+    err_val.* = k_ra8_ok;
+    step.* = step_supervisor_init;
 
-    s_handle_a = wdt_sup.registerThread("worker_a", k_worker_a_deadline_ms) catch {
-        p_err.* = 1;
+    handle_a = wdt_sup.registerThread("worker_a", worker_a_deadline_ms) catch {
+        err_val.* = 1;
         halt();
     };
-    p_err.* = k_ra8_ok;
-    p_step.* = k_step_worker_a_reg;
+    err_val.* = k_ra8_ok;
+    step.* = step_worker_a_reg;
 
-    s_handle_b = wdt_sup.registerThread("worker_b", k_worker_b_deadline_ms) catch {
-        p_err.* = 1;
+    handle_b = wdt_sup.registerThread("worker_b", worker_b_deadline_ms) catch {
+        err_val.* = 1;
         halt();
     };
-    p_err.* = k_ra8_ok;
-    p_step.* = k_step_worker_b_reg;
+    err_val.* = k_ra8_ok;
+    step.* = step_worker_b_reg;
 
     wdt_sup.start() catch {
-        p_err.* = 1;
+        err_val.* = 1;
         halt();
     };
-    p_err.* = k_ra8_ok;
-    p_step.* = k_step_supervisor_started;
+    err_val.* = k_ra8_ok;
+    step.* = step_supervisor_started;
 }
 
 fn workerA(_: usize) void {
     bringUp();
-    const p_tick: *volatile u32 = &g_wdt_supervisor_demo_tick;
+    const tick: *volatile u32 = &g_wdt_supervisor_demo_tick;
     while (true) {
-        if (wdt_sup.checkin(s_handle_a)) |_| {
-            p_tick.* += 1;
+        if (wdt_sup.checkin(handle_a)) |_| {
+            tick.* += 1;
         } else |_| {}
-        s_kernel.sleep(k_worker_a_period_ms) catch {};
+        kernel.sleep(worker_a_period_ms) catch {};
     }
 }
 
 fn workerB(_: usize) void {
-    s_kernel.sleep(k_worker_b_period_ms) catch {};
+    kernel.sleep(worker_b_period_ms) catch {};
     while (true) {
-        wdt_sup.checkin(s_handle_b) catch {};
-        s_kernel.sleep(k_worker_b_period_ms) catch {};
+        wdt_sup.checkin(handle_b) catch {};
+        kernel.sleep(worker_b_period_ms) catch {};
     }
 }
 
@@ -153,12 +153,12 @@ pub fn main() void {
     var bout: BringupOut = .{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) halt();
 
-    s_kernel.initInPlace();
-    Port.bind(&s_kernel);
-    FwOs.bind(&s_kernel);
+    kernel.initInPlace();
+    Port.bind(&kernel);
+    FwOs.bind(&kernel);
     Port.initLowLevel(bout.cpuclk0_hz, rtos_cfg.tick_hz) catch halt();
-    _ = s_kernel.createThread(.{ .name = "wdt_sup_a", .entry = &workerA, .priority = k_priority, .stack = &s_thread_a_stack }) catch halt();
-    _ = s_kernel.createThread(.{ .name = "wdt_sup_b", .entry = &workerB, .priority = k_priority, .stack = &s_thread_b_stack }) catch halt();
-    _ = s_kernel.start() catch halt();
+    _ = kernel.createThread(.{ .name = "wdt_sup_a", .entry = &workerA, .priority = priority_val, .stack = &thread_a_stack }) catch halt();
+    _ = kernel.createThread(.{ .name = "wdt_sup_b", .entry = &workerB, .priority = priority_val, .stack = &thread_b_stack }) catch halt();
+    _ = kernel.start() catch halt();
     Port.startFirstThread();
 }

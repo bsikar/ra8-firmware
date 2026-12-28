@@ -4,6 +4,7 @@
 //! TLS client over `fw_tls` + `ra8_net_pal` (NetX Duo transport).
 
 const std = @import("std");
+const example_helpers = @import("example_helpers");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const tls = @import("fw_tls");
@@ -39,25 +40,25 @@ const NX_ANY_PORT: u32 = 0;
 const k_ra8_tls_cipher_name_cap: usize = 48;
 const k_ra8_tls_verify_optional: u8 = 2;
 
-const k_demo_baud: u32 = 115200;
-const k_demo_thread_stack: usize = 16384;
-const k_demo_ip_thread_pri: u32 = 1;
-const k_demo_app_thread_pri: u32 = 8;
-const k_demo_packet_size: u32 = 1568;
-const k_demo_pool_bytes: usize = 32768;
-const k_demo_byte_pool_size: usize = 65536;
-const k_demo_ip_stack: usize = 4096;
-const k_demo_arp_cache: usize = 1024;
-const k_demo_tls_port: u32 = 4433;
-const k_demo_recv_window: u32 = 4096;
-const k_demo_socket_ttl: u32 = 64;
-const k_demo_recv_timeout: u32 = 200;
-const k_demo_connect_ticks: u32 = 3000;
-const k_demo_handshake_max: u32 = 20000;
-const k_demo_io_max: u32 = 4000;
-const k_demo_record_cap: usize = 64;
-const k_demo_mtu: u16 = 128;
-const k_demo_verify_unset: u32 = 0xFFFFFFFF;
+const demo_baud: u32 = 115200;
+const demo_thread_stack: usize = 16384;
+const demo_ip_thread_pri: u32 = 1;
+const demo_app_thread_pri: u32 = 8;
+const demo_packet_size: u32 = 1568;
+const demo_pool_bytes: usize = 32768;
+const demo_byte_pool_size: usize = 65536;
+const demo_ip_stack: usize = 4096;
+const demo_arp_cache: usize = 1024;
+const demo_tls_port: u32 = 4433;
+const demo_recv_window: u32 = 4096;
+const demo_socket_ttl: u32 = 64;
+const demo_recv_timeout: u32 = 200;
+const demo_connect_ticks: u32 = 3000;
+const demo_handshake_max: u32 = 20000;
+const demo_io_max: u32 = 4000;
+const demo_record_cap: usize = 64;
+const demo_mtu: u16 = 128;
+const demo_verify_unset: u32 = 0xFFFFFFFF;
 
 const TX_THREAD = extern struct { raw: [44]u32 = @splat(0) };
 const TX_BYTE_POOL = extern struct { raw: [13]u32 = @splat(0) };
@@ -130,9 +131,6 @@ inline fn _tx_initialize_kernel_enter() noreturn {
     net_types._tx_initialize_kernel_enter();
     while (true) {}
 }
-extern fn _txe_byte_pool_create(pool: *TX_BYTE_POOL, name: [*:0]u8, start: *anyopaque, size: u32, cb_size: u32) callconv(.c) u32;
-extern fn _txe_byte_allocate(pool: *TX_BYTE_POOL, ptr: *?*anyopaque, size: u32, wait_opt: u32) callconv(.c) u32;
-extern fn _txe_byte_release(ptr: ?*anyopaque) callconv(.c) u32;
 inline fn _txe_thread_create(
     thread: *TX_THREAD,
     name: [*:0]u8,
@@ -258,32 +256,32 @@ inline fn fw_tls_get_verify_result(session: FwTlsSession, out_flags: *u32) Ra8Er
     return tls.abi.fw_tls_get_verify_result(@ptrCast(@alignCast(session)), out_flags);
 }
 
-const k_demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x03 };
-const k_demo_ip = [4]u8{ 192, 168, 1, 42 };
-const k_demo_mask = [4]u8{ 255, 255, 255, 0 };
-const k_demo_gw = [4]u8{ 192, 168, 1, 1 };
-const k_demo_server_name = "endpoint.test";
-const k_demo_record = "PING over fw_tls\n";
+const demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x03 };
+const demo_ip = [4]u8{ 192, 168, 1, 42 };
+const demo_mask = [4]u8{ 255, 255, 255, 0 };
+const demo_gw = [4]u8{ 192, 168, 1, 1 };
+const demo_server_name = "endpoint.test";
+const demo_record = "PING over fw_tls\n";
 
-var s_packet_pool: NX_PACKET_POOL = .{};
-var s_ip: NX_IP = .{};
-var s_tls_socket: NX_TCP_SOCKET = .{};
-var s_rx_pkt: ?*NX_PACKET = null;
-var s_rx_off: usize = 0;
-var s_pool_memory: [k_demo_pool_bytes]u8 align(4) = @splat(0);
-var s_ip_stack: [k_demo_ip_stack / 4]u32 = @splat(0);
-var s_arp_cache: [k_demo_arp_cache / 4]u32 = @splat(0);
+var packet_pool: NX_PACKET_POOL = .{};
+var ip_val: NX_IP = .{};
+var tls_socket: NX_TCP_SOCKET = .{};
+var rx_pkt: ?*NX_PACKET = null;
+var rx_off: usize = 0;
+var pool_memory: [demo_pool_bytes]u8 align(4) = @splat(0);
+var ip_stack: [demo_ip_stack / 4]u32 = @splat(0);
+var arp_cache: [demo_arp_cache / 4]u32 = @splat(0);
 
-var s_demo_thread: TX_THREAD = .{};
-var s_demo_stack: [k_demo_thread_stack]u8 align(8) = @splat(0);
-var s_byte_pool: TX_BYTE_POOL = .{};
-var s_byte_pool_memory: [k_demo_byte_pool_size]u8 align(4) = @splat(0);
+var demo_thread: TX_THREAD = .{};
+var demo_stack: [demo_thread_stack]u8 align(8) = @splat(0);
+var byte_pool: TX_BYTE_POOL = .{};
+var byte_pool_memory: [demo_byte_pool_size]u8 align(4) = @splat(0);
 
-var s_packet_pool_name = "ra8_eth_pool".*;
-var s_ip_name = "ra8_eth_ip".*;
-var s_socket_name = "tls4433".*;
-var s_byte_pool_name = "mbedtls_pool".*;
-var s_thread_name = "tls_worker".*;
+var packet_pool_name = "ra8_eth_pool".*;
+var ip_name = "ra8_eth_ip".*;
+var socket_name = "tls4433".*;
+var byte_pool_name = "mbedtls_pool".*;
+var thread_name = "tls_worker".*;
 
 fn demoPanicHalt() noreturn {
     while (true) {
@@ -292,7 +290,7 @@ fn demoPanicHalt() noreturn {
 }
 
 fn demoSetupOrHalt() void {
-    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_demo_baud };
+    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = demo_baud };
     var bringup_out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
     if (ra8_board_ethernet_init() != k_ra8_ok) demoPanicHalt();
@@ -313,8 +311,8 @@ fn demoPackIp(oct: *const [4]u8) u32 {
 }
 
 fn demoPackMac(msw: *u32, lsw: *u32) void {
-    msw.* = (@as(u32, k_demo_mac[0]) << 8) | @as(u32, k_demo_mac[1]);
-    lsw.* = (@as(u32, k_demo_mac[2]) << 24) | (@as(u32, k_demo_mac[3]) << 16) | (@as(u32, k_demo_mac[4]) << 8) | @as(u32, k_demo_mac[5]);
+    msw.* = (@as(u32, demo_mac[0]) << 8) | @as(u32, demo_mac[1]);
+    lsw.* = (@as(u32, demo_mac[2]) << 24) | (@as(u32, demo_mac[3]) << 16) | (@as(u32, demo_mac[4]) << 8) | @as(u32, demo_mac[5]);
 }
 
 fn fw_tls_external_get_random(
@@ -333,10 +331,10 @@ fn fw_tls_external_get_random(
 }
 
 fn tlsTransportReset() void {
-    if (s_rx_pkt != null) {
-        _ = _nxe_packet_release(&s_rx_pkt);
+    if (rx_pkt != null) {
+        _ = _nxe_packet_release(&rx_pkt);
     }
-    s_rx_off = 0;
+    rx_off = 0;
 }
 
 fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) callconv(.c) Ra8Err {
@@ -347,16 +345,16 @@ fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_
     if (len > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
 
     var pkt_opt: ?*NX_PACKET = null;
-    var s = _nxe_packet_allocate(&s_packet_pool, &pkt_opt, NX_TCP_PACKET, NX_WAIT_FOREVER);
+    var s = _nxe_packet_allocate(&packet_pool, &pkt_opt, NX_TCP_PACKET, NX_WAIT_FOREVER);
     if (s != NX_SUCCESS) return k_ra8_err_comm_error;
     const pkt = pkt_opt orelse return k_ra8_err_comm_error;
 
-    s = _nxe_packet_data_append(pkt, buf, @intCast(len), &s_packet_pool, NX_WAIT_FOREVER);
+    s = _nxe_packet_data_append(pkt, buf, @intCast(len), &packet_pool, NX_WAIT_FOREVER);
     if (s != NX_SUCCESS) {
         _ = _nxe_packet_release(&pkt_opt);
         return k_ra8_err_comm_error;
     }
-    s = _nxe_tcp_socket_send(&s_tls_socket, &pkt_opt, k_demo_recv_timeout);
+    s = _nxe_tcp_socket_send(&tls_socket, &pkt_opt, demo_recv_timeout);
     if (s != NX_SUCCESS) {
         _ = _nxe_packet_release(&pkt_opt);
         return if (s == NX_NO_PACKET or s == NX_WINDOW_OVERFLOW) k_ra8_err_would_block else k_ra8_err_comm_error;
@@ -371,14 +369,14 @@ fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_op
     const buf = buf_opt orelse return k_ra8_ok;
     if (len == 0) return k_ra8_ok;
 
-    if (s_rx_pkt == null) {
-        const s = _nxe_tcp_socket_receive(&s_tls_socket, &s_rx_pkt, k_demo_recv_timeout);
+    if (rx_pkt == null) {
+        const s = _nxe_tcp_socket_receive(&tls_socket, &rx_pkt, demo_recv_timeout);
         if (s == NX_NO_PACKET) return k_ra8_err_would_block;
-        if (s != NX_SUCCESS or s_rx_pkt == null) return k_ra8_err_comm_error;
-        s_rx_off = 0;
+        if (s != NX_SUCCESS or rx_pkt == null) return k_ra8_err_comm_error;
+        rx_off = 0;
     }
 
-    const pkt = s_rx_pkt orelse return k_ra8_err_comm_error;
+    const pkt = rx_pkt orelse return k_ra8_err_comm_error;
     var pkt_len: usize = 0;
     if (nx_packet_length_get(pkt, &pkt_len) != NX_SUCCESS) {
         tlsTransportReset();
@@ -386,12 +384,12 @@ fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_op
     }
 
     var copied: usize = 0;
-    if (nx_packet_data_extract_offset(pkt, s_rx_off, buf, len, &copied) != NX_SUCCESS) {
+    if (nx_packet_data_extract_offset(pkt, rx_off, buf, len, &copied) != NX_SUCCESS) {
         tlsTransportReset();
         return k_ra8_err_comm_error;
     }
-    s_rx_off += copied;
-    if (s_rx_off >= pkt_len) {
+    rx_off += copied;
+    if (rx_off >= pkt_len) {
         tlsTransportReset();
     }
     out_received.* = copied;
@@ -399,37 +397,37 @@ fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_op
 }
 
 fn demoNetxBringUp() u32 {
-    var s = _nxe_packet_pool_create(&s_packet_pool, &s_packet_pool_name, k_demo_packet_size, &s_pool_memory, @intCast(s_pool_memory.len), @sizeOf(NX_PACKET_POOL));
+    var s = _nxe_packet_pool_create(&packet_pool, &packet_pool_name, demo_packet_size, &pool_memory, @intCast(pool_memory.len), @sizeOf(NX_PACKET_POOL));
     if (s != NX_SUCCESS) return s;
-    nx_ether_driver_ra8_eth_set_mac(&k_demo_mac);
-    s = _nxe_ip_create(&s_ip, &s_ip_name, demoPackIp(&k_demo_ip), demoPackIp(&k_demo_mask), &s_packet_pool, nx_ether_driver_ra8_eth, &s_ip_stack, @intCast(@sizeOf(@TypeOf(s_ip_stack))), k_demo_ip_thread_pri, @sizeOf(NX_IP));
+    nx_ether_driver_ra8_eth_set_mac(&demo_mac);
+    s = _nxe_ip_create(&ip_val, &ip_name, demoPackIp(&demo_ip), demoPackIp(&demo_mask), &packet_pool, nx_ether_driver_ra8_eth, &ip_stack, @intCast(@sizeOf(@TypeOf(ip_stack))), demo_ip_thread_pri, @sizeOf(NX_IP));
     if (s != NX_SUCCESS) return s;
 
     var msw: u32 = 0;
     var lsw: u32 = 0;
     demoPackMac(&msw, &lsw);
-    _ = _nxe_ip_interface_physical_address_set(&s_ip, 0, msw, lsw, NX_TRUE);
-    _ = _nxe_ip_gateway_address_set(&s_ip, demoPackIp(&k_demo_gw));
+    _ = _nxe_ip_interface_physical_address_set(&ip_val, 0, msw, lsw, NX_TRUE);
+    _ = _nxe_ip_gateway_address_set(&ip_val, demoPackIp(&demo_gw));
 
-    s = _nxe_arp_enable(&s_ip, &s_arp_cache, @intCast(@sizeOf(@TypeOf(s_arp_cache))));
+    s = _nxe_arp_enable(&ip_val, &arp_cache, @intCast(@sizeOf(@TypeOf(arp_cache))));
     if (s != NX_SUCCESS) return s;
-    s = _nxe_tcp_enable(&s_ip);
+    s = _nxe_tcp_enable(&ip_val);
     if (s != NX_SUCCESS) return s;
-    _ = _nxe_icmp_enable(&s_ip);
-    _ = _nxe_ip_fragment_enable(&s_ip);
+    _ = _nxe_icmp_enable(&ip_val);
+    _ = _nxe_ip_fragment_enable(&ip_val);
     return NX_SUCCESS;
 }
 
 fn demoTcpConnect() u32 {
-    var s = _nxe_tcp_socket_create(&s_ip, &s_tls_socket, &s_socket_name, NX_IP_NORMAL, NX_FRAGMENT_OKAY, k_demo_socket_ttl, k_demo_recv_window, null, null, @sizeOf(NX_TCP_SOCKET));
+    var s = _nxe_tcp_socket_create(&ip_val, &tls_socket, &socket_name, NX_IP_NORMAL, NX_FRAGMENT_OKAY, demo_socket_ttl, demo_recv_window, null, null, @sizeOf(NX_TCP_SOCKET));
     if (s != NX_SUCCESS) return s;
-    s = _nxe_tcp_client_socket_bind(&s_tls_socket, NX_ANY_PORT, NX_WAIT_FOREVER);
+    s = _nxe_tcp_client_socket_bind(&tls_socket, NX_ANY_PORT, NX_WAIT_FOREVER);
     if (s != NX_SUCCESS) return s;
-    return _nxe_tcp_client_socket_connect(&s_tls_socket, demoPackIp(&k_demo_gw), k_demo_tls_port, k_demo_connect_ticks);
+    return _nxe_tcp_client_socket_connect(&tls_socket, demoPackIp(&demo_gw), demo_tls_port, demo_connect_ticks);
 }
 
 fn demoHandshake(session: FwTlsSession) Ra8Err {
-    for (0..k_demo_handshake_max) |_| {
+    for (0..demo_handshake_max) |_| {
         const err = fw_tls_handshake(session);
         if (err != k_ra8_err_would_block) return err;
     }
@@ -440,14 +438,14 @@ fn demoExchange(session: FwTlsSession, got: []u8) Ra8Err {
     var sent: usize = 0;
     var err: Ra8Err = k_ra8_err_would_block;
     var i: u32 = 0;
-    while (i < k_demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
-        err = fw_tls_send(session, k_demo_record.ptr, k_demo_record.len, &sent);
+    while (i < demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
+        err = fw_tls_send(session, demo_record.ptr, demo_record.len, &sent);
     }
     if (err != k_ra8_ok) return err;
     var got_n: usize = 0;
     err = k_ra8_err_would_block;
     i = 0;
-    while (i < k_demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
+    while (i < demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
         err = fw_tls_recv(session, got.ptr, got.len, &got_n);
     }
     return err;
@@ -456,7 +454,7 @@ fn demoExchange(session: FwTlsSession, got: []u8) Ra8Err {
 fn demoReport(session: FwTlsSession) void {
     var id: u16 = 0;
     var name: [k_ra8_tls_cipher_name_cap]u8 = @splat(0);
-    var flags: u32 = k_demo_verify_unset;
+    var flags: u32 = demo_verify_unset;
     _ = fw_tls_get_cipher_suite(session, &id, &name, name.len);
     _ = fw_tls_get_verify_result(session, &flags);
     demoPrint("[tls] cipher=");
@@ -466,15 +464,15 @@ fn demoReport(session: FwTlsSession) void {
 
 fn demoRunTls() Ra8Err {
     var mss: u16 = 0;
-    if (fw_tls_mss_clamp(k_demo_mtu, &mss) != k_ra8_ok) return k_ra8_err_invalid_arg;
+    if (fw_tls_mss_clamp(demo_mtu, &mss) != k_ra8_ok) return k_ra8_err_invalid_arg;
     demoPrint("[tls] MSS clamp applied\r\n");
 
     var err = fw_tls_global_init();
     if (err != k_ra8_ok) return err;
 
     const cfg = FwTlsSessionCfg{
-        .transport = .{ .send = tlsTransportSend, .recv = tlsTransportRecv, .ctx = &s_tls_socket },
-        .server_name = k_demo_server_name.ptr,
+        .transport = .{ .send = tlsTransportSend, .recv = tlsTransportRecv, .ctx = &tls_socket },
+        .server_name = demo_server_name.ptr,
         .verify_mode = k_ra8_tls_verify_optional,
     };
     var session: FwTlsSession = null;
@@ -485,7 +483,7 @@ fn demoRunTls() Ra8Err {
     }
     err = demoHandshake(session);
     if (err == k_ra8_ok) {
-        var got: [k_demo_record_cap]u8 = @splat(0);
+        var got: [demo_record_cap]u8 = @splat(0);
         err = demoExchange(session, &got);
         demoReport(session);
     }
@@ -515,9 +513,9 @@ fn demoThreadEntry(_: u32) callconv(.c) void {
 }
 
 pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
-    _ = _txe_byte_pool_create(&s_byte_pool, &s_byte_pool_name, &s_byte_pool_memory, @intCast(s_byte_pool_memory.len), @sizeOf(TX_BYTE_POOL));
+    _ = example_helpers.usb_api._txe_byte_pool_create(&byte_pool, &byte_pool_name, &byte_pool_memory, @intCast(byte_pool_memory.len), @sizeOf(TX_BYTE_POOL));
     _nx_system_initialize();
-    _ = _txe_thread_create(&s_demo_thread, &s_thread_name, demoThreadEntry, 0, &s_demo_stack, @intCast(s_demo_stack.len), k_demo_app_thread_pri, k_demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TX_THREAD));
+    _ = _txe_thread_create(&demo_thread, &thread_name, demoThreadEntry, 0, &demo_stack, @intCast(demo_stack.len), demo_app_thread_pri, demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TX_THREAD));
 }
 
 pub fn main() void {

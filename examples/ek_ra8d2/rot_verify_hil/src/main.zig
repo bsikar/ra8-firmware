@@ -17,13 +17,13 @@ const k_ra8_board_bringup_led2: u32 = 0x2;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_led2: u8 = 1;
 
-const k_rot_baud: u32 = 115200;
-const k_rot_period_ms: u32 = 1000;
-const k_rot_heap_bytes: usize = 0x10000;
-const k_rot_tamper_bit: u8 = 0x01;
-const k_rot_fixture_body_len: u32 = 66;
+const rot_baud: u32 = 115200;
+const rot_period_ms: u32 = 1000;
+const rot_heap_bytes: usize = 0x10000;
+const rot_tamper_bit: u8 = 0x01;
+const rot_fixture_body_len: u32 = 66;
 
-const k_rot_fixture_image = [182]u8{
+const rot_fixture_image = [182]u8{
     0x52, 0x41, 0x38, 0x44, 0x32, 0x20, 0x72, 0x6F, 0x6F, 0x74, 0x2D, 0x6F, 0x66, 0x2D, 0x74, 0x72,
     0x75, 0x73, 0x74, 0x20, 0x6F, 0x6E, 0x2D, 0x73, 0x69, 0x6C, 0x69, 0x63, 0x6F, 0x6E, 0x20, 0x76,
     0x65, 0x72, 0x69, 0x66, 0x79, 0x20, 0x48, 0x49, 0x4C, 0x20, 0x66, 0x69, 0x78, 0x74, 0x75, 0x72,
@@ -73,38 +73,38 @@ inline fn ra8_rot_trailer_after(image_base: *const anyopaque, body_len: u32) ?*c
 }
 const ra8_rot_verify_image = rot.abi.ra8_rot_verify_image;
 
-const k_rot_msg_pass = "rot verify: PASS\r\n";
-const k_rot_msg_fail = "rot verify: FAIL\r\n";
-const k_rot_diag_boot = "rot: boot (console up)\r\n";
-const k_rot_diag_psa_fail = "rot: psa_init FAIL\r\n";
-const k_rot_diag_psa_ok = "rot: psa_init ok\r\n";
-const k_rot_diag_genuine = "rot: genuine image ACCEPTED\r\n";
-const k_rot_diag_no_gen = "rot: genuine image REJECTED (bug)\r\n";
-const k_rot_diag_tamper = "rot: tampered image REJECTED\r\n";
-const k_rot_diag_no_tamp = "rot: tampered image ACCEPTED (bug)\r\n";
+const rot_msg_pass = "rot verify: PASS\r\n";
+const rot_msg_fail = "rot verify: FAIL\r\n";
+const rot_diag_boot = "rot: boot (console up)\r\n";
+const rot_diag_psa_fail = "rot: psa_init FAIL\r\n";
+const rot_diag_psa_ok = "rot: psa_init ok\r\n";
+const rot_diag_genuine = "rot: genuine image ACCEPTED\r\n";
+const rot_diag_no_gen = "rot: genuine image REJECTED (bug)\r\n";
+const rot_diag_tamper = "rot: tampered image REJECTED\r\n";
+const rot_diag_no_tamp = "rot: tampered image ACCEPTED (bug)\r\n";
 
-const k_rot_align_pad: usize = (4 - (k_rot_fixture_body_len % 4)) % 4;
+const rot_align_pad: usize = (4 - (rot_fixture_body_len % 4)) % 4;
 
-var s_rot_heap: [k_rot_heap_bytes]u8 = @splat(0);
-var s_rot_buf: [k_rot_align_pad + k_rot_fixture_image.len]u8 align(4) = @splat(0);
+var rot_heap: [rot_heap_bytes]u8 = @splat(0);
+var rot_buf: [rot_align_pad + rot_fixture_image.len]u8 align(4) = @splat(0);
 
 fn rotWrite(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn rotGenuineOk() bool {
-    const img = s_rot_buf[k_rot_align_pad..];
-    @memcpy(img, &k_rot_fixture_image);
-    const trailer = ra8_rot_trailer_after(img.ptr, k_rot_fixture_body_len) orelse return false;
-    return ra8_rot_verify_image(img.ptr, k_rot_fixture_body_len, trailer) == k_ra8_ok;
+    const img = rot_buf[rot_align_pad..];
+    @memcpy(img, &rot_fixture_image);
+    const trailer = ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false;
+    return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) == k_ra8_ok;
 }
 
 fn rotTamperRejected() bool {
-    const img = s_rot_buf[k_rot_align_pad..];
-    @memcpy(img, &k_rot_fixture_image);
-    img[0] ^= k_rot_tamper_bit;
-    const trailer = ra8_rot_trailer_after(img.ptr, k_rot_fixture_body_len) orelse return false;
-    return ra8_rot_verify_image(img.ptr, k_rot_fixture_body_len, trailer) != k_ra8_ok;
+    const img = rot_buf[rot_align_pad..];
+    @memcpy(img, &rot_fixture_image);
+    img[0] ^= rot_tamper_bit;
+    const trailer = ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false;
+    return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) != k_ra8_ok;
 }
 
 fn panicHalt() noreturn {
@@ -115,18 +115,18 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{
-        .console_baud = k_rot_baud,
+        .console_baud = rot_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    rotWrite(k_rot_diag_boot);
-    fw_tls_mem_init(&s_rot_heap, s_rot_heap.len);
+    rotWrite(rot_diag_boot);
+    fw_tls_mem_init(&rot_heap, rot_heap.len);
     if (fw_crypto_init() != k_ra8_ok) {
-        rotWrite(k_rot_diag_psa_fail);
+        rotWrite(rot_diag_psa_fail);
         panicHalt();
     }
-    rotWrite(k_rot_diag_psa_ok);
+    rotWrite(rot_diag_psa_ok);
 }
 
 pub fn main() void {
@@ -136,24 +136,24 @@ pub fn main() void {
     while (true) {
         var ok = true;
         if (rotGenuineOk()) {
-            rotWrite(k_rot_diag_genuine);
+            rotWrite(rot_diag_genuine);
         } else {
-            rotWrite(k_rot_diag_no_gen);
+            rotWrite(rot_diag_no_gen);
             ok = false;
         }
         if (rotTamperRejected()) {
-            rotWrite(k_rot_diag_tamper);
+            rotWrite(rot_diag_tamper);
         } else {
-            rotWrite(k_rot_diag_no_tamp);
+            rotWrite(rot_diag_no_tamp);
             ok = false;
         }
         if (ok) {
-            rotWrite(k_rot_msg_pass);
+            rotWrite(rot_msg_pass);
             _ = ra8_board_led_toggle(k_ra8_board_led1);
         } else {
-            rotWrite(k_rot_msg_fail);
+            rotWrite(rot_msg_fail);
             _ = ra8_board_led_toggle(k_ra8_board_led2);
         }
-        ra8_delay_ms(k_rot_period_ms);
+        ra8_delay_ms(rot_period_ms);
     }
 }

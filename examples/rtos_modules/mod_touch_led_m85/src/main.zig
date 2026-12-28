@@ -9,6 +9,9 @@
 //! verifies clean unload.
 
 const std = @import("std");
+const io = @import("ra8_io");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const backend = @import("backend.zig");
 const rtos = @import("fw_rtos");
 const module = @import("module.zig");
@@ -58,12 +61,6 @@ const BoardTouchCfg = extern struct {
 extern const g_ra8_ls_txm_module_start: u8;
 extern const g_ra8_ls_txm_module_end: u8;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_touch_open(cfg: *const BoardTouchCfg) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_bind_i3c(bus: *anyopaque, channel: u8) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_as_ops(bus: *anyopaque, out: *anyopaque) callconv(.c) u16;
-extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
-
 fn fail(err: anyerror) void {
     var line: [64]u8 = undefined;
     const text = std.fmt.bufPrint(&line, "mod_touch_led_m85: FAIL {s}\r\n", .{@errorName(err)}) catch return;
@@ -92,10 +89,10 @@ fn admit() anyerror!App {
 
 fn run() anyerror!void {
     const app = try loaded;
-    std.mem.doNotOptimizeAway(&ra8_io_i2c_bus_bind_i3c);
-    std.mem.doNotOptimizeAway(&ra8_io_i2c_bus_as_ops);
+    std.mem.doNotOptimizeAway(&io.abi.ra8_io_i2c_bus_bind_i3c);
+    std.mem.doNotOptimizeAway(&io.abi.ra8_io_i2c_bus_as_ops);
     const touch_cfg: BoardTouchCfg = .{};
-    const touch_err = ra8_board_touch_open(&touch_cfg);
+    const touch_err = board.abi.ra8_board_touch_open(&touch_cfg);
     if (touch_err != 0) {
         var eline: [64]u8 = undefined;
         const etext = std.fmt.bufPrint(&eline, "mod_touch_led_m85: touch_open err=0x{x}\r\n", .{touch_err}) catch "";
@@ -132,9 +129,9 @@ pub fn main() void {
         .enable_interrupts = false,
     };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != 0) park();
+    if (board.abi.ra8_board_bringup(&cfg, &out) != 0) park();
     var cpu_hz: u32 = 1_000_000_000;
-    if (ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
+    if (hal.abi.ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
     loaded = admit();
     module.init() catch park();
     _ = module.kernel.createThread(.{

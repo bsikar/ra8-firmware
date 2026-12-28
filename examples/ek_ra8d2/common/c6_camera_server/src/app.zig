@@ -13,12 +13,12 @@ var pclka_hz_state: u32 = 0;
 var port_err: c.Ra8Err = c.k_ra8_err_not_initialized;
 var worker: c.TX_THREAD = .{};
 var worker_name = "c6_cam_stream".*;
-var worker_stack: [c.k_c6_cam_worker_stack]u8 align(8) = @splat(0);
-var arena_state: [c.k_c6_cam_arena_bytes]u8 = @splat(0);
+var worker_stack: [c.c6_cam_worker_stack]u8 align(8) = @splat(0);
+var arena_state: [c.c6_cam_arena_bytes]u8 = @splat(0);
 var link: c.FwC6link = .{};
 var events: u32 = 0;
-var connected: u8 = 0;
-var disconnected: u8 = 0;
+var connected: bool = false;
+var disconnected: bool = false;
 var disconnect_reason: u16 = 0;
 
 fn uartWriteWrapper(data: ?[*]const u8, length: usize) callconv(.c) u16 {
@@ -47,7 +47,7 @@ fn halt() noreturn {
 
 fn setupOrHalt() void {
     var bringup_cfg: c.Ra8BoardBringupCfg = .{ .console_baud = 0, .leds_mask = 0, .enable_interrupts = false };
-    bringup_cfg.console_baud = c.k_c6_cam_uart_baud;
+    bringup_cfg.console_baud = c.c6_cam_uart_baud;
     var bringup_out: c.Ra8BoardBringupOut = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
     if (c.ra8_board_bringup(&bringup_cfg, &bringup_out) != c.k_ra8_ok or c.ra8_isr_init() != c.k_ra8_ok) {
         halt();
@@ -62,9 +62,9 @@ fn onEvent(ctx: ?*anyopaque, event_opt: ?*const c.FwC6linkEvent) callconv(.c) vo
     const event = event_opt orelse return;
     _ = @atomicRmw(u32, &events, .Add, 1, .monotonic);
     if (event.kind == c.k_ra8_c6link_event_sta_connected) {
-        @atomicStore(u8, &connected, 1, .monotonic);
+        @atomicStore(bool, &connected, true, .monotonic);
     } else if (event.kind == c.k_ra8_c6link_event_sta_disconnected) {
-        @atomicStore(u8, &disconnected, 1, .monotonic);
+        @atomicStore(bool, &disconnected, true, .monotonic);
         @atomicStore(u16, &disconnect_reason, event.reason, .monotonic);
     }
 }
@@ -90,11 +90,11 @@ fn openLink() c.Ra8Err {
 }
 
 fn waitConnected() bool {
-    for (0..c.k_c6_cam_assoc_polls) |_| {
+    for (0..c.c6_cam_assoc_polls) |_| {
         _ = c.fw_c6link_poll(&link, c.k_ra8_c6link_announce_transfers, null);
-        if (@atomicLoad(u8, &connected, .monotonic) != 0) return true;
-        if (@atomicLoad(u8, &disconnected, .monotonic) != 0) return false;
-        _ = c.tx_thread_sleep(c.k_c6_cam_assoc_gap_ms);
+        if (@atomicLoad(bool, &connected, .monotonic)) return true;
+        if (@atomicLoad(bool, &disconnected, .monotonic)) return false;
+        _ = c.tx_thread_sleep(c.c6_cam_assoc_gap_ms);
     }
     return false;
 }
@@ -140,8 +140,8 @@ fn associate(mac: *c.FwC6linkMac, credentials: *const np.Credentials) bool {
         reportFault("sta_cfg_set", err);
         return false;
     }
-    @atomicStore(u8, &connected, 0, .monotonic);
-    @atomicStore(u8, &disconnected, 0, .monotonic);
+    @atomicStore(bool, &connected, false, .monotonic);
+    @atomicStore(bool, &disconnected, false, .monotonic);
     @atomicStore(u16, &disconnect_reason, 0, .monotonic);
     err = c.fw_c6link_wifi_join(&link, &station);
     fw_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
@@ -232,7 +232,7 @@ fn workerEntry(input: c.ULONG) callconv(.c) void {
         console.puts("\r\n");
         halt();
     }
-    c.ra8_delay_ms(c.k_c6_cam_boot_wait_ms);
+    c.ra8_delay_ms(c.c6_cam_boot_wait_ms);
     var credentials: np.Credentials = .{};
     defer credentials.clear();
 
@@ -261,8 +261,8 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     _ = first_unused_memory;
     const cfg: c.Ra8EspHostedPortCfg = .{
         .pclk_hz = pclka_hz_state,
-        .sck_hz = c.k_c6_cam_sck_hz,
-        .edge_poll_ms = c.k_c6_cam_edge_poll_ms,
+        .sck_hz = c.c6_cam_sck_hz,
+        .edge_poll_ms = c.c6_cam_edge_poll_ms,
         .sci_channel = c.k_ra8_board_pmod1_sci_channel,
     };
     port_err = c.ra8_esp_hosted_port_init(&cfg);
@@ -273,8 +273,8 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         0,
         &worker_stack,
         worker_stack.len,
-        c.k_c6_cam_worker_prio,
-        c.k_c6_cam_worker_prio,
+        c.c6_cam_worker_prio,
+        c.c6_cam_worker_prio,
         c.TX_NO_TIME_SLICE,
         c.TX_AUTO_START,
     ) != c.TX_SUCCESS) {

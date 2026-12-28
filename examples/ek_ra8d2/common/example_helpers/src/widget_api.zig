@@ -26,12 +26,12 @@ pub const k_ra8_app_none: i16 = -1;
 
 pub const k_ra8_gfx_format_rgb565: u8 = 2;
 pub const k_ra8_gfx_format_rgb888: u8 = 3;
-pub const k_display_pixfmt_rgb565: u8 = 0;
-pub const k_display_pixfmt_rgb888: u8 = 1;
-pub const k_display_pixfmt_grey4: u8 = 2;
-pub const k_display_pixfmt_grey1: u8 = 3;
-pub const k_display_refresh_fast: u8 = 0;
-pub const k_display_refresh_quality: u8 = 1;
+pub const display_pixfmt_rgb565_val: u8 = 0;
+pub const display_pixfmt_rgb888: u8 = 1;
+pub const display_pixfmt_grey4: u8 = 2;
+pub const display_pixfmt_grey1: u8 = 3;
+pub const display_refresh_fast: u8 = 0;
+pub const display_refresh_quality: u8 = 1;
 
 pub const BringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -283,9 +283,9 @@ pub const PinInterface = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-pub const k_ek_ra8d2_timing: GlcdcTiming = .{};
+pub const ek_ra8d2_timing: GlcdcTiming = .{};
 
-pub const k_display_backend_lcd_ra8_glcdc = display.backend_lcd_ra8_glcdc;
+pub const display_backend_lcd_ra8_glcdc = display.backend_lcd_ra8_glcdc;
 pub const fw_gfx_font_8x16 = gfx.font.font_8x16;
 pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
@@ -398,9 +398,9 @@ pub fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) u16 {
 pub fn displayBindGfx(fb: *const DisplayFb) u32 {
     if (fb.pixels == null) return k_ra8_err_null_ptr;
     const gfx_fmt: u8 = switch (fb.pixfmt) {
-        k_display_pixfmt_rgb565 => k_ra8_gfx_format_rgb565,
-        k_display_pixfmt_rgb888 => k_ra8_gfx_format_rgb888,
-        k_display_pixfmt_grey4, k_display_pixfmt_grey1 => return k_ra8_err_not_supported,
+        display_pixfmt_rgb565_val => k_ra8_gfx_format_rgb565,
+        display_pixfmt_rgb888 => k_ra8_gfx_format_rgb888,
+        display_pixfmt_grey4, display_pixfmt_grey1 => return k_ra8_err_not_supported,
         else => return k_ra8_err_invalid_arg,
     };
     const surf: GfxSurface = .{

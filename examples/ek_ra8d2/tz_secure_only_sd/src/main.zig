@@ -7,35 +7,35 @@ const fs = @import("fw_fs");
 const board = @import("ra8_board");
 
 const k_ra8_ok: u32 = 0;
-const k_sd_decimal_base: u32 = 10;
-const k_sd_prng_byte_shift: u5 = 16;
-const k_sd_byte_mask: u32 = 0xFF;
-const k_sd_demo_uart_baud: u32 = 115200;
-const k_sd_demo_spi_channel: u8 = 0;
-const k_sd_demo_payload_bytes: u32 = 4096;
-const k_sd_demo_prng_seed: u32 = 0x5EEDC0DE;
-const k_sd_demo_prng_mul: u32 = 1664525;
-const k_sd_demo_prng_add: u32 = 1013904223;
-const k_sd_demo_blocks_per_mib: u32 = 2048;
+const sd_decimal_base: u32 = 10;
+const sd_prng_byte_shift: u5 = 16;
+const sd_byte_mask: u32 = 0xFF;
+const sd_demo_uart_baud: u32 = 115200;
+const sd_demo_spi_channel: u8 = 0;
+const sd_demo_payload_bytes: u32 = 4096;
+const sd_demo_prng_seed: u32 = 0x5EEDC0DE;
+const sd_demo_prng_mul: u32 = 1664525;
+const sd_demo_prng_add: u32 = 1013904223;
+const sd_demo_blocks_per_mib: u32 = 2048;
 
-const k_fw_clock_module_uart: u8 = 2;
+const fw_clock_module_uart: u8 = 2;
 const k_ra8_board_clock_uart_pmod2: u8 = 0;
 const k_ra8_sdmmc_spi_clock_init_hz: u32 = 400000;
 const k_ra8_spi_mode_0: u8 = 0;
 const k_ra8_fs_mode_read: u8 = 0;
 
-const k_msg_boot = "sd: boot\r\n";
-const k_msg_init_ok = "sd: card ready\r\n";
-const k_msg_mount_ok = "sd: fs mounted\r\n";
-const k_msg_ok = "sd: roundtrip ok\r\n";
-const k_msg_card_pre = "sd: card=";
-const k_msg_mb_suf = " MB\r\n";
-const k_msg_init_fail = "sd: FAIL init\r\n";
-const k_msg_mount_fail = "sd: FAIL mount\r\n";
-const k_msg_write_fail = "sd: FAIL write\r\n";
-const k_msg_read_fail = "sd: FAIL read\r\n";
-const k_msg_cmp_pre = "sd: FAIL @ offset ";
-const k_msg_eol = "\r\n";
+const msg_boot = "sd: boot\r\n";
+const msg_init_ok = "sd: card ready\r\n";
+const msg_mount_ok = "sd: fs mounted\r\n";
+const msg_ok = "sd: roundtrip ok\r\n";
+const msg_card_pre = "sd: card=";
+const msg_mb_suf = " MB\r\n";
+const msg_init_fail = "sd: FAIL init\r\n";
+const msg_mount_fail = "sd: FAIL mount\r\n";
+const msg_write_fail = "sd: FAIL write\r\n";
+const msg_read_fail = "sd: FAIL read\r\n";
+const msg_cmp_pre = "sd: FAIL @ offset ";
+const msg_eol = "\r\n";
 
 const BringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -104,8 +104,8 @@ inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
-var s_payload: [k_sd_demo_payload_bytes]u8 = undefined;
-var s_readback: [k_sd_demo_payload_bytes]u8 = undefined;
+var payload_val: [sd_demo_payload_bytes]u8 = undefined;
+var readback: [sd_demo_payload_bytes]u8 = undefined;
 
 fn print(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -121,8 +121,8 @@ fn printU32(val_in: u32) void {
     } else {
         while (v > 0 and pos > 0) {
             pos -= 1;
-            buf[pos] = @intCast('0' + (v % k_sd_decimal_base));
-            v /= k_sd_decimal_base;
+            buf[pos] = @intCast('0' + (v % sd_decimal_base));
+            v /= sd_decimal_base;
         }
     }
     print(buf[pos..]);
@@ -136,7 +136,7 @@ fn panicHalt() noreturn {
 
 fn spiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u32 {
     const pclka_ptr: *const u32 = @ptrCast(@alignCast(ctx orelse return 259));
-    return ra8_sci_spi_set_clock(k_sd_demo_spi_channel, hz, pclka_ptr.*);
+    return ra8_sci_spi_set_clock(sd_demo_spi_channel, hz, pclka_ptr.*);
 }
 
 fn spiCs(_: ?*anyopaque, asserted: bool) callconv(.c) u32 {
@@ -144,14 +144,14 @@ fn spiCs(_: ?*anyopaque, asserted: bool) callconv(.c) u32 {
 }
 
 fn spiXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u32 {
-    return ra8_sci_spi_xfer(k_sd_demo_spi_channel, tx, rx, len);
+    return ra8_sci_spi_xfer(sd_demo_spi_channel, tx, rx, len);
 }
 
-fn fillPayload(buf: *[k_sd_demo_payload_bytes]u8) void {
-    var state: u32 = k_sd_demo_prng_seed;
+fn fillPayload(buf: *[sd_demo_payload_bytes]u8) void {
+    var state: u32 = sd_demo_prng_seed;
     for (buf) |*b| {
-        state = state *% k_sd_demo_prng_mul +% k_sd_demo_prng_add;
-        b.* = @intCast((state >> k_sd_prng_byte_shift) & k_sd_byte_mask);
+        state = state *% sd_demo_prng_mul +% sd_demo_prng_add;
+        b.* = @intCast((state >> sd_prng_byte_shift) & sd_byte_mask);
     }
 }
 
@@ -177,11 +177,11 @@ fn readPayload(mount: ?*anyopaque, buf: []u8, out_len: *u32) u32 {
 
 pub fn main() void {
     var pclka_hz: u32 = 0;
-    const bcfg: BringupCfg = .{ .console_baud = k_sd_demo_uart_baud };
+    const bcfg: BringupCfg = .{ .console_baud = sd_demo_uart_baud };
     var bout: BringupOut = .{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
     const clk_spi: ClockMod = .{
-        .kind = k_fw_clock_module_uart,
+        .kind = fw_clock_module_uart,
         .index = k_ra8_board_clock_uart_pmod2,
     };
     if (fw_clock_rate_for(ra8_board_clock(), clk_spi, &pclka_hz) != k_ra8_ok) panicHalt();
@@ -192,10 +192,10 @@ pub fn main() void {
         .mode = k_ra8_spi_mode_0,
         .lsb_first = false,
     };
-    if (ra8_sci_spi_init(k_sd_demo_spi_channel, &spi_cfg) != k_ra8_ok) panicHalt();
+    if (ra8_sci_spi_init(sd_demo_spi_channel, &spi_cfg) != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
 
-    print(k_msg_boot);
+    print(msg_boot);
     const transport: Transport = .{
         .set_clock = spiSetClock,
         .cs = spiCs,
@@ -203,53 +203,53 @@ pub fn main() void {
         .ctx = &pclka_hz,
     };
     if (ra8_sdmmc_spi_init(&transport) != k_ra8_ok) {
-        print(k_msg_init_fail);
+        print(msg_init_fail);
         panicHalt();
     }
-    print(k_msg_init_ok);
+    print(msg_init_ok);
     var cap_blocks: u32 = 0;
     _ = sdmmc.getCapacity(&cap_blocks);
-    print(k_msg_card_pre);
-    printU32(cap_blocks / k_sd_demo_blocks_per_mib);
-    print(k_msg_mb_suf);
+    print(msg_card_pre);
+    printU32(cap_blocks / sd_demo_blocks_per_mib);
+    print(msg_mb_suf);
 
     var backend: FsBackend = .{};
     if (ra8_sdmmc_spi_bind_fs_backend(&backend) != k_ra8_ok) {
-        print(k_msg_mount_fail);
+        print(msg_mount_fail);
         panicHalt();
     }
     var mount: ?*anyopaque = null;
     if (ra8_fs_mount(&backend, &mount) != k_ra8_ok) {
-        print(k_msg_mount_fail);
+        print(msg_mount_fail);
         panicHalt();
     }
-    print(k_msg_mount_ok);
+    print(msg_mount_ok);
 
-    fillPayload(&s_payload);
-    if (writePayload(mount, &s_payload) != k_ra8_ok) {
-        print(k_msg_write_fail);
+    fillPayload(&payload_val);
+    if (writePayload(mount, &payload_val) != k_ra8_ok) {
+        print(msg_write_fail);
         panicHalt();
     }
     var got: u32 = 0;
-    if (readPayload(mount, &s_readback, &got) != k_ra8_ok) {
-        print(k_msg_read_fail);
+    if (readPayload(mount, &readback, &got) != k_ra8_ok) {
+        print(msg_read_fail);
         panicHalt();
     }
-    if (got != k_sd_demo_payload_bytes) {
-        print(k_msg_cmp_pre);
+    if (got != sd_demo_payload_bytes) {
+        print(msg_cmp_pre);
         printU32(got);
-        print(k_msg_eol);
+        print(msg_eol);
         panicHalt();
     }
-    for (0..k_sd_demo_payload_bytes) |i| {
-        if (s_payload[i] != s_readback[i]) {
-            print(k_msg_cmp_pre);
+    for (0..sd_demo_payload_bytes) |i| {
+        if (payload_val[i] != readback[i]) {
+            print(msg_cmp_pre);
             printU32(@intCast(i));
-            print(k_msg_eol);
+            print(msg_eol);
             panicHalt();
         }
     }
-    print(k_msg_ok);
+    print(msg_ok);
 
     panicHalt();
 }

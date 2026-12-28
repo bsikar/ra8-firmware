@@ -11,8 +11,8 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 271;
 const k_ra8_c6link_announce_transfers: u16 = 8;
 const k_ra8_ble_addr_bytes: usize = 6;
-const k_c6_ble_nimble_bas_uuid16: u16 = 0x180F;
-const k_c6_ble_nimble_name_max: usize = 31;
+const c6_ble_nimble_bas_uuid16: u16 = 0x180F;
+const c6_ble_nimble_name_max: usize = 31;
 
 const BLE_HS_ADV_F_DISC_GEN: u8 = 0x02;
 const BLE_HS_ADV_F_BREDR_UNSUP: u8 = 0x04;
@@ -186,17 +186,17 @@ const ble_store_config_write = ble.runtime.ble_store_config_write;
 const ble_store_config_delete = ble.runtime.ble_store_config_delete;
 const ble_store_util_status_rr = ble.runtime.ble_store_util_status_rr;
 
-var s_state = C6BleNimbleState{};
-var s_notify_cb: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) callconv(.c) void = null;
-var s_notify_ctx: ?*anyopaque = null;
-var s_dev_name: [k_c6_ble_nimble_name_max + 1]u8 = init: {
-    var buf: [k_c6_ble_nimble_name_max + 1]u8 = @splat(0);
+var state = C6BleNimbleState{};
+var notify_cb_val: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) callconv(.c) void = null;
+var notify_ctx_val: ?*anyopaque = null;
+var dev_name: [c6_ble_nimble_name_max + 1]u8 = init: {
+    var buf: [c6_ble_nimble_name_max + 1]u8 = @splat(0);
     @memcpy(buf[0..8], "EK-RA8D2");
     break :init buf;
 };
-var s_dev_name_len: u8 = 8;
+var dev_name_len: u8 = 8;
 
-const k_bas_uuid = BleUuid16{ .uuid_type = BLE_UUID_TYPE_16, .value = k_c6_ble_nimble_bas_uuid16 };
+const bas_uuid = BleUuid16{ .uuid_type = BLE_UUID_TYPE_16, .value = c6_ble_nimble_bas_uuid16 };
 
 fn writeFieldPtr(bytes: []u8, off: usize, val: usize) void {
     const p: *usize = @ptrCast(@alignCast(&bytes[off]));
@@ -209,25 +209,25 @@ fn readIntAt(comptime T: type, base: [*]const u8, off: usize) T {
 }
 
 fn emitNotify(evt: Evt) void {
-    if (s_notify_cb) |cb| {
-        cb(s_notify_ctx, @backingInt(evt), &s_state);
+    if (notify_cb_val) |cb| {
+        cb(notify_ctx_val, @backingInt(evt), &state);
     }
 }
 
 fn startAdvertising() void {
     var fields = BleHsAdvFields{};
     fields.bytes[0] = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
-    writeFieldPtr(&fields.bytes, if (is_64) 8 else 4, @intFromPtr(&k_bas_uuid));
+    writeFieldPtr(&fields.bytes, if (is_64) 8 else 4, @intFromPtr(&bas_uuid));
     fields.bytes[if (is_64) 16 else 8] = 1;
     fields.bytes[if (is_64) 17 else 9] = 1;
-    writeFieldPtr(&fields.bytes, if (is_64) 56 else 28, @intFromPtr(&s_dev_name));
-    fields.bytes[if (is_64) 64 else 32] = s_dev_name_len;
+    writeFieldPtr(&fields.bytes, if (is_64) 56 else 28, @intFromPtr(&dev_name));
+    fields.bytes[if (is_64) 64 else 32] = dev_name_len;
     fields.bytes[if (is_64) 65 else 33] = 1;
 
     var rc = ble_gap_adv_set_fields(&fields);
     if (rc != 0) {
-        s_state.advertising = false;
-        s_state.last_status = rc;
+        state.advertising = false;
+        state.last_status = rc;
         emitNotify(.adv_fail);
         return;
     }
@@ -236,23 +236,23 @@ fn startAdvertising() void {
         .conn_mode = BLE_GAP_CONN_MODE_UND,
         .disc_mode = BLE_GAP_DISC_MODE_GEN,
     };
-    rc = ble_gap_adv_start(s_state.own_addr_type, null, BLE_HS_FOREVER, &adv_params, gapEventCb, null);
+    rc = ble_gap_adv_start(state.own_addr_type, null, BLE_HS_FOREVER, &adv_params, gapEventCb, null);
     if (rc != 0) {
-        s_state.advertising = false;
-        s_state.last_status = rc;
+        state.advertising = false;
+        state.last_status = rc;
         emitNotify(.adv_fail);
         return;
     }
-    s_state.advertising = true;
-    s_state.last_status = 0;
-    s_state.adv_starts +%= 1;
+    state.advertising = true;
+    state.last_status = 0;
+    state.adv_starts +%= 1;
     emitNotify(.adv_ok);
 }
 
 fn capturePeerAddr(conn_handle: u16) void {
     var desc = BleGapConnDesc{};
     if (ble_gap_conn_find(conn_handle, &desc) == 0) {
-        @memcpy(&s_state.peer_addr, desc.bytes[12..18]);
+        @memcpy(&state.peer_addr, desc.bytes[12..18]);
     }
 }
 
@@ -262,43 +262,43 @@ fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) callconv(.c) i32 {
     const raw: [*]const u8 = @ptrCast(event);
     switch (event.type) {
         BLE_GAP_EVENT_CONNECT => {
-            s_state.advertising = false;
+            state.advertising = false;
             const status = readIntAt(i32, raw, if (is_64) 8 else 4);
             const handle = readIntAt(u16, raw, if (is_64) 12 else 8);
-            s_state.last_status = status;
+            state.last_status = status;
             if (status == 0) {
-                s_state.connected = true;
-                s_state.conn_handle = handle;
-                s_state.connect_count +%= 1;
+                state.connected = true;
+                state.conn_handle = handle;
+                state.connect_count +%= 1;
                 capturePeerAddr(handle);
                 emitNotify(.connected);
             } else {
-                s_state.connected = false;
+                state.connected = false;
                 emitNotify(.conn_fail);
                 startAdvertising();
             }
         },
         BLE_GAP_EVENT_DISCONNECT => {
-            s_state.connected = false;
-            s_state.advertising = false;
-            s_state.last_status = readIntAt(i32, raw, if (is_64) 8 else 4);
-            s_state.conn_handle = readIntAt(u16, raw, if (is_64) 44 else 40);
-            s_state.disconnect_count +%= 1;
+            state.connected = false;
+            state.advertising = false;
+            state.last_status = readIntAt(i32, raw, if (is_64) 8 else 4);
+            state.conn_handle = readIntAt(u16, raw, if (is_64) 44 else 40);
+            state.disconnect_count +%= 1;
             emitNotify(.disconn);
             startAdvertising();
         },
         BLE_GAP_EVENT_ADV_COMPLETE => {
-            s_state.advertising = false;
+            state.advertising = false;
             startAdvertising();
         },
         BLE_GAP_EVENT_SUBSCRIBE => {
-            s_state.subscribe_attr_handle = readIntAt(u16, raw, if (is_64) 10 else 6);
-            s_state.subscribe_count +%= 1;
+            state.subscribe_attr_handle = readIntAt(u16, raw, if (is_64) 10 else 6);
+            state.subscribe_count +%= 1;
             emitNotify(.subscribe);
         },
         BLE_GAP_EVENT_MTU => {
-            s_state.conn_handle = readIntAt(u16, raw, if (is_64) 8 else 4);
-            s_state.mtu = readIntAt(u16, raw, if (is_64) 12 else 8);
+            state.conn_handle = readIntAt(u16, raw, if (is_64) 8 else 4);
+            state.mtu = readIntAt(u16, raw, if (is_64) 12 else 8);
             emitNotify(.mtu);
         },
         else => {},
@@ -309,81 +309,81 @@ fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) callconv(.c) i32 {
 fn onSync() callconv(.c) void {
     var rc = ble_hs_util_ensure_addr(0);
     if (rc != 0) {
-        s_state.synced = false;
-        s_state.last_status = rc;
+        state.synced = false;
+        state.last_status = rc;
         emitNotify(.adv_fail);
         return;
     }
-    rc = ble_hs_id_infer_auto(0, &s_state.own_addr_type);
+    rc = ble_hs_id_infer_auto(0, &state.own_addr_type);
     if (rc != 0) {
-        s_state.synced = false;
-        s_state.last_status = rc;
+        state.synced = false;
+        state.last_status = rc;
         emitNotify(.adv_fail);
         return;
     }
-    _ = ble_hs_id_copy_addr(s_state.own_addr_type, &s_state.bd_addr, null);
-    s_state.synced = true;
-    s_state.last_status = 0;
-    s_state.sync_count +%= 1;
+    _ = ble_hs_id_copy_addr(state.own_addr_type, &state.bd_addr, null);
+    state.synced = true;
+    state.last_status = 0;
+    state.sync_count +%= 1;
     emitNotify(.sync_ok);
     startAdvertising();
 }
 
 fn onReset(reason: i32) callconv(.c) void {
-    s_state.synced = false;
-    s_state.advertising = false;
-    s_state.connected = false;
-    s_state.reset_reason = reason;
+    state.synced = false;
+    state.advertising = false;
+    state.connected = false;
+    state.reset_reason = reason;
     emitNotify(.host_reset);
 }
 
 fn setDeviceName(name_opt: ?[*:0]const u8) void {
     const src: [*:0]const u8 = if (name_opt) |n| (if (n[0] != 0) n else "EK-RA8D2") else "EK-RA8D2";
     var len: usize = 0;
-    while (len < k_c6_ble_nimble_name_max and src[len] != 0) : (len += 1) {
-        s_dev_name[len] = src[len];
+    while (len < c6_ble_nimble_name_max and src[len] != 0) : (len += 1) {
+        dev_name[len] = src[len];
     }
-    s_dev_name[len] = 0;
-    s_dev_name_len = @intCast(len);
+    dev_name[len] = 0;
+    dev_name_len = @intCast(len);
 }
 
 pub export fn c6_ble_nimble_bind_link(cfg_opt: ?*const C6BleNimbleLinkCfg) callconv(.c) bool {
-    s_state.open_err = k_ra8_err_not_initialized;
-    s_state.ready_err = k_ra8_err_not_initialized;
-    s_state.ble_err = k_ra8_err_not_initialized;
+    state.open_err = k_ra8_err_not_initialized;
+    state.ready_err = k_ra8_err_not_initialized;
+    state.ble_err = k_ra8_err_not_initialized;
     const cfg = cfg_opt orelse return false;
     const link = cfg.link orelse return false;
     const arena = cfg.arena orelse return false;
 
     const lcfg = Ra8C6linkCfg{ .transport = cfg.transport, .arena = arena, .arena_bytes = cfg.arena_bytes };
-    s_state.open_err = fw_c6link_open(link, &lcfg);
-    if (s_state.open_err != k_ra8_ok) return false;
-    s_state.link_opened = true;
+    state.open_err = fw_c6link_open(link, &lcfg);
+    if (state.open_err != k_ra8_ok) return false;
+    state.link_opened = true;
 
-    s_state.ready_err = fw_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &s_state.fw);
-    if (s_state.ready_err != k_ra8_ok) return false;
-    s_state.ready_ok = true;
+    state.ready_err = fw_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &state.fw);
+    if (state.ready_err != k_ra8_ok) return false;
+    state.ready_ok = true;
 
     const bcfg = Ra8BleConfig{};
-    s_state.ble_err = ra8_ble_open(&bcfg);
-    if (s_state.ble_err != k_ra8_ok) return false;
-    s_state.ble_opened = true;
+    state.ble_err = ra8_ble_open(&bcfg);
+    if (state.ble_err != k_ra8_ok) return false;
+    state.ble_opened = true;
 
-    s_state.ble_err = ble_hci_c6link_init(link);
-    if (s_state.ble_err != k_ra8_ok) return false;
-    s_state.c6_bound = true;
+    state.ble_err = ble_hci_c6link_init(link);
+    if (state.ble_err != k_ra8_ok) return false;
+    state.c6_bound = true;
 
-    s_state.ble_err = ble_hci_ra8_ble_init();
-    if (s_state.ble_err != k_ra8_ok) return false;
-    s_state.hs_bound = true;
+    state.ble_err = ble_hci_ra8_ble_init();
+    if (state.ble_err != k_ra8_ok) return false;
+    state.hs_bound = true;
     return true;
 }
 
 pub export fn c6_ble_nimble_stack_init(cfg_opt: ?*const C6BleNimbleAppCfg) callconv(.c) bool {
     const cfg = cfg_opt orelse return false;
-    s_notify_cb = cfg.notify_cb;
-    s_notify_ctx = cfg.notify_ctx;
-    s_state.battery_level = cfg.initial_battery_pct;
+    notify_cb_val = cfg.notify_cb;
+    notify_ctx_val = cfg.notify_ctx;
+    state.battery_level = cfg.initial_battery_pct;
     setDeviceName(cfg.device_name);
 
     writeFieldPtr(ble_hs_cfg, if (is_64) 24 else 12, @intFromPtr(&onReset));
@@ -398,26 +398,26 @@ pub export fn c6_ble_nimble_stack_init(cfg_opt: ?*const C6BleNimbleAppCfg) callc
     ble_svc_gatt_init();
     ble_svc_bas_init();
 
-    if (ble_svc_gap_device_name_set(@ptrCast(&s_dev_name)) != 0) return false;
-    if (ble_svc_bas_battery_level_set(s_state.battery_level) != 0) return false;
+    if (ble_svc_gap_device_name_set(@ptrCast(&dev_name)) != 0) return false;
+    if (ble_svc_bas_battery_level_set(state.battery_level) != 0) return false;
     return true;
 }
 
 pub export fn c6_ble_nimble_get_state(out_opt: ?*C6BleNimbleState) callconv(.c) void {
     if (out_opt) |out| {
-        out.* = s_state;
+        out.* = state;
     }
 }
 
 pub export fn c6_ble_nimble_reset_state() callconv(.c) void {
     _ = ble_hci_ra8_ble_deinit();
     _ = ble_hci_c6link_deinit();
-    if (s_state.ble_opened) {
+    if (state.ble_opened) {
         _ = ra8_ble_close();
     }
-    s_notify_cb = null;
-    s_notify_ctx = null;
-    s_state = .{};
+    notify_cb_val = null;
+    notify_ctx_val = null;
+    state = .{};
     setDeviceName("EK-RA8D2");
 }
 
