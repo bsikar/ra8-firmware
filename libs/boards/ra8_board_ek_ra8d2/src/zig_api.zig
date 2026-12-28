@@ -10,6 +10,33 @@ const gpt_types = @import("internal/gpt_types.zig");
 const pdm_mic = @import("internal/pdm_mic.zig");
 const stream = @import("internal/stream.zig");
 
+pub const abi = struct {
+    pub extern fn ra8_board_lcd_panel_power_on() callconv(.c) u16;
+    pub extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u16;
+    pub extern fn ra8_board_backlight_init(initial_on: bool) callconv(.c) u16;
+    pub extern fn ra8_board_backlight_set(on: bool) callconv(.c) u16;
+    pub extern fn ra8_board_backlight_set_brightness(percent: u8) callconv(.c) u16;
+    pub extern fn ra8_board_backlight_caps(out_caps: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_board_sw_init(sw_id: u8) callconv(.c) u16;
+    pub extern fn ra8_board_sw_read(sw_id: u8, out_pressed: *u8) callconv(.c) u16;
+    pub extern fn ra8_board_touch_open(cfg: ?*const anyopaque) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_flush() callconv(.c) u16;
+    pub extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
+    pub extern fn ra8_board_clocks_init(out_rates: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_board_clock() callconv(.c) *const anyopaque;
+    pub extern fn ra8_board_bringup(cfg: ?*const anyopaque, out: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u16;
+    pub extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_led_off(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_board_get_info(out: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_board_shared_ram(out: ?*anyopaque) callconv(.c) u16;
+};
+
 pub const pmod1_sci_channel: u8 = 2;
 
 pub const bringup = struct {
@@ -33,10 +60,8 @@ pub const bringup = struct {
         pclka_hz: u32 = 0,
     };
 
-    extern fn ra8_board_bringup(cfg: ?*const Cfg, out: ?*Rates) callconv(.c) u16;
-
     pub fn run(cfg: ?*const Cfg, out: ?*Rates) u16 {
-        return ra8_board_bringup(cfg, out);
+        return abi.ra8_board_bringup(cfg, out);
     }
 };
 
@@ -49,17 +74,15 @@ pub const clock = struct {
         pclka_hz: u32 = 0,
     };
 
-    extern fn ra8_board_clock() callconv(.c) *const FwClock;
-    extern fn ra8_board_clocks_init(out_rates: ?*Rates) callconv(.c) u16;
     extern fn ra8_board_clock_profile_count(kind: u8) callconv(.c) u8;
     extern fn ra8_board_clock_profile_bind(clk: ?*FwClock) callconv(.c) u16;
 
     pub fn handle() *const FwClock {
-        return ra8_board_clock();
+        return @ptrCast(@alignCast(abi.ra8_board_clock()));
     }
 
     pub fn init(out_rates: ?*Rates) u16 {
-        return ra8_board_clocks_init(out_rates);
+        return abi.ra8_board_clocks_init(out_rates);
     }
 
     pub fn profileCount(kind: u8) u8 {
@@ -78,10 +101,8 @@ pub const info = struct {
         mcu: [*:0]const u8,
     };
 
-    extern fn ra8_board_get_info(out: ?*BoardInfo) callconv(.c) u16;
-
     pub fn get(out: *BoardInfo) u16 {
-        return ra8_board_get_info(out);
+        return abi.ra8_board_get_info(out);
     }
 };
 
@@ -92,10 +113,8 @@ pub const shared_ram = struct {
         non_cacheable: bool = false,
     };
 
-    extern fn ra8_board_shared_ram(out: ?*SharedRam) callconv(.c) u16;
-
     pub fn get(out: *SharedRam) u16 {
-        return ra8_board_shared_ram(out);
+        return abi.ra8_board_shared_ram(out);
     }
 };
 
@@ -225,13 +244,8 @@ pub const internal = struct {
     pub const k_panel_pclka_mhz: u16 = 60;
     pub const k_panel_pll_nmul: u16 = 48;
 
-    extern fn priv_ra8_board_uart_console_is_up() callconv(.c) bool;
     extern fn priv_ra8_board_eth_eswm_bring_up(out_eswclk_hz: ?*u32) callconv(.c) u16;
     extern fn priv_ra8_board_eth_etha_to_config() callconv(.c) u16;
-
-    pub fn uartConsoleIsUp() bool {
-        return priv_ra8_board_uart_console_is_up();
-    }
 
     pub fn ethEswmBringUp(out_eswclk_hz: ?*u32) u16 {
         return priv_ra8_board_eth_eswm_bring_up(out_eswclk_hz);
@@ -249,29 +263,25 @@ pub const leds = struct {
     pub const count: u8 = 3;
 
     extern fn ra8_board_led_pin(led: u8, out_pin: ?*u16) callconv(.c) u16;
-    extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
-    extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
-    extern fn ra8_board_led_off(led: u8) callconv(.c) u16;
-    extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
 
     pub fn pin(led: u8, out_pin: *u16) u16 {
         return ra8_board_led_pin(led, out_pin);
     }
 
     pub fn init(led: u8) u16 {
-        return ra8_board_led_init(led);
+        return abi.ra8_board_led_init(led);
     }
 
     pub fn on(led: u8) u16 {
-        return ra8_board_led_on(led);
+        return abi.ra8_board_led_on(led);
     }
 
     pub fn off(led: u8) u16 {
-        return ra8_board_led_off(led);
+        return abi.ra8_board_led_off(led);
     }
 
     pub fn toggle(led: u8) u16 {
-        return ra8_board_led_toggle(led);
+        return abi.ra8_board_led_toggle(led);
     }
 };
 
@@ -281,12 +291,9 @@ pub const switches = struct {
     pub const count: u8 = 2;
 
     extern fn ra8_board_sw_pin(sw: u8, out_pin: ?*u16) callconv(.c) u16;
-    extern fn ra8_board_sw_init(sw: u8) callconv(.c) u16;
-    extern fn ra8_board_sw_read(sw: u8, out_pressed: ?*u8) callconv(.c) u16;
-    extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u16;
 
     pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
-        return ra8_board_sw_attach_irq(sw, cb, ctx);
+        return abi.ra8_board_sw_attach_irq(sw, cb, ctx);
     }
 
     pub fn pin(sw: u8, out_pin: *u16) u16 {
@@ -294,40 +301,35 @@ pub const switches = struct {
     }
 
     pub fn init(sw: u8) u16 {
-        return ra8_board_sw_init(sw);
+        return abi.ra8_board_sw_init(sw);
     }
 
     pub fn read(sw: u8, out_pressed: *u8) u16 {
-        return ra8_board_sw_read(sw, out_pressed);
+        return abi.ra8_board_sw_read(sw, out_pressed);
     }
 };
 
 pub const panel = struct {
-    extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u16;
-    extern fn ra8_board_lcd_panel_power_on() callconv(.c) u16;
-    extern fn ra8_board_backlight_init(initial_on: bool) callconv(.c) u16;
-    extern fn ra8_board_backlight_set(on: bool) callconv(.c) u16;
-    extern fn ra8_board_backlight_set_brightness(percent: u8) callconv(.c) u16;
     extern fn ra8_board_mipi_dsi_init() callconv(.c) u16;
 
     pub fn glcdcInit(fmt: u8) u16 {
-        return ra8_board_glcdc_init(fmt);
+        return abi.ra8_board_glcdc_init(fmt);
     }
 
     pub fn powerOn() u16 {
-        return ra8_board_lcd_panel_power_on();
+        return abi.ra8_board_lcd_panel_power_on();
     }
 
     pub fn backlightInit(initial_on: bool) u16 {
-        return ra8_board_backlight_init(initial_on);
+        return abi.ra8_board_backlight_init(initial_on);
     }
 
     pub fn backlightSet(on: bool) u16 {
-        return ra8_board_backlight_set(on);
+        return abi.ra8_board_backlight_set(on);
     }
 
     pub fn backlightBrightness(percent: u8) u16 {
-        return ra8_board_backlight_set_brightness(percent);
+        return abi.ra8_board_backlight_set_brightness(percent);
     }
 
     pub fn mipiDsiInit() u16 {
@@ -336,34 +338,27 @@ pub const panel = struct {
 };
 
 pub const console = struct {
-    extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
-    extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
-    extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u16;
-    extern fn ra8_board_uart_console_flush() callconv(.c) u16;
-
     pub fn init(baud: u32) u16 {
-        return ra8_board_uart_console_init(baud);
+        return abi.ra8_board_uart_console_init(baud);
     }
 
     pub fn write(data: []const u8) u16 {
-        return ra8_board_uart_console_write(data.ptr, data.len);
+        return abi.ra8_board_uart_console_write(data.ptr, data.len);
     }
 
     pub fn read(out: []u8, out_len: *usize) u16 {
-        return ra8_board_uart_console_read(out.ptr, out.len, out_len);
+        return abi.ra8_board_uart_console_read(out.ptr, out.len, out_len);
     }
 
     pub fn flush() u16 {
-        return ra8_board_uart_console_flush();
+        return abi.ra8_board_uart_console_flush();
     }
 };
 
 pub const io_expander = struct {
     extern fn ra8_board_io_expander_set_usbhs_device_mode() callconv(.c) u16;
-    extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
     extern fn ra8_board_io_expander_apply_project_sw4_defaults() callconv(.c) u16;
     extern fn ra8_board_io_expander_apply_sw4(output_byte: u8) callconv(.c) u16;
-    extern fn ra8_board_io_expander_apply_sw4_mask(output_byte: u8, output_mask: u8) callconv(.c) u16;
     extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u16;
 
     pub fn setUsbhsDeviceMode() u16 {
@@ -371,7 +366,7 @@ pub const io_expander = struct {
     }
 
     pub fn setUsbhsHostMode() u16 {
-        return ra8_board_io_expander_set_usbhs_host_mode();
+        return abi.ra8_board_io_expander_set_usbhs_host_mode();
     }
 
     pub fn applyProjectSw4Defaults() u16 {
@@ -380,10 +375,6 @@ pub const io_expander = struct {
 
     pub fn applySw4(output_byte: u8) u16 {
         return ra8_board_io_expander_apply_sw4(output_byte);
-    }
-
-    pub fn applySw4Mask(output_byte: u8, output_mask: u8) u16 {
-        return ra8_board_io_expander_apply_sw4_mask(output_byte, output_mask);
     }
 
     pub fn setOctospiActive() u16 {

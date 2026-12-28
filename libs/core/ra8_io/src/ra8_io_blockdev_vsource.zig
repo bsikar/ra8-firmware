@@ -57,11 +57,11 @@ fn readSector(ctx: *Ctx, lba: u32) u16 {
 
 /// Read the sector at `lba` into the bounce buffer, then copy `n` bytes
 /// starting at `in_block` of that sector into `dst`.
-fn copySlice(ctx: *Ctx, lba: u32, in_block: u32, n: u32, dst: [*]u8) u16 {
+fn copySlice(ctx: *Ctx, lba: u32, in_block: u32, dst: []u8) u16 {
     const err = readSector(ctx, lba);
     if (err != ok) return err;
-    const from = ctx.scratch[in_block .. in_block + n];
-    @memcpy(dst[0..n], from);
+    const from = ctx.scratch[in_block .. in_block + dst.len];
+    @memcpy(dst, from);
     return ok;
 }
 
@@ -74,7 +74,7 @@ fn readHead(ctx: *Ctx, cur: *Cursor) u16 {
     if (head_in_block == 0) return ok;
     var head_n: u32 = @intCast(block_bytes - @as(u64, head_in_block));
     if (head_n > cur.remain) head_n = cur.remain;
-    const err = copySlice(ctx, @intCast(cur.cur / block_bytes), head_in_block, head_n, cur.out);
+    const err = copySlice(ctx, @intCast(cur.cur / block_bytes), head_in_block, cur.out[0..head_n]);
     if (err != ok) return err;
     cur.cur += head_n;
     cur.out += head_n;
@@ -102,7 +102,7 @@ fn readMiddle(ctx: *Ctx, cur: *Cursor) u16 {
 /// sector boundary, so the in-block offset is zero.
 fn readTail(ctx: *Ctx, cur: *Cursor) u16 {
     if (cur.remain == 0) return ok;
-    return copySlice(ctx, @intCast(cur.cur / block_bytes), 0, cur.remain, cur.out);
+    return copySlice(ctx, @intCast(cur.cur / block_bytes), 0, cur.out[0..cur.remain]);
 }
 
 pub export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {

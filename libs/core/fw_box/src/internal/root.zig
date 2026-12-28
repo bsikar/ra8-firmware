@@ -80,11 +80,11 @@ const Tally = struct {
 };
 
 /// Sum child count, fixed main-axis extent, and flex weight of a container.
-fn tally(nodes: [*]Node, count: u16, parent: u16) Tally {
+fn tally(nodes: []const Node, parent: u16) Tally {
     var result = Tally{ .count = 0, .fixed = 0, .flex = 0 };
     var c: i32 = nodes[parent].first_child;
     var guard: u16 = 0;
-    while (iterLive(c, guard, count)) : (guard += 1) {
+    while (iterLive(c, guard, @intCast(nodes.len))) : (guard += 1) {
         const child = &nodes[@intCast(c)];
         if (child.fixed > 0) {
             result.fixed +%= @as(i32, child.fixed);
@@ -98,10 +98,10 @@ fn tally(nodes: [*]Node, count: u16, parent: u16) Tally {
 }
 
 /// Lay out a stack container's children along one axis.
-fn layoutStack(nodes: [*]Node, count: u16, parent: u16, horizontal: bool) void {
+fn layoutStack(nodes: []Node, parent: u16, horizontal: bool) void {
     const cont = inset(nodes[parent].rect, @as(i32, nodes[parent].pad));
     const gap: i32 = @as(i32, nodes[parent].gap);
-    const summary = tally(nodes, count, parent);
+    const summary = tally(nodes, parent);
 
     const main_extent: i32 = if (horizontal) cont.w else cont.h;
     const gaps: i32 = if (summary.count > 0)
@@ -114,7 +114,7 @@ fn layoutStack(nodes: [*]Node, count: u16, parent: u16, horizontal: bool) void {
     var cursor: i32 = if (horizontal) cont.x else cont.y;
     var c: i32 = nodes[parent].first_child;
     var guard: u16 = 0;
-    while (iterLive(c, guard, count)) : (guard += 1) {
+    while (iterLive(c, guard, @intCast(nodes.len))) : (guard += 1) {
         const child = &nodes[@intCast(c)];
         var main_sz: i32 = 0;
         if (child.fixed > 0) {
@@ -135,11 +135,11 @@ fn layoutStack(nodes: [*]Node, count: u16, parent: u16, horizontal: bool) void {
 }
 
 /// Lay out a grid container's children row-major across `grid_cols`.
-fn layoutGrid(nodes: [*]Node, count: u16, parent: u16) void {
+fn layoutGrid(nodes: []Node, parent: u16) void {
     const cont = inset(nodes[parent].rect, @as(i32, nodes[parent].pad));
     const gap: i32 = @as(i32, nodes[parent].gap);
     const cols: i32 = if (nodes[parent].grid_cols >= 1) @as(i32, nodes[parent].grid_cols) else 1;
-    const summary = tally(nodes, count, parent);
+    const summary = tally(nodes, parent);
 
     const rows: i32 = @divTrunc(@as(i32, @intCast(summary.count)) +% cols -% 1, cols);
     const row_count: i32 = if (rows > 0) rows else 1;
@@ -151,7 +151,7 @@ fn layoutGrid(nodes: [*]Node, count: u16, parent: u16) void {
     var idx: i32 = 0;
     var c: i32 = nodes[parent].first_child;
     var guard: u16 = 0;
-    while (iterLive(c, guard, count)) : (guard += 1) {
+    while (iterLive(c, guard, @intCast(nodes.len))) : (guard += 1) {
         const child = &nodes[@intCast(c)];
         const col = @rem(idx, cols);
         const row = @divTrunc(idx, cols);
@@ -213,9 +213,9 @@ pub fn layout(tree: *Tree, root: i16, frame: Rect) bool {
     var i: u16 = 0;
     while (i < tree.count) : (i += 1) {
         switch (nodes[i].kind) {
-            @backingInt(Kind.stack_v) => layoutStack(nodes, tree.count, i, false),
-            @backingInt(Kind.stack_h) => layoutStack(nodes, tree.count, i, true),
-            @backingInt(Kind.grid) => layoutGrid(nodes, tree.count, i),
+            @backingInt(Kind.stack_v) => layoutStack(nodes[0..tree.count], i, false),
+            @backingInt(Kind.stack_h) => layoutStack(nodes[0..tree.count], i, true),
+            @backingInt(Kind.grid) => layoutGrid(nodes[0..tree.count], i),
             else => {},
         }
     }

@@ -97,7 +97,7 @@ fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
 const c6_iface = Iface{ .send = send, .poll = poll };
 
 /// `ra8_io_netif_bind_c6link`: bind an open link into a handle.
-pub export fn ra8_io_netif_bind_c6link(
+pub fn ra8_io_netif_bind_c6link(
     netif: ?*Bus,
     backend: ?*Ctx,
     link: ?*anyopaque,

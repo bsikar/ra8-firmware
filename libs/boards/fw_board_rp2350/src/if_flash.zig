@@ -102,7 +102,7 @@ pub const FlashDevice = struct {
         return @as(u64, lba) + @as(u64, count) <= @as(u64, self.block_count);
     }
 
-    pub fn readBlocks(self: *const FlashDevice, lba: u32, count: u32, dst: [*]u8) u16 {
+    pub fn readBlocks(self: *const FlashDevice, lba: u32, count: u32, dst: []u8) u16 {
         if (!self.rangeValid(lba, count)) return core.err_out_of_range;
         const byte_off: usize = @as(usize, lba) * logical_block_bytes;
         const byte_len: usize = @as(usize, count) * logical_block_bytes;
@@ -135,7 +135,7 @@ pub const FlashDevice = struct {
         return blockdev.err_not_supported;
     }
 
-    pub fn writeBlocks(self: *FlashDevice, lba: u32, count: u32, src: [*]const u8) u16 {
+    pub fn writeBlocks(self: *FlashDevice, lba: u32, count: u32, src: []const u8) u16 {
         if (self.read_only) return core.err_access_denied;
         if (!self.rangeValid(lba, count)) return core.err_out_of_range;
 
@@ -160,12 +160,16 @@ pub const FlashDevice = struct {
 
 fn ifaceRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const dev: *const FlashDevice = @ptrCast(@alignCast(ctx orelse return blockdev.err_null_ptr));
-    return dev.readBlocks(lba, count, buf orelse return blockdev.err_null_ptr);
+    const ptr = buf orelse return blockdev.err_null_ptr;
+    const byte_len: usize = @as(usize, count) * logical_block_bytes;
+    return dev.readBlocks(lba, count, ptr[0..byte_len]);
 }
 
 fn ifaceWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const dev: *FlashDevice = @ptrCast(@alignCast(ctx orelse return blockdev.err_null_ptr));
-    return dev.writeBlocks(lba, count, buf orelse return blockdev.err_null_ptr);
+    const ptr = buf orelse return blockdev.err_null_ptr;
+    const byte_len: usize = @as(usize, count) * logical_block_bytes;
+    return dev.writeBlocks(lba, count, ptr[0..byte_len]);
 }
 
 fn ifaceErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {

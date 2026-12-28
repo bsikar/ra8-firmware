@@ -135,8 +135,7 @@ pub const Controller = struct {
         self: *Controller,
         index: u8,
         target: u8,
-        bytes: [*]const u8,
-        len: usize,
+        bytes: []const u8,
         send_stop: bool,
     ) core.Err {
         const base = regs.baseFor(index) orelse return core.err_not_found;
@@ -148,20 +147,20 @@ pub const Controller = struct {
             @as(*volatile u32, @ptrFromInt(base + regs.ic_enable_off)).* = 0;
             @as(*volatile u32, @ptrFromInt(base + regs.ic_tar_off)).* = target;
             @as(*volatile u32, @ptrFromInt(base + regs.ic_enable_off)).* = 1;
-            for (0..len) |i| {
+            for (0..bytes.len) |i| {
                 while ((@as(*volatile u32, @ptrFromInt(base + regs.ic_status_off)).* & regs.status_tfnf) == 0) {}
-                const stop_bit: u32 = if (send_stop and i + 1 == len) regs.data_cmd_stop else 0;
+                const stop_bit: u32 = if (send_stop and i + 1 == bytes.len) regs.data_cmd_stop else 0;
                 @as(*volatile u32, @ptrFromInt(base + regs.ic_data_cmd_off)).* = @as(u32, bytes[i]) | stop_bit;
             }
         } else {
-            const copy_len = @min(len, self.mock_regs.len);
+            const copy_len = @min(bytes.len, self.mock_regs.len);
             for (0..copy_len) |i| self.mock_regs[i] = bytes[i];
             self.mock_last_written_len = copy_len;
         }
         return core.ok;
     }
 
-    pub fn readBytes(self: *Controller, index: u8, target: u8, out: [*]u8, len: usize) core.Err {
+    pub fn readBytes(self: *Controller, index: u8, target: u8, out: []u8) core.Err {
         const base = regs.baseFor(index) orelse return core.err_not_found;
         if (!self.configured[index]) return core.err_invalid_state;
         if (target > 0x7F) return core.err_invalid_arg;
@@ -171,15 +170,15 @@ pub const Controller = struct {
             @as(*volatile u32, @ptrFromInt(base + regs.ic_enable_off)).* = 0;
             @as(*volatile u32, @ptrFromInt(base + regs.ic_tar_off)).* = target;
             @as(*volatile u32, @ptrFromInt(base + regs.ic_enable_off)).* = 1;
-            for (0..len) |i| {
+            for (0..out.len) |i| {
                 while ((@as(*volatile u32, @ptrFromInt(base + regs.ic_status_off)).* & regs.status_tfnf) == 0) {}
-                const stop_bit: u32 = if (i + 1 == len) regs.data_cmd_stop else 0;
+                const stop_bit: u32 = if (i + 1 == out.len) regs.data_cmd_stop else 0;
                 @as(*volatile u32, @ptrFromInt(base + regs.ic_data_cmd_off)).* = regs.data_cmd_read | stop_bit;
                 while ((@as(*volatile u32, @ptrFromInt(base + regs.ic_status_off)).* & regs.status_rfne) == 0) {}
                 out[i] = @truncate(@as(*volatile u32, @ptrFromInt(base + regs.ic_data_cmd_off)).*);
             }
         } else {
-            for (0..len) |i| {
+            for (0..out.len) |i| {
                 out[i] = if (i < self.mock_regs.len) self.mock_regs[i] else 0xFF;
             }
         }
@@ -194,12 +193,14 @@ fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: i2c.Config) callconv(.c) cor
 
 fn ifaceWrite(ctx: ?*anyopaque, index: u8, target: u8, bytes: ?[*]const u8, len: usize) callconv(.c) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
-    return ctrl.writeBytes(index, target, bytes orelse return core.err_invalid_arg, len, true);
+    const ptr = bytes orelse return core.err_invalid_arg;
+    return ctrl.writeBytes(index, target, ptr[0..len], true);
 }
 
 fn ifaceRead(ctx: ?*anyopaque, index: u8, target: u8, out: ?[*]u8, len: usize) callconv(.c) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
-    return ctrl.readBytes(index, target, out orelse return core.err_invalid_arg, len);
+    const ptr = out orelse return core.err_invalid_arg;
+    return ctrl.readBytes(index, target, ptr[0..len]);
 }
 
 pub const vtable: i2c.Iface = .{
@@ -211,13 +212,15 @@ pub const vtable: i2c.Iface = .{
 fn busWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     if (len == 0) return core.ok;
-    return ctrl.writeBytes(ctrl.bus_ops_index, addr, data orelse return core.err_invalid_arg, len, send_stop);
+    const ptr = data orelse return core.err_invalid_arg;
+    return ctrl.writeBytes(ctrl.bus_ops_index, addr, ptr[0..len], send_stop);
 }
 
 fn busRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     if (len == 0) return core.ok;
-    return ctrl.readBytes(ctrl.bus_ops_index, addr, data orelse return core.err_invalid_arg, len);
+    const ptr = data orelse return core.err_invalid_arg;
+    return ctrl.readBytes(ctrl.bus_ops_index, addr, ptr[0..len]);
 }
 
 fn busTransfer(

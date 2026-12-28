@@ -18,10 +18,6 @@ const slot = @import("slot");
 const upd_sess = @import("upd_session");
 
 const crc32_mod = @import("crc32");
-fn ra8_dfu_crc32(data: [*]const u8, len: u32) u32 {
-    return crc32_mod.compute(data[0..len]);
-}
-
 fn mramPrepare(_: ?*anyopaque, which: slot.Slot) u16 {
     const slot_base = program.base(which);
     if (slot_base == 0) return err.Err.invalid_arg.raw();
@@ -50,7 +46,8 @@ fn mramCrc(_: ?*anyopaque, which: slot.Slot, len: u32) u32 {
     const slot_base = program.base(which);
     if (slot_base == 0) return 0;
     if (len > program.slots.size) return 0;
-    return ra8_dfu_crc32(@ptrFromInt(slot_base), len);
+    const ptr: [*]const u8 = @ptrFromInt(slot_base);
+    return crc32_mod.compute(ptr[0..len]);
 }
 
 fn mramWriteHeader(_: ?*anyopaque, which: slot.Slot, hdr: *const image.Header) u16 {
@@ -98,7 +95,8 @@ export fn ra8_dfu_slot_valid(which: slot.Slot) linksection(mram.sram_text) bool 
     const hdr = readHeader(which) orelse return false;
     var crc: u32 = 0;
     if (image.lengthValid(hdr.img_len)) {
-        crc = ra8_dfu_crc32(@ptrFromInt(program.base(which)), hdr.img_len);
+        const ptr: [*]const u8 = @ptrFromInt(program.base(which));
+        crc = crc32_mod.compute(ptr[0..hdr.img_len]);
     }
     return image.headerValid(&hdr, crc);
 }

@@ -8,7 +8,7 @@
 //! are the RIIC unit's mirror of struct ra8_io_i2c_bus_iface, so the layout
 //! is pinned in one place.
 
-const riic = @import("ra8_io_i2c_bus_riic.zig");
+const riic = @import("ra8_io_types.zig").i2c;
 
 const tag = "ra8_io_i2c_bus_i3c";
 

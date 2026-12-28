@@ -177,10 +177,6 @@ export fn ra8_board_io_expander_apply_sw4(output_byte: u8) u16 {
     return io_expander.applySw4(output_byte);
 }
 
-export fn ra8_board_io_expander_apply_sw4_mask(output_byte: u8, output_mask: u8) u16 {
-    return io_expander.applyMask(output_byte, output_mask);
-}
-
 export fn ra8_board_io_expander_set_octospi_active() u16 {
     return io_expander.setOctospiActive();
 }

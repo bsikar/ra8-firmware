@@ -319,8 +319,7 @@ pub fn superIsClean(sb: *const Super) bool {
 
 /// Pack the next run of in-use slots into one sector, advancing `slot`
 /// (`internal_dir_pack_sector`). Returns how many entries landed.
-fn dirPackSector(store: *Store, slot: *u16, out512: [*]u8) u32 {
-    const sector = out512[0..sector_bytes];
+fn dirPackSector(store: *Store, slot: *u16, sector: *[sector_bytes]u8) u32 {
     @memset(sector, 0);
     const base = store.index orelse return 0;
     var count: u32 = 0;
@@ -353,7 +352,7 @@ pub export fn priv_cache_store_dir_save(store_arg: ?*Store, out_entry_count: ?*u
     while (d < store.checkpoint_dirs) : (d += 1) {
         // A null staging buffer packs nothing and fails on the write below,
         // which is the code path (and the error code) the C produced.
-        if (store.staging) |staging| count += dirPackSector(store, &slot, staging);
+        if (store.staging) |staging| count += dirPackSector(store, &slot, staging[0..sector_bytes]);
         const wrote = priv_cache_store_sector_write(store, 1 + @as(u32, d), store.staging);
         if (propagate(wrote, "dir")) |code| return code;
     }
@@ -363,7 +362,7 @@ pub export fn priv_cache_store_dir_save(store_arg: ?*Store, out_entry_count: ?*u
 
 /// Unpack one directory sector into the index (`internal_dir_unpack_sector`),
 /// rejecting corrupted or out-of-bounds flash entries.
-fn dirUnpackSector(store: *Store, in512: [*]const u8, loaded: *u32, entry_count: u32) RawErr {
+fn dirUnpackSector(store: *Store, in512: *const [sector_bytes]u8, loaded: *u32, entry_count: u32) RawErr {
     var e: u32 = 0;
     while (e < dir_per_sector) : (e += 1) {
         if (loaded.* >= entry_count) break;
@@ -399,7 +398,7 @@ fn dirLoad(store: *Store, entry_count: u32) RawErr {
         if (loaded >= entry_count) break;
         const read = priv_cache_store_sector_read(store, 1 + @as(u32, d), staging);
         if (propagate(read, "dir")) |code| return code;
-        const unpacked = dirUnpackSector(store, staging, &loaded, entry_count);
+        const unpacked = dirUnpackSector(store, staging[0..sector_bytes], &loaded, entry_count);
         if (unpacked != abi.ok) return unpacked;
     }
     if (loaded < entry_count) return err_invalid_state;

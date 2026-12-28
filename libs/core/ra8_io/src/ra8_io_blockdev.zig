@@ -5,7 +5,7 @@
 //! that validates a bound device and dispatches to its backend vtable, plus
 //! ra8_io_blockdev_as_fs_backend, which adapts a device to ra8_fs_backend_t.
 
-const sdhi = @import("ra8_io_blockdev_sdhi.zig");
+const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev";
 

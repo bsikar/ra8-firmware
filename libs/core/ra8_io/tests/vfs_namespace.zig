@@ -114,29 +114,11 @@ fn probe_op(_: *const anyopaque) callconv(.c) bool {
 fn noop_op() callconv(.c) u16 {
     return 0;
 }
-comptime {
-    _ = @import("fs_stubs.zig");
-    _ = @import("fs_stubs.zig").Exports;
-    _ = @import("netif_stubs.zig");
-    _ = @import("netif_stubs.zig").Exports;
-    _ = @import("xspi_stubs.zig");
-    _ = @import("xspi_stubs.zig").Exports;
-}
 var backend: [5]usize = @splat(0);
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
-    return 0;
-}
-
 fn resetFakes() void {
     errors_logged = 0;
     calls = 0;
@@ -278,91 +260,7 @@ test "a directory cursor opens, steps and closes" {
 
 // The other units in the same archive need these to link; unused here.
 export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_flush(_: u8) u16 {
-    return 0;
-}
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
-    return 0;
-}
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-export fn ra8_sdramc_init() u16 {
-    return 0;
-}
-// The i2c_bus_riic unit in the same archive needs these to link; unused here.
-export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-// The SPI units in the same archive need these to link; unused here.
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
-    return 0;
-}
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-// The i2c_bus_i3c unit in the same archive needs these to link; unused here.
-export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-// The archive root also emits the SDHI block device (RA8FW-715).
-export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdcard_get_capacity(_: *u32) u16 {
-    return 0;
-}
-
-export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_get_capacity(_: *u32) u16 {
-    return 0;
-}
-
-// The archive root also emits the MRAM block device (RA8FW-726).
-export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
-    return 0;
-}
-
-comptime {
-    _ = @import("driver_stubs.zig");
-}
-
 test "vfs namespace returns err_not_supported instead of trapping when optional ops are null" {
     resetFakes();
     const empty_ops = ns.Ops{
@@ -392,4 +290,9 @@ test "vfs namespace returns err_not_supported instead of trapping when optional 
     try std.testing.expect(!has_entry);
     try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_dir_close(&dir));
     try std.testing.expect(!dir.is_open);
+}
+
+comptime {
+    _ = @import("fs_stubs.zig");
+    _ = @import("fs_stubs.zig").Exports;
 }

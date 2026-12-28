@@ -42,14 +42,14 @@ const full = Iface{ .write = &sinkWrite, .flush = &sinkFlush };
 const no_flush = Iface{ .write = &sinkWrite, .flush = null };
 const no_write = Iface{ .write = null, .flush = &sinkFlush };
 
-extern fn ra8_io_stream_bind(stream: ?*Stream, iface: ?*const Iface, context: ?*anyopaque) u16;
-extern fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16;
-extern fn ra8_io_stream_flush(s: ?*Stream) u16;
-extern fn ra8_io_stream_putc(s: ?*Stream, c: u8) u16;
-extern fn ra8_io_stream_puts(s: ?*Stream, str: ?[*]const u8) u16;
-extern fn ra8_io_stream_put_u32(s: ?*Stream, value: u32) u16;
-extern fn ra8_io_stream_put_u64(s: ?*Stream, value: u64) u16;
-extern fn ra8_io_stream_put_hex(s: ?*Stream, value: u32, min_digits: u8) u16;
+const ra8_io_stream_bind = io.stream.ra8_io_stream_bind;
+const ra8_io_stream_write = io.stream.ra8_io_stream_write;
+const ra8_io_stream_flush = io.stream.ra8_io_stream_flush;
+const ra8_io_stream_putc = io.stream.ra8_io_stream_putc;
+const ra8_io_stream_puts = io.stream.ra8_io_stream_puts;
+const ra8_io_stream_put_u32 = io.stream.ra8_io_stream_put_u32;
+const ra8_io_stream_put_u64 = io.stream.ra8_io_stream_put_u64;
+const ra8_io_stream_put_hex = io.stream.ra8_io_stream_put_hex;
 
 fn reset() void {
     errors_logged = 0;
@@ -199,114 +199,6 @@ test "put_hex rejects zero and over-wide min_digits" {
 
 // The log unit in the same archive needs these to link; unused here.
 export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-// The uart unit in the same archive needs these to link; unused here.
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_flush(_: u8) u16 {
-    return 0;
-}
-// The usbcdc unit in the same archive needs this to link; unused here.
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
-    return 0;
-}
-// The SDRAM block-device unit in the same archive needs these to link; unused here.
-export fn ra8_sdramc_init() u16 {
-    return 0;
-}
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-// The spi_b unit in the same archive needs these to link; unused here.
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
-    return 0;
-}
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-// The sci_spi unit in the same archive needs these to link; unused here.
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-// The i2c_bus_riic unit in the same archive needs these to link; unused here.
-export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-// The i2c_bus_i3c unit in the same archive needs these to link; unused here.
-export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-// The archive root also emits the SDHI block device (RA8FW-715).
-export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdcard_get_capacity(_: *u32) u16 {
-    return 0;
-}
-// The blockdev_usbmsc unit in the same archive needs these to link; unused here.
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
-    return 0;
-}
-// The archive root also emits the SPI-mode SD block device (RA8FW-718).
-export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_get_capacity(_: *u32) u16 {
-    return 0;
-}
-// The format registry forwards to fw_fs; these stubs stand in for it.
-comptime {
-    _ = @import("fs_stubs.zig");
-    _ = @import("fs_stubs.zig").Exports;
-    _ = @import("netif_stubs.zig");
-    _ = @import("netif_stubs.zig").Exports;
-    _ = @import("xspi_stubs.zig");
-    _ = @import("xspi_stubs.zig").Exports;
-}
-
-// The archive root also emits the MRAM block device (RA8FW-726).
-export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
-    return 0;
-}
-
-comptime {
-    _ = @import("driver_stubs.zig");
-}
-
 test "stream exports refuse null/unbound handles and handle hex/u64 boundaries without trapping" {
     reset();
     var unbound: Stream = .{};

@@ -119,7 +119,7 @@ pub export fn ra8_board_fpb_ra4t1_init() callconv(.c) void {
     initSci9Vcom();
 }
 
-pub export fn ra8_board_fpb_ra4t1_led1_set(on: bool) callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_led1_set(on: bool) void {
     s_led1_on = on;
     reg32(port2_pcntr1).* = ledPcntr1Val(on);
 }
@@ -128,7 +128,7 @@ pub export fn ra8_board_fpb_ra4t1_led1_toggle() callconv(.c) void {
     ra8_board_fpb_ra4t1_led1_set(!s_led1_on);
 }
 
-pub export fn ra8_board_fpb_ra4t1_uart_write_byte(byte: u8) callconv(.c) void {
+pub fn ra8_board_fpb_ra4t1_uart_write_byte(byte: u8) void {
     while ((reg8(sci9_ssr).* & sci9_ssr_tdre) == 0) {}
     reg8(sci9_tdr).* = byte;
 }

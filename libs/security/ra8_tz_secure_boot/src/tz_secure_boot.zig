@@ -84,7 +84,7 @@ fn verifyNsRootOfTrust(table: [*]const u32) regs.ErrCode {
         break :blk end - base;
     } else nsimage.min_header_span;
 
-    const body_len = nsimage.signedBodyLenBounded(@ptrCast(table), region_len);
+    const body_len = nsimage.signedBodyLenBounded(@as([*]const u8, @ptrCast(table))[0..region_len]);
     if (body_len == 0) return regs.Err.validation_failed;
     if (comptime mmio.on_target) {
         const total = std.math.add(usize, @as(usize, body_len), k_rot_trailer_bytes) catch {

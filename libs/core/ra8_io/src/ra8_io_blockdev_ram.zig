@@ -8,7 +8,7 @@
 //! ra8_io_blockdev_ram.c, which is deleted.
 const std = @import("std");
 
-const sdhi = @import("ra8_io_blockdev_sdhi.zig");
+const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_ram";
 

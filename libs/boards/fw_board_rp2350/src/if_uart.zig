@@ -159,11 +159,11 @@ pub const Controller = struct {
         return core.ok;
     }
 
-    pub fn writeBytes(self: *Controller, index: u8, bytes: [*]const u8, len: usize) core.Err {
+    pub fn writeBytes(self: *Controller, index: u8, bytes: []const u8) core.Err {
         const base = regs.baseFor(index) orelse return core.err_not_found;
         if (!self.configured[index]) return core.err_invalid_state;
 
-        for (0..len) |i| {
+        for (0..bytes.len) |i| {
             const b = bytes[i];
             if (self.hardware_mmio) {
                 while ((@as(*volatile u32, @ptrFromInt(base + regs.fr_off)).* & regs.fr_txff) != 0) {}
@@ -175,12 +175,12 @@ pub const Controller = struct {
         return core.ok;
     }
 
-    pub fn readBytes(self: *Controller, index: u8, out: [*]u8, len: usize, out_count: *usize) core.Err {
+    pub fn readBytes(self: *Controller, index: u8, out: []u8, out_count: *usize) core.Err {
         const base = regs.baseFor(index) orelse return core.err_not_found;
         if (!self.configured[index]) return core.err_invalid_state;
 
         var n: usize = 0;
-        while (n < len) {
+        while (n < out.len) {
             if (self.hardware_mmio) {
                 if ((@as(*volatile u32, @ptrFromInt(base + regs.fr_off)).* & regs.fr_rxfe) != 0) break;
                 out[n] = @truncate(@as(*volatile u32, @ptrFromInt(base + regs.dr_off)).*);
@@ -203,7 +203,8 @@ fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: uart.Config) callconv(.c) co
 
 fn ifaceWrite(ctx: ?*anyopaque, index: u8, bytes: ?[*]const u8, len: usize) callconv(.c) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
-    return ctrl.writeBytes(index, bytes orelse return core.err_invalid_arg, len);
+    const ptr = bytes orelse return core.err_invalid_arg;
+    return ctrl.writeBytes(index, ptr[0..len]);
 }
 
 fn ifaceRead(
@@ -214,10 +215,10 @@ fn ifaceRead(
     out_count: ?*usize,
 ) callconv(.c) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
+    const ptr = out orelse return core.err_invalid_arg;
     return ctrl.readBytes(
         index,
-        out orelse return core.err_invalid_arg,
-        len,
+        ptr[0..len],
         out_count orelse return core.err_invalid_arg,
     );
 }
@@ -231,7 +232,7 @@ pub const vtable: uart.Iface = .{
 fn streamWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return stream.err_null_ptr));
     const ptr = buf orelse return stream.err_null_ptr;
-    const rc = ctrl.writeBytes(ctrl.stream_uart_index, ptr, len);
+    const rc = ctrl.writeBytes(ctrl.stream_uart_index, ptr[0..len]);
     if (rc == core.ok) {
         if (out_written) |slot| slot.* = len;
     }

@@ -876,48 +876,6 @@ pub fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*XmlWor
     return err;
 }
 
-/// C-ABI link-time extern declarations for consumers linked against `xml_reader`
-/// (`libfw_xml.a`) so separate static archives share one compiled XML parser.
-pub const abi = struct {
-    pub extern fn xml_decode(
-        source: ?[*]const u8,
-        source_len: usize,
-        span: XmlSpan,
-        destination: ?[*]u8,
-        capacity: usize,
-        out_length: ?*usize,
-    ) callconv(.c) Ra8Err;
-    pub extern fn xml_decode_prefix(
-        source: ?[*]const u8,
-        source_len: usize,
-        span: XmlSpan,
-        destination: ?[*]u8,
-        capacity: usize,
-        out_length: ?*usize,
-    ) callconv(.c) Ra8Err;
-    pub extern fn xml_decoded_size(source: ?[*]const u8, source_len: usize, span: XmlSpan, out_length: ?*usize) callconv(.c) Ra8Err;
-    pub extern fn xml_span_equal(source: ?[*]const u8, source_len: usize, span: XmlSpan, literal: ?[*]const u8) callconv(.c) bool;
-    pub extern fn xml_span_local_equal(source: ?[*]const u8, source_len: usize, span: XmlSpan, literal: ?[*]const u8) callconv(.c) bool;
-    pub extern fn xml_decoded_equal(source: ?[*]const u8, source_len: usize, left: XmlSpan, right: XmlSpan) callconv(.c) bool;
-    pub extern fn xml_attr_begin(event: ?*const XmlEvent, cursor: ?*XmlAttrCursor) callconv(.c) void;
-    pub extern fn xml_attr_next(
-        source: ?[*]const u8,
-        source_len: usize,
-        event: ?*const XmlEvent,
-        cursor: ?*XmlAttrCursor,
-        out_attribute: ?*XmlAttribute,
-        out_has_value: ?*bool,
-    ) callconv(.c) Ra8Err;
-    pub extern fn xml_reader_init(
-        reader: ?*XmlReader,
-        source: ?[*]const u8,
-        source_len: usize,
-        workspace: ?*XmlWorkspace,
-    ) callconv(.c) Ra8Err;
-    pub extern fn xml_reader_next(reader: ?*XmlReader, out_event: ?*XmlEvent) callconv(.c) Ra8Err;
-    pub extern fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*XmlWorkspace) callconv(.c) Ra8Err;
-};
-
 test "priv_xml_doctype rejects truncated and mistyped DOCTYPE headers" {
     const truncated = "<!DOC";
     const mistyped = "<!DOCTYPX a>";
