@@ -9,7 +9,7 @@
 
 const stub = @import("clock_stub");
 
-/// `ra8_err.h` codes this membrane can return.
+/// `ra8_err` codes this membrane can return.
 pub const Err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -42,7 +42,7 @@ pub fn fill(module: Module, out: ?*Row) u16 {
     return Err.ok;
 }
 
-/// ABI entry point backing `fw_if_clock_stub.h:fw_clock_stub_resolve`.
+/// ABI entry point backing `fw_if_clock_stub:fw_clock_stub_resolve`.
 pub fn fw_clock_stub_resolve(module: Module, out: ?*Row) callconv(.c) u16 {
     return fill(module, out);
 }

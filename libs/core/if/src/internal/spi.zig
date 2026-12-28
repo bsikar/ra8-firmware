@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_spi.h`: the `fw_spi` facade exported to C.
+//! Pure-Zig interface facade for `fw_spi`: the `fw_spi` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_spi_iface_t`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Device indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
-//! `k_ra8_err_not_found` for one it does not carry. The line description is
+//! `err_not_found` for one it does not carry. The line description is
 //! the one thing the membrane refuses on its own account: a zero clock is not
 //! a clock, and a zeroed `fw_spi_config_t` is the shape a caller gets by
 //! forgetting to fill one in.
@@ -29,8 +29,8 @@ pub const Mode = struct {
 
 /// `fw_spi_config_t`: clock ceiling and clock phase mode.
 pub const Config = extern struct {
-    clock_hz: u32,
-    mode: u8,
+    clock_hz: u32 = 0,
+    mode: u8 = 0,
 };
 
 /// `fw_spi_iface_t`: the narrow ops struct a chip-and-board binding fills.
@@ -42,9 +42,9 @@ pub const Iface = extern struct {
 
 /// `fw_spi_t`: the caller-owned binding handle.
 pub const Spi = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    bound: bool = false,
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C

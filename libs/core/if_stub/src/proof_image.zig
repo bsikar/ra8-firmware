@@ -119,7 +119,7 @@ fn run() void {
     if (st_written != marker.len) fail(24);
 }
 
-export fn _start() callconv(.c) noreturn {
+export fn _start() noreturn {
     run();
 
     while (true) {}

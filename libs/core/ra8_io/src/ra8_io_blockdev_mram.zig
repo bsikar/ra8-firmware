@@ -12,7 +12,7 @@ const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_mram";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok = sdhi.ok;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_not_supported: u16 = 0x107;
@@ -23,19 +23,19 @@ pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
 pub const Device = sdhi.Device;
 
-/// k_ra8_mram_write_size_bytes and k_ra8_mram_block_size_bytes (ra8_flash_regs.h).
+/// ra8_mram_write_size_bytes and ra8_mram_block_size_bytes (ra8_flash_regs).
 pub const program_bytes: u32 = 32;
 pub const erase_block_bytes: u32 = 32;
-/// k_ra8_flash_code_start / k_ra8_flash_code_size (ra8_flash_regs.h, HUM Ch 59.1 p 3543).
+/// ra8_flash_code_start / ra8_flash_code_size (ra8_flash_regs, HUM Ch 59.1 p 3543).
 pub const code_start: usize = 0x0200_0000;
 pub const code_size: usize = 0x0010_0000;
 /// Upper 512 KiB of Code MRAM reserved for rewritable scratch windows; the
 /// lower 512 KiB holds the firmware image (.vectors/.text/.rodata).
 pub const scratch_start: usize = code_start + (code_size / 2);
 pub const scratch_size: usize = code_size / 2;
-/// k_ra8_flash_world_s (ra8_flash_types.h): MRCPC1 secure program gate.
+/// ra8_flash_world_s (ra8_flash_types): MRCPC1 secure program gate.
 pub const world_secure: u8 = 1;
-/// k_ra8_io_erase_value_ones (ra8_io_blockdev.h).
+/// ra8_io_erase_value_ones (ra8_io_blockdev).
 pub const erase_value_ones: u8 = 0xFF;
 const block_bytes: usize = sdhi.block_bytes;
 

@@ -8,7 +8,7 @@
 //! (Microsoft exFAT spec rev 1.00, sec 7.7). It has no secondary entries and
 //! no SetChecksum, so reading and rewriting it is a single-entry operation.
 //! The FAT half and the lock-bracketed public entry points stay in
-//! sibling Zig modules; the directory walkers live in sibling Zig modules and are
+//! sibling modules; the directory walkers live in sibling modules and are
 //! reached through the extern declarations below.
 //!
 //! Bounded loops: the root scan stops at `scan_limit` entries; the decode and
@@ -28,7 +28,7 @@ pub const lbl_cnt: u32 = 1;
 pub const lbl_name: u32 = 2;
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
 const fs_exfat_write = @import("ra8_fs_exfat_write.zig");
 
@@ -46,13 +46,13 @@ const Located = struct {
 /// the end-of-directory slot a new one would go in. Reads only.
 fn locateLabel(m: *const Mount, out: *Located) u16 {
     const label_type: u8 = entry_label & ~inuse_bit;
-    var root = std.mem.zeroes(Dir);
-    fs_exfat_read.priv_exfat_dir_root(m, &root);
-    var cur = std.mem.zeroes(Cursor);
-    fs_exfat_read.priv_exfat_cursor_init(&root, &cur);
+    var root: Dir = .{};
+    fs_exfat_read.exfat_dir_root(m, &root);
+    var cur: Cursor = .{};
+    fs_exfat_read.exfat_cursor_init(&root, &cur);
     while (cur.scanned < scan_limit) {
         var e: [entry_bytes]u8 = @splat(0);
-        const err = fs_exfat_read.priv_exfat_next_entry(m, &cur, &e);
+        const err = fs_exfat_read.exfat_next_entry(m, &cur, &e);
         if (err != ok) return err;
         const at: SetPos = .{ .cluster = cur.cluster, .index = cur.entry_in_cluster -% 1 };
         if (e[0] == entry_eod) {
@@ -96,7 +96,7 @@ pub fn encodeLabel(label: ?[*:0]const u8) [entry_bytes]u8 {
     return entry;
 }
 
-pub fn priv_exfat_get_label(m: *const Mount, out: [*]u8, out_len: u32) callconv(.c) u16 {
+pub fn exfat_get_label(m: *const Mount, out: [*]u8, out_len: u32) u16 {
     var found: Located = .{};
     const err = locateLabel(m, &found);
     if (err != ok) return err;
@@ -108,10 +108,10 @@ pub fn priv_exfat_get_label(m: *const Mount, out: [*]u8, out_len: u32) callconv(
     return ok;
 }
 
-pub fn priv_exfat_set_label(m: *const Mount, label: ?[*:0]const u8) callconv(.c) u16 {
+pub fn exfat_set_label(m: *const Mount, label: ?[*:0]const u8) u16 {
     var found: Located = .{};
     const err = locateLabel(m, &found);
     if (err != ok) return err;
     const entry = encodeLabel(label);
-    return fs_exfat_write.priv_exfat_write_dir_set(m, found.pos.cluster, found.pos.index, &entry, entry_bytes);
+    return fs_exfat_write.exfat_write_dir_set(m, found.pos.cluster, found.pos.index, &entry, entry_bytes);
 }

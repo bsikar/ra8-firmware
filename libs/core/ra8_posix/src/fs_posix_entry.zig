@@ -12,19 +12,19 @@ pub export fn fw_fs_posix_init(
     out: ?*t.Fs,
     state: ?*t.FsPosixState,
     cfg: ?*const t.FsPosixCfg,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return bind.init(out, state, cfg);
 }
 
-pub export fn fw_fs_posix_deinit(state: ?*t.FsPosixState) callconv(.c) t.Ra8Err {
+pub export fn fw_fs_posix_deinit(state: ?*t.FsPosixState) t.Ra8Err {
     return bind.deinit(state);
 }
 
-pub export fn priv_fs_posix_close_fd(fd: *c_int) callconv(.c) t.Ra8Err {
+pub export fn priv_fs_posix_close_fd(fd: *c_int) t.Ra8Err {
     return common.closeFd(fd);
 }
 
-pub export fn priv_fs_posix_close_fd_preserve(fd: *c_int, primary: t.Ra8Err) callconv(.c) t.Ra8Err {
+pub export fn priv_fs_posix_close_fd_preserve(fd: *c_int, primary: t.Ra8Err) t.Ra8Err {
     return common.closeFdPreserve(fd, primary);
 }
 
@@ -33,7 +33,7 @@ pub export fn priv_fs_posix_root_alias_classify(
     target: [*]const u8,
     target_bytes: usize,
     out_alias: *t.PosixRootAlias,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return common.rootAliasClassify(component, target, target_bytes, out_alias);
 }
 
@@ -41,7 +41,7 @@ pub export fn priv_fs_posix_root_alias_open(
     root_fd: c_int,
     alias: t.PosixRootAlias,
     out_fd: *c_int,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return common.rootAliasOpen(root_fd, alias, out_fd);
 }
 

@@ -13,7 +13,7 @@ pub export fn priv_ra8_io_stream_posix_write_loop(
     out_written: ?*u32,
     writer: t.IoStreamPosixWriteFn,
     writer_context: ?*anyopaque,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return impl.writeLoop(fd, bytes, length, out_written, writer, writer_context);
 }
 
@@ -21,6 +21,6 @@ pub export fn ra8_io_stream_posix_init(
     stream: ?*t.IoStream,
     state: ?*t.IoStreamPosixState,
     fd: c_int,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return impl.init(stream, state, fd);
 }

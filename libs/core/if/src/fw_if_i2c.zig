@@ -1,4 +1,4 @@
-//! ABI layer for `fw_if_i2c.h`: delegates to `fw_if_api.i2c`.
+//! Compatibility ABI wrapper for `fw_i2c`: delegates to `fw_if_api.i2c`.
 
 const api = @import("fw_if_api");
 const impl = api.i2c;

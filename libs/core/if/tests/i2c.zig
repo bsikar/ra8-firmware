@@ -80,13 +80,13 @@ const fake_ops = Iface{ .configure = fakeConfigure, .write = fakeWrite, .read = 
 
 fn bound() I2c {
     fake = .{};
-    var bus = std.mem.zeroes(I2c);
+    var bus: I2c = .{};
     std.debug.assert(abi.fw_i2c_bind(&bus, &fake_ops, &fake) == ok);
     return bus;
 }
 
 test "bind rejects a null handle, a null ops struct or an incomplete ops struct" {
-    var bus = std.mem.zeroes(I2c);
+    var bus: I2c = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_i2c_bind(null, &fake_ops, null));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_i2c_bind(&bus, null, null));
     try std.testing.expect(!bus.bound);
@@ -101,7 +101,7 @@ test "bind rejects a null handle, a null ops struct or an incomplete ops struct"
 }
 
 test "an unbound handle refuses configure, write and read" {
-    const bus = std.mem.zeroes(I2c);
+    const bus: I2c = .{};
     try std.testing.expectEqual(err_not_initialized, abi.fw_i2c_configure(&bus, 0, fast));
     var byte: u8 = 0;
     try std.testing.expectEqual(

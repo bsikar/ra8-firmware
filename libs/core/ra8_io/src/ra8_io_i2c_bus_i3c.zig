@@ -19,7 +19,7 @@ pub const Iface = riic.Iface;
 pub const Bus = riic.Bus;
 pub const channelOf = riic.channelOf;
 
-/// ra8_i3c_i2c_regs.h: k_ra8_i3c_i2c_channel_count (HUM Ch 40.1.1, p 2445).
+/// ra8_i3c_i2c_regs: ra8_i3c_i2c_channel_count (HUM Ch 40.1.1, p 2445).
 pub const channel_count: u8 = 1;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;

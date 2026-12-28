@@ -21,30 +21,33 @@ fn expectStorage(comptime Handle: type, comptime words: comptime_int) !void {
 }
 
 test "every handle is 8-byte aligned and exactly as large as its caps constant" {
-    try expectStorage(os.Thread, os.K_FW_OS_THREAD_STORAGE_WORDS);
-    try expectStorage(os.Mutex, os.K_FW_OS_MUTEX_STORAGE_WORDS);
-    try expectStorage(os.Sem, os.K_FW_OS_SEM_STORAGE_WORDS);
+    try expectStorage(os.Thread, os.threadStorageWords);
+    try expectStorage(os.Mutex, os.mutexStorageWords);
+    try expectStorage(os.Sem, os.semStorageWords);
 }
 
 test "the queue handle obeys the same rule when a binding enables queues" {
-    try expectStorage(os_queue.Queue, os_queue.K_FW_OS_QUEUE_STORAGE_WORDS);
+    try std.testing.expect(os_queue.hasQueue);
+    try std.testing.expect(os_queue.FW_OS_HAS_QUEUE);
+    try expectStorage(os_queue.Queue, os_queue.queueStorageWords);
 }
 
-test "the queue block stays undeclared by default" {
-    try std.testing.expectEqual(0, os.FW_OS_HAS_QUEUE);
-    try std.testing.expect(!@hasDecl(os, "Queue"));
+test "the queue block stays disabled by default" {
+    try std.testing.expect(!os.hasQueue);
+    try std.testing.expect(!os.FW_OS_HAS_QUEUE);
+    try std.testing.expectEqual(void, os.Queue);
 }
 
 test "the priority band starts at zero and is contiguous" {
-    try std.testing.expectEqual(0, os.k_fw_os_priority_idle);
-    try std.testing.expectEqual(os.k_fw_os_priority_idle + 1, os.k_fw_os_priority_low);
-    try std.testing.expectEqual(os.k_fw_os_priority_low + 1, os.k_fw_os_priority_normal);
-    try std.testing.expectEqual(os.k_fw_os_priority_normal + 1, os.k_fw_os_priority_high);
+    try std.testing.expectEqual(@as(u8, 0), os.priorityIdle);
+    try std.testing.expectEqual(os.priorityIdle + 1, os.priorityLow);
+    try std.testing.expectEqual(os.priorityLow + 1, os.priorityNormal);
+    try std.testing.expectEqual(os.priorityNormal + 1, os.priorityHigh);
 }
 
 test "no-wait is the zero duration and wait-forever tops the millisecond range" {
-    try std.testing.expectEqual(0, os.K_FW_OS_NO_WAIT);
-    try std.testing.expectEqual(std.math.maxInt(u32), os.K_FW_OS_WAIT_FOREVER);
+    try std.testing.expectEqual(@as(u32, 0), os.noWait);
+    try std.testing.expectEqual(std.math.maxInt(u32), os.waitForever);
 }
 
 test "irq critical section exposes a 32-bit key and lock/unlock declarations" {

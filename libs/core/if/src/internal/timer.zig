@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_timer.h`: the counter half of the timer/PWM
+//! Pure-Zig interface facade for `fw_timer`: the counter half of the timer/PWM
 //! split, exported to C. Same story as `fw_if_clock.zig`: a backend hands
 //! over an ops table at bind time, the facade snapshots its capabilities
 //! then, and every entry point is a guard and a forward.
@@ -27,16 +27,16 @@ pub const Mode = struct {
 
 /// `fw_timer_ch_t`: a zero-based board instance.
 pub const Ch = extern struct {
-    index: u8,
+    index: u8 = 0,
 };
 
 /// `fw_timer_caps_t`: what a backend reported at bind time.
 pub const Caps = extern struct {
-    channel_count: u8,
-    counter_bits: u8,
-    counter_max: u32,
-    has_capture: bool,
-    has_one_shot: bool,
+    channel_count: u8 = 0,
+    counter_bits: u8 = 0,
+    counter_max: u32 = 0,
+    has_capture: bool = false,
+    has_one_shot: bool = false,
 };
 
 /// `fw_timer_iface_t`: the ops a chip-and-board binding fills.
@@ -55,13 +55,13 @@ pub const Iface = extern struct {
 
 /// `fw_timer_t`: the caller-owned binding handle.
 pub const Timer = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    caps: Caps,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    caps: Caps = .{},
+    bound: bool = false,
 };
 
-const zero_caps = std.mem.zeroes(Caps);
+const zero_caps = Caps{};
 
 /// A NULL op is a malformed binding, not a declined capability. Every op is
 /// checked by name off the struct, so a tenth op cannot be forgotten here.

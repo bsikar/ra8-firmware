@@ -4,8 +4,8 @@
 //! ABI of the ra8_io I2C bus front end (RA8FW-714):
 //! validate the bus, then dispatch through the bound backend vtable, and
 //! bridge a bound bus onto the Ring-3 ra8_i2c_bus_ops_t seam. Replaces
-//! ra8_io_i2c_bus.c, which is deleted. The vtable shape is the one the RIIC
-//! unit pins against src/ra8_io_i2c_bus_internal.h.
+//! ra8_io_i2c_bus, which is deleted. The vtable shape is the one the RIIC
+//! unit pins against src/ra8_io_i2c_bus_internal.
 
 const riic = @import("ra8_io_types.zig").i2c;
 
@@ -14,7 +14,7 @@ pub const Bus = riic.Bus;
 
 const tag = "ra8_io_i2c_bus";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;

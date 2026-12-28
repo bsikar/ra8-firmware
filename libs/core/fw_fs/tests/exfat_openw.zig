@@ -11,22 +11,22 @@ const fake = @import("fs_walker_fake.zig");
 const st = fs.fat_state;
 const ow = fs.exfat_openw;
 
-const write_mode: c.FsMode = c.k_ra8_fs_mode_write;
-const append_mode: c.FsMode = c.k_ra8_fs_mode_append;
+const write_mode: c.FsMode = c.ra8_fs_mode_write;
+const append_mode: c.FsMode = c.ra8_fs_mode_append;
 
 const entry_bytes: usize = 32;
-const entry_file: u8 = @intCast(c.k_exfat_entry_file);
-const entry_stream: u8 = @intCast(c.k_exfat_entry_stream);
+const entry_file: u8 = @intCast(c.exfat_entry_file);
+const entry_stream: u8 = @intCast(c.exfat_entry_stream);
 const entry_name: u8 = 0xC1;
-const off_file_attr: usize = @intCast(c.k_exfat_off_file_attr);
-const off_file_secnt: usize = @intCast(c.k_exfat_off_file_secnt);
-const strm_off_flags: usize = @intCast(c.k_exfat_strm_off_flags);
-const strm_off_nlen: usize = @intCast(c.k_exfat_strm_off_nlen);
-const off_strm_valid: usize = @intCast(c.k_exfat_off_strm_valid);
-const strm_off_clus: usize = @intCast(c.k_exfat_strm_off_clus);
-const strm_off_dlen: usize = @intCast(c.k_exfat_strm_off_dlen);
-const name_off: usize = @intCast(c.k_exfat_name_off);
-const no_fat: u8 = @intCast(c.k_exfat_secflag_no_fat);
+const off_file_attr: usize = @intCast(c.exfat_off_file_attr);
+const off_file_secnt: usize = @intCast(c.exfat_off_file_secnt);
+const strm_off_flags: usize = @intCast(c.exfat_strm_off_flags);
+const strm_off_nlen: usize = @intCast(c.exfat_strm_off_nlen);
+const off_strm_valid: usize = @intCast(c.exfat_off_strm_valid);
+const strm_off_clus: usize = @intCast(c.exfat_strm_off_clus);
+const strm_off_dlen: usize = @intCast(c.exfat_strm_off_dlen);
+const name_off: usize = @intCast(c.exfat_name_off);
+const no_fat: u8 = @intCast(c.exfat_secflag_no_fat);
 const eoc: u32 = 0xFFFF_FFFF;
 
 /// The dir cluster hosting f.bin: cluster 3 lands on LBA 2, which the fake
@@ -77,7 +77,7 @@ fn laySet(p: []u8, slot: usize, name: []const u8, attr: u8, first: u32, dlen: u6
         layName(p, base + i * entry_bytes + entry_bytes, name);
     }
     // The set's checksum covers the whole set; stamp it real.
-    _ = fs.exfat_write.priv_exfat_set_checksum(@ptrCast(&p[base]), @intCast(secnt * entry_bytes + entry_bytes));
+    _ = fs.exfat_write.exfat_set_checksum(@ptrCast(&p[base]), @intCast(secnt * entry_bytes + entry_bytes));
 }
 
 /// An existing file: the root carries a real "dir" directory set whose
@@ -88,10 +88,10 @@ fn existing(attr: u8, clus: u32, len: u64, valid: u64, flags: u8) void {
 
 fn existingCount(attr: u8, clus: u32, len: u64, valid: u64, flags: u8, secnt: u8) void {
     _ = valid;
-    fake.reset(c.k_ra8_fs_type_exfat);
+    fake.reset(c.ra8_fs_type_exfat);
     fake.mount_store.count_of_clusters = 128;
     // Root: reset stages the two system entries; "dir" follows at slot 2.
-    laySet(std.mem.sliceAsBytes(fake.dir[2..5]), 0, "dir", @intCast(c.k_exfat_attr_directory), dir_clus, 512, no_fat, 2);
+    laySet(std.mem.sliceAsBytes(fake.dir[2..5]), 0, "dir", @intCast(c.exfat_attr_directory), dir_clus, 512, no_fat, 2);
     // The dir cluster: two name entries the scan skips, then f.bin's set.
     const d: []u8 = &fake.disk[1];
     d[0] = entry_name;
@@ -102,11 +102,11 @@ fn existingCount(attr: u8, clus: u32, len: u64, valid: u64, flags: u8, secnt: u8
 }
 
 fn open(mode: c.FsMode, out: *?*ow.File) u16 {
-    return ow.priv_exfat_open_write(&fake.mount_store, "/dir/f.bin", mode, out);
+    return ow.exfat_open_write(&fake.mount_store, "/dir/f.bin", mode, out);
 }
 
 fn openAt(path: [*:0]const u8, mode: c.FsMode, out: *?*ow.File) u16 {
-    return ow.priv_exfat_open_write(&fake.mount_store, path, mode, out);
+    return ow.exfat_open_write(&fake.mount_store, path, mode, out);
 }
 
 test "write mode frees the clusters and truncates" {
@@ -145,51 +145,51 @@ test "append on a FAT-chained file walks the chain; a bad link is refused" {
     existing(0, 10, 5000, 5000, 0);
     fake.fat[10] = 1;
     f = null;
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_protocol_error), open(append_mode, &f));
+    try std.testing.expectEqual(@as(u16, c.ra8_err_protocol_error), open(append_mode, &f));
     try std.testing.expect(f == null);
-    try std.testing.expectEqual(@as(u32, 0), @as(u32, st.s_files[1].in_use));
+    try std.testing.expectEqual(@as(u32, 0), @as(u32, st.file_slots[1].in_use));
 }
 
 test "directories, read-only files and unwritable sets are refused" {
     var f: ?*ow.File = null;
-    existing(@intCast(c.k_exfat_attr_directory), 10, 1, 1, 0);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_invalid_arg), open(write_mode, &f));
-    existing(@intCast(c.k_exfat_attr_read_only), 10, 1, 1, 0);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_access_denied), open(append_mode, &f));
+    existing(@intCast(c.exfat_attr_directory), 10, 1, 1, 0);
+    try std.testing.expectEqual(@as(u16, c.ra8_err_invalid_arg), open(write_mode, &f));
+    existing(@intCast(c.exfat_attr_read_only), 10, 1, 1, 0);
+    try std.testing.expectEqual(@as(u16, c.ra8_err_access_denied), open(append_mode, &f));
     existingCount(0, 10, 1, 1, 0, 7);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_not_supported), open(write_mode, &f));
+    try std.testing.expectEqual(@as(u16, c.ra8_err_not_supported), open(write_mode, &f));
     existingCount(0, 10, 1, 1, 0, 1);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_protocol_error), open(write_mode, &f));
+    try std.testing.expectEqual(@as(u16, c.ra8_err_protocol_error), open(write_mode, &f));
     try std.testing.expect(f == null);
 }
 
 test "a missing leaf is created as an empty set" {
-    fake.reset(c.k_ra8_fs_type_exfat);
+    fake.reset(c.ra8_fs_type_exfat);
     fake.mount_store.count_of_clusters = 30;
-    laySet(std.mem.sliceAsBytes(fake.dir[2..5]), 0, "dir", @intCast(c.k_exfat_attr_directory), dir_clus, 512, no_fat, 2);
+    laySet(std.mem.sliceAsBytes(fake.dir[2..5]), 0, "dir", @intCast(c.exfat_attr_directory), dir_clus, 512, no_fat, 2);
     var f: ?*ow.File = null;
     try std.testing.expectEqual(ow.ok, open(write_mode, &f));
     try std.testing.expectEqual(@as(u32, 3), @as(u32, f.?.entry_set_count));
     try std.testing.expectEqual(@as(u32, 0), f.?.first_cluster);
 
-    fake.reset(c.k_ra8_fs_type_exfat);
+    fake.reset(c.ra8_fs_type_exfat);
     fake.mount_store.count_of_clusters = 30;
-    laySet(std.mem.sliceAsBytes(fake.dir[2..5]), 0, "dir", @intCast(c.k_exfat_attr_directory), dir_clus, 512, no_fat, 2);
+    laySet(std.mem.sliceAsBytes(fake.dir[2..5]), 0, "dir", @intCast(c.exfat_attr_directory), dir_clus, 512, no_fat, 2);
     st.filesFill();
     f = null;
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_no_mem), open(write_mode, &f));
+    try std.testing.expectEqual(@as(u16, c.ra8_err_no_mem), open(write_mode, &f));
 }
 
 test "path, name and lookup errors pass through" {
     var f: ?*ow.File = null;
-    fake.reset(c.k_ra8_fs_type_exfat);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_not_found), openAt("/nope/f.bin", write_mode, &f));
-    fake.reset(c.k_ra8_fs_type_exfat);
+    fake.reset(c.ra8_fs_type_exfat);
+    try std.testing.expectEqual(@as(u16, c.ra8_err_not_found), openAt("/nope/f.bin", write_mode, &f));
+    fake.reset(c.ra8_fs_type_exfat);
     var long_name: [67]u8 = @splat('a');
     long_name[66] = 0;
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_invalid_arg), openAt(long_name[0..66 :0], write_mode, &f));
-    fake.reset(c.k_ra8_fs_type_exfat);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_err_invalid_arg), openAt("", write_mode, &f));
+    try std.testing.expectEqual(@as(u16, c.ra8_err_invalid_arg), openAt(long_name[0..66 :0], write_mode, &f));
+    fake.reset(c.ra8_fs_type_exfat);
+    try std.testing.expectEqual(@as(u16, c.ra8_err_invalid_arg), openAt("", write_mode, &f));
 }
 
 comptime {

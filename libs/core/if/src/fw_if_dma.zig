@@ -1,4 +1,4 @@
-//! ABI layer for `fw_if_dma.h`: delegates to `fw_if_api.dma`.
+//! Compatibility ABI wrapper for `fw_dma`: delegates to `fw_if_api.dma`.
 
 const api = @import("fw_if_api");
 const impl = api.dma;

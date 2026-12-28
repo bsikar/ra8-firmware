@@ -21,7 +21,7 @@
 //! the 11-byte label field. No allocation: the walker's own sector buffer.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_exfat_label = @import("ra8_fs_exfat_label.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
@@ -32,23 +32,23 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_time = @import("ra8_fs_time.zig");
 
 const Mount = c.FsMount;
-const ok: u16 = c.k_ra8_ok;
-const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
-const err_not_found: u16 = c.k_ra8_err_not_found;
-const err_no_mem: u16 = c.k_ra8_err_no_mem;
+const ok: u16 = c.ra8_ok;
+const err_null_ptr: u16 = c.ra8_err_null_ptr;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_invalid_state: u16 = c.ra8_err_invalid_state;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_no_mem: u16 = c.ra8_err_no_mem;
 
-const label_len: u32 = @intCast(c.k_fmt_label_len);
-const entry_bytes: usize = @intCast(c.k_ra8_fs_dir_entry_bytes);
-const off_name: usize = @intCast(c.k_dir_off_name);
-const off_attr: usize = @intCast(c.k_dir_off_attr);
-const marker_free_perm: u8 = @intCast(c.k_dir_marker_free_perm);
-const marker_free_used: u8 = @intCast(c.k_dir_marker_free_used);
-const attr_lfn: u8 = @intCast(c.k_ra8_fs_attr_lfn);
-const attr_volume_id: u8 = @intCast(c.k_ra8_fs_attr_volume_id);
-const type_fat32 = c.k_ra8_fs_type_fat32;
-const type_exfat = c.k_ra8_fs_type_exfat;
+const label_len: u32 = @intCast(c.fmt_label_len);
+const entry_bytes: usize = @intCast(c.ra8_fs_dir_entry_bytes);
+const off_name: usize = @intCast(c.dir_off_name);
+const off_attr: usize = @intCast(c.dir_off_attr);
+const marker_free_perm: u8 = @intCast(c.dir_marker_free_perm);
+const marker_free_used: u8 = @intCast(c.dir_marker_free_used);
+const attr_lfn: u8 = @intCast(c.ra8_fs_attr_lfn);
+const attr_volume_id: u8 = @intCast(c.ra8_fs_attr_volume_id);
+const type_fat32 = c.ra8_fs_type_fat32;
+const type_exfat = c.ra8_fs_type_exfat;
 
 const no_name = "NO NAME    ";
 
@@ -57,9 +57,9 @@ const no_name = "NO NAME    ";
 /// FAT12/16, because the FAT32 BPB is longer.
 fn bootLabelOff(m: *const Mount) u32 {
     return if (m.type == type_fat32)
-        @as(u32, @intCast(c.k_fmt_off_f32_label))
+        @as(u32, @intCast(c.fmt_off_f32_label))
     else
-        @as(u32, @intCast(c.k_fmt_off_f16_label));
+        @as(u32, @intCast(c.fmt_off_f16_label));
 }
 
 /// Decode an 11-byte packed FAT label into a trimmed string: strips trailing
@@ -88,16 +88,16 @@ fn labelFromRaw(raw11: *const [label_len]u8, out: [*]u8, out_len: usize) void {
 /// Walks the root (a FAT12/16 fixed region or a FAT32 root cluster chain)
 /// until end-of-directory. Reads only.
 fn findVolId(m: *const Mount, out_lba: *u64, out_off: *u32, out_entry: *[entry_bytes]u8) u16 {
-    var loc = std.mem.zeroes(c.DirLoc);
+    var loc: c.DirLoc = .{};
     loc.is_root = 1; // the volume label lives in the root directory
     var w: c.DirWalk = undefined;
-    fs_dir_walk.priv_dir_walk_init_loc(m, &loc, &w);
+    fs_dir_walk.dir_walk_init_loc(m, &loc, &w);
     var eod: u8 = 0;
-    const buf = fs_fat_bytes.priv_sec_walk();
+    const buf = fs_fat_bytes.sec_walk();
     while (eod == 0) {
-        var err = fs_prim.priv_read_sector(m, w.cur_lba, buf);
+        var err = fs_prim.read_sector(m, w.cur_lba, buf);
         if (err != ok) return err;
-        const eps = fs_prim.priv_dir_eps(m);
+        const eps = fs_prim.dir_eps(m);
         var e: u32 = 0;
         while (e < eps) : (e += 1) {
             const off: usize = @as(usize, e) * entry_bytes;
@@ -113,7 +113,7 @@ fn findVolId(m: *const Mount, out_lba: *u64, out_off: *u32, out_entry: *[entry_b
                 return ok;
             }
         }
-        err = fs_dir_walk.priv_dir_walk_next_sector(m, &w, &eod);
+        err = fs_dir_walk.dir_walk_next_sector(m, &w, &eod);
         if (err != ok) return err;
     }
     return err_not_found;
@@ -122,16 +122,16 @@ fn findVolId(m: *const Mount, out_lba: *u64, out_off: *u32, out_entry: *[entry_b
 /// Find the first free slot in the root directory: a never-used (0x00) or
 /// deleted (0xE5) entry, where a fresh volume-label entry can be written.
 fn findFreeRoot(m: *const Mount, out_lba: *u64, out_off: *u32) u16 {
-    var loc = std.mem.zeroes(c.DirLoc);
+    var loc: c.DirLoc = .{};
     loc.is_root = 1; // the volume label lives in the root directory
     var w: c.DirWalk = undefined;
-    fs_dir_walk.priv_dir_walk_init_loc(m, &loc, &w);
+    fs_dir_walk.dir_walk_init_loc(m, &loc, &w);
     var eod: u8 = 0;
-    const buf = fs_fat_bytes.priv_sec_walk();
+    const buf = fs_fat_bytes.sec_walk();
     while (eod == 0) {
-        var err = fs_prim.priv_read_sector(m, w.cur_lba, buf);
+        var err = fs_prim.read_sector(m, w.cur_lba, buf);
         if (err != ok) return err;
-        const eps = fs_prim.priv_dir_eps(m);
+        const eps = fs_prim.dir_eps(m);
         var e: u32 = 0;
         while (e < eps) : (e += 1) {
             const off: usize = @as(usize, e) * entry_bytes;
@@ -142,31 +142,31 @@ fn findFreeRoot(m: *const Mount, out_lba: *u64, out_off: *u32) u16 {
                 return ok;
             }
         }
-        err = fs_dir_walk.priv_dir_walk_next_sector(m, &w, &eod);
+        err = fs_dir_walk.dir_walk_next_sector(m, &w, &eod);
         if (err != ok) return err;
     }
     return err_no_mem;
 }
 
 /// Write the boot sector's `BS_VolLab` field: a read-modify-write of sector 0
-/// through `priv_fmt_label_field`, which writes the padded label (or the
+/// through `fmt_label_field`, which writes the padded label (or the
 /// `"NO NAME "` sentinel when `label` is null or empty) and nothing else.
 fn bootSetLabel(m: *const Mount, label: ?[*:0]const u8) u16 {
-    const boot = fs_fat_bytes.priv_sec_walk();
-    const err = fs_prim.priv_read_sector(m, 0, boot);
+    const boot = fs_fat_bytes.sec_walk();
+    const err = fs_prim.read_sector(m, 0, boot);
     if (err != ok) return err;
-    fs_fmt.priv_fmt_label_field(boot + bootLabelOff(m), label);
-    return fs_prim.priv_write_sector(m, 0, boot);
+    fs_fmt.fmt_label_field(boot + bootLabelOff(m), label);
+    return fs_prim.write_sector(m, 0, boot);
 }
 
 /// Mark the root entry at `lba`/`off` deleted: the 0xE5 marker on the first
 /// name byte, every other byte of the sector preserved.
 fn delEntry(m: *const Mount, lba: u64, off: u32) u16 {
-    const sec = fs_fat_bytes.priv_sec_walk();
-    const err = fs_prim.priv_read_sector(m, lba, sec);
+    const sec = fs_fat_bytes.sec_walk();
+    const err = fs_prim.read_sector(m, lba, sec);
     if (err != ok) return err;
     sec[off + off_name] = marker_free_used;
-    return fs_prim.priv_write_sector(m, lba, sec);
+    return fs_prim.write_sector(m, lba, sec);
 }
 
 /// Write a root-directory `ATTR_VOLUME_ID` entry at `lba`/`off`: a fresh slot
@@ -174,19 +174,19 @@ fn delEntry(m: *const Mount, lba: u64, off: u32) u16 {
 /// create fields and gets a write-time stamp. Either way the 11-byte name
 /// becomes the padded label and the attribute byte becomes ATTR_VOLUME_ID.
 fn putVolId(m: *const Mount, lba: u64, off: u32, label: ?[*:0]const u8, fresh: bool) u16 {
-    const sec = fs_fat_bytes.priv_sec_walk();
-    const err = fs_prim.priv_read_sector(m, lba, sec);
+    const sec = fs_fat_bytes.sec_walk();
+    const err = fs_prim.read_sector(m, lba, sec);
     if (err != ok) return err;
     const at: usize = off;
     if (fresh) @memset(sec[at..][0..entry_bytes], 0);
-    fs_fmt.priv_fmt_label_field(sec + at + off_name, label);
+    fs_fmt.fmt_label_field(sec + at + off_name, label);
     sec[at + off_attr] = attr_volume_id;
     if (fresh) {
-        fs_time.priv_fat_entry_stamp_create(sec + at);
+        fs_time.fat_entry_stamp_create(sec + at);
     } else {
-        fs_time.priv_fat_entry_stamp_write(sec + at);
+        fs_time.fat_entry_stamp_write(sec + at);
     }
-    return fs_prim.priv_write_sector(m, lba, sec);
+    return fs_prim.write_sector(m, lba, sec);
 }
 
 /// Read a FAT volume's label: the root `ATTR_VOLUME_ID` entry (the copy a
@@ -200,8 +200,8 @@ fn getLabelFat(m: *const Mount, out: [*]u8, out_len: u32) u16 {
     if (ferr == ok) {
         @memcpy(&raw, entry[off_name..][0..label_len]);
     } else if (ferr == err_not_found) {
-        const boot = fs_fat_bytes.priv_sec_walk();
-        const berr = fs_prim.priv_read_sector(m, 0, boot);
+        const boot = fs_fat_bytes.sec_walk();
+        const berr = fs_prim.read_sector(m, 0, boot);
         if (berr != ok) return berr;
         @memcpy(&raw, (boot + bootLabelOff(m))[0..label_len]);
     } else {
@@ -238,7 +238,7 @@ fn getLabelLocked(handle: *const Mount, out: ?[*]u8, out_len: u32) u16 {
     if (out_len == 0) return err_invalid_arg;
     if (handle.in_use == 0) return err_invalid_state;
     out.?[0] = 0;
-    if (handle.type == type_exfat) return fs_exfat_label.priv_exfat_get_label(handle, out.?, out_len);
+    if (handle.type == type_exfat) return fs_exfat_label.exfat_get_label(handle, out.?, out_len);
     return getLabelFat(handle, out.?, out_len);
 }
 
@@ -246,21 +246,21 @@ fn getLabelLocked(handle: *const Mount, out: ?[*]u8, out_len: u32) u16 {
 /// rejecting a label longer than the 11-byte field.
 fn setLabelLocked(handle: *const Mount, label: ?[*:0]const u8) u16 {
     if (handle.in_use == 0) return err_invalid_state;
-    if (label != null and fs_exfat_read.priv_strlen(label.?) > label_len) return err_invalid_arg;
-    if (handle.type == type_exfat) return fs_exfat_label.priv_exfat_set_label(handle, label);
+    if (label != null and fs_exfat_read.strlen(label.?) > label_len) return err_invalid_arg;
+    if (handle.type == type_exfat) return fs_exfat_label.exfat_set_label(handle, label);
     return setLabelFat(handle, label);
 }
 
-pub export fn ra8_fs_get_label(handle: ?*const Mount, out: ?[*]u8, out_len: u32) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    defer fs_lock.priv_lock_release();
+pub export fn ra8_fs_get_label(handle: ?*const Mount, out: ?[*]u8, out_len: u32) u16 {
+    fs_lock.lock_acquire();
+    defer fs_lock.lock_release();
     if (handle == null or out == null) return err_null_ptr;
     return getLabelLocked(handle.?, out.?, out_len);
 }
 
-pub export fn ra8_fs_set_label(handle: ?*const Mount, label: ?[*:0]const u8) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    defer fs_lock.priv_lock_release();
+pub export fn ra8_fs_set_label(handle: ?*const Mount, label: ?[*:0]const u8) u16 {
+    fs_lock.lock_acquire();
+    defer fs_lock.lock_release();
     if (handle == null) return err_null_ptr;
     return setLabelLocked(handle.?, label);
 }

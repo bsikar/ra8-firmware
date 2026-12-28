@@ -1,25 +1,93 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Typed Zig module facade for `fw_fs` (no `export fn` emissions).
+//! Typed Zig module facade for `fw_fs` (no `export fn` emissions): provides
+//! idiomatic Zig `Error` / `FsMode` / `FsType` / `BlockDevice` / `Volume` DI
+//! seams (`[]const u8` paths, `!T` error unions) alongside C-ABI compat
+//! wrappers for external callers.
 
 const std = @import("std");
 const types = @import("standalone_fs_types.zig");
 
 pub const Err = u16;
+pub const FsMode = types.FsMode;
+pub const FsType = types.FsType;
 
-pub const mode_read: u8 = types.k_ra8_fs_mode_read;
-pub const mode_write: u8 = types.k_ra8_fs_mode_write;
-pub const mode_append: u8 = types.k_ra8_fs_mode_append;
+pub const Error = error{
+    NoMem,
+    InvalidArg,
+    InvalidState,
+    InvalidSize,
+    NotFound,
+    NotSupported,
+    Busy,
+    Exists,
+    NotEmpty,
+    AccessDenied,
+    HwError,
+    OutOfRange,
+    ProtocolError,
+    ValidationFailed,
+    NullPtr,
+    Unknown,
+};
+
+pub fn fromCode(code: Err) Error!void {
+    return switch (code) {
+        types.ra8_ok => {},
+        types.ra8_err_no_mem => error.NoMem,
+        types.ra8_err_invalid_arg => error.InvalidArg,
+        types.ra8_err_invalid_state => error.InvalidState,
+        types.ra8_err_invalid_size => error.InvalidSize,
+        types.ra8_err_not_found => error.NotFound,
+        types.ra8_err_not_supported => error.NotSupported,
+        types.ra8_err_busy => error.Busy,
+        types.ra8_err_exists => error.Exists,
+        types.ra8_err_not_empty => error.NotEmpty,
+        types.ra8_err_access_denied => error.AccessDenied,
+        types.ra8_err_hw_error => error.HwError,
+        types.ra8_err_out_of_range => error.OutOfRange,
+        types.ra8_err_protocol_error => error.ProtocolError,
+        types.ra8_err_validation_failed => error.ValidationFailed,
+        types.ra8_err_null_ptr => error.NullPtr,
+        else => error.Unknown,
+    };
+}
+
+pub fn toCode(err: Error) Err {
+    return switch (err) {
+        error.NoMem => types.ra8_err_no_mem,
+        error.InvalidArg => types.ra8_err_invalid_arg,
+        error.InvalidState => types.ra8_err_invalid_state,
+        error.InvalidSize => types.ra8_err_invalid_size,
+        error.NotFound => types.ra8_err_not_found,
+        error.NotSupported => types.ra8_err_not_supported,
+        error.Busy => types.ra8_err_busy,
+        error.Exists => types.ra8_err_exists,
+        error.NotEmpty => types.ra8_err_not_empty,
+        error.AccessDenied => types.ra8_err_access_denied,
+        error.HwError => types.ra8_err_hw_error,
+        error.OutOfRange => types.ra8_err_out_of_range,
+        error.ProtocolError => types.ra8_err_protocol_error,
+        error.ValidationFailed => types.ra8_err_validation_failed,
+        error.NullPtr => types.ra8_err_null_ptr,
+        error.Unknown => types.ra8_err_invalid_state,
+    };
+}
+
+// Compatibility u8 constants for external callers until final integration.
+pub const mode_read: u8 = @backingInt(FsMode.read);
+pub const mode_write: u8 = @backingInt(FsMode.write);
+pub const mode_append: u8 = @backingInt(FsMode.append);
 
 pub const attr_read_only: u8 = 0x01;
 pub const attr_directory: u8 = 0x10;
 pub const attr_archive: u8 = 0x20;
 
-pub const fs_type_fat12: u8 = 12;
-pub const fs_type_fat16: u8 = 16;
-pub const fs_type_fat32: u8 = 32;
-pub const fs_type_exfat: u8 = 64;
+pub const fs_type_fat12: u8 = @backingInt(FsType.fat12);
+pub const fs_type_fat16: u8 = @backingInt(FsType.fat16);
+pub const fs_type_fat32: u8 = @backingInt(FsType.fat32);
+pub const fs_type_exfat: u8 = @backingInt(FsType.exfat);
 
 pub const File = opaque {};
 
@@ -37,6 +105,100 @@ pub const Backend = extern struct {
     get_capacity: ?*const fn (?*anyopaque, *u64, *u32) callconv(.c) u16 = null,
     erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16 = null,
     ctx: ?*anyopaque = null,
+};
+
+/// Idiomatic Zig vtable DI seam for `fw_fs` block backends.
+pub const BlockDevice = struct {
+    ptr: *anyopaque,
+    vtable: *const VTable,
+
+    pub const Geometry = struct {
+        block_count: u64,
+        block_size: u32,
+    };
+
+    pub const VTable = struct {
+        readBlocks: *const fn (ctx: *anyopaque, lba: u64, count: u32, dst: []u8) Error!void,
+        writeBlocks: *const fn (ctx: *anyopaque, lba: u64, count: u32, src: []const u8) Error!void,
+        getGeometry: *const fn (ctx: *anyopaque) Error!Geometry,
+        eraseBlocks: ?*const fn (ctx: *anyopaque, lba: u64, count: u64) Error!void = null,
+    };
+
+    /// Bind any pointer `*T` implementing `readBlocks`, `writeBlocks`,
+    /// `getGeometry` (and optional `eraseBlocks`) to a `BlockDevice` vtable.
+    pub fn init(pointer: anytype) BlockDevice {
+        const Ptr = @TypeOf(pointer);
+        const info = @typeInfo(Ptr);
+        if (info != .pointer or info.pointer.size != .one) {
+            @compileError("BlockDevice.init expects a single-item pointer");
+        }
+        const T = info.pointer.child;
+        const Impl = struct {
+            fn readFn(ctx: *anyopaque, lba: u64, count: u32, dst: []u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.readBlocks(lba, count, dst);
+            }
+            fn writeFn(ctx: *anyopaque, lba: u64, count: u32, src: []const u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.writeBlocks(lba, count, src);
+            }
+            fn geomFn(ctx: *anyopaque) Error!Geometry {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.getGeometry();
+            }
+            fn eraseFn(ctx: *anyopaque, lba: u64, count: u64) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.eraseBlocks(lba, count);
+            }
+            const vtable: VTable = .{
+                .readBlocks = readFn,
+                .writeBlocks = writeFn,
+                .getGeometry = geomFn,
+                .eraseBlocks = if (@hasDecl(T, "eraseBlocks")) eraseFn else null,
+            };
+        };
+        return .{ .ptr = @ptrCast(@constCast(pointer)), .vtable = &Impl.vtable };
+    }
+
+    /// Adapt a `BlockDevice` into the C-ABI `Backend` struct for mounting.
+    pub fn asBackend(self: *const BlockDevice) Backend {
+        const Bridge = struct {
+            fn readBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
+                const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
+                const geom = dev.vtable.getGeometry(dev.ptr) catch |e| return toCode(e);
+                const bytes = @as(usize, count) * @as(usize, geom.block_size);
+                dev.vtable.readBlocks(dev.ptr, lba, count, buf[0..bytes]) catch |e| return toCode(e);
+                return types.ra8_ok;
+            }
+            fn writeBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+                const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
+                const geom = dev.vtable.getGeometry(dev.ptr) catch |e| return toCode(e);
+                const bytes = @as(usize, count) * @as(usize, geom.block_size);
+                dev.vtable.writeBlocks(dev.ptr, lba, count, buf[0..bytes]) catch |e| return toCode(e);
+                return types.ra8_ok;
+            }
+            fn getCapacity(ctx: ?*anyopaque, out_count: *u64, out_size: *u32) callconv(.c) u16 {
+                const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
+                const geom = dev.vtable.getGeometry(dev.ptr) catch |e| return toCode(e);
+                out_count.* = geom.block_count;
+                out_size.* = geom.block_size;
+                return types.ra8_ok;
+            }
+            fn eraseBlocks(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) u16 {
+                const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
+                const op = dev.vtable.eraseBlocks orelse return types.ra8_err_not_supported;
+                op(dev.ptr, lba, count) catch |e| return toCode(e);
+                return types.ra8_ok;
+            }
+        };
+        return .{
+            .read_block = Bridge.readBlock,
+            .write_block = Bridge.writeBlock,
+            .get_capacity = Bridge.getCapacity,
+            .erase_blocks = if (self.vtable.eraseBlocks != null) Bridge.eraseBlocks else null,
+            .ctx = @ptrCast(@constCast(self)),
+        };
+    }
 };
 
 pub const FormatOpts = extern struct {
@@ -97,6 +259,82 @@ pub const abi = struct {
     pub extern fn ra8_fs_set_lock(lock: ?*const Lock) callconv(.c) Err;
 };
 
+const path_buf_cap: usize = 512;
+
+fn copyPathZ(buf: *[path_buf_cap]u8, path: []const u8) Error![*:0]const u8 {
+    if (path.len >= path_buf_cap) return error.InvalidSize;
+    if (std.mem.indexOfScalar(u8, path, 0) != null) return error.InvalidArg;
+    @memcpy(buf[0..path.len], path);
+    buf[path.len] = 0;
+    return buf[0..path.len :0].ptr;
+}
+
+/// Idiomatic Zig volume handle accepting `[]const u8` paths and returning `!T`.
+pub const Volume = struct {
+    handle: *Mount,
+
+    pub fn mount(backend: *const Backend) Error!Volume {
+        var h: ?*Mount = null;
+        try fromCode(abi.ra8_fs_mount(backend, &h));
+        return .{ .handle = h orelse return error.InvalidState };
+    }
+
+    pub fn unmount(self: Volume) Error!void {
+        return fromCode(abi.ra8_fs_unmount(self.handle));
+    }
+
+    pub fn open(self: Volume, path: []const u8, mode: FsMode) Error!*File {
+        var buf: [path_buf_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        var f: ?*File = null;
+        try fromCode(abi.ra8_fs_open(self.handle, p, @backingInt(mode), &f));
+        return f orelse error.InvalidState;
+    }
+
+    pub fn stat(self: Volume, path: []const u8) Error!Stat {
+        var buf: [path_buf_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        var st: Stat = .{};
+        try fromCode(abi.ra8_fs_stat(self.handle, p, &st));
+        return st;
+    }
+
+    pub fn mkdir(self: Volume, path: []const u8) Error!void {
+        var buf: [path_buf_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        return fromCode(abi.ra8_fs_mkdir(self.handle, p));
+    }
+
+    pub fn unlink(self: Volume, path: []const u8) Error!void {
+        var buf: [path_buf_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        return fromCode(abi.ra8_fs_unlink(self.handle, p));
+    }
+
+    pub fn rename(self: Volume, old_path: []const u8, new_path: []const u8) Error!void {
+        var old_buf: [path_buf_cap]u8 = undefined;
+        var new_buf: [path_buf_cap]u8 = undefined;
+        const old_p = try copyPathZ(&old_buf, old_path);
+        const new_p = try copyPathZ(&new_buf, new_path);
+        return fromCode(abi.ra8_fs_rename(self.handle, old_p, new_p));
+    }
+
+    pub fn freeSpace(self: Volume) Error!Space {
+        var sp: Space = .{};
+        try fromCode(abi.ra8_fs_free_space(self.handle, &sp));
+        return sp;
+    }
+
+    pub fn writeFile(self: Volume, path: []const u8, data: []const u8) Error!void {
+        if (data.len > std.math.maxInt(u32)) return error.InvalidSize;
+        var buf: [path_buf_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        return fromCode(abi.ra8_fs_write_file(self.handle, p, data.ptr, @intCast(data.len)));
+    }
+};
+
+// Thin C-ABI compat wrappers for external callers until final integration.
+
 pub fn format(backend: *const Backend, opts: ?*const FormatOpts) Err {
     return abi.ra8_fs_format(backend, opts);
 }
@@ -118,17 +356,17 @@ pub fn close(file: *File) Err {
 }
 
 pub fn read(file: *File, buf: []u8, got_len: *u32) Err {
-    if (buf.len > std.math.maxInt(u32)) return types.k_ra8_err_invalid_size;
+    if (buf.len > std.math.maxInt(u32)) return types.ra8_err_invalid_size;
     return abi.ra8_fs_read(file, buf.ptr, @intCast(buf.len), got_len);
 }
 
 pub fn write(file: *File, buf: []const u8) Err {
-    if (buf.len > std.math.maxInt(u32)) return types.k_ra8_err_invalid_size;
+    if (buf.len > std.math.maxInt(u32)) return types.ra8_err_invalid_size;
     return abi.ra8_fs_write(file, buf.ptr, @intCast(buf.len));
 }
 
 pub fn writeFile(handle: *anyopaque, path: [*:0]const u8, data: []const u8) Err {
-    if (data.len > std.math.maxInt(u32)) return types.k_ra8_err_invalid_size;
+    if (data.len > std.math.maxInt(u32)) return types.ra8_err_invalid_size;
     return abi.ra8_fs_write_file(handle, path, data.ptr, @intCast(data.len));
 }
 
@@ -152,7 +390,7 @@ pub fn rename(handle: *const anyopaque, old_path: [*:0]const u8, new_path: [*:0]
     return abi.ra8_fs_rename(handle, old_path, new_path);
 }
 
-test "fw_fs facade exposes typed wrappers" {
+test "fw_fs facade exposes typed wrappers and BlockDevice DI seam" {
     try std.testing.expect(@hasDecl(@This(), "format"));
     try std.testing.expect(@hasDecl(@This(), "mount"));
     try std.testing.expect(@hasDecl(@This(), "open"));
@@ -160,4 +398,33 @@ test "fw_fs facade exposes typed wrappers" {
     try std.testing.expect(@hasDecl(@This(), "write"));
     try std.testing.expect(@hasDecl(@This(), "unlink"));
     try std.testing.expect(@hasDecl(@This(), "rename"));
+    try std.testing.expect(@hasDecl(@This(), "Volume"));
+
+    const FakeDisk = struct {
+        sector: [512]u8 = @splat(0),
+        pub fn readBlocks(self: *@This(), _: u64, count: u32, dst: []u8) Error!void {
+            if (count != 1 or dst.len < 512) return error.InvalidSize;
+            @memcpy(dst[0..512], &self.sector);
+        }
+        pub fn writeBlocks(self: *@This(), _: u64, count: u32, src: []const u8) Error!void {
+            if (count != 1 or src.len < 512) return error.InvalidSize;
+            @memcpy(&self.sector, src[0..512]);
+        }
+        pub fn getGeometry(_: *@This()) Error!BlockDevice.Geometry {
+            return .{ .block_count = 1, .block_size = 512 };
+        }
+    };
+    var disk: FakeDisk = .{};
+    const bd = BlockDevice.init(&disk);
+    const be = bd.asBackend();
+    var cnt: u64 = 0;
+    var bs: u32 = 0;
+    try std.testing.expectEqual(types.ra8_ok, be.get_capacity.?(be.ctx, &cnt, &bs));
+    try std.testing.expectEqual(@as(u64, 1), cnt);
+    try std.testing.expectEqual(@as(u32, 512), bs);
+    var src: [512]u8 = @splat(0xA5);
+    var dst: [512]u8 = @splat(0);
+    try std.testing.expectEqual(types.ra8_ok, be.write_block.?(be.ctx, 0, 1, &src));
+    try std.testing.expectEqual(types.ra8_ok, be.read_block.?(be.ctx, 0, 1, &dst));
+    try std.testing.expectEqualSlices(u8, &src, &dst);
 }

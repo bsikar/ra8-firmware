@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_rng.h`: the `fw_rng` facade exported to C.
+//! Pure-Zig interface facade for `fw_rng`: the `fw_rng` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_rng_iface_t`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
@@ -23,9 +23,9 @@ pub const Iface = extern struct {
 
 /// `fw_rng_t`: the caller-owned binding handle.
 pub const Rng = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    bound: bool = false,
 };
 
 // The header pins the handle to a plain C bool; it is load-bearing for the

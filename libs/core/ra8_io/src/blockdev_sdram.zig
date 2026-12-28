@@ -5,21 +5,21 @@
 //! as a ramdisk. Validates the block count, brings the controller up, then
 //! hands the window to the RAM backend, which owns the vtable and state.
 //! `bd` and `state`
-//! stay opaque here; only ra8_io_blockdev_ram.c reads their layout.
+//! stay opaque here; only ra8_io_blockdev_ram reads their layout.
 
 const io_blockdev_ram = @import("ra8_io_blockdev_ram.zig");
 
 const tag = "ra8_io_blockdev_sdram";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_invalid_size: u16 = 0x105;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_sdramc_regs.h: k_ra8_sdram_base_addr, k_ra8_sdram_size_bytes.
+/// ra8_sdramc_regs: ra8_sdram_base_addr, ra8_sdram_size_bytes.
 pub const window_base: usize = 0x68000000;
 pub const window_bytes: u32 = 0x04000000;
-/// ra8_io_blockdev.h: k_ra8_io_block_size_bytes.
+/// ra8_io_blockdev: ra8_io_block_size_bytes.
 pub const block_bytes: u32 = 512;
 
 pub const min_blocks: u32 = 1;

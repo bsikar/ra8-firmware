@@ -69,13 +69,13 @@ const fake_ops = Iface{ .configure = fakeConfigure, .write = fakeWrite, .read = 
 
 fn bound() Gpio {
     fake = .{};
-    var gpio = std.mem.zeroes(Gpio);
+    var gpio: Gpio = .{};
     std.debug.assert(abi.fw_gpio_bind(&gpio, &fake_ops, &fake) == ok);
     return gpio;
 }
 
 test "bind rejects a null handle, a null ops struct or an incomplete ops struct" {
-    var gpio = std.mem.zeroes(Gpio);
+    var gpio: Gpio = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_gpio_bind(null, &fake_ops, null));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_gpio_bind(&gpio, null, null));
     try std.testing.expect(!gpio.bound);
@@ -90,7 +90,7 @@ test "bind rejects a null handle, a null ops struct or an incomplete ops struct"
 }
 
 test "an unbound handle refuses configure, write and read" {
-    const gpio = std.mem.zeroes(Gpio);
+    const gpio: Gpio = .{};
     try std.testing.expectEqual(err_not_initialized, abi.fw_gpio_configure(&gpio, 0, input_no_pull));
     try std.testing.expectEqual(err_not_initialized, abi.fw_gpio_write(&gpio, 0, true));
     var level = true;

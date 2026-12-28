@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_i2c.h`: the `fw_i2c` facade exported to C.
+//! Pure-Zig interface facade for `fw_i2c`: the `fw_i2c` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_i2c_iface_t`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Bus indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
-//! `k_ra8_err_not_found` for one it does not carry. Two things are the
+//! `err_not_found` for one it does not carry. Two things are the
 //! membrane's own account: a target address wider than 7 bits carries an
 //! R/W bit the caller was not asked to set, and a zeroed `fw_i2c_config_t`
 //! is the shape a caller gets by forgetting to fill one in.
@@ -28,7 +28,7 @@ pub const Speed = struct {
 
 /// `fw_i2c_config_t`: the bus speed.
 pub const Config = extern struct {
-    speed: u8,
+    speed: u8 = 0,
 };
 
 /// `fw_i2c_iface_t`: the narrow ops struct a chip-and-board binding fills.
@@ -40,9 +40,9 @@ pub const Iface = extern struct {
 
 /// `fw_i2c_t`: the caller-owned binding handle.
 pub const I2c = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    bound: bool = false,
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C

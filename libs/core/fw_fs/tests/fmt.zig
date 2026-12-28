@@ -11,52 +11,52 @@ comptime {
     _ = @import("fs_walker_fake.zig");
 }
 
-const fat12: u8 = c.k_ra8_fs_type_fat12;
-const fat16: u8 = c.k_ra8_fs_type_fat16;
-const fat32: u8 = c.k_ra8_fs_type_fat32;
+const fat12: c.FsType = c.ra8_fs_type_fat12;
+const fat16: c.FsType = c.ra8_fs_type_fat16;
+const fat32: c.FsType = c.ra8_fs_type_fat32;
 
-fn geomFor(vol_type: u8, total_sectors: u64, bps: u32, root_entries: u32, root_sectors: u32) c.FsFmtGeom {
-    var g = std.mem.zeroes(c.FsFmtGeom);
+fn geomFor(vol_type: c.FsType, total_sectors: u64, bps: u32, root_entries: u32, root_sectors: u32) c.FsFmtGeom {
+    var g: c.FsFmtGeom = .{};
     g.type = vol_type;
     g.total_sectors = total_sectors;
     g.bytes_per_sector = bps;
     g.root_entries = root_entries;
     g.root_sectors = root_sectors;
-    g.reserved_sectors = fmt.priv_fmt_reserved_for(vol_type);
+    g.reserved_sectors = fmt.fmt_reserved_for(vol_type);
     return g;
 }
 
 test "reserved-sector count follows the type" {
-    try std.testing.expectEqual(@as(u32, 32), fmt.priv_fmt_reserved_for(fat32));
-    try std.testing.expectEqual(@as(u32, 1), fmt.priv_fmt_reserved_for(fat16));
-    try std.testing.expectEqual(@as(u32, 1), fmt.priv_fmt_reserved_for(fat12));
+    try std.testing.expectEqual(@as(u32, 32), fmt.fmt_reserved_for(fat32));
+    try std.testing.expectEqual(@as(u32, 1), fmt.fmt_reserved_for(fat16));
+    try std.testing.expectEqual(@as(u32, 1), fmt.fmt_reserved_for(fat12));
 }
 
 test "spc hint validity" {
-    try std.testing.expect(fmt.priv_fmt_spc_valid(0));
-    try std.testing.expect(fmt.priv_fmt_spc_valid(1));
-    try std.testing.expect(fmt.priv_fmt_spc_valid(2));
-    try std.testing.expect(fmt.priv_fmt_spc_valid(64));
-    try std.testing.expect(!fmt.priv_fmt_spc_valid(3));
-    try std.testing.expect(!fmt.priv_fmt_spc_valid(128));
+    try std.testing.expect(fmt.fmt_spc_valid(0));
+    try std.testing.expect(fmt.fmt_spc_valid(1));
+    try std.testing.expect(fmt.fmt_spc_valid(2));
+    try std.testing.expect(fmt.fmt_spc_valid(64));
+    try std.testing.expect(!fmt.fmt_spc_valid(3));
+    try std.testing.expect(!fmt.fmt_spc_valid(128));
 }
 
 test "label field pads, or writes the NO NAME sentinel" {
     var buf: [11]u8 = undefined;
-    fmt.priv_fmt_label_field(&buf, "BRIGHTON");
+    fmt.fmt_label_field(&buf, "BRIGHTON");
     try std.testing.expectEqualStrings("BRIGHTON   ", &buf);
-    fmt.priv_fmt_label_field(&buf, "");
+    fmt.fmt_label_field(&buf, "");
     try std.testing.expectEqualStrings("NO NAME    ", &buf);
-    fmt.priv_fmt_label_field(&buf, null);
+    fmt.fmt_label_field(&buf, null);
     try std.testing.expectEqualStrings("NO NAME    ", &buf);
-    fmt.priv_fmt_label_field(&buf, "THIS LABEL IS TOO LONG");
+    fmt.fmt_label_field(&buf, "THIS LABEL IS TOO LONG");
     try std.testing.expectEqualStrings("THIS LABEL ", &buf);
 }
 
 test "FAT16 auto geometry sweeps from the minimum cluster" {
     // 8 MB card, 512-byte sectors, 512-entry root: spc=1 fits the FAT16 band.
     var g = geomFor(fat16, 16384, 512, 512, 32);
-    try std.testing.expectEqual(fmt.ok, fmt.priv_fmt_choose_geometry(&g, 0));
+    try std.testing.expectEqual(fmt.ok, fmt.fmt_choose_geometry(&g, 0));
     try std.testing.expectEqual(@as(u32, 1), g.sectors_per_cluster);
     try std.testing.expectEqual(@as(u32, 64), g.fat_size_sectors);
     try std.testing.expectEqual(@as(u32, 16223), g.count_of_clusters);
@@ -64,7 +64,7 @@ test "FAT16 auto geometry sweeps from the minimum cluster" {
 
 test "FAT16 with a pinned cluster honors the hint" {
     var g = geomFor(fat16, 16384, 512, 512, 32);
-    try std.testing.expectEqual(fmt.ok, fmt.priv_fmt_choose_geometry(&g, 2));
+    try std.testing.expectEqual(fmt.ok, fmt.fmt_choose_geometry(&g, 2));
     try std.testing.expectEqual(@as(u32, 2), g.sectors_per_cluster);
     try std.testing.expectEqual(@as(u32, 32), g.fat_size_sectors);
     try std.testing.expectEqual(@as(u32, 8143), g.count_of_clusters);
@@ -73,7 +73,7 @@ test "FAT16 with a pinned cluster honors the hint" {
 test "FAT32 starts the sweep at the MS-table cluster" {
     // 128 MB card: table tier says 512-byte clusters, so spc=1.
     var g = geomFor(fat32, 262144, 512, 0, 0);
-    try std.testing.expectEqual(fmt.ok, fmt.priv_fmt_choose_geometry(&g, 0));
+    try std.testing.expectEqual(fmt.ok, fmt.fmt_choose_geometry(&g, 0));
     try std.testing.expectEqual(@as(u32, 1), g.sectors_per_cluster);
     try std.testing.expectEqual(@as(u32, 2017), g.fat_size_sectors);
     try std.testing.expectEqual(@as(u32, 258078), g.count_of_clusters);
@@ -81,7 +81,7 @@ test "FAT32 starts the sweep at the MS-table cluster" {
 
 test "FAT32 8 GB card lands on 4 KB clusters" {
     var g = geomFor(fat32, 16777216, 512, 0, 0);
-    try std.testing.expectEqual(fmt.ok, fmt.priv_fmt_choose_geometry(&g, 0));
+    try std.testing.expectEqual(fmt.ok, fmt.fmt_choose_geometry(&g, 0));
     try std.testing.expectEqual(@as(u32, 8), g.sectors_per_cluster);
     try std.testing.expectEqual(@as(u32, 16353), g.fat_size_sectors);
     try std.testing.expectEqual(@as(u32, 2093059), g.count_of_clusters);
@@ -89,9 +89,9 @@ test "FAT32 8 GB card lands on 4 KB clusters" {
 
 test "too-small and undescribable devices fail cleanly" {
     var g = geomFor(fat16, 1000, 512, 512, 32);
-    try std.testing.expectEqual(fmt.err_invalid_size, fmt.priv_fmt_choose_geometry(&g, 0));
+    try std.testing.expectEqual(fmt.err_invalid_size, fmt.fmt_choose_geometry(&g, 0));
     var h = geomFor(fat32, 4294967296, 512, 0, 0);
-    try std.testing.expectEqual(fmt.err_invalid_size, fmt.priv_fmt_choose_geometry(&h, 0));
+    try std.testing.expectEqual(fmt.err_invalid_size, fmt.fmt_choose_geometry(&h, 0));
 }
 
 // A 100-sector fake disk, 512-byte sectors.
@@ -103,7 +103,7 @@ const Disk = struct {
 
 fn writeBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     const d: *Disk = @ptrCast(@alignCast(ctx.?));
-    if (d.fail_at) |f| if (d.writes == f) return c.k_ra8_err_hw_error;
+    if (d.fail_at) |f| if (d.writes == f) return c.ra8_err_hw_error;
     const at: usize = @intCast(lba * 512);
     @memcpy(d.data[at..][0 .. count * 512], buf[0 .. count * 512]);
     d.writes += 1;
@@ -111,7 +111,7 @@ fn writeBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv
 }
 
 fn backendFor(d: *Disk) c.FsBackend {
-    var b = std.mem.zeroes(c.FsBackend);
+    var b: c.FsBackend = .{};
     b.ctx = d;
     b.write_block = writeBlock;
     return b;
@@ -128,7 +128,7 @@ test "emit_volume lays boot, seeds, FSInfo and backup on FAT32" {
     g.fat_size_sectors = 4;
     g.reserved_sectors = 32;
     g.count_of_clusters = 60;
-    try std.testing.expectEqual(fmt.ok, fmt.priv_fmt_emit_volume(&b, &g, null));
+    try std.testing.expectEqual(fmt.ok, fmt.fmt_emit_volume(&b, &g, null));
 
     const boot = d.data[0..512];
     try std.testing.expectEqual(@as(u8, 0xEB), boot[0]);
@@ -188,7 +188,7 @@ test "emit_volume stops at the first failed write" {
     g.fat_size_sectors = 4;
     g.reserved_sectors = 32;
     g.count_of_clusters = 60;
-    const rc = fmt.priv_fmt_emit_volume(&b, &g, null);
+    const rc = fmt.fmt_emit_volume(&b, &g, null);
     try std.testing.expect(rc != fmt.ok);
     try std.testing.expectEqual(@as(u32, 2), d.writes);
 }

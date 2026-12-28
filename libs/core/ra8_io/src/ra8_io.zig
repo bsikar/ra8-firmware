@@ -17,8 +17,8 @@ pub const Netif = extern struct {
 };
 
 pub const Stream = extern struct {
-    iface: ?*const anyopaque,
-    ctx: ?*anyopaque,
+    iface: ?*const anyopaque = null,
+    ctx: ?*anyopaque = null,
 };
 
 pub const BlockdevCaps = extern struct {
@@ -40,8 +40,8 @@ pub const BlockdevIface = extern struct {
 };
 
 pub const Blockdev = extern struct {
-    iface: ?*const BlockdevIface,
-    ctx: ?*anyopaque,
+    iface: ?*const BlockdevIface = null,
+    ctx: ?*anyopaque = null,
 };
 
 pub const BlockdevRamState = extern struct {
@@ -310,11 +310,445 @@ pub const compress = struct {
 };
 
 test "ra8_io facade exposes typed namespaces" {
-    const std = @import("std");
     try std.testing.expect(@hasDecl(netif, "send"));
     try std.testing.expect(@hasDecl(stream, "write"));
     try std.testing.expect(@hasDecl(blockdev, "read"));
     try std.testing.expect(@hasDecl(vfs, "open"));
     try std.testing.expect(@hasDecl(compress, "read"));
     try std.testing.expectEqual(@as(u16, 512), block_bytes);
+}
+
+const std = @import("std");
+
+pub const Error = error{
+    NoMem,
+    InvalidArg,
+    InvalidState,
+    InvalidSize,
+    NotFound,
+    NotSupported,
+    Busy,
+    Exists,
+    NotInitialized,
+    NotEmpty,
+    AccessDenied,
+    HwError,
+    OutOfRange,
+    ProtocolError,
+    ValidationFailed,
+    NullPtr,
+    Unknown,
+};
+
+pub fn fromCode(code: Err) Error!void {
+    return switch (code) {
+        0 => {},
+        0x102 => error.NoMem,
+        0x103 => error.InvalidArg,
+        0x104 => error.InvalidState,
+        0x105 => error.InvalidSize,
+        0x106 => error.NotFound,
+        0x107 => error.NotSupported,
+        0x109 => error.Busy,
+        0x10C => error.Exists,
+        0x10F => error.NotInitialized,
+        0x111 => error.NotEmpty,
+        0x112 => error.AccessDenied,
+        0x204 => error.HwError,
+        0x208 => error.OutOfRange,
+        0x406 => error.ProtocolError,
+        0x501 => error.ValidationFailed,
+        0x504 => error.NullPtr,
+        else => error.Unknown,
+    };
+}
+
+pub fn toCode(err: Error) Err {
+    return switch (err) {
+        error.NoMem => 0x102,
+        error.InvalidArg => 0x103,
+        error.InvalidState => 0x104,
+        error.InvalidSize => 0x105,
+        error.NotFound => 0x106,
+        error.NotSupported => 0x107,
+        error.Busy => 0x109,
+        error.Exists => 0x10C,
+        error.NotInitialized => 0x10F,
+        error.NotEmpty => 0x111,
+        error.AccessDenied => 0x112,
+        error.HwError => 0x204,
+        error.OutOfRange => 0x208,
+        error.ProtocolError => 0x406,
+        error.ValidationFailed => 0x501,
+        error.NullPtr => 0x504,
+        error.Unknown => 0x104,
+    };
+}
+
+pub const OpenMode = enum(u8) {
+    read = 0,
+    write = 1,
+    append = 2,
+};
+
+/// Idiomatic Zig vtable DI seam for block devices (`[]u8` slices + `!T`).
+pub const BlockDevice = struct {
+    ptr: *anyopaque,
+    vtable: *const VTable,
+
+    pub const VTable = struct {
+        read: *const fn (ctx: *anyopaque, lba: u32, count: u32, dst: []u8) Error!void,
+        write: *const fn (ctx: *anyopaque, lba: u32, count: u32, src: []const u8) Error!void,
+        erase: ?*const fn (ctx: *anyopaque, lba: u32, count: u32) Error!void = null,
+        getCaps: *const fn (ctx: *anyopaque) Error!BlockdevCaps,
+        sync: ?*const fn (ctx: *anyopaque) Error!void = null,
+    };
+
+    pub fn init(pointer: anytype) BlockDevice {
+        const Ptr = @TypeOf(pointer);
+        const info = @typeInfo(Ptr);
+        if (info != .pointer or info.pointer.size != .one) {
+            @compileError("BlockDevice.init expects a single-item pointer");
+        }
+        const T = info.pointer.child;
+        const Impl = struct {
+            fn readFn(ctx: *anyopaque, lba: u32, count: u32, dst: []u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.read(lba, count, dst);
+            }
+            fn writeFn(ctx: *anyopaque, lba: u32, count: u32, src: []const u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.write(lba, count, src);
+            }
+            fn eraseFn(ctx: *anyopaque, lba: u32, count: u32) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.erase(lba, count);
+            }
+            fn getCapsFn(ctx: *anyopaque) Error!BlockdevCaps {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.getCaps();
+            }
+            fn syncFn(ctx: *anyopaque) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.sync();
+            }
+            const vtable: VTable = .{
+                .read = readFn,
+                .write = writeFn,
+                .erase = if (@hasDecl(T, "erase")) eraseFn else null,
+                .getCaps = getCapsFn,
+                .sync = if (@hasDecl(T, "sync")) syncFn else null,
+            };
+        };
+        return .{ .ptr = @ptrCast(@constCast(pointer)), .vtable = &Impl.vtable };
+    }
+
+    pub fn fromAbi(bd: *const Blockdev) Error!BlockDevice {
+        if (bd.iface == null) return error.NotInitialized;
+        const Bridge = struct {
+            fn readFn(ctx: *anyopaque, lba: u32, count: u32, dst: []u8) Error!void {
+                const d: *const Blockdev = @ptrCast(@alignCast(ctx));
+                const op = (d.iface orelse return error.NotInitialized).read orelse return error.NullPtr;
+                return fromCode(op(d.ctx, lba, count, dst.ptr));
+            }
+            fn writeFn(ctx: *anyopaque, lba: u32, count: u32, src: []const u8) Error!void {
+                const d: *const Blockdev = @ptrCast(@alignCast(ctx));
+                const op = (d.iface orelse return error.NotInitialized).write orelse return error.NullPtr;
+                return fromCode(op(d.ctx, lba, count, src.ptr));
+            }
+            fn eraseFn(ctx: *anyopaque, lba: u32, count: u32) Error!void {
+                const d: *const Blockdev = @ptrCast(@alignCast(ctx));
+                const op = (d.iface orelse return error.NotInitialized).erase orelse return error.NotSupported;
+                return fromCode(op(d.ctx, lba, count));
+            }
+            fn getCapsFn(ctx: *anyopaque) Error!BlockdevCaps {
+                const d: *const Blockdev = @ptrCast(@alignCast(ctx));
+                const op = (d.iface orelse return error.NotInitialized).get_caps orelse return error.NullPtr;
+                var caps: BlockdevCaps = .{};
+                try fromCode(op(d.ctx, &caps));
+                return caps;
+            }
+            fn syncFn(ctx: *anyopaque) Error!void {
+                const d: *const Blockdev = @ptrCast(@alignCast(ctx));
+                const op = (d.iface orelse return error.NotInitialized).sync orelse return;
+                return fromCode(op(d.ctx));
+            }
+            const vtable: VTable = .{
+                .read = readFn,
+                .write = writeFn,
+                .erase = eraseFn,
+                .getCaps = getCapsFn,
+                .sync = syncFn,
+            };
+        };
+        return .{ .ptr = @ptrCast(@constCast(bd)), .vtable = &Bridge.vtable };
+    }
+
+    pub fn readBlocks(self: BlockDevice, lba: u32, count: u32, dst: []u8) Error!void {
+        return self.vtable.read(self.ptr, lba, count, dst);
+    }
+    pub fn writeBlocks(self: BlockDevice, lba: u32, count: u32, src: []const u8) Error!void {
+        return self.vtable.write(self.ptr, lba, count, src);
+    }
+    pub fn eraseBlocks(self: BlockDevice, lba: u32, count: u32) Error!void {
+        const op = self.vtable.erase orelse return error.NotSupported;
+        return op(self.ptr, lba, count);
+    }
+    pub fn getCaps(self: BlockDevice) Error!BlockdevCaps {
+        return self.vtable.getCaps(self.ptr);
+    }
+    pub fn syncDevice(self: BlockDevice) Error!void {
+        const op = self.vtable.sync orelse return;
+        return op(self.ptr);
+    }
+};
+
+/// Idiomatic Zig vtable DI seam for byte streams (`[]const u8` + `!T`).
+pub const ByteStream = struct {
+    ptr: *anyopaque,
+    vtable: *const VTable,
+
+    pub const VTable = struct {
+        write: *const fn (ctx: *anyopaque, data: []const u8) Error!usize,
+        flush: ?*const fn (ctx: *anyopaque) Error!void = null,
+    };
+
+    pub fn init(pointer: anytype) ByteStream {
+        const Ptr = @TypeOf(pointer);
+        const info = @typeInfo(Ptr);
+        if (info != .pointer or info.pointer.size != .one) {
+            @compileError("ByteStream.init expects a single-item pointer");
+        }
+        const T = info.pointer.child;
+        const Impl = struct {
+            fn writeFn(ctx: *anyopaque, data: []const u8) Error!usize {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.write(data);
+            }
+            fn flushFn(ctx: *anyopaque) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.flush();
+            }
+            const vtable: VTable = .{
+                .write = writeFn,
+                .flush = if (@hasDecl(T, "flush")) flushFn else null,
+            };
+        };
+        return .{ .ptr = @ptrCast(@constCast(pointer)), .vtable = &Impl.vtable };
+    }
+
+    pub fn write(self: ByteStream, data: []const u8) Error!usize {
+        return self.vtable.write(self.ptr, data);
+    }
+    pub fn writeAll(self: ByteStream, data: []const u8) Error!void {
+        var off: usize = 0;
+        while (off < data.len) {
+            const n = try self.write(data[off..]);
+            if (n == 0) return error.NoMem;
+            off += n;
+        }
+    }
+    pub fn flush(self: ByteStream) Error!void {
+        const op = self.vtable.flush orelse return;
+        return op(self.ptr);
+    }
+};
+
+/// Idiomatic Zig vtable DI seam for VFS operations (`[]const u8` paths + `!T`).
+pub const Vfs = struct {
+    ptr: *anyopaque,
+    vtable: *const VTable,
+
+    pub const VTable = struct {
+        open: *const fn (ctx: *anyopaque, path: []const u8, mode: OpenMode) Error!*anyopaque,
+        stat: *const fn (ctx: *anyopaque, path: []const u8) Error!VfsStat,
+        mkdir: ?*const fn (ctx: *anyopaque, path: []const u8) Error!void = null,
+        unlink: ?*const fn (ctx: *anyopaque, path: []const u8) Error!void = null,
+        rmdir: ?*const fn (ctx: *anyopaque, path: []const u8) Error!void = null,
+        rename: ?*const fn (ctx: *anyopaque, old_path: []const u8, new_path: []const u8) Error!void = null,
+    };
+
+    pub fn init(pointer: anytype) Vfs {
+        const Ptr = @TypeOf(pointer);
+        const info = @typeInfo(Ptr);
+        if (info != .pointer or info.pointer.size != .one) {
+            @compileError("Vfs.init expects a single-item pointer");
+        }
+        const T = info.pointer.child;
+        const Impl = struct {
+            fn openFn(ctx: *anyopaque, path: []const u8, mode: OpenMode) Error!*anyopaque {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.open(path, mode);
+            }
+            fn statFn(ctx: *anyopaque, path: []const u8) Error!VfsStat {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.stat(path);
+            }
+            fn mkdirFn(ctx: *anyopaque, path: []const u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.mkdir(path);
+            }
+            fn unlinkFn(ctx: *anyopaque, path: []const u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.unlink(path);
+            }
+            fn rmdirFn(ctx: *anyopaque, path: []const u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.rmdir(path);
+            }
+            fn renameFn(ctx: *anyopaque, old_path: []const u8, new_path: []const u8) Error!void {
+                const self: Ptr = @ptrCast(@alignCast(ctx));
+                return self.rename(old_path, new_path);
+            }
+            const vtable: VTable = .{
+                .open = openFn,
+                .stat = statFn,
+                .mkdir = if (@hasDecl(T, "mkdir")) mkdirFn else null,
+                .unlink = if (@hasDecl(T, "unlink")) unlinkFn else null,
+                .rmdir = if (@hasDecl(T, "rmdir")) rmdirFn else null,
+                .rename = if (@hasDecl(T, "rename")) renameFn else null,
+            };
+        };
+        return .{ .ptr = @ptrCast(@constCast(pointer)), .vtable = &Impl.vtable };
+    }
+
+    pub fn open(self: Vfs, path: []const u8, mode: OpenMode) Error!*anyopaque {
+        return self.vtable.open(self.ptr, path, mode);
+    }
+    pub fn stat(self: Vfs, path: []const u8) Error!VfsStat {
+        return self.vtable.stat(self.ptr, path);
+    }
+    pub fn mkdir(self: Vfs, path: []const u8) Error!void {
+        const op = self.vtable.mkdir orelse return error.NotSupported;
+        return op(self.ptr, path);
+    }
+    pub fn unlink(self: Vfs, path: []const u8) Error!void {
+        const op = self.vtable.unlink orelse return error.NotSupported;
+        return op(self.ptr, path);
+    }
+    pub fn rmdir(self: Vfs, path: []const u8) Error!void {
+        const op = self.vtable.rmdir orelse return error.NotSupported;
+        return op(self.ptr, path);
+    }
+    pub fn rename(self: Vfs, old_path: []const u8, new_path: []const u8) Error!void {
+        const op = self.vtable.rename orelse return error.NotSupported;
+        return op(self.ptr, old_path, new_path);
+    }
+};
+
+const vfs_path_cap: usize = 512;
+
+fn copyPathZ(buf: *[vfs_path_cap]u8, path: []const u8) Error![*:0]const u8 {
+    if (path.len >= vfs_path_cap) return error.InvalidSize;
+    if (std.mem.indexOfScalar(u8, path, 0) != null) return error.InvalidArg;
+    @memcpy(buf[0..path.len], path);
+    buf[path.len] = 0;
+    return buf[0..path.len :0].ptr;
+}
+
+/// Native Zig wrapper over the mounted `ra8_io` VFS using `[]const u8` paths
+/// and `!T` error unions.
+pub const MountedVfs = struct {
+    pub fn open(_: *@This(), path: []const u8, mode: OpenMode) Error!*anyopaque {
+        var buf: [vfs_path_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        var f: ?*anyopaque = null;
+        try fromCode(abi.ra8_io_vfs_open(p, @backingInt(mode), &f));
+        return f orelse error.InvalidState;
+    }
+    pub fn stat(_: *@This(), path: []const u8) Error!VfsStat {
+        var buf: [vfs_path_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        var st: VfsStat = .{};
+        try fromCode(abi.ra8_io_vfs_stat(p, &st));
+        return st;
+    }
+    pub fn mkdir(_: *@This(), path: []const u8) Error!void {
+        var buf: [vfs_path_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        return fromCode(abi.ra8_io_vfs_mkdir(p));
+    }
+    pub fn unlink(_: *@This(), path: []const u8) Error!void {
+        var buf: [vfs_path_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        return fromCode(abi.ra8_io_vfs_unlink(p));
+    }
+    pub fn rmdir(_: *@This(), path: []const u8) Error!void {
+        var buf: [vfs_path_cap]u8 = undefined;
+        const p = try copyPathZ(&buf, path);
+        return fromCode(abi.ra8_io_vfs_rmdir(p));
+    }
+    pub fn rename(_: *@This(), old_path: []const u8, new_path: []const u8) Error!void {
+        var old_buf: [vfs_path_cap]u8 = undefined;
+        var new_buf: [vfs_path_cap]u8 = undefined;
+        const op = try copyPathZ(&old_buf, old_path);
+        const np = try copyPathZ(&new_buf, new_path);
+        return fromCode(abi.ra8_io_vfs_rename(op, np));
+    }
+};
+
+test "ra8_io Zig vtable DI seams (BlockDevice, ByteStream, Vfs) with comptime fakes" {
+    const FakeDisk = struct {
+        data: [block_bytes]u8 = @splat(0),
+        pub fn read(self: *@This(), lba: u32, count: u32, dst: []u8) Error!void {
+            if (lba != 0 or count != 1 or dst.len < block_bytes) return error.OutOfRange;
+            @memcpy(dst[0..block_bytes], &self.data);
+        }
+        pub fn write(self: *@This(), lba: u32, count: u32, src: []const u8) Error!void {
+            if (lba != 0 or count != 1 or src.len < block_bytes) return error.OutOfRange;
+            @memcpy(&self.data, src[0..block_bytes]);
+        }
+        pub fn getCaps(_: *@This()) Error!BlockdevCaps {
+            return .{ .block_count = 1, .logical_block_bytes = block_bytes };
+        }
+    };
+    var disk: FakeDisk = .{};
+    const bd = BlockDevice.init(&disk);
+    var blk: [block_bytes]u8 = @splat(0x3C);
+    var out_blk: [block_bytes]u8 = @splat(0);
+    try bd.writeBlocks(0, 1, &blk);
+    try bd.readBlocks(0, 1, &out_blk);
+    try std.testing.expectEqualSlices(u8, &blk, &out_blk);
+    try std.testing.expectError(error.NotSupported, bd.eraseBlocks(0, 1));
+    try bd.syncDevice();
+
+    const FakeSink = struct {
+        buf: [32]u8 = @splat(0),
+        len: usize = 0,
+        pub fn write(self: *@This(), data: []const u8) Error!usize {
+            const n = @min(self.buf.len - self.len, data.len);
+            @memcpy(self.buf[self.len .. self.len + n], data[0..n]);
+            self.len += n;
+            return n;
+        }
+    };
+    var sink: FakeSink = .{};
+    const st = ByteStream.init(&sink);
+    try st.writeAll("ra8_io");
+    try st.flush();
+    try std.testing.expectEqualStrings("ra8_io", sink.buf[0..sink.len]);
+
+    const FakeVfs = struct {
+        token: u8 = 7,
+        mkdir_count: u32 = 0,
+        pub fn open(self: *@This(), path: []const u8, _: OpenMode) Error!*anyopaque {
+            if (!std.mem.eql(u8, path, "ram:/ok")) return error.NotFound;
+            return @ptrCast(&self.token);
+        }
+        pub fn stat(_: *@This(), path: []const u8) Error!VfsStat {
+            if (!std.mem.eql(u8, path, "ram:/ok")) return error.NotFound;
+            return .{ .size_bytes = 42, .exists = true };
+        }
+        pub fn mkdir(self: *@This(), _: []const u8) Error!void {
+            self.mkdir_count += 1;
+        }
+    };
+    var fv: FakeVfs = .{};
+    const v = Vfs.init(&fv);
+    _ = try v.open("ram:/ok", .read);
+    const info = try v.stat("ram:/ok");
+    try std.testing.expectEqual(@as(u64, 42), info.size_bytes);
+    try v.mkdir("ram:/sub");
+    try std.testing.expectEqual(@as(u32, 1), fv.mkdir_count);
+    try std.testing.expectError(error.NotSupported, v.unlink("ram:/ok"));
 }

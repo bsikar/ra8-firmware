@@ -38,15 +38,15 @@ pub const Key = extern struct {
 
 /// `ra8_tile_dims_t`: the per-cell descriptor the decode seam writes.
 pub const Dims = extern struct {
-    w: u16,
-    h: u16,
+    w: u16 = 0,
+    h: u16 = 0,
 };
 
 /// `ra8_tile_t`: a pinned view of a cached tile.
 pub const Tile = extern struct {
-    pixels: ?[*]const u8,
-    width: u16,
-    height: u16,
+    pixels: ?[*]const u8 = null,
+    width: u16 = 0,
+    height: u16 = 0,
 };
 
 /// `ra8_tile_decode_fn`: decode one tile region into a cell.
@@ -61,16 +61,16 @@ pub const DecodeFn = *const fn (
 
 /// `fw_tile_cache_cfg_t`: caller-owned storage plus the decoder.
 pub const Cfg = extern struct {
-    cell_mem: ?[*]u8,
-    cell_bytes: u32,
-    cell_count: u32,
-    meta: ?[*]keycache.Cell,
-    keys: ?[*]Key,
-    dims: ?[*]Dims,
-    buckets: ?[*]i32,
-    bucket_count: u32,
-    decode: ?DecodeFn,
-    decode_ctx: ?*anyopaque,
+    cell_mem: ?[*]u8 = null,
+    cell_bytes: u32 = 0,
+    cell_count: u32 = 0,
+    meta: ?[*]keycache.Cell = null,
+    keys: ?[*]Key = null,
+    dims: ?[*]Dims = null,
+    buckets: ?[*]i32 = null,
+    bucket_count: u32 = 0,
+    decode: ?DecodeFn = null,
+    decode_ctx: ?*anyopaque = null,
 };
 
 /// `fw_tile_cache_t` over one engine seam. `KC` supplies `init`, `get`,
@@ -83,9 +83,9 @@ pub fn Cache(comptime KC: type) type {
     return extern struct {
         const Self = @This();
 
-        kc: keycache.State,
-        decode: ?DecodeFn,
-        decode_ctx: ?*anyopaque,
+        kc: keycache.State = .{},
+        decode: ?DecodeFn = null,
+        decode_ctx: ?*anyopaque = null,
 
         /// The engine's render-on-miss seam, adapted to the public decoder.
         /// The descriptor is written only once the decoder has succeeded, so
@@ -120,10 +120,10 @@ pub fn Cache(comptime KC: type) type {
 
         pub fn init(self: *Self, cfg: *const Cfg) Err {
             if (cfg.decode == null) return .null_ptr;
-            self.* = std.mem.zeroes(Self);
+            self.* = .{};
             self.decode = cfg.decode;
             self.decode_ctx = cfg.decode_ctx;
-            var engine = std.mem.zeroes(keycache.Cfg);
+            var engine: keycache.Cfg = .{};
             engine.cell_mem = cfg.cell_mem;
             engine.cell_bytes = cfg.cell_bytes;
             engine.cell_count = cfg.cell_count;
@@ -139,12 +139,12 @@ pub fn Cache(comptime KC: type) type {
             const err = KC.init(&self.kc, &engine);
             // Leave a rejected cache unbound rather than half-bound, so
             // `capacity` and `stats` answer for a cache that never opened.
-            if (err != .ok) self.* = std.mem.zeroes(Self);
+            if (err != .ok) self.* = .{};
             return err;
         }
 
         pub fn get(self: *Self, key: *const Key) union(enum) { tile: Tile, failed: Err } {
-            var view = std.mem.zeroes(keycache.View);
+            var view: keycache.View = .{};
             const err = KC.get(&self.kc, key, &view);
             if (err != .ok) return .{ .failed = err };
             const dims: *const Dims = @ptrCast(@alignCast(view.user.?));
@@ -223,7 +223,7 @@ test {
 const unit_tests = struct {
     const tile_cache = @import("tile_cache.zig");
 
-    /// A code `ra8_err.h` publishes but this library never raises itself, used to
+    /// A code the error vocabulary publishes but this library never raises itself, used to
     /// prove a decoder's verdict arrives at the caller unflattened.
     const decoder_own_code: u16 = 0x311;
 
@@ -247,12 +247,12 @@ const unit_tests = struct {
         var stats_calls: u32 = 0;
 
         fn reset() void {
-            cells = std.mem.zeroes(@TypeOf(cells));
-            dims = std.mem.zeroes(@TypeOf(dims));
-            keys = std.mem.zeroes(@TypeOf(keys));
-            meta = std.mem.zeroes(@TypeOf(meta));
-            buckets = std.mem.zeroes(@TypeOf(buckets));
-            prefetched = std.mem.zeroes(@TypeOf(prefetched));
+            @memset(std.mem.asBytes(&cells), 0);
+            @memset(std.mem.asBytes(&dims), 0);
+            @memset(std.mem.asBytes(&keys), 0);
+            @memset(std.mem.asBytes(&meta), 0);
+            @memset(std.mem.asBytes(&buckets), 0);
+            @memset(std.mem.asBytes(&prefetched), 0);
             decode_calls = 0;
             decode_result = 0;
             decode_w = 64;
@@ -310,7 +310,7 @@ const unit_tests = struct {
             if (engine.cell_count == 0 or engine.cell_bytes == 0 or engine.bucket_count == 0) {
                 return .invalid_size;
             }
-            state.* = std.mem.zeroes(keycache.State);
+            state.* = .{};
             state.cfg = engine.*;
             return .ok;
         }
@@ -374,7 +374,7 @@ const unit_tests = struct {
     /// a copy leaves the engine pointing at the original.
     fn bind(cache: *TestCache) void {
         Fake.reset();
-        cache.* = std.mem.zeroes(TestCache);
+        cache.* = .{};
         const cfg = Fake.cfg();
         std.debug.assert(cache.init(&cfg) == .ok);
     }
@@ -394,7 +394,7 @@ const unit_tests = struct {
 
     test "init refuses a config with no decoder" {
         Fake.reset();
-        var cache = std.mem.zeroes(TestCache);
+        var cache: TestCache = .{};
         var cfg = Fake.cfg();
         cfg.decode = null;
         try std.testing.expectEqual(Err.null_ptr, cache.init(&cfg));
@@ -402,7 +402,7 @@ const unit_tests = struct {
 
     test "init describes the tile key and the descriptor to the engine" {
         Fake.reset();
-        var cache = std.mem.zeroes(TestCache);
+        var cache: TestCache = .{};
         const cfg = Fake.cfg();
         try std.testing.expectEqual(Err.ok, cache.init(&cfg));
 
@@ -424,7 +424,7 @@ const unit_tests = struct {
 
     test "a rejected init leaves the cache unbound, not half-bound" {
         Fake.reset();
-        var cache = std.mem.zeroes(TestCache);
+        var cache: TestCache = .{};
         var cfg = Fake.cfg();
         cfg.cell_count = 0;
         try std.testing.expectEqual(Err.invalid_size, cache.init(&cfg));
@@ -519,7 +519,7 @@ const unit_tests = struct {
     }
 
     test "capacity is the configured cell count once bound, and none before" {
-        const cold: TestCache = std.mem.zeroes(TestCache);
+        const cold: TestCache = .{};
         try std.testing.expect(cold.capacity() == null);
 
         var cache: TestCache = undefined;
@@ -606,7 +606,7 @@ const unit_tests = struct {
 
     test "stats on an unbound cache is a state error, not a crash" {
         Fake.reset();
-        const cache: TestCache = std.mem.zeroes(TestCache);
+        const cache: TestCache = .{};
         var hits: u32 = 7;
 
         try std.testing.expectEqual(Err.invalid_state, cache.stats(&hits, null, null));
@@ -629,7 +629,7 @@ const unit_tests = struct {
     }
 
     test "the tile key is padding-free so byte-wise comparison is sound" {
-        var key = std.mem.zeroes(Key);
+        var key: Key = .{};
         key.image_id = 0xAABBCCDD;
         key.tile_x = 0x1122;
         key.tile_y = 0x3344;

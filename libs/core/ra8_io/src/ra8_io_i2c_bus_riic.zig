@@ -4,19 +4,19 @@
 //! Exported ABI of `ra8_io_i2c_bus_riic` (RA8FW-709): binds the RIIC peripheral
 //! (IIC0..IIC2) behind the ra8_io I2C bus vtable. Each trampoline forwards to
 //! the unmodified ra8_i2c_* polling driver with the channel carried in ctx;
-//! argument checks stay with that driver. Replaces ra8_io_i2c_bus_riic.c,
+//! argument checks stay with that driver. Replaces ra8_io_i2c_bus_riic,
 //! which is deleted. Iface mirrors struct ra8_io_i2c_bus_iface
-//! (src/ra8_io_i2c_bus_internal.h), which the Zig front end
+//! (src/ra8_io_i2c_bus_internal), which the Zig front end
 //! (ra8_io_i2c_bus.zig) dispatches through.
 
 const tag = "ra8_io_i2c_bus_riic";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_i2c_regs.h: k_ra8_i2c_channel_count (HUM Ch 39.1, three channels).
+/// ra8_i2c_regs: ra8_i2c_channel_count (HUM Ch 39.1, three channels).
 pub const channel_count: u8 = 3;
 
 const types = @import("ra8_io_types.zig").i2c;

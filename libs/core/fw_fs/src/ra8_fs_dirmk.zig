@@ -8,7 +8,7 @@
 //! `.` and `..` into it and links an ATTR_DIRECTORY entry, and `rmdir` undoes
 //! exactly that after proving the directory holds nothing but those two dot
 //! entries. exFAT has neither dot entries nor a parent back-link, so its half
-//! stays in sibling Zig modules, called via direct Zig module imports.
+//! stays in sibling modules, called via direct Zig module imports.
 //!
 //! The emptiness scan skips deleted slots (0xE5), long-name slots (0x0F) and
 //! the dot entries, for the same reason the C gives: `ra8_fs_unlink()` clears
@@ -17,7 +17,7 @@
 //! permanently un-removable.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_dir_erase = @import("ra8_fs_dir_erase.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_dir_write = @import("ra8_fs_dir_write.zig");
@@ -34,18 +34,18 @@ const fs_resolve = @import("ra8_fs_resolve.zig");
 const fs_time = @import("ra8_fs_time.zig");
 
 const Mount = c.FsMount;
-pub const ok: u16 = c.k_ra8_ok;
+pub const ok: u16 = c.ra8_ok;
 
-const entry_bytes: usize = @intCast(c.k_ra8_fs_dir_entry_bytes);
-const name_field_len: usize = @intCast(c.k_dir_name_field_len);
-const off_name: usize = @intCast(c.k_dir_off_name);
-const off_attr: usize = @intCast(c.k_dir_off_attr);
-const marker_free_perm: u8 = @intCast(c.k_dir_marker_free_perm);
-const marker_free_used: u8 = @intCast(c.k_dir_marker_free_used);
-const marker_dot: u8 = @intCast(c.k_dir_marker_dot);
-const attr_directory: u8 = @intCast(c.k_ra8_fs_attr_directory);
-const attr_lfn: u8 = @intCast(c.k_ra8_fs_attr_lfn);
-const first_data: u32 = @intCast(c.k_cluster_first_data);
+const entry_bytes: usize = @intCast(c.ra8_fs_dir_entry_bytes);
+const name_field_len: usize = @intCast(c.dir_name_field_len);
+const off_name: usize = @intCast(c.dir_off_name);
+const off_attr: usize = @intCast(c.dir_off_attr);
+const marker_free_perm: u8 = @intCast(c.dir_marker_free_perm);
+const marker_free_used: u8 = @intCast(c.dir_marker_free_used);
+const marker_dot: u8 = @intCast(c.dir_marker_dot);
+const attr_directory: u8 = @intCast(c.ra8_fs_attr_directory);
+const attr_lfn: u8 = @intCast(c.ra8_fs_attr_lfn);
+const first_data: u32 = @intCast(c.cluster_first_data);
 
 const scan_more: u8 = 0;
 const scan_empty: u8 = 1;
@@ -67,30 +67,30 @@ fn pack_dot_entry(ent: [*]u8, dots: u32, cluster: u32) void {
         ent[i] = '.';
     }
     ent[off_attr] = attr_directory;
-    fs_file.priv_entry_set_cluster_size(ent, cluster, 0);
+    fs_file.entry_set_cluster_size(ent, cluster, 0);
     // "." and ".." are ordinary directory entries to every host, and every
     // mkfs stamps them. Leaving them at zero would put an illegal date inside
     // a directory this firmware had just created.
-    fs_time.priv_fat_entry_stamp_create(ent);
+    fs_time.fat_entry_stamp_create(ent);
 }
 
 /// Initialise a freshly allocated directory cluster (".", "..", then zeros).
 fn dir_cluster_init(m: *const Mount, new_cluster: u32, parent_cluster: u32) u16 {
-    const bps = fs_prim.priv_bps(m);
-    if (bps < 2 * entry_bytes) return c.k_ra8_err_invalid_state;
-    const buf: [*]u8 = fs_fat_bytes.priv_sec_walk();
-    fs_prim.priv_byte_fill(buf, 0, bps);
+    const bps = fs_prim.bps(m);
+    if (bps < 2 * entry_bytes) return c.ra8_err_invalid_state;
+    const buf: [*]u8 = fs_fat_bytes.sec_walk();
+    fs_prim.byte_fill(buf, 0, bps);
     pack_dot_entry(buf, 1, new_cluster);
     pack_dot_entry(buf + entry_bytes, 2, parent_cluster);
-    const base: u64 = fs_fat_entry.priv_cluster_to_lba(m, new_cluster);
-    var err: u16 = fs_prim.priv_write_sector(m, base, buf);
+    const base: u64 = fs_fat_entry.cluster_to_lba(m, new_cluster);
+    var err: u16 = fs_prim.write_sector(m, base, buf);
     if (err != ok) {
         return err;
     }
-    fs_prim.priv_byte_fill(buf, 0, 2 * entry_bytes);
+    fs_prim.byte_fill(buf, 0, 2 * entry_bytes);
     var s: u32 = 1;
     while (s < m.sectors_per_cluster) : (s += 1) {
-        err = fs_prim.priv_write_sector(m, base + @as(u64, s), buf);
+        err = fs_prim.write_sector(m, base + @as(u64, s), buf);
         if (err != ok) {
             return err;
         }
@@ -102,9 +102,9 @@ fn dir_cluster_init(m: *const Mount, new_cluster: u32, parent_cluster: u32) u16 
 /// reserve a slot, allocate and initialise the directory cluster, then write
 /// the parent's entry. Any post-allocation failure frees the new cluster.
 fn fat_mkdir(m: *const Mount, path: [*:0]const u8) u16 {
-    var parent: c.DirLoc = std.mem.zeroes(c.DirLoc);
+    var parent: c.DirLoc = .{};
     var leaf: [*:0]const u8 = undefined;
-    const rerr: u16 = fs_resolve.priv_resolve_parent(m, path, &parent, &leaf);
+    const rerr: u16 = fs_resolve.resolve_parent(m, path, &parent, &leaf);
     if (rerr != ok) {
         return rerr;
     }
@@ -112,37 +112,37 @@ fn fat_mkdir(m: *const Mount, path: [*:0]const u8) u16 {
     var off: u32 = 0;
     var entry: [entry_bytes]u8 = @splat(0);
     // By long name as well as by 8.3: a second `mkdir("/Reading List")` has to
-    // be refused, and the alias probe behind `priv_dir_reserve()` would
+    // be refused, and the alias probe behind `dir_reserve()` would
     // happily file a second copy as `READIN~2` if it were not.
-    if (fs_lfn_find.priv_dir_lookup_any(m, &parent, leaf, &lba, &off, &entry) == ok) {
-        return c.k_ra8_err_exists;
+    if (fs_lfn_find.dir_lookup_any(m, &parent, leaf, &lba, &off, &entry) == ok) {
+        return c.ra8_err_exists;
     }
-    var plan: c.DirInsert = std.mem.zeroes(c.DirInsert);
-    var err: u16 = fs_dir_write.priv_dir_reserve(m, &parent, leaf, &plan);
+    var plan: c.DirInsert = .{};
+    var err: u16 = fs_dir_write.dir_reserve(m, &parent, leaf, &plan);
     if (err != ok) {
         return err;
     }
     var new_cluster: u32 = 0;
-    err = fs_fat_fileio.priv_alloc_eoc_cluster(m, &new_cluster);
+    err = fs_fat_fileio.alloc_eoc_cluster(m, &new_cluster);
     if (err != ok) {
         return err;
     }
     const parent_cluster: u32 = if (parent.is_root != 0) 0 else parent.cluster;
     err = dir_cluster_init(m, new_cluster, parent_cluster);
     if (err != ok) {
-        _ = fs_free_chain.priv_free_chain(m, new_cluster);
+        _ = fs_free_chain.free_chain(m, new_cluster);
         return err;
     }
     var tmpl: [entry_bytes]u8 = @splat(0);
     tmpl[off_attr] = attr_directory;
-    fs_file.priv_entry_set_cluster_size(&tmpl, new_cluster, 0);
+    fs_file.entry_set_cluster_size(&tmpl, new_cluster, 0);
     // Same reasoning as the file case: a zero FAT date is illegal, and the
     // directory's own "." and ".." were stamped when the cluster was built,
     // so the entry in the parent must agree with them.
-    fs_time.priv_fat_entry_stamp_create(&tmpl);
-    err = fs_dir_write.priv_dir_commit(m, &plan, &tmpl, &lba, &off);
+    fs_time.fat_entry_stamp_create(&tmpl);
+    err = fs_dir_write.dir_commit(m, &plan, &tmpl, &lba, &off);
     if (err != ok) {
-        _ = fs_free_chain.priv_free_chain(m, new_cluster);
+        _ = fs_free_chain.free_chain(m, new_cluster);
         return err;
     }
     return ok;
@@ -150,13 +150,13 @@ fn fat_mkdir(m: *const Mount, path: [*:0]const u8) u16 {
 
 /// Create a directory: the guarded body of `ra8_fs_mkdir()`.
 fn mkdir_locked(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
-    const m = handle orelse return c.k_ra8_err_null_ptr;
-    const p = path orelse return c.k_ra8_err_null_ptr;
+    const m = handle orelse return c.ra8_err_null_ptr;
+    const p = path orelse return c.ra8_err_null_ptr;
     if (m.in_use == 0) {
-        return c.k_ra8_err_invalid_state;
+        return c.ra8_err_invalid_state;
     }
-    if (m.type == c.k_ra8_fs_type_exfat) {
-        return fs_exfat_dir.priv_exfat_mkdir(m, p);
+    if (m.type == c.ra8_fs_type_exfat) {
+        return fs_exfat_dir.exfat_mkdir(m, p);
     }
     return fat_mkdir(m, p);
 }
@@ -167,7 +167,7 @@ fn mkdir_locked(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
 /// A live LFN chain is always followed by its own 8.3 entry in the same
 /// directory, so nothing real is missed by skipping it.
 fn rmdir_scan_sector(m: *const Mount, buf: [*]const u8) u8 {
-    const eps: u32 = fs_prim.priv_dir_eps(m);
+    const eps: u32 = fs_prim.dir_eps(m);
     var e: u32 = 0;
     while (e < eps) : (e += 1) {
         const ent = buf + @as(usize, e) * entry_bytes;
@@ -194,12 +194,12 @@ fn rmdir_scan_sector(m: *const Mount, buf: [*]const u8) u8 {
 /// on a corrupt FAT.
 fn dir_is_empty(m: *const Mount, cluster: u32, out_empty: *u8) u16 {
     const loc: c.DirLoc = .{ .is_root = 0, .cluster = cluster };
-    var w: c.DirWalk = std.mem.zeroes(c.DirWalk);
-    fs_dir_walk.priv_dir_walk_init_loc(m, &loc, &w);
+    var w: c.DirWalk = .{};
+    fs_dir_walk.dir_walk_init_loc(m, &loc, &w);
     var eod: u8 = 0;
-    const buf: [*]u8 = fs_fat_bytes.priv_sec_walk();
+    const buf: [*]u8 = fs_fat_bytes.sec_walk();
     while (eod == 0) {
-        var err: u16 = fs_prim.priv_read_sector(m, w.cur_lba, buf);
+        var err: u16 = fs_prim.read_sector(m, w.cur_lba, buf);
         if (err != ok) {
             return err;
         }
@@ -212,7 +212,7 @@ fn dir_is_empty(m: *const Mount, cluster: u32, out_empty: *u8) u16 {
             out_empty.* = 1;
             return ok;
         }
-        err = fs_dir_walk.priv_dir_walk_next_sector(m, &w, &eod);
+        err = fs_dir_walk.dir_walk_next_sector(m, &w, &eod);
         if (err != ok) {
             return err;
         }
@@ -225,23 +225,23 @@ fn dir_is_empty(m: *const Mount, cluster: u32, out_empty: *u8) u16 {
 /// refuse the volume root, require ATTR_DIRECTORY and a real first cluster.
 fn rmdir_locate(m: *const Mount, path: [*:0]const u8, out: *c.DirTarget, out_cluster: *u32) u16 {
     var leaf: [*:0]const u8 = undefined;
-    const rerr: u16 = fs_resolve.priv_resolve_parent(m, path, &out.parent, &leaf);
+    const rerr: u16 = fs_resolve.resolve_parent(m, path, &out.parent, &leaf);
     if (rerr != ok) {
         return rerr;
     }
     if (leaf[0] == 0) {
-        return c.k_ra8_err_invalid_arg; // "/" or a trailing slash: the root itself
+        return c.ra8_err_invalid_arg; // "/" or a trailing slash: the root itself
     }
-    const err: u16 = fs_lfn_find.priv_dir_lookup_any(m, &out.parent, leaf, &out.lba, &out.off, &out.entry);
+    const err: u16 = fs_lfn_find.dir_lookup_any(m, &out.parent, leaf, &out.lba, &out.off, &out.entry);
     if (err != ok) {
         return err;
     }
     if ((out.entry[off_attr] & attr_directory) == 0) {
-        return c.k_ra8_err_invalid_arg; // a file: ra8_fs_unlink() is the verb for it
+        return c.ra8_err_invalid_arg; // a file: ra8_fs_unlink() is the verb for it
     }
-    out_cluster.* = fs_file.priv_entry_first_cluster(&out.entry);
+    out_cluster.* = fs_file.entry_first_cluster(&out.entry);
     if (out_cluster.* < first_data) {
-        return c.k_ra8_err_protocol_error; // a directory always owns a cluster
+        return c.ra8_err_protocol_error; // a directory always owns a cluster
     }
     return ok;
 }
@@ -251,7 +251,7 @@ fn rmdir_locate(m: *const Mount, path: [*:0]const u8, out: *c.DirTarget, out_clu
 /// in the parent. The emptiness proof runs before anything is freed, so a
 /// refused removal changes nothing on disk.
 fn fat_rmdir(m: *const Mount, path: [*:0]const u8) u16 {
-    var t: c.DirTarget = std.mem.zeroes(c.DirTarget);
+    var t: c.DirTarget = .{};
     var cluster: u32 = 0;
     var err: u16 = rmdir_locate(m, path, &t, &cluster);
     if (err != ok) {
@@ -262,42 +262,42 @@ fn fat_rmdir(m: *const Mount, path: [*:0]const u8) u16 {
     if (err != ok) {
         return err;
     }
-    if ((t.entry[off_attr] & c.k_ra8_fs_attr_read_only) != 0) {
-        return c.k_ra8_err_access_denied;
+    if ((t.entry[off_attr] & c.ra8_fs_attr_read_only) != 0) {
+        return c.ra8_err_access_denied;
     }
     if (empty == 0) {
-        return c.k_ra8_err_not_empty;
+        return c.ra8_err_not_empty;
     }
-    err = fs_free_chain.priv_free_chain(m, cluster);
+    err = fs_free_chain.free_chain(m, cluster);
     if (err != ok) {
         return err;
     }
-    return fs_dir_erase.priv_dir_erase_chain(m, &t.parent, t.lba, t.off, t.entry[off_name..].ptr);
+    return fs_dir_erase.dir_erase_chain(m, &t.parent, t.lba, t.off, t.entry[off_name..].ptr);
 }
 
 /// Remove an empty directory: the guarded body of `ra8_fs_rmdir()`.
 fn rmdir_locked(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
-    const m = handle orelse return c.k_ra8_err_null_ptr;
-    const p = path orelse return c.k_ra8_err_null_ptr;
+    const m = handle orelse return c.ra8_err_null_ptr;
+    const p = path orelse return c.ra8_err_null_ptr;
     if (m.in_use == 0) {
-        return c.k_ra8_err_invalid_state;
+        return c.ra8_err_invalid_state;
     }
-    if (m.type == c.k_ra8_fs_type_exfat) {
-        return fs_exfat_dir.priv_exfat_rmdir(m, p);
+    if (m.type == c.ra8_fs_type_exfat) {
+        return fs_exfat_dir.exfat_rmdir(m, p);
     }
     return fat_rmdir(m, p);
 }
 
-pub export fn ra8_fs_mkdir(handle: ?*const Mount, path: ?[*:0]const u8) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
+pub export fn ra8_fs_mkdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+    fs_lock.lock_acquire();
     const err: u16 = mkdir_locked(handle, path);
-    fs_lock.priv_lock_release();
+    fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_rmdir(handle: ?*const Mount, path: ?[*:0]const u8) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
+pub export fn ra8_fs_rmdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+    fs_lock.lock_acquire();
     const err: u16 = rmdir_locked(handle, path);
-    fs_lock.priv_lock_release();
+    fs_lock.lock_release();
     return err;
 }

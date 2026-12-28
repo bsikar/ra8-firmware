@@ -62,13 +62,13 @@ const fake_ops = Iface{ .configure = fakeConfigure, .transfer = fakeTransfer };
 
 fn bound() Dma {
     fake = .{};
-    var dma = std.mem.zeroes(Dma);
+    var dma: Dma = .{};
     std.debug.assert(abi.fw_dma_bind(&dma, &fake_ops, &fake) == ok);
     return dma;
 }
 
 test "bind rejects a null handle, a null ops struct or an incomplete ops struct" {
-    var dma = std.mem.zeroes(Dma);
+    var dma: Dma = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_dma_bind(null, &fake_ops, null));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_dma_bind(&dma, null, null));
     try std.testing.expect(!dma.bound);
@@ -81,7 +81,7 @@ test "bind rejects a null handle, a null ops struct or an incomplete ops struct"
 }
 
 test "an unbound handle refuses configure and transfer" {
-    const dma = std.mem.zeroes(Dma);
+    const dma: Dma = .{};
     try std.testing.expectEqual(err_not_initialized, abi.fw_dma_configure(&dma, 0, m2m_byte));
     var byte: u8 = 0;
     try std.testing.expectEqual(

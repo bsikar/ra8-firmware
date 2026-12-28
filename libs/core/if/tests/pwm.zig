@@ -86,7 +86,7 @@ const ops = Iface{
 
 fn bound() Pwm {
     fake = .{};
-    var pwm = std.mem.zeroes(Pwm);
+    var pwm: Pwm = .{};
     std.debug.assert(abi.fw_pwm_bind(&pwm, &ops, &fake) == ok);
     return pwm;
 }
@@ -99,7 +99,7 @@ test "bind snapshots the backend's caps" {
 
 test "bind refuses a NULL handle or ops table" {
     fake = .{};
-    var pwm = std.mem.zeroes(Pwm);
+    var pwm: Pwm = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_pwm_bind(null, &ops, &fake));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_pwm_bind(&pwm, null, &fake));
     try std.testing.expect(!pwm.bound);
@@ -108,7 +108,7 @@ test "bind refuses a NULL handle or ops table" {
 test "bind refuses any single unset op" {
     inline for (@typeInfo(Iface).@"struct".field_names) |name| {
         fake = .{};
-        var pwm = std.mem.zeroes(Pwm);
+        var pwm: Pwm = .{};
         var partial = ops;
         @field(partial, name) = null;
         try std.testing.expectEqual(err_invalid_arg, abi.fw_pwm_bind(&pwm, &partial, &fake));
@@ -117,7 +117,7 @@ test "bind refuses any single unset op" {
 }
 
 test "bind forwards a caps failure and refuses zero width or period_max" {
-    var pwm = std.mem.zeroes(Pwm);
+    var pwm: Pwm = .{};
     fake = .{ .caps_err = err_backend };
     try std.testing.expectEqual(err_backend, abi.fw_pwm_bind(&pwm, &ops, &fake));
     fake = .{};
@@ -130,7 +130,7 @@ test "bind forwards a caps failure and refuses zero width or period_max" {
 }
 
 test "a zeroed handle is an error return, not a jump through null" {
-    const pwm = std.mem.zeroes(Pwm);
+    const pwm: Pwm = .{};
     try std.testing.expectEqual(err_not_initialized, abi.fw_pwm_start(&pwm, ch0));
     try std.testing.expectEqual(err_not_initialized, abi.fw_pwm_set_duty(&pwm, ch0, 0));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_pwm_stop(null, ch0));

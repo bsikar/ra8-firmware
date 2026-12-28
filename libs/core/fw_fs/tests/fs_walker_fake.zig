@@ -19,7 +19,7 @@ pub var dir: [slots][entry_bytes]u8 = undefined;
 pub var read_error: u16 = 0;
 pub var written_index: ?u32 = null;
 pub var written_cluster: u32 = 0;
-pub var mount_store: c.FsMount = std.mem.zeroes(c.FsMount);
+pub var mount_store: c.FsMount = .{};
 
 pub var sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 pub var walk_lba: u64 = 10;
@@ -83,11 +83,11 @@ pub fn mount() *const c.FsMount {
 /// File slots currently marked in_use in the shared table.
 pub fn usedFiles() u32 {
     var n: u32 = 0;
-    for (st.s_files) |f| n += f.in_use;
+    for (st.file_slots) |f| n += f.in_use;
     return n;
 }
 
-pub fn reset(fs_type: u8) void {
+pub fn reset(fs_type: c.FsType) void {
     dir_lba_serves_sector = false;
     for (&dir) |*e| e.* = @splat(0);
     dir[0][0] = 0x81; // allocation bitmap
@@ -96,14 +96,14 @@ pub fn reset(fs_type: u8) void {
     // first_data is 1 here, so cluster = bitmap_lba + 1), plus the bitmap
     // byte length. Without them find_bitmap reads cluster 0 and
     // cluster_to_lba wraps to u64 max, overflowing the lba add.
-    std.mem.writeInt(u32, dir[0][@intCast(c.k_exfat_strm_off_clus)..][0..4], @intCast(bitmap_lba + 1), .little);
-    std.mem.writeInt(u32, dir[0][@intCast(c.k_exfat_strm_off_dlen)..][0..4], 1024, .little);
+    std.mem.writeInt(u32, dir[0][@intCast(c.exfat_strm_off_clus)..][0..4], @intCast(bitmap_lba + 1), .little);
+    std.mem.writeInt(u32, dir[0][@intCast(c.exfat_strm_off_dlen)..][0..4], 1024, .little);
     dir[1][0] = 0x82; // up-case table
     // Everything past the two system entries is end-of-directory: dir[] is a
     // mutable global, and undefined garbage read as directory entries sends a
     // real entry scan into a protocol error.
     for (dir[2..]) |*e| e.* = @splat(0);
-    mount_store = std.mem.zeroes(c.FsMount);
+    mount_store = .{};
     mount_store.in_use = 1;
     mount_store.type = fs_type;
     mount_store.bytes_per_sector = 512;
@@ -117,25 +117,25 @@ pub fn reset(fs_type: u8) void {
     // FAT32 directories root on the cluster chain (root_cluster 5), so the
     // heap start moves so cluster 5's LBA is walk_lba, where the dir buffer
     // is served. exFAT fixtures keep first_data_lba 1.
-    if (fs_type == c.k_ra8_fs_type_fat32) mount_store.first_data_lba = walk_lba - 3;
+    if (fs_type == c.ra8_fs_type_fat32) mount_store.first_data_lba = walk_lba - 3;
     mount_store.first_fat_lba = fat_lba;
     mount_store.fat_size_sectors = fat_secs;
     mount_store.num_fats = 1;
-    // A real volume size: priv_free_chain refuses to walk when the mount
+    // A real volume size: free_chain refuses to walk when the mount
     // reports zero clusters, which silently skipped chain frees in tests
     // that never set this field.
     mount_store.count_of_clusters = 4096;
-    al.priv_fat_cache_reset();
+    al.fat_cache_reset();
     // The alloc slots are keyed by mount address too, and the fake's
     // mount is one shared address: a slot a previous test left bound
     // would hand its next-free hint to this test's first allocation.
     // Reset them alongside the FAT cache, for the same reason.
-    al.priv_alloc_state_reset();
+    al.alloc_state_reset();
     mount_store.root_cluster = 5;
     // FAT12/16 root lives in the fixed region: point it at the laid sector
     // and size it to the 16 entries that sector holds. Without these the
     // walker reads LBA 0 for zero sectors and every root lookup misses.
-    if (fs_type == c.k_ra8_fs_type_fat16 or fs_type == c.k_ra8_fs_type_fat12) {
+    if (fs_type == c.ra8_fs_type_fat16 or fs_type == c.ra8_fs_type_fat12) {
         mount_store.first_root_lba = walk_lba;
         mount_store.root_entries = eps;
     }
@@ -149,10 +149,10 @@ pub fn reset(fs_type: u8) void {
     set_count = 2;
     checksum_bytes = 0;
     fat = @splat(0);
-    if (fs_type == c.k_ra8_fs_type_fat32) {
+    if (fs_type == c.ra8_fs_type_fat32) {
         fat[5] = 0xFFFF_FFF8; // the FAT32 root chain ends after its first cluster
     }
-    if (fs_type == c.k_ra8_fs_type_exfat) {
+    if (fs_type == c.ra8_fs_type_exfat) {
         // The exFAT root chain ends after its first cluster too: the real set
         // lookup walks the root's cluster chain through the FAT, and an
         // all-zero FAT never reports end-of-chain, so the walk exhausts its
@@ -211,14 +211,14 @@ pub fn lay83(at: usize, sfn11: *const [11]u8, attr: u8, first_cluster: u32) void
 /// archive attribute. What a mounted FAT directory actually looks like.
 pub fn layLongName(name: []const u8, comptime sfn11: *const [11]u8, at: usize) void {
     const lf = @import("fw_fs").lfn;
-    const csum = lf.priv_sfn_checksum(sfn11);
+    const csum = lf.sfn_checksum(sfn11);
     const groups: u32 = @intCast((name.len + 12) / 13);
     var units: [247]u16 = @splat(0);
     for (name, 0..) |ch, i| units[i] = ch;
     var g: u32 = 0;
     while (g < groups) : (g += 1) {
         var ent: [32]u8 = @splat(0);
-        lf.priv_lfn_fill_slot(&ent, &units, @intCast(name.len), groups - g, @intFromBool(g == 0), csum);
+        lf.lfn_fill_slot(&ent, &units, @intCast(name.len), groups - g, g == 0, csum);
         @memcpy(sector[at + g * 32 ..][0..32], &ent);
     }
     @memcpy(sector[at + groups * 32 ..][0..11], sfn11);
@@ -229,7 +229,7 @@ pub fn layLongName(name: []const u8, comptime sfn11: *const [11]u8, at: usize) v
 /// directly (`fat[cluster]`), so entry `i` lands at byte `i * entry_size`.
 fn fatToSector(buf: [*]u8) void {
     const t = mount_store.type;
-    if (t == c.k_ra8_fs_type_fat12) {
+    if (t == c.ra8_fs_type_fat12) {
         for (fat, 0..) |v, i| {
             const off = i + i / 2;
             if (i % 2 == 0) {
@@ -242,7 +242,7 @@ fn fatToSector(buf: [*]u8) void {
         }
         return;
     }
-    const esz: usize = if (t == c.k_ra8_fs_type_fat16) 2 else 4;
+    const esz: usize = if (t == c.ra8_fs_type_fat16) 2 else 4;
     for (fat, 0..) |v, i| {
         const at = i * esz;
         buf[at] = @truncate(v);
@@ -257,7 +257,7 @@ fn fatToSector(buf: [*]u8) void {
 /// The write side of the same mapping: parse a FAT sector back into the array.
 fn fatFromSector(buf: [*]u8) void {
     const t = mount_store.type;
-    if (t == c.k_ra8_fs_type_fat12) {
+    if (t == c.ra8_fs_type_fat12) {
         for (0..fat.len) |i| {
             const off = i + i / 2;
             const raw: u16 = @as(u16, buf[off]) | (@as(u16, buf[off + 1]) << 8);
@@ -265,7 +265,7 @@ fn fatFromSector(buf: [*]u8) void {
         }
         return;
     }
-    const esz: usize = if (t == c.k_ra8_fs_type_fat16) 2 else 4;
+    const esz: usize = if (t == c.ra8_fs_type_fat16) 2 else 4;
     for (0..fat.len) |i| {
         const at = i * esz;
         var v: u32 = @as(u32, buf[at]) | (@as(u32, buf[at + 1]) << 8);
@@ -285,13 +285,13 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callco
         return 0;
     }
     if (lba == dir_lba) {
-        if (dir_lba_serves_sector and mount_store.type != c.k_ra8_fs_type_exfat) {
+        if (dir_lba_serves_sector and mount_store.type != c.ra8_fs_type_exfat) {
             std.mem.copyForwards(u8, buf[0..512], @as([*]const u8, sector)[0..512]);
         } else {
             for (0..slots) |i| {
                 @memcpy(buf[i * entry_bytes ..][0..entry_bytes], &dir[i]);
             }
-            const filler: u8 = if (mount_store.type == c.k_ra8_fs_type_exfat) 0x00 else 0x85;
+            const filler: u8 = if (mount_store.type == c.ra8_fs_type_exfat) 0x00 else 0x85;
             for (slots..eps) |i| {
                 buf[i * entry_bytes ..][0..entry_bytes].* = @splat(filler);
             }
@@ -323,7 +323,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
     if (sector_write_err != 0) return sector_write_err;
     // Round-trip dir-sector writes into the laid sector so erase and
     // rollback asserts observe real state.
-    if (lba == dir_lba and dir_lba_serves_sector and mount_store.type != c.k_ra8_fs_type_exfat) {
+    if (lba == dir_lba and dir_lba_serves_sector and mount_store.type != c.ra8_fs_type_exfat) {
         std.mem.copyForwards(u8, sector[0..512], @as([*]const u8, buf)[0..512]);
     } else if (lba == dir_lba) {
         // Dir writes round-trip into the served slots: the read path serves
@@ -336,7 +336,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
     return 0;
 }
 
-fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
+fn lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';

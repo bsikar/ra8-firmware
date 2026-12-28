@@ -2,37 +2,37 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GPT partition locators for the mount path: find the volume to mount on a
-//! GPT disk (`priv_gpt_locate_volume`) or a chosen entry
-//! (`priv_gpt_locate_partition`).
+//! GPT disk (`gpt_locate_volume`) or a chosen entry
+//! (`gpt_locate_partition`).
 //!
 //! The header at LBA 1 must carry "EFI PART", a non-zero entry-array LBA and
 //! the standard 128-byte entry size. The volume scan prefers the first Basic
 //! Data entry and falls back to the first used one. Sectors are read into
-//! `g_fs_scratch`, so callers re-read their own sector afterwards.
+//! `fs_scratch`, so callers re-read their own sector afterwards.
 //!
-//! Bounded loops: the entry walk stops at `k_gpt_entry_scan_max` (the UEFI
+//! Bounded loops: the entry walk stops at `gpt_entry_scan_max` (the UEFI
 //! minimum array size), whatever the header claims.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
 const Mount = c.FsMount;
-pub const ok: u16 = c.k_ra8_ok;
-pub const err_not_found: u16 = c.k_ra8_err_not_found;
-pub const err_not_supported: u16 = c.k_ra8_err_not_supported;
-pub const err_out_of_range: u16 = c.k_ra8_err_out_of_range;
-pub const err_validation: u16 = c.k_ra8_err_validation_failed;
+pub const ok: u16 = c.ra8_ok;
+pub const err_not_found: u16 = c.ra8_err_not_found;
+pub const err_not_supported: u16 = c.ra8_err_not_supported;
+pub const err_out_of_range: u16 = c.ra8_err_out_of_range;
+pub const err_validation: u16 = c.ra8_err_validation_failed;
 
-pub const header_lba: u64 = c.k_gpt_header_lba;
-pub const entry_bytes: u32 = c.k_gpt_entry_bytes;
-pub const scan_max: u32 = c.k_gpt_entry_scan_max;
-const off_entry_lba: usize = c.k_gpt_off_entry_lba;
-const off_entry_count: usize = c.k_gpt_off_entry_count;
-const off_entry_size: usize = c.k_gpt_off_entry_size;
-const off_first_lba: usize = c.k_gpt_entry_off_first_lba;
-const guid_len: usize = c.k_gpt_guid_len;
+pub const header_lba: u64 = c.gpt_header_lba;
+pub const entry_bytes: u32 = c.gpt_entry_bytes;
+pub const scan_max: u32 = c.gpt_entry_scan_max;
+const off_entry_lba: usize = c.gpt_off_entry_lba;
+const off_entry_count: usize = c.gpt_off_entry_count;
+const off_entry_size: usize = c.gpt_off_entry_size;
+const off_first_lba: usize = c.gpt_entry_off_first_lba;
+const guid_len: usize = c.gpt_guid_len;
 
 pub const signature = "EFI PART";
 
@@ -45,8 +45,8 @@ pub const basic_data_guid = [16]u8{
 
 const Geom = struct { entry_lba: u64, count: u32 };
 
-fn scratch() *[c.k_ra8_fs_sector_max]u8 {
-    return &fs_fat_state.g_fs_scratch;
+fn scratch() *[c.ra8_fs_sector_max]u8 {
+    return &fs_fat_state.fs_scratch;
 }
 
 fn rd(comptime T: type, buf: []const u8, off: usize) T {
@@ -63,7 +63,7 @@ fn isUsed(entry: []const u8) bool {
 
 fn readGeom(m: *const Mount, out: *Geom) u16 {
     const s = scratch();
-    const err = fs_prim.priv_read_sector(m, header_lba, s);
+    const err = fs_prim.read_sector(m, header_lba, s);
     if (err != ok) return err;
     if (!std.mem.eql(u8, s[0..signature.len], signature)) return err_validation;
     const entry_lba = rd(u64, s, off_entry_lba);
@@ -74,7 +74,7 @@ fn readGeom(m: *const Mount, out: *Geom) u16 {
 }
 
 fn scanEntries(m: *const Mount, g: Geom, out_base: *u64) u16 {
-    const eps = fs_prim.priv_bps(m) / entry_bytes;
+    const eps = fs_prim.bps(m) / entry_bytes;
     const s = scratch();
     var basic: u64 = 0;
     var any: u64 = 0;
@@ -82,7 +82,7 @@ fn scanEntries(m: *const Mount, g: Geom, out_base: *u64) u16 {
     while (i < g.count) : (i += 1) {
         const off = (i % eps) * entry_bytes;
         if (off == 0) {
-            const err = fs_prim.priv_read_sector(m, g.entry_lba + i / eps, s);
+            const err = fs_prim.read_sector(m, g.entry_lba + i / eps, s);
             if (err != ok) return err;
         }
         const entry = s[off..][0..entry_bytes];
@@ -98,21 +98,21 @@ fn scanEntries(m: *const Mount, g: Geom, out_base: *u64) u16 {
     return ok;
 }
 
-pub fn priv_gpt_locate_volume(m: *const Mount, out_base: *u64) callconv(.c) u16 {
+pub fn gpt_locate_volume(m: *const Mount, out_base: *u64) u16 {
     var g: Geom = undefined;
     const err = readGeom(m, &g);
     if (err != ok) return err;
     return scanEntries(m, g, out_base);
 }
 
-pub fn priv_gpt_locate_partition(m: *const Mount, index: u8, out_base: *u64) callconv(.c) u16 {
+pub fn gpt_locate_partition(m: *const Mount, index: u8, out_base: *u64) u16 {
     var g: Geom = undefined;
     const err = readGeom(m, &g);
     if (err != ok) return err;
     if (index >= g.count) return err_out_of_range;
-    const eps = fs_prim.priv_bps(m) / entry_bytes;
+    const eps = fs_prim.bps(m) / entry_bytes;
     const s = scratch();
-    const rerr = fs_prim.priv_read_sector(m, g.entry_lba + index / eps, s);
+    const rerr = fs_prim.read_sector(m, g.entry_lba + index / eps, s);
     if (rerr != ok) return rerr;
     const entry = s[(index % eps) * entry_bytes ..][0..entry_bytes];
     if (!isUsed(entry)) return err_not_found;

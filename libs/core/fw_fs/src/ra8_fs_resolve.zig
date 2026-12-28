@@ -4,31 +4,31 @@
 //! FAT path resolution: parent and directory lookup.
 //!
 //! (itself split out of the old
-//! sibling Zig modules). `priv_resolve_parent` splits a caller path into a
-//! parent directory location plus a leaf name; `priv_resolve_dir` resolves a
+//! sibling modules). `resolve_parent` splits a caller path into a
+//! parent directory location plus a leaf name; `resolve_dir` resolves a
 //! path to an existing directory. Both descend component by component: each
 //! component is looked up, required to carry the directory attribute, and
 //! turned into the next location through its first cluster.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_file = @import("ra8_fs_file.zig");
 const fs_lfn_find = @import("ra8_fs_lfn_find.zig");
 
 const Mount = c.FsMount;
 const DirLoc = c.DirLoc;
-const ok: u16 = c.k_ra8_ok;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_protocol_error: u16 = c.k_ra8_err_protocol_error;
+const ok: u16 = c.ra8_ok;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_protocol_error: u16 = c.ra8_err_protocol_error;
 
-const entry_bytes: usize = @intCast(c.k_ra8_fs_dir_entry_bytes);
-const off_attr: usize = @intCast(c.k_dir_off_attr);
-const first_data: u32 = @intCast(c.k_cluster_first_data);
-const attr_directory: u8 = @intCast(c.k_ra8_fs_attr_directory);
-const lfn_cap: u32 = @intCast(c.k_lfn_utf8_cap);
+const entry_bytes: usize = @intCast(c.ra8_fs_dir_entry_bytes);
+const off_attr: usize = @intCast(c.dir_off_attr);
+const first_data: u32 = @intCast(c.cluster_first_data);
+const attr_directory: u8 = @intCast(c.ra8_fs_attr_directory);
+const lfn_cap: u32 = @intCast(c.lfn_utf8_cap);
 
 /// Max nested directory components per path (was the file-local enum in the
-/// pre-port sibling Zig modules; the resolver owns the bound now).
+/// pre-port sibling modules; the resolver owns the bound now).
 const path_max_depth: u32 = 32;
 
 /// Descend into the named directory component within `cur`.
@@ -38,7 +38,7 @@ const path_max_depth: u32 = 32;
 /// returns its first cluster as a subdirectory location.
 ///
 /// The component-length bound is a byte bound against `lfn_cap`: the unit
-/// limit lives in `priv_name_classify`, and bounding bytes by the unit cap
+/// limit lives in `name_classify`, and bounding bytes by the unit cap
 /// would refuse a perfectly storable name three characters into a Cyrillic
 /// directory.
 fn enterSubdir(m: *const Mount, cur: *const DirLoc, comp: [*:0]const u8, len: u32, out: *DirLoc) u16 {
@@ -53,14 +53,14 @@ fn enterSubdir(m: *const Mount, cur: *const DirLoc, comp: [*:0]const u8, len: u3
     var lba: u64 = 0;
     var off: u32 = 0;
     var entry: [entry_bytes]u8 = @splat(0);
-    const err = fs_lfn_find.priv_dir_lookup_any(m, cur, @ptrCast(&namebuf), &lba, &off, &entry);
+    const err = fs_lfn_find.dir_lookup_any(m, cur, @ptrCast(&namebuf), &lba, &off, &entry);
     if (err != ok) {
         return err;
     }
     if ((entry[off_attr] & attr_directory) == 0) {
         return err_invalid_arg;
     }
-    const cl = fs_file.priv_entry_first_cluster(&entry);
+    const cl = fs_file.entry_first_cluster(&entry);
     if (cl < first_data) {
         return err_protocol_error;
     }
@@ -69,10 +69,10 @@ fn enterSubdir(m: *const Mount, cur: *const DirLoc, comp: [*:0]const u8, len: u3
     return ok;
 }
 
-pub fn priv_resolve_parent(m: *const Mount, path: [*:0]const u8, out_parent: *DirLoc, out_leaf: *[*:0]const u8) callconv(.c) u16 {
+pub fn resolve_parent(m: *const Mount, path: [*:0]const u8, out_parent: *DirLoc, out_leaf: *[*:0]const u8) u16 {
     var i: usize = 0;
     while (path[i] == '/') i += 1;
-    var cur = std.mem.zeroes(DirLoc);
+    var cur: DirLoc = .{};
     cur.is_root = 1;
     var depth: u32 = 0;
     while (depth < path_max_depth) : (depth += 1) {
@@ -83,7 +83,7 @@ pub fn priv_resolve_parent(m: *const Mount, path: [*:0]const u8, out_parent: *Di
             out_leaf.* = path + i;
             return ok;
         }
-        var next = std.mem.zeroes(DirLoc);
+        var next: DirLoc = .{};
         const err = enterSubdir(m, &cur, path + i, @intCast(elen), &next);
         if (err != ok) {
             return err;
@@ -95,7 +95,7 @@ pub fn priv_resolve_parent(m: *const Mount, path: [*:0]const u8, out_parent: *Di
     return err_invalid_arg; // deeper than path_max_depth
 }
 
-pub fn priv_resolve_dir(m: *const Mount, path: [*:0]const u8, out: *DirLoc) callconv(.c) u16 {
+pub fn resolve_dir(m: *const Mount, path: [*:0]const u8, out: *DirLoc) u16 {
     var i: usize = 0;
     while (path[i] == '/') i += 1;
     if (path[i] == 0) {
@@ -103,9 +103,9 @@ pub fn priv_resolve_dir(m: *const Mount, path: [*:0]const u8, out: *DirLoc) call
         out.cluster = 0;
         return ok;
     }
-    var parent = std.mem.zeroes(DirLoc);
+    var parent: DirLoc = .{};
     var leaf: [*:0]const u8 = undefined;
-    const err = priv_resolve_parent(m, path, &parent, &leaf);
+    const err = resolve_parent(m, path, &parent, &leaf);
     if (err != ok) {
         return err;
     }

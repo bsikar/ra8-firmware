@@ -4,7 +4,7 @@
 //! Exported ABI of `ra8_io_fsfmt` (RA8FW-738): the format registry, its
 //! register-time contract checks, and the built-in FAT and exFAT formats,
 //! whose operations are thin wrappers over the fw_fs facade. Replaces
-//! ra8_io_fsfmt.c, which is deleted. fw_fs is reached as externs with
+//! ra8_io_fsfmt, which is deleted. fw_fs is reached as externs with
 //! opaque handles, so ra8_io still does not import it.
 
 const std = @import("std");
@@ -22,12 +22,12 @@ const err_invalid_arg = ns.err_invalid_arg;
 const err_not_found = ns.err_not_found;
 const err_null_ptr = ns.err_null_ptr;
 
-/// k_ra8_io_fsfmt_max and the per-format name limits (ra8_io_fsfmt.h).
+/// ra8_io_fsfmt_max and the per-format name limits (ra8_io_fsfmt).
 pub const max_formats: usize = 8;
 pub const fat_max_name_utf8: u16 = 741;
 pub const exfat_max_name_utf8: u16 = 192;
 
-/// ra8_fs_type_t values (ra8_fs_types.h).
+/// ra8_fs_type_t values (ra8_fs_types).
 pub const fs_type_unknown: i32 = 0;
 pub const fs_type_fat12: i32 = 12;
 pub const fs_type_fat16: i32 = 16;

@@ -8,8 +8,8 @@ const fs = @import("fw_fs");
 const attr = fs.attr;
 const fake = @import("fs_walker_fake.zig");
 
-const fat16: u8 = fs.c.k_ra8_fs_type_fat16;
-const exfat: u8 = fs.c.k_ra8_fs_type_exfat;
+const fat16 = fs.c.FsType.fat16;
+const exfat = fs.c.FsType.exfat;
 
 /// Stage a real File+Stream+Name set for `name` in root slots 2..4, with the
 /// real set checksum stamped over the three entries.
@@ -27,11 +27,11 @@ fn stageSet(name: []const u8, file_attr: u8, first: u32, dlen: u64) void {
     for (name, 0..) |ch, i| fake.dir[4][2 + i * 2] = ch;
     fake.dir[4][2 + name.len * 2] = 0xFF;
     fake.dir[4][3 + name.len * 2] = 0xFF;
-    _ = fs.exfat_write.priv_exfat_set_checksum(@ptrCast(&fake.dir[2]), 96);
+    _ = fs.exfat_write.exfat_set_checksum(@ptrCast(&fake.dir[2]), 96);
 }
-const read_only: u8 = fs.c.k_ra8_fs_attr_read_only;
-const hidden: u8 = fs.c.k_ra8_fs_attr_hidden;
-const archive: u8 = fs.c.k_ra8_fs_attr_archive;
+const read_only: u8 = fs.c.ra8_fs_attr_read_only;
+const hidden: u8 = fs.c.ra8_fs_attr_hidden;
+const archive: u8 = fs.c.ra8_fs_attr_archive;
 
 fn setAttr(path: ?[*:0]const u8, set: u8, clear: u8) u16 {
     return attr.ra8_fs_set_attr(fake.mount(), path, set, clear);
@@ -95,7 +95,7 @@ test "exFAT patches FileAttributes and refreshes the set checksum" {
     var probe: [96]u8 = undefined;
     @memcpy(&probe, @as([*]const u8, @ptrCast(&fake.dir[2]))[0..96]);
     std.mem.writeInt(u16, probe[attr.off_csum..][0..2], 0, .little);
-    const csum = fs.exfat_write.priv_exfat_set_checksum(@ptrCast(&probe), 96);
+    const csum = fs.exfat_write.exfat_set_checksum(@ptrCast(&probe), 96);
     try std.testing.expectEqual(csum, std.mem.readInt(u16, fake.dir[2][attr.off_csum..][0..2], .little));
     try std.testing.expectEqual(@as(u8, 0xC0), fake.dir[3][0]); // stream entry untouched
 }

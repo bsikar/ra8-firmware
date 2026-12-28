@@ -88,13 +88,13 @@ const fake_ops = Iface{ .configure = fakeConfigure, .write = fakeWrite, .read = 
 
 fn bound() Uart {
     fake = .{};
-    var uart = std.mem.zeroes(Uart);
+    var uart: Uart = .{};
     std.debug.assert(abi.fw_uart_bind(&uart, &fake_ops, &fake) == ok);
     return uart;
 }
 
 test "bind rejects a null handle, a null ops struct or an incomplete ops struct" {
-    var uart = std.mem.zeroes(Uart);
+    var uart: Uart = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_uart_bind(null, &fake_ops, null));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_uart_bind(&uart, null, null));
     try std.testing.expect(!uart.bound);
@@ -109,7 +109,7 @@ test "bind rejects a null handle, a null ops struct or an incomplete ops struct"
 }
 
 test "an unbound handle refuses configure, write and read" {
-    const uart = std.mem.zeroes(Uart);
+    const uart: Uart = .{};
     try std.testing.expectEqual(err_not_initialized, abi.fw_uart_configure(&uart, 0, line_115200));
     var byte: u8 = 0;
     try std.testing.expectEqual(

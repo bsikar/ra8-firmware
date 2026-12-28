@@ -10,20 +10,20 @@ const std = @import("std");
 
 const tag = "ra8_io_blockdev_usbmsc";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_not_supported: u16 = 0x107;
 pub const err_out_of_range: u16 = 0x208;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_io_blockdev.h: k_ra8_io_block_size_bytes, k_ra8_io_erase_value_zero.
+/// ra8_io_blockdev: ra8_io_block_size_bytes, ra8_io_erase_value_zero.
 pub const block_bytes: u32 = 512;
 pub const erase_value_zero: u8 = 0x00;
 /// One logical block per erase unit.
 pub const erase_unit_blocks: u32 = 1;
-/// k_ra8_io_usbmsc_max_transfer_blocks: the READ(10)/WRITE(10) ceiling.
+/// ra8_io_usbmsc_max_transfer_blocks: the READ(10)/WRITE(10) ceiling.
 pub const max_transfer_blocks: u32 = 65535;
-/// ra8_usb_hmsc.h: k_ra8_hmsc_max_lun.
+/// ra8_usb_hmsc: ra8_hmsc_max_lun.
 pub const max_lun: u8 = 4;
 
 const bd_if = @import("fw_if").blockdev;
@@ -32,7 +32,7 @@ pub const Caps = bd_if.Caps;
 pub const Iface = bd_if.Iface;
 pub const Bd = bd_if.Device;
 
-/// ra8_io_blockdev_usbmsc_state_t (ra8_io_blockdev_usbmsc.h).
+/// ra8_io_blockdev_usbmsc_state_t (ra8_io_blockdev_usbmsc).
 pub const State = extern struct {
     lun: u8,
 };

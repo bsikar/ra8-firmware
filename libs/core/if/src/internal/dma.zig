@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_dma.h`: the `fw_dma` facade exported to C.
+//! Pure-Zig interface facade for `fw_dma`: the `fw_dma` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_dma_iface_t`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Channel indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
-//! `k_ra8_err_not_found` for one it does not carry. The channel description
+//! `err_not_found` for one it does not carry. The channel description
 //! and the transfer shape are what the membrane refuses on its own account:
 //! a zeroed `fw_dma_config_t` is the shape a caller gets by forgetting to
 //! fill one in, and a DMA unit the pointers are not aligned to is a transfer
@@ -39,8 +39,8 @@ pub const Width = struct {
 
 /// `fw_dma_config_t`: direction and unit width.
 pub const Config = extern struct {
-    direction: u8,
-    width: u8,
+    direction: u8 = 0,
+    width: u8 = 0,
 };
 
 /// `fw_dma_iface_t`: the narrow ops struct a chip-and-board binding fills.
@@ -51,9 +51,9 @@ pub const Iface = extern struct {
 
 /// `fw_dma_t`: the caller-owned binding handle.
 pub const Dma = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    bound: bool = false,
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C

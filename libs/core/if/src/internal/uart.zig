@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_uart.h`: the `fw_uart` facade exported to C.
+//! Pure-Zig interface facade for `fw_uart`: the `fw_uart` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_uart_iface_t`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. UART indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
-//! `k_ra8_err_not_found` for one it does not carry. The line description is
+//! `err_not_found` for one it does not carry. The line description is
 //! the one thing the membrane refuses on its own account: a zero baud is not
 //! a baud rate, and a zeroed `fw_uart_config_t` is the shape a caller gets by
 //! forgetting to fill one in.
@@ -43,10 +43,10 @@ pub const StopBits = struct {
 
 /// `fw_uart_config_t`: baud, width, parity and stop bits.
 pub const Config = extern struct {
-    baud: u32,
-    data_bits: u8,
-    parity: u8,
-    stop_bits: u8,
+    baud: u32 = 0,
+    data_bits: u8 = 0,
+    parity: u8 = 0,
+    stop_bits: u8 = 0,
 };
 
 /// `fw_uart_iface_t`: the narrow ops struct a chip-and-board binding fills.
@@ -58,9 +58,9 @@ pub const Iface = extern struct {
 
 /// `fw_uart_t`: the caller-owned binding handle.
 pub const Uart = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    bound: bool = false,
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C

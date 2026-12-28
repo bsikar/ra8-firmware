@@ -5,7 +5,7 @@
 //! in simple-SPI mode (SCI0..SCI9) behind the ra8_io SPI bus vtable. Each
 //! trampoline forwards to the unmodified ra8_sci_spi_* driver with the
 //! channel carried in ctx. SCI SPI frames are 8-bit only. Replaces
-//! ra8_io_spi_bus_sci_spi.c, which is deleted. Iface and Bus come from the
+//! ra8_io_spi_bus_sci_spi, which is deleted. Iface and Bus come from the
 //! SPI_B unit so there is one Zig mirror of the C vtable.
 
 const spib = @import("ra8_io_types.zig").spi;
@@ -15,15 +15,15 @@ const channelOf = spib.channelOf;
 
 const tag = "ra8_io_spi_bus_sci_spi";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_not_supported: u16 = 0x107;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_sci_regs.h: k_ra8_sci_channel_count (SCI0..SCI9).
+/// ra8_sci_regs: ra8_sci_channel_count (SCI0..SCI9).
 pub const channel_count: u8 = 10;
-/// ra8_spi.h: k_ra8_spi_width_8, the only frame width SCI SPI carries.
+/// ra8_spi: ra8_spi_width_8, the only frame width SCI SPI carries.
 pub const width_8: u8 = 7;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;

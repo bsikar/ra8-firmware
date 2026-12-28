@@ -10,12 +10,12 @@
 //! the chain cluster by cluster with its own forward waypoint, patches the
 //! on-disk dir entry with the new cluster and size, and refuses a write
 //! that would push a FAT file past the 4 GiB `DIR_FileSize` ceiling.
-//! `priv_alloc_eoc_cluster` and `priv_write_into_sector` live here too:
+//! `alloc_eoc_cluster` and `write_into_sector` live here too:
 //! every other port that grows a chain or does a read-modify-write reaches
 //! them through these exports.
 
 const std = @import("std");
-const c = @import("fs_api.zig");
+const c = @import("standalone_fs_types.zig");
 const fs_exfat_stream = @import("ra8_fs_exfat_stream.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
@@ -28,32 +28,32 @@ const fs_time = @import("ra8_fs_time.zig");
 const Mount = c.FsMount;
 pub const File = c.FsFile;
 const Mode = c.FsMode;
-const ok: u16 = c.k_ra8_ok;
-const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
-const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
-const err_invalid_size: u16 = c.k_ra8_err_invalid_size;
+const ok: u16 = c.ra8_ok;
+const err_null_ptr: u16 = c.ra8_err_null_ptr;
+const err_invalid_state: u16 = c.ra8_err_invalid_state;
+const err_invalid_size: u16 = c.ra8_err_invalid_size;
 
-const first_data: u32 = @intCast(c.k_cluster_first_data);
-const max_file_bytes: u64 = @intCast(c.k_ra8_fs_fat_max_file_bytes);
-const type_exfat = c.k_ra8_fs_type_exfat;
-const mode_read = c.k_ra8_fs_mode_read;
-const mode_write = c.k_ra8_fs_mode_write;
-const attr_archive: u8 = @intCast(c.k_ra8_fs_attr_archive);
+const first_data: u32 = @intCast(c.cluster_first_data);
+const max_file_bytes: u64 = @intCast(c.ra8_fs_fat_max_file_bytes);
+const type_exfat = c.ra8_fs_type_exfat;
+const mode_read = c.ra8_fs_mode_read;
+const mode_write = c.ra8_fs_mode_write;
+const attr_archive: u8 = @intCast(c.ra8_fs_attr_archive);
 
 /// Walk `n` clusters forward from `start` along the FAT chain. The read
 /// path uses this to position to the cluster covering `file->offset`; it
 /// stops early on EOC and reports where it got to.
-pub fn internal_skip_clusters(m: *const Mount, start: u32, n: u32, out: *u32) callconv(.c) u16 {
+pub fn skip_clusters(m: *const Mount, start: u32, n: u32, out: *u32) u16 {
     if (n > m.count_of_clusters) return err_invalid_state;
     var cur = start;
     var i: u32 = 0;
     while (i < n) : (i += 1) {
         var next: u32 = 0;
-        const e = fs_fat_entry.priv_fat_get(m, cur, &next);
+        const e = fs_fat_entry.fat_get(m, cur, &next);
         if (e != ok) {
             return e;
         }
-        if (fs_prim.priv_is_eoc(m, next) != 0) {
+        if (fs_prim.is_eoc(m, next)) {
             out.* = cur;
             return err_invalid_state;
         }
@@ -77,10 +77,10 @@ pub fn internal_skip_clusters(m: *const Mount, start: u32, n: u32, out: *u32) ca
 /// ahead of it; a backward seek re-walks from the head. exFAT contiguous
 /// files (`no_fat_chain`) have no valid FAT chain at all: the clusters are
 /// sequential from the first one.
-pub fn internal_read_one_chunk(file: *File, buf: [*]u8, remaining: u32, out_take: *u32) callconv(.c) u16 {
+pub fn read_one_chunk(file: *File, buf: [*]u8, remaining: u32, out_take: *u32) u16 {
     const m = file.mount orelse return err_invalid_state;
-    const cluster_bytes = fs_prim.priv_cluster_bytes(m);
-    const bps = fs_prim.priv_bps(m);
+    const cluster_bytes = fs_prim.cluster_bytes(m);
+    const bps = fs_prim.bps(m);
     if (cluster_bytes == 0 or bps == 0) return err_invalid_state;
     const cluster_idx64 = file.offset / cluster_bytes;
     if (cluster_idx64 > std.math.maxInt(u32)) return err_invalid_size;
@@ -95,7 +95,7 @@ pub fn internal_read_one_chunk(file: *File, buf: [*]u8, remaining: u32, out_take
             walk_from = file.walk_cache_cluster;
             walk_n = cluster_idx_now - file.walk_cache_idx;
         }
-        const werr = internal_skip_clusters(m, walk_from, walk_n, &target);
+        const werr = skip_clusters(m, walk_from, walk_n, &target);
         if (werr != ok) {
             return werr;
         }
@@ -106,9 +106,9 @@ pub fn internal_read_one_chunk(file: *File, buf: [*]u8, remaining: u32, out_take
     const off_in_cluster: u32 = @intCast(file.offset % cluster_bytes);
     const sector_in_cluster = off_in_cluster / bps;
     const off_in_sector = off_in_cluster % bps;
-    const lba = fs_fat_entry.priv_cluster_to_lba(m, file.cur_cluster) + @as(u64, sector_in_cluster);
-    const sec = fs_fat_bytes.priv_sec_io();
-    const err = fs_prim.priv_read_sector(m, lba, sec);
+    const lba = fs_fat_entry.cluster_to_lba(m, file.cur_cluster) + @as(u64, sector_in_cluster);
+    const sec = fs_fat_bytes.sec_io();
+    const err = fs_prim.read_sector(m, lba, sec);
     if (err != ok) {
         return err;
     }
@@ -116,7 +116,7 @@ pub fn internal_read_one_chunk(file: *File, buf: [*]u8, remaining: u32, out_take
     if (take > remaining) {
         take = remaining;
     }
-    fs_prim.priv_byte_copy(buf, sec + off_in_sector, take);
+    fs_prim.byte_copy(buf, sec + off_in_sector, take);
     out_take.* = take;
     return ok;
 }
@@ -128,7 +128,7 @@ pub fn internal_read_one_chunk(file: *File, buf: [*]u8, remaining: u32, out_take
 /// serving them raw would hand a caller another file's data. A FAT handle
 /// has no such split -- `DIR_FileSize` IS the written length -- so it takes
 /// the same path with the two bounds equal and never reaches the hole arm.
-pub fn internal_read_span(file: *File, buf: [*]u8, remaining: u32, out_take: *u32) callconv(.c) u16 {
+pub fn read_span(file: *File, buf: [*]u8, remaining: u32, out_take: *u32) u16 {
     const m = file.mount orelse return err_invalid_state;
     const valid: u64 = if (m.type == type_exfat) file.valid_bytes else file.size_bytes;
     if (file.offset >= valid) {
@@ -144,13 +144,13 @@ pub fn internal_read_span(file: *File, buf: [*]u8, remaining: u32, out_take: *u3
     if (want > cap) {
         want = @intCast(cap);
     }
-    return internal_read_one_chunk(file, buf, want, out_take);
+    return read_one_chunk(file, buf, want, out_take);
 }
 
 /// Read bytes -- the guarded body of `ra8_fs_read`. Loops on
-/// `internal_read_span`, advancing the offset after each chunk; stops at
+/// `read_span`, advancing the offset after each chunk; stops at
 /// EOF or when `max_len` is met.
-pub fn internal_read_locked(file_opt: ?*File, buf_opt: ?[*]u8, max_len: u32, got_len_opt: ?*u32) callconv(.c) u16 {
+pub fn read_locked(file_opt: ?*File, buf_opt: ?[*]u8, max_len: u32, got_len_opt: ?*u32) u16 {
     const file = file_opt orelse return err_null_ptr;
     const buf = buf_opt orelse return err_null_ptr;
     const got_len = got_len_opt orelse return err_null_ptr;
@@ -169,7 +169,7 @@ pub fn internal_read_locked(file_opt: ?*File, buf_opt: ?[*]u8, max_len: u32, got
     var produced: u32 = 0;
     while (remaining > 0) {
         var take: u32 = 0;
-        const err = internal_read_span(file, buf + produced, remaining, &take);
+        const err = read_span(file, buf + produced, remaining, &take);
         if (err != ok) {
             return err;
         }
@@ -184,34 +184,34 @@ pub fn internal_read_locked(file_opt: ?*File, buf_opt: ?[*]u8, max_len: u32, got
 /// Allocate one cluster and point it at EOC in one step: the primitive
 /// every chain-growth caller uses, so a new cluster can never be left
 /// dangling with no end-of-chain marker.
-pub fn priv_alloc_eoc_cluster(m: *const Mount, out_c: *u32) callconv(.c) u16 {
-    const err = fs_fat_core.priv_alloc_cluster(m, out_c);
+pub fn alloc_eoc_cluster(m: *const Mount, out_c: *u32) u16 {
+    const err = fs_fat_core.alloc_cluster(m, out_c);
     if (err != ok) {
         return err;
     }
-    return fs_fat_entry.priv_fat_set(m, out_c.*, fs_fat_core.priv_eoc_write(m));
+    return fs_fat_entry.fat_set(m, out_c.*, fs_fat_core.eoc_write(m));
 }
 
 /// Walk to cluster index `idx` from `start`, growing the chain as needed:
-/// like `internal_skip_clusters`, but extends the chain with fresh EOC
+/// like `skip_clusters`, but extends the chain with fresh EOC
 /// clusters when EOC is met before `idx` is reached. On failure the FAT may
 /// already carry part of the extension.
-pub fn internal_walk_grow(m: *const Mount, start: u32, idx: u32, out_cluster: *u32) callconv(.c) u16 {
+pub fn walk_grow(m: *const Mount, start: u32, idx: u32, out_cluster: *u32) u16 {
     var cur = start;
     var i: u32 = 0;
     while (i < idx) : (i += 1) {
         var next: u32 = 0;
-        var err = fs_fat_entry.priv_fat_get(m, cur, &next);
+        var err = fs_fat_entry.fat_get(m, cur, &next);
         if (err != ok) {
             return err;
         }
-        if (fs_prim.priv_is_eoc(m, next) != 0) {
+        if (fs_prim.is_eoc(m, next)) {
             var newc: u32 = 0;
-            err = priv_alloc_eoc_cluster(m, &newc);
+            err = alloc_eoc_cluster(m, &newc);
             if (err != ok) {
                 return err;
             }
-            err = fs_fat_entry.priv_fat_set(m, cur, newc);
+            err = fs_fat_entry.fat_set(m, cur, newc);
             if (err != ok) {
                 return err;
             }
@@ -226,14 +226,14 @@ pub fn internal_walk_grow(m: *const Mount, start: u32, idx: u32, out_cluster: *u
 /// One read-modify-write of a sector slice: read the sector, copy `put`
 /// bytes in at `off_in_sector`, write it back. The neighbours on the sector
 /// survive untouched.
-pub fn priv_write_into_sector(m: *const Mount, lba: u64, off_in_sector: u32, src: [*]const u8, put: u32) callconv(.c) u16 {
-    const sec = fs_fat_bytes.priv_sec_io();
-    const err = fs_prim.priv_read_sector(m, lba, sec);
+pub fn write_into_sector(m: *const Mount, lba: u64, off_in_sector: u32, src: [*]const u8, put: u32) u16 {
+    const sec = fs_fat_bytes.sec_io();
+    const err = fs_prim.read_sector(m, lba, sec);
     if (err != ok) {
         return err;
     }
-    fs_prim.priv_byte_copy(sec + off_in_sector, src, put);
-    return fs_prim.priv_write_sector(m, lba, sec);
+    fs_prim.byte_copy(sec + off_in_sector, src, put);
+    return fs_prim.write_sector(m, lba, sec);
 }
 
 /// Forward waypoint carried across one write's grow-walks: without it every
@@ -252,11 +252,11 @@ pub const WriteWay = struct {
 /// from the waypoint -- not from the chain head -- extending the chain if
 /// the walk runs off the end. The waypoint is advanced to wherever the walk
 /// landed.
-pub fn internal_write_position(file: *File, way: *WriteWay, idx: u32, out_cluster: *u32) callconv(.c) u16 {
+pub fn write_position(file: *File, way: *WriteWay, idx: u32, out_cluster: *u32) u16 {
     const m = file.mount orelse return err_invalid_state;
     if (file.first_cluster < first_data) {
         var first: u32 = 0;
-        const aerr = priv_alloc_eoc_cluster(m, &first);
+        const aerr = alloc_eoc_cluster(m, &first);
         if (aerr != ok) {
             return aerr;
         }
@@ -272,7 +272,7 @@ pub fn internal_write_position(file: *File, way: *WriteWay, idx: u32, out_cluste
         return err_invalid_state;
     }
     var cur: u32 = 0;
-    const werr = internal_walk_grow(m, way.cluster, idx - way.index, &cur);
+    const werr = walk_grow(m, way.cluster, idx - way.index, &cur);
     if (werr != ok) {
         return werr;
     }
@@ -284,13 +284,13 @@ pub fn internal_write_position(file: *File, way: *WriteWay, idx: u32, out_cluste
 
 /// Inner write loop: stream `len` bytes from `buf` into the file's chain.
 /// Allocates the first cluster on demand, then walks/grows the chain as
-/// needed and forwards each sector slice through `priv_write_into_sector`.
+/// needed and forwards each sector slice through `write_into_sector`.
 /// A write may allocate or grow the chain, so the read waypoint cache is
 /// dropped up front.
-pub fn internal_write_stream(file: *File, buf: [*]const u8, len: u32) callconv(.c) u16 {
+pub fn write_stream(file: *File, buf: [*]const u8, len: u32) u16 {
     const m = file.mount orelse return err_invalid_state;
-    const cluster_bytes = fs_prim.priv_cluster_bytes(m);
-    const bps = fs_prim.priv_bps(m);
+    const cluster_bytes = fs_prim.cluster_bytes(m);
+    const bps = fs_prim.bps(m);
     if (cluster_bytes == 0 or bps == 0) return err_invalid_state;
     var consumed: u32 = 0;
     file.walk_cache_cluster = 0;
@@ -300,7 +300,7 @@ pub fn internal_write_stream(file: *File, buf: [*]const u8, len: u32) callconv(.
         if (cluster_idx64 > std.math.maxInt(u32)) return err_invalid_size;
         const cluster_idx_now: u32 = @intCast(cluster_idx64);
         var cur: u32 = 0;
-        var err = internal_write_position(file, &way, cluster_idx_now, &cur);
+        var err = write_position(file, &way, cluster_idx_now, &cur);
         if (err != ok) {
             return err;
         }
@@ -308,12 +308,12 @@ pub fn internal_write_stream(file: *File, buf: [*]const u8, len: u32) callconv(.
         const off_in_cluster: u32 = @intCast(file.offset % cluster_bytes);
         const sector_in_cluster = off_in_cluster / bps;
         const off_in_sector = off_in_cluster % bps;
-        const lba = fs_fat_entry.priv_cluster_to_lba(m, file.cur_cluster) + @as(u64, sector_in_cluster);
+        const lba = fs_fat_entry.cluster_to_lba(m, file.cur_cluster) + @as(u64, sector_in_cluster);
         var put = bps - off_in_sector;
         if (put > len - consumed) {
             put = len - consumed;
         }
-        err = priv_write_into_sector(m, lba, off_in_sector, buf + consumed, put);
+        err = write_into_sector(m, lba, off_in_sector, buf + consumed, put);
         if (err != ok) {
             return err;
         }
@@ -327,11 +327,11 @@ pub fn internal_write_stream(file: *File, buf: [*]const u8, len: u32) callconv(.
 }
 
 /// Write bytes -- the guarded body of `ra8_fs_write`. Forwards to
-/// `internal_write_stream`, then patches the on-disk dir entry with the
+/// `write_stream`, then patches the on-disk dir entry with the
 /// updated first-cluster and file size. exFAT handles stream through the
 /// exFAT writer and flush their entry set instead; exFAT never reaches the
 /// 4 GiB test below, because its branch has already returned.
-pub fn internal_write_locked(file_opt: ?*File, buf_opt: ?[*]const u8, len: u32) callconv(.c) u16 {
+pub fn write_locked(file_opt: ?*File, buf_opt: ?[*]const u8, len: u32) u16 {
     const file = file_opt orelse return err_null_ptr;
     const buf = buf_opt orelse return err_null_ptr;
     if (file.in_use == 0 or file.mode == mode_read) {
@@ -342,12 +342,12 @@ pub fn internal_write_locked(file_opt: ?*File, buf_opt: ?[*]const u8, len: u32) 
     }
     const m = file.mount orelse return err_invalid_state;
     if (m.type == type_exfat) {
-        const xe = fs_exfat_stream.priv_exfat_write_stream(file, buf, len);
+        const xe = fs_exfat_stream.exfat_write_stream(file, buf, len);
         if (xe != ok) {
             return xe;
         }
-        file.dirty = 1;
-        return fs_exfat_stream.priv_exfat_flush_set(file);
+        file.dirty = true;
+        return fs_exfat_stream.exfat_flush_set(file);
     }
     // The FAT boundary of the 4 GiB cap: `DIR_FileSize` is 32-bit, so a
     // write that would push the file past 4 GiB - 1 cannot be recorded and
@@ -356,27 +356,27 @@ pub fn internal_write_locked(file_opt: ?*File, buf_opt: ?[*]const u8, len: u32) 
     if (file.offset > max_file_bytes or @as(u64, len) > max_file_bytes - file.offset) {
         return err_invalid_size;
     }
-    var err = internal_write_stream(file, buf, len);
+    var err = write_stream(file, buf, len);
     if (err != ok) {
         return err;
     }
-    const dirsec = fs_fat_bytes.priv_sec_walk();
-    err = fs_prim.priv_read_sector(m, file.dir_entry_lba, dirsec);
+    const dirsec = fs_fat_bytes.sec_walk();
+    err = fs_prim.read_sector(m, file.dir_entry_lba, dirsec);
     if (err != ok) {
         return err;
     }
     const at: [*]u8 = dirsec + file.dir_entry_idx;
-    fs_file.priv_entry_set_cluster_size(at, file.first_cluster, @intCast(file.size_bytes));
+    fs_file.entry_set_cluster_size(at, file.first_cluster, @intCast(file.size_bytes));
     // The contents just changed, so the modification time has to move with
     // them. Doing it here as well as at close means a writer that is cut
     // off mid-stream still leaves an mtime describing what is actually on
     // the card, rather than whatever a PC wrote when it created the file.
-    fs_time.priv_fat_entry_stamp_write(at);
+    fs_time.fat_entry_stamp_write(at);
     // Same reason the archive attribute rides along: the file was modified,
     // which is exactly what the bit records.
-    fs_file.priv_fat_entry_apply_attr(at, attr_archive, 0);
-    file.dirty = 1;
-    return fs_prim.priv_write_sector(m, file.dir_entry_lba, dirsec);
+    fs_file.fat_entry_apply_attr(at, attr_archive, 0);
+    file.dirty = true;
+    return fs_prim.write_sector(m, file.dir_entry_lba, dirsec);
 }
 
 /// Create a whole file -- the guarded body of `ra8_fs_write_file`. Drives
@@ -388,7 +388,7 @@ pub fn internal_write_locked(file_opt: ?*File, buf_opt: ?[*]const u8, len: u32) 
 /// calls now that `ra8_fs_open` accepts a writing mode on it -- two
 /// implementations of one verb are two places for it to mean different
 /// things.
-pub fn internal_write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) callconv(.c) u16 {
+pub fn write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     const d = data orelse return err_null_ptr;
@@ -396,12 +396,12 @@ pub fn internal_write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?
         return err_invalid_state;
     }
     var f: ?*File = null;
-    const e = fs_file.priv_open_locked(m, p, mode_write, &f);
+    const e = fs_file.open_locked(m, p, mode_write, &f);
     if (e != ok) {
         return e;
     }
-    const werr = internal_write_locked(f, d, len);
-    const cerr = fs_file.priv_close_locked(f);
+    const werr = write_locked(f, d, len);
+    const cerr = fs_file.close_locked(f);
     if (werr != ok) {
         return werr;
     }
@@ -411,7 +411,7 @@ pub fn internal_write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?
 /// Move the cursor -- the guarded body of `ra8_fs_seek`. Clamps the
 /// requested offset to the current file size; the driver does not implement
 /// sparse files. No on-disk state is modified.
-pub fn internal_seek_locked(file_opt: ?*File, offset_bytes: u64) callconv(.c) u16 {
+pub fn seek_locked(file_opt: ?*File, offset_bytes: u64) u16 {
     const file = file_opt orelse return err_null_ptr;
     if (file.in_use == 0) {
         return err_invalid_state;
@@ -425,7 +425,7 @@ pub fn internal_seek_locked(file_opt: ?*File, offset_bytes: u64) callconv(.c) u1
 }
 
 /// Report the cursor -- the guarded body of `ra8_fs_tell`.
-pub fn internal_tell_locked(file_opt: ?*const File, out_offset_opt: ?*u64) callconv(.c) u16 {
+pub fn tell_locked(file_opt: ?*const File, out_offset_opt: ?*u64) u16 {
     const file = file_opt orelse return err_null_ptr;
     const out_offset = out_offset_opt orelse return err_null_ptr;
     if (file.in_use == 0) {
@@ -436,7 +436,7 @@ pub fn internal_tell_locked(file_opt: ?*const File, out_offset_opt: ?*u64) callc
 }
 
 /// Report the size -- the guarded body of `ra8_fs_size`.
-pub fn internal_size_locked(file_opt: ?*const File, out_bytes_opt: ?*u64) callconv(.c) u16 {
+pub fn size_locked(file_opt: ?*const File, out_bytes_opt: ?*u64) u16 {
     const file = file_opt orelse return err_null_ptr;
     const out_bytes = out_bytes_opt orelse return err_null_ptr;
     if (file.in_use == 0) {
@@ -448,44 +448,44 @@ pub fn internal_size_locked(file_opt: ?*const File, out_bytes_opt: ?*u64) callco
 
 // Public entry points -- the lock brackets
 
-pub export fn ra8_fs_read(file: ?*File, buf: ?[*]u8, max_len: u32, got_len: ?*u32) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = internal_read_locked(file, buf, max_len, got_len);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_read(file: ?*File, buf: ?[*]u8, max_len: u32, got_len: ?*u32) u16 {
+    fs_lock.lock_acquire();
+    const err = read_locked(file, buf, max_len, got_len);
+    fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = internal_write_locked(file, buf, len);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) u16 {
+    fs_lock.lock_acquire();
+    const err = write_locked(file, buf, len);
+    fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_write_file(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = internal_write_file_locked(handle, path, data, len);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_write_file(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) u16 {
+    fs_lock.lock_acquire();
+    const err = write_file_locked(handle, path, data, len);
+    fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_seek(file: ?*File, offset_bytes: u64) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = internal_seek_locked(file, offset_bytes);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_seek(file: ?*File, offset_bytes: u64) u16 {
+    fs_lock.lock_acquire();
+    const err = seek_locked(file, offset_bytes);
+    fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_tell(file: ?*const File, out_offset: ?*u64) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = internal_tell_locked(file, out_offset);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_tell(file: ?*const File, out_offset: ?*u64) u16 {
+    fs_lock.lock_acquire();
+    const err = tell_locked(file, out_offset);
+    fs_lock.lock_release();
     return err;
 }
 
-pub export fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) callconv(.c) u16 {
-    fs_lock.priv_lock_acquire();
-    const err = internal_size_locked(file, out_bytes);
-    fs_lock.priv_lock_release();
+pub export fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) u16 {
+    fs_lock.lock_acquire();
+    const err = size_locked(file, out_bytes);
+    fs_lock.lock_release();
     return err;
 }

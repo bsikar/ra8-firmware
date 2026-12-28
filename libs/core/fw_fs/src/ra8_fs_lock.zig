@@ -4,7 +4,7 @@
 //! The fw_fs library lock (RA8FW-724) with the
 //! Exported ABI of `ra8_fs_seams`. ra8_fs_set_lock copies the caller's binding
 //! (NULL uninstalls it; a binding missing either callback is rejected and the
-//! previous one is kept). priv_lock_acquire/priv_lock_release forward to the
+//! previous one is kept). lock_acquire/lock_release forward to the
 //! installed callbacks and are no-ops while none is installed.
 
 pub const ok: u16 = 0;
@@ -27,11 +27,11 @@ const Installed = struct {
 
 var installed: ?Installed = null;
 
-pub fn priv_lock_acquire() void {
+pub fn lock_acquire() void {
     if (installed) |lock| lock.acquire(lock.ctx);
 }
 
-pub fn priv_lock_release() void {
+pub fn lock_release() void {
     if (installed) |lock| lock.release(lock.ctx);
 }
 

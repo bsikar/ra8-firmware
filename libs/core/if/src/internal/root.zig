@@ -8,7 +8,7 @@
 
 const std = @import("std");
 
-// ra8_err.h codes this interface can answer with (`typedef enum : uint16_t`).
+// Interface error codes returned across the compatibility ABI.
 
 pub const Err = u16;
 pub const ok: Err = 0;
@@ -24,7 +24,7 @@ pub const err_access_denied: Err = 0x112;
 pub const err_out_of_range: Err = 0x208;
 pub const err_null_ptr: Err = 0x504;
 
-/// k_fw_fs_path_cap: largest portable path including its NUL.
+/// Maximum portable path length including NUL: largest portable path including its NUL.
 pub const path_cap: u16 = 512;
 
 /// fw_fs_ascii_byte_t.
@@ -296,7 +296,7 @@ pub fn entryStatus(caps: *const Caps, entry: *const DirentValue) Err {
     return if (pathValidate(caps, &path) == ok) ok else err_invalid_state;
 }
 
-/// strnlen(name, k_fw_fs_path_cap).
+/// Bounded NUL-terminated string length up to `path_cap`.
 pub fn nulBoundedLen(name: *const [path_cap]u8) u16 {
     var i: u16 = 0;
     while (i < path_cap) : (i += 1) {

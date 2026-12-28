@@ -161,7 +161,7 @@ test "erase forwards lba and count and passes the status through" {
 test "caps pass a capacity failure through and reject a null out" {
     reset();
     const vt = try bound();
-    var caps: sdspi.Caps = std.mem.zeroes(sdspi.Caps);
+    var caps: sdspi.Caps = sdspi.Caps{};
     io_status = err_io;
     try std.testing.expectEqual(err_io, vt.get_caps.?(null, &caps));
     try std.testing.expectEqual(@as(u32, 0), caps.block_count);

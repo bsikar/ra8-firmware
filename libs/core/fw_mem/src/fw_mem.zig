@@ -19,6 +19,8 @@ pub const vocab = @import("internal/vocab.zig");
 pub const vsource = @import("internal/vsource.zig");
 
 pub const Err = vocab.Err;
+pub const Error = vocab.Error;
+pub const PagedReader = vsource.PagedReader;
 pub const Slab = slab.Slab;
 pub const SlabLimits = vocab.SlabLimits;
 

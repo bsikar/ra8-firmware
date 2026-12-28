@@ -9,7 +9,7 @@ const io_stream = @import("ra8_io_stream.zig");
 
 const tag = "ra8_io_log";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;

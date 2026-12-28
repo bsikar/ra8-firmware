@@ -42,22 +42,22 @@ pub const RenderFn = *const fn (
 
 /// `fw_keycache_cfg_t`: caller-owned storage, policy and renderer.
 pub const Cfg = extern struct {
-    cell_mem: ?[*]u8,
-    cell_bytes: u32,
-    cell_count: u32,
-    key_mem: ?[*]u8,
-    key_bytes: u32,
-    user_mem: ?[*]u8,
-    user_bytes: u32,
-    meta: ?[*]Cell,
-    buckets: ?[*]i32,
-    bucket_count: u32,
-    render: ?RenderFn,
-    render_ctx: ?*anyopaque,
-    evict: Evict,
-    protected_pct: u8,
-    hash: ?HashFn,
-    hash_ctx: ?*anyopaque,
+    cell_mem: ?[*]u8 = null,
+    cell_bytes: u32 = 0,
+    cell_count: u32 = 0,
+    key_mem: ?[*]u8 = null,
+    key_bytes: u32 = 0,
+    user_mem: ?[*]u8 = null,
+    user_bytes: u32 = 0,
+    meta: ?[*]Cell = null,
+    buckets: ?[*]i32 = null,
+    bucket_count: u32 = 0,
+    render: ?RenderFn = null,
+    render_ctx: ?*anyopaque = null,
+    evict: Evict = @fromBackingInt(@intCast(0)),
+    protected_pct: u8 = 0,
+    hash: ?HashFn = null,
+    hash_ctx: ?*anyopaque = null,
 };
 
 /// `fw_keycache_t`. A facade embeds this as its first member, so its size is
@@ -67,11 +67,11 @@ pub const Cfg = extern struct {
 /// `pt_head`, `pt_tail`, `protected_count`, `protected_cap`) are grouped into
 /// `sets`; the bytes are identical and the asserts below pin that down.
 pub const State = extern struct {
-    cfg: Cfg,
-    sets: policy.Sets,
-    hits: u32,
-    misses: u32,
-    evictions: u32,
+    cfg: Cfg = .{},
+    sets: policy.Sets = .{},
+    hits: u32 = 0,
+    misses: u32 = 0,
+    evictions: u32 = 0,
 
     /// The cell metadata as a slice. Only valid once `init` has bound `cfg`.
     fn meta(self: anytype) []Cell {
@@ -105,8 +105,8 @@ pub const State = extern struct {
 /// `fw_keycache_view_t`: a pinned view of a cell, valid until the matching
 /// `put`.
 pub const View = extern struct {
-    data: ?[*]u8,
-    user: ?*anyopaque,
+    data: ?[*]u8 = null,
+    user: ?*anyopaque = null,
 };
 
 /// Every pointer the config must carry, checked before anything is written.
@@ -440,7 +440,7 @@ const unit_tests = struct {
 
     test "a rejected init leaves the state unbound" {
         var fx: Fixture(2) = .{};
-        fx.state = std.mem.zeroes(State);
+        fx.state = .{};
         var c = fx.cfg(.lru, 0);
         c.bucket_count = 0;
         try std.testing.expectEqual(Err.invalid_size, keycache.init(&fx.state, &c));
@@ -833,7 +833,7 @@ const unit_tests = struct {
     }
 
     test "unbound keycache rejects get, prefetch, and put cleanly" {
-        var state = std.mem.zeroes(State);
+        var state: State = .{};
         var view: View = .{ .data = null, .user = null };
         var dummy: [4]u8 = @splat(0);
         try std.testing.expectEqual(Err.invalid_state, keycache.get(&state, &[_]u8{ 1, 2 }, &view));

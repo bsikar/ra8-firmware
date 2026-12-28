@@ -6,7 +6,7 @@
 
 const std = @import("std");
 
-// ra8_err_t values used by this adapter, verbatim from ra8_err.h.
+// ra8_err_t values used by this adapter, verbatim from ra8_err.
 
 pub const Err = u16;
 pub const ok: Err = 0;
@@ -19,11 +19,11 @@ pub const err_exists: Err = 0x10C;
 pub const err_not_initialized: Err = 0x10F;
 pub const err_null_ptr: Err = 0x504;
 
-// Fixed limits. `full_path_cap` is the header's k_fw_fs_ra8_vfs_full_path_cap.
+// Fixed limits. `full_path_cap` is the header's fw_fs_ra8_vfs_full_path_cap.
 
-/// Mount name length including NUL (k_ra8_io_vfs_name_max).
+/// Mount name length including NUL (ra8_io_vfs_name_max).
 pub const io_vfs_name_max: u16 = 16;
-/// Largest portable path including NUL (k_fw_fs_path_cap).
+/// Largest portable path including NUL (fw_fs_path_cap).
 pub const fw_path_cap: u16 = 512;
 /// `name:` + path + NUL.
 pub const full_path_cap: u16 = fw_path_cap + io_vfs_name_max + 2;
@@ -43,15 +43,15 @@ pub const fat_name_max_bytes: u16 = 510;
 pub const nanoseconds_per_centisecond: u32 = 10_000_000;
 pub const transaction_id_mask: u32 = 0x00FF_FFFF;
 
-/// k_ra8_fs_max_files.
+/// ra8_fs_max_files.
 pub const fs_max_files: u16 = 4;
-/// k_ra8_fs_fat_max_file_bytes: 4 GiB - 1, the largest DIR_FileSize.
+/// ra8_fs_fat_max_file_bytes: 4 GiB - 1, the largest DIR_FileSize.
 pub const fs_fat_max_file_bytes: u64 = 0xFFFF_FFFF;
-/// k_ra8_fs_type_exfat.
+/// ra8_fs_type_exfat.
 pub const fs_type_exfat: u8 = 64;
-/// k_ra8_fs_attr_directory.
+/// ra8_fs_attr_directory.
 pub const fs_attr_directory: u8 = 0x10;
-/// Longest listed native name plus NUL (k_ra8_fs_dir_name_cap).
+/// Longest listed native name plus NUL (ra8_fs_dir_name_cap).
 pub const fs_dir_name_cap: u16 = 742;
 
 // fw_fs_node_type_t
@@ -95,7 +95,7 @@ pub const cap_created_time: u32 = 1 << 16;
 pub const cap_modified_time: u32 = 1 << 17;
 pub const cap_accessed_time: u32 = 1 << 18;
 
-// Portable value types (fw_if_fs_types.h) mirrored for layout.
+// Portable value types (fw_if_fs_types) mirrored for layout.
 
 /// fw_fs_datetime_t.
 pub const Datetime = extern struct {
@@ -136,10 +136,10 @@ pub const Dirent = extern struct {
 
 /// fw_fs_dirent_value_t, the stable caller-owned copy.
 pub const DirentValue = extern struct {
-    name: [fw_path_cap]u8,
-    size_bytes: u64,
-    name_bytes: u16,
-    kind: u8,
+    name: [fw_path_cap]u8 = @splat(0),
+    size_bytes: u64 = 0,
+    name_bytes: u16 = 0,
+    kind: u8 = 0,
 };
 
 /// fw_fs_space_t.
@@ -165,7 +165,7 @@ pub const Caps = extern struct {
     transaction_workspace_align: u8 = 0,
 };
 
-// Native value types (ra8_fs_types.h / ra8_io_vfs.h) mirrored for layout.
+// Native value types (ra8_fs_types / ra8_io_vfs) mirrored for layout.
 
 /// ra8_fs_datetime_t.
 pub const NativeDatetime = extern struct {
@@ -199,9 +199,9 @@ pub const NativeStat = extern struct {
 
 /// ra8_fs_dirent_t.
 pub const NativeDirent = extern struct {
-    name: [fs_dir_name_cap]u8,
-    size_bytes: u64,
-    attr: u8,
+    name: [fs_dir_name_cap]u8 = @splat(0),
+    size_bytes: u64 = 0,
+    attr: u8 = 0,
 };
 
 /// ra8_fs_space_t. Only the first three fields reach the portable shape.
@@ -237,12 +237,12 @@ pub const DirectoryState = extern struct {
 
 /// Backend state in a caller's transaction workspace (vfs_transaction_state_t).
 pub const TransactionState = extern struct {
-    destination: [fw_path_cap]u8,
-    stage: [fw_path_cap]u8,
-    file_state: FileState,
-    policy: u8,
-    writer_open: bool,
-    stage_exists: bool,
+    destination: [fw_path_cap]u8 = @splat(0),
+    stage: [fw_path_cap]u8 = @splat(0),
+    file_state: FileState = .{},
+    policy: u8 = 0,
+    writer_open: bool = false,
+    stage_exists: bool = false,
 };
 
 // Pure helpers.
@@ -304,20 +304,20 @@ pub fn fullPath(mount_name: *const [io_vfs_name_max]u8, path: [*]const u8, out: 
 /// Where the cursor and the format workspace sit inside a caller span.
 pub const DirLayout = struct {
     /// First `alignOf(DirectoryState)` base in the span.
-    cursor: usize,
+    cursor: usize = 0,
     /// First `native_align` base past the cursor.
-    workspace: usize,
+    workspace: usize = 0,
     /// Span bytes up to one past the cursor.
-    cursor_end: usize,
+    cursor_end: usize = 0,
     /// Span bytes ahead of `workspace`.
-    consumed: usize,
+    consumed: usize = 0,
 };
 
 /// Derive both aligned bases inside a caller directory-state span.
 ///
 /// The arithmetic is deliberately wrapping so a degenerate `native_align` of
 /// zero produces exactly the unsigned wraparound the C did, which the capacity
-/// guards in `dir_open` then reject as `k_ra8_err_no_mem`.
+/// guards in `dir_open` then reject as `ra8_err_no_mem`.
 pub fn dirLayout(base: usize, native_align: u8) DirLayout {
     const cursor_align: usize = @alignOf(DirectoryState);
     const cursor = (base +% (cursor_align -% 1)) & ~(cursor_align -% 1);
@@ -436,14 +436,14 @@ pub fn modeNative(mode: u8, out: *u8) Err {
 
 /// Outer directory workspace requirement composed from the format's own.
 pub const Requirements = struct {
-    bytes: u32,
-    alignment: u8,
+    bytes: u32 = 0,
+    alignment: u8 = 0,
 };
 
 /// Add checked space for the adapter wrapper around the format cursor.
 ///
 /// Returns null when the checked total cannot be represented in 32 bits, which
-/// the caller reports as `k_ra8_err_invalid_size`.
+/// the caller reports as `ra8_err_invalid_size`.
 pub fn requirements(native_bytes: u32, native_align: u8) ?Requirements {
     const cursor_align: u8 = @intCast(@alignOf(DirectoryState));
     const outer_align: u8 = if (native_align > cursor_align) native_align else cursor_align;
@@ -491,8 +491,8 @@ pub const ListFn = *const fn (?*anyopaque, *const Dirent, *bool) callconv(.c) Er
 /// from a callback stop from a bounded-name failure.
 pub const ListState = struct {
     callback: ListFn,
-    callback_ctx: ?*anyopaque,
-    max_entries: u32,
+    callback_ctx: ?*anyopaque = null,
+    max_entries: u32 = 0,
     count: u32 = 0,
     callback_error: Err = ok,
     stopped: bool = false,

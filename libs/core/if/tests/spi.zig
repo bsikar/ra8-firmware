@@ -85,13 +85,13 @@ const fake_ops = Iface{ .configure = fakeConfigure, .write = fakeWrite, .exchang
 
 fn bound() Spi {
     fake = .{};
-    var dev = std.mem.zeroes(Spi);
+    var dev: Spi = .{};
     std.debug.assert(abi.fw_spi_bind(&dev, &fake_ops, &fake) == ok);
     return dev;
 }
 
 test "bind rejects a null handle, a null ops struct or an incomplete ops struct" {
-    var dev = std.mem.zeroes(Spi);
+    var dev: Spi = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_spi_bind(null, &fake_ops, null));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_spi_bind(&dev, null, null));
     try std.testing.expect(!dev.bound);
@@ -106,7 +106,7 @@ test "bind rejects a null handle, a null ops struct or an incomplete ops struct"
 }
 
 test "an unbound handle refuses configure, write and exchange" {
-    const dev = std.mem.zeroes(Spi);
+    const dev: Spi = .{};
     try std.testing.expectEqual(err_not_initialized, abi.fw_spi_configure(&dev, 0, mode_8mhz));
     var byte: u8 = 0;
     try std.testing.expectEqual(

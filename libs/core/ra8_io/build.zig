@@ -82,6 +82,8 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(vfs_library);
 
     const test_step = b.step("test", "Run Zig ra8_io tests");
+    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize }) });
+    test_step.dependOn(&b.addRunArtifact(ra8_io_facade_tests).step);
     const roots = [_][]const u8{
         "tests/log.zig",
         "tests/stream_ram.zig",

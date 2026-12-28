@@ -6,7 +6,7 @@
 //! controller's per-transfer limit; an arbitrary write runs a whole-sector
 //! read-modify-write through a module-static 4 KiB scratch buffer (read the
 //! sector, overlay the touched blocks, erase, program back). Replaces
-//! ra8_io_blockdev_xspi.c, which is deleted.
+//! ra8_io_blockdev_xspi, which is deleted.
 const std = @import("std");
 
 const blockdev = @import("ra8_io_blockdev.zig");
@@ -14,7 +14,7 @@ const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_xspi";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok = blockdev.ok;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_not_supported: u16 = 0x107;
@@ -25,17 +25,17 @@ pub const Caps = blockdev.Caps;
 pub const Iface = blockdev.Iface;
 pub const Device = blockdev.Device;
 
-/// Mirror of k_ra8_io_block_size_bytes (ra8_io_blockdev.h).
+/// Mirror of ra8_io_block_size_bytes (ra8_io_blockdev).
 pub const block_bytes: u32 = sdhi.block_bytes;
 
-/// OSPI NOR backend layout constants (k_xspi_* in the replaced unit).
+/// OSPI NOR backend layout constants (xspi_* in the replaced unit).
 pub const sector_bytes: u32 = 4096;
 pub const blocks_per_sector: u32 = 8;
 pub const program_bytes: u32 = 256;
 pub const max_xfer: u32 = 4096;
 pub const instance_count: u8 = 2;
 
-/// Mirror of k_ra8_io_erase_value_ones (ra8_io_blockdev.h).
+/// Mirror of ra8_io_erase_value_ones (ra8_io_blockdev).
 pub const erase_value_ones: u8 = sdhi.erase_value_ones;
 
 /// Mirror of ra8_io_blockdev_xspi_state_t.

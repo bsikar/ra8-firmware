@@ -8,17 +8,17 @@ const fs = @import("fw_fs");
 const sp = fs.space;
 const fake = @import("fs_walker_fake.zig");
 
-const fat16: u8 = fs.c.k_ra8_fs_type_fat16;
-const exfat: u8 = fs.c.k_ra8_fs_type_exfat;
+const fat16 = fs.c.FsType.fat16;
+const exfat = fs.c.FsType.exfat;
 
 fn query(out: *sp.Space) u16 {
-    out.* = std.mem.zeroes(sp.Space);
+    out.* = .{};
     return sp.ra8_fs_free_space(fake.mount(), out);
 }
 
 test "argument checks: null handle, null out, unmounted" {
     fake.reset(fat16);
-    var s = std.mem.zeroes(sp.Space);
+    var s: sp.Space = .{};
     try std.testing.expectEqual(sp.err_null_ptr, sp.ra8_fs_free_space(null, &s));
     try std.testing.expectEqual(sp.err_null_ptr, sp.ra8_fs_free_space(fake.mount(), null));
     fake.mount_store.in_use = 0;
@@ -29,7 +29,7 @@ test "argument checks: null handle, null out, unmounted" {
 test "FAT scans every data cluster, fills the totals and caches the count" {
     fake.reset(fat16);
     const al = fs.alloc;
-    al.priv_alloc_state_bind(fake.mount());
+    al.alloc_state_bind(fake.mount());
     fake.mount_store.count_of_clusters = 10;
     for (2..12) |k| fake.fat[k] = 0xFFFF;
     fake.fat[4] = 0;
@@ -48,34 +48,34 @@ test "FAT scans every data cluster, fills the totals and caches the count" {
     try std.testing.expectEqual(@as(u64, 5120), s.total_bytes);
     try std.testing.expectEqual(@as(u64, 1536), s.free_bytes);
     try std.testing.expectEqual(@as(u64, 3584), s.used_bytes);
-    try std.testing.expectEqual(@as(u32, 3), al.priv_free_count_peek(fake.mount()));
-    al.priv_alloc_state_release(fake.mount());
+    try std.testing.expectEqual(@as(u32, 3), al.free_count_peek(fake.mount()));
+    al.alloc_state_release(fake.mount());
 }
 
 test "FAT uses the cached count without scanning" {
     fake.reset(fat16);
     fake.mount_store.count_of_clusters = 10;
     const al = fs.alloc;
-    al.priv_alloc_state_bind(fake.mount());
-    al.priv_free_count_cache(fake.mount(), 6);
+    al.alloc_state_bind(fake.mount());
+    al.free_count_cache(fake.mount(), 6);
     var s: sp.Space = undefined;
     try std.testing.expectEqual(sp.ok, query(&s));
     try std.testing.expectEqual(@as(u32, 0), fake.fat_reads);
     try std.testing.expectEqual(@as(u32, 6), s.free_clusters);
     try std.testing.expectEqual(@as(u32, 4), s.used_clusters);
-    al.priv_alloc_state_release(fake.mount());
+    al.alloc_state_release(fake.mount());
 }
 
 test "FAT read failure propagates and leaves the cache unknown" {
     fake.reset(fat16);
     const al = fs.alloc;
-    al.priv_alloc_state_bind(fake.mount());
+    al.alloc_state_bind(fake.mount());
     fake.mount_store.count_of_clusters = 10;
     fake.fat_err = 0x204;
     var s: sp.Space = undefined;
     try std.testing.expectEqual(@as(u16, 0x204), query(&s));
-    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.priv_free_count_peek(fake.mount()));
-    al.priv_alloc_state_release(fake.mount());
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), al.free_count_peek(fake.mount()));
+    al.alloc_state_release(fake.mount());
 }
 
 test "exFAT popcounts the bitmap across sectors and masks the tail byte" {
@@ -97,7 +97,7 @@ test "exFAT errors propagate" {
     fake.reset(exfat);
     fake.mount_store.count_of_clusters = 16;
     fake.sector_read_err = 0x205;
-    var s = std.mem.zeroes(sp.Space);
+    var s: sp.Space = .{};
     try std.testing.expectEqual(@as(u16, 0x205), query(&s));
 }
 

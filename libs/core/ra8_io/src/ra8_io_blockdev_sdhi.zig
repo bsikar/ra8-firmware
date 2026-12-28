@@ -8,11 +8,11 @@
 
 const tag = "ra8_io_blockdev_sdhi";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_io_blockdev.h: k_ra8_io_block_size_bytes, k_ra8_io_erase_value_zero.
+/// ra8_io_blockdev: ra8_io_block_size_bytes, ra8_io_erase_value_zero.
 pub const block_bytes: u16 = 512;
 pub const erase_value_zero: u8 = 0x00;
 /// One logical block per erase unit.

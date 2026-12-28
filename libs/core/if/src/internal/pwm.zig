@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI layer for `fw_if_pwm.h`: the pin-driving half of the timer/PWM
+//! Pure-Zig interface facade for `fw_pwm`: the pin-driving half of the timer/PWM
 //! split, exported to C. Same shape as `fw_if_timer.zig`: caps are
 //! snapshotted at bind, and every entry point is a guard and a forward.
 //!
@@ -29,15 +29,15 @@ pub const Polarity = struct {
 
 /// `fw_pwm_ch_t`: a zero-based board output.
 pub const Ch = extern struct {
-    index: u8,
+    index: u8 = 0,
 };
 
 /// `fw_pwm_caps_t`: what a backend reported at bind time.
 pub const Caps = extern struct {
-    channel_count: u8,
-    counter_bits: u8,
-    period_max: u32,
-    has_active_low: bool,
+    channel_count: u8 = 0,
+    counter_bits: u8 = 0,
+    period_max: u32 = 0,
+    has_active_low: bool = false,
 };
 
 /// `fw_pwm_iface_t`: the ops a chip-and-board binding fills.
@@ -53,13 +53,13 @@ pub const Iface = extern struct {
 
 /// `fw_pwm_t`: the caller-owned binding handle.
 pub const Pwm = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    caps: Caps,
-    bound: bool,
+    iface: ?*const Iface = null,
+    ctx: ?*anyopaque = null,
+    caps: Caps = .{},
+    bound: bool = false,
 };
 
-const zero_caps = std.mem.zeroes(Caps);
+const zero_caps = Caps{};
 
 /// A NULL op is a malformed binding; checked off the struct's own fields.
 fn complete(ops: *const Iface) bool {

@@ -17,14 +17,14 @@ pub const Bus = front.Bus;
 
 const tag = "ra8_io_netif_c6link";
 
-/// k_ra8_c6link_max_payload. The C6
+/// ra8_c6link_max_payload. The C6
 /// never forwards a longer frame; the sink refuses one that claims more.
 const max_payload: u16 = 1588;
 
 /// One ring slot: a 2-byte little-endian length prefix, then the frame.
 pub const slot_bytes: usize = @as(usize, max_payload) + 2;
 
-/// ra8_err_t values this unit adds to the front end's (ra8_err.h).
+/// ra8_err_t values this unit adds to the front end's (ra8_err).
 pub const err_no_data: u16 = 0x10A;
 pub const err_invalid_size: u16 = 0x105;
 pub const err_invalid_arg: u16 = 0x103;

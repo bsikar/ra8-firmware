@@ -18,9 +18,20 @@ pub const uart = @import("fw_if_uart.zig");
 pub const i2c_bus_ops = @import("i2c_bus_ops.zig");
 pub const spi_bus_ops = @import("spi_bus_ops.zig");
 pub const blockdev = @import("blockdev.zig");
+const api = @import("fw_if_api");
+pub const err_mod = api.err_mod;
+pub const Error = api.Error;
 pub const stream = @import("stream.zig");
+pub const vfs = api.vfs;
+pub const BlockDevice = blockdev.BlockDevice;
+pub const ByteStream = stream.ByteStream;
+pub const Vfs = api.Vfs;
 
 test {
+    _ = err_mod;
+    _ = blockdev;
+    _ = stream;
+    _ = vfs;
     _ = unit_tests;
 }
 

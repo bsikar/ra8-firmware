@@ -19,7 +19,7 @@ const vocab = @import("vocab.zig");
 const Err = vocab.Err;
 /// `fw_arena_limits_t`.
 pub const Limits = struct {
-    /// `k_ra8_arena_slot_cap`: largest slot count `carveAll` accepts.
+    /// `Limits.slot_cap`: largest slot count `carveAll` accepts.
     pub const slot_cap: u32 = 16;
 };
 
@@ -48,9 +48,9 @@ pub const Arena = extern struct {
 /// `alignment` is the field C spells `align`, which is a keyword here. The
 /// layout is positional and asserted below, so the rename cannot drift.
 pub const Slot = extern struct {
-    bytes: u32,
-    alignment: u32,
-    out_ptr: ?*?*anyopaque,
+    bytes: u32 = 0,
+    alignment: u32 = 0,
+    out_ptr: ?*?*anyopaque = null,
 };
 
 comptime {

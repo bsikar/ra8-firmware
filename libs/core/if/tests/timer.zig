@@ -113,7 +113,7 @@ const ops = Iface{
 
 fn bound() Timer {
     fake = .{};
-    var tmr = std.mem.zeroes(Timer);
+    var tmr: Timer = .{};
     std.debug.assert(abi.fw_timer_bind(&tmr, &ops, &fake) == ok);
     return tmr;
 }
@@ -127,7 +127,7 @@ test "bind snapshots the backend's caps" {
 
 test "bind refuses a NULL handle or ops table" {
     fake = .{};
-    var tmr = std.mem.zeroes(Timer);
+    var tmr: Timer = .{};
     try std.testing.expectEqual(err_invalid_arg, abi.fw_timer_bind(null, &ops, &fake));
     try std.testing.expectEqual(err_invalid_arg, abi.fw_timer_bind(&tmr, null, &fake));
     try std.testing.expect(!tmr.bound);
@@ -136,7 +136,7 @@ test "bind refuses a NULL handle or ops table" {
 test "bind refuses any single unset op" {
     inline for (@typeInfo(Iface).@"struct".field_names) |name| {
         fake = .{};
-        var tmr = std.mem.zeroes(Timer);
+        var tmr: Timer = .{};
         var partial = ops;
         @field(partial, name) = null;
         try std.testing.expectEqual(err_invalid_arg, abi.fw_timer_bind(&tmr, &partial, &fake));
@@ -146,13 +146,13 @@ test "bind refuses any single unset op" {
 
 test "bind forwards a caps failure and stays unbound" {
     fake = .{ .caps_err = err_backend };
-    var tmr = std.mem.zeroes(Timer);
+    var tmr: Timer = .{};
     try std.testing.expectEqual(err_backend, abi.fw_timer_bind(&tmr, &ops, &fake));
     try std.testing.expect(!tmr.bound);
 }
 
 test "bind refuses a zero counter width or limit" {
-    var tmr = std.mem.zeroes(Timer);
+    var tmr: Timer = .{};
     fake = .{};
     fake.caps.counter_bits = 0;
     try std.testing.expectEqual(err_invalid_state, abi.fw_timer_bind(&tmr, &ops, &fake));
@@ -163,7 +163,7 @@ test "bind refuses a zero counter width or limit" {
 }
 
 test "a zeroed handle is an error return, not a jump through null" {
-    const tmr = std.mem.zeroes(Timer);
+    const tmr: Timer = .{};
     var counts: u32 = 99;
     try std.testing.expectEqual(err_not_initialized, abi.fw_timer_start(&tmr, ch0));
     try std.testing.expectEqual(err_not_initialized, abi.fw_timer_open(&tmr, ch0, Mode.free_run, 10));
@@ -173,7 +173,7 @@ test "a zeroed handle is an error return, not a jump through null" {
 }
 
 test "get_caps zeroes its output on an unbound handle" {
-    const tmr = std.mem.zeroes(Timer);
+    const tmr: Timer = .{};
     var caps = Caps{ .channel_count = 9, .counter_bits = 9, .counter_max = 9, .has_capture = true, .has_one_shot = true };
     try std.testing.expectEqual(err_not_initialized, abi.fw_timer_get_caps(&tmr, &caps));
     try std.testing.expectEqual(@as(u32, 0), caps.counter_max);

@@ -4,7 +4,7 @@
 //! Exported ABI of `ra8_io_stream_blockdev` (RA8FW-720): a stream sink that
 //! gathers bytes into one 512-byte sector and writes each full sector to a
 //! block device, zero-padding the last partial sector on flush. Replaces
-//! ra8_io_stream_blockdev.c, which is deleted. ra8_io_stream_bind still
+//! ra8_io_stream_blockdev, which is deleted. ra8_io_stream_bind still
 //! lives in C and ra8_io_blockdev_write in ra8_io_blockdev.zig; both are
 //! reached as externs.
 
@@ -15,12 +15,12 @@ const io_stream = @import("ra8_io_stream.zig");
 
 const tag = "ra8_io_stream_blockdev";
 
-/// ra8_err_t values this unit returns (ra8_err.h).
+/// ra8_err_t values this unit returns (ra8_err).
 pub const ok: u16 = 0;
 pub const err_invalid_size: u16 = 0x105;
 pub const err_null_ptr: u16 = 0x504;
 
-/// k_ra8_io_block_size_bytes (ra8_io_blockdev.h).
+/// ra8_io_block_size_bytes (ra8_io_blockdev).
 pub const sector_bytes: u32 = 512;
 /// Pad value for a partial trailing sector.
 pub const pad_byte: u8 = 0;
@@ -86,7 +86,7 @@ pub export fn ra8_io_stream_blockdev_init(
     state: ?*State,
     bd: ?*const anyopaque,
     start_lba: u32,
-) callconv(.c) u16 {
+) u16 {
     const stream = s orelse return nullPtr("s must not be nullptr");
     const st = state orelse return nullPtr("state must not be nullptr");
     const dev = bd orelse return nullPtr("bd must not be nullptr");

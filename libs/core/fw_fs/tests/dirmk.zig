@@ -24,15 +24,15 @@ const data_lba: u64 = 0;
 const eoc: u32 = 0x0FFFFFF8;
 const disk_sectors: usize = 256;
 
-const ok: u16 = c.k_ra8_ok;
-const err_not_supported: u16 = c.k_ra8_err_not_supported;
-const err_not_found: u16 = c.k_ra8_err_not_found;
-const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
-const err_no_mem: u16 = c.k_ra8_err_no_mem;
+const ok: u16 = c.ra8_ok;
+const err_not_supported: u16 = c.ra8_err_not_supported;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_no_mem: u16 = c.ra8_err_no_mem;
 
 // fakes
 
-var g_fs_scratch: [c.k_ra8_fs_sector_max]u8 = @splat(0);
+var fs_scratch: [c.ra8_fs_sector_max]u8 = @splat(0);
 
 var disk: [disk_sectors][bps]u8 = @splat(@splat(0));
 var read_err: u16 = 0;
@@ -56,9 +56,9 @@ fn reset() void {
     lookup_strm = @splat(0);
     lookup_attr = 0;
     resolve_err = 0;
-    @memset(&g_fs_scratch, 0);
+    @memset(&fs_scratch, 0);
 }
-var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
+var sec_buf: *[c.ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 
 /// The fake FAT: a small array served as raw 4-byte-entry sectors, indexed
 /// `fat[cluster - 2]` so entry 0 is the first data cluster, matching how the
@@ -100,8 +100,8 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callco
 // helpers
 
 fn mount() c.FsMount {
-    var m = std.mem.zeroes(c.FsMount);
-    m.type = c.k_ra8_fs_type_exfat;
+    var m: c.FsMount = .{};
+    m.type = c.ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
     m.backend.write_block = write_block_backend;
@@ -110,7 +110,7 @@ fn mount() c.FsMount {
     m.first_fat_lba = fat_lba;
     m.fat_size_sectors = fat_secs;
     m.num_fats = 1;
-    al.priv_fat_cache_reset();
+    al.fat_cache_reset();
     m.root_cluster = 2;
     return m;
 }
@@ -143,8 +143,8 @@ fn nameEntry(sector: *[bps]u8, idx: usize, name: []const u8) void {
     for (name, 0..) |ch, i| sector[base + 2 + i * 2] = ch;
 }
 
-fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
-    var units: [c.k_exfat_name_cap]u16 = @splat(0);
+fn needleFor(comptime name: []const u8) [c.exfat_name_cap]u16 {
+    var units: [c.exfat_name_cap]u16 = @splat(0);
     for (name, 0..) |ch, i| units[i] = ch;
     return units;
 }
@@ -153,10 +153,10 @@ fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
 
 test "the shared string helpers survived the port" {
     reset();
-    try std.testing.expectEqual(@as(u32, 9), ex.priv_strlen("notes.txt"));
-    try std.testing.expectEqual(@as(u32, 0), ex.priv_strlen(""));
-    try std.testing.expectEqual(@as(u8, 'C'), ex.priv_ascii_upper('c'));
-    try std.testing.expectEqual(@as(u8, '3'), ex.priv_ascii_upper('3'));
+    try std.testing.expectEqual(@as(u32, 9), ex.strlen("notes.txt"));
+    try std.testing.expectEqual(@as(u32, 0), ex.strlen(""));
+    try std.testing.expectEqual(@as(u8, 'C'), ex.ascii_upper('c'));
+    try std.testing.expectEqual(@as(u8, '3'), ex.ascii_upper('3'));
 }
 
 // Link stubs for the other root units this binary analyzes (never exercised
@@ -180,7 +180,7 @@ fn laySt(at: usize, sfn11: *const [11]u8, attr: u8, first_cluster: u32) void {
     disk[0][base + 27] = @truncate(first_cluster >> 8);
 }
 
-fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8 {
+fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
     _ = path;
     _ = out11;
     return 0;
@@ -204,7 +204,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
 
 var err_io_val: u16 = 0;
 
-const err_io: u16 = c.k_ra8_err_access_denied;
+const err_io: u16 = c.ra8_err_access_denied;
 
 var alloc_rc: u16 = 0;
 var alloc_calls: usize = 0;
@@ -229,18 +229,18 @@ fn resetDirmk() void {
 
 // tests
 
-const err_exists: u16 = c.k_ra8_err_exists;
-const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
-const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
-const err_protocol: u16 = c.k_ra8_err_protocol_error;
-const err_not_empty: u16 = c.k_ra8_err_not_empty;
-const attr_dir: u8 = @intCast(c.k_ra8_fs_attr_directory);
-const attr_lfn_v: u8 = @intCast(c.k_ra8_fs_attr_lfn);
-const type_fat32 = c.k_ra8_fs_type_fat32;
-const type_exfat = c.k_ra8_fs_type_exfat;
+const err_exists: u16 = c.ra8_err_exists;
+const err_invalid_state: u16 = c.ra8_err_invalid_state;
+const err_null_ptr: u16 = c.ra8_err_null_ptr;
+const err_protocol: u16 = c.ra8_err_protocol_error;
+const err_not_empty: u16 = c.ra8_err_not_empty;
+const attr_dir: u8 = @intCast(c.ra8_fs_attr_directory);
+const attr_lfn_v: u8 = @intCast(c.ra8_fs_attr_lfn);
+const type_fat32 = c.ra8_fs_type_fat32;
+const type_exfat = c.ra8_fs_type_exfat;
 
 fn fatmount() c.FsMount {
-    var m = std.mem.zeroes(c.FsMount);
+    var m: c.FsMount = .{};
     m.type = type_fat32;
     m.in_use = 1;
     m.bytes_per_sector = bps;
@@ -257,7 +257,7 @@ fn fatmount() c.FsMount {
     m.first_fat_lba = fat_lba;
     m.fat_size_sectors = fat_secs;
     m.num_fats = 1;
-    al.priv_fat_cache_reset();
+    al.fat_cache_reset();
     return m;
 }
 
@@ -300,7 +300,7 @@ test "mkdir lays the dot entries and links the parent entry" {
     try std.testing.expectEqual(@as(usize, 2), write_calls);
     try std.testing.expectEqual(attr_dir, disk[0][11]);
     try std.testing.expectEqual(@as(u8, 5), disk[0][26]);
-    try std.testing.expectEqual(@as(u32, 5), fs.file.priv_entry_first_cluster(&disk[0]));
+    try std.testing.expectEqual(@as(u32, 5), fs.file.entry_first_cluster(&disk[0]));
 }
 
 test "mkdir refuses an existing name before touching anything" {
@@ -318,7 +318,7 @@ test "mkdir propagates a full directory and allocates nothing" {
     resetDirmk();
     var m = fatmount();
 
-    m.type = c.k_ra8_fs_type_fat16;
+    m.type = c.ra8_fs_type_fat16;
     for (0..16) |i| disk[0][i * 32] = 'A';
     try std.testing.expectEqual(err_no_mem, fs.dirmk.ra8_fs_mkdir(&m, "NOTES"));
     try std.testing.expectEqual(@as(usize, 0), alloc_calls);
@@ -374,7 +374,7 @@ test "mkdir dispatch: null args, idle mount, exFAT routing" {
     try std.testing.expectEqual(err_invalid_state, fs.dirmk.ra8_fs_mkdir(&m, "NOTES"));
     m.in_use = 1;
     m.type = type_exfat;
-    // the route reaches the real exFAT layer (sibling Zig modules through
+    // the route reaches the real exFAT layer (sibling modules through
     // fs_api.zig): the fake's exfat_rc/exfat_calls knobs lost their consumers when
     // the root started linking the real units, so assert the divergence instead.
     // The FAT route on this fixture would allocate a cluster and write; the
@@ -495,7 +495,7 @@ test "rmdir dispatch: idle mount and exFAT routing" {
     try std.testing.expectEqual(@as(usize, 0), fat_writes);
 }
 
-fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
+fn lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';
@@ -520,10 +520,10 @@ test "mkdir refuses null args and corrupt tiny sector size without overflowing b
     reset();
     resetDirmk();
     var m = fatmount();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_mkdir(null, "A"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_mkdir(&m, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_rmdir(null, "A"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_rmdir(&m, null));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, fs.dirmk.ra8_fs_mkdir(null, "A"));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, fs.dirmk.ra8_fs_mkdir(&m, null));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, fs.dirmk.ra8_fs_rmdir(null, "A"));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, fs.dirmk.ra8_fs_rmdir(&m, null));
     m.bytes_per_sector = 32;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, fs.dirmk.ra8_fs_mkdir(&m, "TINY"));
+    try std.testing.expectEqual(c.ra8_err_invalid_state, fs.dirmk.ra8_fs_mkdir(&m, "TINY"));
 }
