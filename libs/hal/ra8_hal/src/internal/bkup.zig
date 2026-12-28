@@ -320,13 +320,13 @@ const Ctx = struct {
     settles: usize = 0,
     initialized: bool = false,
     dispatched: ?u8 = null,
-    pub fn err(self: *Ctx, _: [*:0]const u8) void {
+    pub fn err(self: *Ctx, _: [:0]const u8) void {
         self.errs += 1;
     }
-    pub fn fail(self: *Ctx, _: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Ctx, _: [:0]const u8, _: u16) void {
         self.fails += 1;
     }
-    pub fn info(self: *Ctx, _: [*:0]const u8) void {
+    pub fn info(self: *Ctx, _: [:0]const u8) void {
         self.infos += 1;
     }
     pub fn settle(self: *Ctx) void {

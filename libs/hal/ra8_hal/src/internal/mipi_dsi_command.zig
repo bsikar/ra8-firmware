@@ -74,7 +74,7 @@ const Fake = struct {
         f.low_power = low_power;
         return f.rc;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
 };

@@ -60,7 +60,7 @@ pub const DmacConfig = extern struct {
     enable_dtie: bool = false,
 };
 
-fn fail(hw: anytype, rc: u16, msg: [*:0]const u8) u16 {
+fn fail(hw: anytype, rc: u16, msg: [:0]const u8) u16 {
     hw.err(msg);
     hw.errVal("Error", rc);
     return rc;
@@ -255,10 +255,10 @@ const Fake = struct {
         self.stop_n += 1;
         return 0;
     }
-    pub fn err(self: *Fake, _: [*:0]const u8) void {
+    pub fn err(self: *Fake, _: [:0]const u8) void {
         self.errs += 1;
     }
-    pub fn errVal(self: *Fake, _: [*:0]const u8, value: u32) void {
+    pub fn errVal(self: *Fake, _: [:0]const u8, value: u32) void {
         self.last_val = value;
     }
 };

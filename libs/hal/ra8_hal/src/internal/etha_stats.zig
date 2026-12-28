@@ -95,7 +95,7 @@ pub fn open(regs: anytype, ops: anytype, port: u8, phy: *const PhyOpen, out_link
     return ops.phyAutoNegWait(port, phy.phy_addr, phy.timeout_ms, out_link);
 }
 
-fn failed(ops: anytype, msg: [*:0]const u8, e: u16) u16 {
+fn failed(ops: anytype, msg: [:0]const u8, e: u16) u16 {
     ops.logError(msg);
     return e;
 }
@@ -135,8 +135,8 @@ const Ops = struct {
         self.n += 1;
         return if (self.fail_step == id) 0x30A else st.ok;
     }
-    pub fn logError(self: *Ops, msg: [*:0]const u8) void {
-        self.err = std.mem.span(msg);
+    pub fn logError(self: *Ops, msg: [:0]const u8) void {
+        self.err = msg;
     }
     pub fn phyReset(self: *Ops, port: u8, addr: u8) u16 {
         self.seen[0] = (@as(u32, port) << 8) | addr;

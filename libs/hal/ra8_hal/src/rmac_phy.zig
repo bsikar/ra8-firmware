@@ -24,8 +24,8 @@ const C = struct {
     pub fn write(_: C, port: u8, addr: u8, reg: u8, value: u16) u16 {
         return ra8_rmac_mdio_c22_write(port, addr, reg, value);
     }
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

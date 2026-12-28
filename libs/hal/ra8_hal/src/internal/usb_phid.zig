@@ -263,13 +263,13 @@ const Fake = struct {
         self.accept = accept;
         return self.hit("ctrl");
     }
-    pub fn logError(self: *Fake, _: [*:0]const u8) void {
+    pub fn logError(self: *Fake, _: [:0]const u8) void {
         self.logs += 1;
     }
-    pub fn logErrorVal(self: *Fake, _: [*:0]const u8, _: u16) void {
+    pub fn logErrorVal(self: *Fake, _: [:0]const u8, _: u16) void {
         self.logs += 1;
     }
-    pub fn logInfoVal(_: *Fake, _: [*:0]const u8, _: u8) void {}
+    pub fn logInfoVal(_: *Fake, _: [:0]const u8, _: u8) void {}
 };
 
 fn ready(f: *Fake, speed: u8) !phid.State {

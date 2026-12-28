@@ -61,7 +61,7 @@ pub const State = struct {
 };
 
 /// RA8_RETURN_ON_ERROR: log the message and the code, hand the code back.
-fn logged(usb: anytype, rc: u16, msg: [*:0]const u8) u16 {
+fn logged(usb: anytype, rc: u16, msg: [:0]const u8) u16 {
     if (rc != ok) {
         usb.err(msg);
         usb.errVal("Error", rc);
@@ -232,13 +232,13 @@ const Fake = struct {
         if (accept) f.acks += 1;
         return 0;
     }
-    pub fn info(f: *Fake, _: [*:0]const u8) void {
+    pub fn info(f: *Fake, _: [:0]const u8) void {
         f.infos += 1;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, _: u32) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, _: u32) void {
         f.errs += 1;
     }
 };

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! USB host bulk pipe helpers (RA8FW-753).
-//! Registers are reached by r_usb_regs_t offset from the base `ops.pick`
+//! Registers are reached by RUsbRegs offset from the base `ops.pick`
 //! returns; the shared FIFO/PID/pipe helpers stay in ra8_usb.c and
 //! ra8_usb_host_ctrl.c and come in through `ops`. HUM chapter 31.
 
@@ -13,7 +13,7 @@ pub const hw_timeout: u16 = 0x203;
 pub const hw_error: u16 = 0x204;
 pub const null_ptr: u16 = 0x504;
 
-/// r_usb_regs_t field offsets (ra8_usb_regs.h); every field is u16.
+/// RUsbRegs field offsets (ra8_usb_regs.h); every field is u16.
 pub const off = struct {
     pub const syssts0: usize = 0x04;
     pub const cfifoctr: usize = 0x22;
@@ -134,7 +134,7 @@ pub fn bulkOut(ops: anytype, speed: u8, pipe: u8, data: ?[*]const u8, len: u16) 
 
 const Packet = struct { err: u16, dtln: u16 = 0, copied: u16 = 0 };
 
-fn rxPacket(ops: anytype, base: usize, pipe: u8, dst: [*]u8, room: u16) Packet {
+fn rxPacket(ops: anytype, base: usize, pipe: u8, dst: []u8) Packet {
     const werr = waitPipe(base, off.brdysts, pipe);
     if (werr != ok) return .{ .err = werr };
     r16(base, off.brdysts).* = ~pipeBit(pipe);
@@ -143,23 +143,23 @@ fn rxPacket(ops: anytype, base: usize, pipe: u8, dst: [*]u8, room: u16) Packet {
     if (ferr != ok) return .{ .err = ferr };
     const cfifoctr = r16(base, off.cfifoctr);
     const dtln = cfifoctr.* & fifoctr_dtln;
-    const copy = @min(dtln, room);
-    if (copy > 0) ops.fifoRead(base, dst, copy);
+    const copy: u16 = @min(dtln, @as(u16, @intCast(dst.len)));
+    if (copy > 0) ops.fifoRead(base, dst.ptr, copy);
     if (copy < dtln) cfifoctr.* = fifoctr_bclr;
     if (dtln == 0) cfifoctr.* = fifoctr_bclr;
     return .{ .err = ok, .dtln = dtln, .copied = copy };
 }
 
-fn rxLoop(ops: anytype, base: usize, pipe: u8, buf: [*]u8, max_len: u16, mps: u16, out_rx: *u16) u16 {
+fn rxLoop(ops: anytype, base: usize, pipe: u8, buf: []u8, mps: u16, out_rx: *u16) u16 {
     var rx: u16 = 0;
     while (true) {
-        const p = rxPacket(ops, base, pipe, buf + rx, max_len -% rx);
+        const p = rxPacket(ops, base, pipe, buf[rx..]);
         if (p.err != ok) {
             out_rx.* = rx;
             return p.err;
         }
         rx +%= p.copied;
-        if (p.dtln < mps or rx >= max_len) break;
+        if (p.dtln < mps or rx >= buf.len) break;
     }
     out_rx.* = rx;
     return ok;
@@ -178,7 +178,7 @@ pub fn bulkIn(ops: anytype, speed: u8, pipe: u8, buf: ?[*]u8, max_len: u16, out_
     brdyenb.* = brdyenb.* | pipeBit(pipe);
     ops.pipePid(base, pipe, pid_buf);
     var rx: u16 = 0;
-    const err = rxLoop(ops, base, pipe, b, max_len, mps, &rx);
+    const err = rxLoop(ops, base, pipe, b[0..max_len], mps, &rx);
     ops.pipePid(base, pipe, pid_nak);
     out.* = rx;
     return err;
@@ -257,7 +257,7 @@ const Fake = struct {
         if (f.queue_err == hb.ok) f.set(hb.off.bempsts, f.reg(hb.off.bempsts) | (@as(u16, 1) << @as(u4, @truncate(pipe))));
         return f.queue_err;
     }
-    pub fn nullPtr(f: *Fake, _: [*:0]const u8) u16 {
+    pub fn nullPtr(f: *Fake, _: [:0]const u8) u16 {
         f.nulls += 1;
         return hb.null_ptr;
     }
@@ -353,7 +353,7 @@ test "bulkOut returns hw_error when the pipe STALLs" {
         pub fn pipePid(s: @This(), b: usize, p: u8, pid: u16) void {
             s.inner.pipePid(b, p, pid);
         }
-        pub fn nullPtr(s: @This(), m: [*:0]const u8) u16 {
+        pub fn nullPtr(s: @This(), m: [:0]const u8) u16 {
             return s.inner.nullPtr(m);
         }
     };

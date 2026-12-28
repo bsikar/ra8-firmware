@@ -8,10 +8,8 @@ const common = @import("hal_common.zig");
 const ctl = @import("internal/i3c_ctl.zig");
 
 const tag = "I3C";
-/// `ra8_mstp_t` k_ra8_mstp_i3c: (k_ra8_mstp_reg_b << 8) | 4.
+/// `Ra8Mstp` k_ra8_mstp_i3c: (k_ra8_mstp_reg_b << 8) | 4.
 const mstp_i3c: u16 = (1 << 8) | 4;
-
-extern fn ra8_mstp_disable(id: u16) u16;
 
 const Mmio = struct {
     pub fn read32(_: Mmio, off: usize) u32 {
@@ -37,7 +35,7 @@ export fn ra8_i3c_bus_enable(enable: bool) u16 {
 
 export fn ra8_i3c_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "out_mask must not be nullptr");
+        common.logError(tag, "out_mask must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     out.* = (Mmio{}).read32(ctl.off_inst);
@@ -51,5 +49,5 @@ export fn ra8_i3c_clear_status(mask: u32) u16 {
 
 export fn ra8_i3c_enter_stop() u16 {
     ctl.stop(Mmio{});
-    return ra8_mstp_disable(mstp_i3c);
+    return common.ra8_mstp_disable(mstp_i3c);
 }

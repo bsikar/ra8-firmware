@@ -128,16 +128,16 @@ const Fake = struct {
         self.mark('R');
         return 0;
     }
-    pub fn info(self: *Fake, _: [*:0]const u8) void {
+    pub fn info(self: *Fake, _: [:0]const u8) void {
         self.mark('i');
     }
-    pub fn infoVal(self: *Fake, _: [*:0]const u8, _: u32) void {
+    pub fn infoVal(self: *Fake, _: [:0]const u8, _: u32) void {
         self.mark('v');
     }
-    pub fn err(self: *Fake, _: [*:0]const u8) void {
+    pub fn err(self: *Fake, _: [:0]const u8) void {
         self.mark('e');
     }
-    pub fn fail(self: *Fake, _: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Fake, _: [:0]const u8, _: u16) void {
         self.mark('f');
     }
 };

@@ -65,17 +65,17 @@ const Ops = struct {
     pub fn waitOscsfClear(_: Ops, bit: u8) u16 {
         return priv_ra8_cgc_wait_oscsf_clear(bit);
     }
-    pub fn info(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Ops, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn infoVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 
@@ -85,10 +85,6 @@ export fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) u16
 
 export fn ra8_cgc_usbfs_clock_enable() u16 {
     return cgc_usb.usbfsClockEnable(Mmio{}, Ops{});
-}
-
-export fn priv_ra8_cgc_ensure_hoco_running_for_usb_ck() u16 {
-    return cgc_usb.ensureHocoRunning(Mmio{}, Ops{});
 }
 
 export fn ra8_cgc_usbhs_pll_enable() u16 {

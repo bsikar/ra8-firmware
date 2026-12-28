@@ -49,15 +49,15 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn err(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn fail(_: C, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
     }
-    pub fn info(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: C, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
     pub fn setInitialized(_: C) void {
         s_bkup_initialized = true;

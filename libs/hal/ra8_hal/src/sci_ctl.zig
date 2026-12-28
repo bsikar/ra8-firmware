@@ -11,8 +11,6 @@ const ctl = @import("internal/sci_ctl.zig");
 const sd = @import("internal/sci_dma_isr.zig");
 
 extern var s_sci_state: [@as(usize, ctl.channel_max) + 1]sd.State;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 const tag = "SCI";
 const freestanding = builtin.os.tag == .freestanding;
@@ -73,7 +71,7 @@ export fn ra8_sci_attach_tx_handler(channel: u8, f: ?sd.TxFn, ctx: ?*anyopaque) 
 
 export fn ra8_sci_get_errors(channel: u8, out_mask: ?*u8) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "get_errors: out");
+        common.logError(tag, "get_errors: out");
         return common.k_ra8_err_null_ptr;
     };
     if (channel > ctl.channel_max) return common.k_ra8_err_invalid_arg;
@@ -90,10 +88,10 @@ export fn ra8_sci_clear_errors(channel: u8) u16 {
 export fn ra8_sci_enter_stop(channel: u8) u16 {
     if (channel > ctl.channel_max) return common.k_ra8_err_invalid_arg;
     reg(channel, .ccr0).* = 0;
-    return ra8_mstp_disable(ctl.mstpId(channel));
+    return common.ra8_mstp_disable(ctl.mstpId(channel));
 }
 
 export fn ra8_sci_exit_stop(channel: u8) u16 {
     if (channel > ctl.channel_max) return common.k_ra8_err_invalid_arg;
-    return ra8_mstp_enable(ctl.mstpId(channel));
+    return common.ra8_mstp_enable(ctl.mstpId(channel));
 }

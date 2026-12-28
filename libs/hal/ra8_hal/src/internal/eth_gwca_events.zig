@@ -4,7 +4,7 @@
 //! GWCA status and event dispatch (RA8FW-847, was part of ra8_eth_gwca.c).
 //! The handler state and exports live in src/eth_gwca_events.zig.
 
-/// `r_gwca_regs_t` (ra8_ether_regs.h). The C names are inherited from an
+/// `RGwcaRegs` (ra8_ether_regs.h). The C names are inherited from an
 /// older layout: +0x00 is really GWMC and +0x04 GWMS. Kept as named.
 pub const Regs = extern struct {
     ctrl: u32,

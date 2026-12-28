@@ -12,11 +12,11 @@ fn modBytes(size: u16) u32 {
     };
 }
 
-fn rsaDispatch(hw: anytype, key: *const rsip.Handle, size: u16, pad: u32, in: [*]const u8, in_len: u32, op: u32) u16 {
+fn rsaDispatch(hw: anytype, key: *const rsip.Handle, size: u16, pad: u32, in: []const u8, op: u32) u16 {
     rsip.loadHandle(hw, key);
     hw.write32(rsip.off_asym_rsa_size, size);
     hw.write32(rsip.off_asym_arg, pad);
-    rsip.asymPush(hw, rsip.off_asym_msg_in, in, in_len);
+    rsip.asymPush(hw, rsip.off_asym_msg_in, in.ptr, @intCast(in.len));
     hw.write32(rsip.off_asym_ctrl, op);
     hw.write32(rsip.off_mbox_op, op);
     return rsip.complete(hw, rsip.mask_isr_asym_done);
@@ -90,7 +90,7 @@ pub fn encrypt(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, size: u
     };
     const mbytes = modBytes(size);
     if (mbytes == 0 or (pad != 1 and pad != 2) or pt_len == 0 or pt_len > mbytes) return rsip.err_invalid_arg;
-    const err = rsaDispatch(hw, key, size, pad, pt, pt_len, 3);
+    const err = rsaDispatch(hw, key, size, pad, pt[0..pt_len], 3);
     if (err != rsip.ok) return err;
     rsip.asymPull(hw, rsip.off_asym_sig_out, ct, mbytes);
     return rsip.ok;
@@ -116,7 +116,7 @@ pub fn decrypt(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, size: u
     };
     const mbytes = modBytes(size);
     if (mbytes == 0 or (pad != 1 and pad != 2)) return rsip.err_invalid_arg;
-    const err = rsaDispatch(hw, key, size, pad, ct, mbytes, 4);
+    const err = rsaDispatch(hw, key, size, pad, ct[0..mbytes], 4);
     if (err != rsip.ok) return err;
     const recovered = hw.read32(rsip.off_asym_arg);
     if (recovered > pt_cap) return rsip.err_invalid_arg;
@@ -141,7 +141,7 @@ const MockHw = struct {
     pub fn pollBit(_: *MockHw, _: u16, _: u32, cond: bool) bool {
         return cond;
     }
-    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 
 test "rsa fails closed when unguarded and runs guarded sign/decrypt" {

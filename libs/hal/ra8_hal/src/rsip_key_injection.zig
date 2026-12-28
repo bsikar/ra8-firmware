@@ -6,7 +6,7 @@ const options = @import("ra8_hal_options");
 const rsip = @import("internal/rsip.zig");
 const ki = @import("internal/rsip_key_injection.zig");
 
-const tag: [*:0]const u8 = "RSIP_KI";
+const tag: [:0]const u8 = "RSIP_KI";
 const guarded = options.insecure_stub_crypto or options.off_target;
 
 extern fn fw_ct_equal(a: *const anyopaque, b: *const anyopaque, len: usize) bool;
@@ -15,8 +15,8 @@ const Hw = struct {
     pub fn ctEqual(_: Hw, a: [*]const u8, b: [*]const u8, len: usize) bool {
         return fw_ct_equal(a, b, len);
     }
-    pub fn logErr(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logErr(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

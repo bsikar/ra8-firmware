@@ -20,11 +20,11 @@ const Dsi = struct {
     pub fn write32(_: Dsi, off: u16, value: u32) void {
         @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
     }
-    pub fn errMsg(_: Dsi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn errMsg(_: Dsi, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Dsi, msg: [*:0]const u8, value: u16) void {
-        common.ra8_log_emit_error_val(tag, msg, value);
+    pub fn errVal(_: Dsi, msg: [:0]const u8, value: u16) void {
+        common.logErrorVal(tag, msg, value);
     }
     pub fn setPendingRx(_: Dsi, buf: [*]u8, len: u16) void {
         s_mipi_dsi_pending_rx_buffer = buf;

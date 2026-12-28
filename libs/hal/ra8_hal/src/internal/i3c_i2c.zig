@@ -344,9 +344,9 @@ const FakeHw = struct {
     pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
         return i2c.ok;
     }
-    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
-    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
 };
 
 test "i3c_i2c helpers, init, write/read/transfer" {

@@ -18,15 +18,9 @@ const off_ckcr: usize = 0x076;
 /// `k_ra8_chmdc_reset`.
 const chmdc_reset: u32 = 1;
 
-extern fn ra8_mstp_enable(id: u16) u16;
 const canfd_mode = @import("canfd_mode.zig");
 const priv_ra8_canfd_internal_open_channel = canfd_mode.priv_ra8_canfd_internal_open_channel;
 const priv_ra8_canfd_internal_set_channel_mode = canfd_mode.priv_ra8_canfd_internal_set_channel_mode;
-
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
 
 /// Static C flag `s_canfd_clock_inited`: the clock block runs once per boot.
 var clock_inited: bool = false;
@@ -54,12 +48,12 @@ const Hw = struct {
         var i: u32 = 0;
         while (i < ini.ckcr_spin) : (i += 1) {
             const cond = ((reg.* & ini.srdy) != 0) == set;
-            if (if (hosted) seam.ra8_fake_mmio_wait_eval(reg, i, cond) else cond) return true;
+            if (common.waitEval(reg, i, cond)) return true;
         }
         return false;
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     /// Bounded, silent: the C loop just stops polling on expiry.
     pub fn waitGramInit(_: Hw, channel: u8) void {
@@ -75,18 +69,18 @@ const Hw = struct {
     pub fn channelReset(_: Hw, channel: u8) u16 {
         return priv_ra8_canfd_internal_set_channel_mode(chan(channel), chmdc_reset);
     }
-    pub fn info(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn fail(_: Hw, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn fail(_: Hw, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
     }
 };
 

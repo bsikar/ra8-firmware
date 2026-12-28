@@ -30,7 +30,7 @@ export fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) u16 {
 
 export fn ra8_spi_get_errors(channel: u8, out_mask: ?*u8) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "spi get_errors");
+        common.logError(tag, "spi get_errors");
         return common.k_ra8_err_null_ptr;
     };
     if (channel >= channel_count) return common.k_ra8_err_invalid_arg;

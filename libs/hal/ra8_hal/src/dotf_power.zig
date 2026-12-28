@@ -26,8 +26,6 @@ fn ra8_dotf_set_region(channel: u8, region: *const power.Region) u16 {
 const ra8_dotf_select_region = dotf_region.ra8_dotf_select_region;
 const ra8_dotf_set_sca_level = dotf_ctrl.ra8_dotf_set_sca_level;
 const ra8_dotf_enable = dotf_ctrl.ra8_dotf_enable;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 /// Binds the orchestration in internal/dotf_power.zig to the C primitives.
 const C = struct {
@@ -53,20 +51,20 @@ const C = struct {
         return ra8_dotf_enable(ch);
     }
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: C, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn fail(_: C, msg: [*:0]const u8, err: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", err);
+    pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", err);
     }
 };
 
 pub fn ra8_dotf_open(cfg: ?*const power.OpenCfg) u16 {
     const c = cfg orelse {
-        common.ra8_log_emit_error(tag, "cfg must not be nullptr");
+        common.logError(tag, "cfg must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     return power.open(C{}, c);

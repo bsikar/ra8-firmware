@@ -9,9 +9,6 @@ const dac = @import("internal/dac_b.zig");
 
 const tag = "DAC_B";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 /// `ra8_dac_b_update_fn_t`.
 const UpdateFn = *const fn (ctx: ?*anyopaque, channel: u8) callconv(.c) void;
 
@@ -36,20 +33,20 @@ const Mmio = struct {
 
 const C = struct {
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: C, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn info(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: C, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn infoVal(_: C, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
-    pub fn fail(_: C, msg: [*:0]const u8, err: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", err);
+    pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", err);
     }
 };
 
@@ -63,7 +60,7 @@ export fn ra8_dac_b_write(channel: u8, value: u16) u16 {
 
 export fn ra8_dac_b_init_configured(cfg: ?*const dac.Cfg) u16 {
     const c = cfg orelse {
-        common.ra8_log_emit_error(tag, "cfg must not be nullptr");
+        common.logError(tag, "cfg must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     return dac.initConfigured(Mmio{}, C{}, c);
@@ -85,7 +82,7 @@ export fn ra8_dac_b_set_output_enable(channel: u8, enable: bool) u16 {
 
 export fn ra8_dac_b_get_status(out_mask: ?*u8) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "out_mask must not be nullptr");
+        common.logError(tag, "out_mask must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     out.* = dac.status(Mmio{});

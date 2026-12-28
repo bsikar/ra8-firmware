@@ -33,7 +33,7 @@ export fn ra8_rtc_set_irq_enable(mask: u8) u16 {
 
 export fn ra8_rtc_get_status(out_mask: ?*u8) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "out_mask must not be nullptr");
+        common.logError(tag, "out_mask must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     out.* = ev.status(rcr1());

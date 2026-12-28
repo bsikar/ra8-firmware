@@ -13,8 +13,6 @@ export var g_ssie_runtime: [ssie.channel_count]ssie.Runtime = .{ .{}, .{} };
 
 var s_ssie_slot: ssie.EventSlot = .{};
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_ssie_detach_dma(channel: u8) u16;
 
 const Hw = struct {
@@ -28,22 +26,22 @@ const Hw = struct {
         return common.waitEval(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, cond);
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
     pub fn detachDma(_: Hw, channel: u8) u16 {
         return ra8_ssie_detach_dma(channel);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
 };
 
@@ -114,10 +112,10 @@ export fn ra8_ssie_dispatch(channel: u8) void {
 
 export fn ra8_ssie_enter_stop(channel: u8) u16 {
     if (channel >= ssie.channel_count) return ssie.invalid_arg;
-    return ra8_mstp_disable(ssie.mstp_table[channel]);
+    return common.ra8_mstp_disable(ssie.mstp_table[channel]);
 }
 
 export fn ra8_ssie_exit_stop(channel: u8) u16 {
     if (channel >= ssie.channel_count) return ssie.invalid_arg;
-    return ra8_mstp_enable(ssie.mstp_table[channel]);
+    return common.ra8_mstp_enable(ssie.mstp_table[channel]);
 }

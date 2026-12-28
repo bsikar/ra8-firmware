@@ -13,8 +13,6 @@ const block = cac.Block{};
 
 /// `k_ra8_mstp_cac`: (k_ra8_mstp_reg_c << 8) | 0, MSTPC0.
 const mstp_cac: u16 = 2 << 8;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 /// `ra8_cac_event_fn_t`.
 const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) callconv(.c) void;
@@ -22,21 +20,21 @@ const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) callconv(.c) void;
 var handler: ?EventFn = null;
 var handler_ctx: ?*anyopaque = null;
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
 /// `ra8_err_t ra8_cac_init(uint16_t upper, uint16_t lower)`.
 export fn ra8_cac_init(upper: u16, lower: u16) u16 {
-    const err = ra8_mstp_enable(mstp_cac);
+    const err = common.ra8_mstp_enable(mstp_cac);
     if (err != common.k_ra8_ok) {
-        common.ra8_log_emit_error(tag, "cac_init: mstp enable");
-        common.ra8_log_emit_error_val(tag, "Error", err);
+        common.logError(tag, "cac_init: mstp enable");
+        common.logErrorVal(tag, "Error", err);
         return err;
     }
     block.configure(upper, lower);
-    common.ra8_log_emit_info(tag, "cac_init");
+    common.logInfo(tag, "cac_init");
     return common.k_ra8_ok;
 }
 
@@ -52,7 +50,7 @@ export fn ra8_cac_deinit() u16 {
     block.shutdown();
     handler = null;
     handler_ctx = null;
-    return ra8_mstp_disable(mstp_cac);
+    return common.ra8_mstp_disable(mstp_cac);
 }
 
 /// `ra8_err_t ra8_cac_get_status(uint8_t* out_mask)`.
@@ -84,10 +82,10 @@ export fn ra8_cac_dispatch() void {
 /// `ra8_err_t ra8_cac_enter_stop(void)`.
 export fn ra8_cac_enter_stop() u16 {
     block.stop();
-    return ra8_mstp_disable(mstp_cac);
+    return common.ra8_mstp_disable(mstp_cac);
 }
 
 /// `ra8_err_t ra8_cac_exit_stop(void)`.
 export fn ra8_cac_exit_stop() u16 {
-    return ra8_mstp_enable(mstp_cac);
+    return common.ra8_mstp_enable(mstp_cac);
 }

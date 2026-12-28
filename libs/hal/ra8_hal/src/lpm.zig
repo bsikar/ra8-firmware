@@ -52,25 +52,25 @@ fn waitForInterrupt() void {
     }
 }
 
-fn fail(msg: [*:0]const u8, code: u16) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn fail(msg: [:0]const u8, code: u16) u16 {
+    common.logError(tag, msg);
     return code;
 }
 
-fn nullOut(msg: [*:0]const u8) u16 {
+fn nullOut(msg: [:0]const u8) u16 {
     return fail(msg, lpm.codes.null_ptr);
 }
 
 export fn ra8_lpm_init(cfg: ?*const lpm.Config) u16 {
     const c = cfg orelse return nullOut("cfg must not be nullptr");
     lpm.init(hw, c.*);
-    common.ra8_log_emit_info(tag, "lpm_init");
+    common.logInfo(tag, "lpm_init");
     return ok;
 }
 
 export fn ra8_lpm_deinit() u16 {
     lpm.deinit(hw);
-    common.ra8_log_emit_info(tag, "lpm_deinit");
+    common.logInfo(tag, "lpm_deinit");
     return ok;
 }
 
@@ -178,12 +178,12 @@ export fn ra8_lpm_wait_for_opccr(poll_limit: u32) u16 {
 
 export fn ra8_lpm_enter_sleep(mode: u8) u16 {
     if (!lpm.validMode(mode)) {
-        common.ra8_log_emit_error(tag, "lpm_enter_sleep: bad mode");
-        common.ra8_log_emit_error_val(tag, "Error", lpm.codes.invalid_arg);
+        common.logError(tag, "lpm_enter_sleep: bad mode");
+        common.logErrorVal(tag, "Error", lpm.codes.invalid_arg);
         return lpm.codes.invalid_arg;
     }
     lpm.armSleep(hw, mode);
-    common.ra8_log_emit_info_val(tag, "lpm_enter_sleep mode", mode);
+    common.logInfoVal(tag, "lpm_enter_sleep mode", mode);
     waitForInterrupt();
     lpm.disarmSleep(hw);
     return ok;

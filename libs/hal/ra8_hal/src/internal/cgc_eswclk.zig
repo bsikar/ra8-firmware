@@ -181,11 +181,11 @@ const Ops = struct {
         self.mstp_id = id;
         return self.mstp_err;
     }
-    pub fn info(self: *Ops, _: [*:0]const u8) void {
+    pub fn info(self: *Ops, _: [:0]const u8) void {
         self.infos += 1;
     }
-    pub fn err(self: *Ops, msg: [*:0]const u8) void {
-        self.last_err = std.mem.span(msg);
+    pub fn err(self: *Ops, msg: [:0]const u8) void {
+        self.last_err = msg;
     }
 };
 

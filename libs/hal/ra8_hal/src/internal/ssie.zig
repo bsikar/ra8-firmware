@@ -459,9 +459,9 @@ const FakeHw = struct {
     pub fn detachDma(_: *FakeHw, _: u8) u16 {
         return ssie.ok;
     }
-    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
-    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
 };
 
 test "ssie Cfg/Status layout, init, start/stop, buffer I/O, dispatch" {

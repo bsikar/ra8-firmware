@@ -12,14 +12,6 @@ const ctl = @import("internal/flash_ctl.zig");
 const ok = common.k_ra8_ok;
 const null_ptr = common.k_ra8_err_null_ptr;
 
-extern fn priv_ra8_flash_internal_set_prefetch(enable: bool) void;
-
-/// Host tests arm timeout failures through this seam; freestanding builds never see it.
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const Hw = struct {
     pub fn read8(_: Hw, a: usize) u8 {
         return @as(*volatile u8, @ptrFromInt(a)).*;
@@ -129,7 +121,7 @@ export fn ra8_flash_msuinitr_kick() u16 {
     var i: u32 = 0;
     while (i < ctl.pe_spin_limit) : (i += 1) {
         const cond = reg.* & ctl.msuinitr_suinit == 0;
-        const done = if (hosted) seam.ra8_fake_mmio_wait_eval(reg, i, cond) else cond;
+        const done = common.waitEval(reg, i, cond);
         if (done) return ok;
     }
     return common.k_ra8_err_hw_timeout;
@@ -138,9 +130,9 @@ export fn ra8_flash_msuinitr_kick() u16 {
 export fn ra8_flash_update_clock_freq(mrcfreq_mhz: u16, mrefreq_mhz: u8) u16 {
     if (!ctl.freqOk(mrcfreq_mhz, mrefreq_mhz)) return common.k_ra8_err_invalid_arg;
     const prefetch_was = rt.g_flash_rt.prefetch_on;
-    priv_ra8_flash_internal_set_prefetch(false);
+    rt.setPrefetch(false);
     hw.write32(ctl.reg(ctl.off_mrcfreq), ctl.mrcfreqWord(mrcfreq_mhz));
     hw.write32(ctl.reg(ctl.off_mrefreq), ctl.mrefreqWord(mrefreq_mhz));
-    priv_ra8_flash_internal_set_prefetch(prefetch_was);
+    rt.setPrefetch(prefetch_was);
     return ok;
 }

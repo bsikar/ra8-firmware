@@ -10,11 +10,6 @@ const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const ctrl = @import("internal/wdt_ctrl.zig");
 
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
-};
-
 const tag = "WDT";
 const instance_count: u8 = 2;
 const clear_max_polls: u32 = 0x4000;
@@ -47,8 +42,8 @@ const Regs = struct {
 const wdt0: Regs = .{ .base = 0x4020_2600 };
 const wdt1: Regs = .{ .base = 0x4020_2700 };
 
-fn nullOut(message: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, message);
+fn nullOut(message: [:0]const u8) u16 {
+    common.logError(tag, message);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -59,7 +54,7 @@ export fn ra8_wdt_init(cfg_ptr: ?*const ctrl.Cfg) u16 {
     wdt0.wdtrcr().* = ctrl.rcr(cfg);
     wdt0.wdtcstpr().* = ctrl.cstpr(cfg);
     wdt0.refresh();
-    common.ra8_log_emit_info(tag, "wdt_init armed");
+    common.logInfo(tag, "wdt_init armed");
     return common.k_ra8_ok;
 }
 
@@ -94,10 +89,10 @@ export fn ra8_wdt_clear_status_blocking(mask: u16) u16 {
     while (poll < clear_max_polls) : (poll += 1) {
         sr.* = sr.* & ~mask;
         const cond = sr.* & mask == 0;
-        const cleared = if (hosted) seam.ra8_fake_mmio_poll(sr, poll, cond) else cond;
+        const cleared = common.mmioPoll(sr, poll, cond);
         if (cleared) return common.k_ra8_ok;
     }
-    common.ra8_log_emit_error(tag, "wdt_clear_status_blocking timed out");
+    common.logError(tag, "wdt_clear_status_blocking timed out");
     return common.k_ra8_err_hw_timeout;
 }
 

@@ -19,11 +19,11 @@ const Hw = struct {
     pub fn write32(_: Hw, off: usize, value: u32) void {
         ptr(off).* = value;
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
     pub fn errVal(_: Hw, code: u16) void {
-        common.ra8_log_emit_error_val(tag, "Error", code);
+        common.logErrorVal(tag, "Error", code);
     }
 };
 

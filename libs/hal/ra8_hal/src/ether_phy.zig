@@ -15,8 +15,8 @@ const tag = "EPHY";
 var state: phy.State = .{};
 
 /// `RA8_CHECK_NULL_PTR`'s failure path.
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return k_ra8_err_null_ptr;
 }
 
@@ -26,7 +26,7 @@ export fn ra8_ether_phy_open(cfg: ?*const phy.Cfg) u16 {
     if (c.io.read == null) return nullPtr("io.read required");
     if (c.io.write == null) return nullPtr("io.write required");
     const err = state.open(c.*);
-    if (err == k_ra8_ok) common.ra8_log_emit_info_val(tag, "phy ready addr", c.phy_address);
+    if (err == k_ra8_ok) common.logInfoVal(tag, "phy ready addr", c.phy_address);
     return err;
 }
 

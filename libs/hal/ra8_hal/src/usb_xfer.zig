@@ -80,11 +80,11 @@ const Ops = struct {
     pub fn dcpPid(_: Ops, reg: Reg, pid: u16) void {
         priv_dcp_pid(reg.ptr, pid);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 

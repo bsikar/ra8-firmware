@@ -191,7 +191,7 @@ const Fake = struct {
     last_pipe: u8 = 0,
     accept: ?bool = null,
     out_len: u16 = 7,
-    logged: [4][*:0]const u8 = undefined,
+    logged: [4][:0]const u8 = undefined,
     logs: usize = 0,
 
     fn hit(self: *Fake, name: []const u8) u16 {
@@ -229,14 +229,14 @@ const Fake = struct {
         self.accept = accept;
         return self.hit("ctrl");
     }
-    pub fn logError(self: *Fake, msg: [*:0]const u8) void {
+    pub fn logError(self: *Fake, msg: [:0]const u8) void {
         self.logged[self.logs] = msg;
         self.logs += 1;
     }
-    pub fn logErrorVal(self: *Fake, msg: [*:0]const u8, _: u16) void {
+    pub fn logErrorVal(self: *Fake, msg: [:0]const u8, _: u16) void {
         self.logError(msg);
     }
-    pub fn logInfoVal(self: *Fake, msg: [*:0]const u8, _: u8) void {
+    pub fn logInfoVal(self: *Fake, msg: [:0]const u8, _: u8) void {
         self.logError(msg);
     }
 };
@@ -266,7 +266,7 @@ test "init rejects an unknown speed and maps a controller failure" {
     fake = .{ .fail_name = "init", .fail_code = 0x202 };
     try std.testing.expectEqual(codes.hw_init_failed, s.init(&fake, pprn.speed_fs));
     try std.testing.expect(!s.initialized);
-    try std.testing.expectEqualStrings("ra8_usb_device_init failed", std.mem.span(fake.logged[0]));
+    try std.testing.expectEqualStrings("ra8_usb_device_init failed", fake.logged[0]);
 }
 
 test "init configures EP1 OUT on PIPE3 then EP2 IN on PIPE4 and resets the shadow" {
@@ -276,7 +276,7 @@ test "init configures EP1 OUT on PIPE3 then EP2 IN on PIPE4 and resets the shado
     try std.testing.expectEqualSlices(u8, &.{ 1, 2 }, &fake.eps);
     try std.testing.expectEqual(@as(u16, 512), fake.last_mp);
     try std.testing.expectEqual(@as(u8, 0x18), s.port_status);
-    try std.testing.expectEqualStrings("device-Printer ready", std.mem.span(fake.logged[0]));
+    try std.testing.expectEqualStrings("device-Printer ready", fake.logged[0]);
     try std.testing.expectEqual(@as(u16, 64), pprn.bulkMaxPacket(pprn.speed_fs));
 }
 
@@ -299,7 +299,7 @@ test "set_descriptors checks state, null, length and the device-ID pair" {
     try std.testing.expectEqual(codes.invalid_state, closed.setDescriptors(&fake, null, 0, null, 0));
     var s = ready(&fake, pprn.speed_fs);
     try std.testing.expectEqual(codes.null_ptr, s.setDescriptors(&fake, null, 4, null, 0));
-    try std.testing.expectEqualStrings("set_descriptors: desc", std.mem.span(fake.logged[1]));
+    try std.testing.expectEqualStrings("set_descriptors: desc", fake.logged[1]);
     const blob = [_]u8{9};
     try std.testing.expectEqual(codes.invalid_arg, s.setDescriptors(&fake, &blob, 0, null, 0));
     try std.testing.expectEqual(codes.invalid_arg, s.setDescriptors(&fake, &blob, 1, &blob, 0));
@@ -315,7 +315,7 @@ test "recv checks pointers before state and reports the length" {
     var closed: pprn.State = .{};
     try std.testing.expectEqual(codes.null_ptr, closed.recv(&fake, null, 8, &got));
     try std.testing.expectEqual(codes.null_ptr, closed.recv(&fake, &buf, 8, null));
-    try std.testing.expectEqualStrings("recv: got_len", std.mem.span(fake.logged[1]));
+    try std.testing.expectEqualStrings("recv: got_len", fake.logged[1]);
     try std.testing.expectEqual(codes.invalid_state, closed.recv(&fake, &buf, 8, &got));
     const s = ready(&fake, pprn.speed_fs);
     try std.testing.expectEqual(codes.invalid_arg, s.recv(&fake, &buf, 0, &got));
@@ -347,7 +347,7 @@ test "port status round-trips and needs an open class" {
     var out: u8 = 0;
     try std.testing.expectEqual(codes.invalid_state, closed.setPortStatus(0x20));
     try std.testing.expectEqual(codes.null_ptr, closed.getPortStatus(&fake, null));
-    try std.testing.expectEqualStrings("get_port_status: out_status", std.mem.span(fake.logged[0]));
+    try std.testing.expectEqualStrings("get_port_status: out_status", fake.logged[0]);
     try std.testing.expectEqual(codes.invalid_state, closed.getPortStatus(&fake, &out));
     var s = ready(&fake, pprn.speed_fs);
     try std.testing.expectEqual(codes.ok, s.setPortStatus(0x20));

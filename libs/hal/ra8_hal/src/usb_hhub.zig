@@ -50,11 +50,11 @@ export fn ra8_usb_hhub_init(speed: u8) u16 {
     if (speed != 0 and speed != 1) return common.k_ra8_err_invalid_arg;
     const usb_err = ra8_usb_host_init(speed);
     if (usb_err != ok) {
-        common.ra8_log_emit_error_val(tag, "ra8_usb_host_init failed", usb_err);
+        common.logErrorVal(tag, "ra8_usb_host_init failed", usb_err);
         return hw_init_failed;
     }
     state = .{ .initialized = true, .speed = speed };
-    common.ra8_log_emit_info_val(tag, "host-HUB ready", speed);
+    common.logInfoVal(tag, "host-HUB ready", speed);
     return ok;
 }
 
@@ -79,7 +79,7 @@ export fn ra8_usb_hhub_attach_callback(on_attach: ?h.AttachFn, ctx: ?*anyopaque)
 
 export fn ra8_usb_hhub_get_port_count(count: ?*u8) u16 {
     const out = count orelse {
-        common.ra8_log_emit_error(tag, "get_port_count: count");
+        common.logError(tag, "get_port_count: count");
         return common.k_ra8_err_null_ptr;
     };
     if (ready()) |e| return e;
@@ -89,7 +89,7 @@ export fn ra8_usb_hhub_get_port_count(count: ?*u8) u16 {
 
 export fn ra8_usb_hhub_get_port_status(port: u8, status: ?*u32) u16 {
     const out = status orelse {
-        common.ra8_log_emit_error(tag, "get_port_status: status");
+        common.logError(tag, "get_port_status: status");
         return common.k_ra8_err_null_ptr;
     };
     if (portGuard(port)) |e| return e;

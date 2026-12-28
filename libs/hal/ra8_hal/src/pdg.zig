@@ -16,8 +16,6 @@ const not_initialized = pdg.codes.not_initialized;
 
 const EventFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_hw_nop() void;
 
 var event_fn: ?EventFn = null;
@@ -57,15 +55,15 @@ const Hw = struct {
 const hw = Hw{};
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
-fn failed(rc: u16, msg: [*:0]const u8) bool {
+fn failed(rc: u16, msg: [:0]const u8) bool {
     if (rc == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", rc);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", rc);
     return true;
 }
 
-fn nullFail(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullFail(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return pdg.codes.null_ptr;
 }
 
@@ -83,16 +81,16 @@ export fn ra8_pdg_init(cfg: ?*const pdg.Config) u16 {
         if (failed(p.rc, "pdg_init: auto-tune failed")) return p.rc;
         frange = p.frange;
     }
-    const mst = ra8_mstp_enable(pdg.mstp_pdg);
+    const mst = common.ra8_mstp_enable(pdg.mstp_pdg);
     if (failed(mst, "pdg_init: mstp enable")) return mst;
     pdg.programDll(hw, c.channel_mask, frange);
-    common.ra8_log_emit_info(tag, "pdg_init");
+    common.logInfo(tag, "pdg_init");
     return ok;
 }
 
 export fn ra8_pdg_deinit() u16 {
     pdg.park(hw);
-    _ = ra8_mstp_disable(pdg.mstp_pdg);
+    _ = common.ra8_mstp_disable(pdg.mstp_pdg);
     return ok;
 }
 

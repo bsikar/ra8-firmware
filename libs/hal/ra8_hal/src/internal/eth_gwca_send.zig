@@ -140,10 +140,10 @@ const Hw = struct {
     pub fn txDone(self: Hw, _: *volatile t.ExtDesc, iter: u32) bool {
         return iter >= self.done_at;
     }
-    pub fn nullPtr(_: Hw, _: [*:0]const u8) u16 {
+    pub fn nullPtr(_: Hw, _: [:0]const u8) u16 {
         return q.null_ptr;
     }
-    pub fn logError(self: Hw, _: [*:0]const u8) void {
+    pub fn logError(self: Hw, _: [:0]const u8) void {
         self.log.append(std.testing.allocator, 'e') catch unreachable;
     }
 };

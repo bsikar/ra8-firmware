@@ -13,7 +13,7 @@ const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const devsec = @import("internal/rsip_devsec.zig");
 
-const tag: [*:0]const u8 = "RSIP";
+const tag: [:0]const u8 = "RSIP";
 /// Hosted builds keep the guarded command path; freestanding is fail-closed.
 const guarded = builtin.os.tag != .freestanding;
 
@@ -30,8 +30,8 @@ const Hw = struct {
     }
 };
 
-fn nullErr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullErr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

@@ -535,10 +535,10 @@ const FakeHw = struct {
     pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
         return vin.ok;
     }
-    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
-    pub fn info(_: *FakeHw, _: [*:0]const u8) void {}
-    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub fn info(_: *FakeHw, _: [:0]const u8) void {}
+    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
 };
 
 test "vin Config/ModuleStatus layouts, init, arm/disarm, window, csc/uds" {

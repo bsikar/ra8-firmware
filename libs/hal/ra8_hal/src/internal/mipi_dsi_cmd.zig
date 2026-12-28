@@ -104,9 +104,9 @@ fn checkLinkState(dsi: anytype, cmd: *const Command) u16 {
 }
 
 /// Packs up to 16 payload bytes little-endian into TXPPD0R..TXPPD3R.
-fn stagePayload(dsi: anytype, data: [*]const u8, len: u16) void {
+fn stagePayload(dsi: anytype, data: []const u8) void {
     var words = [4]u32{ 0, 0, 0, 0 };
-    const eff = @min(len, payload_max);
+    const eff = @min(data.len, payload_max);
     for (0..eff) |i| words[i / 4] |= @as(u32, data[i]) << @intCast((i % 4) * 8);
     for (words, 0..) |w, i| dsi.write32(off_txppd0r + @as(u16, @intCast(i)) * 4, w);
 }
@@ -121,7 +121,7 @@ fn bufferAddr(cmd: *const Command) u32 {
 fn stageAndPulse(dsi: anytype, cmd: *const Command) void {
     const channel: u8 = if (cmd.low_power) 0 else 1;
     if (isLong(cmd.cmd_id) and cmd.tx_len > 0) {
-        if (cmd.p_tx_buffer) |tx_buf| stagePayload(dsi, tx_buf, cmd.tx_len);
+        if (cmd.p_tx_buffer) |tx_buf| stagePayload(dsi, tx_buf[0..cmd.tx_len]);
     }
     const dsc = if (channel == 0) off_sqch0dsc else off_sqch1dsc;
     dsi.write32(dsc, makeDscA(cmd));
@@ -229,10 +229,10 @@ const Fake = struct {
     pub fn write32(f: *Fake, off: u16, value: u32) void {
         f.regs[off / 4] = value;
     }
-    pub fn errMsg(f: *Fake, _: [*:0]const u8) void {
+    pub fn errMsg(f: *Fake, _: [:0]const u8) void {
         f.msgs += 1;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, _: u16) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, _: u16) void {
         f.vals += 1;
     }
     pub fn setPendingRx(f: *Fake, buf: [*]u8, len: u16) void {

@@ -29,8 +29,8 @@ const Hw = struct {
     pub fn wait(_: Hw, reg: *volatile u8, mask: u8, expect: u8) void {
         priv_ra8_rtc_internal_wait_bit(reg, mask, expect);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
 };
 
@@ -38,8 +38,8 @@ fn cal() *volatile c.Cal {
     return @ptrFromInt(rtc_base);
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

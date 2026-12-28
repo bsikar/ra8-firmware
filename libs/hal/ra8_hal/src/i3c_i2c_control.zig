@@ -24,7 +24,7 @@ fn bst(channel: u8) ?*volatile u32 {
 /// `ra8_err_t ra8_i3c_i2c_get_errors(uint8_t, uint8_t*)`.
 export fn ra8_i3c_i2c_get_errors(channel: u8, out_mask: ?*u8) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "iic_b_get_errors: out_mask");
+        common.logError(tag, "iic_b_get_errors: out_mask");
         return common.k_ra8_err_null_ptr;
     };
     const reg = bst(channel) orelse return common.k_ra8_err_invalid_arg;
@@ -40,9 +40,6 @@ export fn ra8_i3c_i2c_clear_errors(channel: u8) u16 {
 }
 
 const i3c_i2c_mod = @import("internal/i3c_i2c.zig");
-const i3c_poll_seam = struct {
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
-};
 const I3cI2cHw = struct {
     pub fn read32(_: @This(), addr: usize) u32 {
         return @as(*const volatile u32, @ptrFromInt(addr)).*;
@@ -52,7 +49,7 @@ const I3cI2cHw = struct {
     }
     pub fn poll(_: @This(), addr: usize, iter: u32, flag_set: bool) bool {
         if (!common.hosted) return flag_set;
-        return i3c_poll_seam.ra8_fake_mmio_poll(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, flag_set);
+        return common.mmioPoll(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, flag_set);
     }
 };
 fn priv_i3c_i2c_start(reg: *anyopaque) void {
@@ -89,11 +86,11 @@ const CBus = struct {
 /// `ra8_err_t ra8_i3c_i2c_scan(uint8_t, uint8_t, bool*)`.
 export fn ra8_i3c_i2c_scan(channel: u8, target_7b: u8, out_acked: ?*bool) u16 {
     const block = p.regsFor(channel) orelse {
-        common.ra8_log_emit_error(tag, "iic_b_scan: channel");
+        common.logError(tag, "iic_b_scan: channel");
         return common.k_ra8_err_null_ptr;
     };
     const out = out_acked orelse {
-        common.ra8_log_emit_error(tag, "iic_b_scan: out_acked");
+        common.logError(tag, "iic_b_scan: out_acked");
         return common.k_ra8_err_null_ptr;
     };
     const bus = CBus{ .reg = @ptrFromInt(block.base) };

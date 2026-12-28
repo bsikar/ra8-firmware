@@ -29,7 +29,7 @@ const area_dest: u8 = 0;
 const area_src: u8 = 1;
 pub const addr_decrement: u8 = 3;
 
-/// Mirror of `r_dmac_channel_regs_t` (ra8_dmac_regs.h), one 0x40 stride.
+/// Mirror of `RDmacChannelRegs` (ra8_dmac_regs.h), one 0x40 stride.
 pub const ChannelRegs = extern struct {
     dmsar: u32 = 0,
     dmdar: u32 = 0,
@@ -313,14 +313,14 @@ const Fake = struct {
         f.mstp_off += 1;
         return dmac.ok;
     }
-    pub fn nullPtr(f: *Fake, _: [*:0]const u8) u16 {
+    pub fn nullPtr(f: *Fake, _: [:0]const u8) u16 {
         f.nulls += 1;
         return dmac.null_ptr;
     }
-    pub fn fail(f: *Fake, _: [*:0]const u8, _: u16) void {
+    pub fn fail(f: *Fake, _: [:0]const u8, _: u16) void {
         f.fails += 1;
     }
-    pub fn infoVal(f: *Fake, _: [*:0]const u8, _: u32) void {
+    pub fn infoVal(f: *Fake, _: [:0]const u8, _: u32) void {
         f.infos += 1;
     }
 };

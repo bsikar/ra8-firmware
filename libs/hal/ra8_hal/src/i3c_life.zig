@@ -10,7 +10,7 @@ const ctl = @import("internal/i3c_ctl.zig");
 const life = @import("internal/i3c_life.zig");
 
 const tag = "I3C";
-/// `ra8_mstp_t` k_ra8_mstp_i3c: (k_ra8_mstp_reg_b << 8) | 4.
+/// `Ra8Mstp` k_ra8_mstp_i3c: (k_ra8_mstp_reg_b << 8) | 4.
 const mstp_i3c: u16 = (1 << 8) | 4;
 /// `k_ra8_i3c_mode_i2c`; any other mode takes the native path, as the C did.
 const mode_i2c: u8 = 1;
@@ -31,8 +31,6 @@ export var s_i3c_chan: [channel_count]Chan = .{.{}};
 var handler_fn: ?EventFn = null;
 var handler_ctx: ?*anyopaque = null;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_i3c_i2c_init(channel: u8, cfg: *const I2cCfg) u16;
 extern fn ra8_i3c_i2c_deinit(channel: u8) u16;
 extern fn ra8_i3c_i2c_get_errors(channel: u8, out_mask: ?*u8) u16;
@@ -56,7 +54,7 @@ const Mmio = struct {
 
 export fn ra8_i3c_init(channel: u8, cfg: ?*const Cfg) u16 {
     const c = cfg orelse {
-        common.ra8_log_emit_error(tag, "i3c_init: cfg");
+        common.logError(tag, "i3c_init: cfg");
         return common.k_ra8_err_null_ptr;
     };
     if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
@@ -64,16 +62,16 @@ export fn ra8_i3c_init(channel: u8, cfg: ?*const Cfg) u16 {
         const e = ra8_i3c_i2c_init(channel, &.{ .bus_hz = c.bus_hz, .pclka_hz = c.pclka_hz });
         if (e != common.k_ra8_ok) return e;
     } else {
-        const e = ra8_mstp_enable(mstp_i3c);
+        const e = common.ra8_mstp_enable(mstp_i3c);
         if (e != common.k_ra8_ok) {
-            common.ra8_log_emit_error(tag, "i3c_init: mstp enable");
-            common.ra8_log_emit_error_val(tag, "Error", e);
+            common.logError(tag, "i3c_init: mstp enable");
+            common.logErrorVal(tag, "Error", e);
             return e;
         }
         life.nativeInit(Mmio{});
     }
     s_i3c_chan[channel] = .{ .initialized = true, .mode = c.mode };
-    common.ra8_log_emit_info(tag, "i3c_init");
+    common.logInfo(tag, "i3c_init");
     return common.k_ra8_ok;
 }
 
@@ -86,7 +84,7 @@ export fn ra8_i3c_deinit(channel: u8) u16 {
         life.nativeDeinit(Mmio{});
         handler_fn = null;
         handler_ctx = null;
-        err = ra8_mstp_disable(mstp_i3c);
+        err = common.ra8_mstp_disable(mstp_i3c);
     }
     s_i3c_chan[channel].initialized = false;
     return err;

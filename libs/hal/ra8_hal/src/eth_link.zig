@@ -52,14 +52,14 @@ const Phy = struct {
         put(u32, &g_ra8_eth_resync_speed_lsc, speed);
         put(u32, &g_ra8_eth_resync_duplex, duplex);
     }
-    pub fn info(_: Phy, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Phy, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn err(_: Phy, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Phy, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Phy, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, value);
+    pub fn errVal(_: Phy, msg: [:0]const u8, value: u32) void {
+        common.logErrorVal(tag, msg, value);
     }
 };
 

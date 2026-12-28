@@ -249,14 +249,14 @@ const Fake = struct {
     pub fn reg(f: *const Fake, off: u16) u32 {
         return f.regs[off / 4];
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, code: u16) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, code: u16) void {
         f.errs += 1;
         f.last_err = code;
     }
-    pub fn info(f: *Fake, _: [*:0]const u8) void {
+    pub fn info(f: *Fake, _: [:0]const u8) void {
         f.infos += 1;
     }
     pub fn mstpEnable(f: *Fake) u16 {

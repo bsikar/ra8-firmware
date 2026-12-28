@@ -8,8 +8,8 @@ const common = @import("hal_common.zig");
 const iwdt = @import("internal/iwdt.zig");
 const k_ra8_ok = common.k_ra8_ok;
 const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-const ra8_log_emit_info = common.ra8_log_emit_info;
-const ra8_log_emit_error = common.ra8_log_emit_error;
+const ra8_log_emit_info = common.logInfo;
+const ra8_log_emit_error = common.logError;
 
 const iwdt_tag = "IWDT";
 var iwdt_handler: iwdt.Handler = .{};

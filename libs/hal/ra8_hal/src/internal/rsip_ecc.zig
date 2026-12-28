@@ -169,7 +169,7 @@ const MockHw = struct {
     pub fn pollBit(_: *MockHw, _: u16, _: u32, cond: bool) bool {
         return cond;
     }
-    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 
 test "ecc fails closed when unguarded and signs/verifies when guarded" {

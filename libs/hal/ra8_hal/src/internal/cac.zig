@@ -3,7 +3,7 @@
 //!
 //! Clock Frequency Accuracy Measurement Circuit (CAC, HUM Ch 10). Port of
 //! ra8_cac.c (RA8FW-568). Every register is accessed at the width the C
-//! r_cac_regs_t gave it: the control/status bytes are 8-bit, the limit
+//! RCacRegs gave it: the control/status bytes are 8-bit, the limit
 //! and counter-buffer registers 16-bit.
 
 pub const base_addr: usize = 0x40202400;

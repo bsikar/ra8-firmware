@@ -598,7 +598,7 @@ pub fn getBackend(op: u8) u8 {
     return if (op == 1) 1 else 0;
 }
 
-pub fn backendName(backend: u8) [*:0]const u8 {
+pub fn backendName(backend: u8) [:0]const u8 {
     return switch (backend) {
         1 => "software",
         2 => "hardware",
@@ -631,9 +631,9 @@ const MockHw = struct {
         self.mstp_on = false;
         return 0;
     }
-    pub fn logInfo(_: *MockHw, _: [*:0]const u8) void {}
-    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
-    pub fn logErrVal(_: *MockHw, _: [*:0]const u8, _: u16) void {}
+    pub fn logInfo(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logErrVal(_: *MockHw, _: [:0]const u8, _: u16) void {}
 };
 
 test "init/deinit, trngRead fail-closed, SHA-256 and HMAC-SHA-256 KAT" {

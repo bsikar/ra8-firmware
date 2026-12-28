@@ -37,15 +37,15 @@ const State = struct {
 var state: State = .{};
 
 /// RA8_RETURN_ON_ERROR: the message, then "Error" with the code.
-fn logFailed(err: u16, msg: [*:0]const u8) bool {
+fn logFailed(err: u16, msg: [:0]const u8) bool {
     if (err == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", err);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", err);
     return true;
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -54,7 +54,7 @@ const Host = struct {
     pub fn send(h: Host, cmd: u32, arg: u32, rsp: *[4]u32) u16 {
         return ra8_sdhi_send_command(h.instance, cmd, arg, rsp);
     }
-    pub fn failed(_: Host, err: u16, msg: [*:0]const u8) bool {
+    pub fn failed(_: Host, err: u16, msg: [:0]const u8) bool {
         return logFailed(err, msg);
     }
 };
@@ -87,7 +87,7 @@ fn release(instance: u8, err: u16) u16 {
 fn negotiateWidth(instance: u8, width: u8, rca: u16) void {
     if (width != bus_width_4bit) return;
     const we = ra8_sdhi_set_bus_width_4bit(instance, rca);
-    if (we != ok) common.ra8_log_emit_info_val(tag, "4-bit negotiation failed; staying 1-bit", we);
+    if (we != ok) common.logInfoVal(tag, "4-bit negotiation failed; staying 1-bit", we);
 }
 
 export fn ra8_sdcard_init(cfg: ?*const Cfg) u16 {
@@ -106,7 +106,7 @@ export fn ra8_sdcard_init(cfg: ?*const Cfg) u16 {
         .instance = c.instance,
         .initialized = true,
     };
-    common.ra8_log_emit_info_val(tag, "sdcard init blocks", on.blocks);
+    common.logInfoVal(tag, "sdcard init blocks", on.blocks);
     return ok;
 }
 

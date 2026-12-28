@@ -9,7 +9,7 @@ const timing = @import("internal/canfd_timing.zig");
 
 const tag = "CANFD";
 
-/// `ra8_chmdc_mode_t`.
+/// `Ra8ChmdcMode`.
 const chmdc_operation: u32 = 0;
 const chmdc_reset: u32 = 1;
 /// `k_ra8_clock_id_pclka`.
@@ -28,7 +28,7 @@ fn setMode(base: usize, mode: u32) u16 {
 
 fn channelBase(channel: u8) ?usize {
     return timing.channelBase(channel) orelse {
-        common.ra8_log_emit_error(tag, "channel out of range");
+        common.logError(tag, "channel out of range");
         return null;
     };
 }
@@ -56,7 +56,7 @@ export fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps:
     }
     const op_err = setMode(base, chmdc_operation);
     if (op_err != common.k_ra8_ok) return op_err;
-    common.ra8_log_emit_info_val(tag, "set_bitrate bps", bitrate_bps);
+    common.logInfoVal(tag, "set_bitrate bps", bitrate_bps);
     return common.k_ra8_ok;
 }
 

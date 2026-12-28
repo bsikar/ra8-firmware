@@ -224,10 +224,10 @@ const Fake = struct {
 const Ctx = struct {
     errs: usize = 0,
     info_value: ?u32 = null,
-    pub fn err(self: *Ctx, _: [*:0]const u8) void {
+    pub fn err(self: *Ctx, _: [:0]const u8) void {
         self.errs += 1;
     }
-    pub fn infoVal(self: *Ctx, _: [*:0]const u8, value: u32) void {
+    pub fn infoVal(self: *Ctx, _: [:0]const u8, value: u32) void {
         self.info_value = value;
     }
 };

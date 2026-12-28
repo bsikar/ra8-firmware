@@ -42,14 +42,14 @@ const C = struct {
     pub fn controlResponse(_: C, speed: u8, accept: bool) u16 {
         return ra8_usb_control_response(speed, accept);
     }
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn logErrorVal(_: C, msg: [*:0]const u8, v: u16) void {
-        common.ra8_log_emit_error_val(tag, msg, v);
+    pub fn logErrorVal(_: C, msg: [:0]const u8, v: u16) void {
+        common.logErrorVal(tag, msg, v);
     }
-    pub fn logInfoVal(_: C, msg: [*:0]const u8, v: u8) void {
-        common.ra8_log_emit_info_val(tag, msg, v);
+    pub fn logInfoVal(_: C, msg: [:0]const u8, v: u8) void {
+        common.logInfoVal(tag, msg, v);
     }
 };
 

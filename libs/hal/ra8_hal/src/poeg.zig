@@ -10,9 +10,6 @@ const poeg = @import("internal/poeg.zig");
 
 const tag = "POEG";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 var s_slots: [poeg.group_count]poeg.Slot = @splat(.{});
 
 const Mmio = struct {
@@ -29,20 +26,20 @@ const Mmio = struct {
 
 const C = struct {
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: C, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn infoVal(_: C, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
-    pub fn err(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn fail(_: C, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
     }
 };
 

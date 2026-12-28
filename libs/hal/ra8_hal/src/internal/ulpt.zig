@@ -3,7 +3,7 @@
 //!
 //! ULPT0/1 low-power timer (RA8FW-597). Pure: `regs`
 //! reaches a channel's registers by offset at their real widths, `c`
-//! reaches module stop and logging. Offsets follow r_ulpt_regs_t.
+//! reaches module stop and logging. Offsets follow RUlptRegs.
 
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
@@ -156,7 +156,7 @@ const Svc = struct {
     enabled: [2]u16 = .{ 0, 0 },
     enables: usize = 0,
     disabled: u16 = 0,
-    last: [*:0]const u8 = "",
+    last: [:0]const u8 = "",
     info_val: u32 = 0xFF,
 
     pub fn mstpEnable(self: *Svc, id: u16) u16 {
@@ -169,16 +169,16 @@ const Svc = struct {
         self.disabled = id;
         return 0;
     }
-    pub fn info(self: *Svc, msg: [*:0]const u8) void {
+    pub fn info(self: *Svc, msg: [:0]const u8) void {
         self.last = msg;
     }
-    pub fn infoVal(self: *Svc, _: [*:0]const u8, v: u32) void {
+    pub fn infoVal(self: *Svc, _: [:0]const u8, v: u32) void {
         self.info_val = v;
     }
-    pub fn err(self: *Svc, msg: [*:0]const u8) void {
+    pub fn err(self: *Svc, msg: [:0]const u8) void {
         self.last = msg;
     }
-    pub fn fail(self: *Svc, msg: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Svc, msg: [:0]const u8, _: u16) void {
         self.last = msg;
     }
 };
@@ -199,7 +199,7 @@ test "init clocks and clears both channels" {
         }
         try std.testing.expectEqual(@as(u32, 0), r.cnt[ch]);
     }
-    try std.testing.expectEqualStrings("ulpt_init", std.mem.span(c.last));
+    try std.testing.expectEqualStrings("ulpt_init", c.last);
 }
 
 test "init stops at the channel whose clock fails" {
@@ -208,7 +208,7 @@ test "init stops at the channel whose clock fails" {
     try std.testing.expectEqual(@as(u16, 0x201), ulpt.init(&r, &c));
     try std.testing.expectEqual(@as(u32, 0), r.cnt[0]);
     try std.testing.expectEqual(@as(u32, 0xBEEF), r.cnt[1]);
-    try std.testing.expectEqualStrings("ulpt_init: mstp enable", std.mem.span(c.last));
+    try std.testing.expectEqualStrings("ulpt_init: mstp enable", c.last);
 }
 
 test "start loads the period and sets TSTART" {
@@ -263,7 +263,7 @@ test "getStatus checks out_mask before the channel" {
     var c = Svc{};
     var m: u8 = 0;
     try std.testing.expectEqual(ulpt.err_null_ptr, ulpt.getStatus(&r, &c, 9, null));
-    try std.testing.expectEqualStrings("out_mask must not be nullptr", std.mem.span(c.last));
+    try std.testing.expectEqualStrings("out_mask must not be nullptr", c.last);
     try std.testing.expectEqual(ulpt.err_invalid_arg, ulpt.getStatus(&r, &c, 2, &m));
     r.mem[1][ulpt.off_cr] = 0x03;
     try std.testing.expectEqual(ulpt.ok, ulpt.getStatus(&r, &c, 1, &m));

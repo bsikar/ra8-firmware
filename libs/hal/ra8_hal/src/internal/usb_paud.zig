@@ -217,13 +217,13 @@ const Fake = struct {
         f.accepted = accept;
         return 0;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, _: u32) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, _: u32) void {
         f.errs += 1;
     }
-    pub fn infoVal(f: *Fake, _: [*:0]const u8, _: u32) void {
+    pub fn infoVal(f: *Fake, _: [:0]const u8, _: u32) void {
         f.infos += 1;
     }
 };

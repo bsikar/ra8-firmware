@@ -16,8 +16,6 @@ const invalid_arg = sram.codes.invalid_arg;
 
 const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callconv(.c) void;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern var g_sram_on_error: ?ErrFn;
 extern var g_sram_on_error_ctx: ?*anyopaque;
 extern var g_sram_on_error_bank: [sram.bank_count]?ErrFn;
@@ -77,15 +75,15 @@ const Hw = struct {
 const hw = Hw{};
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
-fn failed(rc: u16, msg: [*:0]const u8) bool {
+fn failed(rc: u16, msg: [:0]const u8) bool {
     if (rc == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", rc);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", rc);
     return true;
 }
 
-fn nullFail(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullFail(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return sram.codes.null_ptr;
 }
 
@@ -95,7 +93,7 @@ fn validateAndUngate(c: *const sram.Config) u16 {
         if (failed(rc, "ra8_sram_init: bad bank cfg")) return rc;
     }
     for (0..sram.bank_count) |i| {
-        const rc = ra8_mstp_enable(@intCast(i));
+        const rc = common.ra8_mstp_enable(@intCast(i));
         if (failed(rc, "ra8_sram_init: mstp enable")) return rc;
     }
     return ok;
@@ -108,7 +106,7 @@ export fn ra8_sram_init(cfg: ?*const sram.Config) u16 {
     if (c.apply_security) sram.applySecurity(hw, c.security);
     sram.applyBanks(hw, c.*);
     hw.write16(sram.reg.esclr, sram.err_all);
-    common.ra8_log_emit_info(tag, "ra8_sram_init done");
+    common.logInfo(tag, "ra8_sram_init done");
     return ok;
 }
 
@@ -122,18 +120,18 @@ export fn ra8_sram_deinit() u16 {
         g_sram_on_error_bank_ctx[i] = null;
     }
     common.irqRestore(irq);
-    for (0..sram.bank_count) |i| _ = ra8_mstp_disable(@intCast(i));
+    for (0..sram.bank_count) |i| _ = common.ra8_mstp_disable(@intCast(i));
     return ok;
 }
 
 export fn ra8_sram_enter_stop(bank: u8) u16 {
     if (!sram.bankOk(bank)) return invalid_arg;
-    return ra8_mstp_disable(bank);
+    return common.ra8_mstp_disable(bank);
 }
 
 export fn ra8_sram_exit_stop(bank: u8) u16 {
     if (!sram.bankOk(bank)) return invalid_arg;
-    return ra8_mstp_enable(bank);
+    return common.ra8_mstp_enable(bank);
 }
 
 export fn ra8_sram_set_mode(bank: u8, cfg: ?*const sram.BankCfg) u16 {

@@ -22,11 +22,11 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn err(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn infoVal(_: C, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
 };
 

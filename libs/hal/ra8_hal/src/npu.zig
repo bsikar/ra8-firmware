@@ -10,9 +10,6 @@ const npu = @import("internal/npu.zig");
 
 const tag = "NPU";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 var state: npu.State = .{};
 
 const Hw = struct {
@@ -29,20 +26,20 @@ const Hw = struct {
 
 const Ops = struct {
     pub fn mstpEnable(_: Ops, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Ops, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn info(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Ops, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errCode(_: Ops, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn errCode(_: Ops, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
     }
     pub fn wfi(_: Ops) void {
         if (comptime builtin.os.tag == .freestanding and builtin.cpu.arch == .thumb) {

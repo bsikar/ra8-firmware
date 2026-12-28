@@ -118,11 +118,11 @@ fn noteEndpoint(st: *hmsc.HmscState, d: [*]const u8) void {
     }
 }
 
-fn walkCfg(st: *hmsc.HmscState, cfg: [*]const u8, len: u16) u16 {
-    var off: u16 = 0;
+fn walkCfg(st: *hmsc.HmscState, cfg: []const u8) u16 {
+    var off: usize = 0;
     var in_msc = false;
-    while (off < len) {
-        const rem = len - off;
+    while (off < cfg.len) {
+        const rem = cfg.len - off;
         const dlen = cfg[off];
         if (dlen < 2 or dlen > rem) break;
         const dtype = cfg[off + 1];
@@ -132,7 +132,7 @@ fn walkCfg(st: *hmsc.HmscState, cfg: [*]const u8, len: u16) u16 {
             if (in_msc) st.device.interface_number = cfg[off + 2];
         } else if (dtype == 0x05 and in_msc) {
             if (dlen < 7) break;
-            noteEndpoint(st, cfg + off);
+            noteEndpoint(st, cfg[off..].ptr);
         }
         off += dlen;
     }
@@ -166,7 +166,7 @@ fn readConfig(ops: anytype, st: *hmsc.HmscState, out_cfg_value: *u8) u16 {
         ops.errVal("enum: cfg full", err);
         return err;
     }
-    return walkCfg(st, &cfg, @min(rx, cfg_buf_len));
+    return walkCfg(st, cfg[0..@min(rx, cfg_buf_len)]);
 }
 
 fn configure(ops: anytype, st: *hmsc.HmscState, dev_addr: u8, cfg_value: u8) u16 {
@@ -318,7 +318,7 @@ const FakeOps = struct {
         self.pipe_calls += 1;
         return if (self.pipe_calls == self.pipe_fail_at) 0x204 else 0;
     }
-    pub fn errVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
+    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
 };
 
 test "enumerate handles uninitialized guard, config/pipe failures, and full success" {
@@ -352,18 +352,18 @@ test "enumerate handles uninitialized guard, config/pipe failures, and full succ
 test "walkCfg rejects truncated and malformed descriptors without out-of-bounds reads" {
     var st = henum.HmscState{};
     const one_byte = [_]u8{0x04};
-    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &one_byte, one_byte.len));
+    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &one_byte));
 
     const short_iface = [_]u8{ 0x04, 0x04, 0x00, 0x00 };
-    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &short_iface, short_iface.len));
+    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &short_iface));
 
     const dlen_one = [_]u8{ 0x01, 0x04 };
-    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &dlen_one, dlen_one.len));
+    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &dlen_one));
 
     const truncated_ep = [_]u8{
         9, 0x04, 0,    0,    2, 0x08, 0x06, 0x50, 0,
         7, 0x05, 0x81, 0x02,
     };
-    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &truncated_ep, truncated_ep.len));
+    try std.testing.expectEqual(henum.err_hw_error, henum.walkCfg(&st, &truncated_ep));
     try std.testing.expectEqual(@as(u8, 0), st.device.bulk_in_ep);
 }

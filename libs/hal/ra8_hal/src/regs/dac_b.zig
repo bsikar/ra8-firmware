@@ -2,38 +2,38 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `dac_b` peripheral register definitions and MMIO accessors.
 
-pub const ra8_dac_b_addr_t = usize;
-pub const k_ra8_dac_b0_base_addr: ra8_dac_b_addr_t = 0x40233000;
-pub const k_ra8_dac_b1_base_addr: ra8_dac_b_addr_t = 0x40233100;
+pub const Ra8DacBAddr = usize;
+pub const k_ra8_dac_b0_base_addr: Ra8DacBAddr = 0x40233000;
+pub const k_ra8_dac_b1_base_addr: Ra8DacBAddr = 0x40233100;
 
-pub const ra8_dac_b_limits_t = u16;
-pub const k_ra8_dac_b_channel_count: ra8_dac_b_limits_t = 2;
-pub const k_ra8_dac_b_stride: ra8_dac_b_limits_t = 0x100;
-pub const k_ra8_dac_b_max_value: ra8_dac_b_limits_t = 4095;
+pub const Ra8DacBLimits = u16;
+pub const k_ra8_dac_b_channel_count: Ra8DacBLimits = 2;
+pub const k_ra8_dac_b_stride: Ra8DacBLimits = 0x100;
+pub const k_ra8_dac_b_max_value: Ra8DacBLimits = 4095;
 
-pub const ra8_dacr0_bit_t = u8;
-pub const k_ra8_dacr0_bit_dacen: ra8_dacr0_bit_t = 0;
-pub const k_ra8_dacr0_bit_dae: ra8_dacr0_bit_t = 15;
-pub const k_ra8_dacr0_bit_daoutdis: ra8_dacr0_bit_t = 31;
+pub const Ra8Dacr0Bit = u8;
+pub const k_ra8_dacr0_bit_dacen: Ra8Dacr0Bit = 0;
+pub const k_ra8_dacr0_bit_dae: Ra8Dacr0Bit = 15;
+pub const k_ra8_dacr0_bit_daoutdis: Ra8Dacr0Bit = 31;
 
-pub const ra8_dacr0_mask_t = u32;
-pub const k_ra8_dacr0_mask_dacen: ra8_dacr0_mask_t = 0x00000001;
-pub const k_ra8_dacr0_mask_dae: ra8_dacr0_mask_t = 0x00008000;
-pub const k_ra8_dacr0_mask_daoutdis: ra8_dacr0_mask_t = 0x80000000;
+pub const Ra8Dacr0Mask = u32;
+pub const k_ra8_dacr0_mask_dacen: Ra8Dacr0Mask = 0x00000001;
+pub const k_ra8_dacr0_mask_dae: Ra8Dacr0Mask = 0x00008000;
+pub const k_ra8_dacr0_mask_daoutdis: Ra8Dacr0Mask = 0x80000000;
 
-pub const ra8_dacr1_bit_t = u8;
-pub const k_ra8_dacr1_bit_dpsel: ra8_dacr1_bit_t = 16;
+pub const Ra8Dacr1Bit = u8;
+pub const k_ra8_dacr1_bit_dpsel: Ra8Dacr1Bit = 16;
 
-pub const ra8_dacr1_mask_t = u32;
-pub const k_ra8_dacr1_mask_dpsel: ra8_dacr1_mask_t = 0x00010000;
+pub const Ra8Dacr1Mask = u32;
+pub const k_ra8_dacr1_mask_dpsel: Ra8Dacr1Mask = 0x00010000;
 
-pub const ra8_dacr2_bit_t = u8;
-pub const k_ra8_dacr2_bit_ofssel: ra8_dacr2_bit_t = 8;
+pub const Ra8Dacr2Bit = u8;
+pub const k_ra8_dacr2_bit_ofssel: Ra8Dacr2Bit = 8;
 
-pub const ra8_dacr2_mask_t = u32;
-pub const k_ra8_dacr2_mask_ofssel: ra8_dacr2_mask_t = 0x00000100;
+pub const Ra8Dacr2Mask = u32;
+pub const k_ra8_dacr2_mask_ofssel: Ra8Dacr2Mask = 0x00000100;
 
-pub const r_dac_b_regs_t = extern struct {
+pub const RDacBRegs = extern struct {
     DADR: u16,
     reserved_dadr: u16,
     DACR0: u32,
@@ -41,7 +41,7 @@ pub const r_dac_b_regs_t = extern struct {
     DACR2: u32,
 };
 
-pub inline fn ra8_dac_b(instance: u8) ?*volatile r_dac_b_regs_t {
+pub inline fn ra8_dac_b(instance: u8) ?*volatile RDacBRegs {
     if (@as(u32, @intCast(@as(u16, instance))) >= @as(u32, @intCast(k_ra8_dac_b_channel_count))) return null;
     return @ptrFromInt((@as(usize, k_ra8_dac_b0_base_addr + (instance) * @as(usize, @intCast(k_ra8_dac_b_stride)))));
 }

@@ -65,8 +65,8 @@ const Ops = struct {
     pub fn dcpPushChunk(_: Ops, reg: Reg, p: ?[*]const u8, n: u16) u16 {
         return priv_dcp_push_chunk(reg.ptr, p, n);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

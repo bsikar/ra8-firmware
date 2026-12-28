@@ -28,7 +28,7 @@ pub const MpuError = enum(u16) {
 };
 
 /// Component tag on the library log lines, matching `s_tag` from C.
-const tag: [*:0]const u8 = "MPU";
+const tag: [:0]const u8 = "MPU";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 const hal_abi = @import("ra8_hal").abi;
@@ -56,7 +56,7 @@ inline fn isb() void {
     }
 }
 
-/// Architectural Cortex-M85 MPU register block (`r_mpu_regs_t`).
+/// Architectural Cortex-M85 MPU register block (`RMpuRegs`).
 pub const Regs = extern struct {
     TYPE: u32,
     CTRL: u32,
@@ -177,7 +177,7 @@ fn validateCfg(cfg: *const Config) MpuError {
 /// delivery through SHCSR.MEMFAULTENA.
 pub export fn ra8_mpu_configure(cfg: ?*const Config) callconv(.c) u16 {
     const config = cfg orelse {
-        ra8_log_emit_error(tag, "cfg must not be nullptr");
+        ra8_log_emit_error(tag.ptr, "cfg must not be nullptr");
         return @backingInt(MpuError.null_ptr);
     };
 
@@ -241,7 +241,7 @@ pub export fn ra8_mpu_disable() callconv(.c) u16 {
 /// rules, so each rejection keeps the code the C suite expects.
 pub export fn ra8_mpu_set_region(region: u8, region_cfg: ?*const Region) callconv(.c) u16 {
     const descriptor = region_cfg orelse {
-        ra8_log_emit_error(tag, "region_cfg must not be nullptr");
+        ra8_log_emit_error(tag.ptr, "region_cfg must not be nullptr");
         return @backingInt(MpuError.null_ptr);
     };
     if (region >= dregionCount()) return @backingInt(MpuError.invalid_arg);

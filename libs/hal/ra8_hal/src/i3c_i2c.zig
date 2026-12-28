@@ -11,13 +11,6 @@ const tag = "IIC_B";
 
 export var s_iic_b_state: [i2c.channel_count]i2c.State = @splat(.{});
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
-const seam = struct {
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
-};
-
 const Hw = struct {
     pub fn read32(_: Hw, addr: usize) u32 {
         return @as(*const volatile u32, @ptrFromInt(addr)).*;
@@ -27,22 +20,22 @@ const Hw = struct {
     }
     pub fn poll(_: Hw, addr: usize, iter: u32, flag_set: bool) bool {
         if (!common.hosted) return flag_set;
-        return seam.ra8_fake_mmio_poll(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, flag_set);
+        return common.mmioPoll(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, flag_set);
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
 };
 

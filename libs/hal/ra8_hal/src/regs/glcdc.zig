@@ -2,122 +2,122 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `glcdc` peripheral register definitions and MMIO accessors.
 
-pub const ra8_display_addr_t = usize;
-pub const k_ra8_glcdc_base_addr: ra8_display_addr_t = 0x40342000;
-pub const k_ra8_mipi_dsi_base_addr: ra8_display_addr_t = 0x40346000;
-pub const k_ra8_mipi_phy_base_addr: ra8_display_addr_t = 0x40346C00;
-pub const k_ra8_mipi_csi_base_addr: ra8_display_addr_t = 0x40347000;
-pub const k_ra8_ceu_base_addr: ra8_display_addr_t = 0x40348000;
+pub const Ra8DisplayAddr = usize;
+pub const k_ra8_glcdc_base_addr: Ra8DisplayAddr = 0x40342000;
+pub const k_ra8_mipi_dsi_base_addr: Ra8DisplayAddr = 0x40346000;
+pub const k_ra8_mipi_phy_base_addr: Ra8DisplayAddr = 0x40346C00;
+pub const k_ra8_mipi_csi_base_addr: Ra8DisplayAddr = 0x40347000;
+pub const k_ra8_ceu_base_addr: Ra8DisplayAddr = 0x40348000;
 
-pub const ra8_glcdc_block_off_t = u16;
-pub const k_ra8_glcdc_off_gr1_clut0: ra8_glcdc_block_off_t = 0x0000;
-pub const k_ra8_glcdc_off_gr1_clut1: ra8_glcdc_block_off_t = 0x0400;
-pub const k_ra8_glcdc_off_gr2_clut0: ra8_glcdc_block_off_t = 0x0800;
-pub const k_ra8_glcdc_off_gr2_clut1: ra8_glcdc_block_off_t = 0x0C00;
-pub const k_ra8_glcdc_off_bg_en: ra8_glcdc_block_off_t = 0x1000;
-pub const k_ra8_glcdc_off_bg_per: ra8_glcdc_block_off_t = 0x1004;
-pub const k_ra8_glcdc_off_bg_sync: ra8_glcdc_block_off_t = 0x1008;
-pub const k_ra8_glcdc_off_bg_vsize: ra8_glcdc_block_off_t = 0x100C;
-pub const k_ra8_glcdc_off_bg_hsize: ra8_glcdc_block_off_t = 0x1010;
-pub const k_ra8_glcdc_off_bg_bgc: ra8_glcdc_block_off_t = 0x1014;
-pub const k_ra8_glcdc_off_bg_mon: ra8_glcdc_block_off_t = 0x1018;
-pub const k_ra8_glcdc_off_gr1_en: ra8_glcdc_block_off_t = 0x1100;
-pub const k_ra8_glcdc_off_gr1_flmrd: ra8_glcdc_block_off_t = 0x1104;
-pub const k_ra8_glcdc_off_gr1_flm1: ra8_glcdc_block_off_t = 0x1108;
-pub const k_ra8_glcdc_off_gr1_saddr: ra8_glcdc_block_off_t = 0x110C;
-pub const k_ra8_glcdc_off_gr1_flm3: ra8_glcdc_block_off_t = 0x1110;
-pub const k_ra8_glcdc_off_gr1_line: ra8_glcdc_block_off_t = 0x1118;
-pub const k_ra8_glcdc_off_gr1_fmt: ra8_glcdc_block_off_t = 0x111C;
-pub const k_ra8_glcdc_off_gr1_ab1: ra8_glcdc_block_off_t = 0x1120;
-pub const k_ra8_glcdc_off_gr1_ab2: ra8_glcdc_block_off_t = 0x1124;
-pub const k_ra8_glcdc_off_gr1_size: ra8_glcdc_block_off_t = 0x1128;
-pub const k_ra8_glcdc_off_gr1_ab4: ra8_glcdc_block_off_t = 0x112C;
-pub const k_ra8_glcdc_off_gr1_ab5: ra8_glcdc_block_off_t = 0x1130;
-pub const k_ra8_glcdc_off_gr1_ab6: ra8_glcdc_block_off_t = 0x1134;
-pub const k_ra8_glcdc_off_gr1_ab7: ra8_glcdc_block_off_t = 0x1138;
-pub const k_ra8_glcdc_off_gr1_ab8: ra8_glcdc_block_off_t = 0x113C;
-pub const k_ra8_glcdc_off_gr1_ab9: ra8_glcdc_block_off_t = 0x1140;
-pub const k_ra8_glcdc_off_gr1_base: ra8_glcdc_block_off_t = 0x114C;
-pub const k_ra8_glcdc_off_gr1_clutint: ra8_glcdc_block_off_t = 0x1150;
-pub const k_ra8_glcdc_off_gr1_mon: ra8_glcdc_block_off_t = 0x1154;
-pub const k_ra8_glcdc_off_gr2_en: ra8_glcdc_block_off_t = 0x1200;
-pub const k_ra8_glcdc_off_gr2_flmrd: ra8_glcdc_block_off_t = 0x1204;
-pub const k_ra8_glcdc_off_gr2_flm1: ra8_glcdc_block_off_t = 0x1208;
-pub const k_ra8_glcdc_off_gr2_saddr: ra8_glcdc_block_off_t = 0x120C;
-pub const k_ra8_glcdc_off_gr2_flm3: ra8_glcdc_block_off_t = 0x1210;
-pub const k_ra8_glcdc_off_gr2_line: ra8_glcdc_block_off_t = 0x1218;
-pub const k_ra8_glcdc_off_gr2_fmt: ra8_glcdc_block_off_t = 0x121C;
-pub const k_ra8_glcdc_off_gr2_ab1: ra8_glcdc_block_off_t = 0x1220;
-pub const k_ra8_glcdc_off_gr2_ab2: ra8_glcdc_block_off_t = 0x1224;
-pub const k_ra8_glcdc_off_gr2_size: ra8_glcdc_block_off_t = 0x1228;
-pub const k_ra8_glcdc_off_gr2_ab4: ra8_glcdc_block_off_t = 0x122C;
-pub const k_ra8_glcdc_off_gr2_ab5: ra8_glcdc_block_off_t = 0x1230;
-pub const k_ra8_glcdc_off_gr2_ab6: ra8_glcdc_block_off_t = 0x1234;
-pub const k_ra8_glcdc_off_gr2_ab7: ra8_glcdc_block_off_t = 0x1238;
-pub const k_ra8_glcdc_off_gr2_ab8: ra8_glcdc_block_off_t = 0x123C;
-pub const k_ra8_glcdc_off_gr2_ab9: ra8_glcdc_block_off_t = 0x1240;
-pub const k_ra8_glcdc_off_gr2_base: ra8_glcdc_block_off_t = 0x124C;
-pub const k_ra8_glcdc_off_gr2_clutint: ra8_glcdc_block_off_t = 0x1250;
-pub const k_ra8_glcdc_off_gr2_mon: ra8_glcdc_block_off_t = 0x1254;
-pub const k_ra8_glcdc_off_gam0: ra8_glcdc_block_off_t = 0x1300;
-pub const k_ra8_glcdc_off_gam1: ra8_glcdc_block_off_t = 0x1340;
-pub const k_ra8_glcdc_off_gam2: ra8_glcdc_block_off_t = 0x1380;
-pub const k_ra8_glcdc_off_out_vlatch: ra8_glcdc_block_off_t = 0x13C0;
-pub const k_ra8_glcdc_off_out_set: ra8_glcdc_block_off_t = 0x13C4;
-pub const k_ra8_glcdc_off_out_bright1: ra8_glcdc_block_off_t = 0x13C8;
-pub const k_ra8_glcdc_off_out_bright2: ra8_glcdc_block_off_t = 0x13CC;
-pub const k_ra8_glcdc_off_out_contrast: ra8_glcdc_block_off_t = 0x13D0;
-pub const k_ra8_glcdc_off_panel_dtha: ra8_glcdc_block_off_t = 0x13D4;
-pub const k_ra8_glcdc_off_out_gamsw: ra8_glcdc_block_off_t = 0x13D8;
-pub const k_ra8_glcdc_off_out_clkphase: ra8_glcdc_block_off_t = 0x13E4;
-pub const k_ra8_glcdc_off_tcon_tim: ra8_glcdc_block_off_t = 0x1404;
-pub const k_ra8_glcdc_off_tcon_stva1: ra8_glcdc_block_off_t = 0x1408;
-pub const k_ra8_glcdc_off_tcon_stva2: ra8_glcdc_block_off_t = 0x140C;
-pub const k_ra8_glcdc_off_tcon_stvb1: ra8_glcdc_block_off_t = 0x1410;
-pub const k_ra8_glcdc_off_tcon_stvb2: ra8_glcdc_block_off_t = 0x1414;
-pub const k_ra8_glcdc_off_tcon_stha1: ra8_glcdc_block_off_t = 0x1418;
-pub const k_ra8_glcdc_off_tcon_stha2: ra8_glcdc_block_off_t = 0x141C;
-pub const k_ra8_glcdc_off_tcon_sthb1: ra8_glcdc_block_off_t = 0x1420;
-pub const k_ra8_glcdc_off_tcon_sthb2: ra8_glcdc_block_off_t = 0x1424;
-pub const k_ra8_glcdc_off_tcon_de: ra8_glcdc_block_off_t = 0x1428;
-pub const k_ra8_glcdc_off_sys_cfg: ra8_glcdc_block_off_t = 0x1440;
-pub const k_ra8_glcdc_off_sys_intr: ra8_glcdc_block_off_t = 0x1444;
-pub const k_ra8_glcdc_off_sys_clr: ra8_glcdc_block_off_t = 0x1448;
-pub const k_ra8_glcdc_off_sys_stat: ra8_glcdc_block_off_t = 0x144C;
-pub const k_ra8_glcdc_off_panel_clk: ra8_glcdc_block_off_t = 0x1450;
+pub const Ra8GlcdcBlockOff = u16;
+pub const k_ra8_glcdc_off_gr1_clut0: Ra8GlcdcBlockOff = 0x0000;
+pub const k_ra8_glcdc_off_gr1_clut1: Ra8GlcdcBlockOff = 0x0400;
+pub const k_ra8_glcdc_off_gr2_clut0: Ra8GlcdcBlockOff = 0x0800;
+pub const k_ra8_glcdc_off_gr2_clut1: Ra8GlcdcBlockOff = 0x0C00;
+pub const k_ra8_glcdc_off_bg_en: Ra8GlcdcBlockOff = 0x1000;
+pub const k_ra8_glcdc_off_bg_per: Ra8GlcdcBlockOff = 0x1004;
+pub const k_ra8_glcdc_off_bg_sync: Ra8GlcdcBlockOff = 0x1008;
+pub const k_ra8_glcdc_off_bg_vsize: Ra8GlcdcBlockOff = 0x100C;
+pub const k_ra8_glcdc_off_bg_hsize: Ra8GlcdcBlockOff = 0x1010;
+pub const k_ra8_glcdc_off_bg_bgc: Ra8GlcdcBlockOff = 0x1014;
+pub const k_ra8_glcdc_off_bg_mon: Ra8GlcdcBlockOff = 0x1018;
+pub const k_ra8_glcdc_off_gr1_en: Ra8GlcdcBlockOff = 0x1100;
+pub const k_ra8_glcdc_off_gr1_flmrd: Ra8GlcdcBlockOff = 0x1104;
+pub const k_ra8_glcdc_off_gr1_flm1: Ra8GlcdcBlockOff = 0x1108;
+pub const k_ra8_glcdc_off_gr1_saddr: Ra8GlcdcBlockOff = 0x110C;
+pub const k_ra8_glcdc_off_gr1_flm3: Ra8GlcdcBlockOff = 0x1110;
+pub const k_ra8_glcdc_off_gr1_line: Ra8GlcdcBlockOff = 0x1118;
+pub const k_ra8_glcdc_off_gr1_fmt: Ra8GlcdcBlockOff = 0x111C;
+pub const k_ra8_glcdc_off_gr1_ab1: Ra8GlcdcBlockOff = 0x1120;
+pub const k_ra8_glcdc_off_gr1_ab2: Ra8GlcdcBlockOff = 0x1124;
+pub const k_ra8_glcdc_off_gr1_size: Ra8GlcdcBlockOff = 0x1128;
+pub const k_ra8_glcdc_off_gr1_ab4: Ra8GlcdcBlockOff = 0x112C;
+pub const k_ra8_glcdc_off_gr1_ab5: Ra8GlcdcBlockOff = 0x1130;
+pub const k_ra8_glcdc_off_gr1_ab6: Ra8GlcdcBlockOff = 0x1134;
+pub const k_ra8_glcdc_off_gr1_ab7: Ra8GlcdcBlockOff = 0x1138;
+pub const k_ra8_glcdc_off_gr1_ab8: Ra8GlcdcBlockOff = 0x113C;
+pub const k_ra8_glcdc_off_gr1_ab9: Ra8GlcdcBlockOff = 0x1140;
+pub const k_ra8_glcdc_off_gr1_base: Ra8GlcdcBlockOff = 0x114C;
+pub const k_ra8_glcdc_off_gr1_clutint: Ra8GlcdcBlockOff = 0x1150;
+pub const k_ra8_glcdc_off_gr1_mon: Ra8GlcdcBlockOff = 0x1154;
+pub const k_ra8_glcdc_off_gr2_en: Ra8GlcdcBlockOff = 0x1200;
+pub const k_ra8_glcdc_off_gr2_flmrd: Ra8GlcdcBlockOff = 0x1204;
+pub const k_ra8_glcdc_off_gr2_flm1: Ra8GlcdcBlockOff = 0x1208;
+pub const k_ra8_glcdc_off_gr2_saddr: Ra8GlcdcBlockOff = 0x120C;
+pub const k_ra8_glcdc_off_gr2_flm3: Ra8GlcdcBlockOff = 0x1210;
+pub const k_ra8_glcdc_off_gr2_line: Ra8GlcdcBlockOff = 0x1218;
+pub const k_ra8_glcdc_off_gr2_fmt: Ra8GlcdcBlockOff = 0x121C;
+pub const k_ra8_glcdc_off_gr2_ab1: Ra8GlcdcBlockOff = 0x1220;
+pub const k_ra8_glcdc_off_gr2_ab2: Ra8GlcdcBlockOff = 0x1224;
+pub const k_ra8_glcdc_off_gr2_size: Ra8GlcdcBlockOff = 0x1228;
+pub const k_ra8_glcdc_off_gr2_ab4: Ra8GlcdcBlockOff = 0x122C;
+pub const k_ra8_glcdc_off_gr2_ab5: Ra8GlcdcBlockOff = 0x1230;
+pub const k_ra8_glcdc_off_gr2_ab6: Ra8GlcdcBlockOff = 0x1234;
+pub const k_ra8_glcdc_off_gr2_ab7: Ra8GlcdcBlockOff = 0x1238;
+pub const k_ra8_glcdc_off_gr2_ab8: Ra8GlcdcBlockOff = 0x123C;
+pub const k_ra8_glcdc_off_gr2_ab9: Ra8GlcdcBlockOff = 0x1240;
+pub const k_ra8_glcdc_off_gr2_base: Ra8GlcdcBlockOff = 0x124C;
+pub const k_ra8_glcdc_off_gr2_clutint: Ra8GlcdcBlockOff = 0x1250;
+pub const k_ra8_glcdc_off_gr2_mon: Ra8GlcdcBlockOff = 0x1254;
+pub const k_ra8_glcdc_off_gam0: Ra8GlcdcBlockOff = 0x1300;
+pub const k_ra8_glcdc_off_gam1: Ra8GlcdcBlockOff = 0x1340;
+pub const k_ra8_glcdc_off_gam2: Ra8GlcdcBlockOff = 0x1380;
+pub const k_ra8_glcdc_off_out_vlatch: Ra8GlcdcBlockOff = 0x13C0;
+pub const k_ra8_glcdc_off_out_set: Ra8GlcdcBlockOff = 0x13C4;
+pub const k_ra8_glcdc_off_out_bright1: Ra8GlcdcBlockOff = 0x13C8;
+pub const k_ra8_glcdc_off_out_bright2: Ra8GlcdcBlockOff = 0x13CC;
+pub const k_ra8_glcdc_off_out_contrast: Ra8GlcdcBlockOff = 0x13D0;
+pub const k_ra8_glcdc_off_panel_dtha: Ra8GlcdcBlockOff = 0x13D4;
+pub const k_ra8_glcdc_off_out_gamsw: Ra8GlcdcBlockOff = 0x13D8;
+pub const k_ra8_glcdc_off_out_clkphase: Ra8GlcdcBlockOff = 0x13E4;
+pub const k_ra8_glcdc_off_tcon_tim: Ra8GlcdcBlockOff = 0x1404;
+pub const k_ra8_glcdc_off_tcon_stva1: Ra8GlcdcBlockOff = 0x1408;
+pub const k_ra8_glcdc_off_tcon_stva2: Ra8GlcdcBlockOff = 0x140C;
+pub const k_ra8_glcdc_off_tcon_stvb1: Ra8GlcdcBlockOff = 0x1410;
+pub const k_ra8_glcdc_off_tcon_stvb2: Ra8GlcdcBlockOff = 0x1414;
+pub const k_ra8_glcdc_off_tcon_stha1: Ra8GlcdcBlockOff = 0x1418;
+pub const k_ra8_glcdc_off_tcon_stha2: Ra8GlcdcBlockOff = 0x141C;
+pub const k_ra8_glcdc_off_tcon_sthb1: Ra8GlcdcBlockOff = 0x1420;
+pub const k_ra8_glcdc_off_tcon_sthb2: Ra8GlcdcBlockOff = 0x1424;
+pub const k_ra8_glcdc_off_tcon_de: Ra8GlcdcBlockOff = 0x1428;
+pub const k_ra8_glcdc_off_sys_cfg: Ra8GlcdcBlockOff = 0x1440;
+pub const k_ra8_glcdc_off_sys_intr: Ra8GlcdcBlockOff = 0x1444;
+pub const k_ra8_glcdc_off_sys_clr: Ra8GlcdcBlockOff = 0x1448;
+pub const k_ra8_glcdc_off_sys_stat: Ra8GlcdcBlockOff = 0x144C;
+pub const k_ra8_glcdc_off_panel_clk: Ra8GlcdcBlockOff = 0x1450;
 
-pub const ra8_glcdc_pixel_fmt_t = u8;
-pub const k_ra8_glcdc_fmt_argb8888: ra8_glcdc_pixel_fmt_t = 0x0;
-pub const k_ra8_glcdc_fmt_rgb888: ra8_glcdc_pixel_fmt_t = 0x1;
-pub const k_ra8_glcdc_fmt_rgb565: ra8_glcdc_pixel_fmt_t = 0x2;
-pub const k_ra8_glcdc_fmt_argb1555: ra8_glcdc_pixel_fmt_t = 0x3;
-pub const k_ra8_glcdc_fmt_argb4444: ra8_glcdc_pixel_fmt_t = 0x4;
-pub const k_ra8_glcdc_fmt_clut8: ra8_glcdc_pixel_fmt_t = 0x5;
-pub const k_ra8_glcdc_fmt_clut4: ra8_glcdc_pixel_fmt_t = 0x6;
-pub const k_ra8_glcdc_fmt_clut1: ra8_glcdc_pixel_fmt_t = 0x7;
+pub const Ra8GlcdcPixelFmt = u8;
+pub const k_ra8_glcdc_fmt_argb8888: Ra8GlcdcPixelFmt = 0x0;
+pub const k_ra8_glcdc_fmt_rgb888: Ra8GlcdcPixelFmt = 0x1;
+pub const k_ra8_glcdc_fmt_rgb565: Ra8GlcdcPixelFmt = 0x2;
+pub const k_ra8_glcdc_fmt_argb1555: Ra8GlcdcPixelFmt = 0x3;
+pub const k_ra8_glcdc_fmt_argb4444: Ra8GlcdcPixelFmt = 0x4;
+pub const k_ra8_glcdc_fmt_clut8: Ra8GlcdcPixelFmt = 0x5;
+pub const k_ra8_glcdc_fmt_clut4: Ra8GlcdcPixelFmt = 0x6;
+pub const k_ra8_glcdc_fmt_clut1: Ra8GlcdcPixelFmt = 0x7;
 
-pub inline fn ra8_glcdc_reg32(offset: ra8_glcdc_block_off_t) *volatile u32 {
+pub inline fn ra8_glcdc_reg32(offset: Ra8GlcdcBlockOff) *volatile u32 {
     return @ptrFromInt(@as(usize, (k_ra8_glcdc_base_addr + @as(u16, offset))));
 }
 
-pub const ra8_glcdc_gam_t = extern struct {
+pub const Ra8GlcdcGam = extern struct {
     LUT: [8]u32,
     AREA: [8]u32,
 };
 
-pub const ra8_glcdc_gam_size_t = u8;
-pub const k_ra8_glcdc_gam_block_bytes: ra8_glcdc_gam_size_t = 64;
+pub const Ra8GlcdcGamSize = u8;
+pub const k_ra8_glcdc_gam_block_bytes: Ra8GlcdcGamSize = 64;
 
-pub const ra8_glcdc_gam_field_t = u32;
-pub const k_ra8_glcdc_gam_lut_gain_h_shift: ra8_glcdc_gam_field_t = 16;
-pub const k_ra8_glcdc_gam_lut_gain_l_mask: ra8_glcdc_gam_field_t = 0x000007FF;
-pub const k_ra8_glcdc_gam_area_th_h_shift: ra8_glcdc_gam_field_t = 16;
-pub const k_ra8_glcdc_gam_area_th_l_mask: ra8_glcdc_gam_field_t = 0x000003FF;
+pub const Ra8GlcdcGamField = u32;
+pub const k_ra8_glcdc_gam_lut_gain_h_shift: Ra8GlcdcGamField = 16;
+pub const k_ra8_glcdc_gam_lut_gain_l_mask: Ra8GlcdcGamField = 0x000007FF;
+pub const k_ra8_glcdc_gam_area_th_h_shift: Ra8GlcdcGamField = 16;
+pub const k_ra8_glcdc_gam_area_th_l_mask: Ra8GlcdcGamField = 0x000003FF;
 
-pub const ra8_glcdc_gamsw_bits_t = u32;
-pub const k_ra8_glcdc_gamsw_gamon: ra8_glcdc_gamsw_bits_t = 0x00000001;
+pub const Ra8GlcdcGamswBits = u32;
+pub const k_ra8_glcdc_gamsw_gamon: Ra8GlcdcGamswBits = 0x00000001;
 
-pub inline fn ra8_glcdc_gam_regs(channel_idx: u8) *volatile ra8_glcdc_gam_t {
+pub inline fn ra8_glcdc_gam_regs(channel_idx: u8) *volatile Ra8GlcdcGam {
     const local_gam_base = [3]u16{
         @intCast(k_ra8_glcdc_off_gam0),
         @intCast(k_ra8_glcdc_off_gam1),
@@ -126,15 +126,18 @@ pub inline fn ra8_glcdc_gam_regs(channel_idx: u8) *volatile ra8_glcdc_gam_t {
     return @ptrFromInt(k_ra8_glcdc_base_addr + @as(usize, local_gam_base[channel_idx]));
 }
 
-pub const ra8_glcdc_ek_timing_t = u16;
-pub const k_ra8_glcdc_ek_h_active: ra8_glcdc_ek_timing_t = 1024;
-pub const k_ra8_glcdc_ek_v_active: ra8_glcdc_ek_timing_t = 600;
-pub const k_ra8_glcdc_ek_h_front: ra8_glcdc_ek_timing_t = 160;
-pub const k_ra8_glcdc_ek_h_back: ra8_glcdc_ek_timing_t = 140;
-pub const k_ra8_glcdc_ek_h_sync: ra8_glcdc_ek_timing_t = 20;
-pub const k_ra8_glcdc_ek_v_front: ra8_glcdc_ek_timing_t = 12;
-pub const k_ra8_glcdc_ek_v_back: ra8_glcdc_ek_timing_t = 20;
-pub const k_ra8_glcdc_ek_v_sync: ra8_glcdc_ek_timing_t = 3;
+pub const Ra8GlcdcEkTiming = u16;
+pub const k_ra8_glcdc_ek_h_active: Ra8GlcdcEkTiming = 1024;
+pub const k_ra8_glcdc_ek_v_active: Ra8GlcdcEkTiming = 600;
+pub const k_ra8_glcdc_ek_h_front: Ra8GlcdcEkTiming = 160;
+pub const k_ra8_glcdc_ek_h_back: Ra8GlcdcEkTiming = 140;
+pub const k_ra8_glcdc_ek_h_sync: Ra8GlcdcEkTiming = 20;
+pub const k_ra8_glcdc_ek_v_front: Ra8GlcdcEkTiming = 12;
+pub const k_ra8_glcdc_ek_v_back: Ra8GlcdcEkTiming = 20;
+pub const k_ra8_glcdc_ek_v_sync: Ra8GlcdcEkTiming = 3;
 
-pub const ra8_glcdc_ek_clk_t = u32;
-pub const k_ra8_glcdc_ek_pixel_clk_hz: ra8_glcdc_ek_clk_t = 51200000;
+pub const Ra8GlcdcEkClk = u32;
+pub const k_ra8_glcdc_ek_pixel_clk_hz: Ra8GlcdcEkClk = 51200000;
+
+// Phase B compat aliases for external callers outside libs/hal.
+pub const ra8_glcdc_pixel_fmt_t = Ra8GlcdcPixelFmt;

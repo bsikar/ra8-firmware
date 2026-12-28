@@ -142,7 +142,7 @@ const Fake = struct {
     ready_after: usize = 1,
     rounds: usize = 0,
     csd: [4]u32 = .{ 0, 0x1D_0000, 0, 0x4000_0000 },
-    logged: ?[*:0]const u8 = null,
+    logged: ?[:0]const u8 = null,
 
     pub fn send(self: *Fake, cmd: u32, arg: u32, rsp: *[4]u32) u16 {
         if (self.sends < 8) {
@@ -163,7 +163,7 @@ const Fake = struct {
         }
         return sd.ok;
     }
-    pub fn failed(self: *Fake, err: u16, msg: [*:0]const u8) bool {
+    pub fn failed(self: *Fake, err: u16, msg: [:0]const u8) bool {
         if (err == sd.ok) return false;
         self.logged = msg;
         return true;
@@ -209,7 +209,7 @@ test "identify sends CMD0 then CMD8 and checks the echo" {
     try std.testing.expectEqual(sd.err_hw_init_failed, sd.identify(&host));
     host = Fake{ .fail_cmd = 0 };
     try std.testing.expectEqual(@as(u16, 0x203), sd.identify(&host));
-    try std.testing.expectEqualStrings("cmd0", std.mem.span(host.logged.?));
+    try std.testing.expectEqualStrings("cmd0", host.logged.?);
 }
 
 test "ACMD41 repeats CMD55 + ACMD41 until busy clears" {
@@ -244,7 +244,7 @@ test "publish and select: CMD2, CMD3, CMD9 and CMD7 with RCA<<16" {
     rca = 0;
     try std.testing.expectEqual(@as(u16, 0x203), sd.publishAndSelect(&host, &rca, &blocks));
     try std.testing.expectEqual(@as(u16, 0), rca);
-    try std.testing.expectEqualStrings("cmd7", std.mem.span(host.logged.?));
+    try std.testing.expectEqualStrings("cmd7", host.logged.?);
 }
 
 test "rangeValid rejects LBA+count u32 wraparound and CSD v2/v1 saturate instead of wrapping" {

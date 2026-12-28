@@ -5,6 +5,7 @@
 //! shared by the flash *_abi.zig units. Declarations only.
 
 const common = @import("hal_common.zig");
+const flash = @import("internal/flash.zig");
 
 const Callback = *const fn (?*const anyopaque) callconv(.c) void;
 
@@ -23,18 +24,27 @@ comptime {
 }
 
 pub extern var g_flash_rt: Runtime;
-pub extern var g_flash_tag: [*:0]const u8;
+pub const tag: [:0]const u8 = "FLASH";
 
 /// RA8_VALIDATE_INIT: false (after logging) when ra8_flash_init has not run.
-pub fn ready(msg: [*:0]const u8) bool {
+pub fn ready(msg: [:0]const u8) bool {
     if (g_flash_rt.initialized) return true;
-    common.ra8_log_emit_error(g_flash_tag, msg);
+    common.logError(tag, msg);
     return false;
 }
 
 /// RA8_CHECK_NULL_PTR: false (after logging) for a null pointer.
-pub fn present(ptr: ?*const anyopaque, msg: [*:0]const u8) bool {
+pub fn present(ptr: ?*const anyopaque, msg: [:0]const u8) bool {
     if (ptr != null) return true;
-    common.ra8_log_emit_error(g_flash_tag, msg);
+    common.logError(tag, msg);
     return false;
+}
+
+pub fn setPrefetch(enable: bool) void {
+    @as(*volatile u8, @ptrFromInt(flash.regAddr(flash.off_mrcpfb))).* = if (enable) 1 else 0;
+    g_flash_rt.prefetch_on = enable;
+}
+
+pub fn windowAllows(addr: usize, len: u32) bool {
+    return flash.windowAllows(addr, len, g_flash_rt.win_low, g_flash_rt.win_high);
 }

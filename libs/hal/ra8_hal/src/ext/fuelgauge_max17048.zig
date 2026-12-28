@@ -2,19 +2,19 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `fuelgauge_max17048` peripheral register definitions and MMIO accessors.
 
-pub const ra8_fuelgauge_max17048_addr_t = u8;
-pub const k_ra8_fuelgauge_max17048_addr_7b: ra8_fuelgauge_max17048_addr_t = 0x36;
+pub const Ra8FuelgaugeMax17048Addr = u8;
+pub const k_ra8_fuelgauge_max17048_addr_7b: Ra8FuelgaugeMax17048Addr = 0x36;
 
-pub const ra8_fuelgauge_max17048_reg_t = u8;
-pub const k_ra8_fuelgauge_max17048_reg_vcell: ra8_fuelgauge_max17048_reg_t = 0x02;
-pub const k_ra8_fuelgauge_max17048_reg_soc: ra8_fuelgauge_max17048_reg_t = 0x04;
-pub const k_ra8_fuelgauge_max17048_reg_mode: ra8_fuelgauge_max17048_reg_t = 0x06;
-pub const k_ra8_fuelgauge_max17048_reg_version: ra8_fuelgauge_max17048_reg_t = 0x08;
-pub const k_ra8_fuelgauge_max17048_reg_config: ra8_fuelgauge_max17048_reg_t = 0x0C;
-pub const k_ra8_fuelgauge_max17048_reg_crate: ra8_fuelgauge_max17048_reg_t = 0x16;
+pub const Ra8FuelgaugeMax17048Reg = u8;
+pub const k_ra8_fuelgauge_max17048_reg_vcell: Ra8FuelgaugeMax17048Reg = 0x02;
+pub const k_ra8_fuelgauge_max17048_reg_soc: Ra8FuelgaugeMax17048Reg = 0x04;
+pub const k_ra8_fuelgauge_max17048_reg_mode: Ra8FuelgaugeMax17048Reg = 0x06;
+pub const k_ra8_fuelgauge_max17048_reg_version: Ra8FuelgaugeMax17048Reg = 0x08;
+pub const k_ra8_fuelgauge_max17048_reg_config: Ra8FuelgaugeMax17048Reg = 0x0C;
+pub const k_ra8_fuelgauge_max17048_reg_crate: Ra8FuelgaugeMax17048Reg = 0x16;
 
-pub const ra8_fuelgauge_max17048_wire_t = u32;
-pub const k_ra8_fuelgauge_max17048_reg_ptr_bytes: ra8_fuelgauge_max17048_wire_t = 1;
-pub const k_ra8_fuelgauge_max17048_reg_bytes: ra8_fuelgauge_max17048_wire_t = 2;
-pub const k_ra8_fuelgauge_max17048_vcell_mv_num: ra8_fuelgauge_max17048_wire_t = 5;
-pub const k_ra8_fuelgauge_max17048_vcell_mv_den: ra8_fuelgauge_max17048_wire_t = 64;
+pub const Ra8FuelgaugeMax17048Wire = u32;
+pub const k_ra8_fuelgauge_max17048_reg_ptr_bytes: Ra8FuelgaugeMax17048Wire = 1;
+pub const k_ra8_fuelgauge_max17048_reg_bytes: Ra8FuelgaugeMax17048Wire = 2;
+pub const k_ra8_fuelgauge_max17048_vcell_mv_num: Ra8FuelgaugeMax17048Wire = 5;
+pub const k_ra8_fuelgauge_max17048_vcell_mv_den: Ra8FuelgaugeMax17048Wire = 64;

@@ -17,16 +17,16 @@ test "every peripheral domain exposes non-empty declarations" {
 
 test "channel bounds return null for out-of-range channels" {
     try std.testing.expect(soc.gpt.ra8_gpt(0) != null);
-    try std.testing.expectEqual(@as(?*volatile soc.gpt.r_gpt_channel_regs_t, null), soc.gpt.ra8_gpt(255));
+    try std.testing.expectEqual(@as(?*volatile soc.gpt.RGptChannelRegs, null), soc.gpt.ra8_gpt(255));
     try std.testing.expect(soc.sci.ra8_sci(0) != null);
-    try std.testing.expectEqual(@as(?*volatile soc.sci.r_sci_regs_t, null), soc.sci.ra8_sci(255));
+    try std.testing.expectEqual(@as(?*volatile soc.sci.RSciRegs, null), soc.sci.ra8_sci(255));
     try std.testing.expect(soc.dmac.ra8_dmac(0) != null);
-    try std.testing.expectEqual(@as(?*volatile soc.dmac.r_dmac_channel_regs_t, null), soc.dmac.ra8_dmac(255));
+    try std.testing.expectEqual(@as(?*volatile soc.dmac.RDmacChannelRegs, null), soc.dmac.ra8_dmac(255));
     try std.testing.expect(soc.pfs.ra8_pfs_pmn(soc.common.k_ra8_port_0, soc.common.k_ra8_pin_0) != null);
     try std.testing.expectEqual(@as(?*volatile u32, null), soc.pfs.ra8_pfs_pmn(255, 0));
     try std.testing.expectEqual(@as(?*volatile u32, null), soc.pfs.ra8_pfs_pmn(0, 255));
     try std.testing.expect(soc.port.ra8_port(0) != null);
-    try std.testing.expectEqual(@as(?*volatile soc.port.r_port_regs_t, null), soc.port.ra8_port(255));
+    try std.testing.expectEqual(@as(?*volatile soc.port.RPortRegs, null), soc.port.ra8_port(255));
 }
 
 test "NS IDAU alias constants preserve +0x1000_0000 offset" {
@@ -36,7 +36,7 @@ test "NS IDAU alias constants preserve +0x1000_0000 offset" {
 }
 
 test "CRC union and GWCA descriptors preserve expected ABI sizes" {
-    try std.testing.expectEqual(@as(usize, 16), @sizeOf(soc.crc.r_crc_regs_t));
-    try std.testing.expectEqual(@as(usize, 8), @sizeOf(soc.ether.ra8_gwca_basic_descriptor_t));
-    try std.testing.expectEqual(@as(usize, 16), @sizeOf(soc.ether.ra8_gwca_ext_descriptor_t));
+    try std.testing.expectEqual(@as(usize, 16), @sizeOf(soc.crc.RCrcRegs));
+    try std.testing.expectEqual(@as(usize, 8), @sizeOf(soc.ether.Ra8GwcaBasicDescriptor));
+    try std.testing.expectEqual(@as(usize, 16), @sizeOf(soc.ether.Ra8GwcaExtDescriptor));
 }

@@ -161,9 +161,9 @@ const Fake = struct {
     pub fn isb(self: *Fake) void {
         self.push(.{ .kind = 'i' });
     }
-    pub fn err(self: *Fake, msg: [*:0]const u8) void {
+    pub fn err(self: *Fake, msg: [:0]const u8) void {
         self.errors += 1;
-        self.last_err = std.mem.span(msg);
+        self.last_err = msg;
     }
     fn kinds(self: *Fake, buf: []u8) []const u8 {
         for (self.log[0..self.n], 0..) |op, i| buf[i] = op.kind;

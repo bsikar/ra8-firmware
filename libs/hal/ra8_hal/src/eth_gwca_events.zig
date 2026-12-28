@@ -23,7 +23,7 @@ fn regs() *volatile ev.Regs {
 
 export fn ra8_eth_gwca_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "out_mask must not be nullptr");
+        common.logError(tag, "out_mask must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     out.* = regs().sts;

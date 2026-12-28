@@ -18,9 +18,9 @@ const Csi = struct {
         @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
     }
     /// Same two log lines RA8_RETURN_ON_ERROR emits.
-    pub fn errVal(_: Csi, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn errVal(_: Csi, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
     }
 };
 

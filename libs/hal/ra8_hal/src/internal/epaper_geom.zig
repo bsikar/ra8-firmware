@@ -90,15 +90,8 @@ pub fn alignArea(area: *Area, pf: u8, panel_width: u16) AreaError!void {
 }
 
 /// The waveform for a LUT version string: A2 is mode 4 on "M641".
-pub fn waveformForLut(lut_version: [*:0]const u8) Waveform {
-    const m641 = "M641";
-    var is_m641 = true;
-    for (m641, 0..) |c, i| {
-        if (lut_version[i] != c) {
-            is_m641 = false;
-            break;
-        }
-    }
+pub fn waveformForLut(lut_version: []const u8) Waveform {
+    const is_m641 = std.mem.startsWith(u8, lut_version, "M641");
     return .{
         .init = lut_init,
         .du = lut_du,

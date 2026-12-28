@@ -24,8 +24,8 @@ const Hw = struct {
     pub fn isb(_: Hw) void {
         if (comptime is_arm) asm volatile ("isb 0xF" ::: .{ .memory = true });
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

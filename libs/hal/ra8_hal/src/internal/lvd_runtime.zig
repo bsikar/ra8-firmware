@@ -37,7 +37,7 @@ pub const Status = extern struct {
 };
 
 /// Channel id to map, logging like RA8_RETURN_ON_ERROR on failure.
-fn lookup(lvd: anytype, channel: u8, msg: [*:0]const u8, out: *Map) u16 {
+fn lookup(lvd: anytype, channel: u8, msg: [:0]const u8, out: *Map) u16 {
     var idx: u8 = 0;
     const err = lvd.channelToIdx(channel, &idx);
     if (err != ok) {
@@ -225,11 +225,11 @@ const Fake = struct {
     pub fn readRi(f: *Fake, _: *const rt.Map) u8 {
         return f.ri;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, value: u16) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, value: u16) void {
         f.errs += 1;
         f.last_err = value;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
         f.last_err = rt.null_ptr;
     }

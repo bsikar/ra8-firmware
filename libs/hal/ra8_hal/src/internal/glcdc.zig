@@ -368,9 +368,9 @@ const MockHw = struct {
         self.mstp_enabled = false;
         return 0;
     }
-    pub fn logInfoVal(_: *MockHw, _: [*:0]const u8, _: u32) void {}
-    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
-    pub fn logErrVal(_: *MockHw, _: [*:0]const u8, _: u16) void {}
+    pub fn logInfoVal(_: *MockHw, _: [:0]const u8, _: u32) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logErrVal(_: *MockHw, _: [:0]const u8, _: u16) void {}
 };
 
 test "init programs clocks and start enables pipeline" {

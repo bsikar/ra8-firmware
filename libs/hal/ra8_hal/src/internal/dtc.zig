@@ -38,7 +38,7 @@ pub const unit_word: u8 = 2;
 pub const addr_fixed: u8 = 0;
 pub const addr_inc: u8 = 2;
 
-/// `r_dtc_xfer_info_t`: one 16-byte transfer-information block.
+/// `RDtcXferInfo`: one 16-byte transfer-information block.
 pub const Ti = extern struct { mr: u32, sar: u32, dar: u32, crb: u16, cra: u16 };
 
 /// `ra8_dtc_xfer_cfg_t`.
@@ -310,18 +310,18 @@ const Ops = struct {
         self.dtce = slot;
         return 0;
     }
-    pub fn nullPtr(self: *Ops, msg: [*:0]const u8) u16 {
-        self.err = std.mem.span(msg);
+    pub fn nullPtr(self: *Ops, msg: [:0]const u8) u16 {
+        self.err = msg;
         return dtc.null_ptr;
     }
-    pub fn logError(self: *Ops, msg: [*:0]const u8) void {
-        self.err = std.mem.span(msg);
+    pub fn logError(self: *Ops, msg: [:0]const u8) void {
+        self.err = msg;
     }
-    pub fn logInfo(self: *Ops, _: [*:0]const u8) void {
+    pub fn logInfo(self: *Ops, _: [:0]const u8) void {
         self.info += 1;
     }
-    pub fn fail(self: *Ops, msg: [*:0]const u8, e: u16) void {
-        self.err = std.mem.span(msg);
+    pub fn fail(self: *Ops, msg: [:0]const u8, e: u16) void {
+        self.err = msg;
         self.fail_err = e;
     }
 };

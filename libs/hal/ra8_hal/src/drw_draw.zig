@@ -53,8 +53,8 @@ const C = struct {
     pub fn programRectBbox(_: C, rect: *const drw.Rect) void {
         priv_program_rect_bbox(rect);
     }
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

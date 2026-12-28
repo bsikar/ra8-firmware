@@ -603,16 +603,16 @@ const FakeOps = struct {
     pub fn mstpDisable(self: *FakeOps, _: u16) u16 {
         return self.mstp_rc;
     }
-    pub fn logInfoVal(self: *FakeOps, _: [*:0]const u8, _: u32) void {
+    pub fn logInfoVal(self: *FakeOps, _: [:0]const u8, _: u32) void {
         self.infos += 1;
     }
-    pub fn logWarn(self: *FakeOps, _: [*:0]const u8) void {
+    pub fn logWarn(self: *FakeOps, _: [:0]const u8) void {
         self.warns += 1;
     }
-    pub fn logError(self: *FakeOps, _: [*:0]const u8) void {
+    pub fn logError(self: *FakeOps, _: [:0]const u8) void {
         self.errs += 1;
     }
-    pub fn logErrorVal(self: *FakeOps, _: [*:0]const u8, _: u32) void {
+    pub fn logErrorVal(self: *FakeOps, _: [:0]const u8, _: u32) void {
         self.errs += 1;
     }
 };

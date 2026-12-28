@@ -10,9 +10,6 @@ const agt = @import("internal/agt.zig");
 const tag = "AGT";
 const ok = agt.codes.ok;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 var held: [agt.mstp_count]bool = @splat(false);
 var event_fn: ?agt.EventFn = null;
 var event_ctx: ?*anyopaque = null;
@@ -32,22 +29,22 @@ const Hw = struct {
 const hw = Hw{};
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
-fn failed(rc: u16, msg: [*:0]const u8) bool {
+fn failed(rc: u16, msg: [:0]const u8) bool {
     if (rc == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", rc);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", rc);
     return true;
 }
 
-fn nullFail(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullFail(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return agt.codes.null_ptr;
 }
 
 /// Take the channel's module-stop reference once (AGT0/AGT1 only).
 fn acquire(channel: u8) u16 {
     if (channel >= agt.mstp_count or held[channel]) return ok;
-    const rc = ra8_mstp_enable(agt.mstp_ids[channel]);
+    const rc = common.ra8_mstp_enable(agt.mstp_ids[channel]);
     if (rc != ok) return rc;
     held[channel] = true;
     return ok;
@@ -56,7 +53,7 @@ fn acquire(channel: u8) u16 {
 fn release(channel: u8) u16 {
     if (channel >= agt.mstp_count or !held[channel]) return ok;
     held[channel] = false;
-    return ra8_mstp_disable(agt.mstp_ids[channel]);
+    return common.ra8_mstp_disable(agt.mstp_ids[channel]);
 }
 
 export fn ra8_agt_start_free_run(channel: u8, reload: u16) u16 {
@@ -64,7 +61,7 @@ export fn ra8_agt_start_free_run(channel: u8, reload: u16) u16 {
     const rc = acquire(channel);
     if (failed(rc, "agt_start: mstp enable")) return rc;
     agt.startFreeRun(hw, r, reload);
-    common.ra8_log_emit_info_val(tag, "start channel", channel);
+    common.logInfoVal(tag, "start channel", channel);
     return ok;
 }
 
@@ -128,7 +125,7 @@ export fn ra8_agt_start_pulse_output(channel: u8, cfg: ?*const agt.PulseCfg) u16
     if (failed(rc, "agt_pulse: mstp enable")) return rc;
     agt.programPulse(hw, r, c.*);
     hw.write8(r + agt.off_cr, agt.cr_tstart);
-    common.ra8_log_emit_info_val(tag, "pulse start channel", channel);
+    common.logInfoVal(tag, "pulse start channel", channel);
     return ok;
 }
 
@@ -154,6 +151,6 @@ export fn ra8_agt_start_cascade(cfg: ?*const agt.CascadeCfg) u16 {
         event_fn = f;
         event_ctx = c.ctx;
     }
-    common.ra8_log_emit_info_val(tag, "cascade start", c.reload32);
+    common.logInfoVal(tag, "cascade start", c.reload32);
     return ok;
 }

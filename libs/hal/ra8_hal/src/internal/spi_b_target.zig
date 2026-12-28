@@ -3,7 +3,7 @@
 //!
 //! SPI_B target (peripheral) mode, one byte per exchange (RA8FW-596). Pure:
 //! `regs` reads and writes a channel's 32-bit registers by offset, `c`
-//! reaches module stop and logging. Offsets follow r_spi_regs_t.
+//! reaches module stop and logging. Offsets follow RSpiRegs.
 
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
@@ -148,20 +148,20 @@ const Regs = struct {
 const Svc = struct {
     mstp_err: u16 = 0,
     mstp_id: u16 = 0,
-    last: [*:0]const u8 = "",
+    last: [:0]const u8 = "",
     info_val: u32 = 0xFF,
 
     pub fn mstpEnable(self: *Svc, id: u16) u16 {
         self.mstp_id = id;
         return self.mstp_err;
     }
-    pub fn infoVal(self: *Svc, _: [*:0]const u8, v: u32) void {
+    pub fn infoVal(self: *Svc, _: [:0]const u8, v: u32) void {
         self.info_val = v;
     }
-    pub fn err(self: *Svc, msg: [*:0]const u8) void {
+    pub fn err(self: *Svc, msg: [:0]const u8) void {
         self.last = msg;
     }
-    pub fn fail(self: *Svc, msg: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Svc, msg: [:0]const u8, _: u16) void {
         self.last = msg;
     }
 };
@@ -194,7 +194,7 @@ test "init checks cfg before the channel and programs target mode" {
     var c = Svc{};
     const k = testCfg(3, true);
     try std.testing.expectEqual(tgt.err_null_ptr, tgt.init(&r, &c, 7, null));
-    try std.testing.expectEqualStrings("target_init: cfg", std.mem.span(c.last));
+    try std.testing.expectEqualStrings("target_init: cfg", c.last);
     try std.testing.expectEqual(tgt.err_invalid_arg, tgt.init(&r, &c, 2, &k));
     try std.testing.expectEqual(tgt.ok, tgt.init(&r, &c, 1, &k));
     try std.testing.expectEqual(@as(u16, 0x112), c.mstp_id);
@@ -211,7 +211,7 @@ test "init hands up an mstp failure before touching registers" {
     const k = testCfg(0, false);
     try std.testing.expectEqual(@as(u16, 0x201), tgt.init(&r, &c, 0, &k));
     try std.testing.expectEqual(@as(u32, 0), r.writes);
-    try std.testing.expectEqualStrings("target_init: mstp", std.mem.span(c.last));
+    try std.testing.expectEqualStrings("target_init: mstp", c.last);
 }
 
 test "xfer exchanges one byte and clears both flags" {
@@ -229,7 +229,7 @@ test "xfer refuses a bad channel and times out on a stuck flag" {
     var r = Regs{ .ready = tgt.spsr_sptef };
     var c = Svc{};
     try std.testing.expectEqual(tgt.err_null_ptr, tgt.xfer(&r, &c, 2, 0, null));
-    try std.testing.expectEqualStrings("target_xfer: channel out of range", std.mem.span(c.last));
+    try std.testing.expectEqualStrings("target_xfer: channel out of range", c.last);
     try std.testing.expectEqual(tgt.err_hw_timeout, tgt.xfer(&r, &c, 1, 0, null));
     r.ready = 0;
     try std.testing.expectEqual(tgt.err_hw_timeout, tgt.xfer(&r, &c, 1, 0, null));

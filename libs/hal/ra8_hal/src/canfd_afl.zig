@@ -26,11 +26,11 @@ const Mmio = struct {
 
 export fn ra8_canfd_set_accept_filter(channel: u8, rules: ?[*]const afl.Rule, count: u8) u16 {
     const list = rules orelse {
-        common.ra8_log_emit_error(tag, "rules must not be nullptr");
+        common.logError(tag, "rules must not be nullptr");
         return null_ptr;
     };
     const base = timing.channelBase(channel) orelse {
-        common.ra8_log_emit_error(tag, "channel out of range");
+        common.logError(tag, "channel out of range");
         return null_ptr;
     };
     if (count == 0 or count > afl.rule_capacity) return afl.invalid_arg;

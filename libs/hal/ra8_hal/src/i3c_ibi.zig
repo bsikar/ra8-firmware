@@ -51,7 +51,7 @@ export fn ra8_i3c_target_open(static_addr: u8) u16 {
 
 export fn ra8_i3c_ibi_read(out_ibi: ?*ibi.Ibi) u16 {
     const out = out_ibi orelse {
-        common.ra8_log_emit_error(tag, "out_ibi must not be nullptr");
+        common.logError(tag, "out_ibi must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     if (!ibi.ibiRead(Mmio{}, out)) return common.k_ra8_err_no_data;

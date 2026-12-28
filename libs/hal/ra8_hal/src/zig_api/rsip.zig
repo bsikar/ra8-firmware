@@ -99,7 +99,7 @@ pub fn getBackend(op: u8) u8 {
     return ra8_rsip_get_backend(op);
 }
 
-pub fn backendName(backend: u8) [*:0]const u8 {
+pub fn backendName(backend: u8) [:0]const u8 {
     return ra8_rsip_backend_name(backend);
 }
 

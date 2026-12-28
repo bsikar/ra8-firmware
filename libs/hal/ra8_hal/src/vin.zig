@@ -10,9 +10,6 @@ const vin = @import("internal/vin.zig");
 const tag = "VIN";
 var s_state: vin.State = .{};
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 const Hw = struct {
     pub fn read32(_: Hw, off: usize) u32 {
         return @as(*const volatile u32, @ptrFromInt(vin.base_addr + off)).*;
@@ -24,22 +21,22 @@ const Hw = struct {
         return common.waitEval(@as(*const volatile anyopaque, @ptrFromInt(vin.base_addr + off)), iter, cond);
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
-    pub fn info(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
 };
 
@@ -194,11 +191,11 @@ export fn ra8_vin_dispatch() void {
 export fn ra8_vin_enter_stop() u16 {
     Hw.write32(Hw{}, vin.off_mc, Hw.read32(Hw{}, vin.off_mc) & ~vin.mc_me);
     Hw.write32(Hw{}, vin.off_fc, 0);
-    return ra8_mstp_disable(vin.mstp_mipi_csi);
+    return common.ra8_mstp_disable(vin.mstp_mipi_csi);
 }
 
 export fn ra8_vin_exit_stop() u16 {
-    return ra8_mstp_enable(vin.mstp_mipi_csi);
+    return common.ra8_mstp_enable(vin.mstp_mipi_csi);
 }
 
 export fn ra8_vin_capture_start(buf: ?*anyopaque, w: u16, h: u16, format: u8) u16 {

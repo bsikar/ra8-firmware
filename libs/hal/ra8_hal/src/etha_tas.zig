@@ -26,21 +26,21 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 
-fn port(p: u8, msg: [*:0]const u8) ?Mmio {
+fn port(p: u8, msg: [:0]const u8) ?Mmio {
     const base = tas.portBase(p) orelse {
-        common.ra8_log_emit_error(tag, msg);
+        common.logError(tag, msg);
         return null;
     };
     return .{ .base = base };
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

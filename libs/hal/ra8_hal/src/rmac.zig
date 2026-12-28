@@ -9,7 +9,7 @@ const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const rmac = @import("internal/rmac.zig");
 
-const tag: [*:0]const u8 = "RMAC";
+const tag: [:0]const u8 = "RMAC";
 const ok = common.k_ra8_ok;
 const is_arm = builtin.cpu.arch.isArm();
 
@@ -22,21 +22,19 @@ const Slot = struct {
     in_use: bool = false,
 };
 
-extern fn ra8_mstp_enable(id: u16) u16;
-
 var slots: [rmac.port_count]Slot = .{ .{}, .{} };
 
 inline fn reg32(port: u8, off: usize) *volatile u32 {
     return @ptrFromInt(rmac.port_bases[port] + off);
 }
 
-fn badArg(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn badArg(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_invalid_arg;
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -73,10 +71,10 @@ export fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
     if (!rmac.pisOk(cfg.phy_interface)) return badArg("rmac_init: phy_interface out of range");
     if (cfg.link_speed >= rmac.lsc_count) return badArg("rmac_init: link_speed out of range");
 
-    const mst_err = ra8_mstp_enable(rmac.mstp_eswm);
+    const mst_err = common.ra8_mstp_enable(rmac.mstp_eswm);
     if (mst_err != ok) {
-        common.ra8_log_emit_error(tag, "rmac_init: mstp enable");
-        common.ra8_log_emit_error_val(tag, "Error", mst_err);
+        common.logError(tag, "rmac_init: mstp enable");
+        common.logErrorVal(tag, "Error", mst_err);
         return mst_err;
     }
 
@@ -103,7 +101,7 @@ export fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
     reg32(port, rmac.off_mmie2).* = cfg.mon2_irq_enable;
 
     slots[port] = .{ .cb = null, .ctx = null, .cached_filter = cfg.rx_filter, .in_use = true };
-    common.ra8_log_emit_info(tag, "rmac_init");
+    common.logInfo(tag, "rmac_init");
     return ok;
 }
 
@@ -225,13 +223,13 @@ export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_opt: 
     if (!rmac.portOk(port)) return badArg("mdio_c22_read: port out of range");
     const drain_err = mdioDrain(port);
     if (drain_err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c22_read: pre-drain timeout");
+        common.logError(tag, "mdio_c22_read: pre-drain timeout");
         return drain_err;
     }
     mpsmIssue(port, phy_addr, reg_addr, rmac.mdio_op_c22_read, 0, false);
     const wait_err = mdioWait(port, rmac.mmis1_pracs);
     if (wait_err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c22_read: timeout");
+        common.logError(tag, "mdio_c22_read: timeout");
         return wait_err;
     }
     out.* = rmac.extractPrd(reg32(port, rmac.off_mpsm).*);
@@ -242,7 +240,7 @@ export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u
     if (!rmac.portOk(port)) return badArg("mdio_c22_write: port out of range");
     const drain_err = mdioDrain(port);
     if (drain_err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c22_write: pre-drain timeout");
+        common.logError(tag, "mdio_c22_write: pre-drain timeout");
         return drain_err;
     }
     mpsmIssue(port, phy_addr, reg_addr, rmac.mdio_op_c22_write, value, false);
@@ -254,24 +252,24 @@ export fn ra8_rmac_mdio_c45_read(port: u8, phy_addr: u8, dev_addr: u8, reg_addr:
     if (!rmac.portOk(port)) return badArg("mdio_c45_read: port out of range");
     var err = mdioDrain(port);
     if (err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c45_read: addr pre-drain timeout");
+        common.logError(tag, "mdio_c45_read: addr pre-drain timeout");
         return err;
     }
     mpsmIssue(port, phy_addr, dev_addr, rmac.mdio_op_c45_address, reg_addr, true);
     err = mdioWait(port, rmac.mmis1_paacs);
     if (err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c45_read: address timeout");
+        common.logError(tag, "mdio_c45_read: address timeout");
         return err;
     }
     err = mdioDrain(port);
     if (err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c45_read: read pre-drain timeout");
+        common.logError(tag, "mdio_c45_read: read pre-drain timeout");
         return err;
     }
     mpsmIssue(port, phy_addr, dev_addr, rmac.mdio_op_c45_read, 0, true);
     err = mdioWait(port, rmac.mmis1_pracs);
     if (err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c45_read: read timeout");
+        common.logError(tag, "mdio_c45_read: read timeout");
         return err;
     }
     out.* = rmac.extractPrd(reg32(port, rmac.off_mpsm).*);
@@ -282,18 +280,18 @@ export fn ra8_rmac_mdio_c45_write(port: u8, phy_addr: u8, dev_addr: u8, reg_addr
     if (!rmac.portOk(port)) return badArg("mdio_c45_write: port out of range");
     var err = mdioDrain(port);
     if (err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c45_write: addr pre-drain timeout");
+        common.logError(tag, "mdio_c45_write: addr pre-drain timeout");
         return err;
     }
     mpsmIssue(port, phy_addr, dev_addr, rmac.mdio_op_c45_address, reg_addr, true);
     err = mdioWait(port, rmac.mmis1_paacs);
     if (err != ok) {
-        common.ra8_log_emit_error(tag, "mdio_c45_write: address timeout");
+        common.logError(tag, "mdio_c45_write: address timeout");
         return err;
     }
     err = mdioDrain(port);
     if (err != ok) {
-        common.ra8_log_emit_error(tag, "write pre-drain timeout");
+        common.logError(tag, "write pre-drain timeout");
         return err;
     }
     mpsmIssue(port, phy_addr, dev_addr, rmac.mdio_op_c45_write, value, true);

@@ -24,12 +24,12 @@ fn needInit() ?u16 {
 }
 
 /// RA8_CHECK_NULL_PTR: log the message and return null_ptr.
-fn nullErr(message: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, message);
+fn nullErr(message: [:0]const u8) u16 {
+    common.logError(tag, message);
     return m.err_null_ptr;
 }
 
-fn nullCheck(p: anytype, message: [*:0]const u8) ?u16 {
+fn nullCheck(p: anytype, message: [:0]const u8) ?u16 {
     if (p != null) return null;
     return nullErr(message);
 }
@@ -38,11 +38,11 @@ export fn ra8_usb_composite_init(speed: u8) u16 {
     if (!m.speedOk(speed)) return m.err_invalid_arg;
     const usb_err = ra8_usb_device_init(speed);
     if (usb_err != ok) {
-        common.ra8_log_emit_error_val(tag, "ra8_usb_device_init failed", usb_err);
+        common.logErrorVal(tag, "ra8_usb_device_init failed", usb_err);
         return hw_init_failed;
     }
     mux = m.Mux.fresh(speed);
-    common.ra8_log_emit_info_val(tag, "composite ready", speed);
+    common.logInfoVal(tag, "composite ready", speed);
     return ok;
 }
 
@@ -56,7 +56,7 @@ export fn ra8_usb_composite_close() u16 {
     const deinit_err = ra8_usb_device_deinit(mux.speed);
     mux.shut();
     if (deinit_err != ok) {
-        common.ra8_log_emit_error_val(tag, "ra8_usb_device_deinit failed", deinit_err);
+        common.logErrorVal(tag, "ra8_usb_device_deinit failed", deinit_err);
         return deinit_err;
     }
     return ok;
@@ -71,10 +71,10 @@ export fn ra8_usb_composite_register_class(class_layer: ?*const m.Class) u16 {
     const init_fn = cl.init orelse return m.err_null_ptr;
     const init_err = init_fn(cl.ctx);
     if (init_err != ok) {
-        common.ra8_log_emit_error_val(tag, "class init failed", init_err);
+        common.logErrorVal(tag, "class init failed", init_err);
         return init_err;
     }
-    common.ra8_log_emit_info_val(tag, "class registered", slot);
+    common.logInfoVal(tag, "class registered", slot);
     return ok;
 }
 
@@ -84,7 +84,7 @@ export fn ra8_usb_composite_set_descriptors(device_desc: ?[*]const u8, config_de
     if (nullCheck(config_desc, "set_descriptors: config")) |e| return e;
     mux.device_desc = device_desc;
     mux.config_desc = config_desc;
-    common.ra8_log_emit_info(tag, "descriptors cached");
+    common.logInfo(tag, "descriptors cached");
     return ok;
 }
 

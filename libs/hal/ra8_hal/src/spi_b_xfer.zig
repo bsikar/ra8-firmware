@@ -10,13 +10,6 @@ const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const xfer = @import("internal/spi_b_xfer.zig");
 
-/// Host builds link the C fake-MMIO wait seam (ra8_hw_err.h) so the C
-/// suites can hold or time out SPSR. Freestanding builds never see it.
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const tag = "SPI_B";
 const channel_count: u8 = 2;
 const bases = [channel_count]usize{ 0x4035_C000, 0x4035_C100 };
@@ -36,7 +29,7 @@ fn waitSpsr(channel: u8, mask: u32) u16 {
     var i: u32 = 0;
     while (i < poll_limit) : (i += 1) {
         const cond = (reg.* & mask) != 0;
-        if (if (hosted) seam.ra8_fake_mmio_wait_eval(reg, i, cond) else cond) return common.k_ra8_ok;
+        if (common.waitEval(reg, i, cond)) return common.k_ra8_ok;
     }
     return common.k_ra8_err_hw_timeout;
 }
@@ -56,7 +49,7 @@ fn frame(channel: u8, out: u32) struct { rc: u16, in: u32 } {
 
 export fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
     if (channel >= channel_count) {
-        common.ra8_log_emit_error(tag, "channel out of range");
+        common.logError(tag, "channel out of range");
         return common.k_ra8_err_null_ptr;
     }
     const r = frame(channel, tx);

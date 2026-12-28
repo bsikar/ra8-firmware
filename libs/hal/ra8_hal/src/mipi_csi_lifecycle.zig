@@ -10,11 +10,9 @@ const lc = @import("internal/mipi_csi_lifecycle.zig");
 
 const tag = "MIPI_CSI";
 const base_addr: usize = 0x40347000;
-/// `ra8_mstp_t` k_ra8_mstp_mipi_csi: (k_ra8_mstp_reg_c << 8) | 17.
+/// `Ra8Mstp` k_ra8_mstp_mipi_csi: (k_ra8_mstp_reg_c << 8) | 17.
 const mstp_mipi_csi: u16 = (2 << 8) | 17;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn priv_ra8_mipi_csi_detach_all_handlers() void;
 
 const Csi = struct {
@@ -25,25 +23,25 @@ const Csi = struct {
         @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
     }
     /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Csi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Csi, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
     /// Same two log lines RA8_RETURN_ON_ERROR emits.
-    pub fn errVal(_: Csi, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn errVal(_: Csi, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
     }
-    pub fn info(_: Csi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Csi, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn infoVal(_: Csi, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: Csi, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
     pub fn mstpEnable(_: Csi) u16 {
-        return ra8_mstp_enable(mstp_mipi_csi);
+        return common.ra8_mstp_enable(mstp_mipi_csi);
     }
     pub fn mstpDisable(_: Csi) u16 {
-        return ra8_mstp_disable(mstp_mipi_csi);
+        return common.ra8_mstp_disable(mstp_mipi_csi);
     }
     pub fn detachAll(_: Csi) void {
         priv_ra8_mipi_csi_detach_all_handlers();

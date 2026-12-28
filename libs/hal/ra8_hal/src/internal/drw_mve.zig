@@ -186,7 +186,7 @@ const test_sut = @This();
 
 const Ops = struct {
     errs: usize = 0,
-    pub fn logError(self: *Ops, _: [*:0]const u8) void {
+    pub fn logError(self: *Ops, _: [:0]const u8) void {
         self.errs += 1;
     }
 };

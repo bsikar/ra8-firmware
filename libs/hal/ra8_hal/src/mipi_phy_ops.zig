@@ -42,11 +42,11 @@ fn isStopped() bool {
 
 export fn ra8_mipi_phy_compute_pll_freq(pll: ?*const anyopaque, mosc_mhz: u8, out_mhz: ?*u32) u16 {
     const p = pll orelse {
-        common.ra8_log_emit_error(tag, "pll must not be nullptr");
+        common.logError(tag, "pll must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     const out = out_mhz orelse {
-        common.ra8_log_emit_error(tag, "out_mhz must not be nullptr");
+        common.logError(tag, "out_mhz must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     if (!ops.moscOk(mosc_mhz)) return common.k_ra8_err_invalid_arg;
@@ -66,7 +66,7 @@ export fn ra8_mipi_phy_compute_lane_rate_mbps(pll: ?*const anyopaque, mosc_mhz: 
 
 export fn ra8_mipi_phy_lookup_timing(mode: u8, pclka_mhz: u8, rate_mbps: u16, out_timing: ?*anyopaque) u16 {
     const out = out_timing orelse {
-        common.ra8_log_emit_error(tag, "out_timing must not be nullptr");
+        common.logError(tag, "out_timing must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     return priv_mipi_phy_find_timing(mode, pclka_mhz, rate_mbps, out);
@@ -74,7 +74,7 @@ export fn ra8_mipi_phy_lookup_timing(mode: u8, pclka_mhz: u8, rate_mbps: u16, ou
 
 export fn ra8_mipi_phy_get_status_decoded(out: ?*ops.Status) u16 {
     const o = out orelse {
-        common.ra8_log_emit_error(tag, "out must not be nullptr");
+        common.logError(tag, "out must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     o.* = ops.decodeStatus(reg(ops.off_sfr));

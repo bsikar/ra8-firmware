@@ -8,10 +8,7 @@
 const common = @import("hal_common.zig");
 const glcdc = @import("internal/glcdc.zig");
 
-const tag: [*:0]const u8 = "GLCDC";
-
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
+const tag: [:0]const u8 = "GLCDC";
 
 var s_state: glcdc.State = .{};
 
@@ -38,19 +35,19 @@ const Hw = struct {
         return common.waitEval(@ptrFromInt(addr), iter, cond);
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn logInfoVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn logInfoVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
-    pub fn logErr(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logErr(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn logErrVal(_: Hw, msg: [*:0]const u8, val: u16) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn logErrVal(_: Hw, msg: [:0]const u8, val: u16) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 
@@ -80,7 +77,7 @@ export fn ra8_glcdc_deinit() u16 {
 
 export fn ra8_glcdc_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "out_mask must not be nullptr");
+        common.logError(tag, "out_mask must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     out.* = Hw.read32(Hw{}, glcdc.off_sys_stat);
@@ -105,5 +102,5 @@ export fn ra8_glcdc_dispatch() void {
 
 export fn ra8_glcdc_enter_stop() u16 {
     Hw.write32(Hw{}, glcdc.off_sys_cfg, 0);
-    return ra8_mstp_disable(glcdc.mstp_glcdc);
+    return common.ra8_mstp_disable(glcdc.mstp_glcdc);
 }

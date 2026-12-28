@@ -6,6 +6,7 @@
 //! writes open/pre_step through extern vars.
 
 const common = @import("hal_common.zig");
+const hw_mode = @import("hw_eth_gwca_mode.zig");
 const q = @import("internal/eth_gwca_queue.zig");
 const b = @import("internal/eth_gwca_bringup.zig");
 
@@ -14,9 +15,6 @@ const tag = "ETHGWC";
 const gwca0_base: usize = 0x403CE000;
 const off_gwdcbac0: usize = 0x0194;
 const off_gwdcbac1: usize = 0x0198;
-
-extern fn ra8_eth_gwca_set_operation_mode(mode: u32) u16;
-extern fn ra8_eth_gwca_axi_init() u16;
 
 /// Read by J-Link only; firmware never reads them back.
 export var g_ra8_eth_gwca_open_step: u32 = 0;
@@ -28,17 +26,17 @@ fn gwcaReg(off: usize) *volatile u32 {
 }
 
 const Log = struct {
-    pub fn logError(_: Log, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: Log, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 
 const Ops = struct {
     pub fn setMode(_: Ops, mode: u32) u16 {
-        return ra8_eth_gwca_set_operation_mode(mode);
+        return hw_mode.setOperationMode(mode);
     }
     pub fn axiInit(_: Ops) u16 {
-        return ra8_eth_gwca_axi_init();
+        return hw_mode.axiInit();
     }
     pub fn installLinkfix(_: Ops, table: ?[*]volatile q.Desc, count: u32) u16 {
         return ra8_eth_gwca_install_linkfix(table, count);

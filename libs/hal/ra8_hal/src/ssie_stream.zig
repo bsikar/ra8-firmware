@@ -39,11 +39,11 @@ const Hw = struct {
     pub fn dmacStop(_: Hw, ch: u8) u16 {
         return ra8_dmac_stop(ch);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Hw, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, value);
+    pub fn errVal(_: Hw, msg: [:0]const u8, value: u32) void {
+        common.logErrorVal(tag, msg, value);
     }
 };
 

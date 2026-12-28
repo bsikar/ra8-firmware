@@ -400,7 +400,7 @@ const FakeOps = struct {
         self.pushed += n;
         return if (self.frdy_ok) hc.ok else hc.err_hw_timeout;
     }
-    pub fn err(_: *FakeOps, _: [*:0]const u8) void {}
+    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
 };
 
 test "programDevadd, dcpOutArm, dcpOutRead" {

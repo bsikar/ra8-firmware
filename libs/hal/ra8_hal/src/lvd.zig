@@ -44,14 +44,14 @@ const hw = Hw{};
 export const g_lvd_map: [4]lvd_events.Map = lvd.map;
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
-fn failed(rc: u16, msg: [*:0]const u8) bool {
+fn failed(rc: u16, msg: [:0]const u8) bool {
     if (rc == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", rc);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", rc);
     return true;
 }
 
-fn mapOf(channel: u8, msg: [*:0]const u8) ?lvd_events.Map {
+fn mapOf(channel: u8, msg: [:0]const u8) ?lvd_events.Map {
     const idx = lvd.channelIdx(channel) orelse {
         _ = failed(lvd.codes.invalid_arg, msg);
         return null;
@@ -61,7 +61,7 @@ fn mapOf(channel: u8, msg: [*:0]const u8) ?lvd_events.Map {
 
 export fn ra8_lvd_channel_init(channel: u8, cfg: ?*const lvd.Cfg) u16 {
     const c = cfg orelse {
-        common.ra8_log_emit_error(tag, "cfg must not be nullptr");
+        common.logError(tag, "cfg must not be nullptr");
         return lvd.codes.null_ptr;
     };
     const m = mapOf(channel, "lvd_init: bad channel") orelse return lvd.codes.invalid_arg;
@@ -69,7 +69,7 @@ export fn ra8_lvd_channel_init(channel: u8, cfg: ?*const lvd.Cfg) u16 {
     if (failed(rc, "lvd_init: bad cfg")) return rc;
     lvd.programCmpcr(hw, m, c.*);
     lvd.programCr0Chain(hw, m, c.*);
-    common.ra8_log_emit_info_val(tag, "lvd_init ch", channel);
+    common.logInfoVal(tag, "lvd_init ch", channel);
     return ok;
 }
 

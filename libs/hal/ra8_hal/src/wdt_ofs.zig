@@ -42,7 +42,7 @@ fn readWdt1(out: *u32) u16 {
     if (e == common.k_ra8_ok) e = reader(ofs.ofs3_addr, &nonsec);
     if (e != common.k_ra8_ok) return e;
     if (!ofs.selLegal(sel)) {
-        common.ra8_log_emit_error(tag, "OFS3_SEL holds a prohibited mixed encoding");
+        common.logError(tag, "OFS3_SEL holds a prohibited mixed encoding");
         return common.k_ra8_err_invalid_state;
     }
     out.* = ofs.mux(sel, sec, nonsec);
@@ -51,7 +51,7 @@ fn readWdt1(out: *u32) u16 {
 
 export fn ra8_wdt_ofs_get(which: u8, out: ?*ofs.Decoded) u16 {
     const dst = out orelse {
-        common.ra8_log_emit_error(tag, "out must not be nullptr");
+        common.logError(tag, "out must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     if (which >= instance_count) return common.k_ra8_err_invalid_arg;

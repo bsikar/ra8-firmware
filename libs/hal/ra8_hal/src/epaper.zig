@@ -9,15 +9,11 @@ const geom = @import("internal/epaper_geom.zig");
 const devinfo = @import("internal/epaper_devinfo.zig");
 const epaper = @import("internal/epaper.zig");
 
-const tag: [*:0]const u8 = "EPAPER";
+const tag: [:0]const u8 = "EPAPER";
 
 extern fn ra8_gpio_write(pin: u16, level: u8) u16;
 extern fn ra8_gpio_read(pin: u16, out_level: *u8) u16;
 extern fn ra8_delay_ms(ms: u32) void;
-
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
 
 var s_panel: epaper.Panel = .{};
 
@@ -43,16 +39,16 @@ const Hw = struct {
     pub fn pollLut(_: Hw, ctx: ?*anyopaque, iter: u32, cond: bool) bool {
         if (!common.hosted) return cond;
         const key: ?*const volatile anyopaque = @ptrCast(ctx);
-        return seam.ra8_fake_mmio_wait_eval(key, iter, cond);
+        return common.waitEval(key, iter, cond);
     }
-    pub fn logInfo(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn logInfo(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn logWarn(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_warn(tag, msg);
+    pub fn logWarn(_: Hw, msg: [:0]const u8) void {
+        common.logWarn(tag, msg);
     }
-    pub fn logErr(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logErr(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

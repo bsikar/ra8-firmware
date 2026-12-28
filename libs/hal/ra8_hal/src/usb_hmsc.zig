@@ -4,6 +4,7 @@
 //! HAL exports for USB host Mass Storage Class driver.
 
 const common = @import("hal_common.zig");
+const hw_bulk = @import("hw_usb_host_bulk.zig");
 const hmsc = @import("internal/usb_hmsc.zig");
 
 const tag = "USBHMSC";
@@ -11,8 +12,6 @@ const tag = "USBHMSC";
 extern fn ra8_usb_host_init(speed: u8) u16;
 extern fn ra8_usb_host_deinit(speed: u8) u16;
 extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16;
-extern fn ra8_usb_host_bulk_out(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
-extern fn ra8_usb_host_bulk_in(speed: u8, pipe: u8, buf: ?[*]u8, max_len: u16, out_rx: ?*u16) u16;
 
 export var g_usb_hmsc_state: hmsc.HmscState = .{};
 
@@ -27,19 +26,19 @@ const Ops = struct {
         return ra8_usb_host_set_uact(speed, en);
     }
     pub fn bulkOut(_: Ops, speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16 {
-        return ra8_usb_host_bulk_out(speed, pipe, data, len);
+        return hw_bulk.bulkOut(speed, pipe, data, len);
     }
     pub fn bulkIn(_: Ops, speed: u8, pipe: u8, buf: ?[*]u8, max_len: u16, out_rx: ?*u16) u16 {
-        return ra8_usb_host_bulk_in(speed, pipe, buf, max_len, out_rx);
+        return hw_bulk.bulkIn(speed, pipe, buf, max_len, out_rx);
     }
-    pub fn infoVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 

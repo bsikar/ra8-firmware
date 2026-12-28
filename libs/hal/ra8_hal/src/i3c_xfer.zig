@@ -51,7 +51,7 @@ export fn ra8_i3c_read(channel: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bo
     if (gate(channel)) |rc| return rc;
     if (s_i3c_chan[channel].mode == mode_i2c) return ra8_i3c_i2c_read(channel, addr, buf, len, restart);
     const b = buf orelse {
-        common.ra8_log_emit_error(tag, "buf must not be nullptr");
+        common.logError(tag, "buf must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     if (addr > ccc.addr_mask) return common.k_ra8_err_invalid_arg;

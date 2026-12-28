@@ -27,8 +27,8 @@ const Dsi = struct {
     pub fn write32(_: Dsi, off: u16, value: u32) void {
         @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
     }
-    pub fn err(_: Dsi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Dsi, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
     /// internal_ra8_mipi_dsi_call_user: snapshot fn and ctx, call if set.
     pub fn notify(_: Dsi, event: u8, mask: u32) void {

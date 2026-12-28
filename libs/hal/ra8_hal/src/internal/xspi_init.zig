@@ -192,16 +192,16 @@ const Hw = struct {
         self.mark('R');
         return self.r;
     }
-    pub fn info(self: *Hw, _: [*:0]const u8) void {
+    pub fn info(self: *Hw, _: [:0]const u8) void {
         self.mark('i');
     }
-    pub fn infoVal(self: *Hw, _: [*:0]const u8, _: u32) void {
+    pub fn infoVal(self: *Hw, _: [:0]const u8, _: u32) void {
         self.mark('v');
     }
-    pub fn err(self: *Hw, _: [*:0]const u8) void {
+    pub fn err(self: *Hw, _: [:0]const u8) void {
         self.mark('e');
     }
-    pub fn fail(self: *Hw, _: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Hw, _: [:0]const u8, _: u16) void {
         self.mark('f');
     }
 };

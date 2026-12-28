@@ -12,11 +12,6 @@ const common = @import("hal_common.zig");
 const cfg = @import("internal/i2c_config.zig");
 const xfer = @import("internal/i2c_xfer.zig");
 
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
-};
-
 /// Mirrors `ra8_i2c_state_t` (src/ra8_i2c_internal.h) field for field.
 pub const State = extern struct {
     initialized: bool,
@@ -27,7 +22,7 @@ pub const State = extern struct {
 };
 
 export var s_i2c_state: [cfg.channel_count]State = std.mem.zeroes([cfg.channel_count]State);
-export const g_i2c_tag: [*:0]const u8 = "I2C";
+const tag: [:0]const u8 = "I2C";
 
 const Regs = struct {
     base: usize,
@@ -42,7 +37,7 @@ const Regs = struct {
         self.ptr(off).* = v;
     }
     pub fn poll(self: Regs, off: usize, iter: u32, cond: bool) bool {
-        return if (hosted) seam.ra8_fake_mmio_poll(self.ptr(off), iter, cond) else cond;
+        return common.mmioPoll(self.ptr(off), iter, cond);
     }
 };
 
@@ -51,8 +46,8 @@ fn regs(channel: u8) ?Regs {
     return .{ .base = addr };
 }
 
-fn fail(message: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(g_i2c_tag, message);
+fn fail(message: [:0]const u8) u16 {
+    common.logError(tag, message);
     return common.k_ra8_err_null_ptr;
 }
 

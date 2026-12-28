@@ -229,7 +229,7 @@ const Fake = struct {
     pub fn write32(f: *Fake, off: u16, value: u32) void {
         f.regs[off / 4] = value;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
     fn at(f: *const Fake, off: u16) u32 {

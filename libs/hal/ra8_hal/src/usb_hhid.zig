@@ -60,14 +60,14 @@ const Ops = struct {
     pub fn queueOut(_: Ops, speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16 {
         return ra8_usb_queue_out(speed, pipe, buf, inout_len, rearm);
     }
-    pub fn infoVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 

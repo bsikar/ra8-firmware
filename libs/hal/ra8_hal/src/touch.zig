@@ -57,16 +57,16 @@ const Bus = struct {
     }
 };
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
 /// RA8_RETURN_ON_ERROR: the message, then "Error" with the code.
-fn failed(err: u16, msg: [*:0]const u8) bool {
+fn failed(err: u16, msg: [:0]const u8) bool {
     if (err == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", err);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", err);
     return true;
 }
 
@@ -108,7 +108,7 @@ export fn ra8_touch_open(cfg: ?*const Cfg) u16 {
     state.cb = null;
     state.ctx = null;
     state.opened = true;
-    common.ra8_log_emit_info(tag, "ra8_touch_open");
+    common.logInfo(tag, "ra8_touch_open");
     return ok;
 }
 

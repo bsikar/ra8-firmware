@@ -7,10 +7,7 @@
 const common = @import("hal_common.zig");
 const rsip = @import("internal/rsip.zig");
 
-const tag: [*:0]const u8 = "RSIP";
-
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
+const tag: [:0]const u8 = "RSIP";
 
 var s_state: rsip.State = .{};
 
@@ -28,19 +25,19 @@ const Hw = struct {
         return common.waitEval(reg32(off), iter, cond);
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn logInfo(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn logInfo(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn logErr(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logErr(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn logErrVal(_: Hw, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error_val(tag, msg, code);
+    pub fn logErrVal(_: Hw, msg: [:0]const u8, code: u16) void {
+        common.logErrorVal(tag, msg, code);
     }
 };
 
@@ -54,7 +51,7 @@ export fn ra8_rsip_deinit() u16 {
 
 export fn ra8_rsip_get_status(out: ?*u32) u16 {
     const p = out orelse {
-        common.ra8_log_emit_error(tag, "out must not be nullptr");
+        common.logError(tag, "out must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     p.* = Hw.read32(Hw{}, rsip.off_status);
@@ -120,5 +117,5 @@ export fn ra8_rsip_get_backend(op: u8) u8 {
 }
 
 export fn ra8_rsip_backend_name(backend: u8) [*:0]const u8 {
-    return rsip.backendName(backend);
+    return rsip.backendName(backend).ptr;
 }

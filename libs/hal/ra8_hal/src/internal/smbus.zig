@@ -217,7 +217,7 @@ const Fake = struct {
         f.cmd = wr[0];
         return f.read(addr, rd);
     }
-    pub fn logError(f: *Fake, _: [*:0]const u8) void {
+    pub fn logError(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
 };

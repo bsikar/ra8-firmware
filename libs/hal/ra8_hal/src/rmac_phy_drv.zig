@@ -54,8 +54,8 @@ fn io() Io {
     return .{ .st = &s_state };
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -88,7 +88,7 @@ export fn ra8_rmac_phy_open(cfg: ?*const Cfg) u16 {
         s_state.opened = false;
         return err;
     }
-    common.ra8_log_emit_info_val(tag, "rmac phy lsi", c.lsi_type);
+    common.logInfoVal(tag, "rmac phy lsi", c.lsi_type);
     return common.k_ra8_ok;
 }
 

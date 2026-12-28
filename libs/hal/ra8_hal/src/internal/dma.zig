@@ -215,15 +215,15 @@ const Ops = struct {
         self.stopped += 1;
         return self.stop_err;
     }
-    pub fn nullPtr(self: *Ops, _: [*:0]const u8) u16 {
+    pub fn nullPtr(self: *Ops, _: [:0]const u8) u16 {
         self.errors += 1;
         return dma.null_ptr;
     }
-    pub fn logError(self: *Ops, _: [*:0]const u8) void {
+    pub fn logError(self: *Ops, _: [:0]const u8) void {
         self.errors += 1;
     }
-    pub fn logInfo(_: *Ops, _: [*:0]const u8) void {}
-    pub fn fail(self: *Ops, _: [*:0]const u8, err: u16) void {
+    pub fn logInfo(_: *Ops, _: [:0]const u8) void {}
+    pub fn fail(self: *Ops, _: [:0]const u8, err: u16) void {
         self.errors += 1;
         self.fail_err = err;
     }

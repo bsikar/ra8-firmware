@@ -213,8 +213,8 @@ test "spi_b_dma checks D-cache clean/invalidate errors and fails closed" {
             out_ch.* = 3;
             return dma.err_ok;
         }
-        pub fn logError(_: *@This(), _: [*:0]const u8) void {}
-        pub fn logErrorVal(self: *@This(), _: [*:0]const u8, val: u32) void {
+        pub fn logError(_: *@This(), _: [:0]const u8) void {}
+        pub fn logErrorVal(self: *@This(), _: [:0]const u8, val: u32) void {
             self.err_vals += 1;
             self.last_err_val = val;
         }

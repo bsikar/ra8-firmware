@@ -81,11 +81,11 @@ const Log = struct {
     pub fn clearHandler(self: *Log) void {
         self.put('h');
     }
-    pub fn fail(self: *Log, _: [*:0]const u8, err: u16) void {
+    pub fn fail(self: *Log, _: [:0]const u8, err: u16) void {
         self.put('f');
         self.logged = err;
     }
-    pub fn info(self: *Log, _: [*:0]const u8) void {
+    pub fn info(self: *Log, _: [:0]const u8) void {
         self.put('i');
     }
 };

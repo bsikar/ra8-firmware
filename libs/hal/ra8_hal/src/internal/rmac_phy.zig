@@ -195,7 +195,7 @@ const Fake = struct {
         self.regs[reg] = value & ~test_sut.bmcr_reset;
         return 0;
     }
-    pub fn logError(self: *Fake, _: [*:0]const u8) void {
+    pub fn logError(self: *Fake, _: [:0]const u8) void {
         self.logs += 1;
     }
 };

@@ -237,9 +237,9 @@ const Fake = struct {
             }
             return cond;
         }
-        pub fn info(_: Hw, _: [*:0]const u8) void {}
-        pub fn err(_: Hw, _: [*:0]const u8) void {}
-        pub fn errVal(h: Hw, _: [*:0]const u8, _: u32) void {
+        pub fn info(_: Hw, _: [:0]const u8) void {}
+        pub fn err(_: Hw, _: [:0]const u8) void {}
+        pub fn errVal(h: Hw, _: [:0]const u8, _: u32) void {
             h.f.errors += 1;
         }
     };

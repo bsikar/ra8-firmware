@@ -392,7 +392,7 @@ const std = @import("std");
 const l = @This();
 
 const Ops = struct {
-    pub fn err(_: Ops, _: [*:0]const u8) void {}
+    pub fn err(_: Ops, _: [:0]const u8) void {}
 };
 
 fn writeWord(buf: []u8, word_idx: u32, val: u32) void {

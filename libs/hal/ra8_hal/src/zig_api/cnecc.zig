@@ -31,7 +31,6 @@ pub extern fn ra8_cnecc_test_mode_active(instance: u8, out: ?*bool) callconv(.c)
 pub extern fn ra8_cnecc_attach_handler(f: ?ErrorFn, ctx: ?*anyopaque) callconv(.c) u16;
 pub extern fn ra8_cnecc_attach_isr(priority: u8) callconv(.c) u16;
 pub extern fn ra8_cnecc_detach_isr() callconv(.c) u16;
-pub extern fn ra8_cnecc_isr_handler(ctx: ?*anyopaque) callconv(.c) void;
 pub extern fn ra8_cnecc_dispatch(instance: u8, is_2bit: bool, err_addr: u16) callconv(.c) void;
 pub extern fn ra8_cnecc_dispatch_overflow(instance: u8) callconv(.c) void;
 pub extern fn ra8_cnecc_open() callconv(.c) u16;

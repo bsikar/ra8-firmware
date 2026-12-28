@@ -67,7 +67,7 @@ pub fn relockN(lvd: anytype) u16 {
 }
 
 /// Channel id to map index; logs like RA8_RETURN_ON_ERROR on failure.
-fn lookup(lvd: anytype, channel: u8, msg: [*:0]const u8, idx: *u8) u16 {
+fn lookup(lvd: anytype, channel: u8, msg: [:0]const u8, idx: *u8) u16 {
     const err = lvd.channelToIdx(channel, idx);
     if (err != ok) lvd.errVal(msg, err);
     return err;
@@ -197,7 +197,7 @@ const Fake = struct {
         f.rmw_set[f.rmw_calls] = set;
         f.rmw_calls += 1;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, _: u16) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, _: u16) void {
         f.errs += 1;
     }
 };

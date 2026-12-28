@@ -15,8 +15,8 @@ const tag = "DOTF";
 
 extern var s_dotf_state: [power.channel_count]state.ChanState;
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -24,7 +24,7 @@ pub fn ra8_dotf_install_key(channel: u8, handle: ?*const state.KeyHandle) u16 {
     const h = handle orelse return nullPtr("handle must not be nullptr");
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     const err = key.installKey(&s_dotf_state[channel], Regs.of(channel), h);
-    if (err == common.k_ra8_ok) common.ra8_log_emit_info_val(tag, "install_key channel", channel);
+    if (err == common.k_ra8_ok) common.logInfoVal(tag, "install_key channel", channel);
     return err;
 }
 
@@ -40,11 +40,11 @@ pub fn ra8_dotf_rotate_key(channel: u8, new_handle: ?*const state.KeyHandle, iv_
     const err = if (power.channelInRange(channel)) key.validateRotate(&s_dotf_state[channel], h) else common.k_ra8_err_invalid_arg;
     if (err != common.k_ra8_ok) {
         // RA8_RETURN_ON_ERROR: message, then the code.
-        common.ra8_log_emit_error(tag, "rotate_key: validation failed");
-        common.ra8_log_emit_error_val(tag, "Error", err);
+        common.logError(tag, "rotate_key: validation failed");
+        common.logErrorVal(tag, "Error", err);
         return err;
     }
     key.rotate(&s_dotf_state[channel], Regs.of(channel), h, iv_words);
-    common.ra8_log_emit_info_val(tag, "rotate_key channel", channel);
+    common.logInfoVal(tag, "rotate_key channel", channel);
     return common.k_ra8_ok;
 }

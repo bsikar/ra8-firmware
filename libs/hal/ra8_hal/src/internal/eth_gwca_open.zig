@@ -179,10 +179,10 @@ const Hw = struct {
     pub fn setOpenStep(self: Hw, v: u32) void {
         self.opn.* = v;
     }
-    pub fn nullPtr(_: Hw, _: [*:0]const u8) u16 {
+    pub fn nullPtr(_: Hw, _: [:0]const u8) u16 {
         return q.null_ptr;
     }
-    pub fn fail(self: Hw, _: [*:0]const u8, code: u16) u16 {
+    pub fn fail(self: Hw, _: [:0]const u8, code: u16) u16 {
         self.log.append(std.testing.allocator, '!') catch unreachable;
         return code;
     }

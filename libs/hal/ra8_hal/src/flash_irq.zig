@@ -3,11 +3,12 @@
 //!
 //! HAL exports for the IRQ, window, erase/write, blank-check and status parts of
 //! ra8_flash.h (RA8FW-758). Logic is in
-//! internal/flash_irq.zig. ra8_flash.c still owns g_flash_rt, g_flash_tag,
+//! internal/flash_irq.zig. ra8_flash.c still owns g_flash_rt, tag,
 //! the block primitives and the soft-window check.
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
+const flash = @import("internal/flash.zig");
 const fi = @import("internal/flash_irq.zig");
 
 const ok = common.k_ra8_ok;
@@ -32,8 +33,7 @@ comptime {
 }
 
 extern var g_flash_rt: Runtime;
-extern var g_flash_tag: [*:0]const u8;
-extern fn priv_ra8_flash_internal_window_allows(addr: usize, len: u32) bool;
+const tag: [:0]const u8 = "FLASH";
 extern fn ra8_flash_erase_block(mram_addr: u32, world: u8) u16;
 extern fn ra8_flash_write_block(mram_addr: u32, data: [*]const u8, len: u32, world: u8) u16;
 
@@ -64,15 +64,15 @@ const Sink = struct {
     }
 };
 
-fn logError(msg: [*:0]const u8) void {
-    common.ra8_log_emit_error(g_flash_tag, msg);
+fn logError(msg: [:0]const u8) void {
+    common.logError(tag, msg);
 }
 
 /// RA8_RETURN_ON_ERROR: the message, then "Error" with the code.
-fn failed(err: u16, msg: [*:0]const u8) bool {
+fn failed(err: u16, msg: [:0]const u8) bool {
     if (err == ok) return false;
     logError(msg);
-    common.ra8_log_emit_error_val(g_flash_tag, "Error", err);
+    common.logErrorVal(tag, "Error", err);
     return true;
 }
 
@@ -105,7 +105,7 @@ export fn ra8_flash_set_window(low: usize, high: usize) u16 {
 
 fn validateRange(address: usize, total_len: u64) u16 {
     if (!fi.codeRangeOk(address, total_len)) return common.k_ra8_err_invalid_arg;
-    if (!priv_ra8_flash_internal_window_allows(address, @truncate(total_len))) return common.k_ra8_err_out_of_range;
+    if (!flash.windowAllows(address, @truncate(total_len), g_flash_rt.win_low, g_flash_rt.win_high)) return common.k_ra8_err_out_of_range;
     return ok;
 }
 

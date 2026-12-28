@@ -39,14 +39,14 @@ const Usb = struct {
     pub fn controlResponse(_: Usb, speed: u8, accept: bool) u16 {
         return ra8_usb_control_response(speed, accept);
     }
-    pub fn err(_: Usb, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Usb, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Usb, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, value);
+    pub fn errVal(_: Usb, msg: [:0]const u8, value: u32) void {
+        common.logErrorVal(tag, msg, value);
     }
-    pub fn infoVal(_: Usb, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: Usb, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
 };
 

@@ -250,11 +250,11 @@ const Fake = struct {
         self.zero_calls += 1;
         return self.zero_result;
     }
-    pub fn err(self: *Fake, msg: [*:0]const u8) void {
+    pub fn err(self: *Fake, msg: [:0]const u8) void {
         self.errors += 1;
-        self.last_err = std.mem.span(msg);
+        self.last_err = msg;
     }
-    pub fn info(self: *Fake, _: [*:0]const u8) void {
+    pub fn info(self: *Fake, _: [:0]const u8) void {
         self.infos += 1;
     }
     fn r16(self: *Fake, off: usize) u16 {

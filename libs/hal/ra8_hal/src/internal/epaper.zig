@@ -187,15 +187,15 @@ fn sendLoadArgs(hw: anytype, p: *const Panel, area: *const geom.Area, pf: u8, en
     return writeData16(hw, p, area.height);
 }
 
-fn streamPixels(hw: anytype, p: *const Panel, buf: [*]const u8, buf_len: usize) u16 {
+fn streamPixels(hw: anytype, p: *const Panel, buf: []const u8) u16 {
     var i: usize = 0;
-    while (i + 1 < buf_len) : (i += 2) {
+    while (i + 1 < buf.len) : (i += 2) {
         const word: u16 = (@as(u16, buf[i]) << 8) | buf[i + 1];
         const err = writeData16(hw, p, word);
         if (err != common.k_ra8_ok) return err;
     }
-    if ((buf_len & 1) != 0) {
-        const word: u16 = (@as(u16, buf[buf_len - 1]) << 8) | white_pad;
+    if ((buf.len & 1) != 0) {
+        const word: u16 = (@as(u16, buf[buf.len - 1]) << 8) | white_pad;
         return writeData16(hw, p, word);
     }
     return common.k_ra8_ok;
@@ -326,7 +326,7 @@ pub fn loadImage(hw: anytype, p: *const Panel, area_opt: ?*const geom.Area, buf_
     if (err != common.k_ra8_ok) return err;
     err = sendLoadArgs(hw, p, area, pf, endian);
     if (err != common.k_ra8_ok) return err;
-    err = streamPixels(hw, p, buf, buf_len);
+    err = streamPixels(hw, p, buf[0..buf_len]);
     if (err != common.k_ra8_ok) return err;
     return writeCmd(hw, p, cmd_ld_img_end);
 }
@@ -411,9 +411,9 @@ const MockHw = struct {
     pub fn pollLut(self: *MockHw, _: ?*anyopaque, _: u32, _: bool) bool {
         return !self.lut_fail;
     }
-    pub fn logInfo(_: *MockHw, _: [*:0]const u8) void {}
-    pub fn logWarn(_: *MockHw, _: [*:0]const u8) void {}
-    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
+    pub fn logInfo(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logWarn(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 
 fn dummyXfer(_: ?*anyopaque, _: u8, _: ?*u8) callconv(.c) u16 {

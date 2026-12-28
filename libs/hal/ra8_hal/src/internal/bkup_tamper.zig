@@ -203,13 +203,13 @@ const Ctx = struct {
     rmw_mask: u8 = 0,
     rmw_enable: bool = false,
     rmw_unlock: u16 = 0,
-    pub fn err(self: *Ctx, _: [*:0]const u8) void {
+    pub fn err(self: *Ctx, _: [:0]const u8) void {
         self.errs += 1;
     }
-    pub fn fail(self: *Ctx, _: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Ctx, _: [:0]const u8, _: u16) void {
         self.fails += 1;
     }
-    pub fn info(self: *Ctx, _: [*:0]const u8) void {
+    pub fn info(self: *Ctx, _: [:0]const u8) void {
         self.infos += 1;
     }
     pub fn setInitialized(self: *Ctx) void {

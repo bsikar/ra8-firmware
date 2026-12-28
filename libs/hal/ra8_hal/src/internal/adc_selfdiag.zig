@@ -258,9 +258,9 @@ const Fake = struct {
         }
         self.regs[off / 4] = v;
     }
-    pub fn err(self: *Fake, msg: [*:0]const u8) void {
+    pub fn err(self: *Fake, msg: [:0]const u8) void {
         self.errors += 1;
-        self.last_err = std.mem.span(msg);
+        self.last_err = msg;
     }
     pub fn errVal(self: *Fake, code: u16) void {
         self.last_val = code;

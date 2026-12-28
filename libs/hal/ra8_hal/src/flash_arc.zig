@@ -43,7 +43,7 @@ const Hw = struct {
 
 const hw = Hw{};
 
-fn notReady(msg: [*:0]const u8) bool {
+fn notReady(msg: [:0]const u8) bool {
     return !rt.ready(msg);
 }
 

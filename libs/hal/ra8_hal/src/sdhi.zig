@@ -8,30 +8,23 @@ const common = @import("hal_common.zig");
 const alias = @import("internal/periph_alias.zig");
 const sdhi = @import("internal/sdhi.zig");
 
-const tag: [*:0]const u8 = "SDHI";
+const tag: [:0]const u8 = "SDHI";
 const ok = common.k_ra8_ok;
 const hosted = common.hosted;
 
 const EventFn = *const fn (ctx: ?*anyopaque, instance: u8, status_mask: u32) callconv(.c) void;
 
-const seam = struct {
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
-};
-
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 var event_fn: ?EventFn = null;
 var event_ctx: ?*anyopaque = null;
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
-fn logErr(err: u16, msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", err);
+fn logErr(err: u16, msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", err);
     return err;
 }
 
@@ -45,7 +38,7 @@ fn pollBit(reg: *const volatile u32, mask: u32, budget: u32) bool {
     var i: u32 = 0;
     while (i < budget) : (i += 1) {
         const cond = (reg.* & mask) != 0;
-        if (if (hosted) seam.ra8_fake_mmio_poll(reg, i, cond) else cond) return true;
+        if (common.mmioPoll(reg, i, cond)) return true;
     }
     return false;
 }
@@ -83,7 +76,7 @@ fn finishXfer(reg: *volatile sdhi.Regs, block_count: u32) u16 {
 export fn ra8_sdhi_init(instance: u8) u16 {
     const reg = regPtr(instance) orelse return nullPtr("instance out of range");
     const mstp_id = sdhi.mstpId(instance) orelse return common.k_ra8_err_invalid_arg;
-    const mst_err = ra8_mstp_enable(mstp_id);
+    const mst_err = common.ra8_mstp_enable(mstp_id);
     if (mst_err != ok) return logErr(mst_err, "sdhi_init: mstp enable");
 
     reg.SD_INFO1 = 0;
@@ -99,7 +92,7 @@ export fn ra8_sdhi_init(instance: u8) u16 {
     reg.SD_INFO2_MASK = 0;
     reg.SD_INFO2 = 0;
 
-    common.ra8_log_emit_info_val(tag, "sdhi_init inst", @as(u32, instance));
+    common.logInfoVal(tag, "sdhi_init inst", @as(u32, instance));
     return ok;
 }
 
@@ -113,7 +106,7 @@ export fn ra8_sdhi_deinit(instance: u8) u16 {
     reg.SD_INFO1_MASK = 0;
     reg.SD_INFO2_MASK = 0;
     reg.SD_CLK_CTRL = 0;
-    return ra8_mstp_disable(mstp_id);
+    return common.ra8_mstp_disable(mstp_id);
 }
 
 export fn ra8_sdhi_send_command(instance: u8, cmd: u32, arg: u32, out_rsp_opt: ?[*]u32) u16 {
@@ -209,12 +202,12 @@ export fn ra8_sdhi_dispatch(instance: u8) void {
 
 export fn ra8_sdhi_enter_stop(instance: u8) u16 {
     const mstp_id = sdhi.mstpId(instance) orelse return common.k_ra8_err_invalid_arg;
-    return ra8_mstp_disable(mstp_id);
+    return common.ra8_mstp_disable(mstp_id);
 }
 
 export fn ra8_sdhi_exit_stop(instance: u8) u16 {
     const mstp_id = sdhi.mstpId(instance) orelse return common.k_ra8_err_invalid_arg;
-    return ra8_mstp_enable(mstp_id);
+    return common.ra8_mstp_enable(mstp_id);
 }
 
 export fn ra8_sdhi_read_block(instance: u8, lba: u32, buf_opt: ?[*]u8, block_count: u32) u16 {

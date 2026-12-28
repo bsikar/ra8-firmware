@@ -10,9 +10,7 @@ const irq = @import("internal/usb_irq.zig");
 const tag = "USB";
 
 const priv_pick = @import("usb_core.zig").priv_pick;
-extern fn priv_usbhs_phy_bringup(reg: *volatile anyopaque) u16;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
+const priv_usbhs_phy_bringup = @import("usb_phy.zig").priv_usbhs_phy_bringup;
 
 var s_handlers: irq.HandlerTable = .{};
 
@@ -37,22 +35,22 @@ const Ops = struct {
         return .{ .ptr = ptr };
     }
     pub fn mstpEnable(_: Ops, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Ops, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
     pub fn usbhsPhyBringup(_: Ops, reg: Reg) u16 {
         return priv_usbhs_phy_bringup(reg.ptr);
     }
-    pub fn infoVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 

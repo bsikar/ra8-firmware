@@ -9,10 +9,10 @@ const canfd_tdc = @import("internal/canfd_tdc.zig");
 const k_ra8_ok = common.k_ra8_ok;
 const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
 const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-const ra8_log_emit_info = common.ra8_log_emit_info;
-const ra8_log_emit_error = common.ra8_log_emit_error;
+const ra8_log_emit_info = common.logInfo;
+const ra8_log_emit_error = common.logError;
 
-/// `ra8_chmdc_mode_t`.
+/// `Ra8ChmdcMode`.
 const k_ra8_chmdc_operation: u32 = 0;
 const k_ra8_chmdc_reset: u32 = 1;
 

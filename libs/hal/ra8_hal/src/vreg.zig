@@ -33,7 +33,7 @@ var handler_ctx: ?*anyopaque = null;
 
 export fn ra8_vreg_init(cfg_ptr: ?*const v.Cfg) u16 {
     const cfg = cfg_ptr orelse {
-        common.ra8_log_emit_error(tag, "cfg must not be nullptr");
+        common.logError(tag, "cfg must not be nullptr");
         return v.err_null_ptr;
     };
     if (v.validate(cfg)) |e| return e;
@@ -59,7 +59,7 @@ export fn ra8_vreg_init(cfg_ptr: ?*const v.Cfg) u16 {
         .fast_startup = cfg.fast_startup,
         .ldo_boost = cfg.ldo_boost,
     };
-    common.ra8_log_emit_info(tag, "vreg_init");
+    common.logInfo(tag, "vreg_init");
     return ok;
 }
 
@@ -126,7 +126,7 @@ export fn ra8_vreg_set_lv_profile(profile: u8) u16 {
 
 export fn ra8_vreg_get_status(out: ?*v.Status) u16 {
     const dst = out orelse {
-        common.ra8_log_emit_error(tag, "out must not be nullptr");
+        common.logError(tag, "out must not be nullptr");
         return v.err_null_ptr;
     };
     const dcdcctl = hw.read(v.off_dcdcctl);

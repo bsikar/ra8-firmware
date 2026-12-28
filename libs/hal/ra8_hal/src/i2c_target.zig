@@ -3,7 +3,7 @@
 //!
 //! HAL exports for the RIIC target (peripheral) role (RA8FW-769), which replaces
 //! ra8_i2c_peripheral.c. Same symbols, check order and error codes as the
-//! C. s_i2c_state and g_i2c_tag are owned by i2c_xfer.zig. Logic is in
+//! C. s_i2c_state and tag are owned by i2c_xfer.zig. Logic is in
 //! internal/i2c_target.zig.
 
 const common = @import("hal_common.zig");
@@ -35,15 +35,15 @@ const Cfg = extern struct {
 };
 
 extern var s_i2c_state: [channel_count]State;
-extern const g_i2c_tag: [*:0]const u8;
+const tag: [:0]const u8 = "I2C";
 
 fn regs(channel: u8) ?*volatile t.Regs {
     if (channel >= channel_count) return null;
     return @ptrFromInt(base + @as(usize, channel) * stride);
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(g_i2c_tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

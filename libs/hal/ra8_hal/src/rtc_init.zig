@@ -13,7 +13,6 @@ const tag = "RTC";
 /// `k_ra8_rtc_base_addr` and `k_ra8_system_base_addr`.
 const rtc_base: usize = 0x40202000;
 const sys_base: usize = 0x4001E000;
-const hosted = builtin.os.tag != .freestanding;
 
 const rtc_stop_mod = @import("internal/rtc_stop.zig");
 fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void {
@@ -29,10 +28,6 @@ fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void 
 }
 extern fn ra8_delay_ms(ms: u32) void;
 
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const Hw = struct {
     pub fn wait(_: Hw, reg: *volatile u8, mask: u8, expect: u8) void {
         priv_ra8_rtc_internal_wait_bit(reg, mask, expect);
@@ -46,16 +41,16 @@ const Hw = struct {
     }
     pub fn running(_: Hw, reg: *volatile u8, stop_mask: u8) bool {
         const cond = (reg.* & stop_mask) == 0;
-        return if (hosted) seam.ra8_fake_mmio_wait_eval(reg, 0, cond) else cond;
+        return common.waitEval(reg, 0, cond);
     }
-    pub fn info(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

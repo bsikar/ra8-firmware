@@ -18,12 +18,6 @@ extern fn ra8_sci_init(channel: u8, cfg: *const lin.UartCfg) u16;
 extern fn ra8_sci_putc_polling(channel: u8, byte: u8) u16;
 extern fn ra8_sci_getc_polling(channel: u8, out: *u8) u16;
 
-/// Host tests arm timeout failures through this seam; freestanding builds never see it.
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const Hw = struct {
     pub fn read32(_: Hw, addr: usize) u32 {
         return @as(*volatile u32, @ptrFromInt(addr)).*;
@@ -38,22 +32,22 @@ fn wait(addr: usize, mask: u32, want_set: bool) u16 {
     var i: u32 = 0;
     while (i < budget_long) : (i += 1) {
         const cond = ((reg.* & mask) != 0) == want_set;
-        const done = if (hosted) seam.ra8_fake_mmio_wait_eval(reg, i, cond) else cond;
+        const done = common.waitEval(reg, i, cond);
         if (done) return ok;
     }
     return common.k_ra8_err_hw_timeout;
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
 /// RA8_RETURN_ON_ERROR: the message, then "Error" with the code.
-fn failed(err: u16, msg: [*:0]const u8) bool {
+fn failed(err: u16, msg: [:0]const u8) bool {
     if (err == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", err);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", err);
     return true;
 }
 
@@ -64,7 +58,7 @@ export fn ra8_sci_lin_init(channel: u8, cfg: ?*const lin.Cfg) u16 {
     const err = ra8_sci_init(channel, &c.uart);
     if (failed(err, "lin_init: base uart")) return err;
     lin.programMode(hw, channel, c.role, c.timer_clk, c.break_field_len);
-    common.ra8_log_emit_info_val(tag, "lin_init channel", channel);
+    common.logInfoVal(tag, "lin_init channel", channel);
     return ok;
 }
 

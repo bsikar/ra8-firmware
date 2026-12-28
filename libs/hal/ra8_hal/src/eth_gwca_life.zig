@@ -15,27 +15,25 @@ const gwca0_base: usize = 0x403CE000;
 const mfwd_base: usize = 0x403C0000;
 /// FWPC10 (GWCA agent), FWPC11 (ETHA0), FWPC12 (ETHA1).
 const off_fwpc = [3]usize{ 0x104, 0x114, 0x124 };
-/// `ra8_mstp_t` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
+/// `Ra8Mstp` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
 const mstp_eswm: u16 = (2 << 8) | 30;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern var s_gwca_fn: ?events.EventFn;
 extern var s_gwca_ctx: ?*anyopaque;
 
 const Ops = struct {
     pub fn mstpEnable(_: Ops) u16 {
-        return ra8_mstp_enable(mstp_eswm);
+        return common.ra8_mstp_enable(mstp_eswm);
     }
     pub fn mstpDisable(_: Ops) u16 {
-        return ra8_mstp_disable(mstp_eswm);
+        return common.ra8_mstp_disable(mstp_eswm);
     }
-    pub fn fail(_: Ops, msg: [*:0]const u8, err: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", err);
+    pub fn fail(_: Ops, msg: [:0]const u8, err: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", err);
     }
-    pub fn info(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Ops, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
     pub fn clearHandler(_: Ops) void {
         s_gwca_fn = null;
