@@ -4,7 +4,7 @@
 //! Fuzz tests for `fuzz_ra8_jpeg_sw_block`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_jpeg = @import("fw_jpeg");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 16 * 1024;
@@ -16,6 +16,7 @@ const jpeg_prefix = [_]u8{
     0xFF, 0xDB,
     0x00, 0x43,
     0x00, 1,
+    1,    1,
     1,    1,
     1,    1,
     1,    1,
@@ -189,7 +190,7 @@ fn fuzzOne(data: []const u8) void {
 
     var out_w: u16 = 0;
     var out_h: u16 = 0;
-    _ = c.fw_jpeg_sw_decode(&buf, @intCast(pos), &out, out.len, &out_w, &out_h);
+    _ = fw_jpeg.decode(buf[0..pos], &out, &out_w, &out_h);
 }
 
 const seed_eob = [_]u8{ 0x00, 0x3F };

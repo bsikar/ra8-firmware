@@ -16,44 +16,38 @@ const sector_bytes: u32 = 512;
 const block_count: u64 = 1024;
 
 var in_buf: [max_input]u8 = undefined;
-var blob: []const u8 = &.{};
 
-fn readBlock(_: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
-    if (lba >= block_count or @as(u64, count) > block_count - lba) return 1;
-    const denom: usize = if (blob.len > 0) blob.len else 1;
-    var s: u32 = 0;
-    while (s < count) : (s += 1) {
-        const blk_idx: usize = @intCast(lba + @as(u64, s));
-        var i: u32 = 0;
-        while (i < sector_bytes) : (i += 1) {
-            const off = (blk_idx * sector_bytes + i) % denom;
-            buf[(s * sector_bytes) + i] = if (blob.len > 0) blob[off] else 0;
+const FuzzDisk = struct {
+    blob: []const u8,
+
+    pub fn readBlocks(self: *@This(), lba: u64, count: u32, dst: []u8) fs.Error!void {
+        if (lba >= block_count or @as(u64, count) > block_count - lba) return error.OutOfRange;
+        const denom: usize = if (self.blob.len > 0) self.blob.len else 1;
+        var s: u32 = 0;
+        while (s < count) : (s += 1) {
+            const blk_idx: usize = @intCast(lba + @as(u64, s));
+            var i: u32 = 0;
+            while (i < sector_bytes) : (i += 1) {
+                const off = (blk_idx * sector_bytes + i) % denom;
+                dst[(s * sector_bytes) + i] = if (self.blob.len > 0) self.blob[off] else 0;
+            }
         }
     }
-    return 0;
-}
 
-fn writeBlock(_: ?*anyopaque, _: u64, _: u32, _: [*]const u8) callconv(.c) u16 {
-    return 0;
-}
+    pub fn writeBlocks(_: *@This(), _: u64, _: u32, _: []const u8) fs.Error!void {}
 
-fn getCapacity(_: ?*anyopaque, out_count: *u64, out_size: *u32) callconv(.c) u16 {
-    out_count.* = block_count;
-    out_size.* = sector_bytes;
-    return 0;
-}
+    pub fn getGeometry(_: *@This()) fs.Error!fs.BlockDevice.Geometry {
+        return .{ .block_count = block_count, .block_size = sector_bytes };
+    }
+};
 
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    blob = data;
-    var backend = fs.Backend{
-        .read_block = readBlock,
-        .write_block = writeBlock,
-        .get_capacity = getCapacity,
-        .ctx = null,
-    };
+    var disk: FuzzDisk = .{ .blob = data };
+    const bd = fs.BlockDevice.init(&disk);
+    const backend = bd.asBackend();
 
     var mount: ?*fs.Mount = null;
     if (fs.abi.ra8_fs_mount(&backend, &mount) == 0 and mount != null) {

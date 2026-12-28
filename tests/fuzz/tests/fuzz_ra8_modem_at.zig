@@ -4,8 +4,11 @@
 //! Host unit tests.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_core = @import("fw_core");
+const fw_modem_at = @import("fw_modem_at");
 const fuzz_common = @import("fuzz_common.zig");
+
+const err = fw_core.err;
 
 const default_timeout_ms: u8 = 50;
 const line_buf_len: usize = 256;
@@ -16,17 +19,17 @@ var rx_pos: usize = 0;
 var test_now_ms: u32 = 0;
 var test_line_buf: [line_buf_len]u8 = undefined;
 
-fn fuzzTx(_: ?*anyopaque, _: u8) c.Ra8Err {
-    return c.ok;
+fn fuzzTx(_: ?*anyopaque, _: u8) err.Err {
+    return err.ok;
 }
 
-fn fuzzRx(_: ?*anyopaque, out: *u8) c.Ra8Err {
+fn fuzzRx(_: ?*anyopaque, out: *u8) err.Err {
     if (rx_pos >= rx_data.len) {
-        return c.no_data;
+        return err.no_data;
     }
     out.* = rx_data[rx_pos];
     rx_pos += 1;
-    return c.ok;
+    return err.ok;
 }
 
 fn fuzzNow(_: ?*anyopaque) u32 {
@@ -42,7 +45,7 @@ fn fuzzOne(data: []const u8) void {
     rx_pos = 0;
     test_now_ms = 0;
 
-    var cfg: c.FwModemAtCfg = .{
+    var cfg: fw_modem_at.Cfg = .{
         .io = .{
             .tx_byte = fuzzTx,
             .rx_byte = fuzzRx,
@@ -52,8 +55,8 @@ fn fuzzOne(data: []const u8) void {
         .line_buf = &test_line_buf,
         .default_timeout_ms = default_timeout_ms,
     };
-    if (c.fw_modem_at_init(&cfg) != c.ok) return;
-    _ = c.fw_modem_at_send_cmd("AT", "OK", default_timeout_ms);
+    if (fw_modem_at.init(&cfg) != err.ok) return;
+    _ = fw_modem_at.sendCmd("AT", "OK", default_timeout_ms);
 }
 
 const seed_ok = "OK\r\n";

@@ -4,31 +4,35 @@
 //! Fuzz tests for `fuzz_ra8_c6link_rpc`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_core = @import("fw_core");
+const fw_c6link = @import("fw_c6link");
 const fuzz_common = @import("fuzz_common.zig");
+
+const err = fw_core.err;
 
 const c6_header: usize = 9;
 const mode_wrap: u8 = 0x01;
 const mode_armed: u8 = 0x02;
-const c6_arena_bytes: usize = c.ra8_c6link_arena_min;
-const c6_frame_bytes: usize = c.ra8_c6link_frame_bytes;
+const c6_arena_bytes: usize = fw_c6link.types.ra8_c6link_arena_min;
+const c6_frame_bytes: usize = fw_c6link.types.ra8_c6link_frame_bytes;
 
-var link: c.FwC6link = .{};
-var state_stats: c.FwC6linkStats = .{};
+var link: fw_c6link.Link = .{};
+var state_stats: fw_c6link.Stats = .{};
 var state_arena: [c6_arena_bytes]u8 align(8) = undefined;
 var frame: [c6_frame_bytes]u8 = undefined;
 
-fn fuzzC6Event(_: ?*anyopaque, ev: ?*const c.FwC6linkEvent) callconv(.c) void {
+// Note for W5C: `fw_c6link.types.{EventCb,TakeFn}` still require C calling convention.
+fn fuzzC6Event(_: ?*anyopaque, ev: ?*const fw_c6link.Event) callconv(.c) void {
     if (ev) |ptr| {
         const sink: u8 = @intCast(ptr.kind);
         std.mem.doNotOptimizeAway(sink);
     }
 }
 
-fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) c.Ra8Err {
-    if (msg == null) return c.validation_failed;
-    const rpc: *const c.Rpc = @ptrCast(@alignCast(msg.?));
-    return if (rpc.msg_id != 0) c.ok else c.validation_failed;
+fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) err.Err {
+    if (msg == null) return err.validation_failed;
+    const rpc: *const fw_c6link.proto.schema.RpcMessage = @ptrCast(@alignCast(msg.?));
+    return if (rpc.msg_id != .invalid) err.ok else err.validation_failed;
 }
 
 fn fuzzC6Reset() void {
@@ -44,7 +48,7 @@ fn fuzzC6Reset() void {
 fn fuzzC6Wrap(body: []const u8) u16 {
     if (body.len > std.math.maxInt(u16)) return 0;
     var at: u16 = 0;
-    if (c.c6link_tlv_open(&frame, @intCast(frame.len), @intCast(body.len), &at) != c.ok) {
+    if (fw_c6link.lib.wire.tlvOpen(&frame, @intCast(frame.len), @intCast(body.len), &at) != err.ok) {
         return 0;
     }
     if (@as(usize, at) + body.len > frame.len) return 0;
@@ -81,7 +85,7 @@ fn fuzzOne(data: []const u8) !void {
     if (len > 0) {
         @memcpy(payload[0..len], source[0..len]);
     }
-    _ = c.c6link_rpc_consume(&link, payload.ptr, len);
+    _ = fw_c6link.lib.consume.rpcConsume(&link, payload.ptr, len);
 
     try std.testing.expectEqual(@as(u32, 0), link.arena_used);
     try std.testing.expectEqual(@as(u32, 0), link.arena_last);

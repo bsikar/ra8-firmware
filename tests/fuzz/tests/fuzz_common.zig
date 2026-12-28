@@ -7,11 +7,8 @@
 
 const std = @import("std");
 
-extern fn ra8_log_set_byte_sink(
-    fn_ptr: ?*const fn (?*anyopaque, u8) callconv(.c) void,
-    ctx: ?*anyopaque,
-) callconv(.c) void;
-
+// Note for W5C: `fw_core.log.ByteSinkFn` (`libs/core/fw_core/src/core_runtime.zig`)
+// still requires C calling convention.
 fn discardByte(_: ?*anyopaque, _: u8) callconv(.c) void {}
 
 var sink_installed: bool = false;
@@ -19,7 +16,8 @@ var sink_installed: bool = false;
 /// Route `ra8_log` output away from ITM stimulus registers once per process.
 pub fn installLogSink() void {
     if (!sink_installed) {
-        ra8_log_set_byte_sink(discardByte, null);
+        const fw_core = @import("fw_core");
+        fw_core.log.setByteSink(discardByte, null);
         sink_installed = true;
     }
 }

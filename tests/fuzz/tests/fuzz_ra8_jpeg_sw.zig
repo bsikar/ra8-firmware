@@ -4,7 +4,7 @@
 //! Fuzz tests for `fuzz_ra8_jpeg_sw`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_jpeg = @import("fw_jpeg");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 1 << 20;
@@ -20,12 +20,12 @@ fn fuzzOne(data: []const u8) void {
 
     var w: u16 = 0;
     var h: u16 = 0;
-    _ = c.fw_jpeg_sw_get_dimensions(data.ptr, @intCast(data.len), &w, &h);
+    _ = fw_jpeg.getDimensions(data, &w, &h);
     if (w == 0 or h == 0 or (@as(u32, w) * @as(u32, h)) > max_pixels) return;
 
     var out_w: u16 = 0;
     var out_h: u16 = 0;
-    _ = c.fw_jpeg_sw_decode(data.ptr, @intCast(data.len), &out_buf, out_buf.len, &out_w, &out_h);
+    _ = fw_jpeg.decode(data, &out_buf, &out_w, &out_h);
 }
 
 const seed_empty = [_]u8{};
