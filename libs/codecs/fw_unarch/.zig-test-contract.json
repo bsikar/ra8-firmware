@@ -1,10 +1,13 @@
 {
   "test_roots": [
     "src/unarch_io.zig",
+    "src/unarch_tar.zig",
     "src/unarch_gzip.zig",
     "src/unarch_xz.zig"
   ],
   "covered_sources": [
+    "src/root.zig",
+    "src/unarch.zig",
     "src/unarch_gzip.zig",
     "src/unarch_io.zig",
     "src/unarch_tar.zig",

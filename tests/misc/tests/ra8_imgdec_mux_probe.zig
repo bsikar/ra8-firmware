@@ -25,7 +25,7 @@ const FakeBackend = struct {
     dim_max: u32 = 0,
 };
 
-fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) callconv(.c) c.Ra8Err {
+fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) c.Ra8Err {
     const be: *const FakeBackend = @ptrCast(@alignCast(ctx.?));
     out.*.formats = be.formats;
     out.*.pixels = be.pixels;
@@ -40,7 +40,7 @@ fn internalFakeDecode(
     ctx: ?*anyopaque,
     req: *const imgdec.Req,
     out: *imgdec.Image,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     _ = ctx;
     _ = req;
     _ = out;

@@ -4,7 +4,7 @@
 //! A set of bound decoders answered as one: the caller names a format and a
 //! destination layout, and the mux picks the member that advertises both.
 //!
-//! Like the fabric, these entries return a bare `ra8_err_t`, because a member's
+//! Like the fabric, these entries return a bare `u16 error code`, because a member's
 //! own error code travels through them unchanged.
 
 const abi = @import("types.zig");
@@ -244,13 +244,13 @@ const Backend = struct {
     saw_format: u32 = Format.none,
     decode_calls: u32 = 0,
 
-    fn getCaps(ctx: ?*anyopaque, out: *Caps) callconv(.c) u16 {
+    fn getCaps(ctx: ?*anyopaque, out: *Caps) u16 {
         const self: *Backend = @ptrCast(@alignCast(ctx.?));
         out.* = self.caps;
         return self.caps_err;
     }
 
-    fn decode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u16 {
+    fn decode(ctx: ?*anyopaque, req: *const Req, out: *Image) u16 {
         const self: *Backend = @ptrCast(@alignCast(ctx.?));
         self.decode_calls += 1;
         self.saw_format = req.format;

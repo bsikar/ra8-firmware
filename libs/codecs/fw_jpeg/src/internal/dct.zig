@@ -5,7 +5,7 @@
 //!
 //! Shares the Q14 cosine basis with the decoder's inverse transform, so the
 //! pair is numerically symmetric. The C carried these two tables as
-//! `static const` inside `fw_jpeg_sw_internal.h`, meaning every translation
+//! constants shared across the software JPEG encoder and decoder.
 //! unit already held a private copy; nothing is shared away by owning them
 //! here.
 

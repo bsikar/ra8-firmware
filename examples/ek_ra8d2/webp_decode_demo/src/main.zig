@@ -1,4 +1,4 @@
-//! On-target WebP decode smoke test (fw_webp over vendored libwebp).
+//! On-target WebP decode smoke test (pure-Zig fw_webp).
 
 const board = @import("ra8_board");
 const fw_webp = @import("fw_webp");
@@ -40,10 +40,8 @@ fn panicHalt() noreturn {
 
 fn decodeOk() bool {
     var arena = fw_webp.Scratch{ .base = &s_scratch, .cap = s_scratch.len };
-    var w: u32 = 0;
-    var h: u32 = 0;
-    const e = fw_webp.decodeRgba(&k_webp_lossless, &arena, &s_fb, k_stride, &w, &h);
-    if (e != k_ra8_ok or w != k_dim or h != k_dim) return false;
+    const dims = fw_webp.decodeRgba(&k_webp_lossless, &arena, &s_fb, k_stride) catch return false;
+    if (dims.width != k_dim or dims.height != k_dim) return false;
     const off = k_stride + k_bpp;
     return s_fb[off + 0] == k_probe_r and s_fb[off + 1] == k_probe_r and s_fb[off + 2] == k_probe_r and s_fb[off + 3] == k_probe_a;
 }

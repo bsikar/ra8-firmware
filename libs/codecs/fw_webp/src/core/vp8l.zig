@@ -33,13 +33,13 @@ pub const Vp8lError = error{
     ScratchExhausted,
 };
 
-const k_num_literal_codes: usize = 256;
-const k_num_length_codes: usize = 24;
-const k_num_distance_codes: usize = 40;
-const k_code_to_plane_codes: usize = 120;
-const k_color_cache_hash_mul: u32 = 0x1e35a7bd;
+const num_literal_codes: usize = 256;
+const num_length_codes: usize = 24;
+const num_distance_codes: usize = 40;
+const code_to_plane_codes: usize = 120;
+const color_cache_hash_mul: u32 = 0x1e35a7bd;
 
-const k_code_to_plane = [k_code_to_plane_codes]u8{
+const code_to_plane = [code_to_plane_codes]u8{
     0x18, 0x07, 0x17, 0x19, 0x28, 0x06, 0x27, 0x29, 0x16, 0x1a,
     0x26, 0x2a, 0x38, 0x05, 0x37, 0x39, 0x15, 0x1b, 0x36, 0x3a,
     0x25, 0x2b, 0x48, 0x04, 0x47, 0x49, 0x14, 0x1c, 0x35, 0x3b,
@@ -63,10 +63,10 @@ inline fn readPrefixValue(prefix_code: u16, reader: *LsbBitReader) Vp8lError!u32
 }
 
 inline fn planeCodeToDistance(xsize: u32, plane_code: u32) u32 {
-    if (plane_code > k_code_to_plane_codes) {
-        return plane_code - @as(u32, k_code_to_plane_codes);
+    if (plane_code > code_to_plane_codes) {
+        return plane_code - @as(u32, code_to_plane_codes);
     }
-    const dist_code = k_code_to_plane[plane_code - 1];
+    const dist_code = code_to_plane[plane_code - 1];
     const yoffset: i64 = @intCast(dist_code >> 4);
     const xoffset: i64 = 8 - @as(i64, dist_code & 0xf);
     const dist: i64 = yoffset * @as(i64, xsize) + xoffset;
@@ -74,7 +74,7 @@ inline fn planeCodeToDistance(xsize: u32, plane_code: u32) u32 {
 }
 
 inline fn colorCacheHash(argb: u32, bits: u5) usize {
-    return @intCast((k_color_cache_hash_mul *% argb) >> @intCast(@as(u6, 32) - @as(u6, bits)));
+    return @intCast((color_cache_hash_mul *% argb) >> @intCast(@as(u6, 32) - @as(u6, bits)));
 }
 
 pub fn decodeArgb(payload: []const u8, arena: *ScratchArena) Vp8lError!struct {
@@ -224,14 +224,14 @@ fn decodeEntropyImage(
         num_groups = @as(usize, max_group) + 1;
     }
 
-    const green_alphabet = k_num_literal_codes + k_num_length_codes + color_cache.len;
+    const green_alphabet = num_literal_codes + num_length_codes + color_cache.len;
     const groups = try arena.alloc(HuffmanGroup, num_groups);
     for (groups) |*grp| {
         grp.green = try huff_mod.readHuffmanCode(reader, green_alphabet, arena);
-        grp.red = try huff_mod.readHuffmanCode(reader, k_num_literal_codes, arena);
-        grp.blue = try huff_mod.readHuffmanCode(reader, k_num_literal_codes, arena);
-        grp.alpha = try huff_mod.readHuffmanCode(reader, k_num_literal_codes, arena);
-        grp.dist = try huff_mod.readHuffmanCode(reader, k_num_distance_codes, arena);
+        grp.red = try huff_mod.readHuffmanCode(reader, num_literal_codes, arena);
+        grp.blue = try huff_mod.readHuffmanCode(reader, num_literal_codes, arena);
+        grp.alpha = try huff_mod.readHuffmanCode(reader, num_literal_codes, arena);
+        grp.dist = try huff_mod.readHuffmanCode(reader, num_distance_codes, arena);
     }
 
     const total_pixels = @as(usize, xsize) * @as(usize, ysize);
@@ -257,7 +257,7 @@ fn decodeEntropyImage(
         }
 
         const green_sym = try cur_grp.green.decode(reader);
-        if (green_sym < k_num_literal_codes) {
+        if (green_sym < num_literal_codes) {
             const r = try cur_grp.red.decode(reader);
             const b = try cur_grp.blue.decode(reader);
             const a = try cur_grp.alpha.decode(reader);
@@ -273,8 +273,8 @@ fn decodeEntropyImage(
                 x = 0;
                 y += 1;
             }
-        } else if (green_sym < k_num_literal_codes + k_num_length_codes) {
-            const len_code: u16 = green_sym - @as(u16, k_num_literal_codes);
+        } else if (green_sym < num_literal_codes + num_length_codes) {
+            const len_code: u16 = green_sym - @as(u16, num_literal_codes);
             const copy_len = try readPrefixValue(len_code, reader);
             const dist_sym = try cur_grp.dist.decode(reader);
             const dist_code = try readPrefixValue(dist_sym, reader);
@@ -302,7 +302,7 @@ fn decodeEntropyImage(
                 }
             }
         } else {
-            const cache_idx: usize = green_sym - (k_num_literal_codes + k_num_length_codes);
+            const cache_idx: usize = green_sym - (num_literal_codes + num_length_codes);
             if (cache_idx >= color_cache.len) return error.InvalidColorCache;
             const argb = color_cache[cache_idx];
             pixels[pos] = argb;

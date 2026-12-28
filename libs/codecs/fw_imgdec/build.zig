@@ -1,13 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_imgdec`: installs the static ABI archives and exports
-//! the `fw_imgdec`, `codec`, and `stbtt_guard` Zig modules.
-//!
-//! `fw_arena_carve` and `fw_arena_remaining` are resolved from `fw_mem`. Both are
-//! named only in `src/imgdec.zig`; everything under `src/internal`
-//! reaches the arena through an injected seam, so the whole of the decision
-//! logic is covered by the host suite below.
+//! Build graph for `fw_imgdec`: pure-Zig image decoder fabric, mux, scratch
+//! bump allocator, header sniff/dims, and PNG/JPEG/BMP/GIF codecs.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -23,35 +18,21 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("fw_mem");
 
-    _ = b.addModule("stbtt_guard", .{
-        .root_source_file = b.path("src/ra8_stbtt_guard.zig"),
-    });
     const codec_mod = b.addModule("codec", .{
         .root_source_file = b.path("src/codec/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const zig_imgdec_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/imgdec_codec.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    zig_imgdec_abi_mod.addImport("codec", codec_mod);
-    const zig_imgdec_obj = b.addObject(.{
-        .name = "fw_imgdec_codec_abi",
-        .root_module = zig_imgdec_abi_mod,
-    });
 
     const imgdec_mod = b.addModule("fw_imgdec", .{
-        .root_source_file = b.path("src/fw_imgdec.zig"),
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
     imgdec_mod.addImport("fw_mem", mem_mod);
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/imgdec.zig"),
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -62,11 +43,7 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = library_module,
     });
-    library_module.addObject(zig_imgdec_obj);
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
+    library.bundle_compiler_rt = target.result.os.tag != .freestanding;
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig fw_imgdec tests");
@@ -76,9 +53,6 @@ pub fn build(b: *std.Build) void {
         "src/internal/dims.zig",
         "src/internal/name.zig",
         "src/internal/scratch.zig",
-        "src/ra8_img_arena.zig",
-        "src/ra8_stbtt_alloc.zig",
-        "src/ra8_stbtt_guard.zig",
         "src/internal/fabric.zig",
         "src/internal/mux.zig",
         "src/internal/types.zig",
@@ -89,8 +63,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_module })).step);
     }
 
     const arm_target = b.resolveTargetQuery(.{
@@ -99,27 +72,12 @@ pub fn build(b: *std.Build) void {
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
-    const arm_codec_mod = b.createModule(.{
-        .root_source_file = b.path("src/codec/root.zig"),
-        .target = arm_target,
-        .optimize = .ReleaseSmall,
-    });
-    const arm_zig_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/imgdec_codec.zig"),
-        .target = arm_target,
-        .optimize = .ReleaseSmall,
-    });
-    arm_zig_abi_mod.addImport("codec", arm_codec_mod);
-    const arm_zig_obj = b.addObject(.{
-        .name = "fw_imgdec_codec_abi_m85",
-        .root_module = arm_zig_abi_mod,
-    });
     const arm_mem_mod = b.dependency("fw_mem", .{
         .target = arm_target,
         .optimize = .ReleaseSmall,
     }).module("fw_mem");
     const arm_lib_mod = b.createModule(.{
-        .root_source_file = b.path("src/imgdec.zig"),
+        .root_source_file = b.path("src/root.zig"),
         .target = arm_target,
         .optimize = .ReleaseSmall,
     });
@@ -129,45 +87,54 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = arm_lib_mod,
     });
-    arm_lib_mod.addObject(arm_zig_obj);
     arm_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
     freestanding_step.dependOn(&arm_lib.step);
+
     const codec_test_roots = [_][]const u8{
         "tests/codec/inflate.zig",
         "tests/codec/bmp.zig",
         "tests/codec/png.zig",
         "tests/codec/jpeg.zig",
-        "tests/codec/fuzz.zig",
-        "tests/codec/abi.zig",
         "tests/codec/gif.zig",
+        "tests/codec/abi.zig",
         "tests/codec/adversarial_oom.zig",
+        "tests/codec/fuzz.zig",
     };
-    const scratch_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/codec/scratch.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
+    const backend_mod = b.createModule(.{
+        .root_source_file = b.path("src/imgdec_codec.zig"),
+        .target = target,
+        .optimize = optimize,
     });
-    test_step.dependOn(&b.addRunArtifact(scratch_tests).step);
-    for ([_][]const u8{ "src/codec/types.zig", "src/codec/pixel.zig", "src/codec/jpeg_idct.zig" }) |codec_src| {
-        const cm = b.createModule(.{
-            .root_source_file = b.path(codec_src),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = cm })).step);
-    }
     for (codec_test_roots) |root_path| {
-        const test_mod = b.createModule(.{
+        const tm = b.createModule(.{
             .root_source_file = b.path(root_path),
             .target = target,
             .optimize = optimize,
         });
-        test_mod.addImport("codec", codec_mod);
-        test_mod.addImport("fw_imgdec_codec_abi", zig_imgdec_abi_mod);
-        const t = b.addTest(.{ .root_module = test_mod });
-        test_step.dependOn(&b.addRunArtifact(t).step);
+        if (std.mem.eql(u8, root_path, "tests/codec/abi.zig")) {
+            tm.addImport("fw_imgdec_codec_abi", backend_mod);
+        } else {
+            tm.addImport("codec", codec_mod);
+        }
+        const tests = b.addTest(.{ .root_module = tm });
+        const run_tests = b.addRunArtifact(tests);
+        ra8_build.configureHostTestRun(b, test_step, tests, run_tests);
+        test_step.dependOn(&run_tests.step);
+    }
+
+    const codec_inline = [_][]const u8{
+        "src/codec/types.zig",
+        "src/codec/scratch.zig",
+        "src/codec/pixel.zig",
+        "src/codec/jpeg_idct.zig",
+    };
+    for (codec_inline) |src_path| {
+        const tm = b.createModule(.{
+            .root_source_file = b.path(src_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm })).step);
     }
 }

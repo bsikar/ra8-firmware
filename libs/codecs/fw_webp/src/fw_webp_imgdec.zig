@@ -1,131 +1,91 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_imgdec` backend adapter over `fw_webp`: exports the vtable, caps
-//! record, and thin decode hook that pre-flights container geometry and
-//! destination bounds before calling `fw_webp_decode_rgba()`.
+//! `fw_imgdec` backend adapter over `fw_webp`: provides the vtable, caps
+//! record, and decode hook that pre-flights container geometry and destination
+//! bounds before calling `fw_webp.decodeRgbaCode`.
 
 const std = @import("std");
 const fw_core = @import("fw_core");
 const imgdec = @import("fw_imgdec");
-const arena = @import("ra8_webp_arena.zig");
+const webp = @import("fw_webp.zig");
+
 const Scratch = imgdec.Scratch;
+const Caps = imgdec.Caps;
+const Req = imgdec.Req;
+const Image = imgdec.Image;
+const Iface = imgdec.Iface;
+const Dec = imgdec.Handle;
 
-const ok: u16 = 0;
-const err_invalid_state: u16 = 0x104;
-const err_invalid_size: u16 = 0x105;
-const err_not_supported: u16 = 0x107;
-const err_validation_failed: u16 = 0x501;
-const err_null_ptr: u16 = 0x504;
+const ok: u16 = fw_core.err.ok;
+const err_invalid_state: u16 = fw_core.err.invalid_state;
+const err_invalid_size: u16 = fw_core.err.invalid_size;
+const err_not_supported: u16 = fw_core.err.not_supported;
+const err_validation_failed: u16 = fw_core.err.validation_failed;
+const err_null_ptr: u16 = fw_core.err.null_ptr;
 
-/// The one format this backend opens (k_ra8_imgdec_format_webp).
-const format_webp: u32 = 1 << 2;
-/// The one layout fw_webp_decode_rgba() writes (k_ra8_imgdec_pixel_rgba8888).
-const pixel_rgba8888: u32 = 1 << 2;
-/// Max accepted width/height, pixels/axis (k_ra8_webp_max_dim).
-const max_dim: u32 = 8192;
-/// Output bytes per pixel, RGBA8888 (k_ra8_webp_bytes_per_px).
-const bytes_per_px: u32 = 4;
+const format_webp: u32 = imgdec.Format.webp;
+const pixel_rgba8888: u32 = imgdec.Pixel.rgba8888;
+const max_dim: u32 = webp.max_dim;
+const bytes_per_px: u32 = webp.bytes_per_px;
 
-/// Container offsets and sizes this adapter reads (k_webpdec_* in the C).
-const chunk_ofs: u32 = 12; // First chunk FourCC, past RIFF+size+WEBP.
-const body_ofs: u32 = 20; // First chunk payload, past FourCC+size.
-const vp8x_flag_ofs: u32 = 20; // VP8X feature-flags byte.
-const vp8x_min: u32 = 21; // Bytes needed to read that flags byte.
-const vp8l_min: u32 = 25; // Bytes needed to read VP8L's packed word.
-const alpha_bit: u8 = 0x10; // VP8X flags: ALPH present.
-const l8_sig: u8 = 0x2F; // VP8L signature byte at the payload head.
-const l8_shift: u5 = 28; // VP8L packed word: alpha_is_used bit.
+const chunk_ofs: u32 = 12;
+const body_ofs: u32 = 20;
+const vp8x_flag_ofs: u32 = 20;
+const vp8x_min: u32 = 21;
+const vp8l_min: u32 = 25;
+const alpha_bit: u8 = 0x10;
+const l8_sig: u8 = 0x2F;
+const l8_shift: u5 = 28;
 
 const tag: [*:0]const u8 = "fw_webp_imgdec";
-
-const fw_webp_decode_rgba = @import("fw_webp.zig").fw_webp_decode_rgba;
 
 fn logError(message: [*:0]const u8) void {
     fw_core.log.emitError(tag, message);
 }
 
-const Caps = imgdec.Caps;
-const Req = imgdec.Req;
-const Image = imgdec.Image;
-const Geom = imgdec.Geom;
-const Iface = imgdec.Iface;
-const Dec = imgdec.Handle;
-
 comptime {
-    // The whole surface is measured in 32 bits, so the widest frame this
-    // backend admits must fit there at RGBA8888.
     if (@as(u64, max_dim) * @as(u64, max_dim) * @as(u64, bytes_per_px) > std.math.maxInt(u32)) {
         @compileError("fw_webp_imgdec: a dim_max surface must not overflow a 32-bit byte count");
     }
-    // The facade takes its lengths as usize and bounds the stride to i32,
-    // so a request this adapter accepts must be expressible there.
     if (@sizeOf(usize) < @sizeOf(u32)) {
         @compileError("fw_webp_imgdec: a request length must fit a usize");
     }
 }
 
-/// Verify the container and read its declared geometry, in one pass. Both
-/// duties the fabric leaves to a backend are answered by fw_imgdec_dims(),
-/// so this asks it once rather than sniffing and then probing. The container
-/// check is not ceremony: fw_webp_get_info() would refuse a PNG anyway, but
-/// refusing it here means a consumer routing by format gets the same
-/// not_supported from every backend rather than one facade's validation_failed.
 fn probe(req: *const Req, out_w: *u32, out_h: *u32) u16 {
     const bytes = req.bytes orelse return err_null_ptr;
     const geom = imgdec.probeDims(bytes[0..req.byte_count]) catch |fault| {
         return imgdec.vocab.faultCode(fault);
     };
-    if (geom.format != req.format) {
-        return err_not_supported;
-    }
-    if (geom.width_px > max_dim or geom.height_px > max_dim) {
-        return err_invalid_size;
-    }
+    if (geom.format != req.format) return err_not_supported;
+    if (geom.width_px > max_dim or geom.height_px > max_dim) return err_invalid_size;
     out_w.* = geom.width_px;
     out_h.* = geom.height_px;
     return ok;
 }
 
-/// Decide whether the request's destination can take the surface. The facade
-/// decodes straight into req.dst, and it demands a capacity of height*stride
-/// rather than the (height-1)*stride+packed the last row actually occupies.
-/// That is the facade's contract, so this adapter applies the same bar instead
-/// of passing a smaller capacity and letting the facade refuse.
-fn dstOk(req: *const Req, rows: u32, packed_row: u32, out_span: *u32, out_used: *u32) u16 {
-    if (rows == 0 or packed_row == 0) {
-        return err_invalid_size;
-    }
-    const stride: u32 = if (req.dst_stride != 0) req.dst_stride else packed_row;
-    if (stride < packed_row) {
-        return err_invalid_size;
-    }
-    const span = @as(u64, rows) * @as(u64, stride);
-    if (span > @as(u64, req.dst_bytes)) {
-        return err_invalid_size;
-    }
-    out_span.* = @intCast(span);
-    out_used.* = @intCast(@as(u64, rows - 1) * @as(u64, stride) + @as(u64, packed_row));
+fn dstOk(req: *const Req, src_h: u32, packed_row: u32, out_span: *u32, out_used: *u32) u16 {
+    const stride = if (req.dst_stride != 0) req.dst_stride else packed_row;
+    if (stride < packed_row) return err_invalid_size;
+    if (stride > std.math.maxInt(i32)) return err_invalid_size;
+
+    const full_span = std.math.mul(u64, @as(u64, stride), @as(u64, src_h)) catch return err_invalid_size;
+    if (full_span > req.dst_bytes) return err_invalid_size;
+
+    const used = full_span - (stride - packed_row);
+    out_span.* = @intCast(full_span);
+    out_used.* = @intCast(used);
     return ok;
 }
 
-/// Report whether the source container declares an alpha channel. The facade
-/// always writes RGBA8888, so the destination has an alpha byte whatever the
-/// source was; had_alpha is the fabric's field for whether that byte carries
-/// anything. WebP states it in the header rather than implying it: an
-/// extended file (VP8X) sets the ALPH feature flag, a lossless file (VP8L)
-/// sets alpha_is_used in its packed word, and a plain lossy `VP8 ` stream has
-/// no alpha at all.
 fn hadAlpha(bytes: []const u8) bool {
-    if (bytes.len < body_ofs) {
-        return false;
-    }
-    const t = bytes[chunk_ofs..][0..4];
-    if (t[0] == 'V' and t[1] == 'P' and t[2] == '8') {
-        if (t[3] == 'X' and bytes.len >= vp8x_min) {
+    if (bytes.len >= chunk_ofs + 4) {
+        const fourcc = bytes[chunk_ofs..][0..4];
+        if (std.mem.eql(u8, fourcc, "VP8X") and bytes.len >= vp8x_min) {
             return (bytes[vp8x_flag_ofs] & alpha_bit) != 0;
         }
-        if (t[3] == 'L' and bytes.len >= vp8l_min and bytes[body_ofs] == l8_sig) {
+        if (std.mem.eql(u8, fourcc, "VP8L") and bytes.len >= vp8l_min and bytes[body_ofs] == l8_sig) {
             const word = std.mem.readInt(u32, bytes[body_ofs + 1 ..][0..4], .little);
             return ((word >> l8_shift) & 1) != 0;
         }
@@ -133,10 +93,7 @@ fn hadAlpha(bytes: []const u8) bool {
     return false;
 }
 
-/// Report this backend's static capabilities. The arena came through the
-/// binder, not the request, so scratch_bytes is 0: this backend draws nothing
-/// from req.arena.
-fn internalCaps(ctx: ?*anyopaque, out: *Caps) callconv(.c) u16 {
+fn getCaps(ctx: ?*anyopaque, out: *Caps) u16 {
     _ = ctx;
     out.* = .{
         .formats = format_webp,
@@ -149,20 +106,11 @@ fn internalCaps(ctx: ?*anyopaque, out: *Caps) callconv(.c) u16 {
     return ok;
 }
 
-/// Decode one WebP into the request's destination surface. Verifies the
-/// container, pre-flights the geometry and the destination, then calls
-/// fw_webp_decode_rgba() with the arena recorded at bind time. The facade
-/// resets that arena on entry and drains it before returning on every path,
-/// so no handle is left holding the previous decode's store.
-fn internalDecode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u16 {
+fn decode(ctx: ?*anyopaque, req: *const Req, out: *Image) u16 {
     const raw_ctx = ctx orelse return err_invalid_state;
-    if (@intFromPtr(raw_ctx) % @alignOf(Scratch) != 0) {
-        return err_invalid_state;
-    }
+    if (@intFromPtr(raw_ctx) % @alignOf(Scratch) != 0) return err_invalid_state;
     const arena_ptr: *Scratch = @ptrCast(@alignCast(raw_ctx));
-    if (req.want != pixel_rgba8888) {
-        return err_not_supported;
-    }
+    if (req.want != pixel_rgba8888) return err_not_supported;
 
     var src_w: u32 = 0;
     var src_h: u32 = 0;
@@ -183,17 +131,23 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u
         return fits;
     }
 
+    const src_ptr = req.bytes orelse return err_null_ptr;
+    const dst_ptr = req.dst orelse return err_null_ptr;
     var got_w: u32 = 0;
     var got_h: u32 = 0;
-    const err = fw_webp_decode_rgba(req.bytes, req.byte_count, arena_ptr, req.dst, stride, span, &got_w, &got_h);
+    const err = webp.decodeRgbaCode(
+        src_ptr[0..req.byte_count],
+        arena_ptr,
+        dst_ptr[0..span],
+        stride,
+        &got_w,
+        &got_h,
+    );
     if (err != ok) {
-        logError("decode: the facade refused the image");
+        logError("decode: decoder refused the image");
         return err;
     }
 
-    // The probe read the header; libwebp read it again on its way through the
-    // body. A disagreement means the surface just written is not the one the
-    // caller sized, so it is refused rather than reported.
     if (got_w != src_w or got_h != src_h) {
         logError("decode: decoded geometry disagrees with the header");
         return err_validation_failed;
@@ -206,27 +160,23 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u
         .used_bytes = used,
         .format = req.format,
         .pixel = req.want,
-        .had_alpha = hadAlpha(req.bytes.?[0..req.byte_count]),
+        .had_alpha = hadAlpha(src_ptr[0..req.byte_count]),
     };
     return ok;
 }
 
-/// The one vtable instance; never per handle.
-const s_iface = Iface{ .get_caps = internalCaps, .decode = internalDecode };
+const iface = Iface{ .get_caps = getCaps, .decode = decode };
 
-/// Bind the libwebp facade as an fw_imgdec_t backend: fills out with this
-/// module's vtable and records scratch as the arena every decode through out
-/// will bump. scratch is not touched here and not required to be empty.
-pub export fn fw_webp_imgdec_bind(out: ?*Dec, scratch: ?*Scratch) callconv(.c) u16 {
-    if (out == null) {
+/// Bind the WebP decoder as an `fw_imgdec.Handle` backend using caller-owned `scratch`.
+pub fn bind(out: ?*Dec, scratch: ?*Scratch) u16 {
+    const handle = out orelse {
         logError("bind: null handle");
         return err_null_ptr;
-    }
-    if (scratch == null) {
+    };
+    const arena_ptr = scratch orelse {
         logError("bind: null scratch");
         return err_null_ptr;
-    }
-    out.?.iface = &s_iface;
-    out.?.ctx = scratch;
+    };
+    handle.* = .{ .iface = &iface, .ctx = arena_ptr };
     return ok;
 }

@@ -6,6 +6,7 @@
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
         .fw_xz = .{ .path = "../fw_xz" },
+        .fw_deflate = .{ .path = "../fw_deflate" },
         .fw_compress = .{ .path = "../fw_compress" },
         .fw_core = .{ .path = "../../core/fw_core" },
         .fw_imgdec = .{ .path = "../fw_imgdec" },

@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_unarch`: read seam, tar walker, gzip decoder, and
-//! XZ container decoder.
+//! Build graph for `fw_unarch`: pure-Zig read seam, tar walker, gzip decoder,
+//! and XZ container decoder.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -13,172 +13,76 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_dep = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const core_mod = core_dep.module("fw_core");
-    const imgdec_dep = b.dependency("fw_imgdec", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const imgdec_mod = imgdec_dep.module("fw_imgdec");
+    const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+    const imgdec_mod = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).module("fw_imgdec");
+    const deflate_mod = b.dependency("fw_deflate", .{ .target = target, .optimize = optimize }).module("fw_deflate");
+    const fw_xz_mod = b.dependency("fw_xz", .{ .target = target, .optimize = optimize }).module("fw_xz");
 
     const unarch_mod = b.addModule("fw_unarch", .{
-        .root_source_file = b.path("src/unarch.zig"),
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_imgdec", .module = imgdec_mod },
+            .{ .name = "fw_deflate", .module = deflate_mod },
+            .{ .name = "fw_xz", .module = fw_xz_mod },
+        },
     });
-    unarch_mod.addImport("fw_core", core_mod);
-    const compress_dep = b.dependency("fw_compress", .{
-        .target = target,
-        .optimize = optimize,
-    });
+    _ = unarch_mod;
 
-    // The read seam: flat-memory reader behind the unchanged unarch_io.h ABI.
-    const io_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_io.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    const io = b.addLibrary(.{
-        .name = "unarch_io",
-        .linkage = .static,
-        .root_module = io_module,
-    });
-    io.bundle_compiler_rt = io.root_module.resolved_target.?.result.os.tag != .freestanding;
-    io.root_module.pic = true;
-    b.installArtifact(io);
-
-    // The tar walker over that seam; uses fw_core directly.
-    const tar_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_tar.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    tar_module.addImport("fw_core", core_mod);
-    const tar = b.addLibrary(.{
-        .name = "unarch_tar",
-        .linkage = .static,
-        .root_module = tar_module,
-    });
-    tar.bundle_compiler_rt = tar.root_module.resolved_target.?.result.os.tag != .freestanding;
-    tar.root_module.pic = true;
-    b.installArtifact(tar);
-
-    // The gzip member decoder over that seam; uses fw_core directly and
-    // compress's miniz_host artifact for host tests.
-    const gzip_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_gzip.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    gzip_module.addImport("fw_core", core_mod);
-    const gzip = b.addLibrary(.{
-        .name = "unarch_gzip",
-        .linkage = .static,
-        .root_module = gzip_module,
-    });
-    gzip.bundle_compiler_rt = gzip.root_module.resolved_target.?.result.os.tag != .freestanding;
-    gzip.root_module.pic = true;
-    b.installArtifact(gzip);
-
-    const io_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/unarch_io.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const io_test = b.addTest(.{ .root_module = io_test_module_sut });
-    const run_io_test = b.addRunArtifact(io_test);
-
-    const tar_test_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_tar.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    tar_test_module.addImport("fw_core", core_mod);
-    const tar_test = b.addTest(.{ .root_module = tar_test_module });
-
-    const run_tar_test = b.addRunArtifact(tar_test);
-    const gzip_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/unarch_gzip.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    gzip_test_module_sut.addImport("fw_core", core_mod);
-    const gzip_test = b.addTest(.{ .root_module = gzip_test_module_sut });
-    if (target.result.os.tag != .freestanding) {
-        gzip_test.root_module.linkLibrary(compress_dep.artifact("miniz_host"));
-        gzip_test.root_module.link_libc = true;
+    const specs = [_]struct { name: []const u8, root: []const u8 }{
+        .{ .name = "unarch_io", .root = "src/unarch_io.zig" },
+        .{ .name = "unarch_tar", .root = "src/unarch_tar.zig" },
+        .{ .name = "unarch_gzip", .root = "src/unarch_gzip.zig" },
+        .{ .name = "unarch_xz", .root = "src/unarch_xz.zig" },
+        .{ .name = "unarch_xz_pool", .root = "src/unarch_xz_pool.zig" },
+    };
+    for (specs) |sp| {
+        const mod = b.createModule(.{
+            .root_source_file = b.path(sp.root),
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+            .imports = &.{
+                .{ .name = "fw_core", .module = core_mod },
+                .{ .name = "fw_imgdec", .module = imgdec_mod },
+                .{ .name = "fw_deflate", .module = deflate_mod },
+                .{ .name = "fw_xz", .module = fw_xz_mod },
+            },
+        });
+        const lib = b.addLibrary(.{ .name = sp.name, .linkage = .static, .root_module = mod });
+        lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
+        b.installArtifact(lib);
     }
 
-    const run_gzip_test = b.addRunArtifact(gzip_test);
-
-    // The xz container decoder over that seam; uses fw_core, fw_xz, and
-    // the zero-heap allocation pool.
-    const fw_xz_mod = b.dependency("fw_xz", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("fw_xz");
-    const xz_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_xz.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    xz_module.addImport("fw_core", core_mod);
-    xz_module.addImport("fw_xz", fw_xz_mod);
-    const xz = b.addLibrary(.{
-        .name = "unarch_xz",
-        .linkage = .static,
-        .root_module = xz_module,
-    });
-    xz.bundle_compiler_rt = xz.root_module.resolved_target.?.result.os.tag != .freestanding;
-    xz.root_module.pic = true;
-    b.installArtifact(xz);
-
-    const xz_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/unarch_xz.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    xz_test_module_sut.addImport("fw_core", core_mod);
-    xz_test_module_sut.addImport("fw_xz", fw_xz_mod);
-    const xz_test = b.addTest(.{ .root_module = xz_test_module_sut });
-    // The zero-heap XZ allocation pool, ported to Zig behind the
-    // unchanged unarch_xz_pool.h ABI (RA8FW-1202); the package test links
-    // it the same way the app build does.
-    const pool_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_xz_pool.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    pool_module.addImport("fw_core", core_mod);
-    pool_module.addImport("fw_imgdec", imgdec_mod);
-    const pool = b.addLibrary(.{
-        .name = "unarch_xz_pool",
-        .linkage = .static,
-        .root_module = pool_module,
-    });
-    pool.bundle_compiler_rt = pool.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(pool);
-    xz_test.root_module.linkLibrary(pool);
+    const test_step = b.step("test", "Run Zig fw_unarch tests");
     const xz_fixture_mod = b.createModule(.{
         .root_source_file = b.path("tests/unarch_xz_fixture.zig"),
         .target = target,
         .optimize = optimize,
     });
-    xz_test_module_sut.addImport("unarch_xz_fixture", xz_fixture_mod);
-    xz_test.root_module.link_libc = true;
-
-    const run_xz_test = b.addRunArtifact(xz_test);
-
-    const unarch_test_step = b.step("test", "Run package tests");
-    unarch_test_step.dependOn(&run_io_test.step);
-    unarch_test_step.dependOn(&run_tar_test.step);
-    unarch_test_step.dependOn(&run_gzip_test.step);
-    unarch_test_step.dependOn(&run_xz_test.step);
+    const test_roots = [_][]const u8{
+        "src/unarch_io.zig",
+        "src/unarch_tar.zig",
+        "src/unarch_gzip.zig",
+        "src/unarch_xz.zig",
+    };
+    for (test_roots) |root_path| {
+        const tm = b.createModule(.{
+            .root_source_file = b.path(root_path),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "fw_core", .module = core_mod },
+                .{ .name = "fw_imgdec", .module = imgdec_mod },
+                .{ .name = "fw_deflate", .module = deflate_mod },
+                .{ .name = "fw_xz", .module = fw_xz_mod },
+            },
+        });
+        if (std.mem.eql(u8, root_path, "src/unarch_xz.zig")) {
+            tm.addImport("unarch_xz_fixture", xz_fixture_mod);
+        }
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm })).step);
+    }
 }

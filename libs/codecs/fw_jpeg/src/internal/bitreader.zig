@@ -14,13 +14,15 @@ const spec = @import("spec");
 /// Mirror of C `fw_jpeg_bitreader_t`. Layout is asserted against the values
 /// the C compiler reports for the real header, so a field reorder on either
 /// side fails the build rather than corrupting a decode.
-pub const BitReader = extern struct {
-    buf: [*]const u8,
-    len: u32,
-    pos: u32,
-    acc: u32,
-    nbits: u8,
-    had_eoi: u8,
+const empty_bytes = [_]u8{};
+
+pub const BitReader = struct {
+    buf: [*]const u8 = &empty_bytes,
+    len: u32 = 0,
+    pos: u32 = 0,
+    acc: u32 = 0,
+    nbits: u8 = 0,
+    had_eoi: u8 = 0,
 
     /// Bits kept in `acc` before a refill stops topping up, matching the C
     /// reservoir low-water mark.
@@ -91,24 +93,6 @@ pub const BitReader = extern struct {
         return value;
     }
 };
-
-comptime {
-    // The layout is derived from the pointer width rather than pinned to one,
-    // because this library is built twice: for the host C suites (64-bit, so
-    // 24 bytes) and for the target (32-bit thumb, so 20). Hard-coding either
-    // breaks the other build while proving nothing extra: what matters is
-    // that the field ORDER still matches the C header, and these offsets
-    // still fail a reorder on whichever target is being built.
-    const ptr = @sizeOf([*]const u8);
-    std.debug.assert(@alignOf(BitReader) == @alignOf([*]const u8));
-    std.debug.assert(@offsetOf(BitReader, "buf") == 0);
-    std.debug.assert(@offsetOf(BitReader, "len") == ptr);
-    std.debug.assert(@offsetOf(BitReader, "pos") == ptr + 4);
-    std.debug.assert(@offsetOf(BitReader, "acc") == ptr + 8);
-    std.debug.assert(@offsetOf(BitReader, "nbits") == ptr + 12);
-    std.debug.assert(@offsetOf(BitReader, "had_eoi") == ptr + 13);
-    std.debug.assert(@sizeOf(BitReader) == std.mem.alignForward(usize, ptr + 14, @alignOf(BitReader)));
-}
 
 test "bitreader rejects corrupted nbits above 32 cleanly without trapping" {
     const bytes = [_]u8{ 0xAA, 0x55 };

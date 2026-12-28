@@ -45,16 +45,16 @@ const TSink = struct {
     failed: bool = false,
 };
 
-fn internalTPull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) c.Ra8Err {
+fn internalTPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) c.Ra8Err {
     const p: *TSrc = @ptrCast(@alignCast(ctx.?));
     const left: usize = @as(usize, s_src_len) - p.pos;
     var take: usize = @min(cap, left);
     if (p.chunk != 0 and take > p.chunk) {
         take = p.chunk;
     }
-    @memcpy(buf.?[0..take], s_src[p.pos..][0..take]);
+    @memcpy(buf[0..take], s_src[p.pos..][0..take]);
     p.pos += take;
-    got.?.* = take;
+    got.* = take;
     return c.k_ra8_ok;
 }
 
@@ -64,16 +64,16 @@ fn internalTGeom(
     height: u16,
     channels: u8,
     stripe_rows: u16,
-    out_stripe: ?*?[*]u8,
-    out_stripe_cap: ?*u32,
-) callconv(.c) c.Ra8Err {
+    out_stripe: *?[*]u8,
+    out_stripe_cap: *u32,
+) c.Ra8Err {
     const s: *TSink = @ptrCast(@alignCast(ctx.?));
     if (s.w != width or s.h != height or s.ch != channels or stripe_rows > c.k_ra8_jpeg_sw_stream_mcu_rows_max) {
         s.failed = true;
         return c.k_ra8_err_invalid_arg;
     }
-    out_stripe.?.* = &s_stripe;
-    out_stripe_cap.?.* = @intCast(s_stripe.len);
+    out_stripe.* = &s_stripe;
+    out_stripe_cap.* = @intCast(s_stripe.len);
     return c.k_ra8_ok;
 }
 
@@ -83,9 +83,9 @@ fn internalTGeomAbort(
     height: u16,
     channels: u8,
     stripe_rows: u16,
-    out_stripe: ?*?[*]u8,
-    out_stripe_cap: ?*u32,
-) callconv(.c) c.Ra8Err {
+    out_stripe: *?[*]u8,
+    out_stripe_cap: *u32,
+) c.Ra8Err {
     _ = ctx;
     _ = width;
     _ = height;
@@ -102,27 +102,27 @@ fn internalTGeomTiny(
     height: u16,
     channels: u8,
     stripe_rows: u16,
-    out_stripe: ?*?[*]u8,
-    out_stripe_cap: ?*u32,
-) callconv(.c) c.Ra8Err {
+    out_stripe: *?[*]u8,
+    out_stripe_cap: *u32,
+) c.Ra8Err {
     _ = ctx;
     _ = width;
     _ = height;
     _ = channels;
     _ = stripe_rows;
-    out_stripe.?.* = &s_stripe;
-    out_stripe_cap.?.* = 8;
+    out_stripe.* = &s_stripe;
+    out_stripe_cap.* = 8;
     return c.k_ra8_ok;
 }
 
 fn internalTRows(
     ctx: ?*anyopaque,
-    px: ?[*]const u8,
+    px: [*]const u8,
     width: u16,
     y0: u16,
     nrows: u16,
     channels: u8,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const s: *TSink = @ptrCast(@alignCast(ctx.?));
     if (s.w != width or s.ch != channels or s.next_y != y0 or nrows < 1) {
         s.failed = true;
@@ -133,7 +133,7 @@ fn internalTRows(
     }
     const dst_off: usize = @as(usize, y0) * width * channels;
     const nbytes: usize = @as(usize, nrows) * width * channels;
-    @memcpy(s_got[dst_off..][0..nbytes], px.?[0..nbytes]);
+    @memcpy(s_got[dst_off..][0..nbytes], px[0..nbytes]);
     s.next_y += nrows;
     return c.k_ra8_ok;
 }

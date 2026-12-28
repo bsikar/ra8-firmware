@@ -1,17 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone freestanding Zig 0.17.0 TrueType/OpenType outline parser and
-//! scanline glyph rasterizer (`fw_ttf`, RA8FW-1609).
-//!
-//! Exposes:
-//! - Zig module `"fw_ttf"` (`src/root.zig`): zero-heap SFNT parser,
-//!   `cmap`/`hmtx`/`kern`/`GPOS`/`loca`/`glyf` decoder, quadratic Bezier
-//!   flattener, and 8-bit antialiased + 1-bit monochrome scanline rasterizers.
-//! - Static library `"fw_ttf"` for host and freestanding ARM targets.
-//! - `zig build test`: unit, golden-font, and fuzz tests.
-//! - `zig build check-freestanding`: compiles the library for Cortex-M85
-//!   (`thumb-freestanding-eabihf`) to prove zero OS/heap dependencies.
+//! Standalone freestanding-capable Zig 0.17.0 package implementing a first-party
+//! TrueType/OpenType outline parser and scanline glyph rasterizer (`fw_ttf`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -24,92 +15,46 @@ pub fn build(b: *std.Build) void {
 
     const ttf_mod = b.addModule("fw_ttf", .{
         .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
     });
 
-    const lib_module = b.createModule(.{
+    const lib_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
-    const library = b.addLibrary(.{
+    const lib = b.addLibrary(.{
         .name = "fw_ttf",
         .linkage = .static,
-        .root_module = lib_module,
+        .root_module = lib_mod,
     });
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(library);
+    lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
+    lib.link_function_sections = true;
+    lib.link_data_sections = true;
+    b.installArtifact(lib);
 
-    const compat_specs = [_]struct { name: []const u8, mod_name: []const u8, arena: bool }{
-        .{ .name = "fw_ttf_font_api", .mod_name = "fw_ttf_font_api", .arena = false },
-        .{ .name = "fw_ttf_arena_api", .mod_name = "fw_ttf_arena_api", .arena = true },
-    };
-    for (compat_specs) |cspec| {
-        const opts = b.addOptions();
-        opts.addOption(bool, "use_arena", cspec.arena);
-        const cmod = b.addModule(cspec.mod_name, .{
-            .root_source_file = b.path("src/font_api.zig"),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-        });
-        cmod.addImport("fw_ttf", ttf_mod);
-        cmod.addOptions("font_api_options", opts);
-        if (!cspec.arena and target.result.os.tag != .freestanding) cmod.link_libc = true;
-        const clib = b.addLibrary(.{
-            .name = cspec.name,
-            .linkage = .static,
-            .root_module = cmod,
-        });
-        clib.bundle_compiler_rt = clib.root_module.resolved_target.?.result.os.tag != .freestanding;
-        clib.link_function_sections = true;
-        clib.link_data_sections = true;
-        if (cspec.arena or target.result.os.tag != .freestanding) {
-            b.installArtifact(clib);
-        }
-    }
-
-    // Freestanding Cortex-M85 compile check (zero heap / zero OS).
+    // Freestanding Cortex-M85 compilation check (zero OS/libc/heap dependencies).
     const cm85_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .os_tag = .freestanding,
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
-    const freestanding_mod = b.createModule(.{
+    const arm_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
-    const freestanding_lib = b.addLibrary(.{
-        .name = "fw_ttf_freestanding",
+    const arm_lib = b.addLibrary(.{
+        .name = "fw_ttf_m85",
         .linkage = .static,
-        .root_module = freestanding_mod,
+        .root_module = arm_mod,
     });
-    freestanding_lib.link_function_sections = true;
-    freestanding_lib.link_data_sections = true;
-    const freestanding_step = b.step(
-        "check-freestanding",
-        "Compile fw_ttf for thumb-freestanding-eabihf (cortex_m85)",
-    );
-    freestanding_step.dependOn(&freestanding_lib.step);
-    const arm_arena_opts = b.addOptions();
-    arm_arena_opts.addOption(bool, "use_arena", true);
-    const arm_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/font_api.zig"),
-        .target = cm85_target,
-        .optimize = .ReleaseSmall,
-    });
-    arm_compat_mod.addImport("fw_ttf", ttf_mod);
-    arm_compat_mod.addOptions("font_api_options", arm_arena_opts);
-    const arm_compat_lib = b.addLibrary(.{
-        .name = "fw_ttf_arena_api_m85",
-        .linkage = .static,
-        .root_module = arm_compat_mod,
-    });
-    freestanding_step.dependOn(&arm_compat_lib.step);
+    arm_lib.bundle_compiler_rt = false;
+    const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
+    freestanding_step.dependOn(&arm_lib.step);
 
     const test_step = b.step("test", "Run fw_ttf unit, golden, and fuzz tests");
 
@@ -158,4 +103,5 @@ pub fn build(b: *std.Build) void {
         ra8_build.configureHostTestRun(b, test_step, tests, run_tests);
         test_step.dependOn(&run_tests.step);
     }
+    _ = ttf_mod;
 }

@@ -215,82 +215,41 @@ test "fw_webp_decode_rgba: arena OOM -> clean failure" {
     try std.testing.expectEqual(@as(usize, 0), arena.live);
 }
 
-test "ra8_webp_arena: malloc guards + bind/unbind" {
-    c.ra8_webp_arena_unbind();
-    try std.testing.expect(c.ra8_webp_arena_malloc(16) == null);
-    try std.testing.expect(c.ra8_webp_arena_calloc(4, 4) == null);
+test "fw_webp scratch arena: alloc, calloc overflow, and free guards" {
+    const scratch = c.imgdec.scratch;
+    var buf: [32]u8 = @splat(0);
+    var a: c.Ra8WebpArena = .{ .base = &buf, .cap = buf.len };
 
-    c.ra8_webp_arena_bind(null);
-    try std.testing.expect(c.ra8_webp_arena_malloc(16) == null);
-
-    var s_buffer: [32]u8 = @splat(0);
-    var a: c.Ra8WebpArena = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
-    c.ra8_webp_arena_bind(&a);
-    defer c.ra8_webp_arena_unbind();
-
-    try std.testing.expect(c.ra8_webp_arena_malloc(33) == null);
-
-    const p1 = c.ra8_webp_arena_malloc(16);
+    try std.testing.expect(scratch.alloc(&a, 33) == null);
+    const p1 = scratch.alloc(&a, 16);
     try std.testing.expect(p1 != null);
     try std.testing.expectEqual(@as(usize, 16), a.offset);
 
-    const p2 = c.ra8_webp_arena_malloc(16);
+    const p2 = scratch.alloc(&a, 16);
     try std.testing.expect(p2 != null);
     try std.testing.expectEqual(@as(usize, 2), a.live);
-    try std.testing.expect(c.ra8_webp_arena_malloc(16) == null);
+    try std.testing.expect(scratch.alloc(&a, 16) == null);
 
-    c.ra8_webp_arena_free(p1);
+    scratch.free(&a, p1);
     try std.testing.expectEqual(@as(usize, 1), a.live);
     try std.testing.expectEqual(@as(usize, 32), a.offset);
-
-    c.ra8_webp_arena_free(p2);
+    scratch.free(&a, p2);
     try std.testing.expectEqual(@as(usize, 0), a.live);
     try std.testing.expectEqual(@as(usize, 0), a.offset);
-
-    c.ra8_webp_arena_free(p2);
+    scratch.free(&a, p2);
     try std.testing.expectEqual(@as(usize, 0), a.live);
-}
 
-test "ra8_webp_arena_calloc: overflow MC/DC" {
-    var s_buffer: [k_t_tiny_cap]u8 = @splat(0);
-    var a: c.Ra8WebpArena = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
-    c.ra8_webp_arena_bind(&a);
-    defer c.ra8_webp_arena_unbind();
-
-    try std.testing.expect(c.ra8_webp_arena_calloc(c.SIZE_MAX, 2) == null);
-
-    const z_raw = c.ra8_webp_arena_calloc(4, 4);
-    try std.testing.expect(z_raw != null);
-    const z: [*]const u8 = @ptrCast(z_raw.?);
-    for (0..16) |i| {
-        try std.testing.expectEqual(@as(u8, 0), z[i]);
-    }
-
-    const before = a.offset;
-    try std.testing.expect(c.ra8_webp_arena_calloc(8, 0) == null);
-    try std.testing.expectEqual(before, a.offset);
-}
-
-test "ra8_webp_arena_free: null-guard MC/DC" {
-    var s_buffer: [k_t_tiny_cap]u8 = @splat(0);
-    var a: c.Ra8WebpArena = .{ .base = &s_buffer, .cap = s_buffer.len, .offset = 0, .live = 0 };
-    c.ra8_webp_arena_bind(&a);
-
-    const p = c.ra8_webp_arena_malloc(16);
-    try std.testing.expect(p != null);
-    try std.testing.expectEqual(@as(usize, 1), a.live);
-
-    c.ra8_webp_arena_free(p);
-    try std.testing.expectEqual(@as(usize, 0), a.live);
-    try std.testing.expectEqual(@as(usize, 0), a.offset);
-
-    const q = c.ra8_webp_arena_malloc(16);
-    try std.testing.expect(q != null);
-    try std.testing.expectEqual(@as(usize, 1), a.live);
-    c.ra8_webp_arena_free(null);
-    try std.testing.expectEqual(@as(usize, 1), a.live);
-
-    c.ra8_webp_arena_unbind();
-    c.ra8_webp_arena_free(q);
-    try std.testing.expectEqual(@as(usize, 1), a.live);
+    var buf2: [k_t_tiny_cap]u8 = @splat(0);
+    var b: c.Ra8WebpArena = .{ .base = &buf2, .cap = buf2.len };
+    try std.testing.expect(scratch.calloc(&b, c.SIZE_MAX, 2) == null);
+    const z = scratch.calloc(&b, 4, 4);
+    try std.testing.expect(z != null);
+    for (0..16) |i| try std.testing.expectEqual(@as(u8, 0), z.?[i]);
+    const before = b.offset;
+    try std.testing.expect(scratch.calloc(&b, 8, 0) == null);
+    try std.testing.expectEqual(before, b.offset);
+    scratch.free(&b, null);
+    try std.testing.expectEqual(@as(usize, 1), b.live);
+    scratch.free(&b, z);
+    try std.testing.expectEqual(@as(usize, 0), b.live);
 }

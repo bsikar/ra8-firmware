@@ -2,12 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig package root for `fw_imgdec`: exports stateless decoding, mux,
-//! scratch, sniffing, and sfnt-guard modules directly.
+//! scratch, sniffing, and pure-Zig codec modules directly.
 
 const fw_mem = @import("fw_mem");
 
 pub const abi = @import("internal/types.zig");
 pub const codec = @import("codec/root.zig");
+pub const codec_backend = @import("imgdec_codec.zig");
+pub const bindCodec = codec_backend.bind;
 pub const arena = @import("internal/arena.zig");
 pub const dims = @import("internal/dims.zig");
 pub const fabric = @import("internal/fabric.zig");
@@ -15,7 +17,6 @@ pub const mux = @import("internal/mux.zig");
 pub const name = @import("internal/name.zig");
 pub const scratch = @import("internal/scratch.zig");
 pub const sniff = @import("internal/sniff.zig");
-pub const stbtt_guard = @import("internal/stbtt_guard.zig");
 pub const vocab = @import("internal/vocab.zig");
 
 pub const Caps = abi.Caps;

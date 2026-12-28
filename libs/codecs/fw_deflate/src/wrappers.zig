@@ -113,16 +113,12 @@ pub fn parseGzipHeader(src: []const u8) GzipError!GzipHeaderInfo {
 
     // FNAME (zero-terminated)
     if ((flg & 0x08) != 0) {
-        while (pos < src.len and src[pos] != 0) : (pos += 1) {}
-        if (pos >= src.len) return error.UnexpectedEof;
-        pos += 1;
+        pos = (std.mem.indexOfScalarPos(u8, src, pos, 0) orelse return error.UnexpectedEof) + 1;
     }
 
     // FCOMMENT (zero-terminated)
     if ((flg & 0x10) != 0) {
-        while (pos < src.len and src[pos] != 0) : (pos += 1) {}
-        if (pos >= src.len) return error.UnexpectedEof;
-        pos += 1;
+        pos = (std.mem.indexOfScalarPos(u8, src, pos, 0) orelse return error.UnexpectedEof) + 1;
     }
 
     // FHCRC (lower 16 bits of CRC32 over header bytes up to this field)

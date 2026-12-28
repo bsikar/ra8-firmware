@@ -21,7 +21,7 @@ const FakeBackend = struct {
     seen: u32 = imgdec.Format.none,
 };
 
-fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) callconv(.c) c.Ra8Err {
+fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) c.Ra8Err {
     const be: *const FakeBackend = @ptrCast(@alignCast(ctx.?));
     out.*.formats = be.formats;
     out.*.pixels = be.pixels;
@@ -36,7 +36,7 @@ fn internalFakeDecode(
     ctx: ?*anyopaque,
     req: *const imgdec.Req,
     out: *imgdec.Image,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const be: *FakeBackend = @ptrCast(@alignCast(ctx.?));
     be.decode_calls += 1;
     be.seen = req.*.format;
@@ -56,7 +56,7 @@ const s_fake_iface: imgdec.Iface = .{
     .decode = internalFakeDecode,
 };
 
-fn internalBrokenCaps(ctx: ?*anyopaque, out: *imgdec.Caps) callconv(.c) c.Ra8Err {
+fn internalBrokenCaps(ctx: ?*anyopaque, out: *imgdec.Caps) c.Ra8Err {
     _ = ctx;
     out.*.formats = 0;
     out.*.pixels = imgdec.Pixel.rgba8888;

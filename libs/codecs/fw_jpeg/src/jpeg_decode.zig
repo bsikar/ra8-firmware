@@ -1,15 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the baseline decoder.
-//!
-//! The decoder is Zig throughout; this is the only place its C callers see.
-//! Three entry points carry the public API (`fw_jpeg_sw`), and three
-//! `priv_` primitives stay exported because `tests/graphics/src/
-//! test_ra8_jpeg_sw_cov.c` drives them directly through the private header.
-//!
-//! Nothing here computes. Every body translates arguments into the internal
-//! modules and their results back into `ra8_err_t`.
+//! Pure-Zig baseline JPEG decoder entry points over `fw_jpeg` internal units.
 
 const bitreader = @import("bitreader");
 const dec_ctx = @import("dec_ctx");
@@ -18,7 +10,6 @@ const huffdec = @import("huffdec");
 const stream = @import("stream");
 const whole = @import("whole");
 
-/// `ra8_err_t` values this membrane returns.
 pub const Error = enum(u16) {
     ok = 0,
     invalid_size = 0x105,
@@ -27,17 +18,22 @@ pub const Error = enum(u16) {
     null_ptr = 0x504,
 };
 
-/// Component tag on this unit's log lines, matching the C's `s_tag`.
+pub const Dimensions = struct {
+    width: u16,
+    height: u16,
+};
+
+pub const BitReader = bitreader.BitReader;
+pub const Table = huffdec.Table;
+pub const PullFn = stream.PullFn;
+pub const GeomFn = stream.GeomFn;
+pub const RowsFn = stream.RowsFn;
+
 const tag: [*:0]const u8 = "JPEG_SW";
-
-const ra8_log_emit_error = @import("fw_core").log.emitError;
-
-/// A failed read reports -1, which is outside the 0..255 symbol range and
-/// outside any bit value, so it cannot collide with a real result.
+const logEmitError = @import("fw_core").log.emitError;
 const read_failed: i32 = -1;
 
-/// Map a parse failure onto its `ra8_err_t`.
-fn code(err: dec_ctx.Error) u16 {
+fn mapErr(err: dec_ctx.Error) u16 {
     return @backingInt(switch (err) {
         dec_ctx.Error.InvalidSize => Error.invalid_size,
         dec_ctx.Error.Unsupported => Error.not_supported,
@@ -45,23 +41,22 @@ fn code(err: dec_ctx.Error) u16 {
     });
 }
 
-/// Report a null argument the way the C `RA8_CHECK_NULL_PTR` macro did, with
-/// the same message text.
 fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+    logEmitError(tag, message);
     return @backingInt(Error.null_ptr);
 }
 
-// Public API
-
-/// Parse state for the whole-buffer path. Static for the same reason the C
-/// kept it static: the context is several kilobytes and this path runs on
-/// targets where that does not belong on the stack. Documented as neither
-/// thread-safe nor re-entrant in `fw_jpeg_sw`.
 var whole_ctx: dec_ctx.Ctx = .{};
 
-/// Decode a complete in-memory JPEG into RGB888.
-pub export fn fw_jpeg_sw_decode(
+/// Decode a complete in-memory baseline JPEG into RGB888 (returns `Dimensions`).
+pub fn decodeSlice(jpeg: []const u8, out: []u8) dec_ctx.Error!Dimensions {
+    if (jpeg.len < whole.min_stream_len) return error.InvalidSize;
+    const found = try whole.decode(&whole_ctx, jpeg, out);
+    return .{ .width = found.width, .height = found.height };
+}
+
+/// Decode a complete in-memory JPEG into RGB888 (error-code form).
+pub fn decodeCode(
     jpeg_buf: ?[*]const u8,
     jpeg_len: u32,
     out_buf: ?[*]u8,
@@ -75,23 +70,16 @@ pub export fn fw_jpeg_sw_decode(
     const height = out_h orelse return nullPtr("out_h is NULL");
 
     if (jpeg_len < whole.min_stream_len) return @backingInt(Error.invalid_size);
-
-    const found = whole.decode(
-        &whole_ctx,
-        src[0..jpeg_len],
-        dst[0..out_buf_len],
-    ) catch |err| return code(err);
-
+    const found = whole.decode(&whole_ctx, src[0..jpeg_len], dst[0..out_buf_len]) catch |err| return mapErr(err);
     width.* = found.width;
     height.* = found.height;
     return @backingInt(Error.ok);
 }
 
-/// Striped-decode state. Static for the same reason as `whole_ctx`.
 var stripe_state: stream.State = undefined;
 
 /// Decode a JPEG pulled from a byte source, emitting one MCU row at a time.
-pub export fn fw_jpeg_sw_decode_stripes(
+pub fn decodeStripesCode(
     pull: ?stream.PullFn,
     pull_ctx: ?*anyopaque,
     window: ?[*]u8,
@@ -116,15 +104,24 @@ pub export fn fw_jpeg_sw_decode_stripes(
     };
 
     stream.decode(&stripe_state, geometry) catch |err| switch (err) {
-        // A callback's own error code passes through unchanged.
         stream.Error.Callback => return stripe_state.callback_err,
-        else => |parse_err| return code(@errorCast(parse_err)),
+        else => |parse_err| return mapErr(@errorCast(parse_err)),
     };
     return @backingInt(Error.ok);
 }
 
 /// Read a JPEG's pixel dimensions without decoding it. Re-entrant.
-pub export fn fw_jpeg_sw_get_dimensions(
+pub fn probeDimensions(jpeg: []const u8) dec_ctx.Error!Dimensions {
+    if (jpeg.len < dims.min_stream_len) return error.InvalidSize;
+    const found = dims.probe(jpeg) catch |err| switch (err) {
+        dims.Error.Unsupported => return error.Unsupported,
+        dims.Error.Protocol => return error.Protocol,
+    };
+    return .{ .width = found.width, .height = found.height };
+}
+
+/// Read a JPEG's pixel dimensions without decoding it (error-code form).
+pub fn getDimensionsCode(
     jpeg_buf: ?[*]const u8,
     jpeg_len: u32,
     out_w: ?*u16,
@@ -135,36 +132,28 @@ pub export fn fw_jpeg_sw_get_dimensions(
     const height = out_h orelse return nullPtr("out_h is NULL");
 
     if (jpeg_len < dims.min_stream_len) return @backingInt(Error.invalid_size);
-
     const found = dims.probe(buf[0..jpeg_len]) catch |err| switch (err) {
         dims.Error.Unsupported => return @backingInt(Error.not_supported),
         dims.Error.Protocol => return @backingInt(Error.protocol_error),
     };
-
     width.* = found.width;
     height.* = found.height;
     return @backingInt(Error.ok);
 }
 
-// Primitives the external coverage suite drives directly
-
 /// Take `n` bits from the entropy stream. -1 when the stream is exhausted.
-pub export fn priv_jpeg_sw_br_get_bits(br: *bitreader.BitReader, n: u8) i32 {
+pub fn brGetBits(br: *bitreader.BitReader, n: u8) i32 {
     const bits = br.getBits(n) orelse return read_failed;
     return @intCast(bits);
 }
 
-/// Derive the canonical codes and lookup for a table whose BITS and VALS a
-/// DHT segment has already filled in.
-pub export fn priv_jpeg_sw_htab_build(h: *huffdec.Table) void {
+/// Derive canonical codes and lookup tables from BITS and VALS.
+pub fn htabBuild(h: *huffdec.Table) void {
     h.build();
 }
 
 /// Read one Huffman symbol. -1 on a malformed or truncated code.
-pub export fn priv_jpeg_sw_htab_decode(
-    br: *bitreader.BitReader,
-    h: *const huffdec.Table,
-) i32 {
+pub fn htabDecode(br: *bitreader.BitReader, h: *const huffdec.Table) i32 {
     const symbol = h.decode(br) orelse return read_failed;
     return @intCast(symbol);
 }

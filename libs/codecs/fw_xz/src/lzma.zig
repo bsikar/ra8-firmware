@@ -11,18 +11,18 @@ pub const Error = error{
     DataError,
 };
 
-pub const k_num_states: usize = 12;
-pub const k_pos_states_max: usize = 16;
-pub const k_num_len_to_pos_states: usize = 4;
-pub const k_lit_coder_size: usize = 0x300;
-pub const k_lit_coders_max: usize = 16; // LZMA2 requires lc + lp <= 4
-pub const k_prob_init: u16 = 1024;
-pub const k_bit_model_total: u32 = 2048;
-pub const k_move_bits: u5 = 5;
-pub const k_top_value: u32 = 1 << 24;
+pub const num_states: usize = 12;
+pub const pos_states_max: usize = 16;
+pub const num_len_to_pos_states: usize = 4;
+pub const lit_coder_size: usize = 0x300;
+pub const lit_coders_max: usize = 16; // LZMA2 requires lc + lp <= 4
+pub const prob_init: u16 = 1024;
+pub const bit_model_total: u32 = 2048;
+pub const move_bits: u5 = 5;
+pub const top_value: u32 = 1 << 24;
 
 /// Maximum input bytes a single LZMA symbol can consume from the range coder.
-pub const k_in_required: usize = 21;
+pub const in_required: usize = 21;
 
 /// Circular sliding-window dictionary over a caller-supplied byte slice.
 pub const Dict = struct {
@@ -115,7 +115,7 @@ pub const RangeDecoder = struct {
     }
 
     inline fn normalize(self: *RangeDecoder, src: []const u8, pos: *usize) Error!void {
-        if (self.range < k_top_value) {
+        if (self.range < top_value) {
             if (pos.* >= src.len) return error.DataError;
             self.range <<= 8;
             self.code = (self.code << 8) | src[pos.*];
@@ -127,13 +127,13 @@ pub const RangeDecoder = struct {
         const bound = (self.range >> 11) * @as(u32, prob.*);
         if (self.code < bound) {
             self.range = bound;
-            prob.* += @intCast((k_bit_model_total - prob.*) >> k_move_bits);
+            prob.* += @intCast((bit_model_total - prob.*) >> move_bits);
             try self.normalize(src, pos);
             return 0;
         } else {
             self.range -= bound;
             self.code -= bound;
-            prob.* -= prob.* >> k_move_bits;
+            prob.* -= prob.* >> move_bits;
             try self.normalize(src, pos);
             return 1;
         }
@@ -178,18 +178,18 @@ pub const RangeDecoder = struct {
 };
 
 const LenDecoder = struct {
-    choice: u16 = k_prob_init,
-    choice2: u16 = k_prob_init,
-    low: [k_pos_states_max][8]u16 = @splat(@splat(k_prob_init)),
-    mid: [k_pos_states_max][8]u16 = @splat(@splat(k_prob_init)),
-    high: [256]u16 = @splat(k_prob_init),
+    choice: u16 = prob_init,
+    choice2: u16 = prob_init,
+    low: [pos_states_max][8]u16 = @splat(@splat(prob_init)),
+    mid: [pos_states_max][8]u16 = @splat(@splat(prob_init)),
+    high: [256]u16 = @splat(prob_init),
 
     fn reset(self: *LenDecoder) void {
-        self.choice = k_prob_init;
-        self.choice2 = k_prob_init;
-        for (&self.low) |*row| @memset(row, k_prob_init);
-        for (&self.mid) |*row| @memset(row, k_prob_init);
-        @memset(&self.high, k_prob_init);
+        self.choice = prob_init;
+        self.choice2 = prob_init;
+        for (&self.low) |*row| @memset(row, prob_init);
+        for (&self.mid) |*row| @memset(row, prob_init);
+        @memset(&self.high, prob_init);
     }
 
     fn decode(self: *LenDecoder, rc: *RangeDecoder, pos_state: usize, src: []const u8, pos: *usize) Error!u32 {
@@ -222,18 +222,18 @@ pub const Decoder = struct {
 
     rc: RangeDecoder = .{},
 
-    is_match: [k_num_states][k_pos_states_max]u16 = undefined,
-    is_rep: [k_num_states]u16 = undefined,
-    is_rep0: [k_num_states]u16 = undefined,
-    is_rep1: [k_num_states]u16 = undefined,
-    is_rep2: [k_num_states]u16 = undefined,
-    is_rep0_long: [k_num_states][k_pos_states_max]u16 = undefined,
-    dist_slot: [k_num_len_to_pos_states][64]u16 = undefined,
+    is_match: [num_states][pos_states_max]u16 = undefined,
+    is_rep: [num_states]u16 = undefined,
+    is_rep0: [num_states]u16 = undefined,
+    is_rep1: [num_states]u16 = undefined,
+    is_rep2: [num_states]u16 = undefined,
+    is_rep0_long: [num_states][pos_states_max]u16 = undefined,
+    dist_slot: [num_len_to_pos_states][64]u16 = undefined,
     dist_special: [115]u16 = undefined, // 1-indexed: slots [1..114]
     dist_align: [16]u16 = undefined,
     match_len: LenDecoder = .{},
     rep_len: LenDecoder = .{},
-    literal: [k_lit_coders_max][k_lit_coder_size]u16 = undefined,
+    literal: [lit_coders_max][lit_coder_size]u16 = undefined,
 
     /// Parse and apply one LZMA2 properties byte (`lc + lp <= 4`, `pb <= 4`).
     pub fn setProps(self: *Decoder, prop_byte: u8) Error!void {
@@ -260,19 +260,19 @@ pub const Decoder = struct {
         self.rep3 = 0;
         self.pending_len = 0;
 
-        for (&self.is_match) |*row| @memset(row, k_prob_init);
-        @memset(&self.is_rep, k_prob_init);
-        @memset(&self.is_rep0, k_prob_init);
-        @memset(&self.is_rep1, k_prob_init);
-        @memset(&self.is_rep2, k_prob_init);
-        for (&self.is_rep0_long) |*row| @memset(row, k_prob_init);
-        for (&self.dist_slot) |*row| @memset(row, k_prob_init);
-        @memset(&self.dist_special, k_prob_init);
-        @memset(&self.dist_align, k_prob_init);
+        for (&self.is_match) |*row| @memset(row, prob_init);
+        @memset(&self.is_rep, prob_init);
+        @memset(&self.is_rep0, prob_init);
+        @memset(&self.is_rep1, prob_init);
+        @memset(&self.is_rep2, prob_init);
+        for (&self.is_rep0_long) |*row| @memset(row, prob_init);
+        for (&self.dist_slot) |*row| @memset(row, prob_init);
+        @memset(&self.dist_special, prob_init);
+        @memset(&self.dist_align, prob_init);
         self.match_len.reset();
         self.rep_len.reset();
         const lit_count: usize = @as(usize, 1) << @intCast(@as(u8, self.lc) + @as(u8, self.lp));
-        for (self.literal[0..lit_count]) |*row| @memset(row, k_prob_init);
+        for (self.literal[0..lit_count]) |*row| @memset(row, prob_init);
     }
 
     /// Copy any paused match bytes into `dict` up to `limit_pos`.
@@ -291,7 +291,7 @@ pub const Decoder = struct {
 
     /// Decode LZMA symbols from `src` into `dict` until:
     /// - `dict.pos == limit_pos`, OR
-    /// - `src_pos > safe_limit` (fewer than `k_in_required` bytes left before chunk end).
+    /// - `src_pos > safe_limit` (fewer than `in_required` bytes left before chunk end).
     /// `uncomp_rem` is decremented by exact bytes written to `dict`.
     pub fn decodeLoop(
         self: *Decoder,
@@ -402,7 +402,7 @@ pub const Decoder = struct {
     }
 
     fn decodeDistance(self: *Decoder, len: u32, src: []const u8, src_pos: *usize) Error!u32 {
-        const len_state: usize = @min(len - 2, k_num_len_to_pos_states - 1);
+        const len_state: usize = @min(len - 2, num_len_to_pos_states - 1);
         const slot = try self.rc.decodeBitTree(&self.dist_slot[len_state], 6, src, src_pos);
         if (slot < 4) return slot;
 

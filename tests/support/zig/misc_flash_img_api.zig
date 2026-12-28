@@ -300,36 +300,12 @@ pub const FwImgdecCaps = fw_imgdec.Caps;
 pub const FwImgdecImage = fw_imgdec.Image;
 pub const FwImgdecGeom = fw_imgdec.Geom;
 pub const FwImgdecScratch = fw_imgdec.Scratch;
-
-pub const FwImgdecReq = extern struct {
-    bytes: ?[*]const u8 = null,
-    byte_count: u32 = 0,
-    arena: ?*FwArena = null,
-    dst: ?[*]u8 = null,
-    dst_bytes: u32 = 0,
-    dst_stride: u32 = 0,
-    format: FwImgdecFormat = 0,
-    want: FwImgdecPixel = 0,
-};
-
-pub const fw_imgdec_caps_fn = ?*const fn (?*anyopaque, ?*FwImgdecCaps) callconv(.c) Ra8Err;
-pub const fw_imgdec_decode_fn = ?*const fn (?*anyopaque, ?*const FwImgdecReq, ?*FwImgdecImage) callconv(.c) Ra8Err;
-
-pub const FwImgdecIface = extern struct {
-    get_caps: fw_imgdec_caps_fn = null,
-    decode: fw_imgdec_decode_fn = null,
-};
-
-pub const FwImgdec = extern struct {
-    iface: ?*const FwImgdecIface = null,
-    ctx: ?*anyopaque = null,
-};
-
-pub const FwImgdecName = extern struct {
-    format: FwImgdecFormat = 0,
-    ext: ?[*:0]const u8 = null,
-    mime: ?[*:0]const u8 = null,
-};
+pub const FwImgdecReq = fw_imgdec.Req;
+pub const fw_imgdec_caps_fn = ?fw_imgdec.CapsFn;
+pub const fw_imgdec_decode_fn = ?fw_imgdec.DecodeFn;
+pub const FwImgdecIface = fw_imgdec.Iface;
+pub const FwImgdec = fw_imgdec.Handle;
+pub const FwImgdecName = fw_imgdec.Name;
 
 pub fn fw_imgdec_pixel_bytes(pixel: FwImgdecPixel) u32 {
     return fw_imgdec.pixelBytes(pixel);
@@ -349,7 +325,7 @@ pub fn fw_imgdec_sniff(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecForm
 pub fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) Ra8Err {
     const slot = out orelse return k_ra8_err_null_ptr;
     const handle = dec orelse return k_ra8_err_null_ptr;
-    return fw_imgdec.fabric.fetchCaps(@ptrCast(handle), @ptrCast(slot));
+    return fw_imgdec.fabric.fetchCaps(handle, slot);
 }
 
 pub fn fw_imgdec_supports(dec: ?*const FwImgdec, format: FwImgdecFormat, pixel: FwImgdecPixel, out_ok: ?*bool) Ra8Err {
@@ -358,7 +334,7 @@ pub fn fw_imgdec_supports(dec: ?*const FwImgdec, format: FwImgdecFormat, pixel: 
         slot.* = false;
         return k_ra8_err_null_ptr;
     };
-    return fw_imgdec.fabric.supports(@ptrCast(handle), format, pixel, slot);
+    return fw_imgdec.fabric.supports(handle, format, pixel, slot);
 }
 
 pub fn fw_imgdec_decode(dec: ?*const FwImgdec, req: ?*const FwImgdecReq, out: ?*FwImgdecImage) Ra8Err {
@@ -368,7 +344,7 @@ pub fn fw_imgdec_decode(dec: ?*const FwImgdec, req: ?*const FwImgdecReq, out: ?*
         slot.* = .{};
         return k_ra8_err_null_ptr;
     };
-    return fw_imgdec.fabric.decode(@ptrCast(handle), @ptrCast(request), @ptrCast(slot), fw_imgdec.arena_ops);
+    return fw_imgdec.fabric.decode(handle, request, slot, fw_imgdec.arena_ops);
 }
 
 pub fn fw_imgdec_dims(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) Ra8Err {
@@ -388,7 +364,7 @@ pub fn fw_imgdec_probe(dec: ?*const FwImgdec, bytes: ?[*]const u8, byte_count: u
     const handle = dec orelse return k_ra8_err_null_ptr;
     const raw = bytes orelse return k_ra8_err_null_ptr;
     slot.* = .{};
-    return fw_imgdec.fabric.probe(@ptrCast(handle), raw[0..byte_count], @ptrCast(slot));
+    return fw_imgdec.fabric.probe(handle, raw[0..byte_count], slot);
 }
 
 pub fn fw_imgdec_name(format: FwImgdecFormat, out: ?*FwImgdecName) Ra8Err {
@@ -468,12 +444,6 @@ comptime {
     std.debug.assert(@offsetOf(Ra8FlashIsrEvent, "fault_addr") == 4);
     std.debug.assert(@offsetOf(Ra8FlashIsrEvent, "status_word") == 8);
     std.debug.assert(@sizeOf(FwFsCaps) == 40);
-    std.debug.assert(@sizeOf(FwImgdecReq) == @sizeOf(fw_imgdec.Req));
-    std.debug.assert(@offsetOf(FwImgdecReq, "arena") == @offsetOf(fw_imgdec.Req, "arena"));
-    std.debug.assert(@offsetOf(FwImgdecReq, "dst") == @offsetOf(fw_imgdec.Req, "dst"));
-    std.debug.assert(@sizeOf(FwImgdecIface) == @sizeOf(fw_imgdec.Iface));
-    std.debug.assert(@sizeOf(FwImgdec) == @sizeOf(fw_imgdec.Handle));
-    std.debug.assert(@sizeOf(FwImgdecName) == @sizeOf(fw_imgdec.Name));
     std.debug.assert(@offsetOf(FwImgdecName, "ext") == @offsetOf(fw_imgdec.Name, "ext"));
     std.debug.assert(@offsetOf(FwImgdecName, "mime") == @offsetOf(fw_imgdec.Name, "mime"));
     if (@sizeOf(usize) == 8) {

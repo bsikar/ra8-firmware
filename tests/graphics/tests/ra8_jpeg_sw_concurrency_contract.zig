@@ -93,7 +93,7 @@ const CcSink = struct {
     rows: u32 = 0,
 };
 
-fn internalCcPull(ctx: ?*anyopaque, out_buf: ?[*]u8, want: usize, out_got: ?*usize) callconv(.c) c.Ra8Err {
+fn internalCcPull(ctx: ?*anyopaque, out_buf: [*]u8, want: usize, out_got: *usize) c.Ra8Err {
     const pc: *CcPullCtx = @ptrCast(@alignCast(ctx.?));
 
     var pw: u16 = 0;
@@ -107,10 +107,10 @@ fn internalCcPull(ctx: ?*anyopaque, out_buf: ?[*]u8, want: usize, out_got: ?*usi
     const left: usize = pc.len - pc.pos;
     const give: usize = @min(want, left);
     if (give > 0) {
-        @memcpy(out_buf.?[0..give], s_cc_jpeg_a[pc.pos .. pc.pos + give]);
+        @memcpy(out_buf[0..give], s_cc_jpeg_a[pc.pos .. pc.pos + give]);
         pc.pos += @intCast(give);
     }
-    out_got.?.* = give;
+    out_got.* = give;
     return c.k_ra8_ok;
 }
 
@@ -120,32 +120,32 @@ fn internalCcOnGeom(
     height: u16,
     channels: u8,
     stripe_rows: u16,
-    out_stripe: ?*?[*]u8,
-    out_stripe_cap: ?*u32,
-) callconv(.c) c.Ra8Err {
+    out_stripe: *?[*]u8,
+    out_stripe_cap: *u32,
+) c.Ra8Err {
     _ = ctx;
     _ = height;
     const need: u32 = @as(u32, stripe_rows) * @as(u32, width) * @as(u32, channels);
     if (need > s_cc_stripe.len) return c.k_ra8_err_invalid_size;
-    out_stripe.?.* = &s_cc_stripe;
-    out_stripe_cap.?.* = s_cc_stripe.len;
+    out_stripe.* = &s_cc_stripe;
+    out_stripe_cap.* = s_cc_stripe.len;
     return c.k_ra8_ok;
 }
 
 fn internalCcOnRows(
     ctx: ?*anyopaque,
-    px: ?[*]const u8,
+    px: [*]const u8,
     width: u16,
     y0: u16,
     nrows: u16,
     channels: u8,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     _ = y0;
     const sk: *CcSink = @ptrCast(@alignCast(ctx.?));
     const nbytes: usize = @as(usize, nrows) * @as(usize, width) * @as(usize, channels);
     var h: u32 = sk.hash;
     for (0..nbytes) |i| {
-        h ^= @as(u32, px.?[i]);
+        h ^= @as(u32, px[i]);
         h *%= k_cc_fnv_prime;
     }
     sk.hash = h;

@@ -4,7 +4,7 @@
 //! The seam itself: validate a request, refuse anything the bound backend did
 //! not advertise, and only then dispatch.
 //!
-//! These entries return a bare `ra8_err_t` rather than a Zig error set. A
+//! These entries return a bare `u16 error code` rather than a Zig error set. A
 //! backend's `get_caps` or `decode` may answer with any code in the tree and
 //! the fabric hands it back untranslated, which a closed error set cannot do.
 
@@ -178,13 +178,13 @@ const Backend = struct {
     saw_format: u32 = Format.none,
     decode_calls: u32 = 0,
 
-    fn getCaps(ctx: ?*anyopaque, out: *Caps) callconv(.c) u16 {
+    fn getCaps(ctx: ?*anyopaque, out: *Caps) u16 {
         const self: *Backend = @ptrCast(@alignCast(ctx.?));
         out.* = self.caps;
         return self.caps_err;
     }
 
-    fn decode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u16 {
+    fn decode(ctx: ?*anyopaque, req: *const Req, out: *Image) u16 {
         const self: *Backend = @ptrCast(@alignCast(ctx.?));
         self.decode_calls += 1;
         self.saw_format = req.format;

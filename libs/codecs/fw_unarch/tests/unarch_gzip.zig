@@ -9,10 +9,16 @@ const fw_core = @import("fw_core");
 const unarch = @import("fw_unarch");
 const ua = unarch.c_abi;
 
-const MZ_CRC32_INIT: u32 = 0;
-const TDEFL_DEFAULT_MAX_PROBES: i32 = 128;
-extern fn fw_deflate_crc32(crc: u32, ptr: ?[*]const u8, buf_len: usize) callconv(.c) u32;
-extern fn fw_deflate_mem(pOut_buf: ?*anyopaque, out_buf_len: usize, pSrc_buf: ?*const anyopaque, src_buf_len: usize, flags: i32) callconv(.c) usize;
+const fw_deflate = unarch.deflate;
+var test_deflater: fw_deflate.Deflater = undefined;
+
+fn crc32Buf(data: []const u8) u32 {
+    return fw_deflate.crc32Checksum(data);
+}
+
+fn deflateRaw(dst: []u8, src: []const u8) usize {
+    return fw_deflate.deflateSliceWith(&test_deflater, src, dst, .{}) catch 0;
+}
 
 const k_tg_off_extra: usize = 10;
 const k_tg_len_fname: usize = 9;
@@ -72,7 +78,7 @@ fn tgAppendOptionalFields(flg: u8, offset: *usize) !void {
         off += 8;
     }
     if ((flg & 0x02) != 0) {
-        const hc: u32 = fw_deflate_crc32(MZ_CRC32_INIT, &s_member, off) & 0xFFFF;
+        const hc: u32 = crc32Buf(s_member[0..off]) & 0xFFFF;
         s_member[off] = @truncate(hc & k_t_byte_mask);
         off += 1;
         s_member[off] = @truncate((hc >> 8) & k_t_byte_mask);
@@ -94,20 +100,10 @@ fn tgBuild(payload: []const u8, flg: u8) !usize {
     @memset(s_member[off..][0..6], 0);
     off += 6;
     try tgAppendOptionalFields(flg, &off);
-    const comp = fw_deflate_mem(
-        &s_member[off],
-        s_member.len - off - 8,
-        if (payload.len == 0) &s_payload else payload.ptr,
-        payload.len,
-        @intCast(TDEFL_DEFAULT_MAX_PROBES),
-    );
+    const comp = deflateRaw(s_member[off .. s_member.len - 8], payload);
     try testing.expect(comp > 0);
     off += comp;
-    const crc: u32 = fw_deflate_crc32(
-        MZ_CRC32_INIT,
-        if (payload.len == 0) &s_payload else payload.ptr,
-        payload.len,
-    );
+    const crc: u32 = crc32Buf(payload);
     const n32: u32 = @truncate(payload.len);
     for (0..4) |i| {
         const shift: u5 = @intCast(8 * i);

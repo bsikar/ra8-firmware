@@ -253,12 +253,12 @@ pub const Decoder = struct {
                     }
 
                     const in_avail = in.len - in_pos;
-                    if (self.temp_len == 0 and (in_avail >= lzma.k_in_required or in_avail >= self.comp_rem)) {
+                    if (self.temp_len == 0 and (in_avail >= lzma.in_required or in_avail >= self.comp_rem)) {
                         const chunk_in = @min(in_avail, @as(usize, self.comp_rem));
                         const safe_limit: usize = if (chunk_in == self.comp_rem)
                             chunk_in
                         else
-                            chunk_in - lzma.k_in_required;
+                            chunk_in - lzma.in_required;
                         var consumed: usize = 0;
                         try self.lzma_dec.decodeLoop(
                             &self.dict,
@@ -287,14 +287,14 @@ pub const Decoder = struct {
                     }
 
                     const at_chunk_end = self.temp_len == self.comp_rem;
-                    if (!at_chunk_end and self.temp_len < lzma.k_in_required) {
+                    if (!at_chunk_end and self.temp_len < lzma.in_required) {
                         break;
                     }
 
                     const safe_limit: usize = if (at_chunk_end)
                         self.temp_len
                     else
-                        self.temp_len - lzma.k_in_required;
+                        self.temp_len - lzma.in_required;
                     var consumed: usize = 0;
                     try self.lzma_dec.decodeLoop(
                         &self.dict,
