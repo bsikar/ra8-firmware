@@ -7,21 +7,6 @@
 const std = @import("std");
 const abi = @import("api");
 
-extern fn firmware_report_create(
-    data: ?[*]const u8,
-    size: usize,
-    out_handle: ?*?*abi.ReportHandle,
-) callconv(.c) abi.ReportStatus;
-
-extern fn firmware_report_query(
-    handle: ?*const abi.ReportHandle,
-    out_summary: ?*abi.ReportSummary,
-) callconv(.c) abi.ReportStatus;
-
-extern fn firmware_report_release(
-    in_out_handle: ?*?*abi.ReportHandle,
-) callconv(.c) abi.ReportStatus;
-
 fn fail(stderr: *std.Io.Writer, message: []const u8) u8 {
     stderr.print("firmware_report: {s}\n", .{message}) catch {};
     stderr.flush() catch {};
@@ -73,12 +58,12 @@ pub fn execute(
 
     var handle: ?*abi.ReportHandle = null;
     const data_ptr: ?[*]const u8 = if (image.len == 0) null else image.ptr;
-    if (firmware_report_create(data_ptr, image.len, &handle) != .ok) {
+    if (abi.firmware_report_create(data_ptr, image.len, &handle) != .ok) {
         return fail(stderr, "report generation failed");
     }
     var summary: abi.ReportSummary = .{};
-    const query_status = firmware_report_query(handle, &summary);
-    const release_status = firmware_report_release(&handle);
+    const query_status = abi.firmware_report_query(handle, &summary);
+    const release_status = abi.firmware_report_release(&handle);
     if (query_status != .ok or release_status != .ok) {
         return fail(stderr, "report generation failed");
     }

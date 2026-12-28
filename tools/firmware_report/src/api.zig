@@ -43,11 +43,11 @@ const Registry = struct {
 
 var registry: Registry = .{};
 
-pub export fn firmware_report_create(
+pub fn firmware_report_create(
     data: ?[*]const u8,
     size: usize,
     out_handle: ?*?*ReportHandle,
-) callconv(.c) ReportStatus {
+) ReportStatus {
     const slot = out_handle orelse return .invalid_argument;
     if (data == null and size != 0) return .invalid_argument;
     if (size > max_image_size) return .invalid_size;
@@ -68,10 +68,10 @@ pub export fn firmware_report_create(
     return .ok;
 }
 
-pub export fn firmware_report_query(
+pub fn firmware_report_query(
     handle: ?*const ReportHandle,
     out_summary: ?*ReportSummary,
-) callconv(.c) ReportStatus {
+) ReportStatus {
     const token = handle orelse return .invalid_argument;
     const dst = out_summary orelse return .invalid_argument;
 
@@ -85,9 +85,9 @@ pub export fn firmware_report_query(
     return .ok;
 }
 
-pub export fn firmware_report_release(
+pub fn firmware_report_release(
     in_out_handle: ?*?*ReportHandle,
-) callconv(.c) ReportStatus {
+) ReportStatus {
     const slot = in_out_handle orelse return .invalid_argument;
     const token = slot.* orelse return .invalid_argument;
 

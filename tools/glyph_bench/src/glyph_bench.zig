@@ -128,6 +128,7 @@ fn pickCodepoint(state: *u64) u32 {
     return cp;
 }
 
+// Required C-ABI callback signature for fw_mem.glyph_atlas.RenderFn (outside tools/* scope).
 fn renderGlyph(
     ctx: ?*anyopaque,
     key: ?*const fw_mem.glyph_atlas.Key,

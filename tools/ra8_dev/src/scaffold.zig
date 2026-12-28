@@ -128,7 +128,7 @@ fn formatFwMain(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![
         \\
         \\const app = @import("{s}.zig");
         \\
-        \\pub export fn main() callconv(.c) void {{
+        \\pub fn main() void {{
         \\    app.init();
         \\    while (true) {{
         \\        asm volatile ("wfi");
