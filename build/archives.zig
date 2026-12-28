@@ -19,11 +19,69 @@ const lib_domains = [_][]const u8{
     "core", "os", "drivers", "boards", "hal", "codecs", "net", "security",
 };
 
-const unarch_archives = [_][]const u8{
-    "unarch_io", "unarch_tar", "unarch_gzip", "unarch_xz", "unarch_xz_pool",
+/// Pure-Zig libraries consumed strictly via Zig `@import` (zero C-ABI `.a`
+/// archive emission). Wave 1 libraries that still carry a thin link-time
+/// bridge to an untouched Wave 2 library (`fw_compress`, `fw_jpeg`,
+/// `fw_ov5640`, `fw_audio`, `ra8_sdmmc_spi`, `ra8_usb_pal`, `ra8_usb_core`,
+/// `fw_c6link`, `ra8_net_pal`, `fw_secure_app`, `ra8_tz_secure_boot`, and
+/// `fw_app` NSC) remain archive-contributing until Wave 2 finishes.
+pub const archive_free_libs = [_][]const u8{
+    "fw_update",
+    // Wave 1: drivers, policy, and core
+    "fw_batt",
+    "fw_power_profile",
+    "fw_epd_cal",
+    "fw_touch_cal",
+    "fw_lsm6dso",
+    "fw_camera",
+    "fw_camera_io",
+    "ra8_sdfont",
+    "ra8_devcfg",
+    "ra8_display_pal",
+    "ra8_wear_level",
+    "fw_ftl",
+    "fw_xml",
+    "fw_cache_store",
+    "fw_npu",
+    // Wave 1: codecs
+    "fw_deflate",
+    "fw_unarch",
+    "fw_imgdec",
+    "fw_ttf",
+    "fw_webp",
+    "fw_xz",
+    // Wave 1: UI, OS, and layout
+    "fw_box",
+    "fw_ui",
+    "fw_widget",
+    "fw_gfx",
+    "fw_keyboard",
+    "fw_ota",
+    "fw_wdt_supervisor",
+    "fw_layout",
+    // Wave 1: networking and security
+    "fw_net_policy",
+    "fw_modem_at",
+    "fw_wifi",
+    "ra8_c6proto",
+    "ra8_ble_host",
+    "ra8_nimble_c6link",
+    "ra8_tcpip",
+    "fw_crypto",
+    "fw_tls",
+    "ra8_dfu",
+    "ra8_dfu_device",
+    "ra8_rot",
 };
 
 const ArchiveRef = struct { dep: []const u8, artifact: []const u8 };
+
+pub fn isArchiveFree(library: []const u8) bool {
+    for (archive_free_libs) |name| {
+        if (std.mem.eql(u8, library, name)) return true;
+    }
+    return false;
+}
 
 pub fn boardNameFor(board_dir: []const u8) []const u8 {
     return std.fs.path.basename(board_dir);
@@ -42,7 +100,7 @@ pub fn hasChipAdapter(b: *std.Build, name: []const u8) bool {
 }
 
 pub fn contributesArchive(b: *std.Build, library: []const u8) bool {
-    if (std.mem.eql(u8, library, "fw_update")) return false;
+    if (isArchiveFree(library)) return false;
     for (lib_domains) |domain| {
         if (src_tree.exists(b, b.fmt("libs/{s}/{s}/build.zig", .{ domain, library }))) return true;
     }
@@ -126,6 +184,7 @@ pub fn appendLibraryArchives(
     skip_a: []const u8,
     skip_b: []const u8,
 ) void {
+    _ = production_build;
     if (needsVfsCompress(libraries)) {
         addUnique(b, out, seen, target, optimize, .{ .dep = "ra8_io", .artifact = "vfs_compress" });
     }
@@ -135,24 +194,8 @@ pub fn appendLibraryArchives(
     for (libraries) |library| {
         if (std.mem.eql(u8, library, skip_a) or std.mem.eql(u8, library, skip_b)) continue;
         if (hasLib(zig_libraries, library)) continue;
-        if (std.mem.eql(u8, library, "fw_unarch")) {
-            for (unarch_archives) |art| addUnique(b, out, seen, target, optimize, .{ .dep = "fw_unarch", .artifact = art });
-            continue;
-        }
-        if (std.mem.eql(u8, library, "ra8_nimble_c6link")) {
-            addUnique(b, out, seen, target, optimize, .{ .dep = "ra8_ble_host", .artifact = "ra8_nimble_c6link" });
-            continue;
-        }
         if (!contributesArchive(b, library)) continue;
-        const dep = if (std.mem.eql(u8, library, "fw_epd_cal")) workspace.dependency(b, library, .{
-            .target = target,
-            .optimize = optimize,
-            .production_build = production_build,
-        }) else if (std.mem.eql(u8, library, "ra8_devcfg") and !production_build) workspace.dependency(b, library, .{
-            .target = target,
-            .optimize = optimize,
-            .enable_test_hooks = true,
-        }) else workspace.dependency(b, library, .{
+        const dep = workspace.dependency(b, library, .{
             .target = target,
             .optimize = optimize,
         });
@@ -162,11 +205,7 @@ pub fn appendLibraryArchives(
             out.append(b.allocator, dep.artifact(library).getEmittedBin()) catch @panic("OOM");
         }
     }
-    if (hasLib(libraries, "fw_unarch") or hasLib(libraries, "miniz")) {
-        addUnique(b, out, seen, target, optimize, .{ .dep = "fw_deflate", .artifact = "fw_deflate_archive_api" });
-    }
     if (hasLib(libraries, "fw_webp") or hasLib(libraries, "fw_unarch")) {
-        addUnique(b, out, seen, target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" });
         addUnique(b, out, seen, target, optimize, .{ .dep = "fw_mem", .artifact = "fw_mem" });
     }
 }
@@ -185,4 +224,28 @@ test "needsMathLib covers audio, camera, gfx, npu, and ttf" {
     try std.testing.expect(needsMathLib(&.{"fw_gfx"}));
     try std.testing.expect(needsMathLib(&.{"fw_ttf"}));
     try std.testing.expect(!needsMathLib(&.{ "ra8_io", "fw_compress" }));
+}
+
+test "isArchiveFree skips Wave 1 pure-Zig libs and keeps documented Wave 2 bridges" {
+    try std.testing.expect(isArchiveFree("fw_update"));
+    try std.testing.expect(isArchiveFree("fw_deflate"));
+    try std.testing.expect(isArchiveFree("fw_unarch"));
+    try std.testing.expect(isArchiveFree("fw_widget"));
+    try std.testing.expect(isArchiveFree("fw_crypto"));
+    try std.testing.expect(isArchiveFree("ra8_ble_host"));
+    try std.testing.expect(isArchiveFree("ra8_nimble_c6link"));
+    try std.testing.expect(!isArchiveFree("fw_compress"));
+    try std.testing.expect(!isArchiveFree("fw_jpeg"));
+    try std.testing.expect(!isArchiveFree("fw_ov5640"));
+    try std.testing.expect(!isArchiveFree("fw_audio"));
+    try std.testing.expect(!isArchiveFree("ra8_sdmmc_spi"));
+    try std.testing.expect(!isArchiveFree("ra8_usb_pal"));
+    try std.testing.expect(!isArchiveFree("ra8_usb_core"));
+    try std.testing.expect(!isArchiveFree("fw_c6link"));
+    try std.testing.expect(!isArchiveFree("ra8_net_pal"));
+    try std.testing.expect(!isArchiveFree("fw_secure_app"));
+    try std.testing.expect(!isArchiveFree("ra8_tz_secure_boot"));
+    try std.testing.expect(!isArchiveFree("fw_app"));
+    try std.testing.expect(!isArchiveFree("fw_core"));
+    try std.testing.expect(!isArchiveFree("ra8_io"));
 }

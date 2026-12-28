@@ -17,6 +17,7 @@ pub const specs: []const ws.Spec = &.{
     .{ .name = "fw_unarch", .root = "libs/codecs/fw_unarch", .build_fn = buildFwUnarch },
     .{ .name = "fw_compress", .root = "libs/codecs/fw_compress", .build_fn = buildFwCompress },
     .{ .name = "fw_webp", .root = "libs/codecs/fw_webp", .build_fn = buildFwWebp },
+    .{ .name = "fw_xz", .root = "libs/codecs/fw_xz", .build_fn = buildFwXz },
     .{ .name = "font_to_c", .root = "tools/font_to_c", .build_fn = buildFontToC },
 };
 
@@ -143,4 +144,12 @@ fn buildFontToC(pb: *ws.PkgBuilder) void {
         .root_module = pb.mod("src/main.zig", &.{}, null),
     });
     pb.exportArtifact("font_to_c", exe);
+}
+
+fn buildFwXz(pb: *ws.PkgBuilder) void {
+    _ = pb.addModule("fw_xz", .{
+        .root_source_file = pb.path("src/root.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+    });
 }

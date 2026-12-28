@@ -2,8 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Wires migrated-library `test` steps whose redundant host C test suites were
-//! deleted (RA8FW-1563) into the root `test-zig` step so `zig build test`
-//! preserves full coverage across every affected library.
+//! deleted (RA8FW-1563) and all archive-free Wave 1 pure-Zig libraries into
+//! the root `test-zig` step so `zig build test` preserves full coverage across
+//! every affected library.
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
@@ -13,10 +14,12 @@ const zig_only_test_deps = [_][]const u8{
     "fw_ui",
     "fw_widget",
     "fw_gfx",
+    "fw_keyboard",
     "ra8_mpu",
     "ra8_net_pal",
     "fw_ota",
     "fw_wifi",
+    "fw_net_policy",
     "ra8_usb_pal",
     "ra8_sdmmc_spi",
     "if",
@@ -29,17 +32,33 @@ const zig_only_test_deps = [_][]const u8{
     "fw_wdt_supervisor",
     "fw_modem_at",
     "fw_camera",
+    "fw_camera_io",
+    "ra8_sdfont",
+    "ra8_devcfg",
     "ra8_display_pal",
     "fw_ftl",
+    "fw_cache_store",
     "ra8_box_pair_zig",
     "fw_npu",
     "ra8_wear_level",
+    "fw_deflate",
+    "fw_unarch",
+    "fw_imgdec",
+    "fw_ttf",
+    "fw_xz",
+    "fw_crypto",
     "fw_tls",
     "ra8_c6proto",
+    "ra8_ble_host",
+    "ra8_tcpip",
+    "ra8_dfu",
+    "ra8_dfu_device",
+    "ra8_rot",
 };
 
 /// Wire `test` steps for the Zig-only-tested slice archives and all migrated
-/// libraries whose duplicated C suites were removed.
+/// libraries whose duplicated C suites were removed or whose archives were
+/// eliminated in Wave 1.
 pub fn wire(
     b: *std.Build,
     zig_test_step: *std.Build.Step,
