@@ -4,7 +4,7 @@
 //! Two-line list leaf for settings and navigation screens. Every row uses one
 //! fixed-height geometry helper for paint and hit routing; taps record the
 //! smallest affected rect before invalidating the host widget.
-const types = @import("widget_abi_types.zig");
+pub const types = @import("widget_abi_types.zig");
 const paint = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 const std = @import("std");

@@ -88,28 +88,27 @@ pub fn priv_ota_validate_cfg(cfg_or_null: ?*const impl.Cfg) callconv(.c) u16 {
 // JSON scanning
 
 pub fn priv_ota_json_u32(
-    json: [*:0]const u8,
-    key: [*:0]const u8,
+    json: []const u8,
+    key: []const u8,
     out_v: *u32,
-) callconv(.c) u16 {
+) u16 {
     return impl.jsonU32(json, key, out_v);
 }
 
 // Manifest decode
 
 /// `internal_manifest_decode_crypto`: the sha256 and signature hex blobs.
-fn decodeCrypto(json: [*:0]const u8, out: *impl.Manifest) u16 {
+fn decodeCrypto(json: []const u8, out: *impl.Manifest) u16 {
     var hex: [impl.hex_buf_bytes]u8 = undefined;
-    const hex_ptr: [*:0]const u8 = @ptrCast(&hex);
 
     const digest_status = impl.jsonStr(json, "\"sha256\"", hex[0..]);
     if (digest_status != impl.err.ok) return digest_status;
-    const decoded_digest = impl.hexDecode(hex_ptr, out.image_sha256[0..]);
+    const decoded_digest = impl.hexDecode(hex[0..], out.image_sha256[0..]);
     if (decoded_digest != impl.sha256_bytes) return impl.err.invalid_arg;
 
     const signature_status = impl.jsonStr(json, "\"signature\"", hex[0..]);
     if (signature_status != impl.err.ok) return signature_status;
-    const decoded_signature = impl.hexDecode(hex_ptr, out.signature[0..]);
+    const decoded_signature = impl.hexDecode(hex[0..], out.signature[0..]);
     if (decoded_signature == 0) return impl.err.invalid_arg;
 
     out.signature_len = @intCast(decoded_signature);
@@ -117,9 +116,9 @@ fn decodeCrypto(json: [*:0]const u8, out: *impl.Manifest) u16 {
 }
 
 pub fn priv_ota_manifest_decode(
-    json: [*:0]const u8,
+    json: []const u8,
     out: *impl.Manifest,
-) callconv(.c) u16 {
+) u16 {
     @memset(std.mem.asBytes(out), 0);
 
     const version_status = impl.jsonStr(json, "\"version\"", out.version[0..]);

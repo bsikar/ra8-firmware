@@ -18,7 +18,7 @@ pub export fn ra8_kbd_layout_init(kb: ?*Layout, frame: ?*const Rect) callconv(.c
 pub export fn ra8_kbd_hit(kb: ?*const Layout, px: i32, py: i32) callconv(.c) u8 {
     return impl.hit(kb, px, py);
 }
-pub export fn ra8_kbd_key_glyph(kb: ?*const Layout, key_idx: u8) callconv(.c) c_char {
+pub export fn ra8_kbd_key_glyph(kb: ?*const Layout, key_idx: u8) callconv(.c) u8 {
     return impl.keyGlyph(kb, key_idx);
 }
 pub export fn ra8_kbd_text_init(t: ?*Text) callconv(.c) u16 {

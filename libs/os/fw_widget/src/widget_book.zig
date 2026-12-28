@@ -12,7 +12,7 @@
 
 const std = @import("std");
 const fw_ui = @import("fw_ui_core");
-const types = @import("widget_abi_types.zig");
+pub const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 

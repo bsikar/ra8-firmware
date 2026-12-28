@@ -22,12 +22,9 @@ export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
-export fn fw_widget_invalidate(w: *abi.Widget, refresh: abi.Refresh) callconv(.c) u16 {
+fn observeInvalidate(_: *abi.Widget, refresh: abi.Refresh) void {
     invalidations += 1;
     last_refresh = @backingInt(refresh);
-    w.dirty = true;
-    w.refresh = @backingInt(refresh);
-    return abi.err.ok;
 }
 
 /// One recorded draw call, so a test can say what was painted where.
@@ -63,6 +60,7 @@ fn recordOpen(_: *abi.Widget, index: u16) callconv(.c) void {
 
 fn reset() void {
     last_message = null;
+    abi.types.test_invalidate_observer = observeInvalidate;
     invalidations = 0;
     last_refresh = 0xFF;
     fill_count = 0;

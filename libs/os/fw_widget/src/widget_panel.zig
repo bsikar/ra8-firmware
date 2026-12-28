@@ -15,7 +15,8 @@
 //! a Zig slice at the top of every entry point, so nothing below indexes a
 //! raw pointer. That is the shape every container in this library uses.
 
-const types = @import("widget_abi_types.zig");
+pub const types = @import("widget_abi_types.zig");
+const core_ops = @import("internal/core_ops.zig");
 const ops = @import("paint_ops.zig");
 const builtin = @import("builtin");
 
@@ -43,10 +44,7 @@ const debug_channel = if (builtin.mode == .debug) @import("debug") else struct {
 pub const Box = opaque {};
 
 /// Main axis a container stacks its children along (`fw_widget_axis_t`).
-pub const Axis = enum(u8) {
-    col = 0,
-    row = 1,
-};
+pub const Axis = core_ops.Axis;
 
 /// Fixed rules of a panel's descriptor.
 pub const layout = struct {
@@ -72,32 +70,46 @@ pub const Panel = extern struct {
     bg: u32 = 0,
 };
 
-/// The flat container ops of `fw_widget`. A panel is the
-/// recursion around them, never a reimplementation of them.
-pub extern fn fw_widget_layout_stack(
-    widgets: [*]Widget,
-    count: u16,
-    frame: *const Rect,
-    axis: Axis,
-    gap: i16,
-    pad: i16,
-    box_scratch: ?*Box,
-    box_cap: u16,
-) callconv(.c) u16;
-pub extern fn fw_widget_dispatch(
-    widgets: [*]Widget,
-    count: u16,
-    event: *const Event,
-    out_handled: *bool,
-) callconv(.c) u16;
-pub extern fn fw_widget_damage(
-    widgets: [*]const Widget,
-    count: u16,
-    out_rect: *Rect,
-    out_hint: *Refresh,
-    out_count: *u16,
-) callconv(.c) u16;
-pub extern fn fw_widget_render_dirty(widgets: [*]Widget, count: u16) callconv(.c) u16;
+/// Test-only seam allowing `tests/panel.zig` to record flat-op sequencing in
+/// pure Zig without link-time `export fn` overrides. Dead-code eliminated in
+/// all non-test builds.
+pub const TestOps = struct {
+    layout_stack: *const fn (widgets: []Widget, frame: *const Rect, axis: Axis, gap: i16, pad: i16, box_scratch: ?*Box, box_cap: u16) u16,
+    dispatch: *const fn (widgets: []Widget, event: *const Event, out_handled: *bool) u16,
+    damage: *const fn (widgets: []const Widget, out_rect: *Rect, out_hint: *Refresh, out_count: *u16) u16,
+    render_dirty: *const fn (widgets: []Widget) u16,
+};
+pub var test_ops: ?TestOps = null;
+
+fn runLayoutStack(widgets: []Widget, frame: *const Rect, axis: Axis, gap: i16, pad: i16, box_scratch: ?*Box, box_cap: u16) u16 {
+    if (builtin.is_test) {
+        if (test_ops) |t| return t.layout_stack(widgets, frame, axis, gap, pad, box_scratch, box_cap);
+    }
+    const raw = box_scratch orelse return types.refuseNull(tag, "box_scratch must not be nullptr");
+    const scratch: [*]core_ops.Box = @ptrCast(@alignCast(raw));
+    return core_ops.prod.layoutStackSlice(widgets, frame, axis, gap, pad, scratch[0..box_cap]);
+}
+
+fn runDispatch(widgets: []Widget, event: *const Event, out_handled: *bool) u16 {
+    if (builtin.is_test) {
+        if (test_ops) |t| return t.dispatch(widgets, event, out_handled);
+    }
+    return core_ops.prod.dispatchSlice(widgets, event, out_handled);
+}
+
+fn runDamage(widgets: []const Widget, out_rect: *Rect, out_hint: *Refresh, out_count: *u16) u16 {
+    if (builtin.is_test) {
+        if (test_ops) |t| return t.damage(widgets, out_rect, out_hint, out_count);
+    }
+    return core_ops.damageSlice(widgets, out_rect, out_hint, out_count);
+}
+
+fn runRenderDirty(widgets: []Widget) u16 {
+    if (builtin.is_test) {
+        if (test_ops) |t| return t.render_dirty(widgets);
+    }
+    return core_ops.renderDirtySlice(widgets);
+}
 
 /// Paint the panel face through its optional caller-owned backend.
 fn fillBackground(rect: Rect, panel: *const Panel) void {
@@ -138,9 +150,8 @@ fn debugChildren(raw: *DebugWidget) ?[]DebugWidget {
 /// Lay a panel's children out inside `rect`. Shared by `render` and
 /// `compose` so the stack-layout call is written once.
 fn layoutInto(panel: *const Panel, kids: []Widget, rect: *const Rect) u16 {
-    return fw_widget_layout_stack(
-        kids.ptr,
-        @intCast(kids.len),
+    return runLayoutStack(
+        kids,
         rect,
         panel.axis,
         panel.gap,
@@ -171,7 +182,7 @@ fn render(w: *Widget) callconv(.c) void {
     for (kids) |*child| {
         if (child.visible) _ = types.fw_widget_invalidate(child, hint);
     }
-    _ = fw_widget_render_dirty(kids.ptr, @intCast(kids.len));
+    _ = runRenderDirty(kids);
 }
 
 /// Vtable input: offer the event to the children, and report whether one of
@@ -180,7 +191,7 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
     const kids = children(w) orelse return false;
 
     var handled = false;
-    _ = fw_widget_dispatch(kids.ptr, @intCast(kids.len), event, &handled);
+    _ = runDispatch(kids, event, &handled);
     return handled;
 }
 
@@ -237,14 +248,14 @@ pub export fn fw_widget_panel_compose(
     const laid = layoutInto(panel, kids, &widget.rect);
     if (laid != err.ok) return laid;
 
-    const damaged = fw_widget_damage(kids.ptr, @intCast(kids.len), damage, hint, dirty);
+    const damaged = runDamage(kids, damage, hint, dirty);
     if (damaged != err.ok) return damaged;
     if (allVisibleChildrenDirty(kids, dirty.*)) {
         fillBackground(widget.rect, panel);
         damage.* = widget.rect;
     }
 
-    const rendered = fw_widget_render_dirty(kids.ptr, @intCast(kids.len));
+    const rendered = runRenderDirty(kids);
     if (rendered != err.ok) return rendered;
 
     widget.dirty = false;

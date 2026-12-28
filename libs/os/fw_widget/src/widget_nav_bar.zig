@@ -10,7 +10,7 @@
 //! `cellStart`, so a tap lands in the cell it looks like it lands in even on a
 //! width the cell count does not divide.
 
-const types = @import("widget_abi_types.zig");
+pub const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 const icon_atlas = @import("widget_icons.zig");

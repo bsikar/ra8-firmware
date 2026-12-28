@@ -247,13 +247,9 @@ var state: State = .{};
 /// its shim stubs were `static inline` and each translation unit owned a
 /// private slot. The Zig archive has one slot, but the C suites still need a
 /// way to reach it, so the symbol keeps its name and its host-only linkage.
-fn forceRtosFailure(call: u32) callconv(.c) void {
-    tx.arm(std.enums.fromInt(tx.Call, call) orelse .none);
-}
-
-comptime {
+pub fn forceRtosFailure(call: u32) void {
     if (off_target) {
-        @export(&forceRtosFailure, .{ .name = "fw_wdt_supervisor_test_force_rtos_failure" });
+        tx.arm(std.enums.fromInt(tx.Call, call) orelse .none);
     }
 }
 
@@ -310,7 +306,7 @@ pub export fn fw_wdt_supervisor_init(cfg: ?*const Cfg) callconv(.c) u16 {
     return Err.ok;
 }
 
-pub export fn fw_wdt_supervisor_deinit() callconv(.c) u16 {
+pub fn fw_wdt_supervisor_deinit() u16 {
     if (state.initialized) {
         if (state.started) {
             _ = tx.threadTerminate(&state.thread);
@@ -380,7 +376,7 @@ pub export fn fw_wdt_supervisor_start() callconv(.c) u16 {
     return Err.ok;
 }
 
-pub export fn fw_wdt_supervisor_tick(out_did_refresh: ?*bool) callconv(.c) u16 {
+pub fn fw_wdt_supervisor_tick(out_did_refresh: ?*bool) u16 {
     if (!state.initialized) {
         if (out_did_refresh) |out| out.* = false;
         return Err.not_initialized;
@@ -408,7 +404,7 @@ pub fn fw_wdt_supervisor_set_now_hook(now: ?NowFn) callconv(.c) u16 {
     return Err.ok;
 }
 
-pub export fn fw_wdt_supervisor_set_refresh_hook(refresh: ?RefreshFn) callconv(.c) u16 {
+pub fn fw_wdt_supervisor_set_refresh_hook(refresh: ?RefreshFn) u16 {
     state.refresh = refresh orelse state.cfg.refresh;
     return Err.ok;
 }
@@ -417,6 +413,6 @@ pub fn mutexWaitOptionForThread(has_current_thread: bool) u32 {
     return tx.mutexWaitOption(has_current_thread);
 }
 
-pub export fn fw_wdt_supervisor_thread_count() callconv(.c) u8 {
+pub fn fw_wdt_supervisor_thread_count() u8 {
     return state.registry.used();
 }

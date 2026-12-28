@@ -340,7 +340,7 @@ fn enterSafeState(
 /// Execute one desired-state boot-time companion reconciliation pass.
 pub fn boot(
     bundle_hdr: *const bundle.Header,
-    descs_ptr: [*]const bundle.ImageDesc,
+    descs_buf: []const bundle.ImageDesc,
     policy: *const Policy,
     ops: *const Ops,
     out_report: *Report,
@@ -352,8 +352,8 @@ pub fn boot(
 
     validateBundleHeader(bundle_hdr) catch |e| return bundle.mapParseErr(e);
     _ = computeBackoffMs(policy, 0) catch return Err.invalid_arg.raw();
-
-    const descs = descs_ptr[0..bundle_hdr.image_count];
+    if (descs_buf.len < bundle_hdr.image_count) return Err.invalid_arg.raw();
+    const descs = descs_buf[0..bundle_hdr.image_count];
     var companions: [bundle.max_images]bundle.ImageDesc = undefined;
     const comp_count = collectCompanions(descs, &companions) catch |e| return bundle.mapParseErr(e);
 

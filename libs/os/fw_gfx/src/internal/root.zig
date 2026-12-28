@@ -526,7 +526,7 @@ pub fn glyphByteIndex(row_bytes: u32, row: u32, col: u32) usize {
 
 /// True when the glyph bit at (`col`, `row`) is set. Bits are MSB-first within
 /// each byte, so column 0 is bit 7 and every row restarts on a byte boundary.
-pub fn glyphBitSet(gd: [*]const u8, row_bytes: u32, row: u32, col: u32) bool {
+pub fn glyphBitSet(gd: []const u8, row_bytes: u32, row: u32, col: u32) bool {
     const bit: u3 = @intCast(glyph.msb_index - (col % glyph.bits_per_byte));
     return ((gd[glyphByteIndex(row_bytes, row, col)] >> bit) & 0x01) != 0;
 }

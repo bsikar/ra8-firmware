@@ -19,12 +19,9 @@ var last_message: ?[*:0]const u8 = null;
 export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
-export fn fw_widget_invalidate(w: *abi.Widget, refresh: u8) callconv(.c) u16 {
+fn observeInvalidate(w: *abi.Widget, _: abi.types.Refresh) void {
     invalidations += 1;
     damaged = w.rect;
-    w.dirty = true;
-    w.refresh = refresh;
-    return abi.err.ok;
 }
 fn fillRect(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, color: u32) callconv(.c) void {
     fills[fill_count] = color;
@@ -46,6 +43,7 @@ fn touch(x: i32) abi.Event {
     return .{ .kind = .touch, .reserved = 0, .button_id = 0, .x = x, .y = 25 };
 }
 fn reset() void {
+    abi.types.test_invalidate_observer = observeInvalidate;
     invalidations = 0;
     damaged = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
     fills = .{ 0, 0, 0, 0, 0, 0, 0, 0 };

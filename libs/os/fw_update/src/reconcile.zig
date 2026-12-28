@@ -53,7 +53,8 @@ pub fn fw_reconcile_boot(
     const descs = descs_opt orelse return Err.null_ptr.raw();
     const policy = policy_opt orelse return Err.null_ptr.raw();
     const ops = ops_opt orelse return Err.null_ptr.raw();
-    return rec.boot(bundle_hdr, descs, policy, ops, out_report);
+    const count: usize = @min(bundle_hdr.image_count, bundle.max_images);
+    return rec.boot(bundle_hdr, descs[0..count], policy, ops, out_report);
 }
 
 test "fw_reconcile entry points guard null pointers and invalid image counts" {

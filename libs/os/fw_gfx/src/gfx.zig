@@ -121,15 +121,16 @@ fn priv_gfx_text_plot(x: i32, y: i32, color: u32) callconv(.c) void {
 
 /// One row of an RGB565 span: a `memset` when the two halves match, an
 /// interleaving store otherwise. Mirrors `internal_fill_565`.
-fn fill565(p: [*]u8, count: usize, lo: u8, hi: u8) void {
+fn fill565(dst: []u8, lo: u8, hi: u8) void {
     if (impl.fillIsFlat(lo, hi)) {
-        @memset(p[0 .. count * impl.rgb565_bpp], lo);
+        @memset(dst, lo);
         return;
     }
+    const count = dst.len / impl.rgb565_bpp;
     var i: usize = 0;
     while (i < count) : (i += 1) {
-        p[(i * impl.rgb565_bpp)] = lo;
-        p[(i * impl.rgb565_bpp) + 1] = hi;
+        dst[(i * impl.rgb565_bpp)] = lo;
+        dst[(i * impl.rgb565_bpp) + 1] = hi;
     }
 }
 
@@ -157,7 +158,7 @@ fn fillRect565(x: i32, y: i32, w: i32, h: i32, color: u32) void {
     var row = box.y0;
     while (row < box.y1) : (row += 1) {
         const offset = (@as(usize, @intCast(row)) * row_bytes) + (@as(usize, @intCast(box.x0)) * bpp);
-        fill565(fb + offset, count, lo, hi);
+        fill565(fb[offset .. offset + (count * impl.rgb565_bpp)], lo, hi);
     }
 }
 
@@ -331,7 +332,7 @@ pub export fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) u16 {
 }
 
 /// `internal_blit_gray8_565`
-fn blitGray8Fast(src: [*]const u8, w: i32, dst_x: i32, dst_y: i32, box: impl.Box) void {
+fn blitGray8Fast(src: []const u8, w: i32, dst_x: i32, dst_y: i32, box: impl.Box) void {
     const fb = g_gfx_text_state.fb orelse return;
     const row_bytes = stride();
     const src_w: usize = @intCast(w);
@@ -339,20 +340,19 @@ fn blitGray8Fast(src: [*]const u8, w: i32, dst_x: i32, dst_y: i32, box: impl.Box
     var y = box.y0;
     while (y < box.y1) : (y += 1) {
         var p = fb + (@as(usize, @intCast(y)) * row_bytes) + (@as(usize, @intCast(box.x0)) * impl.rgb565_bpp);
-        var s = src + (@as(usize, @intCast(y - dst_y)) * src_w) + @as(usize, @intCast(box.x0 - dst_x));
-        var x = box.x0;
-        while (x < box.x1) : (x += 1) {
-            const v = impl.pack565(impl.grayToColor(s[0]));
+        const s_off = (@as(usize, @intCast(y - dst_y)) * src_w) + @as(usize, @intCast(box.x0 - dst_x));
+        const span: usize = @intCast(box.x1 - box.x0);
+        for (src[s_off .. s_off + span]) |sample| {
+            const v = impl.pack565(impl.grayToColor(sample));
             p[0] = @intCast(v & 0xFF);
             p[1] = @intCast((v >> 8) & 0xFF);
             p += impl.rgb565_bpp;
-            s += 1;
         }
     }
 }
 
 /// `internal_blit_gray8_slow`
-fn blitGray8Slow(src: [*]const u8, w: i32, h: i32, dx: i32, dy: i32) void {
+fn blitGray8Slow(src: []const u8, w: i32, h: i32, dx: i32, dy: i32) void {
     const box = impl.blitWindow(dx, dy, w, h, clip()) orelse return;
     const src_w: usize = @intCast(w);
     const y_start: i32 = @intCast(@as(i64, box.y0) - @as(i64, dy));
@@ -381,8 +381,9 @@ pub export fn fw_gfx_blit_gray8(
     if (!impl.blitGray8ArgsOk(src != null, w, h)) return impl.err.invalid_arg;
     const pixels = src.?;
 
+    const src_slice = pixels[0 .. @as(usize, @intCast(w)) * @as(usize, @intCast(h))];
     if (g_gfx_text_state.format != impl.format.rgb565) {
-        blitGray8Slow(pixels, w, h, dst_x, dst_y);
+        blitGray8Slow(src_slice, w, h, dst_x, dst_y);
         return impl.err.ok;
     }
 
@@ -395,7 +396,7 @@ pub export fn fw_gfx_blit_gray8(
                 }
             }
         }
-        blitGray8Fast(pixels, w, dst_x, dst_y, box);
+        blitGray8Fast(src_slice, w, dst_x, dst_y, box);
     }
     return impl.err.ok;
 }
@@ -549,7 +550,7 @@ pub export fn fw_gfx_blit(
 }
 
 /// `internal_gray4_color`: sample one packed nibble and expand it to gray.
-fn gray4Color(src: [*]const u8, src_w: i32, x: i32, y: i32) u32 {
+fn gray4Color(src: []const u8, src_w: i32, x: i32, y: i32) u32 {
     const flat = impl.gray4FlatIndex(src_w, x, y);
     const nibble = impl.gray4Nibble(src[flat >> 1], flat);
     return impl.grayToColor(@as(u32, impl.gray4ToGray8(nibble)));
@@ -588,7 +589,8 @@ pub export fn fw_gfx_blit_gray4_zoom(
     if (!impl.gray4ZoomArgsOk(src != null, zoom, src_w, src_h)) {
         return impl.err.invalid_arg;
     }
-    const pixels = src.?;
+    const src_bytes = (@as(usize, @intCast(src_w)) * @as(usize, @intCast(src_h)) + 1) >> 1;
+    const pixels = src.?[0..src_bytes];
     const c = clip();
     if (c.isEmpty()) return impl.err.ok;
 
@@ -627,7 +629,7 @@ fn blitGlyph565(
     x: i32,
     y: i32,
     font: *const impl.Font,
-    gd: [*]const u8,
+    gd: []const u8,
     fg: u32,
     bg: u32,
 ) void {
@@ -670,7 +672,8 @@ fn blitGlyph565(
 fn renderGlyph(x: i32, y: i32, font: *const impl.Font, cp: u8, fg: u32, bg: u32) void {
     const table = font.glyph_data orelse return;
     const idx = impl.glyphIndex(cp, font.first_codepoint, font.last_codepoint);
-    const gd = table + impl.glyphDataOffset(idx, font.bytes_per_glyph);
+    const off = impl.glyphDataOffset(idx, font.bytes_per_glyph);
+    const gd = table[off .. off + font.bytes_per_glyph];
 
     if (g_gfx_text_state.format == impl.format.rgb565) {
         blitGlyph565(x, y, font, gd, fg, bg);

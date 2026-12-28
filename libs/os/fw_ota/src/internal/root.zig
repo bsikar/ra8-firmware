@@ -172,46 +172,36 @@ pub fn downloadStateInvalid(state_idle_val: u32, state_downloading_val: u32, sta
     return (state_val != state_idle_val) and (state_val != state_downloading_val);
 }
 
-// string.h replacements, C semantics, indices instead of pointers
+// Slice scanning helpers
 
-pub fn strLen(s: [*:0]const u8) usize {
-    var n: usize = 0;
-    while (s[n] != 0) : (n += 1) {}
-    return n;
+pub fn strLen(s: []const u8) usize {
+    return std.mem.sliceTo(s, 0).len;
 }
 
-/// `strchr(s + from, c)` as an absolute index, or null when absent.
-/// A `c` of 0 finds the terminator, exactly as C does.
-pub fn chrFrom(s: [*:0]const u8, from: usize, c: u8) ?usize {
-    var i = from;
-    while (true) : (i += 1) {
-        if (s[i] == c) return i;
-        if (s[i] == 0) return null;
-    }
+/// Find `c` starting at `from` within the NUL-delimited prefix of `s`.
+/// A `c` of 0 returns the terminator offset (`trimmed.len`), matching C `strchr`.
+pub fn chrFrom(s: []const u8, from: usize, c: u8) ?usize {
+    const trimmed = std.mem.sliceTo(s, 0);
+    if (from > trimmed.len) return null;
+    if (c == 0) return trimmed.len;
+    return std.mem.indexOfScalarPos(u8, trimmed, from, c);
 }
 
-/// `strstr(haystack, needle)` as an absolute index, or null when absent.
-pub fn strStr(haystack: [*:0]const u8, needle: [*:0]const u8) ?usize {
-    const needle_len = strLen(needle);
-    if (needle_len == 0) return 0;
-    var i: usize = 0;
-    outer: while (true) : (i += 1) {
-        var j: usize = 0;
-        while (j < needle_len) : (j += 1) {
-            if (haystack[i + j] == 0) return null;
-            if (haystack[i + j] != needle[j]) continue :outer;
-        }
-        return i;
-    }
+/// Find `needle` in `haystack` (stopping at any NUL byte).
+pub fn strStr(haystack: []const u8, needle: []const u8) ?usize {
+    const h = std.mem.sliceTo(haystack, 0);
+    const n = std.mem.sliceTo(needle, 0);
+    return std.mem.indexOf(u8, h, n);
 }
 
 // JSON / hex scanning
 
 /// `internal_json_str`: copy the quoted value that follows `key` into `dst`,
-/// NUL-terminated. `dst.len` is the C's `cap`.
-pub fn jsonStr(json: [*:0]const u8, key: [*:0]const u8, dst: []u8) u16 {
-    const hit = strStr(json, key) orelse return err.invalid_arg;
-    const open = chrFrom(json, hit + strLen(key), '"') orelse return err.invalid_arg;
+/// NUL-terminated. `dst.len` is the destination capacity.
+pub fn jsonStr(json: []const u8, key: []const u8, dst: []u8) u16 {
+    const k = std.mem.sliceTo(key, 0);
+    const hit = strStr(json, k) orelse return err.invalid_arg;
+    const open = chrFrom(json, hit + k.len, '"') orelse return err.invalid_arg;
     const start = open + 1;
     const close = chrFrom(json, start, '"') orelse return err.invalid_arg;
     const n = close - start;
@@ -222,14 +212,15 @@ pub fn jsonStr(json: [*:0]const u8, key: [*:0]const u8, dst: []u8) u16 {
 }
 
 /// `priv_ota_json_u32`: bounded skip run, then up to 12 decimal digits.
-/// The accumulate wraps exactly as the C's `uint32_t` arithmetic does.
-pub fn jsonU32(json: [*:0]const u8, key: [*:0]const u8, out_v: *u32) u16 {
-    const hit = strStr(json, key) orelse return err.invalid_arg;
-    var p = hit + strLen(key);
+pub fn jsonU32(json: []const u8, key: []const u8, out_v: *u32) u16 {
+    const trimmed = std.mem.sliceTo(json, 0);
+    const k = std.mem.sliceTo(key, 0);
+    const hit = std.mem.indexOf(u8, trimmed, k) orelse return err.invalid_arg;
+    var p = hit + k.len;
 
     var guard: u32 = 0;
-    while (guard < json_skip_max) : (guard += 1) {
-        const c = json[p];
+    while (guard < json_skip_max and p < trimmed.len) : (guard += 1) {
+        const c = trimmed[p];
         if (c == ':' or c == ' ' or c == '"') {
             p += 1;
         } else {
@@ -239,8 +230,8 @@ pub fn jsonU32(json: [*:0]const u8, key: [*:0]const u8, out_v: *u32) u16 {
 
     var v: u32 = 0;
     var i: u32 = 0;
-    while (i < u32_decimal_digits) : (i += 1) {
-        const c = json[p + i];
+    while (i < u32_decimal_digits and p + i < trimmed.len) : (i += 1) {
+        const c = trimmed[p + i];
         if ((c < '0') or (c > '9')) break;
         const scaled = std.math.mul(u32, v, u32_decimal_base) catch return err.invalid_size;
         v = std.math.add(u32, scaled, @as(u32, c - '0')) catch return err.invalid_size;
@@ -260,8 +251,9 @@ pub fn hexNibble(c: u8) u8 {
 
 /// `internal_hex_decode`: bytes written, or 0 on odd length, capacity
 /// overflow or any non-hex character.
-pub fn hexDecode(in: [*:0]const u8, out: []u8) u32 {
-    const in_len: u32 = @intCast(strLen(in));
+pub fn hexDecode(in: []const u8, out: []u8) u32 {
+    const trimmed = std.mem.sliceTo(in, 0);
+    const in_len: u32 = @intCast(trimmed.len);
     if ((in_len % hex_chars_per_byte) != 0) return 0;
     const bytes = in_len / hex_chars_per_byte;
     if (bytes > out.len) return 0;
@@ -269,8 +261,8 @@ pub fn hexDecode(in: [*:0]const u8, out: []u8) u32 {
     var i: u32 = 0;
     while (i < bytes) : (i += 1) {
         const base_idx: usize = @as(usize, i) * hex_chars_per_byte;
-        const hi = hexNibble(@bitCast(in[base_idx]));
-        const lo = hexNibble(@bitCast(in[base_idx + 1]));
+        const hi = hexNibble(trimmed[base_idx]);
+        const lo = hexNibble(trimmed[base_idx + 1]);
         if ((hi == hex_invalid_nibble) or (lo == hex_invalid_nibble)) return 0;
         out[i] = (hi << hex_nibble_shift) | lo;
     }

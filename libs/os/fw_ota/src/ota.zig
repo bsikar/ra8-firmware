@@ -111,7 +111,8 @@ pub fn priv_ota_set_state(new_state: u8, e: u16) callconv(.c) void {
 
 /// `internal_drain`: accumulate up to `cap` bytes, stopping at EOF. The
 /// iteration bound is the C's `cap + 1U`, so it wraps where the C's would.
-fn drain(dst: [*]u8, cap: u32, out_n: *u32) u16 {
+fn drain(dst: []u8, out_n: *u32) u16 {
+    const cap: u32 = @intCast(dst.len);
     var total: u32 = 0;
     var guard: u32 = 0;
     while (guard < cap +% 1) : (guard += 1) {
@@ -119,7 +120,7 @@ fn drain(dst: [*]u8, cap: u32, out_n: *u32) u16 {
         var got: u32 = 0;
         const e = g_ra8_ota_cfg.net.read.?(
             g_ra8_ota_cfg.net.ctx,
-            dst + @as(usize, total),
+            dst[total..].ptr,
             cap - total,
             &got,
         );
@@ -150,7 +151,7 @@ fn fetchManifestPayload(out_got: *u32) u16 {
     // Drain up to manifest_max_bytes (g_ra8_ota_buf is chunk_bytes == 4096) so
     // an unadvertised/chunked payload >= manifest_max_bytes is caught instead
     // of silently truncated at manifest_drain_cap.
-    e = drain(&g_ra8_ota_buf, impl.manifest_max_bytes, &got);
+    e = drain(g_ra8_ota_buf[0..impl.manifest_max_bytes], &got);
     _ = g_ra8_ota_cfg.net.close.?(g_ra8_ota_cfg.net.ctx);
     if (e != impl.err.ok) return e;
     if (got >= impl.manifest_max_bytes) return impl.err.invalid_size;
@@ -213,7 +214,7 @@ pub export fn fw_ota_check_for_update(out_manifest_or_null: ?*impl.Manifest) cal
         return e;
     }
 
-    e = parse.priv_ota_manifest_decode(@ptrCast(&g_ra8_ota_buf), out_manifest);
+    e = parse.priv_ota_manifest_decode(g_ra8_ota_buf[0..got], out_manifest);
     if (e != impl.err.ok) {
         priv_ota_set_state(impl.state.failed, e);
         return e;
@@ -231,7 +232,7 @@ pub export fn fw_ota_check_for_update(out_manifest_or_null: ?*impl.Manifest) cal
 fn downloadChunk(total: u32) u16 {
     const want = impl.chunkWant(total - s_bytes_done);
     var got: u32 = 0;
-    var e = drain(&g_ra8_ota_buf, want, &got);
+    var e = drain(g_ra8_ota_buf[0..want], &got);
     if (e != impl.err.ok) return e;
     if (got == 0) return impl.err.hw_error;
     const bundle_start = (s_bytes_done == 0 and
@@ -242,7 +243,7 @@ fn downloadChunk(total: u32) u16 {
         e = g_ra8_ota_cfg.crypto.sha256_update.?(g_ra8_ota_cfg.crypto.ctx, &g_ra8_ota_buf, got);
         if (e != impl.err.ok) return e;
     }
-    e = sess.stageWrite(&s_pipeline.session, s_bytes_done, &g_ra8_ota_buf, got);
+    e = sess.stageWrite(&s_pipeline.session, s_bytes_done, g_ra8_ota_buf[0..got]);
     if (e != impl.err.ok) return e;
     s_bytes_done += got;
     priv_ota_set_state(impl.state.downloading, impl.err.ok);
@@ -488,12 +489,12 @@ fn stepDispatch() u16 {
     };
 }
 
-pub export fn fw_ota_run_step() callconv(.c) u16 {
+pub fn fw_ota_run_step() u16 {
     if (!g_ra8_ota_initialized) return impl.err.not_initialized;
     return stepDispatch();
 }
 
-pub export fn fw_ota_run_full_update() callconv(.c) u16 {
+pub fn fw_ota_run_full_update() u16 {
     if (!g_ra8_ota_initialized) return impl.err.not_initialized;
     // Bounded by the longest legal sequence (idle -> checking -> downloading ->
     // verifying -> committing -> done), padded to the state count.

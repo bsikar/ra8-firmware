@@ -16,11 +16,8 @@ export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
-export fn fw_widget_invalidate(w: *abi.Widget, refresh: abi.Refresh) callconv(.c) u16 {
+fn observeInvalidate(_: *abi.Widget, _: abi.Refresh) void {
     invalidations += 1;
-    w.dirty = true;
-    w.refresh = @backingInt(refresh);
-    return abi.err.ok;
 }
 
 const Fill = struct { rect: abi.Rect, color: u32 };
@@ -69,6 +66,7 @@ test "cell geometry tiles the whole height without overlap" {
 }
 
 test "tap and drag update the value and report only changed cell bounds" {
+    abi.types.test_invalidate_observer = observeInvalidate;
     invalidations = 0;
     var w = widget(.{ .x = 10, .y = 20, .w = 20, .h = 130 });
     var b = bar(0);
@@ -90,6 +88,7 @@ test "tap and drag update the value and report only changed cell bounds" {
 }
 
 test "unchanged value has empty damage and does not invalidate" {
+    abi.types.test_invalidate_observer = observeInvalidate;
     invalidations = 0;
     var w = widget(.{ .x = 0, .y = 0, .w = 10, .h = 130 });
     var b = bar(0);

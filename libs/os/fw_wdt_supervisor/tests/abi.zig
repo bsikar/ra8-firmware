@@ -34,10 +34,6 @@ fn defaultCountingRefresh() callconv(.c) void {
     deferred_kicks += 1;
 }
 
-/// Host-only seam, reached by name exactly as `test_ra8_wdt_supervisor_rtos_err.c`
-/// reaches it.
-extern fn fw_wdt_supervisor_test_force_rtos_failure(call: u32) void;
-
 const tx_call = struct {
     const none: u32 = 0;
     const mutex_create: u32 = 1;
@@ -402,7 +398,7 @@ test "the config block matches the C layout" {
 test "init maps a tx_mutex_create failure to k_ra8_err_rtos_mutex" {
     _ = abi.fw_wdt_supervisor_deinit();
     const block = cfg();
-    fw_wdt_supervisor_test_force_rtos_failure(tx_call.mutex_create);
+    abi.forceRtosFailure(tx_call.mutex_create);
     try std.testing.expectEqual(rtos_mutex, abi.fw_wdt_supervisor_init(&block));
     // One-shot: the very next init has to succeed.
     try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_init(&block));
@@ -411,7 +407,7 @@ test "init maps a tx_mutex_create failure to k_ra8_err_rtos_mutex" {
 test "register_thread maps a tx_mutex_get failure to k_ra8_err_rtos_mutex" {
     try freshInit();
     var handle: u8 = handle_invalid;
-    fw_wdt_supervisor_test_force_rtos_failure(tx_call.mutex_get);
+    abi.forceRtosFailure(tx_call.mutex_get);
     try std.testing.expectEqual(rtos_mutex, abi.fw_wdt_supervisor_register_thread("t", 100, &handle));
     try std.testing.expectEqual(handle_invalid, handle);
     try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_register_thread("t", 100, &handle));
@@ -420,14 +416,14 @@ test "register_thread maps a tx_mutex_get failure to k_ra8_err_rtos_mutex" {
 test "checkin maps a tx_mutex_get failure to k_ra8_err_rtos_mutex" {
     try freshInit();
     const handle = try registerOne("t", 100);
-    fw_wdt_supervisor_test_force_rtos_failure(tx_call.mutex_get);
+    abi.forceRtosFailure(tx_call.mutex_get);
     try std.testing.expectEqual(rtos_mutex, abi.fw_wdt_supervisor_checkin(handle));
     try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_checkin(handle));
 }
 
 test "start maps a tx_thread_create failure to k_ra8_err_rtos_thread_create" {
     try freshInit();
-    fw_wdt_supervisor_test_force_rtos_failure(tx_call.thread_create);
+    abi.forceRtosFailure(tx_call.thread_create);
     try std.testing.expectEqual(rtos_thread_create, abi.fw_wdt_supervisor_start());
     try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_start());
 }
@@ -436,14 +432,14 @@ test "tick maps a tx_mutex_get failure to k_ra8_err_rtos_mutex and reports no re
     try freshInit();
     _ = try registerOne("t", 100);
     var did_refresh: bool = true;
-    fw_wdt_supervisor_test_force_rtos_failure(tx_call.mutex_get);
+    abi.forceRtosFailure(tx_call.mutex_get);
     try std.testing.expectEqual(rtos_mutex, abi.fw_wdt_supervisor_tick(&did_refresh));
     try std.testing.expectEqual(false, did_refresh);
     try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_tick(&did_refresh));
 }
 
 test "a disarmed seam leaves every RTOS path succeeding" {
-    fw_wdt_supervisor_test_force_rtos_failure(tx_call.none);
+    abi.forceRtosFailure(tx_call.none);
     try freshInit();
     const handle = try registerOne("t", 100);
     try std.testing.expectEqual(ok, abi.fw_wdt_supervisor_checkin(handle));

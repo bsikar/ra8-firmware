@@ -75,7 +75,7 @@ fn typed(t: *const abi_core.Text) []const u8 {
 test "the exported symbols keep the header's signatures" {
     try std.testing.expectEqual(u16, @typeInfo(@TypeOf(abi_symbols.ra8_kbd_layout_init)).@"fn".return_type.?);
     try std.testing.expectEqual(u8, @typeInfo(@TypeOf(abi_symbols.ra8_kbd_hit)).@"fn".return_type.?);
-    try std.testing.expectEqual(c_char, @typeInfo(@TypeOf(abi_symbols.ra8_kbd_key_glyph)).@"fn".return_type.?);
+    try std.testing.expectEqual(u8, @typeInfo(@TypeOf(abi_symbols.ra8_kbd_key_glyph)).@"fn".return_type.?);
     try std.testing.expectEqual(u16, @typeInfo(@TypeOf(abi_symbols.ra8_kbd_text_init)).@"fn".return_type.?);
     try std.testing.expectEqual(u16, @typeInfo(@TypeOf(abi_symbols.ra8_kbd_apply)).@"fn".return_type.?);
 }
@@ -178,33 +178,33 @@ test "hit scans every key before giving up" {
 test "key-glyph guard MC/DC V1: a laid-out key returns its glyph" {
     const kb = laidOut();
     const q = indexOfChar(&kb, 'q');
-    try std.testing.expectEqual(@as(c_char, 'q'), impl.keyGlyph(&kb, q));
+    try std.testing.expectEqual(@as(u8, 'q'), impl.keyGlyph(&kb, q));
 }
 
 test "key-glyph guard MC/DC V2: a null layout returns nothing" {
     reset();
-    try std.testing.expectEqual(@as(c_char, 0), impl.keyGlyph(null, 0));
+    try std.testing.expectEqual(@as(u8, 0), impl.keyGlyph(null, 0));
     try std.testing.expectEqual(@as(usize, 0), fixture.log_calls);
 }
 
 test "key-glyph guard MC/DC V3: an index at the count returns nothing" {
     const kb = laidOut();
-    try std.testing.expectEqual(@as(c_char, 0), impl.keyGlyph(&kb, kb.count));
+    try std.testing.expectEqual(@as(u8, 0), impl.keyGlyph(&kb, kb.count));
 }
 
 test "key_glyph follows the SHIFT flag" {
     var kb = laidOut();
     const q = indexOfChar(&kb, 'q');
-    try std.testing.expectEqual(@as(c_char, 'q'), impl.keyGlyph(&kb, q));
+    try std.testing.expectEqual(@as(u8, 'q'), impl.keyGlyph(&kb, q));
     kb.shift = true;
-    try std.testing.expectEqual(@as(c_char, 'Q'), impl.keyGlyph(&kb, q));
+    try std.testing.expectEqual(@as(u8, 'Q'), impl.keyGlyph(&kb, q));
 }
 
 test "key_glyph reports nothing for a special key" {
     const kb = laidOut();
-    try std.testing.expectEqual(@as(c_char, 0), impl.keyGlyph(&kb, indexOfKind(&kb, .enter)));
-    try std.testing.expectEqual(@as(c_char, 0), impl.keyGlyph(&kb, indexOfKind(&kb, .shift)));
-    try std.testing.expectEqual(@as(c_char, 0), impl.keyGlyph(&kb, indexOfKind(&kb, .space)));
+    try std.testing.expectEqual(@as(u8, 0), impl.keyGlyph(&kb, indexOfKind(&kb, .enter)));
+    try std.testing.expectEqual(@as(u8, 0), impl.keyGlyph(&kb, indexOfKind(&kb, .shift)));
+    try std.testing.expectEqual(@as(u8, 0), impl.keyGlyph(&kb, indexOfKind(&kb, .space)));
 }
 
 test "text_init rejects a null buffer with the C's message" {
