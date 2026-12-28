@@ -25,35 +25,35 @@ const Config = abi_types.Config;
 /// which is why the policy is tested and this is not.
 const volume = struct {
     const fs_abi = @import("fw_fs").abi;
-    fn ra8_fs_open(handle: *anyopaque, path: [*:0]const u8, mode: u8, out_file: *?policy.File) u16 {
-        return fs_abi.ra8_fs_open(handle, path, mode, @ptrCast(out_file));
+    fn ra8_fs_open(handle: *anyopaque, path: [:0]const u8, mode: u8, out_file: *?policy.File) u16 {
+        return fs_abi.ra8_fs_open(handle, path.ptr, mode, @ptrCast(out_file));
     }
-    fn ra8_fs_read(file: policy.File, buf: [*]u8, max_len: u32, out_got: *u32) u16 {
-        return fs_abi.ra8_fs_read(@ptrCast(file), buf, max_len, out_got);
+    fn ra8_fs_read(file: policy.File, buf: []u8, out_got: *u32) u16 {
+        return fs_abi.ra8_fs_read(@ptrCast(file), buf.ptr, @intCast(buf.len), out_got);
     }
     fn ra8_fs_close(file: policy.File) u16 {
         return fs_abi.ra8_fs_close(@ptrCast(file));
     }
-    fn ra8_fs_write_file(handle: *anyopaque, path: [*:0]const u8, data: [*]const u8, len: u32) u16 {
-        return fs_abi.ra8_fs_write_file(handle, path, data, len);
+    fn ra8_fs_write_file(handle: *anyopaque, path: [:0]const u8, data: []const u8) u16 {
+        return fs_abi.ra8_fs_write_file(handle, path.ptr, data.ptr, @intCast(data.len));
     }
 
     /// `k_ra8_fs_mode_read`.
     const mode_read: u8 = 0;
 
-    fn openRead(ctx: ?*anyopaque, name: [*:0]const u8, out_file: *?policy.File) u16 {
+    fn openRead(ctx: ?*anyopaque, name: [:0]const u8, out_file: *?policy.File) u16 {
         const handle = ctx orelse return err.null_ptr;
         return ra8_fs_open(handle, name, mode_read, out_file);
     }
 
-    fn writeFile(ctx: ?*anyopaque, name: [*:0]const u8, data: [*]const u8, len: u32) u16 {
+    fn writeFile(ctx: ?*anyopaque, name: [:0]const u8, data: []const u8) u16 {
         const handle = ctx orelse return err.null_ptr;
-        return ra8_fs_write_file(handle, name, data, len);
+        return ra8_fs_write_file(handle, name, data);
     }
 
-    fn read(ctx: ?*anyopaque, file: policy.File, buf: [*]u8, cap: u32, out_got: *u32) u16 {
+    fn read(ctx: ?*anyopaque, file: policy.File, buf: []u8, out_got: *u32) u16 {
         _ = ctx;
-        return ra8_fs_read(file, buf, cap, out_got);
+        return ra8_fs_read(file, buf, out_got);
     }
 
     fn close(ctx: ?*anyopaque, file: policy.File) u16 {
@@ -115,13 +115,13 @@ pub export fn ra8_sdfont_load(
     var status = policy.openOrProvision(
         fs,
         policy.resolveName(config.filename),
-        .{ .data = config.provision_blob, .len = config.provision_len },
+        .{ .data = if (config.provision_blob) |blob| blob[0..config.provision_len] else null },
         &file,
         &source,
     );
     if (status == err.ok) {
         const opened = file orelse return err.null_ptr;
-        status = policy.readFont(fs, opened, storage, cap, length);
+        status = policy.readFont(fs, opened, storage[0..cap], length);
     }
     if (status != err.ok) {
         return status;

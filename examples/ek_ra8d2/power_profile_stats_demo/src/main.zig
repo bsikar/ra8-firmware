@@ -69,8 +69,8 @@ extern fn fw_power_profile_reset_stats() callconv(.c) u16;
 var s_probe = PpProbe{};
 var s_uart: IoStream = .{ .iface = null, .ctx = null };
 
-fn internalPrint(text: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
+fn internalPrint(text: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text.ptr);
 }
 
 fn internalNowUs(ctx: ?*anyopaque) callconv(.c) u64 {

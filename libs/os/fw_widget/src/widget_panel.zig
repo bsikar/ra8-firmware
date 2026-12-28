@@ -56,7 +56,7 @@ pub const layout = struct {
     pub const container_nodes: u32 = 1;
 };
 
-const tag: [*:0]const u8 = "fw_widget_panel";
+const tag = "fw_widget_panel";
 
 /// Caller-owned container descriptor (`fw_widget_panel_t`).
 pub const Panel = extern struct {

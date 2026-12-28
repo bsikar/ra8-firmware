@@ -175,9 +175,9 @@ inline fn _tx_thread_sleep(timer_ticks: u32) u32 {
 
 var s_usbx_pool: [k_sdmsc_usbx_pool_bytes]u8 = @splat(0);
 
-const k_msc_vendor_id: [*:0]const u8 = "RA8D2   ";
-const k_msc_product_id: [*:0]const u8 = "SDCARD LIVE RW  ";
-const k_msc_product_rev: [*:0]const u8 = "0001";
+const k_msc_vendor_id = "RA8D2   ";
+const k_msc_product_id = "SDCARD LIVE RW  ";
+const k_msc_product_rev = "0001";
 
 var s_dbg_dev_step: u32 = 0;
 var s_dbg_dev_err: u32 = 0;

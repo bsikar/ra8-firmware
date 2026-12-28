@@ -67,7 +67,7 @@ const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_warn = log.emitWarn;
 const ra8_log_emit_error_val = log.emitErrorVal;
 
-const tag: [*:0]const u8 = "DEVCFG";
+const tag = "DEVCFG";
 
 comptime {
     if (@sizeOf(CfgError) != 2) @compileError("ra8_err_t width");

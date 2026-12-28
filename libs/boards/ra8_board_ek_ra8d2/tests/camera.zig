@@ -20,7 +20,7 @@ const Err = struct {
 var routed_pins: [16]u16 = undefined;
 var routed: usize = 0;
 var routed_psel: u32 = 0xFFFF;
-var routed_owner: [*:0]const u8 = "";
+var routed_owner: []const u8 = "";
 var route_fail_at: usize = 0xFF;
 
 var gpio_init_pin: u16 = 0;
@@ -64,7 +64,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     routed_pins[routed] = pin;
     routed += 1;
     routed_psel = psel;
-    routed_owner = owner;
+    routed_owner = std.mem.span(owner);
     return Err.ok;
 }
 
@@ -172,7 +172,7 @@ test "every CEU pin is routed, in map order, to the CEU function" {
     };
     try std.testing.expectEqualSlices(u16, &want, routed_pins[0..routed]);
     try std.testing.expectEqual(0x0F, routed_psel);
-    try std.testing.expectEqualStrings("board.camera.ceu", std.mem.span(routed_owner));
+    try std.testing.expectEqualStrings("board.camera.ceu", routed_owner);
 }
 
 test "routing stops at the pin that actually clashed" {

@@ -95,8 +95,8 @@ const ra8_board_uart_console_flush = board.console.flush;
 inline fn ra8_io_log_attach(s: *IoStream) u16 {
     return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
-inline fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) u16 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str);
+inline fn ra8_io_stream_puts(s: *IoStream, str: [:0]const u8) u16 {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str.ptr);
 }
 const ra8_flash_init = hal.abi.ra8_flash_init;
 const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
@@ -117,7 +117,7 @@ var s_bd: IoBlockdev = .{};
 var s_mstate: IoBlockdevMramState = .{};
 var s_uart: IoStream = .{};
 
-fn demoPrint(msg: [*:0]const u8) void {
+fn demoPrint(msg: [:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, msg);
 }
 

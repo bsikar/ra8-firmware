@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "NSCDRW";
+const s_tag = "NSCDRW";
 const k_nsc_drw_poll_budget: u32 = 1_000_000;
 const k_nsc_drw_max_dim_px: u16 = 1024;
 const k_nsc_drw_align_mask: usize = 3;

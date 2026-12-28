@@ -7,10 +7,10 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_hw_timeout: ra8_err_t = 0x0203;
-const k_ra8_err_hw_error: ra8_err_t = 0x0204;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_hw_timeout: Ra8Err = 0x0203;
+const k_ra8_err_hw_error: Ra8Err = 0x0204;
 
 const k_dtc_coh_baud: u32 = 115200;
 const k_dtc_coh_buf_words: usize = 256;
@@ -106,7 +106,7 @@ fn dtc_coh_program_ti() void {
     s_dtc_vt[s_dtc_slot] = @intCast(@intFromPtr(&s_dtc_ti));
 }
 
-fn dtc_coh_arm_slot() ra8_err_t {
+fn dtc_coh_arm_slot() Ra8Err {
     const slot_reg = ra8_icu_ielsr(s_dtc_slot) orelse return k_ra8_err_hw_error;
     slot_reg.* |= k_ra8_ielsr_dtce_mask;
     return k_ra8_ok;
@@ -119,7 +119,7 @@ fn dtc_coh_verify() u8 {
     return 1;
 }
 
-fn dtc_coh_run_once(out_ok: *u8) ra8_err_t {
+fn dtc_coh_run_once(out_ok: *u8) Ra8Err {
     out_ok.* = 0;
     if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&s_src, @intCast(@sizeOf(@TypeOf(s_src)))) != k_ra8_ok) {
         return k_ra8_err_hw_error;

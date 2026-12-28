@@ -14,29 +14,29 @@ const k_ra8_err_out_of_range: u16 = 520;
 const k_ra8_err_checksum_mismatch: u16 = 1282;
 const k_ra8_sdhi_bus_width_4bit: u8 = 4;
 
-const ra8_err_t = u16;
-const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const ra8_sdcard_cfg_t = extern struct { instance: u8 = 0, bus_width: u8 = 0 };
+const Ra8Err = u16;
+const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
+const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const Ra8SdcardCfg = extern struct { instance: u8 = 0, bus_width: u8 = 0 };
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-inline fn ra8_board_sdhi_pins_init() ra8_err_t {
+inline fn ra8_board_sdhi_pins_init() Ra8Err {
     return board.pins.sdhiInit();
 }
 const ra8_sdcard_init = hal.abi.ra8_sdcard_init;
 const ra8_sdcard_get_capacity = hal.abi.ra8_sdcard_get_capacity;
 const ra8_sdcard_write_blocks = hal.abi.ra8_sdcard_write_blocks;
 const ra8_sdcard_read_blocks = hal.abi.ra8_sdcard_read_blocks;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return board.console.write(data[0..len]);
 }
-inline fn ra8_board_uart_console_flush() ra8_err_t {
+inline fn ra8_board_uart_console_flush() Ra8Err {
     return board.console.flush();
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
@@ -61,7 +61,7 @@ fn fillPayload() void {
     }
 }
 
-fn roundtrip() ra8_err_t {
+fn roundtrip() Ra8Err {
     var blocks: u32 = 0;
     var err = ra8_sdcard_get_capacity(&blocks);
     if (err != k_ra8_ok) return err;
@@ -78,14 +78,14 @@ fn roundtrip() ra8_err_t {
 }
 
 pub fn main() void {
-    const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_uart_baud };
-    var bout = ra8_board_bringup_out_t{};
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_uart_baud };
+    var bout = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
     if (ra8_board_sdhi_pins_init() != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
     ra8_log_init();
     puts("ra8_sdhi_card_demo: boot\r\n");
-    const cfg = ra8_sdcard_cfg_t{ .instance = k_instance, .bus_width = k_ra8_sdhi_bus_width_4bit };
+    const cfg = Ra8SdcardCfg{ .instance = k_instance, .bus_width = k_ra8_sdhi_bus_width_4bit };
     if (ra8_sdcard_init(&cfg) != k_ra8_ok) {
         puts("ra8_sdhi_card_demo: FAIL init\r\n");
         panicHalt();

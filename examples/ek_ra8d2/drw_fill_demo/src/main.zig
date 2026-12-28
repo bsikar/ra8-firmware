@@ -2,8 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_ra8_drw_writefmt_argb8888: u8 = 2;
 
@@ -17,7 +17,7 @@ const k_drw_demo_rect_xy: i16 = 8;
 const k_drw_demo_rect_wh: u16 = 16;
 const k_drw_demo_center: u16 = 16;
 
-const ra8_drw_config_t = extern struct {
+const Ra8DrwConfig = extern struct {
     framebuffer_addr: usize,
     pitch_px: u16,
     format: u8,
@@ -25,7 +25,7 @@ const ra8_drw_config_t = extern struct {
     enable_buffered_writes: bool,
 };
 
-const ra8_drw_rect_t = extern struct {
+const Ra8DrwRect = extern struct {
     x: i16,
     y: i16,
     width_px: u16,
@@ -33,7 +33,7 @@ const ra8_drw_rect_t = extern struct {
     color_argb8888: u32,
 };
 
-extern fn ra8_drw_get_hwrevision(out_rev: *u32) callconv(.c) ra8_err_t;
+extern fn ra8_drw_get_hwrevision(out_rev: *u32) callconv(.c) Ra8Err;
 
 const k_drw_demo_ok_msg = "drw: fill match=Y\r\n";
 const k_drw_demo_bad_msg = "drw: fill match=N\r\n";
@@ -66,8 +66,8 @@ fn drw_demo_setup_or_halt() void {
     }
 }
 
-fn drw_demo_configure() ra8_err_t {
-    const cfg = ra8_drw_config_t{
+fn drw_demo_configure() Ra8Err {
+    const cfg = Ra8DrwConfig{
         .framebuffer_addr = @intFromPtr(&g_drw_fb[0]),
         .pitch_px = k_drw_demo_fb_dim,
         .format = k_ra8_drw_writefmt_argb8888,
@@ -81,11 +81,11 @@ fn drw_demo_configure() ra8_err_t {
     return hal.abi.ra8_drw_init(&cfg);
 }
 
-fn drw_demo_fill_and_check(out_ok: *u8) ra8_err_t {
+fn drw_demo_fill_and_check(out_ok: *u8) Ra8Err {
     for (0..g_drw_fb.len) |i| {
         g_drw_fb[i] = 0;
     }
-    const rect = ra8_drw_rect_t{
+    const rect = Ra8DrwRect{
         .x = k_drw_demo_rect_xy,
         .y = k_drw_demo_rect_xy,
         .width_px = k_drw_demo_rect_wh,

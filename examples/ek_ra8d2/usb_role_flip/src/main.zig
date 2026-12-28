@@ -13,9 +13,9 @@ comptime {
     _ = steps;
 }
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
-const k_ra8_err_invalid_state: ra8_err_t = 260;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
+const k_ra8_err_invalid_state: Ra8Err = 260;
 
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_led2: u8 = 1;
@@ -38,18 +38,18 @@ const k_phase_pass: u32 = 5;
 const k_flip_baud: u32 = 115200;
 const k_flip_settle_ms: u32 = 50;
 
-const ra8_board_bringup_cfg_t = extern struct {
+const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
     leds_mask: u32 = 0,
     enable_interrupts: bool = false,
 };
 
-const ra8_board_bringup_out_t = extern struct {
+const Ra8BoardBringupOut = extern struct {
     cpuclk0_hz: u32 = 0,
     pclka_hz: u32 = 0,
 };
 
-const ra8_usb_desc_device_t = extern struct {
+const Ra8UsbDescDevice = extern struct {
     vid: u16 = 0,
     pid: u16 = 0,
     bcd_device: u16 = 0,
@@ -62,7 +62,7 @@ const ra8_usb_desc_device_t = extern struct {
     remote_wakeup: bool = false,
 };
 
-const ra8_usb_desc_dfu_t = extern struct {
+const Ra8UsbDescDfu = extern struct {
     can_download: bool = false,
     can_upload: bool = false,
     manifestation_tolerant: bool = false,
@@ -73,7 +73,7 @@ const ra8_usb_desc_dfu_t = extern struct {
     bcd_dfu: u16 = 0,
 };
 
-const ra8_usb_desc_cdc_acm_t = extern struct {
+const Ra8UsbDescCdcAcm = extern struct {
     notify_ep: u8 = 0,
     notify_bytes: u16 = 0,
     notify_interval_ms: u8 = 0,
@@ -83,7 +83,7 @@ const ra8_usb_desc_cdc_acm_t = extern struct {
     high_speed: bool = false,
 };
 
-const ra8_usb_desc_hid_t = extern struct {
+const Ra8UsbDescHid = extern struct {
     in_ep: u8 = 0,
     data_bytes: u16 = 0,
     poll_interval_ms: u8 = 0,
@@ -92,32 +92,32 @@ const ra8_usb_desc_hid_t = extern struct {
     protocol: u8 = 0,
 };
 
-const ra8_usb_desc_msc_t = extern struct {
+const Ra8UsbDescMsc = extern struct {
     in_ep: u8 = 0,
     out_ep: u8 = 0,
     data_bytes: u16 = 0,
     high_speed: bool = false,
 };
 
-const ra8_usb_class_payload_t = extern union {
-    cdc_acm: ra8_usb_desc_cdc_acm_t,
-    hid: ra8_usb_desc_hid_t,
-    msc: ra8_usb_desc_msc_t,
-    dfu: ra8_usb_desc_dfu_t,
+const Ra8UsbClassPayload = extern union {
+    cdc_acm: Ra8UsbDescCdcAcm,
+    hid: Ra8UsbDescHid,
+    msc: Ra8UsbDescMsc,
+    dfu: Ra8UsbDescDfu,
 };
 
-const ra8_usb_class_t = extern struct {
+const Ra8UsbClass = extern struct {
     kind: u8 = 0,
-    payload: ra8_usb_class_payload_t = .{ .dfu = .{} },
+    payload: Ra8UsbClassPayload = .{ .dfu = .{} },
 };
 
-const ra8_usb_device_cfg_t = extern struct {
-    desc: ?*const ra8_usb_desc_device_t = null,
-    classes: ?[*]const ra8_usb_class_t = null,
+const Ra8UsbDeviceCfg = extern struct {
+    desc: ?*const Ra8UsbDescDevice = null,
+    classes: ?[*]const Ra8UsbClass = null,
     class_count: u8 = 0,
 };
 
-const ra8_usb_device_frameworks_t = extern struct {
+const Ra8UsbDeviceFrameworks = extern struct {
     device: ?[*]u8 = null,
     device_cap: u32 = 0,
     device_len: u32 = 0,
@@ -130,19 +130,19 @@ const ra8_usb_device_frameworks_t = extern struct {
 };
 
 comptime {
-    if (@sizeOf(ra8_usb_desc_device_t) != 28) @compileError("dev desc size mismatch");
-    if (@sizeOf(ra8_usb_desc_dfu_t) != 12) @compileError("dfu desc size mismatch");
-    if (@sizeOf(ra8_usb_class_t) != 14) @compileError("usb class size mismatch");
-    if (@sizeOf(ra8_usb_device_frameworks_t) != 36) @compileError("usb fw size mismatch");
+    if (@sizeOf(Ra8UsbDescDevice) != 28) @compileError("dev desc size mismatch");
+    if (@sizeOf(Ra8UsbDescDfu) != 12) @compileError("dfu desc size mismatch");
+    if (@sizeOf(Ra8UsbClass) != 14) @compileError("usb class size mismatch");
+    if (@sizeOf(Ra8UsbDeviceFrameworks) != 36) @compileError("usb fw size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-inline fn ra8_board_led_on(led: u8) ra8_err_t {
+inline fn ra8_board_led_on(led: u8) Ra8Err {
     return board.leds.on(led);
 }
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return board.console.write(data[0..len]);
 }
 const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
@@ -160,7 +160,7 @@ var s_langid_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var s_dbg_flip_state: u32 = k_phase_boot;
 var s_dbg_pass_count: u32 = 0;
 
-const k_flip_usb_dev = ra8_usb_desc_device_t{
+const k_flip_usb_dev = Ra8UsbDescDevice{
     .vid = 0x1209,
     .pid = 0x0001,
     .bcd_device = 0x0100,
@@ -169,24 +169,24 @@ const k_flip_usb_dev = ra8_usb_desc_device_t{
     .serial = "1",
 };
 
-const k_flip_usb_dfu = ra8_usb_desc_dfu_t{
+const k_flip_usb_dfu = Ra8UsbDescDfu{
     .can_download = true,
     .transfer_bytes = 64,
     .detach_timeout_ms = 1000,
     .bcd_dfu = 0x0110,
 };
 
-fn flipInitUsbxStack() ra8_err_t {
-    const function = ra8_usb_class_t{
+fn flipInitUsbxStack() Ra8Err {
+    const function = Ra8UsbClass{
         .kind = k_ra8_usb_class_dfu,
         .payload = .{ .dfu = k_flip_usb_dfu },
     };
-    const cfg = ra8_usb_device_cfg_t{
+    const cfg = Ra8UsbDeviceCfg{
         .desc = &k_flip_usb_dev,
         .classes = @ptrCast(&function),
         .class_count = 1,
     };
-    var fw = ra8_usb_device_frameworks_t{
+    var fw = Ra8UsbDeviceFrameworks{
         .device = &s_device_framework,
         .device_cap = @intCast(s_device_framework.len),
         .strings = &s_string_framework,
@@ -228,11 +228,11 @@ fn flipPanicHalt() noreturn {
 }
 
 fn flipSetupOrHalt() void {
-    const bringup_cfg = ra8_board_bringup_cfg_t{
+    const bringup_cfg = Ra8BoardBringupCfg{
         .console_baud = k_flip_baud,
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
-    var bringup_out = ra8_board_bringup_out_t{};
+    var bringup_out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) flipPanicHalt();
     if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) flipPanicHalt();
     if (ra8_cgc_usbhs_pll_enable() != k_ra8_ok) flipPanicHalt();
@@ -243,7 +243,7 @@ fn setFlipState(v: u32) void {
     @as(*volatile u32, &s_dbg_flip_state).* = v;
 }
 
-fn flipExecuteLadder() ra8_err_t {
+fn flipExecuteLadder() Ra8Err {
     setFlipState(k_phase_cfg_a);
     var err = steps.usb_role_flip_setup_cfg_a();
     if (err != k_ra8_ok) return err;

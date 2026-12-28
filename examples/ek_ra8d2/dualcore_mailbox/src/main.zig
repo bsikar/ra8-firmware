@@ -2,8 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_dualcore_mailbox_hil_baud: u32 = 115200;
 const k_dualcore_mailbox_addr: usize = 0x22100000;
@@ -14,7 +14,7 @@ const k_dualcore_poll_budget: u32 = 20000000;
 const k_m85_demo_rounds: u32 = 6;
 const k_m85_heartbeat_nop: u32 = 4000000;
 
-const dualcore_mailbox_t = extern struct {
+const DualcoreMailbox = extern struct {
     request_seq: u32,
     reply_seq: u32,
     request: u32,
@@ -28,7 +28,7 @@ extern var g_ra8_ls_cpu1_stack_top: u32;
 
 const k_dualcore_mailbox_pass_banner = "dualcore_mailbox: 6 rounds PASS\r\n";
 
-fn dualcore_mailbox() *volatile dualcore_mailbox_t {
+fn dualcore_mailbox() *volatile DualcoreMailbox {
     return @ptrFromInt(k_dualcore_mailbox_addr);
 }
 
@@ -43,7 +43,7 @@ fn dualcore_mailbox_hil_emit_pass() void {
     _ = board.console.flush();
 }
 
-fn wait_for_reply(mb: *const volatile dualcore_mailbox_t, target: u32) bool {
+fn wait_for_reply(mb: *const volatile DualcoreMailbox, target: u32) bool {
     var i: u32 = 0;
     while (i < k_dualcore_poll_budget) : (i += 1) {
         if (mb.reply_seq == target) return true;
@@ -51,7 +51,7 @@ fn wait_for_reply(mb: *const volatile dualcore_mailbox_t, target: u32) bool {
     return false;
 }
 
-fn wait_for_m33_boot(mb: *const volatile dualcore_mailbox_t) bool {
+fn wait_for_m33_boot(mb: *const volatile DualcoreMailbox) bool {
     var i: u32 = 0;
     while (i < k_dualcore_poll_budget) : (i += 1) {
         if (mb.m33_signature == k_dualcore_m33_signature) return true;
@@ -59,7 +59,7 @@ fn wait_for_m33_boot(mb: *const volatile dualcore_mailbox_t) bool {
     return false;
 }
 
-fn ping_once(mb: *volatile dualcore_mailbox_t, seq: u32) bool {
+fn ping_once(mb: *volatile DualcoreMailbox, seq: u32) bool {
     mb.request = seq;
     asm volatile ("dsb" ::: .{ .memory = true });
     mb.request_seq = seq;
@@ -68,7 +68,7 @@ fn ping_once(mb: *volatile dualcore_mailbox_t, seq: u32) bool {
     return mb.reply == expected;
 }
 
-fn do_round(mb: *volatile dualcore_mailbox_t, seq: u32) bool {
+fn do_round(mb: *volatile DualcoreMailbox, seq: u32) bool {
     core.log.emitInfoVal("M85", "  -> sent operand to M33", seq);
     if (!ping_once(mb, seq)) {
         core.log.emitInfo("M85", "  !! M33 reply missing or wrong");
@@ -78,7 +78,7 @@ fn do_round(mb: *volatile dualcore_mailbox_t, seq: u32) bool {
     return true;
 }
 
-fn zero_mailbox(mb: *volatile dualcore_mailbox_t) void {
+fn zero_mailbox(mb: *volatile DualcoreMailbox) void {
     mb.request_seq = 0;
     mb.reply_seq = 0;
     mb.request = 0;
@@ -88,7 +88,7 @@ fn zero_mailbox(mb: *volatile dualcore_mailbox_t) void {
     asm volatile ("dsb" ::: .{ .memory = true });
 }
 
-fn heartbeat_loop(mb: *volatile dualcore_mailbox_t, seq0: u32) noreturn {
+fn heartbeat_loop(mb: *volatile DualcoreMailbox, seq0: u32) noreturn {
     var seq = seq0;
     while (true) {
         var d: u32 = 0;

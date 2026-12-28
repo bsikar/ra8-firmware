@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Pure-Zig ABI test for `libs/security/ra8_dfu` linking `libra8_dfu.a`.
-//! Exercises `Err.from` across named HAL codes, valid out-of-subset `ra8_err_t`
+//! Exercises `Err.from` across named HAL codes, valid out-of-subset `Ra8Err`
 //! codes, and unknown raw codes.
 
 const std = @import("std");
@@ -11,7 +11,7 @@ const ra8_hal = @import("ra8_hal");
 const dfu_host = @import("ra8_dfu_host");
 
 const err_code = fw_core.err;
-const ra8_err_t = err_code.ra8_err_t;
+const Ra8Err = err_code.ra8_err_t;
 const usb = ra8_hal.usb;
 
 fn ra8_dfu_host_run(host_speed: u8, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) u16 {
@@ -30,8 +30,8 @@ const test_line_j: u16 = 1;
 const test_max_usb_addr: u8 = 127;
 
 const DfuHostMock = struct {
-    init_err: ra8_err_t = err_code.k_ra8_ok,
-    xfer_err: ra8_err_t = err_code.k_ra8_ok,
+    init_err: Ra8Err = err_code.k_ra8_ok,
+    xfer_err: Ra8Err = err_code.k_ra8_ok,
     last_speed: u8 = usb.speed_fs,
     init_calls: u32 = 0,
     deinit_calls: u32 = 0,
@@ -44,29 +44,29 @@ fn resetMock() void {
     s_mock = .{};
 }
 
-export fn ra8_usb_host_init(speed: u8) callconv(.c) ra8_err_t {
+export fn ra8_usb_host_init(speed: u8) callconv(.c) Ra8Err {
     s_mock.last_speed = speed;
     s_mock.init_calls += 1;
     return s_mock.init_err;
 }
 
-export fn ra8_usb_host_deinit(speed: u8) callconv(.c) ra8_err_t {
+export fn ra8_usb_host_deinit(speed: u8) callconv(.c) Ra8Err {
     s_mock.last_speed = speed;
     s_mock.deinit_calls += 1;
     return err_code.k_ra8_ok;
 }
 
-export fn ra8_usb_host_bus_reset(speed: u8, _: bool) callconv(.c) ra8_err_t {
+export fn ra8_usb_host_bus_reset(speed: u8, _: bool) callconv(.c) Ra8Err {
     s_mock.last_speed = speed;
     return err_code.k_ra8_ok;
 }
 
-export fn ra8_usb_host_set_uact(speed: u8, _: bool) callconv(.c) ra8_err_t {
+export fn ra8_usb_host_set_uact(speed: u8, _: bool) callconv(.c) Ra8Err {
     s_mock.last_speed = speed;
     return err_code.k_ra8_ok;
 }
 
-export fn ra8_usb_host_set_target(speed: u8, dev_addr: u8) callconv(.c) ra8_err_t {
+export fn ra8_usb_host_set_target(speed: u8, dev_addr: u8) callconv(.c) Ra8Err {
     s_mock.last_speed = speed;
     return if (dev_addr <= test_max_usb_addr) err_code.k_ra8_ok else err_code.k_ra8_err_invalid_arg;
 }
@@ -82,7 +82,7 @@ export fn ra8_usb_host_control_xfer(
     data: ?[*]u8,
     data_len: u16,
     out_received: ?*u16,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     s_mock.last_speed = speed;
     if (setup == null) return err_code.k_ra8_err_null_ptr;
     if (data) |buf| {

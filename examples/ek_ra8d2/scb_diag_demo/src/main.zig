@@ -11,15 +11,15 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
 
-const ra8_err_t = u16;
-const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const ra8_scb_fault_status_t = extern struct { cfsr: u32 = 0, hfsr: u32 = 0, dfsr: u32 = 0, mmfar: u32 = 0, bfar: u32 = 0, afsr: u32 = 0, sfsr: u32 = 0, sfar: u32 = 0 };
+const Ra8Err = u16;
+const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
+const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const Ra8ScbFaultStatus = extern struct { cfsr: u32 = 0, hfsr: u32 = 0, dfsr: u32 = 0, mmfar: u32 = 0, bfar: u32 = 0, afsr: u32 = 0, sfsr: u32 = 0, sfar: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 const ra8_board_led_toggle = board.leds.toggle;
@@ -28,7 +28,7 @@ const ra8_delay_ms = core.time.delayMs;
 extern fn ra8_scb_trace_enable() callconv(.c) void;
 extern fn ra8_scb_trace_enabled() callconv(.c) bool;
 extern fn ra8_scb_get_vtor() callconv(.c) usize;
-extern fn ra8_scb_read_fault_status(out: *ra8_scb_fault_status_t) callconv(.c) i32;
+extern fn ra8_scb_read_fault_status(out: *Ra8ScbFaultStatus) callconv(.c) i32;
 
 fn writeStr(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -55,7 +55,7 @@ fn probeAndReport() bool {
     writeStr("scb: trace=");
     writeHex32(if (ra8_scb_trace_enabled()) 1 else 0);
     writeStr("\r\n");
-    var fs = ra8_scb_fault_status_t{};
+    var fs = Ra8ScbFaultStatus{};
     const err = ra8_scb_read_fault_status(&fs);
     writeStr("scb: cfsr=");
     writeHex32(fs.cfsr);
@@ -81,8 +81,8 @@ fn probeAndReport() bool {
 }
 
 pub fn main() void {
-    const cfg = ra8_board_bringup_cfg_t{ .console_baud = k_baud, .leds_mask = k_ra8_board_bringup_led1 };
-    var out = ra8_board_bringup_out_t{};
+    const cfg = Ra8BoardBringupCfg{ .console_baud = k_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");
     ra8_isr_globals_enable();
     while (true) {

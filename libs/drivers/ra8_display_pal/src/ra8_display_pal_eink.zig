@@ -12,7 +12,7 @@ const core = implementation.core;
 const Waveform = implementation.Waveform;
 const PixelFormat = implementation.PixelFormat;
 
-const tag: [*:0]const u8 = "ra8_display_pal_eink";
+const tag = "ra8_display_pal_eink";
 
 // C the backend leans on
 

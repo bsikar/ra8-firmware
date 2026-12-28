@@ -26,8 +26,8 @@ const prng_mul: u32 = 1664525;
 const prng_add: u32 = 1013904223;
 const prng_byte_shift: u5 = 16;
 
-const dir_path: [*:0]const u8 = "sd:/LOGS";
-const file_path: [*:0]const u8 = "sd:/LOGS/A.TXT";
+const dir_path = "sd:/LOGS";
+const file_path = "sd:/LOGS/A.TXT";
 
 const Blockdev = extern struct {
     iface: ?*const anyopaque = null,
@@ -56,25 +56,25 @@ const ListdirCb = *const fn (
 ) callconv(.c) void;
 
 const ra8_board_uart_console_write = board.abi.ra8_board_uart_console_write;
-inline fn ra8_io_vfs_init() c_int {
+inline fn ra8_io_vfs_init() i32 {
     return @intCast(io.abi.ra8_io_vfs_init());
 }
-inline fn ra8_io_blockdev_sdhi_init(bd: ?*Blockdev) c_int {
+inline fn ra8_io_blockdev_sdhi_init(bd: ?*Blockdev) i32 {
     return @intCast(io.abi.ra8_io_blockdev_sdhi_init(@ptrCast(bd)));
 }
-inline fn ra8_io_blockdev_as_fs_backend(bd: ?*const Blockdev, out: ?*FsBackend) c_int {
+inline fn ra8_io_blockdev_as_fs_backend(bd: ?*const Blockdev, out: ?*FsBackend) i32 {
     return @intCast(io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(bd), out));
 }
-inline fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*anyopaque) c_int {
+inline fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*anyopaque) i32 {
     return @intCast(io.abi.ra8_io_vfs_mount(name, mount));
 }
-inline fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) c_int {
+inline fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) i32 {
     return @intCast(io.abi.ra8_io_vfs_listdir(path, @ptrCast(cb), ctx));
 }
-inline fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) c_int {
+inline fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) i32 {
     return @intCast(io.abi.ra8_io_vfs_mkdir(path));
 }
-inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) c_int {
+inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) i32 {
     return @intCast(io.abi.ra8_io_vfs_open(path, mode, out_file));
 }
 inline fn ra8_fs_format(backend: ?*const FsBackend, opts: ?*const FormatOpts) u16 {
@@ -98,7 +98,7 @@ var s_readback: [payload_bytes]u8 = undefined;
 var s_bd: Blockdev = .{};
 var s_be: FsBackend = .{};
 
-fn ioErr(rc: c_int) u16 {
+fn ioErr(rc: i32) u16 {
     if (rc < 0 or rc > 0xFFFF) return err_fail;
     return @intCast(rc);
 }

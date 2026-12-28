@@ -31,7 +31,7 @@ pub const Ov5640Error = enum(u16) {
 const ok: u16 = @backingInt(Ov5640Error.ok);
 
 /// Component tag on this library's log lines, matching the C's call sites.
-const tag: [*:0]const u8 = "ov5640";
+const tag = "ov5640";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
@@ -88,8 +88,8 @@ comptime {
 }
 
 /// Log a rejected `nullptr` argument with the same tag and message the C emitted.
-fn logNull(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn logNull(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return @backingInt(Ov5640Error.null_ptr);
 }
 

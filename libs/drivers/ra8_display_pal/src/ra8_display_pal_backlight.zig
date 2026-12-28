@@ -7,8 +7,8 @@
 const impl = @import("internal/backlight.zig");
 const std = @import("std");
 
-const tag_backlight: [*:0]const u8 = "display.backlight";
-const tag_policy: [*:0]const u8 = "display.backlight_policy";
+const tag_backlight = "display.backlight";
+const tag_policy = "display.backlight_policy";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
@@ -72,8 +72,8 @@ comptime {
     std.debug.assert(@offsetOf(BacklightCfg, "mode") == ptr_bytes * 3 + 4);
 }
 
-fn nullPtr(tag: [*:0]const u8, message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn nullPtr(tag: [:0]const u8, message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag.ptr, message.ptr);
     return impl.err_null_ptr;
 }
 

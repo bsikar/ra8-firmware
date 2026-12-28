@@ -43,7 +43,7 @@ pub const paging = struct {
     pub const halves: i32 = 2;
 };
 
-const tag: [*:0]const u8 = "fw_widget_reflow_view";
+const tag = "fw_widget_reflow_view";
 
 /// Injected reflow-engine seam (`fw_widget_reflow_ops_t`).
 ///

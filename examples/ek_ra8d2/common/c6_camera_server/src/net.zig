@@ -23,11 +23,11 @@ var s_arp_cache: [c.k_c6_cam_net_arp_bytes]u8 align(4) = @splat(0);
 var s_http_socket: c.NX_TCP_SOCKET = std.mem.zeroes(c.NX_TCP_SOCKET);
 var s_socket_name = "c6_cam_http".*;
 
-var s_ipif: c.ra8_ipif_t = std.mem.zeroes(c.ra8_ipif_t);
-var s_bind: c.ra8_ipif_wifi_t = std.mem.zeroes(c.ra8_ipif_wifi_t);
+var s_ipif: c.Ra8Ipif = std.mem.zeroes(c.Ra8Ipif);
+var s_bind: c.Ra8IpifWifi = std.mem.zeroes(c.Ra8IpifWifi);
 
-const k_c6_cam_ipif_cfg: c.ra8_ipif_cfg_t = blk: {
-    var cfg = std.mem.zeroes(c.ra8_ipif_cfg_t);
+const k_c6_cam_ipif_cfg: c.Ra8IpifCfg = blk: {
+    var cfg = std.mem.zeroes(c.Ra8IpifCfg);
     cfg.name = "c6_cam";
     cfg.driver = null;
     cfg.pool_mem = &s_pool_mem;
@@ -44,14 +44,14 @@ const k_c6_cam_ipif_cfg: c.ra8_ipif_cfg_t = blk: {
 };
 
 pub export fn c6_cam_net_up(
-    link_opt: ?*c.fw_c6link_t,
-    mac_opt: ?*const c.fw_c6link_mac_t,
-    out_opt: ?*c.c6_cam_lease_t,
-) callconv(.c) c.ra8_err_t {
+    link_opt: ?*c.FwC6link,
+    mac_opt: ?*const c.FwC6linkMac,
+    out_opt: ?*c.C6CamLease,
+) callconv(.c) c.Ra8Err {
     const link = link_opt orelse return c.k_ra8_err_null_ptr;
     const mac = mac_opt orelse return c.k_ra8_err_null_ptr;
     const out = out_opt orelse return c.k_ra8_err_null_ptr;
-    out.* = std.mem.zeroes(c.c6_cam_lease_t);
+    out.* = std.mem.zeroes(c.C6CamLease);
 
     _ = c.ra8_ipif_down(&s_ipif);
 
@@ -61,10 +61,10 @@ pub export fn c6_cam_net_up(
         .link = link,
     };
 
-    var station = std.mem.zeroes(c.fw_wifi_mac_t);
+    var station = std.mem.zeroes(c.FwWifiMac);
     @memcpy(&station.octet, &mac.octet);
 
-    var lease = std.mem.zeroes(c.fw_wifi_lease_t);
+    var lease = std.mem.zeroes(c.FwWifiLease);
     const err = c.ra8_ipif_wifi_bind(&s_bind, &station, &lease);
     if (err != c.k_ra8_ok) return err;
 
@@ -121,7 +121,7 @@ fn httpResponse(
     return status;
 }
 
-fn emitCaptureTiming(prefix: []const u8, jpeg_bytes: u32, timing: c.c6_cam_frame_timing_t) void {
+fn emitCaptureTiming(prefix: []const u8, jpeg_bytes: u32, timing: c.C6CamFrameTiming) void {
     console.putsSlice(prefix);
     console.putU32(jpeg_bytes);
     console.puts(" capture_ms=");
@@ -139,7 +139,7 @@ fn httpStream() c.UINT {
     while (frame_index < c.k_c6_cam_stream_frames and status == c.NX_SUCCESS) : (frame_index += 1) {
         var jpeg_ptr: ?[*]const u8 = null;
         var jpeg_bytes: u32 = 0;
-        var timing = std.mem.zeroes(c.c6_cam_frame_timing_t);
+        var timing = std.mem.zeroes(c.C6CamFrameTiming);
         const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
         if (err != c.k_ra8_ok) {
             c.c6_cam_camera_report_last_error();
@@ -165,7 +165,7 @@ fn httpStream() c.UINT {
 fn httpFrame() void {
     var jpeg_ptr: ?[*]const u8 = null;
     var jpeg_bytes: u32 = 0;
-    var timing = std.mem.zeroes(c.c6_cam_frame_timing_t);
+    var timing = std.mem.zeroes(c.C6CamFrameTiming);
     const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
     if (err == c.k_ra8_ok) {
         const jpeg_slice = if (jpeg_ptr) |p| p[0..jpeg_bytes] else &[_]u8{};

@@ -6,10 +6,10 @@
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "NSCETH";
+const s_tag = "NSCETH";
 
-inline fn nullErr(msg: [*:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg);
+inline fn nullErr(msg: [:0]const u8) abi.Err {
+    abi.ra8_log_emit_error(s_tag, msg.ptr);
     return abi.k_ra8_err_null_ptr;
 }
 const k_ra8_nsc_eth_frame_max: u16 = 1518;

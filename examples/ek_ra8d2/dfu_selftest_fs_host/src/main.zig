@@ -3,16 +3,16 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_invalid_arg: ra8_err_t = core.err.invalid_arg;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_invalid_arg: Ra8Err = core.err.invalid_arg;
 
-const ra8_usb_speed_t = u8;
-const k_ra8_usb_speed_fs: ra8_usb_speed_t = 0;
-const k_ra8_usb_speed_hs: ra8_usb_speed_t = 1;
+const Ra8UsbSpeed = u8;
+const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
+const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
 
-const ra8_dfu_slot_t = u8;
-const k_ra8_dfu_slot_b: ra8_dfu_slot_t = 1;
+const Ra8DfuSlot = u8;
+const k_ra8_dfu_slot_b: Ra8DfuSlot = 1;
 
 const k_ra8_board_usbhs_pin_vbus: u16 = 0x0408;
 const k_ra8_board_usbfs_pin_vbus: u16 = 0x0407;
@@ -20,9 +20,9 @@ const k_ra8_board_usbfs_pin_vbusen: u16 = 0x0500;
 const k_ra8_board_usbfs_pin_dp: u16 = 0x080E;
 const k_ra8_board_usbfs_pin_dm: u16 = 0x080F;
 
-const ra8_psel_t = u8;
-const k_ra8_psel_usb_fs: ra8_psel_t = 0x13;
-const k_ra8_psel_usb_hs: ra8_psel_t = 0x14;
+const Ra8Psel = u8;
+const k_ra8_psel_usb_fs: Ra8Psel = 0x13;
+const k_ra8_psel_usb_hs: Ra8Psel = 0x14;
 
 const k_ra8_usb_desc_framework_bytes_max: usize = 128;
 const k_ra8_usb_desc_strings_bytes_max: usize = 204;
@@ -33,7 +33,7 @@ const k_tx_thread_size: u32 = 176;
 const k_tx_no_time_slice: u32 = 0;
 const k_tx_auto_start: u32 = 1;
 
-const ra8_usb_desc_device_t = extern struct {
+const Ra8UsbDescDevice = extern struct {
     vid: u16,
     pid: u16,
     bcd_device: u16,
@@ -46,7 +46,7 @@ const ra8_usb_desc_device_t = extern struct {
     remote_wakeup: bool,
 };
 
-const ra8_usb_desc_dfu_t = extern struct {
+const Ra8UsbDescDfu = extern struct {
     can_download: bool,
     can_upload: bool,
     manifestation_tolerant: bool,
@@ -57,19 +57,19 @@ const ra8_usb_desc_dfu_t = extern struct {
     bcd_dfu: u16,
 };
 
-const ra8_usb_class_t = extern struct {
+const Ra8UsbClass = extern struct {
     kind: u8,
     _pad0: u8 = 0,
-    dfu: ra8_usb_desc_dfu_t,
+    dfu: Ra8UsbDescDfu,
 };
 
-const ra8_usb_device_cfg_t = extern struct {
-    desc: *const ra8_usb_desc_device_t,
-    classes: *const ra8_usb_class_t,
+const Ra8UsbDeviceCfg = extern struct {
+    desc: *const Ra8UsbDescDevice,
+    classes: *const Ra8UsbClass,
     class_count: u8,
 };
 
-const ra8_usb_device_frameworks_t = extern struct {
+const Ra8UsbDeviceFrameworks = extern struct {
     device: [*]u8,
     device_cap: u32,
     device_len: u32 = 0,
@@ -81,11 +81,11 @@ const ra8_usb_device_frameworks_t = extern struct {
     langid_len: u32 = 0,
 };
 
-const ra8_dfu_host_result_t = extern struct {
+const Ra8DfuHostResult = extern struct {
     pid: u32 = 0,
     blocks_ok: u32 = 0,
     mismatch: u32 = 0,
-    last_err: ra8_err_t = 0,
+    last_err: Ra8Err = 0,
 };
 
 extern fn _tx_timer_interrupt() void;
@@ -105,9 +105,9 @@ extern fn _txe_thread_create(
     tcb_bytes: u32,
 ) callconv(.c) u32;
 extern fn ux_dcd_ra8_usb_irq_reenable() void;
-extern fn ra8_dfu_device_set_target(slot: ra8_dfu_slot_t) void;
+extern fn ra8_dfu_device_set_target(slot: Ra8DfuSlot) void;
 extern fn ra8_dfu_device_start(
-    speed: ra8_usb_speed_t,
+    speed: Ra8UsbSpeed,
     pool: [*]u8,
     pool_bytes: u32,
     dev_fw: [*]const u8,
@@ -116,9 +116,9 @@ extern fn ra8_dfu_device_start(
     str_fw_len: u32,
     lang_fw: [*]const u8,
     lang_fw_len: u32,
-) ra8_err_t;
-extern fn ra8_dfu_device_worker_step() ra8_err_t;
-extern fn ra8_dfu_host_run(host_speed: ra8_usb_speed_t, img: [*]const u8, img_len: u32, out: *ra8_dfu_host_result_t) ra8_err_t;
+) Ra8Err;
+extern fn ra8_dfu_device_worker_step() Ra8Err;
+extern fn ra8_dfu_host_run(host_speed: Ra8UsbSpeed, img: [*]const u8, img_len: u32, out: *Ra8DfuHostResult) Ra8Err;
 
 const k_dfu_thread_stack: u32 = 4096;
 const k_dfu_host_stack: u32 = 8192;
@@ -152,7 +152,7 @@ const k_dfu_phase_init: u32 = 1;
 const k_dfu_phase_download: u32 = 3;
 const k_dfu_phase_pass: u32 = 5;
 
-const k_demo_usb_dev = ra8_usb_desc_device_t{
+const k_demo_usb_dev = Ra8UsbDescDevice{
     .vid = 0x1209,
     .pid = 0x0019,
     .bcd_device = 0x0100,
@@ -165,7 +165,7 @@ const k_demo_usb_dev = ra8_usb_desc_device_t{
     .remote_wakeup = false,
 };
 
-const k_demo_usb_dfu = ra8_usb_desc_dfu_t{
+const k_demo_usb_dfu = Ra8UsbDescDfu{
     .can_download = true,
     .can_upload = true,
     .manifestation_tolerant = true,
@@ -217,17 +217,17 @@ fn dfu_pattern_fill(block: u32, buf: [*]u8, len: u32) void {
     }
 }
 
-fn dfu_usb_build_frameworks() ra8_err_t {
-    const function = ra8_usb_class_t{
+fn dfu_usb_build_frameworks() Ra8Err {
+    const function = Ra8UsbClass{
         .kind = k_ra8_usb_class_dfu,
         .dfu = k_demo_usb_dfu,
     };
-    const cfg = ra8_usb_device_cfg_t{
+    const cfg = Ra8UsbDeviceCfg{
         .desc = &k_demo_usb_dev,
         .classes = &function,
         .class_count = 1,
     };
-    var fw = ra8_usb_device_frameworks_t{
+    var fw = Ra8UsbDeviceFrameworks{
         .device = &s_device_framework,
         .device_cap = s_device_framework.len,
         .strings = &s_string_framework,
@@ -279,18 +279,12 @@ fn dfu_nibble_to_hex(nibble: u32) u8 {
     return 'A' + @as(u8, @intCast(nibble)) - k_dfu_hex_digit_split;
 }
 
-fn dfu_print(text: []const u8) ra8_err_t {
+fn dfu_print(text: []const u8) Ra8Err {
     const len = @min(text.len, k_dfu_print_cap);
     return board.console.write(text[0..len]);
 }
 
-fn dfu_print_cstr(text: [*:0]const u8) ra8_err_t {
-    var len: usize = 0;
-    while (len < k_dfu_print_cap and text[len] != 0) : (len += 1) {}
-    return board.console.write(text[0..len]);
-}
-
-fn dfu_print_hex(value: u32, digits: u8) ra8_err_t {
+fn dfu_print_hex(value: u32, digits: u8) Ra8Err {
     var out: [k_dfu_hex_chars_u32]u8 = @splat(0);
     const width: u8 = if (digits > k_dfu_hex_chars_u32) k_dfu_hex_chars_u32 else digits;
     var i: u8 = 0;
@@ -301,7 +295,7 @@ fn dfu_print_hex(value: u32, digits: u8) ra8_err_t {
     return board.console.write(out[0..width]);
 }
 
-fn dfu_print_dec(value: u32) ra8_err_t {
+fn dfu_print_dec(value: u32) Ra8Err {
     var rev: [k_dfu_dec_chars_u32]u8 = @splat(0);
     var out: [k_dfu_dec_chars_u32]u8 = @splat(0);
     var n: u32 = value;
@@ -321,10 +315,10 @@ fn dfu_print_dec(value: u32) ra8_err_t {
     return board.console.write(out[0..count]);
 }
 
-fn dfu_print_fail(what: [*:0]const u8, err: ra8_err_t) ra8_err_t {
+fn dfu_print_fail(what: []const u8, err: Ra8Err) Ra8Err {
     var e = dfu_print("ra8d2 dfu: FAIL ");
     if (e != k_ra8_ok) return e;
-    e = dfu_print_cstr(what);
+    e = dfu_print(what);
     if (e != k_ra8_ok) return e;
     e = dfu_print(" err=0x");
     if (e != k_ra8_ok) return e;
@@ -333,7 +327,7 @@ fn dfu_print_fail(what: [*:0]const u8, err: ra8_err_t) ra8_err_t {
     return dfu_print("\r\n");
 }
 
-fn dfu_host_pass() ra8_err_t {
+fn dfu_host_pass() Ra8Err {
     s_dbg_phase = k_dfu_phase_init;
     var err = dfu_print("ra8d2 dfu: host up on USB-FS, probing the loop...\r\n");
     if (err != k_ra8_ok) return err;
@@ -343,7 +337,7 @@ fn dfu_host_pass() ra8_err_t {
     }
 
     s_dbg_phase = k_dfu_phase_download;
-    var res = ra8_dfu_host_result_t{};
+    var res = Ra8DfuHostResult{};
     err = ra8_dfu_host_run(k_ra8_usb_speed_fs, &s_dfu_image, k_dfu_image_bytes, &res);
     s_dbg_pid = res.pid;
     s_dbg_blocks_ok = res.blocks_ok;

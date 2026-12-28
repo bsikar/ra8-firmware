@@ -95,11 +95,11 @@ var s_capture: [k_frame_bytes]u8 = @splat(0);
 var s_uart: io.Stream = .{ .iface = null, .ctx = null };
 var s_callback_fired: bool = false;
 
-fn print(text: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
+fn print(text: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text.ptr);
 }
 
-fn fail(what: [*:0]const u8) void {
+fn fail(what: [:0]const u8) void {
     print("audio_memory_source_demo: ");
     print(what);
     print(" FAIL\r\n");

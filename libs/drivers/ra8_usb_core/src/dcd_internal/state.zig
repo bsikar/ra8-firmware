@@ -88,7 +88,7 @@ pub const k_ra8_usb_state_unknown: u8 = 0xFF;
 pub const k_ra8_usb_skip_usbreq_unchanged: u32 = 0x40;
 pub const k_ra8_usb_skip_process_ok: u32 = 0x80;
 
-pub const s_tag: [*:0]const u8 = "ux_dcd_ra8_usb";
+pub const s_tag = "ux_dcd_ra8_usb";
 
 pub const DcdPipeSlot = extern struct {
     xfer: ?*ux.UxSlaveTransfer = null,

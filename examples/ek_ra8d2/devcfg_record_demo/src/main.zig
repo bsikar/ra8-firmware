@@ -51,8 +51,8 @@ fn uartStream() *io.Stream {
     return @ptrCast(&s_uart);
 }
 
-fn print(text: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(uartStream(), text);
+fn print(text: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(uartStream(), text.ptr);
 }
 
 fn mediumRead(offset: u32, dst: [*]u8, len: u32) callconv(.c) u16 {

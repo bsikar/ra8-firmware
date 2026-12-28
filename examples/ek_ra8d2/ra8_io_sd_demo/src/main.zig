@@ -48,7 +48,7 @@ inline fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) u32 {
     return io.abi.ra8_io_blockdev_sdspi_init(@ptrCast(@alignCast(bd)));
 }
 
-const s_tag: [*:0]const u8 = "ra8_io_sd_demo";
+const s_tag = "ra8_io_sd_demo";
 const s_params = rt.RoundtripParams{
     .vfs_prefix = "sd",
     .fat_type = k_ra8_fs_type_fat32,

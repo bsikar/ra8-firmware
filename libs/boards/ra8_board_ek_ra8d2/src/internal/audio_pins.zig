@@ -17,7 +17,7 @@ const Psel = vocab.Psel;
 pub const Route = struct {
     pin: u16,
     psel: u32,
-    owner: [*:0]const u8,
+    owner: [:0]const u8,
 };
 
 pub const bclk: u16 = Pin.pack(4, 3);

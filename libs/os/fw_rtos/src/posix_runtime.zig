@@ -536,7 +536,7 @@ pub export fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT {
     defer lockRestore(prev);
     const self = _tx_thread_identify();
     if (timer_ticks == 0) {
-        _ = std.c.nanosleep(&c.timespec{ .sec = 0, .nsec = 1000 }, null);
+        _ = c.nanosleep(&c.timespec{ .sec = 0, .nsec = 1000 }, null);
         return TX_SUCCESS;
     }
     const deadline = s_ticks +| @as(u64, @intCast(timer_ticks));

@@ -8,8 +8,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_demo_baud: u32 = 115200;
 const k_demo_period_ms: u32 = 1000;
@@ -32,7 +32,7 @@ const k_demo_dlist_words: usize = 32;
 const k_ra8_drw_writefmt_argb8888: u8 = 2;
 const k_ra8_drw_status_buserr_mask: u32 = (1 << 8) | (1 << 9) | (1 << 10);
 
-const ra8_drw_config_t = extern struct {
+const Ra8DrwConfig = extern struct {
     framebuffer_addr: usize = 0,
     pitch_px: u16 = 0,
     format: u8 = k_ra8_drw_writefmt_argb8888,
@@ -40,7 +40,7 @@ const ra8_drw_config_t = extern struct {
     enable_buffered_writes: bool = false,
 };
 
-const ra8_drw_rect_t = extern struct {
+const Ra8DrwRect = extern struct {
     x: i16 = 0,
     y: i16 = 0,
     width_px: u16 = 0,
@@ -48,8 +48,8 @@ const ra8_drw_rect_t = extern struct {
     color_argb8888: u32 = 0,
 };
 
-extern fn ra8_drw_get_hwrevision(out_rev: *u32) callconv(.c) ra8_err_t;
-extern fn ra8_drw_get_status(out_status: *u32) callconv(.c) ra8_err_t;
+extern fn ra8_drw_get_hwrevision(out_rev: *u32) callconv(.c) Ra8Err;
+extern fn ra8_drw_get_status(out_status: *u32) callconv(.c) Ra8Err;
 
 const k_demo_prefix = "drw: dlist crc=";
 const k_demo_ok_msg = " PASS\r\n";
@@ -82,8 +82,8 @@ fn demo_setup_or_halt() void {
     }
 }
 
-fn demo_configure() ra8_err_t {
-    const cfg = ra8_drw_config_t{
+fn demo_configure() Ra8Err {
+    const cfg = Ra8DrwConfig{
         .framebuffer_addr = @intFromPtr(&g_dlist_fb[0]),
         .pitch_px = k_demo_fb_dim,
         .format = k_ra8_drw_writefmt_argb8888,
@@ -99,17 +99,17 @@ fn demo_configure() ra8_err_t {
     return k_ra8_ok;
 }
 
-fn demo_build_dlist(out_dl: *hal.drw.Dlist) ra8_err_t {
+fn demo_build_dlist(out_dl: *hal.drw.Dlist) Ra8Err {
     var err = hal.drw.ra8_drw_dlist_begin(out_dl, &g_dlist_buf, @intCast(k_demo_dlist_words));
     if (err != k_ra8_ok) return err;
-    const clear = ra8_drw_rect_t{
+    const clear = Ra8DrwRect{
         .x = 0,
         .y = 0,
         .width_px = k_demo_fb_dim,
         .height_px = k_demo_fb_dim,
         .color_argb8888 = 0x00000000,
     };
-    const box = ra8_drw_rect_t{
+    const box = Ra8DrwRect{
         .x = k_demo_box_xy,
         .y = k_demo_box_xy,
         .width_px = k_demo_box_wh,

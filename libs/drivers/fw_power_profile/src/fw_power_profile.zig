@@ -42,7 +42,7 @@ pub const Config = extern struct {
 };
 
 /// Component tag for diagnostic logging, matching the C `RA8_POWER_PROFILE_TAG`.
-const tag: [*:0]const u8 = "PWRPROF";
+const tag = "PWRPROF";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 

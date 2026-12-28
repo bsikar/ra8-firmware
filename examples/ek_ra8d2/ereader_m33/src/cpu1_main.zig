@@ -43,7 +43,7 @@ const k_crc32_init: u32 = 0xFFFF_FFFF;
 const k_crc32_poly: u32 = 0xEDB8_8320;
 const k_cpu1_ipc_wake_channel: u8 = 0;
 const k_ra8_ipc_irq_event_0: u8 = 0;
-const k_ra8_ok: c_int = 0;
+const k_ra8_ok: i32 = 0;
 
 const Erm33Mailbox = extern struct {
     magic: u32,
@@ -114,16 +114,16 @@ extern const g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern const g_ra8_ls_cpu1_bss_end: u32;
 
-inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int {
+inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) i32 {
     return @intCast(gfx.abi.fw_gfx_init(fb, width, height, format));
 }
-inline fn fw_gfx_clear(color: u32) c_int {
+inline fn fw_gfx_clear(color: u32) i32 {
     return @intCast(gfx.abi.fw_gfx_clear(color));
 }
-inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int {
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) i32 {
     return @intCast(gfx.abi.fw_gfx_text_out(x, y, str, font, fg, bg));
 }
-inline fn ra8_ipc_send_event(channel: u8, event_id: u8) c_int {
+inline fn ra8_ipc_send_event(channel: u8, event_id: u8) i32 {
     return @intCast(hal.abi.ra8_ipc_send_event(channel, event_id));
 }
 

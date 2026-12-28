@@ -54,20 +54,20 @@ const k_ra8_kbd_key_enter: u8 = 3;
 const k_ra8_kbd_key_shift: u8 = 4;
 const k_ra8_kbd_key_layer: u8 = 5;
 
-const ra8_err_t = u16;
-const display_handle_t = opaque {};
-const fw_gfx_font_t = opaque {};
-const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const ra8_io_stream_t = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const fw_ui_rect_t = extern struct { x: i32 = 0, y: i32 = 0, w: i32 = 0, h: i32 = 0 };
-const ra8_kbd_key_t = extern struct { rect: fw_ui_rect_t = .{}, ch_lower: u8 = 0, ch_upper: u8 = 0, kind: u8 = 0, aux: u8 = 0 };
-const ra8_kbd_layout_t = extern struct { keys: [40]ra8_kbd_key_t = @splat(.{}), count: u8 = 0, shift: bool = false, layer: u8 = 0, frame: fw_ui_rect_t = .{} };
-const ra8_kbd_text_t = extern struct { buf: [64]u8 = @splat(0), len: u8 = 0, committed: bool = false };
-const fw_widget_event_t = extern struct { kind: u8 = 0, reserved: u8 = 0, button_id: u16 = 0, x: i32 = 0, y: i32 = 0 };
-const fw_widget_vtable_t = extern struct { measure: ?*const anyopaque = null, render: ?*const anyopaque = null, on_input: ?*const anyopaque = null };
-const fw_widget_t = extern struct { vt: ?*const fw_widget_vtable_t = null, ctx: ?*anyopaque = null, rect: fw_ui_rect_t = .{}, fixed: i16 = 0, flex: u16 = 0, action_id: u16 = 0, refresh: u8 = 0, visible: bool = false, dirty: bool = false };
-const fw_widget_paint_t = extern struct {
+const Ra8Err = u16;
+const DisplayHandle = opaque {};
+const FwGfxFont = opaque {};
+const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
+const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const Ra8IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const FwUiRect = extern struct { x: i32 = 0, y: i32 = 0, w: i32 = 0, h: i32 = 0 };
+const Ra8KbdKey = extern struct { rect: FwUiRect = .{}, ch_lower: u8 = 0, ch_upper: u8 = 0, kind: u8 = 0, aux: u8 = 0 };
+const Ra8KbdLayout = extern struct { keys: [40]Ra8KbdKey = @splat(.{}), count: u8 = 0, shift: bool = false, layer: u8 = 0, frame: FwUiRect = .{} };
+const Ra8KbdText = extern struct { buf: [64]u8 = @splat(0), len: u8 = 0, committed: bool = false };
+const FwWidgetEvent = extern struct { kind: u8 = 0, reserved: u8 = 0, button_id: u16 = 0, x: i32 = 0, y: i32 = 0 };
+const FwWidgetVtable = extern struct { measure: ?*const anyopaque = null, render: ?*const anyopaque = null, on_input: ?*const anyopaque = null };
+const FwWidget = extern struct { vt: ?*const FwWidgetVtable = null, ctx: ?*anyopaque = null, rect: FwUiRect = .{}, fixed: i16 = 0, flex: u16 = 0, action_id: u16 = 0, refresh: u8 = 0, visible: bool = false, dirty: bool = false };
+const FwWidgetPaint = extern struct {
     user: ?*anyopaque = null,
     fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
     draw_text: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u32, u32) callconv(.c) void = null,
@@ -83,47 +83,47 @@ const fw_widget_paint_t = extern struct {
     fill_rect_alpha: ?*const anyopaque = null,
     caps: ?*const anyopaque = null,
 };
-const fw_widget_key_info_t = extern struct { rect: fw_ui_rect_t = .{}, label: ?[*:0]const u8 = null, glyph: u8 = 0, pad0: u8 = 0, pad1: u16 = 0 };
-const fw_widget_keyboard_ops_t = extern struct {
+const FwWidgetKeyInfo = extern struct { rect: FwUiRect = .{}, label: ?[*:0]const u8 = null, glyph: u8 = 0, pad0: u8 = 0, pad1: u16 = 0 };
+const FwWidgetKeyboardOps = extern struct {
     user: ?*anyopaque = null,
     count: ?*const fn (?*anyopaque) callconv(.c) u8 = null,
-    key_info: ?*const fn (?*anyopaque, u8, ?*fw_widget_key_info_t) callconv(.c) void = null,
+    key_info: ?*const fn (?*anyopaque, u8, ?*FwWidgetKeyInfo) callconv(.c) void = null,
     hit: ?*const fn (?*anyopaque, i32, i32) callconv(.c) u8 = null,
     apply: ?*const fn (?*anyopaque, u8) callconv(.c) bool = null,
 };
-const fw_widget_keyboard_t = extern struct {
-    paint: ?*const fw_widget_paint_t = null,
-    ops: ?*const fw_widget_keyboard_ops_t = null,
-    on_commit: ?*const fn (?*fw_widget_t) callconv(.c) void = null,
+const FwWidgetKeyboard = extern struct {
+    paint: ?*const FwWidgetPaint = null,
+    ops: ?*const FwWidgetKeyboardOps = null,
+    on_commit: ?*const fn (?*FwWidget) callconv(.c) void = null,
     bg: u32 = 0,
     key_face: u32 = 0,
     key_border: u32 = 0,
     key_fg: u32 = 0,
     border_w: i16 = 0,
     reserved: u16 = 0,
-    focused_field: ?*fw_widget_t = null,
-    damage: fw_ui_rect_t = .{},
+    focused_field: ?*FwWidget = null,
+    damage: FwUiRect = .{},
 };
-const fw_box_t = extern struct { raw: [48]u8 align(4) = @splat(0) };
-const fw_widget_panel_t = extern struct {
-    children: ?[*]fw_widget_t = null,
-    box_scratch: ?[*]fw_box_t = null,
+const FwBox = extern struct { raw: [48]u8 align(4) = @splat(0) };
+const FwWidgetPanel = extern struct {
+    children: ?[*]FwWidget = null,
+    box_scratch: ?[*]FwBox = null,
     count: u16 = 0,
     box_cap: u16 = 0,
     gap: i16 = 0,
     pad: i16 = 0,
     axis: u8 = 0,
     reserved: u8 = 0,
-    paint: ?*const fw_widget_paint_t = null,
+    paint: ?*const FwWidgetPaint = null,
     bg: u32 = 0,
 };
-const display_fb_cfg_t = extern struct { pixels: ?*anyopaque = null, bytes: u32 = 0, width_px: u16 = 0, height_px: u16 = 0, pixfmt: u8 = 0 };
-const display_fb_t = extern struct { pixels: ?*anyopaque = null, width_px: u16 = 0, height_px: u16 = 0, stride_bytes: u32 = 0, pixfmt: u8 = 0 };
-const display_rect_t = extern struct { x: u16 = 0, y: u16 = 0, w: u16 = 0, h: u16 = 0 };
-const ra8_glcdc_timing_t = extern struct { h_active: u16, h_front: u16, h_back: u16, h_sync: u16, v_active: u16, v_front: u16, v_back: u16, v_sync: u16 };
-const fw_gfx_surface_t = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u16 = 0, stride_bytes: u32 = 0, fmt: u8 = 0 };
+const DisplayFbCfg = extern struct { pixels: ?*anyopaque = null, bytes: u32 = 0, width_px: u16 = 0, height_px: u16 = 0, pixfmt: u8 = 0 };
+const DisplayFb = extern struct { pixels: ?*anyopaque = null, width_px: u16 = 0, height_px: u16 = 0, stride_bytes: u32 = 0, pixfmt: u8 = 0 };
+const DisplayRect = extern struct { x: u16 = 0, y: u16 = 0, w: u16 = 0, h: u16 = 0 };
+const Ra8GlcdcTiming = extern struct { h_active: u16, h_front: u16, h_back: u16, h_sync: u16, v_active: u16, v_front: u16, v_back: u16, v_sync: u16 };
+const FwGfxSurface = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u16 = 0, stride_bytes: u32 = 0, fmt: u8 = 0 };
 
-extern const fw_gfx_font_8x16: fw_gfx_font_t;
+extern const fw_gfx_font_8x16: FwGfxFont;
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -132,70 +132,70 @@ const display_pal = @import("ra8_display_pal");
 const gfx = @import("fw_gfx");
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
+inline fn ra8_board_console_stream(out: *Ra8IoStream) Ra8Err {
     return board.console_stream.open(@ptrCast(out));
 }
-inline fn ra8_io_log_attach(s: *ra8_io_stream_t) ra8_err_t {
+inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
     return io.abi.ra8_io_log_attach(@ptrCast(s));
 }
-inline fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) ra8_err_t {
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [*:0]const u8) Ra8Err {
     return io.abi.ra8_io_stream_puts(@ptrCast(s), str);
 }
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
-inline fn display_pal_bind_glcdc(out: *?*display_handle_t, fb: *const display_fb_cfg_t, timing: *const ra8_glcdc_timing_t) ra8_err_t {
+inline fn display_pal_bind_glcdc(out: *?*DisplayHandle, fb: *const DisplayFbCfg, timing: *const Ra8GlcdcTiming) Ra8Err {
     return display_pal.abi.display_pal_bind_glcdc(@ptrCast(out), @ptrCast(fb), @ptrCast(timing));
 }
-inline fn display_get_framebuffer(d: ?*const display_handle_t, out: *display_fb_t) ra8_err_t {
+inline fn display_get_framebuffer(d: ?*const DisplayHandle, out: *DisplayFb) Ra8Err {
     return display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(d)), @ptrCast(out));
 }
-inline fn display_flush(d: ?*const display_handle_t, rect: display_rect_t, hint: u8) ra8_err_t {
+inline fn display_flush(d: ?*const DisplayHandle, rect: DisplayRect, hint: u8) Ra8Err {
     return display_pal.abi.display_flush(@ptrCast(@alignCast(d)), .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = rect.h }, hint);
 }
-inline fn display_full_rect(d: ?*const display_handle_t) display_rect_t {
+inline fn display_full_rect(d: ?*const DisplayHandle) DisplayRect {
     const r = display_pal.abi.display_full_rect(@ptrCast(@alignCast(d)));
     return .{ .x = r.x, .y = r.y, .w = r.w, .h = r.h };
 }
-inline fn fw_gfx_init_surface(s: *const fw_gfx_surface_t) ra8_err_t {
+inline fn fw_gfx_init_surface(s: *const FwGfxSurface) Ra8Err {
     return gfx.abi.fw_gfx_init_surface(@ptrCast(s));
 }
 const fw_gfx_clear = gfx.abi.fw_gfx_clear;
 const fw_gfx_rect = gfx.abi.fw_gfx_rect;
-inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const fw_gfx_font_t, fg_color: u32, bg_color: u32) ra8_err_t {
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const FwGfxFont, fg_color: u32, bg_color: u32) Ra8Err {
     return gfx.abi.fw_gfx_text_out(x, y, str, @ptrCast(font), fg_color, bg_color);
 }
-extern fn ra8_kbd_text_init(t: *ra8_kbd_text_t) callconv(.c) ra8_err_t;
-extern fn ra8_kbd_layout_init(kb: *ra8_kbd_layout_t, frame: *const fw_ui_rect_t) callconv(.c) ra8_err_t;
-extern fn ra8_kbd_hit(kb: *const ra8_kbd_layout_t, px: i32, py: i32) callconv(.c) u8;
-extern fn ra8_kbd_key_glyph(kb: *const ra8_kbd_layout_t, key_idx: u8) callconv(.c) u8;
-extern fn ra8_kbd_apply(t: *ra8_kbd_text_t, kb: *ra8_kbd_layout_t, key_idx: u8) callconv(.c) ra8_err_t;
-extern fn fw_widget_keyboard_vtable() callconv(.c) ?*const fw_widget_vtable_t;
-extern fn fw_widget_keyboard_init(w: *fw_widget_t, kbd: *fw_widget_keyboard_t) callconv(.c) ra8_err_t;
-extern fn fw_widget_panel_init(w: *fw_widget_t, panel: *fw_widget_panel_t) callconv(.c) ra8_err_t;
-extern fn fw_widget_panel_compose(panel_w: *fw_widget_t, frame: *const fw_ui_rect_t, out_damage: *fw_ui_rect_t, out_hint: *u8, out_count: *u16) callconv(.c) ra8_err_t;
-extern fn fw_widget_dispatch(widgets: [*]fw_widget_t, count: u16, ev: *const fw_widget_event_t, out_handled: *bool) callconv(.c) ra8_err_t;
-extern fn fw_widget_invalidate(w: *fw_widget_t, refresh: u8) callconv(.c) ra8_err_t;
+extern fn ra8_kbd_text_init(t: *Ra8KbdText) callconv(.c) Ra8Err;
+extern fn ra8_kbd_layout_init(kb: *Ra8KbdLayout, frame: *const FwUiRect) callconv(.c) Ra8Err;
+extern fn ra8_kbd_hit(kb: *const Ra8KbdLayout, px: i32, py: i32) callconv(.c) u8;
+extern fn ra8_kbd_key_glyph(kb: *const Ra8KbdLayout, key_idx: u8) callconv(.c) u8;
+extern fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) callconv(.c) Ra8Err;
+extern fn fw_widget_keyboard_vtable() callconv(.c) ?*const FwWidgetVtable;
+extern fn fw_widget_keyboard_init(w: *FwWidget, kbd: *FwWidgetKeyboard) callconv(.c) Ra8Err;
+extern fn fw_widget_panel_init(w: *FwWidget, panel: *FwWidgetPanel) callconv(.c) Ra8Err;
+extern fn fw_widget_panel_compose(panel_w: *FwWidget, frame: *const FwUiRect, out_damage: *FwUiRect, out_hint: *u8, out_count: *u16) callconv(.c) Ra8Err;
+extern fn fw_widget_dispatch(widgets: [*]FwWidget, count: u16, ev: *const FwWidgetEvent, out_handled: *bool) callconv(.c) Ra8Err;
+extern fn fw_widget_invalidate(w: *FwWidget, refresh: u8) callconv(.c) Ra8Err;
 
-const k_panel_timing = ra8_glcdc_timing_t{ .h_active = k_panel_w, .h_front = 160, .h_back = 160, .h_sync = 4, .v_active = k_panel_h, .v_front = 12, .v_back = 23, .v_sync = 3 };
+const k_panel_timing = Ra8GlcdcTiming{ .h_active = k_panel_w, .h_front = 160, .h_back = 160, .h_sync = 4, .v_active = k_panel_h, .v_front = 12, .v_back = 23, .v_sync = 3 };
 var s_framebuffer: [@as(usize, k_panel_w) * @as(usize, k_panel_h)]u16 align(64) linksection(".sdram_data") = @splat(0);
-var s_display: ?*display_handle_t = null;
-var s_fb: display_fb_t = .{};
-var s_uart: ra8_io_stream_t = .{};
-var s_kb: ra8_kbd_layout_t = .{};
-var s_text: ra8_kbd_text_t = .{};
+var s_display: ?*DisplayHandle = null;
+var s_fb: DisplayFb = .{};
+var s_uart: Ra8IoStream = .{};
+var s_kb: Ra8KbdLayout = .{};
+var s_text: Ra8KbdText = .{};
 var s_fills: u32 = 0;
 var s_texts: u32 = 0;
 var s_commits: u32 = 0;
-var s_kids: [k_kid_count]fw_widget_t = @splat(.{});
-var s_scratch: [k_box_cap]fw_box_t = @splat(.{});
-var s_root: fw_widget_t = .{};
+var s_kids: [k_kid_count]FwWidget = @splat(.{});
+var s_scratch: [k_box_cap]FwBox = @splat(.{});
+var s_root: FwWidget = .{};
 
 comptime {
-    if (@sizeOf(ra8_kbd_layout_t) != 820 or @sizeOf(fw_widget_t) != 36 or @sizeOf(fw_widget_paint_t) != 56 or @sizeOf(fw_widget_keyboard_t) != 52 or @sizeOf(fw_widget_panel_t) != 28) {
+    if (@sizeOf(Ra8KbdLayout) != 820 or @sizeOf(FwWidget) != 36 or @sizeOf(FwWidgetPaint) != 56 or @sizeOf(FwWidgetKeyboard) != 52 or @sizeOf(FwWidgetPanel) != 28) {
         @compileError("widget/keyboard ABI size mismatch");
     }
 }
@@ -223,10 +223,10 @@ fn wkdTextSize(_: ?*anyopaque, str: ?[*:0]const u8, out_w: ?*i32, out_h: ?*i32) 
     oh.* = k_glyph_h;
 }
 
-const k_wkd_paint = fw_widget_paint_t{ .fill_rect = wkdFill, .draw_text = wkdText, .text_size = wkdTextSize };
+const k_wkd_paint = FwWidgetPaint{ .fill_rect = wkdFill, .draw_text = wkdText, .text_size = wkdTextSize };
 
 fn wkdOpsCount(user: ?*anyopaque) callconv(.c) u8 {
-    const kb: *const ra8_kbd_layout_t = @ptrCast(@alignCast(user orelse return 0));
+    const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return 0));
     return kb.count;
 }
 
@@ -241,10 +241,10 @@ fn wkdSpecialLabel(kind: u8) ?[*:0]const u8 {
     };
 }
 
-fn wkdOpsKeyInfo(user: ?*anyopaque, idx: u8, out_opt: ?*fw_widget_key_info_t) callconv(.c) void {
+fn wkdOpsKeyInfo(user: ?*anyopaque, idx: u8, out_opt: ?*FwWidgetKeyInfo) callconv(.c) void {
     const out = out_opt orelse return;
     out.* = .{};
-    const kb: *const ra8_kbd_layout_t = @ptrCast(@alignCast(user orelse return));
+    const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return));
     if (idx >= kb.count) return;
     out.rect = kb.keys[idx].rect;
     const glyph = ra8_kbd_key_glyph(kb, idx);
@@ -253,26 +253,26 @@ fn wkdOpsKeyInfo(user: ?*anyopaque, idx: u8, out_opt: ?*fw_widget_key_info_t) ca
 }
 
 fn wkdOpsHit(user: ?*anyopaque, x: i32, y: i32) callconv(.c) u8 {
-    const kb: *const ra8_kbd_layout_t = @ptrCast(@alignCast(user orelse return k_ra8_widget_key_no_hit));
+    const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return k_ra8_widget_key_no_hit));
     const hit = ra8_kbd_hit(kb, x, y);
     return if (hit == k_ra8_kbd_no_hit) k_ra8_widget_key_no_hit else hit;
 }
 
 fn wkdOpsApply(user: ?*anyopaque, idx: u8) callconv(.c) bool {
-    const kb: *ra8_kbd_layout_t = @ptrCast(@alignCast(user orelse return false));
+    const kb: *Ra8KbdLayout = @ptrCast(@alignCast(user orelse return false));
     _ = ra8_kbd_apply(&s_text, kb, idx);
     return s_text.committed;
 }
 
-var s_ops = fw_widget_keyboard_ops_t{ .user = &s_kb, .count = wkdOpsCount, .key_info = wkdOpsKeyInfo, .hit = wkdOpsHit, .apply = wkdOpsApply };
-fn wkdOnCommit(_: ?*fw_widget_t) callconv(.c) void {
+var s_ops = FwWidgetKeyboardOps{ .user = &s_kb, .count = wkdOpsCount, .key_info = wkdOpsKeyInfo, .hit = wkdOpsHit, .apply = wkdOpsApply };
+fn wkdOnCommit(_: ?*FwWidget) callconv(.c) void {
     s_commits += 1;
 }
-var s_kbd = fw_widget_keyboard_t{ .paint = &k_wkd_paint, .ops = &s_ops, .on_commit = wkdOnCommit, .bg = k_bg, .key_face = k_key_face, .key_border = k_key_border, .key_fg = k_key_fg, .border_w = k_border_w };
-var s_root_panel = fw_widget_panel_t{ .children = &s_kids, .box_scratch = &s_scratch, .count = k_kid_count, .box_cap = k_box_cap, .axis = k_ra8_widget_axis_col };
+var s_kbd = FwWidgetKeyboard{ .paint = &k_wkd_paint, .ops = &s_ops, .on_commit = wkdOnCommit, .bg = k_bg, .key_face = k_key_face, .key_border = k_key_border, .key_fg = k_key_fg, .border_w = k_border_w };
+var s_root_panel = FwWidgetPanel{ .children = &s_kids, .box_scratch = &s_scratch, .count = k_kid_count, .box_cap = k_box_cap, .axis = k_ra8_widget_axis_col };
 
-fn wkdCompose(dmg: *fw_ui_rect_t, hint: *u8, dirty: *u16) ra8_err_t {
-    const frame = fw_ui_rect_t{ .x = k_frame_x, .y = k_frame_y, .w = k_frame_w, .h = k_frame_h };
+fn wkdCompose(dmg: *FwUiRect, hint: *u8, dirty: *u16) Ra8Err {
+    const frame = FwUiRect{ .x = k_frame_x, .y = k_frame_y, .w = k_frame_w, .h = k_frame_h };
     return fw_widget_panel_compose(&s_root, &frame, dmg, hint, dirty);
 }
 
@@ -289,14 +289,14 @@ fn wkdKeyOfKind(kind: u8) u8 {
 fn wkdTapRootKey(idx: u8) bool {
     if (idx >= s_kb.count) return false;
     const r = s_kb.keys[idx].rect;
-    const ev = fw_widget_event_t{ .kind = k_ra8_widget_ev_touch, .x = r.x + @divTrunc(r.w, 2), .y = r.y + @divTrunc(r.h, 2) };
+    const ev = FwWidgetEvent{ .kind = k_ra8_widget_ev_touch, .x = r.x + @divTrunc(r.w, 2), .y = r.y + @divTrunc(r.h, 2) };
     var handled = false;
     if (fw_widget_dispatch(@ptrCast(&s_root), 1, &ev, &handled) != k_ra8_ok) return false;
     return handled;
 }
 
-fn wkdTapOffGrid(out_handled: *bool) ra8_err_t {
-    const ev = fw_widget_event_t{ .kind = k_ra8_widget_ev_touch, .x = k_off_grid, .y = k_off_grid };
+fn wkdTapOffGrid(out_handled: *bool) Ra8Err {
+    const ev = FwWidgetEvent{ .kind = k_ra8_widget_ev_touch, .x = k_off_grid, .y = k_off_grid };
     return fw_widget_dispatch(@ptrCast(&s_root), 1, &ev, out_handled);
 }
 
@@ -308,7 +308,7 @@ fn cstrEq(buf: []const u8, literal: []const u8) bool {
     return true;
 }
 
-fn displayBindGfx(fb: *const display_fb_t) ra8_err_t {
+fn displayBindGfx(fb: *const DisplayFb) Ra8Err {
     if (fb.pixels == null) return k_ra8_err_null_ptr;
     const fmt: u8 = switch (fb.pixfmt) {
         k_display_pixfmt_rgb565 => k_ra8_gfx_format_rgb565,
@@ -316,11 +316,11 @@ fn displayBindGfx(fb: *const display_fb_t) ra8_err_t {
         k_display_pixfmt_grey4, k_display_pixfmt_grey1 => return k_ra8_err_not_supported,
         else => return k_ra8_err_invalid_arg,
     };
-    const surface = fw_gfx_surface_t{ .pixels = fb.pixels, .w = fb.width_px, .h = fb.height_px, .stride_bytes = fb.stride_bytes, .fmt = fmt };
+    const surface = FwGfxSurface{ .pixels = fb.pixels, .w = fb.width_px, .h = fb.height_px, .stride_bytes = fb.stride_bytes, .fmt = fmt };
     return fw_gfx_init_surface(&surface);
 }
 
-fn runKeyboardLegs() ra8_err_t {
+fn runKeyboardLegs() Ra8Err {
     var err = ra8_kbd_text_init(&s_text);
     if (err != k_ra8_ok) return err;
     err = fw_widget_keyboard_init(&s_kids[0], &s_kbd);
@@ -332,7 +332,7 @@ fn runKeyboardLegs() ra8_err_t {
         printStr("widget_keyboard_demo: leg 1 bind FAIL\r\n");
         return k_ra8_err_invalid_arg;
     }
-    var dmg = fw_ui_rect_t{};
+    var dmg = FwUiRect{};
     var hint: u8 = k_ra8_widget_refresh_none;
     var dirty: u16 = 0;
     err = fw_widget_invalidate(&s_kids[0], k_ra8_widget_refresh_quality);
@@ -434,8 +434,8 @@ fn drawChrome() void {
 
 pub fn main() void {
     ra8_log_init();
-    const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_uart_baud };
-    var bout = ra8_board_bringup_out_t{};
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_uart_baud };
+    var bout = Ra8BoardBringupOut{};
     const bringup_err = ra8_board_bringup(&bcfg, &bout);
     _ = ra8_board_console_stream(&s_uart);
     _ = ra8_io_log_attach(&s_uart);
@@ -447,7 +447,7 @@ pub fn main() void {
     }
     ra8_delay_ms(k_settle_ms);
     _ = ra8_sdramc_init();
-    const fb_cfg = display_fb_cfg_t{ .pixels = &s_framebuffer, .bytes = @sizeOf(@TypeOf(s_framebuffer)), .width_px = k_panel_w, .height_px = k_panel_h, .pixfmt = k_display_pixfmt_rgb565 };
+    const fb_cfg = DisplayFbCfg{ .pixels = &s_framebuffer, .bytes = @sizeOf(@TypeOf(s_framebuffer)), .width_px = k_panel_w, .height_px = k_panel_h, .pixfmt = k_display_pixfmt_rgb565 };
     if (display_pal_bind_glcdc(&s_display, &fb_cfg, &k_panel_timing) != k_ra8_ok) {
         printStr("widget_keyboard_demo: display FAIL\r\n");
         _ = ra8_sci_flush(k_uart_chan);

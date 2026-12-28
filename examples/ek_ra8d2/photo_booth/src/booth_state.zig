@@ -13,7 +13,7 @@ pub const CaptureMode = enum(u8) {
         return if (self == .photo) .video else .photo;
     }
 
-    pub fn label(self: CaptureMode) [*:0]const u8 {
+    pub fn label(self: CaptureMode) [:0]const u8 {
         return if (self == .photo) "PHOTO" else "VIDEO";
     }
 };
@@ -25,7 +25,7 @@ pub const RunState = enum(u8) {
     recording = 3,
     review = 4,
 
-    pub fn label(self: RunState) [*:0]const u8 {
+    pub fn label(self: RunState) [:0]const u8 {
         return switch (self) {
             .viewfinder => "VIEWFINDER",
             .countdown => "COUNTDOWN",

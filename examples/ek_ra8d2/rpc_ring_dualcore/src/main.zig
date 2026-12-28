@@ -20,26 +20,26 @@ const shared = @import("shared.zig");
 pub const panic = std.debug.no_panic;
 
 const baud: u32 = 115_200;
-const ok: c_int = 0;
+const ok: i32 = 0;
 
 const pass_line = "rpc_ring_dualcore: bidirectional M85<->M33 RPC and reset PASS\r\n";
 const fail_line = "rpc_ring_dualcore: FAIL\r\n";
 
 export var g_rpc_dualcore_pass: u32 = 0;
 
-inline fn ra8_cgc_init() c_int {
+inline fn ra8_cgc_init() i32 {
     return @intCast(hal.abi.ra8_cgc_init());
 }
-inline fn ra8_board_uart_console_init(baud_rate: u32) c_int {
+inline fn ra8_board_uart_console_init(baud_rate: u32) i32 {
     return @intCast(board.console.init(baud_rate));
 }
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) i32 {
     return @intCast(board.console.write(data[0..len]));
 }
-inline fn ra8_board_uart_console_flush() c_int {
+inline fn ra8_board_uart_console_flush() i32 {
     return @intCast(board.console.flush());
 }
-inline fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) c_int {
+inline fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) i32 {
     return @intCast(hal.abi.ra8_cpu1_release(@constCast(mram), @constCast(stack)));
 }
 extern const g_ra8_ls_cpu1_mram_start: u8;

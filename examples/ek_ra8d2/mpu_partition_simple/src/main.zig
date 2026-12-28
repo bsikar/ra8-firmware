@@ -8,9 +8,9 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_hw_error: ra8_err_t = 0x204;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_hw_error: Ra8Err = 0x204;
 
 const k_ra8_mpu_perm_ro: u8 = 1;
 const k_ra8_mpu_share_inner: u8 = 3;
@@ -52,7 +52,7 @@ fn setupOrHalt() void {
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
-fn probe() ra8_err_t {
+fn probe() Ra8Err {
     const p: *volatile u8 = @ptrCast(&s_ro_buffer[0]);
     p.* = k_mpu_simple_probe_byte;
     if (p.* == k_mpu_simple_probe_byte) return k_ra8_ok;

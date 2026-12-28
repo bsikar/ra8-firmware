@@ -18,20 +18,20 @@ const k_ra8_i3c_mode_i2c: u8 = 1;
 const k_pin_scl: u16 = 1292;
 const k_pin_sda: u16 = 1291;
 
-const ra8_err_t = core.ra8_err_t;
-const ra8_board_bringup_cfg_t = board.bringup.Cfg;
-const ra8_board_bringup_out_t = board.bringup.Rates;
-const ra8_i3c_cfg_t = extern struct { mode: u8 = 0, bus_hz: u32 = 0, pclka_hz: u32 = 0 };
-const ra8_io_i2c_bus_t = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const ra8_i2c_bus_ops_t = extern struct { write: ?*const anyopaque = null, read: ?*const anyopaque = null, transfer: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const ra8_smbus_cfg_t = extern struct { bus: ra8_i2c_bus_ops_t = .{}, pec_enabled: bool = false };
+const Ra8Err = core.ra8_err_t;
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
+const Ra8I3cCfg = extern struct { mode: u8 = 0, bus_hz: u32 = 0, pclka_hz: u32 = 0 };
+const Ra8IoI2cBus = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const Ra8I2cBusOps = extern struct { write: ?*const anyopaque = null, read: ?*const anyopaque = null, transfer: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const Ra8SmbusCfg = extern struct { bus: Ra8I2cBusOps = .{}, pec_enabled: bool = false };
 
-extern fn ra8_smbus_init(cfg: *const ra8_smbus_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_smbus_read_byte_data(target_7b: u8, cmd: u8, out_data: *u8) callconv(.c) ra8_err_t;
-extern fn ra8_smbus_send_byte(target_7b: u8, data: u8) callconv(.c) ra8_err_t;
-extern fn ra8_smbus_receive_byte(target_7b: u8, out_data: *u8) callconv(.c) ra8_err_t;
+extern fn ra8_smbus_init(cfg: *const Ra8SmbusCfg) callconv(.c) Ra8Err;
+extern fn ra8_smbus_read_byte_data(target_7b: u8, cmd: u8, out_data: *u8) callconv(.c) Ra8Err;
+extern fn ra8_smbus_send_byte(target_7b: u8, data: u8) callconv(.c) Ra8Err;
+extern fn ra8_smbus_receive_byte(target_7b: u8, out_data: *u8) callconv(.c) Ra8Err;
 
-var s_bus: ra8_io_i2c_bus_t = .{};
+var s_bus: Ra8IoI2cBus = .{};
 
 fn puts(msg: []const u8) void {
     _ = board.console.write(msg);
@@ -49,27 +49,27 @@ fn printHex8(val: u8) void {
     puts(&buf);
 }
 
-fn pinsInit() ra8_err_t {
+fn pinsInit() Ra8Err {
     if (hal.abi.ra8_pfs_route_peripheral(k_pin_scl, k_ra8_psel_iic, "smbus.scl1") != k_ra8_ok) return k_ra8_err_hw_init_failed;
     return hal.abi.ra8_pfs_route_peripheral(k_pin_sda, k_ra8_psel_iic, "smbus.sda1");
 }
 
 pub fn main() void {
-    const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_uart_baud };
-    var bout = ra8_board_bringup_out_t{};
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_uart_baud };
+    var bout = Ra8BoardBringupOut{};
     if (board.bringup.run(&bcfg, &bout) != k_ra8_ok) panicHalt("smbus: FAIL bringup\r\n");
     if (pinsInit() != k_ra8_ok) panicHalt("smbus: FAIL bringup\r\n");
     hal.isr.enableGlobals();
     puts("smbus: boot\r\n");
-    const iic_cfg = ra8_i3c_cfg_t{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = k_bus_hz, .pclka_hz = bout.pclka_hz };
-    var bus_ops = ra8_i2c_bus_ops_t{};
+    const iic_cfg = Ra8I3cCfg{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = k_bus_hz, .pclka_hz = bout.pclka_hz };
+    var bus_ops = Ra8I2cBusOps{};
     if (hal.abi.ra8_i3c_init(k_iic_chan, &iic_cfg) != k_ra8_ok or
         io.abi.ra8_io_i2c_bus_bind_i3c(&s_bus, k_iic_chan) != k_ra8_ok or
         io.abi.ra8_io_i2c_bus_as_ops(&s_bus, &bus_ops) != k_ra8_ok)
     {
         panicHalt("smbus: FAIL init\r\n");
     }
-    const smbus_cfg = ra8_smbus_cfg_t{ .bus = bus_ops, .pec_enabled = false };
+    const smbus_cfg = Ra8SmbusCfg{ .bus = bus_ops, .pec_enabled = false };
     if (ra8_smbus_init(&smbus_cfg) != k_ra8_ok) panicHalt("smbus: FAIL init\r\n");
     var a: u8 = 0;
     var b: u8 = 0;

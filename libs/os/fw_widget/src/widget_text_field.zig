@@ -15,7 +15,7 @@ pub const Event = types.Event;
 pub const KeyAction = types.KeyAction;
 pub const err = types.err;
 
-const tag: [*:0]const u8 = "fw_widget_text_field";
+const tag = "fw_widget_text_field";
 
 /// Caller-owned descriptor. `capacity` includes room for the trailing NUL.
 pub const TextField = extern struct {

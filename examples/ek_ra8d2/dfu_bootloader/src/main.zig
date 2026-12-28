@@ -24,20 +24,20 @@ export fn mbedtls_ms_time() callconv(.c) u64 {
     return psa_rng.mbedtls_ms_time();
 }
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_invalid_arg: ra8_err_t = core.err.invalid_arg;
-const k_ra8_err_not_found: ra8_err_t = 0x0106;
-const k_ra8_err_null_ptr: ra8_err_t = core.err.null_ptr;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_invalid_arg: Ra8Err = core.err.invalid_arg;
+const k_ra8_err_not_found: Ra8Err = 0x0106;
+const k_ra8_err_null_ptr: Ra8Err = core.err.null_ptr;
 
-const ra8_dfu_slot_t = u8;
-const k_ra8_dfu_slot_a: ra8_dfu_slot_t = 0;
-const k_ra8_dfu_slot_b: ra8_dfu_slot_t = 1;
+const Ra8DfuSlot = u8;
+const k_ra8_dfu_slot_a: Ra8DfuSlot = 0;
+const k_ra8_dfu_slot_b: Ra8DfuSlot = 1;
 
-const ra8_dfu_action_t = u8;
-const k_ra8_dfu_action_dfu: ra8_dfu_action_t = 0;
-const k_ra8_dfu_action_jump_a: ra8_dfu_action_t = 1;
-const k_ra8_dfu_action_jump_b: ra8_dfu_action_t = 2;
+const Ra8DfuAction = u8;
+const k_ra8_dfu_action_dfu: Ra8DfuAction = 0;
+const k_ra8_dfu_action_jump_a: Ra8DfuAction = 1;
+const k_ra8_dfu_action_jump_b: Ra8DfuAction = 2;
 
 const k_ra8_dfu_run_base: u32 = 0x22020000;
 const k_ra8_dfu_img_max: u32 = 0x6EFE0;
@@ -101,22 +101,22 @@ const k_blc_aircr_sysreset: u32 = 0x05FA0004;
 const k_blc_psa_heap_bytes: usize = 0x10000;
 const k_blc_dbg_unset: u32 = 0xFFFFFFFF;
 
-const ra8_flash_cfg_t = extern struct {
+const Ra8FlashCfg = extern struct {
     mrcfreq_mhz: u16,
     mrefreq_mhz: u8,
     prefetch_en: bool,
     ecc_encoder_enable: bool,
     ecc_decoder_enable: bool,
 };
-const ra8_wdt_cfg_t = extern struct { timeout: u8, clock_div: u8, window_start: u8, window_end: u8, on_expiry: u8, stop_in_sleep: u8 };
-const ra8_dfu_boot_plan_t = extern struct {
-    action: ra8_dfu_action_t = k_ra8_dfu_action_dfu,
+const Ra8WdtCfg = extern struct { timeout: u8, clock_div: u8, window_start: u8, window_end: u8, on_expiry: u8, stop_in_sleep: u8 };
+const Ra8DfuBootPlan = extern struct {
+    action: Ra8DfuAction = k_ra8_dfu_action_dfu,
     is_trial: bool = false,
     next_tries: u8 = 0,
-    dfu_target: ra8_dfu_slot_t = k_ra8_dfu_slot_a,
+    dfu_target: Ra8DfuSlot = k_ra8_dfu_slot_a,
 };
-const ra8_dfu_img_hdr_t = extern struct { magic: u32 = 0, seq: u32 = 0, img_len: u32 = 0, img_crc32: u32 = 0, entry: u32 = 0, rsv0: u32 = 0, rsv1: u32 = 0, rsv2: u32 = 0 };
-const ra8_dfu_boot_state_t = extern struct {
+const Ra8DfuImgHdr = extern struct { magic: u32 = 0, seq: u32 = 0, img_len: u32 = 0, img_crc32: u32 = 0, entry: u32 = 0, rsv0: u32 = 0, rsv1: u32 = 0, rsv2: u32 = 0 };
+const Ra8DfuBootState = extern struct {
     magic: u32 = 0,
     write_seq: u32 = 0,
     trial_slot: u8 = 0,
@@ -129,25 +129,25 @@ const ra8_dfu_boot_state_t = extern struct {
     reserved3: u32 = 0,
     crc32: u32 = 0,
 };
-const ra8_rot_trailer_t = extern struct { magic: u32 = 0, version: u32 = 0, img_version: u32 = 0, body_len: u32 = 0, sig_len: u32 = 0, digest: [32]u8 = @splat(0), sig: [64]u8 = @splat(0) };
-const fw_psa_key_attr_t = extern struct { type: u16, alg: u16, usage: u32 };
-const ra8_dfu_bundle_crypto_t = extern struct {
-    sha256_init: *const fn (?*anyopaque) callconv(.c) ra8_err_t,
-    sha256_update: *const fn (?*anyopaque, [*]const u8, u32) callconv(.c) ra8_err_t,
-    sha256_final: *const fn (?*anyopaque, [*]u8) callconv(.c) ra8_err_t,
-    ecdsa_verify: *const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) ra8_err_t,
+const Ra8RotTrailer = extern struct { magic: u32 = 0, version: u32 = 0, img_version: u32 = 0, body_len: u32 = 0, sig_len: u32 = 0, digest: [32]u8 = @splat(0), sig: [64]u8 = @splat(0) };
+const FwPsaKeyAttr = extern struct { type: u16, alg: u16, usage: u32 };
+const Ra8DfuBundleCrypto = extern struct {
+    sha256_init: *const fn (?*anyopaque) callconv(.c) Ra8Err,
+    sha256_update: *const fn (?*anyopaque, [*]const u8, u32) callconv(.c) Ra8Err,
+    sha256_final: *const fn (?*anyopaque, [*]u8) callconv(.c) Ra8Err,
+    ecdsa_verify: *const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) Ra8Err,
     ctx: ?*anyopaque = null,
 };
-const ra8_dfu_bundle_rollback_t = extern struct {
-    read_floor: *const fn (?*anyopaque, *u32) callconv(.c) ra8_err_t,
-    commit_floor: *const fn (?*anyopaque, u32) callconv(.c) ra8_err_t,
+const Ra8DfuBundleRollback = extern struct {
+    read_floor: *const fn (?*anyopaque, *u32) callconv(.c) Ra8Err,
+    commit_floor: *const fn (?*anyopaque, u32) callconv(.c) Ra8Err,
     ctx: ?*anyopaque = null,
 };
-const ra8_rot_antirollback_store_t = extern struct {
-    read: ?*const fn (*u32) callconv(.c) ra8_err_t = null,
-    commit: ?*const fn (u32) callconv(.c) ra8_err_t = null,
+const Ra8RotAntirollbackStore = extern struct {
+    read: ?*const fn (*u32) callconv(.c) Ra8Err = null,
+    commit: ?*const fn (u32) callconv(.c) Ra8Err = null,
 };
-const ra8_usb_desc_device_t = extern struct {
+const Ra8UsbDescDevice = extern struct {
     vid: u16,
     pid: u16,
     bcd_device: u16,
@@ -159,7 +159,7 @@ const ra8_usb_desc_device_t = extern struct {
     self_powered: bool,
     remote_wakeup: bool,
 };
-const ra8_usb_desc_dfu_t = extern struct {
+const Ra8UsbDescDfu = extern struct {
     can_download: bool,
     can_upload: bool,
     manifestation_tolerant: bool,
@@ -169,9 +169,9 @@ const ra8_usb_desc_dfu_t = extern struct {
     transfer_bytes: u16,
     bcd_dfu: u16,
 };
-const ra8_usb_class_t = extern struct { kind: u8, _pad0: u8 = 0, dfu: ra8_usb_desc_dfu_t };
-const ra8_usb_device_cfg_t = extern struct { desc: *const ra8_usb_desc_device_t, classes: *const ra8_usb_class_t, class_count: u8 };
-const ra8_usb_device_frameworks_t = extern struct {
+const Ra8UsbClass = extern struct { kind: u8, _pad0: u8 = 0, dfu: Ra8UsbDescDfu };
+const Ra8UsbDeviceCfg = extern struct { desc: *const Ra8UsbDescDevice, classes: *const Ra8UsbClass, class_count: u8 };
+const Ra8UsbDeviceFrameworks = extern struct {
     device: [*]u8,
     device_cap: u32,
     device_len: u32 = 0,
@@ -201,23 +201,23 @@ extern fn _txe_thread_create(
 ) callconv(.c) u32;
 extern fn ux_dcd_ra8_usb_irq_reenable() void;
 extern fn fw_tls_mem_init(buf: [*]u8, len: usize) void;
-extern fn ra8_rot_root_public_key(out_bytes: *[*]const u8, out_len: *u32) ra8_err_t;
-extern fn ra8_dfu_slot_valid(slot: ra8_dfu_slot_t) bool;
-extern fn ra8_dfu_read_header(slot: ra8_dfu_slot_t, out_hdr: *ra8_dfu_img_hdr_t) ra8_err_t;
+extern fn ra8_rot_root_public_key(out_bytes: *[*]const u8, out_len: *u32) Ra8Err;
+extern fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool;
+extern fn ra8_dfu_read_header(slot: Ra8DfuSlot, out_hdr: *Ra8DfuImgHdr) Ra8Err;
 extern fn ra8_dfu_launch(base: usize, img_len: u32, entry: u32) void;
 extern fn ra8_dfu_launch_trial(base: usize, img_len: u32, entry: u32) void;
-extern fn ra8_dfu_boot_state_read(out_state: *ra8_dfu_boot_state_t) ra8_err_t;
-extern fn ra8_dfu_boot_state_write(slot: ra8_dfu_slot_t, tries_left: u8, confirmed: bool, slot_seq: u32) ra8_err_t;
-extern fn ra8_dfu_boot_decide_trial(trig: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32, boot_state: ?*const ra8_dfu_boot_state_t, out_plan: *ra8_dfu_boot_plan_t) ra8_err_t;
-extern fn ra8_dfu_set_bundle_hooks(crypto_hooks: *const ra8_dfu_bundle_crypto_t, pubkey_handle: u32, rollback: *const ra8_dfu_bundle_rollback_t) ra8_err_t;
-extern fn ra8_dfu_device_set_target(slot: ra8_dfu_slot_t) void;
-extern fn ra8_dfu_device_start(speed: u8, pool: [*]u8, pool_bytes: u32, dev_fw: [*]const u8, dev_fw_len: u32, str_fw: [*]const u8, str_fw_len: u32, lang_fw: [*]const u8, lang_fw_len: u32) ra8_err_t;
-extern fn ra8_dfu_device_worker_step() ra8_err_t;
+extern fn ra8_dfu_boot_state_read(out_state: *Ra8DfuBootState) Ra8Err;
+extern fn ra8_dfu_boot_state_write(slot: Ra8DfuSlot, tries_left: u8, confirmed: bool, slot_seq: u32) Ra8Err;
+extern fn ra8_dfu_boot_decide_trial(trig: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32, boot_state: ?*const Ra8DfuBootState, out_plan: *Ra8DfuBootPlan) Ra8Err;
+extern fn ra8_dfu_set_bundle_hooks(crypto_hooks: *const Ra8DfuBundleCrypto, pubkey_handle: u32, rollback: *const Ra8DfuBundleRollback) Ra8Err;
+extern fn ra8_dfu_device_set_target(slot: Ra8DfuSlot) void;
+extern fn ra8_dfu_device_start(speed: u8, pool: [*]u8, pool_bytes: u32, dev_fw: [*]const u8, dev_fw_len: u32, str_fw: [*]const u8, str_fw_len: u32, lang_fw: [*]const u8, lang_fw_len: u32) Ra8Err;
+extern fn ra8_dfu_device_worker_step() Ra8Err;
 extern fn ra8_dfu_device_manifested() bool;
 extern fn ra8_dfu_device_block_writes() u32;
 extern fn ra8_dfu_device_image_len() u32;
 extern fn ra8_dfu_device_committed() bool;
-extern fn ra8_dfu_device_last_error() ra8_err_t;
+extern fn ra8_dfu_device_last_error() Ra8Err;
 
 var g_dfu_trigger: u32 linksection(".noinit") = undefined;
 var s_tx_kernel_up: bool = false;
@@ -232,7 +232,7 @@ var s_language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var s_language_id_framework_len: u32 = 0;
 var s_dbg_action: u32 = k_blc_dbg_unset;
 var s_dbg_target: u32 = k_blc_dbg_unset;
-var s_dfu_target: ra8_dfu_slot_t = k_ra8_dfu_slot_a;
+var s_dfu_target: Ra8DfuSlot = k_ra8_dfu_slot_a;
 var s_dbg_dev_step: u32 = 0;
 var s_dbg_dev_err: u32 = 0;
 var s_dbg_enc_key_status: u32 = k_blc_dbg_unset;
@@ -241,8 +241,8 @@ var s_blc_psa_heap: [k_blc_psa_heap_bytes]u8 align(8) = @splat(0);
 var s_blc_bundle_sha: hal.rsip.Sha256Ctx = std.mem.zeroes(hal.rsip.Sha256Ctx);
 var s_device_thread_name: [10:0]u8 = "dfu_device".*;
 
-const k_demo_usb_dev = ra8_usb_desc_device_t{ .vid = 0x1209, .pid = 0x0019, .bcd_device = 0x0100, .manufacturer = "Brighton Sikarskie", .product = "RA8D2 DFU", .serial = "00000019", .langid = 0, .max_power_ma = 100, .self_powered = false, .remote_wakeup = false };
-const k_demo_usb_dfu = ra8_usb_desc_dfu_t{ .can_download = true, .can_upload = true, .manifestation_tolerant = true, .will_detach = false, .dfu_mode = true, .detach_timeout_ms = 255, .transfer_bytes = 64, .bcd_dfu = 0x0110 };
+const k_demo_usb_dev = Ra8UsbDescDevice{ .vid = 0x1209, .pid = 0x0019, .bcd_device = 0x0100, .manufacturer = "Brighton Sikarskie", .product = "RA8D2 DFU", .serial = "00000019", .langid = 0, .max_power_ma = 100, .self_powered = false, .remote_wakeup = false };
+const k_demo_usb_dfu = Ra8UsbDescDfu{ .can_download = true, .can_upload = true, .manifestation_tolerant = true, .will_detach = false, .dfu_mode = true, .detach_timeout_ms = 255, .transfer_bytes = 64, .bcd_dfu = 0x0110 };
 
 export fn SysTick_Handler() callconv(.c) void {
     core.time.onTick();
@@ -257,11 +257,11 @@ fn blc_nibble_to_hex(nibble: u32) u8 {
     return 'A' + @as(u8, @intCast(nibble)) - k_blc_hex_digit_split;
 }
 
-fn blc_print(text: []const u8) ra8_err_t {
+fn blc_print(text: []const u8) Ra8Err {
     return hal.abi.ra8_sci_write_polling(k_blc_sci_channel, text.ptr, @intCast(@min(text.len, k_blc_print_cap)));
 }
 
-fn blc_print_hex(value: u32) ra8_err_t {
+fn blc_print_hex(value: u32) Ra8Err {
     var out: [k_blc_hex_chars_u32]u8 = @splat(0);
     var i: u8 = 0;
     while (i < k_blc_hex_chars_u32) : (i += 1) {
@@ -280,11 +280,11 @@ fn blc_route_usb_or_halt() void {
 }
 
 fn blc_arm_trial_watchdog_or_halt() void {
-    const wdt_cfg = ra8_wdt_cfg_t{ .timeout = k_ra8_wdt_timeout_16384, .clock_div = k_ra8_wdt_clkdiv_8192, .window_start = k_ra8_wdt_window_start_100, .window_end = k_ra8_wdt_window_end_0, .on_expiry = k_ra8_wdt_on_expiry_reset, .stop_in_sleep = k_ra8_wdt_sleep_keep_count };
+    const wdt_cfg = Ra8WdtCfg{ .timeout = k_ra8_wdt_timeout_16384, .clock_div = k_ra8_wdt_clkdiv_8192, .window_start = k_ra8_wdt_window_start_100, .window_end = k_ra8_wdt_window_end_0, .on_expiry = k_ra8_wdt_on_expiry_reset, .stop_in_sleep = k_ra8_wdt_sleep_keep_count };
     if (hal.abi.ra8_wdt_init(&wdt_cfg) != k_ra8_ok) blc_panic_halt();
 }
 
-fn blc_decide(out_plan: *ra8_dfu_boot_plan_t, out_boot_seq: *u32) void {
+fn blc_decide(out_plan: *Ra8DfuBootPlan, out_boot_seq: *u32) void {
     const trig_ptr: *volatile u32 = &g_dfu_trigger;
     const trig = trig_ptr.* == k_ra8_dfu_trigger_magic;
     trig_ptr.* = 0;
@@ -294,8 +294,8 @@ fn blc_decide(out_plan: *ra8_dfu_boot_plan_t, out_boot_seq: *u32) void {
     var b_seq: u32 = 0;
     _ = dfu.slots.seq(k_ra8_dfu_slot_a, &a_seq);
     _ = dfu.slots.seq(k_ra8_dfu_slot_b, &b_seq);
-    var boot_state = ra8_dfu_boot_state_t{};
-    const st_ptr: ?*const ra8_dfu_boot_state_t = if (ra8_dfu_boot_state_read(&boot_state) == k_ra8_ok) &boot_state else null;
+    var boot_state = Ra8DfuBootState{};
+    const st_ptr: ?*const Ra8DfuBootState = if (ra8_dfu_boot_state_read(&boot_state) == k_ra8_ok) &boot_state else null;
     if (ra8_dfu_boot_decide_trial(trig, a_valid, a_seq, b_valid, b_seq, st_ptr, out_plan) != k_ra8_ok) {
         out_plan.* = .{};
         out_boot_seq.* = 0;
@@ -304,22 +304,22 @@ fn blc_decide(out_plan: *ra8_dfu_boot_plan_t, out_boot_seq: *u32) void {
     out_boot_seq.* = if (out_plan.action == k_ra8_dfu_action_jump_a) a_seq else if (out_plan.action == k_ra8_dfu_action_jump_b) b_seq else 0;
 }
 
-fn blc_boot_slot(slot: ra8_dfu_slot_t, is_trial: bool) void {
-    var hdr = ra8_dfu_img_hdr_t{};
+fn blc_boot_slot(slot: Ra8DfuSlot, is_trial: bool) void {
+    var hdr = Ra8DfuImgHdr{};
     if (ra8_dfu_read_header(slot, &hdr) != k_ra8_ok) return;
     const base = dfu.slots.base(slot);
     if (is_trial) ra8_dfu_launch_trial(base, hdr.img_len, hdr.entry) else ra8_dfu_launch(base, hdr.img_len, hdr.entry);
 }
 
 fn blc_commit_confirmed_slot_floor() void {
-    var boot_state = ra8_dfu_boot_state_t{};
+    var boot_state = Ra8DfuBootState{};
     if (ra8_dfu_boot_state_read(&boot_state) != k_ra8_ok or boot_state.confirmed == 0) return;
     const slot = boot_state.trial_slot;
     if ((slot != k_ra8_dfu_slot_a and slot != k_ra8_dfu_slot_b) or !ra8_dfu_slot_valid(slot)) return;
-    var hdr = ra8_dfu_img_hdr_t{};
+    var hdr = Ra8DfuImgHdr{};
     if (ra8_dfu_read_header(slot, &hdr) != k_ra8_ok or !dfu.launch.isTargetValid(hdr.entry, hdr.img_len)) return;
     const base = dfu.slots.base(slot);
-    const enc_max = k_ra8_dfu_img_max - k_ra8_dfu_enc_envelope_bytes - @sizeOf(ra8_rot_trailer_t);
+    const enc_max = k_ra8_dfu_img_max - k_ra8_dfu_enc_envelope_bytes - @sizeOf(Ra8RotTrailer);
     const base_ptr: *const anyopaque = @ptrFromInt(base);
     if (rot.abi.ra8_dfu_enc_classify_image(base_ptr, hdr.img_len) == k_ra8_dfu_img_kind_encrypted and hdr.img_len > enc_max) return;
     const run_buf: [*]u8 = @ptrFromInt(k_ra8_dfu_run_base);
@@ -336,10 +336,10 @@ fn blc_system_reset() noreturn {
     while (true) asm volatile ("wfi");
 }
 
-fn blc_usb_build_frameworks() ra8_err_t {
-    const function = ra8_usb_class_t{ .kind = k_ra8_usb_class_dfu, .dfu = k_demo_usb_dfu };
-    const cfg = ra8_usb_device_cfg_t{ .desc = &k_demo_usb_dev, .classes = &function, .class_count = 1 };
-    var fw = ra8_usb_device_frameworks_t{ .device = &s_device_framework, .device_cap = s_device_framework.len, .strings = &s_string_framework, .strings_cap = s_string_framework.len, .langid = &s_language_id_framework, .langid_cap = s_language_id_framework.len };
+fn blc_usb_build_frameworks() Ra8Err {
+    const function = Ra8UsbClass{ .kind = k_ra8_usb_class_dfu, .dfu = k_demo_usb_dfu };
+    const cfg = Ra8UsbDeviceCfg{ .desc = &k_demo_usb_dev, .classes = &function, .class_count = 1 };
+    var fw = Ra8UsbDeviceFrameworks{ .device = &s_device_framework, .device_cap = s_device_framework.len, .strings = &s_string_framework, .strings_cap = s_string_framework.len, .langid = &s_language_id_framework, .langid_cap = s_language_id_framework.len };
     const composed = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (composed != k_ra8_ok) return composed;
     s_device_framework_len = fw.device_len;
@@ -408,7 +408,7 @@ fn blc_setup_or_halt() void {
     const sci_cfg = hal.sci.Cfg{ .baud = k_blc_baud, .data_bits = k_ra8_sci_data_8, .parity = k_ra8_sci_parity_none, .stop_bits = k_ra8_sci_stop_1, .pclk_hz = pclka_hz };
     if (hal.abi.ra8_sci_init(k_blc_sci_channel, &sci_cfg) != k_ra8_ok) blc_panic_halt();
     if (board.leds.init(board.leds.led1) != k_ra8_ok) blc_panic_halt();
-    const flash_cfg = ra8_flash_cfg_t{ .mrcfreq_mhz = k_blc_mrcfreq_mhz, .mrefreq_mhz = k_blc_mrefreq_mhz, .prefetch_en = true, .ecc_encoder_enable = true, .ecc_decoder_enable = true };
+    const flash_cfg = Ra8FlashCfg{ .mrcfreq_mhz = k_blc_mrcfreq_mhz, .mrefreq_mhz = k_blc_mrefreq_mhz, .prefetch_en = true, .ecc_encoder_enable = true, .ecc_decoder_enable = true };
     if (hal.abi.ra8_flash_init(&flash_cfg) != k_ra8_ok) blc_panic_halt();
     fw_tls_mem_init(&s_blc_psa_heap, s_blc_psa_heap.len);
     if (crypto.abi.fw_crypto_init() != k_ra8_ok) blc_panic_halt();
@@ -416,26 +416,26 @@ fn blc_setup_or_halt() void {
     blc_route_usb_or_halt();
 }
 
-fn blc_bundle_sha_init(ctx: ?*anyopaque) callconv(.c) ra8_err_t {
+fn blc_bundle_sha_init(ctx: ?*anyopaque) callconv(.c) Ra8Err {
     _ = ctx;
     return hal.rsip.sha256Init(&s_blc_bundle_sha);
 }
-fn blc_bundle_sha_update(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) ra8_err_t {
+fn blc_bundle_sha_update(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) Ra8Err {
     _ = ctx;
     return hal.rsip.sha256Update(&s_blc_bundle_sha, data[0..len]);
 }
-fn blc_bundle_sha_final(ctx: ?*anyopaque, out32: [*]u8) callconv(.c) ra8_err_t {
+fn blc_bundle_sha_final(ctx: ?*anyopaque, out32: [*]u8) callconv(.c) Ra8Err {
     _ = ctx;
     return hal.rsip.sha256Final(&s_blc_bundle_sha, out32[0..32]);
 }
-fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]const u8, sig: [*]const u8, sig_len: u32) callconv(.c) ra8_err_t {
+fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]const u8, sig: [*]const u8, sig_len: u32) callconv(.c) Ra8Err {
     _ = ctx;
     _ = pubkey_handle;
     var pub_bytes: [*]const u8 = undefined;
     var pub_len: u32 = 0;
     var e = ra8_rot_root_public_key(&pub_bytes, &pub_len);
     if (e != k_ra8_ok) return e;
-    const attr = fw_psa_key_attr_t{ .type = k_ra8_psa_key_type_ecc_p256_pub, .alg = k_ra8_psa_alg_ecdsa_sha_256, .usage = k_ra8_psa_usage_verify };
+    const attr = FwPsaKeyAttr{ .type = k_ra8_psa_key_type_ecc_p256_pub, .alg = k_ra8_psa_alg_ecdsa_sha_256, .usage = k_ra8_psa_usage_verify };
     var key: ?*anyopaque = null;
     e = crypto.abi.fw_psa_key_import(&key, &attr, pub_bytes, pub_len);
     if (e != k_ra8_ok) return e;
@@ -443,28 +443,28 @@ fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]co
     _ = crypto.abi.fw_psa_key_destroy(key);
     return e;
 }
-fn blc_bundle_read_floor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) ra8_err_t {
+fn blc_bundle_read_floor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) Ra8Err {
     _ = ctx;
-    const store: *const ra8_rot_antirollback_store_t = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
+    const store: *const Ra8RotAntirollbackStore = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
     const read_fn = store.read orelse return k_ra8_err_null_ptr;
     return read_fn(out_floor);
 }
-fn blc_bundle_commit_floor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) ra8_err_t {
+fn blc_bundle_commit_floor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) Ra8Err {
     _ = ctx;
-    const store: *const ra8_rot_antirollback_store_t = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
+    const store: *const Ra8RotAntirollbackStore = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
     const commit_fn = store.commit orelse return k_ra8_err_null_ptr;
     return commit_fn(new_floor);
 }
 
-const k_bundle_crypto = ra8_dfu_bundle_crypto_t{ .sha256_init = &blc_bundle_sha_init, .sha256_update = &blc_bundle_sha_update, .sha256_final = &blc_bundle_sha_final, .ecdsa_verify = &blc_bundle_ecdsa_verify, .ctx = null };
-const k_bundle_rollback = ra8_dfu_bundle_rollback_t{ .read_floor = &blc_bundle_read_floor, .commit_floor = &blc_bundle_commit_floor, .ctx = null };
+const k_bundle_crypto = Ra8DfuBundleCrypto{ .sha256_init = &blc_bundle_sha_init, .sha256_update = &blc_bundle_sha_update, .sha256_final = &blc_bundle_sha_final, .ecdsa_verify = &blc_bundle_ecdsa_verify, .ctx = null };
+const k_bundle_rollback = Ra8DfuBundleRollback{ .read_floor = &blc_bundle_read_floor, .commit_floor = &blc_bundle_commit_floor, .ctx = null };
 
 fn blc_attach_bundle_hooks() void {
     if (ra8_dfu_set_bundle_hooks(&k_bundle_crypto, 1, &k_bundle_rollback) != k_ra8_ok) blc_panic_halt();
 }
 
 fn blc_probe_decryption_key() void {
-    var slot = decrypt.ra8_dfu_enc_key_slot_t{};
+    var slot = decrypt.Ra8DfuEncKeySlot{};
     const err = rot.abi.ra8_dfu_enc_key_load(decrypt.blc_decrypt_key_provider(), 0, &slot);
     const backend = slot.backend;
     s_dbg_enc_key_status = err;
@@ -485,14 +485,14 @@ pub fn main() noreturn {
     hal.isr.enableGlobals();
     _ = blc_print("\r\nra8d2 dfu-bootloader (immutable, 128K @ 0x02000000)\r\n");
     blc_probe_decryption_key();
-    var plan = ra8_dfu_boot_plan_t{};
+    var plan = Ra8DfuBootPlan{};
     var boot_seq: u32 = 0;
     blc_decide(&plan, &boot_seq);
     s_dbg_action = plan.action;
     s_dbg_target = plan.dfu_target;
     s_dfu_target = plan.dfu_target;
     if (plan.action == k_ra8_dfu_action_jump_a or plan.action == k_ra8_dfu_action_jump_b) {
-        const boot_slot: ra8_dfu_slot_t = if (plan.action == k_ra8_dfu_action_jump_a) k_ra8_dfu_slot_a else k_ra8_dfu_slot_b;
+        const boot_slot: Ra8DfuSlot = if (plan.action == k_ra8_dfu_action_jump_a) k_ra8_dfu_slot_a else k_ra8_dfu_slot_b;
         var may_launch = true;
         if (plan.is_trial and ra8_dfu_boot_state_write(boot_slot, plan.next_tries, false, boot_seq) != k_ra8_ok) {
             _ = blc_print("dfu-bootloader: trial state write failed -- entering DFU\r\n");

@@ -32,7 +32,7 @@ pub const Refresh = types.Refresh;
 pub const err = types.err;
 
 /// Logging / check tag, the C file's `s_tag`.
-const tag: [*:0]const u8 = "fw_widget";
+const tag = "fw_widget";
 
 /// Main axis a container stacks along (`fw_widget_axis_t`).
 pub const Axis = enum(u8) {

@@ -32,12 +32,12 @@ pub const UiError = enum(u16) {
 };
 
 /// Component tag on the library's log lines, matching the C's `s_tag`.
-const tag: [*:0]const u8 = "fw_ui";
+const tag = "fw_ui";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
-fn rejectNull(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn rejectNull(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return @backingInt(UiError.null_ptr);
 }
 

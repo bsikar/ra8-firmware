@@ -38,8 +38,8 @@ const Transport = extern struct {
 const hal_abi = @import("ra8_hal").abi;
 const sdmmc_abi = @import("ra8_sdmmc_spi").abi;
 const fs_abi = @import("fw_fs").abi;
-fn ra8_pfs_route_peripheral(pin: u16, psel: Psel, owner: [*:0]const u8) u16 {
-    return hal_abi.ra8_pfs_route_peripheral(pin, @backingInt(psel), owner);
+fn ra8_pfs_route_peripheral(pin: u16, psel: Psel, owner: [:0]const u8) u16 {
+    return hal_abi.ra8_pfs_route_peripheral(pin, @backingInt(psel), owner.ptr);
 }
 
 /// `ra8_pin_interface_t`. The whole
@@ -129,7 +129,7 @@ pub const Pins = struct {
 pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
     context = .{ .channel = channel, .pclka_hz = pclka_hz, .cs = pins.cs };
 
-    const routes = [_]struct { pin: u16, owner: [*:0]const u8 }{
+    const routes = [_]struct { pin: u16, owner: [:0]const u8 }{
         .{ .pin = pins.sck, .owner = "sdfont.sck" },
         .{ .pin = pins.cipo, .owner = "sdfont.cipo" },
         .{ .pin = pins.copi, .owner = "sdfont.copi" },

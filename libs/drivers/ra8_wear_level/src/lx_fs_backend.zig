@@ -8,7 +8,7 @@ const fw_core = @import("fw_core");
 const fw_fs = @import("fw_fs");
 pub const lx_types = @import("lx_abi_types.zig");
 
-const tag: [*:0]const u8 = "lx_fs_be";
+const tag = "lx_fs_be";
 
 const k_lx_fsbe_sector_bytes: u32 = 512;
 const k_lx_fsbe_erased_byte: u8 = 0xFF;

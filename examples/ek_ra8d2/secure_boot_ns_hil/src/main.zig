@@ -13,9 +13,9 @@ comptime {
     _ = psa_verify_rng;
 }
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_exists: ra8_err_t = 268;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_exists: Ra8Err = 268;
 
 const k_sbns_heap_bytes: usize = 0x10000;
 const k_sbns_uart_baud: u32 = 115200;
@@ -70,7 +70,7 @@ fn sbnsConsolePrintHex32(value: u32) void {
     _ = board.console.write(buf[first..8]);
 }
 
-fn sbnsConsoleSayReject(err: ra8_err_t) void {
+fn sbnsConsoleSayReject(err: Ra8Err) void {
     sbnsConsoleSay("sbns: NS REJECTED err=0x");
     sbnsConsolePrintHex32(err);
     sbnsConsoleSay("\r\n");

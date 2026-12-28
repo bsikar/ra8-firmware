@@ -18,12 +18,11 @@ pub const PsaKeyAttributes = extern struct {
 };
 
 pub const c = struct {
-    pub const psa_status_t = i32;
-    pub const psa_key_id_t = u32;
-    pub const psa_key_attributes_t = PsaKeyAttributes;
+    pub const PsaStatus = i32;
+    pub const PsaKeyId = u32;
 
-    pub const PSA_SUCCESS: psa_status_t = 0;
-    pub const PSA_ERROR_INVALID_SIGNATURE: psa_status_t = -149;
+    pub const PSA_SUCCESS: PsaStatus = 0;
+    pub const PSA_ERROR_INVALID_SIGNATURE: PsaStatus = -149;
 
     pub const PSA_KEY_TYPE_RAW_DATA: u16 = 0x1001;
     pub const PSA_KEY_TYPE_HMAC: u16 = 0x1100;
@@ -48,24 +47,24 @@ pub const c = struct {
     pub const PSA_KEY_USAGE_VERIFY_HASH: u32 = 0x00002000;
     pub const PSA_KEY_USAGE_DERIVE: u32 = 0x00004000;
 
-    pub extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
+    pub extern fn fw_tls_crypto_init() callconv(.c) PsaStatus;
     pub extern fn fw_tls_crypto_deinit() callconv(.c) void;
-    pub extern fn fw_tls_key_attributes_init() callconv(.c) psa_key_attributes_t;
-    pub extern fn fw_tls_set_key_type(*psa_key_attributes_t, u16) callconv(.c) void;
-    pub extern fn fw_tls_set_key_algorithm(*psa_key_attributes_t, u32) callconv(.c) void;
-    pub extern fn fw_tls_set_key_usage_flags(*psa_key_attributes_t, u32) callconv(.c) void;
-    pub extern fn fw_tls_key_import(*const psa_key_attributes_t, [*]const u8, usize, *psa_key_id_t) callconv(.c) psa_status_t;
-    pub extern fn fw_tls_key_destroy(psa_key_id_t) callconv(.c) psa_status_t;
-    pub extern fn fw_tls_hash_compute(u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn fw_tls_sign_hash(psa_key_id_t, u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn fw_tls_verify_hash(psa_key_id_t, u32, [*]const u8, usize, [*]const u8, usize) callconv(.c) psa_status_t;
-    pub extern fn fw_tls_aead_encrypt(psa_key_id_t, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn fw_tls_aead_decrypt(psa_key_id_t, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn fw_tls_random([*]u8, usize) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes;
+    pub extern fn fw_tls_set_key_type(*PsaKeyAttributes, u16) callconv(.c) void;
+    pub extern fn fw_tls_set_key_algorithm(*PsaKeyAttributes, u32) callconv(.c) void;
+    pub extern fn fw_tls_set_key_usage_flags(*PsaKeyAttributes, u32) callconv(.c) void;
+    pub extern fn fw_tls_key_import(*const PsaKeyAttributes, [*]const u8, usize, *PsaKeyId) callconv(.c) PsaStatus;
+    pub extern fn fw_tls_key_destroy(PsaKeyId) callconv(.c) PsaStatus;
+    pub extern fn fw_tls_hash_compute(u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) PsaStatus;
+    pub extern fn fw_tls_sign_hash(PsaKeyId, u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) PsaStatus;
+    pub extern fn fw_tls_verify_hash(PsaKeyId, u32, [*]const u8, usize, [*]const u8, usize) callconv(.c) PsaStatus;
+    pub extern fn fw_tls_aead_encrypt(PsaKeyId, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) PsaStatus;
+    pub extern fn fw_tls_aead_decrypt(PsaKeyId, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) PsaStatus;
+    pub extern fn fw_tls_random([*]u8, usize) callconv(.c) PsaStatus;
 };
 
-pub const status_t = c.psa_status_t;
-pub const key_id_t = c.psa_key_id_t;
+pub const Status = c.PsaStatus;
+pub const KeyId = c.PsaKeyId;
 pub const success = c.PSA_SUCCESS;
 pub const error_invalid_signature = c.PSA_ERROR_INVALID_SIGNATURE;
 pub const key_type_raw_data = c.PSA_KEY_TYPE_RAW_DATA;

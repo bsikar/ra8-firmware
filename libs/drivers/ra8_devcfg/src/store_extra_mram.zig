@@ -80,7 +80,7 @@ comptime {
 /// Whether the backends address the RAM shadow rather than silicon.
 pub const off_target: bool = build_config.off_target;
 
-const tag: [*:0]const u8 = "DEVCFG_XM";
+const tag = "DEVCFG_XM";
 
 const err_ok: abi.RawErr = 0;
 const err_out_of_range: abi.RawErr = 0x208;

@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 
 const k_dma_hal_baud: u32 = 115200;
 const k_dma_hal_period_ms: u32 = 1000;
@@ -57,7 +57,7 @@ fn internal_verify() u8 {
     return 1;
 }
 
-fn internal_run_copy() ra8_err_t {
+fn internal_run_copy() Ra8Err {
     const cfg = hal.dmac.Config{
         .src = @intCast(@intFromPtr(&s_src[0])),
         .dst = @intCast(@intFromPtr(&s_dst[0])),

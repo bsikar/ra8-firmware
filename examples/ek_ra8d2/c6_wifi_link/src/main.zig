@@ -190,11 +190,11 @@ fn c6WifiOnEvent(ctx: ?*anyopaque, ev: *const Ra8C6linkEvent) callconv(.c) void 
     con.c6_wifi_puts("\r\n");
 }
 
-fn c6WifiReportFault(what: [*:0]const u8, err: u16) void {
+fn c6WifiReportFault(what: [:0]const u8, err: u16) void {
     var fault = Ra8C6linkFault{};
     _ = fw_c6link_last_fault(&s_c6_wifi_link, &fault);
     con.c6_wifi_puts("c6_wifi: ");
-    con.c6_wifi_puts(what);
+    con.c6_wifi_puts(what.ptr);
     con.c6_wifi_puts(" failed err=");
     con.c6_wifi_puts(core.errToStr(err));
     con.c6_wifi_puts(" rpc_id=");

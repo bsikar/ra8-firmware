@@ -44,11 +44,11 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 extern fn fw_ota_system_reset_hook() callconv(.c) void;
 
 /// The C duplicates this immutable literal in every fw_ota TU.
-const tag: [*:0]const u8 = "fw_ota";
+const tag = "fw_ota";
 
 /// `RA8_CHECK_NULL_PTR(ptr, s_tag, message)`: log then answer null_ptr.
-fn refuseNull(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+fn refuseNull(message: [:0]const u8) u16 {
+    ra8_log_emit_error(tag, message.ptr);
     return impl.err.null_ptr;
 }
 

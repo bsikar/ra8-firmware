@@ -6,7 +6,7 @@
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const s_tag: [*:0]const u8 = "NSCLOG";
+const s_tag = "NSCLOG";
 const k_ra8_nsc_log_msg_max_len: u32 = 128;
 
 fn safeStrcpy(dst: *[k_ra8_nsc_log_msg_max_len]u8, src: [*]const u8) void {

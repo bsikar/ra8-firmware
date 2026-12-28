@@ -7,10 +7,10 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
-const k_ra8_err_hw_timeout: ra8_err_t = 0x0203;
-const k_ra8_err_hw_error: ra8_err_t = 0x0204;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
+const k_ra8_err_hw_timeout: Ra8Err = 0x0203;
+const k_ra8_err_hw_error: Ra8Err = 0x0204;
 
 const k_dma_coh_baud: u32 = 115200;
 const k_dma_coh_buf_words: usize = 256;
@@ -26,7 +26,7 @@ const k_ra8_dmac_width_word: u8 = 2;
 const k_ra8_dmreq_swreq_mask: u8 = 0x1;
 const k_ra8_dmsts_act_mask: u8 = 1 << 7;
 
-const r_dmac_channel_regs_t = extern struct {
+const RDmacChannelRegs = extern struct {
     DMSAR: u32,
     DMDAR: u32,
     DMCRA: u32,
@@ -57,7 +57,7 @@ const k_dma_coh_fail_banner = "dma_coherency_hil: dma coherent FAIL\r\n";
 var s_src: [k_dma_coh_buf_words]u32 align(k_dma_coh_align) = @splat(0);
 var s_dst: [k_dma_coh_buf_words]u32 align(k_dma_coh_align) = @splat(0);
 
-fn ra8_dmac(channel: u8) *volatile r_dmac_channel_regs_t {
+fn ra8_dmac(channel: u8) *volatile RDmacChannelRegs {
     return @ptrFromInt(k_ra8_dmac0_base_addr + @as(usize, channel) * k_ra8_dmac_channel_stride);
 }
 
@@ -93,7 +93,7 @@ fn internal_verify() u8 {
     return 1;
 }
 
-fn internal_run_copy() ra8_err_t {
+fn internal_run_copy() Ra8Err {
     if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&s_src, @intCast(@sizeOf(@TypeOf(s_src)))) != k_ra8_ok) {
         return k_ra8_err_hw_error;
     }

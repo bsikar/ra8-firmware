@@ -24,8 +24,8 @@ test "focus trapping blocks app input while Quick Shade or Modal is open" {
     // Idle state passes touch & button through to app.
     try std.testing.expectEqual(FocusTarget.app, ctrl.focusTarget());
     try std.testing.expect(!ctrl.trapsInput());
-    const pass_t = ctrl.handleTouch(VIEWPORT, .{ .action = .tap, .x = 500, .y = 700 }, snap);
-    try std.testing.expect(pass_t == .pass_to_app);
+    const pass_touch = ctrl.handleTouch(VIEWPORT, .{ .action = .tap, .x = 500, .y = 700 }, snap);
+    try std.testing.expect(pass_touch == .pass_to_app);
     const pass_b = ctrl.handleButton(.{ .button = .page_next, .pressed = true });
     try std.testing.expect(pass_b == .pass_to_app);
 

@@ -53,7 +53,7 @@ comptime {
 /// 32-byte result, which is what lets the host suite drive the real gate.
 const off_target = builtin.target.os.tag != .freestanding;
 
-const tag: [*:0]const u8 = "ROT";
+const tag = "ROT";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 const psa_abi = @import("fw_crypto").abi;

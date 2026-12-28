@@ -21,7 +21,7 @@ pub const cpu1_fail_line = "mod_dual_mailbox: FAIL cpu1\r\n";
 
 pub const stack_bytes = 2048;
 pub const module_ram_bytes = 16 * 1024;
-const ok: c_int = 0;
+const ok: i32 = 0;
 
 const cfg = rtos.KernelConfig{ .max_threads = 8, .max_modules = 2, .tick_hz = 1000 };
 const Kernel = rtos.Kernel(cfg);

@@ -25,7 +25,7 @@ pub const BattError = enum(u16) {
 };
 
 /// Component tag on the library's log lines, matching the C's `s_tag`.
-const tag: [*:0]const u8 = "fw_batt";
+const tag = "fw_batt";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
@@ -71,7 +71,7 @@ pub export fn fw_batt_update(
 /// `uint8_t`-backed and the documented contract answers `"?"` for a value
 /// outside the enum, which a Zig `Nag` parameter could not represent.
 pub fn fw_batt_nag_str(nag: u8) callconv(.c) [*:0]const u8 {
-    return implementation.label(nag);
+    return implementation.label(nag).ptr;
 }
 
 comptime {

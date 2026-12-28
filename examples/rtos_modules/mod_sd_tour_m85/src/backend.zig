@@ -62,16 +62,16 @@ pub fn setOsOps(s: *const fn (u32) void, tf: *const fn () u32) void {
     ticks_fn = tf;
 }
 
-extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: c_uint, out_file: *?*anyopaque) u16;
+extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u32, out_file: *?*anyopaque) u16;
 extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16;
 extern fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, len: u32) u16;
 extern fn ra8_fs_close(file: ?*anyopaque) u16;
 extern fn ra8_fs_mkdir(mount: ?*anyopaque, path: [*:0]const u8) u16;
 
 const ok: u16 = 0;
-const mode_read: c_uint = 0;
+const mode_read: u32 = 0;
 /// Truncates or creates (libs/core/fw_fs/inc/ra8_fs_types.h).
-const mode_write: c_uint = 1;
+const mode_write: u32 = 1;
 
 /// One console line, the tour's evidence.
 pub fn say(line: []const u8) void {
@@ -223,7 +223,7 @@ fn backendOpen(ctx: *anyopaque, caller: *const kernel.Caller, path: []const u8, 
         if (flags & abi.OpenFlag.create != 0) ensureDirs(caller.app_id);
         const mount = card.volume() catch return .io_error;
         if (mount == null) return .io_error;
-        const mode: c_uint = if (flags & abi.OpenFlag.write != 0) mode_write else mode_read;
+        const mode: u32 = if (flags & abi.OpenFlag.write != 0) mode_write else mode_read;
         var opened: ?*anyopaque = null;
         if (ra8_fs_open(mount, pathz, mode, &opened) != ok) return .io_error;
         files[slot] = opened;

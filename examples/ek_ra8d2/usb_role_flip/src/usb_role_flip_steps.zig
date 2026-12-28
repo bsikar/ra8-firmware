@@ -3,8 +3,8 @@
 
 //! Implementation of runtime USB role swap choreography.
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
 
 const k_ra8_usb_speed_fs: u8 = 0;
 const k_ra8_usb_speed_hs: u8 = 1;
@@ -25,20 +25,20 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 
-inline fn ra8_board_usb_port_init(port: u8, role: u8) ra8_err_t {
+inline fn ra8_board_usb_port_init(port: u8, role: u8) Ra8Err {
     return board.usb.portInit(port, role);
 }
 const ra8_pin_validator_release = core.pin_validator.release;
 const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
 const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
-inline fn ra8_usb_pal_attach(attached: bool) ra8_err_t {
+inline fn ra8_usb_pal_attach(attached: bool) Ra8Err {
     return usb_pal.abi.ra8_usb_pal_attach(@intFromBool(attached));
 }
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
 const ra8_usb_host_init = hal.abi.ra8_usb_host_init;
 const ra8_usb_host_deinit = hal.abi.ra8_usb_host_deinit;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) ra8_err_t;
-extern fn ux_dcd_ra8_usb_uninitialize() callconv(.c) ra8_err_t;
+extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) Ra8Err;
+extern fn ux_dcd_ra8_usb_uninitialize() callconv(.c) Ra8Err;
 
 fn usbRoleFlipReleasePins() void {
     _ = ra8_pin_validator_release(k_ra8_board_usbfs_pin_vbus);
@@ -48,7 +48,7 @@ fn usbRoleFlipReleasePins() void {
     _ = ra8_pin_validator_release(k_ra8_board_usbhs_pin_pwr);
 }
 
-pub export fn usb_role_flip_setup_cfg_a() callconv(.c) ra8_err_t {
+pub export fn usb_role_flip_setup_cfg_a() callconv(.c) Ra8Err {
     var err = ra8_board_usb_port_init(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device);
     if (err != k_ra8_ok) return err;
     err = ra8_board_usb_port_init(k_ra8_board_usb_port_hs, k_ra8_board_usb_role_host);
@@ -71,7 +71,7 @@ pub export fn usb_role_flip_setup_cfg_a() callconv(.c) ra8_err_t {
     return k_ra8_ok;
 }
 
-pub export fn usb_role_flip_teardown_cfg_a() callconv(.c) ra8_err_t {
+pub export fn usb_role_flip_teardown_cfg_a() callconv(.c) Ra8Err {
     _ = ra8_usb_pal_attach(false);
     _ = ra8_usb_device_attach(k_ra8_usb_speed_fs, false);
     const dcd_err = ux_dcd_ra8_usb_uninitialize();
@@ -84,7 +84,7 @@ pub export fn usb_role_flip_teardown_cfg_a() callconv(.c) ra8_err_t {
     return k_ra8_ok;
 }
 
-pub export fn usb_role_flip_setup_cfg_b() callconv(.c) ra8_err_t {
+pub export fn usb_role_flip_setup_cfg_b() callconv(.c) Ra8Err {
     var err = ra8_board_usb_port_init(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_host);
     if (err != k_ra8_ok) return err;
     err = ra8_board_usb_port_init(k_ra8_board_usb_port_hs, k_ra8_board_usb_role_device);
@@ -107,7 +107,7 @@ pub export fn usb_role_flip_setup_cfg_b() callconv(.c) ra8_err_t {
     return k_ra8_ok;
 }
 
-pub export fn usb_role_flip_teardown_cfg_b() callconv(.c) ra8_err_t {
+pub export fn usb_role_flip_teardown_cfg_b() callconv(.c) Ra8Err {
     _ = ra8_usb_pal_attach(false);
     _ = ra8_usb_device_attach(k_ra8_usb_speed_hs, false);
     const dcd_err = ux_dcd_ra8_usb_uninitialize();
@@ -120,7 +120,7 @@ pub export fn usb_role_flip_teardown_cfg_b() callconv(.c) ra8_err_t {
     return k_ra8_ok;
 }
 
-pub export fn usb_role_flip_run_cycle() callconv(.c) ra8_err_t {
+pub export fn usb_role_flip_run_cycle() callconv(.c) Ra8Err {
     var err = usb_role_flip_setup_cfg_a();
     if (err != k_ra8_ok) return err;
     err = usb_role_flip_teardown_cfg_a();

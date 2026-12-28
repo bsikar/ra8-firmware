@@ -43,7 +43,7 @@ pub const geometry = struct {
 };
 
 /// The C names this literal `s_tag`.
-const tag: [*:0]const u8 = "fw_widget_toolbar";
+const tag = "fw_widget_toolbar";
 
 /// `fw_ui_rect_contains` from `libs/os/fw_ui`: the hit test the C toolbar used,
 /// so the field's tap target keeps one definition across the tree.

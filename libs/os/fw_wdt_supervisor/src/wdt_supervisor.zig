@@ -64,12 +64,12 @@ comptime {
 /// `sizeof(TX_MUTEX) == 52`, `sizeof(TX_THREAD) == 176`. A ThreadX config
 /// change that resizes either control block means re-measuring them here.
 const tx = struct {
-    const success: c_uint = 0;
-    const no_inherit: c_uint = 0;
-    const no_wait: c_ulong = 0;
-    const wait_forever: c_ulong = 0xFFFFFFFF;
-    const auto_start: c_uint = 1;
-    const no_time_slice: c_ulong = 0;
+    const success: u32 = 0;
+    const no_inherit: u32 = 0;
+    const no_wait: u32 = 0;
+    const wait_forever: u32 = 0xFFFFFFFF;
+    const auto_start: u32 = 1;
+    const no_time_slice: u32 = 0;
 
     const mutex_block_bytes: usize = 52;
     const thread_block_bytes: usize = 176;
@@ -79,7 +79,7 @@ const tx = struct {
     const mutex_canary: u32 = 0xA5A5A5A5;
     const thread_canary: u32 = 0x5A5A5A5A;
 
-    const object_name: [*:0]const u8 = "ra8_wdt_sup";
+    const object_name = "ra8_wdt_sup";
 
     /// Host-only one-shot failure seam.
     ///
@@ -96,7 +96,7 @@ const tx = struct {
     };
 
     /// Stand-in for a `TX_*` error: the callers only test against `success`.
-    const forced_error: c_uint = 0xFF;
+    const forced_error: u32 = 0xFF;
 
     var forced_call: Call = .none;
 
@@ -104,7 +104,7 @@ const tx = struct {
         forced_call = call;
     }
 
-    fn forcedStatus(call: Call) c_uint {
+    fn forcedStatus(call: Call) u32 {
         if (forced_call != call) return success;
         forced_call = .none;
         return forced_error;
@@ -145,49 +145,49 @@ const tx = struct {
         return 0;
     }
 
-    pub fn mutexWaitOption(has_current_thread: bool) c_ulong {
+    pub fn mutexWaitOption(has_current_thread: bool) u32 {
         return if (has_current_thread) wait_forever else no_wait;
     }
 
-    pub fn mutexCreate(mutex: *MutexBlock) c_uint {
+    pub fn mutexCreate(mutex: *MutexBlock) u32 {
         if (off_target) {
             const rc = forcedStatus(.mutex_create);
             if (rc != success) return rc;
             mutex.magic = mutex_canary;
             return success;
         }
-        return @as(c_uint, fw_os_mutex_init(@ptrCast(mutex), false));
+        return fw_os_mutex_init(@ptrCast(mutex), false);
     }
 
-    pub fn mutexGet(mutex: *MutexBlock) c_uint {
+    pub fn mutexGet(mutex: *MutexBlock) u32 {
         if (off_target) return forcedStatus(.mutex_get);
-        return @as(c_uint, fw_os_mutex_lock(@ptrCast(mutex), @intCast(wait_forever)));
+        return fw_os_mutex_lock(@ptrCast(mutex), wait_forever);
     }
 
-    pub fn mutexPut(mutex: *MutexBlock) c_uint {
+    pub fn mutexPut(mutex: *MutexBlock) u32 {
         if (off_target) return success;
-        return @as(c_uint, fw_os_mutex_unlock(@ptrCast(mutex)));
+        return fw_os_mutex_unlock(@ptrCast(mutex));
     }
 
-    pub fn mutexDelete(mutex: *MutexBlock) c_uint {
+    pub fn mutexDelete(mutex: *MutexBlock) u32 {
         if (off_target) return success;
-        return @as(c_uint, fw_os_mutex_deinit(@ptrCast(mutex)));
+        return fw_os_mutex_deinit(@ptrCast(mutex));
     }
 
     fn fwThreadTrampoline(arg: ?*anyopaque) callconv(.c) void {
         if (arg) |fn_ptr| {
-            const entry: *const fn (c_ulong) callconv(.c) void = @ptrCast(@alignCast(fn_ptr));
+            const entry: *const fn (u32) callconv(.c) void = @ptrCast(@alignCast(fn_ptr));
             entry(0);
         }
     }
 
     pub fn threadCreate(
         thread: *ThreadBlock,
-        entry: *const fn (c_ulong) callconv(.c) void,
+        entry: *const fn (u32) callconv(.c) void,
         stack: ?*anyopaque,
         stack_size_bytes: u32,
         priority: u32,
-    ) c_uint {
+    ) u32 {
         if (off_target) {
             const rc = forcedStatus(.thread_create);
             if (rc != success) return rc;
@@ -202,20 +202,20 @@ const tx = struct {
             .stack_bytes = @intCast(stack_size_bytes),
             .priority = fwOsPriority(priority),
         };
-        return @as(c_uint, fw_os_thread_create(@ptrCast(thread), &tcfg));
+        return fw_os_thread_create(@ptrCast(thread), &tcfg);
     }
 
-    pub fn threadTerminate(thread: *ThreadBlock) c_uint {
+    pub fn threadTerminate(thread: *ThreadBlock) u32 {
         _ = thread;
         return success;
     }
 
-    pub fn threadDelete(thread: *ThreadBlock) c_uint {
+    pub fn threadDelete(thread: *ThreadBlock) u32 {
         if (off_target) return success;
-        return @as(c_uint, fw_os_thread_delete(@ptrCast(thread)));
+        return fw_os_thread_delete(@ptrCast(thread));
     }
 
-    pub fn threadSleep(ms: u32) c_uint {
+    pub fn threadSleep(ms: u32) u32 {
         if (off_target) return success;
         fw_os_thread_sleep_ms(ms);
         return success;
@@ -274,7 +274,7 @@ fn nowMs() u32 {
 }
 
 /// The supervisor thread body: tick, then sleep one refresh period.
-fn threadEntry(arg: c_ulong) callconv(.c) void {
+fn threadEntry(arg: u32) callconv(.c) void {
     _ = arg;
     while (true) {
         var refreshed: bool = false;
@@ -338,7 +338,7 @@ pub export fn fw_wdt_supervisor_register_thread(
 
     var result: u16 = Err.no_mem;
     if (state.registry.findFree()) |idx| {
-        state.registry.fill(idx, name_ptr, deadline_ms, nowMs());
+        state.registry.fill(idx, std.mem.span(name_ptr), deadline_ms, nowMs());
         handle_out.* = idx;
         result = Err.ok;
     }
@@ -413,7 +413,7 @@ pub export fn fw_wdt_supervisor_set_refresh_hook(refresh: ?RefreshFn) callconv(.
     return Err.ok;
 }
 
-pub fn mutexWaitOptionForThread(has_current_thread: bool) c_ulong {
+pub fn mutexWaitOptionForThread(has_current_thread: bool) u32 {
     return tx.mutexWaitOption(has_current_thread);
 }
 

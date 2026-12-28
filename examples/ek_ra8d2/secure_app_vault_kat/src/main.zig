@@ -7,15 +7,15 @@ const board = @import("ra8_board");
 const core = @import("fw_core");
 const secure_app = @import("fw_secure_app");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
-const k_ra8_err_invalid_arg: ra8_err_t = 259;
-const k_ra8_err_invalid_state: ra8_err_t = 260;
-const k_ra8_err_invalid_size: ra8_err_t = 261;
-const k_ra8_err_not_found: ra8_err_t = 262;
-const k_ra8_err_not_supported: ra8_err_t = 263;
-const k_ra8_err_no_data: ra8_err_t = 266;
-const k_ra8_err_null_ptr: ra8_err_t = 1284;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
+const k_ra8_err_invalid_arg: Ra8Err = 259;
+const k_ra8_err_invalid_state: Ra8Err = 260;
+const k_ra8_err_invalid_size: Ra8Err = 261;
+const k_ra8_err_not_found: Ra8Err = 262;
+const k_ra8_err_not_supported: Ra8Err = 263;
+const k_ra8_err_no_data: Ra8Err = 266;
+const k_ra8_err_null_ptr: Ra8Err = 1284;
 
 const k_ra8_key_vault_slots: u16 = 8;
 const k_ra8_key_vault_key_bytes: usize = 32;
@@ -35,34 +35,34 @@ const k_kat_bad_mac_len: u16 = 24;
 const k_kat_short_mac_cap: u16 = 16;
 const k_kat_bad_bank: u8 = 2;
 
-const ra8_board_bringup_cfg_t = extern struct {
+const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
     leds_mask: u32 = 0,
     enable_interrupts: bool = false,
 };
 
-const ra8_board_bringup_out_t = extern struct {
+const Ra8BoardBringupOut = extern struct {
     cpuclk0_hz: u32 = 0,
     pclka_hz: u32 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 const ra8_delay_ms = core.time.delayMs;
-extern fn fw_key_vault_init() callconv(.c) ra8_err_t;
-extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) ra8_err_t;
+extern fn fw_key_vault_init() callconv(.c) Ra8Err;
+extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) Ra8Err;
 const fw_key_vault_sha256_xor_challenge = secure_app.abi.fw_key_vault_sha256_xor_challenge;
-extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) ra8_err_t;
-extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) ra8_err_t;
-extern fn fw_ota_commit_reset() callconv(.c) ra8_err_t;
+extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) Ra8Err;
+extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) Ra8Err;
+extern fn fw_ota_commit_reset() callconv(.c) Ra8Err;
 const fw_ota_commit_swap_bank = secure_app.abi.fw_ota_commit_swap_bank;
-extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) ra8_err_t;
+extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) Ra8Err;
 const fw_ota_commit_set_bank_config = secure_app.abi.fw_ota_commit_set_bank_config;
-extern fn fw_ota_commit_get_bank_config(out_value: ?*u32) callconv(.c) ra8_err_t;
+extern fn fw_ota_commit_get_bank_config(out_value: ?*u32) callconv(.c) Ra8Err;
 
 const k_kat_key = [k_ra8_key_vault_key_bytes]u8{
     0xA5, 0xA4, 0xA7, 0xA6, 0xA1, 0xA0, 0xA3, 0xA2, 0xAD, 0xAC, 0xAF,
@@ -119,7 +119,7 @@ fn katWriteU32(val: u32) void {
     katWrite(rev[0..n]);
 }
 
-fn katStep(step: u32, expect: ra8_err_t, actual: ra8_err_t) bool {
+fn katStep(step: u32, expect: Ra8Err, actual: Ra8Err) bool {
     const ok = (actual == expect);
     katWrite("kat: step=");
     katWriteU32(step);
@@ -141,12 +141,12 @@ fn katBytesEqual(a: []const u8, b: []const u8) bool {
     return true;
 }
 
-fn katRunVaultGroup(dev_eval: bool, init_rc: ra8_err_t) bool {
-    const exp_ok: ra8_err_t = if (dev_eval) k_ra8_ok else k_ra8_err_not_supported;
-    const exp_bad_slot: ra8_err_t = if (dev_eval) k_ra8_err_invalid_arg else k_ra8_err_not_supported;
-    const exp_bad_mac_len: ra8_err_t = if (dev_eval) k_ra8_err_invalid_arg else k_ra8_err_not_supported;
-    const exp_unset_mac: ra8_err_t = if (dev_eval) k_ra8_err_not_found else k_ra8_err_not_supported;
-    const exp_short_cap: ra8_err_t = if (dev_eval) k_ra8_err_invalid_size else k_ra8_err_not_supported;
+fn katRunVaultGroup(dev_eval: bool, init_rc: Ra8Err) bool {
+    const exp_ok: Ra8Err = if (dev_eval) k_ra8_ok else k_ra8_err_not_supported;
+    const exp_bad_slot: Ra8Err = if (dev_eval) k_ra8_err_invalid_arg else k_ra8_err_not_supported;
+    const exp_bad_mac_len: Ra8Err = if (dev_eval) k_ra8_err_invalid_arg else k_ra8_err_not_supported;
+    const exp_unset_mac: Ra8Err = if (dev_eval) k_ra8_err_not_found else k_ra8_err_not_supported;
+    const exp_short_cap: Ra8Err = if (dev_eval) k_ra8_err_invalid_size else k_ra8_err_not_supported;
 
     var ok = true;
     ok = katStep(1, exp_ok, init_rc) and ok;
@@ -205,8 +205,8 @@ fn katRunOtaGroup() bool {
 }
 
 fn katSetupOrHalt() void {
-    const bringup_cfg = ra8_board_bringup_cfg_t{ .console_baud = k_kat_baud };
-    var bringup_out = ra8_board_bringup_out_t{};
+    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_kat_baud };
+    var bringup_out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) katPanicHalt();
 }
 

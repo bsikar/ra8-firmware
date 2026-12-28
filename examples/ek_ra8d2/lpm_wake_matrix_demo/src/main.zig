@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const ra8_err_t = core.ra8_err_t;
-const k_ra8_ok: ra8_err_t = core.err.ok;
+const Ra8Err = core.ra8_err_t;
+const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
 
@@ -29,7 +29,7 @@ const k_ra8_lpm_wupen1_i3c0: u32 = 2048;
 const k_lpm_wupen_all_mask: u32 = 0xFFFFFFFF;
 const k_lpm_wake_baud: u32 = 115200;
 
-extern fn ra8_lpm_get_exit_cause(out_cause: *u64) callconv(.c) ra8_err_t;
+extern fn ra8_lpm_get_exit_cause(out_cause: *u64) callconv(.c) Ra8Err;
 
 const s_lpm_wake_boot_msg = "lpm_wake_matrix: boot\r\n";
 const s_lpm_wake_done_msg = "lpm_wake_matrix: done\r\n";
@@ -60,7 +60,7 @@ fn setupOrHalt() void {
     if (hal.lpm.init(&lpm_cfg) != k_ra8_ok) panicHalt();
 }
 
-fn snapshotCause() ra8_err_t {
+fn snapshotCause() Ra8Err {
     var cause: u64 = 0;
     const err = ra8_lpm_get_exit_cause(&cause);
     if (err == k_ra8_ok) {
@@ -70,7 +70,7 @@ fn snapshotCause() ra8_err_t {
     return err;
 }
 
-fn walkWupen0() ra8_err_t {
+fn walkWupen0() Ra8Err {
     const bits = [_]u32{
         k_ra8_lpm_wupen0_iwdt,
         k_ra8_lpm_wupen0_pvd1,
@@ -88,7 +88,7 @@ fn walkWupen0() ra8_err_t {
     return k_ra8_ok;
 }
 
-fn walkWupen1() ra8_err_t {
+fn walkWupen1() Ra8Err {
     const bits = [_]u32{
         k_ra8_lpm_wupen1_comphs0,
         k_ra8_lpm_wupen1_sosc,
@@ -106,7 +106,7 @@ fn walkWupen1() ra8_err_t {
     return k_ra8_ok;
 }
 
-fn disarmAll() ra8_err_t {
+fn disarmAll() Ra8Err {
     var err = hal.lpm.clearWupen0Bits(k_lpm_wupen_all_mask);
     if (err != k_ra8_ok) return err;
     err = hal.lpm.clearWupen1Bits(k_lpm_wupen_all_mask);

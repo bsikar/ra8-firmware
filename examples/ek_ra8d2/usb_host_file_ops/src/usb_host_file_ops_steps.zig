@@ -3,6 +3,7 @@
 //!
 //! Console helpers + fw_fs file-op suite for the USB host file-ops app.
 
+const std = @import("std");
 const board = @import("ra8_board");
 const io = @import("ra8_io");
 const fs = @import("fw_fs");
@@ -17,9 +18,7 @@ pub const k_fileops_baud: u32 = 115200;
 pub const k_fileops_idle_ms: u32 = 50;
 pub const k_fileops_retry_ms: u32 = 5000;
 pub const k_fileops_target_lun: u8 = 0;
-const k_fileops_print_cap: usize = 160;
 const k_fileops_sector_bytes: usize = 512;
-const k_fileops_name_cap: usize = 64;
 pub const k_fileops_hex_chars_u16: u8 = 4;
 const k_fileops_hex_chars_u32: u8 = 8;
 const k_fileops_dec_chars_u64: usize = 20;
@@ -48,9 +47,9 @@ const Ra8IoBlockdevUsbmscState = extern struct {
 const Ra8FsBackend = fs.Backend;
 pub const Ra8FsMount = fs.Mount;
 
-const ListdirCtx = extern struct {
-    want: ?[*:0]const u8 = null,
-    avoid: ?[*:0]const u8 = null,
+const ListdirCtx = struct {
+    want: ?[]const u8 = null,
+    avoid: ?[]const u8 = null,
     found_want: u8 = 0,
     found_avoid: u8 = 0,
     count: u32 = 0,
@@ -66,23 +65,8 @@ fn nibbleToHex(nibble: u32) u8 {
     return if (low < 10) '0' + low else 'A' + (low - 10);
 }
 
-fn strLen(text: [*:0]const u8) usize {
-    var len: usize = 0;
-    while (len < k_fileops_print_cap and text[len] != 0) : (len += 1) {}
-    return len;
-}
-
-fn nameEq(a: [*:0]const u8, b: [*:0]const u8) bool {
-    var i: usize = 0;
-    while (i < k_fileops_name_cap) : (i += 1) {
-        if (a[i] != b[i]) return false;
-        if (a[i] == 0) return true;
-    }
-    return false;
-}
-
-pub fn print(text: [*:0]const u8) u16 {
-    return board.console.write(text[0..strLen(text)]);
+pub fn print(text: []const u8) u16 {
+    return board.console.write(text);
 }
 
 fn printDec(value: u64) u16 {
@@ -114,7 +98,7 @@ pub fn printHex(value: u32, digits: u8) u16 {
     return board.console.write(out[0..width]);
 }
 
-pub fn printFail(what: [*:0]const u8, err: u16) u16 {
+pub fn printFail(what: []const u8, err: u16) u16 {
     var e = print("ra8d2 fileops: FAIL ");
     if (e != k_ra8_ok) return e;
     e = print(what);
@@ -126,7 +110,7 @@ pub fn printFail(what: [*:0]const u8, err: u16) u16 {
     return print("\n");
 }
 
-fn fsTypeName(fs_type: u8) [*:0]const u8 {
+fn fsTypeName(fs_type: u8) []const u8 {
     return switch (fs_type) {
         k_ra8_fs_type_fat12 => "fat12",
         k_ra8_fs_type_fat16 => "fat16",
@@ -167,9 +151,10 @@ pub fn mountVolume(out_mount: *?*Ra8FsMount) u16 {
 
 fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     const c: *ListdirCtx = @ptrCast(@alignCast(ctx orelse return));
+    const name_slice = std.mem.span(name);
     c.count +%= 1;
     _ = print("ra8d2 fileops:   - ");
-    _ = print(name);
+    _ = print(name_slice);
     if ((attr & k_ra8_fs_attr_directory) != 0) {
         _ = print(" <dir>");
     } else {
@@ -178,14 +163,14 @@ fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callcon
     }
     _ = print("\n");
     if (c.want) |w| {
-        if (nameEq(name, w)) c.found_want = 1;
+        if (std.mem.eql(u8, name_slice, w)) c.found_want = 1;
     }
     if (c.avoid) |a| {
-        if (nameEq(name, a)) c.found_avoid = 1;
+        if (std.mem.eql(u8, name_slice, a)) c.found_avoid = 1;
     }
 }
 
-fn stepListdir(mount: *Ra8FsMount, want: ?[*:0]const u8, avoid: ?[*:0]const u8) u16 {
+fn stepListdir(mount: *Ra8FsMount, want: ?[]const u8, avoid: ?[]const u8) u16 {
     var ctx = ListdirCtx{ .want = want, .avoid = avoid };
     var err = print("ra8d2 fileops: -- listdir / --\n");
     if (err != k_ra8_ok) return err;
@@ -211,9 +196,9 @@ fn stepListdir(mount: *Ra8FsMount, want: ?[*:0]const u8, avoid: ?[*:0]const u8) 
     return k_ra8_ok;
 }
 
-fn readBack(mount: *Ra8FsMount, path: [*:0]const u8) u16 {
+fn readBack(mount: *Ra8FsMount, path: [:0]const u8) u16 {
     var file: ?*fs.File = null;
-    var err = fs.abi.ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file);
+    var err = fs.abi.ra8_fs_open(mount, path.ptr, k_ra8_fs_mode_read, &file);
     if (err != k_ra8_ok) {
         _ = printFail("open for read-back", err);
         return err;
@@ -239,9 +224,9 @@ fn readBack(mount: *Ra8FsMount, path: [*:0]const u8) u16 {
     return k_ra8_ok;
 }
 
-fn expectAbsent(mount: *Ra8FsMount, path: [*:0]const u8) u16 {
+fn expectAbsent(mount: *Ra8FsMount, path: [:0]const u8) u16 {
     var file: ?*fs.File = null;
-    const err = fs.abi.ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file);
+    const err = fs.abi.ra8_fs_open(mount, path.ptr, k_ra8_fs_mode_read, &file);
     if (err == k_ra8_ok) {
         if (file) |fh| _ = fs.abi.ra8_fs_close(fh);
         _ = printFail("name still present", k_ra8_err_exists);

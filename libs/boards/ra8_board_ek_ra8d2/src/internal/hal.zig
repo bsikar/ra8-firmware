@@ -88,8 +88,8 @@ pub extern fn ra8_board_clocks_init(out_rates: *ClockRates) ErrCode;
 pub extern fn ra8_board_uart_console_init(baud: u32) ErrCode;
 pub extern fn ra8_board_led_init(led: u8) ErrCode;
 
-pub fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) ErrCode {
-    return hal_abi.ra8_pfs_route_peripheral(pin, @intCast(psel), owner);
+pub fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [:0]const u8) ErrCode {
+    return hal_abi.ra8_pfs_route_peripheral(pin, @intCast(psel), owner.ptr);
 }
 pub const ra8_pfs_set_drive_strength = hal_abi.ra8_pfs_set_drive_strength;
 pub fn ra8_gpio_output_init(pin: u16, init_level: u32) ErrCode {

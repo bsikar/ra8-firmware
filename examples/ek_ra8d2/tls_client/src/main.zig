@@ -9,17 +9,17 @@ const hal = @import("ra8_hal");
 const tls = @import("fw_tls");
 const net_types = @import("net_types");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
-const k_ra8_err_invalid_arg: ra8_err_t = 259;
-const k_ra8_err_timeout: ra8_err_t = 264;
-const k_ra8_err_would_block: ra8_err_t = 267;
-const k_ra8_err_comm_error: ra8_err_t = 1025;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
+const k_ra8_err_invalid_arg: Ra8Err = 259;
+const k_ra8_err_timeout: Ra8Err = 264;
+const k_ra8_err_would_block: Ra8Err = 267;
+const k_ra8_err_comm_error: Ra8Err = 1025;
 
-const psa_status_t = i32;
-const PSA_SUCCESS: psa_status_t = 0;
-const PSA_ERROR_INVALID_ARGUMENT: psa_status_t = -135;
-const PSA_ERROR_HARDWARE_FAILURE: psa_status_t = -147;
+const PsaStatus = i32;
+const PSA_SUCCESS: PsaStatus = 0;
+const PSA_ERROR_INVALID_ARGUMENT: PsaStatus = -135;
+const PSA_ERROR_HARDWARE_FAILURE: PsaStatus = -147;
 
 const TX_NO_WAIT: u32 = 0;
 const TX_AUTO_START: u32 = 1;
@@ -75,29 +75,29 @@ comptime {
     if (@sizeOf(NX_TCP_SOCKET) != 316) @compileError("NX_TCP_SOCKET size");
 }
 
-const ra8_board_bringup_cfg_t = extern struct {
+const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
     leds_mask: u32 = 0,
     enable_interrupts: bool = false,
 };
 
-const ra8_board_bringup_out_t = extern struct {
+const Ra8BoardBringupOut = extern struct {
     cpuclk0_hz: u32 = 0,
     pclka_hz: u32 = 0,
 };
 
-const ra8_rsip_config_t = extern struct {
+const Ra8RsipConfig = extern struct {
     run_bist: bool = false,
 };
 
-const fw_tls_transport_t = extern struct {
-    send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
-    recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
+const FwTlsTransport = extern struct {
+    send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) Ra8Err = null,
+    recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-const fw_tls_session_cfg_t = extern struct {
-    transport: fw_tls_transport_t = .{},
+const FwTlsSessionCfg = extern struct {
+    transport: FwTlsTransport = .{},
     server_name: ?[*:0]const u8 = null,
     verify_mode: u8 = 0,
     ca_pem: ?[*:0]const u8 = null,
@@ -105,23 +105,23 @@ const fw_tls_session_cfg_t = extern struct {
 };
 
 const fw_tls_session_handle = opaque {};
-const fw_tls_session_t = ?*fw_tls_session_handle;
+const FwTlsSession = ?*fw_tls_session_handle;
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-inline fn ra8_board_ethernet_init() ra8_err_t {
+inline fn ra8_board_ethernet_init() Ra8Err {
     return board.ethernet.init();
 }
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return board.console.write(data[0..len]);
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-inline fn ra8_rsip_init(cfg: *const ra8_rsip_config_t) ra8_err_t {
+inline fn ra8_rsip_init(cfg: *const Ra8RsipConfig) Ra8Err {
     return hal.rsip.init(@ptrCast(cfg));
 }
 const ra8_rsip_trng_read = hal.abi.ra8_rsip_trng_read;
-extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
+extern fn fw_tls_crypto_init() callconv(.c) PsaStatus;
 
 inline fn _tx_initialize_kernel_enter() noreturn {
     net_types._tx_initialize_kernel_enter();
@@ -197,7 +197,7 @@ extern fn _nxe_tcp_socket_receive(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_
 const fw_tls_mss_clamp = tls.abi.fw_tls_mss_clamp;
 const fw_tls_global_init = tls.abi.fw_tls_global_init;
 const fw_tls_global_deinit = tls.abi.fw_tls_global_deinit;
-inline fn fw_tls_session_open(out_session: *fw_tls_session_t, cfg: *const fw_tls_session_cfg_t) ra8_err_t {
+inline fn fw_tls_session_open(out_session: *FwTlsSession, cfg: *const FwTlsSessionCfg) Ra8Err {
     return tls.abi.fw_tls_session_open(@ptrCast(out_session), cfg);
 }
 const fw_tls_session_close = tls.abi.fw_tls_session_close;
@@ -241,11 +241,11 @@ fn demoPanicHalt() noreturn {
 }
 
 fn demoSetupOrHalt() void {
-    const bringup_cfg = ra8_board_bringup_cfg_t{ .console_baud = k_demo_baud };
-    var bringup_out = ra8_board_bringup_out_t{};
+    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_demo_baud };
+    var bringup_out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
     if (ra8_board_ethernet_init() != k_ra8_ok) demoPanicHalt();
-    const rsip_cfg = ra8_rsip_config_t{ .run_bist = true };
+    const rsip_cfg = Ra8RsipConfig{ .run_bist = true };
     if (ra8_rsip_init(&rsip_cfg) != k_ra8_ok) demoPanicHalt();
 }
 
@@ -271,7 +271,7 @@ pub export fn fw_tls_external_get_random(
     output_opt: ?[*]u8,
     output_size: usize,
     output_length_opt: ?*usize,
-) callconv(.c) psa_status_t {
+) callconv(.c) PsaStatus {
     const output = output_opt orelse return PSA_ERROR_INVALID_ARGUMENT;
     const output_length = output_length_opt orelse return PSA_ERROR_INVALID_ARGUMENT;
     if (ra8_rsip_trng_read(output, @intCast(output_size)) != k_ra8_ok) {
@@ -288,7 +288,7 @@ fn tlsTransportReset() void {
     s_rx_off = 0;
 }
 
-fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) callconv(.c) ra8_err_t {
+fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) callconv(.c) Ra8Err {
     const out_sent = out_sent_opt orelse return k_ra8_err_invalid_arg;
     out_sent.* = 0;
     const buf = buf_opt orelse return k_ra8_ok;
@@ -314,7 +314,7 @@ fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_
     return k_ra8_ok;
 }
 
-fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_opt: ?*usize) callconv(.c) ra8_err_t {
+fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_opt: ?*usize) callconv(.c) Ra8Err {
     const out_received = out_received_opt orelse return k_ra8_err_invalid_arg;
     out_received.* = 0;
     const buf = buf_opt orelse return k_ra8_ok;
@@ -377,7 +377,7 @@ fn demoTcpConnect() u32 {
     return _nxe_tcp_client_socket_connect(&s_tls_socket, demoPackIp(&k_demo_gw), k_demo_tls_port, k_demo_connect_ticks);
 }
 
-fn demoHandshake(session: fw_tls_session_t) ra8_err_t {
+fn demoHandshake(session: FwTlsSession) Ra8Err {
     for (0..k_demo_handshake_max) |_| {
         const err = fw_tls_handshake(session);
         if (err != k_ra8_err_would_block) return err;
@@ -385,9 +385,9 @@ fn demoHandshake(session: fw_tls_session_t) ra8_err_t {
     return k_ra8_err_timeout;
 }
 
-fn demoExchange(session: fw_tls_session_t, got: []u8) ra8_err_t {
+fn demoExchange(session: FwTlsSession, got: []u8) Ra8Err {
     var sent: usize = 0;
-    var err: ra8_err_t = k_ra8_err_would_block;
+    var err: Ra8Err = k_ra8_err_would_block;
     var i: u32 = 0;
     while (i < k_demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
         err = fw_tls_send(session, k_demo_record.ptr, k_demo_record.len, &sent);
@@ -402,7 +402,7 @@ fn demoExchange(session: fw_tls_session_t, got: []u8) ra8_err_t {
     return err;
 }
 
-fn demoReport(session: fw_tls_session_t) void {
+fn demoReport(session: FwTlsSession) void {
     var id: u16 = 0;
     var name: [k_ra8_tls_cipher_name_cap]u8 = @splat(0);
     var flags: u32 = k_demo_verify_unset;
@@ -413,7 +413,7 @@ fn demoReport(session: fw_tls_session_t) void {
     demoPrint(if (flags == 0) " verify=OK\r\n" else " verify=UNVERIFIED\r\n");
 }
 
-fn demoRunTls() ra8_err_t {
+fn demoRunTls() Ra8Err {
     var mss: u16 = 0;
     if (fw_tls_mss_clamp(k_demo_mtu, &mss) != k_ra8_ok) return k_ra8_err_invalid_arg;
     demoPrint("[tls] MSS clamp applied\r\n");
@@ -421,12 +421,12 @@ fn demoRunTls() ra8_err_t {
     var err = fw_tls_global_init();
     if (err != k_ra8_ok) return err;
 
-    const cfg = fw_tls_session_cfg_t{
+    const cfg = FwTlsSessionCfg{
         .transport = .{ .send = tlsTransportSend, .recv = tlsTransportRecv, .ctx = &s_tls_socket },
         .server_name = k_demo_server_name.ptr,
         .verify_mode = k_ra8_tls_verify_optional,
     };
-    var session: fw_tls_session_t = null;
+    var session: FwTlsSession = null;
     err = fw_tls_session_open(&session, &cfg);
     if (err != k_ra8_ok) {
         _ = fw_tls_global_deinit();

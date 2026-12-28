@@ -27,22 +27,21 @@ const Source = abi_types.Source;
 /// than a string convention of its own.
 pub const Fs = struct {
     ctx: ?*anyopaque = null,
-    open_read: *const fn (ctx: ?*anyopaque, name: [*:0]const u8, out_file: *?File) u16,
-    write_file: *const fn (ctx: ?*anyopaque, name: [*:0]const u8, data: [*]const u8, len: u32) u16,
-    read: *const fn (ctx: ?*anyopaque, file: File, buf: [*]u8, cap: u32, out_got: *u32) u16,
+    open_read: *const fn (ctx: ?*anyopaque, name: [:0]const u8, out_file: *?File) u16,
+    write_file: *const fn (ctx: ?*anyopaque, name: [:0]const u8, data: []const u8) u16,
+    read: *const fn (ctx: ?*anyopaque, file: File, buf: []u8, out_got: *u32) u16,
     close: *const fn (ctx: ?*anyopaque, file: File) u16,
 };
 
 /// The blob a caller may offer for self-provisioning. Absent is the common
 /// case and means "fail if the card has no font".
 pub const Blob = struct {
-    data: ?[*]const u8 = null,
-    len: u32 = 0,
+    data: ?[]const u8 = null,
 };
 
 /// `filename` is optional; NULL selects the default.
-pub fn resolveName(filename: ?[*:0]const u8) [*:0]const u8 {
-    return filename orelse shared.default_font_name.ptr;
+pub fn resolveName(filename: ?[*:0]const u8) [:0]const u8 {
+    return if (filename) |f| std.mem.span(f) else shared.default_font_name;
 }
 
 /// Non-pointer argument check. The membrane does the NULL checks first, so
@@ -62,7 +61,7 @@ pub fn validateCapacity(cap: u32) u16 {
 /// vector over a compound decision.
 pub fn openOrProvision(
     fs: Fs,
-    name: [*:0]const u8,
+    name: [:0]const u8,
     blob: Blob,
     out_file: *?File,
     out_source: *Source,
@@ -75,11 +74,11 @@ pub fn openOrProvision(
     }
 
     const data = blob.data orelse return opened;
-    if (blob.len == 0) {
+    if (data.len == 0) {
         return opened;
     }
 
-    const written = fs.write_file(fs.ctx, name, data, blob.len);
+    const written = fs.write_file(fs.ctx, name, data);
     if (written != err.ok) {
         return written;
     }
@@ -92,9 +91,9 @@ pub fn openOrProvision(
 ///
 /// A short read is `no_data` rather than a success with a tiny length: the
 /// callers feed this straight into a shaper that would fault on a stub.
-pub fn readFont(fs: Fs, file: File, buf: [*]u8, cap: u32, out_len: *u32) u16 {
+pub fn readFont(fs: Fs, file: File, buf: []u8, out_len: *u32) u16 {
     var got: u32 = 0;
-    const status = fs.read(fs.ctx, file, buf, cap, &got);
+    const status = fs.read(fs.ctx, file, buf, &got);
     _ = fs.close(fs.ctx, file);
 
     if (status != err.ok) {
@@ -136,11 +135,11 @@ const FakeVolume = struct {
         };
     }
 
-    fn openRead(ctx: ?*anyopaque, name: [*:0]const u8, out_file: *?File) u16 {
+    fn openRead(ctx: ?*anyopaque, name: [:0]const u8, out_file: *?File) u16 {
         const raw = ctx orelse return err.null_ptr;
         const self: *FakeVolume = @ptrCast(@alignCast(raw));
         if (self.opens < self.opened_names.len) {
-            self.opened_names[self.opens] = std.mem.span(name);
+            self.opened_names[self.opens] = name;
         }
         if (self.opens >= self.open_results.len) return err.invalid_arg;
         const status = self.open_results[self.opens];
@@ -151,21 +150,20 @@ const FakeVolume = struct {
         return status;
     }
 
-    fn writeFile(ctx: ?*anyopaque, name: [*:0]const u8, data: [*]const u8, len: u32) u16 {
+    fn writeFile(ctx: ?*anyopaque, name: [:0]const u8, data: []const u8) u16 {
         _ = name;
-        _ = data;
         const raw = ctx orelse return err.null_ptr;
         const self: *FakeVolume = @ptrCast(@alignCast(raw));
         self.writes += 1;
-        self.last_write_len = len;
+        self.last_write_len = @intCast(data.len);
         return self.write_result;
     }
 
-    fn read(ctx: ?*anyopaque, file: File, buf: [*]u8, cap: u32, out_got: *u32) u16 {
+    fn read(ctx: ?*anyopaque, file: File, buf: []u8, out_got: *u32) u16 {
         _ = file;
         const raw = ctx orelse return err.null_ptr;
         const self: *FakeVolume = @ptrCast(@alignCast(raw));
-        const handed = @min(self.read_bytes, cap);
+        const handed = @min(self.read_bytes, @as(u32, @intCast(buf.len)));
         @memset(buf[0..handed], 0xA5);
         out_got.* = handed;
         return self.read_result;
@@ -181,12 +179,12 @@ const FakeVolume = struct {
 };
 
 test "a NULL filename selects the default" {
-    try std.testing.expectEqualStrings("FONT.OTF", std.mem.span(resolveName(null)));
+    try std.testing.expectEqualStrings("FONT.OTF", resolveName(null));
 }
 
 test "a given filename is used as-is" {
-    const name: [*:0]const u8 = "LITERATA.OTF";
-    try std.testing.expectEqualStrings("LITERATA.OTF", std.mem.span(resolveName(name)));
+    const name: [:0]const u8 = "LITERATA.OTF";
+    try std.testing.expectEqualStrings("LITERATA.OTF", resolveName(name.ptr));
 }
 
 test "zero capacity is rejected before anything touches the bus" {
@@ -216,7 +214,7 @@ test "an absent font is written from the blob, then read back off the card" {
     const status = openOrProvision(
         fake.seam(),
         "FONT.OTF",
-        .{ .data = &blob, .len = blob.len },
+        .{ .data = &blob },
         &file,
         &source,
     );
@@ -251,7 +249,7 @@ test "an empty blob means a missing font stays missing" {
     const status = openOrProvision(
         fake.seam(),
         "FONT.OTF",
-        .{ .data = &blob, .len = 0 },
+        .{ .data = blob[0..0] },
         &file,
         &source,
     );
@@ -280,7 +278,7 @@ test "a failed provisioning write is reported rather than retried" {
     const status = openOrProvision(
         fake.seam(),
         "FONT.OTF",
-        .{ .data = &blob, .len = blob.len },
+        .{ .data = &blob },
         &file,
         &source,
     );
@@ -304,7 +302,7 @@ test "a full-length read hands back the byte count" {
     var storage: [4096]u8 = @splat(0);
     var length: u32 = 0;
 
-    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, storage.len, &length);
+    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, &length);
 
     try std.testing.expectEqual(err.ok, status);
     try std.testing.expectEqual(@as(u32, 4096), length);
@@ -316,7 +314,7 @@ test "a read shorter than a font header is no-data" {
     var storage: [64]u8 = @splat(0);
     var length: u32 = 0xDEAD;
 
-    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, storage.len, &length);
+    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, &length);
 
     try std.testing.expectEqual(err.no_data, status);
     try std.testing.expectEqual(@as(u32, 0xDEAD), length);
@@ -329,7 +327,7 @@ test "exactly the minimum length is accepted" {
     var storage: [64]u8 = @splat(0);
     var length: u32 = 0;
 
-    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, storage.len, &length);
+    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, &length);
 
     try std.testing.expectEqual(err.ok, status);
     try std.testing.expectEqual(limits.min_font_bytes, length);
@@ -340,7 +338,7 @@ test "a failed read closes the handle and forwards the failure" {
     var storage: [64]u8 = @splat(0);
     var length: u32 = 0;
 
-    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, storage.len, &length);
+    const status = readFont(fake.seam(), @ptrCast(&FakeVolume.file_token), &storage, &length);
 
     try std.testing.expectEqual(err.invalid_arg, status);
     try std.testing.expectEqual(@as(u32, 1), fake.closes);
@@ -350,8 +348,8 @@ test "FakeVolume callbacks reject null ctx without optional unwrap panic" {
     var f: ?File = null;
     try std.testing.expectEqual(err.null_ptr, FakeVolume.openRead(null, "FONT.OTF", &f));
     var buf: [4]u8 = @splat(0);
-    try std.testing.expectEqual(err.null_ptr, FakeVolume.writeFile(null, "FONT.OTF", &buf, 4));
+    try std.testing.expectEqual(err.null_ptr, FakeVolume.writeFile(null, "FONT.OTF", &buf));
     var got: u32 = 0;
-    try std.testing.expectEqual(err.null_ptr, FakeVolume.read(null, @ptrCast(&buf), &buf, 4, &got));
+    try std.testing.expectEqual(err.null_ptr, FakeVolume.read(null, @ptrCast(&buf), &buf, &got));
     try std.testing.expectEqual(err.null_ptr, FakeVolume.close(null, @ptrCast(&buf)));
 }

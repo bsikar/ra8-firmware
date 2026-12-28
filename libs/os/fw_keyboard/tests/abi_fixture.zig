@@ -11,7 +11,7 @@ pub fn For(comptime abi: type) type {
         const Rect = abi.Rect;
 
         pub var log_calls: usize = 0;
-        pub var last_message: [*:0]const u8 = "";
+        pub var last_message: []const u8 = "";
         pub var contains_calls: usize = 0;
 
         pub fn reset() void {
@@ -20,7 +20,7 @@ pub fn For(comptime abi: type) type {
             contains_calls = 0;
         }
 
-        pub fn emitError(tag_text: [*:0]const u8, message_text: [*:0]const u8) void {
+        pub fn emitError(tag_text: [:0]const u8, message_text: [:0]const u8) void {
             _ = tag_text;
             log_calls += 1;
             last_message = message_text;

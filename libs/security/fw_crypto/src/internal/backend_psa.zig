@@ -17,7 +17,7 @@ const Limits = vocab.Limits;
 const Slot = pool.Slot;
 const c = psa.c;
 
-fn translate(status: psa.status_t) u16 {
+fn translate(status: psa.Status) u16 {
     return if (status == psa.success) Err.ok else Err.hw_error;
 }
 
@@ -35,7 +35,7 @@ pub fn importKey(slot: *Slot, attr: *const vocab.KeyAttr, data: []const u8) u16 
     c.fw_tls_set_key_algorithm(&attributes, map.algorithm(psa, attr.alg));
     c.fw_tls_set_key_usage_flags(&attributes, map.usage(psa, attr.usage));
 
-    var key_id: psa.key_id_t = 0;
+    var key_id: psa.KeyId = 0;
     const status = c.fw_tls_key_import(&attributes, data.ptr, data.len, &key_id);
     if (status != psa.success) return Err.hw_error;
     slot.psa_id = key_id;

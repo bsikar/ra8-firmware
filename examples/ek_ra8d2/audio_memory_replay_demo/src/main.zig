@@ -91,8 +91,8 @@ var s_fixture: [k_samples * k_channels]i16 = @splat(0);
 var s_capture: [k_fixture_bytes]u8 = @splat(0);
 var s_uart: io.Stream = .{ .iface = null, .ctx = null };
 
-fn print(text: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
+fn print(text: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text.ptr);
 }
 
 fn fillFixture() void {

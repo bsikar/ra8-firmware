@@ -33,10 +33,10 @@ fn glcdcFbSpanBytes(w: u16, h: u16, bpp: u8) ?u32 {
     return @truncate(bytes);
 }
 
-const s_tag: [*:0]const u8 = "NSCIO";
+const s_tag = "NSCIO";
 
-inline fn nullErr(msg: [*:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg);
+inline fn nullErr(msg: [:0]const u8) abi.Err {
+    abi.ra8_log_emit_error(s_tag, msg.ptr);
     return abi.k_ra8_err_null_ptr;
 }
 

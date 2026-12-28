@@ -36,7 +36,7 @@ pub const FsPin = struct {
 ///
 /// VBUSEN is deliberately absent: see `strapRole`.
 fn routeFsPins() u16 {
-    const pins = [_]struct { pin: u16, owner: [*:0]const u8 }{
+    const pins = [_]struct { pin: u16, owner: [:0]const u8 }{
         .{ .pin = FsPin.vbus, .owner = "board.usbfs.vbus" },
         .{ .pin = FsPin.dp, .owner = "board.usbfs.dp" },
         .{ .pin = FsPin.dm, .owner = "board.usbfs.dm" },

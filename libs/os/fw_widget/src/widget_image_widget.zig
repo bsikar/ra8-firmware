@@ -29,7 +29,7 @@ pub const ImageWidget = extern struct {
     placeholder_border_width: i32,
 };
 
-const tag: [*:0]const u8 = "fw_widget_image";
+const tag = "fw_widget_image";
 
 fn render(widget: *Widget) callconv(.c) void {
     const descriptor: *const ImageWidget = @ptrCast(@alignCast(widget.ctx orelse return));

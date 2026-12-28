@@ -313,8 +313,8 @@ test "PerceptualFrontlightCurve suppresses in-band flicker and enforces asymmetr
     });
 
     // Initial sample commits immediately at 100 lux.
-    const init_t = curve.update(100_000, 0).?;
-    try std.testing.expect(init_t.brightness_permille > 350);
+    const init_target = curve.update(100_000, 0).?;
+    try std.testing.expect(init_target.brightness_permille > 350);
     try std.testing.expectEqual(@as(u32, 1), curve.commits);
 
     // Fluctuations inside [75 lux .. 120 lux] never commit.
@@ -331,16 +331,16 @@ test "PerceptualFrontlightCurve suppresses in-band flicker and enforces asymmetr
     // Sustained jump above upper band (250 lux) commits after 300 ms brighten dwell.
     try std.testing.expectEqual(@as(?als.FrontlightTarget, null), curve.update(250_000, 2000));
     try std.testing.expectEqual(@as(?als.FrontlightTarget, null), curve.update(250_000, 2200));
-    const bright_t = curve.update(250_000, 2300).?;
-    try std.testing.expect(bright_t.brightness_permille > init_t.brightness_permille);
-    try std.testing.expect(bright_t.warmth_permille < init_t.warmth_permille);
+    const bright_target = curve.update(250_000, 2300).?;
+    try std.testing.expect(bright_target.brightness_permille > init_target.brightness_permille);
+    try std.testing.expect(bright_target.warmth_permille < init_target.warmth_permille);
 
     // Sustained dimming to dark room (2 lux) requires full 1200 ms dim dwell.
     try std.testing.expectEqual(@as(?als.FrontlightTarget, null), curve.update(2_000, 3000));
     try std.testing.expectEqual(@as(?als.FrontlightTarget, null), curve.update(2_000, 4100));
-    const dark_t = curve.update(2_000, 4200).?;
-    try std.testing.expect(dark_t.brightness_permille < 250);
-    try std.testing.expect(dark_t.warmth_permille > 750);
+    const dark_target = curve.update(2_000, 4200).?;
+    try std.testing.expect(dark_target.brightness_permille < 250);
+    try std.testing.expect(dark_target.warmth_permille > 750);
 }
 
 test "PerceptualFrontlightCurve daylight shutoff hysteresis, slew limiter, and manual override auto-release" {
@@ -356,8 +356,8 @@ test "PerceptualFrontlightCurve daylight shutoff hysteresis, slew limiter, and m
 
     // Enter bright daylight (2000 lux) -> frontlight shuts off.
     _ = curve.update(2_000_000, 100);
-    const off_t = curve.update(2_000_000, 250).?;
-    try std.testing.expectEqual(@as(u16, 0), off_t.brightness_permille);
+    const off_target = curve.update(2_000_000, 250).?;
+    try std.testing.expectEqual(@as(u16, 0), off_target.brightness_permille);
     try std.testing.expect(curve.daylight_suppressed);
 
     // Slew limiter steps smoothly downward rather than jumping to 0 in one tick.

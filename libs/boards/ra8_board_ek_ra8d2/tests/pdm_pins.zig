@@ -13,7 +13,7 @@ const Err = struct {
 
 var routed_pins: [8]u16 = undefined;
 var routed_psel: [8]u32 = undefined;
-var routed_owner: [8][*:0]const u8 = undefined;
+var routed_owner: [8][]const u8 = undefined;
 var routed: usize = 0;
 var fail_at: usize = 0xFF;
 
@@ -71,8 +71,8 @@ test "both pins go to the PDM-IF function" {
 test "each pin carries its own owner string" {
     reset();
     _ = pdm_pins.routeAll();
-    try std.testing.expectEqualStrings("board.pdm.clk", std.mem.span(routed_owner[0]));
-    try std.testing.expectEqualStrings("board.pdm.dat", std.mem.span(routed_owner[1]));
+    try std.testing.expectEqualStrings("board.pdm.clk", routed_owner[0]);
+    try std.testing.expectEqualStrings("board.pdm.dat", routed_owner[1]);
 }
 
 test "a conflict on the clock pin is returned" {

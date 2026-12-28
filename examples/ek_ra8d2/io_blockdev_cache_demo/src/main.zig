@@ -79,8 +79,8 @@ var s_pay: [k_ra8_io_block_size_bytes]u8 = @splat(0);
 var s_span: [k_demo_span_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
 var s_uart: IoStream = .{ .iface = null, .ctx = null };
 
-fn demoPrint(msg: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, msg);
+fn demoPrint(msg: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(&s_uart, msg.ptr);
 }
 
 fn demoSetupOrHalt() void {

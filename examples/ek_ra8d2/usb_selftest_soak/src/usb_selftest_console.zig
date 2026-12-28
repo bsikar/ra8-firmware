@@ -10,12 +10,6 @@ fn nibbleToHex(nibble: u32) u8 {
     return if (nibble < 10) @intCast('0' + nibble) else @intCast('A' + nibble - 10);
 }
 
-fn cStrSlice(text: [*:0]const u8) []const u8 {
-    var len: usize = 0;
-    while (len < abi.k_print_cap and text[len] != 0) : (len += 1) {}
-    return text[0..len];
-}
-
 pub fn printStr(text: []const u8) u32 {
     return abi.ra8_board_uart_console_write(text.ptr, text.len);
 }
@@ -49,9 +43,9 @@ pub fn printHex(value: u32, digits: u8) u32 {
     return abi.ra8_board_uart_console_write(&out, width);
 }
 
-pub fn printFail(what: [*:0]const u8, err: u32) void {
+pub fn printFail(what: []const u8, err: u32) void {
     _ = printStr("ra8d2 selftest: FAIL ");
-    _ = printStr(cStrSlice(what));
+    _ = printStr(what);
     _ = printStr(" err=0x");
     _ = printHex(err, k_hex_chars_u32);
     _ = printStr("\r\n");

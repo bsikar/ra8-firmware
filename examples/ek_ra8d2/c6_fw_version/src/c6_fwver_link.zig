@@ -51,19 +51,19 @@ var s_c6_fwver_tx: [k_c6_fwver_frame_bytes]u8 align(k_c6_fwver_dma_align) = @spl
 var s_c6_fwver_rx: [k_c6_fwver_frame_bytes]u8 align(k_c6_fwver_dma_align) = @splat(0);
 
 fn msleepVtable(ms: u32) void {
-    const MsleepFn = *const fn (c_uint) callconv(.c) c_uint;
+    const MsleepFn = *const fn (u32) callconv(.c) u32;
     const f: MsleepFn = @as(*const MsleepFn, @ptrCast(@alignCast(&g_h.funcs[44]))).*;
     _ = f(@intCast(ms));
 }
 
 fn readGpioVtable(port: ?*anyopaque, pin: u32) i32 {
-    const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) c_int;
+    const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) i32;
     const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&g_h.funcs[144]))).*;
     return @intCast(f(port, pin));
 }
 
 fn doBusTransferVtable(ctx: *HostedTransportCtx) i32 {
-    const TransferFn = *const fn (*HostedTransportCtx) callconv(.c) c_int;
+    const TransferFn = *const fn (*HostedTransportCtx) callconv(.c) i32;
     const f: TransferFn = @as(*const TransferFn, @ptrCast(@alignCast(&g_h.funcs[172]))).*;
     return @intCast(f(ctx));
 }
@@ -114,9 +114,9 @@ fn rxChecksum(span: u16) u16 {
     return calc;
 }
 
-fn printReject(why: [*:0]const u8, calc: u16) void {
+fn printReject(why: [:0]const u8, calc: u16) void {
     con.c6_fwver_puts("c6_fwver: dropped ");
-    con.c6_fwver_puts(why);
+    con.c6_fwver_puts(why.ptr);
     con.c6_fwver_puts(" if_type=");
     con.c6_fwver_put_u32(s_c6_fwver_rx[0] & 0x0F);
     con.c6_fwver_puts(" if_num=");

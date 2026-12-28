@@ -35,7 +35,7 @@ var seen_pin: u8 = 0xFF;
 var seen_output_enable: bool = false;
 var seen_route_pin: u16 = 0;
 var seen_psel: u32 = 0xFFFF;
-var seen_owner: [*:0]const u8 = "";
+var seen_owner: []const u8 = "";
 var seen_drive_pin: u16 = 0;
 var seen_dscr: u8 = 0xFF;
 
@@ -100,7 +100,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     note(.route);
     seen_route_pin = pin;
     seen_psel = psel;
-    seen_owner = owner;
+    seen_owner = std.mem.span(owner);
     return route_err;
 }
 
@@ -167,7 +167,7 @@ test "24 MHz off 240 MHz PCLKD programs a 10-count period at half duty" {
 
     try std.testing.expectEqual(0x0501, seen_route_pin);
     try std.testing.expectEqual(0x03, seen_psel);
-    try std.testing.expectEqualStrings("board.camera.xclk", std.mem.span(seen_owner));
+    try std.testing.expectEqualStrings("board.camera.xclk", seen_owner);
 
     try std.testing.expectEqual(0x0501, seen_drive_pin);
     try std.testing.expectEqual(2, seen_dscr);

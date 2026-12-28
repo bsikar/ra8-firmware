@@ -2,7 +2,7 @@ const k_bg_sram_base: usize = 0x22100000;
 const k_bg_m33_signature: u32 = 0x33330033;
 const k_bg_target_count: u32 = 1000;
 
-const dualcore_bg_t = extern struct {
+const DualcoreBg = extern struct {
     counter: u32,
     done: u32,
     m33_sig: u32,
@@ -15,7 +15,7 @@ extern var g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
-fn dualcore_bg() *volatile dualcore_bg_t {
+fn dualcore_bg() *volatile DualcoreBg {
     return @ptrFromInt(k_bg_sram_base);
 }
 

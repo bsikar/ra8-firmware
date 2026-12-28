@@ -371,10 +371,10 @@ fn renderUi() void {
     _ = fw_gfx_clear(k_color_bg);
     _ = fw_gfx_rect(0, 0, k_disp_w, 56, k_color_hdr, true);
     _ = fw_gfx_text_out(24, 20, "PHOTO BOOTH", &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
-    _ = fw_gfx_text_out(340, 20, s_booth.mode.label(), &fw_gfx_font_8x16, k_color_accent, k_color_hdr);
-    _ = fw_gfx_text_out(460, 20, s_booth.effect.label(), &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
+    _ = fw_gfx_text_out(340, 20, s_booth.mode.label().ptr, &fw_gfx_font_8x16, k_color_accent, k_color_hdr);
+    _ = fw_gfx_text_out(460, 20, s_booth.effect.label().ptr, &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
     const state_fg = if (s_booth.run_state == .recording) k_color_rec else k_color_fg;
-    _ = fw_gfx_text_out(680, 20, s_booth.run_state.label(), &fw_gfx_font_8x16, state_fg, k_color_hdr);
+    _ = fw_gfx_text_out(680, 20, s_booth.run_state.label().ptr, &fw_gfx_font_8x16, state_fg, k_color_hdr);
 
     const vp_offset = k_preview_y * @as(usize, k_disp_w) + k_preview_x;
     effects.renderUyvyToRgb565(&s_cam_raw, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, s_fb_pixels[vp_offset..], k_preview_w, k_preview_h, k_disp_w, s_booth.effect);

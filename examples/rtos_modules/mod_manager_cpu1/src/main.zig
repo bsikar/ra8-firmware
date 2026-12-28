@@ -17,7 +17,7 @@ pub const spin_limit: u32 = 400_000_000;
 pub const pass_line = std.fmt.comptimePrint("mod_manager_cpu1: module ran {d} times PASS\r\n", .{shared.pass_runs});
 pub const fail_line = "mod_manager_cpu1: FAIL\r\n";
 
-const ok: c_int = 0;
+const ok: i32 = 0;
 extern fn ra8_cgc_init() u16;
 extern fn ra8_board_uart_console_init(baud: u32) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;

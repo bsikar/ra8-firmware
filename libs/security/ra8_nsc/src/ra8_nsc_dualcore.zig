@@ -8,10 +8,10 @@ const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const freestanding = builtin.os.tag == .freestanding;
-const s_tag: [*:0]const u8 = "NSC_DC";
+const s_tag = "NSC_DC";
 
-inline fn nullErr(msg: [*:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg);
+inline fn nullErr(msg: [:0]const u8) abi.Err {
+    abi.ra8_log_emit_error(s_tag, msg.ptr);
     return abi.k_ra8_err_null_ptr;
 }
 

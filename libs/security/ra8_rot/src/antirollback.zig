@@ -19,7 +19,7 @@ const ar = @import("antirollback");
 /// RA8 target builds invoke the real `ra8_flash_arc_*` HAL entry points.
 const off_target = builtin.target.os.tag != .freestanding;
 
-const tag: [*:0]const u8 = "ROLLBACK";
+const tag = "ROLLBACK";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 const hal_abi = @import("ra8_hal").abi;

@@ -37,7 +37,7 @@ pub const geometry = struct {
 };
 
 /// The C names this literal `s_tag`.
-const tag: [*:0]const u8 = "fw_widget_label";
+const tag = "fw_widget_label";
 
 /// Label descriptor of the published ABI (`fw_widget_label_t`). Caller-owned
 /// plain data: a null `paint` draws nothing and a null `text` fills only.

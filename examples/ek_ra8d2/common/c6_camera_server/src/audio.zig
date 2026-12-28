@@ -8,8 +8,8 @@ const c = @import("c6_api.zig");
 const wav = @import("wav");
 const board_zig = @import("ra8_board_ek_ra8d2");
 
-var s_audio_source: c.fw_audio_source_t = undefined;
-var s_audio_state: c.fw_audio_source_pdm_state_t = undefined;
+var s_audio_source: c.FwAudioSource = undefined;
+var s_audio_state: c.FwAudioSourcePdmState = undefined;
 var s_audio_frame: [wav.frame_samples]i32 align(4) = @splat(0);
 
 var s_audio_ring: [wav.bank_count][wav.ring_samples]i32 align(32) linksection(".sdram_data") =
@@ -19,7 +19,7 @@ var s_audio_wav: [wav.wav_capacity]u8 align(8) linksection(".sdram_data") = @spl
 var s_audio_active_bank: u8 = 0;
 var s_audio_banks: [wav.bank_count]wav.AudioBank = .{ .{}, .{} };
 
-fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.fw_audio_frame_t) callconv(.c) void {
+fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.FwAudioFrame) callconv(.c) void {
     _ = ctx;
     const frame = frame_opt orelse return;
     const data_ptr = frame.data orelse return;
@@ -33,7 +33,7 @@ fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.fw_audio_frame_t) callcon
     wav.appendFrame(&s_audio_ring[bank], meta, samples[0..n], frame.timestamp_ms);
 }
 
-pub export fn c6_cam_audio_start() callconv(.c) c.ra8_err_t {
+pub export fn c6_cam_audio_start() callconv(.c) c.Ra8Err {
     var err = board_zig.pdm.micRoute();
     if (err != c.k_ra8_ok) return err;
 
@@ -42,8 +42,8 @@ pub export fn c6_cam_audio_start() callconv(.c) c.ra8_err_t {
     if (err != c.k_ra8_ok) return err;
     if (board.sample_rate_hz != wav.rate_hz) return c.k_ra8_err_invalid_state;
 
-    const pdm_cfg: *const c.ra8_pdm_channel_cfg_t = @ptrCast(&board.pdm);
-    const cfg: c.fw_audio_source_pdm_cfg_t = .{
+    const pdm_cfg: *const c.Ra8PdmChannelCfg = @ptrCast(&board.pdm);
+    const cfg: c.FwAudioSourcePdmCfg = .{
         .pdm = pdm_cfg.*,
         .sample_rate_hz = board.sample_rate_hz,
         .samples_per_frame = wav.frame_samples,
@@ -57,7 +57,7 @@ pub export fn c6_cam_audio_start() callconv(.c) c.ra8_err_t {
     err = c.fw_audio_source_pdm_init(&s_audio_source, &s_audio_state, &cfg);
     if (err != c.k_ra8_ok) return err;
 
-    const buffer: c.fw_audio_buffer_t = .{
+    const buffer: c.FwAudioBuffer = .{
         .data = &s_audio_frame,
         .capacity = @sizeOf(@TypeOf(s_audio_frame)),
     };
@@ -72,7 +72,7 @@ pub export fn c6_cam_audio_snapshot_wav(
     out_wav_opt: ?*?[*]const u8,
     out_bytes_opt: ?*u32,
     out_timestamp_ms_opt: ?*u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const out_wav = out_wav_opt orelse return c.k_ra8_err_null_ptr;
     const out_bytes = out_bytes_opt orelse return c.k_ra8_err_null_ptr;
     const out_timestamp_ms = out_timestamp_ms_opt orelse return c.k_ra8_err_null_ptr;

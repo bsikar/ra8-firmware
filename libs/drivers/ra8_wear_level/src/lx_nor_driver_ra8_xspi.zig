@@ -12,7 +12,7 @@ const lx_types = @import("lx_abi_types.zig");
 extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u16;
 extern fn ra8_board_xspi_pins_init() callconv(.c) u16;
 
-const tag: [*:0]const u8 = "LX_XSPI";
+const tag = "LX_XSPI";
 
 const k_ra8_lx_jedec_expected: u32 = 0x009D_5A1A;
 const k_ra8_lx_xspi_instance: u8 = 0;

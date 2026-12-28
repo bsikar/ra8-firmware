@@ -105,7 +105,7 @@ pub fn step(mon: *Monitor, soc_pct: u8, charging: bool) Nag {
 /// Takes the raw byte rather than `Nag`, because the C contract documents a
 /// `"?"` answer for an out-of-range enumerator and the host suite passes
 /// 200 to check it.
-pub fn label(nag: u8) [*:0]const u8 {
+pub fn label(nag: u8) [:0]const u8 {
     return switch (nag) {
         @backingInt(Nag.none) => "OK",
         @backingInt(Nag.low) => "LOW",
@@ -277,12 +277,12 @@ const unit_tests = struct {
     }
 
     test "label covers every enumerator and the out-of-range fallback" {
-        try std.testing.expectEqualStrings("OK", std.mem.span(implementation.label(0)));
-        try std.testing.expectEqualStrings("LOW", std.mem.span(implementation.label(1)));
-        try std.testing.expectEqualStrings("CRITICAL", std.mem.span(implementation.label(2)));
-        try std.testing.expectEqualStrings("?", std.mem.span(implementation.label(3)));
-        try std.testing.expectEqualStrings("?", std.mem.span(implementation.label(200)));
-        try std.testing.expectEqualStrings("?", std.mem.span(implementation.label(255)));
+        try std.testing.expectEqualStrings("OK", implementation.label(0));
+        try std.testing.expectEqualStrings("LOW", implementation.label(1));
+        try std.testing.expectEqualStrings("CRITICAL", implementation.label(2));
+        try std.testing.expectEqualStrings("?", implementation.label(3));
+        try std.testing.expectEqualStrings("?", implementation.label(200));
+        try std.testing.expectEqualStrings("?", implementation.label(255));
     }
 
     test "monitor is two bytes with the C field order" {

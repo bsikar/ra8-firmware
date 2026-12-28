@@ -55,8 +55,8 @@ var s_sink_store: [k_frame_bytes]u8 = @splat(0);
 var s_uart: IoStream = .{ .iface = null, .ctx = null };
 var s_uart_state: IoStreamUartState = .{};
 
-fn print(text: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
+fn print(text: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text.ptr);
 }
 
 fn buildFrame() void {
