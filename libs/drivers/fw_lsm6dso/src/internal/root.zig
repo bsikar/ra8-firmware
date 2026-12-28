@@ -12,9 +12,9 @@ const std = @import("std");
 
 /// Three-axis raw sample (`fw_lsm6dso_xyz_t`).
 pub const Xyz = extern struct {
-    x: i16,
-    y: i16,
-    z: i16,
+    x: i16 = 0,
+    y: i16 = 0,
+    z: i16 = 0,
 };
 
 // Register addresses this driver touches (DS12140 sec 9.x).

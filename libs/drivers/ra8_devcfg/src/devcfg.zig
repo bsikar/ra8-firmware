@@ -12,7 +12,7 @@
 //! production extra-MRAM binding stays in its own translation unit.
 //!
 //! Guard order is part of the contract: the null-argument vectors in
-//! `tests/misc/src/test_ra8_devcfg.c` tell `null_ptr` from `not_initialized`
+//! `tests/misc/tests/ra8_devcfg.zig` tell `null_ptr` from `not_initialized`
 //! by which check fires first, so the checks below run in exactly the order
 //! the C wrote them.
 
@@ -71,13 +71,13 @@ const tag = "DEVCFG";
 
 comptime {
     if (@sizeOf(CfgError) != 2) @compileError("ra8_err_t width");
-    if (@backingInt(CfgError.ok) != 0) @compileError("k_ra8_ok value");
-    if (@backingInt(CfgError.invalid_arg) != 0x103) @compileError("k_ra8_err_invalid_arg");
-    if (@backingInt(CfgError.invalid_state) != 0x104) @compileError("k_ra8_err_invalid_state");
-    if (@backingInt(CfgError.not_initialized) != 0x10F) @compileError("k_ra8_err_not_initialized");
-    if (@backingInt(CfgError.access_denied) != 0x112) @compileError("k_ra8_err_access_denied");
-    if (@backingInt(CfgError.validation_failed) != 0x501) @compileError("k_ra8_err_validation");
-    if (@backingInt(CfgError.null_ptr) != 0x504) @compileError("k_ra8_err_null_ptr");
+    if (@backingInt(CfgError.ok) != 0) @compileError("ok value");
+    if (@backingInt(CfgError.invalid_arg) != 0x103) @compileError("invalid_arg");
+    if (@backingInt(CfgError.invalid_state) != 0x104) @compileError("invalid_state");
+    if (@backingInt(CfgError.not_initialized) != 0x10F) @compileError("not_initialized");
+    if (@backingInt(CfgError.access_denied) != 0x112) @compileError("access_denied");
+    if (@backingInt(CfgError.validation_failed) != 0x501) @compileError("validation");
+    if (@backingInt(CfgError.null_ptr) != 0x504) @compileError("null_ptr");
 
     // Pointer-width aware, so the same asserts hold for the 64-bit host build
     // and the 32-bit Arm cross build.
@@ -147,7 +147,7 @@ fn probe(read: ReadFn, offset: u32, out: *Record) bool {
 }
 
 /// Load and resolve the device configuration record from both copies.
-pub export fn ra8_devcfg_load(store: ?*const Store) callconv(.c) RawErr {
+pub fn ra8_devcfg_load(store: ?*const Store) RawErr {
     const s = store orelse {
         ra8_log_emit_error(tag, "load: store null");
         return raw(.null_ptr);
@@ -180,7 +180,7 @@ pub export fn ra8_devcfg_load(store: ?*const Store) callconv(.c) RawErr {
 
 /// Fetch the validated panel VCOM magnitude in millivolts. Any error means
 /// INV-VCOM-1 forbids driving the panel.
-pub export fn ra8_devcfg_get_vcom_mv(out_mv: ?*u16) callconv(.c) RawErr {
+pub fn ra8_devcfg_get_vcom_mv(out_mv: ?*u16) RawErr {
     const out = out_mv orelse {
         ra8_log_emit_error(tag, "get_vcom: out_mv null");
         return raw(.null_ptr);
@@ -203,7 +203,7 @@ pub export fn ra8_devcfg_get_vcom_mv(out_mv: ?*u16) callconv(.c) RawErr {
 
 /// Expose the decoded body of the loaded record. The pointer aliases the
 /// module cache and stays valid until the next load or reset.
-pub export fn ra8_devcfg_get_body(out_body: ?*?*const Body) callconv(.c) RawErr {
+pub fn ra8_devcfg_get_body(out_body: ?*?*const Body) RawErr {
     const out = out_body orelse {
         ra8_log_emit_error(tag, "get_body: out_body null");
         return raw(.null_ptr);
@@ -217,14 +217,14 @@ pub export fn ra8_devcfg_get_body(out_body: ?*?*const Body) callconv(.c) RawErr 
 
 /// Report whether neither record copy is valid: the provisioning gate. True
 /// before any load has run, too.
-pub export fn ra8_devcfg_is_blank() callconv(.c) bool {
+pub fn ra8_devcfg_is_blank() bool {
     return s_state != .loaded;
 }
 
 /// Commit a new record to the stale copy slot with header-last ordering, so a
 /// power cut before the header lands leaves that slot header-invalid and the
 /// other copy the sole survivor.
-pub fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) callconv(.c) RawErr {
+pub fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) RawErr {
     const s = store orelse {
         ra8_log_emit_error(tag, "commit: store null");
         return raw(.null_ptr);
@@ -286,7 +286,7 @@ pub fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) callconv(.c)
 
 /// Drop the cached record so a later load re-resolves from scratch. Touches no
 /// backing store.
-pub export fn ra8_devcfg_reset() callconv(.c) void {
+pub fn ra8_devcfg_reset() void {
     s_state = .unloaded;
     s_record = .{};
     s_challenge_active = false;
@@ -296,7 +296,7 @@ pub export fn ra8_devcfg_reset() callconv(.c) void {
 
 /// Request an anti-replay challenge nonce for virgin factory provisioning.
 /// Permanently refuses if the unit is already provisioned (gate closed).
-pub export fn ra8_devcfg_get_provision_challenge(out_nonce: ?[*]u8) callconv(.c) RawErr {
+pub fn ra8_devcfg_get_provision_challenge(out_nonce: ?[*]u8) RawErr {
     const out = out_nonce orelse {
         ra8_log_emit_error(tag, "get_challenge: out_nonce null");
         return raw(.null_ptr);
@@ -321,11 +321,11 @@ pub export fn ra8_devcfg_get_provision_challenge(out_nonce: ?[*]u8) callconv(.c)
 
 /// Execute factory provisioning on a virgin unit using an authenticated token.
 /// Permanently refuses re-entry if the unit is already provisioned.
-pub export fn ra8_devcfg_provision(
+pub fn ra8_devcfg_provision(
     store: ?*const Store,
     rec: ?*const Record,
     token: ?*const implementation.FactoryToken,
-) callconv(.c) RawErr {
+) RawErr {
     const s = store orelse {
         ra8_log_emit_error(tag, "provision: store null");
         return raw(.null_ptr);
@@ -459,7 +459,7 @@ pub fn ra8_devcfg_build_token(
     nonce: ?[*]const u8,
     secret_key: ?[*]const u8,
     out_token: ?*implementation.FactoryToken,
-) callconv(.c) RawErr {
+) RawErr {
     const record = rec orelse return raw(.null_ptr);
     const non = nonce orelse return raw(.null_ptr);
     const key = secret_key orelse return raw(.null_ptr);
@@ -476,7 +476,7 @@ pub fn ra8_devcfg_build_token(
 }
 
 /// Test-only hook to override the factory verification public key.
-pub fn ra8_devcfg_set_token_pubkey_for_test(pubkey_32: ?[*]const u8) callconv(.c) void {
+pub fn ra8_devcfg_set_token_pubkey_for_test(pubkey_32: ?[*]const u8) void {
     if (pubkey_32) |p| {
         var k: [implementation.token_pubkey_len]u8 = undefined;
         @memcpy(&k, p[0..implementation.token_pubkey_len]);
@@ -487,21 +487,13 @@ pub fn ra8_devcfg_set_token_pubkey_for_test(pubkey_32: ?[*]const u8) callconv(.c
 }
 
 /// Test-only hook to inject a deterministic challenge nonce.
-pub fn ra8_devcfg_set_challenge_for_test(nonce: ?[*]const u8) callconv(.c) void {
+pub fn ra8_devcfg_set_challenge_for_test(nonce: ?[*]const u8) void {
     if (nonce) |n| {
         @memcpy(&s_challenge_nonce, n[0..implementation.token_nonce_len]);
         s_challenge_active = true;
     } else {
         s_challenge_active = false;
         std.crypto.secureZero(u8, &s_challenge_nonce);
-    }
-}
-
-comptime {
-    if (build_config.enable_test_hooks) {
-        @export(&ra8_devcfg_commit, .{ .name = "ra8_devcfg_commit" });
-        @export(&ra8_devcfg_build_token, .{ .name = "ra8_devcfg_build_token" });
-        @export(&ra8_devcfg_set_token_pubkey_for_test, .{ .name = "ra8_devcfg_set_token_pubkey_for_test" });
     }
 }
 

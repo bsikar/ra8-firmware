@@ -57,7 +57,7 @@ test "lcdFlush and lcdClear propagate ra8_cache_dcache_clean_by_addr failures" {
     @memset(&s_fb, 0);
     const timing: lcd.GlcdcTiming = .{ .h_active = 16, .v_active = 8 };
     const cfg: pal.Config = .{
-        .iface = &lcd.k_display_backend_lcd_ra8_glcdc,
+        .iface = &lcd.backend_lcd_ra8_glcdc,
         .framebuffer = @ptrCast(&s_fb),
         .framebuffer_bytes = @sizeOf(@TypeOf(s_fb)),
         .width_px = 16,
@@ -67,18 +67,18 @@ test "lcdFlush and lcdClear propagate ra8_cache_dcache_clean_by_addr failures" {
     };
 
     var ctx: ?*anyopaque = null;
-    try testing.expectEqual(@as(u16, 0), lcd.k_display_backend_lcd_ra8_glcdc.init.?(&cfg, &ctx));
-    defer _ = lcd.k_display_backend_lcd_ra8_glcdc.deinit.?(ctx);
+    try testing.expectEqual(@as(u16, 0), lcd.backend_lcd_ra8_glcdc.init.?(&cfg, &ctx));
+    defer _ = lcd.backend_lcd_ra8_glcdc.deinit.?(ctx);
 
     const rect: pal.Rect = .{ .x = 0, .y = 0, .w = 16, .h = 4 };
-    try testing.expectEqual(@as(u16, 0), lcd.k_display_backend_lcd_ra8_glcdc.flush.?(ctx, rect, 0));
-    try testing.expectEqual(@as(u16, 0), lcd.k_display_backend_lcd_ra8_glcdc.clear.?(ctx, 0x0011_2233));
+    try testing.expectEqual(@as(u16, 0), lcd.backend_lcd_ra8_glcdc.flush.?(ctx, rect, 0));
+    try testing.expectEqual(@as(u16, 0), lcd.backend_lcd_ra8_glcdc.clear.?(ctx, 0x0011_2233));
     try testing.expectEqual(@as(usize, 2), s_dcache_calls);
     try testing.expectEqual(@as(usize, 0), s_log_errors);
 
     s_dcache_err = 0x504;
-    try testing.expectEqual(@as(u16, 0x504), lcd.k_display_backend_lcd_ra8_glcdc.flush.?(ctx, rect, 0));
-    try testing.expectEqual(@as(u16, 0x504), lcd.k_display_backend_lcd_ra8_glcdc.clear.?(ctx, 0x0044_5566));
+    try testing.expectEqual(@as(u16, 0x504), lcd.backend_lcd_ra8_glcdc.flush.?(ctx, rect, 0));
+    try testing.expectEqual(@as(u16, 0x504), lcd.backend_lcd_ra8_glcdc.clear.?(ctx, 0x0044_5566));
     try testing.expectEqual(@as(usize, 4), s_dcache_calls);
     try testing.expectEqual(@as(usize, 2), s_log_errors);
 }
@@ -90,7 +90,7 @@ test "lcdInit rejects null panel_timing and out-of-range 64-bit framebuffer befo
 
     const timing: lcd.GlcdcTiming = .{ .h_active = 16, .v_active = 8 };
     const no_timing_cfg: pal.Config = .{
-        .iface = &lcd.k_display_backend_lcd_ra8_glcdc,
+        .iface = &lcd.backend_lcd_ra8_glcdc,
         .framebuffer = @ptrCast(&s_fb),
         .framebuffer_bytes = @sizeOf(@TypeOf(s_fb)),
         .width_px = 16,
@@ -99,13 +99,13 @@ test "lcdInit rejects null panel_timing and out-of-range 64-bit framebuffer befo
         .panel_timing = null,
     };
     var ctx: ?*anyopaque = null;
-    try testing.expectEqual(@as(u16, 0x103), lcd.k_display_backend_lcd_ra8_glcdc.init.?(&no_timing_cfg, &ctx));
+    try testing.expectEqual(@as(u16, 0x103), lcd.backend_lcd_ra8_glcdc.init.?(&no_timing_cfg, &ctx));
     try testing.expectEqual(@as(usize, 0), s_glcdc_init_calls);
 
     if (@sizeOf(usize) > @sizeOf(u32)) {
         const high_addr: *anyopaque = @ptrFromInt(0x1_0000_0040);
         const bad_fb_cfg: pal.Config = .{
-            .iface = &lcd.k_display_backend_lcd_ra8_glcdc,
+            .iface = &lcd.backend_lcd_ra8_glcdc,
             .framebuffer = high_addr,
             .framebuffer_bytes = @sizeOf(@TypeOf(s_fb)),
             .width_px = 16,
@@ -113,7 +113,7 @@ test "lcdInit rejects null panel_timing and out-of-range 64-bit framebuffer befo
             .pixfmt = 0,
             .panel_timing = &timing,
         };
-        try testing.expectEqual(@as(u16, 0x103), lcd.k_display_backend_lcd_ra8_glcdc.init.?(&bad_fb_cfg, &ctx));
+        try testing.expectEqual(@as(u16, 0x103), lcd.backend_lcd_ra8_glcdc.init.?(&bad_fb_cfg, &ctx));
         try testing.expectEqual(@as(usize, 0), s_glcdc_init_calls);
     }
 }

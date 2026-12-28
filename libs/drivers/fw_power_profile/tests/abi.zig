@@ -8,14 +8,6 @@
 const std = @import("std");
 const abi = @import("abi");
 
-/// The membrane logs through `ra8_log_emit_error`, which lives in fw_core.
-/// The Zig test binary links neither fw_core nor the C harness, so stand the
-/// symbol up here and let the C suite cover the real logging path.
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void {
-    _ = tag;
-    _ = message;
-}
-
 const ok = @backingInt(abi.ProfileError.ok);
 const invalid_state = @backingInt(abi.ProfileError.invalid_state);
 const not_initialized = @backingInt(abi.ProfileError.not_initialized);
@@ -35,7 +27,7 @@ const PulseLog = struct {
         last_ctx = null;
     }
 
-    fn record(ctx: ?*anyopaque, region_id: u8, is_entering: bool) callconv(.c) void {
+    fn record(ctx: ?*anyopaque, region_id: u8, is_entering: bool) void {
         last_ctx = ctx;
         if (count < regions.len) {
             regions[count] = region_id;
@@ -56,7 +48,7 @@ const Clock = struct {
         last_ctx = null;
     }
 
-    fn read(ctx: ?*anyopaque) callconv(.c) u64 {
+    fn read(ctx: ?*anyopaque) u64 {
         last_ctx = ctx;
         return value;
     }
@@ -71,21 +63,21 @@ fn initWithMocks() void {
         .user_ctx_gpio = &PulseLog.ctx_token,
         .user_ctx_time = &Clock.ctx_token,
     };
-    std.debug.assert(abi.fw_power_profile_init(&cfg) == ok);
+    std.debug.assert(abi.init(&cfg) == ok);
 }
 
 test "init rejects a null config" {
     abi.testOnlyTeardown();
-    try std.testing.expectEqual(null_ptr, abi.fw_power_profile_init(null));
+    try std.testing.expectEqual(null_ptr, abi.init(null));
 }
 
 test "every entry point rejects calls before init" {
     abi.testOnlyTeardown();
     var stats: abi.Stats = .{};
-    try std.testing.expectEqual(not_initialized, abi.fw_power_profile_mark_enter(0));
-    try std.testing.expectEqual(not_initialized, abi.fw_power_profile_mark_exit(0));
-    try std.testing.expectEqual(not_initialized, abi.fw_power_profile_get_stats(&stats));
-    try std.testing.expectEqual(not_initialized, abi.fw_power_profile_reset_stats());
+    try std.testing.expectEqual(not_initialized, abi.markEnter(0));
+    try std.testing.expectEqual(not_initialized, abi.markExit(0));
+    try std.testing.expectEqual(not_initialized, abi.getStats(&stats));
+    try std.testing.expectEqual(not_initialized, abi.resetStats());
 }
 
 test "init zeroes every accumulator" {
@@ -93,7 +85,7 @@ test "init zeroes every accumulator" {
     initWithMocks();
 
     var stats: abi.Stats = .{};
-    try std.testing.expectEqual(ok, abi.fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(ok, abi.getStats(&stats));
     for (stats.regions) |slot| {
         try std.testing.expectEqual(@as(u64, 0), slot.entries);
         try std.testing.expectEqual(@as(u64, 0), slot.exits);
@@ -106,8 +98,8 @@ test "enter and exit pulse the gpio hook once each, in order" {
     abi.testOnlyTeardown();
     initWithMocks();
 
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(0));
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_exit(0));
+    try std.testing.expectEqual(ok, abi.markEnter(0));
+    try std.testing.expectEqual(ok, abi.markExit(0));
 
     try std.testing.expectEqual(@as(usize, 2), PulseLog.count);
     try std.testing.expectEqual(@as(u8, 0), PulseLog.regions[0]);
@@ -121,16 +113,16 @@ test "time accumulates across pairs through the clock hook" {
     initWithMocks();
 
     Clock.value = 100;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(1));
+    try std.testing.expectEqual(ok, abi.markEnter(1));
     Clock.value = 250;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_exit(1));
+    try std.testing.expectEqual(ok, abi.markExit(1));
     Clock.value = 1_000;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(1));
+    try std.testing.expectEqual(ok, abi.markEnter(1));
     Clock.value = 1_200;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_exit(1));
+    try std.testing.expectEqual(ok, abi.markExit(1));
 
     var stats: abi.Stats = .{};
-    try std.testing.expectEqual(ok, abi.fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(ok, abi.getStats(&stats));
     try std.testing.expectEqual(@as(u64, 2), stats.regions[1].entries);
     try std.testing.expectEqual(@as(u64, 2), stats.regions[1].exits);
     try std.testing.expectEqual(@as(u64, 350), stats.regions[1].total_time_us);
@@ -141,12 +133,12 @@ test "exit without enter reports invalid state and still pulses" {
     abi.testOnlyTeardown();
     initWithMocks();
 
-    try std.testing.expectEqual(invalid_state, abi.fw_power_profile_mark_exit(4));
+    try std.testing.expectEqual(invalid_state, abi.markExit(4));
     try std.testing.expectEqual(@as(usize, 1), PulseLog.count);
     try std.testing.expect(!PulseLog.entering[0]);
 
     var stats: abi.Stats = .{};
-    try std.testing.expectEqual(ok, abi.fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(ok, abi.getStats(&stats));
     try std.testing.expectEqual(@as(u64, 0), stats.regions[4].entries);
     try std.testing.expectEqual(@as(u64, 1), stats.regions[4].exits);
 }
@@ -155,15 +147,15 @@ test "out-of-range region ids are rejected on both edges" {
     abi.testOnlyTeardown();
     initWithMocks();
 
-    try std.testing.expectEqual(range_check_failed, abi.fw_power_profile_mark_enter(abi.max_regions));
-    try std.testing.expectEqual(range_check_failed, abi.fw_power_profile_mark_exit(255));
+    try std.testing.expectEqual(range_check_failed, abi.markEnter(abi.max_regions));
+    try std.testing.expectEqual(range_check_failed, abi.markExit(255));
     try std.testing.expectEqual(@as(usize, 0), PulseLog.count);
 }
 
 test "get_stats rejects a null destination" {
     abi.testOnlyTeardown();
     initWithMocks();
-    try std.testing.expectEqual(null_ptr, abi.fw_power_profile_get_stats(null));
+    try std.testing.expectEqual(null_ptr, abi.getStats(null));
 }
 
 test "reset_stats clears accumulators and keeps the hooks" {
@@ -171,13 +163,13 @@ test "reset_stats clears accumulators and keeps the hooks" {
     initWithMocks();
 
     Clock.value = 10;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(2));
+    try std.testing.expectEqual(ok, abi.markEnter(2));
     Clock.value = 60;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_exit(2));
-    try std.testing.expectEqual(ok, abi.fw_power_profile_reset_stats());
+    try std.testing.expectEqual(ok, abi.markExit(2));
+    try std.testing.expectEqual(ok, abi.resetStats());
 
     var stats: abi.Stats = .{};
-    try std.testing.expectEqual(ok, abi.fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(ok, abi.getStats(&stats));
     for (stats.regions) |slot| {
         try std.testing.expectEqual(@as(u64, 0), slot.entries);
         try std.testing.expectEqual(@as(u64, 0), slot.exits);
@@ -186,7 +178,7 @@ test "reset_stats clears accumulators and keeps the hooks" {
     }
 
     PulseLog.clear();
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(2));
+    try std.testing.expectEqual(ok, abi.markEnter(2));
     try std.testing.expectEqual(@as(usize, 1), PulseLog.count);
     try std.testing.expectEqual(@as(?*anyopaque, &PulseLog.ctx_token), PulseLog.last_ctx);
     try std.testing.expectEqual(@as(?*anyopaque, &Clock.ctx_token), Clock.last_ctx);
@@ -195,13 +187,13 @@ test "reset_stats clears accumulators and keeps the hooks" {
 test "null hooks leave the profiler a pure software accumulator" {
     abi.testOnlyTeardown();
     var cfg: abi.Config = .{};
-    try std.testing.expectEqual(ok, abi.fw_power_profile_init(&cfg));
+    try std.testing.expectEqual(ok, abi.init(&cfg));
 
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(3));
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_exit(3));
+    try std.testing.expectEqual(ok, abi.markEnter(3));
+    try std.testing.expectEqual(ok, abi.markExit(3));
 
     var stats: abi.Stats = .{};
-    try std.testing.expectEqual(ok, abi.fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(ok, abi.getStats(&stats));
     try std.testing.expectEqual(@as(u64, 1), stats.regions[3].entries);
     try std.testing.expectEqual(@as(u64, 1), stats.regions[3].exits);
     try std.testing.expectEqual(@as(u64, 0), stats.regions[3].total_time_us);
@@ -212,16 +204,16 @@ test "regions stay independent across the ABI" {
     initWithMocks();
 
     Clock.value = 100;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(0));
+    try std.testing.expectEqual(ok, abi.markEnter(0));
     Clock.value = 200;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_enter(5));
+    try std.testing.expectEqual(ok, abi.markEnter(5));
     Clock.value = 350;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_exit(5));
+    try std.testing.expectEqual(ok, abi.markExit(5));
     Clock.value = 500;
-    try std.testing.expectEqual(ok, abi.fw_power_profile_mark_exit(0));
+    try std.testing.expectEqual(ok, abi.markExit(0));
 
     var stats: abi.Stats = .{};
-    try std.testing.expectEqual(ok, abi.fw_power_profile_get_stats(&stats));
+    try std.testing.expectEqual(ok, abi.getStats(&stats));
     try std.testing.expectEqual(@as(u64, 400), stats.regions[0].total_time_us);
     try std.testing.expectEqual(@as(u64, 150), stats.regions[5].total_time_us);
     try std.testing.expect(!stats.regions[0].is_open);

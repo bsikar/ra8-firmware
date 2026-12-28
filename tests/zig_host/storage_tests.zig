@@ -4,6 +4,7 @@
 //! Native Zig `storage` test suites ported from C (`RA8FW-1567`, part 1).
 
 const std = @import("std");
+const workspace = @import("../../build/workspace/all.zig");
 const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
@@ -62,6 +63,8 @@ fn createCompatModule(b: *std.Build, ctx: special.SpecialContext) *std.Build.Mod
         .link_libc = true,
     });
     compat_mod.addImport("host_common_api", host_common_mod);
+    compat_mod.addImport("ra8_sdmmc_spi", ctx.bundle.zig_archives.sdmmc_mod);
+    compat_mod.addImport("fw_ftl", workspace.dependency(b, "fw_ftl", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ftl"));
     compat_mod.addImport("ra8_regs", ra8_regs_mod);
     return compat_mod;
 }

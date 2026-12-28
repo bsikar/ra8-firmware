@@ -75,11 +75,11 @@ const memory_iface: abi.SourceIface = .{
     .stop = memoryStop,
 };
 
-pub export fn fw_audio_source_memory_init(
+pub fn fw_audio_source_memory_init(
     source: ?*abi.Source,
     state: ?*MemoryState,
     frame: ?*const abi.Frame,
-) callconv(.c) u16 {
+) u16 {
     const handle = source orelse return abi.err.null_ptr;
     const backing = state orelse return abi.err.null_ptr;
     const fixture = frame orelse return abi.err.null_ptr;

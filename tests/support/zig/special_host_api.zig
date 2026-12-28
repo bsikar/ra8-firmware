@@ -537,17 +537,30 @@ pub const LX_NOR_FLASH = extern struct {
     _tail: if (@sizeOf(ULONG) == 8) [64]u64 else [79]u32 = @splat(0),
 };
 
-pub extern fn fw_wl_nor_initialize() callconv(.c) UINT;
-pub extern fn fw_wl_nor_format(nor_flash: ?*LX_NOR_FLASH, name: ?[*:0]u8, driver_init: ?LxInitFn, extended_info: ?*anyopaque) callconv(.c) UINT;
-pub extern fn fw_wl_nor_open(nor_flash: ?*LX_NOR_FLASH, name: ?[*:0]u8, driver_init: ?LxInitFn) callconv(.c) UINT;
-pub extern fn fw_wl_nor_close(nor_flash: ?*LX_NOR_FLASH) callconv(.c) UINT;
-
-pub const lx_nor_flash_initialize = fw_wl_nor_initialize;
-pub const lx_nor_flash_format = fw_wl_nor_format;
-pub const lx_nor_flash_open = fw_wl_nor_open;
-pub const lx_nor_flash_close = fw_wl_nor_close;
-
-pub extern fn lx_fs_backend_bind(nor_flash: ?*LX_NOR_FLASH, out: ?*Ra8FsBackend) callconv(.c) Ra8Err;
+pub fn fw_wl_nor_initialize() UINT {
+    return wl_nor.fw_wl_nor_initialize();
+}
+pub fn fw_wl_nor_format(nor_flash: ?*LX_NOR_FLASH, name: ?[*:0]u8, driver_init: ?*const fn (?*LX_NOR_FLASH) callconv(.c) UINT, info: ?*anyopaque) UINT {
+    return wl_nor.fw_wl_nor_format(@ptrCast(@alignCast(nor_flash)), name, @ptrCast(driver_init), info);
+}
+pub fn fw_wl_nor_open(nor_flash: ?*LX_NOR_FLASH, name: ?[*:0]u8, driver_init: ?*const fn (?*LX_NOR_FLASH) callconv(.c) UINT) UINT {
+    return wl_nor.fw_wl_nor_open(@ptrCast(@alignCast(nor_flash)), name, @ptrCast(driver_init));
+}
+pub fn fw_wl_nor_close(nor_flash: ?*LX_NOR_FLASH) UINT {
+    return wl_nor.fw_wl_nor_close(@ptrCast(@alignCast(nor_flash)));
+}
+pub fn fw_wl_nor_sector_read(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: ?*anyopaque) UINT {
+    return wl_nor.fw_wl_nor_sector_read(@ptrCast(@alignCast(nor_flash)), logical_sector, buffer);
+}
+pub fn fw_wl_nor_sector_write(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: ?*anyopaque) UINT {
+    return wl_nor.fw_wl_nor_sector_write(@ptrCast(@alignCast(nor_flash)), logical_sector, buffer);
+}
+pub fn fw_wl_nor_sector_release(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG) UINT {
+    return wl_nor.fw_wl_nor_sector_release(@ptrCast(@alignCast(nor_flash)), logical_sector);
+}
+pub fn lx_fs_backend_bind(nor_flash: ?*LX_NOR_FLASH, out: ?*Ra8FsBackend) Ra8Err {
+    return lx_fs.lx_fs_backend_bind(@ptrCast(@alignCast(nor_flash)), @ptrCast(@alignCast(out)));
+}
 pub extern fn lx_nor_fake_ram_init(nor_flash: ?*LX_NOR_FLASH) callconv(.c) UINT;
 pub extern fn lx_nor_fake_ram_wipe() callconv(.c) void;
 pub extern fn lx_nor_fake_ram_fail_writes(count: UINT) callconv(.c) void;
@@ -636,21 +649,44 @@ pub const Ra8CsEntryHdr = extern struct {
     hdr_crc: u32 = 0,
 };
 
-pub extern fn fw_cache_store_init(store: ?*FwCacheStore, cfg: ?*const FwCacheStoreCfg) callconv(.c) Ra8Err;
-pub extern fn fw_cache_store_put(store: ?*FwCacheStore, key: u32, data: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
-pub extern fn fw_cache_store_get(store: ?*const FwCacheStore, key: u32, out_reader: ?*FwCacheStoreReader) callconv(.c) Ra8Err;
-pub extern fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) Ra8Err;
-pub extern fn fw_cache_store_evict(store: ?*FwCacheStore, key: u32) callconv(.c) Ra8Err;
-pub extern fn fw_cache_store_pin(store: ?*FwCacheStore, key: u32, pin: bool) callconv(.c) Ra8Err;
-pub extern fn fw_cache_store_sync(store: ?*FwCacheStore) callconv(.c) Ra8Err;
-pub extern fn fw_cache_store_close(store: ?*FwCacheStore) callconv(.c) Ra8Err;
-
-pub extern fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) callconv(.c) u32;
-pub extern fn priv_cache_store_sector_read(store: ?*const FwCacheStore, sector: u32, out512: ?[*]u8) callconv(.c) Ra8Err;
-pub extern fn priv_cache_store_sector_write(store: ?*FwCacheStore, sector: u32, in512: ?[*]const u8) callconv(.c) Ra8Err;
-pub extern fn priv_cache_store_sector_release(store: ?*FwCacheStore, sector: u32) callconv(.c) Ra8Err;
-pub extern fn priv_cache_store_index_find(store: ?*const FwCacheStore, key: u32) callconv(.c) i32;
-pub extern fn priv_cache_store_index_add(store: ?*FwCacheStore, key: u32, start_sector: u32, sector_count: u16, byte_len: u32, pinned: bool) callconv(.c) i32;
+pub fn fw_cache_store_init(store: ?*FwCacheStore, cfg: ?*const FwCacheStoreCfg) Ra8Err {
+    return fw_cache_store.fw_cache_store_init(@ptrCast(@alignCast(store)), @ptrCast(@alignCast(cfg)));
+}
+pub fn fw_cache_store_put(store: ?*FwCacheStore, key: u32, data: ?[*]const u8, len: u32) Ra8Err {
+    return fw_cache_store.fw_cache_store_put(@ptrCast(@alignCast(store)), key, data, len);
+}
+pub fn fw_cache_store_get(store: ?*const FwCacheStore, key: u32, out_reader: ?*FwCacheStoreReader) Ra8Err {
+    return fw_cache_store.fw_cache_store_get(@ptrCast(@alignCast(store)), key, @ptrCast(@alignCast(out_reader)));
+}
+pub const fw_cache_store_read = fw_cache_store.fw_cache_store_read;
+pub fn fw_cache_store_evict(store: ?*FwCacheStore, key: u32) Ra8Err {
+    return fw_cache_store.fw_cache_store_evict(@ptrCast(@alignCast(store)), key);
+}
+pub fn fw_cache_store_pin(store: ?*FwCacheStore, key: u32, pin: bool) Ra8Err {
+    return fw_cache_store.fw_cache_store_pin(@ptrCast(@alignCast(store)), key, pin);
+}
+pub fn fw_cache_store_sync(store: ?*FwCacheStore) Ra8Err {
+    return fw_cache_store.fw_cache_store_sync(@ptrCast(@alignCast(store)));
+}
+pub fn fw_cache_store_close(store: ?*FwCacheStore) Ra8Err {
+    return fw_cache_store.fw_cache_store_close(@ptrCast(@alignCast(store)));
+}
+pub const priv_cache_store_crc32 = fw_cache_store.priv_cache_store_crc32;
+pub fn priv_cache_store_sector_read(store: ?*const FwCacheStore, sector: u32, out512: ?[*]u8) Ra8Err {
+    return fw_cache_store.priv_cache_store_sector_read(@ptrCast(@alignCast(store)), sector, out512);
+}
+pub fn priv_cache_store_sector_write(store: ?*FwCacheStore, sector: u32, in512: ?[*]const u8) Ra8Err {
+    return fw_cache_store.priv_cache_store_sector_write(@ptrCast(@alignCast(store)), sector, in512);
+}
+pub fn priv_cache_store_sector_release(store: ?*FwCacheStore, sector: u32) Ra8Err {
+    return fw_cache_store.priv_cache_store_sector_release(@ptrCast(@alignCast(store)), sector);
+}
+pub fn priv_cache_store_index_find(store: ?*const FwCacheStore, key: u32) i32 {
+    return fw_cache_store.priv_cache_store_index_find(@ptrCast(@alignCast(store)), key);
+}
+pub fn priv_cache_store_index_add(store: ?*FwCacheStore, key: u32, start_sector: u32, sector_count: u16, byte_len: u32, pinned: bool) i32 {
+    return fw_cache_store.priv_cache_store_index_add(@ptrCast(@alignCast(store)), key, start_sector, sector_count, byte_len, pinned);
+}
 
 pub const ra8_vsource_read_fn = ?*const fn (?*anyopaque, u64, ?[*]u8, u32) callconv(.c) Ra8Err;
 pub const Ra8VsourceObj = extern struct {

@@ -4,8 +4,11 @@
 //! USBX device worker and read/write MSC media callbacks for the live SD card.
 
 const console = @import("usb_msc_sdcard_console.zig");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const sdmmc_spi = @import("ra8_sdmmc_spi");
 const usb_pal = @import("ra8_usb_pal");
 const usb_types = @import("usb_types");
 
@@ -161,14 +164,16 @@ extern var s_usb_msc_sdcard_blocks: u32;
 inline fn ra8_board_led_toggle(led: u8) u16 {
     return board.leds.toggle(led);
 }
-extern fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) callconv(.c) u16;
-extern fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) callconv(.c) u16;
 const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
 const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-extern fn ux_device_port_stack_ops() callconv(.c) *const anyopaque;
-extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
+const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
+fn ux_device_port_stack_ops() *const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+}
+fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
+}
 inline fn _tx_thread_sleep(timer_ticks: u32) u32 {
     return usb_types._tx_thread_sleep(timer_ticks);
 }
@@ -268,7 +273,7 @@ fn sdmscMscRead(
         media_status.* = senseStatus(k_scsi_sense_illegal_request, k_scsi_asc_lba_out_of_range, k_scsi_ascq_none);
         return UX_ERROR;
     }
-    const err = ra8_sdmmc_spi_read_blocks(lba, data_pointer, number_blocks);
+    const err = sdmmc_spi.readBlocks(lba, data_pointer, number_blocks);
     if (err != k_ra8_ok) {
         s_dbg_media_err = err;
         media_status.* = senseStatus(k_scsi_sense_medium_error, k_scsi_asc_unrecovered_read, k_scsi_ascq_none);
@@ -295,7 +300,7 @@ fn sdmscMscWrite(
         media_status.* = senseStatus(k_scsi_sense_illegal_request, k_scsi_asc_lba_out_of_range, k_scsi_ascq_none);
         return UX_ERROR;
     }
-    const err = ra8_sdmmc_spi_write_blocks(lba, data_pointer, number_blocks);
+    const err = sdmmc_spi.writeBlocks(lba, data_pointer, number_blocks);
     if (err != k_ra8_ok) {
         s_dbg_media_err = err;
         media_status.* = senseStatus(k_scsi_sense_medium_error, k_scsi_asc_write_fault, k_scsi_ascq_none);

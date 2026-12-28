@@ -283,7 +283,7 @@ pub const PinInterface = extern struct {
 
 pub const k_ek_ra8d2_timing: GlcdcTiming = .{};
 
-pub extern const k_display_backend_lcd_ra8_glcdc: u8;
+pub const k_display_backend_lcd_ra8_glcdc = display.backend_lcd_ra8_glcdc;
 pub extern const fw_gfx_font_8x16: GfxFont;
 pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));

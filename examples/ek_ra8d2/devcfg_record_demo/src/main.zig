@@ -36,14 +36,6 @@ comptime {
     }
 }
 
-extern fn ra8_devcfg_set_token_pubkey_for_test(pubkey_32: [*]const u8) callconv(.c) void;
-extern fn ra8_devcfg_build_token(
-    rec: *const devcfg.Record,
-    nonce: *const [16]u8,
-    secret_key: *const [64]u8,
-    out_token: *devcfg.FactoryToken,
-) callconv(.c) u16;
-
 var s_medium: [k_medium_bytes]u8 = @splat(0);
 var s_uart: board.console_stream.IoStream = .{};
 
@@ -118,10 +110,10 @@ fn roundTrip() u16 {
     var nonce: [16]u8 = @splat(0);
     if (devcfg.abi.ra8_devcfg_get_provision_challenge(&nonce) != k_ra8_ok) return k_ra8_err_invalid_state;
 
-    ra8_devcfg_set_token_pubkey_for_test(&s_demo_pubkey);
+    devcfg.ra8_devcfg_set_token_pubkey_for_test(&s_demo_pubkey);
 
     var tok = devcfg.FactoryToken{};
-    if (ra8_devcfg_build_token(&rec, &nonce, &s_demo_seed, &tok) != k_ra8_ok) {
+    if (devcfg.ra8_devcfg_build_token(&rec, &nonce, &s_demo_seed, &tok) != k_ra8_ok) {
         return k_ra8_err_invalid_state;
     }
     const prov_err = devcfg.abi.ra8_devcfg_provision(&s_ram_store, &rec, &tok);

@@ -4,6 +4,8 @@
 //! fw_rtos + ra8_usb_core CDC-ACM worker steps for tz_secure_only_usb_hs.
 
 const board = @import("ra8_board");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 const desc = @import("tz_secure_only_usb_hs_descriptors.zig");
@@ -78,13 +80,20 @@ const k_demo_usbx_pool_bytes: u32 = 32768;
 const k_demo_echo_buf_bytes: usize = 512;
 const k_demo_idle_ticks: u32 = 1;
 
-extern var _ux_system_slave: ?[*]u8;
-extern fn ux_device_port_stack_ops() callconv(.c) ?*const anyopaque;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-extern fn ux_dcd_ra8_usb_auto_echo_enable(out_pipe: u8, in_pipe: u8) callconv(.c) void;
-extern fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32;
-extern fn _ux_device_class_cdc_acm_read(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) callconv(.c) u32;
-extern fn _ux_device_class_cdc_acm_write(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) callconv(.c) u32;
+fn ux_device_port_stack_ops() ?*const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+}
+const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
+const ux_dcd_ra8_usb_auto_echo_enable = ux_dcd.ux_dcd_ra8_usb_auto_echo_enable;
+fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(command)));
+}
+fn _ux_device_class_cdc_acm_read(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_read(@ptrCast(@alignCast(cdc_acm)), buffer, requested_length, actual_length);
+}
+fn _ux_device_class_cdc_acm_write(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) u32 {
+    return usb_rt.cdc_hid._ux_device_class_cdc_acm_write(@ptrCast(@alignCast(cdc_acm)), buffer, requested_length, actual_length);
+}
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
     thread_ptr: *TxThread,
@@ -135,9 +144,8 @@ pub export var s_psar_state: u32 = 0;
 pub export var s_ppar_state: u32 = 0;
 
 fn pinConfiguredState() void {
-    if (_ux_system_slave) |slave| {
-        const state_ptr: *volatile u32 = @ptrCast(@alignCast(&slave[32]));
-        state_ptr.* = UX_DEVICE_CONFIGURED;
+    if (usb_rt.system.slave()) |slave| {
+        slave.ux_system_slave_device.ux_slave_device_state = UX_DEVICE_CONFIGURED;
     }
 }
 

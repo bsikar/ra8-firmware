@@ -62,11 +62,7 @@ pub fn fillReportBody(out: []u8) void {
 }
 
 fn pinConfigured() void {
-    const p_slave: *const volatile ?*align(4) anyopaque = &abi._ux_system_slave;
-    if (p_slave.*) |slave| {
-        const state_ptr: *volatile u32 = @ptrFromInt(@intFromPtr(slave) + 32);
-        state_ptr.* = abi.k_ux_device_configured;
-    }
+    abi.markDeviceConfigured();
 }
 
 fn hidActivate(inst: ?*anyopaque) callconv(.c) void {

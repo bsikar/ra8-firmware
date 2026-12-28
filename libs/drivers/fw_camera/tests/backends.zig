@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Tests for the three ported backends driven through their real vtable rows,
-//! the same route `tests/misc/src/test_ra8_camera_source_memory.c` and
-//! `test_ra8_camera.c` take to reach the rows the facade shields behind its own
+//! the same route `tests/misc/tests/ra8_camera_source_memory.zig` and
+//! `ra8_camera.zig` take to reach the rows the facade shields behind its own
 //! argument guards. `fw_jpeg_sw_encode` is exported here as a recording fake,
 //! exactly as the C build substitutes it at link time.
 

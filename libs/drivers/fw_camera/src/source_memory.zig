@@ -65,11 +65,11 @@ fn stop(ctx: ?*anyopaque) callconv(.c) u16 {
 /// Fixed-frame source vtable.
 pub const iface: abi.SourceIface = .{ .get_info = getInfo, .capture = capture, .stop = stop };
 
-pub export fn fw_camera_source_memory_init(
+pub fn fw_camera_source_memory_init(
     source: ?*abi.Source,
     state: ?*State,
     frame: ?*const core.Frame,
-) callconv(.c) u16 {
+) u16 {
     const handle = source orelse return err.null_ptr;
     const backend = state orelse return err.null_ptr;
     const fixed = frame orelse return err.null_ptr;

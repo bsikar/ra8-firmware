@@ -5,7 +5,7 @@
 //! of all five exported symbols, the `ra8_err_t` each fault maps to, and the
 //! post-dispatch contract checks a misbehaving backend can violate. The
 //! injected vtables mirror the fault-injecting rows in
-//! `tests/misc/src/test_ra8_camera.c` and `test_ra8_camera_contract.c`.
+//! `tests/misc/tests/ra8_camera.zig` and `ra8_camera_contract.zig`.
 
 const std = @import("std");
 const abi = @import("facade");

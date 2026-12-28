@@ -4,6 +4,7 @@
 //! USB MSC device serving the live full-capacity Pmod2 SD card (R/W).
 
 const console = @import("usb_msc_sdcard_console.zig");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const steps = @import("usb_msc_sdcard_steps.zig");
 const core = @import("fw_core");
 const board = @import("ra8_board");
@@ -80,16 +81,14 @@ inline fn ra8_board_clock() *const anyopaque {
 inline fn fw_clock_rate_for(clk: *const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }
-extern fn ra8_sdmmc_spi_transport_sci(sci_channel: u8, pclk_hz: u32, pins: *const Ra8SdmmcSpiSciPins, out: *Ra8SdmmcSpiTransport) callconv(.c) u16;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
-extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) callconv(.c) u16;
 inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
     return board.usb.portInit(port, role);
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_time_on_tick = core.time.onTick;
 extern fn _tx_timer_interrupt() callconv(.c) void;
-extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
+const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 const _tx_initialize_kernel_enter = net_types._tx_initialize_kernel_enter;
 inline fn _txe_thread_create(
     thread_ptr: *TxThread,
@@ -153,7 +152,7 @@ fn sdmscCardUp(pclka_hz: u32) u16 {
         .cs = k_ra8_board_pmod2_spi_cs,
     };
     var transport = Ra8SdmmcSpiTransport{};
-    var err = ra8_sdmmc_spi_transport_sci(k_sdmsc_sd_spi_channel, pclka_hz, &pins, &transport);
+    var err = sdmmc.transportSci(k_sdmsc_sd_spi_channel, pclka_hz, @ptrCast(&pins), @ptrCast(&transport));
     if (err != k_ra8_ok) {
         @as(*volatile u32, &s_dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd transport", err);
@@ -166,7 +165,7 @@ fn sdmscCardUp(pclka_hz: u32) u16 {
         return err;
     }
     var blocks: u32 = 0;
-    err = ra8_sdmmc_spi_get_capacity(&blocks);
+    err = sdmmc.getCapacity(&blocks);
     if (err != k_ra8_ok) {
         @as(*volatile u32, &s_dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd capacity", err);

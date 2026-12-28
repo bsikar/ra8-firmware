@@ -3,6 +3,7 @@
 const std = @import("std");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const fw_audio = @import("fw_audio");
 
 extern fn ra8_pdm_stop(ch: u8) callconv(.c) u16;
 
@@ -98,7 +99,9 @@ comptime {
     if (@sizeOf(AudioFrame) != 24) @compileError("AudioFrame size mismatch");
 }
 
-extern fn fw_audio_source_capture(src: *AudioSource, buf: *const AudioBuffer, out_frame: *AudioFrame) callconv(.c) u16;
+inline fn fw_audio_source_capture(source: *AudioSource, buffer: *const AudioBuffer, out_frame: *AudioFrame) u16 {
+    return fw_audio.sourceCapture(@ptrCast(source), @ptrCast(buffer), @ptrCast(out_frame));
+}
 
 export var g_pdm_mic_result: PdmMicResult = .{};
 var s_pdm_demo_buf: [k_pdm_demo_window]i32 = undefined;

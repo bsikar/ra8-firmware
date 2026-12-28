@@ -4,6 +4,7 @@
 //! fw_cache_store paged-read + crash-replay demo for RA8D2.
 
 const std = @import("std");
+const cache_store = @import("fw_cache_store");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -90,14 +91,35 @@ const CspResult = struct {
     guards_ok: u32 = 0,
 };
 
-extern fn fw_cache_store_init(store: *Ra8CacheStore, cfg: ?*const Ra8CacheStoreCfg) u16;
-extern fn fw_cache_store_put(store: *Ra8CacheStore, key: u32, data: ?[*]const u8, len: u32) u16;
-extern fn fw_cache_store_get(store: *const Ra8CacheStore, key: u32, out_reader: *Ra8CacheStoreReader) u16;
-extern fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16;
-extern fn fw_cache_store_evict(store: *Ra8CacheStore, key: u32) u16;
-extern fn fw_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) u16;
-extern fn fw_cache_store_sync(store: *Ra8CacheStore) u16;
-extern fn fw_cache_store_close(store: *Ra8CacheStore) u16;
+inline fn fw_cache_store_init(store: anytype, cfg: anytype) u16 {
+    const cfg_ptr: ?*const cache_store.Config = switch (@typeInfo(@TypeOf(cfg))) {
+        .null => null,
+        .optional => if (cfg) |c| @ptrCast(@alignCast(c)) else null,
+        else => @ptrCast(@alignCast(cfg)),
+    };
+    return cache_store.fw_cache_store_init(@ptrCast(@alignCast(store)), cfg_ptr);
+}
+inline fn fw_cache_store_put(store: anytype, key: u32, data: ?[*]const u8, len: u32) u16 {
+    return cache_store.fw_cache_store_put(@ptrCast(@alignCast(store)), key, data, len);
+}
+inline fn fw_cache_store_get(store: anytype, key: u32, out_reader: anytype) u16 {
+    return cache_store.fw_cache_store_get(@ptrCast(@alignCast(store)), key, @ptrCast(@alignCast(out_reader)));
+}
+inline fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
+    return cache_store.fw_cache_store_read(ctx, offset, buf, len);
+}
+inline fn fw_cache_store_evict(store: anytype, key: u32) u16 {
+    return cache_store.fw_cache_store_evict(@ptrCast(@alignCast(store)), key);
+}
+inline fn fw_cache_store_pin(store: anytype, key: u32, pin: bool) u16 {
+    return cache_store.fw_cache_store_pin(@ptrCast(@alignCast(store)), key, pin);
+}
+inline fn fw_cache_store_sync(store: anytype) u16 {
+    return cache_store.fw_cache_store_sync(@ptrCast(@alignCast(store)));
+}
+inline fn fw_cache_store_close(store: anytype) u16 {
+    return cache_store.fw_cache_store_close(@ptrCast(@alignCast(store)));
+}
 
 var s_nor_a: csp_nor.LxNorFlash = undefined;
 var s_nor_b: csp_nor.LxNorFlash = undefined;

@@ -8,24 +8,24 @@ const std = @import("std");
 const decode = @import("xml_decode.zig");
 
 pub const Ra8Err = decode.Ra8Err;
-pub const k_ra8_ok = decode.k_ra8_ok;
-pub const k_ra8_err_no_mem = decode.k_ra8_err_no_mem;
-pub const k_ra8_err_null_ptr = decode.k_ra8_err_null_ptr;
-pub const k_ra8_err_invalid_size = decode.k_ra8_err_invalid_size;
-pub const k_ra8_err_validation_failed = decode.k_ra8_err_validation_failed;
+pub const ra8_ok = decode.ra8_ok;
+pub const ra8_err_no_mem = decode.ra8_err_no_mem;
+pub const ra8_err_null_ptr = decode.ra8_err_null_ptr;
+pub const ra8_err_invalid_size = decode.ra8_err_invalid_size;
+pub const ra8_err_validation_failed = decode.ra8_err_validation_failed;
 
 pub const XmlSpan = decode.XmlSpan;
 
-const k_priv_xml_encoding_bytes = decode.k_priv_xml_encoding_bytes;
-const k_priv_xml_cdata_open_bytes = decode.k_priv_xml_cdata_open_bytes;
-const k_priv_xml_doctype_open_bytes = decode.k_priv_xml_doctype_open_bytes;
-const k_priv_utf8_bom_first = decode.k_priv_utf8_bom_first;
-const k_priv_utf8_bom_second = decode.k_priv_utf8_bom_second;
-const k_priv_utf8_bom_third = decode.k_priv_utf8_bom_third;
+const priv_xml_encoding_bytes = decode.priv_xml_encoding_bytes;
+const priv_xml_cdata_open_bytes = decode.priv_xml_cdata_open_bytes;
+const parseDoctype_open_bytes = decode.parseDoctype_open_bytes;
+const priv_utf8_bom_first = decode.priv_utf8_bom_first;
+const priv_utf8_bom_second = decode.priv_utf8_bom_second;
+const priv_utf8_bom_third = decode.priv_utf8_bom_third;
 
-const priv_xml_span_valid = decode.priv_xml_span_valid;
+const spanValid = decode.spanValid;
 const priv_xml_bytes_equal = decode.priv_xml_bytes_equal;
-const priv_xml_raw = decode.priv_xml_raw;
+const validateRaw = decode.validateRaw;
 pub const xml_decode = decode.xml_decode;
 pub const xml_decode_prefix = decode.xml_decode_prefix;
 pub const xml_decoded_size = decode.xml_decoded_size;
@@ -37,39 +37,39 @@ pub const xml_decoded_equal = decode.xml_decoded_equal;
 // QName scanning, attribute parsing and duplicate rejection, start/end/text/
 // CDATA/comment/PI/declaration events, and the pull-reader driver.
 
-// ---- xml.h reader types (extern layout matches the C header) ---------------
-pub const k_xml_max_element_depth: u16 = 499;
-pub const k_xml_workspace_frames: u16 = 512;
+// ---- XML reader types ---------------
+pub const xml_max_element_depth: u16 = 499;
+pub const xml_workspace_frames: u16 = 512;
 
-pub const k_xml_event_none: u8 = 0;
-pub const k_xml_event_start: u8 = 1;
-pub const k_xml_event_end: u8 = 2;
-pub const k_xml_event_text: u8 = 3;
-pub const k_xml_event_cdata: u8 = 4;
+pub const xml_event_none: u8 = 0;
+pub const xml_event_start: u8 = 1;
+pub const xml_event_end: u8 = 2;
+pub const xml_event_text: u8 = 3;
+pub const xml_event_cdata: u8 = 4;
 
-pub const XmlAttribute = extern struct { name: XmlSpan, value: XmlSpan };
-pub const XmlFrame = extern struct { name_offset: u32, name_length: u16, consumer: u16 };
-pub const XmlWorkspace = extern struct { frames: [k_xml_workspace_frames]XmlFrame };
-pub const XmlEvent = extern struct {
-    markup: XmlSpan,
-    name: XmlSpan,
-    depth: u16,
-    attribute_count: u16,
-    kind: u8,
-    self_closing: u8,
+pub const XmlAttribute = struct { name: XmlSpan = .{}, value: XmlSpan = .{} };
+pub const XmlFrame = struct { name_offset: u32 = 0, name_length: u16 = 0, consumer: u16 = 0 };
+pub const XmlWorkspace = struct { frames: [xml_workspace_frames]XmlFrame = @splat(.{}) };
+pub const XmlEvent = struct {
+    markup: XmlSpan = .{},
+    name: XmlSpan = .{},
+    depth: u16 = 0,
+    attribute_count: u16 = 0,
+    kind: u8 = 0,
+    self_closing: u8 = 0,
 };
-pub const XmlAttrCursor = extern struct { position: u32, emitted: u16 };
-pub const XmlReader = extern struct {
-    source: ?[*]const u8,
-    source_len: usize,
-    position: usize,
-    workspace: ?*XmlWorkspace,
-    stack_size: u16,
-    root_count: u8,
-    root_closed: u8,
-    declaration_seen: u8,
-    doctype_seen: u8,
-    finished: u8,
+pub const XmlAttrCursor = struct { position: u32 = 0, emitted: u16 = 0 };
+pub const XmlReader = struct {
+    source: ?[*]const u8 = null,
+    source_len: usize = 0,
+    position: usize = 0,
+    workspace: ?*XmlWorkspace = null,
+    stack_size: u16 = 0,
+    root_count: u8 = 0,
+    root_closed: u8 = 0,
+    declaration_seen: u8 = 0,
+    doctype_seen: u8 = 0,
+    finished: u8 = 0,
 };
 
 // DOCTYPE validator: rejects DOCTYPE declarations and enforces well-formedness.
@@ -104,21 +104,21 @@ fn internal_literal(source: [*]const u8, end: usize, position: *usize, public_id
     if ((position.* >= end) or
         ((source[position.*] != '\'') and (source[position.*] != '"')))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     const quote = source[position.*];
     position.* += 1;
     const start = position.*;
     while ((position.* < end) and (source[position.*] != quote)) {
         if (public_id and !internal_pubid_byte(source[position.*])) {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         position.* += 1;
     }
     if (position.* >= end) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
-    const err: Ra8Err = if (public_id) k_ra8_ok else priv_xml_raw(source, start, position.*);
+    const err: Ra8Err = if (public_id) ra8_ok else validateRaw(source, start, position.*);
     position.* += 1;
     return err;
 }
@@ -129,10 +129,10 @@ fn internal_keyword(source: [*]const u8, end: usize, position: *usize, keyword: 
     if ((position.* + keyword.len > end) or
         !priv_xml_bytes_equal(source, position.*, keyword.ptr, keyword.len))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     position.* += keyword.len;
-    return if (internal_skip_space(source, end, position)) k_ra8_ok else k_ra8_err_validation_failed;
+    return if (internal_skip_space(source, end, position)) ra8_ok else ra8_err_validation_failed;
 }
 
 /// Parse a SYSTEM or PUBLIC external identifier; external identifiers are
@@ -140,57 +140,57 @@ fn internal_keyword(source: [*]const u8, end: usize, position: *usize, keyword: 
 fn internal_external_id(source: [*]const u8, end: usize, position: *usize) Ra8Err {
     if (((position.* + 6) <= end) and priv_xml_bytes_equal(source, position.*, "SYSTEM".ptr, "SYSTEM".len)) {
         const err = internal_keyword(source, end, position, "SYSTEM");
-        return if (err == k_ra8_ok) internal_literal(source, end, position, false) else err;
+        return if (err == ra8_ok) internal_literal(source, end, position, false) else err;
     }
     if (((position.* + 6) <= end) and priv_xml_bytes_equal(source, position.*, "PUBLIC".ptr, "PUBLIC".len)) {
         var err = internal_keyword(source, end, position, "PUBLIC");
-        if (err == k_ra8_ok) {
+        if (err == ra8_ok) {
             err = internal_literal(source, end, position, true);
         }
-        if ((err == k_ra8_ok) and !internal_skip_space(source, end, position)) {
-            err = k_ra8_err_validation_failed;
+        if ((err == ra8_ok) and !internal_skip_space(source, end, position)) {
+            err = ra8_err_validation_failed;
         }
-        return if (err == k_ra8_ok) internal_literal(source, end, position, false) else err;
+        return if (err == ra8_ok) internal_literal(source, end, position, false) else err;
     }
-    return k_ra8_err_validation_failed;
+    return ra8_err_validation_failed;
 }
 
 /// Bounded external-only DOCTYPE validator: the markup scanner reaches it at
-/// the same seam the C-era TU used, and the export keeps the symbol stable
+/// Internal DOCTYPE parser helper
 /// for the ABI callers that link the reader archive.
-fn priv_xml_doctype(reader_opt: ?*XmlReader) callconv(.c) Ra8Err {
-    const reader = reader_opt orelse return k_ra8_err_null_ptr;
-    const src = reader.source orelse return k_ra8_err_null_ptr;
+fn parseDoctype(reader_opt: ?*XmlReader) Ra8Err {
+    const reader = reader_opt orelse return ra8_err_null_ptr;
+    const src = reader.source orelse return ra8_err_null_ptr;
     const end = reader.source_len;
     var position = reader.*.position;
     if ((reader.*.root_count != 0) or (reader.*.doctype_seen != 0) or
-        ((position + k_priv_xml_doctype_open_bytes) > end) or
+        ((position + parseDoctype_open_bytes) > end) or
         !internal_matches(src, position, "<!DOCTYPE"))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
-    position += k_priv_xml_doctype_open_bytes;
+    position += parseDoctype_open_bytes;
     if (!internal_skip_space(src, end, &position)) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     var name_end: usize = 0;
-    if (priv_xml_qname(src, end, position, &name_end) != k_ra8_ok) {
-        return k_ra8_err_validation_failed;
+    if (parseQname(src, end, position, &name_end) != ra8_ok) {
+        return ra8_err_validation_failed;
     }
     position = name_end;
     const separated = internal_skip_space(src, end, &position);
     if ((position < end) and (src[position] != '>')) {
-        if (!separated or (internal_external_id(src, end, &position) != k_ra8_ok)) {
-            return k_ra8_err_validation_failed;
+        if (!separated or (internal_external_id(src, end, &position) != ra8_ok)) {
+            return ra8_err_validation_failed;
         }
         _ = internal_skip_space(src, end, &position);
     }
     if ((position >= end) or (src[position] != '>')) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     reader.*.doctype_seen = 1;
     reader.*.position = position + 1;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 fn empty_attribute() XmlAttribute {
@@ -203,7 +203,7 @@ fn empty_event() XmlEvent {
         .name = .{ .offset = 0, .length = 0 },
         .depth = 0,
         .attribute_count = 0,
-        .kind = k_xml_event_none,
+        .kind = xml_event_none,
         .self_closing = 0,
     };
 }
@@ -246,11 +246,11 @@ fn internal_matches(source: [*]const u8, offset: usize, literal: []const u8) boo
 
 /// Scan the supported QName subset over a bounded byte range: one or two
 /// ASCII NCName components separated by at most one interior colon.
-fn priv_xml_qname(source_opt: ?[*]const u8, end: usize, start: usize, out_end_opt: ?*usize) callconv(.c) Ra8Err {
-    const source = source_opt orelse return k_ra8_err_null_ptr;
-    const out_end = out_end_opt orelse return k_ra8_err_null_ptr;
+fn parseQname(source_opt: ?[*]const u8, end: usize, start: usize, out_end_opt: ?*usize) Ra8Err {
+    const source = source_opt orelse return ra8_err_null_ptr;
+    const out_end = out_end_opt orelse return ra8_err_null_ptr;
     if ((start >= end) or !internal_name_start(source[start])) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     var cursor: usize = start + 1;
     var saw_colon = false;
@@ -268,11 +268,11 @@ fn priv_xml_qname(source_opt: ?[*]const u8, end: usize, start: usize, out_end_op
         }
     }
     out_end.* = cursor;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Initialise source-order attribute iteration for a start event.
-pub fn xml_attr_begin(event_opt: ?*const XmlEvent, cursor_opt: ?*XmlAttrCursor) callconv(.c) void {
+pub fn xml_attr_begin(event_opt: ?*const XmlEvent, cursor_opt: ?*XmlAttrCursor) void {
     const event = event_opt orelse return;
     const cursor = cursor_opt orelse return;
     cursor.position = event.name.offset +% event.name.length;
@@ -288,30 +288,30 @@ fn internal_attr_value(source: [*]const u8, end: u32, position: *u32, out: *XmlA
         cursor += 1;
     }
     if ((cursor >= end) or (source[cursor] != '=')) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     cursor += 1;
     while ((cursor < end) and internal_space(source[cursor])) {
         cursor += 1;
     }
     if ((cursor >= end) or ((source[cursor] != '\'') and (source[cursor] != '"'))) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     const quote = source[cursor];
     cursor += 1;
     const value_start: u32 = cursor;
     while ((cursor < end) and (source[cursor] != quote)) {
         if (source[cursor] == '<') {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         cursor += 1;
     }
     if (cursor >= end) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     out.*.value = .{ .offset = value_start, .length = cursor - value_start };
     position.* = cursor + 1;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Parse one attribute at a bounded tag cursor: QName, quoting, decoded
@@ -323,13 +323,13 @@ fn internal_attr_parse(source: [*]const u8, source_len: usize, end: u32, cursor:
     }
     const name_start: u32 = position;
     var name_end: usize = 0;
-    if (priv_xml_qname(source, @as(usize, end), @as(usize, name_start), &name_end) != k_ra8_ok) {
-        return k_ra8_err_validation_failed;
+    if (parseQname(source, @as(usize, end), @as(usize, name_start), &name_end) != ra8_ok) {
+        return ra8_err_validation_failed;
     }
     position = @intCast(name_end);
     out.*.name = .{ .offset = name_start, .length = position - name_start };
     var err = internal_attr_value(source, end, &position, out);
-    if (err == k_ra8_ok) {
+    if (err == ra8_ok) {
         cursor.*.position = position;
         cursor.*.emitted += 1;
         var decoded: usize = 0;
@@ -348,7 +348,7 @@ fn internal_attr_duplicate(source: [*]const u8, source_len: usize, event: *const
     var i: u16 = 0;
     while (i < prior_count) : (i += 1) {
         var attribute = empty_attribute();
-        if (internal_attr_parse(source, source_len, end, &prior, &attribute) != k_ra8_ok) {
+        if (internal_attr_parse(source, source_len, end, &prior, &attribute) != ra8_ok) {
             return true;
         }
         if ((attribute.name.length == current.*.name.length) and
@@ -361,24 +361,24 @@ fn internal_attr_duplicate(source: [*]const u8, source_len: usize, event: *const
 }
 
 /// Return the next source-order attribute of a start event.
-pub fn xml_attr_next(source_opt: ?[*]const u8, source_len: usize, event_opt: ?*const XmlEvent, cursor_opt: ?*XmlAttrCursor, out_attribute_opt: ?*XmlAttribute, out_has_value_opt: ?*bool) callconv(.c) Ra8Err {
-    const source = source_opt orelse return k_ra8_err_null_ptr;
-    const event = event_opt orelse return k_ra8_err_null_ptr;
-    const cursor = cursor_opt orelse return k_ra8_err_null_ptr;
-    const out_attribute = out_attribute_opt orelse return k_ra8_err_null_ptr;
-    const out_has_value = out_has_value_opt orelse return k_ra8_err_null_ptr;
+pub fn xml_attr_next(source_opt: ?[*]const u8, source_len: usize, event_opt: ?*const XmlEvent, cursor_opt: ?*XmlAttrCursor, out_attribute_opt: ?*XmlAttribute, out_has_value_opt: ?*bool) Ra8Err {
+    const source = source_opt orelse return ra8_err_null_ptr;
+    const event = event_opt orelse return ra8_err_null_ptr;
+    const cursor = cursor_opt orelse return ra8_err_null_ptr;
+    const out_attribute = out_attribute_opt orelse return ra8_err_null_ptr;
+    const out_has_value = out_has_value_opt orelse return ra8_err_null_ptr;
     if (cursor.*.emitted >= event.*.attribute_count) {
         out_has_value.* = false;
-        return k_ra8_ok;
+        return ra8_ok;
     }
-    if (!priv_xml_span_valid(source_len, event.*.markup) or
-        !priv_xml_span_valid(source_len, event.*.name) or (event.*.markup.length == 0))
+    if (!spanValid(source_len, event.*.markup) or
+        !spanValid(source_len, event.*.name) or (event.*.markup.length == 0))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     const end: u32 = event.*.markup.offset +% event.*.markup.length -% 1;
     const err = internal_attr_parse(source, source_len, end, cursor, out_attribute);
-    out_has_value.* = (err == k_ra8_ok);
+    out_has_value.* = (err == ra8_ok);
     return err;
 }
 
@@ -401,10 +401,10 @@ fn internal_markup_end(source: [*]const u8, length: usize, start: usize, out_end
         }
         if (byte == '>') {
             out_end.* = i;
-            return k_ra8_ok;
+            return ra8_ok;
         }
     }
-    return k_ra8_err_validation_failed;
+    return ra8_err_validation_failed;
 }
 
 /// Count and validate one start tag's attributes: unique names, quoted
@@ -431,10 +431,10 @@ fn internal_attributes(source: [*]const u8, source_len: usize, event: *XmlEvent)
         // distinct attributes on ONE element while internal_attr_duplicate
         // re-parses every prior attribute per new one -- a quadratic
         // ~2.1e9-parse input that no bounded unit test can drive.
-        if ((err != k_ra8_ok) or (count == @as(u16, 65535)) or
+        if ((err != ra8_ok) or (count == @as(u16, 65535)) or
             internal_attr_duplicate(source, source_len, event, &attribute, count))
         {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         count += 1;
     }
@@ -446,7 +446,7 @@ fn internal_attributes(source: [*]const u8, source_len: usize, event: *XmlEvent)
         // loop necessarily stopped on that slash -- both conditions are
         // constant-false here.
         if ((cursor.position >= end) or (source[cursor.position] != '/')) {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         cursor.position += 1;
     }
@@ -454,10 +454,10 @@ fn internal_attributes(source: [*]const u8, source_len: usize, event: *XmlEvent)
         cursor.position += 1;
     }
     if (cursor.position != end) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     event.*.attribute_count = count;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Parse one start element and update nesting. Validates QName,
@@ -465,13 +465,13 @@ fn internal_attributes(source: [*]const u8, source_len: usize, event: *XmlEvent)
 fn internal_start(reader: *XmlReader, end: usize, event: *XmlEvent) Ra8Err {
     var cursor: usize = reader.*.position + 1;
     const name_start: usize = cursor;
-    if ((priv_xml_qname(reader.source.?, end, name_start, &cursor) != k_ra8_ok) or
+    if ((parseQname(reader.source.?, end, name_start, &cursor) != ra8_ok) or
         (reader.*.root_closed != 0) or
-        (@as(usize, reader.*.stack_size) >= @as(usize, k_xml_max_element_depth)))
+        (@as(usize, reader.*.stack_size) >= @as(usize, xml_max_element_depth)))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
-    event.*.kind = k_xml_event_start;
+    event.*.kind = xml_event_start;
     event.*.depth = reader.*.stack_size;
     event.*.name = .{ .offset = @intCast(name_start), .length = @intCast(cursor - name_start) };
     event.*.markup = .{ .offset = @intCast(reader.*.position), .length = @intCast(end - reader.*.position + 1) };
@@ -481,12 +481,12 @@ fn internal_start(reader: *XmlReader, end: usize, event: *XmlEvent) Ra8Err {
     }
     event.*.self_closing = if ((tail > cursor) and (reader.source.?[tail - 1] == '/')) 1 else 0;
     const attr_err = internal_attributes(reader.source.?, reader.*.source_len, event);
-    if (attr_err != k_ra8_ok) {
+    if (attr_err != ra8_ok) {
         return attr_err;
     }
     if (reader.*.stack_size == 0) {
         if (reader.*.root_count != 0) {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         reader.*.root_count = 1;
     }
@@ -495,8 +495,8 @@ fn internal_start(reader: *XmlReader, end: usize, event: *XmlEvent) Ra8Err {
             reader.*.root_closed = 1;
         }
     } else {
-        if (event.*.name.length > 0xFFFF) return k_ra8_err_invalid_size;
-        const ws = reader.workspace orelse return k_ra8_err_null_ptr;
+        if (event.*.name.length > 0xFFFF) return ra8_err_invalid_size;
+        const ws = reader.workspace orelse return ra8_err_null_ptr;
         const frame = &ws.frames[reader.*.stack_size];
         reader.*.stack_size += 1;
         frame.* = .{
@@ -506,7 +506,7 @@ fn internal_start(reader: *XmlReader, end: usize, event: *XmlEvent) Ra8Err {
         };
     }
     reader.*.position = end + 1;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Parse one close element and update nesting. Allows trailing XML spacing
@@ -514,26 +514,26 @@ fn internal_start(reader: *XmlReader, end: usize, event: *XmlEvent) Ra8Err {
 fn internal_end(reader: *XmlReader, end: usize, event: *XmlEvent) Ra8Err {
     var cursor: usize = reader.*.position + 2;
     const name_start: usize = cursor;
-    if (priv_xml_qname(reader.source.?, end, name_start, &cursor) != k_ra8_ok) {
-        return k_ra8_err_validation_failed;
+    if (parseQname(reader.source.?, end, name_start, &cursor) != ra8_ok) {
+        return ra8_err_validation_failed;
     }
     const name_end: usize = cursor;
     while ((cursor < end) and internal_space(reader.source.?[cursor])) {
         cursor += 1;
     }
     if ((cursor != end) or (reader.*.stack_size == 0)) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
-    const ws = reader.workspace orelse return k_ra8_err_null_ptr;
+    const ws = reader.workspace orelse return ra8_err_null_ptr;
     const frame = &ws.frames[reader.*.stack_size - 1];
     const name_length: usize = name_end - name_start;
     if ((name_length != @as(usize, frame.*.name_length)) or
         !internal_bytes_same(reader.source.?, @intCast(name_start), frame.*.name_offset, @intCast(name_length)))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     reader.*.stack_size -= 1;
-    event.*.kind = k_xml_event_end;
+    event.*.kind = xml_event_end;
     event.*.depth = reader.*.stack_size;
     event.*.name = .{ .offset = @intCast(name_start), .length = @intCast(name_length) };
     event.*.markup = .{ .offset = @intCast(reader.*.position), .length = @intCast(end - reader.*.position + 1) };
@@ -541,7 +541,7 @@ fn internal_end(reader: *XmlReader, end: usize, event: *XmlEvent) Ra8Err {
         reader.*.root_closed = 1;
     }
     reader.*.position = end + 1;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Locate a literal terminator in a bounded source: forward byte-exact
@@ -552,10 +552,10 @@ fn internal_terminator(source: [*]const u8, length: usize, start: usize, termina
     while ((i + term_len) <= length) : (i += 1) {
         if (internal_matches(source, i, terminator)) {
             out_start.* = i;
-            return k_ra8_ok;
+            return ra8_ok;
         }
     }
-    return k_ra8_err_validation_failed;
+    return ra8_err_validation_failed;
 }
 
 /// Validate and skip one XML comment: rejects an internal double dash and a
@@ -564,20 +564,20 @@ fn internal_comment(reader: *XmlReader) Ra8Err {
     const content: usize = reader.*.position + 4;
     var term: usize = 0;
     var err = internal_terminator(reader.source.?, reader.*.source_len, content, "-->", &term);
-    if (err != k_ra8_ok) {
+    if (err != ra8_ok) {
         return err;
     }
     if ((term > content) and (reader.source.?[term - 1] == '-')) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     var i: usize = content;
     while ((i + 1) < term) : (i += 1) {
         if ((reader.source.?[i] == '-') and (reader.source.?[i + 1] == '-')) {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
     }
-    err = priv_xml_raw(reader.source.?, content, term);
-    if (err == k_ra8_ok) {
+    err = validateRaw(reader.source.?, content, term);
+    if (err == ra8_ok) {
         reader.*.position = term + 3;
     }
     return err;
@@ -593,7 +593,7 @@ fn internal_xml_target(source: [*]const u8, start: usize, end: usize) bool {
 
 /// Validate an XML declaration encoding name: exactly `UTF-8` or `utf-8`.
 fn internal_encoding(source: [*]const u8, value: XmlSpan) bool {
-    return (@as(usize, value.length) == k_priv_xml_encoding_bytes) and
+    return (@as(usize, value.length) == priv_xml_encoding_bytes) and
         (internal_matches(source, @as(usize, value.offset), "UTF-8") or
             internal_matches(source, @as(usize, value.offset), "utf-8"));
 }
@@ -625,7 +625,7 @@ fn internal_declaration_attr(source: [*]const u8, source_len: usize, attribute: 
 /// placement and ordered declaration grammar.
 fn internal_declaration(reader: *XmlReader, target_end: usize, term: usize) Ra8Err {
     const initial = (reader.*.position == 0) or
-        ((reader.*.position == 3) and (reader.source.?[0] == k_priv_utf8_bom_first));
+        ((reader.*.position == 3) and (reader.source.?[0] == priv_utf8_bom_first));
     // mcdc-deactivated: internal_declaration placement gate; `initial` is
     // only true at offset 0 or at offset 3 behind a BOM, and both
     // declaration_seen and root_count are set by passes that leave
@@ -638,7 +638,7 @@ fn internal_declaration(reader: *XmlReader, target_end: usize, term: usize) Ra8E
     if (!initial or (reader.*.declaration_seen != 0) or (reader.*.root_count != 0) or
         (target_end >= term) or !internal_space(reader.source.?[target_end]))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     var cursor: XmlAttrCursor = .{ .position = @intCast(target_end), .emitted = 0 };
     var saw_encoding = false;
@@ -655,19 +655,19 @@ fn internal_declaration(reader: *XmlReader, target_end: usize, term: usize) Ra8E
         }
         var attribute = empty_attribute();
         const err = internal_attr_parse(reader.source.?, reader.*.source_len, @intCast(term), &cursor, &attribute);
-        if ((err != k_ra8_ok) or
+        if ((err != ra8_ok) or
             !internal_declaration_attr(reader.source.?, reader.*.source_len, &attribute, count, &saw_encoding, &saw_standalone))
         {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         count += 1;
     }
     if (count == 0) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     reader.*.declaration_seen = 1;
     reader.*.position = term + 2;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Validate and skip a PI or the leading XML declaration. QName-validates
@@ -676,24 +676,24 @@ fn internal_pi(reader: *XmlReader) Ra8Err {
     const target_start: usize = reader.*.position + 2;
     var term: usize = 0;
     var err = internal_terminator(reader.source.?, reader.*.source_len, target_start, "?>", &term);
-    if (err != k_ra8_ok) {
+    if (err != ra8_ok) {
         return err;
     }
     var target_end: usize = 0;
-    err = priv_xml_qname(reader.source.?, term, target_start, &target_end);
-    if ((err != k_ra8_ok) or
+    err = parseQname(reader.source.?, term, target_start, &target_end);
+    if ((err != ra8_ok) or
         ((target_end < term) and !internal_space(reader.source.?[target_end])))
     {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     if (internal_xml_target(reader.source.?, target_start, target_end)) {
         if (!internal_matches(reader.source.?, target_start, "xml")) {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         return internal_declaration(reader, target_end, term);
     }
-    err = priv_xml_raw(reader.source.?, target_end, term);
-    if (err == k_ra8_ok) {
+    err = validateRaw(reader.source.?, target_end, term);
+    if (err == ra8_ok) {
         reader.*.position = term + 2;
     }
     return err;
@@ -703,23 +703,23 @@ fn internal_pi(reader: *XmlReader) Ra8Err {
 /// live element and aliases source.
 fn internal_cdata(reader: *XmlReader, event: *XmlEvent) Ra8Err {
     if (reader.*.stack_size == 0) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
-    const content: usize = reader.*.position + k_priv_xml_cdata_open_bytes;
+    const content: usize = reader.*.position + priv_xml_cdata_open_bytes;
     var term: usize = 0;
     var err = internal_terminator(reader.source.?, reader.*.source_len, content, "]]>", &term);
-    if (err != k_ra8_ok) {
+    if (err != ra8_ok) {
         return err;
     }
-    err = priv_xml_raw(reader.source.?, content, term);
-    if (err != k_ra8_ok) {
+    err = validateRaw(reader.source.?, content, term);
+    if (err != ra8_ok) {
         return err;
     }
-    event.*.kind = k_xml_event_cdata;
+    event.*.kind = xml_event_cdata;
     event.*.depth = reader.*.stack_size;
     event.*.markup = .{ .offset = @intCast(content), .length = @intCast(term - content) };
     reader.*.position = term + 3;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Dispatch comment, CDATA, DOCTYPE, or processing instruction. Fails
@@ -730,17 +730,17 @@ fn internal_special(reader: *XmlReader, event: *XmlEvent, out_emitted: *bool) Ra
     if (((pos + 4) <= reader.*.source_len) and internal_matches(reader.source.?, pos, "<!--")) {
         return internal_comment(reader);
     }
-    if (((pos + k_priv_xml_cdata_open_bytes) <= reader.*.source_len) and
+    if (((pos + priv_xml_cdata_open_bytes) <= reader.*.source_len) and
         internal_matches(reader.source.?, pos, "<![CDATA["))
     {
         const err = internal_cdata(reader, event);
-        out_emitted.* = (err == k_ra8_ok);
+        out_emitted.* = (err == ra8_ok);
         return err;
     }
-    if (((pos + k_priv_xml_doctype_open_bytes) <= reader.*.source_len) and
+    if (((pos + parseDoctype_open_bytes) <= reader.*.source_len) and
         internal_matches(reader.source.?, pos, "<!DOCTYPE"))
     {
-        return priv_xml_doctype(reader);
+        return parseDoctype(reader);
     }
     // mcdc-deactivated: internal_special processing-instruction probe;
     // xml_reader_next rejects `(position + 1U) >= source_len` before
@@ -749,7 +749,7 @@ fn internal_special(reader: *XmlReader, event: *XmlEvent, out_emitted: *bool) Ra
     if (((pos + 2) <= reader.*.source_len) and (reader.source.?[pos + 1] == '?')) {
         return internal_pi(reader);
     }
-    return k_ra8_err_validation_failed;
+    return ra8_err_validation_failed;
 }
 
 /// Validate and emit one text run: validates UTF-8/entities, rejects raw
@@ -764,7 +764,7 @@ fn internal_text(reader: *XmlReader, event: *XmlEvent) Ra8Err {
     const span = XmlSpan{ .offset = @intCast(start), .length = @intCast(reader.*.position - start) };
     var decoded: usize = 0;
     const err = xml_decoded_size(reader.source.?, reader.*.source_len, span, &decoded);
-    if (err != k_ra8_ok) {
+    if (err != ra8_ok) {
         return err;
     }
     var i: usize = start;
@@ -772,31 +772,31 @@ fn internal_text(reader: *XmlReader, event: *XmlEvent) Ra8Err {
         if ((reader.source.?[i] == ']') and (reader.source.?[i + 1] == ']') and
             (reader.source.?[i + 2] == '>'))
         {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
     }
     if (reader.*.stack_size == 0) {
         var j: usize = start;
         while (j < reader.*.position) : (j += 1) {
             if (!internal_space(reader.source.?[j])) {
-                return k_ra8_err_validation_failed;
+                return ra8_err_validation_failed;
             }
         }
     }
-    event.*.kind = k_xml_event_text;
+    event.*.kind = xml_event_text;
     event.*.depth = reader.*.stack_size;
     event.*.markup = span;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Initialise a pull pass over immutable bytes. A leading UTF-8 BOM is
 /// consumed only when it begins at byte zero.
-pub fn xml_reader_init(reader_opt: ?*XmlReader, source_opt: ?[*]const u8, source_len: usize, workspace_opt: ?*XmlWorkspace) callconv(.c) Ra8Err {
-    const reader = reader_opt orelse return k_ra8_err_null_ptr;
-    const source = source_opt orelse return k_ra8_err_null_ptr;
-    const workspace = workspace_opt orelse return k_ra8_err_null_ptr;
+pub fn xml_reader_init(reader_opt: ?*XmlReader, source_opt: ?[*]const u8, source_len: usize, workspace_opt: ?*XmlWorkspace) Ra8Err {
+    const reader = reader_opt orelse return ra8_err_null_ptr;
+    const source = source_opt orelse return ra8_err_null_ptr;
+    const workspace = workspace_opt orelse return ra8_err_null_ptr;
     if ((source_len == 0) or (source_len > std.math.maxInt(u32))) {
-        return k_ra8_err_invalid_size;
+        return ra8_err_invalid_size;
     }
     reader.* = .{
         .source = source,
@@ -810,38 +810,38 @@ pub fn xml_reader_init(reader_opt: ?*XmlReader, source_opt: ?[*]const u8, source
         .doctype_seen = 0,
         .finished = 0,
     };
-    if ((source_len >= 3) and (source[0] == k_priv_utf8_bom_first) and
-        (source[1] == k_priv_utf8_bom_second) and (source[2] == k_priv_utf8_bom_third))
+    if ((source_len >= 3) and (source[0] == priv_utf8_bom_first) and
+        (source[1] == priv_utf8_bom_second) and (source[2] == priv_utf8_bom_third))
     {
         reader.*.position = 3;
     }
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Return the next semantic event and validate syntax incrementally.
-pub fn xml_reader_next(reader_opt: ?*XmlReader, out_event_opt: ?*XmlEvent) callconv(.c) Ra8Err {
-    const reader = reader_opt orelse return k_ra8_err_null_ptr;
-    const out_event = out_event_opt orelse return k_ra8_err_null_ptr;
+pub fn xml_reader_next(reader_opt: ?*XmlReader, out_event_opt: ?*XmlEvent) Ra8Err {
+    const reader = reader_opt orelse return ra8_err_null_ptr;
+    const out_event = out_event_opt orelse return ra8_err_null_ptr;
     out_event.* = empty_event();
     while (reader.*.position < reader.*.source_len) {
         if (reader.source.?[reader.position] != '<') {
             return internal_text(reader, out_event);
         }
         if ((reader.*.position + 1) >= reader.*.source_len) {
-            return k_ra8_err_validation_failed;
+            return ra8_err_validation_failed;
         }
         const next = reader.source.?[reader.position + 1];
         if ((next == '!') or (next == '?')) {
             var emitted = false;
             const err = internal_special(reader, out_event, &emitted);
-            if ((err != k_ra8_ok) or emitted) {
+            if ((err != ra8_ok) or emitted) {
                 return err;
             }
             continue;
         }
         var end: usize = 0;
         const scan_err = internal_markup_end(reader.source.?, reader.*.source_len, reader.*.position, &end);
-        if (scan_err != k_ra8_ok) {
+        if (scan_err != ra8_ok) {
             return scan_err;
         }
         if (next == '/') {
@@ -856,55 +856,55 @@ pub fn xml_reader_next(reader_opt: ?*XmlReader, out_event_opt: ?*XmlEvent) callc
     // `stack_size == 0 && root_count == 1 && root_closed == 0` is
     // unreachable and the third condition cannot flip independently.
     if ((reader.*.stack_size != 0) or (reader.*.root_count != 1) or (reader.*.root_closed == 0)) {
-        return k_ra8_err_validation_failed;
+        return ra8_err_validation_failed;
     }
     reader.*.finished = 1;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 /// Validate a complete document before any consumer mutation.
-pub fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*XmlWorkspace) callconv(.c) Ra8Err {
+pub fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*XmlWorkspace) Ra8Err {
     var reader: XmlReader = undefined;
     var err = xml_reader_init(&reader, source, source_len, workspace);
-    while (err == k_ra8_ok) {
+    while (err == ra8_ok) {
         var event = empty_event();
         err = xml_reader_next(&reader, &event);
-        if ((err != k_ra8_ok) or (event.kind == k_xml_event_none)) {
+        if ((err != ra8_ok) or (event.kind == xml_event_none)) {
             break;
         }
     }
     return err;
 }
 
-test "priv_xml_doctype rejects truncated and mistyped DOCTYPE headers" {
+test "parseDoctype rejects truncated and mistyped DOCTYPE headers" {
     const truncated = "<!DOC";
     const mistyped = "<!DOCTYPX a>";
-    var workspace = std.mem.zeroes(XmlWorkspace);
-    var reader = std.mem.zeroes(XmlReader);
-    try std.testing.expectEqual(k_ra8_ok, xml_reader_init(&reader, truncated.ptr, truncated.len, &workspace));
-    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_doctype(&reader));
-    try std.testing.expectEqual(k_ra8_ok, xml_reader_init(&reader, mistyped.ptr, mistyped.len, &workspace));
-    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_doctype(&reader));
+    var workspace: XmlWorkspace = .{};
+    var reader: XmlReader = .{};
+    try std.testing.expectEqual(ra8_ok, xml_reader_init(&reader, truncated.ptr, truncated.len, &workspace));
+    try std.testing.expectEqual(ra8_err_validation_failed, parseDoctype(&reader));
+    try std.testing.expectEqual(ra8_ok, xml_reader_init(&reader, mistyped.ptr, mistyped.len, &workspace));
+    try std.testing.expectEqual(ra8_err_validation_failed, parseDoctype(&reader));
 }
 
-test "priv_xml_qname accepts qualified names and rejects invalid starts" {
+test "parseQname accepts qualified names and rejects invalid starts" {
     var out: usize = 0;
     const simple = "svg:rect";
-    try std.testing.expectEqual(k_ra8_ok, priv_xml_qname(simple.ptr, simple.len, 0, &out));
+    try std.testing.expectEqual(ra8_ok, parseQname(simple.ptr, simple.len, 0, &out));
     try std.testing.expectEqual(@as(usize, 8), out);
     const two_colons = "a:b:c";
-    try std.testing.expectEqual(k_ra8_ok, priv_xml_qname(two_colons.ptr, two_colons.len, 0, &out));
+    try std.testing.expectEqual(ra8_ok, parseQname(two_colons.ptr, two_colons.len, 0, &out));
     try std.testing.expectEqual(@as(usize, 3), out);
     const digit_start = "1abc";
-    try std.testing.expectEqual(k_ra8_err_validation_failed, priv_xml_qname(digit_start.ptr, digit_start.len, 0, &out));
+    try std.testing.expectEqual(ra8_err_validation_failed, parseQname(digit_start.ptr, digit_start.len, 0, &out));
 }
 
 test "xml_reader_init and xml_validate reject null pointers and malformed comments" {
-    var workspace = std.mem.zeroes(XmlWorkspace);
-    var reader = std.mem.zeroes(XmlReader);
+    var workspace: XmlWorkspace = .{};
+    var reader: XmlReader = .{};
     const doc = "<root/>";
-    try std.testing.expectEqual(k_ra8_err_null_ptr, xml_reader_init(null, doc.ptr, doc.len, &workspace));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, xml_reader_init(&reader, doc.ptr, doc.len, null));
+    try std.testing.expectEqual(ra8_err_null_ptr, xml_reader_init(null, doc.ptr, doc.len, &workspace));
+    try std.testing.expectEqual(ra8_err_null_ptr, xml_reader_init(&reader, doc.ptr, doc.len, null));
     const bad_comment = "<!-- a -- b --><root/>";
-    try std.testing.expectEqual(k_ra8_err_validation_failed, xml_validate(bad_comment.ptr, bad_comment.len, &workspace));
+    try std.testing.expectEqual(ra8_err_validation_failed, xml_validate(bad_comment.ptr, bad_comment.len, &workspace));
 }

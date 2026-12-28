@@ -42,7 +42,7 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-extern const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface;
+const k_display_backend_lcd_ra8_glcdc = display_pal.backend_lcd_ra8_glcdc;
 extern fn ra8_glcdc_get_status(out_mask: *u32) u16;
 
 const s_panel_timing = GlcdcTiming{};

@@ -55,8 +55,7 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/xml.zig",
         .mod_target_bound = true,
         .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
-        .lib_src = "src/xml_reader.zig",
-        .lib_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_box",
@@ -108,16 +107,21 @@ const simple_table = [_]SimpleSpec{
     .{
         .name = "fw_batt",
         .root = "libs/drivers/fw_batt",
-        .mod_src = "src/internal/root.zig",
-        .lib_src = "src/fw_batt.zig",
-        .lib_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
+        .mod_src = "src/fw_batt.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_cache_store",
         .root = "libs/core/fw_cache_store",
-        .mod_src = "src/internal/root.zig",
-        .lib_src = "src/root.zig",
-        .lib_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_wear_level", .mod = "ra8_wear_level_nor" },
+        },
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_crypto",
@@ -140,40 +144,43 @@ const simple_table = [_]SimpleSpec{
     .{
         .name = "fw_ftl",
         .root = "libs/core/fw_ftl",
-        .mod_src = "src/internal/root.zig",
-        .lib_src = "src/fw_ftl.zig",
-        .lib_deps = &.{
+        .mod_src = "src/fw_ftl.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "if", .mod = "fw_if" },
         },
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_lsm6dso",
         .root = "libs/drivers/fw_lsm6dso",
-        .mod_src = "src/internal/root.zig",
-        .lib_src = "src/root.zig",
-        .lib_deps = &.{
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "if", .mod = "fw_if" },
         },
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_ov5640",
         .root = "libs/drivers/fw_ov5640",
         .mod_src = "src/fw_ov5640.zig",
         .mod_target_bound = true,
-        .lib_src = "src/root.zig",
-        .lib_deps = &.{
+        .mod_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "if", .mod = "fw_if" },
         },
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_power_profile",
         .root = "libs/drivers/fw_power_profile",
-        .mod_src = "src/internal/root.zig",
-        .lib_src = "src/fw_power_profile.zig",
-        .lib_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
+        .mod_src = "src/fw_power_profile.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_secure_app",
@@ -187,8 +194,9 @@ const simple_table = [_]SimpleSpec{
     .{
         .name = "fw_touch_cal",
         .root = "libs/drivers/fw_touch_cal",
-        .mod_src = "src/internal/root.zig",
-        .lib_src = "src/fw_touch_cal.zig",
+        .mod_src = "src/fw_touch_cal.zig",
+        .mod_target_bound = true,
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_wdt_supervisor",
@@ -202,20 +210,22 @@ const simple_table = [_]SimpleSpec{
     .{
         .name = "fw_audio",
         .root = "libs/drivers/fw_audio",
-        .mod_src = "src/internal/root.zig",
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
         .extra_mod = .{ .name = "audio_abi_types", .src = "src/abi_types.zig", .target_bound = false },
-        .lib_src = "src/root.zig",
-        .lib_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_camera_io",
         .root = "libs/drivers/fw_camera_io",
         .mod_src = "src/fw_camera_io.zig",
-        .lib_src = "src/fw_camera_stream.zig",
-        .lib_deps = &.{
+        .mod_target_bound = true,
+        .mod_deps = &.{
             .{ .dep = "fw_camera", .mod = "fw_camera" },
             .{ .dep = "if", .mod = "fw_if" },
         },
+        .lib_uses_mod = true,
     },
     .{
         .name = "fw_fonts",
@@ -279,11 +289,11 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/drivers/ra8_usb_pal",
         .mod_src = "src/ra8_usb_pal.zig",
         .mod_target_bound = true,
-        .lib_src = "src/usb_pal.zig",
-        .lib_deps = &.{
+        .mod_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
+        .lib_uses_mod = true,
     },
     .{
         .name = "ra8_net_pal",
@@ -301,22 +311,23 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/drivers/ra8_sdmmc_spi",
         .mod_src = "src/ra8_sdmmc_spi.zig",
         .mod_target_bound = true,
-        .lib_src = "src/sdmmc_spi.zig",
-        .lib_deps = &.{
+        .mod_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
+        .lib_uses_mod = true,
     },
     .{
         .name = "ra8_sdfont",
         .root = "libs/drivers/ra8_sdfont",
-        .mod_src = "src/internal/root.zig",
-        .lib_src = "src/ra8_sdfont.zig",
-        .lib_deps = &.{
+        .mod_src = "src/ra8_sdfont.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
             .{ .dep = "ra8_sdmmc_spi", .mod = "ra8_sdmmc_spi" },
             .{ .dep = "fw_fs", .mod = "fw_fs" },
         },
+        .lib_uses_mod = true,
     },
     .{
         .name = "ra8_net_provision",

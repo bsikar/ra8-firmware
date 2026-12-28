@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported exported API for `fw_lsm6dso`. The bit-field
+//! Exported public Zig API for `fw_lsm6dso`. The bit-field
 //! encoders, sample decoders and FIFO arithmetic live in `internal/root.zig`;
 //! this file owns the exported symbols, the caller-owned `fw_lsm6dso_t` and
 //! `fw_lsm6dso_bus_t` layouts, the argument guards in their original order
-//! and the `ra8_err_t` mapping.
+//! and the error mapping.
 //!
 //! The transport stays a caller-supplied seam (Dependency Inversion): the
 //! driver never links against `ra8_i3c_i2c` or `ra8_spi`, so the host suite
@@ -17,7 +17,7 @@ const implementation = @import("internal/root.zig");
 /// Three-axis raw sample (`fw_lsm6dso_xyz_t`).
 pub const Xyz = implementation.Xyz;
 
-/// Subset of `ra8_err_t` this library returns on its own behalf. Transport
+/// Subset of error this library returns on its own behalf. Transport
 /// codes (for example `k_ra8_err_nack`, 0x407) pass through untouched.
 pub const Lsm6dsoError = enum(u16) {
     ok = 0,
@@ -32,9 +32,9 @@ const tag = "lsm6dso";
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 /// `fw_lsm6dso_read_fn_t`.
-pub const ReadFn = *const fn (ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c) u16;
+pub const ReadFn = *const fn (ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) u16;
 /// `fw_lsm6dso_write_fn_t`.
-pub const WriteFn = *const fn (ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) callconv(.c) u16;
+pub const WriteFn = *const fn (ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) u16;
 
 /// `fw_lsm6dso_bus_t`: the caller-owned transport interface.
 pub const Bus = extern struct {
@@ -75,7 +75,7 @@ comptime {
 
 const ok = @backingInt(Lsm6dsoError.ok);
 
-/// Reject a NULL argument with the C log line and `ra8_err_t` code.
+/// Reject a NULL argument with the C log line and error code.
 fn rejectNull(message: [:0]const u8) u16 {
     ra8_log_emit_error(tag, message.ptr);
     return @backingInt(Lsm6dsoError.null_ptr);
@@ -155,7 +155,7 @@ pub fn fw_lsm6dso_init(out_dev: ?*Device, bus: ?*const Bus) u16 {
 }
 
 /// Read WHO_AM_I (sec 9.11); a genuine part answers 0x6C.
-pub export fn fw_lsm6dso_who_am_i(dev: ?*Device, out_id: ?*u8) callconv(.c) u16 {
+pub fn fw_lsm6dso_who_am_i(dev: ?*Device, out_id: ?*u8) u16 {
     const device = dev orelse return rejectNull("who_am_i: dev");
     const out = out_id orelse return rejectNull("who_am_i: out_id");
     if (!device.initialized) {
@@ -165,7 +165,7 @@ pub export fn fw_lsm6dso_who_am_i(dev: ?*Device, out_id: ?*u8) callconv(.c) u16 
 }
 
 /// Program FS_XL[3:2] of CTRL1_XL, leaving the ODR nibble alone.
-pub export fn fw_lsm6dso_set_accel_range(dev: ?*Device, fs: u8) callconv(.c) u16 {
+pub fn fw_lsm6dso_set_accel_range(dev: ?*Device, fs: u8) u16 {
     const device = dev orelse return rejectNull("set_accel_range: dev");
     if (!device.initialized) {
         return rejectUninitialized("set_accel_range: not initialized");
@@ -192,7 +192,7 @@ pub export fn fw_lsm6dso_set_accel_range(dev: ?*Device, fs: u8) callconv(.c) u16
 }
 
 /// Program FS_G[3:2] + FS_125[1] of CTRL2_G, leaving the ODR nibble alone.
-pub export fn fw_lsm6dso_set_gyro_range(dev: ?*Device, fs: u8) callconv(.c) u16 {
+pub fn fw_lsm6dso_set_gyro_range(dev: ?*Device, fs: u8) u16 {
     const device = dev orelse return rejectNull("set_gyro_range: dev");
     if (!device.initialized) {
         return rejectUninitialized("set_gyro_range: not initialized");
@@ -219,7 +219,7 @@ pub export fn fw_lsm6dso_set_gyro_range(dev: ?*Device, fs: u8) callconv(.c) u16 
 }
 
 /// Program the shared ODR nibble into CTRL1_XL and then CTRL2_G.
-pub export fn fw_lsm6dso_set_odr(dev: ?*Device, odr: u8) callconv(.c) u16 {
+pub fn fw_lsm6dso_set_odr(dev: ?*Device, odr: u8) u16 {
     const device = dev orelse return rejectNull("set_odr: dev");
     if (!device.initialized) {
         return rejectUninitialized("set_odr: not initialized");
@@ -255,7 +255,7 @@ fn readXyz(device: *Device, reg: u8, out: *Xyz) u16 {
 }
 
 /// Read the latest accelerometer sample (sec 9.35, OUTX_L_A auto-increment).
-pub export fn fw_lsm6dso_read_accel(dev: ?*Device, out: ?*Xyz) callconv(.c) u16 {
+pub fn fw_lsm6dso_read_accel(dev: ?*Device, out: ?*Xyz) u16 {
     const device = dev orelse return rejectNull("read_accel: dev");
     const sample = out orelse return rejectNull("read_accel: out");
     if (!device.initialized) {
@@ -265,7 +265,7 @@ pub export fn fw_lsm6dso_read_accel(dev: ?*Device, out: ?*Xyz) callconv(.c) u16 
 }
 
 /// Read the latest gyroscope sample (sec 9.29, OUTX_L_G auto-increment).
-pub export fn fw_lsm6dso_read_gyro(dev: ?*Device, out: ?*Xyz) callconv(.c) u16 {
+pub fn fw_lsm6dso_read_gyro(dev: ?*Device, out: ?*Xyz) u16 {
     const device = dev orelse return rejectNull("read_gyro: dev");
     const sample = out orelse return rejectNull("read_gyro: out");
     if (!device.initialized) {
@@ -275,7 +275,7 @@ pub export fn fw_lsm6dso_read_gyro(dev: ?*Device, out: ?*Xyz) callconv(.c) u16 {
 }
 
 /// Read the die temperature in centi-degrees Celsius (sec 9.27 / 9.28).
-pub export fn fw_lsm6dso_read_temp(dev: ?*Device, out_centi_c: ?*i32) callconv(.c) u16 {
+pub fn fw_lsm6dso_read_temp(dev: ?*Device, out_centi_c: ?*i32) u16 {
     const device = dev orelse return rejectNull("read_temp: dev");
     const out = out_centi_c orelse return rejectNull("read_temp: out_centi_c");
     if (!device.initialized) {

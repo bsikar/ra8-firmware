@@ -50,12 +50,40 @@ pub const ep_type_iso: u8 = 1;
 pub const ep_type_bulk: u8 = 2;
 pub const ep_type_intr: u8 = 3;
 
+pub const pal = @import("usb_pal.zig");
+pub const compose = @import("usb_compose.zig");
+pub const device_open = @import("usb_device_open.zig");
+pub const desc = @import("usb_desc.zig");
+
 pub const abi = struct {
-    pub extern fn ra8_usb_pal_init(speed: u8) callconv(.c) Err;
-    pub extern fn ra8_usb_pal_ep_open(ep_addr: u8, dir: u8, ep_type: u8, max_packet: u16) callconv(.c) Err;
-    pub extern fn ra8_usb_pal_ep_recv(ep_addr: u8, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Err;
-    pub extern fn ra8_usb_pal_deinit() callconv(.c) Err;
-    pub extern fn ra8_usb_pal_attach(attached: u8) callconv(.c) Err;
-    pub extern fn ra8_usb_device_compose(cfg: ?*const anyopaque, fw: ?*anyopaque) callconv(.c) Err;
-    pub extern fn ra8_usb_device_open(cfg: ?*const anyopaque) callconv(.c) Err;
+    pub fn ra8_usb_pal_init(speed: u8) Err {
+        return pal.ra8_usb_pal_init(speed);
+    }
+    pub fn ra8_usb_pal_ep_open(ep_addr: u8, dir: u8, ep_type: u8, max_packet: u16) Err {
+        return pal.ra8_usb_pal_ep_open(ep_addr, dir, ep_type, max_packet);
+    }
+    pub fn ra8_usb_pal_ep_send(ep_addr: u8, data: ?[*]const u8, len: u16) Err {
+        return pal.ra8_usb_pal_ep_send(ep_addr, data, len);
+    }
+    pub fn ra8_usb_pal_ep_recv(ep_addr: u8, out_buf: ?[*]u8, inout_len: ?*u16) Err {
+        return pal.ra8_usb_pal_ep_recv(ep_addr, out_buf, inout_len);
+    }
+    pub fn ra8_usb_pal_deinit() Err {
+        return pal.ra8_usb_pal_deinit();
+    }
+    pub fn ra8_usb_pal_attach(attached: u8) Err {
+        return pal.ra8_usb_pal_attach(attached);
+    }
+    pub fn ra8_usb_pal_get_state(out_state: ?*u8) Err {
+        return pal.ra8_usb_pal_get_state(out_state);
+    }
+    pub fn ra8_usb_pal_set_event_handler(cb: ?pal.EventFn, ctx: ?*anyopaque) Err {
+        return pal.ra8_usb_pal_set_event_handler(cb, ctx);
+    }
+    pub fn ra8_usb_device_compose(cfg: ?*const anyopaque, fw: ?*anyopaque) Err {
+        return compose.ra8_usb_device_compose(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(fw)));
+    }
+    pub fn ra8_usb_device_open(cfg: ?*const anyopaque) Err {
+        return device_open.ra8_usb_device_open(@ptrCast(@alignCast(cfg)));
+    }
 };

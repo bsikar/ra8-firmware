@@ -46,47 +46,13 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
     build_options.addOption(bool, "boot_enable_cache_mpu", boot_enable_cache_mpu);
 
-    _ = b.addModule("ra8_display_pal", .{
-        .root_source_file = b.path("src/facade.zig"),
-    });
-
-    const library_module = b.createModule(.{
+    const root_mod = b.addModule("ra8_display_pal", .{
         .imports = pal_imports,
-        .root_source_file = b.path("src/ra8_display_pal.zig"),
+        .root_source_file = b.path("src/facade.zig"),
         .target = target,
         .optimize = optimize,
     });
-    library_module.addOptions("build_config", build_options);
-
-    const library = b.addLibrary(.{
-        .name = "ra8_display_pal",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-
-    // The backlight module is a separate member of the same archive, so a link
-    // naming display_backlight_* does not pull in GLCDC/IT8951 HAL symbols.
-    const backlight_obj = b.addObject(.{
-        .name = "ra8_display_pal_backlight",
-        .root_module = b.createModule(.{
-            .imports = pal_imports,
-            .root_source_file = b.path("src/ra8_display_pal_backlight.zig"),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-        }),
-    });
-    backlight_obj.link_function_sections = true;
-    backlight_obj.link_data_sections = true;
-    library.root_module.addObject(backlight_obj);
-
-    b.installArtifact(library);
+    root_mod.addOptions("build_config", build_options);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),

@@ -15,31 +15,14 @@ pub fn build(b: *std.Build) void {
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     _ = b.addModule("ra8_sdmmc_spi", .{
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "ra8_hal", .module = hal_mod },
+        },
         .root_source_file = b.path("src/ra8_sdmmc_spi.zig"),
         .target = target,
         .optimize = optimize,
     });
-
-    const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/sdmmc_spi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const library = b.addLibrary(.{
-        .name = "ra8_sdmmc_spi",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // CMake links this archive with the system linker, so it must carry the
-    // Zig runtime helpers itself. The host ABI fixtures also consume it from
-    // PIE executables.
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
 
     const abi_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },

@@ -7,8 +7,8 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
-const io = @import("ra8_io");
 const fw_audio = @import("fw_audio");
+const io = @import("ra8_io");
 
 pub const panic = std.debug.no_panic;
 
@@ -47,24 +47,21 @@ const AudioSourceMemoryState = extern struct {
 
 const FrameCb = *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void;
 
-extern fn fw_audio_source_memory_init(
-    source: *AudioSource,
-    state: *AudioSourceMemoryState,
-    frame: *const AudioFrame,
-) u16;
-extern fn fw_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) u16;
-extern fn fw_audio_source_capture(
-    source: *AudioSource,
-    buffer: *const AudioBuffer,
-    out_frame: *AudioFrame,
-) u16;
-extern fn fw_audio_source_stream_start(
-    source: *AudioSource,
-    buffer: *const AudioBuffer,
-    callback: FrameCb,
-    ctx: ?*anyopaque,
-) u16;
-extern fn fw_audio_source_stop(source: *AudioSource) u16;
+inline fn fw_audio_source_memory_init(source: *AudioSource, state: *AudioSourceMemoryState, frame: *const AudioFrame) u16 {
+    return fw_audio.sourceMemoryInit(@ptrCast(source), @ptrCast(state), @ptrCast(frame));
+}
+inline fn fw_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) u16 {
+    return fw_audio.sourceGetInfo(@ptrCast(source), @ptrCast(out_info));
+}
+inline fn fw_audio_source_capture(source: *AudioSource, buffer: *const AudioBuffer, out_frame: *AudioFrame) u16 {
+    return fw_audio.sourceCapture(@ptrCast(source), @ptrCast(buffer), @ptrCast(out_frame));
+}
+inline fn fw_audio_source_stream_start(source: *AudioSource, buffer: *const AudioBuffer, cb: *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void, ctx: ?*anyopaque) u16 {
+    return fw_audio.sourceStreamStart(@ptrCast(source), @ptrCast(buffer), @ptrCast(cb), ctx);
+}
+inline fn fw_audio_source_stop(source: *AudioSource) u16 {
+    return fw_audio.sourceStop(@ptrCast(source));
+}
 
 var s_fixture: [k_samples * k_channels]i16 = @splat(0);
 var s_capture: [k_fixture_bytes]u8 = @splat(0);

@@ -32,11 +32,10 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
     });
     cm85_compat_mod.addImport("ra8_usb_core", cm85_mod);
     cm85_compat_mod.addImport("usb_types", cm85_ux_types_mod);
-    const cm85_fw_core = b.dependency("fw_core", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("fw_core");
-    const cm85_ra8_hal_dep = b.dependency("ra8_hal", .{ .target = cm85_target, .optimize = .ReleaseSmall });
-    const cm85_ra8_hal = cm85_ra8_hal_dep.module("ra8_hal");
-    const cm85_ra8_regs = cm85_ra8_hal_dep.module("ra8_regs");
     const cm85_usb_pal = b.dependency("ra8_usb_pal", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("ra8_usb_pal");
+    const cm85_fw_core = cm85_usb_pal.import_table.get("fw_core").?;
+    const cm85_ra8_hal = cm85_usb_pal.import_table.get("ra8_hal").?;
+    const cm85_ra8_regs = cm85_ra8_hal.import_table.get("ra8_regs").?;
     const cm85_dcd_mod = b.createModule(.{
         .root_source_file = b.path("src/ux_dcd_ra8_usb.zig"),
         .target = cm85_target,
@@ -47,6 +46,7 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
     cm85_dcd_mod.addImport("ra8_regs", cm85_ra8_regs);
     cm85_dcd_mod.addImport("ra8_usb_pal", cm85_usb_pal);
     cm85_dcd_mod.addImport("usb_types", cm85_ux_types_mod);
+    cm85_dcd_mod.addImport("ra8_usb_core_runtime", cm85_compat_mod);
     cm85_dcd_mod.addImport("usb_dcd_options", dcd_opts_mod);
     const cm85_inq_mod = b.createModule(.{
         .root_source_file = b.path("src/ux_device_class_storage_inquiry.zig"),
@@ -164,35 +164,15 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const lib = b.addLibrary(.{
-        .name = "ra8_usb_core",
-        .linkage = .static,
-        .root_module = usb_mod,
-    });
-    lib.bundle_compiler_rt = !is_freestanding;
-    if (!is_freestanding) lib.root_module.pic = true;
-    lib.link_function_sections = true;
-    lib.link_data_sections = true;
-    b.installArtifact(lib);
-
-    const compat_mod = b.createModule(.{
+    const compat_mod = b.addModule("ra8_usb_core_runtime", .{
         .root_source_file = b.path("src/usb_runtime.zig"),
         .target = target,
         .optimize = optimize,
-        .pic = if (!is_freestanding) true else null,
-        .unwind_tables = if (is_freestanding) .none else null,
+        .imports = &.{
+            .{ .name = "ra8_usb_core", .module = usb_mod },
+            .{ .name = "usb_types", .module = usb_types_mod },
+        },
     });
-    compat_mod.addImport("ra8_usb_core", usb_mod);
-    compat_mod.addImport("usb_types", usb_types_mod);
-    const compat_lib = b.addLibrary(.{
-        .name = "ra8_usb_core_runtime",
-        .linkage = .static,
-        .root_module = compat_mod,
-    });
-    compat_lib.bundle_compiler_rt = !is_freestanding;
-    compat_lib.link_function_sections = true;
-    compat_lib.link_data_sections = true;
-    b.installArtifact(compat_lib);
 
     const fw_core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const ra8_hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });

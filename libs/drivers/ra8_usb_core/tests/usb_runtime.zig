@@ -79,7 +79,7 @@ test "usb_runtime: system init, utility descriptor parse, and Chapter 9 enumerat
     cdc_hid.resetState();
 
     try std.testing.expectEqual(t.UX_SUCCESS, sys._ux_system_initialize(&pool, pool.len, null, 0));
-    const slave = sys._ux_system_slave.?;
+    const slave = sys.system_slave.?;
     slave.ux_system_slave_dcd.ux_slave_dcd_function = &mockDcdFn;
 
     var fw = [_]u8{
@@ -127,7 +127,7 @@ test "usb_runtime: dfu class dnload, notify, and status flow" {
     var pool: [128]u8 = @splat(0);
     dfu.resetState();
     try std.testing.expectEqual(t.UX_SUCCESS, sys._ux_system_initialize(&pool, pool.len, null, 0));
-    const slave = sys._ux_system_slave.?;
+    const slave = sys.system_slave.?;
     slave.ux_system_slave_dcd.ux_slave_dcd_function = &mockDcdFn;
 
     const DfuHooks = struct {

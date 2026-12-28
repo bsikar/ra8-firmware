@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! exported API for the display backlight controller and idle dimming policy
-//! defined in `ra8_display_pal_backlight.h`.
+//! for the display backlight controller.
 
 const impl = @import("internal/backlight.zig");
 const std = @import("std");
@@ -16,7 +16,7 @@ pub const EnableFn = *const fn (?*anyopaque, u8) callconv(.c) u16;
 
 /// Mirrors `fw_pwm_ch_t`.
 pub const PwmCh = extern struct {
-    index: u8,
+    index: u8 = 0,
 };
 
 /// Mirrors `fw_pwm_caps_t` (`has_active_low` uses `u8` to match C `_Bool` width).
@@ -48,23 +48,23 @@ pub const Pwm = extern struct {
 
 /// Mirrors `display_backlight_cfg_t`.
 pub const BacklightCfg = extern struct {
-    pwm: ?*const Pwm,
-    set_enable: ?EnableFn,
-    ctx: ?*anyopaque,
-    pwm_period_ticks: u32,
-    mode: u8,
-    pwm_ch: PwmCh,
-    pwm_polarity: u8,
+    pwm: ?*const Pwm = null,
+    set_enable: ?EnableFn = null,
+    ctx: ?*anyopaque = null,
+    pwm_period_ticks: u32 = 0,
+    mode: u8 = 0,
+    pwm_ch: PwmCh = .{},
+    pwm_polarity: u8 = 0,
     reserved: u8 = 0,
 };
 
 /// Mirrors `display_backlight_t`.
 pub const BacklightDev = extern struct {
-    cfg: BacklightCfg,
-    initialized: u8,
-    enabled: u8,
-    pwm_running: u8,
-    brightness_pct: u8,
+    cfg: BacklightCfg = .{},
+    initialized: u8 = 0,
+    enabled: u8 = 0,
+    pwm_running: u8 = 0,
+    brightness_pct: u8 = 0,
 };
 
 const ptr_bytes = @sizeOf(usize);

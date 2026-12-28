@@ -12,6 +12,7 @@
 //! `ra8_usb_pal`, and `ra8_hal` drivers exercised by part 2.
 
 const std = @import("std");
+const usb_pal = @import("ra8_usb_pal");
 pub const common = @import("hal_mocks_api");
 pub const soc = @import("ra8_regs");
 
@@ -902,29 +903,13 @@ pub const k_ra8_power_profile_region_user_0: FwPowerProfileRegionId = 5;
 pub const FwPowerProfileGpioPulseFn = ?*const fn (?*anyopaque, FwPowerProfileRegionId, bool) callconv(.c) void;
 pub const FwPowerProfileNowUsFn = ?*const fn (?*anyopaque) callconv(.c) u64;
 
-pub const FwPowerProfileRegionStats = extern struct {
-    entries: u64 = 0,
-    exits: u64 = 0,
-    total_time_us: u64 = 0,
-    last_enter_us: u64 = 0,
-    is_open: bool = false,
-};
-
-pub const FwPowerProfileStats = extern struct {
-    regions: [k_ra8_power_profile_max_regions]FwPowerProfileRegionStats = std.mem.zeroes([k_ra8_power_profile_max_regions]FwPowerProfileRegionStats),
-};
-
-pub const FwPowerProfileConfig = extern struct {
-    pulse: FwPowerProfileGpioPulseFn = null,
-    now_us: FwPowerProfileNowUsFn = null,
-    user_ctx_gpio: ?*anyopaque = null,
-    user_ctx_time: ?*anyopaque = null,
-};
-
-pub extern fn fw_power_profile_init(cfg: ?*const FwPowerProfileConfig) callconv(.c) Ra8Err;
-pub extern fn fw_power_profile_mark_enter(region_id: FwPowerProfileRegionId) callconv(.c) Ra8Err;
-pub extern fn fw_power_profile_mark_exit(region_id: FwPowerProfileRegionId) callconv(.c) Ra8Err;
-pub extern fn fw_power_profile_get_stats(out_stats: ?*FwPowerProfileStats) callconv(.c) Ra8Err;
+pub const FwPowerProfileRegionStats = fw_power_profile.RegionStats;
+pub const FwPowerProfileStats = fw_power_profile.Stats;
+pub const FwPowerProfileConfig = fw_power_profile.Config;
+pub const fw_power_profile_init = fw_power_profile.init;
+pub const fw_power_profile_mark_enter = fw_power_profile.markEnter;
+pub const fw_power_profile_mark_exit = fw_power_profile.markExit;
+pub const fw_power_profile_get_stats = fw_power_profile.getStats;
 
 pub extern fn fw_crypto_init() callconv(.c) Ra8Err;
 pub extern fn fw_crypto_deinit() callconv(.c) Ra8Err;
@@ -933,35 +918,12 @@ pub extern fn fw_crypto_random(out: ?[*]u8, out_len: usize) callconv(.c) Ra8Err;
 pub const FwTouchCalLimits = u8;
 pub const k_ra8_touch_cal_blob_size: FwTouchCalLimits = 36;
 
-pub const FwTouchCalPoint = extern struct {
-    x: i32 = 0,
-    y: i32 = 0,
-};
-
-pub const FwTouchCalMatrix = extern struct {
-    a: f32 = 0,
-    b: f32 = 0,
-    c: f32 = 0,
-    d: f32 = 0,
-    e: f32 = 0,
-    f: f32 = 0,
-};
-
-pub extern fn fw_touch_cal_compute(
-    raw: ?[*]const FwTouchCalPoint,
-    screen: ?[*]const FwTouchCalPoint,
-    n: u8,
-    out_mtx: ?*FwTouchCalMatrix,
-) callconv(.c) Ra8Err;
-pub extern fn fw_touch_cal_apply(
-    raw: FwTouchCalPoint,
-    matrix: ?*const FwTouchCalMatrix,
-    screen_width: u16,
-    screen_height: u16,
-    out_screen: ?*FwTouchCalPoint,
-) callconv(.c) Ra8Err;
-pub extern fn fw_touch_cal_save(matrix: ?*const FwTouchCalMatrix, dst: ?[*]u8, dst_size: usize) callconv(.c) Ra8Err;
-pub extern fn fw_touch_cal_load(src: ?[*]const u8, src_size: usize, out_matrix: ?*FwTouchCalMatrix) callconv(.c) Ra8Err;
+pub const FwTouchCalPoint = fw_touch_cal.Point;
+pub const FwTouchCalMatrix = fw_touch_cal.Matrix;
+pub const fw_touch_cal_compute = fw_touch_cal.compute;
+pub const fw_touch_cal_apply = fw_touch_cal.apply;
+pub const fw_touch_cal_save = fw_touch_cal.save;
+pub const fw_touch_cal_load = fw_touch_cal.load;
 
 pub const FwWifiLimits = u8;
 pub const k_ra8_wifi_mac_bytes: FwWifiLimits = 6;
@@ -1642,15 +1604,10 @@ pub const k_ra8_usb_pal_state_suspended: Ra8UsbPalState = 5;
 
 pub const Ra8UsbPalEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv(.c) void;
 
-pub extern fn ra8_usb_pal_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_attach(attached: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_get_state(out_state: ?*Ra8UsbPalState) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_open(
-    ep_addr: u8,
-    dir: Ra8UsbPalEpDir,
-    ep_type: Ra8UsbPalEpType,
-    max_packet: u16,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_set_event_handler(fn_ptr: Ra8UsbPalEventFn, ctx: ?*anyopaque) callconv(.c) Ra8Err;
+pub const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
+pub const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
+pub const ra8_usb_pal_attach = usb_pal.abi.ra8_usb_pal_attach;
+pub const ra8_usb_pal_get_state = usb_pal.abi.ra8_usb_pal_get_state;
+pub const ra8_usb_pal_ep_open = usb_pal.abi.ra8_usb_pal_ep_open;
+pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;
+pub const ra8_usb_pal_set_event_handler = usb_pal.abi.ra8_usb_pal_set_event_handler;

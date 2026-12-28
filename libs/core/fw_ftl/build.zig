@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_ftl`: the Flash Translation Layer allocation, bounds,
-//! capability, and mount-lifecycle core plus exported exported API.
+//! Build graph for `fw_ftl`: pure-Zig Flash Translation Layer module (no static archive).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -18,41 +17,21 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("fw_if");
 
-    _ = b.addModule("fw_ftl", .{
-        .root_source_file = b.path("src/internal/root.zig"),
-    });
-
-    const library_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+    const root_mod = b.addModule("fw_ftl", .{
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_if", .module = fw_if_mod },
+        },
         .root_source_file = b.path("src/fw_ftl.zig"),
         .target = target,
         .optimize = optimize,
     });
-    library_module.addImport("fw_if", fw_if_mod);
-
-    const library = b.addLibrary(.{
-        .name = "fw_ftl",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const abi_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_ftl.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_module.addImport("fw_if", fw_if_mod);
     const mount_module = b.createModule(.{
         .root_source_file = b.path("src/internal/mount.zig"),
         .target = target,
@@ -72,17 +51,14 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    abi_test_module.addImport("abi", abi_module);
+    abi_test_module.addImport("abi", root_mod);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const mount_tests = b.addTest(.{ .root_module = mount_module });
 
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_mount_tests = b.addRunArtifact(mount_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
     const test_step = b.step("test", "Run Zig fw_ftl tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_mount_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
+    test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    test_step.dependOn(&b.addRunArtifact(mount_tests).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = implementation_module })).step);
 }

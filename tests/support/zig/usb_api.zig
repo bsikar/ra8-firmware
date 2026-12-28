@@ -525,26 +525,14 @@ pub const k_ra8_usb_pal_event_error: Ra8UsbPalEvent = 0x8000;
 
 pub const Ra8UsbPalEventFn = ?*const fn (?*anyopaque, Ra8UsbSpeed, u16) callconv(.c) void;
 
-pub extern fn ra8_usb_pal_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_attach(attached: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_get_state(out_state: ?*Ra8UsbPalState) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_open(
-    ep_addr: u8,
-    dir: Ra8UsbPalEpDir,
-    ep_type: Ra8UsbPalEpType,
-    max_packet: u16,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_recv(
-    ep_addr: u8,
-    out_buf: ?[*]u8,
-    inout_len: ?*u16,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_set_event_handler(
-    fn_ptr: Ra8UsbPalEventFn,
-    ctx: ?*anyopaque,
-) callconv(.c) Ra8Err;
+pub const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
+pub const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
+pub const ra8_usb_pal_attach = usb_pal.abi.ra8_usb_pal_attach;
+pub const ra8_usb_pal_get_state = usb_pal.abi.ra8_usb_pal_get_state;
+pub const ra8_usb_pal_ep_open = usb_pal.abi.ra8_usb_pal_ep_open;
+pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;
+pub const ra8_usb_pal_ep_recv = usb_pal.abi.ra8_usb_pal_ep_recv;
+pub const ra8_usb_pal_set_event_handler = usb_pal.abi.ra8_usb_pal_set_event_handler;
 
 // ---- ra8_dfu.h -------------------------------------------------------------
 pub const Ra8DfuLayout = u32;

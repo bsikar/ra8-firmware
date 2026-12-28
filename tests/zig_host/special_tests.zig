@@ -87,6 +87,10 @@ pub fn createSpecialHostApiModule(b: *std.Build, ctx: SpecialContext) *std.Build
         .link_libc = true,
     });
     compat_mod.addImport("host_common_api", host_common_mod);
+    const wl_dep = workspace.dependency(b, "ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.zig_optimize });
+    compat_mod.addImport("ra8_wear_level_nor", wl_dep.module("ra8_wear_level_nor"));
+    compat_mod.addImport("ra8_lx_fs_backend", wl_dep.module("ra8_lx_fs_backend"));
+    compat_mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
     compat_mod.addImport("support_api", support_mod);
     compat_mod.addImport("ra8_regs", ra8_regs_mod);
     return compat_mod;
@@ -114,6 +118,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
                 .sanitize_c = .off,
             });
             mod.addImport("special_host_api", compat_mod);
+            mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
             const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod, .use_llvm = true, .use_lld = true });
             exe.root_module.linkLibrary(fw_tls.artifact("fw_tls_crypto"));
             ctx.build_step.dependOn(&exe.step);
@@ -153,6 +158,7 @@ fn wireNpuSuites(
             .sanitize_c = .off,
         });
         mod.addImport("special_host_api", compat_mod);
+        mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         const exe = b.addTest(.{ .name = "test_ra8_npu", .root_module = mod, .use_llvm = true, .use_lld = true });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -175,6 +181,7 @@ fn wireNpuSuites(
             .sanitize_c = .off,
         });
         mod.addImport("special_host_api", compat_mod);
+        mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         const exe = b.addTest(.{ .name = "test_ra8_npu_loader", .root_module = mod, .use_llvm = true, .use_lld = true });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -215,6 +222,7 @@ fn wireStorageSpecialSuites(
             .sanitize_c = .off,
         });
         mod.addImport("special_host_api", compat_mod);
+        mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         const exe = b.addTest(.{ .name = "test_vfs_port_demo_consumer", .root_module = mod, .use_llvm = true, .use_lld = true });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -238,6 +246,7 @@ fn wireStorageSpecialSuites(
             .sanitize_c = .off,
         });
         mod.addImport("special_host_api", compat_mod);
+        mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         const exe = b.addTest(.{ .name = "test_ra8_cache_store", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
@@ -259,6 +268,7 @@ fn wireStorageSpecialSuites(
             .sanitize_c = .off,
         });
         mod.addImport("special_host_api", compat_mod);
+        mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         const exe = b.addTest(.{ .name = "test_lx_fs_backend", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
@@ -279,6 +289,7 @@ fn wireStorageSpecialSuites(
             .sanitize_c = .off,
         });
         mod.addImport("special_host_api", compat_mod);
+        mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         const exe = b.addTest(.{ .name = "test_lx_fs_vfs_e2e", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
@@ -300,6 +311,7 @@ fn wireStorageSpecialSuites(
             .sanitize_c = .off,
         });
         mod.addImport("special_host_api", compat_mod);
+        mod.addImport("fw_cache_store", workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store"));
         const demo_zig_mod = b.createModule(.{
             .root_source_file = repo.path(b, b.fmt("{s}/src/cache_store_demo.zig", .{demo_dir})),
             .target = ctx.target,

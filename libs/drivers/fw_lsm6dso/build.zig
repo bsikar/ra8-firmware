@@ -19,27 +19,14 @@ pub fn build(b: *std.Build) void {
     }).module("fw_if");
 
     _ = b.addModule("fw_lsm6dso", .{
-        .root_source_file = b.path("src/internal/root.zig"),
-    });
-
-    const library_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_if", .module = fw_if_mod },
+        },
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    library_module.addImport("fw_if", fw_if_mod);
-
-    const library = b.addLibrary(.{
-        .name = "fw_lsm6dso",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),

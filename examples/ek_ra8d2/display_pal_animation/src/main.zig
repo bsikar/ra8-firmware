@@ -56,7 +56,7 @@ const k_panel_ek_ra8d2_timing = Ra8GlcdcTiming{
     .v_sync = 3,
 };
 
-extern const k_display_backend_lcd_ra8_glcdc: display_pal.BackendIface;
+const k_display_backend_lcd_ra8_glcdc = display_pal.backend_lcd_ra8_glcdc;
 
 var s_framebuffer: [@as(usize, k_app_fb_w) * @as(usize, k_app_fb_h)]u16 align(k_ra8_board_fb_align_bytes) = @splat(0);
 

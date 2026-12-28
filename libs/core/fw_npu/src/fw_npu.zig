@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI migration shim for `fw_npu` (RA8FW-1616). Exposes zero-alloc,
+//! Zero-alloc static-context facade for `fw_npu` (RA8FW-1616). Exposes zero-alloc,
 //! caller-owned static handles so `npu_infer` targets
 //! can cut over from TFLite-Micro / FlatBuffers / gemmlowp / ruy /
 //! `ra8_ethosu_kernel` without C++ runtime dependencies.
@@ -29,7 +29,7 @@ pub const CJob = extern struct {
     region_base: [8]u64,
 };
 
-pub const CDispatchFn = *const fn (user_ctx: ?*anyopaque, job: *const CJob) callconv(.c) i32;
+pub const CDispatchFn = *const fn (user_ctx: ?*anyopaque, job: *const CJob) i32;
 
 /// Caller-owned opaque storage for one `Interpreter` instance (zero malloc).
 pub const Context = extern struct {
@@ -84,17 +84,17 @@ fn interpConstPtr(ctx: *const Context) *const npu.runner.Interpreter {
     return @ptrCast(@alignCast(&ctx.storage));
 }
 
-pub fn fw_npu_version_major() callconv(.c) u32 {
+pub fn fw_npu_version_major() u32 {
     return 0;
 }
 
-pub fn fw_npu_version_minor() callconv(.c) u32 {
+pub fn fw_npu_version_minor() u32 {
     return 1;
 }
 
 /// Drop-in status probe replacing `ra8_ethosu_kernel_available()` for `npu_infer`.
 /// Returns 1 when an Ethos-U55 dispatcher is bound or compiled for RA8P1, 0 otherwise.
-pub export fn fw_npu_ethosu_available(has_hardware_npu: bool) callconv(.c) i32 {
+pub fn fw_npu_ethosu_available(has_hardware_npu: bool) i32 {
     return if (has_hardware_npu) 1 else 0;
 }
 
@@ -105,7 +105,7 @@ pub fn fw_npu_init(
     arena_ptr: ?[*]u8,
     arena_len: usize,
     allow_npu: bool,
-) callconv(.c) i32 {
+) i32 {
     const ctx = ctx_opt orelse return @backingInt(Status.invalid_arg);
     const mptr = model_ptr orelse return @backingInt(Status.invalid_arg);
     const aptr = arena_ptr orelse return @backingInt(Status.invalid_arg);
@@ -126,7 +126,7 @@ pub fn fw_npu_invoke(
     ctx_opt: ?*Context,
     dispatch_cb: ?CDispatchFn,
     user_ctx: ?*anyopaque,
-) callconv(.c) i32 {
+) i32 {
     const ctx = ctx_opt orelse return @backingInt(Status.invalid_arg);
     if (ctx.initialized == 0) return @backingInt(Status.invalid_arg);
 
@@ -157,7 +157,7 @@ pub fn fw_npu_invoke(
     return @backingInt(Status.ok);
 }
 
-pub fn fw_npu_arena_used(ctx_opt: ?*const Context) callconv(.c) usize {
+pub fn fw_npu_arena_used(ctx_opt: ?*const Context) usize {
     const ctx = ctx_opt orelse return 0;
     if (ctx.initialized == 0) return 0;
     return interpConstPtr(ctx).arenaUsedBytes();
@@ -167,7 +167,7 @@ pub fn fw_npu_input_bytes(
     ctx_opt: ?*Context,
     input_idx: usize,
     out_len: ?*usize,
-) callconv(.c) ?[*]u8 {
+) ?[*]u8 {
     const ctx = ctx_opt orelse return null;
     if (ctx.initialized == 0) return null;
     const slice = interpPtr(ctx).inputBytes(input_idx) catch return null;
@@ -179,7 +179,7 @@ pub fn fw_npu_output_bytes(
     ctx_opt: ?*const Context,
     output_idx: usize,
     out_len: ?*usize,
-) callconv(.c) ?[*]const u8 {
+) ?[*]const u8 {
     const ctx = ctx_opt orelse return null;
     if (ctx.initialized == 0) return null;
     const slice = interpConstPtr(ctx).outputBytes(output_idx) catch return null;
@@ -191,7 +191,7 @@ pub fn fw_npu_validate_vela_cop1(
     payload_ptr: ?[*]const u8,
     payload_len: usize,
     out_cmd_ops: ?*u32,
-) callconv(.c) i32 {
+) i32 {
     const ptr = payload_ptr orelse return @backingInt(Status.invalid_arg);
     const cop1 = npu.vela.unwrapCop1(ptr[0..payload_len]) catch |err| return mapError(err);
     const summary = npu.vela.validateCommandStream(cop1.command_stream) catch |err| return mapError(err);

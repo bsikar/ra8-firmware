@@ -1,11 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_epd_cal`: installs the static ABI archive and runs
-//! unit tests for the record codec and exported API.
-//!
-//! `-Dbench-vcom-mv=<millivolts>` and `-Dproduction-build` are mutually
-//! exclusive and trigger a compile error if both are enabled.
+//! Build graph for `fw_epd_cal`: pure-Zig e-paper calibration module (no static archive).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -20,69 +16,45 @@ pub fn build(b: *std.Build) void {
     const bench_vcom_mv = b.option(
         u16,
         "bench-vcom-mv",
-        "Bench-only VCOM magnitude in millivolts; never ship a build that sets it",
+        "Bench-only fallback VCOM magnitude in millivolts (refused with -Dproduction-build=true)",
     );
     const production_build = b.option(
         bool,
         "production-build",
-        "Refuse to compile a bench VCOM into the image",
+        "Refuse the bench-vcom-mv escape hatch at compile time",
     ) orelse false;
 
     const build_config = b.addOptions();
     build_config.addOption(?u16, "bench_vcom_mv", bench_vcom_mv);
     build_config.addOption(bool, "production_build", production_build);
 
-    _ = b.addModule("fw_epd_cal", .{
-        .root_source_file = b.path("src/internal/root.zig"),
-    });
-
-    const library_module = b.createModule(.{
+    const root_mod = b.addModule("fw_epd_cal", .{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/fw_epd_cal.zig"),
         .target = target,
         .optimize = optimize,
     });
-    library_module.addOptions("build_config", build_config);
-
-    const library = b.addLibrary(.{
-        .name = "fw_epd_cal",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
+    root_mod.addOptions("build_config", build_config);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const abi_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_epd_cal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_module.addOptions("build_config", build_config);
 
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
+    const abi_inline_tests = b.addTest(.{ .root_module = root_mod });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
     });
-    abi_test_module.addImport("abi", abi_module);
+    abi_test_module.addImport("abi", root_mod);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
     const test_step = b.step("test", "Run Zig fw_epd_cal tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
-    const abi_inline_tests = b.addTest(.{ .root_module = abi_module });
+    test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_inline_tests).step);
 }

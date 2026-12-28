@@ -3,7 +3,7 @@
 //!
 //! C boundary for the e-ink (IT8951) panel backend: the `ra8_epaper` calls,
 //! the bounded row scratch, the six vtable rows and the exported backend
-//! vtable `k_display_backend_eink_it8951`. Every decision it makes lives in
+//! vtable `backend_eink_it8951`. Every decision it makes lives in
 //! `internal/eink.zig`.
 
 const std = @import("std");
@@ -51,7 +51,7 @@ fn ra8_epaper_display_area(area: *const EpaperArea, waveform: u8) u16 {
 }
 const ra8_epaper_sleep = hal_abi.ra8_epaper_sleep;
 
-/// `k_ra8_epaper_endian_little`.
+/// little-endian e-paper format.
 const endian_little: u8 = 0;
 
 // Module state
@@ -212,7 +212,7 @@ const Iface = extern struct {
     deinit: *const fn (?*implementation.Ctx) callconv(.c) u16,
 };
 
-pub export const k_display_backend_eink_it8951: Iface = .{
+pub const backend_eink_it8951: Iface = .{
     .init = einkInit,
     .get_caps = einkGetCaps,
     .get_framebuffer = einkGetFramebuffer,
@@ -223,7 +223,7 @@ pub export const k_display_backend_eink_it8951: Iface = .{
 
 /// Rec.601 luma of one RGB565 pixel. Public because the host suite pins the
 /// conversion directly.
-pub export fn ra8_display_pal_eink_luma_from_rgb565(px: u16) callconv(.c) u8 {
+pub fn ra8_display_pal_eink_luma_from_rgb565(px: u16) u8 {
     return implementation.lumaFromRgb565(px);
 }
 

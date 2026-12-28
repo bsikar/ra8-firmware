@@ -4,6 +4,8 @@
 //! fw_rtos + ra8_usb_core Mass-Storage RAM-disk for EK-RA8D2 (USB-FS).
 
 const core = @import("fw_core");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
@@ -180,9 +182,13 @@ const k_demo_block_count: usize = 1024;
 const k_demo_idle_ticks: u32 = 50;
 
 extern fn _tx_timer_interrupt() callconv(.c) void;
-extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
-extern fn ux_device_port_stack_ops_with_dcd() callconv(.c) ?*const anyopaque;
-extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
+const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
+fn ux_device_port_stack_ops_with_dcd() ?*const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops_with_dcd());
+}
+fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
+}
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(

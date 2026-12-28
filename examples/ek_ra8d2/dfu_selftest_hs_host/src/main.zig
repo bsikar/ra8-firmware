@@ -1,4 +1,5 @@
 const core = @import("fw_core");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
@@ -101,7 +102,7 @@ extern fn _txe_thread_create(
     auto_start: u32,
     tcb_bytes: u32,
 ) callconv(.c) u32;
-extern fn ux_dcd_ra8_usb_irq_reenable() void;
+const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 extern fn ra8_dfu_device_set_target(slot: Ra8DfuSlot) void;
 extern fn ra8_dfu_device_start(
     speed: Ra8UsbSpeed,

@@ -26,7 +26,7 @@ fn code(err: descriptor.Error) u16 {
     };
 }
 
-// Mirrors of the C structures (ra8_usb_desc.h)
+// Mirrors of the C structures (USB descriptor wire layout)
 
 /// `ra8_usb_desc_device_t`. The three `bool` fields are `u8` here because the
 /// ABI checker keeps `bool` off this boundary; C's `_Bool` is one byte with

@@ -1068,9 +1068,15 @@ pub const FwOv5640I2cCtx = extern struct {
     bus: Ra8I2cBusOps = .{},
 };
 
-pub extern fn fw_ov5640_bind_i2c(out_dev: ?*FwOv5640, out_ctx: ?*FwOv5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: FwOv5640DelayFn) callconv(.c) Ra8Err;
-pub extern fn fw_ov5640_read_reg(dev: ?*FwOv5640, reg: u16, out_value: ?*u8) callconv(.c) Ra8Err;
-pub extern fn fw_ov5640_write_reg(dev: ?*FwOv5640, reg: u16, value: u8) callconv(.c) Ra8Err;
+pub fn fw_ov5640_bind_i2c(out_dev: ?*FwOv5640, out_ctx: ?*FwOv5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: FwOv5640DelayFn) Ra8Err {
+    return fw_ov5640.bindI2c(@ptrCast(@alignCast(out_dev)), @ptrCast(@alignCast(out_ctx)), @ptrCast(@alignCast(ops)), delay_ms);
+}
+pub fn fw_ov5640_read_reg(dev: ?*FwOv5640, reg: u16, out_value: ?*u8) Ra8Err {
+    return fw_ov5640.readReg(@ptrCast(@alignCast(dev)), reg, out_value);
+}
+pub fn fw_ov5640_write_reg(dev: ?*FwOv5640, reg: u16, value: u8) Ra8Err {
+    return fw_ov5640.writeReg(@ptrCast(@alignCast(dev)), reg, value);
+}
 
 // ---- ra8_pdm.h -------------------------------------------------------------
 pub const k_ra8_pdm_ch0: u8 = 0;

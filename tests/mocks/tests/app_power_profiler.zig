@@ -23,7 +23,7 @@ fn assertPrc1Locked() !void {
     try std.testing.expect((prcr & @as(u16, @intCast(c.k_ra8_lpm_prcr_prc1_msk))) == 0);
 }
 
-fn testPpNowUs(ctx: ?*anyopaque) callconv(.c) u64 {
+fn testPpNowUs(ctx: ?*anyopaque) u64 {
     _ = ctx;
     s_now_us += k_profiler_tick_us;
     return s_now_us;

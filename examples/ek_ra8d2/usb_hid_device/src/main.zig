@@ -4,6 +4,8 @@
 //! fw_rtos + ra8_usb_core HID boot-mouse demo for EK-RA8D2 (USB-FS).
 
 const board = @import("ra8_board");
+const usb_rt = @import("ra8_usb_core_runtime");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 
@@ -168,10 +170,16 @@ const DemoPhase = enum(u8) {
     up = 3,
 };
 
-extern fn ux_device_port_stack_ops() callconv(.c) ?*const anyopaque;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-extern fn _ux_device_class_hid_entry(command: ?*anyopaque) callconv(.c) u32;
-extern fn _ux_device_class_hid_event_set(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) callconv(.c) u32;
+fn ux_device_port_stack_ops() ?*const anyopaque {
+    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+}
+const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
+fn _ux_device_class_hid_entry(command: ?*anyopaque) callconv(.c) u32 {
+    return usb_rt.cdc_hid._ux_device_class_hid_entry(@ptrCast(@alignCast(command)));
+}
+fn _ux_device_class_hid_event_set(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) u32 {
+    return usb_rt.cdc_hid._ux_device_class_hid_event_set(@ptrCast(@alignCast(hid)), @ptrCast(@alignCast(hid_event)));
+}
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(

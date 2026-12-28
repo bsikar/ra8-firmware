@@ -308,8 +308,8 @@ pub fn cardXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv
 
 pub fn bind(card: *Card) void {
     g_card = card;
-    abi.g_sdmmc_spi_state = .{};
-    abi.g_sdmmc_spi_state.transport = .{
+    abi.sdmmc_state = .{};
+    abi.sdmmc_state.transport = .{
         .set_clock = cardSetClock,
         .cs = cardCs,
         .xfer = cardXfer,

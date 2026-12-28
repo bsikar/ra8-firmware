@@ -5,6 +5,7 @@
 //! negotiated-speed framework re-aim, and DVST/RHST history rings.
 
 const dvst_default = @import("dvst_default.zig");
+const runtime_hooks = @import("runtime_hooks.zig");
 const state = @import("state.zig");
 const soc = state.soc;
 const ux = state.ux;
@@ -22,18 +23,18 @@ pub fn mapDvsqToUxState(dvsq: u16) usize {
 }
 
 fn recordHistory(dvsq: u16) void {
-    const count = state.volRead(u32, &state.g_dvst_state_history_count);
-    const dvst_slot: usize = @intCast(count % state.k_ra8_usb_dcd_rhst_hist_n);
-    var entry_state: u8 = @intCast(state.k_dcd_trace_nibble);
-    if (ux._ux_system_slave) |slave| {
+    const count = state.volRead(u32, &state.dvst_state_history_count);
+    const dvst_slot: usize = @intCast(count % state.ra8_usb_dcd_rhst_hist_n);
+    var entry_state: u8 = @intCast(state.dcd_trace_nibble);
+    if (runtime_hooks.slave()) |slave| {
         entry_state = @truncate(slave.ux_system_slave_device.ux_slave_device_state &
-            state.k_dcd_trace_nibble);
+            state.dcd_trace_nibble);
     }
-    const high_nib: u8 = @truncate((dvsq >> state.k_ra8_int0_dvsq_shift) & state.k_dcd_trace_nibble);
-    const packed_state: u8 = (high_nib << state.k_dcd_trace_nib_shift) | entry_state;
-    state.volWrite(u8, &state.g_dvst_state_history[dvst_slot], packed_state);
-    state.volWrite(u32, &state.g_dvst_state_history_count, count +% 1);
-    state.traceEvent(state.k_dcd_trace_kind_dvst, packed_state, 0);
+    const high_nib: u8 = @truncate((dvsq >> state.ra8_int0_dvsq_shift) & state.dcd_trace_nibble);
+    const packed_state: u8 = (high_nib << state.dcd_trace_nib_shift) | entry_state;
+    state.volWrite(u8, &state.dvst_state_history[dvst_slot], packed_state);
+    state.volWrite(u32, &state.dvst_state_history_count, count +% 1);
+    state.traceEvent(state.dcd_trace_kind_dvst, packed_state, 0);
 }
 
 pub fn dvstPolicyApply(device: *ux.UxSlaveDevice, dvsq: u16, new_state: usize) bool {
@@ -44,7 +45,7 @@ pub fn dvstPolicyApply(device: *ux.UxSlaveDevice, dvsq: u16, new_state: usize) b
         return true;
     }
     if (dvsq == soc.usb.k_ra8_dvsq_default) {
-        _ = ux._ux_device_stack_disconnect();
+        _ = runtime_hooks.deviceStackDisconnect();
         return true;
     }
     return false;
@@ -58,11 +59,11 @@ fn handleDvst(speed: u8, intsts0: u16) void {
         dvst_default.dvstDefaultState(speed);
     }
 
-    const slave = ux._ux_system_slave orelse return;
+    const slave = runtime_hooks.slave() orelse return;
     const device = &slave.ux_system_slave_device;
     const new_state = mapDvsqToUxState(dvsq);
     if ((dvsq & soc.usb.k_ra8_dvsq_suspend) == 0) {
-        state.volWrite(u64, &state.g_last_dispatched_setup_fp, 0);
+        state.volWrite(u64, &state.last_dispatched_setup_fp, 0);
     }
     if (dvstPolicyApply(device, dvsq, new_state)) {
         device.ux_slave_device_state = new_state;
@@ -73,12 +74,12 @@ fn handleDvst(speed: u8, intsts0: u16) void {
 }
 
 fn trackSpeed(rhst: u8) void {
-    const slave = ux._ux_system_slave orelse return;
-    if (rhst == state.k_ra8_usb_rhst_fs) {
+    const slave = runtime_hooks.slave() orelse return;
+    if (rhst == state.ra8_usb_rhst_fs) {
         slave.ux_system_slave_speed = ux.UX_FULL_SPEED_DEVICE;
         slave.ux_system_slave_device_framework = slave.ux_system_slave_device_framework_full_speed;
         slave.ux_system_slave_device_framework_length = slave.ux_system_slave_device_framework_length_full_speed;
-    } else if (rhst == state.k_ra8_usb_rhst_hs) {
+    } else if (rhst == state.ra8_usb_rhst_hs) {
         slave.ux_system_slave_speed = ux.UX_HIGH_SPEED_DEVICE;
         slave.ux_system_slave_device_framework = slave.ux_system_slave_device_framework_high_speed;
         slave.ux_system_slave_device_framework_length = slave.ux_system_slave_device_framework_length_high_speed;
@@ -87,17 +88,17 @@ fn trackSpeed(rhst: u8) void {
 
 /// Capture DVSTCTR0 / RHST history, mirror speed, and dispatch DVST.
 pub fn irqDvstPrelude(speed: u8, intsts0: u16) void {
-    state.volInc(u32, &state.g_dvst_irq_count);
+    state.volInc(u32, &state.dvst_irq_count);
     const reg = state.regBlock(speed) orelse return;
     const dvstctr0 = reg.DVSTCTR0;
-    if (state.volRead(u16, &state.g_dvstctr0_at_first_dvst) == state.k_ra8_usb_u16_unset) {
-        state.volWrite(u16, &state.g_dvstctr0_at_first_dvst, dvstctr0);
+    if (state.dvstctr0_at_first_dvst == null) {
+        state.dvstctr0_at_first_dvst = dvstctr0;
     }
-    const rhst: u8 = @truncate(dvstctr0 & state.k_ra8_usb_dvsq_field_mask);
-    const rhst_cnt = state.volRead(u32, &state.g_rhst_history_count);
-    const hist_slot: usize = @intCast(rhst_cnt % state.k_ra8_usb_dcd_rhst_hist_n);
-    state.volWrite(u8, &state.g_rhst_history[hist_slot], rhst);
-    state.volWrite(u32, &state.g_rhst_history_count, rhst_cnt +% 1);
+    const rhst: u8 = @truncate(dvstctr0 & state.ra8_usb_dvsq_field_mask);
+    const rhst_cnt = state.volRead(u32, &state.rhst_history_count);
+    const hist_slot: usize = @intCast(rhst_cnt % state.ra8_usb_dcd_rhst_hist_n);
+    state.volWrite(u8, &state.rhst_history[hist_slot], rhst);
+    state.volWrite(u32, &state.rhst_history_count, rhst_cnt +% 1);
     trackSpeed(rhst);
     handleDvst(speed, intsts0);
 }

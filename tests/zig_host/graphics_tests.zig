@@ -4,6 +4,7 @@
 //! Native Zig `graphics` test suites ported from C (`RA8FW-1569`).
 
 const std = @import("std");
+const workspace = @import("../../build/workspace/all.zig");
 const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
@@ -68,6 +69,7 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     graphics_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
     graphics_api_mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
     graphics_api_mod.addImport("fw_webp", ctx.bundle.zig_archives.fw_webp_mod);
+    graphics_api_mod.addImport("ra8_display_pal", workspace.dependency(b, "ra8_display_pal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_display_pal"));
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

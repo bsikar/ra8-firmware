@@ -112,7 +112,7 @@ const FakePwm = struct {
 
 test "binary backlight init and fail-closed intermediate brightness" {
     FakePwm.reset();
-    var dev: backlight_abi.BacklightDev = std.mem.zeroes(backlight_abi.BacklightDev);
+    var dev: backlight_abi.BacklightDev = .{};
     const cfg = backlight_abi.BacklightCfg{
         .pwm = null,
         .set_enable = FakePwm.setEnable,
@@ -141,7 +141,7 @@ test "binary backlight init and fail-closed intermediate brightness" {
 test "PWM backlight scales duty, gates start/stop, and refuses unsupported active-low" {
     FakePwm.reset();
     var pwm = FakePwm.makeBound();
-    var dev: backlight_abi.BacklightDev = std.mem.zeroes(backlight_abi.BacklightDev);
+    var dev: backlight_abi.BacklightDev = .{};
 
     var bad_pol = backlight_abi.BacklightCfg{
         .pwm = &pwm,

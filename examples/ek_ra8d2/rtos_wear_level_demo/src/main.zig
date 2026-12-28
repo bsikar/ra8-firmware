@@ -2,6 +2,9 @@
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const wl_nor = @import("ra8_wear_level_nor");
+const lx_fs = @import("ra8_lx_fs_backend");
+const lx_xspi = @import("ra8_lx_xspi");
 
 const k_ra8_ok: u16 = 0;
 const k_lx_log_every_n: u32 = 100;
@@ -35,13 +38,27 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
 }
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-extern fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32;
-extern fn fw_wl_nor_initialize() callconv(.c) u32;
-extern fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) callconv(.c) u32;
-extern fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) callconv(.c) u32;
-extern fn fw_wl_nor_close(nor_flash: *LxNorFlash) callconv(.c) u32;
-extern fn fw_wl_nor_sector_write(nor_flash: *LxNorFlash, logical_sector: u32, buffer: ?*anyopaque) callconv(.c) u32;
-extern fn fw_wl_nor_sector_read(nor_flash: *LxNorFlash, logical_sector: u32, buffer: ?*anyopaque) callconv(.c) u32;
+fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32 {
+    return lx_xspi.lx_nor_driver_ra8_xspi_initialize(@ptrCast(nor_flash));
+}
+inline fn fw_wl_nor_initialize() u32 {
+    return wl_nor.fw_wl_nor_initialize();
+}
+inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) u32 {
+    return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(init_fn), info);
+}
+inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) u32 {
+    return wl_nor.fw_wl_nor_open(@ptrCast(nor_flash), name, @ptrCast(init_fn));
+}
+inline fn fw_wl_nor_close(nor_flash: *LxNorFlash) u32 {
+    return wl_nor.fw_wl_nor_close(@ptrCast(nor_flash));
+}
+inline fn fw_wl_nor_sector_write(nor_flash: *LxNorFlash, sec: u32, buf: *anyopaque) u32 {
+    return wl_nor.fw_wl_nor_sector_write(@ptrCast(nor_flash), sec, buf);
+}
+inline fn fw_wl_nor_sector_read(nor_flash: *LxNorFlash, sec: u32, buf: *anyopaque) u32 {
+    return wl_nor.fw_wl_nor_sector_read(@ptrCast(nor_flash), sec, buf);
+}
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;

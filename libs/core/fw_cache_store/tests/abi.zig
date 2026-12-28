@@ -13,10 +13,6 @@
 const std = @import("std");
 const abi = @import("abi");
 
-comptime {
-    _ = @import("cache_fake.zig");
-}
-
 const Entry = abi.Entry;
 const Store = abi.Store;
 const Reader = abi.Reader;
@@ -40,6 +36,17 @@ var super_fails: bool = false;
 var dir_fails: bool = false;
 
 fn resetMedium() void {
+    abi.setMountOps(.{
+        .crc32 = mockCrc32,
+        .sector_read = mockSectorRead,
+        .sector_write = mockSectorWrite,
+        .sector_release = mockSectorRelease,
+        .index_find = mockIndexFind,
+        .index_add = mockIndexAdd,
+        .super_write = mockSuperWrite,
+        .dir_save = mockDirSave,
+        .nor_close = mockNorClose,
+    });
     for (&medium) |*sector| @memset(sector, 0);
     mapped = @splat(false);
     index_slots = @splat(Entry{});
@@ -73,7 +80,7 @@ fn mountedStore() Store {
 
 // --- the mount TU's helpers, standing in over a RAM medium -----------------
 
-export fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) u32 {
+fn mockCrc32(data: ?[*]const u8, len: u32) u32 {
     const bytes = data orelse return 0;
     if (len == 0) return 0;
     var crc: u32 = 0xFFFF_FFFF;
@@ -89,7 +96,7 @@ export fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) u32 {
     return crc ^ 0xFFFF_FFFF;
 }
 
-export fn priv_cache_store_sector_read(store: ?*const Store, sector: u32, out512: ?[*]u8) u16 {
+fn mockSectorRead(store: ?*const Store, sector: u32, out512: ?[*]u8) u16 {
     if (store == null) return abi.err_null_ptr;
     const dst = out512 orelse return abi.err_null_ptr;
     if (sector >= total_sectors) return abi.err_hw_init_failed;
@@ -98,7 +105,7 @@ export fn priv_cache_store_sector_read(store: ?*const Store, sector: u32, out512
     return abi.ok;
 }
 
-export fn priv_cache_store_sector_write(store: ?*Store, sector: u32, in512: ?[*]const u8) u16 {
+fn mockSectorWrite(store: ?*Store, sector: u32, in512: ?[*]const u8) u16 {
     if (store == null) return abi.err_null_ptr;
     const src = in512 orelse return abi.err_null_ptr;
     if (sector >= total_sectors) return abi.err_hw_init_failed;
@@ -109,7 +116,7 @@ export fn priv_cache_store_sector_write(store: ?*Store, sector: u32, in512: ?[*]
     return abi.ok;
 }
 
-export fn priv_cache_store_sector_release(store: ?*Store, sector: u32) u16 {
+fn mockSectorRelease(store: ?*Store, sector: u32) u16 {
     if (store == null) return abi.err_null_ptr;
     if (release_fails) return abi.err_hw_init_failed;
     if (sector >= total_sectors) return abi.err_hw_init_failed;
@@ -117,7 +124,7 @@ export fn priv_cache_store_sector_release(store: ?*Store, sector: u32) u16 {
     return abi.ok;
 }
 
-export fn priv_cache_store_index_find(store: ?*const Store, key: u32) i32 {
+fn mockIndexFind(store: ?*const Store, key: u32) i32 {
     const handle = store orelse return -1;
     const base = handle.index orelse return -1;
     var slot: u16 = 0;
@@ -129,7 +136,7 @@ export fn priv_cache_store_index_find(store: ?*const Store, key: u32) i32 {
     return -1;
 }
 
-export fn priv_cache_store_index_add(
+fn mockIndexAdd(
     store: ?*Store,
     key: u32,
     start_sector: u32,
@@ -154,7 +161,7 @@ export fn priv_cache_store_index_add(
     return -1;
 }
 
-export fn priv_cache_store_super_write(store: ?*Store, clean: u32) u16 {
+fn mockSuperWrite(store: ?*Store, clean: u32) u16 {
     if (store == null) return abi.err_null_ptr;
     if (super_fails) return abi.err_hw_init_failed;
     super_writes += 1;
@@ -162,7 +169,7 @@ export fn priv_cache_store_super_write(store: ?*Store, clean: u32) u16 {
     return abi.ok;
 }
 
-export fn priv_cache_store_dir_save(store: ?*Store, out_entry_count: ?*u32) u16 {
+fn mockDirSave(store: ?*Store, out_entry_count: ?*u32) u16 {
     const handle = store orelse return abi.err_null_ptr;
     const out = out_entry_count orelse return abi.err_null_ptr;
     if (dir_fails) return abi.err_hw_init_failed;
@@ -178,21 +185,10 @@ export fn priv_cache_store_dir_save(store: ?*Store, out_entry_count: ?*u32) u16 
     return abi.ok;
 }
 
-export fn fw_wl_nor_close(flash: ?*anyopaque) u32 {
+fn mockNorClose(flash: ?*anyopaque) u32 {
     _ = flash;
     closes += 1;
     return 0;
-}
-
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
-    _ = tag;
-    _ = message;
-}
-
-export fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-    _ = tag;
-    _ = message;
-    _ = value;
 }
 
 // --- the exported ABI under test -------------------------------------------
@@ -236,7 +232,7 @@ test "put writes the header last and seals it" {
     try std.testing.expectEqual(@as(u32, 2), header.start_sector);
     try std.testing.expectEqual(@as(u16, 2), header.sector_count);
     try std.testing.expectEqual(@as(u16, 0), header.flags);
-    const sealed = priv_cache_store_crc32(@ptrCast(header), 24);
+    const sealed = mockCrc32(@ptrCast(header), 24);
     try std.testing.expectEqual(sealed, header.hdr_crc);
 }
 

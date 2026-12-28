@@ -149,6 +149,6 @@ pub fn composeNullable(cfg: ?*const CConfig, fw: ?*CFrameworks) u16 {
 
 // C ABI export
 
-pub export fn ra8_usb_device_compose(cfg: ?*const CConfig, fw: ?*CFrameworks) callconv(.c) u16 {
+pub fn ra8_usb_device_compose(cfg: ?*const CConfig, fw: ?*CFrameworks) u16 {
     return composeNullable(cfg, fw);
 }

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Hardware-agnostic USB Host Controller Driver (`Hcd`) trait interface.
-//! Modeled to bind cleanly to RA8D2 USBFS/USBHS (`ra8_usb_host.h`) as well as
+//! Modeled to bind cleanly to RA8D2 USBFS/USBHS (`ra8_hal.usb`) as well as
 //! deterministic in-memory wire-loopback harnesses. Zero heap allocation.
 
 const ch9 = @import("../core/ch9.zig");

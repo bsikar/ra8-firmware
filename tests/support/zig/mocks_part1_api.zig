@@ -480,15 +480,30 @@ pub const DisplayCfg = extern struct {
     panel_timing: ?*const anyopaque = null,
 };
 
-pub extern const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface;
+pub const k_display_backend_lcd_ra8_glcdc = ra8_display_pal.backend_lcd_ra8_glcdc;
 
-pub extern fn display_init(cfg: ?*const DisplayCfg, out_handle: ?*?*DisplayHandle) callconv(.c) Ra8Err;
-pub extern fn display_get_caps(d: ?*const DisplayHandle, out: ?*DisplayCaps) callconv(.c) Ra8Err;
-pub extern fn display_get_framebuffer(d: ?*const DisplayHandle, out: ?*DisplayFb) callconv(.c) Ra8Err;
-pub extern fn display_flush(d: ?*const DisplayHandle, rect: DisplayRect, hint: DisplayRefreshHint) callconv(.c) Ra8Err;
-pub extern fn display_clear(d: ?*const DisplayHandle, color: u32) callconv(.c) Ra8Err;
-pub extern fn display_deinit(d: ?*const DisplayHandle) callconv(.c) Ra8Err;
-pub extern fn display_full_rect(d: ?*const DisplayHandle) callconv(.c) DisplayRect;
+pub fn display_init(cfg: ?*const DisplayCfg, out_handle: ?*?*DisplayHandle) Ra8Err {
+    return ra8_display_pal.display_init(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out_handle)));
+}
+pub fn display_get_caps(d: ?*const DisplayHandle, out: ?*DisplayCaps) Ra8Err {
+    return ra8_display_pal.display_get_caps(@ptrCast(@alignCast(d)), @ptrCast(@alignCast(out)));
+}
+pub fn display_get_framebuffer(d: ?*const DisplayHandle, out: ?*DisplayFb) Ra8Err {
+    return ra8_display_pal.display_get_framebuffer(@ptrCast(@alignCast(d)), @ptrCast(@alignCast(out)));
+}
+pub fn display_flush(d: ?*const DisplayHandle, rect: DisplayRect, hint: DisplayRefreshHint) Ra8Err {
+    return ra8_display_pal.display_flush(@ptrCast(@alignCast(d)), @as(*const ra8_display_pal.Rect, @ptrCast(&rect)).*, hint);
+}
+pub fn display_clear(d: ?*const DisplayHandle, color: u32) Ra8Err {
+    return ra8_display_pal.display_clear(@ptrCast(@alignCast(d)), color);
+}
+pub fn display_deinit(d: ?*const DisplayHandle) Ra8Err {
+    return ra8_display_pal.display_deinit(@ptrCast(@alignCast(d)));
+}
+pub fn display_full_rect(d: ?*const DisplayHandle) DisplayRect {
+    const r = ra8_display_pal.display_full_rect(@ptrCast(@alignCast(d)));
+    return @as(*const DisplayRect, @ptrCast(&r)).*;
+}
 
 // ---- ra8_dmac.h ------------------------------------------------------------
 pub const Ra8DmacMode = u8;

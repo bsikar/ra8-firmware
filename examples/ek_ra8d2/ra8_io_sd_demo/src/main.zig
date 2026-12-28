@@ -41,7 +41,6 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
     return board.abi.ra8_board_uart_console_write(data, len);
 }
 const ra8_board_uart_console_flush = board.console.flush;
-extern fn ra8_sdmmc_spi_transport_sci(chan: u8, pclka_hz: u32, pins: *const Ra8SdmmcSpiSciPins, tr: *Ra8SdmmcSpiTransport) callconv(.c) u16;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
 const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
 inline fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) u32 {
@@ -93,7 +92,7 @@ fn initCardOrHalt(pclka_hz: u32) void {
         .cs = k_ra8_board_pmod2_spi_cs,
     };
     var tr = Ra8SdmmcSpiTransport{};
-    if (ra8_sdmmc_spi_transport_sci(k_sd_demo_spi_channel, pclka_hz, &pins, &tr) != k_ra8_ok or
+    if (sdmmc.transportSci(k_sd_demo_spi_channel, pclka_hz, @ptrCast(&pins), @ptrCast(&tr)) != k_ra8_ok or
         ra8_sdmmc_spi_init(&tr) != k_ra8_ok)
     {
         sdPrint("ra8_io_sd_demo: FAIL init\r\n");

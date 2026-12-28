@@ -1,4 +1,5 @@
 const std = @import("std");
+const cache_store = @import("fw_cache_store");
 pub const lx = @import("lx_nor_ram.zig");
 
 const k_ra8_ok: u16 = 0;
@@ -114,13 +115,32 @@ pub const CacheStoreDemoCfg = extern struct {
     index_cap: u16 = 0,
 };
 
-extern fn fw_cache_store_init(store: *Ra8CacheStore, cfg: *const Ra8CacheStoreCfg) callconv(.c) u16;
-extern fn fw_cache_store_put(store: *Ra8CacheStore, key: u32, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn fw_cache_store_get(store: *const Ra8CacheStore, key: u32, out_rd: *Ra8CacheStoreReader) callconv(.c) u16;
-extern fn fw_cache_store_read(ctx: *anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
-extern fn fw_cache_store_evict(store: *Ra8CacheStore, key: u32) callconv(.c) u16;
-extern fn fw_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) callconv(.c) u16;
-extern fn fw_cache_store_close(store: *Ra8CacheStore) callconv(.c) u16;
+inline fn fw_cache_store_init(store: anytype, cfg: anytype) u16 {
+    const cfg_ptr: ?*const cache_store.Config = switch (@typeInfo(@TypeOf(cfg))) {
+        .null => null,
+        .optional => if (cfg) |c| @ptrCast(@alignCast(c)) else null,
+        else => @ptrCast(@alignCast(cfg)),
+    };
+    return cache_store.fw_cache_store_init(@ptrCast(@alignCast(store)), cfg_ptr);
+}
+inline fn fw_cache_store_put(store: anytype, key: u32, data: ?[*]const u8, len: u32) u16 {
+    return cache_store.fw_cache_store_put(@ptrCast(@alignCast(store)), key, data, len);
+}
+inline fn fw_cache_store_get(store: anytype, key: u32, out_reader: anytype) u16 {
+    return cache_store.fw_cache_store_get(@ptrCast(@alignCast(store)), key, @ptrCast(@alignCast(out_reader)));
+}
+inline fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
+    return cache_store.fw_cache_store_read(ctx, offset, buf, len);
+}
+inline fn fw_cache_store_evict(store: anytype, key: u32) u16 {
+    return cache_store.fw_cache_store_evict(@ptrCast(@alignCast(store)), key);
+}
+inline fn fw_cache_store_pin(store: anytype, key: u32, pin: bool) u16 {
+    return cache_store.fw_cache_store_pin(@ptrCast(@alignCast(store)), key, pin);
+}
+inline fn fw_cache_store_close(store: anytype) u16 {
+    return cache_store.fw_cache_store_close(@ptrCast(@alignCast(store)));
+}
 
 fn demoFill(buf: ?[*]u8, len: u32, seed: u8) void {
     const p = buf orelse return;

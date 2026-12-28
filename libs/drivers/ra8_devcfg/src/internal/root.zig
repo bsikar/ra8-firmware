@@ -196,7 +196,7 @@ pub fn deserialize(buf: *const [record_len]u8, out: *Record) void {
 /// Report whether a serialised copy passes every integrity gate: magic, known
 /// schema, expected `record_len`, CRC-32 over the body. The gates stay in the
 /// C's order and each stands alone, because the MC/DC vectors in
-/// `tests/misc/src/test_ra8_devcfg.c` flip exactly one at a time.
+/// `tests/misc/tests/ra8_devcfg.zig` flip exactly one at a time.
 pub fn copyValid(buf: *const [record_len]u8) bool {
     if (unpackLe32(buf[off_magic..]) != magic) {
         return false; // not our record / blank window

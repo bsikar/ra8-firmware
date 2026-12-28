@@ -8,6 +8,7 @@
 //! (`ra8_test_output.h`, `ra8_bench.h`, `eth_frame_fixture.h`).
 
 const std = @import("std");
+const usb_pal = @import("ra8_usb_pal");
 const common = @import("host_common_api");
 
 // ---- Re-exports from host_common_api --------------------------------------
@@ -497,17 +498,12 @@ pub const k_ra8_usb_pal_ep_type_iso: Ra8UsbPalEpType = 1;
 pub const k_ra8_usb_pal_ep_type_bulk: Ra8UsbPalEpType = 2;
 pub const k_ra8_usb_pal_ep_type_intr: Ra8UsbPalEpType = 3;
 
-pub extern fn ra8_usb_pal_init(speed: Ra8UsbSpeed) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_attach(attached: bool) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_open(
-    ep_addr: u8,
-    dir: Ra8UsbPalEpDir,
-    ep_type: Ra8UsbPalEpType,
-    max_packet: u16,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
-pub extern fn ra8_usb_pal_ep_recv(ep_addr: u8, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Ra8Err;
+pub const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
+pub const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
+pub const ra8_usb_pal_attach = usb_pal.abi.ra8_usb_pal_attach;
+pub const ra8_usb_pal_ep_open = usb_pal.abi.ra8_usb_pal_ep_open;
+pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;
+pub const ra8_usb_pal_ep_recv = usb_pal.abi.ra8_usb_pal_ep_recv;
 
 // ---- libs/security/fw_tls/inc/fw_tls.h ----------------------------------------------
 pub const FwTlsVerifyMode = u8;

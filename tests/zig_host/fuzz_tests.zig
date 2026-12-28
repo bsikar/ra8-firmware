@@ -96,6 +96,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
         .link_libc = true,
     });
     fuzz_bench_api_mod.addImport("host_common_api", host_common_api_mod);
+    fuzz_bench_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
 
     const fuzz_corpus_mod = b.createModule(.{
         .root_source_file = repo.path(b, "fuzz/corpus_seeds.zig"),

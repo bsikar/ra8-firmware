@@ -3,7 +3,7 @@
 //!
 //! Standalone freestanding Zig 0.17.0 build graph for `fw_npu`:
 //! minimal `.tflite` FlatBuffer reader, Ethos-U55 Vela command-stream runner,
-//! MMIO register dispatcher, quantized CPU fallback kernels, and C ABI shim.
+//! MMIO register dispatcher, quantized CPU fallback kernels, and zero-alloc facade (no static archive).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -27,15 +27,6 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
     abi_module.addImport("fw_npu", pkg_module);
-
-    const library = b.addLibrary(.{
-        .name = "fw_npu",
-        .linkage = .static,
-        .root_module = abi_module,
-    });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
 
     // Freestanding Cortex-M85 compilation proof (zero heap, zero OS dependency).
     const m85_target = b.resolveTargetQuery(.{

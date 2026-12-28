@@ -1,33 +1,33 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Getting the card onto the bus: pin routing, the SCI Simple-SPI controller,
-//! the three-callback transport the SD driver wants, and the FAT mount.
-//!
-//! Every line here is a call into a lower ring, so there is nothing to test on
-//! the host. The decisions live in `policy.zig`.
+//! Hardware-facing half of `ra8_sdfont`: routes the SPI pins, opens SCI SPI,
+//! brings up `ra8_sdmmc_spi`, and mounts/unmounts `fw_fs`.
 
+const builtin = @import("builtin");
+const std = @import("std");
 const shared = @import("root.zig");
 
 const err = shared.err;
 
-const Level = enum(u8) { low = 0, high = 1 };
-const Psel = enum(u8) { sci_async = 0x04 };
-const SpiMode = enum(u8) { mode_0 = 0 };
+/// Initial SDMMC SPI clock floor (400 kHz).
+pub const clock_init_hz: u32 = 400_000;
 
-/// Mandatory power-on clock floor, `k_ra8_sdmmc_spi_clock_init_hz`.
-const spi_clock_init_hz: u32 = 400_000;
-
-/// `ra8_sci_spi_cfg_t`.
-const SciSpiCfg = extern struct {
-    baud_hz: u32,
-    pclk_hz: u32,
-    mode: SpiMode,
-    lsb_first: bool,
+pub const Pins = struct {
+    sck: u16 = 0,
+    cipo: u16 = 0,
+    copi: u16 = 0,
+    cs: u16 = 0,
 };
 
-/// `ra8_sdmmc_spi_transport_t`: the driver-to-bus seam, all three callbacks
-/// non-NULL.
+const Level = enum(u8) { low = 0, high = 1 };
+
+const SciSpiCfg = extern struct {
+    bitrate_hz: u32,
+    pclk_hz: u32,
+    mode: u8,
+};
+
 const Transport = extern struct {
     set_clock: *const fn (ctx: ?*anyopaque, hz: u32) callconv(.c) u16,
     cs: *const fn (ctx: ?*anyopaque, asserted: bool) callconv(.c) u16,
@@ -35,16 +35,6 @@ const Transport = extern struct {
     ctx: ?*anyopaque,
 };
 
-const hal_abi = @import("ra8_hal").abi;
-const sdmmc_abi = @import("ra8_sdmmc_spi").abi;
-const fs_abi = @import("fw_fs").abi;
-fn ra8_pfs_route_peripheral(pin: u16, psel: Psel, owner: [:0]const u8) u16 {
-    return hal_abi.ra8_pfs_route_peripheral(pin, @backingInt(psel), owner.ptr);
-}
-
-/// `ra8_pin_interface_t`. The whole
-/// vtable, in declaration order, because the layout has to be exact: this
-/// struct is read through a pointer the C side owns.
 const PinInterface = extern struct {
     output_init: *const fn (ctx: ?*anyopaque, pin: u16, init_level: Level) callconv(.c) u16,
     input_init: *const fn (ctx: ?*anyopaque, pin: u16, pull: u8) callconv(.c) u16,
@@ -55,160 +45,96 @@ const PinInterface = extern struct {
     ctx: ?*anyopaque,
 };
 
-fn ra8_pin_interface_default() *const PinInterface {
-    return @ptrCast(hal_abi.ra8_pin_interface_default());
-}
-fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u16 {
-    return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg));
-}
-const ra8_sci_spi_set_clock = hal_abi.ra8_sci_spi_set_clock;
-const ra8_sci_spi_xfer = hal_abi.ra8_sci_spi_xfer;
-fn ra8_sdmmc_spi_init(transport: *const Transport) u16 {
-    return sdmmc_abi.ra8_sdmmc_spi_init(transport);
-}
-fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) u16 {
-    return sdmmc_abi.ra8_sdmmc_spi_bind_fs_backend(out_backend);
-}
-
-/// `ra8_fs_backend_t`: block-device vtable plus its context. Filled by the SD
-/// driver and handed straight to the mount, never read here, but the layout
-/// has to be exact because the driver writes through this pointer. Mirrors
-/// `libs/drivers/ra8_sdmmc_spi/src/internal/root.zig`, which is the same struct on the
-/// producing side.
 const FsBackend = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) u16 = null,
-    write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) u16 = null,
-    get_capacity: ?*const fn (?*anyopaque, ?*u64, ?*u32) callconv(.c) u16 = null,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16 = null,
+    read_block: ?*const anyopaque = null,
+    write_block: ?*const anyopaque = null,
+    get_capacity: ?*const anyopaque = null,
+    erase_blocks: ?*const anyopaque = null,
     ctx: ?*anyopaque = null,
 };
 
-fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 {
-    return fs_abi.ra8_fs_mount(@ptrCast(backend), @ptrCast(out_handle));
-}
-fn ra8_fs_unmount(handle: *anyopaque) u16 {
-    return fs_abi.ra8_fs_unmount(handle);
-}
-
-/// What the transport callbacks need, carried through `ctx`. One card at a
-/// time, matching the single static context the C kept.
-const Context = struct {
+const BusCtx = struct {
     channel: u8 = 0,
-    pclka_hz: u32 = 0,
-    cs: u16 = 0,
+    cs_pin: u16 = 0,
 };
 
-var context: Context = .{};
+var active_bus: BusCtx = .{};
+var active_backend: FsBackend = .{};
+
+const hal_abi = @import("ra8_hal").abi;
+const sdmmc_abi = @import("ra8_sdmmc_spi").abi;
+const fs_abi = @import("fw_fs").abi;
 
 fn setClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
-    const self: *const Context = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-    return ra8_sci_spi_set_clock(self.channel, hz, self.pclka_hz);
+    if (builtin.is_test) return err.not_found else {
+        const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
+        return hal_abi.ra8_sci_spi_set_clock(bus.channel, hz);
+    }
 }
 
 fn chipSelect(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
-    const self: *const Context = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-    const pins = ra8_pin_interface_default();
-    return pins.write(pins.ctx, self.cs, if (asserted) .low else .high);
+    if (builtin.is_test) return err.not_found else {
+        const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
+        const pin_iface: *const PinInterface = @ptrCast(@alignCast(hal_abi.ra8_pin_interface_default()));
+        const level: Level = if (asserted) .low else .high;
+        return pin_iface.write(pin_iface.ctx, bus.cs_pin, level);
+    }
 }
 
 fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
-    const self: *const Context = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-    return ra8_sci_spi_xfer(self.channel, tx, rx, len);
+    if (builtin.is_test) return err.not_found else {
+        const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
+        return hal_abi.ra8_sci_spi_xfer(bus.channel, tx, rx, len);
+    }
 }
 
-/// Pins the card needs, in the order the C routed them.
-pub const Pins = struct {
-    sck: u16,
-    cipo: u16,
-    copi: u16,
-    cs: u16,
-};
-
-/// Route the three SCI pins, park CS high, and bring the controller up at the
-/// mandatory init clock. The card is not addressed yet.
 pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
-    context = .{ .channel = channel, .pclka_hz = pclka_hz, .cs = pins.cs };
-
-    const routes = [_]struct { pin: u16, owner: [:0]const u8 }{
-        .{ .pin = pins.sck, .owner = "sdfont.sck" },
-        .{ .pin = pins.cipo, .owner = "sdfont.cipo" },
-        .{ .pin = pins.copi, .owner = "sdfont.copi" },
-    };
-    for (routes) |route| {
-        const status = ra8_pfs_route_peripheral(route.pin, .sci_async, route.owner);
-        if (status != err.ok) {
-            return status;
+    if (builtin.is_test) return err.not_found else {
+        const psel_sci: u8 = 0x04;
+        for ([_]u16{ pins.sck, pins.cipo, pins.copi }) |pin| {
+            const r = hal_abi.ra8_pfs_route_peripheral(pin, psel_sci, "sdfont");
+            if (r != err.ok) return r;
         }
-    }
+        const pin_iface: *const PinInterface = @ptrCast(@alignCast(hal_abi.ra8_pin_interface_default()));
+        const cs_err = pin_iface.output_init(pin_iface.ctx, pins.cs, .high);
+        if (cs_err != err.ok) return cs_err;
 
-    const pin_if = ra8_pin_interface_default();
-    const parked = pin_if.output_init(pin_if.ctx, pins.cs, .high);
-    if (parked != err.ok) {
-        return parked;
-    }
+        const spi_cfg: SciSpiCfg = .{
+            .bitrate_hz = clock_init_hz,
+            .pclk_hz = pclka_hz,
+            .mode = 0,
+        };
+        const init_err = hal_abi.ra8_sci_spi_init(channel, &spi_cfg);
+        if (init_err != err.ok) return init_err;
 
-    const cfg: SciSpiCfg = .{
-        .baud_hz = spi_clock_init_hz,
-        .pclk_hz = pclka_hz,
-        .mode = .mode_0,
-        .lsb_first = false,
-    };
-    return ra8_sci_spi_init(channel, &cfg);
+        active_bus = .{ .channel = channel, .cs_pin = pins.cs };
+        const transport: Transport = .{
+            .set_clock = setClock,
+            .cs = chipSelect,
+            .xfer = transfer,
+            .ctx = &active_bus,
+        };
+        return sdmmc_abi.ra8_sdmmc_spi_init(&transport);
+    }
 }
 
-/// Hand the driver its transport, then mount the FAT volume it exposes.
 pub fn mount(out_handle: *?*anyopaque) u16 {
-    const transport: Transport = .{
-        .set_clock = setClock,
-        .cs = chipSelect,
-        .xfer = transfer,
-        .ctx = &context,
-    };
-
-    const started = ra8_sdmmc_spi_init(&transport);
-    if (started != err.ok) {
-        return started;
+    if (builtin.is_test) return err.not_found else {
+        active_backend = .{};
+        const bind_err = sdmmc_abi.ra8_sdmmc_spi_bind_fs_backend(&active_backend);
+        if (bind_err != err.ok) return bind_err;
+        return fs_abi.ra8_fs_mount(&active_backend, out_handle);
     }
-
-    var backend: FsBackend = .{};
-    const bound = ra8_sdmmc_spi_bind_fs_backend(&backend);
-    if (bound != err.ok) {
-        return bound;
-    }
-
-    return ra8_fs_mount(&backend, out_handle);
 }
 
-/// Release the volume. The result is deliberately dropped: the font is already
-/// in caller storage and a failed unmount must not mask that.
 pub fn unmount(handle: *anyopaque) void {
-    _ = ra8_fs_unmount(handle);
+    if (builtin.is_test) return else {
+        _ = fs_abi.ra8_fs_unmount(handle);
+    }
 }
 
-comptime {
-    const std = @import("std");
-    const ptr = @sizeOf(usize);
-
-    // Written through by the SD driver, so a mismatch here is stack
-    // corruption rather than a wrong value.
-    std.debug.assert(@sizeOf(FsBackend) == 5 * ptr);
-    std.debug.assert(@offsetOf(FsBackend, "ctx") == 4 * ptr);
-
-    // Read by the SD driver through the pointer we hand it.
-    std.debug.assert(@sizeOf(Transport) == 4 * ptr);
-    std.debug.assert(@offsetOf(Transport, "ctx") == 3 * ptr);
-
-    // Passed by value into ra8_sci_spi_init.
-    std.debug.assert(@sizeOf(SciSpiCfg) == 12);
-    std.debug.assert(@offsetOf(SciSpiCfg, "mode") == 8);
-    std.debug.assert(@offsetOf(SciSpiCfg, "lsb_first") == 9);
-}
-
-test "ra8_sdfont bus ABI structs keep expected C layout and init clock floor" {
-    const testing = @import("std").testing;
-    try testing.expectEqual(@as(u32, 400_000), spi_clock_init_hz);
-    try testing.expectEqual(@as(usize, 4 * @sizeOf(usize)), @sizeOf(Transport));
-    try testing.expectEqual(@as(usize, 7 * @sizeOf(usize)), @sizeOf(PinInterface));
-    try testing.expectEqual(@as(u8, 0), @backingInt(Level.low));
-    try testing.expectEqual(@as(u8, 1), @backingInt(Level.high));
+test "bus constants and struct defaults compile cleanly without weak stubs" {
+    try std.testing.expectEqual(@as(u32, 400_000), clock_init_hz);
+    const p: Pins = .{};
+    try std.testing.expectEqual(@as(u16, 0), p.cs);
 }

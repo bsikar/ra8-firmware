@@ -74,7 +74,7 @@ pub const data_response = struct {
     pub const write_err: u8 = 0x0D;
 };
 
-/// Magic arguments and retry budgets, verbatim from the C enum.
+/// Magic arguments and retry budgets, per the SD SPI-mode specification.
 pub const proto = struct {
     pub const crc7_cmd0_byte: u8 = 0x95;
     pub const cmd8_arg_check_pattern: u32 = 0x0000_01AA;
@@ -126,7 +126,7 @@ pub const Transport = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-/// `sd_state_t` from `src/ra8_sdmmc_spi_internal.h`. The block-I/O TU still
+/// `sd_state_t` in `sdmmc_spi.zig`. The block-I/O TU still
 /// reads and writes this object as C, and two host suites reach
 /// `g_sdmmc_spi_state.transport` directly, so the layout is load-bearing.
 pub const State = extern struct {
@@ -352,10 +352,10 @@ pub const level = struct {
     pub const high: u8 = 1;
 };
 
-/// `k_ra8_psel_sci_async`: the SCI async/Simple-SPI pin function.
+/// SCI async/Simple-SPI pin function: the SCI async/Simple-SPI pin function.
 pub const psel_sci_async: u8 = 0x04;
 
-/// `k_ra8_spi_mode_0`: CPOL=0, CPHA=0, the mode SD SPI-mode requires.
+/// SPI mode 0: CPOL=0, CPHA=0, the mode SD SPI-mode requires.
 pub const spi_mode_0: u8 = 0;
 
 /// Factory argument gate: both pointers are judged by the caller in guard

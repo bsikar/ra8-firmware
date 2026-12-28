@@ -21,6 +21,7 @@ const k_ra8_board_usbfs_pin_vbusen: u16 = 1280;
 const k_ra8_board_usbhs_pin_pwr: u16 = 3335;
 
 const core = @import("fw_core");
+const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
@@ -37,8 +38,8 @@ inline fn ra8_usb_pal_attach(attached: bool) Ra8Err {
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
 const ra8_usb_host_init = hal.abi.ra8_usb_host_init;
 const ra8_usb_host_deinit = hal.abi.ra8_usb_host_deinit;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) Ra8Err;
-extern fn ux_dcd_ra8_usb_uninitialize() callconv(.c) Ra8Err;
+const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
+const ux_dcd_ra8_usb_uninitialize = ux_dcd.ux_dcd_ra8_usb_uninitialize;
 
 fn usbRoleFlipReleasePins() void {
     _ = ra8_pin_validator_release(k_ra8_board_usbfs_pin_vbus);

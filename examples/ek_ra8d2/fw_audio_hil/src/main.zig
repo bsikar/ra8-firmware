@@ -44,18 +44,18 @@ const AudioSourceMemoryState = extern struct {
     frame: AudioFrame = std.mem.zeroes(AudioFrame),
 };
 
-extern fn fw_audio_source_memory_init(
-    source: *AudioSource,
-    state: *AudioSourceMemoryState,
-    frame: *const AudioFrame,
-) callconv(.c) u16;
-extern fn fw_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) callconv(.c) u16;
-extern fn fw_audio_source_capture(
-    source: *AudioSource,
-    buffer: *const AudioBuffer,
-    out_frame: *AudioFrame,
-) callconv(.c) u16;
-extern fn fw_audio_source_stop(source: *AudioSource) callconv(.c) u16;
+inline fn fw_audio_source_memory_init(source: *AudioSource, state: *AudioMemoryState, frame: *const AudioFrame) u16 {
+    return fw_audio.sourceMemoryInit(@ptrCast(source), @ptrCast(state), @ptrCast(frame));
+}
+inline fn fw_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) u16 {
+    return fw_audio.sourceGetInfo(@ptrCast(source), @ptrCast(out_info));
+}
+inline fn fw_audio_source_capture(source: *AudioSource, buffer: *const AudioBuffer, out_frame: *AudioFrame) u16 {
+    return fw_audio.sourceCapture(@ptrCast(source), @ptrCast(buffer), @ptrCast(out_frame));
+}
+inline fn fw_audio_source_stop(source: *AudioSource) u16 {
+    return fw_audio.sourceStop(@ptrCast(source));
+}
 
 var s_src_pcm: [k_pcm_words]i16 = undefined;
 var s_dst_pcm: [k_pcm_words]i16 = undefined;

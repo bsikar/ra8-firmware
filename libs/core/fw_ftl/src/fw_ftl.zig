@@ -1,7 +1,7 @@
 //! C ABI surface of the Flash Translation Layer (`libs/core/fw_ftl`).
 //!
 //! `fw_ftl` is unchanged: this file exports the same four public
-//! `ra8_ftl_*` symbols `fw_ftl.c` did, with the same guard order, the same
+//! `ra8_ftl_*` symbols `fw_ftl.zig` did, with the same guard order, the same
 //! codes, the same log lines and the same presented `ra8_io_blockdev_iface`
 //! vtable. Every decision lives in `internal/root.zig`; what stays here is
 //! pointer nullability, the calls down into the underlying device, and the
@@ -20,7 +20,7 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 const tag: [*:0]const u8 = "fw_ftl";
 
-// The underlying device (ra8_io_blockdev.h / ra8_io_blockdev_backend.h).
+// The underlying device (ra8_io block device interface).
 
 const bd_if = @import("fw_if").blockdev;
 
@@ -312,7 +312,7 @@ pub const ftl_iface: BlockdevIface = .{
 
 // Public API.
 
-pub export fn fw_ftl_init(
+pub fn fw_ftl_init(
     bd: ?*Ftl,
     raw: ?*const Blockdev,
     map: ?[*]u16,
@@ -320,7 +320,7 @@ pub export fn fw_ftl_init(
     pblocks: ?[*]core.Pblock,
     physical_blocks: u32,
     scratch: ?[*]u8,
-) callconv(.c) Err {
+) Err {
     // internal_validate_init_args: five NULL guards in declaration order,
     // then the two sizing rejections.
     const handle = bd orelse {
@@ -371,7 +371,7 @@ pub export fn fw_ftl_init(
     return core.ok;
 }
 
-pub export fn fw_ftl_as_blockdev(ftl: ?*Ftl, out: ?*Blockdev) callconv(.c) Err {
+pub fn fw_ftl_as_blockdev(ftl: ?*Ftl, out: ?*Blockdev) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -388,7 +388,7 @@ pub export fn fw_ftl_as_blockdev(ftl: ?*Ftl, out: ?*Blockdev) callconv(.c) Err {
     return core.ok;
 }
 
-pub export fn fw_ftl_wear_stats(ftl: ?*const Ftl, max_out: ?*u32, min_out: ?*u32) callconv(.c) Err {
+pub fn fw_ftl_wear_stats(ftl: ?*const Ftl, max_out: ?*u32, min_out: ?*u32) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -408,7 +408,7 @@ pub export fn fw_ftl_wear_stats(ftl: ?*const Ftl, max_out: ?*u32, min_out: ?*u32
     return core.ok;
 }
 
-pub export fn fw_ftl_phys_of(ftl: ?*const Ftl, lbn: u32, phys_out: ?*u16) callconv(.c) Err {
+pub fn fw_ftl_phys_of(ftl: ?*const Ftl, lbn: u32, phys_out: ?*u16) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -425,7 +425,7 @@ pub export fn fw_ftl_phys_of(ftl: ?*const Ftl, lbn: u32, phys_out: ?*u16) callco
     return core.ok;
 }
 
-// Checkpoint persistence (`fw_ftl_checkpoint.c`).
+// Checkpoint persistence (checkpoint logic).
 //
 // Note the DIFFERENT log tag: the checkpoint translation unit logs under
 // "fw_ftl_checkpoint", not "fw_ftl", and every message below is verbatim.
@@ -484,7 +484,7 @@ fn checkpointDisjoint(ftl: *const Ftl, buffer: usize, buffer_bytes: u32) Err {
         core.ok;
 }
 
-pub fn fw_ftl_checkpoint_size(ftl: ?*const Ftl, size_out: ?*u32) callconv(.c) Err {
+pub fn fw_ftl_checkpoint_size(ftl: ?*const Ftl, size_out: ?*u32) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(checkpoint_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -506,7 +506,7 @@ pub fn fw_ftl_checkpoint_size(ftl: ?*const Ftl, size_out: ?*u32) callconv(.c) Er
     }
 }
 
-pub fn fw_ftl_checkpoint_save(ftl: ?*const Ftl, buf: ?[*]u8, buf_len: u32) callconv(.c) Err {
+pub fn fw_ftl_checkpoint_save(ftl: ?*const Ftl, buf: ?[*]u8, buf_len: u32) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(checkpoint_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -541,7 +541,7 @@ pub fn fw_ftl_checkpoint_save(ftl: ?*const Ftl, buf: ?[*]u8, buf_len: u32) callc
     return core.ok;
 }
 
-pub fn fw_ftl_checkpoint_load(ftl: ?*Ftl, buf: ?[*]const u8, buf_len: u32) callconv(.c) Err {
+pub fn fw_ftl_checkpoint_load(ftl: ?*Ftl, buf: ?[*]const u8, buf_len: u32) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(checkpoint_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -589,7 +589,7 @@ pub fn fw_ftl_checkpoint_load(ftl: ?*Ftl, buf: ?[*]const u8, buf_len: u32) callc
     return core.ok;
 }
 
-// Mount lifecycle (`fw_ftl_mount.c`).
+// Mount lifecycle (mount logic).
 //
 // Note the DIFFERENT log tag again: this translation unit logged under
 // "fw_ftl_mount", and every message below is verbatim.
@@ -716,11 +716,11 @@ fn resolveTail(ftl: *Ftl, tail_bytes: u32, erase: u8, state_out: *mount_core.mou
     return core.ok;
 }
 
-pub export fn fw_ftl_mount(
+pub fn fw_ftl_mount(
     ftl: ?*Ftl,
     cfg: ?*const Cfg,
     state_out: ?*mount_core.mount.State,
-) callconv(.c) Err {
+) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(mount_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -772,7 +772,7 @@ pub export fn fw_ftl_mount(
     return core.ok;
 }
 
-pub export fn fw_ftl_sync(ftl: ?*Ftl) callconv(.c) Err {
+pub fn fw_ftl_sync(ftl: ?*Ftl) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(mount_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -852,7 +852,7 @@ pub export fn fw_ftl_sync(ftl: ?*Ftl) callconv(.c) Err {
     return bdSync(raw);
 }
 
-pub export fn fw_ftl_unmount(ftl: ?*Ftl) callconv(.c) Err {
+pub fn fw_ftl_unmount(ftl: ?*Ftl) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(mount_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
