@@ -11,7 +11,7 @@ const ra8_hal = @import("ra8_hal");
 const dfu_host = @import("ra8_dfu_host");
 
 const err_code = fw_core.err;
-const Ra8Err = err_code.ra8_err_t;
+const Ra8Err = err_code.Err;
 const usb = ra8_hal.usb;
 
 fn ra8_dfu_host_run(host_speed: u8, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) u16 {

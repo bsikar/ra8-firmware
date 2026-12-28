@@ -557,7 +557,7 @@ test "tar: untrusted member names are returned unjudged" {
     };
     const data = "x";
     for (hostile) |h| {
-        const end = internal_tb_add(0, h.ptr, null, '0', data.ptr, data.len);
+        const end = internal_tb_add(0, h, null, '0', data.ptr, data.len);
         s_arc_len = internal_tb_end(end);
 
         var t: unarch.Tar = std.mem.zeroes(unarch.Tar);

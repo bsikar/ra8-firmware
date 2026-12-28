@@ -20,11 +20,6 @@ pub const IoStreamPosixState = types.IoStreamPosixState;
 pub const Host = types.Host;
 pub const HostCfg = types.HostCfg;
 
-// Compat aliases kept for external consumers (tools/glyph_bench) until Phase B.
-pub const ra8_io_stream_t = types.IoStream;
-pub const ra8_host_t = types.Host;
-pub const ra8_host_cfg_t = types.HostCfg;
-
 pub const abi = struct {
     pub fn fw_fs_posix_init(
         out: ?*Fs,

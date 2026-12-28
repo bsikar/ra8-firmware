@@ -79,7 +79,7 @@ test "fs unicode: 2-, 3- and 4-byte names survive every verb" {
     for (names) |name| {
         var path_buf: [k_un_path_cap]u8 = @splat(0);
         const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(name, 0)}, 0);
-        lfn_util.internal_write_and_verify(h, path.ptr);
+        lfn_util.internal_write_and_verify(h, path);
         try std.testing.expect(listingHolds(h, name));
 
         var renamed_buf: [k_un_path_cap]u8 = @splat(0);
@@ -112,7 +112,7 @@ test "fs unicode: an upper-case spelling opens an accented name" {
 
     var path_buf: [k_un_path_cap]u8 = @splat(0);
     const path = try std.mem.printSentinel(&path_buf, "/{s}", .{&s_resume_nfc}, 0);
-    lfn_util.internal_write_and_verify(h, path.ptr);
+    lfn_util.internal_write_and_verify(h, path);
 
     var upper_buf: [k_un_path_cap]u8 = @splat(0);
     const upper = try std.mem.printSentinel(&upper_buf, "/{s}", .{&s_resume_upper}, 0);
@@ -137,8 +137,8 @@ test "fs unicode: names differing only in an accent are two files" {
     var plain_buf: [k_un_path_cap]u8 = @splat(0);
     const accented = try std.mem.printSentinel(&accented_buf, "/{s}", .{&s_resume_nfc}, 0);
     const plain = try std.mem.printSentinel(&plain_buf, "/{s}", .{s_resume_plain}, 0);
-    lfn_util.internal_write_and_verify(h, accented.ptr);
-    lfn_util.internal_write_and_verify(h, plain.ptr);
+    lfn_util.internal_write_and_verify(h, accented);
+    lfn_util.internal_write_and_verify(h, plain);
 
     var l: lfn_util.NameList = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", lfn_util.internal_collect_cb, &l));
@@ -162,12 +162,12 @@ test "fs unicode: NFC and NFD are different names, on purpose" {
     var nfd_buf: [k_un_path_cap]u8 = @splat(0);
     const nfc = try std.mem.printSentinel(&nfc_buf, "/{s}", .{&s_resume_nfc}, 0);
     const nfd = try std.mem.printSentinel(&nfd_buf, "/{s}", .{&s_resume_nfd}, 0);
-    lfn_util.internal_write_and_verify(h, nfc.ptr);
+    lfn_util.internal_write_and_verify(h, nfc);
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, nfd.ptr, c.k_ra8_fs_mode_read, &f));
 
-    lfn_util.internal_write_and_verify(h, nfd.ptr);
+    lfn_util.internal_write_and_verify(h, nfd);
     try std.testing.expect(listingHolds(h, &s_resume_nfc));
     try std.testing.expect(listingHolds(h, &s_resume_nfd));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -181,7 +181,7 @@ test "fs unicode: the 8.3 alias substitutes per character, not per byte" {
 
     var path_buf: [k_un_path_cap]u8 = @splat(0);
     const path = try std.mem.printSentinel(&path_buf, "/{s}", .{&s_cjk_name}, 0);
-    lfn_util.internal_write_and_verify(h, path.ptr);
+    lfn_util.internal_write_and_verify(h, path);
 
     var found: ?[*]const u8 = null;
     for (0..k_un_scan_slots) |i| {
@@ -236,7 +236,7 @@ test "fs unicode: a name that is not UTF-8 never reaches the disk" {
 
     var ok_buf: [k_un_path_cap]u8 = @splat(0);
     const ok_path = try std.mem.printSentinel(&ok_buf, "/{s}", .{&s_resume_nfc}, 0);
-    lfn_util.internal_write_and_verify(h, ok_path.ptr);
+    lfn_util.internal_write_and_verify(h, ok_path);
     try std.testing.expect(listingHolds(h, &s_resume_nfc));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
@@ -251,7 +251,7 @@ test "fs unicode: images for the out-of-band fsck.fat run" {
     for (names) |name| {
         var path_buf: [k_un_path_cap]u8 = @splat(0);
         const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(name, 0)}, 0);
-        lfn_util.internal_write_and_verify(h, path.ptr);
+        lfn_util.internal_write_and_verify(h, path);
     }
     try std.testing.expectEqual(@as(u32, 0), lfn_util.internal_count_orphan_slots(h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));

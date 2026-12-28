@@ -6,8 +6,6 @@
 const err_names = @import("log_err_names");
 
 pub const Err = u16;
-// Compat alias kept for external consumers (examples/*) until Phase B.
-pub const ra8_err_t = Err;
 
 pub const k_ra8_ok: Err = 0;
 

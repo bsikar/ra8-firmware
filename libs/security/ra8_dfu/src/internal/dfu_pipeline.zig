@@ -183,10 +183,10 @@ pub const Engine = struct {
         if (self.bundle_mode) {
             if (offset >= self.bundle_total) return dfu_err.Err.invalid_arg.raw();
             const logical_len: u32 = @min(@as(u32, @intCast(data.len)), self.bundle_total - offset);
-            return upd_sess.stageWrite(&self.session, offset, data.ptr, logical_len);
+            return upd_sess.stageWrite(&self.session, offset, data[0..logical_len]);
         }
 
-        return upd_sess.stageWrite(&self.session, offset, data.ptr, @intCast(data.len));
+        return upd_sess.stageWrite(&self.session, offset, data);
     }
 
     pub fn commit(

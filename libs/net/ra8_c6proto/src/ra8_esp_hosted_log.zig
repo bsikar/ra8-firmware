@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("esp_hosted_types");
 const fmt_core = @import("esp_hosted_fmt_core.zig");
 
-const line_max: usize = abi.k_ra8_esp_hosted_log_line_max;
+const line_max: usize = 160;
 const dump_bytes_max: u32 = 32;
 const dump_cost: usize = 3;
 const digits_max: usize = abi.k_ra8_esp_hosted_fmt_digits_max;

@@ -24,8 +24,6 @@ pub const secure = struct {
     pub const memzero = zig_api.secure.memzero;
 };
 
-pub const ra8_err_t = err.Err;
-
 /// Log facade over the single global `ra8_log` backend / weak test hooks.
 pub const log = struct {
     pub const ByteSinkFn = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
