@@ -4,7 +4,7 @@
 //! Non-ASCII file name round-trip, case folding, alias, and malformed UTF-8 tests on FAT.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 const lfn_util = @import("fs_lfn_write_test_util.zig").forC(c);
 
@@ -41,17 +41,12 @@ fn maybeDumpImage(tag: []const u8) !void {
         base,
         tag,
     }, 0);
-    const result = c.internal_test_file_replace(path.ptr, fat_dir.disk.bytes.ptr, fat_dir.disk.byte_count);
-    if (result.status != c.ra8_test_file_ok) {
-        return;
-    }
-    var output: c.Ra8TestOutput = .{};
-    var state: c.Ra8TestOutputFd = .{};
-    try std.testing.expect(c.internal_test_output_fd_init(&output, &state, std.posix.STDOUT_FILENO));
-    _ = c.internal_test_output_text(&output, "  [dump] ");
-    _ = c.internal_test_output_text(&output, path.ptr);
-    _ = c.internal_test_output_text(&output, "\n");
-    try std.testing.expectEqual(c.ra8_test_output_ok, output.status);
+    const o_flags: std.c.O = .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = true };
+    const fd = std.c.open(path.ptr, o_flags, @as(std.c.mode_t, 0o644));
+    if (fd < 0) return;
+    defer _ = std.c.close(fd);
+    _ = std.c.write(fd, fat_dir.disk.bytes.ptr, fat_dir.disk.byte_count);
+    std.debug.print("  [dump] {s}\n", .{path});
 }
 
 fn listingHolds(h: ?*c.Ra8FsMount, want: [*:0]const u8) bool {

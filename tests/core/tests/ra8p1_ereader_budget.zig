@@ -4,28 +4,34 @@
 //! Automated unit tests for RA8P1 e-reader concurrent workload memory budget (RA8FW-259).
 
 const std = @import("std");
-const c = @import("core_if_api");
+const err_mod = @import("fw_core").err;
+const ra8_board_itcm_size: u32 = 0x0001_0000;
+const ra8_board_dtcm_size: u32 = 0x0001_0000;
+const ra8p1_board_cap_m85_itcm_bytes: u32 = 0x0002_0000;
+const ra8p1_board_cap_m85_dtcm_bytes: u32 = 0x0002_0000;
+const ra8p1_board_cap_m33_ctcm_bytes: u32 = 0x0001_0000;
+const ra8p1_board_cap_m33_stcm_bytes: u32 = 0x0001_0000;
 const wl = @import("ra8_board_ra8p1").workloads;
 
 test "TCM allocations stay within 64 KiB supported floors" {
     // Silicon capacities
     try std.testing.expectEqual(
         @as(u32, wl.mem_m85_itcm_cap_bytes),
-        @as(u32, c.ra8p1_board_cap_m85_itcm_bytes),
+        @as(u32, ra8p1_board_cap_m85_itcm_bytes),
     );
     try std.testing.expectEqual(
         @as(u32, wl.mem_m85_dtcm_cap_bytes),
-        @as(u32, c.ra8p1_board_cap_m85_dtcm_bytes),
+        @as(u32, ra8p1_board_cap_m85_dtcm_bytes),
     );
 
     // Supported linker floors
     try std.testing.expectEqual(
         @as(u32, wl.mem_m85_itcm_floor_bytes),
-        @as(u32, c.ra8_board_itcm_size),
+        @as(u32, ra8_board_itcm_size),
     );
     try std.testing.expectEqual(
         @as(u32, wl.mem_m85_dtcm_floor_bytes),
-        @as(u32, c.ra8_board_dtcm_size),
+        @as(u32, ra8_board_dtcm_size),
     );
 
     // Allocations strictly <= floor
@@ -41,10 +47,10 @@ test "TCM allocations stay within 64 KiB supported floors" {
 
 test "On-chip SRAM partitions match hardware limits exactly" {
     // Island accounting: User SRAM + M85 TCMs (256 KiB) + M33 TCMs (128 KiB) = 2048 KiB
-    const m85_tcm_total: u32 = @as(u32, c.ra8p1_board_cap_m85_itcm_bytes) +
-        @as(u32, c.ra8p1_board_cap_m85_dtcm_bytes);
-    const m33_tcm_total: u32 = @as(u32, c.ra8p1_board_cap_m33_ctcm_bytes) +
-        @as(u32, c.ra8p1_board_cap_m33_stcm_bytes);
+    const m85_tcm_total: u32 = @as(u32, ra8p1_board_cap_m85_itcm_bytes) +
+        @as(u32, ra8p1_board_cap_m85_dtcm_bytes);
+    const m33_tcm_total: u32 = @as(u32, ra8p1_board_cap_m33_ctcm_bytes) +
+        @as(u32, ra8p1_board_cap_m33_stcm_bytes);
     try std.testing.expectEqual(
         @as(u32, wl.mem_sram_island_bytes),
         @as(u32, wl.mem_user_sram_cap_bytes) + m85_tcm_total + m33_tcm_total,
@@ -113,7 +119,7 @@ test "External OSPI NOR Flash assets fit within 128 MiB target package" {
 test "Concurrent peak workload maintains >= 25% memory bandwidth headroom" {
     // Check full budget validation function
     const err = wl.validateBudget();
-    try std.testing.expectEqual(c.ok, err);
+    try std.testing.expectEqual(err_mod.ok, err);
 
     // Bandwidth headroom: 180 MB/s peak on 532 MB/s raw bus -> 66.1% headroom (well above 25%)
     const raw_bw: u32 = @as(u32, wl.sdram_raw_bw_mbps);

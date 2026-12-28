@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 
 const ovw_small: usize = 200;

@@ -4,7 +4,7 @@
 //! Coverage tests for name/dir_walk ABIs.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fs_int = @import("fw_fs_internal.zig");
 
 const ncov_sfn_name_len: usize = 11;
@@ -192,7 +192,7 @@ test "dir_walk_next_sector: fixed-root EOD" {
     var m: c.Ra8FsMount = .{};
     var w: c.DirWalk = .{};
     var eod: u8 = 0;
-    w.is_root_fixed = 1;
+    w.is_root_fixed = true;
     w.fixed_remaining = 1;
     w.cur_lba = ncov_walk_lba_root;
     try std.testing.expectEqual(c.ok, fs_int.dirWalkNextSector(&m, &w, &eod));
@@ -203,7 +203,7 @@ test "dir_walk_next_sector: fixed-root advance" {
     var m: c.Ra8FsMount = .{};
     var w: c.DirWalk = .{};
     var eod: u8 = 0;
-    w.is_root_fixed = 1;
+    w.is_root_fixed = true;
     w.fixed_remaining = 3;
     w.cur_lba = ncov_walk_lba_root;
     w.entry_idx = ncov_walk_entry_idx;
@@ -219,7 +219,7 @@ test "dir_walk_next_sector: within-cluster else" {
     m.sectors_per_cluster = 2;
     var w: c.DirWalk = .{};
     var eod: u8 = 0;
-    w.is_root_fixed = 0;
+    w.is_root_fixed = false;
     w.sector_in_cluster = 0;
     w.cur_lba = ncov_walk_lba_sub;
     w.entry_idx = ncov_walk_entry_idx;
@@ -267,7 +267,7 @@ test "dir_walk_next_sector: cycle guard" {
     const saved_coc = h.?.count_of_clusters;
     h.?.count_of_clusters = 0;
     var w: c.DirWalk = .{};
-    w.is_root_fixed = 0;
+    w.is_root_fixed = false;
     w.cluster = 2;
     w.sector_in_cluster = 0;
     w.cluster_hops = 0;

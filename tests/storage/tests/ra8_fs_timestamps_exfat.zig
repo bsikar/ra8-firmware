@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 
 const xts_off_secnt: usize = 1;

@@ -4,7 +4,7 @@
 //! Allocator state fallbacks and I/O failure legs.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 
 const ac_f32_blocks: u32 = 81920;

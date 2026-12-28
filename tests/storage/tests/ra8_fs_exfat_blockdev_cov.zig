@@ -4,7 +4,7 @@
 //! Block-device and bounded-scan coverage for exFAT mutation helpers.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const fs_int = @import("fw_fs_internal.zig");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 

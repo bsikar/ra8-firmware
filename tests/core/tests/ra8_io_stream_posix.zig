@@ -2,7 +2,13 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_api");
+const fw_core = @import("fw_core");
+const ra8_io = @import("ra8_io");
+const ra8_posix = @import("ra8_posix");
+
+fn eCode(e: std.c.E) c_int {
+    return @backingInt(e);
+}
 
 const test_sequence_cap: usize = 20;
 const test_eintr_count: u32 = 17;
@@ -24,23 +30,23 @@ const WriteModel = struct {
 
 const ErrnoVector = struct {
     error_number: c_int,
-    expected: c.Ra8Err,
+    expected: fw_core.err.Err,
 };
 
 const errno_vectors = [_]ErrnoVector{
-    .{ .error_number = c.EAGAIN, .expected = c.would_block },
-    .{ .error_number = c.EBADF, .expected = c.invalid_state },
-    .{ .error_number = c.ENOSPC, .expected = c.no_mem },
-    .{ .error_number = c.EDQUOT, .expected = c.no_mem },
-    .{ .error_number = c.EACCES, .expected = c.access_denied },
-    .{ .error_number = c.EPERM, .expected = c.access_denied },
-    .{ .error_number = c.EFBIG, .expected = c.invalid_size },
-    .{ .error_number = c.EOVERFLOW, .expected = c.invalid_size },
-    .{ .error_number = c.EINVAL, .expected = c.invalid_arg },
-    .{ .error_number = c.EPIPE, .expected = c.comm_error },
-    .{ .error_number = c.EIO, .expected = c.comm_error },
-    .{ .error_number = 0, .expected = c.protocol_error },
-    .{ .error_number = c.ENOENT, .expected = c.fail },
+    .{ .error_number = eCode(.AGAIN), .expected = fw_core.err.would_block },
+    .{ .error_number = eCode(.BADF), .expected = fw_core.err.invalid_state },
+    .{ .error_number = eCode(.NOSPC), .expected = fw_core.err.no_mem },
+    .{ .error_number = eCode(.DQUOT), .expected = fw_core.err.no_mem },
+    .{ .error_number = eCode(.ACCES), .expected = fw_core.err.access_denied },
+    .{ .error_number = eCode(.PERM), .expected = fw_core.err.access_denied },
+    .{ .error_number = eCode(.FBIG), .expected = fw_core.err.invalid_size },
+    .{ .error_number = eCode(.OVERFLOW), .expected = fw_core.err.invalid_size },
+    .{ .error_number = eCode(.INVAL), .expected = fw_core.err.invalid_arg },
+    .{ .error_number = eCode(.PIPE), .expected = fw_core.err.comm_error },
+    .{ .error_number = eCode(.IO), .expected = fw_core.err.comm_error },
+    .{ .error_number = 0, .expected = fw_core.err.protocol_error },
+    .{ .error_number = eCode(.NOENT), .expected = fw_core.err.fail },
 };
 
 fn modelWrite(
@@ -70,79 +76,79 @@ fn setError(model: *WriteModel, error_number: c_int) void {
 
 test "POSIX stream native pipe" {
     var descriptors = [_]c_int{ -1, -1 };
-    try std.testing.expectEqual(@as(c_int, 0), c.pipe(&descriptors));
-    var stream: c.Ra8IoStream = .{};
-    var state: c.Ra8IoStreamPosixState = .{};
+    try std.testing.expectEqual(@as(c_int, 0), std.c.pipe(&descriptors));
+    var stream: ra8_posix.IoStream = .{};
+    var state: ra8_posix.IoStreamPosixState = .{};
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.ok),
-        c.ra8_io_stream_posix_init(&stream, &state, descriptors[1]),
+        @as(fw_core.err.Err, fw_core.err.ok),
+        ra8_posix.abi.ra8_io_stream_posix_init(&stream, &state, descriptors[1]),
     );
     const payload = [_]u8{ 'a', 'b', 'c' };
     var written: u32 = 0;
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.ok),
-        c.ra8_io_stream_write(&stream, &payload, payload.len, &written),
+        @as(fw_core.err.Err, fw_core.err.ok),
+        ra8_io.stream_mod.ra8_io_stream_write(@ptrCast(&stream), &payload, payload.len, &written),
     );
     try std.testing.expectEqual(@as(u32, payload.len), written);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_io_stream_flush(&stream));
+    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream_mod.ra8_io_stream_flush(@ptrCast(&stream)));
     var captured: [test_byte_count]u8 = @splat(0);
     try std.testing.expectEqual(
         @as(isize, @intCast(captured.len)),
-        c.read(descriptors[0], &captured, captured.len),
+        std.c.read(descriptors[0], &captured, captured.len),
     );
     try std.testing.expectEqualSlices(u8, &payload, &captured);
-    try std.testing.expectEqual(@as(c_int, 0), c.close(descriptors[0]));
-    try std.testing.expectEqual(@as(c_int, 0), c.close(descriptors[1]));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.close(descriptors[0]));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.close(descriptors[1]));
 }
 
 test "POSIX stream two bindings" {
     var first = [_]c_int{ -1, -1 };
     var second = [_]c_int{ -1, -1 };
-    try std.testing.expectEqual(@as(c_int, 0), c.pipe(&first));
-    try std.testing.expectEqual(@as(c_int, 0), c.pipe(&second));
-    var streams: [2]c.Ra8IoStream = .{ .{}, .{} };
-    var states: [2]c.Ra8IoStreamPosixState = .{ .{}, .{} };
+    try std.testing.expectEqual(@as(c_int, 0), std.c.pipe(&first));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.pipe(&second));
+    var streams: [2]ra8_posix.IoStream = .{ .{}, .{} };
+    var states: [2]ra8_posix.IoStreamPosixState = .{ .{}, .{} };
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.ok),
-        c.ra8_io_stream_posix_init(&streams[0], &states[0], first[1]),
+        @as(fw_core.err.Err, fw_core.err.ok),
+        ra8_posix.abi.ra8_io_stream_posix_init(&streams[0], &states[0], first[1]),
     );
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.ok),
-        c.ra8_io_stream_posix_init(&streams[1], &states[1], second[1]),
+        @as(fw_core.err.Err, fw_core.err.ok),
+        ra8_posix.abi.ra8_io_stream_posix_init(&streams[1], &states[1], second[1]),
     );
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_io_stream_putc(&streams[0], 'a'));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_io_stream_putc(&streams[1], 'b'));
+    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream_mod.ra8_io_stream_putc(@ptrCast(&streams[0]), 'a'));
+    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream_mod.ra8_io_stream_putc(@ptrCast(&streams[1]), 'b'));
     var bytes: [2]u8 = @splat(0);
-    try std.testing.expectEqual(@as(isize, 1), c.read(first[0], &bytes[0], 1));
-    try std.testing.expectEqual(@as(isize, 1), c.read(second[0], &bytes[1], 1));
+    try std.testing.expectEqual(@as(isize, 1), std.c.read(first[0], bytes[0..1].ptr, 1));
+    try std.testing.expectEqual(@as(isize, 1), std.c.read(second[0], bytes[1..2].ptr, 1));
     try std.testing.expectEqual(@as(u8, 'a'), bytes[0]);
     try std.testing.expectEqual(@as(u8, 'b'), bytes[1]);
-    try std.testing.expectEqual(@as(c_int, 0), c.close(first[0]));
-    try std.testing.expectEqual(@as(c_int, 0), c.close(first[1]));
-    try std.testing.expectEqual(@as(c_int, 0), c.close(second[0]));
-    try std.testing.expectEqual(@as(c_int, 0), c.close(second[1]));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.close(first[0]));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.close(first[1]));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.close(second[0]));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.close(second[1]));
 }
 
 test "POSIX stream init" {
-    var stream: c.Ra8IoStream = .{};
-    var state: c.Ra8IoStreamPosixState = .{ .fd = -2 };
+    var stream: ra8_posix.IoStream = .{};
+    var state: ra8_posix.IoStreamPosixState = .{ .fd = -2 };
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.null_ptr),
-        c.ra8_io_stream_posix_init(null, &state, 1),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
+        ra8_posix.abi.ra8_io_stream_posix_init(null, &state, 1),
     );
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.null_ptr),
-        c.ra8_io_stream_posix_init(&stream, null, 1),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
+        ra8_posix.abi.ra8_io_stream_posix_init(&stream, null, 1),
     );
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.invalid_arg),
-        c.ra8_io_stream_posix_init(&stream, &state, -1),
+        @as(fw_core.err.Err, fw_core.err.invalid_arg),
+        ra8_posix.abi.ra8_io_stream_posix_init(&stream, &state, -1),
     );
     try std.testing.expect(stream.iface == null);
     try std.testing.expectEqual(@as(c_int, -2), state.fd);
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.ok),
-        c.ra8_io_stream_posix_init(&stream, &state, 1),
+        @as(fw_core.err.Err, fw_core.err.ok),
+        ra8_posix.abi.ra8_io_stream_posix_init(&stream, &state, 1),
     );
     try std.testing.expect(stream.iface != null);
     try std.testing.expectEqual(@as(c_int, 1), state.fd);
@@ -151,14 +157,14 @@ test "POSIX stream init" {
 test "POSIX stream progress" {
     const bytes = [_]u8{ 1, 2, 3 };
     var model: WriteModel = .{ .count = 3 };
-    model.steps[0] = .{ .result = -1, .error_number = c.EINTR };
+    model.steps[0] = .{ .result = -1, .error_number = eCode(.INTR) };
     model.steps[1] = .{ .result = 1, .error_number = 0 };
     model.steps[2] = .{ .result = 2, .error_number = 0 };
 
     var written: u32 = 99;
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.ok),
-        c.priv_ra8_io_stream_posix_write_loop(
+        @as(fw_core.err.Err, fw_core.err.ok),
+        ra8_posix.writeLoop(
             test_fake_fd,
             &bytes,
             bytes.len,
@@ -174,10 +180,10 @@ test "POSIX stream progress" {
 
     model = .{ .count = 2 };
     model.steps[0] = .{ .result = 1, .error_number = 0 };
-    model.steps[1] = .{ .result = -1, .error_number = c.EPIPE };
+    model.steps[1] = .{ .result = -1, .error_number = eCode(.PIPE) };
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.comm_error),
-        c.priv_ra8_io_stream_posix_write_loop(
+        @as(fw_core.err.Err, fw_core.err.comm_error),
+        ra8_posix.writeLoop(
             test_fake_fd,
             &bytes,
             bytes.len,
@@ -194,21 +200,21 @@ fn testWriteArguments(bytes: []const u8) !void {
     var null_model: WriteModel = .{};
     var written: u32 = 99;
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.null_ptr),
-        c.priv_ra8_io_stream_posix_write_loop(1, null, length, &written, modelWrite, &null_model),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
+        ra8_posix.writeLoop(1, null, length, &written, modelWrite, &null_model),
     );
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.null_ptr),
-        c.priv_ra8_io_stream_posix_write_loop(1, bytes.ptr, length, null, modelWrite, &null_model),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
+        ra8_posix.writeLoop(1, bytes.ptr, length, null, modelWrite, &null_model),
     );
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.null_ptr),
-        c.priv_ra8_io_stream_posix_write_loop(1, bytes.ptr, length, &written, null, &null_model),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
+        ra8_posix.writeLoop(1, bytes.ptr, length, &written, null, &null_model),
     );
     try std.testing.expectEqual(@as(u32, 99), written);
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.ok),
-        c.priv_ra8_io_stream_posix_write_loop(1, bytes.ptr, 0, &written, modelWrite, &null_model),
+        @as(fw_core.err.Err, fw_core.err.ok),
+        ra8_posix.writeLoop(1, bytes.ptr, 0, &written, modelWrite, &null_model),
     );
     try std.testing.expectEqual(@as(u32, 0), written);
     try std.testing.expectEqual(@as(u32, 0), null_model.cursor);
@@ -220,16 +226,16 @@ fn testWriteImpossible(bytes: []const u8) !void {
     var model: WriteModel = .{ .count = 1 };
     model.steps[0] = .{ .result = 0, .error_number = 0 };
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.protocol_error),
-        c.priv_ra8_io_stream_posix_write_loop(1, bytes.ptr, length, &written, modelWrite, &model),
+        @as(fw_core.err.Err, fw_core.err.protocol_error),
+        ra8_posix.writeLoop(1, bytes.ptr, length, &written, modelWrite, &model),
     );
     try std.testing.expectEqual(@as(u32, 0), written);
 
     model = .{ .count = 1 };
     model.steps[0] = .{ .result = 4, .error_number = 0 };
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.protocol_error),
-        c.priv_ra8_io_stream_posix_write_loop(1, bytes.ptr, length, &written, modelWrite, &model),
+        @as(fw_core.err.Err, fw_core.err.protocol_error),
+        ra8_posix.writeLoop(1, bytes.ptr, length, &written, modelWrite, &model),
     );
     try std.testing.expectEqual(@as(u32, 0), written);
 }
@@ -238,12 +244,12 @@ fn testWriteRetryLimit(bytes: []const u8) !void {
     const length: u32 = @intCast(bytes.len);
     var model: WriteModel = .{ .count = test_eintr_count };
     for (0..test_eintr_count) |index| {
-        model.steps[index] = .{ .result = -1, .error_number = c.EINTR };
+        model.steps[index] = .{ .result = -1, .error_number = eCode(.INTR) };
     }
     var written: u32 = 99;
     try std.testing.expectEqual(
-        @as(c.Ra8Err, c.retry_limit),
-        c.priv_ra8_io_stream_posix_write_loop(1, bytes.ptr, length, &written, modelWrite, &model),
+        @as(fw_core.err.Err, fw_core.err.retry_limit),
+        ra8_posix.writeLoop(1, bytes.ptr, length, &written, modelWrite, &model),
     );
     try std.testing.expectEqual(@as(u32, 0), written);
     try std.testing.expectEqual(test_eintr_count, model.cursor);
@@ -264,19 +270,19 @@ test "POSIX stream errno" {
         var written: u32 = 99;
         try std.testing.expectEqual(
             vec.expected,
-            c.priv_ra8_io_stream_posix_write_loop(1, @ptrCast(&byte), 1, &written, modelWrite, &model),
+            ra8_posix.writeLoop(1, @ptrCast(&byte), 1, &written, modelWrite, &model),
         );
         try std.testing.expectEqual(@as(u32, 0), written);
     }
 
-    if (comptime @hasDecl(c, "EWOULDBLOCK")) {
-        if (c.EWOULDBLOCK != c.EAGAIN) {
+    if (comptime @hasField(std.c.E, "WOULDBLOCK")) {
+        if (eCode(.WOULDBLOCK) != eCode(.AGAIN)) {
             var model: WriteModel = .{};
-            setError(&model, c.EWOULDBLOCK);
+            setError(&model, eCode(.AGAIN));
             var written: u32 = 99;
             try std.testing.expectEqual(
-                @as(c.Ra8Err, c.would_block),
-                c.priv_ra8_io_stream_posix_write_loop(1, @ptrCast(&byte), 1, &written, modelWrite, &model),
+                @as(fw_core.err.Err, fw_core.err.would_block),
+                ra8_posix.writeLoop(1, @ptrCast(&byte), 1, &written, modelWrite, &model),
             );
             try std.testing.expectEqual(@as(u32, 0), written);
         }

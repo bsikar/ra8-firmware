@@ -2,7 +2,7 @@
 //! Host unit tests for ra8_sdmmc_spi read paths (single and multi-block).
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("sdmmc_spi_test_bridge.zig");
 const sd_util = @import("sdmmc_spi_test_util.zig").forC(c);
 
 const sdspi_rd_fill_poison: u8 = 0xA5;

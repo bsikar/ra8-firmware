@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_api");
+const mocks = @import("ra8_test_mocks");
 const fw_core = @import("fw_core");
 
 const error_sink_cap: usize = 128;
@@ -36,54 +36,54 @@ fn expectCapture(expected: []const u8) !void {
 }
 
 fn bindCapture() void {
-    c.ra8_fake_mmap_reset();
-    c.ra8_log_set_byte_sink(captureByte, &capture);
-    c.ra8_log_init();
+    mocks.ra8_fake_mmap_reset();
+    fw_core.log.setByteSink(captureByte, &capture);
+    fw_core.log.init();
 }
 
 test "g_ra8_error_sink_log is bound and stateless" {
-    try std.testing.expect(fw_core.error_interface.g_ra8_error_sink_log.report != null);
-    try std.testing.expect(fw_core.error_interface.g_ra8_error_sink_log.ctx == null);
+    try std.testing.expect(fw_core.error_interface.logSink().report != null);
+    try std.testing.expect(fw_core.error_interface.logSink().ctx == null);
 }
 
 test "sink renders a report as an ERROR line" {
     bindCapture();
-    defer c.ra8_log_set_byte_sink(null, null);
+    defer fw_core.log.setByteSink(null, null);
     captureReset();
 
-    fw_core.error_interface.g_ra8_error_sink_log.report.?(
-        fw_core.error_interface.g_ra8_error_sink_log.ctx,
+    fw_core.error_interface.logSink().report.?(
+        fw_core.error_interface.logSink().ctx,
         "UNIT",
         "degraded sensor",
-        c.timeout,
+        fw_core.err.timeout,
     );
     try expectCapture("[UNIT] ERROR: degraded sensor=264\r\n");
 }
 
 test "sink substitutes a NULL tag and message" {
     bindCapture();
-    defer c.ra8_log_set_byte_sink(null, null);
+    defer fw_core.log.setByteSink(null, null);
     captureReset();
 
-    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, null, null, c.null_ptr);
+    fw_core.error_interface.logSink().report.?(null, null, null, fw_core.err.null_ptr);
     try expectCapture("[ERR_SINK] ERROR: (no message)=1284\r\n");
 }
 
 test "sink substitutes only the NULL argument" {
     bindCapture();
-    defer c.ra8_log_set_byte_sink(null, null);
+    defer fw_core.log.setByteSink(null, null);
     captureReset();
 
-    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "RETRY", null, c.timeout);
+    fw_core.error_interface.logSink().report.?(null, "RETRY", null, fw_core.err.timeout);
     try expectCapture("[RETRY] ERROR: (no message)=264\r\n");
 }
 
 test "sink drops a report when no backend sink is installed" {
     bindCapture();
-    c.ra8_log_set_byte_sink(null, null);
+    fw_core.log.setByteSink(null, null);
     captureReset();
 
-    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "UNIT", "crc mismatch", c.crc_mismatch);
+    fw_core.error_interface.logSink().report.?(null, "UNIT", "crc mismatch", fw_core.err.crc_mismatch);
 
     try std.testing.expectEqual(@as(u32, 0), capture.len);
     try std.testing.expectEqual(@as(u32, 0), capture.dropped);

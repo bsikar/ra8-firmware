@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_api");
 const fw_core = @import("fw_core");
 
 const time_if_ticks_short: u32 = 3;
@@ -14,42 +13,42 @@ var ctx_sentinel: u32 = time_if_ctx_sentinel;
 
 fn advanceTicks(n: u32) void {
     for (0..n) |_| {
-        c.ra8_time_on_tick();
+        fw_core.time.onTick();
     }
 }
 
 test "g_ra8_time_interface_systick is defined and populated" {
-    try std.testing.expect(@intFromPtr(&fw_core.time_interface.g_ra8_time_interface_systick) != 0);
-    try std.testing.expect(fw_core.time_interface.g_ra8_time_interface_systick.now_ms != null);
-    try std.testing.expect(fw_core.time_interface.g_ra8_time_interface_systick.delay_ms != null);
-    try std.testing.expect(fw_core.time_interface.g_ra8_time_interface_systick.ctx == null);
+    try std.testing.expect(@intFromPtr(fw_core.time_interface.systick()) != 0);
+    try std.testing.expect(fw_core.time_interface.systick().now_ms != null);
+    try std.testing.expect(fw_core.time_interface.systick().delay_ms != null);
+    try std.testing.expect(fw_core.time_interface.systick().ctx == null);
 }
 
 test "now_ms tracks the SysTick counter" {
-    const before = fw_core.time_interface.g_ra8_time_interface_systick.now_ms.?(fw_core.time_interface.g_ra8_time_interface_systick.ctx);
+    const before = fw_core.time_interface.systick().now_ms.?(fw_core.time_interface.systick().ctx);
     advanceTicks(time_if_ticks_short);
-    const after = fw_core.time_interface.g_ra8_time_interface_systick.now_ms.?(fw_core.time_interface.g_ra8_time_interface_systick.ctx);
+    const after = fw_core.time_interface.systick().now_ms.?(fw_core.time_interface.systick().ctx);
     try std.testing.expectEqual(time_if_ticks_short, after -% before);
 }
 
 test "now_ms agrees with ra8_time_ms" {
-    try std.testing.expectEqual(c.ra8_time_ms(), fw_core.time_interface.g_ra8_time_interface_systick.now_ms.?(null));
+    try std.testing.expectEqual(fw_core.time.ms(), fw_core.time_interface.systick().now_ms.?(null));
     advanceTicks(time_if_ticks_long);
-    try std.testing.expectEqual(c.ra8_time_ms(), fw_core.time_interface.g_ra8_time_interface_systick.now_ms.?(null));
+    try std.testing.expectEqual(fw_core.time.ms(), fw_core.time_interface.systick().now_ms.?(null));
 }
 
 test "forwarders ignore the ctx argument" {
-    const with_null = fw_core.time_interface.g_ra8_time_interface_systick.now_ms.?(null);
-    const with_ptr = fw_core.time_interface.g_ra8_time_interface_systick.now_ms.?(&ctx_sentinel);
+    const with_null = fw_core.time_interface.systick().now_ms.?(null);
+    const with_ptr = fw_core.time_interface.systick().now_ms.?(&ctx_sentinel);
     try std.testing.expectEqual(with_null, with_ptr);
     try std.testing.expectEqual(time_if_ctx_sentinel, ctx_sentinel);
 }
 
 test "delay_ms(0) returns without moving the counter" {
-    const before = c.ra8_time_ms();
-    fw_core.time_interface.g_ra8_time_interface_systick.delay_ms.?(
-        fw_core.time_interface.g_ra8_time_interface_systick.ctx,
+    const before = fw_core.time.ms();
+    fw_core.time_interface.systick().delay_ms.?(
+        fw_core.time_interface.systick().ctx,
         time_if_delay_zero,
     );
-    try std.testing.expectEqual(before, c.ra8_time_ms());
+    try std.testing.expectEqual(before, fw_core.time.ms());
 }

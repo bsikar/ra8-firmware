@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 
 const bpb_off_bytes_per_sec: usize = 11;
 const bpb_off_sec_per_clus: usize = 13;

@@ -4,7 +4,7 @@
 //! exFAT files past 4 GiB: write, read, seek, truncate across the line.
 
 const std = @import("std");
-const c = @import("storage_api");
+const c = @import("fs_test_bridge.zig");
 const sp_util = @import("fs_sparse_backend_test_util.zig").forC(c);
 
 const lf_disk_blocks: u64 = 12582912;
