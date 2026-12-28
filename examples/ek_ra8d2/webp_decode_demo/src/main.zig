@@ -3,14 +3,14 @@
 const board = @import("ra8_board");
 const fw_webp = @import("fw_webp");
 
-const k_baud: u32 = 115200;
-const k_dim: u32 = 8;
-const k_bpp: u32 = 4;
-const k_stride: usize = k_dim * k_bpp;
-const k_fb_bytes: usize = k_dim * k_stride;
-const k_scratch_bytes: usize = 256 * 1024;
-const k_probe_r: u8 = 32;
-const k_probe_a: u8 = 255;
+const baud: u32 = 115200;
+const dim: u32 = 8;
+const bpp: u32 = 4;
+const stride: usize = dim * bpp;
+const fb_bytes: usize = dim * stride;
+const scratch_bytes: usize = 256 * 1024;
+const probe_r: u8 = 32;
+const probe_a: u8 = 255;
 const k_ra8_ok: u16 = 0;
 
 const Ra8Err = u16;
@@ -24,30 +24,30 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 
-const k_webp_lossless = [_]u8{
+const webp_lossless = [_]u8{
     0x52, 0x49, 0x46, 0x46, 0x2C, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56,
     0x50, 0x38, 0x4C, 0x1F, 0x00, 0x00, 0x00, 0x2F, 0x07, 0xC0, 0x01, 0x00, 0xCD,
     0x65, 0x44, 0xFF, 0x63, 0x17, 0x85, 0x28, 0x78, 0xFF, 0x03, 0x42, 0x02, 0xC2,
     0x14, 0xFF, 0x77, 0x6A, 0x0E, 0x0C, 0x48, 0xC4, 0x04, 0x80, 0xAD, 0x0D, 0x00,
 };
 
-var s_scratch: [k_scratch_bytes]u8 align(16) = @splat(0);
-var s_fb: [k_fb_bytes]u8 align(16) = @splat(0);
+var scratch: [scratch_bytes]u8 align(16) = @splat(0);
+var fb: [fb_bytes]u8 align(16) = @splat(0);
 
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
 }
 
 fn decodeOk() bool {
-    var arena = fw_webp.Scratch{ .base = &s_scratch, .cap = s_scratch.len };
-    const dims = fw_webp.decodeRgba(&k_webp_lossless, &arena, &s_fb, k_stride) catch return false;
-    if (dims.width != k_dim or dims.height != k_dim) return false;
-    const off = k_stride + k_bpp;
-    return s_fb[off + 0] == k_probe_r and s_fb[off + 1] == k_probe_r and s_fb[off + 2] == k_probe_r and s_fb[off + 3] == k_probe_a;
+    var arena = fw_webp.Scratch{ .base = &scratch, .cap = scratch.len };
+    const dims = fw_webp.decodeRgba(&webp_lossless, &arena, &fb, stride) catch return false;
+    if (dims.width != dim or dims.height != dim) return false;
+    const off = stride + bpp;
+    return fb[off + 0] == probe_r and fb[off + 1] == probe_r and fb[off + 2] == probe_r and fb[off + 3] == probe_a;
 }
 
 pub fn main() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_baud };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = baud };
     var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     const banner = if (decodeOk()) "webp: PASS 8x8\r\n" else "webp: FAIL\r\n";

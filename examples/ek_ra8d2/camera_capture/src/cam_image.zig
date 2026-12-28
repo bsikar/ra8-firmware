@@ -4,12 +4,12 @@
 //! UYVY-to-RGB888 conversion and 0/90/180/270 SDRAM image production.
 //! [Ring 6 / APP] {World: S}
 
-pub const k_cam_image_width_px: u32 = 640;
-pub const k_cam_image_height_px: u32 = 480;
-pub const k_cam_uyvy_frame_bytes: u32 = 614400;
-pub const k_cam_rgb_bytes_per_px: u32 = 3;
-pub const k_cam_rgb_frame_bytes: u32 = 921600;
-pub const k_cam_image_cache_line_bytes: u32 = 32;
+pub const cam_image_width_px: u32 = 640;
+pub const cam_image_height_px: u32 = 480;
+pub const cam_uyvy_frame_bytes: u32 = 614400;
+pub const cam_rgb_bytes_per_px: u32 = 3;
+pub const cam_rgb_frame_bytes: u32 = 921600;
+pub const cam_image_cache_line_bytes: u32 = 32;
 
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
@@ -34,11 +34,11 @@ const CamRgb = struct {
     blue: u8,
 };
 
-pub export var g_cam_rgb_0: [k_cam_rgb_frame_bytes]u8 align(k_cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
-pub export var g_cam_rgb_90: [k_cam_rgb_frame_bytes]u8 align(k_cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
-pub export var g_cam_rgb_180: [k_cam_rgb_frame_bytes]u8 align(k_cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
-pub export var g_cam_rgb_270: [k_cam_rgb_frame_bytes]u8 align(k_cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
-pub export const g_cam_rgb_frame_bytes: u32 = k_cam_rgb_frame_bytes;
+pub export var g_cam_rgb_0: [cam_rgb_frame_bytes]u8 align(cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
+pub export var g_cam_rgb_90: [cam_rgb_frame_bytes]u8 align(cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
+pub export var g_cam_rgb_180: [cam_rgb_frame_bytes]u8 align(cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
+pub export var g_cam_rgb_270: [cam_rgb_frame_bytes]u8 align(cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
+pub export const g_cam_rgb_frame_bytes: u32 = cam_rgb_frame_bytes;
 
 fn clamp(component: i32) u8 {
     if (component < 0) return 0;
@@ -59,9 +59,9 @@ fn ycbcrToRgb(y: u8, cb: u8, cr: u8) CamRgb {
 }
 
 fn scatter(x: u32, y: u32, rgb: CamRgb) void {
-    const w = k_cam_image_width_px;
-    const h = k_cam_image_height_px;
-    const bpp = k_cam_rgb_bytes_per_px;
+    const w = cam_image_width_px;
+    const h = cam_image_height_px;
+    const bpp = cam_rgb_bytes_per_px;
     const idx0 = ((y * w) + x) * bpp;
     const idx90 = ((x * h) + (h - 1 - y)) * bpp;
     const idx180 = (((h - 1 - y) * w) + (w - 1 - x)) * bpp;
@@ -80,8 +80,8 @@ fn scatter(x: u32, y: u32, rgb: CamRgb) void {
 }
 
 fn convert(uyvy: [*]const u8) void {
-    const w = k_cam_image_width_px;
-    const h = k_cam_image_height_px;
+    const w = cam_image_width_px;
+    const h = cam_image_height_px;
     var y: u32 = 0;
     while (y < h) : (y += 1) {
         var x: u32 = 0;
@@ -98,18 +98,18 @@ fn convert(uyvy: [*]const u8) void {
 }
 
 fn cleanOutputs() u16 {
-    const e0 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_0, k_cam_rgb_frame_bytes);
+    const e0 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_0, cam_rgb_frame_bytes);
     if (e0 != k_ra8_ok) return e0;
-    const e90 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_90, k_cam_rgb_frame_bytes);
+    const e90 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_90, cam_rgb_frame_bytes);
     if (e90 != k_ra8_ok) return e90;
-    const e180 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_180, k_cam_rgb_frame_bytes);
+    const e180 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_180, cam_rgb_frame_bytes);
     if (e180 != k_ra8_ok) return e180;
-    return hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_270, k_cam_rgb_frame_bytes);
+    return hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_270, cam_rgb_frame_bytes);
 }
 
 pub fn cam_image_generate(uyvy_opt: ?[*]const u8, source_bytes: u32) callconv(.c) u16 {
     const uyvy = uyvy_opt orelse return k_ra8_err_null_ptr;
-    if (source_bytes != k_cam_uyvy_frame_bytes) return k_ra8_err_invalid_arg;
+    if (source_bytes != cam_uyvy_frame_bytes) return k_ra8_err_invalid_arg;
     convert(uyvy);
     return cleanOutputs();
 }

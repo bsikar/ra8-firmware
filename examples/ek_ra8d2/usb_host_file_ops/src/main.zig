@@ -8,6 +8,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const fs = @import("fw_fs");
 const steps = @import("usb_host_file_ops_steps.zig");
+const usb_api = @import("example_helpers").usb_api;
 
 const Ra8UsbHmscDevice = extern struct {
     device_address: u8 = 0,
@@ -35,10 +36,6 @@ const fileops_pin_fs_vbus: u16 = 0x0407;
 const fileops_pin_fs_vbusen: u16 = 0x0500;
 const fileops_pin_fs_dp: u16 = 0x080E;
 const fileops_pin_fs_dm: u16 = 0x080F;
-
-extern fn ra8_usb_hmsc_init(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_hmsc_close() callconv(.c) u16;
-extern fn ra8_usb_hmsc_enumerate(out_device: *Ra8UsbHmscDevice) callconv(.c) u16;
 
 fn panicHalt() noreturn {
     while (true) {
@@ -95,21 +92,21 @@ fn runLadder(speed: u8) u16 {
     if (err != k_ra8_ok) return err;
     err = steps.print("\r\n");
     if (err != k_ra8_ok) return err;
-    err = ra8_usb_hmsc_init(speed);
+    err = usb_api.ra8_usb_hmsc_init(speed);
     if (err != k_ra8_ok) {
         _ = steps.printFail("host init", err);
         return err;
     }
 
     var device = Ra8UsbHmscDevice{};
-    err = ra8_usb_hmsc_enumerate(&device);
+    err = usb_api.ra8_usb_hmsc_enumerate(@ptrCast(&device));
     if (err != k_ra8_ok) {
-        _ = ra8_usb_hmsc_close();
+        _ = usb_api.ra8_usb_hmsc_close();
         return err;
     }
     err = printAttach(&device, speed);
     if (err != k_ra8_ok) {
-        _ = ra8_usb_hmsc_close();
+        _ = usb_api.ra8_usb_hmsc_close();
         return err;
     }
 
@@ -117,12 +114,12 @@ fn runLadder(speed: u8) u16 {
     err = steps.mountVolume(&mount);
     if (err != k_ra8_ok) {
         steps.probeLayout();
-        _ = ra8_usb_hmsc_close();
+        _ = usb_api.ra8_usb_hmsc_close();
         return err;
     }
 
     const mounted = mount orelse {
-        _ = ra8_usb_hmsc_close();
+        _ = usb_api.ra8_usb_hmsc_close();
         return core.err.invalid_state;
     };
     err = steps.suiteCreate(mounted);
@@ -131,7 +128,7 @@ fn runLadder(speed: u8) u16 {
     }
     _ = fs.abi.ra8_fs_unmount(mount);
     if (err != k_ra8_ok) {
-        _ = ra8_usb_hmsc_close();
+        _ = usb_api.ra8_usb_hmsc_close();
         return err;
     }
 

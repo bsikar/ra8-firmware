@@ -4,6 +4,7 @@
 //! fw_rtos + ra8_usb_core Mass-Storage RAM-disk for EK-RA8D2 (USB-FS).
 
 const core = @import("fw_core");
+const example_helpers = @import("example_helpers");
 const usb_rt = @import("ra8_usb_core_runtime");
 const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
@@ -171,17 +172,16 @@ const UX_FALSE: u32 = 0;
 const UX_SLAVE_CLASS_STORAGE_MEDIA_FAT_DISK: u32 = 0;
 const UX_SLAVE_CLASS_STORAGE_MEDIA_IS_REMOVABLE: u32 = 256;
 
-const k_scsi_sense_illegal_request: u32 = 0x05;
-const k_scsi_asc_lba_out_of_range: u32 = 0x21;
-const k_scsi_ascq_none: u32 = 0x00;
+const scsi_sense_illegal_request: u32 = 0x05;
+const scsi_asc_lba_out_of_range: u32 = 0x21;
+const scsi_ascq_none: u32 = 0x00;
 
-const k_demo_thread_stack: u32 = 4096;
-const k_demo_usbx_pool_bytes: u32 = 32768;
-const k_demo_block_size: usize = 512;
-const k_demo_block_count: usize = 1024;
-const k_demo_idle_ticks: u32 = 50;
+const demo_thread_stack: u32 = 4096;
+const demo_usbx_pool_bytes: u32 = 32768;
+const demo_block_size: usize = 512;
+const demo_block_count: usize = 1024;
+const demo_idle_ticks: u32 = 50;
 
-extern fn _tx_timer_interrupt() callconv(.c) void;
 const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 fn ux_device_port_stack_ops_with_dcd() ?*const anyopaque {
     return @ptrCast(ux_dcd.ux_device_port_stack_ops_with_dcd());
@@ -189,50 +189,35 @@ fn ux_device_port_stack_ops_with_dcd() ?*const anyopaque {
 fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
     return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
 }
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
-extern fn _txe_thread_create(
-    thread_ptr: *TxThread,
-    name_ptr: [*:0]u8,
-    entry_function: ?*const fn (u32) callconv(.c) void,
-    entry_input: u32,
-    stack_start: ?*anyopaque,
-    stack_size: u32,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    auto_start: u32,
-    thread_control_block_size: u32,
-) callconv(.c) u32;
 
 pub export fn SysTick_Handler() callconv(.c) void {
     core.time.onTick();
-    _tx_timer_interrupt();
+    example_helpers.usb_api._tx_timer_interrupt();
     ux_dcd_ra8_usb_irq_reenable();
 }
 
-const s_msc_driver = Ra8UsbDeviceClassDriver{
+const msc_driver_val = Ra8UsbDeviceClassDriver{
     .name = "ux_slave_class_storage",
     .entry = _ux_device_class_storage_entry,
 };
 
-var s_demo_thread = TxThread{};
-var s_demo_stack: [k_demo_thread_stack]u8 align(8) = @splat(0);
-var s_usbx_pool: [k_demo_usbx_pool_bytes]u8 align(8) = @splat(0);
-var s_ramdisk: [k_demo_block_count * k_demo_block_size]u8 = @splat(0);
+var demo_thread = TxThread{};
+var demo_stack: [demo_thread_stack]u8 align(8) = @splat(0);
+var usbx_pool: [demo_usbx_pool_bytes]u8 align(8) = @splat(0);
+var ramdisk: [demo_block_count * demo_block_size]u8 = @splat(0);
 
-var s_msc_vendor_id = "RA8D2   ".*;
-var s_msc_product_id = "USBX RAM Disk   ".*;
-var s_msc_product_rev = "0001".*;
+var msc_vendor_id = "RA8D2   ".*;
+var msc_product_id = "USBX RAM Disk   ".*;
+var msc_product_rev = "0001".*;
 
-var s_device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-var s_string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
-var s_language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
-var s_device_framework_len: u32 = 0;
-var s_string_framework_len: u32 = 0;
-var s_language_id_framework_len: u32 = 0;
+var device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var device_framework_len: u32 = 0;
+var string_framework_len: u32 = 0;
+var language_id_framework_len: u32 = 0;
 
-const k_demo_usb_device = Ra8UsbDescDevice{
+const demo_usb_device = Ra8UsbDescDevice{
     .vid = 0x1209,
     .pid = 0x000B,
     .bcd_device = 0x0100,
@@ -245,7 +230,7 @@ const k_demo_usb_device = Ra8UsbDescDevice{
     .remote_wakeup = false,
 };
 
-const k_demo_usb_msc = Ra8UsbDescMsc{
+const demo_usb_msc = Ra8UsbDescMsc{
     .in_ep = 0x81,
     .out_ep = 0x02,
     .data_bytes = 64,
@@ -258,26 +243,26 @@ fn senseStatus(key: u32, asc: u32, ascq: u32) u32 {
 fn demoUsbBuildFrameworks() u16 {
     const functions = [_]Ra8UsbClass{.{
         .kind = k_ra8_usb_class_msc,
-        .payload = .{ .msc = k_demo_usb_msc },
+        .payload = .{ .msc = demo_usb_msc },
     }};
     const cfg = Ra8UsbDeviceCfg{
-        .desc = &k_demo_usb_device,
+        .desc = &demo_usb_device,
         .classes = &functions,
         .class_count = 1,
     };
     var fw = Ra8UsbDeviceFrameworks{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
     };
     const err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != k_ra8_ok) return err;
-    s_device_framework_len = fw.device_len;
-    s_string_framework_len = fw.strings_len;
-    s_language_id_framework_len = fw.langid_len;
+    device_framework_len = fw.device_len;
+    string_framework_len = fw.strings_len;
+    language_id_framework_len = fw.langid_len;
     return k_ra8_ok;
 }
 
@@ -291,13 +276,13 @@ fn demoMscRead(
 ) callconv(.c) u32 {
     _ = storage;
     _ = lun;
-    if (@as(u64, lba) + @as(u64, number_blocks) > k_demo_block_count) {
-        media_status.* = senseStatus(k_scsi_sense_illegal_request, k_scsi_asc_lba_out_of_range, k_scsi_ascq_none);
+    if (@as(u64, lba) + @as(u64, number_blocks) > demo_block_count) {
+        media_status.* = senseStatus(scsi_sense_illegal_request, scsi_asc_lba_out_of_range, scsi_ascq_none);
         return UX_ERROR;
     }
-    const off: usize = @as(usize, lba) * k_demo_block_size;
-    const len: usize = @as(usize, number_blocks) * k_demo_block_size;
-    @memcpy(data_pointer[0..len], s_ramdisk[off..][0..len]);
+    const off: usize = @as(usize, lba) * demo_block_size;
+    const len: usize = @as(usize, number_blocks) * demo_block_size;
+    @memcpy(data_pointer[0..len], ramdisk[off..][0..len]);
     media_status.* = 0;
     _ = board.leds.toggle(k_ra8_board_led1);
     return UX_SUCCESS;
@@ -313,13 +298,13 @@ fn demoMscWrite(
 ) callconv(.c) u32 {
     _ = storage;
     _ = lun;
-    if (@as(u64, lba) + @as(u64, number_blocks) > k_demo_block_count) {
-        media_status.* = senseStatus(k_scsi_sense_illegal_request, k_scsi_asc_lba_out_of_range, k_scsi_ascq_none);
+    if (@as(u64, lba) + @as(u64, number_blocks) > demo_block_count) {
+        media_status.* = senseStatus(scsi_sense_illegal_request, scsi_asc_lba_out_of_range, scsi_ascq_none);
         return UX_ERROR;
     }
-    const off: usize = @as(usize, lba) * k_demo_block_size;
-    const len: usize = @as(usize, number_blocks) * k_demo_block_size;
-    @memcpy(s_ramdisk[off..][0..len], data_pointer[0..len]);
+    const off: usize = @as(usize, lba) * demo_block_size;
+    const len: usize = @as(usize, number_blocks) * demo_block_size;
+    @memcpy(ramdisk[off..][0..len], data_pointer[0..len]);
     media_status.* = 0;
     _ = board.leds.toggle(k_ra8_board_led1);
     return UX_SUCCESS;
@@ -339,8 +324,8 @@ fn demoUsbOpen() u16 {
     var msc_params = UxSlaveClassStorageParameter{
         .number_lun = 1,
         .lun = .{ .{
-            .last_lba = k_demo_block_count - 1,
-            .block_length = k_demo_block_size,
+            .last_lba = demo_block_count - 1,
+            .block_length = demo_block_size,
             .media_type = UX_SLAVE_CLASS_STORAGE_MEDIA_FAT_DISK,
             .removable_flag = UX_SLAVE_CLASS_STORAGE_MEDIA_IS_REMOVABLE,
             .read_only_flag = UX_FALSE,
@@ -348,31 +333,31 @@ fn demoUsbOpen() u16 {
             .media_write = demoMscWrite,
             .media_status = demoMscStatus,
         }, .{} },
-        .vendor_id = &s_msc_vendor_id,
-        .product_id = &s_msc_product_id,
-        .product_rev = &s_msc_product_rev,
+        .vendor_id = &msc_vendor_id,
+        .product_id = &msc_product_id,
+        .product_rev = &msc_product_rev,
     };
     var fw = Ra8UsbDeviceFrameworks{
-        .device = &s_device_framework_fs,
-        .device_cap = s_device_framework_fs.len,
-        .device_len = s_device_framework_len,
-        .strings = &s_string_framework,
-        .strings_cap = s_string_framework.len,
-        .strings_len = s_string_framework_len,
-        .langid = &s_language_id_framework,
-        .langid_cap = s_language_id_framework.len,
-        .langid_len = s_language_id_framework_len,
+        .device = &device_framework_fs,
+        .device_cap = device_framework_fs.len,
+        .device_len = device_framework_len,
+        .strings = &string_framework,
+        .strings_cap = string_framework.len,
+        .strings_len = string_framework_len,
+        .langid = &language_id_framework,
+        .langid_cap = language_id_framework.len,
+        .langid_len = language_id_framework_len,
     };
     const cfg = Ra8UsbDeviceOpenCfg{
         .port = k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = k_demo_usbx_pool_bytes,
-        .pool = &s_usbx_pool,
+        .pool_bytes = demo_usbx_pool_bytes,
+        .pool = &usbx_pool,
         .device_cfg = null,
         .frameworks = &fw,
         .ops = ux_device_port_stack_ops_with_dcd(),
-        .class_driver = &s_msc_driver,
+        .class_driver = &msc_driver_val,
         .class_param = &msc_params,
     };
     return usb_pal.abi.ra8_usb_device_open(&cfg);
@@ -383,20 +368,20 @@ fn demoWorker(arg: u32) callconv(.c) void {
     if (demoUsbOpen() != k_ra8_ok) return;
     if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
     while (true) {
-        _ = _tx_thread_sleep(k_demo_idle_ticks);
+        _ = example_helpers.usb_api._tx_thread_sleep(demo_idle_ticks);
     }
 }
 
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     var thread_name = "usb_msc_device".*;
     _ = first_unused_memory;
-    _ = _txe_thread_create(
-        &s_demo_thread,
+    _ = example_helpers.usb_api._txe_thread_create(
+        &demo_thread,
         &thread_name,
         demoWorker,
         0,
-        &s_demo_stack,
-        k_demo_thread_stack,
+        &demo_stack,
+        demo_thread_stack,
         8,
         8,
         TX_NO_TIME_SLICE,
@@ -418,5 +403,5 @@ pub fn main() void {
     if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) demoPanicHalt();
     if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) demoPanicHalt();
     hal.isr.enableGlobals();
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
 }

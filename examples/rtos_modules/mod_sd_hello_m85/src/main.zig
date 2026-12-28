@@ -15,6 +15,8 @@
 //! throughout; fw_fs is the existing C library.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const card = @import("card.zig");
 const verify = @import("verify.zig");
 const rtos = @import("fw_rtos");
@@ -46,15 +48,9 @@ const Lengths = struct { hello: usize, fault: usize };
 
 var stack: [stack_bytes]u8 align(8) = undefined;
 
-extern fn ra8_cgc_init() u16;
-extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
-extern fn ra8_board_uart_console_init(baud: u32) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
-extern fn ra8_board_uart_console_flush() u16;
-
 fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.abi.ra8_board_uart_console_write(line.ptr, line.len);
+    _ = board.abi.ra8_board_uart_console_flush();
 }
 
 fn fail(err: anyerror) void {
@@ -118,10 +114,10 @@ fn park() noreturn {
 }
 
 pub fn main() void {
-    if (ra8_cgc_init() != 0) park();
+    if (hal.abi.ra8_cgc_init() != 0) park();
     var cpu_hz: u32 = 1_000_000_000;
-    if (ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
-    _ = ra8_board_uart_console_init(baud);
+    if (hal.abi.ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
+    _ = board.abi.ra8_board_uart_console_init(baud);
     loaded = admit();
     module.init() catch park();
     _ = module.kernel.createThread(.{

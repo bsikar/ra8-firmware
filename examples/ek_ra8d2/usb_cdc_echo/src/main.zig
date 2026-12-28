@@ -68,8 +68,6 @@ const Ra8UsbCdcLineCoding = extern struct {
     data_bits: u8 = 0,
 };
 
-extern fn ra8_usb_cdc_init(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) u16;
 extern fn ra8_usb_cdc_send(data: [*]const u8, len: u16) callconv(.c) u16;
 extern fn ra8_usb_cdc_recv(out_buf: [*]u8, inout_len: *u16) callconv(.c) u16;
 extern fn ra8_usb_cdc_handle_setup(setup: *const Ra8UsbSetup) callconv(.c) u16;
@@ -259,8 +257,8 @@ pub fn main() void {
     core.log.init();
     core.log.emitInfo("USBCDC", "usb_cdc_echo boot, CGC PLL2 enable OK");
     hal.isr.enableGlobals();
-    if (ra8_usb_cdc_init(k_ra8_usb_speed_fs) != k_ra8_ok) demoPanicHalt();
-    if (ra8_usb_cdc_attach(true) != k_ra8_ok) demoPanicHalt();
+    if (hal.usb.cdc.init(k_ra8_usb_speed_fs) != k_ra8_ok) demoPanicHalt();
+    if (hal.usb.cdc.attach(true) != k_ra8_ok) demoPanicHalt();
     for (0..demo_poll_budget) |_| {
         demoPollOnce();
     }

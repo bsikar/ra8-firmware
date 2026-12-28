@@ -6,12 +6,16 @@
 //! ra8_display_pal, and fw_gfx).
 
 const std = @import("std");
+const hal = @import("ra8_hal");
+const board = @import("ra8_board");
+const core = @import("fw_core");
 const fw_gfx = @import("fw_gfx");
 const display_pal = @import("ra8_display_pal");
 const camera = @import("fw_camera");
 const ov5640 = @import("fw_ov5640");
 const effects = @import("effects.zig");
 const booth = @import("booth_state.zig");
+const cam_types = @import("example_helpers").c6_cam_types;
 
 pub const panic = std.debug.no_panic;
 
@@ -25,35 +29,35 @@ const k_ra8_board_led_red: u8 = 2;
 const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_board_bringup_led3: u32 = 4;
 
-const k_disp_w: u16 = 1024;
-const k_disp_h: u16 = 600;
-const k_disp_pixfmt_rgb565: u8 = 0;
-const k_gfx_fmt_rgb565: u8 = 2;
-const k_refresh_fast: u8 = 0;
+const disp_w: u16 = 1024;
+const disp_h: u16 = 600;
+const disp_pixfmt_rgb565: u8 = 0;
+const gfx_fmt_rgb565: u8 = 2;
+const refresh_fast: u8 = 0;
 
-const k_preview_x: usize = 192;
-const k_preview_y: usize = 84;
-const k_preview_w: u16 = 640;
-const k_preview_h: u16 = 480;
+const preview_x: usize = 192;
+const preview_y: usize = 84;
+const preview_w: u16 = 640;
+const preview_h: u16 = 480;
 
-const k_jpeg_w: u16 = 320;
-const k_jpeg_h: u16 = 240;
-const k_jpeg_quality: u8 = 75;
-const k_jpeg_ws_bytes: usize = @as(usize, k_jpeg_w) * @as(usize, k_jpeg_h) * 3;
-const k_jpeg_out_cap: usize = 96 * 1024;
+const jpeg_w: u16 = 320;
+const jpeg_h: u16 = 240;
+const jpeg_quality: u8 = 75;
+const jpeg_ws_bytes: usize = @as(usize, jpeg_w) * @as(usize, jpeg_h) * 3;
+const jpeg_out_cap: usize = 96 * 1024;
 
-const k_cam_xclk_hz: u32 = 24_000_000;
-const k_cam_line_bytes: u16 = 1280;
-const k_cam_bpp: u8 = 2;
-const k_cam_poll_ms: u32 = 5;
-const k_cam_poll_tries: u32 = 800;
-const k_frame_delay_ms: u32 = 33;
+const cam_xclk_hz: u32 = 24_000_000;
+const cam_line_bytes: u16 = 1280;
+const cam_bpp: u8 = 2;
+const cam_poll_ms: u32 = 5;
+const cam_poll_tries: u32 = 800;
+const frame_delay_ms: u32 = 33;
 
-const k_color_bg: u32 = 0x0014_1820;
-const k_color_hdr: u32 = 0x0022_2A36;
-const k_color_fg: u32 = 0x00F4_F6FA;
-const k_color_accent: u32 = 0x003B_82F6;
-const k_color_rec: u32 = 0x00E1_1D48;
+const color_bg: u32 = 0x0014_1820;
+const color_hdr: u32 = 0x0022_2A36;
+const color_fg: u32 = 0x00F4_F6FA;
+const color_accent: u32 = 0x003B_82F6;
+const color_rec: u32 = 0x00E1_1D48;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
@@ -138,89 +142,71 @@ const DisplayCfg = extern struct {
 const GfxSurface = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u16 = 0, stride_bytes: u32 = 0, fmt: u8 = 0 };
 const GfxFont = extern struct { glyph_data: ?[*]const u8 = null, glyph_width: u8 = 0, glyph_height: u8 = 0, bytes_per_glyph: u8 = 0, first_codepoint: u8 = 0, last_codepoint: u8 = 0 };
 
-const k_display_backend_lcd_ra8_glcdc = display_pal.backend_lcd_ra8_glcdc;
+const display_backend_lcd_ra8_glcdc_val = display_pal.backend_lcd_ra8_glcdc;
 const fw_gfx_font_8x16 = fw_gfx.font.font_8x16;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_sdramc_init() callconv(.c) u16;
-extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-extern fn ra8_board_sw_init(sw: u8) callconv(.c) u16;
-extern fn ra8_board_sw_read(sw: u8, out_pressed: *u8) callconv(.c) u16;
-extern fn ra8_board_touch_open(cfg: *const TouchCfg) callconv(.c) u16;
-extern fn ra8_touch_read(pts: *TouchPt, max_cnt: u8, got_cnt: *u8) callconv(.c) u16;
-extern fn ra8_board_camera_xclk_start(freq: u32) callconv(.c) u16;
-extern fn ra8_board_camera_select_parallel() callconv(.c) u16;
-extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u16;
-extern fn ra8_board_camera_reset() callconv(.c) u16;
-extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, ms: u32) callconv(.c) void;
-extern fn ra8_board_camera_i2c_ops(out: *I2cBusOps) callconv(.c) u16;
-extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u16;
-extern fn ra8_pin_validator_release(pin: u16) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn fw_camera_source_ceu_init(src: *CamSource, st: *CamCeuState, cfg: *const CamCeuCfg) callconv(.c) u16;
 
-var s_fb_pixels: [@as(usize, k_disp_w) * @as(usize, k_disp_h)]u16 align(64) linksection(".sdram_data") = undefined;
-var s_cam_raw: [effects.k_uyvy_frame_bytes]u8 align(32) linksection(".sdram_data") = undefined;
-var s_cam_fx: [effects.k_uyvy_frame_bytes]u8 align(32) linksection(".sdram_data") = undefined;
-var s_jpeg_ws: [k_jpeg_ws_bytes]u8 align(32) linksection(".sdram_data") = undefined;
-var s_jpeg_out: [k_jpeg_out_cap]u8 align(32) linksection(".sdram_data") = undefined;
+var fb_pixels: [@as(usize, disp_w) * @as(usize, disp_h)]u16 align(64) linksection(".sdram_data") = undefined;
+var cam_raw: [effects.uyvy_frame_bytes]u8 align(32) linksection(".sdram_data") = undefined;
+var cam_fx: [effects.uyvy_frame_bytes]u8 align(32) linksection(".sdram_data") = undefined;
+var jpeg_ws: [jpeg_ws_bytes]u8 align(32) linksection(".sdram_data") = undefined;
+var jpeg_out: [jpeg_out_cap]u8 align(32) linksection(".sdram_data") = undefined;
 
-var s_display: ?*DisplayHandle = null;
-var s_fb: DisplayFb = .{};
-var s_sensor: Ov5640Dev = .{};
-var s_i2c_ctx: Ov5640I2cCtx = .{};
-var s_cam_src: CamSource = .{};
-var s_cam_state: CamCeuState = .{};
-var s_jpeg_codec: CamCodec = .{};
-var s_jpeg_state: JpegSwState = .{};
-var s_jpeg_ready: bool = false;
-var s_booth: booth.BoothState = .{};
-var s_panel_timing: GlcdcTiming = .{};
-var s_prev_sw1: u8 = 0;
-var s_prev_sw2: u8 = 0;
+var display: ?*DisplayHandle = null;
+var fb: DisplayFb = .{};
+var sensor: Ov5640Dev = .{};
+var i2c_ctx: Ov5640I2cCtx = .{};
+var cam_src: CamSource = .{};
+var cam_state: CamCeuState = .{};
+var jpeg_codec: CamCodec = .{};
+var jpeg_state: JpegSwState = .{};
+var jpeg_ready: bool = false;
+var booth_val: booth.BoothState = .{};
+var panel_timing_val: GlcdcTiming = .{};
+var prev_sw1: u8 = 0;
+var prev_sw2: u8 = 0;
 
 fn puts(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn initPanel() bool {
-    if (ra8_sdramc_init() != k_ra8_ok) return false;
+    if (hal.abi.ra8_sdramc_init() != k_ra8_ok) return false;
     const cfg: DisplayCfg = .{
-        .iface = &k_display_backend_lcd_ra8_glcdc,
-        .framebuffer = &s_fb_pixels,
-        .framebuffer_bytes = @sizeOf(@TypeOf(s_fb_pixels)),
-        .width_px = k_disp_w,
-        .height_px = k_disp_h,
-        .pixfmt = k_disp_pixfmt_rgb565,
-        .panel_timing = &s_panel_timing,
+        .iface = &display_backend_lcd_ra8_glcdc_val,
+        .framebuffer = &fb_pixels,
+        .framebuffer_bytes = @sizeOf(@TypeOf(fb_pixels)),
+        .width_px = disp_w,
+        .height_px = disp_h,
+        .pixfmt = disp_pixfmt_rgb565,
+        .panel_timing = &panel_timing_val,
     };
-    if (display_pal.abi.display_init(@ptrCast(@alignCast(&cfg)), @ptrCast(&s_display)) != k_ra8_ok) return false;
-    const disp = s_display orelse return false;
-    if (display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(disp)), @ptrCast(@alignCast(&s_fb))) != k_ra8_ok) return false;
-    const surf: GfxSurface = .{ .pixels = s_fb.pixels, .w = s_fb.width_px, .h = s_fb.height_px, .stride_bytes = s_fb.stride_bytes, .fmt = k_gfx_fmt_rgb565 };
+    if (display_pal.abi.display_init(@ptrCast(@alignCast(&cfg)), @ptrCast(&display)) != k_ra8_ok) return false;
+    const disp = display orelse return false;
+    if (display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(disp)), @ptrCast(@alignCast(&fb))) != k_ra8_ok) return false;
+    const surf: GfxSurface = .{ .pixels = fb.pixels, .w = fb.width_px, .h = fb.height_px, .stride_bytes = fb.stride_bytes, .fmt = gfx_fmt_rgb565 };
     return fw_gfx.abi.fw_gfx_init_surface(&surf) == k_ra8_ok;
 }
 
 fn initJpegCodec() void {
     const jcfg: JpegSwCfg = .{
-        .rgb_workspace = &s_jpeg_ws,
-        .rgb_workspace_capacity = k_jpeg_ws_bytes,
-        .output_width = k_jpeg_w,
-        .output_height = k_jpeg_h,
-        .quality = k_jpeg_quality,
+        .rgb_workspace = &jpeg_ws,
+        .rgb_workspace_capacity = jpeg_ws_bytes,
+        .output_width = jpeg_w,
+        .output_height = jpeg_h,
+        .quality = jpeg_quality,
     };
-    s_jpeg_ready = camera.fw_camera_codec_jpeg_sw_init(@ptrCast(&s_jpeg_codec), @ptrCast(&s_jpeg_state), @ptrCast(&jcfg)) == k_ra8_ok;
-    if (!s_jpeg_ready) puts("photo_booth: jpeg codec init failed\r\n");
+    jpeg_ready = camera.fw_camera_codec_jpeg_sw_init(@ptrCast(&jpeg_codec), @ptrCast(&jpeg_state), @ptrCast(&jcfg)) == k_ra8_ok;
+    if (!jpeg_ready) puts("photo_booth: jpeg codec init failed\r\n");
 }
 
-const k_ceu_pins = [_]u16{
+const ceu_pins = [_]u16{
     (4 << 8) | 0,  (9 << 8) | 2,  (4 << 8) | 5,  (4 << 8) | 6,
     (7 << 8) | 0,  (7 << 8) | 1,  (7 << 8) | 2,  (7 << 8) | 3,
     (11 << 8) | 2, (11 << 8) | 3, (11 << 8) | 4,
 };
-const k_glcdc_rgb565_out_pins = [_]u16{
+const glcdc_rgb565_out_pins = [_]u16{
     (8 << 8) | 6,  (5 << 8) | 15, (8 << 8) | 7,  (8 << 8) | 5,  (5 << 8) | 13,
     (9 << 8) | 15, (9 << 8) | 14, (9 << 8) | 2,  (9 << 8) | 3,  (9 << 8) | 11,
     (9 << 8) | 10, (9 << 8) | 13, (9 << 8) | 12, (2 << 8) | 7,  (9 << 8) | 4,
@@ -229,68 +215,68 @@ const k_glcdc_rgb565_out_pins = [_]u16{
 };
 
 fn releasePins(pins: []const u16) void {
-    for (pins) |pin| _ = ra8_pin_validator_release(pin);
+    for (pins) |pin| _ = core.pin_validator.release(pin);
 }
 
 fn probeCamera() bool {
-    if (ra8_board_camera_xclk_start(k_cam_xclk_hz) != k_ra8_ok) return false;
-    if (ra8_board_camera_select_parallel() != k_ra8_ok) return false;
+    if (board.camera.xclkStart(cam_xclk_hz) != k_ra8_ok) return false;
+    if (board.camera.selectParallel() != k_ra8_ok) return false;
     ra8_delay_ms(20);
-    if (ra8_board_camera_reset() != k_ra8_ok) return false;
+    if (board.camera.reset() != k_ra8_ok) return false;
     var ops = I2cBusOps{};
-    if (ra8_board_camera_i2c_ops(&ops) != k_ra8_ok) return false;
-    if (ov5640.bindI2c(@ptrCast(&s_sensor), @ptrCast(&s_i2c_ctx), @ptrCast(&ops), ra8_board_camera_delay_ms) != k_ra8_ok) return false;
+    if (board.camera.i2cOps(&ops) != k_ra8_ok) return false;
+    if (ov5640.bindI2c(@ptrCast(&sensor), @ptrCast(&i2c_ctx), @ptrCast(&ops), cam_types.cameraDelayMs) != k_ra8_ok) return false;
     var chip: u16 = 0;
-    if (ov5640.probe(@ptrCast(&s_sensor), &chip) != k_ra8_ok) return false;
-    if (ov5640.configure(@ptrCast(&s_sensor), k_ra8_ov5640_mode_vga_uyvy) != k_ra8_ok) return false;
-    releasePins(&k_ceu_pins);
-    const routed = ra8_board_camera_route_parallel_pins() == k_ra8_ok;
+    if (ov5640.probe(@ptrCast(&sensor), &chip) != k_ra8_ok) return false;
+    if (ov5640.configure(@ptrCast(&sensor), k_ra8_ov5640_mode_vga_uyvy) != k_ra8_ok) return false;
+    releasePins(&ceu_pins);
+    const routed = board.camera.routeParallelPins() == k_ra8_ok;
     const ceu_cfg: CamCeuCfg = .{
         .ceu = .{
-            .width_px = effects.k_cam_w,
-            .height_px = effects.k_cam_h,
-            .x_capture_px = k_cam_line_bytes,
-            .y_capture_lines = effects.k_cam_h,
-            .dst_stride = k_cam_line_bytes,
-            .bytes_per_pixel = k_cam_bpp,
+            .width_px = effects.cam_w,
+            .height_px = effects.cam_h,
+            .x_capture_px = cam_line_bytes,
+            .y_capture_lines = effects.cam_h,
+            .dst_stride = cam_line_bytes,
+            .bytes_per_pixel = cam_bpp,
             .capture_format = 1,
             .output_format = 1,
             .byte_swap = .{ .swap_8_bit = false, .swap_16_bit = true, .swap_32_bit = true },
-            .scale = .{ .h_output_clip = effects.k_cam_w, .v_output_clip = effects.k_cam_h },
+            .scale = .{ .h_output_clip = effects.cam_w, .v_output_clip = effects.cam_h },
         },
         .output = .{
-            .frame_bytes_max = effects.k_uyvy_frame_bytes,
-            .stride_bytes = k_cam_line_bytes,
-            .width = effects.k_cam_w,
-            .height = effects.k_cam_h,
+            .frame_bytes_max = effects.uyvy_frame_bytes,
+            .stride_bytes = cam_line_bytes,
+            .width = effects.cam_w,
+            .height = effects.cam_h,
             .format = k_ra8_camera_format_uyvy422,
         },
-        .poll_interval_ms = k_cam_poll_ms,
-        .poll_attempts = k_cam_poll_tries,
+        .poll_interval_ms = cam_poll_ms,
+        .poll_attempts = cam_poll_tries,
     };
-    const ok = routed and (fw_camera_source_ceu_init(&s_cam_src, &s_cam_state, &ceu_cfg) == k_ra8_ok);
-    releasePins(&k_glcdc_rgb565_out_pins);
-    _ = ra8_board_glcdc_init(2);
+    const ok = routed and (hal.abi.fw_camera_source_ceu_init(&cam_src, &cam_state, &ceu_cfg) == k_ra8_ok);
+    releasePins(&glcdc_rgb565_out_pins);
+    _ = board.abi.ra8_board_glcdc_init(2);
     return ok;
 }
 
 fn acquireHardwareFrame() u16 {
-    if (!s_booth.camera_ready) return 0xFFFF;
-    releasePins(&k_ceu_pins);
-    var err = ra8_board_camera_route_parallel_pins();
+    if (!booth_val.camera_ready) return 0xFFFF;
+    releasePins(&ceu_pins);
+    var err = board.camera.routeParallelPins();
     if (err == k_ra8_ok) {
-        const buf = CamBuffer{ .data = &s_cam_raw, .capacity = s_cam_raw.len };
+        const buf = CamBuffer{ .data = &cam_raw, .capacity = cam_raw.len };
         var frame = CamFrame{};
-        err = camera.fw_camera_source_capture(@ptrCast(&s_cam_src), @ptrCast(&buf), @ptrCast(&frame));
+        err = camera.fw_camera_source_capture(@ptrCast(&cam_src), @ptrCast(&buf), @ptrCast(&frame));
     }
-    releasePins(&k_glcdc_rgb565_out_pins);
-    _ = ra8_board_glcdc_init(2);
+    releasePins(&glcdc_rgb565_out_pins);
+    _ = board.abi.ra8_board_glcdc_init(2);
     return err;
 }
 
 fn acquireRawFrame() void {
     if (acquireHardwareFrame() == k_ra8_ok) return;
-    effects.fillTestPatternUyvy(&s_cam_raw, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, s_booth.tick_counter);
+    effects.fillTestPatternUyvy(&cam_raw, effects.cam_w, effects.cam_h, effects.cam_stride, booth_val.tick_counter);
 }
 
 fn fnv1a32(data: []const u8) u32 {
@@ -314,8 +300,8 @@ fn runHardwareSelfTest() void {
     var invert_h: u32 = 0;
     var border_h: u32 = 0;
     for (std.meta.tags(effects.Effect)) |fx| {
-        effects.applyEffectToUyvy(&s_cam_raw, &s_cam_fx, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, fx);
-        const h = fnv1a32(&s_cam_fx);
+        effects.applyEffectToUyvy(&cam_raw, &cam_fx, effects.cam_w, effects.cam_h, effects.cam_stride, fx);
+        const h = fnv1a32(&cam_fx);
         if (h == 0) {
             puts("photo_booth: hw-selftest FAIL zero-hash\r\n");
             return;
@@ -328,10 +314,10 @@ fn runHardwareSelfTest() void {
         puts("photo_booth: hw-selftest FAIL effects-noop\r\n");
         return;
     }
-    s_booth.effect = .normal;
+    booth_val.effect = .normal;
     const jpeg_len = encodeCurrentFrame();
-    if (jpeg_len <= 4 or jpeg_len > s_jpeg_out.len or s_jpeg_out[0] != 0xFF or s_jpeg_out[1] != 0xD8 or
-        s_jpeg_out[jpeg_len - 2] != 0xFF or s_jpeg_out[jpeg_len - 1] != 0xD9)
+    if (jpeg_len <= 4 or jpeg_len > jpeg_out.len or jpeg_out[0] != 0xFF or jpeg_out[1] != 0xD8 or
+        jpeg_out[jpeg_len - 2] != 0xFF or jpeg_out[jpeg_len - 1] != 0xD9)
     {
         puts("photo_booth: hw-selftest FAIL jpeg\r\n");
         return;
@@ -342,55 +328,55 @@ fn runHardwareSelfTest() void {
 }
 
 fn encodeCurrentFrame() u32 {
-    if (!s_jpeg_ready) return 0;
-    effects.applyEffectToUyvy(&s_cam_raw, &s_cam_fx, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, s_booth.effect);
+    if (!jpeg_ready) return 0;
+    effects.applyEffectToUyvy(&cam_raw, &cam_fx, effects.cam_w, effects.cam_h, effects.cam_stride, booth_val.effect);
     const frame: CamFrame = .{
-        .data = &s_cam_fx,
-        .bytes = effects.k_uyvy_frame_bytes,
-        .stride_bytes = effects.k_cam_stride,
-        .width = effects.k_cam_w,
-        .height = effects.k_cam_h,
+        .data = &cam_fx,
+        .bytes = effects.uyvy_frame_bytes,
+        .stride_bytes = effects.cam_stride,
+        .width = effects.cam_w,
+        .height = effects.cam_h,
         .format = k_ra8_camera_format_uyvy422,
     };
-    const out_buf: CamBuffer = .{ .data = &s_jpeg_out, .capacity = k_jpeg_out_cap };
+    const out_buf: CamBuffer = .{ .data = &jpeg_out, .capacity = jpeg_out_cap };
     var encoded = CamFrame{};
-    if (camera.fw_camera_codec_encode(@ptrCast(&s_jpeg_codec), @ptrCast(&frame), @ptrCast(&out_buf), @ptrCast(&encoded)) != k_ra8_ok) return 0;
+    if (camera.fw_camera_codec_encode(@ptrCast(&jpeg_codec), @ptrCast(&frame), @ptrCast(&out_buf), @ptrCast(&encoded)) != k_ra8_ok) return 0;
     return encoded.bytes;
 }
 
 fn renderUi() void {
-    _ = fw_gfx.abi.fw_gfx_clear(k_color_bg);
-    _ = fw_gfx.abi.fw_gfx_rect(0, 0, k_disp_w, 56, k_color_hdr, true);
-    _ = fw_gfx.abi.fw_gfx_text_out(24, 20, "PHOTO BOOTH", &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
-    _ = fw_gfx.abi.fw_gfx_text_out(340, 20, s_booth.mode.label().ptr, &fw_gfx_font_8x16, k_color_accent, k_color_hdr);
-    _ = fw_gfx.abi.fw_gfx_text_out(460, 20, s_booth.effect.label().ptr, &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
-    const state_fg = if (s_booth.run_state == .recording) k_color_rec else k_color_fg;
-    _ = fw_gfx.abi.fw_gfx_text_out(680, 20, s_booth.run_state.label().ptr, &fw_gfx_font_8x16, state_fg, k_color_hdr);
+    _ = fw_gfx.abi.fw_gfx_clear(color_bg);
+    _ = fw_gfx.abi.fw_gfx_rect(0, 0, disp_w, 56, color_hdr, true);
+    _ = fw_gfx.abi.fw_gfx_text_out(24, 20, "PHOTO BOOTH", &fw_gfx_font_8x16, color_fg, color_hdr);
+    _ = fw_gfx.abi.fw_gfx_text_out(340, 20, booth_val.mode.label().ptr, &fw_gfx_font_8x16, color_accent, color_hdr);
+    _ = fw_gfx.abi.fw_gfx_text_out(460, 20, booth_val.effect.label().ptr, &fw_gfx_font_8x16, color_fg, color_hdr);
+    const state_fg = if (booth_val.run_state == .recording) color_rec else color_fg;
+    _ = fw_gfx.abi.fw_gfx_text_out(680, 20, booth_val.run_state.label().ptr, &fw_gfx_font_8x16, state_fg, color_hdr);
 
-    const vp_offset = k_preview_y * @as(usize, k_disp_w) + k_preview_x;
-    effects.renderUyvyToRgb565(&s_cam_raw, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, s_fb_pixels[vp_offset..], k_preview_w, k_preview_h, k_disp_w, s_booth.effect);
+    const vp_offset = preview_y * @as(usize, disp_w) + preview_x;
+    effects.renderUyvyToRgb565(&cam_raw, effects.cam_w, effects.cam_h, effects.cam_stride, fb_pixels[vp_offset..], preview_w, preview_h, disp_w, booth_val.effect);
 
-    if (s_display) |d| {
-        const rect: DisplayRect = .{ .x = 0, .y = 0, .w = k_disp_w, .h = k_disp_h };
-        _ = display_pal.abi.display_flush(@ptrCast(@alignCast(d)), .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = rect.h }, k_refresh_fast);
+    if (display) |d| {
+        const rect: DisplayRect = .{ .x = 0, .y = 0, .w = disp_w, .h = disp_h };
+        _ = display_pal.abi.display_flush(@ptrCast(@alignCast(d)), .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = rect.h }, refresh_fast);
     }
 }
 
 fn pollInputs() booth.InputEvent {
     var sw1: u8 = 0;
     var sw2: u8 = 0;
-    _ = ra8_board_sw_read(k_ra8_board_sw1, &sw1);
-    _ = ra8_board_sw_read(k_ra8_board_sw2, &sw2);
-    const r1 = sw1 != 0 and s_prev_sw1 == 0;
-    const r2 = sw2 != 0 and s_prev_sw2 == 0;
-    s_prev_sw1 = sw1;
-    s_prev_sw2 = sw2;
+    _ = board.abi.ra8_board_sw_read(k_ra8_board_sw1, &sw1);
+    _ = board.abi.ra8_board_sw_read(k_ra8_board_sw2, &sw2);
+    const r1 = sw1 != 0 and prev_sw1 == 0;
+    const r2 = sw2 != 0 and prev_sw2 == 0;
+    prev_sw1 = sw1;
+    prev_sw2 = sw2;
     if (r1 and r2) return .toggle_mode;
     if (r1) return .next_effect;
     if (r2) return .shutter;
     var pt: TouchPt = .{};
     var got: u8 = 0;
-    if (ra8_touch_read(&pt, 1, &got) == k_ra8_ok and got > 0) {
+    if (hal.abi.ra8_touch_read(&pt, 1, &got) == k_ra8_ok and got > 0) {
         if (pt.y < 80 and pt.x < 340) return .next_effect;
         if (pt.y < 80 and pt.x >= 680) return .toggle_mode;
         return .shutter;
@@ -401,35 +387,35 @@ fn pollInputs() booth.InputEvent {
 pub fn main() void {
     const bcfg: BringupCfg = .{ .console_baud = 115_200, .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led3, .enable_interrupts = true };
     var bout: BringupOut = .{};
-    _ = ra8_board_bringup(&bcfg, &bout);
+    _ = board.abi.ra8_board_bringup(&bcfg, &bout);
     puts("photo_booth: boot\r\n");
 
     if (!initPanel()) {
-        _ = ra8_board_led_on(k_ra8_board_led_red);
+        _ = board.abi.ra8_board_led_on(k_ra8_board_led_red);
         while (true) asm volatile ("wfi");
     }
     initJpegCodec();
-    _ = ra8_board_sw_init(k_ra8_board_sw1);
-    _ = ra8_board_sw_init(k_ra8_board_sw2);
+    _ = board.abi.ra8_board_sw_init(k_ra8_board_sw1);
+    _ = board.abi.ra8_board_sw_init(k_ra8_board_sw2);
     const tcfg: TouchCfg = .{};
-    _ = ra8_board_touch_open(&tcfg);
-    s_booth.camera_ready = probeCamera();
-    puts(if (s_booth.camera_ready) "photo_booth: OV5640/CEU ready\r\n" else "photo_booth: sensor absent, pattern preview active\r\n");
-    if (s_booth.camera_ready) runHardwareSelfTest();
+    _ = board.abi.ra8_board_touch_open(&tcfg);
+    booth_val.camera_ready = probeCamera();
+    puts(if (booth_val.camera_ready) "photo_booth: OV5640/CEU ready\r\n" else "photo_booth: sensor absent, pattern preview active\r\n");
+    if (booth_val.camera_ready) runHardwareSelfTest();
 
     while (true) {
         const ev = pollInputs();
-        var act = s_booth.handleInput(ev);
-        if (act == .none) act = s_booth.handleInput(.tick);
+        var act = booth_val.handleInput(ev);
+        if (act == .none) act = booth_val.handleInput(.tick);
         acquireRawFrame();
         if (act == .capture_photo) {
-            s_booth.recordEncodedPhoto(encodeCurrentFrame());
+            booth_val.recordEncodedPhoto(encodeCurrentFrame());
             puts("photo_booth: photo captured\r\n");
         } else if (act == .record_video_frame) {
-            s_booth.recordEncodedVideoFrame(encodeCurrentFrame());
+            booth_val.recordEncodedVideoFrame(encodeCurrentFrame());
         }
         renderUi();
-        _ = ra8_board_led_toggle(k_ra8_board_led_blue);
-        ra8_delay_ms(k_frame_delay_ms);
+        _ = board.abi.ra8_board_led_toggle(k_ra8_board_led_blue);
+        ra8_delay_ms(frame_delay_ms);
     }
 }

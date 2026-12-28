@@ -6,16 +6,16 @@ const fmt = @import("usb_selftest_ospi_format.zig");
 const host = @import("usb_selftest_ospi_host.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var device_stack: [abi.k_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var host_stack: [abi.k_host_stack]u8 align(8) = @splat(0);
-var usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
+var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var device_stack: [abi.thread_stack_val]u8 align(8) = @splat(0);
+var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var host_stack: [abi.host_stack_val]u8 align(8) = @splat(0);
+var usbx_pool: [abi.usbx_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "SELFTEST OSPI RO".*;
 var msc_product_rev = "0001".*;
 var dbg_ospi_id: u32 = 0;
-var dbg_ospi_prov: u32 = abi.k_no_mismatch;
+var dbg_ospi_prov: u32 = abi.no_mismatch_val;
 var ospi_chunk: [app_cfg.ospi_erase_sector]u8 = @splat(0);
 
 const usb_dev: abi.DescDevice = .{
@@ -76,11 +76,11 @@ fn usbOpen() u32 {
         .product_rev = &msc_product_rev,
     };
     msc_params.lun[0] = .{
-        .last_lba = abi.k_fat_total_sectors - 1,
-        .block_length = abi.k_block_size,
-        .media_type = abi.k_ux_media_fat_disk,
-        .removable_flag = abi.k_ux_media_is_removable,
-        .read_only_flag = abi.k_ux_true,
+        .last_lba = abi.fat_total_sectors - 1,
+        .block_length = abi.block_size_val,
+        .media_type = abi.ux_media_fat_disk,
+        .removable_flag = abi.ux_media_is_removable,
+        .read_only_flag = abi.ux_true,
         .media_read = fmt.mscRead,
         .media_write = fmt.mscWrite,
         .media_status = fmt.mscStatus,
@@ -100,18 +100,18 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_usbx_pool_bytes,
+        .pool_bytes = abi.usbx_pool_bytes,
         .pool = &usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops_with_dcd(),
-        .class_driver = &abi.k_msc_driver,
+        .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
 }
 
 fn ospiWritePattern() u16 {
-    const sec_per_erase = app_cfg.ospi_erase_sector / abi.k_block_size;
+    const sec_per_erase = app_cfg.ospi_erase_sector / abi.block_size_val;
     for (0..app_cfg.ospi_erase_count) |e| {
         const addr = app_cfg.ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.ospi_erase_sector);
         const err = abi.ra8_xspi_flash_erase_sector(app_cfg.ospi_instance, addr);
@@ -120,7 +120,7 @@ fn ospiWritePattern() u16 {
     for (0..app_cfg.ospi_erase_count) |e| {
         for (0..sec_per_erase) |s| {
             const win_sec = (@as(u32, @intCast(e)) * sec_per_erase) + @as(u32, @intCast(s));
-            fmt.patternFill(win_sec, ospi_chunk[s * abi.k_block_size ..][0..abi.k_block_size]);
+            fmt.patternFill(win_sec, ospi_chunk[s * abi.block_size_val ..][0..abi.block_size_val]);
         }
         const addr = app_cfg.ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.ospi_erase_sector);
         const err = abi.ra8_xspi_flash_program(app_cfg.ospi_instance, addr, &ospi_chunk, app_cfg.ospi_erase_sector);
@@ -153,22 +153,22 @@ fn selftestDeviceWorker(_: u32) callconv(.c) void {
     if (ospiProvision() != abi.k_ra8_ok_u16) return;
     if (usbOpen() != abi.k_ra8_ok) return;
     if (abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true) != abi.k_ra8_ok) return;
-    while (true) _ = abi._tx_thread_sleep(abi.k_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(abi.idle_ticks);
 }
 
 fn selftestHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (host.selftestHostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_retry_ticks);
+        _ = abi._tx_thread_sleep(abi.retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.k_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(abi.idle_ticks);
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&device_thread, &dev_name, selftestDeviceWorker, 0, &device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, selftestHostWorker, 0, &host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&device_thread, &dev_name, selftestDeviceWorker, 0, &device_stack, abi.thread_stack_val, abi.dev_priority, abi.dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, &host_name, selftestHostWorker, 0, &host_stack, abi.host_stack_val, abi.host_priority, abi.host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -177,7 +177,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_baud,
+        .console_baud = abi.baud_val,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

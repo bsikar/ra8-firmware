@@ -18,8 +18,8 @@ var dbg_pass_count: u32 = 0;
 var usb_dev: abi.BlockDev = .{};
 var usb_state: abi.BlockDevUsbState = .{};
 var burst: [burst_bytes]u8 = @splat(0);
-var wp_buf: [abi.k_block_size]u8 = @splat(0);
-var dir: [abi.k_block_size]u8 = @splat(0);
+var wp_buf: [abi.block_size_val]u8 = @splat(0);
+var dir: [abi.block_size_val]u8 = @splat(0);
 
 fn print(msg: []const u8) u32 {
     return abi.ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -67,10 +67,10 @@ fn printFail(what: []const u8, err: u32) u32 {
 
 fn fsTypeName(fs_type: u8) []const u8 {
     return switch (fs_type) {
-        abi.k_fs_type_fat12 => "fat12",
-        abi.k_fs_type_fat16 => "fat16",
-        abi.k_fs_type_fat32 => "fat32",
-        abi.k_fs_type_exfat => "exfat",
+        abi.fs_type_fat12_val => "fat12",
+        abi.fs_type_fat16_val => "fat16",
+        abi.fs_type_fat32 => "fat32",
+        abi.fs_type_exfat => "exfat",
         else => "unknown",
     };
 }
@@ -105,15 +105,15 @@ fn verifyMramRaw() u32 {
     mm_ptr.* = no_mismatch;
     const t0 = abi.ra8_time_ms();
     var blk: u32 = 0;
-    while (blk < abi.k_fat_mram_clusters) : (blk += burst_blocks) {
-        const lba = abi.k_fat_data_lba + blk;
+    while (blk < abi.fat_mram_clusters) : (blk += burst_blocks) {
+        const lba = abi.fat_data_lba_val + blk;
         const err = abi.ra8_usb_hmsc_read10(target_lun, lba, @intCast(burst_blocks), &burst);
         if (err != abi.k_ra8_ok) {
             _ = printFail("READ(10) burst", err);
             return err;
         }
-        const off = blk * abi.k_block_size;
-        const mram: [*]const u8 = @ptrFromInt(abi.k_mram_base_addr + off);
+        const off = blk * abi.block_size_val;
+        const mram: [*]const u8 = @ptrFromInt(abi.mram_base_addr_val + off);
         if (!std.mem.eql(u8, &burst, mram[0..burst_bytes])) {
             mm_ptr.* = off;
             _ = printFail("content mismatch at 0x", off);
@@ -179,7 +179,7 @@ fn hostEnumerate(out_dev: *abi.HmscDevice) u32 {
 }
 
 fn browseRoot() u32 {
-    const err = abi.ra8_usb_hmsc_read10(target_lun, abi.k_fat_root_lba, 1, &dir);
+    const err = abi.ra8_usb_hmsc_read10(target_lun, abi.fat_root_lba_val, 1, &dir);
     if (err != abi.k_ra8_ok) {
         _ = printFail("READ(10) root dir", err);
         return err;

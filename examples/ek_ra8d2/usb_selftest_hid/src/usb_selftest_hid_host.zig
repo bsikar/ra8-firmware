@@ -31,11 +31,11 @@ const attach_spin: u32 = 50_000_000;
 var dbg_phase: u32 = 0;
 var dbg_rounds_ok: u32 = 0;
 var dbg_pid: u32 = 0;
-var dbg_mismatch: u32 = abi.k_hid_no_mismatch;
+var dbg_mismatch: u32 = abi.hid_no_mismatch;
 var dbg_pass_count: u32 = 0;
 var dbg_last_seq: u32 = 0;
-var expect_buf: [abi.k_hid_read_buf]u8 = @splat(0);
-var rx_buf: [abi.k_hid_read_buf]u8 = @splat(0);
+var expect_buf: [abi.hid_read_buf]u8 = @splat(0);
+var rx_buf: [abi.hid_read_buf]u8 = @splat(0);
 
 fn ctrlGetDevDesc(desc: []u8) u32 {
     const setup: abi.UsbSetup = .{
@@ -74,11 +74,11 @@ fn enumHunt(desc: []u8) u32 {
 }
 
 fn enumSetAddress() u32 {
-    const setup: abi.UsbSetup = .{ .bm_request_type = bm_std_dev_out, .b_request = breq_set_addr, .w_value = abi.k_hid_dev_addr };
+    const setup: abi.UsbSetup = .{ .bm_request_type = bm_std_dev_out, .b_request = breq_set_addr, .w_value = abi.hid_dev_addr };
     const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != abi.k_ra8_ok) return err;
     abi.ra8_delay_ms(addr_settle_ms);
-    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, abi.k_hid_dev_addr);
+    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, abi.hid_dev_addr);
 }
 
 fn enumSetConfig() u32 {
@@ -87,7 +87,7 @@ fn enumSetConfig() u32 {
 }
 
 fn openPipes() u32 {
-    return abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, abi.k_hid_pipe_in, abi.k_hid_dev_addr, abi.k_hid_ep_in_num, true, abi.k_hid_mps);
+    return abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, abi.hid_pipe_in, abi.hid_dev_addr, abi.hid_ep_in_num, true, abi.hid_mps);
 }
 
 fn enumerate(out_pid: *u32) u32 {
@@ -124,25 +124,25 @@ fn printEnum(pid: u32) u32 {
 fn printPass() u32 {
     var err = con.printStr("ra8d2 hid: ");
     if (err != abi.k_ra8_ok) return err;
-    err = con.printDec(abi.k_hid_rounds);
+    err = con.printDec(abi.hid_rounds);
     if (err != abi.k_ra8_ok) return err;
     return con.printStr(" reports verified -- USB SELFTEST HID PASS\r\n");
 }
 
 fn readRound(round: u32) u32 {
-    con.fillReportBody(expect_buf[0..abi.k_hid_report_len]);
+    con.fillReportBody(expect_buf[0..abi.hid_report_len]);
     var rx: u16 = 0;
-    const err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, abi.k_hid_pipe_in, &rx_buf, abi.k_hid_read_buf, &rx);
+    const err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, abi.hid_pipe_in, &rx_buf, abi.hid_read_buf, &rx);
     if (err != abi.k_ra8_ok) {
         con.printFail("report read", err);
         return err;
     }
-    if (rx != abi.k_hid_report_len) {
+    if (rx != abi.hid_report_len) {
         @as(*volatile u32, &dbg_mismatch).* = round;
         con.printFail("report length", abi.k_ra8_err_invalid_size);
         return abi.k_ra8_err_invalid_size;
     }
-    for (rx_buf[app_cfg.hid_body_idx..abi.k_hid_report_len], expect_buf[app_cfg.hid_body_idx..abi.k_hid_report_len]) |g, w| {
+    for (rx_buf[app_cfg.hid_body_idx..abi.hid_report_len], expect_buf[app_cfg.hid_body_idx..abi.hid_report_len]) |g, w| {
         if (g != w) {
             @as(*volatile u32, &dbg_mismatch).* = round;
             con.printFail("report pattern mismatch", abi.k_ra8_err_invalid_state);
@@ -175,7 +175,7 @@ fn hostPass() u32 {
 
     @as(*volatile u32, &dbg_phase).* = phase_verify;
     @as(*volatile u32, &dbg_rounds_ok).* = 0;
-    for (0..abi.k_hid_rounds) |r| {
+    for (0..abi.hid_rounds) |r| {
         err = readRound(@intCast(r));
         if (err != abi.k_ra8_ok) {
             _ = abi.ra8_usb_host_deinit(abi.k_ra8_usb_speed_hs);
@@ -192,10 +192,10 @@ fn hostPass() u32 {
 }
 
 pub fn hidHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_hid_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(abi.hid_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_hid_retry_ticks);
+        _ = abi._tx_thread_sleep(abi.hid_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.k_hid_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(abi.hid_idle_ticks);
 }

@@ -5,32 +5,32 @@
 
 const board = @import("ra8_board");
 
-const k_c6_ble_uart_baud: u32 = 115200;
-const k_c6_ble_sck_hz: u32 = 5000000;
+const c6_ble_uart_baud: u32 = 115200;
+const c6_ble_sck_hz: u32 = 5000000;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
 
-const k_c6_ble_str_max: usize = 256;
-const k_c6_ble_dec_digits: usize = 10;
-const k_c6_ble_hex_digits: usize = 8;
-const k_c6_ble_text_max: usize = 32;
+const c6_ble_str_max: usize = 256;
+const c6_ble_dec_digits: usize = 10;
+const c6_ble_hex_digits: usize = 8;
+const c6_ble_text_max: usize = 32;
 const k_ra8_ble_addr_bytes: usize = 6;
 
 pub fn c6_ble_puts(text: []const u8) void {
-    const len = @min(text.len, k_c6_ble_str_max);
+    const len = @min(text.len, c6_ble_str_max);
     _ = board.console.write(text[0..len]);
 }
 
 pub fn c6_ble_put_u32(value: u32) callconv(.c) void {
-    var digits: [k_c6_ble_dec_digits]u8 = @splat(0);
+    var digits: [c6_ble_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
     while (true) {
         digits[count] = '0' + @as(u8, @intCast(rest % 10));
         rest /= 10;
         count += 1;
-        if (rest == 0 or count >= k_c6_ble_dec_digits) break;
+        if (rest == 0 or count >= c6_ble_dec_digits) break;
     }
-    var out: [k_c6_ble_dec_digits]u8 = @splat(0);
+    var out: [c6_ble_dec_digits]u8 = @splat(0);
     for (0..count) |i| {
         out[i] = digits[count - 1 - i];
     }
@@ -38,8 +38,8 @@ pub fn c6_ble_put_u32(value: u32) callconv(.c) void {
 }
 
 pub fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
-    if (digits == 0 or digits > k_c6_ble_hex_digits) return;
-    var out: [k_c6_ble_hex_digits]u8 = @splat(0);
+    if (digits == 0 or digits > c6_ble_hex_digits) return;
+    var out: [c6_ble_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {
         const shift: u5 = @intCast((digits - 1 - i) * 4);
         const nibble: u8 = @intCast((value >> shift) & 0x0F);
@@ -66,6 +66,6 @@ pub fn c6_ble_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_ble_puts("c6_ble: spi sci=");
     c6_ble_put_u32(k_ra8_board_pmod1_sci_channel);
     c6_ble_puts(" sck_hz=");
-    c6_ble_put_u32(k_c6_ble_sck_hz);
+    c6_ble_put_u32(c6_ble_sck_hz);
     c6_ble_puts(" format=esp-hosted-8B-header+H4-HCI\r\n");
 }

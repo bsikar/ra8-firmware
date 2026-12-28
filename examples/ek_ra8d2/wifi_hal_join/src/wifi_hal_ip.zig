@@ -9,12 +9,12 @@ const nt = @import("net_types");
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_null_ptr: u16 = 1284;
 
-const k_wifi_hal_pkt_payload: u32 = 1568;
-const k_wifi_hal_pool_bytes: usize = 40960;
-const k_wifi_hal_ip_stack: usize = 2048;
-const k_wifi_hal_arp_bytes: usize = 1040;
-const k_wifi_hal_ip_prio: u32 = 3;
-const k_wifi_hal_dhcp_wait_ms: u32 = 25000;
+const wifi_hal_pkt_payload: u32 = 1568;
+const wifi_hal_pool_bytes: usize = 40960;
+const wifi_hal_ip_stack: usize = 2048;
+const wifi_hal_arp_bytes: usize = 1040;
+const wifi_hal_ip_prio: u32 = 3;
+const wifi_hal_dhcp_wait_ms: u32 = 25000;
 
 const Ra8IpifCfg = extern struct {
     name: [*:0]const u8,
@@ -47,38 +47,38 @@ fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const core.Ra8WifiMac, out: *c
     return nt.ra8_ipif_wifi_bind(ip_ctx, @ptrCast(@alignCast(mac)), @ptrCast(@alignCast(out)));
 }
 
-var s_pool_mem: [k_wifi_hal_pool_bytes]u8 align(4) = @splat(0);
-var s_ip_stack: [k_wifi_hal_ip_stack]u8 align(8) = @splat(0);
-var s_arp_cache: [k_wifi_hal_arp_bytes]u8 align(4) = @splat(0);
-var s_ipif: [11980]u8 align(4) = @splat(0);
-var s_bind = Ra8IpifWifi{};
+var pool_mem_val: [wifi_hal_pool_bytes]u8 align(4) = @splat(0);
+var ip_stack_val: [wifi_hal_ip_stack]u8 align(8) = @splat(0);
+var arp_cache_val: [wifi_hal_arp_bytes]u8 align(4) = @splat(0);
+var ipif_val: [11980]u8 align(4) = @splat(0);
+var bind = Ra8IpifWifi{};
 
-const k_ipif_cfg = Ra8IpifCfg{
+const ipif_cfg = Ra8IpifCfg{
     .name = "wifi_hal",
     .driver = null,
-    .pool_mem = &s_pool_mem,
-    .pool_bytes = s_pool_mem.len,
-    .pkt_payload = k_wifi_hal_pkt_payload,
-    .ip_stack = &s_ip_stack,
-    .ip_stack_bytes = s_ip_stack.len,
-    .ip_prio = k_wifi_hal_ip_prio,
-    .arp_cache = &s_arp_cache,
-    .arp_bytes = s_arp_cache.len,
+    .pool_mem = &pool_mem_val,
+    .pool_bytes = pool_mem_val.len,
+    .pkt_payload = wifi_hal_pkt_payload,
+    .ip_stack = &ip_stack_val,
+    .ip_stack_bytes = ip_stack_val.len,
+    .ip_prio = wifi_hal_ip_prio,
+    .arp_cache = &arp_cache_val,
+    .arp_bytes = arp_cache_val.len,
     .enable_tcp = false,
-    .dhcp_wait_ms = k_wifi_hal_dhcp_wait_ms,
+    .dhcp_wait_ms = wifi_hal_dhcp_wait_ms,
 };
 
 pub fn wifi_hal_ip_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const core.Ra8WifiMac, out_opt: ?*core.Ra8WifiLease) callconv(.c) u16 {
     const ctx = ip_ctx orelse return k_ra8_err_null_ptr;
     const mac = mac_opt orelse return k_ra8_err_null_ptr;
     const out = out_opt orelse return k_ra8_err_null_ptr;
-    s_bind = .{
-        .ipif = &s_ipif,
-        .cfg = &k_ipif_cfg,
+    bind = .{
+        .ipif = &ipif_val,
+        .cfg = &ipif_cfg,
         .link = ctx,
     };
-    _ = ra8_ipif_down(&s_ipif);
-    const leased = ra8_ipif_wifi_bind(&s_bind, mac, out);
+    _ = ra8_ipif_down(&ipif_val);
+    const leased = ra8_ipif_wifi_bind(&bind, mac, out);
     if (leased != k_ra8_ok) return leased;
     out.bound = (out.ip != 0);
     return k_ra8_ok;

@@ -17,9 +17,9 @@ pub const C6FwverPumpStats = extern struct {
     sink_stopped: bool = false,
 };
 
-pub const k_c6_fwver_sck_hz: u32 = 5_000_000;
+pub const c6_fwver_sck_hz: u32 = 5_000_000;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
-pub const k_c6_fwver_frame_bytes: u32 = 1600;
+pub const c6_fwver_frame_bytes: u32 = 1600;
 const max_payload_size: u32 = 1588;
 const c6_fwver_str_max: usize = 256;
 const c6_fwver_dec_radix: u32 = 10;
@@ -28,9 +28,9 @@ const c6_fwver_hex_digits: u8 = 8;
 const c6_fwver_hex_bits: u3 = 4;
 const c6_fwver_hex_mask: u32 = 0x0F;
 const c6_fwver_hex_alpha: u8 = 10;
-pub const k_c6_fwver_hex_byte: u8 = 2;
-pub const k_c6_fwver_hex_word: u8 = 4;
-pub const k_c6_fwver_text_max: usize = 32;
+pub const c6_fwver_hex_byte: u8 = 2;
+pub const c6_fwver_hex_word: u8 = 4;
+pub const c6_fwver_text_max: usize = 32;
 const c6_fwver_ascii_low: u8 = 0x20;
 const c6_fwver_ascii_high: u8 = 0x7E;
 const c6_fwver_ascii_sub: u8 = '.';
@@ -79,8 +79,8 @@ pub fn c6_fwver_put_hex(value: u32, digits: u8) callconv(.c) void {
 pub fn c6_fwver_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
     const ptr = text orelse return;
     if (len == 0) return;
-    const take = @min(len, k_c6_fwver_text_max);
-    var out: [k_c6_fwver_text_max]u8 = @splat(0);
+    const take = @min(len, c6_fwver_text_max);
+    var out: [c6_fwver_text_max]u8 = @splat(0);
     for (0..take) |i| {
         const b = ptr[i];
         out[i] = if (b >= c6_fwver_ascii_low and b <= c6_fwver_ascii_high) b else c6_fwver_ascii_sub;
@@ -98,9 +98,9 @@ pub fn c6_fwver_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_fwver_puts("c6_fwver: spi sci=");
     c6_fwver_put_u32(k_ra8_board_pmod1_sci_channel);
     c6_fwver_puts(" sck_hz=");
-    c6_fwver_put_u32(k_c6_fwver_sck_hz);
+    c6_fwver_put_u32(c6_fwver_sck_hz);
     c6_fwver_puts(" frame_bytes=");
-    c6_fwver_put_u32(k_c6_fwver_frame_bytes);
+    c6_fwver_put_u32(c6_fwver_frame_bytes);
     c6_fwver_puts(" max_payload=");
     c6_fwver_put_u32(max_payload_size);
     c6_fwver_puts("\r\n");

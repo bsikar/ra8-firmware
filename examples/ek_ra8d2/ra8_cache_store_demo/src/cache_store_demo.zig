@@ -9,43 +9,43 @@ const k_ra8_err_not_found: u16 = 0x106;
 const k_ra8_err_busy: u16 = 265;
 const k_ra8_err_null_ptr: u16 = 0x504;
 
-pub const k_stage_none: u8 = 0;
-pub const k_stage_mounted: u8 = 1;
-pub const k_stage_seeded: u8 = 2;
-pub const k_stage_evicted: u8 = 3;
-pub const k_stage_reused: u8 = 4;
-pub const k_stage_closed: u8 = 5;
-pub const k_stage_remounted: u8 = 6;
-pub const k_stage_persisted: u8 = 7;
+pub const stage_none: u8 = 0;
+pub const stage_mounted: u8 = 1;
+pub const stage_seeded: u8 = 2;
+pub const stage_evicted: u8 = 3;
+pub const stage_reused: u8 = 4;
+pub const stage_closed: u8 = 5;
+pub const stage_remounted: u8 = 6;
+pub const stage_persisted: u8 = 7;
 
-pub const k_status_ok: u8 = 0;
-pub const k_status_err_arg: u8 = 1;
-pub const k_status_err_mount: u8 = 2;
-pub const k_status_err_seed: u8 = 3;
-pub const k_status_err_evict: u8 = 4;
-pub const k_status_err_reuse: u8 = 5;
-pub const k_status_err_close: u8 = 6;
-pub const k_status_err_remount: u8 = 7;
-pub const k_status_err_persist: u8 = 8;
+pub const status_ok: u8 = 0;
+pub const status_err_arg: u8 = 1;
+pub const status_err_mount: u8 = 2;
+pub const status_err_seed: u8 = 3;
+pub const status_err_evict: u8 = 4;
+pub const status_err_reuse: u8 = 5;
+pub const status_err_close: u8 = 6;
+pub const status_err_remount: u8 = 7;
+pub const status_err_persist: u8 = 8;
 
-const k_demo_key_cover: u32 = 0xC07E5001;
-const k_demo_key_tile_a: u32 = 0x11E0A002;
-const k_demo_key_tile_b: u32 = 0x11E0B003;
-const k_demo_key_tile_c: u32 = 0x11E0C004;
-const k_demo_key_tile_d: u32 = 0x11E0D005;
+const demo_key_cover: u32 = 0xC07E5001;
+const demo_key_tile_a: u32 = 0x11E0A002;
+const demo_key_tile_b: u32 = 0x11E0B003;
+const demo_key_tile_c: u32 = 0x11E0C004;
+const demo_key_tile_d: u32 = 0x11E0D005;
 
-const k_demo_len_cover: u32 = 1400;
-const k_demo_len_tile_a: u32 = 300;
-const k_demo_len_tile_b: u32 = 900;
-const k_demo_len_tile_c: u32 = 1100;
-const k_demo_len_tile_d: u32 = 400;
+const demo_len_cover: u32 = 1400;
+const demo_len_tile_a: u32 = 300;
+const demo_len_tile_b: u32 = 900;
+const demo_len_tile_c: u32 = 1100;
+const demo_len_tile_d: u32 = 400;
 
-const k_demo_seed_cover: u8 = 0x40;
-const k_demo_seed_tile_a: u8 = 0x11;
-const k_demo_seed_tile_b: u8 = 0x22;
-const k_demo_seed_tile_c: u8 = 0x33;
-const k_demo_seed_tile_d: u8 = 0x55;
-const k_demo_survivors: u32 = 4;
+const demo_seed_cover: u8 = 0x40;
+const demo_seed_tile_a: u8 = 0x11;
+const demo_seed_tile_b: u8 = 0x22;
+const demo_seed_tile_c: u8 = 0x33;
+const demo_seed_tile_d: u8 = 0x55;
+const demo_survivors: u32 = 4;
 
 pub const NorInitFn = *const fn (?*lx.LxNorFlash) callconv(.c) u32;
 
@@ -95,10 +95,10 @@ pub const Ra8CacheStoreReader = extern struct {
 };
 
 pub const CacheStoreDemoResult = extern struct {
-    status: u8 = k_status_err_arg,
-    last_stage: u8 = k_stage_none,
+    status: u8 = status_err_arg,
+    last_stage: u8 = stage_none,
     survivors: u32 = 0,
-    evicted_key: u32 = k_demo_key_tile_b,
+    evicted_key: u32 = demo_key_tile_b,
     evicted_stayed_gone: bool = false,
     pin_survived: bool = false,
 };
@@ -203,36 +203,36 @@ fn getAndVerify(st: *const Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *co
 }
 
 fn phaseSeed(st: *Ra8CacheStore, cfg: *const CacheStoreDemoCfg) u16 {
-    var rc = putAndVerify(st, k_demo_key_cover, k_demo_seed_cover, k_demo_len_cover, cfg);
+    var rc = putAndVerify(st, demo_key_cover, demo_seed_cover, demo_len_cover, cfg);
     if (rc != k_ra8_ok) return rc;
-    rc = putAndVerify(st, k_demo_key_tile_a, k_demo_seed_tile_a, k_demo_len_tile_a, cfg);
+    rc = putAndVerify(st, demo_key_tile_a, demo_seed_tile_a, demo_len_tile_a, cfg);
     if (rc != k_ra8_ok) return rc;
-    rc = putAndVerify(st, k_demo_key_tile_b, k_demo_seed_tile_b, k_demo_len_tile_b, cfg);
+    rc = putAndVerify(st, demo_key_tile_b, demo_seed_tile_b, demo_len_tile_b, cfg);
     if (rc != k_ra8_ok) return rc;
-    return putAndVerify(st, k_demo_key_tile_c, k_demo_seed_tile_c, k_demo_len_tile_c, cfg);
+    return putAndVerify(st, demo_key_tile_c, demo_seed_tile_c, demo_len_tile_c, cfg);
 }
 
 fn phaseEvict(st: *Ra8CacheStore) u16 {
-    var rc = fw_cache_store_pin(st, k_demo_key_cover, true);
+    var rc = fw_cache_store_pin(st, demo_key_cover, true);
     if (rc != k_ra8_ok) return rc;
-    rc = fw_cache_store_evict(st, k_demo_key_tile_b);
+    rc = fw_cache_store_evict(st, demo_key_tile_b);
     if (rc != k_ra8_ok) return rc;
     var rd = Ra8CacheStoreReader{};
-    if (fw_cache_store_get(st, k_demo_key_tile_b, &rd) != k_ra8_err_not_found) return k_ra8_err_invalid_state;
-    if (fw_cache_store_get(st, k_demo_key_tile_a, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (fw_cache_store_get(st, k_demo_key_tile_c, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (fw_cache_store_evict(st, k_demo_key_cover) != k_ra8_err_busy) return k_ra8_err_invalid_state;
+    if (fw_cache_store_get(st, demo_key_tile_b, &rd) != k_ra8_err_not_found) return k_ra8_err_invalid_state;
+    if (fw_cache_store_get(st, demo_key_tile_a, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_cache_store_get(st, demo_key_tile_c, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_cache_store_evict(st, demo_key_cover) != k_ra8_err_busy) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
 
 fn verifySurvivors(st: *const Ra8CacheStore, cfg: *const CacheStoreDemoCfg) u16 {
-    var rc = getAndVerify(st, k_demo_key_cover, k_demo_seed_cover, k_demo_len_cover, cfg);
+    var rc = getAndVerify(st, demo_key_cover, demo_seed_cover, demo_len_cover, cfg);
     if (rc != k_ra8_ok) return rc;
-    rc = getAndVerify(st, k_demo_key_tile_a, k_demo_seed_tile_a, k_demo_len_tile_a, cfg);
+    rc = getAndVerify(st, demo_key_tile_a, demo_seed_tile_a, demo_len_tile_a, cfg);
     if (rc != k_ra8_ok) return rc;
-    rc = getAndVerify(st, k_demo_key_tile_c, k_demo_seed_tile_c, k_demo_len_tile_c, cfg);
+    rc = getAndVerify(st, demo_key_tile_c, demo_seed_tile_c, demo_len_tile_c, cfg);
     if (rc != k_ra8_ok) return rc;
-    return getAndVerify(st, k_demo_key_tile_d, k_demo_seed_tile_d, k_demo_len_tile_d, cfg);
+    return getAndVerify(st, demo_key_tile_d, demo_seed_tile_d, demo_len_tile_d, cfg);
 }
 
 fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
@@ -245,23 +245,23 @@ fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
     const cs2 = buildCfg(cfg, false);
     var st2 = Ra8CacheStore{};
     if (fw_cache_store_init(&st2, &cs2) != k_ra8_ok) {
-        out.status = k_status_err_remount;
+        out.status = status_err_remount;
         return k_ra8_err_invalid_state;
     }
-    out.last_stage = k_stage_remounted;
+    out.last_stage = stage_remounted;
     if (verifySurvivors(&st2, cfg) != k_ra8_ok) {
-        out.status = k_status_err_persist;
+        out.status = status_err_persist;
         return k_ra8_err_invalid_state;
     }
-    out.survivors = k_demo_survivors;
+    out.survivors = demo_survivors;
     var rd = Ra8CacheStoreReader{};
-    if (fw_cache_store_get(&st2, k_demo_key_tile_b, &rd) != k_ra8_err_not_found) {
-        out.status = k_status_err_persist;
+    if (fw_cache_store_get(&st2, demo_key_tile_b, &rd) != k_ra8_err_not_found) {
+        out.status = status_err_persist;
         return k_ra8_err_invalid_state;
     }
     out.evicted_stayed_gone = true;
-    if (fw_cache_store_evict(&st2, k_demo_key_cover) != k_ra8_err_busy) {
-        out.status = k_status_err_persist;
+    if (fw_cache_store_evict(&st2, demo_key_cover) != k_ra8_err_busy) {
+        out.status = status_err_persist;
         return k_ra8_err_invalid_state;
     }
     out.pin_survived = true;
@@ -277,42 +277,42 @@ pub export fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: 
     const cs = buildCfg(cfg, true);
     var st = Ra8CacheStore{};
     if (fw_cache_store_init(&st, &cs) != k_ra8_ok) {
-        out.status = k_status_err_mount;
+        out.status = status_err_mount;
         return k_ra8_err_invalid_state;
     }
-    out.last_stage = k_stage_mounted;
+    out.last_stage = stage_mounted;
 
     if (phaseSeed(&st, cfg) != k_ra8_ok) {
-        out.status = k_status_err_seed;
+        out.status = status_err_seed;
         return k_ra8_err_invalid_state;
     }
-    out.last_stage = k_stage_seeded;
+    out.last_stage = stage_seeded;
 
     if (phaseEvict(&st) != k_ra8_ok) {
-        out.status = k_status_err_evict;
+        out.status = status_err_evict;
         return k_ra8_err_invalid_state;
     }
-    out.last_stage = k_stage_evicted;
+    out.last_stage = stage_evicted;
 
-    if (putAndVerify(&st, k_demo_key_tile_d, k_demo_seed_tile_d, k_demo_len_tile_d, cfg) != k_ra8_ok) {
-        out.status = k_status_err_reuse;
+    if (putAndVerify(&st, demo_key_tile_d, demo_seed_tile_d, demo_len_tile_d, cfg) != k_ra8_ok) {
+        out.status = status_err_reuse;
         return k_ra8_err_invalid_state;
     }
-    out.last_stage = k_stage_reused;
+    out.last_stage = stage_reused;
 
     if (fw_cache_store_close(&st) != k_ra8_ok) {
-        out.status = k_status_err_close;
+        out.status = status_err_close;
         return k_ra8_err_invalid_state;
     }
-    out.last_stage = k_stage_closed;
+    out.last_stage = stage_closed;
 
     if (phaseRemount(cfg, out) != k_ra8_ok) {
         return k_ra8_err_invalid_state;
     }
-    out.last_stage = k_stage_persisted;
-    out.status = k_status_ok;
+    out.last_stage = stage_persisted;
+    out.status = status_ok;
     return k_ra8_ok;
 }
 
-pub const k_cache_store_demo_ok = k_status_ok;
-pub const k_cache_store_demo_stage_persisted = k_stage_persisted;
+pub const cache_store_demo_ok = status_ok;
+pub const cache_store_demo_stage_persisted = stage_persisted;

@@ -5,8 +5,8 @@
 
 const std = @import("std");
 
-pub const k_demo_block_size: usize = 512;
-pub const k_fat_total_sectors: u32 = 4146;
+pub const demo_block_size: usize = 512;
+pub const fat_total_sectors_val: u32 = 4146;
 
 const fat_reserved_sectors: u16 = 1;
 const fat_num_fats: u8 = 1;
@@ -42,12 +42,12 @@ fn fillBoot(out: []u8) void {
     out[1] = 0x3C;
     out[2] = 0x90;
     @memcpy(out[3..11], &fat_oem_name);
-    put16(out[11..13], @intCast(k_demo_block_size));
+    put16(out[11..13], @intCast(demo_block_size));
     out[13] = 1;
     put16(out[14..16], fat_reserved_sectors);
     out[16] = fat_num_fats;
     put16(out[17..19], fat_root_entries);
-    put16(out[19..21], @intCast(k_fat_total_sectors));
+    put16(out[19..21], @intCast(fat_total_sectors_val));
     out[21] = 0xF8;
     put16(out[22..24], fat_fat_sectors);
     put16(out[24..26], 32);
@@ -90,7 +90,7 @@ fn fillRoot(root_sector: u32, out: []u8) void {
     put32(entry[28..32], mram_bytes);
 }
 
-pub fn demoFatFillSector(lba: u32, out: *[k_demo_block_size]u8) void {
+pub fn demoFatFillSector(lba: u32, out: *[demo_block_size]u8) void {
     @memset(out, 0);
     if (lba == 0) {
         fillBoot(out);
@@ -106,8 +106,8 @@ pub fn demoFatFillSector(lba: u32, out: *[k_demo_block_size]u8) void {
     }
     const cluster: u32 = (lba - fat_data_lba) + fat_first_cluster;
     if (cluster <= fat_last_mram_clus) {
-        const offset: usize = @as(usize, cluster - fat_first_cluster) * k_demo_block_size;
+        const offset: usize = @as(usize, cluster - fat_first_cluster) * demo_block_size;
         const mram: [*]const u8 = @ptrFromInt(mram_base_addr + offset);
-        @memcpy(out, mram[0..k_demo_block_size]);
+        @memcpy(out, mram[0..demo_block_size]);
     }
 }

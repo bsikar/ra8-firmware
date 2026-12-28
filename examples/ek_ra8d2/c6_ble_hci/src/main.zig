@@ -4,6 +4,7 @@
 //! BLE HCI over ESP32-C6 SPI exercise on EK-RA8D2 (fw_rtos worker).
 
 const core_fw = @import("fw_core");
+const example_helpers = @import("example_helpers");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const c6proto = @import("ra8_c6proto");
@@ -25,15 +26,15 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 271;
 const k_ra8_board_pmod1_sci_channel: u8 = 2;
 
-const k_c6_ble_uart_baud: u32 = 115200;
-const k_c6_ble_sck_hz: u32 = 5000000;
-const k_c6_ble_edge_poll_ms: u16 = 2;
-const k_c6_ble_boot_wait_ms: u32 = 200;
-const k_c6_ble_cmd_poll_budget: u16 = 200;
-const k_c6_ble_heartbeat_ms: u32 = 5000;
-const k_c6_ble_worker_stack: u32 = 8192;
-const k_c6_ble_worker_prio: u32 = 8;
-const k_c6_ble_arena_bytes: usize = 4096;
+const c6_ble_uart_baud: u32 = 115200;
+const c6_ble_sck_hz: u32 = 5000000;
+const c6_ble_edge_poll_ms: u16 = 2;
+const c6_ble_boot_wait_ms: u32 = 200;
+const c6_ble_cmd_poll_budget: u16 = 200;
+const c6_ble_heartbeat_ms: u32 = 5000;
+const c6_ble_worker_stack: u32 = 8192;
+const c6_ble_worker_prio: u32 = 8;
+const c6_ble_arena_bytes: usize = 4096;
 
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
@@ -45,30 +46,15 @@ fn ra8_esp_hosted_c6link_bind(out: *core.Ra8C6linkTransport) u16 {
     return c6proto.esp_port.c6link.ra8_esp_hosted_c6link_bind(@ptrCast(@alignCast(out)));
 }
 const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
-extern fn _txe_thread_create(
-    thread_ptr: *TxThread,
-    name_ptr: [*:0]u8,
-    entry_function: ?*const fn (u32) callconv(.c) void,
-    entry_input: u32,
-    stack_start: ?*anyopaque,
-    stack_size: u32,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    auto_start: u32,
-    thread_control_block_size: u32,
-) callconv(.c) u32;
 
-var s_cpuclk_hz: u32 = 0;
-var s_pclka_hz: u32 = 0;
-var s_init_err: u16 = k_ra8_err_not_initialized;
-var s_worker = TxThread{};
-var s_worker_name = "c6_ble_hci".*;
-var s_worker_stack: [k_c6_ble_worker_stack]u8 align(8) = @splat(0);
-var s_arena: [k_c6_ble_arena_bytes]u8 align(8) = @splat(0);
-var s_link: [3392]u8 align(64) = @splat(0);
+var cpuclk_hz: u32 = 0;
+var pclka_hz_val: u32 = 0;
+var init_err: u16 = k_ra8_err_not_initialized;
+var worker = TxThread{};
+var worker_name = "c6_ble_hci".*;
+var worker_stack: [c6_ble_worker_stack]u8 align(8) = @splat(0);
+var arena_val: [c6_ble_arena_bytes]u8 align(8) = @splat(0);
+var link_val: [3392]u8 align(64) = @splat(0);
 
 fn panicHalt() noreturn {
     while (true) {
@@ -77,11 +63,11 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = board.bringup.Cfg{ .console_baud = k_c6_ble_uart_baud };
+    const bringup_cfg = board.bringup.Cfg{ .console_baud = c6_ble_uart_baud };
     var bringup_out = board.bringup.Rates{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    s_cpuclk_hz = bringup_out.cpuclk0_hz;
-    s_pclka_hz = bringup_out.pclka_hz;
+    cpuclk_hz = bringup_out.cpuclk0_hz;
+    pclka_hz_val = bringup_out.pclka_hz;
 }
 
 fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
@@ -96,7 +82,7 @@ fn heartbeat(passed: bool) void {
         console.c6_ble_put_u32(beat);
         console.c6_ble_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = _tx_thread_sleep(k_c6_ble_heartbeat_ms);
+        _ = example_helpers.usb_api._tx_thread_sleep(c6_ble_heartbeat_ms);
     }
 }
 
@@ -138,21 +124,21 @@ fn reportResult(res: *const core.C6BleResult) void {
 fn workerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     console.c6_ble_puts("c6_ble: port_init=");
-    console.c6_ble_puts(core_fw.err.toStr(s_init_err));
+    console.c6_ble_puts(core_fw.err.toStr(init_err));
     console.c6_ble_puts("\r\n");
-    if (s_init_err != k_ra8_ok) {
+    if (init_err != k_ra8_ok) {
         console.c6_ble_puts("c6_ble: FAIL port init failed -- no HCI frame sent\r\n");
         heartbeat(false);
         return;
     }
-    core_fw.time.delayMs(k_c6_ble_boot_wait_ms);
+    core_fw.time.delayMs(c6_ble_boot_wait_ms);
     var rcfg = core.C6BleRunCfg{
-        .link = &s_link,
-        .arena = &s_arena,
-        .arena_bytes = s_arena.len,
+        .link = &link_val,
+        .arena = &arena_val,
+        .arena_bytes = arena_val.len,
         .wait_ms = waitCb,
         .wait_ctx = null,
-        .poll_budget = k_c6_ble_cmd_poll_budget,
+        .poll_budget = c6_ble_cmd_poll_budget,
     };
     const bound = ra8_esp_hosted_c6link_bind(&rcfg.transport);
     if (bound != k_ra8_ok) {
@@ -172,21 +158,21 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
-        .pclk_hz = s_pclka_hz,
-        .sck_hz = k_c6_ble_sck_hz,
-        .edge_poll_ms = k_c6_ble_edge_poll_ms,
+        .pclk_hz = pclka_hz_val,
+        .sck_hz = c6_ble_sck_hz,
+        .edge_poll_ms = c6_ble_edge_poll_ms,
         .sci_channel = k_ra8_board_pmod1_sci_channel,
     };
-    s_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (_txe_thread_create(
-        &s_worker,
-        &s_worker_name,
+    init_err = ra8_esp_hosted_port_init(&cfg);
+    if (example_helpers.usb_api._txe_thread_create(
+        &worker,
+        &worker_name,
         workerEntry,
         0,
-        &s_worker_stack,
-        s_worker_stack.len,
-        k_c6_ble_worker_prio,
-        k_c6_ble_worker_prio,
+        &worker_stack,
+        worker_stack.len,
+        c6_ble_worker_prio,
+        c6_ble_worker_prio,
         TX_NO_TIME_SLICE,
         TX_AUTO_START,
         @sizeOf(TxThread),
@@ -198,7 +184,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    console.c6_ble_print_banner(s_cpuclk_hz, s_pclka_hz);
+    console.c6_ble_print_banner(cpuclk_hz, pclka_hz_val);
     console.c6_ble_puts("c6_ble: entering ThreadX; port init runs from tx_application_define\r\n");
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
 }

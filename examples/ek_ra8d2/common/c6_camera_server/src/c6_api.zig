@@ -29,27 +29,27 @@ pub const ra8_err_to_str = core.errToStr;
 
 // c6_camera_server constants and structs
 
-pub const k_c6_cam_uart_baud: u32 = 115200;
-pub const k_c6_cam_sck_hz: u32 = 10000000;
-pub const k_c6_cam_edge_poll_ms: u16 = 2;
-pub const k_c6_cam_boot_wait_ms: u32 = 200;
-pub const k_c6_cam_assoc_polls: usize = 200;
-pub const k_c6_cam_assoc_gap_ms: ULONG = 50;
-pub const k_c6_cam_dhcp_wait_ms: u32 = 25000;
-pub const k_c6_cam_worker_stack: usize = 12288;
-pub const k_c6_cam_worker_prio: UINT = 8;
-pub const k_c6_cam_arena_bytes: usize = 4096;
-pub const k_c6_cam_http_port: UINT = 80;
-pub const k_c6_cam_http_chunk: u32 = 1400;
-pub const k_c6_cam_request_max: usize = 512;
-pub const k_c6_cam_tcp_window: ULONG = 4096;
-pub const k_c6_cam_listen_backlog: UINT = 1;
-pub const k_c6_cam_stream_frames: u32 = 1024;
-pub const k_c6_cam_net_pkt_payload: u32 = 1568;
-pub const k_c6_cam_net_pool_bytes: usize = 49152;
-pub const k_c6_cam_net_ip_stack: usize = 2048;
-pub const k_c6_cam_net_arp_bytes: usize = 1040;
-pub const k_c6_cam_net_ip_prio: u32 = 3;
+pub const c6_cam_uart_baud: u32 = 115200;
+pub const c6_cam_sck_hz: u32 = 10000000;
+pub const c6_cam_edge_poll_ms: u16 = 2;
+pub const c6_cam_boot_wait_ms: u32 = 200;
+pub const c6_cam_assoc_polls: usize = 200;
+pub const c6_cam_assoc_gap_ms: ULONG = 50;
+pub const c6_cam_dhcp_wait_ms: u32 = 25000;
+pub const c6_cam_worker_stack: usize = 12288;
+pub const c6_cam_worker_prio: UINT = 8;
+pub const c6_cam_arena_bytes: usize = 4096;
+pub const c6_cam_http_port: UINT = 80;
+pub const c6_cam_http_chunk: u32 = 1400;
+pub const c6_cam_request_max: usize = 512;
+pub const c6_cam_tcp_window: ULONG = 4096;
+pub const c6_cam_listen_backlog: UINT = 1;
+pub const c6_cam_stream_frames: u32 = 1024;
+pub const c6_cam_net_pkt_payload: u32 = 1568;
+pub const c6_cam_net_pool_bytes: usize = 49152;
+pub const c6_cam_net_ip_stack: usize = 2048;
+pub const c6_cam_net_arp_bytes: usize = 1040;
+pub const c6_cam_net_ip_prio: u32 = 3;
 
 pub const C6CamLease = extern struct {
     ip: u32 = 0,
@@ -74,18 +74,10 @@ pub extern fn c6_cam_camera_capture_jpeg(
 ) callconv(.c) Ra8Err;
 pub extern fn c6_cam_camera_description() callconv(.c) [*:0]const u8;
 pub extern fn c6_cam_camera_report_last_error() callconv(.c) void;
-pub extern fn c6_cam_audio_start() callconv(.c) Ra8Err;
-pub extern fn c6_cam_audio_snapshot_wav(
-    out_wav: ?*?*const u8,
-    out_bytes: ?*u32,
-    out_timestamp_ms: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn c6_cam_net_up(
-    link: ?*FwC6link,
-    mac: ?*const FwC6linkMac,
-    out: ?*C6CamLease,
-) callconv(.c) Ra8Err;
-pub extern fn c6_cam_http_serve() callconv(.c) noreturn;
+pub const c6_cam_audio_start = @import("audio.zig").c6_cam_audio_start;
+pub const c6_cam_audio_snapshot_wav = @import("audio.zig").c6_cam_audio_snapshot_wav;
+pub const c6_cam_net_up = @import("net.zig").c6_cam_net_up;
+pub const c6_cam_http_serve = @import("net.zig").c6_cam_http_serve;
 
 // Board, time, ISR, SDRAM (imported natively from fw_core, ra8_board, ra8_hal)
 
@@ -189,11 +181,7 @@ pub const FwAudioSourcePdmState = extern struct {
     streaming: bool = false,
 };
 
-pub extern fn fw_audio_source_pdm_init(
-    source: ?*FwAudioSource,
-    state: ?*FwAudioSourcePdmState,
-    cfg: ?*const FwAudioSourcePdmCfg,
-) callconv(.c) Ra8Err;
+pub const fw_audio_source_pdm_init = hal.abi.fw_audio_source_pdm_init;
 pub extern fn fw_audio_source_stream_start(
     source: ?*FwAudioSource,
     buffer: ?*const FwAudioBuffer,
@@ -608,7 +596,7 @@ pub fn nx_packet_data_append(
     pool_ptr: ?*NX_PACKET_POOL,
     wait_option: ULONG,
 ) UINT {
-    return nt.nx_packet_data_append(@ptrCast(@alignCast(packet_ptr)), data_start, data_size, @ptrCast(@alignCast(pool_ptr)), wait_option);
+    return nt.nx_packet_data_append(@ptrCast(@alignCast(packet_ptr)), @constCast(data_start), data_size, @ptrCast(@alignCast(pool_ptr)), wait_option);
 }
 pub fn nx_packet_data_extract_offset(
     packet_ptr: ?*NX_PACKET,

@@ -3,13 +3,13 @@
 //!
 //! RAM-backed LevelX NOR driver for cache_store_paged_demo.
 
-pub const k_csp_nor_blocks: u32 = 64;
-pub const k_csp_nor_words_per_blk: u32 = 512;
-pub const k_csp_nor_total_words: usize = @as(usize, k_csp_nor_blocks) * @as(usize, k_csp_nor_words_per_blk);
-pub const k_csp_nor_erased: u32 = 0xFFFF_FFFF;
-pub const k_lx_nor_sector_size: usize = 128;
-pub const k_lx_success: u32 = 0;
-pub const k_lx_error: u32 = 1;
+pub const csp_nor_blocks: u32 = 64;
+pub const csp_nor_words_per_blk: u32 = 512;
+pub const csp_nor_total_words: usize = @as(usize, csp_nor_blocks) * @as(usize, csp_nor_words_per_blk);
+pub const csp_nor_erased: u32 = 0xFFFF_FFFF;
+pub const lx_nor_sector_size: usize = 128;
+pub const lx_success: u32 = 0;
+pub const lx_error: u32 = 1;
 
 // Verified cortex-m85 ABI: @sizeOf(LX_NOR_FLASH) == 488, @alignOf == 4.
 pub const LxNorFlash = extern struct {
@@ -25,8 +25,8 @@ const off_driver_block_erase: usize = 156;
 const off_driver_block_erased_verify: usize = 160;
 const off_sector_buffer: usize = 168;
 
-var nor_backing: [k_csp_nor_total_words]u32 = undefined;
-var nor_sector_buf: [k_lx_nor_sector_size]u32 = undefined;
+var nor_backing: [csp_nor_total_words]u32 = undefined;
+var nor_sector_buf: [lx_nor_sector_size]u32 = undefined;
 
 fn writeField(comptime T: type, nor: *LxNorFlash, off: usize, val: T) void {
     const ptr: *align(4) T = @ptrCast(@alignCast(&nor.raw[off]));
@@ -34,55 +34,55 @@ fn writeField(comptime T: type, nor: *LxNorFlash, off: usize, val: T) void {
 }
 
 fn norRead(flash_address: ?[*]u32, destination: ?[*]u32, words: u32) callconv(.c) u32 {
-    const src = flash_address orelse return k_lx_error;
-    const dst = destination orelse return k_lx_error;
+    const src = flash_address orelse return lx_error;
+    const dst = destination orelse return lx_error;
     for (0..words) |i| {
         dst[i] = src[i];
     }
-    return k_lx_success;
+    return lx_success;
 }
 
 fn norWrite(flash_address: ?[*]u32, source: ?[*]u32, words: u32) callconv(.c) u32 {
-    const dst = flash_address orelse return k_lx_error;
-    const src = source orelse return k_lx_error;
+    const dst = flash_address orelse return lx_error;
+    const src = source orelse return lx_error;
     for (0..words) |i| {
         dst[i] = src[i];
     }
-    return k_lx_success;
+    return lx_success;
 }
 
 fn norBlockErase(block: u32, erase_count: u32) callconv(.c) u32 {
     _ = erase_count;
-    if (block >= k_csp_nor_blocks) return k_lx_error;
-    const base: usize = @as(usize, block) * @as(usize, k_csp_nor_words_per_blk);
-    for (0..k_csp_nor_words_per_blk) |i| {
-        nor_backing[base + i] = k_csp_nor_erased;
+    if (block >= csp_nor_blocks) return lx_error;
+    const base: usize = @as(usize, block) * @as(usize, csp_nor_words_per_blk);
+    for (0..csp_nor_words_per_blk) |i| {
+        nor_backing[base + i] = csp_nor_erased;
     }
-    return k_lx_success;
+    return lx_success;
 }
 
 fn norBlockErasedVerify(block: u32) callconv(.c) u32 {
-    if (block >= k_csp_nor_blocks) return k_lx_error;
-    const base: usize = @as(usize, block) * @as(usize, k_csp_nor_words_per_blk);
-    for (0..k_csp_nor_words_per_blk) |i| {
-        if (nor_backing[base + i] != k_csp_nor_erased) return k_lx_error;
+    if (block >= csp_nor_blocks) return lx_error;
+    const base: usize = @as(usize, block) * @as(usize, csp_nor_words_per_blk);
+    for (0..csp_nor_words_per_blk) |i| {
+        if (nor_backing[base + i] != csp_nor_erased) return lx_error;
     }
-    return k_lx_success;
+    return lx_success;
 }
 
 pub fn csp_nor_init(nor_flash: ?*LxNorFlash) callconv(.c) u32 {
-    const nor = nor_flash orelse return k_lx_error;
+    const nor = nor_flash orelse return lx_error;
     writeField([*]u32, nor, off_base_address, &nor_backing);
-    writeField(u32, nor, off_total_blocks, k_csp_nor_blocks);
-    writeField(u32, nor, off_words_per_block, k_csp_nor_words_per_blk);
+    writeField(u32, nor, off_total_blocks, csp_nor_blocks);
+    writeField(u32, nor, off_words_per_block, csp_nor_words_per_blk);
     writeField(*const anyopaque, nor, off_driver_read, &norRead);
     writeField(*const anyopaque, nor, off_driver_write, &norWrite);
     writeField(*const anyopaque, nor, off_driver_block_erase, &norBlockErase);
     writeField(*const anyopaque, nor, off_driver_block_erased_verify, &norBlockErasedVerify);
     writeField([*]u32, nor, off_sector_buffer, &nor_sector_buf);
-    return k_lx_success;
+    return lx_success;
 }
 
 pub fn csp_nor_wipe() callconv(.c) void {
-    @memset(&nor_backing, k_csp_nor_erased);
+    @memset(&nor_backing, csp_nor_erased);
 }

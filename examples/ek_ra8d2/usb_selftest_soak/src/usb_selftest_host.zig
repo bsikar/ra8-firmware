@@ -13,26 +13,26 @@ const phase_pass: u32 = 6;
 
 var dbg_phase: u32 = 0;
 var dbg_verified_bytes: u32 = 0;
-var dbg_mismatch_off: u32 = abi.k_no_mismatch;
+var dbg_mismatch_off: u32 = abi.no_mismatch_val;
 var dbg_verify_ms: u32 = 0;
 var dbg_pass_count: u32 = 0;
 var usb_dev: abi.BlockDev = .{};
 var usb_state: abi.BlockDevUsbState = .{};
-var burst: [abi.k_burst_bytes]u8 = @splat(0);
-var wp_buf: [abi.k_block_size]u8 = @splat(0);
+var burst: [abi.burst_bytes_val]u8 = @splat(0);
+var wp_buf: [abi.block_size_val]u8 = @splat(0);
 
 fn fsTypeName(t: u8) []const u8 {
     return switch (t) {
-        abi.k_fs_type_fat12 => "fat12",
-        abi.k_fs_type_fat16 => "fat16",
-        abi.k_fs_type_fat32 => "fat32",
-        abi.k_fs_type_exfat => "exfat",
+        abi.fs_type_fat12_val => "fat12",
+        abi.fs_type_fat16_val => "fat16",
+        abi.fs_type_fat32 => "fat32",
+        abi.fs_type_exfat => "exfat",
         else => "unknown",
     };
 }
 
 fn mountVolume(out_mount: *?*abi.FsMountHeader) u32 {
-    var err = abi.ra8_io_blockdev_usbmsc_init(&usb_dev, &usb_state, abi.k_target_lun);
+    var err = abi.ra8_io_blockdev_usbmsc_init(&usb_dev, &usb_state, abi.target_lun_val);
     if (err != abi.k_ra8_ok) {
         con.printFail("blockdev", err);
         return err;
@@ -57,26 +57,26 @@ fn mountVolume(out_mount: *?*abi.FsMountHeader) u32 {
 
 fn verifyMramRaw() u32 {
     @as(*volatile u32, &dbg_verified_bytes).* = 0;
-    @as(*volatile u32, &dbg_mismatch_off).* = abi.k_no_mismatch;
+    @as(*volatile u32, &dbg_mismatch_off).* = abi.no_mismatch_val;
     const t0 = abi.ra8_time_ms();
     var blk: u32 = 0;
-    while (blk < abi.k_fat_mram_clusters) : (blk += abi.k_burst_blocks) {
-        const lba = abi.k_fat_data_lba + blk;
-        const err = abi.ra8_usb_hmsc_read10(abi.k_target_lun, lba, abi.k_burst_blocks, &burst);
+    while (blk < abi.fat_mram_clusters) : (blk += abi.burst_blocks_val) {
+        const lba = abi.fat_data_lba_val + blk;
+        const err = abi.ra8_usb_hmsc_read10(abi.target_lun_val, lba, abi.burst_blocks_val, &burst);
         if (err != abi.k_ra8_ok) {
             con.printFail("READ(10) burst", err);
             return err;
         }
-        const offset = blk * abi.k_block_size;
-        const mram: [*]const u8 = @ptrFromInt(abi.k_mram_base_addr + offset);
-        for (burst, mram[0..abi.k_burst_bytes]) |g, w| {
+        const offset = blk * abi.block_size_val;
+        const mram: [*]const u8 = @ptrFromInt(abi.mram_base_addr_val + offset);
+        for (burst, mram[0..abi.burst_bytes_val]) |g, w| {
             if (g != w) {
                 @as(*volatile u32, &dbg_mismatch_off).* = offset;
                 con.printFail("content mismatch at 0x", offset);
                 return abi.k_ra8_err_invalid_state;
             }
         }
-        @as(*volatile u32, &dbg_verified_bytes).* = offset + abi.k_burst_bytes;
+        @as(*volatile u32, &dbg_verified_bytes).* = offset + abi.burst_bytes_val;
     }
     @as(*volatile u32, &dbg_verify_ms).* = abi.ra8_time_ms() -% t0;
     return abi.k_ra8_ok;
@@ -85,7 +85,7 @@ fn verifyMramRaw() u32 {
 fn writeProtectProbe() u32 {
     var err = con.printStr("ra8d2 selftest: WRITE(10) into RO LUN must be rejected...\r\n");
     if (err != abi.k_ra8_ok) return err;
-    const wr = abi.ra8_usb_hmsc_write10(abi.k_target_lun, abi.k_wp_probe_lba, 1, &wp_buf);
+    const wr = abi.ra8_usb_hmsc_write10(abi.target_lun_val, abi.wp_probe_lba_val, 1, &wp_buf);
     if (wr == abi.k_ra8_ok) {
         con.printFail("write unexpectedly accepted", abi.k_ra8_err_invalid_state);
         return abi.k_ra8_err_invalid_state;

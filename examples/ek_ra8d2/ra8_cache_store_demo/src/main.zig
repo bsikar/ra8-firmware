@@ -75,7 +75,7 @@ fn rcsPrintU32(val_in: u32) void {
 }
 
 fn rcsReport(rc: u16, res: *const demo.CacheStoreDemoResult) void {
-    if (rc == k_ra8_ok and res.status == demo.k_status_ok) {
+    if (rc == k_ra8_ok and res.status == demo.status_ok) {
         rcsPrint("[rcs] cache_store demo PASS survivors=");
         rcsPrintU32(res.survivors);
         rcsPrint(" evicted_gone=");

@@ -5,9 +5,9 @@ const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_microsd_steps.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
 var device_stack: [app_cfg.microsd_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
+var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
 var host_stack: [app_cfg.microsd_host_stack]u8 align(8) = @splat(0);
 var dbg_sd_err: u32 = app_cfg.microsd_no_mismatch;
 var dbg_sd_blocks: u32 = 0;
@@ -81,8 +81,8 @@ fn sdSnapshot() u16 {
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&device_thread, &dev_name, steps.microsdDeviceWorker, 0, &device_stack, app_cfg.microsd_thread_stack, app_cfg.microsd_dev_priority, app_cfg.microsd_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, steps.microsdHostWorker, 0, &host_stack, app_cfg.microsd_host_stack, app_cfg.microsd_host_priority, app_cfg.microsd_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&device_thread, &dev_name, steps.microsdDeviceWorker, 0, &device_stack, app_cfg.microsd_thread_stack, app_cfg.microsd_dev_priority, app_cfg.microsd_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, &host_name, steps.microsdHostWorker, 0, &host_stack, app_cfg.microsd_host_stack, app_cfg.microsd_host_priority, app_cfg.microsd_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -99,7 +99,7 @@ pub fn main() void {
     if (abi.ra8_cgc_usbfs_clock_enable() != abi.k_ra8_ok) panicHalt();
     if (abi.ra8_cgc_usbhs_pll_enable() != abi.k_ra8_ok) panicHalt();
     var pclka_hz: u32 = 0;
-    const mod: abi.FwClockModule = .{ .kind = abi.k_fw_clock_module_uart, .index = abi.k_ra8_board_pmod2_sci_channel };
+    const mod: abi.FwClockModule = .{ .kind = abi.fw_clock_module_uart_val, .index = abi.k_ra8_board_pmod2_sci_channel };
     if (abi.fw_clock_rate_for(abi.ra8_board_clock(), mod, &pclka_hz) != abi.k_ra8_ok) panicHalt();
     pclka_hz_state = pclka_hz;
     _ = sdSnapshot();

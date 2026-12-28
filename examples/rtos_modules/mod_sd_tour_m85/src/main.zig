@@ -12,6 +12,8 @@
 //! whole. Zig throughout; fw_fs is the existing C library.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const backend = @import("backend.zig");
 const card = @import("card.zig");
 const rtos = @import("fw_rtos");
@@ -37,10 +39,6 @@ const App = struct {
     app_id: []const u8,
     capabilities: u32,
 };
-
-extern fn ra8_cgc_init() u16;
-extern fn ra8_board_uart_console_init(baud: u32) u16;
-extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
 
 fn fail(err: anyerror) void {
     var line: [64]u8 = undefined;
@@ -89,10 +87,10 @@ fn park() noreturn {
 }
 
 pub fn main() void {
-    if (ra8_cgc_init() != 0) park();
-    _ = ra8_board_uart_console_init(baud);
+    if (hal.abi.ra8_cgc_init() != 0) park();
+    _ = board.abi.ra8_board_uart_console_init(baud);
     var cpu_hz: u32 = 1_000_000_000;
-    if (ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
+    if (hal.abi.ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
     loaded = admit();
     module.init() catch park();
     _ = module.kernel.createThread(.{

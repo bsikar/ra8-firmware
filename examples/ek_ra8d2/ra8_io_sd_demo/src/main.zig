@@ -8,12 +8,12 @@ const board = @import("ra8_board");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_fs_type_fat32: u8 = 32;
-const k_fw_clock_module_uart: u8 = 2;
+const fw_clock_module_uart: u8 = 2;
 const k_ra8_board_clock_uart_pmod2: u8 = 0;
 
-const k_sd_demo_uart_baud: u32 = 115200;
-const k_sd_demo_spi_channel: u8 = 0;
-const k_sd_demo_payload_bytes: u32 = 512;
+const sd_demo_uart_baud: u32 = 115200;
+const sd_demo_spi_channel: u8 = 0;
+const sd_demo_payload_bytes: u32 = 512;
 
 const k_ra8_board_pmod2_spi_sck: u16 = (6 << 8) | 1;
 const k_ra8_board_pmod2_spi_cipo: u16 = (6 << 8) | 2;
@@ -47,22 +47,22 @@ inline fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) u32 {
     return io.abi.ra8_io_blockdev_sdspi_init(@ptrCast(@alignCast(bd)));
 }
 
-const s_tag = "ra8_io_sd_demo";
-const s_params = rt.RoundtripParams{
+const tag = "ra8_io_sd_demo";
+const params = rt.RoundtripParams{
     .vfs_prefix = "sd",
     .fat_type = k_ra8_fs_type_fat32,
     .volume_label = "RAIOSD",
-    .log_tag = s_tag,
+    .log_tag = tag,
     .root_file = "",
     .root_path = "",
     .root_bytes = 0,
     .subdir_path = "sd:/LOGS",
     .subdir_file = "sd:/LOGS/A.TXT",
-    .subdir_bytes = k_sd_demo_payload_bytes,
+    .subdir_bytes = sd_demo_payload_bytes,
 };
 
-var s_bd = Ra8IoBlockdev{};
-var s_be = Ra8FsBackend{};
+var bd_val = Ra8IoBlockdev{};
+var be = Ra8FsBackend{};
 
 fn sdPrint(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -76,10 +76,10 @@ fn panicHalt() noreturn {
 
 fn setupOrHalt() u32 {
     var pclka_hz: u32 = 0;
-    const bcfg = Ra8BoardBringupCfg{ .console_baud = k_sd_demo_uart_baud };
+    const bcfg = Ra8BoardBringupCfg{ .console_baud = sd_demo_uart_baud };
     var bout = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
-    const mod = FwClockModule{ .kind = k_fw_clock_module_uart, .index = k_ra8_board_clock_uart_pmod2 };
+    const mod = FwClockModule{ .kind = fw_clock_module_uart, .index = k_ra8_board_clock_uart_pmod2 };
     if (fw_clock_rate_for(ra8_board_clock(), mod, &pclka_hz) != k_ra8_ok) panicHalt();
     return pclka_hz;
 }
@@ -92,7 +92,7 @@ fn initCardOrHalt(pclka_hz: u32) void {
         .cs = k_ra8_board_pmod2_spi_cs,
     };
     var tr = Ra8SdmmcSpiTransport{};
-    if (sdmmc.transportSci(k_sd_demo_spi_channel, pclka_hz, @ptrCast(&pins), @ptrCast(&tr)) != k_ra8_ok or
+    if (sdmmc.transportSci(sd_demo_spi_channel, pclka_hz, @ptrCast(&pins), @ptrCast(&tr)) != k_ra8_ok or
         ra8_sdmmc_spi_init(&tr) != k_ra8_ok)
     {
         sdPrint("ra8_io_sd_demo: FAIL init\r\n");
@@ -102,14 +102,14 @@ fn initCardOrHalt(pclka_hz: u32) void {
 }
 
 fn roundtrip() u32 {
-    var e = rt.check(ra8_io_vfs_init(), s_tag, "vfs init");
+    var e = rt.check(ra8_io_vfs_init(), tag, "vfs init");
     if (e != k_ra8_ok) return e;
-    e = rt.check(ra8_io_blockdev_sdspi_init(&s_bd), s_tag, "sdspi bind");
+    e = rt.check(ra8_io_blockdev_sdspi_init(&bd_val), tag, "sdspi bind");
     if (e != k_ra8_ok) return e;
     var mnt: ?*anyopaque = null;
-    e = rt.check(rt.roundtripMount(&s_bd, &s_params, &s_be, &mnt), s_tag, "mount");
+    e = rt.check(rt.roundtripMount(&bd_val, &params, &be, &mnt), tag, "mount");
     if (e != k_ra8_ok) return e;
-    return rt.roundtripSubdirFile(&s_params);
+    return rt.roundtripSubdirFile(&params);
 }
 
 pub fn main() void {

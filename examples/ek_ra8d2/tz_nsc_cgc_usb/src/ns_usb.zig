@@ -17,37 +17,37 @@ const k_ra8_usb_desc_framework_bytes_max: usize = 128;
 const k_ra8_usb_desc_strings_bytes_max: usize = 204;
 const k_ra8_usb_desc_langid_bytes: usize = 2;
 
-const k_tz_usb_state_cdc_ready: u32 = 2;
-const k_tz_usb_state_dcd_ready: u32 = 3;
-const k_tz_usb_state_attached: u32 = 4;
-const k_tz_usb_state_dispatched: u32 = 5;
+const tz_usb_state_cdc_ready: u32 = 2;
+const tz_usb_state_dcd_ready: u32 = 3;
+const tz_usb_state_attached: u32 = 4;
+const tz_usb_state_dispatched: u32 = 5;
 
-const k_ux_device_configured: u32 = 3;
-const k_ux_sys_slave_device_offset: usize = 32;
+const ux_device_configured_val: u32 = 3;
+const ux_sys_slave_device_offset: usize = 32;
 
-const k_tx_thread_size: u32 = 176;
-const k_tx_auto_start: u32 = 1;
+const tx_thread_size: u32 = 176;
+const tx_auto_start_val: u32 = 1;
 
-const k_ns_host_stack_bytes: u32 = 8192;
-const k_ns_time_slice: u32 = 1;
-const k_ns_usb_thread_stack: u32 = 8192;
-const k_ns_usb_pool_bytes: u32 = 16384;
-const k_ns_usb_thread_prio: u32 = 8;
-const k_ns_usb_echo_out_pipe: u8 = 2;
-const k_ns_usb_echo_in_pipe: u8 = 1;
+const ns_host_stack_bytes: u32 = 8192;
+const ns_time_slice: u32 = 1;
+const ns_usb_thread_stack: u32 = 8192;
+const ns_usb_pool_bytes: u32 = 16384;
+const ns_usb_thread_prio: u32 = 8;
+const ns_usb_echo_out_pipe: u8 = 2;
+const ns_usb_echo_in_pipe: u8 = 1;
 
-const k_ns_usb_vid: u16 = 0x1209;
-const k_ns_usb_pid: u16 = 0x000A;
-const k_ns_usb_bcd_device: u16 = 0x0100;
-const k_ns_usb_max_power_ma: u16 = 100;
+const ns_usb_vid: u16 = 0x1209;
+const ns_usb_pid: u16 = 0x000A;
+const ns_usb_bcd_device: u16 = 0x0100;
+const ns_usb_max_power_ma: u16 = 100;
 
-const k_ns_usb_notify_ep: u8 = 0x83;
-const k_ns_usb_notify_bytes: u16 = 8;
-const k_ns_usb_notify_interval: u8 = 255;
-const k_ns_usb_out_ep: u8 = 0x02;
-const k_ns_usb_in_ep: u8 = 0x81;
-const k_ns_usb_data_bytes: u16 = 64;
-const k_ns_usb_functions: u8 = 1;
+const ns_usb_notify_ep: u8 = 0x83;
+const ns_usb_notify_bytes: u16 = 8;
+const ns_usb_notify_interval: u8 = 255;
+const ns_usb_out_ep: u8 = 0x02;
+const ns_usb_in_ep: u8 = 0x81;
+const ns_usb_data_bytes: u16 = 64;
+const ns_usb_functions: u8 = 1;
 
 const Ra8UsbDescDevice = extern struct {
     vid: u16,
@@ -145,8 +145,8 @@ comptime {
 }
 
 extern var g_tz_nsc_cgc_usb_match: u32;
-extern var s_ns_host_thread: [k_tx_thread_size]u8;
-extern var s_ns_host_stack: [k_ns_host_stack_bytes]u8;
+extern var s_ns_host_thread: [tx_thread_size]u8;
+extern var s_ns_host_stack: [ns_host_stack_bytes]u8;
 extern var s_ns_host_thread_name: [11:0]u8;
 extern fn ns_host_worker(arg: u32) callconv(.c) void;
 
@@ -189,47 +189,47 @@ pub export fn ra8_time_ms() callconv(.c) u32 {
     return _tx_time_get();
 }
 
-var s_ns_usb_thread: [k_tx_thread_size]u8 align(4) = @splat(0);
-var s_ns_usb_stack: [k_ns_usb_thread_stack]u8 align(8) = @splat(0);
-var s_ns_usbx_pool: [k_ns_usb_pool_bytes]u8 align(8) = @splat(0);
-var s_ns_usb_thread_name: [13:0]u8 = "ns_usb_worker".*;
-var s_ns_cdc_acm: ?*anyopaque = null;
+var ns_usb_thread: [tx_thread_size]u8 align(4) = @splat(0);
+var ns_usb_stack: [ns_usb_thread_stack]u8 align(8) = @splat(0);
+var ns_usbx_pool: [ns_usb_pool_bytes]u8 align(8) = @splat(0);
+var ns_usb_thread_name: [13:0]u8 = "ns_usb_worker".*;
+var ns_cdc_acm: ?*anyopaque = null;
 
-const k_ns_usb_device: Ra8UsbDescDevice = .{
-    .vid = k_ns_usb_vid,
-    .pid = k_ns_usb_pid,
-    .bcd_device = k_ns_usb_bcd_device,
+const ns_usb_device: Ra8UsbDescDevice = .{
+    .vid = ns_usb_vid,
+    .pid = ns_usb_pid,
+    .bcd_device = ns_usb_bcd_device,
     .manufacturer = "Brighton Sikarskie",
     .product = "EK-RA8D2 CDC Echo!",
     .serial = "00000001",
     .langid = k_ra8_usb_desc_langid_en_us,
-    .max_power_ma = k_ns_usb_max_power_ma,
+    .max_power_ma = ns_usb_max_power_ma,
     .self_powered = false,
     .remote_wakeup = false,
 };
 
-const k_ns_usb_cdc: Ra8UsbDescCdcAcm = .{
-    .notify_ep = k_ns_usb_notify_ep,
-    .notify_bytes = k_ns_usb_notify_bytes,
-    .notify_interval_ms = k_ns_usb_notify_interval,
-    .out_ep = k_ns_usb_out_ep,
-    .in_ep = k_ns_usb_in_ep,
-    .data_bytes = k_ns_usb_data_bytes,
+const ns_usb_cdc: Ra8UsbDescCdcAcm = .{
+    .notify_ep = ns_usb_notify_ep,
+    .notify_bytes = ns_usb_notify_bytes,
+    .notify_interval_ms = ns_usb_notify_interval,
+    .out_ep = ns_usb_out_ep,
+    .in_ep = ns_usb_in_ep,
+    .data_bytes = ns_usb_data_bytes,
     .high_speed = false,
 };
 
-var s_ns_device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-var s_ns_device_framework_fs_len: u32 = 0;
-var s_ns_string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
-var s_ns_string_framework_len: u32 = 0;
-var s_ns_language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
-var s_ns_language_id_framework_len: u32 = 0;
+var ns_device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var ns_device_framework_fs_len: u32 = 0;
+var ns_string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var ns_string_framework_len: u32 = 0;
+var ns_language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var ns_language_id_framework_len: u32 = 0;
 
 fn ns_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
     return _ux_device_class_cdc_acm_entry(command);
 }
 
-const s_ns_cdc_acm_driver: Ra8UsbDeviceClassDriver = .{
+const ns_cdc_acm_driver: Ra8UsbDeviceClassDriver = .{
     .name = "ux_slave_class_cdc_acm",
     .entry = ns_cdc_acm_entry,
 };
@@ -237,56 +237,56 @@ const s_ns_cdc_acm_driver: Ra8UsbDeviceClassDriver = .{
 fn nsUsbBuildFrameworks() u16 {
     const function: [1]Ra8UsbClass = .{.{
         .kind = k_ra8_usb_class_cdc_acm,
-        .payload = .{ .cdc_acm = k_ns_usb_cdc },
+        .payload = .{ .cdc_acm = ns_usb_cdc },
     }};
     const cfg: Ra8UsbDeviceCfg = .{
-        .desc = &k_ns_usb_device,
+        .desc = &ns_usb_device,
         .classes = &function,
-        .class_count = k_ns_usb_functions,
+        .class_count = ns_usb_functions,
     };
     var fw: Ra8UsbDeviceFrameworks = .{
-        .device = &s_ns_device_framework_fs,
-        .device_cap = s_ns_device_framework_fs.len,
-        .strings = &s_ns_string_framework,
-        .strings_cap = s_ns_string_framework.len,
-        .langid = &s_ns_language_id_framework,
-        .langid_cap = s_ns_language_id_framework.len,
+        .device = &ns_device_framework_fs,
+        .device_cap = ns_device_framework_fs.len,
+        .strings = &ns_string_framework,
+        .strings_cap = ns_string_framework.len,
+        .langid = &ns_language_id_framework,
+        .langid_cap = ns_language_id_framework.len,
     };
     const err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != k_ra8_ok) return err;
-    s_ns_device_framework_fs_len = fw.device_len;
-    s_ns_string_framework_len = fw.strings_len;
-    s_ns_language_id_framework_len = fw.langid_len;
+    ns_device_framework_fs_len = fw.device_len;
+    ns_string_framework_len = fw.strings_len;
+    ns_language_id_framework_len = fw.langid_len;
     return k_ra8_ok;
 }
 
 fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
-    s_ns_cdc_acm = cdc_instance;
+    ns_cdc_acm = cdc_instance;
     if (usb_rt.system.slave()) |slave| {
-        slave.ux_system_slave_device.ux_slave_device_state = k_ux_device_configured;
+        slave.ux_system_slave_device.ux_slave_device_state = ux_device_configured_val;
     }
-    ux_dcd_ra8_usb_auto_echo_enable(k_ns_usb_echo_out_pipe, k_ns_usb_echo_in_pipe);
+    ux_dcd_ra8_usb_auto_echo_enable(ns_usb_echo_out_pipe, ns_usb_echo_in_pipe);
     const cfg_p: *volatile u32 = &g_tz_usb_configured;
     cfg_p.* += 1;
 }
 
 fn ns_cdc_deactivate(cdc_instance: ?*anyopaque) callconv(.c) void {
     _ = cdc_instance;
-    s_ns_cdc_acm = null;
+    ns_cdc_acm = null;
 }
 
 fn nsUsbOpen() u16 {
     if (nsUsbBuildFrameworks() != k_ra8_ok) return k_ra8_err_invalid_arg;
     var fw: Ra8UsbDeviceFrameworks = .{
-        .device = &s_ns_device_framework_fs,
-        .device_cap = s_ns_device_framework_fs.len,
-        .device_len = s_ns_device_framework_fs_len,
-        .strings = &s_ns_string_framework,
-        .strings_cap = s_ns_string_framework.len,
-        .strings_len = s_ns_string_framework_len,
-        .langid = &s_ns_language_id_framework,
-        .langid_cap = s_ns_language_id_framework.len,
-        .langid_len = s_ns_language_id_framework_len,
+        .device = &ns_device_framework_fs,
+        .device_cap = ns_device_framework_fs.len,
+        .device_len = ns_device_framework_fs_len,
+        .strings = &ns_string_framework,
+        .strings_cap = ns_string_framework.len,
+        .strings_len = ns_string_framework_len,
+        .langid = &ns_language_id_framework,
+        .langid_cap = ns_language_id_framework.len,
+        .langid_len = ns_language_id_framework_len,
     };
     var cdc_params: UxSlaveClassCdcAcmParameter = .{
         .instance_activate = ns_cdc_activate,
@@ -297,12 +297,12 @@ fn nsUsbOpen() u16 {
         .port = k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = k_ns_usb_pool_bytes,
-        .pool = &s_ns_usbx_pool,
+        .pool_bytes = ns_usb_pool_bytes,
+        .pool = &ns_usbx_pool,
         .device_cfg = null,
         .frameworks = &fw,
         .ops = ux_device_port_stack_ops(),
-        .class_driver = &s_ns_cdc_acm_driver,
+        .class_driver = &ns_cdc_acm_driver,
         .class_param = &cdc_params,
     };
     return usb_pal.abi.ra8_usb_device_open(&cfg);
@@ -316,15 +316,15 @@ fn ns_usb_worker(arg: u32) callconv(.c) void {
     const match_p: *volatile u32 = &g_tz_nsc_cgc_usb_match;
 
     if (nsUsbOpen() != k_ra8_ok) return;
-    state_p.* = k_tz_usb_state_cdc_ready;
+    state_p.* = tz_usb_state_cdc_ready;
 
     if (ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_fs) != k_ra8_ok) return;
-    state_p.* = k_tz_usb_state_dcd_ready;
+    state_p.* = tz_usb_state_dcd_ready;
 
     if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
-    state_p.* = k_tz_usb_state_attached;
+    state_p.* = tz_usb_state_attached;
 
-    state_p.* = k_tz_usb_state_dispatched;
+    state_p.* = tz_usb_state_dispatched;
     while (true) {
         hal.abi.ra8_usb_dispatch(k_ra8_usb_speed_fs);
         intsts_p.* |= hal.abi.ra8_usb_intsts0_snapshot(k_ra8_usb_speed_fs);
@@ -336,17 +336,17 @@ fn ns_usb_worker(arg: u32) callconv(.c) void {
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     _ = _txe_thread_create(
-        &s_ns_usb_thread,
-        @ptrCast(&s_ns_usb_thread_name),
+        &ns_usb_thread,
+        @ptrCast(&ns_usb_thread_name),
         ns_usb_worker,
         0,
-        &s_ns_usb_stack,
-        k_ns_usb_thread_stack,
-        k_ns_usb_thread_prio,
-        k_ns_usb_thread_prio,
-        k_ns_time_slice,
-        k_tx_auto_start,
-        k_tx_thread_size,
+        &ns_usb_stack,
+        ns_usb_thread_stack,
+        ns_usb_thread_prio,
+        ns_usb_thread_prio,
+        ns_time_slice,
+        tx_auto_start_val,
+        tx_thread_size,
     );
     _ = _txe_thread_create(
         &s_ns_host_thread,
@@ -354,11 +354,11 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         ns_host_worker,
         0,
         &s_ns_host_stack,
-        k_ns_host_stack_bytes,
-        k_ns_usb_thread_prio,
-        k_ns_usb_thread_prio,
-        k_ns_time_slice,
-        k_tx_auto_start,
-        k_tx_thread_size,
+        ns_host_stack_bytes,
+        ns_usb_thread_prio,
+        ns_usb_thread_prio,
+        ns_time_slice,
+        tx_auto_start_val,
+        tx_thread_size,
     );
 }

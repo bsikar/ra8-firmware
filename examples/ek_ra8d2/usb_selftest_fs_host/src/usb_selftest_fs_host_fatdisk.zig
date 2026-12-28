@@ -2,7 +2,7 @@
 
 const abi = @import("example_helpers").usb_api;
 
-var usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usbx_pool: [abi.usbx_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "SELFTEST MRAM RO".*;
 var msc_product_rev = "0001".*;
@@ -59,14 +59,14 @@ fn fatFillBoot(out: []u8) void {
     out[1] = 0x3C;
     out[2] = 0x90;
     @memcpy(out[3..11], &fat_oem_name);
-    put16(out[11..13], abi.k_block_size);
+    put16(out[11..13], abi.block_size_val);
     out[13] = 1;
-    put16(out[14..16], abi.k_fat_reserved_sectors);
-    out[16] = abi.k_fat_num_fats;
-    put16(out[17..19], abi.k_fat_root_entries);
-    put16(out[19..21], @truncate(abi.k_fat_total_sectors));
+    put16(out[14..16], abi.fat_reserved_sectors_val);
+    out[16] = abi.fat_num_fats_val;
+    put16(out[17..19], abi.fat_root_entries_val);
+    put16(out[19..21], @truncate(abi.fat_total_sectors));
     out[21] = 0xF8;
-    put16(out[22..24], abi.k_fat_fat_sectors);
+    put16(out[22..24], abi.fat_fat_sectors_val);
     put16(out[24..26], 32);
     put16(out[26..28], 16);
     out[36] = 0x80;
@@ -86,9 +86,9 @@ fn fatFillFat(fat_sector: u32, out: []u8) void {
             0xFFF8
         else if (entry == 1)
             0xFFFF
-        else if (entry < abi.k_fat_last_mram_clus)
+        else if (entry < abi.fat_last_mram_clus_val)
             @truncate(entry + 1)
-        else if (entry == abi.k_fat_last_mram_clus)
+        else if (entry == abi.fat_last_mram_clus_val)
             0xFFFF
         else
             0;
@@ -102,8 +102,8 @@ fn fatFillRoot(root_sector: u32, out: []u8) void {
     out[11] = 0x08;
     @memcpy(out[32..43], &fat_file_name);
     out[32 + 11] = 0x01;
-    put16(out[32 + 26 ..][0..2], @truncate(abi.k_fat_first_cluster));
-    put32(out[32 + 28 ..][0..4], abi.k_mram_bytes);
+    put16(out[32 + 26 ..][0..2], @truncate(abi.fat_first_cluster_val));
+    put32(out[32 + 28 ..][0..4], abi.mram_bytes_val);
 }
 
 fn fatFillSector(lba: u32, out: []u8) void {
@@ -112,45 +112,45 @@ fn fatFillSector(lba: u32, out: []u8) void {
         fatFillBoot(out);
         return;
     }
-    if (lba < abi.k_fat_root_lba) {
-        fatFillFat(lba - abi.k_fat_fat_lba, out);
+    if (lba < abi.fat_root_lba_val) {
+        fatFillFat(lba - abi.fat_fat_lba_val, out);
         return;
     }
-    if (lba < abi.k_fat_data_lba) {
-        fatFillRoot(lba - abi.k_fat_root_lba, out);
+    if (lba < abi.fat_data_lba_val) {
+        fatFillRoot(lba - abi.fat_root_lba_val, out);
         return;
     }
-    const cluster = (lba - abi.k_fat_data_lba) + abi.k_fat_first_cluster;
-    if (cluster <= abi.k_fat_last_mram_clus) {
-        const offset = (cluster - abi.k_fat_first_cluster) * abi.k_block_size;
-        const mram: [*]const u8 = @ptrFromInt(abi.k_mram_base_addr + offset);
-        @memcpy(out, mram[0..abi.k_block_size]);
+    const cluster = (lba - abi.fat_data_lba_val) + abi.fat_first_cluster_val;
+    if (cluster <= abi.fat_last_mram_clus_val) {
+        const offset = (cluster - abi.fat_first_cluster_val) * abi.block_size_val;
+        const mram: [*]const u8 = @ptrFromInt(abi.mram_base_addr_val + offset);
+        @memcpy(out, mram[0..abi.block_size_val]);
     }
 }
 
 fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     @as(*volatile u32, &dbg_read_calls).* += 1;
-    if ((lba + number_blocks) > abi.k_fat_total_sectors) {
+    if ((lba + number_blocks) > abi.fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.k_ux_error;
+        return abi.ux_error;
     }
     for (0..number_blocks) |i| {
         const idx: u32 = @intCast(i);
-        fatFillSector(lba + idx, data_pointer[idx * abi.k_block_size ..][0..abi.k_block_size]);
+        fatFillSector(lba + idx, data_pointer[idx * abi.block_size_val ..][0..abi.block_size_val]);
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.k_ux_error;
+    return abi.ux_error;
 }
 
 fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = 0;
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 fn buildFrameworks() u32 {
@@ -189,11 +189,11 @@ fn usbOpen() u32 {
         .product_rev = &msc_product_rev,
     };
     msc_params.lun[0] = .{
-        .last_lba = abi.k_fat_total_sectors - 1,
-        .block_length = abi.k_block_size,
-        .media_type = abi.k_ux_media_fat_disk,
-        .removable_flag = abi.k_ux_media_is_removable,
-        .read_only_flag = abi.k_ux_true,
+        .last_lba = abi.fat_total_sectors - 1,
+        .block_length = abi.block_size_val,
+        .media_type = abi.ux_media_fat_disk,
+        .removable_flag = abi.ux_media_is_removable,
+        .read_only_flag = abi.ux_true,
         .media_read = mscRead,
         .media_write = mscWrite,
         .media_status = mscStatus,
@@ -213,13 +213,13 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_hs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_usbx_pool_bytes,
+        .pool_bytes = abi.usbx_pool_bytes,
         .pool = &usbx_pool,
         .frameworks = &fw,
         .hs_device_framework = &device_framework_hs,
         .hs_device_framework_len = device_framework_hs_len,
         .ops = abi.ux_device_port_stack_ops_with_dcd(),
-        .class_driver = &abi.k_msc_driver,
+        .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
@@ -242,9 +242,9 @@ pub fn selftestDeviceWorker(_: u32) callconv(.c) void {
             const thr_state = @as(*volatile u32, @ptrFromInt(thr_addr + 48)).*;
             @as(*volatile u32, &dbg_thr_state).* = thr_state;
             @as(*volatile u32, &dbg_thr_runs).* = @as(*volatile u32, @ptrFromInt(thr_addr + 4)).*;
-            if (dev_st == abi.k_ux_device_configured) {
+            if (dev_st == abi.ux_device_configured) {
                 @as(*volatile u32, &dbg_state3_seen).* += 1;
-                if (thr_state == abi.k_tx_suspended) {
+                if (thr_state == abi.tx_suspended) {
                     _ = abi._txe_thread_resume(@ptrFromInt(thr_addr));
                 }
             }

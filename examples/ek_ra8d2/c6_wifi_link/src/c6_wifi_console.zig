@@ -23,7 +23,7 @@ pub const Ra8C6linkStats = extern struct {
     hs_timeouts: u16 = 0,
 };
 
-pub const k_c6_wifi_sck_hz: u32 = 5_000_000;
+pub const c6_wifi_sck_hz: u32 = 5_000_000;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
 const k_ra8_c6link_frame_bytes: u32 = 1600;
 const k_ra8_c6link_max_payload: u32 = 1588;
@@ -35,7 +35,7 @@ const c6_wifi_hex_digits: u8 = 8;
 const c6_wifi_hex_bits: u3 = 4;
 const c6_wifi_hex_mask: u32 = 0x0F;
 const c6_wifi_hex_alpha: u8 = 10;
-pub const k_c6_wifi_hex_byte: u8 = 2;
+pub const c6_wifi_hex_byte: u8 = 2;
 const c6_wifi_text_max: usize = 32;
 const c6_wifi_ascii_low: u8 = 0x20;
 const c6_wifi_ascii_high: u8 = 0x7E;
@@ -98,7 +98,7 @@ pub fn c6_wifi_put_mac(mac: ?*const Ra8C6linkMac) callconv(.c) void {
     const m = mac orelse return;
     for (0..k_ra8_c6link_mac_bytes) |i| {
         if (i != 0) c6_wifi_puts(":");
-        c6_wifi_put_hex(m.octet[i], k_c6_wifi_hex_byte);
+        c6_wifi_put_hex(m.octet[i], c6_wifi_hex_byte);
     }
 }
 
@@ -112,7 +112,7 @@ pub fn c6_wifi_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_wifi_puts("c6_wifi: spi sci=");
     c6_wifi_put_u32(k_ra8_board_pmod1_sci_channel);
     c6_wifi_puts(" sck_hz=");
-    c6_wifi_put_u32(k_c6_wifi_sck_hz);
+    c6_wifi_put_u32(c6_wifi_sck_hz);
     c6_wifi_puts(" frame_bytes=");
     c6_wifi_put_u32(k_ra8_c6link_frame_bytes);
     c6_wifi_puts(" max_payload=");

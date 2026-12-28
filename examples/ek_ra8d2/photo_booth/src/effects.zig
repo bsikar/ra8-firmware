@@ -6,10 +6,10 @@
 
 const std = @import("std");
 
-pub const k_cam_w: u16 = 640;
-pub const k_cam_h: u16 = 480;
-pub const k_cam_stride: usize = @as(usize, k_cam_w) * 2;
-pub const k_uyvy_frame_bytes: usize = k_cam_stride * @as(usize, k_cam_h);
+pub const cam_w: u16 = 640;
+pub const cam_h: u16 = 480;
+pub const cam_stride: usize = @as(usize, cam_w) * 2;
+pub const uyvy_frame_bytes: usize = cam_stride * @as(usize, cam_h);
 
 pub const Effect = enum(u8) {
     normal = 0,

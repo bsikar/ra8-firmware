@@ -12,6 +12,8 @@
 //! an empty touch queue. Every dispatch logs one line, the tour's evidence.
 
 const std = @import("std");
+const fs = @import("fw_fs");
+const board = @import("ra8_board");
 /// The resident image's whole fw_app surface, bound once (the two
 /// internal roots import each other's files).
 const app_api = @import("app_resident").api;
@@ -49,8 +51,6 @@ var start_tick: u32 = 0;
 
 var ctx_token: u8 = 0;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
-extern fn ra8_board_uart_console_flush() u16;
 fn noopSleep(_: u32) void {}
 fn zeroTicks() u32 {
     return 0;
@@ -62,12 +62,6 @@ pub fn setOsOps(s: *const fn (u32) void, tf: *const fn () u32) void {
     ticks_fn = tf;
 }
 
-extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u32, out_file: *?*anyopaque) u16;
-extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16;
-extern fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, len: u32) u16;
-extern fn ra8_fs_close(file: ?*anyopaque) u16;
-extern fn ra8_fs_mkdir(mount: ?*anyopaque, path: [*:0]const u8) u16;
-
 const ok: u16 = 0;
 const mode_read: u32 = 0;
 /// Truncates or creates (`libs/core/fw_fs`).
@@ -75,8 +69,8 @@ const mode_write: u32 = 1;
 
 /// One console line, the tour's evidence.
 pub fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.abi.ra8_board_uart_console_write(line.ptr, line.len);
+    _ = board.abi.ra8_board_uart_console_flush();
 }
 
 /// Names the module the app admitted, before the manager loads it.
@@ -198,12 +192,12 @@ fn slotOf(handle: u32) ?usize {
 fn ensureDirs(app_id: []const u8) void {
     const mount = card.volume() catch return;
     if (mount == null) return;
-    _ = ra8_fs_mkdir(mount, "/apps");
+    _ = fs.abi.ra8_fs_mkdir(mount, "/apps");
     var dir: [48]u8 = undefined;
     const path = std.fmt.bufPrint(&dir, "/apps/{s}", .{app_id}) catch return;
     if (path.len >= dir.len) return;
     dir[path.len] = 0;
-    _ = ra8_fs_mkdir(mount, dir[0..path.len :0].ptr);
+    _ = fs.abi.ra8_fs_mkdir(mount, dir[0..path.len :0].ptr);
 }
 
 fn backendOpen(ctx: *anyopaque, caller: *const kernel.Caller, path: []const u8, flags: u32, out: *u32) Status {
@@ -225,7 +219,7 @@ fn backendOpen(ctx: *anyopaque, caller: *const kernel.Caller, path: []const u8, 
         if (mount == null) return .io_error;
         const mode: u32 = if (flags & abi.OpenFlag.write != 0) mode_write else mode_read;
         var opened: ?*anyopaque = null;
-        if (ra8_fs_open(mount, pathz, mode, &opened) != ok) return .io_error;
+        if (fs.abi.ra8_fs_open(mount, pathz, @intCast(mode), @ptrCast(&opened)) != ok) return .io_error;
         files[slot] = opened;
         out.* = @intCast(slot + 1);
         return .ok;
@@ -239,7 +233,7 @@ fn backendRead(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32, buffe
     const slot = slotOf(handle) orelse return .bad_argument;
     const max_len = std.math.cast(u32, buffer.len) orelse return .bad_argument;
     var got: u32 = 0;
-    if (ra8_fs_read(files[slot].?, buffer.ptr, max_len, &got) != ok) return .io_error;
+    if (fs.abi.ra8_fs_read(@ptrCast(files[slot].?), buffer.ptr, max_len, &got) != ok) return .io_error;
     done.* = got;
     return .ok;
 }
@@ -249,7 +243,7 @@ fn backendWrite(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32, byte
     _ = caller;
     const slot = slotOf(handle) orelse return .bad_argument;
     const write_len = std.math.cast(u32, bytes.len) orelse return .bad_argument;
-    if (ra8_fs_write(files[slot].?, bytes.ptr, write_len) != ok) return .io_error;
+    if (fs.abi.ra8_fs_write(@ptrCast(files[slot].?), bytes.ptr, write_len) != ok) return .io_error;
     done.* = write_len;
     return .ok;
 }
@@ -260,7 +254,7 @@ fn backendClose(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32) Stat
     const slot = slotOf(handle) orelse return .bad_argument;
     const file = files[slot].?;
     files[slot] = null;
-    if (ra8_fs_close(file) != ok) return .io_error;
+    if (fs.abi.ra8_fs_close(@ptrCast(file)) != ok) return .io_error;
     return .ok;
 }
 

@@ -12,6 +12,7 @@ const Ra8SdcardCfg = extern struct { instance: u8 = 0, bus_width: u8 = 0 };
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const sdhi_demo = @import("sdhi_demo.zig");
 
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
     return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
@@ -28,7 +29,6 @@ inline fn ra8_board_uart_console_flush() Ra8Err {
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_log_init = core.log.init;
-extern fn sdhi_demo_run() callconv(.c) Ra8Err;
 extern fn ra8_sdhi_get_status(instance: u8, out_mask: ?*u32) callconv(.c) Ra8Err;
 
 pub export var g_sdhi_status: u32 = 0;
@@ -67,7 +67,7 @@ pub fn main() void {
     ra8_log_init();
     puts("ra8_io_sdhi_demo: boot\r\n");
     initCardOrHalt();
-    if (sdhi_demo_run() != k_ra8_ok) {
+    if (sdhi_demo.sdhi_demo_run() != k_ra8_ok) {
         puts("ra8_io_sdhi_demo: FAIL\r\n");
         panicHalt();
     }

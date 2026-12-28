@@ -4,6 +4,7 @@
 //! Complete an esp-hosted RPC round-trip against the ESP32-C6 and verify version.
 
 const std = @import("std");
+const example_helpers = @import("example_helpers");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -32,15 +33,15 @@ const k_ra8_board_pmod1_sci_channel: u8 = 2;
 const ESP_PRIV_IF: u8 = 5;
 const ESP_SERIAL_IF: u8 = 3;
 
-const k_c6_fwver_uart_baud: u32 = 115200;
-const k_c6_fwver_edge_poll_ms: u16 = 2;
-const k_c6_fwver_boot_wait_ms: u32 = 200;
-const k_c6_fwver_heartbeat_ms: u32 = 5000;
-const k_c6_fwver_worker_stack: usize = 8192;
-const k_c6_fwver_worker_prio: u32 = 8;
-const k_c6_fwver_tx_max: usize = 512;
-const k_c6_fwver_caps_transfers: u16 = 8;
-const k_c6_fwver_max_transfers: u16 = 64;
+const c6_fwver_uart_baud: u32 = 115200;
+const c6_fwver_edge_poll_ms: u16 = 2;
+const c6_fwver_boot_wait_ms: u32 = 200;
+const c6_fwver_heartbeat_ms: u32 = 5000;
+const c6_fwver_worker_stack: usize = 8192;
+const c6_fwver_worker_prio: u32 = 8;
+const c6_fwver_tx_max: usize = 512;
+const c6_fwver_caps_transfers: u16 = 8;
+const c6_fwver_max_transfers: u16 = 64;
 
 const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
@@ -50,40 +51,25 @@ fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
     return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
 }
 const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
-extern fn _txe_thread_create(
-    thread_ptr: *TxThread,
-    name_ptr: [*:0]u8,
-    entry_function: *const fn (u32) callconv(.c) void,
-    entry_input: u32,
-    stack_start: *anyopaque,
-    stack_size: u32,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    auto_start: u32,
-    thread_cb_size: u32,
-) callconv(.c) u32;
 
-var s_c6_fwver_cpuclk_hz: u32 = 0;
-var s_c6_fwver_pclka_hz: u32 = 0;
-var s_c6_fwver_init_err: u16 = k_ra8_err_not_initialized;
-var s_c6_fwver_worker = TxThread{};
-var s_c6_fwver_worker_name = "c6_fw_version".*;
-var s_c6_fwver_worker_stack: [k_c6_fwver_worker_stack]u8 align(8) = @splat(0);
-var s_c6_fwver_txbuf: [k_c6_fwver_tx_max]u8 = @splat(0);
+var c6_fwver_cpuclk_hz: u32 = 0;
+var c6_fwver_pclka_hz: u32 = 0;
+var c6_fwver_init_err: u16 = k_ra8_err_not_initialized;
+var c6_fwver_worker = TxThread{};
+var c6_fwver_worker_name = "c6_fw_version".*;
+var c6_fwver_worker_stack_val: [c6_fwver_worker_stack]u8 align(8) = @splat(0);
+var c6_fwver_txbuf: [c6_fwver_tx_max]u8 = @splat(0);
 
 fn c6FwverPanicHalt() noreturn {
     while (true) asm volatile ("wfi");
 }
 
 fn c6FwverSetupOrHalt() void {
-    const cfg = board.bringup.Cfg{ .console_baud = k_c6_fwver_uart_baud };
+    const cfg = board.bringup.Cfg{ .console_baud = c6_fwver_uart_baud };
     var out = board.bringup.Rates{};
     if (board.bringup.run(&cfg, &out) != k_ra8_ok) c6FwverPanicHalt();
-    s_c6_fwver_cpuclk_hz = out.cpuclk0_hz;
-    s_c6_fwver_pclka_hz = out.pclka_hz;
+    c6_fwver_cpuclk_hz = out.cpuclk0_hz;
+    c6_fwver_pclka_hz = out.pclka_hz;
 }
 
 fn dispatchBridge(if_type: u8, if_num: u8, payload: [*]const u8, len: u16) callconv(.c) bool {
@@ -92,7 +78,7 @@ fn dispatchBridge(if_type: u8, if_num: u8, payload: [*]const u8, len: u16) callc
 
 fn c6FwverPhaseCaps() void {
     var len: u16 = 0;
-    const err = prv.c6_fwver_priv_host_caps(&s_c6_fwver_txbuf, k_c6_fwver_tx_max, &len);
+    const err = prv.c6_fwver_priv_host_caps(&c6_fwver_txbuf, c6_fwver_tx_max, &len);
     con.c6_fwver_puts("c6_fwver: host caps build=");
     con.c6_fwver_puts(core.err.toStr(err));
     con.c6_fwver_puts(" bytes=");
@@ -101,7 +87,7 @@ fn c6FwverPhaseCaps() void {
     if (err != k_ra8_ok) return;
 
     var stats = con.C6FwverPumpStats{};
-    const ran = lnk.c6_fwver_link_pump(ESP_PRIV_IF, 0, &s_c6_fwver_txbuf, len, k_c6_fwver_caps_transfers, dispatchBridge, &stats);
+    const ran = lnk.c6_fwver_link_pump(ESP_PRIV_IF, 0, &c6_fwver_txbuf, len, c6_fwver_caps_transfers, dispatchBridge, &stats);
     con.c6_fwver_print_pump("caps", &stats);
     if (ran != k_ra8_ok) {
         con.c6_fwver_puts("c6_fwver: caps pump=");
@@ -112,7 +98,7 @@ fn c6FwverPhaseCaps() void {
 
 fn c6FwverPhaseRequest() void {
     var len: u16 = 0;
-    const err = rpc.c6_fwver_rpc_request(&s_c6_fwver_txbuf, k_c6_fwver_tx_max, &len);
+    const err = rpc.c6_fwver_rpc_request(&c6_fwver_txbuf, c6_fwver_tx_max, &len);
     con.c6_fwver_puts("c6_fwver: request build=");
     con.c6_fwver_puts(core.err.toStr(err));
     con.c6_fwver_puts(" bytes=");
@@ -121,7 +107,7 @@ fn c6FwverPhaseRequest() void {
     if (err != k_ra8_ok) return;
 
     var stats = con.C6FwverPumpStats{};
-    const ran = lnk.c6_fwver_link_pump(ESP_SERIAL_IF, 0, &s_c6_fwver_txbuf, len, k_c6_fwver_max_transfers, dispatchBridge, &stats);
+    const ran = lnk.c6_fwver_link_pump(ESP_SERIAL_IF, 0, &c6_fwver_txbuf, len, c6_fwver_max_transfers, dispatchBridge, &stats);
     con.c6_fwver_print_pump("rpc", &stats);
     if (ran != k_ra8_ok) {
         con.c6_fwver_puts("c6_fwver: rpc pump=");
@@ -137,20 +123,20 @@ fn c6FwverHeartbeat(passed: bool) noreturn {
         con.c6_fwver_put_u32(beat);
         con.c6_fwver_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = _tx_thread_sleep(k_c6_fwver_heartbeat_ms);
+        _ = example_helpers.usb_api._tx_thread_sleep(c6_fwver_heartbeat_ms);
     }
 }
 
 fn c6FwverWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_fwver_puts("c6_fwver: port_init=");
-    con.c6_fwver_puts(core.err.toStr(s_c6_fwver_init_err));
+    con.c6_fwver_puts(core.err.toStr(c6_fwver_init_err));
     con.c6_fwver_puts("\r\n");
-    if (s_c6_fwver_init_err != k_ra8_ok) {
+    if (c6_fwver_init_err != k_ra8_ok) {
         con.c6_fwver_puts("c6_fwver: FAIL port init failed -- no transaction attempted\r\n");
         c6FwverHeartbeat(false);
     }
-    core.time.delayMs(k_c6_fwver_boot_wait_ms);
+    core.time.delayMs(c6_fwver_boot_wait_ms);
     c6FwverPhaseCaps();
     c6FwverPhaseRequest();
     const passed = rpc.c6_fwver_rpc_report();
@@ -161,21 +147,21 @@ fn c6FwverWorkerEntry(thread_input: u32) callconv(.c) void {
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
-        .pclk_hz = s_c6_fwver_pclka_hz,
-        .sck_hz = con.k_c6_fwver_sck_hz,
-        .edge_poll_ms = k_c6_fwver_edge_poll_ms,
+        .pclk_hz = c6_fwver_pclka_hz,
+        .sck_hz = con.c6_fwver_sck_hz,
+        .edge_poll_ms = c6_fwver_edge_poll_ms,
         .sci_channel = k_ra8_board_pmod1_sci_channel,
     };
-    s_c6_fwver_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (_txe_thread_create(
-        &s_c6_fwver_worker,
-        &s_c6_fwver_worker_name,
+    c6_fwver_init_err = ra8_esp_hosted_port_init(&cfg);
+    if (example_helpers.usb_api._txe_thread_create(
+        &c6_fwver_worker,
+        &c6_fwver_worker_name,
         c6FwverWorkerEntry,
         0,
-        &s_c6_fwver_worker_stack,
-        s_c6_fwver_worker_stack.len,
-        k_c6_fwver_worker_prio,
-        k_c6_fwver_worker_prio,
+        &c6_fwver_worker_stack_val,
+        c6_fwver_worker_stack_val.len,
+        c6_fwver_worker_prio,
+        c6_fwver_worker_prio,
         TX_NO_TIME_SLICE,
         TX_AUTO_START,
         @sizeOf(TxThread),
@@ -187,8 +173,8 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 pub fn main() void {
     c6FwverSetupOrHalt();
     hal.isr.enableGlobals();
-    con.c6_fwver_print_banner(s_c6_fwver_cpuclk_hz, s_c6_fwver_pclka_hz);
+    con.c6_fwver_print_banner(c6_fwver_cpuclk_hz, c6_fwver_pclka_hz);
     con.c6_fwver_puts("c6_fwver: entering ThreadX; port init runs from tx_application_define\r\n");
-    _tx_initialize_kernel_enter();
+    example_helpers.usb_api._tx_initialize_kernel_enter();
     c6FwverPanicHalt();
 }

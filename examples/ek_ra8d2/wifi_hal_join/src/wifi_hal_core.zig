@@ -8,11 +8,11 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 271;
 const k_ra8_wifi_link_down: u8 = 0;
 
-const k_wifi_hal_pass_text = "wifi_hal: PASS fw_wifi joined the bench Wi-Fi and DHCP leased an address\r\n";
-const k_wifi_hal_fail_text = "wifi_hal: FAIL Wi-Fi join to a DHCP lease did not complete\r\n";
+const wifi_hal_pass_text = "wifi_hal: PASS fw_wifi joined the bench Wi-Fi and DHCP leased an address\r\n";
+const wifi_hal_fail_text = "wifi_hal: FAIL Wi-Fi join to a DHCP lease did not complete\r\n";
 
-pub export const k_wifi_hal_pass_line: [k_wifi_hal_pass_text.len:0]u8 = k_wifi_hal_pass_text.*;
-pub export const k_wifi_hal_fail_line: [k_wifi_hal_fail_text.len:0]u8 = k_wifi_hal_fail_text.*;
+pub export const k_wifi_hal_pass_line: [wifi_hal_pass_text.len:0]u8 = wifi_hal_pass_text.*;
+pub export const k_wifi_hal_fail_line: [wifi_hal_fail_text.len:0]u8 = wifi_hal_fail_text.*;
 
 pub const Ra8WifiMac = extern struct {
     octet: [6]u8 = @splat(0),

@@ -10,29 +10,29 @@ pub const Ra8WifiMac = extern struct {
 };
 
 const k_ra8_wifi_mac_bytes: usize = 6;
-const k_wifi_hal_sck_hz: u32 = 5000000;
-const k_wifi_hal_str_max: usize = 256;
-const k_wifi_hal_dec_digits: usize = 10;
-const k_wifi_hal_hex_digits: usize = 8;
+const wifi_hal_sck_hz: u32 = 5000000;
+const wifi_hal_str_max: usize = 256;
+const wifi_hal_dec_digits: usize = 10;
+const wifi_hal_hex_digits: usize = 8;
 const k_ra8_c6link_frame_bytes: u32 = 1600;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
 
 pub fn wifi_hal_puts(text: []const u8) void {
-    const len = @min(text.len, k_wifi_hal_str_max);
+    const len = @min(text.len, wifi_hal_str_max);
     _ = board.console.write(text[0..len]);
 }
 
 pub fn wifi_hal_put_u32(value: u32) callconv(.c) void {
-    var digits: [k_wifi_hal_dec_digits]u8 = @splat(0);
+    var digits: [wifi_hal_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
     while (true) {
         digits[count] = '0' + @as(u8, @intCast(rest % 10));
         rest /= 10;
         count += 1;
-        if (rest == 0 or count >= k_wifi_hal_dec_digits) break;
+        if (rest == 0 or count >= wifi_hal_dec_digits) break;
     }
-    var out: [k_wifi_hal_dec_digits]u8 = @splat(0);
+    var out: [wifi_hal_dec_digits]u8 = @splat(0);
     for (0..count) |i| {
         out[i] = digits[count - 1 - i];
     }
@@ -51,8 +51,8 @@ pub fn wifi_hal_put_i32(value: i32) callconv(.c) void {
 pub fn wifi_hal_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
     const t = text orelse return;
     if (len == 0) return;
-    var out: [k_wifi_hal_str_max]u8 = @splat(0);
-    const capped = @min(len, k_wifi_hal_str_max);
+    var out: [wifi_hal_str_max]u8 = @splat(0);
+    const capped = @min(len, wifi_hal_str_max);
     for (0..capped) |i| {
         const ch = t[i];
         out[i] = if (ch >= 0x20 and ch <= 0x7E) ch else '.';
@@ -61,8 +61,8 @@ pub fn wifi_hal_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
 }
 
 fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
-    if (digits == 0 or digits > k_wifi_hal_hex_digits) return;
-    var out: [k_wifi_hal_hex_digits]u8 = @splat(0);
+    if (digits == 0 or digits > wifi_hal_hex_digits) return;
+    var out: [wifi_hal_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {
         const shift: u5 = @intCast((digits - 1 - i) * 4);
         const nibble: u8 = @intCast((value >> shift) & 0x0F);
@@ -97,7 +97,7 @@ pub fn wifi_hal_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     wifi_hal_puts("wifi_hal: spi sci=");
     wifi_hal_put_u32(k_ra8_board_pmod1_sci_channel);
     wifi_hal_puts(" sck_hz=");
-    wifi_hal_put_u32(k_wifi_hal_sck_hz);
+    wifi_hal_put_u32(wifi_hal_sck_hz);
     wifi_hal_puts(" frame_bytes=");
     wifi_hal_put_u32(k_ra8_c6link_frame_bytes);
     wifi_hal_puts("\r\n");

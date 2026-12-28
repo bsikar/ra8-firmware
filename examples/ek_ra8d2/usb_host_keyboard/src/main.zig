@@ -7,21 +7,21 @@ const con = @import("usb_host_keyboard_console.zig");
 const dev = @import("usb_host_keyboard_device.zig");
 
 var tx_kernel_up: bool = false;
-var typed: [app_cfg.k_hid_nkeys + 1]u8 = @splat(0);
-var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = undefined;
-var host_stack: [abi.k_hid_host_stack]u8 align(8) = undefined;
-var active_sem: [abi.k_tx_sem_bytes]u8 align(4) = undefined;
+var typed: [app_cfg.hid_nkeys + 1]u8 = @splat(0);
+var host_thread: [abi.tx_thread_bytes]u8 align(4) = undefined;
+var host_stack: [abi.hid_host_stack]u8 align(8) = undefined;
+var active_sem: [abi.tx_sem_bytes]u8 align(4) = undefined;
 var sem_name: [11]u8 = "hid_active\x00".*;
 var host_name: [9]u8 = "hid_host\x00".*;
 
 var dbg_phase: u32 = 0;
 var dbg_rounds_ok: u32 = 0;
 var dbg_pid: u32 = 0;
-var dbg_mismatch: u32 = abi.k_hid_no_mismatch;
+var dbg_mismatch: u32 = abi.hid_no_mismatch;
 var dbg_pass_count: u32 = 0;
 var dbg_last_seq: u32 = 0;
-var expect: [abi.k_hid_read_buf]u8 = @splat(0);
-var rx_state: [abi.k_hid_read_buf]u8 = @splat(0);
+var expect: [abi.hid_read_buf]u8 = @splat(0);
+var rx_state: [abi.hid_read_buf]u8 = @splat(0);
 
 pub export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
@@ -78,11 +78,11 @@ fn enumHunt(desc: *[18]u8) u32 {
 }
 
 fn enumSetAddress() u32 {
-    const setup: abi.UsbSetup = .{ .bm_request_type = 0x00, .b_request = 0x05, .w_value = abi.k_hid_dev_addr };
+    const setup: abi.UsbSetup = .{ .bm_request_type = 0x00, .b_request = 0x05, .w_value = abi.hid_dev_addr };
     const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != abi.k_ra8_ok) return err;
     abi.ra8_delay_ms(5);
-    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, abi.k_hid_dev_addr);
+    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, abi.hid_dev_addr);
 }
 
 fn enumSetConfig() u32 {
@@ -108,7 +108,7 @@ fn enumerate(out_pid: *u32) u32 {
         _ = con.printFail("set_config", err);
         return err;
     }
-    err = abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, abi.k_hid_pipe_in, abi.k_hid_dev_addr, abi.k_hid_ep_in_num, true, abi.k_hid_mps);
+    err = abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, abi.hid_pipe_in, abi.hid_dev_addr, abi.hid_ep_in_num, true, abi.hid_mps);
     if (err != abi.k_ra8_ok) {
         _ = con.printFail("open_pipes", err);
     }
@@ -116,28 +116,28 @@ fn enumerate(out_pid: *u32) u32 {
 }
 
 fn readRound(round: u32) u32 {
-    dev.fillReportBody(expect[0..abi.k_hid_report_len]);
+    dev.fillReportBody(expect[0..abi.hid_report_len]);
     var rx: u16 = 0;
-    const err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, abi.k_hid_pipe_in, &rx_state, abi.k_hid_read_buf, &rx);
+    const err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, abi.hid_pipe_in, &rx_state, abi.hid_read_buf, &rx);
     if (err != abi.k_ra8_ok) {
         _ = con.printFail("report read", err);
         return err;
     }
     const mm_ptr: *volatile u32 = &dbg_mismatch;
-    if (rx != abi.k_hid_report_len) {
+    if (rx != abi.hid_report_len) {
         mm_ptr.* = round;
         _ = con.printFail("report length", abi.k_ra8_err_invalid_size);
         return abi.k_ra8_err_invalid_size;
     }
-    if (!std.mem.eql(u8, rx_state[1..abi.k_hid_report_len], expect[1..abi.k_hid_report_len])) {
+    if (!std.mem.eql(u8, rx_state[1..abi.hid_report_len], expect[1..abi.hid_report_len])) {
         mm_ptr.* = round;
         _ = con.printFail("report pattern mismatch", abi.k_ra8_err_invalid_state);
         return abi.k_ra8_err_invalid_state;
     }
     const seq_ptr: *volatile u32 = &dbg_last_seq;
     seq_ptr.* = rx_state[0];
-    for (0..app_cfg.k_hid_nkeys) |i| typed[i] = keycodeToAscii(rx_state[app_cfg.k_hid_key0_idx + i]);
-    typed[app_cfg.k_hid_nkeys] = 0;
+    for (0..app_cfg.hid_nkeys) |i| typed[i] = keycodeToAscii(rx_state[app_cfg.hid_key0_idx + i]);
+    typed[app_cfg.hid_nkeys] = 0;
     return abi.k_ra8_ok;
 }
 
@@ -168,7 +168,7 @@ fn hostPass() u32 {
     phase_ptr.* = 3;
     const ok_ptr: *volatile u32 = &dbg_rounds_ok;
     ok_ptr.* = 0;
-    for (0..abi.k_hid_rounds) |r| {
+    for (0..abi.hid_rounds) |r| {
         err = readRound(@intCast(r));
         if (err != abi.k_ra8_ok) {
             _ = abi.ra8_usb_host_deinit(abi.k_ra8_usb_speed_hs);
@@ -182,7 +182,7 @@ fn hostPass() u32 {
     _ = con.print("ra8d2 hid: host decoded keys \"");
     _ = con.print(std.mem.sliceTo(&typed, 0));
     _ = con.print("\" over ");
-    _ = con.printDec(abi.k_hid_rounds);
+    _ = con.printDec(abi.hid_rounds);
     err = con.print(" reports -- USB HOST KEYBOARD PASS\r\n");
     if (err != abi.k_ra8_ok) return err;
     _ = abi.ra8_board_led_on(abi.k_ra8_board_led2);
@@ -190,21 +190,21 @@ fn hostPass() u32 {
 }
 
 fn hostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_hid_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(abi.hid_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_hid_retry_ticks);
+        _ = abi._tx_thread_sleep(abi.hid_retry_ticks);
     }
     while (true) {
-        _ = abi._tx_thread_sleep(abi.k_hid_idle_ticks);
+        _ = abi._tx_thread_sleep(abi.hid_idle_ticks);
     }
 }
 
 pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     const up_ptr: *volatile bool = &tx_kernel_up;
     up_ptr.* = true;
-    _ = abi._txe_semaphore_create(&active_sem, @ptrCast(&sem_name), 0, abi.k_tx_sem_bytes);
-    dev.g_active_sem_ptr = &active_sem;
+    _ = abi._txe_semaphore_create(&active_sem, @ptrCast(&sem_name), 0, abi.tx_sem_bytes);
+    dev.active_sem_ptr = &active_sem;
     dev.createDeviceThread();
     _ = abi._txe_thread_create(
         &host_thread,
@@ -212,12 +212,12 @@ pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
         hostWorker,
         0,
         &host_stack,
-        abi.k_hid_host_stack,
-        abi.k_hid_host_priority,
-        abi.k_hid_host_priority,
-        abi.k_tx_no_time_slice,
-        abi.k_tx_auto_start,
-        abi.k_tx_thread_bytes,
+        abi.hid_host_stack,
+        abi.hid_host_priority,
+        abi.hid_host_priority,
+        abi.tx_no_time_slice,
+        abi.tx_auto_start,
+        abi.tx_thread_bytes,
     );
 }
 
@@ -229,7 +229,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_hid_baud,
+        .console_baud = abi.hid_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

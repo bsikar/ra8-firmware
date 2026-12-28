@@ -51,8 +51,8 @@ pub const TickAction = enum {
     finish_review,
 };
 
-pub const k_countdown_ticks: u8 = 3;
-pub const k_review_ticks: u8 = 12;
+pub const countdown_ticks: u8 = 3;
+pub const review_ticks: u8 = 12;
 
 pub const BoothState = struct {
     mode: CaptureMode = .photo,
@@ -92,7 +92,7 @@ pub const BoothState = struct {
         if (self.mode == .photo) {
             if (self.run_state == .viewfinder or self.run_state == .review) {
                 self.run_state = .countdown;
-                self.countdown_remaining = k_countdown_ticks;
+                self.countdown_remaining = countdown_ticks;
                 return .none;
             }
             if (self.run_state == .countdown) {
@@ -104,7 +104,7 @@ pub const BoothState = struct {
         }
         if (self.run_state == .recording) {
             self.run_state = .review;
-            self.review_remaining = k_review_ticks;
+            self.review_remaining = review_ticks;
             return .none;
         }
         self.run_state = .recording;
@@ -147,7 +147,7 @@ pub const BoothState = struct {
         self.last_jpeg_bytes = jpeg_bytes;
         self.total_encoded_bytes +%= jpeg_bytes;
         self.run_state = .review;
-        self.review_remaining = k_review_ticks;
+        self.review_remaining = review_ticks;
     }
 
     pub fn recordEncodedVideoFrame(self: *BoothState, jpeg_bytes: u32) void {

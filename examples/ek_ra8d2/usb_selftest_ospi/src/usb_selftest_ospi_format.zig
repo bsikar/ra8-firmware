@@ -29,14 +29,14 @@ fn fatFillBoot(out: []u8) void {
     out[1] = 0x3C;
     out[2] = 0x90;
     @memcpy(out[3..11], &fat_oem_name);
-    put16(out[11..13], abi.k_block_size);
+    put16(out[11..13], abi.block_size_val);
     out[13] = 1;
-    put16(out[14..16], abi.k_fat_reserved_sectors);
-    out[16] = abi.k_fat_num_fats;
-    put16(out[17..19], abi.k_fat_root_entries);
-    put16(out[19..21], @truncate(abi.k_fat_total_sectors));
+    put16(out[14..16], abi.fat_reserved_sectors_val);
+    out[16] = abi.fat_num_fats_val;
+    put16(out[17..19], abi.fat_root_entries_val);
+    put16(out[19..21], @truncate(abi.fat_total_sectors));
     out[21] = 0xF8;
-    put16(out[22..24], abi.k_fat_fat_sectors);
+    put16(out[22..24], abi.fat_fat_sectors_val);
     put16(out[24..26], 32);
     put16(out[26..28], 16);
     out[36] = 0x80;
@@ -72,7 +72,7 @@ fn fatFillRoot(root_sector: u32, out: []u8) void {
     out[11] = 0x08;
     @memcpy(out[32..43], &fat_file_name);
     out[32 + 11] = 0x01;
-    put16(out[32 + 26 ..][0..2], @truncate(abi.k_fat_first_cluster));
+    put16(out[32 + 26 ..][0..2], @truncate(abi.fat_first_cluster_val));
     put32(out[32 + 28 ..][0..4], app_cfg.ospi_bytes);
 }
 
@@ -89,45 +89,45 @@ fn fatFillSector(lba: u32, out: []u8) void {
         fatFillBoot(out);
         return;
     }
-    if (lba < abi.k_fat_root_lba) {
-        fatFillFat(lba - abi.k_fat_fat_lba, out);
+    if (lba < abi.fat_root_lba_val) {
+        fatFillFat(lba - abi.fat_fat_lba_val, out);
         return;
     }
-    if (lba < abi.k_fat_data_lba) {
-        fatFillRoot(lba - abi.k_fat_root_lba, out);
+    if (lba < abi.fat_data_lba_val) {
+        fatFillRoot(lba - abi.fat_root_lba_val, out);
         return;
     }
-    const cluster = (lba - abi.k_fat_data_lba) + abi.k_fat_first_cluster;
+    const cluster = (lba - abi.fat_data_lba_val) + abi.fat_first_cluster_val;
     if (cluster <= app_cfg.fat_last_data_clus) {
-        const win_sector = cluster - abi.k_fat_first_cluster;
-        const flash_addr = app_cfg.ospi_test_offset + (win_sector * abi.k_block_size);
-        _ = abi.ra8_xspi_flash_read(app_cfg.ospi_instance, flash_addr, out.ptr, abi.k_block_size);
+        const win_sector = cluster - abi.fat_first_cluster_val;
+        const flash_addr = app_cfg.ospi_test_offset + (win_sector * abi.block_size_val);
+        _ = abi.ra8_xspi_flash_read(app_cfg.ospi_instance, flash_addr, out.ptr, abi.block_size_val);
     }
 }
 
 pub fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     @as(*volatile u32, &dbg_read_calls).* += 1;
-    if ((lba + number_blocks) > abi.k_fat_total_sectors) {
+    if ((lba + number_blocks) > abi.fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.k_ux_error;
+        return abi.ux_error;
     }
     for (0..number_blocks) |i| {
         const idx: u32 = @intCast(i);
-        fatFillSector(lba + idx, data_pointer[idx * abi.k_block_size ..][0..abi.k_block_size]);
+        fatFillSector(lba + idx, data_pointer[idx * abi.block_size_val ..][0..abi.block_size_val]);
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 pub fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.k_ux_error;
+    return abi.ux_error;
 }
 
 pub fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
     media_status.* = 0;
-    return abi.k_ux_success;
+    return abi.ux_success;
 }
 
 fn nibbleToHex(nibble: u32) u8 {

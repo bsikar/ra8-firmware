@@ -7,8 +7,8 @@ const std = @import("std");
 const con = @import("c6_hosted_console.zig");
 const c6proto = @import("ra8_c6proto");
 
-const k_c6_hosted_sck_hz: u32 = 5_000_000;
-const k_c6_hosted_edge_poll_ms: u32 = 2;
+const c6_hosted_sck_hz: u32 = 5_000_000;
+const c6_hosted_edge_poll_ms: u32 = 2;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
 const k_ra8_spi_mode_3: u32 = 3;
 const k_ra8_esp_hosted_irq_none: u8 = 0xFF;
@@ -33,14 +33,14 @@ const HostedConfig = extern struct {
     funcs: [*]const u8,
 };
 
-const g_h: *HostedConfig = @ptrCast(@alignCast(&c6proto.esp_port.types.g_h));
+const h: *HostedConfig = @ptrCast(@alignCast(&c6proto.esp_port.types.g_h));
 const ra8_esp_hosted_pin_irq_num = c6proto.esp_port.pins.ra8_esp_hosted_pin_irq_num;
 
-var s_c6_hosted_events: u32 = 0;
+var c6_hosted_events: u32 = 0;
 
 fn readGpioVtable(port: ?*anyopaque, pin: u32) i32 {
     const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) i32;
-    const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&g_h.funcs[144]))).*;
+    const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&h.funcs[144]))).*;
     return @intCast(f(port, pin));
 }
 
@@ -50,7 +50,7 @@ fn c6HostedPrintRoute(label: []const u8, pin: u16) void {
     con.c6_hosted_print_pin(label, pin);
     if (irq == k_ra8_esp_hosted_irq_none) {
         con.c6_hosted_puts(" irq=none path=software-edge-detector poll_ms=");
-        con.c6_hosted_put_u32(k_c6_hosted_edge_poll_ms);
+        con.c6_hosted_put_u32(c6_hosted_edge_poll_ms);
     } else {
         con.c6_hosted_puts(" irq=");
         con.c6_hosted_put_u32(irq);
@@ -86,7 +86,7 @@ pub fn c6_hosted_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     con.c6_hosted_puts(" mode=");
     con.c6_hosted_put_u32(k_ra8_spi_mode_3);
     con.c6_hosted_puts(" sck_hz=");
-    con.c6_hosted_put_u32(k_c6_hosted_sck_hz);
+    con.c6_hosted_put_u32(c6_hosted_sck_hz);
     con.c6_hosted_puts("\r\n");
 }
 
@@ -119,7 +119,7 @@ pub fn c6_hosted_on_event(
 ) callconv(.c) void {
     _ = ctx;
     _ = data;
-    @as(*volatile u32, &s_c6_hosted_events).* +%= 1;
+    @as(*volatile u32, &c6_hosted_events).* +%= 1;
     con.c6_hosted_puts("c6_hosted_init: event base=");
     con.c6_hosted_puts(if (base) |b| std.mem.sliceTo(b, 0) else "(null)");
     con.c6_hosted_puts(" id=");
@@ -130,5 +130,5 @@ pub fn c6_hosted_on_event(
 }
 
 pub fn c6_hosted_event_count() callconv(.c) u32 {
-    return @as(*const volatile u32, &s_c6_hosted_events).*;
+    return @as(*const volatile u32, &c6_hosted_events).*;
 }

@@ -34,38 +34,38 @@ const H_GPIO_HANDSHAKE_Pin: u32 = 6;
 const H_HS_VAL_ACTIVE: i32 = 1;
 const RET_OK: i32 = 0;
 
-const k_c6_fwver_frame_bytes: usize = 1600;
-const k_c6_fwver_hdr_bytes: u16 = 12;
-const k_c6_fwver_max_payload: u16 = 1588;
-const k_c6_fwver_dma_align: usize = 64;
-const k_c6_fwver_hs_wait_ms: u16 = 200;
-const k_c6_fwver_hs_poll_ms: u16 = 1;
-const k_c6_fwver_hs_giveup: u16 = 3;
-const k_c6_fwver_gap_ms: u32 = 2;
-const k_c6_fwver_tx_max: u16 = 512;
-const k_c6_fwver_priv_hdr_bytes: u16 = 2;
+const c6_fwver_frame_bytes_val: usize = 1600;
+const c6_fwver_hdr_bytes: u16 = 12;
+const c6_fwver_max_payload: u16 = 1588;
+const c6_fwver_dma_align: usize = 64;
+const c6_fwver_hs_wait_ms: u16 = 200;
+const c6_fwver_hs_poll_ms: u16 = 1;
+const c6_fwver_hs_giveup: u16 = 3;
+const c6_fwver_gap_ms: u32 = 2;
+const c6_fwver_tx_max: u16 = 512;
+const c6_fwver_priv_hdr_bytes: u16 = 2;
 
-const g_h: *HostedConfig = @ptrCast(@alignCast(&c6proto.esp_port.types.g_h));
+const h: *HostedConfig = @ptrCast(@alignCast(&c6proto.esp_port.types.g_h));
 const ra8_esp_hosted_port_is_ready = c6proto.esp_port.port.ra8_esp_hosted_port_is_ready;
 
-var s_c6_fwver_tx: [k_c6_fwver_frame_bytes]u8 align(k_c6_fwver_dma_align) = @splat(0);
-var s_c6_fwver_rx: [k_c6_fwver_frame_bytes]u8 align(k_c6_fwver_dma_align) = @splat(0);
+var c6_fwver_tx: [c6_fwver_frame_bytes_val]u8 align(c6_fwver_dma_align) = @splat(0);
+var c6_fwver_rx: [c6_fwver_frame_bytes_val]u8 align(c6_fwver_dma_align) = @splat(0);
 
 fn msleepVtable(ms: u32) void {
     const MsleepFn = *const fn (u32) callconv(.c) u32;
-    const f: MsleepFn = @as(*const MsleepFn, @ptrCast(@alignCast(&g_h.funcs[44]))).*;
+    const f: MsleepFn = @as(*const MsleepFn, @ptrCast(@alignCast(&h.funcs[44]))).*;
     _ = f(@intCast(ms));
 }
 
 fn readGpioVtable(port: ?*anyopaque, pin: u32) i32 {
     const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) i32;
-    const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&g_h.funcs[144]))).*;
+    const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&h.funcs[144]))).*;
     return @intCast(f(port, pin));
 }
 
 fn doBusTransferVtable(ctx: *HostedTransportCtx) i32 {
     const TransferFn = *const fn (*HostedTransportCtx) callconv(.c) i32;
-    const f: TransferFn = @as(*const TransferFn, @ptrCast(@alignCast(&g_h.funcs[172]))).*;
+    const f: TransferFn = @as(*const TransferFn, @ptrCast(@alignCast(&h.funcs[172]))).*;
     return @intCast(f(ctx));
 }
 
@@ -85,33 +85,33 @@ fn computeChecksum(buf: [*]const u8, len: u16) u16 {
 }
 
 fn txFiller() void {
-    @memset(&s_c6_fwver_tx, 0);
-    s_c6_fwver_tx[0] = ESP_MAX_IF & 0x0F;
+    @memset(&c6_fwver_tx, 0);
+    c6_fwver_tx[0] = ESP_MAX_IF & 0x0F;
 }
 
 fn txFrame(if_type: u8, if_num: u8, payload: [*]const u8, len: u16) void {
-    @memset(&s_c6_fwver_tx, 0);
-    s_c6_fwver_tx[0] = (if_type & 0x0F) | ((if_num & 0x0F) << 4);
-    writeLe16(&s_c6_fwver_tx, 2, len);
-    writeLe16(&s_c6_fwver_tx, 4, k_c6_fwver_hdr_bytes);
-    @memcpy(s_c6_fwver_tx[k_c6_fwver_hdr_bytes..][0..len], payload[0..len]);
-    writeLe16(&s_c6_fwver_tx, 6, computeChecksum(&s_c6_fwver_tx, k_c6_fwver_hdr_bytes + len));
+    @memset(&c6_fwver_tx, 0);
+    c6_fwver_tx[0] = (if_type & 0x0F) | ((if_num & 0x0F) << 4);
+    writeLe16(&c6_fwver_tx, 2, len);
+    writeLe16(&c6_fwver_tx, 4, c6_fwver_hdr_bytes);
+    @memcpy(c6_fwver_tx[c6_fwver_hdr_bytes..][0..len], payload[0..len]);
+    writeLe16(&c6_fwver_tx, 6, computeChecksum(&c6_fwver_tx, c6_fwver_hdr_bytes + len));
 }
 
 fn waitHandshake() bool {
     var waited: u16 = 0;
-    while (waited < k_c6_fwver_hs_wait_ms) : (waited += k_c6_fwver_hs_poll_ms) {
+    while (waited < c6_fwver_hs_wait_ms) : (waited += c6_fwver_hs_poll_ms) {
         if (readGpioVtable(H_GPIO_HANDSHAKE_Port, H_GPIO_HANDSHAKE_Pin) == H_HS_VAL_ACTIVE) return true;
-        msleepVtable(k_c6_fwver_hs_poll_ms);
+        msleepVtable(c6_fwver_hs_poll_ms);
     }
     return false;
 }
 
 fn rxChecksum(span: u16) u16 {
-    const saved = readLe16(&s_c6_fwver_rx, 6);
-    writeLe16(&s_c6_fwver_rx, 6, 0);
-    const calc = computeChecksum(&s_c6_fwver_rx, span);
-    writeLe16(&s_c6_fwver_rx, 6, saved);
+    const saved = readLe16(&c6_fwver_rx, 6);
+    writeLe16(&c6_fwver_rx, 6, 0);
+    const calc = computeChecksum(&c6_fwver_rx, span);
+    writeLe16(&c6_fwver_rx, 6, saved);
     return calc;
 }
 
@@ -119,52 +119,52 @@ fn printReject(why: [:0]const u8, calc: u16) void {
     con.c6_fwver_puts("c6_fwver: dropped ");
     con.c6_fwver_puts(why);
     con.c6_fwver_puts(" if_type=");
-    con.c6_fwver_put_u32(s_c6_fwver_rx[0] & 0x0F);
+    con.c6_fwver_put_u32(c6_fwver_rx[0] & 0x0F);
     con.c6_fwver_puts(" if_num=");
-    con.c6_fwver_put_u32((s_c6_fwver_rx[0] >> 4) & 0x0F);
+    con.c6_fwver_put_u32((c6_fwver_rx[0] >> 4) & 0x0F);
     con.c6_fwver_puts(" flags=0x");
-    con.c6_fwver_put_hex(s_c6_fwver_rx[1], con.k_c6_fwver_hex_byte);
+    con.c6_fwver_put_hex(c6_fwver_rx[1], con.c6_fwver_hex_byte);
     con.c6_fwver_puts(" len=");
-    con.c6_fwver_put_u32(readLe16(&s_c6_fwver_rx, 2));
+    con.c6_fwver_put_u32(readLe16(&c6_fwver_rx, 2));
     con.c6_fwver_puts(" offset=");
-    con.c6_fwver_put_u32(readLe16(&s_c6_fwver_rx, 4));
+    con.c6_fwver_put_u32(readLe16(&c6_fwver_rx, 4));
     con.c6_fwver_puts(" seq=");
-    con.c6_fwver_put_u32(readLe16(&s_c6_fwver_rx, 8));
+    con.c6_fwver_put_u32(readLe16(&c6_fwver_rx, 8));
     con.c6_fwver_puts(" pkt_type=0x");
-    con.c6_fwver_put_hex(s_c6_fwver_rx[11], con.k_c6_fwver_hex_byte);
+    con.c6_fwver_put_hex(c6_fwver_rx[11], con.c6_fwver_hex_byte);
     con.c6_fwver_puts(" csum=0x");
-    con.c6_fwver_put_hex(readLe16(&s_c6_fwver_rx, 6), con.k_c6_fwver_hex_word);
+    con.c6_fwver_put_hex(readLe16(&c6_fwver_rx, 6), con.c6_fwver_hex_word);
     con.c6_fwver_puts(" calc=0x");
-    con.c6_fwver_put_hex(calc, con.k_c6_fwver_hex_word);
+    con.c6_fwver_put_hex(calc, con.c6_fwver_hex_word);
     con.c6_fwver_puts(" raw=");
-    for (0..k_c6_fwver_hdr_bytes) |i| con.c6_fwver_put_hex(s_c6_fwver_rx[i], con.k_c6_fwver_hex_byte);
+    for (0..c6_fwver_hdr_bytes) |i| con.c6_fwver_put_hex(c6_fwver_rx[i], con.c6_fwver_hex_byte);
     con.c6_fwver_puts("\r\n");
 }
 
 fn ifnumDefect(calc: u16, stated: u16) bool {
-    const contrib: u16 = @as(u16, (s_c6_fwver_rx[0] >> 4) & 0x0F) << 4;
+    const contrib: u16 = @as(u16, (c6_fwver_rx[0] >> 4) & 0x0F) << 4;
     return contrib != 0 and (calc -% stated) == contrib;
 }
 
 fn privInitTolerable(calc: u16, stated: u16, off: u16, len: u16) bool {
     if (!ifnumDefect(calc, stated)) return false;
-    if ((s_c6_fwver_rx[0] & 0x0F) != ESP_PRIV_IF or len < k_c6_fwver_priv_hdr_bytes) return false;
-    const evt_type = s_c6_fwver_rx[off];
-    const evt_bytes: u16 = s_c6_fwver_rx[off + 1];
-    return evt_type == ESP_PRIV_EVENT_INIT and (evt_bytes + k_c6_fwver_priv_hdr_bytes) <= len;
+    if ((c6_fwver_rx[0] & 0x0F) != ESP_PRIV_IF or len < c6_fwver_priv_hdr_bytes) return false;
+    const evt_type = c6_fwver_rx[off];
+    const evt_bytes: u16 = c6_fwver_rx[off + 1];
+    return evt_type == ESP_PRIV_EVENT_INIT and (evt_bytes + c6_fwver_priv_hdr_bytes) <= len;
 }
 
 fn rxDispatch(sink: ?C6FwverSink, stats: *con.C6FwverPumpStats) bool {
-    const if_type = s_c6_fwver_rx[0] & 0x0F;
-    const if_num = (s_c6_fwver_rx[0] >> 4) & 0x0F;
-    const len = readLe16(&s_c6_fwver_rx, 2);
-    const off = readLe16(&s_c6_fwver_rx, 4);
-    const csum = readLe16(&s_c6_fwver_rx, 6);
+    const if_type = c6_fwver_rx[0] & 0x0F;
+    const if_num = (c6_fwver_rx[0] >> 4) & 0x0F;
+    const len = readLe16(&c6_fwver_rx, 2);
+    const off = readLe16(&c6_fwver_rx, 4);
+    const csum = readLe16(&c6_fwver_rx, 6);
     if (len == 0) {
         stats.idle += 1;
         return false;
     }
-    if (off != k_c6_fwver_hdr_bytes or len > k_c6_fwver_max_payload) {
+    if (off != c6_fwver_hdr_bytes or len > c6_fwver_max_payload) {
         stats.malformed += 1;
         printReject("malformed", 0);
         return false;
@@ -185,7 +185,7 @@ fn rxDispatch(sink: ?C6FwverSink, stats: *con.C6FwverPumpStats) bool {
         }
     }
     stats.frames += 1;
-    if (sink) |cb| return cb(if_type, if_num, s_c6_fwver_rx[off..].ptr, len);
+    if (sink) |cb| return cb(if_type, if_num, c6_fwver_rx[off..].ptr, len);
     return false;
 }
 
@@ -201,22 +201,22 @@ pub fn c6_fwver_link_pump(
     const stats = stats_opt orelse return k_ra8_err_null_ptr;
     if (payload_len != 0 and payload_opt == null) return k_ra8_err_null_ptr;
     if (max_transfers == 0) return k_ra8_err_invalid_arg;
-    if (payload_len > k_c6_fwver_tx_max) return k_ra8_err_invalid_size;
+    if (payload_len > c6_fwver_tx_max) return k_ra8_err_invalid_size;
     if (!ra8_esp_hosted_port_is_ready()) return k_ra8_err_not_initialized;
 
     stats.* = .{};
     var tx_pending = payload_len != 0;
     var ctx = HostedTransportCtx{
-        .tx_buf = &s_c6_fwver_tx,
-        .tx_buf_size = k_c6_fwver_frame_bytes,
-        .rx_buf = &s_c6_fwver_rx,
+        .tx_buf = &c6_fwver_tx,
+        .tx_buf_size = c6_fwver_frame_bytes_val,
+        .rx_buf = &c6_fwver_rx,
     };
     var timeouts: u16 = 0;
     for (0..max_transfers) |_| {
         if (!waitHandshake()) {
             stats.hs_timeouts += 1;
             timeouts += 1;
-            if (timeouts >= k_c6_fwver_hs_giveup) break;
+            if (timeouts >= c6_fwver_hs_giveup) break;
             continue;
         }
         timeouts = 0;
@@ -236,7 +236,7 @@ pub fn c6_fwver_link_pump(
             stats.sink_stopped = true;
             return k_ra8_ok;
         }
-        msleepVtable(k_c6_fwver_gap_ms);
+        msleepVtable(c6_fwver_gap_ms);
     }
     return if (stats.transfers == 0) k_ra8_err_hw_timeout else k_ra8_ok;
 }

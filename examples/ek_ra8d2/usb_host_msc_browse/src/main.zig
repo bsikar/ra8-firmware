@@ -5,11 +5,11 @@ const host = @import("usb_host_msc_browse_host.zig");
 const steps = @import("usb_host_msc_browse_steps.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.k_tx_thread_bytes]u8 align(4) = undefined;
-var device_stack: [abi.k_thread_stack]u8 align(8) = undefined;
-var host_thread: [abi.k_tx_thread_bytes]u8 align(4) = undefined;
-var host_stack: [abi.k_host_stack]u8 align(8) = undefined;
-var usbx_pool: [abi.k_usbx_pool_bytes]u8 align(4) = undefined;
+var device_thread: [abi.tx_thread_bytes]u8 align(4) = undefined;
+var device_stack: [abi.thread_stack_val]u8 align(8) = undefined;
+var host_thread: [abi.tx_thread_bytes]u8 align(4) = undefined;
+var host_stack: [abi.host_stack_val]u8 align(8) = undefined;
+var usbx_pool: [abi.usbx_pool_bytes]u8 align(4) = undefined;
 
 var msc_vendor_id: [9]u8 = "RA8D2   \x00".*;
 var msc_product_id: [17]u8 = "SELFTEST MRAM RO\x00".*;
@@ -80,11 +80,11 @@ fn usbOpen() u32 {
         .product_rev = &msc_product_rev,
     };
     msc_params.lun[0] = .{
-        .last_lba = abi.k_fat_total_sectors - 1,
-        .block_length = abi.k_block_size,
-        .media_type = abi.k_ux_media_fat_disk,
-        .removable_flag = abi.k_ux_media_is_removable,
-        .read_only_flag = abi.k_ux_true,
+        .last_lba = abi.fat_total_sectors - 1,
+        .block_length = abi.block_size_val,
+        .media_type = abi.ux_media_fat_disk,
+        .removable_flag = abi.ux_media_is_removable,
+        .read_only_flag = abi.ux_true,
         .media_read = steps.mscRead,
         .media_write = steps.mscWrite,
         .media_status = steps.mscStatus,
@@ -104,11 +104,11 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_usbx_pool_bytes,
+        .pool_bytes = abi.usbx_pool_bytes,
         .pool = &usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops_with_dcd(),
-        .class_driver = &abi.k_msc_driver,
+        .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
@@ -118,26 +118,26 @@ fn deviceWorker(_: u32) callconv(.c) void {
     if (usbOpen() != abi.k_ra8_ok) return;
     if (abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true) != abi.k_ra8_ok) return;
     while (true) {
-        _ = abi._tx_thread_sleep(abi.k_idle_ticks);
+        _ = abi._tx_thread_sleep(abi.idle_ticks);
     }
 }
 
 fn hostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (host.hostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_retry_ticks);
+        _ = abi._tx_thread_sleep(abi.retry_ticks);
     }
     while (true) {
-        _ = abi._tx_thread_sleep(abi.k_idle_ticks);
+        _ = abi._tx_thread_sleep(abi.idle_ticks);
     }
 }
 
 pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     const up_ptr: *volatile bool = &tx_kernel_up;
     up_ptr.* = true;
-    _ = abi._txe_thread_create(&device_thread, @ptrCast(&dev_name), deviceWorker, 0, &device_stack, abi.k_thread_stack, abi.k_dev_priority, abi.k_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, @ptrCast(&host_name), hostWorker, 0, &host_stack, abi.k_host_stack, abi.k_host_priority, abi.k_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&device_thread, @ptrCast(&dev_name), deviceWorker, 0, &device_stack, abi.thread_stack_val, abi.dev_priority, abi.dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = abi._txe_thread_create(&host_thread, @ptrCast(&host_name), hostWorker, 0, &host_stack, abi.host_stack_val, abi.host_priority, abi.host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -148,7 +148,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_baud,
+        .console_baud = abi.baud_val,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

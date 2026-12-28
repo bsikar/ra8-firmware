@@ -21,14 +21,14 @@ fn asSetupPtr(setup_opt: anytype) ?*const UsbSetup {
     };
 }
 
-pub const k_pv_bm_dir_mask: u8 = 0x80;
-pub const k_pv_bm_dir_in: u8 = 0x80;
-pub const k_pv_bm_type_mask: u8 = 0x60;
-pub const k_pv_bm_type_standard: u8 = 0x00;
-pub const k_pv_bm_type_class: u8 = 0x20;
-pub const k_pv_bm_type_vendor: u8 = 0x40;
-pub const k_pv_bm_recip_mask: u8 = 0x1F;
-pub const k_pv_bm_recip_iface: u8 = 0x01;
+pub const pv_bm_dir_mask: u8 = 0x80;
+pub const pv_bm_dir_in: u8 = 0x80;
+pub const pv_bm_type_mask_val: u8 = 0x60;
+pub const pv_bm_type_standard_val: u8 = 0x00;
+pub const pv_bm_type_class_val: u8 = 0x20;
+pub const pv_bm_type_vendor_val: u8 = 0x40;
+pub const pv_bm_recip_mask: u8 = 0x1F;
+pub const pv_bm_recip_iface: u8 = 0x01;
 
 pub const k_pv_std_set_address: u8 = 0x05;
 pub const k_pv_std_get_descriptor: u8 = 0x06;
@@ -52,13 +52,13 @@ pub const k_pv_action_set_configuration: PvAction = 5;
 pub const k_pv_action_printer_class: PvAction = 6;
 pub const k_pv_action_vendor_class: PvAction = 7;
 
-pub const g_pv_device_desc = [_]u8{
+pub const pv_device_desc_val = [_]u8{
     0x12, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x40,
     0x09, 0x12, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00,
     0x00, 0x01,
 };
 
-pub const g_pv_config_desc = [_]u8{
+pub const pv_config_desc_val = [_]u8{
     0x09, 0x02, 0x37, 0x00, 0x02, 0x01, 0x00, 0x80, 0x32,
     0x09, 0x04, 0x00, 0x00, 0x02, 0x07, 0x01, 0x02, 0x00,
     0x07, 0x05, 0x01, 0x02, 0x40, 0x00, 0x00, 0x07, 0x05,
@@ -68,7 +68,7 @@ pub const g_pv_config_desc = [_]u8{
     0x00,
 };
 
-pub const g_pv_string0_desc = [_]u8{ 0x04, 0x03, 0x09, 0x04 };
+pub const pv_string0_desc_val = [_]u8{ 0x04, 0x03, 0x09, 0x04 };
 
 fn routeGetDescriptor(setup: *const UsbSetup) PvAction {
     const desc_type: u8 = @truncate(setup.w_value >> 8);
@@ -91,17 +91,17 @@ fn routeStandard(setup: *const UsbSetup) PvAction {
 
 pub fn pv_route_setup(setup_opt: anytype) PvAction {
     const setup = asSetupPtr(setup_opt) orelse return k_pv_action_stall;
-    return switch (setup.bm_request_type & k_pv_bm_type_mask) {
-        k_pv_bm_type_standard => routeStandard(setup),
-        k_pv_bm_type_class => k_pv_action_printer_class,
-        k_pv_bm_type_vendor => k_pv_action_vendor_class,
+    return switch (setup.bm_request_type & pv_bm_type_mask_val) {
+        pv_bm_type_standard_val => routeStandard(setup),
+        pv_bm_type_class_val => k_pv_action_printer_class,
+        pv_bm_type_vendor_val => k_pv_action_vendor_class,
         else => k_pv_action_stall,
     };
 }
 
 pub fn pv_is_printer_class_request(setup_opt: anytype) bool {
     const setup = asSetupPtr(setup_opt) orelse return false;
-    const is_iface = (setup.bm_request_type & k_pv_bm_recip_mask) == k_pv_bm_recip_iface;
+    const is_iface = (setup.bm_request_type & pv_bm_recip_mask) == pv_bm_recip_iface;
     const is_known = (setup.b_request == k_pv_pprn_get_device_id) or
         (setup.b_request == k_pv_pprn_get_port_status) or
         (setup.b_request == k_pv_pprn_soft_reset);
@@ -113,18 +113,18 @@ pub fn pv_descriptor(action: PvAction, out_desc_opt: ?*?[*]const u8, out_len_opt
     const out_len = out_len_opt orelse return false;
     switch (action) {
         k_pv_action_get_device_desc => {
-            out_desc.* = &g_pv_device_desc;
-            out_len.* = g_pv_device_desc.len;
+            out_desc.* = &pv_device_desc_val;
+            out_len.* = pv_device_desc_val.len;
             return true;
         },
         k_pv_action_get_config_desc => {
-            out_desc.* = &g_pv_config_desc;
-            out_len.* = g_pv_config_desc.len;
+            out_desc.* = &pv_config_desc_val;
+            out_len.* = pv_config_desc_val.len;
             return true;
         },
         k_pv_action_get_string_desc => {
-            out_desc.* = &g_pv_string0_desc;
-            out_len.* = g_pv_string0_desc.len;
+            out_desc.* = &pv_string0_desc_val;
+            out_len.* = pv_string0_desc_val.len;
             return true;
         },
         else => return false,

@@ -10,6 +10,8 @@
 //! file is the whole M85 application.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const shared = @import("shared.zig");
 
 pub const baud: u32 = 115_200;
@@ -25,17 +27,12 @@ pub const pass_line = std.fmt.comptimePrint(
 pub const fail_line = "mod_table_cpu1: FAIL\r\n";
 
 const ok: i32 = 0;
-extern fn ra8_cgc_init() u16;
-extern fn ra8_board_uart_console_init(baud: u32) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
-extern fn ra8_board_uart_console_flush() u16;
-extern fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) u16;
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
 fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.abi.ra8_board_uart_console_write(line.ptr, line.len);
+    _ = board.abi.ra8_board_uart_console_flush();
 }
 
 /// True once the first values are in the block and are the expected ones.
@@ -72,9 +69,9 @@ pub fn main() void {
         .values = @splat(0),
     };
     asm volatile ("dsb" ::: .{ .memory = true });
-    if (ra8_cgc_init() != ok) park();
-    const console = ra8_board_uart_console_init(baud) == ok;
-    if (ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top) != ok) {
+    if (hal.abi.ra8_cgc_init() != ok) park();
+    const console = board.abi.ra8_board_uart_console_init(baud) == ok;
+    if (hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) {
         if (console) say(fail_line);
         park();
     }
