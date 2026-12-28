@@ -6,7 +6,7 @@
 const std = @import("std");
 const pt = @import("er_pageturn");
 
-const k_pageturn_poison_out: u32 = 9;
+const pageturn_poison_out: u32 = 9;
 
 test "tap thirds: left=prev, middle=none, right=next" {
     const w: i32 = 900; // thirds at 300 / 600
@@ -27,8 +27,8 @@ test "buttons: sw1=prev, sw2=next, both=prev, none=none" {
 }
 
 test "step: within-chapter next/prev + none" {
-    var ch: u32 = k_pageturn_poison_out;
-    var p: u32 = k_pageturn_poison_out;
+    var ch: u32 = pageturn_poison_out;
+    var p: u32 = pageturn_poison_out;
     var x: bool = true;
     // next within a 3-chapter spine, chapter 1 page 1 of 5 -> page 2
     try std.testing.expect(pt.step(1, 1, 5, 3, pt.ErDir.next, &ch, &p, &x));

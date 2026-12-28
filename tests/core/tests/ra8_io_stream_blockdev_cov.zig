@@ -5,18 +5,18 @@ const std = @import("std");
 const c = @import("core_if_api");
 const ra8_io = @import("ra8_io");
 
-const k_cov_bd_ram_blocks: u32 = 4;
-const k_cov_bd_stream_bytes: u32 = 600;
-const k_cov_bd_one_sector: u32 = 512;
-const k_cov_bd_start_lba: u32 = 0;
-const k_cov_bd_fail_on_zero: u32 = 0;
+const cov_bd_ram_blocks: u32 = 4;
+const cov_bd_stream_bytes: u32 = 600;
+const cov_bd_one_sector: u32 = 512;
+const cov_bd_start_lba: u32 = 0;
+const cov_bd_fail_on_zero: u32 = 0;
 
 const MockFaultState = struct {
     writes_until_fail: u32 = 0,
     write_count: u32 = 0,
 };
 
-fn internalMockFaultRead(
+fn mockFaultRead(
     ctx: ?*anyopaque,
     lba: u32,
     count: u32,
@@ -29,7 +29,7 @@ fn internalMockFaultRead(
     return c.k_ra8_ok;
 }
 
-fn internalMockFaultWrite(
+fn mockFaultWrite(
     ctx: ?*anyopaque,
     lba: u32,
     count: u32,
@@ -46,7 +46,7 @@ fn internalMockFaultWrite(
     return c.k_ra8_ok;
 }
 
-fn internalMockFaultGetCaps(
+fn mockFaultGetCaps(
     ctx: ?*const anyopaque,
     out: ?*c.Ra8IoBlockdevCaps,
 ) callconv(.c) c.Ra8Err {
@@ -61,94 +61,94 @@ fn internalMockFaultGetCaps(
     return c.k_ra8_ok;
 }
 
-const s_mock_fault_iface: ra8_io.blockdev.Iface = .{
-    .read = @ptrCast(&internalMockFaultRead),
-    .write = @ptrCast(&internalMockFaultWrite),
+const mock_fault_iface: ra8_io.blockdev.Iface = .{
+    .read = @ptrCast(&mockFaultRead),
+    .write = @ptrCast(&mockFaultWrite),
     .erase = null,
-    .get_caps = @ptrCast(&internalMockFaultGetCaps),
+    .get_caps = @ptrCast(&mockFaultGetCaps),
     .sync = null,
 };
 
-fn internalFixtureFaultInit(
+fn fixtureFaultInit(
     bd: *c.Ra8IoBlockdev,
     st: *MockFaultState,
     writes_until_fail: u32,
 ) void {
     st.writes_until_fail = writes_until_fail;
     st.write_count = 0;
-    bd.iface = @ptrCast(&s_mock_fault_iface);
+    bd.iface = @ptrCast(&mock_fault_iface);
     bd.ctx = st;
 }
 
 test "bdsink_flush fill==0 early return (line 227)" {
-    var disk: [k_cov_bd_ram_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+    var disk: [cov_bd_ram_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     var bstate: c.Ra8IoBlockdevRamState = .{};
     var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_blockdev_ram_init(&bd, &bstate, &disk, k_cov_bd_ram_blocks, false),
+        c.ra8_io_blockdev_ram_init(&bd, &bstate, &disk, cov_bd_ram_blocks, false),
     );
     var sstate: c.Ra8IoStreamBlockdevState = .{};
     var s: c.Ra8IoStream = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, k_cov_bd_start_lba),
+        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, cov_bd_start_lba),
     );
     // flush with nothing written: fill == 0 hits line 227
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_flush(&s));
 }
 
 test "bdsink_write success *out_written = len (lines 193-195)" {
-    var disk: [k_cov_bd_ram_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+    var disk: [cov_bd_ram_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     var bstate: c.Ra8IoBlockdevRamState = .{};
     var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_blockdev_ram_init(&bd, &bstate, &disk, k_cov_bd_ram_blocks, false),
+        c.ra8_io_blockdev_ram_init(&bd, &bstate, &disk, cov_bd_ram_blocks, false),
     );
     var sstate: c.Ra8IoStreamBlockdevState = .{};
     var s: c.Ra8IoStream = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, k_cov_bd_start_lba),
+        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, cov_bd_start_lba),
     );
-    const payload: [k_cov_bd_stream_bytes]u8 = @splat(0);
+    const payload: [cov_bd_stream_bytes]u8 = @splat(0);
     var written: u32 = 0;
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_write(&s, &payload, k_cov_bd_stream_bytes, &written),
+        c.ra8_io_stream_write(&s, &payload, cov_bd_stream_bytes, &written),
     );
-    try std.testing.expectEqual(k_cov_bd_stream_bytes, written);
+    try std.testing.expectEqual(cov_bd_stream_bytes, written);
 }
 
 test "bdsink_write error path with out_written (lines 73, 187-190)" {
     var bd: c.Ra8IoBlockdev = .{};
     var mst: MockFaultState = .{};
-    internalFixtureFaultInit(&bd, &mst, k_cov_bd_fail_on_zero);
+    fixtureFaultInit(&bd, &mst, cov_bd_fail_on_zero);
     var sstate: c.Ra8IoStreamBlockdevState = .{};
     var s: c.Ra8IoStream = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, k_cov_bd_start_lba),
+        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, cov_bd_start_lba),
     );
-    const payload: [k_cov_bd_one_sector]u8 = @splat(0);
+    const payload: [cov_bd_one_sector]u8 = @splat(0);
     var written: u32 = 0;
-    const e = c.ra8_io_stream_write(&s, &payload, k_cov_bd_one_sector, &written);
+    const e = c.ra8_io_stream_write(&s, &payload, cov_bd_one_sector, &written);
     try std.testing.expect(e != c.k_ra8_ok);
-    try std.testing.expectEqual(k_cov_bd_one_sector, written);
+    try std.testing.expectEqual(cov_bd_one_sector, written);
 }
 
 test "bdsink_write error path nullptr out_written (line 190)" {
     var bd: c.Ra8IoBlockdev = .{};
     var mst: MockFaultState = .{};
-    internalFixtureFaultInit(&bd, &mst, k_cov_bd_fail_on_zero);
+    fixtureFaultInit(&bd, &mst, cov_bd_fail_on_zero);
     var sstate: c.Ra8IoStreamBlockdevState = .{};
     var s: c.Ra8IoStream = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, k_cov_bd_start_lba),
+        c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, cov_bd_start_lba),
     );
-    const payload: [k_cov_bd_one_sector]u8 = @splat(0);
-    const e = c.ra8_io_stream_write(&s, &payload, k_cov_bd_one_sector, null);
+    const payload: [cov_bd_one_sector]u8 = @splat(0);
+    const e = c.ra8_io_stream_write(&s, &payload, cov_bd_one_sector, null);
     try std.testing.expect(e != c.k_ra8_ok);
 }

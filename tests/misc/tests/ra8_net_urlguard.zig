@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_net_urlguard.c`.
+//! Unit tests for `ra8_net_urlguard`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 
-const k_urlguard_test_buf: usize = 64;
+const urlguard_test_buf: usize = 64;
 
 test "urlguard: only http and https pass the allowlist" {
     try std.testing.expect(c.fw_net_urlguard_scheme_allowed("http://example.com/a"));
@@ -105,7 +105,7 @@ test "urlguard: the size cap cannot overflow" {
 }
 
 test "urlguard: authority keeps its port, drops userinfo" {
-    var out: [k_urlguard_test_buf]u8 = @splat(0);
+    var out: [urlguard_test_buf]u8 = @splat(0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_net_urlguard_host("https://Example.COM/a/b?q=1", &out, out.len));
     try std.testing.expectEqualStrings("example.com", std.mem.sliceTo(&out, 0));
@@ -127,7 +127,7 @@ test "urlguard: authority keeps its port, drops userinfo" {
 }
 
 test "urlguard: each authority refusal is distinct" {
-    var out: [k_urlguard_test_buf]u8 = @splat(0);
+    var out: [urlguard_test_buf]u8 = @splat(0);
     var tiny: [4]u8 = @splat(0);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_net_urlguard_host(null, &out, out.len));
@@ -145,7 +145,7 @@ test "urlguard: each authority refusal is distinct" {
 }
 
 test "urlguard: path drops query and fragment" {
-    var out: [k_urlguard_test_buf]u8 = @splat(0);
+    var out: [urlguard_test_buf]u8 = @splat(0);
     var tiny: [4]u8 = @splat(0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_net_urlguard_path("https://example.com/a/b?q=1#f", &out, out.len));

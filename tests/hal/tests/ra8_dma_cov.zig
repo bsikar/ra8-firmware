@@ -6,9 +6,9 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_dma_ch_unset: u8 = 0xFF;
-const k_dma_alloc_attempts_after_one: u16 = 254;
-const k_dma_alloc_attempts: u16 = 255;
+const dma_ch_unset: u8 = 0xFF;
+const dma_alloc_attempts_after_one: u16 = 254;
+const dma_alloc_attempts: u16 = 255;
 
 fn covReset() !void {
     c.ra8_fake_mmap_reset();
@@ -45,7 +45,7 @@ test "ra8_dma_init: ra8_mstp_enable saturated -> k_ra8_err_hw_init_failed" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
 
     var i: u16 = 0;
-    while (i < k_dma_alloc_attempts) : (i += 1) {
+    while (i < dma_alloc_attempts) : (i += 1) {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
     }
 
@@ -57,7 +57,7 @@ test "ra8_dma_deinit: in-use channel is stopped and cleared" {
 
     var buf: [4]u8 = @splat(0);
     const req = covMakeReq(@intFromPtr(&buf), @intFromPtr(&buf));
-    var ch: u8 = k_dma_ch_unset;
+    var ch: u8 = dma_ch_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_request(&req, &ch));
     try std.testing.expectEqual(@as(u8, 0), ch);
 
@@ -86,13 +86,13 @@ test "ra8_dma_request: ra8_dmac_start failure -> k_ra8_err_hw_error" {
     try covReset();
 
     var i: u16 = 0;
-    while (i < k_dma_alloc_attempts_after_one) : (i += 1) {
+    while (i < dma_alloc_attempts_after_one) : (i += 1) {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
     }
 
     var buf: [4]u8 = @splat(0);
     const req = covMakeReq(@intFromPtr(&buf), @intFromPtr(&buf));
-    var ch: u8 = k_dma_ch_unset;
+    var ch: u8 = dma_ch_unset;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_dma_request(&req, &ch));
 }
 
@@ -101,7 +101,7 @@ test "ra8_dma_release: ra8_dmac_stop failure -> k_ra8_err_hw_error" {
 
     var buf: [4]u8 = @splat(0);
     const req = covMakeReq(@intFromPtr(&buf), @intFromPtr(&buf));
-    var ch: u8 = k_dma_ch_unset;
+    var ch: u8 = dma_ch_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_request(&req, &ch));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_disable(c.k_ra8_mstp_dmac0_dtc0));

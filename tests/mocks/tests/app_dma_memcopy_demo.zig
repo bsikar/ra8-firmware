@@ -2,34 +2,34 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_dma_memcopy_demo`.
-//! Mirrors `examples/ek_ra8d2/dma_memcopy_demo/src/main.c` bring-up.
+//! Mirrors `examples/ek_ra8d2/dma_memcopy_demo/src/main` bring-up.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 
-const k_t_dma_words: usize = 256;
-const k_t_dma_channel: u8 = 0;
-const k_t_dma_byte_sh: u5 = 8;
+const t_dma_words: usize = 256;
+const t_dma_channel: u8 = 0;
+const t_dma_byte_sh: u5 = 8;
 
-var s_src: [k_t_dma_words]u32 = @splat(0);
-var s_dst: [k_t_dma_words]u32 = @splat(0);
+var state_src: [t_dma_words]u32 = @splat(0);
+var state_dst: [t_dma_words]u32 = @splat(0);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    @memset(&s_src, 0);
-    @memset(&s_dst, 0);
+    @memset(&state_src, 0);
+    @memset(&state_dst, 0);
 }
 
 fn fillBuffers() void {
     var i: u32 = 0;
-    while (i < k_t_dma_words) : (i += 1) {
-        s_src[i] = i ^ (i >> k_t_dma_byte_sh);
-        s_dst[i] = 0;
+    while (i < t_dma_words) : (i += 1) {
+        state_src[i] = i ^ (i >> t_dma_byte_sh);
+        state_dst[i] = 0;
     }
 }
 
 fn verify() u8 {
-    for (s_src, s_dst) |src_word, dst_word| {
+    for (state_src, state_dst) |src_word, dst_word| {
         if (dst_word != src_word) return 0;
     }
     return 1;
@@ -41,7 +41,7 @@ test "dma_memcopy_demo: fill produces non-trivial src + zero dst" {
     fillBuffers();
     var accum_src: u32 = 0;
     var accum_dst: u32 = 0;
-    for (s_src, s_dst) |src_word, dst_word| {
+    for (state_src, state_dst) |src_word, dst_word| {
         accum_src |= src_word;
         accum_dst |= dst_word;
     }
@@ -54,9 +54,9 @@ test "dma_memcopy_demo: fill produces non-trivial src + zero dst" {
 test "dma_memcopy_demo: verify covers match + mismatch" {
     resetWorld();
     fillBuffers();
-    @memcpy(&s_dst, &s_src);
+    @memcpy(&state_dst, &state_src);
     try std.testing.expectEqual(@as(u8, 1), verify());
-    s_dst[0] ^= 0x1;
+    state_dst[0] ^= 0x1;
     try std.testing.expectEqual(@as(u8, 0), verify());
 }
 
@@ -65,23 +65,23 @@ test "dma_memcopy_demo: verify covers match + mismatch" {
 test "dma_memcopy_demo: start programmes DMSAR/DMDAR/DMCRA" {
     resetWorld();
     fillBuffers();
-    const exp_src: u32 = @truncate(@intFromPtr(&s_src));
-    const exp_dst: u32 = @truncate(@intFromPtr(&s_dst));
+    const exp_src: u32 = @truncate(@intFromPtr(&state_src));
+    const exp_dst: u32 = @truncate(@intFromPtr(&state_dst));
     const cfg: c.Ra8DmacConfig = .{
         .src = exp_src,
         .dst = exp_dst,
-        .count = @intCast(k_t_dma_words),
+        .count = @intCast(t_dma_words),
         .width = c.k_ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_start(k_t_dma_channel, &cfg));
-    const reg = c.ra8_dmac(k_t_dma_channel);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_start(t_dma_channel, &cfg));
+    const reg = c.ra8_dmac(t_dma_channel);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(exp_src, reg.?.DMSAR);
     try std.testing.expectEqual(exp_dst, reg.?.DMDAR);
-    try std.testing.expectEqual(@as(u32, k_t_dma_words), reg.?.DMCRA);
-    _ = c.ra8_dmac_stop(k_t_dma_channel);
+    try std.testing.expectEqual(@as(u32, t_dma_words), reg.?.DMCRA);
+    _ = c.ra8_dmac_stop(t_dma_channel);
 }
 
 // ra8_dmac_start rejects an out-of-range channel.

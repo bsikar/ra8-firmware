@@ -9,41 +9,41 @@ const std = @import("std");
 const c = @import("usb_api");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
-const k_t_bmreq_class_out: u8 = 0x21;
-const k_t_bmreq_class_in: u8 = 0xA1;
-const k_t_bmreq_std_in: u8 = 0x80;
-const k_t_breq_unknown: u8 = 0x77;
-const k_t_wlen_device_id: u16 = 64;
-const k_t_oversize_buf: u16 = 128;
+const t_bmreq_class_out: u8 = 0x21;
+const t_bmreq_class_in: u8 = 0xA1;
+const t_bmreq_std_in: u8 = 0x80;
+const t_breq_unknown: u8 = 0x77;
+const t_wlen_device_id: u16 = 64;
+const t_oversize_buf: u16 = 128;
 
-const s_sample_desc = [_]u8{
+const sample_desc = [_]u8{
     0x09, 0x02, 0x20, 0x00, 0x01, 0x01, 0x00, 0x80, 0x32,
     0x09, 0x04, 0x00, 0x00, 0x02, 0x07, 0x01, 0x02, 0x00,
 };
 
-const s_sample_dev_id = [_]u8{
+const sample_dev_id = [_]u8{
     0x00, 0x1A, 'M', 'F', 'G', ':', 'R', 'e', 'n', 'e', 's', 'a',
     's',  ';',  'M', 'D', 'L', ':', 'R', 'A', '8', 'D', '2', ';',
 };
 
-var s_setup_cb_calls: i32 = 0;
-var s_setup_cb_last_breq: u8 = 0;
-var s_setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
+var setup_cb_calls: i32 = 0;
+var setup_cb_last_breq: u8 = 0;
+var setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
 
 fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
-    s_setup_cb_calls += 1;
-    s_setup_cb_last_breq = setup.?.*.b_request;
-    return s_setup_cb_return_code;
+    setup_cb_calls += 1;
+    setup_cb_last_breq = setup.?.*.b_request;
+    return setup_cb_return_code;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     _ = usb_ext.ra8_usb_pprn_close();
-    s_setup_cb_calls = 0;
-    s_setup_cb_last_breq = 0;
-    s_setup_cb_return_code = c.k_ra8_ok;
+    setup_cb_calls = 0;
+    setup_cb_last_breq = 0;
+    setup_cb_return_code = c.k_ra8_ok;
 }
 
 test "ra8_usb_pprn_init seeds default port-status (online | not-error)" {
@@ -74,16 +74,16 @@ test "PPRN API rejects calls before init" {
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
     var status: u8 = 0;
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
+    var setup: c.Ra8UsbSetup = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_close());
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
         usb_ext.ra8_usb_pprn_set_descriptors(
-            &s_sample_desc,
-            @intCast(s_sample_desc.len),
-            &s_sample_dev_id,
-            @intCast(s_sample_dev_id.len),
+            &sample_desc,
+            @intCast(sample_desc.len),
+            &sample_dev_id,
+            @intCast(sample_dev_id.len),
         ),
     );
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_recv(&buf, 8, &got));
@@ -99,22 +99,22 @@ test "ra8_usb_pprn_set_descriptors validates pairing" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_set_descriptors(null, 1, null, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_set_descriptors(&s_sample_desc, 0, null, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_set_descriptors(&sample_desc, 0, null, 0));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        usb_ext.ra8_usb_pprn_set_descriptors(&s_sample_desc, @intCast(s_sample_desc.len), &s_sample_dev_id, 0),
+        usb_ext.ra8_usb_pprn_set_descriptors(&sample_desc, @intCast(sample_desc.len), &sample_dev_id, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        usb_ext.ra8_usb_pprn_set_descriptors(&s_sample_desc, @intCast(s_sample_desc.len), null, 0),
+        usb_ext.ra8_usb_pprn_set_descriptors(&sample_desc, @intCast(sample_desc.len), null, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
         usb_ext.ra8_usb_pprn_set_descriptors(
-            &s_sample_desc,
-            @intCast(s_sample_desc.len),
-            &s_sample_dev_id,
-            @intCast(s_sample_dev_id.len),
+            &sample_desc,
+            @intCast(sample_desc.len),
+            &sample_dev_id,
+            @intCast(sample_dev_id.len),
         ),
     );
 }
@@ -133,7 +133,7 @@ test "ra8_usb_pprn_send / recv validate args" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_send(null, 4));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(&buf, 0));
 
-    var big: [k_t_oversize_buf]u8 = @splat(0);
+    var big: [t_oversize_buf]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(&big, @intCast(big.len)));
 }
 
@@ -157,42 +157,42 @@ test "ra8_usb_pprn_handle_setup dispatches GET_DEVICE_ID / SOFT_RESET to callbac
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
 
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_class_in;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_device_id);
     setup.w_value = 0;
     setup.w_index = 0;
-    setup.w_length = k_t_wlen_device_id;
+    setup.w_length = t_wlen_device_id;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
-    try std.testing.expectEqual(@as(i32, 1), s_setup_cb_calls);
-    try std.testing.expectEqual(@as(u8, @intCast(usb_ext.k_ra8_pprn_req_get_device_id)), s_setup_cb_last_breq);
+    try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
+    try std.testing.expectEqual(@as(u8, @intCast(usb_ext.k_ra8_pprn_req_get_device_id)), setup_cb_last_breq);
 
     setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_port_status);
     setup.w_length = 1;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
-    try std.testing.expectEqual(@as(i32, 2), s_setup_cb_calls);
+    try std.testing.expectEqual(@as(i32, 2), setup_cb_calls);
 
-    setup.bm_request_type = k_t_bmreq_class_out;
+    setup.bm_request_type = t_bmreq_class_out;
     setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_soft_reset);
     setup.w_length = 0;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
-    try std.testing.expectEqual(@as(i32, 3), s_setup_cb_calls);
+    try std.testing.expectEqual(@as(i32, 3), setup_cb_calls);
 }
 
 test "ra8_usb_pprn_handle_setup rejects non-class / unknown / NULL" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_std_in;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_std_in;
     setup.b_request = 0x06;
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 0;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 
-    setup.bm_request_type = k_t_bmreq_class_in;
-    setup.b_request = k_t_breq_unknown;
+    setup.bm_request_type = t_bmreq_class_in;
+    setup.b_request = t_breq_unknown;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_handle_setup(null));
@@ -216,16 +216,16 @@ test "pprn MC/DC: init / send envelope / handle_setup decisions" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(&buf, 1024));
 
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_class_in;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_device_id);
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
-    setup.bm_request_type = k_t_bmreq_class_out;
+    setup.bm_request_type = t_bmreq_class_out;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
-    setup.bm_request_type = k_t_bmreq_std_in;
+    setup.bm_request_type = t_bmreq_std_in;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 
-    setup.bm_request_type = k_t_bmreq_class_in;
+    setup.bm_request_type = t_bmreq_class_in;
     const requests = [_]u8{
         @intCast(usb_ext.k_ra8_pprn_req_get_device_id),
         @intCast(usb_ext.k_ra8_pprn_req_get_port_status),
@@ -235,6 +235,6 @@ test "pprn MC/DC: init / send envelope / handle_setup decisions" {
         setup.b_request = req;
         try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
     }
-    setup.b_request = k_t_breq_unknown;
+    setup.b_request = t_breq_unknown;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 }

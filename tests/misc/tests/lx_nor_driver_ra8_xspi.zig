@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_lx_nor_driver_ra8_xspi.c`.
+//! Unit tests for `lx_nor_driver_ra8_xspi`.
 
 const std = @import("std");
 

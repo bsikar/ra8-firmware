@@ -1,32 +1,32 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the generic DMA transfer substrate (libs/hal/ra8_hal/src/ra8_dma.c).
+//! Unit tests for the generic DMA transfer substrate (libs/hal/ra8_hal/src/ra8_dma).
 
 const std = @import("std");
 const c = @import("hal_part1_api");
 const fake_dma = @import("fake_dma.zig").forC(c);
 
-const k_dma_ch_unset: u8 = 0xFF;
-const k_dma_ch_out_of_range: u8 = 200;
-const k_dma_ctx_token: i32 = 0xABCD;
+const dma_ch_unset: u8 = 0xFF;
+const dma_ch_out_of_range: u8 = 200;
+const dma_ctx_token: i32 = 0xABCD;
 
-var s_complete_count: i32 = 0;
-var s_complete_last_ctx: i32 = 0;
+var complete_count: i32 = 0;
+var complete_last_ctx: i32 = 0;
 
 fn resetState() !void {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
-    s_complete_count = 0;
-    s_complete_last_ctx = 0;
+    complete_count = 0;
+    complete_last_ctx = 0;
 }
 
 fn stubComplete(ctx: ?*anyopaque) callconv(.c) void {
-    s_complete_count += 1;
+    complete_count += 1;
     if (ctx) |p| {
         const val_ptr: *const i32 = @ptrCast(@alignCast(p));
-        s_complete_last_ctx = val_ptr.*;
+        complete_last_ctx = val_ptr.*;
     }
 }
 
@@ -59,7 +59,7 @@ test "ra8_dma_request: first allocation gets channel 0" {
         .ctx = null,
     };
 
-    var ch: u8 = k_dma_ch_unset;
+    var ch: u8 = dma_ch_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_request(&req, &ch));
     try std.testing.expectEqual(@as(u8, 0), ch);
 
@@ -191,7 +191,7 @@ test "ra8_fake_dma_memcpy: word transfer" {
 test "ra8_fake_dma_complete: callback invoked with ctx" {
     try resetState();
 
-    var ctx_val: i32 = k_dma_ctx_token;
+    var ctx_val: i32 = dma_ctx_token;
     var buf: [4]u8 = @splat(0);
     const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
@@ -204,8 +204,8 @@ test "ra8_fake_dma_complete: callback invoked with ctx" {
     var ch: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_request(&req, &ch));
     try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(ch));
-    try std.testing.expectEqual(@as(i32, 1), s_complete_count);
-    try std.testing.expectEqual(@as(i32, 0xABCD), s_complete_last_ctx);
+    try std.testing.expectEqual(@as(i32, 1), complete_count);
+    try std.testing.expectEqual(@as(i32, 0xABCD), complete_last_ctx);
 }
 
 test "ra8_dma_request: not-initialized rejected" {
@@ -235,5 +235,5 @@ test "ra8_dma_channel_is_busy: bad inputs" {
 
 test "ra8_dma_dispatch_complete: out-of-range is no-op" {
     try resetState();
-    c.ra8_dma_dispatch_complete(k_dma_ch_out_of_range);
+    c.ra8_dma_dispatch_complete(dma_ch_out_of_range);
 }

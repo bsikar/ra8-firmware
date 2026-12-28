@@ -1,52 +1,52 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_ceu_config.c`.
+//! Unit tests for `ra8_ceu_config`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
-const k_ceu_probe_cdssr_small: u32 = 0x200;
-const k_ceu_probe_cdssr_wide: u32 = 0xCAFE0000;
+const ceu_probe_cdssr_small: u32 = 0x200;
+const ceu_probe_cdssr_wide: u32 = 0xCAFE0000;
 
-const k_test_ceu_width: u16 = 1280;
-const k_test_ceu_height: u16 = 720;
-const k_test_ceu_stride: u16 = 2560;
-const k_test_ceu_clip_width: u16 = 640;
-const k_test_ceu_ints: u32 = soc.ceu.k_ra8_ceu_evt_cpe | soc.ceu.k_ra8_ceu_evt_vd;
+const test_ceu_width: u16 = 1280;
+const test_ceu_height: u16 = 720;
+const test_ceu_stride: u16 = 2560;
+const test_ceu_clip_width: u16 = 640;
+const test_ceu_ints: u32 = soc.ceu.k_ra8_ceu_evt_cpe | soc.ceu.k_ra8_ceu_evt_vd;
 
-const k_test_ceu_buffer_addr: usize = 0x68000040;
-const k_test_ceu_buffer_b: usize = 0x68001000;
-const k_test_ceu_buffer_c: usize = 0x68002000;
-const k_test_ceu_unaligned: usize = 0x68000043;
+const test_ceu_buffer_addr: usize = 0x68000040;
+const test_ceu_buffer_b: usize = 0x68001000;
+const test_ceu_buffer_c: usize = 0x68002000;
+const test_ceu_unaligned: usize = 0x68000043;
 
-const k_board_cam_sw46_mask: u8 = 0x20;
-const k_board_cam_gpt_channel: u8 = 12;
-const k_board_cam_xclk_div: u32 = 4;
+const board_cam_sw46_mask: u8 = 0x20;
+const board_cam_gpt_channel: u8 = 12;
+const board_cam_xclk_div: u32 = 4;
 
-var s_ceu_cb_count: u32 = 0;
-var s_ceu_cb_last_mask: u32 = 0;
-var s_ceu_cb_last_ctx: ?*anyopaque = null;
+var ceu_cb_count: u32 = 0;
+var ceu_cb_last_mask: u32 = 0;
+var ceu_cb_last_ctx: ?*anyopaque = null;
 
 fn stubCeuCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
-    s_ceu_cb_count += 1;
-    s_ceu_cb_last_mask = mask;
-    s_ceu_cb_last_ctx = ctx;
+    ceu_cb_count += 1;
+    ceu_cb_last_mask = mask;
+    ceu_cb_last_ctx = ctx;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     _ = c.ra8_mstp_init();
-    s_ceu_cb_count = 0;
-    s_ceu_cb_last_mask = 0;
-    s_ceu_cb_last_ctx = null;
+    ceu_cb_count = 0;
+    ceu_cb_last_mask = 0;
+    ceu_cb_last_ctx = null;
     _ = c.ra8_ceu_attach_handler(null, null);
 }
 
-fn internalBoardCamPrep() void {
+fn boardCamPrep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     fw_core.pin_validator.reset();
@@ -54,14 +54,14 @@ fn internalBoardCamPrep() void {
 }
 
 fn makeCfg() c.Ra8CeuConfig {
-    var cfg = std.mem.zeroes(c.Ra8CeuConfig);
-    cfg.width_px = k_test_ceu_width;
-    cfg.height_px = k_test_ceu_height;
-    cfg.x_capture_px = k_test_ceu_width;
-    cfg.y_capture_lines = k_test_ceu_height;
-    cfg.dst_stride = k_test_ceu_stride;
+    var cfg: c.Ra8CeuConfig = .{};
+    cfg.width_px = test_ceu_width;
+    cfg.height_px = test_ceu_height;
+    cfg.x_capture_px = test_ceu_width;
+    cfg.y_capture_lines = test_ceu_height;
+    cfg.dst_stride = test_ceu_stride;
     cfg.bytes_per_pixel = 2;
-    cfg.interrupts = k_test_ceu_ints;
+    cfg.interrupts = test_ceu_ints;
     cfg.capture_format = c.k_ra8_ceu_fmt_image_capture;
     cfg.capture_mode = c.k_ra8_ceu_capture_single;
     cfg.data_bus = c.k_ra8_ceu_bus_8_bit;
@@ -101,9 +101,9 @@ test "ceu status_snapshot" {
     prep();
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = soc.ceu.k_ra8_ceu_evt_cpe;
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = soc.ceu.k_ra8_ceu_cstsr_mask_cpton | soc.ceu.k_ra8_ceu_cstsr_mask_cpfld;
-    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = k_ceu_probe_cdssr_small;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = ceu_probe_cdssr_small;
 
-    var st = std.mem.zeroes(c.Ra8CeuStatus);
+    var st: c.Ra8CeuStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_status_snapshot(&st));
     try std.testing.expect(st.capturing);
     try std.testing.expect(st.top_field);
@@ -114,7 +114,7 @@ test "ceu status_snapshot" {
 
 test "ceu data_size_get" {
     prep();
-    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = k_ceu_probe_cdssr_wide;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = ceu_probe_cdssr_wide;
     var bytes: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_data_size_get(&bytes));
     try std.testing.expectEqual(@as(u32, 0xCAFE0000), bytes);
@@ -139,9 +139,9 @@ test "ceu attach + dispatch" {
         soc.ceu.k_ra8_ceu_evt_cpe | soc.ceu.k_ra8_ceu_evt_vd | soc.ceu.k_ra8_ceu_evt_firewall;
     c.ra8_ceu_dispatch();
 
-    try std.testing.expectEqual(@as(u32, 1), s_ceu_cb_count);
-    try std.testing.expectEqual(cookie, s_ceu_cb_last_ctx);
-    try std.testing.expectEqual(@as(u32, soc.ceu.k_ra8_ceu_evt_cpe | soc.ceu.k_ra8_ceu_evt_vd), s_ceu_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), ceu_cb_count);
+    try std.testing.expectEqual(cookie, ceu_cb_last_ctx);
+    try std.testing.expectEqual(@as(u32, soc.ceu.k_ra8_ceu_evt_cpe | soc.ceu.k_ra8_ceu_evt_vd), ceu_cb_last_mask);
 
     var cetcr_after: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_get_status(&cetcr_after));
@@ -152,7 +152,7 @@ test "ceu dispatch no handler" {
     prep();
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = soc.ceu.k_ra8_ceu_evt_cpe;
     c.ra8_ceu_dispatch();
-    try std.testing.expectEqual(@as(u32, 0), s_ceu_cb_count);
+    try std.testing.expectEqual(@as(u32, 0), ceu_cb_count);
 }
 
 test "ceu power transition" {
@@ -203,12 +203,12 @@ test "ceu plane_b_program" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_a_off).* = k_test_ceu_buffer_addr;
-    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
-    bufs.y_top = @ptrFromInt(k_test_ceu_buffer_b);
+    soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_a_off).* = test_ceu_buffer_addr;
+    var bufs: c.Ra8CeuBuffers = .{};
+    bufs.y_top = @ptrFromInt(test_ceu_buffer_b);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_plane_b_program(&bufs));
     try std.testing.expectEqual(
-        @as(u32, k_test_ceu_buffer_b),
+        @as(u32, test_ceu_buffer_b),
         soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_b_off).*,
     );
     const crcntr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_crcntr).*;
@@ -217,8 +217,8 @@ test "ceu plane_b_program" {
 
 test "ceu plane_b misaligned" {
     prep();
-    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
-    bufs.y_top = @ptrFromInt(k_test_ceu_unaligned);
+    var bufs: c.Ra8CeuBuffers = .{};
+    bufs.y_top = @ptrFromInt(test_ceu_unaligned);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_plane_b_program(&bufs));
 }
 
@@ -226,10 +226,10 @@ test "ceu plane_b null mirror" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_a_off).* = k_test_ceu_buffer_c;
+    soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_a_off).* = test_ceu_buffer_c;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_plane_b_program(null));
     try std.testing.expectEqual(
-        @as(u32, k_test_ceu_buffer_c),
+        @as(u32, test_ceu_buffer_c),
         soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_b_off).*,
     );
 }
@@ -303,20 +303,20 @@ test "ceu: destination stride derivation" {
     prep();
     var cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(@as(u32, k_test_ceu_stride), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_stride), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
 
     prep();
     cfg = makeCfg();
     cfg.dst_stride = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(@as(u32, k_test_ceu_width) * 2, soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_width) * 2, soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
 
     prep();
     cfg = makeCfg();
     cfg.dst_stride = 0;
-    cfg.scale.h_output_clip = k_test_ceu_clip_width;
+    cfg.scale.h_output_clip = test_ceu_clip_width;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(@as(u32, k_test_ceu_clip_width) * 2, soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_clip_width) * 2, soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
 
     prep();
     cfg = makeCfg();
@@ -335,7 +335,7 @@ test "ceu: destination stride derivation" {
 }
 
 test "board camera: XCLK divisor bounds and routing" {
-    internalBoardCamPrep();
+    boardCamPrep();
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_camera_xclk_start(0));
 
     var pclkd_hz: u32 = 0;
@@ -345,7 +345,7 @@ test "board camera: XCLK divisor bounds and routing" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_camera_xclk_start(1));
 
     const xclk: c.Ra8PortPin = c.k_ra8_board_cam_xclk;
-    const freq: u32 = pclkd_hz / k_board_cam_xclk_div;
+    const freq: u32 = pclkd_hz / board_cam_xclk_div;
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(xclk, "test.camera.xclk"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, c.ra8_board_camera_xclk_start(freq));
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.release(xclk));
@@ -353,25 +353,25 @@ test "board camera: XCLK divisor bounds and routing" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_xclk_start(freq));
     try std.testing.expect(fw_core.pin_validator.isClaimed(xclk));
     const period: u32 = pclkd_hz / freq;
-    const gpt = soc.gpt.ra8_gpt(k_board_cam_gpt_channel);
+    const gpt = soc.gpt.ra8_gpt(board_cam_gpt_channel);
     try std.testing.expect(gpt != null);
     try std.testing.expectEqual(period - 1, gpt.?.GTPR);
     try std.testing.expectEqual(period / 2, gpt.?.GTCCR[0]);
 }
 
 test "board camera: SW4-6 override selects the parallel path" {
-    internalBoardCamPrep();
+    boardCamPrep();
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_board_camera_select_parallel());
 
-    internalBoardCamPrep();
+    boardCamPrep();
     const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel).?;
     reg.*.ICSR2 = soc.i2c.k_ra8_i2c_msk_icsr2_tdre | soc.i2c.k_ra8_i2c_msk_icsr2_tend;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_select_parallel());
-    try std.testing.expectEqual(k_board_cam_sw46_mask, reg.*.ICDRT);
+    try std.testing.expectEqual(board_cam_sw46_mask, reg.*.ICDRT);
 }
 
 test "board camera: parallel pins route to the CEU" {
-    internalBoardCamPrep();
+    boardCamPrep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_route_parallel_pins());
     try std.testing.expect(fw_core.pin_validator.isClaimed(c.k_ra8_board_cam_d0));
     try std.testing.expect(fw_core.pin_validator.isClaimed(c.k_ra8_board_cam_d7));
@@ -387,7 +387,7 @@ test "board camera: parallel pins route to the CEU" {
 }
 
 test "board camera: reset pulses CAM_RST and releases it" {
-    internalBoardCamPrep();
+    boardCamPrep();
     const rst: c.Ra8PortPin = c.k_ra8_board_cam_rst;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_reset());
     try std.testing.expect(fw_core.pin_validator.isClaimed(rst));

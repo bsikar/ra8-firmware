@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_crc.c`.
+//! Unit tests for `ra8_crc`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 
-const k_crc_probe_crcdor: u32 = 0x12345678;
-const k_crc_poison_out: u32 = 0xDEADBEEF;
+const crc_probe_crcdor: u32 = 0x12345678;
+const crc_poison_out: u32 = 0xDEADBEEF;
 
-const k_ra8_crc_test_dorclr: u8 = 1 << 7;
-const k_ra8_crc_test_gps_mask: u8 = 0x07;
+const ra8_crc_test_dorclr: u8 = 1 << 7;
+const ra8_crc_test_gps_mask: u8 = 0x07;
 
-const k_ra8_crc_test_marker: u32 = 0xDEADBEEF;
-const k_ra8_crc_test_len: u32 = 4;
+const ra8_crc_test_marker: u32 = 0xDEADBEEF;
+const ra8_crc_test_len: u32 = 4;
 
-const s_payload = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
+const payload = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
 
 fn computeWithPreseededResult(poly: soc.crc.ra8_crc_poly_t, preset: u32) !u32 {
     _ = c.ra8_crc_init(poly);
     const reg = soc.crc.ra8_crc();
     reg.*.dor.CRCDOR = preset;
     var got: u32 = 0;
-    const err = c.ra8_crc_compute(&s_payload, k_ra8_crc_test_len, &got);
+    const err = c.ra8_crc_compute(&payload, ra8_crc_test_len, &got);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     return got;
 }
@@ -38,8 +38,8 @@ test "crc init programs poly crc8" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(soc.crc.k_ra8_crc_poly_8));
     const reg = soc.crc.ra8_crc();
-    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_8, reg.*.CRCCR0 & k_ra8_crc_test_gps_mask);
-    try std.testing.expectEqual(k_ra8_crc_test_dorclr, reg.*.CRCCR0 & k_ra8_crc_test_dorclr);
+    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_8, reg.*.CRCCR0 & ra8_crc_test_gps_mask);
+    try std.testing.expectEqual(ra8_crc_test_dorclr, reg.*.CRCCR0 & ra8_crc_test_dorclr);
     try std.testing.expectEqual(@as(u8, 0), reg.*.CRCCR1);
 }
 
@@ -48,7 +48,7 @@ test "crc init programs poly crc16" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(soc.crc.k_ra8_crc_poly_16));
     const reg = soc.crc.ra8_crc();
-    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_16, reg.*.CRCCR0 & k_ra8_crc_test_gps_mask);
+    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_16, reg.*.CRCCR0 & ra8_crc_test_gps_mask);
 }
 
 test "crc init programs poly crc32" {
@@ -58,7 +58,7 @@ test "crc init programs poly crc32" {
     const reg = soc.crc.ra8_crc();
     try std.testing.expectEqual(
         soc.crc.k_ra8_crc_poly_32_ieee802_3,
-        reg.*.CRCCR0 & k_ra8_crc_test_gps_mask,
+        reg.*.CRCCR0 & ra8_crc_test_gps_mask,
     );
 }
 
@@ -73,8 +73,8 @@ test "crc init pulses DORCLR" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(soc.crc.k_ra8_crc_poly_16_ccitt));
     const reg = soc.crc.ra8_crc();
-    try std.testing.expectEqual(k_ra8_crc_test_dorclr, reg.*.CRCCR0 & k_ra8_crc_test_dorclr);
-    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_16_ccitt, reg.*.CRCCR0 & k_ra8_crc_test_gps_mask);
+    try std.testing.expectEqual(ra8_crc_test_dorclr, reg.*.CRCCR0 & ra8_crc_test_dorclr);
+    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_16_ccitt, reg.*.CRCCR0 & ra8_crc_test_gps_mask);
 }
 
 test "crc reset sets CRCCR0.DORCLR" {
@@ -83,7 +83,7 @@ test "crc reset sets CRCCR0.DORCLR" {
     _ = c.ra8_crc_init(soc.crc.k_ra8_crc_poly_8);
     c.ra8_crc_reset();
     const reg = soc.crc.ra8_crc();
-    const expected: u8 = soc.crc.k_ra8_crc_poly_8 | k_ra8_crc_test_dorclr;
+    const expected: u8 = soc.crc.k_ra8_crc_poly_8 | ra8_crc_test_dorclr;
     try std.testing.expectEqual(expected, reg.*.CRCCR0);
 }
 
@@ -93,7 +93,7 @@ test "crc compute null data" {
     var out: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_crc_compute(null, k_ra8_crc_test_len, &out),
+        c.ra8_crc_compute(null, ra8_crc_test_len, &out),
     );
 }
 
@@ -102,17 +102,17 @@ test "crc compute null out" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_crc_compute(&s_payload, k_ra8_crc_test_len, null),
+        c.ra8_crc_compute(&payload, ra8_crc_test_len, null),
     );
 }
 
 test "crc compute crc8 reads dor" {
     c.ra8_fake_mmap_reset();
 
-    const got = try computeWithPreseededResult(soc.crc.k_ra8_crc_poly_8, k_ra8_crc_test_marker);
-    try std.testing.expectEqual(k_ra8_crc_test_marker, got);
+    const got = try computeWithPreseededResult(soc.crc.k_ra8_crc_poly_8, ra8_crc_test_marker);
+    try std.testing.expectEqual(ra8_crc_test_marker, got);
     const reg = soc.crc.ra8_crc();
-    try std.testing.expectEqual(s_payload[3], reg.*.dir.CRCDIR_BY);
+    try std.testing.expectEqual(payload[3], reg.*.dir.CRCDIR_BY);
 }
 
 test "crc compute crc16 reads dor" {
@@ -127,16 +127,16 @@ test "crc compute crc32 reads dor" {
     c.ra8_fake_mmap_reset();
 
     _ = c.ra8_crc_init(soc.crc.k_ra8_crc_poly_32c_rev);
-    var got: u32 = k_crc_poison_out;
-    const err = c.ra8_crc_compute(&s_payload, k_ra8_crc_test_len, &got);
+    var got: u32 = crc_poison_out;
+    const err = c.ra8_crc_compute(&payload, ra8_crc_test_len, &got);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(@as(u32, 0), got);
 
     const reg = soc.crc.ra8_crc();
-    const packed_word: u32 = @as(u32, s_payload[0]) |
-        (@as(u32, s_payload[1]) << 8) |
-        (@as(u32, s_payload[2]) << 16) |
-        (@as(u32, s_payload[3]) << 24);
+    const packed_word: u32 = @as(u32, payload[0]) |
+        (@as(u32, payload[1]) << 8) |
+        (@as(u32, payload[2]) << 16) |
+        (@as(u32, payload[3]) << 24);
     try std.testing.expectEqual(packed_word, reg.*.dir.CRCDIR);
 }
 
@@ -145,10 +145,10 @@ test "crc compute zero length" {
 
     _ = c.ra8_crc_init(soc.crc.k_ra8_crc_poly_8);
     const reg = soc.crc.ra8_crc();
-    reg.*.dor.CRCDOR = k_crc_probe_crcdor;
+    reg.*.dor.CRCDOR = crc_probe_crcdor;
 
     var got: u32 = 0;
-    const err = c.ra8_crc_compute(&s_payload, 0, &got);
+    const err = c.ra8_crc_compute(&payload, 0, &got);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(@as(u32, 0x12345678), got);
 }
@@ -166,7 +166,7 @@ test "crc set_poly" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_set_poly(soc.crc.k_ra8_crc_poly_16_ccitt));
     try std.testing.expectEqual(
         soc.crc.k_ra8_crc_poly_16_ccitt,
-        soc.crc.ra8_crc().*.CRCCR0 & k_ra8_crc_test_gps_mask,
+        soc.crc.ra8_crc().*.CRCCR0 & ra8_crc_test_gps_mask,
     );
 }
 
@@ -176,7 +176,7 @@ test "crc get_status" {
 
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_get_status(&mask));
-    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_32c_rev, mask & k_ra8_crc_test_gps_mask);
+    try std.testing.expectEqual(soc.crc.k_ra8_crc_poly_32c_rev, mask & ra8_crc_test_gps_mask);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_crc_get_status(null));
 }
 
@@ -194,11 +194,11 @@ test "crc compute MC/DC: poly==32_ieee || poly==32c_rev" {
     var crc: u32 = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(soc.crc.k_ra8_crc_poly_32_ieee802_3));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_compute(&s_payload, k_ra8_crc_test_len, &crc));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_compute(&payload, ra8_crc_test_len, &crc));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(soc.crc.k_ra8_crc_poly_32c_rev));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_compute(&s_payload, k_ra8_crc_test_len, &crc));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_compute(&payload, ra8_crc_test_len, &crc));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(soc.crc.k_ra8_crc_poly_16));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_compute(&s_payload, k_ra8_crc_test_len, &crc));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_compute(&payload, ra8_crc_test_len, &crc));
 }

@@ -2,26 +2,26 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host unit + integration test for the ra8_io_swap_demo capstone.
-//! Mirrors examples/ek_ra8d2/ra8_io_swap_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/ra8_io_swap_demo/src/main.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_t_ram_blocks: u32 = 256;
-const k_t_xspi_blocks: u32 = 256;
-const k_t_payload: u32 = 96;
-const k_t_log_cap: u32 = 512;
-const k_t_pat_mul: u32 = 7;
-const k_t_pat_add: u32 = 3;
-const k_t_pat_xor: u32 = 0x5A;
+const t_ram_blocks: u32 = 256;
+const t_xspi_blocks: u32 = 256;
+const t_payload: u32 = 96;
+const t_log_cap: u32 = 512;
+const t_pat_mul: u32 = 7;
+const t_pat_add: u32 = 3;
+const t_pat_xor: u32 = 0x5A;
 
-var s_ram_disk: [k_t_ram_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_pay: [k_t_payload]u8 = @splat(0);
-var s_rb: [k_t_payload]u8 = @splat(0);
-var s_log_buf: [k_t_log_cap]u8 = @splat(0);
+var ram_disk: [t_ram_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+var pay: [t_payload]u8 = @splat(0);
+var rb: [t_payload]u8 = @splat(0);
+var log_buf: [t_log_cap]u8 = @splat(0);
 
 fn swapPattern(i: u32) u8 {
-    return @truncate(((i *% k_t_pat_mul) +% k_t_pat_add) ^ k_t_pat_xor);
+    return @truncate(((i *% t_pat_mul) +% t_pat_add) ^ t_pat_xor);
 }
 
 fn swapVerdict(got: u32, len: u32, bytes_equal: bool) bool {
@@ -42,7 +42,7 @@ fn swapPrepareVolume(
     var err = c.ra8_io_blockdev_as_fs_backend(bd, &be);
     if (err != c.k_ra8_ok) return err;
 
-    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat12;
     opts.label = label.ptr;
     err = c.ra8_fs_format(&be, &opts);
@@ -60,13 +60,13 @@ fn swapPrepareVolume(
 fn swapWritePayload(file: [:0]const u8, len: u32) c.Ra8Err {
     var i: u32 = 0;
     while (i < len) : (i += 1) {
-        s_pay[i] = swapPattern(i);
+        pay[i] = swapPattern(i);
     }
     var wf: ?*c.Ra8FsFile = null;
     var err = c.ra8_io_vfs_open(file.ptr, c.k_ra8_fs_mode_write, &wf);
     if (err != c.k_ra8_ok) return err;
 
-    const we = c.ra8_fs_write(wf, @ptrCast(&s_pay[0]), len);
+    const we = c.ra8_fs_write(wf, @ptrCast(&pay[0]), len);
     err = c.ra8_fs_close(wf);
     if (err != c.k_ra8_ok) return err;
     if (we != c.k_ra8_ok) return we;
@@ -74,12 +74,12 @@ fn swapWritePayload(file: [:0]const u8, len: u32) c.Ra8Err {
 }
 
 fn swapReadPayload(file: [:0]const u8, len: u32, got: *u32) c.Ra8Err {
-    @memset(&s_rb, 0);
+    @memset(&rb, 0);
     var rf: ?*c.Ra8FsFile = null;
     var err = c.ra8_io_vfs_open(file.ptr, c.k_ra8_fs_mode_read, &rf);
     if (err != c.k_ra8_ok) return err;
 
-    const re = c.ra8_fs_read(rf, @ptrCast(&s_rb[0]), len, got);
+    const re = c.ra8_fs_read(rf, @ptrCast(&rb[0]), len, got);
     err = c.ra8_fs_close(rf);
     if (err != c.k_ra8_ok) return err;
     if (re != c.k_ra8_ok) return re;
@@ -94,7 +94,7 @@ fn swapRoundtripFile(file: [:0]const u8, len: u32, match: *bool) c.Ra8Err {
     err = swapReadPayload(file, len, &got);
     if (err != c.k_ra8_ok) return err;
 
-    const equal = std.mem.eql(u8, s_pay[0..len], s_rb[0..len]);
+    const equal = std.mem.eql(u8, pay[0..len], rb[0..len]);
     match.* = !swapVerdict(got, len, equal);
     return c.k_ra8_ok;
 }
@@ -140,17 +140,17 @@ fn runBackend(
 }
 
 test "swap pattern deterministic" {
-    var a: [k_t_payload]u8 = @splat(0);
-    var b: [k_t_payload]u8 = @splat(0);
+    var a: [t_payload]u8 = @splat(0);
+    var b: [t_payload]u8 = @splat(0);
     var i: u32 = 0;
-    while (i < k_t_payload) : (i += 1) {
+    while (i < t_payload) : (i += 1) {
         a[i] = swapPattern(i);
         b[i] = swapPattern(i);
     }
     try std.testing.expectEqualSlices(u8, &a, &b);
     var saw_diff = false;
     i = 1;
-    while (i < k_t_payload) : (i += 1) {
+    while (i < t_payload) : (i += 1) {
         if (a[i] != a[0]) {
             saw_diff = true;
         }
@@ -160,7 +160,7 @@ test "swap pattern deterministic" {
 
 // MC/DC: Decision `(got != len) || (!bytes_equal)` (2 conditions, N+1 = 3 vectors).
 test "swap verdict MC/DC" {
-    const len: u32 = k_t_payload;
+    const len: u32 = t_payload;
     try std.testing.expect(!swapVerdict(len, len, true));
     try std.testing.expect(swapVerdict(len - 1, len, true));
     try std.testing.expect(swapVerdict(len, len, false));
@@ -180,39 +180,39 @@ test "swap RAM+xSPI integration" {
     c.ra8_fake_xspi_flash_install();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_xspi_init(0, c.k_ra8_xspi_lio_1s1s1s));
 
-    var ram_bd = std.mem.zeroes(c.Ra8IoBlockdev);
-    var ram_state = std.mem.zeroes(c.Ra8IoBlockdevRamState);
+    var ram_bd: c.Ra8IoBlockdev = .{};
+    var ram_state: c.Ra8IoBlockdevRamState = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_blockdev_ram_init(&ram_bd, &ram_state, @ptrCast(&s_ram_disk[0]), k_t_ram_blocks, false),
+        c.ra8_io_blockdev_ram_init(&ram_bd, &ram_state, @ptrCast(&ram_disk[0]), t_ram_blocks, false),
     );
 
-    var xspi_bd = std.mem.zeroes(c.Ra8IoBlockdev);
-    var xspi_state = std.mem.zeroes(c.Ra8IoBlockdevXspiState);
+    var xspi_bd: c.Ra8IoBlockdev = .{};
+    var xspi_state: c.Ra8IoBlockdevXspiState = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_blockdev_xspi_init(&xspi_bd, &xspi_state, 0, 0, k_t_xspi_blocks, false),
+        c.ra8_io_blockdev_xspi_init(&xspi_bd, &xspi_state, 0, 0, t_xspi_blocks, false),
     );
 
-    var log = std.mem.zeroes(c.Ra8IoStream);
-    var log_state = std.mem.zeroes(c.Ra8IoStreamRamState);
-    @memset(&s_log_buf, 0);
+    var log: c.Ra8IoStream = .{};
+    var log_state: c.Ra8IoStreamRamState = .{};
+    @memset(&log_buf, 0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_stream_ram_init(&log, &log_state, @ptrCast(&s_log_buf), k_t_log_cap),
+        c.ra8_io_stream_ram_init(&log, &log_state, @ptrCast(&log_buf), t_log_cap),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        runBackend(&ram_bd, "ram", "RAIORAM", "ram:/DATA.BIN", k_t_payload, &log),
+        runBackend(&ram_bd, "ram", "RAIORAM", "ram:/DATA.BIN", t_payload, &log),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        runBackend(&xspi_bd, "xs", "RAIOXS", "xs:/DATA.BIN", k_t_payload, &log),
+        runBackend(&xspi_bd, "xs", "RAIOXS", "xs:/DATA.BIN", t_payload, &log),
     );
 
-    var ram_caps = std.mem.zeroes(c.Ra8IoBlockdevCaps);
-    var xspi_caps = std.mem.zeroes(c.Ra8IoBlockdevCaps);
+    var ram_caps: c.Ra8IoBlockdevCaps = .{};
+    var xspi_caps: c.Ra8IoBlockdevCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&ram_bd, &ram_caps));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&xspi_bd, &xspi_caps));
     try std.testing.expect(!ram_caps.must_erase_before_write);
@@ -223,8 +223,8 @@ test "swap RAM+xSPI integration" {
     var used: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_stream_ram_used(&log_state, &used));
     try std.testing.expect(used > 0);
-    try std.testing.expect(used < k_t_log_cap);
-    s_log_buf[used] = 0;
-    try std.testing.expect(std.mem.indexOf(u8, s_log_buf[0..used], "swap[ram]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, s_log_buf[0..used], "swap[xs]") != null);
+    try std.testing.expect(used < t_log_cap);
+    log_buf[used] = 0;
+    try std.testing.expect(std.mem.indexOf(u8, log_buf[0..used], "swap[ram]") != null);
+    try std.testing.expect(std.mem.indexOf(u8, log_buf[0..used], "swap[xs]") != null);
 }

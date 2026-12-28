@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_etha.c`.
+//! Fuzz tests for `fuzz_ra8_etha`.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");

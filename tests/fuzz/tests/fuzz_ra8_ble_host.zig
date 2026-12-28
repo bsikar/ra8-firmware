@@ -12,7 +12,7 @@ const fuzz_corpus = @import("fuzz_corpus");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 512;
-var s_in_buf: [max_input]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
 
 fn noopSend(_: ?*anyopaque, _: []const u8) ble.types.BleError!void {}
 
@@ -93,7 +93,7 @@ test "ra8_ble_host corpus seeds replay safely across HCI, L2CAP, ATT, GATT, and 
 test "fuzz: ra8_ble_host hci, l2cap, att, gatt, and smp" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.ra8_ble_host);

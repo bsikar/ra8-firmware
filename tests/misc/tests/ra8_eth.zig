@@ -1,49 +1,49 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_eth.c`.
+//! Unit tests for `ra8_eth`.
 
 const std = @import("std");
 const c = @import("misc_eth_api");
 const soc = @import("ra8_regs");
 
-const k_eth_fill_undersize: u8 = 0xA5;
-const k_eth_fill_oversize: u8 = 0x5A;
-const k_eth_fill_accepted: u8 = 0x77;
+const eth_fill_undersize: u8 = 0xA5;
+const eth_fill_oversize: u8 = 0x5A;
+const eth_fill_accepted: u8 = 0x77;
 
-const k_eth_buffer_too_small: u16 = 10;
-const k_eth_channel_out_of_range: u8 = 7;
-const k_eth_pattern_wrap: u16 = 0x0F;
-const k_eth_desc_count_over_max: u16 = 99;
-const k_eth_bytes_short_frame: usize = 128;
-const k_eth_bytes_min_frame: usize = 64;
-const k_eth_pattern_base: u16 = 0xC0;
+const eth_buffer_too_small: u16 = 10;
+const eth_channel_out_of_range: u8 = 7;
+const eth_pattern_wrap: u16 = 0x0F;
+const eth_desc_count_over_max: u16 = 99;
+const eth_bytes_short_frame: usize = 128;
+const eth_bytes_min_frame: usize = 64;
+const eth_pattern_base: u16 = 0xC0;
 
-const k_eth_buffer_valid: u16 = 2000;
-const k_eswm_sts_probe_b: u32 = 0xBABE;
-const k_eswm_sts_probe_a: u32 = 0xCAFE;
-const k_eth_bytes_over_mtu: usize = 2000;
-const k_eswm_sts_probe_wide: u32 = 0xDEADBEEF;
+const eth_buffer_valid: u16 = 2000;
+const eswm_sts_probe_b: u32 = 0xBABE;
+const eswm_sts_probe_a: u32 = 0xCAFE;
+const eth_bytes_over_mtu: usize = 2000;
+const eswm_sts_probe_wide: u32 = 0xDEADBEEF;
 
-const k_ra8_eth_test_short_size: u32 = 32;
+const ra8_eth_test_short_size: u32 = 32;
 
-var s_eth_cb_count: u32 = 0;
-var s_eth_cb_last_mask: u32 = 0;
+var eth_cb_count: u32 = 0;
+var eth_cb_last_mask: u32 = 0;
 
 fn stubEthCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     _ = ctx;
-    s_eth_cb_count += 1;
-    s_eth_cb_last_mask = mask;
+    eth_cb_count += 1;
+    eth_cb_last_mask = mask;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_eth_cb_count = 0;
-    s_eth_cb_last_mask = 0;
+    eth_cb_count = 0;
+    eth_cb_last_mask = 0;
 }
 
-const s_test_cfg: c.Ra8EthCfg = .{
+const test_cfg: c.Ra8EthCfg = .{
     .mac_address = .{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 },
     .channel = 0,
     .num_tx_descriptors = 0,
@@ -64,7 +64,7 @@ test "eth deinit" {
 
 test "eth status read + clear" {
     prep();
-    soc.ether.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_wide;
+    soc.ether.ra8_eswm().*.ESWM_STS = eswm_sts_probe_wide;
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), mask);
@@ -75,15 +75,15 @@ test "eth status read + clear" {
 test "eth attach + dispatch" {
     prep();
     c.ra8_eth_attach_handler(stubEthCb, @ptrFromInt(0xE0));
-    soc.ether.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_a;
+    soc.ether.ra8_eswm().*.ESWM_STS = eswm_sts_probe_a;
     c.ra8_eth_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_eth_cb_count);
-    try std.testing.expectEqual(@as(u32, 0xCAFE), s_eth_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), eth_cb_count);
+    try std.testing.expectEqual(@as(u32, 0xCAFE), eth_cb_last_mask);
 
     c.ra8_eth_attach_handler(null, null);
-    soc.ether.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_b;
+    soc.ether.ra8_eswm().*.ESWM_STS = eswm_sts_probe_b;
     c.ra8_eth_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_eth_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), eth_cb_count);
 }
 
 test "eth power transition" {
@@ -100,25 +100,25 @@ test "eth open null rejection" {
 
 test "eth open bad channel" {
     prep();
-    var bad = s_test_cfg;
-    bad.channel = k_eth_channel_out_of_range;
+    var bad = test_cfg;
+    bad.channel = eth_channel_out_of_range;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_open(&bad));
 }
 
 test "eth open ring-size MC/DC: tx>max & rx>max" {
     prep();
-    var bad_tx = s_test_cfg;
-    bad_tx.num_tx_descriptors = k_eth_desc_count_over_max;
+    var bad_tx = test_cfg;
+    bad_tx.num_tx_descriptors = eth_desc_count_over_max;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_open(&bad_tx));
     prep();
-    var bad_rx = s_test_cfg;
-    bad_rx.num_rx_descriptors = k_eth_desc_count_over_max;
+    var bad_rx = test_cfg;
+    bad_rx.num_rx_descriptors = eth_desc_count_over_max;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_open(&bad_rx));
 }
 
 test "eth open happy path" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_close());
 }
 
@@ -129,31 +129,31 @@ test "eth close without open" {
 
 test "eth write null rejection" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_write(null, 64));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_close());
 }
 
 test "eth write bad length" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
-    const pkt: [k_eth_bytes_min_frame]u8 = @splat(k_eth_fill_undersize);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_write(&pkt, k_ra8_eth_test_short_size));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
+    const pkt: [eth_bytes_min_frame]u8 = @splat(eth_fill_undersize);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_write(&pkt, ra8_eth_test_short_size));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_write(&pkt, 9999));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_close());
 }
 
 test "eth write enqueues + advances" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
 
-    var pkt: [k_eth_bytes_min_frame]u8 = undefined;
+    var pkt: [eth_bytes_min_frame]u8 = undefined;
     for (0..pkt.len) |i| {
         pkt[i] = @truncate(i);
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_write(&pkt, pkt.len));
 
-    var stats = std.mem.zeroes(c.Ra8EthStats);
+    var stats: c.Ra8EthStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, 1), stats.tx_ok);
 
@@ -162,14 +162,14 @@ test "eth write enqueues + advances" {
 
 test "eth write slot-0 reuse" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
 
-    const pkt: [k_eth_bytes_min_frame]u8 = @splat(k_eth_fill_oversize);
+    const pkt: [eth_bytes_min_frame]u8 = @splat(eth_fill_oversize);
     for (0..c.k_ra8_eth_num_tx_desc) |_| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_write(&pkt, pkt.len));
     }
 
-    var stats = std.mem.zeroes(c.Ra8EthStats);
+    var stats: c.Ra8EthStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, c.k_ra8_eth_num_tx_desc), stats.tx_ok);
     try std.testing.expectEqual(@as(u32, 0), stats.tx_err);
@@ -179,8 +179,8 @@ test "eth write slot-0 reuse" {
 
 test "eth read no data" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
-    var buf: [k_eth_bytes_short_frame]u8 = @splat(0);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
+    var buf: [eth_bytes_short_frame]u8 = @splat(0);
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_eth_read(&buf, buf.len, &got));
     try std.testing.expectEqual(@as(u32, 0), got);
@@ -189,7 +189,7 @@ test "eth read no data" {
 
 test "eth read null rejection" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
     var buf: [16]u8 = @splat(0);
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_read(null, buf.len, &got));
@@ -200,21 +200,21 @@ test "eth read null rejection" {
 
 test "eth read returns frame" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
 
-    var expected: [k_eth_bytes_min_frame]u8 = undefined;
+    var expected: [eth_bytes_min_frame]u8 = undefined;
     for (0..expected.len) |i| {
-        expected[i] = @truncate(k_eth_pattern_base + (@as(u16, @truncate(i)) & k_eth_pattern_wrap));
+        expected[i] = @truncate(eth_pattern_base + (@as(u16, @truncate(i)) & eth_pattern_wrap));
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_test_inject_rx(&expected, expected.len));
 
-    var buf: [k_eth_bytes_short_frame]u8 = @splat(0);
+    var buf: [eth_bytes_short_frame]u8 = @splat(0);
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_read(&buf, buf.len, &got));
     try std.testing.expectEqual(@as(u32, expected.len), got);
     try std.testing.expectEqualSlices(u8, &expected, buf[0..expected.len]);
 
-    var stats = std.mem.zeroes(c.Ra8EthStats);
+    var stats: c.Ra8EthStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, 1), stats.rx_ok);
 
@@ -226,10 +226,10 @@ test "eth read returns frame" {
 
 test "eth link status via mdio" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
 
     soc.rmac.ra8_rmac(soc.rmac.k_ra8_rmac_port_0).*.MPSM = 0;
-    var out = std.mem.zeroes(c.Ra8EthLink);
+    var out: c.Ra8EthLink = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_link_status(&out));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_link_status(null));
 
@@ -238,17 +238,17 @@ test "eth link status via mdio" {
 
 test "eth get_stats after writes + reads" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
 
-    const pkt: [k_eth_bytes_min_frame]u8 = @splat(k_eth_fill_accepted);
+    const pkt: [eth_bytes_min_frame]u8 = @splat(eth_fill_accepted);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_write(&pkt, pkt.len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_write(&pkt, pkt.len));
 
-    var buf: [k_eth_bytes_short_frame]u8 = @splat(0);
+    var buf: [eth_bytes_short_frame]u8 = @splat(0);
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_eth_read(&buf, buf.len, &got));
 
-    var stats = std.mem.zeroes(c.Ra8EthStats);
+    var stats: c.Ra8EthStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_stats(&stats));
     try std.testing.expectEqual(@as(u32, 2), stats.tx_ok);
     try std.testing.expectEqual(@as(u32, 0), stats.rx_ok);
@@ -261,10 +261,10 @@ test "eth get_stats after writes + reads" {
 
 test "eth apis require open" {
     prep();
-    var buf: [k_eth_bytes_min_frame]u8 = @splat(0);
+    var buf: [eth_bytes_min_frame]u8 = @splat(0);
     var got: u32 = 0;
-    var link = std.mem.zeroes(c.Ra8EthLink);
-    var stats = std.mem.zeroes(c.Ra8EthStats);
+    var link: c.Ra8EthLink = .{};
+    var stats: c.Ra8EthStats = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_write(&buf, 64));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_read(&buf, buf.len, &got));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_link_status(&link));
@@ -273,29 +273,29 @@ test "eth apis require open" {
 
 test "eth open MC/DC: bs<min || bs>max" {
     prep();
-    var v1 = s_test_cfg;
+    var v1 = test_cfg;
     v1.buffer_size = c.k_ra8_eth_buf_size;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&v1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_close());
 
     prep();
-    var v2 = s_test_cfg;
-    v2.buffer_size = k_eth_buffer_too_small;
+    var v2 = test_cfg;
+    v2.buffer_size = eth_buffer_too_small;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_open(&v2));
 
     prep();
-    var v3 = s_test_cfg;
-    v3.buffer_size = k_eth_buffer_valid;
+    var v3 = test_cfg;
+    v3.buffer_size = eth_buffer_valid;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_open(&v3));
 }
 
 test "eth write MC/DC: len<min || len>max" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&test_cfg));
 
-    const pkt: [k_eth_bytes_over_mtu]u8 = @splat(k_eth_fill_undersize);
+    const pkt: [eth_bytes_over_mtu]u8 = @splat(eth_fill_undersize);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_write(&pkt, 64));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_write(&pkt, k_ra8_eth_test_short_size));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_write(&pkt, ra8_eth_test_short_size));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_write(&pkt, 9999));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_close());

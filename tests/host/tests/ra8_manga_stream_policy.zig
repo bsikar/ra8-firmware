@@ -7,39 +7,39 @@ const std = @import("std");
 const c = @import("ereader_test_types.zig");
 const harness = @import("manga_stream_harness.zig");
 
-const k_mg_scan_atlases: u32 = 220;
-const k_mg_scan_warm: u32 = 8;
-const k_mg_scan_flood: u32 = 192;
-const k_mg_scan_band: u32 = 5;
+const mg_scan_atlases: u32 = 220;
+const mg_scan_warm: u32 = 8;
+const mg_scan_flood: u32 = 192;
+const mg_scan_band: u32 = 5;
 
-const k_mg_tune_atlases: u32 = 40;
-const k_mg_tune_ws: u32 = 6;
-const k_mg_tune_rounds: u32 = 4;
-const k_mg_tune_bands: u32 = 3;
-const k_mg_tune_pct_good: u8 = 60;
-const k_mg_tune_pct_tiny: u8 = 2;
+const mg_tune_atlases: u32 = 40;
+const mg_tune_ws: u32 = 6;
+const mg_tune_rounds: u32 = 4;
+const mg_tune_bands: u32 = 3;
+const mg_tune_pct_good: u8 = 60;
+const mg_tune_pct_tiny: u8 = 2;
 
 fn reparseWarmDelta(vm: *const c.FwVmem, st: *c.FwVmemStream, info: *c.JofInfo) !u32 {
     var before: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(vm, null, &before, null));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_vmem_stats(vm, null, &before, null));
     var p: u32 = 0;
-    while (p < k_mg_scan_warm) : (p += 1) {
+    while (p < mg_scan_warm) : (p += 1) {
         try harness.openPage(st, p, info);
     }
     var after: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(vm, null, &after, null));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_vmem_stats(vm, null, &after, null));
     return after - before;
 }
 
 test "manga stream: bookmarked chapter metadata survives a cross-chapter flood" {
     var vs: c.Ra8Vsource = .{};
-    var objs: [1]c.Ra8VsourceObj = @splat(std.mem.zeroes(c.Ra8VsourceObj));
-    var vm: c.FwVmem = std.mem.zeroes(c.FwVmem);
-    var st: c.FwVmemStream = std.mem.zeroes(c.FwVmemStream);
-    var tc: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
+    var objs: [1]c.Ra8VsourceObj = @splat(.{});
+    var vm: c.FwVmem = .{};
+    var st: c.FwVmemStream = .{};
+    var tc: c.FwTileCache = .{};
     var dc: harness.DecodeCtx = .{};
     var info: c.JofInfo = .{};
-    _ = try harness.setup(k_mg_scan_atlases, 0, &vs, &objs, &vm, &st, &tc, &dc, &info);
+    _ = try harness.setup(mg_scan_atlases, 0, &vs, &objs, &vm, &st, &tc, &dc, &info);
     var hw: harness.HighWater = .{};
 
     // Warm the bookmarked chapters' header + footer into the protected segment
@@ -47,7 +47,7 @@ test "manga stream: bookmarked chapter metadata survives a cross-chapter flood" 
     var pass: u32 = 0;
     while (pass < 2) : (pass += 1) {
         var p: u32 = 0;
-        while (p < k_mg_scan_warm) : (p += 1) {
+        while (p < mg_scan_warm) : (p += 1) {
             try harness.openPage(&st, p, &info);
         }
     }
@@ -58,9 +58,9 @@ test "manga stream: bookmarked chapter metadata survives a cross-chapter flood" 
     // chapters. Every read touches frames unique to its atlas exactly once, so the
     // flood stays probationary and promotes nothing.
     var f: u32 = 0;
-    while (f < k_mg_scan_flood) : (f += 1) {
-        const page: u32 = k_mg_scan_warm + f;
-        try harness.touchBand(&tc, page, k_mg_scan_band, &hw);
+    while (f < mg_scan_flood) : (f += 1) {
+        const page: u32 = mg_scan_warm + f;
+        try harness.touchBand(&tc, page, mg_scan_band, &hw);
     }
 
     // Scan resistance: the protected bookmark metadata SURVIVED the flood, so the
@@ -69,41 +69,41 @@ test "manga stream: bookmarked chapter metadata survives a cross-chapter flood" 
     try std.testing.expectEqual(@as(u32, 0), try reparseWarmDelta(&vm, &st, &info));
 
     // Residency stayed bounded across the whole flood.
-    try std.testing.expectEqual(harness.k_mg_frames, harness.pcValid());
+    try std.testing.expectEqual(harness.mg_frames, harness.pcValid());
 }
 
 fn tuneMisses(protected_pct: u8) !u32 {
     var vs: c.Ra8Vsource = .{};
-    var objs: [1]c.Ra8VsourceObj = @splat(std.mem.zeroes(c.Ra8VsourceObj));
-    var vm: c.FwVmem = std.mem.zeroes(c.FwVmem);
-    var st: c.FwVmemStream = std.mem.zeroes(c.FwVmemStream);
-    var tc: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
+    var objs: [1]c.Ra8VsourceObj = @splat(.{});
+    var vm: c.FwVmem = .{};
+    var st: c.FwVmemStream = .{};
+    var tc: c.FwTileCache = .{};
     var dc: harness.DecodeCtx = .{};
     var info: c.JofInfo = .{};
-    _ = try harness.setup(k_mg_tune_atlases, protected_pct, &vs, &objs, &vm, &st, &tc, &dc, &info);
+    _ = try harness.setup(mg_tune_atlases, protected_pct, &vs, &objs, &vm, &st, &tc, &dc, &info);
     var hw: harness.HighWater = .{};
 
     var round: u32 = 0;
-    while (round < k_mg_tune_rounds) : (round += 1) {
+    while (round < mg_tune_rounds) : (round += 1) {
         var a: u32 = 0;
-        while (a < k_mg_tune_ws) : (a += 1) {
+        while (a < mg_tune_ws) : (a += 1) {
             try harness.openPage(&st, a, &info);
             var band: u32 = 0;
-            while (band < k_mg_tune_bands) : (band += 1) {
+            while (band < mg_tune_bands) : (band += 1) {
                 try harness.touchBand(&tc, a, band, &hw);
             }
         }
     }
     // Residency stays bounded regardless of the split.
-    try std.testing.expectEqual(harness.k_mg_frames, harness.pcValid());
+    try std.testing.expectEqual(harness.mg_frames, harness.pcValid());
     var miss: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(&vm, null, &miss, null));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_vmem_stats(&vm, null, &miss, null));
     return miss;
 }
 
 test "manga stream: page-cache split tuning has teeth" {
-    const miss_good = try tuneMisses(k_mg_tune_pct_good);
-    const miss_tiny = try tuneMisses(k_mg_tune_pct_tiny);
+    const miss_good = try tuneMisses(mg_tune_pct_good);
+    const miss_tiny = try tuneMisses(mg_tune_pct_tiny);
     // A protected segment sized for the metadata working set holds it across
     // rounds; a 2% split thrashes it, re-paging metadata every round.
     try std.testing.expect(miss_tiny > miss_good);

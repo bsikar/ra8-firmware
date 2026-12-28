@@ -7,18 +7,18 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_sys_oscsf_all_ready: u8 = 0xFF;
-const k_eth_handler_ctx_token: usize = 0xCAFE;
-const k_event_mask_all: u32 = 0xFFFF_FFFF;
+const sys_oscsf_all_ready: u8 = 0xFF;
+const eth_handler_ctx_token: usize = 0xCAFE;
+const event_mask_all: u32 = 0xFFFF_FFFF;
 
-var s_last_eth_event_mask: u32 = 0;
-var s_last_eth_event_ctx: ?*anyopaque = null;
+var last_eth_event_mask: u32 = 0;
+var last_eth_event_ctx: ?*anyopaque = null;
 
-const k_test_netx_mac = [6]u8{ 0x02, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE };
+const test_netx_mac = [6]u8{ 0x02, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE };
 
 fn testNetxEthEventCb(ctx: ?*anyopaque, event_mask: u32) callconv(.c) void {
-    s_last_eth_event_ctx = ctx;
-    s_last_eth_event_mask |= event_mask;
+    last_eth_event_ctx = ctx;
+    last_eth_event_mask |= event_mask;
 }
 
 fn resetWorld() void {
@@ -26,14 +26,14 @@ fn resetWorld() void {
     fw_core.pin_validator.reset();
     _ = c.ra8_eth_close();
     _ = c.ra8_eth_deinit();
-    s_last_eth_event_mask = 0;
-    s_last_eth_event_ctx = null;
-    c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    last_eth_event_mask = 0;
+    last_eth_event_ctx = null;
+    c.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
 fn makeNetxCfg() c.Ra8EthCfg {
     var cfg: c.Ra8EthCfg = .{};
-    @memcpy(&cfg.mac_address, &k_test_netx_mac);
+    @memcpy(&cfg.mac_address, &test_netx_mac);
     cfg.channel = 0;
     cfg.num_tx_descriptors = 0;
     cfg.num_rx_descriptors = 0;
@@ -61,7 +61,7 @@ test "netx_tcp_echo: attach event handler" {
     const cfg = makeNetxCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&cfg));
 
-    c.ra8_eth_attach_handler(testNetxEthEventCb, @ptrFromInt(k_eth_handler_ctx_token));
+    c.ra8_eth_attach_handler(testNetxEthEventCb, @ptrFromInt(eth_handler_ctx_token));
 }
 
 // MC/DC: Decision `out_stats == NULL` (non-NULL vector).
@@ -83,7 +83,7 @@ test "netx_tcp_echo: status get + clear" {
     const cfg = makeNetxCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&cfg));
 
-    var mask: u32 = k_event_mask_all;
+    var mask: u32 = event_mask_all;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_status(&mask));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_clear_status(mask));
 }

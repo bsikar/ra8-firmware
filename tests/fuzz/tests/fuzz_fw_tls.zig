@@ -15,9 +15,9 @@ const fuzz_common = @import("fuzz_common.zig");
 const max_input: usize = 4096;
 const max_der_depth: u8 = 8;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_plain_buf: [max_input]u8 = undefined;
-var s_pem_der_buf: [max_input]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var plain_buf: [max_input]u8 = undefined;
+var pem_der_buf: [max_input]u8 = undefined;
 
 fn walkDer(data: []const u8, depth: u8) void {
     if (depth == 0) return;
@@ -42,7 +42,7 @@ fn fuzzRecords(data: []const u8) void {
     var provider = tls.crypto.SoftwareProvider{};
     var cipher = tls.record.RecordCipher{ .active = true };
     cipher.keys.aead = if ((data[0] & 1) == 0) .aes_128_gcm else .chacha20_poly1305;
-    _ = tls.record.openRecord(&provider, &cipher, hdr_ptr, payload, &s_plain_buf) catch {};
+    _ = tls.record.openRecord(&provider, &cipher, hdr_ptr, payload, &plain_buf) catch {};
 }
 
 fn fuzzHandshakes(data: []const u8) void {
@@ -75,7 +75,7 @@ fn fuzzX509AndAsn1(data: []const u8) void {
         _ = tls.x509_verify.matchCertificateHost(&cert, "127.0.0.1");
     } else |_| {}
 
-    if (tls.x509.decodePemCert(data, &s_pem_der_buf)) |der| {
+    if (tls.x509.decodePemCert(data, &pem_der_buf)) |der| {
         _ = tls.x509.parseDer(der) catch {};
     } else |_| {}
 
@@ -116,7 +116,7 @@ test "fw_tls corpus seeds replay safely without panics" {
 test "fuzz: fw_tls records, handshakes, and x509/asn1 parsers" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.fw_tls);

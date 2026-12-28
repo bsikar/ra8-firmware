@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_usb_pal.c`.
+//! Fuzz tests for `fuzz_ra8_usb_pal`.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
@@ -15,8 +15,8 @@ const ep_dir_bit: u8 = 0x80;
 const ep_addr_mask: u8 = 0x7F;
 const ep_type_mod: u8 = 4;
 
-var s_initialized: bool = false;
-var s_recv_buf: [recv_cap]u8 = undefined;
+var initialized: bool = false;
+var recv_buf: [recv_cap]u8 = undefined;
 
 fn fuzzPalSetup() bool {
     _ = c.ra8_mstp_init();
@@ -29,9 +29,9 @@ fn fuzzPalSetup() bool {
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len < min_input or data.len > max_input) return;
-    if (!s_initialized) {
+    if (!initialized) {
         if (!fuzzPalSetup()) return;
-        s_initialized = true;
+        initialized = true;
     }
 
     const raw_desc = data[0];
@@ -49,8 +49,8 @@ fn fuzzOne(data: []const u8) void {
     const payload = data[hdr_bytes..];
     _ = c.ra8_usb_pal_ep_send(ep_addr, payload.ptr, @intCast(payload.len));
 
-    var cap: u16 = @intCast(s_recv_buf.len);
-    _ = c.ra8_usb_pal_ep_recv(ep_addr, &s_recv_buf, &cap);
+    var cap: u16 = @intCast(recv_buf.len);
+    _ = c.ra8_usb_pal_ep_recv(ep_addr, &recv_buf, &cap);
 }
 
 const seed_short = [_]u8{ 0x01, 0x02 };

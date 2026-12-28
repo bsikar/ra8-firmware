@@ -11,56 +11,56 @@ pub fn forC(comptime C: type) type {
     const m = mut_mod.forC(C);
     const upc = upc_mod.forC(C);
     return struct {
-        pub const k_chk_type_eod: u32 = 0x00;
-        pub const k_chk_type_bitmap: u32 = 0x81;
-        pub const k_chk_type_upcase: u32 = 0x82;
-        pub const k_chk_type_label: u32 = 0x83;
-        pub const k_chk_inuse_bit: u32 = 0x80;
-        pub const k_chk_off_secnt: u32 = 1;
-        pub const k_chk_off_csum: u32 = 2;
-        pub const k_chk_off_attr: u32 = 4;
-        pub const k_chk_off_strm_flags: u32 = 1;
-        pub const k_chk_off_strm_nlen: u32 = 3;
-        pub const k_chk_off_strm_hash: u32 = 4;
-        pub const k_chk_off_name_chars: u32 = 2;
-        pub const k_chk_name_per_entry: u32 = 15;
-        pub const k_chk_attr_directory: u32 = 0x10;
-        pub const k_chk_nofat_bit: u32 = 0x02;
-        pub const k_chk_csum_hi_bit: u32 = 0x8000;
-        pub const k_chk_pending_cap: u32 = 512;
-        pub const k_chk_msg_cap: u32 = 160;
-        pub const k_chk_entries_cap: u32 = 65536;
-        pub const k_chk_eoc_min: u32 = 0xFFFFFFF8;
+        pub const chk_type_eod: u32 = 0x00;
+        pub const chk_type_bitmap: u32 = 0x81;
+        pub const chk_type_upcase: u32 = 0x82;
+        pub const chk_type_label: u32 = 0x83;
+        pub const chk_inuse_bit: u32 = 0x80;
+        pub const chk_off_secnt: u32 = 1;
+        pub const chk_off_csum: u32 = 2;
+        pub const chk_off_attr: u32 = 4;
+        pub const chk_off_strm_flags: u32 = 1;
+        pub const chk_off_strm_nlen: u32 = 3;
+        pub const chk_off_strm_hash: u32 = 4;
+        pub const chk_off_name_chars: u32 = 2;
+        pub const chk_name_per_entry: u32 = 15;
+        pub const chk_attr_directory: u32 = 0x10;
+        pub const chk_nofat_bit: u32 = 0x02;
+        pub const chk_csum_hi_bit: u32 = 0x8000;
+        pub const chk_pending_cap: u32 = 512;
+        pub const chk_msg_cap: u32 = 160;
+        pub const chk_entries_cap: u32 = 65536;
+        pub const chk_eoc_min: u32 = 0xFFFFFFF8;
 
         pub const ExfatChk = struct {
             seen: []u8 = &.{},
             clusters: u32 = 0,
             ok: u8 = 0,
-            msg: [k_chk_msg_cap]u8 = @splat(0),
+            msg: [chk_msg_cap]u8 = @splat(0),
         };
 
-        pub fn internal_clus_byte(h_in: ?*const C.Ra8FsMount, clus: u32) u32 {
+        pub fn clusByte(h_in: ?*const C.Ra8FsMount, clus: u32) u32 {
             const h = h_in.?;
             const lba: u32 = @as(u32, @intCast(h.partition_base_lba + h.first_data_lba)) +
-                @as(u32, @intCast(@as(u64, clus - m.k_mut_cluster_first) * h.sectors_per_cluster));
-            return lba * m.k_mut_block_size;
+                @as(u32, @intCast(@as(u64, clus - m.mut_cluster_first) * h.sectors_per_cluster));
+            return lba * m.mut_block_size;
         }
 
-        pub fn internal_dir_entry_byte(h: ?*const C.Ra8FsMount, clus: u32, idx: u32) u32 {
-            return internal_clus_byte(h, clus) + (idx * m.k_mut_entry_bytes);
+        pub fn dirEntryByte(h: ?*const C.Ra8FsMount, clus: u32, idx: u32) u32 {
+            return clusByte(h, clus) + (idx * m.mut_entry_bytes);
         }
 
-        pub fn internal_entries_per_cluster(h_in: ?*const C.Ra8FsMount) u32 {
+        pub fn entriesPerCluster(h_in: ?*const C.Ra8FsMount) u32 {
             const h = h_in.?;
-            return (h.sectors_per_cluster * m.k_mut_block_size) / m.k_mut_entry_bytes;
+            return (h.sectors_per_cluster * m.mut_block_size) / m.mut_entry_bytes;
         }
 
-        pub fn internal_chk_csum_step(cs: u16, b: u8) u16 {
-            const hi: u16 = if ((cs & 1) != 0) @intCast(k_chk_csum_hi_bit) else 0;
+        pub fn chkCsumStep(cs: u16, b: u8) u16 {
+            const hi: u16 = if ((cs & 1) != 0) @intCast(chk_csum_hi_bit) else 0;
             return hi +% (cs >> 1) +% @as(u16, b);
         }
 
-        pub fn internal_chk_fail(chk: *ExfatChk, msg: []const u8) void {
+        pub fn chkFail(chk: *ExfatChk, msg: []const u8) void {
             if (chk.ok == 0) return;
             chk.ok = 0;
             const copy_len = @min(msg.len, chk.msg.len - 1);
@@ -68,43 +68,43 @@ pub fn forC(comptime C: type) type {
             chk.msg[copy_len] = 0;
         }
 
-        pub fn internal_chk_claim(chk: *ExfatChk, clus: u32) void {
-            if (clus < m.k_mut_cluster_first) {
-                internal_chk_fail(chk, "entry set claims a cluster below the heap");
+        pub fn chkClaim(chk: *ExfatChk, clus: u32) void {
+            if (clus < m.mut_cluster_first) {
+                chkFail(chk, "entry set claims a cluster below the heap");
                 return;
             }
-            const idx = clus - m.k_mut_cluster_first;
+            const idx = clus - m.mut_cluster_first;
             if (idx >= chk.clusters) {
-                internal_chk_fail(chk, "entry set claims a cluster past the end of the volume");
+                chkFail(chk, "entry set claims a cluster past the end of the volume");
                 return;
             }
             if (chk.seen[idx] != 0) {
-                internal_chk_fail(chk, "two entry sets claim the same cluster (cross-link)");
+                chkFail(chk, "two entry sets claim the same cluster (cross-link)");
                 return;
             }
             chk.seen[idx] = 1;
         }
 
-        pub fn internal_chk_claim_run(chk: *ExfatChk, h_in: ?*const C.Ra8FsMount, first: u32, bytes: u32, nofat: u8) void {
+        pub fn chkClaimRun(chk: *ExfatChk, h_in: ?*const C.Ra8FsMount, first: u32, bytes: u32, nofat: u8) void {
             const h = h_in.?;
             if (bytes == 0) return;
-            const cbytes = h.sectors_per_cluster * m.k_mut_block_size;
+            const cbytes = h.sectors_per_cluster * m.mut_block_size;
             const count = (bytes + cbytes - 1) / cbytes;
             if (nofat != 0) {
                 var k: u32 = 0;
                 while (k < count) : (k += 1) {
-                    internal_chk_claim(chk, first + k);
+                    chkClaim(chk, first + k);
                 }
                 return;
             }
             var clus = first;
             var k: u32 = 0;
             while (k < count) : (k += 1) {
-                internal_chk_claim(chk, clus);
-                const next = m.internal_disk_get_u32le(m.internal_fat_byte(h, clus));
-                if (next >= k_chk_eoc_min) {
+                chkClaim(chk, clus);
+                const next = m.diskGetU32le(m.fatByte(h, clus));
+                if (next >= chk_eoc_min) {
                     if (k + 1 != count) {
-                        internal_chk_fail(chk, "FAT chain ends before the recorded DataLength");
+                        chkFail(chk, "FAT chain ends before the recorded DataLength");
                     }
                     return;
                 }
@@ -112,43 +112,43 @@ pub fn forC(comptime C: type) type {
             }
         }
 
-        pub fn internal_chk_set_checksum(h: ?*const C.Ra8FsMount, clus: u32, idx: u32, total: u32) u16 {
+        pub fn chkSetChecksum(h: ?*const C.Ra8FsMount, clus: u32, idx: u32, total: u32) u16 {
             var cs: u16 = 0;
             var e: u32 = 0;
             while (e < total) : (e += 1) {
-                const off = internal_dir_entry_byte(h, clus, idx + e);
+                const off = dirEntryByte(h, clus, idx + e);
                 var b: u32 = 0;
-                while (b < m.k_mut_entry_bytes) : (b += 1) {
-                    if (e == 0 and (b == k_chk_off_csum or b == k_chk_off_csum + 1)) continue;
-                    cs = internal_chk_csum_step(cs, m.s_disk.bytes[off + b]);
+                while (b < m.mut_entry_bytes) : (b += 1) {
+                    if (e == 0 and (b == chk_off_csum or b == chk_off_csum + 1)) continue;
+                    cs = chkCsumStep(cs, m.disk.bytes[off + b]);
                 }
             }
             return cs;
         }
 
-        pub fn internal_chk_name_hash(h: ?*const C.Ra8FsMount, clus: u32, idx: u32, nlen: u32) u16 {
+        pub fn chkNameHash(h: ?*const C.Ra8FsMount, clus: u32, idx: u32, nlen: u32) u16 {
             var hash: u16 = 0;
             var k: u32 = 0;
             while (k < nlen) : (k += 1) {
-                const which = k / k_chk_name_per_entry;
-                const slot = k % k_chk_name_per_entry;
-                const noff = internal_dir_entry_byte(h, clus, idx + 2 + which);
-                const bpos = noff + k_chk_off_name_chars + (slot * 2);
-                const raw: u32 = @as(u32, m.s_disk.bytes[bpos]) |
-                    (@as(u32, m.s_disk.bytes[bpos + 1]) << @intCast(m.k_mut_shift_byte8));
-                const unit: u32 = upc.s_upc_table[raw];
-                hash = internal_chk_csum_step(hash, @intCast(unit & m.k_mut_mask_byte));
-                hash = internal_chk_csum_step(hash, @intCast((unit >> @intCast(m.k_mut_shift_byte8)) & m.k_mut_mask_byte));
+                const which = k / chk_name_per_entry;
+                const slot = k % chk_name_per_entry;
+                const noff = dirEntryByte(h, clus, idx + 2 + which);
+                const bpos = noff + chk_off_name_chars + (slot * 2);
+                const raw: u32 = @as(u32, m.disk.bytes[bpos]) |
+                    (@as(u32, m.disk.bytes[bpos + 1]) << @intCast(m.mut_shift_byte8));
+                const unit: u32 = upc.upc_table[raw];
+                hash = chkCsumStep(hash, @intCast(unit & m.mut_mask_byte));
+                hash = chkCsumStep(hash, @intCast((unit >> @intCast(m.mut_shift_byte8)) & m.mut_mask_byte));
             }
             return hash;
         }
 
-        pub fn internal_disk_get_u16le(off: u32) u32 {
-            return @as(u32, m.s_disk.bytes[off]) |
-                (@as(u32, m.s_disk.bytes[off + 1]) << @intCast(m.k_mut_shift_byte8));
+        pub fn diskGetU16le(off: u32) u32 {
+            return @as(u32, m.disk.bytes[off]) |
+                (@as(u32, m.disk.bytes[off + 1]) << @intCast(m.mut_shift_byte8));
         }
 
-        pub fn internal_chk_visit_set(
+        pub fn chkVisitSet(
             chk: *ExfatChk,
             h: ?*const C.Ra8FsMount,
             clus: u32,
@@ -160,21 +160,21 @@ pub fn forC(comptime C: type) type {
             out_dir.* = 0;
             out_size.* = 0;
             out_flag.* = 0;
-            const file_off = internal_dir_entry_byte(h, clus, idx);
-            const total: u32 = 1 + @as(u32, m.s_disk.bytes[file_off + k_chk_off_secnt]);
-            if (@as(u32, internal_chk_set_checksum(h, clus, idx, total)) != internal_disk_get_u16le(file_off + k_chk_off_csum)) {
-                internal_chk_fail(chk, "entry set SetChecksum does not cover its own bytes");
+            const file_off = dirEntryByte(h, clus, idx);
+            const total: u32 = 1 + @as(u32, m.disk.bytes[file_off + chk_off_secnt]);
+            if (@as(u32, chkSetChecksum(h, clus, idx, total)) != diskGetU16le(file_off + chk_off_csum)) {
+                chkFail(chk, "entry set SetChecksum does not cover its own bytes");
             }
-            const strm_off = internal_dir_entry_byte(h, clus, idx + 1);
-            const nlen: u32 = m.s_disk.bytes[strm_off + k_chk_off_strm_nlen];
-            const first = m.internal_disk_get_u32le(strm_off + m.k_mut_strm_off_clus);
-            const dlen = m.internal_disk_get_u32le(strm_off + m.k_mut_strm_off_dlen);
-            const flags = m.s_disk.bytes[strm_off + k_chk_off_strm_flags];
-            if (@as(u32, internal_chk_name_hash(h, clus, idx, nlen)) != internal_disk_get_u16le(strm_off + k_chk_off_strm_hash)) {
-                internal_chk_fail(chk, "entry set NameHash disagrees with the name it stores");
+            const strm_off = dirEntryByte(h, clus, idx + 1);
+            const nlen: u32 = m.disk.bytes[strm_off + chk_off_strm_nlen];
+            const first = m.diskGetU32le(strm_off + m.mut_strm_off_clus);
+            const dlen = m.diskGetU32le(strm_off + m.mut_strm_off_dlen);
+            const flags = m.disk.bytes[strm_off + chk_off_strm_flags];
+            if (@as(u32, chkNameHash(h, clus, idx, nlen)) != diskGetU16le(strm_off + chk_off_strm_hash)) {
+                chkFail(chk, "entry set NameHash disagrees with the name it stores");
             }
-            internal_chk_claim_run(chk, h, first, dlen, if ((flags & k_chk_nofat_bit) != 0) 1 else 0);
-            if ((m.s_disk.bytes[file_off + k_chk_off_attr] & k_chk_attr_directory) != 0) {
+            chkClaimRun(chk, h, first, dlen, if ((flags & chk_nofat_bit) != 0) 1 else 0);
+            if ((m.disk.bytes[file_off + chk_off_attr] & chk_attr_directory) != 0) {
                 out_dir.* = first;
                 out_size.* = dlen;
                 out_flag.* = flags;
@@ -182,26 +182,26 @@ pub fn forC(comptime C: type) type {
             return total;
         }
 
-        pub fn internal_chk_walk_cluster(
+        pub fn chkWalkCluster(
             chk: *ExfatChk,
             h: ?*const C.Ra8FsMount,
             clus: u32,
-            stack: *[k_chk_pending_cap][3]u32,
+            stack: *[chk_pending_cap][3]u32,
             depth: *u32,
         ) u8 {
-            const per = internal_entries_per_cluster(h);
+            const per = entriesPerCluster(h);
             var idx: u32 = 0;
             while (idx < per) {
-                const off = internal_dir_entry_byte(h, clus, idx);
-                const etype = m.s_disk.bytes[off];
-                if (etype == k_chk_type_eod) return 1;
-                if (etype != m.k_mut_type_file) {
-                    if (etype == k_chk_type_bitmap or etype == k_chk_type_upcase) {
-                        internal_chk_claim_run(
+                const off = dirEntryByte(h, clus, idx);
+                const etype = m.disk.bytes[off];
+                if (etype == chk_type_eod) return 1;
+                if (etype != m.mut_type_file) {
+                    if (etype == chk_type_bitmap or etype == chk_type_upcase) {
+                        chkClaimRun(
                             chk,
                             h,
-                            m.internal_disk_get_u32le(off + m.k_mut_strm_off_clus),
-                            m.internal_disk_get_u32le(off + m.k_mut_strm_off_dlen),
+                            m.diskGetU32le(off + m.mut_strm_off_clus),
+                            m.diskGetU32le(off + m.mut_strm_off_dlen),
                             0,
                         );
                     }
@@ -211,88 +211,88 @@ pub fn forC(comptime C: type) type {
                 var sub: u32 = 0;
                 var ssize: u32 = 0;
                 var sflag: u8 = 0;
-                idx += internal_chk_visit_set(chk, h, clus, idx, &sub, &ssize, &sflag);
+                idx += chkVisitSet(chk, h, clus, idx, &sub, &ssize, &sflag);
                 if (sub == 0) continue;
-                if (depth.* >= k_chk_pending_cap) {
-                    internal_chk_fail(chk, "more directories pending than the scanner can hold");
+                if (depth.* >= chk_pending_cap) {
+                    chkFail(chk, "more directories pending than the scanner can hold");
                     return 1;
                 }
                 stack[depth.*][0] = sub;
                 stack[depth.*][1] = ssize;
-                stack[depth.*][2] = if ((sflag & k_chk_nofat_bit) != 0) 1 else 0;
+                stack[depth.*][2] = if ((sflag & chk_nofat_bit) != 0) 1 else 0;
                 depth.* += 1;
             }
             return 0;
         }
 
-        pub fn internal_chk_next_cluster(h: ?*const C.Ra8FsMount, clus: u32, run_end: u32, out_next: *u32) u8 {
+        pub fn chkNextCluster(h: ?*const C.Ra8FsMount, clus: u32, run_end: u32, out_next: *u32) u8 {
             if (run_end != 0) {
                 const adjacent = clus + 1;
                 if (adjacent >= run_end) return 0;
                 out_next.* = adjacent;
                 return 1;
             }
-            const next = m.internal_disk_get_u32le(m.internal_fat_byte(h, clus));
-            if (next >= k_chk_eoc_min) return 0;
+            const next = m.diskGetU32le(m.fatByte(h, clus));
+            if (next >= chk_eoc_min) return 0;
             out_next.* = next;
             return 1;
         }
 
-        pub fn internal_chk_walk_dir(
+        pub fn chkWalkDir(
             chk: *ExfatChk,
             h_in: ?*const C.Ra8FsMount,
             first: u32,
             bytes: u32,
             nofat: u8,
-            stack: *[k_chk_pending_cap][3]u32,
+            stack: *[chk_pending_cap][3]u32,
             depth: *u32,
         ) void {
             const h = h_in.?;
-            const cbytes = h.sectors_per_cluster * m.k_mut_block_size;
+            const cbytes = h.sectors_per_cluster * m.mut_block_size;
             const run_end: u32 = if (nofat != 0) first + ((bytes + cbytes - 1) / cbytes) else 0;
             var clus = first;
             var guard: u32 = 0;
-            while (guard < k_chk_entries_cap) : (guard += 1) {
-                if (internal_chk_walk_cluster(chk, h, clus, stack, depth) != 0) return;
+            while (guard < chk_entries_cap) : (guard += 1) {
+                if (chkWalkCluster(chk, h, clus, stack, depth) != 0) return;
                 var next: u32 = 0;
-                if (internal_chk_next_cluster(h, clus, run_end, &next) == 0) return;
+                if (chkNextCluster(h, clus, run_end, &next) == 0) return;
                 clus = next;
             }
         }
 
-        pub fn internal_chk_claim_root(chk: *ExfatChk, h_in: ?*const C.Ra8FsMount) void {
+        pub fn chkClaimRoot(chk: *ExfatChk, h_in: ?*const C.Ra8FsMount) void {
             const h = h_in.?;
             var clus = h.root_cluster;
             var k: u32 = 0;
             while (k < chk.clusters) : (k += 1) {
-                internal_chk_claim(chk, clus);
+                chkClaim(chk, clus);
                 var next: u32 = 0;
-                if (internal_chk_next_cluster(h, clus, 0, &next) == 0) return;
+                if (chkNextCluster(h, clus, 0, &next) == 0) return;
                 clus = next;
             }
         }
 
-        pub fn internal_chk_compare_bitmap(chk: *ExfatChk, h_in: ?*const C.Ra8FsMount) void {
+        pub fn chkCompareBitmap(chk: *ExfatChk, h_in: ?*const C.Ra8FsMount) void {
             const h = h_in.?;
-            const bmp_entry = m.internal_root_byte(h, m.k_mut_root_bitmap_idx);
-            const bmp_clus = m.internal_disk_get_u32le(bmp_entry + m.k_mut_strm_off_clus);
-            const bmp_base = internal_clus_byte(h, bmp_clus);
+            const bmp_entry = m.rootByte(h, m.mut_root_bitmap_idx);
+            const bmp_clus = m.diskGetU32le(bmp_entry + m.mut_strm_off_clus);
+            const bmp_base = clusByte(h, bmp_clus);
             var i: u32 = 0;
             while (i < chk.clusters) : (i += 1) {
-                const byte = m.s_disk.bytes[bmp_base + (i / m.k_mut_bits_per_byte)];
-                const used: u8 = @intCast((byte >> @intCast(i % m.k_mut_bits_per_byte)) & 1);
+                const byte = m.disk.bytes[bmp_base + (i / m.mut_bits_per_byte)];
+                const used: u8 = @intCast((byte >> @intCast(i % m.mut_bits_per_byte)) & 1);
                 if (used != 0 and chk.seen[i] == 0) {
-                    internal_chk_fail(chk, "a cluster is marked used but no entry set references it (orphan)");
+                    chkFail(chk, "a cluster is marked used but no entry set references it (orphan)");
                 }
                 if (used == 0 and chk.seen[i] != 0) {
-                    internal_chk_fail(chk, "an entry set references a cluster the bitmap calls free (dangling)");
+                    chkFail(chk, "an entry set references a cluster the bitmap calls free (dangling)");
                 }
             }
         }
 
-        pub fn internal_exfat_scan(h_in: ?*const C.Ra8FsMount, msg: ?[*]u8, cap: u32) u8 {
+        pub fn exfatScan(h_in: ?*const C.Ra8FsMount, msg: ?[*]u8, cap: u32) u8 {
             const h = h_in.?;
-            upc.internal_upc_load(h);
+            upc.upcLoad(h);
             var chk: ExfatChk = .{};
             chk.clusters = h.count_of_clusters;
             chk.ok = 1;
@@ -306,18 +306,18 @@ pub fn forC(comptime C: type) type {
             @memset(chk.seen, 0);
             defer std.testing.allocator.free(chk.seen);
 
-            internal_chk_claim_root(&chk, h);
-            var stack: [k_chk_pending_cap][3]u32 = @splat(@splat(0));
+            chkClaimRoot(&chk, h);
+            var stack: [chk_pending_cap][3]u32 = @splat(@splat(0));
             var depth: u32 = 0;
-            internal_chk_walk_dir(&chk, h, h.root_cluster, 0, 0, &stack, &depth);
+            chkWalkDir(&chk, h, h.root_cluster, 0, 0, &stack, &depth);
             while (depth > 0) {
                 depth -= 1;
                 const first = stack[depth][0];
                 const size = stack[depth][1];
                 const nofat: u8 = @intCast(stack[depth][2]);
-                internal_chk_walk_dir(&chk, h, first, size, nofat, &stack, &depth);
+                chkWalkDir(&chk, h, first, size, nofat, &stack, &depth);
             }
-            internal_chk_compare_bitmap(&chk, h);
+            chkCompareBitmap(&chk, h);
             const src = std.mem.sliceTo(&chk.msg, 0);
             const n = @min(src.len, cap - 1);
             @memcpy(msg.?[0..n], src[0..n]);
@@ -325,31 +325,31 @@ pub fn forC(comptime C: type) type {
             return chk.ok;
         }
 
-        pub fn internal_exfat_check(h: ?*const C.Ra8FsMount, tag: []const u8) void {
-            var msg: [k_chk_msg_cap]u8 = @splat(0);
-            if (internal_exfat_scan(h, &msg, k_chk_msg_cap) == 0) {
+        pub fn exfatCheck(h: ?*const C.Ra8FsMount, tag: []const u8) void {
+            var msg: [chk_msg_cap]u8 = @splat(0);
+            if (exfatScan(h, &msg, chk_msg_cap) == 0) {
                 std.debug.print("internal_exfat_check({s}): {s}\n", .{ tag, std.mem.sliceTo(&msg, 0) });
                 @panic("internal_exfat_check failed");
             }
         }
 
-        pub fn internal_exfat_dump(h_in: ?*const C.Ra8FsMount, tag: []const u8) void {
+        pub fn exfatDump(h_in: ?*const C.Ra8FsMount, tag: []const u8) void {
             const h = h_in.?;
             const dir = std.testing.environ.getPosix("RA8_FS_EXFAT_DUMP") orelse return;
-            if (m.s_disk.bytes.len == 0) return;
-            var path_buf: [k_chk_msg_cap]u8 = undefined;
+            if (m.disk.bytes.len == 0) return;
+            var path_buf: [chk_msg_cap]u8 = undefined;
             const path_s = std.fmt.bufPrint(&path_buf, "{s}/{s}.img", .{ dir, tag }) catch return;
-            const base: usize = @as(usize, h.partition_base_lba) * m.k_mut_block_size;
-            const total: usize = @as(usize, m.s_disk.block_count) * m.k_mut_block_size;
+            const base: usize = @as(usize, h.partition_base_lba) * m.mut_block_size;
+            const total: usize = @as(usize, m.disk.block_count) * m.mut_block_size;
             std.Io.Dir.cwd().writeFile(std.testing.io, .{
                 .sub_path = path_s,
-                .data = m.s_disk.bytes[base..total],
+                .data = m.disk.bytes[base..total],
             }) catch @panic("could not write dump file");
         }
 
-        pub fn internal_exfat_verify(h: ?*const C.Ra8FsMount, tag: []const u8) void {
-            internal_exfat_check(h, tag);
-            internal_exfat_dump(h, tag);
+        pub fn exfatVerify(h: ?*const C.Ra8FsMount, tag: []const u8) void {
+            exfatCheck(h, tag);
+            exfatDump(h, tag);
         }
     };
 }

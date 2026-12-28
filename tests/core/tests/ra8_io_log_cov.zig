@@ -4,15 +4,15 @@
 const std = @import("std");
 const c = @import("core_if_api");
 
-const k_t_log_cap: u32 = 128;
+const t_log_cap: u32 = 128;
 
-fn internalDiscardLogByte(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn discardLogByte(context: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = context;
     _ = byte;
 }
 
 test "attach rejects invalid" {
-    c.ra8_log_set_byte_sink(internalDiscardLogByte, null);
+    c.ra8_log_set_byte_sink(discardLogByte, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_log_attach(null));
@@ -25,15 +25,15 @@ test "attach rejects invalid" {
 }
 
 test "attach emit detach" {
-    c.ra8_log_set_byte_sink(internalDiscardLogByte, null);
+    c.ra8_log_set_byte_sink(discardLogByte, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var buf: [k_t_log_cap]u8 = @splat(0);
+    var buf: [t_log_cap]u8 = @splat(0);
     var st: c.Ra8IoStreamRamState = .{};
     var s: c.Ra8IoStream = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_ram_init(&s, &st, &buf, k_t_log_cap - 1),
+        c.ra8_io_stream_ram_init(&s, &st, &buf, t_log_cap - 1),
     );
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_log_attach(&s));

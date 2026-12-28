@@ -13,13 +13,13 @@ const TrapMode = enum(u8) {
     die = 1,
 };
 
-const k_sbrk_incr: isize = 32;
-const k_child_returned: i32 = 43;
-const k_death_watchdog_s: isize = 10;
+const sbrk_incr: isize = 32;
+const child_returned: i32 = 43;
+const death_watchdog_s: isize = 10;
 
-var s_trap_mode: TrapMode = .die;
-var s_pipe_wr: std.posix.fd_t = -1;
-var s_watchdog_fired: std.atomic.Value(u32) = .init(0);
+var trap_mode: TrapMode = .die;
+var pipe_wr: std.posix.fd_t = -1;
+var watchdog_fired: std.atomic.Value(u32) = .init(0);
 
 fn setRealAlarm(secs: isize) void {
     const tv: std.os.linux.itimerspec = .{
@@ -49,7 +49,7 @@ fn readExact(fd: std.posix.fd_t, buf: []u8) !void {
 
 /// Strong override of the weak `ra8_fatal_error` sink.
 export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
-    if (s_trap_mode == .pipe_and_exit and s_pipe_wr >= 0) {
+    if (trap_mode == .pipe_and_exit and pipe_wr >= 0) {
         const tag_slice: []const u8 = if (tag) |t| std.mem.sliceTo(t, 0) else "";
         const msg_slice: []const u8 = if (message) |m| std.mem.sliceTo(m, 0) else "";
         const header: [3]u32 = .{
@@ -57,10 +57,10 @@ export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32
             @intCast(tag_slice.len),
             @intCast(msg_slice.len),
         };
-        writeAll(s_pipe_wr, std.mem.asBytes(&header));
-        writeAll(s_pipe_wr, tag_slice);
-        writeAll(s_pipe_wr, msg_slice);
-        _ = std.os.linux.close(s_pipe_wr);
+        writeAll(pipe_wr, std.mem.asBytes(&header));
+        writeAll(pipe_wr, tag_slice);
+        writeAll(pipe_wr, msg_slice);
+        _ = std.os.linux.close(pipe_wr);
         std.os.linux.exit_group(0);
     }
     std.posix.raise(std.posix.SIG.ABRT) catch {};
@@ -69,7 +69,7 @@ export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32
 
 fn deathWatchdog(sig: std.posix.SIG) callconv(.c) void {
     _ = sig;
-    s_watchdog_fired.store(1, .release);
+    watchdog_fired.store(1, .release);
 }
 
 test "sbrk trap: enters the fatal sink with the heap-free policy tag" {
@@ -82,10 +82,10 @@ test "sbrk trap: enters the fatal sink with the heap-free policy tag" {
 
     if (pid == 0) {
         _ = std.os.linux.close(fds[0]);
-        s_pipe_wr = fds[1];
-        s_trap_mode = .pipe_and_exit;
-        _ = fw_core.sbrk.trap(k_sbrk_incr);
-        std.os.linux.exit_group(k_child_returned);
+        pipe_wr = fds[1];
+        trap_mode = .pipe_and_exit;
+        _ = fw_core.sbrk.trap(sbrk_incr);
+        std.os.linux.exit_group(child_returned);
     }
 
     _ = std.os.linux.close(fds[1]);
@@ -118,7 +118,7 @@ test "sbrk trap: enters the fatal sink with the heap-free policy tag" {
 }
 
 test "sbrk trap: forked child halts and never returns from _sbrk" {
-    s_watchdog_fired.store(0, .release);
+    watchdog_fired.store(0, .release);
 
     const fork_rc = std.os.linux.fork();
     try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(fork_rc));
@@ -130,9 +130,9 @@ test "sbrk trap: forked child halts and never returns from _sbrk" {
         if (builtin.os.tag == .linux) {
             _ = std.posix.prctl(.SET_DUMPABLE, .{0}) catch {};
         }
-        s_trap_mode = .die;
-        _ = fw_core.sbrk.trap(k_sbrk_incr);
-        std.os.linux.exit_group(k_child_returned);
+        trap_mode = .die;
+        _ = fw_core.sbrk.trap(sbrk_incr);
+        std.os.linux.exit_group(child_returned);
     }
 
     const sa: std.posix.Sigaction = .{
@@ -141,13 +141,13 @@ test "sbrk trap: forked child halts and never returns from _sbrk" {
         .flags = 0,
     };
     std.posix.sigaction(std.posix.SIG.ALRM, &sa, null);
-    setRealAlarm(k_death_watchdog_s);
+    setRealAlarm(death_watchdog_s);
 
     var status: i32 = 0;
     const wait_rc = std.os.linux.waitpid(pid, &status, 0);
     setRealAlarm(0);
 
-    if (std.os.linux.errno(wait_rc) != .SUCCESS and s_watchdog_fired.load(.acquire) != 0) {
+    if (std.os.linux.errno(wait_rc) != .SUCCESS and watchdog_fired.load(.acquire) != 0) {
         std.posix.kill(pid, std.posix.SIG.KILL) catch {};
         _ = std.os.linux.waitpid(pid, &status, 0);
         return error.WatchdogExpired;

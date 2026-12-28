@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_esp_hosted_port.c`.
+//! Unit tests for `ra8_esp_hosted_port`.
 
 const std = @import("std");
 const c = @import("misc_esp_api");
 
-const k_t_port_channel_last_ok: u8 = 9;
-const k_t_port_channel_first_bad: u8 = 10;
+const t_port_channel_last_ok: u8 = 9;
+const t_port_channel_first_bad: u8 = 10;
 
-const s_t_good_cfg: c.Ra8EspHostedPortCfg = .{
+const t_good_cfg: c.Ra8EspHostedPortCfg = .{
     .pclk_hz = 100_000_000,
     .sck_hz = 5_000_000,
     .edge_poll_ms = 2,
@@ -18,26 +18,26 @@ const s_t_good_cfg: c.Ra8EspHostedPortCfg = .{
 
 test "esp-hosted port cfg validation" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_port_cfg_check(null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_port_cfg_check(&s_t_good_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_port_cfg_check(&t_good_cfg));
 
-    var cfg = s_t_good_cfg;
+    var cfg = t_good_cfg;
     cfg.pclk_hz = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_port_cfg_check(&cfg));
 
-    cfg = s_t_good_cfg;
+    cfg = t_good_cfg;
     cfg.sck_hz = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_port_cfg_check(&cfg));
 
-    cfg = s_t_good_cfg;
+    cfg = t_good_cfg;
     cfg.edge_poll_ms = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_port_cfg_check(&cfg));
 
-    cfg = s_t_good_cfg;
-    cfg.sci_channel = k_t_port_channel_first_bad;
+    cfg = t_good_cfg;
+    cfg.sci_channel = t_port_channel_first_bad;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_port_cfg_check(&cfg));
 
-    cfg = s_t_good_cfg;
-    cfg.sci_channel = k_t_port_channel_last_ok;
+    cfg = t_good_cfg;
+    cfg.sci_channel = t_port_channel_last_ok;
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_port_cfg_check(&cfg));
 }
 

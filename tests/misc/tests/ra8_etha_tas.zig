@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_etha_tas.c`.
+//! Unit tests for `ra8_etha_tas`.
 
 const std = @import("std");
 const c = @import("misc_eth_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_etha_tas_test_gsr_bit: u32 = 28;
-const k_etha_tas_test_gate_ns: u32 = 4242;
+const etha_tas_test_gsr_bit: u32 = 28;
+const etha_tas_test_gate_ns: u32 = 4242;
 
-fn internalPrep() void {
+fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
 }
 
-fn internalConfigModeCfg() hal.etha.Config {
+fn configModeCfg() hal.etha.Config {
     return .{
         .initial_mode = soc.etha.k_ra8_etha_opc_config,
         .eaeie0_mask = 0,
@@ -26,8 +26,8 @@ fn internalConfigModeCfg() hal.etha.Config {
 }
 
 test "etha tas schedule + enable" {
-    internalPrep();
-    const cfg = internalConfigModeCfg();
+    prep();
+    const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     const entries = [_]hal.etha.TasEntry{
@@ -56,8 +56,8 @@ test "etha tas schedule + enable" {
 }
 
 test "etha tas live reprogram + enable" {
-    internalPrep();
-    const cfg = internalConfigModeCfg();
+    prep();
+    const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     const entries = [_]hal.etha.TasEntry{
@@ -80,8 +80,8 @@ test "etha tas live reprogram + enable" {
 }
 
 test "etha tas schedule rejects bad input" {
-    internalPrep();
-    const cfg = internalConfigModeCfg();
+    prep();
+    const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(std.mem.zeroes(hal.etha.TasQueue));
@@ -119,15 +119,15 @@ test "etha tas schedule rejects bad input" {
 }
 
 test "etha tas entry read back" {
-    internalPrep();
-    const cfg = internalConfigModeCfg();
+    prep();
+    const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     const etha = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
-    etha.*.EATASGRR = (@as(u32, 1) << k_etha_tas_test_gsr_bit) | k_etha_tas_test_gate_ns;
+    etha.*.EATASGRR = (@as(u32, 1) << etha_tas_test_gsr_bit) | etha_tas_test_gate_ns;
     var got = std.mem.zeroes(hal.etha.TasEntry);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_read_tas_entry(soc.etha.k_ra8_etha_port_0, 7, &got));
-    try std.testing.expectEqual(k_etha_tas_test_gate_ns, got.gate_time_ns);
+    try std.testing.expectEqual(etha_tas_test_gate_ns, got.gate_time_ns);
     try std.testing.expect(got.gate_open);
     try std.testing.expectEqual(@as(u32, 7), etha.*.EATASGR);
 
@@ -139,8 +139,8 @@ test "etha tas entry read back" {
 }
 
 test "etha tas ram reset" {
-    internalPrep();
-    const cfg = internalConfigModeCfg();
+    prep();
+    const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_tas_ram_reset(soc.etha.k_ra8_etha_port_0));
@@ -159,8 +159,8 @@ test "etha tas ram reset" {
 }
 
 test "etha tas schedule honours TASCI" {
-    internalPrep();
-    const cfg = internalConfigModeCfg();
+    prep();
+    const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     const etha = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
@@ -174,8 +174,8 @@ test "etha tas schedule honours TASCI" {
 }
 
 test "etha tas flow timeouts" {
-    internalPrep();
-    const cfg = internalConfigModeCfg();
+    prep();
+    const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     const entries = [_]hal.etha.TasEntry{

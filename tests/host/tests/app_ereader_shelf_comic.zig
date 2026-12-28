@@ -7,25 +7,25 @@ const std = @import("std");
 const c = @import("ereader_test_types.zig");
 const fix = @import("sh_comic_fixture");
 
-const k_tsc_fb_w: u32 = 160;
-const k_tsc_fb_h: u32 = 120;
-const k_tsc_probe_bg: u32 = 0x202028;
-const k_tsc_page_cap: usize = 8;
-const k_tsc_name_cap: usize = 256;
-const k_tsc_pagebuf: usize = 16 * 1024;
-const k_tsc_arena: usize = 64 * 1024;
-const k_tsc_fnv_offset: u32 = 2166136261;
-const k_tsc_fnv_prime: u32 = 16777619;
-const k_tsc_golden_crc: u32 = 0x733D076C;
-const k_tsc_golden_w: i32 = 160;
-const k_tsc_golden_h: i32 = 106;
-const k_tsc_golden_page: u32 = 2;
+const tsc_fb_w: u32 = 160;
+const tsc_fb_h: u32 = 120;
+const tsc_probe_bg: u32 = 0x202028;
+const tsc_page_cap: usize = 8;
+const tsc_name_cap: usize = 256;
+const tsc_pagebuf: usize = 16 * 1024;
+const tsc_arena: usize = 64 * 1024;
+const tsc_fnv_offset: u32 = 2166136261;
+const tsc_fnv_prime: u32 = 16777619;
+const tsc_golden_crc: u32 = 0x733D076C;
+const tsc_golden_w: i32 = 160;
+const tsc_golden_h: i32 = 106;
+const tsc_golden_page: u32 = 2;
 
-var s_fb: [@as(usize, k_tsc_fb_h) * @as(usize, k_tsc_fb_w)]u16 = @splat(0);
-var s_page_index: [k_tsc_page_cap]c.ComicPage = @splat(std.mem.zeroes(c.ComicPage));
-var s_names: [k_tsc_name_cap]u8 = @splat(0);
-var s_pagebuf: [k_tsc_pagebuf]u8 = @splat(0);
-var s_decode_arena: [k_tsc_arena]u8 = @splat(0);
+var fb: [@as(usize, tsc_fb_h) * @as(usize, tsc_fb_w)]u16 = @splat(0);
+var page_index: [tsc_page_cap]c.ComicPage = @splat(.{});
+var names: [tsc_name_cap]u8 = @splat(0);
+var pagebuf: [tsc_pagebuf]u8 = @splat(0);
+var decode_arena: [tsc_arena]u8 = @splat(0);
 
 const TscSrc = struct {
     d: [*]const u8,
@@ -46,11 +46,11 @@ fn tscRead(ctx: ?*anyopaque, off: u64, buf: ?*anyopaque, len: usize) callconv(.c
 }
 
 fn tscFnv() u32 {
-    const p: [*]const u8 = @ptrCast(&s_fb);
-    const fb_bytes: usize = @sizeOf(@TypeOf(s_fb));
-    var h: u32 = k_tsc_fnv_offset;
+    const p: [*]const u8 = @ptrCast(&fb);
+    const fb_bytes: usize = @sizeOf(@TypeOf(fb));
+    var h: u32 = tsc_fnv_offset;
     for (p[0..fb_bytes]) |byte| {
-        h = (h ^ @as(u32, byte)) *% k_tsc_fnv_prime;
+        h = (h ^ @as(u32, byte)) *% tsc_fnv_prime;
     }
     return h;
 }
@@ -66,66 +66,66 @@ fn tscProbe(data: []const u8) !ProbeResult {
     var comic: c.Comic = .{};
     var src: TscSrc = .{ .d = data.ptr, .n = data.len };
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ra8_ok,
         c.comic_open(
             &comic,
             tscRead,
             &src,
             @intCast(data.len),
-            &s_page_index,
-            k_tsc_page_cap,
-            &s_names,
-            k_tsc_name_cap,
+            &page_index,
+            tsc_page_cap,
+            &names,
+            tsc_name_cap,
         ),
     );
     const pages = c.comic_page_count(&comic);
     var got: usize = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.comic_page_read(&comic, 0, &s_pagebuf, s_pagebuf.len, &got),
+        c.ra8_ok,
+        c.comic_page_read(&comic, 0, &pagebuf, pagebuf.len, &got),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&s_fb, @intCast(k_tsc_fb_w), @intCast(k_tsc_fb_h), c.k_ra8_gfx_format_rgb565),
+        c.ra8_ok,
+        c.fw_gfx_init(&fb, @intCast(tsc_fb_w), @intCast(tsc_fb_h), c.ra8_gfx_format_rgb565),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_tsc_probe_bg));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_gfx_clear(tsc_probe_bg));
     var arena: c.Ra8ImgArena = .{
-        .base = &s_decode_arena,
-        .cap = s_decode_arena.len,
+        .base = &decode_arena,
+        .cap = decode_arena.len,
         .offset = 0,
         .live = 0,
     };
     var w: i32 = 0;
     var h: i32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ra8_ok,
         c.ra8_img_decode_blit(
             &arena,
-            &s_pagebuf,
+            &pagebuf,
             got,
             0,
             0,
-            @intCast(k_tsc_fb_w),
-            @intCast(k_tsc_fb_h),
+            @intCast(tsc_fb_w),
+            @intCast(tsc_fb_h),
             &w,
             &h,
         ),
     );
     const crc = tscFnv();
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(&comic));
+    try std.testing.expectEqual(c.ra8_ok, c.comic_close(&comic));
     return .{ .pages = pages, .w = w, .h = h, .crc = crc };
 }
 
 test "ereader_shelf comic: CBZ+CBR page-0 decode == 733D076C golden" {
     const z = try tscProbe(fix.k_comic_cbz[0..fix.k_comic_cbz_len]);
-    try std.testing.expectEqual(k_tsc_golden_page, z.pages);
-    try std.testing.expectEqual(k_tsc_golden_w, z.w);
-    try std.testing.expectEqual(k_tsc_golden_h, z.h);
-    try std.testing.expectEqual(k_tsc_golden_crc, z.crc);
+    try std.testing.expectEqual(tsc_golden_page, z.pages);
+    try std.testing.expectEqual(tsc_golden_w, z.w);
+    try std.testing.expectEqual(tsc_golden_h, z.h);
+    try std.testing.expectEqual(tsc_golden_crc, z.crc);
 
     const r = try tscProbe(fix.k_comic_cbr[0..fix.k_comic_cbr_len]);
-    try std.testing.expectEqual(k_tsc_golden_page, r.pages);
-    try std.testing.expectEqual(k_tsc_golden_crc, r.crc);
+    try std.testing.expectEqual(tsc_golden_page, r.pages);
+    try std.testing.expectEqual(tsc_golden_crc, r.crc);
     try std.testing.expectEqual(z.crc, r.crc); // CBZ and CBR share the page bytes
 }
 
@@ -167,7 +167,7 @@ fn mHasExt(name: []const u8, ext: []const u8) bool {
 }
 
 test "sh_comic_edge_dir: RTL-mirrored edge zones + neutral centre" {
-    const w: i32 = @as(i32, @intCast(k_tsc_fb_w)) * 8; // any width; third = w/3
+    const w: i32 = @as(i32, @intCast(tsc_fb_w)) * 8; // any width; third = w/3
     try std.testing.expectEqual(@as(i32, -1), mEdgeDir(0, w, false));
     try std.testing.expectEqual(@as(i32, 1), mEdgeDir(w - 1, w, false));
     try std.testing.expectEqual(@as(i32, 0), mEdgeDir(@divTrunc(w, 2), w, false));
@@ -202,7 +202,7 @@ test "sh_comic_turn: clamped one-page step, both decisions MC/DC" {
 }
 
 test "sh_comic_tap: edge tap turns iff it maps to a real move" {
-    const w: i32 = @as(i32, @intCast(k_tsc_fb_w)) * 8;
+    const w: i32 = @as(i32, @intCast(tsc_fb_w)) * 8;
     var page: u32 = 0;
     try std.testing.expect(mTapEdge(&page, 2, w - 1, w, false)); // both true
     try std.testing.expectEqual(@as(u32, 1), page);

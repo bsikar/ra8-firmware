@@ -7,7 +7,7 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_test_blink_iters: u8 = 4;
+const test_blink_iters: u8 = 4;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -26,7 +26,7 @@ test "blink: thread A toggles LED1 N iterations" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
     var i: u8 = 0;
-    while (i < k_test_blink_iters) : (i += 1) {
+    while (i < test_blink_iters) : (i += 1) {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led1));
     }
 }
@@ -36,7 +36,7 @@ test "blink: thread B toggles LED2 N iterations" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led2));
     var i: u8 = 0;
-    while (i < k_test_blink_iters) : (i += 1) {
+    while (i < test_blink_iters) : (i += 1) {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led2));
     }
 }

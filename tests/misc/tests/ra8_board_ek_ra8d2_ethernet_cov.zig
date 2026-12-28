@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_ethernet_cov.c`.
+//! Unit tests for `ra8_board_ek_ra8d2_ethernet_cov`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");

@@ -2,38 +2,38 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: GLCDC two-layer bring-up + bouncing-sprite loop.
-//! Mirrors examples/ek_ra8d2/lcd_color_cycle/src/main.c.
+//! Mirrors examples/ek_ra8d2/lcd_color_cycle/src/main.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 const fw_core = @import("fw_core");
 
-const k_sys_oscsf_all_ready: u8 = 0xFF;
+const sys_oscsf_all_ready: u8 = 0xFF;
 
-const k_test_lcd_fb_l1_addr: u32 = c.k_ra8_board_sdram_base;
-const k_test_lcd_fb_l2_addr: u32 = c.k_ra8_board_sdram_base + 0x40000;
-const k_test_lcd_redraw_n: u8 = 4;
+const test_lcd_fb_l1_addr: u32 = c.k_ra8_board_sdram_base;
+const test_lcd_fb_l2_addr: u32 = c.k_ra8_board_sdram_base + 0x40000;
+const test_lcd_redraw_n: u8 = 4;
 
-const k_test_lcd_l1_w: u16 = 128;
-const k_test_lcd_l1_h: u16 = 128;
-const k_test_lcd_l2_w: u16 = 320;
-const k_test_lcd_l2_h: u16 = 240;
-const k_test_lcd_l2_x: u16 = 0;
-const k_test_lcd_l2_y: u16 = 0;
-const k_test_lcd_l2_st: u32 = 640;
+const test_lcd_l1_w: u16 = 128;
+const test_lcd_l1_h: u16 = 128;
+const test_lcd_l2_w: u16 = 320;
+const test_lcd_l2_h: u16 = 240;
+const test_lcd_l2_x: u16 = 0;
+const test_lcd_l2_y: u16 = 0;
+const test_lcd_l2_st: u32 = 640;
 
-const k_test_lcd_alpha: u8 = 0xFF;
-const k_test_lcd_rgb565: u8 = 0x2;
+const test_lcd_alpha: u8 = 0xFF;
+const test_lcd_rgb565: u8 = 0x2;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    c.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
 // Pre-GLCDC bring-up: CGC + SysTick + LED1 init.
 test "lcd_demo: CGC + SysTick + LED1 init" {
-    _ = k_test_lcd_rgb565;
+    _ = test_lcd_rgb565;
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
     var hz: u32 = 0;
@@ -45,24 +45,24 @@ test "lcd_demo: CGC + SysTick + LED1 init" {
 // Layer-1 + Layer-2 + blend + start sequence on the GLCDC.
 test "lcd_demo: GLCDC two-layer bring-up + start" {
     resetWorld();
-    var cfg = std.mem.zeroes(c.Ra8GlcdcConfig);
-    cfg.framebuffer_addr = k_test_lcd_fb_l1_addr;
-    cfg.width_px = k_test_lcd_l1_w;
-    cfg.height_px = k_test_lcd_l1_h;
+    var cfg: c.Ra8GlcdcConfig = .{};
+    cfg.framebuffer_addr = test_lcd_fb_l1_addr;
+    cfg.width_px = test_lcd_l1_w;
+    cfg.height_px = test_lcd_l1_h;
     cfg.format = c.k_ra8_glcdc_fmt_rgb565;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_init(&cfg));
 
-    var l2 = std.mem.zeroes(c.Ra8GlcdcLayer2Cfg);
-    l2.framebuffer_addr = k_test_lcd_fb_l2_addr;
-    l2.line_stride_bytes = k_test_lcd_l2_st;
-    l2.width_px = k_test_lcd_l2_w;
-    l2.height_px = k_test_lcd_l2_h;
-    l2.pos_x = k_test_lcd_l2_x;
-    l2.pos_y = k_test_lcd_l2_y;
+    var l2: c.Ra8GlcdcLayer2Cfg = .{};
+    l2.framebuffer_addr = test_lcd_fb_l2_addr;
+    l2.line_stride_bytes = test_lcd_l2_st;
+    l2.width_px = test_lcd_l2_w;
+    l2.height_px = test_lcd_l2_h;
+    l2.pos_x = test_lcd_l2_x;
+    l2.pos_y = test_lcd_l2_y;
     l2.format = c.k_ra8_glcdc_fmt_rgb565;
-    l2.alpha = k_test_lcd_alpha;
+    l2.alpha = test_lcd_alpha;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_layer2(&l2));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_blend(c.k_ra8_blend_alpha, k_test_lcd_alpha));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_blend(c.k_ra8_blend_alpha, test_lcd_alpha));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_background_color(0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_start(true));
 }
@@ -72,7 +72,7 @@ test "lcd_demo: per-frame LED1 toggle loop" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
     var i: u8 = 0;
-    while (i < k_test_lcd_redraw_n) : (i += 1) {
+    while (i < test_lcd_redraw_n) : (i += 1) {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led1));
     }
 }
@@ -94,7 +94,7 @@ test "lcd_demo: set_blend rejects out-of-range mode" {
     resetWorld();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_glcdc_set_blend(@as(c.Ra8GlcdcBlendMode, 0xFF), k_test_lcd_alpha),
+        c.ra8_glcdc_set_blend(@as(c.Ra8GlcdcBlendMode, 0xFF), test_lcd_alpha),
     );
 }
 

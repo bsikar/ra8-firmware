@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_jpeg_sw.c`.
+//! Fuzz tests for `fuzz_ra8_jpeg_sw`.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
@@ -11,8 +11,8 @@ const max_input: usize = 1 << 20;
 const max_pixels: u32 = 256 * 256;
 const out_bytes: usize = max_pixels * 3;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_out_buf: [out_bytes]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var out_buf: [out_bytes]u8 = undefined;
 
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
@@ -25,7 +25,7 @@ fn fuzzOne(data: []const u8) void {
 
     var out_w: u16 = 0;
     var out_h: u16 = 0;
-    _ = c.fw_jpeg_sw_decode(data.ptr, @intCast(data.len), &s_out_buf, s_out_buf.len, &out_w, &out_h);
+    _ = c.fw_jpeg_sw_decode(data.ptr, @intCast(data.len), &out_buf, out_buf.len, &out_w, &out_h);
 }
 
 const seed_empty = [_]u8{};
@@ -45,7 +45,7 @@ test "jpeg_sw handles empty, truncated, and oversized headers safely" {
 test "fuzz: jpeg_sw decoder" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&corpus);

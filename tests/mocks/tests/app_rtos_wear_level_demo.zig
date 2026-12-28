@@ -7,15 +7,15 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_sys_oscsf_all_ready: u8 = 0xFF;
-const k_test_lx_baud: u32 = 115200;
-const k_test_lx_burnin_iters: u8 = 5;
+const sys_oscsf_all_ready: u8 = 0xFF;
+const test_lx_baud: u32 = 115200;
+const test_lx_burnin_iters: u8 = 5;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     fw_core.pin_validator.reset();
-    c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    c.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
 test "rtos_wear_level_demo: pre-kernel CGC + SysTick" {
@@ -30,18 +30,18 @@ test "rtos_wear_level_demo: pre-kernel CGC + SysTick" {
 test "rtos_wear_level_demo: console init at 115200" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(k_test_lx_baud));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(test_lx_baud));
 }
 
 // MC/DC: Decision `ra8_board_uart_console_write != k_ra8_ok` (ok-loop vector).
 test "rtos_wear_level_demo: console heartbeat N iterations" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(k_test_lx_baud));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(test_lx_baud));
     const heartbeat = "[lx] cycle\r\n";
     const sci_reg = c.ra8_sci(@intCast(c.k_ra8_board_uart_console_sci_channel));
     var i: u8 = 0;
-    while (i < k_test_lx_burnin_iters) : (i += 1) {
+    while (i < test_lx_burnin_iters) : (i += 1) {
         sci_reg.?.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
         try std.testing.expectEqual(
             c.k_ra8_ok,

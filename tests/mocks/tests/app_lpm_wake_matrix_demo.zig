@@ -2,20 +2,20 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: WUPEN0 / WUPEN1 arm + disarm walk.
-//! Mirrors examples/ek_ra8d2/lpm_wake_matrix_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/lpm_wake_matrix_demo/src/main.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_lpm_poison_cause: u64 = 0xDEADBEEF_CAFEBABE;
-const k_wake_matrix_test_wupen1_shift: u8 = 32;
+const lpm_poison_cause: u64 = 0xDEADBEEF_CAFEBABE;
+const wake_matrix_test_wupen1_shift: u8 = 32;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
 }
 
 fn makeDemoCfg() c.Ra8LpmConfig {
-    var cfg = std.mem.zeroes(c.Ra8LpmConfig);
+    var cfg: c.Ra8LpmConfig = .{};
     cfg.io_port_keep = false;
     cfg.opa_bus_keep = true;
     cfg.sscr_fast_return = false;
@@ -25,7 +25,7 @@ fn makeDemoCfg() c.Ra8LpmConfig {
 }
 
 test "lpm_wake_matrix_demo: init ok" {
-    _ = k_wake_matrix_test_wupen1_shift;
+    _ = wake_matrix_test_wupen1_shift;
     resetWorld();
     const cfg = makeDemoCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_init(&cfg));
@@ -79,7 +79,7 @@ test "lpm_wake_matrix_demo: disarm all" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_clear_wupen1_bits(0xFFFF_FFFF));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_lpm_icu_reg32(c.k_ra8_lpm_wupen0_off).*);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_lpm_icu_reg32(c.k_ra8_lpm_wupen1_off).*);
-    var cause: u64 = k_lpm_poison_cause;
+    var cause: u64 = lpm_poison_cause;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_get_exit_cause(&cause));
     try std.testing.expectEqual(@as(u64, 0), cause);
 }

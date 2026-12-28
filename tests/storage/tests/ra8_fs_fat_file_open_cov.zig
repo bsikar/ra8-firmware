@@ -2,13 +2,13 @@ const std = @import("std");
 const c = @import("storage_api");
 const ff_util = @import("fs_fat_file_test_util.zig").forC(c);
 
-const k_oc_lfn_utf8_cap: usize = 742;
-const k_stale_sentinel: u64 = 99;
-const k_root_dir_lba: usize = 65;
-const k_de_off_clus_hi: usize = 20;
-const k_de_off_clus_lo: usize = 26;
-const k_deep_path_cap: usize = 200;
-const k_dec_base: u32 = 10;
+const oc_lfn_utf8_cap: usize = 742;
+const stale_sentinel: u64 = 99;
+const root_dir_lba: usize = 65;
+const de_off_clus_hi: usize = 20;
+const de_off_clus_lo: usize = 26;
+const deep_path_cap: usize = 200;
+const dec_base: u32 = 10;
 
 fn pathAppend(path: []u8, base_len: usize, seg: []const u8) !usize {
     if ((base_len + seg.len) >= path.len) {
@@ -27,8 +27,8 @@ fn mkdirNestedChain(h: *c.Ra8FsMount, path: []u8) !usize {
         var seg: [5]u8 = undefined;
         seg[0] = '/';
         seg[1] = 'D';
-        seg[2] = '0' + @as(u8, @intCast(idx / k_dec_base));
-        seg[3] = '0' + @as(u8, @intCast(idx % k_dec_base));
+        seg[2] = '0' + @as(u8, @intCast(idx / dec_base));
+        seg[3] = '0' + @as(u8, @intCast(idx % dec_base));
         seg[4] = 0;
         base_len = try pathAppend(path, base_len, seg[0..4]);
         try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mkdir(h, @ptrCast(path.ptr)));
@@ -37,10 +37,10 @@ fn mkdirNestedChain(h: *c.Ra8FsMount, path: []u8) !usize {
 }
 
 test "ra8_fs_fat_file cov: reopen in write mode calls truncate" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
@@ -50,17 +50,17 @@ test "ra8_fs_fat_file cov: reopen in write mode calls truncate" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "DATA.TXT", c.k_ra8_fs_mode_write, &f));
-    var sz: u64 = k_stale_sentinel;
+    var sz: u64 = stale_sentinel;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_size(f, &sz));
     try std.testing.expectEqual(@as(u64, 0), sz);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
 test "ra8_fs_fat_file cov: open existing in append mode" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
@@ -76,17 +76,17 @@ test "ra8_fs_fat_file cov: open existing in append mode" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "APND.TXT", c.k_ra8_fs_mode_read, &f));
-    pos = k_stale_sentinel;
+    pos = stale_sentinel;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_tell(f, &pos));
     try std.testing.expectEqual(@as(u64, 0), pos);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
 test "ra8_fs_fat_file cov: open existing file with full file table" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.Ra8FsFile = null;
@@ -114,27 +114,27 @@ test "ra8_fs_fat_file cov: open existing file with full file table" {
 }
 
 test "ra8_fs_fat_file cov: subdir component name too long" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
-    var path: [k_oc_lfn_utf8_cap + 16]u8 = @splat(0);
+    var path: [oc_lfn_utf8_cap + 16]u8 = @splat(0);
     path[0] = '/';
-    @memset(path[1 .. 1 + k_oc_lfn_utf8_cap], 'A');
+    @memset(path[1 .. 1 + oc_lfn_utf8_cap], 'A');
     const suffix = "/FILE.TXT";
-    @memcpy(path[1 + k_oc_lfn_utf8_cap .. 1 + k_oc_lfn_utf8_cap + suffix.len], suffix);
+    @memcpy(path[1 + oc_lfn_utf8_cap .. 1 + oc_lfn_utf8_cap + suffix.len], suffix);
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_fs_open(h, @ptrCast(&path), c.k_ra8_fs_mode_read, &f));
 }
 
 test "ra8_fs_fat_file cov: subdir component fails 8.3 pack" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
@@ -142,32 +142,32 @@ test "ra8_fs_fat_file cov: subdir component fails 8.3 pack" {
 }
 
 test "ra8_fs_fat_file cov: subdir entry has cluster 0" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mkdir(h, "/CORR"));
 
-    const off: usize = k_root_dir_lba * @as(usize, @intCast(ff_util.k_cov_block_size));
-    ff_util.s_disk.bytes[off + k_de_off_clus_hi] = 0;
-    ff_util.s_disk.bytes[off + k_de_off_clus_hi + 1] = 0;
-    ff_util.s_disk.bytes[off + k_de_off_clus_lo] = 0;
-    ff_util.s_disk.bytes[off + k_de_off_clus_lo + 1] = 0;
+    const off: usize = root_dir_lba * @as(usize, @intCast(ff_util.cov_block_size));
+    ff_util.disk.bytes[off + de_off_clus_hi] = 0;
+    ff_util.disk.bytes[off + de_off_clus_hi + 1] = 0;
+    ff_util.disk.bytes[off + de_off_clus_lo] = 0;
+    ff_util.disk.bytes[off + de_off_clus_lo + 1] = 0;
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), c.ra8_fs_open(h, "/CORR/FILE.TXT", c.k_ra8_fs_mode_read, &f));
 }
 
 test "ra8_fs_fat_file cov: path depth exceeds k_path_max_depth" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
-    var mkdir_path: [k_deep_path_cap]u8 = @splat(0);
+    var mkdir_path: [deep_path_cap]u8 = @splat(0);
     const base_len = try mkdirNestedChain(h.?, &mkdir_path);
     _ = try pathAppend(&mkdir_path, base_len, "/LEAF.TXT");
 
@@ -176,26 +176,26 @@ test "ra8_fs_fat_file cov: path depth exceeds k_path_max_depth" {
 }
 
 test "ra8_fs_fat_file cov: resolve_dir propagates not-found error" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var count: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_fs_listdir(h, "/NOMATCH/SUB", ff_util.internal_count_cb, &count));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_fs_listdir(h, "/NOMATCH/SUB", ff_util.countCb, &count));
 }
 
 test "ra8_fs_fat_file cov: trailing slash resolves to parent dir" {
-    ff_util.internal_build_fat16_volume();
-    defer ff_util.internal_free_volume();
+    ff_util.buildFat16Volume();
+    defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mkdir(h, "/SUB"));
 
     var count: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_listdir(h, "/SUB/", ff_util.internal_count_cb, &count));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_listdir(h, "/SUB/", ff_util.countCb, &count));
     try std.testing.expectEqual(@as(u32, 0), count);
 }

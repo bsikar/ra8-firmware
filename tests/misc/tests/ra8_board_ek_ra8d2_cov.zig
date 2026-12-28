@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_cov.c`.
+//! Unit tests for `ra8_board_ek_ra8d2_cov`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
@@ -9,14 +9,14 @@ const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
-const k_pdm_pfs_routed: u32 = 0x1B010000;
-const k_pdm_rate_hz: u32 = 16000;
-const k_pdm_valid_bits: u8 = 20;
-const k_pdm_mic1_dsr: u32 = 0x40;
-const k_pdm_mic2_dsr: u32 = 0x41;
-const k_pdm_sinc_dec: u8 = 0x7C;
-const k_pdm_comp_tap: u16 = 0x1FE8;
-const k_pdm_comp_last: usize = 10;
+const pdm_pfs_routed: u32 = 0x1B010000;
+const pdm_rate_hz: u32 = 16000;
+const pdm_valid_bits: u8 = 20;
+const pdm_mic1_dsr: u32 = 0x40;
+const pdm_mic2_dsr: u32 = 0x41;
+const pdm_sinc_dec: u8 = 0x7C;
+const pdm_comp_tap: u16 = 0x1FE8;
+const pdm_comp_last: usize = 10;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
@@ -109,8 +109,8 @@ test "pdm_mic_route routes P812/P502 and reports conflicts" {
 
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, board.pdm.micRoute());
-    try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).?.*);
-    try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).?.*);
+    try std.testing.expectEqual(pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).?.*);
+    try std.testing.expectEqual(pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).?.*);
 
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(pdm_pin_clk, "test.pdm.clk"));
@@ -120,7 +120,7 @@ test "pdm_mic_route routes P812/P502 and reports conflicts" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(pdm_pin_dat, "test.pdm.dat"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, board.pdm.micRoute());
-    try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).?.*);
+    try std.testing.expectEqual(pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).?.*);
 }
 
 test "pdm_mic_get_config returns per-microphone edge policy" {
@@ -133,29 +133,29 @@ test "pdm_mic_get_config returns per-microphone edge policy" {
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, board.pdm.micGetConfig(board.pdm.mic1, &cfg));
-    try std.testing.expectEqual(k_pdm_rate_hz, cfg.sample_rate_hz);
+    try std.testing.expectEqual(pdm_rate_hz, cfg.sample_rate_hz);
     try std.testing.expectEqual(c.k_ra8_pdm_ch2, cfg.channel);
-    try std.testing.expectEqual(k_pdm_valid_bits, cfg.valid_bits);
+    try std.testing.expectEqual(pdm_valid_bits, cfg.valid_bits);
     try std.testing.expectEqual(@as(u8, 0), cfg.pdm.edge);
-    try std.testing.expectEqual(k_pdm_sinc_dec, cfg.pdm.sinc_dec);
-    try std.testing.expectEqual(k_pdm_comp_tap, cfg.pdm.comp_h[k_pdm_comp_last]);
+    try std.testing.expectEqual(pdm_sinc_dec, cfg.pdm.sinc_dec);
+    try std.testing.expectEqual(pdm_comp_tap, cfg.pdm.comp_h[pdm_comp_last]);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_configure(cfg.channel, @ptrCast(&cfg.pdm)));
-    try std.testing.expectEqual(k_pdm_mic1_dsr, soc.pdm.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
+    try std.testing.expectEqual(pdm_mic1_dsr, soc.pdm.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
 
     try std.testing.expectEqual(c.k_ra8_ok, board.pdm.micGetConfig(board.pdm.mic2, &cfg));
     try std.testing.expectEqual(@as(u8, 1), cfg.pdm.edge);
-    try std.testing.expectEqual(k_pdm_sinc_dec, cfg.pdm.sinc_dec);
-    try std.testing.expectEqual(k_pdm_comp_tap, cfg.pdm.comp_h[k_pdm_comp_last]);
+    try std.testing.expectEqual(pdm_sinc_dec, cfg.pdm.sinc_dec);
+    try std.testing.expectEqual(pdm_comp_tap, cfg.pdm.comp_h[pdm_comp_last]);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_configure(cfg.channel, @ptrCast(&cfg.pdm)));
-    try std.testing.expectEqual(k_pdm_mic2_dsr, soc.pdm.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
+    try std.testing.expectEqual(pdm_mic2_dsr, soc.pdm.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_deinit());
 }
 
 test "backlight caps, standalone init, and brightness bounds" {
     resetState();
 
-    var caps = std.mem.zeroes(c.Ra8BoardBacklightCaps);
+    var caps: c.Ra8BoardBacklightCaps = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_backlight_caps(null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_backlight_caps(&caps));
     try std.testing.expectEqual(@as(u8, 0), caps.min_pct);

@@ -11,13 +11,13 @@ const fuzz_corpus = @import("fuzz_corpus");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 65536;
-var s_in_buf: [max_input]u8 = undefined;
-var s_scratch_buf: [16384]u8 align(16) = undefined;
-var s_gray_out: [64 * 64]u8 = undefined;
-var s_mono_out: [64 * 8]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var scratch_buf: [16384]u8 align(16) = undefined;
+var gray_out: [64 * 64]u8 = undefined;
+var mono_out: [64 * 8]u8 = undefined;
 
 fn exerciseFont(font: ttf.Font) void {
-    var scratch = ttf.Scratch.init(&s_scratch_buf);
+    var scratch = ttf.Scratch.init(&scratch_buf);
     const scale = font.scaleForPixelHeight(18.0);
     if (!std.math.isFinite(scale) or scale <= 0.0 or scale > 10.0) return;
 
@@ -36,9 +36,9 @@ fn exerciseFont(font: ttf.Font) void {
         if (w_i64 <= 0 or h_i64 <= 0) continue;
         const w: u32 = @intCast(@min(w_i64, 64));
         const h: u32 = @intCast(@min(h_i64, 64));
-        font.makeGlyphBitmap(gid, scale, scale, s_gray_out[0 .. w * h], w, h, w, &scratch) catch {};
+        font.makeGlyphBitmap(gid, scale, scale, gray_out[0 .. w * h], w, h, w, &scratch) catch {};
         const rb = (w + 7) >> 3;
-        font.makeGlyphBitmapMono1(gid, scale, scale, s_mono_out[0 .. h * rb], w, h, rb, .msb_first, .{}, &scratch) catch {};
+        font.makeGlyphBitmapMono1(gid, scale, scale, mono_out[0 .. h * rb], w, h, rb, .msb_first, .{}, &scratch) catch {};
     }
 }
 
@@ -75,7 +75,7 @@ test "fw_ttf corpus seeds and crash fixtures replay safely without panics" {
 test "fuzz: fw_ttf sfnt, cmap, kern, glyf, and rasterizer" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.fw_ttf);

@@ -6,34 +6,34 @@
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_t_oor_index: u8 = 0xFF;
+const t_oor_index: u8 = 0xFF;
 
 test "acmphs guard" {
-    try std.testing.expect(c.ra8_acmphs(k_t_oor_index) == null);
+    try std.testing.expect(c.ra8_acmphs(t_oor_index) == null);
     try std.testing.expect(c.ra8_acmphs(0) != null);
 }
 
 test "cnecc guard" {
-    try std.testing.expect(c.ra8_cnecc(k_t_oor_index) == null);
+    try std.testing.expect(c.ra8_cnecc(t_oor_index) == null);
     try std.testing.expect(c.ra8_cnecc(0) != null);
 }
 
 test "dotf guard" {
-    try std.testing.expect(c.ra8_dotf_regs(k_t_oor_index) == null);
+    try std.testing.expect(c.ra8_dotf_regs(t_oor_index) == null);
     try std.testing.expect(c.ra8_dotf_regs(0) != null);
 }
 
 test "port guard" {
-    try std.testing.expect(c.ra8_port(@as(c.Ra8Port, k_t_oor_index)) == null);
+    try std.testing.expect(c.ra8_port(@as(c.Ra8Port, t_oor_index)) == null);
     try std.testing.expect(c.ra8_port(c.k_ra8_port_0) != null);
 }
 
 test "ssie guard" {
-    try std.testing.expect(c.ra8_ssie(k_t_oor_index) == null);
+    try std.testing.expect(c.ra8_ssie(t_oor_index) == null);
     try std.testing.expect(c.ra8_ssie(0) != null);
 }
 
 test "ulpt guard" {
-    try std.testing.expect(c.ra8_ulpt(k_t_oor_index) == null);
+    try std.testing.expect(c.ra8_ulpt(t_oor_index) == null);
     try std.testing.expect(c.ra8_ulpt(0) != null);
 }

@@ -8,8 +8,8 @@ const std = @import("std");
 const c = @import("mocks_part1_api");
 const blink = @import("blink_m33_hal");
 
-const k_blink_sibling_pin: u32 = 3;
-const k_blink_iters: u32 = 4;
+const blink_sibling_pin: u32 = 3;
+const blink_iters: u32 = 4;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
@@ -60,13 +60,13 @@ test "blink_m33_hal: step preserves a sibling pin" {
 
     const reg = c.ra8_port(pinPort(c.k_ra8_pin_led1));
     try std.testing.expect(reg != null);
-    reg.?.PCNTR1 = pdrMask(k_blink_sibling_pin) | podrMask(k_blink_sibling_pin);
+    reg.?.PCNTR1 = pdrMask(blink_sibling_pin) | podrMask(blink_sibling_pin);
 
     _ = blink.step(c.k_ra8_level_low);
 
     const led_pin = pinPin(c.k_ra8_pin_led1);
-    const expected = pdrMask(k_blink_sibling_pin) |
-        podrMask(k_blink_sibling_pin) |
+    const expected = pdrMask(blink_sibling_pin) |
+        podrMask(blink_sibling_pin) |
         pdrMask(led_pin) |
         podrMask(led_pin);
     try std.testing.expectEqual(expected, reg.?.PCNTR1);
@@ -81,7 +81,7 @@ test "blink_m33_hal: bounded blink loop alternates LED1" {
 
     var level: c.Ra8Level = c.k_ra8_level_low;
     var i: u32 = 0;
-    while (i < k_blink_iters) : (i += 1) {
+    while (i < blink_iters) : (i += 1) {
         level = blink.step(level);
         const expect_high = (i % 2) == 0;
         try std.testing.expectEqual(

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_eth_hal_bringup`.
-//! Mirrors `examples/ek_ra8d2/eth_hal_bringup/src/main.c`.
+//! Mirrors `examples/ek_ra8d2/eth_hal_bringup/src/main`.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

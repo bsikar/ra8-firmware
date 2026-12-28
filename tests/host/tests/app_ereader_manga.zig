@@ -7,65 +7,65 @@ const std = @import("std");
 const c = @import("ereader_test_types.zig");
 const mg = @import("mg_reader");
 
-const k_manga_line_cap: usize = 48;
+const manga_line_cap: usize = 48;
 
-const k_t_fb_w: u32 = 1024;
-const k_t_fb_h: u32 = 600;
-const k_t_tile_edge: u32 = 256;
-const k_t_cap_edge: u32 = 2048;
-const k_t_cell_bytes: u32 = 256 * 256;
-const k_t_view_cols: u32 = ((k_t_fb_w + k_t_tile_edge - 1) / k_t_tile_edge) + 1;
-const k_t_view_rows: u32 = (((k_t_fb_h - mg.k_mg_statusbar_h) + k_t_tile_edge - 1) / k_t_tile_edge) + 1;
-const k_t_cells: u32 = (k_t_view_cols + 1) * (k_t_view_rows + 1);
-const k_t_stress_cells: u32 = 4;
-const k_t_buckets: u32 = 64;
-const k_t_pan_cycles: u32 = 4;
-const k_t_thrash_min_ratio: u32 = 4;
-const k_t_scratch: usize = 96 * 1024;
-const k_t_work: usize = 3203832;
-const k_t_store: usize = 4 * 1024 * 1024;
-const k_t_image_id: u32 = 1;
-const k_t_pan_step: i32 = 256;
+const t_fb_w: u32 = 1024;
+const t_fb_h: u32 = 600;
+const t_tile_edge: u32 = 256;
+const t_cap_edge: u32 = 2048;
+const t_cell_bytes: u32 = 256 * 256;
+const t_view_cols: u32 = ((t_fb_w + t_tile_edge - 1) / t_tile_edge) + 1;
+const t_view_rows: u32 = (((t_fb_h - mg.k_mg_statusbar_h) + t_tile_edge - 1) / t_tile_edge) + 1;
+const t_cells: u32 = (t_view_cols + 1) * (t_view_rows + 1);
+const t_stress_cells: u32 = 4;
+const t_buckets: u32 = 64;
+const t_pan_cycles: u32 = 4;
+const t_thrash_min_ratio: u32 = 4;
+const t_scratch: usize = 96 * 1024;
+const t_work: usize = 3203832;
+const t_store: usize = 4 * 1024 * 1024;
+const t_image_id: u32 = 1;
+const t_pan_step: i32 = 256;
 
-const k_t_lead_col: u16 = 5;
+const t_lead_col: u16 = 5;
 
-const k_t_gray8_bpp: u8 = 1;
-const k_t_colour_bpp: u8 = 3;
+const t_gray8_bpp: u8 = 1;
+const t_colour_bpp: u8 = 3;
 
-const k_t_page_w: u16 = 1536;
-const k_t_page_h: u16 = 2048;
-const k_t_tiles_want: u32 = 48;
-const k_t_golden_atlas_bytes: u32 = 44385;
-const k_t_golden_crc: u32 = 0x5CBD900B;
+const t_page_w: u16 = 1536;
+const t_page_h: u16 = 2048;
+const t_tiles_want: u32 = 48;
+const t_golden_atlas_bytes: u32 = 44385;
+const t_golden_crc: u32 = 0x5CBD900B;
 
-const k_t_gray_c0r0: u8 = 60;
-const k_t_gray_c5r7: u8 = 92;
-const k_t_gray_edge: u8 = 0;
+const t_gray_c0r0: u8 = 60;
+const t_gray_c5r7: u8 = 92;
+const t_gray_edge: u8 = 0;
 
-var s_fb: [@as(usize, k_t_fb_h) * @as(usize, k_t_fb_w)]u16 = @splat(0);
-var s_cell_mem: [@as(usize, k_t_cells) * @as(usize, k_t_cell_bytes)]u8 = @splat(0);
-var s_keys: [k_t_cells]c.Ra8TileKey = @splat(std.mem.zeroes(c.Ra8TileKey));
-var s_dims: [k_t_cells]c.Ra8TileDims = @splat(std.mem.zeroes(c.Ra8TileDims));
-var s_meta: [k_t_cells]c.FwKeycacheCell = @splat(std.mem.zeroes(c.FwKeycacheCell));
-var s_buckets: [k_t_buckets]i32 = @splat(0);
-var s_scratch: [k_t_scratch]u8 = @splat(0);
-var s_work: [k_t_work]u8 = @splat(0);
-var s_store_buf: [k_t_store]u8 = @splat(0);
+var state_fb: [@as(usize, t_fb_h) * @as(usize, t_fb_w)]u16 = @splat(0);
+var state_cell_mem: [@as(usize, t_cells) * @as(usize, t_cell_bytes)]u8 = @splat(0);
+var state_keys: [t_cells]c.Ra8TileKey = @splat(.{});
+var state_dims: [t_cells]c.Ra8TileDims = @splat(.{});
+var state_meta: [t_cells]c.FwKeycacheCell = @splat(.{});
+var state_buckets: [t_buckets]i32 = @splat(0);
+var state_scratch: [t_scratch]u8 = @splat(0);
+var state_work: [t_work]u8 = @splat(0);
+var store_buf: [t_store]u8 = @splat(0);
 
-var s_store: c.JofMemstore = .{};
-var s_info: c.JofInfo = .{};
-var s_cache: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
-var s_tile_src: mg.mg_tile_src_t = .{};
-var s_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+var state_store: c.JofMemstore = .{};
+var state_info: c.JofInfo = .{};
+var state_cache: c.FwTileCache = .{};
+var tile_src: mg.mg_tile_src_t = .{};
+var state_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
 
-var s_probe_cell: [k_t_cell_bytes]u8 = @splat(0);
-var s_stress_cell_mem: [@as(usize, k_t_stress_cells) * @as(usize, k_t_cell_bytes)]u8 = @splat(0);
-var s_stress_keys: [k_t_stress_cells]c.Ra8TileKey = @splat(std.mem.zeroes(c.Ra8TileKey));
-var s_stress_dims: [k_t_stress_cells]c.Ra8TileDims = @splat(std.mem.zeroes(c.Ra8TileDims));
-var s_stress_meta: [k_t_stress_cells]c.FwKeycacheCell = @splat(std.mem.zeroes(c.FwKeycacheCell));
-var s_stress_buckets: [k_t_buckets]i32 = @splat(0);
+var probe_cell: [t_cell_bytes]u8 = @splat(0);
+var stress_cell_mem: [@as(usize, t_stress_cells) * @as(usize, t_cell_bytes)]u8 = @splat(0);
+var stress_keys: [t_stress_cells]c.Ra8TileKey = @splat(.{});
+var stress_dims: [t_stress_cells]c.Ra8TileDims = @splat(.{});
+var stress_meta: [t_stress_cells]c.FwKeycacheCell = @splat(.{});
+var stress_buckets: [t_buckets]i32 = @splat(0);
 
-fn internalHostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
+fn hostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
 
 const PngCursor = struct {
     data: [*]const u8,
@@ -74,77 +74,77 @@ const PngCursor = struct {
 };
 
 fn pngPull(ctx: ?*anyopaque, buf_opt: ?[*]u8, cap: usize, got_opt: ?*usize) callconv(.c) c.Ra8Err {
-    const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
-    const got = got_opt orelse return c.k_ra8_err_null_ptr;
+    const buf = buf_opt orelse return c.ra8_err_null_ptr;
+    const got = got_opt orelse return c.ra8_err_null_ptr;
     const cur: *PngCursor = @ptrCast(@alignCast(ctx.?));
     const avail: u32 = cur.len - cur.pos;
     const take: usize = if (cap < avail) cap else avail;
     @memcpy(buf[0..take], cur.data[cur.pos..][0..take]);
     cur.pos += @intCast(take);
     got.* = take;
-    return c.k_ra8_ok;
+    return c.ra8_ok;
 }
 
 fn setupReader() !void {
-    var cur: PngCursor = .{ .data = c.k_mg_png, .len = c.k_mg_png_len, .pos = 0 };
-    s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
+    var cur: PngCursor = .{ .data = c.mg_png, .len = c.k_mg_png_len, .pos = 0 };
+    state_store = .{ .buf = &store_buf, .cap = store_buf.len, .len = 0 };
     const pcfg: c.JofProduceCfg = .{
         .pull = pngPull,
         .pull_ctx = &cur,
         .sink = c.jof_memstore_sink,
-        .sink_ctx = &s_store,
-        .tile_w = @intCast(k_t_tile_edge),
-        .tile_h = @intCast(k_t_tile_edge),
-        .codec = c.k_jof_codec_deflate,
-        .max_width = @intCast(k_t_cap_edge),
-        .max_height = @intCast(k_t_cap_edge),
-        .work = &s_work,
-        .work_cap = s_work.len,
+        .sink_ctx = &state_store,
+        .tile_w = @intCast(t_tile_edge),
+        .tile_h = @intCast(t_tile_edge),
+        .codec = c.jof_codec_deflate,
+        .max_width = @intCast(t_cap_edge),
+        .max_height = @intCast(t_cap_edge),
+        .work = &state_work,
+        .work_cap = state_work.len,
         .webp_work = null,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.jof_produce(&pcfg, &s_info));
+    try std.testing.expectEqual(c.ra8_ok, c.jof_produce(&pcfg, &state_info));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.jof_parse(c.jof_memstore_pread, &s_store, s_store.len, &s_info),
+        c.ra8_ok,
+        c.jof_parse(c.jof_memstore_pread, &state_store, state_store.len, &state_info),
     );
-    s_tile_src = .{
-        .info = @ptrCast(&s_info),
+    tile_src = .{
+        .info = @ptrCast(&state_info),
         .pread = c.jof_memstore_pread,
-        .pread_ctx = &s_store,
-        .scratch = &s_scratch,
-        .scratch_cap = @intCast(s_scratch.len),
+        .pread_ctx = &state_store,
+        .scratch = &state_scratch,
+        .scratch_cap = @intCast(state_scratch.len),
     };
     const ccfg: c.FwTileCacheCfg = .{
-        .cell_mem = &s_cell_mem,
-        .cell_bytes = k_t_cell_bytes,
-        .cell_count = k_t_cells,
-        .meta = &s_meta,
-        .keys = &s_keys,
-        .dims = &s_dims,
-        .buckets = &s_buckets,
-        .bucket_count = k_t_buckets,
+        .cell_mem = &state_cell_mem,
+        .cell_bytes = t_cell_bytes,
+        .cell_count = t_cells,
+        .meta = &state_meta,
+        .keys = &state_keys,
+        .dims = &state_dims,
+        .buckets = &state_buckets,
+        .bucket_count = t_buckets,
         .decode = @ptrCast(&mg.mg_tile_decode),
-        .decode_ctx = &s_tile_src,
+        .decode_ctx = &tile_src,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&s_cache, &ccfg));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_tile_cache_init(&state_cache, &ccfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&s_fb, @intCast(k_t_fb_w), @intCast(k_t_fb_h), c.k_ra8_gfx_format_rgb565),
+        c.ra8_ok,
+        c.fw_gfx_init(&state_fb, @intCast(t_fb_w), @intCast(t_fb_h), c.ra8_gfx_format_rgb565),
     );
     const rcfg: mg.mg_reader_cfg_t = .{
-        .fb = &s_fb,
-        .fb_w = @intCast(k_t_fb_w),
-        .fb_h = @intCast(k_t_fb_h),
-        .cache = &s_cache,
-        .info = @ptrCast(&s_info),
-        .image_id = k_t_image_id,
+        .fb = &state_fb,
+        .fb_w = @intCast(t_fb_w),
+        .fb_h = @intCast(t_fb_h),
+        .cache = &state_cache,
+        .info = @ptrCast(&state_info),
+        .image_id = t_image_id,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&s_reader, &rcfg));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_init(&state_reader, &rcfg));
 }
 
 fn tPutU16(st: *c.JofMemstore, v: u16) !void {
     const b = [2]u8{ @truncate(v & 0xFF), @truncate(v >> 8) };
-    try std.testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(st, &b, b.len));
+    try std.testing.expectEqual(c.ra8_ok, c.jof_memstore_sink(st, &b, b.len));
 }
 
 fn tPutU32(st: *c.JofMemstore, v: u32) !void {
@@ -154,22 +154,22 @@ fn tPutU32(st: *c.JofMemstore, v: u32) !void {
         @truncate((v >> 16) & 0xFF),
         @truncate((v >> 24) & 0xFF),
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(st, &b, b.len));
+    try std.testing.expectEqual(c.ra8_ok, c.jof_memstore_sink(st, &b, b.len));
 }
 
 fn tPutBytes(st: *c.JofMemstore, p: []const u8) !void {
-    try std.testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(st, p.ptr, p.len));
+    try std.testing.expectEqual(c.ra8_ok, c.jof_memstore_sink(st, p.ptr, p.len));
 }
 
 fn buildBpp3Atlas(st: *c.JofMemstore) !void {
-    st.* = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
+    st.* = .{ .buf = &store_buf, .cap = store_buf.len, .len = 0 };
     const magic = [4]u8{ 'J', 'O', 'F', '1' };
     try tPutBytes(st, &magic);
     try tPutU16(st, 1); // width
     try tPutU16(st, 1); // height
     try tPutU16(st, 1); // tile_w
     try tPutU16(st, 1); // tile_h
-    const bpp_codec = [2]u8{ k_t_colour_bpp, c.k_jof_codec_raw };
+    const bpp_codec = [2]u8{ t_colour_bpp, c.jof_codec_raw };
     try tPutBytes(st, &bpp_codec);
     try tPutU16(st, 0); // reserved
     try tPutU32(st, 1); // tile_count
@@ -208,10 +208,10 @@ const PanStats = struct {
 };
 
 fn runPanThrash(store: *const PanStore) !PanStats {
-    var cache: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
+    var cache: c.FwTileCache = .{};
     const ccfg: c.FwTileCacheCfg = .{
         .cell_mem = store.cell_mem,
-        .cell_bytes = k_t_cell_bytes,
+        .cell_bytes = t_cell_bytes,
         .cell_count = store.cell_count,
         .meta = store.meta,
         .keys = store.keys,
@@ -219,236 +219,236 @@ fn runPanThrash(store: *const PanStore) !PanStats {
         .buckets = store.buckets,
         .bucket_count = store.bucket_count,
         .decode = @ptrCast(&mg.mg_tile_decode),
-        .decode_ctx = &s_tile_src,
+        .decode_ctx = &tile_src,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&cache, &ccfg));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_tile_cache_init(&cache, &ccfg));
     var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
     const rcfg: mg.mg_reader_cfg_t = .{
-        .fb = &s_fb,
-        .fb_w = @intCast(k_t_fb_w),
-        .fb_h = @intCast(k_t_fb_h),
+        .fb = &state_fb,
+        .fb_w = @intCast(t_fb_w),
+        .fb_h = @intCast(t_fb_h),
         .cache = &cache,
-        .info = @ptrCast(&s_info),
-        .image_id = k_t_image_id,
+        .info = @ptrCast(&state_info),
+        .image_id = t_image_id,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&reader, &rcfg));
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&reader)); // initial 1:1 frame
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_init(&reader, &rcfg));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&reader)); // initial 1:1 frame
     var i: u32 = 0;
-    while (i < k_t_pan_cycles) : (i += 1) {
+    while (i < t_pan_cycles) : (i += 1) {
         try std.testing.expect(mg.mg_reader_tap(&reader, 950, 300)); // pan right one tile
-        try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&reader));
+        try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&reader));
         try std.testing.expect(mg.mg_reader_tap(&reader, 50, 300)); // pan left one tile
-        try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&reader));
+        try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&reader));
     }
     var decodes: u32 = 0;
     var evicts: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_stats(&cache, null, &decodes, &evicts));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_tile_cache_stats(&cache, null, &decodes, &evicts));
     return .{ .decodes = decodes, .evictions = evicts };
 }
 
 fn assertTileResident(tx: u16, ty: u16) !void {
     const key: c.Ra8TileKey = .{
-        .image_id = k_t_image_id,
+        .image_id = t_image_id,
         .tile_x = tx,
         .tile_y = ty,
         .zoom = 0,
     };
     var t: c.Ra8Tile = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&s_cache, &key, &t));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&s_cache, t.pixels));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_tile_cache_get(&state_cache, &key, &t));
+    try std.testing.expectEqual(c.ra8_ok, c.fw_tile_cache_put(&state_cache, t.pixels));
 }
 
 test "ereader_manga: work arena covers the advertised produce cap" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     const need = c.jof_work_bytes(
-        @intCast(k_t_cap_edge),
-        @intCast(k_t_cap_edge),
-        @intCast(k_t_tile_edge),
-        @intCast(k_t_tile_edge),
+        @intCast(t_cap_edge),
+        @intCast(t_cap_edge),
+        @intCast(t_tile_edge),
+        @intCast(t_tile_edge),
     );
     // Vector 1: the real configuration -- a usable requirement the arena covers.
     try std.testing.expect(need != 0);
-    try std.testing.expect(s_work.len >= need);
+    try std.testing.expect(state_work.len >= need);
     // Vector 2: nonsense geometry returns 0, which the boot guard rejects.
     try std.testing.expectEqual(
         @as(u32, 0),
-        c.jof_work_bytes(@intCast(k_t_cap_edge), @intCast(k_t_cap_edge), 0, 0),
+        c.jof_work_bytes(@intCast(t_cap_edge), @intCast(t_cap_edge), 0, 0),
     );
     // Vector 3: the previously shipped 2 MiB arena does NOT cover this cap.
     try std.testing.expect(need > (2 * 1024 * 1024));
 }
 
 test "ereader_manga: produce + tile render == golden banner" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    try std.testing.expectEqual(k_t_page_w, s_info.width);
-    try std.testing.expectEqual(k_t_page_h, s_info.height);
-    try std.testing.expectEqual(k_t_tiles_want, s_info.tile_count);
-    try std.testing.expectEqual(k_t_golden_atlas_bytes, s_info.total_size);
+    try std.testing.expectEqual(t_page_w, state_info.width);
+    try std.testing.expectEqual(t_page_h, state_info.height);
+    try std.testing.expectEqual(t_tiles_want, state_info.tile_count);
+    try std.testing.expectEqual(t_golden_atlas_bytes, state_info.total_size);
 
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
-    const crc = mg.mg_fnv1a(&s_fb, @intCast(@sizeOf(@TypeOf(s_fb))));
-    try std.testing.expectEqual(k_t_golden_crc, crc);
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
+    const crc = mg.mg_fnv1a(&state_fb, @intCast(@sizeOf(@TypeOf(state_fb))));
+    try std.testing.expectEqual(t_golden_crc, crc);
 }
 
 test "ereader_manga: decoded tile matches the baked page pattern" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
     var tw: u16 = 0;
     var th: u16 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ra8_ok,
         c.jof_read_tile(
             c.jof_memstore_pread,
-            &s_store,
-            &s_info,
+            &state_store,
+            &state_info,
             0,
             0,
-            &s_scratch,
-            @intCast(s_scratch.len),
-            &s_probe_cell,
-            @intCast(s_probe_cell.len),
+            &state_scratch,
+            @intCast(state_scratch.len),
+            &probe_cell,
+            @intCast(probe_cell.len),
             &tw,
             &th,
         ),
     );
-    try std.testing.expectEqual(@as(u16, @intCast(k_t_tile_edge)), tw);
-    try std.testing.expectEqual(@as(u16, @intCast(k_t_tile_edge)), th);
-    try std.testing.expectEqual(k_t_gray_edge, s_probe_cell[0]);
-    try std.testing.expectEqual(k_t_gray_c0r0, s_probe_cell[(128 * @as(usize, tw)) + 10]);
+    try std.testing.expectEqual(@as(u16, @intCast(t_tile_edge)), tw);
+    try std.testing.expectEqual(@as(u16, @intCast(t_tile_edge)), th);
+    try std.testing.expectEqual(t_gray_edge, probe_cell[0]);
+    try std.testing.expectEqual(t_gray_c0r0, probe_cell[(128 * @as(usize, tw)) + 10]);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ra8_ok,
         c.jof_read_tile(
             c.jof_memstore_pread,
-            &s_store,
-            &s_info,
+            &state_store,
+            &state_info,
             5,
             7,
-            &s_scratch,
-            @intCast(s_scratch.len),
-            &s_probe_cell,
-            @intCast(s_probe_cell.len),
+            &state_scratch,
+            @intCast(state_scratch.len),
+            &probe_cell,
+            @intCast(probe_cell.len),
             &tw,
             &th,
         ),
     );
-    try std.testing.expectEqual(k_t_gray_c5r7, s_probe_cell[(128 * @as(usize, tw)) + 10]);
+    try std.testing.expectEqual(t_gray_c5r7, probe_cell[(128 * @as(usize, tw)) + 10]);
 }
 
 test "ereader_manga: mg_zone_hit tap-zone classification" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, 500, 20)); // status bar
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, -1, 300)); // left of panel
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, 1024, 300)); // right of panel
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, 500, 600)); // below panel
-    try std.testing.expectEqual(mg.k_mg_zone_pan_up, mg.mg_zone_hit(&s_reader, 500, 100));
-    try std.testing.expectEqual(mg.k_mg_zone_pan_down, mg.mg_zone_hit(&s_reader, 500, 500));
-    try std.testing.expectEqual(mg.k_mg_zone_pan_left, mg.mg_zone_hit(&s_reader, 50, 300));
-    try std.testing.expectEqual(mg.k_mg_zone_pan_right, mg.mg_zone_hit(&s_reader, 950, 300));
-    try std.testing.expectEqual(mg.k_mg_zone_zoom, mg.mg_zone_hit(&s_reader, 500, 300));
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, 500, 20)); // status bar
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, -1, 300)); // left of panel
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, 1024, 300)); // right of panel
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, 500, 600)); // below panel
+    try std.testing.expectEqual(mg.k_mg_zone_pan_up, mg.mg_zone_hit(&state_reader, 500, 100));
+    try std.testing.expectEqual(mg.k_mg_zone_pan_down, mg.mg_zone_hit(&state_reader, 500, 500));
+    try std.testing.expectEqual(mg.k_mg_zone_pan_left, mg.mg_zone_hit(&state_reader, 50, 300));
+    try std.testing.expectEqual(mg.k_mg_zone_pan_right, mg.mg_zone_hit(&state_reader, 950, 300));
+    try std.testing.expectEqual(mg.k_mg_zone_zoom, mg.mg_zone_hit(&state_reader, 500, 300));
     try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(null, 500, 300)); // null guard
 }
 
 test "ereader_manga: mg_reader_tap pan / clamp / zoom" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    try std.testing.expectEqual(@as(i32, 0), s_reader.view_x);
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300));
-    try std.testing.expectEqual(k_t_pan_step, s_reader.view_x);
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300));
-    try std.testing.expectEqual(@as(i32, @intCast(k_t_page_w - k_t_fb_w)), s_reader.view_x);
-    try std.testing.expect(!mg.mg_reader_tap(&s_reader, 950, 300));
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 300));
-    try std.testing.expectEqual(@as(u8, mg.k_mg_zoom_fit), s_reader.zoom);
-    try std.testing.expectEqual(@as(i32, 0), s_reader.view_x);
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
-    try std.testing.expect(!mg.mg_reader_tap(&s_reader, 950, 300));
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 300)); // back to 1:1
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 500));
-    try std.testing.expectEqual(k_t_pan_step, s_reader.view_y);
+    try std.testing.expectEqual(@as(i32, 0), state_reader.view_x);
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 950, 300));
+    try std.testing.expectEqual(t_pan_step, state_reader.view_x);
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 950, 300));
+    try std.testing.expectEqual(@as(i32, @intCast(t_page_w - t_fb_w)), state_reader.view_x);
+    try std.testing.expect(!mg.mg_reader_tap(&state_reader, 950, 300));
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 500, 300));
+    try std.testing.expectEqual(@as(u8, mg.k_mg_zoom_fit), state_reader.zoom);
+    try std.testing.expectEqual(@as(i32, 0), state_reader.view_x);
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
+    try std.testing.expect(!mg.mg_reader_tap(&state_reader, 950, 300));
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 500, 300)); // back to 1:1
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 500, 500));
+    try std.testing.expectEqual(t_pan_step, state_reader.view_y);
 }
 
 test "ereader_manga: mg_reader_status formatting" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    var line: [k_manga_line_cap]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_status(&s_reader, &line, @intCast(line.len)));
+    var line: [manga_line_cap]u8 = @splat(0);
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_status(&state_reader, &line, @intCast(line.len)));
     try std.testing.expectEqualStrings("MANGA  1:1  x=0 y=0", std.mem.sliceTo(&line, 0));
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300)); // pan right one step
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_status(&s_reader, &line, @intCast(line.len)));
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 950, 300)); // pan right one step
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_status(&state_reader, &line, @intCast(line.len)));
     try std.testing.expectEqualStrings("MANGA  1:1  x=256 y=0", std.mem.sliceTo(&line, 0));
     var tiny = [1]u8{'x'};
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_status(&s_reader, &tiny, @intCast(tiny.len)));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_status(&state_reader, &tiny, @intCast(tiny.len)));
     try std.testing.expectEqual(@as(u8, 0), tiny[0]);
 }
 
 test "ereader_manga: partial edge tiles are clipped" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    s_reader.view_x = 1;
-    s_reader.view_y = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
-    try std.testing.expectEqual(@as(i32, 1), s_reader.view_x);
-    try std.testing.expectEqual(@as(i32, 1), s_reader.view_y);
+    state_reader.view_x = 1;
+    state_reader.view_y = 1;
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
+    try std.testing.expectEqual(@as(i32, 1), state_reader.view_x);
+    try std.testing.expectEqual(@as(i32, 1), state_reader.view_y);
 }
 
 test "ereader_manga: each geometry bound is enforced" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
     var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
-    var info: c.JofInfo = s_info;
+    var info: c.JofInfo = state_info;
     var cfg: mg.mg_reader_cfg_t = .{
-        .fb = &s_fb,
-        .fb_w = @intCast(k_t_fb_w),
-        .fb_h = @intCast(k_t_fb_h),
-        .cache = &s_cache,
+        .fb = &state_fb,
+        .fb_w = @intCast(t_fb_w),
+        .fb_h = @intCast(t_fb_h),
+        .cache = &state_cache,
         .info = @ptrCast(&info),
-        .image_id = k_t_image_id,
+        .image_id = t_image_id,
     };
 
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_init(&reader, &cfg));
     cfg.fb_w = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
-    cfg.fb_w = @intCast(k_t_fb_w);
+    try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
+    cfg.fb_w = @intCast(t_fb_w);
     cfg.fb_h = @intCast(mg.k_mg_statusbar_h);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
-    cfg.fb_h = @intCast(k_t_fb_h);
+    try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
+    cfg.fb_h = @intCast(t_fb_h);
 
     info.width = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
-    info = s_info;
+    try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
+    info = state_info;
     info.height = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
-    info = s_info;
+    try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
+    info = state_info;
     info.tile_w = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
-    info = s_info;
+    try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
+    info = state_info;
     info.tile_h = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
-    info = s_info;
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
+    info = state_info;
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_init(&reader, &cfg));
 }
 
 test "ereader_manga: reader rejects a non-gray8 (colour) JOF atlas" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
@@ -456,49 +456,49 @@ test "ereader_manga: reader rejects a non-gray8 (colour) JOF atlas" {
     try buildBpp3Atlas(&store3);
     var info3: c.JofInfo = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ra8_ok,
         c.jof_parse(c.jof_memstore_pread, &store3, store3.len, &info3),
     );
-    try std.testing.expectEqual(k_t_colour_bpp, info3.bpp);
+    try std.testing.expectEqual(t_colour_bpp, info3.bpp);
     var reader3: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
     const rcfg3: mg.mg_reader_cfg_t = .{
-        .fb = &s_fb,
-        .fb_w = @intCast(k_t_fb_w),
-        .fb_h = @intCast(k_t_fb_h),
-        .cache = &s_cache,
+        .fb = &state_fb,
+        .fb_w = @intCast(t_fb_w),
+        .fb_h = @intCast(t_fb_h),
+        .cache = &state_cache,
         .info = @ptrCast(&info3),
-        .image_id = k_t_image_id,
+        .image_id = t_image_id,
     };
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, mg.mg_reader_init(&reader3, &rcfg3));
+    try std.testing.expectEqual(c.ra8_err_not_supported, mg.mg_reader_init(&reader3, &rcfg3));
 
     try setupReader();
-    try std.testing.expectEqual(k_t_gray8_bpp, s_info.bpp);
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
+    try std.testing.expectEqual(t_gray8_bpp, state_info.bpp);
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
 }
 
 test "ereader_manga: sized tile cache stops the pan thrash" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
 
     const stress: PanStore = .{
-        .cell_mem = &s_stress_cell_mem,
-        .keys = &s_stress_keys,
-        .dims = &s_stress_dims,
-        .meta = &s_stress_meta,
-        .buckets = &s_stress_buckets,
-        .bucket_count = k_t_buckets,
-        .cell_count = k_t_stress_cells,
+        .cell_mem = &stress_cell_mem,
+        .keys = &stress_keys,
+        .dims = &stress_dims,
+        .meta = &stress_meta,
+        .buckets = &stress_buckets,
+        .bucket_count = t_buckets,
+        .cell_count = t_stress_cells,
     };
     const sized: PanStore = .{
-        .cell_mem = &s_cell_mem,
-        .keys = &s_keys,
-        .dims = &s_dims,
-        .meta = &s_meta,
-        .buckets = &s_buckets,
-        .bucket_count = k_t_buckets,
-        .cell_count = k_t_cells,
+        .cell_mem = &state_cell_mem,
+        .keys = &state_keys,
+        .dims = &state_dims,
+        .meta = &state_meta,
+        .buckets = &state_buckets,
+        .bucket_count = t_buckets,
+        .cell_count = t_cells,
     };
 
     const before = try runPanThrash(&stress);
@@ -507,46 +507,46 @@ test "ereader_manga: sized tile cache stops the pan thrash" {
     try std.testing.expectEqual(@as(u32, 0), after.evictions);
     try std.testing.expect(before.evictions > 0);
     try std.testing.expect(before.decodes > after.decodes);
-    try std.testing.expect(before.decodes >= (after.decodes * k_t_thrash_min_ratio));
+    try std.testing.expect(before.decodes >= (after.decodes * t_thrash_min_ratio));
 }
 
 test "ereader_manga: pan prefetch warms the next column, resident" {
-    c.ra8_log_set_byte_sink(internalHostLogSink, null);
+    c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, mg.mg_reader_prefetch(null));
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, mg.mg_reader_prefetch(null));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_prefetch(&state_reader));
 
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300));
-    try std.testing.expectEqual(k_t_pan_step, s_reader.view_x);
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 950, 300));
+    try std.testing.expectEqual(t_pan_step, state_reader.view_x);
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
 
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_prefetch(&state_reader));
 
     var miss_before: u32 = 0;
     var evic_before: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_tile_cache_stats(&s_cache, null, &miss_before, &evic_before),
+        c.ra8_ok,
+        c.fw_tile_cache_stats(&state_cache, null, &miss_before, &evic_before),
     );
-    try assertTileResident(k_t_lead_col, 0);
-    try assertTileResident(k_t_lead_col, 2);
+    try assertTileResident(t_lead_col, 0);
+    try assertTileResident(t_lead_col, 2);
     try assertTileResident(1, 0);
     var miss_after: u32 = 0;
     var evic_after: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_tile_cache_stats(&s_cache, null, &miss_after, &evic_after),
+        c.ra8_ok,
+        c.fw_tile_cache_stats(&state_cache, null, &miss_after, &evic_after),
     );
     try std.testing.expectEqual(miss_before, miss_after);
     try std.testing.expectEqual(evic_before, evic_after);
 
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 500)); // pan down
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
-    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 100)); // pan up
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
-    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 500, 500)); // pan down
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_prefetch(&state_reader));
+    try std.testing.expect(mg.mg_reader_tap(&state_reader, 500, 100)); // pan up
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
+    try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_prefetch(&state_reader));
 }

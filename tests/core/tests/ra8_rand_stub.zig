@@ -6,11 +6,11 @@
 const std = @import("std");
 const fs = @import("ra8_freestanding");
 
-const k_rand_range_iters: u8 = 16;
-const k_rand_seed_repro: u32 = 42;
-const k_rand_seed_range: u32 = 7;
-const k_rand_seed_differ1: u32 = 1;
-const k_rand_seed_differ2: u32 = 2;
+const rand_range_iters: u8 = 16;
+const rand_seed_repro: u32 = 42;
+const rand_seed_range: u32 = 7;
+const rand_seed_differ1: u32 = 1;
+const rand_seed_differ2: u32 = 2;
 
 // MC/DC:
 // Decision: ``s_state = (seed == 0U) ? default : seed``
@@ -28,10 +28,10 @@ test "srand(0) remaps to default seed" {
 // Decision: ``s_state = (seed == 0U) ? default : seed``
 // - V2: seed=1 -> identity branch (see srand(0) remaps to default seed).
 test "srand(non-zero) produces deterministic sequence" {
-    fs.srand(k_rand_seed_repro);
+    fs.srand(rand_seed_repro);
     const r1 = fs.rand();
 
-    fs.srand(k_rand_seed_repro);
+    fs.srand(rand_seed_repro);
     const r2 = fs.rand();
 
     try std.testing.expectEqual(r1, r2);
@@ -41,7 +41,7 @@ test "srand(non-zero) produces deterministic sequence" {
 // (no compound decisions in this test -- exercises the public-API
 // happy path; no ``&&`` or ``||`` in the code under test for this case)
 test "rand() advances state each call" {
-    fs.srand(k_rand_seed_differ1);
+    fs.srand(rand_seed_differ1);
     const a = fs.rand();
     const b = fs.rand();
     const d = fs.rand();
@@ -54,8 +54,8 @@ test "rand() advances state each call" {
 // (no compound decisions in this test -- exercises a simple range
 // post-condition; no ``&&`` or ``||`` in the code under test)
 test "rand() stays within [0, RAND_MAX]" {
-    fs.srand(k_rand_seed_range);
-    for (0..k_rand_range_iters) |_| {
+    fs.srand(rand_seed_range);
+    for (0..rand_range_iters) |_| {
         const r = fs.rand();
         try std.testing.expect(r >= 0);
         try std.testing.expect(r <= fs.rand_max);
@@ -66,10 +66,10 @@ test "rand() stays within [0, RAND_MAX]" {
 // (no compound decisions in this test -- verifies identity vs
 // remapping; no ``&&`` or ``||`` in the code under test)
 test "srand with different seeds produces different sequences" {
-    fs.srand(k_rand_seed_differ1);
+    fs.srand(rand_seed_differ1);
     const r1 = fs.rand();
 
-    fs.srand(k_rand_seed_differ2);
+    fs.srand(rand_seed_differ2);
     const r2 = fs.rand();
 
     try std.testing.expect(r1 != r2);

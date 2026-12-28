@@ -7,24 +7,24 @@ const std = @import("std");
 
 pub fn forC(comptime C: type) type {
     return struct {
-        pub const k_bpb_off_bytes_per_sec: u16 = 11;
-        pub const k_bpb_off_sec_per_clus: u16 = 13;
-        pub const k_bpb_off_rsvd_sec_cnt: u16 = 14;
-        pub const k_bpb_off_num_fats: u16 = 16;
-        pub const k_bpb_off_root_ent_cnt: u16 = 17;
-        pub const k_bpb_off_tot_sec16: u16 = 19;
-        pub const k_bpb_off_fat_sz16: u16 = 22;
-        pub const k_bpb_off_sig0: u16 = 510;
-        pub const k_bpb_off_sig1: u16 = 511;
+        pub const bpb_off_bytes_per_sec: u16 = 11;
+        pub const bpb_off_sec_per_clus: u16 = 13;
+        pub const bpb_off_rsvd_sec_cnt: u16 = 14;
+        pub const bpb_off_num_fats: u16 = 16;
+        pub const bpb_off_root_ent_cnt: u16 = 17;
+        pub const bpb_off_tot_sec16: u16 = 19;
+        pub const bpb_off_fat_sz16: u16 = 22;
+        pub const bpb_off_sig0: u16 = 510;
+        pub const bpb_off_sig1: u16 = 511;
 
-        pub const k_bpb_sig0_val: u8 = 0x55;
-        pub const k_bpb_sig1_val: u8 = 0xAA;
-        pub const k_byte_mask: u8 = 0xFF;
+        pub const bpb_sig0_val: u8 = 0x55;
+        pub const bpb_sig1_val: u8 = 0xAA;
+        pub const byte_mask: u8 = 0xFF;
 
-        pub const k_cov_block_size: u32 = 512;
-        pub const k_cov_blocks_fat16: u32 = 8 * 1024;
-        pub const k_cov_blocks_exfat: u32 = 131072;
-        pub const k_cov_reads_inf: u32 = 0xFFFFFFFF;
+        pub const cov_block_size: u32 = 512;
+        pub const cov_blocks_fat16: u32 = 8 * 1024;
+        pub const cov_blocks_exfat: u32 = 131072;
+        pub const cov_reads_inf: u32 = 0xFFFFFFFF;
 
         pub const MemDisk = struct {
             bytes: []u8 = &.{},
@@ -32,38 +32,38 @@ pub fn forC(comptime C: type) type {
             byte_count: u32 = 0,
         };
 
-        pub var s_disk: MemDisk = .{};
+        pub var disk: MemDisk = .{};
 
-        pub fn internal_mem_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
             const d: *const MemDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
-            const n: usize = @as(usize, count) * k_cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            const n: usize = @as(usize, count) * cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
             @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
             return C.k_ra8_ok;
         }
 
-        pub fn internal_mem_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
-            const n: usize = @as(usize, count) * k_cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            const n: usize = @as(usize, count) * cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
             @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
             return C.k_ra8_ok;
         }
 
-        pub fn internal_mem_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             const d: *const MemDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             block_count.?.* = d.block_count;
-            block_size.?.* = k_cov_block_size;
+            block_size.?.* = cov_block_size;
             return C.k_ra8_ok;
         }
 
-        pub const s_backend: C.Ra8FsBackend = .{
-            .read_block = @ptrCast(&internal_mem_read),
-            .write_block = @ptrCast(&internal_mem_write),
-            .get_capacity = @ptrCast(&internal_mem_capacity),
-            .ctx = &s_disk,
+        pub const state_backend: C.Ra8FsBackend = .{
+            .read_block = @ptrCast(&memRead),
+            .write_block = @ptrCast(&memWrite),
+            .get_capacity = @ptrCast(&memCapacity),
+            .ctx = &disk,
         };
 
         pub const InjectDisk = struct {
@@ -74,78 +74,78 @@ pub fn forC(comptime C: type) type {
             writes_fail: u8 = 0,
         };
 
-        pub var s_inject: InjectDisk = .{};
+        pub var inject: InjectDisk = .{};
 
-        pub fn internal_inj_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
             const d: *InjectDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (d.reads_left == 0) return C.k_ra8_err_hw_error;
-            if (d.reads_left != k_cov_reads_inf) d.reads_left -= 1;
+            if (d.reads_left != cov_reads_inf) d.reads_left -= 1;
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
-            const n: usize = @as(usize, count) * k_cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            const n: usize = @as(usize, count) * cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
             @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
             return C.k_ra8_ok;
         }
 
-        pub fn internal_inj_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             const d: *InjectDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             if (d.writes_fail != 0) return C.k_ra8_err_hw_error;
             if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
-            const n: usize = @as(usize, count) * k_cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            const n: usize = @as(usize, count) * cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
             @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
             return C.k_ra8_ok;
         }
 
-        pub fn internal_inj_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             const d: *const InjectDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
             block_count.?.* = d.block_count;
-            block_size.?.* = k_cov_block_size;
+            block_size.?.* = cov_block_size;
             return C.k_ra8_ok;
         }
 
-        pub fn internal_put16(p: [*]u8, off: u32, v: u16) void {
-            p[off] = @intCast(v & k_byte_mask);
-            p[off + 1] = @intCast((v >> 8) & k_byte_mask);
+        pub fn put16(p: [*]u8, off: u32, v: u16) void {
+            p[off] = @intCast(v & byte_mask);
+            p[off + 1] = @intCast((v >> 8) & byte_mask);
         }
 
-        pub fn internal_build_fat16_volume() void {
-            internal_free_volume();
-            s_disk.byte_count = k_cov_blocks_fat16 * k_cov_block_size;
-            s_disk.bytes = std.testing.allocator.alloc(u8, s_disk.byte_count) catch @panic("alloc failed");
-            @memset(s_disk.bytes, 0);
-            s_disk.block_count = k_cov_blocks_fat16;
-            const bpb: [*]u8 = s_disk.bytes.ptr;
-            internal_put16(bpb, k_bpb_off_bytes_per_sec, @intCast(k_cov_block_size));
-            bpb[k_bpb_off_sec_per_clus] = 1;
-            internal_put16(bpb, k_bpb_off_rsvd_sec_cnt, 1);
-            bpb[k_bpb_off_num_fats] = 2;
-            internal_put16(bpb, k_bpb_off_root_ent_cnt, 16);
-            internal_put16(bpb, k_bpb_off_tot_sec16, @intCast(k_cov_blocks_fat16));
-            internal_put16(bpb, k_bpb_off_fat_sz16, 32);
-            bpb[k_bpb_off_sig0] = k_bpb_sig0_val;
-            bpb[k_bpb_off_sig1] = k_bpb_sig1_val;
+        pub fn buildFat16Volume() void {
+            freeVolume();
+            disk.byte_count = cov_blocks_fat16 * cov_block_size;
+            disk.bytes = std.testing.allocator.alloc(u8, disk.byte_count) catch @panic("alloc failed");
+            @memset(disk.bytes, 0);
+            disk.block_count = cov_blocks_fat16;
+            const bpb: [*]u8 = disk.bytes.ptr;
+            put16(bpb, bpb_off_bytes_per_sec, @intCast(cov_block_size));
+            bpb[bpb_off_sec_per_clus] = 1;
+            put16(bpb, bpb_off_rsvd_sec_cnt, 1);
+            bpb[bpb_off_num_fats] = 2;
+            put16(bpb, bpb_off_root_ent_cnt, 16);
+            put16(bpb, bpb_off_tot_sec16, @intCast(cov_blocks_fat16));
+            put16(bpb, bpb_off_fat_sz16, 32);
+            bpb[bpb_off_sig0] = bpb_sig0_val;
+            bpb[bpb_off_sig1] = bpb_sig1_val;
         }
 
-        pub fn internal_build_exfat_volume() void {
-            internal_free_volume();
-            s_disk.byte_count = k_cov_blocks_exfat * k_cov_block_size;
-            s_disk.bytes = std.testing.allocator.alloc(u8, s_disk.byte_count) catch @panic("alloc failed");
-            @memset(s_disk.bytes, 0);
-            s_disk.block_count = k_cov_blocks_exfat;
+        pub fn buildExfatVolume() void {
+            freeVolume();
+            disk.byte_count = cov_blocks_exfat * cov_block_size;
+            disk.bytes = std.testing.allocator.alloc(u8, disk.byte_count) catch @panic("alloc failed");
+            @memset(disk.bytes, 0);
+            disk.block_count = cov_blocks_exfat;
             var opts: C.Ra8FsFormatOpts = .{};
             opts.type = C.k_ra8_fs_type_exfat;
-            if (C.ra8_fs_format(&s_backend, &opts) != C.k_ra8_ok) @panic("format failed");
+            if (C.ra8_fs_format(&state_backend, &opts) != C.k_ra8_ok) @panic("format failed");
         }
 
-        pub fn internal_free_volume() void {
-            if (s_disk.bytes.len > 0) {
-                std.testing.allocator.free(s_disk.bytes);
-                s_disk.bytes = &.{};
+        pub fn freeVolume() void {
+            if (disk.bytes.len > 0) {
+                std.testing.allocator.free(disk.bytes);
+                disk.bytes = &.{};
             }
         }
 
-        pub fn internal_count_cb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+        pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
             _ = name;
             _ = attr;
             _ = size;
@@ -153,17 +153,17 @@ pub fn forC(comptime C: type) type {
             p.* += 1;
         }
 
-        pub fn internal_swap_to_inject(h_in: ?*C.Ra8FsMount, reads_left: u32, writes_fail: u8) void {
+        pub fn swapToInject(h_in: ?*C.Ra8FsMount, reads_left: u32, writes_fail: u8) void {
             const h = h_in.?;
-            s_inject.bytes = s_disk.bytes;
-            s_inject.block_count = s_disk.block_count;
-            s_inject.byte_count = s_disk.byte_count;
-            s_inject.reads_left = reads_left;
-            s_inject.writes_fail = writes_fail;
-            h.backend.read_block = @ptrCast(&internal_inj_read);
-            h.backend.write_block = @ptrCast(&internal_inj_write);
-            h.backend.get_capacity = @ptrCast(&internal_inj_capacity);
-            h.backend.ctx = &s_inject;
+            inject.bytes = disk.bytes;
+            inject.block_count = disk.block_count;
+            inject.byte_count = disk.byte_count;
+            inject.reads_left = reads_left;
+            inject.writes_fail = writes_fail;
+            h.backend.read_block = @ptrCast(&injRead);
+            h.backend.write_block = @ptrCast(&injWrite);
+            h.backend.get_capacity = @ptrCast(&injCapacity);
+            h.backend.ctx = &inject;
         }
     };
 }

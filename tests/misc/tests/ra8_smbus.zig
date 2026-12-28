@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_smbus.c`.
+//! Unit tests for `ra8_smbus`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 const soc = @import("ra8_regs");
 
-const k_t_byte_unset: u8 = 0xFF;
-const k_t_marker_seed: i32 = 42;
-const k_t_block_cap: usize = 256;
+const t_byte_unset: u8 = 0xFF;
+const t_marker_seed: i32 = 42;
+const t_block_cap: usize = 256;
 
-const k_smbus_test_target: u8 = 0x40;
-const k_smbus_test_cmd: u8 = 0x10;
-const k_smbus_test_data_a: u8 = 0xA5;
-const k_smbus_test_data_b: u8 = 0x5A;
+const smbus_test_target: u8 = 0x40;
+const smbus_test_cmd: u8 = 0x10;
+const smbus_test_data_a: u8 = 0xA5;
+const smbus_test_data_b: u8 = 0x5A;
 
-var s_bus: c.Ra8IoI2cBus = std.mem.zeroes(c.Ra8IoI2cBus);
+var state_bus: c.Ra8IoI2cBus = .{};
 
-var s_alert_count: i32 = 0;
-var s_alert_addr: u8 = 0;
-var s_alert_stat: u8 = 0;
-var s_alert_ctx: ?*anyopaque = null;
+var alert_count: i32 = 0;
+var alert_addr: u8 = 0;
+var alert_stat: u8 = 0;
+var alert_ctx: ?*anyopaque = null;
 
 fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.r_i3c_i2c_regs_t {
     return @ptrCast(soc.i3c_i2c.i3c_i2c_regs(ch).?);
@@ -34,8 +34,8 @@ fn bindBus(out: *c.Ra8I2cBusOps) !void {
         .pclka_hz = 60000000,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &iic_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_i3c(&s_bus, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_as_ops(&s_bus, out));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_i3c(&state_bus, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_as_ops(&state_bus, out));
 }
 
 fn makeCfg(pec_enabled: bool) !c.Ra8SmbusCfg {
@@ -62,10 +62,10 @@ fn prepPec(pec_enabled: bool) !void {
 }
 
 fn stubAlert(ctx: ?*anyopaque, target_7b: u8, status: u8) callconv(.c) void {
-    s_alert_count += 1;
-    s_alert_addr = target_7b;
-    s_alert_stat = status;
-    s_alert_ctx = ctx;
+    alert_count += 1;
+    alert_addr = target_7b;
+    alert_stat = status;
+    alert_ctx = ctx;
 }
 
 test "ra8_smbus_pec: NULL or zero-length returns init value 0" {
@@ -132,15 +132,15 @@ test "ra8_smbus_init -> deinit cycle" {
 test "ra8_smbus_send_byte: 1 byte payload, no PEC" {
     try prepPec(false);
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_send_byte(k_smbus_test_target, k_smbus_test_data_a));
-    try std.testing.expectEqual(@as(u32, k_smbus_test_data_a), i3cRegs(0).NTDTBP0 & 0xFF);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_send_byte(smbus_test_target, smbus_test_data_a));
+    try std.testing.expectEqual(@as(u32, smbus_test_data_a), i3cRegs(0).NTDTBP0 & 0xFF);
 }
 
 test "ra8_smbus_send_byte: PEC enabled appends one extra byte" {
     try prepPec(true);
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_send_byte(k_smbus_test_target, k_smbus_test_data_a));
-    const frame = [2]u8{ 0x80, k_smbus_test_data_a };
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_send_byte(smbus_test_target, smbus_test_data_a));
+    const frame = [2]u8{ 0x80, smbus_test_data_a };
     const expect = c.ra8_smbus_pec(&frame, 2);
     try std.testing.expectEqual(@as(u32, expect), i3cRegs(0).NTDTBP0 & 0xFF);
 }
@@ -151,27 +151,27 @@ test "ra8_smbus_send_byte: not_initialized when init missing" {
     _ = c.ra8_smbus_deinit();
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        c.ra8_smbus_send_byte(k_smbus_test_target, k_smbus_test_data_a),
+        c.ra8_smbus_send_byte(smbus_test_target, smbus_test_data_a),
     );
 }
 
 test "ra8_smbus_receive_byte: no PEC, 1 byte returned" {
     try prepPec(false);
     primeIicB();
-    var out: u8 = k_t_byte_unset;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_receive_byte(k_smbus_test_target, &out));
+    var out: u8 = t_byte_unset;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_receive_byte(smbus_test_target, &out));
 }
 
 test "ra8_smbus_receive_byte: NULL out_data rejected" {
     try prepPec(false);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_smbus_receive_byte(k_smbus_test_target, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_smbus_receive_byte(smbus_test_target, null));
 }
 
 test "ra8_smbus_receive_byte: PEC mismatch detected" {
     try prepPec(true);
     primeIicB();
     var out: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_crc_mismatch, c.ra8_smbus_receive_byte(k_smbus_test_target, &out));
+    try std.testing.expectEqual(c.k_ra8_err_crc_mismatch, c.ra8_smbus_receive_byte(smbus_test_target, &out));
 }
 
 test "ra8_smbus_write_byte_data: cmd + data, no PEC" {
@@ -179,9 +179,9 @@ test "ra8_smbus_write_byte_data: cmd + data, no PEC" {
     primeIicB();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_smbus_write_byte_data(k_smbus_test_target, k_smbus_test_cmd, k_smbus_test_data_a),
+        c.ra8_smbus_write_byte_data(smbus_test_target, smbus_test_cmd, smbus_test_data_a),
     );
-    try std.testing.expectEqual(@as(u32, k_smbus_test_data_a), i3cRegs(0).NTDTBP0 & 0xFF);
+    try std.testing.expectEqual(@as(u32, smbus_test_data_a), i3cRegs(0).NTDTBP0 & 0xFF);
 }
 
 test "ra8_smbus_write_byte_data: PEC trailing byte present" {
@@ -189,9 +189,9 @@ test "ra8_smbus_write_byte_data: PEC trailing byte present" {
     primeIicB();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_smbus_write_byte_data(k_smbus_test_target, k_smbus_test_cmd, k_smbus_test_data_a),
+        c.ra8_smbus_write_byte_data(smbus_test_target, smbus_test_cmd, smbus_test_data_a),
     );
-    const frame = [3]u8{ 0x80, k_smbus_test_cmd, k_smbus_test_data_a };
+    const frame = [3]u8{ 0x80, smbus_test_cmd, smbus_test_data_a };
     const expect = c.ra8_smbus_pec(&frame, 3);
     try std.testing.expectEqual(@as(u32, expect), i3cRegs(0).NTDTBP0 & 0xFF);
 }
@@ -199,10 +199,10 @@ test "ra8_smbus_write_byte_data: PEC trailing byte present" {
 test "ra8_smbus_read_byte_data: combined xfer, no PEC" {
     try prepPec(false);
     primeIicB();
-    var out: u8 = k_t_byte_unset;
+    var out: u8 = t_byte_unset;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_smbus_read_byte_data(k_smbus_test_target, k_smbus_test_cmd, &out),
+        c.ra8_smbus_read_byte_data(smbus_test_target, smbus_test_cmd, &out),
     );
 }
 
@@ -210,43 +210,43 @@ test "ra8_smbus_read_byte_data: NULL out rejected" {
     try prepPec(false);
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_smbus_read_byte_data(k_smbus_test_target, k_smbus_test_cmd, null),
+        c.ra8_smbus_read_byte_data(smbus_test_target, smbus_test_cmd, null),
     );
 }
 
 test "ra8_smbus_block_write: cmd + count + data, no PEC" {
     try prepPec(false);
     primeIicB();
-    const payload = [2]u8{ k_smbus_test_data_a, k_smbus_test_data_b };
+    const payload = [2]u8{ smbus_test_data_a, smbus_test_data_b };
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_smbus_block_write(k_smbus_test_target, k_smbus_test_cmd, &payload, 2),
+        c.ra8_smbus_block_write(smbus_test_target, smbus_test_cmd, &payload, 2),
     );
-    try std.testing.expectEqual(@as(u32, k_smbus_test_data_b), i3cRegs(0).NTDTBP0 & 0xFF);
+    try std.testing.expectEqual(@as(u32, smbus_test_data_b), i3cRegs(0).NTDTBP0 & 0xFF);
 }
 
 test "ra8_smbus_block_write: zero len + null payload rejected" {
     try prepPec(false);
-    const payload = [1]u8{k_smbus_test_data_a};
+    const payload = [1]u8{smbus_test_data_a};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_smbus_block_write(k_smbus_test_target, k_smbus_test_cmd, &payload, 0),
+        c.ra8_smbus_block_write(smbus_test_target, smbus_test_cmd, &payload, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_smbus_block_write(k_smbus_test_target, k_smbus_test_cmd, null, 1),
+        c.ra8_smbus_block_write(smbus_test_target, smbus_test_cmd, null, 1),
     );
 }
 
 test "ra8_smbus_block_write: PEC trailing byte present" {
     try prepPec(true);
     primeIicB();
-    const payload = [2]u8{ k_smbus_test_data_a, k_smbus_test_data_b };
+    const payload = [2]u8{ smbus_test_data_a, smbus_test_data_b };
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_smbus_block_write(k_smbus_test_target, k_smbus_test_cmd, &payload, 2),
+        c.ra8_smbus_block_write(smbus_test_target, smbus_test_cmd, &payload, 2),
     );
-    const frame = [5]u8{ 0x80, k_smbus_test_cmd, 2, k_smbus_test_data_a, k_smbus_test_data_b };
+    const frame = [5]u8{ 0x80, smbus_test_cmd, 2, smbus_test_data_a, smbus_test_data_b };
     const expect = c.ra8_smbus_pec(&frame, 5);
     try std.testing.expectEqual(@as(u32, expect), i3cRegs(0).NTDTBP0 & 0xFF);
 }
@@ -254,11 +254,11 @@ test "ra8_smbus_block_write: PEC trailing byte present" {
 test "ra8_smbus_block_read: happy path" {
     try prepPec(false);
     primeIicB();
-    var buf: [k_t_block_cap]u8 = @splat(0);
-    var got: u8 = k_t_byte_unset;
+    var buf: [t_block_cap]u8 = @splat(0);
+    var got: u8 = t_byte_unset;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_smbus_block_read(k_smbus_test_target, k_smbus_test_cmd, &buf, 255, &got),
+        c.ra8_smbus_block_read(smbus_test_target, smbus_test_cmd, &buf, 255, &got),
     );
 }
 
@@ -268,15 +268,15 @@ test "ra8_smbus_block_read: NULL buf / out_len / cap == 0" {
     var got: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_smbus_block_read(k_smbus_test_target, k_smbus_test_cmd, null, 4, &got),
+        c.ra8_smbus_block_read(smbus_test_target, smbus_test_cmd, null, 4, &got),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_smbus_block_read(k_smbus_test_target, k_smbus_test_cmd, @ptrCast(&buf), 4, null),
+        c.ra8_smbus_block_read(smbus_test_target, smbus_test_cmd, @ptrCast(&buf), 4, null),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_smbus_block_read(k_smbus_test_target, k_smbus_test_cmd, @ptrCast(&buf), 0, &got),
+        c.ra8_smbus_block_read(smbus_test_target, smbus_test_cmd, @ptrCast(&buf), 0, &got),
     );
 }
 
@@ -284,16 +284,16 @@ test "ra8_smbus_alert: register + dispatch fires callback" {
     try prepPec(false);
     primeIicB();
 
-    var marker: i32 = k_t_marker_seed;
+    var marker: i32 = t_marker_seed;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_alert_register_callback(stubAlert, &marker));
 
-    s_alert_count = 0;
-    s_alert_ctx = null;
+    alert_count = 0;
+    alert_ctx = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_alert_dispatch());
-    try std.testing.expectEqual(@as(i32, 1), s_alert_count);
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&marker)), s_alert_ctx);
-    _ = s_alert_addr;
-    _ = s_alert_stat;
+    try std.testing.expectEqual(@as(i32, 1), alert_count);
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&marker)), alert_ctx);
+    _ = alert_addr;
+    _ = alert_stat;
 }
 
 test "ra8_smbus_alert_dispatch: no callback installed -> ok" {

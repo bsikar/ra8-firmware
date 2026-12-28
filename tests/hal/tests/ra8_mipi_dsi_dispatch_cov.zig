@@ -1,44 +1,44 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage-focused host unit tests for ra8_mipi_dsi_dispatch.c.
+//! Coverage-focused host unit tests for ra8_mipi_dsi_dispatch.
 
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_cov_slot1_data0: u32 = 0xA1;
-const k_cov_slot1_data1: u32 = 0x22;
-const k_cov_slot2_data0: u32 = 0xB2;
-const k_cov_slot2_data1: u32 = 0x33;
-const k_cov_slot3_data0: u32 = 0xC3;
-const k_cov_slot3_data1: u32 = 0x44;
-const k_cov_slot_dt: u32 = 0x06;
-const k_cov_rstcr_seed: u32 = 0xFFFFFFFF;
-const k_cov_all_isr: u32 = @as(u32, c.k_ra8_mipi_dsi_isr_sq0) |
+const cov_slot1_data0: u32 = 0xA1;
+const cov_slot1_data1: u32 = 0x22;
+const cov_slot2_data0: u32 = 0xB2;
+const cov_slot2_data1: u32 = 0x33;
+const cov_slot3_data0: u32 = 0xC3;
+const cov_slot3_data1: u32 = 0x44;
+const cov_slot_dt: u32 = 0x06;
+const cov_rstcr_seed: u32 = 0xFFFFFFFF;
+const cov_all_isr: u32 = @as(u32, c.k_ra8_mipi_dsi_isr_sq0) |
     @as(u32, c.k_ra8_mipi_dsi_isr_sq1) |
     @as(u32, c.k_ra8_mipi_dsi_isr_vm) |
     @as(u32, c.k_ra8_mipi_dsi_isr_rcv) |
     @as(u32, c.k_ra8_mipi_dsi_isr_ferr) |
     @as(u32, c.k_ra8_mipi_dsi_isr_ppi);
-const k_cov_expected_fanout: u32 = 6;
+const cov_expected_fanout: u32 = 6;
 
-var s_cov_cb_count: u32 = 0;
-var s_cov_cb_last_event: c.Ra8MipiDsiEvent = c.k_ra8_mipi_dsi_event_phy;
-var s_cov_cb_last_mask: u32 = 0;
+var cov_cb_count: u32 = 0;
+var cov_cb_last_event: c.Ra8MipiDsiEvent = c.k_ra8_mipi_dsi_event_phy;
+var cov_cb_last_mask: u32 = 0;
 
 fn stubCovCb(ctx: ?*anyopaque, event: c.Ra8MipiDsiEvent, status_mask: u32) callconv(.c) void {
     _ = ctx;
-    s_cov_cb_count += 1;
-    s_cov_cb_last_event = event;
-    s_cov_cb_last_mask = status_mask;
+    cov_cb_count += 1;
+    cov_cb_last_event = event;
+    cov_cb_last_mask = status_mask;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_cov_cb_count = 0;
-    s_cov_cb_last_event = c.k_ra8_mipi_dsi_event_phy;
-    s_cov_cb_last_mask = 0;
+    cov_cb_count = 0;
+    cov_cb_last_event = c.k_ra8_mipi_dsi_event_phy;
+    cov_cb_last_mask = 0;
 }
 
 fn makeVideoCfgAllNoLp() c.Ra8MipiDsiVideoCfg {
@@ -82,7 +82,7 @@ test "mipi_dsi cov clear_status all classes" {
     prep();
 
     const reg = c.ra8_mipi_dsi();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_clear_status(k_cov_all_isr));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_clear_status(cov_all_isr));
 
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_dsi_sqch_clear_all), reg.*.SQCH1SCR);
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_dsi_rxsr_clear_all), reg.*.RXSCR);
@@ -97,28 +97,28 @@ test "mipi_dsi cov rx_result slots 1/2/3" {
     var r: c.Ra8MipiDsiRxResult = .{};
 
     reg.*.RXRSSR = c.k_ra8_mipi_dsi_rxrssr_slt1vld;
-    reg.*.RXRSS1R = k_cov_slot1_data0 | (k_cov_slot1_data1 << 8) |
-        (k_cov_slot_dt << 16) | @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
+    reg.*.RXRSS1R = cov_slot1_data0 | (cov_slot1_data1 << 8) |
+        (cov_slot_dt << 16) | @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_rx_result_get(1, &r));
-    try std.testing.expectEqual(@as(u8, k_cov_slot1_data0), r.data[0]);
-    try std.testing.expectEqual(@as(u8, k_cov_slot1_data1), r.data[1]);
+    try std.testing.expectEqual(@as(u8, cov_slot1_data0), r.data[0]);
+    try std.testing.expectEqual(@as(u8, cov_slot1_data1), r.data[1]);
     try std.testing.expect(r.rx_success);
 
     r = .{};
     reg.*.RXRSSR = c.k_ra8_mipi_dsi_rxrssr_slt2vld;
-    reg.*.RXRSS2R = k_cov_slot2_data0 | (k_cov_slot2_data1 << 8) |
-        (k_cov_slot_dt << 16) | @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
+    reg.*.RXRSS2R = cov_slot2_data0 | (cov_slot2_data1 << 8) |
+        (cov_slot_dt << 16) | @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_rx_result_get(2, &r));
-    try std.testing.expectEqual(@as(u8, k_cov_slot2_data0), r.data[0]);
-    try std.testing.expectEqual(@as(u8, k_cov_slot2_data1), r.data[1]);
+    try std.testing.expectEqual(@as(u8, cov_slot2_data0), r.data[0]);
+    try std.testing.expectEqual(@as(u8, cov_slot2_data1), r.data[1]);
 
     r = .{};
     reg.*.RXRSSR = c.k_ra8_mipi_dsi_rxrssr_slt3vld;
-    reg.*.RXRSS3R = k_cov_slot3_data0 | (k_cov_slot3_data1 << 8) |
-        (k_cov_slot_dt << 16) | @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
+    reg.*.RXRSS3R = cov_slot3_data0 | (cov_slot3_data1 << 8) |
+        (cov_slot_dt << 16) | @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_rx_result_get(3, &r));
-    try std.testing.expectEqual(@as(u8, k_cov_slot3_data0), r.data[0]);
-    try std.testing.expectEqual(@as(u8, k_cov_slot3_data1), r.data[1]);
+    try std.testing.expectEqual(@as(u8, cov_slot3_data0), r.data[0]);
+    try std.testing.expectEqual(@as(u8, cov_slot3_data1), r.data[1]);
 }
 
 // MC/DC: `(bits & (VBUFOVF | VBUFUDF)) != 0U`.
@@ -128,21 +128,21 @@ test "mipi_dsi cov dispatch_video buffer reset" {
 
     const reg = c.ra8_mipi_dsi();
 
-    reg.*.RSTCR = k_cov_rstcr_seed;
+    reg.*.RSTCR = cov_rstcr_seed;
     reg.*.VMSR = c.k_ra8_mipi_dsi_vmsr_vbufovf;
     c.ra8_mipi_dsi_dispatch_video();
     try std.testing.expectEqual(@as(u32, 0), reg.*.RSTCR);
-    try std.testing.expectEqual(c.k_ra8_mipi_dsi_event_video, s_cov_cb_last_event);
+    try std.testing.expectEqual(c.k_ra8_mipi_dsi_event_video, cov_cb_last_event);
 
-    reg.*.RSTCR = k_cov_rstcr_seed;
+    reg.*.RSTCR = cov_rstcr_seed;
     reg.*.VMSR = c.k_ra8_mipi_dsi_vmsr_vbufudf;
     c.ra8_mipi_dsi_dispatch_video();
     try std.testing.expectEqual(@as(u32, 0), reg.*.RSTCR);
 
-    reg.*.RSTCR = k_cov_rstcr_seed;
+    reg.*.RSTCR = cov_rstcr_seed;
     reg.*.VMSR = 0;
     c.ra8_mipi_dsi_dispatch_video();
-    try std.testing.expectEqual(k_cov_rstcr_seed, reg.*.RSTCR);
+    try std.testing.expectEqual(cov_rstcr_seed, reg.*.RSTCR);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_attach_handler(null, null));
 }
@@ -153,16 +153,16 @@ test "mipi_dsi cov dispatch fan-out all + none" {
 
     const reg = c.ra8_mipi_dsi();
 
-    reg.*.ISR = k_cov_all_isr;
+    reg.*.ISR = cov_all_isr;
     c.ra8_mipi_dsi_dispatch();
-    try std.testing.expectEqual(k_cov_expected_fanout, s_cov_cb_count);
+    try std.testing.expectEqual(cov_expected_fanout, cov_cb_count);
 
-    s_cov_cb_count = 0;
+    cov_cb_count = 0;
     reg.*.ISR = 0;
     c.ra8_mipi_dsi_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_cov_cb_count);
-    try std.testing.expectEqual(c.k_ra8_mipi_dsi_event_phy, s_cov_cb_last_event);
-    try std.testing.expectEqual(@as(u32, 0), s_cov_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), cov_cb_count);
+    try std.testing.expectEqual(c.k_ra8_mipi_dsi_event_phy, cov_cb_last_event);
+    try std.testing.expectEqual(@as(u32, 0), cov_cb_last_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_attach_handler(null, null));
 }

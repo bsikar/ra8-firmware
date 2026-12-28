@@ -1,35 +1,35 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_hdr_mcdc.c`.
+//! Unit tests for `ra8_jpeg_sw_hdr_mcdc`.
 
 const std = @import("std");
 const c = @import("graphics_api");
 
-const k_jpeg_marker_soi: u8 = 0xD8;
-const k_jpeg_out_small: usize = 64;
-const k_byte_mask: u32 = 0xFF;
-const k_jpeg_out_large: usize = 256;
+const jpeg_marker_soi: u8 = 0xD8;
+const jpeg_out_small: usize = 64;
+const byte_mask: u32 = 0xFF;
+const jpeg_out_large: usize = 256;
 
-const k_jt_w: u16 = 16;
-const k_jt_h: u16 = 16;
-const k_jt_rgb_bytes: usize = 16 * 16 * 3;
-const k_jt_jpeg_cap: usize = 4096;
+const jt_w: u16 = 16;
+const jt_h: u16 = 16;
+const jt_rgb_bytes: usize = 16 * 16 * 3;
+const jt_jpeg_cap: usize = 4096;
 
-fn internalFillGradient(rgb: []u8, w: u16, h: u16) void {
+fn fillGradient(rgb: []u8, w: u16, h: u16) void {
     for (0..h) |y| {
         for (0..w) |x| {
             const i = (y * w + x) * 3;
-            rgb[i + 0] = @intCast((x * 16) & k_byte_mask);
-            rgb[i + 1] = @intCast((y * 16) & k_byte_mask);
-            rgb[i + 2] = @intCast(((x + y) * 8) & k_byte_mask);
+            rgb[i + 0] = @intCast((x * 16) & byte_mask);
+            rgb[i + 1] = @intCast((y * 16) & byte_mask);
+            rgb[i + 2] = @intCast(((x + y) * 8) & byte_mask);
         }
     }
 }
 
 test "jpeg_sw MC/DC decode/get_dimensions: pad-byte while-loop" {
     c.ra8_fake_mmap_reset();
-    var out: [k_jpeg_out_large]u8 = @splat(0);
+    var out: [jpeg_out_large]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
 
@@ -76,7 +76,7 @@ test "jpeg_sw MC/DC get_dimensions: seglen<2 vs seglen>buf" {
 
 test "jpeg_sw MC/DC decode: SOS arrives before SOF0" {
     c.ra8_fake_mmap_reset();
-    var out: [k_jpeg_out_large]u8 = @splat(0);
+    var out: [jpeg_out_large]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
     const sos_first = [_]u8{
@@ -90,7 +90,7 @@ test "jpeg_sw MC/DC decode: SOS arrives before SOF0" {
 
 test "jpeg_sw MC/DC dec_parse_dht: tc/th independence pairs" {
     c.ra8_fake_mmap_reset();
-    var out: [k_jpeg_out_small]u8 = @splat(0);
+    var out: [jpeg_out_small]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
 
@@ -119,7 +119,7 @@ test "jpeg_sw MC/DC dec_parse_dht: tc/th independence pairs" {
 
 test "jpeg_sw MC/DC dec_parse_sof0: ncomp=1 pair" {
     c.ra8_fake_mmap_reset();
-    var out: [k_jpeg_out_small]u8 = @splat(0);
+    var out: [jpeg_out_small]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
     const sof0_ncomp1 = [_]u8{
@@ -131,7 +131,7 @@ test "jpeg_sw MC/DC dec_parse_sof0: ncomp=1 pair" {
 
 test "jpeg_sw MC/DC dec_parse_sof0: 4:4:4 chroma" {
     c.ra8_fake_mmap_reset();
-    var out: [k_jpeg_out_small]u8 = @splat(0);
+    var out: [jpeg_out_small]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
 
@@ -152,7 +152,7 @@ test "jpeg_sw MC/DC dec_parse_sof0: 4:4:4 chroma" {
 
 test "jpeg_sw MC/DC dec_parse_sof0: is_420 6-cond independence" {
     c.ra8_fake_mmap_reset();
-    var out: [k_jpeg_out_small]u8 = @splat(0);
+    var out: [jpeg_out_small]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
 
@@ -197,7 +197,7 @@ test "jpeg_sw MC/DC dec_parse_sof0: is_420 6-cond independence" {
 
 test "jpeg_sw MC/DC dec_parse_sos: dc_id/ac_id independence pairs" {
     c.ra8_fake_mmap_reset();
-    var out: [k_jpeg_out_small]u8 = @splat(0);
+    var out: [jpeg_out_small]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
 
@@ -312,38 +312,38 @@ test "jpeg_sw MC/DC get_dimensions: skip APP0 + JPG marker" {
 
 test "jpeg_sw MC/DC decode: skip APPn marker mid-stream" {
     c.ra8_fake_mmap_reset();
-    var s_rgb_in: [k_jt_rgb_bytes]u8 = @splat(0);
-    var s_rgb_out: [k_jt_rgb_bytes]u8 = @splat(0);
-    var s_jpeg: [k_jt_jpeg_cap]u8 = @splat(0);
-    internalFillGradient(&s_rgb_in, k_jt_w, k_jt_h);
+    var rgb_in: [jt_rgb_bytes]u8 = @splat(0);
+    var rgb_out: [jt_rgb_bytes]u8 = @splat(0);
+    var jpeg: [jt_jpeg_cap]u8 = @splat(0);
+    fillGradient(&rgb_in, jt_w, jt_h);
 
     var produced: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_jpeg_sw_encode(
-            &s_rgb_in,
-            k_jt_w,
-            k_jt_h,
+            &rgb_in,
+            jt_w,
+            jt_h,
             c.k_ra8_jpeg_sw_quality_high,
-            &s_jpeg,
-            k_jt_jpeg_cap,
+            &jpeg,
+            jt_jpeg_cap,
             &produced,
         ),
     );
 
-    var s_spliced: [k_jt_jpeg_cap + 16]u8 = @splat(0);
+    var spliced: [jt_jpeg_cap + 16]u8 = @splat(0);
     const app0_payload = [_]u8{ 0xFF, 0xE0, 0x00, 0x06, 0x4A, 0x46, 0x49, 0x46 };
-    s_spliced[0] = k_byte_mask;
-    s_spliced[1] = k_jpeg_marker_soi;
-    @memcpy(s_spliced[2..][0..app0_payload.len], &app0_payload);
-    @memcpy(s_spliced[2 + app0_payload.len ..][0 .. produced - 2], s_jpeg[2..produced]);
+    spliced[0] = byte_mask;
+    spliced[1] = jpeg_marker_soi;
+    @memcpy(spliced[2..][0..app0_payload.len], &app0_payload);
+    @memcpy(spliced[2 + app0_payload.len ..][0 .. produced - 2], jpeg[2..produced]);
     const spliced_len: u32 = produced + @as(u32, app0_payload.len);
 
     var dw: u16 = 0;
     var dh: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_jpeg_sw_decode(&s_spliced, spliced_len, &s_rgb_out, k_jt_rgb_bytes, &dw, &dh),
+        c.fw_jpeg_sw_decode(&spliced, spliced_len, &rgb_out, jt_rgb_bytes, &dw, &dh),
     );
-    try std.testing.expectEqual(k_jt_w, dw);
+    try std.testing.expectEqual(jt_w, dw);
 }

@@ -1,38 +1,38 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage-boost tests for ra8_io_blockdev_sdhi.c.
+//! Coverage-boost tests for ra8_io_blockdev_sdhi.
 
 const std = @import("std");
 const c = @import("storage_api");
 
-const k_sdhi_cov_fill_write: u8 = 0xA5;
-const k_sdhi_cov_fill_readback: u8 = 0x5A;
-const k_cov_sdhi_inst: u8 = 0;
-const k_cov_sdhi_rsp10: u32 = 0xC00001AA;
-const k_cov_sdhi_rsp32: u32 = 0xF0000000;
-const k_cov_sdhi_rsp54: u32 = 0x00000000;
-const k_cov_sdhi_rsp76: u32 = 0x40000000;
-const k_cov_sdhi_rspend_bit: u32 = 0x00000001;
-const k_cov_sdhi_expect_blocks: u32 = 62915584;
+const sdhi_cov_fill_write: u8 = 0xA5;
+const sdhi_cov_fill_readback: u8 = 0x5A;
+const cov_sdhi_inst: u8 = 0;
+const cov_sdhi_rsp10: u32 = 0xC00001AA;
+const cov_sdhi_rsp32: u32 = 0xF0000000;
+const cov_sdhi_rsp54: u32 = 0x00000000;
+const cov_sdhi_rsp76: u32 = 0x40000000;
+const cov_sdhi_rspend_bit: u32 = 0x00000001;
+const cov_sdhi_expect_blocks: u32 = 62915584;
 
-var s_cov_inst: u8 = 0;
+var cov_inst: u8 = 0;
 
 fn covRspendHook() callconv(.c) void {
-    const reg = c.ra8_sdhi(s_cov_inst);
+    const reg = c.ra8_sdhi(cov_inst);
     if (reg == null) return;
-    reg.?.*.SD_INFO1 = reg.?.*.SD_INFO1 | k_cov_sdhi_rspend_bit;
+    reg.?.*.SD_INFO1 = reg.?.*.SD_INFO1 | cov_sdhi_rspend_bit;
 }
 
 fn covHookArm(inst: u8) !void {
-    s_cov_inst = inst;
+    cov_inst = inst;
     const reg = c.ra8_sdhi(inst);
     try std.testing.expect(reg != null);
-    reg.?.*.SD_RSP10 = k_cov_sdhi_rsp10;
-    reg.?.*.SD_RSP32 = k_cov_sdhi_rsp32;
-    reg.?.*.SD_RSP54 = k_cov_sdhi_rsp54;
-    reg.?.*.SD_RSP76 = k_cov_sdhi_rsp76;
-    reg.?.*.SD_INFO1 = reg.?.*.SD_INFO1 | k_cov_sdhi_rspend_bit;
+    reg.?.*.SD_RSP10 = cov_sdhi_rsp10;
+    reg.?.*.SD_RSP32 = cov_sdhi_rsp32;
+    reg.?.*.SD_RSP54 = cov_sdhi_rsp54;
+    reg.?.*.SD_RSP76 = cov_sdhi_rsp76;
+    reg.?.*.SD_INFO1 = reg.?.*.SD_INFO1 | cov_sdhi_rspend_bit;
     c.ra8_fake_mmio_set_poll_hook(covRspendHook);
 }
 
@@ -48,8 +48,8 @@ fn covPrep() void {
 }
 
 fn covCardUp() !void {
-    try covHookArm(k_cov_sdhi_inst);
-    const cfg: c.Ra8SdcardCfg = .{ .instance = k_cov_sdhi_inst };
+    try covHookArm(cov_sdhi_inst);
+    const cfg: c.Ra8SdcardCfg = .{ .instance = cov_sdhi_inst };
     const err = c.ra8_sdcard_init(&cfg);
     covHookDisarm();
     try std.testing.expectEqual(c.k_ra8_ok, err);
@@ -69,7 +69,7 @@ test "sdhi_read forwards to card driver" {
     var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
 
-    var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(k_sdhi_cov_fill_write);
+    var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(sdhi_cov_fill_write);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_read(&bd, 0, 1, &buf));
 }
 
@@ -78,7 +78,7 @@ test "sdhi_write forwards to card driver" {
     var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
 
-    var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(k_sdhi_cov_fill_readback);
+    var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(sdhi_cov_fill_readback);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_write(&bd, 0, 1, &buf));
 }
 
@@ -97,14 +97,14 @@ test "sdhi_get_caps success snapshot" {
 
     var blocks: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdcard_get_capacity(&blocks));
-    try std.testing.expectEqual(k_cov_sdhi_expect_blocks, blocks);
+    try std.testing.expectEqual(cov_sdhi_expect_blocks, blocks);
 
     var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
 
     var caps: c.Ra8IoBlockdevCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
-    try std.testing.expectEqual(k_cov_sdhi_expect_blocks, caps.block_count);
+    try std.testing.expectEqual(cov_sdhi_expect_blocks, caps.block_count);
     try std.testing.expectEqual(@as(u32, 1), caps.erase_unit_blocks);
     try std.testing.expectEqual(@as(u32, c.k_ra8_io_block_size_bytes), caps.program_size_bytes);
     try std.testing.expectEqual(@as(u16, c.k_ra8_io_block_size_bytes), caps.logical_block_bytes);

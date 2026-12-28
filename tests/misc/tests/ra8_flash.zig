@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_flash.c`.
+//! Unit tests for `ra8_flash`.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 const soc = @import("ra8_regs");
 
-const k_flash_cfg_mrefreq_mhz: u8 = 0xFF;
-const k_flash_stamp_mrcps: u8 = 0x21;
-const k_flash_stamp_mrcps2: u8 = 0xFF;
+const flash_cfg_mrefreq_mhz: u8 = 0xFF;
+const flash_stamp_mrcps: u8 = 0x21;
+const flash_stamp_mrcps2: u8 = 0xFF;
 
 test "flash init happy" {
     c.ra8_fake_mmap_reset();
@@ -40,7 +40,7 @@ test "flash init bad mrcfreq" {
 test "flash init bad mrefreq" {
     c.ra8_fake_mmap_reset();
     var cfg = c.make_cfg();
-    cfg.mrefreq_mhz = k_flash_cfg_mrefreq_mhz;
+    cfg.mrefreq_mhz = flash_cfg_mrefreq_mhz;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_init(&cfg));
 }
 
@@ -91,13 +91,13 @@ test "flash get_extended_status" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_flash_get_extended_status(null));
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = k_flash_stamp_mrcps;
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = flash_stamp_mrcps;
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mastat)).* = @intCast(soc.flash.k_ra8_mastat_mask_cmdlk);
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrezs)).* = @intCast(soc.flash.k_ra8_mrezs_mask_whukzf);
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mcmdr)).* = @intCast(soc.flash.k_ra8_mcmdr_mask_cmd_progress);
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = @intCast(soc.flash.k_ra8_mstatr_mask_mrdy);
 
-    var s = std.mem.zeroes(c.Ra8FlashStatusExt);
+    var s: c.Ra8FlashStatusExt = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_get_extended_status(&s));
     try std.testing.expectEqual(@as(u8, 0x21), s.mrcps);
     try std.testing.expectEqual(@as(u8, @intCast(soc.flash.k_ra8_mastat_mask_cmdlk)), s.mastat);
@@ -113,7 +113,7 @@ test "flash clear_status paths" {
         c.ra8_flash_clear_status(@intCast(soc.flash.k_ra8_mrcps_mask_prgbsyc)),
     );
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = k_flash_stamp_mrcps2;
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = flash_stamp_mrcps2;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_clear_status(@intCast(soc.flash.k_ra8_mrcps_mask_errors)));
     try std.testing.expectEqual(
         @as(u8, @intCast(soc.flash.k_ra8_mrcps_mask_errors)),

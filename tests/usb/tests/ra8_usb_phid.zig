@@ -10,27 +10,27 @@ const c = @import("usb_api");
 const soc = @import("ra8_regs");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
-const k_t_bmreq_class_out: u8 = 0x21;
-const k_t_bmreq_class_in: u8 = 0xA1;
-const k_t_bmreq_std_in: u8 = 0x80;
-const k_t_breq_unknown: u8 = 0xFF;
-const k_t_idle_duration: u16 = 0x0A;
-const k_t_wvalue_dev_desc: u16 = 0x0100;
-const k_t_wlength_dev_desc: u16 = 18;
+const t_bmreq_class_out: u8 = 0x21;
+const t_bmreq_class_in: u8 = 0xA1;
+const t_bmreq_std_in: u8 = 0x80;
+const t_breq_unknown: u8 = 0xFF;
+const t_idle_duration: u16 = 0x0A;
+const t_wvalue_dev_desc: u16 = 0x0100;
+const t_wlength_dev_desc: u16 = 18;
 
-const k_t_report_b0: u8 = 0xAA;
-const k_t_report_b1: u8 = 0xBB;
-const k_t_report_b2: u8 = 0xCC;
+const t_report_b0: u8 = 0xAA;
+const t_report_b1: u8 = 0xBB;
+const t_report_b2: u8 = 0xCC;
 
-const k_test_phid_speed_bad: u8 = 9;
-const k_test_phid_iface_in: u8 = 0xA1;
-const k_test_phid_iface_out: u8 = 0x21;
-const k_test_phid_bm_bogus: u8 = 0x80;
-const k_test_phid_breq_unknown: u8 = 0x77;
-const k_test_phid_send_len_zero: u16 = 0;
-const k_test_phid_send_len_some: u16 = 4;
+const test_phid_speed_bad: u8 = 9;
+const test_phid_iface_in: u8 = 0xA1;
+const test_phid_iface_out: u8 = 0x21;
+const test_phid_bm_bogus: u8 = 0x80;
+const test_phid_breq_unknown: u8 = 0x77;
+const test_phid_send_len_zero: u16 = 0;
+const test_phid_send_len_some: u16 = 4;
 
-const s_sample_report_desc = [_]u8{
+const sample_report_desc = [_]u8{
     0x05, 0x01,
     0x09, 0x02,
     0xA1, 0x01,
@@ -39,22 +39,22 @@ const s_sample_report_desc = [_]u8{
     0xC0, 0xC0,
 };
 
-const s_sample_hid_desc = [_]u8{
+const sample_hid_desc = [_]u8{
     0x09, 0x21, 0x11, 0x01, 0x00, 0x01, 0x22, 0x34, 0x00,
 };
 
-const s_dummy_desc_a: [8]u8 = @splat(0);
-const s_dummy_desc_b: [8]u8 = @splat(0);
+const dummy_desc_a: [8]u8 = @splat(0);
+const dummy_desc_b: [8]u8 = @splat(0);
 
-var s_setup_cb_calls: i32 = 0;
-var s_setup_cb_last_breq: u8 = 0;
-var s_setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
+var setup_cb_calls: i32 = 0;
+var setup_cb_last_breq: u8 = 0;
+var setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
 
 fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
-    s_setup_cb_calls += 1;
-    s_setup_cb_last_breq = setup.?.*.b_request;
-    return s_setup_cb_return_code;
+    setup_cb_calls += 1;
+    setup_cb_last_breq = setup.?.*.b_request;
+    return setup_cb_return_code;
 }
 
 fn prep() void {
@@ -62,9 +62,9 @@ fn prep() void {
     c.ra8_fake_mmio_reset();
     _ = c.ra8_mstp_init();
     _ = usb_ext.ra8_usb_phid_close();
-    s_setup_cb_calls = 0;
-    s_setup_cb_last_breq = 0;
-    s_setup_cb_return_code = c.k_ra8_ok;
+    setup_cb_calls = 0;
+    setup_cb_last_breq = 0;
+    setup_cb_return_code = c.k_ra8_ok;
 }
 
 test "ra8_usb_phid_init succeeds on FS" {
@@ -81,7 +81,7 @@ test "ra8_usb_phid_init seeds protocol=report and idle=0" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_hs));
 
-    var idle: u8 = k_t_breq_unknown;
+    var idle: u8 = t_breq_unknown;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_get_idle(&idle));
     try std.testing.expectEqual(@as(u8, 0), idle);
 
@@ -109,16 +109,16 @@ test "PHID API rejects calls before init" {
     var got: u16 = 0;
     var idle: u8 = 0;
     var proto: usb_ext.Ra8UsbPhidProtocolSelect = usb_ext.k_ra8_phid_proto_report;
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
+    var setup: c.Ra8UsbSetup = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_phid_close());
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
         usb_ext.ra8_usb_phid_set_descriptors(
-            &s_sample_report_desc,
-            @intCast(s_sample_report_desc.len),
-            &s_sample_hid_desc,
-            @intCast(s_sample_hid_desc.len),
+            &sample_report_desc,
+            @intCast(sample_report_desc.len),
+            &sample_hid_desc,
+            @intCast(sample_hid_desc.len),
         ),
     );
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_phid_send_report(0, &buf, 4));
@@ -136,19 +136,19 @@ test "ra8_usb_phid_set_descriptors stores pointers + lengths" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         usb_ext.ra8_usb_phid_set_descriptors(
-            &s_sample_report_desc,
-            @intCast(s_sample_report_desc.len),
-            &s_sample_hid_desc,
-            @intCast(s_sample_hid_desc.len),
+            &sample_report_desc,
+            @intCast(sample_report_desc.len),
+            &sample_hid_desc,
+            @intCast(sample_hid_desc.len),
         ),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
         usb_ext.ra8_usb_phid_set_descriptors(
-            &s_sample_report_desc,
-            @intCast(s_sample_report_desc.len),
-            &s_sample_hid_desc,
-            @intCast(s_sample_hid_desc.len),
+            &sample_report_desc,
+            @intCast(sample_report_desc.len),
+            &sample_hid_desc,
+            @intCast(sample_hid_desc.len),
         ),
     );
 }
@@ -161,35 +161,35 @@ test "ra8_usb_phid_set_descriptors rejects null / zero len" {
         c.k_ra8_err_null_ptr,
         usb_ext.ra8_usb_phid_set_descriptors(
             null,
-            @intCast(s_sample_report_desc.len),
-            &s_sample_hid_desc,
-            @intCast(s_sample_hid_desc.len),
+            @intCast(sample_report_desc.len),
+            &sample_hid_desc,
+            @intCast(sample_hid_desc.len),
         ),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         usb_ext.ra8_usb_phid_set_descriptors(
-            &s_sample_report_desc,
-            @intCast(s_sample_report_desc.len),
+            &sample_report_desc,
+            @intCast(sample_report_desc.len),
             null,
-            @intCast(s_sample_hid_desc.len),
+            @intCast(sample_hid_desc.len),
         ),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         usb_ext.ra8_usb_phid_set_descriptors(
-            &s_sample_report_desc,
+            &sample_report_desc,
             0,
-            &s_sample_hid_desc,
-            @intCast(s_sample_hid_desc.len),
+            &sample_hid_desc,
+            @intCast(sample_hid_desc.len),
         ),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         usb_ext.ra8_usb_phid_set_descriptors(
-            &s_sample_report_desc,
-            @intCast(s_sample_report_desc.len),
-            &s_sample_hid_desc,
+            &sample_report_desc,
+            @intCast(sample_report_desc.len),
+            &sample_hid_desc,
             0,
         ),
     );
@@ -214,7 +214,7 @@ test "ra8_usb_phid_send_report prepends report ID when non-zero" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
 
-    var payload = [3]u8{ k_t_report_b0, k_t_report_b1, k_t_report_b2 };
+    var payload = [3]u8{ t_report_b0, t_report_b1, t_report_b2 };
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_send_report(2, &payload, 3));
 
     var big: [8]u8 = @splat(0);
@@ -226,7 +226,7 @@ test "ra8_usb_phid_send_report propagates report-ID queue timeout" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.CFIFOCTR));
 
-    const payload = [1]u8{k_t_report_b0};
+    const payload = [1]u8{t_report_b0};
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, usb_ext.ra8_usb_phid_send_report(1, &payload, 1));
 }
 
@@ -247,16 +247,16 @@ test "ra8_usb_phid_attach_setup_handler stores callback" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_attach_setup_handler(testSetupCb, null));
 
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_class_out;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_class_out;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_set_idle);
-    setup.w_value = k_t_idle_duration << 8;
+    setup.w_value = t_idle_duration << 8;
     setup.w_index = 0;
     setup.w_length = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));
-    try std.testing.expectEqual(@as(i32, 1), s_setup_cb_calls);
-    try std.testing.expectEqual(@as(u8, @intCast(usb_ext.k_ra8_phid_req_set_idle)), s_setup_cb_last_breq);
+    try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
+    try std.testing.expectEqual(@as(u8, @intCast(usb_ext.k_ra8_phid_req_set_idle)), setup_cb_last_breq);
 
     var idle: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_get_idle(&idle));
@@ -264,15 +264,15 @@ test "ra8_usb_phid_attach_setup_handler stores callback" {
 
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_attach_setup_handler(null, null));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));
-    try std.testing.expectEqual(@as(i32, 1), s_setup_cb_calls);
+    try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
 }
 
 test "ra8_usb_phid_handle_setup updates protocol shadow" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_class_out;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_class_out;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_set_protocol);
     setup.w_value = @intCast(usb_ext.k_ra8_phid_proto_boot);
     setup.w_index = 0;
@@ -293,16 +293,16 @@ test "ra8_usb_phid_handle_setup rejects non-class SETUPs and NULL" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_std_in;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_std_in;
     setup.b_request = 0x06;
-    setup.w_value = k_t_wvalue_dev_desc;
+    setup.w_value = t_wvalue_dev_desc;
     setup.w_index = 0;
-    setup.w_length = k_t_wlength_dev_desc;
+    setup.w_length = t_wlength_dev_desc;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_phid_handle_setup(&setup));
 
-    setup.bm_request_type = k_t_bmreq_class_out;
-    setup.b_request = k_t_breq_unknown;
+    setup.bm_request_type = t_bmreq_class_out;
+    setup.b_request = t_breq_unknown;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_phid_handle_setup(&setup));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_phid_handle_setup(null));
@@ -312,8 +312,8 @@ test "ra8_usb_phid_handle_setup ACKs GET_REPORT" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
 
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_class_in;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_get_report);
     setup.w_value = @as(u16, @intCast(usb_ext.k_ra8_phid_report_type_input)) << 8;
     setup.w_index = 0;
@@ -330,15 +330,15 @@ test "ra8_usb_phid_handle_setup stalls EP0 when callback returns error" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_attach_setup_handler(testSetupCb, null));
 
-    s_setup_cb_return_code = c.k_ra8_err_not_supported;
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_t_bmreq_class_in;
+    setup_cb_return_code = c.k_ra8_err_not_supported;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = t_bmreq_class_in;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_get_report);
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 8;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));
-    try std.testing.expectEqual(@as(i32, 1), s_setup_cb_calls);
+    try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
 }
 
 fn phidMcdcInit() !void {
@@ -347,7 +347,7 @@ fn phidMcdcInit() !void {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_hs));
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_init(k_test_phid_speed_bad));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_init(test_phid_speed_bad));
 
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
@@ -355,28 +355,28 @@ fn phidMcdcInit() !void {
 
 fn phidMcdcSendReport() !void {
     var buf: [8]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_phid_send_report(0, null, k_test_phid_send_len_some));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_send_report(0, &buf, k_test_phid_send_len_zero));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_send_report(0, null, k_test_phid_send_len_zero));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_phid_send_report(0, null, test_phid_send_len_some));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_send_report(0, &buf, test_phid_send_len_zero));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_send_report(0, null, test_phid_send_len_zero));
 
-    const d_v2 = usb_ext.ra8_usb_phid_send_report(1, &buf, k_test_phid_send_len_zero);
+    const d_v2 = usb_ext.ra8_usb_phid_send_report(1, &buf, test_phid_send_len_zero);
     try std.testing.expect(d_v2 != c.k_ra8_err_invalid_arg);
-    const d_v3 = usb_ext.ra8_usb_phid_send_report(0, &buf, k_test_phid_send_len_some);
+    const d_v3 = usb_ext.ra8_usb_phid_send_report(0, &buf, test_phid_send_len_some);
     try std.testing.expect(d_v3 != c.k_ra8_err_invalid_arg);
 }
 
 fn phidMcdcHandleSetup() !void {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_attach_setup_handler(testSetupCb, null));
-    var setup = std.mem.zeroes(c.Ra8UsbSetup);
-    setup.bm_request_type = k_test_phid_iface_in;
+    var setup: c.Ra8UsbSetup = .{};
+    setup.bm_request_type = test_phid_iface_in;
     setup.b_request = @intCast(usb_ext.k_ra8_phid_req_get_report);
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));
-    setup.bm_request_type = k_test_phid_iface_out;
+    setup.bm_request_type = test_phid_iface_out;
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));
-    setup.bm_request_type = k_test_phid_bm_bogus;
+    setup.bm_request_type = test_phid_bm_bogus;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_phid_handle_setup(&setup));
 
-    setup.bm_request_type = k_test_phid_iface_in;
+    setup.bm_request_type = test_phid_iface_in;
     const requests = [_]u8{
         @intCast(usb_ext.k_ra8_phid_req_get_report),
         @intCast(usb_ext.k_ra8_phid_req_set_report),
@@ -389,16 +389,16 @@ fn phidMcdcHandleSetup() !void {
         setup.b_request = req;
         try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_handle_setup(&setup));
     }
-    setup.b_request = k_test_phid_breq_unknown;
+    setup.b_request = test_phid_breq_unknown;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_phid_handle_setup(&setup));
 }
 
 test "phid MC/DC: init/desc/send_report/handle_setup compound decisions" {
     try phidMcdcInit();
 
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_set_descriptors(&s_dummy_desc_a, 8, &s_dummy_desc_b, 8));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_set_descriptors(&s_dummy_desc_a, 0, &s_dummy_desc_b, 8));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_set_descriptors(&s_dummy_desc_a, 8, &s_dummy_desc_b, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_phid_set_descriptors(&dummy_desc_a, 8, &dummy_desc_b, 8));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_set_descriptors(&dummy_desc_a, 0, &dummy_desc_b, 8));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_phid_set_descriptors(&dummy_desc_a, 8, &dummy_desc_b, 0));
 
     try phidMcdcSendReport();
     try phidMcdcHandleSetup();

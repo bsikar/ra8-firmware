@@ -2,12 +2,12 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: LVD / PVD VCC-monitor bring-up (pure logic).
-//! Mirrors examples/ek_ra8d2/lvd_monitor_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/lvd_monitor_demo/src/main.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_t_lvd_prcr_unlock: u16 = 0xA508;
+const t_lvd_prcr_unlock: u16 = 0xA508;
 
 fn computeOk(above: bool, crossed: bool) u8 {
     return if (above and !crossed) 1 else 0;
@@ -47,7 +47,7 @@ test "lvd_monitor_demo: decode MON/DET from PVD1SR" {
 // PRCR unlock word carries the 0xA5 key + PRC3 bit.
 test "lvd_monitor_demo: PRCR unlock = key | PRC3 (0xA508)" {
     const composed: u16 = @intCast(c.k_ra8_prcr_key | c.k_ra8_prcr_grp3_pvd);
-    try std.testing.expectEqual(k_t_lvd_prcr_unlock, composed);
+    try std.testing.expectEqual(t_lvd_prcr_unlock, composed);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_prcr_key)), composed & 0xFF00);
     try std.testing.expect((composed & @as(u16, @intCast(c.k_ra8_prcr_grp3_pvd))) != 0);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_prcr_key)), @as(u16, @intCast(c.k_ra8_prcr_lock_all)));

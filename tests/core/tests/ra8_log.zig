@@ -4,36 +4,36 @@
 const std = @import("std");
 const c = @import("core_if_api");
 
-const k_log_val_small_signed: i32 = 42;
-const k_log_val_single_digit: u32 = 7;
-const k_log_val_positive_decimal: i32 = 12345;
-const k_log_val_hex_small: u32 = 0x1234;
-const k_log_val_hex_mid: u32 = 0x5678;
-const k_log_err_code_unknown: u16 = 0xFFFF;
+const log_val_small_signed: i32 = 42;
+const log_val_single_digit: u32 = 7;
+const log_val_positive_decimal: i32 = 12345;
+const log_val_hex_small: u32 = 0x1234;
+const log_val_hex_mid: u32 = 0x5678;
+const log_err_code_unknown: u16 = 0xFFFF;
 
-const k_log_val_mid_decimal: u32 = 1234567;
-const k_log_val_hex_full: u32 = 0xDEADBEEF;
-const k_log_val_u32_max: u32 = 0xFFFFFFFF;
-const k_log_all_ones: u32 = 0xFFFFFFFF;
-const k_log_val_i32_max: i32 = 2147483647;
+const log_val_mid_decimal: u32 = 1234567;
+const log_val_hex_full: u32 = 0xDEADBEEF;
+const log_val_u32_max: u32 = 0xFFFFFFFF;
+const log_all_ones: u32 = 0xFFFFFFFF;
+const log_val_i32_max: i32 = 2147483647;
 
-const k_test_itm_stim0: usize = 0xE0000000;
-const k_test_itm_tcr: usize = 0xE0000E80;
-const k_test_itm_tenr: usize = 0xE0000E00;
+const test_itm_stim0: usize = 0xE0000000;
+const test_itm_tcr: usize = 0xE0000E80;
+const test_itm_tenr: usize = 0xE0000E00;
 
-const k_log_sink_cap: usize = 128;
+const log_sink_cap: usize = 128;
 
 const LogCapture = struct {
-    text: [k_log_sink_cap]u8 = @splat(0),
+    text: [log_sink_cap]u8 = @splat(0),
     len: u32 = 0,
     dropped: u32 = 0,
 };
 
-var s_log_capture: LogCapture = .{};
+var log_capture: LogCapture = .{};
 
-fn internalCaptureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn captureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     const cap: *LogCapture = @ptrCast(@alignCast(ctx.?));
-    if (cap.len >= k_log_sink_cap - 1) {
+    if (cap.len >= log_sink_cap - 1) {
         cap.dropped += 1;
         return;
     }
@@ -42,19 +42,19 @@ fn internalCaptureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     cap.text[cap.len] = 0;
 }
 
-fn internalCaptureReset() void {
-    s_log_capture = .{};
+fn captureReset() void {
+    log_capture = .{};
 }
 
-fn internalExpectCapture(expected: []const u8) !void {
-    try std.testing.expectEqual(@as(u32, 0), s_log_capture.dropped);
-    try std.testing.expectEqualStrings(expected, s_log_capture.text[0..s_log_capture.len]);
+fn expectCapture(expected: []const u8) !void {
+    try std.testing.expectEqual(@as(u32, 0), log_capture.dropped);
+    try std.testing.expectEqualStrings(expected, log_capture.text[0..log_capture.len]);
 }
 
-fn internalItmArm() void {
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tcr)).* = 0x00000001;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tenr)).* = 0x00000001;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_stim0)).* = k_log_all_ones;
+fn itmArm() void {
+    @as(*volatile u32, @ptrFromInt(test_itm_tcr)).* = 0x00000001;
+    @as(*volatile u32, @ptrFromInt(test_itm_tenr)).* = 0x00000001;
+    @as(*volatile u32, @ptrFromInt(test_itm_stim0)).* = log_all_ones;
 }
 
 const TestErrEntry = struct {
@@ -62,7 +62,7 @@ const TestErrEntry = struct {
     text: []const u8,
 };
 
-const s_all_err_codes = [_]TestErrEntry{
+const all_err_codes = [_]TestErrEntry{
     .{ .code = c.k_ra8_ok, .text = "ok" },
     .{ .code = c.k_ra8_fail, .text = "fail" },
     .{ .code = c.k_ra8_err_no_mem, .text = "no_mem" },
@@ -141,10 +141,10 @@ test "ra8_log with companion value at every level" {
     c.ra8_fake_mmap_reset();
     c.ra8_log_init();
 
-    c.ra8_log_emit_error_val("TAG", "value", k_log_val_hex_small);
-    c.ra8_log_emit_warn_val("TAG", "value", k_log_val_hex_mid);
-    c.ra8_log_emit_info_val("TAG", "value", k_log_val_hex_full);
-    c.ra8_log_emit_debug_val("TAG", "value", -k_log_val_small_signed);
+    c.ra8_log_emit_error_val("TAG", "value", log_val_hex_small);
+    c.ra8_log_emit_warn_val("TAG", "value", log_val_hex_mid);
+    c.ra8_log_emit_info_val("TAG", "value", log_val_hex_full);
+    c.ra8_log_emit_debug_val("TAG", "value", -log_val_small_signed);
 }
 
 test "ra8_log value edge cases" {
@@ -152,10 +152,10 @@ test "ra8_log value edge cases" {
     c.ra8_log_init();
 
     c.ra8_log_emit_info_val("ZERO", "v", 0);
-    c.ra8_log_emit_info_val("MAX", "v", k_log_val_u32_max);
+    c.ra8_log_emit_info_val("MAX", "v", log_val_u32_max);
     c.ra8_log_emit_debug_val("NEG", "v", -1);
-    c.ra8_log_emit_debug_val("MIN", "v", -k_log_val_i32_max - 1);
-    c.ra8_log_emit_debug_val("POS", "v", k_log_val_positive_decimal);
+    c.ra8_log_emit_debug_val("MIN", "v", -log_val_i32_max - 1);
+    c.ra8_log_emit_debug_val("POS", "v", log_val_positive_decimal);
 }
 
 test "ra8_log_*_val macros through public header" {
@@ -182,7 +182,7 @@ test "ra8_log many calls do not crash" {
 
 test "ra8_log plain writes walk the ITM path when armed" {
     c.ra8_fake_mmap_reset();
-    internalItmArm();
+    itmArm();
     c.ra8_log_emit_error("RDY", "error msg");
     c.ra8_log_emit_warn("RDY", "warn msg");
     c.ra8_log_emit_info("RDY", "info msg");
@@ -191,50 +191,50 @@ test "ra8_log plain writes walk the ITM path when armed" {
 
 test "ra8_log unsigned-value writes walk the ITM path when armed" {
     c.ra8_fake_mmap_reset();
-    internalItmArm();
+    itmArm();
     c.ra8_log_emit_info_val("RDY", "zero", 0);
-    c.ra8_log_emit_info_val("RDY", "big", k_log_all_ones);
-    c.ra8_log_emit_error_val("RDY", "mid", k_log_val_mid_decimal);
-    c.ra8_log_emit_warn_val("RDY", "small", k_log_val_single_digit);
+    c.ra8_log_emit_info_val("RDY", "big", log_all_ones);
+    c.ra8_log_emit_error_val("RDY", "mid", log_val_mid_decimal);
+    c.ra8_log_emit_warn_val("RDY", "small", log_val_single_digit);
 }
 
 test "ra8_log signed-value writes walk the ITM path when armed" {
     c.ra8_fake_mmap_reset();
-    internalItmArm();
-    c.ra8_log_emit_debug_val("RDY", "neg", -k_log_val_small_signed);
-    c.ra8_log_emit_debug_val("RDY", "pos", k_log_val_small_signed);
-    c.ra8_log_emit_debug_val("RDY", "min", -k_log_val_i32_max - 1);
-    c.ra8_log_emit_debug_val("RDY", "max", k_log_val_i32_max);
+    itmArm();
+    c.ra8_log_emit_debug_val("RDY", "neg", -log_val_small_signed);
+    c.ra8_log_emit_debug_val("RDY", "pos", log_val_small_signed);
+    c.ra8_log_emit_debug_val("RDY", "min", -log_val_i32_max - 1);
+    c.ra8_log_emit_debug_val("RDY", "max", log_val_i32_max);
     c.ra8_log_emit_debug_val("RDY", "zero", 0);
 }
 
 test "ra8_log bails out when TCR.ITMENA is clear" {
     c.ra8_fake_mmap_reset();
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tcr)).* = 0x00000000;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tenr)).* = 0x00000001;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_stim0)).* = k_log_all_ones;
+    @as(*volatile u32, @ptrFromInt(test_itm_tcr)).* = 0x00000000;
+    @as(*volatile u32, @ptrFromInt(test_itm_tenr)).* = 0x00000001;
+    @as(*volatile u32, @ptrFromInt(test_itm_stim0)).* = log_all_ones;
     c.ra8_log_emit_info("OFF", "should drop");
 }
 
 test "ra8_log bails out when TENR port 0 is clear" {
     c.ra8_fake_mmap_reset();
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tcr)).* = 0x00000001;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tenr)).* = 0x00000000;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_stim0)).* = k_log_all_ones;
+    @as(*volatile u32, @ptrFromInt(test_itm_tcr)).* = 0x00000001;
+    @as(*volatile u32, @ptrFromInt(test_itm_tenr)).* = 0x00000000;
+    @as(*volatile u32, @ptrFromInt(test_itm_stim0)).* = log_all_ones;
     c.ra8_log_emit_info("OFF", "should drop");
 }
 
 test "ra8_log drops byte when STIM0 is zero for the full poll" {
     c.ra8_fake_mmap_reset();
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tcr)).* = 0x00000001;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_tenr)).* = 0x00000001;
-    @as(*volatile u32, @ptrFromInt(k_test_itm_stim0)).* = 0x00000000;
+    @as(*volatile u32, @ptrFromInt(test_itm_tcr)).* = 0x00000001;
+    @as(*volatile u32, @ptrFromInt(test_itm_tenr)).* = 0x00000001;
+    @as(*volatile u32, @ptrFromInt(test_itm_stim0)).* = 0x00000000;
     c.ra8_log_emit_info("FULL", "should drop");
 }
 
 test "ra8_err_to_str covers every enum value" {
     c.ra8_fake_mmap_reset();
-    for (s_all_err_codes) |entry| {
+    for (all_err_codes) |entry| {
         const actual_ptr = c.ra8_err_to_str(entry.code);
         const actual = std.mem.sliceTo(actual_ptr, 0);
         try std.testing.expectEqualStrings(entry.text, actual);
@@ -243,55 +243,55 @@ test "ra8_err_to_str covers every enum value" {
 
 test "ra8_err_to_str returns 'unknown' for out-of-enum value" {
     c.ra8_fake_mmap_reset();
-    const s_ptr = c.ra8_err_to_str(@as(c.Ra8Err, k_log_err_code_unknown));
-    const s = std.mem.sliceTo(s_ptr, 0);
+    const ptr = c.ra8_err_to_str(@as(c.Ra8Err, log_err_code_unknown));
+    const s = std.mem.sliceTo(ptr, 0);
     try std.testing.expectEqualStrings("unknown", s);
 }
 
 test "ra8_log put_u32 MC/DC: value!=0 && i<max_digits" {
     c.ra8_fake_mmap_reset();
-    internalItmArm();
+    itmArm();
     c.ra8_log_init();
 
     c.ra8_log_emit_info_val("V1", "zero", 0);
     c.ra8_log_emit_info_val("V2", "one", 1);
-    c.ra8_log_emit_info_val("V3", "max", k_log_val_u32_max);
+    c.ra8_log_emit_info_val("V3", "max", log_val_u32_max);
 }
 
 test "ra8_log renders signed-value lines byte-for-byte into a sink" {
     c.ra8_fake_mmap_reset();
-    c.ra8_log_set_byte_sink(internalCaptureByte, &s_log_capture);
+    c.ra8_log_set_byte_sink(captureByte, &log_capture);
     defer c.ra8_log_set_byte_sink(null, null);
     c.ra8_log_init();
 
-    internalCaptureReset();
-    c.ra8_log_emit_debug_val("SINK", "delta", -k_log_val_small_signed);
-    try internalExpectCapture("[SINK] DEBUG: delta=-42\r\n");
+    captureReset();
+    c.ra8_log_emit_debug_val("SINK", "delta", -log_val_small_signed);
+    try expectCapture("[SINK] DEBUG: delta=-42\r\n");
 
-    internalCaptureReset();
-    c.ra8_log_emit_debug_val("SINK", "delta", k_log_val_small_signed);
-    try internalExpectCapture("[SINK] DEBUG: delta=42\r\n");
+    captureReset();
+    c.ra8_log_emit_debug_val("SINK", "delta", log_val_small_signed);
+    try expectCapture("[SINK] DEBUG: delta=42\r\n");
 
-    internalCaptureReset();
+    captureReset();
     c.ra8_log_emit_debug_val("SINK", "delta", 0);
-    try internalExpectCapture("[SINK] DEBUG: delta=0\r\n");
+    try expectCapture("[SINK] DEBUG: delta=0\r\n");
 
-    internalCaptureReset();
-    c.ra8_log_emit_debug_val("SINK", "edge", -k_log_val_i32_max - 1);
-    try internalExpectCapture("[SINK] DEBUG: edge=-2147483648\r\n");
+    captureReset();
+    c.ra8_log_emit_debug_val("SINK", "edge", -log_val_i32_max - 1);
+    try expectCapture("[SINK] DEBUG: edge=-2147483648\r\n");
 
-    internalCaptureReset();
-    c.ra8_log_emit_debug_val("SINK", "edge", k_log_val_i32_max);
-    try internalExpectCapture("[SINK] DEBUG: edge=2147483647\r\n");
+    captureReset();
+    c.ra8_log_emit_debug_val("SINK", "edge", log_val_i32_max);
+    try expectCapture("[SINK] DEBUG: edge=2147483647\r\n");
 
-    internalCaptureReset();
+    captureReset();
     c.ra8_log_emit_info_val("SINK", "count", 0);
-    try internalExpectCapture("[SINK] INFO: count=0\r\n");
+    try expectCapture("[SINK] INFO: count=0\r\n");
 
     // Removing the sink must silence the hosted backend completely.
     c.ra8_log_set_byte_sink(null, null);
-    internalCaptureReset();
-    c.ra8_log_emit_debug_val("SINK", "delta", -k_log_val_small_signed);
-    try std.testing.expectEqual(@as(u32, 0), s_log_capture.len);
-    try std.testing.expectEqual(@as(u32, 0), s_log_capture.dropped);
+    captureReset();
+    c.ra8_log_emit_debug_val("SINK", "delta", -log_val_small_signed);
+    try std.testing.expectEqual(@as(u32, 0), log_capture.len);
+    try std.testing.expectEqual(@as(u32, 0), log_capture.dropped);
 }

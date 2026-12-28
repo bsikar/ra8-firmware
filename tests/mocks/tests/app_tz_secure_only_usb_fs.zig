@@ -7,17 +7,17 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_test_tzso_ep_bulk_out: u8 = 0x02;
-const k_test_tzso_ep_bulk_in: u8 = 0x81;
-const k_test_tzso_ep_intr_in: u8 = 0x83;
-const k_test_tzso_max_packet: u16 = 64;
-const k_test_tzso_intr_packet: u16 = 8;
-const k_test_tzso_echo_payload: u16 = 8;
+const test_tzso_ep_bulk_out: u8 = 0x02;
+const test_tzso_ep_bulk_in: u8 = 0x81;
+const test_tzso_ep_intr_in: u8 = 0x83;
+const test_tzso_max_packet: u16 = 64;
+const test_tzso_intr_packet: u16 = 8;
+const test_tzso_echo_payload: u16 = 8;
 
-const k_test_tzso_pin_vbus: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_7);
-const k_test_tzso_pin_vbusen: c.Ra8PortPin = (@as(u16, c.k_ra8_port_5) << 8) | @as(u16, c.k_ra8_pin_0);
-const k_test_tzso_pin_dp: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
-const k_test_tzso_pin_dm: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
+const test_tzso_pin_vbus: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_7);
+const test_tzso_pin_vbusen: c.Ra8PortPin = (@as(u16, c.k_ra8_port_5) << 8) | @as(u16, c.k_ra8_pin_0);
+const test_tzso_pin_dp: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
+const test_tzso_pin_dm: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -28,18 +28,18 @@ fn resetWorld() void {
 // MC/DC: Vector 1 (all four PFS routes succeed).
 test "tz_secure_only_usb_fs: PFS routes VBUS/VBUSEN/D+/D-" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_tzso_pin_vbus, c.k_ra8_psel_usb_fs, "test.vbus"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_tzso_pin_vbusen, c.k_ra8_psel_usb_fs, "test.vbusen"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_tzso_pin_dp, c.k_ra8_psel_usb_fs, "test.dp"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_tzso_pin_dm, c.k_ra8_psel_usb_fs, "test.dm"));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tzso_pin_vbus, c.k_ra8_psel_usb_fs, "test.vbus"));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tzso_pin_vbusen, c.k_ra8_psel_usb_fs, "test.vbusen"));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tzso_pin_dp, c.k_ra8_psel_usb_fs, "test.dp"));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tzso_pin_dm, c.k_ra8_psel_usb_fs, "test.dm"));
 }
 
 // MC/DC: All-ok control vector for main() bring-up chain.
 test "tz_secure_only_usb_fs: full bring-up chain" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_tzso_pin_vbus, c.k_ra8_psel_usb_fs, "test.vbus"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_tzso_pin_dp, c.k_ra8_psel_usb_fs, "test.dp"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(k_test_tzso_pin_dm, c.k_ra8_psel_usb_fs, "test.dm"));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tzso_pin_vbus, c.k_ra8_psel_usb_fs, "test.vbus"));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tzso_pin_dp, c.k_ra8_psel_usb_fs, "test.dp"));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tzso_pin_dm, c.k_ra8_psel_usb_fs, "test.dm"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
@@ -56,28 +56,28 @@ test "tz_secure_only_usb_fs: open notify + bulk-IN + bulk-OUT" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_tzso_ep_intr_in,
+            test_tzso_ep_intr_in,
             c.k_ra8_usb_pal_ep_dir_in,
             c.k_ra8_usb_pal_ep_type_intr,
-            k_test_tzso_intr_packet,
+            test_tzso_intr_packet,
         ),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_tzso_ep_bulk_in,
+            test_tzso_ep_bulk_in,
             c.k_ra8_usb_pal_ep_dir_in,
             c.k_ra8_usb_pal_ep_type_bulk,
-            k_test_tzso_max_packet,
+            test_tzso_max_packet,
         ),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_tzso_ep_bulk_out,
+            test_tzso_ep_bulk_out,
             c.k_ra8_usb_pal_ep_dir_out,
             c.k_ra8_usb_pal_ep_type_bulk,
-            k_test_tzso_max_packet,
+            test_tzso_max_packet,
         ),
     );
 }
@@ -90,14 +90,14 @@ test "tz_secure_only_usb_fs: echo one bulk-IN packet" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_tzso_ep_bulk_in,
+            test_tzso_ep_bulk_in,
             c.k_ra8_usb_pal_ep_dir_in,
             c.k_ra8_usb_pal_ep_type_bulk,
-            k_test_tzso_max_packet,
+            test_tzso_max_packet,
         ),
     );
-    const echo = [k_test_tzso_echo_payload]u8{ 'h', 'e', 'l', 'l', 'o', '!', '\r', '\n' };
-    const err = c.ra8_usb_pal_ep_send(k_test_tzso_ep_bulk_in, &echo, k_test_tzso_echo_payload);
+    const echo = [test_tzso_echo_payload]u8{ 'h', 'e', 'l', 'l', 'o', '!', '\r', '\n' };
+    const err = c.ra8_usb_pal_ep_send(test_tzso_ep_bulk_in, &echo, test_tzso_echo_payload);
     try std.testing.expect(
         err == c.k_ra8_ok or
             err == c.k_ra8_err_no_mem or
@@ -132,12 +132,12 @@ test "tz_secure_only_usb_fs: ep_send rejects NULL data" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_tzso_ep_bulk_in,
+            test_tzso_ep_bulk_in,
             c.k_ra8_usb_pal_ep_dir_in,
             c.k_ra8_usb_pal_ep_type_bulk,
-            k_test_tzso_max_packet,
+            test_tzso_max_packet,
         ),
     );
-    const err = c.ra8_usb_pal_ep_send(k_test_tzso_ep_bulk_in, null, k_test_tzso_echo_payload);
+    const err = c.ra8_usb_pal_ep_send(test_tzso_ep_bulk_in, null, test_tzso_echo_payload);
     try std.testing.expect(err != c.k_ra8_ok);
 }

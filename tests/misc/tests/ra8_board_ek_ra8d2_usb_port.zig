@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_usb_port.c`.
+//! Unit tests for `ra8_board_ek_ra8d2_usb_port`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
-const k_test_usbport_bad_port: c.Ra8BoardUsbPort = 7;
-const k_test_usbport_bad_role: c.Ra8BoardUsbRole = 9;
-const k_test_usbport_psel_off: u5 = 24;
+const test_usbport_bad_port: c.Ra8BoardUsbPort = 7;
+const test_usbport_bad_role: c.Ra8BoardUsbRole = 9;
+const test_usbport_psel_off: u5 = 24;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
@@ -19,7 +19,7 @@ fn resetState() void {
 
 fn pselOf(pin: c.Ra8PortPin) u32 {
     const pfs = soc.pfs.ra8_pfs_pmn(c.RA8_PIN_PORT(pin), c.RA8_PIN_PIN(pin)).?;
-    return (pfs.* & @as(u32, soc.pfs.k_ra8_pfs_mask_psel)) >> k_test_usbport_psel_off;
+    return (pfs.* & @as(u32, soc.pfs.k_ra8_pfs_mask_psel)) >> test_usbport_psel_off;
 }
 
 fn latchHigh(pin: c.Ra8PortPin) bool {
@@ -69,13 +69,13 @@ test "usb_port_init refuses a port or role it does not define" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_board_usb_port_init(c.k_ra8_board_usb_port_fs, k_test_usbport_bad_role),
+        c.ra8_board_usb_port_init(c.k_ra8_board_usb_port_fs, test_usbport_bad_role),
     );
     try std.testing.expectEqual(@as(u32, 0), pselOf(@intCast(c.k_ra8_board_usbfs_pin_dp)));
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_board_usb_port_init(k_test_usbport_bad_port, c.k_ra8_board_usb_role_device),
+        c.ra8_board_usb_port_init(test_usbport_bad_port, c.k_ra8_board_usb_role_device),
     );
     try std.testing.expectEqual(@as(u32, 0), pselOf(@intCast(c.k_ra8_board_usbfs_pin_dp)));
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_jpeg_sw_block.c`.
+//! Fuzz tests for `fuzz_ra8_jpeg_sw_block`.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
@@ -11,7 +11,7 @@ const max_input: usize = 16 * 1024;
 const out_pixels: usize = 16 * 16;
 const out_bytes: usize = out_pixels * 3;
 
-const k_jpeg_prefix = [_]u8{
+const jpeg_prefix = [_]u8{
     0xFF, 0xD8,
     0xFF, 0xDB,
     0x00, 0x43,
@@ -169,27 +169,27 @@ const k_jpeg_prefix = [_]u8{
     0x00, 0x3F,
     0x00,
 };
-const k_jpeg_eoi = [_]u8{ 0xFF, 0xD9 };
+const jpeg_eoi = [_]u8{ 0xFF, 0xD9 };
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_buf: [max_input + k_jpeg_prefix.len + k_jpeg_eoi.len]u8 = undefined;
-var s_out: [out_bytes]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var buf: [max_input + jpeg_prefix.len + jpeg_eoi.len]u8 = undefined;
+var out: [out_bytes]u8 = undefined;
 
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
     var pos: usize = 0;
-    @memcpy(s_buf[pos..][0..k_jpeg_prefix.len], &k_jpeg_prefix);
-    pos += k_jpeg_prefix.len;
-    @memcpy(s_buf[pos..][0..data.len], data);
+    @memcpy(buf[pos..][0..jpeg_prefix.len], &jpeg_prefix);
+    pos += jpeg_prefix.len;
+    @memcpy(buf[pos..][0..data.len], data);
     pos += data.len;
-    @memcpy(s_buf[pos..][0..k_jpeg_eoi.len], &k_jpeg_eoi);
-    pos += k_jpeg_eoi.len;
+    @memcpy(buf[pos..][0..jpeg_eoi.len], &jpeg_eoi);
+    pos += jpeg_eoi.len;
 
     var out_w: u16 = 0;
     var out_h: u16 = 0;
-    _ = c.fw_jpeg_sw_decode(&s_buf, @intCast(pos), &s_out, s_out.len, &out_w, &out_h);
+    _ = c.fw_jpeg_sw_decode(&buf, @intCast(pos), &out, out.len, &out_w, &out_h);
 }
 
 const seed_eob = [_]u8{ 0x00, 0x3F };
@@ -203,7 +203,7 @@ test "jpeg_sw_block handles arbitrary scan data safely" {
 test "fuzz: jpeg_sw_block entropy decoder" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&corpus);

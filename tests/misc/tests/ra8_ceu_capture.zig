@@ -1,34 +1,34 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_ceu_capture.c`.
+//! Unit tests for `ra8_ceu_capture`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 
-const k_ceu_out_height: u16 = 240;
-const k_ceu_h_scale_unity: u16 = 0x800;
-const k_ceu_out_width: u16 = 320;
-const k_ceu_image_area_bytes: u32 = 4096;
-const k_ceu_v_scale_half: u16 = 0x400;
+const ceu_out_height: u16 = 240;
+const ceu_h_scale_unity: u16 = 0x800;
+const ceu_out_width: u16 = 320;
+const ceu_image_area_bytes: u32 = 4096;
+const ceu_v_scale_half: u16 = 0x400;
 
-const k_ceu_probe_cfwcr_b: u32 = 0xCAFEBABE;
-const k_ceu_probe_cfwcr_a: u32 = 0xDEADBEEF;
+const ceu_probe_cfwcr_b: u32 = 0xCAFEBABE;
+const ceu_probe_cfwcr_a: u32 = 0xDEADBEEF;
 
-const k_test_ceu_width: u16 = 1280;
-const k_test_ceu_height: u16 = 720;
-const k_test_ceu_stride: u16 = 2560;
-const k_test_ceu_ints: u32 = soc.ceu.k_ra8_ceu_evt_cpe | soc.ceu.k_ra8_ceu_evt_vd;
+const test_ceu_width: u16 = 1280;
+const test_ceu_height: u16 = 720;
+const test_ceu_stride: u16 = 2560;
+const test_ceu_ints: u32 = soc.ceu.k_ra8_ceu_evt_cpe | soc.ceu.k_ra8_ceu_evt_vd;
 
-const k_test_ceu_buffer_addr: usize = 0x68000040;
-const k_test_ceu_buffer_b: usize = 0x68001000;
-const k_test_ceu_buffer_c: usize = 0x68002000;
-const k_test_ceu_buffer_d: usize = 0x68003000;
-const k_test_ceu_unaligned: usize = 0x68000043;
-const k_test_ceu_dma_src: usize = 0x68010000;
-const k_test_ceu_dma_dst: usize = 0x68020000;
-const k_test_ceu_dma_bytes: u32 = 2048;
+const test_ceu_buffer_addr: usize = 0x68000040;
+const test_ceu_buffer_b: usize = 0x68001000;
+const test_ceu_buffer_c: usize = 0x68002000;
+const test_ceu_buffer_d: usize = 0x68003000;
+const test_ceu_unaligned: usize = 0x68000043;
+const test_ceu_dma_src: usize = 0x68010000;
+const test_ceu_dma_dst: usize = 0x68020000;
+const test_ceu_dma_bytes: u32 = 2048;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -38,14 +38,14 @@ fn prep() void {
 }
 
 fn makeCfg() c.Ra8CeuConfig {
-    var cfg = std.mem.zeroes(c.Ra8CeuConfig);
-    cfg.width_px = k_test_ceu_width;
-    cfg.height_px = k_test_ceu_height;
-    cfg.x_capture_px = k_test_ceu_width;
-    cfg.y_capture_lines = k_test_ceu_height;
-    cfg.dst_stride = k_test_ceu_stride;
+    var cfg: c.Ra8CeuConfig = .{};
+    cfg.width_px = test_ceu_width;
+    cfg.height_px = test_ceu_height;
+    cfg.x_capture_px = test_ceu_width;
+    cfg.y_capture_lines = test_ceu_height;
+    cfg.dst_stride = test_ceu_stride;
     cfg.bytes_per_pixel = 2;
-    cfg.interrupts = k_test_ceu_ints;
+    cfg.interrupts = test_ceu_ints;
     cfg.capture_format = c.k_ra8_ceu_fmt_image_capture;
     cfg.capture_mode = c.k_ra8_ceu_capture_single;
     cfg.data_bus = c.k_ra8_ceu_bus_8_bit;
@@ -70,11 +70,11 @@ test "ceu init happy" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
 
-    try std.testing.expectEqual(@as(u32, k_test_ceu_stride), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_stride), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
     const cmcyr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cmcyr).*;
-    try std.testing.expectEqual(@as(u32, k_test_ceu_width), cmcyr & 0xFFFF);
-    try std.testing.expectEqual(@as(u32, k_test_ceu_height), cmcyr >> 16);
-    try std.testing.expectEqual(k_test_ceu_ints, soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_ceier).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_width), cmcyr & 0xFFFF);
+    try std.testing.expectEqual(@as(u32, test_ceu_height), cmcyr >> 16);
+    try std.testing.expectEqual(test_ceu_ints, soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_ceier).*);
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cflcr).*);
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).*);
     try std.testing.expect((soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdocr).* & soc.ceu.k_ra8_ceu_cdocr_mask_cds) != 0);
@@ -97,7 +97,7 @@ test "ceu init data-enable format" {
     prep();
     var cfg = makeCfg();
     cfg.capture_format = c.k_ra8_ceu_fmt_data_enable;
-    cfg.image_area_size = k_ceu_image_area_bytes;
+    cfg.image_area_size = ceu_image_area_bytes;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
 
     const camcr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_camcr).*;
@@ -149,11 +149,11 @@ test "ceu init scale-down + clip" {
     prep();
     var cfg = makeCfg();
     cfg.scale.h_mantissa = 2;
-    cfg.scale.h_fraction = k_ceu_h_scale_unity;
+    cfg.scale.h_fraction = ceu_h_scale_unity;
     cfg.scale.v_mantissa = 1;
-    cfg.scale.v_fraction = k_ceu_v_scale_half;
-    cfg.scale.h_output_clip = k_ceu_out_width;
-    cfg.scale.v_output_clip = k_ceu_out_height;
+    cfg.scale.v_fraction = ceu_v_scale_half;
+    cfg.scale.h_output_clip = ceu_out_width;
+    cfg.scale.v_output_clip = ceu_out_height;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
     const cflcr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cflcr).*;
     try std.testing.expect((cflcr & soc.ceu.k_ra8_ceu_cflcr_mask_hmant) != 0);
@@ -185,9 +185,9 @@ test "ceu capture_start happy" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_buffer_addr)));
-    try std.testing.expectEqual(@as(u32, k_test_ceu_buffer_addr), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
-    try std.testing.expectEqual(@as(u32, k_test_ceu_buffer_addr), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdacr).*);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_buffer_addr)));
+    try std.testing.expectEqual(@as(u32, test_ceu_buffer_addr), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_buffer_addr), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdacr).*);
     const capsr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capsr).*;
     try std.testing.expect((capsr & soc.ceu.k_ra8_ceu_capsr_mask_ce) != 0);
 }
@@ -199,17 +199,17 @@ test "ceu capture_start null buffer" {
 
 test "ceu capture_start unaligned" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_unaligned)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_unaligned)));
 }
 
 test "ceu capture_start busy" {
     prep();
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = soc.ceu.k_ra8_ceu_cstsr_mask_cpton;
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_buffer_addr)));
+    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_buffer_addr)));
 
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = 0;
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capsr).* = soc.ceu.k_ra8_ceu_capsr_mask_cpkil;
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_buffer_addr)));
+    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_buffer_addr)));
 }
 
 test "ceu capture_start_ex full bundle" {
@@ -217,18 +217,18 @@ test "ceu capture_start_ex full bundle" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
 
-    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
-    bufs.y_top = @ptrFromInt(k_test_ceu_buffer_addr);
-    bufs.c_top = @ptrFromInt(k_test_ceu_buffer_b);
-    bufs.y_bottom = @ptrFromInt(k_test_ceu_buffer_c);
-    bufs.c_bottom = @ptrFromInt(k_test_ceu_buffer_d);
+    var bufs: c.Ra8CeuBuffers = .{};
+    bufs.y_top = @ptrFromInt(test_ceu_buffer_addr);
+    bufs.c_top = @ptrFromInt(test_ceu_buffer_b);
+    bufs.y_bottom = @ptrFromInt(test_ceu_buffer_c);
+    bufs.c_bottom = @ptrFromInt(test_ceu_buffer_d);
     bufs.bundle_size_bytes = 1024;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_start_ex(&bufs));
 
-    try std.testing.expectEqual(@as(u32, k_test_ceu_buffer_addr), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
-    try std.testing.expectEqual(@as(u32, k_test_ceu_buffer_b), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdacr).*);
-    try std.testing.expectEqual(@as(u32, k_test_ceu_buffer_c), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdbyr).*);
-    try std.testing.expectEqual(@as(u32, k_test_ceu_buffer_d), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdbcr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_buffer_addr), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_buffer_b), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdacr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_buffer_c), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdbyr).*);
+    try std.testing.expectEqual(@as(u32, test_ceu_buffer_d), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdbcr).*);
     try std.testing.expectEqual(@as(u32, 1024), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cbdsr).*);
 }
 
@@ -236,9 +236,9 @@ test "ceu capture_start_ex misaligned" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    var bufs = std.mem.zeroes(c.Ra8CeuBuffers);
-    bufs.y_top = @ptrFromInt(k_test_ceu_buffer_addr);
-    bufs.c_top = @ptrFromInt(k_test_ceu_unaligned);
+    var bufs: c.Ra8CeuBuffers = .{};
+    bufs.y_top = @ptrFromInt(test_ceu_buffer_addr);
+    bufs.c_top = @ptrFromInt(test_ceu_unaligned);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_capture_start_ex(&bufs));
 }
 
@@ -251,7 +251,7 @@ test "ceu capture_disarm" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_buffer_addr)));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_buffer_addr)));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_disarm());
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capsr).* & soc.ceu.k_ra8_ceu_capsr_mask_ce);
 }
@@ -260,9 +260,9 @@ test "ceu data-enable arms firewall" {
     prep();
     var cfg = makeCfg();
     cfg.capture_format = c.k_ra8_ceu_fmt_data_enable;
-    cfg.image_area_size = k_ceu_image_area_bytes;
+    cfg.image_area_size = ceu_image_area_bytes;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_buffer_addr)));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_buffer_addr)));
     const cfwcr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).*;
     try std.testing.expect((cfwcr & soc.ceu.k_ra8_ceu_cfwcr_mask_fwe) != 0);
 }
@@ -271,21 +271,21 @@ test "ceu dma_pump" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_ceu_dma_pump(0, @ptrFromInt(k_test_ceu_dma_src), @ptrFromInt(k_test_ceu_dma_dst), k_test_ceu_dma_bytes),
+        c.ra8_ceu_dma_pump(0, @ptrFromInt(test_ceu_dma_src), @ptrFromInt(test_ceu_dma_dst), test_ceu_dma_bytes),
     );
 }
 
 test "ceu dma_pump bad args" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_dma_pump(0, null, @ptrFromInt(k_test_ceu_dma_dst), 64));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_dma_pump(0, @ptrFromInt(k_test_ceu_dma_src), null, 64));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_dma_pump(0, null, @ptrFromInt(test_ceu_dma_dst), 64));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_dma_pump(0, @ptrFromInt(test_ceu_dma_src), null, 64));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_ceu_dma_pump(0, @ptrFromInt(k_test_ceu_dma_src), @ptrFromInt(k_test_ceu_dma_dst), 0),
+        c.ra8_ceu_dma_pump(0, @ptrFromInt(test_ceu_dma_src), @ptrFromInt(test_ceu_dma_dst), 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_ceu_dma_pump(0, @ptrFromInt(k_test_ceu_dma_src), @ptrFromInt(k_test_ceu_dma_dst), 7),
+        c.ra8_ceu_dma_pump(0, @ptrFromInt(test_ceu_dma_src), @ptrFromInt(test_ceu_dma_dst), 7),
     );
 }
 
@@ -293,21 +293,21 @@ test "ceu set_dma_buffer happy" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(k_test_ceu_buffer_addr), k_test_ceu_dma_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(test_ceu_buffer_addr), test_ceu_dma_bytes));
 }
 
 test "ceu set_dma_buffer null" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_set_dma_buffer(null, k_test_ceu_dma_bytes));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_set_dma_buffer(null, test_ceu_dma_bytes));
 }
 
 test "ceu set_dma_buffer zero len" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_set_dma_buffer(@ptrFromInt(k_test_ceu_buffer_addr), 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ceu_set_dma_buffer(@ptrFromInt(test_ceu_buffer_addr), 0));
 }
 
 test "ceu set_dma_buffer misaligned" {
@@ -316,7 +316,7 @@ test "ceu set_dma_buffer misaligned" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_ceu_set_dma_buffer(@ptrFromInt(k_test_ceu_unaligned), k_test_ceu_dma_bytes),
+        c.ra8_ceu_set_dma_buffer(@ptrFromInt(test_ceu_unaligned), test_ceu_dma_bytes),
     );
 }
 
@@ -324,7 +324,7 @@ test "ceu capture_start single (num_frames=1)" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(k_test_ceu_buffer_addr), k_test_ceu_dma_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(test_ceu_buffer_addr), test_ceu_dma_bytes));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_start(1));
     const capcr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capcr).*;
     try std.testing.expectEqual(@as(u32, 0), capcr & (@as(u32, 1) << soc.ceu.k_ra8_ceu_capcr_shift_ctncp));
@@ -336,7 +336,7 @@ test "ceu capture_start continuous (num_frames=0)" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(k_test_ceu_buffer_addr), k_test_ceu_dma_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(test_ceu_buffer_addr), test_ceu_dma_bytes));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_start(0));
     const capcr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capcr).*;
     try std.testing.expect((capcr & (@as(u32, 1) << soc.ceu.k_ra8_ceu_capcr_shift_ctncp)) != 0);
@@ -355,7 +355,7 @@ test "ceu capture_stop wrapper" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(k_test_ceu_buffer_addr), k_test_ceu_dma_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_set_dma_buffer(@ptrFromInt(test_ceu_buffer_addr), test_ceu_dma_bytes));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_start(1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_stop());
     const capsr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capsr).*;
@@ -398,26 +398,26 @@ test "ceu arm MC/DC: image_area!=0 && y_top!=NULL" {
     cfg.capture_format = c.k_ra8_ceu_fmt_data_enable;
     cfg.image_area_size = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).* = k_ceu_probe_cfwcr_a;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_buffer_addr)));
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).* = ceu_probe_cfwcr_a;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_buffer_addr)));
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).*);
 
     prep();
     cfg = makeCfg();
     cfg.capture_format = c.k_ra8_ceu_fmt_data_enable;
-    cfg.image_area_size = k_ceu_image_area_bytes;
+    cfg.image_area_size = ceu_image_area_bytes;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
-    const bufs_v2 = std.mem.zeroes(c.Ra8CeuBuffers);
-    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).* = k_ceu_probe_cfwcr_b;
+    const bufs_v2: c.Ra8CeuBuffers = .{};
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).* = ceu_probe_cfwcr_b;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ceu_capture_start_ex(&bufs_v2));
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).*);
 
     prep();
     cfg = makeCfg();
     cfg.capture_format = c.k_ra8_ceu_fmt_data_enable;
-    cfg.image_area_size = k_ceu_image_area_bytes;
+    cfg.image_area_size = ceu_image_area_bytes;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_init(&cfg));
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).* = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(k_test_ceu_buffer_addr)));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_arm(@ptrFromInt(test_ceu_buffer_addr)));
     try std.testing.expect((soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cfwcr).* & soc.ceu.k_ra8_ceu_cfwcr_mask_fwe) != 0);
 }

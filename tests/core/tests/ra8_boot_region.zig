@@ -4,51 +4,51 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 
-const k_brt_buf_bytes: usize = 16;
-const k_brt_dirty: u8 = 0xA5;
-const k_brt_guard: u8 = 0x5A;
-const k_brt_span_first: usize = 4;
-const k_brt_span_last: usize = 12;
+const brt_buf_bytes: usize = 16;
+const brt_dirty: u8 = 0xA5;
+const brt_guard: u8 = 0x5A;
+const brt_span_first: usize = 4;
+const brt_span_last: usize = 12;
 
 fn brtDirtyFill(buf: []u8) void {
-    @memset(buf, k_brt_dirty);
+    @memset(buf, brt_dirty);
 }
 
 test "zero_region clears the half-open span only" {
-    var buf: [k_brt_buf_bytes]u8 = undefined;
+    var buf: [brt_buf_bytes]u8 = undefined;
     brtDirtyFill(&buf);
 
-    const err = fw_core.boot_region.zeroRegion(&buf[k_brt_span_first], &buf[k_brt_span_last]);
+    const err = fw_core.boot_region.zeroRegion(&buf[brt_span_first], &buf[brt_span_last]);
     try std.testing.expectEqual(@as(u16, fw_core.err.ok), err);
 
-    for (0..k_brt_span_first) |i| {
-        try std.testing.expectEqual(k_brt_dirty, buf[i]);
+    for (0..brt_span_first) |i| {
+        try std.testing.expectEqual(brt_dirty, buf[i]);
     }
-    for (k_brt_span_first..k_brt_span_last) |i| {
+    for (brt_span_first..brt_span_last) |i| {
         try std.testing.expectEqual(@as(u8, 0), buf[i]);
     }
-    for (k_brt_span_last..k_brt_buf_bytes) |i| {
-        try std.testing.expectEqual(k_brt_dirty, buf[i]);
+    for (brt_span_last..brt_buf_bytes) |i| {
+        try std.testing.expectEqual(brt_dirty, buf[i]);
     }
 }
 
 test "zero_region accepts an empty span and writes nothing" {
-    var buf: [k_brt_buf_bytes]u8 = undefined;
+    var buf: [brt_buf_bytes]u8 = undefined;
     brtDirtyFill(&buf);
 
-    const err = fw_core.boot_region.zeroRegion(&buf[k_brt_span_first], &buf[k_brt_span_first]);
+    const err = fw_core.boot_region.zeroRegion(&buf[brt_span_first], &buf[brt_span_first]);
     try std.testing.expectEqual(@as(u16, fw_core.err.ok), err);
-    for (0..k_brt_buf_bytes) |i| {
-        try std.testing.expectEqual(k_brt_dirty, buf[i]);
+    for (0..brt_buf_bytes) |i| {
+        try std.testing.expectEqual(brt_dirty, buf[i]);
     }
 }
 
 test "zero_region rejects nullptr and a reversed span" {
-    var buf: [k_brt_buf_bytes]u8 = @splat(k_brt_guard);
+    var buf: [brt_buf_bytes]u8 = @splat(brt_guard);
 
     try std.testing.expectEqual(
         @as(u16, fw_core.err.null_ptr),
-        fw_core.boot_region.zeroRegion(null, &buf[k_brt_span_last]),
+        fw_core.boot_region.zeroRegion(null, &buf[brt_span_last]),
     );
     try std.testing.expectEqual(
         @as(u16, fw_core.err.null_ptr),
@@ -56,11 +56,11 @@ test "zero_region rejects nullptr and a reversed span" {
     );
     try std.testing.expectEqual(
         @as(u16, fw_core.err.invalid_arg),
-        fw_core.boot_region.zeroRegion(&buf[k_brt_span_last], &buf[k_brt_span_first]),
+        fw_core.boot_region.zeroRegion(&buf[brt_span_last], &buf[brt_span_first]),
     );
 
-    for (0..k_brt_buf_bytes) |i| {
-        try std.testing.expectEqual(k_brt_guard, buf[i]);
+    for (0..brt_buf_bytes) |i| {
+        try std.testing.expectEqual(brt_guard, buf[i]);
     }
 }
 

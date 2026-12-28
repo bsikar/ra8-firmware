@@ -1,174 +1,174 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_io_spi_bus.c`.
+//! Unit tests for `ra8_io_spi_bus`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 const soc = @import("ra8_regs");
 
-const k_test_spi_b_ch: u8 = 0;
-const k_test_spi_b_ch_oor: u8 = 2;
-const k_test_sci_ch: u8 = 0;
-const k_test_sci_ch_oor: u8 = 10;
-const k_test_baud_hz: u32 = 1_000_000;
-const k_test_pclk_hz: u32 = 100_000_000;
-const k_test_tx_byte: u8 = 0xA5;
-const k_test_rx_byte: u8 = 0x5A;
-const k_test_multi_len: usize = 3;
+const test_spi_b_ch: u8 = 0;
+const test_spi_b_ch_oor: u8 = 2;
+const test_sci_ch: u8 = 0;
+const test_sci_ch_oor: u8 = 10;
+const test_baud_hz: u32 = 1_000_000;
+const test_pclk_hz: u32 = 100_000_000;
+const test_tx_byte: u8 = 0xA5;
+const test_rx_byte: u8 = 0x5A;
+const test_multi_len: usize = 3;
 
-fn internalPrep() void {
+fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
 }
 
-fn internalBringUpSpiB() !void {
+fn bringUpSpiB() !void {
     const cfg: c.Ra8SpiCfg = .{
-        .baud_hz = k_test_baud_hz,
-        .pclka_hz = k_test_pclk_hz,
+        .baud_hz = test_baud_hz,
+        .pclka_hz = test_pclk_hz,
         .mode = c.k_ra8_spi_mode_0,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(k_test_spi_b_ch, &cfg));
-    soc.spi.ra8_spi(k_test_spi_b_ch).?.SPSR = soc.spi.k_ra8_spsr_mask_sptef | soc.spi.k_ra8_spsr_mask_sprf;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(test_spi_b_ch, &cfg));
+    soc.spi.ra8_spi(test_spi_b_ch).?.SPSR = soc.spi.k_ra8_spsr_mask_sptef | soc.spi.k_ra8_spsr_mask_sprf;
 }
 
-fn internalBringUpSciSpi() !void {
+fn bringUpSciSpi() !void {
     const cfg: c.Ra8SciSpiCfg = .{
-        .baud_hz = k_test_baud_hz,
-        .pclk_hz = k_test_pclk_hz,
+        .baud_hz = test_baud_hz,
+        .pclk_hz = test_pclk_hz,
         .mode = c.k_ra8_spi_mode_0,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_spi_init(k_test_sci_ch, &cfg));
-    const reg = soc.sci.ra8_sci(k_test_sci_ch).?;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_spi_init(test_sci_ch, &cfg));
+    const reg = soc.sci.ra8_sci(test_sci_ch).?;
     reg.*.CSR = (@as(u32, 1) << @intCast(soc.sci.k_ra8_sci_csr_bit_tdre)) |
         (@as(u32, 1) << @intCast(soc.sci.k_ra8_sci_csr_bit_rdrf));
-    reg.*.RDR = k_test_rx_byte;
+    reg.*.RDR = test_rx_byte;
 }
 
 test "ra8_io_spi_bus: NULL handle + never-bound handle rejected" {
-    internalPrep();
+    prep();
 
     var rx: u8 = 0;
     var ops: c.Ra8SpiBusOps = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_xfer8(null, k_test_tx_byte, &rx));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_xfer8(null, test_tx_byte, &rx));
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_io_spi_bus_write_read(null, &rx, &rx, 1, c.k_ra8_spi_width_8),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_io_spi_bus_set_clock(null, k_test_baud_hz, k_test_pclk_hz),
+        c.ra8_io_spi_bus_set_clock(null, test_baud_hz, test_pclk_hz),
     );
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_as_ops(null, &ops));
 
     const unbound: c.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_io_spi_bus_xfer8(&unbound, k_test_tx_byte, &rx));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_io_spi_bus_xfer8(&unbound, test_tx_byte, &rx));
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
         c.ra8_io_spi_bus_write_read(&unbound, &rx, &rx, 1, c.k_ra8_spi_width_8),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        c.ra8_io_spi_bus_set_clock(&unbound, k_test_baud_hz, k_test_pclk_hz),
+        c.ra8_io_spi_bus_set_clock(&unbound, test_baud_hz, test_pclk_hz),
     );
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_io_spi_bus_as_ops(&unbound, &ops));
 }
 
 test "ra8_io_spi_bus: binder NULL / channel-range rejection" {
-    internalPrep();
+    prep();
 
     var bus: c.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_spi_b(null, k_test_spi_b_ch));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_sci_spi(null, k_test_sci_ch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch_oor));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch_oor));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_spi_b(null, test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_sci_spi(null, test_sci_ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch_oor));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_spi_bus_bind_sci_spi(&bus, test_sci_ch_oor));
 
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_io_spi_bus_xfer8(&bus, k_test_tx_byte, &rx));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_io_spi_bus_xfer8(&bus, test_tx_byte, &rx));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, test_sci_ch));
 }
 
 test "ra8_io_spi_bus: SPI_B xfer8 / write_read / set_clock forward" {
-    internalPrep();
-    try internalBringUpSpiB();
+    prep();
+    try bringUpSpiB();
 
     var bus: c.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch));
 
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_xfer8(&bus, k_test_tx_byte, &rx));
-    try std.testing.expectEqual(k_test_tx_byte, rx);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_xfer8(&bus, k_test_tx_byte, null));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_xfer8(&bus, test_tx_byte, &rx));
+    try std.testing.expectEqual(test_tx_byte, rx);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_xfer8(&bus, test_tx_byte, null));
 
-    soc.spi.ra8_spi(k_test_spi_b_ch).?.SPSR = soc.spi.k_ra8_spsr_mask_sptef | soc.spi.k_ra8_spsr_mask_sprf;
-    const tx_buf = [k_test_multi_len]u8{ 0x11, 0x22, 0x33 };
-    var rx_buf: [k_test_multi_len]u8 = @splat(0);
+    soc.spi.ra8_spi(test_spi_b_ch).?.SPSR = soc.spi.k_ra8_spsr_mask_sptef | soc.spi.k_ra8_spsr_mask_sprf;
+    const tx_buf = [test_multi_len]u8{ 0x11, 0x22, 0x33 };
+    var rx_buf: [test_multi_len]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_spi_bus_write_read(&bus, &tx_buf, &rx_buf, @intCast(k_test_multi_len), c.k_ra8_spi_width_8),
+        c.ra8_io_spi_bus_write_read(&bus, &tx_buf, &rx_buf, @intCast(test_multi_len), c.k_ra8_spi_width_8),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_io_spi_bus_write_read(&bus, null, null, 1, c.k_ra8_spi_width_8),
     );
 
-    soc.spi.ra8_spi(k_test_spi_b_ch).?.SPCR3 = 0;
+    soc.spi.ra8_spi(test_spi_b_ch).?.SPCR3 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_spi_bus_set_clock(&bus, k_test_baud_hz, k_test_pclk_hz),
+        c.ra8_io_spi_bus_set_clock(&bus, test_baud_hz, test_pclk_hz),
     );
-    try std.testing.expect((soc.spi.ra8_spi(k_test_spi_b_ch).?.SPCR3 & soc.spi.k_ra8_spcr3_mask_spbr) != 0);
+    try std.testing.expect((soc.spi.ra8_spi(test_spi_b_ch).?.SPCR3 & soc.spi.k_ra8_spcr3_mask_spbr) != 0);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(test_spi_b_ch));
 }
 
 test "ra8_io_spi_bus: SCI xfer8 / write_read / set_clock forward" {
-    internalPrep();
-    try internalBringUpSciSpi();
+    prep();
+    try bringUpSciSpi();
 
     var bus: c.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, test_sci_ch));
 
-    const reg = soc.sci.ra8_sci(k_test_sci_ch).?;
+    const reg = soc.sci.ra8_sci(test_sci_ch).?;
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_xfer8(&bus, k_test_tx_byte, &rx));
-    try std.testing.expectEqual(@as(u32, k_test_tx_byte), reg.*.TDR & 0xFF);
-    try std.testing.expectEqual(k_test_rx_byte, rx);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_xfer8(&bus, test_tx_byte, &rx));
+    try std.testing.expectEqual(@as(u32, test_tx_byte), reg.*.TDR & 0xFF);
+    try std.testing.expectEqual(test_rx_byte, rx);
 
     reg.*.CSR = (@as(u32, 1) << @intCast(soc.sci.k_ra8_sci_csr_bit_tdre)) |
         (@as(u32, 1) << @intCast(soc.sci.k_ra8_sci_csr_bit_rdrf));
-    reg.*.RDR = k_test_rx_byte;
-    const tx_buf = [k_test_multi_len]u8{ 0x44, 0x55, 0x66 };
-    var rx_buf: [k_test_multi_len]u8 = @splat(0);
+    reg.*.RDR = test_rx_byte;
+    const tx_buf = [test_multi_len]u8{ 0x44, 0x55, 0x66 };
+    var rx_buf: [test_multi_len]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_spi_bus_write_read(&bus, &tx_buf, &rx_buf, @intCast(k_test_multi_len), c.k_ra8_spi_width_8),
+        c.ra8_io_spi_bus_write_read(&bus, &tx_buf, &rx_buf, @intCast(test_multi_len), c.k_ra8_spi_width_8),
     );
     try std.testing.expectEqual(@as(u32, 0x66), reg.*.TDR & 0xFF);
-    try std.testing.expectEqual(k_test_rx_byte, rx_buf[0]);
+    try std.testing.expectEqual(test_rx_byte, rx_buf[0]);
 
     reg.*.CCR2 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_spi_bus_set_clock(&bus, k_test_baud_hz, k_test_pclk_hz),
+        c.ra8_io_spi_bus_set_clock(&bus, test_baud_hz, test_pclk_hz),
     );
     try std.testing.expect(reg.*.CCR2 != 0);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_spi_deinit(k_test_sci_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_spi_deinit(test_sci_ch));
 }
 
 test "ra8_io_spi_bus: SCI backend rejects non-8-bit widths" {
-    internalPrep();
-    try internalBringUpSciSpi();
+    prep();
+    try bringUpSciSpi();
 
     var bus: c.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, test_sci_ch));
 
-    var buf: [k_test_multi_len]u8 = @splat(0);
+    var buf: [test_multi_len]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
         c.ra8_io_spi_bus_write_read(&bus, &buf, &buf, 1, c.k_ra8_spi_width_16),
@@ -184,11 +184,11 @@ test "ra8_io_spi_bus: SCI backend rejects non-8-bit widths" {
 }
 
 test "ra8_io_spi_bus_as_ops: seam trampoline forwards + guards" {
-    internalPrep();
-    try internalBringUpSpiB();
+    prep();
+    try bringUpSpiB();
 
     var bus: c.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch));
 
     var ops: c.Ra8SpiBusOps = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_as_ops(&bus, null));
@@ -197,10 +197,10 @@ test "ra8_io_spi_bus_as_ops: seam trampoline forwards + guards" {
     try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&bus)), ops.ctx);
 
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, ops.xfer8.?(ops.ctx, k_test_tx_byte, &rx));
-    try std.testing.expectEqual(k_test_tx_byte, rx);
+    try std.testing.expectEqual(c.k_ra8_ok, ops.xfer8.?(ops.ctx, test_tx_byte, &rx));
+    try std.testing.expectEqual(test_tx_byte, rx);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ops.xfer8.?(null, k_test_tx_byte, &rx));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ops.xfer8.?(null, test_tx_byte, &rx));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(test_spi_b_ch));
 }

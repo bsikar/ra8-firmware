@@ -1,55 +1,55 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_etha.c`.
+//! Unit tests for `ra8_etha`.
 
 const std = @import("std");
 const c = @import("misc_eth_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_etha_stamp_eaeis0: u32 = 0xCAFEBABE;
-const k_etha_stamp_eaeis1: u32 = 0xAABBCCDD;
-const k_etha_stamp_eaeis2: u32 = 0x11223344;
-const k_etha_stamp_eaeis02: u32 = 0xFFFFFFFF;
-const k_etha_stamp_eaeis12: u32 = 0xFFFFFFFF;
-const k_etha_stamp_eaeis22: u32 = 0xFFFFFFFF;
-const k_etha_stamp_eaeis03: u32 = 0xABCD;
-const k_etha_stamp_eaeis13: u32 = 0x1234;
-const k_etha_stamp_eaeis23: u32 = 0x5678;
-const k_etha_stamp_eaeis04: u32 = 0xDEAD;
-const k_etha_stamp_eatdqm: u32 = 0x0123;
-const k_etha_stamp_eatdqmlm: u32 = 0x0456;
-const k_etha_stamp_eairc: u32 = 0xDEADBEEF;
-const k_etha_stamp_eacoivm: u32 = 0x9999;
-const k_etha_stamp_eacoulm: u32 = 0x77777777;
-const k_etha_stamp_eafsecn: u32 = 0x0030;
-const k_etha_stamp_eadqoecn: u32 = 0x0040;
-const k_etha_stamp_eadqsecn: u32 = 0x0050;
+const etha_stamp_eaeis0: u32 = 0xCAFEBABE;
+const etha_stamp_eaeis1: u32 = 0xAABBCCDD;
+const etha_stamp_eaeis2: u32 = 0x11223344;
+const etha_stamp_eaeis02: u32 = 0xFFFFFFFF;
+const etha_stamp_eaeis12: u32 = 0xFFFFFFFF;
+const etha_stamp_eaeis22: u32 = 0xFFFFFFFF;
+const etha_stamp_eaeis03: u32 = 0xABCD;
+const etha_stamp_eaeis13: u32 = 0x1234;
+const etha_stamp_eaeis23: u32 = 0x5678;
+const etha_stamp_eaeis04: u32 = 0xDEAD;
+const etha_stamp_eatdqm: u32 = 0x0123;
+const etha_stamp_eatdqmlm: u32 = 0x0456;
+const etha_stamp_eairc: u32 = 0xDEADBEEF;
+const etha_stamp_eacoivm: u32 = 0x9999;
+const etha_stamp_eacoulm: u32 = 0x77777777;
+const etha_stamp_eafsecn: u32 = 0x0030;
+const etha_stamp_eadqoecn: u32 = 0x0040;
+const etha_stamp_eadqsecn: u32 = 0x0050;
 
-var s_etha_cb_count: u32 = 0;
-var s_etha_cb_eaeis0: u32 = 0;
-var s_etha_cb_eaeis1: u32 = 0;
-var s_etha_cb_eaeis2: u32 = 0;
-var s_etha_cb_last_port: soc.etha.ra8_etha_port_t = 0;
+var etha_cb_count: u32 = 0;
+var etha_cb_eaeis0: u32 = 0;
+var etha_cb_eaeis1: u32 = 0;
+var etha_cb_eaeis2: u32 = 0;
+var etha_cb_last_port: soc.etha.ra8_etha_port_t = 0;
 
 fn stubEthaCb(ctx: ?*anyopaque, port: soc.etha.ra8_etha_port_t, s0: u32, s1: u32, s2: u32) callconv(.c) void {
     _ = ctx;
-    s_etha_cb_count += 1;
-    s_etha_cb_eaeis0 = s0;
-    s_etha_cb_eaeis1 = s1;
-    s_etha_cb_eaeis2 = s2;
-    s_etha_cb_last_port = port;
+    etha_cb_count += 1;
+    etha_cb_eaeis0 = s0;
+    etha_cb_eaeis1 = s1;
+    etha_cb_eaeis2 = s2;
+    etha_cb_last_port = port;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_etha_cb_count = 0;
-    s_etha_cb_eaeis0 = 0;
-    s_etha_cb_eaeis1 = 0;
-    s_etha_cb_eaeis2 = 0;
-    s_etha_cb_last_port = soc.etha.k_ra8_etha_port_0;
+    etha_cb_count = 0;
+    etha_cb_eaeis0 = 0;
+    etha_cb_eaeis1 = 0;
+    etha_cb_eaeis2 = 0;
+    etha_cb_last_port = soc.etha.k_ra8_etha_port_0;
 }
 
 fn makeCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
@@ -94,9 +94,9 @@ test "etha status read + clear" {
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_1, &cfg));
     const reg = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_1);
     reg.*.EAMS = soc.etha.k_ra8_etha_ops_operation;
-    reg.*.EAEIS0 = k_etha_stamp_eaeis0;
-    reg.*.EAEIS1 = k_etha_stamp_eaeis1;
-    reg.*.EAEIS2 = k_etha_stamp_eaeis2;
+    reg.*.EAEIS0 = etha_stamp_eaeis0;
+    reg.*.EAEIS1 = etha_stamp_eaeis1;
+    reg.*.EAEIS2 = etha_stamp_eaeis2;
 
     var snap = std.mem.zeroes(hal.etha.Status);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_status(soc.etha.k_ra8_etha_port_1, &snap));
@@ -121,9 +121,9 @@ test "etha clear_status all blocks" {
     const cfg = makeCfg(soc.etha.k_ra8_etha_opc_operation);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     const reg = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
-    reg.*.EAEIS0 = k_etha_stamp_eaeis02;
-    reg.*.EAEIS1 = k_etha_stamp_eaeis12;
-    reg.*.EAEIS2 = k_etha_stamp_eaeis22;
+    reg.*.EAEIS0 = etha_stamp_eaeis02;
+    reg.*.EAEIS1 = etha_stamp_eaeis12;
+    reg.*.EAEIS2 = etha_stamp_eaeis22;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -196,23 +196,23 @@ test "etha attach + dispatch" {
     );
 
     const reg = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
-    reg.*.EAEIS0 = k_etha_stamp_eaeis03;
-    reg.*.EAEIS1 = k_etha_stamp_eaeis13;
-    reg.*.EAEIS2 = k_etha_stamp_eaeis23;
+    reg.*.EAEIS0 = etha_stamp_eaeis03;
+    reg.*.EAEIS1 = etha_stamp_eaeis13;
+    reg.*.EAEIS2 = etha_stamp_eaeis23;
     hal.etha.ra8_etha_dispatch(soc.etha.k_ra8_etha_port_0);
-    try std.testing.expectEqual(@as(u32, 1), s_etha_cb_count);
-    try std.testing.expectEqual(@as(u32, 0xABCD), s_etha_cb_eaeis0);
-    try std.testing.expectEqual(@as(u32, 0x1234), s_etha_cb_eaeis1);
-    try std.testing.expectEqual(@as(u32, 0x5678), s_etha_cb_eaeis2);
-    try std.testing.expectEqual(soc.etha.k_ra8_etha_port_0, s_etha_cb_last_port);
+    try std.testing.expectEqual(@as(u32, 1), etha_cb_count);
+    try std.testing.expectEqual(@as(u32, 0xABCD), etha_cb_eaeis0);
+    try std.testing.expectEqual(@as(u32, 0x1234), etha_cb_eaeis1);
+    try std.testing.expectEqual(@as(u32, 0x5678), etha_cb_eaeis2);
+    try std.testing.expectEqual(soc.etha.k_ra8_etha_port_0, etha_cb_last_port);
 
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_attach_handler(soc.etha.k_ra8_etha_port_0, null, null));
-    reg.*.EAEIS0 = k_etha_stamp_eaeis04;
+    reg.*.EAEIS0 = etha_stamp_eaeis04;
     hal.etha.ra8_etha_dispatch(soc.etha.k_ra8_etha_port_0);
-    try std.testing.expectEqual(@as(u32, 1), s_etha_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), etha_cb_count);
 
     hal.etha.ra8_etha_dispatch(soc.etha.k_ra8_etha_port_count);
-    try std.testing.expectEqual(@as(u32, 1), s_etha_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), etha_cb_count);
 }
 
 test "etha power transition" {
@@ -270,8 +270,8 @@ test "etha get queue level" {
     const cfg = makeCfg(soc.etha.k_ra8_etha_opc_operation);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     const reg = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
-    reg.*.EATDQM[3] = k_etha_stamp_eatdqm;
-    reg.*.EATDQMLM[3] = k_etha_stamp_eatdqmlm;
+    reg.*.EATDQM[3] = etha_stamp_eatdqm;
+    reg.*.EATDQMLM[3] = etha_stamp_eatdqmlm;
     var cur: u16 = 0;
     var pk: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_queue_level(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_3, &cur, &pk));
@@ -318,7 +318,7 @@ test "etha set ipv remap" {
     const reg = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
     try std.testing.expectEqual(@as(u32, 0x76543210), reg.*.EAIRC);
 
-    reg.*.EAIRC = k_etha_stamp_eairc;
+    reg.*.EAIRC = etha_stamp_eairc;
     const bad_map: [8]u8 = .{ 0, 1, 8, 3, 4, 5, 6, 7 };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.etha.ra8_etha_set_ipv_remap(soc.etha.k_ra8_etha_port_0, &bad_map));
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), reg.*.EAIRC);
@@ -386,8 +386,8 @@ test "etha cbs configure + state" {
 
     reg.*.EACOEM = 1 << 2;
     reg.*.EACGSM = 1 << 2;
-    reg.*.EACOIVM[2] = k_etha_stamp_eacoivm;
-    reg.*.EACOULM[2] = k_etha_stamp_eacoulm;
+    reg.*.EACOIVM[2] = etha_stamp_eacoivm;
+    reg.*.EACOULM[2] = etha_stamp_eacoulm;
     var en: u8 = 0;
     var gs: u8 = 0;
     var op = std.mem.zeroes(hal.etha.CbsParam);
@@ -408,9 +408,9 @@ test "etha read + clear stats" {
     const reg = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
     reg.*.EAUSMFSECN = 0x0010;
     reg.*.EATFECN = 0x0020;
-    reg.*.EAFSECN = k_etha_stamp_eafsecn;
-    reg.*.EADQOECN = k_etha_stamp_eadqoecn;
-    reg.*.EADQSECN = k_etha_stamp_eadqsecn;
+    reg.*.EAFSECN = etha_stamp_eafsecn;
+    reg.*.EADQOECN = etha_stamp_eadqoecn;
+    reg.*.EADQSECN = etha_stamp_eadqsecn;
 
     var st = std.mem.zeroes(hal.etha.Stats);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_read_stats(soc.etha.k_ra8_etha_port_0, &st));
@@ -439,7 +439,7 @@ test "etha descriptor_ring_init" {
     for (0..soc.etha.k_ra8_etha_tc_count) |i| {
         try std.testing.expectEqual(@as(u32, 32), reg.*.EATDQDC[i]);
     }
-    var st = std.mem.zeroes(hal.etha.PortStats);
+    var st: hal.etha.PortStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &st));
     try std.testing.expectEqual(@as(u16, 32), st.ring_tx);
     try std.testing.expectEqual(@as(u16, 64), st.ring_rx);
@@ -460,7 +460,7 @@ test "etha get_stats + account_traffic" {
     prep();
     const cfg = makeCfg(soc.etha.k_ra8_etha_opc_operation);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
-    var st = std.mem.zeroes(hal.etha.PortStats);
+    var st: hal.etha.PortStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &st));
     try std.testing.expectEqual(@as(u32, 0), st.tx_ok);
 
@@ -490,7 +490,7 @@ test "etha get_stats after deinit (clean slate)" {
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_account_traffic(soc.etha.k_ra8_etha_port_0, 5, 5, 5, 5, 5));
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_deinit(soc.etha.k_ra8_etha_port_0));
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
-    var st = std.mem.zeroes(hal.etha.PortStats);
+    var st: hal.etha.PortStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &st));
     try std.testing.expectEqual(@as(u32, 0), st.tx_ok);
     try std.testing.expectEqual(@as(u32, 0), st.ring_tx);
@@ -500,7 +500,7 @@ test "etha open bad args" {
     prep();
     const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
-    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
+    var lk: c.Ra8RmacPhyLink = .{};
     const phy: hal.etha.PhyOpen = .{
         .phy_addr = 5,
         .advertise = c.k_ra8_rmac_phy_advert_100_fd,
@@ -515,14 +515,14 @@ test "etha open EAMC transition" {
     prep();
     const ecfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &ecfg));
-    var rcfg = std.mem.zeroes(c.Ra8RmacConfig);
+    var rcfg: c.Ra8RmacConfig = .{};
     rcfg.rx_filter = soc.rmac.k_ra8_rmac_mrafc_unicast_match;
     rcfg.phy_interface = soc.rmac.k_ra8_rmac_pis_mii;
     rcfg.link_speed = soc.rmac.k_ra8_rmac_lsc_100mbit;
     rcfg.duplex = soc.rmac.k_ra8_rmac_duplex_full;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(soc.rmac.k_ra8_rmac_port_0, &rcfg));
 
-    var lk = std.mem.zeroes(c.Ra8RmacPhyLink);
+    var lk: c.Ra8RmacPhyLink = .{};
     const phy: hal.etha.PhyOpen = .{
         .phy_addr = 1,
         .advertise = c.k_ra8_rmac_phy_advert_100_fd,

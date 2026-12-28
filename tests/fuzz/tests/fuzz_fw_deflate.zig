@@ -11,29 +11,29 @@ const fuzz_corpus = @import("fuzz_corpus");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 16384;
-var s_in_buf: [max_input]u8 = undefined;
-var s_inflater: zd.Inflater = undefined;
-var s_out_buf: [8192]u8 = undefined;
-var s_tail_buf: [1024]u8 = undefined;
-var s_io_buf: [512]u8 = undefined;
-var s_name_buf: [256]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var inflater: zd.Inflater = undefined;
+var out_buf: [8192]u8 = undefined;
+var tail_buf: [1024]u8 = undefined;
+var io_buf: [512]u8 = undefined;
+var name_buf: [256]u8 = undefined;
 
 fn fuzzZip(data: []const u8) void {
     const slice_media = zd.zip_reader.SliceMedia.init(data);
-    const reader = zd.ZipReader.open(slice_media.media(), &s_tail_buf) catch return;
+    const reader = zd.ZipReader.open(slice_media.media(), &tail_buf) catch return;
     var iter = reader.iterate();
     var seen: usize = 0;
     while (seen < 8) : (seen += 1) {
-        const entry = (iter.next(&s_name_buf) catch break) orelse break;
-        _ = reader.extractToSlice(&entry, &s_out_buf, &s_io_buf, &s_inflater) catch {};
+        const entry = (iter.next(&name_buf) catch break) orelse break;
+        _ = reader.extractToSlice(&entry, &out_buf, &io_buf, &inflater) catch {};
     }
 }
 
 fn fuzzOne(data: []const u8) void {
     if (data.len == 0 or data.len > max_input) return;
-    _ = zd.inflateSliceWith(&s_inflater, data, &s_out_buf) catch {};
-    _ = zd.zlibDecompressWith(&s_inflater, data, &s_out_buf) catch {};
-    _ = zd.gzipDecompressWith(&s_inflater, data, &s_out_buf) catch {};
+    _ = zd.inflateSliceWith(&inflater, data, &out_buf) catch {};
+    _ = zd.zlibDecompressWith(&inflater, data, &out_buf) catch {};
+    _ = zd.gzipDecompressWith(&inflater, data, &out_buf) catch {};
     fuzzZip(data);
 }
 
@@ -60,7 +60,7 @@ test "fw_deflate corpus seeds replay safely across deflate, zlib, gzip, and zip"
 test "fuzz: fw_deflate inflate, zlib, gzip, and zip reader" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.fw_deflate);

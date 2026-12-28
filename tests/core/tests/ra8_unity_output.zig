@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("core_if_api");
 
-const k_unity_output_source_cap: usize = c.k_unity_minimal_detail_cap + 2;
+const unity_output_source_cap: usize = c.k_unity_minimal_detail_cap + 2;
 
 fn readPipeToEof(descriptor: c_int, buf: []u8) !usize {
     var length: usize = 0;
@@ -63,7 +63,7 @@ test "compatibility failure macro exact diagnostic and exit status" {
 
 test "truncation boundaries at last-fitting, capacity, and capacity-plus-one" {
     const marker: [:0]const u8 = "...[truncated]";
-    var source: [k_unity_output_source_cap]u8 = @splat('a');
+    var source: [unity_output_source_cap]u8 = @splat('a');
     source[source.len - 1] = 0;
 
     var observed: [c.k_unity_minimal_detail_cap]u8 = @splat(0);

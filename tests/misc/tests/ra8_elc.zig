@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_elc.c`.
+//! Unit tests for `ra8_elc`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_elc_probe_elsr: u16 = 0x123;
-const k_ra8_elc_test_slot_first: u8 = 0;
-const k_ra8_elc_test_slot_mid: u8 = 10;
-const k_ra8_elc_test_slot_last: u8 = 52;
-const k_ra8_elc_test_slot_bad: u8 = 53;
-const k_ra8_elc_test_slot_huge: u8 = 200;
-const k_ra8_elc_test_seg_bad: u8 = 4;
+const elc_probe_elsr: u16 = 0x123;
+const ra8_elc_test_slot_first: u8 = 0;
+const ra8_elc_test_slot_mid: u8 = 10;
+const ra8_elc_test_slot_last: u8 = 52;
+const ra8_elc_test_slot_bad: u8 = 53;
+const ra8_elc_test_slot_huge: u8 = 200;
+const ra8_elc_test_seg_bad: u8 = 4;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -41,25 +41,25 @@ fn testElsegr(group: u8) *volatile u8 {
 
 test "elc link first slot" {
     prep();
-    const err = hal.sys.elc.ra8_elc_link(k_ra8_elc_test_slot_first, soc.elc.k_ra8_elc_event_icu_irq0);
+    const err = hal.sys.elc.ra8_elc_link(ra8_elc_test_slot_first, soc.elc.k_ra8_elc_event_icu_irq0);
     try std.testing.expectEqual(c.k_ra8_ok, err);
-    try std.testing.expectEqual(@as(u16, soc.elc.k_ra8_elc_event_icu_irq0), testElsr(k_ra8_elc_test_slot_first).*);
+    try std.testing.expectEqual(@as(u16, soc.elc.k_ra8_elc_event_icu_irq0), testElsr(ra8_elc_test_slot_first).*);
 }
 
 test "elc link mid slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        hal.sys.elc.ra8_elc_link(k_ra8_elc_test_slot_mid, soc.elc.k_ra8_elc_event_icu_irq1),
+        hal.sys.elc.ra8_elc_link(ra8_elc_test_slot_mid, soc.elc.k_ra8_elc_event_icu_irq1),
     );
-    try std.testing.expectEqual(@as(u16, soc.elc.k_ra8_elc_event_icu_irq1), testElsr(k_ra8_elc_test_slot_mid).*);
+    try std.testing.expectEqual(@as(u16, soc.elc.k_ra8_elc_event_icu_irq1), testElsr(ra8_elc_test_slot_mid).*);
 }
 
 test "elc link last valid slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        hal.sys.elc.ra8_elc_link(k_ra8_elc_test_slot_last, soc.elc.k_ra8_elc_event_icu_irq15),
+        hal.sys.elc.ra8_elc_link(ra8_elc_test_slot_last, soc.elc.k_ra8_elc_event_icu_irq15),
     );
 }
 
@@ -67,7 +67,7 @@ test "elc link bad slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_out_of_range,
-        hal.sys.elc.ra8_elc_link(k_ra8_elc_test_slot_bad, soc.elc.k_ra8_elc_event_none),
+        hal.sys.elc.ra8_elc_link(ra8_elc_test_slot_bad, soc.elc.k_ra8_elc_event_none),
     );
 }
 
@@ -75,13 +75,13 @@ test "elc link huge slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_out_of_range,
-        hal.sys.elc.ra8_elc_link(k_ra8_elc_test_slot_huge, soc.elc.k_ra8_elc_event_none),
+        hal.sys.elc.ra8_elc_link(ra8_elc_test_slot_huge, soc.elc.k_ra8_elc_event_none),
     );
 }
 
 test "ra8_elc_init: ELSR cleared + ELCON set" {
     prep();
-    testElsr(0).* = k_elc_probe_elsr;
+    testElsr(0).* = elc_probe_elsr;
 
     try std.testing.expectEqual(c.k_ra8_ok, hal.sys.elc.ra8_elc_init());
     try std.testing.expectEqual(@as(u8, 1 << soc.elc.k_ra8_elcr_bit_elcon), testElcr().*);
@@ -107,12 +107,12 @@ test "ra8_elc_unlink: slot zeroed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        hal.sys.elc.ra8_elc_link(k_ra8_elc_test_slot_mid, soc.elc.k_ra8_elc_event_icu_irq1),
+        hal.sys.elc.ra8_elc_link(ra8_elc_test_slot_mid, soc.elc.k_ra8_elc_event_icu_irq1),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.elc.ra8_elc_unlink(k_ra8_elc_test_slot_mid));
-    try std.testing.expectEqual(@as(u16, 0), testElsr(k_ra8_elc_test_slot_mid).*);
+    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.elc.ra8_elc_unlink(ra8_elc_test_slot_mid));
+    try std.testing.expectEqual(@as(u16, 0), testElsr(ra8_elc_test_slot_mid).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, hal.sys.elc.ra8_elc_unlink(k_ra8_elc_test_slot_bad));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, hal.sys.elc.ra8_elc_unlink(ra8_elc_test_slot_bad));
 }
 
 test "ra8_elc_software_trigger: 3-step sequence latches 0x41" {
@@ -123,7 +123,7 @@ test "ra8_elc_software_trigger: 3-step sequence latches 0x41" {
     try std.testing.expectEqual(c.k_ra8_ok, hal.sys.elc.ra8_elc_software_trigger(3));
     try std.testing.expectEqual(@as(u8, soc.elc.k_ra8_elc_elsegr_step_trigger), testElsegr(3).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.sys.elc.ra8_elc_software_trigger(k_ra8_elc_test_seg_bad));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.sys.elc.ra8_elc_software_trigger(ra8_elc_test_seg_bad));
 }
 
 test "ra8_elc_is_enabled: NULL out rejected" {

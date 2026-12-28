@@ -12,7 +12,7 @@ const fuzz_corpus = @import("fuzz_corpus");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 1024;
-var s_in_buf: [max_input]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
 
 const FuzzDcd = struct {
     out_bufs: [16]?[]u8 = @splat(null),
@@ -206,7 +206,7 @@ test "ra8_usb_core corpus seeds replay safely across ch9, descriptors, and class
 test "fuzz: ra8_usb_core setup, descriptors, msc, cdc, hid, dfu" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.ra8_usb_core);

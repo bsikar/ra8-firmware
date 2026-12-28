@@ -1,40 +1,40 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_vin_config.c`.
+//! Unit tests for `ra8_vin_config`.
 
 const std = @import("std");
 const c = @import("graphics_api");
 const hal_vin = @import("ra8_hal_ext").vin(c);
 const vin_util = @import("vin_test_util.zig").forC(c);
 
-const k_t_plane_len: usize = 256;
-const k_t_cb_mask: u8 = 0x55;
-const k_t_cr_mask: u8 = 0xAA;
+const t_plane_len: usize = 256;
+const t_cb_mask: u8 = 0x55;
+const t_cr_mask: u8 = 0xAA;
 
-const k_t_conv_mode_bad: u8 = 7;
-const k_t_field_num_bad: u8 = 5;
-const k_t_vchannel_bad: u8 = 99;
-const k_t_line_count_reg: u32 = 0x123;
+const t_conv_mode_bad: u8 = 7;
+const t_field_num_bad: u8 = 5;
+const t_vchannel_bad: u8 = 99;
+const t_line_count_reg: u32 = 0x123;
 
-const k_ra8_vin_test_field_even_one: u8 = 1;
+const ra8_vin_test_field_even_one: u8 = 1;
 
-var s_vin_cb_count: u32 = 0;
-var s_vin_cb_last_mask: u32 = 0;
-var s_vin_cb_last_ctx: ?*anyopaque = null;
+var vin_cb_count: u32 = 0;
+var vin_cb_last_mask: u32 = 0;
+var vin_cb_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_vin_cb_count = 0;
-    s_vin_cb_last_mask = 0;
-    s_vin_cb_last_ctx = null;
+    vin_cb_count = 0;
+    vin_cb_last_mask = 0;
+    vin_cb_last_ctx = null;
 }
 
 fn stubVinCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
-    s_vin_cb_count += 1;
-    s_vin_cb_last_mask = mask;
-    s_vin_cb_last_ctx = ctx;
+    vin_cb_count += 1;
+    vin_cb_last_mask = mask;
+    vin_cb_last_ctx = ctx;
 }
 
 test "vin set_preclip" {
@@ -170,14 +170,14 @@ test "vin lut_program" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    var y: [k_t_plane_len]u8 = undefined;
-    var cb: [k_t_plane_len]u8 = undefined;
-    var cr: [k_t_plane_len]u8 = undefined;
-    for (0..k_t_plane_len) |i| {
+    var y: [t_plane_len]u8 = undefined;
+    var cb: [t_plane_len]u8 = undefined;
+    var cr: [t_plane_len]u8 = undefined;
+    for (0..t_plane_len) |i| {
         const b: u8 = @intCast(i);
         y[i] = b;
-        cb[i] = b ^ k_t_cb_mask;
-        cr[i] = b ^ k_t_cr_mask;
+        cb[i] = b ^ t_cb_mask;
+        cr[i] = b ^ t_cr_mask;
     }
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_lut_program(&y, &cb, &cr, true));
 
@@ -367,7 +367,7 @@ test "vin set_data_mode" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal_vin.ra8_vin_set_data_mode(null));
 
     var bad = m;
-    bad.conv_mode = k_t_conv_mode_bad;
+    bad.conv_mode = t_conv_mode_bad;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_data_mode(&bad));
 }
 
@@ -390,7 +390,7 @@ test "vin set_csi_input" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal_vin.ra8_vin_set_csi_input(null));
 
     var bad = in;
-    bad.virtual_channel = k_t_vchannel_bad;
+    bad.virtual_channel = t_vchannel_bad;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_csi_input(&bad));
 }
 
@@ -402,7 +402,7 @@ test "vin set_field_detect" {
     const d: hal_vin.Ra8VinFieldDetect = .{
         .enable = true,
         .even_field_sel = true,
-        .even_field_num = k_ra8_vin_test_field_even_one,
+        .even_field_num = ra8_vin_test_field_even_one,
     };
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_field_detect(&d));
     const v = c.ra8_vin_reg32(c.k_ra8_vin_off_csifld).*;
@@ -413,7 +413,7 @@ test "vin set_field_detect" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal_vin.ra8_vin_set_field_detect(null));
 
     var bad = d;
-    bad.even_field_num = k_t_field_num_bad;
+    bad.even_field_num = t_field_num_bad;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_field_detect(&bad));
 }
 
@@ -422,9 +422,9 @@ test "vin set_framebuffers" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(vin_util.k_ra8_vin_test_fb_alt, 0, 0));
-    try std.testing.expectEqual(vin_util.k_ra8_vin_test_fb_alt, c.ra8_vin_reg32(c.k_ra8_vin_off_mb1).*);
-    try std.testing.expectEqual(vin_util.k_ra8_vin_test_fb2, c.ra8_vin_reg32(c.k_ra8_vin_off_mb2).*);
+    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(vin_util.ra8_vin_test_fb_alt, 0, 0));
+    try std.testing.expectEqual(vin_util.ra8_vin_test_fb_alt, c.ra8_vin_reg32(c.k_ra8_vin_off_mb1).*);
+    try std.testing.expectEqual(vin_util.ra8_vin_test_fb2, c.ra8_vin_reg32(c.k_ra8_vin_off_mb2).*);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_framebuffers(0, 0, 0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_framebuffers(0x68000001, 0, 0));
@@ -435,10 +435,10 @@ test "vin set_uv_offset" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_uv_offset(vin_util.k_ra8_vin_test_uv_off));
-    try std.testing.expectEqual(vin_util.k_ra8_vin_test_uv_off, c.ra8_vin_reg32(c.k_ra8_vin_off_uvaof).*);
+    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_uv_offset(vin_util.ra8_vin_test_uv_off));
+    try std.testing.expectEqual(vin_util.ra8_vin_test_uv_off, c.ra8_vin_reg32(c.k_ra8_vin_off_uvaof).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_uv_offset(vin_util.k_ra8_vin_test_uv_bad));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_uv_offset(vin_util.ra8_vin_test_uv_bad));
 }
 
 test "vin status get + clear" {
@@ -487,7 +487,7 @@ test "vin line count" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    c.ra8_vin_reg32(c.k_ra8_vin_off_lc).* = k_t_line_count_reg;
+    c.ra8_vin_reg32(c.k_ra8_vin_off_lc).* = t_line_count_reg;
     var lc: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_get_line_count(&lc));
     try std.testing.expectEqual(@as(u16, 0x123), lc);
@@ -517,19 +517,19 @@ test "vin attach + dispatch" {
     prep();
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
-    const ctx_ptr: ?*anyopaque = @ptrFromInt(vin_util.k_ra8_vin_test_ctx);
+    const ctx_ptr: ?*anyopaque = @ptrFromInt(vin_util.ra8_vin_test_ctx);
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_attach_handler(stubVinCb, ctx_ptr));
 
-    c.ra8_vin_reg32(c.k_ra8_vin_off_ints).* = vin_util.k_ra8_vin_test_status;
+    c.ra8_vin_reg32(c.k_ra8_vin_off_ints).* = vin_util.ra8_vin_test_status;
     hal_vin.ra8_vin_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_vin_cb_count);
-    try std.testing.expectEqual(@as(u32, vin_util.k_ra8_vin_test_status), s_vin_cb_last_mask);
-    try std.testing.expectEqual(@as(usize, vin_util.k_ra8_vin_test_ctx), @intFromPtr(s_vin_cb_last_ctx));
+    try std.testing.expectEqual(@as(u32, 1), vin_cb_count);
+    try std.testing.expectEqual(@as(u32, vin_util.ra8_vin_test_status), vin_cb_last_mask);
+    try std.testing.expectEqual(@as(usize, vin_util.ra8_vin_test_ctx), @intFromPtr(vin_cb_last_ctx));
 
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_attach_handler(null, null));
     c.ra8_vin_reg32(c.k_ra8_vin_off_ints).* = c.k_ra8_vin_int_fos;
     hal_vin.ra8_vin_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_vin_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), vin_cb_count);
 }
 
 test "vin power transition" {

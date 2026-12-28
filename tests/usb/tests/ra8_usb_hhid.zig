@@ -8,43 +8,43 @@ const c = @import("usb_api");
 const soc = @import("ra8_regs");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
-const k_t_cfifo_word_a: u16 = 0xCAFE;
-const k_t_cfifo_word_b: u16 = 0xBEEF;
-const k_t_cfifoctr_bval: u16 = 0x2000;
-const k_t_got_unset: u16 = 0xFFFF;
-const k_test_hhid_max_steps: u8 = 16;
-const k_test_hhid_ctx_token: usize = 0xFEEDFACE;
+const t_cfifo_word_a: u16 = 0xCAFE;
+const t_cfifo_word_b: u16 = 0xBEEF;
+const t_cfifoctr_bval: u16 = 0x2000;
+const t_got_unset: u16 = 0xFFFF;
+const test_hhid_max_steps: u8 = 16;
+const test_hhid_ctx_token: usize = 0xFEEDFACE;
 
-var s_attach_count: u32 = 0;
-var s_attach_last_device: usb_ext.Ra8UsbHhidDevice = .{};
-var s_attach_last_ctx: ?*anyopaque = null;
+var attach_count: u32 = 0;
+var attach_last_device: usb_ext.Ra8UsbHhidDevice = .{};
+var attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     _ = usb_ext.ra8_usb_hhid_close();
-    s_attach_count = 0;
-    s_attach_last_device = .{};
-    s_attach_last_ctx = null;
+    attach_count = 0;
+    attach_last_device = .{};
+    attach_last_ctx = null;
 }
 
 fn stubOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHhidDevice) callconv(.c) void {
-    s_attach_count += 1;
-    s_attach_last_ctx = ctx;
-    s_attach_last_device = device.?.*;
+    attach_count += 1;
+    attach_last_ctx = ctx;
+    attach_last_device = device.?.*;
 }
 
 fn walkToAttach() !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        usb_ext.ra8_usb_hhid_attach_callback(stubOnAttach, @ptrFromInt(k_test_hhid_ctx_token)),
+        usb_ext.ra8_usb_hhid_attach_callback(stubOnAttach, @ptrFromInt(test_hhid_ctx_token)),
     );
-    for (0..k_test_hhid_max_steps) |_| {
-        if (s_attach_count != 0) break;
+    for (0..test_hhid_max_steps) |_| {
+        if (attach_count != 0) break;
         soc.usb.ra8_usb_fs().*.DCPCTR = 0;
         try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_hhid_step());
     }
-    try std.testing.expectEqual(@as(u32, 1), s_attach_count);
+    try std.testing.expectEqual(@as(u32, 1), attach_count);
 }
 
 fn mirrorHhidReportTypeOk(t: usb_ext.Ra8UsbHhidReportType) i32 {
@@ -85,16 +85,16 @@ test "attach callback fires once after the enum step machine completes" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
 
-    try std.testing.expectEqual(k_test_hhid_ctx_token, @intFromPtr(s_attach_last_ctx));
-    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.device_address);
-    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.intr_in_ep);
-    try std.testing.expectEqual(@as(u8, 0), s_attach_last_device.intr_out_ep);
-    try std.testing.expectEqual(@as(u8, 0), s_attach_last_device.interface_number);
-    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.subclass);
-    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.protocol);
-    try std.testing.expectEqual(@as(u16, 8), s_attach_last_device.intr_in_max_packet);
-    try std.testing.expect(s_attach_last_device.hid_descriptor != null);
-    try std.testing.expect(s_attach_last_device.report_descriptor != null);
+    try std.testing.expectEqual(test_hhid_ctx_token, @intFromPtr(attach_last_ctx));
+    try std.testing.expectEqual(@as(u8, 1), attach_last_device.device_address);
+    try std.testing.expectEqual(@as(u8, 1), attach_last_device.intr_in_ep);
+    try std.testing.expectEqual(@as(u8, 0), attach_last_device.intr_out_ep);
+    try std.testing.expectEqual(@as(u8, 0), attach_last_device.interface_number);
+    try std.testing.expectEqual(@as(u8, 1), attach_last_device.subclass);
+    try std.testing.expectEqual(@as(u8, 1), attach_last_device.protocol);
+    try std.testing.expectEqual(@as(u16, 8), attach_last_device.intr_in_max_packet);
+    try std.testing.expect(attach_last_device.hid_descriptor != null);
+    try std.testing.expect(attach_last_device.report_descriptor != null);
 }
 
 test "attach_callback / step / get_report / set_report / set_idle / set_protocol / get_input_report reject pre-init" {
@@ -261,8 +261,8 @@ test "ra8_usb_hhid_get_report drains EP0 IN FIFO into out_buf" {
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     const reg = soc.usb.ra8_usb_fs();
-    reg.*.CFIFOCTR = k_t_cfifoctr_bval | 2;
-    reg.*.CFIFO = k_t_cfifo_word_a;
+    reg.*.CFIFOCTR = t_cfifoctr_bval | 2;
+    reg.*.CFIFO = t_cfifo_word_a;
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
@@ -284,7 +284,7 @@ test "ra8_usb_hhid_get_report returns got_len=0 when FIFO never ready" {
     soc.usb.ra8_usb_fs().*.CFIFOCTR = 0;
 
     var buf: [8]u8 = @splat(0);
-    var got: u16 = k_t_got_unset;
+    var got: u16 = t_got_unset;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         usb_ext.ra8_usb_hhid_get_report(usb_ext.k_ra8_hhid_report_type_input, 0, &buf, buf.len, &got),
@@ -299,8 +299,8 @@ test "ra8_usb_hhid_get_report caps drained byte count at max_len" {
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     const reg = soc.usb.ra8_usb_fs();
-    reg.*.CFIFOCTR = k_t_cfifoctr_bval | 4;
-    reg.*.CFIFO = k_t_cfifo_word_b;
+    reg.*.CFIFOCTR = t_cfifoctr_bval | 4;
+    reg.*.CFIFO = t_cfifo_word_b;
 
     var buf: [1]u8 = @splat(0);
     var got: u16 = 0;

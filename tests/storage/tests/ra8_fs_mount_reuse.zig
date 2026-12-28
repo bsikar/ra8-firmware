@@ -2,23 +2,23 @@ const std = @import("std");
 const c = @import("storage_api");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
-const k_reuse_blocks: u64 = 131072;
+const reuse_blocks: u64 = 131072;
 
 fn formatAndMount(fs_type: c.Ra8FsType, label: [*:0]const u8) !*c.Ra8FsMount {
-    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = label;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     try std.testing.expect(h != null);
     try std.testing.expectEqual(fs_type, h.?.type);
     return h.?;
 }
 
 test "fw_fs mount reuse: FAT16 slot reused for exFAT keeps no stale field" {
-    fmt_fix.internal_alloc_garbage_card(@intCast(k_reuse_blocks));
-    defer fmt_fix.internal_free_volume();
+    fmt_fix.allocGarbageCard(@intCast(reuse_blocks));
+    defer fmt_fix.freeVolume();
 
     const fat = try formatAndMount(c.k_ra8_fs_type_fat16, "FIRSTFAT");
     try std.testing.expect(fat.root_entries != 0);
@@ -31,15 +31,15 @@ test "fw_fs mount reuse: FAT16 slot reused for exFAT keeps no stale field" {
     try std.testing.expectEqual(fat, exf);
     try std.testing.expectEqual(@as(u16, 0), exf.root_entries);
     try std.testing.expectEqual(@as(u64, 0), exf.first_root_lba);
-    try std.testing.expectEqual(k_reuse_blocks - exf.partition_base_lba, exf.total_sectors);
+    try std.testing.expectEqual(reuse_blocks - exf.partition_base_lba, exf.total_sectors);
     try std.testing.expect(exf.root_cluster >= 2);
     try std.testing.expect(exf.count_of_clusters != 0);
     try std.testing.expect(exf.partition_base_lba != 0);
 }
 
 test "fw_fs mount reuse: exFAT slot reused for FAT16 keeps no stale field" {
-    fmt_fix.internal_alloc_garbage_card(@intCast(k_reuse_blocks));
-    defer fmt_fix.internal_free_volume();
+    fmt_fix.allocGarbageCard(@intCast(reuse_blocks));
+    defer fmt_fix.freeVolume();
 
     const exf = try formatAndMount(c.k_ra8_fs_type_exfat, "EXFFIRST");
     const exf_root = exf.root_cluster;

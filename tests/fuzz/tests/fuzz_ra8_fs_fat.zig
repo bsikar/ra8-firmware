@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_fs_fat.c`.
+//! Fuzz tests for `fuzz_ra8_fs_fat`.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
@@ -11,17 +11,17 @@ const max_input: usize = 65536;
 const sector_bytes: u32 = 512;
 const block_count: u64 = 1024;
 
-var s_blob: []const u8 = &.{};
+var blob: []const u8 = &.{};
 
 fn fuzzFatReadBlock(_: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     if (buf == null) return c.k_ra8_err_null_ptr;
-    const denom: usize = if (s_blob.len > 0) s_blob.len else 1;
+    const denom: usize = if (blob.len > 0) blob.len else 1;
     var s: u32 = 0;
     while (s < count) : (s += 1) {
         var i: u32 = 0;
         while (i < sector_bytes) : (i += 1) {
             const off = (((@as(usize, @intCast(lba + s))) * sector_bytes) + i) % denom;
-            buf.?[(s * sector_bytes) + i] = if (s_blob.len > 0) s_blob[off] else 0;
+            buf.?[(s * sector_bytes) + i] = if (blob.len > 0) blob[off] else 0;
         }
     }
     return c.k_ra8_ok;
@@ -41,7 +41,7 @@ fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    s_blob = data;
+    blob = data;
     var backend: c.Ra8FsBackend = .{
         .read_block = fuzzFatReadBlock,
         .write_block = fuzzFatWriteBlock,
@@ -67,7 +67,7 @@ const seed_boot_sig = blk: {
 };
 const corpus = [_][]const u8{ &seed_zeros, &seed_boot_sig };
 
-var s_in_buf: [max_input]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
 
 test "fs_fat mount handles arbitrary BPB/FAT layouts safely" {
     for (corpus) |item| fuzzOne(item);
@@ -76,7 +76,7 @@ test "fs_fat mount handles arbitrary BPB/FAT layouts safely" {
 test "fuzz: fs_fat mount parser" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&corpus);

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_mpc.c`.
+//! Unit tests for `ra8_mpc`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 const soc = @import("ra8_regs");
 const hal_mpc = @import("ra8_hal_ext").mpc(c);
 
-const k_t_pfs_all_ones: u32 = 0xFFFF_FFFF;
-const k_t_pfs_pattern: u32 = 0xDEAD_BEEF;
+const t_pfs_all_ones: u32 = 0xFFFF_FFFF;
+const t_pfs_pattern: u32 = 0xDEAD_BEEF;
 
 test "ra8_mpc_route_peripheral: PMR+PSEL set" {
     c.ra8_fake_mmap_reset();
@@ -32,7 +32,7 @@ test "ra8_mpc_set_gpio output: clears PMR, sets PDR" {
 
     const pfs = soc.pfs.ra8_pfs_pmn(c.k_ra8_port_3, c.k_ra8_pin_7);
     try std.testing.expect(pfs != null);
-    pfs.?.* = k_t_pfs_all_ones;
+    pfs.?.* = t_pfs_all_ones;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -46,7 +46,7 @@ test "ra8_mpc_set_gpio input: all bits clear" {
 
     const pfs = soc.pfs.ra8_pfs_pmn(c.k_ra8_port_2, 0);
     try std.testing.expect(pfs != null);
-    pfs.?.* = k_t_pfs_pattern;
+    pfs.?.* = t_pfs_pattern;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,

@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_flash_edge_cases.c`.
+//! Unit tests for `ra8_flash_edge_cases`.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_flash_probe_end: u32 = 64;
-const k_flash_core_clock_mhz: u16 = 200;
-const k_flash_periph_clock_mhz: u8 = 100;
-const k_flash_written_byte: u8 = 0x5A;
-const k_flash_erased_byte: u8 = 0xFF;
+const flash_probe_end: u32 = 64;
+const flash_core_clock_mhz: u16 = 200;
+const flash_periph_clock_mhz: u8 = 100;
+const flash_written_byte: u8 = 0x5A;
+const flash_erased_byte: u8 = 0xFF;
 
-const k_flash_edge_addr_extra_in: usize = 0x02C9F040;
-const k_flash_edge_addr_extra_bad: u32 = 0x03100000;
-const k_flash_edge_addr_below_mram: u32 = 0x01FFFFF0;
+const flash_edge_addr_extra_in: usize = 0x02C9F040;
+const flash_edge_addr_extra_bad: u32 = 0x03100000;
+const flash_edge_addr_below_mram: u32 = 0x01FFFFF0;
 
-fn internalMakeCfg() c.Ra8FlashCfg {
+fn makeCfg() c.Ra8FlashCfg {
     return .{
-        .mrcfreq_mhz = k_flash_core_clock_mhz,
-        .mrefreq_mhz = k_flash_periph_clock_mhz,
+        .mrcfreq_mhz = flash_core_clock_mhz,
+        .mrefreq_mhz = flash_periph_clock_mhz,
         .prefetch_en = true,
         .ecc_encoder_enable = true,
         .ecc_decoder_enable = true,
@@ -30,41 +30,41 @@ fn internalMakeCfg() c.Ra8FlashCfg {
 
 test "flash blank_check on partially-erased page returns false" {
     c.ra8_fake_mmap_reset();
-    const cfg = internalMakeCfg();
+    const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    const p: [*]volatile u8 = @ptrFromInt(k_flash_edge_addr_extra_in);
+    const p: [*]volatile u8 = @ptrFromInt(flash_edge_addr_extra_in);
     for (0..16) |i| {
-        p[i] = k_flash_erased_byte;
+        p[i] = flash_erased_byte;
     }
     for (16..32) |i| {
         p[i] = @intCast(i);
     }
 
     var blank: bool = true;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(k_flash_edge_addr_extra_in, 32, &blank));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 32, &blank));
     try std.testing.expect(!blank);
 
     blank = false;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(k_flash_edge_addr_extra_in, 16, &blank));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 16, &blank));
     try std.testing.expect(blank);
 }
 
 test "flash blank_check spanning page boundary" {
     c.ra8_fake_mmap_reset();
-    const cfg = internalMakeCfg();
+    const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    const p: [*]volatile u8 = @ptrFromInt(k_flash_edge_addr_extra_in);
+    const p: [*]volatile u8 = @ptrFromInt(flash_edge_addr_extra_in);
     for (0..32) |i| {
-        p[i] = k_flash_written_byte;
+        p[i] = flash_written_byte;
     }
-    for (32..k_flash_probe_end) |i| {
-        p[i] = k_flash_erased_byte;
+    for (32..flash_probe_end) |i| {
+        p[i] = flash_erased_byte;
     }
 
     var blank: bool = true;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(k_flash_edge_addr_extra_in, 64, &blank));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 64, &blank));
     try std.testing.expect(!blank);
 }
 
@@ -90,16 +90,16 @@ test "flash config_set_write returns hw_error when MSTATR sets OTERR" {
     const buf: [soc.flash.k_ra8_mram_config_set_word_count]u16 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_error,
-        c.ra8_flash_config_set_write(@intCast(k_flash_edge_addr_extra_in), &buf),
+        c.ra8_flash_config_set_write(@intCast(flash_edge_addr_extra_in), &buf),
     );
 }
 
 test "flash extra_mram_erase rejects address outside the window" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_extra_mram_erase(k_flash_edge_addr_extra_bad));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_extra_mram_erase(flash_edge_addr_extra_bad));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_extra_mram_erase(k_flash_edge_addr_below_mram),
+        c.ra8_flash_extra_mram_erase(flash_edge_addr_below_mram),
     );
 }
 
@@ -108,7 +108,7 @@ test "flash config_set_write returns hw_timeout if MRDY never asserts" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = 0;
 
     const buf: [soc.flash.k_ra8_mram_config_set_word_count]u16 = @splat(0);
-    const r = c.ra8_flash_config_set_write(@intCast(k_flash_edge_addr_extra_in), &buf);
+    const r = c.ra8_flash_config_set_write(@intCast(flash_edge_addr_extra_in), &buf);
     try std.testing.expect(r == c.k_ra8_err_hw_timeout or r == c.k_ra8_err_hw_error);
 }
 

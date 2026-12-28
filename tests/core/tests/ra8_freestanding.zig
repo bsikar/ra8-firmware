@@ -8,165 +8,165 @@
 const std = @import("std");
 const fs = @import("ra8_freestanding");
 
-const k_fs_canary_head: usize = 8;
-const k_fs_canary_tail: usize = 8;
-const k_fs_buffer_size: usize = 256;
-const k_fs_canary_val: u8 = 0xCC;
+const fs_canary_head: usize = 8;
+const fs_canary_tail: usize = 8;
+const fs_buffer_size: usize = 256;
+const fs_canary_val: u8 = 0xCC;
 
 const GuardedBuf = struct {
-    pre: [k_fs_canary_head]u8,
-    data: [k_fs_buffer_size]u8,
-    post: [k_fs_canary_tail]u8,
+    pre: [fs_canary_head]u8,
+    data: [fs_buffer_size]u8,
+    post: [fs_canary_tail]u8,
 };
 
-var s_gb1: GuardedBuf = undefined;
-var s_gb2: GuardedBuf = undefined;
+var gb1: GuardedBuf = undefined;
+var gb2: GuardedBuf = undefined;
 
 fn bufInit(gb: *GuardedBuf) void {
-    gb.pre = @splat(k_fs_canary_val);
+    gb.pre = @splat(fs_canary_val);
     gb.data = @splat(0);
-    gb.post = @splat(k_fs_canary_val);
+    gb.post = @splat(fs_canary_val);
 }
 
 fn assertCanaries(gb: *const GuardedBuf) !void {
     for (gb.pre) |b| {
-        try std.testing.expectEqual(k_fs_canary_val, b);
+        try std.testing.expectEqual(fs_canary_val, b);
     }
     for (gb.post) |b| {
-        try std.testing.expectEqual(k_fs_canary_val, b);
+        try std.testing.expectEqual(fs_canary_val, b);
     }
 }
 
 // MC/DC: (no compound decisions under test -- loop bounds and byte writes)
 test "memset basic and unaligned" {
-    bufInit(&s_gb1);
+    bufInit(&gb1);
 
     // Zero length
-    var ret = fs.memset(&s_gb1.data[4], 0x55, 0);
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&s_gb1.data[4])), ret);
-    try std.testing.expectEqual(@as(u8, 0), s_gb1.data[4]);
-    try assertCanaries(&s_gb1);
+    var ret = fs.memset(&gb1.data[4], 0x55, 0);
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&gb1.data[4])), ret);
+    try std.testing.expectEqual(@as(u8, 0), gb1.data[4]);
+    try assertCanaries(&gb1);
 
     // Odd size unaligned fill
-    ret = fs.memset(&s_gb1.data[3], 0xAA, 17);
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&s_gb1.data[3])), ret);
-    try std.testing.expectEqual(@as(u8, 0), s_gb1.data[2]);
+    ret = fs.memset(&gb1.data[3], 0xAA, 17);
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&gb1.data[3])), ret);
+    try std.testing.expectEqual(@as(u8, 0), gb1.data[2]);
     for (0..17) |i| {
-        try std.testing.expectEqual(@as(u8, 0xAA), s_gb1.data[3 + i]);
+        try std.testing.expectEqual(@as(u8, 0xAA), gb1.data[3 + i]);
     }
-    try std.testing.expectEqual(@as(u8, 0), s_gb1.data[20]);
-    try assertCanaries(&s_gb1);
+    try std.testing.expectEqual(@as(u8, 0), gb1.data[20]);
+    try assertCanaries(&gb1);
 }
 
 // MC/DC: (no compound decisions under test -- value range coverage)
 test "memset patterns" {
-    bufInit(&s_gb1);
+    bufInit(&gb1);
     const patterns = [_]u8{ 0x00, 0x01, 0x7F, 0x80, 0x55, 0xAA, 0xFE, 0xFF };
 
     for (patterns) |pat| {
-        _ = fs.memset(&s_gb1.data, @as(c_int, pat), 64);
+        _ = fs.memset(&gb1.data, @as(c_int, pat), 64);
         for (0..64) |i| {
-            try std.testing.expectEqual(pat, s_gb1.data[i]);
+            try std.testing.expectEqual(pat, gb1.data[i]);
         }
     }
-    try assertCanaries(&s_gb1);
+    try assertCanaries(&gb1);
 }
 
 // MC/DC: (no compound decisions under test -- linear copy loop)
 test "memcpy" {
-    bufInit(&s_gb1);
-    bufInit(&s_gb2);
+    bufInit(&gb1);
+    bufInit(&gb2);
 
-    for (0..k_fs_buffer_size) |i| {
-        s_gb2.data[i] = @truncate(i & 0xFF);
+    for (0..fs_buffer_size) |i| {
+        gb2.data[i] = @truncate(i & 0xFF);
     }
 
     // Zero length
-    var ret = fs.memcpy(&s_gb1.data[1], &s_gb2.data[1], 0);
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&s_gb1.data[1])), ret);
+    var ret = fs.memcpy(&gb1.data[1], &gb2.data[1], 0);
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&gb1.data[1])), ret);
 
     // Unaligned copy (src offset 3, dst offset 5, length 29)
-    ret = fs.memcpy(&s_gb1.data[5], &s_gb2.data[3], 29);
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&s_gb1.data[5])), ret);
+    ret = fs.memcpy(&gb1.data[5], &gb2.data[3], 29);
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&gb1.data[5])), ret);
     for (0..29) |i| {
-        try std.testing.expectEqual(s_gb2.data[3 + i], s_gb1.data[5 + i]);
+        try std.testing.expectEqual(gb2.data[3 + i], gb1.data[5 + i]);
     }
-    try assertCanaries(&s_gb1);
-    try assertCanaries(&s_gb2);
+    try assertCanaries(&gb1);
+    try assertCanaries(&gb2);
 }
 
 // MC/DC:
 // Decision 1: ((dst == src) || (n == 0U))
 // Decision 2: ((uintptr_t)d < (uintptr_t)s)
 test "memmove overlap" {
-    bufInit(&s_gb1);
+    bufInit(&gb1);
 
     for (0..64) |i| {
-        s_gb1.data[i] = @truncate(i + 1);
+        gb1.data[i] = @truncate(i + 1);
     }
 
     // Forward overlap: dst < src (dst = data, src = data + 4, len = 16)
-    _ = fs.memmove(&s_gb1.data[0], &s_gb1.data[4], 16);
+    _ = fs.memmove(&gb1.data[0], &gb1.data[4], 16);
     for (0..16) |i| {
-        try std.testing.expectEqual(@as(u8, @truncate(i + 5)), s_gb1.data[i]);
+        try std.testing.expectEqual(@as(u8, @truncate(i + 5)), gb1.data[i]);
     }
 
     // Reset pattern
     for (0..64) |i| {
-        s_gb1.data[i] = @truncate(i + 1);
+        gb1.data[i] = @truncate(i + 1);
     }
 
     // Backward overlap: dst > src (dst = data + 4, src = data, len = 16)
-    _ = fs.memmove(&s_gb1.data[4], &s_gb1.data[0], 16);
+    _ = fs.memmove(&gb1.data[4], &gb1.data[0], 16);
     for (0..16) |i| {
-        try std.testing.expectEqual(@as(u8, @truncate(i + 1)), s_gb1.data[4 + i]);
+        try std.testing.expectEqual(@as(u8, @truncate(i + 1)), gb1.data[4 + i]);
     }
 
     // Identical pointers
-    const ret = fs.memmove(&s_gb1.data[10], &s_gb1.data[10], 20);
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&s_gb1.data[10])), ret);
-    try assertCanaries(&s_gb1);
+    const ret = fs.memmove(&gb1.data[10], &gb1.data[10], 20);
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&gb1.data[10])), ret);
+    try assertCanaries(&gb1);
 }
 
 // MC/DC: Decision: if (p1[i] != p2[i])
 test "memcmp semantics" {
-    bufInit(&s_gb1);
-    bufInit(&s_gb2);
+    bufInit(&gb1);
+    bufInit(&gb2);
 
-    try std.testing.expectEqual(@as(c_int, 0), fs.memcmp(&s_gb1.data, &s_gb2.data, 0));
-    try std.testing.expectEqual(@as(c_int, 0), fs.memcmp(&s_gb1.data, &s_gb2.data, 32));
+    try std.testing.expectEqual(@as(c_int, 0), fs.memcmp(&gb1.data, &gb2.data, 0));
+    try std.testing.expectEqual(@as(c_int, 0), fs.memcmp(&gb1.data, &gb2.data, 32));
 
     // Difference at first byte
-    s_gb1.data[0] = 0x05;
-    s_gb2.data[0] = 0x02;
-    try std.testing.expect(fs.memcmp(&s_gb1.data, &s_gb2.data, 10) > 0);
-    try std.testing.expect(fs.memcmp(&s_gb2.data, &s_gb1.data, 10) < 0);
+    gb1.data[0] = 0x05;
+    gb2.data[0] = 0x02;
+    try std.testing.expect(fs.memcmp(&gb1.data, &gb2.data, 10) > 0);
+    try std.testing.expect(fs.memcmp(&gb2.data, &gb1.data, 10) < 0);
 
     // CRITICAL: Unsigned char comparison semantics. 0x80 (128) vs 0x01 (1)
-    s_gb1.data[0] = 0x80;
-    s_gb2.data[0] = 0x01;
-    try std.testing.expect(fs.memcmp(&s_gb1.data, &s_gb2.data, 1) > 0);
-    try std.testing.expect(fs.memcmp(&s_gb2.data, &s_gb1.data, 1) < 0);
+    gb1.data[0] = 0x80;
+    gb2.data[0] = 0x01;
+    try std.testing.expect(fs.memcmp(&gb1.data, &gb2.data, 1) > 0);
+    try std.testing.expect(fs.memcmp(&gb2.data, &gb1.data, 1) < 0);
 
     // Equal prefix, difference past n
-    s_gb1.data[0] = 0x10;
-    s_gb2.data[0] = 0x10;
-    s_gb1.data[5] = 0x20;
-    s_gb2.data[5] = 0x99;
-    try std.testing.expectEqual(@as(c_int, 0), fs.memcmp(&s_gb1.data, &s_gb2.data, 5));
+    gb1.data[0] = 0x10;
+    gb2.data[0] = 0x10;
+    gb1.data[5] = 0x20;
+    gb2.data[5] = 0x99;
+    try std.testing.expectEqual(@as(c_int, 0), fs.memcmp(&gb1.data, &gb2.data, 5));
 }
 
 // MC/DC: Decision: if (p[i] == target)
 test "memchr" {
-    bufInit(&s_gb1);
-    s_gb1.data[10] = 0x42;
-    s_gb1.data[20] = 0x80;
+    bufInit(&gb1);
+    gb1.data[10] = 0x42;
+    gb1.data[20] = 0x80;
 
-    try std.testing.expectEqual(@as(?*anyopaque, null), fs.memchr(&s_gb1.data, 0x42, 0));
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&s_gb1.data[10])), fs.memchr(&s_gb1.data, 0x42, 15));
-    try std.testing.expectEqual(@as(?*anyopaque, null), fs.memchr(&s_gb1.data, 0x42, 10));
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&s_gb1.data[20])), fs.memchr(&s_gb1.data, 0x80, 25));
-    try std.testing.expectEqual(@as(?*anyopaque, null), fs.memchr(&s_gb1.data, 0x99, 30));
+    try std.testing.expectEqual(@as(?*anyopaque, null), fs.memchr(&gb1.data, 0x42, 0));
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&gb1.data[10])), fs.memchr(&gb1.data, 0x42, 15));
+    try std.testing.expectEqual(@as(?*anyopaque, null), fs.memchr(&gb1.data, 0x42, 10));
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&gb1.data[20])), fs.memchr(&gb1.data, 0x80, 25));
+    try std.testing.expectEqual(@as(?*anyopaque, null), fs.memchr(&gb1.data, 0x99, 30));
 }
 
 // MC/DC: Decision: while ((len < maxlen) && (s[len] != '\0'))

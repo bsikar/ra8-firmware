@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_etha_rmac_edge_cases.c`.
+//! Unit tests for `ra8_etha_rmac_edge_cases`.
 
 const std = @import("std");
 const c = @import("misc_eth_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-fn internalPrep() void {
+fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
 }
 
-fn internalDefaultEthaCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
+fn defaultEthaCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
     return .{
         .initial_mode = mode,
         .eaeie0_mask = 0,
@@ -22,7 +22,7 @@ fn internalDefaultEthaCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
     };
 }
 
-fn internalDefaultRmacCfg() c.Ra8RmacConfig {
+fn defaultRmacCfg() c.Ra8RmacConfig {
     return .{
         .rx_filter = soc.rmac.k_ra8_rmac_mrafc_unicast_match,
         .err_irq_enable = 0,
@@ -36,8 +36,8 @@ fn internalDefaultRmacCfg() c.Ra8RmacConfig {
 }
 
 test "etha tx ring depth clamped to EATDQDC 11-bit ceiling" {
-    internalPrep();
-    const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_config);
+    prep();
+    const cfg = defaultEthaCfg(soc.etha.k_ra8_etha_opc_config);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4096, 256, 1518));
     try std.testing.expectEqual(
@@ -50,8 +50,8 @@ test "etha tx ring depth clamped to EATDQDC 11-bit ceiling" {
 }
 
 test "etha rx_drop counter saturates rather than wraps" {
-    internalPrep();
-    const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_operation);
+    prep();
+    const cfg = defaultEthaCfg(soc.etha.k_ra8_etha_opc_operation);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     const u32_max = std.math.maxInt(u32);
     try std.testing.expectEqual(
@@ -59,14 +59,14 @@ test "etha rx_drop counter saturates rather than wraps" {
         hal.etha.ra8_etha_account_traffic(soc.etha.k_ra8_etha_port_0, 0, 0, 0, 0, u32_max - 5),
     );
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_account_traffic(soc.etha.k_ra8_etha_port_0, 0, 0, 0, 0, 100));
-    var st = std.mem.zeroes(hal.etha.PortStats);
+    var st: hal.etha.PortStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &st));
     try std.testing.expectEqual(u32_max, st.rx_drop);
 }
 
 test "rmac auto_neg_wait timeout leaves status registers consistent" {
-    internalPrep();
-    const cfg = internalDefaultRmacCfg();
+    prep();
+    const cfg = defaultRmacCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(soc.rmac.k_ra8_rmac_port_0, &cfg));
     var lk: c.Ra8RmacPhyLink = .{
         .up = true,
@@ -85,8 +85,8 @@ test "rmac auto_neg_wait timeout leaves status registers consistent" {
 }
 
 test "rmac pause-frame packing across 802.3x and PFC modes" {
-    internalPrep();
-    const cfg = internalDefaultRmacCfg();
+    prep();
+    const cfg = defaultRmacCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(soc.rmac.k_ra8_rmac_port_0, &cfg));
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -103,8 +103,8 @@ test "rmac pause-frame packing across 802.3x and PFC modes" {
 }
 
 test "etha jumbo-frame size programming + ceiling rejection" {
-    internalPrep();
-    const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_config);
+    prep();
+    const cfg = defaultEthaCfg(soc.etha.k_ra8_etha_opc_config);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_0, 1518));
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_4, 9018));
@@ -119,8 +119,8 @@ test "etha jumbo-frame size programming + ceiling rejection" {
 }
 
 test "etha enable/disable IRQ across all three blocks is non-destructive" {
-    internalPrep();
-    const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_operation);
+    prep();
+    const cfg = defaultEthaCfg(soc.etha.k_ra8_etha_opc_operation);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     try std.testing.expectEqual(
         c.k_ra8_ok,

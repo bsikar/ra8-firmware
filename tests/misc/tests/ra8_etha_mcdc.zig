@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_etha_mcdc.c`.
+//! Unit tests for `ra8_etha_mcdc`.
 
 const std = @import("std");
 const c = @import("misc_eth_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_etha_mcdc_lit_xaa: u8 = 0xAA;
-const k_etha_mcdc_lit_xbb: u8 = 0xBB;
-const k_etha_mcdc_lit_xcc: u8 = 0xCC;
-const k_etha_mcdc_lit_xdd: u8 = 0xDD;
-const k_etha_mcdc_lit_xee: u8 = 0xEE;
-const k_etha_mcdc_lit_xff: u8 = 0xFF;
-const k_etha_mcdc_lit_x11: u8 = 0x11;
-const k_etha_mcdc_lit_x22: u8 = 0x22;
-const k_etha_mcdc_lit_x33: u8 = 0x33;
-const k_etha_mcdc_lit_x44: u8 = 0x44;
-const k_etha_mcdc_lit_x55: u8 = 0x55;
-const k_etha_mcdc_lit_x66: u8 = 0x66;
+const etha_mcdc_lit_xaa: u8 = 0xAA;
+const etha_mcdc_lit_xbb: u8 = 0xBB;
+const etha_mcdc_lit_xcc: u8 = 0xCC;
+const etha_mcdc_lit_xdd: u8 = 0xDD;
+const etha_mcdc_lit_xee: u8 = 0xEE;
+const etha_mcdc_lit_xff: u8 = 0xFF;
+const etha_mcdc_lit_x11: u8 = 0x11;
+const etha_mcdc_lit_x22: u8 = 0x22;
+const etha_mcdc_lit_x33: u8 = 0x33;
+const etha_mcdc_lit_x44: u8 = 0x44;
+const etha_mcdc_lit_x55: u8 = 0x55;
+const etha_mcdc_lit_x66: u8 = 0x66;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -207,20 +207,20 @@ test "etha configure_cut_through + cbs MC/DC" {
 }
 
 test "eth frame fixture MC/DC: 4-cond OR null-check" {
-    const k_test_etype_ipv4: u16 = 0x0800;
+    const test_etype_ipv4: u16 = 0x0800;
     const frame: [16]u8 = .{
-        k_etha_mcdc_lit_xaa,
-        k_etha_mcdc_lit_xbb,
-        k_etha_mcdc_lit_xcc,
-        k_etha_mcdc_lit_xdd,
-        k_etha_mcdc_lit_xee,
-        k_etha_mcdc_lit_xff,
-        k_etha_mcdc_lit_x11,
-        k_etha_mcdc_lit_x22,
-        k_etha_mcdc_lit_x33,
-        k_etha_mcdc_lit_x44,
-        k_etha_mcdc_lit_x55,
-        k_etha_mcdc_lit_x66,
+        etha_mcdc_lit_xaa,
+        etha_mcdc_lit_xbb,
+        etha_mcdc_lit_xcc,
+        etha_mcdc_lit_xdd,
+        etha_mcdc_lit_xee,
+        etha_mcdc_lit_xff,
+        etha_mcdc_lit_x11,
+        etha_mcdc_lit_x22,
+        etha_mcdc_lit_x33,
+        etha_mcdc_lit_x44,
+        etha_mcdc_lit_x55,
+        etha_mcdc_lit_x66,
         0x08,
         0x00,
         0x00,
@@ -236,7 +236,7 @@ test "eth frame fixture MC/DC: 4-cond OR null-check" {
     );
     try std.testing.expectEqualSlices(u8, frame[0..c.k_eff_mac_bytes], &out_dst);
     try std.testing.expectEqualSlices(u8, frame[c.k_eff_mac_bytes .. 2 * c.k_eff_mac_bytes], &out_src);
-    try std.testing.expectEqual(k_test_etype_ipv4, out_etype);
+    try std.testing.expectEqual(test_etype_ipv4, out_etype);
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,

@@ -1,35 +1,35 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_decomp_limits.c`.
+//! Unit tests for `ra8_decomp_limits`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 
-const k_td_cap: u32 = 1000;
-const k_td_ratio: u32 = 4;
-const k_td_grace: u32 = 10;
-const k_td_entries: u32 = 3;
-const k_td_iters: u32 = 2;
-const k_td_depth: u8 = 1;
+const td_cap: u32 = 1000;
+const td_ratio: u32 = 4;
+const td_grace: u32 = 10;
+const td_entries: u32 = 3;
+const td_iters: u32 = 2;
+const td_depth: u8 = 1;
 
 const TdZipSource = struct {
     bytes: []const u8,
     short_read: bool = false,
 };
 
-fn internalTight() c.Ra8DecompLimits {
-    var lim = std.mem.zeroes(c.Ra8DecompLimits);
-    lim.max_output_bytes = k_td_cap;
-    lim.max_ratio = k_td_ratio;
-    lim.ratio_grace_bytes = k_td_grace;
-    lim.max_entries = k_td_entries;
-    lim.max_iterations = k_td_iters;
-    lim.max_depth = k_td_depth;
+fn tight() c.Ra8DecompLimits {
+    var lim: c.Ra8DecompLimits = .{};
+    lim.max_output_bytes = td_cap;
+    lim.max_ratio = td_ratio;
+    lim.ratio_grace_bytes = td_grace;
+    lim.max_entries = td_entries;
+    lim.max_iterations = td_iters;
+    lim.max_depth = td_depth;
     return lim;
 }
 
-fn internalZipRead(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {
+fn zipRead(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {
     if (ctx == null or buf == null or offset > std.math.maxInt(usize)) {
         return 0;
     }
@@ -44,7 +44,7 @@ fn internalZipRead(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) 
     return transferred;
 }
 
-fn internalBuildEocd(eocd: *[22]u8, entries: u16, comment_bytes: u16) void {
+fn buildEocd(eocd: *[22]u8, entries: u16, comment_bytes: u16) void {
     @memset(eocd, 0);
     eocd[0] = 0x50;
     eocd[1] = 0x4B;
@@ -65,7 +65,7 @@ test "decomp: default policy populated + binds" {
     try std.testing.expectEqual(c.k_ra8_decomp_def_max_iters, lim.max_iterations);
     try std.testing.expectEqual(c.k_ra8_decomp_def_max_depth, lim.max_depth);
 
-    var b = std.mem.zeroes(c.Ra8DecompBudget);
+    var b: c.Ra8DecompBudget = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
     try std.testing.expectEqual(@as(u32, 0), b.entries);
 
@@ -76,36 +76,36 @@ test "decomp: default policy populated + binds" {
 }
 
 test "decomp: zero-field policies rejected" {
-    var b = std.mem.zeroes(c.Ra8DecompBudget);
+    var b: c.Ra8DecompBudget = .{};
 
-    var lim = internalTight();
+    var lim = tight();
     lim.max_output_bytes = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_decomp_budget_init(&b, &lim));
 
-    lim = internalTight();
+    lim = tight();
     lim.max_ratio = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_decomp_budget_init(&b, &lim));
 
-    lim = internalTight();
+    lim = tight();
     lim.ratio_grace_bytes = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_decomp_budget_init(&b, &lim));
 
-    lim = internalTight();
+    lim = tight();
     lim.max_entries = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_decomp_budget_init(&b, &lim));
 
-    lim = internalTight();
+    lim = tight();
     lim.max_iterations = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_decomp_budget_init(&b, &lim));
 
-    lim = internalTight();
+    lim = tight();
     lim.max_depth = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_decomp_budget_init(&b, &lim));
 }
 
 test "decomp: output cap + ratio bound fire exactly" {
-    const lim = internalTight();
-    var b = std.mem.zeroes(c.Ra8DecompBudget);
+    const lim = tight();
+    var b: c.Ra8DecompBudget = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_decomp_budget_charge_output(null, 0, 0));
@@ -114,7 +114,7 @@ test "decomp: output cap + ratio bound fire exactly" {
     try std.testing.expectEqual(c.k_ra8_err_decomp_ratio, c.ra8_decomp_budget_charge_output(&b, 100, 1));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_charge_output(&b, 500, k_td_cap));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_charge_output(&b, 500, td_cap));
     try std.testing.expectEqual(
         c.k_ra8_err_decomp_output_cap,
         c.ra8_decomp_budget_charge_output(&b, 500, 1),
@@ -122,8 +122,8 @@ test "decomp: output cap + ratio bound fire exactly" {
 }
 
 test "decomp: hostile 64-bit values saturate, never wrap" {
-    const lim = internalTight();
-    var b = std.mem.zeroes(c.Ra8DecompBudget);
+    const lim = tight();
+    var b: c.Ra8DecompBudget = .{};
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_charge_output(&b, 8, 8));
@@ -135,31 +135,31 @@ test "decomp: hostile 64-bit values saturate, never wrap" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_decomp_budget_charge_output(&b, std.math.maxInt(u64) / 2, k_td_cap),
+        c.ra8_decomp_budget_charge_output(&b, std.math.maxInt(u64) / 2, td_cap),
     );
 
-    var one = internalTight();
+    var one = tight();
     one.max_ratio = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &one));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_decomp_budget_charge_output(&b, std.math.maxInt(u64) - 2, k_td_cap),
+        c.ra8_decomp_budget_charge_output(&b, std.math.maxInt(u64) - 2, td_cap),
     );
 }
 
 test "decomp: entry / iteration / depth budgets fire" {
-    const lim = internalTight();
-    var b = std.mem.zeroes(c.Ra8DecompBudget);
+    const lim = tight();
+    var b: c.Ra8DecompBudget = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, &lim));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_decomp_budget_charge_entry(null));
-    for (0..k_td_entries) |_| {
+    for (0..td_entries) |_| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_charge_entry(&b));
     }
     try std.testing.expectEqual(c.k_ra8_err_decomp_entries, c.ra8_decomp_budget_charge_entry(&b));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_decomp_budget_charge_iter(null));
-    for (0..k_td_iters) |_| {
+    for (0..td_iters) |_| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_charge_iter(&b));
     }
     try std.testing.expectEqual(c.k_ra8_err_decomp_iterations, c.ra8_decomp_budget_charge_iter(&b));
@@ -175,20 +175,20 @@ test "decomp: entry / iteration / depth budgets fire" {
 }
 
 test "decomp: declared-size header check" {
-    const lim = internalTight();
+    const lim = tight();
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_decomp_check_declared(null, 1, 1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_check_declared(&lim, 100, 300));
     try std.testing.expectEqual(
         c.k_ra8_err_decomp_output_cap,
-        c.ra8_decomp_check_declared(&lim, 100, @as(u64, k_td_cap) + 1),
+        c.ra8_decomp_check_declared(&lim, 100, @as(u64, td_cap) + 1),
     );
     try std.testing.expectEqual(c.k_ra8_err_decomp_ratio, c.ra8_decomp_check_declared(&lim, 10, 60));
 }
 
 test "decomp: ZIP entry preflight boundaries + fallback" {
     var bytes: [25]u8 = @splat(0);
-    internalBuildEocd(bytes[0..22], @intCast(c.k_ra8_decomp_def_max_entries), 0);
+    buildEocd(bytes[0..22], @intCast(c.k_ra8_decomp_def_max_entries), 0);
     var source: TdZipSource = .{ .bytes = bytes[0..22], .short_read = false };
 
     try std.testing.expectEqual(
@@ -197,36 +197,36 @@ test "decomp: ZIP entry preflight boundaries + fallback" {
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_decomp_zip_entry_preflight(internalZipRead, &source, 21),
+        c.ra8_decomp_zip_entry_preflight(zipRead, &source, 21),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_decomp_zip_entry_preflight(internalZipRead, &source, 22),
+        c.ra8_decomp_zip_entry_preflight(zipRead, &source, 22),
     );
 
-    internalBuildEocd(bytes[0..22], @intCast(c.k_ra8_decomp_def_max_entries + 1), 0);
+    buildEocd(bytes[0..22], @intCast(c.k_ra8_decomp_def_max_entries + 1), 0);
     try std.testing.expectEqual(
         c.k_ra8_err_decomp_entries,
-        c.ra8_decomp_zip_entry_preflight(internalZipRead, &source, 22),
+        c.ra8_decomp_zip_entry_preflight(zipRead, &source, 22),
     );
 
-    internalBuildEocd(bytes[0..22], std.math.maxInt(u16), 3);
+    buildEocd(bytes[0..22], std.math.maxInt(u16), 3);
     source.bytes = bytes[0..];
     try std.testing.expectEqual(
         c.k_ra8_err_decomp_entries,
-        c.ra8_decomp_zip_entry_preflight(internalZipRead, &source, bytes.len),
+        c.ra8_decomp_zip_entry_preflight(zipRead, &source, bytes.len),
     );
 
     bytes[20] = 2;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_decomp_zip_entry_preflight(internalZipRead, &source, bytes.len),
+        c.ra8_decomp_zip_entry_preflight(zipRead, &source, bytes.len),
     );
 
     bytes[20] = 3;
     source.short_read = true;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_decomp_zip_entry_preflight(internalZipRead, &source, bytes.len),
+        c.ra8_decomp_zip_entry_preflight(zipRead, &source, bytes.len),
     );
 }

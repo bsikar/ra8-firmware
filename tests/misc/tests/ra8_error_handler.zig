@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_error_handler.c`.
+//! Unit tests for `ra8_error_handler`.
 
 const std = @import("std");
 const c = @import("misc_part2_api");
 
-const k_fatal_error_code: u32 = 0xDEADBEEF;
+const fatal_error_code: u32 = 0xDEADBEEF;
 
-fn internalExpectFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err_code: u32) !void {
+fn expectFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err_code: u32) !void {
     const fork_rc = std.os.linux.fork();
     try std.testing.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(fork_rc));
     const pid: std.os.linux.pid_t = @intCast(fork_rc);
@@ -27,21 +27,21 @@ fn internalExpectFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err_code:
 }
 
 test "ra8_fatal_error executes body then traps" {
-    try internalExpectFatalTrap("TEST", "fatal message", @as(u32, c.k_ra8_err_hw_error));
+    try expectFatalTrap("TEST", "fatal message", @as(u32, c.k_ra8_err_hw_error));
 }
 
 test "ra8_fatal_error with err=0" {
-    try internalExpectFatalTrap("ASSERT", "zero err", 0);
+    try expectFatalTrap("ASSERT", "zero err", 0);
 }
 
 test "ra8_fatal_error with large err" {
-    try internalExpectFatalTrap("FAULT", "huge err", k_fatal_error_code);
+    try expectFatalTrap("FAULT", "huge err", fatal_error_code);
 }
 
 test "RA8_BOOT_REQUIRE continues on success" {
     c.ra8_fake_mmap_reset();
     var eval_count: i32 = 0;
-    var reached: i32 = 0;
+    var reached: bool = false;
 
     const boot_rc: c.Ra8Err = blk: {
         eval_count += 1;
@@ -50,10 +50,10 @@ test "RA8_BOOT_REQUIRE continues on success" {
     if (c.ra8_err_is_error(boot_rc)) {
         c.ra8_fatal_error("BOOT", "healthy_step", @as(u32, boot_rc));
     }
-    reached = 1;
+    reached = true;
 
     try std.testing.expectEqual(@as(i32, 1), eval_count);
-    try std.testing.expectEqual(@as(i32, 1), reached);
+    try std.testing.expect(reached);
 }
 
 test "RA8_BOOT_REQUIRE halts on error" {

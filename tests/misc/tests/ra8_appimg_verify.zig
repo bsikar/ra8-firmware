@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_appimg_verify.c`.
+//! Unit tests for `ra8_appimg_verify`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
@@ -14,10 +14,10 @@ extern fn ra8_appimg_ed25519_verify(
     public_key: ?[*]const u8,
 ) callconv(.c) c.Ra8Err;
 
-const k_verify_test_code: u32 = 256;
-const k_verify_test_data: u32 = 128;
-const k_verify_test_stack: u32 = 2048;
-const k_verify_test_file: usize = @sizeOf(fw_app.AppImgHeader) + k_verify_test_code + k_verify_test_data;
+const verify_test_code: u32 = 256;
+const verify_test_data: u32 = 128;
+const verify_test_stack: u32 = 2048;
+const verify_test_file: usize = @sizeOf(fw_app.AppImgHeader) + verify_test_code + verify_test_data;
 
 const VerifySpy = struct {
     calls: u32 = 0,
@@ -54,9 +54,9 @@ fn goodHeader() fw_app.AppImgHeader {
     hdr.magic = fw_app.appimg.Format.magic;
     hdr.format_version = fw_app.appimg.Format.version;
     hdr.entry_offset = 0;
-    hdr.code_size = k_verify_test_code;
-    hdr.data_size = k_verify_test_data;
-    hdr.stack_size = k_verify_test_stack;
+    hdr.code_size = verify_test_code;
+    hdr.data_size = verify_test_data;
+    hdr.stack_size = verify_test_stack;
     hdr.abi_major = fw_app.appimg.Format.api_version_current;
     hdr.abi_minor = fw_app.appimg.Format.api_minor_current;
     hdr.capabilities = fw_app.appimg.Capability.display;
@@ -69,16 +69,16 @@ fn goodHeader() fw_app.AppImgHeader {
 }
 
 fn buildImage(hdr: *const fw_app.AppImgHeader, image: []u8) void {
-    for (@sizeOf(fw_app.AppImgHeader)..k_verify_test_file) |i| {
+    for (@sizeOf(fw_app.AppImgHeader)..verify_test_file) |i| {
         image[i] = @as(u8, @truncate(i & 0xFF));
     }
     var copy = hdr.*;
-    std.crypto.hash.sha2.Sha256.hash(image[@sizeOf(fw_app.AppImgHeader)..k_verify_test_file], &copy.payload_sha256, .{});
+    std.crypto.hash.sha2.Sha256.hash(image[@sizeOf(fw_app.AppImgHeader)..verify_test_file], &copy.payload_sha256, .{});
     @memcpy(image[0..@sizeOf(fw_app.AppImgHeader)], std.mem.asBytes(&copy));
 }
 
 test "valid image admitted" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
 
@@ -95,13 +95,13 @@ test "valid image admitted" {
     var out = std.mem.zeroes(fw_app.AppImgHeader);
     try std.testing.expectEqual(c.k_ra8_ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
     try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.magic), out.magic);
-    try std.testing.expectEqual(k_verify_test_code, out.code_size);
+    try std.testing.expectEqual(verify_test_code, out.code_size);
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
     try std.testing.expectEqual(@as(u8, 0xA5), spy.key_byte);
 }
 
 test "message is two runs" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
 
@@ -118,15 +118,15 @@ test "message is two runs" {
     var out = std.mem.zeroes(fw_app.AppImgHeader);
     try std.testing.expectEqual(c.k_ra8_ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
     try std.testing.expectEqual(@as(u32, @offsetOf(fw_app.AppImgHeader, "signature")), spy.head_len);
-    try std.testing.expectEqual(k_verify_test_code + k_verify_test_data, spy.tail_len);
+    try std.testing.expectEqual(verify_test_code + verify_test_data, spy.tail_len);
     try std.testing.expectEqual(
-        @as(u32, k_verify_test_file),
+        @as(u32, verify_test_file),
         spy.head_len + spy.tail_len + @as(u32, fw_app.appimg.Width.signature),
     );
 }
 
 test "unsigned image refused" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     var hdr = goodHeader();
     @memset(&hdr.signature, 0);
     buildImage(&hdr, &image);
@@ -151,7 +151,7 @@ test "unsigned image refused" {
 }
 
 test "tampered image refused" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
 
@@ -185,7 +185,7 @@ test "tampered image refused" {
 }
 
 test "withheld capability refused first" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     var hdr = goodHeader();
     hdr.capabilities = @as(u32, fw_app.appimg.Capability.display) | @as(u32, fw_app.appimg.Capability.network);
     buildImage(&hdr, &image);
@@ -209,7 +209,7 @@ test "withheld capability refused first" {
 }
 
 test "malformed container refused first" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     var hdr = goodHeader();
     hdr.magic = 0xDEADBEEF;
     buildImage(&hdr, &image);
@@ -233,7 +233,7 @@ test "malformed container refused first" {
 }
 
 test "absent backend reported" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
 
@@ -256,7 +256,7 @@ test "absent backend reported" {
 }
 
 test "incomplete verifier refused" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
 
@@ -290,11 +290,11 @@ test "incomplete verifier refused" {
 }
 
 test "signed message truncated" {
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
 
-    var msg = std.mem.zeroes(fw_app.AppImgMsg);
+    var msg: fw_app.AppImgMsg = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
         fw_app.ra8_appimg_signed_message(&hdr, &image, @sizeOf(fw_app.AppImgHeader), &msg),
@@ -321,15 +321,15 @@ test "production Ed25519 backend admits valid and refuses tampered/unsigned/wron
     const kp = try Ed25519.KeyPair.generateDeterministic(seed);
     const pubkey = kp.public_key.toBytes();
 
-    var image: [k_verify_test_file]u8 = @splat(0);
+    var image: [verify_test_file]u8 = @splat(0);
     const hdr = goodHeader();
     buildImage(&hdr, &image);
 
     const sig_off = @offsetOf(fw_app.AppImgHeader, "signature");
     const hdr_size = @sizeOf(fw_app.AppImgHeader);
-    var signed_buf: [sig_off + k_verify_test_code + k_verify_test_data]u8 = undefined;
+    var signed_buf: [sig_off + verify_test_code + verify_test_data]u8 = undefined;
     @memcpy(signed_buf[0..sig_off], image[0..sig_off]);
-    @memcpy(signed_buf[sig_off..], image[hdr_size..k_verify_test_file]);
+    @memcpy(signed_buf[sig_off..], image[hdr_size..verify_test_file]);
     const sig = (try kp.sign(&signed_buf, null)).toBytes();
     @memcpy(image[sig_off..][0..fw_app.appimg.Width.signature], &sig);
 

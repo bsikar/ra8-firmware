@@ -6,17 +6,17 @@
 
 pub const Ra8Err = u16;
 
-pub const k_ra8_ok: Ra8Err = 0;
-pub const k_ra8_err_no_mem: Ra8Err = 0x0102;
-pub const k_ra8_err_invalid_arg: Ra8Err = 0x0103;
-pub const k_ra8_err_invalid_size: Ra8Err = 0x0105;
-pub const k_ra8_err_not_supported: Ra8Err = 0x0107;
-pub const k_ra8_err_busy: Ra8Err = 0x0109;
-pub const k_ra8_err_not_initialized: Ra8Err = 0x010F;
-pub const k_ra8_err_hw_init_failed: Ra8Err = 0x0201;
-pub const k_ra8_err_hw_timeout: Ra8Err = 0x0203;
-pub const k_ra8_err_out_of_range: Ra8Err = 0x0208;
-pub const k_ra8_err_null_ptr: Ra8Err = 0x0504;
+pub const ra8_ok: Ra8Err = 0;
+pub const ra8_err_no_mem: Ra8Err = 0x0102;
+pub const ra8_err_invalid_arg: Ra8Err = 0x0103;
+pub const ra8_err_invalid_size: Ra8Err = 0x0105;
+pub const ra8_err_not_supported: Ra8Err = 0x0107;
+pub const ra8_err_busy: Ra8Err = 0x0109;
+pub const ra8_err_not_initialized: Ra8Err = 0x010F;
+pub const ra8_err_hw_init_failed: Ra8Err = 0x0201;
+pub const ra8_err_hw_timeout: Ra8Err = 0x0203;
+pub const ra8_err_out_of_range: Ra8Err = 0x0208;
+pub const ra8_err_null_ptr: Ra8Err = 0x0504;
 
 // ra8_log
 
@@ -26,12 +26,12 @@ pub extern fn ra8_log_set_byte_sink(fn_ptr: Ra8LogByteSinkFn, ctx: ?*anyopaque) 
 // ra8_display_pal
 
 pub const DisplayPixfmt = u8;
-pub const k_display_pixfmt_rgb565: DisplayPixfmt = 0;
+pub const display_pixfmt_rgb565: DisplayPixfmt = 0;
 
 pub const DisplayRefreshHint = u8;
-pub const k_display_refresh_fast: DisplayRefreshHint = 0;
-pub const k_display_refresh_quality: DisplayRefreshHint = 1;
-pub const k_display_refresh_init: DisplayRefreshHint = 2;
+pub const display_refresh_fast: DisplayRefreshHint = 0;
+pub const display_refresh_quality: DisplayRefreshHint = 1;
+pub const display_refresh_init: DisplayRefreshHint = 2;
 
 pub const DisplayCaps = extern struct {
     width_px: u16 = 0,
@@ -80,9 +80,9 @@ pub const DisplayBackendIface = extern struct {
 // fw_gfx
 
 pub const FwGfxFormat = u8;
-pub const k_ra8_gfx_format_rgb565: FwGfxFormat = 2;
-pub const k_ra8_gfx_format_rgb888: FwGfxFormat = 3;
-pub const k_ra8_gfx_format_argb8888: FwGfxFormat = 4;
+pub const ra8_gfx_format_rgb565: FwGfxFormat = 2;
+pub const ra8_gfx_format_rgb888: FwGfxFormat = 3;
+pub const ra8_gfx_format_argb8888: FwGfxFormat = 4;
 
 pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) callconv(.c) Ra8Err;
 pub extern fn fw_gfx_deinit() callconv(.c) Ra8Err;
@@ -110,9 +110,9 @@ pub const FwUiRect = extern struct {
     h: i32 = 0,
 };
 
-pub const k_ra8_box_none: i32 = -1;
-pub const k_ra8_box_grid: u8 = 2;
-pub const k_ra8_box_leaf: u8 = 3;
+pub const ra8_box_none: i32 = -1;
+pub const ra8_box_grid: u8 = 2;
+pub const ra8_box_leaf: u8 = 3;
 
 pub const FwBox = extern struct {
     kind: u8 = 0,
@@ -142,10 +142,10 @@ pub extern fn fw_box_layout(tree: ?*FwBoxTree, root: i16, frame: ?*const FwUiRec
 
 // fw_fs
 
-pub const k_ra8_fs_mode_read: u8 = 0;
-pub const k_ra8_fs_attr_volume_id: u8 = 0x08;
-pub const k_ra8_fs_attr_directory: u8 = 0x10;
-pub const k_ra8_fs_type_fat16: u8 = 16;
+pub const ra8_fs_mode_read: u8 = 0;
+pub const ra8_fs_attr_volume_id: u8 = 0x08;
+pub const ra8_fs_attr_directory: u8 = 0x10;
+pub const ra8_fs_type_fat16: u8 = 16;
 
 pub const Ra8FsBackend = extern struct {
     read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) Ra8Err = null,
@@ -202,7 +202,7 @@ pub const ComicPage = extern struct {
     _opaque: [40]u8 align(8) = @splat(0),
 };
 
-pub const k_comic_kind_none: u8 = 0;
+pub const comic_kind_none: u8 = 0;
 
 pub const Comic = extern struct {
     _head: [36]u8 align(16) = @splat(0),
@@ -232,7 +232,7 @@ pub extern fn comic_open(
 ) callconv(.c) Ra8Err;
 pub inline fn comic_page_count(c_ptr: ?*const Comic) u32 {
     const comic = c_ptr orelse return 0;
-    if (comic.kind == k_comic_kind_none) return 0;
+    if (comic.kind == comic_kind_none) return 0;
     return comic.page_count;
 }
 pub extern fn comic_page_read(
@@ -257,7 +257,7 @@ pub extern fn ra8_img_decode_blit(
 
 // fw_zoom
 
-pub const k_zoom_settle_ms_default: u32 = 350;
+pub const zoom_settle_ms_default: u32 = 350;
 
 // fw_mem (keycache, tile_cache, vmem, vmem_stream, ra8_vsource)
 
@@ -446,27 +446,27 @@ pub extern fn ra8_vsource_loader(
 
 // fw_jof & manga fixture
 
-pub const k_jof_hdr_bytes: u8 = 32;
-pub const k_jof_footer_bytes: u8 = 16;
-pub const k_jof_index_entry: u8 = 8;
-pub const k_jof_magic_len: u8 = 4;
-pub const k_jof_ofs_width: u8 = 4;
-pub const k_jof_ofs_height: u8 = 6;
-pub const k_jof_ofs_tile_w: u8 = 8;
-pub const k_jof_ofs_tile_h: u8 = 10;
-pub const k_jof_ofs_bpp: u8 = 12;
-pub const k_jof_ofs_codec: u8 = 13;
-pub const k_jof_ofs_tile_count: u8 = 16;
-pub const k_jof_ftr_index_off: u8 = 0;
-pub const k_jof_ftr_tile_count: u8 = 4;
-pub const k_jof_ftr_total_size: u8 = 8;
-pub const k_jof_ftr_magic: u8 = 12;
-pub const k_jof_idx_ofs_offset: u8 = 0;
-pub const k_jof_idx_ofs_length: u8 = 4;
-pub const k_jof_max_dim: u32 = 32768;
-pub const k_jof_max_tiles: u32 = 65536;
-pub const k_jof_codec_raw: u8 = 0;
-pub const k_jof_codec_deflate: u8 = 1;
+pub const jof_hdr_bytes: u8 = 32;
+pub const jof_footer_bytes: u8 = 16;
+pub const jof_index_entry: u8 = 8;
+pub const jof_magic_len: u8 = 4;
+pub const jof_ofs_width: u8 = 4;
+pub const jof_ofs_height: u8 = 6;
+pub const jof_ofs_tile_w: u8 = 8;
+pub const jof_ofs_tile_h: u8 = 10;
+pub const jof_ofs_bpp: u8 = 12;
+pub const jof_ofs_codec: u8 = 13;
+pub const jof_ofs_tile_count: u8 = 16;
+pub const jof_ftr_index_off: u8 = 0;
+pub const jof_ftr_tile_count: u8 = 4;
+pub const jof_ftr_total_size: u8 = 8;
+pub const jof_ftr_magic: u8 = 12;
+pub const jof_idx_ofs_offset: u8 = 0;
+pub const jof_idx_ofs_length: u8 = 4;
+pub const jof_max_dim: u32 = 32768;
+pub const jof_max_tiles: u32 = 65536;
+pub const jof_codec_raw: u8 = 0;
+pub const jof_codec_deflate: u8 = 1;
 
 pub const JofInfo = extern struct {
     width: u16 = 0,
@@ -539,9 +539,9 @@ pub extern fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_
 pub extern fn jof_produce(cfg: ?*const JofProduceCfg, out_info: ?*JofInfo) callconv(.c) Ra8Err;
 
 const MgPngSym = struct {
-    extern const k_mg_png: [1]u8;
+    extern const mg_png: [1]u8;
 };
-pub const k_mg_png: [*]const u8 = @ptrCast(&MgPngSym.k_mg_png);
+pub const mg_png: [*]const u8 = @ptrCast(&MgPngSym.k_mg_png);
 pub extern const k_mg_png_len: u32;
 
 comptime {

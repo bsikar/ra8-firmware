@@ -11,55 +11,55 @@ const OfsCell = struct {
     word: u32 = 0,
 };
 
-const k_ofs_cells_max: usize = 4;
-const k_ofs_unprogrammed_word: u32 = 0xDEADBEEF;
+const ofs_cells_max: usize = 4;
+const ofs_unprogrammed_word: u32 = 0xDEADBEEF;
 
-var s_ofs_cells: [k_ofs_cells_max]OfsCell = @splat(.{});
-var s_ofs_cell_count: usize = 0;
-var s_ofs_seen: [k_ofs_cells_max]usize = @splat(0);
-var s_ofs_seen_count: usize = 0;
-var s_ofs_saw_unknown: bool = false;
-var s_ofs_force_err: c.Ra8Err = c.k_ra8_ok;
-var s_ofs_err_addr: usize = 0;
+var ofs_cells: [ofs_cells_max]OfsCell = @splat(.{});
+var ofs_cell_count: usize = 0;
+var ofs_seen: [ofs_cells_max]usize = @splat(0);
+var ofs_seen_count: usize = 0;
+var ofs_saw_unknown: bool = false;
+var ofs_force_err: c.Ra8Err = c.k_ra8_ok;
+var ofs_err_addr: usize = 0;
 
 fn ofsStubReset() void {
-    s_ofs_cell_count = 0;
-    s_ofs_seen_count = 0;
-    s_ofs_saw_unknown = false;
-    s_ofs_force_err = c.k_ra8_ok;
-    s_ofs_err_addr = 0;
+    ofs_cell_count = 0;
+    ofs_seen_count = 0;
+    ofs_saw_unknown = false;
+    ofs_force_err = c.k_ra8_ok;
+    ofs_err_addr = 0;
 }
 
 fn ofsStubSet(addr: usize, word: u32) void {
-    if (s_ofs_cell_count < k_ofs_cells_max) {
-        s_ofs_cells[s_ofs_cell_count] = .{ .addr = addr, .word = word };
-        s_ofs_cell_count += 1;
+    if (ofs_cell_count < ofs_cells_max) {
+        ofs_cells[ofs_cell_count] = .{ .addr = addr, .word = word };
+        ofs_cell_count += 1;
     }
 }
 
 fn ofsStubSaw(addr: usize) bool {
-    for (0..s_ofs_seen_count) |i| {
-        if (s_ofs_seen[i] == addr) return true;
+    for (0..ofs_seen_count) |i| {
+        if (ofs_seen[i] == addr) return true;
     }
     return false;
 }
 
 fn stubOfsReaderMap(addr: usize, out: ?*u32) callconv(.c) c.Ra8Err {
-    if (s_ofs_seen_count < k_ofs_cells_max) {
-        s_ofs_seen[s_ofs_seen_count] = addr;
-        s_ofs_seen_count += 1;
+    if (ofs_seen_count < ofs_cells_max) {
+        ofs_seen[ofs_seen_count] = addr;
+        ofs_seen_count += 1;
     }
-    if (s_ofs_force_err != c.k_ra8_ok and addr == s_ofs_err_addr) {
-        return s_ofs_force_err;
+    if (ofs_force_err != c.k_ra8_ok and addr == ofs_err_addr) {
+        return ofs_force_err;
     }
-    for (0..s_ofs_cell_count) |i| {
-        if (s_ofs_cells[i].addr == addr) {
-            out.?.* = s_ofs_cells[i].word;
+    for (0..ofs_cell_count) |i| {
+        if (ofs_cells[i].addr == addr) {
+            out.?.* = ofs_cells[i].word;
             return c.k_ra8_ok;
         }
     }
-    s_ofs_saw_unknown = true;
-    out.?.* = k_ofs_unprogrammed_word;
+    ofs_saw_unknown = true;
+    out.?.* = ofs_unprogrammed_word;
     return c.k_ra8_ok;
 }
 
@@ -82,7 +82,7 @@ test "ra8_wdt_ofs_get null out rejected" {
 }
 
 test "ra8_wdt_ofs_get oob instance rejected" {
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_wdt_ofs_get(@as(c.Ra8WdtInstance, c.k_ra8_wdt_instance_count), &out),
@@ -93,11 +93,11 @@ test "ra8_wdt_ofs_get(WDT0) reads OFS0 exactly once" {
     ofsStubInstallWdt0(0x00000000);
     defer _ = c.ra8_wdt_ofs_reader_set(null);
 
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_ofs_get(c.k_ra8_wdt0, &out));
-    try std.testing.expect(!s_ofs_saw_unknown);
+    try std.testing.expect(!ofs_saw_unknown);
     try std.testing.expect(ofsStubSaw(c.k_ra8_ofs0_addr));
-    try std.testing.expectEqual(@as(usize, 1), s_ofs_seen_count);
+    try std.testing.expectEqual(@as(usize, 1), ofs_seen_count);
     try std.testing.expectEqual(c.k_ra8_wdt_ofs_strt_auto, out.start_mode);
     try std.testing.expect(out.auto_start);
 }
@@ -106,22 +106,22 @@ test "ra8_wdt_ofs_get(WDT1) reads OFS3_SEL + OFS3_SEC + OFS3" {
     ofsStubInstallWdt1(0, 0, 0);
     defer _ = c.ra8_wdt_ofs_reader_set(null);
 
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_ofs_get(c.k_ra8_wdt1, &out));
-    try std.testing.expect(!s_ofs_saw_unknown);
+    try std.testing.expect(!ofs_saw_unknown);
     try std.testing.expect(ofsStubSaw(c.k_ra8_ofs3_sel_addr));
     try std.testing.expect(ofsStubSaw(c.k_ra8_ofs3_sec_addr));
     try std.testing.expect(ofsStubSaw(c.k_ra8_ofs3_addr));
-    try std.testing.expectEqual(@as(usize, 3), s_ofs_seen_count);
+    try std.testing.expectEqual(@as(usize, 3), ofs_seen_count);
 }
 
 test "ra8_wdt_ofs_get(WDT1) sel=0 takes OFS3_SEC" {
     ofsStubInstallWdt1(0, @as(u32, c.k_ra8_wdt_ofs_field_mask), 0);
     defer _ = c.ra8_wdt_ofs_reader_set(null);
 
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_ofs_get(c.k_ra8_wdt1, &out));
-    try std.testing.expect(!s_ofs_saw_unknown);
+    try std.testing.expect(!ofs_saw_unknown);
     try std.testing.expectEqual(c.k_ra8_wdt_ofs_strt_register, out.start_mode);
     try std.testing.expect(!out.auto_start);
     try std.testing.expectEqual(@as(c.Ra8WdtTimeoutSel, @intCast(c.k_ra8_wdt_ofs_mask_tops)), out.cfg.timeout);
@@ -132,9 +132,9 @@ test "ra8_wdt_ofs_get(WDT1) sel=1s takes OFS3" {
     ofsStubInstallWdt1(@as(u32, c.k_ra8_wdt_ofs_field_mask), 0, @as(u32, c.k_ra8_wdt_ofs_field_mask));
     defer _ = c.ra8_wdt_ofs_reader_set(null);
 
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_ofs_get(c.k_ra8_wdt1, &out));
-    try std.testing.expect(!s_ofs_saw_unknown);
+    try std.testing.expect(!ofs_saw_unknown);
     try std.testing.expectEqual(c.k_ra8_wdt_ofs_strt_register, out.start_mode);
     try std.testing.expectEqual(@as(c.Ra8WdtClockDiv, @intCast(c.k_ra8_wdt_ofs_mask_cks)), out.cfg.clock_div);
 }
@@ -144,9 +144,9 @@ test "ra8_wdt_ofs_get(WDT1) per-field selector mixes both copies" {
     ofsStubInstallWdt1(sel_tops_only, @as(u32, c.k_ra8_wdt_ofs_field_mask), 0);
     defer _ = c.ra8_wdt_ofs_reader_set(null);
 
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_ofs_get(c.k_ra8_wdt1, &out));
-    try std.testing.expect(!s_ofs_saw_unknown);
+    try std.testing.expect(!ofs_saw_unknown);
     try std.testing.expectEqual(@as(c.Ra8WdtTimeoutSel, 0), out.cfg.timeout);
     try std.testing.expectEqual(@as(c.Ra8WdtClockDiv, @intCast(c.k_ra8_wdt_ofs_mask_cks)), out.cfg.clock_div);
     try std.testing.expectEqual(@as(c.Ra8WdtWindowEnd, @intCast(c.k_ra8_wdt_ofs_mask_rpes)), out.cfg.window_end);
@@ -156,7 +156,7 @@ test "ra8_wdt_ofs_get(WDT1) per-field selector mixes both copies" {
 
 test "ra8_wdt_ofs_get(WDT1) rejects prohibited OFS3_SEL encodings" {
     defer _ = c.ra8_wdt_ofs_reader_set(null);
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
 
     const uniform: u32 = @as(u32, c.k_ra8_wdt_ofs_mask_tops) << @intCast(c.k_ra8_wdt_ofs_shift_tops);
     ofsStubInstallWdt1(uniform, 0, 0);
@@ -176,18 +176,18 @@ test "ra8_wdt_ofs_get(WDT1) rejects prohibited OFS3_SEL encodings" {
 
 test "ra8_wdt_ofs_get propagates reader error from every word" {
     defer _ = c.ra8_wdt_ofs_reader_set(null);
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
 
     for ([_]usize{ c.k_ra8_ofs3_sel_addr, c.k_ra8_ofs3_sec_addr, c.k_ra8_ofs3_addr }) |err_addr| {
         ofsStubInstallWdt1(0, 0, 0);
-        s_ofs_force_err = c.k_ra8_err_hw_error;
-        s_ofs_err_addr = err_addr;
+        ofs_force_err = c.k_ra8_err_hw_error;
+        ofs_err_addr = err_addr;
         try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_wdt_ofs_get(c.k_ra8_wdt1, &out));
     }
 
     ofsStubInstallWdt0(0);
-    s_ofs_force_err = c.k_ra8_err_hw_error;
-    s_ofs_err_addr = c.k_ra8_ofs0_addr;
+    ofs_force_err = c.k_ra8_err_hw_error;
+    ofs_err_addr = c.k_ra8_ofs0_addr;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_wdt_ofs_get(c.k_ra8_wdt0, &out));
 }
 
@@ -196,7 +196,7 @@ test "ra8_wdt_ofs_get decodes register-start correctly" {
     ofsStubInstallWdt0(strt_set);
     defer _ = c.ra8_wdt_ofs_reader_set(null);
 
-    var out: c.Ra8WdtOfsDecoded = std.mem.zeroes(c.Ra8WdtOfsDecoded);
+    var out: c.Ra8WdtOfsDecoded = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_ofs_get(c.k_ra8_wdt0, &out));
     try std.testing.expectEqual(c.k_ra8_wdt_ofs_strt_register, out.start_mode);
     try std.testing.expect(!out.auto_start);

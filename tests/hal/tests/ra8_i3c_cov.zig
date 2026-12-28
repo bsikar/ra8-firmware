@@ -7,29 +7,29 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_payload_byte: u8 = 0xAA;
-const k_irq_out_of_range: u8 = 255;
-const k_ibi_status_with_len: u32 = 0x00008409;
-const k_ibi_status_error_a: u32 = 0x80000200;
-const k_ibi_status_error_b: u32 = 0x80000400;
-const k_probe_word: u32 = 0xDEADBEEF;
+const payload_byte: u8 = 0xAA;
+const irq_out_of_range: u8 = 255;
+const ibi_status_with_len: u32 = 0x00008409;
+const ibi_status_error_a: u32 = 0x80000200;
+const ibi_status_error_b: u32 = 0x80000400;
+const probe_word: u32 = 0xDEADBEEF;
 
-var s_cb_count: u32 = 0;
-var s_cb_mask: u32 = 0;
+var cb_count: u32 = 0;
+var cb_mask: u32 = 0;
 
 fn stubCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     _ = ctx;
-    s_cb_count += 1;
-    s_cb_mask = mask;
+    cb_count += 1;
+    cb_mask = mask;
 }
 
-const s_native_cfg: c.Ra8I3cCfg = .{
+const native_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_native,
     .bus_hz = 0,
     .pclka_hz = 0,
 };
 
-const s_i2c_cfg: c.Ra8I3cCfg = .{
+const i2c_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_i2c,
     .bus_hz = 100000,
     .pclka_hz = 8000000,
@@ -38,18 +38,18 @@ const s_i2c_cfg: c.Ra8I3cCfg = .{
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_cb_count = 0;
-    s_cb_mask = 0;
+    cb_count = 0;
+    cb_mask = 0;
 }
 
 fn prepNative() !void {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 }
 
 fn prepI2c() !void {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_i2c_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &i2c_cfg));
 }
 
 fn prepUninit() void {
@@ -86,16 +86,16 @@ test "i3c attach_handler rejects out-of-range channel (line 412)" {
 
 test "i3c dispatch: out-of-range channel + i2c-mode path" {
     prep();
-    c.ra8_i3c_dispatch(k_irq_out_of_range);
+    c.ra8_i3c_dispatch(irq_out_of_range);
 
     try prepI2c();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_attach_handler(0, stubCb, null));
     c.ra8_i3c_dispatch(0);
-    try std.testing.expectEqual(@as(u32, 1), s_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), cb_count);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_attach_handler(0, null, null));
     c.ra8_i3c_dispatch(0);
-    try std.testing.expectEqual(@as(u32, 1), s_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), cb_count);
 }
 
 test "i3c recv_ccc: internal predicate triggers invalid_arg (line 593)" {
@@ -107,7 +107,7 @@ test "i3c recv_ccc: internal predicate triggers invalid_arg (line 593)" {
 }
 
 test "i3c write: oob channel / uninit / len overflow errors" {
-    const dummy: u8 = k_payload_byte;
+    const dummy: u8 = payload_byte;
 
     prep();
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_write(255, 0x10, @ptrCast(&dummy), 1, false));
@@ -242,7 +242,7 @@ test "i3c peripheral_status: oob / native-mode error returns" {
 test "i3c ibi_read: hot-join type (line 939)" {
     try prepNative();
     c.ra8_i3c().*.NTST = c.k_ra8_i3c_ntst_ibiqeff_mask;
-    c.ra8_i3c().*.NIBIQP = k_ibi_status_error_a;
+    c.ra8_i3c().*.NIBIQP = ibi_status_error_a;
 
     var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));
@@ -253,7 +253,7 @@ test "i3c ibi_read: hot-join type (line 939)" {
 test "i3c ibi_read: main-request type (line 941)" {
     try prepNative();
     c.ra8_i3c().*.NTST = c.k_ra8_i3c_ntst_ibiqeff_mask;
-    c.ra8_i3c().*.NIBIQP = k_ibi_status_error_b;
+    c.ra8_i3c().*.NIBIQP = ibi_status_error_b;
 
     var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));
@@ -264,8 +264,8 @@ test "i3c ibi_read: main-request type (line 941)" {
 test "i3c ibi_read: payload length clamped to 8 (lines 947-948)" {
     try prepNative();
     c.ra8_i3c().*.NTST = c.k_ra8_i3c_ntst_ibiqeff_mask;
-    c.ra8_i3c().*.NIBIQP = k_ibi_status_with_len;
-    c.ra8_i3c().*.NTDTBP0 = k_probe_word;
+    c.ra8_i3c().*.NIBIQP = ibi_status_with_len;
+    c.ra8_i3c().*.NTDTBP0 = probe_word;
 
     var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));

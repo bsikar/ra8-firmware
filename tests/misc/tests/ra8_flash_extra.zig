@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_flash_extra.c`.
+//! Unit tests for `ra8_flash_extra`.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_flash_extra_stamp_mcntdtr1: u32 = 0x80000000;
-const k_flash_extra_stamp_mcntdtr0: u32 = 0xFFFFFFFF;
-const k_flash_extra_stamp_mcntdtr12: u32 = 0xFFFFFFFF;
-const k_flash_extra_stamp_mrcrtea: u32 = 0x11111111;
-const k_flash_extra_stamp_mrcrdea: u32 = 0x22222222;
-const k_flash_extra_stamp_mrertea: u32 = 0x33333333;
-const k_flash_extra_stamp_mrerdea: u32 = 0x44444444;
-const k_flash_extra_stamp_mrcpea: u32 = 0xCAFEBABE;
+const flash_extra_stamp_mcntdtr1: u32 = 0x80000000;
+const flash_extra_stamp_mcntdtr0: u32 = 0xFFFFFFFF;
+const flash_extra_stamp_mcntdtr12: u32 = 0xFFFFFFFF;
+const flash_extra_stamp_mrcrtea: u32 = 0x11111111;
+const flash_extra_stamp_mrcrdea: u32 = 0x22222222;
+const flash_extra_stamp_mrertea: u32 = 0x33333333;
+const flash_extra_stamp_mrerdea: u32 = 0x44444444;
+const flash_extra_stamp_mrcpea: u32 = 0xCAFEBABE;
 
 test "flash config_set_write validation" {
     c.ra8_fake_mmap_reset();
@@ -186,7 +186,7 @@ test "flash ARC OEMBL read and increment paths" {
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = @intCast(soc.flash.k_ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mcntdtr0)).* = 0x00000003;
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mcntdtr1)).* = k_flash_extra_stamp_mcntdtr1;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mcntdtr1)).* = flash_extra_stamp_mcntdtr1;
     var count: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_arc_read(c.k_ra8_flash_arc_oembl, &count));
     try std.testing.expectEqual(@as(u32, 3), count);
@@ -201,8 +201,8 @@ test "flash ARC OEMBL read and increment paths" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_arc_increment(c.k_ra8_flash_arc_oembl));
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = @intCast(soc.flash.k_ra8_mstatr_mask_mrdy);
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mcntdtr0)).* = k_flash_extra_stamp_mcntdtr0;
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mcntdtr1)).* = k_flash_extra_stamp_mcntdtr12;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mcntdtr0)).* = flash_extra_stamp_mcntdtr0;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mcntdtr1)).* = flash_extra_stamp_mcntdtr12;
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_flash_arc_increment(c.k_ra8_flash_arc_oembl));
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = 0;
@@ -283,10 +283,10 @@ test "flash get_ecc_error_addr" {
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_flash_get_ecc_error_addr(null, null, null, null));
 
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcrtea)).* = k_flash_extra_stamp_mrcrtea;
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcrdea)).* = k_flash_extra_stamp_mrcrdea;
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrertea)).* = k_flash_extra_stamp_mrertea;
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrerdea)).* = k_flash_extra_stamp_mrerdea;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcrtea)).* = flash_extra_stamp_mrcrtea;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcrdea)).* = flash_extra_stamp_mrcrdea;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrertea)).* = flash_extra_stamp_mrertea;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrerdea)).* = flash_extra_stamp_mrerdea;
     var a: u32 = 0;
     var b: u32 = 0;
     var cc: u32 = 0;
@@ -304,7 +304,7 @@ test "flash get_ecc_error_addr" {
 test "flash get_program_error_addr" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_flash_get_program_error_addr(null));
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcpea)).* = k_flash_extra_stamp_mrcpea;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcpea)).* = flash_extra_stamp_mrcpea;
     var addr: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_get_program_error_addr(&addr));
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), addr);

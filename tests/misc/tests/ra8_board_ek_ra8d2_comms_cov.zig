@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_comms_cov.c`.
+//! Unit tests for `ra8_board_ek_ra8d2_comms_cov`.
 //!
 //! Test ordering is significant:
 //! - uart_console_{write,read}_not_initialized must precede any successful uart_console_init.
@@ -13,8 +13,8 @@ const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
-const k_board_poison_len: u8 = 0xAA;
-const k_sys_oscsf_all_ready: u8 = 0xFF;
+const board_poison_len: u8 = 0xAA;
+const sys_oscsf_all_ready: u8 = 0xFF;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
@@ -23,7 +23,7 @@ fn resetState() void {
 }
 
 fn cgcInitWithOscsfPreseed() void {
-    soc.system.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    soc.system.ra8_sys_oscsf().* = sys_oscsf_all_ready;
     _ = c.ra8_cgc_init();
 }
 
@@ -77,8 +77,8 @@ test "board_clocks_init: CGC failure propagated" {
 
 test "board_clocks_init: qualified rates published" {
     resetState();
-    soc.system.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
-    var rates = std.mem.zeroes(c.Ra8BoardClockRates);
+    soc.system.ra8_sys_oscsf().* = sys_oscsf_all_ready;
+    var rates: c.Ra8BoardClockRates = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clocks_init(&rates));
     try std.testing.expectEqual(@as(u32, c.k_ra8_cpuclk0_hz), rates.cpuclk0_hz);
     try std.testing.expectEqual(@as(u32, c.k_ra8_pclka_hz), rates.pclka_hz);
@@ -108,7 +108,7 @@ test "uart_console_init: MSTP timeout propagates" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRB));
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_board_uart_console_init(115200));
-    var ref: u8 = k_board_poison_len;
+    var ref: u8 = board_poison_len;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(soc.mstp.k_ra8_mstp_sci8, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
     c.ra8_fake_mmio_reset();
@@ -124,7 +124,7 @@ test "uart_console_read: no byte available returns ok (lines 294-299)" {
     );
 
     var buf: [4]u8 = @splat(0);
-    var out_len: usize = k_board_poison_len;
+    var out_len: usize = board_poison_len;
     const err = c.ra8_board_uart_console_read(&buf, 1, &out_len);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(@as(usize, 0), out_len);
@@ -135,7 +135,7 @@ test "uart_console_read: byte available copies byte (lines 301-304)" {
     const sci_reg = soc.sci.ra8_sci(c.k_ra8_board_uart_console_sci_channel).?;
     sci_reg.*.CSR = @as(u32, 1) << @intCast(soc.sci.k_ra8_sci_csr_bit_rdrf);
 
-    var buf = [_]u8{ k_sys_oscsf_all_ready, k_sys_oscsf_all_ready };
+    var buf = [_]u8{ sys_oscsf_all_ready, sys_oscsf_all_ready };
     var out_len: usize = 0;
     const err = c.ra8_board_uart_console_read(&buf, 1, &out_len);
     try std.testing.expectEqual(c.k_ra8_ok, err);

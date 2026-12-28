@@ -7,8 +7,8 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_ms_per_second: u32 = 1000;
-const k_test_sdram_app_block_bytes: u32 = 65536;
+const ms_per_second: u32 = 1000;
+const test_sdram_app_block_bytes: u32 = 65536;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -17,7 +17,7 @@ fn resetWorld() void {
 
 fn appMbps(bytes: u32, ms: u32) u32 {
     const ms_clamped: u32 = if (ms == 0) 1 else ms;
-    return bytes / (ms_clamped * k_ms_per_second);
+    return bytes / (ms_clamped * ms_per_second);
 }
 
 // MC/DC: Decision `ra8_sdramc_init != ok` (ok vector).
@@ -43,6 +43,6 @@ test "sdram_benchmark: get_status ok" {
 
 // MC/DC: Decision `ms == 0` (clamped + non-zero vectors).
 test "sdram_benchmark: mbps clamps ms==0" {
-    try std.testing.expectEqual(@as(u32, 65), appMbps(k_test_sdram_app_block_bytes, 0));
-    try std.testing.expectEqual(@as(u32, 6), appMbps(k_test_sdram_app_block_bytes, 10));
+    try std.testing.expectEqual(@as(u32, 65), appMbps(test_sdram_app_block_bytes, 0));
+    try std.testing.expectEqual(@as(u32, 6), appMbps(test_sdram_app_block_bytes, 10));
 }

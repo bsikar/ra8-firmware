@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_path.c`.
+//! Unit tests for `ra8_path`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 
-const k_path_test_cap: usize = 64;
-const k_path_test_tiny: usize = 5;
+const path_test_cap: usize = 64;
+const path_test_tiny: usize = 5;
 
 fn expectCString(expected: []const u8, buf: []const u8) !void {
     const actual = std.mem.sliceTo(buf, 0);
@@ -31,7 +31,7 @@ test "path: sanitize sub-minimum cap rejected" {
 }
 
 test "path: clean name copied verbatim" {
-    var out: [k_path_test_cap]u8 = @splat(0);
+    var out: [path_test_cap]u8 = @splat(0);
     var verbatim = false;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -42,7 +42,7 @@ test "path: clean name copied verbatim" {
 }
 
 test "path: traversal neutralised" {
-    var out: [k_path_test_cap]u8 = @splat(0);
+    var out: [path_test_cap]u8 = @splat(0);
     var verbatim = true;
 
     try std.testing.expectEqual(
@@ -75,7 +75,7 @@ test "path: traversal neutralised" {
 }
 
 test "path: reserved device base prefixed" {
-    var out: [k_path_test_cap]u8 = @splat(0);
+    var out: [path_test_cap]u8 = @splat(0);
     var verbatim = true;
 
     try std.testing.expectEqual(
@@ -100,7 +100,7 @@ test "path: reserved device base prefixed" {
 }
 
 test "path: over-long candidate truncated" {
-    var out: [k_path_test_tiny]u8 = @splat(0);
+    var out: [path_test_tiny]u8 = @splat(0);
     var verbatim = true;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -111,7 +111,7 @@ test "path: over-long candidate truncated" {
 }
 
 test "path: unsafe join segment refused" {
-    var out: [k_path_test_cap]u8 = @splat(0);
+    var out: [path_test_cap]u8 = @splat(0);
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -148,7 +148,7 @@ test "path: unsafe join segment refused" {
 }
 
 test "path: join composes, refuses truncation" {
-    var out: [k_path_test_cap]u8 = @splat(0);
+    var out: [path_test_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_path_join_under("/books/incoming", "ch1.cbz", &out, out.len),
@@ -195,7 +195,7 @@ test "path: sanitise then join cannot escape" {
     const hostile = [_]?[*:0]const u8{ "../../etc/passwd", "..", "/absolute", "a/b/c", "NUL" };
 
     for (hostile) |name| {
-        var leaf: [k_path_test_cap:0]u8 = @splat(0);
+        var leaf: [path_test_cap:0]u8 = @splat(0);
         try std.testing.expectEqual(
             c.k_ra8_ok,
             c.ra8_path_sanitize_segment(name, &leaf, leaf.len, null),

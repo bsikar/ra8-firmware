@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_bkup.c`.
+//! Unit tests for `ra8_bkup`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_ra8_bkup_test_bad_level: u32 = 6;
-const k_ra8_bkup_test_timeout: u32 = 32;
+const ra8_bkup_test_bad_level: u32 = 6;
+const ra8_bkup_test_timeout: u32 = 32;
 
 fn makeCfg() hal.bkup.Config {
     return .{
@@ -49,7 +49,7 @@ test "bkup init null cfg" {
 test "bkup init bad vdet level" {
     prep();
     var cfg = makeCfg();
-    cfg.vdet_level = @intCast(k_ra8_bkup_test_bad_level);
+    cfg.vdet_level = @intCast(ra8_bkup_test_bad_level);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.bkup.ra8_bkup_init(&cfg));
 }
 
@@ -88,7 +88,7 @@ test "bkup cold_start_init happy" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        hal.bkup.ra8_bkup_cold_start_init(hal.bkup.vdet_1p95v, k_ra8_bkup_test_timeout),
+        hal.bkup.ra8_bkup_cold_start_init(hal.bkup.vdet_1p95v, ra8_bkup_test_timeout),
     );
 
     try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtbpcr1().*);
@@ -106,7 +106,7 @@ test "bkup cold_start_init bad args" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        hal.bkup.ra8_bkup_cold_start_init(@intCast(k_ra8_bkup_test_bad_level), k_ra8_bkup_test_timeout),
+        hal.bkup.ra8_bkup_cold_start_init(@intCast(ra8_bkup_test_bad_level), ra8_bkup_test_timeout),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -130,7 +130,7 @@ test "bkup warm_start_check no reinit" {
     var needs: bool = true;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        hal.bkup.ra8_bkup_warm_start_check(&needs, k_ra8_bkup_test_timeout),
+        hal.bkup.ra8_bkup_warm_start_check(&needs, ra8_bkup_test_timeout),
     );
     try std.testing.expect(!needs);
 }
@@ -144,7 +144,7 @@ test "bkup warm_start_check needs reinit" {
     var needs: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        hal.bkup.ra8_bkup_warm_start_check(&needs, k_ra8_bkup_test_timeout),
+        hal.bkup.ra8_bkup_warm_start_check(&needs, ra8_bkup_test_timeout),
     );
     try std.testing.expect(needs);
     try std.testing.expect((soc.bkup.ra8_bkup_vbtbpsr().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtbpsr_mask_vbporf))) != 0);
@@ -155,7 +155,7 @@ test "bkup warm_start_check bad args" {
     var needs: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        hal.bkup.ra8_bkup_warm_start_check(null, k_ra8_bkup_test_timeout),
+        hal.bkup.ra8_bkup_warm_start_check(null, ra8_bkup_test_timeout),
     );
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.bkup.ra8_bkup_warm_start_check(&needs, 0));
     soc.bkup.ra8_bkup_vbtbpsr().* = 0;
@@ -166,7 +166,7 @@ test "bkup no_switch_init" {
     prep();
     soc.bkup.ra8_bkup_vbtbpsr().* = @intCast(soc.bkup.k_ra8_bkup_vbtbpsr_mask_vbporf);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bkup.ra8_bkup_no_switch_init(k_ra8_bkup_test_timeout));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.bkup.ra8_bkup_no_switch_init(ra8_bkup_test_timeout));
 
     try std.testing.expectEqual(
         @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtbpcr1_mask_bpwswstp)),
