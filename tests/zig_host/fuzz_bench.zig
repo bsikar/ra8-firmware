@@ -42,6 +42,7 @@ fn createFuzzBenchCompatModule(
     });
     compat_mod.addImport("host_common_api", host_common_api_mod);
     compat_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
+    compat_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
     return compat_mod;
 }
 

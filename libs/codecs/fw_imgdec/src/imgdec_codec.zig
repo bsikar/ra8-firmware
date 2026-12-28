@@ -1,90 +1,23 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI adapter exposing `fw_imgdec` as a drop-in `fw_imgdec` backend
-//! (`fw_imgdec_bind`), matching the ABI layout of `libs/codecs/fw_imgdec/inc/`.
+//! Native Zig adapter exposing `fw_imgdec.codec` as an `fw_imgdec.Handle`
+//! backend (`bind`).
 
-const std = @import("std");
-const imgdec = @import("codec");
+pub const codec = @import("codec/root.zig");
+const imgdec = codec;
+const types = @import("internal/types.zig");
+const vocab = @import("internal/vocab.zig");
 
-/// Mirrored `ra8_err_t` codes from `libs/codecs/fw_imgdec/src/internal/vocab.zig`.
-pub const Err = struct {
-    pub const ok: u16 = 0;
-    pub const no_mem: u16 = 0x102;
-    pub const invalid_arg: u16 = 0x103;
-    pub const invalid_state: u16 = 0x104;
-    pub const invalid_size: u16 = 0x105;
-    pub const not_found: u16 = 0x106;
-    pub const not_supported: u16 = 0x107;
-    pub const null_ptr: u16 = 0x504;
-};
-
-/// `fw_imgdec_caps_t`.
-pub const Caps = extern struct {
-    formats: u32 = 0,
-    pixels: u32 = 0,
-    scratch_bytes: u32 = 0,
-    scratch_align: u32 = 0,
-    dim_max: u32 = 0,
-    streams: bool = false,
-};
-
-/// `fw_imgdec_req_t`.
-pub const Req = extern struct {
-    bytes: ?[*]const u8 = null,
-    byte_count: u32 = 0,
-    arena: ?*anyopaque = null,
-    dst: ?[*]u8 = null,
-    dst_bytes: u32 = 0,
-    dst_stride: u32 = 0,
-    format: u32 = 0,
-    want: u32 = 0,
-};
-
-/// `fw_imgdec_image_t`.
-pub const Image = extern struct {
-    width_px: u32 = 0,
-    height_px: u32 = 0,
-    stride: u32 = 0,
-    used_bytes: u32 = 0,
-    format: u32 = 0,
-    pixel: u32 = 0,
-    had_alpha: bool = false,
-};
-
-/// `fw_imgdec_scratch_t`.
-pub const Scratch = extern struct {
-    base: ?[*]u8 = null,
-    cap: usize = 0,
-    offset: usize = 0,
-    live: usize = 0,
-    high_water: usize = 0,
-};
-
-pub const CapsFn = *const fn (ctx: ?*anyopaque, out: *Caps) callconv(.c) u16;
-pub const DecodeFn = *const fn (ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u16;
-
-/// `fw_imgdec_iface_t`.
-pub const Iface = extern struct {
-    get_caps: ?CapsFn = null,
-    decode: ?DecodeFn = null,
-};
-
-/// `fw_imgdec_t`.
-pub const Handle = extern struct {
-    iface: ?*const Iface = null,
-    ctx: ?*anyopaque = null,
-};
-
-const ptr_bytes = @sizeOf(usize);
-comptime {
-    std.debug.assert(@sizeOf(Caps) == 24);
-    std.debug.assert(@sizeOf(Req) == 4 * ptr_bytes + 16);
-    std.debug.assert(@sizeOf(Image) == 28);
-    std.debug.assert(@sizeOf(Scratch) == 5 * ptr_bytes);
-    std.debug.assert(@sizeOf(Iface) == 2 * ptr_bytes);
-    std.debug.assert(@sizeOf(Handle) == 2 * ptr_bytes);
-}
+pub const Err = vocab.Err;
+pub const Caps = types.Caps;
+pub const Req = types.Req;
+pub const Image = types.Image;
+pub const Scratch = types.Scratch;
+pub const CapsFn = types.CapsFn;
+pub const DecodeFn = types.DecodeFn;
+pub const Iface = types.Iface;
+pub const Handle = types.Handle;
 
 fn mapError(err: imgdec.DecodeError) u16 {
     return switch (err) {
@@ -106,12 +39,10 @@ fn mapPixel(want: u32) ?imgdec.PixelFormat {
     };
 }
 
-fn getCaps(_: ?*anyopaque, out: *Caps) callconv(.c) u16 {
+fn getCaps(_: ?*anyopaque, out: *Caps) u16 {
     out.* = .{
         .formats = imgdec.FormatMask.supported,
         .pixels = imgdec.PixelMask.supported,
-        // Scratch is supplied via `fw_imgdec_bind`'s caller-owned `Scratch`,
-        // matching `ra8_img_imgdec_bind` so callers do not double-carve from `req->arena`.
         .scratch_bytes = 0,
         .scratch_align = imgdec.Limits.scratch_align,
         .dim_max = imgdec.Limits.dim_max,
@@ -120,7 +51,7 @@ fn getCaps(_: ?*anyopaque, out: *Caps) callconv(.c) u16 {
     return Err.ok;
 }
 
-fn decodeEntry(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u16 {
+fn decodeEntry(ctx: ?*anyopaque, req: *const Req, out: *Image) u16 {
     out.* = .{};
     const c_scratch: *Scratch = @ptrCast(@alignCast(ctx orelse return Err.invalid_state));
     const base = c_scratch.base orelse return Err.invalid_state;
@@ -177,8 +108,8 @@ const vtable: Iface = .{
     .decode = decodeEntry,
 };
 
-/// Bind the first-party Zig PNG/JPEG/BMP decoder into an `fw_imgdec_t` handle.
-pub fn fw_imgdec_bind(out: ?*Handle, scratch: ?*Scratch) u16 {
+/// Bind the first-party Zig PNG/JPEG/BMP/GIF decoder into a `Handle`.
+pub fn bind(out: ?*Handle, scratch: ?*Scratch) u16 {
     const handle = out orelse return Err.null_ptr;
     const buf = scratch orelse return Err.null_ptr;
     if (buf.base == null or buf.cap == 0) return Err.invalid_arg;
@@ -188,3 +119,5 @@ pub fn fw_imgdec_bind(out: ?*Handle, scratch: ?*Scratch) u16 {
     };
     return Err.ok;
 }
+
+pub const fw_imgdec_bind = bind;

@@ -122,6 +122,7 @@ pub fn wireMiscSpecs(
     });
     support_api_mod.addImport("host_common_api", host_common_api_mod);
     misc_part1_api_mod.addImport("host_common_api", host_common_api_mod);
+    misc_part1_api_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
     misc_part1_api_mod.addImport("support_api", support_api_mod);
     misc_part1_api_mod.addImport("ra8_regs", ra8_regs_mod);
 

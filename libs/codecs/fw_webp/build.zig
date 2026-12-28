@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig WebP facade (`libs/codecs/fw_webp`, RA8FW-1591):
-//! implements `fw_webp` and the `fw_imgdec` adapter directly on top of
-//! the first-party freestanding `libs/codecs/fw_webp` decoder with zero
-//! dynamic heap allocation.
+//! Build graph for `fw_webp`: pure-Zig zero-heap VP8/VP8L decoder and
+//! `fw_imgdec` adapter.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -20,26 +18,17 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const imgdec_dep = b.dependency("fw_imgdec", .{
+    const imgdec_mod = b.dependency("fw_imgdec", .{
         .target = target,
         .optimize = optimize,
-    });
-    const imgdec_lib = imgdec_dep.artifact("fw_imgdec");
-    const imgdec_mod = imgdec_dep.module("fw_imgdec");
-    const core_artifact = if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
+    }).module("fw_imgdec");
     const core_dep = b.dependency("fw_core", .{
         .target = target,
         .optimize = optimize,
     });
+    const core_artifact = if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
     const core_lib = core_dep.artifact(core_artifact);
     const core_mod = core_dep.module("fw_core");
-
-    const webp_mod = b.addModule("fw_webp", .{
-        .root_source_file = b.path("src/webp.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    webp_mod.addImport("fw_imgdec", imgdec_mod);
     const arch_lib = b.dependency("fw_arch_armv8m", .{
         .target = target,
         .optimize = optimize,
@@ -49,22 +38,28 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact("fw_mem");
 
+    const webp_mod = b.addModule("fw_webp", .{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    webp_mod.addImport("fw_core", core_mod);
+    webp_mod.addImport("fw_imgdec", imgdec_mod);
+
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_webp.zig"),
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
     library_module.addImport("fw_core", core_mod);
     library_module.addImport("fw_imgdec", imgdec_mod);
-    library_module.addImport("core", webp_core_mod);
     const library = b.addLibrary(.{
         .name = "fw_webp",
         .linkage = .static,
         .root_module = library_module,
     });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
+    library.bundle_compiler_rt = target.result.os.tag != .freestanding;
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig WebP facade tests");
@@ -75,17 +70,11 @@ pub fn build(b: *std.Build) void {
     });
     sut_module.addImport("fw_core", core_mod);
     sut_module.addImport("fw_imgdec", imgdec_mod);
-    sut_module.addImport("core", webp_core_mod);
     sut_module.link_libc = true;
-
-    const webp_test = b.addTest(.{ .root_module = sut_module });
-
-    sut_module.linkLibrary(imgdec_lib);
     sut_module.linkLibrary(core_lib);
     sut_module.linkLibrary(arch_lib);
     sut_module.linkLibrary(mem_lib);
-
-    test_step.dependOn(&b.addRunArtifact(webp_test).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = sut_module })).step);
 
     const core_test_roots = [_][]const u8{
         "tests/unit.zig",
@@ -100,8 +89,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         test_mod.addImport("fw_webp", webp_core_mod);
-        const t = b.addTest(.{ .root_module = test_mod });
-        test_step.dependOn(&b.addRunArtifact(t).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_mod })).step);
     }
 
     const arm_target = b.resolveTargetQuery(.{

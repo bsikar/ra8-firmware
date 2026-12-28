@@ -32,7 +32,7 @@ const k_tx_trailing: usize = 4;
 const k_tx_truncate_by: usize = 8;
 const k_tx_overreport: usize = 7;
 
-var s_scratch: [k_tx_scratch]u8 align(8) = undefined;
+var s_scratch: [k_tx_scratch]u8 align(16) = undefined;
 var s_arena: [k_tx_arena]u8 = undefined;
 var s_expect: [k_tx_payload_4k]u8 = undefined;
 
@@ -128,7 +128,7 @@ test "xz: session guards" {
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_xz_stream_begin(&xs, null, 1));
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
-        ua.unarch_xz_stream_begin(&xs, &s_scratch, @intCast(unarch.k_unarch_xz_state_reserve)),
+        ua.unarch_xz_stream_begin(&xs, &s_scratch, @intCast(unarch.xz_state_reserve)),
     );
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
@@ -238,7 +238,7 @@ test "xz: unwrap argument guards" {
             &s_arena,
             s_arena.len,
             &s_scratch,
-            @intCast(unarch.k_unarch_xz_state_reserve),
+            @intCast(unarch.xz_state_reserve),
             null,
             &got,
         ),
@@ -259,7 +259,7 @@ test "xz: honest CRC64 + CRC32 streams decode" {
     try testing.expectEqualSlices(u8, s_expect[0..small_len], s_arena[0..small_len]);
 }
 
-fn txReadOverreport(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {
+fn txReadOverreport(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) usize {
     const n = ua.unarch_mem_read(ctx, offset, buf, len);
     if (n == 0) return 0;
     return n + k_tx_overreport;

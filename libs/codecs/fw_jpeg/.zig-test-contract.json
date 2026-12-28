@@ -29,6 +29,7 @@
     "src/internal/ycc.zig",
     "src/jpeg_decode.zig",
     "src/jpeg_encode.zig",
+    "src/jpeg_archive_export.zig",
     "src/jpeg_imgdec.zig",
     "src/root.zig",
     "tests/decode.zig",

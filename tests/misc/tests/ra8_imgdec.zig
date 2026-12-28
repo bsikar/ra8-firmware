@@ -15,34 +15,34 @@ const Spy = struct {
     last_req: c.FwImgdecReq = std.mem.zeroes(c.FwImgdecReq),
 };
 
-fn internalSpyCaps(ctx: ?*anyopaque, out: ?*c.FwImgdecCaps) callconv(.c) c.Ra8Err {
+fn internalSpyCaps(ctx: ?*anyopaque, out: *c.FwImgdecCaps) c.Ra8Err {
     const spy: *Spy = @ptrCast(@alignCast(ctx.?));
     spy.caps_calls += 1;
     if (spy.caps_result != c.k_ra8_ok) {
         return spy.caps_result;
     }
-    out.?.* = spy.caps;
+    out.* = spy.caps;
     return c.k_ra8_ok;
 }
 
 fn internalSpyDecode(
     ctx: ?*anyopaque,
-    req: ?*const c.FwImgdecReq,
-    out: ?*c.FwImgdecImage,
-) callconv(.c) c.Ra8Err {
+    req: *const c.FwImgdecReq,
+    out: *c.FwImgdecImage,
+) c.Ra8Err {
     const spy: *Spy = @ptrCast(@alignCast(ctx.?));
     spy.decode_calls += 1;
-    spy.last_req = req.?.*;
+    spy.last_req = req.*;
     if (spy.decode_result != c.k_ra8_ok) {
         return spy.decode_result;
     }
-    out.?.*.width_px = 4;
-    out.?.*.height_px = 2;
-    out.?.*.stride = 4 * c.fw_imgdec_pixel_bytes(req.?.*.want);
-    out.?.*.used_bytes = out.?.*.stride * 2;
-    out.?.*.format = c.k_ra8_imgdec_format_png;
-    out.?.*.pixel = req.?.*.want;
-    out.?.*.had_alpha = false;
+    out.*.width_px = 4;
+    out.*.height_px = 2;
+    out.*.stride = 4 * c.fw_imgdec_pixel_bytes(req.*.want);
+    out.*.used_bytes = out.*.stride * 2;
+    out.*.format = c.k_ra8_imgdec_format_png;
+    out.*.pixel = req.*.want;
+    out.*.had_alpha = false;
     return c.k_ra8_ok;
 }
 

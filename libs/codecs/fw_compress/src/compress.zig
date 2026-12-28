@@ -1,239 +1,171 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig implementation of the `compress` facade behind the C header in inc/.
-//! Every consumer links miniz; the exports keep the C ABI so C callers
-//! (jof, rabook, book, comic, demos) and C tests share the exact target layout.
+//! Pure-Zig buffer-to-buffer DEFLATE/zlib compression and decompression backed
+//! directly by `fw_deflate` with caller-provided scratch memory.
 
-const builtin = @import("builtin");
 const std = @import("std");
+const fw_deflate = @import("fw_deflate");
 
-// ---- miniz surface (libs/codecs/fw_deflate) --------------------------
-// The first-party fw_deflate compat archive provides these; the library only declares them.
-const is_arm_short_enums = builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding;
-const tdefl_status = if (is_arm_short_enums) i8 else i32;
-const tdefl_flush = if (is_arm_short_enums) u8 else i32;
-
-const TDEFL_STATUS_OKAY: tdefl_status = 0;
-const TDEFL_STATUS_DONE: tdefl_status = 1;
-const TDEFL_DEFAULT_MAX_PROBES: i32 = 128;
-const TDEFL_WRITE_ZLIB_HEADER: i32 = 0x01000;
-const TDEFL_FINISH: tdefl_flush = 4;
-const TINFL_DECOMPRESS_MEM_TO_MEM_FAILED: usize = std.math.maxInt(usize);
-
-const tdefl_compressor = opaque {};
-const tdefl_put_buf_func_ptr =
-    *const fn (buf: ?*const anyopaque, len: i32, user: ?*anyopaque) callconv(.c) i32;
-
-/// Target-exact mirror of `fw_deflate`'s `tdefl_compressor` struct from
-/// `miniz.in` so scratch validation matches
-/// `sizeof(tdefl_compressor)` on both 32-bit ARM and 64-bit hosts.
-pub const TdeflCompressor = extern struct {
-    m_opaque: [28672]u64,
+pub const Error = error{
+    ScratchTooSmall,
+    OutputTooSmall,
+    CorruptStream,
+    Busy,
 };
 
-extern fn fw_deflate_init(
-    d: *tdefl_compressor,
-    pPut_buf_func: ?tdefl_put_buf_func_ptr,
-    pPut_buf_user: ?*anyopaque,
-    flags: i32,
-) tdefl_status;
-extern fn fw_deflate_buffer(
-    d: *tdefl_compressor,
-    pSrc_buf: ?*const anyopaque,
-    src_buf_len: usize,
-    finish: tdefl_flush,
-) tdefl_status;
-extern fn fw_inflate_mem(
-    pOut_buf: ?*anyopaque,
-    out_buf_len: usize,
-    pSrc_buf: ?*const anyopaque,
-    src_buf_len: usize,
-    flags: i32,
-) usize;
-
-// ---- Ra8Err (`fw_core` error codes) --------------
 pub const Ra8Err = u16;
-pub const k_ra8_ok: Ra8Err = 0;
-pub const k_ra8_fail: Ra8Err = 0x101;
-pub const k_ra8_err_no_mem: Ra8Err = 0x102;
-pub const k_ra8_err_invalid_size: Ra8Err = 0x105;
-pub const k_ra8_err_null_ptr: Ra8Err = 0x504;
+const ok: Ra8Err = 0;
+const fail: Ra8Err = 0x101;
+const err_no_mem: Ra8Err = 0x102;
+const err_invalid_size: Ra8Err = 0x105;
+const err_null_ptr: Ra8Err = 0x504;
 
-/// Minimum compressor scratch size for the compiled target, matching
-/// `k_ra8_compress_scratch_bytes = sizeof(tdefl_compressor)` in fw_compress.h.
-pub const k_ra8_compress_scratch_bytes: u32 = @sizeOf(TdeflCompressor);
+/// Minimum caller-supplied scratch buffer size in bytes (aligned to `@alignOf(fw_deflate.Deflater)`).
+pub const scratch_bytes: u32 = @sizeOf(fw_deflate.Deflater);
+pub const scratch_align: u32 = @alignOf(fw_deflate.Deflater);
 
-comptime {
-    if (@sizeOf(TdeflCompressor) != 229_376) @compileError("tdefl_compressor size mismatch");
-    if (@alignOf(TdeflCompressor) != 8) @compileError("tdefl_compressor align mismatch");
+/// Compatibility alias for `libs/core/ra8_io` until Wave 2 migrates `ra8_io`.
+pub const k_ra8_compress_scratch_bytes: u32 = scratch_bytes;
+
+var decompress_busy: std.atomic.Value(bool) = .init(false);
+var decompress_inflater: fw_deflate.Inflater = .{};
+
+/// Return the minimum compressor scratch size in bytes.
+pub fn scratchSize() u32 {
+    return scratch_bytes;
 }
 
-const CompressCtx = struct {
-    out: []u8,
-    len: u32,
-    overflow: bool,
-};
-
-fn internal_compress_put(buf: ?*const anyopaque, len: i32, user: ?*anyopaque) callconv(.c) i32 {
-    if (len < 0) return 0;
-    if (len == 0) return 1;
-    const c: *CompressCtx = @ptrCast(@alignCast(user.?));
-    const n: u32 = @intCast(len);
-    if (n > c.out.len - c.len) {
-        c.overflow = true;
-        return 0;
+fn deflaterFromScratch(scratch: []u8) Error!*fw_deflate.Deflater {
+    const base_addr = @intFromPtr(scratch.ptr);
+    const aligned_addr = std.mem.alignForward(usize, base_addr, scratch_align);
+    const pad = aligned_addr - base_addr;
+    if (pad > scratch.len or scratch.len - pad < scratch_bytes) {
+        return error.ScratchTooSmall;
     }
-    const src: [*]const u8 = @ptrCast(buf.?);
-    @memcpy(c.out[c.len .. c.len + n], src[0..n]);
-    c.len += n;
-    return 1;
+    return @ptrFromInt(aligned_addr);
 }
 
-fn internal_compress_validate(
-    src: ?*const anyopaque,
-    out: ?*const anyopaque,
-    scratch: ?*const anyopaque,
-    scratch_len: u32,
-    out_len: ?*const u32,
-) Ra8Err {
-    if (src == null) return k_ra8_err_null_ptr;
-    if (out == null) return k_ra8_err_null_ptr;
-    if (scratch == null) return k_ra8_err_null_ptr;
-    if (out_len == null) return k_ra8_err_null_ptr;
-    if (scratch_len < k_ra8_compress_scratch_bytes) return k_ra8_err_invalid_size;
-    return k_ra8_ok;
+fn mapDeflateErr(err: fw_deflate.deflate.DeflateError) Error {
+    return switch (err) {
+        error.OutputTooSmall => error.OutputTooSmall,
+        error.AlreadyFinished => error.CorruptStream,
+    };
 }
 
-fn internal_compress_drive(
-    d: *tdefl_compressor,
-    ctx: *CompressCtx,
-    src: []const u8,
-    flags: i32,
-    out_len: *u32,
-) Ra8Err {
-    if (fw_deflate_init(d, internal_compress_put, ctx, flags) != TDEFL_STATUS_OKAY) {
-        return k_ra8_fail;
+/// Raw RFC 1951 DEFLATE compression into `out` using caller-supplied `scratch`.
+pub fn compress(src: []const u8, out: []u8, scratch: []u8) Error!usize {
+    const deflater = try deflaterFromScratch(scratch);
+    return fw_deflate.deflateSliceWith(deflater, src, out, .{}) catch |e| return mapDeflateErr(e);
+}
+
+/// RFC 1950 zlib-wrapped DEFLATE compression into `out` using caller-supplied `scratch`.
+pub fn compressZlib(src: []const u8, out: []u8, scratch: []u8) Error!usize {
+    const deflater = try deflaterFromScratch(scratch);
+    return fw_deflate.zlibCompressWith(deflater, src, out, .{}) catch |e| return mapDeflateErr(e);
+}
+
+/// Raw RFC 1951 DEFLATE decompression using a caller-provided `Inflater`.
+pub fn decompressWith(inflater: *fw_deflate.Inflater, src: []const u8, out: []u8) Error!usize {
+    const res = fw_deflate.inflateSliceWith(inflater, src, out) catch |e| switch (e) {
+        error.OutputTooSmall => return error.OutputTooSmall,
+        else => return error.CorruptStream,
+    };
+    return res.written;
+}
+
+/// Raw RFC 1951 DEFLATE decompression using the module-static `Inflater` (keeps ARM stacks small).
+pub fn decompress(src: []const u8, out: []u8) Error!usize {
+    if (decompress_busy.cmpxchgStrong(false, true, .acquire, .monotonic) != null) {
+        return error.Busy;
     }
-    const st = fw_deflate_buffer(d, @ptrCast(src.ptr), src.len, TDEFL_FINISH);
-    if (ctx.overflow) {
-        return k_ra8_err_no_mem;
-    }
-    if (st != TDEFL_STATUS_DONE) {
-        return k_ra8_fail;
-    }
-    out_len.* = ctx.len;
-    return k_ra8_ok;
+    defer decompress_busy.store(false, .release);
+    return decompressWith(&decompress_inflater, src, out);
 }
 
-pub fn fw_compress_scratch_size() u32 {
-    return k_ra8_compress_scratch_bytes;
+/// Map `Error` to RA8 error code for `ra8_io` compatibility.
+pub fn toErrCode(err: Error) Ra8Err {
+    return switch (err) {
+        error.ScratchTooSmall => err_invalid_size,
+        error.OutputTooSmall => err_no_mem,
+        error.CorruptStream, error.Busy => fail,
+    };
 }
 
-pub fn fw_compress(
-    src: ?[*]const u8,
-    src_len: u32,
-    out: ?[*]u8,
-    out_cap: u32,
-    scratch: ?*anyopaque,
-    scratch_len: u32,
-    out_len: ?*u32,
-) Ra8Err {
-    const vr = internal_compress_validate(src, out, scratch, scratch_len, out_len);
-    if (vr != k_ra8_ok) {
-        return vr;
-    }
-    var ctx = CompressCtx{ .out = out.?[0..out_cap], .len = 0, .overflow = false };
-    const d: *tdefl_compressor = @ptrCast(@alignCast(scratch.?));
-    return internal_compress_drive(d, &ctx, src.?[0..src_len], TDEFL_DEFAULT_MAX_PROBES, out_len.?);
-}
-
-pub fn fw_compress_zlib(
-    src: ?[*]const u8,
-    src_len: u32,
-    out: ?[*]u8,
-    out_cap: u32,
-    scratch: ?*anyopaque,
-    scratch_len: u32,
-    out_len: ?*u32,
-) Ra8Err {
-    const vr = internal_compress_validate(src, out, scratch, scratch_len, out_len);
-    if (vr != k_ra8_ok) {
-        return vr;
-    }
-    var ctx = CompressCtx{ .out = out.?[0..out_cap], .len = 0, .overflow = false };
-    const d: *tdefl_compressor = @ptrCast(@alignCast(scratch.?));
-    const flags: i32 = TDEFL_DEFAULT_MAX_PROBES | TDEFL_WRITE_ZLIB_HEADER;
-    return internal_compress_drive(d, &ctx, src.?[0..src_len], flags, out_len.?);
-}
-
-pub fn ra8_decompress(
-    src: ?[*]const u8,
-    src_len: u32,
-    out: ?[*]u8,
-    out_cap: u32,
-    out_len: ?*u32,
-) callconv(.c) Ra8Err {
-    if (src == null) return k_ra8_err_null_ptr;
-    if (out == null) return k_ra8_err_null_ptr;
-    if (out_len == null) return k_ra8_err_null_ptr;
-    const n = fw_inflate_mem(@ptrCast(out.?), out_cap, @ptrCast(src.?), src_len, 0);
-    if (n == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED or n > out_cap) {
-        return k_ra8_err_no_mem;
-    }
-    out_len.?.* = @intCast(n);
-    return k_ra8_ok;
-}
-
+/// C-ABI link seam kept solely for untouched `libs/core/ra8_io` (`ra8_vfs_compress.zig`
+/// and `vfs_compress_test_stubs.zig`).
 pub const abi = struct {
-    pub extern fn fw_compress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) callconv(.c) u16;
-    pub extern fn ra8_decompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, out_len: ?*u32) callconv(.c) u16;
+    pub extern fn fw_compress(
+        src: ?[*]const u8,
+        src_len: u32,
+        out: ?[*]u8,
+        out_cap: u32,
+        scratch: ?*anyopaque,
+        scratch_len: u32,
+        out_len: ?*u32,
+    ) callconv(.c) Ra8Err;
+
+    pub extern fn ra8_decompress(
+        src: ?[*]const u8,
+        src_len: u32,
+        out: ?[*]u8,
+        out_cap: u32,
+        out_len: ?*u32,
+    ) callconv(.c) Ra8Err;
 };
 
-test "fw_compress validates nulls and scratch size floor" {
-    const testing = std.testing;
-    try testing.expectEqual(k_ra8_compress_scratch_bytes, fw_compress_scratch_size());
-    var buf = [_]u8{ 1, 2, 3, 4 };
-    var out: [16]u8 = @splat(0);
-    var out_len: u32 = 0;
-    try testing.expectEqual(k_ra8_err_null_ptr, fw_compress(null, 4, &out, out.len, &out, k_ra8_compress_scratch_bytes, &out_len));
-    try testing.expectEqual(k_ra8_err_invalid_size, fw_compress(&buf, 4, &out, out.len, &out, 64, &out_len));
-    try testing.expectEqual(k_ra8_err_null_ptr, ra8_decompress(null, 4, &out, out.len, &out_len));
+pub fn compressRawAbi(
+    src: ?[*]const u8,
+    src_len: u32,
+    out: ?[*]u8,
+    out_cap: u32,
+    scratch: ?*anyopaque,
+    scratch_len: u32,
+    out_len: ?*u32,
+) Ra8Err {
+    const src_ptr = src orelse return err_null_ptr;
+    const out_ptr = out orelse return err_null_ptr;
+    const scratch_ptr = scratch orelse return err_null_ptr;
+    const out_len_ptr = out_len orelse return err_null_ptr;
+    const scratch_slice: [*]u8 = @ptrCast(scratch_ptr);
+    const written = compress(
+        src_ptr[0..src_len],
+        out_ptr[0..out_cap],
+        scratch_slice[0..scratch_len],
+    ) catch |e| return toErrCode(e);
+    out_len_ptr.* = @intCast(written);
+    return ok;
 }
 
-test "fw_compress internal_compress_put guards negative, zero, and overflow writes" {
-    const testing = std.testing;
-    var out: [4]u8 = @splat(0);
-    var ctx: CompressCtx = .{ .out = &out, .len = 0, .overflow = false };
-    try testing.expectEqual(@as(i32, 0), internal_compress_put(null, -1, &ctx));
-    try testing.expectEqual(@as(i32, 1), internal_compress_put(null, 0, &ctx));
-    const chunk = [_]u8{ 'A', 'B', 'C' };
-    try testing.expectEqual(@as(i32, 1), internal_compress_put(&chunk, 3, &ctx));
-    try testing.expectEqual(@as(u32, 3), ctx.len);
-    try testing.expectEqual(@as(i32, 0), internal_compress_put(&chunk, 2, &ctx));
-    try testing.expect(ctx.overflow);
+pub fn decompressRawAbi(
+    src: ?[*]const u8,
+    src_len: u32,
+    out: ?[*]u8,
+    out_cap: u32,
+    out_len: ?*u32,
+) Ra8Err {
+    const src_ptr = src orelse return err_null_ptr;
+    const out_ptr = out orelse return err_null_ptr;
+    const out_len_ptr = out_len orelse return err_null_ptr;
+    const written = decompress(
+        src_ptr[0..src_len],
+        out_ptr[0..out_cap],
+    ) catch |e| return toErrCode(e);
+    out_len_ptr.* = @intCast(written);
+    return ok;
 }
 
-test "fw_compress and ra8_decompress roundtrip payload and report output overflow" {
+test "compress and decompress round-trip" {
     const testing = std.testing;
-    const scratch = try testing.allocator.create(TdeflCompressor);
-    defer testing.allocator.destroy(scratch);
-    const payload = "RA8 fw_compress inline roundtrip verification payload 0123456789";
-    var compressed: [256]u8 = @splat(0);
-    var comp_len: u32 = 0;
-    try testing.expectEqual(
-        k_ra8_ok,
-        fw_compress(payload.ptr, payload.len, &compressed, compressed.len, scratch, @sizeOf(TdeflCompressor), &comp_len),
-    );
+    const payload = "hello ra8 compress hello ra8 compress hello ra8 compress";
+    var scratch: [scratch_bytes]u8 align(scratch_align) = undefined;
+    var compressed: [256]u8 = undefined;
+    var restored: [256]u8 = undefined;
+
+    const comp_len = try compress(payload, &compressed, &scratch);
     try testing.expect(comp_len > 0);
-    var tiny: [2]u8 = @splat(0);
-    var tiny_len: u32 = 0;
-    try testing.expectEqual(
-        k_ra8_err_no_mem,
-        fw_compress(payload.ptr, payload.len, &tiny, tiny.len, scratch, @sizeOf(TdeflCompressor), &tiny_len),
-    );
-    var restored: [128]u8 = @splat(0);
-    var rest_len: u32 = 0;
-    try testing.expectEqual(k_ra8_ok, ra8_decompress(&compressed, comp_len, &restored, restored.len, &rest_len));
+    try testing.expect(comp_len < payload.len);
+
+    const rest_len = try decompress(compressed[0..comp_len], &restored);
     try testing.expectEqualStrings(payload, restored[0..rest_len]);
 }

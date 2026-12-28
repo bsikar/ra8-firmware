@@ -8,8 +8,7 @@
 //! stripe rather than the whole frame. `whole.zig` solves the same problem
 //! when the image and its output both fit in memory.
 //!
-//! The three callbacks are C function pointers, because every caller of this
-//! path is C. Their error codes are opaque here: a callback failure is
+//! The three callbacks are native Zig function pointers. Their error codes are opaque here: a callback failure is
 //! reported as `Error.Callback` and the code it returned is left in
 //! `State.callback_err` for the membrane to hand back unchanged.
 
@@ -51,7 +50,7 @@ pub const PullFn = *const fn (
     buf: [*]u8,
     cap: usize,
     got: *usize,
-) callconv(.c) u16;
+) u16;
 
 /// Geometry handshake, called once the frame header is known: the consumer
 /// hands back the stripe buffer it wants written.
@@ -63,7 +62,7 @@ pub const GeomFn = *const fn (
     stripe_rows: u16,
     out_stripe: *?[*]u8,
     out_stripe_cap: *u32,
-) callconv(.c) u16;
+) u16;
 
 /// Stripe sink, called once per MCU row with the rows it covers.
 pub const RowsFn = *const fn (
@@ -73,7 +72,7 @@ pub const RowsFn = *const fn (
     y0: u16,
     nrows: u16,
     channels: u8,
-) callconv(.c) u16;
+) u16;
 
 /// Everything one striped decode needs. Held by the membrane so the decode
 /// allocates nothing.

@@ -13,15 +13,15 @@ const spec = @import("spec");
 /// Mirror of C `fw_jpeg_htab_t`, one decoded Huffman table. Lives inside
 /// `fw_jpeg_dec_ctx_t`, which the C parser still allocates, so the layout is
 /// asserted against what the C compiler reports.
-pub const Table = extern struct {
-    bits: [spec.Huff.lengths]u8,
-    vals: [spec.Huff.max_symbols]u8,
-    huffcode: [spec.Huff.max_symbols]u16,
-    huffsize: [spec.Huff.max_symbols]u8,
-    mincode: [spec.Huff.lengths]i32,
-    maxcode: [spec.Huff.lengths]i32,
-    valptr: [spec.Huff.lengths]u16,
-    total: u16,
+pub const Table = struct {
+    bits: [spec.Huff.lengths]u8 = @splat(0),
+    vals: [spec.Huff.max_symbols]u8 = @splat(0),
+    huffcode: [spec.Huff.max_symbols]u16 = @splat(0),
+    huffsize: [spec.Huff.max_symbols]u8 = @splat(0),
+    mincode: [spec.Huff.lengths]i32 = @splat(0),
+    maxcode: [spec.Huff.lengths]i32 = @splat(0),
+    valptr: [spec.Huff.lengths]u16 = @splat(0),
+    total: u16 = 0,
 
     /// Derive canonical codes from the BITS list, then the per-length
     /// min/max/valptr lookup, T.81 Annex C and sec F.2.2.3.
@@ -130,17 +130,4 @@ pub fn extend(value: i32, n: u8) i32 {
 
     const mask: u32 = @as(u32, 0xFFFFFFFF) << @intCast(n);
     return value + @as(i32, @bitCast(mask)) + 1;
-}
-
-comptime {
-    std.debug.assert(@sizeOf(Table) == 1204);
-    std.debug.assert(@alignOf(Table) == 4);
-    std.debug.assert(@offsetOf(Table, "bits") == 0);
-    std.debug.assert(@offsetOf(Table, "vals") == 16);
-    std.debug.assert(@offsetOf(Table, "huffcode") == 272);
-    std.debug.assert(@offsetOf(Table, "huffsize") == 784);
-    std.debug.assert(@offsetOf(Table, "mincode") == 1040);
-    std.debug.assert(@offsetOf(Table, "maxcode") == 1104);
-    std.debug.assert(@offsetOf(Table, "valptr") == 1168);
-    std.debug.assert(@offsetOf(Table, "total") == 1200);
 }

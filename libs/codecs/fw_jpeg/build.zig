@@ -63,20 +63,23 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("fw_imgdec");
     const jpeg_mod = b.addModule("fw_jpeg", .{
-        .root_source_file = b.path("src/fw_jpeg.zig"),
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
+    for (internal_modules) |entry| jpeg_mod.addImport(entry.name, built.get(entry.name).?);
+    jpeg_mod.addImport("fw_core", core_mod);
     jpeg_mod.addImport("fw_imgdec", imgdec_mod);
 
     const root_module = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
+        .root_source_file = b.path("src/jpeg_archive_export.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
     for (internal_modules) |entry| root_module.addImport(entry.name, built.get(entry.name).?);
     root_module.addImport("fw_core", core_mod);
+    root_module.addImport("fw_imgdec", imgdec_mod);
 
     const library = b.addLibrary(.{
         .name = "fw_jpeg",

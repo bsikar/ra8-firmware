@@ -1,57 +1,47 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_stbtt.c`.
+//! Pure-Zig fuzz harness for `fw_ttf` (replaces legacy `fuzz_ra8_stbtt.c`).
 //! Replays the committed crash regression fixtures under `tests/fuzz/corpus/fuzz_ra8_stbtt/`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const fw_ttf = @import("fw_ttf");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 1 << 20;
 const ttf_px: f32 = 24.0;
-const glyph_max_dim: i32 = 128;
+const glyph_max_dim: u32 = 128;
 const glyph_bytes: usize = 128 * 128;
+const scratch_bytes: usize = 96 * 1024;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_bitmap: [glyph_bytes]u8 = undefined;
-const s_codepoints = [_]i32{ 0x41, 0x67, 0x30, 0x20, 0xE9, 0x2014 };
+var in_buf: [max_input]u8 = undefined;
+var bitmap_buf: [glyph_bytes]u8 = undefined;
+var scratch_buf: [scratch_bytes]u8 align(16) = undefined;
+const test_codepoints = [_]u21{ 0x41, 0x67, 0x30, 0x20, 0xE9, 0x2014 };
 
 const crash_glyf_oob = @embedFile("crash_glyf_oob");
 const crash_arena_null = @embedFile("crash_arena_null");
 
 fn fuzzOne(data: []const u8) void {
-    fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    const offset = c.fw_ttf_get_font_offset(data.ptr, 0);
-    if (offset < 0) return;
-    if (!c.ra8_stbtt_sfnt_dir_in_bounds(data.ptr, data.len, @intCast(offset))) return;
+    const offset = fw_ttf.getFontOffsetForIndex(data, 0) catch return;
+    if (!fw_ttf.sfntDirInBounds(data, offset)) return;
 
-    var font: c.stbtt_fontinfo = undefined;
-    if (c.fw_ttf_init_font(&font, data.ptr, @intCast(data.len), offset) == 0) return;
+    const font = fw_ttf.Font.initAtOffset(data, offset) catch return;
+    const scale = font.scaleForPixelHeight(ttf_px);
+    if (!std.math.isFinite(scale) or scale <= 0.0) return;
 
-    const scale = c.fw_ttf_scale_for_pixel_height(&font, ttf_px);
-    for (s_codepoints) |cp| {
-        var x0: i32 = 0;
-        var y0: i32 = 0;
-        var x1: i32 = 0;
-        var y1: i32 = 0;
-        c.fw_ttf_get_codepoint_bitmap_box(&font, cp, scale, scale, &x0, &y0, &x1, &y1);
-        const w = @as(i64, x1) - @as(i64, x0);
-        const h = @as(i64, y1) - @as(i64, y0);
-        if (w <= 0 or h <= 0 or w > glyph_max_dim or h > glyph_max_dim) continue;
-        if (@as(usize, @intCast(w)) * @as(usize, @intCast(h)) > s_bitmap.len) continue;
-        c.fw_ttf_make_codepoint_bitmap(
-            &font,
-            &s_bitmap,
-            @intCast(w),
-            @intCast(h),
-            @intCast(w),
-            scale,
-            scale,
-            cp,
-        );
+    var scratch = fw_ttf.Scratch.init(&scratch_buf);
+    for (test_codepoints) |cp| {
+        const box = font.codepointBitmapBox(cp, scale, scale) catch continue;
+        const w = box.width();
+        const h = box.height();
+        if (w == 0 or h == 0 or w > glyph_max_dim or h > glyph_max_dim) continue;
+        const need = @as(usize, w) * @as(usize, h);
+        if (need > bitmap_buf.len) continue;
+        scratch.reset();
+        font.makeCodepointBitmap(cp, scale, scale, bitmap_buf[0..need], w, h, w, &scratch) catch continue;
     }
 }
 
@@ -65,7 +55,7 @@ test "stbtt crash corpus regression fixtures do not crash" {
 test "fuzz: stbtt truetype parser" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&corpus);

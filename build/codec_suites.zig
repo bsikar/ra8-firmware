@@ -47,10 +47,6 @@ pub fn addSuite(
     }));
 
     const suite = b.addTest(.{ .name = "zig_suite_unarch_xz", .root_module = module });
-    suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
-    suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
-    suite.root_module.linkLibrary(unarch_dep.artifact("unarch_io"));
-    suite.root_module.linkLibrary(imgdec_dep.artifact("fw_imgdec"));
     suite.root_module.linkLibrary(core_dep.artifact(if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig"));
     suite.root_module.linkLibrary(workspace.dependency(b, "fw_arch_armv8m", opts).artifact("fw_arch_armv8m"));
     suite.root_module.linkLibrary(workspace.dependency(b, "fw_mem", opts).artifact("fw_mem"));

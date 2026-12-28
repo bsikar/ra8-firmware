@@ -13,6 +13,7 @@
 const builtin = @import("builtin");
 const std = @import("std");
 const common = @import("host_common_api");
+const fw_jpeg = @import("fw_jpeg");
 const support = @import("support_api");
 const soc = @import("ra8_regs");
 
@@ -1331,8 +1332,12 @@ pub extern fn fw_gfx_reset_clip() callconv(.c) Ra8Err;
 pub extern fn fw_gfx_blit_gray8(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) Ra8Err;
 
 pub const k_ra8_jpeg_sw_quality_default: u8 = 75;
-pub extern fn fw_jpeg_sw_get_dimensions(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) Ra8Err;
-pub extern fn fw_jpeg_sw_decode(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_buf: ?[*]u8, out_buf_len: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) Ra8Err;
+pub fn fw_jpeg_sw_get_dimensions(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_w: ?*u16, out_h: ?*u16) Ra8Err {
+    return fw_jpeg.getDimensionsCode(jpeg_buf, jpeg_len, out_w, out_h);
+}
+pub fn fw_jpeg_sw_decode(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_buf: ?[*]u8, out_buf_len: u32, out_w: ?*u16, out_h: ?*u16) Ra8Err {
+    return fw_jpeg.decodeCode(jpeg_buf, jpeg_len, out_buf, out_buf_len, out_w, out_h);
+}
 
 // Camera, CEU, and DRW
 pub const FwCameraFormat = u8;
@@ -1765,62 +1770,6 @@ pub extern fn ra8_decomp_budget_enter(b: ?*Ra8DecompBudget) callconv(.c) Ra8Err;
 pub extern fn ra8_decomp_budget_leave(b: ?*Ra8DecompBudget) callconv(.c) void;
 pub extern fn ra8_decomp_check_declared(limits: ?*const Ra8DecompLimits, comp_size: u64, out_size: u64) callconv(.c) Ra8Err;
 pub extern fn ra8_decomp_zip_entry_preflight(read_fn: ra8_decomp_read_fn, ctx: ?*anyopaque, archive_size: u64) callconv(.c) Ra8Err;
-
-// ---- miniz.h --------------------------------------------------------------
-
-pub const mz_bool = c_int;
-pub const mz_uint = c_uint;
-pub const MZ_TRUE: mz_bool = 1;
-pub const MZ_NO_COMPRESSION: mz_uint = 0;
-
-pub const mz_zip_archive = extern struct {
-    m_archive_size: u64 = 0,
-    m_central_directory_file_ofs: u64 = 0,
-    m_total_files: u32 = 0,
-    m_zip_mode: c_int = 0,
-    m_zip_type: c_int = 0,
-    m_last_error: c_int = 0,
-    m_file_offset_alignment: u64 = 0,
-    m_pAlloc: ?*anyopaque = null,
-    m_pFree: ?*anyopaque = null,
-    m_pRealloc: ?*anyopaque = null,
-    m_pAlloc_opaque: ?*anyopaque = null,
-    m_pRead: ?*anyopaque = null,
-    m_pWrite: ?*anyopaque = null,
-    m_pNeeds_keepalive: ?*anyopaque = null,
-    m_pIO_opaque: ?*anyopaque = null,
-    m_pState: ?*anyopaque = null,
-};
-
-pub const mz_zip_archive_file_stat = extern struct {
-    m_file_index: u32 = 0,
-    m_central_dir_ofs: u64 = 0,
-    m_version_made_by: u16 = 0,
-    m_version_needed: u16 = 0,
-    m_bit_flag: u16 = 0,
-    m_method: u16 = 0,
-    m_crc32: u32 = 0,
-    m_comp_size: u64 = 0,
-    m_uncomp_size: u64 = 0,
-    m_internal_attr: u16 = 0,
-    m_external_attr: u32 = 0,
-    m_local_header_ofs: u64 = 0,
-    m_comment_size: u32 = 0,
-    m_is_directory: c_int = 0,
-    m_is_encrypted: c_int = 0,
-    m_is_supported: c_int = 0,
-    m_filename: [512]u8 = @splat(0),
-    m_comment: [512]u8 = @splat(0),
-    m_time: c_long = 0,
-};
-
-pub extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
-pub extern fn fw_zip_reader_init_mem(pZip: ?*mz_zip_archive, pMem: ?*const anyopaque, size: usize, flags: u32) callconv(.c) mz_bool;
-pub extern fn fw_zip_reader_end(pZip: ?*mz_zip_archive) callconv(.c) mz_bool;
-pub extern fn fw_zip_writer_init_heap(pZip: ?*mz_zip_archive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) mz_bool;
-pub extern fn fw_zip_writer_add_mem(pZip: ?*mz_zip_archive, pArchive_name: ?[*:0]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: mz_uint) callconv(.c) mz_bool;
-pub extern fn fw_zip_writer_finalize_heap_archive(pZip: ?*mz_zip_archive, ppBuf: ?*?*anyopaque, pSize: ?*usize) callconv(.c) mz_bool;
-pub extern fn fw_zip_writer_end(pZip: ?*mz_zip_archive) callconv(.c) mz_bool;
 
 // ABI layout assertions
 comptime {

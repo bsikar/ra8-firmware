@@ -549,14 +549,22 @@ const jpeg_internal = [_]DagEntry{
 
 fn buildFwJpeg(pb: *ws.PkgBuilder) void {
     const core_mod = pb.depMod("fw_core", "fw_core");
+    const imgdec_mod = pb.depMod("fw_imgdec", "fw_imgdec");
     const built = buildInternalDag(pb, &jpeg_internal);
-    _ = pb.addModule("fw_jpeg", .{
-        .root_source_file = pb.path("src/fw_jpeg.zig"),
+    const jpeg_mod = pb.addModule("fw_jpeg", .{
+        .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-        .imports = &.{.{ .name = "fw_imgdec", .module = pb.depMod("fw_imgdec", "fw_imgdec") }},
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_imgdec", .module = imgdec_mod },
+        },
     });
-    const root_mod = pb.mod("src/root.zig", &.{.{ .name = "fw_core", .module = core_mod }}, true);
+    for (jpeg_internal) |e| jpeg_mod.addImport(e.name, built.get(e.name).?);
+    const root_mod = pb.mod("src/jpeg_archive_export.zig", &.{
+        .{ .name = "fw_core", .module = core_mod },
+        .{ .name = "fw_imgdec", .module = imgdec_mod },
+    }, true);
     for (jpeg_internal) |e| root_mod.addImport(e.name, built.get(e.name).?);
     _ = pb.staticLib("fw_jpeg", root_mod, .{ .sections = true });
 }

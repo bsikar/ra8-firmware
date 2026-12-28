@@ -25,9 +25,9 @@ pub const Limits = budget.Limits;
 pub const ChargeHook = budget.ChargeHook;
 pub const magic = stream.magic;
 
-pub const k_state_reserve: usize = 64 * 1024;
-pub const k_read_chunk: usize = 512;
-pub const k_out_window: usize = 4096;
+pub const state_reserve: usize = 64 * 1024;
+pub const read_chunk: usize = 512;
+pub const out_window: usize = 4096;
 
 comptime {
     if (@sizeOf(Decoder) > 48 * 1024) {
@@ -95,11 +95,11 @@ pub fn unwrap(
 
     var in_off: u64 = 0;
     var out_pos: usize = 0;
-    var chunk: [k_read_chunk]u8 = undefined;
+    var chunk: [read_chunk]u8 = undefined;
 
     while (true) {
         const remain = size - in_off;
-        var want: usize = @intCast(@min(remain, @as(u64, k_read_chunk)));
+        var want: usize = @intCast(@min(remain, @as(u64, read_chunk)));
         if (want > 0) {
             var got = read_fn(ctx, in_off, chunk[0..want]);
             if (got > want) got = want; // clamp hostile over-reporting reader
@@ -108,7 +108,7 @@ pub fn unwrap(
         }
 
         const space = out.len - out_pos;
-        const owin = @min(space, k_out_window);
+        const owin = @min(space, out_window);
         const res = try dec.step(chunk[0..want], out[out_pos .. out_pos + owin]);
         in_off += res.in_used;
         out_pos += res.out_used;

@@ -53,8 +53,8 @@ pub const fuzz_specs = [_]FuzzTestSpec{
     .{ .name = "fuzz_ra8_etha", .root_source = "fuzz/tests/fuzz_ra8_etha.zig" },
     .{ .name = "fuzz_ra8_fs_fat", .root_source = "fuzz/tests/fuzz_ra8_fs_fat.zig" },
     .{ .name = "fuzz_ra8_stb_image", .root_source = "fuzz/tests/fuzz_ra8_stb_image.zig", .kind = .fw_imgdec_codec_native },
-    .{ .name = "fuzz_ra8_stbtt", .root_source = "fuzz/tests/fuzz_ra8_stbtt.zig" },
-    .{ .name = "fuzz_ra8_webp", .root_source = "fuzz/tests/fuzz_ra8_webp.zig" },
+    .{ .name = "fuzz_ra8_stbtt", .root_source = "fuzz/tests/fuzz_ra8_stbtt.zig", .kind = .fw_ttf_native },
+    .{ .name = "fuzz_ra8_webp", .root_source = "fuzz/tests/fuzz_ra8_webp.zig", .kind = .fw_webp_core_native },
     .{ .name = "fuzz_ra8_decomp_limits", .root_source = "fuzz/tests/fuzz_ra8_decomp_limits.zig" },
     .{ .name = "fuzz_ra8_c6link_rpc", .root_source = "fuzz/tests/fuzz_ra8_c6link_rpc.zig" },
     // Native pure-Zig library parser suites (RA8FW-1711..1716)
@@ -97,6 +97,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
     });
     fuzz_bench_api_mod.addImport("host_common_api", host_common_api_mod);
     fuzz_bench_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
+    fuzz_bench_api_mod.addImport("fw_jpeg", ctx.bundle.zig_archives.fw_jpeg_mod);
 
     const fuzz_corpus_mod = b.createModule(.{
         .root_source_file = repo.path(b, "fuzz/corpus_seeds.zig"),
@@ -175,6 +176,14 @@ fn attachNativeImports(
         },
         .fw_ttf_native => blk: {
             test_mod.addImport("fw_ttf", workspace.dependency(b, "fw_ttf", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ttf"));
+            if (std.mem.eql(u8, spec.name, "fuzz_ra8_stbtt")) {
+                test_mod.addAnonymousImport("crash_glyf_oob", .{
+                    .root_source_file = repo.path(b, "fuzz/corpus/fuzz_ra8_stbtt/crash-3c1c53513113a34cbe60414887e1632540bade93"),
+                });
+                test_mod.addAnonymousImport("crash_arena_null", .{
+                    .root_source_file = repo.path(b, "fuzz/corpus/fuzz_ra8_stbtt/crash-88158f714d4c18ef9f1740da25c4e8413512ae3d"),
+                });
+            }
             break :blk false;
         },
         .ra8_wear_level_native => blk: {
@@ -234,14 +243,6 @@ fn wireOneSpec(
     });
     test_mod.addImport("fuzz_bench_api", shared.fuzz_bench_api);
     test_mod.addImport("ra8_regs", shared.ra8_regs);
-    if (std.mem.eql(u8, spec.name, "fuzz_ra8_stbtt")) {
-        test_mod.addAnonymousImport("crash_glyf_oob", .{
-            .root_source_file = repo.path(b, "fuzz/corpus/fuzz_ra8_stbtt/crash-3c1c53513113a34cbe60414887e1632540bade93"),
-        });
-        test_mod.addAnonymousImport("crash_arena_null", .{
-            .root_source_file = repo.path(b, "fuzz/corpus/fuzz_ra8_stbtt/crash-88158f714d4c18ef9f1740da25c4e8413512ae3d"),
-        });
-    }
 
     const exe = b.addTest(.{
         .name = spec.name,

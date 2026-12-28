@@ -131,77 +131,77 @@ fn bytesEqualText(bytes: [*]const u8, text: []const u8) bool {
 
 test "tar: numeric field parser" {
     var v: u64 = 0;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.priv_unarch_tar_num(null, 8, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), unarch.tar_fields.parseNum(null, 8, &v));
     const f_ok = "00000000644\x00";
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.priv_unarch_tar_num(f_ok, f_ok.len, null));
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_ok, 0, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), unarch.tar_fields.parseNum(f_ok, f_ok.len, null));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(f_ok, 0, &v));
 
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(f_ok, f_ok.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), unarch.tar_fields.parseNum(f_ok, f_ok.len, &v));
     try testing.expectEqual(@as(u64, 0o644), v);
     const f_full = [3]u8{ '6', '4', '4' };
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(&f_full, f_full.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), unarch.tar_fields.parseNum(&f_full, f_full.len, &v));
     try testing.expectEqual(@as(u64, 0o644), v);
     const f_sp = "     644   \x00";
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(f_sp, f_sp.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), unarch.tar_fields.parseNum(f_sp, f_sp.len, &v));
     try testing.expectEqual(@as(u64, 0o644), v);
     const f_empty = "        \x00";
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_empty, 8, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(f_empty, 8, &v));
     const f_bad8 = "00000000648\x00";
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_bad8, f_bad8.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(f_bad8, f_bad8.len, &v));
     const f_alpha = "0000000064a\x00";
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(f_alpha, f_alpha.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(f_alpha, f_alpha.len, &v));
     var f_over: [k_t_num_overlong]u8 = @splat('7');
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_over, f_over.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_over, f_over.len, &v));
 
     var f_b256: [k_tt_len_size]u8 = @splat(0);
     f_b256[0] = k_t_b256_positive;
     f_b256[k_t_b256_hi_byte] = 0x01;
     f_b256[k_t_b256_lo_byte] = 0x02;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.priv_unarch_tar_num(&f_b256, f_b256.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), unarch.tar_fields.parseNum(&f_b256, f_b256.len, &v));
     try testing.expectEqual(@as(u64, 0x0102), v);
     var f_neg: [k_tt_len_size]u8 = @splat(0);
     f_neg[0] = k_t_b256_negative;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_neg, f_neg.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_neg, f_neg.len, &v));
     var f_pay: [k_tt_len_size]u8 = @splat(0);
     f_pay[0] = k_t_b256_payload;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_pay, f_pay.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_pay, f_pay.len, &v));
     var f_high: [k_tt_len_size]u8 = @splat(0);
     f_high[0] = k_t_b256_positive;
     f_high[2] = 0x01;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), ua.priv_unarch_tar_num(&f_high, f_high.len, &v));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), unarch.tar_fields.parseNum(&f_high, f_high.len, &v));
 }
 
 test "tar: block primitives" {
     var block: [k_tt_tar_block]u8 = @splat(0);
-    try testing.expect(ua.priv_unarch_tar_block_zero(&block));
+    try testing.expect(unarch.tar_fields.isBlockZero(&block));
     block[k_t_nonzero_off] = 1;
-    try testing.expect(!ua.priv_unarch_tar_block_zero(&block));
+    try testing.expect(!unarch.tar_fields.isBlockZero(&block));
 
     internal_tb_header(&block, "a.png", null, '0', 4);
-    try testing.expect(ua.priv_unarch_tar_checksum_ok(&block));
-    try testing.expect(ua.priv_unarch_tar_magic_ok(&block));
+    try testing.expect(unarch.tar_fields.isChecksumOk(&block));
+    try testing.expect(unarch.tar_fields.isMagicOk(&block));
     block[0] ^= k_t_corrupt_mask;
-    try testing.expect(!ua.priv_unarch_tar_checksum_ok(&block));
+    try testing.expect(!unarch.tar_fields.isChecksumOk(&block));
     block[0] ^= k_t_corrupt_mask;
     @memset(block[k_tt_off_chksum..][0..k_tt_len_chksum], 0);
-    try testing.expect(!ua.priv_unarch_tar_checksum_ok(&block));
+    try testing.expect(!unarch.tar_fields.isChecksumOk(&block));
 
     internal_tb_header(&block, "a.png", null, '0', 4);
     block[k_tt_off_magic_nul] = ' ';
-    try testing.expect(ua.priv_unarch_tar_magic_ok(&block));
+    try testing.expect(unarch.tar_fields.isMagicOk(&block));
     block[k_tt_off_magic_nul] = 'X';
-    try testing.expect(!ua.priv_unarch_tar_magic_ok(&block));
+    try testing.expect(!unarch.tar_fields.isMagicOk(&block));
     block[k_tt_off_magic] = 'v';
-    try testing.expect(!ua.priv_unarch_tar_magic_ok(&block));
+    try testing.expect(!unarch.tar_fields.isMagicOk(&block));
 
-    try testing.expectEqual(unarch.k_ra8_tar_type_file, ua.priv_unarch_tar_classify('0'));
-    try testing.expectEqual(unarch.k_ra8_tar_type_file, ua.priv_unarch_tar_classify(0));
-    try testing.expectEqual(unarch.k_ra8_tar_type_dir, ua.priv_unarch_tar_classify('5'));
-    try testing.expectEqual(unarch.k_ra8_tar_type_pax, ua.priv_unarch_tar_classify('x'));
-    try testing.expectEqual(unarch.k_ra8_tar_type_meta, ua.priv_unarch_tar_classify('g'));
-    try testing.expectEqual(unarch.k_ra8_tar_type_meta, ua.priv_unarch_tar_classify('K'));
-    try testing.expectEqual(unarch.k_ra8_tar_type_longname, ua.priv_unarch_tar_classify('L'));
-    try testing.expectEqual(unarch.k_ra8_tar_type_other, ua.priv_unarch_tar_classify('2'));
+    try testing.expectEqual(unarch.tar_type_file, unarch.tar_fields.classifyType('0'));
+    try testing.expectEqual(unarch.tar_type_file, unarch.tar_fields.classifyType(0));
+    try testing.expectEqual(unarch.tar_type_dir, unarch.tar_fields.classifyType('5'));
+    try testing.expectEqual(unarch.tar_type_pax, unarch.tar_fields.classifyType('x'));
+    try testing.expectEqual(unarch.tar_type_meta, unarch.tar_fields.classifyType('g'));
+    try testing.expectEqual(unarch.tar_type_meta, unarch.tar_fields.classifyType('K'));
+    try testing.expectEqual(unarch.tar_type_longname, unarch.tar_fields.classifyType('L'));
+    try testing.expectEqual(unarch.tar_type_other, unarch.tar_fields.classifyType('2'));
 }
 
 test "tar: full-width name field MC/DC" {
@@ -225,7 +225,7 @@ fn tpxExpectBad(d: []const u8) !void {
     var nb: [32]u8 = @splat(0);
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed),
-        ua.priv_unarch_tar_pax_parse(d.ptr, d.len, &nb, 32, &nlen, &hpath, &sz, &hsize),
+        unarch.tar_fields.parsePax(d.ptr, d.len, &nb, 32, &nlen, &hpath, &sz, &hsize),
     );
 }
 
@@ -252,16 +252,16 @@ test "tar: pax record parser" {
 
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
-        ua.priv_unarch_tar_pax_parse(null, 4, &nb, 32, &nlen, &hpath, &sz, &hsize),
+        unarch.tar_fields.parsePax(null, 4, &nb, 32, &nlen, &hpath, &sz, &hsize),
     );
     const d_ok = "16 path=x/y.png\n13 size=1234\n15 abcd=ignore\n16 mtime=123456\n";
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
-        ua.priv_unarch_tar_pax_parse(d_ok, d_ok.len, null, 32, &nlen, &hpath, &sz, &hsize),
+        unarch.tar_fields.parsePax(d_ok, d_ok.len, null, 32, &nlen, &hpath, &sz, &hsize),
     );
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_ok),
-        ua.priv_unarch_tar_pax_parse(d_ok, d_ok.len, &nb, 32, &nlen, &hpath, &sz, &hsize),
+        unarch.tar_fields.parsePax(d_ok, d_ok.len, &nb, 32, &nlen, &hpath, &sz, &hsize),
     );
     try testing.expect(hpath);
     try testing.expectEqual(@as(u16, 7), nlen);
@@ -273,7 +273,7 @@ test "tar: pax record parser" {
     hpath = false;
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_ok),
-        ua.priv_unarch_tar_pax_parse(d_ok, d_ok.len, &nb, 3, &nlen, &hpath, &sz, &hsize),
+        unarch.tar_fields.parsePax(d_ok, d_ok.len, &nb, 3, &nlen, &hpath, &sz, &hsize),
     );
     try testing.expectEqual(@as(u16, 3), nlen);
 

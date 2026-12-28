@@ -21,23 +21,23 @@ const FakeBackend = struct {
     decode_calls: u32 = 0,
 };
 
-fn internalFakeCaps(ctx: ?*anyopaque, out: ?*c.FwImgdecCaps) callconv(.c) c.Ra8Err {
+fn internalFakeCaps(ctx: ?*anyopaque, out: *c.FwImgdecCaps) c.Ra8Err {
     const be: *FakeBackend = @ptrCast(@alignCast(ctx.?));
     be.caps_calls += 1;
-    out.?.*.formats = be.formats;
-    out.?.*.pixels = be.pixels;
-    out.?.*.scratch_bytes = 0;
-    out.?.*.scratch_align = 0;
-    out.?.*.dim_max = be.dim_max;
-    out.?.*.streams = false;
+    out.*.formats = be.formats;
+    out.*.pixels = be.pixels;
+    out.*.scratch_bytes = 0;
+    out.*.scratch_align = 0;
+    out.*.dim_max = be.dim_max;
+    out.*.streams = false;
     return c.k_ra8_ok;
 }
 
 fn internalFakeDecode(
     ctx: ?*anyopaque,
-    req: ?*const c.FwImgdecReq,
-    out: ?*c.FwImgdecImage,
-) callconv(.c) c.Ra8Err {
+    req: *const c.FwImgdecReq,
+    out: *c.FwImgdecImage,
+) c.Ra8Err {
     const be: *FakeBackend = @ptrCast(@alignCast(ctx.?));
     be.decode_calls += 1;
     _ = req;
@@ -50,14 +50,14 @@ const s_fake_iface: c.FwImgdecIface = .{
     .decode = internalFakeDecode,
 };
 
-fn internalBrokenCaps(ctx: ?*anyopaque, out: ?*c.FwImgdecCaps) callconv(.c) c.Ra8Err {
+fn internalBrokenCaps(ctx: ?*anyopaque, out: *c.FwImgdecCaps) c.Ra8Err {
     _ = ctx;
-    out.?.*.formats = 0;
-    out.?.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
-    out.?.*.scratch_bytes = 0;
-    out.?.*.scratch_align = 0;
-    out.?.*.dim_max = k_wide_dim;
-    out.?.*.streams = false;
+    out.*.formats = 0;
+    out.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
+    out.*.scratch_bytes = 0;
+    out.*.scratch_align = 0;
+    out.*.dim_max = k_wide_dim;
+    out.*.streams = false;
     return c.k_ra8_ok;
 }
 

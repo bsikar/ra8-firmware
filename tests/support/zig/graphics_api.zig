@@ -13,6 +13,7 @@ const soc = @import("ra8_regs");
 const fw_gfx = @import("fw_gfx");
 const fw_imgdec = @import("fw_imgdec");
 const fw_webp = @import("fw_webp");
+const fw_jpeg = @import("fw_jpeg");
 
 // ---- C standard limits -----------------------------------------------------
 pub const INT_MAX: c_int = std.math.maxInt(c_int);
@@ -961,60 +962,19 @@ pub const k_ra8_imgdec_pixel_rgba8888: FwImgdecPixel = 1 << 2;
 pub const k_ra8_imgdec_dim_max: u32 = 16384;
 pub const k_ra8_imgdec_scratch_align: u32 = 16;
 
-pub const FwImgdecCaps = extern struct {
-    formats: u32 = 0,
-    pixels: u32 = 0,
-    scratch_bytes: u32 = 0,
-    scratch_align: u32 = 0,
-    dim_max: u32 = 0,
-    streams: bool = false,
-};
-
-pub const FwImgdecReq = extern struct {
-    bytes: ?[*]const u8 = null,
-    byte_count: u32 = 0,
-    arena: ?*FwArena = null,
-    dst: ?[*]u8 = null,
-    dst_bytes: u32 = 0,
-    dst_stride: u32 = 0,
-    format: FwImgdecFormat = 0,
-    want: FwImgdecPixel = 0,
-};
-
-pub const FwImgdecImage = extern struct {
-    width_px: u32 = 0,
-    height_px: u32 = 0,
-    stride: u32 = 0,
-    used_bytes: u32 = 0,
-    format: FwImgdecFormat = 0,
-    pixel: FwImgdecPixel = 0,
-    had_alpha: bool = false,
-};
-
-pub const FwImgdecGeom = extern struct {
-    format: FwImgdecFormat = 0,
-    width_px: u32 = 0,
-    height_px: u32 = 0,
-};
-
-pub const FwImgdecIface = opaque {};
-pub const FwImgdec = extern struct {
-    iface: ?*const FwImgdecIface = null,
-    ctx: ?*anyopaque = null,
-};
-
-pub const FwImgdecScratch = extern struct {
-    base: ?[*]u8 = null,
-    cap: usize = 0,
-    offset: usize = 0,
-    live: usize = 0,
-    high_water: usize = 0,
-};
+pub const imgdec = fw_imgdec;
+pub const FwImgdecCaps = fw_imgdec.Caps;
+pub const FwImgdecReq = fw_imgdec.Req;
+pub const FwImgdecImage = fw_imgdec.Image;
+pub const FwImgdecGeom = fw_imgdec.Geom;
+pub const FwImgdecIface = fw_imgdec.Iface;
+pub const FwImgdec = fw_imgdec.Handle;
+pub const FwImgdecScratch = fw_imgdec.Scratch;
 
 pub fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) Ra8Err {
     const slot = out orelse return k_ra8_err_null_ptr;
     const handle = dec orelse return k_ra8_err_null_ptr;
-    return fw_imgdec.fabric.fetchCaps(@ptrCast(handle), @ptrCast(slot));
+    return fw_imgdec.fabric.fetchCaps(handle, slot);
 }
 pub fn fw_imgdec_supports(
     dec: ?*const FwImgdec,
@@ -1027,7 +987,7 @@ pub fn fw_imgdec_supports(
         slot.* = false;
         return k_ra8_err_null_ptr;
     };
-    return fw_imgdec.fabric.supports(@ptrCast(handle), format, pixel, slot);
+    return fw_imgdec.fabric.supports(handle, format, pixel, slot);
 }
 pub fn fw_imgdec_decode(
     dec: ?*const FwImgdec,
@@ -1040,7 +1000,7 @@ pub fn fw_imgdec_decode(
         slot.* = .{};
         return k_ra8_err_null_ptr;
     };
-    return fw_imgdec.fabric.decode(@ptrCast(handle), @ptrCast(request), @ptrCast(slot), fw_imgdec.arena_ops);
+    return fw_imgdec.fabric.decode(handle, request, slot, fw_imgdec.arena_ops);
 }
 pub fn fw_imgdec_probe(
     dec: ?*const FwImgdec,
@@ -1052,10 +1012,11 @@ pub fn fw_imgdec_probe(
     const handle = dec orelse return k_ra8_err_null_ptr;
     const raw = bytes orelse return k_ra8_err_null_ptr;
     slot.* = .{};
-    return fw_imgdec.fabric.probe(@ptrCast(handle), raw[0..byte_count], @ptrCast(slot));
+    return fw_imgdec.fabric.probe(handle, raw[0..byte_count], slot);
 }
 
-// ---- fw_jpeg (`fw_jpeg_sw.h`, `fw_jpeg_sw_internal.h`, `fw_jpeg_imgdec.h`) -
+// ---- fw_jpeg ----------------------------------------------------------------
+pub const jpeg = fw_jpeg;
 pub const FwJpegSwQuality = u8;
 pub const k_ra8_jpeg_sw_quality_min: FwJpegSwQuality = 1;
 pub const k_ra8_jpeg_sw_quality_low: FwJpegSwQuality = 50;
@@ -1065,93 +1026,48 @@ pub const k_ra8_jpeg_sw_quality_max: FwJpegSwQuality = 100;
 
 pub const k_ra8_jpeg_sw_stream_mcu_rows_max: u8 = 16;
 
-pub const fw_jpeg_sw_pull_fn = ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) Ra8Err;
-pub const fw_jpeg_sw_geom_fn = ?*const fn (?*anyopaque, u16, u16, u8, u16, ?*?[*]u8, ?*u32) callconv(.c) Ra8Err;
-pub const fw_jpeg_sw_rows_fn = ?*const fn (?*anyopaque, ?[*]const u8, u16, u16, u16, u8) callconv(.c) Ra8Err;
+pub const fw_jpeg_sw_pull_fn = ?fw_jpeg.PullFn;
+pub const fw_jpeg_sw_geom_fn = ?fw_jpeg.GeomFn;
+pub const fw_jpeg_sw_rows_fn = ?fw_jpeg.RowsFn;
 
-pub extern fn fw_jpeg_imgdec_bind(out: ?*FwImgdec) callconv(.c) Ra8Err;
-pub extern fn fw_jpeg_sw_get_dimensions(
-    jpeg_buf: ?[*]const u8,
-    jpeg_len: u32,
-    out_w: ?*u16,
-    out_h: ?*u16,
-) callconv(.c) Ra8Err;
-pub extern fn fw_jpeg_sw_decode(
-    jpeg_buf: ?[*]const u8,
-    jpeg_len: u32,
-    out_buf: ?[*]u8,
-    out_buf_len: u32,
-    out_w: ?*u16,
-    out_h: ?*u16,
-) callconv(.c) Ra8Err;
-pub extern fn fw_jpeg_sw_encode(
-    rgb_buf: ?[*]const u8,
-    width: u16,
-    height: u16,
-    quality: u8,
-    out_buf: ?[*]u8,
-    out_buf_len: u32,
-    out_len: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn fw_jpeg_sw_decode_stripes(
-    pull: fw_jpeg_sw_pull_fn,
-    pull_ctx: ?*anyopaque,
-    window: ?[*]u8,
-    window_cap: u32,
-    on_geom: fw_jpeg_sw_geom_fn,
-    on_rows: fw_jpeg_sw_rows_fn,
-    cb_ctx: ?*anyopaque,
-) callconv(.c) Ra8Err;
+pub const FwJpegBitreader = fw_jpeg.BitReader;
+pub const FwJpegHtab = fw_jpeg.Htab;
 
-pub const FwJpegBitreader = extern struct {
-    buf: ?[*]const u8 = null,
-    len: u32 = 0,
-    pos: u32 = 0,
-    acc: u32 = 0,
-    nbits: u8 = 0,
-    had_eoi: u8 = 0,
-};
+pub fn fw_jpeg_imgdec_bind(out: ?*FwImgdec) Ra8Err {
+    return fw_jpeg.bindImgdec(out);
+}
+pub fn fw_jpeg_sw_get_dimensions(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_w: ?*u16, out_h: ?*u16) Ra8Err {
+    return fw_jpeg.getDimensionsCode(jpeg_buf, jpeg_len, out_w, out_h);
+}
+pub fn fw_jpeg_sw_decode(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_buf: ?[*]u8, out_buf_len: u32, out_w: ?*u16, out_h: ?*u16) Ra8Err {
+    return fw_jpeg.decodeCode(jpeg_buf, jpeg_len, out_buf, out_buf_len, out_w, out_h);
+}
+pub fn fw_jpeg_sw_encode(rgb_buf: ?[*]const u8, width: u16, height: u16, quality: u8, out_buf: ?[*]u8, out_buf_len: u32, out_len: ?*u32) Ra8Err {
+    return fw_jpeg.encodeCode(rgb_buf, width, height, quality, out_buf, out_buf_len, out_len);
+}
+pub fn fw_jpeg_sw_decode_stripes(pull: fw_jpeg_sw_pull_fn, pull_ctx: ?*anyopaque, window: ?[*]u8, window_cap: u32, on_geom: fw_jpeg_sw_geom_fn, on_rows: fw_jpeg_sw_rows_fn, cb_ctx: ?*anyopaque) Ra8Err {
+    return fw_jpeg.decodeStripesCode(pull, pull_ctx, window, window_cap, on_geom, on_rows, cb_ctx);
+}
+pub fn priv_jpeg_sw_br_get_bits(br: ?*FwJpegBitreader, n: u8) i32 {
+    return fw_jpeg.brGetBits(br orelse return -1, n);
+}
+pub fn priv_jpeg_sw_htab_build(h: ?*FwJpegHtab) void {
+    fw_jpeg.htabBuild(h orelse return);
+}
+pub fn priv_jpeg_sw_htab_decode(br: ?*FwJpegBitreader, h: ?*const FwJpegHtab) i32 {
+    return fw_jpeg.htabDecode(br orelse return -1, h orelse return -1);
+}
 
-pub const FwJpegHtab = extern struct {
-    bits: [16]u8 = @splat(0),
-    vals: [256]u8 = @splat(0),
-    huffcode: [256]u16 = @splat(0),
-    huffsize: [256]u8 = @splat(0),
-    mincode: [16]i32 = @splat(0),
-    maxcode: [16]i32 = @splat(0),
-    valptr: [16]u16 = @splat(0),
-    total: u16 = 0,
-};
-
-pub extern fn priv_jpeg_sw_br_get_bits(br: ?*FwJpegBitreader, n: u8) callconv(.c) i32;
-pub extern fn priv_jpeg_sw_htab_build(h: ?*FwJpegHtab) callconv(.c) void;
-pub extern fn priv_jpeg_sw_htab_decode(br: ?*FwJpegBitreader, h: ?*const FwJpegHtab) callconv(.c) i32;
-
-// ---- fw_webp (`fw_webp.h`, `ra8_webp_arena.h`, `fw_webp_imgdec.h`) ---------
-pub const k_ra8_webp_max_dim: u32 = 8192;
+// ---- fw_webp ----------------------------------------------------------------
+pub const webp = fw_webp;
+pub const k_ra8_webp_max_dim: u32 = fw_webp.max_dim;
 pub const Ra8WebpArena = FwImgdecScratch;
-
-pub fn ra8_webp_arena_bind(arena: ?*Ra8WebpArena) void {
-    fw_webp.arenaBind(if (arena) |a| @ptrCast(a) else null);
-}
-pub fn ra8_webp_arena_unbind() void {
-    fw_webp.arenaUnbind();
-}
-pub fn ra8_webp_arena_malloc(n: usize) ?*anyopaque {
-    return fw_webp.arenaMalloc(n);
-}
-pub fn ra8_webp_arena_calloc(nmemb: usize, size: usize) ?*anyopaque {
-    return fw_webp.arenaCalloc(nmemb, size);
-}
-pub fn ra8_webp_arena_free(p: ?*anyopaque) void {
-    fw_webp.arenaFree(p);
-}
 
 pub fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, out_h: ?*u32) Ra8Err {
     const raw = data orelse return k_ra8_err_null_ptr;
     const w = out_w orelse return k_ra8_err_null_ptr;
     const h = out_h orelse return k_ra8_err_null_ptr;
-    return fw_webp.getInfo(raw[0..size], w, h);
+    return fw_webp.getInfoCode(raw[0..size], w, h);
 }
 pub fn fw_webp_decode_rgba(
     data: ?[*]const u8,
@@ -1166,34 +1082,13 @@ pub fn fw_webp_decode_rgba(
     const raw = data orelse return k_ra8_err_null_ptr;
     const scratch = arena orelse return k_ra8_err_null_ptr;
     const dst = out_rgba orelse return k_ra8_err_null_ptr;
-    var w_tmp: u32 = 0;
-    var h_tmp: u32 = 0;
-    return fw_webp.decodeRgba(
-        raw[0..size],
-        @ptrCast(scratch),
-        dst[0..out_capacity],
-        out_stride,
-        out_w orelse &w_tmp,
-        out_h orelse &h_tmp,
-    );
+    return fw_webp.decodeRgbaCode(raw[0..size], scratch, dst[0..out_capacity], out_stride, out_w, out_h);
 }
 pub fn fw_webp_imgdec_bind(out: ?*FwImgdec, scratch: ?*Ra8WebpArena) Ra8Err {
-    const dst = out orelse return k_ra8_err_null_ptr;
-    const arena = scratch orelse return k_ra8_err_null_ptr;
-    return fw_webp.imgdecBind(@ptrCast(dst), @ptrCast(arena));
+    return fw_webp.bindImgdec(out, scratch);
 }
 
-// ---- fw_reflow image arena & imgdec (`ra8_img_arena.h`, `ra8_img_imgdec.h`)
-pub const Ra8ImgArena = FwImgdecScratch;
-
-pub extern fn ra8_img_arena_bind(arena: ?*Ra8ImgArena) callconv(.c) void;
-pub extern fn ra8_img_arena_unbind() callconv(.c) void;
-pub extern fn ra8_img_arena_malloc(n: usize) callconv(.c) ?*anyopaque;
-pub extern fn ra8_img_arena_free(p: ?*anyopaque) callconv(.c) void;
-pub extern fn ra8_img_arena_realloc_sized(p: ?*anyopaque, oldsz: usize, newsz: usize) callconv(.c) ?*anyopaque;
-
-// ---- stbtt guard, fw_epub, fw_reflow, and Ahem fixture ---------------------
-pub extern fn ra8_stbtt_sfnt_dir_in_bounds(data: ?[*]const u8, len: usize, fontstart: u32) callconv(.c) bool;
+// ---- Ahem fixture ---------------------------------------------------------
 
 const FixtureAhemSym = struct {
     extern const k_fixture_ahem: [1]u8;

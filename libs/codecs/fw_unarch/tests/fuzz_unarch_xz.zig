@@ -15,7 +15,7 @@ const k_unarch_xz_scratch_kib: usize = 320;
 
 var s_input: [k_cap]u8 = undefined;
 var s_arena: [k_cap]u8 = undefined;
-var s_scratch: [k_unarch_xz_scratch_kib * k_unarch_xz_u_1024]u8 align(8) = undefined;
+var s_scratch: [k_unarch_xz_scratch_kib * k_unarch_xz_u_1024]u8 align(16) = undefined;
 
 fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
     const size: usize = smith.slice(&s_input);

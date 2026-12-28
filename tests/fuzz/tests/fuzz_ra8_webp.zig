@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_webp.c`.
+//! Pure-Zig fuzz harness for `fw_webp.core`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_api");
+const webp_core = @import("fw_webp_core");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_dim: u32 = 512;
@@ -12,27 +12,19 @@ const bpp: u32 = 4;
 const scratch_bytes: usize = 16 * 1024 * 1024;
 const max_input: usize = 1 << 20;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_scratch: [scratch_bytes]u8 align(16) = undefined;
-var s_out: [max_dim * max_dim * bpp]u8 align(16) = undefined;
+var in_buf: [max_input]u8 = undefined;
+var scratch_buf: [scratch_bytes]u8 align(16) = undefined;
+var out_buf: [max_dim * max_dim * bpp]u8 align(16) = undefined;
 
 fn fuzzOne(data: []const u8) void {
-    fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    var w: u32 = 0;
-    var h: u32 = 0;
-    if (c.fw_webp_get_info(data.ptr, data.len, &w, &h) != c.k_ra8_ok) return;
-    if (w > max_dim or h > max_dim) return;
+    const info = webp_core.probeWithLimit(data, max_dim) catch return;
+    if (info.width == 0 or info.height == 0 or info.width > max_dim or info.height > max_dim) return;
 
-    var arena: c.Ra8WebpArena = .{
-        .base = &s_scratch,
-        .cap = s_scratch.len,
-        .offset = 0,
-        .live = 0,
-    };
-    const stride: usize = @as(usize, w) * bpp;
-    _ = c.fw_webp_decode_rgba(data.ptr, data.len, &arena, &s_out, stride, s_out.len, &w, &h);
+    var arena = webp_core.ScratchArena.init(&scratch_buf);
+    const stride: usize = @as(usize, info.width) * bpp;
+    _ = webp_core.decodeRgba(data, &arena, &out_buf, stride, .{ .max_dim = max_dim }) catch return;
 }
 
 const seed_riff_vp8 = [_]u8{
@@ -51,7 +43,7 @@ test "webp decoder handles truncated RIFF/VP8 streams safely" {
 test "fuzz: webp decoder" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&corpus);

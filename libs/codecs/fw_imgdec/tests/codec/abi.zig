@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const imgdec = @import("codec");
 const abi = @import("fw_imgdec_codec_abi");
+const imgdec = abi.codec;
 const fixtures = @import("fixtures.zig");
 
 test "fw_imgdec_bind caps, sniffed PNG/JPEG decode, high-water, and error mapping" {

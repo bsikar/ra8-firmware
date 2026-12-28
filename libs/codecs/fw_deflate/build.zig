@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Standalone freestanding-capable Zig 0.17.0 package implementing bounded-memory
-//! RFC 1951 DEFLATE, RFC 1950 zlib, RFC 1952 gzip, IEEE CRC32, Adler32,
-//! streaming ZIP reader/writer, and clean-room miniz C-ABI compat (RA8FW-1605).
+//! RFC 1951 DEFLATE, RFC 1950 zlib, RFC 1952 gzip, IEEE CRC32, Adler32, and
+//! streaming ZIP reader/writer (`fw_deflate`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -34,41 +34,12 @@ pub fn build(b: *std.Build) void {
     lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
     b.installArtifact(lib);
 
-    const compat_specs = [_]struct { name: []const u8, mod_name: []const u8, root: []const u8 }{
-        .{ .name = "fw_deflate_core_api", .mod_name = "deflate_api", .root = "src/deflate_api.zig" },
-        .{ .name = "fw_deflate_archive_api", .mod_name = "archive_api", .root = "src/archive_api.zig" },
-    };
-    for (compat_specs) |spec| {
-        const cmod = b.addModule(spec.mod_name, .{
-            .root_source_file = b.path(spec.root),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-        });
-        cmod.addImport("fw_deflate", fw_deflate_mod);
-        if (target.result.os.tag != .freestanding) cmod.link_libc = true;
-        const clib = b.addLibrary(.{
-            .name = spec.name,
-            .linkage = .static,
-            .root_module = cmod,
-        });
-        clib.bundle_compiler_rt = clib.root_module.resolved_target.?.result.os.tag != .freestanding;
-        clib.link_function_sections = true;
-        clib.link_data_sections = true;
-        b.installArtifact(clib);
-    }
-
     // Freestanding Cortex-M85 compilation check verifying zero OS/libc/heap deps.
     const cortex_m85 = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .os_tag = .freestanding,
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
-    });
-    const free_deflate_mod = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = cortex_m85,
-        .optimize = .ReleaseSmall,
     });
     const probe_mod = b.createModule(.{
         .root_source_file = b.path("src/freestanding_verify.zig"),
@@ -81,60 +52,31 @@ pub fn build(b: *std.Build) void {
         .root_module = probe_mod,
     });
     probe_lib.bundle_compiler_rt = false;
-    const free_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/archive_api.zig"),
-        .target = cortex_m85,
-        .optimize = .ReleaseSmall,
-    });
-    free_compat_mod.addImport("fw_deflate", free_deflate_mod);
-    const free_compat_lib = b.addLibrary(.{
-        .name = "fw_deflate_archive_api_freestanding",
-        .linkage = .static,
-        .root_module = free_compat_mod,
-    });
-    free_compat_lib.bundle_compiler_rt = false;
-    const freestanding_step = b.step(
-        "freestanding-check",
-        "Compile all fw_deflate modules for thumb-freestanding-eabihf (Cortex-M85)",
-    );
-    freestanding_step.dependOn(&b.addInstallArtifact(probe_lib, .{}).step);
-    freestanding_step.dependOn(&b.addInstallArtifact(free_compat_lib, .{}).step);
+    const freestanding_step = b.step("freestanding-check", "Compile fw_deflate for Cortex-M85 thumb-freestanding-eabihf");
+    freestanding_step.dependOn(&probe_lib.step);
 
-    const test_step = b.step("test", "Run all fw_deflate unit, roundtrip, ZIP, and fuzz tests");
+    const test_step = b.step("test", "Run fw_deflate unit, property, and fuzz tests");
 
-    const test_suites = [_][]const u8{
+    const inline_tests = b.addTest(.{ .root_module = fw_deflate_mod });
+    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
+
+    const suite_files = [_][]const u8{
         "tests/checksum.zig",
         "tests/huffman.zig",
         "tests/inflate_deflate.zig",
         "tests/zip.zig",
         "tests/fuzz_malformed.zig",
     };
-
-    for (test_suites) |suite_path| {
-        const test_mod = b.createModule(.{
-            .root_source_file = b.path(suite_path),
+    for (suite_files) |sf| {
+        const tmod = b.createModule(.{
+            .root_source_file = b.path(sf),
             .target = target,
             .optimize = optimize,
         });
-        test_mod.addImport("fw_deflate", fw_deflate_mod);
-        const unit_tests = b.addTest(.{ .root_module = test_mod });
-        const run_tests = b.addRunArtifact(unit_tests);
+        tmod.addImport("fw_deflate", fw_deflate_mod);
+        const tests = b.addTest(.{ .root_module = tmod });
+        const run_tests = b.addRunArtifact(tests);
+        ra8_build.configureHostTestRun(b, test_step, tests, run_tests);
         test_step.dependOn(&run_tests.step);
     }
-
-    const compat_archive_mod = b.createModule(.{
-        .root_source_file = b.path("src/archive_api.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = target.result.os.tag != .freestanding,
-    });
-    compat_archive_mod.addImport("fw_deflate", fw_deflate_mod);
-    const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/archive_api.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    compat_test_mod.addImport("archive_api", compat_archive_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_test_mod })).step);
 }

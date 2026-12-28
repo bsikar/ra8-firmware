@@ -1,7 +1,6 @@
 {
   "test_roots": [
     "src/internal/types.zig",
-    "src/ra8_img_arena.zig",
     "tests/codec/abi.zig",
     "tests/codec/bmp.zig",
     "tests/codec/fuzz.zig",
@@ -15,8 +14,6 @@
     "src/internal/name.zig",
     "src/internal/scratch.zig",
     "src/internal/sniff.zig",
-    "src/ra8_stbtt_alloc.zig",
-    "src/ra8_stbtt_guard.zig",
     "tests/codec/gif.zig",
     "tests/codec/adversarial_oom.zig",
     "src/codec/types.zig",
@@ -44,10 +41,8 @@
     "src/internal/scratch.zig",
     "src/internal/sniff.zig",
     "src/internal/vocab.zig",
-    "src/ra8_img_arena.zig",
-    "src/imgdec.zig",
-    "src/ra8_stbtt_alloc.zig",
-    "src/ra8_stbtt_guard.zig",
+    "src/fw_imgdec.zig",
+    "src/root.zig",
     "src/imgdec_codec.zig",
     "tests/codec/abi.zig",
     "tests/codec/bmp.zig",
@@ -60,5 +55,5 @@
     "tests/codec/gif.zig",
     "tests/codec/adversarial_oom.zig"
   ],
-  "minimum_tests": 166
+  "minimum_tests": 135
 }

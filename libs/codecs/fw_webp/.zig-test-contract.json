@@ -21,10 +21,10 @@
     "src/core/vp8l_huffman.zig",
     "src/core/vp8l_transforms.zig",
     "src/fw_webp.zig",
-    "src/ra8_webp_arena.zig",
     "src/fw_webp_imgdec.zig",
     "src/webp_fixture.zig",
-    "src/webp.zig"
+    "src/webp.zig",
+    "src/root.zig"
   ],
-  "minimum_tests": 29
+  "minimum_tests": 27
 }

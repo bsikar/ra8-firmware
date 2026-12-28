@@ -16,33 +16,33 @@ const SniffSpy = struct {
     caps_fmt: u32 = 0,
 };
 
-fn spyCaps(ctx: ?*anyopaque, out: ?*c.FwImgdecCaps) callconv(.c) c.Ra8Err {
+fn spyCaps(ctx: ?*anyopaque, out: *c.FwImgdecCaps) c.Ra8Err {
     const spy: *const SniffSpy = @ptrCast(@alignCast(ctx.?));
-    out.?.*.formats = spy.caps_fmt;
-    out.?.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
-    out.?.*.scratch_bytes = 0;
-    out.?.*.scratch_align = 0;
-    out.?.*.dim_max = k_dim_max;
-    out.?.*.streams = false;
+    out.*.formats = spy.caps_fmt;
+    out.*.pixels = c.k_ra8_imgdec_pixel_rgba8888;
+    out.*.scratch_bytes = 0;
+    out.*.scratch_align = 0;
+    out.*.dim_max = k_dim_max;
+    out.*.streams = false;
     return c.k_ra8_ok;
 }
 
 fn spyDecode(
     ctx: ?*anyopaque,
-    req: ?*const c.FwImgdecReq,
-    out: ?*c.FwImgdecImage,
-) callconv(.c) c.Ra8Err {
+    req: *const c.FwImgdecReq,
+    out: *c.FwImgdecImage,
+) c.Ra8Err {
     const spy: *SniffSpy = @ptrCast(@alignCast(ctx.?));
     spy.calls += 1;
-    spy.seen = req.?.*.format;
+    spy.seen = req.*.format;
 
-    out.?.*.width_px = 1;
-    out.?.*.height_px = 1;
-    out.?.*.stride = c.fw_imgdec_pixel_bytes(req.?.*.want);
-    out.?.*.used_bytes = out.?.*.stride;
-    out.?.*.format = req.?.*.format;
-    out.?.*.pixel = req.?.*.want;
-    out.?.*.had_alpha = false;
+    out.*.width_px = 1;
+    out.*.height_px = 1;
+    out.*.stride = c.fw_imgdec_pixel_bytes(req.*.want);
+    out.*.used_bytes = out.*.stride;
+    out.*.format = req.*.format;
+    out.*.pixel = req.*.want;
+    out.*.had_alpha = false;
     return c.k_ra8_ok;
 }
 

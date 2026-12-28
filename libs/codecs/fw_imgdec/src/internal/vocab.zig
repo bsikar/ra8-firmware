@@ -9,7 +9,7 @@
 //! `k_`-prefixed enum, so a reader sees `Format.webp` and `Pixel.rgba8888`
 //! instead of two prefixes that only differ in the middle.
 
-/// `ra8_err_t` values this library returns, from `ra8_err.h`.
+/// RA8 error codes this library returns, matching `fw_core.err`.
 pub const Err = struct {
     pub const ok: u16 = 0;
     pub const no_mem: u16 = 0x102;

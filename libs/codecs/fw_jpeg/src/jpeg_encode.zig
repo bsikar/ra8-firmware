@@ -10,7 +10,7 @@
 //! budgets stack with `-Wstack-usage` and forbids the heap, so the strip
 //! buffers and the 2 KiB of Huffman look-ups cannot live on the caller's
 //! stack. That is what makes this entry point non-re-entrant, which is the
-//! documented contract in `fw_jpeg_sw.h`; every call zeroes its state on
+//! documented single-threaded contract; every call zeroes its state on
 //! entry, so sequential reuse leaks nothing.
 
 const std = @import("std");
@@ -166,7 +166,8 @@ fn run(encoder: *Encoder, rgb: []const u8, width: u16, height: u16, quality: u8)
 ///
 /// Mirrors `fw_jpeg_sw_encode()` in `fw_jpeg_sw`. Not re-entrant: see
 /// the concurrency contract in that header.
-pub export fn fw_jpeg_sw_encode(
+/// Encode a packed RGB888 image as a baseline 4:2:0 JFIF stream (pure Zig).
+pub fn encodeCode(
     rgb_buf: ?[*]const u8,
     width: u16,
     height: u16,
@@ -174,7 +175,7 @@ pub export fn fw_jpeg_sw_encode(
     out_buf: ?[*]u8,
     out_buf_len: u32,
     out_len: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const source = rgb_buf orelse {
         ra8_log_emit_error(tag, "rgb_buf is NULL");
         return @backingInt(Error.null_ptr);

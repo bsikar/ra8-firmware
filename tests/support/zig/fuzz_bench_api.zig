@@ -10,6 +10,7 @@
 const std = @import("std");
 const usb_pal = @import("ra8_usb_pal");
 const common = @import("host_common_api");
+const fw_jpeg = @import("fw_jpeg");
 
 // ---- Re-exports from host_common_api --------------------------------------
 pub const Ra8Err = common.Ra8Err;
@@ -436,30 +437,16 @@ pub extern fn fw_gfx_text_out(
     bg_color: u32,
 ) callconv(.c) Ra8Err;
 
-// ---- libs/codecs/fw_jpeg/inc/fw_jpeg_sw.h -----------------------------------------
-pub extern fn fw_jpeg_sw_get_dimensions(
-    jpeg_buf: ?[*]const u8,
-    jpeg_len: u32,
-    out_w: ?*u16,
-    out_h: ?*u16,
-) callconv(.c) Ra8Err;
-pub extern fn fw_jpeg_sw_decode(
-    jpeg_buf: ?[*]const u8,
-    jpeg_len: u32,
-    out_buf: ?[*]u8,
-    out_buf_len: u32,
-    out_w: ?*u16,
-    out_h: ?*u16,
-) callconv(.c) Ra8Err;
-pub extern fn fw_jpeg_sw_encode(
-    rgb_buf: ?[*]const u8,
-    width: u16,
-    height: u16,
-    quality: u8,
-    out_buf: ?[*]u8,
-    out_buf_len: u32,
-    out_len: ?*u32,
-) callconv(.c) Ra8Err;
+// ---- fw_jpeg ---------------------------------------------------------------
+pub fn fw_jpeg_sw_get_dimensions(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_w: ?*u16, out_h: ?*u16) Ra8Err {
+    return fw_jpeg.getDimensionsCode(jpeg_buf, jpeg_len, out_w, out_h);
+}
+pub fn fw_jpeg_sw_decode(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_buf: ?[*]u8, out_buf_len: u32, out_w: ?*u16, out_h: ?*u16) Ra8Err {
+    return fw_jpeg.decodeCode(jpeg_buf, jpeg_len, out_buf, out_buf_len, out_w, out_h);
+}
+pub fn fw_jpeg_sw_encode(rgb_buf: ?[*]const u8, width: u16, height: u16, quality: u8, out_buf: ?[*]u8, out_buf_len: u32, out_len: ?*u32) Ra8Err {
+    return fw_jpeg.encodeCode(rgb_buf, width, height, quality, out_buf, out_buf_len, out_len);
+}
 
 // ---- libs/net/fw_modem_at/inc/fw_modem_at.h ------------------------------------
 pub const FwModemAtIo = extern struct {
@@ -594,103 +581,6 @@ pub extern fn ra8_fs_mount(
     out_handle: ?*?*Ra8FsMount,
 ) callconv(.c) Ra8Err;
 pub extern fn ra8_fs_unmount(handle: ?*Ra8FsMount) callconv(.c) Ra8Err;
-
-// ---- fw_imgdec_scratch.h, ra8_img_arena.h, stb_image.h, fw_webp.h ----------
-pub const FwImgdecScratch = extern struct {
-    base: ?[*]u8 = null,
-    cap: usize = 0,
-    offset: usize = 0,
-    live: usize = 0,
-    high_water: usize = 0,
-};
-
-pub const Ra8ImgArena = FwImgdecScratch;
-pub const Ra8WebpArena = FwImgdecScratch;
-
-pub extern fn ra8_img_arena_bind(arena: ?*Ra8ImgArena) callconv(.c) void;
-pub extern fn ra8_img_arena_unbind() callconv(.c) void;
-
-pub extern fn fw_webp_get_info(
-    data: ?[*]const u8,
-    size: usize,
-    out_w: ?*u32,
-    out_h: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn fw_webp_decode_rgba(
-    data: ?[*]const u8,
-    size: usize,
-    arena: ?*Ra8WebpArena,
-    out_rgba: ?[*]u8,
-    out_stride: usize,
-    out_capacity: usize,
-    out_w: ?*u32,
-    out_h: ?*u32,
-) callconv(.c) Ra8Err;
-
-// ---- ra8_stbtt_guard.h & stb_truetype.h ------------------------------------
-pub const stbtt__buf = extern struct {
-    data: ?[*]u8 = null,
-    cursor: c_int = 0,
-    size: c_int = 0,
-};
-
-pub const stbtt_fontinfo = extern struct {
-    userdata: ?*anyopaque = null,
-    data: ?[*]u8 = null,
-    fontstart: c_int = 0,
-    data_size: c_int = 0,
-    numGlyphs: c_int = 0,
-    loca: c_int = 0,
-    head: c_int = 0,
-    glyf: c_int = 0,
-    hhea: c_int = 0,
-    hmtx: c_int = 0,
-    kern: c_int = 0,
-    gpos: c_int = 0,
-    svg: c_int = 0,
-    index_map: c_int = 0,
-    indexToLocFormat: c_int = 0,
-    cff: stbtt__buf = .{},
-    charstrings: stbtt__buf = .{},
-    gsubrs: stbtt__buf = .{},
-    subrs: stbtt__buf = .{},
-    fontdicts: stbtt__buf = .{},
-    fdselect: stbtt__buf = .{},
-};
-
-pub extern fn ra8_stbtt_sfnt_dir_in_bounds(
-    data: ?[*]const u8,
-    len: usize,
-    fontstart: u32,
-) callconv(.c) bool;
-pub extern fn fw_ttf_get_font_offset(data: ?[*]const u8, index: i32) callconv(.c) i32;
-pub extern fn fw_ttf_init_font(
-    info: ?*stbtt_fontinfo,
-    data: ?[*]const u8,
-    data_size: i32,
-    offset: i32,
-) callconv(.c) i32;
-pub extern fn fw_ttf_scale_for_pixel_height(info: ?*const stbtt_fontinfo, pixels: f32) callconv(.c) f32;
-pub extern fn fw_ttf_get_codepoint_bitmap_box(
-    font: ?*const stbtt_fontinfo,
-    codepoint: i32,
-    scale_x: f32,
-    scale_y: f32,
-    ix0: ?*i32,
-    iy0: ?*i32,
-    ix1: ?*i32,
-    iy1: ?*i32,
-) callconv(.c) void;
-pub extern fn fw_ttf_make_codepoint_bitmap(
-    info: ?*const stbtt_fontinfo,
-    output: ?[*]u8,
-    out_w: i32,
-    out_h: i32,
-    out_stride: i32,
-    scale_x: f32,
-    scale_y: f32,
-    codepoint: i32,
-) callconv(.c) void;
 
 // ---- apps/shared_libs/fw_comic/inc/fw_rar.h & fw_rar5.h --------------------
 pub const fw_rar_read_fn = ?*const fn (
