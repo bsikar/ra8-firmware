@@ -13,6 +13,7 @@ const sa_abi = @import("fw_secure_app").abi;
 const fw_ota_commit_swap_bank = sa_abi.fw_ota_commit_swap_bank;
 const fw_ota_commit_set_bank_config = sa_abi.fw_ota_commit_set_bank_config;
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn otaCommit(target_bank: u8) callconv(.c) abi.Err {
     if (target_bank != ra8_ota_bank_a and target_bank != ra8_ota_bank_b) {
         return abi.invalid_arg;

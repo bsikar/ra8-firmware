@@ -19,14 +19,14 @@ test "PSA compat hash, ECDSA sign/verify, random" {
     cc.fw_tls_set_key_type(&attr, cc.psa_key_type_ecc_priv_r1);
     cc.fw_tls_set_key_algorithm(&attr, cc.psa_alg_ecdsa_sha256);
     cc.fw_tls_set_key_usage_flags(&attr, 0x00001000);
-    var priv_id: u32 = 0;
+    var secret_key_id: u32 = 0;
     const sk = kp.secret_key.toBytes();
-    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_key_import(&attr, &sk, sk.len, &priv_id));
-    defer _ = cc.fw_tls_key_destroy(priv_id);
+    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_key_import(&attr, &sk, sk.len, &secret_key_id));
+    defer _ = cc.fw_tls_key_destroy(secret_key_id);
 
     var sig: [64]u8 = undefined;
     var sig_len: usize = 0;
-    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_sign_hash(priv_id, cc.psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig.len, &sig_len));
+    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_sign_hash(secret_key_id, cc.psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig.len, &sig_len));
     try std.testing.expectEqual(@as(usize, 64), sig_len);
 
     var pub_attr = cc.fw_tls_key_attributes_init();

@@ -15,6 +15,7 @@ const hal_abi = @import("ra8_hal").abi;
 const ra8_xspi_flash_read = hal_abi.ra8_xspi_flash_read;
 const ra8_xspi_get_status = hal_abi.ra8_xspi_get_status;
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn xspiRead(flash_off: u32, ns_dst: ?[*]u8, len: u32) callconv(.c) abi.Err {
     const dst = ns_dst orelse {
         abi.ra8_log_emit_error(s_tag, "xspi_read: ns_dst");

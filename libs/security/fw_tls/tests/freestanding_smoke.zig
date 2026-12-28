@@ -7,13 +7,14 @@
 
 const tls = @import("fw_tls");
 
+// Freestanding Cortex-M85 `addObject` codegen root (not linked into firmware).
 export fn fw_tls_freestanding_probe(
     tr: *tls.client.Ra8TlsCTransport,
     store: *const tls.x509_verify.TrustStore,
     now_unix: i64,
     out_buf: [*]u8,
     out_len: usize,
-) callconv(.c) i32 {
+) i32 {
     var rng = tls.crypto.DeterministicRng.init(@splat(0x42));
     var prov = tls.rsip_backend.RsipHybridProvider.init(.{}, &rng, .{ .allow_software_fallback = true });
 

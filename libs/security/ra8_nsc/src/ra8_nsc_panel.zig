@@ -44,6 +44,7 @@ const board = struct {
     }
 };
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn backlightInit(initial_on: bool) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     return board.ra8_board_backlight_init(initial_on);

@@ -438,6 +438,7 @@ fn engineFromCtx(ctx: ?*anyopaque) ?*Engine {
     return @ptrCast(@alignCast(raw));
 }
 
+// Temporary W5A->W5C C-ABI callbacks matching sibling-owned `fw_update` (`upd_session.*Iface`).
 fn cbPrepare(ctx: ?*anyopaque, _: u32) callconv(.c) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const be = eng.backend orelse return dfu_err.Err.invalid_state.raw();

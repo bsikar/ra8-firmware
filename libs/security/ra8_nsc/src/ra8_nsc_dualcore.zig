@@ -57,25 +57,22 @@ const ra8_lpm_dcssmode_128us: u8 = 1;
 const ra8_lpm_clock_hoco: u8 = 1;
 const ra8_sleep_mode_sleep: u8 = 0;
 
-const IpcCallback = fn (ctx: ?*anyopaque, channel: u8, event_id: u8) callconv(.c) void;
-
-extern fn ra8_hw_dsb() callconv(.c) void;
-extern fn ra8_sram_set_boundary(bank: u8, boundary: u32) callconv(.c) abi.Err;
-extern fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) callconv(.c) abi.Err;
-extern fn ra8_ipc_init(cfg: *const abi.IpcConfig) callconv(.c) abi.Err;
-extern fn ra8_ipc_attach_event_handler(
-    channel: u8,
-    event_id: u8,
-    cb: ?*const IpcCallback,
-    ctx: ?*anyopaque,
-) callconv(.c) abi.Err;
-extern fn ra8_ipc_install_isr(unit: u8, prio: u8) callconv(.c) abi.Err;
-extern fn ra8_ipc_send_event(channel: u8, event_id: u8) callconv(.c) abi.Err;
-extern fn ra8_lpm_prcr_unlock() callconv(.c) abi.Err;
-extern fn ra8_lpm_prcr_relock() callconv(.c) abi.Err;
-extern fn ra8_lpm_init(cfg: *const abi.LpmConfig) callconv(.c) abi.Err;
-extern fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) callconv(.c) abi.Err;
-extern fn ra8_lpm_enter_sleep(mode: u8) callconv(.c) abi.Err;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_hw_dsb = hal_abi.ra8_hw_dsb;
+const ra8_sram_set_boundary = hal_abi.ra8_sram_set_boundary;
+const ra8_cpu1_release = hal_abi.ra8_cpu1_release;
+fn ra8_ipc_init(cfg: *const abi.IpcConfig) abi.Err {
+    return hal_abi.ra8_ipc_init(cfg);
+}
+const ra8_ipc_install_isr = hal_abi.ra8_ipc_install_isr;
+const ra8_ipc_send_event = hal_abi.ra8_ipc_send_event;
+const ra8_lpm_prcr_unlock = hal_abi.ra8_lpm_prcr_unlock;
+const ra8_lpm_prcr_relock = hal_abi.ra8_lpm_prcr_relock;
+fn ra8_lpm_init(cfg: *const abi.LpmConfig) abi.Err {
+    return hal_abi.ra8_lpm_init(cfg);
+}
+const ra8_lpm_set_clock_stop = hal_abi.ra8_lpm_set_clock_stop;
+const ra8_lpm_enter_sleep = hal_abi.ra8_lpm_enter_sleep;
 
 var s_ipc0_wake_flag: u32 = 0;
 var s_lpm_ready: bool = false;
@@ -130,6 +127,7 @@ fn validateCpu1Image(mram_base: usize, stack_top: usize) abi.Err {
     return abi.ok;
 }
 
+// Temporary W5A->W5C C-ABI callback matching `ra8_hal` `ra8_ipc_attach_event_handler`.
 fn ipc0WakeCb(ctx: ?*anyopaque, channel: u8, event_id: u8) callconv(.c) void {
     _ = ctx;
     _ = channel;
@@ -155,7 +153,7 @@ fn armIpc() abi.Err {
     if (err != abi.ok) return err;
     err = ra8_ipc_init(&tx_cfg);
     if (err != abi.ok) return err;
-    err = ra8_ipc_attach_event_handler(dc_ipc_ch_cpu1_to_0, ra8_ipc_irq_event_0, &ipc0WakeCb, null);
+    err = hal_abi.ra8_ipc_attach_event_handler(dc_ipc_ch_cpu1_to_0, ra8_ipc_irq_event_0, @ptrCast(&ipc0WakeCb), null);
     if (err != abi.ok) return err;
     return ra8_ipc_install_isr(ra8_ipc_unit_ipc0, ra8_isr_prio_default);
 }
@@ -213,6 +211,7 @@ fn setHocoStop(stop: bool) abi.Err {
     return err;
 }
 
+// Permanent TrustZone CMSE NSC entry veneers (AAPCS across SG gateway).
 fn startM33(cpu1_mram_base: usize, cpu1_stack_top: usize) callconv(.c) abi.Err {
     var err = validateCpu1Image(cpu1_mram_base, cpu1_stack_top);
     if (err != abi.ok) return err;

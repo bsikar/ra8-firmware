@@ -89,7 +89,7 @@ pub fn ra8_dfu_host_run(
     img: ?[*]const u8,
     img_len: u32,
     out: ?*Result,
-) callconv(.c) u16 {
+) u16 {
     return entry(.round_trip, host_speed, img, img_len, out);
 }
 
@@ -99,6 +99,6 @@ pub fn ra8_dfu_host_program(
     img: ?[*]const u8,
     img_len: u32,
     out: ?*Result,
-) callconv(.c) u16 {
+) u16 {
     return entry(.program, host_speed, img, img_len, out);
 }

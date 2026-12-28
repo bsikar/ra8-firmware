@@ -148,12 +148,12 @@ pub fn ra8_dfu_program_verify(which: slot.Slot) linksection(mram.sram_text) u16 
     return if (ra8_dfu_slot_valid(which)) err.Err.ok.raw() else err.Err.crc_mismatch.raw();
 }
 
-/// `priv_dfu_write_secure`: off-target host-test hook only (never exported on target).
-pub fn priv_dfu_write_secure(
+/// Off-target host-test hook for validating secure MRAM write argument guards.
+pub fn testWriteSecure(
     addr: usize,
     src: ?[*]const u8,
     len: u32,
-) callconv(.c) u16 {
+) u16 {
     const buf = src orelse return err.Err.invalid_arg.raw();
     if (len == 0 or addr > std.math.maxInt(u32)) return err.Err.invalid_arg.raw();
     if (@as(u64, addr) + @as(u64, len) > @as(u64, std.math.maxInt(u32)) + 1) {

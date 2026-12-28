@@ -259,7 +259,7 @@ fn runFullHandshake(
     const n2 = try client.recv(pipe.clientTransport(), &cli_rx);
     try std.testing.expectEqualSlices(u8, resp, cli_rx[0..n2]);
 
-    // Test RFC 8446 §4.6.3 bidirectional KeyUpdate
+    // Test RFC 8446 Sec. 4.6.3 bidirectional KeyUpdate
     try server.initiateKeyUpdate(pipe.serverTransport(), true);
     _ = try server.send(pipe.serverTransport(), "post-keyupdate-srv");
     const n3 = try client.recv(pipe.clientTransport(), &cli_rx);
@@ -297,15 +297,15 @@ test "TLS 1.3 handshake matrix: all 3 cipher suites, X25519 & P-256, Ed25519 & E
 
 test "TLS 1.3 handshake with RsipHybridProvider hardware hooks" {
     const Hw = struct {
-        fn getBackend(op: u8) callconv(.c) u8 {
+        fn getBackend(op: u8) u8 {
             return if (op == 0 or op == 1) @backingInt(crypto.BackendKind.hardware) else @backingInt(crypto.BackendKind.software);
         }
-        fn trngRead(buf: ?[*]u8, len: u32) callconv(.c) u16 {
+        fn trngRead(buf: ?[*]u8, len: u32) u16 {
             const p = buf orelse return rsip.RsipErr.null_ptr;
             for (0..len) |i| p[i] = @truncate(0x3C +% i *% 7);
             return rsip.RsipErr.ok;
         }
-        fn sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) callconv(.c) u16 {
+        fn sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) u16 {
             const slice: []const u8 = if (msg_len == 0) "" else msg.?[0..msg_len];
             std.crypto.hash.sha2.Sha256.hash(slice, digest.?[0..32], .{});
             return rsip.RsipErr.ok;
@@ -426,13 +426,13 @@ test "TLS 1.3 security fault-injection failure tests (Finished, CertVerify, MAC,
 test "TLS 1.3 via Ra8TlsCTransport C-ABI callbacks + multi-record fragmented payload" {
     const Pipe = srv.LoopbackPipe(24576);
     const CCallbacks = struct {
-        fn cSend(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) u16 {
+        fn cSend(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) u16 {
             const pipe: *Pipe = @ptrCast(@alignCast(ctx.?));
             const n = pipe.clientTransport().write(buf.?[0..len]) catch return 0x401;
             out_sent.?.* = n;
             return 0;
         }
-        fn cRecv(ctx: ?*anyopaque, buf: ?[*]u8, len: usize, out_recv: ?*usize) callconv(.c) u16 {
+        fn cRecv(ctx: ?*anyopaque, buf: ?[*]u8, len: usize, out_recv: ?*usize) u16 {
             const pipe: *Pipe = @ptrCast(@alignCast(ctx.?));
             const n = pipe.clientTransport().read(buf.?[0..len]) catch |err| {
                 return if (err == cli.TransportError.WouldBlock) 0x10B else 0x401;

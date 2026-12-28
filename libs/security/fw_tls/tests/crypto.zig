@@ -95,7 +95,7 @@ test "RFC 7748 X25519 + RFC 8032 Ed25519 + P-256 ECDH & ECDSA" {
     var rng = crypto.DeterministicRng.init(@splat(0x42));
     var prov = crypto.SoftwareProvider.init(&rng);
 
-    // RFC 7748 §6.1 X25519 vector
+    // RFC 7748 Sec. 6.1 X25519 vector
     const alice_sk = hexDecode("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
     const bob_pk = hexDecode("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f");
     const expected_ss = hexDecode("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742");
@@ -103,7 +103,7 @@ test "RFC 7748 X25519 + RFC 8032 Ed25519 + P-256 ECDH & ECDSA" {
     try prov.x25519Shared(alice_sk, bob_pk, &ss);
     try std.testing.expectEqualSlices(u8, &expected_ss, &ss);
 
-    // RFC 8032 §7.1 Ed25519 empty message vector
+    // RFC 8032 Sec. 7.1 Ed25519 empty message vector
     const ed_seed = hexDecode("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
     const ed_pk = hexDecode("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
     const ed_sig_expected = hexDecode(
@@ -140,7 +140,7 @@ test "RFC 7748 X25519 + RFC 8032 Ed25519 + P-256 ECDH & ECDSA" {
 
 // Simulated RSIP hardware hooks verifying hardware dispatch & software fallback.
 const MockRsip = struct {
-    fn getBackend(op: u8) callconv(.c) u8 {
+    fn getBackend(op: u8) u8 {
         // TRNG(0) and SHA-256(1) report hardware; AES(2) reports software (fallback).
         return switch (op) {
             0, 1 => @backingInt(crypto.BackendKind.hardware),
@@ -148,20 +148,20 @@ const MockRsip = struct {
         };
     }
 
-    fn trngRead(buf: ?[*]u8, len: u32) callconv(.c) u16 {
+    fn trngRead(buf: ?[*]u8, len: u32) u16 {
         const p = buf orelse return rsip.RsipErr.null_ptr;
         for (0..len) |i| p[i] = @truncate(0xA5 ^ i);
         return rsip.RsipErr.ok;
     }
 
-    fn sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) callconv(.c) u16 {
+    fn sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) u16 {
         const out = digest orelse return rsip.RsipErr.null_ptr;
         const slice: []const u8 = if (msg_len == 0) "" else msg.?[0..msg_len];
         std.crypto.hash.sha2.Sha256.hash(slice, out[0..32], .{});
         return rsip.RsipErr.ok;
     }
 
-    fn hwAesNotSupported(_: ?[*]const u8, _: ?*rsip.RsipHandle) callconv(.c) u16 {
+    fn hwAesNotSupported(_: ?[*]const u8, _: ?*rsip.RsipHandle) u16 {
         return rsip.RsipErr.not_supported;
     }
 };
@@ -231,10 +231,10 @@ test "RsipHybridProvider hardware dispatch, audit counters, strict mode, and Key
 
 test "RsipHybridProvider scrubs plaintext buffer on hardware AEAD authentication failure" {
     const FaultyHw = struct {
-        fn getBackend(_: u8) callconv(.c) u8 {
+        fn getBackend(_: u8) u8 {
             return @backingInt(crypto.BackendKind.hardware);
         }
-        fn installOk(_: ?[*]const u8, _: ?*rsip.RsipHandle) callconv(.c) u16 {
+        fn installOk(_: ?[*]const u8, _: ?*rsip.RsipHandle) u16 {
             return rsip.RsipErr.ok;
         }
         fn aeadFailAfterWrite(
@@ -247,7 +247,7 @@ test "RsipHybridProvider scrubs plaintext buffer on hardware AEAD authentication
             out: ?[*]u8,
             len: u32,
             _: ?[*]u8,
-        ) callconv(.c) u16 {
+        ) u16 {
             // Simulate hardware DMA writing unauthenticated plaintext bytes before tag mismatch.
             if (out) |p| @memset(p[0..len], 0xEE);
             return rsip.RsipErr.crc_mismatch;

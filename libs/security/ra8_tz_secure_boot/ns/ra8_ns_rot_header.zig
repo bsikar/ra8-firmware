@@ -19,7 +19,8 @@
 
 const regs = @import("tz_regs");
 
-/// Linker-defined: its ADDRESS is the signed body length. Never read through.
+/// Permanent TrustZone NS boot ABI / linker boundary: linker-defined absolute
+/// symbol whose ADDRESS is the signed NS body length (never dereferenced).
 extern const g_ra8_ls_ns_signed_body_len: u8;
 
 const Record = extern struct {
@@ -32,6 +33,8 @@ comptime {
         @compileError("ra8_ns_rot_header_t must be 8 bytes on the 32-bit target");
 }
 
+/// Permanent TrustZone NS boot header ABI boundary placed at `ns_base + 0x40`
+/// via `.ns_rot_header` for the Secure-world RoT verifier.
 export const g_ra8_ns_rot_header: Record linksection(".ns_rot_header") = .{
     .magic = regs.NsRot.magic,
     .body_len = &g_ra8_ls_ns_signed_body_len,

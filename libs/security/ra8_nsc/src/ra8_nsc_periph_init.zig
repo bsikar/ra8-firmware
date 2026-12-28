@@ -11,26 +11,29 @@ const s_tag = "NSCPRH";
 const ra8_clock_id_cpuclk0: u8 = 0;
 const ra8_nsc_uart_log_baud: u32 = 115200;
 
-extern fn ra8_mstp_init() callconv(.c) abi.Err;
-extern fn ra8_pwr_init() callconv(.c) abi.Err;
-extern fn ra8_isr_init() callconv(.c) abi.Err;
-extern fn ra8_dma_init() callconv(.c) abi.Err;
-extern fn ra8_cgc_get_clock_hz(id: u8, hz_out: *u32) callconv(.c) abi.Err;
-extern fn ra8_time_init(cpuclk_hz: u32) callconv(.c) abi.Err;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) abi.Err;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) abi.Err;
-extern fn ra8_log_set_byte_sink(
-    sink: ?*const fn (?*anyopaque, u8) callconv(.c) void,
-    ctx: ?*anyopaque,
-) callconv(.c) void;
+const hal_abi = @import("ra8_hal").abi;
+const board_abi = @import("ra8_board_ek_ra8d2").abi;
+const core = @import("fw_core");
+
+const ra8_mstp_init = hal_abi.ra8_mstp_init;
+const ra8_pwr_init = hal_abi.ra8_pwr_init;
+const ra8_isr_init = hal_abi.ra8_isr_init;
+const ra8_dma_init = hal_abi.ra8_dma_init;
+const ra8_cgc_get_clock_hz = hal_abi.ra8_cgc_get_clock_hz;
+const ra8_time_init = core.time.init;
+const ra8_board_uart_console_init = board_abi.ra8_board_uart_console_init;
+const ra8_board_uart_console_write = board_abi.ra8_board_uart_console_write;
+const ra8_log_set_byte_sink = core.log.setByteSink;
 
 var s_initialized: bool = false;
 
+// Temporary W5A->W5C C-ABI callback matching `fw_core.log.ByteSinkFn`.
 fn uartLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ctx;
     _ = ra8_board_uart_console_write(@ptrCast(&byte), 1);
 }
 
+// Permanent TrustZone CMSE NSC entry veneer (AAPCS across SG gateway).
 fn periphInit() callconv(.c) abi.Err {
     if (s_initialized) return abi.ok;
 

@@ -155,10 +155,10 @@ test "RA8FW-1726: 1,000-session SW-emulated TLS 1.3 endurance (suites, mTLS, res
     const HwSim = struct {
         var trng_state: u64 = 0x9E37_79B9_7F4A_7C15;
 
-        fn getBackend(op: u8) callconv(.c) u8 {
+        fn getBackend(op: u8) u8 {
             return if (op == 0 or op == 1) @backingInt(crypto.BackendKind.hardware) else @backingInt(crypto.BackendKind.software);
         }
-        fn trngRead(buf: ?[*]u8, len: u32) callconv(.c) u16 {
+        fn trngRead(buf: ?[*]u8, len: u32) u16 {
             const p = buf orelse return rsip.RsipErr.null_ptr;
             for (0..len) |i| {
                 trng_state ^= trng_state << 13;
@@ -168,7 +168,7 @@ test "RA8FW-1726: 1,000-session SW-emulated TLS 1.3 endurance (suites, mTLS, res
             }
             return rsip.RsipErr.ok;
         }
-        fn sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) callconv(.c) u16 {
+        fn sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) u16 {
             const slice: []const u8 = if (msg_len == 0) "" else msg.?[0..msg_len];
             std.crypto.hash.sha2.Sha256.hash(slice, digest.?[0..32], .{});
             return rsip.RsipErr.ok;

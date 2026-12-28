@@ -37,6 +37,7 @@ fn flushConsole() void {
     }
 }
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn idlePrepare() callconv(.c) abi.Err {
     if (s_nsc_lpm_ready) return abi.ok;
 

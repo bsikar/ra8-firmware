@@ -136,7 +136,7 @@ pub const TlsProvider = struct {
 
 const TlsClient = zclient.TlsClient(TlsProvider, .{});
 
-pub const ClockFn = *const fn () callconv(.c) i64;
+pub const ClockFn = *const fn () i64;
 var s_clock_fn: ?ClockFn = null;
 
 /// Install a Unix epoch clock callback used for X.509 validity checks and ticket expiry.
@@ -149,6 +149,46 @@ fn currentNowUnix() i64 {
     return cb();
 }
 
+/// Bridges `cfg.Transport` (temporary W5A->W5C `callconv(.c)` callbacks)
+/// into pure-Zig `zclient.Transport`.
+const CTransportBridge = struct {
+    transport: cfg.Transport = .{},
+
+    pub fn asTransport(self: *CTransportBridge) zclient.Transport {
+        return .{
+            .ctx = self,
+            .read_fn = readThunk,
+            .write_fn = writeThunk,
+        };
+    }
+
+    fn readThunk(raw_ctx: *anyopaque, out: []u8) zclient.TransportError!usize {
+        const self: *CTransportBridge = @ptrCast(@alignCast(raw_ctx));
+        const recv_cb = self.transport.recv orelse return zclient.TransportError.IoError;
+        var got: usize = 0;
+        const rc = recv_cb(self.transport.ctx, out.ptr, out.len, &got);
+        if (rc == 0) {
+            if (got > out.len) return zclient.TransportError.IoError;
+            return if (got == 0) zclient.TransportError.Closed else got;
+        }
+        if (rc == 0x10B or rc == 0x203) return zclient.TransportError.WouldBlock;
+        return zclient.TransportError.IoError;
+    }
+
+    fn writeThunk(raw_ctx: *anyopaque, data: []const u8) zclient.TransportError!usize {
+        const self: *CTransportBridge = @ptrCast(@alignCast(raw_ctx));
+        const send_cb = self.transport.send orelse return zclient.TransportError.IoError;
+        var sent: usize = 0;
+        const rc = send_cb(self.transport.ctx, data.ptr, data.len, &sent);
+        if (rc == 0) {
+            if (sent > data.len) return zclient.TransportError.IoError;
+            return sent;
+        }
+        if (rc == 0x10B or rc == 0x203) return zclient.TransportError.WouldBlock;
+        return zclient.TransportError.IoError;
+    }
+};
+
 /// Per-session TLS 1.3 state living inside the facade's static pool.
 pub const SlotState = struct {
     provider: TlsProvider = .{},
@@ -157,7 +197,7 @@ pub const SlotState = struct {
     ca_der_buf: [2048]u8 = @splat(0),
     server_name_buf: [256]u8 = @splat(0),
     server_name_len: usize = 0,
-    c_transport: zclient.Ra8TlsCTransport = .{},
+    c_transport: CTransportBridge = .{},
     verify_mode: zclient.VerifyMode = .required,
     client: TlsClient = undefined,
     active: bool = false,
@@ -208,11 +248,7 @@ pub fn sessionSetup(state: *SlotState, session: *const cfg.Session) u16 {
     state.provider = .{};
     state.verify_mode = mapVerifyMode(session.verify_mode);
     loadCaTrustStore(state, session);
-    state.c_transport = .{
-        .send = session.transport.send,
-        .recv = session.transport.recv,
-        .ctx = session.transport.ctx,
-    };
+    state.c_transport = .{ .transport = session.transport };
     const effective_now = if (state.now_unix > 0) state.now_unix else currentNowUnix();
     state.now_unix = effective_now;
     state.client = TlsClient.init(&state.provider, .{
@@ -247,9 +283,7 @@ fn bindSessionPointers(state: *SlotState, session: *const cfg.Session) zclient.T
         state.now_unix = now;
         state.client.cfg.now_unix = now;
     }
-    state.c_transport.send = session.transport.send;
-    state.c_transport.recv = session.transport.recv;
-    state.c_transport.ctx = session.transport.ctx;
+    state.c_transport.transport = session.transport;
     return state.c_transport.asTransport();
 }
 
@@ -329,6 +363,7 @@ test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and ve
             }
         }
 
+        // Temporary W5A->W5C C-ABI test callbacks matching `cfg.Transport`.
         fn sendCb(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             const n = self.pipe.clientTransport().write(buf.?[0..len]) catch return Err.comm_error;
@@ -476,6 +511,7 @@ test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and ve
     try std.testing.expectEqualStrings("ack-tls13", cli_rx[0..got]);
 }
 
+// Temporary W5A->W5C C-ABI callbacks matching `cfg.Transport` (used via @ptrCast by `wireless_api.zig`/`fuzz_bench_api.zig`/`tls_client`).
 fn noopSend(_: ?*anyopaque, _: ?[*]const u8, _: usize, _: ?*usize) callconv(.c) u16 {
     return Err.ok;
 }

@@ -1,10 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! NSC veneer: ethernet frame TX / RX + `ra8_nsc_eth_bind` seam.
+//! NSC veneer: ethernet frame TX / RX + `bindNetif` DI seam.
 
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
+const compat = @import("compat_exports.zig");
 
 const s_tag = "NSCETH";
 
@@ -14,44 +15,54 @@ inline fn nullErr(msg: [:0]const u8) abi.Err {
 }
 const ra8_nsc_eth_frame_max: u16 = 1518;
 
-const NetifSendFn = fn (netif: ?*const anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) abi.Err;
-const NetifPollFn = fn (netif: ?*const anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err;
-
-const ra8_io_netif_send = @extern(?*const NetifSendFn, .{
-    .name = "ra8_io_netif_send",
-    .linkage = .weak,
-});
-const ra8_io_netif_poll = @extern(?*const NetifPollFn, .{
-    .name = "ra8_io_netif_poll",
-    .linkage = .weak,
-});
+pub const NetifOps = struct {
+    send: *const fn (netif: *const anyopaque, frame: [*]const u8, len: u16) abi.Err,
+    poll: *const fn (netif: *const anyopaque, out_buf: [*]u8, inout_len: *u16) abi.Err,
+};
 
 const net_abi = @import("ra8_net_pal").abi;
 const ra8_net_pal_send_frame = net_abi.ra8_net_pal_send_frame;
 const ra8_net_pal_recv_frame = net_abi.ra8_net_pal_recv_frame;
 
 var s_netif: ?*const anyopaque = null;
+var s_ops: ?NetifOps = null;
 
-fn ethBind(netif: ?*const anyopaque) callconv(.c) abi.Err {
+/// Pure-Zig DI seam for binding a network interface backend without C symbols.
+pub fn bindNetif(netif: ?*const anyopaque, ops: ?NetifOps) abi.Err {
     if (netif == null) {
         s_netif = null;
+        s_ops = null;
         return abi.ok;
     }
-    if (ra8_io_netif_send == null or ra8_io_netif_poll == null) {
-        return abi.not_initialized;
-    }
+    const wired = ops orelse return abi.not_initialized;
     s_netif = netif;
+    s_ops = wired;
     return abi.ok;
 }
 
+/// Legacy bind entry used by `compat_exports.zig` (`ra8_nsc_eth_bind`).
+pub fn bindLegacyNetif(netif: ?*const anyopaque) abi.Err {
+    if (netif == null) {
+        s_netif = null;
+        s_ops = null;
+        return abi.ok;
+    }
+    if (!compat.hasLegacyNetifHooks()) {
+        return abi.not_initialized;
+    }
+    s_netif = netif;
+    s_ops = null;
+    return abi.ok;
+}
+
+// Permanent TrustZone CMSE NSC entry veneers (AAPCS across SG gateway).
 fn ethSend(ns_frame: ?[*]const u8, len: u16) callconv(.c) abi.Err {
     const frame_ptr = ns_frame orelse return nullErr("eth_send: ns_frame");
     if (len == 0 or len > ra8_nsc_eth_frame_max) return abi.invalid_arg;
     if (!cmse.nsRangeR(frame_ptr, len)) return abi.invalid_arg;
     if (s_netif) |netif| {
-        if (ra8_io_netif_send) |send_fn| {
-            return send_fn(netif, frame_ptr, len);
-        }
+        if (s_ops) |ops| return ops.send(netif, frame_ptr, len);
+        if (compat.legacySend(netif, frame_ptr, len)) |rc| return rc;
     }
     return ra8_net_pal_send_frame(frame_ptr, len);
 }
@@ -65,9 +76,8 @@ fn ethRecv(ns_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err {
     if (!cmse.nsRangeRW(buf_ptr, cap)) return abi.invalid_arg;
     var local_len: u16 = cap;
     const rc = if (s_netif) |netif| blk: {
-        if (ra8_io_netif_poll) |poll_fn| {
-            break :blk poll_fn(netif, buf_ptr, &local_len);
-        }
+        if (s_ops) |ops| break :blk ops.poll(netif, buf_ptr, &local_len);
+        if (compat.legacyPoll(netif, buf_ptr, &local_len)) |legacy_rc| break :blk legacy_rc;
         break :blk ra8_net_pal_recv_frame(buf_ptr, &local_len);
     } else ra8_net_pal_recv_frame(buf_ptr, &local_len);
     if (rc != abi.ok) {
@@ -83,7 +93,7 @@ fn ethRecv(ns_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err {
 }
 
 comptime {
-    @export(&ethBind, .{ .name = "ra8_nsc_eth_bind" });
+    _ = compat;
     cmse.exportVeneer("ra8_nsc_eth_send", &ethSend, .u16_err);
     cmse.exportVeneer("ra8_nsc_eth_recv", &ethRecv, .u16_err);
 }

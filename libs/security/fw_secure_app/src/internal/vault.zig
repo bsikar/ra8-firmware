@@ -53,7 +53,9 @@ pub const Limits = struct {
 
 const Key = [Limits.key_bytes]u8;
 
-pub const State = struct {
+const compat = @import("../compat_exports.zig");
+
+pub const State = extern struct {
     slots: [Limits.slots]Key = @splat(@splat(0)),
     /// The KAK lives in its own store, deliberately not in `slots`: nothing an NS
     /// caller can reach through the import path may overwrite or read it.
@@ -62,22 +64,9 @@ pub const State = struct {
 };
 
 pub var local_state: State = .{};
-const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
-extern fn fw_secure_app_vault_state() callconv(.c) *State;
-
-fn bridgeVaultState() callconv(.c) *State {
-    return &local_state;
-}
-
-comptime {
-    if (!@import("builtin").is_test and use_archive_state) {
-        @export(&bridgeVaultState, .{ .name = "fw_secure_app_vault_state", .linkage = .weak });
-    }
-}
 
 fn state() *State {
-    if (comptime use_archive_state) return fw_secure_app_vault_state();
-    return &local_state;
+    return compat.vaultState();
 }
 
 /// Zero every slot and drop the provisioned KAK.

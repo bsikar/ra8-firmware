@@ -45,12 +45,13 @@ fn tta(addr: u32) u32 {
 /// 64-byte signature and the 32-byte public key. A range that is not
 /// Non-Secure-readable refuses with k_ra8_err_invalid_arg before the
 /// backend runs.
+// Permanent TrustZone CMSE NSC entry body called from `.gnu.sgstubs` SG veneer below.
 export fn ra8_nsc_appimg_ed25519_verify_body(
     ctx: ?*anyopaque,
     msg: ?*const WireMsg,
     signature: ?[*]const u8,
     public_key: ?[*]const u8,
-) callconv(.c) u16 {
+) u16 {
     const msg_ptr = msg orelse return err_null_ptr;
     const sig_ptr = signature orelse return err_null_ptr;
     const key_ptr = public_key orelse return err_null_ptr;

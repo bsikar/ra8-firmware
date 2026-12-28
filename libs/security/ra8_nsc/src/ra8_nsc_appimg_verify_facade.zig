@@ -9,6 +9,9 @@ pub const WireMsg = shared.WireMsg;
 pub const sig_bytes: usize = 64;
 pub const pubkey_bytes: usize = 32;
 
+// Permanent TrustZone CMSE NSC veneer body boundary defined in `ra8_nsc_appimg_verify_veneer.zig`
+// (`libra8_nsc_appimg.a`). W5C note: wire `ed25519_backend` into `ra8_nsc_appimg_verify_facade`
+// in `build/workspace/ra8_pkgs.zig` if direct Zig import replaces the static archive.
 extern fn ra8_nsc_appimg_ed25519_verify_body(
     ctx: ?*anyopaque,
     msg: ?*const WireMsg,

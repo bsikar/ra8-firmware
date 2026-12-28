@@ -51,11 +51,11 @@ comptime {
 /// Hook table for `libs/hal/ra8_hal` RSIP-E50D hardware crypto drivers.
 /// Any null hook cleanly defers to `std.crypto` software (when fallback is allowed).
 pub const RsipHooks = struct {
-    get_backend: ?*const fn (op: u8) callconv(.c) u8 = null,
-    trng_read: ?*const fn (buf: ?[*]u8, len: u32) callconv(.c) u16 = null,
-    sha256: ?*const fn (msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) callconv(.c) u16 = null,
-    aes128_install_plain: ?*const fn (key: ?[*]const u8, out: ?*RsipHandle) callconv(.c) u16 = null,
-    aes256_install_plain: ?*const fn (key: ?[*]const u8, out: ?*RsipHandle) callconv(.c) u16 = null,
+    get_backend: ?*const fn (op: u8) u8 = null,
+    trng_read: ?*const fn (buf: ?[*]u8, len: u32) u16 = null,
+    sha256: ?*const fn (msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) u16 = null,
+    aes128_install_plain: ?*const fn (key: ?[*]const u8, out: ?*RsipHandle) u16 = null,
+    aes256_install_plain: ?*const fn (key: ?[*]const u8, out: ?*RsipHandle) u16 = null,
     aes_gcm: ?*const fn (
         key: ?*const RsipHandle,
         dir: u8,
@@ -66,8 +66,8 @@ pub const RsipHooks = struct {
         out: ?[*]u8,
         in_len: u32,
         tag_buf: ?[*]u8,
-    ) callconv(.c) u16 = null,
-    chacha20_install_plain: ?*const fn (key: ?[*]const u8, out: ?*RsipHandle) callconv(.c) u16 = null,
+    ) u16 = null,
+    chacha20_install_plain: ?*const fn (key: ?[*]const u8, out: ?*RsipHandle) u16 = null,
     chacha20_poly1305: ?*const fn (
         key: ?*const RsipHandle,
         dir: u8,
@@ -78,20 +78,20 @@ pub const RsipHooks = struct {
         out: ?[*]u8,
         in_len: u32,
         tag_buf: ?[*]u8,
-    ) callconv(.c) u16 = null,
+    ) u16 = null,
     ecdsa_verify_raw: ?*const fn (
         pk_sec1: [*]const u8,
         pk_len: u32,
         digest: [*]const u8,
         digest_len: u32,
         sig64: [*]const u8,
-    ) callconv(.c) u16 = null,
+    ) u16 = null,
     ed25519_verify_raw: ?*const fn (
         pk32: [*]const u8,
         msg: [*]const u8,
         msg_len: u32,
         sig64: [*]const u8,
-    ) callconv(.c) u16 = null,
+    ) u16 = null,
 };
 
 pub const Telemetry = struct {

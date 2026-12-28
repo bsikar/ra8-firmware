@@ -58,8 +58,8 @@ pub const Transport = struct {
 
 /// C-ABI transport adapter matching `fw_tls_transport_t`.
 pub const Ra8TlsCTransport = extern struct {
-    send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) u16 = null,
-    recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) u16 = null,
+    send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) u16 = null,
+    recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) u16 = null,
     ctx: ?*anyopaque = null,
 
     pub fn asTransport(self: *Ra8TlsCTransport) Transport {
@@ -313,7 +313,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                 .psk_offer = psk_offer,
             }, ch_msg_buf, &binders_off);
 
-            // Patch RFC 8446 §4.2.11.2 PSK binder over truncated ClientHello (or message_hash || HRR || truncated CH2).
+            // Patch RFC 8446 Sec. 4.2.11.2 PSK binder over truncated ClientHello (or message_hash || HRR || truncated CH2).
             if (if (psk_offer != null) self.cfg.resumption_ticket else null) |t| {
                 const alg = t.suite.hashAlg();
                 var psk_ks = try ks.KeySchedule.initWithPsk(self.provider, t.suite, t.psk.slice());
@@ -352,7 +352,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                 if (grp != .x25519 and grp != .secp256r1) return TlsError.UnsupportedGroup;
                 self.active_group = grp;
             }
-            // Replace transcript with RFC 8446 §4.4.1 synthetic message_hash || HRR.
+            // Replace transcript with RFC 8446 Sec. 4.4.1 synthetic message_hash || HRR.
             const alg = sh.cipher_suite.hashAlg();
             const ch1_hasher = switch (alg) {
                 .sha256 => &self.ch_t256,
@@ -388,7 +388,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             if (self.state != .await_server_hello) return TlsError.InvalidState;
             errdefer self.state = .failed;
 
-            // 1. Read ServerHello (handling optional RFC 8446 §4.1.4 HelloRetryRequest transparently).
+            // 1. Read ServerHello (handling optional RFC 8446 Sec. 4.1.4 HelloRetryRequest transparently).
             const sh_msg_buf = self.tx_buf[0..@min(512, self.tx_buf.len)];
             var sh_msg = try self.readNextHandshakeMsg(transport, sh_msg_buf);
             if (sh_msg[0] != @backingInt(hs.HandshakeType.server_hello)) {
@@ -465,7 +465,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             self.write_cipher.setKeys(c_hs_keys);
             self.state = .await_encrypted_extensions;
 
-            // 2. Read EncryptedExtensions (including ALPN validation per RFC 7301 §3.1).
+            // 2. Read EncryptedExtensions (including ALPN validation per RFC 7301 Sec. 3.1).
             const msg_buf = self.tx_buf[0..@min(buf_cfg.hs_buf_size, self.tx_buf.len)];
             const ee_msg = try self.readNextHandshakeMsg(transport, msg_buf);
             if (ee_msg[0] != @backingInt(hs.HandshakeType.encrypted_extensions)) {
@@ -559,7 +559,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                 const th_cert = self.transcript.peekDigest(&th_buf);
                 self.state = .await_certificate_verify;
 
-                // 4. Read & verify CertificateVerify over RFC 8446 §4.4.3 transcript content.
+                // 4. Read & verify CertificateVerify over RFC 8446 Sec. 4.4.3 transcript content.
                 const cv_msg = try self.readNextHandshakeMsg(transport, msg_buf);
                 if (cv_msg[0] != @backingInt(hs.HandshakeType.certificate_verify)) {
                     return TlsError.UnexpectedMessage;
@@ -732,7 +732,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             }
         }
 
-        /// Initiates RFC 8446 §4.6.3 KeyUpdate on the client write cipher (and optionally asks peer to update).
+        /// Initiates RFC 8446 Sec. 4.6.3 KeyUpdate on the client write cipher (and optionally asks peer to update).
         pub fn initiateKeyUpdate(self: *Self, transport: Transport, request_peer_update: bool) TlsError!void {
             if (self.state != .connected) return TlsError.InvalidState;
             var ku_buf: [8]u8 = undefined;
@@ -875,7 +875,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                 const payload = self.rx_buf[0..hdr.length];
                 try transport.readExact(payload);
 
-                // RFC 8446 §5: Ignore legacy middlebox ChangeCipherSpec records during handshake.
+                // RFC 8446 Sec. 5: Ignore legacy middlebox ChangeCipherSpec records during handshake.
                 if (hdr.content_type == .change_cipher_spec) {
                     if (payload.len != 1 or payload[0] != 1) return TlsError.UnexpectedMessage;
                     if (self.state == .connected) return TlsError.UnexpectedMessage;

@@ -85,6 +85,7 @@ pub const active_policy: KeyPolicy = .{
     .configured_pubkey_hex = opts.configured_pubkey_hex,
 };
 
+// Permanent Secure-flash pinned Ed25519 pubkey ABI / linker-section boundary.
 pub export const ra8_nsc_appimg_pubkey linksection(".ra8_nsc_appimg_pubkey") = resolveInitialKey(active_policy);
 
 pub fn pinned() *const [pubkey_bytes]u8 {

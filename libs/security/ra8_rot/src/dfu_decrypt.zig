@@ -40,13 +40,13 @@ const EncKeySlot = extern struct {
     reserved2: u8 = 0,
     key_id: u32 = 0,
     flags: u32 = 0,
-    priv_scalar: [dec.Size.privkey_bytes]u8 = @splat(0),
+    secret_scalar: [dec.Size.privkey_bytes]u8 = @splat(0),
     pub_fingerprint: [12]u8 = @splat(0),
 };
 
 comptime {
     if (@sizeOf(EncKeySlot) != 56) @compileError("EncKeySlot size must match ra8_dfu_enc_key_slot_t");
-    if (@offsetOf(EncKeySlot, "priv_scalar") != 12) @compileError("EncKeySlot.priv_scalar offset");
+    if (@offsetOf(EncKeySlot, "secret_scalar") != 12) @compileError("EncKeySlot.secret_scalar offset");
 }
 
 const KeyBackend = struct {
@@ -56,9 +56,10 @@ const KeyBackend = struct {
 };
 
 /// Mirrors `ra8_dfu_decrypt_crypto_t` in `ra8_rot`.
+// Temporary W5A->W5C C-ABI callback vtable (mirrored via @ptrCast in `security_api.zig` and `dfu_bootloader`).
 const CryptoVtable = extern struct {
     ecdh_p256: ?*const fn (
-        priv_scalar32: [*]const u8,
+        secret_scalar32: [*]const u8,
         peer_pubkey65: [*]const u8,
         out_shared32: [*]u8,
     ) callconv(.c) u16,
@@ -138,14 +139,14 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
         pub const EcdhStatus = ActiveCrypto.EcdhStatus;
 
         pub fn ecdhP256(
-            priv_scalar: *const [dec.Size.privkey_bytes]u8,
+            secret_scalar: *const [dec.Size.privkey_bytes]u8,
             peer_pubkey: *const [dec.Size.pubkey_bytes]u8,
             out_shared: *[dec.Size.shared_secret_bytes]u8,
         ) EcdhStatus {
             if (peer_pubkey[0] != dec.Format.uncompressed_point_tag) {
                 return .invalid_point;
             }
-            const rc = Externs.ecdhShared(out_shared, priv_scalar, peer_pubkey[1..].ptr);
+            const rc = Externs.ecdhShared(out_shared, secret_scalar, peer_pubkey[1..].ptr);
             if (rc == p256_success) return .ok;
             if (rc == p256_invalid_pubkey or rc == p256_invalid_privkey) return .invalid_point;
             return .fault;
@@ -252,25 +253,25 @@ const ActiveCrypto = struct {
     pub const EcdhStatus = enum { ok, invalid_point, fault };
 
     pub fn ecdhP256(
-        priv_scalar: *const [dec.Size.privkey_bytes]u8,
+        secret_scalar: *const [dec.Size.privkey_bytes]u8,
         peer_pubkey: *const [dec.Size.pubkey_bytes]u8,
         out_shared: *[dec.Size.shared_secret_bytes]u8,
     ) EcdhStatus {
         if (registered_crypto) |v| {
             const ecdh_fn = v.ecdh_p256 orelse return .fault;
-            const rc = ecdh_fn(priv_scalar, peer_pubkey, out_shared);
+            const rc = ecdh_fn(secret_scalar, peer_pubkey, out_shared);
             if (rc == Err.ok) return .ok;
             if (rc == Err.validation_failed or rc == Err.invalid_arg) return .invalid_point;
             return .fault;
         }
         if (comptime off_target) {
-            return switch (dec.HostCrypto.ecdhP256(priv_scalar, peer_pubkey, out_shared)) {
+            return switch (dec.HostCrypto.ecdhP256(secret_scalar, peer_pubkey, out_shared)) {
                 .ok => .ok,
                 .invalid_point => .invalid_point,
                 .fault => .fault,
             };
         }
-        return DefaultTargetCrypto.ecdhP256(priv_scalar, peer_pubkey, out_shared);
+        return DefaultTargetCrypto.ecdhP256(secret_scalar, peer_pubkey, out_shared);
     }
 
     pub fn aes128Ctr(
@@ -430,7 +431,7 @@ pub fn ra8_dfu_decrypt_body_with_key(
     ciphertext: ?[*]const u8,
     body_len: u32,
     envelope: ?*const dec.Envelope,
-    device_priv_scalar32: ?[*]const u8,
+    device_secret_scalar32: ?[*]const u8,
     out_plaintext: ?[*]u8,
 ) u16 {
     const ct_ptr = ciphertext orelse {
@@ -441,8 +442,8 @@ pub fn ra8_dfu_decrypt_body_with_key(
         ra8_log_emit_error(tag, "decrypt: envelope is NULL");
         return Err.null_ptr;
     };
-    const scalar_ptr = device_priv_scalar32 orelse {
-        ra8_log_emit_error(tag, "decrypt: device_priv_scalar32 is NULL");
+    const scalar_ptr = device_secret_scalar32 orelse {
+        ra8_log_emit_error(tag, "decrypt: device_secret_scalar32 is NULL");
         return Err.null_ptr;
     };
     const pt_ptr = out_plaintext orelse {
@@ -587,7 +588,7 @@ pub fn ra8_dfu_decrypt_copy_and_verify(
         const dec_err = decryptBodyActive(
             src_bytes[0..body_len],
             &env_copy,
-            &key_slot.priv_scalar,
+            &key_slot.secret_scalar,
             dst_slice,
         );
         if (dec_err != Err.ok) {
@@ -842,12 +843,8 @@ test "alignment guards reject misaligned provider/slot/trailer and safely zeroiz
     try std.testing.expectEqual(@as(?*const dec.Envelope, null), ra8_dfu_enc_envelope_after(&raw_prov[1], 16));
 }
 
-fn testLogEmitError(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-
 comptime {
-    if (builtin.is_test) {
-        @export(&testLogEmitError, .{ .name = "ra8_log_emit_error" });
-    }
+    _ = @import("compat_exports.zig");
 }
 
 test "ActiveCrypto fails closed on null vtable callbacks and copy_and_verify zeroes version on fault" {
