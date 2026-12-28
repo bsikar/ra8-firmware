@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_check`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const fw_core = @import("fw_core");
 
 const guard_fixture_success: i32 = 41;
 const guard_fixture_failure: i32 = -73;
@@ -50,7 +50,7 @@ fn resetLogCapture() void {
 
 fn foreignCallback(input: ?*const anyopaque) i32 {
     if (pointerValue(input) == null) {
-        c.ra8_log_emit_error("CHECK_TEST", "input must not be nullptr");
+        fw_core.log.emitError("CHECK_TEST", "input must not be nullptr");
         return failureStatus();
     }
     return guard_fixture_success;
@@ -58,7 +58,7 @@ fn foreignCallback(input: ?*const anyopaque) i32 {
 
 fn foreignCallbackCollision(ra8_checked_ptr: ?*const anyopaque) i32 {
     if (ra8_checked_ptr == null) {
-        c.ra8_log_emit_error("CHECK_TEST", "collision input must not be nullptr");
+        fw_core.log.emitError("CHECK_TEST", "collision input must not be nullptr");
         return failureStatus();
     }
     return guard_fixture_success;
@@ -80,8 +80,8 @@ test "log capture remains bounded after overflow" {
 
 test "parameterized null guard preserves foreign status ABI" {
     var valid: u8 = 0;
-    c.ra8_log_set_byte_sink(logByteSink, null);
-    defer c.ra8_log_set_byte_sink(null, null);
+    fw_core.log.setByteSink(logByteSink, null);
+    defer fw_core.log.setByteSink(null, null);
 
     failure_value_calls = 0;
     pointer_value_calls = 0;

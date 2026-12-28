@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_board_ek_ra8d2_panel`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("board_ek_ra8d2_helpers.zig");
 
 const bp_align_bytes: u16 = 64;
 const bp_panel_w: u16 = 1024;

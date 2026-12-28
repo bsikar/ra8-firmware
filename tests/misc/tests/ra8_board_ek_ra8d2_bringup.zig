@@ -8,7 +8,7 @@
 //! flag is module state that never clears.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("board_ek_ra8d2_helpers.zig");
 const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");

@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_drw`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("drw_test_helpers.zig");
 const soc = @import("ra8_regs");
 
 const drw_probe_irqctl: u16 = 0xABCD;

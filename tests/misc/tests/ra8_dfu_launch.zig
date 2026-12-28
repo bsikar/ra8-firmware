@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_dfu_launch`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("dfu_test_helpers.zig");
 
 var body: [c.ra8_dfu_page_size / @sizeOf(u32)]u32 = @splat(0);
 

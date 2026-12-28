@@ -4,7 +4,8 @@
 //! Unit tests for `ra8_crashlog`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const arch = @import("fw_arch_armv8m");
+const mocks = @import("ra8_test_mocks");
 const fw_core = @import("fw_core");
 
 const crashlog_cfsr_usage_fault: u32 = 0x02000000;
@@ -18,7 +19,7 @@ const TrapPayload = extern struct {
 
 var trap_pipe_write_fd: std.posix.fd_t = -1;
 
-export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
+fn trapFatalError(tag: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn {
     _ = tag;
     _ = message;
     _ = err;
@@ -170,15 +171,17 @@ test "ra8_exception_report persists through the installed hook" {
         _ = std.os.linux.close(fds[0]);
         trap_pipe_write_fd = fds[1];
 
-        c.ra8_fake_mmap_reset();
+        mocks.ra8_fake_mmap_reset();
+        arch.exception.setFatalErrorHook(&trapFatalError);
+        fw_core.crashlog.setPersistRegistrar(&arch.exception.setPersistHook);
         fw_core.crashlog.testWipe();
         fw_core.crashlog.install();
 
-        const frame: c.Ra8ExceptionFrame = .{
+        const frame: arch.exception.Frame = .{
             .pc = 0x0200BEEF,
             .lr = 0x0200BEE0,
         };
-        c.ra8_exception_report(&frame, 3);
+        arch.exception.ra8_exception_report(&frame, 3);
     }
 
     _ = std.os.linux.close(fds[1]);

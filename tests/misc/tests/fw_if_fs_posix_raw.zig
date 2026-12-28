@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const c = @import("misc_part1_api");
+const c = @import("fw_if_fs_helpers.zig");
 
 const is_linux = builtin.os.tag == .linux;
 const is_darwin = builtin.os.tag == .macos;
@@ -75,13 +75,12 @@ var close_failure_fd: c_int = -1;
 
 const LinuxCloseWrap = struct {
     extern fn __real_close(fd: c_int) callconv(.c) c_int;
-    extern "c" fn __errno_location() callconv(.c) *c_int;
 
     export fn __wrap_close(fd: c_int) callconv(.c) c_int {
         const result = __real_close(fd);
         if (fd == close_failure_fd) {
             close_failure_fd = -1;
-            __errno_location().* = c.EIO;
+            std.c._errno().* = c.EIO;
             return -1;
         }
         return result;
@@ -150,7 +149,7 @@ fn scriptRead(
 }
 
 fn createFile(root_fd: c_int, name: [*:0]const u8) !void {
-    const fd = c.openat(
+    const fd = c.openat4(
         root_fd,
         name,
         c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC,
@@ -201,7 +200,7 @@ fn captureHelper(
     capture.count += 1;
     const copy_len: usize = @as(usize, entry.?.*.name_bytes) + 1;
     @memcpy(capture.names[index][0..copy_len], entry.?.*.name.?[0..copy_len]);
-    capture.types[index] = entry.?.*.type;
+    capture.types[index] = entry.?.*.node_type;
     capture.sizes[index] = entry.?.*.size_bytes;
     out_continue.?.* = (capture.stop_after == 0) or (capture.count < capture.stop_after);
     return capture.forced_error;
@@ -227,7 +226,7 @@ fn listScript(
 ) !c.Ra8Err {
     try std.testing.expectEqual(
         c.ok,
-        c.ra8_fs_posix_test_set_directory_reader(scriptRead, script),
+        c.setTestDirectoryReader(scriptRead, script),
     );
     return c.fw_fs_listdir(
         &fixture.fs.names,
@@ -468,11 +467,11 @@ fn wrapCase0() !void {
     if (comptime !has_raw_support) return;
     try std.testing.expectEqual(
         c.null_ptr,
-        c.ra8_fs_posix_test_set_directory_reader(null, null),
+        c.setTestDirectoryReader(null, null),
     );
     try std.testing.expectEqual(
         c.null_ptr,
-        c.ra8_fs_posix_test_set_directory_reader(scriptRead, null),
+        c.setTestDirectoryReader(scriptRead, null),
     );
 }
 
@@ -772,17 +771,17 @@ fn wrapCase10() !void {
 
     const made_private = c.mkdirat(fixture.state.root_fd, "private", test_directory_mode);
     const made_tmp = c.mkdirat(fixture.state.root_fd, "private/tmp", test_directory_mode);
-    const before_first = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
-    const before_second = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const before_first = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const before_second = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     const closed_first = c.close(before_first);
     const closed_second = c.close(before_second);
 
     close_failure_fd = before_first;
     var alias_fd: c_int = -1;
-    const status = c.priv_fs_posix_root_alias_open(fixture.state.root_fd, c.posix_root_alias_tmp, &alias_fd);
+    const status = c.rootAliasOpen(fixture.state.root_fd, c.posix_root_alias_tmp, &alias_fd);
     const fault_selection = close_failure_fd;
-    const after_first = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
-    const after_second = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const after_first = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const after_second = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     const after_close_first = c.close(after_first);
     const after_close_second = c.close(after_second);
     const removed_tmp = c.unlinkat(fixture.state.root_fd, "private/tmp", c.AT_REMOVEDIR);
@@ -808,30 +807,30 @@ fn wrapCase10() !void {
 
 fn wrapCase11() !void {
     if (comptime !has_close_wrap) return;
-    var primary_fd = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    var primary_fd = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     try std.testing.expect(primary_fd >= 0);
     try std.testing.expectEqual(
         c.invalid_arg,
-        c.priv_fs_posix_close_fd_preserve(&primary_fd, c.invalid_arg),
+        c.closeFdPreserve(&primary_fd, c.invalid_arg),
     );
     try std.testing.expectEqual(@as(c_int, -1), primary_fd);
 
-    var dual_failure_fd = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    var dual_failure_fd = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     try std.testing.expect(dual_failure_fd >= 0);
     close_failure_fd = dual_failure_fd;
     try std.testing.expectEqual(
         c.busy,
-        c.priv_fs_posix_close_fd_preserve(&dual_failure_fd, c.busy),
+        c.closeFdPreserve(&dual_failure_fd, c.busy),
     );
     try std.testing.expectEqual(@as(c_int, -1), dual_failure_fd);
     try std.testing.expectEqual(@as(c_int, -1), close_failure_fd);
 
-    var cleanup_failure_fd = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    var cleanup_failure_fd = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     try std.testing.expect(cleanup_failure_fd >= 0);
     close_failure_fd = cleanup_failure_fd;
     try std.testing.expectEqual(
         c.fail,
-        c.priv_fs_posix_close_fd_preserve(&cleanup_failure_fd, c.ok),
+        c.closeFdPreserve(&cleanup_failure_fd, c.ok),
     );
     try std.testing.expectEqual(@as(c_int, -1), cleanup_failure_fd);
     try std.testing.expectEqual(@as(c_int, -1), close_failure_fd);

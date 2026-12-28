@@ -4,7 +4,8 @@
 //! Unit tests for `ra8_dotf_ctrl`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const err = @import("fw_core").err;
+const mocks = @import("ra8_test_mocks");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
@@ -50,9 +51,9 @@ fn dotfRegs(channel: u8) ?*volatile soc.dotf.Ra8DotfRegs {
 }
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    c.ra8_fake_mmio_reset();
-    _ = c.ra8_mstp_init();
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
+    _ = hal.abi.ra8_mstp_init();
     cb_count = 0;
     cb_last_ch = 0;
 }
@@ -105,78 +106,78 @@ fn makeOpenCfg(channel: u8, enable_after: bool) hal.dotf.OpenCfg {
 
 test "dotf set_sca_level" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_max));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_max));
     const reg = dotfRegs(dotf_test_ch0).?;
     try std.testing.expectEqual(@as(u32, 0), reg.REG00);
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch0));
     try std.testing.expect((reg.REG00 & @as(u32, soc.dotf.ra8_dotf_reg00_sca_en)) != 0);
     try std.testing.expect((reg.REG00 & @as(u32, soc.dotf.ra8_dotf_reg00_sca_mode)) != 0);
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_off));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_off));
     try std.testing.expectEqual(
         @as(u32, 0),
         reg.REG00 & (@as(u32, soc.dotf.ra8_dotf_reg00_sca_en) | @as(u32, soc.dotf.ra8_dotf_reg00_sca_mode)),
     );
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_standard));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_standard));
     try std.testing.expect((reg.REG00 & @as(u32, soc.dotf.ra8_dotf_reg00_sca_en)) != 0);
 
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_set_sca_level(dotf_test_bad, hal.dotf.sca_off));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_set_sca_level(dotf_test_bad, hal.dotf.sca_off));
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err.invalid_arg,
         hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, @as(u8, dotf_test_bad_sca)),
     );
 }
 
 test "dotf set_key_size" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_192));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_192));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch0));
     const reg = dotfRegs(dotf_test_ch0).?;
     try std.testing.expectEqual(
         @as(u32, soc.dotf.ra8_dotf_reg00_key_size_192),
         reg.REG00 & @as(u32, soc.dotf.ra8_dotf_reg00_key_size_mask),
     );
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_256));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_256));
     try std.testing.expectEqual(
         @as(u32, soc.dotf.ra8_dotf_reg00_key_size_256),
         reg.REG00 & @as(u32, soc.dotf.ra8_dotf_reg00_key_size_mask),
     );
 
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_set_key_size(dotf_test_bad, hal.dotf.key_size_128));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_set_key_size(dotf_test_bad, hal.dotf.key_size_128));
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err.invalid_arg,
         hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, @as(u32, @intCast(dotf_ctrl_lit_xdeadbeef))),
     );
 }
 
 test "dotf run_self_test" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
     var snap: u32 = 0;
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_run_self_test(dotf_test_ch0, &snap));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_run_self_test(dotf_test_ch0, &snap));
     const reg = dotfRegs(dotf_test_ch0).?;
     try std.testing.expectEqual(@as(u32, 0), reg.REG00);
 
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&reg.REG00));
-    try std.testing.expectEqual(c.hw_timeout, hal.dotf.ra8_dotf_run_self_test(dotf_test_ch0, &snap));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&reg.REG00));
+    try std.testing.expectEqual(err.hw_timeout, hal.dotf.ra8_dotf_run_self_test(dotf_test_ch0, &snap));
     try std.testing.expectEqual(@as(u32, 0), reg.REG00);
-    c.ra8_fake_mmio_reset();
+    mocks.ra8_fake_mmio_reset();
 
-    try std.testing.expectEqual(c.null_ptr, hal.dotf.ra8_dotf_run_self_test(dotf_test_ch0, null));
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_run_self_test(dotf_test_bad, &snap));
+    try std.testing.expectEqual(err.null_ptr, hal.dotf.ra8_dotf_run_self_test(dotf_test_ch0, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_run_self_test(dotf_test_bad, &snap));
 }
 
 test "dotf attach + dispatch" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_attach_handler(stubDotfCb, @ptrFromInt(0xCAFE)));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_attach_handler(stubDotfCb, @ptrFromInt(0xCAFE)));
 
     hal.dotf.ra8_dotf_dispatch(dotf_test_ch1);
     try std.testing.expectEqual(@as(u32, 1), cb_count);
@@ -185,32 +186,32 @@ test "dotf attach + dispatch" {
     hal.dotf.ra8_dotf_dispatch(dotf_test_bad);
     try std.testing.expectEqual(@as(u32, 1), cb_count);
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_attach_handler(null, null));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_attach_handler(null, null));
     hal.dotf.ra8_dotf_dispatch(dotf_test_ch0);
     try std.testing.expectEqual(@as(u32, 1), cb_count);
 }
 
 test "dotf power transition" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_enter_stop());
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_exit_stop());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_enter_stop());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_exit_stop());
 }
 
 test "dotf both channels active simultaneously" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
 
     const r0 = makeRegion(dotf_test_ch0, dotf_test_slot0);
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_region(dotf_test_ch0, &r0));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_select_region(dotf_test_ch0, dotf_test_slot0));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_region(dotf_test_ch0, &r0));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_select_region(dotf_test_ch0, dotf_test_slot0));
 
     const r1 = makeRegion(dotf_test_ch1, dotf_test_slot0);
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_region(dotf_test_ch1, &r1));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_select_region(dotf_test_ch1, dotf_test_slot0));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_region(dotf_test_ch1, &r1));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_select_region(dotf_test_ch1, dotf_test_slot0));
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch0));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch1));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_enable(dotf_test_ch1));
 
     const reg0 = dotfRegs(dotf_test_ch0).?;
     const reg1 = dotfRegs(dotf_test_ch1).?;
@@ -221,7 +222,7 @@ test "dotf both channels active simultaneously" {
 test "dotf open drives full bring-up" {
     prep();
     const cfg = makeOpenCfg(dotf_test_ch0, true);
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_open(&cfg));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_open(&cfg));
     const reg = dotfRegs(dotf_test_ch0);
     try std.testing.expect(reg != null);
     try std.testing.expect((reg.?.REG00 & @as(u32, soc.dotf.ra8_dotf_reg00_aes_enable)) != 0);
@@ -229,57 +230,57 @@ test "dotf open drives full bring-up" {
 
 test "dotf open rejects null cfg" {
     prep();
-    try std.testing.expectEqual(c.null_ptr, hal.dotf.ra8_dotf_open(null));
+    try std.testing.expectEqual(err.null_ptr, hal.dotf.ra8_dotf_open(null));
 }
 
 test "dotf open rejects out-of-range channel" {
     prep();
     var cfg = makeOpenCfg(dotf_test_ch0, false);
     cfg.channel = dotf_test_bad;
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
 }
 
 test "dotf open propagates malformed input and MSTP failures" {
     prep();
     var cfg = makeOpenCfg(dotf_test_ch0, false);
     cfg.key.valid = 0;
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
 
     prep();
     cfg = makeOpenCfg(dotf_test_ch0, false);
     cfg.region.start_addr = dotf_test_start_bad;
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
 
     prep();
     cfg = makeOpenCfg(dotf_test_ch0, false);
     cfg.sca_level = @as(u8, dotf_test_bad_sca);
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_open(&cfg));
 
     prep();
     cfg = makeOpenCfg(dotf_test_ch0, false);
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().MSTPCRB));
-    try std.testing.expectEqual(c.hw_timeout, hal.dotf.ra8_dotf_open(&cfg));
-    c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_open(&cfg));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_close());
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().MSTPCRB));
+    try std.testing.expectEqual(err.hw_timeout, hal.dotf.ra8_dotf_open(&cfg));
+    mocks.ra8_fake_mmio_reset();
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_open(&cfg));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_close());
 }
 
 test "dotf close tears down block" {
     prep();
     const cfg = makeOpenCfg(dotf_test_ch0, false);
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_open(&cfg));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_close());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_open(&cfg));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_close());
 }
 
 test "dotf set_region_window rejects misalignment" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err.invalid_arg,
         hal.dotf.ra8_dotf_set_region_window(dotf_test_ch0, dotf_test_start_bad, soc.dotf.ra8_dotf_addr_granule),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err.invalid_arg,
         hal.dotf.ra8_dotf_set_region_window(dotf_test_ch0, dotf_test_start_ok, 0x123),
     );
 }
@@ -287,28 +288,28 @@ test "dotf set_region_window rejects misalignment" {
 test "dotf set_region_window rejects bad channel" {
     prep();
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err.invalid_arg,
         hal.dotf.ra8_dotf_set_region_window(dotf_test_bad, dotf_test_start_ok, soc.dotf.ra8_dotf_addr_granule),
     );
 }
 
 test "dotf MC/DC: set_sca_level + set_key_size 3-cond reject" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_off));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_standard));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_max));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_off));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_standard));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, hal.dotf.sca_max));
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err.invalid_arg,
         hal.dotf.ra8_dotf_set_sca_level(dotf_test_ch0, @as(u8, dotf_test_bad_sca)),
     );
 
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_128));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_192));
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_256));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_128));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_192));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, hal.dotf.key_size_256));
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err.invalid_arg,
         hal.dotf.ra8_dotf_set_key_size(dotf_test_ch0, @as(u32, 0xFF)),
     );
 }
@@ -320,25 +321,25 @@ test "dotf MC/DC: rotate_key 3-cond size AND-chain (lines 734-736)" {
     const iv = [4]u32{ 0, 0, 0, 0 };
 
     hdl.size = hal.dotf.key_size_128;
-    try std.testing.expect(hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv) != c.invalid_arg);
+    try std.testing.expect(hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv) != err.invalid_arg);
     hdl.size = hal.dotf.key_size_192;
-    try std.testing.expect(hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv) != c.invalid_arg);
+    try std.testing.expect(hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv) != err.invalid_arg);
     hdl.size = hal.dotf.key_size_256;
-    try std.testing.expect(hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv) != c.invalid_arg);
+    try std.testing.expect(hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv) != err.invalid_arg);
     hdl.size = @as(u32, @intCast(dotf_ctrl_lit_99));
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_rotate_key(dotf_test_ch0, &hdl, &iv));
 }
 
 test "dotf install_key MC/DC: size != 128 && != 192 && != 256" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_init());
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_init());
     const h1 = makeKeyHandle(hal.dotf.key_size_128, dotf_test_key_idx_a);
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h1));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h1));
     const h2 = makeKeyHandle(hal.dotf.key_size_192, dotf_test_key_idx_a);
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h2));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h2));
     const h3 = makeKeyHandle(hal.dotf.key_size_256, dotf_test_key_idx_a);
-    try std.testing.expectEqual(c.ok, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h3));
+    try std.testing.expectEqual(err.ok, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h3));
     var h4 = h1;
     h4.size = @as(u32, @intCast(dotf_ctrl_lit_xdeadbeef));
-    try std.testing.expectEqual(c.invalid_arg, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h4));
+    try std.testing.expectEqual(err.invalid_arg, hal.dotf.ra8_dotf_install_key(dotf_test_ch0, &h4));
 }

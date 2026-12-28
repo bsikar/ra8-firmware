@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_ceu_cov`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("ceu_test_helpers.zig");
 const soc = @import("ra8_regs");
 const cam = @import("fw_camera");
 
@@ -431,7 +431,7 @@ test "camera ceu: capture-end byte counts" {
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_cpe;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cdssr).* = cam_data_size;
     var bytes: u32 = 0;
-    try std.testing.expectEqual(c.ok, cam.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(c.ok, cam.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(cam_frame_bytes, bytes);
     try std.testing.expectEqual(@as(u32, soc.ceu.ra8_ceu_evt_cpe), state.last_events);
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).*);
@@ -441,14 +441,14 @@ test "camera ceu: capture-end byte counts" {
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_cpe;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cdssr).* = cam_data_size;
     bytes = 0;
-    try std.testing.expectEqual(c.ok, cam.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(c.ok, cam.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(cam_data_size, bytes);
 
     camPrep();
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_data_enable);
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_cpe;
     bytes = 0;
-    try std.testing.expectEqual(c.ok, cam.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(c.ok, cam.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(cam_frame_bytes, bytes);
 }
 
@@ -458,7 +458,7 @@ test "camera ceu: fatal faults and reset failure" {
     const fatal: u32 = soc.ceu.ra8_ceu_evt_cram_overflow | soc.ceu.ra8_ceu_evt_cpe;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = fatal;
     var bytes: u32 = 0;
-    try std.testing.expectEqual(c.hw_error, cam.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_error, cam.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), bytes);
     try std.testing.expectEqual(fatal, state.last_events);
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).*);
@@ -467,21 +467,21 @@ test "camera ceu: fatal faults and reset failure" {
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_image_capture);
     const sync_ev: u32 = soc.ceu.ra8_ceu_evt_hd | soc.ceu.ra8_ceu_evt_vd;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = sync_ev;
-    try std.testing.expectEqual(c.hw_timeout, cam.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_timeout, cam.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(sync_ev, state.last_events);
 
     camPrep();
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_image_capture);
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_firewall;
     try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cstsr)));
-    try std.testing.expectEqual(c.hw_timeout, cam.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_timeout, cam.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, soc.ceu.ra8_ceu_evt_firewall), state.last_events);
     c.ra8_fake_mmio_reset();
 
     camPrep();
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_image_capture);
     try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cstsr)));
-    try std.testing.expectEqual(c.hw_timeout, cam.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_timeout, cam.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), state.last_events);
     c.ra8_fake_mmio_reset();
 }

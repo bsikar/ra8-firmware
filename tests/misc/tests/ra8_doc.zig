@@ -4,7 +4,8 @@
 //! Unit tests for `ra8_doc`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const err = @import("fw_core").err;
+const mocks = @import("ra8_test_mocks");
 const hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
 
@@ -19,24 +20,24 @@ fn docRegs() *volatile soc.doc.RDocRegs {
 }
 
 test "doc init clears regs" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     const reg = docRegs();
     reg.DOCR = doc_probe_docr;
     reg.DODIR = doc_probe_dodir;
     reg.DODSR0 = doc_probe_dodsr0;
 
-    try std.testing.expectEqual(c.ok, hal.sys.doc.ra8_doc_init());
+    try std.testing.expectEqual(err.ok, hal.sys.doc.ra8_doc_init());
     try std.testing.expectEqual(@as(u8, 0), reg.DOCR);
     try std.testing.expectEqual(@as(u16, 0), reg.DODIR);
     try std.testing.expectEqual(@as(u16, 0), reg.DODSR0);
 }
 
 test "doc add16 programs the add-mode register trace" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     var sum: u16 = 0;
-    try std.testing.expectEqual(c.ok, hal.sys.doc.ra8_doc_add16(ra8_doc_test_a, ra8_doc_test_b, &sum));
+    try std.testing.expectEqual(err.ok, hal.sys.doc.ra8_doc_add16(ra8_doc_test_a, ra8_doc_test_b, &sum));
 
     const reg = docRegs();
     try std.testing.expectEqual(@as(u8, soc.doc.ra8_doc_mode_add), reg.DOCR & @as(u8, soc.doc.ra8_doc_mask_oms));
@@ -48,15 +49,15 @@ test "doc add16 programs the add-mode register trace" {
 }
 
 test "doc add16 null out" {
-    c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.null_ptr, hal.sys.doc.ra8_doc_add16(1, 2, null));
+    mocks.ra8_fake_mmap_reset();
+    try std.testing.expectEqual(err.null_ptr, hal.sys.doc.ra8_doc_add16(1, 2, null));
 }
 
 test "doc sub16 programs the subtract-mode register trace" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     var diff: u16 = 0;
-    try std.testing.expectEqual(c.ok, hal.sys.doc.ra8_doc_sub16(ra8_doc_test_a, ra8_doc_test_b, &diff));
+    try std.testing.expectEqual(err.ok, hal.sys.doc.ra8_doc_sub16(ra8_doc_test_a, ra8_doc_test_b, &diff));
 
     const reg = docRegs();
     try std.testing.expectEqual(@as(u8, soc.doc.ra8_doc_mode_subtract), reg.DOCR & @as(u8, soc.doc.ra8_doc_mask_oms));
@@ -68,6 +69,6 @@ test "doc sub16 programs the subtract-mode register trace" {
 }
 
 test "doc sub16 null out" {
-    c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.null_ptr, hal.sys.doc.ra8_doc_sub16(10, 4, null));
+    mocks.ra8_fake_mmap_reset();
+    try std.testing.expectEqual(err.null_ptr, hal.sys.doc.ra8_doc_sub16(10, 4, null));
 }

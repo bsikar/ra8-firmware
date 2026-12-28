@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_imgdec_scratch`.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const c = @import("imgdec_test_helpers.zig");
 
 const store_bytes: usize = 256;
 const small_bytes: usize = 8;

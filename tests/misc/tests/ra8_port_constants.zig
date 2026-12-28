@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_port_constants`.
 
 const std = @import("std");
-const c = @import("misc_periph_api");
+const c = @import("periph_test_helpers.zig");
 
 test "LED constants decode correctly" {
     try std.testing.expectEqual(c.ra8_port_6, c.RA8_PIN_PORT(c.ra8_pin_led1));

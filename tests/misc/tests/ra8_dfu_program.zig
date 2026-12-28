@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_dfu_program`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("dfu_test_helpers.zig");
 const soc = @import("ra8_regs");
 const dfu_boot = @import("ra8_dfu_boot");
 const fw_bundle = @import("fw_bundle");
@@ -125,9 +125,9 @@ test "ra8_dfu: internal_write_secure arg guard (MC/DC)" {
 
     try std.testing.expectEqual(
         c.invalid_arg,
-        dfu_boot.program.priv_dfu_write_secure(addr, null, c.ra8_dfu_page_size),
+        dfu_boot.program.testWriteSecure(addr, null, c.ra8_dfu_page_size),
     );
-    try std.testing.expectEqual(c.invalid_arg, dfu_boot.program.priv_dfu_write_secure(addr, &buf, 0));
+    try std.testing.expectEqual(c.invalid_arg, dfu_boot.program.testWriteSecure(addr, &buf, 0));
 }
 
 test "ra8_dfu: slot_valid length-bound (MC/DC)" {

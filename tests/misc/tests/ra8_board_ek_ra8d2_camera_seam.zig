@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_board_ek_ra8d2_camera_seam`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("board_ek_ra8d2_helpers.zig");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
@@ -21,7 +21,7 @@ const seam_reg: u16 = 0x300A;
 var seam_trace: [seam_trace_cap]u8 = @splat(0);
 var seam_trace_len: u8 = 0;
 
-fn seamTraceHook() callconv(.c) void {
+fn seamTraceHook() void {
     const reg = soc.i2c.ra8_i2c_regs(c.ra8_board_camera_i2c_channel);
     if (reg == null) return;
     if (seam_trace_len >= seam_trace_cap) return;

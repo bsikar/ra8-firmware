@@ -4,7 +4,7 @@
 //! Unit tests for `fw_imgdec` format sniffing.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const c = @import("imgdec_test_helpers.zig");
 
 const fixture_bytes: usize = 32;
 const dst_bytes: u32 = 64;

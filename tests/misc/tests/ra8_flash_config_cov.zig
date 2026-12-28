@@ -4,7 +4,10 @@
 //! Unit tests for `ra8_flash_config_cov`.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const err = @import("fw_core").err;
+const hal = @import("ra8_hal");
+const mocks = @import("ra8_test_mocks");
+const fl = @import("flash_test_helpers.zig");
 const soc = @import("ra8_regs");
 
 const flash_poison_out: u32 = 0xFFFFFFFF;
@@ -65,7 +68,7 @@ fn arcSeedNsecWord(idx: usize, v: u32) void {
     p[idx] = v;
 }
 
-fn makeCfg() c.Ra8FlashCfg {
+fn makeCfg() fl.Ra8FlashCfg {
     return .{
         .mrcfreq_mhz = 200,
         .mrefreq_mhz = 100,
@@ -77,10 +80,10 @@ fn makeCfg() c.Ra8FlashCfg {
 
 fn freshInit() !void {
     try ensureArcPagesInstalled();
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     arcPagesReset();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.ok, c.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_init(&cfg));
 }
 
 test "flash arc_read SEC counts bits" {
@@ -90,7 +93,7 @@ test "flash arc_read SEC counts bits" {
     arcSeedSecWord(1, seed_sec_w1);
 
     var count: u32 = flash_poison_out;
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_read(c.ra8_flash_arc_sec, &count));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_sec, &count));
     try std.testing.expectEqual(seed_sec_count, count);
 }
 
@@ -107,10 +110,10 @@ test "flash arc_read NSEC all slots (single)" {
     var c1: u32 = 0;
     var c2: u32 = 0;
     var c3: u32 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_read(c.ra8_flash_arc_nsec_0, &c0));
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_read(c.ra8_flash_arc_nsec_1, &c1));
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_read(c.ra8_flash_arc_nsec_2, &c2));
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_read(c.ra8_flash_arc_nsec_3, &c3));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_nsec_0, &c0));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_nsec_1, &c1));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_nsec_2, &c2));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_nsec_3, &c3));
     try std.testing.expectEqual(seed_nsec0_pop, c0);
     try std.testing.expectEqual(seed_nsec1_pop, c1);
     try std.testing.expectEqual(seed_nsec2_pop, c2);
@@ -124,7 +127,7 @@ test "flash arc_read NSEC multiple mode" {
     arcSeedNsecWord(2, seed_nsec1_w0);
 
     var c1: u32 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_read(c.ra8_flash_arc_nsec_1, &c1));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_nsec_1, &c1));
     try std.testing.expectEqual(seed_nsec1_pop, c1);
 }
 
@@ -134,7 +137,7 @@ test "flash arc_increment SEC ok" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mastat)).* = 0;
 
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_increment(c.ra8_flash_arc_sec));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_increment(fl.ra8_flash_arc_sec));
 }
 
 test "flash arc_increment SEC cmdlk" {
@@ -143,7 +146,7 @@ test "flash arc_increment SEC cmdlk" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mastat)).* = @intCast(soc.flash.ra8_mastat_mask_cmdlk);
 
-    try std.testing.expectEqual(c.hw_error, c.ra8_flash_arc_increment(c.ra8_flash_arc_sec));
+    try std.testing.expectEqual(err.hw_error, hal.abi.ra8_flash_arc_increment(fl.ra8_flash_arc_sec));
 }
 
 test "flash arc_increment NSEC single max" {
@@ -153,7 +156,7 @@ test "flash arc_increment NSEC single max" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mastat)).* = 0;
 
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_increment(c.ra8_flash_arc_nsec_0));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_increment(fl.ra8_flash_arc_nsec_0));
 }
 
 test "flash arc_increment NSEC multiple max" {
@@ -163,12 +166,12 @@ test "flash arc_increment NSEC multiple max" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mastat)).* = 0;
 
-    try std.testing.expectEqual(c.ok, c.ra8_flash_arc_increment(c.ra8_flash_arc_nsec_1));
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_increment(fl.ra8_flash_arc_nsec_1));
 }
 
 test "flash set_startup_area permanent hw error" {
     try ensureArcPagesInstalled();
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     arcPagesReset();
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(
@@ -176,19 +179,19 @@ test "flash set_startup_area permanent hw error" {
     );
 
     try std.testing.expectEqual(
-        c.hw_error,
-        c.ra8_flash_set_startup_area(c.ra8_flash_startup_default, false),
+        err.hw_error,
+        hal.abi.ra8_flash_set_startup_area(fl.ra8_flash_startup_default, false),
     );
 }
 
 test "flash extra_mram_write end past extra" {
     try ensureArcPagesInstalled();
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     const buf: [soc.flash.ra8_mram_write_size_bytes]u8 = @splat(0);
     const near_end: u32 = @intCast(soc.flash.ra8_flash_extra_start + soc.flash.ra8_flash_extra_size - 16);
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_flash_extra_mram_write(near_end, &buf, @intCast(soc.flash.ra8_mram_write_size_bytes)),
+        err.invalid_arg,
+        hal.abi.ra8_flash_extra_mram_write(near_end, &buf, @intCast(soc.flash.ra8_mram_write_size_bytes)),
     );
 }

@@ -4,7 +4,8 @@
 //! Unit tests for `ra8_dtc`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const err_mod = @import("fw_core").err;
+const mocks = @import("ra8_test_mocks");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
@@ -71,15 +72,15 @@ fn baseCfg() hal.dtc.Cfg {
 }
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
     dtc_cb_count = 0;
     dtc_cb_last_mask = 0;
 }
 
 test "dtc init null vector" {
     prep();
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_init(null));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_init(null));
 }
 
 test "dtc init happy" {
@@ -87,7 +88,7 @@ test "dtc init happy" {
 
     const vec: ?*anyopaque = @ptrFromInt(ra8_dtc_test_vector_addr);
     const err = hal.dtc.ra8_dtc_init(vec);
-    try std.testing.expectEqual(c.ok, err);
+    try std.testing.expectEqual(err_mod.ok, err);
 
     const reg = dtcRegs();
     try std.testing.expectEqual(@as(u8, 0), reg.DTCCR);
@@ -98,29 +99,29 @@ test "dtc init happy" {
 test "dtc enable then disable" {
     prep();
 
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_enable());
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_enable());
     const reg = dtcRegs();
     try std.testing.expectEqual(@as(u8, soc.dtc.ra8_dtcst_dtcst_msk), reg.DTCST);
 
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_disable());
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_disable());
     try std.testing.expectEqual(@as(u8, 0), reg.DTCST);
 }
 
 test "dtc deinit" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_init(@ptrFromInt(ra8_dtc_test_vector_addr)));
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_deinit());
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_init(@ptrFromInt(ra8_dtc_test_vector_addr)));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_deinit());
     const reg = dtcRegs();
     try std.testing.expectEqual(@as(u32, 0), reg.DTCVBR);
 }
 
 test "dtc reconfigure" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_init(@ptrFromInt(ra8_dtc_test_vector_addr)));
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_reconfigure(null));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_init(@ptrFromInt(ra8_dtc_test_vector_addr)));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_reconfigure(null));
 
     try std.testing.expectEqual(
-        c.ok,
+        err_mod.ok,
         hal.dtc.ra8_dtc_reconfigure(@ptrFromInt(ra8_dtc_test_vector_addr2)),
     );
     const reg = dtcRegs();
@@ -135,26 +136,26 @@ test "dtc status read + clear" {
     const reg = dtcRegs();
     reg.DTCSTS = dtc_probe_sts_c;
     var mask: u16 = 0;
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_get_status(&mask));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_get_status(&mask));
     try std.testing.expectEqual(@as(u16, 0xBEAD), mask);
 
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_clear_status(0x00FF));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_clear_status(0x00FF));
     try std.testing.expectEqual(@as(u16, 0xBEAD & ~@as(u16, 0x00FF)), reg.DTCSTS);
 
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_get_status(null));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_get_status(null));
 }
 
 test "dtc attach + dispatch" {
     prep();
 
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_attach_handler(stubDtcCb, @ptrFromInt(0xD0)));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_attach_handler(stubDtcCb, @ptrFromInt(0xD0)));
     const reg = dtcRegs();
     reg.DTCSTS = dtc_probe_sts_a;
     hal.dtc.ra8_dtc_dispatch();
     try std.testing.expectEqual(@as(u32, 1), dtc_cb_count);
     try std.testing.expectEqual(@as(u16, 0xCAFE), dtc_cb_last_mask);
 
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_attach_handler(null, null));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_attach_handler(null, null));
     reg.DTCSTS = dtc_probe_sts_b;
     hal.dtc.ra8_dtc_dispatch();
     try std.testing.expectEqual(@as(u32, 1), dtc_cb_count);
@@ -162,9 +163,9 @@ test "dtc attach + dispatch" {
 
 test "dtc power transition" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_init(@ptrFromInt(ra8_dtc_test_vector_addr)));
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_enter_stop());
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_exit_stop());
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_init(@ptrFromInt(ra8_dtc_test_vector_addr)));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_enter_stop());
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_exit_stop());
 }
 
 test "dtc describe guards" {
@@ -173,32 +174,32 @@ test "dtc describe guards" {
     var ti: hal.dtc.TiSlot = .{ .ti = .{} };
     const cfg = baseCfg();
 
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_describe(null, &ti));
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_describe(&cfg, null));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_describe(null, &ti));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_describe(&cfg, null));
 
     var no_src = baseCfg();
     no_src.src = null;
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_describe(&no_src, &ti));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_describe(&no_src, &ti));
 
     var no_dst = baseCfg();
     no_dst.dst = null;
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_describe(&no_dst, &ti));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_describe(&no_dst, &ti));
 
     var bad_mode = baseCfg();
     bad_mode.mode = @as(u8, 0x1);
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_mode, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_mode, &ti));
 
     var bad_unit = baseCfg();
     bad_unit.unit = @as(u8, 0x3);
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_unit, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_unit, &ti));
 
     var bad_src = baseCfg();
     bad_src.src_mode = @as(u8, 0x1);
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_src, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_src, &ti));
 
     var bad_dst = baseCfg();
     bad_dst.dst_mode = @as(u8, 0x3);
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_dst, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&bad_dst, &ti));
 }
 
 test "dtc describe counts" {
@@ -207,7 +208,7 @@ test "dtc describe counts" {
     var ti: hal.dtc.TiSlot = .{ .ti = .{} };
 
     const normal = baseCfg();
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_describe(&normal, &ti));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_describe(&normal, &ti));
     try std.testing.expectEqual(dtc_normal_units, ti.ti.CRA);
     try std.testing.expectEqual(@as(u16, 0), ti.ti.CRB);
 
@@ -215,18 +216,18 @@ test "dtc describe counts" {
     block.mode = hal.dtc.mode_block;
     block.unit_count = dtc_block_units;
     block.block_count = dtc_block_count;
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
     try std.testing.expectEqual(@as(u16, 0x0404), ti.ti.CRA);
     try std.testing.expectEqual(dtc_block_count, ti.ti.CRB);
 
     block.unit_count = dtc_max_block_units;
     block.block_count = 1;
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
     try std.testing.expectEqual(@as(u16, 0xFFFF), ti.ti.CRA);
 
     block.unit_count = @intCast(hal.dtc.block_units_max);
     block.block_count = dtc_block_count_b;
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
     try std.testing.expectEqual(@as(u16, 0x0000), ti.ti.CRA);
     try std.testing.expectEqual(dtc_block_count_b, ti.ti.CRB);
 
@@ -234,29 +235,29 @@ test "dtc describe counts" {
 
     var zero_units = baseCfg();
     zero_units.unit_count = 0;
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&zero_units, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&zero_units, &ti));
 
     var normal_with_blocks = baseCfg();
     normal_with_blocks.block_count = 1;
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&normal_with_blocks, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&normal_with_blocks, &ti));
 
     var block_zero_size = baseCfg();
     block_zero_size.mode = hal.dtc.mode_block;
     block_zero_size.unit_count = 0;
     block_zero_size.block_count = 1;
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&block_zero_size, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&block_zero_size, &ti));
 
     var block_too_big = baseCfg();
     block_too_big.mode = hal.dtc.mode_block;
     block_too_big.unit_count = dtc_bad_block_units;
     block_too_big.block_count = 1;
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&block_too_big, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&block_too_big, &ti));
 
     var block_zero_count = baseCfg();
     block_zero_count.mode = hal.dtc.mode_block;
     block_zero_count.unit_count = dtc_block_units;
     block_zero_count.block_count = 0;
-    try std.testing.expectEqual(c.invalid_arg, hal.dtc.ra8_dtc_describe(&block_zero_count, &ti));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_describe(&block_zero_count, &ti));
 
     try std.testing.expectEqual(dtc_unwritten_cra, ti.ti.CRA);
 }
@@ -273,7 +274,7 @@ test "dtc describe MR encoding" {
     block.dst_mode = hal.dtc.addr_fixed;
     block.unit_count = dtc_block_units;
     block.block_count = dtc_block_count;
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_describe(&block, &ti));
     try std.testing.expectEqual(dtc_mr_block_word_inc, ti.ti.MR);
 
     try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&dtc_src_buf))), ti.ti.SAR);
@@ -283,12 +284,12 @@ test "dtc describe MR encoding" {
     dst_inc.unit = hal.dtc.unit_byte;
     dst_inc.src_mode = hal.dtc.addr_fixed;
     dst_inc.dst_mode = hal.dtc.addr_inc;
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_describe(&dst_inc, &ti));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_describe(&dst_inc, &ti));
     try std.testing.expectEqual(dtc_mr_normal_byte_dst_inc, ti.ti.MR);
 
     var both_inc = baseCfg();
     both_inc.unit = hal.dtc.unit_half;
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_describe(&both_inc, &ti));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_describe(&both_inc, &ti));
     try std.testing.expectEqual(dtc_mr_normal_half_both_inc, ti.ti.MR);
 }
 
@@ -299,29 +300,29 @@ test "dtc bind_activation guards" {
     var ti: hal.dtc.TiSlot = .{ .ti = .{} };
     const cfg = baseCfg();
 
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_bind_activation(0, null, &ti));
-    try std.testing.expectEqual(c.null_ptr, hal.dtc.ra8_dtc_bind_activation(0, &cfg, null));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_bind_activation(0, null, &ti));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.dtc.ra8_dtc_bind_activation(0, &cfg, null));
 
-    try std.testing.expectEqual(c.invalid_state, hal.dtc.ra8_dtc_bind_activation(0, &cfg, &ti));
+    try std.testing.expectEqual(err_mod.invalid_state, hal.dtc.ra8_dtc_bind_activation(0, &cfg, &ti));
 
-    try std.testing.expectEqual(c.ok, hal.dtc.ra8_dtc_init(&dtc_vectors.entry));
-    try std.testing.expectEqual(c.ok, c.ra8_isr_init());
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc_init(&dtc_vectors.entry));
+    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_isr_init());
 
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err_mod.invalid_arg,
         hal.dtc.ra8_dtc_bind_activation(dtc_slot_past_end, &cfg, &ti),
     );
 
     var bad = baseCfg();
     bad.unit_count = 0;
     try std.testing.expectEqual(
-        c.invalid_arg,
+        err_mod.invalid_arg,
         hal.dtc.ra8_dtc_bind_activation(dtc_free_slot, &bad, &ti),
     );
     try std.testing.expectEqual(@as(u32, 0), dtc_vectors.entry[dtc_free_slot]);
 
     try std.testing.expectEqual(
-        c.not_found,
+        err_mod.not_found,
         hal.dtc.ra8_dtc_bind_activation(dtc_free_slot, &cfg, &ti),
     );
     try std.testing.expectEqual(

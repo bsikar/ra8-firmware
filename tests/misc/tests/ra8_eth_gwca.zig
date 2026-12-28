@@ -4,7 +4,8 @@
 //! Unit tests for `ra8_eth_gwca`.
 
 const std = @import("std");
-const c = @import("misc_eth_api");
+const err = @import("fw_core").err;
+const mocks = @import("ra8_test_mocks");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
@@ -53,9 +54,9 @@ fn stubGwcaCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
 }
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    c.ra8_fake_mmio_reset();
-    _ = c.ra8_mstp_init();
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
+    _ = hal.abi.ra8_mstp_init();
     gwca_cb_count = 0;
     gwca_cb_last_mask = 0;
 }
@@ -70,29 +71,29 @@ fn gwarirmPtr() *volatile u32 {
 
 test "gwca init" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init());
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init());
 }
 
 test "gwca deinit" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init());
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_deinit());
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init());
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_deinit());
 }
 
 test "gwca status read + clear" {
     prep();
     soc.ether.ra8_gwca().*.GWCA_STS = gwca_probe_sts_wide;
     var mask: u32 = 0;
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_get_status(&mask));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0x9ABCDEF0), mask);
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_clear_status(0xFF00FF00));
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_get_status(null));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_clear_status(0xFF00FF00));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_get_status(null));
 }
 
 test "gwca attach + dispatch" {
     prep();
     try std.testing.expectEqual(
-        c.ok,
+        err.ok,
         hal.eth_gwca.ra8_eth_gwca_attach_handler(stubGwcaCb, @ptrFromInt(0xB0)),
     );
     soc.ether.ra8_gwca().*.GWCA_STS = gwca_probe_sts_a;
@@ -100,7 +101,7 @@ test "gwca attach + dispatch" {
     try std.testing.expectEqual(@as(u32, 1), gwca_cb_count);
     try std.testing.expectEqual(@as(u32, 0x4321), gwca_cb_last_mask);
 
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_attach_handler(null, null));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_attach_handler(null, null));
     soc.ether.ra8_gwca().*.GWCA_STS = gwca_probe_sts_b;
     hal.eth_gwca.ra8_eth_gwca_dispatch();
     try std.testing.expectEqual(@as(u32, 1), gwca_cb_count);
@@ -108,28 +109,28 @@ test "gwca attach + dispatch" {
 
 test "gwca power transition" {
     prep();
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init());
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_enter_stop());
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_exit_stop());
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init());
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_enter_stop());
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_exit_stop());
 }
 
 test "gwca set_operation_mode" {
     prep();
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(0xFF));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(0xFF));
 
     const gwms = gwmsPtr();
     gwms.* = soc.ether.ra8_gwmc_opc_reset;
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_reset));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_reset));
     gwms.* = soc.ether.ra8_gwmc_opc_config;
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_config));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_config));
     gwms.* = soc.ether.ra8_gwmc_opc_operation;
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_operation));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_operation));
 }
 
 test "gwca axi_init" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_satisfy_after(gwarirmPtr(), 2));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_axi_init());
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_satisfy_after(gwarirmPtr(), 2));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_axi_init());
 }
 
 test "gwca install_linkfix" {
@@ -137,14 +138,14 @@ test "gwca install_linkfix" {
     var table: [8]GwcaBasicDesc align(16) = @splat(.{});
     const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
 
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_install_linkfix(null, 8));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 0));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 33));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_install_linkfix(null, 8));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 33));
 
     for (&table) |*entry| {
         entry.setDt(gwca_desc_type_max);
     }
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 8));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 8));
     for (&table) |*entry| {
         try std.testing.expectEqual(soc.ether.ra8_gwdcc_dt_lempty, entry.getDt());
     }
@@ -155,13 +156,13 @@ test "gwca bring_up full sequence" {
     var table: [4]GwcaBasicDesc align(16) = @splat(.{});
     const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
 
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_satisfy_after(gwmsPtr(), 2));
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_satisfy_after(gwarirmPtr(), 2));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_satisfy_after(gwmsPtr(), 2));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_satisfy_after(gwarirmPtr(), 2));
 
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_bring_up(null, 4));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 33));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_bring_up(null, 4));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 33));
 
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
     for (&table) |*entry| {
         try std.testing.expectEqual(soc.ether.ra8_gwdcc_dt_lempty, entry.getDt());
     }
@@ -172,36 +173,36 @@ test "gwca timeout + bring_up failure legs" {
     const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
 
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(gwmsPtr()));
-    try std.testing.expectEqual(c.hw_timeout, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_config));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(gwmsPtr()));
+    try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_set_operation_mode(soc.ether.ra8_gwmc_opc_config));
 
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(gwarirmPtr()));
-    try std.testing.expectEqual(c.hw_timeout, hal.eth_gwca.ra8_eth_gwca_axi_init());
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(gwarirmPtr()));
+    try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_axi_init());
 
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(gwmsPtr()));
-    try std.testing.expectEqual(c.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(gwmsPtr()));
+    try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
     try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
 
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 1));
-    try std.testing.expectEqual(c.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 1));
+    try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
     try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
 
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(gwarirmPtr()));
-    try std.testing.expectEqual(c.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(gwarirmPtr()));
+    try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
     try std.testing.expectEqual(hal.eth_gwca.step_fail_3, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
 
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 2));
-    try std.testing.expectEqual(c.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 2));
+    try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
     try std.testing.expectEqual(hal.eth_gwca.step_fail_5, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
 
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 3));
-    try std.testing.expectEqual(c.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 3));
+    try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
     try std.testing.expectEqual(hal.eth_gwca.step_fail_6, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
 }
 
@@ -210,7 +211,7 @@ test "gwca configure_queue" {
     var table: [4]GwcaBasicDesc align(16) = @splat(.{});
     var state_chain: [2]GwcaBasicDesc align(16) = @splat(.{});
     const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 4));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 4));
 
     const cfg: hal.eth_gwca.QueueCfg = .{
         .priority = 4,
@@ -220,28 +221,28 @@ test "gwca configure_queue" {
         .chain_head = &state_chain,
     };
 
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_configure_queue(null, 0, &cfg));
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, null));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_configure_queue(null, 0, &cfg));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, null));
     var bad_head = cfg;
     bad_head.chain_head = null;
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, &bad_head));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, &bad_head));
 
     var bad_prio = cfg;
     bad_prio.priority = 8;
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, &bad_prio));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 99, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, &bad_prio));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 99, &cfg));
 
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_configure_queue(tbl, 0, &cfg));
     try std.testing.expectEqual(soc.ether.ra8_gwdcc_dt_linkfix, table[0].getDt());
 }
 
 test "gwca reload_queue" {
     prep();
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_reload_queue(99));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_reload_queue(99));
     const gwdcc0 = soc.ether.ra8_gwca_gwdcc(0);
     try std.testing.expect(gwdcc0 != null);
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_satisfy_after(gwdcc0, 2));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_reload_queue(0));
+    try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_satisfy_after(gwdcc0, 2));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_reload_queue(0));
 }
 
 test "gwca init_ring" {
@@ -249,11 +250,11 @@ test "gwca init_ring" {
     var state_chain: [4]GwcaBasicDesc align(16) = @splat(.{});
     const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&state_chain);
 
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_init_ring(null, 4, 1500));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 1, 1500));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 4096));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_init_ring(null, 4, 1500));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 1, 1500));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 4096));
 
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 1500));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 1500));
     for (0..3) |i| {
         try std.testing.expectEqual(soc.ether.ra8_gwdcc_dt_fempty, state_chain[i].getDt());
         try std.testing.expectEqual(@as(u32, 1500), state_chain[i].getDs());
@@ -265,9 +266,9 @@ test "gwca set_descriptor_buffer" {
     prep();
     var desc: GwcaBasicDesc = .{};
     const dp: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&desc);
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_set_descriptor_buffer(null, @ptrFromInt(0x1000)));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_set_descriptor_buffer(null, @ptrFromInt(0x1000)));
     var buf: [16]u8 = @splat(0);
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_set_descriptor_buffer(dp, &buf));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_set_descriptor_buffer(dp, &buf));
     try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&buf))), desc.ptr_l);
 }
 
@@ -277,13 +278,13 @@ test "gwca attach_buffers" {
     const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&state_chain);
     var pool: [3 * gwca_slot_bytes_small]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_attach_buffers(null, 4, 64, &pool));
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 64, null));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 1, 64, &pool));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 0, &pool));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_attach_buffers(null, 4, 64, &pool));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 64, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 1, 64, &pool));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 0, &pool));
 
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 64));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 64, &pool));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 64));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 64, &pool));
     try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&pool[0]))), state_chain[0].ptr_l);
     try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&pool[64]))), state_chain[1].ptr_l);
     try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&pool[128]))), state_chain[2].ptr_l);
@@ -291,11 +292,11 @@ test "gwca attach_buffers" {
 
 test "gwca kick_tx" {
     prep();
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_kick_tx(64));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(0));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(31));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(32));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(63));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_kick_tx(64));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(0));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(31));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(32));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_kick_tx(63));
 
     const gwtrc0: *volatile u32 = @ptrFromInt(soc.ether.ra8_gwca0_base_addr + @as(usize, soc.ether.ra8_gwca_off_gwtrc0));
     const gwtrc1: *volatile u32 = @ptrFromInt(soc.ether.ra8_gwca0_base_addr + @as(usize, soc.ether.ra8_gwca_off_gwtrc1));
@@ -310,25 +311,25 @@ test "gwca find_slot" {
     var chain: [gwca_chain_len]GwcaBasicDesc align(16) = @splat(.{});
     const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
     const ch_const: ?*const soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 5, 64));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 5, 64));
 
     var found: u32 = 0;
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_find_slot(null, 5, soc.ether.ra8_gwdcc_dt_fempty, 0, &found));
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 0, null));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 1, soc.ether.ra8_gwdcc_dt_fempty, 0, &found));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 4, &found));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_find_slot(null, 5, soc.ether.ra8_gwdcc_dt_fempty, 0, &found));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 0, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 1, soc.ether.ra8_gwdcc_dt_fempty, 0, &found));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 4, &found));
 
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 0, &found));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 0, &found));
     try std.testing.expectEqual(@as(u32, 0), found);
 
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 2, &found));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fempty, 2, &found));
     try std.testing.expectEqual(@as(u32, 2), found);
 
     chain[1].setDt(soc.ether.ra8_gwdcc_dt_fsingle);
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fsingle, 0, &found));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fsingle, 0, &found));
     try std.testing.expectEqual(@as(u32, 1), found);
 
-    try std.testing.expectEqual(c.no_data, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fend, 0, &found));
+    try std.testing.expectEqual(err.no_data, hal.eth_gwca.ra8_eth_gwca_find_slot(ch_const, 5, soc.ether.ra8_gwdcc_dt_fend, 0, &found));
 }
 
 test "gwca tx_frame" {
@@ -338,12 +339,12 @@ test "gwca tx_frame" {
     var pool: [3 * gwca_slot_bytes_valid]u8 = @splat(0);
     const frame: [gwca_frame_bytes]u8 = @splat(0);
     var tail: u32 = 0;
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 128));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 128, &pool));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 128));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 128, &pool));
 
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_tx_frame(null, 4, &tail, &frame, 64, 128));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_tx_frame(ch, 4, &tail, &frame, 0, 128));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_tx_frame(ch, 4, &tail, &frame, 99, 64));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_tx_frame(null, 4, &tail, &frame, 64, 128));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_tx_frame(ch, 4, &tail, &frame, 0, 128));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_tx_frame(ch, 4, &tail, &frame, 99, 64));
 }
 
 test "gwca rx_frame" {
@@ -354,10 +355,10 @@ test "gwca rx_frame" {
     var out: [gwca_out_bytes]u8 = @splat(0);
     var head: u32 = 0;
     var got_len: u32 = 0;
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 128));
-    try std.testing.expectEqual(c.ok, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 128, &pool));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 4, 128));
+    try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_attach_buffers(ch, 4, 128, &pool));
 
-    try std.testing.expectEqual(c.no_data, hal.eth_gwca.ra8_eth_gwca_rx_frame(ch, 4, &head, &out, out.len, 128, &got_len));
-    try std.testing.expectEqual(c.null_ptr, hal.eth_gwca.ra8_eth_gwca_rx_frame(null, 4, &head, &out, out.len, 128, &got_len));
-    try std.testing.expectEqual(c.invalid_arg, hal.eth_gwca.ra8_eth_gwca_rx_frame(ch, 4, &head, &out, 0, 128, &got_len));
+    try std.testing.expectEqual(err.no_data, hal.eth_gwca.ra8_eth_gwca_rx_frame(ch, 4, &head, &out, out.len, 128, &got_len));
+    try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_rx_frame(null, 4, &head, &out, out.len, 128, &got_len));
+    try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_rx_frame(ch, 4, &head, &out, 0, 128, &got_len));
 }

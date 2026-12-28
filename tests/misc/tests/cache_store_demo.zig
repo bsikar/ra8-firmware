@@ -4,7 +4,7 @@
 //! Unit tests for `cache_store_demo`.
 
 const std = @import("std");
-const c = @import("special_host_api");
+const c = @import("storage_special_helpers.zig");
 const demo = @import("cache_store_demo");
 
 const t_demo_index_cap: u16 = 16;

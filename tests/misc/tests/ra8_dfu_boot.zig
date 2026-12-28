@@ -4,10 +4,10 @@
 //! Unit tests for `ra8_dfu` boot state and plan selection.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("dfu_test_helpers.zig");
 
-const priv_dfu_boot_state_corrupt_copy = c.priv_dfu_boot_state_corrupt_copy;
-const priv_dfu_boot_state_reset_store = c.priv_dfu_boot_state_reset_store;
+const testCorruptCopy = c.testCorruptCopy;
+const testResetStore = c.testResetStore;
 
 const test_crc_empty: u32 = 0x00000000;
 const test_crc_check: u32 = 0xCBF43926;
@@ -178,7 +178,7 @@ test "ra8_dfu: boot_state_pick arbitration + torn copies (MC/DC)" {
 }
 
 test "ra8_dfu: boot_state store read/write + torn/corrupt" {
-    priv_dfu_boot_state_reset_store();
+    testResetStore();
 
     var out: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.null_ptr, c.ra8_dfu_boot_state_read(null));
@@ -225,7 +225,7 @@ test "ra8_dfu: boot_state store read/write + torn/corrupt" {
     try std.testing.expectEqual(@as(u8, 2), out.tries_left);
 
     var erased: [@sizeOf(c.Ra8DfuBootState)]u8 = @splat(0xFF);
-    try std.testing.expectEqual(c.ok, priv_dfu_boot_state_corrupt_copy(1, &erased));
+    try std.testing.expectEqual(c.ok, testCorruptCopy(1, &erased));
     try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 1), out.write_seq);
     try std.testing.expectEqual(@as(u8, 3), out.tries_left);
@@ -239,12 +239,12 @@ test "ra8_dfu: boot_state store read/write + torn/corrupt" {
     var bad_bytes: [@sizeOf(c.Ra8DfuBootState)]u8 = undefined;
     @memcpy(&bad_bytes, std.mem.asBytes(&out));
     bad_bytes[0] ^= 0x55;
-    try std.testing.expectEqual(c.ok, priv_dfu_boot_state_corrupt_copy(0, &bad_bytes));
+    try std.testing.expectEqual(c.ok, testCorruptCopy(0, &bad_bytes));
     try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 2), out.write_seq);
     try std.testing.expectEqual(@as(u8, 0), out.confirmed);
 
-    try std.testing.expectEqual(c.ok, priv_dfu_boot_state_corrupt_copy(1, &bad_bytes));
+    try std.testing.expectEqual(c.ok, testCorruptCopy(1, &bad_bytes));
     out.write_seq = 0xCAFEBABE;
     try std.testing.expectEqual(c.not_found, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), out.write_seq);
@@ -313,7 +313,7 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
     try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    priv_dfu_boot_state_reset_store();
+    testResetStore();
     try std.testing.expectEqual(
         c.ok,
         c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, @intCast(c.ra8_dfu_boot_state_default_tries), false, 2),
@@ -337,18 +337,18 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
     try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    priv_dfu_boot_state_reset_store();
+    testResetStore();
 }
 
 test "ra8_dfu: ra8_dfu_confirm() + idempotency" {
-    priv_dfu_boot_state_reset_store();
+    testResetStore();
 
     try std.testing.expectEqual(c.not_found, c.ra8_dfu_confirm());
 
     try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_none, 0, false, 0));
     try std.testing.expectEqual(c.invalid_state, c.ra8_dfu_confirm());
 
-    priv_dfu_boot_state_reset_store();
+    testResetStore();
     try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, 2, false, 9));
     try std.testing.expectEqual(c.ok, c.ra8_dfu_confirm());
 
@@ -364,7 +364,7 @@ test "ra8_dfu: ra8_dfu_confirm() + idempotency" {
     try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&st));
     try std.testing.expectEqual(seq_after_confirm, st.write_seq);
 
-    priv_dfu_boot_state_reset_store();
+    testResetStore();
     try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_a, 0, false, 5));
     try std.testing.expectEqual(c.ok, c.ra8_dfu_confirm());
     try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&st));
@@ -375,5 +375,5 @@ test "ra8_dfu: ra8_dfu_confirm() + idempotency" {
     try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    priv_dfu_boot_state_reset_store();
+    testResetStore();
 }

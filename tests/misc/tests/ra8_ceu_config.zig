@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_ceu_config`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("ceu_test_helpers.zig");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 

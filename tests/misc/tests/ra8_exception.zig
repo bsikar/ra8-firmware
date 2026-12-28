@@ -4,7 +4,9 @@
 //! Unit tests for `ra8_exception`.
 
 const std = @import("std");
-const c = @import("misc_part2_api");
+const fw_core = @import("fw_core");
+const arch = @import("fw_arch_armv8m");
+const mocks = @import("ra8_test_mocks");
 
 const scb_cfsr_addr: usize = 0xE000ED28;
 const scb_hfsr_addr: usize = 0xE000ED2C;
@@ -29,8 +31,8 @@ const exc_num_securefault: u32 = 7;
 
 const TrapPayload = extern struct {
     hits: u32 = 0,
-    first: c.Ra8ExceptionLast = .{},
-    second: c.Ra8ExceptionLast = .{},
+    first: arch.exception.Last = .{},
+    second: arch.exception.Last = .{},
 };
 
 var trap_pipe_write_fd: std.posix.fd_t = -1;
@@ -56,19 +58,19 @@ fn readAll(fd: std.posix.fd_t, dst: []u8) usize {
     return got;
 }
 
-export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
+fn trapFatalError(tag: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn {
     _ = tag;
     _ = message;
     _ = err;
     trap_payload.hits += 1;
     if (trap_payload.hits == 1) {
-        trap_payload.first = c.g_ra8_exception_last;
+        trap_payload.first = arch.exception.g_ra8_exception_last;
     } else {
-        trap_payload.second = c.g_ra8_exception_last;
+        trap_payload.second = arch.exception.g_ra8_exception_last;
     }
     if (chain_hardfault) {
         chain_hardfault = false;
-        c.ra8_exception_report(null, 3);
+        arch.exception.ra8_exception_report(null, 3);
     }
     if (trap_pipe_write_fd >= 0) {
         writeAll(trap_pipe_write_fd, std.mem.asBytes(&trap_payload));
@@ -88,6 +90,7 @@ fn runTrappedChild(body: fn () void) !TrapPayload {
     if (pid == 0) {
         _ = std.os.linux.close(fds[0]);
         trap_pipe_write_fd = fds[1];
+        arch.exception.setFatalErrorHook(&trapFatalError);
         trap_payload = .{};
         body();
         std.os.linux.exit_group(1);
@@ -115,7 +118,7 @@ fn reg32(addr: usize) *volatile u32 {
 }
 
 test "ra8_exception_capture_diagnostics fills buffer" {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
 
     reg32(scb_cfsr_addr).* = poison_cfsr;
     reg32(scb_hfsr_addr).* = poison_hfsr;
@@ -126,8 +129,8 @@ test "ra8_exception_capture_diagnostics fills buffer" {
     reg32(scb_sfsr_addr).* = poison_sfsr;
     reg32(scb_sfar_addr).* = poison_sfar;
 
-    var diag: c.Ra8ExceptionDiagnostics = .{};
-    c.ra8_exception_capture_diagnostics(&diag);
+    var diag: arch.exception.Diagnostics = .{};
+    arch.exception.captureDiagnostics(&diag);
 
     try std.testing.expectEqual(@as(u32, 0xC0FFEE00), diag.cfsr);
     try std.testing.expectEqual(@as(u32, 0xC0FFEE04), diag.hfsr);
@@ -140,14 +143,14 @@ test "ra8_exception_capture_diagnostics fills buffer" {
 }
 
 test "ra8_exception_capture_diagnostics tolerates NULL" {
-    c.ra8_fake_mmap_reset();
-    c.ra8_exception_capture_diagnostics(null);
+    mocks.ra8_fake_mmap_reset();
+    arch.exception.captureDiagnostics(null);
 }
 
 fn childWithFrame() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     chain_hardfault = false;
-    const frame: c.Ra8ExceptionFrame = .{
+    const frame: arch.exception.Frame = .{
         .r0 = 0x01,
         .r1 = 0x02,
         .r2 = 0x03,
@@ -157,7 +160,7 @@ fn childWithFrame() void {
         .pc = 0x07,
         .xpsr = 0x08,
     };
-    c.ra8_exception_report(&frame, 3);
+    arch.exception.ra8_exception_report(&frame, 3);
 }
 
 test "ra8_exception_report logs frame and halts via fatal" {
@@ -166,9 +169,9 @@ test "ra8_exception_report logs frame and halts via fatal" {
 }
 
 fn childNullFrame() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     chain_hardfault = false;
-    c.ra8_exception_report(null, 2);
+    arch.exception.ra8_exception_report(null, 2);
 }
 
 test "ra8_exception_report accepts NULL frame" {
@@ -177,21 +180,21 @@ test "ra8_exception_report accepts NULL frame" {
 }
 
 fn childSecureFault() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     chain_hardfault = false;
     reg32(scb_sfsr_addr).* = sfsr_auviol_sfarvalid;
     reg32(scb_sfar_addr).* = sfar_violating_addr;
-    const frame: c.Ra8ExceptionFrame = .{
+    const frame: arch.exception.Frame = .{
         .pc = 0x02001000,
         .lr = 0x02000FFF,
     };
-    c.ra8_exception_report(&frame, exc_num_securefault);
+    arch.exception.ra8_exception_report(&frame, exc_num_securefault);
 }
 
 test "ra8_exception_report exc 7 snapshots SFSR/SFAR" {
     const payload = try runTrappedChild(childSecureFault);
     try std.testing.expectEqual(@as(u32, 1), payload.hits);
-    try std.testing.expectEqual(c.ra8_exc_magic_valid, payload.first.magic);
+    try std.testing.expectEqual(fw_core.crashlog.exc_magic_valid, payload.first.magic);
     try std.testing.expectEqual(@as(u32, 7), payload.first.exc_number);
     try std.testing.expectEqual(@as(u32, 0x00000048), payload.first.diag.sfsr);
     try std.testing.expectEqual(@as(u32, 0x30001234), payload.first.diag.sfar);
@@ -199,29 +202,29 @@ test "ra8_exception_report exc 7 snapshots SFSR/SFAR" {
 }
 
 fn childNmiCause() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     chain_hardfault = false;
     const nmisr: u32 = (@as(u32, 1) << 1) | (@as(u32, 1) << 14);
-    const frame: c.Ra8ExceptionFrame = .{
+    const frame: arch.exception.Frame = .{
         .pc = 0x02002000,
     };
-    c.ra8_exception_report_nmi(&frame, nmisr);
+    arch.exception.ra8_exception_report_nmi(&frame, nmisr);
 }
 
 test "ra8_exception_report_nmi records the NMISR cause" {
     const nmisr: u32 = (@as(u32, 1) << 1) | (@as(u32, 1) << 14);
     const payload = try runTrappedChild(childNmiCause);
     try std.testing.expectEqual(@as(u32, 1), payload.hits);
-    try std.testing.expectEqual(c.ra8_exc_magic_valid, payload.first.magic);
+    try std.testing.expectEqual(fw_core.crashlog.exc_magic_valid, payload.first.magic);
     try std.testing.expectEqual(@as(u32, 2), payload.first.exc_number);
     try std.testing.expectEqual(nmisr, payload.first.nmisr);
     try std.testing.expectEqual(@as(u32, 0x02002000), payload.first.frame.pc);
 }
 
 fn childClearStaleNmi() void {
-    c.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmap_reset();
     chain_hardfault = true;
-    c.ra8_exception_report_nmi(null, 0x00000001);
+    arch.exception.ra8_exception_report_nmi(null, 0x00000001);
 }
 
 test "ra8_exception_report clears the staged NMI cause" {

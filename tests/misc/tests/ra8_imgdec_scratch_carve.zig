@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_imgdec_scratch_carve`.
 
 const std = @import("std");
-const c = @import("misc_flash_img_api");
+const c = @import("imgdec_test_helpers.zig");
 
 const pool_bytes: usize = 1024;
 const budget_bytes: u32 = 256;

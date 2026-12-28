@@ -4,7 +4,72 @@
 //! Unit tests for `psa_real_kat`.
 
 const std = @import("std");
-const c = @import("special_host_api");
+const fw_tls = @import("fw_tls");
+
+const c = struct {
+    // ---- PSA Crypto (implemented by fw_tls_crypto) -----------------------------
+    pub const PsaStatus = i32;
+    pub const PsaKeyId = u32;
+    pub const PsaKeyType = u16;
+    pub const PsaAlgorithm = u32;
+    pub const PsaKeyUsage = u32;
+
+    pub const PsaKeyPolicy = extern struct {
+        usage: u32 = 0,
+        alg: u32 = 0,
+        alg2: u32 = 0,
+    };
+
+    pub const PsaKeyAttributes = extern struct {
+        type: u16 = 0,
+        bits: u16 = 0,
+        lifetime: u32 = 0,
+        policy: PsaKeyPolicy = .{},
+        id: u32 = 0,
+    };
+
+    pub const PSA_SUCCESS: PsaStatus = 0;
+    pub const PSA_ERROR_INVALID_SIGNATURE: PsaStatus = -149;
+
+    pub const PSA_KEY_TYPE_AES: PsaKeyType = 0x2400;
+    pub const PSA_ECC_FAMILY_SECP_R1: u16 = 0x0012;
+    pub fn PSA_KEY_TYPE_ECC_PUBLIC_KEY(curve: u16) PsaKeyType {
+        return 0x4100 | curve;
+    }
+
+    pub const PSA_ALG_SHA_256: PsaAlgorithm = 0x02000009;
+    pub const PSA_ALG_GCM: PsaAlgorithm = 0x05500200;
+    pub fn PSA_ALG_ECDSA(hash: PsaAlgorithm) PsaAlgorithm {
+        return 0x06000600 | (hash & 0xff);
+    }
+
+    pub const PSA_KEY_USAGE_ENCRYPT: PsaKeyUsage = 0x00000100;
+    pub const PSA_KEY_USAGE_DECRYPT: PsaKeyUsage = 0x00000200;
+    pub const PSA_KEY_USAGE_VERIFY_HASH: PsaKeyUsage = 0x00002000;
+
+    pub const fw_tls_crypto_init = fw_tls.crypto_api.fw_tls_crypto_init;
+    pub fn fw_tls_key_attributes_init() PsaKeyAttributes {
+        const a = fw_tls.crypto_api.fw_tls_key_attributes_init();
+        return @import("std").mem.bytesToValue(PsaKeyAttributes, @import("std").mem.asBytes(&a));
+    }
+    pub fn fw_tls_set_key_type(attributes: *PsaKeyAttributes, key_type: PsaKeyType) void {
+        fw_tls.crypto_api.fw_tls_set_key_type(@ptrCast(@alignCast(attributes)), key_type);
+    }
+    pub fn fw_tls_set_key_algorithm(attributes: *PsaKeyAttributes, alg: PsaAlgorithm) void {
+        fw_tls.crypto_api.fw_tls_set_key_algorithm(@ptrCast(@alignCast(attributes)), alg);
+    }
+    pub fn fw_tls_set_key_usage_flags(attributes: *PsaKeyAttributes, usage_flags: PsaKeyUsage) void {
+        fw_tls.crypto_api.fw_tls_set_key_usage_flags(@ptrCast(@alignCast(attributes)), usage_flags);
+    }
+    pub fn fw_tls_key_import(attributes: *const PsaKeyAttributes, data: [*]const u8, data_length: usize, key: *PsaKeyId) PsaStatus {
+        return fw_tls.crypto_api.fw_tls_key_import(@ptrCast(@alignCast(attributes)), data, data_length, key);
+    }
+    pub const fw_tls_key_destroy = fw_tls.crypto_api.fw_tls_key_destroy;
+    pub const fw_tls_hash_compute = fw_tls.crypto_api.fw_tls_hash_compute;
+    pub const fw_tls_verify_hash = fw_tls.crypto_api.fw_tls_verify_hash;
+    pub const fw_tls_aead_encrypt = fw_tls.crypto_api.fw_tls_aead_encrypt;
+    pub const fw_tls_aead_decrypt = fw_tls.crypto_api.fw_tls_aead_decrypt;
+};
 
 const t_kat_nonce_len: usize = 12;
 const t_kat_pt_len: usize = 64;

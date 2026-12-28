@@ -4,7 +4,7 @@
 //! Unit tests for `ra8_drw_mve`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("drw_test_helpers.zig");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 

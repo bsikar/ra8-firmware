@@ -4,7 +4,7 @@
 //! Unit tests for `fw_if_fs`.
 
 const std = @import("std");
-const c = @import("misc_part1_api");
+const c = @import("fw_if_fs_helpers.zig");
 const posix_cases = @import("fw_if_fs_posix_cases.zig");
 
 const test_disk_blocks: u32 = 1024;
@@ -88,7 +88,7 @@ fn countEntry(
 ) callconv(.c) c.Ra8Err {
     const list: *ListCtx = @ptrCast(@alignCast(ctx.?));
     list.count += 1;
-    if (entry.?.*.type == c.fw_fs_node_directory) {
+    if (entry.?.*.node_type == c.fw_fs_node_directory) {
         list.saw_directory = true;
     }
     out_continue.?.* = true;
@@ -160,9 +160,9 @@ fn checkTimestamp(flags: u32, capability: u32, stamp: *const c.FwFsTimestamp) !v
 fn checkNamespaceSetup(fs: *const c.FwFs) !void {
     var stat: c.FwFsStat = .{};
     try std.testing.expectEqual(c.ok, c.fw_fs_stat(&fs.names, "/", &stat));
-    try std.testing.expect(stat.exists and stat.type == c.fw_fs_node_directory);
+    try std.testing.expect(stat.exists and stat.node_type == c.fw_fs_node_directory);
     try std.testing.expectEqual(c.ok, c.fw_fs_stat(&fs.names, "/missing", &stat));
-    try std.testing.expect(!stat.exists and stat.type == c.fw_fs_node_none);
+    try std.testing.expect(!stat.exists and stat.node_type == c.fw_fs_node_none);
     try std.testing.expect(!stat.created.valid and !stat.modified.valid and !stat.accessed.valid);
     try std.testing.expectEqual(c.not_found, c.fw_fs_mkdir(&fs.names, "/absent/child"));
     try std.testing.expectEqual(c.ok, c.fw_fs_mkdir(&fs.names, "/books"));
@@ -206,7 +206,7 @@ fn checkStreamRoundtrip(fs: *const c.FwFs) !void {
     try expectFile(fs, "/books/a.bin", &whole);
     var stat: c.FwFsStat = .{};
     try std.testing.expectEqual(c.ok, c.fw_fs_stat(&fs.names, "/books/a.bin", &stat));
-    try std.testing.expect(stat.exists and stat.type == c.fw_fs_node_file and stat.size_bytes == whole.len);
+    try std.testing.expect(stat.exists and stat.node_type == c.fw_fs_node_file and stat.size_bytes == whole.len);
     try checkTimestamp(fs.caps.flags, c.fw_fs_cap_created_time, &stat.created);
     try checkTimestamp(fs.caps.flags, c.fw_fs_cap_modified_time, &stat.modified);
     try checkTimestamp(fs.caps.flags, c.fw_fs_cap_accessed_time, &stat.accessed);

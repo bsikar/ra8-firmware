@@ -4,7 +4,7 @@
 //! Unit tests for `lx_fs_backend`.
 
 const std = @import("std");
-const c = @import("special_host_api");
+const c = @import("storage_special_helpers.zig");
 
 const lxfsbe_sector_bytes: u32 = 512;
 const lxfsbe_erased_byte: u8 = 0xFF;
