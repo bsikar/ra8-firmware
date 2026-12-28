@@ -20,29 +20,13 @@ pub const Pins = struct {
     cs: u16 = 0,
 };
 
-const Level = enum(u8) { low = 0, high = 1 };
+const level_low: u8 = 0;
+const level_high: u8 = 1;
 
 const SciSpiCfg = extern struct {
     bitrate_hz: u32,
     pclk_hz: u32,
     mode: u8,
-};
-
-const Transport = extern struct {
-    set_clock: *const fn (ctx: ?*anyopaque, hz: u32) callconv(.c) u16,
-    cs: *const fn (ctx: ?*anyopaque, asserted: bool) callconv(.c) u16,
-    xfer: *const fn (ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16,
-    ctx: ?*anyopaque,
-};
-
-const PinInterface = extern struct {
-    output_init: *const fn (ctx: ?*anyopaque, pin: u16, init_level: Level) callconv(.c) u16,
-    input_init: *const fn (ctx: ?*anyopaque, pin: u16, pull: u8) callconv(.c) u16,
-    write: *const fn (ctx: ?*anyopaque, pin: u16, level: Level) callconv(.c) u16,
-    read: *const fn (ctx: ?*anyopaque, pin: u16, out_level: ?*Level) callconv(.c) u16,
-    toggle: *const fn (ctx: ?*anyopaque, pin: u16) callconv(.c) u16,
-    release: *const fn (ctx: ?*anyopaque, pin: u16) callconv(.c) u16,
-    ctx: ?*anyopaque,
 };
 
 const FsBackend = extern struct {
@@ -62,8 +46,10 @@ var active_bus: BusCtx = .{};
 var active_backend: FsBackend = .{};
 
 const hal_abi = @import("ra8_hal").abi;
-const sdmmc_abi = @import("ra8_sdmmc_spi").abi;
+const sdmmc = @import("ra8_sdmmc_spi");
+const sdmmc_abi = sdmmc.abi;
 const fs_abi = @import("fw_fs").abi;
+const Transport = sdmmc.Transport;
 
 fn setClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
     if (builtin.is_test) return err.not_found else {
@@ -75,8 +61,8 @@ fn setClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
 fn chipSelect(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-        const pin_iface: *const PinInterface = @ptrCast(@alignCast(hal_abi.ra8_pin_interface_default()));
-        const level: Level = if (asserted) .low else .high;
+        const pin_iface = hal_abi.ra8_pin_interface_default();
+        const level: u8 = if (asserted) level_low else level_high;
         return pin_iface.write(pin_iface.ctx, bus.cs_pin, level);
     }
 }
@@ -95,8 +81,8 @@ pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
             const r = hal_abi.ra8_pfs_route_peripheral(pin, psel_sci, "sdfont");
             if (r != err.ok) return r;
         }
-        const pin_iface: *const PinInterface = @ptrCast(@alignCast(hal_abi.ra8_pin_interface_default()));
-        const cs_err = pin_iface.output_init(pin_iface.ctx, pins.cs, .high);
+        const pin_iface = hal_abi.ra8_pin_interface_default();
+        const cs_err = pin_iface.output_init(pin_iface.ctx, pins.cs, level_high);
         if (cs_err != err.ok) return cs_err;
 
         const spi_cfg: SciSpiCfg = .{

@@ -19,10 +19,10 @@ const err_null_ptr: u16 = 0x504;
 // Log sink: the real build links libs/core/fw_core; here the test
 // binary substitutes its own recorder at the same link-time seam.
 
-const log_fixture = @import("abi_fixture.zig");
+const log_fixture = @import("abi_fixture");
 
 comptime {
-    _ = @import("abi_fixture.zig");
+    _ = @import("abi_fixture");
 }
 
 fn lastLogIs(expected: []const u8) !void {

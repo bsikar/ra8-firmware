@@ -12,21 +12,21 @@ const CNorSimCtx = struct {
     flash: *sim.NorSim,
 };
 
-fn cNorRead(ctx: ?*anyopaque, off: u64, dst: [*]u8, len: u32) callconv(.c) i32 {
+fn cNorRead(ctx: ?*anyopaque, off: u64, dst: [*]u8, len: u32) i32 {
     const c: *CNorSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
     drv.read(off, dst[0..len]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
-fn cNorProg(ctx: ?*anyopaque, off: u64, src: [*]const u8, len: u32) callconv(.c) i32 {
+fn cNorProg(ctx: ?*anyopaque, off: u64, src: [*]const u8, len: u32) i32 {
     const c: *CNorSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
     drv.program(off, src[0..len]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
-fn cNorErase(ctx: ?*anyopaque, blk: u32) callconv(.c) i32 {
+fn cNorErase(ctx: ?*anyopaque, blk: u32) i32 {
     const c: *CNorSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
     drv.eraseBlock(blk) catch return @backingInt(c_abi.Status.driver_error);
@@ -37,21 +37,21 @@ const CNandSimCtx = struct {
     flash: *sim.NandSim,
 };
 
-fn cNandRead(ctx: ?*anyopaque, blk: u32, pg: u32, dst: [*]u8, dlen: u32, sp: [*]u8, slen: u32) callconv(.c) i32 {
+fn cNandRead(ctx: ?*anyopaque, blk: u32, pg: u32, dst: [*]u8, dlen: u32, sp: [*]u8, slen: u32) i32 {
     const c: *CNandSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
     drv.readPage(blk, pg, dst[0..dlen], sp[0..slen]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
-fn cNandProg(ctx: ?*anyopaque, blk: u32, pg: u32, src: [*]const u8, dlen: u32, sp: [*]const u8, slen: u32) callconv(.c) i32 {
+fn cNandProg(ctx: ?*anyopaque, blk: u32, pg: u32, src: [*]const u8, dlen: u32, sp: [*]const u8, slen: u32) i32 {
     const c: *CNandSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
     drv.programPage(blk, pg, src[0..dlen], sp[0..slen]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
-fn cNandErase(ctx: ?*anyopaque, blk: u32) callconv(.c) i32 {
+fn cNandErase(ctx: ?*anyopaque, blk: u32) i32 {
     const c: *CNandSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
     drv.eraseBlock(blk) catch return @backingInt(c_abi.Status.driver_error);

@@ -40,10 +40,15 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const test_jpeg_mod = b.createModule(.{
+        .root_source_file = b.path("tests/test_fw_jpeg.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const backends_module = b.createModule(.{
         .imports = &.{
             .{ .name = "fw_core", .module = core_mod },
-            .{ .name = "fw_jpeg", .module = jpeg_mod },
+            .{ .name = "fw_jpeg", .module = test_jpeg_mod },
             .{ .name = "fw_ov5640", .module = ov5640_mod },
         },
         .root_source_file = b.path("src/backends.zig"),
@@ -67,6 +72,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     backends_test_module.addImport("camera", backends_module);
+    backends_test_module.addImport("test_fw_jpeg", test_jpeg_mod);
     const backends_tests = b.addTest(.{ .root_module = backends_test_module });
 
     const test_step = b.step("test", "Run Zig fw_camera tests");

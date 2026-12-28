@@ -65,11 +65,11 @@ fn unmapDriverStatus(rc: i32) Error!void {
     return Error.DriverError;
 }
 
-pub const CNorDriver = extern struct {
+pub const CNorDriver = struct {
     ctx: ?*anyopaque = null,
-    read_fn: ?*const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) i32 = null,
-    program_fn: ?*const fn (?*anyopaque, u64, [*]const u8, u32) callconv(.c) i32 = null,
-    erase_block_fn: ?*const fn (?*anyopaque, u32) callconv(.c) i32 = null,
+    read_fn: ?*const fn (?*anyopaque, u64, [*]u8, u32) i32 = null,
+    program_fn: ?*const fn (?*anyopaque, u64, [*]const u8, u32) i32 = null,
+    erase_block_fn: ?*const fn (?*anyopaque, u32) i32 = null,
 };
 
 pub const CNorConfig = extern struct {
@@ -84,12 +84,12 @@ pub const CNorConfig = extern struct {
     cache_entries: u32 = 64,
 };
 
-pub const CNandDriver = extern struct {
+pub const CNandDriver = struct {
     ctx: ?*anyopaque = null,
-    read_page_fn: ?*const fn (?*anyopaque, u32, u32, [*]u8, u32, [*]u8, u32) callconv(.c) i32 = null,
-    program_page_fn: ?*const fn (?*anyopaque, u32, u32, [*]const u8, u32, [*]const u8, u32) callconv(.c) i32 = null,
-    erase_block_fn: ?*const fn (?*anyopaque, u32) callconv(.c) i32 = null,
-    mark_bad_block_fn: ?*const fn (?*anyopaque, u32) callconv(.c) i32 = null,
+    read_page_fn: ?*const fn (?*anyopaque, u32, u32, [*]u8, u32, [*]u8, u32) i32 = null,
+    program_page_fn: ?*const fn (?*anyopaque, u32, u32, [*]const u8, u32, [*]const u8, u32) i32 = null,
+    erase_block_fn: ?*const fn (?*anyopaque, u32) i32 = null,
+    mark_bad_block_fn: ?*const fn (?*anyopaque, u32) i32 = null,
 };
 
 pub const CNandConfig = extern struct {

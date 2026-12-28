@@ -7,27 +7,13 @@
 //! produced byte count into a generic JPEG frame view.
 
 const std = @import("std");
-const builtin = @import("builtin");
 pub const abi = @import("abi_types.zig");
 
 const core = abi.core;
 const err = abi.err;
 
-const test_jpeg_stub = struct {
-    extern fn fw_jpeg_sw_encode(
-        rgb_buf: ?[*]const u8,
-        width: u16,
-        height: u16,
-        quality: u8,
-        out_buf: ?[*]u8,
-        out_buf_len: u32,
-        out_len: ?*u32,
-    ) callconv(.c) u16;
-};
-
-/// Direct Zig call to `fw_jpeg` in production; `builtin.is_test` uses the
-/// recording fake exported by `tests/backends.zig`.
-const fw_jpeg_sw_encode = if (builtin.is_test) test_jpeg_stub.fw_jpeg_sw_encode else @import("fw_jpeg").abi.swEncode;
+/// Direct Zig call to `fw_jpeg` (or `tests/test_fw_jpeg.zig` in standalone unit tests).
+const fw_jpeg_sw_encode = @import("fw_jpeg").abi.swEncode;
 
 /// `fw_camera_codec_jpeg_sw_cfg_t`.
 pub const Cfg = extern struct {
