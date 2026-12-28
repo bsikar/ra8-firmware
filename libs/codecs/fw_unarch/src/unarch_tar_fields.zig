@@ -103,7 +103,7 @@ fn internal_base256(field: []const u8, out: *u64) u16 {
 }
 
 /// priv_unarch_tar_num: octal, or GNU base-256 when the marker bit is set.
-pub export fn priv_unarch_tar_num(field: ?[*]const u8, len: usize, out: ?*u64) callconv(.c) u16 {
+pub fn priv_unarch_tar_num(field: ?[*]const u8, len: usize, out: ?*u64) u16 {
     const f = field orelse return k_ra8_err_null_ptr;
     const o = out orelse return k_ra8_err_null_ptr;
     o.* = 0;
@@ -117,7 +117,7 @@ pub export fn priv_unarch_tar_num(field: ?[*]const u8, len: usize, out: ?*u64) c
 }
 
 /// priv_unarch_tar_block_zero: whether a whole 512-byte block is zero.
-pub export fn priv_unarch_tar_block_zero(block: ?[*]const u8) callconv(.c) bool {
+pub fn priv_unarch_tar_block_zero(block: ?[*]const u8) bool {
     const blk = block orelse return false;
     for (0..512) |i| {
         if (blk[i] != 0) {
@@ -129,7 +129,7 @@ pub export fn priv_unarch_tar_block_zero(block: ?[*]const u8) callconv(.c) bool 
 
 /// priv_unarch_tar_checksum_ok: signed-byte sum with the chksum field read
 /// as spaces, against the stored octal value.
-pub export fn priv_unarch_tar_checksum_ok(block: ?[*]const u8) callconv(.c) bool {
+pub fn priv_unarch_tar_checksum_ok(block: ?[*]const u8) bool {
     const blk = block orelse return false;
     var sum: u32 = 0;
     for (0..512) |i| {
@@ -144,7 +144,7 @@ pub export fn priv_unarch_tar_checksum_ok(block: ?[*]const u8) callconv(.c) bool
 }
 
 /// priv_unarch_tar_magic_ok: "ustar" at 257, then NUL or ' ' at 262.
-pub export fn priv_unarch_tar_magic_ok(block: ?[*]const u8) callconv(.c) bool {
+pub fn priv_unarch_tar_magic_ok(block: ?[*]const u8) bool {
     const blk = block orelse return false;
     const magic = "ustar";
     for (magic, 0..) |m, i| {
@@ -157,7 +157,7 @@ pub export fn priv_unarch_tar_magic_ok(block: ?[*]const u8) callconv(.c) bool {
 }
 
 /// priv_unarch_tar_classify: map a raw typeflag byte onto the walker's kinds.
-pub export fn priv_unarch_tar_classify(typeflag: u8) callconv(.c) u8 {
+pub fn priv_unarch_tar_classify(typeflag: u8) u8 {
     return switch (typeflag) {
         '0' => k_ra8_tar_type_file,
         0 => k_ra8_tar_type_file, // pre-POSIX regular-file flag
@@ -231,18 +231,16 @@ fn internal_pax_size_value(val: []const u8, out: *u64) u16 {
 fn internal_pax_apply(
     key: []const u8,
     val: []const u8,
-    name_buf: ?[*]u8,
-    name_cap: u16,
+    name_buf: []u8,
     name_len: *u16,
     have_path: *bool,
     size_ovr: *u64,
     have_size: *bool,
 ) u16 {
     if (std.mem.eql(u8, key, "path")) {
-        const want = if (val.len > name_cap) @as(usize, name_cap) else val.len;
+        const want = @min(val.len, name_buf.len);
         if (want > 0) {
-            const dst = name_buf orelse return k_ra8_err_null_ptr;
-            @memcpy(dst[0..want], val[0..want]);
+            @memcpy(name_buf[0..want], val[0..want]);
         }
         name_len.* = @intCast(want);
         have_path.* = true;
@@ -261,7 +259,7 @@ fn internal_pax_apply(
 /// priv_unarch_tar_pax_parse: walk length-prefixed `%d key=value\n` records
 /// with a fail-closed guard at every step. Outputs are caller-initialised
 /// (nothing is zeroed here).
-pub export fn priv_unarch_tar_pax_parse(
+pub fn priv_unarch_tar_pax_parse(
     data: ?[*]const u8,
     len: usize,
     name_buf: ?[*]u8,
@@ -270,7 +268,7 @@ pub export fn priv_unarch_tar_pax_parse(
     have_path: ?*bool,
     size_ovr: ?*u64,
     have_size: ?*bool,
-) callconv(.c) u16 {
+) u16 {
     const bytes = data orelse return k_ra8_err_null_ptr;
     const out_name_len = name_len orelse return k_ra8_err_null_ptr;
     const out_have_path = have_path orelse return k_ra8_err_null_ptr;
@@ -302,11 +300,11 @@ pub export fn priv_unarch_tar_pax_parse(
         if (key_len == kv.len) {
             return k_ra8_err_validation_failed; // no key/value delimiter
         }
+        const dst_slice: []u8 = if (name_cap == 0) &.{} else name_buf.?[0..name_cap];
         const aerr = internal_pax_apply(
             kv[0..key_len],
             kv[key_len + 1 ..],
-            name_buf,
-            name_cap,
+            dst_slice,
             out_name_len,
             out_have_path,
             out_size_ovr,

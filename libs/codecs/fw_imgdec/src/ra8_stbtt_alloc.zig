@@ -69,7 +69,7 @@ pub export fn ra8_stbtt_free(ptr: ?*anyopaque) callconv(.c) void {
 }
 
 /// Worst-case arena high-water mark observed since boot, in bytes.
-pub export fn ra8_stbtt_alloc_high_water() callconv(.c) usize {
+pub fn ra8_stbtt_alloc_high_water() usize {
     return scratch_mod.highWater(&s_scratch);
 }
 

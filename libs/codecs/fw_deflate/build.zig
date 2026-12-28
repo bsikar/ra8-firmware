@@ -122,24 +122,19 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&run_tests.step);
     }
 
-    const compat_mod = b.createModule(.{
+    const compat_archive_mod = b.createModule(.{
         .root_source_file = b.path("src/archive_api.zig"),
         .target = target,
         .optimize = optimize,
+        .link_libc = target.result.os.tag != .freestanding,
     });
-    compat_mod.addImport("fw_deflate", fw_deflate_mod);
-    if (target.result.os.tag != .freestanding) compat_mod.link_libc = true;
-    const compat_lib = b.addLibrary(.{
-        .name = "fw_deflate_archive_api_testlib",
-        .linkage = .static,
-        .root_module = compat_mod,
-    });
+    compat_archive_mod.addImport("fw_deflate", fw_deflate_mod);
     const compat_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/archive_api.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    compat_test_mod.linkLibrary(compat_lib);
+    compat_test_mod.addImport("archive_api", compat_archive_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_test_mod })).step);
 }

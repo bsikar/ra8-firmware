@@ -33,11 +33,14 @@ const Scratch = abi.Scratch;
 const fw_mem = @import("fw_mem");
 
 fn arenaRemaining(arena_ptr: ?*anyopaque, out: *u32) u16 {
-    return fw_mem.abi.fw_arena_remaining(arena_ptr, out);
+    const self: *const fw_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr orelse return Err.null_ptr));
+    out.* = fw_mem.arena.remaining(self);
+    return Err.ok;
 }
 
 fn arenaCarve(arena_ptr: ?*anyopaque, bytes: u32, alignment: u32, out: *?*anyopaque) u16 {
-    return fw_mem.abi.fw_arena_carve(arena_ptr, bytes, alignment, out);
+    const self: *fw_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr orelse return Err.null_ptr));
+    return fw_mem.arena.carve(self, bytes, alignment, out).code();
 }
 
 const ops = arena.Ops{ .remaining = arenaRemaining, .carve = arenaCarve };
@@ -55,7 +58,6 @@ comptime {
     _ = &arena_hooks.ra8_img_arena_realloc_sized;
     _ = &stbtt_alloc.ra8_stbtt_malloc;
     _ = &stbtt_alloc.ra8_stbtt_free;
-    _ = &stbtt_alloc.ra8_stbtt_alloc_high_water;
     _ = &stbtt_guard.ra8_stbtt_sfnt_dir_in_bounds;
 }
 

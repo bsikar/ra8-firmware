@@ -63,8 +63,8 @@ pub export fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, ou
 }
 
 /// Validate the caller's output geometry against the decoded dimensions.
-fn checkOutput(data: [*]const u8, size: usize, out_stride: usize, out_capacity: usize, w: *u32, h: *u32) u16 {
-    const info = fw_webp_get_info(data, size, w, h);
+fn checkOutput(data: []const u8, out_stride: usize, out_capacity: usize, w: *u32, h: *u32) u16 {
+    const info = fw_webp_get_info(data.ptr, data.len, w, h);
     if (info != ok) return info;
 
     if (out_stride > std.math.maxInt(i32)) {
@@ -112,7 +112,7 @@ pub export fn fw_webp_decode_rgba(
 
     var w: u32 = 0;
     var h: u32 = 0;
-    const validated = checkOutput(src, size, out_stride, out_capacity, &w, &h);
+    const validated = checkOutput(src[0..size], out_stride, out_capacity, &w, &h);
     if (validated != ok) return validated;
 
     arena.ra8_webp_arena_bind(slot);

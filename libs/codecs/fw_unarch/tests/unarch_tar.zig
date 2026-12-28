@@ -53,10 +53,10 @@ var s_arc_len: usize = 0;
 var s_out: [k_tt_out_cap]u8 = @splat(0);
 var s_name: [k_tt_name_cap]u8 = @splat(0);
 
-fn internalTbOctal(f: [*]u8, len: usize, v: u64) void {
-    @memset(f[0..len], 0);
+fn internalTbOctal(f: []u8, v: u64) void {
+    @memset(f, 0);
     var remaining = v;
-    var i: usize = len - 2;
+    var i: usize = f.len - 2;
     f[i + 1] = 0;
     while (true) {
         f[i] = @intCast('0' + (remaining % 8));
@@ -66,41 +66,40 @@ fn internalTbOctal(f: [*]u8, len: usize, v: u64) void {
     }
 }
 
-fn internal_tb_finish(block: [*]u8) void {
+fn internal_tb_finish(block: []u8) void {
     @memset(block[k_tt_off_chksum..][0..k_tt_len_chksum], ' ');
     var sum: u32 = 0;
-    for (0..k_tt_tar_block) |i| sum += block[i];
-    internalTbOctal(block + k_tt_off_chksum, k_tt_chksum_digits, sum);
+    for (block[0..k_tt_tar_block]) |b| sum += b;
+    internalTbOctal(block[k_tt_off_chksum..][0..k_tt_chksum_digits], sum);
     block[k_tt_off_chksum_pad] = ' ';
 }
 
-fn internalTbCopyCStr(dst: []u8, src: [*:0]const u8) void {
-    const s = std.mem.span(src);
-    const n = @min(s.len, dst.len);
-    @memcpy(dst[0..n], s[0..n]);
+fn internalTbCopySlice(dst: []u8, src: []const u8) void {
+    const n = @min(src.len, dst.len);
+    @memcpy(dst[0..n], src[0..n]);
 }
 
-fn internal_tb_header(block: [*]u8, name: [*:0]const u8, prefix: ?[*:0]const u8, typ: u8, dsize: u64) void {
+fn internal_tb_header(block: []u8, name: []const u8, prefix: ?[]const u8, typ: u8, dsize: u64) void {
     @memset(block[0..k_tt_tar_block], 0);
-    internalTbCopyCStr(block[k_tt_off_name..][0..k_tt_len_name], name);
-    internalTbOctal(block + k_tt_off_mode, k_tt_len_id, k_unarch_tar_tb_octal_0644);
-    internalTbOctal(block + k_tt_off_uid, k_tt_len_id, 0);
-    internalTbOctal(block + k_tt_off_gid, k_tt_len_id, 0);
-    internalTbOctal(block + k_tt_off_size, k_tt_len_size, dsize);
-    internalTbOctal(block + k_tt_off_mtime, k_tt_len_size, 0);
+    internalTbCopySlice(block[k_tt_off_name..][0..k_tt_len_name], name);
+    internalTbOctal(block[k_tt_off_mode..][0..k_tt_len_id], k_unarch_tar_tb_octal_0644);
+    internalTbOctal(block[k_tt_off_uid..][0..k_tt_len_id], 0);
+    internalTbOctal(block[k_tt_off_gid..][0..k_tt_len_id], 0);
+    internalTbOctal(block[k_tt_off_size..][0..k_tt_len_size], dsize);
+    internalTbOctal(block[k_tt_off_mtime..][0..k_tt_len_size], 0);
     block[k_tt_off_type] = typ;
     @memcpy(block[k_tt_off_magic..][0..5], "ustar");
     block[k_tt_off_magic_nul] = 0;
     @memcpy(block[k_tt_off_version..][0..2], "00");
     if (prefix) |pfx| {
-        internalTbCopyCStr(block[k_tt_off_prefix..][0..k_tt_len_prefix], pfx);
+        internalTbCopySlice(block[k_tt_off_prefix..][0..k_tt_len_prefix], pfx);
     }
     internal_tb_finish(block);
 }
 
-fn internal_tb_add(off: usize, name: [*:0]const u8, prefix: ?[*:0]const u8, typ: u8, data: ?[*]const u8, dsize: usize) usize {
+fn internal_tb_add(off: usize, name: []const u8, prefix: ?[]const u8, typ: u8, data: ?[*]const u8, dsize: usize) usize {
     var cursor = off;
-    internal_tb_header(s_arc[cursor..].ptr, name, prefix, typ, dsize);
+    internal_tb_header(s_arc[cursor..][0..k_tt_tar_block], name, prefix, typ, dsize);
     cursor += k_tt_tar_block;
     if (dsize > 0) {
         @memcpy(s_arc[cursor..][0..dsize], data.?[0..dsize]);

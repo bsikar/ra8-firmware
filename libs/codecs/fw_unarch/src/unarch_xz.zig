@@ -147,8 +147,7 @@ const UnwrapState = struct {
     read: unarch_read_fn,
     ctx: ?*anyopaque,
     size: u64,
-    out: [*]u8,
-    out_cap: usize,
+    out: []u8,
     in_off: u64 = 0,
     total_out: usize = 0,
     xs: UnarchXzStream = .{},
@@ -169,19 +168,19 @@ fn unwrapPass(st: *UnwrapState, end: *bool) u16 {
         if (got == 0) return k_ra8_err_validation_failed;
         want = got;
     }
-    const space = st.out_cap - st.total_out;
+    const space = st.out.len - st.total_out;
     const owin = @min(space, k_xz_out_window);
     var used: usize = 0;
     var produced: usize = 0;
-    const rerr = unarch_xz_stream_run(&st.xs, &st.chunk, want, &used, st.out + st.total_out, owin, &produced, end);
+    const rerr = unarch_xz_stream_run(&st.xs, &st.chunk, want, &used, st.out[st.total_out..].ptr, owin, &produced, end);
     st.in_off += used;
     st.total_out += produced;
     if (rerr != k_ra8_ok) {
-        if (rerr == k_ra8_err_validation_failed and st.total_out == st.out_cap) return k_ra8_err_no_mem;
+        if (rerr == k_ra8_err_validation_failed and st.total_out == st.out.len) return k_ra8_err_no_mem;
         return rerr;
     }
     if (!end.* and used == 0 and produced == 0) {
-        if (st.total_out == st.out_cap) return k_ra8_err_no_mem;
+        if (st.total_out == st.out.len) return k_ra8_err_no_mem;
         return k_ra8_err_validation_failed;
     }
     const oerr = fw_core.decomp.budgetChargeOutput(&st.budget, st.in_off, @intCast(produced));
@@ -203,7 +202,7 @@ pub export fn unarch_xz_unwrap(
     if (read == null or out == null or scratch == null or out_len == null) return k_ra8_err_null_ptr;
     out_len.?.* = 0;
     if (size == 0 or out_cap == 0) return k_ra8_err_invalid_size;
-    var st = UnwrapState{ .read = read.?, .ctx = ctx, .size = size, .out = out.?, .out_cap = out_cap };
+    var st = UnwrapState{ .read = read.?, .ctx = ctx, .size = size, .out = out.?[0..out_cap] };
     const berr = fw_core.decomp.budgetInit(&st.budget, limits);
     if (berr != 0) {
         return @intCast(berr);
@@ -232,34 +231,20 @@ const testing = std.testing;
 // `ra8_gen unarch-xz-fixture`) so the container work runs end to
 // end against fw_core's decompression budget seam.
 
-const fx = struct {
-    extern fn unarch_xz_fx_crc64_4k(len: *usize) ?[*]const u8;
-    extern fn unarch_xz_fx_crc32(len: *usize) ?[*]const u8;
-    extern fn unarch_xz_fx_sha256(len: *usize) ?[*]const u8;
-    extern fn unarch_xz_fx_bigdict(len: *usize) ?[*]const u8;
-    extern fn unarch_xz_fx_bomb_1m(len: *usize) ?[*]const u8;
+const fx = @import("unarch_xz_fixture");
 
-    fn get(comptime f: fn (*usize) callconv(.c) ?[*]const u8) []const u8 {
-        var len: usize = 0;
-        return f(&len).?[0..len];
-    }
-};
-
-/// The flat-memory read seam: serves [0, len) of one backing buffer.
-const Mem = struct { base: [*]const u8, len: usize };
+/// The flat-memory read seam: serves [0, data.len) of one backing buffer.
+const Mem = struct { data: []const u8 };
 
 fn memRead(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {
     const m: *Mem = @ptrCast(@alignCast(ctx.?));
     const off: usize = @intCast(offset);
-    if (off >= m.len) {
+    if (off >= m.data.len) {
         return 0;
     }
-    const n = @min(m.len - off, len);
+    const n = @min(m.data.len - off, len);
     const dst: [*]u8 = @ptrCast(buf.?);
-    var i: usize = 0;
-    while (i < n) : (i += 1) {
-        dst[i] = m.base[off + i];
-    }
+    @memcpy(dst[0..n], m.data[off..][0..n]);
     return n;
 }
 
@@ -281,21 +266,21 @@ var s_mut: [4156 + 8]u8 = undefined;
 
 fn unwrapMem(data: []const u8, limits: ?*const Limits, out: []u8) u16 {
     var got: usize = 0;
-    var mem = Mem{ .base = data.ptr, .len = data.len };
+    var mem = Mem{ .data = data };
     return unarch_xz_unwrap(memRead, &mem, data.len, out.ptr, out.len, &s_scratch, s_scratch.len, limits, &got);
 }
 
 test "magic probe" {
-    const crc32 = fx.get(fx.unarch_xz_fx_crc32);
+    const crc32 = fx.crc32;
     try std.testing.expect(unarch_xz_magic(crc32.ptr, crc32.len));
     try std.testing.expect(!unarch_xz_magic(crc32.ptr, 5)); // too short
     try std.testing.expect(!unarch_xz_magic(null, 6));
 }
 
 test "unwrap crc64 4k matches the LCG payload" {
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     var got: usize = 0;
-    var mem = Mem{ .base = data.ptr, .len = data.len };
+    var mem = Mem{ .data = data };
     const err = unarch_xz_unwrap(memRead, &mem, data.len, &s_arena, s_arena.len, &s_scratch, s_scratch.len, null, &got);
     try std.testing.expectEqual(@as(u16, k_ra8_ok), err);
     try std.testing.expectEqual(@as(usize, 4096), got);
@@ -304,10 +289,10 @@ test "unwrap crc64 4k matches the LCG payload" {
 }
 
 test "unwrap crc32 matches the repeated-text payload" {
-    const data = fx.get(fx.unarch_xz_fx_crc32);
+    const data = fx.crc32;
     const line = "hello xz stream, bounded and fail-closed\n";
     var got: usize = 0;
-    var mem = Mem{ .base = data.ptr, .len = data.len };
+    var mem = Mem{ .data = data };
     const err = unarch_xz_unwrap(memRead, &mem, data.len, &s_arena, s_arena.len, &s_scratch, s_scratch.len, null, &got);
     try std.testing.expectEqual(@as(u16, k_ra8_ok), err);
     try std.testing.expectEqual(@as(usize, line.len * 8), got);
@@ -317,7 +302,7 @@ test "unwrap crc32 matches the repeated-text payload" {
 }
 
 test "corrupt mid-stream byte rejects fail-closed" {
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     @memcpy(s_mut[0..data.len], data);
     s_mut[data.len / 2] ^= 0xFF;
     const err = unwrapMem(s_mut[0..data.len], null, &s_arena);
@@ -325,13 +310,13 @@ test "corrupt mid-stream byte rejects fail-closed" {
 }
 
 test "truncated backing rejects fail-closed" {
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     const err = unwrapMem(data[0 .. data.len - 8], null, &s_arena);
     try std.testing.expectEqual(@as(u16, k_ra8_err_validation_failed), err);
 }
 
 test "trailing bytes after the footer reject" {
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     @memcpy(s_mut[0..data.len], data);
     @memset(s_mut[data.len..][0..4], 0xA5);
     const err = unwrapMem(s_mut[0 .. data.len + 4], null, &s_arena);
@@ -339,39 +324,39 @@ test "trailing bytes after the footer reject" {
 }
 
 test "sha256 check type is unsupported" {
-    const data = fx.get(fx.unarch_xz_fx_sha256);
+    const data = fx.sha256;
     const err = unwrapMem(data, null, &s_arena);
     try std.testing.expectEqual(@as(u16, k_ra8_err_not_supported), err);
 }
 
 test "declared dictionary over the scratch budget is no_mem" {
-    const data = fx.get(fx.unarch_xz_fx_bigdict);
+    const data = fx.bigdict;
     const err = unwrapMem(data, null, &s_arena);
     try std.testing.expectEqual(@as(u16, k_ra8_err_no_mem), err);
 }
 
 test "zeros bomb breaches the default ratio bound" {
-    const data = fx.get(fx.unarch_xz_fx_bomb_1m);
+    const data = fx.bomb_1m;
     const err = unwrapMem(data, null, &s_arena);
     try std.testing.expectEqual(@as(u16, 0x506), err); // decomp_ratio
 }
 
 test "tight output cap fires the output bound" {
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     const lim = Limits{ .max_output_bytes = 1024, .max_ratio = 1024, .ratio_grace_bytes = 4096, .max_entries = 1 << 16, .max_iterations = 1 << 20, .max_depth = 8 };
     const err = unwrapMem(data, &lim, &s_arena);
     try std.testing.expectEqual(@as(u16, 0x505), err); // decomp_output_cap
 }
 
 test "tight iteration budget fires the iteration bound" {
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     const lim = Limits{ .max_output_bytes = 1 << 30, .max_ratio = 1024, .ratio_grace_bytes = 4096, .max_entries = 1 << 16, .max_iterations = 2, .max_depth = 8 };
     const err = unwrapMem(data, &lim, &s_arena);
     try std.testing.expectEqual(@as(u16, 0x509), err); // decomp_iterations
 }
 
 test "undersized arena is no_mem" {
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     var small: [1024]u8 align(8) = undefined;
     const err = unwrapMem(data, null, &small);
     try std.testing.expectEqual(@as(u16, k_ra8_err_no_mem), err);
@@ -385,7 +370,7 @@ test "session begin/run/end happy path and guards" {
     try std.testing.expectEqual(@as(u16, k_ra8_err_null_ptr), unarch_xz_stream_begin(&xs, null, s_scratch.len));
     try std.testing.expectEqual(@as(u16, k_ra8_err_invalid_size), unarch_xz_stream_begin(&xs, &s_scratch, k_unarch_xz_state_reserve));
     // Begin, run the whole 4k fixture to the end, end, re-begin.
-    const data = fx.get(fx.unarch_xz_fx_crc64_4k);
+    const data = fx.crc64_4k;
     try std.testing.expectEqual(@as(u16, k_ra8_ok), unarch_xz_stream_begin(&xs, &s_scratch, s_scratch.len));
     var used: usize = 0;
     var produced: usize = 0;

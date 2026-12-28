@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! First-party C ABI implementation of core miniz primitives (`fw_deflate_crc32`,
-//! `fw_deflate_adler32`, `tinfl_*`, `tdefl_*`, `fw_deflate_compress*`) backed entirely by
+//! `tinfl_*`, `tdefl_*`) backed entirely by
 //! `fw_deflate` with zero upstream third-party C code (RA8FW-1605).
 
 const std = @import("std");
@@ -105,22 +105,11 @@ pub export fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void {
 
 // ---- Checksums -------------------------------------------------------------
 
-pub export fn fw_deflate_adler32(adler: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong {
-    const p = ptr orelse return 1;
-    var acc = Adler32{
-        .s1 = @truncate(adler & 0xFFFF),
-        .s2 = @truncate((adler >> 16) & 0xFFFF),
-    };
-    if (acc.s1 == 0 and acc.s2 == 0) acc = Adler32.init();
-    acc.update(p[0..buf_len]);
-    return @intCast(acc.final());
-}
-
-pub export fn fw_deflate_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong {
+pub export fn fw_deflate_crc32(crc: u32, ptr: ?[*]const u8, buf_len: usize) callconv(.c) u32 {
     const p = ptr orelse return 0;
-    var acc = Crc32{ .state = @as(u32, @truncate(crc)) ^ 0xFFFF_FFFF };
+    var acc = Crc32{ .state = crc ^ 0xFFFF_FFFF };
     acc.update(p[0..buf_len]);
-    return @intCast(acc.final());
+    return acc.final();
 }
 
 // ---- tinfl -----------------------------------------------------------------
@@ -487,14 +476,14 @@ pub export fn fw_deflate_buffer(
     return TDEFL_STATUS_OKAY;
 }
 
-pub export fn fw_deflate_step(
+pub fn fw_deflate_step(
     d: ?*anyopaque,
     in_buf: ?*const anyopaque,
     in_buf_size: ?*usize,
     out_buf: ?*anyopaque,
     out_buf_size: ?*usize,
     flush: TdeflFlush,
-) callconv(.c) TdeflStatus {
+) TdeflStatus {
     const raw = d orelse return TDEFL_STATUS_BAD_PARAM;
     const c = alignedMut(CompatDeflater, raw) orelse return TDEFL_STATUS_BAD_PARAM;
     const in_sz_ptr = in_buf_size orelse return TDEFL_STATUS_BAD_PARAM;
@@ -608,55 +597,27 @@ pub export fn fw_deflate_mem(
     return d.compress(src_ptr[0..src_buf_len], out_ptr[0..out_buf_len], opts) catch 0;
 }
 
-pub export fn fw_deflate_zip_flags(
-    level: i32,
-    window_bits: i32,
-    strategy: i32,
-) callconv(.c) u32 {
-    _ = strategy;
-    const opts = optsFromLevel(level);
-    var flags: i32 = switch (opts.level) {
-        .store => 0,
-        .fast => 8,
-        .default => 128,
-        .best => 512,
-    };
-    if (window_bits > 0) flags |= TDEFL_WRITE_ZLIB_HEADER;
-    return @intCast(flags);
-}
+pub const CompressError = error{
+    InvalidParam,
+    OutOfMemory,
+    OutputTooSmall,
+};
 
-pub export fn fw_deflate_compress2(
-    dest: ?[*]u8,
-    dest_len: ?*c_ulong,
-    source: ?[*]const u8,
-    source_len: c_ulong,
-    level: i32,
-) callconv(.c) i32 {
-    const d_ptr = dest orelse return MZ_PARAM_ERROR;
-    const dlen_ptr = dest_len orelse return MZ_PARAM_ERROR;
-    const s_ptr = source orelse if (source_len == 0) @as([*]const u8, &.{}) else return MZ_PARAM_ERROR;
-    if (level < -1 or level > 10) return MZ_PARAM_ERROR;
+fn compressWithLevel(dest: []u8, source: []const u8, level: i32) CompressError!usize {
+    if (level < -1 or level > 10) return error.InvalidParam;
 
-    const raw_d = hostMalloc(@sizeOf(Deflater)) orelse return MZ_MEM_ERROR;
+    const raw_d = hostMalloc(@sizeOf(Deflater)) orelse return error.OutOfMemory;
     defer hostFree(raw_d);
-    const d = alignedMut(Deflater, raw_d) orelse return MZ_MEM_ERROR;
+    const d = alignedMut(Deflater, raw_d) orelse return error.OutOfMemory;
     const opts = optsFromLevel(level);
     d.initInPlace(opts);
 
-    const out_cap: usize = @intCast(dlen_ptr.*);
-    const written = fw_deflate.wrappers.zlibCompressWith(d, s_ptr[0..@intCast(source_len)], d_ptr[0..out_cap], opts) catch |err| switch (err) {
-        error.OutputTooSmall => return MZ_BUF_ERROR,
-        else => return MZ_MEM_ERROR,
+    return fw_deflate.wrappers.zlibCompressWith(d, source, dest, opts) catch |err| switch (err) {
+        error.OutputTooSmall => error.OutputTooSmall,
+        else => error.OutOfMemory,
     };
-    dlen_ptr.* = @intCast(written);
-    return MZ_OK;
 }
 
-pub export fn fw_deflate_compress(
-    dest: ?[*]u8,
-    dest_len: ?*c_ulong,
-    source: ?[*]const u8,
-    source_len: c_ulong,
-) callconv(.c) i32 {
-    return fw_deflate_compress2(dest, dest_len, source, source_len, 6);
+pub fn compress(dest: []u8, source: []const u8) CompressError!usize {
+    return compressWithLevel(dest, source, 6);
 }

@@ -14,14 +14,14 @@ const std = @import("std");
 
 /// Flat-memory view descriptor (`extern` for stable C-ABI layout).
 pub const UnarchMem = extern struct {
-    base: ?[*]const u8,
-    len: usize,
+    base: ?[*]const u8 = null,
+    len: usize = 0,
 };
 
 /// Serves `[offset, offset + len)` clamped
 /// to the view's bounds by plain copy; reads at or past the end return 0
 /// (EOF), as does a NULL context, view base, or destination.
-pub export fn unarch_mem_read(
+pub fn unarch_mem_read(
     ctx: ?*const anyopaque,
     offset: u64,
     buf: ?*anyopaque,

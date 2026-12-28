@@ -64,7 +64,7 @@ extern fn fw_inflate_step(
     out_buf_size: ?*usize,
     decomp_flags: u32,
 ) callconv(.c) i32;
-pub extern fn fw_deflate_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_crc32(crc: u32, ptr: ?[*]const u8, buf_len: usize) callconv(.c) u32;
 
 const k_tinfl_status_done: i32 = 0;
 const k_tinfl_status_needs_more_input: i32 = 1;
@@ -112,7 +112,7 @@ const GzSrc = struct {
             return k_ra8_err_validation_failed; // backing truncated
         }
         if (s.track_crc) {
-            s.crc = @truncate(fw_deflate_crc32(s.crc, dst.ptr, dst.len));
+            s.crc = fw_deflate_crc32(s.crc, dst.ptr, dst.len);
         }
         s.pos += dst.len;
         return k_ra8_ok;
@@ -206,8 +206,7 @@ fn parseHeader(s: *GzSrc) u16 {
 /// Loop-carried state of the windowed DEFLATE inflation.
 const GzInflate = struct {
     src: *GzSrc,
-    out: [*]u8,
-    out_cap: usize,
+    out: []u8,
     total: usize = 0,
     crc: u32 = 0,
     budget: Budget = .{},
@@ -238,7 +237,7 @@ fn inflatePass(st: *GzInflate) u16 {
     }
     const more_input = st.src.pos < st.src.size;
     var in_bytes: usize = st.win_len - st.win_ofs;
-    const space = st.out_cap - st.total;
+    const space = st.out.len - st.total;
     var out_bytes: usize = @min(space, k_gz_out_window);
     var flags: u32 = k_tinfl_flag_non_wrapping;
     if (more_input) {
@@ -248,14 +247,14 @@ fn inflatePass(st: *GzInflate) u16 {
         &s_gz_inflator,
         st.win[st.win_ofs..].ptr,
         &in_bytes,
-        st.out,
-        st.out + st.total,
+        st.out.ptr,
+        st.out[st.total..].ptr,
         &out_bytes,
         flags,
     );
     st.win_ofs += in_bytes;
     if (out_bytes != 0) {
-        st.crc = @truncate(fw_deflate_crc32(st.crc, st.out + st.total, out_bytes));
+        st.crc = fw_deflate_crc32(st.crc, st.out[st.total..].ptr, out_bytes);
     }
     st.total += out_bytes;
     const oerr = fw_core.decomp.budgetChargeOutput(&st.budget, st.src.pos, out_bytes);
@@ -270,7 +269,7 @@ fn inflatePass(st: *GzInflate) u16 {
         return k_ra8_ok; // the next pass refills
     }
     if (ts == k_tinfl_status_has_more_output) {
-        if (st.total == st.out_cap) {
+        if (st.total == st.out.len) {
             return k_ra8_err_no_mem; // arena full with the stream open
         }
         return k_ra8_ok;
@@ -305,7 +304,7 @@ fn verifyTrailer(st: *const GzInflate) u16 {
 }
 
 /// unarch_gzip_magic: whether the bytes begin a gzip member.
-pub export fn unarch_gzip_magic(sig: ?[*]const u8, sig_len: usize) callconv(.c) bool {
+pub fn unarch_gzip_magic(sig: ?[*]const u8, sig_len: usize) bool {
     if (sig == null or sig_len < k_gz_sig_len) {
         return false;
     }
@@ -313,7 +312,7 @@ pub export fn unarch_gzip_magic(sig: ?[*]const u8, sig_len: usize) callconv(.c) 
 }
 
 /// unarch_gzip_unwrap: decode one whole gzip member into the caller arena.
-pub export fn unarch_gzip_unwrap(
+pub fn unarch_gzip_unwrap(
     read: ?unarch_read_fn,
     ctx: ?*anyopaque,
     size: u64,
@@ -321,7 +320,7 @@ pub export fn unarch_gzip_unwrap(
     out_cap: usize,
     limits: ?*const Limits,
     out_len: ?*usize,
-) callconv(.c) u16 {
+) u16 {
     if (read == null or out == null or out_len == null) {
         return k_ra8_err_null_ptr;
     }
@@ -334,7 +333,7 @@ pub export fn unarch_gzip_unwrap(
     if (herr != k_ra8_ok) {
         return herr;
     }
-    var st = GzInflate{ .src = &src, .out = out.?, .out_cap = out_cap };
+    var st = GzInflate{ .src = &src, .out = out.?[0..out_cap] };
     const berr = fw_core.decomp.budgetInit(&st.budget, limits);
     if (berr != 0) {
         return @intCast(berr);
@@ -405,7 +404,7 @@ fn buildGzip(payload: []const u8, flg: u8, extra: []const u8, name: []const u8, 
         n += 1;
     }
     if ((flg & k_gz_flg_fhcrc) != 0) {
-        var crc: u32 = @truncate(fw_deflate_crc32(0, mb[0..n].ptr, n));
+        var crc: u32 = fw_deflate_crc32(0, mb[0..n].ptr, n);
         if (opts.corrupt_fhcrc) {
             crc ^= 1;
         }
@@ -421,7 +420,7 @@ fn buildGzip(payload: []const u8, flg: u8, extra: []const u8, name: []const u8, 
     n += 5;
     @memcpy(mb[n..][0..payload.len], payload);
     n += payload.len;
-    var tcrc: u32 = @truncate(fw_deflate_crc32(0, payload.ptr, payload.len));
+    var tcrc: u32 = fw_deflate_crc32(0, payload.ptr, payload.len);
     if (opts.corrupt_trailer_crc) {
         tcrc ^= 1;
     }

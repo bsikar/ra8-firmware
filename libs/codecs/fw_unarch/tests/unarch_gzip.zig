@@ -9,9 +9,9 @@ const fw_core = @import("fw_core");
 const unarch = @import("fw_unarch");
 const ua = unarch.c_abi;
 
-const MZ_CRC32_INIT: c_ulong = 0;
+const MZ_CRC32_INIT: u32 = 0;
 const TDEFL_DEFAULT_MAX_PROBES: i32 = 128;
-extern fn fw_deflate_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_crc32(crc: u32, ptr: ?[*]const u8, buf_len: usize) callconv(.c) u32;
 extern fn fw_deflate_mem(pOut_buf: ?*anyopaque, out_buf_len: usize, pSrc_buf: ?*const anyopaque, src_buf_len: usize, flags: i32) callconv(.c) usize;
 
 const k_tg_off_extra: usize = 10;
@@ -72,7 +72,7 @@ fn tgAppendOptionalFields(flg: u8, offset: *usize) !void {
         off += 8;
     }
     if ((flg & 0x02) != 0) {
-        const hc: u32 = @as(u32, @truncate(fw_deflate_crc32(MZ_CRC32_INIT, &s_member, off))) & 0xFFFF;
+        const hc: u32 = fw_deflate_crc32(MZ_CRC32_INIT, &s_member, off) & 0xFFFF;
         s_member[off] = @truncate(hc & k_t_byte_mask);
         off += 1;
         s_member[off] = @truncate((hc >> 8) & k_t_byte_mask);
@@ -103,11 +103,11 @@ fn tgBuild(payload: []const u8, flg: u8) !usize {
     );
     try testing.expect(comp > 0);
     off += comp;
-    const crc: u32 = @truncate(fw_deflate_crc32(
+    const crc: u32 = fw_deflate_crc32(
         MZ_CRC32_INIT,
         if (payload.len == 0) &s_payload else payload.ptr,
         payload.len,
-    ));
+    );
     const n32: u32 = @truncate(payload.len);
     for (0..4) |i| {
         const shift: u5 = @intCast(8 * i);

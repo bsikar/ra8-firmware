@@ -178,7 +178,7 @@ const vtable: Iface = .{
 };
 
 /// Bind the first-party Zig PNG/JPEG/BMP decoder into an `fw_imgdec_t` handle.
-pub export fn fw_imgdec_bind(out: ?*Handle, scratch: ?*Scratch) callconv(.c) u16 {
+pub fn fw_imgdec_bind(out: ?*Handle, scratch: ?*Scratch) u16 {
     const handle = out orelse return Err.null_ptr;
     const buf = scratch orelse return Err.null_ptr;
     if (buf.base == null or buf.cap == 0) return Err.invalid_arg;
