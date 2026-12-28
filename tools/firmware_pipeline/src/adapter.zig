@@ -17,11 +17,11 @@ fn xor8(data: []const u8) u8 {
 }
 
 pub export fn firmware_pipeline_analyze(
-    config: ?*const c.firmware_pipeline_config_t,
+    config: ?*const c.Config,
     data: ?[*]const u8,
     size: usize,
-    out_result: ?*c.firmware_pipeline_result_t,
-) callconv(.c) c.firmware_pipeline_status_t {
+    out_result: ?*c.Result,
+) callconv(.c) c.Status {
     const cfg = config orelse return c.k_firmware_pipeline_invalid_argument;
     const raw = data orelse return c.k_firmware_pipeline_invalid_argument;
     const dst = out_result orelse return c.k_firmware_pipeline_invalid_argument;
@@ -33,7 +33,7 @@ pub export fn firmware_pipeline_analyze(
     const image = raw[0..size];
     const summary = provider.analyze(image) orelse return c.k_firmware_pipeline_empty_image;
 
-    var combined = std.mem.zeroes(c.firmware_pipeline_result_t);
+    var combined = std.mem.zeroes(c.Result);
     combined.byte_count = summary.byte_count;
     combined.zero_count = summary.zero_count;
     combined.erased_count = summary.erased_count;

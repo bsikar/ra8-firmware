@@ -31,10 +31,10 @@ extern fn fw_glyph_atlas_stats(
     out_misses: ?*u32,
     out_evictions: ?*u32,
 ) callconv(.c) u16;
-extern fn ra8_io_stream_putc(s: ?*ra8_posix.ra8_io_stream_t, ch: u8) callconv(.c) u16;
-extern fn ra8_io_stream_puts(s: ?*ra8_posix.ra8_io_stream_t, str: ?[*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_stream_put_u32(s: ?*ra8_posix.ra8_io_stream_t, value: u32) callconv(.c) u16;
-extern fn ra8_io_stream_put_u64(s: ?*ra8_posix.ra8_io_stream_t, value: u64) callconv(.c) u16;
+extern fn ra8_io_stream_putc(s: ?*ra8_posix.IoStream, ch: u8) callconv(.c) u16;
+extern fn ra8_io_stream_puts(s: ?*ra8_posix.IoStream, str: ?[*:0]const u8) callconv(.c) u16;
+extern fn ra8_io_stream_put_u32(s: ?*ra8_posix.IoStream, value: u32) callconv(.c) u16;
+extern fn ra8_io_stream_put_u64(s: ?*ra8_posix.IoStream, value: u64) callconv(.c) u16;
 
 const k_gb_pages: u32 = 200;
 const k_gb_page_glyphs: u32 = 1800;
@@ -77,14 +77,14 @@ const GbWorkspace = struct {
 };
 
 var s_gb_workspace: GbWorkspace = .{};
-var s_gb_host: ra8_posix.ra8_host_t = .{};
+var s_gb_host: ra8_posix.Host = .{};
 
 fn logByte(context: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ra8_io_stream_putc(@ptrCast(@alignCast(context)), byte);
 }
 
-fn outputInit() err_mod.ra8_err_t {
-    var cfg: ra8_posix.ra8_host_cfg_t = .{ .bind_streams = true };
+fn outputInit() err_mod.Err {
+    var cfg: ra8_posix.HostCfg = .{ .bind_streams = true };
     const err = ra8_posix.abi.ra8_host_open(&s_gb_host, &cfg);
     if (err == err_mod.k_ra8_ok) {
         ra8_log_init();
@@ -137,7 +137,7 @@ fn gbRender(
     cell_bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) err_mod.ra8_err_t {
+) callconv(.c) err_mod.Err {
     _ = ctx;
     _ = key;
     if (cell_bytes > 0) {
@@ -148,7 +148,7 @@ fn gbRender(
     return err_mod.k_ra8_ok;
 }
 
-fn submitAccess(atlas: *fw_mem.Atlas, rng: *u64) err_mod.ra8_err_t {
+fn submitAccess(atlas: *fw_mem.Atlas, rng: *u64) err_mod.Err {
     const heading = gbBelow(rng, k_gb_pct_base) < k_gb_heading_pct;
     var key = fw_mem.glyph_atlas.Key{
         .glyph_id = gbPickCodepoint(rng),
@@ -165,7 +165,7 @@ fn submitAccess(atlas: *fw_mem.Atlas, rng: *u64) err_mod.ra8_err_t {
     return err;
 }
 
-fn replayPageGlyphs(atlas: *fw_mem.Atlas, page_rng: *u64) err_mod.ra8_err_t {
+fn replayPageGlyphs(atlas: *fw_mem.Atlas, page_rng: *u64) err_mod.Err {
     for (0..k_gb_page_glyphs) |_| {
         const err = submitAccess(atlas, page_rng);
         if (err != err_mod.k_ra8_ok) return err;
@@ -173,7 +173,7 @@ fn replayPageGlyphs(atlas: *fw_mem.Atlas, page_rng: *u64) err_mod.ra8_err_t {
     return err_mod.k_ra8_ok;
 }
 
-fn replayWorkload(atlas: *fw_mem.Atlas) err_mod.ra8_err_t {
+fn replayWorkload(atlas: *fw_mem.Atlas) err_mod.Err {
     var session_rng: u64 = k_gb_seed;
     for (0..k_gb_pages) |_| {
         const page_start = session_rng;
@@ -189,7 +189,7 @@ fn replayWorkload(atlas: *fw_mem.Atlas) err_mod.ra8_err_t {
     return err_mod.k_ra8_ok;
 }
 
-fn runBudget(budget: u32, out_hits: *u32, out_rasters: *u32) err_mod.ra8_err_t {
+fn runBudget(budget: u32, out_hits: *u32, out_rasters: *u32) err_mod.Err {
     @memset(std.mem.asBytes(&s_gb_workspace), 0);
     const cfg = fw_mem.glyph_atlas.Cfg{
         .cell_mem = &s_gb_workspace.cells,
@@ -210,7 +210,7 @@ fn runBudget(budget: u32, out_hits: *u32, out_rasters: *u32) err_mod.ra8_err_t {
     return err;
 }
 
-fn putPaddedU64(stream: ?*ra8_posix.ra8_io_stream_t, value: u64, width: u32) err_mod.ra8_err_t {
+fn putPaddedU64(stream: ?*ra8_posix.IoStream, value: u64, width: u32) err_mod.Err {
     var digits: u32 = 1;
     var copy = value;
     while (copy >= k_gb_dec_radix) : (copy /= k_gb_dec_radix) {
@@ -224,7 +224,7 @@ fn putPaddedU64(stream: ?*ra8_posix.ra8_io_stream_t, value: u64, width: u32) err
     return ra8_io_stream_put_u64(stream, value);
 }
 
-fn reportHeader() err_mod.ra8_err_t {
+fn reportHeader() err_mod.Err {
     var err = ra8_io_stream_puts(s_gb_host.output, "# Glyph-cache budget sweep\n\nWorkload: ");
     if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u32(s_gb_host.output, k_gb_pages);
     if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " pages x ");
@@ -251,7 +251,7 @@ fn reportHeader() err_mod.ra8_err_t {
     return err;
 }
 
-fn reportRow(budget: u32, hits: u32, rasters: u32) err_mod.ra8_err_t {
+fn reportRow(budget: u32, hits: u32, rasters: u32) err_mod.Err {
     const scaled = ((@as(u64, hits) * k_gb_pct_base * k_gb_decimal_scale) + (k_gb_access_total / 2)) / k_gb_access_total;
     const whole = scaled / k_gb_decimal_scale;
     const fraction: u32 = @truncate(scaled % k_gb_decimal_scale);
@@ -270,7 +270,7 @@ fn reportRow(budget: u32, hits: u32, rasters: u32) err_mod.ra8_err_t {
     return err;
 }
 
-fn runReport() err_mod.ra8_err_t {
+fn runReport() err_mod.Err {
     var err = reportHeader();
     for (s_gb_budgets) |budget| {
         if (err != err_mod.k_ra8_ok) break;

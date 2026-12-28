@@ -6,75 +6,98 @@
 const std = @import("std");
 pub const types = @import("io_types.zig");
 
-pub const firmware_pipeline_io_status_t = types.firmware_pipeline_io_status_t;
+pub const IoStatus = types.IoStatus;
 pub const k_firmware_pipeline_io_ok = types.k_firmware_pipeline_io_ok;
 pub const k_firmware_pipeline_io_failed = types.k_firmware_pipeline_io_failed;
-pub const firmware_pipeline_image_t = types.firmware_pipeline_image_t;
-pub const firmware_pipeline_io_ops_t = types.firmware_pipeline_io_ops_t;
+pub const Image = types.Image;
+pub const IoOps = types.IoOps;
 
 const max_image_bytes: usize = 16 * 1024 * 1024;
 const posix_seek_set: i32 = 0;
+const posix_seek_cur: i32 = 1;
 const posix_seek_end: i32 = 2;
+const alloc_header_bytes: usize = 16;
 
-fn hostDescriptor(file: ?*anyopaque) ?std.posix.fd_t {
-    const raw = @intFromPtr(file orelse return null);
-    if (raw == 0) return null;
-    return std.math.cast(std.posix.fd_t, raw - 1);
+const HostFile = struct {
+    file: std.Io.File,
+    offset: u64 = 0,
+};
+
+fn hostIo() std.Io {
+    return std.Io.Threaded.global_single_threaded.io();
 }
 
-fn hostOpen(_: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) ?*anyopaque {
-    const p = path orelse return null;
-    const fd = std.c.open(p, .{ .ACCMODE = .RDONLY });
-    if (fd < 0) return null;
-    const encoded = std.math.add(usize, @intCast(fd), 1) catch {
-        _ = std.c.close(fd);
+fn hostFile(file: ?*anyopaque) ?*HostFile {
+    const raw = file orelse return null;
+    return @ptrCast(@alignCast(raw));
+}
+
+fn hostOpen(_: ?*anyopaque, path: []const u8) ?*anyopaque {
+    const file = std.Io.Dir.cwd().openFile(hostIo(), path, .{ .mode = .read_only }) catch return null;
+    const hf = std.heap.page_allocator.create(HostFile) catch {
+        file.close(hostIo());
         return null;
     };
-    return @ptrFromInt(encoded);
+    hf.* = .{ .file = file, .offset = 0 };
+    return hf;
 }
 
-fn hostSeek(_: ?*anyopaque, file: ?*anyopaque, offset: i64, origin: i32) callconv(.c) i32 {
-    const fd = hostDescriptor(file) orelse return -1;
-    const off = std.math.cast(std.c.off_t, offset) orelse return -1;
-    const whence = std.math.cast(c_int, origin) orelse return -1;
-    return if (std.c.lseek(fd, off, whence) < 0) -1 else 0;
+fn applyOffset(base: u64, delta: i64) ?u64 {
+    const base_i128: i128 = @intCast(base);
+    const next_i128 = base_i128 + @as(i128, delta);
+    if (next_i128 < 0 or next_i128 > std.math.maxInt(i64)) return null;
+    return @intCast(next_i128);
 }
 
-fn hostTell(_: ?*anyopaque, file: ?*anyopaque) callconv(.c) i64 {
-    const fd = hostDescriptor(file) orelse return -1;
-    return @intCast(std.c.lseek(fd, 0, std.c.SEEK.CUR));
+fn hostSeek(_: ?*anyopaque, file: ?*anyopaque, offset: i64, origin: i32) i32 {
+    const hf = hostFile(file) orelse return -1;
+    const base: u64 = switch (origin) {
+        posix_seek_set => 0,
+        posix_seek_cur => hf.offset,
+        posix_seek_end => hf.file.length(hostIo()) catch return -1,
+        else => return -1,
+    };
+    hf.offset = applyOffset(base, offset) orelse return -1;
+    return 0;
 }
 
-fn hostAllocate(_: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
-    return std.c.malloc(size);
+fn hostTell(_: ?*anyopaque, file: ?*anyopaque) i64 {
+    const hf = hostFile(file) orelse return -1;
+    return std.math.cast(i64, hf.offset) orelse -1;
 }
 
-fn hostRead(_: ?*anyopaque, buffer: ?*anyopaque, size: usize, file: ?*anyopaque) callconv(.c) usize {
-    const fd = hostDescriptor(file) orelse return 0;
+fn hostAllocate(_: ?*anyopaque, size: usize) ?*anyopaque {
+    const total = std.math.add(usize, size, alloc_header_bytes) catch return null;
+    const block = std.heap.page_allocator.alignedAlloc(u8, .@"16", total) catch return null;
+    std.mem.writeInt(usize, block[0..@sizeOf(usize)], size, .little);
+    return block.ptr + alloc_header_bytes;
+}
+
+fn hostRead(_: ?*anyopaque, buffer: ?*anyopaque, size: usize, file: ?*anyopaque) usize {
+    const hf = hostFile(file) orelse return 0;
     const dst: [*]u8 = @ptrCast(buffer orelse return 0);
-    var total: usize = 0;
-    while (total < size) {
-        const chunk = std.c.read(fd, dst + total, size - total);
-        if (chunk < 0) {
-            if (std.c._errno().* == @backingInt(std.posix.E.INTR)) continue;
-            return total;
-        }
-        if (chunk == 0) break;
-        total += @intCast(chunk);
-    }
-    return total;
+    const got = hf.file.readPositionalAll(hostIo(), dst[0..size], hf.offset) catch return 0;
+    hf.offset += got;
+    return got;
 }
 
-fn hostClose(_: ?*anyopaque, file: ?*anyopaque) callconv(.c) i32 {
-    const fd = hostDescriptor(file) orelse return -1;
-    return @intCast(std.c.close(fd));
+fn hostClose(_: ?*anyopaque, file: ?*anyopaque) i32 {
+    const hf = hostFile(file) orelse return -1;
+    hf.file.close(hostIo());
+    std.heap.page_allocator.destroy(hf);
+    return 0;
 }
 
-fn hostRelease(_: ?*anyopaque, bytes: ?*anyopaque) callconv(.c) void {
-    std.c.free(bytes);
+fn hostRelease(_: ?*anyopaque, bytes: ?*anyopaque) void {
+    const raw = bytes orelse return;
+    const payload: [*]u8 = @ptrCast(raw);
+    const base: [*]align(16) u8 = @alignCast(payload - alloc_header_bytes);
+    const size = std.mem.readInt(usize, base[0..@sizeOf(usize)], .little);
+    const total = size + alloc_header_bytes;
+    std.heap.page_allocator.free(base[0..total]);
 }
 
-const g_host_ops: firmware_pipeline_io_ops_t = .{
+const g_host_ops: IoOps = .{
     .context = null,
     .open = hostOpen,
     .seek = hostSeek,
@@ -85,15 +108,15 @@ const g_host_ops: firmware_pipeline_io_ops_t = .{
     .release = hostRelease,
 };
 
-pub fn priv_firmware_pipeline_host_io() *const firmware_pipeline_io_ops_t {
+pub fn priv_firmware_pipeline_host_io() *const IoOps {
     return &g_host_ops;
 }
 
 pub fn priv_firmware_pipeline_read_image(
-    ops: ?*const firmware_pipeline_io_ops_t,
-    path: ?[*:0]const u8,
-    out_image: ?*firmware_pipeline_image_t,
-) firmware_pipeline_io_status_t {
+    ops: ?*const IoOps,
+    path: ?[]const u8,
+    out_image: ?*Image,
+) IoStatus {
     const o = ops orelse return k_firmware_pipeline_io_failed;
     const open_fn = o.open orelse return k_firmware_pipeline_io_failed;
     const seek_fn = o.seek orelse return k_firmware_pipeline_io_failed;
@@ -103,7 +126,7 @@ pub fn priv_firmware_pipeline_read_image(
     const close_fn = o.close orelse return k_firmware_pipeline_io_failed;
     const release_fn = o.release orelse return k_firmware_pipeline_io_failed;
     const p = path orelse return k_firmware_pipeline_io_failed;
-    if (p[0] == 0) return k_firmware_pipeline_io_failed;
+    if (p.len == 0) return k_firmware_pipeline_io_failed;
     const dst = out_image orelse return k_firmware_pipeline_io_failed;
 
     const file = open_fn(o.context, p) orelse return k_firmware_pipeline_io_failed;
@@ -138,8 +161,8 @@ pub fn priv_firmware_pipeline_read_image(
 }
 
 pub fn priv_firmware_pipeline_release_image(
-    ops: ?*const firmware_pipeline_io_ops_t,
-    image: ?*firmware_pipeline_image_t,
+    ops: ?*const IoOps,
+    image: ?*Image,
 ) void {
     const o = ops orelse return;
     const img = image orelse return;
