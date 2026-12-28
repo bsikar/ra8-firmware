@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_emit` on a real `fw_c6link_t`: the boot flag, the pump's
+//! `priv_c6link_emit` on a real `Link`: the boot flag, the pump's
 //! event counter and the application callback.
 
 const std = @import("std");
@@ -17,22 +17,22 @@ const Seen = struct {
 
 var seen: Seen = .{};
 
-fn onEvent(ctx: ?*anyopaque, ev: ?*const c.fw_c6link_event_t) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, ev: ?*const c.Event) callconv(.c) void {
     seen.calls += 1;
     seen.ctx = ctx;
     seen.kind = @intCast(ev.?.kind);
 }
 
-fn event(kind: anytype) c.fw_c6link_event_t {
-    var ev = std.mem.zeroes(c.fw_c6link_event_t);
+fn event(kind: anytype) c.Event {
+    var ev = std.mem.zeroes(c.Event);
     ev.kind = @intCast(kind);
     return ev;
 }
 
 test "a boot announcement marks the handle, counts and reaches the callback" {
     seen = .{};
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var link = std.mem.zeroes(c.Link);
+    var stats = std.mem.zeroes(c.Stats);
     var marker: u8 = 0;
     link.event_cb = onEvent;
     link.cb_ctx = &marker;
@@ -48,7 +48,7 @@ test "a boot announcement marks the handle, counts and reaches the callback" {
 
 test "another announcement leaves the boot flag alone" {
     seen = .{};
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     link.event_cb = onEvent;
     const ev = event(c.k_ra8_c6link_event_boot + 1);
     emit_abi.priv_c6link_emit(&link, &ev);
@@ -58,7 +58,7 @@ test "another announcement leaves the boot flag alone" {
 
 test "no callback, no pump, or a null argument is quiet" {
     seen = .{};
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     const ev = event(c.k_ra8_c6link_event_boot);
     emit_abi.priv_c6link_emit(&link, &ev);
     try std.testing.expect(link.boot_seen);

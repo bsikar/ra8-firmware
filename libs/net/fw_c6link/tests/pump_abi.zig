@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_pump` through its C ABI, on a real `fw_c6link_t` laid out by
+//! `priv_c6link_pump` through its C ABI, on a real `Link` laid out by
 //! the public header. The C RPC decoder is stood in for by an export below.
 
 const std = @import("std");
@@ -21,7 +21,7 @@ const Bench = struct {
 
 var bench: Bench = .{};
 
-fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.ra8_err_t {
+fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = tx;
     if (bench.fail) return @intCast(c.k_ra8_err_spi_error);
@@ -39,20 +39,20 @@ fn delayMs(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     _ = ms;
 }
 
-export fn priv_c6link_rpc_consume(link: *c.fw_c6link_t, payload: [*]const u8, len: u16) callconv(.c) bool {
+export fn priv_c6link_rpc_consume(link: *c.Link, payload: [*]const u8, len: u16) callconv(.c) bool {
     _ = payload;
     bench.stats_seen = link.stats != null;
     bench.dispatched += 1;
     return len == 8;
 }
 
-export fn priv_c6link_emit(link: *c.fw_c6link_t, ev: *const c.fw_c6link_event_t) callconv(.c) void {
+export fn priv_c6link_emit(link: *c.Link, ev: *const c.Event) callconv(.c) void {
     _ = link;
     _ = ev;
 }
 
-fn openLink() c.fw_c6link_t {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+fn openLink() c.Link {
+    var link = std.mem.zeroes(c.Link);
     link.transport.transfer = transfer;
     link.transport.handshake_active = handshakeActive;
     link.transport.delay_ms = delayMs;
@@ -73,7 +73,7 @@ fn sealedReply() [frame_bytes]u8 {
 
 test "null handle or counters is a null-pointer error" {
     var link = openLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     try std.testing.expectEqual(@as(u16, 0x504), pump_abi.priv_c6link_pump(null, 1, &stats));
     try std.testing.expectEqual(@as(u16, 0x504), pump_abi.priv_c6link_pump(&link, 1, null));
 }
@@ -81,7 +81,7 @@ test "null handle or counters is a null-pointer error" {
 test "an RPC frame reaches the decoder with the counters published" {
     bench = .{ .reply = sealedReply() };
     var link = openLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     try std.testing.expectEqual(@as(u16, 0), pump_abi.priv_c6link_pump(&link, 4, &stats));
     try std.testing.expectEqual(@as(usize, 1), bench.dispatched);
     try std.testing.expect(bench.stats_seen);
@@ -96,7 +96,7 @@ test "a staged payload is consumed by the first transaction" {
     link.tx_len = 24;
     link.tx_if = 4;
     link.tx_pkt_type = 0x01;
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     _ = pump_abi.priv_c6link_pump(&link, 1, &stats);
     try std.testing.expectEqual(@as(u16, 0), link.tx_len);
     try std.testing.expectEqual(@as(u8, 0), link.tx_pkt_type);
@@ -107,12 +107,12 @@ test "a staged payload is consumed by the first transaction" {
 test "a transport fault is a bus error and an absent peer a timeout" {
     bench = .{ .fail = true };
     var link = openLink();
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     try std.testing.expectEqual(@as(u16, 0x402), pump_abi.priv_c6link_pump(&link, 4, &stats));
     try std.testing.expectEqual(@as(u16, 0), stats.transfers);
 
     bench = .{ .armed = false };
-    stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    stats = std.mem.zeroes(c.Stats);
     try std.testing.expectEqual(@as(u16, 0x203), pump_abi.priv_c6link_pump(&link, 64, &stats));
     try std.testing.expectEqual(@as(u16, 3), stats.hs_timeouts);
     try std.testing.expect(link.stats == null);

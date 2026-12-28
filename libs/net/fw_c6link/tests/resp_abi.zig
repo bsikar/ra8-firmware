@@ -42,7 +42,7 @@ const mappings = [_]Mapping{
 };
 
 test "each nonzero status maps to its RA8 error and names the request" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     for (mappings) |m| {
         link.fault = .{ .rpc_id = 0, .resp = 0 };
         try std.testing.expectEqual(m.ra8, resp_abi.priv_c6link_resp(&link, 300, m.esp));
@@ -52,7 +52,7 @@ test "each nonzero status maps to its RA8 error and names the request" {
 }
 
 test "a zero verdict clears an earlier fault" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+    var link = std.mem.zeroes(c.Link);
     link.fault = .{ .rpc_id = 77, .resp = 0x103 };
     try std.testing.expectEqual(Code.ok, resp_abi.priv_c6link_resp(&link, 300, 0));
     try std.testing.expectEqual(@as(u32, 0), link.fault.rpc_id);

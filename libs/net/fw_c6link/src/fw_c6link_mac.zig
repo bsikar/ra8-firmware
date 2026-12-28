@@ -19,10 +19,10 @@ pub const Id = struct {
     pub const response: u32 = @backingInt(schema.RpcId.resp_get_mac_address);
 };
 
-fn takeMac(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
+fn takeMac(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return Err.null_ptr));
-    const out: *c.fw_c6link_mac_t = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
+    const out: *c.Mac = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
 
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
@@ -37,15 +37,15 @@ fn takeMac(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t 
 }
 
 /// `fw_c6link_wifi_mac`: read the station's own address.
-pub export fn fw_c6link_wifi_mac(link: ?*c.fw_c6link_t, out: ?*c.fw_c6link_mac_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_wifi_mac(link: ?*c.Link, out: ?*c.Mac) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
-    dst.* = std.mem.zeroes(c.fw_c6link_mac_t);
+    dst.* = std.mem.zeroes(c.Mac);
 
     var req = schema.RpcMessage.initCmd(0, .{ .get_mac_address = .{
         .mode = sta_policy.policy().iface,
     } });
-    var take = c.fw_c6link_take_ctx_t{ .link = handle, .out = dst, .rpc_id = Id.request };
+    var take = c.TakeCtx{ .link = handle, .out = dst, .rpc_id = Id.request };
     return rpc_call.call(handle, &req, .resp_get_mac_address, takeMac, &take);
 }

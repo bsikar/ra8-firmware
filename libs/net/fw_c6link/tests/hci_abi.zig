@@ -33,7 +33,7 @@ const Script = struct {
 
 var script: Script = .{};
 
-export fn priv_c6link_pump(link: ?*c.fw_c6link_t, max_transactions: u16, _: ?*c.fw_c6link_stats_t) callconv(.c) u16 {
+export fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, _: ?*c.Stats) callconv(.c) u16 {
     const handle = link.?;
     script.pumps += 1;
     script.budget = max_transactions;
@@ -50,12 +50,12 @@ export fn priv_c6link_pump(link: ?*c.fw_c6link_t, max_transactions: u16, _: ?*c.
     return script.verdict;
 }
 
-fn code(err: c.ra8_err_t) u16 {
+fn code(err: c.Ra8Err) u16 {
     return @intCast(err);
 }
 
-fn openLink() c.fw_c6link_t {
-    var link = std.mem.zeroes(c.fw_c6link_t);
+fn openLink() c.Link {
+    var link = std.mem.zeroes(c.Link);
     link.open = true;
     return link;
 }

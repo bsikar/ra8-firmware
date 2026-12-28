@@ -67,8 +67,8 @@ var resolve_err: u16 = 0;
 
 // helpers
 
-fn mount() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mount() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.type = c.k_ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
@@ -135,8 +135,8 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
 
 // alloc tests
 
-fn mkFat32() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mkFat32() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.type = c.k_ra8_fs_type_fat32;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
@@ -417,7 +417,7 @@ test "flush writes the counts back and clears the dirty flag" {
 // ---- stand-ins for the five C helpers the open/close port (RA8FW-1092) added;
 // the open/create path is not exercised here, so they only satisfy the linker
 
-fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [*:0]const u8, plan: *c.dir_insert_t) callconv(.c) u16 {
+fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) callconv(.c) u16 {
     _ = m;
     _ = loc;
     _ = leaf;
@@ -425,7 +425,7 @@ fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [
     return 0;
 }
 
-fn priv_dir_commit(m: *const c.ra8_fs_mount_t, plan: *const c.dir_insert_t, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
+fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
     _ = m;
     _ = plan;
     _ = tmpl;

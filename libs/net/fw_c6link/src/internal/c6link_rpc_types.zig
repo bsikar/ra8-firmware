@@ -8,14 +8,14 @@
 const std = @import("std");
 const c6 = @import("c6link_h");
 
-pub const ra8_err_t = c6.ra8_err_t;
-pub const fw_c6link_t = c6.fw_c6link_t;
-pub const fw_c6link_mac_t = c6.fw_c6link_mac_t;
-pub const fw_c6link_fw_version_t = c6.fw_c6link_fw_version_t;
-pub const fw_c6link_event_t = c6.fw_c6link_event_t;
-pub const fw_c6link_stats_t = c6.fw_c6link_stats_t;
-pub const fw_c6link_wait_t = c6.fw_c6link_wait_t;
-pub const fw_c6link_take_fn_t = c6.fw_c6link_take_fn_t;
+pub const Ra8Err = c6.Ra8Err;
+pub const Link = c6.Link;
+pub const Mac = c6.Mac;
+pub const FwVersion = c6.FwVersion;
+pub const Event = c6.Event;
+pub const Stats = c6.Stats;
+pub const Wait = c6.Wait;
+pub const TakeFn = c6.TakeFn;
 
 pub const k_ra8_c6link_event_boot = c6.k_ra8_c6link_event_boot;
 pub const k_ra8_c6link_event_sta_connected = c6.k_ra8_c6link_event_sta_connected;
@@ -26,16 +26,16 @@ pub const k_ra8_c6link_header_bytes = c6.k_ra8_c6link_header_bytes;
 pub const k_ra8_c6link_max_payload = c6.k_ra8_c6link_max_payload;
 pub const k_ra8_c6link_rpc_transfers = c6.k_ra8_c6link_rpc_transfers;
 
-pub const ESP_SERIAL_IF: c_int = 3;
-pub const WIFI_CONFIG__U_STA: c_int = 2;
+pub const ESP_SERIAL_IF: i32 = 3;
+pub const WIFI_CONFIG__U_STA: i32 = 2;
 
-pub const RPC_TYPE__Req: c_int = 1;
-pub const RPC_TYPE__Resp: c_int = 2;
-pub const RPC_TYPE__Event: c_int = 3;
+pub const RPC_TYPE__Req: i32 = 1;
+pub const RPC_TYPE__Resp: i32 = 2;
+pub const RPC_TYPE__Event: i32 = 3;
 
-pub const RpcFeature = c_uint;
-pub const RpcFeatureCommand = c_uint;
-pub const RpcFeatureOption = c_uint;
+pub const RpcFeature = u32;
+pub const RpcFeatureCommand = u32;
+pub const RpcFeatureOption = u32;
 
 pub const RPC_FEATURE__Feature_None: RpcFeature = 0;
 pub const RPC_FEATURE__Feature_Bluetooth: RpcFeature = 1;
@@ -46,61 +46,61 @@ pub const RPC_FEATURE_COMMAND__Feature_Command_BT_Enable: RpcFeatureCommand = 3;
 pub const RPC_FEATURE_COMMAND__Feature_Command_BT_Disable: RpcFeatureCommand = 4;
 pub const RPC_FEATURE_OPTION__Feature_Option_None: RpcFeatureOption = 0;
 
-pub const RPC_ID__Req_GetMACAddress: c_int = 257;
-pub const RPC_ID__Req_SetWifiMode: c_int = 260;
-pub const RPC_ID__Req_WifiInit: c_int = 278;
-pub const RPC_ID__Req_WifiDeinit: c_int = 279;
-pub const RPC_ID__Req_WifiStart: c_int = 280;
-pub const RPC_ID__Req_WifiStop: c_int = 281;
-pub const RPC_ID__Req_WifiConnect: c_int = 282;
-pub const RPC_ID__Req_WifiDisconnect: c_int = 283;
-pub const RPC_ID__Req_WifiSetConfig: c_int = 284;
-pub const RPC_ID__Req_WifiScanStart: c_int = 286;
-pub const RPC_ID__Req_WifiScanGetApNum: c_int = 288;
-pub const RPC_ID__Req_WifiScanGetApRecords: c_int = 289;
-pub const RPC_ID__Req_WifiStaGetApInfo: c_int = 294;
-pub const RPC_ID__Req_GetCoprocessorFwVersion: c_int = 350;
-pub const RPC_ID__Req_FeatureControl: c_int = 387;
+pub const RPC_ID__Req_GetMACAddress: i32 = 257;
+pub const RPC_ID__Req_SetWifiMode: i32 = 260;
+pub const RPC_ID__Req_WifiInit: i32 = 278;
+pub const RPC_ID__Req_WifiDeinit: i32 = 279;
+pub const RPC_ID__Req_WifiStart: i32 = 280;
+pub const RPC_ID__Req_WifiStop: i32 = 281;
+pub const RPC_ID__Req_WifiConnect: i32 = 282;
+pub const RPC_ID__Req_WifiDisconnect: i32 = 283;
+pub const RPC_ID__Req_WifiSetConfig: i32 = 284;
+pub const RPC_ID__Req_WifiScanStart: i32 = 286;
+pub const RPC_ID__Req_WifiScanGetApNum: i32 = 288;
+pub const RPC_ID__Req_WifiScanGetApRecords: i32 = 289;
+pub const RPC_ID__Req_WifiStaGetApInfo: i32 = 294;
+pub const RPC_ID__Req_GetCoprocessorFwVersion: i32 = 350;
+pub const RPC_ID__Req_FeatureControl: i32 = 387;
 
-pub const RPC_ID__Resp_GetMACAddress: c_int = 513;
-pub const RPC_ID__Resp_SetWifiMode: c_int = 516;
-pub const RPC_ID__Resp_WifiInit: c_int = 534;
-pub const RPC_ID__Resp_WifiDeinit: c_int = 535;
-pub const RPC_ID__Resp_WifiStart: c_int = 536;
-pub const RPC_ID__Resp_WifiStop: c_int = 537;
-pub const RPC_ID__Resp_WifiConnect: c_int = 538;
-pub const RPC_ID__Resp_WifiDisconnect: c_int = 539;
-pub const RPC_ID__Resp_WifiSetConfig: c_int = 540;
-pub const RPC_ID__Resp_WifiScanStart: c_int = 542;
-pub const RPC_ID__Resp_WifiScanGetApNum: c_int = 544;
-pub const RPC_ID__Resp_WifiScanGetApRecords: c_int = 545;
-pub const RPC_ID__Resp_WifiStaGetApInfo: c_int = 550;
-pub const RPC_ID__Resp_GetCoprocessorFwVersion: c_int = 606;
-pub const RPC_ID__Resp_FeatureControl: c_int = 643;
+pub const RPC_ID__Resp_GetMACAddress: i32 = 513;
+pub const RPC_ID__Resp_SetWifiMode: i32 = 516;
+pub const RPC_ID__Resp_WifiInit: i32 = 534;
+pub const RPC_ID__Resp_WifiDeinit: i32 = 535;
+pub const RPC_ID__Resp_WifiStart: i32 = 536;
+pub const RPC_ID__Resp_WifiStop: i32 = 537;
+pub const RPC_ID__Resp_WifiConnect: i32 = 538;
+pub const RPC_ID__Resp_WifiDisconnect: i32 = 539;
+pub const RPC_ID__Resp_WifiSetConfig: i32 = 540;
+pub const RPC_ID__Resp_WifiScanStart: i32 = 542;
+pub const RPC_ID__Resp_WifiScanGetApNum: i32 = 544;
+pub const RPC_ID__Resp_WifiScanGetApRecords: i32 = 545;
+pub const RPC_ID__Resp_WifiStaGetApInfo: i32 = 550;
+pub const RPC_ID__Resp_GetCoprocessorFwVersion: i32 = 606;
+pub const RPC_ID__Resp_FeatureControl: i32 = 643;
 
-pub const RPC_ID__Event_ESPInit: c_int = 769;
-pub const RPC_ID__Event_WifiEventNoArgs: c_int = 773;
-pub const RPC_ID__Event_StaScanDone: c_int = 774;
-pub const RPC_ID__Event_StaConnected: c_int = 775;
-pub const RPC_ID__Event_StaDisconnected: c_int = 776;
+pub const RPC_ID__Event_ESPInit: i32 = 769;
+pub const RPC_ID__Event_WifiEventNoArgs: i32 = 773;
+pub const RPC_ID__Event_StaScanDone: i32 = 774;
+pub const RPC_ID__Event_StaConnected: i32 = 775;
+pub const RPC_ID__Event_StaDisconnected: i32 = 776;
 
-pub const RPC__PAYLOAD_REQ_GET_MAC_ADDRESS: c_int = 257;
-pub const RPC__PAYLOAD_REQ_SET_WIFI_MODE: c_int = 260;
-pub const RPC__PAYLOAD_REQ_WIFI_INIT: c_int = 278;
-pub const RPC__PAYLOAD_REQ_WIFI_DEINIT: c_int = 279;
-pub const RPC__PAYLOAD_REQ_WIFI_START: c_int = 280;
-pub const RPC__PAYLOAD_REQ_WIFI_STOP: c_int = 281;
-pub const RPC__PAYLOAD_REQ_WIFI_CONNECT: c_int = 282;
-pub const RPC__PAYLOAD_REQ_WIFI_DISCONNECT: c_int = 283;
-pub const RPC__PAYLOAD_REQ_WIFI_SET_CONFIG: c_int = 284;
-pub const RPC__PAYLOAD_REQ_WIFI_SCAN_START: c_int = 286;
-pub const RPC__PAYLOAD_REQ_WIFI_SCAN_GET_AP_NUM: c_int = 288;
-pub const RPC__PAYLOAD_REQ_WIFI_SCAN_GET_AP_RECORDS: c_int = 289;
-pub const RPC__PAYLOAD_REQ_WIFI_STA_GET_AP_INFO: c_int = 294;
-pub const RPC__PAYLOAD_REQ_GET_COPROCESSOR_FWVERSION: c_int = 350;
-pub const RPC__PAYLOAD_REQ_FEATURE_CONTROL: c_int = 387;
+pub const RPC__PAYLOAD_REQ_GET_MAC_ADDRESS: i32 = 257;
+pub const RPC__PAYLOAD_REQ_SET_WIFI_MODE: i32 = 260;
+pub const RPC__PAYLOAD_REQ_WIFI_INIT: i32 = 278;
+pub const RPC__PAYLOAD_REQ_WIFI_DEINIT: i32 = 279;
+pub const RPC__PAYLOAD_REQ_WIFI_START: i32 = 280;
+pub const RPC__PAYLOAD_REQ_WIFI_STOP: i32 = 281;
+pub const RPC__PAYLOAD_REQ_WIFI_CONNECT: i32 = 282;
+pub const RPC__PAYLOAD_REQ_WIFI_DISCONNECT: i32 = 283;
+pub const RPC__PAYLOAD_REQ_WIFI_SET_CONFIG: i32 = 284;
+pub const RPC__PAYLOAD_REQ_WIFI_SCAN_START: i32 = 286;
+pub const RPC__PAYLOAD_REQ_WIFI_SCAN_GET_AP_NUM: i32 = 288;
+pub const RPC__PAYLOAD_REQ_WIFI_SCAN_GET_AP_RECORDS: i32 = 289;
+pub const RPC__PAYLOAD_REQ_WIFI_STA_GET_AP_INFO: i32 = 294;
+pub const RPC__PAYLOAD_REQ_GET_COPROCESSOR_FWVERSION: i32 = 350;
+pub const RPC__PAYLOAD_REQ_FEATURE_CONTROL: i32 = 387;
 
-pub const protobuf_c_boolean = c_int;
+pub const protobuf_c_boolean = i32;
 pub const ProtobufCMessageDescriptor = opaque {};
 pub const ProtobufCMessageUnknownField = opaque {};
 
@@ -117,22 +117,22 @@ pub const ProtobufCAllocator = extern struct {
 
 pub const ProtobufCMessage = extern struct {
     descriptor: ?*const ProtobufCMessageDescriptor = null,
-    n_unknown_fields: c_uint = 0,
+    n_unknown_fields: u32 = 0,
     unknown_fields: ?*ProtobufCMessageUnknownField = null,
 };
 
-pub const fw_c6link_sta_cfg_t = extern struct {
+pub const StaCfg = extern struct {
     ssid: [33]u8 = std.mem.zeroes([33]u8),
     pass: [65]u8 = std.mem.zeroes([65]u8),
-    bssid: fw_c6link_mac_t = std.mem.zeroes(fw_c6link_mac_t),
+    bssid: Mac = std.mem.zeroes(Mac),
     ssid_len: u8 = 0,
     pass_len: u8 = 0,
     channel: u8 = 0,
     bssid_set: bool = false,
 };
 
-pub const fw_c6link_ap_info_t = extern struct {
-    bssid: fw_c6link_mac_t = std.mem.zeroes(fw_c6link_mac_t),
+pub const ApInfo = extern struct {
+    bssid: Mac = std.mem.zeroes(Mac),
     ssid: [33]u8 = std.mem.zeroes([33]u8),
     ssid_len: u8 = 0,
     channel: u8 = 0,
@@ -140,8 +140,8 @@ pub const fw_c6link_ap_info_t = extern struct {
     authmode: i32 = 0,
 };
 
-pub const fw_c6link_take_ctx_t = extern struct {
-    link: ?*fw_c6link_t = null,
+pub const TakeCtx = extern struct {
+    link: ?*Link = null,
     out: ?*anyopaque = null,
     rpc_id: u32 = 0,
 };
@@ -252,7 +252,7 @@ pub const WifiConfigPayload = extern union {
 
 pub const WifiConfig = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    u_case: c_uint = 0,
+    u_case: u32 = 0,
     unnamed_0: WifiConfigPayload = std.mem.zeroes(WifiConfigPayload),
 };
 
@@ -428,31 +428,31 @@ pub const RpcPayload = extern union {
 
 pub const Rpc = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    msg_type: c_uint = 0,
-    msg_id: c_uint = 0,
+    msg_type: u32 = 0,
+    msg_id: u32 = 0,
     uid: u32 = 0,
-    payload_case: c_uint = 0,
+    payload_case: u32 = 0,
     unnamed_0: RpcPayload = std.mem.zeroes(RpcPayload),
 };
 
-pub extern fn priv_c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*fw_c6link_t) void;
-pub extern fn priv_c6link_arena_reset(link: ?*fw_c6link_t) void;
-pub extern fn priv_c6link_bare_req(link: ?*fw_c6link_t, req_id: u32) ra8_err_t;
-pub extern fn priv_c6link_copy_mac(dst: ?*fw_c6link_mac_t, src: ?*const ProtobufCBinaryData) bool;
+pub extern fn priv_c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*Link) void;
+pub extern fn priv_c6link_arena_reset(link: ?*Link) void;
+pub extern fn priv_c6link_bare_req(link: ?*Link, req_id: u32) Ra8Err;
+pub extern fn priv_c6link_copy_mac(dst: ?*Mac, src: ?*const ProtobufCBinaryData) bool;
 pub extern fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) u8;
-pub extern fn priv_c6link_emit(link: ?*fw_c6link_t, ev: ?*const fw_c6link_event_t) void;
-pub extern fn priv_c6link_pump(link: ?*fw_c6link_t, max_transactions: u16, stats: ?*fw_c6link_stats_t) ra8_err_t;
-pub extern fn priv_c6link_resp(link: ?*fw_c6link_t, rpc_id: u32, resp: i32) ra8_err_t;
+pub extern fn priv_c6link_emit(link: ?*Link, ev: ?*const Event) void;
+pub extern fn priv_c6link_pump(link: ?*Link, max_transactions: u16, stats: ?*Stats) Ra8Err;
+pub extern fn priv_c6link_resp(link: ?*Link, rpc_id: u32, resp: i32) Ra8Err;
 pub extern fn priv_c6link_rpc_answers(armed: bool, wait_uid: u32, wait_resp_id: u32, msg_uid: u32, msg_id: u32) bool;
-pub extern fn priv_c6link_rpc_call(link: ?*fw_c6link_t, req: ?*Rpc, resp_id: u32, take: fw_c6link_take_fn_t, take_ctx: ?*anyopaque) ra8_err_t;
-pub extern fn priv_c6link_rpc_event(link: ?*fw_c6link_t, msg_v: ?*const anyopaque) void;
-pub extern fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) ra8_err_t;
-pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) ra8_err_t;
+pub extern fn priv_c6link_rpc_call(link: ?*Link, req: ?*Rpc, resp_id: u32, take: TakeFn, take_ctx: ?*anyopaque) Ra8Err;
+pub extern fn priv_c6link_rpc_event(link: ?*Link, msg_v: ?*const anyopaque) void;
+pub extern fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) Ra8Err;
+pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) Ra8Err;
 pub extern fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) ?[*]const u8;
-pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) ra8_err_t;
+pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) Ra8Err;
 
-pub const fw_c6link_event_kind_t = c6.fw_c6link_event_kind_t;
-pub const RPC_ID__Event_Heartbeat: c_int = 770;
+pub const EventKind = c6.EventKind;
+pub const RPC_ID__Event_Heartbeat: i32 = 770;
 pub const RpcRespWifiInit = RpcRespStatus;
 pub const RpcRespWifiStop = RpcRespStatus;
 pub const RpcRespSetMode = RpcRespStatus;

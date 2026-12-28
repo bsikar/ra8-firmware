@@ -25,7 +25,7 @@ var scratch_sector2 = std.mem.zeroes([c.k_ra8_fs_sector_max]u8);
 
 const alloc = @import("ra8_fs_alloc.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 const first_data: u32 = c.k_cluster_first_data;
 const fat12_value_mask: u16 = c.k_fat12_value_mask;

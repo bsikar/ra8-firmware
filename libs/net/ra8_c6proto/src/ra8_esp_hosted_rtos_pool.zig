@@ -58,7 +58,7 @@ var queue_mem: [queue_pool_bytes]u8 align(align_max) = @splat(0);
 var tx_name_esph_buf: [8:0]tx.CHAR = "esph_buf".*;
 var tx_name_esph_q: [6:0]tx.CHAR = "esph_q".*;
 
-pub export fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.Ra8Err {
     if (pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool already initialised");
         return abi.k_ra8_err_invalid_state;
@@ -88,12 +88,12 @@ pub export fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.ra8_err_t {
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) abi.Ra8Err {
     if (!pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool not initialised");
         return abi.k_ra8_err_not_initialized;
     }
-    var worst: abi.ra8_err_t = abi.k_ra8_ok;
+    var worst: abi.Ra8Err = abi.k_ra8_ok;
     for (&pool_state.queues) |*q| {
         if (!q.used) continue;
         if (tx.queueDelete(&q.cb) != tx.TX_SUCCESS) worst = abi.k_ra8_err_rtos_error;
@@ -141,7 +141,7 @@ pub export fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) call
     return @ptrFromInt(aligned);
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "release of a null pointer");
         return abi.k_ra8_err_null_ptr;
@@ -168,7 +168,7 @@ pub export fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c
 pub export fn priv_ra8_esp_hosted_rtos_block_size(
     ptr_opt: ?*const anyopaque,
     out_size_opt: ?*usize,
-) callconv(.c) abi.ra8_err_t {
+) callconv(.c) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "block_size of a null pointer");
         return abi.k_ra8_err_null_ptr;
@@ -332,7 +332,7 @@ fn hDestroyQueue(queue_handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;

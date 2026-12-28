@@ -15,7 +15,7 @@ const c = header.c;
 /// A boot announcement marks the handle as having seen the co-processor
 /// start, the running pump (if any) counts it, then the callback (if any)
 /// receives it.
-pub export fn priv_c6link_emit(link: ?*c.fw_c6link_t, ev: ?*const c.fw_c6link_event_t) callconv(.c) void {
+pub export fn priv_c6link_emit(link: ?*c.Link, ev: ?*const c.Event) callconv(.c) void {
     const handle = link orelse return;
     const event = ev orelse return;
 

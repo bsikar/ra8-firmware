@@ -17,7 +17,7 @@ const bps: u32 = 512;
 const eoc32: u32 = 0x0FFF_FFFF;
 const eocex: u32 = 0xFFFF_FFFF;
 
-fn mkFat(comptime t: u32) *c.ra8_fs_mount_t {
+fn mkFat(comptime t: u32) *c.FsMount {
     fake.reset(@intCast(t));
     const mp = @constCast(fake.mount());
     mp.first_fat_lba = fake.fat_lba;
@@ -88,7 +88,7 @@ test "a set mirrors into every FAT copy" {
 }
 
 test "a FAT12 entry packs and straddles the sector boundary" {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+    var m = std.mem.zeroes(c.FsMount);
     m.type = c.k_ra8_fs_type_fat12;
     m.bytes_per_sector = bps;
     m.first_fat_lba = 10;

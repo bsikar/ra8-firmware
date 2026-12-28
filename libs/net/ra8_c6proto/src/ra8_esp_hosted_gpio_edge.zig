@@ -14,7 +14,7 @@ const edge_high: u8 = 1;
 const EdgeRow = struct {
     handler: ?*const fn (?*anyopaque) callconv(.c) void = null,
     arg: ?*anyopaque = null,
-    pin: abi.ra8_port_pin_t = 0,
+    pin: abi.PortPin = 0,
     sense: u8 = 0,
     last_level: u8 = edge_low,
     used: bool = false,
@@ -35,17 +35,17 @@ pub export fn priv_ra8_esp_hosted_gpio_edge_seen(prev_level: u8, now_level: u8, 
     return now_level == edge_low;
 }
 
-fn findRow(pin: abi.ra8_port_pin_t) usize {
+fn findRow(pin: abi.PortPin) usize {
     for (rows, 0..) |row, i| {
         if (row.used and row.pin == pin) return i;
     }
     return row_max;
 }
 
-fn samplePin(pin: abi.ra8_port_pin_t, out_level: *u8) bool {
+fn samplePin(pin: abi.PortPin, out_level: *u8) bool {
     const pif = abi.priv_ra8_esp_hosted_gpio_pin_interface();
     const read_fn = pif.read orelse return false;
-    var level: abi.ra8_level_t = abi.k_ra8_level_low;
+    var level: abi.Level = abi.k_ra8_level_low;
     if (read_fn(pif.ctx, pin, &level) != abi.k_ra8_ok) return false;
     out_level.* = if (level == abi.k_ra8_level_high) edge_high else edge_low;
     return true;
@@ -56,7 +56,7 @@ fn timerExpiry(arg: tx.ULONG) callconv(.c) void {
     priv_ra8_esp_hosted_gpio_edge_poll_once();
 }
 
-fn armTimer() abi.ra8_err_t {
+fn armTimer() abi.Ra8Err {
     if (timer_live) return abi.k_ra8_ok;
     const ticks: tx.ULONG = poll_ms;
     const st = tx.timerCreate(
@@ -76,7 +76,7 @@ fn armTimer() abi.ra8_err_t {
     return abi.k_ra8_ok;
 }
 
-fn disarmTimer() abi.ra8_err_t {
+fn disarmTimer() abi.Ra8Err {
     if (!timer_live) return abi.k_ra8_ok;
     const st = tx.timerDelete(&timer);
     if (st != tx.TX_SUCCESS) {
@@ -95,7 +95,7 @@ pub export fn priv_ra8_esp_hosted_gpio_edge_count() callconv(.c) u8 {
     return count;
 }
 
-pub export fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) abi.Ra8Err {
     if (period_ms == 0) return abi.k_ra8_err_invalid_arg;
     poll_ms = period_ms;
     if (!timer_live) return abi.k_ra8_ok;
@@ -104,11 +104,11 @@ pub export fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv
 }
 
 pub export fn priv_ra8_esp_hosted_gpio_edge_register(
-    pin: abi.ra8_port_pin_t,
+    pin: abi.PortPin,
     sense: u8,
     handler_opt: ?*const fn (?*anyopaque) callconv(.c) void,
     arg: ?*anyopaque,
-) callconv(.c) abi.ra8_err_t {
+) callconv(.c) abi.Ra8Err {
     const handler = handler_opt orelse return abi.k_ra8_err_null_ptr;
     if (sense > abi.k_ra8_icu_irqmd_low) return abi.k_ra8_err_invalid_arg;
     if (findRow(pin) < row_max) return abi.k_ra8_err_exists;
@@ -149,7 +149,7 @@ pub export fn priv_ra8_esp_hosted_gpio_edge_register(
     return timer_err;
 }
 
-pub export fn priv_ra8_esp_hosted_gpio_edge_unregister(pin: abi.ra8_port_pin_t) callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_gpio_edge_unregister(pin: abi.PortPin) callconv(.c) abi.Ra8Err {
     const slot = findRow(pin);
     if (slot >= row_max) return abi.k_ra8_err_not_found;
     rows[slot] = .{};

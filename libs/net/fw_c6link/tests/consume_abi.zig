@@ -36,13 +36,13 @@ export fn priv_c6link_rpc_answers(armed: bool, wait_uid: u32, wait_resp_id: u32,
     return seen.answers;
 }
 
-export fn priv_c6link_emit(link: ?*c.fw_c6link_t, ev: ?*const c.fw_c6link_event_t) callconv(.c) void {
+export fn priv_c6link_emit(link: ?*c.Link, ev: ?*const c.Event) callconv(.c) void {
     _ = link;
     _ = ev;
     seen.emits += 1;
 }
 
-fn take(_: ?*anyopaque, _: ?*const anyopaque) callconv(.c) c.ra8_err_t {
+fn take(_: ?*anyopaque, _: ?*const anyopaque) callconv(.c) c.Ra8Err {
     seen.takes += 1;
     return 0x1234;
 }
@@ -56,8 +56,8 @@ test "event is decoded, counted and emitted without stopping pump" {
     seen = .{};
     const msg = schema.RpcMessage.initEvent(0, .{ .esp_init = .{ .cp_reset_reason = 3 } });
     try stageMsg(&msg);
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var link = std.mem.zeroes(c.Link);
+    var stats = std.mem.zeroes(c.Stats);
     link.stats = &stats;
     try std.testing.expect(!consume_abi.priv_c6link_rpc_consume(&link, &wire_buf, wire_len));
     try std.testing.expectEqual(@as(usize, 1), seen.emits);
@@ -69,14 +69,14 @@ test "matching response satisfies wait; foreign response does not" {
     seen = .{ .answers = true };
     const msg = schema.RpcMessage.initResp(9, .{ .wifi_start = .{ .resp = 0 } });
     try stageMsg(&msg);
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var link = std.mem.zeroes(c.Link);
+    var stats = std.mem.zeroes(c.Stats);
     link.stats = &stats;
     link.wait = .{ .uid = 9, .resp_id = @backingInt(schema.RpcId.resp_wifi_start), .take = take, .armed = true };
     try std.testing.expect(consume_abi.priv_c6link_rpc_consume(&link, &wire_buf, wire_len));
     try std.testing.expectEqual(@as(usize, 1), seen.takes);
     try std.testing.expect(link.wait.satisfied);
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x1234), link.wait.result);
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x1234), link.wait.result);
     const want = [5]u32{ 1, 9, @backingInt(schema.RpcId.resp_wifi_start), 9, @backingInt(schema.RpcId.resp_wifi_start) };
     try std.testing.expectEqual(want, seen.answers_args);
 
@@ -87,8 +87,8 @@ test "matching response satisfies wait; foreign response does not" {
 }
 
 test "request, corrupt protobuf, bad envelope and nulls are safe" {
-    var link = std.mem.zeroes(c.fw_c6link_t);
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var link = std.mem.zeroes(c.Link);
+    var stats = std.mem.zeroes(c.Stats);
     link.stats = &stats;
 
     seen = .{};

@@ -13,7 +13,7 @@ comptime {
 var bare_ids: [4]u32 = .{ 0, 0, 0, 0 };
 var bare_n: usize = 0;
 
-fn replyWifi(_: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
+fn replyWifi(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     return switch (req.msg_id) {
         .req_wifi_init => schema.RpcMessage.initResp(req.uid, .{ .wifi_init = .{ .resp = 0 } }),
         .req_set_wifi_mode => schema.RpcMessage.initResp(req.uid, .{ .set_wifi_mode = .{ .resp = 0 } }),
@@ -21,14 +21,14 @@ fn replyWifi(_: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema
     };
 }
 
-export fn priv_c6link_bare_req(_: ?*c.fw_c6link_t, req_id: u32) callconv(.c) c.ra8_err_t {
+export fn priv_c6link_bare_req(_: ?*c.Link, req_id: u32) callconv(.c) c.Ra8Err {
     if (bare_n < bare_ids.len) bare_ids[bare_n] = req_id;
     bare_n += 1;
     return 0;
 }
 
-export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx.?));
+export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx.?));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
     return stub.exports.priv_c6link_resp(take.link, take.rpc_id, msg.payload.resp.status());
 }

@@ -30,11 +30,11 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_resolve = @import("ra8_fs_resolve.zig");
 const fs_time = @import("ra8_fs_time.zig");
 
-const Mount = c.ra8_fs_mount_t;
-pub const File = c.ra8_fs_file_t;
-const DirLoc = c.dir_loc_t;
-const DirInsert = c.dir_insert_t;
-const Mode = c.ra8_fs_mode_t;
+const Mount = c.FsMount;
+pub const File = c.FsFile;
+const DirLoc = c.DirLoc;
+const DirInsert = c.DirInsert;
+const Mode = c.FsMode;
 const ok: u16 = c.k_ra8_ok;
 const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 const err_invalid_state: u16 = c.k_ra8_err_invalid_state;

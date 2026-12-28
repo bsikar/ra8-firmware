@@ -10,7 +10,7 @@
 
 /// One code and the name a log line prints for it.
 pub const Entry = struct {
-    code: c_int,
+    code: i32,
     name: [:0]const u8,
 };
 
@@ -74,7 +74,7 @@ pub const table = [_]Entry{
 };
 
 /// The name for `code`, or `unknown`.
-pub fn lookup(code: c_int) [:0]const u8 {
+pub fn lookup(code: i32) [:0]const u8 {
     for (table) |entry| {
         if (entry.code == code) return entry.name;
     }

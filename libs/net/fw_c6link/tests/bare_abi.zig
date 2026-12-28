@@ -10,7 +10,7 @@ comptime {
     _ = stub.exports;
 }
 
-fn replyOk(_: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
+fn replyOk(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     return switch (req.msg_id) {
         .req_wifi_start => schema.RpcMessage.initResp(req.uid, .{ .wifi_start = .{ .resp = 0 } }),
         .req_wifi_stop => schema.RpcMessage.initResp(req.uid, .{ .wifi_stop = .{ .resp = 0 } }),
@@ -21,8 +21,8 @@ fn replyOk(_: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema.R
     };
 }
 
-export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx.?));
+export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx.?));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
     return stub.exports.priv_c6link_resp(take.link, take.rpc_id, msg.payload.resp.status());
 }

@@ -13,21 +13,21 @@ extern "c" fn priv_ra8_io_stream_posix_write_loop(
     bytes: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
-    writer: t.ra8_io_stream_posix_write_fn_t,
+    writer: t.IoStreamPosixWriteFn,
     writer_context: ?*anyopaque,
-) t.ra8_err_t;
+) t.Ra8Err;
 extern "c" fn priv_fs_posix_root_alias_classify(
     component: [*:0]const u8,
     target: [*]const u8,
     target_bytes: usize,
-    out_alias: *t.posix_root_alias_t,
-) t.ra8_err_t;
+    out_alias: *t.PosixRootAlias,
+) t.Ra8Err;
 
 export fn ra8_io_stream_bind(
-    stream: ?*t.ra8_io_stream_t,
-    iface: ?*const t.ra8_io_stream_iface_t,
+    stream: ?*t.IoStream,
+    iface: ?*const t.IoStreamIface,
     ctx: ?*anyopaque,
-) callconv(.c) t.ra8_err_t {
+) callconv(.c) t.Ra8Err {
     if (stream == null or iface == null or ctx == null) return t.k_ra8_err_null_ptr;
     if (iface.?.write == null) return t.k_ra8_err_invalid_arg;
     return t.k_ra8_ok;
@@ -53,14 +53,14 @@ fn fakeWrite(
     switch (w.mode) {
         .ok_chunked => {
             if (w.calls == 1) {
-                err_p.* = @backingInt(std.c.E.INTR);
+                err_p.* = @backingInt(std.posix.E.INTR);
                 return -1;
             }
             err_p.* = 0;
             return @min(length, 3);
         },
         .eintr_forever => {
-            err_p.* = @backingInt(std.c.E.INTR);
+            err_p.* = @backingInt(std.posix.E.INTR);
             return -1;
         },
         .over_report => {
@@ -111,8 +111,8 @@ test "io stream write loop retries EINTR and rejects impossible progress" {
 }
 
 test "io stream init rejects null arguments and negative fd" {
-    var stream: t.ra8_io_stream_t = .{ .iface = null, .ctx = null };
-    var state: t.ra8_io_stream_posix_state_t = .{};
+    var stream: t.IoStream = .{ .iface = null, .ctx = null };
+    var state: t.IoStreamPosixState = .{};
     try std.testing.expectEqual(
         t.k_ra8_err_null_ptr,
         posix.abi.ra8_io_stream_posix_init(null, &state, 1),
@@ -132,7 +132,7 @@ test "io stream init rejects null arguments and negative fd" {
 }
 
 test "root alias classification matches exact Darwin tuples only" {
-    var alias: t.posix_root_alias_t = t.k_posix_root_alias_var;
+    var alias: t.PosixRootAlias = t.k_posix_root_alias_var;
     const tmp_target = "private/tmp";
     try std.testing.expectEqual(
         t.k_ra8_ok,
@@ -158,11 +158,11 @@ test "root alias classification matches exact Darwin tuples only" {
 test "fs posix init deinit and host open argument validation" {
     var tmpl = "/tmp/ra8_posix_zig_test_XXXXXX".*;
     const root_ptr = mkdtemp(&tmpl) orelse return error.OutOfMemory;
-    defer _ = std.c.rmdir(root_ptr);
+    defer _ = std.posix.system.rmdir(root_ptr);
 
-    var fs: t.fw_fs_t = .{};
-    var state: t.fw_fs_posix_state_t = .{};
-    const cfg: t.fw_fs_posix_cfg_t = .{
+    var fs: t.Fs = .{};
+    var state: t.FsPosixState = .{};
+    const cfg: t.FsPosixCfg = .{
         .root_path = root_ptr,
         .removable_media = false,
     };

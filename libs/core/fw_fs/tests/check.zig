@@ -16,7 +16,7 @@ const fake = @import("fs_walker_fake.zig");
 const fat32_bad: u32 = 0x0FFF_FFF7;
 const fe_ok: u16 = c.k_ra8_ok;
 
-fn mkMount(comptime t: u32) *c.ra8_fs_mount_t {
+fn mkMount(comptime t: u32) *c.FsMount {
     fake.reset(@intCast(t));
     const mp = @constCast(fake.mount());
     mp.first_fat_lba = fake.fat_lba;
@@ -35,13 +35,13 @@ const bad_set_checksum: u8 = @intCast(c.k_ra8_fs_check_fault_bad_set_checksum);
 const bad_name_hash: u8 = @intCast(c.k_ra8_fs_check_fault_bad_name_hash);
 
 const Ctx = struct {
-    rep: c.ra8_fs_check_report_t,
+    rep: c.FsCheckReport,
     bmp: [16]u8,
     ctx: check.CheckCtx,
 };
 
 fn freshCtx(t: *Ctx, total: u32, bitmap_bits: u32) void {
-    t.rep = std.mem.zeroes(c.ra8_fs_check_report_t);
+    t.rep = std.mem.zeroes(c.FsCheckReport);
     t.bmp = @splat(0);
     t.ctx = std.mem.zeroes(check.CheckCtx);
     t.ctx.rep = &t.rep;
@@ -525,7 +525,7 @@ test "mark dir alloc walks the contiguous run to its end" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_exfat);
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     dir.contig_end = 4;
     try std.testing.expectEqual(fe_ok, check.internal_exchk_mark_dir_alloc(&t.ctx, &dir));
@@ -539,7 +539,7 @@ test "mark dir alloc follows the FAT chain and stops at end of chain" {
     t.ctx.m = mkMount(c.k_ra8_fs_type_exfat);
     fake.fat[2] = 3;
     fake.fat[3] = 0xFFFF_FFFF;
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     try std.testing.expectEqual(fe_ok, check.internal_exchk_mark_dir_alloc(&t.ctx, &dir));
     try std.testing.expectEqual(@as(u8, 0b0000_0011), t.bmp[0]);
@@ -686,10 +686,10 @@ fn stageExfatStream(set: *[7 * 32]u8, first: u32, dlen: u64, no_fat: bool) void 
 test "the exFAT push queues directories and caps the stack once" {
     var t: Ctx = undefined;
     freshCtx(&t, 4, 0);
-    var items: [4]c.exfat_dir_t = undefined;
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
+    var items: [4]c.ExfatDir = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
     st.items = &items;
-    var d = std.mem.zeroes(c.exfat_dir_t);
+    var d = std.mem.zeroes(c.ExfatDir);
     d.cluster = 9;
     check.internal_exchk_push(&t.ctx, &st, &d);
     d.cluster = 10;
@@ -714,8 +714,8 @@ test "the exFAT set walk counts an empty file and marks nothing" {
     freshCtx(&t, 20, 64);
     var set = std.mem.zeroes([7 * 32]u8);
     _ = stageSetName(&set, "EMPTY", 7);
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
-    var items: [4]c.exfat_dir_t = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
+    var items: [4]c.ExfatDir = undefined;
     st.items = &items;
     const r = check.internal_exchk_set_clusters(&t.ctx, &set, &set, &st, 9, 7);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
@@ -729,8 +729,8 @@ test "the exFAT set walk faults an out-of-range first cluster" {
     var set = std.mem.zeroes([7 * 32]u8);
     _ = stageSetName(&set, "FAR", 7);
     stageExfatStream(&set, 55, 512, false);
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
-    var items: [4]c.exfat_dir_t = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
+    var items: [4]c.ExfatDir = undefined;
     st.items = &items;
     const r = check.internal_exchk_set_clusters(&t.ctx, &set, &set, &st, 9, 7);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
@@ -748,8 +748,8 @@ test "the exFAT set walk queues a subdirectory on the worklist" {
     _ = stageSetName(&set, "SUBDIR", 7);
     set[4] |= @as(u8, @intCast(c.k_ra8_fs_attr_directory));
     stageExfatStream(&set, 5, 0, false);
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
-    var items: [4]c.exfat_dir_t = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
+    var items: [4]c.ExfatDir = undefined;
     st.items = &items;
     const r = check.internal_exchk_set_clusters(&t.ctx, &set, &set, &st, 9, 7);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
@@ -766,8 +766,8 @@ test "the exFAT set walk marks a contiguous file run" {
     var set = std.mem.zeroes([7 * 32]u8);
     _ = stageSetName(&set, "CONTIG", 7);
     stageExfatStream(&set, 5, 512, true);
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
-    var items: [4]c.exfat_dir_t = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
+    var items: [4]c.ExfatDir = undefined;
     st.items = &items;
     const r = check.internal_exchk_set_clusters(&t.ctx, &set, &set, &st, 9, 7);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
@@ -784,8 +784,8 @@ test "the exFAT set walk follows the FAT to a chained file's clusters" {
     var set = std.mem.zeroes([7 * 32]u8);
     _ = stageSetName(&set, "CHAIN", 7);
     stageExfatStream(&set, 5, 512, false);
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
-    var items: [4]c.exfat_dir_t = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
+    var items: [4]c.ExfatDir = undefined;
     st.items = &items;
     const r = check.internal_exchk_set_clusters(&t.ctx, &set, &set, &st, 9, 7);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
@@ -800,10 +800,10 @@ test "the exFAT scan stops on the end-of-directory marker" {
     t.ctx.m = mp;
     mp.first_data_lba = fake.dir_lba;
     for (&fake.dir) |*row| @memset(row, 0);
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
-    var items: [4]c.exfat_dir_t = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
+    var items: [4]c.ExfatDir = undefined;
     st.items = &items;
     const r = check.internal_exchk_scan_dir(&t.ctx, &dir, &st);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
@@ -829,10 +829,10 @@ test "the exFAT scan dispatches a system entry and keeps walking" {
         fake.dir[0][24 + i] = @truncate(d);
         d >>= 8;
     }
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
-    var st = std.mem.zeroes(c.exfat_dir_stack_t);
-    var items: [4]c.exfat_dir_t = undefined;
+    var st = std.mem.zeroes(c.ExfatDirStack);
+    var items: [4]c.ExfatDir = undefined;
     st.items = &items;
     const r = check.internal_exchk_scan_dir(&t.ctx, &dir, &st);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
@@ -847,9 +847,9 @@ test "the exFAT terminal probe accepts an end marker past the ceiling" {
     t.ctx.m = mp;
     mp.first_data_lba = fake.dir_lba;
     for (&fake.dir) |*row| @memset(row, 0);
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
-    var cur = std.mem.zeroes(c.exfat_cursor_t);
+    var cur = std.mem.zeroes(c.ExfatCursor);
     cur.cluster = 2;
     cur.scanned = @intCast(c.k_exfat_scan_limit);
     const r = check.internal_exchk_scan_dir_terminal(&t.ctx, &cur, &dir);
@@ -865,9 +865,9 @@ test "the exFAT terminal probe faults a live entry past the ceiling" {
     mp.first_data_lba = fake.dir_lba;
     for (&fake.dir) |*row| @memset(row, 0);
     fake.dir[0][0] = 0x83; // a live volume-label entry past the bound
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
-    var cur = std.mem.zeroes(c.exfat_cursor_t);
+    var cur = std.mem.zeroes(c.ExfatCursor);
     cur.cluster = 2;
     cur.scanned = @intCast(c.k_exfat_scan_limit);
     const r = check.internal_exchk_scan_dir_terminal(&t.ctx, &cur, &dir);

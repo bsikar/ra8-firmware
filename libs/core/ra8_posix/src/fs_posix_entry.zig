@@ -9,22 +9,22 @@ const bind = @import("fs_posix_bind.zig");
 const t = common.t;
 
 pub export fn fw_fs_posix_init(
-    out: ?*t.fw_fs_t,
-    state: ?*t.fw_fs_posix_state_t,
-    cfg: ?*const t.fw_fs_posix_cfg_t,
-) callconv(.c) t.ra8_err_t {
+    out: ?*t.Fs,
+    state: ?*t.FsPosixState,
+    cfg: ?*const t.FsPosixCfg,
+) callconv(.c) t.Ra8Err {
     return bind.init(out, state, cfg);
 }
 
-pub export fn fw_fs_posix_deinit(state: ?*t.fw_fs_posix_state_t) callconv(.c) t.ra8_err_t {
+pub export fn fw_fs_posix_deinit(state: ?*t.FsPosixState) callconv(.c) t.Ra8Err {
     return bind.deinit(state);
 }
 
-pub export fn priv_fs_posix_close_fd(fd: *c_int) callconv(.c) t.ra8_err_t {
+pub export fn priv_fs_posix_close_fd(fd: *c_int) callconv(.c) t.Ra8Err {
     return common.closeFd(fd);
 }
 
-pub export fn priv_fs_posix_close_fd_preserve(fd: *c_int, primary: t.ra8_err_t) callconv(.c) t.ra8_err_t {
+pub export fn priv_fs_posix_close_fd_preserve(fd: *c_int, primary: t.Ra8Err) callconv(.c) t.Ra8Err {
     return common.closeFdPreserve(fd, primary);
 }
 
@@ -32,23 +32,23 @@ pub export fn priv_fs_posix_root_alias_classify(
     component: [*:0]const u8,
     target: [*]const u8,
     target_bytes: usize,
-    out_alias: *t.posix_root_alias_t,
-) callconv(.c) t.ra8_err_t {
+    out_alias: *t.PosixRootAlias,
+) callconv(.c) t.Ra8Err {
     return common.rootAliasClassify(component, target, target_bytes, out_alias);
 }
 
 pub export fn priv_fs_posix_root_alias_open(
     root_fd: c_int,
-    alias: t.posix_root_alias_t,
+    alias: t.PosixRootAlias,
     out_fd: *c_int,
-) callconv(.c) t.ra8_err_t {
+) callconv(.c) t.Ra8Err {
     return common.rootAliasOpen(root_fd, alias, out_fd);
 }
 
 fn exportSetTestDirectoryReader(
-    reader: t.fw_fs_posix_test_dir_read_fn_t,
+    reader: t.FsPosixTestDirReadFn,
     ctx: ?*anyopaque,
-) callconv(.c) t.ra8_err_t {
+) callconv(.c) t.Ra8Err {
     return common.setTestDirectoryReader(reader, ctx);
 }
 

@@ -14,7 +14,7 @@ const header = @import("c6link_c.zig");
 /// The public `fw_c6link.h` view of the handle.
 const c = header.c;
 
-extern fn priv_c6link_pump(link: ?*c.fw_c6link_t, max_transactions: u16, stats: ?*c.fw_c6link_stats_t) callconv(.c) u16;
+extern fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) u16;
 
 comptime {
     if (tx_admit.Bound.max != c.k_ra8_c6link_max_payload) @compileError("max_payload drifted");
@@ -38,7 +38,7 @@ fn admitted(open: bool, len: u16, tx_len: u16) u16 {
 /// Returns the pump's fault if it failed, `k_ra8_err_hw_timeout` if the
 /// frame is still staged when the handshake budget runs out, else `ok`.
 /// The staged length is always clear on return.
-pub export fn fw_c6link_eth_send(link: ?*c.fw_c6link_t, frame: ?[*]const u8, len: u16) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bytes = frame orelse return Err.null_ptr;
     const verdict = admitted(handle.open, len, handle.tx_len);
@@ -49,7 +49,7 @@ pub export fn fw_c6link_eth_send(link: ?*c.fw_c6link_t, frame: ?[*]const u8, len
     handle.tx_len = len;
     handle.tx_if = send_if;
 
-    var local = std.mem.zeroes(c.fw_c6link_stats_t);
+    var local = std.mem.zeroes(c.Stats);
     const pumped = priv_c6link_pump(handle, c.k_ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;

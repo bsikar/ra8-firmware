@@ -98,8 +98,8 @@ var resolve_err: u16 = 0;
 
 // helpers
 
-fn mount() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mount() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.type = c.k_ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
@@ -311,7 +311,7 @@ test "find_dir_space finds a run inside the current cluster" {
     disk[0][0] = 0x85;
     disk[0][32] = 0xC0;
     disk[0][64] = 0x86;
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     dir.contig_end = 2;
     var clus: u32 = 0;
@@ -338,7 +338,7 @@ test "find_dir_space grows the directory when the current run is full" {
     m.count_of_clusters = 64;
     for (0..16) |i| disk[0][i * 32] = 0x85;
     layBitmapEntry(0x01); // cluster 2 in use; the append picks 3
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     dir.contig_end = 3; // exclusive: the dir owns clusters 2..2
     var clus: u32 = 0;
@@ -358,7 +358,7 @@ test "find_dir_space stops after its one-grow budget" {
         disk[1][i * 32] = 0x85;
     }
     layBitmapEntry(0xFF); // every cluster used: the volume, not the dir, is out
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     dir.contig_end = 4;
     var clus: u32 = 0;
@@ -372,13 +372,13 @@ test "link builds the set and writes it into directory space" {
     var m = mount();
     m.count_of_clusters = 64;
     disk[0][0] = 0x85;
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     dir.contig_end = 2;
     var units: [c.k_exfat_name_cap]u16 = @splat(0);
     const name = "hi.txt";
     for (name, 0..) |ch, i| units[i] = ch;
-    var head: c.exfat_setpos_t = std.mem.zeroes(c.exfat_setpos_t);
+    var head: c.ExfatSetPos = std.mem.zeroes(c.ExfatSetPos);
     var count: u32 = 0;
     try std.testing.expectEqual(ok, exw.priv_exfat_link(&m, &dir, &units, 6, &head, &count));
     try std.testing.expectEqual(@as(u32, 2), head.cluster);
@@ -408,13 +408,13 @@ test "link writes every name unit and pads the rest" {
     reset();
     var m = mount();
     m.count_of_clusters = 64;
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     dir.contig_end = 2;
     var units: [c.k_exfat_name_cap]u16 = @splat(0);
     const name = "abcdefghijklmnopqrst";
     for (name, 0..) |ch, i| units[i] = ch;
-    var head: c.exfat_setpos_t = std.mem.zeroes(c.exfat_setpos_t);
+    var head: c.ExfatSetPos = std.mem.zeroes(c.ExfatSetPos);
     var count: u32 = 0;
     try std.testing.expectEqual(ok, exw.priv_exfat_link(&m, &dir, &units, 20, &head, &count));
     try std.testing.expectEqual(@as(u32, 4), count);
@@ -445,13 +445,13 @@ test "link grows the directory when its run is full" {
     m.count_of_clusters = 64;
     for (0..16) |i| disk[0][i * 32] = 0x85;
     layBitmapEntry(0x01); // cluster 2 in use; the append picks 3
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 2;
     dir.contig_end = 3; // exclusive: the dir owns clusters 2..2
     var units: [c.k_exfat_name_cap]u16 = @splat(0);
     const name = "notes.txt";
     for (name, 0..) |ch, i| units[i] = ch;
-    var head: c.exfat_setpos_t = std.mem.zeroes(c.exfat_setpos_t);
+    var head: c.ExfatSetPos = std.mem.zeroes(c.ExfatSetPos);
     var count: u32 = 0;
     try std.testing.expectEqual(ok, exw.priv_exfat_link(&m, &dir, &units, 9, &head, &count));
     try std.testing.expectEqual(@as(u32, 3), head.cluster);
@@ -466,7 +466,7 @@ test "link grows the directory when its run is full" {
 // ---- stand-ins for the five C helpers the open/close port (RA8FW-1092) added;
 // the open/create path is not exercised here, so they only satisfy the linker
 
-fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [*:0]const u8, plan: *c.dir_insert_t) callconv(.c) u16 {
+fn priv_dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) callconv(.c) u16 {
     _ = m;
     _ = loc;
     _ = leaf;
@@ -474,7 +474,7 @@ fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [
     return 0;
 }
 
-fn priv_dir_commit(m: *const c.ra8_fs_mount_t, plan: *const c.dir_insert_t, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
+fn priv_dir_commit(m: *const c.FsMount, plan: *const c.DirInsert, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
     _ = m;
     _ = plan;
     _ = tmpl;
@@ -506,17 +506,17 @@ comptime {
 
 test "exfat_write & exfat_mutate null, zero-count, tiny-bps, and oversized-name guards" {
     reset();
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+    var m = std.mem.zeroes(c.FsMount);
     m.in_use = 1;
     m.type = c.k_ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.sectors_per_cluster = spc;
     m.count_of_clusters = 8;
-    const dir = c.exfat_dir_t{ .cluster = 2, .contig_end = 3, .self_cluster = 0, .self_index = 0 };
+    const dir = c.ExfatDir{ .cluster = 2, .contig_end = 3, .self_cluster = 0, .self_index = 0 };
     var clus: u32 = 0;
     var len: u32 = 0;
     var idx: u32 = 0;
-    var head = c.exfat_setpos_t{ .cluster = 0, .index = 0 };
+    var head = c.ExfatSetPos{ .cluster = 0, .index = 0 };
     const name_ok = [_]u16{'A'};
 
     // Null output/mount pointers return err_null_ptr rather than trapping.

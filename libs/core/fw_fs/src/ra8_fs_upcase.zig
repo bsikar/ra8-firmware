@@ -433,7 +433,7 @@ pub export fn priv_exfat_upcase_checksum() callconv(.c) u32 {
 
 /// Writes the table to `abs_lba..`, zero-padding the last sector, and returns
 /// its checksum in `out_csum`. Stops at the first failed sector write.
-pub fn priv_exfat_write_upcase(backend: *const c.ra8_fs_backend_t, abs_lba: u64, bps: u32, out_csum: *u32) callconv(.c) u16 {
+pub fn priv_exfat_write_upcase(backend: *const c.FsBackend, abs_lba: u64, bps: u32, out_csum: *u32) callconv(.c) u16 {
     const write_block = backend.write_block orelse return c.k_ra8_err_null_ptr;
     if (bps == 0 or bps > fs_fat_state.g_fs_scratch.len) return c.k_ra8_err_invalid_arg;
     const scratch: [*]u8 = &fs_fat_state.g_fs_scratch;

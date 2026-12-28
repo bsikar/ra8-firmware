@@ -15,8 +15,8 @@ const fat12: u8 = c.k_ra8_fs_type_fat12;
 const fat16: u8 = c.k_ra8_fs_type_fat16;
 const fat32: u8 = c.k_ra8_fs_type_fat32;
 
-fn geomFor(vol_type: u8, total_sectors: u64, bps: u32, root_entries: u32, root_sectors: u32) c.ra8_fs_fmt_geom_t {
-    var g = std.mem.zeroes(c.ra8_fs_fmt_geom_t);
+fn geomFor(vol_type: u8, total_sectors: u64, bps: u32, root_entries: u32, root_sectors: u32) c.FsFmtGeom {
+    var g = std.mem.zeroes(c.FsFmtGeom);
     g.type = vol_type;
     g.total_sectors = total_sectors;
     g.bytes_per_sector = bps;
@@ -110,8 +110,8 @@ fn writeBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv
     return fmt.ok;
 }
 
-fn backendFor(d: *Disk) c.ra8_fs_backend_t {
-    var b = std.mem.zeroes(c.ra8_fs_backend_t);
+fn backendFor(d: *Disk) c.FsBackend {
+    var b = std.mem.zeroes(c.FsBackend);
     b.ctx = d;
     b.write_block = writeBlock;
     return b;

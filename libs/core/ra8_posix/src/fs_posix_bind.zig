@@ -15,9 +15,9 @@ const k_probe_absent_target: [*:0]const u8 = ".ra8_fs_noreplace_probe_dst";
 
 fn atomicNoreplaceAvailable(root_fd: c_int) bool {
     if (comptime builtin.os.tag == .linux) {
-        std.c._errno().* = 0;
+        std.posix.system._errno().* = 0;
         const result = sys.syscall(
-            @as(c_long, @backingInt(std.c.SYS.renameat2)),
+            @as(c_long, @backingInt(std.posix.SYS.renameat2)),
             root_fd,
             k_probe_absent_source,
             root_fd,
@@ -25,10 +25,10 @@ fn atomicNoreplaceAvailable(root_fd: c_int) bool {
             sys.rename_noreplace_flag,
         );
         if (result != -1) return false;
-        return std.c._errno().* == @backingInt(std.c.E.NOENT);
+        return std.posix.system._errno().* == @backingInt(std.posix.E.NOENT);
     } else if (comptime builtin.os.tag.isDarwin()) {
-        std.c._errno().* = 0;
-        const result = std.c.renameatx_np(
+        std.posix.system._errno().* = 0;
+        const result = std.posix.system.renameatx_np(
             root_fd,
             k_probe_absent_source,
             root_fd,
@@ -36,24 +36,24 @@ fn atomicNoreplaceAvailable(root_fd: c_int) bool {
             .{ .EXCL = true },
         );
         if (result != -1) return false;
-        return std.c._errno().* == @backingInt(std.c.E.NOENT);
+        return std.posix.system._errno().* == @backingInt(std.posix.E.NOENT);
     } else {
         return false;
     }
 }
 
-fn rootBaseOpen(path: [*:0]const u8, out_cursor: *[*:0]const u8, out_fd: *c_int) t.ra8_err_t {
+fn rootBaseOpen(path: [*:0]const u8, out_cursor: *[*:0]const u8, out_fd: *c_int) t.Ra8Err {
     out_cursor.* = path;
     out_fd.* = -1;
     if (path[0] == 0) return t.k_ra8_err_invalid_arg;
     const anchor: [*:0]const u8 = if (path[0] == '/') "/" else ".";
-    const opened = std.c.open(anchor, common.dir_open_flags);
-    if (opened < 0) return common.mapErrno(std.c._errno().*);
+    const opened = std.posix.system.open(anchor, common.dir_open_flags);
+    if (opened < 0) return common.mapErrno(std.posix.system._errno().*);
     out_fd.* = opened;
     return t.k_ra8_ok;
 }
 
-fn rootSkipSlashes(cursor: *[*:0]const u8, consumed: *u16) t.ra8_err_t {
+fn rootSkipSlashes(cursor: *[*:0]const u8, consumed: *u16) t.Ra8Err {
     while (cursor.*[0] == '/') {
         if (consumed.* >= t.k_fw_fs_path_cap - 1) return t.k_ra8_err_invalid_size;
         cursor.* = @ptrCast(cursor.* + 1);
@@ -62,9 +62,9 @@ fn rootSkipSlashes(cursor: *[*:0]const u8, consumed: *u16) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-fn rootNameCopy(cursor: *[*:0]const u8, consumed: *u16, out_component: [*]u8) t.ra8_err_t {
+fn rootNameCopy(cursor: *[*:0]const u8, consumed: *u16, out_component: [*]u8) t.Ra8Err {
     var length: u16 = 0;
-    var status: t.ra8_err_t = t.k_ra8_ok;
+    var status: t.Ra8Err = t.k_ra8_ok;
     while (length < t.k_posix_component_cap) {
         const value = cursor.*[0];
         if (value == '/' or value == 0) break;
@@ -86,7 +86,7 @@ fn rootComponentScan(
     consumed: *u16,
     out_component: [*]u8,
     out_end: *bool,
-) t.ra8_err_t {
+) t.Ra8Err {
     out_end.* = false;
     out_component[0] = 0;
     var status = rootSkipSlashes(cursor, consumed);
@@ -100,7 +100,7 @@ fn rootComponentScan(
     return status;
 }
 
-fn rootOpenStep(current: *c_int, component: [*:0]const u8) t.ra8_err_t {
+fn rootOpenStep(current: *c_int, component: [*:0]const u8) t.Ra8Err {
     var next: c_int = -1;
     var status = ops.componentOpen(current.*, component, &next);
     if (status == t.k_ra8_ok) {
@@ -123,8 +123,8 @@ fn rootWalk(
     consumed: *u16,
     current: *c_int,
     out_complete: *bool,
-) t.ra8_err_t {
-    var status: t.ra8_err_t = t.k_ra8_ok;
+) t.Ra8Err {
+    var status: t.Ra8Err = t.k_ra8_ok;
     out_complete.* = false;
     var component: u16 = 0;
     while (component < t.k_fw_fs_path_cap) : (component += 1) {
@@ -144,7 +144,7 @@ fn rootWalk(
     return status;
 }
 
-fn rootOpen(path: [*:0]const u8, out_fd: *c_int) t.ra8_err_t {
+fn rootOpen(path: [*:0]const u8, out_fd: *c_int) t.Ra8Err {
     var cursor: [*:0]const u8 = path;
     var current: c_int = -1;
     var consumed: u16 = 0;
@@ -169,7 +169,7 @@ fn rootOpen(path: [*:0]const u8, out_fd: *c_int) t.ra8_err_t {
     return status;
 }
 
-fn stateReset(state: *t.fw_fs_posix_state_t) void {
+fn stateReset(state: *t.FsPosixState) void {
     state.root_fd = -1;
     state.transaction_id = 0;
     state.removable_media = false;
@@ -177,7 +177,7 @@ fn stateReset(state: *t.fw_fs_posix_state_t) void {
     state.initialized = false;
 }
 
-fn buildCaps(state: *const t.fw_fs_posix_state_t) t.fw_fs_caps_t {
+fn buildCaps(state: *const t.FsPosixState) t.FsCaps {
     var flags: u32 = t.k_fw_fs_cap_namespace |
         t.k_fw_fs_cap_stream |
         t.k_fw_fs_cap_space_query |
@@ -200,24 +200,24 @@ fn buildCaps(state: *const t.fw_fs_posix_state_t) t.fw_fs_caps_t {
     return .{
         .max_file_bytes = std.math.maxInt(i64),
         .flags = flags,
-        .file_workspace_bytes = @sizeOf(t.posix_file_state_t),
-        .directory_workspace_bytes = @sizeOf(t.posix_directory_state_t),
-        .transaction_workspace_bytes = @sizeOf(t.posix_transaction_state_t),
+        .file_workspace_bytes = @sizeOf(t.PosixFileState),
+        .directory_workspace_bytes = @sizeOf(t.PosixDirectoryState),
+        .transaction_workspace_bytes = @sizeOf(t.PosixTransactionState),
         .path_max_bytes = t.k_fw_fs_path_cap,
         .name_max_bytes = t.k_posix_component_cap - 1,
         .max_open_files = t.k_posix_max_open_files,
         .max_open_directories = t.k_posix_max_open_files,
-        .file_workspace_align = @alignOf(t.posix_file_state_t),
-        .directory_workspace_align = @alignOf(t.posix_directory_state_t),
-        .transaction_workspace_align = @alignOf(t.posix_transaction_state_t),
+        .file_workspace_align = @alignOf(t.PosixFileState),
+        .directory_workspace_align = @alignOf(t.PosixDirectoryState),
+        .transaction_workspace_align = @alignOf(t.PosixTransactionState),
     };
 }
 
 pub fn init(
-    out_opt: ?*t.fw_fs_t,
-    state_opt: ?*t.fw_fs_posix_state_t,
-    cfg_opt: ?*const t.fw_fs_posix_cfg_t,
-) callconv(.c) t.ra8_err_t {
+    out_opt: ?*t.Fs,
+    state_opt: ?*t.FsPosixState,
+    cfg_opt: ?*const t.FsPosixCfg,
+) callconv(.c) t.Ra8Err {
     const out = out_opt orelse return t.k_ra8_err_null_ptr;
     const state = state_opt orelse return t.k_ra8_err_null_ptr;
     const cfg = cfg_opt orelse return t.k_ra8_err_null_ptr;
@@ -242,7 +242,7 @@ pub fn init(
     return bound;
 }
 
-pub fn deinit(state_opt: ?*t.fw_fs_posix_state_t) callconv(.c) t.ra8_err_t {
+pub fn deinit(state_opt: ?*t.FsPosixState) callconv(.c) t.Ra8Err {
     const state = state_opt orelse return t.k_ra8_err_null_ptr;
     if (!state.initialized) return t.k_ra8_err_not_initialized;
     const status = common.closeFd(&state.root_fd);

@@ -12,17 +12,17 @@ comptime {
 
 var bare_called: u32 = 0;
 
-fn replySta(_: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
+fn replySta(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     return schema.RpcMessage.initResp(req.uid, .{ .wifi_set_config = .{ .resp = 0 } });
 }
 
-export fn priv_c6link_bare_req(_: ?*c.fw_c6link_t, req_id: u32) callconv(.c) c.ra8_err_t {
+export fn priv_c6link_bare_req(_: ?*c.Link, req_id: u32) callconv(.c) c.Ra8Err {
     bare_called = req_id;
     return 0;
 }
 
-export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx.?));
+export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx.?));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
     return stub.exports.priv_c6link_resp(take.link, take.rpc_id, msg.payload.resp.status());
 }
@@ -30,7 +30,7 @@ export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) call
 test "sta_cfg_set and wifi_join encode credentials and connect" {
     stub.reset(replySta);
     bare_called = 0;
-    var cfg = std.mem.zeroes(c.fw_c6link_sta_cfg_t);
+    var cfg = std.mem.zeroes(c.StaCfg);
     try std.testing.expectEqual(@as(u16, 0), sta.fw_c6link_sta_cfg_set(&cfg, "bench-ap", "secret123"));
     try std.testing.expectEqual(@as(u8, 8), cfg.ssid_len);
     try std.testing.expectEqual(@as(u8, 9), cfg.pass_len);

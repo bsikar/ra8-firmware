@@ -18,7 +18,7 @@ const c = @import("fs_api.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_not_found: u16 = c.k_ra8_err_not_found;
 pub const err_not_supported: u16 = c.k_ra8_err_not_supported;

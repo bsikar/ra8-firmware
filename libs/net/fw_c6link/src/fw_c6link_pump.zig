@@ -4,7 +4,7 @@
 //! C ABI for the poll pump: `priv_c6link_pump`, which
 //! `src/fw_c6link_internal.h` declares and the C RPC layer calls.
 //!
-//! `fw_c6link_t` comes from the pure-Zig `c6link_h` ABI module, so the
+//! `Link` comes from the pure-Zig `c6link_h` ABI module, so the
 //! transport, the two frame buffers and the staged-payload fields are read at
 //! the offsets the C compiler gives them. Data frames go to the dispatcher in
 //! `fw_c6link_dispatch.zig`.
@@ -19,10 +19,10 @@ const dispatcher = @import("fw_c6link_dispatch.zig");
 const c = header.c;
 
 comptime {
-    if (@sizeOf(pump.Stats) != @sizeOf(c.fw_c6link_stats_t)) @compileError("fw_c6link_stats_t size drifted");
+    if (@sizeOf(pump.Stats) != @sizeOf(c.Stats)) @compileError("Stats size drifted");
     for (@typeInfo(pump.Stats).@"struct".field_names) |name| {
-        if (@offsetOf(pump.Stats, name) != @offsetOf(c.fw_c6link_stats_t, name)) {
-            @compileError("fw_c6link_stats_t." ++ name ++ " offset drifted");
+        if (@offsetOf(pump.Stats, name) != @offsetOf(c.Stats, name)) {
+            @compileError("Stats." ++ name ++ " offset drifted");
         }
     }
     if (frame.Frame.bytes != c.k_ra8_c6link_frame_bytes) @compileError("frame size drifted");
@@ -36,7 +36,7 @@ comptime {
 
 /// The open handle seen as a pump port.
 const LinkPort = struct {
-    link: *c.fw_c6link_t,
+    link: *c.Link,
 
     pub fn handshakeActive(self: LinkPort) bool {
         const sample = self.link.transport.handshake_active orelse return false;
@@ -84,9 +84,9 @@ const LinkPort = struct {
 /// clears it after. Returns `k_ra8_err_spi_error` when the transport faults and
 /// `k_ra8_err_hw_timeout` when nothing was clocked at all.
 pub export fn priv_c6link_pump(
-    link: ?*c.fw_c6link_t,
+    link: ?*c.Link,
     max_transactions: u16,
-    stats: ?*c.fw_c6link_stats_t,
+    stats: ?*c.Stats,
 ) callconv(.c) u16 {
     const handle = link orelse return Err.null_ptr;
     const counters = stats orelse return Err.null_ptr;

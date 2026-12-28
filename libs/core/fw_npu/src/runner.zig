@@ -417,8 +417,8 @@ pub const Interpreter = struct {
     fn loadBias(self: *const Interpreter, tid: i32, out_c: usize, buf: *[max_channels]i32) Error!?[]const i32 {
         if (tid < 0) return null;
         if (out_c > max_channels) return error.TooManyChannels;
-        const b_t = try self.tensorAt(tid);
-        if ((try b_t.tensorType()) != .int32) return error.UnsupportedType;
+        const b_tensor = try self.tensorAt(tid);
+        if ((try b_tensor.tensorType()) != .int32) return error.UnsupportedType;
         const raw = try self.tensorConstBytes(tid);
         if (raw.len < out_c * 4) return error.BufferTooSmall;
         for (0..out_c) |i| {
@@ -445,9 +445,9 @@ pub const Interpreter = struct {
         const b_id: i32 = if (ins.len() >= 3) try ins.get(2) else -1;
         const out_id = try outs.get(0);
 
-        const in_t = try self.tensorAt(in_id);
-        const f_t = try self.tensorAt(f_id);
-        const out_t = try self.tensorAt(out_id);
+        const in_tensor = try self.tensorAt(in_id);
+        const filter_tensor = try self.tensorAt(f_id);
+        const out_tensor = try self.tensorAt(out_id);
         const opt = try op.conv2dOptions();
         if (opt.stride_h <= 0 or opt.stride_w <= 0 or opt.dilation_h <= 0 or opt.dilation_w <= 0) {
             return error.InvalidParam;
@@ -457,16 +457,16 @@ pub const Interpreter = struct {
         var zps: [max_channels]i32 = undefined;
         var bias_buf: [max_channels]i32 = undefined;
 
-        const f_shape = try f_t.shape4D();
-        const in_q = try scalarQuant(in_t);
-        const out_q = try scalarQuant(out_t);
-        const f_q = try loadFilterQuant(f_t, &scales, &zps);
+        const f_shape = try filter_tensor.shape4D();
+        const in_q = try scalarQuant(in_tensor);
+        const out_q = try scalarQuant(out_tensor);
+        const f_q = try loadFilterQuant(filter_tensor, &scales, &zps);
         const bias = try self.loadBias(b_id, f_shape[0], &bias_buf);
 
         const params = ops.Conv2DParams{
-            .in_shape = try in_t.shape4D(),
+            .in_shape = try in_tensor.shape4D(),
             .filter_shape = f_shape,
-            .out_shape = try out_t.shape4D(),
+            .out_shape = try out_tensor.shape4D(),
             .stride_h = @intCast(opt.stride_h),
             .stride_w = @intCast(opt.stride_w),
             .dilation_h = @intCast(opt.dilation_h),
@@ -480,8 +480,8 @@ pub const Interpreter = struct {
             .out_zp = out_q.zp,
         };
 
-        const in_type = try in_t.tensorType();
-        if ((try f_t.tensorType()) != in_type or (try out_t.tensorType()) != in_type) {
+        const in_type = try in_tensor.tensorType();
+        if ((try filter_tensor.tensorType()) != in_type or (try out_tensor.tensorType()) != in_type) {
             return error.UnsupportedType;
         }
         const in_raw = try self.tensorConstBytes(in_id);
@@ -504,9 +504,9 @@ pub const Interpreter = struct {
         const b_id: i32 = if (ins.len() >= 3) try ins.get(2) else -1;
         const out_id = try outs.get(0);
 
-        const in_t = try self.tensorAt(in_id);
-        const f_t = try self.tensorAt(f_id);
-        const out_t = try self.tensorAt(out_id);
+        const in_tensor = try self.tensorAt(in_id);
+        const filter_tensor = try self.tensorAt(f_id);
+        const out_tensor = try self.tensorAt(out_id);
         const opt = try op.depthwiseConv2dOptions();
         if (opt.stride_h <= 0 or opt.stride_w <= 0 or opt.depth_multiplier <= 0) {
             return error.InvalidParam;
@@ -516,16 +516,16 @@ pub const Interpreter = struct {
         var zps: [max_channels]i32 = undefined;
         var bias_buf: [max_channels]i32 = undefined;
 
-        const f_shape = try f_t.shape4D();
-        const in_q = try scalarQuant(in_t);
-        const out_q = try scalarQuant(out_t);
-        const f_q = try loadFilterQuant(f_t, &scales, &zps);
+        const f_shape = try filter_tensor.shape4D();
+        const in_q = try scalarQuant(in_tensor);
+        const out_q = try scalarQuant(out_tensor);
+        const f_q = try loadFilterQuant(filter_tensor, &scales, &zps);
         const bias = try self.loadBias(b_id, f_shape[3], &bias_buf);
 
         const params = ops.DepthwiseConv2DParams{
-            .in_shape = try in_t.shape4D(),
+            .in_shape = try in_tensor.shape4D(),
             .filter_shape = f_shape,
-            .out_shape = try out_t.shape4D(),
+            .out_shape = try out_tensor.shape4D(),
             .depth_multiplier = @intCast(opt.depth_multiplier),
             .stride_h = @intCast(opt.stride_h),
             .stride_w = @intCast(opt.stride_w),
@@ -540,8 +540,8 @@ pub const Interpreter = struct {
             .out_zp = out_q.zp,
         };
 
-        const in_type = try in_t.tensorType();
-        if ((try f_t.tensorType()) != in_type or (try out_t.tensorType()) != in_type) {
+        const in_type = try in_tensor.tensorType();
+        if ((try filter_tensor.tensorType()) != in_type or (try out_tensor.tensorType()) != in_type) {
             return error.UnsupportedType;
         }
         const in_raw = try self.tensorConstBytes(in_id);
@@ -564,19 +564,19 @@ pub const Interpreter = struct {
         const b_id: i32 = if (ins.len() >= 3) try ins.get(2) else -1;
         const out_id = try outs.get(0);
 
-        const in_t = try self.tensorAt(in_id);
-        const w_t = try self.tensorAt(w_id);
-        const out_t = try self.tensorAt(out_id);
+        const in_tensor = try self.tensorAt(in_id);
+        const weight_tensor = try self.tensorAt(w_id);
+        const out_tensor = try self.tensorAt(out_id);
         const opt = try op.fullyConnectedOptions();
 
-        const w_shape = (try w_t.shape()) orelse return error.InvalidShape;
+        const w_shape = (try weight_tensor.shape()) orelse return error.InvalidShape;
         if (w_shape.len() != 2) return error.InvalidShape;
         const out_dim_i = try w_shape.get(0);
         const in_dim_i = try w_shape.get(1);
         if (out_dim_i <= 0 or in_dim_i <= 0) return error.InvalidShape;
         const out_dim: usize = @intCast(out_dim_i);
         const in_dim: usize = @intCast(in_dim_i);
-        const in_total = try in_t.elementCount();
+        const in_total = try in_tensor.elementCount();
         if (in_total % in_dim != 0) return error.InvalidShape;
         const batches = in_total / in_dim;
 
@@ -584,9 +584,9 @@ pub const Interpreter = struct {
         var zps: [max_channels]i32 = undefined;
         var bias_buf: [max_channels]i32 = undefined;
 
-        const in_q = try scalarQuant(in_t);
-        const out_q = try scalarQuant(out_t);
-        const f_q = try loadFilterQuant(w_t, &scales, &zps);
+        const in_q = try scalarQuant(in_tensor);
+        const out_q = try scalarQuant(out_tensor);
+        const f_q = try loadFilterQuant(weight_tensor, &scales, &zps);
         const bias = try self.loadBias(b_id, out_dim, &bias_buf);
 
         const params = ops.FullyConnectedParams{
@@ -601,12 +601,12 @@ pub const Interpreter = struct {
             .out_zp = out_q.zp,
         };
 
-        const in_type = try in_t.tensorType();
-        if ((try w_t.tensorType()) != in_type or (try out_t.tensorType()) != in_type) {
+        const in_type = try in_tensor.tensorType();
+        if ((try weight_tensor.tensorType()) != in_type or (try out_tensor.tensorType()) != in_type) {
             return error.UnsupportedType;
         }
         const expected_out = std.math.mul(usize, batches, out_dim) catch return error.ArithmeticOverflow;
-        if ((try out_t.elementCount()) != expected_out) return error.InvalidShape;
+        if ((try out_tensor.elementCount()) != expected_out) return error.InvalidShape;
         const in_raw = try self.tensorConstBytes(in_id);
         const w_raw = try self.tensorConstBytes(w_id);
         const out_raw = try self.tensorMutBytes(out_id);
@@ -633,23 +633,23 @@ pub const Interpreter = struct {
 
         const in_id = try ins.get(0);
         const out_id = try outs.get(0);
-        const in_t = try self.tensorAt(in_id);
-        const out_t = try self.tensorAt(out_id);
+        const in_tensor = try self.tensorAt(in_id);
+        const out_tensor = try self.tensorAt(out_id);
         const opt = try op.softmaxOptions();
-        const in_q = try scalarQuant(in_t);
-        const out_q = try scalarQuant(out_t);
+        const in_q = try scalarQuant(in_tensor);
+        const out_q = try scalarQuant(out_tensor);
 
-        const shape = (try in_t.shape()) orelse return error.InvalidShape;
+        const shape = (try in_tensor.shape()) orelse return error.InvalidShape;
         if (shape.len() == 0) return error.InvalidShape;
         const depth_i = try shape.get(shape.len() - 1);
         if (depth_i <= 0) return error.InvalidShape;
         const depth: usize = @intCast(depth_i);
-        const total = try in_t.elementCount();
+        const total = try in_tensor.elementCount();
         const outer = total / depth;
 
-        const in_type = try in_t.tensorType();
-        if ((try out_t.tensorType()) != in_type) return error.UnsupportedType;
-        if ((try out_t.elementCount()) != total) return error.InvalidShape;
+        const in_type = try in_tensor.tensorType();
+        if ((try out_tensor.tensorType()) != in_type) return error.UnsupportedType;
+        if ((try out_tensor.elementCount()) != total) return error.InvalidShape;
         const in_raw = try self.tensorConstBytes(in_id);
         const out_raw = try self.tensorMutBytes(out_id);
         switch (in_type) {
@@ -667,14 +667,14 @@ pub const Interpreter = struct {
         const a_id = try ins.get(0);
         const b_id = try ins.get(1);
         const out_id = try outs.get(0);
-        const a_t = try self.tensorAt(a_id);
-        const b_t = try self.tensorAt(b_id);
-        const out_t = try self.tensorAt(out_id);
-        if ((try a_t.tensorType()) != .int8 or (try b_t.tensorType()) != .int8 or (try out_t.tensorType()) != .int8) return error.UnsupportedType;
+        const a_tensor = try self.tensorAt(a_id);
+        const b_tensor = try self.tensorAt(b_id);
+        const out_tensor = try self.tensorAt(out_id);
+        if ((try a_tensor.tensorType()) != .int8 or (try b_tensor.tensorType()) != .int8 or (try out_tensor.tensorType()) != .int8) return error.UnsupportedType;
 
-        const a_q = try scalarQuant(a_t);
-        const b_q = try scalarQuant(b_t);
-        const out_q = try scalarQuant(out_t);
+        const a_q = try scalarQuant(a_tensor);
+        const b_q = try scalarQuant(b_tensor);
+        const out_q = try scalarQuant(out_tensor);
         const act = if (is_add) try op.addActivation() else try op.mulActivation();
 
         const p = ops.BinaryParams{
@@ -703,18 +703,18 @@ pub const Interpreter = struct {
 
         const in_id = try ins.get(0);
         const out_id = try outs.get(0);
-        const in_t = try self.tensorAt(in_id);
-        const out_t = try self.tensorAt(out_id);
-        if ((try in_t.tensorType()) != .int8 or (try out_t.tensorType()) != .int8) return error.UnsupportedType;
+        const in_tensor = try self.tensorAt(in_id);
+        const out_tensor = try self.tensorAt(out_id);
+        if ((try in_tensor.tensorType()) != .int8 or (try out_tensor.tensorType()) != .int8) return error.UnsupportedType;
 
         const opt = try op.pool2dOptions();
         if (opt.filter_h <= 0 or opt.filter_w <= 0 or opt.stride_h <= 0 or opt.stride_w <= 0) {
             return error.InvalidParam;
         }
-        const out_q = try scalarQuant(out_t);
+        const out_q = try scalarQuant(out_tensor);
         const p = ops.Pool2DParams{
-            .in_shape = try in_t.shape4D(),
-            .out_shape = try out_t.shape4D(),
+            .in_shape = try in_tensor.shape4D(),
+            .out_shape = try out_tensor.shape4D(),
             .filter_h = @intCast(opt.filter_h),
             .filter_w = @intCast(opt.filter_w),
             .stride_h = @intCast(opt.stride_h),

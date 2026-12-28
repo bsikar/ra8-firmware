@@ -13,12 +13,12 @@ const frame_bytes: u16 = 1600;
 const Inner = struct {
     levels: [3]bool = .{ false, true, true },
     sampled: usize = 0,
-    verdict: c.ra8_err_t = 0,
+    verdict: c.Ra8Err = 0,
     delayed: u32 = 0,
     reply: [4]u8 = .{ 0xDE, 0xAD, 0x00, 0x01 },
 };
 
-fn innerTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.ra8_err_t {
+fn innerTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
     const inner: *Inner = @ptrCast(@alignCast(ctx.?));
     _ = tx;
     @memset(rx.?[0..len], 0);
@@ -55,17 +55,17 @@ fn sink(ctx: ?*anyopaque, text: ?[*]const u8, len: u16) callconv(.c) void {
     out.pieces += 1;
 }
 
-fn innerRows(inner: *Inner) c.fw_c6link_transport_t {
+fn innerRows(inner: *Inner) c.Transport {
     return .{ .transfer = innerTransfer, .handshake_active = innerHandshake, .delay_ms = innerDelay, .ctx = inner };
 }
 
 test "bound rows forward and report edges, tx and rx with trailing zeros dropped" {
     var inner: Inner = .{};
     var text: Text = .{};
-    var cap: capture.fw_c6link_capture_t = undefined;
-    var bound: c.fw_c6link_transport_t = undefined;
+    var cap: capture.Capture = undefined;
+    var bound: c.Transport = undefined;
     const rows = innerRows(&inner);
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
 
     var tx: [frame_bytes]u8 = @splat(0);
     tx[0] = 0x02;
@@ -75,7 +75,7 @@ test "bound rows forward and report edges, tx and rx with trailing zeros dropped
     try std.testing.expect(!bound.handshake_active.?(bound.ctx));
     try std.testing.expect(bound.handshake_active.?(bound.ctx));
     try std.testing.expect(bound.handshake_active.?(bound.ctx));
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0), bound.transfer.?(bound.ctx, &tx, &rx, frame_bytes));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0), bound.transfer.?(bound.ctx, &tx, &rx, frame_bytes));
     bound.delay_ms.?(bound.ctx, 7);
 
     try std.testing.expectEqualStrings(
@@ -90,14 +90,14 @@ test "bound rows forward and report edges, tx and rx with trailing zeros dropped
 test "an all-zero frame has no hex, a failed transfer logs tx only, and long frames are chunked" {
     var inner: Inner = .{ .verdict = 0x402 };
     var text: Text = .{};
-    var cap: capture.fw_c6link_capture_t = undefined;
-    var bound: c.fw_c6link_transport_t = undefined;
+    var cap: capture.Capture = undefined;
+    var bound: c.Transport = undefined;
     const rows = innerRows(&inner);
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
 
     var tx: [frame_bytes]u8 = @splat(0);
     var rx: [frame_bytes]u8 = undefined;
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x402), bound.transfer.?(bound.ctx, &tx, &rx, frame_bytes));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x402), bound.transfer.?(bound.ctx, &tx, &rx, frame_bytes));
     try std.testing.expectEqualStrings("c6cap 0 tx\n", text.slice());
 
     text = .{};
@@ -113,28 +113,28 @@ test "an all-zero frame has no hex, a failed transfer logs tx only, and long fra
 test "bind refuses null pointers, a missing row and a missing sink" {
     var inner: Inner = .{};
     var text: Text = .{};
-    var cap: capture.fw_c6link_capture_t = undefined;
-    var bound: c.fw_c6link_transport_t = undefined;
+    var cap: capture.Capture = undefined;
+    var bound: c.Transport = undefined;
     var rows = innerRows(&inner);
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x504), capture.fw_c6link_capture_bind(null, &rows, sink, &text, &bound));
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x504), capture.fw_c6link_capture_bind(&cap, null, sink, &text, &bound));
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x504), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, null));
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x103), capture.fw_c6link_capture_bind(&cap, &rows, null, &text, &bound));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x504), capture.fw_c6link_capture_bind(null, &rows, sink, &text, &bound));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x504), capture.fw_c6link_capture_bind(&cap, null, sink, &text, &bound));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x504), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x103), capture.fw_c6link_capture_bind(&cap, &rows, null, &text, &bound));
     rows.delay_ms = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x103), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x103), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
 }
 
 test "capture transport wrappers handle null ctx safely without trapping" {
     var inner: Inner = .{};
     var text: Text = .{};
-    var cap: capture.fw_c6link_capture_t = undefined;
-    var bound: c.fw_c6link_transport_t = undefined;
+    var cap: capture.Capture = undefined;
+    var bound: c.Transport = undefined;
     const rows = innerRows(&inner);
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0), capture.fw_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
 
     var tx: [4]u8 = @splat(0);
     var rx: [4]u8 = @splat(0);
-    try std.testing.expectEqual(@as(c.ra8_err_t, 0x504), bound.transfer.?(null, &tx, &rx, 4));
+    try std.testing.expectEqual(@as(c.Ra8Err, 0x504), bound.transfer.?(null, &tx, &rx, 4));
     try std.testing.expect(!bound.handshake_active.?(null));
     bound.delay_ms.?(null, 10);
     try std.testing.expectEqual(@as(usize, 0), text.pieces);

@@ -36,8 +36,8 @@ fn verdictFor(msg: *const schema.RpcMessage) i32 {
 
 /// `priv_c6link_take_resp`: record the verdict of a Wi-Fi answer. `msg_v` is a
 /// `*const schema.RpcMessage` decoded by `c6proto.codec_rpc`.
-pub export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
+pub export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return Err.null_ptr));
     return c.priv_c6link_resp(take.link, take.rpc_id, verdictFor(msg));
 }

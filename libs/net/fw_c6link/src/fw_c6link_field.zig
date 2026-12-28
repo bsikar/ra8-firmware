@@ -15,7 +15,7 @@ const c = header.c;
 const BinaryData = header.BinaryData;
 
 comptime {
-    if (@sizeOf(c.fw_c6link_mac_t) != field_copy.Bound.mac_octets) @compileError("fw_c6link_mac_t size drifted");
+    if (@sizeOf(c.Mac) != field_copy.Bound.mac_octets) @compileError("Mac size drifted");
 }
 
 /// `priv_c6link_copy_str`: copy a text field into `cap` octets, terminated.
@@ -38,9 +38,9 @@ pub export fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const BinaryData
 /// `priv_c6link_copy_mac`: copy a field that is exactly one hardware address.
 ///
 /// Zeroes `dst` first, so a refused field never leaves a stale address.
-pub export fn priv_c6link_copy_mac(dst: ?*c.fw_c6link_mac_t, src: ?*const BinaryData) callconv(.c) bool {
+pub export fn priv_c6link_copy_mac(dst: ?*c.Mac, src: ?*const BinaryData) callconv(.c) bool {
     const out = dst orelse return false;
-    out.* = std.mem.zeroes(c.fw_c6link_mac_t);
+    out.* = std.mem.zeroes(c.Mac);
     const field = src orelse return false;
     const data = field.data orelse return false;
     if (!field_copy.macAcceptable(field.len)) return false;
@@ -59,8 +59,8 @@ pub fn copyStrSlice(dst: []u8, src: []const u8) u8 {
 }
 
 /// Copy an exact 6-byte hardware address slice into `dst`; zeroes `dst` on mismatch.
-pub fn copyMacSlice(dst: *c.fw_c6link_mac_t, src: []const u8) bool {
-    dst.* = std.mem.zeroes(c.fw_c6link_mac_t);
+pub fn copyMacSlice(dst: *c.Mac, src: []const u8) bool {
+    dst.* = std.mem.zeroes(c.Mac);
     if (!field_copy.macAcceptable(src.len)) return false;
     @memcpy(&dst.octet, src[0..field_copy.Bound.mac_octets]);
     return true;

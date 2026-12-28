@@ -8,12 +8,12 @@
 
 const std = @import("std");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
-const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
-const k_ra8_err_invalid_size: ra8_err_t = 0x105;
-const k_ra8_err_not_found: ra8_err_t = 0x106;
-const k_ra8_err_null_ptr: ra8_err_t = 0x504;
+const Ra8Err = u16;
+const k_ra8_ok: Ra8Err = 0;
+const k_ra8_err_invalid_arg: Ra8Err = 0x103;
+const k_ra8_err_invalid_size: Ra8Err = 0x105;
+const k_ra8_err_not_found: Ra8Err = 0x106;
+const k_ra8_err_null_ptr: Ra8Err = 0x504;
 
 // ra8_fs_types.h: k_ra8_fs_mode_read = 0, k_ra8_fs_mode_write = 1.
 const k_ra8_fs_mode_write: i32 = 1;
@@ -23,7 +23,7 @@ var ram_len: u32 = 0;
 var write_calls: u32 = 0;
 var open_write_calls: u32 = 0;
 
-export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?[*]?*anyopaque) callconv(.c) ra8_err_t {
+export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?[*]?*anyopaque) callconv(.c) Ra8Err {
     const p = path orelse return k_ra8_err_null_ptr;
     const out = out_file orelse return k_ra8_err_null_ptr;
     // Refuse "absent:/..." like a missing mount (k_ra8_err_not_found).
@@ -37,7 +37,7 @@ export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?[*]?*anyo
     return k_ra8_ok;
 }
 
-export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) callconv(.c) ra8_err_t {
+export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) callconv(.c) Ra8Err {
     _ = file;
     const b = buf orelse return k_ra8_err_null_ptr;
     const n: usize = @min(@as(usize, len), ram.len);
@@ -47,7 +47,7 @@ export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) callconv(
     return k_ra8_ok;
 }
 
-export fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u32) callconv(.c) ra8_err_t {
+export fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u32) callconv(.c) Ra8Err {
     _ = file;
     const b = buf orelse return k_ra8_err_null_ptr;
     const got = got_len orelse return k_ra8_err_null_ptr;
@@ -57,7 +57,7 @@ export fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u
     return k_ra8_ok;
 }
 
-export fn ra8_fs_close(file: ?*anyopaque) callconv(.c) ra8_err_t {
+export fn ra8_fs_close(file: ?*anyopaque) callconv(.c) Ra8Err {
     _ = file;
     return k_ra8_ok;
 }
@@ -71,7 +71,7 @@ export fn fw_compress(
     scratch: ?*anyopaque,
     scratch_len: u32,
     out_len: ?*u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     _ = scratch;
     _ = scratch_len;
     const s = src orelse return k_ra8_err_null_ptr;
@@ -97,7 +97,7 @@ export fn ra8_decompress(
     out: ?[*]u8,
     out_cap: u32,
     out_len: ?*u32,
-) callconv(.c) ra8_err_t {
+) callconv(.c) Ra8Err {
     const s = src orelse return k_ra8_err_null_ptr;
     const o = out orelse return k_ra8_err_null_ptr;
     const ol = out_len orelse return k_ra8_err_null_ptr;

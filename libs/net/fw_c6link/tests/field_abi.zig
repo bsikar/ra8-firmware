@@ -46,14 +46,14 @@ test "a missing field still terminates; no room or no destination copies nothing
 }
 
 test "an exact six-octet field is copied as an address" {
-    var mac = std.mem.zeroes(c.fw_c6link_mac_t);
+    var mac = std.mem.zeroes(c.Mac);
     const src = field(&.{ 1, 2, 3, 4, 5, 6 });
     try std.testing.expect(field_abi.priv_c6link_copy_mac(&mac, &src));
     try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4, 5, 6 }, &mac.octet);
 }
 
 test "a short, long or missing address field is refused and zeroes the destination" {
-    var mac: c.fw_c6link_mac_t = .{ .octet = .{ 9, 9, 9, 9, 9, 9 } };
+    var mac: c.Mac = .{ .octet = .{ 9, 9, 9, 9, 9, 9 } };
     const short = field(&.{ 1, 2, 3 });
     try std.testing.expect(!field_abi.priv_c6link_copy_mac(&mac, &short));
     try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0, 0, 0 }, &mac.octet);

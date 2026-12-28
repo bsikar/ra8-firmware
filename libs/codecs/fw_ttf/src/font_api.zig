@@ -4,6 +4,7 @@
 //! Native C-ABI font handle wrappers (`fw_ttf_*`) backed by
 //! `ra8-firmware`, backed by `fw_ttf`.
 
+const builtin = @import("builtin");
 const std = @import("std");
 const build_opts = @import("font_api_options");
 const ttf = @import("fw_ttf");
@@ -22,11 +23,26 @@ const ArenaHooks = if (build_opts.use_arena) struct {
         if (p) |ptr| ra8_stbtt_free(ptr);
     }
 } else struct {
+    const Header = extern struct {
+        len: usize,
+        _pad: usize = 0,
+    };
+
     fn alloc(n: usize) ?[*]u8 {
-        return @ptrCast(std.c.malloc(n));
+        if (comptime builtin.os.tag == .freestanding) return null;
+        if (n == 0) return null;
+        const total = std.math.add(usize, @sizeOf(Header), n) catch return null;
+        const raw = std.heap.c_allocator.alignedAlloc(u8, .@"16", total) catch return null;
+        const hdr: *Header = @ptrCast(raw.ptr);
+        hdr.* = .{ .len = n };
+        return raw.ptr + @sizeOf(Header);
     }
     fn free(p: ?[*]u8) void {
-        if (p) |ptr| std.c.free(ptr);
+        if (comptime builtin.os.tag == .freestanding) return;
+        const ptr = p orelse return;
+        const base: [*]align(16) u8 = @alignCast(ptr - @sizeOf(Header));
+        const hdr: *const Header = @ptrCast(base);
+        std.heap.c_allocator.free(base[0 .. @sizeOf(Header) + hdr.len]);
     }
 };
 

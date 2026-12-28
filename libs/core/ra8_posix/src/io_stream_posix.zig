@@ -11,16 +11,16 @@ pub export fn priv_ra8_io_stream_posix_write_loop(
     bytes: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
-    writer: t.ra8_io_stream_posix_write_fn_t,
+    writer: t.IoStreamPosixWriteFn,
     writer_context: ?*anyopaque,
-) callconv(.c) t.ra8_err_t {
+) callconv(.c) t.Ra8Err {
     return impl.writeLoop(fd, bytes, length, out_written, writer, writer_context);
 }
 
 pub export fn ra8_io_stream_posix_init(
-    stream: ?*t.ra8_io_stream_t,
-    state: ?*t.ra8_io_stream_posix_state_t,
+    stream: ?*t.IoStream,
+    state: ?*t.IoStreamPosixState,
     fd: c_int,
-) callconv(.c) t.ra8_err_t {
+) callconv(.c) t.Ra8Err {
     return impl.init(stream, state, fd);
 }

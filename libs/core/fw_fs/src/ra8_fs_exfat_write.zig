@@ -29,7 +29,7 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_time = @import("ra8_fs_time.zig");
 const upcase = @import("ra8_fs_upcase.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 
 const entry_bytes: usize = @intCast(c.k_exfat_entry_bytes);
@@ -95,9 +95,9 @@ pub fn priv_exfat_find_bitmap(m: ?*const Mount, out_clus: ?*u32, out_len: ?*u32)
     const m_ptr = m orelse return c.k_ra8_err_null_ptr;
     const clus_out = out_clus orelse return c.k_ra8_err_null_ptr;
     const len_out = out_len orelse return c.k_ra8_err_null_ptr;
-    var root: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
+    var root: c.ExfatDir = std.mem.zeroes(c.ExfatDir);
     fs_exfat_read.priv_exfat_dir_root(m_ptr, &root);
-    var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
+    var cur: c.ExfatCursor = std.mem.zeroes(c.ExfatCursor);
     fs_exfat_read.priv_exfat_cursor_init(&root, &cur);
     var e: [entry_bytes]u8 = @splat(0);
     while (cur.scanned < scan_limit) {
@@ -303,7 +303,7 @@ fn spaceInCluster(m: *const Mount, cluster: u32, need: u32, out_idx: *u32) u16 {
 /// Scan a directory's existing clusters for `need` consecutive free slots.
 /// Reports no_mem when the CURRENT run has no room; growing the directory is
 /// the caller's job. Bounded by the entry scan limit.
-fn scanDirSpace(m: *const Mount, dir: *const c.exfat_dir_t, need: u32, out_clus: *u32, out_idx: *u32) u16 {
+fn scanDirSpace(m: *const Mount, dir: *const c.ExfatDir, need: u32, out_clus: *u32, out_idx: *u32) u16 {
     var cluster = dir.cluster;
     var guard: u32 = 0;
     while (guard < scan_limit) : (guard += 1) {
@@ -333,7 +333,7 @@ fn scanDirSpace(m: *const Mount, dir: *const c.exfat_dir_t, need: u32, out_clus:
 /// mutable copy of `dir` is walked because growing advances `contig_end` (and
 /// drops it to 0 when the run converts to a FAT chain), so the rescan reaches
 /// the cluster the grow just appended.
-pub fn priv_exfat_find_dir_space(m: ?*const Mount, dir: ?*const c.exfat_dir_t, need: u32, out_clus: ?*u32, out_idx: ?*u32) callconv(.c) u16 {
+pub fn priv_exfat_find_dir_space(m: ?*const Mount, dir: ?*const c.ExfatDir, need: u32, out_clus: ?*u32, out_idx: ?*u32) callconv(.c) u16 {
     const m_ptr = m orelse return c.k_ra8_err_null_ptr;
     const dir_ptr = dir orelse return c.k_ra8_err_null_ptr;
     const clus_out = out_clus orelse return c.k_ra8_err_null_ptr;
@@ -429,7 +429,7 @@ pub fn priv_exfat_write_dir_set(m: ?*const Mount, cluster: u32, idx: u32, set: [
 }
 
 /// One directory-slot scan, one set write: the whole link step.
-pub fn priv_exfat_link(m: ?*const Mount, dir: ?*const c.exfat_dir_t, name: [*]const u16, nlen: u32, out_head: ?*c.exfat_setpos_t, out_count: ?*u32) callconv(.c) u16 {
+pub fn priv_exfat_link(m: ?*const Mount, dir: ?*const c.ExfatDir, name: [*]const u16, nlen: u32, out_head: ?*c.ExfatSetPos, out_count: ?*u32) callconv(.c) u16 {
     const m_ptr = m orelse return c.k_ra8_err_null_ptr;
     const dir_ptr = dir orelse return c.k_ra8_err_null_ptr;
     const head_out = out_head orelse return c.k_ra8_err_null_ptr;

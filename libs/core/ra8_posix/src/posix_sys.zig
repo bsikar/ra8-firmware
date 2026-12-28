@@ -62,7 +62,7 @@ pub const Tm = extern struct {
 
 pub extern "c" fn syscall(number: c_long, ...) c_long;
 pub extern "c" fn fstatvfs(fd: c_int, buf: *Statvfs) c_int;
-pub extern "c" fn gmtime_r(timep: *const std.c.time_t, result: *Tm) ?*Tm;
+pub extern "c" fn gmtime_r(timep: *const std.posix.system.time_t, result: *Tm) ?*Tm;
 pub extern "c" fn __getdirentries64(fd: c_int, buf_ptr: [*]u8, buf_len: usize, basep: *i64) isize;
 
 pub const rename_noreplace_flag: c_uint = 1 << 0;
@@ -71,18 +71,18 @@ pub fn statFd(fd: c_int, out: *StatMeta) c_int {
     if (comptime builtin.os.tag == .linux) {
         var stx: std.os.linux.Statx = std.mem.zeroes(std.os.linux.Statx);
         const mask: std.os.linux.STATX = .{ .TYPE = true, .MODE = true, .INO = true, .SIZE = true, .ATIME = true, .MTIME = true };
-        if (std.c.statx(fd, "", std.os.linux.AT.EMPTY_PATH, mask, &stx) != 0) {
-            return std.c._errno().*;
+        if (std.posix.system.statx(fd, "", std.os.linux.AT.EMPTY_PATH, mask, &stx) != 0) {
+            return std.posix.system._errno().*;
         }
         out.* = fromStatx(&stx);
         return 0;
     } else if (comptime builtin.os.tag.isDarwin()) {
-        var st: std.c.Stat = std.mem.zeroes(std.c.Stat);
-        if (std.c.fstat(fd, &st) != 0) return std.c._errno().*;
+        var st: std.posix.system.Stat = std.mem.zeroes(std.posix.system.Stat);
+        if (std.posix.system.fstat(fd, &st) != 0) return std.posix.system._errno().*;
         out.* = fromDarwinStat(&st);
         return 0;
     } else {
-        return @backingInt(std.c.E.NOTSUP);
+        return @backingInt(std.posix.E.NOTSUP);
     }
 }
 
@@ -90,20 +90,20 @@ pub fn statAtNoFollow(parent_fd: c_int, path: [*:0]const u8, out: *StatMeta) c_i
     if (comptime builtin.os.tag == .linux) {
         var stx: std.os.linux.Statx = std.mem.zeroes(std.os.linux.Statx);
         const mask: std.os.linux.STATX = .{ .TYPE = true, .MODE = true, .INO = true, .SIZE = true, .ATIME = true, .MTIME = true };
-        if (std.c.statx(parent_fd, path, std.c.AT.SYMLINK_NOFOLLOW, mask, &stx) != 0) {
-            return std.c._errno().*;
+        if (std.posix.system.statx(parent_fd, path, std.posix.AT.SYMLINK_NOFOLLOW, mask, &stx) != 0) {
+            return std.posix.system._errno().*;
         }
         out.* = fromStatx(&stx);
         return 0;
     } else if (comptime builtin.os.tag.isDarwin()) {
-        var st: std.c.Stat = std.mem.zeroes(std.c.Stat);
-        if (std.c.fstatat(parent_fd, path, &st, std.c.AT.SYMLINK_NOFOLLOW) != 0) {
-            return std.c._errno().*;
+        var st: std.posix.system.Stat = std.mem.zeroes(std.posix.system.Stat);
+        if (std.posix.system.fstatat(parent_fd, path, &st, std.posix.AT.SYMLINK_NOFOLLOW) != 0) {
+            return std.posix.system._errno().*;
         }
         out.* = fromDarwinStat(&st);
         return 0;
     } else {
-        return @backingInt(std.c.E.NOTSUP);
+        return @backingInt(std.posix.E.NOTSUP);
     }
 }
 
@@ -111,18 +111,18 @@ pub fn statRootPath(out: *StatMeta) c_int {
     if (comptime builtin.os.tag == .linux) {
         var stx: std.os.linux.Statx = std.mem.zeroes(std.os.linux.Statx);
         const mask: std.os.linux.STATX = .{ .TYPE = true, .MODE = true, .INO = true, .SIZE = true };
-        if (std.c.statx(std.c.AT.FDCWD, "/", 0, mask, &stx) != 0) {
-            return std.c._errno().*;
+        if (std.posix.system.statx(std.posix.AT.FDCWD, "/", 0, mask, &stx) != 0) {
+            return std.posix.system._errno().*;
         }
         out.* = fromStatx(&stx);
         return 0;
     } else if (comptime builtin.os.tag.isDarwin()) {
-        var st: std.c.Stat = std.mem.zeroes(std.c.Stat);
-        if (std.c.stat("/", &st) != 0) return std.c._errno().*;
+        var st: std.posix.system.Stat = std.mem.zeroes(std.posix.system.Stat);
+        if (std.posix.system.stat("/", &st) != 0) return std.posix.system._errno().*;
         out.* = fromDarwinStat(&st);
         return 0;
     } else {
-        return @backingInt(std.c.E.NOTSUP);
+        return @backingInt(std.posix.E.NOTSUP);
     }
 }
 
@@ -140,7 +140,7 @@ fn fromStatx(stx: *const std.os.linux.Statx) StatMeta {
     };
 }
 
-fn fromDarwinStat(st: *const std.c.Stat) StatMeta {
+fn fromDarwinStat(st: *const std.posix.system.Stat) StatMeta {
     return .{
         .dev = @bitCast(@as(i64, st.dev)),
         .ino = st.ino,

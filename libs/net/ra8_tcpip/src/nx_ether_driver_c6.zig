@@ -16,7 +16,7 @@ const k_worker_priority: nt.UINT = 4;
 const k_worker_period_ticks: nt.ULONG = 1;
 const k_poll_transactions: u16 = 1;
 
-const nx_c6_diag_t = struct {
+const NxC6Diag = struct {
     tx_total: u32 = 0,
     tx_err: u32 = 0,
     rx_total: u32 = 0,
@@ -24,7 +24,7 @@ const nx_c6_diag_t = struct {
     poll_total: u32 = 0,
 };
 
-var s_nx_c6_diag: nx_c6_diag_t = .{};
+var s_nx_c6_diag: NxC6Diag = .{};
 var s_c6_link: ?*fw_c6link.Link = null;
 var s_c6_mtx: nt.TxMutex = .{};
 var s_c6_mtx_made: u8 = 0;

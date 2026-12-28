@@ -17,7 +17,7 @@ const codec_rpc = c6proto.codec_rpc;
 const header_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
 const max_payload: u16 = @intCast(c.k_ra8_c6link_max_payload);
 
-fn stage(link: *c.fw_c6link_t, req: *const schema.RpcMessage) c.ra8_err_t {
+fn stage(link: *c.Link, req: *const schema.RpcMessage) c.Ra8Err {
     link.tx_len = 0;
     const packed_len = codec_rpc.encodedRpcSize(req) catch return Err.invalid_size;
     if (packed_len > max_payload) return Err.invalid_size;
@@ -36,20 +36,20 @@ fn stage(link: *c.fw_c6link_t, req: *const schema.RpcMessage) c.ra8_err_t {
     return Err.ok;
 }
 
-fn clear(link: *c.fw_c6link_t) void {
-    link.wait = std.mem.zeroes(c.fw_c6link_wait_t);
+fn clear(link: *c.Link) void {
+    link.wait = std.mem.zeroes(c.Wait);
     link.tx_len = 0;
     std.crypto.secureZero(u8, &link.tx);
 }
 
 /// Idiomatic Zig helper: stamp `req.uid`, encode, pump, and wipe tx buffer.
 pub fn call(
-    link: *c.fw_c6link_t,
+    link: *c.Link,
     req: *schema.RpcMessage,
     resp_id: schema.RpcId,
-    take: c.fw_c6link_take_fn_t,
+    take: c.TakeFn,
     take_ctx: ?*anyopaque,
-) c.ra8_err_t {
+) c.Ra8Err {
     if (take == null) return Err.null_ptr;
     const issuable = c.priv_c6link_rpc_issuable(link.open, link.wait.armed, link.tx_len);
     if (issuable != Err.ok) return issuable;
@@ -62,7 +62,7 @@ pub fn call(
         return staged;
     }
 
-    link.wait = std.mem.zeroes(c.fw_c6link_wait_t);
+    link.wait = std.mem.zeroes(c.Wait);
     link.wait.uid = req.uid;
     link.wait.resp_id = @backingInt(resp_id);
     link.wait.take = take;
@@ -70,7 +70,7 @@ pub fn call(
     link.wait.result = Err.ok;
     link.wait.armed = true;
 
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    var stats = std.mem.zeroes(c.Stats);
     const pumped = c.priv_c6link_pump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
     const got = link.wait.satisfied;
     const result = link.wait.result;
@@ -87,12 +87,12 @@ pub fn call(
 
 /// C ABI wrapper for `call`; `req_v` points to a `c6proto.schema.RpcMessage`.
 pub export fn priv_c6link_rpc_call(
-    link: ?*c.fw_c6link_t,
+    link: ?*c.Link,
     req_v: ?*anyopaque,
     resp_id: u32,
-    take: c.fw_c6link_take_fn_t,
+    take: c.TakeFn,
     take_ctx: ?*anyopaque,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const req: *schema.RpcMessage = @ptrCast(@alignCast(req_v orelse return Err.null_ptr));
     return call(handle, req, @fromBackingInt(resp_id), take, take_ctx);

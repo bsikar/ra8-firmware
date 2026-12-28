@@ -330,7 +330,7 @@ pub export fn priv_ra8_esp_hosted_rtos_is_ready() callconv(.c) bool {
     return rtos_state.ready;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.Ra8Err {
     if (rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate already initialised");
         return abi.k_ra8_err_invalid_state;
@@ -358,12 +358,12 @@ pub export fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.ra8_err_t {
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.Ra8Err {
     if (!rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate not initialised");
         return abi.k_ra8_err_not_initialized;
     }
-    var worst: abi.ra8_err_t = abi.k_ra8_ok;
+    var worst: abi.Ra8Err = abi.k_ra8_ok;
     for (0..max_timers) |i| {
         if (rtos_state.timer_used[i] and hTimerStop(&rtos_state.timers[i]) != abi.RET_OK) {
             worst = abi.k_ra8_err_rtos_error;
@@ -384,7 +384,7 @@ pub export fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.ra8_err_t {
     return worst;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_rtos_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(rtos_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;

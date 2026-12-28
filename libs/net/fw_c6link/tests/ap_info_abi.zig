@@ -13,7 +13,7 @@ comptime {
 var include_rec: bool = true;
 var ap_resp_code: i32 = 0;
 
-fn replyAp(_: *c.fw_c6link_t, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
+fn replyAp(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     var rec: schema.WifiApRecord = .{ .primary = 6, .rssi = -55, .authmode = 3 };
     rec.ssid.copyFrom("benc") catch unreachable;
     rec.bssid.copyFrom(&.{ 1, 2, 3, 4, 5, 6 }) catch unreachable;
@@ -28,7 +28,7 @@ test "wifi_ap_info copies associated AP record and rejects missing/error" {
     ap_resp_code = 0;
     stub.reset(replyAp);
     var link = stub.openLink();
-    var out = std.mem.zeroes(c.fw_c6link_ap_info_t);
+    var out = std.mem.zeroes(c.ApInfo);
     try std.testing.expectEqual(@as(u16, 0), ap_info.fw_c6link_wifi_ap_info(&link, &out));
     try std.testing.expectEqualStrings("benc", out.ssid[0..out.ssid_len]);
     try std.testing.expectEqual(@as(u8, 6), out.channel);

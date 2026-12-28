@@ -12,7 +12,7 @@ var port_ready: bool = false;
 
 pub export fn priv_ra8_esp_hosted_port_cfg_check(
     cfg_opt: ?*const abi.Ra8EspHostedPortCfg,
-) callconv(.c) abi.ra8_err_t {
+) callconv(.c) abi.Ra8Err {
     const cfg = cfg_opt orelse {
         abi.ra8_log_emit_error(esp_hosted_tag, "cfg");
         return abi.k_ra8_err_null_ptr;
@@ -34,7 +34,7 @@ pub export fn priv_ra8_esp_hosted_port_pins_check_values(
     chip_select: u16,
     handshake: u16,
     data_ready: u16,
-) callconv(.c) abi.ra8_err_t {
+) callconv(.c) abi.Ra8Err {
     if (chip_select == handshake or chip_select == data_ready or handshake == data_ready) {
         return abi.k_ra8_err_invalid_arg;
     }
@@ -44,7 +44,7 @@ pub export fn priv_ra8_esp_hosted_port_pins_check_values(
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_port_pins_check() callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_port_pins_check() callconv(.c) abi.Ra8Err {
     return priv_ra8_esp_hosted_port_pins_check_values(
         abi.k_ra8_esp_hosted_pin_chip_select,
         abi.k_ra8_esp_hosted_pin_handshake,
@@ -60,7 +60,7 @@ fn sidebandPin(pin_code: u16) u32 {
     return if (pin_code == abi.k_ra8_pin_none) 0xFFFFFFFF else (pin_code & 0xFF);
 }
 
-fn configureSideband() abi.ra8_err_t {
+fn configureSideband() abi.Ra8Err {
     const funcs = abi.g_h.funcs orelse return abi.k_ra8_err_gpio_conflict;
     const cfg_gpio = funcs._h_config_gpio orelse return abi.k_ra8_err_gpio_conflict;
     const hs = abi.k_ra8_esp_hosted_pin_handshake;
@@ -78,13 +78,13 @@ fn configureSideband() abi.ra8_err_t {
 }
 
 pub export fn priv_ra8_esp_hosted_port_first_error(
-    first: abi.ra8_err_t,
-    next: abi.ra8_err_t,
-) callconv(.c) abi.ra8_err_t {
+    first: abi.Ra8Err,
+    next: abi.Ra8Err,
+) callconv(.c) abi.Ra8Err {
     return if (first == abi.k_ra8_ok and next != abi.k_ra8_ok) next else first;
 }
 
-fn unwind() abi.ra8_err_t {
+fn unwind() abi.Ra8Err {
     const spi_err = abi.priv_ra8_esp_hosted_spi_close();
     var first = priv_ra8_esp_hosted_port_first_error(abi.k_ra8_ok, spi_err);
     const rtos_err = abi.priv_ra8_esp_hosted_rtos_deinit();
@@ -94,7 +94,7 @@ fn unwind() abi.ra8_err_t {
     return first;
 }
 
-fn bringUp(cfg: *const abi.Ra8EspHostedPortCfg) abi.ra8_err_t {
+fn bringUp(cfg: *const abi.Ra8EspHostedPortCfg) abi.Ra8Err {
     var err = abi.priv_ra8_esp_hosted_rtos_init();
     if (err != abi.k_ra8_ok) return err;
 
@@ -105,7 +105,7 @@ fn bringUp(cfg: *const abi.Ra8EspHostedPortCfg) abi.ra8_err_t {
     return err;
 }
 
-pub export fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) callconv(.c) abi.ra8_err_t {
+pub export fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) callconv(.c) abi.Ra8Err {
     const cfg_err = priv_ra8_esp_hosted_port_cfg_check(cfg_opt);
     if (cfg_err != abi.k_ra8_ok) return cfg_err;
     const cfg = cfg_opt.?;
@@ -134,7 +134,7 @@ pub export fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg)
     return abi.k_ra8_ok;
 }
 
-pub export fn ra8_esp_hosted_port_deinit() callconv(.c) abi.ra8_err_t {
+pub export fn ra8_esp_hosted_port_deinit() callconv(.c) abi.Ra8Err {
     if (!port_ready) return abi.k_ra8_err_not_initialized;
     return unwind();
 }

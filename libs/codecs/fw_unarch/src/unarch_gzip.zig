@@ -56,21 +56,21 @@ comptime {
 var s_gz_inflator: [k_gz_tinfl_size]u8 align(8) = std.mem.zeroes([k_gz_tinfl_size]u8);
 
 extern fn fw_inflate_step(
-    r: [*c]u8,
-    in_buf_next: [*c]const u8,
-    in_buf_size: *usize,
-    out_buf_start: [*c]u8,
-    out_buf_next: [*c]u8,
-    out_buf_size: *usize,
-    decomp_flags: c_uint,
-) callconv(.c) c_int;
-pub extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
+    r: ?*anyopaque,
+    in_buf_next: ?[*]const u8,
+    in_buf_size: ?*usize,
+    out_buf_start: ?[*]u8,
+    out_buf_next: ?[*]u8,
+    out_buf_size: ?*usize,
+    decomp_flags: u32,
+) callconv(.c) i32;
+pub extern fn fw_deflate_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
 
-const k_tinfl_status_done: c_int = 0;
-const k_tinfl_status_needs_more_input: c_int = 1;
-const k_tinfl_status_has_more_output: c_int = 2;
-const k_tinfl_flag_has_more_input: c_uint = 2;
-const k_tinfl_flag_non_wrapping: c_uint = 4;
+const k_tinfl_status_done: i32 = 0;
+const k_tinfl_status_needs_more_input: i32 = 1;
+const k_tinfl_status_has_more_output: i32 = 2;
+const k_tinfl_flag_has_more_input: u32 = 2;
+const k_tinfl_flag_non_wrapping: u32 = 4;
 
 // ---- unarch_read_fn -------------------------------------
 pub const unarch_read_fn = *const fn (ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
@@ -240,7 +240,7 @@ fn inflatePass(st: *GzInflate) u16 {
     var in_bytes: usize = st.win_len - st.win_ofs;
     const space = st.out_cap - st.total;
     var out_bytes: usize = @min(space, k_gz_out_window);
-    var flags: c_uint = k_tinfl_flag_non_wrapping;
+    var flags: u32 = k_tinfl_flag_non_wrapping;
     if (more_input) {
         flags |= k_tinfl_flag_has_more_input;
     }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The directory walker: initializes a `dir_walk_t` over a `dir_loc_t` and
+//! The directory walker: initializes a `DirWalk` over a `DirLoc` and
 //! advances it one sector at a time, over the FAT12/16 fixed root region and
 //! FAT32 cluster chains (a subdirectory is that same chain case starting at
 //! an arbitrary cluster).
@@ -18,7 +18,7 @@ const entry_bytes: u32 = c.k_ra8_fs_dir_entry_bytes;
 /// Point the walk at the volume root: a FAT32 root is a cluster chain from
 /// `root_cluster`; the FAT12/16 root lives in the fixed region at
 /// `first_root_lba` sized `root_entries` entries.
-pub fn internal_dir_walk_init_root(m: *const c.ra8_fs_mount_t, w: *c.dir_walk_t) callconv(.c) void {
+pub fn internal_dir_walk_init_root(m: *const c.FsMount, w: *c.DirWalk) callconv(.c) void {
     if (m.type == c.k_ra8_fs_type_fat32) {
         w.is_root_fixed = 0;
         w.fixed_remaining = 0;
@@ -40,7 +40,7 @@ pub fn internal_dir_walk_init_root(m: *const c.ra8_fs_mount_t, w: *c.dir_walk_t)
 
 /// Point the walk at the directory `loc` names: the volume root, or the
 /// subdirectory whose first cluster is `loc.cluster`.
-pub fn priv_dir_walk_init_loc(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, w: *c.dir_walk_t) callconv(.c) void {
+pub fn priv_dir_walk_init_loc(m: *const c.FsMount, loc: *const c.DirLoc, w: *c.DirWalk) callconv(.c) void {
     if (loc.is_root != 0) {
         internal_dir_walk_init_root(m, w);
         return;
@@ -59,7 +59,7 @@ pub fn priv_dir_walk_init_loc(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_
 /// through the sectors inside the cluster, then follows the FAT when the
 /// cluster is consumed, reporting the end when the chain reaches EOC and a
 /// protocol error when it cycles past `count_of_clusters` hops.
-pub export fn priv_dir_walk_next_sector(m: *const c.ra8_fs_mount_t, w: *c.dir_walk_t, out_eod: *u8) callconv(.c) u16 {
+pub export fn priv_dir_walk_next_sector(m: *const c.FsMount, w: *c.DirWalk, out_eod: *u8) callconv(.c) u16 {
     out_eod.* = 0;
     if (w.is_root_fixed != 0) {
         if (w.fixed_remaining <= 1) {

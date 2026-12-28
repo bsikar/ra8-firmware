@@ -22,16 +22,16 @@ pub const Id = struct {
     pub const connect: u32 = @backingInt(schema.RpcId.req_wifi_connect);
 };
 
-fn wipeCfg(cfg: *c.fw_c6link_sta_cfg_t) void {
+fn wipeCfg(cfg: *c.StaCfg) void {
     std.crypto.secureZero(u8, std.mem.asBytes(cfg));
 }
 
 /// `fw_c6link_sta_cfg_set`: fill a station record from two strings.
 pub export fn fw_c6link_sta_cfg_set(
-    cfg: ?*c.fw_c6link_sta_cfg_t,
+    cfg: ?*c.StaCfg,
     ssid: ?[*]const u8,
     pass: ?[*]const u8,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const dst = cfg orelse return Err.null_ptr;
     wipeCfg(dst);
     const name = ssid orelse return Err.null_ptr;
@@ -49,7 +49,7 @@ pub export fn fw_c6link_sta_cfg_set(
     return Err.ok;
 }
 
-fn setConfig(link: *c.fw_c6link_t, cfg: *const c.fw_c6link_sta_cfg_t) c.ra8_err_t {
+fn setConfig(link: *c.Link, cfg: *const c.StaCfg) c.Ra8Err {
     const policy = sta_policy.policy();
     const ssid_bytes: [*]const u8 = @ptrCast(&cfg.ssid);
     const pass_bytes: [*]const u8 = @ptrCast(&cfg.pass);
@@ -75,12 +75,12 @@ fn setConfig(link: *c.fw_c6link_t, cfg: *const c.fw_c6link_sta_cfg_t) c.ra8_err_
     } });
     defer std.crypto.secureZero(u8, std.mem.asBytes(&req));
 
-    var take = c.fw_c6link_take_ctx_t{ .link = link, .out = null, .rpc_id = Id.set_config };
+    var take = c.TakeCtx{ .link = link, .out = null, .rpc_id = Id.set_config };
     return rpc_call.call(link, &req, .resp_wifi_set_config, c.priv_c6link_take_resp, &take);
 }
 
 /// `fw_c6link_wifi_join`: store the credentials, then ask to connect.
-pub export fn fw_c6link_wifi_join(link: ?*c.fw_c6link_t, cfg: ?*const c.fw_c6link_sta_cfg_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_wifi_join(link: ?*c.Link, cfg: ?*const c.StaCfg) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const record = cfg orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;

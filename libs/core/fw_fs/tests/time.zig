@@ -15,8 +15,8 @@ const expect = std.testing.expect;
 
 const expectEqual = std.testing.expectEqual;
 
-// A civil reading in ra8_fs_datetime_t shape.
-fn dt(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8, centi: u8, utc: i16) c.ra8_fs_datetime_t {
+// A civil reading in FsDateTime shape.
+fn dt(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8, centi: u8, utc: i16) c.FsDateTime {
     return .{
         .year = year,
         .utc_offset_min = utc,
@@ -88,13 +88,13 @@ test "exfat_pack shares the date half and honours the offset only when real" {
     try expectEqual(@as(u8, c.k_fs_utc_unknown), epoch.utc);
 }
 
-fn fixed_now(ctx: ?*anyopaque, out: *c.ra8_fs_datetime_t) callconv(.c) u16 {
+fn fixed_now(ctx: ?*anyopaque, out: *c.FsDateTime) callconv(.c) u16 {
     _ = ctx;
     out.* = dt(2026, 11, 4, 15, 30, 0, 0, 330);
     return c.k_ra8_ok;
 }
 
-fn failing_now(ctx: ?*anyopaque, out: *c.ra8_fs_datetime_t) callconv(.c) u16 {
+fn failing_now(ctx: ?*anyopaque, out: *c.FsDateTime) callconv(.c) u16 {
     _ = ctx;
     _ = out;
     return c.k_ra8_err_not_found;
@@ -108,16 +108,16 @@ test "the installed clock stamps; its failure and removal fall back to the epoch
     time.fat_stamp_now(&s);
     try expectEqual(@as(u16, @intCast(c.k_fs_time_epoch_fat_date)), s.date);
     // A `now` of null is rejected, and the installed binding is unchanged.
-    const bad = c.ra8_fs_clock_t{ .now = null, .ctx = null };
+    const bad = c.FsClock{ .now = null, .ctx = null };
     try expectEqual(@as(u16, @intCast(c.k_ra8_err_invalid_arg)), time.ra8_fs_set_clock(&bad));
     // Install a working clock: every stamp comes from it, clamped or not.
-    const good = c.ra8_fs_clock_t{ .now = fixed_now, .ctx = null };
+    const good = c.FsClock{ .now = fixed_now, .ctx = null };
     try expectEqual(@as(u16, @intCast(c.k_ra8_ok)), time.ra8_fs_set_clock(&good));
     time.fat_stamp_now(&s);
     try expectEqual(@as(u16, ref_date), s.date);
     try expectEqual(@as(u16, (15 << 11) | (30 << 5) | 0), s.time);
     // A `now()` that fails falls back to the epoch for that one stamp.
-    const broken = c.ra8_fs_clock_t{ .now = failing_now, .ctx = null };
+    const broken = c.FsClock{ .now = failing_now, .ctx = null };
     try expectEqual(@as(u16, @intCast(c.k_ra8_ok)), time.ra8_fs_set_clock(&broken));
     time.fat_stamp_now(&s);
     try expectEqual(@as(u16, @intCast(c.k_fs_time_epoch_fat_date)), s.date);

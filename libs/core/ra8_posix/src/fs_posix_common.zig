@@ -10,7 +10,7 @@ const build_options = @import("build_options");
 pub const t = @import("posix_types.zig");
 pub const sys = @import("posix_sys.zig");
 
-pub const dir_open_flags: std.c.O = .{
+pub const dir_open_flags: std.posix.O = .{
     .ACCMODE = .RDONLY,
     .DIRECTORY = true,
     .CLOEXEC = true,
@@ -18,19 +18,19 @@ pub const dir_open_flags: std.c.O = .{
 };
 
 pub fn isReg(mode: u32) bool {
-    return (mode & std.c.S.IFMT) == std.c.S.IFREG;
+    return (mode & std.posix.S.IFMT) == std.posix.S.IFREG;
 }
 
 pub fn isDir(mode: u32) bool {
-    return (mode & std.c.S.IFMT) == std.c.S.IFDIR;
+    return (mode & std.posix.S.IFMT) == std.posix.S.IFDIR;
 }
 
 pub fn isLnk(mode: u32) bool {
-    return (mode & std.c.S.IFMT) == std.c.S.IFLNK;
+    return (mode & std.posix.S.IFMT) == std.posix.S.IFLNK;
 }
 
-pub fn mapErrno(value: c_int) t.ra8_err_t {
-    const E = std.c.E;
+pub fn mapErrno(value: c_int) t.Ra8Err {
+    const E = std.posix.E;
     if (value == 0) return t.k_ra8_ok;
     if (value == @backingInt(E.NOENT) or value == @backingInt(E.NOTDIR)) return t.k_ra8_err_not_found;
     if (value == @backingInt(E.EXIST)) return t.k_ra8_err_exists;
@@ -58,15 +58,15 @@ pub fn mapErrno(value: c_int) t.ra8_err_t {
     return t.k_ra8_fail;
 }
 
-pub fn closeFd(fd: *c_int) t.ra8_err_t {
+pub fn closeFd(fd: *c_int) t.Ra8Err {
     const value = fd.*;
     fd.* = -1;
     if (value < 0) return t.k_ra8_err_invalid_state;
-    if (std.c.close(value) != 0) return mapErrno(std.c._errno().*);
+    if (std.posix.system.close(value) != 0) return mapErrno(std.posix.system._errno().*);
     return t.k_ra8_ok;
 }
 
-pub fn closeFdPreserve(fd: *c_int, primary: t.ra8_err_t) t.ra8_err_t {
+pub fn closeFdPreserve(fd: *c_int, primary: t.Ra8Err) t.Ra8Err {
     const cleanup = closeFd(fd);
     return if (primary != t.k_ra8_ok) primary else cleanup;
 }
@@ -75,12 +75,12 @@ pub fn rootAliasClassify(
     component: [*:0]const u8,
     target: [*]const u8,
     target_bytes: usize,
-    out_alias: *t.posix_root_alias_t,
-) t.ra8_err_t {
+    out_alias: *t.PosixRootAlias,
+) t.Ra8Err {
     out_alias.* = t.k_posix_root_alias_none;
     const comp = std.mem.span(component);
     var expected: ?[]const u8 = null;
-    var classified: t.posix_root_alias_t = t.k_posix_root_alias_none;
+    var classified: t.PosixRootAlias = t.k_posix_root_alias_none;
     if (std.mem.eql(u8, comp, "tmp")) {
         expected = "private/tmp";
         classified = t.k_posix_root_alias_tmp;
@@ -100,8 +100,8 @@ pub fn rootAliasClassify(
 pub fn rootAliasVerify(
     parent_fd: c_int,
     component: [*:0]const u8,
-    out_alias: *t.posix_root_alias_t,
-) t.ra8_err_t {
+    out_alias: *t.PosixRootAlias,
+) t.Ra8Err {
     var parent_meta: sys.StatMeta = .{};
     var root_meta: sys.StatMeta = .{};
     out_alias.* = t.k_posix_root_alias_none;
@@ -113,23 +113,23 @@ pub fn rootAliasVerify(
         return t.k_ra8_err_access_denied;
     }
     var target: [t.k_posix_component_cap]u8 = undefined;
-    const target_bytes = std.c.readlinkat(parent_fd, component, &target, target.len);
-    if (target_bytes < 0) return mapErrno(std.c._errno().*);
+    const target_bytes = std.posix.system.readlinkat(parent_fd, component, &target, target.len);
+    if (target_bytes < 0) return mapErrno(std.posix.system._errno().*);
     return rootAliasClassify(component, &target, @intCast(target_bytes), out_alias);
 }
 
-pub fn rootAliasOpen(root_fd: c_int, alias: t.posix_root_alias_t, out_fd: *c_int) t.ra8_err_t {
+pub fn rootAliasOpen(root_fd: c_int, alias: t.PosixRootAlias, out_fd: *c_int) t.Ra8Err {
     out_fd.* = -1;
     const leaf: [*:0]const u8 = switch (alias) {
         t.k_posix_root_alias_tmp => "tmp",
         t.k_posix_root_alias_var => "var",
         else => return t.k_ra8_err_invalid_arg,
     };
-    var private_fd = std.c.openat(root_fd, "private", dir_open_flags);
-    if (private_fd < 0) return mapErrno(std.c._errno().*);
+    var private_fd = std.posix.system.openat(root_fd, "private", dir_open_flags);
+    if (private_fd < 0) return mapErrno(std.posix.system._errno().*);
 
-    const opened = std.c.openat(private_fd, leaf, dir_open_flags);
-    const saved_errno = std.c._errno().*;
+    const opened = std.posix.system.openat(private_fd, leaf, dir_open_flags);
+    const saved_errno = std.posix.system._errno().*;
     const closed = closeFd(&private_fd);
     if (opened < 0) return mapErrno(saved_errno);
     if (closed != t.k_ra8_ok) {
@@ -141,14 +141,14 @@ pub fn rootAliasOpen(root_fd: c_int, alias: t.posix_root_alias_t, out_fd: *c_int
 }
 
 const TestReaderState = if (build_options.posix_test) struct {
-    var reader: t.fw_fs_posix_test_dir_read_fn_t = null;
+    var reader: t.FsPosixTestDirReadFn = null;
     var ctx: ?*anyopaque = null;
 } else struct {};
 
 pub fn setTestDirectoryReader(
-    reader: t.fw_fs_posix_test_dir_read_fn_t,
+    reader: t.FsPosixTestDirReadFn,
     ctx: ?*anyopaque,
-) t.ra8_err_t {
+) t.Ra8Err {
     if (!build_options.posix_test and !builtin.is_test) @compileError("setTestDirectoryReader is test-only");
     if (!build_options.posix_test) unreachable;
     if (reader == null or ctx == null) return t.k_ra8_err_null_ptr;
@@ -164,16 +164,16 @@ fn directoryReadNative(
     out_errno: *c_int,
 ) i64 {
     if (comptime builtin.os.tag == .linux) {
-        const res = sys.syscall(@as(c_long, @backingInt(std.c.SYS.getdents64)), fd, buffer, @as(usize, capacity));
-        out_errno.* = if (res < 0) std.c._errno().* else 0;
+        const res = sys.syscall(@as(c_long, @backingInt(std.posix.SYS.getdents64)), fd, buffer, @as(usize, capacity));
+        out_errno.* = if (res < 0) std.posix.system._errno().* else 0;
         return @as(i64, res);
     } else if (comptime builtin.os.tag.isDarwin()) {
         var position: i64 = 0;
         const res = sys.__getdirentries64(fd, buffer, @as(usize, capacity), &position);
-        out_errno.* = if (res < 0) std.c._errno().* else 0;
+        out_errno.* = if (res < 0) std.posix.system._errno().* else 0;
         return @as(i64, res);
     } else {
-        out_errno.* = @backingInt(std.c.E.NOTSUP);
+        out_errno.* = @backingInt(std.posix.E.NOTSUP);
         return -1;
     }
 }
@@ -187,7 +187,7 @@ fn directoryReadOnce(fd: c_int, buffer: [*]u8, capacity: u32, out_errno: *c_int)
     return directoryReadNative(fd, buffer, capacity, out_errno);
 }
 
-fn directoryFill(fd: c_int, buffer: [*]u8, capacity: u32, out_bytes: *u32) t.ra8_err_t {
+fn directoryFill(fd: c_int, buffer: [*]u8, capacity: u32, out_bytes: *u32) t.Ra8Err {
     var attempt: u16 = 0;
     while (attempt < t.k_posix_directory_read_retries) : (attempt += 1) {
         var read_errno: c_int = 0;
@@ -197,7 +197,7 @@ fn directoryFill(fd: c_int, buffer: [*]u8, capacity: u32, out_bytes: *u32) t.ra8
             out_bytes.* = @intCast(result);
             return t.k_ra8_ok;
         }
-        if (read_errno != @backingInt(std.c.E.INTR)) {
+        if (read_errno != @backingInt(std.posix.E.INTR)) {
             return if (read_errno == 0) t.k_ra8_err_invalid_state else mapErrno(read_errno);
         }
     }
@@ -207,8 +207,8 @@ fn directoryFill(fd: c_int, buffer: [*]u8, capacity: u32, out_bytes: *u32) t.ra8
 fn directoryDecode(
     bytes: [*]const u8,
     available: u32,
-    out: *t.posix_directory_record_t,
-) t.ra8_err_t {
+    out: *t.PosixDirectoryRecord,
+) t.Ra8Err {
     if (comptime builtin.os.tag == .linux) {
         const minimum: u32 = t.k_posix_linux_name_offset + 1;
         if (available < minimum) return t.k_ra8_err_invalid_state;
@@ -251,10 +251,10 @@ fn directoryDecode(
 
 pub fn directoryNext(
     fd: c_int,
-    reader_opt: ?*t.posix_directory_reader_t,
-    out_opt: ?*t.posix_directory_record_t,
+    reader_opt: ?*t.PosixDirectoryReader,
+    out_opt: ?*t.PosixDirectoryRecord,
     out_end_opt: ?*bool,
-) t.ra8_err_t {
+) t.Ra8Err {
     const reader = reader_opt orelse return t.k_ra8_err_null_ptr;
     const out = out_opt orelse return t.k_ra8_err_null_ptr;
     const out_end = out_end_opt orelse return t.k_ra8_err_null_ptr;
@@ -277,7 +277,7 @@ pub fn directoryNext(
             return t.k_ra8_ok;
         }
     }
-    var decoded: t.posix_directory_record_t = undefined;
+    var decoded: t.PosixDirectoryRecord = undefined;
     const available: u32 = reader.valid_bytes - reader.cursor;
     const dec_err = directoryDecode(reader.buffer[reader.cursor..].ptr, available, &decoded);
     if (dec_err != t.k_ra8_ok) return dec_err;
@@ -286,8 +286,8 @@ pub fn directoryNext(
     return t.k_ra8_ok;
 }
 
-pub fn timestamp(seconds: std.c.time_t, nanoseconds: c_long) t.fw_fs_timestamp_t {
-    var portable: t.fw_fs_timestamp_t = .{};
+pub fn timestamp(seconds: std.posix.system.time_t, nanoseconds: c_long) t.FsTimestamp {
+    var portable: t.FsTimestamp = .{};
     var utc: sys.Tm = .{};
     if (nanoseconds < 0 or nanoseconds > t.k_posix_nanosecond_max) return portable;
     var sec = seconds;
@@ -307,7 +307,7 @@ pub fn timestamp(seconds: std.c.time_t, nanoseconds: c_long) t.fw_fs_timestamp_t
     return portable;
 }
 
-pub fn copyPath(out: [*]u8, path: [*]const u8) t.ra8_err_t {
+pub fn copyPath(out: [*]u8, path: [*]const u8) t.Ra8Err {
     var i: u16 = 0;
     while (i < t.k_fw_fs_path_cap) : (i += 1) {
         out[i] = path[i];
@@ -316,7 +316,7 @@ pub fn copyPath(out: [*]u8, path: [*]const u8) t.ra8_err_t {
     return t.k_ra8_err_invalid_size;
 }
 
-pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) t.ra8_err_t {
+pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) t.Ra8Err {
     var last_slash: u16 = 0;
     var length: u16 = 0;
     while (length < t.k_fw_fs_path_cap) : (length += 1) {
@@ -348,7 +348,7 @@ pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) t.ra8_err_t {
 }
 
 test "mapErrno maps common POSIX errors and zero cleanly" {
-    const E = std.c.E;
+    const E = std.posix.E;
     try std.testing.expectEqual(t.k_ra8_ok, mapErrno(0));
     try std.testing.expectEqual(t.k_ra8_err_not_found, mapErrno(@backingInt(E.NOENT)));
     try std.testing.expectEqual(t.k_ra8_err_exists, mapErrno(@backingInt(E.EXIST)));
@@ -361,17 +361,17 @@ test "mapErrno maps common POSIX errors and zero cleanly" {
 }
 
 test "rootAliasClassify accepts only exact private/tmp and private/var targets" {
-    var alias: t.posix_root_alias_t = t.k_posix_root_alias_none;
-    const tmp_t = "private/tmp";
-    try std.testing.expectEqual(t.k_ra8_ok, rootAliasClassify("tmp", tmp_t.ptr, tmp_t.len, &alias));
+    var alias: t.PosixRootAlias = t.k_posix_root_alias_none;
+    const tmp_target = "private/tmp";
+    try std.testing.expectEqual(t.k_ra8_ok, rootAliasClassify("tmp", tmp_target.ptr, tmp_target.len, &alias));
     try std.testing.expectEqual(t.k_posix_root_alias_tmp, alias);
 
-    const var_t = "private/var";
-    try std.testing.expectEqual(t.k_ra8_ok, rootAliasClassify("var", var_t.ptr, var_t.len, &alias));
+    const var_target = "private/var";
+    try std.testing.expectEqual(t.k_ra8_ok, rootAliasClassify("var", var_target.ptr, var_target.len, &alias));
     try std.testing.expectEqual(t.k_posix_root_alias_var, alias);
 
-    const bad_t = "private/etc";
-    try std.testing.expectEqual(t.k_ra8_err_access_denied, rootAliasClassify("tmp", bad_t.ptr, bad_t.len, &alias));
+    const bad_target = "private/etc";
+    try std.testing.expectEqual(t.k_ra8_err_access_denied, rootAliasClassify("tmp", bad_target.ptr, bad_target.len, &alias));
     try std.testing.expectEqual(t.k_posix_root_alias_none, alias);
 }
 
@@ -397,7 +397,7 @@ test "copyPath, stagePath, and timestamp handle boundaries and UTC conversion" {
 test "directoryDecode parses valid linux getdents64 records and rejects malformed frames" {
     if (comptime builtin.os.tag != .linux) return;
     var buf: [32]u8 = @splat(0);
-    var rec: t.posix_directory_record_t = undefined;
+    var rec: t.PosixDirectoryRecord = undefined;
 
     // Too small available buffer.
     try std.testing.expectEqual(t.k_ra8_err_invalid_state, directoryDecode(&buf, t.k_posix_linux_name_offset, &rec));

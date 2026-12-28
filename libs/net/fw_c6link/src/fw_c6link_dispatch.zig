@@ -19,16 +19,16 @@ const c = header.c;
 /// Where a classified frame's payload is.
 const RxView = header.RxView;
 
-extern fn priv_c6link_rpc_consume(link: *c.fw_c6link_t, payload: [*]const u8, len: u16) callconv(.c) bool;
-extern fn priv_c6link_emit(link: *c.fw_c6link_t, ev: *const c.fw_c6link_event_t) callconv(.c) void;
+extern fn priv_c6link_rpc_consume(link: *c.Link, payload: [*]const u8, len: u16) callconv(.c) bool;
+extern fn priv_c6link_emit(link: *c.Link, ev: *const c.Event) callconv(.c) void;
 
 /// Count one frame on the running pump's counters, when a pump is running.
-fn bump(link: *c.fw_c6link_t, comptime field: []const u8) void {
+fn bump(link: *c.Link, comptime field: []const u8) void {
     if (link.stats) |stats| @field(stats.*, field) +%= 1;
 }
 
 /// Route one data frame. Returns true when it answered the outstanding wait.
-pub fn dispatch(link: *c.fw_c6link_t, view: header.RxView) bool {
+pub fn dispatch(link: *c.Link, view: header.RxView) bool {
     if (@as(usize, view.offset) + view.len > frame.Frame.bytes) return false;
     const payload = link.rx[view.offset..][0..view.len];
 
@@ -43,7 +43,7 @@ pub fn dispatch(link: *c.fw_c6link_t, view: header.RxView) bool {
         },
         .priv => {
             if (frame.isPrivInitPayload(payload)) {
-                var ev = std.mem.zeroes(c.fw_c6link_event_t);
+                var ev = std.mem.zeroes(c.Event);
                 ev.kind = c.k_ra8_c6link_event_boot;
                 priv_c6link_emit(link, &ev);
             } else {
@@ -56,7 +56,7 @@ pub fn dispatch(link: *c.fw_c6link_t, view: header.RxView) bool {
 }
 
 /// `priv_c6link_dispatch`: route the frame `view` describes in `link.rx`.
-pub export fn priv_c6link_dispatch(link: ?*c.fw_c6link_t, view: ?*const header.RxView) callconv(.c) bool {
+pub export fn priv_c6link_dispatch(link: ?*c.Link, view: ?*const header.RxView) callconv(.c) bool {
     const handle = link orelse return false;
     const where = view orelse return false;
     return dispatch(handle, where.*);

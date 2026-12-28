@@ -67,7 +67,7 @@ fn checkOutput(data: [*]const u8, size: usize, out_stride: usize, out_capacity: 
     const info = fw_webp_get_info(data, size, w, h);
     if (info != ok) return info;
 
-    if (out_stride > std.math.maxInt(c_int)) {
+    if (out_stride > std.math.maxInt(i32)) {
         logError("output stride exceeds INT_MAX");
         return err_range_check_failed;
     }

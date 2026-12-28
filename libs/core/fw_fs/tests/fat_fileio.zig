@@ -32,16 +32,16 @@ const bps: u32 = 512;
 
 /// A file handle with the common fields set: open for writing, mounted,
 /// offset and size at zero, read waypoint cleared.
-fn file() *c.ra8_fs_file_t {
+fn file() *c.FsFile {
     const f = &st.s_files[0];
-    f.* = std.mem.zeroes(c.ra8_fs_file_t);
+    f.* = std.mem.zeroes(c.FsFile);
     f.in_use = 1;
     f.mode = c.k_ra8_fs_mode_write;
     f.mount = &fake.mount_store;
     return f;
 }
 
-fn readonly() *c.ra8_fs_file_t {
+fn readonly() *c.FsFile {
     const f = file();
     f.mode = c.k_ra8_fs_mode_read;
     return f;

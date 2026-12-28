@@ -31,7 +31,7 @@ const fs_lock = @import("ra8_fs_lock.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_time = @import("ra8_fs_time.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 const ok: u16 = c.k_ra8_ok;
 const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
@@ -88,9 +88,9 @@ fn labelFromRaw(raw11: *const [label_len]u8, out: [*]u8, out_len: usize) void {
 /// Walks the root (a FAT12/16 fixed region or a FAT32 root cluster chain)
 /// until end-of-directory. Reads only.
 fn findVolId(m: *const Mount, out_lba: *u64, out_off: *u32, out_entry: *[entry_bytes]u8) u16 {
-    var loc = std.mem.zeroes(c.dir_loc_t);
+    var loc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1; // the volume label lives in the root directory
-    var w: c.dir_walk_t = undefined;
+    var w: c.DirWalk = undefined;
     fs_dir_walk.priv_dir_walk_init_loc(m, &loc, &w);
     var eod: u8 = 0;
     const buf = fs_fat_bytes.priv_sec_walk();
@@ -122,9 +122,9 @@ fn findVolId(m: *const Mount, out_lba: *u64, out_off: *u32, out_entry: *[entry_b
 /// Find the first free slot in the root directory: a never-used (0x00) or
 /// deleted (0xE5) entry, where a fresh volume-label entry can be written.
 fn findFreeRoot(m: *const Mount, out_lba: *u64, out_off: *u32) u16 {
-    var loc = std.mem.zeroes(c.dir_loc_t);
+    var loc = std.mem.zeroes(c.DirLoc);
     loc.is_root = 1; // the volume label lives in the root directory
-    var w: c.dir_walk_t = undefined;
+    var w: c.DirWalk = undefined;
     fs_dir_walk.priv_dir_walk_init_loc(m, &loc, &w);
     var eod: u8 = 0;
     const buf = fs_fat_bytes.priv_sec_walk();

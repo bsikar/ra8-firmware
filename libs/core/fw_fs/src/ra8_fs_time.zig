@@ -79,7 +79,7 @@ pub const ExfatStamp = struct {
 // binding built as a compound literal or on the installing function's stack
 // stays valid. `s_clock_bound` is kept separate so "no clock" is one
 // predictable branch rather than a null test on a function pointer.
-var s_clock: c.ra8_fs_clock_t = std.mem.zeroes(c.ra8_fs_clock_t);
+var s_clock: c.FsClock = std.mem.zeroes(c.FsClock);
 var s_clock_bound: bool = false;
 
 /// Clamp `v` into the closed range [lo, hi]. The whole clamping policy in one
@@ -99,7 +99,7 @@ fn clamp_u32(v: u32, lo: u32, hi: u32) u32 {
 /// year into [1980, 2107], month/day/hour/minute/second/centisecond into
 /// their legal spans. `utc_offset_min` is left untouched; `utc_byte`
 /// validates it at pack time.
-pub fn clamp_datetime(t: *c.ra8_fs_datetime_t) void {
+pub fn clamp_datetime(t: *c.FsDateTime) void {
     t.year = @intCast(clamp_u32(t.year, epoch_year, year_max));
     t.month = @intCast(clamp_u32(t.month, month_min, month_max));
     t.day = @intCast(clamp_u32(t.day, day_min, day_max));
@@ -114,15 +114,15 @@ pub fn clamp_datetime(t: *c.ra8_fs_datetime_t) void {
 /// a `now()` that succeeds) leaves a fully populated, clamped reading.
 /// Returns whether the fields came from a real clock; the caller must not
 /// attach a UTC offset to an epoch placeholder.
-pub fn now_or_epoch(out: *c.ra8_fs_datetime_t) bool {
-    out.* = std.mem.zeroes(c.ra8_fs_datetime_t);
+pub fn now_or_epoch(out: *c.FsDateTime) bool {
+    out.* = std.mem.zeroes(c.FsDateTime);
     out.year = @intCast(epoch_year);
     out.month = @intCast(month_min);
     out.day = @intCast(day_min);
     var real = false;
     if (s_clock_bound) {
         if (s_clock.now) |now_fn| {
-            var got: c.ra8_fs_datetime_t = std.mem.zeroes(c.ra8_fs_datetime_t);
+            var got: c.FsDateTime = std.mem.zeroes(c.FsDateTime);
             if (now_fn(s_clock.ctx, &got) == c.k_ra8_ok) {
                 out.* = got;
                 real = true;
@@ -135,7 +135,7 @@ pub fn now_or_epoch(out: *c.ra8_fs_datetime_t) bool {
 
 /// Count the 10 ms increments the 2-second stamp granularity discards: the
 /// odd second contributes a whole 100 and the hundredths contribute the rest.
-pub fn tenths_of(t: *const c.ra8_fs_datetime_t) u8 {
+pub fn tenths_of(t: *const c.FsDateTime) u8 {
     const odd: u32 = @as(u32, t.second) % second_div;
     const centi: u32 = clamp_u32(@as(u32, t.centisecond), 0, centi_max);
     return @intCast((odd * centi_per_second) + centi);
@@ -166,7 +166,7 @@ pub fn utc_byte(minutes: i16) u8 {
 /// `hour << 11 | minute << 5 | second / 2`. Takes the reading as an argument
 /// rather than reading the clock, so the clock-driven stamps and the
 /// caller-chosen `utime` timestamps share one packing.
-pub fn fat_pack(t: *const c.ra8_fs_datetime_t, out: *FatStamp) void {
+pub fn fat_pack(t: *const c.FsDateTime, out: *FatStamp) void {
     var clamped = t.*;
     clamp_datetime(&clamped);
     const years: u32 = @as(u32, clamped.year) - epoch_year;
@@ -182,7 +182,7 @@ pub fn fat_pack(t: *const c.ra8_fs_datetime_t, out: *FatStamp) void {
 /// has no offset field, so a real reading and the epoch placeholder pack
 /// identically.
 pub fn fat_stamp_now(out: *FatStamp) void {
-    var t: c.ra8_fs_datetime_t = std.mem.zeroes(c.ra8_fs_datetime_t);
+    var t: c.FsDateTime = std.mem.zeroes(c.FsDateTime);
     _ = now_or_epoch(&t);
     fat_pack(&t, out);
 }
@@ -193,7 +193,7 @@ pub fn fat_stamp_now(out: *FatStamp) void {
 /// `fat_pack`. `real` selects whether the UtcOffset is honoured or recorded
 /// as unknown: the epoch placeholder is not a real instant, so saying "this
 /// is UTC" about it would be a fabrication.
-pub fn exfat_pack(t: *const c.ra8_fs_datetime_t, real: bool, out: *ExfatStamp) void {
+pub fn exfat_pack(t: *const c.FsDateTime, real: bool, out: *ExfatStamp) void {
     var clamped = t.*;
     clamp_datetime(&clamped);
     const years: u32 = @as(u32, clamped.year) - epoch_year;
@@ -211,7 +211,7 @@ pub fn exfat_pack(t: *const c.ra8_fs_datetime_t, real: bool, out: *ExfatStamp) v
 /// forwarding whether the reading is real so the epoch placeholder never
 /// carries a fabricated UtcOffset.
 pub fn exfat_stamp_now(out: *ExfatStamp) void {
-    var t: c.ra8_fs_datetime_t = std.mem.zeroes(c.ra8_fs_datetime_t);
+    var t: c.FsDateTime = std.mem.zeroes(c.FsDateTime);
     const real = now_or_epoch(&t);
     exfat_pack(&t, real, out);
 }
@@ -281,12 +281,12 @@ pub fn priv_exfat_file_stamp_access(file_entry: [*]u8) callconv(.c) void {
 /// reading leaves that field untouched. Each reading is clamped first.
 pub fn priv_fat_entry_set_times(
     entry: [*]u8,
-    create: ?*const c.ra8_fs_datetime_t,
-    modify: ?*const c.ra8_fs_datetime_t,
-    access: ?*const c.ra8_fs_datetime_t,
+    create: ?*const c.FsDateTime,
+    modify: ?*const c.FsDateTime,
+    access: ?*const c.FsDateTime,
 ) callconv(.c) void {
     if (create) |cr| {
-        var t: c.ra8_fs_datetime_t = cr.*;
+        var t: c.FsDateTime = cr.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
@@ -295,7 +295,7 @@ pub fn priv_fat_entry_set_times(
         fs_prim.priv_wr16(entry + off_crt_date, s.date);
     }
     if (modify) |mo| {
-        var t: c.ra8_fs_datetime_t = mo.*;
+        var t: c.FsDateTime = mo.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
@@ -303,7 +303,7 @@ pub fn priv_fat_entry_set_times(
         fs_prim.priv_wr16(entry + off_wrt_date, s.date);
     }
     if (access) |ac| {
-        var t: c.ra8_fs_datetime_t = ac.*;
+        var t: c.FsDateTime = ac.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
@@ -316,12 +316,12 @@ pub fn priv_fat_entry_set_times(
 /// and every reading is a real instant, so its UtcOffset is honoured.
 pub fn priv_exfat_file_set_times(
     file_entry: [*]u8,
-    create: ?*const c.ra8_fs_datetime_t,
-    modify: ?*const c.ra8_fs_datetime_t,
-    access: ?*const c.ra8_fs_datetime_t,
+    create: ?*const c.FsDateTime,
+    modify: ?*const c.FsDateTime,
+    access: ?*const c.FsDateTime,
 ) callconv(.c) void {
     if (create) |cr| {
-        var t: c.ra8_fs_datetime_t = cr.*;
+        var t: c.FsDateTime = cr.*;
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
@@ -330,7 +330,7 @@ pub fn priv_exfat_file_set_times(
         file_entry[off_file_cutc] = s.utc;
     }
     if (modify) |mo| {
-        var t: c.ra8_fs_datetime_t = mo.*;
+        var t: c.FsDateTime = mo.*;
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
@@ -339,7 +339,7 @@ pub fn priv_exfat_file_set_times(
         file_entry[off_file_mutc] = s.utc;
     }
     if (access) |ac| {
-        var t: c.ra8_fs_datetime_t = ac.*;
+        var t: c.FsDateTime = ac.*;
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
@@ -351,10 +351,10 @@ pub fn priv_exfat_file_set_times(
 /// Install (or remove) the calendar source used to stamp files. The binding
 /// is copied; a null pointer goes back to the epoch default, and a non-null
 /// binding whose `now` is null is rejected without touching the installed one.
-pub export fn ra8_fs_set_clock(clock: ?*const c.ra8_fs_clock_t) callconv(.c) u16 {
+pub export fn ra8_fs_set_clock(clock: ?*const c.FsClock) callconv(.c) u16 {
     const clk = clock orelse {
         s_clock_bound = false;
-        s_clock = std.mem.zeroes(c.ra8_fs_clock_t);
+        s_clock = std.mem.zeroes(c.FsClock);
         return ok;
     };
     if (clk.now == null) {

@@ -36,7 +36,7 @@ fn setup() void {
 test "a single component resolves to the root with the full leaf" {
     setup();
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     try std.testing.expectEqual(ok, resolve.priv_resolve_parent(m, "a.txt", &parent, &leaf));
     try std.testing.expectEqual(@as(u8, 1), parent.is_root);
@@ -46,7 +46,7 @@ test "a single component resolves to the root with the full leaf" {
 test "leading slashes are skipped" {
     setup();
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     try std.testing.expectEqual(ok, resolve.priv_resolve_parent(m, "//a.txt", &parent, &leaf));
     try std.testing.expectEqual(@as(u8, 1), parent.is_root);
@@ -56,7 +56,7 @@ test "leading slashes are skipped" {
 test "a nested path descends through the directory lookup" {
     setup();
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     try std.testing.expectEqual(ok, resolve.priv_resolve_parent(m, "/d/f.txt", &parent, &leaf));
     try std.testing.expectEqual(@as(u8, 0), parent.is_root);
@@ -68,7 +68,7 @@ test "a non-directory component is refused" {
     setup();
     fake.lay83(0, &d11, attr_archive, 0x21);
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     try std.testing.expectEqual(err_invalid_arg, resolve.priv_resolve_parent(m, "/d/f.txt", &parent, &leaf));
 }
@@ -77,7 +77,7 @@ test "a directory entry without a data cluster is refused" {
     setup();
     fake.lay83(0, &d11, attr_directory, 0);
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     try std.testing.expectEqual(err_protocol_error, resolve.priv_resolve_parent(m, "/d/f.txt", &parent, &leaf));
 }
@@ -86,7 +86,7 @@ test "a failing component lookup propagates" {
     setup();
     @memset(fake.sector, 0); // no entry for "d": the lookup misses
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     try std.testing.expectEqual(err_not_found, resolve.priv_resolve_parent(m, "/d/f.txt", &parent, &leaf));
 }
@@ -97,7 +97,7 @@ test "a path deeper than the component cap is refused" {
     // 8.3 name the find matches for "a"
     fake.lay83(0, "A\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20", attr_directory, 0x21);
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     var deep_buf: [80]u8 = undefined;
     for (0..32) |i| {
@@ -113,7 +113,7 @@ test "a path deeper than the component cap is refused" {
 test "a component longer than the name cap is refused" {
     setup();
     const m = fake.mount();
-    var parent: c.dir_loc_t = undefined;
+    var parent: c.DirLoc = undefined;
     var leaf: [*:0]const u8 = undefined;
     var long_buf: [750]u8 = undefined;
     @memset(long_buf[0..742], 'x');
@@ -126,7 +126,7 @@ test "a component longer than the name cap is refused" {
 test "resolve_dir on the root returns the root" {
     setup();
     const m = fake.mount();
-    var out: c.dir_loc_t = undefined;
+    var out: c.DirLoc = undefined;
     try std.testing.expectEqual(ok, resolve.priv_resolve_dir(m, "/", &out));
     try std.testing.expectEqual(@as(u8, 1), out.is_root);
 }
@@ -134,7 +134,7 @@ test "resolve_dir on the root returns the root" {
 test "resolve_dir on an existing subdirectory returns its cluster" {
     setup();
     const m = fake.mount();
-    var out: c.dir_loc_t = undefined;
+    var out: c.DirLoc = undefined;
     try std.testing.expectEqual(ok, resolve.priv_resolve_dir(m, "/d", &out));
     try std.testing.expectEqual(@as(u8, 0), out.is_root);
     try std.testing.expectEqual(@as(u32, 0x21), out.cluster);
@@ -143,7 +143,7 @@ test "resolve_dir on an existing subdirectory returns its cluster" {
 test "a trailing slash resolves to the parent directory" {
     setup();
     const m = fake.mount();
-    var out: c.dir_loc_t = undefined;
+    var out: c.DirLoc = undefined;
     try std.testing.expectEqual(ok, resolve.priv_resolve_dir(m, "/d/", &out));
     try std.testing.expectEqual(@as(u8, 0), out.is_root);
     try std.testing.expectEqual(@as(u32, 0x21), out.cluster);
@@ -152,7 +152,7 @@ test "a trailing slash resolves to the parent directory" {
 test "a failed leaf lookup surfaces through resolve_dir" {
     setup();
     const m = fake.mount();
-    var out: c.dir_loc_t = undefined;
+    var out: c.DirLoc = undefined;
     fake.lay83(0, &d11, attr_archive, 0x21); // leaf resolves to a file
     try std.testing.expectEqual(err_invalid_arg, resolve.priv_resolve_dir(m, "/d", &out));
 }

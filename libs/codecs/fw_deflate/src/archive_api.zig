@@ -8,7 +8,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else i32;
+const MzEnum = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else i32;
 const fw_deflate = @import("fw_deflate");
 const core = @import("deflate_api.zig");
 
@@ -25,29 +25,29 @@ const ZipReader = fw_deflate.zip_reader.ZipReader;
 const MZ_FALSE = core.MZ_FALSE;
 const MZ_TRUE = core.MZ_TRUE;
 
-const MZ_ZIP_MODE_INVALID: mz_enum_t = 0;
-const MZ_ZIP_MODE_READING: mz_enum_t = 1;
-const MZ_ZIP_MODE_WRITING: mz_enum_t = 2;
-const MZ_ZIP_MODE_WRITING_HAS_BEEN_FINALIZED: mz_enum_t = 3;
+const MZ_ZIP_MODE_INVALID: MzEnum = 0;
+const MZ_ZIP_MODE_READING: MzEnum = 1;
+const MZ_ZIP_MODE_WRITING: MzEnum = 2;
+const MZ_ZIP_MODE_WRITING_HAS_BEEN_FINALIZED: MzEnum = 3;
 
-const MZ_ZIP_TYPE_USER: mz_enum_t = 1;
-const MZ_ZIP_TYPE_MEMORY: mz_enum_t = 2;
-const MZ_ZIP_TYPE_HEAP: mz_enum_t = 3;
+const MZ_ZIP_TYPE_USER: MzEnum = 1;
+const MZ_ZIP_TYPE_MEMORY: MzEnum = 2;
+const MZ_ZIP_TYPE_HEAP: MzEnum = 3;
 
-const MZ_ZIP_NO_ERROR: mz_enum_t = 0;
-const MZ_ZIP_TOO_MANY_FILES: mz_enum_t = 2;
-const MZ_ZIP_UNSUPPORTED_METHOD: mz_enum_t = 4;
-const MZ_ZIP_UNSUPPORTED_ENCRYPTION: mz_enum_t = 5;
-const MZ_ZIP_FAILED_FINDING_CENTRAL_DIR: mz_enum_t = 7;
-const MZ_ZIP_NOT_AN_ARCHIVE: mz_enum_t = 8;
-const MZ_ZIP_INVALID_HEADER_OR_CORRUPTED: mz_enum_t = 9;
-const MZ_ZIP_DECOMPRESSION_FAILED: mz_enum_t = 11;
-const MZ_ZIP_CRC_CHECK_FAILED: mz_enum_t = 14;
-const MZ_ZIP_ALLOC_FAILED: mz_enum_t = 16;
-const MZ_ZIP_INVALID_PARAMETER: mz_enum_t = 24;
-const MZ_ZIP_BUF_TOO_SMALL: mz_enum_t = 26;
-const MZ_ZIP_FILE_NOT_FOUND: mz_enum_t = 28;
-const MZ_ZIP_WRITE_CALLBACK_FAILED: mz_enum_t = 31;
+const MZ_ZIP_NO_ERROR: MzEnum = 0;
+const MZ_ZIP_TOO_MANY_FILES: MzEnum = 2;
+const MZ_ZIP_UNSUPPORTED_METHOD: MzEnum = 4;
+const MZ_ZIP_UNSUPPORTED_ENCRYPTION: MzEnum = 5;
+const MZ_ZIP_FAILED_FINDING_CENTRAL_DIR: MzEnum = 7;
+const MZ_ZIP_NOT_AN_ARCHIVE: MzEnum = 8;
+const MZ_ZIP_INVALID_HEADER_OR_CORRUPTED: MzEnum = 9;
+const MZ_ZIP_DECOMPRESSION_FAILED: MzEnum = 11;
+const MZ_ZIP_CRC_CHECK_FAILED: MzEnum = 14;
+const MZ_ZIP_ALLOC_FAILED: MzEnum = 16;
+const MZ_ZIP_INVALID_PARAMETER: MzEnum = 24;
+const MZ_ZIP_BUF_TOO_SMALL: MzEnum = 26;
+const MZ_ZIP_FILE_NOT_FOUND: MzEnum = 28;
+const MZ_ZIP_WRITE_CALLBACK_FAILED: MzEnum = 31;
 
 pub const mz_alloc_func = *const fn (?*anyopaque, usize, usize) callconv(.c) ?*anyopaque;
 pub const mz_free_func = *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void;
@@ -60,9 +60,9 @@ pub const MzZipArchive = extern struct {
     m_archive_size: u64 = 0,
     m_central_directory_file_ofs: u64 = 0,
     m_total_files: u32 = 0,
-    m_zip_mode: mz_enum_t = 0,
-    m_zip_type: mz_enum_t = 0,
-    m_last_error: mz_enum_t = 0,
+    m_zip_mode: MzEnum = 0,
+    m_zip_type: MzEnum = 0,
+    m_last_error: MzEnum = 0,
     m_file_offset_alignment: u64 = 0,
     m_pAlloc: ?mz_alloc_func = null,
     m_pFree: ?mz_free_func = null,

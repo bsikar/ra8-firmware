@@ -16,7 +16,7 @@
 const std = @import("std");
 const c = @import("fs_api.zig");
 
-pub const LfnState = c.lfn_state_t;
+pub const LfnState = c.LfnState;
 
 pub const chars_per_ent: u32 = c.k_lfn_chars_per_ent;
 pub const write_max: u32 = c.k_lfn_write_max;
@@ -192,7 +192,7 @@ pub fn internal_name_is_83(leaf: [*]const u16, n: u32) callconv(.c) u8 {
 /// cases does not, and the whole name then needs a long-name chain. The two
 /// halves are judged independently, exactly as the two flag bits are.
 /// Preconditions: `leaf` packs to 8.3 (internal_name_is_83 returned 1).
-pub fn internal_name_case_kind(leaf: [*]const u16, n: u32, out_ntres: *u8) callconv(.c) c.ra8_fs_name_kind_t {
+pub fn internal_name_case_kind(leaf: [*]const u16, n: u32, out_ntres: *u8) callconv(.c) c.FsNameKind {
     const dot = name_dot_index(leaf, n);
     var base_seen: u8 = 0;
     var ext_seen: u8 = 0;
@@ -269,7 +269,7 @@ const utf_abi = @import("ra8_fs_utf.zig");
 /// name when the units do not pack to 8.3, and otherwise the case shape of
 /// the two halves through the NTRes byte. out_nunits is the unit count every
 /// on-disk structure counts in, never a byte count.
-pub export fn priv_name_classify(leaf: ?[*:0]const u8, out_units: ?[*]u16, out_nunits: ?*u32, out83: ?[*]u8, out_ntres: ?*u8) callconv(.c) c.ra8_fs_name_kind_t {
+pub export fn priv_name_classify(leaf: ?[*:0]const u8, out_units: ?[*]u16, out_nunits: ?*u32, out83: ?[*]u8, out_ntres: ?*u8) callconv(.c) c.FsNameKind {
     const l = leaf orelse return c.k_name_kind_invalid;
     const ou = out_units orelse return c.k_name_kind_invalid;
     const on = out_nunits orelse return c.k_name_kind_invalid;

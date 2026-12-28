@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Copy one decoded `schema.WifiApRecord` into the public `fw_c6link_ap_info_t`.
+//! Copy one decoded `schema.WifiApRecord` into the public `ApInfo`.
 
 const c6proto = @import("c6proto");
 const field = @import("fw_c6link_field.zig");
@@ -12,7 +12,7 @@ const schema = c6proto.schema;
 
 /// Fill `out` from `rec`. Oversized text and short addresses are bounded by
 /// `fw_c6link_field`.
-pub fn fill(out: *c.fw_c6link_ap_info_t, rec: *const schema.WifiApRecord) void {
+pub fn fill(out: *c.ApInfo, rec: *const schema.WifiApRecord) void {
     out.ssid_len = field.copyStrSlice(&out.ssid, rec.ssid.slice());
     out.channel = @truncate(rec.primary);
     out.rssi = @truncate(rec.rssi);

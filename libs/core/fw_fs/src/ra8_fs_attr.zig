@@ -23,7 +23,7 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 const fs_resolve = @import("ra8_fs_resolve.zig");
 const lock = @import("ra8_fs_lock.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 pub const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
@@ -39,7 +39,7 @@ pub const off_attr: usize = @intCast(c.k_exfat_off_file_attr);
 pub const off_csum: usize = @intCast(c.k_exfat_off_file_csum);
 
 fn setAttrFat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
-    var parent = std.mem.zeroes(c.dir_loc_t);
+    var parent = std.mem.zeroes(c.DirLoc);
     var leaf: [*:0]const u8 = undefined;
     const rerr = fs_resolve.priv_resolve_parent(m, path, &parent, &leaf);
     if (rerr != ok) return rerr;
@@ -60,9 +60,9 @@ fn setAttrFat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: u8
 }
 
 fn setAttrExfat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
-    var root = std.mem.zeroes(c.exfat_dir_t);
+    var root = std.mem.zeroes(c.ExfatDir);
     fs_exfat_read.priv_exfat_dir_root(m, &root);
-    var pos = std.mem.zeroes([set_max]c.exfat_setpos_t);
+    var pos = std.mem.zeroes([set_max]c.ExfatSetPos);
     var count: u32 = 0;
     var file_e: [entry_len]u8 = @splat(0);
     var strm_e: [entry_len]u8 = @splat(0);
@@ -71,7 +71,7 @@ fn setAttrExfat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: 
     var eset: [set_max * entry_len]u8 = @splat(0);
     const n: usize = @min(count, set_max);
     for (pos[0..n], 0..) |p, k| {
-        var one: c.exfat_cursor_t = .{
+        var one: c.ExfatCursor = .{
             .cluster = p.cluster,
             .entry_in_cluster = p.index,
             .scanned = 0,

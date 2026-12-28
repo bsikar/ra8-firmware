@@ -26,13 +26,13 @@ pub const Id = struct {
 
 pub const mode_sta: i32 = 1;
 
-fn opened(link: ?*c.fw_c6link_t) error{ Null, Closed }!*c.fw_c6link_t {
+fn opened(link: ?*c.Link) error{ Null, Closed }!*c.Link {
     const handle = link orelse return error.Null;
     if (!handle.open) return error.Closed;
     return handle;
 }
 
-fn guardCode(err: error{ Null, Closed }) c.ra8_err_t {
+fn guardCode(err: error{ Null, Closed }) c.Ra8Err {
     return switch (err) {
         error.Null => Err.null_ptr,
         error.Closed => Err.not_initialized,
@@ -40,7 +40,7 @@ fn guardCode(err: error{ Null, Closed }) c.ra8_err_t {
 }
 
 /// `fw_c6link_wifi_stop`: stop the station, then deinit the Wi-Fi driver.
-pub export fn fw_c6link_wifi_stop(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_wifi_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     const stopped = c.priv_c6link_bare_req(handle, Id.stop);
     const deinit = c.priv_c6link_bare_req(handle, Id.deinit);
@@ -48,17 +48,17 @@ pub export fn fw_c6link_wifi_stop(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_
 }
 
 /// `fw_c6link_wifi_leave`: disconnect from the current access point.
-pub export fn fw_c6link_wifi_leave(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_wifi_leave(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     return c.priv_c6link_bare_req(handle, Id.disconnect);
 }
 
-fn call(handle: *c.fw_c6link_t, req: *schema.RpcMessage, req_id: u32, resp_id: schema.RpcId) c.ra8_err_t {
-    var take = c.fw_c6link_take_ctx_t{ .link = handle, .out = null, .rpc_id = req_id };
+fn call(handle: *c.Link, req: *schema.RpcMessage, req_id: u32, resp_id: schema.RpcId) c.Ra8Err {
+    var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = req_id };
     return rpc_call.call(handle, req, resp_id, c.priv_c6link_take_resp, &take);
 }
 
-fn doInit(handle: *c.fw_c6link_t) c.ra8_err_t {
+fn doInit(handle: *c.Link) c.Ra8Err {
     const set = wifi_init.cfg();
     const cfg = schema.WifiInitConfig{
         .static_rx_buf_num = set.static_rx_buf_num,
@@ -84,13 +84,13 @@ fn doInit(handle: *c.fw_c6link_t) c.ra8_err_t {
     return call(handle, &req, Id.init, .resp_wifi_init);
 }
 
-fn doMode(handle: *c.fw_c6link_t) c.ra8_err_t {
+fn doMode(handle: *c.Link) c.Ra8Err {
     var req = schema.RpcMessage.initCmd(0, .{ .set_wifi_mode = .{ .mode = mode_sta } });
     return call(handle, &req, Id.set_mode, .resp_set_wifi_mode);
 }
 
 /// `fw_c6link_wifi_start`: initialise Wi-Fi, select station mode, then start.
-pub export fn fw_c6link_wifi_start(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_wifi_start(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
     const inited = doInit(handle);
     if (inited != Err.ok) return inited;

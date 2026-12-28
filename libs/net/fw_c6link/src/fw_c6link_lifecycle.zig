@@ -23,7 +23,7 @@ comptime {
 ///
 /// Every transport row and the arena are required, and the arena must hold
 /// the largest message this library decodes.
-fn checkCfg(cfg: *const c.fw_c6link_cfg_t) u16 {
+fn checkCfg(cfg: *const c.Cfg) u16 {
     const seam = cfg.transport;
     if (seam.transfer == null or seam.handshake_active == null or seam.delay_ms == null) return Err.null_ptr;
     if (cfg.arena == null) return Err.null_ptr;
@@ -35,7 +35,7 @@ fn checkCfg(cfg: *const c.fw_c6link_cfg_t) u16 {
 ///
 /// Copies the seam, callbacks and arena, and starts a fresh session: no
 /// request outstanding, no fault, no pump counters, nothing staged.
-pub export fn fw_c6link_open(link: ?*c.fw_c6link_t, cfg: ?*const c.fw_c6link_cfg_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_open(link: ?*c.Link, cfg: ?*const c.Cfg) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const config = cfg orelse return Err.null_ptr;
     if (handle.open) return Err.invalid_state;
@@ -51,8 +51,8 @@ pub export fn fw_c6link_open(link: ?*c.fw_c6link_t, cfg: ?*const c.fw_c6link_cfg
     handle.arena_used = 0;
     handle.arena_last = 0;
     handle.next_uid = 0;
-    handle.wait = std.mem.zeroes(c.fw_c6link_wait_t);
-    handle.fault = std.mem.zeroes(c.fw_c6link_fault_t);
+    handle.wait = std.mem.zeroes(c.Wait);
+    handle.fault = std.mem.zeroes(c.Fault);
     handle.stats = null;
     handle.hci_rx_cb = null;
     handle.hci_ctx = null;
@@ -68,11 +68,11 @@ pub export fn fw_c6link_open(link: ?*c.fw_c6link_t, cfg: ?*const c.fw_c6link_cfg
 ///
 /// The seam, callbacks and arena are forgotten; the recorded fault is kept
 /// so it can still be read after close.
-pub export fn fw_c6link_close(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_close(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
 
-    handle.transport = std.mem.zeroes(c.fw_c6link_transport_t);
+    handle.transport = std.mem.zeroes(c.Transport);
     handle.event_cb = null;
     handle.rx_cb = null;
     handle.cb_ctx = null;
@@ -82,19 +82,19 @@ pub export fn fw_c6link_close(link: ?*c.fw_c6link_t) callconv(.c) c.ra8_err_t {
     handle.hci_ctx = null;
     handle.tx_len = 0;
     handle.tx_pkt_type = 0;
-    handle.wait = std.mem.zeroes(c.fw_c6link_wait_t);
+    handle.wait = std.mem.zeroes(c.Wait);
     handle.open = false;
     return Err.ok;
 }
 
 /// `fw_c6link_is_open`: has an open succeeded with no close since?
-pub export fn fw_c6link_is_open(link: ?*const c.fw_c6link_t) callconv(.c) bool {
+pub export fn fw_c6link_is_open(link: ?*const c.Link) callconv(.c) bool {
     const handle = link orelse return false;
     return handle.open;
 }
 
 /// `fw_c6link_last_fault`: copy out the last failing request.
-pub export fn fw_c6link_last_fault(link: ?*const c.fw_c6link_t, out: ?*c.fw_c6link_fault_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_last_fault(link: ?*const c.Link, out: ?*c.Fault) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     dst.* = handle.fault;

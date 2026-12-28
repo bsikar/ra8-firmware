@@ -18,7 +18,7 @@ const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 
-const Mount = c.ra8_fs_mount_t;
+const Mount = c.FsMount;
 const ok: u16 = c.k_ra8_ok;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
 const first_data: u32 = c.k_cluster_first_data;

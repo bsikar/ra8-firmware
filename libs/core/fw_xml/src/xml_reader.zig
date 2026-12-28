@@ -32,22 +32,22 @@ const k_xml_event_none = xml.k_xml_event_none;
 const k_xml_event_start = xml.k_xml_event_start;
 const k_xml_event_text = xml.k_xml_event_text;
 const xml_attr_begin = xml.xml_attr_begin;
-const xml_attr_cursor_t = xml.xml_attr_cursor_t;
+const XmlAttrCursor = xml.XmlAttrCursor;
 const xml_attr_next = xml.xml_attr_next;
-const xml_attribute_t = xml.xml_attribute_t;
+const XmlAttribute = xml.XmlAttribute;
 const xml_decode = xml.xml_decode;
 const xml_decode_prefix = xml.xml_decode_prefix;
 const xml_decoded_equal = xml.xml_decoded_equal;
 const xml_decoded_size = xml.xml_decoded_size;
-const xml_event_t = xml.xml_event_t;
+const XmlEvent = xml.XmlEvent;
 const xml_reader_init = xml.xml_reader_init;
 const xml_reader_next = xml.xml_reader_next;
-const xml_reader_t = xml.xml_reader_t;
+const XmlReader = xml.XmlReader;
 const xml_span_equal = xml.xml_span_equal;
 const xml_span_local_equal = xml.xml_span_local_equal;
-const xml_span_t = xml.xml_span_t;
+const XmlSpan = xml.XmlSpan;
 const xml_validate = xml.xml_validate;
-const xml_workspace_t = xml.xml_workspace_t;
+const XmlWorkspace = xml.XmlWorkspace;
 
 // Zig-side unit tests. The library is pure, so these run with no seams.
 
@@ -55,7 +55,7 @@ test "predefined entities decode" {
     const src = "&amp;&lt;&gt;&quot;&apos;";
     var out: [8]u8 = undefined;
     var len: usize = 0;
-    const span = xml_span_t{ .offset = 0, .length = src.len };
+    const span = XmlSpan{ .offset = 0, .length = src.len };
     try testing.expectEqual(k_ra8_ok, xml_decode(src.ptr, src.len, span, &out, out.len, &len));
     try testing.expectEqual(@as(usize, 5), len);
     try testing.expectEqualStrings("&<>\"'", out[0..len]);
@@ -140,10 +140,10 @@ test "null pointers take the null_ptr tail" {
 
 test "reader walks a full document and emits the expected events" {
     const doc = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><root a=\"1&amp;b\"><child/><!--c-->t&amp;x<![CDATA[raw]]><child>tail</child></root>";
-    var workspace: xml_workspace_t = undefined;
-    var reader: xml_reader_t = undefined;
+    var workspace: XmlWorkspace = undefined;
+    var reader: XmlReader = undefined;
     try testing.expectEqual(k_ra8_ok, xml_reader_init(&reader, doc.ptr, doc.len, &workspace));
-    var event: xml_event_t = undefined;
+    var event: XmlEvent = undefined;
     var started: usize = 0;
     var ended: usize = 0;
     var texts: usize = 0;
@@ -168,17 +168,17 @@ test "reader walks a full document and emits the expected events" {
 
 test "attribute iteration walks a start event in source order" {
     const doc = "<root a=\"1\" svg:x=\"&amp;\"/>";
-    var workspace: xml_workspace_t = undefined;
-    var reader: xml_reader_t = undefined;
+    var workspace: XmlWorkspace = undefined;
+    var reader: XmlReader = undefined;
     try testing.expectEqual(k_ra8_ok, xml_reader_init(&reader, doc.ptr, doc.len, &workspace));
-    var event: xml_event_t = undefined;
+    var event: XmlEvent = undefined;
     try testing.expectEqual(k_ra8_ok, xml_reader_next(&reader, &event));
     try testing.expectEqual(k_xml_event_start, event.kind);
     try testing.expectEqual(@as(u16, 2), event.attribute_count);
     try testing.expectEqual(@as(u8, 1), event.self_closing);
-    var cursor: xml_attr_cursor_t = undefined;
+    var cursor: XmlAttrCursor = undefined;
     xml_attr_begin(&event, &cursor);
-    var attribute: xml_attribute_t = undefined;
+    var attribute: XmlAttribute = undefined;
     var has_value = false;
     try testing.expectEqual(k_ra8_ok, xml_attr_next(doc.ptr, doc.len, &event, &cursor, &attribute, &has_value));
     try testing.expect(has_value);
@@ -197,7 +197,7 @@ test "attribute iteration walks a start event in source order" {
 }
 
 test "duplicate attributes and a literal less-than in a value fail closed" {
-    var workspace: xml_workspace_t = undefined;
+    var workspace: XmlWorkspace = undefined;
     const dup = "<r a=\"1\" a=\"2\"/>";
     try testing.expectEqual(k_ra8_err_validation_failed, xml_validate(dup.ptr, dup.len, &workspace));
     const lt = "<r a=\"<\"/>";
@@ -205,7 +205,7 @@ test "duplicate attributes and a literal less-than in a value fail closed" {
 }
 
 test "DOCTYPE passthrough reaches the validator through the facade" {
-    var workspace: xml_workspace_t = undefined;
+    var workspace: XmlWorkspace = undefined;
     const good = "<!DOCTYPE r SYSTEM \"r.dtd\"><r/>";
     try testing.expectEqual(k_ra8_ok, xml_validate(good.ptr, good.len, &workspace));
     const subset = "<!DOCTYPE r [ <!ENTITY x \"y\"> ]><r/>";
@@ -213,7 +213,7 @@ test "DOCTYPE passthrough reaches the validator through the facade" {
 }
 
 test "BOM-prefixed declaration parses; a declaration off the front fails" {
-    var workspace: xml_workspace_t = undefined;
+    var workspace: XmlWorkspace = undefined;
     const bom_doc = "\xEF\xBB\xBF<?xml version=\"1.0\"?><r/>";
     try testing.expectEqual(k_ra8_ok, xml_validate(bom_doc.ptr, bom_doc.len, &workspace));
     const misplaced = "<!--x--><?xml version=\"1.0\"?><r/>";
@@ -221,7 +221,7 @@ test "BOM-prefixed declaration parses; a declaration off the front fails" {
 }
 
 test "nesting and document-shape gates hold" {
-    var workspace: xml_workspace_t = undefined;
+    var workspace: XmlWorkspace = undefined;
     const mismatch = "<r></s>";
     try testing.expectEqual(k_ra8_err_validation_failed, xml_validate(mismatch.ptr, mismatch.len, &workspace));
     const unclosed = "<r>";

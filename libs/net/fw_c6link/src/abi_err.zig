@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The subset of `ra8_err_t` the `fw_c6link` exports return, kept in one
+//! The subset of `Ra8Err` the `fw_c6link` exports return, kept in one
 //! file so the codes have one definition.
 
 pub const ok: u16 = 0;

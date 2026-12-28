@@ -12,7 +12,7 @@ const header = @import("c6link_rpc_c.zig");
 const c = header.c;
 const schema = c6proto.schema;
 
-fn decode(ev: *c.fw_c6link_event_t, msg: *const schema.RpcMessage) bool {
+fn decode(ev: *c.Event, msg: *const schema.RpcMessage) bool {
     const event = switch (msg.payload) {
         .event => |e| e,
         else => return false,
@@ -50,15 +50,15 @@ fn decode(ev: *c.fw_c6link_event_t, msg: *const schema.RpcMessage) bool {
 }
 
 /// Dispatch one decoded event message to the link callback.
-pub fn dispatch(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) void {
+pub fn dispatch(link: *c.Link, msg: *const schema.RpcMessage) void {
     if (msg.msg_id == .event_sta_scan_done) link.scan_done = true;
-    var ev = std.mem.zeroes(c.fw_c6link_event_t);
+    var ev = std.mem.zeroes(c.Event);
     if (decode(&ev, msg)) c.priv_c6link_emit(link, &ev);
 }
 
 /// `priv_c6link_rpc_event`: decode one announcement and emit it once.
 /// `msg_v` points to a `c6proto.schema.RpcMessage`.
-pub export fn priv_c6link_rpc_event(link: ?*c.fw_c6link_t, msg_v: ?*const anyopaque) callconv(.c) void {
+pub export fn priv_c6link_rpc_event(link: ?*c.Link, msg_v: ?*const anyopaque) callconv(.c) void {
     const handle = link orelse return;
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return));
     dispatch(handle, msg);

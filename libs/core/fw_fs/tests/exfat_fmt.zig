@@ -24,7 +24,7 @@ var disk2: [8192][512]u8 = @splat(@splat(0));
 
 // The sector scratch pad the fmt ABI writes through (the C side's global).
 
-fn fakeWrite(ctx: @TypeOf(@as(c.ra8_fs_backend_t, undefined).ctx), lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+fn fakeWrite(ctx: @TypeOf(@as(c.FsBackend, undefined).ctx), lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = ctx;
     // The formatter's zero run streams multi-sector chunks (the C original
     // did the same), so accept any count and lay each sector in turn.
@@ -41,13 +41,13 @@ fn fakeWrite(ctx: @TypeOf(@as(c.ra8_fs_backend_t, undefined).ctx), lba: u64, cou
     return ok;
 }
 
-fn backend() c.ra8_fs_backend_t {
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+fn backend() c.FsBackend {
+    var be = std.mem.zeroes(c.FsBackend);
     be.write_block = fakeWrite;
     return be;
 }
 
-fn fakeWrite2(ctx: @TypeOf(@as(c.ra8_fs_backend_t, undefined).ctx), lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+fn fakeWrite2(ctx: @TypeOf(@as(c.FsBackend, undefined).ctx), lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = ctx;
     if (count == 0 or lba + count > disk2.len) {
         return 1;
@@ -62,8 +62,8 @@ fn fakeWrite2(ctx: @TypeOf(@as(c.ra8_fs_backend_t, undefined).ctx), lba: u64, co
     return ok;
 }
 
-fn backend2() c.ra8_fs_backend_t {
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+fn backend2() c.FsBackend {
+    var be = std.mem.zeroes(c.FsBackend);
     be.write_block = fakeWrite2;
     return be;
 }

@@ -18,10 +18,10 @@ pub const Id = struct {
     pub const response: u32 = @backingInt(schema.RpcId.resp_wifi_sta_get_ap_info);
 };
 
-fn takeAp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
+fn takeAp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return Err.null_ptr));
-    const out: *c.fw_c6link_ap_info_t = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
+    const out: *c.ApInfo = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
 
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
@@ -38,13 +38,13 @@ fn takeAp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
 }
 
 /// `fw_c6link_wifi_ap_info`: read back the associated access point.
-pub export fn fw_c6link_wifi_ap_info(link: ?*c.fw_c6link_t, out: ?*c.fw_c6link_ap_info_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_wifi_ap_info(link: ?*c.Link, out: ?*c.ApInfo) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
-    dst.* = std.mem.zeroes(c.fw_c6link_ap_info_t);
+    dst.* = std.mem.zeroes(c.ApInfo);
 
     var req = schema.RpcMessage.initCmd(0, .wifi_sta_get_ap_info);
-    var take = c.fw_c6link_take_ctx_t{ .link = handle, .out = dst, .rpc_id = Id.request };
+    var take = c.TakeCtx{ .link = handle, .out = dst, .rpc_id = Id.request };
     return rpc_call.call(handle, &req, .resp_wifi_sta_get_ap_info, takeAp, &take);
 }

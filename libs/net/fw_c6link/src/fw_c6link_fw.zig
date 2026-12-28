@@ -18,10 +18,10 @@ pub const Id = struct {
     pub const response: u32 = @backingInt(schema.RpcId.resp_get_coprocessor_fw_version);
 };
 
-fn takeFw(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
+fn takeFw(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return Err.null_ptr));
-    const out: *c.fw_c6link_fw_version_t = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
+    const out: *c.FwVersion = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
 
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
@@ -39,13 +39,13 @@ fn takeFw(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
 }
 
 /// `fw_c6link_fw_version`: ask the co-processor which firmware it runs.
-pub export fn fw_c6link_fw_version(link: ?*c.fw_c6link_t, out: ?*c.fw_c6link_fw_version_t) callconv(.c) c.ra8_err_t {
+pub export fn fw_c6link_fw_version(link: ?*c.Link, out: ?*c.FwVersion) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
-    dst.* = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    dst.* = std.mem.zeroes(c.FwVersion);
 
     var req = schema.RpcMessage.initCmd(0, .get_coprocessor_fw_version);
-    var take = c.fw_c6link_take_ctx_t{ .link = handle, .out = dst, .rpc_id = 0 };
+    var take = c.TakeCtx{ .link = handle, .out = dst, .rpc_id = 0 };
     return rpc_call.call(handle, &req, .resp_get_coprocessor_fw_version, takeFw, &take);
 }

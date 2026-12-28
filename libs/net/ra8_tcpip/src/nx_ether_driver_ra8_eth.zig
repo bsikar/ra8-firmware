@@ -17,7 +17,7 @@ const k_worker_period_ticks: nt.ULONG = 1;
 const k_link_poll_period_ticks: u32 = 25;
 const k_max_rx_drain_burst: usize = 64;
 
-pub const nx_ether_diag_t = extern struct {
+pub const NxEtherDiag = extern struct {
     dispatch_total: u32,
     init_total: u32,
     enable_total: u32,
@@ -32,7 +32,7 @@ pub const nx_ether_diag_t = extern struct {
     init_iface_null_hits: u32,
 };
 
-pub export var g_nx_ether_diag: nx_ether_diag_t = std.mem.zeroes(nx_ether_diag_t);
+pub export var g_nx_ether_diag: NxEtherDiag = std.mem.zeroes(NxEtherDiag);
 
 var s_tx_staging: [common.max_frame]u8 = @splat(0);
 var s_rx_staging: [common.max_frame]u8 = @splat(0);

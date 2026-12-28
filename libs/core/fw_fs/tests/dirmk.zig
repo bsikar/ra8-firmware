@@ -99,8 +99,8 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callco
 
 // helpers
 
-fn mount() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mount() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.type = c.k_ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
@@ -239,8 +239,8 @@ const attr_lfn_v: u8 = @intCast(c.k_ra8_fs_attr_lfn);
 const type_fat32 = c.k_ra8_fs_type_fat32;
 const type_exfat = c.k_ra8_fs_type_exfat;
 
-fn fatmount() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn fatmount() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.type = type_fat32;
     m.in_use = 1;
     m.bytes_per_sector = bps;

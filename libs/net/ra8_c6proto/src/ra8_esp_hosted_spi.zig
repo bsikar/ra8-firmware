@@ -29,7 +29,7 @@ fn activeBus() ?*const abi.Ra8IoSpiBus {
     return if (is_open) &spi_bus else null;
 }
 
-fn routeDataPins() abi.ra8_err_t {
+fn routeDataPins() abi.Ra8Err {
     var err = abi.ra8_pfs_route_peripheral(
         abi.k_ra8_board_pmod1_spi_sck,
         abi.k_ra8_psel_sci_async,
@@ -63,7 +63,7 @@ pub export fn priv_ra8_esp_hosted_spi_open(
     sci_channel: u8,
     pclk_hz: u32,
     sck_hz: u32,
-) callconv(.c) abi.ra8_err_t {
+) callconv(.c) abi.Ra8Err {
     if (is_open) return abi.k_ra8_err_invalid_state;
     if (pclk_hz == 0 or sck_hz == 0 or sci_channel != abi.k_ra8_board_pmod1_sci_channel) {
         return abi.k_ra8_err_invalid_arg;
@@ -108,7 +108,7 @@ pub export fn priv_ra8_esp_hosted_spi_open(
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_spi_close() callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_spi_close() callconv(.c) abi.Ra8Err {
     if (!is_open) return abi.k_ra8_err_not_initialized;
     const err = abi.ra8_sci_spi_deinit(open_channel);
     releasePins();
@@ -177,7 +177,7 @@ fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) i32 {
     return if (cs_err == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
-pub export fn priv_ra8_esp_hosted_spi_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.ra8_err_t {
+pub export fn priv_ra8_esp_hosted_spi_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(spi_tag, "vtable must not be nullptr");
         return abi.k_ra8_err_null_ptr;

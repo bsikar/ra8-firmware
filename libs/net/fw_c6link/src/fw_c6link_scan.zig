@@ -25,18 +25,18 @@ pub const Id = struct {
 pub const done_rounds: u8 = 8;
 
 const Records = struct {
-    out: [*]c.fw_c6link_ap_info_t,
+    out: [*]c.ApInfo,
     max: u16,
     count: u16 = 0,
 };
 
-fn view(ctx: ?*anyopaque, msg_v: ?*const anyopaque) ?struct { *c.fw_c6link_take_ctx_t, *const schema.RpcMessage } {
+fn view(ctx: ?*anyopaque, msg_v: ?*const anyopaque) ?struct { *c.TakeCtx, *const schema.RpcMessage } {
     const raw_ctx = ctx orelse return null;
     const raw_msg = msg_v orelse return null;
     return .{ @ptrCast(@alignCast(raw_ctx)), @ptrCast(@alignCast(raw_msg)) };
 }
 
-fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
+fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
     const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
@@ -48,7 +48,7 @@ fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_
     return c.priv_c6link_resp(take.link, take.rpc_id, body.resp);
 }
 
-fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
+fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
     const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
     const out: *u16 = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
     const body = switch (msg.payload) {
@@ -65,7 +65,7 @@ fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t 
     return Err.ok;
 }
 
-fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
+fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
     const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
     const recs: *Records = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
     const body = switch (msg.payload) {
@@ -86,12 +86,12 @@ fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_er
     return Err.ok;
 }
 
-fn call(link: *c.fw_c6link_t, req: *schema.RpcMessage, req_id: u32, resp_id: schema.RpcId, take_fn: c.fw_c6link_take_fn_t, out: ?*anyopaque) c.ra8_err_t {
-    var take = c.fw_c6link_take_ctx_t{ .link = link, .out = out, .rpc_id = req_id };
+fn call(link: *c.Link, req: *schema.RpcMessage, req_id: u32, resp_id: schema.RpcId, take_fn: c.TakeFn, out: ?*anyopaque) c.Ra8Err {
+    var take = c.TakeCtx{ .link = link, .out = out, .rpc_id = req_id };
     return rpc_call.call(link, req, resp_id, take_fn, &take);
 }
 
-fn start(link: *c.fw_c6link_t) c.ra8_err_t {
+fn start(link: *c.Link) c.Ra8Err {
     var req = schema.RpcMessage.initCmd(0, .{ .wifi_scan_start = .{
         .block = false,
         .config_set = 0,
@@ -99,7 +99,7 @@ fn start(link: *c.fw_c6link_t) c.ra8_err_t {
     return call(link, &req, Id.start, .resp_wifi_scan_start, takeStart, null);
 }
 
-fn awaitDone(link: *c.fw_c6link_t) c.ra8_err_t {
+fn awaitDone(link: *c.Link) c.Ra8Err {
     var rounds: u8 = 0;
     while (!link.scan_done) : (rounds += 1) {
         if (rounds == done_rounds) {
@@ -107,19 +107,19 @@ fn awaitDone(link: *c.fw_c6link_t) c.ra8_err_t {
             link.fault.resp = 0;
             return Err.timeout;
         }
-        var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+        var stats = std.mem.zeroes(c.Stats);
         const pumped = c.priv_c6link_pump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
         if (pumped != Err.ok and pumped != Err.hw_timeout) return pumped;
     }
     return Err.ok;
 }
 
-fn apNum(link: *c.fw_c6link_t, out: *u16) c.ra8_err_t {
+fn apNum(link: *c.Link, out: *u16) c.Ra8Err {
     var req = schema.RpcMessage.initCmd(0, .wifi_scan_get_ap_num);
     return call(link, &req, Id.ap_num, .resp_wifi_scan_get_ap_num, takeNum, out);
 }
 
-fn fetch(link: *c.fw_c6link_t, recs: *Records) c.ra8_err_t {
+fn fetch(link: *c.Link, recs: *Records) c.Ra8Err {
     var req = schema.RpcMessage.initCmd(0, .{ .wifi_scan_get_ap_records = .{
         .number = recs.max,
     } });
@@ -128,11 +128,11 @@ fn fetch(link: *c.fw_c6link_t, recs: *Records) c.ra8_err_t {
 
 /// `fw_c6link_wifi_scan`: scan, then read up to `max` AP records into `out`.
 pub export fn fw_c6link_wifi_scan(
-    link: ?*c.fw_c6link_t,
-    out: ?[*]c.fw_c6link_ap_info_t,
+    link: ?*c.Link,
+    out: ?[*]c.ApInfo,
     max: u16,
     count: ?*u16,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const records = out orelse return Err.null_ptr;
     const found = count orelse return Err.null_ptr;
@@ -140,19 +140,19 @@ pub export fn fw_c6link_wifi_scan(
     if (max == 0) return Err.invalid_arg;
     if (!handle.open) return Err.not_initialized;
     const dst = records[0..max];
-    @memset(dst, std.mem.zeroes(c.fw_c6link_ap_info_t));
+    @memset(dst, std.mem.zeroes(c.ApInfo));
 
     var recs = Records{ .out = records, .max = max };
     const result = run(handle, &recs);
     if (result != Err.ok) {
-        @memset(dst, std.mem.zeroes(c.fw_c6link_ap_info_t));
+        @memset(dst, std.mem.zeroes(c.ApInfo));
         return result;
     }
     found.* = recs.count;
     return Err.ok;
 }
 
-fn run(link: *c.fw_c6link_t, recs: *Records) c.ra8_err_t {
+fn run(link: *c.Link, recs: *Records) c.Ra8Err {
     link.scan_done = false;
     const started = start(link);
     if (started != Err.ok) return started;

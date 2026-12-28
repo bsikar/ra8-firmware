@@ -35,8 +35,8 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8)
     return ok;
 }
 
-fn mount() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mount() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.bytes_per_sector = 512;
     m.sectors_per_cluster = 4;
     m.type = c.k_ra8_fs_type_fat16;

@@ -61,7 +61,7 @@ const fat_lba: u64 = 4;
 const fat_secs: u64 = 1;
 
 var disk: [128][sector_max]u8 = undefined;
-var m0: c.ra8_fs_mount_t = undefined;
+var m0: c.FsMount = undefined;
 
 fn clusLba(clus: u32) usize {
     return @intCast(data_start_lba + (clus - first_data) * spc);
@@ -149,8 +149,8 @@ fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) ca
     return 0;
 }
 
-fn mkMount() c.ra8_fs_mount_t {
-    var m: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mkMount() c.FsMount {
+    var m: c.FsMount = std.mem.zeroes(c.FsMount);
     m.count_of_clusters = 64;
     m.bytes_per_sector = bps;
     m.sectors_per_cluster = spc;
@@ -241,7 +241,7 @@ test "resolve_parent walks components and hands back parent plus leaf" {
     stdImage(6);
     addSlot(root_cluster, "a", attr_directory, 5, true);
     addSlot(5, "b", attr_directory, 6, true);
-    var parent: c.exfat_dir_t = undefined;
+    var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_parent(&m0, "/a/b/leaf.txt", &parent, &leaf));
     try std.testing.expectEqual(@as(u32, 6), parent.cluster);
@@ -251,14 +251,14 @@ test "resolve_parent walks components and hands back parent plus leaf" {
 test "resolve_parent refuses a file as an intermediate component" {
     resetFs();
     addSlot(root_cluster, "f", 0x20, 5, true);
-    var parent: c.exfat_dir_t = undefined;
+    var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_resolve_parent(&m0, "/f/x", &parent, &leaf));
 }
 
 test "resolve_parent reports a missing component and a too-deep path" {
     resetFs();
-    var parent: c.exfat_dir_t = undefined;
+    var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(err_not_found, dir_abi.priv_exfat_resolve_parent(&m0, "/nope/x", &parent, &leaf));
     // Too deep: one component past the path-depth cap. The chain is laid
@@ -274,7 +274,7 @@ test "resolve_dir answers the root, a nested dir, and a trailing slash" {
     resetFs();
     stdImage(5);
     addSlot(root_cluster, "a", attr_directory, 5, true);
-    var out: c.exfat_dir_t = undefined;
+    var out: c.ExfatDir = undefined;
     try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_dir(&m0, "/", &out));
     try std.testing.expectEqual(root_cluster, out.cluster);
     try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_dir(&m0, "/a", &out));
@@ -304,7 +304,7 @@ test "enter rejects a name over the unit cap through the no_mem path" {
         path_buf[pl.len] = 0;
         break :blk path_buf[0..pl.len :0];
     };
-    var parent: c.exfat_dir_t = undefined;
+    var parent: c.ExfatDir = undefined;
     var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_resolve_parent(&m0, path, &parent, &leaf));
 }

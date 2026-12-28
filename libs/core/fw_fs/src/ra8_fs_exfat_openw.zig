@@ -25,8 +25,8 @@ const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 
-pub const File = c.ra8_fs_file_t;
-const Mount = c.ra8_fs_mount_t;
+pub const File = c.FsFile;
+const Mount = c.FsMount;
 pub const ok: u16 = c.k_ra8_ok;
 const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
@@ -50,7 +50,7 @@ fn rd64(p: []const u8, off: usize) u64 {
 }
 
 /// A fresh, empty handle on the set at `head`.
-fn seed(f: *File, m: *Mount, head: *const c.exfat_setpos_t, count: u32, mode: c.ra8_fs_mode_t) void {
+fn seed(f: *File, m: *Mount, head: *const c.ExfatSetPos, count: u32, mode: c.FsMode) void {
     f.mount = m;
     f.first_cluster = 0;
     f.cur_cluster = 0;
@@ -144,7 +144,7 @@ fn checkFound(count: u32, file_e: []const u8) u16 {
     return ok;
 }
 
-fn openFound(m: *Mount, mode: c.ra8_fs_mode_t, head: *const c.exfat_setpos_t, count: u32, file_e: []const u8, strm: []const u8, out: *?*File) u16 {
+fn openFound(m: *Mount, mode: c.FsMode, head: *const c.ExfatSetPos, count: u32, file_e: []const u8, strm: []const u8, out: *?*File) u16 {
     var e = checkFound(count, file_e);
     if (e != ok) return e;
     const f: *File = fs_fat_state.priv_alloc_file_slot() orelse return err_no_mem;
@@ -170,9 +170,9 @@ fn openFound(m: *Mount, mode: c.ra8_fs_mode_t, head: *const c.exfat_setpos_t, co
     return ok;
 }
 
-fn openCreated(m: *Mount, dir: *const c.exfat_dir_t, name: [*]const u16, nlen: u32, mode: c.ra8_fs_mode_t, out: *?*File) u16 {
+fn openCreated(m: *Mount, dir: *const c.ExfatDir, name: [*]const u16, nlen: u32, mode: c.FsMode, out: *?*File) u16 {
     const f: *File = fs_fat_state.priv_alloc_file_slot() orelse return err_no_mem;
-    var head = std.mem.zeroes(c.exfat_setpos_t);
+    var head = std.mem.zeroes(c.ExfatSetPos);
     var count: u32 = 0;
     const e = fs_exfat_write.priv_exfat_link(m, dir, name, nlen, &head, &count);
     if (e != ok) {
@@ -185,8 +185,8 @@ fn openCreated(m: *Mount, dir: *const c.exfat_dir_t, name: [*]const u16, nlen: u
 }
 
 /// Opens `path` for `mode` (write or append), creating the leaf if missing.
-pub fn priv_exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.ra8_fs_mode_t, out: *?*File) callconv(.c) u16 {
-    var parent = std.mem.zeroes(c.exfat_dir_t);
+pub fn priv_exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.FsMode, out: *?*File) callconv(.c) u16 {
+    var parent = std.mem.zeroes(c.ExfatDir);
     var leaf: ?[*:0]const u8 = null;
     var e = fs_exfat_dir.priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) return e;
@@ -197,7 +197,7 @@ pub fn priv_exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.ra8_fs_mode
     if (e == err_no_mem) return err_invalid_arg; // a name too long to store
     if (e != ok) return e;
     if (nlen == 0) return err_invalid_arg;
-    var pos = std.mem.zeroes([set_max]c.exfat_setpos_t);
+    var pos = std.mem.zeroes([set_max]c.ExfatSetPos);
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
     var strm: [entry_bytes]u8 = @splat(0);

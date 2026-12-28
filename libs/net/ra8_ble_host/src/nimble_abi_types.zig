@@ -6,9 +6,9 @@
 
 const tx = @import("tx_types.zig");
 
-pub const ra8_err_t = u16;
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_err_not_initialized: ra8_err_t = 0x10F;
+pub const Ra8Err = u16;
+pub const k_ra8_ok: Ra8Err = 0;
+pub const k_ra8_err_not_initialized: Ra8Err = 0x10F;
 
 pub const evt_buf_max: usize = 257;
 pub const acl_buf_max: usize = 255;

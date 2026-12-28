@@ -61,7 +61,7 @@ fn vcWrite(
     scap: u32,
     blob: ?[*]u8,
     out: ?*u32,
-) err_code.ra8_err_t {
+) err_code.Err {
     return io_abi.ra8_vfs_compress_write(
         path,
         payload,

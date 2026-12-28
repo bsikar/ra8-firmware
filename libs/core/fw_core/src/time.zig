@@ -39,8 +39,8 @@ const cpu = @import("time_cpu");
 
 /// `ra8_err_t` values this module returns.
 const err = struct {
-    pub const ok: c_int = 0;
-    pub const invalid_arg: c_int = 0x103;
+    pub const ok: u16 = 0;
+    pub const invalid_arg: u16 = 0x103;
 };
 
 /// `ra8_systick_clock_source_t` values.

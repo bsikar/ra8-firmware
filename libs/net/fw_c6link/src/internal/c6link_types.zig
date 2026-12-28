@@ -7,8 +7,8 @@
 
 const std = @import("std");
 
-pub const ra8_err_codes_t = u16;
-pub const ra8_err_t = ra8_err_codes_t;
+pub const Ra8ErrCode = u16;
+pub const Ra8Err = Ra8ErrCode;
 
 pub const k_ra8_ok: u16 = 0;
 pub const k_ra8_err_invalid_arg: u16 = 259;
@@ -38,18 +38,18 @@ pub const k_ra8_c6link_event_sta_disconnected: u8 = 2;
 pub const k_ra8_c6link_event_wifi: u8 = 3;
 pub const k_ra8_c6link_event_scan_done: u8 = 4;
 
-pub const fw_c6link_transport_t = extern struct {
-    transfer: ?*const fn (ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) ra8_err_t = null,
+pub const Transport = extern struct {
+    transfer: ?*const fn (ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) Ra8Err = null,
     handshake_active: ?*const fn (ctx: ?*anyopaque) callconv(.c) bool = null,
     delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u16) callconv(.c) void = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const fw_c6link_mac_t = extern struct {
+pub const Mac = extern struct {
     octet: [6]u8 = std.mem.zeroes([6]u8),
 };
 
-pub const fw_c6link_fw_version_t = extern struct {
+pub const FwVersion = extern struct {
     major: u32 = 0,
     minor: u32 = 0,
     patch: u32 = 0,
@@ -58,26 +58,26 @@ pub const fw_c6link_fw_version_t = extern struct {
     target_len: u8 = 0,
 };
 
-pub const fw_c6link_event_kind_t = u8;
+pub const EventKind = u8;
 
-pub const fw_c6link_event_t = extern struct {
-    kind: fw_c6link_event_kind_t = 0,
+pub const Event = extern struct {
+    kind: EventKind = 0,
     ssid_len: u8 = 0,
     channel: u8 = 0,
     rssi: i8 = 0,
     reason: u16 = 0,
     wifi_event_id: i32 = 0,
     reset_reason: u32 = 0,
-    bssid: fw_c6link_mac_t = std.mem.zeroes(fw_c6link_mac_t),
+    bssid: Mac = std.mem.zeroes(Mac),
     ssid: [33]u8 = std.mem.zeroes([33]u8),
 };
 
-pub const fw_c6link_fault_t = extern struct {
+pub const Fault = extern struct {
     rpc_id: u32 = 0,
     resp: i32 = 0,
 };
 
-pub const fw_c6link_stats_t = extern struct {
+pub const Stats = extern struct {
     transfers: u16 = 0,
     data: u16 = 0,
     idle: u16 = 0,
@@ -91,46 +91,46 @@ pub const fw_c6link_stats_t = extern struct {
     hs_timeouts: u16 = 0,
 };
 
-pub const fw_c6link_event_cb_t = ?*const fn (ctx: ?*anyopaque, ev: ?*const fw_c6link_event_t) callconv(.c) void;
-pub const fw_c6link_rx_cb_t = ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
+pub const EventCb = ?*const fn (ctx: ?*anyopaque, ev: ?*const Event) callconv(.c) void;
+pub const RxCb = ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
 
-pub const fw_c6link_cfg_t = extern struct {
-    transport: fw_c6link_transport_t = std.mem.zeroes(fw_c6link_transport_t),
+pub const Cfg = extern struct {
+    transport: Transport = std.mem.zeroes(Transport),
     arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
-    event_cb: fw_c6link_event_cb_t = null,
-    rx_cb: fw_c6link_rx_cb_t = null,
+    event_cb: EventCb = null,
+    rx_cb: RxCb = null,
     cb_ctx: ?*anyopaque = null,
 };
 
-pub const fw_c6link_take_fn_t = ?*const fn (ctx: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) ra8_err_t;
+pub const TakeFn = ?*const fn (ctx: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) Ra8Err;
 
-pub const fw_c6link_wait_t = extern struct {
+pub const Wait = extern struct {
     uid: u32 = 0,
     resp_id: u32 = 0,
-    take: fw_c6link_take_fn_t = null,
+    take: TakeFn = null,
     take_ctx: ?*anyopaque = null,
-    result: ra8_err_t = 0,
+    result: Ra8Err = 0,
     armed: bool = false,
     satisfied: bool = false,
 };
 
-pub const fw_c6link_t = extern struct {
-    transport: fw_c6link_transport_t align(64) = std.mem.zeroes(fw_c6link_transport_t),
-    event_cb: fw_c6link_event_cb_t = null,
-    rx_cb: fw_c6link_rx_cb_t = null,
+pub const Link = extern struct {
+    transport: Transport align(64) = std.mem.zeroes(Transport),
+    event_cb: EventCb = null,
+    rx_cb: RxCb = null,
     cb_ctx: ?*anyopaque = null,
     arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
     arena_used: u32 = 0,
     arena_last: u32 = 0,
     next_uid: u32 = 0,
-    wait: fw_c6link_wait_t = std.mem.zeroes(fw_c6link_wait_t),
-    fault: fw_c6link_fault_t = std.mem.zeroes(fw_c6link_fault_t),
-    stats: ?*fw_c6link_stats_t = null,
+    wait: Wait = std.mem.zeroes(Wait),
+    fault: Fault = std.mem.zeroes(Fault),
+    stats: ?*Stats = null,
     tx: [1600]u8 = std.mem.zeroes([1600]u8),
     rx: [1600]u8 = std.mem.zeroes([1600]u8),
-    hci_rx_cb: fw_c6link_rx_cb_t = null,
+    hci_rx_cb: RxCb = null,
     hci_ctx: ?*anyopaque = null,
     tx_len: u16 = 0,
     tx_if: u8 = 0,

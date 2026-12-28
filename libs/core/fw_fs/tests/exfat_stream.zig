@@ -117,8 +117,8 @@ fn stageSet(cluster: u32, idx: u32, secnt: u8) void {
 
 // helpers
 
-fn mount() c.ra8_fs_mount_t {
-    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+fn mount() c.FsMount {
+    var m = std.mem.zeroes(c.FsMount);
     m.type = c.k_ra8_fs_type_exfat;
     m.bytes_per_sector = bps;
     m.backend.read_block = read_block_backend;
@@ -143,7 +143,7 @@ fn layBitmap() void {
     std.mem.writeInt(u32, disk[0][@intCast(c.k_exfat_strm_off_dlen)..][0..4], 8, .little);
 }
 
-fn bindAndLba(m: *c.ra8_fs_mount_t) u64 {
+fn bindAndLba(m: *c.FsMount) u64 {
     layBitmap();
     al.priv_alloc_state_bind(m);
     var lba: u64 = 0;
@@ -170,7 +170,7 @@ fn setChecksum(set: []const u8) u16 {
 test "grow_one seeds an empty allocation at the first free cluster" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     const lba = bindAndLba(&m);
     try std.testing.expectEqual(bmp_lba_want, lba);
@@ -224,7 +224,7 @@ test "materialize_run chains the run and points the tail at next" {
 test "link_cluster leaves an empty allocation untouched" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     try std.testing.expectEqual(ok, st.internal_exfat_link_cluster(&f, 5));
     try std.testing.expectEqual(@as(u32, 0), fat[0]);
@@ -234,7 +234,7 @@ test "link_cluster leaves an empty allocation untouched" {
 test "link_cluster keeps a NoFatChain run contiguous without FAT writes" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     f.no_fat_chain = 1;
     f.first_cluster = 5;
@@ -248,7 +248,7 @@ test "link_cluster keeps a NoFatChain run contiguous without FAT writes" {
 test "link_cluster converts a broken NoFatChain run into a real chain" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     f.no_fat_chain = 1;
     f.first_cluster = 5;
@@ -271,7 +271,7 @@ test "link_cluster converts a broken NoFatChain run into a real chain" {
 test "grow_one extends a chained allocation from the tail" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     f.no_fat_chain = 0;
     f.first_cluster = 2;
@@ -291,7 +291,7 @@ test "grow_one extends a chained allocation from the tail" {
 test "ensure_clusters tops the allocation up to the ask" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     _ = bindAndLba(&m);
 
@@ -306,7 +306,7 @@ test "ensure_clusters tops the allocation up to the ask" {
 test "a backend write failure surfaces from grow_one before anything links" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     al.priv_alloc_state_bind(&m);
     write_err = 7;
@@ -320,7 +320,7 @@ test "a backend write failure surfaces from grow_one before anything links" {
 
 test "dir_survey reads a contiguous run arithmetically" {
     reset();
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     dir.contig_end = 8;
     var alloc: u32 = 0;
@@ -338,7 +338,7 @@ test "dir_survey walks a FAT chain to its tail" {
     fat[3] = 6;
     fat[4] = 7;
     fat[5] = eoc;
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     var alloc: u32 = 0;
     var tail: u32 = 0;
@@ -353,7 +353,7 @@ test "dir_survey faults when a chained run points below the heap" {
     reset();
     var m = mount();
     fat[3] = 0; // free entry: invalid successor inside a chain
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     var alloc: u32 = 0;
     var tail: u32 = 0;
@@ -396,7 +396,7 @@ test "dir_relen patches the stream entry and rewrites the set" {
     reset();
     var m = mount();
     stageSet(7, 0, 1); // File + Stream at cluster 7, entry 0
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     dir.contig_end = 6;
     dir.self_cluster = 7;
@@ -414,7 +414,7 @@ test "dir_relen refuses a set beyond the writable cap" {
     reset();
     var m = mount();
     stageSet(7, 0, 7); // 1 + 7 = 8 entries, one past the writable cap
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.self_cluster = 7;
     dir.self_index = 0;
     const e = st.internal_exfat_dir_relen(&m, &dir, 1024, 1);
@@ -428,7 +428,7 @@ test "dir_append zeroes the new cluster before linking and seals the old tail" {
     disk[2][0] = 0x08; // cluster 5 used, 6.. free
     disk[6][10] = 0xAB; // garbage in the cluster about to be picked
     disk[5][0] = 0x00; // trailing EOD marker in the old tail
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     var nofat: u8 = 1;
 
@@ -447,7 +447,7 @@ test "grow_dir grows a subdirectory and rewrites its own entry set" {
     disk[2][0] = 0x08; // cluster 5 used, 6.. free
     disk[4][3] = 0xAB; // garbage in the cluster about to be picked
     stageSet(7, 0, 1); // the subdirectory's own set, in its parent
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     dir.contig_end = 6;
     dir.self_cluster = 7;
@@ -469,7 +469,7 @@ test "grow_dir leaves the root's entry set alone" {
     _ = bindAndLba(&m);
     disk[2][0] = 0x08; // cluster 5 used, 6.. free
     stageSet(7, 0, 1); // a subdirectory's set sits elsewhere on the volume
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     dir.contig_end = 6; // the root carries no self_cluster
 
@@ -487,7 +487,7 @@ test "grow_dir extends a chained directory over the FAT" {
     disk[2][0] = 0x08; // cluster 5 used, 6.. free
     fat[3] = eoc; // a chained one-cluster directory
     stageSet(7, 0, 1);
-    var dir = std.mem.zeroes(c.exfat_dir_t);
+    var dir = std.mem.zeroes(c.ExfatDir);
     dir.cluster = 5;
     dir.self_cluster = 7;
     dir.self_index = 0;
@@ -518,7 +518,7 @@ fn rd64(buf: []const u8, off: usize) u64 {
 test "cluster_at is arithmetic on a contiguous file" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     f.no_fat_chain = 1;
     f.first_cluster = 5;
@@ -530,7 +530,7 @@ test "cluster_at is arithmetic on a contiguous file" {
 test "cluster_at walks a chain from the waypoint and faults past its end" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     f.first_cluster = 2;
     fat[0] = 3; // cluster 2 -> 3
@@ -549,7 +549,7 @@ test "cluster_at walks a chain from the waypoint and faults past its end" {
 test "slice_at grows the allocation and lands the sector" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     _ = bindAndLba(&m);
     var lba: u64 = 0;
@@ -566,7 +566,7 @@ test "slice_at grows the allocation and lands the sector" {
 test "close_gap zero-fills the unwritten prefix" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     f.no_fat_chain = 1;
     f.first_cluster = 2;
@@ -584,7 +584,7 @@ test "close_gap zero-fills the unwritten prefix" {
 test "write_stream fills the gap then appends across a cluster boundary" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     _ = bindAndLba(&m);
     disk[2][0] = 0x01; // the root's own cluster is taken: the file lands off it
@@ -609,7 +609,7 @@ test "write_stream fills the gap then appends across a cluster boundary" {
 test "flush_set stamps, patches, archives and re-checksums the set" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     stageSet(2, 0, 2);
     f.entry_set_cluster = 2;
@@ -637,7 +637,7 @@ test "flush_set stamps, patches, archives and re-checksums the set" {
 test "flush_set keeps an empty file's stream entry cluster-free" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     f.mount = &m;
     stageSet(2, 0, 2);
     f.entry_set_cluster = 2;
@@ -655,7 +655,7 @@ comptime {
 test "exfat_stream hardening: null mount, zero geometry, oversized entry_set_count, and u64 offset overflow" {
     reset();
     var m = mount();
-    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var f = std.mem.zeroes(c.FsFile);
     var lba: u64 = 0;
     var off: u32 = 0;
     var room: u32 = 0;
