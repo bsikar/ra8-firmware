@@ -160,11 +160,11 @@ fn allocBlank(ftl: *Ftl, out: *u32) Err {
 }
 
 /// internal_read_one: unmapped blocks synthesise the erase value.
-fn readOne(ftl: *const Ftl, lbn: u32, dst: [*]u8) Err {
+fn readOne(ftl: *const Ftl, lbn: u32, dst: *[core.block_size_bytes]u8) Err {
     const map = mapSlice(ftl) orelse return core.err_not_initialized;
     const phys = map[lbn];
     if (phys == core.unmapped) {
-        @memset(dst[0..core.block_size_bytes], ftl.erase_value);
+        @memset(dst, ftl.erase_value);
         return core.ok;
     }
     const raw = ftl.raw orelse {
@@ -175,7 +175,7 @@ fn readOne(ftl: *const Ftl, lbn: u32, dst: [*]u8) Err {
 }
 
 /// internal_write_one: copy-on-write relocation.
-fn writeOne(ftl: *Ftl, lbn: u32, src: [*]const u8) Err {
+fn writeOne(ftl: *Ftl, lbn: u32, src: *const [core.block_size_bytes]u8) Err {
     const map = mapSlice(ftl) orelse return core.err_not_initialized;
     const pblocks = pblockSlice(ftl) orelse return core.err_not_initialized;
     var phys: u32 = 0;
@@ -213,7 +213,7 @@ fn devRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) Err
     }
     var i: u32 = 0;
     while (i < count) : (i += 1) {
-        const e = readOne(ftl, lba + i, output + core.blockOffset(i));
+        const e = readOne(ftl, lba + i, output[core.blockOffset(i)..][0..core.block_size_bytes]);
         if (e != core.ok) {
             return e;
         }
@@ -237,7 +237,7 @@ fn devWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(
     }
     var i: u32 = 0;
     while (i < count) : (i += 1) {
-        const e = writeOne(ftl, lba + i, input + core.blockOffset(i));
+        const e = writeOne(ftl, lba + i, input[core.blockOffset(i)..][0..core.block_size_bytes]);
         if (e != core.ok) {
             return e;
         }
@@ -658,18 +658,18 @@ fn abSlotGeometry(ftl: *const Ftl, tail_bytes: u32, need: u32) ?struct { blocks:
     return .{ .blocks = slot_blocks, .bytes = slot_bytes };
 }
 
-fn readAbSlot(ftl: *Ftl, lba: u32, blocks: u32, slot_bytes: u32, need: u32, staging: [*]u8, erase: u8) struct { valid: bool, erased: bool, gen: u32, err: Err } {
+fn readAbSlot(ftl: *Ftl, lba: u32, blocks: u32, need: u32, staging: []u8, erase: u8) struct { valid: bool, erased: bool, gen: u32, err: Err } {
     const raw = ftl.raw orelse return .{ .valid = false, .erased = false, .gen = 0, .err = core.err_not_initialized };
-    if (ftl.ck_bytes < slot_bytes) return .{ .valid = false, .erased = false, .gen = 0, .err = core.err_invalid_size };
-    const rd = bdRead(raw, lba, blocks, staging);
+    if (ftl.ck_bytes < staging.len) return .{ .valid = false, .erased = false, .gen = 0, .err = core.err_invalid_size };
+    const rd = bdRead(raw, lba, blocks, staging.ptr);
     if (rd != core.ok) return .{ .valid = false, .erased = false, .gen = 0, .err = rd };
-    if (mount_core.allErased(staging[0..slot_bytes], erase)) {
+    if (mount_core.allErased(staging, erase)) {
         return .{ .valid = false, .erased = true, .gen = 0, .err = core.ok };
     }
     const magic = std.mem.readInt(u32, staging[0..4], .little);
     const gen = std.mem.readInt(u32, staging[4..8], .little);
     if (magic != ab_magic) return .{ .valid = false, .erased = false, .gen = 0, .err = core.err_crc_mismatch };
-    const ld = fw_ftl_checkpoint_load(ftl, staging + ab_header_bytes, need);
+    const ld = fw_ftl_checkpoint_load(ftl, staging[ab_header_bytes..].ptr, need);
     if (ld != core.ok) return .{ .valid = false, .erased = false, .gen = 0, .err = ld };
     return .{ .valid = true, .erased = false, .gen = gen, .err = core.ok };
 }
@@ -683,14 +683,14 @@ fn resolveTail(ftl: *Ftl, tail_bytes: u32, erase: u8, state_out: *mount_core.mou
     if (sz != core.ok) return sz;
     if (abSlotGeometry(ftl, tail_bytes, need)) |g| {
         const slot_b_lba = std.math.add(u32, ftl.reserved_lba, g.blocks) catch return core.err_invalid_state;
-        const a = readAbSlot(ftl, ftl.reserved_lba, g.blocks, g.bytes, need, staging, erase);
-        const b = readAbSlot(ftl, slot_b_lba, g.blocks, g.bytes, need, staging, erase);
+        const a = readAbSlot(ftl, ftl.reserved_lba, g.blocks, need, staging[0..g.bytes], erase);
+        const b = readAbSlot(ftl, slot_b_lba, g.blocks, need, staging[0..g.bytes], erase);
         if (a.erased and b.erased) {
             state_out.* = mount_core.mount.state_cold;
             return core.ok;
         }
         if (a.valid and (!b.valid or a.gen >= b.gen)) {
-            const reload = readAbSlot(ftl, ftl.reserved_lba, g.blocks, g.bytes, need, staging, erase);
+            const reload = readAbSlot(ftl, ftl.reserved_lba, g.blocks, need, staging[0..g.bytes], erase);
             if (reload.err != core.ok) return reload.err;
             if (!reload.valid) return core.err_invalid_state;
             state_out.* = mount_core.mount.state_resumed;

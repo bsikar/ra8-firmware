@@ -23,13 +23,12 @@ pub const min_header_span: usize = regs.NsRot.header_offset + @sizeOf(Header);
 ///
 /// Returns 0 as the deny sentinel when the region cannot contain the header,
 /// the magic does not match, or `body_len` exceeds `region_len`.
-pub fn signedBodyLenBounded(ns_image: [*]const u8, region_len: usize) u32 {
-    if (region_len < min_header_span) return 0;
-    _ = std.math.add(usize, @intFromPtr(ns_image), min_header_span) catch return 0;
-    const at = ns_image + regs.NsRot.header_offset;
-    const header: *align(1) const Header = @ptrCast(at);
+pub fn signedBodyLenBounded(ns_image: []const u8) u32 {
+    if (ns_image.len < min_header_span) return 0;
+    _ = std.math.add(usize, @intFromPtr(ns_image.ptr), min_header_span) catch return 0;
+    const header: *align(1) const Header = @ptrCast(ns_image[regs.NsRot.header_offset..].ptr);
     if (header.magic != regs.NsRot.magic) return 0;
-    if (header.body_len == 0 or @as(usize, header.body_len) > region_len) return 0;
+    if (header.body_len == 0 or @as(usize, header.body_len) > ns_image.len) return 0;
     return header.body_len;
 }
 
@@ -48,18 +47,18 @@ test "signedBodyLenBounded rejects short regions and out-of-bounds body_len" {
     var img: [128]u8 = @splat(0);
     std.mem.writeInt(u32, img[regs.NsRot.header_offset..][0..4], regs.NsRot.magic, .little);
     std.mem.writeInt(u32, img[regs.NsRot.header_offset + 4 ..][0..4], 96, .little);
-    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img, min_header_span - 1));
-    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img, 64));
-    try std.testing.expectEqual(@as(u32, 96), signedBodyLenBounded(&img, 96));
-    try std.testing.expectEqual(@as(u32, 96), signedBodyLenBounded(&img, img.len));
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(img[0 .. min_header_span - 1]));
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(img[0..64]));
+    try std.testing.expectEqual(@as(u32, 96), signedBodyLenBounded(img[0..96]));
+    try std.testing.expectEqual(@as(u32, 96), signedBodyLenBounded(&img));
     std.mem.writeInt(u32, img[regs.NsRot.header_offset + 4 ..][0..4], 0, .little);
-    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img, img.len));
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img));
 }
 
 test "signedBodyLenBounded and signedBodyLen reject bad magic cleanly" {
     var img: [128]u8 = @splat(0);
     std.mem.writeInt(u32, img[regs.NsRot.header_offset..][0..4], 0xDEAD_BEEF, .little);
     std.mem.writeInt(u32, img[regs.NsRot.header_offset + 4 ..][0..4], 64, .little);
-    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img, img.len));
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img));
     try std.testing.expectEqual(@as(u32, 0), signedBodyLen(&img));
 }

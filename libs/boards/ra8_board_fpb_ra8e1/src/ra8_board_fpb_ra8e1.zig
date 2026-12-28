@@ -104,42 +104,40 @@ fn formatHex32(value: u32) [8]u8 {
     return out;
 }
 
-pub export fn ra8_board_fpb_ra8e1_init() callconv(.c) void {
+pub fn ra8_board_fpb_ra8e1_init() void {
     initClockHoco48m();
     s_led1_on = false;
     reg32(port4_pcntr1).* = led1_bit;
     initSci9Vcom();
 }
 
-pub export fn ra8_board_fpb_ra8e1_led1_set(on: bool) callconv(.c) void {
+pub fn ra8_board_fpb_ra8e1_led1_set(on: bool) void {
     s_led1_on = on;
     reg32(port4_pcntr1).* = ledPcntr1Val(on);
 }
 
-pub export fn ra8_board_fpb_ra8e1_led1_toggle() callconv(.c) void {
+pub fn ra8_board_fpb_ra8e1_led1_toggle() void {
     ra8_board_fpb_ra8e1_led1_set(!s_led1_on);
 }
 
-pub export fn ra8_board_fpb_ra8e1_uart_write_byte(byte: u8) callconv(.c) void {
+pub fn ra8_board_fpb_ra8e1_uart_write_byte(byte: u8) void {
     while ((reg32(sci9_csr).* & sci9_csr_tdre) == 0) {}
     reg32(sci9_tdr).* = byte;
 }
 
-pub export fn ra8_board_fpb_ra8e1_uart_write_str(str: ?[*:0]const u8) callconv(.c) void {
-    const p = str orelse return;
-    var idx: usize = 0;
-    while (p[idx] != 0) : (idx += 1) {
-        ra8_board_fpb_ra8e1_uart_write_byte(p[idx]);
+pub fn ra8_board_fpb_ra8e1_uart_write_str(str: []const u8) void {
+    for (str) |ch| {
+        ra8_board_fpb_ra8e1_uart_write_byte(ch);
     }
 }
 
-pub export fn ra8_board_fpb_ra8e1_uart_write_hex32(value: u32) callconv(.c) void {
+pub fn ra8_board_fpb_ra8e1_uart_write_hex32(value: u32) void {
     for (formatHex32(value)) |ch| {
         ra8_board_fpb_ra8e1_uart_write_byte(ch);
     }
 }
 
-pub export fn ra8_board_fpb_ra8e1_uart_write_u32(value: u32) callconv(.c) void {
+pub fn ra8_board_fpb_ra8e1_uart_write_u32(value: u32) void {
     var buf: [10]u8 = undefined;
     var idx: usize = 0;
     var v = value;
@@ -158,11 +156,11 @@ pub export fn ra8_board_fpb_ra8e1_uart_write_u32(value: u32) callconv(.c) void {
     }
 }
 
-pub export fn ra8_board_fpb_ra8e1_cpuid() callconv(.c) u32 {
+pub fn ra8_board_fpb_ra8e1_cpuid() u32 {
     return reg32(scb_cpuid_addr).*;
 }
 
-pub export fn ra8_board_fpb_ra8e1_delay_cycles(cycles: u32) callconv(.c) void {
+pub fn ra8_board_fpb_ra8e1_delay_cycles(cycles: u32) void {
     var i: u32 = 0;
     while (i < cycles) : (i += 1) {
         asm volatile ("nop");

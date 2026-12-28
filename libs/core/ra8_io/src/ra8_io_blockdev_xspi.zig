@@ -10,8 +10,7 @@
 const std = @import("std");
 
 const blockdev = @import("ra8_io_blockdev.zig");
-const sdhi = @import("ra8_io_blockdev_sdhi.zig");
-const mram = @import("ra8_io_blockdev_mram.zig");
+const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_xspi";
 
@@ -37,7 +36,7 @@ pub const max_xfer: u32 = 4096;
 pub const instance_count: u8 = 2;
 
 /// Mirror of k_ra8_io_erase_value_ones (ra8_io_blockdev.h).
-pub const erase_value_ones: u8 = mram.erase_value_ones;
+pub const erase_value_ones: u8 = sdhi.erase_value_ones;
 
 /// Mirror of ra8_io_blockdev_xspi_state_t.
 pub const State = extern struct {
@@ -80,11 +79,12 @@ var sector: [sector_bytes]u8 = undefined;
 
 /// Read len flash bytes at flash_addr, chunked to the HAL per-transfer limit;
 /// stops at the first non-ok HAL status.
-fn readChunked(instance: u8, flash_addr: u32, dst: [*]u8, len: u32) u16 {
+fn readChunked(instance: u8, flash_addr: u32, dst: []u8) u16 {
     var done: u32 = 0;
-    while (done < len) {
-        const chunk = @min(len - done, max_xfer);
-        const e = ra8_xspi_flash_read(instance, flash_addr + done, dst + done, chunk);
+    const total: u32 = @intCast(dst.len);
+    while (done < total) {
+        const chunk = @min(total - done, max_xfer);
+        const e = ra8_xspi_flash_read(instance, flash_addr + done, dst[done..].ptr, chunk);
         if (e != ok) return e;
         done += chunk;
     }
@@ -93,11 +93,12 @@ fn readChunked(instance: u8, flash_addr: u32, dst: [*]u8, len: u32) u16 {
 
 /// Program len flash bytes at flash_addr, chunked to the HAL per-transfer
 /// limit. The covering sector must already be erased to all-ones.
-fn programChunked(instance: u8, flash_addr: u32, src: [*]const u8, len: u32) u16 {
+fn programChunked(instance: u8, flash_addr: u32, src: []const u8) u16 {
     var done: u32 = 0;
-    while (done < len) {
-        const chunk = @min(len - done, max_xfer);
-        const e = ra8_xspi_flash_program(instance, flash_addr + done, src + done, chunk);
+    const total: u32 = @intCast(src.len);
+    while (done < total) {
+        const chunk = @min(total - done, max_xfer);
+        const e = ra8_xspi_flash_program(instance, flash_addr + done, src[done..].ptr, chunk);
         if (e != ok) return e;
         done += chunk;
     }
@@ -108,16 +109,15 @@ fn programChunked(instance: u8, flash_addr: u32, src: [*]const u8, len: u32) u16
 /// overlay the n_blocks touched blocks starting at first_blk from src, erase
 /// the sector to all-ones, then program the 4 KiB back. Keeps NOR's
 /// erase-before-program contract correct for arbitrary writes.
-fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, n_blocks: u32, src: [*]const u8) u16 {
+fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, src: []const u8) u16 {
     const sec_addr: u32 = @intCast(@as(u64, st.base_off) + @as(u64, sector_lba) * block_bytes);
-    const r = readChunked(st.instance, sec_addr, &sector, sector_bytes);
+    const r = readChunked(st.instance, sec_addr, &sector);
     if (r != ok) return r;
     const dst_off: usize = first_blk * block_bytes;
-    const n_bytes: usize = n_blocks * block_bytes;
-    @memcpy(sector[dst_off .. dst_off + n_bytes], src[0..n_bytes]);
+    @memcpy(sector[dst_off .. dst_off + src.len], src);
     const e = ra8_xspi_flash_erase_sector(st.instance, sec_addr);
     if (e != ok) return e;
-    return programChunked(st.instance, sec_addr, &sector, sector_bytes);
+    return programChunked(st.instance, sec_addr, &sector);
 }
 
 fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
@@ -128,7 +128,7 @@ fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     if (b != ok) return b;
     const addr: u32 = @intCast(@as(u64, st.base_off) + @as(u64, lba) * block_bytes);
     const nbytes: u32 = @intCast(@as(u64, count) * block_bytes);
-    return readChunked(st.instance, addr, dst, nbytes);
+    return readChunked(st.instance, addr, dst[0..nbytes]);
 }
 
 fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
@@ -145,12 +145,13 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c)
         const blk = lba + done;
         const first_blk = blk % blocks_per_sector;
         const n_blocks = @min(count - done, blocks_per_sector - first_blk);
+        const src_off: usize = @as(usize, done) * block_bytes;
+        const n_bytes: usize = @as(usize, n_blocks) * block_bytes;
         const e = writeOneSector(
             st,
             blk - first_blk,
             first_blk,
-            n_blocks,
-            src + @as(usize, done) * block_bytes,
+            src[src_off .. src_off + n_bytes],
         );
         if (e != ok) return e;
         done += n_blocks;

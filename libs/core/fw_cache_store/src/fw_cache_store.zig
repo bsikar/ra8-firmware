@@ -202,12 +202,12 @@ fn writeEntry(
     start: u32,
     seq: u32,
     key: u32,
-    data: [*]const u8,
-    len: u32,
+    data: []const u8,
     count: u16,
 ) RawErr {
     const staging = store.staging orelse return reject("staging", err_null_ptr);
     if (count < 2) return err_invalid_size;
+    const len: u32 = @intCast(data.len);
     const data_sectors: u16 = count - 1;
     var offset: u32 = 0;
     var sector: u16 = 0;
@@ -245,12 +245,11 @@ fn readAt(
     store: *const Store,
     data_start: u32,
     byte_pos: u64,
-    dst: [*]u8,
-    max: u32,
+    dst: []u8,
     out_copied: *u32,
 ) RawErr {
     const staging = store.staging orelse return reject("staging", err_null_ptr);
-    const slice = implementation.sliceAt(data_start, byte_pos, max);
+    const slice = implementation.sliceAt(data_start, byte_pos, @intCast(dst.len));
     if (propagate(priv_cache_store_sector_read(store, slice.sector, staging), "read")) |code| {
         return code;
     }
@@ -265,17 +264,17 @@ fn readStream(
     data_start: u32,
     data_sectors: u32,
     offset: u64,
-    buf: [*]u8,
-    len: u32,
+    buf: []u8,
 ) RawErr {
     var done: u32 = 0;
+    const len: u32 = @intCast(buf.len);
     const max_iter: u64 = @as(u64, data_sectors) + 1;
     var guard: u64 = 0;
     while (guard <= max_iter) : (guard += 1) {
         if (done >= len) break;
         var copied: u32 = 0;
         if (propagate(
-            readAt(store, data_start, offset + done, buf + done, len - done, &copied),
+            readAt(store, data_start, offset + done, buf[done..], &copied),
             "at",
         )) |code| return code;
         if (copied == 0) return err_out_of_range;
@@ -298,7 +297,7 @@ fn releaseRun(store: *Store, start: u32, count: u16) RawErr {
 }
 
 /// Append one write-once entry under `key`.
-export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, len: u32) RawErr {
+pub export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, len: u32) RawErr {
     var count: u32 = 0;
     if (propagate(putCheck(store_arg, key, data, len, &count), "check")) |code| return code;
     const store = store_arg.?;
@@ -307,7 +306,7 @@ export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, l
     var start: u32 = 0;
     if (propagate(allocRun(store, count, &start), "alloc")) |code| return code;
     if (propagate(
-        writeEntry(store, start, store.next_seq, key, payload, len, @intCast(count)),
+        writeEntry(store, start, store.next_seq, key, payload[0..len], @intCast(count)),
         "write",
     )) |code| return code;
     if (priv_cache_store_index_add(store, key, start, @intCast(count), len, false) < 0) {
@@ -319,7 +318,7 @@ export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, l
 }
 
 /// Open a streaming reader over the entry under `key`.
-export fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader: ?*Reader) RawErr {
+pub export fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader: ?*Reader) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     const reader = out_reader orelse return reject("out_reader", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
@@ -338,7 +337,7 @@ export fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader: ?*R
 }
 
 /// `ra8_vsource` read seam over a reader (`fw_cache_store_read`).
-export fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) RawErr {
+pub export fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) RawErr {
     const raw_ctx = ctx orelse return reject("ctx", err_null_ptr);
     const dst = buf orelse return reject("buf", err_null_ptr);
     const reader: *const Reader = @ptrCast(@alignCast(raw_ctx));
@@ -349,11 +348,11 @@ export fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u
         if (reader.data_sectors == 0 or offset + len > capacity_bytes) return err_out_of_range;
         if (@as(u64, reader.data_start) + reader.data_sectors > store.logical_sectors) return err_out_of_range;
     }
-    return readStream(store, reader.data_start, reader.data_sectors, offset, dst, len);
+    return readStream(store, reader.data_start, reader.data_sectors, offset, dst[0..len]);
 }
 
 /// Drop an entry and reclaim its sectors; no write-back ever happens.
-export fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
+pub export fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     const slot = priv_cache_store_index_find(store, key);
@@ -370,7 +369,7 @@ export fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
 }
 
 /// Set or clear the never-evict marker on an entry.
-export fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr {
+pub export fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     const slot = priv_cache_store_index_find(store, key);
@@ -386,14 +385,14 @@ export fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr {
 }
 
 /// Checkpoint the directory and stamp a clean superblock.
-export fn fw_cache_store_sync(store_arg: ?*Store) RawErr {
+pub export fn fw_cache_store_sync(store_arg: ?*Store) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     return checkpoint(store);
 }
 
 /// Checkpoint, close the LevelX partition and mark the handle uninitialised.
-export fn fw_cache_store_close(store_arg: ?*Store) RawErr {
+pub export fn fw_cache_store_close(store_arg: ?*Store) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     if (propagate(checkpoint(store), "checkpoint")) |code| return code;

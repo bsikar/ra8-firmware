@@ -291,21 +291,38 @@ pub const FsPosixTestDirReadFn = ?*const fn (
     *c_int,
 ) callconv(.c) i64;
 
-pub extern "c" fn fw_fs_bind(
+pub fn fw_fs_bind(
     out: *Fs,
     namespace_iface: *const FsNamespaceIface,
     stream_iface: *const FsStreamIface,
     transaction_iface: *const FsTransactionIface,
     ctx: ?*anyopaque,
     caps: *const FsCaps,
-) Ra8Err;
-pub extern "c" fn fw_fs_close(file: *FsFile) Ra8Err;
+) Ra8Err {
+    return if_api.fs.abi.fw_fs_bind(
+        @ptrCast(out),
+        @ptrCast(namespace_iface),
+        @ptrCast(stream_iface),
+        @ptrCast(transaction_iface),
+        ctx,
+        caps,
+    );
+}
+
+pub fn fw_fs_close(file: *FsFile) Ra8Err {
+    return if_api.fs.abi.fw_fs_close(@ptrCast(file));
+}
+
 pub extern "c" fn ra8_io_stream_bind(
     stream: *IoStream,
     iface: *const IoStreamIface,
     context: ?*anyopaque,
 ) Ra8Err;
-pub extern "c" fn fw_arena_init(arena: *Arena, base: ?*anyopaque, size: u32) Ra8Err;
+
+pub fn fw_arena_init(arena: *Arena, base: ?*anyopaque, size: u32) Ra8Err {
+    const ptr: [*]u8 = @ptrCast(base orelse return k_ra8_err_null_ptr);
+    return fw_mem.arena.init(arena, ptr, size).code();
+}
 
 comptime {
     std.debug.assert(@sizeOf(FsStat) == @sizeOf(fs_core.Stat));

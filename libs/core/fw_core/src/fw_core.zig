@@ -38,7 +38,6 @@ pub const log = struct {
     extern fn ra8_log_init() callconv(.c) void;
     extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_set_byte_sink(sink: ?ByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
-    extern fn ra8_err_to_str(code: c_int) callconv(.c) [*:0]const u8;
 
     pub const init = ra8_log_init;
     pub const emitError = ra8_log_emit_error;
@@ -49,7 +48,7 @@ pub const log = struct {
     pub const emitDebug = ra8_log_emit_debug;
     pub const setByteSink = ra8_log_set_byte_sink;
     pub inline fn errToStr(code: err.Err) [*:0]const u8 {
-        return ra8_err_to_str(@intCast(code));
+        return err.toStr(code).ptr;
     }
 };
 
@@ -58,35 +57,12 @@ pub inline fn errToStr(code: err.Err) [*:0]const u8 {
 }
 
 /// Pin-claim validator facade over the global `ra8_pin_validator` registry.
-pub const pin_validator = struct {
-    extern fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) err.Err;
-    extern fn ra8_pin_validator_release(pin: u16) callconv(.c) err.Err;
-    extern fn ra8_pin_validator_is_claimed(pin: u16) callconv(.c) bool;
-    extern fn ra8_pin_validator_reset() callconv(.c) void;
-
-    pub inline fn claim(pin: u16, owner: ?*const anyopaque) err.Err {
-        return ra8_pin_validator_claim(pin, owner);
-    }
-
-    pub inline fn release(pin: u16) err.Err {
-        return ra8_pin_validator_release(pin);
-    }
-
-    pub inline fn isClaimed(pin: u16) bool {
-        return ra8_pin_validator_is_claimed(pin);
-    }
-
-    pub inline fn reset() void {
-        ra8_pin_validator_reset();
-    }
-};
+pub const pin_validator = zig_api.pin_validator;
 
 /// Boot region facade.
 pub const boot = struct {
-    extern fn ra8_boot_zero_sdram_bss() callconv(.c) err.Err;
-
     pub inline fn zeroSdramBss() err.Err {
-        return ra8_boot_zero_sdram_bss();
+        return zig_api.boot_region.zeroSdramBss();
     }
 };
 
@@ -111,8 +87,7 @@ pub const time = struct {
 };
 
 pub const secure_abi = struct {
-    extern fn ra8_secure_memzero(ptr: ?*anyopaque, len: usize) callconv(.c) void;
     pub inline fn memzero(ptr: ?*anyopaque, len: usize) void {
-        ra8_secure_memzero(ptr, len);
+        zig_api.secure.memzero(ptr, len);
     }
 };

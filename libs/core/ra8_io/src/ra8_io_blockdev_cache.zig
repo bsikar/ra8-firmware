@@ -6,7 +6,7 @@
 //! slot on a miss; writes go to the backend first, then refresh the cache.
 
 const std = @import("std");
-const sdhi = @import("ra8_io_blockdev_sdhi.zig");
+const sdhi = @import("ra8_io_types.zig").blockdev;
 const io_blockdev = @import("ra8_io_blockdev.zig");
 
 const tag = "ra8_io_blockdev_cache";

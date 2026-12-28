@@ -112,13 +112,19 @@ pub fn build(b: *std.Build) void {
         "tests/fsfmt.zig",
         "tests/stream.zig",
     };
+    const test_root = b.createModule(.{
+        .root_source_file = b.path("src/test_root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_root.addImport("fw_if", fw_if_mod);
     for (roots) |path| {
         const test_module = b.createModule(.{
             .root_source_file = b.path(path),
             .target = target,
             .optimize = optimize,
         });
-        test_module.addImport("ra8_io", root);
+        test_module.addImport("ra8_io", test_root);
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }

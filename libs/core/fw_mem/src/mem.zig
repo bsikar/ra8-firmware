@@ -389,29 +389,6 @@ comptime {
     std.debug.assert(@sizeOf(Tiles) == @sizeOf(keycache.State) + 2 * @sizeOf(usize));
 }
 
-export fn ra8_tile_rect_of_pixels(
-    px: u32,
-    py: u32,
-    pw: u32,
-    ph: u32,
-    tile_w: u16,
-    tile_h: u16,
-    tile_cols: u16,
-    tile_rows: u16,
-    out: ?*tile_cache.Rect,
-) u16 {
-    const dst = out orelse return Err.null_ptr.code();
-    const grid: tile_cache.geometry.Grid = .{
-        .tile_w = tile_w,
-        .tile_h = tile_h,
-        .cols = tile_cols,
-        .rows = tile_rows,
-    };
-    dst.* = tile_cache.geometry.rectOfPixels(px, py, pw, ph, grid) orelse
-        return Err.invalid_arg.code();
-    return Err.ok.code();
-}
-
 export fn fw_tile_cache_init(handle: ?*Tiles, cfg: ?*const tile_cache.Cfg) u16 {
     const self = handle orelse return Err.null_ptr.code();
     const config = cfg orelse return Err.null_ptr.code();

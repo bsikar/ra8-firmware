@@ -8,7 +8,7 @@
 //! ra8_io_spi_bus_sci_spi.c, which is deleted. Iface and Bus come from the
 //! SPI_B unit so there is one Zig mirror of the C vtable.
 
-const spib = @import("ra8_io_spi_bus_spi_b.zig");
+const spib = @import("ra8_io_types.zig").spi;
 pub const Iface = spib.Iface;
 pub const Bus = spib.Bus;
 const channelOf = spib.channelOf;

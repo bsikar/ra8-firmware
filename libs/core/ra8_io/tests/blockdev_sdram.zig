@@ -34,7 +34,7 @@ export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, value: u32)
 // The archive root also emits the log unit; satisfy its imports.
 export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
 
-extern fn ra8_io_blockdev_sdram_init(bd: ?*anyopaque, state: ?*anyopaque, block_count: u32) u16;
+const ra8_io_blockdev_sdram_init = io.blockdev_sdram.ra8_io_blockdev_sdram_init;
 
 var device: ram.Device = .{ .iface = null, .ctx = null };
 var state: ram.State = .{ .storage = null, .block_count = 0, .read_only = true };
@@ -101,116 +101,4 @@ test "success binds the window as a writable RAM device" {
     try std.testing.expectEqual(@as(u32, 64), state.block_count);
     try std.testing.expect(!state.read_only);
     try std.testing.expectEqual(@as(u32, 0), errors_logged);
-}
-
-// The stream_uart unit in the same archive needs these to link; unused here.
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_flush(_: u8) u16 {
-    return 0;
-}
-
-// The stream_usbcdc unit in the same archive needs this to link; unused here.
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
-    return 0;
-}
-
-// The spi_b unit in the same archive needs these to link; unused here.
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
-    return 0;
-}
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-
-// The sci_spi unit in the same archive needs these to link; unused here.
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-
-// The i2c_bus_riic unit in the same archive needs these to link; unused here.
-export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-
-// The i2c_bus_i3c unit in the same archive needs these to link; unused here.
-export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-
-// The archive root also emits the SDHI block device (RA8FW-715).
-export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdcard_get_capacity(_: *u32) u16 {
-    return 0;
-}
-
-// The blockdev_usbmsc unit in the same archive needs these to link; unused here.
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
-    return 0;
-}
-
-// The archive root also emits the SPI-mode SD block device (RA8FW-718).
-export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sdmmc_spi_get_capacity(_: *u32) u16 {
-    return 0;
-}
-
-// The format registry forwards to fw_fs; these stubs stand in for it.
-comptime {
-    _ = @import("fs_stubs.zig");
-    _ = @import("fs_stubs.zig").Exports;
-    _ = @import("netif_stubs.zig");
-    _ = @import("netif_stubs.zig").Exports;
-    _ = @import("xspi_stubs.zig");
-    _ = @import("xspi_stubs.zig").Exports;
-}
-
-// The archive root also emits the MRAM block device (RA8FW-726).
-export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
-    return 0;
-}
-
-comptime {
-    _ = @import("driver_stubs.zig");
 }

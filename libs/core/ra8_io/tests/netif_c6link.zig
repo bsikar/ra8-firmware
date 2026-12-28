@@ -31,244 +31,6 @@ export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
 
 // The other units in the same archive need these to link; unused here.
 export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_flush(_: u8) u16 {
-    return 0;
-}
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
-    return 0;
-}
-export fn ra8_sdramc_init() u16 {
-    return 0;
-}
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: ?[*]const u8, _: u16) u16 {
-    return 0;
-}
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: ?[*]u8, _: u16) u16 {
-    return 0;
-}
-export fn ra8_i3c_write(_: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_read(_: u8, _: ?[*]u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i3c_transfer(_: u8, _: ?*const anyopaque, _: u32, _: ?*const anyopaque, _: u32) u16 {
-    return 0;
-}
-// Externs the other archive units reference; no-ops here (unused).
-export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
-    return 0;
-}
-
-export fn ra8_fs_close(file: ?*anyopaque) u16 {
-    _ = file;
-    return 0;
-}
-
-export fn ra8_fs_dir_close(dir: *anyopaque) u16 {
-    _ = dir;
-    return 0;
-}
-
-export fn ra8_fs_dir_next(dir: *anyopaque, out: *anyopaque, out_entry: *bool) u16 {
-    _ = dir;
-    _ = out;
-    _ = out_entry;
-    return 0;
-}
-
-export fn ra8_fs_dir_open(mount: ?*anyopaque, path: [*:0]const u8, dir: *anyopaque) u16 {
-    _ = mount;
-    _ = path;
-    _ = dir;
-    return 0;
-}
-
-export fn ra8_fs_free_space(mount: ?*anyopaque, out: *anyopaque) u16 {
-    _ = mount;
-    _ = out;
-    return 0;
-}
-
-export fn ra8_fs_mkdir(mount: ?*anyopaque, path: [*:0]const u8) u16 {
-    _ = mount;
-    _ = path;
-    return 0;
-}
-
-export fn ra8_fs_mount(fs_mount_backend: *const anyopaque, out: *?*anyopaque) u16 {
-    _ = fs_mount_backend;
-    _ = out;
-    return 0;
-}
-
-export fn ra8_fs_open(mount: ?*anyopaque, path: [*:0]const u8, mode: i32, out: *?*anyopaque) u16 {
-    _ = mount;
-    _ = path;
-    _ = mode;
-    _ = out;
-    return 0;
-}
-
-export fn ra8_fs_probe(fs_probe_backend: *const anyopaque, out_type: *i32) u16 {
-    _ = fs_probe_backend;
-    _ = out_type;
-    return 0;
-}
-
-export fn ra8_fs_read(file: ?*anyopaque, buf: *anyopaque, bytes: u32, out_read: *u32) u16 {
-    _ = file;
-    _ = buf;
-    _ = bytes;
-    _ = out_read;
-    return 0;
-}
-
-export fn ra8_fs_rename(mount: ?*anyopaque, old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
-    _ = mount;
-    _ = old_path;
-    _ = new_path;
-    return 0;
-}
-
-export fn ra8_fs_rmdir(mount: ?*anyopaque, path: [*:0]const u8) u16 {
-    _ = mount;
-    _ = path;
-    return 0;
-}
-
-export fn ra8_fs_seek(file: ?*anyopaque, offset: u64) u16 {
-    _ = file;
-    _ = offset;
-    return 0;
-}
-
-export fn ra8_fs_size(file: ?*const anyopaque, out: *u64) u16 {
-    _ = file;
-    _ = out;
-    return 0;
-}
-
-export fn ra8_fs_stat(mount: ?*anyopaque, path: [*:0]const u8, out: *anyopaque) u16 {
-    _ = mount;
-    _ = path;
-    _ = out;
-    return 0;
-}
-
-export fn ra8_fs_tell(file: ?*const anyopaque, out: *u64) u16 {
-    _ = file;
-    _ = out;
-    return 0;
-}
-
-export fn ra8_fs_unlink(mount: ?*anyopaque, path: [*:0]const u8) u16 {
-    _ = mount;
-    _ = path;
-    return 0;
-}
-
-export fn ra8_fs_unmount(mount: ?*anyopaque) u16 {
-    _ = mount;
-    return 0;
-}
-
-export fn ra8_fs_write(file: ?*anyopaque, buf: *const anyopaque, bytes: u32) u16 {
-    _ = file;
-    _ = buf;
-    _ = bytes;
-    return 0;
-}
-
-export fn ra8_sdcard_get_capacity(out_blocks: *u32) u16 {
-    _ = out_blocks;
-    return 0;
-}
-
-export fn ra8_sdcard_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
-    _ = lba;
-    _ = buf;
-    _ = count;
-    return 0;
-}
-
-export fn ra8_sdcard_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
-    _ = lba;
-    _ = buf;
-    _ = count;
-    return 0;
-}
-
-export fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16 {
-    _ = lba;
-    _ = count;
-    return 0;
-}
-
-export fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16 {
-    _ = out_blocks;
-    return 0;
-}
-
-export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
-    _ = lba;
-    _ = buf;
-    _ = count;
-    return 0;
-}
-
-export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
-    _ = lba;
-    _ = buf;
-    _ = count;
-    return 0;
-}
-
-export fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) u16 {
-    _ = lun;
-    _ = block_count;
-    _ = block_size;
-    return 0;
-}
-
-export fn ra8_i2c_write(_: u8, _: u16, _: ?[*]const u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i2c_read(_: u8, _: u16, _: ?[*]u8, _: u32, _: bool) u16 {
-    return 0;
-}
-export fn ra8_i2c_transfer(_: u8, _: ?*const anyopaque, _: u32, _: ?*const anyopaque, _: u32) u16 {
-    return 0;
-}
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
-    return 0;
-}
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
-    return 0;
-}
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
-    return 0;
-}
-export fn ra8_net_pal_send_frame(_: ?[*]const u8, _: u16) u16 {
-    return 0;
-}
-export fn ra8_net_pal_recv_frame(_: ?[*]u8, _: ?*u16) u16 {
-    return 0;
-}
-
 export fn fw_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
     send_calls += 1;
     last_send_link = link;
@@ -292,9 +54,9 @@ export fn fw_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyo
     return 0;
 }
 
-extern fn ra8_io_netif_bind_c6link(netif: ?*Bus, backend: ?*Ctx, link: ?*anyopaque, ring: ?[*]u8, ring_bytes: u16) u16;
-extern fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u16) u16;
-extern fn ra8_io_netif_poll(netif: ?*const Bus, out_buf: ?[*]u8, inout_len: ?*u16) u16;
+const ra8_io_netif_bind_c6link = io.netif_c6link.ra8_io_netif_bind_c6link;
+const ra8_io_netif_send = io.netif.ra8_io_netif_send;
+const ra8_io_netif_poll = io.netif.ra8_io_netif_poll;
 
 var fake_link: u8 = 9;
 
@@ -310,11 +72,6 @@ fn bind() void {
     ctx = undefined;
     @memset(&ring, 0);
     _ = ra8_io_netif_bind_c6link(&netif, &ctx, @ptrCast(&fake_link), &ring, ring.len);
-}
-
-comptime {
-    _ = @import("xspi_stubs.zig");
-    _ = @import("xspi_stubs.zig").Exports;
 }
 
 test "bind refuses NULLs and an undersized ring" {
@@ -438,10 +195,4 @@ test "poll rejects corrupted oversized staged frame length and rx_sink ignores n
     var bad_ctx = Ctx{ .link = null, .ring = null, .slots = 2, .head = 0, .count = 0, .dropped = 0 };
     backend.ra8_io_netif_c6link_rx_sink(&bad_ctx, &f, f.len);
     try std.testing.expectEqual(@as(u16, 0), bad_ctx.count);
-}
-
-comptime {
-    _ = @import("driver_stubs.zig");
-    _ = @import("fs_stubs.zig");
-    _ = @import("netif_stubs.zig");
 }

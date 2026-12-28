@@ -8,7 +8,7 @@
 //! with interrupts masked and payloads staged on the SRAM stack.
 
 const builtin = @import("builtin");
-const sdhi = @import("ra8_io_blockdev_sdhi.zig");
+const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_mram";
 

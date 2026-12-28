@@ -19,23 +19,9 @@ pub const err_null_ptr: u16 = 0x504;
 /// ra8_i2c_regs.h: k_ra8_i2c_channel_count (HUM Ch 39.1, three channels).
 pub const channel_count: u8 = 3;
 
-/// struct ra8_io_i2c_bus_iface (src/ra8_io_i2c_bus_internal.h).
-pub const Iface = extern struct {
-    write: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16,
-    read: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16,
-    transfer: ?*const fn (ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16,
-};
-
-/// ::ra8_io_i2c_bus_t.
-pub const Bus = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(Iface) != 3 * @sizeOf(usize)) @compileError("Iface must be three pointers");
-    if (@sizeOf(Bus) != 2 * @sizeOf(usize)) @compileError("Bus must be two pointers");
-}
+const types = @import("ra8_io_types.zig").i2c;
+pub const Iface = types.Iface;
+pub const Bus = types.Bus;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_i2c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16;

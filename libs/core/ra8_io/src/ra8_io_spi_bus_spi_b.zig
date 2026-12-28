@@ -18,24 +18,9 @@ pub const err_null_ptr: u16 = 0x504;
 /// ra8_spi_regs.h: k_ra8_spi_b_channel_count (SPI0 + SPI1).
 pub const channel_count: u8 = 2;
 
-/// struct ra8_io_spi_bus_iface (src/ra8_io_spi_bus_internal.h). `width` is
-/// ra8_spi_bit_width_t, a uint8_t enum.
-pub const Iface = extern struct {
-    xfer8: ?*const fn (ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16,
-    write_read: ?*const fn (ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) callconv(.c) u16,
-    set_clock: ?*const fn (ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16,
-};
-
-/// ::ra8_io_spi_bus_t.
-pub const Bus = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(Iface) != 3 * @sizeOf(usize)) @compileError("Iface must be three pointers");
-    if (@sizeOf(Bus) != 2 * @sizeOf(usize)) @compileError("Bus must be two pointers");
-}
+const types = @import("ra8_io_types.zig").spi;
+pub const Iface = types.Iface;
+pub const Bus = types.Bus;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16;

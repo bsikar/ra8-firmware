@@ -17,29 +17,10 @@ var errors_logged: u32 = 0;
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+const ra8_io_blockdev_ram_init = io.blockdev_ram.ra8_io_blockdev_ram_init;
 
-comptime {
-    _ = @import("fs_stubs.zig");
-    _ = @import("fs_stubs.zig").Exports;
-    _ = @import("netif_stubs.zig");
-    _ = @import("netif_stubs.zig").Exports;
-    _ = @import("xspi_stubs.zig");
-    _ = @import("xspi_stubs.zig").Exports;
-    _ = @import("driver_stubs.zig");
-    _ = @import("driver_stubs.zig").Exports;
-}
-
-extern fn ra8_io_blockdev_ram_init(
-    bd: ?*ram.Device,
-    state: ?*ram.State,
-    storage: ?[*]u8,
-    block_count: u32,
-    read_only: bool,
-) u16;
-
-extern fn ra8_io_blockdev_vsource_init(ctx: ?*vsource.Ctx, bd: ?*const vsource.Device) u16;
-extern fn ra8_io_blockdev_vsource_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16;
+const ra8_io_blockdev_vsource_init = io.blockdev_vsource.ra8_io_blockdev_vsource_init;
+const ra8_io_blockdev_vsource_read = io.blockdev_vsource.ra8_io_blockdev_vsource_read;
 
 const blocks: u32 = 8;
 var disk: [blocks * 512]u8 = undefined;

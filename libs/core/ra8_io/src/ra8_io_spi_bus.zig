@@ -6,7 +6,7 @@
 //! ra8_io_spi_bus.c, which is deleted. The vtable shape is the one the spi_b
 //! unit pins against src/ra8_io_spi_bus_internal.h.
 
-const spib = @import("ra8_io_spi_bus_spi_b.zig");
+const spib = @import("ra8_io_types.zig").spi;
 
 pub const Iface = spib.Iface;
 pub const Bus = spib.Bus;

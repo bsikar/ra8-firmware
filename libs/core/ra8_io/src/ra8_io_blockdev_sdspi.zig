@@ -7,7 +7,7 @@
 //! The caps/iface/device mirrors are the SDHI unit's (RA8FW-715). Replaces
 //! ra8_io_blockdev_sdspi.c, which is deleted.
 
-const sdhi = @import("ra8_io_blockdev_sdhi.zig");
+const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_sdspi";
 

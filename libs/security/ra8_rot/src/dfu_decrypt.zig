@@ -356,14 +356,13 @@ noinline fn decryptBodyActive(
     return Err.ok;
 }
 
-fn readMagicAt(base: [*]const u8, offset: u32) u32 {
-    const ptr = base + offset;
-    return std.mem.readInt(u32, ptr[0..4], .little);
+fn readMagicAt(bytes: *const [4]u8) u32 {
+    return std.mem.readInt(u32, bytes, .little);
 }
 
 /// Screen a `ROT1` trailer header (magic, version, body_len, sig_len) before
 /// spending ECDH cycles on a malformed encrypted image.
-fn screenRotTrailerBytes(trailer_ptr: [*]const u8, expected_body_len: u32) u16 {
+fn screenRotTrailerBytes(trailer_ptr: []const u8, expected_body_len: u32) u16 {
     const magic = std.mem.readInt(u32, trailer_ptr[0..4], .little);
     const version = std.mem.readInt(u32, trailer_ptr[4..8], .little);
     const body_len = std.mem.readInt(u32, trailer_ptr[12..16], .little);
@@ -396,7 +395,7 @@ export fn ra8_dfu_enc_classify_image(slot_base: ?*const anyopaque, body_len: u32
         return @backingInt(dec.ImageKind.unknown);
     }
     const bytes: [*]const u8 = @ptrCast(base);
-    return @backingInt(dec.classifyMagic(readMagicAt(bytes, body_len)));
+    return @backingInt(dec.classifyMagic(readMagicAt(bytes[body_len..][0..4])));
 }
 
 export fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32) ?*const dec.Envelope {
@@ -414,7 +413,7 @@ export fn ra8_dfu_enc_rot_trailer_after(slot_base: ?*const anyopaque, body_len: 
     if (body_len == 0 or body_len > dec.Format.body_max) return null;
     const bytes: [*]const u8 = @ptrCast(base);
     _ = std.math.add(usize, @intFromPtr(bytes), @as(usize, body_len) + 4) catch return null;
-    const kind = dec.classifyMagic(readMagicAt(bytes, body_len));
+    const kind = dec.classifyMagic(readMagicAt(bytes[body_len..][0..4]));
     const offset: u32 = switch (kind) {
         .plaintext => body_len,
         .encrypted => std.math.add(u32, body_len, dec.Size.envelope_bytes) catch return null,
@@ -516,7 +515,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
         enc_key.zeroizeBytes(dst_slice);
         return Err.invalid_size;
     };
-    const kind = dec.classifyMagic(readMagicAt(src_bytes, body_len));
+    const kind = dec.classifyMagic(readMagicAt(src_bytes[body_len..][0..4]));
 
     const full_src_len: usize = switch (kind) {
         .plaintext => @as(usize, body_len) + dec.Size.rot_trailer_bytes,
@@ -577,7 +576,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
         // Screen trailing ROT1 trailer before loading device key / running ECDH.
         const rot_offset: u32 = body_len + dec.Size.envelope_bytes;
         const rot_bytes = src_bytes + rot_offset;
-        const rot_screen_err = screenRotTrailerBytes(rot_bytes, body_len);
+        const rot_screen_err = screenRotTrailerBytes(rot_bytes[0..20], body_len);
         if (rot_screen_err != Err.ok) {
             enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: trailing ROT1 header invalid");

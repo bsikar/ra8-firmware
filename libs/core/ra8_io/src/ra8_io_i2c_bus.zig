@@ -7,7 +7,7 @@
 //! ra8_io_i2c_bus.c, which is deleted. The vtable shape is the one the RIIC
 //! unit pins against src/ra8_io_i2c_bus_internal.h.
 
-const riic = @import("ra8_io_i2c_bus_riic.zig");
+const riic = @import("ra8_io_types.zig").i2c;
 
 pub const Iface = riic.Iface;
 pub const Bus = riic.Bus;

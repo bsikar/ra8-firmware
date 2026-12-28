@@ -104,7 +104,7 @@ fn onNotify(_: ?*anyopaque, notification: usize) callconv(.c) u32 {
     return usbx.success;
 }
 
-fn registerClass(framework: [*]u8, framework_len: u32) u32 {
+fn registerClass(framework: []u8) u32 {
     var parameter = usbx.DfuParameter{
         .will_detach = 0,
         .capabilities = usbx.capability_can_download | usbx.capability_can_upload,
@@ -114,8 +114,8 @@ fn registerClass(framework: [*]u8, framework_len: u32) u32 {
         .write = onWrite,
         .get_status = onGetStatus,
         .notify = onNotify,
-        .framework = framework,
-        .framework_length = framework_len,
+        .framework = framework.ptr,
+        .framework_length = @intCast(framework.len),
     };
     return usbx._ux_device_stack_class_register(&class_name, usbx._ux_device_class_dfu_entry, reg_interface, reg_config, &parameter);
 }
@@ -141,7 +141,7 @@ export fn ra8_dfu_device_start(
     if (usbx._ux_device_stack_initialize(null, 0, fw, framework_len, strings, strings_len, langids, langids_len, null) != usbx.success) {
         return err_invalid_state;
     }
-    if (registerClass(fw, framework_len) != usbx.success) return err_invalid_state;
+    if (registerClass(fw[0..framework_len]) != usbx.success) return err_invalid_state;
     const dcd_err = ux_dcd_ra8_usb_initialize(speed);
     if (dcd_err != device.ok) return dcd_err;
     // Opened here, in thread context, so the per-block program path never

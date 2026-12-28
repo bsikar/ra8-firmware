@@ -26,17 +26,6 @@ var fail_erase: bool = false;
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-
-comptime {
-    _ = @import("fs_stubs.zig");
-    _ = @import("fs_stubs.zig").Exports;
-    _ = @import("netif_stubs.zig");
-    _ = @import("netif_stubs.zig").Exports;
-    _ = @import("driver_stubs.zig");
-    _ = @import("driver_stubs.zig").Exports;
-}
-
 const flash_sectors: u32 = 4;
 const flash_bytes: u32 = flash_sectors * xspi.sector_bytes;
 var flash: [flash_bytes]u8 = undefined;
@@ -89,14 +78,7 @@ fn setup() !*const xspi.Iface {
     return device.iface.?;
 }
 
-extern fn ra8_io_blockdev_xspi_init(
-    bd: ?*xspi.Device,
-    state: ?*xspi.State,
-    instance: u8,
-    base_off: u32,
-    block_count: u32,
-    read_only: bool,
-) u16;
+const ra8_io_blockdev_xspi_init = io.blockdev_xspi.ra8_io_blockdev_xspi_init;
 
 test "init rejects null arguments with a log line each" {
     _ = try setup();
@@ -234,8 +216,4 @@ test "null ctx and null buffer arguments are refused with a log line each" {
     try std.testing.expectEqual(xspi.err_null_ptr, iface.get_caps.?(null, &caps));
     try std.testing.expectEqual(xspi.err_null_ptr, iface.get_caps.?(device.ctx, null));
     try std.testing.expectEqual(@as(u32, 7), errors_logged);
-}
-
-comptime {
-    _ = @import("xspi_stubs.zig");
 }
