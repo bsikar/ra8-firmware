@@ -45,46 +45,13 @@ comptime {
 
 const builtin = @import("builtin");
 
-const test_usbx_stubs = struct {
-    extern fn _ux_system_initialize(
-        regular_pool: ?*anyopaque,
-        regular_size: usize,
-        cache_safe_pool: ?*anyopaque,
-        cache_safe_size: usize,
-    ) callconv(.c) u32;
-
-    extern fn _ux_device_stack_initialize(
-        framework_high_speed: ?[*]u8,
-        framework_high_speed_len: usize,
-        framework_full_speed: ?[*]u8,
-        framework_full_speed_len: usize,
-        strings: ?[*]u8,
-        strings_len: usize,
-        langids: ?[*]u8,
-        langids_len: usize,
-        change: ?SlaveChange,
-    ) callconv(.c) u32;
-
-    extern fn _ux_device_stack_class_register(
-        class_name: ?[*:0]u8,
-        entry: ClassEntry,
-        configuration_number: usize,
-        interface_number: usize,
-        parameter: ?*anyopaque,
-    ) callconv(.c) u32;
-
-    extern fn _ux_device_class_dfu_entry(command: ?*anyopaque) callconv(.c) u32;
-};
-
 pub fn _ux_system_initialize(
     regular_pool: ?*anyopaque,
     regular_size: usize,
     cache_safe_pool: ?*anyopaque,
     cache_safe_size: usize,
 ) u32 {
-    if (builtin.is_test) {
-        return test_usbx_stubs._ux_system_initialize(regular_pool, regular_size, cache_safe_pool, cache_safe_size);
-    }
+    if (builtin.is_test) return success;
     return @import("ra8_usb_core_runtime").system._ux_system_initialize(regular_pool, regular_size, cache_safe_pool, cache_safe_size);
 }
 
@@ -99,19 +66,7 @@ pub fn _ux_device_stack_initialize(
     langids_len: usize,
     change: ?SlaveChange,
 ) u32 {
-    if (builtin.is_test) {
-        return test_usbx_stubs._ux_device_stack_initialize(
-            framework_high_speed,
-            framework_high_speed_len,
-            framework_full_speed,
-            framework_full_speed_len,
-            strings,
-            strings_len,
-            langids,
-            langids_len,
-            change,
-        );
-    }
+    if (builtin.is_test) return success;
     return @import("ra8_usb_core_runtime").device._ux_device_stack_initialize(
         framework_high_speed,
         framework_high_speed_len,
@@ -132,9 +87,7 @@ pub fn _ux_device_stack_class_register(
     interface_number: usize,
     parameter: ?*anyopaque,
 ) u32 {
-    if (builtin.is_test) {
-        return test_usbx_stubs._ux_device_stack_class_register(class_name, entry, configuration_number, interface_number, parameter);
-    }
+    if (builtin.is_test) return success;
     return @import("ra8_usb_core_runtime").device._ux_device_stack_class_register(
         class_name,
         @ptrCast(entry),
@@ -144,10 +97,9 @@ pub fn _ux_device_stack_class_register(
     );
 }
 
+// Temporary W5A->W5C C-ABI callback matching `ra8_usb_core` (`UxSlaveClassDfuParameter` / `ClassEntry`).
 pub fn _ux_device_class_dfu_entry(command: ?*anyopaque) callconv(.c) u32 {
-    if (builtin.is_test) {
-        return test_usbx_stubs._ux_device_class_dfu_entry(command);
-    }
+    if (builtin.is_test) return success;
     return @import("ra8_usb_core_runtime").dfu._ux_device_class_dfu_entry(@ptrCast(@alignCast(command)));
 }
 

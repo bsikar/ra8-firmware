@@ -41,6 +41,7 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;
 
 /// Mirrors `ra8_dfu_enc_key_provider_t` in `ra8_rot`.
+// Temporary W5A->W5C C-ABI callback vtable (mirrored via @ptrCast in `security_api.zig` and `dfu_bootloader`).
 pub const Provider = extern struct {
     read_rsip: ?*const fn (slot_id: u32, out_slot: ?*enc.Slot) callconv(.c) u16,
     read_otp: ?*const fn (out_record: ?*enc.Record) callconv(.c) u16,
@@ -175,7 +176,7 @@ pub fn ra8_dfu_enc_key_record_validate(record: ?*const enc.Record) u16 {
 pub fn ra8_dfu_enc_key_record_seal(
     key_id: u32,
     flags: u32,
-    priv_scalar32: ?[*]const u8,
+    secret_scalar32: ?[*]const u8,
     pub_fingerprint12: ?[*]const u8,
     out_record: ?*enc.Record,
 ) u16 {
@@ -184,8 +185,8 @@ pub fn ra8_dfu_enc_key_record_seal(
         return Err.null_ptr;
     };
     zeroizeRecord(out);
-    const scalar_ptr = priv_scalar32 orelse {
-        ra8_log_emit_error(tag, "enc_key: priv_scalar32 is NULL");
+    const scalar_ptr = secret_scalar32 orelse {
+        ra8_log_emit_error(tag, "enc_key: secret_scalar32 is NULL");
         return Err.null_ptr;
     };
     const fp_ptr = pub_fingerprint12 orelse {

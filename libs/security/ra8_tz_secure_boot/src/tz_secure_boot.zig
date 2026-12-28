@@ -116,13 +116,13 @@ fn gateClose() void {
 // TrustZone secure boot
 
 /// Read the signed body length out of the NS image's root-of-trust header.
-pub fn ra8_tz_ns_signed_body_len(ns_vector_table: ?[*]const u32) callconv(.c) u32 {
+pub fn ra8_tz_ns_signed_body_len(ns_vector_table: ?[*]const u32) u32 {
     const table = ns_vector_table orelse return 0;
     return nsimage.signedBodyLen(@ptrCast(table));
 }
 
 /// Program the canonical five-region partition.
-pub fn ra8_tz_secure_boot_sau_init() callconv(.c) regs.ErrCode {
+pub fn ra8_tz_secure_boot_sau_init() regs.ErrCode {
     // Checked here rather than left to the driver so a shortfall keeps
     // reporting not_supported, which is this function's published contract.
     if (!sau.supported(hal.regionCount())) return regs.Err.not_supported;
@@ -140,7 +140,7 @@ pub fn ra8_tz_secure_boot_sau_init() callconv(.c) regs.ErrCode {
 }
 
 /// Write the two IPC attribution words behind the protection gate.
-pub fn ra8_tz_secure_boot_security_init(ipcsar_value: u32, ipcpar_value: u32) callconv(.c) regs.ErrCode {
+pub fn ra8_tz_secure_boot_security_init(ipcsar_value: u32, ipcpar_value: u32) regs.ErrCode {
     gateOpen();
     boot.step = .prcr_unlocked;
 
@@ -157,7 +157,7 @@ pub fn ra8_tz_secure_boot_security_init(ipcsar_value: u32, ipcpar_value: u32) ca
 
 /// Encode a descriptor and apply it. A bad descriptor returns before the
 /// gate is ever opened.
-pub fn ra8_tz_secure_boot_security_init_map(cfg: ?*const ipc.Attribution) callconv(.c) regs.ErrCode {
+pub fn ra8_tz_secure_boot_security_init_map(cfg: ?*const ipc.Attribution) regs.ErrCode {
     const map = cfg orelse return regs.Err.null_ptr;
     if (!ipc.valid(map.*)) return regs.Err.invalid_arg;
     const words = ipc.encode(map.*);
@@ -165,7 +165,7 @@ pub fn ra8_tz_secure_boot_security_init_map(cfg: ?*const ipc.Attribution) callco
 }
 
 /// Point VTOR_NS at the NS image and branch into it.
-pub fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) callconv(.c) regs.ErrCode {
+pub fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) regs.ErrCode {
     const table = ns_vector_table orelse return regs.Err.null_ptr;
     const vt_err = validateNsVectorTable(table);
     if (vt_err != regs.Err.ok) return vt_err;
@@ -211,7 +211,7 @@ pub fn ra8_tz_secure_boot_run(
     ipcsar_value: u32,
     ipcpar_value: u32,
     ns_vector_table: ?[*]const u32,
-) callconv(.c) regs.ErrCode {
+) regs.ErrCode {
     const table = ns_vector_table orelse return regs.Err.null_ptr;
     const vt_err = validateNsVectorTable(table);
     if (vt_err != regs.Err.ok) return vt_err;
@@ -228,7 +228,7 @@ pub fn ra8_tz_secure_boot_run(
 }
 
 /// How far the boot got, for a bench probe.
-pub fn ra8_tz_secure_boot_get_step() callconv(.c) u8 {
+pub fn ra8_tz_secure_boot_get_step() u8 {
     return @backingInt(boot.step);
 }
 
@@ -250,7 +250,7 @@ pub fn ra8_tz_ipc_attribution_encode(
     cfg: ?*const ipc.Attribution,
     out_ipcsar: ?*u32,
     out_ipcpar: ?*u32,
-) callconv(.c) regs.ErrCode {
+) regs.ErrCode {
     const map = cfg orelse return regs.Err.null_ptr;
     const sar = out_ipcsar orelse return regs.Err.null_ptr;
     const par = out_ipcpar orelse return regs.Err.null_ptr;
@@ -265,7 +265,7 @@ pub fn ra8_tz_ipc_attribution_encode(
 }
 
 /// The map the cpu1_pingpong app runs.
-pub fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: ?*ipc.Attribution) callconv(.c) regs.ErrCode {
+pub fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: ?*ipc.Attribution) regs.ErrCode {
     const out = out_cfg orelse return regs.Err.null_ptr;
     out.* = ipc.cpu1Pingpong();
     return regs.Err.ok;
@@ -274,13 +274,13 @@ pub fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: ?*ipc.Attribution) callconv
 // TrustZone partition
 
 /// Check a descriptor without applying it.
-pub fn ra8_tz_partition_validate(cfg: ?*const partition.Partition) callconv(.c) regs.ErrCode {
+pub fn ra8_tz_partition_validate(cfg: ?*const partition.Partition) regs.ErrCode {
     const map = cfg orelse return regs.Err.null_ptr;
     return partition.validate(map, hal.regionCount());
 }
 
 /// Validate a descriptor, then program the SAU and the SRAM boundaries.
-pub fn ra8_tz_partition_apply(cfg: ?*const partition.Partition) callconv(.c) regs.ErrCode {
+pub fn ra8_tz_partition_apply(cfg: ?*const partition.Partition) regs.ErrCode {
     const map = cfg orelse return regs.Err.null_ptr;
 
     const check = partition.validate(map, hal.regionCount());
@@ -311,14 +311,14 @@ pub fn ra8_tz_partition_apply(cfg: ?*const partition.Partition) callconv(.c) reg
 }
 
 /// The board's own partition.
-pub fn ra8_tz_partition_board_map() callconv(.c) *const partition.Partition {
+pub fn ra8_tz_partition_board_map() *const partition.Partition {
     return &partition.board_map;
 }
 
 // TrustZone PSAR
 
 /// Hand peripheral bits to the Non-Secure world, and report what stuck.
-pub fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: ?*u32) callconv(.c) regs.ErrCode {
+pub fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: ?*u32) regs.ErrCode {
     switch (psar.plan(psar_addr, ns_mask)) {
         .reject => |err| return err,
         // An empty mask reports the current value without opening the gate.
@@ -343,12 +343,6 @@ pub fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: ?*u32) callc
     }
 }
 
-const emit_board_bridge = @hasDecl(build_options, "emit_board_bridge") and build_options.emit_board_bridge;
-
 comptime {
-    if (emit_board_bridge) {
-        @export(&ra8_tz_partition_apply, .{ .name = "ra8_tz_partition_apply" });
-        @export(&ra8_tz_psar_set_ns, .{ .name = "ra8_tz_psar_set_ns" });
-        @export(&ra8_tz_secure_boot_jump_ns, .{ .name = "ra8_tz_secure_boot_jump_ns" });
-    }
+    _ = @import("compat_exports.zig");
 }

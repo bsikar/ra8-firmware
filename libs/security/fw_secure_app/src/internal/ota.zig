@@ -44,29 +44,18 @@ pub const Mask = struct {
     pub const allowed: u32 = 0x0000_0003;
 };
 
-pub const State = struct {
+const compat = @import("../compat_exports.zig");
+
+pub const State = extern struct {
     pending: bool = false,
     pending_target: Bank = .a,
     bank_config: u32 = 0,
 };
 
 pub var local_state: State = .{};
-const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
-extern fn fw_secure_app_ota_state() callconv(.c) *State;
-
-fn bridgeOtaState() callconv(.c) *State {
-    return &local_state;
-}
-
-comptime {
-    if (!@import("builtin").is_test and use_archive_state) {
-        @export(&bridgeOtaState, .{ .name = "fw_secure_app_ota_state", .linkage = .weak });
-    }
-}
 
 fn state() *State {
-    if (comptime use_archive_state) return fw_secure_app_ota_state();
-    return &local_state;
+    return compat.otaState();
 }
 
 /// Drop any pending commit and zero the bank-config shadow.

@@ -67,6 +67,7 @@ const ra8_cache_dcache_clean_by_addr = hal_abi.ra8_cache_dcache_clean_by_addr;
 const ra8_pdm_init = hal_abi.ra8_pdm_init;
 const ra8_eth_init = hal_abi.ra8_eth_init;
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("gpt_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GptCfg))) return abi.invalid_arg;

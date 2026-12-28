@@ -21,6 +21,7 @@ fn ra8_wdt_init(cfg: *const abi.WdtCfg) abi.Err {
 }
 const ra8_wdt_refresh_deferred = hal_abi.ra8_wdt_refresh_deferred;
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn wdtStart() callconv(.c) abi.Err {
     return ra8_wdt_init(&s_wdt_cfg);
 }

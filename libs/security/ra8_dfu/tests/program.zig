@@ -210,6 +210,7 @@ fn simWriteHdr(ctx: ?*anyopaque, which: slot.Slot, hdr: *const image.Header) u16
     return 0;
 }
 
+// Temporary W5A->W5C C-ABI test callbacks matching sibling-owned `fw_update` (`upd_session.*Iface`).
 fn simShaInit(ctx: ?*anyopaque) callconv(.c) u16 {
     const sim = simFrom(ctx);
     sim.sha_ctx = std.crypto.hash.sha2.Sha256.init(.{});

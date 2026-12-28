@@ -51,10 +51,11 @@ pub fn build(b: *std.Build) void {
 
     const stubs_wf = b.addWriteFiles();
     const stubs_src = stubs_wf.add("dfu_device_hal_stubs.zig",
-        \\pub export fn ra8_flash_init(_: ?*const anyopaque) callconv(.c) u16 { return 0; }
-        \\pub export fn ra8_flash_open() callconv(.c) u16 { return 0; }
-        \\pub export fn ra8_flash_set_window(_: u32, _: u32) callconv(.c) u16 { return 0; }
-        \\pub export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32) callconv(.c) u16 { return 0; }
+        \\// Temporary W5A->W5C host-test HAL stubs until `ra8_hal` dissolves `extern fn ra8_flash_*`.
+        \\pub export fn ra8_flash_init(_: ?*const anyopaque) u16 { return 0; }
+        \\pub export fn ra8_flash_open() u16 { return 0; }
+        \\pub export fn ra8_flash_set_window(_: u32, _: u32) u16 { return 0; }
+        \\pub export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32) u16 { return 0; }
         \\
     );
     const abi_tests = b.addTest(.{ .root_module = abi });

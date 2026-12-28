@@ -43,6 +43,7 @@ const ra8_spi_write_read = hal_abi.ra8_spi_write_read;
 const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
 const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("sci_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.SciCfg))) return abi.invalid_arg;

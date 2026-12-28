@@ -13,6 +13,7 @@ const ra8_key_vault_digest_bytes: u32 = 32;
 
 const fw_key_vault_sha256_xor_challenge = @import("fw_secure_app").abi.fw_key_vault_sha256_xor_challenge;
 
+// Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 fn challenge(slot: u16, ns_chal: ?[*]const u8, ns_digest: ?[*]u8) callconv(.c) abi.Err {
     const chal_ptr = ns_chal orelse {
         abi.ra8_log_emit_error(s_tag, "challenge: ns_chal");

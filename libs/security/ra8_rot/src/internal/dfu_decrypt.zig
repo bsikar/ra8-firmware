@@ -285,7 +285,7 @@ fn deriveEciesKeys(
 /// Core authenticated ECIES-P256 + AES-128-CTR decryption pipeline.
 ///
 /// `Backend` must expose:
-///   - `fn ecdhP256(priv_scalar: *const [32]u8, peer_pubkey: *const [65]u8, out_shared: *[32]u8) enum { ok, invalid_point, fault }`
+///   - `fn ecdhP256(secret_scalar: *const [32]u8, peer_pubkey: *const [65]u8, out_shared: *[32]u8) enum { ok, invalid_point, fault }`
 ///   - `fn aes128Ctr(key: *const [16]u8, iv: *const [16]u8, input: []const u8, output: []u8) bool`
 ///   - `fn sha256(data: []const u8, out: *[32]u8) bool`
 ///
@@ -300,7 +300,7 @@ pub fn decryptBody(
     comptime Backend: type,
     ciphertext: []const u8,
     envelope: *const Envelope,
-    device_priv_scalar: *const [Size.privkey_bytes]u8,
+    device_secret_scalar: *const [Size.privkey_bytes]u8,
     out_plaintext: []u8,
 ) DecryptError!void {
     if (ciphertext.len == 0 or ciphertext.len > Format.body_max or out_plaintext.len != ciphertext.len) {
@@ -312,14 +312,14 @@ pub fn decryptBody(
         .bad_body_len => return error.BadBodyLen,
         .malformed => return error.MalformedEnvelope,
     }
-    if (!isValidP256Scalar(device_priv_scalar)) {
+    if (!isValidP256Scalar(device_secret_scalar)) {
         return error.InvalidScalar;
     }
 
     // 1. ECDH shared secret Z = ECDH(d_dev, Q_e) (also validates Q_e on P-256).
     var shared_z: [Size.shared_secret_bytes]u8 = undefined;
     defer zeroizeBytes(&shared_z);
-    switch (Backend.ecdhP256(device_priv_scalar, &envelope.ephem_pubkey, &shared_z)) {
+    switch (Backend.ecdhP256(device_secret_scalar, &envelope.ephem_pubkey, &shared_z)) {
         .ok => {},
         .invalid_point => return error.InvalidPeerPoint,
         .fault => return error.CryptoFault,
@@ -371,14 +371,14 @@ pub const HostCrypto = struct {
     pub const EcdhStatus = enum { ok, invalid_point, fault };
 
     pub fn ecdhP256(
-        priv_scalar: *const [Size.privkey_bytes]u8,
+        secret_scalar: *const [Size.privkey_bytes]u8,
         peer_pubkey: *const [Size.pubkey_bytes]u8,
         out_shared: *[Size.shared_secret_bytes]u8,
     ) EcdhStatus {
         const P256 = std.crypto.ecc.P256;
         const point = P256.fromSec1(peer_pubkey) catch return .invalid_point;
         point.rejectIdentity() catch return .invalid_point;
-        var shared_point = point.mul(priv_scalar.*, .big) catch return .invalid_point;
+        var shared_point = point.mul(secret_scalar.*, .big) catch return .invalid_point;
         defer zeroizeBytes(std.mem.asBytes(&shared_point));
         var affine = shared_point.affineCoordinates();
         defer zeroizeBytes(std.mem.asBytes(&affine));
@@ -525,11 +525,11 @@ test "wrong device key fails fast on HMAC without invoking AES-CTR or writing pl
         var aes_calls: u32 = 0;
 
         pub fn ecdhP256(
-            priv_scalar: *const [32]u8,
+            secret_scalar: *const [32]u8,
             peer_pubkey: *const [65]u8,
             out_shared: *[32]u8,
         ) dec.HostCrypto.EcdhStatus {
-            return dec.HostCrypto.ecdhP256(priv_scalar, peer_pubkey, out_shared);
+            return dec.HostCrypto.ecdhP256(secret_scalar, peer_pubkey, out_shared);
         }
 
         pub fn aes128Ctr(key: *const [16]u8, iv: *const [16]u8, input: []const u8, output: []u8) bool {

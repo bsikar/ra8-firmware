@@ -404,11 +404,11 @@ pub fn fw_tls_aes_crypt_ctr(
 
 pub fn fw_tls_p256_ecdh_shared(
     shared_opt: ?[*]u8,
-    priv_opt: ?[*]const u8,
+    secret_opt: ?[*]const u8,
     pub64_opt: ?[*]const u8,
 ) i32 {
     const shared = shared_opt orelse return p256_invalid_pubkey;
-    const priv = priv_opt orelse return p256_invalid_privkey;
+    const priv = secret_opt orelse return p256_invalid_privkey;
     const pub64 = pub64_opt orelse return p256_invalid_pubkey;
     switch (p256_compact.ecdhShared(priv[0..32].*, pub64[0..64], shared[0..32])) {
         .ok => {},

@@ -66,7 +66,7 @@ pub const Record = extern struct {
     version: u32 = 0,
     flags: u32 = 0,
     key_id: u32 = 0,
-    priv_scalar: [Size.privkey_bytes]u8 = @splat(0),
+    secret_scalar: [Size.privkey_bytes]u8 = @splat(0),
     pub_fingerprint: [Size.fingerprint_bytes]u8 = @splat(0),
     crc32: u32 = 0,
 };
@@ -79,7 +79,7 @@ pub const Slot = extern struct {
     reserved2: u8 = 0,
     key_id: u32 = 0,
     flags: u32 = 0,
-    priv_scalar: [Size.privkey_bytes]u8 = @splat(0),
+    secret_scalar: [Size.privkey_bytes]u8 = @splat(0),
     pub_fingerprint: [Size.fingerprint_bytes]u8 = @splat(0),
 };
 
@@ -96,7 +96,7 @@ comptime {
     if (@offsetOf(Record, "version") != 4) @compileError("record.version offset");
     if (@offsetOf(Record, "flags") != 8) @compileError("record.flags offset");
     if (@offsetOf(Record, "key_id") != 12) @compileError("record.key_id offset");
-    if (@offsetOf(Record, "priv_scalar") != 16) @compileError("record.priv_scalar offset");
+    if (@offsetOf(Record, "secret_scalar") != 16) @compileError("record.secret_scalar offset");
     if (@offsetOf(Record, "pub_fingerprint") != 48) @compileError("record.pub_fingerprint offset");
     if (@offsetOf(Record, "crc32") != 60) @compileError("record.crc32 offset");
 
@@ -108,7 +108,7 @@ comptime {
     if (@offsetOf(Slot, "reserved2") != 3) @compileError("slot.reserved2 offset");
     if (@offsetOf(Slot, "key_id") != 4) @compileError("slot.key_id offset");
     if (@offsetOf(Slot, "flags") != 8) @compileError("slot.flags offset");
-    if (@offsetOf(Slot, "priv_scalar") != 12) @compileError("slot.priv_scalar offset");
+    if (@offsetOf(Slot, "secret_scalar") != 12) @compileError("slot.secret_scalar offset");
     if (@offsetOf(Slot, "pub_fingerprint") != 44) @compileError("slot.pub_fingerprint offset");
 
     if (Format.extra_mram_addr != 0x02E0_76A0) @compileError("extra_mram_addr mismatch");
@@ -196,7 +196,7 @@ pub fn validateRecord(record: *const Record) RecordVerdict {
     }
     if (!flagsValid(record.flags)) return .malformed;
     if (recordCrc(record) != record.crc32) return .bad_crc;
-    if (!isValidP256Scalar(&record.priv_scalar)) return .bad_scalar;
+    if (!isValidP256Scalar(&record.secret_scalar)) return .bad_scalar;
     return .ok;
 }
 
@@ -205,17 +205,17 @@ pub fn validateRecord(record: *const Record) RecordVerdict {
 pub fn sealRecord(
     key_id: u32,
     flags: u32,
-    priv_scalar: *const [Size.privkey_bytes]u8,
+    secret_scalar: *const [Size.privkey_bytes]u8,
     pub_fingerprint: *const [Size.fingerprint_bytes]u8,
 ) ?Record {
     if (!flagsValid(flags)) return null;
-    if (!isValidP256Scalar(priv_scalar)) return null;
+    if (!isValidP256Scalar(secret_scalar)) return null;
     var rec = Record{
         .magic = Format.record_magic,
         .version = Format.record_version,
         .flags = flags,
         .key_id = key_id,
-        .priv_scalar = priv_scalar.*,
+        .secret_scalar = secret_scalar.*,
         .pub_fingerprint = pub_fingerprint.*,
         .crc32 = 0,
     };
@@ -232,7 +232,7 @@ pub fn slotFromRecord(record: *const Record, backend: Backend) Slot {
         .reserved2 = 0,
         .key_id = record.key_id,
         .flags = record.flags,
-        .priv_scalar = record.priv_scalar,
+        .secret_scalar = record.secret_scalar,
         .pub_fingerprint = record.pub_fingerprint,
     };
 }
@@ -311,7 +311,7 @@ test "sealed record passes validation and populates slot metadata" {
     const slot = enc.slotFromRecord(&rec, .otp);
     try std.testing.expectEqual(@backingInt(enc.Backend.otp), slot.backend);
     try std.testing.expectEqual(@as(u32, 42), slot.key_id);
-    try std.testing.expectEqualSlices(u8, &scalar, &slot.priv_scalar);
+    try std.testing.expectEqualSlices(u8, &scalar, &slot.secret_scalar);
     try std.testing.expectEqualSlices(u8, &fp, &slot.pub_fingerprint);
 }
 
@@ -349,12 +349,12 @@ test "record validation rejects bad magic, version, flags, CRC, and scalar" {
     try std.testing.expectEqual(enc.RecordVerdict.malformed, enc.validateRecord(&unknown_flag));
 
     var bad_crc = good;
-    bad_crc.priv_scalar[0] ^= 0x80;
+    bad_crc.secret_scalar[0] ^= 0x80;
     try std.testing.expectEqual(enc.RecordVerdict.bad_crc, enc.validateRecord(&bad_crc));
 
     // Re-CRC a record whose scalar is out of curve range (scalar == n): must still fail!
     var bad_scalar = good;
-    bad_scalar.priv_scalar = enc.p256_order_be;
+    bad_scalar.secret_scalar = enc.p256_order_be;
     bad_scalar.crc32 = enc.recordCrc(&bad_scalar);
     try std.testing.expectEqual(enc.RecordVerdict.bad_scalar, enc.validateRecord(&bad_scalar));
 }

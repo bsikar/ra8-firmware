@@ -226,14 +226,14 @@ pub fn ra8_dfu_boot_decide_trial(
     return err.Err.ok.raw();
 }
 
-pub fn testCorruptCopy(copy_idx: u8, raw32: ?*const [@sizeOf(boot_state.Record)]u8) callconv(.c) u16 {
+pub fn testCorruptCopy(copy_idx: u8, raw32: ?*const [@sizeOf(boot_state.Record)]u8) u16 {
     if (copy_idx >= boot_state.layout.copy_count) return err.Err.invalid_arg.raw();
     const bytes = raw32 orelse return err.Err.null_ptr.raw();
     @memcpy(&shadow_copies[copy_idx], bytes);
     return err.Err.ok.raw();
 }
 
-pub fn testResetStore() callconv(.c) void {
+pub fn testResetStore() void {
     @memset(&shadow_copies[0], boot_state.layout.erased_byte);
     @memset(&shadow_copies[1], boot_state.layout.erased_byte);
 }

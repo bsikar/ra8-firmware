@@ -28,6 +28,7 @@ const ra8_flash_arc_increment = hal_abi.ra8_flash_arc_increment;
 
 /// Mirrors `ra8_rot_antirollback_store_t`: two function pointers, either of
 /// which a caller may leave null, which is why the membrane checks both.
+// Temporary W5A->W5C C-ABI callback vtable (mirrored via @ptrCast in `tests/misc/tests/ra8_dfu_antirollback.zig`).
 pub const Store = extern struct {
     read: ?*const fn (out_min_version: ?*u32) callconv(.c) u16,
     commit: ?*const fn (new_version: u32) callconv(.c) u16,
