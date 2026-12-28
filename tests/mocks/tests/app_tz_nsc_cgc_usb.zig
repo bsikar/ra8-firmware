@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const test_pll2_mul_int: u8 = 80;
@@ -78,7 +79,7 @@ test "tz_nsc_cgc_usb: full bring-up chain" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tz_pin_dp, c.k_ra8_psel_usb_fs, "tz.dp"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_tz_pin_dm, c.k_ra8_psel_usb_fs, "tz.dm"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
 }

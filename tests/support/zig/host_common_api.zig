@@ -188,12 +188,33 @@ pub extern fn ra8_mstp_disable(id: Ra8Mstp) callconv(.c) Ra8Err;
 pub extern fn ra8_mstp_get_refcount(id: Ra8Mstp, out_ref: ?*u8) callconv(.c) Ra8Err;
 pub extern fn ra8_mstp_is_stopped(id: Ra8Mstp, out_stopped: ?*bool) callconv(.c) Ra8Err;
 
-// ---- Logging ---------------------------------------------------------------
-pub const Ra8LogByteSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
-pub extern fn ra8_log_emit_error(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_warn(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_info(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_error_val(tag: ?[*:0]const u8, message: ?[*:0]const u8, value: u32) callconv(.c) void;
-pub extern fn ra8_log_emit_info_val(tag: ?[*:0]const u8, message: ?[*:0]const u8, value: u32) callconv(.c) void;
-pub extern fn ra8_log_emit_debug(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_set_byte_sink(sink: Ra8LogByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
+// ---- Logging (via fw_core.log) ---------------------------------------------
+pub const Ra8LogByteSinkFn = ?fw_core.log.ByteSinkFn;
+
+pub fn ra8_log_emit_error(tag: ?[*:0]const u8, message: ?[*:0]const u8) void {
+    fw_core.log.emitError(tag orelse "", message orelse "");
+}
+
+pub fn ra8_log_emit_warn(tag: ?[*:0]const u8, message: ?[*:0]const u8) void {
+    fw_core.log.emitWarn(tag orelse "", message orelse "");
+}
+
+pub fn ra8_log_emit_info(tag: ?[*:0]const u8, message: ?[*:0]const u8) void {
+    fw_core.log.emitInfo(tag orelse "", message orelse "");
+}
+
+pub fn ra8_log_emit_error_val(tag: ?[*:0]const u8, message: ?[*:0]const u8, value: u32) void {
+    fw_core.log.emitErrorVal(tag orelse "", message orelse "", value);
+}
+
+pub fn ra8_log_emit_info_val(tag: ?[*:0]const u8, message: ?[*:0]const u8, value: u32) void {
+    fw_core.log.emitInfoVal(tag orelse "", message orelse "", value);
+}
+
+pub fn ra8_log_emit_debug(tag: ?[*:0]const u8, message: ?[*:0]const u8) void {
+    fw_core.log.emitDebug(tag orelse "", message orelse "");
+}
+
+pub fn ra8_log_set_byte_sink(sink: Ra8LogByteSinkFn, ctx: ?*anyopaque) void {
+    fw_core.log.setByteSink(sink, ctx);
+}

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_imgdec_mux_carve.c`.
+//! Unit tests for `fw_imgdec` mux scratch-carve budgeting.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 const imgdec = @import("fw_imgdec");
 
-const k_pool_bytes: usize = 2048;
-const k_small_budget: u32 = 128;
-const k_big_budget: u32 = 512;
-const k_strong_align: u32 = 32;
-const k_fake_dim: u32 = 4096;
-const k_fill_byte: u8 = 0x5A;
+const pool_bytes: usize = 2048;
+const small_budget: u32 = 128;
+const big_budget: u32 = 512;
+const strong_align: u32 = 32;
+const fake_dim: u32 = 4096;
+const fill_byte: u8 = 0x5A;
 
 const FakeBackend = struct {
     formats: u32 = 0,
@@ -27,7 +27,7 @@ fn internalFakeCaps(ctx: ?*anyopaque, out: *imgdec.Caps) c.Ra8Err {
     out.*.pixels = be.pixels;
     out.*.scratch_bytes = be.scratch;
     out.*.scratch_align = be.@"align";
-    out.*.dim_max = k_fake_dim;
+    out.*.dim_max = fake_dim;
     out.*.streams = false;
     return c.k_ra8_ok;
 }
@@ -43,28 +43,28 @@ fn internalFakeDecode(
     return c.k_ra8_err_not_supported;
 }
 
-const s_fake_iface: imgdec.Iface = .{
+const fake_iface: imgdec.Iface = .{
     .get_caps = internalFakeCaps,
     .decode = internalFakeDecode,
 };
 
-var g_pool: [k_pool_bytes]u8 align(64) = @splat(0);
+var pool_buf: [pool_bytes]u8 align(64) = @splat(0);
 
 fn internalFreshArena(arena: *c.FwArena) !void {
-    @memset(&g_pool, k_fill_byte);
+    @memset(&pool_buf, fill_byte);
     arena.* = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(arena, &g_pool, g_pool.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(arena, &pool_buf, pool_buf.len));
 }
 
 fn internalBuild(mux: *imgdec.Mux, a: ?*FakeBackend, b: ?*FakeBackend) !void {
     mux.* = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(mux));
     if (a) |pa| {
-        const dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = pa };
+        const dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = pa };
         try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(mux, &dec));
     }
     if (b) |pb| {
-        const dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = pb };
+        const dec: imgdec.Handle = .{ .iface = &fake_iface, .ctx = pb };
         try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(mux, &dec));
     }
 }
@@ -73,12 +73,12 @@ test "the set's budget is the peak member, not the sum and not the first" {
     var small: FakeBackend = .{
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_small_budget,
+        .scratch = small_budget,
     };
     var big: FakeBackend = .{
         .formats = imgdec.Format.webp,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_big_budget,
+        .scratch = big_budget,
     };
 
     var mux: imgdec.Mux = .{};
@@ -87,25 +87,25 @@ test "the set's budget is the peak member, not the sum and not the first" {
     var bytes: u32 = 0;
     var align_out: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
-    try std.testing.expectEqual(k_big_budget, bytes);
+    try std.testing.expectEqual(big_budget, bytes);
     try std.testing.expectEqual(@as(u32, c.k_ra8_imgdec_scratch_align), align_out);
 
     try internalBuild(&mux, &big, &small);
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
-    try std.testing.expectEqual(k_big_budget, bytes);
+    try std.testing.expectEqual(big_budget, bytes);
 }
 
 test "a member reporting align 0 has no preference, it does not weaken one" {
     var loud: FakeBackend = .{
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_small_budget,
+        .scratch = small_budget,
         .@"align" = c.k_ra8_imgdec_scratch_align,
     };
     var quiet: FakeBackend = .{
         .formats = imgdec.Format.webp,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_small_budget,
+        .scratch = small_budget,
         .@"align" = 0,
     };
 
@@ -122,12 +122,12 @@ test "one carve funds whichever member the router picks" {
     var small: FakeBackend = .{
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_small_budget,
+        .scratch = small_budget,
     };
     var big: FakeBackend = .{
         .formats = imgdec.Format.webp,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_big_budget,
+        .scratch = big_budget,
     };
 
     var mux: imgdec.Mux = .{};
@@ -139,10 +139,10 @@ test "one carve funds whichever member the router picks" {
     var scratch: imgdec.Scratch = .{};
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_carve(&mux, &arena, &scratch));
     try std.testing.expect(scratch.base != null);
-    try std.testing.expectEqual(@as(usize, k_big_budget), scratch.cap);
+    try std.testing.expectEqual(@as(usize, big_budget), scratch.cap);
     try std.testing.expectEqual(@as(usize, 0), scratch.live);
 
-    const block = imgdec.c_abi.fw_imgdec_scratch_alloc(&scratch, k_big_budget);
+    const block = imgdec.c_abi.fw_imgdec_scratch_alloc(&scratch, big_budget);
     try std.testing.expect(block != null);
 }
 
@@ -185,8 +185,8 @@ test "a member wanting more alignment than the contract gives is refused" {
     var picky: FakeBackend = .{
         .formats = imgdec.Format.webp,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_small_budget,
-        .@"align" = k_strong_align,
+        .scratch = small_budget,
+        .@"align" = strong_align,
     };
 
     var mux: imgdec.Mux = .{};
@@ -195,7 +195,7 @@ test "a member wanting more alignment than the contract gives is refused" {
     var bytes: u32 = 0;
     var align_out: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
-    try std.testing.expectEqual(k_strong_align, align_out);
+    try std.testing.expectEqual(strong_align, align_out);
 
     var arena: c.FwArena = .{};
     try internalFreshArena(&arena);
@@ -215,7 +215,7 @@ test "a peak the arena cannot fund is no_mem, and spends nothing" {
     var huge: FakeBackend = .{
         .formats = imgdec.Format.webp,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = @as(u32, k_pool_bytes) * 2,
+        .scratch = @as(u32, pool_bytes) * 2,
     };
 
     var mux: imgdec.Mux = .{};
@@ -239,7 +239,7 @@ test "an empty or absent set is refused before any arena is touched" {
     var one: FakeBackend = .{
         .formats = imgdec.Format.png,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_small_budget,
+        .scratch = small_budget,
     };
 
     var bytes: u32 = 0xFFFF;
@@ -274,14 +274,14 @@ test "an empty or absent set is refused before any arena is touched" {
 
     var after: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &after));
-    try std.testing.expectEqual(@as(u32, k_pool_bytes), after);
+    try std.testing.expectEqual(@as(u32, pool_bytes), after);
 }
 
 test "the carved scratch rewinds between decodes instead of re-carving" {
     var big: FakeBackend = .{
         .formats = imgdec.Format.webp,
         .pixels = imgdec.Pixel.rgba8888,
-        .scratch = k_big_budget,
+        .scratch = big_budget,
     };
 
     var mux: imgdec.Mux = .{};
@@ -296,7 +296,7 @@ test "the carved scratch rewinds between decodes instead of re-carving" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &after_carve));
 
     for (0..3) |_| {
-        const block = imgdec.c_abi.fw_imgdec_scratch_alloc(&scratch, k_big_budget);
+        const block = imgdec.c_abi.fw_imgdec_scratch_alloc(&scratch, big_budget);
         try std.testing.expect(block != null);
         imgdec.c_abi.fw_imgdec_scratch_free(&scratch, block);
         try std.testing.expectEqual(@as(usize, 0), scratch.live);

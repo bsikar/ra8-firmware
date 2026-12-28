@@ -7,7 +7,7 @@
 //! wall-clock timer, no servicer thread. The hook decodes each command from the
 //! driver's SD_CMD write on its OWN poll thread and gates each response behind
 //! a sentinel so a command is served exactly once: after responding it writes
-//! SD_CMD = k_sdcard_srv_cmd_done (> the max valid SD command index), so it does
+//! SD_CMD = sdcard_srv_cmd_done (> the max valid SD command index), so it does
 //! nothing until ra8_sdhi_send_command writes the next real command. It also
 //! holds SD_INFO2.BRE/BWE asserted every poll for the block read/write FIFO
 //! drains.

@@ -115,7 +115,7 @@ test "ra8_fs_fat_mount cov: format rejects zero block count" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_format(&zero_backend, &opts));
 }
 
-test "ra8_fs_fat_mount cov: first read fail from priv_read_boot_sector" {
+test "ra8_fs_fat_mount cov: first read fail from read_boot_sector" {
     const fail_rd_backend: c.Ra8FsBackend = .{
         .read_block = fm_util.alwaysFailRead,
         .write_block = fm_util.dummyWrite,

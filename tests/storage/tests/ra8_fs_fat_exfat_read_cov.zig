@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 
 const exfat_cov_fill_unformatted: u8 = 0xA5;
 const rc_block_size: usize = 512;
@@ -117,11 +118,11 @@ fn diskSetU32le(off: u32, val: u32) void {
 }
 
 test "exfat read cov: ascii_upper '{' -> unchanged (lines 42-43)" {
-    try std.testing.expectEqual(@as(u8, '{'), c.priv_ascii_upper('{'));
+    try std.testing.expectEqual(@as(u8, '{'), fs_int.asciiUpper('{'));
 }
 
 test "exfat read cov: ascii_upper 'a' -> 'A' (line 45)" {
-    try std.testing.expectEqual(@as(u8, 'A'), c.priv_ascii_upper('a'));
+    try std.testing.expectEqual(@as(u8, 'A'), fs_int.asciiUpper('a'));
 }
 
 test "exfat read cov: bad BPS shift -> error (line 98)" {
@@ -145,7 +146,7 @@ test "exfat read cov: boundary FAT-read fail (lines 131-134)" {
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_at_0;
-    try std.testing.expect(c.priv_exfat_next_entry(h, &cur, &buf) != c.k_ra8_ok);
+    try std.testing.expect(fs_int.exfatNextEntry(h, &cur, &buf) != c.k_ra8_ok);
 }
 
 test "exfat read cov: boundary EOC -> not_found (lines 131-132, 136-137)" {
@@ -160,7 +161,7 @@ test "exfat read cov: boundary EOC -> not_found (lines 131-132, 136-137)" {
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_never;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.priv_exfat_next_entry(h, &cur, &buf));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), fs_int.exfatNextEntry(h, &cur, &buf));
 }
 
 test "exfat read cov: boundary chain-follow (lines 131-132, 139-141)" {
@@ -178,7 +179,7 @@ test "exfat read cov: boundary chain-follow (lines 131-132, 139-141)" {
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_never;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.priv_exfat_next_entry(h, &cur, &buf));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), fs_int.exfatNextEntry(h, &cur, &buf));
     try std.testing.expectEqual(next_clus, cur.cluster);
 }
 
@@ -193,7 +194,7 @@ test "exfat read cov: sector read fail (line 147)" {
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_at_0;
-    try std.testing.expect(c.priv_exfat_next_entry(h, &cur, &buf) != c.k_ra8_ok);
+    try std.testing.expect(fs_int.exfatNextEntry(h, &cur, &buf) != c.k_ra8_ok);
 }
 
 test "exfat read cov: name_chunk_eq full 15-char match (line 171)" {
@@ -202,7 +203,7 @@ test "exfat read cov: name_chunk_eq full 15-char match (line 171)" {
         entry[rc_name_off + (i * 2)] = 'A';
     }
     const want: [rc_name_per_ent]u16 = @splat('A');
-    try std.testing.expectEqual(@as(u8, 1), c.priv_exfat_name_chunk_eq(&entry, &want, 0, @intCast(rc_name_per_ent)));
+    try std.testing.expectEqual(@as(u8, 1), fs_int.exfatNameChunkEq(&entry, &want, 0, @intCast(rc_name_per_ent)));
 }
 
 test "exfat read cov: match_set stream I/O fail (lines 208, 266)" {

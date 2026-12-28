@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const test_kint_app_irq_chan: u8 = 13;
@@ -28,7 +29,7 @@ fn makeCfg() c.Ra8IcuIrqCfg {
 test "kint_demo: arm SW1 falling-edge IRQ" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_init(c.k_ra8_board_sw1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_sw_init(c.k_ra8_board_sw1));
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_configure_irq_pin(test_kint_app_irq_chan, &cfg));
 }
@@ -57,6 +58,6 @@ test "kint_demo: bad IRQ chan rejected" {
 // NULL out_pressed rejected by ra8_board_sw_read.
 test "kint_demo: sw_read NULL rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_init(c.k_ra8_board_sw1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_sw_init(c.k_ra8_board_sw1));
     try std.testing.expect(c.ra8_board_sw_read(c.k_ra8_board_sw1, null) != c.k_ra8_ok);
 }

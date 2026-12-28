@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 
 const lt_block_size: u32 = 512;
 const lt_blocks_fat16: u32 = 8 * 1024;
@@ -119,7 +120,7 @@ fn buildFat16Volume() !void {
 fn sfnChecksum(name11: []const u8) u8 {
     var sum: u8 = 0;
     for (name11[0..lt_name_len]) |ch| {
-        const high: u32 = if ((sum & 1) != 0) @intCast(c.k_sfn_csum_high_bit) else 0;
+        const high: u32 = if ((sum & 1) != 0) @intCast(c.sfn_csum_high_bit) else 0;
         sum = @truncate(high + @as(u32, sum >> 1) + @as(u32, ch));
     }
     return sum;
@@ -128,16 +129,16 @@ fn sfnChecksum(name11: []const u8) u8 {
 fn plantShortEntry(ent: []u8, name11: []const u8, size: u32) void {
     @memset(ent[0..@intCast(c.k_ra8_fs_dir_entry_bytes)], 0);
     @memcpy(ent[0..lt_name_len], name11[0..lt_name_len]);
-    ent[@intCast(c.k_dir_off_attr)] = @intCast(c.k_ra8_fs_attr_archive);
+    ent[@intCast(c.dir_off_attr)] = @intCast(c.k_ra8_fs_attr_archive);
     put16(ent, lt_off_first_lo, 0);
     put32(ent, lt_off_size, size);
 }
 
 fn plantLfnEntry(ent: []u8, order: u8, csum: u8, text: []const u8) void {
     @memset(ent[0..@intCast(c.k_ra8_fs_dir_entry_bytes)], 0);
-    ent[@intCast(c.k_lfn_off_seq)] = order | @as(u8, @intCast(c.k_lfn_seq_last));
-    ent[@intCast(c.k_dir_off_attr)] = @intCast(c.k_ra8_fs_attr_lfn);
-    ent[@intCast(c.k_lfn_off_checksum)] = csum;
+    ent[@intCast(c.lfn_off_seq)] = order | @as(u8, @intCast(c.lfn_seq_last));
+    ent[@intCast(c.dir_off_attr)] = @intCast(c.k_ra8_fs_attr_lfn);
+    ent[@intCast(c.lfn_off_checksum)] = csum;
     for (lfn_char_off, 0..) |off, i| {
         if (i < text.len) {
             put16(ent, off, text[i]);
@@ -149,7 +150,7 @@ fn plantLfnEntry(ent: []u8, order: u8, csum: u8, text: []const u8) void {
     }
 }
 
-test "fw_fs MC/DC: priv_lfn_units_for have/empty guard" {
+test "fw_fs MC/DC: lfn_units_for have/empty guard" {
     const name83 = [11]u8{ 'A', 'B', '1', '2', '3', '4', '5', '6', 'E', 'P', 'U' };
     const csum = sfnChecksum(&name83);
     var n: u32 = 0;
@@ -159,23 +160,23 @@ test "fw_fs MC/DC: priv_lfn_units_for have/empty guard" {
     s.checksum = csum;
     s.units[0] = 'A';
     s.units[1] = 0;
-    try std.testing.expect(c.priv_lfn_units_for(&s, &name83, &n) != null);
+    try std.testing.expect(fs_int.lfnUnitsFor(&s, &name83, &n) != null);
     try std.testing.expectEqual(@as(u32, 1), n);
 
     var nohave: c.LfnState = .{};
     nohave.have = 0;
     nohave.units[0] = 'A';
-    try std.testing.expect(c.priv_lfn_units_for(&nohave, &name83, &n) == null);
+    try std.testing.expect(fs_int.lfnUnitsFor(&nohave, &name83, &n) == null);
     try std.testing.expectEqual(@as(u32, 0), n);
 
     var empty: c.LfnState = .{};
     empty.have = 1;
     empty.checksum = csum;
     empty.units[0] = 0;
-    try std.testing.expect(c.priv_lfn_units_for(&empty, &name83, &n) == null);
+    try std.testing.expect(fs_int.lfnUnitsFor(&empty, &name83, &n) == null);
 }
 
-test "fw_fs MC/DC: priv_slot_is_free marker (perm || used)" {
+test "fw_fs MC/DC: slot_is_free marker (perm || used)" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
@@ -186,21 +187,21 @@ test "fw_fs MC/DC: priv_slot_is_free marker (perm || used)" {
     var loc: c.DirLoc = .{};
     loc.is_root = 1;
 
-    root[@intCast(c.k_dir_off_name)] = lt_occupied_mark;
-    root[ent1 + @as(usize, @intCast(c.k_dir_off_name))] = @intCast(c.k_dir_marker_free_used);
+    root[@intCast(c.dir_off_name)] = lt_occupied_mark;
+    root[ent1 + @as(usize, @intCast(c.dir_off_name))] = @intCast(c.dir_marker_free_used);
     var slot: c.DirSlot = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_dir_find_free_run(h, &loc, 1, &slot));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirFindFreeRun(h, &loc, 1, &slot));
     try std.testing.expectEqual(@as(u32, 1), slot.ent);
 
-    root[@intCast(c.k_dir_off_name)] = @intCast(c.k_dir_marker_free_perm);
+    root[@intCast(c.dir_off_name)] = @intCast(c.dir_marker_free_perm);
     slot.ent = lt_poison;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_dir_find_free_run(h, &loc, 1, &slot));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirFindFreeRun(h, &loc, 1, &slot));
     try std.testing.expectEqual(@as(u32, 0), slot.ent);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "fw_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
+test "fw_fs MC/DC: dir_find_long_sector (lname && name_ieq)" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
@@ -224,7 +225,7 @@ test "fw_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "fw_fs MC/DC: priv_free_chain walk bound" {
+test "fw_fs MC/DC: free_chain walk bound" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
@@ -244,9 +245,9 @@ test "fw_fs MC/DC: priv_free_chain walk bound" {
     const head = rf.?.first_cluster;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(rf));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_free_chain(h, head));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_free_chain(h, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_free_chain(h, @as(u32, @intCast(c.k_cluster_first_data)) + h.?.count_of_clusters));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.freeChain(h, head));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.freeChain(h, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.freeChain(h, @as(u32, @intCast(c.cluster_first_data)) + h.?.count_of_clusters));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }

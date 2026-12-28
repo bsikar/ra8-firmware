@@ -82,7 +82,7 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
     resetWorld();
     const sar_expected: u32 = @truncate(@intFromPtr(&src));
     const dar_expected: u32 = @truncate(@intFromPtr(&dst));
-    var ti = std.mem.zeroes(c.RDtcXferInfo);
+    var ti: c.RDtcXferInfo = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
     ti.MR = buildMr();
     ti.SAR = sar_expected;
     ti.DAR = dar_expected;
@@ -98,7 +98,7 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
 test "dtc_transfer_demo: vector table holds a 4-byte TI pointer" {
     resetWorld();
     var vt: [16]u32 align(16) = @splat(0);
-    var state_ti: c.RDtcXferInfo align(16) = std.mem.zeroes(c.RDtcXferInfo);
+    var state_ti: c.RDtcXferInfo align(16) = .{ .MR = 0, .SAR = 0, .DAR = 0, .CRB = 0, .CRA = 0 };
     const slot: usize = 5;
     const vt_expected: u32 = @truncate(@intFromPtr(&state_ti));
     vt[slot] = vt_expected;

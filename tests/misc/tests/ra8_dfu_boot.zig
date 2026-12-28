@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_dfu_boot.c`.
+//! Unit tests for `ra8_dfu` boot state and plan selection.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
@@ -9,19 +9,19 @@ const c = @import("misc_part1_api");
 const priv_dfu_boot_state_corrupt_copy = c.priv_dfu_boot_state_corrupt_copy;
 const priv_dfu_boot_state_reset_store = c.priv_dfu_boot_state_reset_store;
 
-const k_test_crc_empty: u32 = 0x00000000;
-const k_test_crc_check: u32 = 0xCBF43926;
-const k_test_crc_a: u32 = 0xE8B7BE43;
-const k_test_crc_zero_byte: u32 = 0xD202EF8D;
+const test_crc_empty: u32 = 0x00000000;
+const test_crc_check: u32 = 0xCBF43926;
+const test_crc_a: u32 = 0xE8B7BE43;
+const test_crc_zero_byte: u32 = 0xD202EF8D;
 
-const k_test_len_ok: u32 = 0x00004000;
-const k_test_len_unalign: u32 = 0x00000021;
-const k_test_len_toobig: u32 = 0x00078000;
-const k_test_crc_good: u32 = 0x12345678;
-const k_test_crc_bad: u32 = 0x87654321;
+const test_len_ok: u32 = 0x00004000;
+const test_len_unalign: u32 = 0x00000021;
+const test_len_toobig: u32 = 0x00078000;
+const test_crc_good: u32 = 0x12345678;
+const test_crc_bad: u32 = 0x87654321;
 
 fn mkHdr(magic: u32, seq: u32, len: u32, crc: u32) c.Ra8DfuImgHdr {
-    var h = std.mem.zeroes(c.Ra8DfuImgHdr);
+    var h: c.Ra8DfuImgHdr = .{};
     h.magic = magic;
     h.seq = seq;
     h.img_len = len;
@@ -31,54 +31,54 @@ fn mkHdr(magic: u32, seq: u32, len: u32, crc: u32) c.Ra8DfuImgHdr {
 }
 
 test "ra8_dfu: crc32 known vectors" {
-    try std.testing.expectEqual(k_test_crc_empty, c.ra8_dfu_crc32("", 0));
-    try std.testing.expectEqual(k_test_crc_empty, c.ra8_dfu_crc32(null, 0));
+    try std.testing.expectEqual(test_crc_empty, c.ra8_dfu_crc32("", 0));
+    try std.testing.expectEqual(test_crc_empty, c.ra8_dfu_crc32(null, 0));
 
     const check = [_]u8{ '1', '2', '3', '4', '5', '6', '7', '8', '9' };
-    try std.testing.expectEqual(k_test_crc_check, c.ra8_dfu_crc32(&check, @intCast(check.len)));
+    try std.testing.expectEqual(test_crc_check, c.ra8_dfu_crc32(&check, @intCast(check.len)));
 
     const one_a: u8 = 'a';
-    try std.testing.expectEqual(k_test_crc_a, c.ra8_dfu_crc32(@ptrCast(&one_a), 1));
+    try std.testing.expectEqual(test_crc_a, c.ra8_dfu_crc32(@ptrCast(&one_a), 1));
 
     const zero: u8 = 0x00;
-    try std.testing.expectEqual(k_test_crc_zero_byte, c.ra8_dfu_crc32(@ptrCast(&zero), 1));
+    try std.testing.expectEqual(test_crc_zero_byte, c.ra8_dfu_crc32(@ptrCast(&zero), 1));
 }
 
 test "ra8_dfu: hdr_valid magic/len/crc (MC/DC)" {
-    try std.testing.expect(!c.ra8_dfu_hdr_valid(null, k_test_crc_good));
+    try std.testing.expect(!c.ra8_dfu_hdr_valid(null, test_crc_good));
 
-    const v1 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, k_test_len_ok, k_test_crc_good);
-    try std.testing.expect(c.ra8_dfu_hdr_valid(&v1, k_test_crc_good));
+    const v1 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_ok, test_crc_good);
+    try std.testing.expect(c.ra8_dfu_hdr_valid(&v1, test_crc_good));
 
-    const v2 = mkHdr(c.k_ra8_dfu_hdr_magic + 1, 1, k_test_len_ok, k_test_crc_good);
-    try std.testing.expect(!c.ra8_dfu_hdr_valid(&v2, k_test_crc_good));
+    const v2 = mkHdr(c.k_ra8_dfu_hdr_magic + 1, 1, test_len_ok, test_crc_good);
+    try std.testing.expect(!c.ra8_dfu_hdr_valid(&v2, test_crc_good));
 
-    const v3 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, k_test_len_unalign, k_test_crc_good);
-    try std.testing.expect(!c.ra8_dfu_hdr_valid(&v3, k_test_crc_good));
+    const v3 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_unalign, test_crc_good);
+    try std.testing.expect(!c.ra8_dfu_hdr_valid(&v3, test_crc_good));
 
-    const v4 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, k_test_len_ok, k_test_crc_bad);
-    try std.testing.expect(!c.ra8_dfu_hdr_valid(&v4, k_test_crc_good));
+    const v4 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_ok, test_crc_bad);
+    try std.testing.expect(!c.ra8_dfu_hdr_valid(&v4, test_crc_good));
 
-    const l2 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, 0, k_test_crc_good);
-    try std.testing.expect(!c.ra8_dfu_hdr_valid(&l2, k_test_crc_good));
+    const l2 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, 0, test_crc_good);
+    try std.testing.expect(!c.ra8_dfu_hdr_valid(&l2, test_crc_good));
 
-    const l3 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, k_test_len_toobig, k_test_crc_good);
-    try std.testing.expect(!c.ra8_dfu_hdr_valid(&l3, k_test_crc_good));
+    const l3 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_toobig, test_crc_good);
+    try std.testing.expect(!c.ra8_dfu_hdr_valid(&l3, test_crc_good));
 
-    const lmax = mkHdr(c.k_ra8_dfu_hdr_magic, 1, c.k_ra8_dfu_img_max, k_test_crc_good);
-    try std.testing.expect(c.ra8_dfu_hdr_valid(&lmax, k_test_crc_good));
+    const lmax = mkHdr(c.k_ra8_dfu_hdr_magic, 1, c.k_ra8_dfu_img_max, test_crc_good);
+    try std.testing.expect(c.ra8_dfu_hdr_valid(&lmax, test_crc_good));
 }
 
 test "ra8_dfu: run_target_valid entry/len (MC/DC)" {
     const run: u32 = c.k_ra8_dfu_run_base;
     const bad_entry: u32 = c.k_ra8_dfu_slot_a_base;
 
-    try std.testing.expect(c.ra8_dfu_run_target_valid(run, k_test_len_ok));
-    try std.testing.expect(!c.ra8_dfu_run_target_valid(bad_entry, k_test_len_ok));
+    try std.testing.expect(c.ra8_dfu_run_target_valid(run, test_len_ok));
+    try std.testing.expect(!c.ra8_dfu_run_target_valid(bad_entry, test_len_ok));
     try std.testing.expect(!c.ra8_dfu_run_target_valid(run, 0));
 
-    try std.testing.expect(!c.ra8_dfu_run_target_valid(run, k_test_len_toobig));
-    try std.testing.expect(!c.ra8_dfu_run_target_valid(run, k_test_len_unalign));
+    try std.testing.expect(!c.ra8_dfu_run_target_valid(run, test_len_toobig));
+    try std.testing.expect(!c.ra8_dfu_run_target_valid(run, test_len_unalign));
     try std.testing.expect(c.ra8_dfu_run_target_valid(run, c.k_ra8_dfu_img_max));
 }
 
@@ -105,7 +105,7 @@ test "ra8_dfu: boot_decide trigger + mapping (MC/DC)" {
 test "ra8_dfu: boot_state_valid invariants + CRC (MC/DC)" {
     try std.testing.expect(!c.ra8_dfu_boot_state_valid(null));
 
-    var good = std.mem.zeroes(c.Ra8DfuBootState);
+    var good: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_dfu_boot_state_prepare(
@@ -143,14 +143,14 @@ test "ra8_dfu: boot_state_valid invariants + CRC (MC/DC)" {
 }
 
 test "ra8_dfu: boot_state_pick arbitration + torn copies (MC/DC)" {
-    var erased = std.mem.zeroes(c.Ra8DfuBootState);
+    var erased: c.Ra8DfuBootState = .{};
     @memset(std.mem.asBytes(&erased), 0xFF);
-    var r1 = std.mem.zeroes(c.Ra8DfuBootState);
-    var r2 = std.mem.zeroes(c.Ra8DfuBootState);
+    var r1: c.Ra8DfuBootState = .{};
+    var r2: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_a, 3, false, 4, 1, &r1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 2, false, 5, 2, &r2));
 
-    var out = std.mem.zeroes(c.Ra8DfuBootState);
+    var out: c.Ra8DfuBootState = .{};
     var idx: u8 = 99;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dfu_boot_state_pick(null, &r1, &out, &idx));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dfu_boot_state_pick(&r1, null, &out, &idx));
@@ -180,7 +180,7 @@ test "ra8_dfu: boot_state_pick arbitration + torn copies (MC/DC)" {
 test "ra8_dfu: boot_state store read/write + torn/corrupt" {
     priv_dfu_boot_state_reset_store();
 
-    var out = std.mem.zeroes(c.Ra8DfuBootState);
+    var out: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dfu_boot_state_read(null));
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -255,7 +255,7 @@ test "ra8_dfu: boot_state store read/write + torn/corrupt" {
 }
 
 test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
-    var plan = std.mem.zeroes(c.Ra8DfuBootPlan);
+    var plan: c.Ra8DfuBootPlan = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_dfu_boot_decide_trial(false, true, 1, false, 0, null, null),
@@ -265,12 +265,12 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
     try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    const corrupt = std.mem.zeroes(c.Ra8DfuBootState);
+    const corrupt: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 2, &corrupt, &plan));
     try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    var st_b_3 = std.mem.zeroes(c.Ra8DfuBootState);
+    var st_b_3: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 3, false, 2, 1, &st_b_3));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(true, true, 1, true, 2, &st_b_3, &plan));
     try std.testing.expectEqual(c.k_ra8_dfu_action_dfu, plan.action);
@@ -285,14 +285,14 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
     try std.testing.expect(plan.is_trial);
     try std.testing.expectEqual(@as(u8, 2), plan.next_tries);
 
-    var st_a_1 = std.mem.zeroes(c.Ra8DfuBootState);
+    var st_a_1: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_a, 1, false, 5, 2, &st_a_1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 3, &st_a_1, &plan));
     try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(plan.is_trial);
     try std.testing.expectEqual(@as(u8, 0), plan.next_tries);
 
-    var st_b_0 = std.mem.zeroes(c.Ra8DfuBootState);
+    var st_b_0: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 0, false, 2, 4, &st_b_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_0, &plan));
     try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
@@ -303,7 +303,7 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
     try std.testing.expect(!plan.is_trial);
     try std.testing.expectEqual(c.k_ra8_dfu_slot_b, plan.dfu_target);
 
-    var st_b_conf = std.mem.zeroes(c.Ra8DfuBootState);
+    var st_b_conf: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 0, true, 2, 5, &st_b_conf));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_conf, &plan));
     try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, plan.action);
@@ -320,7 +320,7 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
     );
     var expected: u8 = @intCast(c.k_ra8_dfu_boot_state_default_tries);
     while (expected > 0) : (expected -= 1) {
-        var cur = std.mem.zeroes(c.Ra8DfuBootState);
+        var cur: c.Ra8DfuBootState = .{};
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&cur));
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &cur, &plan));
         try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, plan.action);
@@ -331,7 +331,7 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
             c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, plan.next_tries, false, 2),
         );
     }
-    var exhausted = std.mem.zeroes(c.Ra8DfuBootState);
+    var exhausted: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&exhausted));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &exhausted, &plan));
     try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
@@ -352,7 +352,7 @@ test "ra8_dfu: ra8_dfu_confirm() + idempotency" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, 2, false, 9));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_confirm());
 
-    var st = std.mem.zeroes(c.Ra8DfuBootState);
+    var st: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&st));
     try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_dfu_slot_b)), st.trial_slot);
     try std.testing.expectEqual(@as(u8, 2), st.tries_left);
@@ -370,7 +370,7 @@ test "ra8_dfu: ra8_dfu_confirm() + idempotency" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&st));
     try std.testing.expectEqual(@as(u8, 1), st.confirmed);
 
-    var plan = std.mem.zeroes(c.Ra8DfuBootPlan);
+    var plan: c.Ra8DfuBootPlan = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 3, &st, &plan));
     try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);

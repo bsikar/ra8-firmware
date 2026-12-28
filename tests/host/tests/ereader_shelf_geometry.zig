@@ -23,17 +23,17 @@ const col_card_hi: u32 = 0xFFF7E0;
 
 const ch_mask: u32 = 0xFF;
 const r_byte: u5 = 16;
-const g_byte: u5 = 8;
+const grid_byte: u5 = 8;
 const drop5: u5 = 3;
 const drop6: u5 = 2;
 const r_pos565: u4 = 11;
-const g_pos565: u4 = 5;
+const grid_pos565: u4 = 5;
 
 fn pack565(rgb: u32) u16 {
     const r = (rgb >> r_byte) & ch_mask;
-    const g = (rgb >> g_byte) & ch_mask;
+    const g = (rgb >> grid_byte) & ch_mask;
     const b = rgb & ch_mask;
-    return @intCast(((r >> drop5) << r_pos565) | ((g >> drop6) << g_pos565) | (b >> drop5));
+    return @intCast(((r >> drop5) << r_pos565) | ((g >> drop6) << grid_pos565) | (b >> drop5));
 }
 
 var state_fb: [@as(usize, @intCast(fb_h)) * @as(usize, @intCast(fb_w))]u16 = @splat(0);

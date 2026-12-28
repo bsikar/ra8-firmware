@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 const chk_util = @import("test_ra8_fs_check_util.zig").forC(c);
 
@@ -287,7 +288,7 @@ test "ra8_fs_check exFAT detects a FAT successor beyond the volume" {
     const fe = chk_util.exfatFirstFile(h);
     const first = chk_util.diskRd32(fe + @as(u32, chk_util.chk_dir_ent) + @as(u32, chk_util.chk_strm_off_clus));
     const past_volume: u32 = h.?.count_of_clusters + @as(u32, chk_util.chk_first_clus);
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_fat_set(h, first, past_volume));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.fatSet(h, first, past_volume));
     var report: c.Ra8FsCheckReport = .{};
     try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &report));
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_bad_chain, report.first_fault.kind);

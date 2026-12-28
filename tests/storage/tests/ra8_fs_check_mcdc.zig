@@ -8,7 +8,7 @@ const c = @import("storage_api");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 const chk_util = @import("test_ra8_fs_check_util.zig").forC(c);
 
-test "MC/DC priv_fat_entry: label-skip and out-of-range guards" {
+test "MC/DC fat_entry: label-skip and out-of-range guards" {
     {
         const h = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "A.BIN", @intCast(chk_util.chk_payload_mc));
         defer chk_util.chkTeardown(h);
@@ -33,7 +33,7 @@ test "MC/DC priv_fat_entry: label-skip and out-of-range guards" {
     }
 }
 
-test "MC/DC priv_fat_tree: root/type dispatch" {
+test "MC/DC fat_tree: root/type dispatch" {
     {
         const h = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "A.BIN", @intCast(chk_util.chk_payload_mc));
         defer chk_util.chkTeardown(h);
@@ -51,7 +51,7 @@ test "MC/DC priv_fat_tree: root/type dispatch" {
     }
 }
 
-test "MC/DC priv_fat_diff: free/defective skip" {
+test "MC/DC fat_diff: free/defective skip" {
     const h = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "A.BIN", @intCast(chk_util.chk_payload_mc));
     defer chk_util.chkTeardown(h);
     chk_util.diskWr16(chk_util.fat16Off(h, h.*.count_of_clusters), @intCast(chk_util.chk_defective));
@@ -60,7 +60,7 @@ test "MC/DC priv_fat_diff: free/defective skip" {
     try std.testing.expect(r.clusters_bad >= 1);
 }
 
-test "MC/DC priv_fat_fsinfo: FSInfo trust and free-count compare" {
+test "MC/DC fat_fsinfo: FSInfo trust and free-count compare" {
     const v: u32 = @intCast(fmt_fix.fmt_blocks_fat32);
     {
         const h = chk_util.chkSetup(v, c.k_ra8_fs_type_fat32, "B.BIN", @intCast(chk_util.chk_payload_mc));
@@ -123,7 +123,7 @@ test "MC/DC internal_check_locked: (handle||report) NULL pair + invalid_state" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_check(h, &chk_util.chk_bitmap, chk_util.chk_bitmap.len, &r));
 }
 
-test "MC/DC priv_exchk_set: SecondaryCount bounds" {
+test "MC/DC exchk_set: SecondaryCount bounds" {
     const v: u32 = @intCast(fmt_fix.fmt_blocks_exfat);
     {
         const h = chk_util.chkSetup(v, c.k_ra8_fs_type_exfat, "T.BIN", @intCast(chk_util.chk_payload_ex));
@@ -160,7 +160,7 @@ test "MC/DC internal_exchk_scan_dir: bitmap/up-case system entries" {
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 }
 
-test "MC/DC priv_exchk_diff_byte: bitmap-vs-referenced both ways" {
+test "MC/DC exchk_diff_byte: bitmap-vs-referenced both ways" {
     const v: u32 = @intCast(fmt_fix.fmt_blocks_exfat);
     {
         const h = chk_util.chkSetup(v, c.k_ra8_fs_type_exfat, "T.BIN", @intCast(chk_util.chk_payload_ex));

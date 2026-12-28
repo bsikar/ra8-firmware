@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 
 const ncov_sfn_name_len: usize = 11;
 const ncov_sfn_str_cap: usize = 13;
@@ -114,15 +115,15 @@ fn buildFat16Vol() !void {
     disk.bytes = bpb;
     disk.block_count = ncov_fat16_spc1;
 
-    put16(bpb, @intCast(c.k_bpb_off_bytes_per_sec), @intCast(ncov_blk_sz));
-    bpb[@intCast(c.k_bpb_off_sec_per_clus)] = 1;
-    put16(bpb, @intCast(c.k_bpb_off_rsvd_sec_cnt), 1);
+    put16(bpb, @intCast(c.bpb_off_bytes_per_sec), @intCast(ncov_blk_sz));
+    bpb[@intCast(c.bpb_off_sec_per_clus)] = 1;
+    put16(bpb, @intCast(c.bpb_off_rsvd_sec_cnt), 1);
     bpb[16] = 2;
-    put16(bpb, @intCast(c.k_bpb_off_root_ent_cnt), 16);
-    put16(bpb, @intCast(c.k_bpb_off_tot_sec_16), @intCast(ncov_fat16_spc1));
-    put16(bpb, @intCast(c.k_bpb_off_fat_sz_16), 32);
-    bpb[@intCast(c.k_bpb_off_signature_lo)] = @intCast(c.k_bpb_sig_lo);
-    bpb[@intCast(c.k_bpb_off_signature_hi)] = @intCast(c.k_bpb_sig_hi);
+    put16(bpb, @intCast(c.bpb_off_root_ent_cnt), 16);
+    put16(bpb, @intCast(c.bpb_off_tot_sec_16), @intCast(ncov_fat16_spc1));
+    put16(bpb, @intCast(c.bpb_off_fat_sz_16), 32);
+    bpb[@intCast(c.bpb_off_signature_lo)] = @intCast(c.bpb_sig_lo);
+    bpb[@intCast(c.bpb_off_signature_hi)] = @intCast(c.bpb_sig_hi);
 }
 
 fn swapToInject(h: *c.Ra8FsMount, reads_left: u32) void {
@@ -150,55 +151,55 @@ fn createFilesInSub(h: *c.Ra8FsMount, count: u32) !void {
     }
 }
 
-test "priv_path_to_83: null-pointer guards" {
+test "path_to_83: null-pointer guards" {
     var buf: [ncov_sfn_name_len]u8 = @splat(0);
-    try std.testing.expectEqual(@as(u8, 0), c.priv_path_to_83(null, &buf));
-    try std.testing.expectEqual(@as(u8, 0), c.priv_path_to_83("FILE.TXT", null));
+    try std.testing.expectEqual(@as(u8, 0), fs_int.pathTo83(null, &buf));
+    try std.testing.expectEqual(@as(u8, 0), fs_int.pathTo83("FILE.TXT", null));
 }
 
-test "priv_path_to_83: leading-slash strip" {
+test "path_to_83: leading-slash strip" {
     var ref11: [ncov_sfn_name_len]u8 = @splat(0);
     var out11: [ncov_sfn_name_len]u8 = @splat(0);
-    try std.testing.expectEqual(@as(u8, 1), c.priv_path_to_83("FILE.TXT", &ref11));
-    try std.testing.expectEqual(@as(u8, 1), c.priv_path_to_83("/FILE.TXT", &out11));
+    try std.testing.expectEqual(@as(u8, 1), fs_int.pathTo83("FILE.TXT", &ref11));
+    try std.testing.expectEqual(@as(u8, 1), fs_int.pathTo83("/FILE.TXT", &out11));
     try std.testing.expectEqualSlices(u8, &ref11, &out11);
 }
 
-test "priv_path_to_83: byte above DEL is not an 8.3 character" {
+test "path_to_83: byte above DEL is not an 8.3 character" {
     var out11: [ncov_sfn_name_len]u8 = @splat(0);
-    try std.testing.expectEqual(@as(u8, 0), c.priv_path_to_83("\xe5NAME.TXT", &out11));
-    try std.testing.expectEqual(@as(u8, 0), c.priv_path_to_83("NAME.\xc3\xa9", &out11));
-    try std.testing.expectEqual(@as(u8, 1), c.priv_path_to_83("NAME.TXT", &out11));
+    try std.testing.expectEqual(@as(u8, 0), fs_int.pathTo83("\xe5NAME.TXT", &out11));
+    try std.testing.expectEqual(@as(u8, 0), fs_int.pathTo83("NAME.\xc3\xa9", &out11));
+    try std.testing.expectEqual(@as(u8, 1), fs_int.pathTo83("NAME.TXT", &out11));
 }
 
-test "priv_83_to_str: kanji-escape restore" {
+test "83_to_str: kanji-escape restore" {
     var in11: [ncov_sfn_name_len]u8 = @splat(' ');
-    in11[0] = @intCast(c.k_dir_marker_kanji_e5);
+    in11[0] = @intCast(c.dir_marker_kanji_e5);
     var out12: [ncov_sfn_str_cap]u8 = @splat(0);
-    c.priv_83_to_str(&in11, 0, &out12);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_dir_marker_free_used)), out12[0]);
+    fs_int.sfn83ToStr(&in11, 0, &out12);
+    try std.testing.expectEqual(@as(u8, @intCast(c.dir_marker_free_used)), out12[0]);
 }
 
-test "priv_83_to_str: extension trailing-space break" {
+test "83_to_str: extension trailing-space break" {
     const in11 = [11]u8{ 'A', 'A', ' ', ' ', ' ', ' ', ' ', ' ', 'T', 'X', ' ' };
     var out12: [ncov_sfn_str_cap]u8 = @splat(0);
-    c.priv_83_to_str(&in11, 0, &out12);
+    fs_int.sfn83ToStr(&in11, 0, &out12);
     const len = std.mem.indexOfScalar(u8, &out12, 0).?;
     try std.testing.expectEqualStrings("AA.TX", out12[0..len]);
 }
 
-test "priv_dir_walk_next_sector: fixed-root EOD" {
+test "dir_walk_next_sector: fixed-root EOD" {
     var m: c.Ra8FsMount = .{};
     var w: c.DirWalk = .{};
     var eod: u8 = 0;
     w.is_root_fixed = 1;
     w.fixed_remaining = 1;
     w.cur_lba = ncov_walk_lba_root;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_dir_walk_next_sector(&m, &w, &eod));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirWalkNextSector(&m, &w, &eod));
     try std.testing.expectEqual(@as(u8, 1), eod);
 }
 
-test "priv_dir_walk_next_sector: fixed-root advance" {
+test "dir_walk_next_sector: fixed-root advance" {
     var m: c.Ra8FsMount = .{};
     var w: c.DirWalk = .{};
     var eod: u8 = 0;
@@ -206,14 +207,14 @@ test "priv_dir_walk_next_sector: fixed-root advance" {
     w.fixed_remaining = 3;
     w.cur_lba = ncov_walk_lba_root;
     w.entry_idx = ncov_walk_entry_idx;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_dir_walk_next_sector(&m, &w, &eod));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirWalkNextSector(&m, &w, &eod));
     try std.testing.expectEqual(@as(u8, 0), eod);
     try std.testing.expectEqual(@as(u32, 2), w.fixed_remaining);
     try std.testing.expectEqual(@as(u64, 101), w.cur_lba);
     try std.testing.expectEqual(@as(u16, 0), w.entry_idx);
 }
 
-test "priv_dir_walk_next_sector: within-cluster else" {
+test "dir_walk_next_sector: within-cluster else" {
     var m: c.Ra8FsMount = .{};
     m.sectors_per_cluster = 2;
     var w: c.DirWalk = .{};
@@ -222,14 +223,14 @@ test "priv_dir_walk_next_sector: within-cluster else" {
     w.sector_in_cluster = 0;
     w.cur_lba = ncov_walk_lba_sub;
     w.entry_idx = ncov_walk_entry_idx;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_dir_walk_next_sector(&m, &w, &eod));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirWalkNextSector(&m, &w, &eod));
     try std.testing.expectEqual(@as(u8, 0), eod);
     try std.testing.expectEqual(@as(u32, 1), w.sector_in_cluster);
     try std.testing.expectEqual(@as(u64, 51), w.cur_lba);
     try std.testing.expectEqual(@as(u16, 0), w.entry_idx);
 }
 
-test "priv_dir_find: cluster-chain EOC -> not_found" {
+test "dir_find: cluster-chain EOC -> not_found" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
@@ -241,7 +242,7 @@ test "priv_dir_find: cluster-chain EOC -> not_found" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "priv_dir_walk_next_sector: FAT read failure" {
+test "dir_walk_next_sector: FAT read failure" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
@@ -256,7 +257,7 @@ test "priv_dir_walk_next_sector: FAT read failure" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "priv_dir_walk_next_sector: cycle guard" {
+test "dir_walk_next_sector: cycle guard" {
     defer freeVol();
     try buildFat16Vol();
     disk.bytes.?[ncov_fat1_byte_off + 4] = 0x03;
@@ -271,12 +272,12 @@ test "priv_dir_walk_next_sector: cycle guard" {
     w.sector_in_cluster = 0;
     w.cluster_hops = 0;
     var eod: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.priv_dir_walk_next_sector(h, &w, &eod));
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, fs_int.dirWalkNextSector(h, &w, &eod));
     h.?.count_of_clusters = saved_coc;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "priv_dir_find: initial read failure" {
+test "dir_find: initial read failure" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_imgdec.c`.
+//! Unit tests for `fw_imgdec` decode dispatch and arena guards.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 
 const Spy = struct {
-    caps: c.FwImgdecCaps = std.mem.zeroes(c.FwImgdecCaps),
+    caps: c.FwImgdecCaps = .{},
     caps_result: c.Ra8Err = c.k_ra8_ok,
     decode_result: c.Ra8Err = c.k_ra8_ok,
     caps_calls: u32 = 0,
     decode_calls: u32 = 0,
-    last_req: c.FwImgdecReq = std.mem.zeroes(c.FwImgdecReq),
+    last_req: c.FwImgdecReq = .{},
 };
 
 fn internalSpyCaps(ctx: ?*anyopaque, out: *c.FwImgdecCaps) c.Ra8Err {
@@ -46,7 +46,7 @@ fn internalSpyDecode(
     return c.k_ra8_ok;
 }
 
-const k_spy_iface: c.FwImgdecIface = .{
+const spy_iface: c.FwImgdecIface = .{
     .get_caps = internalSpyCaps,
     .decode = internalSpyDecode,
 };
@@ -61,17 +61,17 @@ fn internalSpyReset(spy: *Spy) void {
     spy.caps.streams = false;
 }
 
-var s_encoded: [16]u8 = .{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 0, 0, 0, 0 };
-var s_surface: [256]u8 = @splat(0);
-var s_arena_backing: [512]u8 = @splat(0);
+var encoded_buf: [16]u8 = .{ 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 0, 0, 0, 0 };
+var surface_buf: [256]u8 = @splat(0);
+var arena_backing: [512]u8 = @splat(0);
 
 fn internalMakeReq(arena: ?*c.FwArena) c.FwImgdecReq {
     return .{
-        .bytes = &s_encoded,
-        .byte_count = @intCast(s_encoded.len),
+        .bytes = &encoded_buf,
+        .byte_count = @intCast(encoded_buf.len),
         .arena = arena,
-        .dst = &s_surface,
-        .dst_bytes = @intCast(s_surface.len),
+        .dst = &surface_buf,
+        .dst_bytes = @intCast(surface_buf.len),
         .dst_stride = 0,
         .format = c.k_ra8_imgdec_format_png,
         .want = c.k_ra8_imgdec_pixel_rgba8888,
@@ -90,8 +90,8 @@ test "pixel bytes per layout" {
 }
 
 test "an unbound handle decodes nothing" {
-    var dec = std.mem.zeroes(c.FwImgdec);
-    var caps = std.mem.zeroes(c.FwImgdecCaps);
+    var dec: c.FwImgdec = .{};
+    var caps: c.FwImgdecCaps = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_imgdec_get_caps(&dec, &caps));
     try std.testing.expectEqual(@as(u32, 0), caps.formats);
 
@@ -103,7 +103,7 @@ test "an unbound handle decodes nothing" {
     try std.testing.expect(!ok);
 
     const req = internalMakeReq(null);
-    var out = std.mem.zeroes(c.FwImgdecImage);
+    var out: c.FwImgdecImage = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_imgdec_decode(&dec, &req, &out));
 }
 
@@ -111,12 +111,12 @@ test "null arguments are refused" {
     var spy: Spy = .{};
     internalSpyReset(&spy);
     var dec: c.FwImgdec = .{
-        .iface = &k_spy_iface,
+        .iface = &spy_iface,
         .ctx = &spy,
     };
 
-    var caps = std.mem.zeroes(c.FwImgdecCaps);
-    var out = std.mem.zeroes(c.FwImgdecImage);
+    var caps: c.FwImgdecCaps = .{};
+    var out: c.FwImgdecImage = .{};
     var req = internalMakeReq(null);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_imgdec_get_caps(null, &caps));
@@ -138,10 +138,10 @@ test "a malformed request never reaches the backend" {
     var spy: Spy = .{};
     internalSpyReset(&spy);
     var dec: c.FwImgdec = .{
-        .iface = &k_spy_iface,
+        .iface = &spy_iface,
         .ctx = &spy,
     };
-    var out = std.mem.zeroes(c.FwImgdecImage);
+    var out: c.FwImgdecImage = .{};
 
     var req = internalMakeReq(null);
     req.byte_count = 0;
@@ -176,10 +176,10 @@ test "an unadvertised format or layout is refused, not attempted" {
     var spy: Spy = .{};
     internalSpyReset(&spy);
     var dec: c.FwImgdec = .{
-        .iface = &k_spy_iface,
+        .iface = &spy_iface,
         .ctx = &spy,
     };
-    var out = std.mem.zeroes(c.FwImgdecImage);
+    var out: c.FwImgdecImage = .{};
 
     var req = internalMakeReq(null);
     req.format = c.k_ra8_imgdec_format_jpeg;
@@ -196,7 +196,7 @@ test "supports answers the pair, not one half of it" {
     var spy: Spy = .{};
     internalSpyReset(&spy);
     var dec: c.FwImgdec = .{
-        .iface = &k_spy_iface,
+        .iface = &spy_iface,
         .ctx = &spy,
     };
     var ok: bool = false;
@@ -232,25 +232,25 @@ test "scratch is a published budget the fabric enforces" {
     internalSpyReset(&spy);
     spy.caps.scratch_bytes = 256;
     var dec: c.FwImgdec = .{
-        .iface = &k_spy_iface,
+        .iface = &spy_iface,
         .ctx = &spy,
     };
-    var out = std.mem.zeroes(c.FwImgdecImage);
+    var out: c.FwImgdecImage = .{};
 
     var req = internalMakeReq(null);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(u32, 0), spy.decode_calls);
 
-    var small = std.mem.zeroes(c.FwArena);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&small, &s_arena_backing, 64));
+    var small: c.FwArena = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&small, &arena_backing, 64));
     req = internalMakeReq(&small);
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(u32, 0), spy.decode_calls);
 
-    var big = std.mem.zeroes(c.FwArena);
+    var big: c.FwArena = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_arena_init(&big, &s_arena_backing, @intCast(s_arena_backing.len)),
+        c.fw_arena_init(&big, &arena_backing, @intCast(arena_backing.len)),
     );
     req = internalMakeReq(&big);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));
@@ -262,11 +262,11 @@ test "a backend that advertises nonsense is refused" {
     var spy: Spy = .{};
     internalSpyReset(&spy);
     var dec: c.FwImgdec = .{
-        .iface = &k_spy_iface,
+        .iface = &spy_iface,
         .ctx = &spy,
     };
-    var caps = std.mem.zeroes(c.FwImgdecCaps);
-    var out = std.mem.zeroes(c.FwImgdecImage);
+    var caps: c.FwImgdecCaps = .{};
+    var out: c.FwImgdecImage = .{};
 
     spy.caps.formats = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_imgdec_get_caps(&dec, &caps));
@@ -286,12 +286,12 @@ test "a backend that advertises nonsense is refused" {
     try std.testing.expectEqual(@as(u32, 0), spy.decode_calls);
 
     internalSpyReset(&spy);
-    const k_half: c.FwImgdecIface = .{
+    const half_budget: c.FwImgdecIface = .{
         .get_caps = internalSpyCaps,
         .decode = null,
     };
     var half: c.FwImgdec = .{
-        .iface = &k_half,
+        .iface = &half_budget,
         .ctx = &spy,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_imgdec_decode(&half, &req, &out));
@@ -301,10 +301,10 @@ test "a good decode passes through, a failed one reports nothing" {
     var spy: Spy = .{};
     internalSpyReset(&spy);
     var dec: c.FwImgdec = .{
-        .iface = &k_spy_iface,
+        .iface = &spy_iface,
         .ctx = &spy,
     };
-    var out = std.mem.zeroes(c.FwImgdecImage);
+    var out: c.FwImgdecImage = .{};
 
     const req = internalMakeReq(null);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));

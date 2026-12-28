@@ -217,7 +217,7 @@ pub const k_ra8_pcntr_high_half_shift = soc.port.k_ra8_pcntr_high_half_shift;
 
 pub const ra8_sys_oscsf = soc.system.ra8_sys_oscsf;
 
-// ---- fw_crypto.h -------------------------------------------------------
+// ---- fw_crypto -------------------------------------------------------
 pub const FwPsaLimits = u8;
 pub const k_ra8_psa_max_keys: FwPsaLimits = 16;
 pub const k_ra8_psa_max_key_bytes: FwPsaLimits = 96;
@@ -300,7 +300,7 @@ pub fn fw_psa_aead_decrypt(
     return fw_crypto.abi.fw_psa_aead_decrypt(@ptrCast(@alignCast(handle)), alg, nonce, nonce_len, aad, aad_len, cipher, cipher_len, out, out_cap, out_len);
 }
 
-// ---- ra8_acmphs.h ----------------------------------------------------------
+// ---- ra8_acmphs ----------------------------------------------------------
 pub const Ra8AcmphsEdge = u8;
 pub const k_ra8_acmphs_edge_none: Ra8AcmphsEdge = 0;
 pub const k_ra8_acmphs_edge_rise: Ra8AcmphsEdge = 1;
@@ -319,7 +319,7 @@ pub extern fn ra8_acmphs_init() callconv(.c) Ra8Err;
 pub extern fn ra8_acmphs_channel_init(channel: u8, cfg: ?*const Ra8AcmphsCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_acmphs_read_output(channel: u8, out: ?*Ra8Level) callconv(.c) Ra8Err;
 
-// ---- ra8_adc.h -------------------------------------------------------------
+// ---- ra8_adc -------------------------------------------------------------
 pub const Ra8AdcResolution = u8;
 pub const k_ra8_adc_res_16bit: Ra8AdcResolution = 0;
 pub const k_ra8_adc_res_14bit: Ra8AdcResolution = 1;
@@ -341,7 +341,7 @@ pub const Ra8AdcCfg = extern struct {
 pub extern fn ra8_adc_init_configured(cfg: ?*const Ra8AdcCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_adc_read_channel(channel: u8, out_raw: ?*u16) callconv(.c) Ra8Err;
 
-// ---- ra8_board_ek_ra8d2_connectors.h ---------------------------------------
+// ---- ra8_board_ek_ra8d2_connectors ---------------------------------------
 pub const Ra8BoardLedId = u8;
 pub const k_ra8_board_led1: Ra8BoardLedId = 0;
 pub const k_ra8_board_led2: Ra8BoardLedId = 1;
@@ -360,14 +360,9 @@ pub const Ra8BoardSwState = u8;
 pub const k_ra8_board_sw_released: Ra8BoardSwState = 0;
 pub const k_ra8_board_sw_pressed: Ra8BoardSwState = 1;
 
-pub extern fn ra8_board_led_init(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_on(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_off(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_led_toggle(led: Ra8BoardLedId) callconv(.c) Ra8Err;
-pub extern fn ra8_board_sw_init(sw: Ra8BoardSwId) callconv(.c) Ra8Err;
 pub extern fn ra8_board_sw_read(sw: Ra8BoardSwId, out_pressed: ?*Ra8BoardSwState) callconv(.c) Ra8Err;
 
-// ---- ra8_canfd.h -----------------------------------------------------------
+// ---- ra8_canfd -----------------------------------------------------------
 pub const Ra8CanfdFrame = extern struct {
     id: u32 = 0,
     dlc: u8 = 0,
@@ -386,7 +381,7 @@ pub extern fn ra8_canfd_filter_set(filter_id: u16, accept_id: u32, mask: u32, dl
 // widens implicitly to `c_uint`, ensuring full 32-bit zero-extension across the ABI.
 pub extern fn ra8_canfd_set_test_mode(channel: u8, mode: c_uint) callconv(.c) Ra8Err;
 
-// ---- ra8_cgc.h -------------------------------------------------------------
+// ---- ra8_cgc -------------------------------------------------------------
 pub const Ra8ClockId = u8;
 pub const k_ra8_clock_id_cpuclk0: Ra8ClockId = 0;
 pub const k_ra8_clock_id_cpuclk1: Ra8ClockId = 1;
@@ -403,12 +398,12 @@ pub extern fn ra8_cgc_init() callconv(.c) Ra8Err;
 pub extern fn ra8_cgc_get_clock_hz(id: Ra8ClockId, out_hz: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_cgc_eswclk_init() callconv(.c) Ra8Err;
 
-// ---- ra8_crc.h -------------------------------------------------------------
+// ---- ra8_crc -------------------------------------------------------------
 pub extern fn ra8_crc_init(poly: Ra8CrcPoly) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_compute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_reset() callconv(.c) void;
 
-// ---- ra8_dac_b.h -----------------------------------------------------------
+// ---- ra8_dac_b -----------------------------------------------------------
 pub const Ra8DacBVref = u8;
 pub const k_ra8_dac_b_vref_normal: Ra8DacBVref = 0;
 pub const k_ra8_dac_b_vref_low: Ra8DacBVref = 1;
@@ -429,17 +424,17 @@ pub extern fn ra8_dac_b_init_configured(cfg: ?*const Ra8DacBCfg) callconv(.c) Ra
 pub extern fn ra8_dac_b_write(channel: u8, value: u16) callconv(.c) Ra8Err;
 pub extern fn ra8_dac_b_set_output_enable(channel: u8, enable: bool) callconv(.c) Ra8Err;
 
-// ---- ra8_display_pal.h & ra8_display_pal_lcd.h -----------------------------
+// ---- ra8_display_pal & ra8_display_pal_lcd ---------------------------------
 pub const DisplayPixfmt = u8;
-pub const k_display_pixfmt_rgb565: DisplayPixfmt = 0;
-pub const k_display_pixfmt_rgb888: DisplayPixfmt = 1;
-pub const k_display_pixfmt_grey4: DisplayPixfmt = 2;
-pub const k_display_pixfmt_grey1: DisplayPixfmt = 3;
+pub const display_pixfmt_rgb565: DisplayPixfmt = 0;
+pub const display_pixfmt_rgb888: DisplayPixfmt = 1;
+pub const display_pixfmt_grey4: DisplayPixfmt = 2;
+pub const display_pixfmt_grey1: DisplayPixfmt = 3;
 
 pub const DisplayRefreshHint = u8;
-pub const k_display_refresh_fast: DisplayRefreshHint = 0;
-pub const k_display_refresh_quality: DisplayRefreshHint = 1;
-pub const k_display_refresh_init: DisplayRefreshHint = 2;
+pub const display_refresh_fast: DisplayRefreshHint = 0;
+pub const display_refresh_quality: DisplayRefreshHint = 1;
+pub const display_refresh_init: DisplayRefreshHint = 2;
 
 pub const DisplayCaps = extern struct {
     width_px: u16 = 0,
@@ -490,7 +485,7 @@ pub const DisplayCfg = extern struct {
     panel_timing: ?*const anyopaque = null,
 };
 
-pub const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface = .{
+pub const display_backend_lcd_ra8_glcdc: DisplayBackendIface = .{
     .init = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.init),
     .get_caps = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_caps),
     .get_framebuffer = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_framebuffer),
@@ -522,7 +517,7 @@ pub fn display_full_rect(d: ?*const DisplayHandle) DisplayRect {
     return @as(*const DisplayRect, @ptrCast(&r)).*;
 }
 
-// ---- ra8_dmac.h ------------------------------------------------------------
+// ---- ra8_dmac ------------------------------------------------------------
 pub const Ra8DmacMode = u8;
 pub const k_ra8_dmac_mode_normal: Ra8DmacMode = 0;
 pub const k_ra8_dmac_mode_repeat: Ra8DmacMode = 1;
@@ -554,12 +549,12 @@ pub extern fn ra8_dmac_stop(channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_dmac_software_trigger(channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_dmac_wait_idle(channel: u8, poll_limit: u32) callconv(.c) Ra8Err;
 
-// ---- ra8_dual_core.h -------------------------------------------------------
+// ---- ra8_dual_core -------------------------------------------------------
 pub extern fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) callconv(.c) Ra8Err;
 pub extern fn ra8_cpu1_halt() callconv(.c) Ra8Err;
 pub extern fn ra8_cpu1_is_running() callconv(.c) bool;
 
-// ---- ra8_eth.h -------------------------------------------------------------
+// ---- ra8_eth -------------------------------------------------------------
 pub const Ra8EthMiiPort = u8;
 pub const k_ra8_eth_mii_port_0: Ra8EthMiiPort = 0;
 pub const k_ra8_eth_mii_port_1: Ra8EthMiiPort = 1;
@@ -567,7 +562,7 @@ pub const k_ra8_eth_mii_port_count: Ra8EthMiiPort = 2;
 
 pub extern fn ra8_eth_rgmii_select(port: Ra8EthMiiPort) callconv(.c) Ra8Err;
 
-// ---- ra8_glcdc.h & ra8_panel_timing.h --------------------------------------
+// ---- ra8_glcdc & ra8_panel_timing ------------------------------------------
 pub const Ra8GlcdcTiming = extern struct {
     h_active: u16 = 0,
     h_front: u16 = 0,
@@ -620,13 +615,13 @@ pub extern fn ra8_glcdc_set_layer2(cfg: ?*const Ra8GlcdcLayer2Cfg) callconv(.c) 
 pub extern fn ra8_glcdc_set_blend(mode: Ra8GlcdcBlendMode, global_alpha: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_glcdc_set_background_color(argb: u32) callconv(.c) Ra8Err;
 
-// ---- ra8_gpio_constants.h & ra8_port_utils.h -------------------------------
+// ---- ra8_gpio_constants & ra8_port_utils -----------------------------------
 pub const Ra8Psel = u8;
 pub const k_ra8_psel_iic: Ra8Psel = 0x07;
 
 pub extern fn ra8_pfs_route_peripheral(pin: Ra8PortPin, psel: Ra8Psel, owner: ?[*:0]const u8) callconv(.c) Ra8Err;
 
-// ---- ra8_gpt.h & ra8_gpt_capture.h -----------------------------------------
+// ---- ra8_gpt & ra8_gpt_capture ---------------------------------------------
 pub const Ra8GptMode = u8;
 pub const k_ra8_gpt_mode_saw_pwm: Ra8GptMode = 0;
 pub const k_ra8_gpt_mode_saw_one_shot: Ra8GptMode = 1;
@@ -671,7 +666,7 @@ pub extern fn ra8_gpt_capture_configure(channel: u8, which: Ra8GptCcrSel, source
 pub extern fn ra8_gpt_capture_read(channel: u8, which: Ra8GptCcrSel, out_value: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_gpt_event_count_configure(channel: u8, up_source: u32, down_source: u32) callconv(.c) Ra8Err;
 
-// ---- ra8_i2c.h -------------------------------------------------------------
+// ---- ra8_i2c -------------------------------------------------------------
 pub const Ra8I2cCfg = extern struct {
     bus_hz: u32 = 0,
     pclkb_hz: u32 = 0,
@@ -680,7 +675,7 @@ pub const Ra8I2cCfg = extern struct {
 pub extern fn ra8_i2c_init(channel: u8, cfg: ?*const Ra8I2cCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) callconv(.c) Ra8Err;
 
-// ---- ra8_i3c.h -------------------------------------------------------------
+// ---- ra8_i3c -------------------------------------------------------------
 pub const Ra8I3cMode = u8;
 pub const k_ra8_i3c_mode_native: Ra8I3cMode = 0;
 pub const k_ra8_i3c_mode_i2c: Ra8I3cMode = 1;
@@ -710,7 +705,7 @@ pub extern fn ra8_i3c_scan(channel: u8, addr: u8, out_acked: ?*bool) callconv(.c
 pub extern fn ra8_i3c_peripheral_open(channel: u8, cfg: ?*const Ra8I3cPeripheralCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: ?*u8) callconv(.c) Ra8Err;
 
-// ---- ra8_icu.h -------------------------------------------------------------
+// ---- ra8_icu -------------------------------------------------------------
 pub const Ra8IcuIrqCfg = extern struct {
     sense: Ra8IcuIrqmd = 0,
     filter_div: Ra8IcuFclksel = 0,
@@ -721,7 +716,7 @@ pub extern fn ra8_icu_init() callconv(.c) Ra8Err;
 pub extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: ?*const Ra8IcuIrqCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_icu_read_irqcr(irq_num: u8, out_val: ?*u8) callconv(.c) Ra8Err;
 
-// ---- ra8_io_i2c_bus.h ------------------------------------------------------
+// ---- ra8_io_i2c_bus ------------------------------------------------------
 pub const Ra8IoI2cBusIface = opaque {};
 
 pub const Ra8IoI2cBus = extern struct {
@@ -738,7 +733,7 @@ pub extern fn ra8_io_i2c_bus_transfer(
     rd_len: u32,
 ) callconv(.c) Ra8Err;
 
-// ---- ra8_ipc.h / ra8_ipc_types.h / ra8_ipc_xfer.h --------------------------
+// ---- ra8_ipc / ra8_ipc_types / ra8_ipc_xfer --------------------------------
 pub const Ra8IpcEvent = u32;
 pub const k_ra8_ipc_event_msg_ready: Ra8IpcEvent = 0x0001_0000;
 
@@ -755,13 +750,13 @@ pub extern fn ra8_ipc_channel_for_recv(core: Ra8IpcCoreId, pair: u8, out_channel
 pub extern fn ra8_ipc_send_message(channel: u8, message: u32) callconv(.c) Ra8Err;
 pub extern fn ra8_ipc_recv_message(channel: u8, out_msg: ?*u32) callconv(.c) Ra8Err;
 
-// ---- ra8_iwdt.h ------------------------------------------------------------
+// ---- ra8_iwdt ------------------------------------------------------------
 pub extern fn ra8_iwdt_init() callconv(.c) Ra8Err;
 pub extern fn ra8_iwdt_refresh_deferred() callconv(.c) void;
 pub extern fn ra8_iwdt_clear_status() callconv(.c) Ra8Err;
 pub extern fn ra8_iwdt_get_counter(out_counter: ?*u16) callconv(.c) Ra8Err;
 
-// ---- ra8_lpm.h -------------------------------------------------------------
+// ---- ra8_lpm -------------------------------------------------------------
 pub const Ra8LpmConfig = extern struct {
     io_port_keep: bool = false,
     opa_bus_keep: bool = false,
@@ -778,7 +773,7 @@ pub extern fn ra8_lpm_arm_dpsier(idx: Ra8LpmDpsierIdx, value: u8) callconv(.c) R
 pub extern fn ra8_lpm_enter_sleep(mode: Ra8SleepMode) callconv(.c) Ra8Err;
 pub extern fn ra8_lpm_get_status(out: ?*u32) callconv(.c) Ra8Err;
 
-// ---- ra8_systick.h ---------------------------------------------------------
+// ---- ra8_systick ---------------------------------------------------------
 pub const Ra8SystickClockSource = u8;
 pub const k_ra8_systick_clk_external: Ra8SystickClockSource = 0;
 pub const k_ra8_systick_clk_cpu: Ra8SystickClockSource = 1;
@@ -795,7 +790,7 @@ pub extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
 pub extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;
 pub extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;
 
-// ---- ra8_xspi.h ------------------------------------------------------------
+// ---- ra8_xspi ------------------------------------------------------------
 // Note: `xspi_init_abi.zig` exports `mode: u32`; `ra8_xspi_lio_mode_t` (`u16`)
 // widens implicitly to `u32`, ensuring full 32-bit zero-extension across the ABI.
 pub extern fn ra8_xspi_init(instance: u8, mode: u32) callconv(.c) Ra8Err;

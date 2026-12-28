@@ -52,79 +52,79 @@ const posix_alias_classifier_vectors = [_]PosixAliasClassifierVector{
     .{
         .component = "tmp",
         .target = "private/tmp",
-        .initial_alias = c.k_posix_root_alias_var,
+        .initial_alias = c.posix_root_alias_var,
         .expected_status = c.k_ra8_ok,
-        .expected_alias = c.k_posix_root_alias_tmp,
+        .expected_alias = c.posix_root_alias_tmp,
     },
     .{
         .component = "var",
         .target = "private/var",
-        .initial_alias = c.k_posix_root_alias_tmp,
+        .initial_alias = c.posix_root_alias_tmp,
         .expected_status = c.k_ra8_ok,
-        .expected_alias = c.k_posix_root_alias_var,
+        .expected_alias = c.posix_root_alias_var,
     },
     .{
         .component = "tmp",
         .target = "private/tm",
-        .initial_alias = c.k_posix_root_alias_var,
+        .initial_alias = c.posix_root_alias_var,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "private/va",
-        .initial_alias = c.k_posix_root_alias_tmp,
+        .initial_alias = c.posix_root_alias_tmp,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "tmp",
         .target = "private/tmp/",
-        .initial_alias = c.k_posix_root_alias_var,
+        .initial_alias = c.posix_root_alias_var,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "private/var/",
-        .initial_alias = c.k_posix_root_alias_tmp,
+        .initial_alias = c.posix_root_alias_tmp,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "tmp",
         .target = "/private/tmp",
-        .initial_alias = c.k_posix_root_alias_var,
+        .initial_alias = c.posix_root_alias_var,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "/private/var",
-        .initial_alias = c.k_posix_root_alias_tmp,
+        .initial_alias = c.posix_root_alias_tmp,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "tmp",
         .target = "private/var",
-        .initial_alias = c.k_posix_root_alias_var,
+        .initial_alias = c.posix_root_alias_var,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "private/tmp",
-        .initial_alias = c.k_posix_root_alias_tmp,
+        .initial_alias = c.posix_root_alias_tmp,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "ordinary",
         .target = "private/tmp",
-        .initial_alias = c.k_posix_root_alias_var,
+        .initial_alias = c.posix_root_alias_var,
         .expected_status = c.k_ra8_err_access_denied,
-        .expected_alias = c.k_posix_root_alias_none,
+        .expected_alias = c.posix_root_alias_none,
     },
 };
 
@@ -216,9 +216,9 @@ fn assertAliasSymlinkRejected(observation: PosixAliasOpenObservation) !void {
 }
 
 fn checkAliasParentFailures(root_fd: c_int) !void {
-    const missing = observeAliasOpen(root_fd, c.k_posix_root_alias_tmp);
+    const missing = observeAliasOpen(root_fd, c.posix_root_alias_tmp);
     try std.testing.expectEqual(@as(c_int, 0), c.symlinkat(".", root_fd, "private"));
-    const symlinked = observeAliasOpen(root_fd, c.k_posix_root_alias_tmp);
+    const symlinked = observeAliasOpen(root_fd, c.posix_root_alias_tmp);
     const remove_private = c.unlinkat(root_fd, "private", 0);
 
     try std.testing.expectEqual(@as(c_int, 0), remove_private);
@@ -228,13 +228,13 @@ fn checkAliasParentFailures(root_fd: c_int) !void {
 
 fn checkAliasChildFailures(root_fd: c_int) !void {
     try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private", posix_test_dir_mode));
-    const missing_tmp = observeAliasOpen(root_fd, c.k_posix_root_alias_tmp);
-    const missing_var = observeAliasOpen(root_fd, c.k_posix_root_alias_var);
+    const missing_tmp = observeAliasOpen(root_fd, c.posix_root_alias_tmp);
+    const missing_var = observeAliasOpen(root_fd, c.posix_root_alias_var);
     try std.testing.expectEqual(@as(c_int, 0), c.symlinkat(".", root_fd, "private/tmp"));
-    const symlinked_tmp = observeAliasOpen(root_fd, c.k_posix_root_alias_tmp);
+    const symlinked_tmp = observeAliasOpen(root_fd, c.posix_root_alias_tmp);
     try std.testing.expectEqual(@as(c_int, 0), c.unlinkat(root_fd, "private/tmp", 0));
     try std.testing.expectEqual(@as(c_int, 0), c.symlinkat(".", root_fd, "private/var"));
-    const symlinked_var = observeAliasOpen(root_fd, c.k_posix_root_alias_var);
+    const symlinked_var = observeAliasOpen(root_fd, c.posix_root_alias_var);
     const remove_var = c.unlinkat(root_fd, "private/var", 0);
     const remove_private = c.unlinkat(root_fd, "private", c.AT_REMOVEDIR);
 
@@ -250,9 +250,9 @@ fn checkAliasSuccesses(root_fd: c_int) !void {
     try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private", posix_test_dir_mode));
     try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private/tmp", posix_test_dir_mode));
     try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private/var", posix_test_dir_mode));
-    const opened_tmp = observeAliasOpen(root_fd, c.k_posix_root_alias_tmp);
-    const opened_var = observeAliasOpen(root_fd, c.k_posix_root_alias_var);
-    const invalid = observeAliasOpen(root_fd, c.k_posix_root_alias_none);
+    const opened_tmp = observeAliasOpen(root_fd, c.posix_root_alias_tmp);
+    const opened_var = observeAliasOpen(root_fd, c.posix_root_alias_var);
+    const invalid = observeAliasOpen(root_fd, c.posix_root_alias_none);
     const remove_var = c.unlinkat(root_fd, "private/var", c.AT_REMOVEDIR);
     const remove_tmp = c.unlinkat(root_fd, "private/tmp", c.AT_REMOVEDIR);
     const remove_private = c.unlinkat(root_fd, "private", c.AT_REMOVEDIR);

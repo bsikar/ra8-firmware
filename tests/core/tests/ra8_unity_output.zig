@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("core_if_api");
 
-const unity_output_source_cap: usize = c.k_unity_minimal_detail_cap + 2;
+const unity_output_source_cap: usize = c.unity_minimal_detail_cap + 2;
 
 fn readPipeToEof(descriptor: c_int, buf: []u8) !usize {
     var length: usize = 0;
@@ -36,7 +36,7 @@ test "compatibility failure macro exact diagnostic and exit status" {
         }
         _ = c.close(descriptors[1]);
 
-        var local_detail: [c.k_unity_minimal_detail_cap:0]u8 = @splat(0);
+        var local_detail: [c.unity_minimal_detail_cap:0]u8 = @splat(0);
         const local_length = c.snprintf(&local_detail, local_detail.len, "%s", "boom");
         if (local_length < 0) {
             c.internal_test_fail("unity_output_fixture.c", 700, "failure detail formatting failed");
@@ -66,29 +66,29 @@ test "truncation boundaries at last-fitting, capacity, and capacity-plus-one" {
     var source: [unity_output_source_cap]u8 = @splat('a');
     source[source.len - 1] = 0;
 
-    var observed: [c.k_unity_minimal_detail_cap]u8 = @splat(0);
-    var expected: [c.k_unity_minimal_detail_cap]u8 = @splat('a');
+    var observed: [c.unity_minimal_detail_cap]u8 = @splat(0);
+    var expected: [c.unity_minimal_detail_cap]u8 = @splat('a');
     expected[expected.len - 1] = 0;
 
     @memcpy(&observed, source[0..observed.len]);
     observed[observed.len - 1] = 0;
-    var required: c_int = @as(c_int, @intCast(c.k_unity_minimal_detail_cap)) - 1;
+    var required: c_int = @as(c_int, @intCast(c.unity_minimal_detail_cap)) - 1;
     c.internal_test_mark_truncated(&observed, required);
-    try std.testing.expectEqual(@as(c_int, @intCast(c.k_unity_minimal_detail_cap)) - 1, required);
+    try std.testing.expectEqual(@as(c_int, @intCast(c.unity_minimal_detail_cap)) - 1, required);
     try std.testing.expectEqualSlices(u8, &expected, &observed);
 
     observed[observed.len - 1] = 0;
-    required = @intCast(c.k_unity_minimal_detail_cap);
+    required = @intCast(c.unity_minimal_detail_cap);
     c.internal_test_mark_truncated(&observed, required);
     const marker_offset = expected.len - (marker.len + 1);
     @memcpy(expected[marker_offset..], marker[0 .. marker.len + 1]);
-    try std.testing.expectEqual(@as(c_int, @intCast(c.k_unity_minimal_detail_cap)), required);
+    try std.testing.expectEqual(@as(c_int, @intCast(c.unity_minimal_detail_cap)), required);
     try std.testing.expectEqualSlices(u8, &expected, &observed);
 
     @memcpy(&observed, source[0..observed.len]);
     observed[observed.len - 1] = 0;
-    required = @as(c_int, @intCast(c.k_unity_minimal_detail_cap)) + 1;
+    required = @as(c_int, @intCast(c.unity_minimal_detail_cap)) + 1;
     c.internal_test_mark_truncated(&observed, required);
-    try std.testing.expectEqual(@as(c_int, @intCast(c.k_unity_minimal_detail_cap)) + 1, required);
+    try std.testing.expectEqual(@as(c_int, @intCast(c.unity_minimal_detail_cap)) + 1, required);
     try std.testing.expectEqualSlices(u8, &expected, &observed);
 }

@@ -33,7 +33,7 @@ pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 
-// ---- Port & pin constants (libs/core/fw_core/inc/ra8_port_constants.h) ----------
+// ---- Port & pin constants (fw_core ra8_port_constants) ----------
 pub const Ra8Port = u8;
 pub const k_ra8_port_0: Ra8Port = 0;
 pub const k_ra8_port_1: Ra8Port = 1;
@@ -93,7 +93,7 @@ pub inline fn RA8_PIN_PIN(p: Ra8PortPin) Ra8Pin {
     return @truncate(p & 0xFF);
 }
 
-// ---- I2C / RIIC & bus ops (ra8_i2c.h, ra8_i2c_bus_ops.h, ra8_i2c_internal.h)
+// ---- I2C / RIIC & bus ops (ra8_i2c, ra8_i2c_bus_ops, ra8_i2c_internal)
 pub const Ra8I2cSpeed = u32;
 pub const k_ra8_i2c_speed_standard: Ra8I2cSpeed = 100_000;
 pub const k_ra8_i2c_speed_fast: Ra8I2cSpeed = 400_000;
@@ -153,7 +153,7 @@ pub extern fn priv_ra8_i2c_internal_peripheral_rx_continue(icsr2: u8, received: 
 pub extern fn priv_ra8_i2c_internal_peripheral_tx_done(icsr2: u8) callconv(.c) bool;
 pub extern fn priv_ra8_i2c_internal_peripheral_tx_continue(icsr2: u8, sent: u32, len: u32) callconv(.c) bool;
 
-// ---- I3C / I3C_I2C (ra8_i3c.h, ra8_i3c_i2c.h) ------------------------------
+// ---- I3C / I3C_I2C (ra8_i3c, ra8_i3c_i2c) ------------------------------
 pub const Ra8I3cMode = u8;
 pub const k_ra8_i3c_mode_native: Ra8I3cMode = 0;
 pub const k_ra8_i3c_mode_i2c: Ra8I3cMode = 1;
@@ -172,7 +172,7 @@ pub const k_ra8_i3c_i2c_speed_fast_plus: Ra8I3cI2cSpeed = 1_000_000;
 pub extern fn ra8_i3c_init(channel: u8, cfg: ?*const Ra8I3cCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_i3c_deinit(channel: u8) callconv(.c) Ra8Err;
 
-// ---- SPI / SCI_SPI & bus ops (ra8_spi.h, ra8_spi_bus_ops.h, ra8_sci_spi.h) -
+// ---- SPI / SCI_SPI & bus ops (ra8_spi, ra8_spi_bus_ops, ra8_sci_spi) -
 pub const Ra8SpiMode = u8;
 pub const k_ra8_spi_mode_0: Ra8SpiMode = 0;
 pub const k_ra8_spi_mode_1: Ra8SpiMode = 1;
@@ -209,7 +209,7 @@ pub extern fn ra8_spi_deinit(channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_sci_spi_init(channel: u8, cfg: ?*const Ra8SciSpiCfg) callconv(.c) Ra8Err;
 pub extern fn ra8_sci_spi_deinit(channel: u8) callconv(.c) Ra8Err;
 
-// ---- ra8_io I2C / SPI bus handles (ra8_io_i2c_bus.h, ra8_io_spi_bus*.h) ----
+// ---- ra8_io I2C / SPI bus handles (ra8_io_i2c_bus, ra8_io_spi_bus*) ----
 pub const Ra8IoI2cBusIface = opaque {};
 pub const Ra8IoI2cBus = extern struct {
     iface: ?*const Ra8IoI2cBusIface = null,
@@ -236,7 +236,7 @@ pub extern fn ra8_io_spi_bus_as_ops(bus: ?*const Ra8IoSpiBus, out: ?*Ra8SpiBusOp
 pub extern fn ra8_io_spi_bus_bind_spi_b(bus: ?*Ra8IoSpiBus, channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_io_spi_bus_bind_sci_spi(bus: ?*Ra8IoSpiBus, channel: u8) callconv(.c) Ra8Err;
 
-// ---- SMBus (ra8_smbus.h) ---------------------------------------------------
+// ---- SMBus (ra8_smbus) ---------------------------------------------------
 pub const Ra8SmbusLimits = u16;
 pub const k_ra8_smbus_block_max: Ra8SmbusLimits = 255;
 pub const k_ra8_smbus_frame_max: Ra8SmbusLimits = 258;
@@ -261,7 +261,7 @@ pub extern fn ra8_smbus_alert_register_callback(fn_ptr: Ra8SmbusAlertFn, ctx: ?*
 pub extern fn ra8_smbus_alert_dispatch() callconv(.c) Ra8Err;
 pub extern fn ra8_smbus_pec(data: ?[*]const u8, len: u32) callconv(.c) u8;
 
-// ---- LVD / PVD (ra8_lvd_types.h, ra8_lvd_api.h) ----------------------------
+// ---- LVD / PVD (ra8_hal lvd) -----------------------------------------------
 pub const Ra8LvdEdge = u8;
 pub const k_ra8_lvd_edge_rise: Ra8LvdEdge = 0;
 pub const k_ra8_lvd_edge_fall: Ra8LvdEdge = 1;
@@ -409,7 +409,7 @@ pub fn fw_net_urlguard_path(url: ?[*:0]const u8, out: ?[*]u8, cap: usize) Ra8Err
     return fw_net_policy.copyPath(std.mem.span(text), buffer[0..cap]);
 }
 
-// ---- NPU quantisation (libs/hal/ra8_hal/inc/ra8_npu_quant.h) -------------------
+// ---- NPU quantisation (libs/hal/ra8_hal/inc/ra8_npu_quant) -------------------
 pub const Ra8NpuQuantRange = i32;
 pub const k_ra8_npu_quant_i8_min: Ra8NpuQuantRange = -128;
 pub const k_ra8_npu_quant_i8_max: Ra8NpuQuantRange = 127;
@@ -421,7 +421,7 @@ pub extern fn ra8_npu_dequantize_i8(in: ?[*]const i8, out: ?[*]f32, count: usize
 pub extern fn ra8_npu_quantize_u8(in: ?[*]const f32, out: ?[*]u8, count: usize, scale: f32, zero_point: i32) callconv(.c) Ra8Err;
 pub extern fn ra8_npu_dequantize_u8(in: ?[*]const u8, out: ?[*]f32, count: usize, scale: f32, zero_point: i32) callconv(.c) Ra8Err;
 
-// ---- Path hygiene (libs/core/if/inc/ra8_path.h) ---------------------------------
+// ---- Path hygiene (libs/core/if/inc/ra8_path) ---------------------------------
 pub const Ra8PathLimits = u16;
 pub const k_ra8_path_segment_cap_min: Ra8PathLimits = 2;
 pub const k_ra8_path_cap: Ra8PathLimits = 512;
@@ -430,7 +430,7 @@ pub extern fn ra8_path_sanitize_segment(raw: ?[*:0]const u8, out: ?[*]u8, cap: u
 pub extern fn ra8_path_join_under(parent: ?[*:0]const u8, seg: ?[*:0]const u8, out: ?[*]u8, cap: usize) callconv(.c) Ra8Err;
 pub extern fn ra8_path_contained(parent: ?[*:0]const u8, candidate: ?[*:0]const u8, out_contained: ?*bool) callconv(.c) Ra8Err;
 
-// ---- SSIE (libs/hal/ra8_hal/inc/ra8_ssie.h, tests/support/inc/ssie_test_util.h)
+// ---- SSIE (ra8_hal ssie) ---------------------------------------------------
 pub const Ra8SsieRole = u8;
 pub const k_ra8_ssie_role_peripheral: Ra8SsieRole = 0;
 pub const k_ra8_ssie_role_controller: Ra8SsieRole = 1;
@@ -577,7 +577,7 @@ pub extern fn ra8_ssie_set_irq_enable(channel: u8, mask: u32, enable: bool) call
 pub extern fn ra8_ssie_enter_stop(channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_ssie_exit_stop(channel: u8) callconv(.c) Ra8Err;
 
-// ---- ULPT (libs/hal/ra8_hal/inc/ra8_ulpt.h) ------------------------------------
+// ---- ULPT (libs/hal/ra8_hal/inc/ra8_ulpt) ------------------------------------
 pub const Ra8UlptEventFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
 pub extern fn ra8_ulpt_init() callconv(.c) Ra8Err;

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 
 const disk_block_size: u32 = 512;
 const disk_blocks_fat16: u32 = 8 * 1024;
@@ -35,13 +36,13 @@ fn scratchPut16(off: usize, v: u16) void {
 
 fn seedValidBpb() void {
     @memset(&c.fs_scratch, 0);
-    c.fs_scratch[@intCast(c.k_bpb_off_signature_lo)] = @intCast(c.k_bpb_sig_lo);
-    c.fs_scratch[@intCast(c.k_bpb_off_signature_hi)] = @intCast(c.k_bpb_sig_hi);
-    scratchPut16(@intCast(c.k_bpb_off_bytes_per_sec), @intCast(c.k_ra8_fs_sector_min));
-    c.fs_scratch[@intCast(c.k_bpb_off_sec_per_clus)] = 1;
-    scratchPut16(@intCast(c.k_bpb_off_rsvd_sec_cnt), 1);
-    c.fs_scratch[@intCast(c.k_bpb_off_num_fats)] = 2;
-    scratchPut16(@intCast(c.k_bpb_off_fat_sz_16), 1);
+    c.fs_scratch[@intCast(c.bpb_off_signature_lo)] = @intCast(c.bpb_sig_lo);
+    c.fs_scratch[@intCast(c.bpb_off_signature_hi)] = @intCast(c.bpb_sig_hi);
+    scratchPut16(@intCast(c.bpb_off_bytes_per_sec), @intCast(c.k_ra8_fs_sector_min));
+    c.fs_scratch[@intCast(c.bpb_off_sec_per_clus)] = 1;
+    scratchPut16(@intCast(c.bpb_off_rsvd_sec_cnt), 1);
+    c.fs_scratch[@intCast(c.bpb_off_num_fats)] = 2;
+    scratchPut16(@intCast(c.bpb_off_fat_sz_16), 1);
 }
 
 fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) c.Ra8Err {
@@ -109,48 +110,48 @@ fn allocCard(blocks: u32) !void {
     disk.bytes = buf;
 }
 
-test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
+test "fw_fs MC/DC: parse_bpb_into_mount signature and field guards" {
     var m: c.Ra8FsMount = .{};
     m.bytes_per_sector = @intCast(c.k_ra8_fs_sector_min);
 
     seedValidBpb();
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_parse_bpb_into_mount(&m));
+    try std.testing.expectEqual(c.k_ra8_ok, fs_int.parseBpbIntoMount(&m));
 
     seedValidBpb();
-    c.fs_scratch[@intCast(c.k_bpb_off_signature_lo)] = 0x00;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
+    c.fs_scratch[@intCast(c.bpb_off_signature_lo)] = 0x00;
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, fs_int.parseBpbIntoMount(&m));
 
     seedValidBpb();
-    c.fs_scratch[@intCast(c.k_bpb_off_signature_hi)] = 0x00;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
+    c.fs_scratch[@intCast(c.bpb_off_signature_hi)] = 0x00;
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, fs_int.parseBpbIntoMount(&m));
 
     seedValidBpb();
-    scratchPut16(@intCast(c.k_bpb_off_bytes_per_sec), bad_bytes_per_sector);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
+    scratchPut16(@intCast(c.bpb_off_bytes_per_sec), bad_bytes_per_sector);
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, fs_int.parseBpbIntoMount(&m));
 
     seedValidBpb();
-    c.fs_scratch[@intCast(c.k_bpb_off_sec_per_clus)] = 0;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
+    c.fs_scratch[@intCast(c.bpb_off_sec_per_clus)] = 0;
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, fs_int.parseBpbIntoMount(&m));
 
     seedValidBpb();
-    c.fs_scratch[@intCast(c.k_bpb_off_num_fats)] = 0;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
+    c.fs_scratch[@intCast(c.bpb_off_num_fats)] = 0;
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, fs_int.parseBpbIntoMount(&m));
 }
 
-test "fw_fs MC/DC: priv_fmt_choose_geometry sweep exhaustion" {
+test "fw_fs MC/DC: fmt_choose_geometry sweep exhaustion" {
     var g: c.Ra8FsFmtGeom = .{};
     g.type = c.k_ra8_fs_type_fat16;
     g.total_sectors = tiny_total_sectors;
     g.reserved_sectors = tiny_overhead_secs;
     g.root_sectors = tiny_overhead_secs;
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.priv_fmt_choose_geometry(&g, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.priv_fmt_choose_geometry(&g, 1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, fs_int.fmtChooseGeometry(&g, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, fs_int.fmtChooseGeometry(&g, 1));
 }
 
-test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
+test "fw_fs MC/DC: fmt_clear_region erase-hook fast path" {
     var clr: ClrCtx = .{};
-    var b: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
+    var b: c.Ra8FsBackend = .{};
     b.write_block = clrWrite;
     b.ctx = &clr;
 
@@ -158,7 +159,7 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     b.erase_blocks = clrErase;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_clear_region(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
+        fs_int.fmtClearRegion(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
     );
     try std.testing.expectEqual(@as(u32, 1), clr.erase_calls);
     try std.testing.expectEqual(@as(u32, 0), clr.write_calls);
@@ -167,7 +168,7 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     b.erase_blocks = null;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_clear_region(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
+        fs_int.fmtClearRegion(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
     );
     try std.testing.expectEqual(@as(u32, 0), clr.erase_calls);
     try std.testing.expect(clr.write_calls >= 1);
@@ -176,13 +177,13 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     b.erase_blocks = clrErase;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_clear_region(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
+        fs_int.fmtClearRegion(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
     );
     try std.testing.expectEqual(@as(u32, 1), clr.erase_calls);
     try std.testing.expect(clr.write_calls >= 1);
 }
 
-test "fw_fs MC/DC: priv_fmt_label_field copy/pad" {
+test "fw_fs MC/DC: fmt_label_field copy/pad" {
     defer freeVolume();
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat16;

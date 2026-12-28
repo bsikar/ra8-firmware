@@ -29,7 +29,7 @@ var txn_work: [consumer_txn_work]u8 align(16) = @splat(0);
 
 var blockdev: c.Ra8IoBlockdev = .{};
 var ram_state: c.Ra8IoBlockdevRamState = .{};
-var backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
+var backend: c.Ra8FsBackend = .{};
 var state_mount: ?*c.Ra8FsMount = null;
 var fs: c.FwFs = .{};
 var adapter: c.FwFsRa8VfsState = .{};

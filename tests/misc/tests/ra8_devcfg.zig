@@ -68,7 +68,7 @@ const mock: ra8_devcfg.Store = .{
 };
 
 fn dcMakeRec(vcom: u16, flags: u32) ra8_devcfg.Record {
-    var r = std.mem.zeroes(ra8_devcfg.Record);
+    var r: ra8_devcfg.Record = .{};
     @memcpy(r.body.serial[0..7], "SN-0001");
     @memcpy(r.body.panel_serial[0..8], "PANEL-01");
     @memcpy(r.body.panel_lut_id[0..4], "M641");

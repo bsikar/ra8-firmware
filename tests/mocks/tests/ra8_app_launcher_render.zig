@@ -9,50 +9,77 @@ const fw_app = c.fw_app_mod;
 const icon_width: u32 = 16;
 const icon_height: u32 = 16;
 
-const k_crc32_init: u32 = 0xFFFF_FFFF;
-const k_crc32_poly_reflected: u32 = 0xEDB8_8320;
+const crc32_init: u32 = 0xFFFF_FFFF;
+const crc32_poly_reflected: u32 = 0xEDB8_8320;
 
-const k_lr_fb_w: usize = 128;
-const k_lr_fb_h: usize = 96;
-const k_lr_pad: i16 = 4;
-const k_lr_gap: i16 = 2;
-const k_lr_header_h: i16 = 18;
-const k_lr_tile_h: i16 = 16;
-const k_lr_text_pad: i16 = 0;
+const lr_fb_w: usize = 128;
+const lr_fb_h: usize = 96;
+const lr_pad: i16 = 4;
+const lr_gap: i16 = 2;
+const lr_header_h: i16 = 18;
+const lr_tile_h: i16 = 16;
+const lr_text_pad: i16 = 0;
 
-const k_lr_child_cap: usize = 8;
-const k_lr_box_cap: usize = 9;
+const lr_child_cap: usize = 8;
+const lr_box_cap: usize = 9;
 
-const k_lr_bg: u32 = 0x0010_1820;
-const k_lr_header: u32 = 0x0020_4060;
-const k_lr_tile: u32 = 0x0030_3030;
-const k_lr_fg: u32 = 0x00FF_FFFF;
+const lr_bg: u32 = 0x0010_1820;
+const lr_header: u32 = 0x0020_4060;
+const lr_tile: u32 = 0x0030_3030;
+const lr_fg: u32 = 0x00FF_FFFF;
 
-const k_lr_id_library: u16 = 1;
-const k_lr_id_reader: u16 = 2;
-const k_lr_id_settings: u16 = 3;
+const lr_id_library: u16 = 1;
+const lr_id_reader: u16 = 2;
+const lr_id_settings: u16 = 3;
 
-const k_lr_golden_a: u32 = 0xA6AA_065A;
-const k_lr_golden_b: u32 = 0x759D_F0EC;
-const k_lr_golden_icon: u32 = 0x0380_436B;
+const lr_golden_a: u32 = 0xA6AA_065A;
+const lr_golden_b: u32 = 0x759D_F0EC;
+const lr_golden_icon: u32 = 0x0380_436B;
 
-var s_lr_fb: [k_lr_fb_w * k_lr_fb_h]u32 = @splat(0);
-var s_lr_fb2: [k_lr_fb_w * k_lr_fb_h]u32 = @splat(0);
+var lr_fb: [lr_fb_w * lr_fb_h]u32 = @splat(0);
+var lr_fb2: [lr_fb_w * lr_fb_h]u32 = @splat(0);
 
-const k_lr_vt: c.FwAppVtable = .{};
+const lr_vt: c.FwAppVtable = .{};
 
-var s_lr_kids: [k_lr_child_cap]c.FwWidget = @splat(.{});
-var s_lr_labels: [k_lr_child_cap]c.FwWidgetLabel = @splat(.{});
-var s_lr_box: [k_lr_box_cap]c.FwBox = @splat(.{});
+var lr_kids: [lr_child_cap]c.FwWidget = @splat(.{});
+var lr_labels: [lr_child_cap]c.FwWidgetLabel = @splat(.{});
+var lr_box: [lr_box_cap]c.FwBox = @splat(.{});
+
+fn zeroAppImgHeader() fw_app.AppImgHeader {
+    return .{
+        .magic = 0,
+        .format_version = 0,
+        .abi_major = 0,
+        .abi_minor = 0,
+        .app_version_major = 0,
+        .app_version_minor = 0,
+        .app_version_patch = 0,
+        .flags = 0,
+        .entry_offset = 0,
+        .code_size = 0,
+        .data_size = 0,
+        .bss_size = 0,
+        .stack_size = 0,
+        .ram_cap_bytes = 0,
+        .flash_cap_bytes = 0,
+        .capabilities = 0,
+        .app_id = @splat(0),
+        .display_name = @splat(0),
+        .icon_offset = 0,
+        .icon_length = 0,
+        .payload_sha256 = @splat(0),
+        .signature = @splat(0),
+    };
+}
 
 fn lrCrc32(data: []const u8) u32 {
-    var crc: u32 = k_crc32_init;
+    var crc: u32 = crc32_init;
     for (data) |byte| {
         crc ^= @as(u32, byte);
         var b: u32 = 0;
         while (b < 8) : (b += 1) {
             if ((crc & 1) != 0) {
-                crc = (crc >> 1) ^ k_crc32_poly_reflected;
+                crc = (crc >> 1) ^ crc32_poly_reflected;
             } else {
                 crc = crc >> 1;
             }
@@ -80,7 +107,7 @@ fn lrSize(user: ?*anyopaque, str: ?[*:0]const u8, out_w: ?*i32, out_h: ?*i32) vo
     out_h.?.* = @intCast(h);
 }
 
-const k_lr_paint: c.FwWidgetPaint = .{
+const lr_paint: c.FwWidgetPaint = .{
     .user = null,
     .fill_rect = lrFill,
     .draw_text = lrText,
@@ -89,7 +116,7 @@ const k_lr_paint: c.FwWidgetPaint = .{
 
 fn lrMakeApp(id: u16, name: ?[*:0]const u8, removable: bool) c.FwApp {
     var a: c.FwApp = .{};
-    a.vt = &k_lr_vt;
+    a.vt = &lr_vt;
     a.id = id;
     a.name = name;
     a.removable = removable;
@@ -97,64 +124,64 @@ fn lrMakeApp(id: u16, name: ?[*:0]const u8, removable: bool) c.FwApp {
 }
 
 fn lrBindLabel(idx: usize, text: ?[*:0]const u8, bg: u32, fixed: i16) void {
-    s_lr_labels[idx] = .{
-        .paint = &k_lr_paint,
+    lr_labels[idx] = .{
+        .paint = &lr_paint,
         .text = text,
-        .fg = k_lr_fg,
+        .fg = lr_fg,
         .bg = bg,
-        .pad = k_lr_text_pad,
+        .pad = lr_text_pad,
         .@"align" = c.k_ra8_widget_align_left,
     };
-    s_lr_kids[idx] = .{};
-    _ = c.fw_widget_label_init(&s_lr_kids[idx], &s_lr_labels[idx]);
-    s_lr_kids[idx].fixed = fixed;
-    s_lr_kids[idx].visible = true;
+    lr_kids[idx] = .{};
+    _ = c.fw_widget_label_init(&lr_kids[idx], &lr_labels[idx]);
+    lr_kids[idx].fixed = fixed;
+    lr_kids[idx].visible = true;
 }
 
 fn lrBuildLauncher(root: *c.FwWidget, panel: *c.FwWidgetPanel, reg: *const c.FwAppRegistry) !void {
     var n: u16 = 0;
-    lrBindLabel(n, "Apps", k_lr_header, k_lr_header_h);
+    lrBindLabel(n, "Apps", lr_header, lr_header_h);
     n += 1;
 
     var count: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_count(reg, &count));
     var i: u16 = 0;
-    while (i < count and n < k_lr_child_cap) : (i += 1) {
+    while (i < count and n < lr_child_cap) : (i += 1) {
         var app: ?*c.FwApp = null;
         if (c.fw_app_at(reg, i, &app) == c.k_ra8_ok) {
             if (app) |a| {
-                lrBindLabel(n, a.name, k_lr_tile, k_lr_tile_h);
+                lrBindLabel(n, a.name, lr_tile, lr_tile_h);
                 n += 1;
             }
         }
     }
 
     panel.* = .{
-        .children = &s_lr_kids[0],
-        .box_scratch = &s_lr_box[0],
+        .children = &lr_kids[0],
+        .box_scratch = &lr_box[0],
         .count = n,
-        .box_cap = @intCast(k_lr_box_cap),
-        .gap = k_lr_gap,
-        .pad = k_lr_pad,
+        .box_cap = @intCast(lr_box_cap),
+        .gap = lr_gap,
+        .pad = lr_pad,
         .axis = c.k_ra8_widget_axis_col,
     };
     root.* = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_widget_panel_init(root, panel));
 }
 
-fn lrComposeCrc(buf: *[k_lr_fb_w * k_lr_fb_h]u32, reg: *const c.FwAppRegistry) !u32 {
+fn lrComposeCrc(buf: *[lr_fb_w * lr_fb_h]u32, reg: *const c.FwAppRegistry) !u32 {
     var root: c.FwWidget = .{};
     var panel: c.FwWidgetPanel = .{};
-    const frame: c.FwUiRect = .{ .x = 0, .y = 0, .w = @intCast(k_lr_fb_w), .h = @intCast(k_lr_fb_h) };
+    const frame: c.FwUiRect = .{ .x = 0, .y = 0, .w = @intCast(lr_fb_w), .h = @intCast(lr_fb_h) };
     try lrBuildLauncher(&root, &panel, reg);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_init(&buf[0], @intCast(k_lr_fb_w), @intCast(k_lr_fb_h), c.k_ra8_gfx_format_argb8888),
+        c.fw_gfx_init(&buf[0], @intCast(lr_fb_w), @intCast(lr_fb_h), c.k_ra8_gfx_format_argb8888),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_lr_bg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(lr_bg));
     var i: u16 = 0;
     while (i < panel.count) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_widget_invalidate(&s_lr_kids[i], c.k_ra8_widget_refresh_quality));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_widget_invalidate(&lr_kids[i], c.k_ra8_widget_refresh_quality));
     }
     var damage: c.FwUiRect = .{};
     var hint: c.FwWidgetRefresh = c.k_ra8_widget_refresh_none;
@@ -165,7 +192,7 @@ fn lrComposeCrc(buf: *[k_lr_fb_w * k_lr_fb_h]u32, reg: *const c.FwAppRegistry) !
 
 fn lrRenderAppimgIcon(img_bytes: ?[*]const u8, img_len: usize, dst_x: i32, dst_y: i32) c.Ra8Err {
     const bytes = img_bytes orelse return c.k_ra8_err_null_ptr;
-    var hdr = std.mem.zeroes(fw_app.AppImgHeader);
+    var hdr = zeroAppImgHeader();
     var err = fw_app.ra8_appimg_parse(bytes, img_len, &hdr);
     if (err != c.k_ra8_ok) {
         return err;
@@ -202,9 +229,9 @@ fn lrRenderAppimgIcon(img_bytes: ?[*]const u8, img_len: usize, dst_x: i32, dst_y
 }
 
 test "fw_app: widget launcher CRC golden + uninstall reflow" {
-    var a_lib = lrMakeApp(k_lr_id_library, "library", false);
-    var a_rdr = lrMakeApp(k_lr_id_reader, "reader", false);
-    var a_set = lrMakeApp(k_lr_id_settings, "settings", true);
+    var a_lib = lrMakeApp(lr_id_library, "library", false);
+    var a_rdr = lrMakeApp(lr_id_reader, "reader", false);
+    var a_set = lrMakeApp(lr_id_settings, "settings", true);
     var slots = [3]?*c.FwApp{ null, null, null };
     var reg: c.FwAppRegistry = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_registry_init(&reg, &slots, 3));
@@ -212,28 +239,28 @@ test "fw_app: widget launcher CRC golden + uninstall reflow" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_register(&reg, &a_rdr));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_register(&reg, &a_set));
 
-    const crc_a = try lrComposeCrc(&s_lr_fb, &reg);
+    const crc_a = try lrComposeCrc(&lr_fb, &reg);
 
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_app_uninstall(&reg, k_lr_id_library));
-    const crc_a2 = try lrComposeCrc(&s_lr_fb2, &reg);
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_app_uninstall(&reg, lr_id_library));
+    const crc_a2 = try lrComposeCrc(&lr_fb2, &reg);
     try std.testing.expectEqual(crc_a, crc_a2);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_uninstall(&reg, k_lr_id_settings));
-    const crc_b = try lrComposeCrc(&s_lr_fb, &reg);
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_uninstall(&reg, lr_id_settings));
+    const crc_b = try lrComposeCrc(&lr_fb, &reg);
 
-    try std.testing.expectEqual(k_lr_golden_a, crc_a);
-    try std.testing.expectEqual(k_lr_golden_b, crc_b);
+    try std.testing.expectEqual(lr_golden_a, crc_a);
+    try std.testing.expectEqual(lr_golden_b, crc_b);
     try std.testing.expect(crc_a != crc_b);
 }
 
 test "fw_app: launcher reads and renders .fwapp v3 icon" {
-    var a_lib = lrMakeApp(k_lr_id_library, "library", false);
+    var a_lib = lrMakeApp(lr_id_library, "library", false);
     var slots = [1]?*c.FwApp{null};
     var reg: c.FwAppRegistry = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_registry_init(&reg, &slots, 1));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_app_register(&reg, &a_lib));
 
-    const crc_base = try lrComposeCrc(&s_lr_fb, &reg);
+    const crc_base = try lrComposeCrc(&lr_fb, &reg);
     try std.testing.expect(crc_base != 0);
 
     const code_len: u32 = 64;
@@ -275,9 +302,9 @@ test "fw_app: launcher reads and renders .fwapp v3 icon" {
     }
 
     try std.testing.expectEqual(c.k_ra8_ok, lrRenderAppimgIcon(&v3_file, v3_size, 108, 24));
-    const crc_with_icon = lrCrc32(std.mem.sliceAsBytes(&s_lr_fb));
+    const crc_with_icon = lrCrc32(std.mem.sliceAsBytes(&lr_fb));
     try std.testing.expect(crc_with_icon != crc_base);
-    try std.testing.expectEqual(k_lr_golden_icon, crc_with_icon);
+    try std.testing.expectEqual(lr_golden_icon, crc_with_icon);
 
     // A v3 container with no icon returns k_ra8_err_not_found.
     var no_icon: [@sizeOf(fw_app.AppImgHeader) + 64]u8 align(@alignOf(fw_app.AppImgHeader)) = @splat(0);

@@ -195,7 +195,7 @@ test "bkup get_status on VCC" {
         @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtbpsr_mask_vbporm));
     soc.bkup.ra8_bkup_vbtadsr().* = 0;
 
-    var st = std.mem.zeroes(hal.bkup.Status);
+    var st: hal.bkup.Status = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.bkup.ra8_bkup_get_status(&st));
     try std.testing.expectEqual(hal.bkup.source_vcc, st.source);
     try std.testing.expect(st.vbatt_r_ok);
@@ -208,7 +208,7 @@ test "bkup get_status on VBATT with POR" {
     soc.bkup.ra8_bkup_vbtbpsr().* = @intCast(soc.bkup.k_ra8_bkup_vbtbpsr_mask_vbporf);
     soc.bkup.ra8_bkup_vbtadsr().* = @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf1);
 
-    var st = std.mem.zeroes(hal.bkup.Status);
+    var st: hal.bkup.Status = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.bkup.ra8_bkup_get_status(&st));
     try std.testing.expectEqual(hal.bkup.source_vbatt, st.source);
     try std.testing.expect(!st.vbatt_r_ok);

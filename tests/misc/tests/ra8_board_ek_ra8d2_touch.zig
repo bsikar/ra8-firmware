@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
@@ -26,7 +27,7 @@ fn publishClocks() !void {
 
 test "board_touch_open: null descriptor rejected" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_touch_open(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.abi.ra8_board_touch_open(null));
 }
 
 test "board_touch_open: contact cap above the controller capacity rejected" {
@@ -35,7 +36,7 @@ test "board_touch_open: contact cap above the controller capacity rejected" {
         .max_points = bt_points_over_cap,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_touch_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_touch_open(&cfg));
 }
 
 test "board_touch_open: I3C bring-up failure propagated" {
@@ -46,7 +47,7 @@ test "board_touch_open: I3C bring-up failure propagated" {
         .max_points = bt_points_single,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_board_touch_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, board.abi.ra8_board_touch_open(&cfg));
 }
 
 test "board_touch_open: both contact-cap arms reach the driver" {
@@ -56,7 +57,7 @@ test "board_touch_open: both contact-cap arms reach the driver" {
         .max_points = 0,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };
-    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_board_touch_open(&board_default));
+    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, board.abi.ra8_board_touch_open(&board_default));
 
     resetState();
     try publishClocks();
@@ -64,5 +65,5 @@ test "board_touch_open: both contact-cap arms reach the driver" {
         .max_points = bt_points_single,
         .irq_pin = @intCast(c.k_ra8_touch_irq_pin_unset),
     };
-    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_board_touch_open(&explicit_cap));
+    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, board.abi.ra8_board_touch_open(&explicit_cap));
 }

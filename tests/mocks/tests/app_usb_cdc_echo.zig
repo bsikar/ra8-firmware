@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 const ch9 = @import("usb_cdc_echo_ch9");
 
@@ -220,7 +221,7 @@ test "usb_cdc_echo: PFS routes VBUS/VBUSEN/D+/D- and rejects bad port" {
 
 test "usb_cdc_echo: native ra8_usb_cdc bring-up + class + echo guards" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_attach(true));
 

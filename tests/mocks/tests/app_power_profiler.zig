@@ -2,20 +2,20 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: fw_power_profile init + cycle through 4 modes.
-//! Mirrors examples/ek_ra8d2/power_profiler/src/main.c.
+//! Host mock tests mirroring `examples/ek_ra8d2/power_profiler`..
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_profiler_tick_us: u8 = 100;
-const k_profiler_standby_ms: u8 = 50;
+const profiler_tick_us: u8 = 100;
+const profiler_standby_ms: u8 = 50;
 
-var s_now_us: u64 = 0;
+var now_us: u64 = 0;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    s_now_us = 0;
+    now_us = 0;
 }
 
 fn assertPrc1Locked() !void {
@@ -25,12 +25,12 @@ fn assertPrc1Locked() !void {
 
 fn testPpNowUs(ctx: ?*anyopaque) u64 {
     _ = ctx;
-    s_now_us += k_profiler_tick_us;
-    return s_now_us;
+    now_us += profiler_tick_us;
+    return now_us;
 }
 
 fn makeLpmCfg() c.Ra8LpmConfig {
-    var cfg = std.mem.zeroes(c.Ra8LpmConfig);
+    var cfg: c.Ra8LpmConfig = .{};
     cfg.io_port_keep = false;
     cfg.opa_bus_keep = true;
     cfg.sscr_fast_return = true;
@@ -40,7 +40,7 @@ fn makeLpmCfg() c.Ra8LpmConfig {
 }
 
 fn makePpCfg() c.FwPowerProfileConfig {
-    var cfg = std.mem.zeroes(c.FwPowerProfileConfig);
+    var cfg: c.FwPowerProfileConfig = .{};
     cfg.pulse = null;
     cfg.now_us = testPpNowUs;
     cfg.user_ctx_gpio = null;
@@ -93,14 +93,14 @@ test "power_profiler: cycle 4 modes accumulates time" {
         c.k_ra8_ok,
         c.fw_power_profile_mark_enter(c.k_ra8_power_profile_region_software_standby),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_ulpt_standby_ms(k_profiler_standby_ms));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_ulpt_standby_ms(profiler_standby_ms));
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_power_profile_mark_exit(c.k_ra8_power_profile_region_software_standby),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_ulpt_wake_disarm());
 
-    var stats = std.mem.zeroes(c.FwPowerProfileStats);
+    var stats: c.FwPowerProfileStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_get_stats(&stats));
     const active_idx: usize = @intCast(c.k_ra8_power_profile_region_active);
     const standby_idx: usize = @intCast(c.k_ra8_power_profile_region_software_standby);

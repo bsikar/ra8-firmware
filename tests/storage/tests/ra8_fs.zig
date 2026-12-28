@@ -342,7 +342,7 @@ test "no free space" {
 }
 
 test "bad backend rejected" {
-    const b = std.mem.zeroes(c.Ra8FsBackend);
+    const b: c.Ra8FsBackend = .{};
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mount(&b, &h));
 }

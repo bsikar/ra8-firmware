@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("storage_api");
+const fs_int = @import("fw_fs_internal.zig");
 const wc_util = @import("fs_fat_exfat_write_test_util.zig").forC(c);
 
 test "exfat write cov: EOD hides bitmap -> not_found (lines 82,485,561)" {
@@ -68,7 +69,7 @@ test "exfat write cov: bmp_switch old-sector write fails (lines 153-155)" {
     wc_util.wr_remaining = wc_util.wc_wr_at_w1;
     var loaded: u64 = h.?.first_fat_lba;
     var sec: [wc_util.wc_block_size]u8 = @splat(0);
-    try std.testing.expect(c.priv_exfat_bmp_switch(h, h.?.first_fat_lba + 1, &loaded, &sec) != c.k_ra8_ok);
+    try std.testing.expect(fs_int.exfatBmpSwitch(h, h.?.first_fat_lba + 1, &loaded, &sec) != c.k_ra8_ok);
     wc_util.wr_remaining = wc_util.wc_wr_never;
 }
 
@@ -81,7 +82,7 @@ test "exfat write cov: bmp_switch flush+load -> k_ra8_ok (lines 153,154,157)" {
 
     var loaded: u64 = h.?.first_fat_lba;
     var sec: [wc_util.wc_block_size]u8 = @splat(0);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.priv_exfat_bmp_switch(h, h.?.first_fat_lba + 1, &loaded, &sec));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), fs_int.exfatBmpSwitch(h, h.?.first_fat_lba + 1, &loaded, &sec));
 }
 
 test "exfat write cov: R3 read fail in bmp_switch (lines 160,197,561)" {

@@ -34,7 +34,7 @@ test "etha tas schedule + enable" {
         .{ .gate_time_ns = 1000, .gate_open = true },
         .{ .gate_time_ns = 2000, .gate_open = false },
     };
-    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(std.mem.zeroes(hal.etha.TasQueue));
+    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(.{ .entries = null, .count = 0 });
     queues[soc.etha.k_ra8_etha_tc_7].entries = &entries;
     queues[soc.etha.k_ra8_etha_tc_7].count = 2;
 
@@ -64,7 +64,7 @@ test "etha tas live reprogram + enable" {
         .{ .gate_time_ns = 1000, .gate_open = true },
         .{ .gate_time_ns = 2000, .gate_open = false },
     };
-    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(std.mem.zeroes(hal.etha.TasQueue));
+    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(.{ .entries = null, .count = 0 });
     queues[soc.etha.k_ra8_etha_tc_7].entries = &entries;
     queues[soc.etha.k_ra8_etha_tc_7].count = 2;
 
@@ -84,7 +84,7 @@ test "etha tas schedule rejects bad input" {
     const cfg = configModeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
-    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(std.mem.zeroes(hal.etha.TasQueue));
+    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(.{ .entries = null, .count = 0 });
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.etha.ra8_etha_set_tas_schedule(soc.etha.k_ra8_etha_port_0, null, 0, 0, 0));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -125,7 +125,7 @@ test "etha tas entry read back" {
 
     const etha = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
     etha.*.EATASGRR = (@as(u32, 1) << etha_tas_test_gsr_bit) | etha_tas_test_gate_ns;
-    var got = std.mem.zeroes(hal.etha.TasEntry);
+    var got: hal.etha.TasEntry = .{ .gate_time_ns = 0, .gate_open = false };
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_read_tas_entry(soc.etha.k_ra8_etha_port_0, 7, &got));
     try std.testing.expectEqual(etha_tas_test_gate_ns, got.gate_time_ns);
     try std.testing.expect(got.gate_open);
@@ -165,7 +165,7 @@ test "etha tas schedule honours TASCI" {
 
     const etha = soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0);
     etha.*.EATASC = @as(u32, 1) << @intCast(soc.etha.k_ra8_etha_eatasc_tasci_pos);
-    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(std.mem.zeroes(hal.etha.TasQueue));
+    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(.{ .entries = null, .count = 0 });
     try std.testing.expectEqual(
         c.k_ra8_err_busy,
         hal.etha.ra8_etha_set_tas_schedule(soc.etha.k_ra8_etha_port_0, &queues, 0, 1234, 0),
@@ -181,7 +181,7 @@ test "etha tas flow timeouts" {
     const entries = [_]hal.etha.TasEntry{
         .{ .gate_time_ns = 1000, .gate_open = true },
     };
-    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(std.mem.zeroes(hal.etha.TasQueue));
+    var queues: [soc.etha.k_ra8_etha_tc_count]hal.etha.TasQueue = @splat(.{ .entries = null, .count = 0 });
     queues[soc.etha.k_ra8_etha_tc_0].entries = &entries;
     queues[soc.etha.k_ra8_etha_tc_0].count = 1;
 
@@ -195,7 +195,7 @@ test "etha tas flow timeouts" {
     c.ra8_fake_mmio_reset();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(@ptrCast(&etha.*.EATASGRR)));
-    var got = std.mem.zeroes(hal.etha.TasEntry);
+    var got: hal.etha.TasEntry = .{ .gate_time_ns = 0, .gate_open = false };
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.etha.ra8_etha_read_tas_entry(soc.etha.k_ra8_etha_port_0, 0, &got));
     c.ra8_fake_mmio_reset();
 }

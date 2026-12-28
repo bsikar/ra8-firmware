@@ -69,7 +69,6 @@ pub const k_ra8_err_decomp_entries = common.k_ra8_err_decomp_entries;
 pub const k_ra8_err_decomp_depth = common.k_ra8_err_decomp_depth;
 pub const k_ra8_err_decomp_iterations = common.k_ra8_err_decomp_iterations;
 
-pub extern fn ra8_err_to_str(err: Ra8Err) callconv(.c) [*:0]const u8;
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_time_ms = common.ra8_time_ms;
 pub const ra8_time_on_tick = common.ra8_time_on_tick;
@@ -98,7 +97,7 @@ pub const ra8_log_debug_val = common.ra8_log_debug_val;
 pub const k_ra8_board_itcm_size = common.k_ra8_board_itcm_size;
 pub const k_ra8_board_dtcm_size = common.k_ra8_board_dtcm_size;
 
-// ---- ra8_device.h & ra8_board_ra8p1.h --------------------------------------
+// ---- ra8_device & ra8_board_ra8p1 --------------------------------------
 pub const k_ra8_mem_mram_base: usize = 0x0200_0000;
 pub const k_ra8_mem_itcm_base: usize = 0x0000_0000;
 pub const k_ra8_mem_dtcm_base: usize = 0x2000_0000;
@@ -353,12 +352,6 @@ pub const FwVmem = extern struct {
     protected_cap: u32 = 0,
 };
 
-pub extern fn fw_vmem_init(vm: ?*FwVmem, cfg: ?*const FwVmemCfg) callconv(.c) Ra8Err;
-pub extern fn fw_vmem_get(vm: ?*FwVmem, object_id: u32, offset: u64, out_page: ?*?*anyopaque) callconv(.c) Ra8Err;
-pub extern fn fw_vmem_put(vm: ?*FwVmem, page: ?*anyopaque) callconv(.c) Ra8Err;
-pub extern fn fw_vmem_prefetch(vm: ?*FwVmem, object_id: u32, offset: u64) callconv(.c) Ra8Err;
-pub extern fn fw_vmem_stats(vm: ?*const FwVmem, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) callconv(.c) Ra8Err;
-
 pub const ra8_vsource_read_fn = ?*const fn (?*anyopaque, u64, ?[*]u8, u32) callconv(.c) Ra8Err;
 
 pub const Ra8VsourceObj = extern struct {
@@ -374,36 +367,6 @@ pub const Ra8Vsource = extern struct {
     cap: u32 = 0,
     count: u32 = 0,
 };
-
-pub extern fn ra8_vsource_init(vs: ?*Ra8Vsource, objs: ?[*]Ra8VsourceObj, cap: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_vsource_add_paged(
-    vs: ?*Ra8Vsource,
-    read_fn: ra8_vsource_read_fn,
-    ctx: ?*anyopaque,
-    base: u64,
-    size: u64,
-    out_id: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_vsource_add_xip(
-    vs: ?*Ra8Vsource,
-    xip_base: ?[*]const u8,
-    size: u64,
-    out_id: ?*u32,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_vsource_loader(
-    ctx: ?*anyopaque,
-    object_id: u32,
-    offset: u64,
-    frame: ?[*]u8,
-    frame_bytes: u32,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_vsource_xip_ptr(
-    vs: ?*const Ra8Vsource,
-    object_id: u32,
-    offset: u64,
-    len: u32,
-    out_ptr: ?*?[*]const u8,
-) callconv(.c) Ra8Err;
 
 // ---- fw_if_clock / fw_if_pwm / fw_if_timer ---------------------------------
 pub const Ra8ClockId = u8;
@@ -683,7 +646,7 @@ pub inline fn WEXITSTATUS(status: c_int) c_int {
     return (status >> 8) & 0xff;
 }
 
-// ---- Pure-Zig port of ra8_test_output.h ------------------------------------
+// ---- Pure-Zig test output helpers ------------------------------------
 pub const k_ra8_test_output_text_cap: usize = 65535;
 pub const k_ra8_test_output_dec_cap: usize = 20;
 pub const k_ra8_test_output_hex_cap: usize = 16;
@@ -909,13 +872,13 @@ pub fn internal_test_output_fixed2(output: ?*Ra8TestOutput, hundredths: u64) Ra8
     return status;
 }
 
-// ---- Pure-Zig port of unity_minimal.h --------------------------------------
-pub const k_unity_minimal_detail_cap: usize = 256;
+// ---- Pure-Zig unity_minimal helpers --------------------------------------
+pub const unity_minimal_detail_cap: usize = 256;
 
 pub fn internal_test_mark_truncated(detail: ?[*]u8, formatted_length: c_int) void {
-    if (formatted_length < @as(c_int, @intCast(k_unity_minimal_detail_cap))) return;
+    if (formatted_length < @as(c_int, @intCast(unity_minimal_detail_cap))) return;
     const marker = "...[truncated]";
-    const offset = k_unity_minimal_detail_cap - (marker.len + 1);
+    const offset = unity_minimal_detail_cap - (marker.len + 1);
     @memcpy(detail.?[offset .. offset + marker.len], marker);
     detail.?[offset + marker.len] = 0;
 }
@@ -935,7 +898,7 @@ pub fn internal_test_fail(file: ?[*:0]const u8, line: c_int, detail: ?[*:0]const
     exit(1);
 }
 
-// ---- Pure-Zig port of ra8_test_file.h + ra8_test_file_posix.h --------------
+// ---- Pure-Zig POSIX test file helpers --------------
 pub const k_ra8_test_file_path_cap: usize = 4096;
 pub const k_ra8_test_file_leaf_cap: usize = 240;
 pub const k_ra8_test_file_temp_cap: usize = 256;

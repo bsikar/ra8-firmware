@@ -314,7 +314,7 @@ test "dotf MC/DC: set_sca_level + set_key_size 3-cond reject" {
 }
 
 test "dotf MC/DC: rotate_key 3-cond size AND-chain (lines 734-736)" {
-    var hdl = std.mem.zeroes(hal.dotf.KeyHandle);
+    var hdl: hal.dotf.KeyHandle = .{};
     hdl.valid = 1;
     hdl.size = hal.dotf.key_size_128;
     const iv = [4]u32{ 0, 0, 0, 0 };

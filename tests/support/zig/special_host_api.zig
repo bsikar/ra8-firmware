@@ -727,59 +727,59 @@ pub extern fn ra8_vsource_init(vs: ?*Ra8Vsource, objs: ?[*]Ra8VsourceObj, cap: u
 pub extern fn ra8_vsource_add_paged(vs: ?*Ra8Vsource, read: ra8_vsource_read_fn, ctx: ?*anyopaque, base: u64, size: u64, out_id: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: ?[*]u8, frame_bytes: u32) callconv(.c) Ra8Err;
 
-// Cache-store test fixture constants (from ra8_cache_store_fixture.h)
-pub const k_cs_seed_roundtrip: u8 = 7;
-pub const k_cs_seed_vsource: u8 = 33;
-pub const k_cs_seed_evict_reuse: u8 = 9;
-pub const k_cs_seed_pinned: u8 = 5;
-pub const k_cs_seed_checkpoint_a: u8 = 11;
-pub const k_cs_seed_checkpoint_b: u8 = 22;
-pub const k_cs_seed_replay_a: u8 = 44;
-pub const k_cs_seed_replay_b: u8 = 55;
-pub const k_cs_seed_post_replay: u8 = 66;
-pub const k_cs_seed_torn_tail: u8 = 0x5A;
-pub const k_cs_seed_evicted_before_crash: u8 = 12;
-pub const k_cs_seed_survives_crash: u8 = 34;
-pub const k_cs_seed_bad_header_scan: u8 = 21;
-pub const k_cs_seed_corrupt_super_base: u8 = 70;
+// Cache-store test fixture constants
+pub const cs_seed_roundtrip: u8 = 7;
+pub const cs_seed_vsource: u8 = 33;
+pub const cs_seed_evict_reuse: u8 = 9;
+pub const cs_seed_pinned: u8 = 5;
+pub const cs_seed_checkpoint_a: u8 = 11;
+pub const cs_seed_checkpoint_b: u8 = 22;
+pub const cs_seed_replay_a: u8 = 44;
+pub const cs_seed_replay_b: u8 = 55;
+pub const cs_seed_post_replay: u8 = 66;
+pub const cs_seed_torn_tail: u8 = 0x5A;
+pub const cs_seed_evicted_before_crash: u8 = 12;
+pub const cs_seed_survives_crash: u8 = 34;
+pub const cs_seed_bad_header_scan: u8 = 21;
+pub const cs_seed_corrupt_super_base: u8 = 70;
 
-pub const k_cs_plant_sector_bad_start: u16 = 20;
-pub const k_cs_plant_sector_zero_count: u16 = 22;
-pub const k_cs_plant_sector_overrun: u16 = 24;
-pub const k_cs_plant_sector_bad_crc: u16 = 26;
-pub const k_cs_plant_start_mismatch: u16 = 999;
-pub const k_cs_plant_count_past_media: u16 = 60000;
+pub const cs_plant_sector_bad_start: u16 = 20;
+pub const cs_plant_sector_zero_count: u16 = 22;
+pub const cs_plant_sector_overrun: u16 = 24;
+pub const cs_plant_sector_bad_crc: u16 = 26;
+pub const cs_plant_start_mismatch: u16 = 999;
+pub const cs_plant_count_past_media: u16 = 60000;
 
-pub const k_cs_bytes_index_filler: u16 = 100;
-pub const k_cs_bytes_sub_sector: u16 = 300;
-pub const k_cs_bytes_post_replay: u16 = 400;
-pub const k_cs_bytes_survives_crash: u16 = 500;
-pub const k_cs_bytes_two_sector: u16 = 600;
-pub const k_cs_bytes_entry_a: u16 = 700;
-pub const k_cs_bytes_replay_b: u16 = 900;
-pub const k_cs_bytes_evict_reuse: u16 = 1000;
-pub const k_cs_bytes_checkpoint_b: u16 = 1300;
-pub const k_cs_bytes_three_sector: u16 = 1500;
-pub const k_cs_bytes_budget_hog: u16 = 24000;
+pub const cs_bytes_index_filler: u16 = 100;
+pub const cs_bytes_sub_sector: u16 = 300;
+pub const cs_bytes_post_replay: u16 = 400;
+pub const cs_bytes_survives_crash: u16 = 500;
+pub const cs_bytes_two_sector: u16 = 600;
+pub const cs_bytes_entry_a: u16 = 700;
+pub const cs_bytes_replay_b: u16 = 900;
+pub const cs_bytes_evict_reuse: u16 = 1000;
+pub const cs_bytes_checkpoint_b: u16 = 1300;
+pub const cs_bytes_three_sector: u16 = 1500;
+pub const cs_bytes_budget_hog: u16 = 24000;
 
-pub const k_cs_tail_frame_payload_bytes: u16 = 476;
-pub const k_cs_key_budget_base: u16 = 2000;
-pub const k_cs_budget_put_attempts: u16 = 20;
+pub const cs_tail_frame_payload_bytes: u16 = 476;
+pub const cs_key_budget_base: u16 = 2000;
+pub const cs_budget_put_attempts: u16 = 20;
 
-pub const k_cs_plant_key_base: u32 = 0xDEAD_0000;
-pub const k_cs_super_crc_corrupt: u32 = 0xDEAD_BEEF;
-pub const k_cs_super_magic_corrupt: u32 = 0x0BAD_C0DE;
-pub const k_cs_hdr_crc_corrupt: u32 = 0x1234_ABCD;
+pub const cs_plant_key_base: u32 = 0xDEAD_0000;
+pub const cs_super_crc_corrupt: u32 = 0xDEAD_BEEF;
+pub const cs_super_magic_corrupt: u32 = 0x0BAD_C0DE;
+pub const cs_hdr_crc_corrupt: u32 = 0x1234_ABCD;
 
-pub const k_cs_overprovision_pct_rejected: u8 = 99;
+pub const cs_overprovision_pct_rejected: u8 = 99;
 
-pub const k_t_index_cap: u32 = 16;
-pub const k_t_logical: u32 = 200;
-pub const k_t_sector_bytes: u32 = 512;
-pub const k_t_key_a: u32 = 0xA1A1_A1A1;
-pub const k_t_key_b: u32 = 0xB2B2_B2B2;
-pub const k_t_key_c: u32 = 0xC3C3_C3C3;
-pub const k_t_flash_pool: u32 = 40;
+pub const t_index_cap: u32 = 16;
+pub const t_logical: u32 = 200;
+pub const t_sector_bytes: u32 = 512;
+pub const t_key_a: u32 = 0xA1A1_A1A1;
+pub const t_key_b: u32 = 0xB2B2_B2B2;
+pub const t_key_c: u32 = 0xC3C3_C3C3;
+pub const t_flash_pool: u32 = 40;
 
 // ---- libc getenv & pure-Zig fixture file read helper for exfat_fs_test -----
 pub extern fn getenv(name: [*:0]const u8) callconv(.c) ?[*:0]const u8;

@@ -38,7 +38,7 @@ fn swapPrepareVolume(
     label: [:0]const u8,
     mnt: *?*c.Ra8FsMount,
 ) c.Ra8Err {
-    var be = std.mem.zeroes(c.Ra8FsBackend);
+    var be: c.Ra8FsBackend = .{};
     var err = c.ra8_io_blockdev_as_fs_backend(bd, &be);
     if (err != c.k_ra8_ok) return err;
 

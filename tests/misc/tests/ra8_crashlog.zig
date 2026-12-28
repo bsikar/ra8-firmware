@@ -13,7 +13,7 @@ const crashlog_magic_wrong: u32 = 0xDEADBEEF;
 
 const TrapPayload = extern struct {
     peek_ok: u8 = 0,
-    rec: fw_core.crashlog.Record = std.mem.zeroes(fw_core.crashlog.Record),
+    rec: fw_core.crashlog.Record = .{},
 };
 
 var trap_pipe_write_fd: std.posix.fd_t = -1;
@@ -40,7 +40,7 @@ export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32
 }
 
 fn makeSynth(exc: u32, pc: u32) fw_core.crashlog.ExceptionLast {
-    var s = std.mem.zeroes(fw_core.crashlog.ExceptionLast);
+    var s: fw_core.crashlog.ExceptionLast = .{};
     s.magic = fw_core.crashlog.exc_magic_valid;
     s.exc_number = exc;
     s.frame.pc = pc;
@@ -53,7 +53,7 @@ fn makeSynth(exc: u32, pc: u32) fw_core.crashlog.ExceptionLast {
 test "ra8_crashlog reads empty after wipe" {
     fw_core.crashlog.testWipe();
 
-    var rec = std.mem.zeroes(fw_core.crashlog.Record);
+    var rec: fw_core.crashlog.Record = .{};
     try std.testing.expect(!fw_core.crashlog.peek(&rec));
     try std.testing.expect(!fw_core.crashlog.safeModeRequested());
 }
@@ -64,7 +64,7 @@ test "ra8_crashlog records and reads back a fault" {
     const synth = makeSynth(6, 0x0200ABCD);
     fw_core.crashlog.recordFault(&synth);
 
-    var rec = std.mem.zeroes(fw_core.crashlog.Record);
+    var rec: fw_core.crashlog.Record = .{};
     try std.testing.expect(fw_core.crashlog.peek(&rec));
     try std.testing.expectEqual(@as(u32, 6), rec.fault.exc_number);
     try std.testing.expectEqual(@as(u32, 0x0200ABCD), rec.fault.frame.pc);
@@ -77,7 +77,7 @@ test "ra8_crashlog tolerates NULL arguments" {
     fw_core.crashlog.testWipe();
 
     fw_core.crashlog.recordFault(null);
-    var rec = std.mem.zeroes(fw_core.crashlog.Record);
+    var rec: fw_core.crashlog.Record = .{};
     try std.testing.expect(!fw_core.crashlog.peek(&rec));
     try std.testing.expect(!fw_core.crashlog.peek(null));
 }
@@ -90,7 +90,7 @@ test "ra8_crashlog boot_loops climbs across records" {
     fw_core.crashlog.recordFault(&synth);
     fw_core.crashlog.recordFault(&synth);
 
-    var rec = std.mem.zeroes(fw_core.crashlog.Record);
+    var rec: fw_core.crashlog.Record = .{};
     try std.testing.expect(fw_core.crashlog.peek(&rec));
     try std.testing.expectEqual(@as(u32, 3), rec.boot_loops);
 }
@@ -104,7 +104,7 @@ test "ra8_crashlog boot_loops saturates at the ceiling" {
         fw_core.crashlog.recordFault(&synth);
     }
 
-    var rec = std.mem.zeroes(fw_core.crashlog.Record);
+    var rec: fw_core.crashlog.Record = .{};
     try std.testing.expect(fw_core.crashlog.peek(&rec));
     try std.testing.expectEqual(@as(u32, 255), rec.boot_loops);
 }
@@ -117,7 +117,7 @@ test "ra8_crashlog claim clears record and resets the guard" {
     fw_core.crashlog.recordFault(&synth);
 
     fw_core.crashlog.claim();
-    var rec = std.mem.zeroes(fw_core.crashlog.Record);
+    var rec: fw_core.crashlog.Record = .{};
     try std.testing.expect(!fw_core.crashlog.peek(&rec));
 
     fw_core.crashlog.recordFault(&synth);
@@ -145,7 +145,7 @@ test "ra8_crashlog_is_valid MC/DC (magic && crc)" {
     fw_core.crashlog.recordFault(&synth);
 
     const raw = fw_core.crashlog.testRecord();
-    var rec = std.mem.zeroes(fw_core.crashlog.Record);
+    var rec: fw_core.crashlog.Record = .{};
 
     try std.testing.expect(fw_core.crashlog.peek(&rec));
 

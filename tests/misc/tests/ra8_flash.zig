@@ -33,7 +33,7 @@ test "flash init null cfg" {
 test "flash init bad mrcfreq" {
     c.ra8_fake_mmap_reset();
     var cfg = c.make_cfg();
-    cfg.mrcfreq_mhz = @intCast(c.k_test_bad_freq);
+    cfg.mrcfreq_mhz = @intCast(c.test_bad_freq);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_init(&cfg));
 }
 
@@ -137,23 +137,23 @@ test "flash write_block validation" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_flash_write_block(@intCast(c.k_test_addr_in_mram), null, 1, c.k_ra8_flash_world_ns),
+        c.ra8_flash_write_block(@intCast(c.test_addr_in_mram), null, 1, c.k_ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_write_block(@intCast(c.k_test_addr_in_mram), &buf, 0, c.k_ra8_flash_world_ns),
+        c.ra8_flash_write_block(@intCast(c.test_addr_in_mram), &buf, 0, c.k_ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_write_block(@intCast(c.k_test_addr_in_mram), &buf, 33, c.k_ra8_flash_world_ns),
+        c.ra8_flash_write_block(@intCast(c.test_addr_in_mram), &buf, 33, c.k_ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_write_block(@intCast(c.k_test_addr_below_mram), &buf, 4, c.k_ra8_flash_world_ns),
+        c.ra8_flash_write_block(@intCast(c.test_addr_below_mram), &buf, 4, c.k_ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_write_block(@intCast(c.k_test_addr_above_mram), &buf, 4, c.k_ra8_flash_world_ns),
+        c.ra8_flash_write_block(@intCast(c.test_addr_above_mram), &buf, 4, c.k_ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -165,7 +165,7 @@ test "flash erase_block alignment" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_flash_erase_block(@intCast(c.k_test_addr_misaligned), c.k_ra8_flash_world_ns),
+        c.ra8_flash_erase_block(@intCast(c.test_addr_misaligned), c.k_ra8_flash_world_ns),
     );
 }
 
@@ -176,9 +176,9 @@ test "flash write_block fake reachable paths" {
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_abufemp);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_flash_write_block(@intCast(c.k_test_addr_in_mram), &buf, buf.len, c.k_ra8_flash_world_s),
+        c.ra8_flash_write_block(@intCast(c.test_addr_in_mram), &buf, buf.len, c.k_ra8_flash_world_s),
     );
-    const in_mram_ptr: *volatile u8 = @ptrFromInt(c.k_test_addr_in_mram);
+    const in_mram_ptr: *volatile u8 = @ptrFromInt(c.test_addr_in_mram);
     try std.testing.expectEqual(@as(u8, 0x11), in_mram_ptr.*);
     try std.testing.expectEqual(
         @as(u16, @intCast(soc.flash.k_ra8_mrcpc1_key_disable)),
@@ -192,7 +192,7 @@ test "flash write_block fake reachable paths" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_hw_error,
-        c.ra8_flash_write_block(@intCast(c.k_test_addr_in_mram + 4), &buf, buf.len, c.k_ra8_flash_world_ns),
+        c.ra8_flash_write_block(@intCast(c.test_addr_in_mram + 4), &buf, buf.len, c.k_ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
         @as(u16, @intCast(soc.flash.k_ra8_mrcpc0_key_disable)),

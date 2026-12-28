@@ -55,7 +55,7 @@ fn seamBusUp() !void {
 }
 
 fn seamBind(dev: *c.FwOv5640, ctx: *c.FwOv5640I2cCtx) !void {
-    var ops = std.mem.zeroes(c.Ra8I2cBusOps);
+    var ops: c.Ra8I2cBusOps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&ops));
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -68,7 +68,7 @@ test "board.camera: i2c_ops rejects a null destination" {
 }
 
 test "board.camera: i2c_ops publishes a complete seam" {
-    var ops = std.mem.zeroes(c.Ra8I2cBusOps);
+    var ops: c.Ra8I2cBusOps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&ops));
     try std.testing.expect(ops.write != null);
     try std.testing.expect(ops.read != null);
@@ -77,8 +77,8 @@ test "board.camera: i2c_ops publishes a complete seam" {
 }
 
 test "board.camera: i2c_ops republishes the same bus" {
-    var first = std.mem.zeroes(c.Ra8I2cBusOps);
-    var second = std.mem.zeroes(c.Ra8I2cBusOps);
+    var first: c.Ra8I2cBusOps = .{};
+    var second: c.Ra8I2cBusOps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&first));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&second));
     try std.testing.expectEqual(first.ctx, second.ctx);

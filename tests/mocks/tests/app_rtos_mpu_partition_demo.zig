@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
+const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const test_mpu_mram_base: usize = c.k_ra8_board_mram_base;
@@ -80,7 +81,7 @@ test "mpu_demo: LED1 init after MPU configure" {
     resetWorld();
     const cfg = makeDemoCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_configure(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
 }
 
 // MC/DC: Decision `ra8_board_led_toggle != ok` (ok-loop vector).
@@ -88,10 +89,10 @@ test "mpu_demo: thread_entry blink loop N iterations" {
     resetWorld();
     const cfg = makeDemoCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_configure(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
     var i: u8 = 0;
     while (i < test_mpu_blink_iters) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led1));
+        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led1));
     }
 }
 

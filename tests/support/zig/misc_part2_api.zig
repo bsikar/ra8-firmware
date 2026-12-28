@@ -70,17 +70,15 @@ pub const ra8_mstp_disable = common.ra8_mstp_disable;
 pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
 pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
-// ---- ra8_err.h helpers -----------------------------------------------------
+// ---- fw_core.err helpers ---------------------------------------------------
 pub inline fn ra8_err_is_error(err: Ra8Err) bool {
     return err != k_ra8_ok;
 }
 
-pub extern fn ra8_err_to_str(err: Ra8Err) callconv(.c) [*:0]const u8;
-
-// ---- ra8_error_handler.h ---------------------------------------------------
+// ---- fw_core error handler -------------------------------------------------
 pub extern fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn;
 
-// ---- ra8_exception.h -------------------------------------------------------
+// ---- fw_arch_armv8m exception record ---------------------------------------
 pub const Ra8ExceptionFrame = extern struct {
     r0: u32 = 0,
     r1: u32 = 0,
@@ -120,12 +118,12 @@ pub extern fn ra8_exception_capture_diagnostics(out: ?*Ra8ExceptionDiagnostics) 
 pub extern fn ra8_exception_report(frame: ?*const Ra8ExceptionFrame, exc_number: u32) callconv(.c) noreturn;
 pub extern fn ra8_exception_report_nmi(frame: ?*const Ra8ExceptionFrame, nmisr: u32) callconv(.c) noreturn;
 
-// ---- ra8_time.h / ra8_fake_time.h ------------------------------------------
+// ---- fw_core.time / host fake time -----------------------------------------
 pub extern fn ra8_time_ms() callconv(.c) u32;
 pub const ra8_fake_time_reset = common.ra8_fake_time_reset;
 pub const ra8_fake_time_advance_ms = common.ra8_fake_time_advance_ms;
 
-// ---- ra8_fake_world.h ------------------------------------------------------
+// ---- Host fake world -------------------------------------------------------
 pub const k_ra8_fake_world_max_regions = common.k_ra8_fake_world_max_regions;
 
 pub const ra8_fake_world_reset = common.ra8_fake_world_reset;
@@ -133,7 +131,7 @@ pub const ra8_fake_world_mark_ns = common.ra8_fake_world_mark_ns;
 pub const ra8_fake_world_mark_s = common.ra8_fake_world_mark_s;
 pub const ra8_fake_world_check_ns_range = common.ra8_fake_world_check_ns_range;
 
-// ---- ra8_spi.h / ra8_spi_bus_ops.h / ra8_io_spi_bus.h ----------------------
+// ---- SPI / ra8_io SPI bus --------------------------------------------------
 pub const Ra8SpiMode = u8;
 pub const k_ra8_spi_mode_0: Ra8SpiMode = 0;
 pub const k_ra8_spi_mode_1: Ra8SpiMode = 1;
@@ -173,6 +171,6 @@ pub fn fixtureAhemSlice() []const u8 {
     return fixtureAhemPtr()[0..k_fixture_ahem_len];
 }
 
-// ---- epub.h (backed by fw_epub module) -------------------------------------
+// ---- fw_epub ---------------------------------------------------------------
 
-// ---- reflow.h / reflow_cache.h (types/constants from fw_reflow) ------------
+// ---- fw_reflow -------------------------------------------------------------
